@@ -13,9 +13,11 @@ import { getWorkDate } from '../../utils/workDate';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { StrategyBook } from '../../components/StrategyBook';
 import useFitHeight from '../../utils/useFitHeight';
-import { ACT_CODE, SCOPES, SCOPE_COLOR, TEAM_ROLES, labelOf } from './labels.js';
+import { ACT_CODE, SCOPES, SCOPE_COLOR } from './labels.js';
 import { changePct, compareYearOf, cumulate, groupLabel, progressOf, summarize } from './dash.js';
 import { KpiCard, MonthlyCharts } from './CfoCharts';
+import TeamOrgChart from '../../components/TeamOrgChart';
+import { buildTeamChart } from '../../utils/teamChart';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const Note = ({ children }) => <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{children}</div>;
@@ -280,32 +282,19 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
     );
   }
 
-  /* ทีม: คณะกรรมการ + ตัวแทนหน่วยงาน */
-  const active = data.team.filter(m => m.status === 'Active' && (!needle || `${m.employee_code} ${m.employee_name || ''} ${m.department || ''}`.toLowerCase().includes(needle)));
-  const order = { chairman: 0, vice: 1, advisor: 2, admin: 3 };
-  const committee = active.filter(m => m.role !== 'member').sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9));
-  const reps = active.filter(m => m.role === 'member').sort((a, b) => (a.department || '').localeCompare(b.department || ''));
-  const Row = ({ m, right }) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '3px 0' }}>
-      <span><span style={{ fontFamily: 'monospace' }}>{m.employee_code}</span> {m.employee_name || ''}</span>
-      <span style={{ color: 'var(--muted)', textAlign: 'right' }}>{right}</span>
-    </div>
-  );
+  /* ทีม (29/11 ผังแบบ Core · ของกลาง TeamOrgChart): ส่วน 1 คณะกรรมการ (ผู้จัดทำ = ผู้ประสานงาน) · ส่วน 2 ตัวแทนหน่วยงาน */
+  const rows = data.team.filter(m => m.status === 'Active' && (!needle || `${m.employee_code} ${m.employee_name || ''} ${m.department || ''}`.toLowerCase().includes(needle)));
+  const chart = buildTeamChart(rows, {
+    teams: [{ key: 'rep', label: 'ตัวแทนหน่วยงาน' }],
+    unitOf: (m) => (m.role === 'member' ? 'rep' : ''),
+    committeeTitles: { admin: 'ผู้จัดทำ' },
+    memberTitle: () => 'ตัวแทนหน่วยงาน',
+    sub: (m) => m.department || '',
+  });
   return (
     <>
       {head()}
-      {!data.team.length ? <Note>{tr('ยังไม่มีทีมของปีนี้ — เพิ่มที่ Setting → ทีม')}</Note> : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 12, alignContent: 'start' }}>
-          <div style={panel}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr('คณะกรรมการ')} · {committee.length} {tr('คน')}</div>
-            {committee.length ? committee.map(m => <Row key={m.act_team} m={m} right={tr(labelOf(TEAM_ROLES, m.role))} />) : <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มี')}</div>}
-          </div>
-          <div style={panel}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr('ตัวแทนหน่วยงาน')} · {reps.length} {tr('หน่วยงาน')}</div>
-            {reps.length ? reps.map(m => <Row key={m.act_team} m={m} right={m.department} />) : <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มี')}</div>}
-          </div>
-        </div>
-      )}
+      <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ CFO" />
     </>
   );
 }

@@ -16,6 +16,7 @@ import { UserContext } from '../App';
 import useTabParam from '../utils/useTabParam';
 import useStrategySetting from '../utils/useStrategySetting';
 import usePlanSetting from '../utils/usePlanSetting';
+import useTeamSetting from '../utils/useTeamSetting';
 import { yearDisplay } from '../utils/dateFormat';
 import { useNavSubItems } from '../utils/navSubItems';
 import { canSeeded } from '../utils/permissions';
@@ -56,13 +57,19 @@ export default function Activity() {
       {[THIS_YEAR + 1, THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2].map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}
     </select>
   );
+  /* ทีม (29/11): Setting = ตาราง + เพิ่ม/แก้/ลบ · Dashboard = ผังทีม (ดูอย่างเดียว) · ตาราง act_team กรองด้วยรหัสกิจกรรม */
+  const [teamTick, setTeamTick] = useState(0);
+  const teamSec = sec.key === 'team' && (tab === 'setting' || tab === 'dashboard');
+  const team = useTeamSetting({ activity: code, year, yearPick, canEdit, tick: teamTick, q: '', reload: () => setTeamTick(t => t + 1), active: teamSec && !!code,
+    view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${title}` });
   const plan = usePlanSetting({ dbTable: 'act_task', activity: code, year, yearPick, canEdit, tick: planTick, q: '', reload: () => setPlanTick(t => t + 1), active: planSec && !!code, view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   const notYet = (what) => () => toast.info(`${tr(what)} — ${tr('ยังไม่เชื่อมฐานข้อมูล (หน้ากิจกรรมยังเป็นโครง)')}`);
   /* 🧰 Tool Bar ตามหน้าที่ของแต่ละส่วน (27/11 · คำสั่ง user): Dashboard = รีเฟรช · ค้นหา · Export · Edit Data = ครบ 7 ปุ่ม (ยังเป็นโครง)
      · Setting → กลยุทธ์ = รีเฟรช + เพิ่ม (อัปโหลด) · แก้ไข (เปลี่ยนไฟล์) · ลบ ของจริง */
   const planTools = [{ key: 'refresh', label: TOOL_TH.refresh, onClick: () => setPlanTick(t => t + 1) }];
-  const tools = planSec ? [...planTools, ...plan.tools]
+  const tools = teamSec ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: () => setTeamTick(t => t + 1) }, ...team.tools]
+    : planSec ? [...planTools, ...plan.tools]
     : strategySetting
     ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: st.reload }, ...st.tools]
     : tab === 'dashboard' && sec.key === 'strategy'
@@ -75,7 +82,11 @@ export default function Activity() {
   return (
     <Page top="flush">
       <PageHeader layout="std" icon="🎯" title={title} tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
-      {planSec ? (
+      {teamSec ? (
+        tab === 'setting'
+          ? <div data-activity-card="1" style={card}>{team.body}</div>
+          : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{team.body}</div>
+      ) : planSec ? (
         /* แผนงาน (29/11): Setting = ตาราง · Dashboard = Gantt — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้ทั้ง 2 ที่ */
         tab === 'setting'
           ? <div data-activity-card="1" style={card}>{plan.body}</div>

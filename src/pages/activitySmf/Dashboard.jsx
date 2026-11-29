@@ -8,7 +8,9 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import { getWorkDate } from '../../utils/workDate';
 import { StrategyBook } from '../../components/StrategyBook';
 import PlanGantt from '../../components/PlanGantt';
-import { ACT_CODE, TARGET_TYPES, TEAM_TYPES, labelOf, roleLabel } from './labels.js';
+import TeamOrgChart from '../../components/TeamOrgChart';
+import { buildTeamChart } from '../../utils/teamChart';
+import { ACT_CODE, TARGET_TYPES, TEAM_TYPES, labelOf } from './labels.js';
 import { progressTone, projectSummary } from './dash.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
@@ -115,31 +117,17 @@ export default function DashboardSmf({ sec, year, yearPick, tick, q, onLoaded })
     );
   }
 
-  /* ทีม: คณะกรรมการ + ทีมย่อยของแต่ละโครงการ */
-  const active = data.team.filter(m => m.status === 'Active' && (!needle || `${m.employee_code} ${m.employee_name || ''}`.toLowerCase().includes(needle)));
-  const groups = [{ key: '', label: 'คณะกรรมการ' }, ...data.projects.filter(p => p.status === 'Active').map(p => ({ key: p.code, label: p.name }))];
-  const order = { chairman: 0, vice: 1, advisor: 2, admin: 3, member: 4 };
+  /* ทีม (29/11 ผังแบบ Core · ของกลาง TeamOrgChart): ส่วน 1 คณะกรรมการ · ส่วน 2 ทีมย่อยของแต่ละโครงการ */
+  const rows = data.team.filter(m => m.status === 'Active' && (!needle || `${m.employee_code} ${m.employee_name || ''}`.toLowerCase().includes(needle)));
+  const chart = buildTeamChart(rows, {
+    teams: data.projects.filter(p => p.status === 'Active').map(p => ({ key: p.code, label: p.name })),
+    memberTitle: (m) => (!m.unit ? 'สมาชิกหลัก' : m.unit === 'workflow' ? 'สมาชิกทีมรอง' : 'ทีม SMF'),
+    sub: (m) => m.department || '',
+  });
   return (
     <>
       {head}
-      {!data.team.length ? <Note>{tr('ยังไม่มีทีมของปีนี้ — เพิ่มที่ Setting → ทีม')}</Note> : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 12, alignContent: 'start' }}>
-          {groups.map(g => {
-            const list = active.filter(m => (m.unit || '') === g.key).sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9));
-            return (
-              <div key={g.key || '__committee'} style={panel}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr(g.label)} · {list.length} {tr('คน')}</div>
-                {list.length ? list.map(m => (
-                  <div key={m.act_team} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '3px 0' }}>
-                    <span><span style={{ fontFamily: 'monospace' }}>{m.employee_code}</span> {m.employee_name || ''}</span>
-                    <span style={{ color: 'var(--muted)', textAlign: 'right' }}>{tr(roleLabel(m.role, m.unit))}{m.department ? ` · ${m.department}` : ''}</span>
-                  </div>
-                )) : <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีสมาชิก')}</div>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ Smart Factory" />
     </>
   );
 }

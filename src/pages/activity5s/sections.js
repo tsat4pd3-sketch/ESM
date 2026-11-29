@@ -3,7 +3,7 @@ import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
 import { actorFields } from '../../utils/actorStamp';
 import {
-  AREA_TYPES, AUDIT_TEAMS, ROLES, S_GROUPS, S_GROUP_LABEL, STATUS, UNITS, labelOf, teamKey, unitOfRole,
+  AREA_TYPES, AUDIT_TEAMS, S_GROUPS, S_GROUP_LABEL, STATUS, TEAM_UNITS, labelOf, roleLabel5, rolesForUnit, teamKey,
 } from './labels';
 
 /* ผู้แก้ล่าสุด (คอลัมน์ updated_by / updated_by_name ของตาราง act02_*) */
@@ -47,8 +47,8 @@ export const SECTIONS = {
     columns: [
       { key: 'employee_code', label: 'รหัส', mono: true, width: 90 },
       { key: 'employee_name', label: 'ชื่อ', render: (r) => r.employee_name || '-' },
-      { key: 'role', label: 'บทบาท', render: (r) => tr(labelOf(ROLES, r.role)) },
-      { key: 'unit', label: 'หน่วยงาน', render: (r) => (r.unit ? tr(labelOf(UNITS, r.unit)) : '-') },
+      { key: 'unit', label: 'ทีม', render: (r) => tr(labelOf(TEAM_UNITS, r.unit || '')) },
+      { key: 'role', label: 'บทบาท', render: (r) => tr(roleLabel5(r.role, r.unit)) },
       { key: 'team', label: 'ทีมตรวจ', render: (r) => r.team || '-', width: 80 },
       { key: 'act_area', label: 'พื้นที่', render: (r, ctx) => ctx.areaName(r.act_area) },
       { key: 'status', label: 'สถานะ', render: statusCell },
@@ -57,24 +57,28 @@ export const SECTIONS = {
       /* 28/11 (คำสั่ง user "ชื่อลิงก์มาจากฐานข้อมูลรายชื่อพนักงาน"): เลือกจากทะเบียน employees ผ่าน <PersonSelect> ช่องเดียว
          ⇒ เติมรหัส + ชื่อให้เอง · ห้ามพิมพ์ชื่อลอย (คนนอกทะเบียน = เพิ่มที่ทะเบียนพนักงานก่อน) */
       { key: 'employee_code', label: 'พนักงาน', type: 'person', required: true, wide: true },
-      { key: 'role', label: 'บทบาท', type: 'select', options: ROLES, required: true },
-      { key: 'unit', label: 'หน่วยงาน', type: 'select', options: UNITS, showIf: (f) => ['admin', 'chairman', 'vice'].includes(f.role) },
+      /* 29/11: เลือกทีมก่อน → บทบาทตามทีม (คณะกรรมการ: ประธาน/รองประธาน/ผู้ประสานงาน/ที่ปรึกษา · ทีมย่อย: หัวหน้าทีม/รองหัวหน้าทีม/สมาชิก) */
+      { key: 'unit', label: 'ทีม', type: 'select', options: TEAM_UNITS, required: true, allowEmpty: true },
+      { key: 'role', label: 'บทบาท', type: 'select', required: true, options: (f) => rolesForUnit(f.unit || '') },
       { key: 'team', label: 'ทีมตรวจ', type: 'select', options: AUDIT_TEAMS.map(t => ({ value: t, label: t })), showIf: (f) => f.role === 'auditor', required: true },
       { key: 'act_area', label: 'พื้นที่', type: 'area', showIf: (f) => f.role === 'owner', required: true },
       { key: 'status', label: 'สถานะ', type: 'select', options: STATUS, required: true },
     ],
-    blank: (year) => ({ year, employee_code: '', employee_name: '', role: 'auditor', unit: '', team: 'A', act_area: '', status: 'Active' }),
+    blank: (year) => ({ year, employee_code: '', employee_name: '', role: 'auditor', unit: 'audit', team: 'A', act_area: '', status: 'Active' }),
     toRow: (f) => {
       const row = {
         year: Number(f.year), employee_code: f.employee_code.trim(), employee_name: f.employee_name?.trim() || null, role: f.role,
         team: f.role === 'auditor' ? f.team : null, act_area: f.role === 'owner' ? f.act_area : null,
-        unit: unitOfRole(f.role, f.unit || null), status: f.status,
+        unit: ['auditor', 'owner'].includes(f.role) ? 'audit' : (f.unit || null), status: f.status,
       };
       return { ...row, team_key: teamKey(row) };
     },
-    check: (f) => (/^\d{7}$/.test(f.employee_code.trim()) ? null : 'เลือกพนักงานจากทะเบียน (รหัส 7 หลัก)'),
+    check: (f) => {
+      if (!/^\d{7}$/.test(f.employee_code.trim())) return 'เลือกพนักงานจากทะเบียน (รหัส 7 หลัก)';
+      return rolesForUnit(f.unit || '').some(r => r.value === f.role) ? null : 'บทบาทไม่ตรงกับทีมที่เลือก — เลือกบทบาทใหม่';
+    },
     name: (r) => `${r.employee_code} ${r.employee_name || ''}`.trim(),
-    search: (r, ctx) => `${r.employee_code} ${r.employee_name || ''} ${tr(labelOf(ROLES, r.role))} ${r.team || ''} ${ctx.areaName(r.act_area)}`,
+    search: (r, ctx) => `${r.employee_code} ${r.employee_name || ''} ${tr(roleLabel5(r.role, r.unit))} ${tr(labelOf(TEAM_UNITS, r.unit || ''))} ${r.team || ''} ${ctx.areaName(r.act_area)}`,
   },
 
   checklist: {

@@ -36,9 +36,11 @@ export const ACTIVITY_DASH_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'summary',  label: 'ภาพรวม' },
   { key: 'plan',     label: 'แผนงาน' },     // 28/11 Gantt (ตาราง act_task · ของกลาง PlanGantt)
+  { key: 'team',     label: 'ทีม' },        // 29/11 ผังทีม (ตาราง act_team · ของกลาง TeamOrgChart)
 ];
 export const ACTIVITY_SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
+  { key: 'team',     label: 'ทีม' },        // 29/11 เพิ่ม/แก้/ลบทีม (ของกลาง useTeamSetting)
   { key: 'plan',     label: 'แผนงาน' },     // 28/11 เพิ่ม/แก้/ลบแผนงาน (ของกลาง usePlanSetting)
 ];
 

@@ -13,8 +13,10 @@ import { getWorkDate } from '../../utils/workDate';
 import StdBarChart from '../../components/StdBarChart';
 import { StrategyBook } from '../../components/StrategyBook';
 import PlanGantt from '../../components/PlanGantt';
-import { ACT_CODE, ROLES, S_GROUPS, S_GROUP_LABEL, labelOf } from './labels.js';
-import { auditorState, auditorStats, marksOf, passOf, ranking, summarize, teamBucket } from './dash.js';
+import TeamOrgChart from '../../components/TeamOrgChart';
+import { buildTeamChart } from '../../utils/teamChart';
+import { ACT_CODE, S_GROUPS, S_GROUP_LABEL } from './labels.js';
+import { auditorState, auditorStats, marksOf, passOf, ranking, summarize } from './dash.js';
 
 const sel = { width: 'auto', maxWidth: 240, padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -302,28 +304,16 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
   }
 
   if (data && sec === 'team') {
-    const members = data.team.filter(m => m.status === 'Active');
-    const groups = [['board', 'คณะกรรมการ'], ['standard', 'ทีมมาตรฐาน'], ['academic', 'ทีมวิชาการ'], ['pr', 'ประชาสัมพันธ์'], ['audit', 'ทีมตรวจประเมิน']];
-    body = (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 12, alignContent: 'start' }}>
-        {groups.map(([k, label]) => {
-          const list = members.filter(m => teamBucket(m.role) === k && (!needle || `${m.employee_code} ${m.employee_name || ''}`.toLowerCase().includes(needle)));
-          return (
-            <div key={k} style={panel}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr(label)} · {list.length} {tr('คน')}</div>
-              {list.length ? list.map(m => (
-                <div key={m.act_team} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '3px 0' }}>
-                  <span><span style={{ fontFamily: 'monospace' }}>{m.employee_code}</span> {m.employee_name || ''}</span>
-                  <span style={{ color: 'var(--muted)', textAlign: 'right' }}>
-                    {m.role === 'owner' ? (areaName.get(m.act_area) || tr('พื้นที่')) : m.team ? `${tr('ทีม')} ${m.team}` : tr(labelOf(ROLES, m.role))}
-                  </span>
-                </div>
-              )) : <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีสมาชิก')}</div>}
-            </div>
-          );
-        })}
-      </div>
-    );
+    /* 29/11 (user "ส่วนทีม ต้องการแบบนี้" — ผังแบบ Core): ส่วน 1 คณะกรรมการ · ส่วน 2 ทีมย่อย 4 ทีม + ผู้รับผิดชอบพื้นที่ (ของกลาง TeamOrgChart) */
+    const rows = data.team.filter(m => m.status === 'Active' && (!needle || `${m.employee_code} ${m.employee_name || ''}`.toLowerCase().includes(needle)));
+    const chart = buildTeamChart(rows, {
+      teams: [{ key: 'standard', label: 'ทีมมาตรฐาน' }, { key: 'academic', label: 'ทีมวิชาการ' }, { key: 'pr', label: 'ทีมประชาสัมพันธ์' },
+        { key: 'audit', label: 'ทีมตรวจประเมิน' }, { key: 'owner', label: 'ผู้รับผิดชอบพื้นที่', noLead: true }],
+      unitOf: (m) => (m.role === 'owner' ? 'owner' : (m.unit || '')),
+      memberTitle: (m) => (m.role === 'auditor' ? 'ผู้ตรวจ' : m.role === 'owner' ? 'ผู้รับผิดชอบพื้นที่' : 'สมาชิก'),
+      sub: (m) => (m.role === 'owner' ? (areaName.get(m.act_area) || '') : m.team ? `${tr('ทีม')} ${m.team}` : ''),
+    });
+    body = <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ 5ส" />;
   }
 
   return (
