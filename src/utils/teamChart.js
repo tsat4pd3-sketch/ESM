@@ -15,14 +15,17 @@ const person = (r, sub) => ({ employee_code: r.employee_code, employee_name: r.e
 
 /**
  * @param {any[]} rows  แถวทีม (เฉพาะที่ใช้งาน) · ต้องมี employee_code · employee_name · role · unit
- * @param {{ teams: { key: string, label: string }[], unitOf?: (r:any)=>string, memberTitle?: (r:any)=>string,
- *   sub?: (r:any)=>string, committeeTitles?: Record<string,string> }} opt
+ * @param {{ teams: { key: string, label: string, noLead?: boolean }[], unitOf?: (r:any)=>string, memberTitle?: (r:any)=>string,
+ *   sub?: (r:any)=>string, committeeTitles?: Record<string,string>, memberGroup?: (r:any)=>string, groupOrder?: string[] }} opt
+ *   memberGroup = กลุ่มย่อยของสมาชิกในทีม (29/11 · 5ส ทีมตรวจประเมิน = สมาชิกตรวจประเมิน + สมาชิกรับผิดชอบพื้นที่) · groupOrder = ลำดับกลุ่ม
  *   unitOf ว่าง = คณะกรรมการ · คนในทีมที่ไม่อยู่ใน `teams` = ทีม "อื่นๆ" (ห้ามหายจากจอ)
  */
 export function buildTeamChart(rows, opt) {
   const unitOf = opt.unitOf || ((r) => r.unit || '');
   const sub = opt.sub || (() => '');
   const memberTitle = opt.memberTitle || (() => 'สมาชิก');
+  const memberGroup = opt.memberGroup || (() => '');
+  const gRank = (r) => { const i = (opt.groupOrder || []).indexOf(memberGroup(r)); return i < 0 ? 99 : i; };
   const titles = { ...Object.fromEntries(COMMITTEE_SECOND.map(c => [c.role, c.title])), ...(opt.committeeTitles || {}) };
   const order = Object.fromEntries(COMMITTEE_SECOND.map((c, i) => [c.role, i]));
   const byName = (a, b) => String(a.employee_code).localeCompare(String(b.employee_code));
@@ -44,8 +47,8 @@ export function buildTeamChart(rows, opt) {
       lead: list.filter(r => r.role === 'chairman').sort(byName).map(r => person(r, sub(r))),
       vice: list.filter(r => r.role === 'vice').sort(byName).map(r => person(r, sub(r))),
       members: list.filter(r => r.role !== 'chairman' && r.role !== 'vice')
-        .sort((a, b) => String(sub(a)).localeCompare(String(sub(b)), 'th', { numeric: true }) || byName(a, b))
-        .map(r => ({ p: person(r, sub(r)), title: memberTitle(r) })),
+        .sort((a, b) => gRank(a) - gRank(b) || String(sub(a)).localeCompare(String(sub(b)), 'th', { numeric: true }) || byName(a, b))
+        .map(r => ({ p: person(r, sub(r)), title: memberTitle(r), group: memberGroup(r) })),
     };
   });
   return { committee, teams };

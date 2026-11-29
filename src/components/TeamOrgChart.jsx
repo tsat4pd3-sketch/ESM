@@ -91,7 +91,17 @@ export default function TeamOrgChart({ committee, teams, leadTitle = 'หัว�
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 12, marginLeft: 10, borderLeft: `1px solid ${line}` }}>
                   {t.lead.slice(1).map(p => <Person key={`l${p.employee_code}`} p={p} title={leadTitle} />)}
                   {t.vice.map(p => <Person key={`v${p.employee_code}`} p={p} title={viceTitle} />)}
-                  {t.members.map(({ p, title }) => <Person key={`m${p.employee_code}|${p.sub || ''}`} p={p} title={title} />)}
+                  {t.members.map(({ p, title, group }, i) => (
+                    <div key={`m${p.employee_code}|${p.sub || ''}|${group || ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {/* กลุ่มย่อยของสมาชิก (เช่น 5ส ทีมตรวจประเมิน: สมาชิกตรวจประเมิน · สมาชิกรับผิดชอบพื้นที่) — หัวกลุ่มเมื่อเปลี่ยนกลุ่ม */}
+                      {group && group !== t.members[i - 1]?.group && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginTop: i ? 6 : 0, paddingBottom: 2, borderBottom: `1px dashed ${line}` }}>
+                          <span>{tr(group)}</span><Count n={t.members.filter(m => m.group === group).length} />
+                        </div>
+                      )}
+                      <Person p={p} title={title} />
+                    </div>
+                  ))}
                   {n === 0 && <div style={{ fontSize: 12, color: 'var(--muted)', padding: '4px 0' }}>{tr('ยังไม่มีสมาชิก')}</div>}
                 </div>
               </div>

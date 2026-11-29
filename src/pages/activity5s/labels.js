@@ -66,7 +66,8 @@ export const unitOfRole = (role, picked) =>
   ['standard', 'academic', 'pr'].includes(role) ? role : ['auditor', 'owner'].includes(role) ? 'audit' : (picked || null);
 
 /* 👥 โครงทีม 5ส (29/11 คำสั่ง user): ส่วน 1 คณะกรรมการ (unit ว่าง) = ประธาน · รองประธาน · ผู้ประสานงาน · ที่ปรึกษา
-   ส่วน 2 ทีมย่อย 4 ทีม = หัวหน้าทีม (chairman) · รองหัวหน้าทีม (vice) · สมาชิก (บทบาทประจำทีม) — ทีมตรวจมี ผู้ตรวจ (กลุ่ม A–I) + ผู้รับผิดชอบพื้นที่ */
+   ส่วน 2 ทีมย่อย 4 ทีม = หัวหน้าทีม (chairman) · รองหัวหน้าทีม (vice) · สมาชิก (บทบาทประจำทีม)
+   — ทีมตรวจประเมิน แบ่งสมาชิก 2 กลุ่ม: สมาชิกตรวจประเมิน (auditor · กลุ่ม A–I) + สมาชิกรับผิดชอบพื้นที่ (owner) */
 export const TEAM_UNITS = [
   { value: '',         label: 'คณะกรรมการ' },
   { value: 'standard', label: 'ทีมมาตรฐาน' },
@@ -80,7 +81,7 @@ export const rolesForUnit = (unit) => (!unit
   ? [{ value: 'chairman', label: 'ประธาน' }, { value: 'vice', label: 'รองประธาน' }, { value: 'admin', label: 'ผู้ประสานงาน' }, { value: 'advisor', label: 'ที่ปรึกษา' }]
   : [{ value: 'chairman', label: 'หัวหน้าทีม' }, { value: 'vice', label: 'รองหัวหน้าทีม' },
     ...(unit === 'audit'
-      ? [{ value: 'auditor', label: 'ผู้ตรวจ (สมาชิก)' }, { value: 'owner', label: 'ผู้รับผิดชอบพื้นที่' }]
+      ? [{ value: 'auditor', label: 'สมาชิกตรวจประเมิน' }, { value: 'owner', label: 'สมาชิกรับผิดชอบพื้นที่' }]
       : [{ value: MEMBER_ROLE[unit] || 'standard', label: 'สมาชิก' }])]);
 /** ป้ายบทบาทในตาราง (ตามทีม) */
 export const roleLabel5 = (role, unit) => rolesForUnit(unit || '').find(r => r.value === role)?.label

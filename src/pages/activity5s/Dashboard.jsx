@@ -304,13 +304,15 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
   }
 
   if (data && sec === 'team') {
-    /* 29/11 (user "ส่วนทีม ต้องการแบบนี้" — ผังแบบ Core): ส่วน 1 คณะกรรมการ · ส่วน 2 ทีมย่อย 4 ทีม + ผู้รับผิดชอบพื้นที่ (ของกลาง TeamOrgChart) */
+    /* 29/11 (user "ส่วนทีม ต้องการแบบนี้" — ผังแบบ Core): ส่วน 1 คณะกรรมการ · ส่วน 2 ทีมย่อย 4 ทีม (ของกลาง TeamOrgChart) */
     const rows = data.team.filter(m => m.status === 'Active' && (!needle || `${m.employee_code} ${m.employee_name || ''}`.toLowerCase().includes(needle)));
     const chart = buildTeamChart(rows, {
       teams: [{ key: 'standard', label: 'ทีมมาตรฐาน' }, { key: 'academic', label: 'ทีมวิชาการ' }, { key: 'pr', label: 'ทีมประชาสัมพันธ์' },
-        { key: 'audit', label: 'ทีมตรวจประเมิน' }, { key: 'owner', label: 'ผู้รับผิดชอบพื้นที่', noLead: true }],
-      unitOf: (m) => (m.role === 'owner' ? 'owner' : (m.unit || '')),
-      memberTitle: (m) => (m.role === 'auditor' ? 'ผู้ตรวจ' : m.role === 'owner' ? 'ผู้รับผิดชอบพื้นที่' : 'สมาชิก'),
+        { key: 'audit', label: 'ทีมตรวจประเมิน' }],
+      /* 29/11 user: ทีมตรวจประเมิน แบ่งสมาชิก 2 กลุ่ม = สมาชิกตรวจประเมิน (ผู้ตรวจ A–I) + สมาชิกรับผิดชอบพื้นที่ */
+      memberGroup: (m) => (m.role === 'auditor' ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : ''),
+      groupOrder: ['สมาชิกตรวจประเมิน', 'สมาชิกรับผิดชอบพื้นที่'],
+      memberTitle: (m) => (m.role === 'auditor' ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : 'สมาชิก'),
       sub: (m) => (m.role === 'owner' ? (areaName.get(m.act_area) || '') : m.team ? `${tr('ทีม')} ${m.team}` : ''),
     });
     body = <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ 5ส" />;

@@ -26,6 +26,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-11-29 · smf01 · ผังทีม 5ส: ทีมตรวจประเมินแบ่งสมาชิก 2 กลุ่ม (สมาชิกตรวจประเมิน · สมาชิกรับผิดชอบพื้นที่ · user ยืนยัน) แทนคอลัมน์ผู้รับผิดชอบพื้นที่แยก · `memberGroup/groupOrder` ใน teamChart + TeamOrgChart · ป้ายบทบาท Setting ตาม
 - 2026-11-29 · smf01 · ผังทีมแบบ Core ทุกกิจกรรม (`src/components/TeamOrgChart.jsx` + `src/utils/teamChart.js` + เทส) · 5S Setting ทีม: เลือกทีม→บทบาท + ที่ปรึกษา · กิจกรรมอื่น: ตาราง `act_team` + `src/utils/useTeamSetting.jsx` (Setting/Dashboard ทีม) · SMF/CFO Dashboard ทีมใช้ผังเดียวกัน · เส้นตารางโซน Core ชัดขึ้นอีก (ทับสี inline + กรอบนอก) · migration `20261129b_act_team_main.sql` (ลงแล้ว)
 - 2026-11-29 · smf01 · เส้นคอลัมน์ตารางโซน Core ชัดขึ้น (`--core-grid` · เส้นขวาทุกช่อง ⇒ หัว 2 แถวครบ) + Gantt ใช้เส้นเดียวกัน · `src/index.css` `src/components/PlanGantt.jsx`
 - 2026-11-29 · smf01 · ธีม Core (หัว/ท้ายตาราง · ปุ่ม) เฉพาะหมวด กิจกรรม + แผน-สโตร์ (`data-zone="core"` · `--core-head`) · ตารางเต็มจอ + แถวเติมท้ายลากเส้นคอลัมน์ (`Table5s` · `PlanGantt` แก้ −44 ซ้ำ · CFO ความครบ) · ไฟล์ `src/App.jsx` `src/index.css` `src/pages/activity5s/setting.jsx` `src/components/PlanGantt.jsx` `src/pages/activityCfo/Dashboard.jsx` · UI §6.9.0c
