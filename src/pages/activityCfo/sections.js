@@ -7,7 +7,7 @@ import { CALCS, SETTING_KEYS, STATUS, TEAM_ROLES, labelOf, teamKey } from './lab
 
 const txt = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
 const statusCell = (r) => tr(labelOf(STATUS, r.status));
-const fmtEf = (v) => (v == null ? '-' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 6 }));
+const fmtEf = (v) => (v == null ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 }));   // CFO = ทศนิยม 4 ตำแหน่ง
 
 /** @param {{ efs: any[], usageEfs: any[], settings: Record<string,string> }} ctx */
 export function sectionsFor(ctx) {

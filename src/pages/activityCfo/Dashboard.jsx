@@ -19,9 +19,12 @@ import { KpiCard, MonthlyCharts } from './CfoCharts';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const Note = ({ children }) => <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{children}</div>;
-const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+/* 🔢 CFO = ทศนิยม 4 ตำแหน่งคงที่ทุกค่าที่ใช้คำนวณ (29/11 คำสั่ง user) · คั่นหลักพัน */
+const nf = new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const t3 = (v) => (v == null ? '-' : nf.format(v));
-const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap', zIndex: 1 };
+/* หัวตาราง: ปิด text-transform: uppercase ของ th กลาง (index.css) — หน่วย tCO₂e / Scope ต้องเขียนตามจริง */
+const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap', zIndex: 1, textTransform: 'none', letterSpacing: 'normal' };
+const U = <span style={{ fontWeight: 400, color: 'var(--muted)' }}> (tCO₂e)</span>;
 const td = { padding: '6px 10px', fontSize: 13, color: 'var(--text)', borderBottom: '1px solid var(--border)' };
 const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -147,9 +150,9 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
     const pick = (arr) => scopes.reduce((s, n) => s + arr[n - 1], 0);
     const months = sum.months.map(m => ({
       ...m,
-      total: m.total == null ? null : Math.round(pick(m.scopes) * 1000) / 1000,
-      base: m.base == null ? null : Math.round(pick(m.baseScopes) * 1000) / 1000,
-      target: m.base == null ? null : Math.round(pick(m.baseScopes) * (1 - target / 100) * 1000) / 1000,
+      total: m.total == null ? null : Math.round(pick(m.scopes) * 10000) / 10000,
+      base: m.base == null ? null : Math.round(pick(m.baseScopes) * 10000) / 10000,
+      target: m.base == null ? null : Math.round(pick(m.baseScopes) * (1 - target / 100) * 10000) / 10000,
     }));
     const cum = cumulate(months);
     const shareOf = (v) => (sum.total ? v / sum.total : 0);
@@ -164,7 +167,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
           {SCOPES.map((s, i) => (
             <KpiCard key={s.value} title={s.label} value={t3(sum.scopes[i])} color={SCOPE_COLOR[i]} share={shareOf(sum.scopes[i])}
               change={sum.hasBase ? changePct(sum.scopes[i], sum.compareScopes[i]) : null}
-              note={`${sum.total ? Math.round(shareOf(sum.scopes[i]) * 1000) / 10 : 0}% ${tr('ของทั้งหมด')}`} />
+              note={`${(sum.total ? shareOf(sum.scopes[i]) * 100 : 0).toFixed(2)}% ${tr('ของทั้งหมด')}`} />
           ))}
         </div>
         <MonthlyCharts months={sum.months} cum={cum} scopes={scopes} mLabels={mS} curLabel={curLabel} cmpLabel={cmpLabel} target={target} hasBase={sum.hasBase} />
@@ -172,13 +175,13 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th>
-              <th style={{ ...th, ...num }}>{cmpLabel}</th><th style={{ ...th, ...num }}>{curLabel}</th><th style={{ ...th, ...num }}>{tr('เป้า')}</th>
-              <th style={{ ...th, ...num }}>{tr('ผลต่างจากเป้า')}</th>
-              {scopes.map(n => <th key={n} style={{ ...th, ...num, color: SCOPE_COLOR[n - 1] }}>Scope {n}</th>)}
+              <th style={{ ...th, ...num }}>{cmpLabel}{U}</th><th style={{ ...th, ...num }}>{curLabel}{U}</th><th style={{ ...th, ...num }}>{tr('เป้า')}{U}</th>
+              <th style={{ ...th, ...num }}>{tr('ผลต่างจากเป้า')}{U}</th>
+              {scopes.map(n => <th key={n} style={{ ...th, ...num, color: SCOPE_COLOR[n - 1] }}>Scope {n}{U}</th>)}
             </tr></thead>
             <tbody>
               {months.map((m, i) => {
-                const diff = m.total != null && m.target != null ? Math.round((m.total - m.target) * 1000) / 1000 : null;
+                const diff = m.total != null && m.target != null ? Math.round((m.total - m.target) * 10000) / 10000 : null;
                 return (
                   <tr key={m.month}>
                     <td style={td}>{mL[i]}</td>
@@ -192,9 +195,9 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
               })}
               <tr>
                 <td style={{ ...td, fontWeight: 800, background: 'var(--bg3)' }}>{tr('รวม')}</td>
-                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('base') * 1000) / 1000) : '-'}</td>
-                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(Math.round(totRow('total') * 1000) / 1000)}</td>
-                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('target') * 1000) / 1000) : '-'}</td>
+                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('base') * 10000) / 10000) : '-'}</td>
+                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(Math.round(totRow('total') * 10000) / 10000)}</td>
+                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('target') * 10000) / 10000) : '-'}</td>
                 <td style={{ ...td, background: 'var(--bg3)' }} />
                 {scopes.map(n => <td key={n} style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(sum.scopes[n - 1])}</td>)}
               </tr>
@@ -237,7 +240,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
                 {groups.map(g => (
                   <Fragment key={g.label}>
                     <tr><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
-                      {g.label} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {g.rows.length} {tr('กิจกรรม')} · {t3(Math.round(g.rows.reduce((s, p) => s + p.tco2e, 0) * 1000) / 1000)} tCO₂e</span>
+                      {g.label} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {g.rows.length} {tr('กิจกรรม')} · {t3(Math.round(g.rows.reduce((s, p) => s + p.tco2e, 0) * 10000) / 10000)} tCO₂e</span>
                     </td></tr>
                     {g.rows.map(p => (
                       <tr key={p.id}>
@@ -246,7 +249,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
                         <td style={{ ...td, maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={[p.detail, p.source].filter(Boolean).join(' · ')}>{p.detail || '-'}</td>
                         <td style={td}><MonthStrip months={p.months} due={p.due} labels={mS} /></td>
                         <td style={td}><PctBar pct={p.pct} /></td>
-                        <td style={{ ...td, ...num }}>{p.qty ? nf.format(p.qty) : '0'}</td>
+                        <td style={{ ...td, ...num }}>{nf.format(p.qty || 0)}</td>
                         <td style={{ ...td, color: 'var(--text2)' }}>{p.unit}</td>
                         <td style={{ ...td, ...num, fontWeight: 700 }}>{t3(p.tco2e)}</td>
                       </tr>
@@ -260,7 +263,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)' }}>
           <span>
             {scopeS ? `Scope ${scopeS}` : tr('ทุก Scope')} · {list.length} {tr('กิจกรรม')} · {tr('ครบถึงเดือนปัจจุบัน')} <b style={{ color: 'var(--green)' }}>{full}</b>
-            {' · '}{tr('ขาด')} <b style={{ color: list.length - full ? 'var(--red)' : 'var(--text2)' }}>{list.length - full}</b> · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{t3(Math.round(total * 1000) / 1000)}</b> tCO₂e
+            {' · '}{tr('ขาด')} <b style={{ color: list.length - full ? 'var(--red)' : 'var(--text2)' }}>{list.length - full}</b> · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{t3(Math.round(total * 10000) / 10000)}</b> tCO₂e
           </span>
           <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
             {[['green', 'บันทึกแล้ว'], ['red', 'ถึงกำหนดแต่ยังไม่บันทึก'], [null, 'ยังไม่ถึงกำหนด']].map(([t, l]) => (

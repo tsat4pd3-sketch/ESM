@@ -20,7 +20,7 @@ const sel = { width: 'auto', maxWidth: 240, padding: '4px 8px', borderRadius: 'v
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
 const th = { padding: '7px 9px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)', background: 'var(--bg3)', position: 'sticky', top: 0 };
 const td = { padding: '6px 9px', fontSize: 13, borderTop: '1px solid var(--border)', borderRight: '1px solid var(--border)' };
-const f1 = (n) => (n == null ? '-' : Number(n).toFixed(1));
+/* 🔢 คอลัมน์ทศนิยม = 2 ตำแหน่งคงที่เสมอ (85 → 85.00 · 29/11 คำสั่ง user) */
 const f2 = (n) => (n == null ? '-' : Number(n).toFixed(2));
 
 /* ── โหลดข้อมูลรายปี (ทุกส่วนใช้ชุดเดียวกัน · กดรีเฟรช = tick เปลี่ยน) ─────────────────────────── */
@@ -229,7 +229,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
             ⇒ ขอบซ้าย/ขวาของตารางตรงกับไทล์ใบที่ 4/5 · ตารางสูงเท่ากราฟ 2 อัน (stretch) · จอแคบ = เรียงลงคอลัมน์เดียว */}
         <div style={{ display: 'grid', gridTemplateColumns: wide ? grid5 : 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12, alignContent: 'start' }}>
           {sum.groups.map((g, i) => (
-            <Tile key={g.group} label={`ส${i + 1} ${tr(S_GROUP_LABEL[g.group])} · ${tr('เฉลี่ยทั้งปี')}`} value={f1(g.percent)} unit="%" mark={<Donut percent={g.percent} />} />
+            <Tile key={g.group} label={`ส${i + 1} ${tr(S_GROUP_LABEL[g.group])} · ${tr('เฉลี่ยทั้งปี')}`} value={f2(g.percent)} unit="%" mark={<Donut percent={g.percent} />} />
           ))}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: grid5, gap: 12, alignItems: 'stretch' }}>
@@ -257,8 +257,8 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
                 cols={[
                   { key: 'no', label: 'ลำดับ', width: 56, align: 'right', render: (_r, i) => i + 1 },
                   { key: 'name', label: 'พื้นที่', render: r => `${r.code} ${r.name}` },
-                  ...S_GROUPS.map((g, i) => ({ key: g, label: `ส${i + 1}`, align: 'right', render: r => f1(r.groups[i]) })),
-                  { key: 'avg', label: 'เฉลี่ย', align: 'right', render: r => <b>{f1(r.average)}</b> },
+                  ...S_GROUPS.map((g, i) => ({ key: g, label: `ส${i + 1}`, align: 'right', render: r => f2(r.groups[i]) })),
+                  { key: 'avg', label: 'เฉลี่ย', align: 'right', render: r => <b>{f2(r.average)}</b> },
                 ]} />
             </div>
           ))}
@@ -288,7 +288,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
             { key: 'team', label: 'ทีม', render: r => `${tr('ทีม')} ${r.team}` },
             { key: 'planned', label: 'แผนรวม', align: 'right' },
             { key: 'actual', label: 'ตรวจจริง', align: 'right' },
-            { key: 'percent', label: '% การมีส่วนร่วม', align: 'right', render: r => `${r.percent}%` },
+            { key: 'percent', label: '% การมีส่วนร่วม', align: 'right', render: r => `${f2(r.percent)}%` },
             { key: 'avg', label: 'คะแนนเฉลี่ย', align: 'right', render: r => f2(r.avgScore) },
             { key: 'st', label: 'สถานะ', render: r => { const s = auditorState(r, pass.committee); return <Chip tone={stateTone[s]}>{tr(stateLabel[s])}</Chip>; } },
           ]} />
@@ -336,7 +336,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
           <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '94vh', overflowY: 'auto' }}>
             <h3 style={{ marginTop: 0, fontSize: 17, color: 'var(--text)' }}>{picked.code} {picked.name}</h3>
             <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
-              {tr('ทีม')} {picked.team} · {tr('แผน')} {picked.planned} · {tr('ตรวจจริง')} {picked.actual} · {picked.percent}%
+              {tr('ทีม')} {picked.team} · {tr('แผน')} {picked.planned} · {tr('ตรวจจริง')} {picked.actual} · {f2(picked.percent)}%
             </div>
             <SimpleTable rows={picked.audits} rowKey={r => r.act_audit} empty={tr('ยังไม่มีประวัติการเข้าตรวจ')}
               cols={[

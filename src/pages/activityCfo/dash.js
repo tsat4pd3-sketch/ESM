@@ -3,7 +3,7 @@
    · "รายงานแยก" (EF separate) ไม่รวมยอด Scope — นับแยก + CO2 ชีวมวล (tco2e_bio)
    · เป้ารายเดือน = ปีเทียบเดือนนั้น × (1 − เป้าลด% / 100) · ไม่มีข้อมูลปีเทียบ = null (ห้ามโชว์ 0) */
 
-const r3 = (v) => Math.round(v * 1000) / 1000;
+const r3 = (v) => Math.round(v * 10000) / 10000;   // ปัด 4 ตำแหน่ง (CFO แสดงทศนิยม 4 ตำแหน่ง · คำสั่ง user 29/11)
 const monthOf = (r) => Number(String(r.month).slice(5, 7));
 const sumT = (list) => r3(list.reduce((s, r) => s + Number(r.tco2e || 0), 0));
 
@@ -16,7 +16,7 @@ export function compareYearOf(year, settings) {
 /** % เปลี่ยนเทียบปีเทียบ (ปีเทียบ 0/ไม่มี = null) */
 export function changePct(now, before) {
   if (!before) return null;
-  return Math.round(((now - before) / before) * 1000) / 10;
+  return Math.round(((now - before) / before) * 10000) / 100;   // % ทศนิยม 2 ตำแหน่ง
 }
 
 /**
@@ -86,7 +86,7 @@ export function progressOf({ activities, efScope, rows, year, today }) {
       ...a, scope: ef?.scope ?? null, scope_code: ef?.scope_code ?? '', scope_name: ef?.scope_name ?? '', kind: ef?.kind ?? '', unit: ef?.unit ?? '', source: ef?.name ?? '',
       months: got ? [...got.months].sort((x, y) => x - y) : [], done, due,
       pct: due ? Math.round((doneDue / due) * 100) : null,
-      qty: got ? Math.round(got.qty * 1000) / 1000 : 0, tco2e: got ? r3(got.tco2e) : 0,
+      qty: got ? Math.round(got.qty * 10000) / 10000 : 0, tco2e: got ? r3(got.tco2e) : 0,
     };
   });
 }

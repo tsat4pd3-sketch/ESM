@@ -8,7 +8,8 @@ export const inp = { width: '100%', padding: '6px 8px', borderRadius: 'var(--ctl
 export const sel = { ...inp, width: 'auto' };
 export const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
 export const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
-export const fmtNum = (v) => (v == null ? '-' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+/* 🔢 ตัวเลขผลงาน/เป้า = ทศนิยม 2 ตำแหน่งคงที่ (12 → 12.00 · 29/11 คำสั่ง user) · คั่นหลักพัน */
+export const fmtNum = (v) => (v == null ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export const statusOf = (v) => WF_STATUS.find(s => s.value === v) || { label: v || '-', tone: 'muted' };
 /** ชิปสถานะ (สร้างด้วย createElement — ไฟล์นี้ไม่ใช่ไฟล์คอมโพเนนต์) */
 export const Chip = ({ tone, children }) => createElement('span', { style: {

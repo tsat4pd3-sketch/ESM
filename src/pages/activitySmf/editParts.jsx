@@ -70,7 +70,7 @@ export function MonthEditor({ data, canEdit, reload, yearPick }) {
                   <td style={{ ...td, width: 140 }}><input type="number" style={{ ...inp, textAlign: 'right' }} value={r.target} disabled={!canEdit} onChange={e => setCell(m, 'target', e.target.value)} aria-label={`${tr('เป้าหมาย')} ${names[m - 1]}`} /></td>
                   <td style={{ ...td, width: 140 }}><input type="number" style={{ ...inp, textAlign: 'right' }} value={r.actual} disabled={!canEdit} onChange={e => setCell(m, 'actual', e.target.value)} aria-label={`${tr('ผลงาน')} ${names[m - 1]}`} /></td>
                   <td style={{ ...td, textAlign: 'right', color: t != null && a != null ? (a - t >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--muted)' }}>{t != null && a != null ? fmtNum(a - t) : '-'}</td>
-                  <td style={{ ...td, textAlign: 'right' }}>{pct == null ? '-' : `${pct}%`}</td>
+                  <td style={{ ...td, textAlign: 'right' }}>{pct == null ? '-' : `${Number(pct).toFixed(2)}%`}</td>
                   <td style={td}><input style={inp} value={r.note} disabled={!canEdit} onChange={e => setCell(m, 'note', e.target.value)} aria-label={`${tr('หมายเหตุ')} ${names[m - 1]}`} /></td>
                 </tr>
               );
@@ -80,7 +80,7 @@ export function MonthEditor({ data, canEdit, reload, yearPick }) {
               <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmtNum(totals.t)}</td>
               <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmtNum(totals.a)}</td>
               <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmtNum(totals.a - totals.t)}</td>
-              <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{totals.t ? `${Math.round(totals.a / totals.t * 100)}%` : '-'}</td>
+              <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{totals.t ? `${(totals.a / totals.t * 100).toFixed(2)}%` : '-'}</td>
               <td style={td} />
             </tr>
           </tbody>
@@ -95,7 +95,7 @@ export function IdeaView({ idea, images, evals, projName, onClose }) {
   const st = statusOf(idea.project_status);
   const group = (type) => images.filter(i => i.image_type === type);
   const all = images.map(i => ({ url: i.image_url, title: i.image_type === 'BEFORE' ? 'Before' : 'After', caption: i.image_description || null }));
-  const save = (a, b) => (a != null && b != null && Number(a) > 0 ? `${Math.round((1 - Number(b) / Number(a)) * 100)}%` : '-');
+  const save = (a, b) => (a != null && b != null && Number(a) > 0 ? `${((1 - Number(b) / Number(a)) * 100).toFixed(2)}%` : '-');
   const box = { background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: 12 };
   return (
     <div className="overlay">

@@ -79,7 +79,7 @@ export default function DashboardSmf({ sec, year, yearPick, tick, q, onLoaded })
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 28, fontWeight: 800, color: 'var(--text)' }}>{p.progress == null ? '-' : `${p.progress}%`}</span>
+                  <span style={{ fontSize: 28, fontWeight: 800, color: 'var(--text)' }}>{p.progress == null ? '-' : `${Number(p.progress).toFixed(2)}%`}</span>
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>
                     {p.targetType === 'count'
                       ? `${tr('สำเร็จ')} ${p.done} / ${p.targetCount ?? '-'} ${tr('โครงการ')}`

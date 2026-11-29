@@ -8,8 +8,8 @@ test('summarize: ยอดต่อ Scope ไม่รวมรายงาน�
   const cur = [row(1, 1, 10), row(1, 2, 5), row(2, 3, 1.2346), row(1, 1, 99, { separate: true })];
   const base = [{ ...row(1, 1, 20), month: '2025-01-01' }];
   const s = summarize({ cur, base, target: 5 });
-  assert.equal(s.total, 16.235);
-  assert.deepEqual(s.scopes, [10, 5, 1.235]);
+  assert.equal(s.total, 16.2346);
+  assert.deepEqual(s.scopes, [10, 5, 1.2346]);
   assert.equal(s.months[0].total, 15);
   assert.equal(s.months[0].base, 20);
   assert.equal(s.months[0].target, 19);
@@ -40,7 +40,7 @@ test('progressOf: นับเดือนที่บันทึกเที�
   assert.equal(p.due, 4);
   assert.equal(p.pct, 50);
   assert.equal(p.qty, 15);
-  assert.equal(p.tco2e, 0.038);
+  assert.equal(p.tco2e, 0.0375);
   assert.equal(p.scope, 1);
 });
 
