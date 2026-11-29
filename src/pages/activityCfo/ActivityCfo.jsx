@@ -27,6 +27,7 @@ import { missingField, stamp } from '../activity5s/sections';
 import { ACT_CODE, DASH_SECTIONS, PERM, SETTING_SECTIONS, teamKey } from './labels.js';
 import { sectionsFor } from './sections.js';
 import DashboardCfo from './Dashboard';
+import useEditCfo from './useEditCfo';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -187,11 +188,15 @@ export default function ActivityCfo() {
   const plan = usePlanSetting({ dbTable: 'act_task', activity: ACT_CODE, year, yearPick, canEdit: canSeeded('act_5s', 'manage', role), tick, q, reload,
     onLoaded: planSec ? doneRefresh : undefined, active: planSec, noPermText: 'ไม่มีสิทธิ์แก้แผนงาน', view: tab === 'dashboard' ? 'gantt' : 'table' });
 
+  /* Edit Data → บันทึกรายเดือน (29/11) */
+  const ed = useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q, reload, onLoaded: tab === 'edit' ? doneRefresh : undefined });
+
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
   const why = !canEdit ? 'ไม่มีสิทธิ์แก้ CFO' : 'คลิกเลือกแถวในตารางก่อน';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด · ปุ่มจาง = บอกเหตุผลที่ title */
-  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools]
+  const tools = tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools]
+    : planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools]
     : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools]
     : [
       { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
@@ -208,12 +213,7 @@ export default function ActivityCfo() {
       <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
         {tab === 'dashboard' && sec && !planSec && <DashboardCfo sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
 
-        {tab === 'edit' && (
-          <>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>CFO · Edit Data</div>
-            <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีหน้าบันทึกบนเว็บนี้ — บันทึกรายเดือน / ยืนยันเดือน / Import SAP ทำในรอบถัดไป (Dashboard อ่านข้อมูลที่ย้ายจากเว็บเดิมแล้ว)')}</div>
-          </>
-        )}
+        {tab === 'edit' && ed.body}
 
         {strategySec && st.body}
         {planSec && plan.body}

@@ -104,3 +104,41 @@ export function cumulate(months) {
 
 /** กลุ่มในตารางความครบ (แบบเว็บเดิม): ชื่อหมวด Scope + ชนิดแหล่งปล่อยของ EF เช่น "Mobile Combustion (Mobile Source)" */
 export const groupLabel = (p) => `${p.scope_code} ${p.scope_name || ''}${p.kind ? ` (${p.kind})` : ''}`.trim();
+
+/* ══ ✏️ Edit Data — สูตรปริมาณตาม calc ของกิจกรรม (เหมือนเว็บเดิม CFO_CALCS · 29/11) ══
+   septic = คน × วัน × BOD × 0.001 × I × B0 × MCF (kg CH₄) · tkm = ตัน × กม. · km_fuel = กม. ÷ กม./ลิตร · ว่าง/usage = กรอกปริมาณเอง */
+export const CALC_FIELDS = {
+  septic:  [{ key: 'people', label: 'จำนวนคน' }, { key: 'days', label: 'จำนวนวันทำงาน' }],
+  tkm:     [{ key: 'tons', label: 'น้ำหนัก (ตัน)' }, { key: 'km', label: 'ระยะทาง (กม.)' }],
+  km_fuel: [{ key: 'km', label: 'ระยะทาง (กม.)' }, { key: 'km_per_l', label: 'อัตราสิ้นเปลือง (กม./ลิตร)' }],
+};
+const r6 = (v) => Math.round(v * 1e6) / 1e6;
+
+/** @returns {{ qty: number|null, error: string|null }} */
+export function calcQty(calc, inputs, settings = {}) {
+  const n = (k) => Number(inputs?.[k]);
+  const s = (k) => Number(settings?.[k] || 0);
+  if (calc === 'septic') {
+    if (!(n('people') >= 0) || !(n('days') > 0)) return { qty: null, error: 'ระบุจำนวนคน (0 ขึ้นไป) และจำนวนวันทำงาน (มากกว่า 0)' };
+    return { qty: r6(n('people') * n('days') * s('septic_bod') * 0.001 * s('septic_i') * s('septic_b0') * s('septic_mcf')), error: null };
+  }
+  if (calc === 'tkm') {
+    if (!(n('tons') >= 0) || !(n('km') >= 0)) return { qty: null, error: 'ระบุน้ำหนัก (ตัน) และระยะทาง (กม.) 0 ขึ้นไป' };
+    return { qty: r6(n('tons') * n('km')), error: null };
+  }
+  if (calc === 'km_fuel') {
+    if (!(n('km') >= 0) || !(n('km_per_l') > 0)) return { qty: null, error: 'ระบุระยะทาง (กม.) และอัตราสิ้นเปลือง (กม./ลิตร มากกว่า 0)' };
+    return { qty: r6(n('km') / n('km_per_l')), error: null };
+  }
+  const q = Number(inputs?.qty);
+  if (inputs?.qty === '' || inputs?.qty == null || !Number.isFinite(q) || q < 0) return { qty: null, error: 'ปริมาณต้องเป็นตัวเลข 0 ขึ้นไป' };
+  return { qty: q, error: null };
+}
+
+/** tCO₂e ของปริมาณนี้ (เหมือน view act08_v_entry): บ่อเกรอะ × GWP CH₄ · อื่นๆ × kgco2e · + บรรทัด 3-3 */
+export function tco2eOf({ qty, calc, kgco2e, gwpCh4, kg3 }) {
+  if (qty == null) return null;
+  const main = qty * (calc === 'septic' ? gwpCh4 : kgco2e) / 1000;
+  const up = kg3 ? qty * kg3 / 1000 : 0;
+  return { main: r6(main), up: r6(up), total: r6(main + up) };
+}

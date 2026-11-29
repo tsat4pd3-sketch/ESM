@@ -810,7 +810,10 @@ const RULES = [
        + '· ช่องกรอกมาจาก `KpiBaseInputsPanel` ของกลาง (สิทธิ์ 3 ชั้น + นับแถว + audit ครบแล้ว) '
        + '· `Internal Satisfaction` ของหน่วยสนับสนุน = แบบสอบถามคนละใบรายหน่วย ยังกรอกมือที่หน่วยนั้น '
        + '· 📄 docs/modules/obeya-kpi-board.md §ความพึงพอใจ Q/D',
-    allow: {},
+    allow: {
+      'src/pages/activity5s/auditForm.jsx': '29/11 ใบตรวจ 5S: act02_audit.total_score = ผลรวมคะแนน 25 ข้อของใบตรวจพื้นที่ ไม่ใช่คะแนนความพึงพอใจลูกค้า (คนละเรื่องกับ CSAT)',
+      'src/pages/activity5s/useEdit5s.jsx': '29/11 รายการใบตรวจ 5S แสดง act02_audit.total_score (คะแนนใบตรวจพื้นที่) ไม่ใช่คะแนนความพึงพอใจลูกค้า',
+    },
   },
   {
     id: 'kpi-unit-decimals-via-helper',

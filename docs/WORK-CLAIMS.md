@@ -26,6 +26,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-11-29 · smf01 · 5S Edit Data → ใบตรวจ: รายการใบตรวจ (กรองประเภท/พื้นที่/เดือน) + ฟอร์มให้คะแนน 25 ข้อแยก ส1–ส5 (คะแนน/%/ผลคิดสด · เกณฑ์ pass_self/pass_committee) · เลขที่ S|C-พื้นที่-ววดดปป-ลำดับ (ต่อจากเลขสูงสุด) · Committee ผูกแผนตรวจ · ผู้รับตรวจ = เจ้าของพื้นที่ · ไฟล์ `src/pages/activity5s/useEdit5s.jsx` `auditForm.jsx` `dash.js` (auditPrefix/nextAuditNo/scoreSummary + เทส) · Issue (ข้อ ≤ 3 + รูป) = รอบถัดไป · ไม่มี migration
+- 2026-11-29 · smf01 · CFO Edit Data → บันทึกรายเดือน (ปี/เดือน/Scope/หน่วยงาน · ฟอร์มตามสูตรกิจกรรม · tCO₂e ล่วงหน้า · ยืนยัน/เปิดให้แก้ทั้งเดือน) · ไฟล์ `src/pages/activityCfo/useEditCfo.jsx` `editParts.jsx` `editUtil.js` `dash.js` (calcQty/tco2eOf + เทส) · ไม่มี migration
 - 2026-11-29 · smf01 · ผังทีมแบบสไลด์ Organization 2026: สายกลางประธาน→รองประธาน→ผู้ประสานงาน · ที่ปรึกษาฝั่งขวา (ป้ายเขียว) · ทีมย่อยแถบเขียว + การ์ดเรียงตาราง ทีมใหญ่กว้างกว่า · `src/components/TeamOrgChart.jsx`
 - 2026-11-29 · smf01 · ผังทีม 5ส: ทีมตรวจประเมินแบ่งสมาชิก 2 กลุ่ม (สมาชิกตรวจประเมิน · สมาชิกรับผิดชอบพื้นที่ · user ยืนยัน) แทนคอลัมน์ผู้รับผิดชอบพื้นที่แยก · `memberGroup/groupOrder` ใน teamChart + TeamOrgChart · ป้ายบทบาท Setting ตาม
 - 2026-11-29 · smf01 · ผังทีมแบบ Core ทุกกิจกรรม (`src/components/TeamOrgChart.jsx` + `src/utils/teamChart.js` + เทส) · 5S Setting ทีม: เลือกทีม→บทบาท + ที่ปรึกษา · กิจกรรมอื่น: ตาราง `act_team` + `src/utils/useTeamSetting.jsx` (Setting/Dashboard ทีม) · SMF/CFO Dashboard ทีมใช้ผังเดียวกัน · เส้นตารางโซน Core ชัดขึ้นอีก (ทับสี inline + กรอบนอก) · migration `20261129b_act_team_main.sql` (ลงแล้ว)

@@ -141,3 +141,23 @@ export function teamBucket(role) {
   if (['auditor', 'owner'].includes(role)) return 'audit';
   return 'board';
 }
+
+/* ══ ✏️ Edit Data — ใบตรวจ (29/11 · ยกกติกาเว็บเดิม) ══
+   เลขที่ = S|C-รหัสพื้นที่-ววดดปป-ลำดับ (ค.ศ. 2 หลัก · ลำดับต่อจากเลขสูงสุดของวันนั้น ห้าม count()+1)
+   คะแนนรวม = Σ คะแนน / Σ คะแนนเต็ม × 100 (ทศนิยม 2) · ผ่าน = % ≥ เกณฑ์ของประเภท (pass_self / pass_committee ของปี/ที่) */
+export function auditPrefix(type, areaCode, isoDate) {
+  const d = String(isoDate).slice(0, 10).split('-');
+  return `${type === 'COMMITTEE' ? 'C' : 'S'}-${areaCode}-${d[2]}${d[1]}${d[0].slice(2)}-`;
+}
+export function nextAuditNo(prefix, existing) {
+  const nums = (existing || []).filter(n => String(n).startsWith(prefix)).map(n => Number(String(n).slice(prefix.length)) || 0);
+  return `${prefix}${String(Math.max(0, ...nums) + 1).padStart(2, '0')}`;
+}
+/** @param {{ act_checklist:string, score_max:number }[]} items  @param {Record<string,number>} scores */
+export function scoreSummary(items, scores, passPct) {
+  const max = items.reduce((s, i) => s + Number(i.score_max || 5), 0);
+  const done = items.filter(i => scores[i.act_checklist] != null).length;
+  const total = items.reduce((s, i) => s + (Number(scores[i.act_checklist]) || 0), 0);
+  const percent = max ? Math.round((total / max) * 10000) / 100 : 0;
+  return { total, max, done, count: items.length, percent, result: done === items.length && items.length ? (percent >= passPct ? 'PASS' : 'NEED_IMPROVE') : null };
+}

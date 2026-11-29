@@ -25,6 +25,7 @@ import Dashboard5s from './Dashboard';
 import { FormModal, Table5s } from './setting';
 import useStrategySetting from '../../utils/useStrategySetting';
 import usePlanSetting from '../../utils/usePlanSetting';
+import useEdit5s from './useEdit5s';
 import { SECTIONS, missingField, stamp } from './sections';
 
 const THIS_YEAR = new Date().getFullYear();
@@ -173,7 +174,9 @@ export default function Activity5s() {
   const tableSec = !!cfg;
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาดเอง (กฎ i18n-map-label-at-declaration: ห้าม label: tr('…') ที่จุดประกาศ) */
   const strategySec = tab === 'setting' && sec === 'strategy';
-  const tools = taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
+  /* Edit Data → ใบตรวจ (29/11) — `useEdit5s.jsx` + ฟอร์ม `auditForm.jsx` */
+  const ed = useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q, reload, onLoaded: tab === 'edit' ? doneRefresh : undefined });
+  const tools = tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     /* ปุ่มจาง = บอกเหตุผลที่ title เสมอ (28/11: user กดแล้วไม่รู้ว่าทำไมแก้ไม่ได้ — ที่จริงคือไม่มีสิทธิ์) */
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ 5S' },
@@ -193,12 +196,7 @@ export default function Activity5s() {
           <Dashboard5s sec={sec} year={year} yearPick={yearPick} areas={areas} tick={tick} q={q} onLoaded={doneRefresh} />
         )}
 
-        {tab === 'edit' && (
-          <>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>5S · Edit Data</div>
-            <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีข้อมูลบนหน้านี้ — ส่วนบันทึกใบตรวจทำในรอบถัดไป (Dashboard อ่านใบตรวจที่นำเข้าแล้ว)')}</div>
-          </>
-        )}
+        {tab === 'edit' && ed.body}
 
         {tab === 'setting' && sec === 'strategy' && st.body}
         {taskSec && plan.body}
