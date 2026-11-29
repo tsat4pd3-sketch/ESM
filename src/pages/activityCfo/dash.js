@@ -32,7 +32,7 @@ export function summarize({ cur, base, target }) {
     const was = baseIn.filter(r => monthOf(r) === m);
     const baseT = sumT(was);
     return {
-      month: m, scopes: byScope(now), total: now.length ? sumT(now) : null,
+      month: m, scopes: byScope(now), baseScopes: byScope(was), total: now.length ? sumT(now) : null,
       base: was.length ? baseT : null, target: was.length ? r3(baseT * (1 - target / 100)) : null,
     };
   });
@@ -83,10 +83,24 @@ export function progressOf({ activities, efScope, rows, year, today }) {
     const done = got ? [...got.months].filter(m => m <= Math.max(due, 12)).length : 0;
     const doneDue = got ? [...got.months].filter(m => m <= due).length : 0;
     return {
-      ...a, scope: ef?.scope ?? null, scope_code: ef?.scope_code ?? '', unit: ef?.unit ?? '', source: ef?.name ?? '',
+      ...a, scope: ef?.scope ?? null, scope_code: ef?.scope_code ?? '', scope_name: ef?.scope_name ?? '', kind: ef?.kind ?? '', unit: ef?.unit ?? '', source: ef?.name ?? '',
       months: got ? [...got.months].sort((x, y) => x - y) : [], done, due,
       pct: due ? Math.round((doneDue / due) * 100) : null,
       qty: got ? Math.round(got.qty * 1000) / 1000 : 0, tco2e: got ? r3(got.tco2e) : 0,
     };
   });
 }
+
+/** ยอดสะสมรายเดือน (กราฟเส้น): ปีนี้หยุดที่เดือนสุดท้ายที่มีข้อมูล · ปีเทียบ/เป้า = สะสมทั้งปี (เดือนว่าง = บวก 0) · ไม่มีปีเทียบเลย = null */
+export function cumulate(months) {
+  const lastCur = Math.max(0, ...months.filter(m => m.total != null).map(m => m.month));
+  const hasBase = months.some(m => m.base != null);
+  let c = 0; let b = 0; let t = 0;
+  return months.map(m => {
+    c += m.total || 0; b += m.base || 0; t += m.target || 0;
+    return { month: m.month, cur: m.month <= lastCur ? r3(c) : null, base: hasBase ? r3(b) : null, target: hasBase ? r3(t) : null };
+  });
+}
+
+/** กลุ่มในตารางความครบ (แบบเว็บเดิม): ชื่อหมวด Scope + ชนิดแหล่งปล่อยของ EF เช่น "Mobile Combustion (Mobile Source)" */
+export const groupLabel = (p) => `${p.scope_code} ${p.scope_name || ''}${p.kind ? ` (${p.kind})` : ''}`.trim();

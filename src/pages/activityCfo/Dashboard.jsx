@@ -1,27 +1,31 @@
 /* ══ 🌍 CFO → Dashboard (ยกจากเว็บ TSAT4 Activity "CFO" 29/11 · loop smf01) ══════════════════════════════════════
-   ส่วนย่อย: กลยุทธ์ (PDF e-book ของกลาง) · ภาพรวม (tCO₂e ต่อ Scope เทียบปีฐาน + รายเดือน + รายหมวด) ·
-   ความครบรายกิจกรรม (เดือนที่บันทึก / ถึงกำหนด) · ทีม — แผนงานวาดที่หน้าแม่ (usePlanSetting · Gantt)
+   ส่วนย่อย: กลยุทธ์ (PDF e-book ของกลาง) · ภาพรวม · ความครบรายกิจกรรม · ทีม — แผนงานวาดที่หน้าแม่ (usePlanSetting · Gantt ดูอย่างเดียว)
+   · 29/11 รอบ 2 (user "ปรับให้ดูมืออาชีพ" + ภาพเว็บเดิม): ภาพรวม = ตัวกรอง ปี · หน่วยงาน · Scope → การ์ด KPI (วงสัดส่วน + ▲▼ %)
+     → กราฟรายเดือน ปีเทียบคู่ปีนี้ซ้อน Scope + กราฟสะสม ปีนี้/ปีเทียบ/เป้า (2 ใบแกน X เดียวกัน — ห้ามแกน Y 2 ข้าง) → ตารางรายเดือน
+     · ความครบ = จัดกลุ่มตามหมวด + แหล่งปล่อย · ช่อง 12 เดือน · แถบ % · ปริมาณ/หน่วย/tCO₂e · บรรทัดสรุปท้าย
    · สูตรอยู่ `dash.js` (เทส) · tCO₂e คิดใน view `act08_v_entry` (สูตรเดียวกับเว็บเดิม)
-   · ข้อมูลไม่พอ = เขียนบนจอ (ยังไม่มีข้อมูลปีเทียบ / ยังไม่มีกิจกรรม) ห้ามโชว์ 0 */
-import { useEffect, useMemo, useState } from 'react';
+   · ข้อมูลไม่พอ = เขียนบนจอ ห้ามโชว์ 0 */
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../supabaseClient';
-import { tr } from '../../utils/i18n';
+import { dateLocale, tr } from '../../utils/i18n';
 import { fetchAllPages } from '../../utils/fetchByIds';
 import { getWorkDate } from '../../utils/workDate';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { StrategyBook } from '../../components/StrategyBook';
-import StdBarChart from '../../components/StdBarChart';
 import useFitHeight from '../../utils/useFitHeight';
-import { ACT_CODE, SCOPES, TEAM_ROLES, labelOf } from './labels.js';
-import { changePct, compareYearOf, progressOf, summarize } from './dash.js';
+import { ACT_CODE, SCOPES, SCOPE_COLOR, TEAM_ROLES, labelOf } from './labels.js';
+import { changePct, compareYearOf, cumulate, groupLabel, progressOf, summarize } from './dash.js';
+import { KpiCard, MonthlyCharts } from './CfoCharts';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const Note = ({ children }) => <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{children}</div>;
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 const t3 = (v) => (v == null ? '-' : nf.format(v));
-const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 10px', textAlign: 'left', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', zIndex: 1 };
+const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap', zIndex: 1 };
 const td = { padding: '6px 10px', fontSize: 13, color: 'var(--text)', borderBottom: '1px solid var(--border)' };
 const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
+const monthsLong = () => Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 1)).toLocaleString(dateLocale(), { month: 'long', timeZone: 'UTC' }));
 
 function useCfoData(year, tick) {
   const [got, setGot] = useState({ key: null });
@@ -35,16 +39,17 @@ function useCfoData(year, tick) {
       const rowsOf = (y) => fetchAllPages(() => supabase.from('act08_v_entry')
         .select('id, month, scope, scope_code, scope_name, activity_id, qty, tco2e, tco2e_bio, separate, part, department')
         .gte('month', `${y}-01-01`).lte('month', `${y}-12-01`), { orderBy: 'id' });
-      const [cur, base, acts, efs, team] = await Promise.all([
+      const [cur, base, acts, efs, scopes, team] = await Promise.all([
         rowsOf(year), rowsOf(cmp.year),
         supabase.from('act08_activity').select('id, department, name, detail, ef_id, calc, status').order('department').order('id'),
-        supabase.from('act08_ef').select('id, scope_code, name, unit'),
+        supabase.from('act08_ef').select('id, scope_code, name, unit, kind'),
+        supabase.from('act08_scope').select('code, scope, name'),
         supabase.from('act08_team').select('act_team, employee_code, employee_name, role, department, status').eq('year', year),
       ]);
       if (!alive) return;
       setGot({
-        key, settings, cmp, cur: cur.rows, base: base.rows, activities: acts.data || [], efs: efs.data || [], team: team.data || [],
-        err: st.error?.message || cur.error || base.error || acts.error?.message || efs.error?.message || team.error?.message || '',
+        key, settings, cmp, cur: cur.rows, base: base.rows, activities: acts.data || [], efs: efs.data || [], scopes: scopes.data || [], team: team.data || [],
+        err: st.error?.message || cur.error || base.error || acts.error?.message || efs.error?.message || scopes.error?.message || team.error?.message || '',
       });
     })();
     return () => { alive = false; };
@@ -52,38 +57,75 @@ function useCfoData(year, tick) {
   return got.key === key ? got : null;
 }
 
-function Tile({ label, value, unit, sub, tone }) {
+function FillBox({ children, min = 240 }) {
+  const [ref, h] = useFitHeight(0, min);
+  return <div ref={ref} style={{ ...panel, padding: 0, overflow: 'auto', ...(h != null ? { height: h } : { maxHeight: '60vh' }) }}>{children}</div>;
+}
+
+/** ช่องสถานะ 12 เดือน: บันทึกแล้ว = เขียว · ถึงกำหนดแต่ยังไม่บันทึก = แดง · ยังไม่ถึง = กรอบเปล่า */
+function MonthStrip({ months, due, labels }) {
   return (
-    <div style={{ ...panel, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4, borderTop: `3px solid var(--${tone})` }}>
-      <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>{label}</div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{unit}</span>
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{sub}</div>
+    <div style={{ display: 'flex', gap: 3 }}>
+      {labels.map((m, i) => {
+        const has = months.includes(i + 1);
+        const tone = has ? 'green' : i + 1 <= due ? 'red' : null;
+        return (
+          <span key={m} title={`${m} · ${tr(has ? 'บันทึกแล้ว' : tone ? 'ยังไม่บันทึก' : 'ยังไม่ถึงกำหนด')}`}
+            style={{ width: 13, height: 13, borderRadius: 3, flexShrink: 0, border: `1.5px solid ${tone ? `var(--${tone})` : 'var(--border2)'}`, background: tone ? `var(--${tone}-dim)` : 'transparent' }} />
+        );
+      })}
     </div>
   );
 }
 
-function FillTable({ children, min = 240 }) {
-  const [ref, h] = useFitHeight(0, min);
-  return <div ref={ref} style={{ ...panel, padding: 0, overflow: 'auto', ...(h != null ? { height: h } : { maxHeight: '60vh' }) }}>{children}</div>;
+function PctBar({ pct }) {
+  const tone = pct == null ? 'muted' : pct >= 100 ? 'green' : pct >= 50 ? 'amber' : 'red';
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ width: 80, height: 10, borderRadius: 999, background: 'var(--bg3)', border: '1px solid var(--border)', overflow: 'hidden', flexShrink: 0 }}>
+        {pct ? <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', background: `var(--${tone === 'muted' ? 'border2' : tone})` }} /> : null}
+      </div>
+      <span style={{ fontSize: 12, fontWeight: 700, color: `var(--${tone})`, minWidth: 36, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pct == null ? '-' : `${pct}%`}</span>
+    </div>
+  );
 }
 
 export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded }) {
   const data = useCfoData(year, tick);
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
   const today = getWorkDate();
-  const [scopeF, setScopeF] = useState(0);
-  const sum = useMemo(() => (data ? summarize({ cur: data.cur, base: data.base, target: Number(data.settings.target_percent ?? 5) || 0 }) : null), [data]);
+  const [dept, setDept] = useState('');
+  const [scopeF, setScopeF] = useState(0);        // ภาพรวม: 0 = ทุก Scope
+  const [scopeS, setScopeS] = useState(1);        // ความครบ: เปิดที่ Scope 1 (แบบเว็บเดิม) · 0 = ทุก Scope
+  const target = Number(data?.settings?.target_percent ?? 5) || 0;
+  const depts = useMemo(() => (data ? [...new Set(data.activities.map(a => a.department).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : []), [data]);
+  const byDept = (list) => (dept ? list.filter(r => r.department === dept) : list);
+  const sum = useMemo(() => {
+    if (!data) return null;
+    const f = (list) => (dept ? list.filter(r => r.department === dept) : list);
+    return summarize({ cur: f(data.cur), base: f(data.base), target });
+  }, [data, dept, target]);
   const prog = useMemo(() => {
     if (!data) return [];
-    const efScope = new Map(data.efs.map(e => [e.id, { ...e, scope: Number(String(e.scope_code).split('-')[0]) }]));
+    const scopeName = new Map(data.scopes.map(s => [s.code, s.name]));
+    const efScope = new Map(data.efs.map(e => [e.id, { ...e, scope: Number(String(e.scope_code).split('-')[0]), scope_name: scopeName.get(e.scope_code) || '' }]));
     return progressOf({ activities: data.activities.filter(a => a.status === 'Active'), efScope, rows: data.cur, year, today });
   }, [data, year, today]);
   const needle = q.trim().toLowerCase();
 
   if (sec === 'strategy') return <StrategyBook key={tick} code={ACT_CODE} title="CFO" />;
+  const deptPick = (
+    <select style={sel} value={dept} onChange={e => setDept(e.target.value)} aria-label={tr('หน่วยงาน')}>
+      <option value="">{tr('ทุกหน่วยงาน')}</option>
+      {depts.map(d => <option key={d} value={d}>{d}</option>)}
+    </select>
+  );
+  const scopePick = (value, set, allLabel) => (
+    <select style={sel} value={value} onChange={e => set(Number(e.target.value))} aria-label="Scope">
+      {allLabel && <option value={0}>{tr(allLabel)}</option>}
+      {SCOPES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+    </select>
+  );
   const head = (extra) => (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       {yearPick}
@@ -93,108 +135,141 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
     </div>
   );
   if (!data) return head();
-  const cmpLabel = `${data.cmp.isBase ? tr('ปีฐาน') : tr('ปีก่อน')} ${yearDisplay(data.cmp.year)}`;
+  const cmpLabel = `${data.cmp.isBase ? tr('ปีฐาน') : tr('ปี')} ${yearDisplay(data.cmp.year)}`;
+  const curLabel = `${tr('ปี')} ${yearDisplay(year)}`;
 
   if (sec === 'summary') {
-    if (!data.cur.length) return <>{head()}<Note>{tr('ยังไม่มีข้อมูลรายเดือนของปีนี้ — บันทึกที่ Edit Data (รอบถัดไป) หรือย้ายข้อมูลจากเว็บเดิมก่อน')}</Note></>;
-    const pctTxt = (now, was) => {
-      if (!sum.hasBase) return `${tr('ยังไม่มีข้อมูล')} ${cmpLabel}`;
-      const p = changePct(now, was);
-      return p == null ? `${cmpLabel}: -` : `${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}% ${tr('เทียบ')} ${cmpLabel} (${t3(was)})`;
-    };
-    const mShort = monthsShort();
-    const chart = sum.months.map(m => ({ name: mShort[m.month - 1], value: m.total }));
-    const target = Number(data.settings.target_percent ?? 5) || 0;
+    const filters = <>{deptPick}{scopePick(scopeF, setScopeF, 'ทุก Scope')}</>;
+    if (!byDept(data.cur).length) return <>{head(filters)}<Note>{tr('ยังไม่มีข้อมูลรายเดือนของปีนี้')}{dept ? ` (${dept})` : ''}</Note></>;
+    const mS = monthsShort();
+    const mL = monthsLong();
+    const scopes = scopeF ? [scopeF] : [1, 2, 3];
+    const pick = (arr) => scopes.reduce((s, n) => s + arr[n - 1], 0);
+    const months = sum.months.map(m => ({
+      ...m,
+      total: m.total == null ? null : Math.round(pick(m.scopes) * 1000) / 1000,
+      base: m.base == null ? null : Math.round(pick(m.baseScopes) * 1000) / 1000,
+      target: m.base == null ? null : Math.round(pick(m.baseScopes) * (1 - target / 100) * 1000) / 1000,
+    }));
+    const cum = cumulate(months);
+    const shareOf = (v) => (sum.total ? v / sum.total : 0);
+    const totRow = (k) => months.reduce((s, m) => s + (m[k] || 0), 0);
     return (
       <>
-        {head(<span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เทียบกับ')} {cmpLabel} · {tr('เป้าลด')} {target}%</span>)}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12, alignContent: 'start' }}>
-          <Tile label={tr('รวม Scope 1+2+3')} value={t3(sum.total)} unit="tCO₂e" tone="accent" sub={pctTxt(sum.total, sum.compareTotal)} />
+        {head(<>{filters}<span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เทียบกับ')} {cmpLabel} · {tr('เป้าลด')} {target}% · {tr('รายงานแยก (ไม่รวมยอด)')} {t3(sum.separate)} tCO₂e</span></>)}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 12, alignContent: 'start' }}>
+          <KpiCard title="Total Emission" value={t3(sum.total)} color="var(--text2)" share={1} ring="CO₂"
+            change={sum.hasBase ? changePct(sum.total, sum.compareTotal) : null}
+            note={sum.hasBase ? `${tr('เทียบ')} ${cmpLabel} (${t3(sum.compareTotal)})` : `${tr('ยังไม่มีข้อมูล')} ${cmpLabel}`} />
           {SCOPES.map((s, i) => (
-            <Tile key={s.value} label={s.label} value={t3(sum.scopes[i])} unit="tCO₂e" tone={s.tone} sub={pctTxt(sum.scopes[i], sum.compareScopes[i])} />
+            <KpiCard key={s.value} title={s.label} value={t3(sum.scopes[i])} color={SCOPE_COLOR[i]} share={shareOf(sum.scopes[i])}
+              change={sum.hasBase ? changePct(sum.scopes[i], sum.compareScopes[i]) : null}
+              note={`${sum.total ? Math.round(shareOf(sum.scopes[i]) * 1000) / 10 : 0}% ${tr('ของทั้งหมด')}`} />
           ))}
-          <Tile label={tr('รายงานแยก (Biogenic · HCFC)')} value={t3(sum.separate)} unit="tCO₂e" tone="border2" sub={tr('ไม่รวมในยอด Scope')} />
         </div>
-        <StdBarChart title={`${tr('tCO₂e รายเดือน')} ${yearDisplay(year)}`} data={chart} color="var(--green)" seriesLabel={tr('Scope 1+2+3')} digits={1} yTitle="tCO₂e" height={220} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: 12, alignContent: 'start' }}>
-          <div style={{ ...panel, padding: 0, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>
-                <th style={th}>{tr('เดือน')}</th>{SCOPES.map(s => <th key={s.value} style={{ ...th, ...num }}>{s.label}</th>)}
-                <th style={{ ...th, ...num }}>{tr('รวม')}</th><th style={{ ...th, ...num }}>{cmpLabel}</th><th style={{ ...th, ...num }}>{tr('เป้า')}</th>
-              </tr></thead>
-              <tbody>{sum.months.map(m => (
-                <tr key={m.month}>
-                  <td style={td}>{mShort[m.month - 1]}</td>
-                  {m.scopes.map((v, i) => <td key={i} style={{ ...td, ...num }}>{m.total == null ? '-' : t3(v)}</td>)}
-                  <td style={{ ...td, ...num, fontWeight: 700 }}>{t3(m.total)}</td>
-                  <td style={{ ...td, ...num, color: 'var(--muted)' }}>{t3(m.base)}</td>
-                  <td style={{ ...td, ...num, color: m.total != null && m.target != null && m.total > m.target ? 'var(--red)' : 'var(--muted)' }}>{t3(m.target)}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-          <div style={{ ...panel, padding: 0, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr><th style={th}>{tr('หมวด')}</th><th style={{ ...th, ...num }}>{yearDisplay(year)}</th><th style={{ ...th, ...num }}>{cmpLabel}</th><th style={{ ...th, ...num }}>%</th></tr></thead>
-              <tbody>{sum.categories.map(c => (
-                <tr key={c.key}>
-                  <td style={td}>{c.label}</td>
-                  <td style={{ ...td, ...num, fontWeight: 700 }}>{t3(c.tco2e)}</td>
-                  <td style={{ ...td, ...num, color: 'var(--muted)' }}>{sum.hasBase ? t3(c.base) : '-'}</td>
-                  <td style={{ ...td, ...num, color: 'var(--muted)' }}>{sum.total ? `${Math.round((c.tco2e / sum.total) * 1000) / 10}%` : '-'}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+        <MonthlyCharts months={sum.months} cum={cum} scopes={scopes} mLabels={mS} curLabel={curLabel} cmpLabel={cmpLabel} target={target} hasBase={sum.hasBase} />
+        <div style={{ ...panel, padding: 0, overflow: 'auto', flexShrink: 0 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr>
+              <th style={th}>{tr('เดือน')}</th>
+              <th style={{ ...th, ...num }}>{cmpLabel}</th><th style={{ ...th, ...num }}>{curLabel}</th><th style={{ ...th, ...num }}>{tr('เป้า')}</th>
+              <th style={{ ...th, ...num }}>{tr('ผลต่างจากเป้า')}</th>
+              {scopes.map(n => <th key={n} style={{ ...th, ...num, color: SCOPE_COLOR[n - 1] }}>Scope {n}</th>)}
+            </tr></thead>
+            <tbody>
+              {months.map((m, i) => {
+                const diff = m.total != null && m.target != null ? Math.round((m.total - m.target) * 1000) / 1000 : null;
+                return (
+                  <tr key={m.month}>
+                    <td style={td}>{mL[i]}</td>
+                    <td style={{ ...td, ...num, color: 'var(--text2)' }}>{t3(m.base)}</td>
+                    <td style={{ ...td, ...num, fontWeight: 700 }}>{t3(m.total)}</td>
+                    <td style={{ ...td, ...num, color: 'var(--text2)' }}>{t3(m.target)}</td>
+                    <td style={{ ...td, ...num, fontWeight: 600, color: diff == null ? 'var(--muted)' : diff > 0 ? 'var(--red)' : 'var(--green)' }}>{diff == null ? '-' : `${diff > 0 ? '+' : ''}${nf.format(diff)}`}</td>
+                    {scopes.map(n => <td key={n} style={{ ...td, ...num }}>{m.total == null ? '-' : t3(m.scopes[n - 1])}</td>)}
+                  </tr>
+                );
+              })}
+              <tr>
+                <td style={{ ...td, fontWeight: 800, background: 'var(--bg3)' }}>{tr('รวม')}</td>
+                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('base') * 1000) / 1000) : '-'}</td>
+                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(Math.round(totRow('total') * 1000) / 1000)}</td>
+                <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('target') * 1000) / 1000) : '-'}</td>
+                <td style={{ ...td, background: 'var(--bg3)' }} />
+                {scopes.map(n => <td key={n} style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(sum.scopes[n - 1])}</td>)}
+              </tr>
+            </tbody>
+          </table>
         </div>
       </>
     );
   }
 
   if (sec === 'scope') {
-    const list = prog.filter(p => (!scopeF || p.scope === scopeF)
+    const filters = <>{scopePick(scopeS, setScopeS, 'ทุก Scope')}{deptPick}</>;
+    const list = prog.filter(p => (!scopeS || p.scope === scopeS) && (!dept || p.department === dept)
       && (!needle || `${p.department} ${p.name} ${p.detail || ''} ${p.source}`.toLowerCase().includes(needle)))
-      .sort((a, b) => (a.scope ?? 9) - (b.scope ?? 9) || a.scope_code.localeCompare(b.scope_code, 'en', { numeric: true }) || a.department.localeCompare(b.department));
-    const mShort = monthsShort();
+      .sort((a, b) => (a.scope ?? 9) - (b.scope ?? 9) || a.scope_code.localeCompare(b.scope_code, 'en', { numeric: true })
+        || (a.kind || '').localeCompare(b.kind || '') || a.department.localeCompare(b.department) || a.id - b.id);
+    const groups = [];
+    for (const p of list) {
+      const g = groupLabel(p);
+      if (!groups.length || groups[groups.length - 1].label !== g) groups.push({ label: g, rows: [] });
+      groups[groups.length - 1].rows.push(p);
+    }
+    const mS = monthsShort();
     const due = list[0]?.due ?? 0;
-    const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
+    const full = list.filter(p => p.pct != null && p.pct >= 100).length;
+    const total = list.reduce((s, p) => s + p.tco2e, 0);
     return (
       <>
-        {head(
-          <select style={sel} value={scopeF} onChange={e => setScopeF(Number(e.target.value))} aria-label={tr('Scope')}>
-            <option value={0}>{tr('ทุก Scope')}</option>
-            {SCOPES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>,
-        )}
-        {!data.activities.length ? <Note>{tr('ยังไม่มีกิจกรรม — เพิ่มที่ Setting → กิจกรรม')}</Note> : (
-          <FillTable>
+        {head(filters)}
+        {!list.length ? <Note>{data.activities.length ? tr('ไม่มีกิจกรรมตามตัวกรอง') : tr('ยังไม่มีกิจกรรม — เพิ่มที่ Setting → กิจกรรม')}</Note> : (
+          <FillBox>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
-                <th style={th}>{tr('หมวด')}</th><th style={th}>{tr('หน่วยงาน')}</th><th style={th}>{tr('กิจกรรม')}</th>
-                {mShort.map((m, i) => <th key={m} style={{ ...th, textAlign: 'center', padding: '7px 4px', opacity: i + 1 > due ? 0.5 : 1 }}>{m}</th>)}
-                <th style={{ ...th, ...num }}>{tr('ครบ')}</th><th style={{ ...th, ...num }}>{tr('ปริมาณ')}</th><th style={{ ...th, ...num }}>tCO₂e</th>
+                <th style={th}>{tr('หน่วยงาน')}</th><th style={th}>{tr('กิจกรรม')}</th><th style={th}>{tr('รายละเอียด')}</th>
+                <th style={th}>{tr('รายเดือน')} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>({mS[0]}–{mS[11]})</span></th>
+                <th style={th}>{tr('ครบ')}</th>
+                <th style={{ ...th, ...num }}>{tr('ปริมาณรวม')}</th><th style={th}>{tr('หน่วย')}</th><th style={{ ...th, ...num }}>tCO₂e</th>
               </tr></thead>
-              <tbody>{list.map(p => (
-                <tr key={p.id}>
-                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.scope_code}</td>
-                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.department}</td>
-                  <td style={{ ...td, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={[p.name, p.detail, p.source].filter(Boolean).join(' · ')}>{p.name}{p.detail ? <span style={{ color: 'var(--muted)' }}> · {p.detail}</span> : null}</td>
-                  {mShort.map((m, i) => {
-                    const has = p.months.includes(i + 1);
-                    const late = !has && i + 1 <= due;
-                    return <td key={m} style={{ ...td, textAlign: 'center', padding: '6px 4px', color: has ? 'var(--green)' : late ? 'var(--red)' : 'var(--muted)' }}>{has ? '●' : late ? '○' : '·'}</td>;
-                  })}
-                  <td style={{ ...td, ...num, color: p.pct == null ? 'var(--muted)' : p.pct >= 100 ? 'var(--green)' : p.pct >= 50 ? 'var(--amber)' : 'var(--red)', fontWeight: 700 }}>{p.pct == null ? '-' : `${p.pct}%`}</td>
-                  <td style={{ ...td, ...num }}>{p.qty ? `${nf.format(p.qty)} ${p.unit}` : '-'}</td>
-                  <td style={{ ...td, ...num, fontWeight: 700 }}>{p.tco2e ? t3(p.tco2e) : '-'}</td>
-                </tr>
-              ))}</tbody>
+              <tbody>
+                {groups.map(g => (
+                  <Fragment key={g.label}>
+                    <tr><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
+                      {g.label} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {g.rows.length} {tr('กิจกรรม')} · {t3(Math.round(g.rows.reduce((s, p) => s + p.tco2e, 0) * 1000) / 1000)} tCO₂e</span>
+                    </td></tr>
+                    {g.rows.map(p => (
+                      <tr key={p.id}>
+                        <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.department}</td>
+                        <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.name}</td>
+                        <td style={{ ...td, maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={[p.detail, p.source].filter(Boolean).join(' · ')}>{p.detail || '-'}</td>
+                        <td style={td}><MonthStrip months={p.months} due={p.due} labels={mS} /></td>
+                        <td style={td}><PctBar pct={p.pct} /></td>
+                        <td style={{ ...td, ...num }}>{p.qty ? nf.format(p.qty) : '0'}</td>
+                        <td style={{ ...td, color: 'var(--text2)' }}>{p.unit}</td>
+                        <td style={{ ...td, ...num, fontWeight: 700 }}>{t3(p.tco2e)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
             </table>
-          </FillTable>
+          </FillBox>
         )}
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {list.length} {tr('กิจกรรม')} · <span style={{ color: 'var(--green)' }}>●</span> {tr('บันทึกแล้ว')} · <span style={{ color: 'var(--red)' }}>○</span> {tr('ถึงกำหนดแต่ยังไม่บันทึก')} · {tr('ไม่รวมบรรทัด 3-3 ที่คิดอัตโนมัติ')}
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)' }}>
+          <span>
+            {scopeS ? `Scope ${scopeS}` : tr('ทุก Scope')} · {list.length} {tr('กิจกรรม')} · {tr('ครบถึงเดือนปัจจุบัน')} <b style={{ color: 'var(--green)' }}>{full}</b>
+            {' · '}{tr('ขาด')} <b style={{ color: list.length - full ? 'var(--red)' : 'var(--text2)' }}>{list.length - full}</b> · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{t3(Math.round(total * 1000) / 1000)}</b> tCO₂e
+          </span>
+          <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
+            {[['green', 'บันทึกแล้ว'], ['red', 'ถึงกำหนดแต่ยังไม่บันทึก'], [null, 'ยังไม่ถึงกำหนด']].map(([t, l]) => (
+              <span key={l} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
+                <span style={{ width: 11, height: 11, borderRadius: 3, border: `1.5px solid ${t ? `var(--${t})` : 'var(--border2)'}`, background: t ? `var(--${t}-dim)` : 'transparent' }} />{tr(l)}
+              </span>
+            ))}
+            <span>· {tr('ถึงกำหนด')} {due} {tr('เดือน')} · {tr('ไม่รวมบรรทัด 3-3 ที่คิดอัตโนมัติ')}</span>
+          </span>
         </div>
       </>
     );

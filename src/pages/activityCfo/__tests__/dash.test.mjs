@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changePct, compareYearOf, dueMonths, progressOf, summarize } from '../dash.js';
+import { changePct, compareYearOf, cumulate, dueMonths, groupLabel, progressOf, summarize } from '../dash.js';
 
 const row = (month, scope, tco2e, extra = {}) => ({ month: `2026-${String(month).padStart(2, '0')}-01`, scope, scope_code: `${scope}-1`, scope_name: 'x', tco2e, ...extra });
 
@@ -42,4 +42,15 @@ test('progressOf: นับเดือนที่บันทึกเที�
   assert.equal(p.qty, 15);
   assert.equal(p.tco2e, 0.038);
   assert.equal(p.scope, 1);
+});
+
+test('cumulate: ปีนี้หยุดที่เดือนสุดท้ายที่มีข้อมูล · ปีเทียบสะสมทั้งปี', () => {
+  const months = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, total: i < 2 ? 10 : null, base: 5, target: 4.75 }));
+  const c = cumulate(months);
+  assert.equal(c[1].cur, 20);
+  assert.equal(c[2].cur, null);
+  assert.equal(c[11].base, 60);
+  assert.equal(c[11].target, 57);
+  assert.equal(cumulate(months.map(m => ({ ...m, base: null, target: null })))[0].base, null);
+  assert.equal(groupLabel({ scope_code: '1-2', scope_name: 'Mobile Combustion', kind: 'Mobile Source' }), '1-2 Mobile Combustion (Mobile Source)');
 });

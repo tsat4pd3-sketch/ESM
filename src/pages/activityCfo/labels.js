@@ -29,6 +29,9 @@ export const SCOPES = [
   { value: 3, label: 'Scope 3', tone: 'amber' },
 ];
 
+/* สีของ Scope 1/2/3 บนกราฟ/การ์ด (token เท่านั้น) */
+export const SCOPE_COLOR = ['var(--green)', 'var(--blue)', 'var(--amber)'];
+
 /* ค่าตั้งต้น (act08_setting) ที่แก้ได้ในหน้า Setting → ค่าตั้งต้น · ข้อมูลบริษัท (company_*) แก้รอบ Fr-01 */
 export const SETTING_KEYS = [
   { key: 'base_year',         label: 'ปีฐาน (ค.ศ.)',                       hint: 'ว่าง = เทียบกับปีก่อนหน้า' },
