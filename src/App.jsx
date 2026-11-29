@@ -2029,6 +2029,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
      ทำระหว่าง render (ไม่ใช่ useEffect) เพื่อให้กราฟที่วาดในรอบเดียวกันเห็นหน้าต่างใหม่ทันที · idempotent ต่อ URL */
   const viewKeyRef = useRef(null);
   const viewKey = `${location.pathname}?${location.search}`;
+  /* 🎨 29/11 ธีม Core (หัว/ท้ายตาราง · ปุ่ม) เฉพาะหมวด กิจกรรม + แผน-สโตร์ (STICKY_TAB_GROUPS) — CSS อยู่ท้าย index.css */
+  const zoneNav = NAV_ITEMS.find(n => n.to === location.pathname);
+  const zoneCore = !!zoneNav && inNavGroup(zoneNav, STICKY_TAB_GROUPS);
   if (viewKeyRef.current !== viewKey) { viewKeyRef.current = viewKey; markView(); }
   /* 📺 กรอบจอ TV ชุดเดียวทุกหน้า (16/10) — ตัดสินที่ isTvShell() (utils/displayRotation.js) ที่เดียว
      ⇒ ไม่มี sidebar/rail/กระดิ่ง/ปุ่มเมนู · แถบบนวาดโดย DisplayRotator · หัวเพจทุกหน้าซ่อนด้วย body.esm-tv-shell .ph-chrome */
@@ -2332,7 +2335,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         {viewAsBanner}
         {viewAsModal}
 
-        <main className="app-sheet" style={{   /* 24/11: แผ่นเนื้อหาต่อกับราง (index.css .app-sheet) */
+        <main className="app-sheet" data-zone={zoneCore ? 'core' : undefined} style={{   /* 24/11: แผ่นเนื้อหาต่อกับราง (index.css .app-sheet) · 29/11 data-zone = ธีม Core (กิจกรรม + แผน-สโตร์) */
           flex: 1,
           marginLeft,
           minHeight: 'calc(100vh - var(--tvbar-h, 0px))',   // กรอบจอ TV: แถบบนกินที่ไปแล้ว (body padding-top)

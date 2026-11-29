@@ -26,6 +26,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-11-29 · smf01 · ธีม Core (หัว/ท้ายตาราง · ปุ่ม) เฉพาะหมวด กิจกรรม + แผน-สโตร์ (`data-zone="core"` · `--core-head`) · ตารางเต็มจอ + แถวเติมท้ายลากเส้นคอลัมน์ (`Table5s` · `PlanGantt` แก้ −44 ซ้ำ · CFO ความครบ) · ไฟล์ `src/App.jsx` `src/index.css` `src/pages/activity5s/setting.jsx` `src/components/PlanGantt.jsx` `src/pages/activityCfo/Dashboard.jsx` · UI §6.9.0c
 - 2026-11-29 · smf01 · PlanGantt: แถวเติมท้ายลากเส้นขอบตาราง/เส้นเดือน/เส้นวันนี้ถึงก้นกรอบ (user "ไม่มีเส้นขอบตาราง") · `src/components/PlanGantt.jsx`
 - 2026-11-29 · smf01 · CFO กราฟรายเดือน+สะสมรวมเป็นใบเดียว (แกนซ้าย = รายเดือน · แกนขวา = สะสม · user สั่ง "แยกกันทำไมเปลืองพื้นที่") · ยกเว้นด่าน `no-dual-y-axis` เฉพาะ `src/pages/activityCfo/CfoCharts.jsx` (allow + เหตุผลใน regressionGuards) · ไม่มี migration
 - 2026-11-29 · smf01 · ทศนิยม: CFO 4 ตำแหน่งคงที่ (tCO₂e/ปริมาณ/EF) · 5S + Smart Factory คอลัมน์ทศนิยม 2 ตำแหน่งคงที่ (85.00) · CFO การ์ด KPI เล็กลง · หัวตาราง CFO เขียนหน่วยตามจริง (tCO₂e ไม่ใช่ TCO₂E) · UI-CONVENTIONS §6.9.0b · ไม่มี migration

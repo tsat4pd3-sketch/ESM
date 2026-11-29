@@ -3,6 +3,7 @@
    · หน้า (Activity5s.jsx) ถือ state: แถวที่เลือก · ป๊อปอัป · ปี · คำค้น — ไฟล์นี้บอกว่าแต่ละส่วนมีคอลัมน์/ช่องอะไร
    · คนในทีม = เลือกจากทะเบียน employees (<PersonSelect> · 28/11) เก็บรหัส + ชื่อ snapshot (ไม่ผูก FK — แถวเก่าที่คนไม่อยู่ในทะเบียนยังอยู่ได้) */
 import PersonSelect from '../../components/PersonSelect';
+import useFitHeight from '../../utils/useFitHeight';
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
 
@@ -10,10 +11,13 @@ import { monthsShort } from '../../utils/dateFormat';
 const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg3)' };
 const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)' };
 
+/* 29/11 (user "ตารางพื้นที่ด้านล่างว่าง ใช้งานไม่เต็มพื้นที่ · ทุกขนาดจอ"): กรอบตารางสูงถึงก้นจอ (useFitHeight) + แถวเติมท้าย
+   ลากเส้นคอลัมน์ลงถึงก้นกรอบ (แถวข้อมูลสูง 1px = สูงตามเนื้อหา ⇒ ที่เหลือตกที่แถวเติม) · จอเตี้ยไม่พอ = ถอยไป maxHeight เดิม */
 export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
+  const [ref, fitH] = useFitHeight(0, 200);
   return (
-    <div style={{ overflow: 'auto', maxHeight: '66vh', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+    <div ref={ref} style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(fitH != null ? { height: fitH } : { maxHeight: '66vh' }) }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
         <thead>
           <tr>{cfg.columns.map(c => <th key={c.key} style={{ ...th, width: c.width, textAlign: c.align || 'left' }}>{tr(c.label)}</th>)}</tr>
         </thead>
@@ -22,7 +26,7 @@ export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
             const on = selected === r[cfg.key];
             return (
               <tr key={r[cfg.key]} onClick={() => onSelect(on ? null : r[cfg.key])} onDoubleClick={() => onOpen(r)}
-                style={{ cursor: 'pointer', background: on ? 'var(--bg2-surf)' : undefined, outline: on ? '1px solid var(--accent)' : undefined, opacity: r.status === 'Inactive' ? 0.55 : 1 }}>
+                style={{ height: 1, cursor: 'pointer', background: on ? 'var(--bg2-surf)' : undefined, outline: on ? '1px solid var(--accent)' : undefined, opacity: r.status === 'Inactive' ? 0.55 : 1 }}>
                 {cfg.columns.map(c => (
                   <td key={c.key} style={{ ...td, textAlign: c.align || 'left', fontFamily: c.mono ? 'monospace' : undefined, fontWeight: c.mono ? 700 : undefined }}>
                     {c.render ? c.render(r, ctx) : (r[c.key] ?? '')}
@@ -31,7 +35,8 @@ export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
               </tr>
             );
           })}
-          {rows.length === 0 && <tr><td colSpan={cfg.columns.length} style={{ ...td, color: 'var(--muted)', padding: 16 }}>{empty}</td></tr>}
+          {rows.length === 0 && <tr style={{ height: 1 }}><td colSpan={cfg.columns.length} style={{ ...td, color: 'var(--muted)', padding: 16 }}>{empty}</td></tr>}
+          {fitH != null && rows.length > 0 && <tr aria-hidden="true">{cfg.columns.map(c => <td key={c.key} style={{ borderTop: '1px solid var(--border)' }} />)}</tr>}
         </tbody>
       </table>
     </div>

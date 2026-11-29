@@ -70,7 +70,7 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
   if (!rows.length) return <div style={{ fontSize: 13, color: 'var(--muted)', padding: 16 }}>{empty || tr('ยังไม่มีแผนงาน')}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div ref={fitRef} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--card)', overflow: 'auto', ...(fitH != null ? { height: fitH - 44 } : { maxHeight: '70vh' }) }}>
+      <div ref={fitRef} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--card)', overflow: 'auto', ...(fitH != null ? { height: fitH } : { maxHeight: '70vh' })   /* 29/11: เดิม −44 ซ้ำกับตำนานที่ useFitHeight หักให้แล้ว ⇒ ใต้ตำนานว่าง (user ลูกศรแดง) */ }}>
         {/* 29/11 (user "ไม่มีเส้นขอบตาราง" ใต้แถวสุดท้าย): กล่องใน = flex คอลัมน์สูงเต็มกรอบ · แถวเติมท้าย (flex:1) ลากเส้นแบ่งฝั่งรายการ +
             เส้นเดือน + เส้นวันนี้ ต่อลงไปถึงก้นกรอบ ⇒ ตารางดูครบแม้มีไม่กี่แถว */}
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', minWidth: LEFT + 820 }}>

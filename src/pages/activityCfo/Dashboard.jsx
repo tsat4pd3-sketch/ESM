@@ -60,9 +60,10 @@ function useCfoData(year, tick) {
   return got.key === key ? got : null;
 }
 
+/* กรอบตารางสูงถึงก้นจอ · children = (fit) => <table> — fit = true ให้ตารางสูง 100% + แถวเติมท้ายลากเส้นคอลัมน์ (29/11 user "พื้นที่ด้านล่างว่าง") */
 function FillBox({ children, min = 240 }) {
   const [ref, h] = useFitHeight(0, min);
-  return <div ref={ref} style={{ ...panel, padding: 0, overflow: 'auto', ...(h != null ? { height: h } : { maxHeight: '60vh' }) }}>{children}</div>;
+  return <div ref={ref} style={{ ...panel, padding: 0, overflow: 'auto', ...(h != null ? { height: h } : { maxHeight: '60vh' }) }}>{children(h != null)}</div>;
 }
 
 /** ช่องสถานะ 12 เดือน: บันทึกแล้ว = เขียว · ถึงกำหนดแต่ยังไม่บันทึก = แดง · ยังไม่ถึง = กรอบเปล่า */
@@ -193,7 +194,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
                   </tr>
                 );
               })}
-              <tr>
+              <tr data-total="1">
                 <td style={{ ...td, fontWeight: 800, background: 'var(--bg3)' }}>{tr('รวม')}</td>
                 <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{sum.hasBase ? t3(Math.round(totRow('base') * 10000) / 10000) : '-'}</td>
                 <td style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(Math.round(totRow('total') * 10000) / 10000)}</td>
@@ -228,8 +229,8 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
       <>
         {head(filters)}
         {!list.length ? <Note>{data.activities.length ? tr('ไม่มีกิจกรรมตามตัวกรอง') : tr('ยังไม่มีกิจกรรม — เพิ่มที่ Setting → กิจกรรม')}</Note> : (
-          <FillBox>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <FillBox>{(fit) => (
+            <table style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
               <thead><tr>
                 <th style={th}>{tr('หน่วยงาน')}</th><th style={th}>{tr('กิจกรรม')}</th><th style={th}>{tr('รายละเอียด')}</th>
                 <th style={th}>{tr('รายเดือน')} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>({mS[0]}–{mS[11]})</span></th>
@@ -239,11 +240,11 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
               <tbody>
                 {groups.map(g => (
                   <Fragment key={g.label}>
-                    <tr><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
+                    <tr style={{ height: 1 }}><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
                       {g.label} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {g.rows.length} {tr('กิจกรรม')} · {t3(Math.round(g.rows.reduce((s, p) => s + p.tco2e, 0) * 10000) / 10000)} tCO₂e</span>
                     </td></tr>
                     {g.rows.map(p => (
-                      <tr key={p.id}>
+                      <tr key={p.id} style={{ height: 1 }}>
                         <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.department}</td>
                         <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.name}</td>
                         <td style={{ ...td, maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={[p.detail, p.source].filter(Boolean).join(' · ')}>{p.detail || '-'}</td>
@@ -256,9 +257,10 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
                     ))}
                   </Fragment>
                 ))}
+                {fit && <tr aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <td key={i} />)}</tr>}
               </tbody>
             </table>
-          </FillBox>
+          )}</FillBox>
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)' }}>
           <span>
