@@ -1,0 +1,24 @@
+# 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08)
+
+อัพเดท 2026-11-29 (loop smf01) · ยกจากเว็บ TSAT4 Activity "CFO" (activity01 `mt_cfo_*` / `tx_cfo_*`) ตามคำสั่ง user
+
+## ตาราง (MAIN · `supabase/migrations/20261129_act08_cfo_main.sql`)
+- `act08_scope` 23 หมวด TGO · `act08_gwp` (AR5) · `act08_ef_ref` ตารางอ้างอิง EF (TGO AR5 V2 + CFP อบก.) · `act08_ef` สำเนา EF ที่กิจกรรมใช้
+- `act08_usage_ef` EF SAP (kgCO₂e ต่อ 1 หน่วย SAP) · `act08_activity` กิจกรรม (EF · สูตร calc · ef3_id = บรรทัด 3-3)
+- `act08_entry` ข้อมูลรายเดือน 1 แถว = กิจกรรม × เดือน (ef_id / gwp_code / ef3_id = ค่าตอนบันทึก) · `act08_setting` ค่าตั้งต้น + company_*
+- `act08_team` ทีมรายปี (ผู้จัดทำ admin · ตัวแทนหน่วยงาน member + department) · `act08_s3_assess` Fr-03.2 · `act08_revision` บันทึกการปรับปรุง
+- view `act08_v_entry` (tCO₂e ต่อแถว — สูตรเดียวกับเว็บเดิม) · `act08_v_month`
+- id (bigint) ย้ายจากเว็บเดิมตรงๆ — FK ไม่ต้องแปลง · ตัดกลุ่มวัสดุเดิม (mat_group / material / tx_material = ว่างในเว็บเดิม)
+- เขียน = `has_perm('act_cfo:manage')` (role manager) · แผนงานใช้ `act_task` (activity = act08) · กลยุทธ์ = `act_strategy`
+
+## กติกา (ยกจากเว็บเดิม — ห้ามเปลี่ยนโดยไม่ถาม user)
+- 🔴 **tCO₂e คิดใน view `act08_v_entry` ที่เดียว** (qty × kgco2e / 1000 · บ่อเกรอะ = qty kg CH₄ × GWP CH₄ · 3-3 = part `upstream`) — ห้ามคิดซ้ำในหน้า
+- 🔴 **EF ที่ถูกใช้แล้วห้ามแก้ค่า** — ค่าเปลี่ยน = แถวใหม่ + ปิดแถวเดิม (Inactive) ⇒ ผลย้อนหลังไม่เปลี่ยน
+- "รายงานแยก" (EF `separate` + CO₂ ชีวมวล `tco2e_bio`) ไม่รวมยอด Scope
+- ปีเทียบ = `base_year` (ถ้าตั้ง) ไม่งั้นปีก่อน · เป้ารายเดือน = ปีเทียบ × (1 − `target_percent`/100) · สูตร Dashboard `src/pages/activityCfo/dash.js` (เทส)
+- กิจกรรมที่มีข้อมูลรายเดือนแล้วลบไม่ได้ → ปิด (Inactive)
+
+## สถานะ
+- ✅ รอบ 1: Dashboard (กลยุทธ์ · ภาพรวม · ความครบรายกิจกรรม · แผนงาน Gantt · ทีม) · Setting (กลยุทธ์ · ทีม · แผนงาน · กิจกรรม · ค่าตั้งต้น)
+- ⏳ ข้อมูลเดิม: SQL นำเข้า `C:\Work\projects\ESM\import\cfo_*.sql` (user รันใน SQL Editor · `act08_ef_ref` ย้ายเฉพาะแถวที่ถูกอ้าง 32 แถว — ที่เหลือ 1,034 แถวมากับหน้า Emission Factor)
+- ⏳ รอบถัดไป: Edit Data (บันทึกรายเดือน · บ่อเกรอะ คน × วัน · ยืนยัน/เปิดเดือน · Import SAP) · Emission Factor (ตารางอ้างอิง + สร้างสำเนา EF) · ฟอร์ม TGO Fr-01 / Fr-03.1 / Fr-03.2 / Fr-04.1 / Fr-04.2

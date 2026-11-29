@@ -1,0 +1,92 @@
+/* ══ 🌍 CFO → สูตร Dashboard (ฟังก์ชันล้วน · มีเทส `__tests__/dash.test.mjs`) — ตรรกะเดียวกับเว็บเดิม `GET cfo/summary` + `cfo/progress` ══
+   · แถวเข้า = act08_v_entry (tco2e คิดใน view แล้ว: qty × kgco2e / 1000 · บ่อเกรอะ × GWP CH4 · 3-3 = part upstream)
+   · "รายงานแยก" (EF separate) ไม่รวมยอด Scope — นับแยก + CO2 ชีวมวล (tco2e_bio)
+   · เป้ารายเดือน = ปีเทียบเดือนนั้น × (1 − เป้าลด% / 100) · ไม่มีข้อมูลปีเทียบ = null (ห้ามโชว์ 0) */
+
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const monthOf = (r) => Number(String(r.month).slice(5, 7));
+const sumT = (list) => r3(list.reduce((s, r) => s + Number(r.tco2e || 0), 0));
+
+/** ปีที่ใช้เทียบ: ปีฐานใน setting (ถ้าไม่ใช่ปีเดียวกัน) ไม่งั้นปีก่อนหน้า */
+export function compareYearOf(year, settings) {
+  const base = Number(settings?.base_year) || null;
+  return { year: base && base !== year ? base : year - 1, isBase: !!base && base !== year };
+}
+
+/** % เปลี่ยนเทียบปีเทียบ (ปีเทียบ 0/ไม่มี = null) */
+export function changePct(now, before) {
+  if (!before) return null;
+  return Math.round(((now - before) / before) * 1000) / 10;
+}
+
+/**
+ * @param {{ cur: any[], base: any[], target: number }} p  cur/base = แถว act08_v_entry ของปีนี้/ปีเทียบ
+ */
+export function summarize({ cur, base, target }) {
+  const curIn = cur.filter(r => !r.separate);
+  const baseIn = base.filter(r => !r.separate);
+  const byScope = (list) => [1, 2, 3].map(n => sumT(list.filter(r => Number(r.scope) === n)));
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const m = i + 1;
+    const now = curIn.filter(r => monthOf(r) === m);
+    const was = baseIn.filter(r => monthOf(r) === m);
+    const baseT = sumT(was);
+    return {
+      month: m, scopes: byScope(now), total: now.length ? sumT(now) : null,
+      base: was.length ? baseT : null, target: was.length ? r3(baseT * (1 - target / 100)) : null,
+    };
+  });
+  const cat = {};
+  for (const [list, field] of [[curIn, 'tco2e'], [baseIn, 'base']]) {
+    for (const r of list) {
+      const k = r.scope_code;
+      cat[k] = cat[k] || { key: k, scope: Number(r.scope), label: `${k} ${r.scope_name || ''}`.trim(), tco2e: 0, base: 0 };
+      cat[k][field] += Number(r.tco2e || 0);
+    }
+  }
+  const categories = Object.values(cat).map(c => ({ ...c, tco2e: r3(c.tco2e), base: r3(c.base) }))
+    .sort((a, b) => a.scope - b.scope || Number(a.key.split('-')[1]) - Number(b.key.split('-')[1]));
+  const sepOf = (all) => r3(all.filter(r => r.separate).reduce((s, r) => s + Number(r.tco2e || 0), 0) + all.reduce((s, r) => s + Number(r.tco2e_bio || 0), 0));
+  return {
+    total: sumT(curIn), scopes: byScope(curIn),
+    compareTotal: sumT(baseIn), compareScopes: byScope(baseIn),
+    hasBase: baseIn.length > 0, months, categories,
+    separate: sepOf(cur), separateBase: sepOf(base),
+  };
+}
+
+/** เดือนที่ "ถึงกำหนด" ของปีนั้น (ปีก่อน = 12 · ปีหน้า = 0 · ปีนี้ = ถึงเดือนปัจจุบัน) · today = 'YYYY-MM-DD' */
+export function dueMonths(year, today) {
+  const y = Number(today.slice(0, 4));
+  if (year < y) return 12;
+  if (year > y) return 0;
+  return Number(today.slice(5, 7));
+}
+
+/**
+ * ความครบรายกิจกรรม (เว็บเดิม getScopeAccount): ต่อกิจกรรม = เดือนที่บันทึกแล้ว / ถึงกำหนด · ปริมาณรวม · tCO2e
+ * @param {{ activities: any[], efScope: Map<number, {scope:number, scope_code:string, unit:string, name:string}>, rows: any[], year: number, today: string }} p
+ *   rows = act08_v_entry (เฉพาะ part main) ของปีนั้น
+ */
+export function progressOf({ activities, efScope, rows, year, today }) {
+  const due = dueMonths(year, today);
+  const byAct = new Map();
+  for (const r of rows) {
+    if ((r.part || 'main') !== 'main') continue;
+    const a = byAct.get(r.activity_id) || { months: new Set(), qty: 0, tco2e: 0 };
+    a.months.add(monthOf(r)); a.qty += Number(r.qty || 0); a.tco2e += Number(r.tco2e || 0);
+    byAct.set(r.activity_id, a);
+  }
+  return activities.map(a => {
+    const got = byAct.get(a.id);
+    const ef = efScope.get(a.ef_id);
+    const done = got ? [...got.months].filter(m => m <= Math.max(due, 12)).length : 0;
+    const doneDue = got ? [...got.months].filter(m => m <= due).length : 0;
+    return {
+      ...a, scope: ef?.scope ?? null, scope_code: ef?.scope_code ?? '', unit: ef?.unit ?? '', source: ef?.name ?? '',
+      months: got ? [...got.months].sort((x, y) => x - y) : [], done, due,
+      pct: due ? Math.round((doneDue / due) * 100) : null,
+      qty: got ? Math.round(got.qty * 1000) / 1000 : 0, tco2e: got ? r3(got.tco2e) : 0,
+    };
+  });
+}
