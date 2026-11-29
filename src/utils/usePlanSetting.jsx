@@ -3,7 +3,8 @@
    · คลิกแถว = เลือก (แก้ไข/ลบ) · ดับเบิลคลิก = แก้ไข · ลบข้อหลัก = ข้อย่อยหายด้วย (บอกก่อนลบ)
    · ผู้รับผิดชอบเลือกจากทะเบียนพนักงาน (PersonSelect ผ่าน FormModal type person) · ตาราง/ฟอร์มของกลางจาก 5S
    · 29/11 (คำสั่ง user "แผนงานต้องเพิ่ม แก้ไข ลบได้ · แต่ละปีสร้างแผนตามกลยุทธ์ของทีม · ทุกกิจกรรม"):
-     `view: 'gantt'` = แก้บน Gantt ได้เลย (Dashboard) · ปุ่ม "คัดลอกแผนจากปีที่แล้ว" = โครงแผนปีก่อน (วันที่ +1 ปี · % = 0 · ข้อย่อยตามข้อหลัก)
+     `view: 'gantt'` = Dashboard **ดูอย่างเดียว** (29/11 user ย้ำ "แสดงใน Dashboard ห้าม Import เพิ่ม แก้ไข ลบ — ดูได้อย่างเดียว"
+       ⇒ tools ว่าง · Gantt ไม่มีเลือก/ดับเบิลคลิก · แก้ที่ Setting → แผนงาน เท่านั้น) · ปุ่ม "คัดลอกแผนจากปีที่แล้ว" = โครงแผนปีก่อน (วันที่ +1 ปี · % = 0 · ข้อย่อยตามข้อหลัก)
      · `unitOptions` = ข้อหลักผูกโครงการ (Smart Factory · คอลัมน์ unit) */
 import { useEffect, useMemo, useState } from 'react';
 import PlanGantt from '../components/PlanGantt';
@@ -170,31 +171,31 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
 
   const why = !canEdit ? (noPermText || 'ไม่มีสิทธิ์แก้แผนงาน') : 'คลิกเลือกแถวก่อน';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด */
-  const tools = [
+  const ro = view === 'gantt';
+  const tools = ro ? [] : [
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !canEdit, why },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(canEdit && current), why },
     { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(canEdit && current), why },
     { key: 'import', label: 'คัดลอกแผนจากปีที่แล้ว', onClick: copyPrev, disabled: !canEdit || busy, why: !canEdit ? why : 'กำลังทำงาน…' },
   ];
 
-  const emptyText = canEdit ? tr('ยังไม่มีแผนงานของปีนี้ — กด ➕ เพิ่ม หรือ คัดลอกแผนจากปีที่แล้ว') : tr('ยังไม่มีแผนงานของปีนี้');
+  const emptyText = ro ? tr('ยังไม่มีแผนงานของปีนี้ — สร้างที่ Setting → แผนงาน') : canEdit ? tr('ยังไม่มีแผนงานของปีนี้ — กด ➕ เพิ่ม หรือ คัดลอกแผนจากปีที่แล้ว') : tr('ยังไม่มีแผนงานของปีนี้');
   const body = (
     <>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {yearPick}
         <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-          {loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}`}
+          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}`}
         </span>
       </div>
-      {!canEdit && view !== 'gantt' && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้แผนงาน')}</div>}
+      {!canEdit && !ro && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้แผนงาน')}</div>}
       {got.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{got.err}</div>}
       {view === 'gantt'
         ? (loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-          : <PlanGantt rows={raw} year={year} today={getWorkDate()} query={q} selected={pick} onSelect={setPick}
-              onOpen={(r) => canEdit && openEdit(r)} empty={emptyText} />)
+          : <PlanGantt rows={raw} year={year} today={getWorkDate()} query={q} empty={emptyText} />)
         : <Table5s cfg={cfg} rows={shown} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)}
             empty={loading ? tr('กำลังโหลด…') : emptyText} />}
-      {form && (
+      {form && !ro && (
         <FormModal cfg={cfg} mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: typeof next === 'function' ? next(f.value) : next }))}
           onSave={save} onClose={() => setForm(null)} />
