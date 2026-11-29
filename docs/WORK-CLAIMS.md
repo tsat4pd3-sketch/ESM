@@ -22,7 +22,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-11-27 22:19 · ปรับหน้าออกแบบใบงาน e-Workflow ให้ใช้ง่าย (ซ่อนช่องเทคนิค · พรีวิวผู้รับงาน · ผู้อนุมัติภาษาคน · จัดลำดับ 4 ขั้น · ช่อง Cost Center / หลายเครื่อง) · แตะ: `src/pages/WorkflowDesigner.jsx` `src/utils/wfSchema.js` `src/components/WfFormFields.jsx` `docs/modules/e-workflow.md` · migration: function `wf_check_data` + ใหม่ `wf_preview_step` (Main)
-
+- smf01 · เริ่ม 2026-11-29 12:30 · CFO รอบ 1 (ยกจากเว็บ TSAT4 Activity): ตาราง `act08_*` + view + ย้ายข้อมูลจาก activity01 · หน้า `src/pages/activityCfo/**` (Dashboard สรุป/Scope/แผนงาน/ทีม · Setting กลยุทธ์/ทีม/กิจกรรม/ค่าตั้งต้น/แผนงาน) · แตะ: `src/App.jsx` (route CFO) `src/utils/usePlanSetting.jsx` · migration `20261129_act08_cfo_main.sql` (Main)
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
