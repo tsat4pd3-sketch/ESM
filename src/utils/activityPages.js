@@ -21,6 +21,7 @@ export const ACTIVITIES = [
   { key: 'lean',     path: '/activity-lean',     code: 'act07', label: 'Lean' },
   { key: 'cfo',      path: '/activity-cfo',      code: 'act08', label: 'CFO' },
   { key: 'cfp',      path: '/activity-cfp',      code: 'act09', label: 'CFP' },
+  { key: 'energy',   path: '/activity-energy',   code: 'act10', label: 'Energy' },   // 29/11 คำสั่ง user "กิจกรรมสร้างเพิ่ม Energy" (คนละหน้ากับ /energy พลังงานไฟฟ้าของ MTN)
 ];
 
 /* 3 ส่วนของทุกกิจกรรม = ข้อย่อยใน Sub Bar (`?tab=`) — แท็บแรก = ค่าตั้งต้น */

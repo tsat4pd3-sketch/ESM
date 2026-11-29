@@ -26,6 +26,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-11-29 · smf01 · กิจกรรมที่ 10 **Energy** (`/activity-energy` · act10 · หน้า Activity.jsx ของกลาง · คนละหน้ากับ /energy ของ MTN) · แผน-สโตร์ หัวข้อ **กลยุทธ์** มาก่อน Sale & Marketing (`/logistic-strategy` · PDF e-book ของกลาง · act_strategy รหัส act90) · ไฟล์ `src/utils/activityPages.js` `src/App.jsx` `src/pages/LogisticStrategy.jsx` `src/pages/PermissionsManagement.jsx` `src/i18n/en.js` · migration `20261129c_act_activity_energy_logistic.sql` (ลงแล้วผ่าน MCP)
+- 2026-11-29 · smf01 · PlanGantt หัวตารางธีม Core + การ์ดลอยเมื่อชี้แถว (`src/components/PlanTip.jsx`) · ผังทีมเรียงแถวเดียว สมาชิกเรียงลงคอลัมน์ ทีมแบ่งกลุ่มแตกคอลัมน์ย่อย + รูปพนักงานจาก employees.image_url + ซ่อน/ขยายทีม
 - 2026-11-29 · smf01 · 5S Edit Data → ใบตรวจ: รายการใบตรวจ (กรองประเภท/พื้นที่/เดือน) + ฟอร์มให้คะแนน 25 ข้อแยก ส1–ส5 (คะแนน/%/ผลคิดสด · เกณฑ์ pass_self/pass_committee) · เลขที่ S|C-พื้นที่-ววดดปป-ลำดับ (ต่อจากเลขสูงสุด) · Committee ผูกแผนตรวจ · ผู้รับตรวจ = เจ้าของพื้นที่ · ไฟล์ `src/pages/activity5s/useEdit5s.jsx` `auditForm.jsx` `dash.js` (auditPrefix/nextAuditNo/scoreSummary + เทส) · Issue (ข้อ ≤ 3 + รูป) = รอบถัดไป · ไม่มี migration
 - 2026-11-29 · smf01 · CFO Edit Data → บันทึกรายเดือน (ปี/เดือน/Scope/หน่วยงาน · ฟอร์มตามสูตรกิจกรรม · tCO₂e ล่วงหน้า · ยืนยัน/เปิดให้แก้ทั้งเดือน) · ไฟล์ `src/pages/activityCfo/useEditCfo.jsx` `editParts.jsx` `editUtil.js` `dash.js` (calcQty/tco2eOf + เทส) · ไม่มี migration
 - 2026-11-29 · smf01 · ผังทีมแบบสไลด์ Organization 2026: สายกลางประธาน→รองประธาน→ผู้ประสานงาน · ที่ปรึกษาฝั่งขวา (ป้ายเขียว) · ทีมย่อยแถบเขียว + การ์ดเรียงตาราง ทีมใหญ่กว้างกว่า · `src/components/TeamOrgChart.jsx`

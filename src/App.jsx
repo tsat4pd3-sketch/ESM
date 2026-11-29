@@ -81,6 +81,7 @@ const ScanLanding   = lazy(() => import('./pages/ScanLanding'));
 const AddUser      = lazy(() => import('./pages/AddUser'));
 const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
+const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
@@ -237,6 +238,8 @@ export const NAV_ITEMS = [
   { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
   { to: '/planner-sales',   icon: '📈', label: 'Planner & Sales',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
+  /* 📘 29/11 (คำสั่ง user "แผน-สโตร์ เพิ่ม กลยุทธ์ ก่อน Sale & Marketing") — PDF e-book แบบกลยุทธ์กิจกรรม (act_strategy รหัส act90) */
+  { to: '/logistic-strategy', icon: '📘', label: 'กลยุทธ์ แผน-สโตร์',      group: LOGISTIC_GROUPS.inbound, sub: 'กลยุทธ์' },
 
   /* 📉 บอร์ด Monitoring (01/10) = แท็บ `?tab=monitoring` ของ Stock Management แล้ว (16/11 · คำสั่ง user)
      🔴 ถอด `alsoIn: 'ฝ่ายผลิต'` ไปแล้ว 11/11 · **อย่าเอาเมนูแยกหรือทางลัดกลับโดยไม่ถาม user** */
@@ -282,6 +285,7 @@ export const NAV_ITEMS = [
   { to: '/activity-lean',   icon: '📉', label: 'Lean',          group: 'กิจกรรม' },
   { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
+  { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
@@ -395,7 +399,7 @@ export const navSubOf = (item, group) => (isNavGuest(item, group) ? item.alsoInS
 /* ลำดับหัวข้อย่อยต่อหมวด — หมวดที่ไม่อยู่ในนี้ = ลำดับตาม NAV_ITEMS เดิมเป๊ะ
    แถวที่ไม่มีหัวข้อในหมวดที่มีลำดับ = ไปท้ายสุด (ไม่หาย) · 24/11 คำสั่ง user */
 export const NAV_SUB_ORDER = {
-  [LOGISTIC_GROUPS.inbound]: ['Sale & Marketing', 'Planning', 'Store'],
+  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store'],   // 29/11 กลยุทธ์มาก่อน (คำสั่ง user)
 };
 export function orderNavItems(items, group) {
   const order = NAV_SUB_ORDER[group];
@@ -2570,6 +2574,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               } />
               <Route path="/customer-demand" element={
                 <RoleRoute path="/customer-demand" userRole={role}><CustomerDemand /></RoleRoute>
+              } />
+              <Route path="/logistic-strategy" element={
+                <RoleRoute path="/logistic-strategy" userRole={role}><LogisticStrategy /></RoleRoute>
               } />
               <Route path="/planner-sales" element={
                 <RoleRoute path="/planner-sales" userRole={role}><PlannerSales /></RoleRoute>

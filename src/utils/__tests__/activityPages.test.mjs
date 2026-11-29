@@ -9,7 +9,7 @@ const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8');
 const perm = readFileSync(new URL('../../pages/PermissionsManagement.jsx', import.meta.url), 'utf8');
 
 test('กิจกรรมทุกตัวอยู่ใน NAV_ITEMS หมวดกิจกรรม + PAGE_GROUPS + มีข้อย่อย 3 ส่วน', () => {
-  assert.equal(ACTIVITIES.length, 9);
+  assert.equal(ACTIVITIES.length, 10);   // 29/11 + Energy
   for (const a of ACTIVITIES) {
     assert.match(app, new RegExp(`to: '${a.path}'[^\\n]*group: '${ACTIVITY_GROUP}'`), `${a.path} ไม่อยู่ใน NAV_ITEMS หมวด ${ACTIVITY_GROUP}`);
     assert.ok(perm.includes(`'page:${a.path}'`), `${a.path} ไม่มีแถวใน PAGE_GROUPS (/permissions)`);

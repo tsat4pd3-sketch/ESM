@@ -17,6 +17,8 @@ const EN = {
   'พนักงาน': 'People',
   'Logistic - Planning & Store (แผนงาน + ป้อนของเข้าไลน์)': 'Logistics - Planning & Store (plan + feed lines)',
   'แผน-สโตร์': 'Plan-Store',
+  'กลยุทธ์ แผน-สโตร์': 'Plan-Store Strategy',   // 29/11 /logistic-strategy
+  'กลยุทธ์': 'Strategy',
   'Logistic - Warehouse & Delivery (ส่งลูกค้า)': 'Logistics - Warehouse & Delivery (to customers)',
   'จัดส่ง': 'Delivery',
   'การตรวจสอบและซ่อมบำรุง': 'Inspection & Maintenance',
