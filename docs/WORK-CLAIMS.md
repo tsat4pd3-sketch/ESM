@@ -26,6 +26,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-11-29 · smf01 · PlanGantt: แถวเติมท้ายลากเส้นขอบตาราง/เส้นเดือน/เส้นวันนี้ถึงก้นกรอบ (user "ไม่มีเส้นขอบตาราง") · `src/components/PlanGantt.jsx`
+- 2026-11-29 · smf01 · CFO กราฟรายเดือน+สะสมรวมเป็นใบเดียว (แกนซ้าย = รายเดือน · แกนขวา = สะสม · user สั่ง "แยกกันทำไมเปลืองพื้นที่") · ยกเว้นด่าน `no-dual-y-axis` เฉพาะ `src/pages/activityCfo/CfoCharts.jsx` (allow + เหตุผลใน regressionGuards) · ไม่มี migration
 - 2026-11-29 · smf01 · ทศนิยม: CFO 4 ตำแหน่งคงที่ (tCO₂e/ปริมาณ/EF) · 5S + Smart Factory คอลัมน์ทศนิยม 2 ตำแหน่งคงที่ (85.00) · CFO การ์ด KPI เล็กลง · หัวตาราง CFO เขียนหน่วยตามจริง (tCO₂e ไม่ใช่ TCO₂E) · UI-CONVENTIONS §6.9.0b · ไม่มี migration
 - 2026-11-29 · smf01 · CFO Dashboard หน้าตาแบบเว็บเดิม (user "ปรับให้ดูมืออาชีพ"): การ์ด KPI วงสัดส่วน + ▲▼ % · กราฟรายเดือนปีเทียบคู่ปีนี้ซ้อน Scope + กราฟสะสม (2 ใบแกน X เดียวกัน) · ตารางรายเดือน + รวม · ความครบจัดกลุ่มหมวด/แหล่งปล่อย + ช่อง 12 เดือน + แถบ % · ไฟล์ `src/pages/activityCfo/Dashboard.jsx` `CfoCharts.jsx` `dash.js` `labels.js` · ไม่มี migration
 - 2026-11-29 · smf01 · CFO รอบ 1 (ยกจากเว็บ TSAT4 Activity): ตาราง act08_* + view tCO₂e · หน้า `src/pages/activityCfo/**` (Dashboard ภาพรวม/ความครบรายกิจกรรม/แผนงาน/ทีม · Setting ทีม/กิจกรรม/ค่าตั้งต้น/แผนงาน) · ย้ายข้อมูลจาก activity01 ผ่าน MCP: กิจกรรม 117 · รายเดือน 938 (ยอด tCO₂e 2025/2026 ตรงเว็บเดิมทุก Scope) · EF 55 · EF SAP 138 · ทีม 21 · ค่าตั้งต้น 25 · ประวัติ 74 · `act08_ef_ref` เฉพาะ 32 แถวที่ถูกอ้าง · แผนงาน Dashboard = ดูอย่างเดียวทุกกิจกรรม (user ย้ำ · แก้ที่ Setting) · migration `20261129_act08_cfo_main.sql`

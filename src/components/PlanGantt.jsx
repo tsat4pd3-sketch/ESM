@@ -71,6 +71,9 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div ref={fitRef} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--card)', overflow: 'auto', ...(fitH != null ? { height: fitH - 44 } : { maxHeight: '70vh' }) }}>
+        {/* 29/11 (user "ไม่มีเส้นขอบตาราง" ใต้แถวสุดท้าย): กล่องใน = flex คอลัมน์สูงเต็มกรอบ · แถวเติมท้าย (flex:1) ลากเส้นแบ่งฝั่งรายการ +
+            เส้นเดือน + เส้นวันนี้ ต่อลงไปถึงก้นกรอบ ⇒ ตารางดูครบแม้มีไม่กี่แถว */}
+        <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', minWidth: LEFT + 820 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)`, minWidth: LEFT + 820 }}>
           {/* หัวฝั่งซ้าย */}
           <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
@@ -117,6 +120,14 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
               </div>
             );
           })}
+        </div>
+        <div aria-hidden="true" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)` }}>
+          <div style={{ position: 'sticky', left: 0, zIndex: 2, background: 'var(--card)', borderRight: '1px solid var(--border)', borderTop: '1px solid var(--border)' }} />
+          <div style={{ position: 'relative', borderTop: '1px solid var(--border)',
+            backgroundImage: 'linear-gradient(to right, var(--border) 1px, transparent 1px)', backgroundSize: `calc(100% / 12) 100%` }}>
+            {tc != null && <div style={{ position: 'absolute', top: 0, bottom: 0, left: pct(tc + 0.5), width: 2, background: 'var(--red)', zIndex: 1, opacity: 0.85 }} />}
+          </div>
+        </div>
         </div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: 'var(--text2)', alignItems: 'center' }}>

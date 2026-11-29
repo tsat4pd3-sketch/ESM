@@ -1,11 +1,11 @@
 /* ══ 🌍 CFO → ชิ้นส่วนกราฟของ Dashboard (29/11 · user "ปรับให้ดูมืออาชีพ" — แบบเว็บเดิม core-activity) ══════════════════
    · KpiCard = การ์ด Total / Scope: ตัวเลขใหญ่ + ป้าย ▲▼ % เทียบปีเทียบ + วงสัดส่วนในยอดรวม
-   · MonthlyCharts = 2 กราฟซ้อนแกน X เดียวกัน (ห้ามแกน Y 2 ข้าง · UI §6.19 / ด่าน no-dual-y-axis):
-       ① แท่งรายเดือน ปีเทียบ (เทา) คู่ ปีนี้ (สี Scope) ซ้อนตาม Scope  ② เส้นสะสม ปีนี้ / ปีเทียบ / เป้า
-     ล็อกความกว้างแกน Y ทั้ง 2 ใบเท่ากัน (`alignedYWidth`) + ใบเส้นใช้ ComposedChart (จุดอยู่กลางช่องเดือนแบบแท่ง) ⇒ คอลัมน์เดือนตรงกันเป๊ะ
+   · MonthlyCharts = กราฟเดียวแบบเว็บเดิม (29/11 user "แยกกันทำไมเปลืองพื้นที่" ⇒ ยกเว้นด่าน no-dual-y-axis เฉพาะไฟล์นี้):
+       แท่งรายเดือน ปีเทียบ (เทา) คู่ ปีนี้ (สี Scope) ซ้อนตาม Scope = แกนซ้าย · เส้นสะสม ปีนี้ / ปีเทียบ / เป้า = แกนขวา
+       หน่วยเดียวกัน (tCO₂e) · แกนทั้ง 2 เริ่ม 0 · ชื่อแกนอยู่บนหัวแกนแต่ละข้าง
    · สีจาก token เท่านั้น: Scope 1 เขียว · Scope 2 น้ำเงิน · Scope 3 เหลือง · ปีเทียบ = muted โปร่ง · เป้า = เส้นประแดง */
-import { Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { alignedYWidth, axisTick, fmtAxis, tooltipProps } from '../../utils/chartAxis';
+import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { axisTick, fmtAxis, tooltipProps } from '../../utils/chartAxis';
 import { chartAnim } from '../../utils/motion';
 import { tr } from '../../utils/i18n';
 import { SCOPE_COLOR } from './labels.js';
@@ -73,70 +73,55 @@ const Legend = ({ items }) => (
  * @param {{ months: any[], cum: any[], scopes: number[], mLabels: string[], curLabel: string, cmpLabel: string, target: number, hasBase: boolean, height?: number }} p
  *   scopes = Scope ที่แสดง ([1,2,3] หรือ [n])
  */
-export function MonthlyCharts({ months, cum, scopes, mLabels, curLabel, cmpLabel, target, hasBase, height = 260 }) {
-  const bars = months.map((m, i) => {
-    const row = { name: mLabels[i] };
+export function MonthlyCharts({ months, cum, scopes, mLabels, curLabel, cmpLabel, target, hasBase, height = 360 }) {
+  const data = months.map((m, i) => {
+    const row = { name: mLabels[i], ...cum[i] };
     let cur = 0; let was = 0;
     for (const n of scopes) {
       row[`c${n}`] = m.total == null ? null : m.scopes[n - 1];
       row[`b${n}`] = m.base == null ? null : m.baseScopes[n - 1];
       cur += m.scopes[n - 1]; was += m.baseScopes[n - 1];
     }
-    row.curT = m.total == null ? null : Math.round(cur * 10) / 10;
-    row.baseT = m.base == null ? null : Math.round(was * 10) / 10;
+    row.curT = m.total == null ? null : cur;
+    row.baseT = m.base == null ? null : was;
     return row;
   });
-  const lines = cum.map((c, i) => ({ name: mLabels[i], ...c }));
-  const barMax = Math.max(0, ...bars.flatMap(b => [b.curT || 0, b.baseT || 0]));
-  const lineMax = Math.max(0, ...lines.flatMap(l => [l.cur || 0, l.base || 0, l.target || 0]));
-  const yW = alignedYWidth([fmtAxis(barMax), fmtAxis(lineMax)]);
-  const lastCur = [...lines].reverse().find(l => l.cur != null);
+  const lastCur = [...data].reverse().find(l => l.cur != null);
   const fmtTip = (v) => (v == null ? '-' : nf.format(v));
   const legend = [
     ...(hasBase ? [{ head: true, label: cmpLabel }, ...scopes.map(n => ({ label: `Scope ${n}`, color: 'var(--muted)', opacity: 0.15 + 0.15 * n }))] : []),
     { head: true, label: curLabel }, ...scopes.map(n => ({ label: `Scope ${n}`, color: SCOPE_COLOR[n - 1] })),
+    { head: true, label: '·' },
+    { line: true, label: `${curLabel} (${tr('สะสม')})`, color: 'var(--green)' },
+    ...(hasBase ? [{ line: true, label: `${cmpLabel} (${tr('สะสม')})`, color: 'var(--text2)' }, { line: true, dash: true, label: `${tr('เป้าหมาย')} (−${target}%)`, color: 'var(--red)' }] : []),
   ];
   return (
-    <div style={{ ...card, padding: '14px 16px 8px', display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+    <div style={{ ...card, padding: '12px 16px 8px', display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{tr('การปล่อยรายเดือน')} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>(tCO₂e)</span></span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('รายเดือน')} (tCO₂e)</span>
         <Legend items={legend} />
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('สะสม')} (tCO₂e)</span>
       </div>
       <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={bars} margin={{ top: 18, right: 12, left: 4, bottom: 0 }} barGap={2} barCategoryGap="18%">
+        <ComposedChart data={data} margin={{ top: 18, right: 4, left: 4, bottom: 0 }} barGap={2} barCategoryGap="18%">
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="name" tick={axisTick()} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
-          <YAxis width={yW} tick={axisTick()} tickFormatter={fmtAxis} axisLine={false} tickLine={false} />
+          <YAxis yAxisId="m" width="auto" tick={axisTick()} tickFormatter={fmtAxis} axisLine={false} tickLine={false} />
+          <YAxis yAxisId="c" orientation="right" width="auto" tick={axisTick()} tickFormatter={fmtAxis} axisLine={false} tickLine={false} />
           <Tooltip {...tooltipProps()} formatter={(v, k) => [fmtTip(v), k]} />
           {hasBase && scopes.map((n, i) => (
-            <Bar key={`b${n}`} dataKey={`b${n}`} name={`${cmpLabel} · Scope ${n}`} stackId="base" fill="var(--muted)" fillOpacity={0.15 + 0.15 * n} stroke="var(--muted)" strokeWidth={1} {...chartAnim()}>
+            <Bar key={`b${n}`} yAxisId="m" dataKey={`b${n}`} name={`${cmpLabel} · Scope ${n}`} stackId="base" fill="var(--muted)" fillOpacity={0.15 + 0.15 * n} stroke="var(--muted)" strokeWidth={1} {...chartAnim()}>
               {i === scopes.length - 1 && <LabelList dataKey="baseT" position="top" formatter={(v) => (v == null ? '' : n0.format(v))} style={{ fontSize: 11, fill: 'var(--muted)' }} />}
             </Bar>
           ))}
           {scopes.map((n, i) => (
-            <Bar key={`c${n}`} dataKey={`c${n}`} name={`${curLabel} · Scope ${n}`} stackId="cur" fill={SCOPE_COLOR[n - 1]} fillOpacity={0.35} stroke={SCOPE_COLOR[n - 1]} strokeWidth={1} {...chartAnim()}>
+            <Bar key={`c${n}`} yAxisId="m" dataKey={`c${n}`} name={`${curLabel} · Scope ${n}`} stackId="cur" fill={SCOPE_COLOR[n - 1]} fillOpacity={0.35} stroke={SCOPE_COLOR[n - 1]} strokeWidth={1} {...chartAnim()}>
               {i === scopes.length - 1 && <LabelList dataKey="curT" position="top" formatter={(v) => (v == null ? '' : n0.format(v))} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text)' }} />}
             </Bar>
           ))}
-        </BarChart>
-      </ResponsiveContainer>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{tr('ยอดสะสม')} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>(tCO₂e)</span></span>
-        <Legend items={[
-          { line: true, label: `${curLabel} (${tr('สะสม')})`, color: 'var(--green)' },
-          ...(hasBase ? [{ line: true, label: `${cmpLabel} (${tr('สะสม')})`, color: 'var(--text2)' }, { line: true, dash: true, label: `${tr('เป้าหมาย')} (−${target}%)`, color: 'var(--red)' }] : []),
-        ]} />
-      </div>
-      <ResponsiveContainer width="100%" height={Math.round(height * 0.62)}>
-        <ComposedChart data={lines} margin={{ top: 18, right: 12, left: 4, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="name" scale="band" tick={axisTick()} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
-          <YAxis width={yW} tick={axisTick()} tickFormatter={fmtAxis} axisLine={false} tickLine={false} />
-          <Tooltip {...tooltipProps()} formatter={(v, k) => [fmtTip(v), k]} />
-          {hasBase && <Line dataKey="target" name={tr('เป้าหมาย')} stroke="var(--red)" strokeWidth={2} strokeDasharray="6 4" dot={false} {...chartAnim()} />}
-          {hasBase && <Line dataKey="base" name={cmpLabel} stroke="var(--text2)" strokeWidth={2} dot={{ r: 2.5 }} {...chartAnim()} />}
-          <Line dataKey="cur" name={curLabel} stroke="var(--green)" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} {...chartAnim()}>
+          {hasBase && <Line yAxisId="c" dataKey="target" name={`${tr('เป้าหมาย')} (${tr('สะสม')})`} stroke="var(--red)" strokeWidth={2} strokeDasharray="6 4" dot={false} {...chartAnim()} />}
+          {hasBase && <Line yAxisId="c" dataKey="base" name={`${cmpLabel} (${tr('สะสม')})`} stroke="var(--text2)" strokeWidth={2} dot={{ r: 2.5 }} {...chartAnim()} />}
+          <Line yAxisId="c" dataKey="cur" name={`${curLabel} (${tr('สะสม')})`} stroke="var(--green)" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} {...chartAnim()}>
             <LabelList dataKey="cur" position="top" formatter={(v) => (v == null ? '' : n0.format(v))} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--green)' }} />
           </Line>
         </ComposedChart>
