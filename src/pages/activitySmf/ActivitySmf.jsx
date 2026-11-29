@@ -26,6 +26,7 @@ import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, teamKey
 import { sectionsFor, stamp } from './sections.js';
 import DashboardSmf from './Dashboard';
 import useEditSmf from './useEditSmf';
+import usePlanSetting from '../../utils/usePlanSetting';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -74,7 +75,9 @@ export default function ActivitySmf() {
     return () => { alive = false; };
   }, [year, optKey]);
   const SECTIONS = useMemo(() => sectionsFor({ projects: opts.projects, heads: opts.heads }), [opts.projects, opts.heads]);
-  const cfg = tab === 'setting' && sec ? SECTIONS[sec] || null : null;
+  /* แผนงาน (29/11) = ของกลาง usePlanSetting ทั้ง Setting (ตาราง) และ Dashboard (Gantt) — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน */
+  const planSec = sec === 'plan' && (tab === 'setting' || tab === 'dashboard');
+  const cfg = tab === 'setting' && sec && !planSec ? SECTIONS[sec] || null : null;
 
   const scope = cfg ? `${sec}|${year}` : '';
   const [got, setGot] = useState({ scope: null, rows: [], err: '' });
@@ -171,13 +174,17 @@ export default function ActivitySmf() {
     </select>
   );
 
+  const unitOptions = useMemo(() => opts.projects.filter(p => p.status === 'Active').map(p => ({ value: p.code, label: p.name })), [opts.projects]);
+  const plan = usePlanSetting({ dbTable: 'act03_task', year, yearPick, canEdit, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
+    active: planSec, noPermText: 'ไม่มีสิทธิ์แก้ Smart Factory', view: tab === 'dashboard' ? 'gantt' : 'table', unitOptions });
+
   /* Edit Data (รอบ 2): ผลงานรายเดือน + Work Flow Automation */
   const ed = useEditSmf({ sec, year, yearPick, canEdit, tick, q, onLoaded: tab === 'edit' ? doneRefresh : undefined, reload });
 
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด · ปุ่มจาง = บอกเหตุผลที่ title */
-  const tools = tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
+  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ Smart Factory' },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && canEdit && current), why: !canEdit ? 'ไม่มีสิทธิ์แก้ Smart Factory' : 'คลิกเลือกแถวในตารางก่อน' },
@@ -191,11 +198,14 @@ export default function ActivitySmf() {
       {/* 🔍 ช่องค้นหาซ่อน — ปุ่ม 🔍 บน Tool Bar พิมพ์ลงช่องนี้ (data-tool-search · แบบเดียวกับ 5S) */}
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
-        {tab === 'dashboard' && sec && <DashboardSmf sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
+        {tab === 'dashboard' && sec && !planSec && <DashboardSmf sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
 
         {tab === 'edit' && ed.body}
 
         {strategySec && st.body}
+
+        {planSec && !opts.projects.length && opts.key && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ปีนี้ยังไม่มีโครงการ — เพิ่มที่ Setting → โครงการ ก่อน (ข้อหลักผูกโครงการ)')}</div>}
+        {planSec && plan.body}
 
         {cfg && (
           <>
@@ -213,7 +223,6 @@ export default function ActivitySmf() {
                 {tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล Smart Factory (สิทธิ์ "act_smf:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}
               </div>
             )}
-            {sec === 'plan' && !opts.projects.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ปีนี้ยังไม่มีโครงการ — เพิ่มที่ Setting → โครงการ ก่อน (ข้อหลักต้องผูกโครงการ)')}</div>}
             {err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div>}
             <Table5s cfg={cfg} rows={shown} ctx={ctx} selected={picked} onSelect={setPicked}
               onOpen={(r) => canEdit && openEdit(r)} empty={loading ? tr('กำลังโหลด…') : tr('ยังไม่มีรายการ')} />

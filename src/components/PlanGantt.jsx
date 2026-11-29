@@ -46,7 +46,9 @@ function Bars({ row, year, today, color }) {
 /**
  * @param {{ rows: object[], year: number, today: string, ownerOf?: (r) => string, empty?: string, query?: string }} p
  */
-export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_name || r.owner_code || '-', empty, query = '' }) {
+/* `selected` / `onSelect(id)` / `onOpen(row)` (29/11 · คำสั่ง user "แผนงานต้องเพิ่ม แก้ไข ลบได้"): คลิกแถว = เลือก (ไฮไลต์) · ดับเบิลคลิก = แก้ไข
+   ไม่ส่ง = ดูอย่างเดียว */
+export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_name || r.owner_code || '-', empty, query = '', selected = null, onSelect, onOpen }) {
   const [closed, setClosed] = useState(() => new Set());
   const [fitRef, fitH] = useFitHeight(0, 300);
   const months = monthsShort();
@@ -88,12 +90,15 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
             const color = GROUP[gi % GROUP.length];
             const st = barsOf(r, year, today);
             return (
-              <div key={r.act_task} style={{ display: 'contents' }}>
-                <div style={{ position: 'sticky', left: 0, zIndex: 2, background: 'var(--card)', display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', borderRight: '1px solid var(--border)' }}>
+              <div key={r.act_task} style={{ display: 'contents', cursor: onSelect ? 'pointer' : undefined }}
+                onClick={onSelect ? () => onSelect(selected === r.act_task ? null : r.act_task) : undefined}
+                onDoubleClick={onOpen ? () => onOpen(r) : undefined}>
+                <div style={{ position: 'sticky', left: 0, zIndex: 2, background: selected === r.act_task ? 'var(--accent-dim)' : 'var(--card)', display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', borderRight: '1px solid var(--border)',
+                  boxShadow: selected === r.act_task ? 'inset 3px 0 0 var(--accent)' : undefined, cursor: onSelect ? 'pointer' : undefined }}>
                   <div style={cell}>{no}</div>
                   <div style={{ ...cell, fontWeight: head ? 700 : 400, paddingLeft: head ? 8 : 22 }} title={r.title}>
                     {head && kids > 0 && (
-                      <button type="button" onClick={() => toggle(r.act_task)} aria-label={tr(closed.has(r.act_task) ? 'แสดงข้อย่อย' : 'ซ่อนข้อย่อย')}
+                      <button type="button" onClick={(e) => { e.stopPropagation(); toggle(r.act_task); }} aria-label={tr(closed.has(r.act_task) ? 'แสดงข้อย่อย' : 'ซ่อนข้อย่อย')}
                         style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--muted)', padding: '0 4px 0 0', fontSize: 11 }}>{closed.has(r.act_task) ? '▸' : '▾'}</button>
                     )}
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title}</span>
@@ -103,7 +108,8 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
                     <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: toneVar(st.tone), flexShrink: 0 }} />{Number(r.progress) || 0}
                   </div>
                 </div>
-                <div style={{ position: 'relative', height: ROW_H, borderTop: '1px solid var(--border)',
+                <div style={{ position: 'relative', height: ROW_H, borderTop: '1px solid var(--border)', cursor: onSelect ? 'pointer' : undefined,
+                  ...(selected === r.act_task ? { backgroundColor: 'var(--accent-dim)' } : null),
                   backgroundImage: 'linear-gradient(to right, var(--border) 1px, transparent 1px)', backgroundSize: `calc(100% / 12) 100%` }}>
                   {tc != null && <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: pct(tc + 0.5), width: 2, background: 'var(--red)', zIndex: 1, opacity: 0.85 }} />}
                   <Bars row={r} year={year} today={today} color={color} />

@@ -16,8 +16,6 @@ import { UserContext } from '../App';
 import useTabParam from '../utils/useTabParam';
 import useStrategySetting from '../utils/useStrategySetting';
 import usePlanSetting from '../utils/usePlanSetting';
-import PlanGantt from '../components/PlanGantt';
-import { getWorkDate } from '../utils/workDate';
 import { yearDisplay } from '../utils/dateFormat';
 import { useNavSubItems } from '../utils/navSubItems';
 import { canSeeded } from '../utils/permissions';
@@ -58,13 +56,13 @@ export default function Activity() {
       {[THIS_YEAR + 1, THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2].map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}
     </select>
   );
-  const plan = usePlanSetting({ dbTable: 'act_task', activity: code, year, yearPick, canEdit, tick: planTick, q: '', reload: () => setPlanTick(t => t + 1), active: planSec && !!code });
+  const plan = usePlanSetting({ dbTable: 'act_task', activity: code, year, yearPick, canEdit, tick: planTick, q: '', reload: () => setPlanTick(t => t + 1), active: planSec && !!code, view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   const notYet = (what) => () => toast.info(`${tr(what)} — ${tr('ยังไม่เชื่อมฐานข้อมูล (หน้ากิจกรรมยังเป็นโครง)')}`);
   /* 🧰 Tool Bar ตามหน้าที่ของแต่ละส่วน (27/11 · คำสั่ง user): Dashboard = รีเฟรช · ค้นหา · Export · Edit Data = ครบ 7 ปุ่ม (ยังเป็นโครง)
      · Setting → กลยุทธ์ = รีเฟรช + เพิ่ม (อัปโหลด) · แก้ไข (เปลี่ยนไฟล์) · ลบ ของจริง */
   const planTools = [{ key: 'refresh', label: TOOL_TH.refresh, onClick: () => setPlanTick(t => t + 1) }];
-  const tools = planSec ? (tab === 'setting' ? [...planTools, ...plan.tools] : planTools)
+  const tools = planSec ? [...planTools, ...plan.tools]
     : strategySetting
     ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: st.reload }, ...st.tools]
     : tab === 'dashboard' && sec.key === 'strategy'
@@ -78,13 +76,10 @@ export default function Activity() {
     <Page top="flush">
       <PageHeader layout="std" icon="🎯" title={title} tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
       {planSec ? (
+        /* แผนงาน (29/11): Setting = ตาราง · Dashboard = Gantt — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้ทั้ง 2 ที่ */
         tab === 'setting'
           ? <div data-activity-card="1" style={card}>{plan.body}</div>
-          : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div>{yearPick}</div>
-              {plan.loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-                : <PlanGantt rows={plan.rows} year={year} today={getWorkDate()} empty={tr('ยังไม่มีแผนงานของปีนี้ — เพิ่มที่ Setting → แผนงาน')} />}
-            </div>
+          : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{plan.body}</div>
       ) : tab === 'dashboard' && sec.key === 'strategy' ? (
         <StrategyBook key={bookTick} code={code} title={title} />
       ) : strategySetting ? (

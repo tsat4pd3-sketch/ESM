@@ -164,8 +164,10 @@ export default function Activity5s() {
     </select>
   );
   /* Setting → แผนงาน (act02_task) — ของกลาง usePlanSetting (ตาราง + ฟอร์ม) */
-  const taskSec = tab === 'setting' && sec === 'task';
-  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S' });
+  /* 29/11: Dashboard → แผนงาน = Gantt ที่ เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้เลย (ตารางเดียวกับ Setting) */
+  const ganttSec = tab === 'dashboard' && sec === 'schedule';
+  const taskSec = (tab === 'setting' && sec === 'task') || ganttSec;
+  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table' });
 
   /* Tool Bar: ปุ่มที่ใช้ไม่ได้ในส่วนนี้ = จาง (ไม่ส่ง / disabled) · ไม่มีสิทธิ์ = จาง */
   const tableSec = !!cfg;
@@ -187,7 +189,7 @@ export default function Activity5s() {
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       {/* Dashboard = การ์ดย่อยวางบนพื้นหน้าเลย (28/11 คำสั่ง user "ตัดพื้นหลังการ์ด") · Setting/Edit Data = การ์ดเดิม */}
       <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
-        {tab === 'dashboard' && sec && (
+        {tab === 'dashboard' && sec && !ganttSec && (
           <Dashboard5s sec={sec} year={year} yearPick={yearPick} areas={areas} tick={tick} q={q} onLoaded={doneRefresh} />
         )}
 
