@@ -9,6 +9,7 @@ import { tr } from '../utils/i18n';
 import { fmtDate, monthsShort } from '../utils/dateFormat';
 import { taskTree } from '../utils/planTasks.js';
 import { STATUS_LEGEND, WEEKS, barsOf, todayCol } from '../utils/planGantt.js';
+import PlanTip from './PlanTip';
 
 const GROUP = ['blue', 'green', 'amber', 'purple', 'accent'];   // สีของแต่ละข้อหลัก (ข้อย่อยใช้สีเดียวกับข้อหลัก)
 const LEFT = 470;      // กว้างฝั่งรายการ (px)
@@ -26,13 +27,13 @@ function Bars({ row, year, today, color }) {
   return (
     <>
       {/* แผน (บน · อ่อน) */}
-      <div title={label} style={{ position: 'absolute', top: 7, height: 9, left: pct(b.plan.from), width: pct(b.plan.to - b.plan.from + 1), borderRadius: 5,
+      <div style={{ position: 'absolute', top: 7, height: 9, left: pct(b.plan.from), width: pct(b.plan.to - b.plan.from + 1), borderRadius: 5,
         background: 'var(--card)', border: `1.5px solid ${toneVar(color)}`, opacity: 0.85 }}>
         <div style={{ position: 'absolute', inset: 0, background: toneVar(color), opacity: 0.22, borderRadius: 4 }} />
       </div>
       {/* ทำจริง (ล่าง · เข้ม) + ส่วนช้า (แดง) */}
-      {b.actual && <div title={label} style={{ position: 'absolute', top: 20, height: 10, left: pct(b.actual.from), width: pct(b.actual.to - b.actual.from + 1), borderRadius: 5, background: toneVar(color) }} />}
-      {b.late && <div title={label} style={{ position: 'absolute', top: 20, height: 10, left: pct(b.late.from), width: pct(b.late.to - b.late.from + 1), borderRadius: 5, background: 'var(--red)' }} />}
+      {b.actual && <div style={{ position: 'absolute', top: 20, height: 10, left: pct(b.actual.from), width: pct(b.actual.to - b.actual.from + 1), borderRadius: 5, background: toneVar(color) }} />}
+      {b.late && <div style={{ position: 'absolute', top: 20, height: 10, left: pct(b.late.from), width: pct(b.late.to - b.late.from + 1), borderRadius: 5, background: 'var(--red)' }} />}
       {/* ป้าย: ช่วงวัน · สถานะ (ข้างขวาแท่ง · ใกล้ขอบขวา = ข้างซ้าย) + % ใต้ป้าย */}
       <div style={{ position: 'absolute', top: 3, fontSize: 11.5, lineHeight: '15px', color: 'var(--text2)', whiteSpace: 'nowrap', pointerEvents: 'none',
         ...(nearRight ? { right: `calc(${pct(WEEKS - b.plan.from)} + 6px)`, textAlign: 'right' } : { left: `calc(${pct(after.to + 1)} + 6px)` }) }}>
@@ -50,6 +51,7 @@ function Bars({ row, year, today, color }) {
    ไม่ส่ง = ดูอย่างเดียว */
 export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_name || r.owner_code || '-', empty, query = '', selected = null, onSelect, onOpen }) {
   const [closed, setClosed] = useState(() => new Set());
+  const [tip, setTip] = useState(null);   // 💬 ชี้แถว = การ์ดลอย (PlanTip) แทน title เบราว์เซอร์
   const [fitRef, fitH] = useFitHeight(0, 300);
   const months = monthsShort();
   const tree = useMemo(() => taskTree(rows), [rows]);
@@ -65,7 +67,8 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
   const tc = todayCol(today, year);
   const toggle = (id) => setClosed(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cell = { borderTop: '1px solid var(--border)', height: ROW_H, display: 'flex', alignItems: 'center', fontSize: 13, padding: '0 8px', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' };
-  const headCell = { position: 'sticky', top: 0, zIndex: 3, background: 'var(--bg3)', fontSize: 12, fontWeight: 700, color: 'var(--muted)' };
+  /* 29/11 หัวตาราง = ธีม Core เดียวกับ th ทุกตาราง (การ์ด + เขียวแบรนด์จาง --core-head · ตัวอักษรเข้ม) — user "ทำไมยังมีกลุ่มที่ยังไม่เหมือน" */
+  const headCell = { position: 'sticky', top: 0, zIndex: 3, backgroundColor: 'var(--card)', backgroundImage: 'linear-gradient(var(--core-head), var(--core-head))', fontSize: 12, fontWeight: 700, color: 'var(--text)' };
 
   if (!rows.length) return <div style={{ fontSize: 13, color: 'var(--muted)', padding: 16 }}>{empty || tr('ยังไม่มีแผนงาน')}</div>;
   return (
@@ -76,16 +79,16 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', minWidth: LEFT + 820 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)`, minWidth: LEFT + 820 }}>
           {/* หัวฝั่งซ้าย */}
-          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--core-grid)', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--core-grid)', borderBottom: '1px solid var(--core-grid)' }}>
             <span style={{ padding: '0 8px' }}>{tr('ลำดับ')}</span><span style={{ padding: '0 8px' }}>{tr('รายการ')}</span><span style={{ padding: '0 8px' }}>{tr('ผู้รับผิดชอบ')}</span><span style={{ padding: '0 8px', textAlign: 'right' }}>%</span>
           </div>
           {/* หัวฝั่งขวา: เดือน + สัปดาห์ */}
-          <div style={{ ...headCell, height: HEAD_H, borderBottom: '1px solid var(--border)' }}>
+          <div style={{ ...headCell, height: HEAD_H, borderBottom: '1px solid var(--core-grid)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', height: 26, alignItems: 'center' }}>
-              {months.map(m => <div key={m} style={{ textAlign: 'center', borderLeft: '1px solid var(--border)' }}>{m}</div>)}
+              {months.map(m => <div key={m} style={{ textAlign: 'center', borderLeft: '1px solid var(--core-grid)' }}>{m}</div>)}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${WEEKS}, 1fr)`, height: 26, alignItems: 'center' }}>
-              {Array.from({ length: WEEKS }, (_, i) => <div key={i} style={{ textAlign: 'center', fontWeight: 500, borderLeft: i % 4 === 0 ? '1px solid var(--border)' : 'none' }}>{(i % 4) + 1}</div>)}
+              {Array.from({ length: WEEKS }, (_, i) => <div key={i} style={{ textAlign: 'center', fontWeight: 500, color: 'var(--text2)', borderLeft: i % 4 === 0 ? '1px solid var(--core-grid)' : 'none' }}>{(i % 4) + 1}</div>)}
             </div>
           </div>
           {/* แถว */}
@@ -95,18 +98,20 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
             return (
               <div key={r.act_task} style={{ display: 'contents', cursor: onSelect ? 'pointer' : undefined }}
                 onClick={onSelect ? () => onSelect(selected === r.act_task ? null : r.act_task) : undefined}
-                onDoubleClick={onOpen ? () => onOpen(r) : undefined}>
+                onDoubleClick={onOpen ? () => onOpen(r) : undefined}
+                onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, row: r, owner: ownerOf(r), no, tone: st.tone, status: st.status.text, color })}
+                onMouseLeave={() => setTip(null)}>
                 <div style={{ position: 'sticky', left: 0, zIndex: 2, background: selected === r.act_task ? 'var(--accent-dim)' : 'var(--card)', display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', borderRight: '1px solid var(--core-grid)',
                   boxShadow: selected === r.act_task ? 'inset 3px 0 0 var(--accent)' : undefined, cursor: onSelect ? 'pointer' : undefined }}>
                   <div style={cell}>{no}</div>
-                  <div style={{ ...cell, fontWeight: head ? 700 : 400, paddingLeft: head ? 8 : 22 }} title={r.title}>
+                  <div style={{ ...cell, fontWeight: head ? 700 : 400, paddingLeft: head ? 8 : 22 }}>
                     {head && kids > 0 && (
                       <button type="button" onClick={(e) => { e.stopPropagation(); toggle(r.act_task); }} aria-label={tr(closed.has(r.act_task) ? 'แสดงข้อย่อย' : 'ซ่อนข้อย่อย')}
                         style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--muted)', padding: '0 4px 0 0', fontSize: 11 }}>{closed.has(r.act_task) ? '▸' : '▾'}</button>
                     )}
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title}</span>
                   </div>
-                  <div style={{ ...cell, color: 'var(--text2)' }} title={ownerOf(r)}>{ownerOf(r)}</div>
+                  <div style={{ ...cell, color: 'var(--text2)' }}>{ownerOf(r)}</div>
                   <div style={{ ...cell, justifyContent: 'flex-end', gap: 5, fontWeight: 700, color: st.tone === 'red' ? 'var(--red)' : 'var(--text)' }}>
                     <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: toneVar(st.tone), flexShrink: 0 }} />{Number(r.progress) || 0}
                   </div>
@@ -130,6 +135,7 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
         </div>
         </div>
       </div>
+      <PlanTip tip={tip} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: 'var(--text2)', alignItems: 'center' }}>
         {STATUS_LEGEND.map(l => <span key={l.tone} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: toneVar(l.tone) }} />{tr(l.label)}</span>)}
         <span style={{ color: 'var(--muted)' }}>{tr('แท่งบน (อ่อน) = แผน · แท่งล่าง (เข้ม) = ทำจริงถึงวันเสร็จ/วันนี้ · แดง = เลยกำหนด · เส้นแดง = วันนี้')}</span>
