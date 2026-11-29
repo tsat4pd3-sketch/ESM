@@ -34,7 +34,7 @@ function useDashData(year, tick) {
     (async () => {
       const [aud, team, plans, tasks, settings] = await Promise.all([
         fetchAllPages(() => supabase.from('act02_audit').select('act_audit, audit_no, audit_type, act_area, team, auditors, audited_at, percent_score, result, status').eq('year', year), { orderBy: 'act_audit' }),
-        fetchAllPages(() => supabase.from('act02_team').select('act_team, employee_code, employee_name, role, team, act_area, status').eq('year', year), { orderBy: 'act_team' }),
+        fetchAllPages(() => supabase.from('act02_team').select('act_team, employee_code, employee_name, role, unit, team, act_area, status').eq('year', year), { orderBy: 'act_team' }),
         fetchAllPages(() => supabase.from('act02_audit_plan').select('act_audit_plan, month, round, team').eq('year', year), { orderBy: 'act_audit_plan' }),
         fetchAllPages(() => supabase.from('act02_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on, note').eq('year', year), { orderBy: 'act_task' }),
         supabase.from('act02_setting').select('setting_key, setting_value'),
