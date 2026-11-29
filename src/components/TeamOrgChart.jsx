@@ -2,11 +2,11 @@
    ส่วน 1 = คณะกรรมการ: สายกลาง ประธาน → รองประธาน → ผู้ประสานงาน (การ์ดซ้อนลงมา มีเส้นต่อ)
             · **ที่ปรึกษาอยู่ฝั่งขวา** เป็นป้ายเขียวมน (กี่ท่านก็ได้ตามกิจกรรม · ไม่มี = ไม่มีคอลัมน์)
    ส่วน 2 = ทีมย่อย: เส้นแนวนอน + เส้นลงแต่ละทีม · หัวทีม = แถบเขียวทึบ (ชื่อทีม · จำนวน) **กดเพื่อซ่อน/ขยายสมาชิก** ·
-            ใต้แถบ = การ์ดคนเรียงเป็นตาราง (หัวหน้าทีม → รองหัวหน้าทีม → สมาชิก · กลุ่มย่อยมีหัวกลุ่ม) · ทีมคนเยอะได้คอลัมน์กว้างกว่า
+            ใต้แถบ = การ์ดคนเรียงลงคอลัมน์เดียว (หัวหน้าทีม → รองหัวหน้าทีม → สมาชิก) · ทีมแบ่งกลุ่ม = แตกเส้นลงคอลัมน์ย่อยต่อกลุ่ม
    · 🖼️ รูปพนักงานดึงจากทะเบียนกลาง `employees.image_url` (จับคู่ `employee_id_code`) · ไม่มีรูป/รูปเสีย = ตัวอักษรย่อ
    · ข้อมูล = แถวทีมของกิจกรรมนั้น ผ่าน `buildTeamChart` · ไม่มีคน = เขียนบนจอ ห้ามซ่อนช่อง
    · สีจาก token เท่านั้น · เส้นเชื่อม = --core-grid (เส้นตารางธีม Core) */
-import { createContext, Fragment, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { tr } from '../utils/i18n';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -64,6 +64,16 @@ const Count = ({ n }) => (
   <span style={{ fontSize: 12, fontWeight: 700, padding: '0 8px', borderRadius: 999, background: 'var(--bg3)', color: 'var(--text2)', border: `1px solid ${line}` }}>{n}</span>
 );
 const Stub = () => <div aria-hidden="true" style={{ width: 1, height: 14, background: line, alignSelf: 'center' }} />;
+/** กลุ่มย่อยของสมาชิกในทีม (ตามลำดับที่ buildTeamChart เรียงมา) · ไม่มีกลุ่ม = [] */
+const groupsOf = (t) => [...new Set(t.members.map(m => m.group).filter(Boolean))];
+/** ความกว้างทีมในผัง = 1 ช่อง หรือ 1 ช่องต่อกลุ่มย่อย */
+const spanOf = (t) => Math.max(1, groupsOf(t).length);
+/** คนเรียงลงเป็นคอลัมน์เดียว */
+const Column = ({ items, leadTitle, top = 0 }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: top }}>
+    {items.map(({ p, title }) => <Person key={`${p.employee_code}|${title}|${p.sub || ''}`} p={p} title={title} strong={title === leadTitle} />)}
+  </div>
+);
 
 /**
  * @param {{ committee: { chair: any[], second: { p: any, title: string }[] }, teams: { key: string, label: string, noLead?: boolean, lead: any[], vice: any[], members: { p: any, title: string, group?: string }[] }[],
@@ -131,19 +141,18 @@ export default function TeamOrgChart({ committee, teams, leadTitle = 'หัว�
             <button type="button" className="pg-btn" style={{ fontSize: 12, padding: '2px 10px' }} onClick={() => setClosed(new Set(teams.map(t => t.key)))}>▸ {tr('ย่อทุกทีม')}</button>
           </div>
           <Stub />
-          <div style={{ height: 1, background: line }} />
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+          {/* ทีมเรียงเป็นแถวเดียว (29/11 user "เรียงเป็นแถว ไม่ต้องขยายออกข้าง") · สมาชิกเรียงลงเป็นคอลัมน์ใต้ทีม ·
+              ทีมที่สมาชิกแบ่งกลุ่ม (5ส ตรวจประเมิน) = กว้าง 1 ช่องต่อกลุ่ม แตกเส้นลงเป็นคอลัมน์ย่อย */}
+          <div style={{ overflowX: 'auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${teams.reduce((s, t) => s + spanOf(t), 0)}, minmax(170px, 1fr))`, columnGap: 14, alignItems: 'start',
+            borderTop: `1px solid ${line}` }}>
             {teams.map(t => {
-              const people = [
-                ...t.lead.map(p => ({ p, title: leadTitle, group: '' })),
-                ...t.vice.map(p => ({ p, title: viceTitle, group: '' })),
-                ...t.members,
-              ];
-              const n = people.length;
+              const groups = groupsOf(t);
+              const head = [...t.lead.map(p => ({ p, title: leadTitle })), ...t.vice.map(p => ({ p, title: viceTitle }))];
+              const n = head.length + t.members.length;
               const shut = closed.has(t.key);
-              const cols = Math.min(3, Math.max(1, Math.ceil(n / 4)));      // ทีมคนเยอะ = คอลัมน์กว้าง (สูงสุด 3 คอลัมน์การ์ด)
               return (
-                <div key={t.key} style={{ flex: `${shut ? 1 : cols} 1 ${(shut ? 1 : cols) * 190}px`, minWidth: 'min(100%, 190px)', display: 'flex', flexDirection: 'column' }}>
+                <div key={t.key} style={{ gridColumn: `span ${spanOf(t)}`, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                   <Stub />
                   <button type="button" onClick={() => toggle(t.key)} aria-expanded={!shut} title={tr(shut ? 'กดเพื่อขยายดูสมาชิก' : 'กดเพื่อซ่อนสมาชิก')}
                     style={{ background: 'var(--green)', color: 'var(--card)', padding: '7px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderRadius: 'var(--r-sm, 6px)', border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left' }}>
@@ -154,24 +163,38 @@ export default function TeamOrgChart({ committee, teams, leadTitle = 'หัว�
                   {shut ? (
                     t.lead[0] ? <div style={{ marginTop: 8 }}><Person p={t.lead[0]} title={leadTitle} strong /></div> : null
                   ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))', gap: 6, marginTop: 8 }}>
-                      {people.map(({ p, title, group }, i) => (
-                        <Fragment key={`${p.employee_code}|${title}|${p.sub || ''}`}>
-                          {/* หัวกลุ่มย่อยของสมาชิก (เช่น 5ส ทีมตรวจประเมิน) — เต็มความกว้างตาราง */}
-                          {group && group !== people[i - 1]?.group && (
-                            <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginTop: 6, paddingBottom: 2, borderBottom: `1px dashed ${line}` }}>
-                              <span>{tr(group)}</span><Count n={people.filter(m => m.group === group).length} />
-                            </div>
-                          )}
-                          <Person p={p} title={title} strong={title === leadTitle} />
-                        </Fragment>
-                      ))}
-                      {n === 0 && <div style={{ fontSize: 12, color: 'var(--muted)', padding: '4px 0' }}>{tr('ยังไม่มีสมาชิก')}</div>}
-                    </div>
+                    <>
+                      {head.length > 0 && <Column items={head} leadTitle={leadTitle} top={8} />}
+                      {groups.length ? (
+                        <>
+                          <Stub />
+                          {/* เส้นแตกลงกลุ่มย่อย (กลางคอลัมน์แรก → กลางคอลัมน์สุดท้าย) */}
+                          <div style={{ height: 1, background: line, marginInline: `calc(100% / ${groups.length * 2})` }} />
+                          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))`, columnGap: 10, alignItems: 'start' }}>
+                            {groups.map(g => {
+                              const list = t.members.filter(m => m.group === g);
+                              return (
+                                <div key={g} style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                                  <Stub />
+                                  <div style={{ ...card, padding: '5px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)', background: 'var(--green-dim)' }}>
+                                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(g)}</span><Count n={list.length} />
+                                  </div>
+                                  <Column items={list} leadTitle={leadTitle} top={6} />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </>
+                      ) : (
+                        t.members.length > 0 && <Column items={t.members} leadTitle={leadTitle} top={head.length ? 6 : 8} />
+                      )}
+                      {n === 0 && <div style={{ fontSize: 12, color: 'var(--muted)', padding: '8px 0' }}>{tr('ยังไม่มีสมาชิก')}</div>}
+                    </>
                   )}
                 </div>
               );
             })}
+          </div>
           </div>
         </>}
       </div>
