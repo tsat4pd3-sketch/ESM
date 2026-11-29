@@ -76,7 +76,7 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', minWidth: LEFT + 820 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)`, minWidth: LEFT + 820 }}>
           {/* หัวฝั่งซ้าย */}
-          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--core-grid)', borderBottom: '1px solid var(--border)' }}>
             <span style={{ padding: '0 8px' }}>{tr('ลำดับ')}</span><span style={{ padding: '0 8px' }}>{tr('รายการ')}</span><span style={{ padding: '0 8px' }}>{tr('ผู้รับผิดชอบ')}</span><span style={{ padding: '0 8px', textAlign: 'right' }}>%</span>
           </div>
           {/* หัวฝั่งขวา: เดือน + สัปดาห์ */}
@@ -96,7 +96,7 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
               <div key={r.act_task} style={{ display: 'contents', cursor: onSelect ? 'pointer' : undefined }}
                 onClick={onSelect ? () => onSelect(selected === r.act_task ? null : r.act_task) : undefined}
                 onDoubleClick={onOpen ? () => onOpen(r) : undefined}>
-                <div style={{ position: 'sticky', left: 0, zIndex: 2, background: selected === r.act_task ? 'var(--accent-dim)' : 'var(--card)', display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', borderRight: '1px solid var(--border)',
+                <div style={{ position: 'sticky', left: 0, zIndex: 2, background: selected === r.act_task ? 'var(--accent-dim)' : 'var(--card)', display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', borderRight: '1px solid var(--core-grid)',
                   boxShadow: selected === r.act_task ? 'inset 3px 0 0 var(--accent)' : undefined, cursor: onSelect ? 'pointer' : undefined }}>
                   <div style={cell}>{no}</div>
                   <div style={{ ...cell, fontWeight: head ? 700 : 400, paddingLeft: head ? 8 : 22 }} title={r.title}>
@@ -113,7 +113,7 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
                 </div>
                 <div style={{ position: 'relative', height: ROW_H, borderTop: '1px solid var(--border)', cursor: onSelect ? 'pointer' : undefined,
                   ...(selected === r.act_task ? { backgroundColor: 'var(--accent-dim)' } : null),
-                  backgroundImage: 'linear-gradient(to right, var(--border) 1px, transparent 1px)', backgroundSize: `calc(100% / 12) 100%` }}>
+                  backgroundImage: 'linear-gradient(to right, var(--core-grid) 1px, transparent 1px)', backgroundSize: `calc(100% / 12) 100%` }}>
                   {tc != null && <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: pct(tc + 0.5), width: 2, background: 'var(--red)', zIndex: 1, opacity: 0.85 }} />}
                   <Bars row={r} year={year} today={today} color={color} />
                 </div>
@@ -122,9 +122,9 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
           })}
         </div>
         <div aria-hidden="true" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)` }}>
-          <div style={{ position: 'sticky', left: 0, zIndex: 2, background: 'var(--card)', borderRight: '1px solid var(--border)', borderTop: '1px solid var(--border)' }} />
+          <div style={{ position: 'sticky', left: 0, zIndex: 2, background: 'var(--card)', borderRight: '1px solid var(--core-grid)', borderTop: '1px solid var(--border)' }} />
           <div style={{ position: 'relative', borderTop: '1px solid var(--border)',
-            backgroundImage: 'linear-gradient(to right, var(--border) 1px, transparent 1px)', backgroundSize: `calc(100% / 12) 100%` }}>
+            backgroundImage: 'linear-gradient(to right, var(--core-grid) 1px, transparent 1px)', backgroundSize: `calc(100% / 12) 100%` }}>
             {tc != null && <div style={{ position: 'absolute', top: 0, bottom: 0, left: pct(tc + 0.5), width: 2, background: 'var(--red)', zIndex: 1, opacity: 0.85 }} />}
           </div>
         </div>

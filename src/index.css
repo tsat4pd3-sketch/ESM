@@ -31,6 +31,7 @@
   /* 🎨 พาเลตสถานะ 5 สี (UI-CONVENTIONS §6.17 · 04/11): ระดับ -dim = พื้นจาง · -line = เส้นขอบ · ห้ามเขียน rgba/hex ดิบในหน้าอีก */
   --green-dim: rgba(47, 191, 99, 0.12);  --green-line: rgba(47, 191, 99, 0.40);
   --core-head: rgba(62, 207, 142, 0.18);   /* 29/11 ธีม Core (หัว/ท้ายตาราง · โซน data-zone="core") = แบรนด์ 18% ทับการ์ด */
+  --core-grid: rgba(237, 237, 237, 0.24);   /* เส้นแบ่งคอลัมน์แบบ Core (ตัวอักษร 24%) — ชัดกว่า --border บนพื้นเขียว */
   --amber-dim: rgba(227, 162, 58, 0.12); --amber-line: rgba(227, 162, 58, 0.40);
   --red-dim:   rgba(226, 87, 75, 0.12);  --red-line:   rgba(226, 87, 75, 0.40);
   --blue-dim:  rgba(79, 143, 232, 0.12); --blue-line:  rgba(79, 143, 232, 0.40);
@@ -143,6 +144,7 @@
   --purple: #5b4db8;   /* ⛔ เลิกใช้ — ดู :root */
   --green-dim: rgba(31, 157, 74, 0.10);  --green-line: rgba(31, 157, 74, 0.40);
   --core-head: rgba(26, 92, 56, 0.18);
+  --core-grid: rgba(23, 32, 26, 0.24);
   --amber-dim: rgba(199, 121, 28, 0.10); --amber-line: rgba(199, 121, 28, 0.40);
   --red-dim:   rgba(201, 56, 44, 0.10);  --red-line:   rgba(201, 56, 44, 0.40);
   --blue-dim:  rgba(37, 99, 201, 0.10);  --blue-line:  rgba(37, 99, 201, 0.40);
@@ -1359,8 +1361,13 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
   letter-spacing: normal !important;
   font-weight: 600;
 }
-.app-sheet[data-zone="core"] th + th,
-.app-sheet[data-zone="core"] td + td { border-left: 1px solid var(--border); }
+/* เส้นแบ่งคอลัมน์ = เส้นขวาของทุกช่อง ยกเว้นช่องท้ายแถว (หัว 2 แถวแบบ rowSpan/colSpan ก็ได้เส้นครบ) · หัว = เส้นล่างชัดด้วย
+   29/11 user "เส้นคอลัมน์ไม่ชัดเลย" ⇒ ใช้ --core-grid แทน --border */
+.app-sheet[data-zone="core"] th,
+.app-sheet[data-zone="core"] td { border-right: 1px solid var(--core-grid); }
+.app-sheet[data-zone="core"] th:last-child,
+.app-sheet[data-zone="core"] td:last-child { border-right: none; }
+.app-sheet[data-zone="core"] th { border-bottom: 1px solid var(--core-grid) !important; }
 .app-sheet[data-zone="core"] tfoot td,
 .app-sheet[data-zone="core"] tr[data-total] td {
   background-color: var(--card) !important; background-image: linear-gradient(var(--core-head), var(--core-head)) !important; font-weight: 700;
