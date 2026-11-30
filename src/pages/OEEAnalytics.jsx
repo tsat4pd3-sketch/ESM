@@ -12,7 +12,7 @@ import { buildScheduleMaps, lineScheduleTeam } from '../utils/shiftAssign';
 import { UserContext } from '../App';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { dtBucketName, buildDtIndex, dtTrashStats } from '../utils/downtimeCategory';
-import { getLineFamilyNames, sortLineNames, getAncestorNames } from '../utils/lineHierarchy';
+import { getLineFamilyNames, sortLineNames } from '../utils/lineHierarchy';
 import { can } from '../utils/permissions';
 import { toast } from '../components/Toast';
 import useIsMobile from '../utils/useIsMobile';
@@ -47,8 +47,8 @@ import { visibleInterval } from '../utils/usePolling';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { spanDays } from '../utils/borrowDays';
 import { addDaysStr } from '../utils/workDate';
-import LineSelect from '../components/LineSelect';
 import LineScopeSelect, { deptLines } from '../components/LineScopeSelect';
+import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import useOrgScope from '../utils/useOrgScope';
 import { loadLinesRes, LINE_COLUMNS } from '../utils/useProductionLines';
 import { useOrgSections, useOrgTeams } from '../utils/useOrgSections';
@@ -419,13 +419,12 @@ export default function OEEAnalytics() {
   const [urlParams] = useSearchParams();
   const [tdDate,   setTdDate]   = useState(() => urlParams.get('date') || getWorkDateStr());
   const [tdShift,  setTdShift]  = useState(() => (['day', 'night'].includes(urlParams.get('shift')) ? urlParams.get('shift') : ''));   // ?shift= (จอวนหน้า · 15/10)
-  const [tdSection,setTdSection]= useState(() => urlParams.get('section') || '');
-  const [tdDept,   setTdDept]   = useState(() => urlParams.get('dept') || '');
-  // แผนกตามผังองค์กร (BIG PRESS ฯลฯ · 2026-10-02) — กรองด้วย "ชุดไลน์ของแผนก" จากดัชนีผังตัวเดียวกับช่องขอบเขต
-  const [tdUnit,   setTdUnit]   = useState(() => urlParams.get('unit') || '');
-  const [tdLine,   setTdLine]   = useState(() => urlParams.get('line') || '');
-  /* ไลน์ของแท็บแนวโน้ม (ประกาศตรงนี้เพราะ effect ตรวจสิทธิ์ด้านล่างต้องเคลียร์มันด้วย) = ที่เจาะมา (`?line=` ละเอียดกว่า `?dept=`) */
-  const [selLine,    setSelLine]    = useState(() => urlParams.get('line') || urlParams.get('dept') || '');
+  /* 🔗 ขอบเขตของ "ทั้งหน้า" ชุดเดียว เก็บที่ URL (30/11 · คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย")
+     เดิมแท็บวันนี้ถือ `tdSection/tdDept/tdUnit/tdLine` ส่วนแท็บแนวโน้ม+รายพาร์ทถือ `selLine` แยกต่างหาก
+     ⇒ เลือกไลน์ที่แท็บวันนี้แล้วสลับไปแนวโน้ม = กลับเป็น "ทุกไลน์" ต้องเลือกใหม่
+     🔴 ห้ามประกาศ state ขอบเขตชุดที่ 2 ในหน้านี้อีก — ทุกแท็บอ่าน/เขียนผ่าน `scope` ตัวนี้เท่านั้น */
+  const scope = usePageScope();
+  const { section: tdSection, dept: tdDept, unit: tdUnit, line: tdLine } = scope;
   /* 🔎 ช่องกรอง "ชิ้นงาน" ของแท็บรายพาร์ท (27/11 · คำสั่ง user "สามารถกรองชิ้นงานที่ผลิตรายนั้นได้")
      ว่าง = ยังไม่เลือก ⇒ หัวแดชบอร์ดเลือกพาร์ทที่เดินเครื่องนานสุดให้เอง (เขียนบนจอว่าเลือกตัวไหน)
      🔴 เก็บเป็น `key` ของกลุ่มพาร์ท (จาก `byProduct.key`) ไม่ใช่ MAT เดี่ยว — 1 สินค้าอาจมีหลาย MAT */
@@ -473,15 +472,21 @@ export default function OEEAnalytics() {
     secFromUrlDone.current = true;
     const want = urlParams.get('section');
     if (want && !sectionOptions.includes(want)) {
-      setTdSection(''); setTdDept(''); setTdLine('');
+      scope.clear();
       toast.info(`${trI18n("ไม่มีสิทธิ์ดูส่วนงาน")} "${want}" ${trI18n("ที่เจาะมา — แสดงทุกส่วนงานที่คุณเห็นได้แทน")}`);
       return;
     }
     /* แผนก/ไลน์ที่เจาะมาก็ต้องมีในทะเบียนที่คนนี้เห็น — ไม่มี = เคลียร์แล้วบอก (ไม่ใช่กรองด้วยชื่อที่ไม่มี = จอว่างเงียบ) */
     const names = new Set(linesFull.map(l => l.name));
     const wDept = urlParams.get('dept'), wLine = urlParams.get('line');
-    if (wLine && !names.has(wLine)) { setTdLine(''); setSelLine(wDept && names.has(wDept) ? wDept : ''); toast.info(`${trI18n("ไม่พบไลน์")} "${wLine}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`); }
-    if (wDept && !names.has(wDept)) { setTdDept(''); setTdLine(''); setSelLine(''); toast.info(`${trI18n("ไม่พบแผนก/กลุ่มไลน์")} "${wDept}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`); }
+    const badLine = wLine && !names.has(wLine), badDept = wDept && !names.has(wDept);
+    if (badLine || badDept) {
+      scope.patch({ line: '', ...(badDept ? { dept: '' } : null) });   // เขียนครั้งเดียวจบ
+      toast.info(badDept
+        ? `${trI18n("ไม่พบแผนก/กลุ่มไลน์")} "${wDept}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`
+        : `${trI18n("ไม่พบไลน์")} "${wLine}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`);
+    }
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- ทำครั้งเดียวตอนทะเบียนมา (`secFromUrlDone`) · ใส่ scope ใน deps = วิ่งซ้ำทุกครั้งที่กรอง */
   }, [linesFull, linesFull.length, sectionOptions, urlParams]);
 
   const { index: orgIdx } = useOrgScope(linesFull);
@@ -896,21 +901,19 @@ export default function OEEAnalytics() {
   /* ✍️ เขียน "ไลน์ที่เลือก" ลงตัวกรองของหน้า — ตรรกะเดียวกับ `onChange` ของ `<LineScopeSelect>` เป๊ะ
      (ไลน์ลูก → dept = แม่บนสุด + line = ลูก · ไลน์แม่/ไม่มีแม่ → dept = ตัวเอง + line = '')
      🔴 ห้ามเขียนกติกาชุดที่ 2 — หัวเพจกับการ์ดต้องได้ state รูปเดียวกัน ไม่งั้นช่องขอบเขตโชว์ไม่ตรง */
+  /* 🔴 ต้องเขียน "ครั้งเดียวจบ" (`scope.setLineName` / `scope.patch` ก้อนเดียว)
+     แยกเรียก setter ทีละช่องไม่ได้ — ทุกตัวอ่านค่าปัจจุบันจาก render เดิม ⇒ ตัวหลังทับตัวหน้า */
   const applyScopeLine = useCallback((name) => {
     if (!name) {
       /* ปุ่ม "← ผังรวมโรงงาน" = **คืนขอบเขตเดิมก่อนเจาะ** (เข้ามาจาก PD3 ก็กลับไป PD3 · จากทั้งโรงงานก็กลับทั้งโรงงาน)
          ไม่มีที่จำไว้ (เช่นเข้าหน้าด้วย `?line=`) = ถอยขึ้นหนึ่งชั้น ส่วนงาน/แผนกที่เลือกไว้คงเดิม */
       const prev = scopeBeforeDrill.current; scopeBeforeDrill.current = null;
-      if (prev) { setTdSection(prev.section); setTdUnit(prev.unit); setTdDept(prev.dept); setTdLine(prev.line); return; }
-      setTdDept(''); setTdLine(''); return;
+      scope.patch(prev || { dept: '', line: '' });
+      return;
     }
-    const l = linesFull.find(x => x.name === name);
-    if (!l) return;
     if (!tdLine && !tdDept) scopeBeforeDrill.current = { section: tdSection, unit: tdUnit, dept: '', line: '' };
-    const root = getAncestorNames(linesFull, name).slice(-1)[0] || name;
-    setTdSection(l.section || ''); setTdUnit('');
-    if (root !== name) { setTdDept(root); setTdLine(name); } else { setTdDept(name); setTdLine(''); }
-  }, [linesFull, tdLine, tdDept, tdSection, tdUnit]);
+    scope.setLineName(name, linesFull);
+  }, [scope, linesFull, tdLine, tdDept, tdSection, tdUnit]);
   /* ตัวเลือกของช่องบนการ์ด = ไลน์ที่เดินวันนี้ + ไลน์ที่หน้ากรองอยู่ (ถึงวันนี้ไม่เดินก็ต้องอยู่ในช่อง ห้ามหาย) */
   const tdMapSelOptions = useMemo(
     () => (tdMapLine && !tdMapLineOptions.includes(tdMapLine)
@@ -1123,7 +1126,9 @@ export default function OEEAnalytics() {
   const tr = useTimeRange({ defaultScale: 'week', defaultDays: 90, finest: 'day' });
   const { scale: period, from: dateFrom, to: dateTo } = tr;
   const [selShift,   setSelShift]   = useState(() => (['day', 'night'].includes(new URLSearchParams(window.location.search).get('shift')) ? new URLSearchParams(window.location.search).get('shift') : ''));
-  // ชื่อไลน์ใน sessions ที่ไม่ตรงทะเบียน (ไลน์ถูก rename/ลบ) — แยก optgroup ใน dropdown ห้ามซ่อน (2026-09-07)
+  /* ชื่อไลน์ใน sessions ที่ไม่ตรงทะเบียน (ไลน์ถูก rename/ลบ) — 2026-09-07 เคยเป็น optgroup ท้าย dropdown
+     🔗 30/11 ช่องขอบเขตเป็น "ต้นไม้ของทะเบียน" ชุดเดียวทั้งหน้าแล้ว (ยัดชื่อนอกทะเบียนเข้าต้นไม้ไม่ได้)
+     ⇒ **เขียนบนจอว่ามีชื่อไหนบ้าง** แทน (กฎจอซื่อสัตย์: กรองไม่ได้ก็ต้องรู้ว่ามีอยู่ ห้ามหายเงียบ) */
   const trOrphanLines = useMemo(() => {
     const reg = new Set(linesFull.map(l => String(l.name).trim().toLowerCase()));
     return lines.filter(n => !reg.has(String(n).trim().toLowerCase()));
@@ -1145,16 +1150,11 @@ export default function OEEAnalytics() {
   /* ไลน์ที่แท็บแนวโน้ม/รายพาร์ทใช้กรองคิวรี — เลือกไลน์แม่ = รวมไลน์ลูกด้วย
      ไม่เลือก: role ที่ถูก scope → จำกัดที่ไลน์ใน scope เสมอ (linesFull ถูก scope แล้ว) · ไม่ scope → null = ทุกไลน์
      🔴 ต้องเป็น memo (array ตัวเดิมตราบใดที่ค่าไม่เปลี่ยน) — ใส่ใน deps ของ loader ได้ตามกฎ DB ข้อ 9 */
-  const trScopeLines = useMemo(() => (selLine
-    ? (parentChildrenMap[selLine] ? [selLine, ...parentChildrenMap[selLine]] : [selLine])
-    : (isScoped ? linesFull.map(l => l.name) : null)
-  ), [selLine, parentChildrenMap, isScoped, linesFull]);
-
-  // Target ของแท็บแนวโน้ม: เลือกกรุ๊ป/ไลน์ → เป้ากรุ๊ปนั้น · ทุกไลน์ → เฉลี่ยทุกกรุ๊ปใน scope
-  const trTarget = useMemo(() => {
-    if (selLine) return targetOf([groupOfLine(selLine)]);
-    return targetOf(allGroups.map(g => g.name));
-  }, [selLine, allGroups, targetOf, groupOfLine]);
+  /* 🔗 30/11 — ชุดไลน์ + เป้า ของแท็บแนวโน้ม/รายพาร์ท = **ของขอบเขตหน้าเดียวกัน** (`tdScopeLines`/`tdTarget`)
+     เดิมคิดจาก `selLine` ของตัวเอง ⇒ กรองส่วนงาน/แผนกไว้ที่แท็บวันนี้แล้วสลับมา = เห็นทั้งโรงงาน
+     🔴 ห้ามคิดชุดไลน์ของขอบเขตชุดที่ 2 ในหน้านี้ (กฎเดียวกับ "สูตรอยู่ที่เดียว") */
+  const trScopeLines = tdScopeLines;
+  const trTarget = tdTarget;
 
   // ── Load data ──────────────────────────────────────────────────
   const beginData = useLatestRequest();   // เปลี่ยนช่วง/ไลน์ระหว่างไล่หน้า = คำตอบเก่าห้ามทับจอ (กฎ DB ข้อ 4 · 05/10)
@@ -1300,8 +1300,13 @@ export default function OEEAnalytics() {
           .select('*, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('defect_logs')
           .select(`*, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
+        /* 🔴 30/11 — ต้องมี `id` + **เวลาเปิด/ปิดใบ** ด้วย (`opened_at`/`confirmed_at`/`stopped_at`)
+           %A/%P รายพาร์ทคิดจาก "ช่วงเวลาที่พาร์ทนั้นเปิดใบอยู่" (`matRunMinMap` · oee.js §OEE รายพาร์ท)
+           ⇒ ไม่ดึงเวลามา = ทุก MAT ถูกข้าม ⇒ เดิน 0 น. · %A/%P/OEE เป็น "—" ทั้งตาราง (user ทัก 30/11
+           *"ดู OEE รายพาร์ท ... ยังดูไม่ได้เลย"*) · `id` = ใบที่ยังเปิดค้างต้องจับคู่กับผลพิจารณาได้ */
         fetchByIds(ids, c => supabaseDR.from('prod_orders')
-          .select('session_id, mat_no, status, qty, qty_target, qty_ok, qty_actual').in('session_id', c)),
+          .select('id, session_id, mat_no, status, opened_at, confirmed_at, stopped_at, qty, qty_target, qty_ok, qty_actual, qty_ng')
+          .in('session_id', c)),
       ]);
       if (!live()) return;
       const obs = {};
@@ -1728,12 +1733,7 @@ export default function OEEAnalytics() {
             {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ลูก (<LineScopeSelect> · 2026-10-02 · เดิม 3 ช่อง และช่องไลน์ลูกโผล่
                 เฉพาะตอนเลือกกลุ่มที่มีลูก = user "เจาะไลน์ไม่ได้") · state เดิม tdSection/tdDept/tdLine คงไว้ คิวรีไม่เปลี่ยน */}
             <LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection} line={tdLine || tdDept}
-              unit={tdUnit} pickDept index={orgIdx}
-              onChange={(sec, ln, { root, unit }) => {
-                setTdSection(sec); setTdUnit(unit || '');
-                if (!ln) { setTdDept(''); setTdLine(''); return; }
-                if (root && root !== ln) { setTdDept(root); setTdLine(ln); } else { setTdDept(ln); setTdLine(''); }
-              }} />
+              unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />
 
             <select value={tdTeam} onChange={e => setTdTeam(e.target.value)}>
               <option value="">{trI18n(ALL.team)}</option>
@@ -2304,8 +2304,11 @@ export default function OEEAnalytics() {
           onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
           onView={tr.setView} onReload={loadPartOee} loading={pbLoading} style={{ marginBottom: 12 }}
         >
-          <LineSelect lines={linesFull} value={selLine} onChange={setSelLine} placeholder={ALL.line}
-            extraGroups={[{ label: 'นอกทะเบียน (ชื่อใน sessions ไม่ตรงทะเบียนไลน์)', options: trOrphanLines.map(n => ({ value: n })) }]} />
+          {/* 🔗 30/11 — ช่องขอบเขตตัวเดียวกับแท็บ "ภาพรวมวันนี้" (เลือกที่แท็บไหนก็ตามกันทุกแท็บ)
+              เดิมเป็น <LineSelect> แบนที่มี state `selLine` ของตัวเอง ⇒ สลับแท็บแล้วตัวกรองหาย
+              + เลือกได้แค่รายไลน์ (กรองส่วนงาน/แผนกไม่ได้ ทั้งที่แท็บวันนี้ทำได้) */}
+          <LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection} line={tdLine || tdDept}
+            unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />
           {/* 🔎 ช่องกรอง "ชิ้นงาน" (27/11 · คำสั่ง user) — ตัวเลือกคือพาร์ทที่ "ผลิตจริงในไลน์+ช่วงที่เลือก"
               ไม่ใช่ทะเบียนสินค้าทั้งโรงงาน ⇒ เปลี่ยนไลน์แล้วลิสต์แคบลงตาม · เรียงตามเวลาเดินเครื่อง */}
           <select value={partPick?.key || ''} onChange={e => setSelPart(e.target.value)}
@@ -2480,8 +2483,9 @@ export default function OEEAnalytics() {
       ) : viewTab === 'insight' ? (
         /* ขอบเขตที่เจาะมา (section จากแท็บวันนี้ = ค่าที่รับจาก URL แล้วตรวจสิทธิ์แล้ว) ต้องตามมาถึงแท็บนี้ด้วย
            ไม่งั้นเจาะ "ดูของเสียละเอียด" จาก OBEYA ที่กรอง PD4 แล้วได้พาเรโตทั้งโรงงาน */
-        <OeeInsightPanel lines={insightLines} ccRates={ccRates}
-          sectionHint={tdSection} initLine={tdLine || tdDept} />
+        <OeeInsightPanel lines={insightLines} ccRates={ccRates} line={tdLine || tdDept}
+          scopePicker={<LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection}
+            line={tdLine || tdDept} unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />} />
       ) : (
       <>
       {/* ⏱️ แถบกรองเวลามาตรฐาน — เหมือนกันทุกหน้า (docs/modules/time-range-filter.md)
@@ -2491,11 +2495,18 @@ export default function OEEAnalytics() {
         onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
         onView={tr.setView} onReload={loadData} loading={loading} style={{ marginBottom: 12 }}
       >
-        {/* ทะเบียนไลน์ (scope แล้ว) ผ่าน <LineSelect> กลาง — เดิมสร้างจากชื่อใน sessions: ไลน์ที่ rename แล้วโชว์ชื่อเก่า / ไลน์ที่ยังไม่มี session หาย (2026-09-07) */}
-        <LineSelect lines={linesFull} value={selLine} onChange={setSelLine} placeholder={ALL.line}
-          extraGroups={[{ label: trI18n("นอกทะเบียน (ชื่อใน sessions ไม่ตรงทะเบียนไลน์)"), options: trOrphanLines.map(n => ({ value: n })) }]} />
+        {/* 🔗 30/11 — ช่องขอบเขตตัวเดียวกับทุกแท็บของหน้านี้ (ทะเบียนไลน์ที่ scope แล้ว ผ่านของกลาง) */}
+        <LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection} line={tdLine || tdDept}
+          unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />
         <Segmented value={selShift} onChange={setSelShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
       </TimeRangeBar>
+      {trOrphanLines.length > 0 && (
+        <NoticeBar tone="info" style={{ marginBottom: 12 }}>
+          {trI18n('มีชื่อไลน์ในใบกะที่ไม่อยู่ในทะเบียนไลน์')} {trOrphanLines.length} {trI18n('ชื่อ')}
+          {' '}({trOrphanLines.slice(0, 4).join(' · ')}{trOrphanLines.length > 4 ? ' …' : ''}) —{' '}
+          {trI18n('นับรวมอยู่ในตัวเลข "ทุกไลน์" แต่เลือกเจาะจากช่องขอบเขตไม่ได้ (แก้ชื่อให้ตรงทะเบียนที่ /line-setup)')}
+        </NoticeBar>
+      )}
 
       {/* KPI Cards
           🚦 สีของ A/P/Q/OEE = เทียบ **เป้าที่เขียนอยู่บนการ์ดใบเดียวกัน** (`trTarget` จาก `oee_targets`)

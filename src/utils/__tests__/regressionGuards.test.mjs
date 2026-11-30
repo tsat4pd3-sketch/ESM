@@ -58,6 +58,22 @@ function stripComments(src) {
    scan: โฟลเดอร์ที่ตรวจ · ext: นามสกุล · re: regex (global) · allow: ไฟล์ที่ยกเว้น + เหตุผล */
 const RULES = [
   {
+    id: 'page-scope-single-entry',
+    scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/LineStock.jsx',
+      'src/pages/QualityControl.jsx', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
+    ext: ['.jsx'],
+    /* จับการประกาศ state ตัวกรองไลน์/ขอบเขตด้วย useState ในหน้าที่ย้ายไปใช้ `usePageScope` แล้ว */
+    re: /const \[\s*(lineFilter|selLine|partLine|filterLine|dailyLine|rangeLine)\s*,\s*set\w+\s*\]\s*=\s*useState/g,
+    why: '🔗 30/11 user: "dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ" → "แก้ให้ลิ้งกันทั้งหมดเลย" — '
+       + 'แต่ละแท็บเคยถือตัวกรองขอบเขตของตัวเอง (OEE 3 ชุด · Report 6 ชุด · LineStock 3 · QC 3) ⇒ สลับแท็บแล้วตัวกรองหาย '
+       + 'และ /report แท็บ unmount = กลับมาแท็บเดิมก็ยังต้องเลือกใหม่',
+    fix: 'อ่าน/เขียนขอบเขตผ่าน `usePageScope()` (src/utils/usePageScope.js · เก็บที่ URL) — ดู docs/UI-CONVENTIONS.md §6.48',
+    allow: {
+      'src/pages/Report.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/LineStock.jsx': 'แท็บสต๊อกยังมี lineFilter ภายใน — seed จาก usePageScope + เขียนกลับตอนเลือก',
+    },
+  },
+  {
     id: 'jig-images-via-dept',
     scan: ['src'], ext: ['.jsx', '.js'],
     re: /from\(\s*['"`]jig_images['"`]\s*\)/g,
