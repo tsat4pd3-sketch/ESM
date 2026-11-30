@@ -22,6 +22,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-11-30 16:40 · **4M เข้า e-Workflow** (engine คุมผู้อนุมัติ SV/QA · สวิตช์รายส่วนงาน · แจ้งเตือนในแอป) · แตะ: `src/pages/Report.jsx` (แท็บ 4M ปุ่มอนุมัติ) `src/pages/WorkflowDesigner.jsx` `src/utils/wfSchema.js` `src/utils/wfFlow.js` `supabase/functions/send-notification` (กิ่ง 4M) · DB Main: `four_m_logs` trigger · `protect_four_m_status` · `wf_act` · `wf_request_publish` · ตารางใหม่ `wf_engine_rollout` · `docs/modules/e-workflow.md` `docs/modules/four-m-workflow.md`
+- หลัก · เริ่ม 2026-11-30 15:30 · กวาด `role ===` ที่เป็นสิทธิ์จริงให้เป็น can() (NotificationConfig · Management · operator · Register · OrgSetup · staleSessions) + คีย์ใหม่ใน permission_catalog · แตะ: ไฟล์ข้างต้น · `src/utils/__tests__/regressionGuards.test.mjs` · migration `20261130e_*_main.sql` · `docs/modules/role-system.md` `permission-scope-audit.md`
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
