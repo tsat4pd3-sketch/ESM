@@ -1217,3 +1217,14 @@ user ถาม "คน QA ควรตั้ง role แบบไหน — ท�
 - **ค้าง (เป็นดีไซน์เดิม ไม่ใช่บั๊ก):** role `qa` มี `page:/bbs` แต่ไม่มี `bbs:record` · มี `page:/shift-organize` แต่คนที่ไม่ติ๊กแอดมินหน่วยงานแก้กะไม่ได้ ·
   QC 3 บัญชี (ขอบเขต PD3 · ไม่มี CC) ไม่เข้าใช้ตั้งแต่ ก.ย./ต.ค. — รอ user ยืนยันว่ายังทำงานไหม
 
+### 16.4 · 30/11 — พนักงานพ้นสภาพ = บัญชีถูกปิดอัตโนมัติ (`20261130c_employee_inactive_bans_account_main.sql` · ลงแล้ว)
+
+ข้อ 1 ของรายการรื้อสิทธิ์ตามมาตรฐาน (ISO 27001 A.5.18 · OWASP A01) · วัด 30/11: 3 บัญชีของพนักงานที่ HR ตั้ง `is_active=false` ยัง login ได้
+- **กลไก:** trigger `trg_employee_inactive_ban` บน `employees` (เฉพาะตอน `is_active` เปลี่ยน) → `auth.users.banned_until = +100 ปี`
+  + ลบ `auth.sessions` (ตัดเครื่องที่ค้างทันที · refresh_tokens cascade) + ป้าย `raw_app_meta_data.esm_auto_ban='employee_inactive'`
+  · เปิดใช้พนักงานกลับ → ปลดแบน**เฉพาะที่ระบบแบนเอง** · ไม่ทับแบนที่มีอยู่ก่อน · ล้ม = HR เห็น error (ไม่เงียบ)
+- 🔴 **ไม่แตะ `profiles`** — `protect_profile_role` บล็อกคนไม่ใช่ admin แก้ profiles ของคนอื่น (HR ที่กดปิดพนักงานไม่ใช่ admin) ⇒ role/ขอบเขตคงเดิม
+  เปิดกลับได้ครบ · จอที่อยากรู้ว่า "บัญชีปิดอยู่ไหม" อ่าน `banned_until` ผ่าน `get_auth_users` (admin-only) **ห้ามเพิ่มคอลัมน์สำเนาใน profiles**
+- backfill: 3 บัญชี (หัวหน้าส่วน 1 · หัวหน้าไลน์ 2) ถูกแบนแล้ว · สั่งเปิดกลับ = ตั้ง `employees.is_active=true` ที่ `/operator`
+- ย้อนกลับ: SQL หัวไฟล์ migration (drop trigger + ปลดแบนที่มีป้าย)
+
