@@ -27,7 +27,7 @@ import { getAncestorNames } from './lineHierarchy';
  */
 export default function usePageScope(opts = {}) {
   const { param = {} } = opts;
-  const P = { section: 'section', dept: 'dept', line: 'line', unit: 'unit', scope: 'scope', ...param };
+  const P = { section: 'section', dept: 'dept', line: 'line', unit: 'unit', part: 'part', scope: 'scope', ...param };
   const [sp, setSp] = useSearchParams();
 
   /* `?scope=kind:value` = รูปที่บอร์ดอื่นเจาะเข้ามา (จอวนหน้า · /dept-dashboard) — แปลงเป็น 4 ช่อง
@@ -45,9 +45,12 @@ export default function usePageScope(opts = {}) {
   const raw = {
     section: sp.get(P.section) || '', dept: sp.get(P.dept) || '',
     line: sp.get(P.line) || '', unit: sp.get(P.unit) || '',
+    /* 🔎 ชิ้นงานที่กรองอยู่ (30/11) — เป็น "ตัวกรองของหน้า" เหมือนขอบเขต ⇒ อยู่ชุดเดียวกัน
+       ไม่ใช่ขอบเขตองค์กร จึงไม่เข้า `any`/`seed` (ลิงก์ `?scope=` ไม่เคยพาพาร์ทมา) */
+    part: sp.get(P.part) || '',
   };
   const empty = !raw.section && !raw.dept && !raw.line && !raw.unit;
-  const cur = empty && seed ? seed : raw;
+  const cur = empty && seed ? { ...seed, part: raw.part } : raw;
 
   /* 🔴 รับได้ทั้งก้อนค่าใหม่ และฟังก์ชัน (ค่าปัจจุบันใน URL) → ก้อนใหม่
      **ต้องอ่านค่าปัจจุบันจาก `prev` ของ setter ไม่ใช่จาก closure ของ render**
@@ -58,17 +61,17 @@ export default function usePageScope(opts = {}) {
       const c = new URLSearchParams(prev);
       const base = {
         section: c.get(P.section) || '', dept: c.get(P.dept) || '',
-        line: c.get(P.line) || '', unit: c.get(P.unit) || '',
+        line: c.get(P.line) || '', unit: c.get(P.unit) || '', part: c.get(P.part) || '',
       };
       const next = typeof patchOrFn === 'function' ? patchOrFn(base) : patchOrFn;
       return mergeParams(c, {
         [P.section]: next.section || null, [P.dept]: next.dept || null,
-        [P.line]: next.line || null, [P.unit]: next.unit || null,
+        [P.line]: next.line || null, [P.unit]: next.unit || null, [P.part]: next.part || null,
         /* ล้าง `?scope=` ที่เจาะเข้ามา — ไม่ล้าง = เลือก "ทั้งโรงงาน" แล้วเด้งกลับค่าลิงก์เดิมทันที */
         [P.scope]: null,
       });
     }, { replace: true });   /* replace = กด Back ครั้งเดียวต้องออกจากหน้า ไม่ใช่ย้อนตัวกรองทีละครั้ง */
-  }, [setSp, P.section, P.dept, P.line, P.unit, P.scope]);
+  }, [setSp, P.section, P.dept, P.line, P.unit, P.part, P.scope]);
 
   /** รูปเดียวกับ `onChange` ของ `<LineScopeSelect>`: (section, line, { kind, root, lines, unit }) */
   const set = useCallback((sec, ln, info) => {
@@ -95,7 +98,7 @@ export default function usePageScope(opts = {}) {
     /** มีการกรองอะไรอยู่ไหม (ไว้ให้จอเขียนว่า "กรองอยู่" / ปุ่มล้างตัวกรอง) */
     any: !!(cur.section || cur.dept || cur.line || cur.unit),
     set, setLineName,
-    clear: useCallback(() => write({ section: '', dept: '', line: '', unit: '' }), [write]),
+    clear: useCallback(() => write({ section: '', dept: '', line: '', unit: '', part: '' }), [write]),
     /** ตั้งทีละช่อง (หน้าที่ยังแปลงไม่หมด) — ห้ามใช้แทน `set()` ในช่องขอบเขตปกติ */
     patch: useCallback((p) => write(b => ({ ...b, ...p })), [write]),
   };

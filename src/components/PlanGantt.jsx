@@ -13,7 +13,7 @@ import PlanTip from './PlanTip';
 
 const GROUP = ['blue', 'green', 'amber', 'purple', 'accent'];   // สีของแต่ละข้อหลัก (ข้อย่อยใช้สีเดียวกับข้อหลัก)
 const LEFT = 470;      // กว้างฝั่งรายการ (px)
-const ROW_H = 48;
+const ROW_H = 40;
 const HEAD_H = 52;
 const pct = (c) => `${(c / WEEKS) * 100}%`;
 const toneVar = (t) => (t === 'muted' ? 'var(--border2)' : `var(--${t})`);
@@ -22,7 +22,7 @@ function Bars({ row, year, today, color }) {
   const b = barsOf(row, year, today);
   if (!b.plan) return null;
   const label = `${fmtDate(row.start_date)} – ${fmtDate(row.end_date)}${b.status.text ? ` · ${tr(b.status.text)}` : ''}`;
-  // 30/11 user "แกนกราฟเรียวไป ขยายให้อ้วนกว่านี้" ⇒ แท่ง 9-10px → 14px · ROW_H 40 → 48
+  // 30/11 user "แกนกราฟเรียวไป ขยายให้อ้วนกว่านี้" ⇒ แท่ง 9-10px → 14px · แถวคง 40 (user "ช่องแถวเท่าเดิม ขยายแค่กราฟ")
   //   + ป้ายวางหลัง "ปลายที่ไกลสุด" ของแผน/ทำจริง (เดิมวางหลังแท่งทำจริงที่สั้นกว่า ⇒ ทับแท่งแผน)
   const far = Math.max(b.plan.to, b.actual?.to ?? -1, b.late?.to ?? -1);
   const near = Math.min(b.plan.from, b.actual?.from ?? WEEKS, b.late?.from ?? WEEKS);
@@ -33,21 +33,21 @@ function Bars({ row, year, today, color }) {
   return (
     <>
       {/* แผน (บน · อ่อน) */}
-      <div style={{ position: 'absolute', top: 6, height: 14, left: pct(b.plan.from), width: pct(b.plan.to - b.plan.from + 1), borderRadius: 7,
+      <div style={{ position: 'absolute', top: 4, height: 14, left: pct(b.plan.from), width: pct(b.plan.to - b.plan.from + 1), borderRadius: 7,
         background: 'var(--card)', border: `1.5px solid ${toneVar(color)}`, opacity: 0.85 }}>
         <div style={{ position: 'absolute', inset: 0, background: toneVar(color), opacity: 0.22, borderRadius: 6 }} />
       </div>
       {/* ทำจริง (ล่าง · เข้ม) + ส่วนช้า (แดง) */}
-      {b.actual && <div style={{ position: 'absolute', top: 25, height: 14, left: pct(b.actual.from), width: pct(b.actual.to - b.actual.from + 1), borderRadius: 7, background: toneVar(color) }} />}
-      {b.late && <div style={{ position: 'absolute', top: 25, height: 14, left: pct(b.late.from), width: pct(b.late.to - b.late.from + 1), borderRadius: 7, background: 'var(--red)' }} />}
+      {b.actual && <div style={{ position: 'absolute', top: 21, height: 14, left: pct(b.actual.from), width: pct(b.actual.to - b.actual.from + 1), borderRadius: 7, background: toneVar(color) }} />}
+      {b.late && <div style={{ position: 'absolute', top: 21, height: 14, left: pct(b.late.from), width: pct(b.late.to - b.late.from + 1), borderRadius: 7, background: 'var(--red)' }} />}
       {/* ป้าย: ช่วงวัน · สถานะ + % ใต้ป้าย */}
       {place ? (
-        <div style={{ position: 'absolute', top: 5, fontSize: 11.5, lineHeight: '17px', color: 'var(--text2)', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2, ...place }}>
+        <div style={{ position: 'absolute', top: 3, fontSize: 11.5, lineHeight: '16px', color: 'var(--text2)', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2, ...place }}>
           {label}
           {(b.actual || b.late) && <div style={{ fontWeight: 700, color: 'var(--text)' }}>{Number(row.progress) || 0}%</div>}
         </div>
       ) : (
-        <div style={{ position: 'absolute', top: 6, height: 14, left: `calc(${pct(b.plan.from)} + 10px)`, right: `calc(${pct(WEEKS - b.plan.to - 1)} + 10px)`,
+        <div style={{ position: 'absolute', top: 4, height: 14, left: `calc(${pct(b.plan.from)} + 10px)`, right: `calc(${pct(WEEKS - b.plan.to - 1)} + 10px)`,
           fontSize: 11.5, lineHeight: '14px', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', pointerEvents: 'none', zIndex: 2 }}>
           {label}
         </div>

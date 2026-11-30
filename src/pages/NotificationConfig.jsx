@@ -5,6 +5,7 @@ import { toast } from '../components/Toast'
 import { deptNameOf } from '../utils/mtnTeams'
 import { pmTeamsSync, loadPmTeams } from '../utils/pmTeams'   // ทีมช่างซ่อมจากตาราง mtn_teams — เลิกวน MTN_TEAMS hardcode (2026-09-07)
 import { ROLE_OPTIONS } from '../utils/roleMeta'
+import { can } from '../utils/permissions'
 import InfoMore from '../components/InfoMore'
 import CollapseCard from '../components/CollapseCard'
 import PushCoveragePanel from '../components/PushCoveragePanel'  // 📲 ใครยังไม่มีเครื่องรับแจ้งเตือน — 2026-10-20
@@ -135,12 +136,12 @@ export default function NotificationConfig() {
      `set_bot_token()` เช็ค `profiles.role = 'admin'` ข้างใน แต่หน้านี้เปิดให้
      admin · dept_admin · manager · supervisor (`page:/notification-config`)
      ⇒ เดิมวาดช่อง+ปุ่มให้ทุกคน กดแล้วได้ `forbidden: admin only` ดิบๆ (ปุ่มเขียวแต่ไม่เซฟ)
-     ⚠️ ที่นี่เทียบ role ตรงๆ ไม่ผ่าน `can()` **โดยเจตนา** — token เป็น "กุญแจ" ไม่ใช่ฟีเจอร์
-     ด่านบนจอต้องเท่ากับด่านใน DB เสมอ · จะเปลี่ยนเป็นคีย์สิทธิ์ ต้องแก้ฟังก์ชันฝั่ง DB พร้อมกัน
-     ไม่งั้นได้ mismatch กลับมาอีกแบบ · ใช้ `role` (ไม่ใช่ `realRole`) เพื่อให้ "ดูในมุมคนอื่น"
+     🔑 30/11: เป็นคีย์สิทธิ์ `notification:set_token` แล้ว (seed admin เท่านั้น · ปรับได้ที่ /permissions)
+     ด่านบนจอ = ด่านใน DB (`set_bot_token()` เช็ค has_perm คีย์เดียวกัน · migration 20261130e) — แก้ฝั่งเดียว = mismatch
+     · ใช้ `role` (ไม่ใช่ `realRole`) เพื่อให้ "ดูในมุมคนอื่น"
      เห็นตรงกับที่คนนั้นเห็นจริง — และ view-as เปิดให้ admin เท่านั้น จึงไม่มีทางได้ปุ่มตาย */
   const { role } = useContext(UserContext)
-  const canSetToken = role === 'admin'
+  const canSetToken = can('notification', 'set_token', role)
   const [tokenInput, setTokenInput] = useState('')
   const [editingTpl, setEditingTpl] = useState(null) // event_key being edited
   const [tplDraft, setTplDraft] = useState('')
@@ -203,7 +204,7 @@ export default function NotificationConfig() {
   }
 
   const saveToken = async () => {
-    if (!canSetToken) return toast.error('ตั้ง Bot Token ได้เฉพาะ admin')
+    if (!canSetToken) return toast.error('บัญชีนี้ไม่มีสิทธิ์ตั้ง Bot Token (ต้องมี notification:set_token)')
     if (!tokenInput.trim()) return toast.error('วาง token ก่อน')
     setBusy('token')
     const { error } = await supabase.rpc('set_bot_token', { p_token: tokenInput.trim() })

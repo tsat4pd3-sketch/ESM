@@ -1217,3 +1217,27 @@ user ถาม "คน QA ควรตั้ง role แบบไหน — ท�
 - **ค้าง (เป็นดีไซน์เดิม ไม่ใช่บั๊ก):** role `qa` มี `page:/bbs` แต่ไม่มี `bbs:record` · มี `page:/shift-organize` แต่คนที่ไม่ติ๊กแอดมินหน่วยงานแก้กะไม่ได้ ·
   QC 3 บัญชี (ขอบเขต PD3 · ไม่มี CC) ไม่เข้าใช้ตั้งแต่ ก.ย./ต.ค. — รอ user ยืนยันว่ายังทำงานไหม
 
+### 16.4 · 30/11 — พนักงานพ้นสภาพ = บัญชีถูกปิดอัตโนมัติ (`20261130c_employee_inactive_bans_account_main.sql` · ลงแล้ว)
+
+ข้อ 1 ของรายการรื้อสิทธิ์ตามมาตรฐาน (ISO 27001 A.5.18 · OWASP A01) · วัด 30/11: 3 บัญชีของพนักงานที่ HR ตั้ง `is_active=false` ยัง login ได้
+- **กลไก:** trigger `trg_employee_inactive_ban` บน `employees` (เฉพาะตอน `is_active` เปลี่ยน) → `auth.users.banned_until = +100 ปี`
+  + ลบ `auth.sessions` (ตัดเครื่องที่ค้างทันที · refresh_tokens cascade) + ป้าย `raw_app_meta_data.esm_auto_ban='employee_inactive'`
+  · เปิดใช้พนักงานกลับ → ปลดแบน**เฉพาะที่ระบบแบนเอง** · ไม่ทับแบนที่มีอยู่ก่อน · ล้ม = HR เห็น error (ไม่เงียบ)
+- 🔴 **ไม่แตะ `profiles`** — `protect_profile_role` บล็อกคนไม่ใช่ admin แก้ profiles ของคนอื่น (HR ที่กดปิดพนักงานไม่ใช่ admin) ⇒ role/ขอบเขตคงเดิม
+  เปิดกลับได้ครบ · จอที่อยากรู้ว่า "บัญชีปิดอยู่ไหม" อ่าน `banned_until` ผ่าน `get_auth_users` (admin-only) **ห้ามเพิ่มคอลัมน์สำเนาใน profiles**
+- backfill: 3 บัญชี (หัวหน้าส่วน 1 · หัวหน้าไลน์ 2) ถูกแบนแล้ว · สั่งเปิดกลับ = ตั้ง `employees.is_active=true` ที่ `/operator`
+- ย้อนกลับ: SQL หัวไฟล์ migration (drop trigger + ปลดแบนที่มีป้าย)
+
+### 16.5 · 30/11 — กวาด `role === '…'` ที่เป็นสิทธิ์จริงให้เป็น can() (`20261130e_perm_keys_from_role_eq_main.sql` · ลงแล้ว)
+
+ข้อ 4 ของรายการรื้อสิทธิ์ · ไล่ 68 บรรทัด (30 ไฟล์) ทีละบรรทัด:
+- **~30 ไม่ใช่สิทธิ์ผู้ใช้** (role ของสมาชิกทีมกิจกรรม 5ส/CFO/SMF · ข้อความเตือนใน /add-user · คอมเมนต์) → ไม่แตะ
+- **15 = ตาข่ายกันตาย `role==='admin'` ในของกลาง** (`permissions.js` · `sectionScope.js` · `ccScope.js` · `mtnTeams.js` · `staleSessions.js` · จอ /permissions) → คงไว้โดยตั้งใจ (ถอด = admin ล็อกตัวเองออกได้)
+- **~18 = `role==='leader'` แกนขอบเขตรายไลน์** (Checkin · Report · Dashboard · OEE · ShiftOrganize · LineSelect …) → ไม่ใช่สิทธิ์ ย้ายต้องเป็นแกน scope ไม่ใช่ can() · รอรวมกับข้อ 7
+- **แก้จริง 2 จุด + ลบตัวแปรตาย 2 จุด:**
+  1. `/notification-config` ตั้ง Bot Token: `role==='admin'` → `can('notification','set_token')` · คีย์ใหม่ใน catalog + seed admin · **DB `set_bot_token()` เปลี่ยนไปเช็ค `has_perm` คีย์เดียวกัน** (ด่านจอ = ด่าน DB)
+  2. `/org-setup` แก้โครงระดับ Section/แผนกขึ้นตรง/ผู้เซ็น: `isAdmin = role==='admin'` → `can('org','manage')` (คีย์เดิม seed admin อยู่แล้ว · ส่งต่อ `orgNodeEdit` ชื่อเดิม)
+  3. `Management.jsx` · `operator.jsx`: `isSupervisor` ประกาศแล้วไม่มีใครใช้ → ลบ
+- พฤติกรรมวันนี้เท่าเดิมทุกบัญชี (admin ผ่าน has_perm เสมอ · role อื่นยังไม่มีคีย์) · ต่างแค่ 2 ฟีเจอร์นี้ **แจกให้คนที่ไม่ใช่ admin ได้ที่ /permissions** — จำเป็นก่อนลด admin (ข้อ 2)
+- ด่านใหม่ `page-no-role-eq-admin` (regressionGuards): `role === 'admin'` ใน src/pages + src/components ต้องอยู่ allowlist (3 ไฟล์ที่เป็นตาข่าย/แกนขอบเขต)
+

@@ -177,7 +177,6 @@ export default function Management() {
   const { role, lineId: userLineId, team: userTeam, sections: scopeSecs = [], fullName, user, sidebarOpen = true } = useContext(UserContext);
   const navigate = useNavigate();
   const isLeader = role === 'leader';
-  const isSupervisor = role === 'supervisor';
   /* 🔑 สิทธิ์จัดกำลังคน — ตัวเดียวทั้งหน้า
      เดิมมีแต่ `canDrag` ที่ประกาศในฟังก์ชันวาดการ์ด (บรรทัด ~980) ⇒ ปุ่มใน modal จุดงาน
      (📌 บันทึกตำแหน่งประจำ · ↩ Pool) ไม่ถูกกันเลย ใครเปิด modal ได้ก็กดได้

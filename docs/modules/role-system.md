@@ -1178,3 +1178,7 @@ migration `20261014_rls_round10_tier_b_final_main.sql` (**apply แล้ว 202
 **ห้ามตั้ง role ผลิต (leader/supervisor) หรือ admin ให้คน QA เพื่อ "ให้แก้ได้"** — ขาดคีย์ไหนให้เติมที่ role `qa` ใน /permissions
 · เคสจริง + คีย์ที่เสีย/ได้ + วิธีย้อน → `permission-scope-audit.md` §16.3 · migration `20261125_qa_roles_standard_main.sql`
 
+## 🔑 สิทธิ์ในหน้า = can() เท่านั้น · `role === 'admin'` ในหน้ามีด่าน (2026-11-30)
+กวาดรอบ 30/11: ฟีเจอร์ที่เคย hardcode admin (ตั้ง Bot Token · แก้ Section ในผัง) เป็นคีย์ `notification:set_token` / `org:manage` แล้ว
+· ด่าน `page-no-role-eq-admin` — ของใหม่ใน src/pages·components ห้าม `role === 'admin'` (ตาข่ายกันตายอยู่ใน utils เท่านั้น) · รายละเอียด `permission-scope-audit.md` §16.5
+
