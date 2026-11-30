@@ -18,6 +18,7 @@ import {
   CartesianGrid, Tooltip, ReferenceLine, Cell, LabelList,
 } from 'recharts';
 import { chartAnim } from '../utils/motion';
+import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { supabase, supabaseDR } from '../supabaseClient';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { toast } from '../components/Toast';
@@ -218,7 +219,10 @@ function QualityDashboard() {
      · หน้านี้ไม่แบ่งถังเวลา (ไม่มีกราฟไล่ตามเวลา) ⇒ `scales={null}` ซ่อนปุ่มสเกล (ปุ่มตายแย่กว่าไม่มีปุ่ม) */
   const tr = useTimeRange({ defaultDays: 30 });
   const { from, to } = tr;
-  const [lineFilter, setLineFilter] = useState('');    // '' = ทุกไลน์
+  /* 🔗 30/11 (คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย") — ไลน์ที่กรอง = ขอบเขตของหน้า (URL ชุดกลาง)
+     แท็บของหน้านี้ unmount เมื่อสลับ ⇒ เดิมกรองไลน์ไว้แล้วสลับแท็บ = หาย ต้องเลือกใหม่ทุกครั้ง */
+  const pageScope = usePageScope();
+  const lineFilter = pageScope.lineName;              // '' = ทุกไลน์
   const [productFilter, setProductFilter] = useState(''); // '' = ทุก product (คีย์ = mat_no)
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState([]);
@@ -437,14 +441,14 @@ function QualityDashboard() {
         onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
         /* 🧹 ตัวกรองไลน์/ชิ้นงานอยู่ใน state (ไม่ขึ้น URL) ⇒ ส่ง onClear ให้ปุ่มกลางล้างให้ด้วย
            เดิมวาดปุ่มของตัวเองไว้ในแถบ — ถอดออกแล้ว ใช้ปุ่มกลางตัวเดียว (22/10) */
-        onClear={() => { setLineFilter(''); setProductFilter(''); }}
+        onClear={() => { pageScope.setLineName(''); setProductFilter(''); }}
       >
         {/* ตัวเลือก = ชื่อไลน์ที่มีกะในช่วงนี้ — วาดผ่าน <LineSelect> ให้ได้ลำดับ/หัวกลุ่มส่วนงานชุดเดียวกับทุกหน้า
             (2026-10-01 · เดิม select ธรรมดาเรียง localeCompare = คนละลำดับกับหน้าอื่น)
             · ไลน์ปลดระวางที่ยังมีกะในช่วงนี้ต้องเลือกได้ (includeRetired) · ชื่อที่ไม่อยู่ในทะเบียน = กลุ่มท้าย ห้ามหาย */}
         <span className="filter-label">{trI18n('ไลน์')}</span>
         <LineSelect lines={allLines.filter(l => lineOptions.includes(l.name))} includeRetired
-          value={lineFilter} onChange={setLineFilter} placeholder={ALL.line} extraAt="end"
+          value={lineFilter} onChange={(v) => pageScope.setLineName(v, allLines)} placeholder={ALL.line} extraAt="end"
           extraGroups={[{ label: trI18n("ไม่อยู่ในทะเบียนไลน์"), options: lineOptions.filter(n => !allLines.some(l => l.name === n)).map(n => ({ value: n })) }]} />
         <span className="filter-label">{trI18n('ชิ้นงาน')}</span>
         <SearchSelect value={productFilter || ''} placeholder={allOf('ชิ้นงาน')} style={{ minWidth: 200, maxWidth: 320 }}
@@ -578,7 +582,10 @@ function SPCTab({ lineObjs, canRecord, canManage, canExport = false, partOpts = 
   const [partRes, setPartRes] = useState({ part: null, byItem: new Map(), err: null, loading: true });
   const [pointQ, setPointQ] = useState('');
   const [pointFilter, setPointFilter] = useState('all');
-  const [partLine, setPartLine] = useState('');      // กรองชิ้นงานตามไลน์ ('' = ทุกไลน์)
+  /* 🔗 30/11 (คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย") — ไลน์ที่กรอง = ขอบเขตของหน้า (URL ชุดกลาง)
+     แท็บของหน้านี้ unmount เมื่อสลับ ⇒ เดิมกรองไลน์ไว้แล้วสลับแท็บ = หาย ต้องเลือกใหม่ทุกครั้ง */
+  const pageScope = usePageScope();
+  const partLine = pageScope.lineName;               // กรองชิ้นงานตามไลน์ ('' = ทุกไลน์)
   const [manualPart, setManualPart] = useState('');  // โหมดตั้งเอง: กรองจุดควบคุมตามพาร์ท
 
   const selItem = items.find(i => i.id === itemId) || null;
@@ -844,7 +851,7 @@ function SPCTab({ lineObjs, canRecord, canManage, canExport = false, partOpts = 
         <Segmented label={trI18n('แหล่งค่าวัด')} value={src} onChange={setSrc} options={SPC_SRC_SEG} />
         {isSheet ? (
           <>
-            <LineSelect lines={partLineObjs} value={partLine} onChange={setPartLine} placeholder={ALL.line} includeSupport />
+            <LineSelect lines={partLineObjs} value={partLine} onChange={(v) => pageScope.setLineName(v, partLineObjs)} placeholder={ALL.line} includeSupport />
             {/* 🔽 เลือกชิ้นงาน = ดรอปดาวน์ค้นหาได้ (16/11 · user "ไม่ใช่การ์ดรกๆ เอาเป็นดรอปดาวเลือก") — กรองตามไลน์ที่เลือกข้างหน้า */}
             <SearchSelect value={partId || ''} options={partSelOpts} style={{ minWidth: 'min(300px, 100%)' }}
               placeholder={trI18n('— เลือกชิ้นงาน (พิมพ์ค้นเลขพาร์ท/ชื่อ) —')}

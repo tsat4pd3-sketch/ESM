@@ -42,6 +42,8 @@ import StorageZonePanel from '../components/StorageZonePanel';
 import StorageLocPanel from '../components/StorageLocPanel';
 import LineSelect from '../components/LineSelect';
 import LineScopeSelect from '../components/LineScopeSelect';
+import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
+import useOrgScope from '../utils/useOrgScope';
 import MatLabel from '../components/MatLabel';
 import ProductSelect from '../components/ProductSelect';
 import useProducts from '../utils/useProducts';
@@ -157,6 +159,25 @@ function StockTab({ role, scope }) {
      null = ทั้งโรงงาน · [] = ขอบเขตที่เลือกไม่มีไลน์ (ต้องเขียนบนจอ ห้ามโชว์ทั้งโรงงาน) */
   const [scopePick, setScopePick] = useState({ section: '', line: '', label: '' });
   const [scopePickLines, setScopePickLines] = useState(null);
+  /* 🔗 30/11 (คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย") — ขอบเขตที่เลือกไปอยู่ที่ URL ชุดกลาง
+     ⇒ สลับไปแท็บอื่นของหน้านี้ (รอบจัดส่ง · ประวัติเบิก-ส่ง) แล้วกลับมา ไม่ต้องเลือกใหม่
+     🔴 ชุดไลน์ของส่วนงาน/แผนกตอน seed ต้องถามดัชนีผังตัวเดียวกับที่ `<LineScopeSelect>` ใช้
+        (`index.lineNamesOf`) ห้ามคิดเองจากชื่อ — ไม่งั้นได้คนละชุดกับตอนกดเลือก */
+  const pageScope = usePageScope();
+  const { index: lsOrgIdx } = useOrgScope(lines);
+  const scopeSeeded = useRef(false);
+  useEffect(() => {
+    if (scopeSeeded.current || !lines.length) return;
+    scopeSeeded.current = true;
+    const { section, unit, lineName } = pageScope;
+    if (lineName) { setLineFilter(lineName); setScopePick({ section: '', line: lineName, label: lineName }); return; }
+    const kind = unit ? 'department' : section ? 'section' : null;
+    if (!kind) return;
+    const val = unit || section;
+    setScopePick({ section: unit ? '' : section, line: '', label: val });
+    setScopePickLines(lsOrgIdx ? lsOrgIdx.lineNamesOf(kind, val) : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed ครั้งเดียวตอนทะเบียนมา (`scopeSeeded`)
+  }, [lines.length, lsOrgIdx]);
   /* 🔎 09/11 (คำสั่ง user "แยกพื้นที่แบบกางทุกกลุ่มมันรก — ควรมี dropdown เลือกพื้นที่ + ค้นหา MAT / Part No / ชื่อ")
      areaFilter = key ของกลุ่มพื้นที่ SAP ('' = ทุกพื้นที่) · stockQ = คำค้น */
   /* 🗂️ 24/11 (คำสั่ง user "S401… อยู่ Detail Bar ใต้ breadcrumb · กดแล้วกรองเหลือพื้นที่นั้น") — พื้นที่ที่เลือกอยู่ใน URL `?area=`
@@ -568,6 +589,7 @@ function StockTab({ role, scope }) {
           section={scopePick.section} line={scopePick.line}
           onChange={(sec, ln, info) => {
             const kind = info?.kind || 'all';
+            pageScope.set(sec, ln, info);        // 🔗 แท็บอื่นของหน้านี้อ่านต่อจากที่นี่
             setScopePick({ section: sec, line: ln, label: ln || sec || '' });
             if (kind === 'line') { setLineFilter(ln); setScopePickLines(null); return; }
             setLineFilter('');
@@ -1185,7 +1207,10 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
     [scope?.role, homeSection, scope?.sections, allUnits, respCostCenters, scopeIdx]);
   const [rounds,     setRounds]     = useState([]);
   const [lines,      setLines]      = useState([]);
-  const [lineFilter, setLineFilter] = useState('');
+  /* 🔗 30/11 — ไลน์ที่กรอง = ขอบเขตของหน้า (URL) ไม่ใช่ state ของแท็บนี้
+     เดิมแท็บนี้มีตัวกรองไลน์ของตัวเอง ⇒ กรอง PD3 ที่แท็บสต๊อกแล้วมาแท็บนี้ = กลับเป็นทุกไลน์ */
+  const pageScope = usePageScope();
+  const lineFilter = pageScope.lineName;
   const [showModal,  setShowModal]  = useState(false);
   const [form,       setForm]       = useState(EMPTY_RND);
   const [editId,     setEditId]     = useState(null);
@@ -1320,7 +1345,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
     <>
       {/* UI-STANDARD §2.1: แถบกรองใต้แท็บทันที (ชื่อแท็บบอกหัวเรื่องแล้ว ไม่วาด h3 ซ้ำ) → คำอธิบาย → เนื้อหา */}
       <FilterBar>
-        <LineSelect lines={lines} value={lineFilter} onChange={setLineFilter} {...scope}
+        <LineSelect lines={lines} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lines)} {...scope}
           placeholder={ALL.line} />
         <span className="spacer" />
         {canEdit && (

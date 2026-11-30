@@ -56,7 +56,7 @@ import { ALL, SHIFT_OPTIONS } from '../utils/filterLabels';
 import useTimeRange from '../utils/useTimeRange';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { urlParam, urlPick, urlBool } from '../utils/urlInit';
-import { parseScopeKey } from '../utils/orgScope';
+
 import NoticeBar from '../components/NoticeBar';
 import StepFlow from '../components/StepFlow';
 import { fourMFlow, fourMSelfBlock } from '../utils/fourMFlow';
@@ -65,6 +65,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 
 /* โลโก้สำหรับฝังในใบพิมพ์ — cache ต่อ "url" ไม่ใช่ตัวเดียวตายตัว (QC audit 08/10)
    🔴 ต้องรับ url ได้ เพราะ doc_control อัปโลโก้ทับรายฟอร์มได้ (`doc_forms.logo_url`)
@@ -240,13 +241,18 @@ function ScopeUnresolvedNote({ scope, linesLoaded }) {
   return null;
 }
 
-function urlScopeSeed() {
-  const sc = parseScopeKey(urlParam('scope'));
-  if (sc.kind === 'section') return { section: sc.value, dept: '', line: '' };
-  if (sc.kind === 'department') return { section: '', dept: sc.value, line: '' };
-  if (sc.kind === 'line' || sc.kind === 'line_group') return { section: '', dept: '', line: sc.value };
-  return null;
-}
+/* ขอบเขตตั้งต้นของแท็บ — อ่านจาก URL (2026-11-30 · คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย")
+   🔴 แต่ละแท็บของหน้านี้ unmount เมื่อสลับ ⇒ state ในแท็บหายทุกครั้ง **กลับมาแท็บเดิมก็ต้องเลือกใหม่**
+      แก้โดยให้ "ค่าที่เลือก" ไปอยู่ที่ URL (`?section=&dept=&unit=`) แล้วทุกแท็บ seed จากที่เดียวกัน
+   · `?scope=kind:value` (ลิงก์เจาะมาจากบอร์ดอื่น) ยังอ่านได้เหมือนเดิม — ใช้เมื่อ URL ยังไม่มีค่าที่คนเลือก
+   · ชื่อช่องในหน้านี้: `dept` ของ seed = **แผนกตามผังองค์กร** (ตรงกับ `?unit=` ของชุดกลาง)
+     ส่วนไลน์/กลุ่มไลน์ที่เลือกอยู่ที่ `?dept=` ของชุดกลาง (ชื่อไลน์) */
+const scopeSeedOf = (ps) => (ps?.any
+  ? { section: ps.section, dept: ps.unit, line: ps.lineName }   // `dept` ของ seed = แผนกผังองค์กร (= `?unit=`)
+  : null);
+/** ชื่อไลน์จากค่าในช่อง (อาจเป็น id เมื่อแท็บนั้นใช้ `valueKey="id"`) — ไม่เจอ = คืนค่าเดิม */
+const lineNameOf = (lines, v) => (!v ? '' :
+  ((lines || []).find(l => String(l.id) === String(v) || l.name === v)?.name || String(v)));
 /** ชื่อไลน์จากลิงก์ → id (เป็น string) · ไม่เจอ = null */
 const seedLineId = (seed, lines) => {
   if (!seed?.line) return null;
@@ -742,7 +748,9 @@ function DailyTab() {
   const isDay = (now.getHours() * 60 + now.getMinutes()) >= 480 && (now.getHours() * 60 + now.getMinutes()) < 1200;
   const orgSectionList = useOrgSections();
   const deptsOf        = useOrgDepts();
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า) · null = ไม่มี
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  // (`scope` ด้านล่าง = ขอบเขต "สิทธิ์ของบัญชี" คนละเรื่องกัน — ห้ามปน)
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [date, setDate]   = useState(getWorkDate());
   const [shift, setShift] = useState(() => urlPick('shift', ['all', 'day', 'night'], isDay ? 'day' : 'night'));
   const [logs, setLogs]   = useState([]);
@@ -864,7 +872,8 @@ table{border-collapse:collapse;width:100%}
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
         <LineScopeSelect lines={linesInScope} sections={dailySections} section={dailySection} line={dailyLine} unit={dailyDept} pickDept valueKey="id"
-          onChange={(sec, ln, { unit }) => { setDailySection(ln || unit ? '' : sec); setDailyLine(ln); setDailyDept(unit || ''); }} />
+          onChange={(sec, ln, info) => { const { unit } = info; setDailySection(ln || unit ? '' : sec); setDailyLine(ln); setDailyDept(unit || '');
+            pageScope.set(sec, lineNameOf(linesInScope, ln), info); }} />
         <select value={dailyTeam} onChange={e => setDailyTeam(e.target.value)}>
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
@@ -1347,7 +1356,8 @@ function RangeTab() {
   const [lines, setLines] = useState([]);
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   /* ?scope= — แผนก: ตั้งชื่อไว้ก่อน แล้ว <LineScopeSelect onUnitLines> เติมชุดไลน์ให้เมื่อผังโหลดเสร็จ (20/10) */
-  const [scopeSeed] = useState(urlScopeSeed);
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [rangeSection, setRangeSection] = useState(scopeSeed?.section ?? '');
   const [rangeUnit, setRangeUnit] = useState({ name: scopeSeed?.dept || '', lines: [] });   // แผนก (org) → ชุดไลน์ (02/10)
   const [rangeLine, setRangeLine] = useState('');
@@ -1441,7 +1451,8 @@ table{border-collapse:collapse;width:100%}
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
         <LineScopeSelect lines={rangeLinesInScope} sections={rangeSections} section={rangeSection} line={rangeLine} unit={rangeUnit.name} pickDept valueKey="id" onUnitLines={ul => setRangeUnit(u => fillUnitLines(u, ul))}
-          onChange={(sec, ln, { unit, lines: ul }) => { setRangeSection(ln || unit ? '' : sec); setRangeLine(ln); setRangeUnit({ name: unit || '', lines: unit ? ul : [] }); }} />
+          onChange={(sec, ln, info) => { const { unit, lines: ul } = info; setRangeSection(ln || unit ? '' : sec); setRangeLine(ln); setRangeUnit({ name: unit || '', lines: unit ? ul : [] });
+            pageScope.set(sec, lineNameOf(rangeLinesInScope, ln), info); }} />
         <select value={rangeTeam} onChange={e => setRangeTeam(e.target.value)}>
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
@@ -1536,7 +1547,8 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   const tr = useTimeRange({ defaultDays: 7 });
   const { from, to } = tr;
   /* ?scope= — แผนก: ชุดไลน์เติมผ่าน <LineScopeSelect onUnitLines> (20/10) · ไลน์ตั้งหลังโหลดทะเบียน ให้ครอบครัวไลน์ครบ */
-  const [scopeSeed] = useState(urlScopeSeed);
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [line,        setLine]        = useState('');
   const [cat,         setCat]         = useState(() => urlPick('cat', Object.keys(CAT_META), ''));
   const [statusFilter,setStatusFilter]= useState(() => STATUS_META[initStatus] ? initStatus : ''); // validate ค่าจาก URL
@@ -1964,7 +1976,8 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
             {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
             {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
             <LineScopeSelect lines={scopedLines} sections={fourMSections} section={fourMSection} line={line} unit={fourMUnit.name} pickDept onUnitLines={ul => setFourMUnit(u => fillUnitLines(u, ul))}
-              onChange={(sec, ln, { unit, lines: ul }) => { setFourMSection(ln || unit ? '' : sec); setLine(ln); setFourMUnit({ name: unit || '', lines: unit ? ul : [] }); }} />
+              onChange={(sec, ln, info) => { const { unit, lines: ul } = info; setFourMSection(ln || unit ? '' : sec); setLine(ln); setFourMUnit({ name: unit || '', lines: unit ? ul : [] });
+                pageScope.set(sec, lineNameOf(scopedLines, ln), info); }} />
           </>);
         })()}
         <select value={cat} onChange={e => setCat(e.target.value)}>
@@ -2410,6 +2423,7 @@ function DocumentControlPanel() {
    (เดิมชื่อ FilterBar ซ้ำกับของกลาง + ใส่ขนาด inline เอง) */
 
 function EmpScopeFilters({ lines, filterSection, setFilterSection, filterLine, setFilterLine, filterTeam, setFilterTeam, filterDept, setFilterDept }) {
+  const pageScope = usePageScope();   // 🔗 แผงนี้ใช้ร่วม 2 แท็บ (Skill Matrix / ค่าฝีมือ) — เขียนขอบเขตลง URL ชุดเดียวกัน
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
   const { role, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
   const orgSectionList = useOrgSections();
@@ -2428,7 +2442,8 @@ function EmpScopeFilters({ lines, filterSection, setFilterSection, filterLine, s
       {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
       <LineScopeSelect lines={scopedLines} sections={sections} section={filterSection} line={filterLine} valueKey="id"
         unit={setFilterDept ? (filterDept || '') : ''} pickDept={!!setFilterDept}
-        onChange={(sec, ln, { unit }) => { setFilterSection(ln || unit ? '' : sec); setFilterLine(ln); setFilterDept && setFilterDept(unit || ''); }} />
+        onChange={(sec, ln, info) => { const { unit } = info; setFilterSection(ln || unit ? '' : sec); setFilterLine(ln); setFilterDept && setFilterDept(unit || '');
+          pageScope.set(sec, lineNameOf(scopedLines, ln), info); }} />
       <select value={filterTeam} onChange={e => setFilterTeam(e.target.value)}>
         <option value="">{trI18n(ALL.team)}</option>
         {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
@@ -2444,7 +2459,9 @@ function SkillMatrixTab() {
   const [skillDefs,      setSkillDefs]      = useState([]);
   const [employees,      setEmployees]      = useState([]);
   const [loading,        setLoading]        = useState(false);
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า)
+  /* 🔗 แท็บนี้ส่ง state ให้ <EmpScopeFilters> เขียนลง URL — ตัวเองแค่ "อ่านค่าเริ่มต้น" จากที่เดียวกัน */
+  const pageScope = usePageScope();
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [filterLine,     setFilterLine]     = useState('');
   const [filterSection,  setFilterSection]  = useState(scopeSeed?.section ?? '');
   const [filterTeam,     setFilterTeam]     = useState(urlTeam);
@@ -2966,7 +2983,9 @@ function MultiSkillFormTab() {
   const [lines,         setLines]         = useState([]);
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   const [loading,       setLoading]       = useState(false);
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า)
+  /* 🔗 แท็บนี้ส่ง state ให้ <EmpScopeFilters> เขียนลง URL — ตัวเองแค่ "อ่านค่าเริ่มต้น" จากที่เดียวกัน */
+  const pageScope = usePageScope();
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [filterLine,    setFilterLine]    = useState('');
   const [filterSection, setFilterSection] = useState(scopeSeed?.section ?? '');
   const [filterTeam,    setFilterTeam]    = useState(urlTeam);
@@ -4106,7 +4125,8 @@ function AttendanceFormTab() {
   const deptsOf        = useOrgDepts();
   const [year,    setYear]    = useState(today.getFullYear());
   const [month,   setMonth]   = useState(today.getMonth() + 1);
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า) — แท็บนี้เก็บชื่อไลน์/ส่วนงาน/แผนก ตรงๆ
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));   // ?scope= จากลิงก์ (จอวนหน้า) — แท็บนี้เก็บชื่อไลน์/ส่วนงาน/แผนก ตรงๆ
   const [period,  setPeriod]  = useState(() => urlPeriod(2)); // 1=1-15, 2=16-end
   const [line,    setLine]    = useState(scopeSeed?.line ?? '');
   const [dept,    setDept]    = useState(scopeSeed?.section ?? '');
@@ -4512,7 +4532,8 @@ function AttendanceFormTab() {
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
         <LineScopeSelect lines={attLinesInScope} sections={attSections} section={dept} line={line} unit={empDept} pickDept
-          onChange={(sec, ln, { unit }) => { setDept(ln || unit ? '' : sec); setLine(ln); setEmpDept(unit || ''); }} />
+          onChange={(sec, ln, info) => { const { unit } = info; setDept(ln || unit ? '' : sec); setLine(ln); setEmpDept(unit || '');
+            pageScope.set(sec, lineNameOf(attLinesInScope, ln), info); }} />
         <select value={team} onChange={e => setTeam(e.target.value)}>
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}

@@ -50,7 +50,11 @@ const SEV = {
 
 /* `initLine` = ไลน์/กลุ่มที่เจาะมาจากบอร์ด (30/09) · `sectionHint` = ส่วนงานที่หน้าแม่กรอง `lines` ให้แล้ว —
    ต้องเขียนบนจอ ไม่งั้นคนไม่รู้ว่าพาเรโตนี้เป็นของส่วนงานเดียว (กฎ: ตัวกรองที่มีผลต้องมองเห็น) */
-export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', sectionHint = '' }) {
+export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', sectionHint = '',
+  /* 🔗 30/11 — โหมด "หน้าแม่คุมขอบเขต": ส่ง `line` (ไลน์ที่หน้ากรองอยู่) + `scopePicker` (ช่องขอบเขตของหน้า)
+     ⇒ แผงนี้ไม่มีตัวกรองของตัวเอง เลือกที่แท็บไหนของหน้าแม่ก็ตามกันหมด
+     ไม่ส่งมา = ถือ state เองเหมือนเดิมเป๊ะ (แผงนี้ฝังได้หลายที่ · `initLine` ยังเป็นค่าตั้งต้นของโหมดนั้น) */
+  line = null, scopePicker = null }) {
   /* คีย์ string ของรายชื่อไลน์ — ใช้แทนตัว array ใน deps ของ `run` (ดูเหตุผลที่ท้าย useCallback) */
   const lineKey = useMemo(() => (lines || []).map(l => `${l.id}:${l.name}`).join('|'), [lines]);
   // ตัวเลือกไลน์เรียงตามผัง: ไลน์แม่ก่อน แล้วไลน์ลูกตามใต้แม่ (ไม่ใช่เรียงชื่อรวดเดียวจนลูกหลุดจากแม่)
@@ -59,7 +63,10 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
      · `days` ยังคงไว้เพราะโค้ดคำนวณด้านล่างใช้ตัวเลขนี้ — แต่มาจากช่วงที่เลือกจริงแล้ว ไม่ใช่ค่าคงที่ */
   const tr = useTimeRange({ defaultDays: 30 });
   const days = rangeDays(tr.from, tr.to) || 30;
-  const [selLine, setSelLine] = useState(() => initLine || '');
+  const [ownLine, setOwnLine] = useState(() => initLine || '');
+  const controlled = !!scopePicker;
+  const selLine = controlled ? (line || '') : ownLine;
+  const setSelLine = setOwnLine;
   const [loading, setLoading] = useState(false);
   const [insights, setInsights] = useState(null); // null = ยังไม่รัน
   const [lean, setLean] = useState(null);         // { losses: [...], wastes: [...] } — 6 Big Losses / 8 Wastes
@@ -367,13 +374,14 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
       >
         {/* picker กลาง (UI §5.1.2) — `lines` ถูกกรอง scope มาจากหน้าแม่แล้ว จึงไม่ส่ง role/sections ซ้ำ */}
-        {sectionHint && (
+        {sectionHint && !controlled && (
           <span title={trI18n('ขอบเขตที่เจาะมา — เปลี่ยนได้ที่ตัวกรองส่วนงานในแท็บ ⚡ ภาพรวมวันนี้')}
             style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 'var(--r-pill)', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>
             {sectionHint}
           </span>
         )}
-        <LineSelect lines={lines || []} value={selLine} onChange={setSelLine} placeholder={ALL.line} />
+        {controlled ? scopePicker
+          : <LineSelect lines={lines || []} value={selLine} onChange={setSelLine} placeholder={ALL.line} />}
       </TimeRangeBar>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{trI18n('วิเคราะห์ภาพรวมอัตโนมัติ')}</span>
