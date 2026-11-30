@@ -12,7 +12,7 @@ import { buildScheduleMaps, lineScheduleTeam } from '../utils/shiftAssign';
 import { UserContext } from '../App';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { dtBucketName, buildDtIndex, dtTrashStats } from '../utils/downtimeCategory';
-import { getLineFamilyNames, sortLineNames } from '../utils/lineHierarchy';
+import { getLineFamilyNames, sortLineNames, getAncestorNames } from '../utils/lineHierarchy';
 import { can } from '../utils/permissions';
 import { toast } from '../components/Toast';
 import useIsMobile from '../utils/useIsMobile';
@@ -430,10 +430,9 @@ export default function OEEAnalytics() {
      ว่าง = ยังไม่เลือก ⇒ หัวแดชบอร์ดเลือกพาร์ทที่เดินเครื่องนานสุดให้เอง (เขียนบนจอว่าเลือกตัวไหน)
      🔴 เก็บเป็น `key` ของกลุ่มพาร์ท (จาก `byProduct.key`) ไม่ใช่ MAT เดี่ยว — 1 สินค้าอาจมีหลาย MAT */
   const [selPart,    setSelPart]    = useState(() => urlParams.get('part') || '');
-  /* 🗺️ ไลน์ที่การ์ด "ผังไลน์" (แท็บภาพรวมวันนี้) กำลังโชว์ — ว่าง = ตามตัวกรองไลน์ของหน้า
-     ตัวกรองหน้าเป็น "ทั้งโรงงาน" = **คนต้องเลือกเองจากช่องบนการ์ด** ห้ามให้ระบบเลือกให้เงียบๆ
-     (27/11 · user ทัก *"filter เลือกทั้งโรงงานแต่ทำไมโชว์ Assy LWR"*) */
-  const [tdMapPick,  setTdMapPick]  = useState('');
+  /* 🗺️ การ์ด "ผังไลน์" **ไม่มี state ไลน์ของตัวเอง** — ใช้ตัวกรองขอบเขตของหน้าตัวเดียวกัน
+     (30/11 · user *"dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ"*)
+     เดิมมี `tdMapPick` แยก ⇒ หัวหน้าเพจเลือก PD3 แต่การ์ดโชว์ HDF2 = 2 ค่าที่เถียงกันบนจอเดียว */
   /* 👥 ลิสต์ทีมจากผัง (`useOrgTeams` · ผังยังไม่มีทีม = A/B/C) — 05/11 audit dropdown เดิม hardcode A/B/C
      `?team=` รับตามลิงก์ · ค่าที่ไม่อยู่ในผังยังโชว์ในช่อง (ติดป้าย) ไม่ทิ้งเงียบ */
   const orgTeams = useOrgTeams();
@@ -884,11 +883,42 @@ export default function OEEAnalytics() {
   const tdMapLineOptions = useMemo(
     () => sortLineNames([...new Set(tdSessionsTeamFiltered.map(x => x.line_name).filter(Boolean))], linesFull),
     [tdSessionsTeamFiltered, linesFull]);
-  /* 🔴 ลำดับการตัดสิน: **ตัวกรองไลน์ของหน้าชนะเสมอ** → ไม่ได้กรอง = ไลน์ที่คนเลือกบนการ์ด
-     ⇒ กรอง "ทั้งโรงงาน" แล้วยังไม่ได้เลือก = **ไม่โชว์ผัง** (การ์ดบอกให้เลือกไลน์)
-     เดิมถอยไปใช้ไลน์ของกะที่กำลังเดินให้เอง ⇒ จอบอก "ทั้งโรงงาน" แต่โชว์ผังไลน์เดียวโดยไม่บอกว่าทำไม
-     (27/11 · user ทัก) — กฎจอซื่อสัตย์: เลือกแทนคนได้ แต่ต้องเขียนบนจอ ที่นี่ "ให้คนเลือก" ตรงกว่า */
-  const tdMapLine = tdLine || (tdMapPick && tdMapLineOptions.includes(tdMapPick) ? tdMapPick : null);
+  /* 🔴 ไลน์ของผัง = **ตัวกรองขอบเขตของหน้า ที่เดียว** (30/11 · user "dropdown ควรลิ้งกัน")
+     `tdLine` = ไลน์ลูกที่เจาะ · `tdDept` = ไลน์แม่/กลุ่มไลน์ — ทั้งคู่เป็น "ชื่อไลน์" ในทะเบียนเดียวกัน
+     ⇒ เลือกจากหัวเพจ หรือจากช่องบนการ์ด หรือกดกรอบบนผังรวม = เขียนลง state ชุดเดียวกันหมด
+     ไม่ได้เจาะไลน์ (ทั้งโรงงาน / ส่วนงาน / แผนก) = `null` ⇒ การ์ดโชว์ผังรวมโรงงาน */
+  /* ขอบเขตก่อนกดเจาะไลน์ (ref ไม่ใช่ state — ไม่ได้วาดอะไร แค่ "ปุ่มกลับ" ต้องรู้ว่าพามาจากไหน) */
+  const scopeBeforeDrill = useRef(null);
+  const tdMapLine = useMemo(() => {
+    const nm = tdLine || tdDept || '';
+    return nm && linesFull.some(l => l.name === nm) ? nm : null;
+  }, [tdLine, tdDept, linesFull]);
+  /* ✍️ เขียน "ไลน์ที่เลือก" ลงตัวกรองของหน้า — ตรรกะเดียวกับ `onChange` ของ `<LineScopeSelect>` เป๊ะ
+     (ไลน์ลูก → dept = แม่บนสุด + line = ลูก · ไลน์แม่/ไม่มีแม่ → dept = ตัวเอง + line = '')
+     🔴 ห้ามเขียนกติกาชุดที่ 2 — หัวเพจกับการ์ดต้องได้ state รูปเดียวกัน ไม่งั้นช่องขอบเขตโชว์ไม่ตรง */
+  const applyScopeLine = useCallback((name) => {
+    if (!name) {
+      /* ปุ่ม "← ผังรวมโรงงาน" = **คืนขอบเขตเดิมก่อนเจาะ** (เข้ามาจาก PD3 ก็กลับไป PD3 · จากทั้งโรงงานก็กลับทั้งโรงงาน)
+         ไม่มีที่จำไว้ (เช่นเข้าหน้าด้วย `?line=`) = ถอยขึ้นหนึ่งชั้น ส่วนงาน/แผนกที่เลือกไว้คงเดิม */
+      const prev = scopeBeforeDrill.current; scopeBeforeDrill.current = null;
+      if (prev) { setTdSection(prev.section); setTdUnit(prev.unit); setTdDept(prev.dept); setTdLine(prev.line); return; }
+      setTdDept(''); setTdLine(''); return;
+    }
+    const l = linesFull.find(x => x.name === name);
+    if (!l) return;
+    if (!tdLine && !tdDept) scopeBeforeDrill.current = { section: tdSection, unit: tdUnit, dept: '', line: '' };
+    const root = getAncestorNames(linesFull, name).slice(-1)[0] || name;
+    setTdSection(l.section || ''); setTdUnit('');
+    if (root !== name) { setTdDept(root); setTdLine(name); } else { setTdDept(name); setTdLine(''); }
+  }, [linesFull, tdLine, tdDept, tdSection, tdUnit]);
+  /* ตัวเลือกของช่องบนการ์ด = ไลน์ที่เดินวันนี้ + ไลน์ที่หน้ากรองอยู่ (ถึงวันนี้ไม่เดินก็ต้องอยู่ในช่อง ห้ามหาย) */
+  const tdMapSelOptions = useMemo(
+    () => (tdMapLine && !tdMapLineOptions.includes(tdMapLine)
+      ? sortLineNames([...tdMapLineOptions, tdMapLine], linesFull) : tdMapLineOptions),
+    [tdMapLineOptions, tdMapLine, linesFull]);
+  /* ผังรวม: ไลน์ที่อยู่ในขอบเขตที่เลือก = เน้น · ที่เหลือจาง (เลือก PD3 แล้วเห็นว่า PD3 อยู่ตรงไหนของโรงงาน) */
+  const tdMapFocus = useMemo(
+    () => (tdScopeLines?.length ? new Set(tdScopeLines) : null), [tdScopeLines]);
 
   /* 🏭 ผังรวมโรงงานต้องระบายสีว่าไลน์ไหนเป็นยังไง — OEE ของวันนี้รายไลน์
      🔴 รวมหลายกะของไลน์เดียวด้วย `wavg(..., wLoad)` ของกลาง **ห้ามเฉลี่ยธรรมดา**
@@ -1894,39 +1924,30 @@ export default function OEEAnalytics() {
             </div>
 
             {/* 3.1 🗺️ ผังเครื่องจักรของไลน์ที่เลือก — ของกลาง `<LineLensMap>` (ตัวเดียวกับ /factory-map)
-                🔴 ไลน์มาจาก **ตัวกรองไลน์ของหน้า** ก่อน · ไม่ได้กรอง = ช่องบนการ์ดให้คนเลือก
-                   ห้ามเลือกให้เองเงียบๆ (27/11 · user ทัก "filter เลือกทั้งโรงงานแต่ทำไมโชว์ Assy LWR") */}
+                🔴 **ช่องนี้ = ตัวกรองขอบเขตของหน้าตัวเดียวกัน ไม่ใช่ตัวกรองชุดที่ 2** (30/11 · user
+                   "dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ") — เลือกตรงนี้ = หน้าทั้งหน้าเจาะตามด้วย */}
             {tdMapLineOptions.length > 0 && (
               <div style={{ ...s.section, marginBottom: 0, minWidth: 0 }}>
                 <div style={{ ...s.title, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
                   <span style={{ flex: 'none' }}>{trI18n('ผังไลน์')}</span>
-                  {tdLine ? (
-                    /* หน้ากรองไลน์ไว้แล้ว = การ์ดตามตัวกรอง ไม่ต้องมีช่องให้เลือกซ้ำ (ชื่อเต็มอยู่ใน title) */
-                    <span title={tdLine} style={{ fontWeight: 600, color: 'var(--muted)', minWidth: 0,
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tdLine}</span>
-                  ) : (
-                    <>
-                      <select value={tdMapLineOptions.includes(tdMapPick) ? tdMapPick : ''}
-                        onChange={e => setTdMapPick(e.target.value)}
-                        title={trI18n('เลือกไลน์ที่จะดูผัง (เฉพาะไลน์ที่มีกะในวันที่เลือก)')}
-                        style={{ fontWeight: 600, maxWidth: '100%' }}>
-                        <option value="">{trI18n('ทั้งโรงงาน (ผังรวม)')}</option>
-                        {tdMapLineOptions.map(n => <option key={n} value={n}>{n}</option>)}
-                      </select>
-                      {tdMapLine && (
-                        <button onClick={() => setTdMapPick('')} className="ctl-btn"
-                          style={{ fontSize: 11.5, padding: '2px 10px', borderRadius: 'var(--r-pill)',
-                            border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>
-                          ← {trI18n('ผังรวมโรงงาน')}
-                        </button>
-                      )}
-                    </>
+                  <select value={tdMapLine || ''} onChange={e => applyScopeLine(e.target.value)}
+                    title={trI18n('เลือกไลน์ที่จะดูผัง — ช่องเดียวกับตัวกรองขอบเขตด้านบน (เลือกที่ไหนก็ได้)')}
+                    style={{ fontWeight: 600, maxWidth: '100%' }}>
+                    <option value="">{trI18n('ทั้งโรงงาน (ผังรวม)')}</option>
+                    {tdMapSelOptions.map(n => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  {tdMapLine && (
+                    <button onClick={() => applyScopeLine('')} className="ctl-btn"
+                      style={{ fontSize: 11.5, padding: '2px 10px', borderRadius: 'var(--r-pill)',
+                        border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>
+                      ← {trI18n('ผังรวมโรงงาน')}
+                    </button>
                   )}
                 </div>
-                {/* กดกรอบไลน์บนผังรวมที่วันนั้นไม่มีกะ = ต้องบอก ห้ามกดแล้วเงียบ (กฎจอซื่อสัตย์) */}
-                {!tdLine && tdMapPick && !tdMapLineOptions.includes(tdMapPick) && (
+                {/* เจาะไลน์ที่วันนั้นไม่มีกะ = ต้องบอก ห้ามโชว์ผังเปล่าเงียบๆ (กฎจอซื่อสัตย์) */}
+                {tdMapLine && !tdMapLineOptions.includes(tdMapLine) && (
                   <NoticeBar tone="info">
-                    {trI18n('ไลน์')} <b>{tdMapPick}</b> {trI18n('ไม่มีกะในวันที่เลือก — ยังไม่มีผลผลิต/เวลาหยุดให้ดูผัง')}
+                    {trI18n('ไลน์')} <b>{tdMapLine}</b> {trI18n('ไม่มีกะในวันที่เลือก — ยังไม่มีผลผลิต/เวลาหยุดให้ดูผัง')}
                   </NoticeBar>
                 )}
                 {tdMapLine ? (
@@ -1940,13 +1961,13 @@ export default function OEEAnalytics() {
                   {/* 🏭 ยังไม่เจาะไลน์ = โชว์ **ผังรวมโรงงาน** (27/11 · user "ถ้าเลือกทั้งโรงงานดูเลย์เอาต์ใหญ่โรงงานได้มั้ย")
                       🔴 ข้อมูลกรอบ/รูป = ชุดเดียวกับ `/factory-map` ผ่าน `<FactoryMiniMap>` — **ห้ามมีผังรวมชุดที่ 2**
                       · ระบายสีด้วย OEE ของวันนี้รายไลน์ (เทียบเป้าเดียวกับหัวแดชบอร์ด) · ไม่มีกะ = เทาจาง
-                      · กดกรอบไลน์ = เจาะเข้าผังเครื่องจักรของไลน์นั้น (เปลี่ยนช่องเลือกด้านบนให้เอง) */}
+                      · กดกรอบไลน์ = **เขียนลงตัวกรองขอบเขตของหน้า** (หัวเพจ + ช่องบนการ์ดขยับพร้อมกัน · 30/11) */}
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
                     {trI18n('ผังรวมโรงงาน · ระบายสีตาม OEE วันนี้')} —{' '}
-                    {trI18n('กดกรอบไลน์เพื่อดูผังเครื่องจักรของไลน์นั้น')}
+                    {trI18n('กดกรอบไลน์ = เจาะทั้งหน้าไปที่ไลน์นั้น (เหมือนเลือกที่ช่องขอบเขตด้านบน)')}
                   </div>
                   <FactoryMiniMap
-                    stateOf={tdMapStateOf} onPick={n => setTdMapPick(n)}
+                    stateOf={tdMapStateOf} onPick={applyScopeLine} focusNames={tdMapFocus}
                     height={isMobile ? 280 : 360} bottomReserve={0}
                   />
                 </>)}
