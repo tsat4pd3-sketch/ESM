@@ -12,6 +12,7 @@ import { UserContext } from '../App';
 import { Hub } from './Page';
 import TimeRangeBar from './TimeRangeBar';
 import useTimeRange from '../utils/useTimeRange';
+import usePageScope from '../utils/usePageScope';
 import { rangeDays } from '../utils/timeRange';
 import FilterBar from './FilterBar';
 import LineSelect from './LineSelect';
@@ -63,7 +64,10 @@ export default function LineRequestHistory() {
   const lines = useMemo(() => linesState.rows || [], [linesState.rows]);
   const tr0 = useTimeRange({ defaultDays: 7, finest: 'day' });
   const days = rangeDays(tr0.from, tr0.to);
-  const [lineFilter, setLineFilter] = useState('');
+  /* 🔗 30/11 — ไลน์ที่กรอง = ขอบเขตของหน้าแม่ (URL ชุดกลาง `usePageScope`) ไม่ใช่ state ของแผงนี้
+     แผงนี้ฝังเป็นแท็บของ /line-stock ⇒ กรองไลน์ไว้ที่แท็บอื่นแล้วเข้ามา ต้องเห็นไลน์เดิม */
+  const pageScope = usePageScope();
+  const lineFilter = pageScope.lineName;
   const [outFilter, setOutFilter] = useState('');
   const [q, setQ] = useState('');
   const [rows, setRows] = useState([]);
@@ -135,7 +139,7 @@ export default function LineRequestHistory() {
     <Hub>
       <TimeRangeBar scale={tr0.scale} from={tr0.from} to={tr0.to} today={tr0.today} scales={null}
         onFrom={tr0.setFrom} onTo={tr0.setTo} onPreset={tr0.setPreset} onReload={load} loading={loading}>
-        <LineSelect lines={lines} value={lineFilter} onChange={setLineFilter} role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx}
+        <LineSelect lines={lines} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lines)} role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx}
           placeholder={allOf('ไลน์')} />
         <SearchInput value={q} onChange={setQ} fields={tr('MAT / ชื่อพาร์ท / ไลน์ / ผู้ขอ / ผู้รับ')} ariaLabel={tr('ค้นหาประวัติเบิก-ส่ง')} />
         <button className="pg-btn" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>

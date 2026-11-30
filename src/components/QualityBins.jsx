@@ -23,6 +23,7 @@ import TimeRangeBar from './TimeRangeBar';
 import Segmented from './Segmented';
 import SearchInput from './SearchInput';
 import { ALL } from '../utils/filterLabels';
+import usePageScope from '../utils/usePageScope';
 import useTimeRange from '../utils/useTimeRange';
 import LineSelect from './LineSelect';
 import { checkWriteRows } from '../utils/dbWrite';
@@ -181,7 +182,9 @@ export default function QualityBins({ mode = 'full' }) {
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
   const tr = useTimeRange({ defaultDays: 30 });
   const { from, to } = tr;
-  const [lineFilter, setLineFilter] = useState('');
+  /* 🔗 30/11 — ไลน์ที่กรอง = ขอบเขตของหน้าแม่ (URL ชุดกลาง) ไม่ใช่ state ของแผงนี้ */
+  const pageScope = usePageScope();
+  const lineFilter = pageScope.lineName;
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null);   // row | 'new' | null
@@ -1221,7 +1224,7 @@ export default function QualityBins({ mode = 'full' }) {
         {/* B6 (16/11): ป้ายสั้น (ความหมายเต็มอยู่ใน title) — ป้ายยาว 2 อันกินแถบ ~330px จนตัวกรองตกบรรทัด */}
         <Segmented label={trI18n('ถัง')} value={bin} onChange={setBin}
           options={BINS.map(b => ({ value: b.key, label: `${b.key === 'yellow' ? '🟡' : '🔴'} ${trI18n(b.short)}`, title: trI18n(b.label), color: b.color }))} />
-        <LineSelect lines={lineObjs} value={lineFilter} onChange={setLineFilter} placeholder={ALL.line} />
+        <LineSelect lines={lineObjs} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lineObjs)} placeholder={ALL.line} />
         <SearchInput value={search} onChange={setSearch} fields={trI18n("ชิ้นงาน / สาเหตุ / ผู้แจ้ง")} />
         {/* ⏱️ ของค้างเกินอายุแท็ก — ปุ่มโผล่เฉพาะเมื่อมีของค้างจริง (ปุ่มที่กดแล้วว่างเปล่าเสมอ = คนเลิกกด)
             ไม่กระพริบ: เป็นงานค้าง ไม่ใช่ alarm (Andon convention) */}
