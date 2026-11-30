@@ -32,6 +32,7 @@
   --green-dim: rgba(47, 191, 99, 0.12);  --green-line: rgba(47, 191, 99, 0.40);
   --core-head: rgba(62, 207, 142, 0.18);   /* 29/11 ธีม Core (หัว/ท้ายตาราง · โซน data-zone="core") = แบรนด์ 18% ทับการ์ด */
   --core-grid: rgba(237, 237, 237, 0.34);   /* เส้นแบ่งคอลัมน์แบบ Core (ตัวอักษร 24%) — ชัดกว่า --border บนพื้นเขียว */
+  --core-head-line: rgba(62, 207, 142, 0.55);   /* 30/11 เส้นในหัว/ท้ายตาราง = เขียวเข้มโทนเดียวกับพื้นหัว (user "เส้นหัวตารางมองไม่เห็น · ใช้สีเข้มของโทนตาราง") */
   --amber-dim: rgba(227, 162, 58, 0.12); --amber-line: rgba(227, 162, 58, 0.40);
   --red-dim:   rgba(226, 87, 75, 0.12);  --red-line:   rgba(226, 87, 75, 0.40);
   --blue-dim:  rgba(79, 143, 232, 0.12); --blue-line:  rgba(79, 143, 232, 0.40);
@@ -145,6 +146,7 @@
   --green-dim: rgba(31, 157, 74, 0.10);  --green-line: rgba(31, 157, 74, 0.40);
   --core-head: rgba(26, 92, 56, 0.18);
   --core-grid: rgba(23, 32, 26, 0.34);
+  --core-head-line: rgba(26, 92, 56, 0.5);
   --amber-dim: rgba(199, 121, 28, 0.10); --amber-line: rgba(199, 121, 28, 0.40);
   --red-dim:   rgba(201, 56, 44, 0.10);  --red-line:   rgba(201, 56, 44, 0.40);
   --blue-dim:  rgba(37, 99, 201, 0.10);  --blue-line:  rgba(37, 99, 201, 0.40);
@@ -1378,3 +1380,16 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
 .app-sheet[data-zone="core"] [data-ph="toolbar"] button[data-tool="edit"] {
   border-color: var(--border2) !important; background: var(--card) !important; color: var(--text) !important;
 }
+/* 30/11 (user: เนื้อตารางชัดแล้ว แต่ "ส่วนหัวมองไม่เห็นเส้นขอบ · สีเส้นควรเป็นสีเข้มของโทนตาราง เช่น พื้นเขียว เส้นเขียวเข้ม")
+   หัว/ท้ายตาราง = เส้นทุกด้าน 1px สี --core-head-line (เขียวเข้มของพื้นหัว) · ช่องท้ายแถวไม่มีเส้นขวา (กรอบนอกปิดให้) · เนื้อตารางคง --core-grid */
+.app-sheet[data-zone="core"] th,
+.app-sheet[data-zone="core"] tfoot td,
+.app-sheet[data-zone="core"] tr[data-total] td {
+  border-right: 1px solid var(--core-head-line) !important;
+  border-top: 1px solid var(--core-head-line) !important;
+  border-bottom: 1px solid var(--core-head-line) !important;
+}
+.app-sheet[data-zone="core"] thead tr:first-child th { border-top: none !important; }   /* แถวบนสุดชนกรอบนอกอยู่แล้ว */
+.app-sheet[data-zone="core"] th:last-child,
+.app-sheet[data-zone="core"] tfoot td:last-child,
+.app-sheet[data-zone="core"] tr[data-total] td:last-child { border-right: none !important; }

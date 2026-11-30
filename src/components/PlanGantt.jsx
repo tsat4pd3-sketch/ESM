@@ -79,16 +79,16 @@ export default function PlanGantt({ rows, year, today, ownerOf = (r) => r.owner_
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', minWidth: LEFT + 820 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)`, minWidth: LEFT + 820 }}>
           {/* หัวฝั่งซ้าย */}
-          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--core-grid)', borderBottom: '1px solid var(--core-grid)' }}>
+          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--core-head-line)', borderBottom: '1px solid var(--core-head-line)' }}>
             <span style={{ padding: '0 8px' }}>{tr('ลำดับ')}</span><span style={{ padding: '0 8px' }}>{tr('รายการ')}</span><span style={{ padding: '0 8px' }}>{tr('ผู้รับผิดชอบ')}</span><span style={{ padding: '0 8px', textAlign: 'right' }}>%</span>
           </div>
           {/* หัวฝั่งขวา: เดือน + สัปดาห์ */}
-          <div style={{ ...headCell, height: HEAD_H, borderBottom: '1px solid var(--core-grid)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', height: 26, alignItems: 'center' }}>
-              {months.map(m => <div key={m} style={{ textAlign: 'center', borderLeft: '1px solid var(--core-grid)' }}>{m}</div>)}
+          <div style={{ ...headCell, height: HEAD_H, borderBottom: '1px solid var(--core-head-line)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', height: 26, alignItems: 'center', borderBottom: '1px solid var(--core-head-line)' }}>
+              {months.map(m => <div key={m} style={{ textAlign: 'center', borderLeft: '1px solid var(--core-head-line)' }}>{m}</div>)}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${WEEKS}, 1fr)`, height: 26, alignItems: 'center' }}>
-              {Array.from({ length: WEEKS }, (_, i) => <div key={i} style={{ textAlign: 'center', fontWeight: 500, color: 'var(--text2)', borderLeft: i % 4 === 0 ? '1px solid var(--core-grid)' : 'none' }}>{(i % 4) + 1}</div>)}
+              {Array.from({ length: WEEKS }, (_, i) => <div key={i} style={{ textAlign: 'center', fontWeight: 500, color: 'var(--text2)', borderLeft: i % 4 === 0 ? '1px solid var(--core-head-line)' : 'none' }}>{(i % 4) + 1}</div>)}
             </div>
           </div>
           {/* แถว */}
