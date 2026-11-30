@@ -1228,3 +1228,16 @@ user ถาม "คน QA ควรตั้ง role แบบไหน — ท�
 - backfill: 3 บัญชี (หัวหน้าส่วน 1 · หัวหน้าไลน์ 2) ถูกแบนแล้ว · สั่งเปิดกลับ = ตั้ง `employees.is_active=true` ที่ `/operator`
 - ย้อนกลับ: SQL หัวไฟล์ migration (drop trigger + ปลดแบนที่มีป้าย)
 
+### 16.5 · 30/11 — กวาด `role === '…'` ที่เป็นสิทธิ์จริงให้เป็น can() (`20261130e_perm_keys_from_role_eq_main.sql` · ลงแล้ว)
+
+ข้อ 4 ของรายการรื้อสิทธิ์ · ไล่ 68 บรรทัด (30 ไฟล์) ทีละบรรทัด:
+- **~30 ไม่ใช่สิทธิ์ผู้ใช้** (role ของสมาชิกทีมกิจกรรม 5ส/CFO/SMF · ข้อความเตือนใน /add-user · คอมเมนต์) → ไม่แตะ
+- **15 = ตาข่ายกันตาย `role==='admin'` ในของกลาง** (`permissions.js` · `sectionScope.js` · `ccScope.js` · `mtnTeams.js` · `staleSessions.js` · จอ /permissions) → คงไว้โดยตั้งใจ (ถอด = admin ล็อกตัวเองออกได้)
+- **~18 = `role==='leader'` แกนขอบเขตรายไลน์** (Checkin · Report · Dashboard · OEE · ShiftOrganize · LineSelect …) → ไม่ใช่สิทธิ์ ย้ายต้องเป็นแกน scope ไม่ใช่ can() · รอรวมกับข้อ 7
+- **แก้จริง 2 จุด + ลบตัวแปรตาย 2 จุด:**
+  1. `/notification-config` ตั้ง Bot Token: `role==='admin'` → `can('notification','set_token')` · คีย์ใหม่ใน catalog + seed admin · **DB `set_bot_token()` เปลี่ยนไปเช็ค `has_perm` คีย์เดียวกัน** (ด่านจอ = ด่าน DB)
+  2. `/org-setup` แก้โครงระดับ Section/แผนกขึ้นตรง/ผู้เซ็น: `isAdmin = role==='admin'` → `can('org','manage')` (คีย์เดิม seed admin อยู่แล้ว · ส่งต่อ `orgNodeEdit` ชื่อเดิม)
+  3. `Management.jsx` · `operator.jsx`: `isSupervisor` ประกาศแล้วไม่มีใครใช้ → ลบ
+- พฤติกรรมวันนี้เท่าเดิมทุกบัญชี (admin ผ่าน has_perm เสมอ · role อื่นยังไม่มีคีย์) · ต่างแค่ 2 ฟีเจอร์นี้ **แจกให้คนที่ไม่ใช่ admin ได้ที่ /permissions** — จำเป็นก่อนลด admin (ข้อ 2)
+- ด่านใหม่ `page-no-role-eq-admin` (regressionGuards): `role === 'admin'` ใน src/pages + src/components ต้องอยู่ allowlist (3 ไฟล์ที่เป็นตาข่าย/แกนขอบเขต)
+

@@ -631,6 +631,21 @@ const RULES = [
     allow: { 'src/utils/dateFormat.js': 'เจ้าของกฎ', 'src/utils/kpiBaseImport.js': 'ตัวแกะหัวคอลัมน์ไฟล์ Excel (parser ไม่ใช่การแสดงผล)', 'src/utils/askBot.js': 'ตัวแกะข้อความถาม (parser)' },
   },
   {
+    id: 'page-no-role-eq-admin',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* 🔑 "สิทธิ์" ในหน้า/คอมโพเนนต์ต้องผ่าน can() ที่ /permissions ปรับได้ — `role === 'admin'` ในหน้า = แจกให้ใครเพิ่มไม่ได้
+       (กวาด 30/11 · ข้อ 4 ของรายการรื้อสิทธิ์: /org-setup แก้ Section · /notification-config ตั้ง Bot Token เคย hardcode)
+       ตาข่ายกันตายของกลาง (utils/permissions.js · sectionScope.js · ccScope.js) ไม่อยู่ใน scan — ตั้งใจคงไว้ */
+    re: /\brole\s*===?\s*'admin'/g,
+    why: 'สิทธิ์ที่ hardcode role ในหน้า = /permissions ปรับไม่ได้ · ลด admin (ข้อ 2) แล้วคนที่ลงมาจะใช้ฟีเจอร์นั้นไม่ได้ทั้งที่ควรแจกคีย์ให้ได้',
+    fix: "can('<resource>', '<action>', role) + คีย์ใน permission_catalog (migration) · ถ้าเป็น \"ขอบเขต\" ให้คู่กับ allUnits แล้วขอ allow ที่นี่",
+    allow: {
+      'src/pages/PermissionsManagement.jsx': 'ตาข่ายกันตาย — admin เสมอ true และแก้ไม่ได้ในจอสิทธิ์',
+      'src/pages/MtnRepair.jsx': 'isBoss = admin || allUnits = แกนขอบเขต (ใบผ่านรายคน) ไม่ใช่สิทธิ์',
+      'src/components/TaxonomyManagerModal.jsx': 'isBoss = admin || allUnits (แกนขอบเขต เหมือน MtnRepair)',
+    },
+  },
+  {
     id: 'i18n-import-path-depth',
     scan: ['src/components/inspect'], ext: ['.jsx'],   // เฉพาะโฟลเดอร์ย่อย — ไฟล์ตรงใต้ pages/components ใช้ '../utils/i18n' ถูกแล้ว
     /* ไฟล์ในโฟลเดอร์ย่อย (src/components/inspect/…) เขียน import '../utils/i18n' = ชี้ผิดชั้น — lint ไม่จับ (resolve ตอน bundle)
