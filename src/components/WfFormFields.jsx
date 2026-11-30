@@ -8,11 +8,13 @@ import PersonSelect from './PersonSelect';
 import MachineSelect from './MachineSelect';
 import ProductSelect from './ProductSelect';
 import LineSelect from './LineSelect';
+import CostCenterSelect from './CostCenterSelect';
 import useProductionLines from '../utils/useProductionLines';
 import { FIELD_TYPE_MAP } from '../utils/wfSchema';
 import { tr } from '../utils/i18n';
 
 const show = (f, v) => {
+  if (Array.isArray(v)) { const xs = v.filter(x => x != null && String(x).trim() !== ''); return xs.length ? xs.join(' · ') : '—'; }
   if (v == null || v === '') return '—';
   if (f.type === 'yesno') return v === 'yes' ? tr('ใช่') : v === 'no' ? tr('ไม่ใช่') : String(v);
   return String(v);
@@ -49,10 +51,36 @@ export default function WfFormFields({ form, data = {}, onChange, readOnly = fal
         else if (f.type === 'person') input = <PersonSelect value={v} onChange={(p) => set(f.key, p?.name || '')} />;
         else if (f.type === 'machine') input = <MachineSelect value={v} onChange={(m) => set(f.key, m?.machine_no ?? m?.value ?? '')} />;
         else if (f.type === 'mat') input = <ProductSelect value={v} onChange={(p) => set(f.key, p?.mat_no || '')} />;
+        else if (f.type === 'cost_center') input = <CostCenterSelect value={v} onChange={(c) => set(f.key, c?.code || '')} />;
+        else if (f.type === 'machine_multi') input = <MultiMachine value={Array.isArray(data[f.key]) ? data[f.key] : []} onChange={(arr) => set(f.key, arr)} />;
         else if (f.type === 'line') input = <LineSelect lines={lines} value={v} onChange={(x) => set(f.key, typeof x === 'string' ? x : (x?.target?.value ?? ''))} />;
         else input = <input type="text" value={v} onChange={e => set(f.key, e.target.value)} style={inp} />;
         return <div key={f.key} style={wide ? { gridColumn: '1 / -1' } : undefined}><Field label={label}>{input}</Field></div>;
       })}
+    </div>
+  );
+}
+
+/* เครื่องจักรหลายเครื่อง (30/11 · ร่างจริง "PM Machine" สร้างช่องเครื่องจักรซ้ำ 4 ช่อง) — เก็บเป็น array ของ machine_no
+   แต่ละแถว = picker กลาง `MachineSelect` · แถวว่างท้ายสุดไว้เพิ่มเครื่องถัดไป */
+function MultiMachine({ value, onChange }) {
+  const rows = [...value, ''];
+  const setAt = (i, mno) => {
+    const next = rows.map((x, j) => (j === i ? mno : x)).filter(x => String(x || '').trim() !== '');
+    onChange([...new Set(next)]);
+  };
+  return (
+    <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
+      {rows.map((m, i) => (
+        <div key={`${i}:${m}`} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <MachineSelect value={m} placeholder={i === rows.length - 1 ? tr('+ เพิ่มเครื่อง — ค้นเลขเครื่อง…') : undefined}
+              onChange={(x) => setAt(i, x?.machine_no ?? '')} />
+          </div>
+          {m && <button type="button" className="tbtn" aria-label={tr('ลบเครื่องนี้')} onClick={() => setAt(i, '')}
+            style={{ padding: '4px 9px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', cursor: 'pointer' }}>✕</button>}
+        </div>
+      ))}
     </div>
   );
 }

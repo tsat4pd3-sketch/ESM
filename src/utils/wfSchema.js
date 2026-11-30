@@ -18,6 +18,9 @@ export const FIELD_TYPES = [
   { type: 'machine',  label: 'เครื่องจักร (ทะเบียน)', picker: 'MachineSelect' },
   { type: 'mat',      label: 'MAT / พาร์ท (ทะเบียน)', picker: 'ProductSelect' },
   { type: 'line',     label: 'ไลน์ผลิต (ทะเบียน)',   picker: 'LineSelect' },
+  // 30/11 (ร่างจริง IO-GL / PM Machine: กรอก Costcenter เป็นตัวเลข · สร้างช่องเครื่องจักรซ้ำ 4 ช่อง)
+  { type: 'cost_center',   label: 'Cost Center (ทะเบียน)',          picker: 'CostCenterSelect' },
+  { type: 'machine_multi', label: 'เครื่องจักร หลายเครื่อง (ทะเบียน)', picker: 'MachineSelect', multi: true },
   { type: 'heading',  label: 'หัวข้อคั่น (ไม่เก็บค่า)', display: true },
   // 🧩 26/11 ตารางตรวจ (คน × วัน) — ใช้ได้เฉพาะใบที่ผูกเอกสาร "ใบตรวจแบบตาราง" · ข้อมูลอยู่ wf_grid_* ไม่อยู่ใน data ของใบ (utils/checkGrid.js)
   { type: 'checkgrid', label: 'ตารางตรวจ (คน × วัน)', display: true, gridOnly: true },
@@ -28,9 +31,16 @@ import { validateBinding } from './wfBound.js';
 import { validateGrid } from './checkGrid.js';
 
 export const STEP_KINDS = [
-  { kind: 'approve', label: 'อนุมัติ (อนุมัติ/ตีกลับ/ส่งกลับแก้ได้)' },
-  { kind: 'ack',     label: 'รับทราบ (กดรับทราบอย่างเดียว)' },
+  { kind: 'approve', label: 'อนุมัติ (อนุมัติ/ตีกลับ/ส่งกลับแก้ได้)', hint: 'ผู้รับตัดสินได้ 3 ทาง: อนุมัติ · ตีกลับ (จบใบ) · ส่งกลับให้ผู้เปิดแก้' },
+  { kind: 'ack',     label: 'รับทราบ (กดรับทราบอย่างเดียว)', hint: 'ผู้รับกดได้ปุ่มเดียว "รับทราบ" — ตีกลับ/ส่งกลับไม่ได้ ใช้กับขั้นที่แค่ต้องให้รู้' },
 ];
+
+/** เตือน (ไม่บล็อก) — ชื่อขั้นบอกว่า "อนุมัติ" แต่ตั้งเป็น "รับทราบ" (ร่างจริง IO-GL 30/11) */
+export function stepKindWarning(step) {
+  const label = String(step?.label || '');
+  if ((step?.kind || 'approve') === 'ack' && /อนุมัติ|approve/i.test(label)) return 'ชื่อขั้นบอกว่า "อนุมัติ" แต่ตั้งเป็น "รับทราบ" — ผู้รับจะตีกลับใบไม่ได้';
+  return null;
+}
 
 /* กฎหาผู้อนุมัติ — ต้องตรงกับ `wf_resolve()` ฝั่ง DB */
 export const ASSIGNEE_RULES = [
@@ -42,6 +52,37 @@ export const ASSIGNEE_RULES = [
 ];
 export const RULE_LABEL = Object.fromEntries(ASSIGNEE_RULES.map(r => [r.rule, r.label]));
 
+/* 🙋 ตัวเลือกผู้อนุมัติแบบภาษาคน (30/11 · user "ใช้งานยาก ต้องแกะเอง") — เป็นแค่ "ทางลัด" ไปยังกฎข้างบน
+   ค่าที่เก็บยังเป็น assignee เดิม ({ rule, perm, unit, levels }) ⇒ ไม่แตะ wf_resolve
+   🔴 ตัวเลือกที่ผูกคีย์สิทธิ์ใช้คีย์เดียวกับปุ่มอนุมัติจริง · ส่วนงาน 'QA' ไม่มีในผัง = พรีวิวจะขึ้น "ไม่มีใครรับ" (ไม่เงียบ)
+   `custom` = เลือกสิทธิ์ + ส่วนงานเอง (แบบเดิม) · กฎ perm_in_line (ใบรอบเอกสาร) ตกเป็น custom เสมอ */
+export const APPROVER_PRESETS = [
+  { id: 'sv_own',  label: 'หัวหน้างานในส่วนงานของผู้เปิดใบ', hint: 'คนที่อนุมัติ 4M ขั้นหัวหน้างานได้ ในส่วนงานเดียวกับผู้เปิดใบ', assignee: { rule: 'perm_in_unit', perm: 'four_m:approve_sv', unit: 'instance' } },
+  { id: 'qa',      label: 'QA', hint: 'คนในส่วนงาน QA ที่อนุมัติ 4M ขั้น QA ได้', assignee: { rule: 'perm_in_unit', perm: 'four_m:approve_qa', unit: 'QA' } },
+  { id: 'head1',   label: 'หัวหน้าตามผังองค์กร', hint: 'หัวหน้า/รักษาการของหน่วยผู้เปิดใบ (ตั้งที่ /org-setup)', assignee: { rule: 'creator_head', levels: 1 } },
+  { id: 'head2',   label: 'หัวหน้าของหัวหน้า (ผังองค์กรชั้นที่ 2)', hint: 'ไล่ผังขึ้นไปอีกชั้น', assignee: { rule: 'creator_head', levels: 2 } },
+  { id: 'person',  label: 'ระบุชื่อคน', hint: 'คนย้ายงานแล้วใบจะค้าง — ใช้เท่าที่จำเป็น', assignee: { rule: 'person' } },
+  { id: 'creator', label: 'ผู้เปิดใบเอง (ใช้กับขั้น "รับทราบ")', assignee: { rule: 'creator' } },
+  { id: 'custom',  label: 'กำหนดเอง (เลือกสิทธิ์ + ส่วนงาน)', custom: true },
+];
+
+/** ป้าย "ใครทำขั้นนี้" ภาษาคน — ตรงกับตัวเลือก = ป้ายตัวเลือก · กำหนดเอง = ป้ายกฎเดิม (ใช้ในแถบขั้น · จอ /workflows) */
+export function assigneeLabel(a) {
+  const id = presetOf(a);
+  if (id && id !== 'custom') return APPROVER_PRESETS.find(p => p.id === id)?.label || null;
+  return RULE_LABEL[a?.rule] || null;
+}
+
+/** assignee นี้ตรงกับตัวเลือกไหน · ยังไม่ได้เลือก = '' · ไม่ตรงตัวใด = 'custom' */
+export function presetOf(a) {
+  if (!a?.rule) return '';
+  if (a.rule === 'person') return 'person';
+  if (a.rule === 'creator') return 'creator';
+  if (a.rule === 'creator_head') return (a.levels || 1) === 2 ? 'head2' : (a.levels || 1) === 1 ? 'head1' : 'custom';
+  const hit = APPROVER_PRESETS.find(p => p.assignee?.rule === a.rule && p.assignee.perm === a.perm && (p.assignee.unit || 'instance') === (a.unit || 'instance'));
+  return hit ? hit.id : 'custom';
+}
+
 const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
 const isBlank = (v) => v == null || String(v).trim() === '';
 
@@ -51,7 +92,10 @@ export function checkData(form, data) {
   for (const f of form?.fields || []) {
     if (FIELD_TYPE_MAP[f.type]?.display) continue;
     const raw = data[f.key];
-    const v = isBlank(raw) ? null : String(raw).trim();
+    // ช่องหลายค่า (array) — นับเฉพาะค่าที่ไม่ว่าง (ตรงกับ wf_check_data · 20261130)
+    const v = Array.isArray(raw)
+      ? (raw.filter(x => !isBlank(x)).map(x => String(x).trim()).join(',') || null)
+      : (isBlank(raw) ? null : String(raw).trim());
     const name = f.label || f.key;
     if (f.required && v == null) return `กรุณากรอก: ${name}`;
     if (v != null && f.type === 'number' && !/^-?[0-9]+(\.[0-9]+)?$/.test(v)) return `ต้องเป็นตัวเลข: ${name}`;
@@ -61,16 +105,26 @@ export function checkData(form, data) {
 }
 
 /** ตรวจนิยามก่อนส่งขอเผยแพร่ — คืน [ข้อความ] (ว่าง = ผ่าน) · ตรงกับด่านใน `wf_request_publish` + เพิ่มด่านที่จอเห็นก่อน */
-export function validateDef({ key, name, ownerSection, form, flow, startRoles } = {}) {
+export function validateDef(def = {}) { return validateDefDetailed(def).map(e => e.msg); }
+
+/** เหมือน validateDef แต่บอก "ผิดที่ส่วนไหน ข้อไหน" ให้หน้าออกแบบขึ้นข้อความใต้ช่อง (30/11)
+ *  where: 'info' | 'advanced' | 'field' | 'step' | 'roles' | 'binding' · i = ลำดับช่อง/ขั้น (0-based) */
+export function validateDefDetailed({ key, name, ownerSection, form, flow, startRoles } = {}) {
   const bound = !!flow?.binding;   // ใบรอบเอกสาร (25/11) — ระบบเปิดใบเอง ไม่มีฟอร์ม/role เปิดใบ
-  const errs = [];
+  const out = [];
+  let where = 'info'; let idx = null;
+  const errs = { push: (...m) => m.forEach(msg => out.push({ where, i: idx, msg })) };
+  where = 'advanced';
   if (!KEY_RE.test(String(key || ''))) errs.push('รหัสใบงาน (key) ต้องเป็นอังกฤษตัวเล็ก/ตัวเลข/_ ขึ้นต้นด้วยตัวอักษร 2–40 ตัว');
+  where = 'info';
   if (isBlank(name)) errs.push('ต้องตั้งชื่อใบงาน');
   if (isBlank(ownerSection)) errs.push('ต้องระบุส่วนงานเจ้าของใบ');
   const fields = form?.fields || [];
+  where = 'field';
   if (!bound && !fields.filter(f => !FIELD_TYPE_MAP[f.type]?.display).length) errs.push('ฟอร์มยังไม่มีช่องกรอก');
   const seen = new Set();
   fields.forEach((f, i) => {
+    idx = i;
     const at = `ช่องที่ ${i + 1}`;
     if (!KEY_RE.test(String(f.key || ''))) errs.push(`${at}: รหัสช่องต้องเป็นอังกฤษตัวเล็ก/ตัวเลข/_`);
     else if (seen.has(f.key)) errs.push(`${at}: รหัสช่อง "${f.key}" ซ้ำ`);
@@ -79,10 +133,12 @@ export function validateDef({ key, name, ownerSection, form, flow, startRoles } 
     if (isBlank(f.label)) errs.push(`${at}: ต้องมีชื่อช่อง`);
     if (f.type === 'select' && !(f.options || []).filter(o => !isBlank(o)).length) errs.push(`${at}: ตัวเลือกยังว่าง`);
   });
+  idx = null; where = 'step';
   const steps = flow?.steps || [];
   if (!steps.length) errs.push('ต้องมีอย่างน้อย 1 ขั้น');
   const sk = new Set();
   steps.forEach((s, i) => {
+    idx = i;
     const at = `ขั้นที่ ${i + 1}`;
     if (!KEY_RE.test(String(s.key || ''))) errs.push(`${at}: รหัสขั้นต้องเป็นอังกฤษตัวเล็ก/ตัวเลข/_`);
     else if (sk.has(s.key)) errs.push(`${at}: รหัสขั้น "${s.key}" ซ้ำ`);
@@ -97,7 +153,9 @@ export function validateDef({ key, name, ownerSection, form, flow, startRoles } 
     if (a.rule === 'perm_in_line' && isBlank(a.perm)) errs.push(`${at}: ยังไม่ได้เลือกคีย์สิทธิ์`);
     if (a.rule === 'perm_in_line' && !bound) errs.push(`${at}: กฎ "ตามไลน์" ใช้ได้เฉพาะใบที่ผูกเอกสาร`);
   });
+  idx = null; where = 'roles';
   if (!bound && !(startRoles || []).length) errs.push('ยังไม่ได้เลือกว่า role ไหนเปิดใบได้');
+  where = 'binding';
   if (bound) errs.push(...validateBinding(flow.binding, steps));
   // 🧩 ใบตรวจแบบตาราง: ตารางตรวจ 1 ช่องพอดี · ไม่แยกกะ (ตรงกับด่านใน wf_request_publish · 20261126)
   const grids = fields.filter(f => f.type === 'checkgrid');
@@ -106,7 +164,27 @@ export function validateDef({ key, name, ownerSection, form, flow, startRoles } 
     if (flow.binding.perShift) errs.push('ใบตรวจแบบตารางยังไม่รองรับแยกกะ');
     grids.forEach(g => errs.push(...validateGrid(g)));
   } else if (grids.length) errs.push('ช่อง "ตารางตรวจ" ใช้ได้เฉพาะใบที่ผูกเอกสาร "ใบตรวจแบบตาราง"');
-  return errs;
+  return out;
+}
+
+/** รหัสใบงานอัตโนมัติ (30/11) — user ไม่ต้องตั้งเอง (ร่างจริงตั้ง "rev00" เพราะเข้าใจว่าเป็นเลข Revision)
+ *  `now` รับเป็นพารามิเตอร์ (ด่านเทสนาฬิกา +400 วัน) */
+export function autoDefKey(now = Date.now(), rand = Math.random) {
+  return `wf_${Math.floor(now / 1000).toString(36)}${Math.floor(rand() * 36 * 36).toString(36).padStart(2, '0')}`;
+}
+
+/** รหัสช่องซ้ำ (ร่างจริง PM Machine มี f1 สองช่อง) → ตั้งใหม่ให้ไม่ซ้ำ · ใช้กับร่างที่ยังไม่เคยเผยแพร่เท่านั้น
+ *  คืน { fields, changed } — ไม่แตะช่องที่ไม่ซ้ำ */
+export function dedupeFieldKeys(fields = []) {
+  const seen = new Set(); let changed = 0;
+  const out = fields.map(f => {
+    if (f?.key && !seen.has(f.key) && KEY_RE.test(f.key)) { seen.add(f.key); return f; }
+    changed += 1;
+    const key = nextKey('f', [...seen].map(k => ({ key: k })).concat(fields));
+    seen.add(key);
+    return { ...f, key };
+  });
+  return { fields: out, changed };
 }
 
 /** รหัสช่อง/ขั้นใหม่ที่ไม่ซ้ำ (f1, f2 …) */

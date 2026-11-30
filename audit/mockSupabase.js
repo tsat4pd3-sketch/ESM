@@ -1458,6 +1458,10 @@ const ENERGY_OPEN_ALERTS = () => ([
   { scope_name: 'AC-06', code: 'offline', level: 'warn', message: 'ขาดการติดต่อ', ev_time: new Date(Date.now() - 7200000).toISOString() },
 ])
 const RPC_RESULT = {
+  /* 🧩 e-Workflow พรีวิวผู้รับงาน (30/11) — หัวหน้าตามผัง = ไม่มีใครรับ (เดินกิ่ง ⛔) · อื่นๆ = 3 คน (เดินกิ่ง 👥) */
+  wf_preview_step: (a) => (a?.p_step?.assignee?.rule === 'creator_head'
+    ? { count: 0, names: [], reason: 'ผังองค์กรยังไม่ได้ตั้งหัวหน้าให้ส่วนงานนี้ — ใบจะค้างที่ขั้นนี้ทุกใบ (ข้อมูลจำลอง)' }
+    : { count: 3, names: ['สมชาย (จำลอง)', 'สมหญิง (จำลอง)', 'สมศักดิ์ (จำลอง)'], note: 'ตัวอย่างเมื่อผู้เปิดใบอยู่ส่วนงาน PD1 · ใครกดก่อนก็ได้' }),
   fn_energy_open_alerts: ENERGY_OPEN_ALERTS,
   esm_benefits_rollup: BENEFITS_ROLL,
   pm_usage_daily: PM_USAGE_DAILY,

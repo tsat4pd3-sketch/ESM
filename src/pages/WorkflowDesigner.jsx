@@ -21,7 +21,8 @@ import { checkWrite } from '../utils/dbWrite';
 import { notifyEvent } from '../utils/notifyEvent';
 import { useOrgSections } from '../utils/useOrgSections';
 import { ROLE_OPTIONS, roleLabel } from '../utils/roleMeta';
-import { FIELD_TYPES, STEP_KINDS, ASSIGNEE_RULES, validateDef, nextKey, TEMPLATE_4M } from '../utils/wfSchema';
+import { FIELD_TYPES, STEP_KINDS, ASSIGNEE_RULES, APPROVER_PRESETS, presetOf, stepKindWarning, validateDefDetailed, nextKey, autoDefKey, dedupeFieldKeys, TEMPLATE_4M } from '../utils/wfSchema';
+import CollapseCard from '../components/CollapseCard';
 import { wfFlow } from '../utils/wfFlow';
 import { BOUND_SUBJECTS, PERIODS } from '../utils/wfBound';   // 🔗 ใบรอบเอกสาร (โหมดผูกเอกสาร · 25/11)
 import WfGridFieldEditor from '../components/WfGridFieldEditor';   // 🧩 ตารางตรวจ (คน × วัน) · 26/11
@@ -125,13 +126,28 @@ export default function WorkflowDesigner() {
   );
 }
 
+/* ══ ✎ Editor — จัดใหม่ 30/11 (user "ใช้งานยาก เข้าใจยาก ต้องแกะเอง" → "ทำทุกข้อเลย")
+   ลำดับ: ① ชื่อใบ → ② ช่องกรอก → ③ ผู้อนุมัติ → ④ ใครเปิดได้ + ตรวจก่อนส่ง · ⚙️ ตั้งค่าขั้นสูง (รหัส/เลขที่/ผูกเอกสาร) พับไว้
+   · รหัสใบ/รหัสช่อง ระบบตั้งเอง (autoDefKey · nextKey · dedupeFieldKeys) — แก้ได้ในตั้งค่าขั้นสูงเท่านั้น
+   · ผู้อนุมัติเลือกจาก APPROVER_PRESETS (ภาษาคน) — ค่าที่เก็บยังเป็น assignee เดิม · กำหนดเอง = สิทธิ์ + ส่วนงานแบบเดิม
+   · ทุกขั้นพรีวิว "ส่งถึงใคร กี่คน" จาก RPC wf_preview_step (ตรรกะเดียวกับ wf_resolve) · ข้อผิดพลาดขึ้นใต้ส่วนที่ผิด
+   📄 docs/modules/e-workflow.md §ปรับหน้าออกแบบ 30/11 */
 function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
   const sections = useOrgSections();
-  const [s, setS] = useState(() => def && latest ? {
-    defId: def.id, key: def.key, name: def.name, description: def.description || '', ownerSection: def.owner_section,
-    numberPrefix: def.number_prefix || '', fields: latest.form_schema?.fields || [], steps: latest.flow_schema?.steps || [],
-    startRoles: latest.start_roles || [], onReturn: latest.flow_schema?.onReturn || 'first', binding: latest.flow_schema?.binding || null,
-  } : { ...EMPTY, ownerSection: mySection || '' });
+  const published = !!def?.current_version_id;
+  const [s, setS] = useState(() => {
+    if (def && latest) {
+      const raw = latest.form_schema?.fields || [];
+      const fx = !published && latest.status !== 'published' ? dedupeFieldKeys(raw) : { fields: raw, changed: 0 };
+      return {
+        defId: def.id, key: def.key, name: def.name, description: def.description || '', ownerSection: def.owner_section,
+        numberPrefix: def.number_prefix || '', fields: fx.fields, steps: latest.flow_schema?.steps || [],
+        startRoles: latest.start_roles || [], onReturn: latest.flow_schema?.onReturn || 'first', binding: latest.flow_schema?.binding || null,
+        fixedKeys: fx.changed,
+      };
+    }
+    return { ...EMPTY, key: autoDefKey(), numberPrefix: 'WF', ownerSection: mySection || '', fixedKeys: 0 };
+  });
   const [perms, setPerms] = useState([]);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState({});
@@ -147,8 +163,10 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
 
   const locked = latest?.status === 'pending_publish';
   const readOnly = !canDesign || locked;
-  const published = !!def?.current_version_id;
-  const errs = validateDef({ key: s.key, name: s.name, ownerSection: s.ownerSection, form: { fields: s.fields }, flow: { steps: s.steps, binding: s.binding }, startRoles: s.startRoles });
+  const detailed = validateDefDetailed({ key: s.key, name: s.name, ownerSection: s.ownerSection, form: { fields: s.fields }, flow: { steps: s.steps, binding: s.binding }, startRoles: s.startRoles });
+  const errs = detailed.map(e => e.msg);
+  const errsAt = (where, i = null) => detailed.filter(e => e.where === where && (i == null ? e.i == null : e.i === i)).map(e => e.msg);
+  const sectionHasErr = (w) => detailed.some(e => e.where === w);
   const up = (patch) => setS(x => ({ ...x, ...patch }));
   const setField = (i, patch) => up({ fields: s.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const setStep = (i, patch) => up({ steps: s.steps.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
@@ -186,16 +204,32 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
     if (checkWrite(res, st === 'retired' ? 'เลิกใช้ใบงาน' : 'เปิดใช้ใบงาน')) { toast.success(tr('บันทึกแล้ว')); onSaved(def.id); }
   };
   const previewFlow = wfFlow({ status: 'in_progress', current_step: 0 }, { steps: s.steps });
+  /* แถบ 4 ขั้นด้านบน — ขั้นที่ยังมีข้อผิด = "กำลังทำ" · ผ่านแล้ว = ✓ (ของกลาง StepFlow · ไม่ใช่ pattern ใหม่) */
+  const parts = [
+    { label: 'ชื่อใบงาน', ok: !sectionHasErr('info') },
+    { label: 'ช่องกรอก', ok: !sectionHasErr('field') },
+    { label: 'ผู้อนุมัติ', ok: !sectionHasErr('step') },
+    { label: 'ใครเปิดได้ · ส่ง', ok: !sectionHasErr('roles') && !sectionHasErr('binding') && !sectionHasErr('advanced') },
+  ];
+  const firstOpen = parts.findIndex(p => !p.ok);
+  const guide = parts.map((p, i) => ({ n: i + 1, label: p.label, state: p.ok ? 'done' : i === firstOpen ? 'current' : 'todo' }));
+  const errList = (list) => list.length ? <div style={{ marginTop: 6 }}>{list.map(m => <div key={m} style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {m}</div>)}</div> : null;
+  const hint = (txt) => <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{txt}</div>;
 
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {locked && <WarnBar color="var(--amber)">{tr('เวอร์ชันนี้รอ admin เผยแพร่ — แก้ไม่ได้จนกว่าจะได้ผล')}</WarnBar>}
       {latest?.status === 'draft' && latest?.review_note && <WarnBar color="var(--amber)">↩ {tr('admin ส่งกลับ')}: {latest.review_note}</WarnBar>}
       {published && latest?.status === 'published' && !readOnly && <WarnBar color="var(--accent)">{tr('ใบนี้เผยแพร่แล้ว — บันทึกครั้งถัดไปจะเป็นเวอร์ชันใหม่ (ใบที่เปิดไปแล้วยังเดินตามเวอร์ชันเดิม)')}</WarnBar>}
+      {s.fixedKeys > 0 && !readOnly && <WarnBar color="var(--accent)">{tr('ระบบตั้งรหัสช่องที่ซ้ำกันให้ใหม่')} {s.fixedKeys} {tr('ช่อง — กด "บันทึกร่าง" เพื่อเก็บ')}</WarnBar>}
+
+      <div style={card}><StepFlow steps={guide}
+        waiting={firstOpen >= 0 ? `${tr('กรอกส่วน')} "${tr(parts[firstOpen].label)}" ${tr('ให้ครบ (ดู ⚠ ในส่วนนั้น)')}` : tr('คุณ — กด "ส่งขอเผยแพร่" ด้านล่าง')} /></div>
+
       {!s.defId && !readOnly && (
         <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13 }}>{tr('เริ่มจากแม่แบบ:')}</span>
-          <button type="button" style={ghost} onClick={() => up({ name: tr(TEMPLATE_4M.name), key: s.key || 'test_4m', fields: TEMPLATE_4M.form.fields, steps: TEMPLATE_4M.flow.steps, onReturn: TEMPLATE_4M.flow.onReturn, startRoles: TEMPLATE_4M.startRoles })}>
+          <button type="button" style={ghost} onClick={() => up({ name: tr(TEMPLATE_4M.name), fields: TEMPLATE_4M.form.fields, steps: TEMPLATE_4M.flow.steps, onReturn: TEMPLATE_4M.flow.onReturn, startRoles: TEMPLATE_4M.startRoles })}>
             {tr('🧪 4M Change (ทดลอง)')}
           </button>
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ใบทดลองในตัวสร้าง — ไม่ใช่ใบ 4M จริงที่หน้า /report')}</span>
@@ -203,26 +237,174 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
       )}
 
       <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>① {tr('ข้อมูลใบงาน')}</div>
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>① {tr('ชื่อใบงาน')}</div>
+        {hint(tr('ตั้งชื่อให้คนเปิดใบเข้าใจว่าใบนี้ใช้ทำอะไร · ส่วนงานเจ้าของ = ส่วนงานที่ดูแลแบบฟอร์มนี้'))}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-          <Field label={tr('ชื่อใบงาน *')}><input value={s.name} disabled={readOnly} onChange={e => up({ name: e.target.value })} style={inp} /></Field>
-          <Field label={tr('รหัส (key) *')} hint={tr('อังกฤษตัวเล็ก · เปลี่ยนไม่ได้หลังเผยแพร่')}>
-            <input value={s.key} disabled={readOnly || published} onChange={e => up({ key: e.target.value.toLowerCase() })} style={inp} /></Field>
+          <Field label={tr('ชื่อใบงาน *')}><input value={s.name} disabled={readOnly} placeholder={tr('เช่น ใบขอเข้าทำ PM เครื่องจักร')} onChange={e => up({ name: e.target.value })} style={inp} /></Field>
           <Field label={tr('ส่วนงานเจ้าของ *')} hint={tr('แก้ได้เฉพาะส่วนงานของคุณ')}>
             <select value={s.ownerSection} disabled={readOnly} onChange={e => up({ ownerSection: e.target.value })} style={inp}>
               <option value="">{tr('— เลือก —')}</option>
               {[...new Set([s.ownerSection, ...sections].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
             </select></Field>
-          <Field label={tr('คำนำหน้าเลขที่ใบ')} hint={tr('ว่าง = ใช้รหัส')}><input value={s.numberPrefix} disabled={readOnly} onChange={e => up({ numberPrefix: e.target.value.toUpperCase() })} style={inp} /></Field>
-          <div style={{ gridColumn: '1 / -1' }}><Field label={tr('คำอธิบาย')}><input value={s.description} disabled={readOnly} onChange={e => up({ description: e.target.value })} style={inp} /></Field></div>
+          <div style={{ gridColumn: '1 / -1' }}><Field label={tr('ใช้ทำอะไร (คำอธิบาย)')}><input value={s.description} disabled={readOnly} onChange={e => up({ description: e.target.value })} style={inp} /></Field></div>
         </div>
+        {errList(errsAt('info'))}
       </div>
 
-      {/* 🔗 25/11 (คำสั่ง user "ทุกเอกสาร issued/checked/approved คุมด้วย e-workflow · ความถี่แต่ละเอกสารต่างกัน · ตั้งในหน้าจอได้")
-          ผูกใบงานกับเอกสารในระบบ ⇒ 1 ใบ = 1 รอบ (ไลน์ × ช่วงวัน × กะ) · ระบบเปิดใบเอง · เซ็นครบ = ล็อกข้อมูลรอบนั้น */}
       <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 6 }}>🔗 {tr('ผูกกับเอกสารในระบบ (ใบรอบ)')}</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{tr('ไม่ผูก = ใบฟอร์มทั่วไป (คนกดเปิดใบเอง) · ผูก = ระบบเปิดใบให้ทุกรอบตามความถี่ แล้วส่งให้ผู้เซ็นตามขั้นด้านล่าง')}</div>
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>② {tr('ช่องกรอกในฟอร์ม')}{s.binding && <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}> · {tr('ใบรอบเอกสารไม่ต้องมีช่องกรอก (ข้อมูลอยู่ที่ตัวเอกสาร)')}</span>}</div>
+        {hint(tr('ช่องละ 1 เรื่องที่ผู้เปิดใบต้องกรอก · เรื่องที่มีในทะเบียน (คน · เครื่องจักร · MAT · ไลน์ · Cost Center) ให้เลือกชนิด "(ทะเบียน)" ผู้กรอกจะได้เลือกจากรายการ ไม่ต้องพิมพ์'))}
+        {errList(errsAt('field'))}
+        {s.fields.map((f, i) => {
+          const meta = FIELD_TYPES.find(t => t.type === f.type);
+          return (
+            <div key={i} style={{ padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8, alignItems: 'end' }}>
+                <Field label={`${i + 1}. ${tr('ชื่อช่อง')}`}><input value={f.label || ''} disabled={readOnly} onChange={e => setField(i, { label: e.target.value })} style={inp} /></Field>
+                <Field label={tr('ชนิด')}>
+                  <select value={f.type} disabled={readOnly} onChange={e => (e.target.value === 'checkgrid' ? up({ fields: s.fields.map((x, j) => (j === i ? { ...emptyGrid(), key: x.key || 'grid', label: x.label || 'ตารางตรวจ' } : x)) }) : setField(i, { type: e.target.value }))} style={inp}>
+                    {FIELD_TYPES.filter(t => !t.gridOnly || s.binding?.subject === 'grid' || t.type === f.type).map(t => <option key={t.type} value={t.type}>{tr(t.label)}</option>)}
+                  </select></Field>
+                {meta?.hasOptions && <Field label={tr('ตัวเลือก (คั่นด้วย ,)')}>
+                  <input value={(f.options || []).join(',')} disabled={readOnly} onChange={e => setField(i, { options: e.target.value.split(',').map(x => x.trim()) })} style={inp} /></Field>}
+                {!meta?.display && <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input type="checkbox" checked={!!f.required} disabled={readOnly} onChange={e => setField(i, { required: e.target.checked })} /> {tr('บังคับกรอก')}</label>}
+                {!readOnly && <div style={{ display: 'flex', gap: 4 }}>
+                  <button type="button" style={ghost} onClick={() => up({ fields: move(s.fields, i, -1) })} aria-label={tr('เลื่อนขึ้น')}>↑</button>
+                  <button type="button" style={ghost} onClick={() => up({ fields: move(s.fields, i, 1) })} aria-label={tr('เลื่อนลง')}>↓</button>
+                  <button type="button" style={ghost} onClick={() => up({ fields: s.fields.filter((_, j) => j !== i) })} aria-label={tr('ลบช่อง')}>✕</button>
+                </div>}
+              </div>
+              {f.type === 'checkgrid' && <div style={{ marginTop: 8 }}>
+                <WfGridFieldEditor value={f} readOnly={readOnly} perms={perms} onChange={(g) => up({ fields: s.fields.map((x, j) => (j === i ? g : x)) })} /></div>}
+              {errList(errsAt('field', i))}
+            </div>
+          );
+        })}
+        {!readOnly && <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => up({ fields: [...s.fields, { key: nextKey('f', s.fields), type: 'text', label: '', required: false }] })}>{tr('+ เพิ่มช่อง')}</button>}
+        {!readOnly && s.binding?.subject === 'grid' && !s.fields.some(f => f.type === 'checkgrid') && (
+          <button type="button" style={{ ...ghost, marginTop: 8, marginLeft: 6 }} onClick={() => up({ fields: [...s.fields, emptyGrid()] })}>{tr('+ ตารางตรวจ (คน × วัน)')}</button>)}
+        {!!s.fields.length && (
+          <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--border)' }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 8 }}>👁 {tr('ตัวอย่างที่ผู้เปิดใบจะเห็น (ลองกรอกได้ ไม่บันทึก)')}</div>
+            <WfFormFields form={{ fields: s.fields }} data={preview} onChange={setPreview} />
+          </div>
+        )}
+      </div>
+
+      <div style={card}>
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>③ {tr('ผู้อนุมัติ (เรียงตามลำดับ)')}</div>
+        {hint(tr('ใบจะเดินทีละขั้นจากบนลงล่าง · ใต้แต่ละขั้นบอกว่าขั้นนั้นจะส่งถึงใคร — ถ้าขึ้น ⛔ แปลว่าเผยแพร่แล้วใบจะค้าง'))}
+        {errList(errsAt('step'))}
+        {s.steps.map((st, i) => {
+          const a = st.assignee || {};
+          const setA = (patch) => setStep(i, { assignee: { ...a, ...patch } });
+          const preset = presetOf(a);
+          const kindMeta = STEP_KINDS.find(k => k.kind === (st.kind || 'approve'));
+          const kw = stepKindWarning(st);
+          return (
+            <div key={i} style={{ padding: '10px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, alignItems: 'end' }}>
+                <Field label={`${tr('ขั้นที่')} ${i + 1} · ${tr('ชื่อขั้น')}`}><input value={st.label || ''} disabled={readOnly} placeholder={tr('เช่น หัวหน้างานอนุมัติ')} onChange={e => setStep(i, { label: e.target.value })} style={inp} /></Field>
+                <Field label={tr('ใครทำขั้นนี้')}>
+                  <select value={preset} disabled={readOnly} onChange={e => {
+                    const p = APPROVER_PRESETS.find(x => x.id === e.target.value);
+                    if (!p) return setStep(i, { assignee: {} });
+                    if (p.custom) return setStep(i, { assignee: { rule: s.binding ? 'perm_in_line' : 'perm_in_unit', unit: s.binding ? undefined : 'instance', match: s.binding ? 'line' : undefined } });
+                    setStep(i, { assignee: { ...p.assignee }, ...(p.id === 'creator' ? { kind: 'ack' } : {}) });
+                  }} style={inp}>
+                    <option value="">{tr('— เลือก —')}</option>
+                    {APPROVER_PRESETS.map(p => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
+                  </select></Field>
+                <Field label={tr('ผู้รับทำอะไรได้')}>
+                  <select value={st.kind || 'approve'} disabled={readOnly} onChange={e => setStep(i, { kind: e.target.value })} style={inp}>
+                    {STEP_KINDS.map(k => <option key={k.kind} value={k.kind}>{tr(k.label)}</option>)}
+                  </select></Field>
+                {preset === 'person' && <Field label={tr('คน')}>
+                  <PersonSelect value={a.profile_name || ''} allowFree={false} disabled={readOnly} onChange={(p) => setA({ profile_id: p?.uid || null, profile_name: p?.name || '' })} /></Field>}
+                {!readOnly && <div style={{ display: 'flex', gap: 4 }}>
+                  <button type="button" style={ghost} onClick={() => up({ steps: move(s.steps, i, -1) })} aria-label={tr('เลื่อนขึ้น')}>↑</button>
+                  <button type="button" style={ghost} onClick={() => up({ steps: move(s.steps, i, 1) })} aria-label={tr('เลื่อนลง')}>↓</button>
+                  <button type="button" style={ghost} onClick={() => up({ steps: s.steps.filter((_, j) => j !== i) })} aria-label={tr('ลบขั้น')}>✕</button>
+                </div>}
+              </div>
+              {preset === 'custom' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, alignItems: 'end', marginTop: 8, padding: 8, borderRadius: 8, background: 'var(--bg2)' }}>
+                  <Field label={tr('สิทธิ์ที่ผู้อนุมัติต้องมี')}>
+                    <select value={a.perm || ''} disabled={readOnly} onChange={e => setA({ perm: e.target.value })} style={inp}>
+                      <option value="">{tr('— เลือก —')}</option>
+                      {[...new Set([a.perm, ...perms.map(p => p.key)].filter(Boolean))].map(k => <option key={k} value={k}>{perms.find(p => p.key === k)?.label || k}</option>)}
+                    </select></Field>
+                  {a.rule === 'perm_in_line' ? (
+                    <Field label={tr('จับคนจาก')}>
+                      <select value={a.match || 'line'} disabled={readOnly} onChange={e => setA({ match: e.target.value })} style={inp}>
+                        <option value="line">{tr('คนที่ผูกไลน์นี้/ไลน์แม่ (ไม่เจอ = ทั้งส่วนงาน)')}</option>
+                        <option value="section">{tr('ทุกคนในส่วนงานของไลน์')}</option>
+                      </select></Field>
+                  ) : a.rule === 'perm_in_unit' ? (
+                    <Field label={tr('ในส่วนงาน')}>
+                      <select value={a.unit || 'instance'} disabled={readOnly} onChange={e => setA({ unit: e.target.value })} style={inp}>
+                        <option value="instance">{tr('ส่วนงานของผู้เปิดใบ')}</option>
+                        {[...new Set([a.unit !== 'instance' ? a.unit : null, ...sections].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
+                      </select></Field>
+                  ) : a.rule === 'creator_head' ? (
+                    <Field label={tr('หัวหน้าชั้นที่')}>
+                      <select value={a.levels || 1} disabled={readOnly} onChange={e => setA({ levels: Number(e.target.value) })} style={inp}>
+                        {[1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}
+                      </select></Field>
+                  ) : null}
+                </div>
+              )}
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+                {tr(kindMeta?.hint || '')}{preset && preset !== 'custom' && APPROVER_PRESETS.find(p => p.id === preset)?.hint ? ` · ${tr(APPROVER_PRESETS.find(p => p.id === preset).hint)}` : ''}
+              </div>
+              {kw && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 4 }}>⚠ {tr(kw)}</div>}
+              <StepPreview step={st} section={s.ownerSection} />
+              {errList(errsAt('step', i))}
+            </div>
+          );
+        })}
+        {!readOnly && <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => up({ steps: [...s.steps, { key: nextKey('s', s.steps), label: '', kind: 'approve', assignee: {} }] })}>{tr('+ เพิ่มขั้น')}</button>}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
+          <Field label={tr('ถ้าถูกส่งกลับให้แก้ เมื่อส่งใหม่เริ่มที่')}>
+            <select value={s.onReturn} disabled={readOnly} onChange={e => up({ onReturn: e.target.value })} style={{ ...inp, width: 260 }}>
+              <option value="first">{tr('ขั้นแรก (อนุมัติใหม่ทั้งหมด)')}</option>
+              <option value="same">{tr('ขั้นที่ส่งกลับ')}</option>
+            </select></Field>
+        </div>
+        {!!s.steps.length && <StepFlow steps={previewFlow.steps} style={{ marginTop: 12 }} />}
+      </div>
+
+      <div style={card}>
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>④ {tr('ใครเปิดใบนี้ได้')}</div>
+        {s.binding
+          ? hint(tr('ใบรอบเอกสาร: ระบบเปิดใบเองทุกรอบ (คนบันทึกเอกสารเปิดรอบได้จากหน้าจอเอกสาร) — ไม่ต้องเลือก'))
+          : hint(tr('ติ๊กกลุ่มผู้ใช้ที่ให้เปิดใบนี้ได้ (กลุ่มผู้ใช้ = role ที่ตั้งให้บัญชีที่ /add-user)'))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          {ROLE_OPTIONS.filter(r => r.value !== 'display').map(r => (
+            <label key={r.value} style={{ fontSize: 12, display: 'flex', gap: 5, alignItems: 'center' }}>
+              <input type="checkbox" disabled={readOnly} checked={s.startRoles.includes(r.value)}
+                onChange={e => up({ startRoles: e.target.checked ? [...s.startRoles, r.value] : s.startRoles.filter(x => x !== r.value) })} />
+              {roleLabel(r.value)}
+            </label>
+          ))}
+        </div>
+        {errList(errsAt('roles'))}
+      </div>
+
+      <CollapseCard id="wf-designer-advanced" storePrefix="wfd" title="⚙️ ตั้งค่าขั้นสูง (รหัสใบ · เลขที่ใบ · ผูกกับเอกสารในระบบ)"
+        defaultOpen={!!s.binding || sectionHasErr('advanced') || sectionHasErr('binding')}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, alignItems: 'end' }}>
+          <Field label={tr('รหัสใบงาน (ระบบตั้งให้)')} hint={tr('ใช้ภายในระบบ ไม่ใช่เลข Revision · เปลี่ยนไม่ได้หลังเผยแพร่')}>
+            <input value={s.key} disabled={readOnly || published} onChange={e => up({ key: e.target.value.toLowerCase() })} style={inp} /></Field>
+          <Field label={tr('คำนำหน้าเลขที่ใบ')} hint={tr('เลขที่ใบ = คำนำหน้า-ปีเดือน-ลำดับ')}>
+            <input value={s.numberPrefix} disabled={readOnly} onChange={e => up({ numberPrefix: e.target.value.toUpperCase() })} style={inp} /></Field>
+        </div>
+        {errList(errsAt('advanced'))}
+        {/* 🔗 25/11 ผูกใบงานกับเอกสารในระบบ ⇒ 1 ใบ = 1 รอบ (ไลน์ × ช่วงวัน × กะ) · ระบบเปิดใบเอง · เซ็นครบ = ล็อกข้อมูลรอบนั้น
+            (ย้ายมาอยู่ตั้งค่าขั้นสูง 30/11 · พฤติกรรมเดิมเป๊ะ) */}
+        <div style={{ fontWeight: 800, margin: '14px 0 4px', fontSize: 13 }}>🔗 {tr('ผูกกับเอกสารในระบบ (ใบรอบ)')}</div>
+        {hint(tr('ไม่ผูก = ใบฟอร์มทั่วไป (คนกดเปิดใบเอง) · ผูก = ระบบเปิดใบให้ทุกรอบตามความถี่ แล้วส่งให้ผู้เซ็นตามขั้นด้านบน'))}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8, alignItems: 'end' }}>
           <Field label={tr('เอกสาร')}>
             <select value={s.binding?.subject || ''} disabled={readOnly} onChange={e => up({ binding: e.target.value ? { period: 'day', perShift: false, ...(s.binding || {}), subject: e.target.value } : null })} style={inp}>
@@ -238,142 +420,32 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
               <input type="checkbox" disabled={readOnly} checked={!!s.binding.perShift} onChange={e => up({ binding: { ...s.binding, perShift: e.target.checked } })} />
               {tr('แยกใบตามกะ (เช้า/ดึก)')}</label>
           </>}
-          {/* 📄 25/11 — เอกสารที่ผูก = แถวในทะเบียนเอกสาร (เลขฟอร์ม/Rev/โลโก้) · ช่องเซ็นบนใบพิมพ์ = ขั้นในสายอนุมัติด้านล่าง */}
           {s.binding && (() => {
             const dk = BOUND_SUBJECTS.find(b => b.subject === s.binding.subject)?.docKey || s.fields.find(f => f.type === 'checkgrid')?.docKey;
             return (
               <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--muted)' }}>
                 📄 {tr('ทะเบียนเอกสาร')}: {dk
-                  ? <><a href="/doc-forms">{dk}</a> · {tr('เลขฟอร์ม/Rev/โลโก้ แก้ที่ /doc-forms · ช่องเซ็นบนใบพิมพ์ = ขั้นในสายอนุมัติด้านล่าง')}</>
+                  ? <><a href="/doc-forms">{dk}</a> · {tr('เลขฟอร์ม/Rev/โลโก้ แก้ที่ /doc-forms · ช่องเซ็นบนใบพิมพ์ = ขั้นในสายอนุมัติด้านบน')}</>
                   : tr('เอกสารนี้ยังไม่มีใบพิมพ์ในทะเบียน')}
               </div>
             );
           })()}
-        </div>
-      </div>
-
-      <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>② {tr('ช่องกรอกในฟอร์ม')}{s.binding && <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}> · {tr('ใบรอบเอกสารไม่ต้องมีช่องกรอก (ข้อมูลอยู่ที่ตัวเอกสาร)')}</span>}</div>
-        {s.fields.map((f, i) => {
-          const meta = FIELD_TYPES.find(t => t.type === f.type);
-          return (
-            <div key={i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none', alignItems: 'end' }}>
-              <Field label={`${i + 1}. ${tr('ชื่อช่อง')}`}><input value={f.label || ''} disabled={readOnly} onChange={e => setField(i, { label: e.target.value })} style={inp} /></Field>
-              <Field label={tr('ชนิด')}>
-                <select value={f.type} disabled={readOnly} onChange={e => (e.target.value === 'checkgrid' ? up({ fields: s.fields.map((x, j) => (j === i ? { ...emptyGrid(), key: x.key || 'grid', label: x.label || 'ตารางตรวจ' } : x)) }) : setField(i, { type: e.target.value }))} style={inp}>
-                  {FIELD_TYPES.map(t => <option key={t.type} value={t.type}>{tr(t.label)}</option>)}
-                </select></Field>
-              <Field label={tr('รหัสช่อง')}><input value={f.key || ''} disabled={readOnly} onChange={e => setField(i, { key: e.target.value.toLowerCase() })} style={inp} /></Field>
-              {meta?.hasOptions && <Field label={tr('ตัวเลือก (คั่นด้วย ,)')}>
-                <input value={(f.options || []).join(',')} disabled={readOnly} onChange={e => setField(i, { options: e.target.value.split(',').map(x => x.trim()) })} style={inp} /></Field>}
-              {!meta?.display && <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input type="checkbox" checked={!!f.required} disabled={readOnly} onChange={e => setField(i, { required: e.target.checked })} /> {tr('บังคับกรอก')}</label>}
-              {f.type === 'checkgrid' && <div style={{ gridColumn: '1 / -1' }}>
-                <WfGridFieldEditor value={f} readOnly={readOnly} perms={perms} onChange={(g) => up({ fields: s.fields.map((x, j) => (j === i ? g : x)) })} /></div>}
-              {!readOnly && <div style={{ display: 'flex', gap: 4 }}>
-                <button type="button" style={ghost} onClick={() => up({ fields: move(s.fields, i, -1) })} aria-label={tr('เลื่อนขึ้น')}>↑</button>
-                <button type="button" style={ghost} onClick={() => up({ fields: move(s.fields, i, 1) })} aria-label={tr('เลื่อนลง')}>↓</button>
-                <button type="button" style={ghost} onClick={() => up({ fields: s.fields.filter((_, j) => j !== i) })} aria-label={tr('ลบช่อง')}>✕</button>
-              </div>}
+          {s.binding && s.steps.length > 0 && (
+            <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>✍️ {tr('ชื่อช่องเซ็นบนใบพิมพ์ (ว่าง = ใช้ชื่อขั้น)')}</div>
+              {s.steps.map((st, i) => (
+                <Field key={i} label={`${tr('ขั้นที่')} ${i + 1} · ${st.label || '—'}`}>
+                  <input value={st.sig_label || ''} disabled={readOnly} placeholder={tr('เช่น ตรวจสอบโดย')} onChange={e => setStep(i, { sig_label: e.target.value || undefined })} style={inp} /></Field>
+              ))}
             </div>
-          );
-        })}
-        {!readOnly && <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => up({ fields: [...s.fields, { key: nextKey('f', s.fields), type: 'text', label: '', required: false }] })}>{tr('+ เพิ่มช่อง')}</button>}
-        {!readOnly && s.binding?.subject === 'grid' && !s.fields.some(f => f.type === 'checkgrid') && (
-          <button type="button" style={{ ...ghost, marginTop: 8, marginLeft: 6 }} onClick={() => up({ fields: [...s.fields, emptyGrid()] })}>{tr('+ ตารางตรวจ (คน × วัน)')}</button>)}
-      </div>
-
-      <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>③ {tr('สายอนุมัติ (เรียงตามลำดับ)')}</div>
-        {s.steps.map((st, i) => {
-          const a = st.assignee || {};
-          const setA = (patch) => setStep(i, { assignee: { ...a, ...patch } });
-          return (
-            <div key={i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8, padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none', alignItems: 'end' }}>
-              <Field label={`${tr('ขั้นที่')} ${i + 1}`}><input value={st.label || ''} disabled={readOnly} onChange={e => setStep(i, { label: e.target.value })} style={inp} /></Field>
-              {/* ✍️ 25/11 — ชื่อช่องเซ็นบนใบพิมพ์ (ออกโดย/ตรวจสอบโดย/อนุมัติโดย) · ว่าง = ใช้ชื่อขั้น */}
-              <Field label={tr('ช่องเซ็นบนใบพิมพ์')}><input value={st.sig_label || ''} disabled={readOnly} placeholder={tr('เช่น ตรวจสอบโดย')} onChange={e => setStep(i, { sig_label: e.target.value || undefined })} style={inp} /></Field>
-              <Field label={tr('ชนิดขั้น')}>
-                <select value={st.kind || 'approve'} disabled={readOnly} onChange={e => setStep(i, { kind: e.target.value })} style={inp}>
-                  {STEP_KINDS.map(k => <option key={k.kind} value={k.kind}>{tr(k.label)}</option>)}
-                </select></Field>
-              <Field label={tr('ใครทำขั้นนี้')}>
-                <select value={a.rule || ''} disabled={readOnly} onChange={e => setStep(i, { assignee: { rule: e.target.value, unit: e.target.value === 'perm_in_unit' ? 'instance' : undefined, match: e.target.value === 'perm_in_line' ? 'line' : undefined } })} style={inp}>
-                  <option value="">{tr('— เลือก —')}</option>
-                  {ASSIGNEE_RULES.filter(r => !r.boundOnly || s.binding || a.rule === r.rule).map(r => <option key={r.rule} value={r.rule}>{tr(r.label)}</option>)}
-                </select></Field>
-              {a.rule === 'perm_in_line' && <>
-                <Field label={tr('คีย์สิทธิ์')}>
-                  <select value={a.perm || ''} disabled={readOnly} onChange={e => setA({ perm: e.target.value })} style={inp}>
-                    <option value="">{tr('— เลือก —')}</option>
-                    {[...new Set([a.perm, ...perms.map(p => p.key)].filter(Boolean))].map(k => <option key={k} value={k}>{perms.find(p => p.key === k)?.label || k}</option>)}
-                  </select></Field>
-                <Field label={tr('จับคนจาก')}>
-                  <select value={a.match || 'line'} disabled={readOnly} onChange={e => setA({ match: e.target.value })} style={inp}>
-                    <option value="line">{tr('คนที่ผูกไลน์นี้/ไลน์แม่ (ไม่เจอ = ทั้งส่วนงาน)')}</option>
-                    <option value="section">{tr('ทุกคนในส่วนงานของไลน์')}</option>
-                  </select></Field>
-              </>}
-              {a.rule === 'perm_in_unit' && <>
-                <Field label={tr('คีย์สิทธิ์')}>
-                  <select value={a.perm || ''} disabled={readOnly} onChange={e => setA({ perm: e.target.value })} style={inp}>
-                    <option value="">{tr('— เลือก —')}</option>
-                    {[...new Set([a.perm, ...perms.map(p => p.key)].filter(Boolean))].map(k => <option key={k} value={k}>{perms.find(p => p.key === k)?.label || k}</option>)}
-                  </select></Field>
-                <Field label={tr('ส่วนงาน')}>
-                  <select value={a.unit || 'instance'} disabled={readOnly} onChange={e => setA({ unit: e.target.value })} style={inp}>
-                    <option value="instance">{tr('ส่วนงานของผู้เปิดใบ')}</option>
-                    {[...new Set([a.unit !== 'instance' ? a.unit : null, ...sections].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
-                  </select></Field>
-              </>}
-              {a.rule === 'creator_head' && <Field label={tr('หัวหน้าชั้นที่')}>
-                <select value={a.levels || 1} disabled={readOnly} onChange={e => setA({ levels: Number(e.target.value) })} style={inp}>
-                  {[1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}
-                </select></Field>}
-              {a.rule === 'person' && <Field label={tr('คน')}>
-                <PersonSelect value={a.profile_name || ''} allowFree={false} disabled={readOnly} onChange={(p) => setA({ profile_id: p?.uid || null, profile_name: p?.name || '' })} /></Field>}
-              {!readOnly && <div style={{ display: 'flex', gap: 4 }}>
-                <button type="button" style={ghost} onClick={() => up({ steps: move(s.steps, i, -1) })} aria-label={tr('เลื่อนขึ้น')}>↑</button>
-                <button type="button" style={ghost} onClick={() => up({ steps: move(s.steps, i, 1) })} aria-label={tr('เลื่อนลง')}>↓</button>
-                <button type="button" style={ghost} onClick={() => up({ steps: s.steps.filter((_, j) => j !== i) })} aria-label={tr('ลบขั้น')}>✕</button>
-              </div>}
-            </div>
-          );
-        })}
-        {!readOnly && <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => up({ steps: [...s.steps, { key: nextKey('s', s.steps), label: '', kind: 'approve', assignee: {} }] })}>{tr('+ เพิ่มขั้น')}</button>}
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-          <Field label={tr('ส่งกลับให้แก้ แล้วส่งใหม่ เริ่มที่')}>
-            <select value={s.onReturn} disabled={readOnly} onChange={e => up({ onReturn: e.target.value })} style={{ ...inp, width: 260 }}>
-              <option value="first">{tr('ขั้นแรก (อนุมัติใหม่ทั้งหมด)')}</option>
-              <option value="same">{tr('ขั้นที่ส่งกลับ')}</option>
-            </select></Field>
+          )}
         </div>
-        {!!s.steps.length && <StepFlow steps={previewFlow.steps} style={{ marginTop: 12 }} />}
-      </div>
-
-      <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 6 }}>④ {tr('ใครเปิดใบนี้ได้ (role)')}</div>
-        {s.binding && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>{tr('ใบรอบเอกสาร: ระบบเปิดใบเองทุกรอบ (คนบันทึกเอกสารเปิดรอบได้จากหน้าจอเอกสาร) — ไม่ต้องเลือก role')}</div>}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          {ROLE_OPTIONS.filter(r => r.value !== 'display').map(r => (
-            <label key={r.value} style={{ fontSize: 12, display: 'flex', gap: 5, alignItems: 'center' }}>
-              <input type="checkbox" disabled={readOnly} checked={s.startRoles.includes(r.value)}
-                onChange={e => up({ startRoles: e.target.checked ? [...s.startRoles, r.value] : s.startRoles.filter(x => x !== r.value) })} />
-              {roleLabel(r.value)}
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>👁 {tr('ตัวอย่างฟอร์ม')}</div>
-        <WfFormFields form={{ fields: s.fields }} data={preview} onChange={setPreview} />
-      </div>
+        {errList(errsAt('binding'))}
+      </CollapseCard>
 
       {!!errs.length && !readOnly && (
         <div style={{ ...card, borderColor: 'var(--amber)' }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--amber)', marginBottom: 4 }}>{tr('ยังส่งขอเผยแพร่ไม่ได้')} ({errs.length})</div>
-          {errs.map(e => <div key={e} style={{ fontSize: 12, color: 'var(--text2)' }}>• {e}</div>)}
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--amber)', marginBottom: 4 }}>{tr('ยังส่งขอเผยแพร่ไม่ได้ — เหลือ')} {errs.length} {tr('เรื่อง (ดูเครื่องหมาย ⚠ ใต้แต่ละส่วนด้านบน)')}</div>
         </div>
       )}
 
@@ -384,6 +456,35 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         {!readOnly && <button type="button" style={ghost} disabled={busy} onClick={save}>{tr('บันทึกร่าง')}</button>}
         {!readOnly && <button type="button" style={btn()} disabled={busy || !!errs.length} onClick={requestPublish}>{tr('ส่งขอเผยแพร่')}</button>}
       </div>
+    </div>
+  );
+}
+
+/* 👥 "ขั้นนี้จะส่งถึงใคร" — RPC wf_preview_step (ตรรกะเดียวกับ wf_resolve · ใช้ส่วนงานเจ้าของใบเป็นตัวอย่างผู้เปิด)
+   🔴 deps เป็น string ล้วน (กฎ DB ข้อ 9) · มี alive guard (ข้อ 4) · อ่านไม่ได้ = เขียนบอก ไม่เงียบ */
+function StepPreview({ step, section }) {
+  const sig = JSON.stringify({ a: step?.assignee || {}, k: step?.kind || 'approve' });
+  const [res, setRes] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const { a, k } = JSON.parse(sig);
+    if (!a.rule) { setRes(null); return undefined; }
+    const t = setTimeout(() => {
+      supabase.rpc('wf_preview_step', { p_step: { assignee: a, kind: k }, p_section: section || null }).then(({ data, error }) => {
+        if (!alive) return;
+        setRes(error ? { err: error.message } : data);
+      });
+    }, 300);
+    return () => { alive = false; clearTimeout(t); };
+  }, [sig, section]);
+  if (!res) return null;
+  if (res.err) return <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 6 }}>{tr('ตรวจผู้รับงานไม่สำเร็จ')}: {res.err}</div>;
+  if (!res.count) return <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700, marginTop: 6 }}>⛔ {tr('ไม่มีใครรับงานขั้นนี้')} — {res.reason}</div>;
+  const names = (res.names || []).join(', ');
+  return (
+    <div style={{ fontSize: 12.5, color: 'var(--green)', marginTop: 6 }}>
+      👥 {tr('ส่งถึง')} {res.count} {tr('คน')}{names ? `: ${names}${res.count > (res.names || []).length ? ' …' : ''}` : ''}
+      {res.note && <span style={{ color: 'var(--muted)' }}> · {res.note}</span>}
     </div>
   );
 }
