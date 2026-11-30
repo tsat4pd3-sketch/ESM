@@ -189,3 +189,15 @@ cron 20 งานด้วยที่อยู่ใหม่ · ความ�
 - 🔴 **ฐาน 3 เครื่องเป็น HA** ⇒ ถามว่าสลับเครื่องอัตโนมัติด้วยอะไร · แอปต่อผ่านที่อยู่เดียว (VIP) · logical slot ตามไปเครื่องใหม่ไหม
   (PG17 มี failover slot — ถ้าไม่ตั้ง หลังสลับเครื่องจอสดเงียบ) · `pg_cron` รันเฉพาะเครื่องหลัก
 - role ระดับ superuser หรือสิทธิ์สร้าง role/schema 1 ครั้งตอนตั้ง (role ของ Supabase: `anon` `authenticated` `service_role` `authenticator` `supabase_auth_admin` `supabase_storage_admin` `supabase_admin` ฯลฯ)
+
+## 11. ทาง B — dump จากหน้า INET เอง ไม่ต้องรอวิศวกร (30/11/2026)
+
+`inet/stack/openshift/dump-job/` · ไม่เสียค่า Supabase (ไม่ใช้ Restore to new project — $14.83/เดือน)
+- `1-setup.yaml` (วางได้ทุกเวลา): Secret `esm-dump-source` (ผู้ใช้กรอก connection string เองในหน้า INET) ·
+  ดิสก์ `esm-dump-work` 5Gi · ConfigMap สคริปต์ · `2-run.yaml` (วางหลัง 17:30) = Job `esm-dump`
+- 🔴 ConfigMap = สำเนาของ `inet/lib.sh` + `10_dump_source.sh` + `run-dump.sh` — **แก้สคริปต์แล้วต้องรัน `gen.mjs` ใหม่**
+- ด่านใน `run-dump.sh`: เวลา 08:00–17:30 จ–ส = หยุด · ยังไม่กรอก Secret · พอร์ต 6543 · ต่อไม่ได้แยก firewall/รหัสผิด ·
+  ไม่พิมพ์ connection string ลง log · `backoffLimit: 0` (ล้มแล้วไม่ยิงฐานจริงซ้ำ)
+- ซ้อม 30/11 (UID สุ่ม · สคริปต์ read-only · ฐานจำลอง): ด่าน 4 แบบหยุดถูกต้อง · รันจริงผ่าน
+- ⚠️ ยังไม่รู้ว่าโซนนี้ (`cust-tsm-atp-01` = โซนรวม) ต่อออก Supabase พอร์ต 5432 ได้ไหม — Job บอกเองตอนรัน
+- ⚠️ Backups ของ Supabase เป็นแบบ PHYSICAL ⇒ **ไม่มีปุ่ม Download** · ปุ่ม Restore ในแท็บ Scheduled = ทับฐานจริง ห้ามกด
