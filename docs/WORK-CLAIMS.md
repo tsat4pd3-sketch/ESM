@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-11-30 10:15 · กันทีวี/จอแขวนดับจอเอง (KeepScreenAwake) · แตะ: `src/App.jsx` (mount 1 บรรทัดใน rotator) · `src/components/KeepScreenAwake.jsx` · `src/utils/keepAwake.js` · `public/keep-awake.*` · `docs/modules/dept-dashboard-tv.md`
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
