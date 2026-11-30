@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-11-30 16:40 · **4M เข้า e-Workflow** (engine คุมผู้อนุมัติ SV/QA · สวิตช์รายส่วนงาน · แจ้งเตือนในแอป) · แตะ: `src/pages/Report.jsx` (แท็บ 4M ปุ่มอนุมัติ) `src/pages/WorkflowDesigner.jsx` `src/utils/wfSchema.js` `src/utils/wfFlow.js` `supabase/functions/send-notification` (กิ่ง 4M) · DB Main: `four_m_logs` trigger · `protect_four_m_status` · `wf_act` · `wf_request_publish` · ตารางใหม่ `wf_engine_rollout` · `docs/modules/e-workflow.md` `docs/modules/four-m-workflow.md`
 - หลัก · เริ่ม 2026-11-30 · รายงาน "เทียบตัดแบบ SAP" นับการตัดวัตถุดิบของล็อตที่สโตร์จ่าย (ไม่ผูกใบผลิต) · แตะ: function DR `fn_sap_view_consumption` · `src/components/SapViewConsumption.jsx` · `docs/modules/bom-levels.md` · migration `20261130_sap_view_consumption_lot_dr.sql`
 - หลัก · เริ่ม 2026-11-30 12:30 · `/oee-analytics` ยุบแท็บ "รายพาร์ท" เป็น **ฟิลเตอร์ชิ้นงาน** ที่ใช้ได้ทุกแท็บ · แตะ: `src/pages/OEEAnalytics.jsx` `src/utils/usePageScope.js` `src/utils/navSubTabs.js` `src/components/OeeInsightPanel.jsx` `docs/modules/oee.md` · ไม่มี migration
 ## ต้องคุยกัน
