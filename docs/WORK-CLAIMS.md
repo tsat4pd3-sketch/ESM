@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-11-30 11:10 · ตัวกรองขอบเขต (ไลน์/ส่วนงาน) ให้ลิ้งกันข้ามแท็บในหน้าเดียวกัน (ของกลางใหม่ `usePageScope`) · แตะ: `src/utils/usePageScope.js` (ใหม่) `src/pages/OEEAnalytics.jsx` `src/components/OeeInsightPanel.jsx` `src/pages/Report.jsx` `src/pages/LineStock.jsx` `src/components/LineRequestHistory.jsx` `src/pages/QualityControl.jsx` `docs/UI-CONVENTIONS.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-11-30 10:15 · กันทีวี/จอแขวนดับจอเอง (KeepScreenAwake) · แตะ: `src/App.jsx` (mount 1 บรรทัดใน rotator) · `src/components/KeepScreenAwake.jsx` · `src/utils/keepAwake.js` · `public/keep-awake.*` · `docs/modules/dept-dashboard-tv.md`
 ## ต้องคุยกัน
 
