@@ -576,7 +576,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   if (me.uid && src.wfTasks !== undefined) {
     const byDef = new Map();
     for (const t of need('wfTasks', src.wfTasks)) {
-      const g = byDef.get(t.def) || { def: t.def, n: 0, oldest: null, bound: t.bound };
+      const g = byDef.get(t.def) || { def: t.def, n: 0, oldest: null, bound: t.bound, to: t.to || null };
       g.n += 1;
       const a = ageDays(t.created_at, now);
       if (a != null && (g.oldest == null || a > g.oldest)) g.oldest = a;
@@ -587,7 +587,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
         key: `wf:${g.def}`, icon: '✍️', tier: TIER.UNIT, count: g.n,
         title: `${g.def} — รอคุณเซ็น ${g.n} ใบ`,
         detail: g.bound ? 'ใบรอบเอกสาร (e-Workflow)' : 'ใบงาน e-Workflow', age: g.oldest, tag: 'รอเซ็น',
-        to: '/workflows?tab=inbox',
+        to: g.to || '/workflows?tab=inbox',   // ใบ 4M (30/11) กดที่หน้า 4M — ปุ่มอนุมัติ + แนบรูป QA อยู่ที่นั่น
       });
     }
   }

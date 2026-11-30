@@ -47,6 +47,7 @@ import { uploadOpts } from '../utils/storageUpload';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ส่วนงานที่ใช้ e-Workflow = ไม่ยิง Telegram
 
 // บีบรูปก่อนอัปโหลด — ตัวจริงอยู่ src/utils/resizeImage.js (ห้ามก๊อปโค้ดบีบรูปซ้ำอีก)
 // ⚠️ ก๊อปเดิมที่นี่ **ไม่มี img.onerror** → ไฟล์ที่เบราว์เซอร์ decode ไม่ได้ (.heic จากกล้องมือถือ /
@@ -1014,7 +1015,7 @@ export default function Management() {
     setReqImageFile(null); setReqImagePreview(null);
     fetchData();
     if (!autoApprove) {
-      supabase.functions.invoke('send-notification', { body: { event: 'new_4m', log: logData } }).catch(() => {});
+      notifyFourMTelegram({ event: 'new_4m', log: logData });   // 🔗 ส่วนงานที่ใช้ e-Workflow = แจ้งในแอปแทน (utils/fourMEngine.js)
     }
     } finally {
       setIsSaving4M(false);

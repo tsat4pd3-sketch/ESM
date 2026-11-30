@@ -131,6 +131,17 @@ const RULES = [
     allow: {},
   },
   {
+    id: 'four-m-new-telegram-via-gate',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับการยิง Telegram "ใบ 4M ใหม่" ตรงๆ — ต้องผ่าน notifyFourMTelegram() */
+    re: /invoke\(\s*['"`]send-notification['"`]\s*,\s*\{\s*body:\s*\{\s*event:\s*['"`]new_4m['"`]/g,
+    why: '🔗 4M เข้า e-Workflow (30/11 · user เคาะ "แจ้งเตือนในแอปอย่างเดียว"): ส่วนงานที่เปิดสวิตช์ `wf_engine_rollout` '
+       + 'DB แจ้งผู้อนุมัติในแอปเอง · ยิง send-notification ตรง = Telegram + แจ้งทั้ง role ซ้อนอีกชุด '
+       + '(ไฟล์ edge 62 KB ห้าม deploy ผ่าน MCP ⇒ กันที่ตัวเรียก)',
+    fix: "notifyFourMTelegram({ event: 'new_4m', log }) จาก src/utils/fourMEngine.js — 📄 docs/modules/four-m-workflow.md",
+    allow: {},
+  },
+  {
     id: 'uom-write-via-normuom',
     scan: ['src'], ext: ['.jsx', '.js'],
     /* จับ default หน่วยแบบเดิม: `uom: x || 'EA'` · `unit: x || 'Pcs'` · `uom: 'pcs'` */
@@ -11187,7 +11198,8 @@ test('🛡️ 4M: ปุ่มอนุมัติต้องผ่าน four
     '\n\n❌ handleApprove ต้องเช็ค fourMSelfBlock ก่อนอนุมัติ/เปิด modal QA\n')
   assert.match(rp, /const selfBlock = fourMSelfBlock\(qaApproveModal, user\.id\);/,
     '\n\n❌ ปุ่มยืนยัน QA ต้องเช็ค fourMSelfBlock ซ้ำตอนเขียนจริง\n')
-  assert.match(rp, /const userCanAct = canApproveLog\(l\) && !selfBlock;/,
+  /* 30/11: แถวที่เดินผ่าน e-Workflow ใช้งานที่มอบหมายแทน (engine ตัดผู้เปิดใบ/SV คนเดิมเองที่ DB) — ทางเดิมยังต้องผ่าน selfBlock */
+  assert.match(rp, /canApproveLog\(l\) && !selfBlock\)\);|const userCanAct = canApproveLog\(l\) && !selfBlock;/,
     '\n\n❌ ปุ่ม SV/QA Approve ในแถวต้องซ่อนเมื่อเป็นใบของตัวเอง\n')
   const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113_four_m_no_self_approve_main.sql'), 'utf8')
   assert.match(mig, /cannot approve a 4M log you created/, '\n\n❌ trigger ฝั่ง DB ต้องกันอนุมัติใบตัวเอง\n')

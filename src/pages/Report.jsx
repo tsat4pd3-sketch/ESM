@@ -60,6 +60,8 @@ import { urlParam, urlPick, urlBool } from '../utils/urlInit';
 import NoticeBar from '../components/NoticeBar';
 import StepFlow from '../components/StepFlow';
 import { fourMFlow, fourMSelfBlock } from '../utils/fourMFlow';
+import { loadFourMEngine, fourMEngineRow, notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ผ่าน e-Workflow (30/11)
+import { notifyEvent } from '../utils/notifyEvent';
 import { isSelfName } from '../utils/selfSign';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
@@ -1554,6 +1556,8 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   const [statusFilter,setStatusFilter]= useState(() => STATUS_META[initStatus] ? initStatus : ''); // validate ค่าจาก URL
   const [focus,       setFocus]       = useState(focusId);  // id ใบที่เน้นอยู่ ('' = ไม่เน้น)
   const [logs,        setLogs]        = useState([]);
+  /* 🔗 ใบงาน e-Workflow ของใบที่รออนุมัติ — Map(logId → {inst,tasks}) · null = อ่านไม่ได้ (ห้ามถือว่าไม่มี) */
+  const [engine,      setEngine]      = useState(() => new Map());
   const [lines,       setLines]       = useState([]);
   /* 🔴 เริ่ม `true` — เริ่ม false = เฟรมแรกวาด "ไม่มีข้อมูล"/"ไม่พบใบที่เลือก" ทั้งที่ยังไม่ได้ยิงคิวรี (28/10) */
   const [loading,     setLoading]     = useState(true);
@@ -1642,6 +1646,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     setLoading(true);
     const data = await fetchAllRows(buildQ);
     setLogs(data || []);
+    setEngine(await loadFourMEngine((data || []).filter(l => ['pending', 'pending_qa'].includes(l.status)).map(l => l.id)));
 
     const allIds = [...new Set((data || []).flatMap(l => [l.sv_approved_by, l.approved_by].filter(Boolean)))];
     if (allIds.length) {
@@ -1653,7 +1658,24 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     setLoading(false);
   };
 
+  /* 🔗 ใบที่เดินผ่าน e-Workflow: กดผ่าน RPC `four_m_wf_act` (engine เขียนผลกลับ four_m_logs ให้เอง · ปุ่มเดิมถูกบล็อกที่ DB) */
+  const engineAct = async (log, action, comment, qaImageUrl) => {
+    const er = fourMEngineRow(engine?.get(String(log.id)), myUid);
+    if (!er.mine) { toast.error('ใบนี้ไม่ได้มอบให้คุณ — โหลดใหม่'); load(); return false; }
+    const { data, error } = await supabase.rpc('four_m_wf_act', {
+      p_task: er.mine.id, p_action: action, p_comment: comment || null, p_expected_rev: er.rev, p_qa_image_url: qaImageUrl || null,
+    });
+    if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); load(); return false; }
+    for (const n of data?.notify || []) {
+      const users = (n.users || []).filter(Boolean);
+      if (users.length) notifyEvent({ event: n.event, lines: [n.text], extra_user_ids: users.slice(0, 20), line_name: log.line_name,
+        ref_table: 'four_m_logs', ref_id: log.id, link: `/report?tab=4&from=${log.work_date || ''}&focus=${log.id}` });
+    }
+    return true;
+  };
+
   const handleApprove = async (log) => {
+    const er = fourMEngineRow(engine?.get(String(log.id)), myUid);
     /* 🚫 กันอนุมัติใบตัวเอง — เช็คซ้ำตอนกดจริง (ไม่พึ่งแค่การซ่อนปุ่ม) */
     const selfBlock = fourMSelfBlock(log, myUid);
     if (selfBlock) { toast.error(selfBlock.text); return; }
@@ -1671,6 +1693,17 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
        · แจ้งเตือนยิงออกทันทีที่สถานะเปลี่ยน ⇒ ถอนเงียบไม่ได้
        ⚠️ ขั้น QA (`pending_qa`) ไม่ต้องถามซ้ำ — มี modal ที่ต้องแนบรูป + กด submit อยู่แล้ว
           และ "ตีกลับ" ต้องพิมพ์เหตุผล = มีด่านโดยธรรมชาติ (ห้ามถามพร่ำเพรื่อ · UI §5.4) */
+    if (er.engine) {
+      if (!await confirmSign({
+        what: 'อนุมัติใบ 4M (หัวหน้างาน)', docLabel: 'ใบ 4M',
+        orderNo: [log.category, log.line_name, er.docNo].filter(Boolean).join(' · ') || log.id,
+        actor: fullName, as: 'หัวหน้างาน (SV) — ตามที่ e-Workflow มอบหมาย',
+        effect: log.requires_qa !== false ? 'ส่งต่อให้ QA ตรวจ + แจ้งเตือนในแอปทันที' : 'อนุมัติปิดเลย (ใบนี้ไม่ต้องผ่าน QA) + แจ้งเตือนในแอปทันที',
+      })) return;
+      if (await engineAct(log, 'approve')) toast.success(log.requires_qa !== false ? 'SV Approved → รอ QA' : 'Approved เรียบร้อย');
+      load();
+      return;
+    }
     if (!await confirmSign({
       what: 'อนุมัติใบ 4M (หัวหน้างาน)',
       docLabel: 'ใบ 4M',
@@ -1724,6 +1757,22 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
         qa_image_url = supabase.storage.from('four-m-images').getPublicUrl(path).data.publicUrl;
       }
 
+      if (fourMEngineRow(engine?.get(String(qaApproveModal.id)), myUid).engine) {
+        if (await engineAct(qaApproveModal, 'approve', null, qa_image_url)) {
+          if (qa_image_url && qaApproveModal.qa_image_url?.includes('/four-m-images/')) {
+            const oldPath = decodeURIComponent(qaApproveModal.qa_image_url.split('/four-m-images/')[1] || '').split('?')[0];
+            if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
+          }
+          toast.success('QA Approved เรียบร้อย');
+          setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null);
+        } else if (qa_image_url) {
+          /* RPC ล้ม = ใบไม่ได้ชี้รูปนี้ ⇒ ลบไฟล์ที่เพิ่งอัปทิ้ง (ไม่ทิ้งขยะใน storage) */
+          const p = decodeURIComponent(qa_image_url.split('/four-m-images/')[1] || '').split('?')[0];
+          if (p) supabase.storage.from('four-m-images').remove([p]).catch(() => {});
+        }
+        load();
+        return;
+      }
       const now = new Date().toISOString();
       const update = { status: 'approved', approved_by: user.id, approved_at: now, reject_reason: null, ...(qa_image_url ? { qa_image_url } : {}) };
       const { data: updated, error } = await supabase.from('four_m_logs').update(update)
@@ -1748,6 +1797,11 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     if (!rejectReason.trim()) { toast.error('กรุณาระบุเหตุผล'); return; }
     const { data: { user } } = await supabase.auth.getUser();
     const log = logs.find(l => l.id === rejectModal);
+    if (log && fourMEngineRow(engine?.get(String(log.id)), myUid).engine) {
+      if (await engineAct(log, 'reject', rejectReason.trim())) { toast.success('Rejected แล้ว'); setRejectModal(null); setRejectReason(''); }
+      load();
+      return;
+    }
     let q = supabase.from('four_m_logs').update({
       status: 'rejected', approved_by: user.id, approved_at: new Date().toISOString(), reject_reason: rejectReason.trim(),
     }).eq('id', rejectModal);
@@ -2143,9 +2197,12 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                 const svName  = l.sv_approved_by ? (profileMap[l.sv_approved_by] || '...') : null;
                 const qaName  = l.approved_by    ? (profileMap[l.approved_by]    || '...') : null;
                 const needsQA = l.requires_qa !== false;
-                const selfBlock = fourMSelfBlock(l, myUid);
-                const userCanAct = canApproveLog(l) && !selfBlock;
                 const isActionable = ['pending','pending_qa'].includes(l.status);
+                /* 🔗 e-Workflow: ใครกดได้ = งานที่ engine มอบให้ (ไม่ใช่คีย์/ขอบเขตแบบเดิม) · อ่านใบงานไม่ได้ = ห้ามโชว์ปุ่ม */
+                const er = isActionable && engine ? fourMEngineRow(engine.get(String(l.id)), myUid) : { engine: false };
+                const engUnknown = isActionable && engine === null;
+                const selfBlock = er.engine ? null : fourMSelfBlock(l, myUid);
+                const userCanAct = !engUnknown && (er.engine ? !!er.mine : (canApproveLog(l) && !selfBlock));
                 const isFocus = !!focus && l.id === focus;   // แถวที่ถูกเน้น (นิ่ง ไม่กระพริบ — ไม่ใช่ไฟ Andon)
                 return (
                   <tr key={l.id} ref={isFocus ? focusRowRef : null} style={isFocus ? { background: 'var(--amber-dim)' } : undefined}>
@@ -2206,6 +2263,10 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                         ) : (
                           <span style={{ fontSize: 11, color: 'var(--muted)' }} title={selfBlock?.text || undefined}>
                             {l.status === 'pending_qa' ? trI18n("รอ QA") : needsQA ? trI18n("รอ SV → QA") : trI18n("รอหัวหน้า")}
+                            {engUnknown && <><br /><span style={{ color: 'var(--amber)' }}>{trI18n("อ่านใบงาน e-Workflow ไม่ได้ — โหลดใหม่")}</span></>}
+                            {er.engine && <><br /><span style={{ color: er.blocked ? 'var(--red)' : 'var(--text2)' }}>
+                              {er.blocked ? `⛔ ${trI18n("หาผู้อนุมัติไม่ได้")} — ${er.blocked}` : `🔗 e-Workflow · ${trI18n("รอ")} ${er.waiting} ${trI18n("คน")}`}
+                            </span></>}
                             {selfBlock && canApproveLog(l) && <><br /><span style={{ color: 'var(--amber)' }}>{selfBlock.code === 'own_log' ? trI18n("ใบของคุณ — ให้คนอื่นอนุมัติ") : trI18n("คุณเซ็น SV แล้ว — QA ต้องเป็นคนอื่น")}</span></>}
                           </span>
                         )
@@ -2228,7 +2289,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                               const oldPath = decodeURIComponent(oldQaUrl.split('/four-m-images/')[1] || '').split('?')[0];
                               if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
                             }
-                            supabase.functions.invoke('send-notification', { body: { event: 'status_change', log: { ...l, status: 'pending', reject_reason: null } } }).catch(() => {});
+                            notifyFourMTelegram({ event: 'status_change', log: { ...l, status: 'pending', reject_reason: null } });   // ส่วนงานที่ใช้ e-Workflow = DB แจ้งผู้อนุมัติในแอปเอง
                             toast.success('Reset กลับเป็นรออนุมัติแล้ว');
                             load();
                           }}

@@ -57,6 +57,9 @@ export const RULE_LABEL = Object.fromEntries(ASSIGNEE_RULES.map(r => [r.rule, r.
    🔴 ตัวเลือกที่ผูกคีย์สิทธิ์ใช้คีย์เดียวกับปุ่มอนุมัติจริง · ส่วนงาน 'QA' ไม่มีในผัง = พรีวิวจะขึ้น "ไม่มีใครรับ" (ไม่เงียบ)
    `custom` = เลือกสิทธิ์ + ส่วนงานเอง (แบบเดิม) · กฎ perm_in_line (ใบรอบเอกสาร) ตกเป็น custom เสมอ */
 export const APPROVER_PRESETS = [
+  /* 🔗 ใบ 4M (30/11) — คนถือคีย์ในไลน์ของใบ + หัวหน้าระดับส่วนงาน (บัญชีไม่ผูกไลน์) = ใกล้ปุ่มเดิม (canWriteLine) · `wf_line_candidates` match 'scope' */
+  { id: 'sv_line', label: 'หัวหน้างานของไลน์ในใบ (+ หัวหน้าระดับส่วนงาน)', hint: 'เหมือนปุ่มอนุมัติ 4M เดิม — คนที่ผูกไลน์นั้น/ไลน์แม่ และหัวหน้าที่ดูแลทั้งส่วนงานของไลน์', recordOnly: true,
+    assignee: { rule: 'perm_in_line', perm: 'four_m:approve_sv', match: 'scope' } },
   { id: 'sv_own',  label: 'หัวหน้างานในส่วนงานของผู้เปิดใบ', hint: 'คนที่อนุมัติ 4M ขั้นหัวหน้างานได้ ในส่วนงานเดียวกับผู้เปิดใบ', assignee: { rule: 'perm_in_unit', perm: 'four_m:approve_sv', unit: 'instance' } },
   { id: 'qa',      label: 'QA', hint: 'คนในส่วนงาน QA ที่อนุมัติ 4M ขั้น QA ได้', assignee: { rule: 'perm_in_unit', perm: 'four_m:approve_qa', unit: 'QA' } },
   { id: 'head1',   label: 'หัวหน้าตามผังองค์กร', hint: 'หัวหน้า/รักษาการของหน่วยผู้เปิดใบ (ตั้งที่ /org-setup)', assignee: { rule: 'creator_head', levels: 1 } },
@@ -79,9 +82,16 @@ export function presetOf(a) {
   if (a.rule === 'person') return 'person';
   if (a.rule === 'creator') return 'creator';
   if (a.rule === 'creator_head') return (a.levels || 1) === 2 ? 'head2' : (a.levels || 1) === 1 ? 'head1' : 'custom';
-  const hit = APPROVER_PRESETS.find(p => p.assignee?.rule === a.rule && p.assignee.perm === a.perm && (p.assignee.unit || 'instance') === (a.unit || 'instance'));
+  const hit = APPROVER_PRESETS.find(p => p.assignee?.rule === a.rule && p.assignee.perm === a.perm && (p.assignee.unit || 'instance') === (a.unit || 'instance')
+    && (a.rule !== 'perm_in_line' || (p.assignee.match || 'line') === (a.match || 'line')));
   return hit ? hit.id : 'custom';
 }
+
+/* 🔗 ใบงานระบบที่ผูก "ตัวเอกสาร" ทีละใบ (record · 30/11) — ระบบเปิดใบงานเองเมื่อเอกสารเข้าคิว
+   ปรับได้เฉพาะ "ใครอนุมัติ" · โครงขั้นตายตัว (สถานะของเอกสารผูกกับลำดับขั้น) · ตรงกับด่านใน `wf_request_publish` */
+export const RECORD_DEF_KEYS = Object.freeze(['four_m']);
+export const RECORD_STEP_KEYS = Object.freeze({ four_m: ['sv', 'qa'] });
+export const isRecordFlow = (flow) => !!flow?.record;
 
 const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
 const isBlank = (v) => v == null || String(v).trim() === '';
@@ -111,6 +121,7 @@ export function validateDef(def = {}) { return validateDefDetailed(def).map(e =>
  *  where: 'info' | 'advanced' | 'field' | 'step' | 'roles' | 'binding' · i = ลำดับช่อง/ขั้น (0-based) */
 export function validateDefDetailed({ key, name, ownerSection, form, flow, startRoles } = {}) {
   const bound = !!flow?.binding;   // ใบรอบเอกสาร (25/11) — ระบบเปิดใบเอง ไม่มีฟอร์ม/role เปิดใบ
+  const record = isRecordFlow(flow);   // ใบผูกตัวเอกสาร (4M · 30/11) — ระบบเปิดเอง ไม่มีฟอร์ม/role เปิดใบ
   const out = [];
   let where = 'info'; let idx = null;
   const errs = { push: (...m) => m.forEach(msg => out.push({ where, i: idx, msg })) };
@@ -121,7 +132,7 @@ export function validateDefDetailed({ key, name, ownerSection, form, flow, start
   if (isBlank(ownerSection)) errs.push('ต้องระบุส่วนงานเจ้าของใบ');
   const fields = form?.fields || [];
   where = 'field';
-  if (!bound && !fields.filter(f => !FIELD_TYPE_MAP[f.type]?.display).length) errs.push('ฟอร์มยังไม่มีช่องกรอก');
+  if (!bound && !record && !fields.filter(f => !FIELD_TYPE_MAP[f.type]?.display).length) errs.push('ฟอร์มยังไม่มีช่องกรอก');
   const seen = new Set();
   fields.forEach((f, i) => {
     idx = i;
@@ -151,10 +162,14 @@ export function validateDefDetailed({ key, name, ownerSection, form, flow, start
     if (a.rule === 'perm_in_unit' && isBlank(a.unit)) errs.push(`${at}: ยังไม่ได้เลือกส่วนงาน`);
     if (a.rule === 'person' && isBlank(a.profile_id)) errs.push(`${at}: ยังไม่ได้เลือกคน`);
     if (a.rule === 'perm_in_line' && isBlank(a.perm)) errs.push(`${at}: ยังไม่ได้เลือกคีย์สิทธิ์`);
-    if (a.rule === 'perm_in_line' && !bound) errs.push(`${at}: กฎ "ตามไลน์" ใช้ได้เฉพาะใบที่ผูกเอกสาร`);
+    if (a.rule === 'perm_in_line' && !bound && !record) errs.push(`${at}: กฎ "ตามไลน์" ใช้ได้เฉพาะใบที่ผูกเอกสาร`);
   });
+  if (record) {
+    const want = RECORD_STEP_KEYS[flow.record] || [];
+    if (steps.length !== want.length || steps.some((st, i) => st.key !== want[i])) errs.push(`โครงขั้นของใบนี้ตายตัว (${want.join(' → ')}) — ปรับได้เฉพาะผู้อนุมัติ`);
+  }
   idx = null; where = 'roles';
-  if (!bound && !(startRoles || []).length) errs.push('ยังไม่ได้เลือกว่า role ไหนเปิดใบได้');
+  if (!bound && !record && !(startRoles || []).length) errs.push('ยังไม่ได้เลือกว่า role ไหนเปิดใบได้');
   where = 'binding';
   if (bound) errs.push(...validateBinding(flow.binding, steps));
   // 🧩 ใบตรวจแบบตาราง: ตารางตรวจ 1 ช่องพอดี · ไม่แยกกะ (ตรงกับด่านใน wf_request_publish · 20261126)
