@@ -21,6 +21,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-11-30 18:09 · ใบพิมพ์ MO ฟอร์ม MTN: ช่องลายเซ็นให้ที่เซ็นเท่ากันทุกช่อง + ลายเซ็นผู้แจ้ง (`reporter_sign`) + ซ่อม `printsweep` ที่หาปุ่มพิมพ์ไม่เจอ · แตะ: `src/pages/MtnRepair.jsx` (printMoReportMtn · ช่องเซ็นผู้แจ้ง) `src/lib/mtnMoSnapshotCore.js` `audit/printsweep.mjs` · ตาราง `mtn_orders` (DR · คอลัมน์ใหม่ `reporter_sign`) · `docs/modules/mtn-work-order.md`
+
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
