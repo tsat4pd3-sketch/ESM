@@ -46,8 +46,8 @@ export const DASH_SECTIONS = [
 export const SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'project',  label: 'โครงการ' },
-  { key: 'team',     label: 'ทีม' },
   { key: 'plan',     label: 'แผนงาน' },
+  { key: 'team',     label: 'ทีม' },
 ];
 
 export const labelOf = (list, v) => list.find(x => x.value === v)?.label ?? v ?? '';

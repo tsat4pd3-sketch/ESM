@@ -210,7 +210,7 @@ export default function ActivityCfo() {
       <PageHeader layout="std" icon="🌍" title="CFO" tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
       {/* 🔍 ช่องค้นหาซ่อน — ปุ่ม 🔍 บน Tool Bar พิมพ์ลงช่องนี้ (data-tool-search · แบบเดียวกับ 5S) */}
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
-      <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
+      <div data-activity-card="1" style={tab === 'dashboard' || planSec ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
         {tab === 'dashboard' && sec && !planSec && <DashboardCfo sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
 
         {tab === 'edit' && ed.body}

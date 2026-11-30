@@ -16,7 +16,7 @@ import { tr } from './i18n';
 import { fmtDate } from './dateFormat';
 import { checkWrite, checkWriteRows } from './dbWrite';
 import { askConfirm } from './askConfirm';
-import { FormModal, Table5s } from '../pages/activity5s/setting';
+import { FormModal } from '../pages/activity5s/setting';
 import { missingField, stamp } from '../pages/activity5s/sections';
 
 /* วันที่ +1 ปี (สตริงล้วน ไม่ผ่าน Date ท้องถิ่น) · 29 ก.พ. → 28 ก.พ. */
@@ -190,11 +190,11 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
       </div>
       {!canEdit && !ro && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้แผนงาน')}</div>}
       {got.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{got.err}</div>}
-      {view === 'gantt'
-        ? (loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-          : <PlanGantt rows={raw} year={year} today={getWorkDate()} query={q} empty={emptyText} />)
-        : <Table5s cfg={cfg} rows={shown} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)}
-            empty={loading ? tr('กำลังโหลด…') : emptyText} />}
+      {/* 30/11 (user "แผนงานหน้า Setting ต้องเหมือน Dashboard"): ทั้ง 2 ที่ = Gantt ตัวเดียวกัน · Setting เลือกแถว/ดับเบิลคลิกแก้ได้ · Dashboard ดูอย่างเดียว */}
+      {loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
+        : ro ? <PlanGantt rows={raw} year={year} today={getWorkDate()} query={q} empty={emptyText} />
+          : <PlanGantt rows={raw} year={year} today={getWorkDate()} query={q} empty={emptyText}
+              selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)} />}
       {form && !ro && (
         <FormModal cfg={cfg} mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: typeof next === 'function' ? next(f.value) : next }))}

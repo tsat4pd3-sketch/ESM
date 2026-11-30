@@ -191,7 +191,7 @@ export default function Activity5s() {
       {/* 🔍 ช่องค้นหาของหน้า = ซ่อน (28/11 คำสั่ง user "ค้นหาไม่ต้องมีในหน้า ใช้ปุ่ม 🔍 บน Tool Bar") · ปุ่ม 🔍 พิมพ์ลงช่องนี้ (data-tool-search) */}
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       {/* Dashboard = การ์ดย่อยวางบนพื้นหน้าเลย (28/11 คำสั่ง user "ตัดพื้นหลังการ์ด") · Setting/Edit Data = การ์ดเดิม */}
-      <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
+      <div data-activity-card="1" style={tab === 'dashboard' || taskSec ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
         {tab === 'dashboard' && sec && !ganttSec && (
           <Dashboard5s sec={sec} year={year} yearPick={yearPick} areas={areas} tick={tick} q={q} onLoaded={doneRefresh} />
         )}

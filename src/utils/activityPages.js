@@ -41,8 +41,8 @@ export const ACTIVITY_DASH_SECTIONS = [
 ];
 export const ACTIVITY_SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
-  { key: 'team',     label: 'ทีม' },        // 29/11 เพิ่ม/แก้/ลบทีม (ของกลาง useTeamSetting)
   { key: 'plan',     label: 'แผนงาน' },     // 28/11 เพิ่ม/แก้/ลบแผนงาน (ของกลาง usePlanSetting)
+  { key: 'team',     label: 'ทีม' },        // 29/11 เพิ่ม/แก้/ลบทีม (ของกลาง useTeamSetting)
 ];
 
 /* Edit Data — ตัวอย่างวางโครง (user เลือก 25/11) · เปลี่ยนเป็นรายการจริงตอนทำฐานข้อมูล */

@@ -58,10 +58,10 @@ export const DASH_SECTIONS = [
 ];
 export const SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
-  { key: 'team',     label: 'ทีม' },
-  { key: 'plan',     label: 'แผนงาน' },
   { key: 'activity', label: 'กิจกรรม' },
   { key: 'config',   label: 'ค่าตั้งต้น' },
+  { key: 'plan',     label: 'แผนงาน' },
+  { key: 'team',     label: 'ทีม' },     // 30/11 ลำดับท้าย แผนงาน → ทีม ตรงกับ Dashboard (user "เรียงชื่อเมนูหน้าให้ตรงกัน")
 ];
 
 export const labelOf = (list, v) => list.find(x => x.value === v)?.label ?? v ?? '';

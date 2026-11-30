@@ -8,7 +8,8 @@
    · pdfjs โหลดเฉพาะตอนเปิดกลยุทธ์ (import แบบ lazy) — หน้าอื่น/จอ TV ไม่โหลด */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../utils/i18n';
-import { pagesOf, useStrategy } from '../utils/strategyPdf';
+import { defaultStrategyYear, pagesOf, useStrategies } from '../utils/strategyPdf';
+import { yearDisplay } from '../utils/dateFormat';
 import useFitHeight from '../utils/useFitHeight';
 
 const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 20, lineHeight: 1, display: 'grid', placeItems: 'center' };
@@ -93,11 +94,34 @@ const panel = { background: 'var(--card)', border: '1px solid var(--border)', bo
 const note = { ...panel, color: 'var(--muted)', fontSize: 13 };
 
 /** Dashboard → กลยุทธ์ */
-export function StrategyBook({ code, title }) {
-  const s = useStrategy(code);
-  if (s.loading) return <div style={note}>{tr('กำลังโหลด…')}</div>;
-  if (s.err) return <div style={{ ...note, color: 'var(--red)' }}>{s.err}</div>;
-  if (!s.row) return <div style={note}>{tr('ยังไม่มีเอกสารกลยุทธ์ — ผู้ดูแลกิจกรรมอัปโหลด PDF (16:9 ไม่เกิน 5 หน้า) ที่ Setting → กลยุทธ์')}</div>;
-  return <Book url={s.row.url} title={title} />;   // ไม่มีกรอบการ์ด — หน้ากระดาษวางบนพื้นหน้าเลย (แบบเว็บกิจกรรมเดิม)
+/** ปีของกลยุทธ์ (30/11 ประวัติรายปี) — ใช้ร่วม Dashboard + Setting */
+export function YearSelect({ rows, year, onChange }) {
+  return (
+    <select value={year ?? ''} onChange={e => onChange(Number(e.target.value))} aria-label={tr('ปีของกลยุทธ์')}
+      style={{ width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 }}>
+      {rows.map(r => <option key={r.year} value={r.year}>{tr('กลยุทธ์ปี')} {yearDisplay(r.year)}</option>)}
+    </select>
+  );
 }
 
+/** Dashboard → กลยุทธ์: เลือกปีดูย้อนหลังได้ (ค่าเริ่ม = ปีนี้ / ปีล่าสุด) */
+export function StrategyBook({ code, title }) {
+  const s = useStrategies(code);
+  const [pick, setPick] = useState(null);
+  if (s.loading) return <div style={note}>{tr('กำลังโหลด…')}</div>;
+  if (s.err) return <div style={{ ...note, color: 'var(--red)' }}>{s.err}</div>;
+  if (!s.rows.length) return <div style={note}>{tr('ยังไม่มีเอกสารกลยุทธ์ — ผู้ดูแลกิจกรรมอัปโหลด PDF (16:9 ไม่เกิน 5 หน้า) ที่ Setting → กลยุทธ์')}</div>;
+  const year = s.rows.some(r => r.year === pick) ? pick : defaultStrategyYear(s.rows);
+  const row = s.rows.find(r => r.year === year);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {s.rows.length > 1 && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <YearSelect rows={s.rows} year={year} onChange={setPick} />
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{s.rows.length} {tr('ปีในประวัติ')}</span>
+        </div>
+      )}
+      <Book key={row.url} url={row.url} title={`${title} ${yearDisplay(row.year)}`} />
+    </div>
+  );
+}

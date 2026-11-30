@@ -88,9 +88,7 @@ export default function Activity() {
           : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{team.body}</div>
       ) : planSec ? (
         /* แผนงาน (29/11): Setting = ตาราง · Dashboard = Gantt — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้ทั้ง 2 ที่ */
-        tab === 'setting'
-          ? <div data-activity-card="1" style={card}>{plan.body}</div>
-          : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{plan.body}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{plan.body}</div>   /* 30/11 Setting = หน้าตาเดียวกับ Dashboard (Gantt ไม่มีการ์ด) */
       ) : tab === 'dashboard' && sec.key === 'strategy' ? (
         <StrategyBook key={bookTick} code={code} title={title} />
       ) : strategySetting ? (

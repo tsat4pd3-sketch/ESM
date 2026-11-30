@@ -49,18 +49,35 @@ export function pagesOf(url) {
   return pageCache.get(url);
 }
 
-/** แถวกลยุทธ์ของกิจกรรม — { row, err, loading, reload } */
-export function useStrategy(code) {
-  const [got, setGot] = useState({ key: null, row: null, err: '' });
+/** กลยุทธ์ของกิจกรรม **ทุกปี** (30/11 · ประวัติรายปี · user "แต่ละปีกลยุทธ์เป็นยังไง") — { rows (ปีใหม่ → เก่า), err, loading, reload } */
+export function useStrategies(code) {
+  const [got, setGot] = useState({ key: null, rows: [], err: '' });
   const [tick, setTick] = useState(0);
   const key = `${code}|${tick}`;
   useEffect(() => {
     let alive = true;
-    supabase.from('act_strategy').select('activity, url, file_path, file_name, pages, updated_at, updated_by_name').eq('activity', code).maybeSingle()
-      .then(({ data, error }) => { if (alive) setGot({ key, row: error ? null : data, err: error ? error.message : '' }); });
+    supabase.from('act_strategy').select('activity, year, url, file_path, file_name, pages, updated_at, updated_by_name').eq('activity', code).order('year', { ascending: false })
+      .then(({ data, error }) => { if (alive) setGot({ key, rows: error ? [] : (data || []), err: error ? error.message : '' }); });
     return () => { alive = false; };
   }, [code, key]);
   const reload = useCallback(() => setTick(t => t + 1), []);
-  return { row: got.key === key ? got.row : null, err: got.key === key ? got.err : '', loading: got.key !== key, reload };
+  return { rows: got.key === key ? got.rows : [], err: got.key === key ? got.err : '', loading: got.key !== key, reload };
 }
 
+/** ปีที่ควรเปิดก่อน: ปีนี้ถ้ามี · ไม่มี = ปีล่าสุดที่ไม่เกินปีนี้ · ไม่มีอีก = ปีแรกในรายการ */
+export function defaultStrategyYear(rows, thisYear = new Date().getFullYear()) {
+  if (!rows.length) return null;
+  return (rows.find(r => r.year === thisYear) || rows.find(r => r.year < thisYear) || rows[0]).year;
+}
+
+/** ดาวน์โหลด PDF ด้วยชื่อไฟล์เดิม (ข้ามโดเมน storage ⇒ ต้องดึงเป็น blob ก่อน — <a download> ข้ามโดเมนไม่ทำงาน) */
+export async function downloadStrategy(row) {
+  const res = await fetch(row.url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = row.file_name || `strategy-${row.activity}-${row.year}.pdf`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
