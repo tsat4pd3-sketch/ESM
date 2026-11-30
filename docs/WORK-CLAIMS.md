@@ -21,11 +21,11 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-11-30 09:20 · `/oee-analytics` แท็บภาพรวมวันนี้ — ลิ้งช่องเลือกไลน์บนการ์ด "ผังไลน์" เข้ากับตัวกรองขอบเขตของหน้า (เลือกที่เดียว) · แตะ: `src/pages/OEEAnalytics.jsx` `docs/modules/oee.md` · ไม่มี migration
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-11-30 · หลัก · `/oee-analytics` แท็บภาพรวมวันนี้: **ช่องเลือกไลน์บนการ์ด "ผังไลน์" = ตัวกรองขอบเขตของหน้า ที่เดียว** (ตัด state `tdMapPick` ชุดที่ 2 ออก) — เลือกที่หัวเพจ / ที่การ์ด / กดกรอบบนผังรวมโรงงาน = เขียนลง state ชุดเดียวกันผ่าน `applyScopeLine()` · ปุ่ม `← ผังรวมโรงงาน` คืนขอบเขตเดิมก่อนเจาะ · ผังรวมเน้นเฉพาะไลน์ในขอบเขต (`focusNames`) · ไลน์ที่กรองอยู่แต่วันนั้นไม่มีกะ ยังอยู่ในช่อง + ขึ้น NoticeBar · ไฟล์หลัก `src/pages/OEEAnalytics.jsx` `docs/modules/oee.md` · ไม่มี migration
 - 2026-11-30 · หลัก · หน้าออกแบบใบงาน e-Workflow ใช้ง่ายขึ้น: รหัสใบ/ช่องระบบตั้งเอง (ซ่อนในตั้งค่าขั้นสูง) · พรีวิว "ส่งถึงใครกี่คน" ทุกขั้น · ผู้อนุมัติแบบภาษาคน · คำอธิบายอนุมัติ/รับทราบ · จัดลำดับ 4 ขั้น + ข้อผิดใต้ช่อง · ช่อง Cost Center / เครื่องจักรหลายเครื่อง · ไฟล์หลัก `src/pages/WorkflowDesigner.jsx` `src/utils/wfSchema.js` `src/components/WfFormFields.jsx` `docs/modules/e-workflow.md` · migration `20261130_e_workflow_designer_ux_main.sql` (wf_check_data · wf_preview_step · ลงแล้วผ่าน MCP)
 - 2026-11-30 · smf01 · Setting → แผนงาน = Gantt ตัวเดียวกับ Dashboard (เลือก/ดับเบิลคลิกแก้ · ไม่มีการ์ด) ทุกกิจกรรม · ลำดับเมนู Setting ตรง Dashboard (กลยุทธ์ … แผนงาน → ทีม · ด่าน `activitySectionOrder.test.mjs`) · กลยุทธ์ **ประวัติรายปี**: `act_strategy` คีย์ (activity, year) · Setting = ตารางทุกปี + เพิ่ม/แก้/ลบ/ดาวน์โหลด/อัปโหลด · Dashboard เลือกปี · migration `20261130b_act_strategy_year.sql` (ลงแล้ว) · ⏸ ปฏิทินปี 2570 (`20261130_company_calendar_2570.sql` ยังไม่ commit/ไม่ลง — user ให้ข้ามไปก่อน · หน้าต่างอนุญาตปฏิเสธคำสั่งที่มี delete 2 รอบ)
 - 2026-11-30 · smf01 · เส้นหัว/ท้ายตารางโซน Core = `--core-head-line` (เขียวเข้มโทนพื้นหัว · ทุกด้าน 1px) แทนเส้นเทาที่จมบนพื้นเขียว · หัว Gantt ใช้เส้นเดียวกัน · `src/index.css` `src/components/PlanGantt.jsx`
