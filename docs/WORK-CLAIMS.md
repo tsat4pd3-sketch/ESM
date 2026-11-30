@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-11-30 11:38 · แก้ใบ BBS ต.ค. 4 ใบค้าง (ชื่อไลน์เก่าหลังเปลี่ยนชื่อ) + เปลี่ยนชื่อไลน์ให้ไล่แก้ตาราง BBS/ใบงานด้วย · แตะ: ข้อมูล `wf_grid_sheets` `wf_grid_cells` `wf_instances` (4 ใบ + ใบ ต.ค. ของ Assembly Line D) · function ใหม่ `wf_rename_line_refs` (Main) · `src/pages/LineSetup.jsx` (handleRenameLine เพิ่ม 1 จุด) · `docs/modules/org-hierarchy.md` `docs/modules/e-workflow.md`
 - หลัก · เริ่ม 2026-11-30 11:10 · ตัวกรองขอบเขต (ไลน์/ส่วนงาน) ให้ลิ้งกันข้ามแท็บในหน้าเดียวกัน (ของกลางใหม่ `usePageScope`) · แตะ: `src/utils/usePageScope.js` (ใหม่) `src/pages/OEEAnalytics.jsx` `src/components/OeeInsightPanel.jsx` `src/pages/Report.jsx` `src/pages/LineStock.jsx` `src/components/LineRequestHistory.jsx` `src/pages/QualityControl.jsx` `docs/UI-CONVENTIONS.md` · ไม่มี migration
 ## ต้องคุยกัน
 
