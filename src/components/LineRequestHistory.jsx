@@ -47,6 +47,7 @@ const TONE = {
 const OUT_FILTERS = [
   { value: '',        label: 'ทุกสถานะ' },
   { value: 'pending', label: 'ค้าง' },
+  { value: 'sent_short', label: 'ส่งไม่ครบ' },
   { value: 'short',   label: 'รับไม่ครบ' },
   { value: 'full',    label: 'รับครบ' },
   { value: 'cancelled', label: 'ยกเลิก' },
@@ -127,6 +128,8 @@ export default function LineRequestHistory() {
   const tiles = [
     { label: 'ขอไป', value: sum.active, unit: 'ใบ', sub: sum.byOutcome.cancelled ? `${tr('ไม่นับยกเลิก')} ${sum.byOutcome.cancelled} ${tr('ใบ')}` : null },
     { label: 'รับครบ', value: sum.byOutcome.full, unit: 'ใบ', tone: sum.byOutcome.full ? 'ok' : null },
+    { label: 'ส่งไม่ครบ', value: sum.byOutcome.sent_short, unit: 'ใบ', tone: sum.byOutcome.sent_short ? 'bad' : null,
+      sub: `${tr('สโตร์ส่งน้อยกว่าที่ขอ · ไลน์รับครบตามที่ส่ง')}` },
     { label: 'รับไม่ครบ', value: sum.byOutcome.short, unit: 'ใบ', tone: sum.byOutcome.short ? 'bad' : null,
       sub: sum.byOutcome.recv_noqty ? `+ ${sum.byOutcome.recv_noqty} ${tr('ใบรับแล้วแต่ไม่มียอดรับ (ตัดสินไม่ได้)')}` : null },
     { label: 'ค้าง', value: sum.pending, unit: 'ใบ', tone: sum.pending ? 'warn' : null,
