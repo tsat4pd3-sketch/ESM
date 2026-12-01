@@ -1346,7 +1346,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       if (skippedOpen.length) toast.error(`${tr("ยังมีใบผลิตเปิดค้าง — ไม่ได้แก้เวลาของ")} ${skippedOpen.join(', ')} (${tr("ปิด/ยกยอดใบที่ค้างก่อน")})`);
       // คำนวณ OEE ใหม่ด้วยเวลาที่แก้
       // NG เข้าสูตร Q ต้องไม่รวมงานทดลอง (เหมือน handleCloseSession)
-      const { A, P, Q, oee, shiftMin, totalProduced, ctUsed, breakSnapshot } = computeOEE(sumDefectQty(defectLogs, 'line'), closeEndTime, closeStartTime);
+      const { A, P, Q, oee, shiftMin, totalProduced, ctUsed, breakSnapshot, closeInputSnapshot } = computeOEE(sumDefectQty(defectLogs, 'line'), closeEndTime, closeStartTime);
       const startChanged = closeStartTime && closeStartTime !== selSession.start_time;
       const endChanged   = closeEndTime   && closeEndTime   !== selSession.end_time;
       // กะไม่มีผลผลิต → A/Q ไม่มีความหมาย (กันเลข 100/0 รั่วเข้าค่าเฉลี่ย %A/%Q — ดูหมายเหตุใน handleCloseSession)
@@ -1370,6 +1370,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         /* 📸 นโยบายพักที่ใช้คิดรอบนี้ — ไม่ตรึงไว้ = ปีหน้ากดปุ่มนี้ได้เลขไม่เท่าเดิม (oee.js §snapshot)
            กะที่มี snapshot แล้ว `computeSessionOee` คืนตัวเดิมกลับมา ⇒ บรรทัดนี้เขียนค่าเท่าเดิม */
         ...(breakSnapshot ? { break_snapshot: breakSnapshot } : {}),
+        /* 📸 input ที่คนกรอก + ทะเบียนเลน/flow ที่ใช้คิดรอบนี้ (oee.js §snapshot · 01/12)
+           ไม่ตรึงไว้ = คิด %A ย้อนหลังไม่ตรงของเดิม (เคสจริง 01/12: 6 ใบคิดใหม่แล้ว A ไม่ตรงสักใบ) */
+        ...(closeInputSnapshot ? { close_input_snapshot: closeInputSnapshot } : {}),
         oee_a: (noProduction || A == null) ? null : parseFloat((A * 100).toFixed(2)),
         oee_p: P != null ? parseFloat((P * 100).toFixed(2)) : null,
         oee_q: (noProduction || Q == null) ? null : parseFloat((Q * 100).toFixed(2)),
@@ -3182,7 +3185,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
        ไม่เคยมีผลกับค่าที่ stamp เลย ขณะที่จอสด (FactoryMap/Dashboard) กรองถูก = Q คนละตัวระหว่าง 2 จอ
        ส่วน qty_ng/qty_suspect ที่เขียนลง production_sessions ยังเป็น "ผลรวมดิบ" ตามเดิม
        (เป็นยอดรายงานของเสียทั้งหมด ไม่ใช่ตัวคิด Q — ห้ามกรอง ตามกฎ oee.js §7) */
-    const { A, P, Q, oee, shiftMin, ctUsed, breakSnapshot } = computeOEE(sumDefectQty(defectLogs, 'line'), closeEndTime, closeStartTime, updatedDtLogs);
+    const { A, P, Q, oee, shiftMin, ctUsed, breakSnapshot, closeInputSnapshot } = computeOEE(sumDefectQty(defectLogs, 'line'), closeEndTime, closeStartTime, updatedDtLogs);
     // กะที่ไม่มีผลผลิตเลย (เปิดผิด/นับสต๊อก) — A/Q ไม่มีความหมายกับ OEE (P/OEE เป็น null อยู่แล้ว)
     // ต้อง stamp oee_a/oee_q เป็น null ด้วย ไม่งั้นเลข 100/0 รั่วเข้าค่าเฉลี่ย %A/%Q ในกราฟเทรนด์
     // (สอดคล้อง cleanup migration 20260715_oee_null_noproduction_cleanup.sql — กันไม่ให้ค้างตั้งแต่ปิดกะ)
@@ -3198,6 +3201,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     /* 📸 นโยบายพัก + กฎพักรายไลน์ + process_type ที่ใช้คิด %A/%P รอบนี้ (oee.js §snapshot · 11/11)
        ⇒ ออดิทกดคำนวณใหม่ปีหน้าได้เลขเดิม · `null` = ทะเบียนพักยังไม่โหลด (ปิดกะถูกบล็อกอยู่แล้ว) */
     const brkSnap = breakSnapshot || null;
+    /* 📸 input ตอนปิดกะ (เลน/flow ของไลน์ + ช่วงเวลา MAT ที่แก้มือ + คำตัดสินใบยกยอด · oee.js §snapshot · 01/12)
+       🔴 ต้องเขียนทุกครั้งที่ปิด/ขอปิด — ใบที่ถูกตีกลับแล้วปิดใหม่ ต้องทับด้วยคำตัดสิน "รอบใหม่" */
+    const inSnap = closeInputSnapshot || null;
     // Leader → request close (pending_close), SV+ → close directly
     const isLeaderRequest = closeIsRequest;   // ดู closeIsRequest — ตัดสินด้วยสิทธิ์ ไม่ใช่ role
     const payload = isLeaderRequest ? {
@@ -3216,6 +3222,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       shift_min:               shiftMin,
       ct_snapshot:             ctSnap,
       break_snapshot:          brkSnap,
+      close_input_snapshot:    inSnap,
       oee_a:                   oeeA,
       oee_p:                   oeeP,
       oee_q:                   oeeQ,
@@ -3236,6 +3243,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       shift_min:       shiftMin,
       ct_snapshot:     ctSnap,
       break_snapshot:  brkSnap,
+      close_input_snapshot: inSnap,
       oee_a:           oeeA,
       oee_p:           oeeP,
       oee_q:           oeeQ,

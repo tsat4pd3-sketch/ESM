@@ -382,6 +382,54 @@ export function readBreakSnapshot(session) {
   };
 }
 
+/* ── 📸 snapshot ที่ 3: "input ตอนปิดกะ" (`close_input_snapshot` · 2026-12-01 · คำสั่ง user) ──────
+   ที่มา: 01/12 ต้องแก้ %P ของ 7 กะที่ปิดก่อน deploy (ชิ้นซ่อม/ชิ้นสงสัยไม่เข้าตัวเศษ %P) แล้วพบว่า
+     **คิด %A ย้อนหลังให้ตรงของเดิมไม่ได้เลย** — `A สูตร ≠ A ที่ประทับ` ทั้ง 6 ใบ เพราะ input ที่หัวหน้า
+     กรอกบนฟอร์มปิดกะไม่ได้ถูกเก็บ ⇒ แก้ได้แค่ "ตัวเศษ" โดยคูณสัดส่วนกับค่าที่ประทับไว้
+
+   🔴 แยก 2 ชนิดให้ขาด (ห้ามปน):
+     (ก) **ทะเบียนที่เปลี่ยนทีหลังได้** — เลนของไลน์ (`machineCount`) · `flow_mode` · เครื่องที่ครอบหลายเลน
+         ⇒ **snapshot ชนะเสมอ** เหมือน `ct_snapshot`/`break_snapshot` (เพิ่มเครื่องปีหน้า เลขกะเก่าต้องไม่ขยับ)
+     (ข) **สิ่งที่คนกรอกตอนปิด** — ช่วงเวลา MAT ที่แก้มือ · คำตัดสิน/เวลาหยุดของใบที่ยกยอด · ยอดของใบที่ยกยอด
+         ⇒ **ผู้เรียกที่ส่งค่ามาชนะ** (จอปิดกะส่งของรอบนี้เสมอ) · ไม่ส่ง = อ่านจาก snapshot
+         เพราะกะที่ถูกตีกลับแล้วปิดใหม่ ต้องใช้คำตัดสิน "รอบใหม่" ไม่ใช่รอบที่ถูกตีกลับไปแล้ว
+   🔴 กฎร่วมกับ snapshot ตัวอื่น: **ไม่มี = ถอยไปทะเบียนสด/ค่าที่ส่งมาเหมือนเดิมเป๊ะ** ห้ามบล็อก ห้าม backfill กะเก่า */
+export const CLOSE_INPUT_SNAPSHOT_V = 1;
+
+/** สร้าง snapshot ของ input ตอนปิดกะ → เก็บลง `production_sessions.close_input_snapshot`
+ *  @returns object | `null` (= ยังไม่รู้อะไรเลย อย่าเขียนทับของเดิม) */
+export function makeCloseInputSnapshot({
+  machineCount = 0, affectsLanes = null, lineFlow = null,
+  matTimeOverride = null, carryQtyActual = null, carryOverDecisions = null, carryStopTime = null,
+} = {}) {
+  const n = Number(machineCount) || 0;
+  const flow = lineFlow && typeof lineFlow === 'object'
+    ? { flow_mode: lineFlow.flow_mode ?? null, parallel_stations: lineFlow.parallel_stations ?? null }
+    : null;
+  const keep = (o) => (o && typeof o === 'object' && Object.keys(o).length ? o : undefined);
+  /* ไม่รู้แม้แต่จำนวนเลน + ไม่มี input จากฟอร์มเลย = ไม่มีอะไรให้ตรึง (อย่าเขียนออบเจกต์ว่างให้รก) */
+  if (!n && !flow && !keep(affectsLanes) && !keep(matTimeOverride)
+      && !keep(carryQtyActual) && !keep(carryOverDecisions) && !keep(carryStopTime)) return null;
+  return {
+    v: CLOSE_INPUT_SNAPSHOT_V,
+    machine_count: n,
+    line_flow: flow,
+    affects_lanes: keep(affectsLanes) ?? null,
+    mat_time_override: keep(matTimeOverride) ?? null,
+    carry_qty_actual: keep(carryQtyActual) ?? null,
+    carry_over_decisions: keep(carryOverDecisions) ?? null,
+    carry_stop_time: keep(carryStopTime) ?? null,
+  };
+}
+
+/** อ่าน snapshot กลับมาเป็น input ของ `computeSessionOee` — เวอร์ชันที่ไม่รู้จัก = `null` (ถอยไปของสด) */
+export function readCloseInputs(session) {
+  const s = session?.close_input_snapshot;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  if (Number(s.v) !== CLOSE_INPUT_SNAPSHOT_V) return null;
+  return s;
+}
+
 /** CT ที่ถูกใช้คิด %P ตอนปิดกะ (`production_sessions.ct_snapshot` = `{ MAT: วินาที }`)
  *  🔴 เก็บเฉพาะตัวที่ **รู้ค่า (> 0)** — MAT ที่ตอนนั้นไม่รู้ CT ไม่ตรึงไว้ ให้ถอยไปทะเบียนสด
  *     (เติม CT ทีหลังแล้วคำนวณใหม่ได้เลขที่ "ดีกว่า" = ตั้งใจ · ตัวที่ขาดดูได้จาก snapshot เอง) */
@@ -1804,12 +1852,27 @@ export function computeSessionOee({
   affectsLanes = null,
   startTime = null,
   endTime = null,
-  carryQtyActual = {},
-  carryOverDecisions = {},
-  carryStopTime = {},
-  matTimeOverride = {},
+  /* 🔴 ค่าพวกนี้ default เป็น `undefined` โดยตั้งใจ (ไม่ใช่ `{}`) — "ผู้เรียกส่งมาไหม" คือตัวตัดสิน
+     ว่าจะใช้ของที่ส่งมา หรือของที่ตรึงไว้ใน `close_input_snapshot` (§snapshot ชนิด (ข)) */
+  carryQtyActual,
+  carryOverDecisions,
+  carryStopTime,
+  matTimeOverride,
 }) {
   const dtl = downtimes;
+  /* 📸 input ตอนปิดกะที่ตรึงไว้ (§snapshot ชนิด (ก)+(ข)) — ไม่มี = ใช้ของสด/ของที่ส่งมาเหมือนเดิมเป๊ะ */
+  const inSnap = readCloseInputs(session);
+  /* (ก) ทะเบียนที่เปลี่ยนทีหลังได้ ⇒ **snapshot ชนะเสมอ** (เพิ่มเครื่องปีหน้า เลขกะเก่าต้องไม่ขยับ) */
+  if (inSnap) {
+    if (Number(inSnap.machine_count) > 0) machineCount = Number(inSnap.machine_count);
+    if (inSnap.line_flow) lineFlow = inSnap.line_flow;
+    if (inSnap.affects_lanes) affectsLanes = inSnap.affects_lanes;
+  }
+  /* (ข) ของที่คนกรอกตอนปิด ⇒ **ผู้เรียกที่ส่งมาชนะ** (ปิดใหม่หลังถูกตีกลับต้องใช้คำตัดสินรอบใหม่) */
+  carryQtyActual     = carryQtyActual     !== undefined ? carryQtyActual     : (inSnap?.carry_qty_actual || {});
+  carryOverDecisions = carryOverDecisions !== undefined ? carryOverDecisions : (inSnap?.carry_over_decisions || {});
+  carryStopTime      = carryStopTime      !== undefined ? carryStopTime      : (inSnap?.carry_stop_time || {});
+  matTimeOverride    = matTimeOverride    !== undefined ? matTimeOverride    : (inSnap?.mat_time_override || {});
   const workDate = session?.work_date;
   // ยอดผลิตของกะ = สูตรกลาง §6.0.1 (ห้ามวน reduce เอง — เคยเป็นสำเนาที่ 2 ของกฎเดียวกัน)
   const totalProduced = sessionProducedQty(orders, carryQtyActual);
@@ -2113,11 +2176,17 @@ export function computeSessionOee({
   const breakSnapshot = brkSnap
     ? session.break_snapshot
     : makeBreakSnapshot({ breakPolicies, session, processType, lineRules });
+  /* 📸 "คิดรอบนี้ด้วย input อะไร" — จอปิดกะ stamp กลับลงใบได้ตรงๆ (§snapshot)
+     🔴 ชนิด (ข) เก็บ **ของรอบนี้** เสมอ (ไม่ใช่ของเดิมในใบ) — ปิดใหม่หลังถูกตีกลับต้องทับด้วยคำตัดสินใหม่ */
+  const closeInputSnapshot = makeCloseInputSnapshot({
+    machineCount, affectsLanes, lineFlow,
+    matTimeOverride, carryQtyActual, carryOverDecisions, carryStopTime,
+  });
   return {
     A, P, Q, oee, shiftMin, netAvail, runMin, policyBreakMin, plannedDT, breakSnapshot,
     totalProduced, ngQty, knownQty, unknownQty, ctUsed, ngInP, ngNoMatP, stdMin,
     loggedPlannedDT, loggedUnplannedDT, dtBreakOverlapMin, plannedOverMin,
-    byProduct, byProductOverlap: byProduct.some(g => g.overlap),
+    byProduct, byProductOverlap: byProduct.some(g => g.overlap), closeInputSnapshot,
     pOver: pRawRatio != null && pRawRatio > 1.001,
     pRawPct: pRawRatio == null ? null : Math.round(pRawRatio * 1000) / 10,
     dtOverstateMin, loggedDtMin: Math.round(loggedPlannedDT + loggedUnplannedDT),
