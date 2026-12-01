@@ -66,6 +66,14 @@ export function qtyDiffOf(r) {
   return Math.round((got - want) * 1000) / 1000;
 }
 
+/** ส่วนต่าง รับ − ส่ง (สโตร์หยิบ `picked_qty`) · เฉพาะใบที่รับแล้วและมียอดทั้งคู่ · อย่างอื่น = null (01/12 · คำสั่ง user) */
+export function sentDiffOf(r) {
+  if (String(r?.status ?? '').trim() !== 'received') return null;
+  const got = num(r?.received_qty), sent = num(r?.picked_qty);
+  if (got == null || sent == null) return null;
+  return Math.round((got - sent) * 1000) / 1000;
+}
+
 /**
  * สรุปตัวเลขบนการ์ด
  * @returns {{ total, active, byOutcome, pending, avgLeadMin, leadN }}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reqOutcome, leadMinOf, qtyDiffOf, summarizeRequests, workRangeToTs } from '../requestHistory.js';
+import { reqOutcome, leadMinOf, qtyDiffOf, sentDiffOf, summarizeRequests, workRangeToTs } from '../requestHistory.js';
 
 test('reqOutcome — รับครบ/ไม่ครบ/ไม่มียอด/รอรับ/ยังไม่ส่ง/ยกเลิก/ไม่รู้จัก', () => {
   assert.equal(reqOutcome({ status: 'received', request_qty: 10, received_qty: 12 }), 'full');   // ส่งเกินตามกล่อง = ครบ
@@ -25,6 +25,10 @@ test('leadMinOf / qtyDiffOf — ไม่รู้ = null ห้ามคืน 
   assert.equal(leadMinOf({ requested_at: 'x', received_at: '2026-11-27T01:45:00Z' }), null);
   assert.equal(qtyDiffOf({ status: 'received', request_qty: 10, received_qty: 7 }), -3);
   assert.equal(qtyDiffOf({ status: 'delivered', request_qty: 10, received_qty: 7 }), null);
+  assert.equal(sentDiffOf({ status: 'received', request_qty: 2400, picked_qty: 1200, received_qty: 1200 }), 0);
+  assert.equal(sentDiffOf({ status: 'received', picked_qty: 1200, received_qty: 1000 }), -200);
+  assert.equal(sentDiffOf({ status: 'received', picked_qty: null, received_qty: 1000 }), null);   // ไม่รู้ยอดส่ง = null
+  assert.equal(sentDiffOf({ status: 'delivered', picked_qty: 10, received_qty: 7 }), null);
 });
 
 test('summarizeRequests — ค้าง = ยังไม่ส่ง + รอรับ · เฉลี่ยเวลาเฉพาะใบที่รู้เวลา', () => {

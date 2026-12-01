@@ -28,7 +28,7 @@ import { useProductionLinesState } from '../utils/useProductionLines';
 import { reqSourceMeta } from '../utils/replenishGate';
 import { qtyUnit } from '../utils/coilUom';
 import { waitText } from '../utils/storeTvDemand';
-import { OUTCOME_META, reqOutcome, leadMinOf, qtyDiffOf, summarizeRequests, workRangeToTs } from '../utils/requestHistory';
+import { OUTCOME_META, reqOutcome, leadMinOf, qtyDiffOf, sentDiffOf, summarizeRequests, workRangeToTs } from '../utils/requestHistory';
 import { tr, dateLocale } from '../utils/i18n';
 
 const REQ_COLS = 'id, line_name, mat_no, part_name, request_qty, uom, picked_qty, received_qty, status, source, '
@@ -116,9 +116,9 @@ export default function LineRequestHistory() {
   }), [searched, outFilter]);
 
   const exportCsv = () => {
-    const head = ['ขอเมื่อ', 'ไลน์', 'MAT', 'ชื่อพาร์ท', 'ที่มา', 'ผู้ขอ', 'ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'หน่วย', 'ส่วนต่าง', 'ผล', 'หยิบเมื่อ', 'ส่งถึงเมื่อ', 'รับเมื่อ', 'ผู้รับ', 'ขอ→รับ (นาที)', 'หมายเหตุรับ/เหตุยกเลิก'];
+    const head = ['ขอเมื่อ', 'ไลน์', 'MAT', 'ชื่อพาร์ท', 'ที่มา', 'ผู้ขอ', 'ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'หน่วย', 'รับ − ขอ', 'รับ − ส่ง', 'ผล', 'หยิบเมื่อ', 'ส่งถึงเมื่อ', 'รับเมื่อ', 'ผู้รับ', 'ขอ→รับ (นาที)', 'หมายเหตุรับ/เหตุยกเลิก'];
     const body = shown.map(r => [fmtTime(r.requested_at), r.line_name, r.mat_no, r.part_name || '', reqSourceMeta(r.source).short, r.requested_by || '',
-      r.request_qty ?? '', r.picked_qty ?? '', r.received_qty ?? '', qtyUnit(r.uom), qtyDiffOf(r) ?? '', OUTCOME_META[reqOutcome(r)].label,
+      r.request_qty ?? '', r.picked_qty ?? '', r.received_qty ?? '', qtyUnit(r.uom), qtyDiffOf(r) ?? '', sentDiffOf(r) ?? '', OUTCOME_META[reqOutcome(r)].label,
       fmtTime(r.picked_at), fmtTime(r.delivered_at), fmtTime(r.received_at), r.received_by_name || '', leadMinOf(r) ?? '', r.received_note || r.cancel_reason || '']
       .map(csvCell).join(','));
     downloadCsvDoc('csv_line_request_history', `line_request_history_${tr0.from}_${tr0.to}${lineFilter ? '_' + lineFilter : ''}`,
@@ -182,14 +182,14 @@ export default function LineRequestHistory() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--bg2)' }}>
-                {['ขอเมื่อ', 'ไลน์', 'พาร์ท', 'ที่มา / ผู้ขอ', 'ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'ส่วนต่าง', 'ผล', 'ขอ → รับ'].map(h => (
-                  <th key={h} style={{ ...th, textAlign: ['ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'ส่วนต่าง'].includes(h) ? 'right' : 'left' }}>{tr(h)}</th>
+                {['ขอเมื่อ', 'ไลน์', 'พาร์ท', 'ที่มา / ผู้ขอ', 'ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'รับ − ขอ', 'รับ − ส่ง', 'ผล', 'ขอ → รับ'].map(h => (
+                  <th key={h} style={{ ...th, textAlign: ['ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'รับ − ขอ', 'รับ − ส่ง'].includes(h) ? 'right' : 'left' }}>{tr(h)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {shown.length === 0 && (
-                <tr><td colSpan={10} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+                <tr><td colSpan={11} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
                   {loading ? tr('กำลังโหลด…')
                     : searched.length ? tr('ไม่มีใบที่ตรงกับสถานะที่เลือก')
                     : rows.length ? tr('ไม่มีใบที่ตรงกับคำค้น / ขอบเขต')
@@ -198,7 +198,7 @@ export default function LineRequestHistory() {
               )}
               {shown.slice(0, show).map(r => {
                 const o = reqOutcome(r), meta = OUTCOME_META[o], tone = TONE[meta.tone];
-                const diff = qtyDiffOf(r), lead = leadMinOf(r), unit = qtyUnit(r.uom);
+                const diff = qtyDiffOf(r), sdiff = sentDiffOf(r), lead = leadMinOf(r), unit = qtyUnit(r.uom);
                 return (
                   <tr key={r.id}>
                     <td style={{ ...td, whiteSpace: 'nowrap', color: 'var(--text2)' }}>{fmtTime(r.requested_at)}</td>
@@ -213,6 +213,9 @@ export default function LineRequestHistory() {
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.received_qty)}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: diff == null ? 'var(--muted)' : diff < 0 ? 'var(--red)' : 'var(--text2)' }}>
                       {diff == null ? '—' : `${diff > 0 ? '+' : ''}${fmtQty(diff)}`}
+                    </td>
+                    <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: sdiff == null ? 'var(--muted)' : sdiff < 0 ? 'var(--red)' : 'var(--text2)' }}>
+                      {sdiff == null ? '—' : `${sdiff > 0 ? '+' : ''}${fmtQty(sdiff)}`}
                     </td>
                     <td style={td}>
                       <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', fontWeight: 700, background: tone.bg, color: tone.c, whiteSpace: 'nowrap' }}>

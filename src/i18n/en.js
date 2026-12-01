@@ -1747,6 +1747,8 @@ const EN = {
   'ส่วนงาน (Section)': 'Section',
   'ส่วนงานที่สังกัด': 'Home section',
   'ส่วนต่าง': 'Variance',
+  'รับ − ขอ': 'Received − requested',
+  'รับ − ส่ง': 'Received − sent',
   'ส่วนต่าง OEE': 'OEE gap',
   'หน่วย': 'Unit',
   'หน่วย (kWh)': 'Units (kWh)',
