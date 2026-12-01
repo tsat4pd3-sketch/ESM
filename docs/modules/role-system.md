@@ -1182,3 +1182,17 @@ migration `20261014_rls_round10_tier_b_final_main.sql` (**apply แล้ว 202
 กวาดรอบ 30/11: ฟีเจอร์ที่เคย hardcode admin (ตั้ง Bot Token · แก้ Section ในผัง) เป็นคีย์ `notification:set_token` / `org:manage` แล้ว
 · ด่าน `page-no-role-eq-admin` — ของใหม่ใน src/pages·components ห้าม `role === 'admin'` (ตาข่ายกันตายอยู่ใน utils เท่านั้น) · รายละเอียด `permission-scope-audit.md` §16.5
 
+
+## 📟 `line_checker` — บัญชีกลาง PDA ตรวจเครื่องหน้าไลน์ (2026-12-01)
+
+คำขอหัวหน้าแผนก: *"user กลางที่ล็อกอินเครื่อง PDA ไว้ให้พนักงานตรวจสอบเครื่องจักร เข้าได้แค่การตรวจสอบ"*
+(เดิมพนักงานใช้บัญชีหัวหน้างาน ⇒ เห็น/แก้ได้มากกว่างานตรวจ) · user เคาะ: **AM ฝ่ายผลิต + Poka-Yoke · 1 บัญชีต่อไลน์**
+
+- **คีย์ (5 ตัว · คีย์เดิมทั้งหมด):** `page:/daily-pm` · `page:/pm-check` · `page:/pokayoke` · `am:record` · `pokayoke:record`
+  ⇒ เมนูเหลือ Daily Checker (แท็บ AM · บันทึกผลตรวจ AM · Poka-Yoke) + `/pm` (ติดมากับ `page:/pm-check` — **user ยอมให้เห็น** ตรวจอุปกรณ์/สรุปรายเดือน/SPC แบบดู)
+- **ไม่ให้ (เคาะแล้ว):** `am:approve` · `pm:setup` · `pokayoke:manage` · **`mtn_repair:report` (ไม่ให้เปิด MO — หัวหน้าเปิดเอง)**
+- บัญชีกลางอนุมัติ/ลงนาม AM ไม่ได้อยู่แล้ว (`isShared` ใน `PMCheckData.jsx`) · ผู้ตรวจ = สแกนบัตรพนักงาน
+- **ตั้งที่ `/add-user`:** ชุดสิทธิ์ `📟 บัญชีตรวจหน้าไลน์` · `account_kind='shared'` · ติ๊ก **Cost Center ของไลน์นั้นช่องเดียว**
+  (`canWriteLine` ตัดสินที่ตัวไลน์ผ่านแกน CC — ไม่แก้โค้ด) · ⚠️ ไลน์ที่ไม่มีรหัส CC ของตัวเอง = ตกทอดจากแม่ ⇒ ขอบเขตกว้างเท่าหน่วยแม่
+- ⚠️ ไม่ได้อยู่ในชุด role array ที่ hardcode `'leader'` (ตั้งใจ — ไม่เอาพฤติกรรมหัวหน้าไลน์มาด้วย) · ฝั่ง DR anon ⇒ กันที่ปุ่มเท่านั้น (known gap เดิม)
+- migration `20261201_role_line_checker_main.sql` — **apply แล้ว 01/12 ผ่าน MCP (MAIN)** · rollback = ลบ 5 แถวใน `role_permissions` (enum ลบไม่ได้)

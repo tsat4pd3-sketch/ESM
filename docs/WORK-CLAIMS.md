@@ -21,12 +21,12 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-01 · role ใหม่ `line_checker` (บัญชีกลาง PDA ตรวจ AM+Poka-Yoke รายไลน์) · แตะ: enum `user_role` · `role_permissions`/`permission_catalog` (MAIN) · `src/utils/roleMeta.js` · `docs/modules/role-system.md`
 
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-01 · หลัก · role ใหม่ `line_checker` (📟 บัญชีกลาง PDA ตรวจ AM + Poka-Yoke · 1 บัญชีต่อไลน์ผ่าน CC ที่ /add-user · ไม่อนุมัติ/ไม่ตั้งค่า/ไม่เปิด MO) · ไฟล์หลัก `src/utils/roleMeta.js` `docs/modules/role-system.md` · migration `20261201_role_line_checker_main.sql` (MAIN · ลงแล้วผ่าน MCP)
 - 2026-11-30 · หลัก · ใบพิมพ์ MO ฟอร์ม MTN (FM-MTN-006): **ที่เซ็นเท่ากันทุกช่อง 40px** (เดิม 18-75px · ต้นเหตุ = ช่องเซ็นไม่มีขนาดของตัวเอง ยืดตามเซลล์ข้างๆ) · **ลายเซ็นผู้แจ้ง** คอลัมน์ใหม่ `mtn_orders.reporter_sign` + ช่องวาดในฟอร์มแจ้งซ่อม (โผล่เฉพาะคนที่โปรไฟล์ยังไม่มีลายเซ็น · ไม่บังคับ) · ซ่อม `audit/printsweep.mjs` ที่หาปุ่มพิมพ์ไม่เจอมาตั้งแต่ปุ่มย้ายเข้า OverflowMenu 04/11 (ด่านดูใบพิมพ์ตายเงียบ) · ไฟล์หลัก `src/pages/MtnRepair.jsx` `audit/printsweep.mjs` `docs/modules/mtn-work-order.md` `docs/modules/build-gates.md` · ด่านใหม่ `mo-sign-ink-equal` · migration `20261130_mtn_reporter_sign_dr.sql` (DR · ลงแล้วผ่าน MCP)
 - 2026-11-30 · หลัก · **4M เข้า e-Workflow** (โหมดผสม · ใบงานระบบ `four_m` ผูกใบ 4M ทีละใบ): engine ตัดสินผู้อนุมัติ SV (ไลน์ + หัวหน้าระดับส่วนงาน) → QA (ส่วนงาน QA · ข้ามเมื่อไม่ต้อง QA) · ปรับได้เฉพาะผู้อนุมัติที่ /workflow-designer · **สวิตช์รายส่วนงาน `wf_engine_rollout` (ยังไม่เปิดส่วนงานไหน = พฤติกรรมเดิม)** · ส่วนงานที่เปิด = แจ้งในแอปอย่างเดียว · ปุ่มเดิมถูก DB บล็อกเมื่อใบมีใบงาน · ไฟล์หลัก `src/utils/fourMEngine.js` `src/pages/Report.jsx` `src/pages/WorkflowDesigner.jsx` `src/utils/wfSchema.js` `src/components/MyQueuePanel.jsx` `docs/modules/e-workflow.md` · migration `20261130c_four_m_wf_engine_main.sql` (ลงแล้วผ่าน MCP · ฟังก์ชันเดิมสำรอง `archive.bk_fn_20261130c_four_m_wf`)
 - 2026-11-30 · หลัก · กวาด `role ===` ที่เป็นสิทธิ์จริง → can(): ตั้ง Bot Token = `notification:set_token` (คีย์ใหม่ + `set_bot_token()` เช็ค has_perm) · แก้ Section ใน /org-setup = `org:manage` · ลบ `isSupervisor` ตายใน Management/operator · ด่าน `page-no-role-eq-admin` · ไฟล์หลัก `src/pages/NotificationConfig.jsx` `OrgSetup.jsx` `docs/modules/permission-scope-audit.md` §16.5 · migration `20261130e_perm_keys_from_role_eq_main.sql` (ลงแล้วผ่าน MCP)
