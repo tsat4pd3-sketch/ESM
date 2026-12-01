@@ -1541,7 +1541,7 @@ function FormStep({ n, title, visible = true }) {
      · `initial` = ค่าที่เติมจากดาวน์ไทม์ (ไลน์/เครื่อง/เวลาเกิดเหตุ/ทีม/คำที่พนักงานพิมพ์) คนแก้ได้ทุกช่อง
      · `sourceDowntimeId` ผูกที่มา (กันเปิดซ้ำ + MTTR เขียนเวลากลับ `syncDowntimeTimes`)
      · `requireBefore` = รูปก่อนซ่อมบังคับ · ไม่ส่ง 3 ตัวนี้ = พฤติกรรมเดิมเป๊ะ */
-function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machineTypesById = {}, orders = [], itemTypes, problemTypes, repairTypes = [], mtnDepts = MTN_DEPTS, fullName, defaultDept, onClose, onSaved,
+function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machineTypesById = {}, orders = [], itemTypes, problemTypes, repairTypes = [], mtnDepts = MTN_DEPTS, fullName, signatureUrl = null, defaultDept, onClose, onSaved,
   initial = null, sourceDowntimeId = null, requireBefore = false, title = 'แจ้งซ่อมใหม่ (Step 1)',
   /* ⏳ โหมด "เพิ่มรายละเอียดย้อนหลัง" (13/11) — ส่ง id ของใบที่ระบบเปิดให้ตอนกดเรียกช่าง
      🔴 ฟอร์มตัวเดียวกัน ตัวตรวจชุดเดียวกัน ต่างแค่ **เขียนทับใบเดิม ไม่เปิดใบใหม่** */
@@ -1570,6 +1570,11 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
     return { ...base, dept_section: l?.section || '', cost_center: cc, ...initial };
   });
   const [beforeFile, setBeforeFile] = useState(null);
+  /* ✍️ ลายเซ็นผู้แจ้ง — เก็บเฉพาะที่ "วาดสด" เท่านั้น (30/11 · user แจ้งจากใบ O-MTN.2026/11-8)
+     🔴 คนที่มีลายเซ็นในโปรไฟล์อยู่แล้ว **ไม่ต้องเซ็นซ้ำ** ใบพิมพ์ดึงสดให้เอง (utils/signResolve.js)
+        และ **ห้ามก๊อป URL โปรไฟล์มาแช่ที่ใบ** — โปรไฟล์เปลี่ยนลายเซ็น = ไฟล์เดิมถูกลบ ใบกลายเป็นรูปเสีย
+     ⇒ ช่องนี้โผล่เฉพาะคนที่โปรไฟล์ยังว่าง · เว้นไว้ได้ ไม่บล็อกการแจ้งซ่อม (หน้างานต้องแจ้งได้ก่อนเสมอ) */
+  const [sig, setSig] = useState(null);
   const beforeUrl = useObjectUrl(beforeFile);
   const [saving, setSaving] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -1842,6 +1847,23 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
        "เลือกอื่นๆ แล้วไม่เขียนอะไรเลย" · กฎอยู่ใน utils/moNoteQuality.js ที่เดียว */
   const noteCheck = moNoteCheck({ note: f.report_note, group: f.problem_group, character: f.problem_characteristic });
 
+  /* ✍️ ลายเซ็นผู้แจ้งที่วาดสด → อัปโหลดแล้วผูกเข้าใบ (ต้องมี id ของแถวก่อน จึงทำหลังบันทึกใบ)
+     🔴 best-effort: ใบแจ้งซ่อมบันทึกสำเร็จไปแล้ว ล้มตรงนี้ **ห้ามลากใบล้มตาม** แต่ต้องบอกดังๆ
+        (ห้ามล้มเหลวเงียบ — คนจะไม่รู้ว่าใบพิมพ์จะไม่มีลายเซ็น)
+     🔴 เขียนเฉพาะที่วาดเอง — mode 'profile' ไม่เขียน (ใบพิมพ์ดึงสดจากโปรไฟล์เองอยู่แล้ว) */
+  const saveReporterSign = async (orderId) => {
+    if (!orderId || sig?.mode !== 'draw' || !sig?.blob) return null;
+    try {
+      const url = await uploadMtnImg(sig.blob, `sign/${orderId}/reporter-${Date.now()}.png`);
+      const res = await supabaseDR.from('mtn_orders').update({ reporter_sign: url }).eq('id', orderId).select('id');
+      if (!checkWriteRows(res, 'บันทึกลายเซ็นผู้แจ้ง')) return null;
+      return url;
+    } catch (e) {
+      toast.error(`${trI18n('บันทึกลายเซ็นผู้แจ้งไม่สำเร็จ')} (${e.message}) — ${trI18n('ใบบันทึกแล้ว · เซ็นใหม่ได้ที่โปรไฟล์')}`);
+      return null;
+    }
+  };
+
   const save = async () => {
     /* 🔴 ข้อแรกสุด — ส่งผิดทีมคือความเสียหายที่แก้ยากที่สุดของใบนี้ (ต้องตีกลับแล้วเปิดใหม่) */
     if (!teamKeyOf(f.mtn_dept)) return toast.error('เลือก "แจ้งถึงทีมช่าง" ก่อน — ส่งผิดทีมแล้วใบต้องตีกลับ');
@@ -1907,6 +1929,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
               ใบไปโผล่ในลิสต์เฉยๆ (หน้างาน: "มันไม่มี alarm แจ้ง มันมาแต่ MO")
            🔴 ยิงเฉพาะตอน `done` (รายละเอียดครบ = ใบพร้อมให้ช่างลงมือ) — ยังไม่ครบแล้วยิง
               = ช่างเปิดมาเจอใบเปล่า · และยิงครั้งเดียวเพราะเส้นทางนี้เข้าได้เฉพาะใบที่ยังติดธงรอรายละเอียด */
+        { const u = await saveReporterSign(fillOrderId); if (u && fresh) fresh.reporter_sign = u; }
         if (done && fresh) notifyMtn(fresh, 'mtn_reported');
         toast.success(done ? 'เพิ่มรายละเอียดครบแล้ว — ใบหลุดจากคิวรอเอกสาร · แจ้งทีมช่างแล้ว' : 'บันทึกแล้ว แต่ยังไม่ครบ — ใบยังอยู่ในคิวรอเพิ่มรายละเอียด (ยังไม่แจ้งช่าง)');
         onSaved();
@@ -1923,6 +1946,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
       }
       if (error) return toast.error(error.message);
       if (beforeFile) { try { const blob = await resizeMoImage(beforeFile); const url = await uploadMtnImg(blob, `before/${data.id}-${Date.now()}.${imgExt(blob)}`); const { error: eImg } = await supabaseDR.from('mtn_orders').update({ before_img: url }).eq('id', data.id); if (eImg) throw new Error(`ผูกรูปเข้าใบไม่สำเร็จ (${eImg.message}) — แนบใหม่ได้ด้วยปุ่มแก้ไข`); data.before_img = url; } catch (e) { toast.error((trI18n('อัปโหลดรูปไม่สำเร็จ') + ': ') + e.message); } }
+      { const u = await saveReporterSign(data.id); if (u) data.reporter_sign = u; }
       notifyMtn(data, 'mtn_reported');
       draft.clear();   // 💾 ลงฐานแล้ว ร่างไม่จำเป็นอีก
       toast.success('แจ้งซ่อมแล้ว รอ MTN รับงาน'); onSaved();
@@ -2202,6 +2226,18 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
             ตัวตนจริงของผู้เปิดใบยังเป็น reported_by_name (stamp ตอนบันทึก) · 2026-09-07 */}
         <Field label={trI18n('ผู้แจ้ง (ผลิต)')}><PersonSelect value={f.reporter_prod} source="both" lines={lineFam} section={f.dept_section} history={reporterHist} onChange={res => set('reporter_prod', res.name)} inputStyle={{ background: 'var(--bg)' }} /></Field>
         <Field label={trI18n('ผู้แจ้ง (คุณภาพ)')}><PersonSelect value={f.reporter_qa} source="both" roles={QA_ROLES} section="QA" onChange={res => set('reporter_qa', res.name)} inputStyle={{ background: 'var(--bg)' }} placeholder={trI18n('ค้นชื่อ QA (เว้นว่างได้)')} /></Field>
+        {/* ✍️ ช่อง "ผู้ออก M/O" บนใบพิมพ์ FM-MTN-006 เคยว่างถาวรเมื่อผู้แจ้งไม่มีลายเซ็นในโปรไฟล์
+            (เคสจริง O-MTN.2026/11-8 · user แจ้ง 30/11) ⇒ เปิดช่องให้เซ็นเฉพาะคนที่ยังไม่มี
+            🔴 ไม่บังคับ — แจ้งซ่อมต้องทำได้ก่อนเสมอ · ตั้งในโปรไฟล์ครั้งเดียวแล้วไม่ต้องเจอช่องนี้อีก */}
+        {!signatureUrl && (
+          <Field label={trI18n('ลายเซ็นผู้แจ้ง (เว้นว่างได้)')}>
+            <SignField signatureUrl={null} existing={null} onChange={v => { setDirty(true); setSig(v); }} />
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.6 }}>
+              {trI18n('บัญชีคุณยังไม่มีลายเซ็น — ไม่เซ็นที่นี่ ช่อง "ผู้ออก M/O" บนใบพิมพ์จะว่าง')}
+              <br />{trI18n('ตั้งลายเซ็นในโปรไฟล์ (มุมขวาบน) ครั้งเดียว ใช้ได้ทุกใบและทุกเอกสาร')}
+            </div>
+          </Field>
+        )}
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text2)' }}><input type="checkbox" checked={f.is_sample} onChange={e => set('is_sample', e.target.checked)} /> {trI18n('งานตัวอย่าง')}</label>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
@@ -2401,7 +2437,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
      🔴 ทำไมต้อง absolute: ใบนี้พิมพ์ลงกระดาษ ตารางไม่มีความสูงที่แน่นอนให้ % เทียบ ⇒ `height:100%`
         ใน td ยุบเป็นสูงเท่าเนื้อหาทุกครั้ง (ลองแล้ว ไม่ขยับเลย) · absolute ใน td ที่ position:relative
         ได้ความสูงจริงของช่องเสมอ · ชื่อ-วันที่อยู่ล่างสุด ที่ว่างที่เหลือทั้งหมด = ที่เซ็น */
-  const sg = (title, name, url, at, note = '') => `<div class="sgsp" style="height:${note ? 72 : 58}px"></div><div class="sgb"><div class="sgi">${url ? `<img src="${esc(url)}"/>` : ''}</div><div class="sgt">${esc(title)}</div><div class="sgn">${esc(name || '')}</div><div class="sgd">${at ? esc(beD(at)) : '....../....../......'}</div>${note ? `<div class="sgx">${esc(note)}</div>` : ''}</div>`;
+  const sg = (title, name, url, at, note = '') => `<div class="sgsp" style="height:${note ? 94 : 82}px"></div><div class="sgb"><div class="sgi">${url ? `<img src="${esc(url)}"/>` : ''}</div><div class="sgt">${esc(title)}</div><div class="sgn">${esc(name || '')}</div><div class="sgd">${at ? esc(beD(at)) : '....../....../......'}</div>${note ? `<div class="sgx">${esc(note)}</div>` : ''}</div>`;
 
   /* ── ตารางค่าแรง 5 แถวตามฟอร์ม (เกิน 5 ต่อท้ายได้ ไม่ตัดข้อมูลทิ้ง) ──
      🔴 เติม "ช่างซ่อมหลัก/รอง" เข้าตารางด้วย (02/11 · ทีม MTN แจ้ง "ไม่ได้แสดงในเอกสาร MO ที่ Export")
@@ -2469,11 +2505,19 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
        และลายเซ็นจริงถูกบีบอยู่ในแถบ 26px · ตอนนี้บล็อกสูงเต็มช่อง (flex column) ·
        **ที่เซ็นกินที่ที่เหลือทั้งหมด · ชื่อ-วันที่ปักไว้ล่างสุด** ⇒ เซ็นด้วยมือก็มีที่ · รูปเซ็นก็ใหญ่ขึ้น
        🔴 ต้องมี height:100% ทั้ง td และตารางซ้อน ไม่งั้นเปอร์เซ็นต์ไม่มีฐานให้เทียบ แล้วกลับไปสูงเท่าเนื้อหา
-       (CSS นี้อยู่ใน template literal — ห้ามใส่ backtick ในคอมเมนต์ เคยทำพังมาแล้ว) */
+       (CSS นี้อยู่ใน template literal — ห้ามใส่ backtick ในคอมเมนต์ เคยทำพังมาแล้ว)
+
+       🔴 30/11 (user แจ้ง "ขนาดช่องลายเซ็นไม่เท่ากันเลย") — วัดใบจริง 8 ช่อง: ที่เซ็น 18-75px (ต่าง 4 เท่า)
+       ต้นเหตุ: ช่องเซ็น **ไม่มีขนาดของตัวเอง** — .sgb กางเต็มเซลล์ แล้ว .sgi กินที่ที่เหลือ
+       ⇒ ความสูงถูกกำหนดโดย "เซลล์เนื้อหาที่อยู่ข้างๆ" (118px / 56px / ตารางความพึงพอใจ)
+       ครึ่งล่างจึงเหลือที่เซ็น 18px = ลายเซ็นทับเส้นประ (เห็นจากใบที่ปริ้นจริง O-MTN.2026/11-8)
+       ⇒ SG_INK = พื้นที่เซ็นขั้นต่ำที่ **ทุกช่องต้องได้เท่ากัน** · .sgsp = ตัวดันความสูงเซลล์ให้พอ
+         (SG_INK + ข้อความ 42px: หัวข้อ 15 + ชื่อ 14 + วันที่ 13) · ช่องที่มีหมายเหตุบวกอีก 1 บรรทัด
+       🔴 ห้ามลด .sgsp กลับโดยไม่ลด SG_INK ตาม — เซลล์เตี้ยกว่าเนื้อใน = ลายเซ็นล้นกรอบ (ด่าน mo-sign-ink-equal) */
     .sgc{padding:0;position:relative}
-    .sgsp{height:58px}
+    .sgsp{height:82px}
     .sgb{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;padding:1px 2px}
-    .sgi{flex:1 1 auto;min-height:18px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:1px}
+    .sgi{flex:1 1 auto;min-height:40px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:1px}
     .sgi img{max-height:100%;max-width:95%;object-fit:contain}
     .sgt{font-size:9px;border-top:1px dotted #555;padding-top:1px;flex:0 0 auto}
     .sgn{font-size:9.5px;font-weight:700;min-height:12px;flex:0 0 auto}
@@ -2518,7 +2562,10 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   <!-- ══ ส่วนผู้แจ้ง + อนุมัติต้นสังกัด ══ -->
   <table>
     <tr>
-      <td style="width:62%;height:118px">
+      <!-- 🔴 ความสูงขั้นต่ำต้องเท่ากับช่องเซ็น (.sgsp 82px) — ตัวเลขนี้คือสิ่งที่กำหนดความสูงช่องเซ็น 2 ช่องขวา
+           เดิม 118px ⇒ 2 ช่องบนได้ที่เซ็น 73-75px ส่วนครึ่งล่างได้ 18px (30/11 · user แจ้งว่าไม่เท่ากัน)
+           เป็น "ขั้นต่ำ" เท่านั้น — ข้อความยาวกว่านี้เซลล์ยังยืดตามปกติ · ที่เขียนมือต่อยังมีแถวล่างรับ -->
+      <td style="width:62%;height:82px">
         <div>รายละเอียด (ผู้แจ้งซ่อม) &nbsp;&nbsp;${line('เป้าหมาย', beD(o.want_at), '95px')} ${line('เวลา', beTime(o.want_at), '45px')}</div>
         <div style="margin-top:4px;font-weight:700">${esc(o.problem_characteristic || '')}</div>
         <div style="white-space:pre-wrap">${esc(o.report_note || o.problem_detail || '')}</div>
@@ -2526,8 +2573,12 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
         ${cmtBlockHtml(cmt, esc, { fs: '9px' })}
       </td>
       <!-- ✍️ เดิมส่ง null เป็นลายเซ็นแบบ hardcode ⇒ ช่องนี้ว่างทุกใบ (user แจ้ง 22/10)
-           ตอนนี้ดึงสดจากโปรไฟล์ผู้แจ้งด้วย reported_by_uid (มีครบ 1,079 ใบ) -->
-      <td class="sgc" style="width:19%">${sg('ผู้ออก M/O (ตัวบรรจง)', o.reported_by_name || o.reporter_prod, sgn(o.reported_by_uid || o.reporter_prod_uid, null), o.report_at)}</td>
+           ตอนนี้ดึงสดจากโปรไฟล์ผู้แจ้งด้วย reported_by_uid (มีครบ 1,079 ใบ)
+           🔴 30/11 (user แจ้งจากใบจริง O-MTN.2026/11-8 "ไม่มีลายเซ็นผู้แจ้ง"): โปรไฟล์อย่างเดียวไม่พอ
+              คนแจ้งที่ยังไม่ตั้งลายเซ็นในโปรไฟล์ = ช่องว่างถาวร **แก้ย้อนหลังไม่ได้** เพราะไม่มีที่เก็บ
+              ⇒ มีคอลัมน์ reporter_sign เป็นค่าสำรอง (ผู้แจ้งวาดสดตอนเปิดใบ) เหมือนทุกขั้นที่เหลือ
+              ลำดับยังเป็น "โปรไฟล์ชนะเสมอ" ตาม signResolve.js — ของที่วาดไว้ใช้เมื่อโปรไฟล์ว่าง -->
+      <td class="sgc" style="width:19%">${sg('ผู้ออก M/O (ตัวบรรจง)', o.reported_by_name || o.reporter_prod, sgn(o.reported_by_uid || o.reporter_prod_uid, o.reporter_sign), o.report_at)}</td>
       <td class="sgc" style="width:19%">${sg('ผู้จัดการต้นสังกัด', o.dept_manager_name, sgn(o.dept_manager_uid, o.dept_manager_sign), o.dept_manager_at)}</td>
     </tr>
     <tr>
