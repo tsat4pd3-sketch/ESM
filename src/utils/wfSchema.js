@@ -89,8 +89,8 @@ export function presetOf(a) {
 
 /* 🔗 ใบงานระบบที่ผูก "ตัวเอกสาร" ทีละใบ (record · 30/11) — ระบบเปิดใบงานเองเมื่อเอกสารเข้าคิว
    ปรับได้เฉพาะ "ใครอนุมัติ" · โครงขั้นตายตัว (สถานะของเอกสารผูกกับลำดับขั้น) · ตรงกับด่านใน `wf_request_publish` */
-export const RECORD_DEF_KEYS = Object.freeze(['four_m']);
-export const RECORD_STEP_KEYS = Object.freeze({ four_m: ['sv', 'qa'] });
+export const RECORD_DEF_KEYS = Object.freeze(['four_m', 'wi_doc']);   // wi_doc = WI การใช้โปรแกรม (/wi-builder · 01/12)
+export const RECORD_STEP_KEYS = Object.freeze({ four_m: ['sv', 'qa'], wi_doc: ['check', 'approve'] });
 export const isRecordFlow = (flow) => !!flow?.record;
 
 const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
@@ -162,7 +162,7 @@ export function validateDefDetailed({ key, name, ownerSection, form, flow, start
     if (a.rule === 'perm_in_unit' && isBlank(a.unit)) errs.push(`${at}: ยังไม่ได้เลือกส่วนงาน`);
     if (a.rule === 'person' && isBlank(a.profile_id)) errs.push(`${at}: ยังไม่ได้เลือกคน`);
     if (a.rule === 'perm_in_line' && isBlank(a.perm)) errs.push(`${at}: ยังไม่ได้เลือกคีย์สิทธิ์`);
-    if (a.rule === 'perm_in_line' && !bound && !record) errs.push(`${at}: กฎ "ตามไลน์" ใช้ได้เฉพาะใบที่ผูกเอกสาร`);
+    if (a.rule === 'perm_in_line' && !bound && flow?.record !== 'four_m') errs.push(`${at}: กฎ "ตามไลน์" ใช้ได้เฉพาะใบที่ผูกเอกสาร`);
   });
   if (record) {
     const want = RECORD_STEP_KEYS[flow.record] || [];

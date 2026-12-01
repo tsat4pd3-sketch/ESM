@@ -12103,6 +12103,7 @@ const UPLOAD_SITES = {
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
   'src/pages/ProductMaster.jsx':        { n: 2, via: 'ImageCropModal 480px (รูปสินค้า/พาร์ท)', tokens: ['ImageCropModal'] },
   'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
+  'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
 
   /* ── helper กลางของแต่ละสายงาน (รับ File แล้วบีบเองในไฟล์) ───────────────── */
   'src/utils/mtnImage.js':     { n: 1, via: 'resizeMoImage 1024px webp (รูปใบ MO) + compressToWebp 2560px (ใบเสนอราคา — ห้ามย่อ/ครอบ ตัวเลขต้องอ่านออก)', tokens: ['resizeImg', 'compressToWebp'] },

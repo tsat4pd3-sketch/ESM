@@ -57,6 +57,7 @@ const PAGE_GROUPS = [
       { key: 'page:/line-oee',    label: 'OEE รายไลน์ (จอหน้าไลน์)' },
       { key: 'page:/obeya',       label: 'บอร์ด KPI ส่วนงาน (OBEYA)' },
       { key: 'page:/workflows',   label: 'ใบงานออนไลน์ (e-Workflow) — เปิดใบ/อนุมัติ' },
+      { key: 'page:/wi-builder',  label: 'WI การใช้โปรแกรม (สร้าง/ดู/พิมพ์)' },
     ],
   },
   {

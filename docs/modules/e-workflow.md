@@ -170,6 +170,11 @@ QA อนุมัติ + รูป → `approved` · รีเซ็ต → �
 
 **ย้อนกลับ:** ชั้น 1 ปิดสวิตช์ (`delete from wf_engine_rollout where subject='four_m'`) · ชั้น 2-3 ดูหัวไฟล์ migration
 
+## 📘 WI การใช้โปรแกรม — ใบงานระบบ record ตัวที่ 2 (`wi_doc` · 2026-12-01)
+ผูกตัวเอกสาร `wi_documents` ทีละเล่ม · 2 ขั้นตายตัว `check` → `approve` (ค่าเริ่มต้น `creator_head` 1/2 ชั้น) · ผู้จัดทำ = คนกดส่ง (`wi_submit`) ·
+ผลกลับผ่าน trigger `wf_wi_sync` · `wf_request_publish` รู้จัก record 2 ชนิด (`four_m` · `wi_doc` — key ของใบงาน = ชนิดเอกสาร) ·
+หน้าออกแบบ: การ์ดสวิตช์รายส่วนงาน + ตัวเลือก "หัวหน้าของไลน์" เฉพาะ 4M · `RECORD_DEF_KEYS`/`RECORD_STEP_KEYS` ใน `wfSchema.js` · 📄 `wi-builder.md`
+
 ## ⏳ ยังไม่ทำ (ตั้งใจ — ตาม E-WORKFLOW-DESIGN §13)
 - โหมด `bound` ทำแล้วสำหรับ "ใบรอบเอกสาร" (25/11 ↑) · 4M ผูกแล้วแบบ record (30/11 ↓) · ใบเสนอราคายังไม่ผูก
 - `when` ข้ามขั้น · ขั้นขนาน · ช่องตาราง · SLA + escalation (`pg_cron`) · มอบอำนาจ (§9.5) · ทดลองรัน `is_test` · ใบพิมพ์ + `doc_forms`
