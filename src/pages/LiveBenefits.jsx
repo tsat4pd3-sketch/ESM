@@ -179,7 +179,7 @@ function PaperTab({ model }) {
                 <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal' }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <BasisChip basis={i.basis} />
-                    <span>{i.title}</span>
+                    <span>{tr(i.title)}</span>
                     {i.form_code && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{i.form_code}</span>}
                     {i.noPrint && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('(ทำในระบบ ยังไม่มีแบบพิมพ์)')}</span>}
                   </div>
@@ -187,7 +187,7 @@ function PaperTab({ model }) {
                     <div key={k} style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('รวมใบที่ใช้ฟอร์ม')} {model.items.find(x => x.doc_key === k)?.form_code || k}</div>
                   ))}
                 </td>
-                <td style={{ ...td, textAlign: 'left', fontSize: 12, color: 'var(--text2)' }}>{i.paper_unit || '—'}</td>
+                <td style={{ ...td, textAlign: 'left', fontSize: 12, color: 'var(--text2)' }}>{tr(i.paper_unit) || '—'}</td>
                 {model.months.map(mk => {
                   const v = i.byMonth[mk];
                   return (
@@ -303,7 +303,7 @@ function FormsTab({ model }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 6, alignContent: 'start' }}>
             {g.list.map(i => (
               <div key={i.doc_key} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '6px 8px', fontSize: 13 }}>
-                <div style={{ fontWeight: 600 }}>{i.title || i.doc_key}</div>
+                <div style={{ fontWeight: 600 }}>{tr(i.title) || i.doc_key}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
                   {[i.form_code, i.paper_unit && `1 ${tr('แผ่นต่อ')} ${i.paper_unit}`, statusText(i)].filter(Boolean).join(' · ')}
                 </div>

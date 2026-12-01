@@ -91,7 +91,7 @@ export default function PlanSlipBar({ st, fmtMs, size = 11, showOk = false, oneL
   ].filter(Boolean).join(' · ');
 
   return (
-    <span title={tip} style={{
+    <span title={tr(tip)} style={{
       display: 'inline-flex', alignItems: 'baseline', gap: 6, fontSize: size, lineHeight: 1.35,
       flexWrap: oneLine ? 'nowrap' : 'wrap',
       ...(oneLine ? { overflow: 'hidden', minWidth: 0 } : null),

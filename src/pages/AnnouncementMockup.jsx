@@ -110,7 +110,7 @@ function FlowBar({ st, ack }) {
               {bad ? '✕' : done ? '✓' : i + 1}
             </span>
             <span style={{ fontSize: 12, fontWeight: done || cur || bad ? 700 : 400, color: c }}>Step {i + 1} · {label}</span>
-            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{bad ? tr("ถูกตีกลับ") : cur ? `${tr("ถึงขั้นนี้")} · ${STEP_SUB[i]}` : STEP_SUB[i]}</span>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{bad ? tr("ถูกตีกลับ") : cur ? `${tr("ถึงขั้นนี้")} · ${tr(STEP_SUB[i])}` : tr(STEP_SUB[i])}</span>
             {i === 3 && at === 3 && ack && (
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
                 {tr("รับทราบ")} {ack.done} / {ack.total} {tr('คน')}{ack.total ? ` (${Math.round((ack.done / ack.total) * 100)}%)` : ''}

@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 /* ══ 🎯 kpiSetup — ทะเบียนกลางของ "การตั้งค่า KPI" (pure · ห้าม import supabase/DOM) ══════════
    2026-09-16 · ถอดจากใบจริง 3 แผนก (PD3 · PD4 · JIG MTN) + คู่มือ KPI Online ของกลุ่ม
    ที่มา/หลักฐานทุกตัวเลขในนี้ → docs/OBEYA-KPI-SOURCES.md §8-12  **อ่านก่อนแก้ไฟล์นี้เสมอ**
@@ -287,7 +288,7 @@ export const KPI_SUMMARY_MODES = [
 export const summaryModeLabel = (k) => KPI_SUMMARY_MODES.find(m => m.key === k)?.label || k;
 /** ป้ายสั้นไว้ติดคอลัมน์สรุป — **จอต้องเขียนให้ตรงวิธีรวมของแถวนั้น ห้ามพิมพ์ "เฉลี่ย" ตายตัว**
  *  (บั๊กที่เจอ 23/09: Scrap ต้องรวมทั้งปี 1,628 แต่จอโชว์ 271.4 = เฉลี่ย โดยหัวคอลัมน์ยังเขียนว่า "เฉลี่ย") */
-export const summaryShort = (k) => (
+export const summaryShort = (k) => tr(
   { average: 'เฉลี่ย', sum: 'รวมปี', max: 'สูงสุด', as_of: 'ล่าสุด', rate: 'ทั้งปี' }[k] || 'เฉลี่ย');
 
 /* ── 5.1) ตั้งค่า 2 ชั้น: ทะเบียน `kpi_catalog` = ค่าตั้งต้น · นิยามรายแถว = override (24/09) ──

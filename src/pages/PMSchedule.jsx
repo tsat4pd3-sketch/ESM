@@ -393,7 +393,7 @@ export default function PMSchedule() {
             if (cnt === 0) return null
             const on = fStatus === key
             return (
-              <div key={key} role="button" tabIndex={0} title={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${meta.label}"`}
+              <div key={key} role="button" tabIndex={0} title={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${tr(meta.label)}"`}
                 onClick={() => setFStatus(on ? '' : key)} onKeyDown={e => { if (e.key === 'Enter') setFStatus(on ? '' : key) }}
                 style={{ ...S.summaryCard(meta.color), cursor: 'pointer', ...(on ? { boxShadow: `inset 0 0 0 2px ${meta.color}` } : null) }}>
                 <div style={{ fontSize: 22, fontWeight: 900, color: meta.color, fontFamily: 'var(--font-display)' }}>{cnt}</div>

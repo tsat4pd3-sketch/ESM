@@ -171,7 +171,7 @@ export default function PpeSetup() {
         subtitle={tr("ตั้งว่าหน่วยไหนต้องใส่อะไร — ตกทอด ทั้งโรงงาน → ส่วนงาน → ไลน์ (แม่→ลูก) → จุดงาน · ชั้นล่างชนะชั้นบน")}
         filters={(
           <FilterBar>
-            <Segmented label={tr('ตั้งค่าที่ชั้น')} value={kind} options={SCOPE_OPTS}
+            <Segmented label={tr('ตั้งค่าที่ชั้น')} value={kind} options={SCOPE_OPTS.map(o => ({ ...o, label: tr(o.label) }))}
               onChange={(v) => { setKind(v); if (v === 'plant') { setSecKey(''); setLineKey(''); setStKey(''); } }} />
             {kind === 'section' && (
               <select value={secKey} onChange={e => setSecKey(e.target.value)}>
@@ -233,7 +233,7 @@ export default function PpeSetup() {
       {!loading && !loadErr && !!scopeKey && (<>
         <div style={{ ...card, marginBottom: 12 }}>
           <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr('กำลังตั้งค่าที่')}</div>
-          <div style={{ fontSize: 20, fontWeight: 900 }}>{PPE_SCOPE_LABEL[kind]} · {scopeName}</div>
+          <div style={{ fontSize: 20, fontWeight: 900 }}>{tr(PPE_SCOPE_LABEL[kind])} · {scopeName}</div>
           <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>
             {tr("ผลสุดท้ายของหน่วยนี้ = ต้องใส่")} <b style={{ color: 'var(--green)' }}>{effective.required.length}</b> {tr("ชิ้น")}
             {effective.required.length > 0 && <> — {effective.required.map(i => i.name_th).join(' · ')}</>}
@@ -259,7 +259,7 @@ export default function PpeSetup() {
                     {v === 'inherit'
                       ? (inhSrc ? `${inhOn ? tr('บังคับ') : tr('ยกเว้น')} — ${ppeSourceText(inhSrc, { nameOfLine: id => lineById[String(id)]?.name })}`
                         : tr("ไม่มีชั้นไหนบังคับ"))
-                      : `${tr("ตั้งไว้ที่")}${PPE_SCOPE_LABEL[kind]}${tr("นี้เอง")}`}
+                      : `${tr("ตั้งไว้ที่")}${tr(PPE_SCOPE_LABEL[kind])}${tr("นี้เอง")}`}
                   </div>
                 </div>
                 <Segmented size="sm" value={v} options={VAL_OPTS} label={item.name_th}

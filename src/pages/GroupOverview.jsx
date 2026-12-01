@@ -436,7 +436,7 @@ export default function GroupOverview() {
             }}>
               <span style={{ fontSize: 12, color: 'var(--muted)', width: 18 }}>#{i + 1}</span>
               <span>{it.icon || it.flag}</span>
-              <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.code || it.name}</span>
+              <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.code || tr(it.name)}</span>
               {/* ป้ายจริง/จำลอง ใช้กับ "บริษัท" เท่านั้น — โซน/กลุ่มธุรกิจเป็นก้อนรวม (มีทั้งของจริงและจำลอง) */}
               {it.companies
                 ? <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{it.companies.length} {tr('บริษัท')}</span>
@@ -491,7 +491,7 @@ export default function GroupOverview() {
           <span style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
             {crumbBtn(`🏢 ${ORG.code}`, () => setSel(s => ({ axis: s.axis, node: null, comp: null })), !bizNode)}
             {bizNode && <><span style={{ color: 'var(--muted)' }}>›</span>
-              {crumbBtn(`${bizNode.icon} ${bizNode.name}`, () => setSel(s => ({ ...s, comp: null })), !compNode)}</>}
+              {crumbBtn(`${bizNode.icon} ${tr(bizNode.name)}`, () => setSel(s => ({ ...s, comp: null })), !compNode)}</>}
             {compNode && <><span style={{ color: 'var(--muted)' }}>›</span>
               {crumbBtn(`${compNode.flag} ${compNode.code}`, () => { }, true)}</>}
           </span>
@@ -529,7 +529,7 @@ export default function GroupOverview() {
             <span className="filter-label" style={{ fontWeight: 700 }}>{tr('ประเภทไลน์:')}</span>
             <TabBar size="sm" value={ltFilter ?? ''} onChange={k => setLtFilter(k || null)} style={{ flex: 1, minWidth: 240 }}
               tabs={[{ value: null, label: ALL.type }, ...LTYPES.filter(t => (tree.typeCount[t.value] || 0) > 0)].map(t => ({
-                key: t.value ?? '', label: `${t.label}${t.extra ? ' *' : ''}`, badge: t.value ? tree.typeCount[t.value] : undefined,
+                key: t.value ?? '', label: `${tr(t.label)}${t.extra ? ' *' : ''}`, badge: t.value ? tree.typeCount[t.value] : undefined,
                 title: t.extra ? tr("ยังไม่มีใน master ประเภทไลน์ปัจจุบัน (ต้องเพิ่มถ้าทำ multi-company จริง)") : undefined }))} />
             <InfoMore size={11.5}>
               {tr("ประเภทไลน์ของ")} <b>TSAT4</b> {tr("มาจากที่ตั้งไว้ในหน้า ⚙️ ตั้งค่าผังไลน์")} ·
@@ -596,7 +596,7 @@ export default function GroupOverview() {
               </div>
               <WorldFactoryMap
                 comps={tree.allComps}
-                countries={COUNTRY_META}
+                countries={COUNTRY_META.map(c => ({ ...c, name: tr(c.name) }))}
                 groups={ORG.groups.map(g => ({ key: g.key, icon: g.icon, short: tr(g.short) }))}
                 isMobile={isMobile}
                 height={isMobile ? 420 : 500}
@@ -630,7 +630,7 @@ export default function GroupOverview() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                       <span style={{ fontSize: 24 }}>{g.icon}</span>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 16, fontWeight: 700 }}>{g.name}</div>
+                        <div style={{ fontSize: 16, fontWeight: 700 }}>{tr(g.name)}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(g.desc)}</div>
                       </div>
                     </div>
@@ -693,7 +693,7 @@ export default function GroupOverview() {
           {sel.axis === 'map' && bizNode.thaiMap && (
             <div style={card}>
               <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
-                {bizNode.icon} {bizNode.name} — {tr("แผนที่พื้นที่")}
+                {bizNode.icon} {tr(bizNode.name)} — {tr("แผนที่พื้นที่")}
               </div>
               <ThailandZoneMap
                 zones={[bizNode]}
@@ -707,7 +707,7 @@ export default function GroupOverview() {
           )}
 
           <div style={card}>
-            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{tr('เทียบผลการผลิตรายบริษัท —')} {bizNode.icon} {bizNode.name}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{tr('เทียบผลการผลิตรายบริษัท —')} {bizNode.icon} {tr(bizNode.name)}</div>
             <RankBars items={bizNode.companies} onPick={(c) => setPickComp(c)} />
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 9 }}>
               {tr("เรียงตาม")} OEE · <b>{tr('คลิกชื่อบริษัทเพื่อดูรายไลน์')}</b>
@@ -787,7 +787,7 @@ export default function GroupOverview() {
               {compNode.real
                 ? <span style={{ fontSize: 11, color: 'var(--green)', border: '1px solid var(--green)', borderRadius: 'var(--r-xs)', padding: '1px 7px' }}>{tr('ข้อมูลจริง')}</span>
                 : <span style={{ fontSize: 11, color: 'var(--amber)', border: '1px dashed var(--amber)', borderRadius: 'var(--r-xs)', padding: '1px 7px' }}>{tr('ตัวเลขจำลอง')}</span>}
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{compNode.name} · {compNode.region}</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(compNode.name)} · {tr(compNode.region)}</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 640 }}>

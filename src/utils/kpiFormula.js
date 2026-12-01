@@ -128,13 +128,13 @@ export function formulaNoteText(info, month, { labelOf = null, def = null } = {}
   const m = Number(month);
   const miss = info.missing?.[m];
   if (miss?.length) {
-    const txt = miss.map(x => (x.scope ? `${x.label} (${scopeText(x.scope, labelOf)})` : x.label)).join(' · ');
-    return info.usedManual?.includes(m) ? `✍️ ใช้ค่ากรอกมือ — สูตรยังขาด ${txt}` : `ขาดตัวเลขฐาน: ${txt}`;
+    const txt = miss.map(x => (x.scope ? `${tr(x.label)} (${scopeText(x.scope, labelOf)})` : tr(x.label))).join(' · ');
+    return info.usedManual?.includes(m) ? `✍️ ${tr('ใช้ค่ากรอกมือ — สูตรยังขาด')} ${txt}` : `${tr('ขาดตัวเลขฐาน:')} ${txt}`;
   }
   if (info.usedManual?.includes(m) && info.months?.[m] != null) {
     return `✍️ ใช้ค่ากรอกมือ — สูตรคำนวณได้ ${def ? fmtKpi(info.months[m], def) : fmtBaht(info.months[m])} แต่ใช้กำลังคนประมาณจากทะเบียนพนักงาน จึงไม่ทับค่าที่กรอกไว้`;
   }
-  const parts = (info.formula?.vars || Object.keys(info.inputs?.[m] || {})).map(v => `${baseVarOf(v)?.label?.split(' (')[0] || v} ${fmtBaht(info.inputs?.[m]?.[v])} (${scopeText(info.varScopes?.[v], labelOf)}${info.inputSrc?.[m]?.[v] === 'auto' ? ' · ≈ทะเบียนพนักงาน' : ''})`);
+  const parts = (info.formula?.vars || Object.keys(info.inputs?.[m] || {})).map(v => `${tr(baseVarOf(v)?.label?.split(' (')[0] || v)} ${fmtBaht(info.inputs?.[m]?.[v])} (${scopeText(info.varScopes?.[v], labelOf)}${info.inputSrc?.[m]?.[v] === 'auto' ? ' · ≈ทะเบียนพนักงาน' : ''})`);
   const val = info.months?.[m];
   return `🧮 ${info.label} = ${info.expr} → ${parts.join(' · ')}${val != null && def ? ` = ${fmtKpi(val, def)}` : ''}`;
 }
@@ -146,7 +146,7 @@ export function formulaSummaryText(info) {
   const bits = [`🧮 ${info.label} = ${info.expr}`];
   if (info.computed?.length) bits.push(`คำนวณได้ ${info.computed.length} เดือน`);
   if (info.usedManual?.length) bits.push(`✍️ ใช้ค่ากรอกมือ ${info.usedManual.length} เดือน`);
-  if (missN) bits.push(`ขาดตัวเลขฐาน ${missN} เดือน`);
+  if (missN) bits.push(`${tr('ขาดตัวเลขฐาน')} ${missN} ${tr('เดือน')}`);
   return bits.join(' · ');
 }
 

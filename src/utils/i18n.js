@@ -87,6 +87,8 @@ export const dateLocale = (lang = cur) => (lang === 'th' ? 'th-TH' : 'en-GB');
 
 export const unitDays = (n, lang = cur) => (lang === 'th' ? 'วัน' : (Number(n) === 1 ? 'day' : 'days'));
 /** หน่วย "ใบ" (ใบงาน/ใบซ่อม/ใบตรวจ) ที่ตามหลังตัวเลข — อังกฤษผันพหูพจน์ (`5 sheets` · `1 sheet`) · ไทยคงเดิม */
+/** ชื่อคนพร้อมคำนำหน้า — ไทย `คุณสมชาย` · อังกฤษ = ชื่อเฉยๆ (ไม่แปล "คุณ" เป็น you) */
+export const personWithHonorific = (name, lang = cur) => (lang === 'th' ? `คุณ${name}` : String(name));
 export const unitSheets = (n, lang = cur) => (lang === 'th' ? 'ใบ' : (Number(n) === 1 ? 'sheet' : 'sheets'));
 
 /** `allOf(noun)` ฝั่งอังกฤษ — `ทุก<คำนาม>` → `All <noun>` (คำนามแปลต่อผ่าน tr) */

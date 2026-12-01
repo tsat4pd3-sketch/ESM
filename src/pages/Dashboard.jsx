@@ -1100,7 +1100,7 @@ export default function Dashboard({ view = 'timeline' }) {
           { label: 'อัตราการมาทำงาน', value: attendRate, unit: '%', tone: attendRate == null ? 'none' : attendTone(attendRate), need: attendRate == null ? null : `${tr("อัตราการมาทำงาน")} ${attendRate}% (${tr("มา")} ${present.length} · ${tr("ขาด")} ${absent.length})` },
           { label: 'PPE ครบ', value: ppeRate, unit: '%', tone: ppeRate == null ? 'none' : ppeRate >= 90 ? 'good' : ppeRate >= 70 ? 'warn' : 'bad', need: ppeRate == null ? null : `PPE ${tr("ครบแค่")} ${ppeRate}% ${tr("ของคนที่มา")}` },
           { label: 'OT', value: otCount, unit: tr("คน"), tone: 'none' },
-          { label: '4M รอ', value: visibleFourMLogs.length, unit: tr("รายการ"), tone: toneOf({ value: visibleFourMLogs.length, zeroIsGood: true, over: 'warn' }), need: `4M ${tr("รออนุมัติ")} ${visibleFourMLogs.length} ${tr("รายการ")}` },
+          { label: tr("4M รอ"), value: visibleFourMLogs.length, unit: tr("รายการ"), tone: toneOf({ value: visibleFourMLogs.length, zeroIsGood: true, over: 'warn' }), need: `4M ${tr("รออนุมัติ")} ${visibleFourMLogs.length} ${tr("รายการ")}` },
         ], { now });
         return (
           <div data-tv-item style={{ marginBottom: 12, fontSize: T(14, 22), lineHeight: 1.5, color: 'var(--text2)' }}>
@@ -1754,7 +1754,7 @@ export default function Dashboard({ view = 'timeline' }) {
                       const hits = dtWindows.filter(w => w.s < b && w.e > a && (!lineName || w.line_name === lineName));
                       return hits.length
                         ? ` · ${tr("สาเหตุที่เป็นไปได้")}: ${hits.map(dtLabel).join(' · ')}`
-                        : ' · ไม่มีบันทึก downtime ในช่วงนี้';
+                        : ` · ${tr('ไม่มีบันทึก downtime ในช่วงนี้')}`;
                     };
 
                     // แยกแถวตามชื่อ product (ไม่ใช่ mat_no) — เพื่อไม่ให้ product ต่างกัน (เช่น RH60 / LH61) ปนแถวเดียวกัน

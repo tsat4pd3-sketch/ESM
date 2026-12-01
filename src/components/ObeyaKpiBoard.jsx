@@ -139,7 +139,7 @@ const SRC_PAGE_NAMES = { '/oee-analytics': 'OEE Analytics', '/safety': 'Safety',
 const srcPageName = (to) => SRC_PAGE_NAMES[String(to || '').split('?')[0]] || String(to || '').split('?')[0].replace(/^\//, '');
 /* ตัวเลขฐานของสูตรบนจอ — บาท ≥ 1 ล้าน = MB · ไม่งั้น บ. · ตัวแปรอื่นตามหน่วยของมัน (ใช้ร่วมบรรทัดรอง 🧮 + insight 🔍) */
 const fmtInVar = (v, x) => { const u = baseVarOf(v)?.unit || ''; if (x == null) return '—'; if (u === 'บาท') return Math.abs(x) >= 1e6 ? `${(x / 1e6).toLocaleString(dateLocale(), { maximumFractionDigits: 1 })} MB` : `${Math.round(x).toLocaleString(dateLocale())} ${tr("บ.")}`; return `${Number(x).toLocaleString(dateLocale(), { maximumFractionDigits: 1 })} ${u}`; };
-const toLamp = (st, why) => ({ status: st === ST.unknown ? 'none' : st, label: st === ST.unknown ? (why?.startsWith('ยังไม่มี') || why?.startsWith('ยังไม่กรอก') ? tr('ยังไม่มีข้อมูล') : tr('ไม่มีเป้า')) : LAMP_LABEL[st], why: why || '' });
+const toLamp = (st, why) => ({ status: st === ST.unknown ? 'none' : st, label: st === ST.unknown ? (why?.startsWith('ยังไม่มี') || why?.startsWith('ยังไม่กรอก') ? tr('ยังไม่มีข้อมูล') : tr('ไม่มีเป้า')) : tr(LAMP_LABEL[st]), why: why || '' });
 
 /* แผ่น KPI บนมือถือ: หัว (ชื่อ·ตัวเลขใหญ่·ไฟ) ~90px + กราฟ ~200px + ท้าย — อ่านออก ไม่ต้องเลื่อนในแผ่น */
 const MOBILE_SHEET_H = 330;
@@ -679,7 +679,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
           : def?.score_by_plan ? `${tr("เดือนนี้ยังไม่มีแผนสะสม — เทียบเป้าทั้งปี")} ${fmtBar(sc.bars.target_compare, sc.bars.target_value, unit)}${cb}`
           : `${tr("เทียบ")} Target ${fmtBar(sc.bars.target_compare, sc.bars.target_value, unit)}${cb}`;
       } else {
-        why = r.auto && !fromDept ? 'ยังไม่ตั้งเป้า — ตั้งที่แท็บ ⚙️ ปุ่ม 🎯 ท้ายแถว' : 'ยังไม่ตั้งเป้า — ตั้งที่แท็บ ⚙️ ตอนแก้นิยาม KPI';
+        why = r.auto && !fromDept ? tr('ยังไม่ตั้งเป้า — ตั้งที่แท็บ ⚙️ ปุ่ม 🎯 ท้ายแถว') : tr('ยังไม่ตั้งเป้า — ตั้งที่แท็บ ⚙️ ตอนแก้นิยาม KPI');
       }
       if (stale) why = `${tr("ค่าล่าสุด")} ${monthLabel(valueKey)} (${monthLabel(monthKey)} ${tr("ยังไม่กรอก")}) · ${why}`;
       const curFilled = value != null && !!series.find(p => p.k === valueKey)?.manualFill;
@@ -739,7 +739,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
       id: `a-${a.id}`, icon: a.source === 'obeya' ? '🏛️' : '🌅', kind: 'action',
       // หัวข้อว่าง/ช่องว่างล้วน = เขียนให้รู้ว่าว่าง ห้ามปล่อยแถวไม่มีชื่อ (UX audit 05/10)
       title: (a.problem || '').trim() || tr('(ไม่มีหัวข้อ)'),
-      meta: [a.line_name, a.assignee ? `ผู้รับผิดชอบ ${a.assignee}` : 'ยังไม่ระบุผู้รับผิดชอบ'].filter(Boolean).join(' · '),
+      meta: [a.line_name, a.assignee ? `${tr('ผู้รับผิดชอบ')} ${a.assignee}` : tr('ยังไม่ระบุผู้รับผิดชอบ')].filter(Boolean).join(' · '),
       due: a.due_date || null, color: 'var(--blue)', to: a.source === 'obeya' ? '/obeya?tab=sqdcm' : '/morning-meeting',
     }));
     const sf = (data.safety || []).filter(e => e.status === 'open').map((e) => {
@@ -1306,7 +1306,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
     data?.openSess && monthKey === today.slice(0, 7) ? `วันนี้ยังมี ${data.openSess} กะที่ยังไม่ปิด — ตัวเลขเดือนนี้ยังไม่ครบ` : null,
     scopeNoLines ? `${scopeText} ไม่มีไลน์ผลิตในผัง — ไม่มีแผ่น OEE/PPM ให้ (ตัวเลขเกิดจากกะผลิต) · แผ่นที่เห็น = KPI กรอกมือที่ตั้งไว้ที่แท็บ ⚙️` : null,
     err ? `โหลดไม่สำเร็จ: ${err}` : null,
-    runRateN ? `📅 ${runRateN} แผ่นคาดปลายปีจาก "ทำได้เท่าที่ผ่านมา" (แท่งโปร่ง ≈) — ใส่แผนรายเดือนที่แท็บ ⚙️ แถว 📅 แผน แล้วจะใช้แผนแทน` : null,
+    runRateN ? `📅 ${runRateN} ${tr('แผ่นคาดปลายปีจาก "ทำได้เท่าที่ผ่านมา" (แท่งโปร่ง ≈) — ใส่แผนรายเดือนที่แท็บ ⚙️ แถว 📅 แผน แล้วจะใช้แผนแทน')}` : null,
   ].filter(Boolean);
 
   const moveSheet = async (key, dir) => {
@@ -1455,7 +1455,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
                 big={todo.length ? String(overdue || todo.length) : '0'} unit={overdue ? 'รายการเกินกำหนด' : tr("รายการค้าง")}
                 stat={todo.length
                   ? (overdue ? { status: 'bad', label: `${tr("เกินกำหนด")} ${overdue}`, why: `${tr("มี")} ${overdue} ${tr("รายการเลยวันครบกำหนดแล้วยังไม่ปิด")}` }
-                    : { status: 'warn', label: `${tr("ค้าง")} ${todo.length}`, why: 'ยังมีงานค้างที่ยังไม่ปิด' })
+                    : { status: 'warn', label: `${tr("ค้าง")} ${todo.length}`, why: tr('ยังมีงานค้างที่ยังไม่ปิด') })
                   : { status: 'none', label: 'ไม่มีงานค้าง', why: 'ไม่มี action/เหตุความปลอดภัยที่ค้างในส่วนงานนี้ — ถ้าเพิ่งเปิดใช้ ตรวจว่ามีการบันทึกจริงไหม' }}
                 link={tr("ไปหน้าประชุมเช้า")} onLink={() => goTo('/morning-meeting')}>
                 <div style={{ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3, padding: '0 4px' }}>

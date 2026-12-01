@@ -226,7 +226,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
                 {tr("ขอ")} {Number(a.request_qty || 0).toLocaleString()} {tr("ชิ้น")}
                 {' · '}{tr('แจ้ง')} {hhmm(a.requested_at)}{wait != null ? ` (${tr("รอมาแล้ว")} ${wait.toLocaleString()} ${tr("นาที")})` : ''}
                 {a.requested_by ? ` · ${tr("โดย")} ${a.requested_by}` : ''}
-                {' · '}{reqSourceMeta(a.source).short}
+                {' · '}{tr(reqSourceMeta(a.source).short)}
               </div>
             </div>
             {muted && (
