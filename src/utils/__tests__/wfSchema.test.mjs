@@ -47,3 +47,52 @@ test('wfFlow — ยื่นใบ + ขั้นตามนิยาม · �
   assert.equal(wfFlow({ status: 'weird' }, flow).known, false);
   assert.match(wfFlow({ status: 'in_progress', current_step: 0, blocked_reason: 'ไม่มีใคร' }, flow).waiting, /หาผู้อนุมัติไม่ได้/);
 });
+
+/* ── 30/11 หน้าออกแบบใช้ง่ายขึ้น (ร่างจริง IO-GL / PM Machine) ─────────────────────────── */
+import { presetOf, APPROVER_PRESETS, stepKindWarning, validateDefDetailed, autoDefKey, dedupeFieldKeys } from '../wfSchema.js';
+
+test('presetOf — assignee เดิมจับคู่ตัวเลือกภาษาคนได้ · ไม่ตรง = custom · ว่าง = ""', () => {
+  for (const p of APPROVER_PRESETS.filter(x => !x.custom)) assert.equal(presetOf(p.assignee), p.id, p.id);
+  assert.equal(presetOf({}), '');
+  assert.equal(presetOf({ rule: 'perm_in_unit', perm: 'lpa:manage', unit: 'PD1' }), 'custom');
+  assert.equal(presetOf({ rule: 'perm_in_line', perm: 'four_m:approve_sv' }), 'custom');
+  assert.equal(presetOf({ rule: 'creator_head', levels: 3 }), 'custom');
+});
+
+test('stepKindWarning — ชื่อ "อนุมัติ" แต่ตั้งรับทราบ = เตือน (ร่าง IO-GL)', () => {
+  assert.match(stepKindWarning({ label: 'หัวหน้างานอนุมัติ', kind: 'ack' }), /รับทราบ/);
+  assert.equal(stepKindWarning({ label: 'หัวหน้างานอนุมัติ', kind: 'approve' }), null);
+  assert.equal(stepKindWarning({ label: 'แจ้งผู้เกี่ยวข้อง', kind: 'ack' }), null);
+});
+
+test('validateDefDetailed — บอกส่วน + ลำดับที่ผิด · validateDef ข้อความเท่าเดิม', () => {
+  const d = validateDefDetailed({ key: 'ok_key', name: '', ownerSection: 'PD3',
+    form: { fields: [{ key: 'f1', type: 'text', label: '' }] },
+    flow: { steps: [{ key: 's1', label: 'x', assignee: {} }] }, startRoles: [] });
+  assert.ok(d.some(e => e.where === 'info' && /ชื่อใบงาน/.test(e.msg)));
+  assert.ok(d.some(e => e.where === 'field' && e.i === 0 && /ชื่อช่อง/.test(e.msg)));
+  assert.ok(d.some(e => e.where === 'step' && e.i === 0 && /ผู้อนุมัติ/.test(e.msg)));
+  assert.ok(d.some(e => e.where === 'roles'));
+  assert.ok(validateDefDetailed({ key: 'Rev 00' }).some(e => e.where === 'advanced'));
+});
+
+test('autoDefKey — ผ่านกติการหัสใบ · ตรึงเวลาได้ (ด่านนาฬิกา +400 วัน)', () => {
+  const k = autoDefKey(1764500000000, () => 0.5);
+  assert.match(k, /^[a-z][a-z0-9_]{1,39}$/);
+  assert.equal(k, autoDefKey(1764500000000, () => 0.5));
+});
+
+test('dedupeFieldKeys — รหัสช่องซ้ำ (ร่าง PM Machine มี f1 สองช่อง) ตั้งใหม่ · ช่องที่ไม่ซ้ำไม่แตะ', () => {
+  const { fields, changed } = dedupeFieldKeys([{ key: 'f1', label: 'a' }, { key: 'f2', label: 'b' }, { key: 'f1', label: 'c' }]);
+  assert.equal(changed, 1);
+  assert.deepEqual(fields.map(f => f.key), ['f1', 'f2', 'f3']);
+  assert.equal(fields[2].label, 'c');
+  assert.equal(dedupeFieldKeys([{ key: 'a1' }]).changed, 0);
+});
+
+test('checkData — ช่องหลายค่า: array ว่าง = ยังไม่กรอก (ตรงกับ wf_check_data 20261130)', () => {
+  const F = { fields: [{ key: 'm', type: 'machine_multi', label: 'เครื่อง', required: true }] };
+  assert.equal(checkData(F, { m: [] }), 'กรุณากรอก: เครื่อง');
+  assert.equal(checkData(F, { m: ['', ' '] }), 'กรุณากรอก: เครื่อง');
+  assert.equal(checkData(F, { m: ['SP-10'] }), null);
+});

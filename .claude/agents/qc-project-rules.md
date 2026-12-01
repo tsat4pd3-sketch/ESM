@@ -569,3 +569,6 @@ model: inherit
 ### ด่านที่เพิ่ม 2026-11-20
 - **📈 อนิเมชันกราฟ** (UI-CONVENTIONS §6.34c · ด่าน `chart-anim-shared` + `src/utils/__tests__/chartAnim.test.mjs`): ทุก series ของ Recharts (`<Bar|Line|Area|Pie|Radar|Scatter>`) ต้องมี `{...chartAnim()}` จาก `src/utils/motion.js` · เจอ `isAnimationActive=` ในหน้า = ขัดกฎ · แถบที่วาดเองด้วย div ใช้ `animClass('sweep'|'grow')` ห้ามเขียน `@keyframes` ใหม่สำหรับกราฟในหน้า
 - **⚡ ค่าไฟหลายชั้น** (`docs/ENERGY_MONITORING_DESIGN.md` §15.3.5–6): ยอดรวมตู้/ทั้งหน้า/สัดส่วนโหลด นับเฉพาะมิเตอร์ชั้นบนสุด (`!m.parent`) — ผลรวมที่บวกทุกมิเตอร์ใน `buildLiveBoard().meters` ตรงๆ = นับซ้ำ (ใช้ `totals`/`panels`/`loadShare()` ของกลาง)
+
+### ด่านที่เพิ่ม 2026-11-30
+- **🔗 4M ผ่าน e-Workflow** (`docs/modules/e-workflow.md` §4M เข้า e-Workflow): ยิง Telegram ใบ 4M ใหม่ (`send-notification` event `new_4m`) ต้องผ่าน `notifyFourMTelegram()` (`src/utils/fourMEngine.js` · ด่าน `four-m-new-telegram-via-gate`) · จอที่อนุมัติ 4M ต้องเช็คใบงานก่อน — ใบที่มีใบงาน in_progress กดผ่าน RPC `four_m_wf_act` เท่านั้น (ปุ่มเดิมโดน DB บล็อก)

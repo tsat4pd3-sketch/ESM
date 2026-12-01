@@ -56,15 +56,18 @@ import { ALL, SHIFT_OPTIONS } from '../utils/filterLabels';
 import useTimeRange from '../utils/useTimeRange';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { urlParam, urlPick, urlBool } from '../utils/urlInit';
-import { parseScopeKey } from '../utils/orgScope';
+
 import NoticeBar from '../components/NoticeBar';
 import StepFlow from '../components/StepFlow';
 import { fourMFlow, fourMSelfBlock } from '../utils/fourMFlow';
+import { loadFourMEngine, fourMEngineRow, notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ผ่าน e-Workflow (30/11)
+import { notifyEvent } from '../utils/notifyEvent';
 import { isSelfName } from '../utils/selfSign';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 
 /* โลโก้สำหรับฝังในใบพิมพ์ — cache ต่อ "url" ไม่ใช่ตัวเดียวตายตัว (QC audit 08/10)
    🔴 ต้องรับ url ได้ เพราะ doc_control อัปโลโก้ทับรายฟอร์มได้ (`doc_forms.logo_url`)
@@ -240,13 +243,18 @@ function ScopeUnresolvedNote({ scope, linesLoaded }) {
   return null;
 }
 
-function urlScopeSeed() {
-  const sc = parseScopeKey(urlParam('scope'));
-  if (sc.kind === 'section') return { section: sc.value, dept: '', line: '' };
-  if (sc.kind === 'department') return { section: '', dept: sc.value, line: '' };
-  if (sc.kind === 'line' || sc.kind === 'line_group') return { section: '', dept: '', line: sc.value };
-  return null;
-}
+/* ขอบเขตตั้งต้นของแท็บ — อ่านจาก URL (2026-11-30 · คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย")
+   🔴 แต่ละแท็บของหน้านี้ unmount เมื่อสลับ ⇒ state ในแท็บหายทุกครั้ง **กลับมาแท็บเดิมก็ต้องเลือกใหม่**
+      แก้โดยให้ "ค่าที่เลือก" ไปอยู่ที่ URL (`?section=&dept=&unit=`) แล้วทุกแท็บ seed จากที่เดียวกัน
+   · `?scope=kind:value` (ลิงก์เจาะมาจากบอร์ดอื่น) ยังอ่านได้เหมือนเดิม — ใช้เมื่อ URL ยังไม่มีค่าที่คนเลือก
+   · ชื่อช่องในหน้านี้: `dept` ของ seed = **แผนกตามผังองค์กร** (ตรงกับ `?unit=` ของชุดกลาง)
+     ส่วนไลน์/กลุ่มไลน์ที่เลือกอยู่ที่ `?dept=` ของชุดกลาง (ชื่อไลน์) */
+const scopeSeedOf = (ps) => (ps?.any
+  ? { section: ps.section, dept: ps.unit, line: ps.lineName }   // `dept` ของ seed = แผนกผังองค์กร (= `?unit=`)
+  : null);
+/** ชื่อไลน์จากค่าในช่อง (อาจเป็น id เมื่อแท็บนั้นใช้ `valueKey="id"`) — ไม่เจอ = คืนค่าเดิม */
+const lineNameOf = (lines, v) => (!v ? '' :
+  ((lines || []).find(l => String(l.id) === String(v) || l.name === v)?.name || String(v)));
 /** ชื่อไลน์จากลิงก์ → id (เป็น string) · ไม่เจอ = null */
 const seedLineId = (seed, lines) => {
   if (!seed?.line) return null;
@@ -742,7 +750,9 @@ function DailyTab() {
   const isDay = (now.getHours() * 60 + now.getMinutes()) >= 480 && (now.getHours() * 60 + now.getMinutes()) < 1200;
   const orgSectionList = useOrgSections();
   const deptsOf        = useOrgDepts();
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า) · null = ไม่มี
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  // (`scope` ด้านล่าง = ขอบเขต "สิทธิ์ของบัญชี" คนละเรื่องกัน — ห้ามปน)
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [date, setDate]   = useState(getWorkDate());
   const [shift, setShift] = useState(() => urlPick('shift', ['all', 'day', 'night'], isDay ? 'day' : 'night'));
   const [logs, setLogs]   = useState([]);
@@ -864,7 +874,8 @@ table{border-collapse:collapse;width:100%}
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
         <LineScopeSelect lines={linesInScope} sections={dailySections} section={dailySection} line={dailyLine} unit={dailyDept} pickDept valueKey="id"
-          onChange={(sec, ln, { unit }) => { setDailySection(ln || unit ? '' : sec); setDailyLine(ln); setDailyDept(unit || ''); }} />
+          onChange={(sec, ln, info) => { const { unit } = info; setDailySection(ln || unit ? '' : sec); setDailyLine(ln); setDailyDept(unit || '');
+            pageScope.set(sec, lineNameOf(linesInScope, ln), info); }} />
         <select value={dailyTeam} onChange={e => setDailyTeam(e.target.value)}>
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
@@ -1347,7 +1358,8 @@ function RangeTab() {
   const [lines, setLines] = useState([]);
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   /* ?scope= — แผนก: ตั้งชื่อไว้ก่อน แล้ว <LineScopeSelect onUnitLines> เติมชุดไลน์ให้เมื่อผังโหลดเสร็จ (20/10) */
-  const [scopeSeed] = useState(urlScopeSeed);
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [rangeSection, setRangeSection] = useState(scopeSeed?.section ?? '');
   const [rangeUnit, setRangeUnit] = useState({ name: scopeSeed?.dept || '', lines: [] });   // แผนก (org) → ชุดไลน์ (02/10)
   const [rangeLine, setRangeLine] = useState('');
@@ -1441,7 +1453,8 @@ table{border-collapse:collapse;width:100%}
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
         <LineScopeSelect lines={rangeLinesInScope} sections={rangeSections} section={rangeSection} line={rangeLine} unit={rangeUnit.name} pickDept valueKey="id" onUnitLines={ul => setRangeUnit(u => fillUnitLines(u, ul))}
-          onChange={(sec, ln, { unit, lines: ul }) => { setRangeSection(ln || unit ? '' : sec); setRangeLine(ln); setRangeUnit({ name: unit || '', lines: unit ? ul : [] }); }} />
+          onChange={(sec, ln, info) => { const { unit, lines: ul } = info; setRangeSection(ln || unit ? '' : sec); setRangeLine(ln); setRangeUnit({ name: unit || '', lines: unit ? ul : [] });
+            pageScope.set(sec, lineNameOf(rangeLinesInScope, ln), info); }} />
         <select value={rangeTeam} onChange={e => setRangeTeam(e.target.value)}>
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
@@ -1536,12 +1549,15 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   const tr = useTimeRange({ defaultDays: 7 });
   const { from, to } = tr;
   /* ?scope= — แผนก: ชุดไลน์เติมผ่าน <LineScopeSelect onUnitLines> (20/10) · ไลน์ตั้งหลังโหลดทะเบียน ให้ครอบครัวไลน์ครบ */
-  const [scopeSeed] = useState(urlScopeSeed);
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [line,        setLine]        = useState('');
   const [cat,         setCat]         = useState(() => urlPick('cat', Object.keys(CAT_META), ''));
   const [statusFilter,setStatusFilter]= useState(() => STATUS_META[initStatus] ? initStatus : ''); // validate ค่าจาก URL
   const [focus,       setFocus]       = useState(focusId);  // id ใบที่เน้นอยู่ ('' = ไม่เน้น)
   const [logs,        setLogs]        = useState([]);
+  /* 🔗 ใบงาน e-Workflow ของใบที่รออนุมัติ — Map(logId → {inst,tasks}) · null = อ่านไม่ได้ (ห้ามถือว่าไม่มี) */
+  const [engine,      setEngine]      = useState(() => new Map());
   const [lines,       setLines]       = useState([]);
   /* 🔴 เริ่ม `true` — เริ่ม false = เฟรมแรกวาด "ไม่มีข้อมูล"/"ไม่พบใบที่เลือก" ทั้งที่ยังไม่ได้ยิงคิวรี (28/10) */
   const [loading,     setLoading]     = useState(true);
@@ -1630,6 +1646,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     setLoading(true);
     const data = await fetchAllRows(buildQ);
     setLogs(data || []);
+    setEngine(await loadFourMEngine((data || []).filter(l => ['pending', 'pending_qa'].includes(l.status)).map(l => l.id)));
 
     const allIds = [...new Set((data || []).flatMap(l => [l.sv_approved_by, l.approved_by].filter(Boolean)))];
     if (allIds.length) {
@@ -1641,7 +1658,24 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     setLoading(false);
   };
 
+  /* 🔗 ใบที่เดินผ่าน e-Workflow: กดผ่าน RPC `four_m_wf_act` (engine เขียนผลกลับ four_m_logs ให้เอง · ปุ่มเดิมถูกบล็อกที่ DB) */
+  const engineAct = async (log, action, comment, qaImageUrl) => {
+    const er = fourMEngineRow(engine?.get(String(log.id)), myUid);
+    if (!er.mine) { toast.error('ใบนี้ไม่ได้มอบให้คุณ — โหลดใหม่'); load(); return false; }
+    const { data, error } = await supabase.rpc('four_m_wf_act', {
+      p_task: er.mine.id, p_action: action, p_comment: comment || null, p_expected_rev: er.rev, p_qa_image_url: qaImageUrl || null,
+    });
+    if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); load(); return false; }
+    for (const n of data?.notify || []) {
+      const users = (n.users || []).filter(Boolean);
+      if (users.length) notifyEvent({ event: n.event, lines: [n.text], extra_user_ids: users.slice(0, 20), line_name: log.line_name,
+        ref_table: 'four_m_logs', ref_id: log.id, link: `/report?tab=4&from=${log.work_date || ''}&focus=${log.id}` });
+    }
+    return true;
+  };
+
   const handleApprove = async (log) => {
+    const er = fourMEngineRow(engine?.get(String(log.id)), myUid);
     /* 🚫 กันอนุมัติใบตัวเอง — เช็คซ้ำตอนกดจริง (ไม่พึ่งแค่การซ่อนปุ่ม) */
     const selfBlock = fourMSelfBlock(log, myUid);
     if (selfBlock) { toast.error(selfBlock.text); return; }
@@ -1659,6 +1693,17 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
        · แจ้งเตือนยิงออกทันทีที่สถานะเปลี่ยน ⇒ ถอนเงียบไม่ได้
        ⚠️ ขั้น QA (`pending_qa`) ไม่ต้องถามซ้ำ — มี modal ที่ต้องแนบรูป + กด submit อยู่แล้ว
           และ "ตีกลับ" ต้องพิมพ์เหตุผล = มีด่านโดยธรรมชาติ (ห้ามถามพร่ำเพรื่อ · UI §5.4) */
+    if (er.engine) {
+      if (!await confirmSign({
+        what: 'อนุมัติใบ 4M (หัวหน้างาน)', docLabel: 'ใบ 4M',
+        orderNo: [log.category, log.line_name, er.docNo].filter(Boolean).join(' · ') || log.id,
+        actor: fullName, as: 'หัวหน้างาน (SV) — ตามที่ e-Workflow มอบหมาย',
+        effect: log.requires_qa !== false ? 'ส่งต่อให้ QA ตรวจ + แจ้งเตือนในแอปทันที' : 'อนุมัติปิดเลย (ใบนี้ไม่ต้องผ่าน QA) + แจ้งเตือนในแอปทันที',
+      })) return;
+      if (await engineAct(log, 'approve')) toast.success(log.requires_qa !== false ? 'SV Approved → รอ QA' : 'Approved เรียบร้อย');
+      load();
+      return;
+    }
     if (!await confirmSign({
       what: 'อนุมัติใบ 4M (หัวหน้างาน)',
       docLabel: 'ใบ 4M',
@@ -1712,6 +1757,22 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
         qa_image_url = supabase.storage.from('four-m-images').getPublicUrl(path).data.publicUrl;
       }
 
+      if (fourMEngineRow(engine?.get(String(qaApproveModal.id)), myUid).engine) {
+        if (await engineAct(qaApproveModal, 'approve', null, qa_image_url)) {
+          if (qa_image_url && qaApproveModal.qa_image_url?.includes('/four-m-images/')) {
+            const oldPath = decodeURIComponent(qaApproveModal.qa_image_url.split('/four-m-images/')[1] || '').split('?')[0];
+            if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
+          }
+          toast.success('QA Approved เรียบร้อย');
+          setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null);
+        } else if (qa_image_url) {
+          /* RPC ล้ม = ใบไม่ได้ชี้รูปนี้ ⇒ ลบไฟล์ที่เพิ่งอัปทิ้ง (ไม่ทิ้งขยะใน storage) */
+          const p = decodeURIComponent(qa_image_url.split('/four-m-images/')[1] || '').split('?')[0];
+          if (p) supabase.storage.from('four-m-images').remove([p]).catch(() => {});
+        }
+        load();
+        return;
+      }
       const now = new Date().toISOString();
       const update = { status: 'approved', approved_by: user.id, approved_at: now, reject_reason: null, ...(qa_image_url ? { qa_image_url } : {}) };
       const { data: updated, error } = await supabase.from('four_m_logs').update(update)
@@ -1736,6 +1797,11 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     if (!rejectReason.trim()) { toast.error('กรุณาระบุเหตุผล'); return; }
     const { data: { user } } = await supabase.auth.getUser();
     const log = logs.find(l => l.id === rejectModal);
+    if (log && fourMEngineRow(engine?.get(String(log.id)), myUid).engine) {
+      if (await engineAct(log, 'reject', rejectReason.trim())) { toast.success('Rejected แล้ว'); setRejectModal(null); setRejectReason(''); }
+      load();
+      return;
+    }
     let q = supabase.from('four_m_logs').update({
       status: 'rejected', approved_by: user.id, approved_at: new Date().toISOString(), reject_reason: rejectReason.trim(),
     }).eq('id', rejectModal);
@@ -1964,7 +2030,8 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
             {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
             {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
             <LineScopeSelect lines={scopedLines} sections={fourMSections} section={fourMSection} line={line} unit={fourMUnit.name} pickDept onUnitLines={ul => setFourMUnit(u => fillUnitLines(u, ul))}
-              onChange={(sec, ln, { unit, lines: ul }) => { setFourMSection(ln || unit ? '' : sec); setLine(ln); setFourMUnit({ name: unit || '', lines: unit ? ul : [] }); }} />
+              onChange={(sec, ln, info) => { const { unit, lines: ul } = info; setFourMSection(ln || unit ? '' : sec); setLine(ln); setFourMUnit({ name: unit || '', lines: unit ? ul : [] });
+                pageScope.set(sec, lineNameOf(scopedLines, ln), info); }} />
           </>);
         })()}
         <select value={cat} onChange={e => setCat(e.target.value)}>
@@ -2130,9 +2197,12 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                 const svName  = l.sv_approved_by ? (profileMap[l.sv_approved_by] || '...') : null;
                 const qaName  = l.approved_by    ? (profileMap[l.approved_by]    || '...') : null;
                 const needsQA = l.requires_qa !== false;
-                const selfBlock = fourMSelfBlock(l, myUid);
-                const userCanAct = canApproveLog(l) && !selfBlock;
                 const isActionable = ['pending','pending_qa'].includes(l.status);
+                /* 🔗 e-Workflow: ใครกดได้ = งานที่ engine มอบให้ (ไม่ใช่คีย์/ขอบเขตแบบเดิม) · อ่านใบงานไม่ได้ = ห้ามโชว์ปุ่ม */
+                const er = isActionable && engine ? fourMEngineRow(engine.get(String(l.id)), myUid) : { engine: false };
+                const engUnknown = isActionable && engine === null;
+                const selfBlock = er.engine ? null : fourMSelfBlock(l, myUid);
+                const userCanAct = !engUnknown && (er.engine ? !!er.mine : (canApproveLog(l) && !selfBlock));
                 const isFocus = !!focus && l.id === focus;   // แถวที่ถูกเน้น (นิ่ง ไม่กระพริบ — ไม่ใช่ไฟ Andon)
                 return (
                   <tr key={l.id} ref={isFocus ? focusRowRef : null} style={isFocus ? { background: 'var(--amber-dim)' } : undefined}>
@@ -2193,6 +2263,10 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                         ) : (
                           <span style={{ fontSize: 11, color: 'var(--muted)' }} title={selfBlock?.text || undefined}>
                             {l.status === 'pending_qa' ? trI18n("รอ QA") : needsQA ? trI18n("รอ SV → QA") : trI18n("รอหัวหน้า")}
+                            {engUnknown && <><br /><span style={{ color: 'var(--amber)' }}>{trI18n("อ่านใบงาน e-Workflow ไม่ได้ — โหลดใหม่")}</span></>}
+                            {er.engine && <><br /><span style={{ color: er.blocked ? 'var(--red)' : 'var(--text2)' }}>
+                              {er.blocked ? `⛔ ${trI18n("หาผู้อนุมัติไม่ได้")} — ${er.blocked}` : `🔗 e-Workflow · ${trI18n("รอ")} ${er.waiting} ${trI18n("คน")}`}
+                            </span></>}
                             {selfBlock && canApproveLog(l) && <><br /><span style={{ color: 'var(--amber)' }}>{selfBlock.code === 'own_log' ? trI18n("ใบของคุณ — ให้คนอื่นอนุมัติ") : trI18n("คุณเซ็น SV แล้ว — QA ต้องเป็นคนอื่น")}</span></>}
                           </span>
                         )
@@ -2215,7 +2289,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                               const oldPath = decodeURIComponent(oldQaUrl.split('/four-m-images/')[1] || '').split('?')[0];
                               if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
                             }
-                            supabase.functions.invoke('send-notification', { body: { event: 'status_change', log: { ...l, status: 'pending', reject_reason: null } } }).catch(() => {});
+                            notifyFourMTelegram({ event: 'status_change', log: { ...l, status: 'pending', reject_reason: null } });   // ส่วนงานที่ใช้ e-Workflow = DB แจ้งผู้อนุมัติในแอปเอง
                             toast.success('Reset กลับเป็นรออนุมัติแล้ว');
                             load();
                           }}
@@ -2410,6 +2484,7 @@ function DocumentControlPanel() {
    (เดิมชื่อ FilterBar ซ้ำกับของกลาง + ใส่ขนาด inline เอง) */
 
 function EmpScopeFilters({ lines, filterSection, setFilterSection, filterLine, setFilterLine, filterTeam, setFilterTeam, filterDept, setFilterDept }) {
+  const pageScope = usePageScope();   // 🔗 แผงนี้ใช้ร่วม 2 แท็บ (Skill Matrix / ค่าฝีมือ) — เขียนขอบเขตลง URL ชุดเดียวกัน
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
   const { role, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
   const orgSectionList = useOrgSections();
@@ -2428,7 +2503,8 @@ function EmpScopeFilters({ lines, filterSection, setFilterSection, filterLine, s
       {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
       <LineScopeSelect lines={scopedLines} sections={sections} section={filterSection} line={filterLine} valueKey="id"
         unit={setFilterDept ? (filterDept || '') : ''} pickDept={!!setFilterDept}
-        onChange={(sec, ln, { unit }) => { setFilterSection(ln || unit ? '' : sec); setFilterLine(ln); setFilterDept && setFilterDept(unit || ''); }} />
+        onChange={(sec, ln, info) => { const { unit } = info; setFilterSection(ln || unit ? '' : sec); setFilterLine(ln); setFilterDept && setFilterDept(unit || '');
+          pageScope.set(sec, lineNameOf(scopedLines, ln), info); }} />
       <select value={filterTeam} onChange={e => setFilterTeam(e.target.value)}>
         <option value="">{trI18n(ALL.team)}</option>
         {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
@@ -2444,7 +2520,9 @@ function SkillMatrixTab() {
   const [skillDefs,      setSkillDefs]      = useState([]);
   const [employees,      setEmployees]      = useState([]);
   const [loading,        setLoading]        = useState(false);
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า)
+  /* 🔗 แท็บนี้ส่ง state ให้ <EmpScopeFilters> เขียนลง URL — ตัวเองแค่ "อ่านค่าเริ่มต้น" จากที่เดียวกัน */
+  const pageScope = usePageScope();
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [filterLine,     setFilterLine]     = useState('');
   const [filterSection,  setFilterSection]  = useState(scopeSeed?.section ?? '');
   const [filterTeam,     setFilterTeam]     = useState(urlTeam);
@@ -2966,7 +3044,9 @@ function MultiSkillFormTab() {
   const [lines,         setLines]         = useState([]);
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   const [loading,       setLoading]       = useState(false);
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า)
+  /* 🔗 แท็บนี้ส่ง state ให้ <EmpScopeFilters> เขียนลง URL — ตัวเองแค่ "อ่านค่าเริ่มต้น" จากที่เดียวกัน */
+  const pageScope = usePageScope();
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
   const [filterLine,    setFilterLine]    = useState('');
   const [filterSection, setFilterSection] = useState(scopeSeed?.section ?? '');
   const [filterTeam,    setFilterTeam]    = useState(urlTeam);
@@ -4106,7 +4186,8 @@ function AttendanceFormTab() {
   const deptsOf        = useOrgDepts();
   const [year,    setYear]    = useState(today.getFullYear());
   const [month,   setMonth]   = useState(today.getMonth() + 1);
-  const [scopeSeed] = useState(urlScopeSeed);   // ?scope= จากลิงก์ (จอวนหน้า) — แท็บนี้เก็บชื่อไลน์/ส่วนงาน/แผนก ตรงๆ
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));   // ?scope= จากลิงก์ (จอวนหน้า) — แท็บนี้เก็บชื่อไลน์/ส่วนงาน/แผนก ตรงๆ
   const [period,  setPeriod]  = useState(() => urlPeriod(2)); // 1=1-15, 2=16-end
   const [line,    setLine]    = useState(scopeSeed?.line ?? '');
   const [dept,    setDept]    = useState(scopeSeed?.section ?? '');
@@ -4512,7 +4593,8 @@ function AttendanceFormTab() {
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
         <LineScopeSelect lines={attLinesInScope} sections={attSections} section={dept} line={line} unit={empDept} pickDept
-          onChange={(sec, ln, { unit }) => { setDept(ln || unit ? '' : sec); setLine(ln); setEmpDept(unit || ''); }} />
+          onChange={(sec, ln, info) => { const { unit } = info; setDept(ln || unit ? '' : sec); setLine(ln); setEmpDept(unit || '');
+            pageScope.set(sec, lineNameOf(attLinesInScope, ln), info); }} />
         <select value={team} onChange={e => setTeam(e.target.value)}>
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}

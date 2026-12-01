@@ -4,6 +4,9 @@
  * · แบบ SAP = ยอด FG ในช่วง × BOM (ไม่มีขั้น OP) · ESM = ธุรกรรมตัดอัตโนมัติจริงของใบผลิตในช่วงเดียวกัน
  * · ลูกที่ขั้น OP กิน = ต่างรายวันได้ตามจังหวะขั้น (ยอดสะสมควรเท่ากัน) — ติดป้ายให้เห็น ไม่ใช่ความผิด
  * · ⚠️ ใช้ BOM ปัจจุบัน ไม่ใช่ BOM ณ วันผลิต (ยังไม่เก็บประวัติ BOM) — เขียนบอกบนจอ
+ * · 30/11: ESM แยก 2 ทาง — ① ตัดตอนปิดใบผลิต · ② ตัดตอนสโตร์จ่ายวัตถุดิบล็อต (ไม่ผูกใบ · ตามวันที่จ่าย)
+ *   ของย้ายสโตร์→ไลน์ / ส่งลูกค้า ไม่นับ (ไม่ใช่การใช้ผลิต) · พาร์ทที่มีทั้ง ① และ ② ในช่วงเดียว = ล็อตเริ่มกลางช่วง
+ *   (01/12: ตรวจทั้งระบบแล้ว ไม่มีใบผลิตตัดซ้ำหลังมีล็อต — ป้ายเดิม "อาจตัดซ้ำ" ทำให้อ่านผิด จึงเปลี่ยนเป็นข้อความกลาง)
  * คิดที่ RPC `fn_sap_view_consumption` (DR · read-only) · ตารางนี้ไม่เขียนอะไร
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -36,7 +39,7 @@ export default function SapViewConsumption() {
     const { data, error } = await supabaseDR.rpc('fn_sap_view_consumption', { p_from: from, p_to: to });
     setLoading(false);
     if (error) {
-      setErr(error.code === 'PGRST202' ? 'ยังไม่ได้ apply migration 20261120b_sap_view_consumption_dr (DR)' : error.message);
+      setErr(error.code === 'PGRST202' ? 'ยังไม่ได้ apply migration 20261130_sap_view_consumption_lot_dr (DR)' : error.message);
       setRows([]); return;
     }
     setErr(''); setRows(data || []);
@@ -49,7 +52,7 @@ export default function SapViewConsumption() {
 
   const needle = q.trim().toLowerCase();
   const list = useMemo(() => rows
-    .map(r => ({ ...r, sap: Number(r.sap_qty) || 0, esm: Number(r.esm_qty) || 0 }))
+    .map(r => ({ ...r, sap: Number(r.sap_qty) || 0, esm: Number(r.esm_qty) || 0, ord: Number(r.esm_order_qty) || 0, lot: Number(r.esm_lot_qty) || 0 }))
     .map(r => ({ ...r, diff: r.esm - r.sap }))
     .filter(r => view === 'all' || Math.abs(r.diff) > 1e-6)
     .filter(r => !needle || [r.mat_no, r.part_name].some(v => String(v || '').toLowerCase().includes(needle)))
@@ -70,6 +73,8 @@ export default function SapViewConsumption() {
       <NoticeBar tone="info">
         <div>{tr('แบบ SAP = ยอด FG ที่ปิดใบในช่วงนี้ × BOM (SAP ไม่มีขั้น OP ⇒ FG ตัดวัตถุดิบตรง) · ESM = ยอดที่ระบบตัดจริงของใบผลิตช่วงเดียวกัน (รวมขั้น OP)')}</div>
         <div>{tr('🔩 = ขั้น OP เป็นคนกิน ⇒ รายวันต่างได้ตามจังหวะขั้น (ของค้างระหว่างขั้น) ยอดสะสมควรใกล้กัน')}</div>
+        <div>{tr('ESM ตัด 2 ทาง: ตอนปิดใบผลิต (ตามวันผลิตของใบ) + ตอนสโตร์จ่ายวัตถุดิบล็อต (ตามวันที่จ่าย) · ของย้ายสโตร์→ไลน์ และส่งลูกค้า ไม่นับ')}</div>
+        <div>{tr('ป้าย "มีล็อตเริ่มในช่วงนี้" = พาร์ทนี้ถูกตัดทั้ง 2 ทางในช่วงที่เลือก — ปกติคือผลิตก่อนมีล็อต (ตัดตอนปิดใบ) แล้วล็อตเริ่มกลางช่วง (ตัดตอนจ่าย) · ระบบกันไม่ให้ใบผลิตตัดซ้ำหลังมีล็อตแล้ว')}</div>
         <div>⚠️ {tr('คิดด้วย BOM ปัจจุบัน ไม่ใช่ BOM ณ วันผลิต — ช่วงที่มีการแก้ BOM ระหว่างทางจะต่างได้')}</div>
       </NoticeBar>
 
@@ -90,14 +95,21 @@ export default function SapViewConsumption() {
               <thead><tr>
                 <th style={{ ...th, textAlign: 'left' }}>{tr('พาร์ท')}</th>
                 <th style={th}>{tr('แบบ SAP')}</th>
-                <th style={th}>{tr('ESM ตัดจริง')}</th>
+                <th style={th}>{tr('ESM ตัดตอนปิดใบ')}</th>
+                <th style={th}>{tr('ESM ตัดตอนจ่ายล็อต')}</th>
+                <th style={th}>{tr('ESM รวม')}</th>
                 <th style={th}>{tr('ต่าง (ESM − SAP)')}</th>
               </tr></thead>
               <tbody>
                 {list.map(r => (
                   <tr key={r.mat_no}>
-                    <td style={{ ...td, textAlign: 'left' }}>{r.op_eaten && <span title={tr('ขั้น OP เป็นคนกิน')}>🔩 </span>}<MatLabel mat={r.mat_no} name={r.part_name} /></td>
+                    <td style={{ ...td, textAlign: 'left' }}>
+                      {r.op_eaten && <span title={tr('ขั้น OP เป็นคนกิน')}>🔩 </span>}<MatLabel mat={r.mat_no} name={r.part_name} />
+                      {r.ord > 0 && r.lot > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{tr('มีล็อตเริ่มในช่วงนี้')}</span>}
+                    </td>
                     <td style={td}>{fmt(r.sap)}</td>
+                    <td style={td}>{fmt(r.ord)}</td>
+                    <td style={td}>{r.lot ? fmt(r.lot) : '—'}</td>
                     <td style={td}>{fmt(r.esm)}</td>
                     <td style={{ ...td, fontWeight: 700, color: Math.abs(r.diff) < 1e-6 ? 'var(--muted)' : r.diff > 0 ? 'var(--red)' : 'var(--amber)' }}>
                       {r.diff > 0 ? '+' : ''}{fmt(r.diff)}

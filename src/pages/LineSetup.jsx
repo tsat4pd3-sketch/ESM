@@ -618,6 +618,15 @@ export default function LineSetup({ embedded = false } = {}) {
     if (dpCount) invalidateTable('line_delivery_points');   // เปลี่ยนชื่อไลน์ = จุดส่งใน cache ของจออื่นล้าสมัย
     // 🏬 ทะเบียนรหัสคลัง SAP — line_names text[] เหมือนกัน (ผูกที่ไลน์แม่ → เปลี่ยนชื่อแม่แล้วทั้งแผนกหลุดจาก SLoc เงียบ ถ้าไม่ตาม)
     await bumpArr('storage_locations', 'code');
+    /* 🧩 ใบงาน e-Workflow + BBS (30/11 · เคสจริง: ใบ BBS ต.ค. 4 ใบค้างเพราะยังใช้ชื่อไลน์เก่า)
+       ตาราง wf_* เขียนตรงจาก client ไม่ได้ (ด่าน wf-tables-write-via-rpc) ⇒ ผ่าน RPC `wf_rename_line_refs`
+       ซึ่งแก้ wf_grid_sheets (ใบที่ยังไม่เซ็น) · wf_instances ที่ยังเดิน (+หาผู้อนุมัติใหม่ให้ใบที่ค้าง) · bbs_sheets
+       ใบชื่อใหม่รอบเดียวกันมีอยู่แล้ว = ข้าม (รวมข้อมูล 2 ใบเป็นเรื่องที่คนต้องตัดสิน) แล้วบอกบนจอ ห้ามเงียบ */
+    const { data: wfRen, error: eWf } = await supabase.rpc('wf_rename_line_refs', { p_old: old, p_new: name });
+    if (eWf) { if (eWf.code !== '42883') bumpFailed.push('ใบงาน e-Workflow/BBS'); }
+    else if (wfRen?.sheets_conflict || wfRen?.instances_conflict) {
+      toast.info(`${tr("ใบตรวจ/ใบงานของไลน์ชื่อใหม่ในรอบเดียวกันมีอยู่แล้ว")} ${(wfRen.sheets_conflict || 0) + (wfRen.instances_conflict || 0)} ${tr("ใบ — ใบชื่อเก่าคงไว้ แจ้ง admin ให้รวม")}`);
+    }
 
     /* cascade ล้มบางตาราง = ข้อมูลชื่อเก่ากำพร้าอยู่ตรงนั้น ต้องบอกให้รู้ว่าตารางไหน
        (ไม่ abort ตามดีไซน์เดิม — แต่ห้ามเงียบ ไม่งั้นไม่มีใครรู้ว่าต้องไปตามแก้) */

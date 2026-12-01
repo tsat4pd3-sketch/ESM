@@ -194,11 +194,18 @@ export const isToolTeamRow = (order = {}) => {
    🔴 **ห้ามดึงชื่อ "หัวหน้าประจำทีม" จากทะเบียนมาพิมพ์** — คนที่ไม่ได้กดเซ็นจริง ห้ามมีชื่อ+ลายเซ็นบนใบ
       (กฎเดียวกับที่ห้าม stamp เวลาเซ็นตอนพิมพ์ชื่อผู้จัดการ) · ใบนี้พิมพ์เฉพาะคนที่กดจริงเท่านั้น   */
 
+/* 🔴 ✍️ `sign` = ลายเซ็นที่ "เก็บไว้ในใบ" ของคนในช่องนี้ (ค่าสำรองเมื่อโปรไฟล์ไม่มีลายเซ็น · 01/12)
+   ออดิททั้งฐาน 30/11: ใบฟอร์ม JIG 2,282 ใบ ช่องฝั่งช่างว่าง 114 ใบ — **103 ใบในนั้นมี
+   `checker_sign` เก็บอยู่แล้ว** (คนกดเซ็นจริงตอนขั้นตรวจรับ · `SIGN_COL.accept_work`)
+   แต่ใบพิมพ์ส่งค่าสำรองเป็น `null` ตายตัว ⇒ ลายเซ็นที่มีอยู่ไม่เคยถูกวาดลงกระดาษเลย
+   (คลาสบั๊กเดียวกับช่อง "ผู้ออก M/O" ที่แก้ไป 30/11)
+   🔴 ขา `tech` **ไม่มีคอลัมน์ลายเซ็นของตัวเอง** ⇒ `sign: null` ถูกแล้ว ห้ามยืม `checker_sign` มาใช้
+      (คนละคน — `checker_*` = หัวหน้าที่ตรวจรับ · `tech_main` = ช่างที่ซ่อม) */
 /**
  * @param {object} order ใบ MO
  * @param {string} moCode รหัสทีมจากทะเบียน (`moCodeOf(order.mtn_dept)`) — ว่าง = ใช้ป้ายตั้งต้น
  * @param {string} fallbackLabel ป้ายตั้งต้นจาก `/doc-forms`
- * @returns {{ label:string, name:string, uid:string|null, at:string|null, who:'checker'|'tech' }}
+ * @returns {{ label:string, name:string, uid:string|null, at:string|null, sign:string|null, who:'checker'|'tech' }}
  */
 export function moTechSignBox(order = {}, moCode = '', fallbackLabel = '') {
   const code = String(moCode || '').trim().toUpperCase();
@@ -206,10 +213,10 @@ export function moTechSignBox(order = {}, moCode = '', fallbackLabel = '') {
   /* ทีมเครื่องมือ (JIG/DIE): ฝั่งช่างที่รับรองงาน = หัวหน้าแผนกช่างที่ตรวจรับขั้น 4 */
   if (isToolTeamRow(order)) {
     return { label, name: order?.checker_name || '', uid: order?.checker_uid || null,
-      at: order?.check_at || null, who: 'checker' };
+      at: order?.check_at || null, sign: order?.checker_sign || null, who: 'checker' };
   }
   return { label, name: order?.tech_main || '', uid: order?.tech_main_uid || null,
-    at: order?.repair_done_at || null, who: 'tech' };
+    at: order?.repair_done_at || null, sign: null, who: 'tech' };
 }
 
 /** เหตุผลมาตรฐานเมื่อ QA ไม่อยู่ในลูปของฟอร์มนี้เลย (ไม่ใช่มีคนกดข้าม) — user 2026-09-22 */

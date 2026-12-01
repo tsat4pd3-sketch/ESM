@@ -76,7 +76,7 @@ export async function loadMyQueue(me) {
   const ok = (r) => (r.error ? undefined : (r.data || []));
 
   const canLu = !!(me.canLevelUp || me.canLevelUp100);
-  const [moR, sesR, prR, moPrR, fourR, actR, lines, luR, binR, binRedR, redPendR, rfqAssessR, gapR, gapOdR, amR, wfR] = await Promise.all([
+  const [moR, sesR, prR, moPrR, fourR, actR, lines, luR, binR, binRedR, redPendR, rfqAssessR, gapR, gapOdR, amR, wfR, wf4R] = await Promise.all([
     /* กรองด้วยสถานะที่ยังมีคนต้องทำต่อ — เดิม `.gt('current_step', 1)` ตัดใบ "รอจ่ายงาน" (current_step = 1)
        ทิ้งทั้งหมด และ `.is('approve_at', null)` ตัดใบ MTN ที่อนุมัติแล้วแต่ยังรอปิดใบ (ขั้น 8) */
     supabaseDR.from('mtn_orders').select(MO_COLS)
@@ -140,6 +140,9 @@ export async function loadMyQueue(me) {
       ? supabase.from('wf_tasks').select('id, created_at, wf_instances!inner(id, status, line_name, subject_kind, section, def_id, wf_defs(name))')
         .eq('assignee_id', me.uid).eq('status', 'open').eq('wf_instances.status', 'in_progress').limit(500)
       : Promise.resolve({ data: null, error: null }),
+    /* 🔗 30/11 ใบ 4M ที่เดินผ่าน e-Workflow — คนที่ต้องกดเห็นจากงานที่มอบถึงตัว (wfR) แล้ว ⇒ ตัดออกจากแถว "4M รออนุมัติ" กันนับซ้ำ
+       อ่านไม่ได้ / ชนเพดาน = ไม่ตัด (พฤติกรรมเดิม — นับซ้ำดีกว่าหาย) */
+    supabase.from('wf_instances').select('subject_key').eq('subject_kind', 'four_m').eq('status', 'in_progress').limit(1000),
   ]);
   const rfqAssess = me.canRfqAssess ? ok(rfqAssessR)?.map(r => ({ id: r.id, rfq_id: r.rfq_id, round: r.round, requested_at: r.requested_at, ...(r.mkt_rfqs || {}) })) : undefined;
   const levelUps = canLu ? ok(luR)?.map(r => ({ id: r.id, to_level: r.to_level, requested_at: r.requested_at, section: r.employees?.section })) : undefined;
@@ -147,7 +150,8 @@ export async function loadMyQueue(me) {
   /* `four_m_logs` ไม่มีคอลัมน์ส่วนงาน — เทียบขอบเขตผ่านทะเบียนไลน์ (ไลน์ → ส่วนงาน)
      ไลน์ที่ไม่อยู่ในทะเบียน = ตอบไม่ได้ว่าส่วนงานไหน ⇒ ปล่อย undefined ให้ inMyScope ตัดออกเอง */
   const secOfLine = new Map((lines || []).map(l => [String(l.name || '').trim().toLowerCase(), l.section]));
-  const fourM = ok(fourR)?.map(f => ({
+  const wf4 = wf4R?.error || (wf4R?.data || []).length >= 1000 ? null : new Set((wf4R?.data || []).map(r => String(r.subject_key)));
+  const fourM = ok(fourR)?.filter(f => !wf4?.has(String(f.id))).map(f => ({
     ...f, section: secOfLine.get(String(f.line_name || '').trim().toLowerCase()),
   }));
 
@@ -175,7 +179,8 @@ export async function loadMyQueue(me) {
 
   // อ่านล้ม = null (⇒ partial · จอเขียนว่าโหลดไม่ครบ) ไม่ใช่ undefined (= ไม่ได้โหลด)
   const wfTasks = !me.uid ? undefined : wfR.error ? null : (wfR.data || []).map(t => ({ id: t.id, created_at: t.created_at, def: t.wf_instances?.wf_defs?.name || tr('ใบงาน'),
-    bound: !!t.wf_instances?.subject_kind, line_name: t.wf_instances?.line_name || null }));
+    bound: !!t.wf_instances?.subject_kind, line_name: t.wf_instances?.line_name || null,
+    to: t.wf_instances?.subject_kind === 'four_m' ? '/report?tab=4&status=pending' : null }));
 
   const moRows = ok(moR);
   const mo = moRows?.filter(o => !DEAD.includes(String(o.status || '')));

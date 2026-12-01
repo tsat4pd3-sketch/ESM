@@ -101,7 +101,8 @@ const SEARCH_SEL = 'input[type="search"]';
 function findTabSearch(root) {
   const scope = root?.parentElement;
   if (!scope) return null;
-  return [...scope.querySelectorAll(SEARCH_SEL)].find(el => !root.contains(el) && el.offsetParent !== null
+  /* `data-tool-search` (28/11 · คำสั่ง user "ค้นหาไม่ต้องมีในหน้า ใช้ปุ่ม 🔍") = ช่องที่หน้าซ่อนไว้ ให้ปุ่ม 🔍 เป็นทางพิมพ์ทางเดียว ⇒ นับแม้มองไม่เห็น */
+  return [...scope.querySelectorAll(SEARCH_SEL)].find(el => !root.contains(el) && (el.offsetParent !== null || el.hasAttribute('data-tool-search'))
     && !el.closest('[role="dialog"], .modal, .modal-overlay')) || null;
 }
 function pushValue(el, v) {
@@ -170,6 +171,8 @@ const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '📤', import: '�
 /* 📱 มือถือ (25/11 "เหมือนจอคอม"): ปุ่มเหลือไอคอน (ป้ายเต็มอยู่ใน title/aria-label) — ไม่งั้น 4 ปุ่มกินทั้งแถวจน Detail Bar เหลือ 0 */
 function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
   const { tr } = useLang();
+  /* 🔄 28/11 (คำสั่ง user "กดรีเฟรชแล้วไม่รู้ว่ากด"): ปุ่มรีเฟรชหมุน 1 รอบทุกครั้งที่กด (ทุกหน้า) */
+  const [spinAt, setSpinAt] = useState(0);
   const byKey = Object.fromEntries(tools.map(t => [t.key, t]));
   const list = full
     ? TOOL_ORDER.map(k => byKey[k] || { key: k, label: TOOL_LABEL[k], disabled: true, why: 'หน้านี้ไม่ใช้ปุ่มนี้' })
@@ -177,12 +180,14 @@ function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
   return (
     <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 8 }}>
       {list.map(t => (t.key === 'search' && !byKey.search && searchSlot) ? <span key="search" data-tool="search" style={{ display: 'inline-flex' }}>{searchSlot}</span> : (
-        <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : t.onClick} disabled={!!t.disabled}
+        <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : (e) => { if (t.key === 'refresh') setSpinAt(Date.now()); t.onClick?.(e); }} disabled={!!t.disabled}
           title={tr(t.label || TOOL_LABEL[t.key]) + (t.disabled && t.why ? ` — ${tr(t.why)}` : '')} aria-label={tr(t.label || TOOL_LABEL[t.key])}
           style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
             border: `1px solid ${TOOL_TONE[t.key] || 'var(--border2)'}`, background: TOOL_DIM[t.key] || 'var(--card)',
             color: TOOL_TONE[t.key] || 'var(--text)', opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
-          {iconOnly ? <Icon glyph={TOOL_GLYPH[t.key]} size={16} /> : tr(t.label || TOOL_LABEL[t.key])}</button>
+          {iconOnly
+            ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key]} size={16} /></span>
+            : tr(t.label || TOOL_LABEL[t.key])}</button>
       ))}
     </span>
   );
@@ -327,6 +332,8 @@ export default function PageHeader({
     );
   }
 
+  const stdOneRow = std && !isMobile && !inHub && compact;   // ชื่อหน้า + breadcrumb แถวเดียว (ดูคอมเมนต์ที่แถวชื่อหน้า)
+  const stdLine = std && !isMobile && !tabsInPage;   // 28/11: Detail Bar มีเส้นใต้เฉพาะช่วงแท็บ · Tool Bar อยู่นอกเส้น
   /* breadcrumb — ปกติอยู่บนสุด · หัวเพจกะทัดรัด (24/11 · คำสั่ง user) = ใต้ชื่อหน้า เหนือแถบแท็บ */
   const crumbs = breadcrumb && navItem && !inHub ? (
         <div className="ph-chrome" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)',
@@ -347,13 +354,16 @@ export default function PageHeader({
 
   /* 📍 แถว Detail Bar รายการพื้นที่ (SAP) — std + แท็บในหน้า = แถวที่ 2 ใต้แท็บ (ไม่ถือ Tool Bar) */
   const detailRow = detailItems ? (
-      <div data-detailbar="1" className="ph-chrome">
+      <div data-detailbar="1" className="ph-chrome" style={stdLine ? { display: 'flex', alignItems: 'center', gap: 8 } : undefined}>
         <TabBar scroller
           tabs={[...(detail.all ? [{ key: '__all', label: tr('ทั้งหมด') }] : []), ...detailItems.map(it => ({ key: String(it.key), label: it.label, title: it.label }))]}
           value={detailCur || (detail.all ? '__all' : String(detailItems[0].key))}
           onChange={(k) => setUrl({ [detail.query]: k === '__all' ? null : k }, { replace: true })}
           arrows={std ? 'always' : undefined}
-          after={(std && (isMobile || tabsInPage)) ? undefined : (toolBar || <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} />)} />
+          /* 28/11 (คำสั่ง user): std จอคอม = แท็บขนาด sm · เส้นใต้ลากเฉพาะช่วงแท็บ (◀ … ▶) **ไม่ลากใต้ Tool Bar** ⇒ Tool Bar แยกออกนอก TabBar (ดู stdLine) */
+          {...(stdLine ? { size: 'sm', style: { borderBottom: '1px solid var(--border)', flex: 1, minWidth: 0 } } : null)}
+          after={stdLine || (std && (isMobile || tabsInPage)) ? undefined : (toolBar || <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} />)} />
+        {stdLine && toolBar}
         {/* 📱 std บนมือถือ: Tool Bar 7 ปุ่มไม่พอที่ในแถวเดียวกับ Detail Bar (Detail Bar เหลือกว้าง 0) ⇒ ลงแถวถัดไปชิดขวา ลำดับปุ่มเดิม */}
         {std && isMobile && !tabsInPage && toolBar && (
           <div data-ph="toolbar-row" style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 6 }}>{toolBar}</div>
@@ -366,9 +376,11 @@ export default function PageHeader({
        🔴 ตัวตรวจลำดับ (`audit/stdsweep.mjs`) ต้องวัด "ก้นของก้อนนี้" ไม่ใช่ก้นของ `h1`
           ไม่งั้นคำอธิบายใต้ชื่อหน้า (`sub=`) จะถูกนับเป็น "ของแทรกเหนือแถบกรอง" ทุกหน้า
           (เจอจริง 20/10: รายงาน 19 มุมมอง ซึ่งส่วนใหญ่เป็น false positive จากเหตุนี้) */
-    <div data-ph-root="1" ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 'var(--ph-mb, 12px)',
+    <div data-ph-root="1" ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: stdOneRow ? 6 : 10, marginBottom: 'var(--ph-mb, 12px)',
       /* 📌 sticky: พื้นทึบกันเนื้อหาทะลุ · z ต่ำกว่าแผงเมนู (997+) / กระดิ่ง (1200) · เว้นขวาพ้น 🔔 ให้แถบแท็บ (ชื่อหน้าย้ายมาเว้นที่นี่แทน) */
-      ...(sticky ? { position: 'sticky', top: stickTop, zIndex: 50, background: 'var(--bg)', paddingRight: 52,
+      ...(sticky ? { position: 'sticky', top: stickTop, zIndex: 50, background: 'var(--bg)',
+        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar */
+        paddingRight: fullSticky && !isMobile ? 0 : 52,
         ...(isMobile ? { paddingLeft: 50 } : null) } : null) }}>
       {!compact && crumbs}
 
@@ -387,10 +399,19 @@ export default function PageHeader({
                 {icon && <Icon glyph={icon} size={19} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />}<span style={{ minWidth: 0 }}>{tr(title)}</span>
               </h2>
             ) : (
+            stdOneRow ? (
+              /* 📐 std จอคอม (27/11 · คำสั่ง user "ส่วนหัวใช้พื้นที่เปลือง ขยับขึ้นอีก"): ชื่อหน้า + breadcrumb แถวเดียว ⇒ Detail Bar / Tool Bar ขึ้นมาแถวที่ 2 */
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: 20, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap' }}>
+                  {icon && <Icon glyph={icon} size={19} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />}{tr(title)}
+                </h2>
+                {crumbs}
+              </div>
+            ) : (
             <h2 style={{ margin: 0, fontSize: 23, display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
               {icon && <Icon glyph={icon} size={22} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />}{tr(title)}
             </h2>
-            )
+            ))
           )}
           {sub && !compact && <SubLine text={tr(sub)} marginTop={inHub ? 0 : 3} />}
         </div>
@@ -402,7 +423,7 @@ export default function PageHeader({
       </div>
       )}
 
-      {compact && crumbs}
+      {compact && !stdOneRow && crumbs}
 
       {/* 📍 Detail Bar — ใต้ breadcrumb (ดูคอมเมนต์ `detail` ข้างบน) · "ทั้งหมด" = ล้างตัวกรอง */}
       {emptyDetailRow && std && (

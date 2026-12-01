@@ -364,7 +364,8 @@ const TABLE_ROWS = {
      🔴 แก้ id ที่นี่แล้ว **ต้องตามไปแก้ทุกจุดที่ชี้ไลน์ให้เป็นเลขด้วย** (employees.line_id ·
         org_nodes.ref_line_id · line_technicians.line_id · audit_log.new_data.line_id)
      📄 docs/modules/permission-scope-audit.md §13/11 ช่องว่างของ harness */
-  production_lines: (r, i) => ({ ...r, id: i, unit_kind: i === 5 ? 'support' : 'production' }),
+  /* 27/11: `cost_center` ให้ไลน์ (ตรงกับ cost_center_rates ข้างล่าง) — ไม่มี = แผ่น C ของ Obeya ไม่เคยคิด "ค่าเสียโอกาส" (เครื่องหยุด × rate) ใน harness เลย · ไลน์ที่ i%4===0 เว้นไว้ให้สาย "ยังไม่ได้ตั้งอัตรา" ถูกรันด้วย */
+  production_lines: (r, i) => ({ ...r, id: i, unit_kind: i === 5 ? 'support' : 'production', cost_center: isNullish(r) || i % 4 === 0 ? null : '21406' + String(i % 12).padStart(5, '0') }),
   /* 🔗 โซ่ส่งต่อ MO (11/11) — แผง "ส่งต่อแล้วปลายทางไม่มีใครทำ" ต้องถูกรันทั้ง 3 สาขา
      ของจริงมี 3 รูปทรง: ลิงก์ว่าง (ใบลูกถูกลบ) · ใบลูกถูกยกเลิก · ใบลูกยังทำงาน (ต้องไม่โผล่)
      ⚠️ แถว NULLISH ยังว่างตามกติกา = สาขา "ไม่มีวันเวลาให้นับ" (ต้องขึ้น "ไม่มีวันเวลาให้นับ" ไม่ใช่ 0 วัน) */
@@ -524,6 +525,8 @@ const TABLE_ROWS = {
   mtn_orders: (r, i) => ({
     ...r,
     mo_no: `MO-2610-${String(i).padStart(3, '0')}`,
+    /* 🔧 27/11 ค่าซ่อม MO บนแกน C: ใบที่รับมอบแล้ว (ho_at ด้านล่าง = วันล่าสุด) บางใบมีค่าใช้จ่าย บางใบยังไม่ลง (null ทั้งคู่ = สาขา nNoCost) · ห้ามถอด */
+    labor_cost: i % 6 === 5 ? 450 : null, parts_cost: i % 6 === 5 ? 1200.5 : null,
     status: ['pending', 'assigned', 'repaired', 'checked', 'handover', 'closed'][i % 6],
     mtn_dept: ['production', 'maintenance', 'jig_maintenance'][i % 3],
     qa_skipped_at: null, purpose: i % 4 === 0 ? 'improve' : 'repair',
@@ -537,7 +540,7 @@ const TABLE_ROWS = {
     repair_done_at: i % 6 >= 2 ? '2026-08-07T08:00:00+07:00' : null,
     check_at:       i % 6 >= 3 && i % 5 !== 0 ? '2026-08-09T08:00:00+07:00' : null,
     qa_at:          i % 6 >= 4 ? '2026-08-10T08:00:00+07:00' : null,
-    ho_at:          i % 6 >= 4 ? '2026-08-11T08:00:00+07:00' : null,
+    ho_at:          i % 6 >= 4 ? `${_recentDay(i % 5)}T08:00:00+07:00` : null,   // 27/11: วันล่าสุด ให้แกน C เห็นค่าซ่อม MO ในช่วงสัปดาห์นี้
     repair_start_at: null, returned_at: null, vendor_sent_at: null,
     /* 🧑 ชื่อผู้แจ้ง — ลิสต์ MO โชว์เป็นคอลัมน์ตั้งแต่ 13/10 ⇒ ต้องมีทั้ง 3 เคสในด่าน
        (วัดจากฐาน 13/10: 720 ใบ · reported_by_name 689 · reporter_prod 692 · ไม่มีทั้งคู่ 25)
@@ -770,7 +773,8 @@ const TABLE_ROWS = {
   energy_emission_factors: (r, i) => ({ ...r, utility_key: 'electric', kg_co2e: i % 2 ? 0.493 : 0.482, effective_from: i % 2 ? '2023-11-28' : '2026-10-21', source_ref: 'TGO (mock)' }),
   energy_panel_settings: (r, i) => ({ ...r, panel: i % 2 ? 'MDB-03' : 'MDB', demand_target_kw: i % 2 ? null : 1600, baseline_start: i % 2 ? null : '12:00:00', baseline_end: i % 2 ? null : '12:50:00' }),
   integration_sources: (r, i) => ({
-    ...r, kinds: i % 2 ? ['energy_readings', 'energy_events'] : ['machine_state', 'piece_count'],
+    // i%4==0 ติ๊กชนิดเพิ่มเอง 'temp' ด้วย (27/11 · ห้ามถอด) — ป้ายชนิด/flow แม่แบบ sensors ถูกวาดใน crashsweep
+    ...r, kinds: i % 2 ? ['energy_readings', 'energy_events'] : (i % 4 ? ['machine_state', 'piece_count'] : ['machine_state', 'piece_count', 'temp']),
     legacy_secret: false, key_hint: i % 3 ? 'ab12' : null,
   }),
   machine_tag_map: (r, i) => ({ ...r, tag: `JTSRA03-0${(i % 4) + 1}`, machine_id: i % 3 ? `id-${i}` : null }),
@@ -816,6 +820,22 @@ const MOCK_DAY = (n) => {
 }
 
 const TABLE_FIXED = {
+  /* 🔌 ทะเบียนชนิดข้อมูล (27/11 · ห้ามถอด) — ชนิดในตัวที่ DB แก้ชื่อ (energy_readings) + ชนิดเพิ่มเอง 2 ตัว
+     (มีข้อมูล temp · ยังไม่มีข้อมูล vibration) ⇒ modal/การ์ด/ตารางค่าล่าสุด วาดครบทุกกิ่ง */
+  integration_kinds: [
+    { key: 'energy_readings', label: 'ค่าไฟรายนาที (แก้ชื่อแล้ว)', icon: '⚡', unit: null, help: 'kW · kWh · V · A ต่อตู้', is_builtin: true, sort_order: 1, updated_by: null },
+    { key: 'machine_state', label: 'สถานะเครื่อง (ช่วงหยุด)', icon: '🏭', unit: null, help: null, is_builtin: true, sort_order: 5, updated_by: null },
+    { key: 'temp', label: 'อุณหภูมิ', icon: '🌡️', unit: '°C', help: 'อุณหภูมิมอเตอร์/น้ำมันไฮดรอลิก', is_builtin: false, sort_order: 20, updated_by: 'mock' },
+    { key: 'vibration', label: 'การสั่นสะเทือน', icon: null, unit: 'mm/s', help: '', is_builtin: false, sort_order: 21, updated_by: 'mock' },
+  ],
+  sensor_readings: [
+    { source_id: 'id-1', kind_key: 'temp', point: 'M01', bucket_at: new Date(Date.now() - 60000).toISOString(), value: 42.5 },
+    { source_id: 'id-1', kind_key: 'temp', point: 'M02', bucket_at: new Date(Date.now() - 120000).toISOString(), value: 55.1 },
+  ],
+  sensor_daily: [
+    { source_id: 'id-1', kind_key: 'temp', point: 'M01', n: 540, v_sum: 22140, v_min: 35.2, v_max: 48.9 },
+    { source_id: 'id-1', kind_key: 'temp', point: 'M03', n: 12, v_sum: 480, v_min: 38, v_max: 42 },
+  ],
   /* 📈 ทะเบียนเอกสาร (2026-11-26 · /live-benefits) — ต้องมีครบทุกสาขาของ buildPaperModel():
      รายกะ/รายเดือน/รายเรื่อง ที่นับได้ · รายเรื่องที่นับไม่ได้ (material_request) · นับรวมกับตัวอื่น (mo_report_mtn) ·
      เอกสารควบคุม/รายงาน (ไม่นับ) · ยังไม่จัด (paper_basis null) · ปิดใช้ */
@@ -1035,6 +1055,8 @@ const TABLE_FIXED = {
   /* 🧩 ลำดับแผ่นที่คนจัด (09/10) — PD1 เอา OEE ขึ้นก่อน %RM · คีย์ 'gone' = แผ่นที่ไม่มีแล้ว ต้องถูกข้ามไม่พัง (ห้ามถอด) */
   /* 💸 ค่าแรงมาตรฐาน OT (26/11) + ปฏิทิน + ใบจอง OT วันหยุด — แกน C ก้อนที่ 3 · ห้ามถอด (ไม่มี = สาขา "ยังไม่ตั้งค่าแรง" เดินตลอด) */
   obeya_cost_settings: [{ id: 'default', ot_wage_per_hour: 50, updated_by_name: 'ทดสอบ ระบบ' }],
+  /* 27/11: อัตราค่าแรง/ชม. ต่อ cost center — ให้แผ่น C ของ Obeya มี "ค่าเสียโอกาส" (เครื่องหยุด × rate) ให้เห็นในรูป (CC ของไลน์ mock = 21406xxxxx) */
+  cost_center_rates: Array.from({ length: 12 }, (_, i) => ({ id: `ccr-${i}`, cost_center: `21406${String(i).padStart(5, '0')}`, effective_from: '2026-01-01', dl_rate: 120, dp_rate: 80, idp_rate: 40, oh_rate: 60 })),
   company_calendar: [{ work_date: _recentDay(3), day_type: 'ot2', note: 'หยุดชดเชย (mock)' }, { work_date: _recentDay(10), day_type: 'ot15', note: null }],
   ot_night_bookings: [{ id: 'otb-1', work_date: _recentDay(3), employee_id: 'id-1', shift: 'day', ot_period: 'holiday_day_10h', task_type_id: null }],
   kpi_board_layouts: [
@@ -1351,6 +1373,7 @@ const OBEYA_YEAR = () => ({
   ],
   downtime: [
     { m: '2026-01', line: 'LINE 060', type: 'Robot (Alarm/Error)', category: 'unplanned', min: 300 },
+    { m: '2026-01', line: LINE_NAME(1), type: 'Die ติด', category: 'unplanned', min: 240 },   // 27/11: ไลน์ที่มี cost_center ในทะเบียน mock ⇒ แผ่น C ปีมีแท่ง "ค่าเสียโอกาส" (เส้นประ) ให้เห็น
     { m: '2026-01', line: 'LINE 060', type: 'พักเที่ยง', category: 'planned', min: 2000 },
     { m: '2026-02', line: 'LINE 060', type: 'รอวัตถุดิบ', category: 'unplanned', min: 120 },
     { m: '2026-03', line: 'LINE 061', type: null, category: '', min: 45 },
@@ -1435,12 +1458,20 @@ const ENERGY_OPEN_ALERTS = () => ([
   { scope_name: 'AC-06', code: 'offline', level: 'warn', message: 'ขาดการติดต่อ', ev_time: new Date(Date.now() - 7200000).toISOString() },
 ])
 const RPC_RESULT = {
+  /* 🧩 e-Workflow พรีวิวผู้รับงาน (30/11) — หัวหน้าตามผัง = ไม่มีใครรับ (เดินกิ่ง ⛔) · อื่นๆ = 3 คน (เดินกิ่ง 👥) */
+  wf_preview_step: (a) => (a?.p_step?.assignee?.rule === 'creator_head'
+    ? { count: 0, names: [], reason: 'ผังองค์กรยังไม่ได้ตั้งหัวหน้าให้ส่วนงานนี้ — ใบจะค้างที่ขั้นนี้ทุกใบ (ข้อมูลจำลอง)' }
+    : { count: 3, names: ['สมชาย (จำลอง)', 'สมหญิง (จำลอง)', 'สมศักดิ์ (จำลอง)'], note: 'ตัวอย่างเมื่อผู้เปิดใบอยู่ส่วนงาน PD1 · ใครกดก่อนก็ได้' }),
   fn_energy_open_alerts: ENERGY_OPEN_ALERTS,
   esm_benefits_rollup: BENEFITS_ROLL,
   pm_usage_daily: PM_USAGE_DAILY,
   kpi_mtn_rollup: KPI_MTN_ROLL,
   obeya_year_rollup: OBEYA_YEAR,
   obeya_attendance_rollup: OBEYA_ATTEND,
+  obeya_mo_cost_rollup: () => ([
+    { m: '2026-01', line: 'LINE 060', cc: '2140600001', n: 5, n_nocost: 1, labor: 1800, parts: 3250.5 },
+    { m: '2026-02', line: null, cc: null, n: 2, n_nocost: 2, labor: null, parts: null },
+  ]),
   esm_schema_overview: () => ({ at: '2026-09-22T01:00:00Z', tables: SCHEMA_TABLES, fks: SCHEMA_FKS }),
   esm_schema_table: (args) => {
     const name = args?.p_table || 'four_m_logs'

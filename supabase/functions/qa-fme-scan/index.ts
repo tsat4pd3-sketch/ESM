@@ -126,6 +126,58 @@ async function notifyInApp(eventKey: string, htmlMessage: string, type = 'info')
   return true;
 }
 
+/* ── 🔔 กระดิ่งในแอป "รายไลน์" — ส่งเฉพาะ QC ที่ดูแลไลน์นั้น (30/11 · คำสั่ง user) ──────────────
+   วัด 30/11: qa_fme_call + qa_fme_overdue = 32% ของกระดิ่งทั้งระบบ · ถึง QA ทั้ง 25 คนทุกรอบ · อ่าน 1%
+   ⇒ ผู้รับต่อไลน์ = RPC `qa_fme_recipients(event, line)` (notify_recipients ∩ qa_inspector_scopes ·
+      ไลน์ที่ยังไม่ตั้งผู้ตรวจ = ทุกคนเหมือนเดิม) แล้วประกอบ **1 ใบ/คน/รอบ** ที่มีเฉพาะไลน์ของคนนั้น
+   ⚠️ ยังเป็นกฎ "1 ข้อความต่อรอบ" ต่อคน (ห้ามวนส่งรายรายการ) · RPC ล่ม = ถอยไป notifyInApp แบบเดิม ห้ามเงียบ
+   blocks: [{ line, html, count, unlinked }] · header(n) / footer(unlinked) ประกอบข้อความตามจำนวนของคนนั้น */
+async function notifyInAppByLine(
+  eventKey: string,
+  blocks: { line: string; html: string; count: number; unlinked: number }[],
+  header: (n: number) => string,
+  footer: (unlinked: number) => string,
+  fallbackMsg: string,
+  type = 'info',
+): Promise<boolean> {
+  const { data: rule, error: ruleErr } = await supabase
+    .from('notification_rules').select('label, inapp_roles').eq('event_key', eventKey).maybeSingle();
+  if (ruleErr) { console.error('qa-fme-scan: load rule', ruleErr.message); return false; }
+  const roles = Array.isArray(rule?.inapp_roles) ? (rule!.inapp_roles as string[]) : [];
+  if (!roles.length) return false;                    // ยังไม่ตั้งผู้รับ = เงียบตามเดิม
+  const lines = [...new Set(blocks.map(b => b.line))];
+  const byUser = new Map<string, typeof blocks>();
+  for (const line of lines) {
+    const { data, error } = await supabase.rpc('qa_fme_recipients', { p_event: eventKey, p_line: line });
+    if (error) {                                      // RPC ล่ม/ยังไม่ลง migration = ถอยไปแบบเดิมทั้งก้อน
+      console.error('qa-fme-scan: qa_fme_recipients', error.message);
+      return notifyInApp(eventKey, fallbackMsg, type);
+    }
+    const ids = (data ?? []).map((r: unknown) =>
+      typeof r === 'string' ? r : (r as { qa_fme_recipients?: string })?.qa_fme_recipients).filter(Boolean) as string[];
+    for (const uid of new Set(ids)) {
+      if (!byUser.has(uid)) byUser.set(uid, []);
+      byUser.get(uid)!.push(...blocks.filter(b => b.line === line));
+    }
+  }
+  if (!byUser.size) return false;
+  const strip = (html: string) => String(html)
+    .replace(/<[^>]+>/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const rows = [...byUser.entries()].map(([uid, bl]) => {
+    const n = bl.reduce((a, b) => a + b.count, 0);
+    const unlinked = bl.reduce((a, b) => a + b.unlinked, 0);
+    const shown = bl.slice(0, MAX_LINES_INAPP);
+    const more = bl.length - shown.length;
+    const body = strip(header(n) + '\n\n' + shown.map(b => b.html).join('\n')
+      + (more > 0 ? `\n…อีก ${more} ไลน์` : '') + footer(unlinked)).slice(0, 300);
+    return { user_id: uid, title: rule?.label || eventKey, body, type };
+  });
+  const { error: insErr } = await supabase.from('notifications').insert(rows);
+  if (insErr) { console.error('qa-fme-scan: insert notifications (by line)', insErr.message); return false; }
+  return true;
+}
+const MAX_LINES_INAPP = 12;
+
 /* ⚠️ ต้องคืนว่า "ส่งออกจริงไหม" — ผู้เรียกใช้ค่านี้ตัดสินว่าจะ mark alert_count หรือไม่
    ส่งพลาดแล้ว mark = งานตรวจก้อนนั้นเงียบถาวรทั้งที่ไม่มีใครเคยได้รับแจ้ง
    (กฎเดียวกับ shipping-phase-scan / store-daily-scan — ห้าม .catch(() => {}) เปล่าๆ) */
@@ -742,7 +794,7 @@ Deno.serve(async (req) => {
         if (!byLine.has(k)) byLine.set(k, []);
         byLine.get(k)!.push(ob);
       }
-      const blocks = [...byLine.entries()]
+      const lineBlocks = [...byLine.entries()]
         .sort((a, b) => b[1].length - a[1].length)
         .map(([k, list]) => {
           const [line, shift] = k.split('|');
@@ -751,12 +803,15 @@ Deno.serve(async (req) => {
           const detail = [...stages.entries()]
             .map(([s, n]) => `${STAGE_LABEL[s] ?? s} ${n}`).join(' · ');
           const soon = list.reduce((a, o) => (a && a < o.due_at ? a : o.due_at), '');
-          return `🏭 <b>${line}</b> · ${shiftTh(shift)} — ${list.length} รายการ\n` +
+          const html = `🏭 <b>${line}</b> · ${shiftTh(shift)} — ${list.length} รายการ\n` +
             `   ${detail}${soon ? ` · เร็วสุดภายใน ${hhmm(soon)}` : ''}`;
+          return { line, html, count: list.length, unlinked: list.filter(o => !o.part_id).length };
         });
+      const blocks = lineBlocks.map(b => b.html);
       const shown = blocks.slice(0, MAX_LINES);
       const more = blocks.length - shown.length;
-      const msg = `🔔 <b>QA เรียกตรวจ ${fresh.length} รายการ</b> (${hhmm(now.toISOString())})\n\n` +
+      const callHeader = (n: number) => `🔔 <b>QA เรียกตรวจ ${n} รายการ</b> (${hhmm(now.toISOString())})`;
+      const msg = `${callHeader(fresh.length)}\n\n` +
         shown.join('\n') + (more > 0 ? `\n\n…อีก ${more} ไลน์` : '') +
         footer(fresh.filter(o => !o.part_id).length);
       /* "ส่งสำเร็จ" = ถึงผู้รับ **ช่องทางใดก็ได้** (Telegram หรือกระดิ่งในแอป)
@@ -764,7 +819,7 @@ Deno.serve(async (req) => {
             → เตือนซ้ำทุก 5 นาทีไม่จบ และ escalate ไม่เดินหน้า */
       const [tgSent, appSent] = await Promise.all([
         sendTelegram(msg, callChats),
-        notifyInApp('qa_fme_call', msg),
+        notifyInAppByLine('qa_fme_call', lineBlocks, callHeader, footer, msg),
       ]);
       const sent = tgSent || appSent;
       if (sent) {
@@ -785,18 +840,30 @@ Deno.serve(async (req) => {
       return since >= cfg.escalate_min;
     });
     if (late.length && lateChats !== null) {
-      const rows = [...late]
-        .sort((a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime())
-        .map(ob => `🏭 <b>${ob.line_name}</b> · ${ob.mat_no} · ${STAGE_LABEL[ob.stage] ?? ob.stage}` +
-          ` — เลย <b>${Math.round((now.getTime() - new Date(ob.due_at).getTime()) / 60000)} นาที</b>`);
+      const lateSorted = [...late]
+        .sort((a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime());
+      const rowOf = (ob: typeof late[number]) =>
+        `🏭 <b>${ob.line_name}</b> · ${ob.mat_no} · ${STAGE_LABEL[ob.stage] ?? ob.stage}` +
+        ` — เลย <b>${Math.round((now.getTime() - new Date(ob.due_at).getTime()) / 60000)} นาที</b>`;
+      const rows = lateSorted.map(rowOf);
       const shown = rows.slice(0, MAX_LINES);
       const more = rows.length - shown.length;
-      const msg = `🚨 <b>QA เกินเวลาตรวจ ${late.length} รายการ</b> (${hhmm(now.toISOString())})\n\n` +
+      const lateHeader = (n: number) => `🚨 <b>QA เกินเวลาตรวจ ${n} รายการ</b> (${hhmm(now.toISOString())})`;
+      const msg = `${lateHeader(late.length)}\n\n` +
         shown.join('\n') + (more > 0 ? `\n…อีก ${more} รายการ` : '') +
         footer(late.filter(o => !o.part_id).length);
+      // กระดิ่งในแอป: 1 บล็อกต่อไลน์ (รายการของไลน์นั้นเรียงตามกำหนด) — คนได้เฉพาะไลน์ที่ตัวเองดูแล
+      const lateByLine = new Map<string, typeof late>();
+      for (const ob of lateSorted) {
+        if (!lateByLine.has(ob.line_name)) lateByLine.set(ob.line_name, []);
+        lateByLine.get(ob.line_name)!.push(ob);
+      }
+      const lateBlocks = [...lateByLine.entries()].map(([line, list]) => ({
+        line, html: list.map(rowOf).join('\n'), count: list.length, unlinked: list.filter(o => !o.part_id).length,
+      }));
       const [tgSent, appSent] = await Promise.all([
         sendTelegram(msg, lateChats),
-        notifyInApp('qa_fme_overdue', msg, 'error'),
+        notifyInAppByLine('qa_fme_overdue', lateBlocks, lateHeader, footer, msg, 'error'),
       ]);
       const sent = tgSent || appSent;
       if (sent) {

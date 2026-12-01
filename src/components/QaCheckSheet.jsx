@@ -28,6 +28,7 @@ import PointZoom from './inspect/PointZoom';
 import { qaFileUrl } from '../lib/qaImages';
 import { QA_STAGES, FME_SHEET_STAGE } from '../utils/qaStages';
 import { notifyEvent } from '../utils/notifyEvent';
+import { notifyFourMTelegram } from '../utils/fourMEngine';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import InspectorCodeField from './InspectorCodeField';   // ✍️ รหัสผู้ตรวจจริง (C1 · 05/11)
 import { prepareQaSheetHtml } from '../lib/qaSheetPrint';   // 📄 ใบ Inspection Data FM-QA-112 (05/11 · หน้าตาใบจริง 16/11)
@@ -586,7 +587,7 @@ export default function QaCheckSheet({ canRecord }) {
       const { data: m4, error: m4Err } = await supabase.from('four_m_logs').insert(logData).select('id').single();
       if (m4Err) { setBusy(false); toast.error(`${tr("เปิดใบ 4M ไม่สำเร็จ")}: ${m4Err.message} — ${tr("ยังไม่บันทึก")} action`); return; }
       four_m_log_id = m4.id;
-      supabase.functions.invoke('send-notification', { body: { event: 'new_4m', log: logData } }).catch(() => {});
+      notifyFourMTelegram({ event: 'new_4m', log: logData });   // 🔗 ส่วนงานที่ใช้ e-Workflow = แจ้งในแอปแทน (utils/fourMEngine.js)
     }
     const { error } = await supabase.from('qa_inspection_actions').insert({
       sheet_id: sheet.id, round_no: roundNo, action_text: a.text, action_by: a.by, four_m_log_id, recorded_by: fullName || null,

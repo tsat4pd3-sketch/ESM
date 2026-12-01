@@ -108,6 +108,7 @@ const PAGE_GROUPS = [
       // ทำงานคาบ 2 ฝั่ง (sidebar โชว์ทั้งหมวด Store และ Warehouse & Delivery ผ่าน alsoIn) แต่สิทธิ์มีชุดเดียว → ติ๊กที่นี่ที่เดียว
       { key: 'page:/store-monitor', label: 'เฝ้าระวังสต๊อก (Abnormal) · คาบ 2 ฝั่ง' },
       // หมวดแผนงานยุบเข้ามาแล้ว (30/09) — คีย์สิทธิ์เดิมทุกตัว ไม่มีใครเสียสิทธิ์
+      { key: 'page:/logistic-strategy', label: 'กลยุทธ์ แผน-สโตร์' },
       { key: 'page:/planner-sales', label: 'Planner & Sales' },
       // คาบ 2 หมวด (บ้าน = Store/แผนงาน · ทางลัดในฝ่ายผลิต ผ่าน alsoIn) — สิทธิ์ชุดเดียว (seed 20261002)
       { key: 'page:/monitoring',    label: 'Stock Management › แท็บ Monitoring แผน-สต๊อก' },
@@ -162,6 +163,7 @@ const PAGE_GROUPS = [
       { key: 'page:/activity-lean',   label: 'Lean' },
       { key: 'page:/activity-cfo',    label: 'CFO' },
       { key: 'page:/activity-cfp',    label: 'CFP' },
+      { key: 'page:/activity-energy', label: 'Energy' },
     ],
   },
   {

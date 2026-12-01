@@ -48,7 +48,9 @@ export default function OrgSetup() {
      ⚠️ โครงบริษัทระดับ Section ยังเป็นของ admin เท่านั้น (เพิ่ม/แก้/ลบ section ไม่เปิดให้หน่วยงาน) */
   const { role, section: myUnit } = useContext(UserContext);
   const canDivisions = can('org', 'manage_divisions', role);
-  const isAdmin  = role === 'admin';
+  /* 🔑 "แก้โครงระดับ Section ทั้งผัง" = คีย์ `org:manage` (seed ไว้ admin เท่านั้น · ปรับได้ที่ /permissions)
+     เดิม hardcode `role === 'admin'` ⇒ แจกให้ใครเพิ่มไม่ได้ (กวาด role=== รอบ 30/11) · ชื่อตัวแปรคงไว้ให้ scopeCtx/orgNodeEdit เดิม */
+  const isAdmin  = can('org', 'manage', role);
   const canOwn   = can('org', 'manage_own_unit', role);   // ผ่าน bucket dept_admin ได้
   const [nodes, setNodes] = useState([]);
   const [lines, setLines] = useState([]);

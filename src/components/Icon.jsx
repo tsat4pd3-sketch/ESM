@@ -17,6 +17,7 @@ import {
   Siren, Hammer, UsersRound, Compass, Toolbox, Gamepad2, Camera, FolderOpen, Shield, ShieldCheck, PenLine, Globe,
   Drama, MessageSquare, BellOff, LogOut, Folder, Menu, QrCode, ClipboardCheck, Star, UserRound, Plug,
   Pin, PanelLeftClose, FlaskConical, UserRoundCheck, Target, ArrowUp, Undo2, Handshake, Upload, Flag, Receipt, Hand, Trash2, Download,
+  BatteryCharging,
 } from 'lucide-react';
 
 export const ICON_MAP = {
@@ -30,6 +31,7 @@ export const ICON_MAP = {
   '🔨': Hammer, '🧑‍🤝‍🧑': UsersRound, '🧭': Compass, '🧰': Toolbox, '🎮': Gamepad2, '📷': Camera, '📸': Camera,
   '🗂️': FolderOpen, '🛡️': Shield, '🦺': ShieldCheck, '✍️': PenLine, '🌐': Globe, '🎭': Drama, '💬': MessageSquare,
   '🔕': BellOff, '🚪': LogOut, '📁': Folder, '☰': Menu, '🔳': QrCode, '☑️': ClipboardCheck, '⭐': Star, '👤': UserRound,
+  '🔋': BatteryCharging, '📘': BookOpen,   // 29/11 กิจกรรม Energy · กลยุทธ์ แผน-สโตร์
   '🎯': Target,   // 25/11 หมวดกิจกรรม (Target import อยู่แล้ว)
   '🗑️': Trash2,
   '📤': Upload, '📥': Download,   // 27/11 Tool Bar มาตรฐาน: Export / Import   // 25/11 Tool Bar ปุ่มลบ (มือถือแสดงไอคอน)

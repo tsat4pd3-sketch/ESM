@@ -48,6 +48,8 @@ import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
 import LineRegistryAlert from './components/LineRegistryAlert';
+import KeepScreenAwake from './components/KeepScreenAwake';
+import { shouldKeepAwake } from './utils/keepAwake';
 import ScanWedgeGuard from './components/ScanWedgeGuard';
 import { purgeOldDrafts } from './utils/formDraft';   // 📝 ล้างร่างฟอร์มที่หมดอายุ (ร่างค้างห้ามกินที่ในเครื่อง)   // 🔫 ปุ่มสแกนข้างเครื่อง handheld — มือถือเท่านั้น
 import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResubscribeRequest, handlePushResubscribe } from './utils/webpush';
@@ -81,6 +83,7 @@ const ScanLanding   = lazy(() => import('./pages/ScanLanding'));
 const AddUser      = lazy(() => import('./pages/AddUser'));
 const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
+const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
@@ -142,6 +145,9 @@ const NPI = lazy(() => import('./pages/NPI'));
 const NewModelBoard = lazy(() => import('./pages/NewModelBoard'));
 const Rfq = lazy(() => import('./pages/Rfq'));
 const Activity = lazy(() => import('./pages/Activity'));   // 🎯 หมวดกิจกรรม 9 หน้า (25/11)
+const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻️ 5S ต่อฐานข้อมูลแล้ว (27/11 · ยกจากระบบ Core · loop smf01)
+const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
+const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน (Key User → admin เผยแพร่)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
@@ -234,6 +240,8 @@ export const NAV_ITEMS = [
   { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
   { to: '/planner-sales',   icon: '📈', label: 'Planner & Sales',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
+  /* 📘 29/11 (คำสั่ง user "แผน-สโตร์ เพิ่ม กลยุทธ์ ก่อน Sale & Marketing") — PDF e-book แบบกลยุทธ์กิจกรรม (act_strategy รหัส act90) */
+  { to: '/logistic-strategy', icon: '📘', label: 'กลยุทธ์ แผน-สโตร์',      group: LOGISTIC_GROUPS.inbound, sub: 'กลยุทธ์' },
 
   /* 📉 บอร์ด Monitoring (01/10) = แท็บ `?tab=monitoring` ของ Stock Management แล้ว (16/11 · คำสั่ง user)
      🔴 ถอด `alsoIn: 'ฝ่ายผลิต'` ไปแล้ว 11/11 · **อย่าเอาเมนูแยกหรือทางลัดกลับโดยไม่ถาม user** */
@@ -279,6 +287,7 @@ export const NAV_ITEMS = [
   { to: '/activity-lean',   icon: '📉', label: 'Lean',          group: 'กิจกรรม' },
   { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
+  { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
@@ -392,7 +401,7 @@ export const navSubOf = (item, group) => (isNavGuest(item, group) ? item.alsoInS
 /* ลำดับหัวข้อย่อยต่อหมวด — หมวดที่ไม่อยู่ในนี้ = ลำดับตาม NAV_ITEMS เดิมเป๊ะ
    แถวที่ไม่มีหัวข้อในหมวดที่มีลำดับ = ไปท้ายสุด (ไม่หาย) · 24/11 คำสั่ง user */
 export const NAV_SUB_ORDER = {
-  [LOGISTIC_GROUPS.inbound]: ['Sale & Marketing', 'Planning', 'Store'],
+  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store'],   // 29/11 กลยุทธ์มาก่อน (คำสั่ง user)
 };
 export function orderNavItems(items, group) {
   const order = NAV_SUB_ORDER[group];
@@ -814,13 +823,19 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
 
   /* แถวเมนู 1 แถว — **ตัวเดียวใช้ทั้งแผงลอยและ drawer** ห้ามก๊อปแยก (เคยแยกแล้วหน้าตาเพี้ยนกัน)
      `group` = หมวดที่กำลังวาดอยู่ ⇒ รู้ว่าแถวนี้เป็น "บ้านจริง" หรือ "ทางลัด" (ดู `isNavGuest`) */
-  const navRow = (item, group, onClick) => {
+  /* `fold` = แถวหัวของเมนูที่มีข้อย่อย (27/11 · คำสั่ง user "ลูกศรซ่อนขยายอยู่หน้าข้อความ · กดชื่อ = ซ่อน/ขยาย ไม่ใช่เด้งหน้า")
+     ⇒ วาดเป็นปุ่มพับ (ลูกศรแทนที่ไอคอน) · เข้าหน้าได้จากข้อย่อย · "อยู่ตรงนี้" หน้าตาเดิม */
+  const navRow = (item, group, onClick, fold) => {
     const cur = location.pathname === item.to;
     const guest = isNavGuest(item, group);
     const homeShort = NAV_GROUP_META[item.group]?.short || item.group;
+    const Row = fold ? 'button' : Link;
     return (
-      <Link
-        to={item.to} className="nav-link"
+      <Row
+        {...(fold
+          ? { type: 'button', 'aria-expanded': fold.open, onClick: fold.onToggle }
+          : { to: item.to, onClick })}
+        className="nav-link"
         aria-current={cur ? 'page' : undefined}
         title={guest ? `${tr(item.label)} — ทางลัด · เมนูนี้อยู่หมวด "${tr(item.group)}"` : tr(item.label)}
         style={{
@@ -835,7 +850,6 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
              🔴 คืนที่ด้วยการลด gap/padding เท่านั้น **ห้ามลดฟอนต์ต่ำกว่า 11px** (UI-STANDARD §5) */
           ...(guest ? { gap: 8, paddingLeft: 10, paddingRight: 10 } : null),
         }}
-        onClick={onClick}
       >
         {cur && !guest && (
           <motion.span layoutId="nav-active" transition={railPill()} aria-hidden="true" className="neon-row" style={{
@@ -845,7 +859,10 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             <span className="neon-bar" style={{ position: 'absolute', left: 0, top: 7, bottom: 7, width: 3, borderRadius: '0 3px 3px 0', background: 'var(--accent)' }} />
           </motion.span>
         )}
-        <Icon glyph={item.icon} size={17} style={{ opacity: guest ? 0.7 : 1, position: 'relative', zIndex: 1 }} />
+        {fold
+          ? <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+              style={{ flexShrink: 0, position: 'relative', zIndex: 1, transition: 'transform .15s', transform: fold.open ? 'rotate(90deg)' : 'none' }}><path d="M9 6l6 6-6 6" /></svg>
+          : <Icon glyph={item.icon} size={17} style={{ opacity: guest ? 0.7 : 1, position: 'relative', zIndex: 1 }} />}
         <span style={{ position: 'relative', zIndex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(item.label)}</span>
         {/* ป้าย "บ้านจริง" — บีบ gap/ฟอนต์ให้แคบที่สุดเท่าที่ยังอ่านออก เพราะเมนูชื่อยาวจะโดนเบียดจนตัดคำ
             (`title` มีชื่อเต็ม + บอกหมวดบ้านเสมอ จึงไม่มีข้อมูลหาย) */}
@@ -854,7 +871,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             ↗{tr(homeShort)}
           </span>
         )}
-      </Link>
+      </Row>
     );
   };
 
@@ -881,12 +898,6 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
     background: on ? 'var(--accent-dim)' : 'transparent', borderLeft: `2px solid ${on ? 'var(--accent)' : 'transparent'}`,
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   });
-  const chevron = (open, onToggle, label) => (
-    <button type="button" onClick={onToggle} aria-expanded={open} aria-label={label} title={label} style={{
-      width: 24, height: 24, flexShrink: 0, borderRadius: 6, border: 'none', background: 'transparent', cursor: 'pointer',
-      color: 'var(--muted)', fontSize: 11, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    }}>{open ? '▾' : '▸'}</button>
-  );
   const subNav = (item, group, onPick) => {
     const reg = subTabsOf(item);
     if (!reg) return navRow(item, group, onPick);
@@ -898,12 +909,9 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
     const toggle = (k, cur) => setSubOpen(o => ({ ...o, [k]: !cur }));
     return (
       <>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>{navRow(item, group, onPick)}</div>
-          {chevron(open2, () => toggle(k2, open2), open2 ? tr('ซ่อนข้อย่อย') : tr('แสดงข้อย่อย'))}
-        </div>
+        {navRow(item, group, onPick, { open: open2, onToggle: () => toggle(k2, open2) })}
         {open2 && (
-          <div role="group" aria-label={tr(item.label)} style={{ margin: '1px 0 4px 20px', paddingLeft: 6, borderLeft: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <div role="group" aria-label={tr(item.label)} style={{ margin: '1px 0 4px 18px', paddingLeft: 6, borderLeft: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 1 }}>
             {reg.tabs.map(t => {
               const on = curTab === String(t.key);
               const label = tr(t.label);
@@ -2027,6 +2035,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
      ทำระหว่าง render (ไม่ใช่ useEffect) เพื่อให้กราฟที่วาดในรอบเดียวกันเห็นหน้าต่างใหม่ทันที · idempotent ต่อ URL */
   const viewKeyRef = useRef(null);
   const viewKey = `${location.pathname}?${location.search}`;
+  /* 🎨 29/11 ธีม Core (หัว/ท้ายตาราง · ปุ่ม) เฉพาะหมวด กิจกรรม + แผน-สโตร์ (STICKY_TAB_GROUPS) — CSS อยู่ท้าย index.css */
+  const zoneNav = NAV_ITEMS.find(n => n.to === location.pathname);
+  const zoneCore = !!zoneNav && inNavGroup(zoneNav, STICKY_TAB_GROUPS);
   if (viewKeyRef.current !== viewKey) { viewKeyRef.current = viewKey; markView(); }
   /* 📺 กรอบจอ TV ชุดเดียวทุกหน้า (16/10) — ตัดสินที่ isTvShell() (utils/displayRotation.js) ที่เดียว
      ⇒ ไม่มี sidebar/rail/กระดิ่ง/ปุ่มเมนู · แถบบนวาดโดย DisplayRotator · หัวเพจทุกหน้าซ่อนด้วย body.esm-tv-shell .ph-chrome */
@@ -2189,10 +2200,16 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   /* 📺 จอวนหน้า — บัญชีที่มีแผนใน `display_rotations` จะวนหน้าเอง (ตั้งที่ /display-rotation)
      ต้องอยู่ทุก branch (/tv · Home · หน้าปกติ) ไม่งั้นวนเข้า /tv แล้วตัววนหายไปพร้อม layout
      ปิดตอน admin จำลองมุมมอง (viewAs) — ไม่งั้นจอ admin วนตามแผนของตัวเอง */
+  /* 💡 กันทีวีดับจอเอง (27/11 · ทีวี LG ขึ้น "To turn the screen back on…" ทั้งที่ปิดประหยัดพลังงานแล้ว)
+     อยู่ใน `rotator` เพราะตัวนี้ถูกวาดทุก branch (/tv · Home · หน้าปกติ) — ตัดสินที่ utils/keepAwake.js */
+  const keepAwake = !IN_FRAME && shouldKeepAwake({
+    tvShell, kiosk: isKiosk, ua: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  });
   const rotator = (
     <Suspense fallback={null}>
       <DisplayRotator userId={userId} role={userRole} disabled={!!viewAs || IN_FRAME} shell={tvShell}
         onLogout={handleLogout} theme={theme} onToggleTheme={onToggleTheme} />
+      {keepAwake && <KeepScreenAwake />}
     </Suspense>
   );
   const role       = userRole; // ไม่ fallback เป็น 'admin' อีกต่อไป — profileLoaded gate ด้านบนรับประกันว่า role ถูก resolve แล้วก่อนถึงจุดนี้
@@ -2330,7 +2347,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         {viewAsBanner}
         {viewAsModal}
 
-        <main className="app-sheet" style={{   /* 24/11: แผ่นเนื้อหาต่อกับราง (index.css .app-sheet) */
+        <main className="app-sheet" data-zone={zoneCore ? 'core' : undefined} style={{   /* 24/11: แผ่นเนื้อหาต่อกับราง (index.css .app-sheet) · 29/11 data-zone = ธีม Core (กิจกรรม + แผน-สโตร์) */
           flex: 1,
           marginLeft,
           minHeight: 'calc(100vh - var(--tvbar-h, 0px))',   // กรอบจอ TV: แถบบนกินที่ไปแล้ว (body padding-top)
@@ -2543,7 +2560,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}><Activity key={a.path} /></RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>
@@ -2565,6 +2582,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               } />
               <Route path="/customer-demand" element={
                 <RoleRoute path="/customer-demand" userRole={role}><CustomerDemand /></RoleRoute>
+              } />
+              <Route path="/logistic-strategy" element={
+                <RoleRoute path="/logistic-strategy" userRole={role}><LogisticStrategy /></RoleRoute>
               } />
               <Route path="/planner-sales" element={
                 <RoleRoute path="/planner-sales" userRole={role}><PlannerSales /></RoleRoute>

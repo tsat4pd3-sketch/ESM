@@ -12,7 +12,7 @@ import { buildScheduleMaps, lineScheduleTeam } from '../utils/shiftAssign';
 import { UserContext } from '../App';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { dtBucketName, buildDtIndex, dtTrashStats } from '../utils/downtimeCategory';
-import { getLineFamilyNames } from '../utils/lineHierarchy';
+import { getLineFamilyNames, sortLineNames } from '../utils/lineHierarchy';
 import { can } from '../utils/permissions';
 import { toast } from '../components/Toast';
 import useIsMobile from '../utils/useIsMobile';
@@ -26,8 +26,11 @@ import { parallelUnitsOf, flowModeOf } from '../utils/lineTypes';
 import { lazy, Suspense } from 'react';
 import { defectUnitCost, fmtBaht, lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import { loadAffectsLanes } from '../utils/affectsLanes';
-import { computeSessionOee, computeLiveOee, shiftStartDate, LIVE_MIN_ELAPSED, strictOee, wavg, wLoad, wRun, wProd, policyBreakForShift, breakIntervalsIn, dtMinOutsideBreaks, laneWeightFn, parallelNBySession, dtLineMin, laneBySessionId, buildCtMap, sumDefectQty, splitDefectQty, ngByMatFrom, isTrialDefect, avgOeeTarget, QBIN_EMBED, defectQty, defectQtyAll, suspectPendingQty } from '../utils/oee';
-import { statusColor, statusOf } from '../utils/statusTone';
+import { qRatio, computeSessionOee, computeLiveOee, shiftStartDate, LIVE_MIN_ELAPSED, strictOee, wavg, wLoad, wRun, wProd, policyBreakForShift, breakIntervalsIn, dtMinOutsideBreaks, laneWeightFn, parallelNBySession, dtLineMin, laneBySessionId, buildCtMap, sumDefectQty, splitDefectQty, ngByMatFrom, isTrialDefect, avgOeeTarget, QBIN_EMBED, defectQty, defectQtyAll, suspectPendingQty } from '../utils/oee';
+import { statusColor, statusOf, toneVar } from '../utils/statusTone';
+import OeeHeadline, { GaugeRing, METRIC_COLOR, oeeColor } from '../components/OeeHeadline';
+import LineLensMap from '../components/LineLensMap';     // 🗺️ ผังเครื่องจักรของไลน์ (ของกลางตัวเดียวกับ /factory-map)
+import FactoryMiniMap from '../components/FactoryMiniMap'; // 🏭 ผังรวมโรงงานแบบอ่านอย่างเดียว (ข้อมูลกรอบชุดเดียวกับ /factory-map)
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
@@ -44,8 +47,8 @@ import { visibleInterval } from '../utils/usePolling';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { spanDays } from '../utils/borrowDays';
 import { addDaysStr } from '../utils/workDate';
-import LineSelect from '../components/LineSelect';
 import LineScopeSelect, { deptLines } from '../components/LineScopeSelect';
+import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import useOrgScope from '../utils/useOrgScope';
 import { loadLinesRes, LINE_COLUMNS } from '../utils/useProductionLines';
 import { useOrgSections, useOrgTeams } from '../utils/useOrgSections';
@@ -65,7 +68,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 const MonthlyReviewExport = lazy(() => import('../components/MonthlyReviewExport'));
 
 // ── Colour helpers ───────────────────────────────────────────────
-const oeeColor  = v => v >= 80 ? '#22c55e' : v >= 60 ? '#f59e0b' : '#ef4444';
+/* `oeeColor` · `METRIC_COLOR` ย้ายไป `components/OeeHeadline.jsx` (ของกลาง · import ข้างบน) */
 /* 🚦 A/P/Q ไม่มีเกณฑ์ตายตัวในไฟล์นี้แล้ว (23/09) — ทุกจุดตัดสินด้วย `statusOf(v, trTarget.x)`
    คือ **เป้าจริงของกรุ๊ปที่เลือก** จากตาราง `oee_targets` ซึ่งเป็นเป้าเดียวกับที่จอพิมพ์ให้คนอ่านเห็น
    (เดิม `aColor` 90/75 · `pColor` 85/70 · `qColor` 99/95 ⇒ กรุ๊ปที่ตั้งเป้าเองจะถูกตัดสินผิดเป้า
@@ -77,8 +80,8 @@ const oeeColor  = v => v >= 80 ? '#22c55e' : v >= 60 ? '#f59e0b' : '#ef4444';
 // target จริงตั้งรายกรุ๊ปจากปุ่ม 🎯 · ระดับ section = ค่าเฉลี่ยของกรุ๊ปใน section (ไม่เก็บใน DB)
 const TARGET = { a: 90, p: 90, q: 99 };
 TARGET.oee = Math.round(TARGET.a * TARGET.p * TARGET.q / 10000 * 10) / 10; // 80.2
-const METRIC_COLOR = { a: '#22c55e', p: '#f59e0b', q: '#a78bfa' };
-const METRIC_LABEL = { a: 'AVAILABILITY (A)', p: 'PERFORMANCE (P)', q: 'QUALITY (Q)' };
+
+/* `METRIC_LABEL` ย้ายไป `components/OeeHeadline.jsx` พร้อมหัวแดชบอร์ด (27/11) */
 
 // ── OEE calculation helpers ──────────────────────────────────────
 // หมายเหตุ: A/P/Q/OEE คำนวณและบันทึกไว้แล้วใน production_sessions (oee_a/oee_p/oee_q/oee)
@@ -127,23 +130,42 @@ function aggregateByProduct({ sessions, ordersBySession, downtimes, defects, pro
     if (R.byProductOverlap) overlap = true;
     for (const g of R.byProduct) {
       const cur = acc.get(g.key) || { key: g.key, name: g.name, pNo: g.pNo, matNos: new Set(),
-        netAvailMin: 0, runMin: 0, stdMin: 0, pcs: 0, good: 0, ngQty: 0, shifts: 0,
-        overlap: false, lines: new Set() };
+        netAvailMin: 0, runMin: 0, stdMin: 0, pcs: 0, good: 0, ngQty: 0, qBasePcs: 0, shifts: 0,
+        overlap: false, lines: new Set(), byDay: new Map() };
       g.matNos.forEach(m => cur.matNos.add(m));
       cur.name ||= g.name; cur.pNo ||= g.pNo;
       cur.netAvailMin += g.netAvailMin; cur.runMin += g.runMin; cur.stdMin += g.stdMin;
-      cur.pcs += g.pcs; cur.good += g.good; cur.ngQty += g.ngQty;
+      cur.pcs += g.pcs; cur.good += g.good; cur.ngQty += g.ngQty; cur.qBasePcs += g.qBasePcs || 0;
       cur.shifts += 1; cur.overlap = cur.overlap || g.overlap;
       cur.lines.add(sess.line_name);
+      /* 📅 สะสม "ตัวตั้ง/ตัวหาร" รายวันไว้ด้วย — หัวแดชบอร์ดของแท็บนี้ต้องวาดเทรนด์รายวันของพาร์ทที่เลือก
+         🔴 เก็บเป็นตัวตั้ง/ตัวหาร **ห้ามเก็บ %** แล้วมาเฉลี่ยทีหลัง (mean-of-means — กฎเดียวกับข้างล่าง) */
+      const dk = sess.work_date;
+      if (dk) {
+        const d = cur.byDay.get(dk) || { netAvailMin: 0, runMin: 0, stdMin: 0, good: 0, ngQty: 0, qBasePcs: 0 };
+        d.netAvailMin += g.netAvailMin; d.runMin += g.runMin; d.stdMin += g.stdMin;
+        d.good += g.good; d.ngQty += g.ngQty; d.qBasePcs += g.qBasePcs || 0;
+        cur.byDay.set(dk, d);
+      }
       acc.set(g.key, cur);
     }
   }
-  const rows = [...acc.values()].map(r => {
+  /* 🔴 สูตรเดียวกันทั้ง "ทั้งช่วง" และ "รายวัน" — เขียนที่เดียวแล้วเรียกซ้ำ ห้ามก๊อป */
+  const apqOf = (r) => {
     const A = r.netAvailMin > 0 ? Math.min(1, r.runMin / r.netAvailMin) : null;
     const P = r.runMin > 0 ? Math.min(1, r.stdMin / r.runMin) : null;
-    const Q = (r.good + r.ngQty) > 0 ? r.good / (r.good + r.ngQty) : null;
-    return { ...r, matNos: [...r.matNos], lines: [...r.lines], A, P, Q,
-      oee: (A != null && P != null && Q != null) ? A * P * Q : null };
+    /* 🔴 %Q = งานดี ÷ **ยอดผลิต** ผ่านสูตรกลาง `qRatio` (oee.js §7.2.2) ห้ามคิดเองที่นี่ —
+       `qBasePcs` = ฐานที่ `computeSessionOee` คิดมาแล้วรายพาร์ท (ตัดงานทดลองออก) */
+    const Q = qRatio(Math.max(r.qBasePcs, r.good + r.ngQty), r.ngQty);
+    return { A, P, Q, oee: (A != null && P != null && Q != null) ? A * P * Q : null };
+  };
+  const rows = [...acc.values()].map(r => {
+    /* เทรนด์รายวันของพาร์ทนี้ (เรียงวัน) — หัวแดชบอร์ดเอาไปวาดแท่ง A/P/Q
+       🔴 ไม่เติมวันที่ไม่มีกะ: "ไม่ได้ผลิต" ≠ "ผลิตแล้วได้ 0" (MiniTrend วาดตอเทาให้เองถ้าค่าเป็น null) */
+    const days = [...r.byDay.entries()].sort((x, y) => x[0].localeCompare(y[0]))
+      .map(([date, d]) => ({ date, ...apqOf(d) }));
+    const { byDay, ...rest } = r;    // eslint-disable-line no-unused-vars -- Map ไม่ต้องไหลออกไปที่จอ
+    return { ...rest, matNos: [...r.matNos], lines: [...r.lines], days, ...apqOf(r) };
   }).sort((a, b) => (a.oee == null) - (b.oee == null) || (a.oee ?? 0) - (b.oee ?? 0));
   return { rows, overlap, sessions: nSess, unknownQty, failed };
 }
@@ -290,66 +312,8 @@ const OEETooltip = ({ active, payload, label }) => {
   );
 };
 
-// ── Gauge ring (SVG, no deps) ─────────────────────────────────────
-function GaugeRing({ value, size = 168, stroke = 15, color = 'var(--green)' }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const pct = value == null ? 0 : Math.max(0, Math.min(100, value));
-  const offset = c * (1 - pct / 100);
-  return (
-    <svg width={size} height={size}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
-        strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round"
-        transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        style={{ transition: 'stroke-dashoffset 0.6s ease' }} />
-    </svg>
-  );
-}
-
-// ── Mini sparkline bar (under A/P/Q kpi) ──────────────────────────
-// Tooltip ย่อของ sparkline — แตะ/ชี้แท่งเพื่อดูวัน + ค่าจริง (จอทัชแตะได้)
-function MiniTrendTip({ active, payload, label, dataKey, metric }) {
-  if (!active || !payload?.length) return null;
-  const v = payload.find(p => p.dataKey === dataKey)?.value;
-  return (
-    <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '4px 8px', fontSize: 11, boxShadow: 'var(--shadow-float)' }}>
-      <div style={{ color: 'var(--muted)' }}>{label}</div>
-      <div style={{ fontWeight: 800 }}>{metric} {v != null ? `${v}%` : trI18n("ไม่มีข้อมูล")}</div>
-    </div>
-  );
-}
-
-// Sparkline เทรนด์ 10 วันล่าสุดต่อ metric (A/P/Q) — มี caption + แกนวัน + tooltip ให้อ่านออกโดยไม่ต้องเดา
-// (กฎ UI-CONVENTIONS §กราฟแท่งรายวัน: ต้องมี caption อธิบายความหมาย + แกนวันต่อเนื่อง + วันว่าง = ตอเทา)
-function MiniTrend({ data, dataKey, color, target, metric }) {
-  const hasData = data.some(d => d[dataKey] != null);
-  if (!hasData) return <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--muted)' }}>{trI18n('ไม่มีข้อมูล 10 วันล่าสุด')}</div>;
-  // วันไม่มีข้อมูล = ตอเทาเตี้ย (ไม่ปล่อยว่างจนดูเหมือนวันหาย) + tooltip บอก "ไม่มีข้อมูล"
-  const rows = data.map(d => ({ ...d, _stub: d[dataKey] == null ? 2 : null }));
-  return (
-    <div>
-      <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}>{trI18n('เทรนด์ 10 วันล่าสุด')}</div>
-      {/* ⚠️ ต้องมีแกน Y + ตัวเลขบนแท่ง (UI-CONVENTIONS §5.2) — เดิม YAxis hide + ไม่มี label
-          ทำให้อ่านค่าไม่ได้เลยถ้าไม่ hover (จอ TV/จอทัชไม่มี hover) */}
-      <ResponsiveContainer width="100%" height={96}>
-        <BarChart data={rows} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barCategoryGap={1}>
-          <ReferenceLine y={target} stroke={color} strokeDasharray="3 3" strokeOpacity={0.7} />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted)' }} interval="preserveStartEnd" axisLine={false} tickLine={false} height={16} />
-          <YAxis domain={[0, 100]} width="auto" ticks={[0, 50, 100]} tickFormatter={(v) => `${v}%`}
-            tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
-          <Tooltip cursor={{ fill: 'var(--bg3)', opacity: 0.4 }} content={<MiniTrendTip dataKey={dataKey} metric={metric} />} />
-          <Bar dataKey="_stub" stackId="v" fill="var(--border)" radius={[2, 2, 0, 0]} {...chartAnim()} />
-          <Bar {...chartAnim()} dataKey={dataKey} stackId="v" fill={color} radius={[2, 2, 0, 0]} opacity={0.85}>
-            <LabelList dataKey={dataKey} position="top" offset={4}
-              formatter={(v) => (v == null ? '' : Math.round(v))}
-              style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text2)' }} />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
+/* 📊 GaugeRing · MiniTrend · หัวแดชบอร์ด OEE ย้ายไป `src/components/OeeHeadline.jsx` (27/11)
+   — แท็บ "รายพาร์ท" ใช้ก้อนเดียวกัน ⇒ ของกลาง (CLAUDE.md 26/11 · UI §0.1) */
 
 // ── Vertical metric bar (Live session card) ───────────────────────
 function MetricColumn({ label, value, target, color }) {
@@ -379,7 +343,9 @@ const STATUS_BADGE = {
 export default function OEEAnalytics() {
   const { role, lineId: userLineId, sections: scopeSecs = [], fullName, scopeIdx } = useContext(UserContext);
   const isMobile = useIsMobile(); // ≤768px: grid วิเคราะห์ยุบเป็นคอลัมน์เดียว กันกราฟถูกตัด (desktop ไม่เปลี่ยน)
-  const [viewTab, setViewTab] = useTabParam(['today', 'part', 'trend', 'insight', 'machine'], 'today');
+  /* 30/11 (คำสั่ง user) — เลิกแท็บ "รายพาร์ท" แล้ว: ดู OEE รายชิ้นงานด้วย **ช่องกรองชิ้นงาน**
+     บนแท็บแนวโน้ม/ประวัติแทน · ลิงก์เก่า `?tab=part` ยังพาเข้ามาได้ (พาไปแท็บแนวโน้ม) */
+  const [viewTab, setViewTab] = useTabParam(['today', 'trend', 'insight', 'machine'], 'today');
   // break_policies — ใช้คิดเวลาพักนโยบายสำหรับ OOE/TEEP (ต้องประกาศก่อน tdKpi/kpi ที่เรียกใช้)
   const [breakPols, setBreakPols] = useState([]);
   /* 🔀 "เครื่องไหนหยุดแล้วครอบกี่เลน" (machines.affects_lanes · utils/affectsLanes.js)
@@ -455,13 +421,20 @@ export default function OEEAnalytics() {
   const [urlParams] = useSearchParams();
   const [tdDate,   setTdDate]   = useState(() => urlParams.get('date') || getWorkDateStr());
   const [tdShift,  setTdShift]  = useState(() => (['day', 'night'].includes(urlParams.get('shift')) ? urlParams.get('shift') : ''));   // ?shift= (จอวนหน้า · 15/10)
-  const [tdSection,setTdSection]= useState(() => urlParams.get('section') || '');
-  const [tdDept,   setTdDept]   = useState(() => urlParams.get('dept') || '');
-  // แผนกตามผังองค์กร (BIG PRESS ฯลฯ · 2026-10-02) — กรองด้วย "ชุดไลน์ของแผนก" จากดัชนีผังตัวเดียวกับช่องขอบเขต
-  const [tdUnit,   setTdUnit]   = useState(() => urlParams.get('unit') || '');
-  const [tdLine,   setTdLine]   = useState(() => urlParams.get('line') || '');
-  /* ไลน์ของแท็บแนวโน้ม (ประกาศตรงนี้เพราะ effect ตรวจสิทธิ์ด้านล่างต้องเคลียร์มันด้วย) = ที่เจาะมา (`?line=` ละเอียดกว่า `?dept=`) */
-  const [selLine,    setSelLine]    = useState(() => urlParams.get('line') || urlParams.get('dept') || '');
+  /* 🔗 ขอบเขตของ "ทั้งหน้า" ชุดเดียว เก็บที่ URL (30/11 · คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย")
+     เดิมแท็บวันนี้ถือ `tdSection/tdDept/tdUnit/tdLine` ส่วนแท็บแนวโน้ม+รายพาร์ทถือ `selLine` แยกต่างหาก
+     ⇒ เลือกไลน์ที่แท็บวันนี้แล้วสลับไปแนวโน้ม = กลับเป็น "ทุกไลน์" ต้องเลือกใหม่
+     🔴 ห้ามประกาศ state ขอบเขตชุดที่ 2 ในหน้านี้อีก — ทุกแท็บอ่าน/เขียนผ่าน `scope` ตัวนี้เท่านั้น */
+  const scope = usePageScope();
+  const { section: tdSection, dept: tdDept, unit: tdUnit, line: tdLine } = scope;
+  /* 🔎 ช่องกรอง "ชิ้นงาน" ของแท็บรายพาร์ท (27/11 · คำสั่ง user "สามารถกรองชิ้นงานที่ผลิตรายนั้นได้")
+     ว่าง = ยังไม่เลือก ⇒ หัวแดชบอร์ดเลือกพาร์ทที่เดินเครื่องนานสุดให้เอง (เขียนบนจอว่าเลือกตัวไหน)
+     🔴 เก็บเป็น `key` ของกลุ่มพาร์ท (จาก `byProduct.key`) ไม่ใช่ MAT เดี่ยว — 1 สินค้าอาจมีหลาย MAT */
+  const selPart = scope.part;
+  const setSelPart = useCallback((v) => scope.patch({ part: v }), [scope]);
+  /* 🗺️ การ์ด "ผังไลน์" **ไม่มี state ไลน์ของตัวเอง** — ใช้ตัวกรองขอบเขตของหน้าตัวเดียวกัน
+     (30/11 · user *"dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ"*)
+     เดิมมี `tdMapPick` แยก ⇒ หัวหน้าเพจเลือก PD3 แต่การ์ดโชว์ HDF2 = 2 ค่าที่เถียงกันบนจอเดียว */
   /* 👥 ลิสต์ทีมจากผัง (`useOrgTeams` · ผังยังไม่มีทีม = A/B/C) — 05/11 audit dropdown เดิม hardcode A/B/C
      `?team=` รับตามลิงก์ · ค่าที่ไม่อยู่ในผังยังโชว์ในช่อง (ติดป้าย) ไม่ทิ้งเงียบ */
   const orgTeams = useOrgTeams();
@@ -479,6 +452,10 @@ export default function OEEAnalytics() {
   const [tdHistory,   setTdHistory]   = useState([]); // last 10 days, closed sessions, lightweight
   const [tdProductsByMat, setTdProductsByMat] = useState({}); // mat_no -> part name
   const [tdCtMap, setTdCtMap] = useState({});                 // mat_no -> cycle_time_sec (คำนวณ OEE สดของกะที่ยังไม่ปิด)
+  /* ทะเบียนสินค้า/คัมบังของ MAT ที่เดินวันนี้ — ใช้คิด **OEE รายชิ้นงานของวันนี้** (ช่องกรองชิ้นงาน · 30/11)
+     โหลดมาจากคิวรีเดิมอยู่แล้ว แค่เก็บแถวดิบไว้ด้วย (ไม่มีคิวรีเพิ่ม = ไม่เพิ่ม egress) */
+  const [tdProds, setTdProds] = useState([]);
+  const [tdKstds, setTdKstds] = useState([]);
   const [tdOrdersBySession, setTdOrdersBySession] = useState({}); // session_id -> prod_orders[] (สำหรับนับงานคู่ RH/LH เป็น 1 คู่)
   const [tdPairMat, setTdPairMat] = useState({}); // mat_no -> pair_mat_no
   const [shiftSchedMap, setShiftSchedMap] = useState({}); // ผลของ buildScheduleMaps (byLine + parentOf)
@@ -502,15 +479,21 @@ export default function OEEAnalytics() {
     secFromUrlDone.current = true;
     const want = urlParams.get('section');
     if (want && !sectionOptions.includes(want)) {
-      setTdSection(''); setTdDept(''); setTdLine('');
+      scope.clear();
       toast.info(`${trI18n("ไม่มีสิทธิ์ดูส่วนงาน")} "${want}" ${trI18n("ที่เจาะมา — แสดงทุกส่วนงานที่คุณเห็นได้แทน")}`);
       return;
     }
     /* แผนก/ไลน์ที่เจาะมาก็ต้องมีในทะเบียนที่คนนี้เห็น — ไม่มี = เคลียร์แล้วบอก (ไม่ใช่กรองด้วยชื่อที่ไม่มี = จอว่างเงียบ) */
     const names = new Set(linesFull.map(l => l.name));
     const wDept = urlParams.get('dept'), wLine = urlParams.get('line');
-    if (wLine && !names.has(wLine)) { setTdLine(''); setSelLine(wDept && names.has(wDept) ? wDept : ''); toast.info(`${trI18n("ไม่พบไลน์")} "${wLine}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`); }
-    if (wDept && !names.has(wDept)) { setTdDept(''); setTdLine(''); setSelLine(''); toast.info(`${trI18n("ไม่พบแผนก/กลุ่มไลน์")} "${wDept}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`); }
+    const badLine = wLine && !names.has(wLine), badDept = wDept && !names.has(wDept);
+    if (badLine || badDept) {
+      scope.patch({ line: '', ...(badDept ? { dept: '' } : null) });   // เขียนครั้งเดียวจบ
+      toast.info(badDept
+        ? `${trI18n("ไม่พบแผนก/กลุ่มไลน์")} "${wDept}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`
+        : `${trI18n("ไม่พบไลน์")} "${wLine}" ${trI18n("ที่เจาะมาในทะเบียนที่คุณเห็นได้")}`);
+    }
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- ทำครั้งเดียวตอนทะเบียนมา (`secFromUrlDone`) · ใส่ scope ใน deps = วิ่งซ้ำทุกครั้งที่กรอง */
   }, [linesFull, linesFull.length, sectionOptions, urlParams]);
 
   const { index: orgIdx } = useOrgScope(linesFull);
@@ -606,8 +589,11 @@ export default function OEEAnalytics() {
           .select('*, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
         fetchByIds(sessionIds, c => supabaseDR.from('defect_logs')
           .select(`*, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
+        /* 🔴 30/11 — ต้องมีเวลาเปิด/ปิดใบด้วย: แท็บนี้มีช่องกรอง "ชิ้นงาน" แล้ว และ %A/%P รายชิ้นงาน
+           คิดจากช่วงเวลาที่ใบของพาร์ทนั้นเปิดอยู่ (`matRunMinMap` · oee.js §OEE รายพาร์ท) */
         fetchByIds(sessionIds, c => supabaseDR.from('prod_orders')
-          .select('session_id, mat_no, status, qty, qty_target, qty_ok, qty_actual').in('session_id', c)),
+          .select('id, session_id, mat_no, status, opened_at, confirmed_at, stopped_at, qty, qty_target, qty_ok, qty_actual, qty_ng')
+          .in('session_id', c)),
       ]);
       if (!live()) return;
       const ord = ordRes.rows;
@@ -625,7 +611,9 @@ export default function OEEAnalytics() {
         // + cycle_time_sec/name: ใช้คำนวณ OEE สดของกะที่ยังไม่ปิด (computeLiveOee) และแสดงชื่อพาร์ทในการ์ดกำลังผลิต
         // CT ผ่าน buildCtMap — fallback chain เดียวกับตอนปิดกะ (kanban_standards → dr_products)
         const [{ data: prod, error: pErr }, kstd] = await Promise.all([
-          supabaseDR.from('dr_products').select('mat_no, pair_mat_no, cycle_time_sec, name').in('mat_no', mats),
+          /* + `p_no`/`op_parent_mat`/`process_type` = แกนจับกลุ่ม "พาร์ทจริง" ของ OEE รายชิ้นงาน
+             (`partCoreOf` · `collapseOps`) — 30/11 แท็บนี้มีช่องกรองชิ้นงานแล้ว */
+          supabaseDR.from('dr_products').select('mat_no, pair_mat_no, cycle_time_sec, name, p_no, op_parent_mat, process_type').in('mat_no', mats),
           supabaseDR.from('kanban_standards').select('mat_no, dr_products(cycle_time_sec)').in('mat_no', mats).then(r => r, () => ({ data: [] })),
           loadOpInfo(), // map รายการขั้นตอน (OP) — ให้ opInfoSync พร้อมก่อนคำนวณ tdKpi
         ]);
@@ -638,9 +626,10 @@ export default function OEEAnalytics() {
           if (p.name) nm[p.mat_no] = p.name;
         });
         setTdPairMat(pm);
+        setTdProds(prod || []); setTdKstds(kstd?.data || []);
         setTdCtMap(buildCtMap({ kanbanStds: kstd?.data || [], products: prod || [] }));
         if (Object.keys(nm).length) setTdProductsByMat(prev => ({ ...prev, ...nm }));
-      } else { setTdPairMat({}); setTdCtMap({}); }
+      } else { setTdPairMat({}); setTdCtMap({}); setTdProds([]); setTdKstds([]); }
       setLastUpdate(new Date());
 
       // เก็บ mat_no → part name ไว้ map ให้ downtime_logs.mat_no (free text, ไม่ใช่ FK)
@@ -708,6 +697,7 @@ export default function OEEAnalytics() {
 
   const tdSessionIdSet = useMemo(() => new Set(tdSessionsTeamFiltered.map(s => s.id)), [tdSessionsTeamFiltered]);
   const tdDowntimesScoped = useMemo(() => tdTeam ? tdDowntimes.filter(d => tdSessionIdSet.has(d.session_id)) : tdDowntimes, [tdDowntimes, tdTeam, tdSessionIdSet]);
+
   const tdDefectsScoped   = useMemo(() => tdTeam ? tdDefects.filter(d => tdSessionIdSet.has(d.session_id)) : tdDefects,   [tdDefects, tdTeam, tdSessionIdSet]);
 
   /* 🔀 จำนวนเลนของแต่ละกะ — ไลน์เครื่องขนานบันทึก downtime รายเครื่อง ⇒ ทุกยอดรวมนาทีในหน้านี้
@@ -733,7 +723,8 @@ export default function OEEAnalytics() {
     return computeLiveOee({
       session: sess, orders: os, downtimes: tdDowntimes.filter(d => d.session_id === sess.id),
       ctMap: tdCtMap, ngQty: sumDefectQty(defs, 'line'), workDate: tdDate,
-      ngForP: ngByMatFrom(defs, os), pairMap: tdPairMat, affectsLanes: affectsLn,
+      /* ฐานของ %Q = ยอดผลิต (oee.js §7.2.2) ⇒ ส่งแถวดิบ ไม่ใช่ `ngForP` ที่นับงานทดลองด้วย */
+      ngForP: ngByMatFrom(defs, os), qRows: defs, pairMap: tdPairMat, affectsLanes: affectsLn,
       nowMs: lastUpdate?.getTime?.() || Date.now(),
       parallelN: parallelUnitsOf(flowByLine[sess.line_name]),
       parallelCap: flowModeOf(flowByLine[sess.line_name]?.flow_mode) === 'parallel_machine'
@@ -898,6 +889,111 @@ export default function OEEAnalytics() {
   const tdLiveRow = useMemo(() => tdLiveCalc
     ? { calcA: tdLiveCalc.A, calcP: tdLiveCalc.P, calcQ: tdLiveCalc.Q, calcOEE: tdLiveCalc.oee }
     : tdLiveRowStamped, [tdLiveCalc, tdLiveRowStamped]);
+  /* ── 🗺️ ผังเครื่องจักรของ "ไลน์ที่เลือก" ในแถวการ์ดบนสุด (27/11 · คำสั่ง user) ─────────────
+     user ชี้ที่ว่างด้านขวาของแถวแล้วสั่ง *"ใส่เป็น layout ของไลน์ที่เลือก"*
+     🔴 ใช้ของกลาง `<LineLensMap>` ตัวเดียวกับ `/factory-map` **ห้ามวาดผังใหม่ในหน้า**
+     · ไลน์ไหน: ช่องกรองไลน์ก่อน → ไม่ได้กรอง = ไลน์ของกะที่การ์ดซ้ายกำลังโชว์ (การ์ด 3 ใบในแถวเดียวกัน
+       จะได้เล่าเรื่องเดียวกัน: กะนี้ · ได้เท่าไหร่ · เครื่องไหนหยุด)
+     · เลนส์ `breakdown` = "เครื่องไหนหยุดวันนี้" — ตรงกับคำถามของแท็บนี้ (PM/AM มีบ้านของมันที่ /mtn-layout)
+     · ชี้ไลน์ไม่ได้ (ยังไม่มีกะเลย) = **ไม่วาดการ์ด** ปล่อยแถวเหลือ 2 ใบ ไม่ใช่โชว์ผังว่าง */
+  /* ไลน์ที่ "เดินจริงในวันนี้" ในขอบเขตที่เลือก = ตัวเลือกของช่องบนการ์ด
+     🔴 ลิสต์ชื่อไลน์เรียงด้วย `sortLineNames` (ส่วนงาน→แม่→ลูก) **ห้าม `.sort()` ดิบ** (UI §5.3 ข้อ 9) */
+  const tdMapLineOptions = useMemo(
+    () => sortLineNames([...new Set(tdSessionsTeamFiltered.map(x => x.line_name).filter(Boolean))], linesFull),
+    [tdSessionsTeamFiltered, linesFull]);
+  /* 🔴 ไลน์ของผัง = **ตัวกรองขอบเขตของหน้า ที่เดียว** (30/11 · user "dropdown ควรลิ้งกัน")
+     `tdLine` = ไลน์ลูกที่เจาะ · `tdDept` = ไลน์แม่/กลุ่มไลน์ — ทั้งคู่เป็น "ชื่อไลน์" ในทะเบียนเดียวกัน
+     ⇒ เลือกจากหัวเพจ หรือจากช่องบนการ์ด หรือกดกรอบบนผังรวม = เขียนลง state ชุดเดียวกันหมด
+     ไม่ได้เจาะไลน์ (ทั้งโรงงาน / ส่วนงาน / แผนก) = `null` ⇒ การ์ดโชว์ผังรวมโรงงาน */
+  /* ขอบเขตก่อนกดเจาะไลน์ (ref ไม่ใช่ state — ไม่ได้วาดอะไร แค่ "ปุ่มกลับ" ต้องรู้ว่าพามาจากไหน) */
+  const scopeBeforeDrill = useRef(null);
+  const tdMapLine = useMemo(() => {
+    const nm = tdLine || tdDept || '';
+    return nm && linesFull.some(l => l.name === nm) ? nm : null;
+  }, [tdLine, tdDept, linesFull]);
+  /* ✍️ เขียน "ไลน์ที่เลือก" ลงตัวกรองของหน้า — ตรรกะเดียวกับ `onChange` ของ `<LineScopeSelect>` เป๊ะ
+     (ไลน์ลูก → dept = แม่บนสุด + line = ลูก · ไลน์แม่/ไม่มีแม่ → dept = ตัวเอง + line = '')
+     🔴 ห้ามเขียนกติกาชุดที่ 2 — หัวเพจกับการ์ดต้องได้ state รูปเดียวกัน ไม่งั้นช่องขอบเขตโชว์ไม่ตรง */
+  /* 🔴 ต้องเขียน "ครั้งเดียวจบ" (`scope.setLineName` / `scope.patch` ก้อนเดียว)
+     แยกเรียก setter ทีละช่องไม่ได้ — ทุกตัวอ่านค่าปัจจุบันจาก render เดิม ⇒ ตัวหลังทับตัวหน้า */
+  const applyScopeLine = useCallback((name) => {
+    if (!name) {
+      /* ปุ่ม "← ผังรวมโรงงาน" = **คืนขอบเขตเดิมก่อนเจาะ** (เข้ามาจาก PD3 ก็กลับไป PD3 · จากทั้งโรงงานก็กลับทั้งโรงงาน)
+         ไม่มีที่จำไว้ (เช่นเข้าหน้าด้วย `?line=`) = ถอยขึ้นหนึ่งชั้น ส่วนงาน/แผนกที่เลือกไว้คงเดิม */
+      const prev = scopeBeforeDrill.current; scopeBeforeDrill.current = null;
+      scope.patch(prev || { dept: '', line: '' });
+      return;
+    }
+    if (!tdLine && !tdDept) scopeBeforeDrill.current = { section: tdSection, unit: tdUnit, dept: '', line: '' };
+    scope.setLineName(name, linesFull);
+  }, [scope, linesFull, tdLine, tdDept, tdSection, tdUnit]);
+  /* ตัวเลือกของช่องบนการ์ด = ไลน์ที่เดินวันนี้ + ไลน์ที่หน้ากรองอยู่ (ถึงวันนี้ไม่เดินก็ต้องอยู่ในช่อง ห้ามหาย) */
+  const tdMapSelOptions = useMemo(
+    () => (tdMapLine && !tdMapLineOptions.includes(tdMapLine)
+      ? sortLineNames([...tdMapLineOptions, tdMapLine], linesFull) : tdMapLineOptions),
+    [tdMapLineOptions, tdMapLine, linesFull]);
+  /* ผังรวม: ไลน์ที่อยู่ในขอบเขตที่เลือก = เน้น · ที่เหลือจาง (เลือก PD3 แล้วเห็นว่า PD3 อยู่ตรงไหนของโรงงาน) */
+  const tdMapFocus = useMemo(
+    () => (tdScopeLines?.length ? new Set(tdScopeLines) : null), [tdScopeLines]);
+
+  /* ── 📦 OEE รายชิ้นงาน "ของวันนี้" (30/11 · คำสั่ง user "ยุบแท็บรายพาร์ททิ้ง ใช้ฟิลเตอร์ชิ้นงานแทน") ──
+     ตัวรวมตัวเดียวกับแท็บแนวโน้ม (`aggregateByProduct`) แค่ป้อนข้อมูลของวันนี้เข้าไป
+     🔴 ไม่มีคิวรีเพิ่ม — ใบผลิต/ใบหยุด/ของเสีย/ทะเบียนสินค้า โหลดมาแล้วทั้งหมดในแท็บนี้ */
+  const tdByProduct = useMemo(() => aggregateByProduct({
+    sessions: tdSessionsTeamFiltered, ordersBySession: tdOrdersBySession,
+    downtimes: tdDowntimesScoped, defects: tdDefectsScoped,
+    prods: tdProds, kstds: tdKstds, breakPols, flowByLine, affectsLn,
+  }), [tdSessionsTeamFiltered, tdOrdersBySession, tdDowntimesScoped, tdDefectsScoped,
+    tdProds, tdKstds, breakPols, flowByLine, affectsLn]);
+  const tdPartOptions = useMemo(
+    () => [...tdByProduct.rows].sort((a, b) => (b.runMin - a.runMin) || (b.pcs - a.pcs)),
+    [tdByProduct.rows]);
+  /* ไม่เลือก = `null` (โหมดภาพรวมไลน์) · เลือกค้างแล้วพาร์ทไม่ได้เดินวันนี้ = `null` + จอเขียนบอก */
+  const tdPartPick = useMemo(
+    () => (!selPart ? null : (tdPartOptions.find(r => r.key === selPart) || null)),
+    [tdPartOptions, selPart]);
+
+  /* 🏭 ผังรวมโรงงานต้องระบายสีว่าไลน์ไหนเป็นยังไง — OEE ของวันนี้รายไลน์
+     🔴 รวมหลายกะของไลน์เดียวด้วย `wavg(..., wLoad)` ของกลาง **ห้ามเฉลี่ยธรรมดา**
+        (กะที่ผลิตน้อยจะถ่วงเท่ากะที่ผลิตเยอะ — กฎเดียวกับทุกจอที่รวม OEE)
+     · กะที่ยังไม่ปิดใช้ค่าสด (`tdLiveRows`) เหมือนการ์ด/เทรนด์ด้านบน */
+  const tdOeeByLine = useMemo(() => {
+    const by = {};
+    tdRows.forEach(r => { (by[r.line_name] ||= []).push({ ...r, _oee: tdLiveRows[r.id]?.calcOEE ?? r.calcOEE }); });
+    const out = {};
+    Object.entries(by).forEach(([n, rows]) => { out[n] = wavg(rows, i => i._oee, wLoad); });
+    return out;
+  }, [tdRows, tdLiveRows]);
+  /* สัญญาของ `<FactoryMiniMap>`: คืน `null` = ไม่มีข้อมูล (เทาจาง) · มี `label` = "ผิดปกติ" (ป้ายเด่น)
+     ⇒ ไลน์ที่ถึงเป้าไม่ต้องมีป้าย (จออ่านเร็ว เห็นเฉพาะตัวที่ต้องไปดู) */
+  const tdMapStateOf = useCallback((name) => {
+    const v = tdOeeByLine[name];
+    if (v == null) return null;
+    const tone = statusOf(v, tdTarget.oee);
+    return { color: toneVar(tone), blink: false, label: tone === 'good' ? null : `OEE ${v}%` };
+  }, [tdOeeByLine, tdTarget.oee]);
+  const tdMapFamily = useMemo(
+    () => (tdMapLine ? getLineFamilyNames(linesFull, tdMapLine) : []), [linesFull, tdMapLine]);
+  const tdMapParent = useMemo(
+    () => (tdMapLine ? (linesFull.find(l => l.name === tdMapLine)?.parent_line_name || null) : null),
+    [linesFull, tdMapLine]);
+  /* DT นอกแผนของไลน์นั้นในวันที่เลือก → รูปแบบที่ `LineLensMap` รับ `{ machine, mins, open }`
+     (กติกา "ใบที่ยังหยุดอยู่ = นับจาก started_at ถึงตอนนี้" ชุดเดียวกับผังรวม · ไม่รู้เวลาเริ่ม = null ห้ามตีเป็น 0) */
+  const tdMapDt = useMemo(() => {
+    if (!tdMapFamily.length) return [];
+    const fam = new Set(tdMapFamily);
+    const sessOf = new Set(tdSessionsTeamFiltered.filter(x => fam.has(x.line_name)).map(x => x.id));
+    const now = Date.now();
+    return tdDowntimesScoped
+      .filter(d => sessOf.has(d.session_id) && d.dr_downtime_types?.category !== 'planned')
+      .map(d => {
+        const open = !d.ended_at && d.duration_min == null;
+        const mins = open
+          ? (d.started_at ? Math.max(0, Math.round((now - new Date(d.started_at).getTime()) / 60000)) : null)
+          : Math.round(Number(d.duration_min) || 0);
+        return { id: d.id, machine: d.machine_no, mins, open };
+      });
+  }, [tdMapFamily, tdSessionsTeamFiltered, tdDowntimesScoped]);
   // ชิ้นงานที่กำลังผลิตในกะนั้น (session.product_id มักว่าง เพราะไลน์วิ่งหลายพาร์ทต่อกะ) — ดึงจากใบงานจริง
   const tdLiveParts = useMemo(() => {
     if (!tdLiveSession) return [];
@@ -1060,7 +1156,9 @@ export default function OEEAnalytics() {
   const tr = useTimeRange({ defaultScale: 'week', defaultDays: 90, finest: 'day' });
   const { scale: period, from: dateFrom, to: dateTo } = tr;
   const [selShift,   setSelShift]   = useState(() => (['day', 'night'].includes(new URLSearchParams(window.location.search).get('shift')) ? new URLSearchParams(window.location.search).get('shift') : ''));
-  // ชื่อไลน์ใน sessions ที่ไม่ตรงทะเบียน (ไลน์ถูก rename/ลบ) — แยก optgroup ใน dropdown ห้ามซ่อน (2026-09-07)
+  /* ชื่อไลน์ใน sessions ที่ไม่ตรงทะเบียน (ไลน์ถูก rename/ลบ) — 2026-09-07 เคยเป็น optgroup ท้าย dropdown
+     🔗 30/11 ช่องขอบเขตเป็น "ต้นไม้ของทะเบียน" ชุดเดียวทั้งหน้าแล้ว (ยัดชื่อนอกทะเบียนเข้าต้นไม้ไม่ได้)
+     ⇒ **เขียนบนจอว่ามีชื่อไหนบ้าง** แทน (กฎจอซื่อสัตย์: กรองไม่ได้ก็ต้องรู้ว่ามีอยู่ ห้ามหายเงียบ) */
   const trOrphanLines = useMemo(() => {
     const reg = new Set(linesFull.map(l => String(l.name).trim().toLowerCase()));
     return lines.filter(n => !reg.has(String(n).trim().toLowerCase()));
@@ -1082,16 +1180,11 @@ export default function OEEAnalytics() {
   /* ไลน์ที่แท็บแนวโน้ม/รายพาร์ทใช้กรองคิวรี — เลือกไลน์แม่ = รวมไลน์ลูกด้วย
      ไม่เลือก: role ที่ถูก scope → จำกัดที่ไลน์ใน scope เสมอ (linesFull ถูก scope แล้ว) · ไม่ scope → null = ทุกไลน์
      🔴 ต้องเป็น memo (array ตัวเดิมตราบใดที่ค่าไม่เปลี่ยน) — ใส่ใน deps ของ loader ได้ตามกฎ DB ข้อ 9 */
-  const trScopeLines = useMemo(() => (selLine
-    ? (parentChildrenMap[selLine] ? [selLine, ...parentChildrenMap[selLine]] : [selLine])
-    : (isScoped ? linesFull.map(l => l.name) : null)
-  ), [selLine, parentChildrenMap, isScoped, linesFull]);
-
-  // Target ของแท็บแนวโน้ม: เลือกกรุ๊ป/ไลน์ → เป้ากรุ๊ปนั้น · ทุกไลน์ → เฉลี่ยทุกกรุ๊ปใน scope
-  const trTarget = useMemo(() => {
-    if (selLine) return targetOf([groupOfLine(selLine)]);
-    return targetOf(allGroups.map(g => g.name));
-  }, [selLine, allGroups, targetOf, groupOfLine]);
+  /* 🔗 30/11 — ชุดไลน์ + เป้า ของแท็บแนวโน้ม/รายพาร์ท = **ของขอบเขตหน้าเดียวกัน** (`tdScopeLines`/`tdTarget`)
+     เดิมคิดจาก `selLine` ของตัวเอง ⇒ กรองส่วนงาน/แผนกไว้ที่แท็บวันนี้แล้วสลับมา = เห็นทั้งโรงงาน
+     🔴 ห้ามคิดชุดไลน์ของขอบเขตชุดที่ 2 ในหน้านี้ (กฎเดียวกับ "สูตรอยู่ที่เดียว") */
+  const trScopeLines = tdScopeLines;
+  const trTarget = tdTarget;
 
   // ── Load data ──────────────────────────────────────────────────
   const beginData = useLatestRequest();   // เปลี่ยนช่วง/ไลน์ระหว่างไล่หน้า = คำตอบเก่าห้ามทับจอ (กฎ DB ข้อ 4 · 05/10)
@@ -1237,8 +1330,13 @@ export default function OEEAnalytics() {
           .select('*, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('defect_logs')
           .select(`*, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
+        /* 🔴 30/11 — ต้องมี `id` + **เวลาเปิด/ปิดใบ** ด้วย (`opened_at`/`confirmed_at`/`stopped_at`)
+           %A/%P รายพาร์ทคิดจาก "ช่วงเวลาที่พาร์ทนั้นเปิดใบอยู่" (`matRunMinMap` · oee.js §OEE รายพาร์ท)
+           ⇒ ไม่ดึงเวลามา = ทุก MAT ถูกข้าม ⇒ เดิน 0 น. · %A/%P/OEE เป็น "—" ทั้งตาราง (user ทัก 30/11
+           *"ดู OEE รายพาร์ท ... ยังดูไม่ได้เลย"*) · `id` = ใบที่ยังเปิดค้างต้องจับคู่กับผลพิจารณาได้ */
         fetchByIds(ids, c => supabaseDR.from('prod_orders')
-          .select('session_id, mat_no, status, qty, qty_target, qty_ok, qty_actual').in('session_id', c)),
+          .select('id, session_id, mat_no, status, opened_at, confirmed_at, stopped_at, qty, qty_target, qty_ok, qty_actual, qty_ng')
+          .in('session_id', c)),
       ]);
       if (!live()) return;
       const obs = {};
@@ -1274,7 +1372,7 @@ export default function OEEAnalytics() {
   }, [pbFrom, pbTo, selShift, trScopeLines, isScoped, beginPart]);
 
   /* โหลดเฉพาะตอนอยู่แท็บนี้ — แท็บอื่นไม่ต้องจ่าย egress ของใบหยุด/ของเสียชุดที่ 2 */
-  useEffect(() => { if (viewTab === 'part') loadPartOee(); }, [viewTab, loadPartOee]);
+  useEffect(() => { if (viewTab === 'trend') loadPartOee(); }, [viewTab, loadPartOee]);
 
   /* 📦 OEE รายพาร์ทของช่วง — ตัวรวมอยู่ที่ `aggregateByProduct()` · สูตรอยู่ `oee.js` (ห้ามคิดในหน้า) */
   const pbByProduct = useMemo(() => aggregateByProduct({
@@ -1282,6 +1380,30 @@ export default function OEEAnalytics() {
     downtimes: pbDowntimes, defects: pbDefects,
     prods: pbProds, kstds: pbKstds, breakPols, flowByLine, affectsLn,
   }), [pbSessions, pbOrdersBy, pbDowntimes, pbDefects, pbProds, pbKstds, breakPols, flowByLine, affectsLn]);
+
+  /* ── 📊 หัวแดชบอร์ดของแท็บรายพาร์ท — "พาร์ทไหนที่กำลังดูอยู่" ───────────────────────────
+     🔴 **ห้ามรวมทุกพาร์ทเป็นหัวเดียว** — `byProduct` มีกฎ `overlap` (ไลน์เดินหลายพาร์ทพร้อมกัน
+        นาทีหยุด 1 นาทีถูกคิดให้ทุกพาร์ทที่คาบเวลากัน) ⇒ **บวกเป็นภาพรวมไลน์ไม่ได้** (oee.js §byProduct)
+        ⇒ หัวแดชบอร์ดโชว์ **ทีละพาร์ท** เสมอ
+     🔴 30/11 — ช่องกรองมีตัวเลือก "ทุกชิ้นงาน (ภาพรวมไลน์)" แล้ว ⇒ **ไม่เลือก = ไม่หยิบพาร์ทให้เอง**
+        (เดิมแท็บรายพาร์ทหยิบตัวที่เดินนานสุดให้ เพราะแท็บนั้นไม่มีโหมด "ภาพรวม")
+        เลือกค้างไว้แล้วพาร์ทหลุดขอบเขต = ถอยไปตัวที่เดินนานสุด + เขียนบนจอ ห้ามสลับเงียบ */
+  const partOptions = useMemo(
+    () => [...pbByProduct.rows].sort((a, b) => (b.runMin - a.runMin) || (b.pcs - a.pcs)),
+    [pbByProduct.rows]);
+  const partPick = useMemo(
+    () => (!selPart ? null : (partOptions.find(r => r.key === selPart) || partOptions[0] || null)),
+    [partOptions, selPart]);
+  /* เลือกพาร์ทค้างไว้แล้วเปลี่ยนไลน์/ช่วงจนพาร์ทนั้นหลุดขอบเขต = ต้องบอก ไม่ใช่สลับเงียบ */
+  const partPickFallback = !!selPart && partPick?.key !== selPart;
+  /* เทรนด์รายวันของพาร์ทที่เลือก — รูปแบบเดียวกับ `tdHistoryGrouped` ที่ `<OeeHeadline>` รับ
+     (ค่าเป็น % 0..100 หรือ null · วันที่ไม่มีกะจะไม่มีแท่ง = ตอเทา) */
+  const partTrend = useMemo(() => (partPick?.days || []).map(d => ({
+    label: bucketLabel(d.date, 'day'),   // ป้ายแกนวันชุดเดียวกับเทรนด์ของแท็บวันนี้ (utils/timeRange)
+    a: d.A == null ? null : +(d.A * 100).toFixed(1),
+    p: d.P == null ? null : +(d.P * 100).toFixed(1),
+    q: d.Q == null ? null : +(d.Q * 100).toFixed(1),
+  })), [partPick]);
 
   /* กะที่ยังไม่ปิดอยู่ในช่วง = ค่าสด (ยังขยับได้) — ต้องเขียนบนจอ ไม่ใช่ปนเงียบ */
   const pbLiveCount = useMemo(
@@ -1604,7 +1726,6 @@ export default function OEEAnalytics() {
         sub={trI18n('วิเคราะห์ประสิทธิภาพการผลิต — Availability · Performance · Quality')}
         tabs={[
           { key: 'today', label: trI18n("ภาพรวมวันนี้") },
-          { key: 'part', label: trI18n("รายพาร์ท") },
           { key: 'trend', label: trI18n("แนวโน้ม/ประวัติ") },
           { key: 'insight', label: trI18n("วิเคราะห์สาเหตุ") },
           { key: 'machine', label: trI18n("รายเครื่อง (จากเครื่องจักร)") },
@@ -1643,12 +1764,7 @@ export default function OEEAnalytics() {
             {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ลูก (<LineScopeSelect> · 2026-10-02 · เดิม 3 ช่อง และช่องไลน์ลูกโผล่
                 เฉพาะตอนเลือกกลุ่มที่มีลูก = user "เจาะไลน์ไม่ได้") · state เดิม tdSection/tdDept/tdLine คงไว้ คิวรีไม่เปลี่ยน */}
             <LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection} line={tdLine || tdDept}
-              unit={tdUnit} pickDept index={orgIdx}
-              onChange={(sec, ln, { root, unit }) => {
-                setTdSection(sec); setTdUnit(unit || '');
-                if (!ln) { setTdDept(''); setTdLine(''); return; }
-                if (root && root !== ln) { setTdDept(root); setTdLine(ln); } else { setTdDept(ln); setTdLine(''); }
-              }} />
+              unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />
 
             <select value={tdTeam} onChange={e => setTdTeam(e.target.value)}>
               <option value="">{trI18n(ALL.team)}</option>
@@ -1660,6 +1776,20 @@ export default function OEEAnalytics() {
             <span className="filter-label">{fmtThaiDate(tdDate)}</span>
 
             <Segmented value={tdShift} onChange={setTdShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
+
+            {/* 🔎 ช่องกรอง "ชิ้นงาน" (30/11 · คำสั่ง user) — ช่องเดียวกับแท็บแนวโน้ม (เก็บที่ `?part=`)
+                ตัวเลือก = ชิ้นงานที่ **เดินจริงในวันนี้** ตามขอบเขตที่กรองอยู่ */}
+            <select value={tdPartOptions.some(r => r.key === selPart) ? selPart : ''}
+              onChange={e => setSelPart(e.target.value)} disabled={!tdPartOptions.length}
+              title={trI18n('เลือกชิ้นงานที่จะดู OEE เฉพาะตัวนั้น (ของวันนี้)')}
+              style={{ maxWidth: 'min(300px, 100%)' }}>
+              <option value="">{tdPartOptions.length ? trI18n('ทุกชิ้นงาน (ภาพรวมไลน์)') : trI18n('ยังไม่มีชิ้นงานในวันนี้')}</option>
+              {tdPartOptions.map(r => (
+                <option key={r.key} value={r.key}>
+                  {r.matNos[0]}{r.name ? ` — ${r.name}` : ''}{r.matNos.length > 1 ? ` (+${r.matNos.length - 1} MAT)` : ''}
+                </option>
+              ))}
+            </select>
 
             <span className="spacer" />
             <span className="filter-count">
@@ -1676,40 +1806,36 @@ export default function OEEAnalytics() {
 
           {/* 1. OEE Overview */}
           <div style={s.section}>
-            <div style={s.title}>OEE OVERVIEW — {tdScopeLabel}</div>
+            <div style={s.title}>OEE OVERVIEW — {tdScopeLabel}
+              {tdPartPick && <span style={{ color: 'var(--accent)' }}> · {tdPartPick.matNos[0]}</span>}
+            </div>
+            {/* เลือกชิ้นงานไว้แต่วันนี้ไม่ได้เดินตัวนั้น = บอกตรงๆ ห้ามโชว์เลขไลน์เงียบๆ เหมือนเป็นของชิ้นงาน */}
+            {selPart && !tdPartPick && (
+              <NoticeBar tone="info">
+                {trI18n('ชิ้นงานที่เลือกไว้ไม่ได้เดินในวันที่/ขอบเขตนี้ — ตัวเลขด้านล่างเป็นภาพรวมของไลน์')}
+              </NoticeBar>
+            )}
             {/* ย่อรูปแบบ ไม่ย่อความจริง — "มีค่าสดผสมอยู่ N กะ" ต้องอยู่บนจอ (ไม่งั้นอ่านเลขผิดว่าเป็นของปิดกะแล้ว)
                 ส่วนขยาย (ค่าจริงยืนยันตอนปิดกะ · OOE/TEEP นับเฉพาะกะปิด) พับไป tooltip · user 18/11
                 🔴 คอมเมนต์ต้องอยู่ "ก่อน" `{cond && (` — วางข้างในกลายเป็น 2 node = จอขาว (พลาดมาแล้ว 3 รอบ) */}
-            {tdLiveCount > 0 && (
-              <div
-                style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 0 8px' }}
-                title={LIVE_MIX_NOTE}
-              >
-                🟢 {trI18n("รวมค่าสดของ")} {tdLiveCount} {trI18n("กะที่ยังไม่ปิด")} <MoreMark text={LIVE_MIX_NOTE} />
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div style={{ position: 'relative', width: 168, height: 168, flexShrink: 0 }}>
-                <GaugeRing value={tdKpi.oee} color={oeeColor(tdKpi.oee ?? 0)} />
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('OEE รวมวันนี้')}</div>
-                  <div style={{ fontSize: 34, fontWeight: 900, color: tdKpi.oee != null ? oeeColor(tdKpi.oee) : 'var(--muted)' }}>{tdKpi.oee ?? '—'}{tdKpi.oee != null ? '%' : ''}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }} title={tdTarget.configured ? trI18n('เป้าจากการตั้งค่ารายกรุ๊ป (section = เฉลี่ยของกรุ๊ป)') : trI18n('ค่ามาตรฐาน — ยังไม่ตั้ง target กรุ๊ปใน scope นี้')}>
-                    TARGET {tdTarget.oee}%{tdTarget.configured ? '' : ' *'}
-                  </div>
+            {/* 📊 วงแหวน + A/P/Q = ของกลาง `<OeeHeadline>` (แท็บ "รายพาร์ท" ใช้ก้อนเดียวกัน · 27/11) */}
+            {/* 🔴 เลือกชิ้นงาน = วงแหวน/A/P/Q เป็นของ **ชิ้นงานนั้น** (ตัวรวม `aggregateByProduct` ชุดเดียวกับแท็บแนวโน้ม)
+                เทรนด์ 10 วันยังเป็นของไลน์ (แท็บนี้โหลดข้อมูลวันเดียว) ⇒ ไม่เลือกชิ้นงานค่อยโชว์ ห้ามเอาเทรนด์ไลน์
+                มาวางใต้เลขรายชิ้นงานให้เข้าใจผิด */}
+            <OeeHeadline
+              oee={tdPartPick ? (tdPartPick.oee == null ? null : +(tdPartPick.oee * 100).toFixed(1)) : tdKpi.oee}
+              a={tdPartPick ? (tdPartPick.A == null ? null : +(tdPartPick.A * 100).toFixed(1)) : tdKpi.a}
+              p={tdPartPick ? (tdPartPick.P == null ? null : +(tdPartPick.P * 100).toFixed(1)) : tdKpi.p}
+              q={tdPartPick ? (tdPartPick.Q == null ? null : +(tdPartPick.Q * 100).toFixed(1)) : tdKpi.q}
+              target={tdTarget} trend={tdPartPick ? null : tdHistoryGrouped}
+              centerLabel={tdPartPick ? trI18n('OEE ของชิ้นงานนี้วันนี้') : trI18n('OEE รวมวันนี้')}
+              targetTitle={tdTarget.configured ? trI18n('เป้าจากการตั้งค่ารายกรุ๊ป (section = เฉลี่ยของกรุ๊ป)') : trI18n('ค่ามาตรฐาน — ยังไม่ตั้ง target กรุ๊ปใน scope นี้')}
+              note={tdLiveCount > 0 ? (
+                <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 0 8px' }} title={LIVE_MIX_NOTE}>
+                  🟢 {trI18n("รวมค่าสดของ")} {tdLiveCount} {trI18n("กะที่ยังไม่ปิด")} <MoreMark text={LIVE_MIX_NOTE} />
                 </div>
-              </div>
-              {['a', 'p', 'q'].map(k => (
-                <div key={k} style={{ flex: 1, minWidth: 160 }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{METRIC_LABEL[k]}</div>
-                  {/* 🚦 เทียบ `tdTarget[k]` = เป้าเดียวกับเส้นประในกราฟและข้อความใต้กราฟ (23/09)
-                      เดิมใช้ `METRIC_COLOR_FN` เกณฑ์ตายตัว ⇒ ตัวเลขเขียวทั้งที่ยังไม่ถึงเส้นประข้างๆ */}
-                  <div style={{ fontSize: 26, fontWeight: 900, color: statusColor(statusOf(tdKpi[k], tdTarget[k])) }}>{tdKpi[k] ?? '—'}{tdKpi[k] != null ? '%' : ''}</div>
-                  <MiniTrend data={tdHistoryGrouped} dataKey={k} color={METRIC_COLOR[k]} target={tdTarget[k]} metric={k.toUpperCase()} />
-                  <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'right' }}><span style={{ color: METRIC_COLOR[k] }}>╌╌</span> {trI18n("เส้นประ = เป้า")} {tdTarget[k]}%</div>
-                </div>
-              ))}
-            </div>
+              ) : null}
+            />
 
             {/* ── OOE / TEEP วันนี้ — ต่างจาก OEE ที่ "ฐานเวลา" (2026-08-04) ── */}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
@@ -1753,8 +1879,15 @@ export default function OEEAnalytics() {
             </div>
           </div>
 
-          {/* Row: Live session + Production qty gauge */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1.4fr 1fr', gap: 16, marginBottom: 16 }}>
+          {/* Row: [กะที่กำลังผลิต + ยอดผลิตรวมวันนี้] | [ผังไลน์]
+              📐 27/11 (user: "1 เล็กลงได้มั้ย · 2 ขยับซ้าย · 3 ใส่เป็น layout ของไลน์ที่เลือก"
+                 แล้วตามด้วย "การ์ดจำนวนชิ้นงานผลิตรวม เอาไปรวมกับการ์ดกะที่กำลังผลิตอยู่เลย จะได้ขยายเลย์เอาท์")
+              เดิม 2 คอลัมน์ `1.4fr 1fr` ⇒ การ์ดซ้ายกว้างเกินเนื้อหา + แถวเหลือที่ว่างขวา
+              ⇒ ยุบ 2 ใบซ้ายเป็นใบเดียว แล้วแบ่งแถวเป็น **2 คอลัมน์** ผังได้ที่กว้างกว่าเดิม
+              · วันนั้นไม่มีกะเลย = คอลัมน์เดียวเต็มแถว (ห้ามเว้นช่องว่างเปล่า) */}
+          <div style={{ display: 'grid', gap: 16, marginBottom: 16,
+            gridTemplateColumns: isMobile ? 'minmax(0, 1fr)'
+              : tdMapLineOptions.length ? 'minmax(0, 0.8fr) minmax(0, 1.4fr)' : 'minmax(0, 1fr)' }}>
             {/* 1.1 Live session */}
             <div style={{ ...s.section, marginBottom: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -1782,8 +1915,12 @@ export default function OEEAnalytics() {
               {!tdLiveSession ? (
                 <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 13 }}>{trI18n('ไม่มีข้อมูลกะในวันที่เลือก')}</div>
               ) : (
-                <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div style={{ minWidth: 140 }}>
+                /* 📐 27/11 (user วงที่ว่างกลางการ์ดมาให้) — เดิมกล่องข้อความซ้ายยืดตามชื่อไลน์/ชื่อพาร์ทที่ยาว
+                   ดันแท่ง A/P/Q ตกบรรทัดใหม่ แล้วเหลือที่ว่างครึ่งการ์ด
+                   ⇒ `space-between` + ให้กล่องข้อความ `flex:1 1 200px minWidth:0` (ยืด/หดได้)
+                      แท่ง A/P/Q เกาะขวาเสมอ · จอแคบค่อย wrap ลงบรรทัดใหม่ตามเดิม */
+                <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('ไลน์ · กะ')}</div>
                     <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
                       {tdLiveSession.line_name} <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>{tdLiveSession.shift === 'night' ? trI18n('🌙 กะดึก') : trI18n('☀️ กะเช้า')}</span>
@@ -1799,22 +1936,27 @@ export default function OEEAnalytics() {
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>TARGET {(liveTarget || tdTarget).oee}%</div>
                   </div>
-                  <div style={{ display: 'flex', gap: 14 }}>
+                  <div style={{ display: 'flex', gap: 14, flex: 'none' }}>
                     <MetricColumn label="A" value={tdLiveRow?.calcA} target={(liveTarget || tdTarget).a} color={METRIC_COLOR.a} />
                     <MetricColumn label="P" value={tdLiveRow?.calcP} target={(liveTarget || tdTarget).p} color={METRIC_COLOR.p} />
                     <MetricColumn label="Q" value={tdLiveRow?.calcQ} target={(liveTarget || tdTarget).q} color={METRIC_COLOR.q} />
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* 3. Production qty gauge — เป้ากะ (target_qty) ปัจจุบันไม่ได้ตั้งในระบบ (=0 ทุกกะ)
+              {/* 📦 ยอดผลิตรวมของวันนี้ — รวมเข้ามาในการ์ดเดียวกัน (27/11 · คำสั่ง user
+                  *"เอาไปรวมกับการ์ดกะที่กำลังผลิตอยู่เลยได้มั้ย จะได้ขยายเลย์เอาท์"*) ⇒ แถวเหลือ 2 ใบ ผังกว้างขึ้น
+                  เป้ากะ (`target_qty`) ยังไม่ได้ตั้งในระบบ (=0 ทุกกะ) — เป้ากะ (target_qty) ปัจจุบันไม่ได้ตั้งในระบบ (=0 ทุกกะ)
                 target 0 = ไม่มีเป้าให้เทียบ ห้ามโชว์ "0%" (ดูเป็นพลาดเป้าทั้งที่ผลิตได้จริง) — โชว์ "ยังไม่ตั้งเป้า" (2026-07-15) */}
             {(() => { const hasTarget = tdKpi.targetQty > 0; const achievePct = hasTarget ? Math.round(Math.min(100, tdKpi.totalQty / tdKpi.targetQty * 100)) : 0; return (
-            <div style={{ ...s.section, marginBottom: 0 }}>
-              <div style={s.title}>{trI18n('จำนวนชิ้นงานที่ผลิตรวมของวันนี้')}</div>
-              <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-                <div>
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+              {/* 🔴 ท่อนนี้เป็น **ยอดของทั้งวัน ทุกไลน์ในขอบเขต** ไม่ใช่ของกะที่การ์ดด้านบนโชว์
+                  ⇒ ป้ายต้องเขียนขอบเขตให้ชัด ไม่งั้นรวมการ์ดแล้วคนอ่านว่าเป็นยอดของกะนั้น (27/11) */}
+              <div style={{ ...s.title, marginBottom: 8 }}>
+                {trI18n('จำนวนชิ้นงานที่ผลิตรวมของวันนี้')}{' '}
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>· {tdScopeLabel}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                <div style={{ flex: '1 1 150px', minWidth: 0 }}>
                   <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('เป้าหมาย')}</div>
                   <div style={{ fontSize: 22, fontWeight: 900, color: hasTarget ? 'var(--text)' : 'var(--muted)' }}>
                     {hasTarget ? <>{tdKpi.targetQty.toLocaleString()} <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>{trI18n('ชิ้น')}</span></> : <span style={{ fontSize: 14, fontWeight: 700 }}>{trI18n('ยังไม่ตั้งเป้ากะ')}</span>}
@@ -1838,6 +1980,59 @@ export default function OEEAnalytics() {
               </div>
             </div>
             ); })()}
+
+            </div>
+
+            {/* 3.1 🗺️ ผังเครื่องจักรของไลน์ที่เลือก — ของกลาง `<LineLensMap>` (ตัวเดียวกับ /factory-map)
+                🔴 **ช่องนี้ = ตัวกรองขอบเขตของหน้าตัวเดียวกัน ไม่ใช่ตัวกรองชุดที่ 2** (30/11 · user
+                   "dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ") — เลือกตรงนี้ = หน้าทั้งหน้าเจาะตามด้วย */}
+            {tdMapLineOptions.length > 0 && (
+              <div style={{ ...s.section, marginBottom: 0, minWidth: 0 }}>
+                <div style={{ ...s.title, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+                  <span style={{ flex: 'none' }}>{trI18n('ผังไลน์')}</span>
+                  <select value={tdMapLine || ''} onChange={e => applyScopeLine(e.target.value)}
+                    title={trI18n('เลือกไลน์ที่จะดูผัง — ช่องเดียวกับตัวกรองขอบเขตด้านบน (เลือกที่ไหนก็ได้)')}
+                    style={{ fontWeight: 600, maxWidth: '100%' }}>
+                    <option value="">{trI18n('ทั้งโรงงาน (ผังรวม)')}</option>
+                    {tdMapSelOptions.map(n => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  {tdMapLine && (
+                    <button onClick={() => applyScopeLine('')} className="ctl-btn"
+                      style={{ fontSize: 11.5, padding: '2px 10px', borderRadius: 'var(--r-pill)',
+                        border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>
+                      ← {trI18n('ผังรวมโรงงาน')}
+                    </button>
+                  )}
+                </div>
+                {/* เจาะไลน์ที่วันนั้นไม่มีกะ = ต้องบอก ห้ามโชว์ผังเปล่าเงียบๆ (กฎจอซื่อสัตย์) */}
+                {tdMapLine && !tdMapLineOptions.includes(tdMapLine) && (
+                  <NoticeBar tone="info">
+                    {trI18n('ไลน์')} <b>{tdMapLine}</b> {trI18n('ไม่มีกะในวันที่เลือก — ยังไม่มีผลผลิต/เวลาหยุดให้ดูผัง')}
+                  </NoticeBar>
+                )}
+                {tdMapLine ? (
+                  /* หัวข้อย่อย "ผังเครื่องจักร · เครื่องหยุดวันนี้" `<LineLensMap>` เขียนให้เองแล้ว ไม่ซ้ำ */
+                  <LineLensMap
+                    lineName={tdMapLine} family={tdMapFamily} parentName={tdMapParent}
+                    lens="breakdown" dtRows={tdMapDt} date={tdDate}
+                    height={isMobile ? '300px' : 'clamp(240px, 32vh, 420px)'}
+                  />
+                ) : (<>
+                  {/* 🏭 ยังไม่เจาะไลน์ = โชว์ **ผังรวมโรงงาน** (27/11 · user "ถ้าเลือกทั้งโรงงานดูเลย์เอาต์ใหญ่โรงงานได้มั้ย")
+                      🔴 ข้อมูลกรอบ/รูป = ชุดเดียวกับ `/factory-map` ผ่าน `<FactoryMiniMap>` — **ห้ามมีผังรวมชุดที่ 2**
+                      · ระบายสีด้วย OEE ของวันนี้รายไลน์ (เทียบเป้าเดียวกับหัวแดชบอร์ด) · ไม่มีกะ = เทาจาง
+                      · กดกรอบไลน์ = **เขียนลงตัวกรองขอบเขตของหน้า** (หัวเพจ + ช่องบนการ์ดขยับพร้อมกัน · 30/11) */}
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+                    {trI18n('ผังรวมโรงงาน · ระบายสีตาม OEE วันนี้')} —{' '}
+                    {trI18n('กดกรอบไลน์ = เจาะทั้งหน้าไปที่ไลน์นั้น (เหมือนเลือกที่ช่องขอบเขตด้านบน)')}
+                  </div>
+                  <FactoryMiniMap
+                    stateOf={tdMapStateOf} onPick={applyScopeLine} focusNames={tdMapFocus}
+                    height={isMobile ? 280 : 360} bottomReserve={0}
+                  />
+                </>)}
+              </div>
+            )}
           </div>
 
           {/* 1.2 ⏱ ไทม์ไลน์เครื่องหยุด — "หยุดตอนไหนของวัน" (user 2026-08-26)
@@ -2158,136 +2353,27 @@ export default function OEEAnalytics() {
             );
           })()}
         </>
-      ) : viewTab === 'part' ? (
-        /* 📦 OEE รายพาร์ท — ตัวเลขมาจาก `computeSessionOee().byProduct` (ห้ามคิดในหน้า)
-           ขอบเขต = ช่วงของ <TimeRangeBar> (เพดาน PART_MAX_DAYS วัน) · ไลน์/กะ = ชุดเดียวกับแท็บแนวโน้ม */
-        <>
-        {/* ⏱️ แถบกรองเวลามาตรฐาน — `scales={[]}` เพราะแท็บนี้เป็น **ตาราง ไม่มีแท่ง**
-            ⇒ บันได "แท่งละ 1 …" ไม่มีความหมาย (โชว์ = ปุ่มหลอก) · ที่เหลือเหมือนทุกหน้า */}
-        <TimeRangeBar
-          scale={period} from={dateFrom} to={dateTo} today={tr.today} scales={[]}
-          onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
-          onView={tr.setView} onReload={loadPartOee} loading={pbLoading} style={{ marginBottom: 12 }}
-        >
-          <LineSelect lines={linesFull} value={selLine} onChange={setSelLine} placeholder={ALL.line}
-            extraGroups={[{ label: 'นอกทะเบียน (ชื่อใน sessions ไม่ตรงทะเบียนไลน์)', options: trOrphanLines.map(n => ({ value: n })) }]} />
-          <Segmented value={selShift} onChange={setSelShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
-        </TimeRangeBar>
-
-        <div className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-            <b style={{ fontSize: 15 }}>{trI18n('OEE รายพาร์ท')}</b>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-              {partWin.from === partWin.to ? fmtThaiDate(partWin.from) : `${fmtThaiDate(partWin.from)} – ${fmtThaiDate(partWin.to)}`}
-              {partWin.days ? ` (${partWin.days} ${trI18n('วัน')})` : ''}
-              {' · '}{trI18n('คิดจาก')} {pbByProduct.sessions} {trI18n('กะ')} · {pbByProduct.rows.length} {trI18n('พาร์ท')}
-              {pbLoading ? ` · ${trI18n('กำลังโหลด...')}` : ''}
-            </span>
-          </div>
-
-          {/* ช่วงถูกตัด = ต้องเขียนบนจอ ห้ามตัดเงียบ */}
-          {partWin.clamped && (
-            <NoticeBar tone="info">
-              {trI18n('ช่วงที่เลือกยาว')} {partWin.asked} {trI18n('วัน — แท็บนี้คิดสดทีละกะ จึงแสดงเฉพาะ')}{' '}
-              <b>{PART_MAX_DAYS} {trI18n('วันล่าสุดของช่วง')}</b> ({fmtThaiDate(partWin.from)} – {fmtThaiDate(partWin.to)}){' '}
-              — {trI18n('อยากดูเดือนก่อน ให้เลื่อนกรอบวันที่')}
-            </NoticeBar>
-          )}
-
-          {pbWarn && (
-            <NoticeBar tone="bad">
-              <b>{trI18n('ตัวเลขบางส่วนโหลดไม่ครบ')}</b> — {pbWarn} · {trI18n('ลองย่อช่วงวันให้สั้นลงแล้วกดโหลดใหม่')}
-            </NoticeBar>
-          )}
-
-          {/* 🔴 กฎจอซื่อสัตย์ — บอกข้อจำกัดก่อนให้ดูเลข ห้ามให้คนเข้าใจผิดเงียบๆ */}
-          <div style={{ fontSize: 12, lineHeight: 1.6, padding: '8px 10px', borderRadius: 'var(--r-md)',
-            background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber-line)' }}>
-            {pbByProduct.overlap && (
-              <div><b>{trI18n('⚠️ ไลน์เดินหลายพาร์ทพร้อมกัน')}</b> — {trI18n('นาทีที่เครื่องหยุด 1 นาที ถูกคิดให้ทุกพาร์ทที่ช่วงเวลาคาบกัน')}
-                {' '}<b>{trI18n('เทียบพาร์ทต่อพาร์ทได้ แต่บวกเป็นภาพรวมไลน์ไม่ได้')}</b></div>
-            )}
-            <div>{trI18n('ตัวเลขนี้คิดสดจากใบผลิต/ใบหยุดของแต่ละกะ — อาจไม่ตรงกับ %A ที่ประทับตอนปิดกะ (ทะเบียน CT/หมวดหยุด/เวลาพัก เปลี่ยนหลังปิดกะได้)')}</div>
-            <div>{trI18n('%A/%P/%Q ของช่วง = ตัวตั้งรวม ÷ ตัวหารรวม (ไม่ใช่เฉลี่ยรายกะ) — กะที่ผลิตน้อยจึงไม่ถ่วงเท่ากะที่ผลิตเยอะ')}</div>
-            {pbLiveCount > 0 && (
-              <div>🟢 {trI18n('รวมค่าสดของ')} {pbLiveCount} {trI18n('กะที่ยังไม่ปิด — ตัวเลขยังขยับได้')}</div>
-            )}
-            {pbByProduct.unknownQty > 0 && (
-              <div><b>{trI18n('ชี้ CT ไม่ได้')} {Math.round(pbByProduct.unknownQty).toLocaleString()} {trI18n('ชิ้น')}</b> — {trI18n('พาร์ทพวกนี้ไม่อยู่ในตาราง (ไม่รู้ CT = คิด %P ไม่ได้)')}</div>
-            )}
-            {pbByProduct.failed > 0 && <div>{trI18n('คิดไม่สำเร็จ')} {pbByProduct.failed} {trI18n('กะ')}</div>}
-          </div>
-
-          {pbByProduct.rows.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--muted)', padding: '20px 0', textAlign: 'center' }}>
-              {!pbLoaded || pbLoading ? trI18n('กำลังโหลด...')
-                : pbSessions.length === 0 ? trI18n('ไม่มีกะในช่วง/ขอบเขตที่เลือก')
-                : pbProds.length === 0 ? trI18n('ยังไม่มีข้อมูลใบผลิตในช่วงที่เลือก')
-                : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')}
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                <thead>
-                  <tr style={{ textAlign: 'right', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>{trI18n('พาร์ท')}</th>
-                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>{trI18n('ไลน์')}</th>
-                    <th style={{ padding: '6px 8px' }}>%A</th>
-                    <th style={{ padding: '6px 8px' }}>%P</th>
-                    <th style={{ padding: '6px 8px' }}>%Q</th>
-                    <th style={{ padding: '6px 8px' }}>OEE</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('เดิน (น.)')}</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('ชิ้น')}</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('เสีย')}</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('กะ')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pbByProduct.rows.map(r => {
-                    const cell = (v) => v == null ? <span style={{ color: 'var(--muted)' }}>—</span> : `${(v * 100).toFixed(1)}`;
-                    return (
-                      <tr key={r.key} style={{ borderBottom: '1px solid var(--line)', textAlign: 'right' }}>
-                        {/* ชื่อพาร์ทยาวได้มาก — ต้องตัดในช่องตัวเอง ไม่งั้นล้นไปทับคอลัมน์ไลน์ */}
-                        <td title={`${r.matNos.join(' · ')}${r.name ? ` — ${r.name}` : ''}`}
-                          style={{ textAlign: 'left', padding: '6px 8px', maxWidth: 260,
-                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <MatLabel mat={r.matNos[0]} name={r.name} oneLine />
-                          {r.matNos.length > 1 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> +{r.matNos.length - 1} MAT</span>}
-                          {r.overlap && <span title={trI18n('ช่วงเวลาคาบกับพาร์ทอื่น — ห้ามเอาไปบวกรวม')} style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}> ⚠️</span>}
-                        </td>
-                        <td title={r.lines.join('\n')}
-                          style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)',
-                            maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {r.lines[0]}{r.lines.length > 1 ? ` +${r.lines.length - 1} ${trI18n('ไลน์')}` : ''}
-                        </td>
-                        <td style={{ padding: '6px 8px' }}>{cell(r.A)}</td>
-                        <td style={{ padding: '6px 8px' }}>{cell(r.P)}</td>
-                        <td style={{ padding: '6px 8px' }}>{cell(r.Q)}</td>
-                        <td style={{ padding: '6px 8px', fontWeight: 800,
-                          color: r.oee == null ? 'var(--muted)' : r.oee >= 0.85 ? 'var(--green)' : r.oee >= 0.6 ? 'var(--amber)' : 'var(--red)' }}>
-                          {cell(r.oee)}
-                        </td>
-                        <td style={{ padding: '6px 8px' }}>{Math.round(r.runMin).toLocaleString()}</td>
-                        <td style={{ padding: '6px 8px' }}>{Math.round(r.pcs).toLocaleString()}</td>
-                        <td style={{ padding: '6px 8px' }}>{r.ngQty ? Math.round(r.ngQty).toLocaleString() : "—"}</td>
-                        <td style={{ padding: '6px 8px' }}>{r.shifts}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-        </>
       ) : viewTab === 'machine' ? (
         /* 🏭 OEE รายจิ๊กจากข้อมูลเครื่อง (Node-RED) — สูตร ESM · คนละชุดกับ OEE ไลน์ที่ประทับ (13/11 · คำสั่ง user) */
         <JigOeeAnalytics />
       ) : viewTab === 'insight' ? (
         /* ขอบเขตที่เจาะมา (section จากแท็บวันนี้ = ค่าที่รับจาก URL แล้วตรวจสิทธิ์แล้ว) ต้องตามมาถึงแท็บนี้ด้วย
            ไม่งั้นเจาะ "ดูของเสียละเอียด" จาก OBEYA ที่กรอง PD4 แล้วได้พาเรโตทั้งโรงงาน */
-        <OeeInsightPanel lines={insightLines} ccRates={ccRates}
-          sectionHint={tdSection} initLine={tdLine || tdDept} />
+        <>
+        {/* 🔴 30/11 — แท็บนี้ยังเป็น "ระดับไลน์" โดยตั้งใจ: **เวลาหยุดเครื่องแยกรายชิ้นงานไม่ได้**
+            (ไลน์เดินหลายพาร์ทพร้อมกัน ⇒ นาทีหยุด 1 นาทีคาบหลายพาร์ท — กฎ `overlap` ใน oee.js §byProduct)
+            เลือกชิ้นงานค้างไว้แล้วเข้ามา = ต้องเขียนบนจอ ห้ามปล่อยให้เข้าใจว่ากรองให้แล้ว */}
+        {selPart && (
+          <NoticeBar tone="info" style={{ marginBottom: 12 }}>
+            {trI18n('กำลังกรองชิ้นงานอยู่ — แต่แท็บ "วิเคราะห์สาเหตุ" เป็นภาพระดับไลน์')}:{' '}
+            {trI18n('เวลาหยุดเครื่องแยกรายชิ้นงานไม่ได้ (ไลน์เดินหลายชิ้นงานพร้อมกัน นาทีที่หยุดคาบกันหลายตัว)')} —{' '}
+            {trI18n('ดู OEE ของชิ้นงานได้ที่แท็บ "ภาพรวมวันนี้" และ "แนวโน้ม/ประวัติ"')}
+          </NoticeBar>
+        )}
+        <OeeInsightPanel lines={insightLines} ccRates={ccRates} line={tdLine || tdDept}
+          scopePicker={<LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection}
+            line={tdLine || tdDept} unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />} />
+        </>
       ) : (
       <>
       {/* ⏱️ แถบกรองเวลามาตรฐาน — เหมือนกันทุกหน้า (docs/modules/time-range-filter.md)
@@ -2297,11 +2383,85 @@ export default function OEEAnalytics() {
         onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
         onView={tr.setView} onReload={loadData} loading={loading} style={{ marginBottom: 12 }}
       >
-        {/* ทะเบียนไลน์ (scope แล้ว) ผ่าน <LineSelect> กลาง — เดิมสร้างจากชื่อใน sessions: ไลน์ที่ rename แล้วโชว์ชื่อเก่า / ไลน์ที่ยังไม่มี session หาย (2026-09-07) */}
-        <LineSelect lines={linesFull} value={selLine} onChange={setSelLine} placeholder={ALL.line}
-          extraGroups={[{ label: trI18n("นอกทะเบียน (ชื่อใน sessions ไม่ตรงทะเบียนไลน์)"), options: trOrphanLines.map(n => ({ value: n })) }]} />
+        {/* 🔗 30/11 — ช่องขอบเขตตัวเดียวกับทุกแท็บของหน้านี้ (ทะเบียนไลน์ที่ scope แล้ว ผ่านของกลาง) */}
+        <LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection} line={tdLine || tdDept}
+          unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />
         <Segmented value={selShift} onChange={setSelShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
+        {/* 🔎 ช่องกรอง "ชิ้นงาน" (30/11 · คำสั่ง user "ยุบแท็บรายพาร์ททิ้ง ใช้ฟิลเตอร์ชิ้นงานแทน")
+            เดิมเป็นแท็บ "รายพาร์ท" แยก ⇒ ดู OEE ของชิ้นงานบนแท็บปกติไม่ได้
+            ตัวเลือก = พาร์ทที่ **ผลิตจริงในขอบเขต+ช่วงที่เลือก** ไม่ใช่ทะเบียนสินค้าทั้งโรงงาน
+            🔴 เก็บที่ URL (`?part=`) ผ่าน `usePageScope` เหมือนตัวกรองขอบเขต — สลับแท็บแล้วไม่หาย */}
+        <select value={partPick?.key || ''} onChange={e => setSelPart(e.target.value)}
+          disabled={!partOptions.length} title={trI18n('เลือกชิ้นงานที่จะดู OEE เฉพาะตัวนั้น')}
+          style={{ maxWidth: 'min(320px, 100%)' }}>
+          <option value="">{partOptions.length ? trI18n('ทุกชิ้นงาน (ภาพรวมไลน์)') : trI18n('ยังไม่มีชิ้นงานในช่วงนี้')}</option>
+          {partOptions.map(r => (
+            <option key={r.key} value={r.key}>
+              {r.matNos[0]}{r.name ? ` — ${r.name}` : ''}{r.matNos.length > 1 ? ` (+${r.matNos.length - 1} MAT)` : ''}
+            </option>
+          ))}
+        </select>
       </TimeRangeBar>
+      {trOrphanLines.length > 0 && (
+        <NoticeBar tone="info" style={{ marginBottom: 12 }}>
+          {trI18n('มีชื่อไลน์ในใบกะที่ไม่อยู่ในทะเบียนไลน์')} {trOrphanLines.length} {trI18n('ชื่อ')}
+          {' '}({trOrphanLines.slice(0, 4).join(' · ')}{trOrphanLines.length > 4 ? ' …' : ''}) —{' '}
+          {trI18n('นับรวมอยู่ในตัวเลข "ทุกไลน์" แต่เลือกเจาะจากช่องขอบเขตไม่ได้ (แก้ชื่อให้ตรงทะเบียนที่ /line-setup)')}
+        </NoticeBar>
+      )}
+
+      {/* 📦 เลือกชิ้นงานไว้ = หน้านี้เล่าเรื่อง "ชิ้นงานนั้น" แทนภาพรวมไลน์ (30/11 · คำสั่ง user)
+          🔴 **ห้ามโชว์การ์ด/กราฟระดับไลน์คู่กับหัวรายชิ้นงานพร้อมกัน** — ตัวเลขคนละฐาน คนอ่านจะบวกมั่ว
+             (ไลน์เดินหลายพาร์ทพร้อมกัน ⇒ %A ของพาร์ทคาบกัน · กฎ `overlap` ใน oee.js §OEE รายพาร์ท) */}
+      {selPart ? (
+        <>
+        {/* 📊 หัวแดชบอร์ดของพาร์ทที่เลือก — ก้อนเดียวกับแท็บ "ภาพรวมวันนี้" (`<OeeHeadline>` · 27/11)
+            user: *"OEE รายพาร์ท ต้องโชว์เป็น dashboard แบบนี้สิ ... แค่กรองด้วยฟิลเตอร์"* */}
+        {partPick && (
+          <div className="card" style={{ padding: 14, marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              {/* ชื่อพาร์ทยาวได้มาก — ต้องตัดในกล่องตัวเอง ไม่งั้นดันการ์ดล้นจอมือถือ (mobilesweep จับ) */}
+              <b title={`${partPick.matNos.join(' · ')}${partPick.name ? ` — ${partPick.name}` : ''}`}
+                style={{ fontSize: 15, minWidth: 0, maxWidth: '100%',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <MatLabel mat={partPick.matNos[0]} name={partPick.name} oneLine />
+              </b>
+              {/* ไลน์ที่ผลิตพาร์ทนี้อาจมีหลายสิบ ⇒ โชว์ตัวแรก + นับที่เหลือ (ชื่อเต็มอยู่ใน title)
+                  ไม่งั้นบรรทัดนี้ยาวจนดันหัวการ์ดเป็น 2-3 บรรทัด */}
+              <span style={{ fontSize: 12, color: 'var(--muted)' }} title={partPick.lines.join('\n')}>
+                {partPick.lines[0]}{partPick.lines.length > 1 ? ` +${partPick.lines.length - 1} ${trI18n('ไลน์')}` : ''}
+                {' · '}{partPick.shifts} {trI18n('กะ')} ·{' '}
+                {trI18n('เดิน')} {Math.round(partPick.runMin).toLocaleString()} {trI18n('น.')} ·{' '}
+                {trI18n('ยอดผลิต')} {Math.round(partPick.pcs).toLocaleString()} {trI18n('ชิ้น')}
+                {partPick.ngQty ? ` · ${trI18n('เสีย')} ${Math.round(partPick.ngQty).toLocaleString()}` : ''}
+              </span>
+            </div>
+            {/* เลือกพาร์ทไว้แล้วพาร์ทนั้นหลุดขอบเขต = บอก ห้ามสลับเงียบ (กฎจอซื่อสัตย์) */}
+            {partPickFallback && (
+              <NoticeBar tone="info">
+                {trI18n('ชิ้นงานที่เลือกไว้ไม่มีในไลน์/ช่วงนี้ — แสดงชิ้นงานที่เดินเครื่องนานสุดแทน')}
+              </NoticeBar>
+            )}
+            <OeeHeadline
+              oee={partPick.oee == null ? null : +(partPick.oee * 100).toFixed(1)}
+              a={partPick.A == null ? null : +(partPick.A * 100).toFixed(1)}
+              p={partPick.P == null ? null : +(partPick.P * 100).toFixed(1)}
+              q={partPick.Q == null ? null : +(partPick.Q * 100).toFixed(1)}
+              target={trTarget} trend={partTrend.length > 1 ? partTrend : null}
+              trendCaption={trI18n('เทรนด์รายวันของชิ้นงานนี้')}
+              centerLabel={trI18n('OEE ของชิ้นงานนี้')}
+              targetTitle={trI18n('เป้าเดียวกับขอบเขตที่เลือก (ยังไม่มีเป้ารายชิ้นงาน)')}
+              note={partPick.overlap ? (
+                <div style={{ fontSize: 11, color: 'var(--amber)', margin: '-4px 0 8px' }}>
+                  ⚠️ {trI18n('ไลน์เดินหลายพาร์ทพร้อมกันในช่วงนี้ — %A ของชิ้นงานนี้รวมนาทีหยุดที่คาบกับพาร์ทอื่น')}
+                </div>
+              ) : null}
+            />
+          </div>
+        )}
+        </>
+      ) : (
+        <>
 
       {/* KPI Cards
           🚦 สีของ A/P/Q/OEE = เทียบ **เป้าที่เขียนอยู่บนการ์ดใบเดียวกัน** (`trTarget` จาก `oee_targets`)
@@ -2519,7 +2679,8 @@ export default function OEEAnalytics() {
         <div style={s.section}>
           <div style={s.title}>{trI18n('มูลค่าดาวไทม์นอกแผน (ช่วงที่เลือก)')}</div>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'stretch' }}>
-            <div style={{ background: 'var(--card-surf)', border: '1px solid var(--red-line)', borderLeft: '4px solid var(--red)', borderRadius: 'var(--r-md)', padding: '10px 14px', minWidth: 210 }}>
+            {/* 📱 จอมือถือหดให้ต่ำกว่า 210 ได้ (จอคอมคงเดิมเป๊ะ — กฎ "ห้ามขยับจอคอมแม้แต่พิกเซลเดียว") */}
+            <div style={{ background: 'var(--card-surf)', border: '1px solid var(--red-line)', borderLeft: '4px solid var(--red)', borderRadius: 'var(--r-md)', padding: '10px 14px', minWidth: isMobile ? 0 : 210 }}>
               <div style={{ fontSize: 11.5, color: 'var(--text2)', fontWeight: 700 }}>{trI18n('รวมที่ตีมูลค่าได้')}</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--red)', lineHeight: 1.25 }}>
                 {fmtBaht(dtCost.baht)} <span style={{ fontSize: 12, fontWeight: 700 }}>{trI18n('บาท')}</span>
@@ -2528,8 +2689,12 @@ export default function OEEAnalytics() {
                 {Math.round(dtCost.pricedMin).toLocaleString()} {trI18n("นาที · นาที/60 × activity rate (DL+DP+IDP+OH) ของ cost center ไลน์")}
               </div>
             </div>
+            {/* 📱 จอ 390px: กล่องนี้เคยล้น 6px เพราะแถวข้างในมี "ขอบเลยกรอบ" (`margin: 0 -6px`)
+                กว้างกว่ากล่อง 12px — ของเดิมมาก่อนหน้านี้ (mobilesweep จับ 30/11)
+                ⇒ มือถือยอมให้หดต่ำกว่า 260 + ตัดขอบเลยกรอบทิ้ง · **จอคอมคงเดิมเป๊ะ**
+                🔴 คอมเมนต์ต้องอยู่ **ก่อน** `{cond && (` — วางข้างในกลายเป็น 2 node = parse error */}
             {dtCost.byType.length > 0 && (
-              <div style={{ flex: 1, minWidth: 260 }}>
+              <div style={{ flex: 1, minWidth: isMobile ? 0 : 260 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{trI18n('Top ประเภทตามมูลค่า')}</div>
                 {/* กดแถวแล้วเจาะทันที — ยอดรวมอย่างเดียวตอบไม่ได้ว่า "เงินก้อนนี้เกิดที่เครื่องไหน กะไหน วันไหน"
                     ซึ่งเป็นคำถามเดียวที่ทำให้เอาไปแก้ได้จริง · ส่ง measure='baht' ไปด้วยให้เรียงตามเงินตรงกับที่เห็น */}
@@ -2538,10 +2703,10 @@ export default function OEEAnalytics() {
                     onClick={() => setDtFocus({ cat: t, measure: 'baht', n: Date.now() })}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDtFocus({ cat: t, measure: 'baht', n: Date.now() }); } }}
                     title={`${trI18n("เจาะดู")} "${t}" — ${trI18n("แยกตามเครื่อง/ไลน์/ชิ้นงาน/กะ/วัน")}`}
-                    style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, color: 'var(--text2)', padding: '3px 6px', margin: '0 -6px', borderRadius: 6, cursor: 'pointer' }}
+                    style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, color: 'var(--text2)', padding: '3px 6px', margin: isMobile ? 0 : '0 -6px', borderRadius: 6, cursor: 'pointer' }}
                     onMouseEnter={e => { e.currentTarget.style.background = 'var(--red-dim)'; }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{t}</span>
                     <span style={{ whiteSpace: 'nowrap' }}><b style={{ color: 'var(--red)' }}>{fmtBaht(v.baht)}</b> {trI18n('บาท ·')} {Math.round(v.min).toLocaleString()} {trI18n('น.')}</span>
                   </div>
                 ))}
@@ -2692,6 +2857,118 @@ export default function OEEAnalytics() {
           </table>
         </div>
       </div>
+        </>
+      )}
+
+      {/* 📋 ตารางเทียบทุกชิ้นงาน — อยู่ท้ายแท็บเสมอ (เลือกชิ้นงานจากตารางนี้ได้เลย) */}
+        <div className="card" style={{ padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+            <b style={{ fontSize: 15 }}>{trI18n('เทียบทุกชิ้นงานในขอบเขตนี้')}</b>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+              {partWin.from === partWin.to ? fmtThaiDate(partWin.from) : `${fmtThaiDate(partWin.from)} – ${fmtThaiDate(partWin.to)}`}
+              {partWin.days ? ` (${partWin.days} ${trI18n('วัน')})` : ''}
+              {' · '}{trI18n('คิดจาก')} {pbByProduct.sessions} {trI18n('กะ')} · {pbByProduct.rows.length} {trI18n('พาร์ท')}
+              {pbLoading ? ` · ${trI18n('กำลังโหลด...')}` : ''}
+            </span>
+          </div>
+
+          {/* ช่วงถูกตัด = ต้องเขียนบนจอ ห้ามตัดเงียบ */}
+          {partWin.clamped && (
+            <NoticeBar tone="info">
+              {trI18n('ช่วงที่เลือกยาว')} {partWin.asked} {trI18n('วัน — แท็บนี้คิดสดทีละกะ จึงแสดงเฉพาะ')}{' '}
+              <b>{PART_MAX_DAYS} {trI18n('วันล่าสุดของช่วง')}</b> ({fmtThaiDate(partWin.from)} – {fmtThaiDate(partWin.to)}){' '}
+              — {trI18n('อยากดูเดือนก่อน ให้เลื่อนกรอบวันที่')}
+            </NoticeBar>
+          )}
+
+          {pbWarn && (
+            <NoticeBar tone="bad">
+              <b>{trI18n('ตัวเลขบางส่วนโหลดไม่ครบ')}</b> — {pbWarn} · {trI18n('ลองย่อช่วงวันให้สั้นลงแล้วกดโหลดใหม่')}
+            </NoticeBar>
+          )}
+
+          {/* 🔴 กฎจอซื่อสัตย์ — บอกข้อจำกัดก่อนให้ดูเลข ห้ามให้คนเข้าใจผิดเงียบๆ */}
+          <div style={{ fontSize: 12, lineHeight: 1.6, padding: '8px 10px', borderRadius: 'var(--r-md)',
+            background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber-line)' }}>
+            {pbByProduct.overlap && (
+              <div><b>{trI18n('⚠️ ไลน์เดินหลายพาร์ทพร้อมกัน')}</b> — {trI18n('นาทีที่เครื่องหยุด 1 นาที ถูกคิดให้ทุกพาร์ทที่ช่วงเวลาคาบกัน')}
+                {' '}<b>{trI18n('เทียบพาร์ทต่อพาร์ทได้ แต่บวกเป็นภาพรวมไลน์ไม่ได้')}</b></div>
+            )}
+            <div>{trI18n('ตัวเลขนี้คิดสดจากใบผลิต/ใบหยุดของแต่ละกะ — อาจไม่ตรงกับ %A ที่ประทับตอนปิดกะ (ทะเบียน CT/หมวดหยุด/เวลาพัก เปลี่ยนหลังปิดกะได้)')}</div>
+            <div>{trI18n('%A/%P/%Q ของช่วง = ตัวตั้งรวม ÷ ตัวหารรวม (ไม่ใช่เฉลี่ยรายกะ) — กะที่ผลิตน้อยจึงไม่ถ่วงเท่ากะที่ผลิตเยอะ')}</div>
+            {pbLiveCount > 0 && (
+              <div>🟢 {trI18n('รวมค่าสดของ')} {pbLiveCount} {trI18n('กะที่ยังไม่ปิด — ตัวเลขยังขยับได้')}</div>
+            )}
+            {pbByProduct.unknownQty > 0 && (
+              <div><b>{trI18n('ชี้ CT ไม่ได้')} {Math.round(pbByProduct.unknownQty).toLocaleString()} {trI18n('ชิ้น')}</b> — {trI18n('พาร์ทพวกนี้ไม่อยู่ในตาราง (ไม่รู้ CT = คิด %P ไม่ได้)')}</div>
+            )}
+            {pbByProduct.failed > 0 && <div>{trI18n('คิดไม่สำเร็จ')} {pbByProduct.failed} {trI18n('กะ')}</div>}
+          </div>
+
+          {pbByProduct.rows.length === 0 ? (
+            <div style={{ fontSize: 13, color: 'var(--muted)', padding: '20px 0', textAlign: 'center' }}>
+              {!pbLoaded || pbLoading ? trI18n('กำลังโหลด...')
+                : pbSessions.length === 0 ? trI18n('ไม่มีกะในช่วง/ขอบเขตที่เลือก')
+                : pbProds.length === 0 ? trI18n('ยังไม่มีข้อมูลใบผลิตในช่วงที่เลือก')
+                : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')}
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ textAlign: 'right', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
+                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>{trI18n('พาร์ท')}</th>
+                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>{trI18n('ไลน์')}</th>
+                    <th style={{ padding: '6px 8px' }}>%A</th>
+                    <th style={{ padding: '6px 8px' }}>%P</th>
+                    <th style={{ padding: '6px 8px' }}>%Q</th>
+                    <th style={{ padding: '6px 8px' }}>OEE</th>
+                    <th style={{ padding: '6px 8px' }}>{trI18n('เดิน (น.)')}</th>
+                    <th style={{ padding: '6px 8px' }}>{trI18n('ชิ้น')}</th>
+                    <th style={{ padding: '6px 8px' }}>{trI18n('เสีย')}</th>
+                    <th style={{ padding: '6px 8px' }}>{trI18n('กะ')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pbByProduct.rows.map(r => {
+                    const cell = (v) => v == null ? <span style={{ color: 'var(--muted)' }}>—</span> : `${(v * 100).toFixed(1)}`;
+                    return (
+                      <tr key={r.key} onClick={() => setSelPart(r.key)}
+                        title={trI18n('คลิกเพื่อดูภาพรวมของชิ้นงานนี้ด้านบน')}
+                        style={{ borderBottom: '1px solid var(--line)', textAlign: 'right', cursor: 'pointer',
+                          background: r.key === partPick?.key ? 'var(--accent-dim)' : undefined }}>
+                        {/* ชื่อพาร์ทยาวได้มาก — ต้องตัดในช่องตัวเอง ไม่งั้นล้นไปทับคอลัมน์ไลน์ */}
+                        <td title={`${r.matNos.join(' · ')}${r.name ? ` — ${r.name}` : ''}`}
+                          style={{ textAlign: 'left', padding: '6px 8px', maxWidth: 260,
+                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <MatLabel mat={r.matNos[0]} name={r.name} oneLine />
+                          {r.matNos.length > 1 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> +{r.matNos.length - 1} MAT</span>}
+                          {r.overlap && <span title={trI18n('ช่วงเวลาคาบกับพาร์ทอื่น — ห้ามเอาไปบวกรวม')} style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}> ⚠️</span>}
+                        </td>
+                        <td title={r.lines.join('\n')}
+                          style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)',
+                            maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {r.lines[0]}{r.lines.length > 1 ? ` +${r.lines.length - 1} ${trI18n('ไลน์')}` : ''}
+                        </td>
+                        <td style={{ padding: '6px 8px' }}>{cell(r.A)}</td>
+                        <td style={{ padding: '6px 8px' }}>{cell(r.P)}</td>
+                        <td style={{ padding: '6px 8px' }}>{cell(r.Q)}</td>
+                        <td style={{ padding: '6px 8px', fontWeight: 800,
+                          color: r.oee == null ? 'var(--muted)' : r.oee >= 0.85 ? 'var(--green)' : r.oee >= 0.6 ? 'var(--amber)' : 'var(--red)' }}>
+                          {cell(r.oee)}
+                        </td>
+                        <td style={{ padding: '6px 8px' }}>{Math.round(r.runMin).toLocaleString()}</td>
+                        <td style={{ padding: '6px 8px' }}>{Math.round(r.pcs).toLocaleString()}</td>
+                        <td style={{ padding: '6px 8px' }}>{r.ngQty ? Math.round(r.ngQty).toLocaleString() : "—"}</td>
+                        <td style={{ padding: '6px 8px' }}>{r.shifts}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </>
       )}
 

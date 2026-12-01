@@ -19,7 +19,7 @@ import { hasPermission } from '../utils/permissions';
 import { checkWrite } from '../utils/dbWrite';
 import { confirmSign } from '../utils/signConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
-import { checkData } from '../utils/wfSchema';
+import { checkData, RECORD_DEF_KEYS } from '../utils/wfSchema';
 import { wfFlow, WF_STATUS } from '../utils/wfFlow';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
@@ -106,7 +106,8 @@ export default function Workflows() {
   }, [me, reload]);
 
   const defById = useMemo(() => Object.fromEntries(defs.map(d => [d.id, d])), [defs]);
-  const startable = useMemo(() => defs.filter(d => d.status === 'active' && d.current_version_id && hasPermission(`wf:start:${d.key}`, role)), [defs, role]);
+  /* ใบงานระบบที่ผูกตัวเอกสาร (4M · 30/11) เปิดเองจากเอกสาร — ไม่ขึ้นในรายการเปิดใบใหม่ (DB `wf_start` ก็ปฏิเสธ) */
+  const startable = useMemo(() => defs.filter(d => d.status === 'active' && d.current_version_id && !RECORD_DEF_KEYS.includes(d.key) && hasPermission(`wf:start:${d.key}`, role)), [defs, role]);
   const refresh = useCallback(() => setReload(x => x + 1), []);
 
   const header = (

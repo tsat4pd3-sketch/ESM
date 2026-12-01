@@ -98,7 +98,6 @@ export default function Operator() {
   const { role, lineId: userLineId, section: userSection, sections: scopeSecs = [], fullName,
           allUnits, respCostCenters, scopeIdx, writeUnits } = useContext(UserContext);
   const isLeader = role === 'leader';
-  const isSupervisor = role === 'supervisor';
   // ถ้าขอบเขตเหลือ section เดียว → ล็อกฟิลด์ Section ตอนแก้ไขพนักงาน (พฤติกรรม supervisor เดิม)
   // หลาย section → เปิดให้เลือกได้เฉพาะใน scope ตัวเอง
   const lockedScopeSec = scopeSecs.length === 1 ? scopeSecs[0] : null;
@@ -578,7 +577,15 @@ export default function Operator() {
       toast.error(`${tr("แก้ไขได้เฉพาะพนักงานในส่วนงาน")} ${homeSection || tr('ของตัวเอง')}`);
       return;
     }
-    if (!await askConfirm(`${tr("ปิดใช้งานพนักงาน")}: ${name}?\n${tr("พนักงานจะไม่ปรากฏในระบบเช็คชื่อ แต่ข้อมูลยังคงอยู่")}`)) return;
+    // 🔒 พนักงานพ้นสภาพ = trigger แบนบัญชี login ที่ผูกอยู่ (fn_employee_inactive_ban) — ต้องบอกก่อนกด
+    //   อ่านไม่ได้ = เตือนแบบ "ถ้ามี" (ห้ามเงียบ)
+    const acc = await supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('employee_id', id);
+    const accWarn = acc.error
+      ? `\n\n⚠️ ${tr("ตรวจไม่ได้ว่าพนักงานคนนี้มีบัญชี login หรือไม่ — ถ้ามี บัญชีจะถูกปิด login ไม่ได้ทันที")}`
+      : (acc.count || 0) > 0
+        ? `\n\n⚠️ ${tr("พนักงานคนนี้มีบัญชี login — บัญชีจะถูกปิด login ไม่ได้ทันที (เปิดใช้งานกลับ = ปลดให้อัตโนมัติ)")}\n${tr("ถ้าแค่รหัส/ชื่อผิด ให้กดแก้ไขแทน ห้ามปิดแล้วสร้างใหม่")}`
+        : '';
+    if (!await askConfirm(`${tr("ปิดใช้งานพนักงาน")}: ${name}?\n${tr("พนักงานจะไม่ปรากฏในระบบเช็คชื่อ แต่ข้อมูลยังคงอยู่")}${accWarn}`)) return;
     const { error } = await supabase.from('employees').update({ is_active: false }).eq('id', id);
     if (error) toast.error((tr('ไม่สามารถปิดใช้งานได้') + ': ') + error.message);
     else fetchEmployees();

@@ -41,7 +41,12 @@ for (let i = 0; i < Math.min(rows.length, 10) && got < 2; i++) {
   if (!tr) continue;
   await tr.click().catch(() => {});
   await p.waitForTimeout(1200);
-  const btn = p.locator('button').filter({ hasText: 'พิมพ์ / บันทึก PDF' }).first();
+  /* 🔴 30/11: ปุ่มพิมพ์ย้ายเข้าเมนู ⋯ (OverflowMenu · 04/11) ⇒ ตัวหาปุ่มแบบเดิมคืน 0 ทุกแถว
+     แล้วสคริปต์พิมพ์ "ไม่เจอใบเลย" = ด่าน "ดูใบพิมพ์ก่อน push" ตายเงียบมาตั้งแต่ตอนนั้น
+     ⇒ กางเมนูก่อน แล้วค่อยหาในเมนู · ถ้าวันหน้าปุ่มย้ายกลับออกมานอกเมนู ตัวหาสำรองยังเจอ */
+  const trig = p.locator('button[aria-haspopup="menu"]').last();
+  if (await trig.count()) { await trig.click().catch(() => {}); await p.waitForTimeout(450); }
+  const btn = p.locator('[role="menu"] button, button').filter({ hasText: 'พิมพ์ / บันทึก PDF' }).first();
   if (!(await btn.count())) { await closeDrawer(p); continue; }
   const [pop] = await Promise.all([ ctx.waitForEvent('page', { timeout: 8000 }).catch(() => null), btn.click() ]);
   if (!pop) { console.log(`แถว ${i}: ไม่มีหน้าต่างเด้ง`); await closeDrawer(p); continue; }

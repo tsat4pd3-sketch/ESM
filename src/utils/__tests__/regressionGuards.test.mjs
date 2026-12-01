@@ -58,6 +58,22 @@ function stripComments(src) {
    scan: โฟลเดอร์ที่ตรวจ · ext: นามสกุล · re: regex (global) · allow: ไฟล์ที่ยกเว้น + เหตุผล */
 const RULES = [
   {
+    id: 'page-scope-single-entry',
+    scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/LineStock.jsx',
+      'src/pages/QualityControl.jsx', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
+    ext: ['.jsx'],
+    /* จับการประกาศ state ตัวกรองไลน์/ขอบเขตด้วย useState ในหน้าที่ย้ายไปใช้ `usePageScope` แล้ว */
+    re: /const \[\s*(lineFilter|selLine|partLine|filterLine|dailyLine|rangeLine)\s*,\s*set\w+\s*\]\s*=\s*useState/g,
+    why: '🔗 30/11 user: "dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ" → "แก้ให้ลิ้งกันทั้งหมดเลย" — '
+       + 'แต่ละแท็บเคยถือตัวกรองขอบเขตของตัวเอง (OEE 3 ชุด · Report 6 ชุด · LineStock 3 · QC 3) ⇒ สลับแท็บแล้วตัวกรองหาย '
+       + 'และ /report แท็บ unmount = กลับมาแท็บเดิมก็ยังต้องเลือกใหม่',
+    fix: 'อ่าน/เขียนขอบเขตผ่าน `usePageScope()` (src/utils/usePageScope.js · เก็บที่ URL) — ดู docs/UI-CONVENTIONS.md §6.48',
+    allow: {
+      'src/pages/Report.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/LineStock.jsx': 'แท็บสต๊อกยังมี lineFilter ภายใน — seed จาก usePageScope + เขียนกลับตอนเลือก',
+    },
+  },
+  {
     id: 'jig-images-via-dept',
     scan: ['src'], ext: ['.jsx', '.js'],
     re: /from\(\s*['"`]jig_images['"`]\s*\)/g,
@@ -112,6 +128,17 @@ const RULES = [
     why: '🧩 e-Workflow (13/11): ตาราง wf_* ไม่มี policy เขียนเลย (ตั้งใจ) — การเปลี่ยนขั้น/สถานะต้องผ่าน RPC ที่ตรวจผู้กด + '
        + 'compare-and-swap (step_rev) + ขอบเขตส่วนงานฝั่ง DB · เขียนตรง = ได้ 42501 หรือถ้ามีคนไปเปิด policy = ข้ามขั้นได้',
     fix: 'เรียก supabase.rpc(\'wf_save_draft\' | \'wf_request_publish\' | \'wf_review_publish\' | \'wf_start\' | \'wf_act\' | \'wf_resubmit\' | \'wf_cancel\') — 📄 docs/modules/e-workflow.md',
+    allow: {},
+  },
+  {
+    id: 'four-m-new-telegram-via-gate',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับการยิง Telegram "ใบ 4M ใหม่" ตรงๆ — ต้องผ่าน notifyFourMTelegram() */
+    re: /invoke\(\s*['"`]send-notification['"`]\s*,\s*\{\s*body:\s*\{\s*event:\s*['"`]new_4m['"`]/g,
+    why: '🔗 4M เข้า e-Workflow (30/11 · user เคาะ "แจ้งเตือนในแอปอย่างเดียว"): ส่วนงานที่เปิดสวิตช์ `wf_engine_rollout` '
+       + 'DB แจ้งผู้อนุมัติในแอปเอง · ยิง send-notification ตรง = Telegram + แจ้งทั้ง role ซ้อนอีกชุด '
+       + '(ไฟล์ edge 62 KB ห้าม deploy ผ่าน MCP ⇒ กันที่ตัวเรียก)',
+    fix: "notifyFourMTelegram({ event: 'new_4m', log }) จาก src/utils/fourMEngine.js — 📄 docs/modules/four-m-workflow.md",
     allow: {},
   },
   {
@@ -615,6 +642,21 @@ const RULES = [
     allow: { 'src/utils/dateFormat.js': 'เจ้าของกฎ', 'src/utils/kpiBaseImport.js': 'ตัวแกะหัวคอลัมน์ไฟล์ Excel (parser ไม่ใช่การแสดงผล)', 'src/utils/askBot.js': 'ตัวแกะข้อความถาม (parser)' },
   },
   {
+    id: 'page-no-role-eq-admin',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* 🔑 "สิทธิ์" ในหน้า/คอมโพเนนต์ต้องผ่าน can() ที่ /permissions ปรับได้ — `role === 'admin'` ในหน้า = แจกให้ใครเพิ่มไม่ได้
+       (กวาด 30/11 · ข้อ 4 ของรายการรื้อสิทธิ์: /org-setup แก้ Section · /notification-config ตั้ง Bot Token เคย hardcode)
+       ตาข่ายกันตายของกลาง (utils/permissions.js · sectionScope.js · ccScope.js) ไม่อยู่ใน scan — ตั้งใจคงไว้ */
+    re: /\brole\s*===?\s*'admin'/g,
+    why: 'สิทธิ์ที่ hardcode role ในหน้า = /permissions ปรับไม่ได้ · ลด admin (ข้อ 2) แล้วคนที่ลงมาจะใช้ฟีเจอร์นั้นไม่ได้ทั้งที่ควรแจกคีย์ให้ได้',
+    fix: "can('<resource>', '<action>', role) + คีย์ใน permission_catalog (migration) · ถ้าเป็น \"ขอบเขต\" ให้คู่กับ allUnits แล้วขอ allow ที่นี่",
+    allow: {
+      'src/pages/PermissionsManagement.jsx': 'ตาข่ายกันตาย — admin เสมอ true และแก้ไม่ได้ในจอสิทธิ์',
+      'src/pages/MtnRepair.jsx': 'isBoss = admin || allUnits = แกนขอบเขต (ใบผ่านรายคน) ไม่ใช่สิทธิ์',
+      'src/components/TaxonomyManagerModal.jsx': 'isBoss = admin || allUnits (แกนขอบเขต เหมือน MtnRepair)',
+    },
+  },
+  {
     id: 'i18n-import-path-depth',
     scan: ['src/components/inspect'], ext: ['.jsx'],   // เฉพาะโฟลเดอร์ย่อย — ไฟล์ตรงใต้ pages/components ใช้ '../utils/i18n' ถูกแล้ว
     /* ไฟล์ในโฟลเดอร์ย่อย (src/components/inspect/…) เขียน import '../utils/i18n' = ชี้ผิดชั้น — lint ไม่จับ (resolve ตอน bundle)
@@ -810,7 +852,10 @@ const RULES = [
        + '· ช่องกรอกมาจาก `KpiBaseInputsPanel` ของกลาง (สิทธิ์ 3 ชั้น + นับแถว + audit ครบแล้ว) '
        + '· `Internal Satisfaction` ของหน่วยสนับสนุน = แบบสอบถามคนละใบรายหน่วย ยังกรอกมือที่หน่วยนั้น '
        + '· 📄 docs/modules/obeya-kpi-board.md §ความพึงพอใจ Q/D',
-    allow: {},
+    allow: {
+      'src/pages/activity5s/auditForm.jsx': '29/11 ใบตรวจ 5S: act02_audit.total_score = ผลรวมคะแนน 25 ข้อของใบตรวจพื้นที่ ไม่ใช่คะแนนความพึงพอใจลูกค้า (คนละเรื่องกับ CSAT)',
+      'src/pages/activity5s/useEdit5s.jsx': '29/11 รายการใบตรวจ 5S แสดง act02_audit.total_score (คะแนนใบตรวจพื้นที่) ไม่ใช่คะแนนความพึงพอใจลูกค้า',
+    },
   },
   {
     id: 'kpi-unit-decimals-via-helper',
@@ -1441,7 +1486,10 @@ const RULES = [
     fix: 'แยกเป็น 2 กราฟวางซ้อนกัน ใช้แกน X ชุดเดียวกัน (small multiples) + ล็อก `YAxis width` ให้เท่ากัน '
        + 'ทั้งคู่ เพื่อให้คอลัมน์ตรงกันเป๊ะ — เทียบทิศทางได้ตรงๆ โดยไม่มีสเกลปลอม · '
        + 'แกนขวาของพาเรโต (% สะสม) ไม่เข้าข่าย เพราะ <ParetoChart> วาดเป็น SVG เองไม่ได้ใช้ <YAxis>',
-    allow: {},
+    allow: {
+      'src/pages/activityCfo/CfoCharts.jsx': '29/11 คำสั่ง user ตรงๆ "แยกกันทำไมเปลืองพื้นที่" (กราฟ CFO แบบเว็บเดิม): แท่งรายเดือน = แกนซ้าย · '
+        + 'เส้นสะสม = แกนขวา หน่วยเดียวกัน (tCO₂e) ไม่ได้อ่านจุดตัดเป็นความหมาย · แกนทั้ง 2 เริ่ม 0 · ชื่อแกนบอกชัดว่าแกนไหนคืออะไร',
+    },
   },
   {
     id: 'pareto-via-ParetoChart',
@@ -2302,6 +2350,63 @@ test('🛡️ oee-live-needs-ngforp — ทุกจุดที่เรีย�
     + bad.map(f => '   • ' + f).join('\n') + '\n');
 });
 
+/* 🛡️ q-ratio-single-entry (2026-11-25 · คำสั่ง user "ยอดผลิต = งานดี + งานต้องสงสัย")
+   สูตร %Q เคยมี **3 สำเนา** เขียนมือ: `computeLiveOee` · `computeSessionOee` · `restampQPatch`
+   ⇒ ตอน QA ตัดสินของสงสัย/ผลซ่อม จอสดกับกะที่ปิดแล้วตอบคนละเลขจากข้อมูลชุดเดียวกัน
+   ตอนนี้ยุบเหลือ `qRatio()` ตัวเดียว (oee.js §7.2.2) + ฐานจาก `qTotalCount()`
+   🔴 กฎนี้จับ "ตัวหารที่เขียนมือ" ไม่ใช่แค่ชื่อฟังก์ชัน — แพตเทิร์น `x / (x + ng)` คือสิ่งที่
+      คนเขียนใหม่โดยไม่รู้ว่ามีของกลางอยู่แล้ว (เป็นสูตรที่ "ดูถูก" จนไม่มีใครสงสัย) */
+test('🛡️ q-ratio-single-entry — ห้ามเขียนตัวหาร %Q เองนอก oee.js', () => {
+  /* ยกเว้นรายไฟล์ — ต้องเขียนเหตุผลทุกตัว */
+  const ALLOW = {
+    /* เทสเหล่านี้ "ตรึงค่าของสูตรเดิม" ไว้เทียบ — ตัวเลขดิบในเทสไม่ใช่โค้ดที่รันบนจอ */
+    'src/utils/__tests__/producedTotalCount.test.mjs': 'เทียบค่าสูตรเดิม/ใหม่ให้เห็นส่วนต่าง',
+    'src/utils/__tests__/qualityZeroOutput.test.mjs': 'เรียก qRatio ของจริง + สแกนซอร์ส',
+    /* %VA ของ VSM = เวลาที่เพิ่มค่า ÷ (VA + NVA) — คนละ KPI คนละหน่วย (วินาที) ไม่ใช่ %Q */
+    'src/lib/vsmModel.js': '%VA (vaSec/(vaSec+nvaSec)) — สัดส่วนเวลา ไม่ใช่สัดส่วนชิ้น',
+  };
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js', '.mjs'])) {
+    const rel = relative(ROOT, file);
+    if (rel === 'src/utils/oee.js' || ALLOW[rel]) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    /* `<ตัวแปร> / (<ตัวแปรเดิม> + <อะไรก็ได้>)` = สูตร %Q/สัดส่วนที่เขียนมือ */
+    const re = /([A-Za-z_$][\w$.]*)\s*\/\s*\(\s*\1\s*\+/g;
+    let m;
+    while ((m = re.exec(code))) {
+      const line = code.slice(0, m.index).split('\n').length;
+      bad.push(`${rel}:${line}  (${m[0].trim()}…)`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ เขียนตัวหารแบบ `x / (x + y)` เอง — ถ้านี่คือ %Q ให้ใช้ของกลาง\n'
+    + '   ทำไมห้าม: ตัวหารของ %Q คือ **ยอดผลิต** (ทุกชิ้นที่เครื่องทำออกมา) ไม่ใช่ "ยอดสแกน + ของเสีย"\n'
+    + '            ⇒ ชิ้นที่ซ่อมเสร็จ/ของสงสัยที่ QA เคลียร์ จะไม่มีทางกลับมาเป็นของดีของกะต้นทาง\n'
+    + '            และสำเนาที่ 2 ของสูตรจะไม่ขยับตาม = จอเดียวกันตอบ 2 ค่า (เคยเกิดจริง 3 สำเนา)\n'
+    + '   แก้ยังไง: import { qRatio, qTotalCount } from "../utils/oee"\n'
+    + '            const Q = qRatio(qTotalCount(<ยอดสแกน>, <แถว defect_logs>), <ของเสียที่ตัดสินแล้ว>)\n'
+    + '            ถ้าไม่ใช่ %Q (เป็นสัดส่วนอื่นจริงๆ) ให้เติม ALLOW ในเทสนี้พร้อมเหตุผล\n\n'
+    + bad.map(f => '   • ' + f).join('\n') + '\n');
+});
+
+/* 🛡️ produced-total-count-not-qty-ok (2026-11-25 · คำสั่ง user)
+   user: *"ยอดผลิตไม่ใช่ `qty_ok` นะ ยอดผลิต = งานดี + งานต้องสงสัย"*
+   จอที่เขียนป้าย "ยอดผลิต/ผลิตได้" แล้วโชว์ยอดสแกนเฉยๆ = ต่ำกว่าความจริง (วัดจริง Line 61
+   กะเช้า 11/11: โชว์ 445 ทั้งที่เครื่องทำออกมา 475) ⇒ บังคับให้ DailyReport เดินผ่านของกลาง */
+test('🛡️ produced-total-count-not-qty-ok — การ์ด/แผงสรุปของ DailyReport ต้องใช้ producedTotalCount', () => {
+  const code = readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8');
+  assert.ok(/producedTotalCount\(/.test(code),
+    '\n\n❌ DailyReport ไม่เรียก producedTotalCount() แล้ว\n'
+    + '   ทำไมต้องมี: ป้าย "ยอดผลิต" ต้องหมายถึงทุกชิ้นที่เครื่องทำออกมา ไม่ใช่ยอดสแกน\n'
+    + '   แก้ยังไง: import { producedTotalCount } from "../utils/oee" แล้วใช้กับทุกช่องที่เขียนว่ายอดผลิต\n');
+  /* การ์ดภาพรวมอยู่หน่วย "คู่/shot" ⇒ ต้องยุบของเสียด้วยกติกาเดียวกันก่อน ห้ามบวกชิ้นดิบเข้าไป */
+  assert.ok(/pairAwareOpTotal\([^)]*produced:\s*r\.pcs/s.test(code.replace(/\n/g, ' ')),
+    '\n\n❌ ยอดผลิตบนการ์ดภาพรวมไม่ได้ยุบคู่ RH/LH ด้วยรางเดียวกับยอดดี\n'
+    + '   ทำไมห้าม: การ์ดนี้อยู่หน่วย "คู่/shot" (pairAwareOpTotal) · ของเสียเป็น "ชิ้น"\n'
+    + '            บวกตรงๆ = ผสมหน่วย ไลน์งานคู่จะเกินจริงเท่าตัว\n'
+    + '   แก้ยังไง: ใส่ `pcs` ลงแถวราย MAT แล้วส่งผ่าน pairAwareOpTotal ชุดที่ 2 (produced: r.pcs)\n');
+});
+
 test('🛡️ ทุกกฎต้องมี why + fix เขียนกำกับ (ข้อความนี้คือสิ่งที่คนเห็นตอน build ล่ม)', () => {
   for (const r of RULES) {
     assert.ok(r.why && r.why.length > 30, `${r.id}: ต้องเขียน why ให้เข้าใจว่าเคยพังยังไง`);
@@ -2433,11 +2538,19 @@ test('🛡️ new-table-needs-rls — migration ที่สร้างตา�
     const sql = readFileSync(join(dir, f), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, ' ')
       .split('\n').filter(l => !/^\s*--/.test(l)).join('\n');
+    /* 🔁 เปิด RLS เป็นลูป dynamic SQL ก็นับ (27/11 — เคสจริง `20261127_act02_5s_main.sql` 11 ตาราง)
+       `execute format('alter table public.%I enable row level security', t)` + `foreach t in array array[...]`
+       = ถูกต้องและครอบคลุมกว่าเขียนทีละบรรทัด แต่ regex ต่อตารางมองไม่เห็น ⇒ main แดงทั้งที่ของถูก
+       🔴 **ยังไม่ผ่อนกฎ** — ต้องมีทั้ง 2 อย่าง: คำสั่งเปิด RLS แบบ dynamic **และ** ชื่อตารางนั้น
+          ปรากฏเป็นสตริงในไฟล์ (= อยู่ในลิสต์ของลูป) · ตารางที่ไม่อยู่ในลิสต์ยังตกด่านเหมือนเดิม */
+    const dynRls = /execute\s+format\s*\(\s*'alter\s+table\s+public\.%I\s+enable\s+row\s+level\s+security/i.test(sql);
     for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:(\w+)\.)?(\w+)/gi)) {
       const [, schema, name] = m;
       if ((schema || 'public').toLowerCase() !== 'public') continue;   // archive/temp ไม่ผ่าน API อยู่แล้ว
       const rls = new RegExp(`alter\\s+table[\\s\\S]{0,120}?\\b${name}\\b[\\s\\S]{0,80}?enable\\s+row\\s+level\\s+security`, 'i');
-      if (!rls.test(sql)) hits.push(`${f} → ${name}`);
+      if (rls.test(sql)) continue;
+      if (dynRls && new RegExp(`'${name}'`).test(sql)) continue;   // อยู่ในลิสต์ของลูปที่เปิด RLS
+      hits.push(`${f} → ${name}`);
     }
   }
   assert.deepEqual(hits, [],
@@ -9615,6 +9728,14 @@ test('✍️ mo-print-tech-sign-box — ใบ DIE/JIG: ช่องเซ็น
     '\n\n❌ ใบพิมพ์ไม่ได้ใช้ moTechSignBox() — กลับไปหยิบ tech_main ใส่ช่องแรกเองแล้ว\n');
   assert.doesNotMatch(page, /sign\(moSig\[0\], o\.tech_main/,
     '\n\n❌ ช่อง 1 กลับไปผูก tech_main ตรงๆ — ใบ DIE จะไม่มีลายเซ็นอีก (82/82 ใบ)\n');
+  /* ✍️ 01/12 (ออดิททั้งฐาน): ช่องนี้เคยส่งค่าสำรองเป็น null ตายตัว ⇒ `checker_sign` ที่เก็บไว้
+     ไม่เคยถูกวาดลงกระดาษ — ใบฟอร์ม JIG 2,282 ใบ ว่าง 114 ใบ โดย **103 ใบมีลายเซ็นอยู่แล้ว**
+     🔴 กลับไปส่ง null = ลายเซ็นที่คนกดเซ็นจริงหายอีกรอบ (เงียบ ไม่มี error ใดฟ้อง) */
+  assert.doesNotMatch(page, /sgn\(t\.uid, null\)/,
+    '\n\n❌ ช่องฝั่งช่างส่งลายเซ็นสำรองเป็น null — checker_sign ที่เก็บไว้จะไม่ขึ้นใบ (103 ใบ)\n'
+    + '   ใช้ sgn(t.uid, t.sign) · กฎอยู่ที่ moTechSignBox() ใน src/utils/mtnMoForm.js\n');
+  assert.match(u, /checker_sign/,
+    '\n\n❌ moTechSignBox ไม่คืน checker_sign — ใบพิมพ์ไม่มีค่าสำรองให้ใช้\n');
   /* ป้ายต้องมาจากทะเบียนทีม ห้าม hardcode 'DIE APPROVE' ในหน้า */
   assert.doesNotMatch(page, /'DIE APPROVE'|"DIE APPROVE"/,
     '\n\n❌ อย่า hardcode ป้ายช่องเซ็นในหน้า — ต้องมาจาก mtn_teams.mo_code (moCodeOf)\n');
@@ -11100,7 +11221,8 @@ test('🛡️ 4M: ปุ่มอนุมัติต้องผ่าน four
     '\n\n❌ handleApprove ต้องเช็ค fourMSelfBlock ก่อนอนุมัติ/เปิด modal QA\n')
   assert.match(rp, /const selfBlock = fourMSelfBlock\(qaApproveModal, user\.id\);/,
     '\n\n❌ ปุ่มยืนยัน QA ต้องเช็ค fourMSelfBlock ซ้ำตอนเขียนจริง\n')
-  assert.match(rp, /const userCanAct = canApproveLog\(l\) && !selfBlock;/,
+  /* 30/11: แถวที่เดินผ่าน e-Workflow ใช้งานที่มอบหมายแทน (engine ตัดผู้เปิดใบ/SV คนเดิมเองที่ DB) — ทางเดิมยังต้องผ่าน selfBlock */
+  assert.match(rp, /canApproveLog\(l\) && !selfBlock\)\);|const userCanAct = canApproveLog\(l\) && !selfBlock;/,
     '\n\n❌ ปุ่ม SV/QA Approve ในแถวต้องซ่อนเมื่อเป็นใบของตัวเอง\n')
   const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113_four_m_no_self_approve_main.sql'), 'utf8')
   assert.match(mig, /cannot approve a 4M log you created/, '\n\n❌ trigger ฝั่ง DB ต้องกันอนุมัติใบตัวเอง\n')
@@ -11969,6 +12091,7 @@ const UPLOAD_SITES = {
 
   /* ── สายรูปจุดตรวจ/เฟรมหมุน — WebP 2000px/0.35MB ───────────────────────── */
   'src/pages/PMSetup.jsx':             { n: 2, via: 'compressPhotoImage (เฟรมหมุน + รูปจุดตรวจ)', tokens: ['compressPhotoImage'] },
+  'src/utils/useStrategySetting.jsx': { n: 1, via: 'PDF กลยุทธ์กิจกรรม (ไม่ใช่รูป ⇒ ไม่บีบ) · ตรวจก่อนอัป ≤ 20 MB · ≤ 5 หน้า · 16:9 (assertStrategyPdf) · 28/11 smf01', tokens: ['assertStrategyPdf'] },
   'src/components/QaPointsEditor.jsx': { n: 2, via: 'imageCompression 2560px (แผ่น Drawing) + compressPhotoImage (รูปโคลสอัพจุดตรวจ)', tokens: ['imageCompression', 'compressPhotoImage'] },
 
   /* ── สายรูปหลักฐาน/รูปงาน — resizeImage หรือ ImageCropModal ─────────────── */
@@ -13199,4 +13322,184 @@ test('🔌 usability-ask-only-pending-parts — ทวงยืนยันส�
   assert.ok(/!ask && !openSet/.test(page),
     '\n\n❌ ไม่มีทางยุบปุ่มตั้งสถานะไว้ (หรือเอาปุ่มออกไปเลย)\n'
     + '   ไม่ทวง ≠ ปิดปุ่ม — ช่างต้องตั้งสถานะเองได้ทุกเมื่อ\n');
+});
+
+test('✍️ sign-queue-single-rule — ป้าย "รอคุณเซ็น" กับลิสต์ที่ป้ายพาไป ต้องใช้กฎเดียวกัน', () => {
+  /* 27/11 · หน้างานแจ้ง: "ทำไมแจ้งเตือนงานที่รออนุมัติ พอกดเข้ามายังเจองานที่ยังติด loop PR อยู่
+     มันยังอนุมัติไม่ได้นิ"
+     ป้ายนับถูกแล้ว (ตัดใบติดลูป PR ออกตั้งแต่ 23/11) แต่ลิงก์พาไป `?wait=<stage>`
+     = "ใบที่ค้างขั้นนี้" เฉยๆ ⇒ ไม่รู้จักทั้งกฎ "รอเราจริง" และกฎ PR ⇒ ป้ายบอก 4 เจอ 14
+     คลาสเดียวกับ ack-queue-single-rule (23/11) เป๊ะ */
+  const q = readFileSync(join(ROOT, 'src/utils/myQueue.js'), 'utf8');
+  assert.match(q, /export function signWaitsOnMe\(/,
+    '\n\n❌ ไม่มี signWaitsOnMe() ใน utils/myQueue.js — กฎ "ใบนี้รอเราเซ็นไหม" ไม่มีเจ้าของ\n');
+  assert.ok(/signWaitsOnMe\(o, me, src\.prOf/.test(q),
+    '\n\n❌ ตัวนับป้ายในคิวไม่ได้ใช้ signWaitsOnMe() — กลับไปเขียนเงื่อนไขซ้ำแล้ว\n');
+  assert.ok(/to: `\/mtn-repair\?tab=list&sign=/.test(q),
+    '\n\n❌ ลิงก์ของป้าย "รอคุณเซ็น" ไม่ได้ชี้ `?sign=<stage>`\n'
+    + '   ชี้ `?wait=` = "ใบที่ค้างขั้นนี้" ซึ่งไม่รู้จักกฎรอเราจริง/กฎ PR ⇒ เลขไม่ตรงป้ายอีกรอบ\n');
+
+  const page = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  assert.ok(/signWaitsOnMe\(o, signMe/.test(page),
+    '\n\n❌ ตัวกรอง `?sign=` ในหน้า MO ไม่ได้ใช้ signWaitsOnMe()\n');
+  assert.ok(/actorSide: actorSideOf\(/.test(page) && /posRank: positionRank\(/.test(page),
+    '\n\n❌ ctx ของตัวกรอง `?sign=` ขาด actorSide / posRank\n'
+    + '   soleSignerFor() จะคืน false ทุกแถว (ไม่รู้ฝั่ง/ตำแหน่ง = ไม่นับ) ⇒ จอว่างเปล่าโดยไม่มีอะไรบอก\n');
+  assert.ok(/prsForLabel\(o\), fSign\)/.test(page),
+    '\n\n❌ ตัวกรอง `?sign=` ไม่ได้ส่งใบขอซื้อ (prsForLabel) ⇒ ใบที่ติดลูป PR จะปนกลับมาอีก\n');
+});
+
+/* ═══ 🔄 ของที่คนกรอกค้าง ชนะการรีโหลดจาก version guard ═══  2026-11-27 · คำสั่ง user
+   เคสจริง: หน้างานแจ้ง "จอชอบรีเฟรชระหว่างลงข้อมูล ทำให้ต้องกรอกใหม่"
+   ต้นเหตุ = version guard ใน main.jsx เด้ง `location.reload()` ทันทีที่ build ไม่ตรง
+   รวมถึง**ตอนคนคลิกกลับเข้าแท็บ** ⇒ ของที่กรอกค้างใน modal/ฟอร์มหายหมด ไม่มีอะไรเตือน
+
+   🔴 เส้นแบ่งที่ห้ามเบลอ: รีโหลด "เชิงป้องกัน" (เจอ build ใหม่ · หน้ายังดีอยู่) = เลื่อนได้
+      รีโหลดตอน chunk พัง (`vite:preloadError` / ErrorBoundary) = **หน้าพังไปแล้ว ห้ามเลื่อน**
+      เลื่อนตัวหลัง = ได้จอดำ ซึ่งคือปัญหาที่กลไกนี้ถูกสร้างมาแก้ตั้งแต่ต้น */
+test('🔄 version guard ต้องเลื่อนรีโหลดเมื่อมีของกรอกค้าง · chunk error ต้องไม่เลื่อน', () => {
+  const raw = readFileSync(join(ROOT, 'src/main.jsx'), 'utf8');
+  const src = stripComments(raw);
+  const bad = [];
+
+  /* ① กฎอยู่ในของกลาง ห้ามเขียนซ้ำใน main.jsx */
+  if (!/from\s+['"]\.\/utils\/pendingInput(\.js)?['"]/.test(src))
+    bad.push('ไม่ได้ import hasPendingInput จาก utils/pendingInput');
+  if (/querySelectorAll\(\s*['"][^'"]*(input|textarea)/i.test(src))
+    bad.push('main.jsx สแกนช่องกรอกเอง — กฎต้องอยู่ที่ utils/pendingInput.js ที่เดียว');
+
+  /* ② ทางรีโหลดของ version guard ต้องผ่านด่าน */
+  const vIdx = src.indexOf('__BUILD_ID__');
+  if (vIdx < 0) bad.push('ไม่เจอการเทียบ __BUILD_ID__ — version guard หายไป?');
+  else {
+    const tail = src.slice(vIdx);
+    if (!/hasPendingInput\s*\(/.test(tail))
+      bad.push('เทียบ build แล้วไม่ได้เช็ค hasPendingInput ก่อนรีโหลด');
+    /* รีโหลดทันทีในบรรทัดเดียวกับการเทียบ build = ไม่ผ่านด่าน (รูปแบบของเดิมก่อนแก้) */
+    if (/build\s*!==\s*__BUILD_ID__[^\n]*location\.reload/.test(src))
+      bad.push('ยังรีโหลดทันทีในบรรทัดที่เทียบ build — ต้องผ่าน hasPendingInput ก่อน');
+  }
+
+  /* ③ แถบบอกคน — เลื่อนแบบเงียบ = แท็บไม่เคยได้เวอร์ชันใหม่โดยไม่มีใครรู้ */
+  if (!/มีเวอร์ชันใหม่/.test(raw)) bad.push('ไม่มีแถบบอกว่ามีเวอร์ชันใหม่ (เลื่อนเงียบไม่ได้)');
+
+  /* ④ chunk error ห้ามถูกเลื่อน — 2 จุดนี้ต้องรีโหลดตรงๆ เหมือนเดิม */
+  const pre = src.match(/vite:preloadError[\s\S]{0,260}/);
+  if (!pre) bad.push('ไม่เจอ handler vite:preloadError');
+  else if (/hasPendingInput/.test(pre[0]))
+    bad.push('vite:preloadError ถูกเอาไปผ่าน hasPendingInput — chunk พังแล้วห้ามเลื่อน (จอดำ)');
+  const cdc = src.match(/componentDidCatch[\s\S]{0,320}/);
+  if (cdc && /hasPendingInput/.test(cdc[0]))
+    bad.push('ErrorBoundary ถูกเอาไปผ่าน hasPendingInput — chunk พังแล้วห้ามเลื่อน (จอดำ)');
+
+  /* ⑤ กด F5 / ปิดแท็บเองตอนมีของค้าง = ต้องเตือน */
+  if (!/beforeunload/.test(src)) bad.push('ไม่มี beforeunload — กด F5 เองตอนกรอกค้างยังเงียบ');
+
+  /* ⑥ ของกลางต้องเบาพอให้ main.jsx เรียกก่อน render และเทสรันในโหนดได้ */
+  const util = stripComments(readFileSync(join(ROOT, 'src/utils/pendingInput.js'), 'utf8'));
+  const imports = [...util.matchAll(/^\s*import\s[^\n]*from\s*['"]([^'"]+)['"]/gm)].map(m => m[1]);
+  if (imports.length) bad.push(`utils/pendingInput.js ต้องไม่ import อะไรเลย (เจอ: ${imports.join(', ')})`);
+  if (/\bselect\b\s*,|['"]select['"]/.test(util) && !/ไม่นับ/.test(util))
+    bad.push('pendingInput นับ <select> — React ตั้ง value ทุกตัว จะค้างตลอดเวลา');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่าน "กรอกค้างชนะการรีโหลด" พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   ทำไม: เสียเวลาได้เวอร์ชันใหม่ช้าหน่อย ≪ เสียข้อมูลที่คนพิมพ์ไปแล้ว\n'
+    + '   🔴 แต่ chunk error เลื่อนไม่ได้ — หน้าพังไปแล้ว เลื่อน = จอดำ\n'
+    + '   📄 docs/UI-CONVENTIONS.md §รีโหลดอัตโนมัติ · src/utils/pendingInput.js\n');
+});
+
+/* ═══ 💾 ร่างฟอร์มที่กรอกค้าง — ของกลางชุดเดียว ═══  2026-11-27 · คำสั่ง user
+   ชั้นที่ 2 ของเรื่อง "จอรีเฟรชแล้วต้องกรอกใหม่" (ชั้นแรก = pendingInput กันการรีโหลด)
+   รับเคสที่กันไม่ได้: เบราว์เซอร์ปิดเอง · ไฟดับ · กดปิดแท็บพลาด */
+test('💾 ร่างฟอร์ม — ต้องผ่าน useFormDraft/DraftBar · ห้ามเขียน localStorage ของร่างเองในหน้า', () => {
+  const bad = [];
+
+  /* ① ของกลางต้องยังอยู่ และยังเป็นเจ้าของกฎ */
+  const hook = stripComments(readFileSync(join(ROOT, 'src/utils/useFormDraft.js'), 'utf8'));
+  for (const fn of ['useFormDraft', 'draftPayload', 'draftAgeText']) {
+    if (!new RegExp(`export\\s+function\\s+${fn}\\b`).test(hook)) bad.push(`useFormDraft.js: ไม่มี ${fn}()`);
+  }
+  /* 🔴 browser storage ต้องห่อ try/catch ทุกจุด — โหมดส่วนตัว/ปิด site data = accessor โยน error */
+  const rawAccess = [...hook.matchAll(/localStorage\.\w+\(/g)].length;
+  const guarded = [...hook.matchAll(/try\s*\{[^}]*localStorage\.\w+\(/g)].length;
+  if (rawAccess > guarded) bad.push(`useFormDraft.js: localStorage ${rawAccess} จุด แต่ห่อ try/catch แค่ ${guarded}`);
+  /* 🔴 ไฟล์/Blob ห้ามเข้าร่าง — กู้กลับไม่ได้จริงและกิน quota */
+  if (!/instanceof\s+(Blob|File)/.test(hook)) bad.push('useFormDraft.js: ไม่ได้กัน Blob/File ออกจากร่าง');
+  /* 🔴 ต้องมีวันหมดอายุ — ร่างข้ามกะไม่ควรเด้งมาถามอีก */
+  if (!/ttlMs/.test(hook)) bad.push('useFormDraft.js: ไม่มี ttl ให้ร่างหมดอายุ');
+
+  if (!/export default function DraftBar/.test(readFileSync(join(ROOT, 'src/components/DraftBar.jsx'), 'utf8')))
+    bad.push('components/DraftBar.jsx: ไม่ใช่ component DraftBar');
+
+  /* ② หน้าไหนที่ผูกร่างแล้ว ต้องใช้แถบกลาง ไม่วาดเอง + ต้องล้างร่างหลังบันทึก */
+  const pages = walk(join(ROOT, 'src'), ['.jsx']).filter(f => !/components[/\\]DraftBar\.jsx$/.test(f));
+  for (const f of pages) {
+    const src = stripComments(readFileSync(f, 'utf8'));
+    if (!/useFormDraft\s*\(/.test(src)) {
+      /* ยังไม่ผูก = ห้ามเขียนกลไกร่างเองแข่ง */
+      if (/localStorage\.setItem\(\s*['"`][^'"`]*draft/i.test(src))
+        bad.push(`${relative(ROOT, f)}: เขียนร่างลง localStorage เอง — ต้องใช้ useFormDraft`);
+      continue;
+    }
+    if (!/<DraftBar\b/.test(src))
+      bad.push(`${relative(ROOT, f)}: เรียก useFormDraft แต่ไม่มี <DraftBar> — คนจะไม่รู้ว่ามีร่างให้กู้`);
+    if (!/\.clear\(\)/.test(src))
+      bad.push(`${relative(ROOT, f)}: ไม่เรียก draft.clear() — บันทึกลงฐานแล้วร่างยังค้าง เด้งถามซ้ำรอบหน้า`);
+    /* 🔴 ต้องมี skip กันแถบเด้งตอนยังไม่แตะอะไร (ค่า prefill ไม่ใช่ของที่คนกรอกค้าง) */
+    if (!/skip:/.test(src))
+      bad.push(`${relative(ROOT, f)}: useFormDraft ไม่ได้ส่ง skip — ค่า prefill จะทำให้แถบเด้งทุกครั้งที่เปิดฟอร์ม`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านร่างฟอร์มพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ร่างเก็บผ่าน `utils/useFormDraft.js` + แถบ `components/DraftBar.jsx` เท่านั้น\n'
+    + '   🔴 localStorage เป็นของ "ต่อเครื่องต่อคน" — ห้ามใช้แทนการบันทึกลง DB\n'
+    + '   📄 docs/UI-CONVENTIONS.md §6.47\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ✍️ mo-sign-ink-equal — ช่องลายเซ็นใบ MO ฟอร์ม MTN ต้องมี "ที่เซ็น" เท่ากันทุกช่อง (30/11)
+
+   เคสจริง: user ส่งรูปใบที่ปริ้นจริง O-MTN.2026/11-8 *"ตรวจสอบขนาดช่องลายเซ็นหน่อย
+   ไม่เท่ากันเลย"* — วัดจากใบพิมพ์จริง 8 ช่อง: ที่เซ็น 18-75px (ต่าง 4 เท่า)
+   ต้นเหตุ: ช่องเซ็นไม่มีขนาดของตัวเอง (.sgb absolute + .sgi กินที่ที่เหลือ)
+   ⇒ ความสูงมาจาก "เซลล์เนื้อหาข้างๆ" ⇒ ครึ่งล่างเหลือ 18px = ลายเซ็นทับเส้นประ
+
+   กฎ: .sgi ต้องมี min-height ≥ SG_INK_MIN · และตัวดันความสูงเซลล์ (.sgsp) ต้อง
+       ≥ ที่เซ็น + ความสูงข้อความ 3 บรรทัด (หัวข้อ 15 + ชื่อ 14 + วันที่ 13 = 42px)
+       ไม่งั้นเซลล์เตี้ยกว่าเนื้อใน = ลายเซ็นล้นกรอบ / ถูกบีบกลับไปเท่าเดิม
+   🔴 ลด .sgsp โดยไม่ลด min-height ตาม = ด่านนี้ล่ม (ตั้งใจ)
+   📄 docs/modules/mtn-work-order.md §ช่องลายเซ็นบนใบพิมพ์
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-sign-ink-equal — ที่เซ็นบนใบ MO (MTN) เท่ากันทุกช่อง + เซลล์สูงพอ', () => {
+  const SG_INK_MIN = 40;     // px — ที่ว่างให้เซ็นขั้นต่ำของทุกช่อง
+  const SG_TEXT_H = 42;      // px — หัวข้อ + ชื่อ + วันที่ (วัดจากใบพิมพ์จริง)
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  const ink = /\.sgi\{[^}]*min-height:(\d+)px/.exec(src);
+  if (!ink) bad.push('หา .sgi{...min-height:Npx} ไม่เจอ — ที่เซ็นกลับไปไม่มีขั้นต่ำแล้ว');
+  else if (Number(ink[1]) < SG_INK_MIN)
+    bad.push(`.sgi min-height = ${ink[1]}px (ต่ำกว่าขั้นต่ำ ${SG_INK_MIN}px) — ลายเซ็นจะถูกบีบทับเส้นประเหมือนเดิม`);
+
+  /* ตัวดันความสูงเซลล์: ช่องธรรมดา / ช่องที่มีหมายเหตุ (1 บรรทัดเพิ่ม) */
+  const sp = /height:\$\{note \? (\d+) : (\d+)\}px/.exec(src);
+  if (!sp) bad.push('หาตัวดันความสูงช่องเซ็น (.sgsp height) ไม่เจอ');
+  else {
+    const need = (Number(ink?.[1]) || SG_INK_MIN) + SG_TEXT_H;
+    if (Number(sp[2]) < need) bad.push(`.sgsp ช่องปกติ = ${sp[2]}px แต่ต้อง ≥ ${need}px (ที่เซ็น ${ink?.[1]} + ข้อความ ${SG_TEXT_H})`);
+    if (Number(sp[1]) < need + 8) bad.push(`.sgsp ช่องมีหมายเหตุ = ${sp[1]}px แต่ต้อง ≥ ${need + 8}px (มีอีก 1 บรรทัด)`);
+  }
+
+  /* เซลล์เนื้อหาที่อยู่แถวเดียวกับ 2 ช่องเซ็นบนสุด = ตัวกำหนดความสูงของมัน */
+  const row1 = /width:62%;height:(\d+)px/.exec(src);
+  if (row1 && Number(row1[1]) > (Number(ink?.[1]) || SG_INK_MIN) + SG_TEXT_H)
+    bad.push(`เซลล์รายละเอียดผู้แจ้งสูง ${row1[1]}px — ดัน 2 ช่องเซ็นบนให้ที่เซ็นมากกว่าช่องอื่น (ต้องเท่า .sgsp)`);
+
+  /* ✍️ ช่องผู้แจ้งต้องมีค่าสำรอง — ส่ง null = โปรไฟล์ว่างแล้วช่องว่างถาวร (เคส O-MTN.2026/11-8) */
+  if (/sgn\(o\.reported_by_uid \|\| o\.reporter_prod_uid, null\)/.test(src))
+    bad.push('ช่อง "ผู้ออก M/O" ส่งลายเซ็นสำรองเป็น null — ผู้แจ้งที่ไม่มีลายเซ็นในโปรไฟล์จะได้ช่องว่างถาวร (ใช้ o.reporter_sign)');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านช่องลายเซ็นใบ MO พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ทุกช่องเซ็นบนใบ FM-MTN-006 ต้องมีที่เซ็นเท่ากัน (≥ 40px) · วัดซ้ำได้ด้วย audit/printsweep.mjs\n'
+    + '   📄 docs/modules/mtn-work-order.md §ช่องลายเซ็นบนใบพิมพ์\n');
 });
