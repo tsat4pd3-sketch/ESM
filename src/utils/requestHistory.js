@@ -5,7 +5,8 @@
 
    ผลของใบ (`reqOutcome`):
      `full`      รับแล้ว ยอดรับ ≥ ยอดขอ (สโตร์ส่งเกินตามกล่อง = ครบ)
-     `short`     รับแล้ว ยอดรับ < ยอดขอ
+     `sent_short` รับแล้ว ไลน์รับครบตามที่สโตร์ส่ง แต่สโตร์ส่ง < ยอดขอ (ขาดที่ฝั่งส่ง · 01/12 คำสั่ง user)
+     `short`     รับแล้ว ยอดรับ < ยอดส่ง (ขาดที่ฝั่งรับ) · ไม่มียอดส่ง = เทียบยอดขอแบบเดิม
      `recv_noqty` รับแล้วแต่ไม่มียอดรับ → 🔴 ตัดสินครบ/ไม่ครบไม่ได้ ต้องนับแยก ห้ามเดาว่าครบ
      `awaiting`  สโตร์ส่งแล้ว ไลน์ยังไม่กดรับ
      `open`      ยังไม่ส่ง (รอสโตร์ / กำลังเตรียม)
@@ -16,6 +17,7 @@ import { addDaysStr, WORK_DAY_START_HOUR } from './workDate.js';
 
 export const OUTCOME_META = {
   full:       { label: 'รับครบ',             tone: 'ok'   },
+  sent_short: { label: 'ส่งไม่ครบ',          tone: 'bad'  },
   short:      { label: 'รับไม่ครบ',          tone: 'bad'  },
   recv_noqty: { label: 'รับแล้ว (ไม่มียอดรับ)', tone: 'warn' },
   awaiting:   { label: 'ส่งแล้ว รอไลน์รับ',   tone: 'info' },
@@ -39,7 +41,11 @@ export function reqOutcome(r) {
   if (s === 'received') {
     const got = num(r?.received_qty), want = num(r?.request_qty);
     if (got == null || want == null) return 'recv_noqty';
-    return got + 1e-9 >= want ? 'full' : 'short';
+    if (got + 1e-9 >= want) return 'full';
+    // 01/12: ไลน์รับเท่าที่สโตร์ส่งมาจริง = ขาดที่ฝั่งส่ง ไม่ใช่ไลน์รับไม่ครบ · ไม่มียอดส่ง = ไม่รู้ ⇒ คงเดิม
+    const sent = num(r?.picked_qty);
+    if (sent != null && sent + 1e-9 < want && got + 1e-9 >= sent) return 'sent_short';
+    return 'short';
   }
   return 'other';
 }

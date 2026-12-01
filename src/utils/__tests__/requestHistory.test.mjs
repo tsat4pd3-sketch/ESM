@@ -6,6 +6,11 @@ test('reqOutcome — รับครบ/ไม่ครบ/ไม่มียอ
   assert.equal(reqOutcome({ status: 'received', request_qty: 10, received_qty: 12 }), 'full');   // ส่งเกินตามกล่อง = ครบ
   assert.equal(reqOutcome({ status: 'received', request_qty: '10', received_qty: '10' }), 'full');
   assert.equal(reqOutcome({ status: 'received', request_qty: 10, received_qty: 7 }), 'short');
+  // 01/12: สโตร์ส่ง 1,200 จากที่ขอ 2,400 · ไลน์รับ 1,200 = ส่งไม่ครบ (ไม่ใช่รับไม่ครบ)
+  assert.equal(reqOutcome({ status: 'received', request_qty: 2400, picked_qty: 1200, received_qty: 1200 }), 'sent_short');
+  assert.equal(reqOutcome({ status: 'received', request_qty: 2400, picked_qty: 1200, received_qty: 1000 }), 'short');  // รับน้อยกว่าที่ส่ง
+  assert.equal(reqOutcome({ status: 'received', request_qty: 2400, picked_qty: 2400, received_qty: 1200 }), 'short');
+  assert.equal(reqOutcome({ status: 'received', request_qty: 2400, picked_qty: 1200, received_qty: 2400 }), 'full');
   assert.equal(reqOutcome({ status: 'received', request_qty: 10, received_qty: null }), 'recv_noqty'); // ห้ามเดาว่าครบ
   assert.equal(reqOutcome({ status: 'delivered' }), 'awaiting');
   assert.equal(reqOutcome({ status: 'pending' }), 'open');

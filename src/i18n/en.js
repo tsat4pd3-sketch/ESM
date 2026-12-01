@@ -1534,6 +1534,8 @@ const EN = {
   'รับเคลมใหม่': 'Log new claim',
   'รับเรื่อง': 'Accept',
   'รับไม่ครบ': 'Short receipt',
+  'ส่งไม่ครบ': 'Short delivery',
+  'สโตร์ส่งน้อยกว่าที่ขอ · ไลน์รับครบตามที่ส่ง': 'Store sent less than requested · line received all that was sent',
   'ราคา': 'Price',
   'ราคา/หน่วย': 'Price/unit',
   'ราคาชิ้น': 'Unit price',
