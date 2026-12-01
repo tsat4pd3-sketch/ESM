@@ -441,6 +441,96 @@ export function readCtSnapshot(session) {
   return Object.keys(out).length ? out : null;
 }
 
+/* ── 📸 snapshot ที่ 4: "คำตัดสินของทะเบียนประเภท" ตรึงลงรายแถว (2026-12-01 · คำสั่ง user) ──────
+   ที่มา: ไล่ทั้งระบบว่า "ยังมีที่ไหนคิดย้อนหลังไม่ได้อีก" → ตัวใหญ่สุดคือทะเบียนประเภท
+     · `dr_downtime_types` 92 แถว **แก้ 63 แถวใน 90 วัน** → หมวด planned/unplanned + เพดานนาที
+     · `dr_defect_types`  32 แถว **แก้ 27 แถว**          → ธง `excl_from_q` (ทั้งประเภทเป็นงานทดลอง)
+     เคสจริงที่วัดได้: แก้ 15 ชนิดช่วง 16-18/11 กระทบ downtime ของกะเก่า **3,604 แถว**
+     ⇒ %A/%Q ของกะที่ปิดไปแล้วขยับเงียบๆ ทุกครั้งที่มีคนจัดหมวดทะเบียนใหม่
+
+   🔴 ตรึงที่ **รายแถว** ไม่ใช่ที่กะ — เพราะทุกจอที่รวมหลายกะ (เทรนด์/พาเรโต/KPI) ถือแถว
+      downtime/defect อยู่ในมือแล้ว แต่ไม่ได้ถือกะของแถวนั้นเสมอ ⇒ ตรึงที่แถวจึงใช้ได้ทุกจอเอง
+      โดยไม่ต้องส่ง snapshot ไล่ลงไปทุก call chain (= คลาส "ลืมส่งแล้วเงียบ")
+   🔴 กฎเดียวกับ snapshot 3 ตัวแรก: **มีค่า = ชนะทะเบียนสดเสมอ · ไม่มี (null) = ถอยไปทะเบียนสดเป๊ะ**
+      ห้ามบล็อก · ห้าม backfill แถวเก่า (เดาทะเบียนของวันนั้นไม่ได้)
+   🔴 ค่าที่ตรึง = "ค่าที่ใช้คิดตอนปิดกะจริง" ⇒ สร้างจากแถวที่จอปิดกะถืออยู่ (`typeFreezePatches`)
+      ไม่ใช่ไปอ่านทะเบียนใหม่ตอนเขียน · ตัวเขียนลง DB อยู่ `src/lib/typeFreeze.js` (ไฟล์นี้ต้อง pure)
+   ⚠️ **คิวรีที่ embed `category`/`planned_cap_min`/`excl_from_q` ต้อง select คอลัมน์ที่ตรึงมาด้วย**
+      (ต่อ `DT_FREEZE_COLS` / `DFT_FREEZE_COLS` ในรายการ select) ไม่ต่อ = เห็นแต่ทะเบียนสด
+      = เลขย้อนหลังขยับเหมือนเดิมแบบเงียบ — มีด่าน `dt-freeze-cols` / `defect-freeze-cols`
+      (`select('*')` ได้คอลัมน์พวกนี้มาเองอยู่แล้ว ไม่ต้องต่อ) */
+
+/** คอลัมน์ที่ตรึงคำตัดสินของประเภท downtime — ต่อในทุกคิวรีที่ embed `dr_downtime_types(category…)` */
+export const DT_FREEZE_COLS = 'dt_category, dt_planned_cap_min';
+/** คอลัมน์ที่ตรึงธงงานทดลองของประเภทของเสีย — ต่อในทุกคิวรีที่ embed `dr_defect_types(excl_from_q)` */
+export const DFT_FREEZE_COLS = 'excl_from_q';
+
+/** หมวดของใบ downtime (`'planned'` / อย่างอื่น / `null` = ตอบไม่ได้) — **จุดเดียวที่ตัดสินหมวด**
+ *  🔴 ค่าที่ตรึงไว้ชนะทะเบียนสดเสมอ · ห้ามอ่าน `d.dr_downtime_types?.category` เองในหน้า (มีด่าน) */
+export function dtCategoryOf(d) {
+  const frozen = d?.dt_category;
+  if (frozen != null && frozen !== '') return frozen;
+  const live = d?.dr_downtime_types?.category;
+  return live != null && live !== '' ? live : null;
+}
+
+/** เพดานนาที "หยุดตามแผน" ของใบนี้ — `null` = ไม่ได้ตั้งเพดาน (ห้ามเดา · §เพดาน) */
+export function dtPlannedCapOf(d) {
+  const frozen = d?.dt_planned_cap_min;
+  if (frozen != null && frozen !== '') return frozen;
+  const live = d?.dr_downtime_types?.planned_cap_min;
+  return live != null && live !== '' ? live : null;
+}
+
+/** ธง "ทั้งประเภทเป็นงานทดลอง" ของแถวของเสีย — `true` / `false` / `null` (= ตอบไม่ได้)
+ *  🔴 ค่าที่ตรึงชนะทะเบียนสด · คอลัมน์ที่ตรึงเป็น `null` = **ยังไม่ตรึง** ต้องไปดูทะเบียนต่อ
+ *     (`select('*')` คืน null มาทุกแถวที่ปิดก่อน 01/12 — เคยเช็ค `!== undefined` แล้วแปลว่า
+ *      "ไม่ใช่งานทดลอง" เงียบๆ ทั้งฐาน) · ไม่มีประเภทผูกไว้ (`null`) = ตอบได้ว่าไม่ใช่ */
+export function exclFromQOf(d) {
+  if (d?.excl_from_q != null) return d.excl_from_q === true;
+  const t = d?.dr_defect_types;
+  if (t === null) return false;
+  if (t && typeof t === 'object' && 'excl_from_q' in t) return t.excl_from_q === true;
+  return null;
+}
+
+/** แพตช์ที่ต้องเขียนกลับเพื่อ "ตรึง" คำตัดสินของทะเบียนลงแถวที่ยังไม่ตรึง (pure — ไม่แตะ DB)
+ *  🔴 ตรึงเฉพาะแถวที่ **ยังว่าง** — มีค่าแล้วห้ามทับ (กะที่ถูกตีกลับแล้วปิดใหม่ ต้องได้เลขเดิม)
+ *  🔴 ตอบจากทะเบียนสดไม่ได้ (ไม่ได้ embed มา) = **ข้ามแถวนั้น** ห้ามเขียน null ทับ ห้ามเดา
+ *  @param {{downtimes?:Array, defects?:Array}} rows แถวที่จอปิดกะถืออยู่ (embed ทะเบียนมาแล้ว)
+ *  @returns {{dt:Array<{ids:string[], patch:object}>, dft:Array<{ids:string[], patch:object}>}}
+ *           จัดกลุ่มแถวที่ค่าตรึงเหมือนกันเข้าด้วยกัน ⇒ 1 คิวรีต่อกลุ่ม (ปกติกะละไม่กี่กลุ่ม) */
+export function typeFreezePatches({ downtimes = [], defects = [] } = {}) {
+  const dtBy = new Map(), dftBy = new Map();
+  for (const d of downtimes) {
+    if (!d?.id) continue;
+    if (d.dt_category != null && d.dt_category !== '') continue;        // ตรึงแล้ว — ห้ามทับ
+    const t = d.dr_downtime_types;
+    if (!t || typeof t !== 'object' || !('category' in t)) continue;    // ไม่รู้ = ข้าม
+    const cat = t.category ?? null;
+    if (cat == null || cat === '') continue;                            // ทะเบียนไม่ได้ตั้งหมวด = ไม่มีอะไรให้ตรึง
+    const capN = Number(t.planned_cap_min);
+    const cap = (t.planned_cap_min == null || !Number.isFinite(capN) || capN < 0) ? null : capN;
+    const key = `${cat}|${cap}`;
+    if (!dtBy.has(key)) dtBy.set(key, { ids: [], patch: { dt_category: cat, dt_planned_cap_min: cap } });
+    dtBy.get(key).ids.push(d.id);
+  }
+  for (const d of defects) {
+    if (!d?.id) continue;
+    if (d.excl_from_q != null) continue;                                // ตรึงแล้ว — ห้ามทับ
+    const t = d.dr_defect_types;
+    if (t === undefined) continue;                                      // ไม่ได้ขอทะเบียนมา = ตอบไม่ได้
+    /* ไม่มีประเภทผูกไว้ (null) = ตอบได้ว่า "ไม่ใช่งานทดลองจากประเภท" ⇒ ตรึง false ได้
+       (ตรงกับ `trialState`: `dr_defect_types === null` → 'line') */
+    if (t !== null && !('excl_from_q' in t)) continue;
+    const val = t !== null && t.excl_from_q === true;
+    const key = String(val);
+    if (!dftBy.has(key)) dftBy.set(key, { ids: [], patch: { excl_from_q: val } });
+    dftBy.get(key).ids.push(d.id);
+  }
+  return { dt: [...dtBy.values()], dft: [...dftBy.values()] };
+}
+
 /** นาทีของช่วง [sMs, eMs] ที่ทับกับ intervals (ผลลัพธ์จาก breakIntervalsIn — merged แล้ว) */
 export function overlapMinutesWith(sMs, eMs, intervals = []) {
   if (!(eMs > sMs) || !intervals.length) return 0;
@@ -658,7 +748,7 @@ export function sessionDowntimeMin({
     /* เพดานของ "หยุดตามแผน" — เกินเพดานไหลไปเป็น unplanned (§เพดาน · ห้ามแยกเองที่นี่) */
     const sp = dtPlannedSplit(d, eff, w(d));
     planned += sp.planned; unplanned += sp.unplanned; plannedOverMin += sp.overMin;
-    if ((d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned') plannedRaw += raw;
+    if (dtCategoryOf(d) === 'planned') plannedRaw += raw;
     else unplannedRaw += raw;
   }
   return {
@@ -693,9 +783,9 @@ export function dtPlannedSplit(d, effMin, weight = 1) {
   const eff = Math.max(0, Number(effMin) || 0);
   const w = Number(weight);
   const wt = Number.isFinite(w) ? w : 1;
-  const cat = d?.dr_downtime_types?.category ?? d?.dt_category;
+  const cat = dtCategoryOf(d);
   if (cat !== 'planned') return { planned: 0, unplanned: eff * wt, overMin: 0 };
-  const capRaw = d?.dr_downtime_types?.planned_cap_min ?? d?.dt_planned_cap_min;
+  const capRaw = dtPlannedCapOf(d);
   const cap = Number(capRaw);
   // ไม่ได้ตั้งเพดาน / ตั้งค่าอ่านไม่ออก = ไม่มีเพดาน (ห้ามเดา)
   if (capRaw == null || !Number.isFinite(cap) || cap < 0) return { planned: eff * wt, unplanned: 0, overMin: 0 };
@@ -1161,8 +1251,7 @@ export function groupLean({ axis = 'six_big_loss', downtimes = [], defects = [],
    ⚠️ จุดที่ "แสดงรายการ" ของเสีย ห้ามกรองทิ้ง — งานทดลองเป็นของเสียจริง ต้องเห็นในลิสต์/พาเรโต */
 
 /** รายการนี้เป็นงานทดลองมั้ย (ไม่นับเข้า %Q) */
-export const isTrialDefect = (d) =>
-  d?.is_trial === true || d?.dr_defect_types?.excl_from_q === true;
+export const isTrialDefect = (d) => d?.is_trial === true || exclFromQOf(d) === true;
 
 /* ═══ 7.1) 🔴🔴 กฎเหล็กข้าม session — "ของสงสัย" ยังไม่ใช่ของเสีย จนกว่า QA จะตัดสิน (2026-09-30 · คำสั่ง user) ═══
 
@@ -1545,13 +1634,11 @@ export const sumSuspectPending = (rows) =>
 export function trialState(d) {
   if (!d || typeof d !== 'object') return 'unknown';
   if (d.is_trial === true) return 'trial';
-  if (d.excl_from_q !== undefined) return d.excl_from_q === true ? 'trial' : 'line';   // แถว rollup/แบน
-  if ('dr_defect_types' in d) {
-    const t = d.dr_defect_types;
-    if (t == null) return 'line';                                 // ไม่มีประเภทผูกไว้ = ตอบได้ว่าไม่ใช่
-    if ('excl_from_q' in t) return t.excl_from_q === true ? 'trial' : 'line';
-  }
-  return 'unknown';                                               // ไม่ได้ขอทะเบียนประเภทมา = ตอบไม่ได้
+  /* ธงของประเภท: ค่าที่ตรึงตอนปิดกะชนะทะเบียนสด (§snapshot ที่ 4 · `exclFromQOf`)
+     `null` = ตอบไม่ได้ (ไม่ได้ขอทะเบียนมา) ⇒ คงพฤติกรรมเดิม: นับเข้าตัวเศษ แต่จอต้องเขียนว่าไม่ชัวร์ */
+  const x = exclFromQOf(d);
+  if (x === null) return 'unknown';
+  return x ? 'trial' : 'line';
 }
 
 /**

@@ -9,7 +9,7 @@ import { stagger } from '../utils/motion';
 import { buildStatusLine } from '../utils/statusLine';
 import { UserContext } from '../App';
 import { isAlarmingDT, isOpenDT, isPlannedDT, dtElapsedMin, fmtDtElapsed } from '../utils/downtimeAlarm';
-import { sumDefectQty, computeLiveOee, ngByMatFrom, orderProducedQty, orderPlanQty, liveTimeSplit, QBIN_EMBED, halfDayBreakIntervals, halfDayBreakBands, breakBandName, breakBandTitle } from '../utils/oee';
+import { sumDefectQty, computeLiveOee, ngByMatFrom, orderProducedQty, orderPlanQty, liveTimeSplit, QBIN_EMBED, halfDayBreakIntervals, halfDayBreakBands, breakBandName, breakBandTitle, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import ShiftTimeSplit from '../components/ShiftTimeSplit';
 import { markerScale } from '../utils/markerScale';
@@ -400,9 +400,9 @@ export default function Dashboard({ view = 'timeline' }) {
       const ordCols = 'session_id, status, qty, qty_ok, qty_actual, qty_target, is_manual, prod_no, part_name, mat_no, machine_no, opened_at, confirmed_at';
       const [ordRes, { data: dtLogs, error: dtErr }, { data: defectLogs, error: dfErr }] = await Promise.all([
         supabaseDR.from('prod_orders').select(ordCols).in('session_id', sessionIds),
-        supabaseDR.from('downtime_logs').select('id, session_id, machine_no, description, duration_min, started_at, ended_at, created_at, dr_downtime_types(category, planned_cap_min, name_th)').in('session_id', sessionIds),
+        supabaseDR.from('downtime_logs').select('id, session_id, machine_no, description, duration_min, started_at, ended_at, created_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min, name_th)').in('session_id', sessionIds),
         // prod_orders(mat_no) = ไว้ชี้ CT ของ NG ตอนบวกเข้าตัวเศษ %P (ngByMatFrom)
-        supabaseDR.from('defect_logs').select(`session_id, qty_ng, qty_suspect, is_trial, description, prod_orders(mat_no), dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', sessionIds),
+        supabaseDR.from('defect_logs').select(`session_id, qty_ng, qty_suspect, is_trial, description, prod_orders(mat_no), excl_from_q, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', sessionIds),
       ]);
       // machine_no อาจยังไม่ apply migration (20260723) — retry โดยตัดคอลัมน์ออก ไม่ให้บอร์ดพัง
       let orders = ordRes.data, oErr = ordRes.error;
@@ -1741,7 +1741,7 @@ export default function Dashboard({ view = 'timeline' }) {
                       return {
                         s: ds, e: Math.max(de, ds + 60000), name: d.dr_downtime_types?.name_th || 'Downtime',
                         machine: d.machine_no || '', desc: d.description || '',
-                        planned: d.dr_downtime_types?.category === 'planned',
+                        planned: dtCategoryOf(d) === 'planned',
                         min: d.duration_min || Math.round((de - ds) / 60000),
                         line_name: s.line_name,
                       };

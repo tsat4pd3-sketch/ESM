@@ -127,6 +127,10 @@ const ROW = (i) => ({
         = harness มองไม่เห็นบั๊กของกราฟจัดอันดับเลยสักตัว (ทั้งความสูง ทั้งการยุบหางยาว)
      ชื่อยกมาจากประเภทจริงในระบบ เพื่อให้ความยาวข้อความใกล้เคียงของจริงด้วย */
   dr_downtime_types: { name_th: DT_NAMES[i % DT_NAMES.length], category: 'unplanned' },
+  /* 📸 คำตัดสินของทะเบียนที่ตรึงไว้รายแถว (snapshot ที่ 4 · 01/12) — ค่าตรงกับทะเบียนสดข้างบน
+     เพื่อให้พฤติกรรม harness เท่าเดิมเป๊ะ แต่ยังพาโค้ดไปเดินทาง `dtCategoryOf` ที่อ่านค่าที่ตรึง
+     ⚠️ แถว NULLISH ไม่มีคีย์นี้ (= null) = เคส "กะเก่าที่ยังไม่ตรึง" ต้องถอยไปทะเบียนสดได้ */
+  dt_category: 'unplanned', dt_planned_cap_min: null,
   dr_defect_types: { name_th: DEF_NAMES[i % DEF_NAMES.length] },
   /* ⚠️ ต้องมี line_name ในตัว embed ด้วย (2026-09-15) — เดิมไม่มี ⇒ ทุกโค้ดที่ถามว่า
      "พาร์ทใบนี้ผูกกับไลน์ไหน" ผ่าน kanban_standards.dr_products.line_name ได้ undefined
@@ -199,6 +203,7 @@ const NULLISH = (i) => ({
   symptom: null, wi_no: null,
   /* รอบ PM ที่ยังไม่ตั้ง — เคส "แผนไม่มีรอบ" ต้องมีแถวรองรับเสมอ (ห้ามถอด · ดู CYCLE_BASIS_OF) */
   interval_days: null, next_due_date: null, last_done_at: null, max_idle_days: null,
+  dt_category: null, excl_from_q: null,
   found_img: null, repair_img: null, defect_img: null,
 })
 

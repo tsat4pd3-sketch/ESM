@@ -4,7 +4,7 @@ import { supabase, supabaseDR } from '../supabaseClient';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import LineSelect from './LineSelect';
 import { ALL } from '../utils/filterLabels';
-import { wavg, wLoad, buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES } from '../utils/oee';
+import { wavg, wLoad, buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import TimeRangeBar from './TimeRangeBar';
@@ -111,7 +111,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       //    กับที่เจอในตารางสรุป OEE 2026-08-20) — วิเคราะห์สาเหตุที่บอกว่า "ไม่มีปัญหา" อันตรายที่สุด
       const [dtRes, defRes, ordRes, { data: kstd }, { data: prodCt }, { data: breakPols }] = await Promise.all([
         fetchByIds(ids, c => supabaseDR.from('downtime_logs')
-          .select('session_id, machine_no, duration_min, started_at, ended_at, description, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)').in('session_id', c)),
+          .select('session_id, machine_no, duration_min, started_at, ended_at, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('defect_logs')
           .select('session_id, qty_ng, qty_suspect, dr_defect_types(name_th, six_big_loss, waste_type)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('prod_orders')
@@ -179,7 +179,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       sess.forEach(s => {
         const target = Number(s.target_qty) || 0;
         const actual = s.qty_ok ?? s.actual_qty ?? 0;
-        const sDts = (dts || []).filter(d => d.session_id === s.id && d.dr_downtime_types?.category !== 'planned');
+        const sDts = (dts || []).filter(d => d.session_id === s.id && dtCategoryOf(d) !== 'planned');
         const unplMin = sDts.reduce((a, d) => a + (Number(d.duration_min) || 0), 0);
         dtMinUnpl += unplMin;
         if (target > 0 && actual < target) {
@@ -210,7 +210,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       /* ═ 2. Downtime เรื้อรัง (ชนิด×เครื่อง เกิดซ้ำหลายกะ) ═ */
       const chron = new Map();
       (dts || []).forEach(d => {
-        if (d.dr_downtime_types?.category === 'planned') return;
+        if (dtCategoryOf(d) === 'planned') return;
         const key = `${d.dr_downtime_types?.name_th || trI18n('ไม่ระบุ')}::${d.machine_no || '-'}`;
         const c = chron.get(key) || { name: d.dr_downtime_types?.name_th || 'ไม่ระบุ', machine: d.machine_no || '', min: 0, cnt: 0, sids: new Set(), lines: new Set() };
         c.min += Number(d.duration_min) || 0; c.cnt += 1; c.sids.add(d.session_id);
@@ -251,7 +251,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       /* ═ 4. วันไหนของสัปดาห์ Downtime หนักสุด ═ */
       const dowMin = {};
       (dts || []).forEach(d => {
-        if (d.dr_downtime_types?.category === 'planned') return;
+        if (dtCategoryOf(d) === 'planned') return;
         const s = sessById[d.session_id];
         if (!s) return;
         const dow = new Date(`${s.work_date}T00:00:00`).getDay();
