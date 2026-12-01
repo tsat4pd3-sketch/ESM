@@ -346,7 +346,7 @@ export default function ShiftOrganize() {
         failed = true;
         // 42703 = ยังไม่ได้ apply migration 20260811_shift_schedule_department — ต้องบอกให้ชัด ห้ามเงียบ
         toast.error(error.code === '42703'
-          ? 'ยังตั้งกะระดับหน่วยงานไม่ได้ — ยังไม่ได้ apply migration 20260811_shift_schedule_department (แจ้ง admin)'
+          ? tr("ยังตั้งกะระดับหน่วยงานไม่ได้ — ยังไม่ได้ apply migration 20260811_shift_schedule_department (แจ้ง admin)")
           : (tr('บันทึกกะหน่วยงานไม่สำเร็จ') + ': ') + error.message);
       }
     }
@@ -370,12 +370,12 @@ export default function ShiftOrganize() {
 
   const handleDeleteOverride = async (id) => {
     /* ด่านชั้นที่ 2 — "ปุ่มถูกซ่อนอยู่แล้ว" ไม่ใช่ด่าน (กฎเหล็กข้อ 10: สมมติฐานเรื่องสิทธิ์มีอายุ) */
-    if (!canDel) return toast.error('บัญชีนี้ไม่มีสิทธิ์ลบรายการเปลี่ยนกะ');
-    if (!await askConfirm('ยืนยันลบรายการเปลี่ยนกะรายบุคคลนี้?')) return;
+    if (!canDel) return toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ลบรายการเปลี่ยนกะ"));
+    if (!await askConfirm(tr("ยืนยันลบรายการเปลี่ยนกะรายบุคคลนี้?"))) return;
     /* 🔴 เดิมใช้ checkWrite = RLS ปฏิเสธ DELETE แล้วเงียบ (0 แถว ไม่มี error) ⇒ แถวยังอยู่
        แต่ไม่มีใครรู้ · ตัวลบ "เหตุการณ์ยุบกะ" ข้างล่างนับแถวถูกอยู่แล้ว — 2 ตัวในไฟล์เดียวกัน
        ทำไม่เหมือนกัน (QC 06/10) */
-    checkWriteRows(await supabase.from('shift_overrides').delete().eq('id', id).select('id'), 'ลบ override กะ');
+    checkWriteRows(await supabase.from('shift_overrides').delete().eq('id', id).select('id'), tr("ลบ override กะ"));
     fetchOverrides();
   };
 
@@ -413,10 +413,10 @@ export default function ShiftOrganize() {
   };
 
   const handleDeleteMergeEvent = async (id) => {
-    if (!canDel) return toast.error('บัญชีนี้ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ');
-    if (!await askConfirm('ยืนยันลบเหตุการณ์ยุบกะนี้?')) return;
+    if (!canDel) return toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ"));
+    if (!await askConfirm(tr("ยืนยันลบเหตุการณ์ยุบกะนี้?"))) return;
     checkWriteRows(await supabase.from('shift_merge_events').delete().eq('id', id).select('id'),
-      'ลบเหตุการณ์ยุบกะ', { zeroMsg: 'ลบไม่ติด (0 แถว) — ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ หรือถูกลบไปแล้ว' });
+      tr("ลบเหตุการณ์ยุบกะ"), { zeroMsg: tr("ลบไม่ติด (0 แถว) — ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ หรือถูกลบไปแล้ว") });
     fetchMergeEvents();
   };
 

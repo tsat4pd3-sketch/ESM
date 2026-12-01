@@ -14,6 +14,7 @@ import { fetchAllPages, fetchByIds } from '../utils/fetchByIds'
 import { amMonthRange } from './amMonthly'
 import { isAmTeam } from '../utils/pmTeams'
 import { pmMonthlySignText, PM_REVOKE_REASON_MIN, KIND_OF_STEP, scopeKeyOf } from '../utils/pmMonthly'
+import { tr } from '../utils/i18n.js';
 
 export const PM_SIGNOFF_TABLE = 'pm_monthly_signoffs'
 /* 🔴 โครงตาราง = ของ migration 20261113c (สร้างไว้ก่อน · kind/scope_key) — แปลงขั้น↔kind ที่ utils/pmMonthly.js
@@ -73,8 +74,8 @@ export async function loadPmMonthlySignoffs(month) {
 /** ลงนาม ③ หรือ ④ — คืน true เมื่อเขียนติดจริง (นับแถวแล้ว) */
 export async function signPmMonthly({ verdict, teamLabel, month, teamKey, step, section = null, snapshot,
   userId, fullName, position, signatureUrl }) {
-  if (!verdict?.ok) { toast.error(pmMonthlySignText(verdict, { teamLabel, section }) || 'ลงนามไม่ได้'); return false }
-  if (!snapshot || !userId) { toast.error('ลงนามไม่ได้ — ยังไม่มีสรุปของชุดนี้ หรือยังไม่รู้ตัวตนผู้ลงนาม'); return false }
+  if (!verdict?.ok) { toast.error(pmMonthlySignText(verdict, { teamLabel, section }) || tr("ลงนามไม่ได้")); return false }
+  if (!snapshot || !userId) { toast.error(tr("ลงนามไม่ได้ — ยังไม่มีสรุปของชุดนี้ หรือยังไม่รู้ตัวตนผู้ลงนาม")); return false }
   const res = await supabase.from(PM_SIGNOFF_TABLE).insert({
     month, kind: KIND_OF_STEP[step], scope_key: scopeKeyOf(teamKey, step, section),
     snapshot: { ...snapshot, team: teamKey, section: step === 4 ? section : null,
@@ -82,16 +83,16 @@ export async function signPmMonthly({ verdict, teamLabel, month, teamKey, step, 
     signed_by: userId, signed_by_name: fullName || null, position: position || null,
     signature_url: signatureUrl || null,
   }).select('id')
-  if (res.error?.code === '23505') { toast.error('ชุดนี้มีคนลงนามไปแล้ว — รีเฟรชหน้าเพื่อดูผู้ลงนาม'); return false }
-  if (isMissingTable(res.error)) { toast.error('ระบบลงนาม PM รายเดือนยังไม่เปิดใช้ (ยังไม่ได้สร้างตาราง) — แจ้งผู้ดูแลระบบ'); return false }
-  return checkWriteRows(res, 'ลงนาม PM รายเดือน')
+  if (res.error?.code === '23505') { toast.error(tr("ชุดนี้มีคนลงนามไปแล้ว — รีเฟรชหน้าเพื่อดูผู้ลงนาม")); return false }
+  if (isMissingTable(res.error)) { toast.error(tr("ระบบลงนาม PM รายเดือนยังไม่เปิดใช้ (ยังไม่ได้สร้างตาราง) — แจ้งผู้ดูแลระบบ")); return false }
+  return checkWriteRows(res, tr("ลงนาม PM รายเดือน"))
 }
 
 /** เพิกถอน — เหตุผลบังคับ · ห้ามลบแถว */
 export async function revokePmMonthly({ row, reason, fullName }) {
   const why = String(reason || '').trim()
-  if (why.length < PM_REVOKE_REASON_MIN) { toast.error(`ระบุเหตุผลการเพิกถอนอย่างน้อย ${PM_REVOKE_REASON_MIN} ตัวอักษร`); return false }
+  if (why.length < PM_REVOKE_REASON_MIN) { toast.error(`${tr("ระบุเหตุผลการเพิกถอนอย่างน้อย")} ${PM_REVOKE_REASON_MIN} ${tr("ตัวอักษร")}`); return false }
   return checkWriteRows(await supabase.from(PM_SIGNOFF_TABLE)
     .update({ status: 'revoked', revoke_reason: why, revoked_by_name: fullName || null })
-    .eq('id', row.id).eq('status', 'signed').select('id'), 'เพิกถอนลายเซ็น PM รายเดือน')
+    .eq('id', row.id).eq('status', 'signed').select('id'), tr("เพิกถอนลายเซ็น PM รายเดือน"))
 }

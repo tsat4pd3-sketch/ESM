@@ -98,6 +98,7 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
       month, shift, targets: raw.targets, jigs: raw.jigs, amEquipIds: raw.amEquipIds,
       inspections: raw.inspections, runsByKey: raw.runsByKey, lines: raw.lines,
       ordersByKey: raw.ordersByKey, amStations: raw.amStations,   // ⚙️ รายเครื่อง + 🧩 สถานี (23/11)
+      techCpsByJig: raw.techCpsByJig, techDoneByCp: raw.techDoneByCp,   // 🔧 ข้อช่างตรวจ (01/12 · utils/amChecker.js)
       isWorkingDay: cal ? (d => isWorkingDayFrom(cal, d)) : null,
     })
   }, [raw, month, shift, cal])
@@ -183,7 +184,7 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
     const ok = await revokeAmMonthly({ verdict: v, id: revoking.id, reason, userId: uid, fullName })
     setBusy(false)
     if (!ok) return
-    toast.success('เพิกถอนลายเซ็นแล้ว — ลงนามใหม่ได้')
+    toast.success(tr("เพิกถอนลายเซ็นแล้ว — ลงนามใหม่ได้"))
     setRevoking(null); setReason(''); setSignTick(t => t + 1)
   }
 
@@ -293,6 +294,16 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
                 ⚠ {tr('อ่านสถานี AM ไม่สำเร็จ')} ({raw.amStationsError}) — {tr('robot/อุปกรณ์ที่ไม่อยู่บนใบผลิตจะนับเป็นไม่เดิน (NP) แม้เพื่อนร่วมสถานีเดิน')}
               </div>
             )}
+            {raw?.techError && (
+              <div style={{ marginTop: 3, fontSize: 11.5, color: 'var(--amber)', fontWeight: 700 }}>
+                ⚠ {tr('อ่านข้อช่างตรวจไม่สำเร็จ')} ({raw.techError}) — {tr('เครื่องที่มีข้อช่างนับว่ารอช่างทุกช่อง (🔧)')}
+              </div>
+            )}
+            {raw?.techCpsByJig?.size > 0 && (
+              <div style={{ marginTop: 3, fontSize: 11, color: 'var(--muted)' }}>
+                🔧 {tr('= พนักงานตรวจแล้ว แต่ข้อช่างของรอบนั้นยังไม่ได้ตรวจ — นับว่ายังไม่ครบ')} ({raw.techCpsByJig.size} {tr('เครื่องมีข้อช่าง')})
+              </div>
+            )}
             {!cal && <div style={{ marginTop: 3, fontSize: 11, color: 'var(--muted)' }}>{tr('ยังโหลดปฏิทินบริษัทไม่ได้ — ยังไม่ระบายวันหยุด')}</div>}
             {hiddenN > 0 && <div style={{ marginTop: 3, fontSize: 11, color: 'var(--muted)' }}>{tr('ซ่อน')} {hiddenN} {tr('ไลน์ตามตัวกรอง')}</div>}
           </div>
@@ -371,10 +382,11 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
                           const m = CHECK_DAY_META[c.state]
                           const res = c.state === CHECK_DAY.done ? AM_RESULT_META[c.result] : null
                           return (
-                            <td key={c.date} title={`${c.date} · ${res ? res.label : tr(m.label)}`} style={{ ...cell, background: m.tint || undefined }}>
+                            <td key={c.date} title={`${c.date} · ${res ? res.label : tr(m.label)}${c.techWait ? ` · 🔧 ${tr('รอช่าง')}${c.techWait.length ? `: ${c.techWait.join(', ')}` : ''}` : ''}`} style={{ ...cell, background: m.tint || undefined }}>
                               {c.state === CHECK_DAY.done
                                 ? <b style={{ color: res?.color || 'var(--text)' }}>{res?.mark || 'OK'}</b>
                                 : <StateChip state={c.state} />}
+                              {c.techWait && <span style={{ fontSize: 11 }}>🔧</span>}
                             </td>
                           )
                         })}

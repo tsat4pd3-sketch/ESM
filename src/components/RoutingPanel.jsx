@@ -102,9 +102,9 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
   };
 
   const save = async () => {
-    if (!form.step_name.trim()) { toast.error('กรอกชื่อกระบวนการ'); return; }
-    if (!form.is_outsourced && !form.line_name) { toast.error('เลือกไลน์ที่ทำ (หรือติ๊กว่าเป็นงานจ้างนอก)'); return; }
-    if (form.is_outsourced && !form.vendor_name.trim()) { toast.error('งานจ้างนอกต้องระบุผู้รับจ้าง'); return; }
+    if (!form.step_name.trim()) { toast.error(tr("กรอกชื่อกระบวนการ")); return; }
+    if (!form.is_outsourced && !form.line_name) { toast.error(tr("เลือกไลน์ที่ทำ (หรือติ๊กว่าเป็นงานจ้างนอก)")); return; }
+    if (form.is_outsourced && !form.vendor_name.trim()) { toast.error(tr("งานจ้างนอกต้องระบุผู้รับจ้าง")); return; }
     setSaving(true);
     const payload = {
       mat_no: sel.mat_no,
@@ -124,7 +124,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
       : await supabaseDR.from('part_routings').update(payload).eq('id', editing.id);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(editing === 'new' ? 'เพิ่มขั้นแล้ว' : 'บันทึกแล้ว');
+    toast.success(editing === 'new' ? tr("เพิ่มขั้นแล้ว") : tr("บันทึกแล้ว"));
     setEditing(null);
     loadSteps(sel.mat_no); loadAll();
   };
@@ -137,8 +137,8 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
     if (error) { toast.error(error.message); return; }
     /* 🔴 นับแถว (กฎเขียน DB ข้อ 2) — แถว a ถูกพักไว้ที่ seq ติดลบแล้ว
        ถ้า 2 คำสั่งนี้โดน 0 แถวเงียบๆ ลำดับขั้นจะค้างเป็นเลขลบ = เส้นทางผลิตเพี้ยนทั้งพาร์ท */
-    checkWriteRows(await supabaseDR.from('part_routings').update({ seq: a.seq }).eq('id', b.id).select('id'), 'บันทึกเส้นทาง');
-    checkWriteRows(await supabaseDR.from('part_routings').update({ seq: b.seq }).eq('id', a.id).select('id'), 'บันทึกเส้นทาง');
+    checkWriteRows(await supabaseDR.from('part_routings').update({ seq: a.seq }).eq('id', b.id).select('id'), tr("บันทึกเส้นทาง"));
+    checkWriteRows(await supabaseDR.from('part_routings').update({ seq: b.seq }).eq('id', a.id).select('id'), tr("บันทึกเส้นทาง"));
     loadSteps(sel.mat_no);
   };
 
@@ -157,18 +157,18 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
       if (res.error || !(res.data || []).length) reseqFail++;
     }
     if (reseqFail) toast.error(`${tr("ลบแล้ว แต่เรียงลำดับขั้นใหม่ไม่สำเร็จ")} ${reseqFail} ${tr("ขั้น — ลำดับอาจกระโดด/ซ้ำ")}`);
-    else toast.success('ลบแล้ว');
+    else toast.success(tr("ลบแล้ว"));
     loadSteps(sel.mat_no); loadAll();
   };
 
   /** ตั้งต้นจากข้อมูลที่มี — 1 ขั้นจากไลน์ใน Product Master (ไม่ใช่การเดา) */
   const seedFromProduct = async () => {
-    if (!sel?.line_name) { toast.error('สินค้านี้ยังไม่ได้ผูกไลน์ใน Product Master'); return; }
+    if (!sel?.line_name) { toast.error(tr("สินค้านี้ยังไม่ได้ผูกไลน์ใน Product Master")); return; }
     const { error } = await supabaseDR.from('part_routings').insert({
       mat_no: sel.mat_no, seq: 1, step_name: sel.line_name, line_name: sel.line_name,
     });
     if (error) { toast.error(error.message); return; }
-    toast.success('สร้างขั้นตั้งต้นแล้ว — แก้ชื่อ/เพิ่มขั้นต่อได้เลย');
+    toast.success(tr("สร้างขั้นตั้งต้นแล้ว — แก้ชื่อ/เพิ่มขั้นต่อได้เลย"));
     loadSteps(sel.mat_no); loadAll();
   };
 

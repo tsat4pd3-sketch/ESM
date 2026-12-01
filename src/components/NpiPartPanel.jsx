@@ -54,17 +54,17 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   /* ── sync จากแม่แบบ: เติมเฉพาะเฟส/รายการที่ยังไม่มี ── */
   const syncTemplate = async () => {
     if (blocked()) return;
-    if (!template) return toast.error('ไม่พบแม่แบบของโปรเจค');
+    if (!template) return toast.error(tr("ไม่พบแม่แบบของโปรเจค"));
     const { phaseRows, delivRows } = buildPartRows({ partId: part.id, templatePhases: template.phases, templateDelivs: template.delivs,
       existingPhases: phases, existingDelivs: delivs, sopDate: project.sop_date, kickoffDate: project.kickoff_date });
-    if (!phaseRows.length && !delivRows.length) return toast.info('ครบตามแม่แบบแล้ว ไม่มีรายการเพิ่ม');
+    if (!phaseRows.length && !delivRows.length) return toast.info(tr("ครบตามแม่แบบแล้ว ไม่มีรายการเพิ่ม"));
     if (!await askConfirm(`${tr("เติมจากแม่แบบ: เฟส")} ${phaseRows.length} · ${tr("รายการเอกสาร")} ${delivRows.length} (${tr("ของเดิมไม่ถูกแตะ")}) ?`)) return;
     setSaving(true);
     const e1 = phaseRows.length ? (await supabase.from('npi_part_phases').insert(phaseRows)).error : null;
     const e2 = delivRows.length ? (await supabase.from('npi_deliverables').insert(delivRows)).error : null;
     setSaving(false);
     if (e1 || e2) return toast.error(`sync ${tr("ไม่สำเร็จ")}: ${(e1 || e2).message}`);
-    toast.success('เติมจากแม่แบบแล้ว'); onChanged();
+    toast.success(tr("เติมจากแม่แบบแล้ว")); onChanged();
   };
 
   /* ── เฟส ── */
@@ -78,7 +78,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
     }).eq('id', m.id);
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success('บันทึกเฟสแล้ว'); setPhaseModal(null); onChanged();
+    toast.success(tr("บันทึกเฟสแล้ว")); setPhaseModal(null); onChanged();
   };
 
   /* ── เอกสารส่งมอบ ── */
@@ -90,7 +90,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   };
   const setStatus = (d, status) => {
     if (status === 'approved') {
-      if (!canApprove) return toast.error('ต้องมีสิทธิ์ npi:approve จึงอนุมัติได้');
+      if (!canApprove) return toast.error(tr("ต้องมีสิทธิ์ npi:approve จึงอนุมัติได้"));
       return patchDeliv(d, { status, approved_by: fullName || 'ไม่ระบุชื่อ', approved_at: new Date().toISOString(), done_at: d.done_at || today });
     }
     const patch = { status, approved_by: null, approved_at: null };
@@ -100,7 +100,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   const saveDeliv = async () => {
     if (blocked()) return;
     const m = dvModal;
-    if (!m.label?.trim()) return toast.error('กรอกชื่อรายการ');
+    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อรายการ"));
     setSaving(true);
     const row = {
       label: m.label.trim(), phase_code: m.phase_code, doc_kind: m.doc_kind || 'other', required: m.required !== false, ppap_element: !!m.ppap_element,
@@ -112,7 +112,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
     else res = await supabase.from('npi_deliverables').insert({ ...row, part_id: part.id, code: `custom_${Date.now().toString(36)}`, status: row.required ? 'not_started' : 'not_required' });
     setSaving(false);
     if (res.error) return toast.error(res.error.message);
-    toast.success('บันทึกแล้ว'); setDvModal(null); onChanged();
+    toast.success(tr("บันทึกแล้ว")); setDvModal(null); onChanged();
   };
   const delDeliv = async (d) => {
     if (blocked()) return;
@@ -134,7 +134,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   const savePpap = async () => {
     if (blocked()) return;
     const m = ppapModal;
-    if ((m.ppap_status === 'approved' || m.ppap_status === 'interim' || m.ppap_status === 'rejected') && !canApprove) return toast.error('บันทึกผลจากลูกค้าต้องมีสิทธิ์ npi:approve');
+    if ((m.ppap_status === 'approved' || m.ppap_status === 'interim' || m.ppap_status === 'rejected') && !canApprove) return toast.error(tr("บันทึกผลจากลูกค้าต้องมีสิทธิ์ npi:approve"));
     setSaving(true);
     const { error } = await supabase.from('npi_parts').update({
       ppap_status: m.ppap_status, ppap_level: Number(m.ppap_level) || 3, psw_no: m.psw_no?.trim() || null,
@@ -148,7 +148,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
         lines: [`${project.name} (${project.project_code})`, `${tr("พาร์ท")} ${part.part_no} ${part.part_name || ''}`, `${tr("สถานะ")} PPAP → ${PPAP_STATUS[m.ppap_status]?.label}`, m.psw_no ? `PSW ${m.psw_no}` : ''],
         ref_table: 'npi_parts', ref_id: part.id });
     }
-    toast.success('บันทึกสถานะ PPAP แล้ว'); setPpapModal(null); onChanged();
+    toast.success(tr("บันทึกสถานะ PPAP แล้ว")); setPpapModal(null); onChanged();
   };
 
   const refLink = (d) => {
@@ -178,7 +178,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button style={ghost} onClick={() => printPpapChecklist({ project, part, delivs, phases, today }) || toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์')}>PPAP checklist</button>
+          <button style={ghost} onClick={() => printPpapChecklist({ project, part, delivs, phases, today }) || toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์"))}>PPAP checklist</button>
           {mayEdit && <button style={ghost} onClick={() => setPpapModal({ ppap_status: part.ppap_status, ppap_level: part.ppap_level, psw_no: part.psw_no || '', psw_submitted_at: part.psw_submitted_at || '', psw_approved_at: part.psw_approved_at || '', status: part.status })}>{tr('สถานะ PPAP/PSW')}</button>}
           {mayEdit && <button style={ghost} disabled={saving} onClick={syncTemplate} title={tr('เติมเฟส/รายการที่แม่แบบมีแต่พาร์ทนี้ยังไม่มี (ไม่แตะของเดิม)')}>{tr('sync แม่แบบ')}</button>}
           {mayEdit && <button style={btn()} onClick={() => setDvModal({ label: '', phase_code: roll.current?.phase_code || phases[0]?.phase_code || '', doc_kind: 'other', required: true, ppap_element: false, seq: 900 })}>{tr('+ รายการ')}</button>}

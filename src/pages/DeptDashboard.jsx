@@ -370,7 +370,7 @@ function ProductionView({ d, ctx }) {
     <div style={KPI_GRID(isMobile)}>
       <Kpi label={tr('ผลิตวันนี้ / เป้า')} value={fmtNum(act)} color={pctCol(pct)} sub={`${tr("เป้า")} ${fmtNum(tgt)} · ${pct == null ? '—' : pct + '%'}`} />
       {/* 🔍 AM กะนี้ — ไม่มีทะเบียน ≠ ตรวจครบ · โหลดไม่ได้ = — (กฎความซื่อสัตย์ของจอ) */}
-      <Kpi label={`AM ${tr("ตรวจเครื่องแล้ว")} (${d.am?.shift?.label || tr('กะนี้')})`}
+      <Kpi label={`AM ${tr("ตรวจเครื่องแล้ว")} (${tr(d.am?.shift?.label) || tr('กะนี้')})`}
         value={d.amErr ? '—' : amTotal ? `${amChecked}/${amTotal}` : '0'} unit={d.amErr || !amTotal ? '' : tr("เครื่อง")}
         color={d.amErr ? undefined : amNg || amLate ? 'var(--red)' : amWait ? 'var(--amber)' : amTotal && amChecked === amTotal ? 'var(--green)' : undefined}
         sub={d.amErr ? tr("โหลดสถานะ AM ไม่ได้") : !amTotal ? tr("ไลน์ในขอบเขตยังไม่ลงทะเบียนเครื่อง AM") : `${tr("เลยเวลา")} ${amLate} · ${tr("รอตรวจ")} ${amWait} · ${tr("ยังไม่เริ่มผลิต")} ${amNotStarted}${amNg ? ` · ${tr("ผิดปกติ")} ${amNg}` : ''}`} />

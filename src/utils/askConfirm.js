@@ -14,6 +14,7 @@
 let host = null;   // (opts) => Promise<boolean> — ตั้งโดย <ConfirmHost/>
 
 /** ConfirmHost เรียกตอน mount/unmount เท่านั้น */
+import { tr } from './i18n.js';
 export function registerConfirmHost(fn) { host = typeof fn === 'function' ? fn : null; return () => { if (host === fn) host = null; }; }
 
 /** มี host ติดตั้งอยู่ไหม (เทส/ตรวจ) */
@@ -27,11 +28,12 @@ export function normalizeConfirm(arg) {
     const nl = msg.indexOf('\n');
     if (nl > 0 && nl <= 80) { o.title = msg.slice(0, nl).trim(); o.message = msg.slice(nl + 1).replace(/^\n+/, ''); }
     else if (msg.length <= 80) { o.title = msg.trim(); o.message = ''; }
-    else o.title = 'ยืนยัน';
+    else o.title = tr('ยืนยัน');
   }
-  o.okLabel = o.okLabel || 'ตกลง';
-  o.cancelLabel = o.cancelLabel || 'ยกเลิก';
-  o.danger = !!o.danger || /ลบ|ปลดระวาง|ปิดใช้|ยกเลิก|โมฆะ|ออกจากระบบ/.test(o.title + ' ' + o.okLabel);
+  o.okLabel = o.okLabel || tr('ตกลง');
+  o.cancelLabel = o.cancelLabel || tr('ยกเลิก');
+  // คำอันตรายทั้งไทย/อังกฤษ (โหมด EN ข้อความผ่าน tr แล้ว · รอบ 13)
+  o.danger = !!o.danger || /ลบ|ปลดระวาง|ปิดใช้|ยกเลิก|โมฆะ|ออกจากระบบ|\bdelete\b|\bremove\b|\bretire\b|\bdeactivat|\bcancel\b|\bvoid\b|sign out/i.test(o.title + ' ' + o.okLabel);
   return o;
 }
 

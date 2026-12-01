@@ -106,6 +106,7 @@ export default function DailyPM() {
     setOpenSessionLines(res.openSessionLines)
     setRunByLine(res.runByLine)
     setMoFollow(res.moFollow)
+    if (res.techError) toast.error(`${tr('อ่านข้อช่างตรวจไม่สำเร็จ — เครื่องที่มีข้อช่างนับว่ารอช่าง')} (${res.techError})`)
     setLoading(false)
   }, [])
 
@@ -231,7 +232,7 @@ export default function DailyPM() {
     const movedRegPreview = targets.some(t => t.jig_id === jig.id)
     const ok = await askConfirm(
       jig.line_name
-        ? `${tr("ย้าย")} "${jig.name}" ${tr("จากไลน์")} ${jig.line_name} → ${line_name} ?${movedRegPreview ? '\n\nรายการลงทะเบียน Daily PM ของอุปกรณ์นี้จะย้ายตามไปด้วย' : ''}`
+        ? `${tr("ย้าย")} "${jig.name}" ${tr("จากไลน์")} ${jig.line_name} → ${line_name} ?${movedRegPreview ? tr("\n\nรายการลงทะเบียน Daily PM ของอุปกรณ์นี้จะย้ายตามไปด้วย") : ''}`
         : `${tr("กำหนดให้")} "${jig.name}" ${tr("อยู่ไลน์")} ${line_name} ?`)
     if (!ok) { setJigs(prev => [...prev]); return } // re-render → select กลับค่าเดิม
     const { error } = await supabaseDR.from('jigs').update({ line_name }).eq('id', jig.id)
@@ -260,9 +261,9 @@ export default function DailyPM() {
          (08/10 audit AM↔PM) · ยืนยันก่อนเพราะมีผลต่อการเตือนทั้งไลน์ · แผน AM ของจิ๊กไม่ถูกแตะ (คนตัดสินเองที่ PM Setup) */
       const rows = targets.filter(t => t.line_name === line_name && t.jig_id === jig.id)
       if (!rows.length) return
-      if (!await askConfirm(`${tr("เอา")} "${jig.name}" ${tr("ออกจากรายการเช็ค AM รายวันของไลน์")} ${line_name} ?${rows.some(t => t.shift) ? '\n\n(รวมแถวที่ตั้งไว้เฉพาะกะด้วย)' : ''}`)) return
+      if (!await askConfirm(`${tr("เอา")} "${jig.name}" ${tr("ออกจากรายการเช็ค AM รายวันของไลน์")} ${line_name} ?${rows.some(t => t.shift) ? tr("\n\n(รวมแถวที่ตั้งไว้เฉพาะกะด้วย)") : ''}`)) return
       const ok = checkWriteRows(await supabaseDR.from('pm_daily_line_targets').update({ is_active: false })
-        .in('id', rows.map(t => t.id)).select('id'), 'เอาออกจากทะเบียน AM')
+        .in('id', rows.map(t => t.id)).select('id'), tr("เอาออกจากทะเบียน AM"))
       if (!ok) return
       invalidateTable('pm_daily_line_targets')
       setTargets(prev => prev.filter(t => !rows.some(r => r.id === t.id)))
@@ -427,7 +428,11 @@ export default function DailyPM() {
                                 🧩 {x.station.name} — {tr('ขาด')} {x.missing.map(jigNameOf).join(', ')}
                               </span>
                             ))}
-                            {row.missing.filter(m => !inSt.has(m.jig_id)).map(m => <span key={m.jig_id} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', color: 'var(--muted)' }}>{m.machine_no ? `${m.machine_no} · ` : ''}{m.name}</span>)}
+                            {row.missing.filter(m => !inSt.has(m.jig_id)).map(m => {
+                              // 🔧 พนักงานตรวจแล้ว แต่ข้อช่างยังค้าง (01/12 · utils/amChecker.js) — บอกว่าค้างที่ช่าง ไม่ใช่พนักงานลืมตรวจ
+                              const tw = resultByJig[m.jig_id]?.techWait
+                              return <span key={m.jig_id} title={tw?.length ? `${tr('รอช่างตรวจ')}: ${tw.join(', ')}` : undefined} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', color: 'var(--muted)' }}>{m.machine_no ? `${m.machine_no} · ` : ''}{m.name}{tw && <b style={{ color: 'var(--amber)' }}> · 🔧 {tr('รอช่าง')}{tw.length ? ` ${tw.length} ${tr('ข้อ')}` : ''}</b>}</span>
+                            })}
                           </>)
                         })()}
                       </div>

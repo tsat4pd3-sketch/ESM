@@ -197,7 +197,7 @@ export default function QrLabels() {
 
   const handlePrint = async () => {
     const picked = visible.filter(r => sel.has(labelRowKey(r)));
-    if (!picked.length) return toast.error('ยังไม่ได้เลือกรายการ');
+    if (!picked.length) return toast.error(tr("ยังไม่ได้เลือกรายการ"));
     const sz = SIZES[size];
     const QR = (await import('qrcode')).default;
     const df = docFormSync('qr_label', { form_code: null, title: 'ป้าย QR อุปกรณ์' });
@@ -249,7 +249,7 @@ export default function QrLabels() {
 </body></html>`;
 
     const w = window.open('', '_blank');
-    if (!w) return toast.error('เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่');
+    if (!w) return toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่"));
     w.document.write(withDocFoot(html, 'qr_label'));
     w.document.close();
   };

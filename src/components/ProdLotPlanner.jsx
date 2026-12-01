@@ -93,7 +93,7 @@ function DieMatLinkNote({ lot, dies, role, mayWrite, onDone }) {
 
   async function link() {
     if (!await askConfirm(`${tr("ผูก")} MAT ${lot.mat_no} ${tr("เข้ากับชุดแม่พิมพ์")} ${set.set_code}?\n\n`
-      + 'ทะเบียนแม่พิมพ์จะจำว่าชุดนี้ทำพาร์ทนี้ ⇒ ล็อตถัดไปของพาร์ทนี้ระบบเลือกชุดให้เอง\n'
+      + tr("ทะเบียนแม่พิมพ์จะจำว่าชุดนี้ทำพาร์ทนี้ ⇒ ล็อตถัดไปของพาร์ทนี้ระบบเลือกชุดให้เอง\n")
       + (tr('แก้ได้ภายหลังที่') + ' /equipment?tab=die'))) return;
     setBusy(true);
     try {
@@ -397,14 +397,14 @@ export default function ProdLotPlanner({
     const olds = rows.filter(r => r.id);
     let ok = true;
     const insertedNew = news.length
-      ? checkWrite(await supabaseDR.from('production_plan_lots').insert(news).select('id'), 'บันทึกล็อตใหม่')
+      ? checkWrite(await supabaseDR.from('production_plan_lots').insert(news).select('id'), tr("บันทึกล็อตใหม่"))
       : false;
     if (news.length && !insertedNew) ok = false;
     let zeroRows = 0;   // UPDATE ที่ไม่เจอแถว (ถูกลบ/สิทธิ์) = "สำเร็จ 0 แถว ไม่มี error" — ต้องนับ (กฎเขียน DB ข้อ 2)
     for (const r of olds) {
       const { id, ...upd } = r;
       const res = await supabaseDR.from('production_plan_lots').update(upd).eq('id', id).select('id');
-      if (!checkWrite(res, 'อัพเดทล็อต')) ok = false;
+      if (!checkWrite(res, tr("อัพเดทล็อต"))) ok = false;
       else if (!res.data?.length) { zeroRows++; ok = false; }
     }
     if (zeroRows) toast.error(`${tr("อัพเดทไม่ติด")} ${zeroRows} ${tr("ล็อต (ไม่พบแถวในฐาน — ถูกลบ/ไม่มีสิทธิ์) — โหลดแผนล่าสุดแล้วตรวจอีกครั้ง")}`);
@@ -417,7 +417,7 @@ export default function ProdLotPlanner({
       /* 🔴 QC 05/10 — ล็อตใหม่ลงฐานแล้ว แต่ในจอยังเป็น `_new` ไม่มี id ⇒ กดบันทึกซ้ำ = insert ล็อตซ้ำ
          ⇒ หลังขั้น insert สำเร็จ **ต้องโหลดจากฐานใหม่เสมอ** (ล็อตใหม่ได้ id) แม้ขั้นอัพเดทจะล้ม
          ราคาที่จ่าย: ค่าที่แก้แต่อัพเดทไม่ติดกลับเป็นค่าในฐาน — บอกตรงๆ ให้แก้ซ้ำ (ดีกว่าล็อตซ้ำเงียบ) */
-      toast.error('บันทึกได้บางส่วน — โหลดแผนล่าสุดจากฐานแล้ว ล็อตที่อัพเดทไม่ติดกลับเป็นค่าเดิม แก้แล้วบันทึกอีกครั้ง');
+      toast.error(tr("บันทึกได้บางส่วน — โหลดแผนล่าสุดจากฐานแล้ว ล็อตที่อัพเดทไม่ติดกลับเป็นค่าเดิม แก้แล้วบันทึกอีกครั้ง"));
       await load();
     }
   };

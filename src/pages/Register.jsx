@@ -104,12 +104,12 @@ export default function Register({ embedded = false, onSaved }) {
   const handleRegister = async (e) => {
     e.preventDefault();
     // ด่านชั้นสอง — ปุ่ม disabled อย่างเดียวไม่พอ (ฟอร์มอาจค้างอยู่ตอนสิทธิ์เปลี่ยน · Enter ในช่องกรอกก็ submit ได้)
-    if (!canRegister) return toast.error('บัญชีของคุณไม่มีสิทธิ์ลงทะเบียนพนักงาน');
+    if (!canRegister) return toast.error(tr("บัญชีของคุณไม่มีสิทธิ์ลงทะเบียนพนักงาน"));
     setIsUploading(true);
     try {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData?.user?.id;
-      if (!userId) { toast.error('กรุณา Login ก่อนเพิ่มพนักงาน'); setIsUploading(false); return; }
+      if (!userId) { toast.error(tr("กรุณา Login ก่อนเพิ่มพนักงาน")); setIsUploading(false); return; }
 
       /* 🔁 รหัสซ้ำต้องตอบเป็น "ใคร อยู่ไหน สถานะอะไร แก้ที่ไหน" ก่อนอัปโหลดรูป/ก่อน insert
          (09/11: PD2 เพิ่ม 3 คนที่มีอยู่แล้วแต่ตัวเองมองไม่เห็น ⇒ เจอแต่ชื่อ constraint · employeeIdentity.js) */
@@ -140,12 +140,12 @@ export default function Register({ embedded = false, onSaved }) {
         setIsUploading(false);
         return;
       }
-      if (!checkWrite(ins, 'เพิ่มพนักงานใหม่')) {
+      if (!checkWrite(ins, tr("เพิ่มพนักงานใหม่"))) {
         setIsUploading(false);
         return;
       }
 
-      toast.success('เพิ่มพนักงานสำเร็จ!');
+      toast.success(tr("เพิ่มพนักงานสำเร็จ!"));
       setEmpCode(''); setName(''); setPosition(''); setDepartment('');
       setSection(lockedSection || '');
       setGroupName(''); setLineId(null); setBusRouteId('');

@@ -130,7 +130,7 @@ export default function DocFormsRegistry() {
       })(),
     });
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน'); return; }
+    if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน")); return; }
     w.document.write(html); w.document.close();
   };
 
@@ -144,9 +144,9 @@ export default function DocFormsRegistry() {
     footer_note: sc?.footer_note || '', legend: sc?.legend || '', issued_by: sc?.issued_by || '',
   });
   const saveScope = async () => {
-    if (!scopeEdit.section) { toast.error('เลือกส่วนงานก่อน'); return; }
+    if (!scopeEdit.section) { toast.error(tr("เลือกส่วนงานก่อน")); return; }
     const w = canWriteUnit(docCtx, scopeEdit.section);
-    if (!w.ok) { toast.info(writeBlockText(w, { what: 'ชุดเอกสารของส่วนงานนี้', unit: scopeEdit.section })); return; }
+    if (!w.ok) { toast.info(writeBlockText(w, { what: tr("ชุดเอกสารของส่วนงานนี้"), unit: scopeEdit.section })); return; }
     const payload = {
       doc_key: scopeEdit.doc_key, section: scopeEdit.section,
       // ป้ายที่ไม่ได้แก้จากฐาน = ไม่ต้องเก็บ (ฐานเปลี่ยนแล้วตามเอง)
@@ -163,22 +163,22 @@ export default function DocFormsRegistry() {
     const { error } = await q;
     if (error) {
       toast.error(error.code === '42P01'
-        ? 'ยังไม่ได้ apply migration doc_form_scopes — ใบพิมพ์ยังใช้ชุดกลางได้ปกติ'
+        ? tr("ยังไม่ได้ apply migration doc_form_scopes — ใบพิมพ์ยังใช้ชุดกลางได้ปกติ")
         : (tr('บันทึกไม่สำเร็จ') + ': ') + error.message);
       return;
     }
-    toast.success('บันทึกชุดของส่วนงานแล้ว');
+    toast.success(tr("บันทึกชุดของส่วนงานแล้ว"));
     setScopeEdit(null); loadScopes(scopeEdit.doc_key); loadDocForms(true);
   };
   const removeScope = async (sc) => {
     const w = canWriteUnit(docCtx, sc?.section);
-    if (!w.ok) { toast.info(writeBlockText(w, { what: 'ชุดเอกสารของส่วนงานนี้', unit: sc?.section })); return; }
+    if (!w.ok) { toast.info(writeBlockText(w, { what: tr("ชุดเอกสารของส่วนงานนี้"), unit: sc?.section })); return; }
     if (!await askConfirm(`${tr("ลบชุดของส่วนงาน")} "${sc.section}"? (${tr("กลับไปใช้ชุดกลาง")})`)) return;
-    checkWriteRows(await supabase.from('doc_form_scopes').delete().eq('id', sc.id).select('id'), 'ลบขอบเขต');
+    checkWriteRows(await supabase.from('doc_form_scopes').delete().eq('id', sc.id).select('id'), tr("ลบขอบเขต"));
     loadScopes(sc.doc_key); loadDocForms(true);
   };
   const addRevision = async () => {
-    if (!newRev.rev.trim()) { toast.error('กรุณาระบุ Rev'); return; }
+    if (!newRev.rev.trim()) { toast.error(tr("กรุณาระบุ Rev")); return; }
     const { error } = await supabase.from('doc_form_revisions').insert([{
       doc_key: editing.doc_key, seq: Math.max(0, ...revisions.map(r => r.seq || 0)) + 1,
       record_date: newRev.record_date || null, rev: newRev.rev.trim(), issued_date: newRev.issued_date || null,
@@ -191,7 +191,7 @@ export default function DocFormsRegistry() {
   };
   const removeRevision = async (r) => {
     if (!await askConfirm(`${tr("ลบ")} Rev "${r.rev}"?`)) return;
-    checkWriteRows(await supabase.from('doc_form_revisions').delete().eq('id', r.id).select('id'), 'ลบ revision');
+    checkWriteRows(await supabase.from('doc_form_revisions').delete().eq('id', r.id).select('id'), tr("ลบ revision"));
     loadRevisions(editing.doc_key);
   };
 
@@ -221,7 +221,7 @@ export default function DocFormsRegistry() {
         updated_at: new Date().toISOString(),
       }).eq('id', editing.id);
       if (error) throw error;
-      toast.success('บันทึกทะเบียนเอกสารแล้ว — ใบพิมพ์รอบถัดไปใช้ค่าใหม่ทันที');
+      toast.success(tr("บันทึกทะเบียนเอกสารแล้ว — ใบพิมพ์รอบถัดไปใช้ค่าใหม่ทันที"));
       setEditing(null);
       await loadDocForms(true); // refresh cache ให้ฟังก์ชันพิมพ์ในแท็บนี้เห็นค่าใหม่
       load();

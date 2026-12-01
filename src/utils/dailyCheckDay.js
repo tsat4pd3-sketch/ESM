@@ -22,6 +22,8 @@
       เพราะถูกจองไปแล้วที่ระดับข้อคำถาม                                                        */
 
 /** สถานะของ "1 ช่อง = 1 วัน (หรือ 1 กะ)" ในตารางตรวจรายวัน */
+import { tr, unitDays } from './i18n.js';
+
 export const CHECK_DAY = {
   done:        'done',         // ✅ ตรวจแล้ว มีผล
   missed:      'missed',       // 🔴 ต้องตรวจวันนั้น (มีการผลิต + อยู่ในแผน) แต่ไม่มีผลตรวจ
@@ -90,10 +92,10 @@ export function summarizeCheckDays(states) {
 export function checkDaysNote(sum) {
   if (!sum) return '';
   const parts = [];
-  if (sum.due) parts.push(`ต้องตรวจ ${sum.due} ครั้ง · ตรวจแล้ว ${sum.done}${sum.missed ? ` · ขาด ${sum.missed}` : ''}`);
-  else parts.push('ยังไม่มีวันที่ต้องตรวจในช่วงนี้');
-  if (sum.no_run)  parts.push(`ไม่ได้ผลิต ${sum.no_run} วัน`);
-  if (sum.unknown) parts.push(`❔ ไม่รู้ว่าผลิตหรือไม่ ${sum.unknown} วัน (อ่านข้อมูลการผลิตไม่สำเร็จ — ตัวเลขขาดตรวจอาจต่ำกว่าจริง)`);
+  if (sum.due) parts.push(`${tr('ต้องตรวจ')} ${sum.due} ${tr('ครั้ง')} · ${tr('ตรวจแล้ว')} ${sum.done}${sum.missed ? ` · ${tr('ขาด')} ${sum.missed}` : ''}`);
+  else parts.push(tr('ยังไม่มีวันที่ต้องตรวจในช่วงนี้'));
+  if (sum.no_run)  parts.push(`${tr('ไม่ได้ผลิต')} ${sum.no_run} ${unitDays(sum.no_run)}`);
+  if (sum.unknown) parts.push(`❔ ${tr('ไม่รู้ว่าผลิตหรือไม่')} ${sum.unknown} ${unitDays(sum.unknown)} (${tr('อ่านข้อมูลการผลิตไม่สำเร็จ — ตัวเลขขาดตรวจอาจต่ำกว่าจริง')})`);
   return parts.join(' · ');
 }
 

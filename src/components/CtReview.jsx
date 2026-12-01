@@ -146,7 +146,7 @@ export default function CtReview({ lines = [] }) {
       p75: r.p75 == null ? null : Math.round(r.p75 * 10) / 10,
       sample_from: span?.from || null, sample_to: span?.to || null,
       flags: r.flags, created_by_name: fullName || null,
-    }), 'เสนอปรับ CT');
+    }), tr("เสนอปรับ CT"));
     setBusy('');
     if (ok) { toast.success(`${tr("เสนอปรับ CT ของ")} ${r.matNo} ${tr("เข้าคิวแล้ว — รอวิศวกรอนุมัติ")}`); loadQueue(); }
   };
@@ -156,17 +156,17 @@ export default function CtReview({ lines = [] }) {
     if (!await askConfirm(
       `${tr("อนุมัติปรับ CT ของ")} ${q.mat_no}\n\n`
       + `${q.ct_standard ?? '—'} → ${q.ct_observed} ${tr("วินาที/ชิ้น")}\n\n`
-      + 'CT มาตรฐานจะถูกเปลี่ยนทันที และ %P ของกะถัดไปจะคิดจากค่าใหม่\n'
+      + tr("CT มาตรฐานจะถูกเปลี่ยนทันที และ %P ของกะถัดไปจะคิดจากค่าใหม่\n")
       + ('(' + tr('กะที่ปิดไปแล้วไม่กระทบ — ค่าที่ stamp ไว้ไม่ถูกคำนวณใหม่') + ')'))) return;
     setBusy(q.id);
     // 🔴 RLS ปฏิเสธ UPDATE = 0 แถวเงียบ (กฎเหล็ก 2) ⇒ นับแถวผ่าน checkWriteRows
     const ok1 = checkWriteRows(await supabaseDR.from('dr_products')
       .update({ cycle_time_sec: q.ct_observed }).eq('mat_no', q.mat_no).select('mat_no'),
-      'เขียน CT มาตรฐาน', { zeroMsg: `${tr("ไม่พบสินค้า")} ${q.mat_no} ${tr("ใน Product Master — CT ไม่ถูกเปลี่ยน")}` });
+      tr("เขียน CT มาตรฐาน"), { zeroMsg: `${tr("ไม่พบสินค้า")} ${q.mat_no} ${tr("ใน Product Master — CT ไม่ถูกเปลี่ยน")}` });
     if (!ok1) { setBusy(''); return; }
     const ok = checkWriteRows(await supabaseDR.from('ct_proposals').update({
       status: 'accepted', decided_by: fullName || null, decided_at: new Date().toISOString(),
-    }).eq('id', q.id).select('id'), 'ปิดใบข้อเสนอ');
+    }).eq('id', q.id).select('id'), tr("ปิดใบข้อเสนอ"));
     setBusy('');
     if (ok) {
       toast.success(`${tr("อนุมัติแล้ว — CT ของ")} ${q.mat_no} ${tr("เป็น")} ${q.ct_observed} ${tr("วินาที/ชิ้น (ดูประวัติได้ที่")} v_ct_history)`);
@@ -177,14 +177,14 @@ export default function CtReview({ lines = [] }) {
   const reject = async (q) => {
     const reason = window.prompt(`${tr("ปฏิเสธข้อเสนอของ")} ${q.mat_no} — ${tr("เหตุผล (บังคับ")})`);
     if (reason == null) return;
-    if (!reason.trim()) { toast.error('ต้องระบุเหตุผล'); return; }
+    if (!reason.trim()) { toast.error(tr("ต้องระบุเหตุผล")); return; }
     setBusy(q.id);
     const ok = checkWriteRows(await supabaseDR.from('ct_proposals').update({
       status: 'rejected', reject_reason: reason.trim(),
       decided_by: fullName || null, decided_at: new Date().toISOString(),
-    }).eq('id', q.id).select('id'), 'ปฏิเสธข้อเสนอ');
+    }).eq('id', q.id).select('id'), tr("ปฏิเสธข้อเสนอ"));
     setBusy('');
-    if (ok) { toast.info('ปฏิเสธแล้ว'); loadQueue(); }
+    if (ok) { toast.info(tr("ปฏิเสธแล้ว")); loadQueue(); }
   };
 
   const gapColor = g => g == null ? 'var(--muted)'

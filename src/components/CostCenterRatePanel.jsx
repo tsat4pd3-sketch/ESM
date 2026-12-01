@@ -83,10 +83,10 @@ export default function CostCenterRatePanel({ nodes, lines }) {
   const shownList = showAllLevels ? ccList : groupList;
 
   const handleSave = async () => {
-    if (!canEdit) { toast.error('ไม่มีสิทธิ์แก้ Activity Rate'); return; }
+    if (!canEdit) { toast.error(tr("ไม่มีสิทธิ์แก้ Activity Rate")); return; }
     const cc = form.cost_center.trim();
-    if (!cc) { toast.error('กรอกรหัส cost center ก่อน'); return; }
-    if (!form.effective_from) { toast.error('เลือกวันเริ่มใช้ rate (effective) ก่อน'); return; }
+    if (!cc) { toast.error(tr("กรอกรหัส cost center ก่อน")); return; }
+    if (!form.effective_from) { toast.error(tr("เลือกวันเริ่มใช้ rate (effective) ก่อน")); return; }
     setSaving(true);
     const payload = {
       cost_center: cc, effective_from: form.effective_from,
@@ -103,22 +103,22 @@ export default function CostCenterRatePanel({ nodes, lines }) {
     setSaving(false);
     if (error) {
       toast.error(error.code === '23505' ? `${tr("มี rate ของ")} ${cc} ${tr("วันที่")} ${form.effective_from} ${tr("อยู่แล้ว — แก้แถวเดิมแทน")}`
-        : error.code === '42501' ? 'ไม่มีสิทธิ์แก้ Activity Rate (ต้องมีคีย์ cost_rate:manage)' : error.message);
+        : error.code === '42501' ? tr("ไม่มีสิทธิ์แก้ Activity Rate (ต้องมีคีย์ cost_rate:manage)") : error.message);
       return;
     }
-    if (!wrote?.length) { toast.error('บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้ Activity Rate หรือแถวถูกลบไปแล้ว'); return; }
-    toast.success('บันทึก rate แล้ว');
+    if (!wrote?.length) { toast.error(tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้ Activity Rate หรือแถวถูกลบไปแล้ว")); return; }
+    toast.success(tr("บันทึก rate แล้ว"));
     setForm(null);
     load();
   };
 
   const handleDelete = async (r) => {
-    if (!canEdit) { toast.error('ไม่มีสิทธิ์ลบ Activity Rate'); return; }
+    if (!canEdit) { toast.error(tr("ไม่มีสิทธิ์ลบ Activity Rate")); return; }
     if (!await askConfirm(`${tr("ลบ")} rate ${r.cost_center} (effective ${r.effective_from})?`)) return;
     // นับแถวที่ลบจริงเช่นกัน — RLS ปฏิเสธ DELETE ก็เงียบแบบเดียวกับ UPDATE
     const { data: gone, error } = await supabase.from('cost_center_rates').delete().eq('id', r.id).select('id');
-    if (error) { toast.error(error.code === '42501' ? 'ไม่มีสิทธิ์ลบ Activity Rate' : error.message); return; }
-    if (!gone?.length) { toast.error('ลบไม่สำเร็จ — ไม่มีสิทธิ์ หรือแถวถูกลบไปแล้ว'); return; }
+    if (error) { toast.error(error.code === '42501' ? tr("ไม่มีสิทธิ์ลบ Activity Rate") : error.message); return; }
+    if (!gone?.length) { toast.error(tr("ลบไม่สำเร็จ — ไม่มีสิทธิ์ หรือแถวถูกลบไปแล้ว")); return; }
     load();
   };
 
@@ -127,9 +127,9 @@ export default function CostCenterRatePanel({ nodes, lines }) {
   const dateLocked = !!form?.id && !form._unlockDate;
   const unlockDate = async () => {
     if (!await askConfirm(
-      'ปลดล็อกวัน Effective?\n\n'
-      + 'วันนี้บอกว่า rate แถวนี้เริ่มมีผลเมื่อไหร่ — เปลี่ยนแล้ว cost saving ของโปรเจคปรับปรุงที่คิดด้วย rate ช่วงนี้จะขยับตาม\n\n'
-      + 'ถ้าเป็นการ "ปรับ rate รอบใหม่" ให้กดยกเลิก แล้วใช้ปุ่ม ＋ rate ในตารางแทน (rate เดิมเก็บไว้เป็นประวัติ)'
+      tr("ปลดล็อกวัน Effective?\n\n")
+      + tr("วันนี้บอกว่า rate แถวนี้เริ่มมีผลเมื่อไหร่ — เปลี่ยนแล้ว cost saving ของโปรเจคปรับปรุงที่คิดด้วย rate ช่วงนี้จะขยับตาม\n\n")
+      + tr("ถ้าเป็นการ \"ปรับ rate รอบใหม่\" ให้กดยกเลิก แล้วใช้ปุ่ม ＋ rate ในตารางแทน (rate เดิมเก็บไว้เป็นประวัติ)")
     )) return;
     setForm(f => ({ ...f, _unlockDate: true }));
   };

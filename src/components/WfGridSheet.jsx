@@ -9,24 +9,25 @@
    · อ่านไม่ได้ = เขียนบนจอ ห้ามโชว์ตารางว่างเหมือน "ยังไม่กรอก"
    ═══════════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '../supabaseClient';
+import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { usePerms } from '../utils/usePerms';
 import { toast } from './Toast';
 import NoticeBar from './NoticeBar';
 import PageHeader from './PageHeader';
 import WfRoundPanel from './WfRoundPanel';
-import { fetchAllPages } from '../utils/fetchByIds';
+import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import { getLineFamilyIds, getLineFamilyNames } from '../utils/lineHierarchy';
 import { canWriteLine, writeBlockText } from '../utils/writeScope';
 import { loadRunDays, ranOn } from '../utils/runDays';
 import { loadCompanyCalendar } from '../utils/companyCalendar';
 import { checkDayState, CHECK_DAY } from '../utils/dailyCheckDay';
-import { getWorkDate } from '../utils/workDate';
+import { getWorkDate, workDateOfTime, addDaysStr } from '../utils/workDate';
+import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import useIsMobile from '../utils/useIsMobile';
 import { askConfirm } from '../utils/askConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
-import { gridOf, markOf, cellGlyph, colorOf, daysOfMonth, ppeToGridCell, autofillOf, gridTally, isItemGrid, itemRows, canWriteGroup, groupOfRowKey, groupNoteKey } from '../utils/checkGrid';
+import { gridOf, markOf, cellGlyph, colorOf, daysOfMonth, ppeToGridCell, autofillOf, gridTally, isItemGrid, itemRows, canWriteGroup, groupOfRowKey, groupNoteKey, itemAutoCells, itemAutoOf, itemPassMark } from '../utils/checkGrid';
 import { loadRoundSignoff } from '../lib/wfSignoff';
 import { printGridSheet } from '../lib/gridPrint';
 import { tr } from '../utils/i18n';
@@ -216,6 +217,84 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
   };
 
   /* ── เติมอัตโนมัติ (ตัวเติมที่ลงทะเบียน · ไม่ทับของที่กรอกเอง · ไม่มีข้อมูล = ไม่เติม · ไม่เติมวันอนาคต) ── */
+  /* 🤖 01/12 ตัวเติมรายหัวข้อ (แถวหัวข้อหน้าที่) — หลักฐาน "ระบบมีบันทึกของงานนั้นในวันนั้น" ของทั้งครอบครัวไลน์
+     🔴 มีหลักฐาน = เติม "ทำแล้ว" · ไม่มี = เว้นว่าง (ห้ามเติม ×) · ไม่ทับที่กรอกเอง · ไม่เติมวันอนาคต · อ่านแหล่งไหนไม่ได้ = ข้ามหัวข้อนั้น + บอก */
+  const itemAutoKeys = useMemo(() => [...new Set((cfg?.groups || []).flatMap(g => (g.rows || []).map(r => r.auto)).filter(k => itemAutoOf(k)))], [cfg]);
+  const itemAutoFill = async () => {
+    if (!lineObj || !itemAutoKeys.length) return;
+    if (!itemPassMark(cfg)) { toast.error(tr('ฟอร์มนี้ไม่มีสัญลักษณ์ "ทำแล้ว" (ok) ให้ระบบเติม — ตั้งที่หน้าออกแบบใบงาน')); return; }
+    setBusy(true);
+    try {
+      const sh = await ensureSheet();
+      if (!sh) return;
+      const fam = getLineFamilyNames(lines, lineObj.name);
+      const last = today < to ? today : to;
+      const ev = {}; const failed = [];
+      const put = (k, ds) => { if (!ev[k]) ev[k] = new Set(); if (ds && ds >= from && ds <= last) ev[k].add(Number(ds.slice(8, 10))); };
+      const want = new Set(itemAutoKeys);
+      if (want.has('session_close')) {
+        const r = await fetchAllPages(() => supabaseDR.from('production_sessions').select('id, work_date')
+          .in('line_name', fam).gte('work_date', from).lte('work_date', last).eq('status', 'closed').not('closed_by_uid', 'is', null), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('session_close').label); else { ev.session_close = new Set(); r.rows.forEach(x => put('session_close', x.work_date)); }
+      }
+      if (want.has('four_m')) {
+        /* 01/12 user: "มีใบ 4M บันทึกในวันนั้น" — นับตามวันที่ของใบ (work_date) ทุกสถานะ */
+        const r = await fetchAllPages(() => supabase.from('four_m_logs').select('id, work_date').in('line_name', fam)
+          .gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('four_m').label); else { ev.four_m = new Set(); r.rows.forEach(x => put('four_m', x.work_date)); }
+      }
+      if (want.has('pokayoke')) {
+        const r = await fetchAllPages(() => supabase.from('pokayoke_checks').select('id, check_date, pokayoke_devices!inner(line_name)')
+          .in('pokayoke_devices.line_name', fam).gte('check_date', from).lte('check_date', last), { orderBy: ['check_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('pokayoke').label); else { ev.pokayoke = new Set(); r.rows.forEach(x => put('pokayoke', x.check_date)); }
+      }
+      if (want.has('qa_sheet')) {
+        const r = await fetchAllPages(() => supabase.from('qa_inspection_sheets').select('id, work_date')
+          .in('line_name', fam).gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('qa_sheet').label); else { ev.qa_sheet = new Set(); r.rows.forEach(x => put('qa_sheet', x.work_date)); }
+      }
+      if (want.has('session_open')) {
+        const r = await fetchAllPages(() => supabaseDR.from('production_sessions').select('id, work_date')
+          .in('line_name', fam).gte('work_date', from).lte('work_date', last).in('status', SESSION_STATUSES_REAL), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('session_open').label); else { ev.session_open = new Set(); r.rows.forEach(x => put('session_open', x.work_date)); }
+      }
+      if (want.has('quality_problem')) {
+        const a = await fetchAllPages(() => supabaseDR.from('prod_problem_reports').select('id, work_date')
+          .in('line_name', fam).eq('is_active', true).gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        const b = await fetchAllPages(() => supabaseDR.from('quality_bin_records').select('id, work_date')
+          .in('line_name', fam).eq('is_active', true).gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        if (a.error || a.truncated || b.error || b.truncated) failed.push(itemAutoOf('quality_problem').label);
+        else { ev.quality_problem = new Set(); [...a.rows, ...b.rows].forEach(x => put('quality_problem', x.work_date)); }
+      }
+      if (want.has('am')) {
+        const lo = `${from}T08:00:00+07:00`; const hi = `${addDaysStr(last, 1)}T08:00:00+07:00`;
+        const r = await fetchAllPages(() => supabaseDR.from('inspections').select('id, inspected_at, jigs!inner(line_name)')
+          .in('jigs.line_name', fam).gte('inspected_at', lo).lt('inspected_at', hi), { orderBy: ['inspected_at', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('am').label); else { ev.am = new Set(); r.rows.forEach(x => put('am', workDateOfTime(x.inspected_at))); }
+      }
+      if (want.has('ppe')) {
+        const famIds = [...getLineFamilyIds(lines, lineObj.id)];
+        const { data: es, error: eErr } = await supabase.from('employees').select('id').eq('is_active', true).in('line_id', famIds.length ? famIds : [lineObj.id]);
+        const r = eErr ? { error: eErr.message } : await fetchByIds((es || []).map(e => e.id), (part) => supabase.from('daily_production_logs')
+          .select('id, work_date').in('employee_id', part).eq('is_present', true).gte('work_date', from).lte('work_date', last));
+        if (r.error || r.truncated) failed.push(itemAutoOf('ppe').label); else { ev.ppe = new Set(); (r.rows || []).forEach(x => put('ppe', x.work_date)); }
+      }
+      if (failed.length) toast.error(`${tr('อ่านข้อมูลต้นทางไม่ได้ — ข้ามหัวข้อ')}: ${failed.join(', ')}`);
+      const all = itemAutoCells(cfg, ev, cells, { sheetId: sh.id, maxDay: days, by: fullName || null });
+      /* เติมได้เฉพาะกลุ่มที่ฉันติ๊กได้ (DB ปฏิเสธทั้งก้อนถ้ามีแถวกลุ่มที่สูงกว่า) — ที่เหลือบอกบนจอ ไม่เงียบ */
+      const rows = all.rows.filter(r => rowCan(r.row_key).ok);
+      const skipRank = all.rows.length - rows.length;
+      const { skipManual } = all;
+      if (skipRank) toast.info(`${tr('ข้าม')} ${skipRank} ${tr('ช่องของกลุ่มที่ระดับสูงกว่าคุณ — ให้เจ้าของกลุ่มกดเติมเอง')}`);
+      if (!rows.length) { toast.info(skipManual ? `${tr('ไม่มีอะไรให้เติม')} — ${skipManual} ${tr('ช่องเป็นของที่กรอกเอง (ระบบไม่ทับ)')}` : tr('ไม่มีหลักฐานใหม่ในระบบของเดือน/ไลน์นี้')); return; }
+      const { data, error } = await supabase.from('wf_grid_cells').upsert(rows, { onConflict: 'sheet_id,row_key,col' })
+        .select('id, row_key, col, mark, item_seq, note, source');
+      if (error) { toast.error(`${tr('เติมไม่สำเร็จ')}: ${error.message}`); return; }
+      setCells(c => { const n = { ...c }; (data || []).forEach(o => { n[ck(o.row_key, o.col)] = o; }); return n; });
+      toast.success(`${tr('เติม')} ${data?.length ?? 0} ${tr('ช่อง')}${skipManual ? ` · ${tr('ข้ามของที่กรอกเอง')} ${skipManual}` : ''}`);
+    } finally { setBusy(false); }
+  };
+
   const autoFill = async () => {
     if (!af || !lineObj) return;
     if (!autoItems.length) { toast.error(tr('ยังไม่มีหัวข้อที่ผูกกับตัวเติมอัตโนมัติ — ตั้งที่หน้าออกแบบใบงาน')); return; }
@@ -290,6 +369,8 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
   /* ── หน้าตา ── */
   const glyphColor = (c) => (c ? colorOf(markOf(cfg, c.mark)?.color).css : undefined);
   const headActions = (<>
+        {canRecord && itemMode && itemAutoKeys.length > 0 && <button type="button" className="pg-btn primary" onClick={itemAutoFill} disabled={busy || !!lock}>
+          {busy ? tr('กำลังเติม…') : tr('เติมจากระบบ')}</button>}
         {canRecord && af && <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length || !!lock}>
           {busy ? tr('กำลังเติม…') : `${tr('เติมจาก')}${af.label.split(' (')[0]}`}</button>}
         <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>{tr('พิมพ์ / PDF')}</button>
@@ -373,14 +454,16 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
                         <tr key={rk}>
                           <td style={{ ...td, textAlign: 'left', paddingLeft: 6, whiteSpace: 'normal', lineHeight: 1.35 }}>
                             <span style={{ color: 'var(--muted)', marginRight: 5 }}>{i + 1}.</span>{r.text}
+                            {itemAutoOf(r.auto) && <span title={`${tr('ระบบเติมได้จาก')}: ${tr(itemAutoOf(r.auto).label)}`} style={{ marginLeft: 6, fontSize: 11, color: 'var(--green)' }}>◆ {tr('ระบบเติมได้')}</span>}
                           </td>
                           {Array.from({ length: days }, (_, k) => k + 1).map(d => {
                             const c = cells[ck(rk, d)];
                             const m = c ? markOf(cfg, c.mark) : null;
                             return (
                               <td key={d} onClick={() => { if (can2) paint({ id: rk, name: r.text }, d); }}
-                                title={c ? `${m?.label || c.mark}${c.note ? `\n${c.note}` : ''}` : ''}
-                                style={{ ...td, cursor: can2 ? 'pointer' : 'default', color: glyphColor(c), fontWeight: 700 }}>{cellGlyph(cfg, c)}</td>
+                                title={c ? `${m?.label || c.mark}\n${c.source !== 'manual' ? `${tr('ระบบเติมจาก')}: ${tr(itemAutoOf(c.source)?.label || c.source)}` : tr('กรอกเอง')}${c.note ? `\n${c.note}` : ''}` : ''}
+                                style={{ ...td, cursor: can2 ? 'pointer' : 'default', color: glyphColor(c), fontWeight: 700,
+                                  background: c && c.source !== 'manual' ? 'var(--green-dim)' : undefined }}>{cellGlyph(cfg, c)}</td>
                             );
                           })}
                           {cfg?.rowNote && <td style={td} />}
@@ -430,7 +513,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
         <span style={{ flex: 1 }} />
         <span role="status" style={{ color: 'var(--muted)' }}>
           {tr('เดือนนี้')}: {marks.map(m => `${m.glyph === '#' ? m.label.split(' (')[0] : m.glyph} ${stat.by[m.key] || 0}`).join(' · ')}
-          {af && <>{' · '}{tr('เติมอัตโนมัติ')} {stat.auto} {tr('/ กรอกเอง')} {stat.manual}</>}
+          {(af || itemAutoKeys.length > 0) && <>{' · '}{tr('เติมอัตโนมัติ')} {stat.auto} {tr('/ กรอกเอง')} {stat.manual}</>}
           {stat.due > 0 && <>{' · '}{tr('กรอกแล้ว')} <b style={{ color: 'var(--text)' }}>{stat.filled}</b>/{stat.due}
             {stat.due - stat.filled > 0 && <> · <b style={{ color: 'var(--amber)' }}>{tr('ยังไม่กรอก')} {stat.due - stat.filled}</b></>} ({tr('ถึงวันที่')} {stat.elapsed} · {emps.length} {itemMode ? tr('หัวข้อ') : tr('คน')})</>}
           {(stat.off > 0 || stat.noRun > 0) && <>{' · '}{tr('ไม่นับ')}{stat.off > 0 && <> {tr('วันหยุด')} {stat.off}</>}{stat.noRun > 0 && <> {tr('ไม่ได้ผลิต')} {stat.noRun}</>} {tr('วัน')}</>}

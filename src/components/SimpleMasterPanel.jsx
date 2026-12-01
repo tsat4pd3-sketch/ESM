@@ -101,15 +101,15 @@ export default function SimpleMasterPanel({
     const res = await client.from(table).update({ ...payload, ...stamp }).eq(keyCol, r[keyCol]).select(keyCol);
     setBusy(false);
     if (!checkWrite(res, `${tr("บันทึก")} ${r[keyCol]}`)) return;
-    if (!res.data?.length) { toast.error('บันทึกไม่ติด (0 แถว) — อาจไม่มีสิทธิ์แก้ทะเบียนนี้'); return; }
-    toast.success('บันทึกแล้ว'); setDraft(x => { const n = { ...x }; delete n[r[keyCol]]; return n; }); done();
+    if (!res.data?.length) { toast.error(tr("บันทึกไม่ติด (0 แถว) — อาจไม่มีสิทธิ์แก้ทะเบียนนี้")); return; }
+    toast.success(tr("บันทึกแล้ว")); setDraft(x => { const n = { ...x }; delete n[r[keyCol]]; return n; }); done();
   };
 
   const toggle = async (r) => {
     if (r.is_active !== false && !await askConfirm(`${tr("ปิดใช้")} "${r[keyCol]}" ?\n\n${offNote}\n(${tr("เปิดกลับได้ภายหลัง")})`)) return;
     const res = await client.from(table).update({ is_active: r.is_active === false, ...stamp }).eq(keyCol, r[keyCol]).select(keyCol);
-    if (!checkWrite(res, 'เปลี่ยนสถานะ')) return;
-    if (!res.data?.length) { toast.error('เปลี่ยนสถานะไม่ติด (0 แถว) — อาจไม่มีสิทธิ์'); return; }
+    if (!checkWrite(res, tr("เปลี่ยนสถานะ"))) return;
+    if (!res.data?.length) { toast.error(tr("เปลี่ยนสถานะไม่ติด (0 แถว) — อาจไม่มีสิทธิ์")); return; }
     done();
   };
 
@@ -127,7 +127,7 @@ export default function SimpleMasterPanel({
     if (!await askConfirm(`${tr("ลบ")} "${r[keyCol]}" ${tr("ออกจากทะเบียน?\\n\\nข้อมูลเก่าที่บันทึกด้วยชื่อ/รหัสนี้ยังอ่านออก (ไม่ผูก FK) — ถ้าแค่เลิกใช้ แนะนำกด \"ปิดใช้\" แทน")}`)) return;
     const res = await client.from(table).delete().eq(keyCol, r[keyCol]).select(keyCol);
     if (!checkWrite(res, `${tr("ลบ")} ${r[keyCol]}`)) return;
-    if (!res.data?.length) { toast.error('ลบไม่ติด (0 แถว) — อาจไม่มีสิทธิ์'); return; }
+    if (!res.data?.length) { toast.error(tr("ลบไม่ติด (0 แถว) — อาจไม่มีสิทธิ์")); return; }
     done();
   };
 

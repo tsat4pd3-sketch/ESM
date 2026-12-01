@@ -154,7 +154,7 @@ export function buildOrgScope({ nodes = [], lines = [], divisions = [], costCent
   };
 
   // ── ราก ──
-  push('plant', '', SCOPE_KIND_META.plant.label, 0, null, liveLines.map(l => l.name));
+  push('plant', '', tr(SCOPE_KIND_META.plant.label), 0, null, liveLines.map(l => l.name));
 
   // ── ฝ่าย (ป้าย ไม่ใช่ node) ──
   const divList = (divisions && divisions.length ? divisions : [])
@@ -390,9 +390,9 @@ export function buildOrgScope({ nodes = [], lines = [], divisions = [], costCent
     return set;
   };
   const labelOf = (kind, value) => {
-    if (isPlant({ kind, value })) return SCOPE_KIND_META.plant.label;
+    if (isPlant({ kind, value })) return tr(SCOPE_KIND_META.plant.label);
     const m = SCOPE_KIND_META[kind];
-    return `${m ? m.short : kind}: ${labelOfKey.get(scopeKey(kind, value)) || value}`;
+    return `${m ? tr(m.short) : kind}: ${labelOfKey.get(scopeKey(kind, value)) || value}`;
   };
   const pathOf = (kind, value) => ancestorsOf(kind, value).filter(a => !isPlant(a) && a.kind !== 'division')
     .map(a => labelOfKey.get(scopeKey(a.kind, a.value)) || a.value);

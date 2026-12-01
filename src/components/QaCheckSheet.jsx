@@ -217,7 +217,7 @@ export default function QaCheckSheet({ canRecord }) {
            จากชิ้นแรก → บันทึกไม่ได้ + คิวไม่ถูกปิด เตือนซ้ำไม่จบ
            ผูกใบไว้แล้ว = เปิดใบนั้น · ยังไม่ผูก = รอบแรกที่ยังไม่ปิด · ปิดหมด = รอบใหม่ต่อท้าย */
         if (!scopedParts.some(p => p.id === ob.part_id)) {
-          toast.error('เปิดใบตรวจไม่ได้ — พาร์ทของงานนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ (ตรวจที่ /qa-setup)');
+          toast.error(tr("เปิดใบตรวจไม่ได้ — พาร์ทของงานนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ (ตรวจที่ /qa-setup)"));
           return;
         }
         const { data: shs, error: eSh } = await supabase.from('qa_inspection_sheets').select('id, round_no, status')
@@ -250,7 +250,7 @@ export default function QaCheckSheet({ canRecord }) {
       if (!alive) return;
       setParams({ sheet: null }, { replace: true });
       if (error || !sh) { toast.error(`${tr("เปิดใบตรวจไม่สำเร็จ")}${error ? `: ${error.message}` : tr(' — ไม่พบใบนี้')}`); return; }
-      if (!scopedParts.some(p => p.id === sh.part_id)) { toast.error('เปิดใบตรวจไม่ได้ — พาร์ทของใบนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ'); return; }
+      if (!scopedParts.some(p => p.id === sh.part_id)) { toast.error(tr("เปิดใบตรวจไม่ได้ — พาร์ทของใบนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ")); return; }
       setPartId(sh.part_id); setWorkDate(sh.work_date); setShift(sh.shift); setRoundNo(sh.round_no);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     })();
@@ -381,7 +381,7 @@ export default function QaCheckSheet({ canRecord }) {
     const { error } = await supabase.from('qa_fme_obligations').update(patch).eq('id', fmeObId);
     if (error) {
       console.warn('linkFme', error);
-      toast.error('บันทึกผลตรวจสำเร็จ แต่ปิดคิวเรียกตรวจไม่ได้ — ระบบอาจเตือนซ้ำ (แจ้ง admin)');
+      toast.error(tr("บันทึกผลตรวจสำเร็จ แต่ปิดคิวเรียกตรวจไม่ได้ — ระบบอาจเตือนซ้ำ (แจ้ง admin)"));
     }
   }, [fmeObId]);
 
@@ -391,7 +391,7 @@ export default function QaCheckSheet({ canRecord }) {
     //    เช็คแค่ `sheet?.id` ไม่พอ: ใบของรอบก่อนก็มี id เหมือนกัน แล้วผลตรวจจะลงผิดใบ
     if (matchesKey(sheet)) return sheet;
     // ห้ามล้มเงียบ (audit 19/10): พาร์ทถูกปิดใช้งาน/อยู่นอกขอบเขต ⇒ เดิมกดบันทึกแล้วไม่เกิดอะไรเลย
-    if (!part) { toast.error('เปิดใบตรวจไม่ได้ — พาร์ทนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ (ตรวจที่ /qa-setup)'); return null; }
+    if (!part) { toast.error(tr("เปิดใบตรวจไม่ได้ — พาร์ทนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ (ตรวจที่ /qa-setup)")); return null; }
     const { data, error } = await supabase.from('qa_inspection_sheets').insert({
       part_id: part.id, part_no: part.part_no, part_name: part.part_name || null,
       line_name: part.line_name || null,
@@ -416,12 +416,12 @@ export default function QaCheckSheet({ canRecord }) {
 
   /* ── บันทึกผล 1 จุด (upsert ทันที) ── */
   const saveResult = useCallback(async (item, judgement, extra = {}) => {
-    if (!canRecord) { toast.error('ไม่มีสิทธิ์บันทึกผลตรวจ'); return; }
-    if (sheet?.status === 'done') { toast.error('ใบนี้ปิดแล้ว — เปิดรอบใหม่เพื่อตรวจเพิ่ม'); return; }
+    if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์บันทึกผลตรวจ")); return; }
+    if (sheet?.status === 'done') { toast.error(tr("ใบนี้ปิดแล้ว — เปิดรอบใหม่เพื่อตรวจเพิ่ม")); return; }
     const d = drafts[item.id] || {};
     const note = (extra.note ?? d.note ?? '').trim();
     if (judgement === 'ng' && !note) {
-      toast.error('จุดที่ไม่ผ่าน ต้องกรอกรายละเอียดว่าเสียอย่างไร');
+      toast.error(tr("จุดที่ไม่ผ่าน ต้องกรอกรายละเอียดว่าเสียอย่างไร"));
       setDrafts(p => ({ ...p, [item.id]: { ...d, judgement: 'ng', needNote: true } }));
       return;
     }
@@ -468,8 +468,8 @@ export default function QaCheckSheet({ canRecord }) {
   const shiftLabel = shift === 'day' ? tr("กะเช้า") : 'กะดึก';
 
   const savePiece = useCallback(async (p) => {
-    if (!canRecord) { toast.error('ไม่มีสิทธิ์บันทึกผลตรวจ'); return; }
-    if (seq.state !== 'inspecting') { toast.error(seq.state === 'accepted' ? 'ใบนี้ยอมรับแล้ว' : 'ใบนี้รอ action อยู่ — ตรวจต่อไม่ได้'); return; }
+    if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์บันทึกผลตรวจ")); return; }
+    if (seq.state !== 'inspecting') { toast.error(seq.state === 'accepted' ? tr("ใบนี้ยอมรับแล้ว") : tr("ใบนี้รอ action อยู่ — ตรวจต่อไม่ได้")); return; }
     setBusy(true);
     const sh = await ensureSheet();
     if (!sh) { setBusy(false); return; }
@@ -512,7 +512,7 @@ export default function QaCheckSheet({ canRecord }) {
         recorded_by: fullName || null, recorded_at: now,
       };
     });
-    if (!checkWrite(await supabase.from('qa_inspection_results').upsert(rows, { onConflict: 'sheet_id,item_id' }), 'ผลต่อจุด')) {
+    if (!checkWrite(await supabase.from('qa_inspection_results').upsert(rows, { onConflict: 'sheet_id,item_id' }), tr("ผลต่อจุด"))) {
       // ผลต่อจุดล้ม ⇒ ถอนแถวชิ้นที่เพิ่งจอง (นับแถว) ให้กดบันทึกซ้ำได้โดยไม่ข้ามเลขชิ้น
       const undo = await supabase.from('qa_inspection_pieces').delete().eq('id', pc.id).select('id');
       if (undo.error || !(undo.data || []).length) toast.error(`${tr("ถอนชิ้นที่")} ${pieceNo} ${tr("คืนไม่สำเร็จ — แจ้ง QA manager ลบชิ้นนี้ (ผลต่อจุดยังไม่ถูกบันทึก")})`);
@@ -531,8 +531,8 @@ export default function QaCheckSheet({ canRecord }) {
       if (rbErr) toast.error(`${tr("บันทึกชิ้นแล้ว แต่ลงถังแดงไม่สำเร็จ")}: ${rbErr.message} — ${tr("ไปลงที่แท็บถังแดงเอง")}`);
       else {
         /* นับแถว — แถวถังแดงถูกสร้างแล้ว ผูกกลับไม่ติด = ชิ้นที่ตกไม่รู้ว่าอยู่ถังไหน (กฎเขียน DB ข้อ 2) */
-        checkWriteRows(await supabase.from('qa_inspection_pieces').update({ red_bin_id: rb.id }).eq('id', pc.id).select('id'), 'ผูกถังแดงเข้าชิ้น',
-          { zeroMsg: 'ลงถังแดงแล้ว แต่ผูกกลับเข้าชิ้นที่ตรวจไม่ได้ (0 แถว) — ตัวเลขถังแดงยังถูก แต่สอบกลับจากใบตรวจจะไม่เจอ' });
+        checkWriteRows(await supabase.from('qa_inspection_pieces').update({ red_bin_id: rb.id }).eq('id', pc.id).select('id'), tr("ผูกถังแดงเข้าชิ้น"),
+          { zeroMsg: tr("ลงถังแดงแล้ว แต่ผูกกลับเข้าชิ้นที่ตรวจไม่ได้ (0 แถว) — ตัวเลขถังแดงยังถูก แต่สอบกลับจากใบตรวจจะไม่เจอ") });
         notifyEvent({ event: 'quality_bin_added', type: 'error', ref_table: 'quality_bin_records', ref_id: rb.id,
           line_name: part?.line_name || null, actor: fullName,
           lines: ['🔴 ถังแดง (ของเสียยืนยันแล้ว — จากใบตรวจ QA)', `🏭 ${tr("ไลน์")}: ${part?.line_name || '—'} · ${part?.part_no || '—'}`, `🔢 1 ${tr("ชิ้น")} · ${failedTxt}`] });
@@ -543,10 +543,10 @@ export default function QaCheckSheet({ canRecord }) {
     const next = evalSequence([...pieces, pc], actions, { minPieces });
     const patch = { seq_round: next.round, seq_state: next.state, alarm_count: next.alarmCount };
     if (next.state === 'accepted') Object.assign(patch, { status: 'done', result: 'pass', closed_by: fullName || null, closed_at: now, approval_status: 'pending' });   // ✍️ เข้าคิวหัวหน้า QA (19/11 · ไม่บล็อก)
-    if (!checkWriteRows(await supabase.from('qa_inspection_sheets').update(patch).eq('id', sh.id).select('id'), 'สถานะใบตรวจ')) { setBusy(false); loadSheet(); return; }
+    if (!checkWriteRows(await supabase.from('qa_inspection_sheets').update(patch).eq('id', sh.id).select('id'), tr("สถานะใบตรวจ"))) { setBusy(false); loadSheet(); return; }
     if (next.state === 'accepted') {
       await linkFme(sh.id, 'done_ok');
-      toast.success(next.acceptedBy === 'first_pass' ? 'ชิ้นแรกผ่านทุกจุด — ยอมรับ ปิดใบแล้ว ✓' : 'ผ่านติดกัน 2 ชิ้น — ยอมรับ ปิดใบแล้ว ✓');
+      toast.success(next.acceptedBy === 'first_pass' ? tr("ชิ้นแรกผ่านทุกจุด — ยอมรับ ปิดใบแล้ว ✓") : tr("ผ่านติดกัน 2 ชิ้น — ยอมรับ ปิดใบแล้ว ✓"));
     } else if (next.state === 'await_action') {
       const failedPieces = [...pieces, pc].filter(x => x.round_no === next.round && x.result === 'fail');
       notifyEvent({
@@ -569,8 +569,8 @@ export default function QaCheckSheet({ canRecord }) {
   }, [canRecord, seq, ensureSheet, items, resById, fullName, pieces, actions, workDate, shiftLabel, part, sheetStage, linkFme, loadSheet, loadRecent, minPieces]);
 
   const saveAction = useCallback(async (a) => {
-    if (!canAction) { toast.error('ไม่มีสิทธิ์บันทึก action'); return; }
-    if (seq.state !== 'await_action' || !sheet?.id) { toast.error('ใบนี้ไม่ได้รอ action'); return; }
+    if (!canAction) { toast.error(tr("ไม่มีสิทธิ์บันทึก action")); return; }
+    if (seq.state !== 'await_action' || !sheet?.id) { toast.error(tr("ใบนี้ไม่ได้รอ action")); return; }
     setBusy(true);
     const roundNo = seq.alarmRound;
     const failedTxt = pieces.filter(x => x.round_no === roundNo && x.result === 'fail')
@@ -593,7 +593,7 @@ export default function QaCheckSheet({ canRecord }) {
       sheet_id: sheet.id, round_no: roundNo, action_text: a.text, action_by: a.by, four_m_log_id, recorded_by: fullName || null,
     });
     if (error) { setBusy(false); toast.error(`${tr("บันทึก action ไม่สำเร็จ")}: ${error.message}`); return; }
-    checkWriteRows(await supabase.from('qa_inspection_sheets').update({ seq_state: 'inspecting', seq_round: roundNo + 1 }).eq('id', sheet.id).select('id'), 'สถานะใบตรวจ');
+    checkWriteRows(await supabase.from('qa_inspection_sheets').update({ seq_state: 'inspecting', seq_round: roundNo + 1 }).eq('id', sheet.id).select('id'), tr("สถานะใบตรวจ"));
     notifyEvent({
       event: 'qa_seq_action', type: 'info', ref_table: 'qa_inspection_sheets', ref_id: sheet.id,
       line_name: part?.line_name || null, actor: a.by,
@@ -611,12 +611,12 @@ export default function QaCheckSheet({ canRecord }) {
 
   /* NG → เปิด NCR ผูกกลับมาที่แถวผล (ไม่ต้องพิมพ์ซ้ำ) */
   const openNcr = async (item, res) => {
-    if (!canRecord) { toast.error('ไม่มีสิทธิ์เปิด NCR'); return; }
-    if (res.ncr_id) { toast.info('จุดนี้เปิด NCR ไปแล้ว — ดูต่อที่แท็บ NCR ของเสีย'); return; }
+    if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์เปิด NCR")); return; }
+    if (res.ncr_id) { toast.info(tr("จุดนี้เปิด NCR ไปแล้ว — ดูต่อที่แท็บ NCR ของเสีย")); return; }
     if (!await askConfirm(`${tr("เปิดใบ NCR จากจุด")} #${item.balloon_no} ${item.characteristic}?`)) return;
     setBusy(true);
     const ncr_no = await nextDocNo('qa_ncr', 'ncr_no', 'NCR');
-    if (!ncr_no) { setBusy(false); toast.error('ออกเลขที่ NCR ไม่สำเร็จ — ลองใหม่อีกครั้ง'); return; }
+    if (!ncr_no) { setBusy(false); toast.error(tr("ออกเลขที่ NCR ไม่สำเร็จ — ลองใหม่อีกครั้ง")); return; }
     const { data, error } = await supabase.from('qa_ncr').insert({
       ncr_no, report_date: workDate,
       line_name: part?.line_name || null, part_no: part?.part_no || null, part_name: part?.part_name || null,
@@ -628,7 +628,7 @@ export default function QaCheckSheet({ canRecord }) {
     }).select().single();
     if (error) { setBusy(false); toast.error(`${tr("เปิด NCR ไม่สำเร็จ")}: ${error.message}`); return; }
     /* นับแถว — NCR ถูกเปิดแล้ว ผูกกลับไม่ติด = ผลตรวจไม่รู้ว่ามี NCR แล้ว กดเปิดซ้ำได้อีก */
-    checkWriteRows(await supabase.from('qa_inspection_results').update({ ncr_id: data.id }).eq('id', res.id).select('id'), 'ผูก NCR เข้าผลตรวจ',
+    checkWriteRows(await supabase.from('qa_inspection_results').update({ ncr_id: data.id }).eq('id', res.id).select('id'), tr("ผูก NCR เข้าผลตรวจ"),
       { zeroMsg: `${tr("เปิด")} NCR ${ncr_no} ${tr("แล้ว แต่ผูกกลับเข้าผลตรวจไม่ได้ (0 แถว) — อย่ากดเปิด NCR ซ้ำ ไปดูที่หน้า")} NCR` });
     notifyEvent({
       event: 'qa_ncr_opened', type: 'error', ref_table: 'qa_ncr', ref_id: data.id,
@@ -766,7 +766,7 @@ export default function QaCheckSheet({ canRecord }) {
   };
   const curSheet = () => {
     const sh = matchesKey(sheet) ? sheet : null;
-    if (!sh) toast.error('ยังไม่มีใบตรวจของรอบนี้ — บันทึกผลอย่างน้อย 1 จุดก่อน');
+    if (!sh) toast.error(tr("ยังไม่มีใบตรวจของรอบนี้ — บันทึกผลอย่างน้อย 1 จุดก่อน"));
     return sh;
   };
   const handleView = async () => {
@@ -782,7 +782,7 @@ export default function QaCheckSheet({ canRecord }) {
   };
   const handlePrintView = () => {
     const w = viewRef.current?.contentWindow;
-    if (!w) { toast.error('ใบยังโหลดไม่เสร็จ — รอสักครู่แล้วกดใหม่'); return; }
+    if (!w) { toast.error(tr("ใบยังโหลดไม่เสร็จ — รอสักครู่แล้วกดใหม่")); return; }
     w.focus(); w.print();
   };
   const handleCsv = async () => {
@@ -807,9 +807,9 @@ export default function QaCheckSheet({ canRecord }) {
   useEffect(() => { loadDocForms().catch(() => { /* ไม่ได้ชื่อจากทะเบียน = ชื่อไฟล์เดิม ไม่ล้ม */ }); }, []);
 
   const exportResultsCsv = async () => {
-    if (!partId) { toast.error('เลือกพาร์ทก่อน'); return; }
+    if (!partId) { toast.error(tr("เลือกพาร์ทก่อน")); return; }
     const from = addDaysStr(workDate, -(csvDays - 1));
-    if (!from) { toast.error('อ่านวันงานไม่ออก — เลือกวันใหม่'); return; }
+    if (!from) { toast.error(tr("อ่านวันงานไม่ออก — เลือกวันใหม่")); return; }
     setCsvBusy(true);
     try {
       const sh = await fetchAllPages(() => supabase.from('qa_inspection_sheets')
@@ -923,7 +923,7 @@ export default function QaCheckSheet({ canRecord }) {
               setPendingCode(v);
               const sh = matchesKey(sheet) ? sheet : null;
               if (!sh) return;                                   // ยังไม่มีใบ = ใส่ตอนสร้างใบ
-              if (checkWriteRows(await supabase.from('qa_inspection_sheets').update({ inspector_code: v || null }).eq('id', sh.id).select('id'), 'รหัสผู้ตรวจ'))
+              if (checkWriteRows(await supabase.from('qa_inspection_sheets').update({ inspector_code: v || null }).eq('id', sh.id).select('id'), tr("รหัสผู้ตรวจ")))
                 setSheet(cur => (cur && cur.id === sh.id ? { ...cur, inspector_code: v || null } : cur));
             }} />
         </div>
@@ -1193,7 +1193,7 @@ function ItemRow({ item, res, draft, selected, readOnly, canRecord, busy, isMobi
               onClick={() => {
                 // ค่าที่วัดหลุดสเปคแล้วกด "ผ่าน" = บันทึกของเสียเป็นของดี → พาไปทาง NG แทน
                 if (auto === 'ng') {
-                  toast.error('ค่าที่วัดได้หลุดสเปค — บันทึกเป็น "ผ่าน" ไม่ได้ กรอกรายละเอียดแล้วบันทึก NG');
+                  toast.error(tr("ค่าที่วัดได้หลุดสเปค — บันทึกเป็น \"ผ่าน\" ไม่ได้ กรอกรายละเอียดแล้วบันทึก NG"));
                   onDraft({ judgement: 'ng', values });
                   return;
                 }

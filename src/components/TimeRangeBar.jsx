@@ -120,7 +120,7 @@ export default function TimeRangeBar({
                   title={locked
                     ? (multiYearNote || (tr('ยังไม่เปิด — จอนี้ยังไม่มีตัวสรุปฝั่งเซิร์ฟเวอร์') + ' (RPC rollup) ')
                       + tr('การดึงข้อมูลดิบหลายปีลงเบราว์เซอร์ทำให้โควต้าข้อมูลบานปลาย'))
-                    : `${tr("ดู")}${p.label} — ${tr("แท่งละ")} 1 ${scaleOf(capBucket(p.bucket, finest, coarsest))?.short}`}>
+                    : `${tr("ดู")}${tr(p.label)} — ${tr("แท่งละ")} 1 ${tr(scaleOf(capBucket(p.bucket, finest, coarsest))?.short)}`}>
                   {locked ? `🔒 ${tr(p.label)}` : tr(p.label)}
                 </button>
               );

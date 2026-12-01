@@ -192,7 +192,7 @@ export default function FlowTower() {
 
   const setLot = async (row) => {
     const v = Number(row.suggested_lot);
-    if (!(v > 0)) { toast.error('ยังไม่มีค่าบรรจุต่อกล่องให้ใช้เป็นค่าเริ่มต้น — ตั้งเองที่ Product Master'); return; }
+    if (!(v > 0)) { toast.error(tr("ยังไม่มีค่าบรรจุต่อกล่องให้ใช้เป็นค่าเริ่มต้น — ตั้งเองที่ Product Master")); return; }
     if (!await askConfirm(`${tr("ตั้งขนาดล็อตของ")} ${row.mat_no} = ${fmt(v)} ${tr("ชิ้น (1 กล่อง)?\\n\\nความต้องการที่ค้างอยู่")} ${fmt(row.pending_qty)} ${tr("ชิ้น จะถูกแปลงเป็นใบสั่งในรอบผลิตถัดไป")}`)) return;
     setBusy(row.mat_no);
     const { data, error } = await supabaseDR.from('kanban_standards')
@@ -200,7 +200,7 @@ export default function FlowTower() {
     setBusy('');
     if (error) { toast.error(error.message); return; }
     // ⚠️ RLS/เงื่อนไขไม่ตรง = สำเร็จ 0 แถว ไม่ error — ต้องนับแถวก่อนบอกว่าสำเร็จ
-    if (!data?.length) { toast.error('ไม่มีแถวถูกแก้ — ตรวจว่าพาร์ทนี้ยังเปิดใช้งานอยู่'); return; }
+    if (!data?.length) { toast.error(tr("ไม่มีแถวถูกแก้ — ตรวจว่าพาร์ทนี้ยังเปิดใช้งานอยู่")); return; }
     toast.success(`${tr("ตั้งล็อต")} ${row.mat_no} = ${fmt(v)} ${tr("ชิ้นแล้ว")}`);
     load();
   };
@@ -282,7 +282,7 @@ export default function FlowTower() {
           </span>
         ) : usedDivs.map(dv => (
           <span key={dv.code} style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 'var(--r-pill)', color: dv.color, background: `${tint(dv.color, 'dim')}`, border: `1px solid ${tint(dv.color, 'line')}` }}>
-            {dv.icon} {dv.name}
+            {dv.icon} {tr(dv.name)}
           </span>
         ))}
         <button onClick={() => navigate('/org-setup')} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}>
@@ -312,7 +312,7 @@ export default function FlowTower() {
                     opacity: 1,
                   }}>
                   <div style={{ fontSize: 20, lineHeight: 1 }}>{s.icon}</div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, minHeight: 30 }}>{s.name}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, minHeight: 30 }}>{tr(s.name)}</div>
                   {s.lines.map(([a, b], j) => (
                     <div key={j}>
                       <div style={{ fontSize: j === 0 ? 17 : 12, fontWeight: j === 0 ? 900 : 700, color: j === 0 ? 'var(--text)' : 'var(--text2)', fontFamily: 'var(--font-display)' }}>{a}</div>

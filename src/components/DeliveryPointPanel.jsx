@@ -98,8 +98,8 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
     const name = (form.name || '').trim();
     const code = (form.code || '').trim().toUpperCase();
     const lineNames = [...new Set((form.line_names || []).map(s => String(s).trim()).filter(Boolean))];
-    if (!name) { toast.error('ใส่ชื่อจุดส่ง (เช่น "จุดรับของหน้า OP10")'); return; }
-    if (!lineNames.length) { toast.error('จุดส่งต้องผูกกับไลน์อย่างน้อย 1 ไลน์'); return; }
+    if (!name) { toast.error(tr("ใส่ชื่อจุดส่ง (เช่น \"จุดรับของหน้า OP10\")")); return; }
+    if (!lineNames.length) { toast.error(tr("จุดส่งต้องผูกกับไลน์อย่างน้อย 1 ไลน์")); return; }
     const notLeaf = lineNames.filter(n => !isLeafLine(lines, n));
     if (notLeaf.length) { toast.error(`${notLeaf.join(', ')} ${tr("เป็นไลน์แม่ (แผนก) — จุดส่งต้องผูกกับไลน์ย่อยที่สุดเท่านั้น")}`); return; }
     // 🏬 มุม SAP ของจุด — ไลน์ที่เลือกต้องอยู่พื้นที่เดียวกัน (คนละพื้นที่ = แยกจุด ไม่งั้นด่านขั้น 7 เทียบพื้นที่ไม่ได้)
@@ -115,7 +115,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
     if (error?.code === '42703') {
       const { storage_location, ...rest } = payload; void storage_location;
       ({ error } = await run(rest));
-      if (!error) toast.info('บันทึกจุดแล้ว แต่ยังไม่ได้ apply migration 20260908_storage_locations_line_map (DR) — จุดไม่ถูกแปะรหัสคลัง SAP');
+      if (!error) toast.info(tr("บันทึกจุดแล้ว แต่ยังไม่ได้ apply migration 20260908_storage_locations_line_map (DR) — จุดไม่ถูกแปะรหัสคลัง SAP"));
     }
     setSaving(false);
     if (error) {
@@ -124,7 +124,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
       return;
     }
     invalidateTable('line_delivery_points');   // จออื่นอ่านจาก cache — ล้างหลังบันทึกสำเร็จเท่านั้น
-    toast.success(form.id ? 'บันทึกจุดส่งแล้ว' : `${tr("เพิ่มจุดส่ง")} "${name}" ${tr("แล้ว — อย่าลืมพิมพ์ป้าย QR ไปติดหน้างาน")}`);
+    toast.success(form.id ? tr("บันทึกจุดส่งแล้ว") : `${tr("เพิ่มจุดส่ง")} "${name}" ${tr("แล้ว — อย่าลืมพิมพ์ป้าย QR ไปติดหน้างาน")}`);
     setForm(null);
     load();
   };

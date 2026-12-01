@@ -231,12 +231,12 @@ export default function FixtureRegistry() {
     const imageId = frames[frameIdx]?._key ?? null;
     const res = await saveShimPointPin(armPoint, { x, y, imageId }, fullName);
     if (!res.ok) return toast.error(`${tr("ปักหมุดไม่สำเร็จ")}: ${res.error}`);
-    toast.success('ปักหมุดแล้ว');
+    toast.success(tr("ปักหมุดแล้ว"));
     setArmPoint('');
     load();
   };
   const removePin = async (pid) => {
-    if (!await askConfirm('ถอนหมุดของจุดนี้ออกจากรูป? (ข้อมูลชิมไม่หาย)')) return;
+    if (!await askConfirm(tr("ถอนหมุดของจุดนี้ออกจากรูป? (ข้อมูลชิมไม่หาย)"))) return;
     const res = await saveShimPointPin(pid, null, fullName);
     if (!res.ok) return toast.error(`${tr("ถอนหมุดไม่สำเร็จ")}: ${res.error}`);
     load();
@@ -282,7 +282,7 @@ export default function FixtureRegistry() {
   const savePoint = async () => {
     if (!editing || !fx) return;
     const no = editing.point_no.trim();
-    if (!no) return toast.error('ต้องมีเลขจุด (ตาม drawing)');
+    if (!no) return toast.error(tr("ต้องมีเลขจุด (ตาม drawing)"));
     const payload = {
       machine_id: fx.id, point_no: no, kind_code: editing.kind_code || null,
       name: editing.name.trim() || null,
@@ -309,8 +309,8 @@ export default function FixtureRegistry() {
         ? `${tr("เลขจุด")} "${no}" ${tr("ซ้ำกับจุดที่มีอยู่แล้วในฟิกเจอร์นี้")}`
         : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
     }
-    if (!data?.length) return toast.error('บันทึกไม่สำเร็จ — ไม่มีแถวถูกเขียน');
-    toast.success('บันทึกจุดแล้ว');
+    if (!data?.length) return toast.error(tr("บันทึกไม่สำเร็จ — ไม่มีแถวถูกเขียน"));
+    toast.success(tr("บันทึกจุดแล้ว"));
     setEditing(null);
     load();
   };
@@ -325,9 +325,9 @@ export default function FixtureRegistry() {
     if (!fx || !tpl) return;
     const kind = tpl.kind;
     const k = kinds.find(x => x.code === kind);
-    if (!k) return toast.error('เลือกชนิดจุด');
+    if (!k) return toast.error(tr("เลือกชนิดจุด"));
     const n = Number(tpl.n);
-    if (!Number.isFinite(n) || n < 1 || n > 60) return toast.error('จำนวนต้องอยู่ระหว่าง 1–60');
+    if (!Number.isFinite(n) || n < 1 || n > 60) return toast.error(tr("จำนวนต้องอยู่ระหว่าง 1–60"));
     const prefix = String(tpl.prefix || '').trim() || 'P';
 
     const exist = new Set(points.map(p => p.point_no));
@@ -343,7 +343,7 @@ export default function FixtureRegistry() {
         sort_order: i, updated_by_name: fullName || null,
       });
     }
-    if (!rows.length) return toast.info('มีจุดเหล่านี้อยู่แล้วทั้งหมด');
+    if (!rows.length) return toast.info(tr("มีจุดเหล่านี้อยู่แล้วทั้งหมด"));
     const { data, error } = await supabaseDR.from('fixture_points').insert(rows).select('id');
     if (error) return toast.error(`${tr("สร้างไม่สำเร็จ")}: ${error.message}`);
     toast.success(`${tr("สร้าง")} ${data?.length ?? 0} ${tr("จุด — อย่าลืมกรอก baseline ของแต่ละจุด")}`);
@@ -354,7 +354,7 @@ export default function FixtureRegistry() {
   const copyFrom = async () => {
     if (!fx) return;
     const others = fixtures.filter(f => f.id !== fx.id && allPoints.some(p => p.machine_id === f.id));
-    if (!others.length) return toast.error('ยังไม่มีฟิกเจอร์ตัวอื่นที่ลงจุดไว้');
+    if (!others.length) return toast.error(tr("ยังไม่มีฟิกเจอร์ตัวอื่นที่ลงจุดไว้"));
     const pick = window.prompt(
       `${tr("คัดลอกชุดจุดจากฟิกเจอร์ไหน? (พิมพ์เลขเครื่อง")})\n\n${others.map(o => o.machine_no).join(', ')}`,
       others[0].machine_no,
@@ -369,7 +369,7 @@ export default function FixtureRegistry() {
       sort_order: p.sort_order, updated_by_name: fullName || null,
       // ⚠️ ไม่คัดลอก baseline/current — เป็นค่าเฉพาะตัวของฟิกเจอร์แต่ละตัว ต้องวัดเอง
     }));
-    if (!rows.length) return toast.info('ไม่มีจุดใหม่ให้คัดลอก');
+    if (!rows.length) return toast.info(tr("ไม่มีจุดใหม่ให้คัดลอก"));
     const { data, error } = await supabaseDR.from('fixture_points').insert(rows).select('id');
     if (error) return toast.error(`${tr("คัดลอกไม่สำเร็จ")}: ${error.message}`);
     toast.success(`${tr("คัดลอก")} ${data?.length ?? 0} ${tr("จุด (ไม่รวม baseline — ต้องวัดของตัวเอง")})`);
@@ -382,8 +382,8 @@ export default function FixtureRegistry() {
     const { data, error } = await supabaseDR.from('fixture_points')
       .update({ is_active: false, updated_by_name: fullName || null }).eq('id', p.id).select('id');
     if (error) return toast.error(`${tr("ลบไม่สำเร็จ")}: ${error.message}`);
-    if (!data?.length) return toast.error('ลบไม่สำเร็จ — ไม่มีแถวถูกเขียน (สิทธิ์ไม่พอ?)');
-    toast.success('ปิดใช้งานจุดแล้ว');
+    if (!data?.length) return toast.error(tr("ลบไม่สำเร็จ — ไม่มีแถวถูกเขียน (สิทธิ์ไม่พอ?)"));
+    toast.success(tr("ปิดใช้งานจุดแล้ว"));
     load();
   };
 
@@ -599,7 +599,7 @@ export default function FixtureRegistry() {
                       selected: armPoint === p.id,
                       color: armPoint === p.id ? 'var(--accent)' : 'var(--blue)' }))}
                   onPlace={canManage ? placePin : undefined}
-                  onRemovePin={canManage ? (key) => { const p = points.find(x => x.id === key); if (p && pointPin(p, cpById)?.source === 'own') removePin(key); else toast.info('หมุดนี้ยืมจากจุดตรวจ PM — แก้ที่ PM Setup'); } : undefined} />
+                  onRemovePin={canManage ? (key) => { const p = points.find(x => x.id === key); if (p && pointPin(p, cpById)?.source === 'own') removePin(key); else toast.info(tr("หมุดนี้ยืมจากจุดตรวจ PM — แก้ที่ PM Setup")); } : undefined} />
               </div>
             ) : (
               <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '10px 14px', fontSize: 12.5, lineHeight: 1.6 }}>

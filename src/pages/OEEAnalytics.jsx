@@ -1831,8 +1831,8 @@ export default function OEEAnalytics() {
               centerLabel={tdPartPick ? trI18n('OEE ของชิ้นงานนี้วันนี้') : trI18n('OEE รวมวันนี้')}
               targetTitle={tdTarget.configured ? trI18n('เป้าจากการตั้งค่ารายกรุ๊ป (section = เฉลี่ยของกรุ๊ป)') : trI18n('ค่ามาตรฐาน — ยังไม่ตั้ง target กรุ๊ปใน scope นี้')}
               note={tdLiveCount > 0 ? (
-                <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 0 8px' }} title={LIVE_MIX_NOTE}>
-                  🟢 {trI18n("รวมค่าสดของ")} {tdLiveCount} {trI18n("กะที่ยังไม่ปิด")} <MoreMark text={LIVE_MIX_NOTE} />
+                <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 0 8px' }} title={trI18n(LIVE_MIX_NOTE)}>
+                  🟢 {trI18n("รวมค่าสดของ")} {tdLiveCount} {trI18n("กะที่ยังไม่ปิด")} <MoreMark text={trI18n(LIVE_MIX_NOTE)} />
                 </div>
               ) : null}
             />
@@ -3070,7 +3070,7 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
         const { error } = await supabase.from('oee_targets').delete().in('group_name', toDelete);
         if (error) throw error;
       }
-      toast.success('บันทึก Target เรียบร้อย');
+      toast.success(trI18n("บันทึก Target เรียบร้อย"));
       onSaved();
     } catch (e) {
       toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + e.message);

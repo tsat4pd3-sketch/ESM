@@ -134,7 +134,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
     if (patch.is_enabled === true) {
       // ปิด → เปิด ต้องผ่าน preflight เท่านั้น · ปิดสวิตช์ได้เสมอ
       const r = readiness?.canEnable != null ? readiness : null;
-      if (!r) { toast.error('ยังตรวจความพร้อมไม่เสร็จ — รอสักครู่แล้วลองใหม่'); return; }
+      if (!r) { toast.error(tr("ยังตรวจความพร้อมไม่เสร็จ — รอสักครู่แล้วลองใหม่")); return; }
       if (!r.canEnable) {
         const bad = r.checks.filter(c => c.hard && c.ok !== true).map(c => c.label);
         toast.error(`${tr("เปิดไม่ได้ — ยังไม่พร้อม")}: ${bad.join(' · ')}`);
@@ -146,13 +146,13 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
     setBusy(false);
     if (error) { toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
     setCfg(c => ({ ...c, ...patch }));
-    toast.success('บันทึกแล้ว');
+    toast.success(tr("บันทึกแล้ว"));
   };
 
   const skip = async (ob) => {
     const reason = window.prompt(`${tr("ยกเลิกงานตรวจนี้")} (${ob.line_name} · ${ob.mat_no})\n${tr("เหตุผล")}:`);
     if (reason == null) return;
-    if (!reason.trim()) { toast.error('ต้องระบุเหตุผล — งานตรวจที่หายไปโดยไม่มีเหตุผล ตรวจสอบย้อนหลังไม่ได้'); return; }
+    if (!reason.trim()) { toast.error(tr("ต้องระบุเหตุผล — งานตรวจที่หายไปโดยไม่มีเหตุผล ตรวจสอบย้อนหลังไม่ได้")); return; }
     const { error } = await supabase.from('qa_fme_obligations')
       .update({ status: 'cancelled', cancel_reason: reason.trim(), done_at: new Date().toISOString() }).eq('id', ob.id);
     if (error) { toast.error(`${tr("ยกเลิกไม่สำเร็จ")}: ${error.message}`); return; }

@@ -212,7 +212,7 @@ function WiSheet({ doc, signRows }) {
         ))}
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', borderTop: '2px solid var(--text)' }}>
-        <thead><tr style={{ background: 'var(--green-dim)' }}>{['ลำดับ', 'ขั้นตอนการปฏิบัติงาน', 'เวลา (นาที)', 'จุดสำคัญในการปฏิบัติงาน', 'S/Q'].map(h => <th key={h} style={{ ...cell, fontWeight: 800 }}>{h}</th>)}</tr></thead>
+        <thead><tr style={{ background: 'var(--green-dim)' }}>{['ลำดับ', 'ขั้นตอนการปฏิบัติงาน', 'เวลา (นาที)', 'จุดสำคัญในการปฏิบัติงาน', 'S/Q'].map(h => <th key={h} style={{ ...cell, fontWeight: 800 }}>{tr(h)}</th>)}</tr></thead>
         <tbody>
           {doc.steps.map((s, i) => (
             <tr key={s.key}>
@@ -319,7 +319,7 @@ export default function WiBuilder() {
     setBusy(true);
     const res = await supabase.from('wi_documents').insert({ title: 'WI ใหม่ (แก้ชื่อเรื่อง)', section: homeSection || null, steps: [blankStep()], created_by: me }).select('id').single();
     setBusy(false);
-    if (!checkWrite(res, 'สร้าง WI')) return;
+    if (!checkWrite(res, tr("สร้าง WI"))) return;
     setTick(x => x + 1); openDoc(res.data.id);
   };
 
@@ -331,54 +331,54 @@ export default function WiBuilder() {
       .update({ title: doc.title, wi_code: doc.wi_code || null, section: doc.section || null, unit: doc.unit || null, steps })
       .eq('id', doc.id).eq('updated_at', doc.updated_at).select('id, updated_at');
     setBusy(false);
-    if (!checkWriteRows(res, 'บันทึก WI')) {
-      if (!res.error) toast.error('มีคนแก้ WI นี้ก่อนคุณ — โหลดใหม่แล้วแก้อีกครั้ง (งานที่ยังไม่บันทึกจะหาย)');
+    if (!checkWriteRows(res, tr("บันทึก WI"))) {
+      if (!res.error) toast.error(tr("มีคนแก้ WI นี้ก่อนคุณ — โหลดใหม่แล้วแก้อีกครั้ง (งานที่ยังไม่บันทึกจะหาย)"));
       return null;
     }
     setDoc(d => ({ ...d, updated_at: res.data[0].updated_at })); setDirty(false);
-    if (!quiet) toast.success('บันทึกแล้ว');
+    if (!quiet) toast.success(tr("บันทึกแล้ว"));
     setTick(x => x + 1);
     return res.data[0].updated_at;
   }, [doc, ro]);
 
   const submit = async () => {
     const probs = submitProblems(doc);
-    if (probs.length) { toast.error(`ยังส่งเซ็นไม่ได้: ${probs.slice(0, 3).join(' · ')}${probs.length > 3 ? ` · และอีก ${probs.length - 3} ข้อ` : ''}`); return; }
+    if (probs.length) { toast.error(`${tr("ยังส่งเซ็นไม่ได้:")} ${probs.slice(0, 3).join(' · ')}${probs.length > 3 ? ` ${tr("· และอีก")} ${probs.length - 3} ${tr("ข้อ")}` : ''}`); return; }
     const miss = unplacedMarks(doc.steps);
-    if (!await askConfirm({ title: `ส่ง WI "${doc.title}" Rev.${doc.rev} ให้ตรวจสอบ/อนุมัติ`,
-      message: `ในนามผู้จัดทำ: คุณ · ส่งแล้วแก้ไม่ได้จนกว่าจะได้ผล${miss.length ? `\n⚠ หัวข้อย่อยที่มีรูปแต่ยังไม่วาดกรอบ: ${miss.join(', ')}` : ''}`, okLabel: 'ส่งเซ็น' })) return;
+    if (!await askConfirm({ title: `${tr("ส่ง WI \"")}${doc.title}" Rev.${doc.rev} ${tr("ให้ตรวจสอบ/อนุมัติ")}`,
+      message: `${tr("ในนามผู้จัดทำ: คุณ · ส่งแล้วแก้ไม่ได้จนกว่าจะได้ผล")}${miss.length ? `\n${tr("⚠ หัวข้อย่อยที่มีรูปแต่ยังไม่วาดกรอบ:")} ${miss.join(', ')}` : ''}`, okLabel: tr("ส่งเซ็น") })) return;
     const upd = dirty ? await save({ quiet: true }) : doc.updated_at;
     if (!upd) return;
     setBusy(true);
     const res = await supabase.rpc('wi_submit', { p_id: doc.id, p_expected_updated: upd });
     setBusy(false);
-    if (!checkWrite(res, 'ส่งเซ็น WI')) { setTick(x => x + 1); return; }
+    if (!checkWrite(res, tr("ส่งเซ็น WI"))) { setTick(x => x + 1); return; }
     for (const n of res.data?.notify || []) {
       const users = (n.users || []).filter(Boolean);
       if (users.length) notifyEvent({ event: n.event, lines: [n.text], extra_user_ids: users.slice(0, 20), ref_table: 'wf_instances', ref_id: res.data.id });
     }
-    if (res.data?.blocked) toast.error(`ส่งแล้ว (${res.data.doc_no}) แต่หาผู้เซ็นไม่ได้: ${res.data.blocked}`);
-    else toast.success(`ส่งเซ็นแล้ว — ใบงาน ${res.data?.doc_no}`);
+    if (res.data?.blocked) toast.error(`${tr("ส่งแล้ว (")}${res.data.doc_no}${tr(") แต่หาผู้เซ็นไม่ได้:")} ${res.data.blocked}`);
+    else toast.success(`${tr("ส่งเซ็นแล้ว — ใบงาน")} ${res.data?.doc_no}`);
     setTick(x => x + 1);
   };
 
   const newRev = async () => {
-    if (!await askConfirm({ title: `ออก Rev.${doc.rev + 1} ของ "${doc.title}"`, message: 'คัดลอกฉบับที่อนุมัติแล้วเป็นร่างใหม่ให้แก้ · ฉบับเดิมยังอยู่ในทะเบียน', okLabel: 'ออก Rev ใหม่' })) return;
+    if (!await askConfirm({ title: `${tr("ออก Rev.")}${doc.rev + 1} ${tr("ของ \"")}${doc.title}"`, message: tr("คัดลอกฉบับที่อนุมัติแล้วเป็นร่างใหม่ให้แก้ · ฉบับเดิมยังอยู่ในทะเบียน"), okLabel: tr("ออก Rev ใหม่") })) return;
     setBusy(true);
     const res = await supabase.from('wi_documents').insert({ title: doc.title, wi_code: doc.wi_code, rev: doc.rev + 1, prev_id: doc.id, section: doc.section, unit: doc.unit, steps: doc.steps, created_by: me }).select('id').single();
     setBusy(false);
-    if (!checkWrite(res, 'ออก Rev ใหม่')) return;
-    toast.success(`สร้าง Rev.${doc.rev + 1} (ร่าง) แล้ว`);
+    if (!checkWrite(res, tr("ออก Rev ใหม่"))) return;
+    toast.success(`${tr("สร้าง Rev.")}${doc.rev + 1} ${tr("(ร่าง) แล้ว")}`);
     setTick(x => x + 1); openDoc(res.data.id);
   };
 
   const removeDraft = async () => {
-    if (!await askConfirm({ title: `ลบร่าง WI "${doc.title}"`, message: 'ลบได้เฉพาะร่างที่ยังไม่เคยส่งเซ็น · ลบแล้วกู้คืนไม่ได้', okLabel: 'ลบ' })) return;
+    if (!await askConfirm({ title: `${tr("ลบร่าง WI \"")}${doc.title}"`, message: tr("ลบได้เฉพาะร่างที่ยังไม่เคยส่งเซ็น · ลบแล้วกู้คืนไม่ได้"), okLabel: tr("ลบ") })) return;
     setBusy(true);
     const res = await supabase.from('wi_documents').delete().eq('id', doc.id).select('id');
     setBusy(false);
-    if (!checkWriteRows(res, 'ลบร่าง WI')) return;
-    toast.success('ลบร่างแล้ว');
+    if (!checkWriteRows(res, tr("ลบร่าง WI"))) return;
+    toast.success(tr("ลบร่างแล้ว"));
     const n = new URLSearchParams(sp); n.delete('id'); n.delete('tab'); setSp(n); setTick(x => x + 1);
   };
 
@@ -393,19 +393,19 @@ export default function WiBuilder() {
       const { blob, ext } = await compressScreenshotImage(f);   // สกรีนช็อต: ≤1920px/0.5MB · ตัวหนังสือยังอ่านออก
       const path = `${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage.from(BUCKET).upload(path, blob, uploadOpts({ contentType: blob.type || `image/${ext}` }));
-      if (up.error) { toast.error(`อัปโหลดรูปไม่สำเร็จ: ${up.error.message}`); return; }
+      if (up.error) { toast.error(`${tr("อัปโหลดรูปไม่สำเร็จ:")} ${up.error.message}`); return; }
       const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
       setDoc(d => ({ ...d, steps: d.steps.map(s => (s.key === key ? { ...s, image: url, marks: s.marks.map(m => ({ ...m, box: null })) } : s)) }));
       setDirty(true);
     } catch (err) {
-      toast.error(`ย่อรูปไม่สำเร็จ: ${err?.message || err} — ลองเลือกรูปใหม่`);
+      toast.error(`${tr("ย่อรูปไม่สำเร็จ:")} ${err?.message || err} ${tr("— ลองเลือกรูปใหม่")}`);
     } finally { setUploadingKey(null); }
   };
 
   const doPrint = async () => {
-    if (dirty) { toast.error('มีการแก้ที่ยังไม่บันทึก — บันทึกก่อนพิมพ์'); return; }
+    if (dirty) { toast.error(tr("มีการแก้ที่ยังไม่บันทึก — บันทึกก่อนพิมพ์")); return; }
     const ok = await printWi(doc, sign.error ? { error: sign.error } : { rows: sign.rows, docNo: sign.docNo, status: sign.status });
-    if (!ok) toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up ของเว็บนี้แล้วลองใหม่');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up ของเว็บนี้แล้วลองใหม่"));
   };
 
   const shown = useMemo(() => {
@@ -436,7 +436,7 @@ export default function WiBuilder() {
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหาชื่อเรื่อง / เลขที่ / หน่วยงาน / ผู้จัดทำ')} />
-            {list && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} จาก {list.length} เล่ม</span>}
+            {list && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} {tr('จาก')} {list.length} {tr('เล่ม')}</span>}
           </div>
           {listErr && <Notice tone="bad">{listErr}</Notice>}
           {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>กำลังโหลด…</div>
@@ -444,7 +444,7 @@ export default function WiBuilder() {
             : (
               <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead><tr>{['ชื่อเรื่อง', 'เลขที่', 'Rev', 'หน่วยงาน', 'สถานะ', 'ผู้จัดทำ', 'แก้ล่าสุด'].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{h}</th>)}</tr></thead>
+                  <thead><tr>{['ชื่อเรื่อง', 'เลขที่', 'Rev', 'หน่วยงาน', 'สถานะ', 'ผู้จัดทำ', 'แก้ล่าสุด'].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{tr(h)}</th>)}</tr></thead>
                   <tbody>
                     {shown.map(r => (
                       <tr key={r.id} onClick={() => openDoc(r.id, wiEditable(r.status) ? 'edit' : 'preview')} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>

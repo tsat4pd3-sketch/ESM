@@ -256,8 +256,8 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   };
   const copyFlow = async () => {
-    try { await navigator.clipboard.writeText(JSON.stringify(flow.nodes)); toast.success('คัดลอก flow แล้ว — Node-RED › Import › วาง'); }
-    catch { toast.error('คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต) — ใช้ปุ่มดาวน์โหลดแทน'); }
+    try { await navigator.clipboard.writeText(JSON.stringify(flow.nodes)); toast.success(tr("คัดลอก flow แล้ว — Node-RED › Import › วาง")); }
+    catch { toast.error(tr("คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต) — ใช้ปุ่มดาวน์โหลดแทน")); }
   };
 
   const usesLegacy = src.legacy_secret && !src.key_hint;
@@ -397,7 +397,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
 function KindsTab({ sources, kinds, canManage, onChanged }) {
   const [modal, setModal] = useState(null);         // null · { mode:'create' } · { mode:'edit', kind }
   const remove = async (k) => {
-    if (!await askConfirm(`ลบชนิดข้อมูล "${k.label}" (${k.key})?\nลบได้เฉพาะชนิดที่ไม่มีต้นทางเลือกอยู่และยังไม่มีข้อมูล`)) return;
+    if (!await askConfirm(`${tr("ลบชนิดข้อมูล \"")}${k.label}" (${k.key}${tr(")?\nลบได้เฉพาะชนิดที่ไม่มีต้นทางเลือกอยู่และยังไม่มีข้อมูล")}`)) return;
     try { await callAdmin('kind_delete', { key: k.key }); toast.success(`${tr('ลบชนิดข้อมูลแล้ว')}: ${k.label}`); onChanged(); }
     catch (e) { toast.error(`${tr('ลบไม่สำเร็จ')}: ${e.message}`); }
   };
@@ -639,8 +639,8 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
 /* ── รหัสลับ (แสดงครั้งเดียว · ปิดได้จากปุ่มเท่านั้น กันเผลอแตะแล้วรหัสหาย) ── */
 function KeyModal({ info, onClose }) {
   const copy = async () => {
-    try { await navigator.clipboard.writeText(info.key); toast.success('คัดลอกรหัสแล้ว'); }
-    catch { toast.error('คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง'); }
+    try { await navigator.clipboard.writeText(info.key); toast.success(tr("คัดลอกรหัสแล้ว")); }
+    catch { toast.error(tr("คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง")); }
   };
   return (
     <div className="overlay">{/* ไม่ปิดจาก backdrop — รหัสแสดงครั้งเดียว */}

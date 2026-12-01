@@ -147,10 +147,10 @@ export default function PMSchedule() {
   const cancelDefer = async (r) => {
     if (!r.plan?.id) return
     if (!deptGuard('แผน PM ของทีมนี้')) return
-    if (!await askConfirm('ยกเลิกการเลื่อนแผน กลับไปวันครบกำหนดเดิม?')) return
+    if (!await askConfirm(tr("ยกเลิกการเลื่อนแผน กลับไปวันครบกำหนดเดิม?"))) return
     const { error } = await supabaseDR.from('pm_plans').update({ deferred_to: null, defer_reason: null, defer_agreed_with: null, deferred_by: null, deferred_at: null }).eq('id', r.plan.id)
     if (error) return toast.error(error.message)
-    toast.success('ยกเลิกการเลื่อนแล้ว'); fetchData()
+    toast.success(tr("ยกเลิกการเลื่อนแล้ว")); fetchData()
   }
 
   const fetchData = async () => {
@@ -393,7 +393,7 @@ export default function PMSchedule() {
             if (cnt === 0) return null
             const on = fStatus === key
             return (
-              <div key={key} role="button" tabIndex={0} title={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${meta.label}"`}
+              <div key={key} role="button" tabIndex={0} title={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${tr(meta.label)}"`}
                 onClick={() => setFStatus(on ? '' : key)} onKeyDown={e => { if (e.key === 'Enter') setFStatus(on ? '' : key) }}
                 style={{ ...S.summaryCard(meta.color), cursor: 'pointer', ...(on ? { boxShadow: `inset 0 0 0 2px ${meta.color}` } : null) }}>
                 <div style={{ fontSize: 22, fontWeight: 900, color: meta.color, fontFamily: 'var(--font-display)' }}>{cnt}</div>
@@ -423,7 +423,7 @@ export default function PMSchedule() {
 
       {/* 🔩 อะไหล่สำหรับ PM ที่จะถึง — คิดทั้งโรงงาน (คลังใช้ร่วมกันทุกทีม) ไม่ใช่เฉพาะทีมที่เปิดอยู่ */}
       {!loading && <SpareDemandBanner todayStr={ymd(new Date())} reloadKey={spareReload}
-        onOpenPlan={(clId) => { const r = rows.find(x => x.cl.id === clId); if (r) setSpareFor(r); else toast.info('แผนนี้อยู่ทีมอื่น — สลับทีมด้านบนเพื่อเปิด') }} />}
+        onOpenPlan={(clId) => { const r = rows.find(x => x.cl.id === clId); if (r) setSpareFor(r); else toast.info(tr("แผนนี้อยู่ทีมอื่น — สลับทีมด้านบนเพื่อเปิด")) }} />}
 
       {/* ⚠️ แผนที่ไม่มีวันครบกำหนด = ระบบเตือนล่วงหน้าไม่ได้ (feedback 2026-09-23 "ตั้งไม่ได้ว่าครั้งถัดไปจะ PM เมื่อไหร่")
           ห้ามซ่อน — บอกจำนวน + ปุ่มตั้งทีเดียวหลายรายการ */}
@@ -634,11 +634,11 @@ function CycleModal({ rows, byName, byUid, deptWrite, onClose, onSaved }) {
 
   const save = async () => {
     /* 🔐 ด่านซ้ำตอนเขียนจริง — เป็นตารางเดียวกับ PMCheckData/PMSetup (QC audit 15/10) */
-    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, 'แผน PM ของทีมนี้')); return }
-    if (!valid) return toast.error('ใส่รอบ PM เป็นจำนวนวัน 1-3650')
-    if (!idleValid) return toast.error('เพดานวันจอด ใส่เป็นจำนวนวัน 1-3650 หรือเว้นว่าง')
+    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("แผน PM ของทีมนี้"))); return }
+    if (!valid) return toast.error(tr("ใส่รอบ PM เป็นจำนวนวัน 1-3650"))
+    if (!idleValid) return toast.error(tr("เพดานวันจอด ใส่เป็นจำนวนวัน 1-3650 หรือเว้นว่าง"))
     const targets = rows.filter(r => picked.has(r.cl.id))
-    if (!targets.length) return toast.error('เลือกอย่างน้อย 1 รายการ')
+    if (!targets.length) return toast.error(tr("เลือกอย่างน้อย 1 รายการ"))
     setSaving(true)
     let ok = 0; const fails = []
     for (const r of targets) {
@@ -772,10 +772,10 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
 
   const save = async () => {
     /* 🔐 ด่านซ้ำตอนเขียนจริง — เป็นตารางเดียวกับ PMCheckData/PMSetup (QC audit 15/10) */
-    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, 'แผน PM ของทีมนี้')); return }
-    if (!toDue) return toast.error('เลือกวันที่เลื่อนไป')
-    if (!reason.trim()) return toast.error('กรอกเหตุผลการเลื่อน')
-    if (!row.plan?.id) return toast.error('ยังไม่มีแผน (pm_plans) ของรายการนี้')
+    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("แผน PM ของทีมนี้"))); return }
+    if (!toDue) return toast.error(tr("เลือกวันที่เลื่อนไป"))
+    if (!reason.trim()) return toast.error(tr("กรอกเหตุผลการเลื่อน"))
+    if (!row.plan?.id) return toast.error(tr("ยังไม่มีแผน (pm_plans) ของรายการนี้"))
     setSaving(true)
     const nowIso = new Date().toISOString()
     const { error } = await supabaseDR.from('pm_plans').update({
@@ -787,7 +787,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
     checkWrite(await supabaseDR.from('pm_plan_deferrals').insert({
       plan_id: row.plan.id, checklist_id: row.cl.id, from_due: curDue || null, to_due: toDue,
       reason: reason.trim(), agreed_with: agreed.trim() || null, by_name: byName || null, by_uid: byUid || null,
-    }), 'บันทึกประวัติเลื่อน PM');
+    }), tr("บันทึกประวัติเลื่อน PM"));
     // แจ้ง Telegram (best-effort ไม่บล็อก)
     try {
       await fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification', {
@@ -799,7 +799,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
         } }),
       })
     } catch { /* เงียบ */ }
-    setSaving(false); toast.success('บันทึกการเลื่อนแผนแล้ว'); onSaved()
+    setSaving(false); toast.success(tr("บันทึกการเลื่อนแผนแล้ว")); onSaved()
   }
 
   const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 }

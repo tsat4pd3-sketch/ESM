@@ -120,8 +120,8 @@ export default function SapStockCompare() {
   const remove = async (u) => {
     if (!canUpload) return;
     if (!await askConfirm(`${tr("ลบรอบเทียบ")} ${u.file_name || ''} (${(u.slocs || []).join(', ')}) ${tr("ที่อัปโหลด")} ${when(u.created_at)}?\n${tr("ใช้เมื่ออัปโหลดไฟล์ผิด — ลบแล้วกู้คืนไม่ได้")}`)) return;
-    const ok = checkWriteRows(await supabaseDR.from('sap_stock_uploads').delete().eq('id', u.id).select('id'), 'ลบรอบเทียบ SAP');
-    if (ok) { toast.success('ลบรอบแล้ว'); setSel(null); loadUploads(); }
+    const ok = checkWriteRows(await supabaseDR.from('sap_stock_uploads').delete().eq('id', u.id).select('id'), tr("ลบรอบเทียบ SAP"));
+    if (ok) { toast.success(tr("ลบรอบแล้ว")); setSel(null); loadUploads(); }
   };
 
   const cur = uploads.find(u => u.id === sel) || null;

@@ -241,7 +241,7 @@ export default function PlanTimeline({
                           title={`#${b.seq} ${lotKeyText(b.lot)} · ${qtyText(b.lot.qty_plan)} ${tr("ชิ้น")}\n`
                             + (isTrial ? `🧪 ${tr("จองเครื่องทดลองงานใหม่")}${b.lot.trial_reason ? ` (${b.lot.trial_reason})` : ''}\n`
                               + `⏱️ ${tr("เวลานี้คือ \"ที่ขอ\" ไม่ใช่ที่ระบบคำนวณ — พาร์ทใหม่ยังไม่มี")} cycle time\n` : '')
-                            + (isUnknown ? 'ยังไม่มี cycle time — คำนวณความยาวไม่ได้'
+                            + (isUnknown ? tr('ยังไม่มี cycle time — คำนวณความยาวไม่ได้')
                               : `${spansDays ? fmtDayHm(b.startMs) : fmtHm(b.startMs)}–${spansDays ? fmtDayHm(b.endMs) : fmtHm(b.endMs)} (${fmtMin(b.runMin)})`)
                             + (run.cutLeft || run.cutRight ? '\n🔗 งานใบนี้คร่อมกะ — ทำต่อเนื่องข้ามเส้นแบ่งกะ' : '')
                             + (b.pairedWithPrev ? '\n👯 คู่ RH/LH กับใบก่อนหน้า — ปั๊มจังหวะเดียวกัน ไม่กินเวลาเพิ่ม' : '')

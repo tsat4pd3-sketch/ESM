@@ -169,7 +169,7 @@ export default function MaterialRequests() {
     const d = today();
     const fromTpl = tpl ? editorFromTemplate(tpl) : null;
     const autoNo = await issueReqNo(d);
-    if (!autoNo) toast.error('ออกเลขที่ใบอัตโนมัติไม่สำเร็จ — กรอกเลขเองหรือลองเปิดใหม่');
+    if (!autoNo) toast.error(tr("ออกเลขที่ใบอัตโนมัติไม่สำเร็จ — กรอกเลขเองหรือลองเปิดใหม่"));
     setEditor({
       req: {
         kind: 'withdraw', move_code: 'prod', request_date: d, need_date: d,
@@ -209,9 +209,9 @@ export default function MaterialRequests() {
   /* ── บันทึก ── */
   const save = async (nextStatus) => {
     const { req, items } = editor;
-    if (!req.request_date) return toast.error('ยังไม่ได้ใส่วันที่เบิก');
+    if (!req.request_date) return toast.error(tr("ยังไม่ได้ใส่วันที่เบิก"));
     const real = items.filter(it => String(it.mat_no || '').trim() || String(it.description || '').trim());
-    if (!real.length) return toast.error('ยังไม่มีรายการสินค้าสักรายการ');
+    if (!real.length) return toast.error(tr("ยังไม่มีรายการสินค้าสักรายการ"));
     const noQty = real.filter(it => !(Number(it.qty) > 0));
     if (noQty.length) return toast.error(`${tr("มี")} ${noQty.length} ${tr("รายการที่ยังไม่ได้ใส่จำนวน")}`);
 
@@ -222,7 +222,7 @@ export default function MaterialRequests() {
        เปลี่ยนวันที่เบิกข้ามเดือนก็ได้เลขของเดือนใหม่ · คนพิมพ์เลขเองแล้ว = เคารพค่าที่คนกรอก */
     if (!req.id && req._autoNo && req.doc_no === req._autoNo) {
       const fresh = await issueReqNo(req.request_date);
-      if (!fresh) return toast.error('ออกเลขที่ใบไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง');
+      if (!fresh) return toast.error(tr("ออกเลขที่ใบไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง"));
       payload.doc_no = fresh;
     }
     if (nextStatus) payload.status = nextStatus;
@@ -232,7 +232,7 @@ export default function MaterialRequests() {
       const { data, error } = await supabaseDR.from('material_requests')
         .update(payload).eq('id', id).select('id');
       if (error) return toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
-      if (!data?.length) return toast.error('บันทึกไม่สำเร็จ — ไม่พบใบนี้แล้ว');
+      if (!data?.length) return toast.error(tr("บันทึกไม่สำเร็จ — ไม่พบใบนี้แล้ว"));
     } else {
       const { data, error } = await supabaseDR.from('material_requests')
         .insert(payload).select().single();
@@ -275,7 +275,7 @@ export default function MaterialRequests() {
         req.detail ? `📝 ${String(req.detail).slice(0, 200)}` : '',
       ],
     });
-    toast.success(nextStatus ? `${tr("บันทึกและเปลี่ยนสถานะเป็น")} "${statusMeta(nextStatus).label}" ✓` : 'บันทึกแล้ว ✓');
+    toast.success(nextStatus ? `${tr("บันทึกและเปลี่ยนสถานะเป็น")} "${statusMeta(nextStatus).label}" ✓` : tr("บันทึกแล้ว ✓"));
     setEditor(null);
     load();
   };
@@ -284,7 +284,7 @@ export default function MaterialRequests() {
     const { data, error } = await supabaseDR.from('material_requests')
       .update({ status: s, updated_by_name: fullName || null }).eq('id', r.id).select('id');
     if (error) return toast.error(`${tr("เปลี่ยนสถานะไม่สำเร็จ")}: ${error.message}`);
-    if (!data?.length) return toast.error('เปลี่ยนสถานะไม่สำเร็จ');
+    if (!data?.length) return toast.error(tr("เปลี่ยนสถานะไม่สำเร็จ"));
     toast.success(`${tr("เปลี่ยนเป็น")} "${statusMeta(s).label}" ✓`);
     load();
   };
@@ -299,14 +299,14 @@ export default function MaterialRequests() {
     if (!await askConfirm(`${tr("ลบใบ")} ${r.doc_no || ''} ?\n${tr("รายการในใบจะถูกลบด้วย · ใบรายงานของเสียที่ดึงจากใบนี้ไปแล้วจะยังอยู่ แต่ลิงก์สืบย้อนจะขาด")}`)) return;
     const { error } = await supabaseDR.from('material_requests').delete().eq('id', r.id);
     if (error) return toast.error(`${tr("ลบไม่สำเร็จ")}: ${error.message}`);
-    toast.success('ลบแล้ว'); load();
+    toast.success(tr("ลบแล้ว")); load();
   };
 
   const doPrint = async (r) => {
     const { data } = await supabaseDR.from('material_request_items')
       .select('*').eq('request_id', r.id).order('seq');
     const ok = await printMaterialRequest({ req: r, items: data || [] });
-    if (!ok) toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้ก่อน');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้ก่อน"));
   };
 
   /* ── ตัวเลือกรหัสสินค้า (parts_master = ทะเบียนกลาง ตามกฎ CLAUDE.md) ── */
@@ -338,9 +338,9 @@ export default function MaterialRequests() {
   /* ── 📋 template ── */
   const saveTemplate = async () => {
     const name = String(tplSave?.name || '').trim();
-    if (!name) return toast.error('ตั้งชื่อ template ก่อน');
+    if (!name) return toast.error(tr("ตั้งชื่อ template ก่อน"));
     const row = templateFromEditor(editor.req, editor.items, name);
-    if (!row.items.length) return toast.error('ใบนี้ยังไม่มีรายการ — ใส่รายการก่อนบันทึกเป็น template');
+    if (!row.items.length) return toast.error(tr("ใบนี้ยังไม่มีรายการ — ใส่รายการก่อนบันทึกเป็น template"));
     const same = tpls.rows.find(t => t.name.trim().toLowerCase() === name.toLowerCase());
     if (same && !await askConfirm(`${tr("มี template ชื่อ")} "${same.name}" ${tr("อยู่แล้ว — บันทึกทับใช่ไหม")}?`)) return;
     const res = same
@@ -348,7 +348,7 @@ export default function MaterialRequests() {
         .update({ ...row, updated_by_name: fullName || null, updated_at: new Date().toISOString() }).eq('id', same.id).select('id')
       : await supabaseDR.from('material_request_templates')
         .insert({ ...row, created_by_name: fullName || null, updated_by_name: fullName || null }).select('id');
-    if (!checkWriteRows(res, 'บันทึก template')) return;
+    if (!checkWriteRows(res, tr("บันทึก template"))) return;
     toast.success(`${tr("บันทึก")} template "${name}" ${tr("แล้ว")}`);
     setTplSave(null); loadTpls();
   };
@@ -356,8 +356,8 @@ export default function MaterialRequests() {
     if (!await askConfirm(`${tr("ลบ")} template "${t.name}"? (${tr("ใบที่ออกไปแล้วไม่กระทบ")})`)) return;
     const res = await supabaseDR.from('material_request_templates')
       .update({ is_active: false, updated_by_name: fullName || null, updated_at: new Date().toISOString() }).eq('id', t.id).select('id');
-    if (!checkWriteRows(res, 'ลบ template')) return;
-    toast.success('ลบ template แล้ว'); loadTpls();
+    if (!checkWriteRows(res, tr("ลบ template"))) return;
+    toast.success(tr("ลบ template แล้ว")); loadTpls();
   };
 
   // ไม่มี padding บน — ระยะแท็บ→แถบกรองเป็นของ PageHeader (16px มาตรฐาน · stdsweep 05/10 เดิมเกิน 4px = 20px)

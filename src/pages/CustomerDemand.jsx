@@ -131,12 +131,12 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
   const saveAddOrder = async () => {
     const mat = addForm.mat_no.trim().toUpperCase();
     const qty = parseFloat(addForm.qty);
-    if (!mat) { toast.error('กรอก MAT No.'); return; }
+    if (!mat) { toast.error(tr("กรอก MAT No.")); return; }
     // MAT เป็นกุญแจ join (dr_products / line_stock / kanban / Rundown) — นอก Product Master ให้ถามยืนยัน ไม่บล็อกเงียบ
     // (2026-09-07 เดิมบล็อกแข็ง — user สั่ง: ทะเบียนไม่มีต้องยังใช้ค่าที่เคยบันทึกได้ · ใบจาก EDI ก็เก็บ MAT นอกทะเบียนอยู่แล้ว)
     if (!prodNames[mat] && !await askConfirm(`MAT ${mat} ${tr("ไม่มีใน Product Master — Rundown/สต็อกจะจับคู่ไม่ได้จนกว่าจะเพิ่มที่ /products · ใช้ค่านี้ต่อหรือไม่")}?`)) return;
-    if (!qty || qty <= 0) { toast.error('จำนวนต้องมากกว่า 0'); return; }
-    if (!addForm.due_date) { toast.error('เลือกวันที่ส่ง'); return; }
+    if (!qty || qty <= 0) { toast.error(tr("จำนวนต้องมากกว่า 0")); return; }
+    if (!addForm.due_date) { toast.error(tr("เลือกวันที่ส่ง")); return; }
     // ship-to นอกทะเบียน ship_to_plants (active) → ถามยืนยัน (2026-09-07 เดิมบล็อกแข็ง) — ป้าย/workflow ต่อลูกค้าจะไม่ครบจนกว่าจะตั้งที่แท็บ ⚙️ Ship-to Config
     if (addForm.customer && !(shipToCodes || []).includes(addForm.customer)
       && !await askConfirm(`Ship-to ${addForm.customer} ${tr("ไม่มีในทะเบียน — ชาร์ต/workflow ต่อลูกค้าจะไม่ครบจนกว่าจะตั้งค่าที่แท็บ ⚙️ Ship-to Config · ใช้ค่านี้ต่อหรือไม่")}?`)) return;
@@ -158,7 +158,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     let { error } = await supabaseDR.from('customer_shipping_orders').insert({ ...rec, created_by_name: fullName || null });
     if (error?.code === '42703') {
       ({ error } = await supabaseDR.from('customer_shipping_orders').insert(rec));
-      if (!error) toast.info('บันทึกแล้ว — แต่ยังไม่ได้เก็บชื่อผู้คีย์ (ยังไม่ apply migration)');
+      if (!error) toast.info(tr("บันทึกแล้ว — แต่ยังไม่ได้เก็บชื่อผู้คีย์ (ยังไม่ apply migration)"));
     }
     setAddSaving(false);
     if (error) { toast.error(error.message); return; }
@@ -177,8 +177,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const { data: del, error } = await supabaseDR.from('customer_shipping_orders')
       .delete().eq('id', o.id).eq('source', 'manual').eq('status', 'pending').select('id');
     if (error) { toast.error(error.message); return; }
-    if (!del || del.length === 0) { toast.error('ลบไม่ได้ — ใบนี้เริ่ม workflow ไปแล้ว หรือไม่ใช่ใบคีย์มือ'); load(); return; }
-    toast.success('ลบแล้ว');
+    if (!del || del.length === 0) { toast.error(tr("ลบไม่ได้ — ใบนี้เริ่ม workflow ไปแล้ว หรือไม่ใช่ใบคีย์มือ")); load(); return; }
+    toast.success(tr("ลบแล้ว"));
     setPopup(null);
     load();
   };
@@ -198,7 +198,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     }
     const why = window.prompt(`${tr("ยกเลิกใบ")} ${o.mat_no} × ${fmt(o.qty)} — ${tr("เพราะอะไร?\\n(เหตุผลจะถูกบันทึกไว้ สืบกลับได้")})`);
     if (why == null) return;
-    if (!why.trim()) { toast.error('ต้องระบุเหตุผล'); return; }
+    if (!why.trim()) { toast.error(tr("ต้องระบุเหตุผล")); return; }
     setBusy(o.id);
     const { data: upd, error } = await supabaseDR.from('customer_shipping_orders')
       .update({ status: CANCELLED, cancel_reason: why.trim(), cancelled_at: new Date().toISOString(), cancelled_by: fullName || 'Logistic' })
@@ -207,11 +207,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     if (error) {
       // คอลัมน์ยังไม่ apply = ห้ามเงียบ (คนจะคิดว่ากดแล้วไม่ติดเฉยๆ)
       toast.error(error.code === '42703'
-        ? 'ยกเลิกไม่ได้ — ยังไม่ได้ apply migration 20260925_shipping_order_cancel (แจ้ง admin)'
+        ? tr("ยกเลิกไม่ได้ — ยังไม่ได้ apply migration 20260925_shipping_order_cancel (แจ้ง admin)")
         : error.message);
       return;
     }
-    if (!upd || upd.length === 0) { toast.error('ยกเลิกไม่สำเร็จ — มีคนเลื่อนสถานะใบนี้ไปก่อนแล้ว'); await load(); return; }
+    if (!upd || upd.length === 0) { toast.error(tr("ยกเลิกไม่สำเร็จ — มีคนเลื่อนสถานะใบนี้ไปก่อนแล้ว")); await load(); return; }
     toast.success(`🚫 ${tr("ยกเลิกใบ")} ${o.mat_no} ${tr("แล้ว")}`);
     setPopup(null);
     await load();
@@ -432,7 +432,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const t = o.ship_time?.slice(0, 5);
     const inFrame = o.due_date === day ? (!t || t >= '08:00')
       : o.due_date === nextDayOf(day) ? (!!t && t < '08:00') : false;
-    if (!inFrame) { toast.error('ใบนี้ไม่ใช่ของวันงานที่กำลังดู — กำลังโหลดใหม่'); await load(); return; }
+    if (!inFrame) { toast.error(tr("ใบนี้ไม่ใช่ของวันงานที่กำลังดู — กำลังโหลดใหม่")); await load(); return; }
     const to = step.to;
     setBusy(o.id);
     const payload = { status: to };
@@ -534,7 +534,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
         if (e2?.code === '42703') {
           ({ error: e2 } = await supabaseDR.from('line_stock_transactions')
             .insert(txns.map(({ ref_shipment_id, ...t }) => t)));   // eslint-disable-line no-unused-vars
-          if (!e2) toast.info('ตัดสต็อกแล้ว แต่ยังผูกกับรอบส่งไม่ได้ — ยังไม่ได้ apply migration 20260811_stock_txn_ref_shipment (แจ้ง admin)');
+          if (!e2) toast.info(tr("ตัดสต็อกแล้ว แต่ยังผูกกับรอบส่งไม่ได้ — ยังไม่ได้ apply migration 20260811_stock_txn_ref_shipment (แจ้ง admin)"));
         }
         if (e2) { cut = 0; insertFailed = true; insertErrMsg = e2.message; }   // ข้อความเดียวไปรวมที่ shipMsg (คืนสถานะได้/ไม่ได้)
       }
@@ -1054,7 +1054,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                     img={imgOf(sap)}
                     status={{ label: plan ? '📋 แผน 862 · รอ e-SMART' : od ? ("🔴 " + tr("เลยเวลา")) : pl ? '🟠 หลุดเฟส' : statusLabel(o), color: cardColor }}
                     metric={{ label: tr("จำนวนส่ง"), value: fmt(o.qty), unit: tr("ชิ้น") }}
-                    aside={{ label: tr("รอบส่ง"), value: `🕐 ${o.ship_time ? o.ship_time.slice(0, 5) : 'ไม่ระบุเวลา'}${o.due_date !== day ? ` (เช้า ${(o.due_date || '').slice(5)})` : ''} · ${o.customer ? (custLabel ? custLabel(o.customer) : o.customer) : '—'}` }}
+                    aside={{ label: tr("รอบส่ง"), value: `🕐 ${o.ship_time ? o.ship_time.slice(0, 5) : tr('ไม่ระบุเวลา')}${o.due_date !== day ? ` (${tr('เช้า')} ${(o.due_date || '').slice(5)})` : ''} · ${o.customer ? (custLabel ? custLabel(o.customer) : o.customer) : '—'}` }}
                     rows={[
                       { k: tr("เลขลูกค้า"), v: o.customer_part_no && o.customer_part_no !== sap ? o.customer_part_no : null },
                       { k: 'PO / Dock', v: [o.order_no && `PO ${o.order_no}`, o.dock_code && `Dock ${o.dock_code}`].filter(Boolean).join(' · ') || null },
@@ -1136,7 +1136,7 @@ function WorkflowSection({ canEdit }) {
     const defRes = await supabaseDR.from('shipping_workflow_steps').select('*').is('customer', null).eq('is_active', true).order('step_no');
     if (defRes.error) { toast.error((tr('อ่านค่ามาตรฐานไม่สำเร็จ — ยังไม่ได้คัดลอก (ไม่ได้แปลว่าไม่มีค่ามาตรฐาน) ลองใหม่อีกครั้ง') + ': ') + defRes.error.message); return; }
     const defs = defRes.data;
-    if (!defs?.length) { toast.error('ยังไม่มีค่ามาตรฐานให้คัดลอก'); return; }
+    if (!defs?.length) { toast.error(tr("ยังไม่มีค่ามาตรฐานให้คัดลอก")); return; }
     const { error } = await supabaseDR.from('shipping_workflow_steps')
       .insert(defs.map(d => ({ customer: scope, step_no: d.step_no, name: d.name, offset_min: d.offset_min, requires_status: d.requires_status, deducts_stock: d.deducts_stock ?? false })));
     if (error) toast.error(error.message);
@@ -1160,10 +1160,10 @@ function WorkflowSection({ canEdit }) {
     // คอลัมน์ deducts_stock ยังไม่ apply (42703) → บันทึกส่วนที่เหลือให้ได้ก่อน แต่ต้องบอกว่าอะไรไม่ถูกบันทึก
     if (error?.code === '42703') {
       ({ error } = await supabaseDR.from('shipping_workflow_steps').update(base).eq('id', r.id));
-      if (!error) toast.info('บันทึกแล้ว แต่ "หักสต็อก" ยังตั้งไม่ได้ — ยังไม่ได้ apply migration 20260826_shipping_step_deducts_stock (แจ้ง admin)');
+      if (!error) toast.info(tr("บันทึกแล้ว แต่ \"หักสต็อก\" ยังตั้งไม่ได้ — ยังไม่ได้ apply migration 20260826_shipping_step_deducts_stock (แจ้ง admin)"));
     }
     if (error) toast.error(error.message);
-    else { toast.success('บันทึกเฟสแล้ว'); await load(); }
+    else { toast.success(tr("บันทึกเฟสแล้ว")); await load(); }
     setBusy(null);
   };
   const remove = async (r) => {
@@ -1171,7 +1171,7 @@ function WorkflowSection({ canEdit }) {
     setBusy(r.id);
     const { error } = await supabaseDR.from('shipping_workflow_steps').update({ is_active: false }).eq('id', r.id);
     if (error) toast.error(error.message);
-    else { toast.success('ลบเฟสแล้ว'); await load(); }
+    else { toast.success(tr("ลบเฟสแล้ว")); await load(); }
     setBusy(null);
   };
   const add = async () => {

@@ -356,7 +356,7 @@ export default function ScrapReport() {
     });
     if (done) setEditor(e => (e ? { ...e, items: out } : e));
     if (done) toast.success(`${tr("ระเบิดขั้นตอน")} ${done} ${tr("รายการเป็นเลข SAP ที่ตัดสต๊อกได้แล้ว")} ✓`);
-    else if (!quiet && !blocked.length) toast.info('ไม่มีแถวที่เป็นขั้นตอน (OP) ให้ระเบิด');
+    else if (!quiet && !blocked.length) toast.info(tr("ไม่มีแถวที่เป็นขั้นตอน (OP) ให้ระเบิด"));
     if (blocked.length) toast.error(`${tr("ยังไม่ได้ผูกสูตรของขั้น")}: ${[...new Set(blocked)].join(', ')} — ${tr("ไปตั้งที่ /products แท็บ BOM (เลือกแถว 🔩 ขั้นตอน) แล้วกดระเบิดอีกครั้ง")}`);
     if (dup.size) toast.info(`⚠ ${[...dup].join(', ')} ${tr("ถูกผูกไว้หลายขั้น ระบบรวมยอดให้ — เช็คว่าคีย์สูตรแบบสะสมหรือเปล่า")}`);
     return { items: out, done, blocked };
@@ -423,14 +423,14 @@ export default function ScrapReport() {
     const { data, error } = await q;
     if (error) {
       toast.error(error.code === '42P01'
-        ? 'ยังไม่ได้ apply migration ของใบเบิก — แจ้งผู้ดูแลระบบ'
+        ? tr("ยังไม่ได้ apply migration ของใบเบิก — แจ้งผู้ดูแลระบบ")
         : (tr('โหลดใบเบิกไม่สำเร็จ') + ': ') + error.message);
       return;
     }
     // ใบของไลน์นี้ขึ้นก่อน แต่ไม่ตัดใบอื่นทิ้ง (ใบเบิกอาจไม่ได้ระบุไลน์ — ไม่ใช่ช่องบังคับบนใบกระดาษ)
     const list = (data || []).slice().sort((a, b) =>
       (b.line_name === report.line_name) - (a.line_name === report.line_name));
-    if (!list.length) { toast.info('ยังไม่มีใบเบิกที่อนุมัติแล้ว — ออกใบที่หน้า QA → ใบเบิกทดสอบ'); return; }
+    if (!list.length) { toast.info(tr("ยังไม่มีใบเบิกที่อนุมัติแล้ว — ออกใบที่หน้า QA → ใบเบิกทดสอบ")); return; }
     setReqPicker(list);
   };
 
@@ -439,7 +439,7 @@ export default function ScrapReport() {
       .select('*').eq('request_id', r.id).order('seq');
     if (error) { toast.error((tr('โหลดรายการในใบเบิกไม่สำเร็จ') + ': ') + error.message); return; }
     const src = (data || []).filter(it => effQty(it) > 0);
-    if (!src.length) { toast.info('ใบนี้ไม่มีรายการที่มีจำนวน'); return; }
+    if (!src.length) { toast.info(tr("ใบนี้ไม่มีรายการที่มีจำนวน")); return; }
 
     setEditor(e => {
       const have = new Set(e.items.map(it => it.src_request_item_id).filter(Boolean));
@@ -451,7 +451,7 @@ export default function ScrapReport() {
         code: 'D', stage: 'post_process',
         src_request_item_id: it.id,
       }));
-      if (!add.length) { toast.info('รายการของใบนี้ถูกดึงเข้าใบแล้วทั้งหมด'); return e; }
+      if (!add.length) { toast.info(tr("รายการของใบนี้ถูกดึงเข้าใบแล้วทั้งหมด")); return e; }
       toast.success(`${tr("ดึง")} ${add.length} ${tr("รายการจากใบเบิก")} ${r.doc_no || ''} ✓`);
       return { ...e, items: [...e.items, ...add] };
     });
@@ -460,14 +460,14 @@ export default function ScrapReport() {
 
   const pullFromDefectLogs = async () => {
     const { report } = editor;
-    if (!report.line_name || !report.report_date) { toast.error('เลือกไลน์และวันที่ก่อน'); return; }
+    if (!report.line_name || !report.report_date) { toast.error(tr("เลือกไลน์และวันที่ก่อน")); return; }
     // ⚠️ ต้องเช็ค error — ไม่งั้นคิวรีพังจะขึ้น "ไม่พบ session ผลิต" / "ไม่มีของเสียบันทึกไว้"
     //    = บอกข้อเท็จจริงที่ผิดบนใบรายงานของเสีย ซึ่งเป็นบันทึกคุณภาพ (ห้ามล้มเหลวเงียบ)
     const { data: sess, error: sErr } = await supabaseDR.from('production_sessions').select('id')
       .eq('line_name', report.line_name).eq('work_date', report.report_date);
     if (sErr) { toast.error((tr('ดึงข้อมูลกะไม่สำเร็จ') + ': ') + sErr.message); return; }
     const ids = (sess || []).map(s => s.id);
-    if (!ids.length) { toast.info('ไม่พบ session ผลิตของไลน์/วันนี้'); return; }
+    if (!ids.length) { toast.info(tr("ไม่พบ session ผลิตของไลน์/วันนี้")); return; }
     const { data: defs, error: dErr } = await supabaseDR.from('defect_logs')
       .select('qty_ng, prod_orders(mat_no, part_name)').in('session_id', ids);
     if (dErr) { toast.error((tr('ดึงข้อมูลของเสียไม่สำเร็จ') + ': ') + dErr.message); return; }
@@ -479,7 +479,7 @@ export default function ScrapReport() {
       byMat.set(mat, cur);
     });
     const pulled = [...byMat.values()].filter(v => v.qty > 0);
-    if (!pulled.length) { toast.info('ไม่มีของเสียบันทึกไว้ในวันนี้'); return; }
+    if (!pulled.length) { toast.info(tr("ไม่มีของเสียบันทึกไว้ในวันนี้")); return; }
     // รวมกับรายการเดิม: mat ที่ดึงมาแล้ว (from_logs) อัปเดตยอด, อื่นคงไว้
     const manual = editor.items.filter(it => !it.src_defect_from_logs);
     const auto = pulled.map(v => ({ ...EMPTY_ITEM(), source: 'main', mat_no: v.mat_no, part_name: v.part_name, qty: v.qty, confirm_qty: v.qty, src_defect_from_logs: true }));
@@ -501,7 +501,7 @@ export default function ScrapReport() {
      ⚠️ ดึงเฉพาะใบถังที่ **ยังไม่เคยออกใบ** (scrap_report_id is null) — กันของก้อนเดียวถูกขออนุมัติซ้ำ */
   const pullFromRedBins = async () => {
     const { report } = editor;
-    if (!report.line_name || !report.report_date) { toast.error('เลือกไลน์และวันที่ก่อน'); return; }
+    if (!report.line_name || !report.report_date) { toast.error(tr("เลือกไลน์และวันที่ก่อน")); return; }
     const { data: bins, error } = await supabaseDR.from('quality_bin_records')
       .select('id, mat_no, part_name, part_no, qty, cause, work_date, found_img')
       .eq('bin', 'red').eq('is_active', true)
@@ -509,7 +509,7 @@ export default function ScrapReport() {
       .is('scrap_report_id', null);
     if (error) { toast.error((tr('ดึงรายการถังแดงไม่สำเร็จ') + ': ') + error.message); return; }
     if (!bins?.length) {
-      toast.info('ไม่มีรายการในถังแดงของไลน์/วันนี้ที่ยังไม่ได้ออกใบ — ถ้ายังไม่ได้ลงถัง ให้ลงที่ Daily Report ปุ่ม 🗑️ ลงถัง ก่อน');
+      toast.info(tr("ไม่มีรายการในถังแดงของไลน์/วันนี้ที่ยังไม่ได้ออกใบ — ถ้ายังไม่ได้ลงถัง ให้ลงที่ Daily Report ปุ่ม 🗑️ ลงถัง ก่อน"));
       return;
     }
     // ใบถัง 1 แถว = 1 รายการบนใบ scrap (ไม่ยุบรวม — แต่ละแท็กแดงเป็นก้อนของจริงที่ต้องสอบกลับได้)
@@ -522,7 +522,7 @@ export default function ScrapReport() {
       /* 📷 รูปจากแท็กแดงติดมาด้วย — ไม่พามา คนต้องถ่ายซ้ำตอนออกใบ ซึ่งของอาจถูกทำลายไปแล้ว */
       defect_img: b.found_img || null,
     }));
-    if (!add.length) { toast.info('รายการถังแดงทั้งหมดถูกดึงเข้าใบนี้แล้ว'); return; }
+    if (!add.length) { toast.info(tr("รายการถังแดงทั้งหมดถูกดึงเข้าใบนี้แล้ว")); return; }
     const next = [...editor.items, ...add];
     setEditor(e => (e ? { ...e, items: next } : e));
     toast.success(`${tr("ดึงจากถังแดง")} ${add.length} ${tr("รายการ ✓ — บันทึกใบแล้วระบบจะผูกใบถังกลับให้อัตโนมัติ")}`);
@@ -561,8 +561,8 @@ export default function ScrapReport() {
   };
   const saveReportInner = async () => {
     const { report, items } = editor;
-    if (items.some(it => Number(it.qty) < 0 || Number(it.confirm_qty) < 0)) { toast.error('จำนวนของเสียติดลบไม่ได้ — แก้ช่อง Q\'TY / ยืนยัน ที่มีเครื่องหมายลบ'); return; }
-    if (!report.line_name) { toast.error('เลือกไลน์'); return; }
+    if (items.some(it => Number(it.qty) < 0 || Number(it.confirm_qty) < 0)) { toast.error(tr("จำนวนของเสียติดลบไม่ได้ — แก้ช่อง Q'TY / ยืนยัน ที่มีเครื่องหมายลบ")); return; }
+    if (!report.line_name) { toast.error(tr("เลือกไลน์")); return; }
     if (!slocValid(report.storage_location)) { toast.error(`Storage Location ${tr("ไม่ถูกรูปแบบ")} — ${SLOC_FORMAT_HINT}`); return; } // 2026-09-07
     /* 🔩 ส่งอนุมัติ/อนุมัติทั้งที่ยังมีเลขขั้นตอน (OP) ค้างอยู่ = ใบนี้สโตร์เอาไปตัด SAP ไม่ได้
        ไม่บล็อก (บางใบอาจตั้งใจบันทึกไว้ก่อน) แต่ต้องถามให้คนกดรู้ตัว — ห้ามผ่านเงียบ (2026-09-15) */
@@ -589,8 +589,8 @@ export default function ScrapReport() {
       /* 🔴 นับแถว — RLS ปฏิเสธ UPDATE = 0 แถวไม่มี error แล้วจอขึ้น "บันทึกใบแล้ว ✓" ทั้งที่หัวใบไม่เปลี่ยน
          (รายการในใบด้านล่างนับแถวอยู่แล้ว ตัวหัวใบกลับไม่นับ · QC audit 09/11) */
       if (!checkWriteRows(await supabaseDR.from('scrap_reports').update(payload).eq('id', repId).select('id'),
-        'บันทึกหัวใบรายงานของเสีย',
-        { zeroMsg: 'บันทึกหัวใบไม่สำเร็จ (0 แถว — อาจมีคนลบใบไปก่อน หรือสิทธิ์เขียนไม่พอ)' })) return;
+        tr("บันทึกหัวใบรายงานของเสีย"),
+        { zeroMsg: tr("บันทึกหัวใบไม่สำเร็จ (0 แถว — อาจมีคนลบใบไปก่อน หรือสิทธิ์เขียนไม่พอ)") })) return;
     } else {
       const { data, error } = await supabaseDR.from('scrap_reports').insert({ ...payload, created_by: fullName || null }).select().single();
       if (error) { toast.error(error.message); return; }
@@ -691,9 +691,9 @@ export default function ScrapReport() {
     if (unErr) { toast.error(`${tr("ปลดใบถังแดงที่ผูกกับใบนี้ไม่สำเร็จ")}: ${unErr.message} — ${tr("ยังไม่ได้ลบใบ")}`); return; }
     /* 🔴 DELETE ที่ถูก RLS ปฏิเสธ = 0 แถวไม่มี error ⇒ ต้องนับ ไม่งั้นขึ้น "ลบแล้ว" ทั้งที่ใบยังอยู่ */
     if (!checkWriteRows(await supabaseDR.from('scrap_reports').delete().eq('id', rep.id).select('id'),
-      'ลบใบรายงานของเสีย',
-      { zeroMsg: 'ลบไม่สำเร็จ (0 แถว — อาจถูกลบไปแล้ว หรือสิทธิ์ไม่พอ) · รีเฟรชแล้วเช็คอีกครั้ง' })) { loadReports(); return; }
-    toast.success('ลบแล้ว'); loadReports();
+      tr("ลบใบรายงานของเสีย"),
+      { zeroMsg: tr("ลบไม่สำเร็จ (0 แถว — อาจถูกลบไปแล้ว หรือสิทธิ์ไม่พอ) · รีเฟรชแล้วเช็คอีกครั้ง") })) { loadReports(); return; }
+    toast.success(tr("ลบแล้ว")); loadReports();
   };
 
   const doExport = async (rep) => {
@@ -710,7 +710,7 @@ export default function ScrapReport() {
     if (!full) return;
     const { data: items } = await supabaseDR.from('scrap_report_items').select('*').eq('report_id', rep.id).order('seq');
     const ok = await printScrapReport({ report: full, items: items || [] });
-    if (!ok) toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้แล้วลองใหม่');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้แล้วลองใหม่"));
   };
 
   /* 🔍 C1 (16/11 · คำสั่ง user "นี่บังคับ export pdf ดูอย่างเดียวเลย") — ดูใบในแอปแบบอ่านอย่างเดียว
@@ -746,7 +746,7 @@ export default function ScrapReport() {
   }, [editor]);   // eslint-disable-line react-hooks/exhaustive-deps
   const closeEditor = async () => {
     if (isMobile && editor && editorSnap(editor) !== editorSnapRef.current
-      && !await askConfirm('ปิดใบนี้โดยไม่บันทึก? — ที่กรอก/แก้ไว้จะหายทั้งหมด')) return;
+      && !await askConfirm(tr("ปิดใบนี้โดยไม่บันทึก? — ที่กรอก/แก้ไว้จะหายทั้งหมด"))) return;
     setEditor(null);
   };
   const STATUS_META = { draft: { label: 'ร่าง', color: 'var(--muted)' }, submitted: { label: 'ส่งอนุมัติ', color: 'var(--amber)' }, approved: { label: 'อนุมัติแล้ว', color: 'var(--green)' } };

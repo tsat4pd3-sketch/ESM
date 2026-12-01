@@ -209,16 +209,16 @@ export default function OrgSetup() {
   const saveSigners = async () => {
     const node = sections.find(s => s.id === selSection);
     const key = secKeyOf(node);
-    if (!key) return toast.error('ส่วนงานนี้ยังไม่มี Code/ชื่อ — ตั้งก่อนบันทึกผู้เซ็น');
-    if (!canEditSigners(selSection)) return toast.error('แก้ผู้เซ็นได้เฉพาะส่วนงานของตัวเอง');
+    if (!key) return toast.error(tr("ส่วนงานนี้ยังไม่มี Code/ชื่อ — ตั้งก่อนบันทึกผู้เซ็น"));
+    if (!canEditSigners(selSection)) return toast.error(tr("แก้ผู้เซ็นได้เฉพาะส่วนงานของตัวเอง"));
     setSgSaving(true);
     const row = { section: key, manager_name: sgManager || null, ta_name: sgTA || null, hrm_name: sgHRM || null, updated_at: new Date().toISOString() };
     // ⚠️ นับแถวที่เขียนจริง — RLS ปฏิเสธแล้วเงียบ (คืน 200 ไม่มี error) จะขึ้น toast เขียวทั้งที่ไม่ได้บันทึก
     const { data: wrote, error } = await supabase.from('section_signers')
       .upsert(row, { onConflict: 'section' }).select('section');
-    if (error) toast.error(error.code === '42501' ? 'ไม่มีสิทธิ์แก้ผู้เซ็นใบค่าฝีมือ' : 'Error: ' + error.message);
-    else if (!wrote?.length) toast.error('บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้ผู้เซ็นของส่วนงานนี้');
-    else { setSignersMap(m => ({ ...m, [key]: row })); toast.success('บันทึกผู้เซ็นแล้ว'); }
+    if (error) toast.error(error.code === '42501' ? tr("ไม่มีสิทธิ์แก้ผู้เซ็นใบค่าฝีมือ") : 'Error: ' + error.message);
+    else if (!wrote?.length) toast.error(tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้ผู้เซ็นของส่วนงานนี้"));
+    else { setSignersMap(m => ({ ...m, [key]: row })); toast.success(tr("บันทึกผู้เซ็นแล้ว")); }
     setSgSaving(false);
   };
 
@@ -237,7 +237,7 @@ export default function OrgSetup() {
   };
 
   const handleSave = async () => {
-    if (!formName.trim()) return toast.error('กรุณากรอกชื่อ');
+    if (!formName.trim()) return toast.error(tr("กรุณากรอกชื่อ"));
     /* guard ชั้นสอง — ซ่อนปุ่ม/กรองลิสต์อย่างเดียวไม่พอ (โมดัลอาจเปิดค้างไว้ตอนสิทธิ์เปลี่ยน)
        🔴 รวม "ปลายทาง" ด้วย — payload เขียน parent_id ตัวใหม่ เช็คแต่แถวเดิม = ย้ายออกนอกส่วนงานได้ */
     const block = orgSaveBlockReason({ kind: modal.kind, parentId: modal.parentId, editing: modal.editing }, scopeCtx);
@@ -246,7 +246,7 @@ export default function OrgSetup() {
     const linkedLine = modal.kind === 'line' && !!formRefLineId;
     const linkedCC = linkedLine ? (lineById[String(formRefLineId)]?.cost_center || '') : '';
     if (COST_CENTER_REQUIRED.includes(modal.kind) && !linkedLine && !formCostCenter.trim()) {
-      return toast.error('กรุณากรอก Cost Center');
+      return toast.error(tr("กรุณากรอก Cost Center"));
     }
     if (!linkedLine && formCostCenter.trim()) {
       const dup = nodes.find(n =>
@@ -263,7 +263,7 @@ export default function OrgSetup() {
     let cascade = null;
     if (keyChg) {
       const refs = await loadOrgNodeRefs(supabase, editNode, nodes);
-      if (refs.partial) return toast.error('ยังไม่บันทึก — ตรวจไม่ครบว่ามีใครอ้างชื่อเดิมอยู่ · ลองใหม่อีกครั้ง');
+      if (refs.partial) return toast.error(tr("ยังไม่บันทึก — ตรวจไม่ครบว่ามีใครอ้างชื่อเดิมอยู่ · ลองใหม่อีกครั้ง"));
       const affected = (refs.textEmp || 0) + (refs.textProf || 0);
       if (affected) {
         if (!await askConfirm(`${tr("เปลี่ยน")} "${keyChg.from}" → "${keyChg.to}" ?\n\n`
@@ -293,7 +293,7 @@ export default function OrgSetup() {
       ? await supabase.from('org_nodes').update(payload).eq('id', editNode.id).select('id')
       : await supabase.from('org_nodes').insert({ ...payload, sort_order: nodes.length + 1 }).select('id');
     if (error)        { setSaving(false); return toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message); }
-    if (!wrote?.length) { setSaving(false); return toast.error('บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้ หรือรายการนี้ถูกลบไปแล้ว'); }
+    if (!wrote?.length) { setSaving(false); return toast.error(tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้ หรือรายการนี้ถูกลบไปแล้ว")); }
     // ไล่เปลี่ยน "สำเนาชื่อ" ตามคีย์ใหม่ — เขียนไม่ได้ต้องบอกว่าชื่อไม่ตรงกันแล้ว ห้าม toast เขียวทับ
     const casc = cascade ? await renameOrgRefs(supabase, editNode, cascade.from, cascade.to, nodes) : null;
     setSaving(false);
@@ -305,7 +305,7 @@ export default function OrgSetup() {
         // 🔴 คีย์ชนกับโหนดต่างชั้น ⇒ ไม่ไล่เปลี่ยนให้ (อาจเป็นของอีกโหนด) — ต้องบอก ห้ามเงียบ
         + (casc.skipped?.length ? ` · ${tr("ไม่ได้เปลี่ยน")} ${casc.skipped.join(', ')} (${tr("ชื่อชนกับหน่วยต่างชั้น — แก้เองที่หน้านั้น")})` : ''));
     } else {
-      toast.success(editNode ? 'แก้ไขสำเร็จ' : 'เพิ่มสำเร็จ');
+      toast.success(editNode ? tr("แก้ไขสำเร็จ") : tr("เพิ่มสำเร็จ"));
     }
     setModal(null);
     fetchAll();
@@ -329,7 +329,7 @@ export default function OrgSetup() {
 
   const handleDelete = async (node) => {
     // ไม่มี id = แถวเพี้ยน · ยิง delete ไม่ได้อยู่แล้ว และนับของที่อ้างถึงก็เชื่อไม่ได้ ⇒ ไม่แตะเลย
-    if (!node?.id) return toast.error('ลบไม่ได้: แถวนี้ไม่มี id — รีเฟรชหน้าแล้วลองใหม่');
+    if (!node?.id) return toast.error(tr("ลบไม่ได้: แถวนี้ไม่มี id — รีเฟรชหน้าแล้วลองใหม่"));
     // กันลบทั้งที่ยังมีลูก — เดิม confirm บอก "ลบลูกทั้งหมด" แต่โค้ดลบแค่ node เดียว (พึ่ง cascade)
     // ถ้าไม่มี cascade ลูกจะกำพร้า parent_id ค้าง · ให้ย้าย/ลบลูกก่อน หรือกด "ปิดใช้งาน" แทน
     /* 🔴 บอกให้ได้ว่า "ลูกคือใคร" — เดิมบอกแค่จำนวน ผู้ใช้เลยหาไม่เจอว่าต้องไปลบอะไรที่ไหน
@@ -340,7 +340,7 @@ export default function OrgSetup() {
       const names = children.slice(0, 6).map(c => c.name).join(', ')
                   + (children.length > 6 ? ` …${tr("อีก")} ${children.length - 6}` : '');
       return toast.error(`${tr("ลบไม่ได้")}: "${node.name}" ${tr("ยังมี")}${kinds}${tr("ลูก")} ${children.length} ${tr("รายการ")} — ${names}`
-        + ' · ย้าย/ลบลูกก่อน หรือกด "ปิดใช้งาน" แทน');
+        + tr(" · ย้าย/ลบลูกก่อน หรือกด \"ปิดใช้งาน\" แทน"));
     }
     /* 🔴 relate table ไม่ได้มีแค่ "ลูกในผัง" — ตารางอื่นชี้โหนดนี้อยู่ด้วย (05/10 วัดจริง)
          employees.org_node_id 308 แถว · profiles.org_node_id 72 · org_assignments 4
@@ -351,14 +351,14 @@ export default function OrgSetup() {
     const blocked = orgRefBlockMessage(node, refs);
     if (blocked) return toast.error(blocked);
     if (!await askConfirm(`${tr("ลบ")} "${node.name}" ?` + orgRefDeleteNote(refs)
-      + '\n\n(ถ้าเคยผูกกับข้อมูลอื่นแนะนำ "ปิดใช้งาน" แทนการลบ)')) return;
+      + tr("\n\n(ถ้าเคยผูกกับข้อมูลอื่นแนะนำ \"ปิดใช้งาน\" แทนการลบ)"))) return;
     const { data: gone, error } = await supabase.from('org_nodes').delete().eq('id', node.id).select('id');
     // FK ฝั่ง DB เป็น restrict แล้ว (migration 20261005) — ด่านชั้นสองกันกรณีมีคนผูกเพิ่มระหว่างที่เปิดจอค้าง
     if (error) return toast.error(error.code === '23503'
       ? `${tr("ลบไม่ได้: ยังมีข้อมูลอื่นผูกกับ")} "${node.name}" ${tr("อยู่ (เพิ่งถูกผูกเพิ่ม?) — รีเฟรชแล้วลองอีกครั้ง")}`
       : (tr('ลบไม่สำเร็จ') + ': ') + error.message);
-    if (!gone?.length) return toast.error('ลบไม่สำเร็จ — ไม่มีสิทธิ์ลบ หรือรายการนี้ถูกลบไปแล้ว');
-    toast.success('ลบสำเร็จ');
+    if (!gone?.length) return toast.error(tr("ลบไม่สำเร็จ — ไม่มีสิทธิ์ลบ หรือรายการนี้ถูกลบไปแล้ว"));
+    toast.success(tr("ลบสำเร็จ"));
     if (node.kind === 'section' && selSection === node.id) setSelSection(null);
     if (node.kind === 'department' && selDept === node.id) setSelDept(null);
     if (node.kind === 'line' && selLine === node.id) setSelLine(null);

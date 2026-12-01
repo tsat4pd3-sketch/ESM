@@ -331,7 +331,7 @@ export default function AddUser() {
     if (!newPos?.level) { setError('เพิ่มตำแหน่ง: เลือกระดับงานของตำแหน่งนี้'); return; }
     if (posOpts().some(p => p.value === key)) { setF('position', key); setNewPos(null); return; }   // มีอยู่แล้ว = เลือกให้เลย
     setNewPosSaving(true);
-    const ok = checkWrite(await supabase.from('positions').insert({ key, label_th: label, level: newPos.level, sort_order: 100 + posOpts().length }), 'เพิ่มตำแหน่ง');
+    const ok = checkWrite(await supabase.from('positions').insert({ key, label_th: label, level: newPos.level, sort_order: 100 + posOpts().length }), tr("เพิ่มตำแหน่ง"));
     setNewPosSaving(false);
     if (!ok) return;
     clearPositionsCache();
@@ -389,7 +389,7 @@ export default function AddUser() {
       setError(duplicateEmployeeText(again.row, { code }));
       return;
     }
-    if (!checkWrite(res, 'เพิ่มพนักงานเข้าฐาน')) return;
+    if (!checkWrite(res, tr("เพิ่มพนักงานเข้าฐาน"))) return;
     const created = res.data;
     setEmps(prev => [...prev, created].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'th')));
     setForm(f => ({ ...f, employeeId: created.id, fullName: created.name || f.fullName }));
@@ -470,7 +470,7 @@ export default function AddUser() {
       .eq('id', u.id).select('id');
     // RLS ปฏิเสธ update = 0 แถว ไม่ error → ต้องนับแถว ห้ามขึ้นว่าสำเร็จลอยๆ
     // ⚠️ ปุ่มนี้อยู่บนตาราง (modal ปิดอยู่) — setError แสดงเฉพาะใน modal ⇒ ต้องเป็น toast ไม่งั้นล้มเงียบ (QC 05/10)
-    if (error || !data?.length) { toast.error((tr('อัปเดตไม่สำเร็จ') + ': ') + (error?.message || 'ไม่มีสิทธิ์แก้บัญชีนี้')); return; }
+    if (error || !data?.length) { toast.error((tr('อัปเดตไม่สำเร็จ') + ': ') + (error?.message || tr("ไม่มีสิทธิ์แก้บัญชีนี้"))); return; }
     setMessage(`${tr("อัปเดต")} "${u.full_name}" ${tr("ให้ตรงกับฐานพนักงานแล้ว")}`);
     fetchUsers();
   };
@@ -577,7 +577,7 @@ export default function AddUser() {
       fetchUsers();
       return;
     }
-    const ok = checkWriteRows(res, 'ผูกบัญชีกับพนักงาน');
+    const ok = checkWriteRows(res, tr("ผูกบัญชีกับพนักงาน"));
     setTriBusy(null);
     if (!ok) return;
     toast.success(`${tr("ผูก")} "${u.full_name || u.email}" ${tr("กับ")} ${emp.name} ${tr("แล้ว — ทีม/ไลน์/ส่วนงานจะอ่านจากฐานพนักงานต่อไป")}`);
@@ -590,10 +590,10 @@ export default function AddUser() {
       + tr('บัญชีกลางไม่ผูกตัวตนพนักงาน และจะไม่ขึ้นในคิวนี้อีก'))) return;
     setTriBusy(u.id);
     const ok = checkWriteRows(await supabase.from('profiles')
-      .update({ account_kind: 'shared' }).eq('id', u.id).select('id'), 'ตั้งเป็นบัญชีกลาง');
+      .update({ account_kind: 'shared' }).eq('id', u.id).select('id'), tr("ตั้งเป็นบัญชีกลาง"));
     setTriBusy(null);
     if (!ok) return;
-    toast.success('ตั้งเป็นบัญชีกลางแล้ว');
+    toast.success(tr("ตั้งเป็นบัญชีกลางแล้ว"));
     fetchUsers();
   };
 
@@ -602,7 +602,7 @@ export default function AddUser() {
     const bad = errs.filter(Boolean);
     if (!bad.length) { setMessage(okMsg); return; }
     setMessage(null);
-    toast.error(`${okMsg.replace('สำเร็จ', '')}${tr("แล้ว แต่บางส่วนตั้งไม่สำเร็จ")} — ${bad.join(' · ')} (${tr("เปิดแก้บัญชีนี้แล้วบันทึกซ้ำ")})`);
+    toast.error(`${okMsg.replace(tr("สำเร็จ"), '')}${tr("แล้ว แต่บางส่วนตั้งไม่สำเร็จ")} — ${bad.join(' · ')} (${tr("เปิดแก้บัญชีนี้แล้วบันทึกซ้ำ")})`);
   };
 
   // ป้องกันบั๊ก fail-open: ถ้า supervisor/leader ไม่มี section/line_id ทุกหน้าที่กรองข้อมูลตาม

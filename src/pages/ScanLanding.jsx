@@ -296,9 +296,9 @@ export default function ScanLanding() {
     const r = await savePpeChecks(supabase, { emp, workDateStr: ppe.workDateStr,
       required: ppe.required, okByItemId: ppe.okBy, userId: u?.user?.id });
     if (!r.ok) { setPpe(p => ({ ...p, saving: false })); return; }   // toast แดงขึ้นให้แล้ว
-    if (!r.legacySynced) toast.error('บันทึกผลตรวจ PPE แล้ว แต่ซิงก์กับใบเช็คชื่อไม่สำเร็จ — ตรวจซ้ำที่หน้าเช็คชื่อ');
+    if (!r.legacySynced) toast.error(tr("บันทึกผลตรวจ PPE แล้ว แต่ซิงก์กับใบเช็คชื่อไม่สำเร็จ — ตรวจซ้ำที่หน้าเช็คชื่อ"));
     const miss = ppe.required.filter(i => !ppe.okBy[String(i.id)]);
-    toast.success(miss.length ? `${tr("บันทึกแล้ว — ขาด")} ${miss.length} ${tr("ชิ้น")}` : '✓ PPE ครบ');
+    toast.success(miss.length ? `${tr("บันทึกแล้ว — ขาด")} ${miss.length} ${tr("ชิ้น")}` : tr("✓ PPE ครบ"));
     setPpe(p => ({ ...p, saving: false, done: miss.length ? 'missing' : 'ok', missN: miss.length }));
   };
 

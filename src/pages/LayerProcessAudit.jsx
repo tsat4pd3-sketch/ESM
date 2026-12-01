@@ -117,7 +117,7 @@ function SignPadModal({ title, onCancel, onDone }) {
   const move = (e) => { if (!drawing.current) return; e.preventDefault(); const c = cvRef.current, ctx = c.getContext('2d'), p = pos(e); ctx.strokeStyle = '#111'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(last.current.x, last.current.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last.current = p; dirty.current = true; };
   const up = () => { drawing.current = false; };
   const clear = () => { const c = cvRef.current, ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); dirty.current = false; };
-  const done = () => { if (!dirty.current) { toast.error('ยังไม่ได้เซ็น'); return; } cvRef.current.toBlob(b => b && onDone(b), 'image/png'); };
+  const done = () => { if (!dirty.current) { toast.error(tr("ยังไม่ได้เซ็น")); return; } cvRef.current.toBlob(b => b && onDone(b), 'image/png'); };
   return (
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 620px)' }}>
@@ -156,7 +156,7 @@ export default function LayerProcessAudit() {
     const w = qWrite(q);
     if (w.ok) return true;
     toast.error(q?.line_name ? writeBlockText(w, { what }) 
-      : 'ข้อนี้เป็น "ข้อกลาง" ใช้ทุกไลน์ทั้งโรงงาน — แก้/ลบได้เฉพาะผู้ที่มีสิทธิ์ข้ามหน่วยงาน (ขอจากแอดมิน)');
+      : tr("ข้อนี้เป็น \"ข้อกลาง\" ใช้ทุกไลน์ทั้งโรงงาน — แก้/ลบได้เฉพาะผู้ที่มีสิทธิ์ข้ามหน่วยงาน (ขอจากแอดมิน)"));
     return false;
   };
   const canRecord = can('lpa', 'record', role);
@@ -355,7 +355,7 @@ export default function LayerProcessAudit() {
     const { list, error } = await fetchStationNames();
     if (monthKeyRef.current !== key) return;   // เปลี่ยนไลน์ระหว่างรอ = จุดงานของไลน์เก่า ห้ามเททับหัวแผนใหม่
     if (error) { toast.error((tr('ดึงจุดงานไม่สำเร็จ') + ': ') + error.message); return; }
-    if (!list.length) { toast.info('ไลน์นี้ยังไม่มีจุดงานในผัง — ตั้งจุดงานที่หน้า Line Setup ก่อน'); return; }
+    if (!list.length) { toast.info(tr("ไลน์นี้ยังไม่มีจุดงานในผัง — ตั้งจุดงานที่หน้า Line Setup ก่อน")); return; }
     setQHeader(prev => ({ ...prev, stations: list.join('\n') }));
     setQDirty(true);
     toast.success(`${tr("ดึง")} ${list.length} ${tr("จุดงานมาเป็นสถานีตรวจแล้ว — แก้ไข/เพิ่มเองได้")}`);
@@ -427,7 +427,7 @@ export default function LayerProcessAudit() {
 
   const autoFillPlan = () => {
     const stationList = (plan?.stations || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-    if (!stationList.length) { toast.error('กรอกรายชื่อสถานีตรวจ (Station) ก่อน — บรรทัดละชื่อ'); return; }
+    if (!stationList.length) { toast.error(tr("กรอกรายชื่อสถานีตรวจ (Station) ก่อน — บรรทัดละชื่อ")); return; }
     const nDays = daysInMonth(selMonth);
     const working = [];
     for (let d = 1; d <= nDays; d++) if (!isHoliday(dateOf(selMonth, d))) working.push(d);
@@ -484,7 +484,7 @@ export default function LayerProcessAudit() {
         const { error: insErr } = await supabase.from('lpa_plan_days').insert(rows);
         if (insErr) throw insErr;
       }
-      toast.success('บันทึกแผน LPA เรียบร้อย');
+      toast.success(tr("บันทึกแผน LPA เรียบร้อย"));
       loadMonth();
     } catch (e) { toast.error((tr('บันทึกแผนไม่สำเร็จ') + ': ') + e.message); }
     finally { setSavingPlan(false); }
@@ -584,7 +584,7 @@ export default function LayerProcessAudit() {
   // เติมแผนอัตโนมัติทั้งไตรมาส — ครอบทุกจุดงาน "ภายในแต่ละเดือน" (แจกหลายสถานี/วันถ้าจุดงาน > วันทำงาน)
   const autoFillQuarter = () => {
     const stationList = (qHeader.stations || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-    if (!stationList.length) { toast.error('กรอก/ดึงรายชื่อสถานี (Station) ก่อน'); return; }
+    if (!stationList.length) { toast.error(tr("กรอก/ดึงรายชื่อสถานี (Station) ก่อน")); return; }
     /* 🔴 P3 (24/11): เติมเฉพาะวันนี้เป็นต้นไป — วันที่ผ่านแล้วคงของเดิมทุกช่อง (กฎใน lpaAutoFillQuarter) */
     const today = getWorkDate();
     const months = qMonths.map(mk => {
@@ -627,7 +627,7 @@ export default function LayerProcessAudit() {
           .map(d => ({ plan_id: saved.id, day: d.day, station: d.station || null, plan_leader: !!d.plan_leader, plan_supervisor: !!d.plan_supervisor, plan_manager: !!d.plan_manager, plan_gm: !!d.plan_gm }));
         if (rows.length) { const { error: e2 } = await supabase.from('lpa_plan_days').insert(rows); if (e2) throw e2; }
       }
-      toast.success('บันทึกแผน LPA ทั้งไตรมาสเรียบร้อย');
+      toast.success(tr("บันทึกแผน LPA ทั้งไตรมาสเรียบร้อย"));
       loadQuarter(); loadMonth();
     } catch (e) { toast.error((tr('บันทึกแผนไม่สำเร็จ') + ': ') + e.message); }
     finally { setSavingPlan(false); }
@@ -724,12 +724,12 @@ export default function LayerProcessAudit() {
 
   const handleSignDone = async (blob) => {
     if (!lineGuard('ใบตรวจ LPA ของไลน์นี้')) return;
-    if (!isSelfName(draft?.auditor_name, fullName)) { setShowSignPad(false); toast.error('เซ็นได้เฉพาะผู้ตรวจที่ระบุในใบ (ต้อง login เป็นคนนั้น)'); return; }
+    if (!isSelfName(draft?.auditor_name, fullName)) { setShowSignPad(false); toast.error(tr("เซ็นได้เฉพาะผู้ตรวจที่ระบุในใบ (ต้อง login เป็นคนนั้น)")); return; }
     const keyAtSign = draftKeyRef.current;
     setShowSignPad(false);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user?.id) { toast.error('เซสชันหมดอายุ — กรุณา login ใหม่'); return; }
+      if (!user?.id) { toast.error(tr("เซสชันหมดอายุ — กรุณา login ใหม่")); return; }
       const path = `${user.id}/lpa_${Date.now()}.png`;
       const { error } = await supabase.storage.from('signatures').upload(path, blob, uploadOpts({ contentType: 'image/png' }));
       if (error) { toast.error((tr('อัปโหลดลายเซ็นไม่สำเร็จ') + ': ') + error.message); return; }
@@ -741,9 +741,9 @@ export default function LayerProcessAudit() {
         if (oldPath.startsWith(`${user.id}/`)) supabase.storage.from('signatures').remove([oldPath]).catch(() => {});
       }
       /* ใบร่างเปลี่ยนไปแล้วระหว่างอัปโหลด = ลายเซ็นนี้ไม่ใช่ของใบที่เห็นอยู่ ห้ามแปะทับ */
-      if (draftKeyRef.current !== keyAtSign) { toast.info('เปลี่ยนใบตรวจระหว่างบันทึกลายเซ็น — เซ็นใหม่ในใบที่ต้องการ'); return; }
+      if (draftKeyRef.current !== keyAtSign) { toast.info(tr("เปลี่ยนใบตรวจระหว่างบันทึกลายเซ็น — เซ็นใหม่ในใบที่ต้องการ")); return; }
       setDraft(prev => ({ ...prev, auditor_sig_url: url }));
-      toast.success('บันทึกลายเซ็นแล้ว');
+      toast.success(tr("บันทึกลายเซ็นแล้ว"));
     } catch (e) { toast.error((tr('เกิดข้อผิดพลาด') + ': ') + e.message); }
   };
 
@@ -751,15 +751,15 @@ export default function LayerProcessAudit() {
      เจ้าตัว login แล้วกดเซ็น ⇒ เขียนลายเซ็นโปรไฟล์ของตัวเองลงใบ · ไม่มีลายเซ็นโปรไฟล์ = เปิดแผ่นเซ็นแทน */
   const signAsAuditor = async () => {
     if (!draft?.id) return;
-    if (!isSelfName(draft.auditor_name, fullName)) { toast.error('เซ็นได้เฉพาะผู้ตรวจที่ระบุในใบ (ต้อง login เป็นคนนั้น)'); return; }
+    if (!isSelfName(draft.auditor_name, fullName)) { toast.error(tr("เซ็นได้เฉพาะผู้ตรวจที่ระบุในใบ (ต้อง login เป็นคนนั้น)")); return; }
     if (!lineGuard('ใบตรวจ LPA ของไลน์นี้')) return;
     const mySig = myProfile?.signature_url || null;
     if (!mySig) { setShowSignPad(true); return; }
     const res = await supabase.from('lpa_audits').update({ auditor_sig_url: mySig, updated_at: new Date().toISOString() })
       .eq('id', draft.id).select('id');
-    if (!checkWriteRows(res, 'เซ็นผู้ตรวจ LPA')) return;
+    if (!checkWriteRows(res, tr("เซ็นผู้ตรวจ LPA"))) return;
     setDraft(prev => (prev?.id === draft.id ? { ...prev, auditor_sig_url: mySig } : prev));
-    toast.success('เซ็นผู้ตรวจแล้ว');
+    toast.success(tr("เซ็นผู้ตรวจแล้ว"));
   };
 
   const saveAudit = async () => {
@@ -851,7 +851,7 @@ export default function LayerProcessAudit() {
     if (!await askConfirm(`${tr("ลบผลตรวจ")} ${thDate(auditDate)} ${SHIFT_META[selShift]} ${tr("ชั้น")} ${LAYERS.find(l => l.key === auditLayer)?.label}?`)) return;
     const { error } = await supabase.from('lpa_audits').delete().eq('id', draft.id);
     if (error) { toast.error((tr('ลบไม่สำเร็จ') + ': ') + error.message); return; }
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
     setDraft(prev => ({ ...prev, id: null, answers: {} }));
     loadMonth();
   };
@@ -859,7 +859,7 @@ export default function LayerProcessAudit() {
   /* ═════════ TAB: คำถาม master ═════════ */
   const saveQuestion = async () => {
     if (!qGuard(qEditing, 'คำถามของไลน์นี้')) return;
-    if (!qEditing.question?.trim()) { toast.error('กรอกคำถาม'); return; }
+    if (!qEditing.question?.trim()) { toast.error(tr("กรอกคำถาม")); return; }
     const row = {
       ...(qEditing.id ? { id: qEditing.id } : {}),
       category: qEditing.category, seq: Number(qEditing.seq) || 0, question: qEditing.question.trim(),
@@ -870,7 +870,7 @@ export default function LayerProcessAudit() {
     };
     const { error } = await supabase.from('lpa_questions').upsert(row, { onConflict: 'id' });
     if (error) { toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message); return; }
-    toast.success('บันทึกคำถามแล้ว');
+    toast.success(tr("บันทึกคำถามแล้ว"));
     setQEditing(null);
     const { data: qs } = await supabase.from('lpa_questions').select('*').order('seq');
     setQuestions(qs || []);
@@ -908,7 +908,7 @@ export default function LayerProcessAudit() {
     const { error } = await supabase.from('lpa_questions').delete().eq('id', q.id);
     if (error) { toast.error(error.message); return; }
     setQuestions(prev => prev.filter(x => x.id !== q.id));
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
   };
 
   /* ═════════ PRINT: ใบแผน (Layer Process Audit Plan) ═════════ */
@@ -993,7 +993,7 @@ table{border-collapse:collapse}
 <script>window.onload = () => window.print();</script>
 </body></html>`;
       const w = window.open('', '_blank');
-      if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่'); return; }
+      if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่")); return; }
       w.document.write(html);
       w.document.close();
     } finally { setPrinting(false); }
@@ -1128,7 +1128,7 @@ ${issuesHtml}
 <script>window.onload = () => window.print();</script>
 </body></html>`;
       const w = window.open('', '_blank');
-      if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่'); return; }
+      if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่")); return; }
       w.document.write(html);
       w.document.close();
     } finally { setPrinting(false); }

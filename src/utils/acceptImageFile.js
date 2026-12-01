@@ -28,6 +28,7 @@
 import { toast } from '../components/Toast';
 import { looksLikeImage, isGifFile } from './imageFileKind';
 import { toDecodableImage } from './heicToJpeg';
+import { tr } from './i18n.js';
 
 /**
  * @param file ไฟล์จาก `e.target.files?.[0]` (รับ `undefined`/`null` ได้ — คืน null เงียบๆ)
@@ -38,18 +39,18 @@ export async function acceptImageFile(file, { allowGif = true } = {}) {
   if (!file) return null;                       // ผู้ใช้กดยกเลิก — ไม่ใช่ error ไม่ต้องเตือน
 
   if (!looksLikeImage(file)) {
-    toast.error(`"${file.name}" ไม่ใช่ไฟล์รูป — ใช้ JPG / PNG / WEBP / HEIC (รูปจาก iPhone ใช้ได้)`);
+    toast.error(`"${file.name}${tr("\" ไม่ใช่ไฟล์รูป — ใช้ JPG / PNG / WEBP / HEIC (รูปจาก iPhone ใช้ได้)")}`);
     return null;
   }
   if (!allowGif && isGifFile(file)) {
-    toast.error('ไม่รับไฟล์ GIF — บีบขนาดไม่ได้ (เฉลี่ย 4.3 MB/รูป) · บันทึกเป็น JPG หรือ PNG ก่อน');
+    toast.error(tr("ไม่รับไฟล์ GIF — บีบขนาดไม่ได้ (เฉลี่ย 4.3 MB/รูป) · บันทึกเป็น JPG หรือ PNG ก่อน"));
     return null;
   }
   try {
     return await toDecodableImage(file);        // ไม่ใช่ HEIC = คืนไฟล์เดิม ไม่มี overhead
   } catch (e) {
     // ข้อความจาก heicToJpeg ชี้ทางแก้อยู่แล้ว (HEIC_FAIL_MSG / HEIC_STUCK_MSG) — ห้ามแทนที่
-    toast.error(e?.message || 'อ่านไฟล์รูปไม่ได้ — ลองบันทึกเป็น JPG แล้วเลือกใหม่');
+    toast.error(e?.message || tr("อ่านไฟล์รูปไม่ได้ — ลองบันทึกเป็น JPG แล้วเลือกใหม่"));
     return null;
   }
 }

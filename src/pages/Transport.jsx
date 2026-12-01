@@ -57,12 +57,12 @@ export default function Transport() {
   // แก้ความจุ (กล่อง/kanban ต่อเที่ยว) — ใช้คำนวณ load รอบส่ง (ต้อง apply migration 20260803 ก่อน)
   const saveVehCapacity = async (code, cap) => {
     const { error } = await supabaseDR.from('transport_vehicles').update({ capacity_pkg: cap }).eq('code', code);
-    if (error) return toast.error(error.message.includes('capacity_pkg') ? 'ยังไม่ apply migration ความจุรถ (20260803_transport_vehicle_capacity)' : error.message);
+    if (error) return toast.error(error.message.includes('capacity_pkg') ? tr("ยังไม่ apply migration ความจุรถ (20260803_transport_vehicle_capacity)") : error.message);
     setVehicles(vs => vs.map(v => v.code === code ? { ...v, capacity_pkg: cap } : v));
   };
   const saveDwell = async (min) => {
     setDwellMin(min);
-    checkWrite(await supabaseDR.from('transport_settings').upsert({ id: 1, dwell_min: min, updated_by_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' }), 'บันทึกเวลาจอด');
+    checkWrite(await supabaseDR.from('transport_settings').upsert({ id: 1, dwell_min: min, updated_by_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' }), tr("บันทึกเวลาจอด"));
   };
 
   const load = useCallback(async () => {
@@ -175,7 +175,7 @@ export default function Transport() {
   // สลับบทบาทจุดจอด load ⇄ drop (เก็บต่อแถว stop ของรอบนั้น)
   const saveStopAction = async (stopId, action) => {
     const { error } = await supabaseDR.from('transport_round_stops').update({ action, updated_by_name: fullName }).eq('id', stopId);
-    if (error) return toast.error(error.message.includes('action') ? 'ยังไม่ apply migration บทบาทจุดจอด (20260803_transport_stop_action)' : error.message);
+    if (error) return toast.error(error.message.includes('action') ? tr("ยังไม่ apply migration บทบาทจุดจอด (20260803_transport_stop_action)") : error.message);
     await load();
   };
 
@@ -415,9 +415,9 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
   // ✨ หาลำดับแวะที่ระยะรวมสั้นสุด (TSP บนกราฟถนนจริง) — ล็อกจุดแรกเป็นต้นทาง (มักเป็น Store)
   const optimizeOrder = () => {
     const res = bestStopOrder(nodes, edges, stopIds);
-    if (!res) return toast.error('เรียงให้ไม่ได้ — ถนนขาดช่วง หรือจุดจอดน้อยกว่า 3 จุด');
+    if (!res) return toast.error(tr("เรียงให้ไม่ได้ — ถนนขาดช่วง หรือจุดจอดน้อยกว่า 3 จุด"));
     const cur = route.ok ? route.distance : Infinity;
-    if (res.order.join() === stopIds.join() || res.distance >= cur - 1e-9) return toast.info('ลำดับปัจจุบันสั้นที่สุดแล้ว ✅');
+    if (res.order.join() === stopIds.join() || res.distance >= cur - 1e-9) return toast.info(tr("ลำดับปัจจุบันสั้นที่สุดแล้ว ✅"));
     setOrder(res.order);
     toast.success(`✨ ${tr("เรียงใหม่ให้สั้นสุด")}: ${cur === Infinity ? '—' : cur.toFixed(1)} → ${res.distance.toFixed(1)} ${tr("หน่วยผัง")}`);
   };
@@ -698,7 +698,7 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
   const pickEmp = (e) => { setF(p => ({ ...p, name: e.name, emp_code: e.employee_id_code || '', section: e.section || p.section })); setEmpQ(''); setEmpLocked(!!e.employee_id_code); };
 
   const save = async () => {
-    if (!f.name?.trim()) return toast.error('กรอกชื่อคนขับ');
+    if (!f.name?.trim()) return toast.error(tr("กรอกชื่อคนขับ"));
     setSaving(true);
     try {
       const payload = { name: f.name.trim(), emp_code: f.emp_code?.trim() || null, shift: f.shift || null,
@@ -708,7 +708,7 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
         ? await supabaseDR.from('transport_carriers').insert(payload)
         : await supabaseDR.from('transport_carriers').update(payload).eq('id', carrier.id);
       if (error) throw error;
-      toast.success('บันทึกแล้ว');
+      toast.success(tr("บันทึกแล้ว"));
       onSaved();
     } catch (err) { toast.error(err.message); }
     setSaving(false);

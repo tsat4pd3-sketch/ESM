@@ -72,7 +72,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
         /* 📥 ไฟล์ของจุดนำเข้าอื่น (เช่น Stock_Store ของสโตร์) = บอกว่าต้องไปนำเข้าที่ไหน · ไม่รู้จัก = ข้อความเดิม */
         const other = whichImport(sheets, 'planner_monitoring');
         if (other) setWrong(other);
-        else toast.error('แกะไฟล์นี้ไม่ได้ — ไม่พบชีทแบบ Monitoring (ไลน์ปั๊ม / ชีทลูกค้า)');
+        else toast.error(tr("แกะไฟล์นี้ไม่ได้ — ไม่พบชีทแบบ Monitoring (ไลน์ปั๊ม / ชีทลูกค้า)"));
         if (fileRef.current) fileRef.current.value = '';
         setBusy(false); return;
       }
@@ -86,7 +86,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
          (แพลนนิ่งรายงาน 24/09 ว่า "ลูกค้า TSESA ไม่ขึ้น") · ไม่มีในทะเบียน = null ห้ามเดา */
       const { data: custRows, error: custErr } = await fetchAllRows(
         supabaseDR, 'customers', 'code, name, aliases, is_active', q => q.eq('is_active', true).order('code'));
-      if (custErr) toast.info('อ่านทะเบียนลูกค้าไม่ได้ — ใบที่นำเข้าจะไม่มีชื่อลูกค้า (ส่วนอื่นยังนำเข้าได้)');
+      if (custErr) toast.info(tr("อ่านทะเบียนลูกค้าไม่ได้ — ใบที่นำเข้าจะไม่มีชื่อลูกค้า (ส่วนอื่นยังนำเข้าได้)"));
       const norm = (s) => String(s ?? '').replace(/[\s-]/g, '').toUpperCase();
       const lineOfMat = {}, nameOfMat = {};
       (prodRows || []).forEach(p => {
@@ -138,7 +138,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
          (เทียบอย่างเดียว ไม่เขียนทับทะเบียน — ทะเบียนนี้ใช้ร่วมกับบัตรคานบัง/OEE/Heijunka/ป้าย QR) */
       const { data: kbRows, error: kbErr } = await fetchAllRows(
         supabaseDR, 'kanban_standards', 'mat_no, qty_per_kanban, lot_size', q => q.order('mat_no'));
-      if (kbErr) toast.info('อ่านทะเบียน kanban ไม่ได้ — ข้ามการเทียบ LOT/Packing (ส่วนอื่นยังนำเข้าได้)');
+      if (kbErr) toast.info(tr("อ่านทะเบียน kanban ไม่ได้ — ข้ามการเทียบ LOT/Packing (ส่วนอื่นยังนำเข้าได้)"));
       const kb = {};
       (kbRows || []).forEach(k => { kb[norm(k.mat_no)] = k; });
       const kbDiff = { lot: [], pack: [], noStd: [] };
@@ -177,14 +177,14 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
       boardRes = await writeBoardPlan(board.made, { fullName });
       if (!boardRes.ok) {
         setBusy(false);
-        toast.error('เขียนตารางบอร์ดไม่สำเร็จ — ยังไม่แตะ Forecast/ออเดอร์/สต็อก กดยืนยันใหม่ได้เลย');
+        toast.error(tr("เขียนตารางบอร์ดไม่สำเร็จ — ยังไม่แตะ Forecast/ออเดอร์/สต็อก กดยืนยันใหม่ได้เลย"));
         return;
       }
     }
 
     // ① FC รายเดือน — ลบของรอบก่อนของเดือนนี้ก่อน (อัพซ้ำได้ ไม่เกิดแถวซ้ำ)
     ok = ok && checkWrite(await supabaseDR.from('customer_forecasts')
-      .delete().eq('source', 'monitoring').eq('period_month', `${month}-01`), 'ล้าง forecast รอบก่อน');
+      .delete().eq('source', 'monitoring').eq('period_month', `${month}-01`), tr("ล้าง forecast รอบก่อน"));
     if (ok && rec.forecasts.length) {
       ok = await insertChunked('customer_forecasts', rec.forecasts.map(f => ({
         mat_no: f.mat_no, part_name: f.part_name || null, customer_part_no: f.customer_part_no,
@@ -213,7 +213,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
         })),
         p_by: by,
       });
-      ok = checkWrite({ error: eRep }, 'บันทึกออเดอร์');
+      ok = checkWrite({ error: eRep }, tr("บันทึกออเดอร์"));
       /* 🔴 RPC ตัดแถวที่ไม่มีรหัส/ไม่มีดิวทิ้ง (ใส่ไม่ได้อยู่ดี — คอลัมน์เป็น NOT NULL)
          แต่ **ตัดแล้วต้องบอก ห้ามเงียบ** ไม่งั้นคนอัปโหลดเข้าใจว่าเข้าครบ */
       const inserted = Array.isArray(repRows) ? (repRows[0]?.inserted ?? null) : null;
@@ -242,7 +242,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
       for (let i = 0; i < histUniq.length && ok; i += CHUNK) {
         ok = checkWrite(await supabaseDR.from('monitoring_shipments')
           .upsert(histUniq.slice(i, i + CHUNK), { onConflict: 'mat_no,ship_date,kind,sheet', ignoreDuplicates: true }),
-          'บันทึกประวัติการส่ง');
+          tr("บันทึกประวัติการส่ง"));
       }
     }
 
@@ -255,7 +255,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
       }));
       for (let i = 0; i < lv.length && ok; i += CHUNK) {
         ok = checkWrite(await supabaseDR.from('line_part_levels')
-          .upsert(lv.slice(i, i + CHUNK), { onConflict: 'line_name,mat_no' }), 'บันทึก MIN/MAX');
+          .upsert(lv.slice(i, i + CHUNK), { onConflict: 'line_name,mat_no' }), tr("บันทึก MIN/MAX"));
       }
     }
 
@@ -283,8 +283,8 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
     /* 🔴 QC 05/10 — ข้อความเดิม "อัพซ้ำได้ ไม่เกิดแถวซ้ำ" ไม่จริงสำหรับสต็อก (ลงส่วนต่างพรีวิวซ้ำ = ซ้อน)
        ตอนนี้จริงแล้ว (สต็อกคิดส่วนต่างจากยอดสด · FC/ออเดอร์ล้างของรอบก่อนแล้วลงใหม่ · ประวัติ/MIN upsert)
        แต่ต้องบอกด้วยว่า **ระหว่างนี้ข้อมูลบางขั้นหายไปแล้ว** (FC/ออเดอร์ถูกล้างก่อนลงใหม่) — ห้ามปล่อยค้าง */
-    if (!ok) { toast.error('นำเข้าไม่ครบ — ข้อมูลบางขั้น (Forecast/ออเดอร์) อาจถูกล้างไปแล้วแต่ยังลงใหม่ไม่ครบ: กดยืนยันนำเข้าอีกครั้ง (ขั้นที่ลงไปแล้วจะถูกแทนที่ · สต็อกคิดส่วนต่างจากยอดล่าสุด จึงไม่ซ้อน)'); return; }
-    toast.success((boardRes ? `${tr("นำเข้าสำเร็จ — บอร์ด")} ${boardRes.boardsN} (${fmt(boardRes.partsN)} ${tr("พาร์ท")}) · ` : 'นำเข้าสำเร็จ — ')
+    if (!ok) { toast.error(tr("นำเข้าไม่ครบ — ข้อมูลบางขั้น (Forecast/ออเดอร์) อาจถูกล้างไปแล้วแต่ยังลงใหม่ไม่ครบ: กดยืนยันนำเข้าอีกครั้ง (ขั้นที่ลงไปแล้วจะถูกแทนที่ · สต็อกคิดส่วนต่างจากยอดล่าสุด จึงไม่ซ้อน)")); return; }
+    toast.success((boardRes ? `${tr("นำเข้าสำเร็จ — บอร์ด")} ${boardRes.boardsN} (${fmt(boardRes.partsN)} ${tr("พาร์ท")}) · ` : tr("นำเข้าสำเร็จ — "))
       + `FC ${rec.forecasts.length} · ${tr("ออเดอร์")} ${future.length} · ${tr("ประวัติ")} ${histUniq.length} · MIN ${rec.levels.length} · ${tr("สต็อก")} ${stockDone}`
       + (stockDone < stockPlan.length ? ` (${tr("อีก")} ${stockPlan.length - stockDone} ${tr("รายการตรงไฟล์อยู่แล้ว")})` : ''));
     /* ซ้ำในไฟล์ที่ค่าไม่ตรงกัน = ไฟล์ขัดกันเอง ต้องให้คนไปดู ห้ามกลืน */

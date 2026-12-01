@@ -457,7 +457,7 @@ function ImgField({ label, value, onPick, required }) {
    (UI-CONVENTIONS §5 · ห้ามเติม onClick={onClose} ที่ div ชั้นนอก)
    ส่วน ✕ / ยกเลิก เป็นการกดที่ "ตั้งใจ" → ถามยืนยันเมื่อกรอกอะไรไปแล้ว (prop `dirty`) */
 async function confirmDiscard() {
-  return await askConfirm('ปิดหน้าต่างนี้? ข้อมูลที่กรอกไว้ยังไม่ได้บันทึก — จะหายทั้งหมด');
+  return await askConfirm(trI18n("ปิดหน้าต่างนี้? ข้อมูลที่กรอกไว้ยังไม่ได้บันทึก — จะหายทั้งหมด"));
 }
 /* fetchAllRows เคยเป็นสำเนาในหน้านี้ — ย้ายไปของกลาง `src/utils/fetchAllRows.js` แล้ว (ห้ามก๊อปกลับ) */
 
@@ -1049,7 +1049,7 @@ const HANDOFF_CAP = 2000;
      · ก้อน exceljs โหลดตอนกดเท่านั้น (lazy ~960KB) — จอรายการห้ามหนักขึ้นเพราะปุ่มนี้ */
   const [exporting, setExporting] = useState(false);
   const doExport = useCallback(async () => {
-    if (!shown.length) return toast.error('ไม่มีใบในช่วง/ตัวกรองที่เลือก');
+    if (!shown.length) return toast.error(trI18n("ไม่มีใบในช่วง/ตัวกรองที่เลือก"));
     setExporting(true);
     try {
       const { exportMoExcel } = await import('../lib/mtnMoExportExcel');
@@ -1084,9 +1084,9 @@ const HANDOFF_CAP = 2000;
         techsBy: tch.byOrder, techsError: tch.error,
         ioIdx: buildIoIndex(machines),   // 💳 ใบที่ไม่มี I/O ของตัวเอง → ทะเบียนเครื่อง (18/11)
       });
-      if (prs.error) toast.error('โหลดเลข PR ไม่ครบ — คอลัมน์เลข PR ในไฟล์เขียนกำกับไว้แล้ว');
-      if (tch.error) toast.error('โหลดชื่อช่างซ่อมไม่ครบ — คอลัมน์ "ช่างซ่อมจริง" ในไฟล์เขียนกำกับไว้แล้ว');
-      if (cmt.error) toast.error('โหลดคอมเมนต์ไม่ครบ — คอลัมน์คอมเมนต์ในไฟล์ใช้อ้างอิงไม่ได้ (เขียนกำกับไว้ในไฟล์แล้ว)');
+      if (prs.error) toast.error(trI18n("โหลดเลข PR ไม่ครบ — คอลัมน์เลข PR ในไฟล์เขียนกำกับไว้แล้ว"));
+      if (tch.error) toast.error(trI18n("โหลดชื่อช่างซ่อมไม่ครบ — คอลัมน์ \"ช่างซ่อมจริง\" ในไฟล์เขียนกำกับไว้แล้ว"));
+      if (cmt.error) toast.error(trI18n("โหลดคอมเมนต์ไม่ครบ — คอลัมน์คอมเมนต์ในไฟล์ใช้อ้างอิงไม่ได้ (เขียนกำกับไว้ในไฟล์แล้ว)"));
       /* 🔴 บอกความครบถ้วนตอนโหลดเสร็จด้วย — คนมักเอาไฟล์ไปใช้เลยโดยไม่อ่านหัวชีท */
       toast.success(`${trI18n("ออกไฟล์แล้ว")} ${r.rows} ${trI18n("ใบ")}${r.vague ? ` · ${trI18n("ในนั้นชี้เป้าไม่ได้")} ${r.vague} ${trI18n("ใบ (ดูชีทพาเรโต")})` : ''}`);
     } catch (e) {
@@ -1217,7 +1217,7 @@ const HANDOFF_CAP = 2000;
               ค่าเก็บเป็น `stage` ไม่ใช่เลขขั้น · ป้ายมาจาก `moWaitMeta()` ห้ามพิมพ์ชื่อขั้นซ้ำ */}
           <select value={fWait} onChange={e => setFWait(e.target.value)} aria-label={trI18n('รอขั้นไหน')}>
             <option value="">{allOf('ขั้น')}</option>
-            {waitOpts.map(w => <option key={w.stage} value={w.stage}>{w.icon} {trI18n('รอ')}{w.title} ({w.n})</option>)}
+            {waitOpts.map(w => <option key={w.stage} value={w.stage}>{w.icon} {trI18n('รอ')}{trI18n(w.title)} ({w.n})</option>)}
             {fWait && !waitOpts.some(w => w.stage === fWait) && <option value={fWait}>⚠ {fWait} {trI18n('(ไม่มีใบค้าง)')}</option>}
           </select>
           {/* 🛒 งาน PR (20/10) — ตัวเลขในวงเล็บนับหลังตัวกรองอื่น (ยกเว้นตัวนี้เอง) · สถานะคิดที่ `prQueueStateOf()` */}
@@ -1857,7 +1857,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
     try {
       const url = await uploadMtnImg(sig.blob, `sign/${orderId}/reporter-${Date.now()}.png`);
       const res = await supabaseDR.from('mtn_orders').update({ reporter_sign: url }).eq('id', orderId).select('id');
-      if (!checkWriteRows(res, 'บันทึกลายเซ็นผู้แจ้ง')) return null;
+      if (!checkWriteRows(res, trI18n("บันทึกลายเซ็นผู้แจ้ง"))) return null;
       return url;
     } catch (e) {
       toast.error(`${trI18n('บันทึกลายเซ็นผู้แจ้งไม่สำเร็จ')} (${e.message}) — ${trI18n('ใบบันทึกแล้ว · เซ็นใหม่ได้ที่โปรไฟล์')}`);
@@ -1867,14 +1867,14 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
 
   const save = async () => {
     /* 🔴 ข้อแรกสุด — ส่งผิดทีมคือความเสียหายที่แก้ยากที่สุดของใบนี้ (ต้องตีกลับแล้วเปิดใหม่) */
-    if (!teamKeyOf(f.mtn_dept)) return toast.error('เลือก "แจ้งถึงทีมช่าง" ก่อน — ส่งผิดทีมแล้วใบต้องตีกลับ');
-    if (!f.line_name) return toast.error('เลือกไลน์การผลิต');
-    if (!f.item_type) return toast.error('เลือกชนิดอุปกรณ์');
-    if (!f.problem_characteristic) return toast.error('เลือกลักษณะปัญหา (เลือกกลุ่มแล้วเลือกหัวข้อย่อยด้วย)');
+    if (!teamKeyOf(f.mtn_dept)) return toast.error(trI18n("เลือก \"แจ้งถึงทีมช่าง\" ก่อน — ส่งผิดทีมแล้วใบต้องตีกลับ"));
+    if (!f.line_name) return toast.error(trI18n("เลือกไลน์การผลิต"));
+    if (!f.item_type) return toast.error(trI18n("เลือกชนิดอุปกรณ์"));
+    if (!f.problem_characteristic) return toast.error(trI18n("เลือกลักษณะปัญหา (เลือกกลุ่มแล้วเลือกหัวข้อย่อยด้วย)"));
     if (noteCheck.blocked) return toast.error(noteCheck.message);
-    if (requireBefore && !beforeFile) return toast.error('แนบรูปก่อนซ่อม — ใบที่เปิดจาก Downtime ต้องมีรูปให้ช่างเห็นอาการ');
+    if (requireBefore && !beforeFile) return toast.error(trI18n("แนบรูปก่อนซ่อม — ใบที่เปิดจาก Downtime ต้องมีรูปให้ช่างเห็นอาการ"));
     const occurredIso = f.occurred_at ? new Date(f.occurred_at).toISOString() : null;
-    if (occurredIso && new Date(occurredIso) > new Date()) return toast.error('วันเวลาที่เกิดเหตุเป็นอนาคตไม่ได้');
+    if (occurredIso && new Date(occurredIso) > new Date()) return toast.error(trI18n("วันเวลาที่เกิดเหตุเป็นอนาคตไม่ได้"));
     setSaving(true);
     try {
       // reported_by_uid: ให้ edge แจ้งกลับ "ผู้แจ้ง" ได้ทุกขั้น (เดิมหน้านี้ไม่เคยส่ง → ผู้แจ้งไม่ถูกแจ้งเลย มีแต่ใบที่เปิดจาก Daily Report)
@@ -1911,14 +1911,14 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
         const fillRes = await supabaseDR.from('mtn_orders')
           .update({ ...fill, details_pending: done ? false : true })
           .eq('id', fillOrderId).select('*');
-        const okFill = checkWriteRows(fillRes, 'เพิ่มรายละเอียดใบ MO');
+        const okFill = checkWriteRows(fillRes, trI18n("เพิ่มรายละเอียดใบ MO"));
         if (!okFill) { setSaving(false); return; }
         const fresh = fillRes?.data?.[0] || null;
         if (beforeFile) {
           try {
             const blob = await resizeMoImage(beforeFile);
             const url = await uploadMtnImg(blob, `before/${fillOrderId}-${Date.now()}.${imgExt(blob)}`);
-            checkWrite(await supabaseDR.from('mtn_orders').update({ before_img: url }).eq('id', fillOrderId), 'ผูกรูปเข้าใบ');
+            checkWrite(await supabaseDR.from('mtn_orders').update({ before_img: url }).eq('id', fillOrderId), trI18n("ผูกรูปเข้าใบ"));
           } catch (e) { toast.error((trI18n('อัปโหลดรูปไม่สำเร็จ') + ': ') + e.message + (' — ' + trI18n('ใบยังติดธงรอรายละเอียด แนบรูปใหม่ได้'))); }
         }
         /* 🔔 ใบจาก Downtime เคยเงียบสนิท (วัดจริง 20/11 · 14 วัน):
@@ -1932,7 +1932,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
               = ช่างเปิดมาเจอใบเปล่า · และยิงครั้งเดียวเพราะเส้นทางนี้เข้าได้เฉพาะใบที่ยังติดธงรอรายละเอียด */
         { const u = await saveReporterSign(fillOrderId); if (u && fresh) fresh.reporter_sign = u; }
         if (done && fresh) notifyMtn(fresh, 'mtn_reported');
-        toast.success(done ? 'เพิ่มรายละเอียดครบแล้ว — ใบหลุดจากคิวรอเอกสาร · แจ้งทีมช่างแล้ว' : 'บันทึกแล้ว แต่ยังไม่ครบ — ใบยังอยู่ในคิวรอเพิ่มรายละเอียด (ยังไม่แจ้งช่าง)');
+        toast.success(done ? trI18n("เพิ่มรายละเอียดครบแล้ว — ใบหลุดจากคิวรอเอกสาร · แจ้งทีมช่างแล้ว") : trI18n("บันทึกแล้ว แต่ยังไม่ครบ — ใบยังอยู่ในคิวรอเพิ่มรายละเอียด (ยังไม่แจ้งช่าง)"));
         onSaved();
         return;
       }
@@ -1943,14 +1943,14 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
           dept_manager_name: _dm, plant_manager_name: _pm,
           ...rest } = payload;   // eslint-disable-line no-unused-vars
         ({ data, error } = await supabaseDR.from('mtn_orders').insert(rest).select().single());
-        if (!error && occurredIso) toast.error('บันทึกใบแล้ว แต่ "วันเวลาที่เกิดเหตุ" ยังไม่ถูกเก็บ — ฐาน DR ยังไม่มีคอลัมน์ occurred_at (รัน migration 20260908_mtn_orders_occurred_at)');
+        if (!error && occurredIso) toast.error(trI18n("บันทึกใบแล้ว แต่ \"วันเวลาที่เกิดเหตุ\" ยังไม่ถูกเก็บ — ฐาน DR ยังไม่มีคอลัมน์ occurred_at (รัน migration 20260908_mtn_orders_occurred_at)"));
       }
       if (error) return toast.error(error.message);
       if (beforeFile) { try { const blob = await resizeMoImage(beforeFile); const url = await uploadMtnImg(blob, `before/${data.id}-${Date.now()}.${imgExt(blob)}`); const { error: eImg } = await supabaseDR.from('mtn_orders').update({ before_img: url }).eq('id', data.id); if (eImg) throw new Error(`ผูกรูปเข้าใบไม่สำเร็จ (${eImg.message}) — แนบใหม่ได้ด้วยปุ่มแก้ไข`); data.before_img = url; } catch (e) { toast.error((trI18n('อัปโหลดรูปไม่สำเร็จ') + ': ') + e.message); } }
       { const u = await saveReporterSign(data.id); if (u) data.reporter_sign = u; }
       notifyMtn(data, 'mtn_reported');
       draft.clear();   // 💾 ลงฐานแล้ว ร่างไม่จำเป็นอีก
-      toast.success('แจ้งซ่อมแล้ว รอ MTN รับงาน'); onSaved();
+      toast.success(trI18n("แจ้งซ่อมแล้ว รอ MTN รับงาน")); onSaved();
     } finally { setSaving(false); }   // รูปแปลงค้าง/เน็ตหลุด ปุ่มต้องปลดเสมอ (feedback 2026-09-08)
   };
 
@@ -2400,7 +2400,7 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
   <script>window.onload=function(){setTimeout(function(){window.print()},500)}</script>
   </body></html>`;
   const w = window.open('', '_blank');
-  if (!w) { toast.error('เบราว์เซอร์บล็อกหน้าต่าง — อนุญาต popup แล้วลองใหม่'); return; }
+  if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อกหน้าต่าง — อนุญาต popup แล้วลองใหม่")); return; }
   w.document.write(html); w.document.close();
 }
 
@@ -2685,7 +2685,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   <script>window.onload=function(){setTimeout(function(){window.print()},500)}</script>
   </body></html>`;
   const w = window.open('', '_blank');
-  if (!w) { toast.error('เบราว์เซอร์บล็อกหน้าต่าง — อนุญาต popup แล้วลองใหม่'); return; }
+  if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อกหน้าต่าง — อนุญาต popup แล้วลองใหม่")); return; }
   w.document.write(html); w.document.close();
 }
 
@@ -2720,10 +2720,10 @@ function MachineUsabilityPanel({ order, machines, fullName, canEdit, affectedLin
   const ask = usabilityNeedsAsk(u, { repairPath: order?.repair_path });
   const save = async () => {
     const patch = usabilityPatch(pick, note, fullName);
-    if (!patch) return toast.error('เลือกสถานะแล้วพิมพ์เหตุผลด้วย (เหลือง/แดงต้องมีเหตุผล)');
+    if (!patch) return toast.error(trI18n("เลือกสถานะแล้วพิมพ์เหตุผลด้วย (เหลือง/แดงต้องมีเหตุผล)"));
     setBusy(true);
     const ok = checkWriteRows(await supabaseDR.from('machines').update(patch).eq('id', mc.id).select('id'),
-      'บันทึกสถานะเครื่อง');
+      trI18n("บันทึกสถานะเครื่อง"));
     setBusy(false);
     if (!ok) return;
     toast.success(`${trI18n("ตั้งสถานะ")} ${order.machine_no} ${trI18n("เป็น")} "${MACHINE_USABILITY.find(x => x.key === pick)?.label}" ${trI18n("แล้ว")}`);
@@ -2873,7 +2873,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
       setDlabor(lr.data || []);
       const e = pr.error?.message || lr.error?.message || null;
       setDcostErr(e);
-      if (e) toast.error('โหลดอะไหล่/ค่าแรงของใบนี้ไม่สำเร็จ — ตัวเลขค่าใช้จ่ายบนจอและบนใบพิมพ์จะไม่ครบ');
+      if (e) toast.error(trI18n("โหลดอะไหล่/ค่าแรงของใบนี้ไม่สำเร็จ — ตัวเลขค่าใช้จ่ายบนจอและบนใบพิมพ์จะไม่ครบ"));
     });
     return () => { alive = false; };
   }, [o.id]);
@@ -2909,23 +2909,23 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     if (!v.ok) {
       /* 🔒 บอกให้ตรงเหตุ — "ไม่มีสิทธิ์" เฉยๆ ทำให้คนไปขอ role เพิ่ม ทั้งที่ปัญหาคือ "ตำแหน่งไม่ถึง"
          (ทางแก้ที่ถูกคือไปแก้ตำแหน่งในบัญชีที่ /add-user ไม่ใช่ขอสิทธิ์) */
-      if (v.code === 'already_signed') return toast.error('ใบนี้เซ็นไปแล้ว');
-      if (v.code === 'shared_account') return toast.error('บัญชีกลางเซ็นช่องผู้จัดการไม่ได้ — ให้ผู้จัดการ login ด้วยบัญชีของตัวเอง');
+      if (v.code === 'already_signed') return toast.error(trI18n("ใบนี้เซ็นไปแล้ว"));
+      if (v.code === 'shared_account') return toast.error(trI18n("บัญชีกลางเซ็นช่องผู้จัดการไม่ได้ — ให้ผู้จัดการ login ด้วยบัญชีของตัวเอง"));
       if (v.code === 'rank_too_low')
-        return toast.error('ช่องนี้ต้องเป็นระดับหัวหน้าแผนก/ผู้จัดการขึ้นไป — ตำแหน่งของบัญชีนี้ต่ำกว่าที่ช่องกำหนด (แก้ตำแหน่งได้ที่ /add-user)');
+        return toast.error(trI18n("ช่องนี้ต้องเป็นระดับหัวหน้าแผนก/ผู้จัดการขึ้นไป — ตำแหน่งของบัญชีนี้ต่ำกว่าที่ช่องกำหนด (แก้ตำแหน่งได้ที่ /add-user)"));
       if (v.code === 'out_of_scope')
         return toast.error(`${trI18n("ใบนี้เป็นของ")} ${[o.line_name, o.dept_section].filter(Boolean).join(' · ') || trI18n('ส่วนงานอื่น')} — "${trI18n("ผู้จัดการต้นสังกัด\" เซ็นได้เฉพาะใบในขอบเขตที่ตัวเองรับผิดชอบ (ดูแลควบแผนก ให้แอดมินเพิ่มขอบเขตที่")} /add-user)`);
       if (v.code === 'wrong_side' || v.code === 'other_team')
-        return toast.error('ช่องนี้เป็นของ ผจก.ส่วนซ่อมบำรุง ทีมที่รับใบนี้เท่านั้น');
-      return toast.error('เฉพาะผู้จัดการที่ถูกระบุในใบ หรือผู้ถือสิทธิ์อนุมัติปิดใบ (mtn_repair:approve) เท่านั้น');
+        return toast.error(trI18n("ช่องนี้เป็นของ ผจก.ส่วนซ่อมบำรุง ทีมที่รับใบนี้เท่านั้น"));
+      return toast.error(trI18n("เฉพาะผู้จัดการที่ถูกระบุในใบ หรือผู้ถือสิทธิ์อนุมัติปิดใบ (mtn_repair:approve) เท่านั้น"));
     }
     /* ✍️ ช่องเซ็น 4 ฟอร์ม MTN — ผจก.ส่วนซ่อมบำรุง กดรับทราบเอง (13/11 · คำสั่ง user) */
     if (kind === 'mtn_mgr') {
       if (!await confirmSign({
-        what: 'รับทราบใบ MO (ผจก.ส่วนซ่อมบำรุง)',
+        what: trI18n("รับทราบใบ MO (ผจก.ส่วนซ่อมบำรุง)"),
         orderNo: o.mo_no || o.id,
         actor: fullName || '—',
-        as: 'ผู้จัดการส่วนซ่อมบำรุง',
+        as: trI18n("ผู้จัดการส่วนซ่อมบำรุง"),
       })) return;
       setSignBusy(kind);
       const nowIso = new Date().toISOString();
@@ -2934,20 +2934,20 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
         mo_ack_at: nowIso, mo_approved_by_uid: getActor()?.uid || null, updated_at: nowIso,
       }).eq('id', o.id).is('mo_ack_at', null).select('id');
       setSignBusy('');
-      if (!checkWrite(res, 'รับทราบใบ MO')) return;
-      if (!res.data?.length) return toast.error('บันทึกไม่สำเร็จ — ใบนี้อาจถูกรับทราบไปแล้วจากอีกเครื่อง (ปิดแล้วเปิดใหม่)');
-      toast.success('รับทราบใบ MO แล้ว');
+      if (!checkWrite(res, trI18n("รับทราบใบ MO"))) return;
+      if (!res.data?.length) return toast.error(trI18n("บันทึกไม่สำเร็จ — ใบนี้อาจถูกรับทราบไปแล้วจากอีกเครื่อง (ปิดแล้วเปิดใหม่)"));
+      toast.success(trI18n("รับทราบใบ MO แล้ว"));
       onReload && onReload();
       return;
     }
     /* 🔴 ถามยืนยันก่อนเสมอ — ลายเซ็นเป็น one-way เซ็นแล้วเจ้าตัวแก้เองไม่ได้
        (คำสั่ง user 28/10: "กดพลาดคือพลาดเลย") · ข้อความต้องบอกว่าเซ็นอะไร ใบไหน ในนามใคร */
     if (!await confirmSign({
-      what: kind === 'dept' ? 'อนุมัติใบ MO (ผู้จัดการต้นสังกัด)' : 'อนุมัติใบ MO (ผจก.โรงงาน)',
+      what: kind === 'dept' ? trI18n("อนุมัติใบ MO (ผู้จัดการต้นสังกัด)") : trI18n("อนุมัติใบ MO (ผจก.โรงงาน)"),
       orderNo: o.mo_no || o.id,
       actor: fullName || '—',
-      as: kind === 'dept' ? 'ผู้จัดการต้นสังกัดของฝ่ายที่แจ้ง' : 'ผู้จัดการโรงงาน',
-      effect: appr?.blocked ? 'ปลดด่านอนุมัติ — ช่างเริ่มงานได้' : null,
+      as: kind === 'dept' ? trI18n("ผู้จัดการต้นสังกัดของฝ่ายที่แจ้ง") : trI18n("ผู้จัดการโรงงาน"),
+      effect: appr?.blocked ? trI18n("ปลดด่านอนุมัติ — ช่างเริ่มงานได้") : null,
     })) return;
     setSignBusy(kind);
     const nowIso = new Date().toISOString();
@@ -2960,9 +2960,9 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     // .select('id') + นับแถว — RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" (กฎเหล็กข้อ 2)
     const res = await supabaseDR.from('mtn_orders').update({ ...upd, updated_at: nowIso }).eq('id', o.id).is(kind === 'dept' ? 'dept_manager_at' : 'plant_manager_at', null).select('id');
     setSignBusy('');
-    if (!checkWrite(res, 'เซ็นอนุมัติใบ MO')) return;
-    if (!res.data?.length) return toast.error('เซ็นไม่สำเร็จ — ใบนี้อาจถูกเซ็นไปแล้วจากอีกเครื่อง (ปิดแล้วเปิดใหม่)');
-    toast.success(kind === 'dept' ? 'เซ็นอนุมัติ (ผู้จัดการต้นสังกัด) แล้ว' : 'เซ็นอนุมัติ (ผู้จัดการโรงงาน) แล้ว');
+    if (!checkWrite(res, trI18n("เซ็นอนุมัติใบ MO"))) return;
+    if (!res.data?.length) return toast.error(trI18n("เซ็นไม่สำเร็จ — ใบนี้อาจถูกเซ็นไปแล้วจากอีกเครื่อง (ปิดแล้วเปิดใหม่)"));
+    toast.success(kind === 'dept' ? trI18n("เซ็นอนุมัติ (ผู้จัดการต้นสังกัด) แล้ว") : trI18n("เซ็นอนุมัติ (ผู้จัดการโรงงาน) แล้ว"));
     onReload && onReload();
   };
 
@@ -2970,7 +2970,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
   const [resubDept, setResubDept] = useState(dept);
   const [resubBusy, setResubBusy] = useState(false);
   const resubmit = async () => {
-    if (!resubDept) return toast.error('เลือกแผนกที่ถูกต้อง');
+    if (!resubDept) return toast.error(trI18n("เลือกแผนกที่ถูกต้อง"));
     setResubBusy(true);
     const nowIso = new Date().toISOString();
     const upd = {
@@ -3062,7 +3062,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
   });
 
   const doVendorSend = async () => {
-    if (!venSup.trim()) return toast.error('ระบุผู้รับจ้าง (supplier) — ผู้แจ้งต้องรู้ว่าของไปอยู่ที่ไหน');
+    if (!venSup.trim()) return toast.error(trI18n("ระบุผู้รับจ้าง (supplier) — ผู้แจ้งต้องรู้ว่าของไปอยู่ที่ไหน"));
     setVenBusy(true);
     const nowIso = new Date().toISOString();
     // compare-and-swap กัน 2 คนกดพร้อมกัน — ใบที่ถูกเปลี่ยนสถานะไปแล้วต้องไม่ถูกทับ
@@ -3073,7 +3073,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     }).eq('id', o.id).eq('status', o.status).select('id, supplier');
     setVenBusy(false);
     if (error) return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + error.message);
-    if (!data?.length) return toast.error('ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว — รีเฟรชแล้วลองใหม่');
+    if (!data?.length) return toast.error(trI18n("ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว — รีเฟรชแล้วลองใหม่"));
     notifyVendor('mtn_vendor_sent', data[0], [
       `🔧 ${trI18n("ใบ")} ${o.mo_no || trI18n('(ยังไม่ออกเลข)')} · ${o.line_name || '-'}${o.machine_no ? ` · ${o.machine_no}` : ''}`,
       `📤 ${trI18n("ส่งซ่อมภายนอก")}: ${venSup.trim()}`,
@@ -3094,10 +3094,10 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     }).eq('id', o.id).eq('status', VENDOR_STATUS).select('id, supplier, vendor_sent_at, vendor_back_at');
     setVenBusy(false);
     if (error) return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + error.message);
-    if (!data?.length) return toast.error('ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว — รีเฟรชแล้วลองใหม่');
+    if (!data?.length) return toast.error(trI18n("ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว — รีเฟรชแล้วลองใหม่"));
     // ⏸️ ของกลับมาอยู่ในมือช่าง = จบช่วงหยุด MTTR ที่เริ่มตอน MTN ตัดสินเส้นทาง (20/10) · ล้ม = บอก ไม่กลืน
     if (o.mttr_hold_from && !o.mttr_hold_to)
-      checkWrite(await supabaseDR.from('mtn_orders').update({ mttr_hold_to: nowIso }).eq('id', o.id).is('mttr_hold_to', null), 'จบช่วงหยุด MTTR');
+      checkWrite(await supabaseDR.from('mtn_orders').update({ mttr_hold_to: nowIso }).eq('id', o.id).is('mttr_hold_to', null), trI18n("จบช่วงหยุด MTTR"));
     notifyVendor('mtn_vendor_back', data[0], [
       `🔧 ${trI18n("ใบ")} ${o.mo_no || trI18n('(ยังไม่ออกเลข)')} · ${o.line_name || '-'}${o.machine_no ? ` · ${o.machine_no}` : ''}`,
       `📥 ${trI18n("ของกลับจาก")} ${data[0].supplier || 'supplier'} ${trI18n("แล้ว — รวมอยู่ข้างนอก")} ${vendorHoldLabel(data[0])}`,
@@ -3108,8 +3108,8 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
   };
 
   const doHandoff = async () => {
-    if (!hoDept || sameTeam(hoDept, orderTeam)) return toast.error('เลือกทีมปลายทาง (ต้องไม่ใช่ทีมเดิม)');
-    if (!hoReason.trim()) return toast.error('ระบุเหตุผล — ทีมใหม่ต้องรู้ว่าทีมแรกติดตรงไหน');
+    if (!hoDept || sameTeam(hoDept, orderTeam)) return toast.error(trI18n("เลือกทีมปลายทาง (ต้องไม่ใช่ทีมเดิม)"));
+    if (!hoReason.trim()) return toast.error(trI18n("ระบุเหตุผล — ทีมใหม่ต้องรู้ว่าทีมแรกติดตรงไหน"));
     setHoBusy(true);
     const nowIso = new Date().toISOString();
     const toDept = teamKeyOf(hoDept);
@@ -3148,7 +3148,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
           from_order_id: o.id, to_order_id: childId,
           from_dept: orderTeam || null, to_dept: toDept,
           reason: hoReason.trim(), handed_by: fullName || '', handed_at: nowIso,
-        }), 'ผูกใบใหม่กับใบเดิม');
+        }), trI18n("ผูกใบใหม่กับใบเดิม"));
         if (!okLink) { setHoBusy(false); return toast.error(`${trI18n("เปิดใบใหม่แล้วแต่ผูกกับใบเดิมไม่ได้ — แจ้งแอดมิน (ใบใหม่")} id ${childId})`); }
       }
 
@@ -3159,7 +3159,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
         .eq('id', o.id).eq('status', o.status).select('id');
       setHoBusy(false);
       if (eClose) return toast.error((trI18n('ปิดใบเดิมไม่สำเร็จ') + ': ') + eClose.message);
-      if (!closed?.length) return toast.error('ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว — รีเฟรชแล้วลองใหม่');
+      if (!closed?.length) return toast.error(trI18n("ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว — รีเฟรชแล้วลองใหม่"));
 
       const { data: fresh } = await supabaseDR.from('mtn_orders').select('*').eq('id', childId).single();
       if (fresh) notifyMtn(fresh, 'mtn_reported');   // ทีมใหม่ได้แจ้งเตือนเหมือนใบแจ้งซ่อมใหม่
@@ -3199,7 +3199,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     /* ✋ ด่านทีมไว้กัน "ลบใบของทีมอื่น" — **ไม่ใช้กับผู้เปิดใบที่ถอนใบตัวเอง** (16/11)
        ผู้แจ้งอยู่ฝั่งผู้แจ้ง ไม่เคยอยู่ทีมช่าง ⇒ ถ้าไม่ยกเว้น เมนูจะโผล่แต่กดแล้วเด้ง "ใบของทีมนี้" */
     const tw = canWriteTeam(userTeams, o.mtn_dept, { role, allUnits });
-    if (!tw.ok && !ownCancel && !bossCancel) { toast.info(teamBlockText(tw, 'ใบแจ้งซ่อมของทีมนี้')); return; }
+    if (!tw.ok && !ownCancel && !bossCancel) { toast.info(teamBlockText(tw, trI18n("ใบแจ้งซ่อมของทีมนี้"))); return; }
     if (removeMode === MO_REMOVE_DELETE) {
       if (!await askConfirm(`${trI18n("ลบใบแจ้งซ่อมนี้")}?\n\n${removeWhy}`)) return;
       /* 🔴 นับแถวที่ลบได้ก่อน ค่อยลบรูปใน storage — เช็คแค่ `error` แล้วลบรูปไปก่อน
@@ -3209,14 +3209,14 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
          `transferred_from_mo`) · 23503 = foreign_key_violation ⇒ แปลเป็นภาษาคน ห้ามพ่น PG ดิบ */
       const delRes = await supabaseDR.from('mtn_orders').delete().eq('id', o.id).select('id');
       if (delRes.error?.code === '23503' || /mtn_order_handoffs/.test(delRes.error?.message || '')) {
-        toast.error('ลบไม่ได้ — ใบนี้เป็นปลายทางของการส่งต่อจากทีมอื่น (ลบแล้วปัญหาจะหายจากระบบ) · ให้ยกเลิกพร้อมเหตุผลแทน');
+        toast.error(trI18n("ลบไม่ได้ — ใบนี้เป็นปลายทางของการส่งต่อจากทีมอื่น (ลบแล้วปัญหาจะหายจากระบบ) · ให้ยกเลิกพร้อมเหตุผลแทน"));
         return;
       }
-      const rows = await checkWriteRows(delRes, 'ลบใบแจ้งซ่อม');
+      const rows = await checkWriteRows(delRes, trI18n("ลบใบแจ้งซ่อม"));
       if (!rows) return;
       [o.before_img, o.after_img, o.qa_img, o.checker_sign, o.qa_sign, o.ho_sign, o.approve_sign]
         .forEach(u => u && removeMtnImg(u));
-      toast.success('ลบแล้ว'); onReload && onReload(); onClose();
+      toast.success(trI18n("ลบแล้ว")); onReload && onReload(); onClose();
       return;
     }
     if (removeMode !== MO_REMOVE_CANCEL) return toast.error(removeWhy);
@@ -3232,7 +3232,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
          (ไม่สร้างคอลัมน์ใหม่ที่ไม่มีใครอ่าน) · ติดป้ายไว้ว่ามาจากการยกเลิก ไม่ใช่ Reject */
       reject_reason: `[${trI18n("ยกเลิกใบ")}] ${why} — ${trI18n("โดย")} ${fullName || trI18n('(ไม่ทราบชื่อ)')}`,
       updated_at: new Date().toISOString(),
-    }).eq('id', o.id).eq('status', o.status).select('id'), 'ยกเลิกใบแจ้งซ่อม');
+    }).eq('id', o.id).eq('status', o.status).select('id'), trI18n("ยกเลิกใบแจ้งซ่อม"));
     if (!rows) return;
     toast.success(`${trI18n("ยกเลิกใบ")} ${o.mo_no} ${trI18n("แล้ว — เลขยังอยู่ในระบบ สอบกลับได้")}`);
     onReload && onReload(); onClose();
@@ -3270,7 +3270,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 8, background: done ? 'var(--bg2)' : 'transparent', opacity: done || note || skipped ? 1 : 0.55 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <div style={{ fontSize: 12.5, fontWeight: 800, color: done ? 'var(--accent)' : (skipped || note) ? 'var(--amber)' : 'var(--muted)' }}>
-          {mark} {trI18n('ขั้น')} {n}: {meta?.title}
+          {mark} {trI18n('ขั้น')} {n}: {trI18n(meta?.title)}
           <span style={{ fontWeight: 600, color: 'var(--muted)', marginLeft: 6, fontSize: 11 }}>· {meta?.who}</span>
           {skipped && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-pill)', padding: '1px 8px', whiteSpace: 'nowrap' }}>⏭ {qaAppliesTo(o) ? trI18n("ข้าม (ไม่เกี่ยวกับคุณภาพ)") : trI18n("ไม่ต้องตรวจ (งานปรับปรุง/สร้าง)")}</span>}
         </div>
@@ -3323,10 +3323,10 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
         logoDataUrl(docFormSync(key).logo_url),
         fromSnap ? Promise.resolve(NO_CMT) : loadMoComments(o.id),
       ]);
-      if (!fromSnap && cmtLive.error) toast.error('โหลดคอมเมนต์ของใบนี้ไม่สำเร็จ — ใบที่พิมพ์จะเขียนกำกับไว้');
+      if (!fromSnap && cmtLive.error) toast.error(trI18n("โหลดคอมเมนต์ของใบนี้ไม่สำเร็จ — ใบที่พิมพ์จะเขียนกำกับไว้"));
       // 🛒 เลข PR ทุกใบของ MO นี้ (ไม่นับที่ยกเลิก) — ใบพิมพ์วางตาม prPlacement() · โหลดไม่ได้ = ถอยไปช่อง pr_no เดิม + toast
       const prRes = await supabaseDR.from('mtn_purchase_requests').select('order_id, pr_no, status').eq('order_id', o.id);
-      if (prRes.error) toast.error('โหลดเลข PR ของใบนี้ไม่สำเร็จ — ใบพิมพ์ใช้เฉพาะเลข PR ที่กรอกในใบ');
+      if (prRes.error) toast.error(trI18n("โหลดเลข PR ของใบนี้ไม่สำเร็จ — ใบพิมพ์ใช้เฉพาะเลข PR ที่กรอกในใบ"));
       const prs = prRes.data || [];
       /* 💳 I/O (18/11 · หน้างานแจ้ง "MO ที่ส่งมาจาก Downtime จะไม่มี I/O ขึ้น ทั้งที่มีการผูกในระบบแล้ว")
          ใบที่ระบบเปิดเองตอนกดเรียกช่าง ไม่เคยผ่านฟอร์ม ⇒ `io_no` ว่างทุกใบ แต่ทะเบียนเครื่องมีเลขอยู่
@@ -4187,7 +4187,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       // 0 แถว = มีเวลาเรียกช่างอยู่แล้ว (ตั้งใจไม่ทับ) — แต่ error ต้องบอก (QC 05/10 · เดิมไม่อ่านผล)
       checkWrite(await supabaseDR.from('downtime_logs')
         .update({ call_mtn: true, call_mtn_at: fillCallAt, ...(callTeam ? { call_mtn_team: callTeam } : {}) })
-        .eq('id', order.source_downtime_id).is('call_mtn_at', null), 'บันทึกใบ MO แล้ว แต่ส่งเวลาเรียกช่างกลับไปที่รายการเครื่องหยุด');
+        .eq('id', order.source_downtime_id).is('call_mtn_at', null), trI18n("บันทึกใบ MO แล้ว แต่ส่งเวลาเรียกช่างกลับไปที่รายการเครื่องหยุด"));
     }
   };
 
@@ -4197,13 +4197,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
        โหลดไม่ติดแล้วปล่อยบันทึก = ลบรายการอะไหล่จริงทิ้ง + คืนสต็อกผิด (เหตุผลเดียวกับค่าแรง) */
     if (step === 3 && partsState !== 'ok') {
       return toast.error(partsState === 'loading'
-        ? 'รอโหลดรายการอะไหล่เดิมของใบนี้ก่อน แล้วกดบันทึกอีกครั้ง'
+        ? trI18n("รอโหลดรายการอะไหล่เดิมของใบนี้ก่อน แล้วกดบันทึกอีกครั้ง")
         : `${trI18n("โหลดรายการอะไหล่เดิมไม่สำเร็จ")} (${partsErr}) — ${trI18n("ปิดแล้วเปิดใบใหม่ก่อนบันทึก ไม่งั้นอะไหล่เดิมจะหาย")}`);
     }
     /* ค่าแรงเดิมยังไม่ได้โหลด/โหลดล้ม = ห้ามบันทึก (ขั้นบันทึกจะลบค่าแรงเดิมทั้งชุด) */
     if (needLabor && laborState !== 'ok') {
       return toast.error(laborState === 'loading'
-        ? 'รอโหลดค่าแรงเดิมของใบนี้ก่อน แล้วกดบันทึกอีกครั้ง'
+        ? trI18n("รอโหลดค่าแรงเดิมของใบนี้ก่อน แล้วกดบันทึกอีกครั้ง")
         : `${trI18n("โหลดค่าแรงเดิมไม่สำเร็จ")} (${laborErr}) — ${trI18n("กด \"โหลดใหม่\" ในช่องค่าแรงก่อนบันทึก ไม่งั้นค่าแรงเดิมจะหาย")}`);
     }
     setSaving(true);
@@ -4220,8 +4220,8 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       if (skipQa) {
         // ข้าม QA — เกณฑ์เดียวกับปุ่มใน DetailDrawer (canSkipQa) · ใบต้องยังค้างรอ QA อยู่จริง ณ ตอนกด
         const vs = canSkipQa(stepCtx);
-        if (!vs.ok) { setSaving(false); return toast.error(vs.code === 'not_waiting_qa' ? 'ใบนี้ไม่ได้ค้างรอ QA แล้ว — ปิดแล้วเปิดใหม่' : 'ข้าม QA ได้เฉพาะผู้เปิดใบ / ผู้ถือสิทธิ์ตรวจรับงาน (accept_work) / QA'); }
-        if (!f.qa_skip_reason.trim()) { setSaving(false); return toast.error('ระบุเหตุผลที่ไม่ต้องให้ QA ตรวจ'); }
+        if (!vs.ok) { setSaving(false); return toast.error(vs.code === 'not_waiting_qa' ? trI18n("ใบนี้ไม่ได้ค้างรอ QA แล้ว — ปิดแล้วเปิดใหม่") : trI18n("ข้าม QA ได้เฉพาะผู้เปิดใบ / ผู้ถือสิทธิ์ตรวจรับงาน (accept_work) / QA")); }
+        if (!f.qa_skip_reason.trim()) { setSaving(false); return toast.error(trI18n("ระบุเหตุผลที่ไม่ต้องให้ QA ตรวจ")); }
       }
       const verdict = skipQa ? { ok: true } : canDoStep(step, stepCtx);
       if (!verdict.ok) {
@@ -4235,7 +4235,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
               + (' (' + trI18n('ถ้าไม่ใช่งานของเขา ให้ตีกลับใบ หรือให้เขากด “➡️ ส่งต่องาน” มาที่ทีมคุณ') + ')')
             : `${trI18n("ขั้นปิดใบเป็นของผู้จัดการทีม")} ${deptNameOf(orderTeam)} — ${trI18n("บัญชีนี้ถูกตั้งเป็นช่างทีมอื่น")}`);
         if (verdict.code === 'await_mgr_approval')
-          return toast.error('ใบนี้เป็นงานปรับปรุง/สร้าง — ต้องให้ผู้จัดการเซ็นอนุมัติก่อนช่างเริ่มงาน (ปุ่ม “✍️ อนุมัติใบ MO” ในใบ)');
+          return toast.error(trI18n("ใบนี้เป็นงานปรับปรุง/สร้าง — ต้องให้ผู้จัดการเซ็นอนุมัติก่อนช่างเริ่มงาน (ปุ่ม “✍️ อนุมัติใบ MO” ในใบ)"));
         if (meta?.ownTeam && can('mtn_repair', 'service_own_team', role) && !inOrderTeam)
           return toast.error(`${trI18n("ใบนี้แจ้งถึงทีม")} ${deptNameOf(orderTeam)} — ${trI18n("คุณทำได้เฉพาะใบของทีมตัวเอง")}`);
         /* 🔒 ล็อกฝั่ง/ตำแหน่ง (2026-10-04) — "ไม่มีสิทธิ์" เฉยๆ ทำให้คนไปขอ role เพิ่ม
@@ -4243,7 +4243,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         if (verdict.code === 'wrong_side')
           return toast.error(meta?.side === 'reporter'
             ? `${trI18n("ช่องนี้เป็นของฝ่ายที่แจ้ง")} (${[o.line_name, o.dept_section].filter(Boolean).join(' · ') || trI18n('เจ้าของค่าใช้จ่าย')}) — ${trI18n("ฝั่งช่างเซ็นแทนไม่ได้")}`
-            : 'ช่องนี้เป็นของฝั่งซ่อมบำรุง — ฝ่ายที่แจ้งเซ็นแทนไม่ได้');
+            : trI18n("ช่องนี้เป็นของฝั่งซ่อมบำรุง — ฝ่ายที่แจ้งเซ็นแทนไม่ได้"));
         if (verdict.code === 'shared_account')
           return toast.error(`${trI18n("ช่องนี้เป็นลายเซ็นของ")}${meta?.whoShort || trI18n('ผู้มีตำแหน่ง')} — ${trI18n("บัญชีกลางเซ็นแทนไม่ได้ ให้เจ้าของตำแหน่ง login ด้วยบัญชีของตัวเอง")}`);
         if (verdict.code === 'rank_too_low')
@@ -4262,9 +4262,9 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         const _meta = stepMeta(step, { mtnForm: isMtnForm, toolTeam: isToolTeamOrder(o) });
         if (skipQa) {
           if (!await confirmSign({
-            what: 'ข้าม QA — บันทึกว่า "ไม่ต้องให้ QA ตรวจ"',
-            orderNo: o.mo_no || o.id, actor: fullName || '—', as: 'ผู้ตัดสินว่าไม่เกี่ยวกับคุณภาพ',
-            effect: 'ใบข้ามขั้น QA ไปขั้นถัดไปทันที',
+            what: trI18n("ข้าม QA — บันทึกว่า \"ไม่ต้องให้ QA ตรวจ\""),
+            orderNo: o.mo_no || o.id, actor: fullName || '—', as: trI18n("ผู้ตัดสินว่าไม่เกี่ยวกับคุณภาพ"),
+            effect: trI18n("ใบข้ามขั้น QA ไปขั้นถัดไปทันที"),
           })) { setSaving(false); return; }
         } else if (needsSignConfirm(_stage)) {
           /* 🛒 **ด่าน: ปิดใบได้ต่อเมื่อลูป PR จบ** (10/11 · คำสั่ง user *"บล็อกเลย"*
@@ -4287,7 +4287,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           if (!await confirmSign({
             what: `${trI18n("ขั้น")} ${step}: ${_meta?.title || _stage}`,
             orderNo: o.mo_no || o.id, actor: fullName || '—', as: _meta?.whoShort || _meta?.who || null,
-            effect: _isClose ? 'ปิดใบ MO ใบนี้' : null,
+            effect: _isClose ? trI18n("ปิดใบ MO ใบนี้") : null,
             warn: _gate.gate === 'unknown'
               ? `${moCloseGateText(_gate)}\n\n⚠️ ${trI18n("เซ็นแล้วแก้เองไม่ได้ — ต้องให้ผู้ถือสิทธิ์แก้ย้อนหลังมาปลดให้")}`
               : undefined,
@@ -4309,7 +4309,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         if (error?.code === '42703') {
           // deploy-safe: ยังไม่ apply migration 20260903_mtn_qa_skip (DR) — ให้ใบเดินต่อได้ แต่ต้องบอกดังๆ ว่าเหตุผลไม่ถูกเก็บ
           ({ error } = await supabaseDR.from('mtn_orders').update({ ...upd, quality_related: QA_NOT_RELATED }).eq('id', o.id));
-          if (!error) toast.error('ข้าม QA แล้ว แต่ยังบันทึกเหตุผลไม่ได้ — ฐาน DR ยังไม่มีคอลัมน์ qa_skip_reason (รัน migration 20260903_mtn_qa_skip)');
+          if (!error) toast.error(trI18n("ข้าม QA แล้ว แต่ยังบันทึกเหตุผลไม่ได้ — ฐาน DR ยังไม่มีคอลัมน์ qa_skip_reason (รัน migration 20260903_mtn_qa_skip)"));
         }
         if (error) throw error;
       } else if (stage === 'report') {
@@ -4329,11 +4329,11 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           catch (e) { imgWarn1 = `${trI18n("บันทึกข้อมูลแจ้งซ่อมแล้ว แต่แนบ \"รูปปัญหา\" ไม่สำเร็จ")} — ${e.message || e}`; }
         }
         const r1 = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id).select('id');
-        if (!checkWriteRows(r1, 'แก้ไขข้อมูลแจ้งซ่อม')) { setSaving(false); return; }
+        if (!checkWriteRows(r1, trI18n("แก้ไขข้อมูลแจ้งซ่อม"))) { setSaving(false); return; }
         if (imgWarn1) toast.error(imgWarn1);
       } else if (stage === 'assign') {
-        if (!f.assigned_techs.length && !isReject) { setSaving(false); return toast.error('มอบหมายช่างอย่างน้อย 1 คน'); }
-        if (isReject && !f.reject_reason.trim()) { setSaving(false); return toast.error('ระบุเหตุผลที่ตีกลับ'); }
+        if (!f.assigned_techs.length && !isReject) { setSaving(false); return toast.error(trI18n("มอบหมายช่างอย่างน้อย 1 คน")); }
+        if (isReject && !f.reject_reason.trim()) { setSaving(false); return toast.error(trI18n("ระบุเหตุผลที่ตีกลับ")); }
         /* ✍️ ผูก uid ของผู้รับ MO — ไม่มี uid = ใบพิมพ์หาลายเซ็นไม่เจอ ช่องว่างถาวร
            (ออดิท 01/12: ว่าง 15/15 ใบเพราะคอลัมน์นี้เป็น null ทุกใบ)
            🔴 stamp ได้เฉพาะตอน "ชื่อในช่อง = บัญชีที่กำลังกด" — เลือกชื่อคนอื่นแล้ว stamp uid เขา
@@ -4366,7 +4366,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         if (isMtnForm && f.mo_approved_by && !isReject && !o.mo_ack_at && f.mo_approved_by !== o.mo_approved_by) {
           checkWrite(await supabaseDR.from('mtn_orders')
             .update({ mo_approved_by: f.mo_approved_by }).eq('id', o.id).is('mo_ack_at', null),
-            'บันทึกผู้อนุมัติ MO (ช่องกลางใบพิมพ์จะว่าง)');
+            trI18n("บันทึกผู้อนุมัติ MO (ช่องกลางใบพิมพ์จะว่าง)"));
         }
         // เวลารับงาน → ใบหยุดเครื่อง (ได้ MTTA) · ตีกลับไม่นับว่ารับงาน
         if (!isReject && upd.accept_at) await syncDowntimeTimes(o, { call_mtn_ack_at: upd.accept_at }, o.report_at || upd.accept_at);
@@ -4410,7 +4410,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
            (แก้สิทธิ์แล้วใน migration `20261102_mtn_order_parts_delete_grant_dr.sql` — ด่านนี้คือตาข่าย
             กันคลาสเดิมกลับมาจากสาเหตุอื่น เช่น เน็ตหลุดกลางทาง) · ด่าน `mtn-parts-before-stock`
            🔴 delete ล้ม = ห้าม insert ต่อ (กฎเหล็กข้อ 1) ไม่งั้นอะไหล่ซ้อน 2 ชุด ยอดเงินบนใบเบิ้ล */
-        let partsWritten = checkWrite(await supabaseDR.from('mtn_order_parts').delete().eq('order_id', o.id), 'ล้างรายการอะไหล่เดิมของใบนี้');
+        let partsWritten = checkWrite(await supabaseDR.from('mtn_order_parts').delete().eq('order_id', o.id), trI18n("ล้างรายการอะไหล่เดิมของใบนี้"));
         if (partsWritten && usable.length) {
           /* ราคาต่อหน่วย: ใช้ที่กรอก → ไม่กรอกก็ดึงจากทะเบียนอะไหล่ (mtn_spare_parts.unit_price)
              ฟอร์มกระดาษมีคอลัมน์ "ราคา" ต่อแถว — เดิมเก็บแค่ยอดรวมที่พิมพ์มือ */
@@ -4423,14 +4423,14 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           });
           // นับแถวที่เขียนติดจริง — เขียนไม่ครบ = ถือว่าไม่สำเร็จ (ดีกว่าตัดสต็อกตามรายการที่ใบไม่มี)
           const insParts = await supabaseDR.from('mtn_order_parts').insert(partRows).select('id');
-          partsWritten = checkWriteRows(insParts, 'บันทึกอะไหล่ที่ใช้', { min: partRows.length });
+          partsWritten = checkWriteRows(insParts, trI18n("บันทึกอะไหล่ที่ใช้"), { min: partRows.length });
         }
         /* ตารางค่าแรงรายคน (ฟอร์ม MTN) — ลบของเดิมก่อนแล้วเขียนใหม่ทั้งชุด
            🔴 delete ล้ม = ห้าม insert ต่อ (ไม่งั้นค่าแรงซ้อนกัน 2 ชุด ยอดรวมเบิ้ล) */
         if (isMtnForm) {
           const rows = laborRows.filter(r => r.worker_name && (Number(r.rate_per_hour) > 0 || Number(r.hours) > 0));
           // ⚠️ ไม่นับแถว: บันทึกครั้งแรกยังไม่มีค่าแรงเดิม = 0 แถว ถูกต้องแล้ว (ที่ต้องกันคือ error → ห้าม insert ต่อ)
-          const delOk = checkWrite(await supabaseDR.from('mtn_order_labor').delete().eq('order_id', o.id), 'ล้างค่าแรงเดิมของใบนี้');
+          const delOk = checkWrite(await supabaseDR.from('mtn_order_labor').delete().eq('order_id', o.id), trI18n("ล้างค่าแรงเดิมของใบนี้"));
           if (delOk) {
             for (let i = 0; i < rows.length; i++) {
               const r = rows[i];
@@ -4440,11 +4440,11 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
                 hours: r.hours === '' ? null : Number(r.hours),
                 amount: laborAmount({ rate_per_hour: r.rate_per_hour, hours: r.hours }),
                 logged_by: fullName,
-              }), 'บันทึกค่าแรงรายคน (ใบพิมพ์จะไม่มีตารางค่าแรง)');
+              }), trI18n("บันทึกค่าแรงรายคน (ใบพิมพ์จะไม่มีตารางค่าแรง)"));
             }
             const tot = sumLabor(rows);
             // นับแถว — ยอดรวมค่าแรงคือตัวเลขเงินบนใบ/รายงานต้นทุน เขียนไม่ติดแล้วเงียบ = ใบกับตารางค่าแรงไม่ตรงกัน
-            if (tot != null) checkWriteRows(await supabaseDR.from('mtn_orders').update({ labor_cost: tot }).eq('id', o.id).select('id'), 'อัปเดตยอดรวมค่าแรง');
+            if (tot != null) checkWriteRows(await supabaseDR.from('mtn_orders').update({ labor_cost: tot }).eq('id', o.id).select('id'), trI18n("อัปเดตยอดรวมค่าแรง"));
           }
         }
         // ตัดสต็อก: รวมยอดต่ออะไหล่ก่อน (กันนับซ้ำเมื่อใส่อะไหล่ตัวเดียวกัน 2 แถวในใบเดียว)
@@ -4473,7 +4473,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           if (eSt) toast.error(`${trI18n("ปรับสต็อก")} "${usable.find(x => x.part_id === pid)?.name || parts.find(x => x.id === pid)?.name || ''}" ${trI18n("ไม่สำเร็จ")}: ${eSt.message}`);
         }
       } else if (stage === 'accept_work') {
-        const s = await resolveSign('checker_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็นผู้ตรวจ'); }
+        const s = await resolveSign('checker_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็นผู้ตรวจ")); }
         /* `quality_related` ไม่ใช่ "ช่องที่ผู้ตรวจรับเลือก" อีกต่อไป (2026-09-14) — ความหมายใหม่คือ
            **"ใบนี้ยังต้องผ่าน QA ไหม"** ค่าเริ่มต้น = ต้องผ่าน · มีแต่ **QA** เท่านั้นที่พลิกเป็น
            "ไม่เกี่ยวกับคุณภาพ" ได้ (ปุ่ม ⏭ ขั้น 5) ⇒ เป็น default-deny gate ไม่ใช่ความเห็นของผู้แจ้ง
@@ -4492,7 +4492,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
           if (eUpdN) { setSaving(false); return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + eUpdN.message); } }
       } else if (stage === 'qa') {
-        const s = await resolveSign('qa_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็น QA'); }
+        const s = await resolveSign('qa_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็น QA")); }
         // QA ตรวจจริง = ยืนยันว่าใบนี้ "เกี่ยวกับคุณภาพ" (ช่องนี้เป็นคำตอบของ QA ตั้งแต่ 2026-09-14
         // ไม่ใช่ตัวกำหนดเส้นทางอีกต่อไป — ใบพิมพ์/แผงรายละเอียดอ่านค่านี้)
         Object.assign(upd, { qa_result: f.qa_result, qa_note: f.qa_note, qa_checker: f.qa_checker, qa_sign: s, quality_related: QA_RELATED });
@@ -4506,7 +4506,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
           if (eUpdN) { setSaving(false); return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + eUpdN.message); } }
       } else if (stage === 'handover') {
-        const s = await resolveSign('ho_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็น'); }
+        const s = await resolveSign('ho_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็น")); }
         { const sat = {}; SAT_DIMS.forEach(d => { const v = Number(f.satisfaction?.[d.key]); if (v >= 1 && v <= 3) sat[d.key] = v; });
           Object.assign(upd, { follow_up: f.follow_up, ho_checker: f.ho_checker, ho_reporter: o.reporter_prod || fullName, ho_sign: s, satisfaction: Object.keys(sat).length ? sat : null });
           if (isMtnForm) Object.assign(upd, {
@@ -4523,7 +4523,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       } else if (stage === 'mtn_head') {
         /* ขั้น 6 ของใบ MTN = **หัวหน้าแผนกช่าง ตรวจสอบงานหลังแก้ไข** (ช่องเซ็นที่ 5 ของฟอร์ม)
            ⚠️ ยังไม่ปิดใบ — status คง `handover` · ตัวบอกว่าผ่านขั้นนี้คือ `mtn_head_at` */
-        const s = await resolveSign('mtn_head_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็นหัวหน้าแผนกช่าง'); }
+        const s = await resolveSign('mtn_head_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็นหัวหน้าแผนกช่าง")); }
         Object.assign(upd, { mtn_head_name: f.mtn_head_name || fullName || null, mtn_head_sign: s });
         if (!editMode) { upd.current_step = step; upd.mtn_head_at = new Date().toISOString(); }
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
@@ -4531,7 +4531,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       } else if (stage === 'mtn_approve') {
         /* ขั้น 7 ของใบ MTN = **ผจก.ช่างอนุมัติ** (ช่อง "รับรองโดย (ผจก.ส่วนซ่อมบำรุง)" = approver_*)
            ⚠️ ยังไม่ปิดใบ — คนปิดคือ ผจก.ฝ่ายที่แจ้ง ขั้น 8 (คำสั่ง user 22/09) */
-        const s = await resolveSign('approve_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็น ผจก.ช่าง'); }
+        const s = await resolveSign('approve_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็น ผจก.ช่าง")); }
         Object.assign(upd, { approver_name: f.approver_name || fullName || null, approve_sign: s });
         if (!editMode) { upd.current_step = step; upd.approve_at = new Date().toISOString(); }
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
@@ -4539,13 +4539,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       } else if (stage === 'cost_mgr_close') {
         /* ขั้น 8 ของใบ MTN = **ผจก.ฝ่ายที่แจ้งอนุมัติ = ปิดใบ** (ช่อง "ผู้จัดการ" ท้ายใบ = cost_mgr_*)
            ลายเซ็นจุดสุดท้ายของ 7 จุดตาม WI — ปิดแล้วสถานะเป็น closed */
-        const s = await resolveSign('cost_mgr_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็น ผจก.ฝ่ายที่แจ้ง'); }
+        const s = await resolveSign('cost_mgr_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็น ผจก.ฝ่ายที่แจ้ง")); }
         Object.assign(upd, { cost_mgr_name: f.cost_mgr_name || fullName || null, cost_mgr_sign: s, extra_comment: f.extra_comment || null });
         if (!editMode) { upd.status = 'closed'; upd.current_step = step; upd.cost_mgr_at = new Date().toISOString(); }
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
           if (eUpdN) { setSaving(false); return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + eUpdN.message); } }
       } else if (stage === 'close') {
-        const s = await resolveSign('approve_sign'); if (!s) { setSaving(false); return toast.error('ลงลายเซ็นผู้อนุมัติ'); }
+        const s = await resolveSign('approve_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็นผู้อนุมัติ")); }
         Object.assign(upd, { approver_name: f.approver_name, approve_sign: s });
         if (!editMode) { upd.status = 'closed'; upd.current_step = step; upd.approve_at = new Date().toISOString(); }
         // ไม่เช็คผล = ขึ้น "บันทึกแล้ว" ทั้งที่ใบยังอยู่ขั้นเดิม + ยิง Telegram ด้วยแถวเก่า (audit 2026-09-02)
@@ -4594,8 +4594,8 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         const ev = skipQa ? 'mtn_qa_skipped' : isReject ? 'mtn_returned' : stepEventOf(step, isMtnForm);
         if (ev) notifyMtn(fresh, ev);
       }
-      setSaving(false); toast.success(editMode ? 'แก้ไขแล้ว' : 'บันทึกแล้ว'); onSaved();
-    } catch (e) { setSaving(false); toast.error(e.message || 'บันทึกไม่สำเร็จ'); }
+      setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว")); onSaved();
+    } catch (e) { setSaving(false); toast.error(e.message || trI18n("บันทึกไม่สำเร็จ")); }
   };
 
   // หัวโมดัล = stepLabel() ตัวเดียวกับปุ่มขั้นถัดไป — ห้ามพิมพ์ชื่อขั้นซ้ำที่นี่ (เคยมี map `titles` แล้ว drift)
@@ -5015,7 +5015,7 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
      เป็น "ทางผ่านเดียว" ซึ่งไม่จริง delRow เป็นอีกประตู) */
   const delRow = async (table, id) => {
     if (!deptRowGuard(table, id)) return;
-    if (!await askConfirm('ลบรายการนี้?')) return;
+    if (!await askConfirm(trI18n("ลบรายการนี้?"))) return;
     const { error } = await supabaseDR.from(table).update({ is_active: false }).eq('id', id); if (error) return toast.error(error.message); reload(); };
 
   // ── ช่าง (มี dept) — ช่าง = พนักงานทีมช่าง (จากฐาน employees, แก้ที่หน้าพนักงาน) + ช่างเฉพาะกิจเดิม (mtn_technicians) ──
@@ -5149,7 +5149,7 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
         : to
           ? `${trI18n("ย้าย")} "${it[fields[0].k]}"\n${trI18n("จากทีม")} "${teamNameOf(from)}" → "${teamNameOf(to)}"\n\n→ ${trI18n("ทีมเดิมจะไม่เห็นรายการนี้อีก")}`
           : `${trI18n("เปลี่ยน")} "${it[fields[0].k]}" ${trI18n("เป็นของกลาง (ทุกทีมใช้ร่วมกัน)\\n\\n→ ทุกทีมจะเห็นรายการนี้ และแก้ได้เฉพาะหัวหน้า")}`;
-      if (!await askConfirm(msg + '\n\nยืนยัน?')) return;
+      if (!await askConfirm(msg + trI18n("\n\nยืนยัน?"))) return;
       updRow(table, it.id, { team: to });
     };
 
@@ -5239,7 +5239,7 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
               let t = (nwTeam || fTeam) || null;
               // ไม่ใช่หัวหน้า + สังกัดทีมเดียว → บังคับเป็นของทีมตัวเอง (กันเผลอสร้างเป็นของกลาง)
               if (!isBoss && !unscoped && !myKeys.includes(teamKeyOf(t))) t = myKeys.length === 1 ? myKeys[0] : null;
-              if (!isBoss && !unscoped && !t) return toast.error('เลือกทีมของรายการก่อน — เพิ่มรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า');
+              if (!isBoss && !unscoped && !t) return toast.error(trI18n("เลือกทีมของรายการก่อน — เพิ่มรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า"));
               payload.team = t;
             }
             addRow(table, payload); setNw({}); setNwTeam('');
@@ -5337,26 +5337,26 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
     /* 🔐 เลขรันใบ MO = เอกสารควบคุมของทีมนั้น — แก้ข้ามทีม = เลขซ้ำ/กระโดดในใบที่ยื่นออกไปแล้ว
        (audit 15/10) · ไม่ผูกทีม = ไม่บล็อก */
     const tw = canWriteTeam(userTeams, t?.key || t?.dept_name, { role, allUnits });
-    if (!tw.ok) { toast.info(teamBlockText(tw, 'เลขเอกสารของทีมนี้')); return; }
+    if (!tw.ok) { toast.info(teamBlockText(tw, trI18n("เลขเอกสารของทีมนี้"))); return; }
     const c = (code || '').trim().toUpperCase(); if (!c || c === (t.mo_code || '')) return;
     if (!await askConfirm(`${trI18n("เปลี่ยนรหัสทีม")} ${t.dept_name}: ${t.mo_code || trI18n('(ว่าง)')} → ${c}\n\n`
       + `⚠️ ${trI18n("ตัวนับเลขรันผูกกับรหัส — เปลี่ยนแล้วเลขจะ**เริ่มใหม่จาก 1** (ตอนนี้อยู่ที่")} ${t.last_seq})\n`
       + (trI18n('และเลขใหม่อาจซ้ำกับใบเก่าที่ออกไปแล้ว · ยืนยันหรือไม่') + '?'))) { loadMoSeq(); return; }
     const { error } = await supabaseDR.from('mtn_teams').update({ mo_code: c }).eq('id', t.id);
     if (error) return toast.error(error.message);
-    toast.success('บันทึกรหัสทีมแล้ว'); loadMoSeq();
+    toast.success(trI18n("บันทึกรหัสทีมแล้ว")); loadMoSeq();
   };
   /* เขียนลง **คีย์จริง** (`t.seqKey`) ไม่ใช่ `mo_code` ดิบ — ไม่งั้นทีมรายเดือนกรอกแล้วไม่มีผล */
   const saveMoSeq = async (t, val) => {
     /* 🔐 เลขรันใบ MO = เอกสารควบคุมของทีมนั้น — แก้ข้ามทีม = เลขซ้ำ/กระโดดในใบที่ยื่นออกไปแล้ว
        (audit 15/10) · ไม่ผูกทีม = ไม่บล็อก */
     const tw = canWriteTeam(userTeams, t?.key || t?.dept_name, { role, allUnits });
-    if (!tw.ok) { toast.info(teamBlockText(tw, 'เลขเอกสารของทีมนี้')); return; }
-    if (!t.seqKey) return toast.error('ยังตัดสินคีย์ตัวนับของทีมนี้ไม่ได้ (อ่านเวลาไม่ออก) — ยังไม่บันทึก');
+    if (!tw.ok) { toast.info(teamBlockText(tw, trI18n("เลขเอกสารของทีมนี้"))); return; }
+    if (!t.seqKey) return toast.error(trI18n("ยังตัดสินคีย์ตัวนับของทีมนี้ไม่ได้ (อ่านเวลาไม่ออก) — ยังไม่บันทึก"));
     const n = Math.max(0, parseInt(val, 10) || 0);
     const { error } = await supabaseDR.from('mtn_mo_seq').upsert({ team_code: t.seqKey, last_seq: n, updated_at: new Date().toISOString() }, { onConflict: 'team_code' });
     if (error) return toast.error(error.message);
-    toast.success('บันทึกเลขล่าสุดแล้ว'); loadMoSeq();
+    toast.success(trI18n("บันทึกเลขล่าสุดแล้ว")); loadMoSeq();
   };
   const MoSeqList = () => (
     <div>

@@ -191,3 +191,29 @@ test('ป้ายโหมดใต้ชื่อไลน์: สั้นบ
   assert.equal(amModeDaysShort({}), null); assert.equal(amModeDaysShort(null), null)
   assert.match(amModeDaysNote(md), /ใบผลิตลงเลขเครื่องไม่ครบ 2 วัน/)
 })
+
+test('🔧 ข้อช่างตรวจ (01/12) — ใบพนักงานผ่าน + ข้อช่างค้าง = ยังไม่ครบ · ใบช่างไม่นับเป็นใบพนักงาน · ไม่มีข้อช่าง = เดิมเป๊ะ', () => {
+  // j1: ข้อช่าง 1 ข้อ รายสัปดาห์ (ติดป้ายตั้งแต่ 1 ธ.ค.) — ช่างตรวจ พฤ. 3 ธ.ค. ⇒ ครอบสัปดาห์ 30/11–6/12
+  const techCpsByJig = new Map([['j1', [{ id: 't1', name: 'เลนส์', am_checker: 'tech', am_check_freq: 'weekly', am_checker_since: '2026-12-01' }]]])
+  const techDoneByCp = new Map([['t1', [{ workDate: '2026-12-03', shift: 'day' }]]])
+  const insp2 = [
+    ...inspections,
+    { jig_id: 'j1', status: 'pass', inspected_at: at('09', '08:30') },               // สัปดาห์ใหม่ ช่างยังไม่ตรวจ
+    { jig_id: 'j1', status: 'pass', inspected_at: at('10', '08:30'), am_part: 'tech' }, // ใบช่างอย่างเดียว ≠ ใบพนักงาน
+  ]
+  const base = build({ inspections: insp2 }).rows[0].machines[0]
+  const rep = build({ inspections: insp2, techCpsByJig, techDoneByCp }).rows[0].machines[0]
+  const st = (m, d) => m.cells[d - 1].state
+  assert.equal(st(rep, 1), 'done', 'สัปดาห์เดียวกับที่ช่างตรวจ (ตรวจทีหลังในสัปดาห์ก็นับ)')
+  assert.equal(st(rep, 4), 'done', 'NG ยังเป็นตรวจแล้ว')
+  assert.equal(st(rep, 9), 'missed'); assert.deepEqual(rep.cells[8].techWait, ['เลนส์'])
+  assert.equal(st(base, 9), 'done', 'ไม่ส่งข้อช่าง = พฤติกรรมเดิม')
+  assert.equal(st(rep, 10), 'missed', 'ใบช่างอย่างเดียว ไม่ใช่ใบพนักงาน'); assert.equal(rep.cells[9].techWait, undefined)
+  assert.equal(st(base, 10), 'missed')
+  // อ่านประวัติใบช่างไม่ได้ = ค้างทุกช่องที่มีข้อช่าง
+  const unk = build({ inspections: insp2, techCpsByJig, techDoneByCp: null }).rows[0].machines[0]
+  assert.equal(st(unk, 1), 'missed'); assert.deepEqual(unk.cells[0].techWait, [])
+  // Excel ติด 🔧
+  const aoa = amMonthlyAoa(build({ inspections: insp2, techCpsByJig, techDoneByCp }), (k) => CHECK_DAY_META[k])
+  assert.match(String(aoa.find(r => r[1] === 'PRESS 1')[3 + 8]), /🔧/)
+})

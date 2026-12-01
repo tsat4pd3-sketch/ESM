@@ -758,7 +758,7 @@ export default function MtnAndonBoard({ d, ctx, cards = 'maintenance' }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 9 }}>
                 {OPEN_MO_STATUSES.filter(k => moByStep[k]).map(k => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 * big }}>
-                    <span style={{ color: 'var(--text2)' }}>{MO_STATUS_LABEL[k] || k}</span>
+                    <span style={{ color: 'var(--text2)' }}>{tr(MO_STATUS_LABEL[k] || k)}</span>
                     <b style={{ color: 'var(--text)' }}>{moByStep[k]}</b>
                   </div>
                 ))}

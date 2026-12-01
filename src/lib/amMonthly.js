@@ -27,6 +27,7 @@
      `ordersByKey` ไม่ส่ง/อ่านไม่ได้ = ทั้งไลน์ทุกวัน (พฤติกรรมเดิมเป๊ะ) · แถวไลน์นับ `modeDays` ให้จอเขียนบอก          */
 import { checkDayState, summarizeCheckDays, CHECK_DAY, runKey } from '../utils/dailyCheckDay.js'
 import { openFamilyLines, isDailyAmEquipment, runningMachinesByLine, amTargetsByRun, stationMateKeysFn } from './pmDailyStatus.js'
+import { isTechInsp, techPendingAt } from '../utils/amChecker.js'
 
 const pad2 = (n) => String(n).padStart(2, '0')
 
@@ -95,7 +96,7 @@ function notYetJudged(date, shift, cur) {
  */
 export function buildAmMonthly({ month, shift = 'day', targets = [], jigs = [], amEquipIds = null,
   inspections = [], runsByKey = null, lines = [], isWorkingDay = null, now = new Date(),
-  ordersByKey = null, amStations = null } = {}) {
+  ordersByKey = null, amStations = null, techCpsByJig = null, techDoneByCp = null } = {}) {
   const days = amMonthDays(month)
   const cur = amSlotOf(now)
   const jigById = new Map()
@@ -104,6 +105,7 @@ export function buildAmMonthly({ month, shift = 'day', targets = [], jigs = [], 
   // ผลตรวจล่าสุดต่อ เครื่อง × ช่อง (เฉพาะกะที่เลือก) — ล่าสุดชนะ ไม่ว่าลำดับที่ส่งมา
   const latest = new Map()   // `${jig}|${date}` → { status, at }
   for (const i of inspections) {
+    if (isTechInsp(i)) continue   // 🔧 ใบช่าง ≠ "พนักงานตรวจเครื่องแล้ว" (01/12 · utils/amChecker.js)
     const s = amSlotOf(i?.inspected_at)
     if (!s || s.shift !== shift) continue
     const k = `${i.jig_id}|${s.workDate}`
@@ -168,7 +170,13 @@ export function buildAmMonthly({ month, shift = 'day', targets = [], jigs = [], 
         let ngN = 0
         const cells = days.map(date => {
           const r = latest.get(`${jig.id}|${date}`)
-          const done = !!r && r.status != null && r.status !== 'pending'
+          const opDone = !!r && r.status != null && r.status !== 'pending'
+          /* 🔧 ข้อช่างตรวจ (01/12 · user เลือก "ยังไม่ครบ จนกว่าช่างจะตรวจด้วย") — ใบพนักงานผ่าน แต่ข้อช่างของรอบนั้นยังไม่ตรวจ
+             = ยังไม่ครบ · NG ยังนับเป็นตรวจแล้ว (ผลผิดปกติต้องเห็น) · อ่านประวัติใบช่างไม่ได้ = ถือว่าค้าง (`techPendingAt` คืน null) */
+          const tcps = techCpsByJig?.get?.(jig.id)
+          const tPend = opDone && r.status !== 'fail' && tcps?.length ? techPendingAt(tcps, { workDate: date, shift }, techDoneByCp) : []
+          const techWait = tPend == null || tPend.length > 0
+          const done = opDone && !techWait
           const ran = machineRan(jig.id, date)
           const holiday = isWorkingDay ? !isWorkingDay(date) : false
           const state = checkDayState({
@@ -179,7 +187,7 @@ export function buildAmMonthly({ month, shift = 'day', targets = [], jigs = [], 
             ran,
           })
           if (done && r.status === 'fail') ngN++
-          return { date, state, result: done ? r.status : null }
+          return { date, state, result: done ? r.status : null, ...(techWait ? { techWait: tPend ? tPend.map(c => c.name) : [] } : null) }
         })
         const sum = summarizeCheckDays(cells.map(c => c.state))
         return { jig_id: jig.id, name: jig.name, machine_no: jig.machine_no || null, since, cells, sum, ngN }
@@ -259,7 +267,7 @@ export function amMonthlyAoa(rep, metaOf) {
   const tail = (s, ng) => [s.due, s.done, s.missed, s.no_run, s.unknown, s.pct == null ? '–' : `${s.pct}%`, ng]
   const cellText = (c) => (c.state === CHECK_DAY.done
     ? (c.result ? AM_RESULT_META[c.result]?.mark ?? 'OK' : `${c.checked}/${c.due}`)
-    : (metaOf(c.state)?.mark || ''))
+    : `${metaOf(c.state)?.mark || ''}${c.techWait ? ' 🔧' : ''}`)   // 🔧 = พนักงานตรวจแล้ว รอข้อช่าง (01/12)
   const out = [head]
   for (const r of rep.rows) {
     out.push([r.line_name === '—' ? 'ยังไม่ระบุไลน์' : r.line_name, `รวม ${r.machines.length} เครื่อง`, '',

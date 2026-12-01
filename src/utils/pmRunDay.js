@@ -28,6 +28,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /** ฐานการนับรอบ — เก็บใน `pm_plans.cycle_basis` */
+import { tr, unitDays } from './i18n.js';
 export const CYCLE_BASIS = { CALENDAR: 'calendar', RUN_DAY: 'run_day', USAGE: 'usage' };
 
 export const BASIS_LABEL = {
@@ -188,12 +189,12 @@ export function resolveRunDayDue({
 /** ข้อความสั้นบนแถว/ชิป — จอต้องบอกเสมอว่าตัดสินจากอะไร ห้ามโชว์แค่สี */
 export function runDayText(res) {
   if (!res || res.basis !== CYCLE_BASIS.RUN_DAY) return null;
-  if (res.unknownUsage) return 'ยังไม่รู้ยอดผลิต — ใช้รอบปฏิทินไปก่อน';
+  if (res.unknownUsage) return tr('ยังไม่รู้ยอดผลิต — ใช้รอบปฏิทินไปก่อน');
   if (res.status === IDLE_STATUS) {
-    const idle = res.idleDays == null ? null : `${res.idleAtLeast ? 'อย่างน้อย ' : ''}${res.idleDays} วัน`;
-    return idle ? `ไม่ได้ผลิต ${idle} — ไม่ต้องตรวจ` : 'ไม่ได้ผลิต — ไม่ต้องตรวจ';
+    const idle = res.idleDays == null ? null : `${res.idleAtLeast ? `${tr('อย่างน้อย')} ` : ''}${res.idleDays} ${unitDays(res.idleDays)}`;
+    return idle ? `${tr('ไม่ได้ผลิต')} ${idle} — ${tr('ไม่ต้องตรวจ')}` : tr('ไม่ได้ผลิต — ไม่ต้องตรวจ');
   }
-  if (res.status === 'overdue') return `ค้าง ${res.overdueRunDays} วันเดินเครื่อง`;
+  if (res.status === 'overdue') return `${tr('ค้าง')} ${res.overdueRunDays} ${tr('วันเดินเครื่อง')}`;
   if (res.status === 'due_soon') {
     if (!res.mustCheckBeforeRestart) return 'ถึงรอบตรวจวันนี้';
     const gap = res.ranToday ? res.restartGapDays : res.idleDays;

@@ -11,6 +11,7 @@ import { supabaseDR } from '../supabaseClient';
 import { checkWriteRows } from '../utils/dbWrite';
 import { quotesToPurge } from '../utils/prQuote';
 import { mtnPath, MTN_BUCKET } from '../utils/mtnImage';
+import { tr } from '../utils/i18n.js';
 
 /** คอลัมน์ขั้นต่ำที่ตัวกวาดต้องอ่าน — จอที่เรียกต้อง select ชุดนี้ (ไม่ครบ = fail-closed ไม่ลบ) */
 export const QUOTE_PURGE_COLS = 'id, order_id, quote_img, quote_file_name, quote_deleted_at';
@@ -36,7 +37,7 @@ export async function purgeMoQuotes(order) {
   const ok = checkWriteRows(await supabaseDR.from('mtn_purchase_requests')
     .update({ quote_img: null, quote_deleted_at: nowIso, updated_at: nowIso })
     .in('id', ids).not('quote_img', 'is', null).select('id'),
-  'ลบไฟล์ใบเสนอราคาหลังปิดใบ', { zeroMsg: 'ไม่มีแถวให้ลบ (อาจมีคนกวาดไปแล้ว)' });
+  tr("ลบไฟล์ใบเสนอราคาหลังปิดใบ"), { zeroMsg: tr("ไม่มีแถวให้ลบ (อาจมีคนกวาดไปแล้ว)") });
   if (!ok) return { ok: false, purged: 0, reason: 'อัปเดตแถวไม่สำเร็จ — ไม่ลบไฟล์' };
 
   /* ② ลบไฟล์จริง — ทำหลังแถวสำเร็จเท่านั้น · ล้มที่นี่ = ไฟล์กำพร้า (ไม่ร้ายแรง) แต่ต้องบอก */

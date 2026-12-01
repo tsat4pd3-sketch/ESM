@@ -187,12 +187,12 @@ export default function DieLayout({
     if (d) {
       setSelId(d.id);
       if (d.ext?.area_id && d.ext?.pos_x != null) setAreaId(d.ext.area_id);
-      else toast.info(`${d.machine_no} ${tr("ยังไม่ได้วางบนผัง")}` + (canEdit ? ' — ✏️ แก้ผัง แล้ว 📍 วาง' : ''));
+      else toast.info(`${d.machine_no} ${tr("ยังไม่ได้วางบนผัง")}` + (canEdit ? tr(" — ✏️ แก้ผัง แล้ว 📍 วาง") : ''));
       // รอให้แผงวาดก่อนค่อยเลื่อน (เปลี่ยนผัง = รูปใหม่ · layout ขยับ)
       setTimeout(() => panelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }), 150);
     } else {
       // แม่ถูกตัดสินว่าเจอแล้ว แต่ไม่อยู่ใน activeDies ของจอนี้ — ห้ามเงียบ
-      toast.error('หาแม่พิมพ์ตัวนี้บนผังไม่เจอ (อาจถูกปิดใช้งาน/อยู่นอกขอบเขต)');
+      toast.error(tr("หาแม่พิมพ์ตัวนี้บนผังไม่เจอ (อาจถูกปิดใช้งาน/อยู่นอกขอบเขต)"));
     }
     onFocusConsumed?.();
   }, [focusDieId, activeDies, onFocusConsumed, canEdit]);
@@ -230,7 +230,7 @@ export default function DieLayout({
     if (placingId) {
       const p = pctFromEvent(e);
       writePlacement(placingId, { area_id: areaId, pos_x: +p.x.toFixed(2), pos_y: +p.y.toFixed(2) })
-        .then(ok => { if (ok) { setSelId(placingId); setPlacingId(null); toast.success('วางแม่พิมพ์บนผังแล้ว'); } });
+        .then(ok => { if (ok) { setSelId(placingId); setPlacingId(null); toast.success(tr("วางแม่พิมพ์บนผังแล้ว")); } });
     }
   };
   const onMove = (e) => {
@@ -254,7 +254,7 @@ export default function DieLayout({
   const removeFromMap = async (d) => {
     if (!await askConfirm(`${tr("เอา")} "${d.machine_no}" ${tr("ออกจากผัง?\\n(ตัวแม่พิมพ์/สถานะไม่ถูกลบ · กด Undo คืนได้")})`)) return;
     const ok = await writePlacement(d.id, { area_id: null, pos_x: null, pos_y: null });
-    if (ok) toast.success('เอาออกจากผังแล้ว');
+    if (ok) toast.success(tr("เอาออกจากผังแล้ว"));
   };
 
   /* ── รูปผัง ── */
@@ -278,9 +278,9 @@ export default function DieLayout({
       const { error: e2 } = await supabaseDR.from('die_storage_areas').update({ image_url: url }).eq('id', area.id);
       if (e2) throw e2;
       if (old) removeImg(old);            // ลบไฟล์เก่าหลัง DB สำเร็จเท่านั้น (best-effort)
-      toast.success('อัปโหลดรูปผังแล้ว');
+      toast.success(tr("อัปโหลดรูปผังแล้ว"));
       await reloadAreas();
-    } catch (err) { toast.error(err.message || 'อัปโหลดไม่สำเร็จ'); }
+    } catch (err) { toast.error(err.message || tr("อัปโหลดไม่สำเร็จ")); }
   };
 
   /* ═══ render ═══ */
@@ -598,14 +598,14 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!name.trim()) return toast.error('ตั้งชื่อผังก่อน (เช่น คลังแม่พิมพ์หลัก / ข้างไลน์ LINE A)');
+    if (!name.trim()) return toast.error(tr("ตั้งชื่อผังก่อน (เช่น คลังแม่พิมพ์หลัก / ข้างไลน์ LINE A)"));
     setSaving(true);
     if (mode === 'new') {
       const { data, error } = await supabaseDR.from('die_storage_areas')
         .insert({ name: name.trim(), note: note.trim() || null }).select('id').single();
       setSaving(false);
       if (error) return toast.error(missErr(error) ? MIGRATION_HINT : error.message);
-      toast.success('สร้างผังแล้ว — อัปโหลดรูปพื้นที่จัดเก็บต่อได้เลย');
+      toast.success(tr("สร้างผังแล้ว — อัปโหลดรูปพื้นที่จัดเก็บต่อได้เลย"));
       onSaved(data.id);
     } else {
       const { error } = await supabaseDR.from('die_storage_areas')
@@ -622,12 +622,12 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
           const { error: uerr } = await supabase.from('factory_line_regions')
             .update({ line_name: name.trim() }).eq('id', hit.id);
           if (uerr) toast.error((tr('เปลี่ยนชื่อผังแล้ว แต่กรอบบนผังรวมโรงงานยังเป็นชื่อเดิม — ไปแก้ที่ผังรวมเอง') + ' (') + uerr.message + ')');
-          else toast.info('เปลี่ยนชื่อกรอบบนผังรวมโรงงานตามให้แล้ว');
+          else toast.info(tr("เปลี่ยนชื่อกรอบบนผังรวมโรงงานตามให้แล้ว"));
         } else if (rerr) {
-          toast.error('เปลี่ยนชื่อผังแล้ว แต่เช็คกรอบบนผังรวมโรงงานไม่สำเร็จ — ถ้าเคยตีกรอบไว้ให้ไปแก้ชื่อที่ผังรวมด้วย');
+          toast.error(tr("เปลี่ยนชื่อผังแล้ว แต่เช็คกรอบบนผังรวมโรงงานไม่สำเร็จ — ถ้าเคยตีกรอบไว้ให้ไปแก้ชื่อที่ผังรวมด้วย"));
         }
       }
-      toast.success('บันทึกแล้ว');
+      toast.success(tr("บันทึกแล้ว"));
       onSaved(area.id);
     }
   };
@@ -639,7 +639,7 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
     const { error: e2 } = await supabaseDR.from('equipment_die')
       .update({ area_id: null, pos_x: null, pos_y: null }).eq('area_id', area.id);
     if (e2) toast.error((tr('ลบผังแล้ว แต่ปลดหมุดไม่สำเร็จ') + ': ') + e2.message);   // ห้ามเงียบ
-    else toast.success('ลบผังแล้ว');
+    else toast.success(tr("ลบผังแล้ว"));
     onSaved(null);
   };
 

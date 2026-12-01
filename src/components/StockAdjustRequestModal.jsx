@@ -33,7 +33,7 @@ export default function StockAdjustRequestModal({ req, by, onClose }) {
     const n = Number(counted.replace(/,/g, ''));
     /* ไม่มีแถวในคลัง = ยอดระบบ 0 ⇒ ผลต่าง = ยอดที่นับได้ทั้งก้อน */
     const delta = noBase ? n : d.delta;
-    if (!delta) { toast.info('ยอดที่นับได้เท่ากับยอดในระบบ — ไม่ต้องปรับ'); return; }
+    if (!delta) { toast.info(tr("ยอดที่นับได้เท่ากับยอดในระบบ — ไม่ต้องปรับ")); return; }
     setBusy(true);
     const r = await supabaseDR.from('line_stock_transactions').insert({
       line_name: loc, mat_no: mat, part_name: partName || null, qty: delta,
@@ -42,7 +42,7 @@ export default function StockAdjustRequestModal({ req, by, onClose }) {
       created_by: by || null,
     }).select('id');
     setBusy(false);
-    if (!checkWriteRows(r, 'ส่งคำขอปรับยอด')) return;
+    if (!checkWriteRows(r, tr("ส่งคำขอปรับยอด"))) return;
     toast.success(`${tr("ส่งคำขอปรับยอด")} ${mat} ${tr("แล้ว — รออนุมัติที่ /line-stock (ยอดยังไม่เปลี่ยนจนกว่าจะอนุมัติ")})`);
     onClose();
   };

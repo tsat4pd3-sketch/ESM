@@ -1199,3 +1199,15 @@ migration `20261014_rls_round10_tier_b_final_main.sql` (**apply แล้ว 202
   · Assembly Line B - FORD: ไลน์เดียว ไม่มีไลน์ลูก ⇒ ติ๊ก CC แผนก `2140572000` ครอบไลน์นี้ครบ · ⚠️ ทะเบียนไลน์ใส่ CC `2140672101` (= Assy B1-FTM REDBACK ระดับไลน์ · ทะเบียน CC ปิดใช้ "ไลน์เก่า ไม่เดินแล้ว") — รอเจ้าของทะเบียนยืนยันว่าจะเปลี่ยนไหม (กระทบรายงานตาม CC)
 - ⚠️ ไม่ได้อยู่ในชุด role array ที่ hardcode `'leader'` (ตั้งใจ — ไม่เอาพฤติกรรมหัวหน้าไลน์มาด้วย) · ฝั่ง DR anon ⇒ กันที่ปุ่มเท่านั้น (known gap เดิม)
 - migration `20261201_role_line_checker_main.sql` — **apply แล้ว 01/12 ผ่าน MCP (MAIN)** · rollback = ลบ 5 แถวใน `role_permissions` (enum ลบไม่ได้)
+
+## 📋 role `qsm` — ระบบคุณภาพ · สิ่งแวดล้อม · ความปลอดภัย (2026-12-01 · คำสั่ง user)
+
+ส่วนงาน QSM (QMR · EMR · Safety · 3 officer) ขอใช้ระบบ แต่ role เดิมไม่ลงตัว: "สิทธิ์ระดับส่วน" พ่วงสิทธิ์ผลิตทั้งก้อน · "งานเอกสาร" เปิดใบแจ้งซ่อมไม่ได้
+⇒ เพิ่ม role `qsm` (migration `20261201_role_qsm_main.sql` · ลงแล้ว · enum ต้องลงแยกก้อนก่อน seed)
+- **ชุดสิทธิ์:** `mtn_repair:report` (แจ้งซ่อม + ตรวจรับใบตัวเองได้เสมอ) · `doc_forms:manage` · `bbs:record`/`bbs:check`/`safety:record` · `energy:record` · `lpa:record` · `report:export` · `askbot:use`
+  + หน้าอ่าน OEE/Obeya/รายงาน/QA/PE/กิจกรรม 5ส-CFO-KYT-Kaizen · **ไม่มีสิทธิ์ฝั่งผลิต** (กะ · 4M · พนักงาน · แผน)
+- **ขอบเขต** ตามกฎชั้น ③ ปกติ (บ้าน = QSM · CC QMR/EMR/Safety) · ใบ MO ของคนอื่นตรวจรับไม่ได้ (ขั้น 4 ติดขอบเขตผู้แจ้ง) · หัวหน้า QSM ติ๊กแอดมินหน่วยงานได้เหมือนหน่วยอื่น
+- QSM อยู่ในทะเบียนไลน์เป็นหน่วยสนับสนุนแล้ว (`production_lines` name=QSM · unit_kind support · CC 2100418020)
+- บัญชีตั้งต้น: ธาดาพงศ์ (Safety) supervisor → qsm · สุกัญญารัตน์ (QMR) · สุพิชฌาย์ (EMR) ยังไม่มีบัญชี — สร้างที่ `/add-user` เลือก role นี้
+- ขาดคีย์ไหน = เติมให้ role `qsm` ที่ /permissions (ห้ามสลับไป supervisor/admin)
+

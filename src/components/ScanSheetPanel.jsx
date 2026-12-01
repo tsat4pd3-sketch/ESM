@@ -55,7 +55,7 @@ export default function ScanSheetPanel({ lines, canPrint }) {
   const flip = (setFn) => (id) => setFn(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const print = async () => {
-    if (!line) return toast.error('เลือกไลน์ก่อน');
+    if (!line) return toast.error(tr("เลือกไลน์ก่อน"));
     setBusy(true);
     try {
       const QR = (await import('qrcode')).default;
@@ -69,7 +69,7 @@ export default function ScanSheetPanel({ lines, canPrint }) {
         toSvg: (p) => QR.toString(p, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }),
       });
       const w = window.open('', '_blank');
-      if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่'); return; }
+      if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาตแล้วลองใหม่")); return; }
       w.document.write(withDocFoot(html, 'scan_sheet'));
       w.document.close();
     } catch (e) {

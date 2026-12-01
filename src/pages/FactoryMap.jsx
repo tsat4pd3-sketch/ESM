@@ -2232,7 +2232,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         if (oldName.startsWith('factory/')) supabase.storage.from('employee-photos').remove([oldName]).catch(() => {});
       }
       setMapId(row.data.id); setImageUrl(pub.publicUrl); setAspect(null);
-      toast.success('อัปโหลดผังโรงงานแล้ว');
+      toast.success(tr("อัปโหลดผังโรงงานแล้ว"));
     } catch (err) { toast.error((tr('อัปโหลดไม่สำเร็จ') + ': ') + err.message); }
     finally { setUploading(false); }
   };
@@ -2470,9 +2470,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   const confirmAssign = async () => {
     /* ด่านชั้น 2 — ตีกรอบไลน์/โซนบนผัง + สร้างทะเบียนโซน (ของกลางทั้งโรงงาน)
        ⇒ ด่าน = คีย์เดียวกับปุ่ม (ซ่อนปุ่มไม่ใช่ด่าน · QC audit §7.4 · 20/10) */
-    if (!canEdit) { toast.error('แก้ผังโรงงานต้องมีสิทธิ์ factory_map:edit (และอยู่ในโหมดตั้งค่าผัง)'); return; }
+    if (!canEdit) { toast.error(tr("แก้ผังโรงงานต้องมีสิทธิ์ factory_map:edit (และอยู่ในโหมดตั้งค่าผัง)")); return; }
     const target = (assignLine === '__new__' ? newZone.trim() : assignLine).trim();
-    if (!target) return toast.error('เลือกไลน์/โซน หรือพิมพ์ชื่อโซนใหม่ก่อน');
+    if (!target) return toast.error(tr("เลือกไลน์/โซน หรือพิมพ์ชื่อโซนใหม่ก่อน"));
     if (regions.some(r => r.line_name === target)) return toast.error(`"${target}" ${tr("ถูกตีกรอบไว้แล้ว")}`);
     const isNewStore = assignLine === '__new__' && newZoneType === 'store'; // จับก่อน reset state
     const isNewFac = assignLine === '__new__' && newZoneType === 'fac';
@@ -2545,7 +2545,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     if (chk.verdict === 'block') { revert(); toast.error(`${tr("กรอบ")} "${r.line_name}" ${tr("เส้นตัดกันเอง — ไม่บันทึก คืนรูปเดิมแล้ว")}`); return; }
     if (chk.verdict === 'confirm' && !await askConfirm(`${tr("กรอบ")} "${r.line_name}" ${tr("จุดขยับไป")} ${chk.shift}% ${tr("ของผัง (เกิน")} ${JUMP_CONFIRM_PCT}%)\n${tr("ตั้งใจย้ายไกลขนาดนี้ใช่ไหม?\\n\\nกด \"ยกเลิก\" = คืนรูปเดิม")}`)) { revert(); return; }
     if (d.snap) hist.pushSnapshot(d.snap);
-    checkWriteRows(await supabase.from('factory_line_regions').update({ points: r.points }).eq('id', d.id).select('id'), 'บันทึกจุด polygon');
+    checkWriteRows(await supabase.from('factory_line_regions').update({ points: r.points }).eq('id', d.id).select('id'), tr("บันทึกจุด polygon"));
   };
   /* 📐 จัดให้ตรงทั้งผัง — ขอบที่เกือบตั้ง/นอน ดีดเข้าแกน (กติกา straightenPolygon) · ถามก่อน · Undo ได้ทั้งชุด */
   const straightenAll = async () => {

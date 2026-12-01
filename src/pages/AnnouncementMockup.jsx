@@ -110,7 +110,7 @@ function FlowBar({ st, ack }) {
               {bad ? '✕' : done ? '✓' : i + 1}
             </span>
             <span style={{ fontSize: 12, fontWeight: done || cur || bad ? 700 : 400, color: c }}>Step {i + 1} · {label}</span>
-            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{bad ? tr("ถูกตีกลับ") : cur ? `${tr("ถึงขั้นนี้")} · ${STEP_SUB[i]}` : STEP_SUB[i]}</span>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{bad ? tr("ถูกตีกลับ") : cur ? `${tr("ถึงขั้นนี้")} · ${tr(STEP_SUB[i])}` : tr(STEP_SUB[i])}</span>
             {i === 3 && at === 3 && ack && (
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
                 {tr("รับทราบ")} {ack.done} / {ack.total} {tr('คน')}{ack.total ? ` (${Math.round((ack.done / ack.total) * 100)}%)` : ''}
@@ -191,17 +191,17 @@ export default function AnnouncementMockup() {
     setItems(xs => [{ id, ...form, topic: form.topic.trim(), detail: form.detail.trim(), state: 'pending', issuer: ISSUER,
       log: [{ at: today, text: 'ผู้แจ้งส่งขออนุมัติ' }] }, ...xs]);
     notify('evp', `${tr("มีประกาศรออนุมัติ")}: ${form.topic.trim()}`, id);
-    toast.success('ส่งแล้ว — แจ้งเตือนถึง EVP (จำลอง)');
+    toast.success(tr("ส่งแล้ว — แจ้งเตือนถึง EVP (จำลอง)"));
     setForm(blank); setPick(null);
   };
 
   const approve = (a) => {
     setItems(xs => xs.map(x => (x.id === a.id ? { ...x, state: 'approved', log: [...x.log, { at: today, text: tr("EVP อนุมัติ") }] } : x)));
     notify('issuer', `EVP ${tr("อนุมัติแล้ว")}: ${a.topic} · ${tr("ประกาศจะขึ้นวันที่")} ${fmtDate(a.effective)}`, a.id);
-    toast.success('อนุมัติแล้ว — แจ้งผู้แจ้ง (จำลอง)');
+    toast.success(tr("อนุมัติแล้ว — แจ้งผู้แจ้ง (จำลอง)"));
   };
   const reject = (a) => {
-    if (!reason.trim()) { toast.error('ตีกลับต้องใส่เหตุผล'); return; }
+    if (!reason.trim()) { toast.error(tr("ตีกลับต้องใส่เหตุผล")); return; }
     setItems(xs => xs.map(x => (x.id === a.id ? { ...x, state: 'rejected', reject_reason: reason.trim(), log: [...x.log, { at: today, text: `EVP ${tr("ตีกลับ")}: ${reason.trim()}` }] } : x)));
     notify('issuer', `EVP ${tr("ตีกลับ")}: ${a.topic} — ${reason.trim()}`, a.id);
     setRejectFor(null); setReason('');
