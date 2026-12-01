@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 · ป้าย "ตัด 2 ทาง" ในรายงานเทียบตัดแบบ SAP ชวนเข้าใจผิด → ข้อความกลาง + ข้อความชื่อหน้าเก่า "สต็อกในไลน์" ในถังเหลือง · แตะ: `src/components/SapViewConsumption.jsx` `src/components/QualityBins.jsx` (แค่ข้อความ 2 บรรทัด) `src/i18n/en.js` `docs/modules/bom-levels.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-01 09:54 · ใบพิมพ์ MO ฟอร์ม JIG: ช่องฝั่งช่างดึง `checker_sign` ที่เก็บไว้แล้วมาใช้ (ออดิทเจอ 103 ใบมีลายเซ็นในฐานแต่ใบพิมพ์ส่ง null) · แตะ: `src/utils/mtnMoForm.js` (moTechSignBox) `src/pages/MtnRepair.jsx` (printMoReport ช่องฝั่งช่าง) `src/utils/__tests__/mtnMoForm.test.mjs` `docs/modules/mtn-work-order.md` · ไม่มี migration
 
 ## ต้องคุยกัน
