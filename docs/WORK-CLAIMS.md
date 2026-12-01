@@ -21,6 +21,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 · หน้าสร้าง WI การใช้โปรแกรม (`/wi-builder` · ช่องเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc`) · แตะ: `src/pages/WiBuilder.jsx` (ใหม่) `src/lib/wiPrint.js` (ใหม่) `src/utils/wiDoc.js` (ใหม่) `src/App.jsx` (route+เมนู) `docs/modules/wi-builder.md` (ใหม่) · migration ใหม่: ตาราง `wi_documents` · bucket `wi-images` · trigger `wf_wi_sync` บน wf_instances · RPC `wi_submit` · seed doc_forms/permission
+- หลัก · เริ่ม 2026-12-01 · ป้าย "ตัด 2 ทาง" ในรายงานเทียบตัดแบบ SAP ชวนเข้าใจผิด → ข้อความกลาง + ข้อความชื่อหน้าเก่า "สต็อกในไลน์" ในถังเหลือง · แตะ: `src/components/SapViewConsumption.jsx` `src/components/QualityBins.jsx` (แค่ข้อความ 2 บรรทัด) `src/i18n/en.js` `docs/modules/bom-levels.md` · ไม่มี migration
 
 ## ต้องคุยกัน
 
