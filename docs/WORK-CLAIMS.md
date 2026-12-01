@@ -24,7 +24,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-01 10:20 · แช่สังกัด (ส่วนงาน/ไลน์/CC) ลงใบเช็คชื่อตอนบันทึก — สรุปย้อนหลังรายหน่วยต้องไม่ขยับเมื่อย้ายคน · แตะ: **MAIN** `daily_production_logs` (+คอลัมน์สังกัด) · `src/lib/checkinSave.js` · จอ/สูตรที่กรุ๊ปเช็คชื่อรายหน่วย (`src/utils/` ที่เกี่ยวกับ attendance) · RPC `obeya_attendance_rollup` · migration `20261201g_checkin_unit_stamp_main.sql`
-- หลัก · เริ่ม 2026-12-01 · Daily Checker ต้นแบบมาตรฐาน: Poka-Yoke 3 แท็บย่อย (ลงผลกะนี้ · ตารางรายเดือน+Excel · อุปกรณ์) · ห้ามย้อนวัน+สแกนบัตร · แตะ: `src/pages/PokaYokeCheck.jsx` `src/lib/pokayokeMonthly.js` (ใหม่) · Main `pokayoke_checks` (+checker_code · trigger กะปัจจุบัน) · `doc_forms` (+xlsx_pokayoke_monthly) · `docs/modules/check-sheet-audit.md` · ⚠️ ไม่แตะ DailyChecker.jsx (อีกงานจองอยู่)
 
 ## ต้องคุยกัน
 
