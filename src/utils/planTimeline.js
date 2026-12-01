@@ -118,6 +118,7 @@ export function layoutLots({
   const slotMs = unknownSlotMs(rowSpanMs || span);
   const boxes = [];
   let cursor = startMs;
+  let pinnedCount = 0, pinOverlapCount = 0;
   let afterUnknown = false;          // มีกล่องที่คำนวณเวลาไม่ได้มาก่อน ⇒ เวลาหลังจากนี้เชื่อไม่ได้
   let unknownCount = 0, setupUnknownCount = 0;
   let prevLot = null;
@@ -145,7 +146,16 @@ export function layoutLots({
     const noCt = runMin == null;
     if (noCt) unknownCount++;
 
-    const boxStart = nextOpenMs(cursor, stops);
+    /* ── 🧲 เวลาเริ่มที่คนตรึงเอง (2026-12-01 · user เลือกแบบ ค "ลากตามเวลาจริง") ──
+       `start_offset_min` = นาทีนับจากต้นกะ · **`null` = ระบบคิดให้ = พฤติกรรมเดิมเป๊ะ**
+       🔴 ตรึงแล้ว **ใช้เวลานั้นตรงๆ ห้ามดัด** — ถึงจะทับล็อตก่อนหน้าก็ยังวาดตามที่ตรึง
+          แล้วติดธง `pinOverlap` ให้จอเขียนบอก (ดัดให้เงียบ = คนวางแผนไม่รู้ว่าแผนชนกัน) */
+    const pinMin = pinnedOffsetMin(lot);
+    const pinnedMs = pinMin == null ? null : startMs + pinMin * 60000;
+    if (pinnedMs != null) pinnedCount += 1;
+    const pinOverlap = pinnedMs != null && pinnedMs < cursor;
+    if (pinOverlap) pinOverlapCount += 1;
+    const boxStart = pinnedMs != null ? pinnedMs : nextOpenMs(cursor, stops);
     const boxEnd = noCt
       ? boxStart + slotMs                            // ช่องนามธรรม กันกล่องทับกัน (ดูหมายเหตุที่ค่าคงที่)
       : stretchOverBreaks(boxStart, boxStart + runMin * 60000, stops);
@@ -159,6 +169,8 @@ export function layoutLots({
       startMs: boxStart, endMs: boxEnd,
       runMin: noCt ? null : runMin,
       noCt, pairedWithPrev, afterUnknown,
+      /* 🧲 ตรึงเวลาเอง — จอต้องวาดต่างจากกล่องที่ระบบคิดให้ (ไม่งั้นคนไม่รู้ว่าตัวไหนล็อกอยู่) */
+      pinnedMin: pinMin, pinOverlap,
       /* พิกัดบนราง (%) — กล่องที่คำนวณไม่ได้ให้ชั้นจอใส่ความกว้างขั้นต่ำเอง */
       leftPct: pctOf(boxStart),
       /* 🔴 `widthPct: null` = "ความยาวนี้ไม่ได้สเกลกับเวลา" — จอต้องวาดต่างจากกล่องปกติ
@@ -177,7 +189,41 @@ export function layoutLots({
     /* ล้นปลายกะกี่นาที — `null` เมื่อมีกล่องที่คำนวณไม่ได้ (ตอบไม่ได้ ห้ามบอก 0) */
     overflowMin: unknownCount > 0 ? null : Math.max(0, Math.round((cursor - endMs) / 60000)),
     unknownCount, setupUnknownCount,
+    /* กี่ล็อตถูกตรึงเวลาเอง · กี่ล็อตที่ตรึงแล้วชนของก่อนหน้า — จอต้องเขียนบอกทั้งคู่ */
+    pinnedCount, pinOverlapCount,
   };
+}
+
+/* ── 🧲 เวลาเริ่มที่คนตรึงเอง ─────────────────────────────────────────────────────
+   🔴 **ไม่มีค่า = ระบบคิดให้เอง ไม่ใช่ 0** (`Number(null)` = 0 ⇒ ตรึงไว้ต้นกะทั้งกระดานเงียบๆ)
+   ค่าติดลบ/ไม่ใช่ตัวเลข = ถือว่าไม่ได้ตรึง (ข้อมูลเสีย ห้ามวาดนอกกรอบกะ) */
+export function pinnedOffsetMin(lot) {
+  const v = lot?.start_offset_min;
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n);
+}
+
+/** แปลงตำแหน่งที่ปล่อยเมาส์ → "นาทีจากต้นกะ" สำหรับตรึงเวลา
+ *  @param {number} a.ratio   สัดส่วนบนราง 0..1 (จอคิดจาก clientX − rectLeft ÷ rectWidth)
+ *  @param {number} a.spanMin ความยาวรางเป็นนาที
+ *  @param {number} [a.snapMin] ปัดเป็นช่วงละกี่นาที (ดีฟอลต์ 5 — ลากให้ตรงนาทีเดียวเป๊ะทำไม่ได้จริง)
+ *  @returns {number|null} นาทีจากต้นกะ · อ่านค่าไม่ได้ = `null` (จอต้องไม่เขียนค่ามั่ว)
+ */
+export function dropToOffsetMin({ ratio, spanMin, snapMin = 5 } = {}) {
+  const r = Number(ratio), span = Number(spanMin), step = Number(snapMin) || 1;
+  if (!Number.isFinite(r) || !Number.isFinite(span) || span <= 0) return null;
+  const clamped = Math.max(0, Math.min(1, r));
+  return Math.max(0, Math.round((clamped * span) / step) * step);
+}
+
+/** ตรึงเวลาให้ล็อตหนึ่ง (immutable) · `null` = ปลดการตรึง กลับไปให้ระบบคิดเอง */
+export function pinLotStart(lots = [], lotId, offsetMin) {
+  const v = offsetMin === null || offsetMin === undefined ? null : Math.max(0, Math.round(Number(offsetMin)));
+  return (lots || []).map(l => (l.id === lotId
+    ? { ...l, start_offset_min: Number.isFinite(v) ? v : null }
+    : l));
 }
 
 /* ── 🧲 ลากสลับลำดับ — ย้ายล็อต `dragId` ไปอยู่ตำแหน่งที่ `toIndex` (0-based) ──────────

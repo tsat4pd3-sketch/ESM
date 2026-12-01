@@ -172,3 +172,103 @@ test('🔴 ช่องนามธรรมกว้าง ≥ ขั้นต�
   const short = lay([lot('z', { mat_no: 'ZZ' })]);
   assert.equal(short.boxes[0].endMs - short.boxes[0].startMs, 30 * M);
 });
+
+/* ── 🧲 ตรึงเวลาเอง (2026-12-01 · user เลือกแบบ ค "ลากตามเวลาจริง + ข้ามกะ/ข้ามวัน") ──
+   🔴 ย้ำจาก user: *"ไม่เกี่ยวกับใบที่ผลิตเปิดนะ เพราะอันนี้งานตีกรอบ"*
+      ⇒ ตรึงเวลาเขียนเฉพาะล็อตแผน ไม่แตะ prod_orders */
+import { pinnedOffsetMin, dropToOffsetMin, pinLotStart } from '../planTimeline.js';
+
+test('pinnedOffsetMin: ไม่มีค่า = ระบบคิดให้เอง (null) ไม่ใช่ 0', () => {
+  assert.equal(pinnedOffsetMin({}), null);
+  assert.equal(pinnedOffsetMin({ start_offset_min: null }), null);
+  assert.equal(pinnedOffsetMin({ start_offset_min: '' }), null);
+  assert.equal(pinnedOffsetMin(undefined), null);
+  /* 0 คือ "ตรึงไว้ต้นกะ" ซึ่งเป็นค่าที่ตั้งใจได้จริง ต้องไม่ถูกกลืนเป็น null */
+  assert.equal(pinnedOffsetMin({ start_offset_min: 0 }), 0);
+  assert.equal(pinnedOffsetMin({ start_offset_min: 90 }), 90);
+});
+
+test('pinnedOffsetMin: ค่าเสีย/ติดลบ = ไม่ตรึง (ห้ามวาดนอกกรอบกะ)', () => {
+  assert.equal(pinnedOffsetMin({ start_offset_min: -30 }), null);
+  assert.equal(pinnedOffsetMin({ start_offset_min: 'มั่ว' }), null);
+  assert.equal(pinnedOffsetMin({ start_offset_min: NaN }), null);
+});
+
+test('dropToOffsetMin: แปลงตำแหน่งที่ปล่อย → นาที · ปัดเป็นช่วง 5 นาที', () => {
+  assert.equal(dropToOffsetMin({ ratio: 0, spanMin: 480 }), 0);
+  assert.equal(dropToOffsetMin({ ratio: 0.5, spanMin: 480 }), 240);
+  assert.equal(dropToOffsetMin({ ratio: 1, spanMin: 480 }), 480);
+  /* 0.26 × 480 = 124.8 → ปัดเป็น 125 */
+  assert.equal(dropToOffsetMin({ ratio: 0.26, spanMin: 480 }), 125);
+  assert.equal(dropToOffsetMin({ ratio: 0.26, spanMin: 480, snapMin: 15 }), 120);
+});
+
+test('dropToOffsetMin: ลากหลุดราง = หนีบไว้ในกรอบ · อ่านค่าไม่ได้ = null ห้ามเดา', () => {
+  assert.equal(dropToOffsetMin({ ratio: -0.3, spanMin: 480 }), 0);
+  assert.equal(dropToOffsetMin({ ratio: 1.8, spanMin: 480 }), 480);
+  assert.equal(dropToOffsetMin({ ratio: NaN, spanMin: 480 }), null);
+  assert.equal(dropToOffsetMin({ ratio: 0.5, spanMin: 0 }), null);
+  assert.equal(dropToOffsetMin({}), null);
+});
+
+test('pinLotStart: ตรึง/ปลดตรึงได้ · ไม่แตะล็อตอื่น · immutable', () => {
+  const lots = [{ id: 'a', seq: 1 }, { id: 'b', seq: 2, start_offset_min: 60 }];
+  const pinned = pinLotStart(lots, 'a', 125);
+  assert.equal(pinned[0].start_offset_min, 125);
+  assert.equal(pinned[1].start_offset_min, 60);     // ตัวอื่นไม่ขยับ
+  assert.equal(lots[0].start_offset_min, undefined); // ของเดิมไม่ถูกแก้
+  const freed = pinLotStart(pinned, 'b', null);
+  assert.equal(freed[1].start_offset_min, null);     // ปลดตรึง = กลับไปให้ระบบคิด
+});
+
+test('🔴 ตรึงเวลาเป็นเรื่องของแผนล้วน — ไม่มีฟิลด์ของใบผลิตปนเข้ามา', () => {
+  const out = pinLotStart([{ id: 'a', mat_no: 'M1', prod_order_id: 'po-1' }], 'a', 30)[0];
+  assert.equal(out.prod_order_id, 'po-1');   // ของเดิมคงอยู่ ไม่ถูกเขียนทับ
+  assert.equal(out.start_offset_min, 30);
+  assert.equal(Object.keys(out).length, 4);  // ไม่มีฟิลด์งอกใหม่
+});
+
+test('layoutLots: ล็อตที่ตรึงเวลา เริ่มตรงเวลาที่ตรึง ไม่ไหลตามลำดับ', () => {
+  const start = Date.parse('2026-12-01T01:00:00Z');   // ต้นกะ
+  const r = layoutLots({
+    lots: [
+      { id: 'a', seq: 1, mat_no: 'M1', qty_plan: 60 },
+      { id: 'b', seq: 2, mat_no: 'M2', qty_plan: 60, start_offset_min: 300 },
+    ],
+    ctOf: () => 60,            // 60 วิ/ชิ้น × 60 ชิ้น = 60 นาที
+    startMs: start, endMs: start + 8 * 3600000,
+  });
+  assert.equal(r.boxes[0].startMs, start);                       // ตัวแรกเริ่มต้นกะ
+  assert.equal(r.boxes[1].startMs, start + 300 * 60000);         // ตัวที่ 2 ตรึงไว้นาทีที่ 300
+  assert.equal(r.boxes[1].pinnedMin, 300);
+  assert.equal(r.boxes[1].pinOverlap, false);
+  assert.equal(r.pinnedCount, 1);
+  assert.equal(r.pinOverlapCount, 0);
+});
+
+test('🔴 layoutLots: ตรึงแล้วชนล็อตก่อนหน้า = วาดตามที่ตรึง + ติดธง ห้ามดัดให้เงียบ', () => {
+  const start = Date.parse('2026-12-01T01:00:00Z');
+  const r = layoutLots({
+    lots: [
+      { id: 'a', seq: 1, mat_no: 'M1', qty_plan: 120 },          // กิน 120 นาที
+      { id: 'b', seq: 2, mat_no: 'M2', qty_plan: 60, start_offset_min: 30 },  // ตรึงไว้นาทีที่ 30 = ชน
+    ],
+    ctOf: () => 60,
+    startMs: start, endMs: start + 8 * 3600000,
+  });
+  assert.equal(r.boxes[1].startMs, start + 30 * 60000);  // ยังวาดตรงที่ตรึง ไม่ถูกดันออกไป
+  assert.equal(r.boxes[1].pinOverlap, true);             // แต่ติดธงให้จอเขียนบอก
+  assert.equal(r.pinOverlapCount, 1);
+});
+
+test('layoutLots: ไม่มีล็อตไหนตรึงเลย = พฤติกรรมเดิมเป๊ะ (pinnedCount 0)', () => {
+  const start = Date.parse('2026-12-01T01:00:00Z');
+  const r = layoutLots({
+    lots: [{ id: 'a', seq: 1, mat_no: 'M1', qty_plan: 60 }, { id: 'b', seq: 2, mat_no: 'M2', qty_plan: 60 }],
+    ctOf: () => 60, startMs: start, endMs: start + 8 * 3600000,
+  });
+  assert.equal(r.pinnedCount, 0);
+  assert.equal(r.pinOverlapCount, 0);
+  assert.equal(r.boxes[1].pinnedMin, null);
+  assert.equal(r.boxes[1].startMs, r.boxes[0].endMs);   // ไหลต่อกันเหมือนเดิม
+});
