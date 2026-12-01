@@ -1,6 +1,6 @@
 /* ══ 🧩 ใบงาน e-Workflow — /workflows (2026-11-13 · เฟส 1) ══════════════════════════════════
    📄 docs/E-WORKFLOW-DESIGN.md · docs/modules/e-workflow.md
-   แท็บ: รอฉัน (inbox) · ใบของฉัน (mine) · เปิดใบใหม่ (new)
+   แท็บ: รอฉัน (inbox) · ใบของฉัน (mine) · เปิดใบใหม่ (new) · ใบตรวจแบบตาราง (grid · 01/12 → components/WfGridPicker.jsx)
    🔴 ทุกการเปลี่ยนสถานะผ่าน RPC (wf_start / wf_act / wf_resubmit / wf_cancel) — ตารางเขียนตรงไม่ได้
    🔴 ปุ่มอนุมัติ/รับทราบถามยืนยันผ่าน `confirmSign` · ตีกลับ/ส่งกลับมีช่องเหตุผลแล้ว ไม่ถามซ้ำ
    🔴 กดซ้อน/ใบเปลี่ยนระหว่างเปิด = RPC ปฏิเสธ (step_rev) แล้วจอโหลดใหม่
@@ -22,6 +22,7 @@ import { confirmSign } from '../utils/signConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
 import { checkData, RECORD_DEF_KEYS } from '../utils/wfSchema';
 import { wfFlow, WF_STATUS } from '../utils/wfFlow';
+import WfGridPicker from '../components/WfGridPicker';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
 
@@ -29,6 +30,7 @@ const TABS = [
   { key: 'inbox', label: '📥 รอฉัน' },
   { key: 'mine', label: '📄 ใบของฉัน' },
   { key: 'new', label: '➕ เปิดใบใหม่' },
+  { key: 'grid', label: '📋 ใบตรวจแบบตาราง' },   // 01/12 ใบตารางที่ออกแบบเอง (เดิมมีจอเฉพาะ BBS)
 ];
 const fmt = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const ACTION_LABEL = { submit: 'ยื่นใบ', approve: 'อนุมัติ', reject: 'ตีกลับ', return: 'ส่งกลับให้แก้', resubmit: 'ส่งใหม่', cancel: 'ยกเลิก' };
@@ -121,7 +123,7 @@ export default function Workflows() {
     <Page>
       {header}
       {loadErr && <WarnBar>{loadErr}</WarnBar>}
-      {loading && !loadErr && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
+      {loading && !loadErr && tab !== 'grid' && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
 
       {!loading && tab === 'inbox' && (
         <ListTable empty={tr('ไม่มีใบรอคุณ')} rows={inbox.map(x => ({ ...x.inst, defName: defById[x.inst.def_id]?.name, flow: versions[x.inst.version_id]?.flow_schema }))} onOpen={setOpenId} showCreator />
@@ -129,6 +131,7 @@ export default function Workflows() {
       {!loading && tab === 'mine' && (
         <ListTable empty={tr('คุณยังไม่เคยเปิดใบ')} rows={mine.map(x => ({ ...x, defName: defById[x.def_id]?.name, flow: versions[x.version_id]?.flow_schema }))} onOpen={setOpenId} />
       )}
+      {tab === 'grid' && <WfGridPicker />}
       {!loading && tab === 'new' && (
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           {!startable.length && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>

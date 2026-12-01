@@ -572,3 +572,4 @@ model: inherit
 
 ### ด่านที่เพิ่ม 2026-11-30
 - **🔗 4M ผ่าน e-Workflow** (`docs/modules/e-workflow.md` §4M เข้า e-Workflow): ยิง Telegram ใบ 4M ใหม่ (`send-notification` event `new_4m`) ต้องผ่าน `notifyFourMTelegram()` (`src/utils/fourMEngine.js` · ด่าน `four-m-new-telegram-via-gate`) · จอที่อนุมัติ 4M ต้องเช็คใบงานก่อน — ใบที่มีใบงาน in_progress กดผ่าน RPC `four_m_wf_act` เท่านั้น (ปุ่มเดิมโดน DB บล็อก)
+- **📋 ใบตารางแถวหัวข้อหน้าที่** (`docs/modules/e-workflow.md` §ขั้น 3): "ใครติ๊กกลุ่มไหนได้" ตัดสินที่ `canWriteGroup()` (`src/utils/checkGrid.js`) ↔ DB `wf_grid_can_write_row()` เท่านั้น — ห้ามเขียนกฎระดับ/ตำแหน่งซ้ำในจอ

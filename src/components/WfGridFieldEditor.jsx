@@ -7,7 +7,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { Field, inp, ghost } from './NpiUi';
-import { GRID_COLORS, GRID_ROW_SOURCES, GRID_AUTOFILL, autofillOf, validateGrid } from '../utils/checkGrid';
+import { GRID_COLORS, GRID_ROW_SOURCES, GRID_AUTOFILL, autofillOf, validateGrid, isItemGrid } from '../utils/checkGrid';
+import { loadPositions, positionOptions } from '../utils/positions';
 import { tr } from '../utils/i18n';
 
 export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [] }) {
@@ -16,8 +17,10 @@ export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [
   const [docs, setDocs] = useState(null);
   const [docErr, setDocErr] = useState('');
   const [events, setEvents] = useState([]);
+  const [posOpts, setPosOpts] = useState(() => positionOptions());
   useEffect(() => {
     let alive = true;
+    loadPositions().then(() => { if (alive) setPosOpts(positionOptions()); });
     supabase.from('doc_forms').select('doc_key, title, form_code').eq('is_active', true).order('doc_key')
       .then(({ data, error }) => { if (!alive) return; if (error) setDocErr(error.message); else setDocs(data || []); });
     supabase.from('notification_rules').select('event_key, label').order('event_key')
@@ -29,13 +32,16 @@ export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [
   const setMark = (i, p) => set({ marks: marks.map((m, j) => (j === i ? { ...m, ...p } : m)) });
   const setItem = (i, p) => set({ items: items.map((m, j) => (j === i ? { ...m, ...p } : m)) });
   const af = autofillOf(g.autofill);
+  const itemMode = isItemGrid(g);
+  const groups = g.groups || [];
+  const setGroup = (i, p) => set({ groups: groups.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const errs = validateGrid(g);
   const box = { border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: 10, marginTop: 6 };
   const row = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignItems: 'end' };
   return (
     <div style={box}>
       <div style={row}>
-        <Field label={tr('แถว = ใคร')}>
+        <Field label={tr('แถวคืออะไร')}>
           <select value={g.rows || ''} disabled={readOnly} onChange={e => set({ rows: e.target.value })} style={inp}>
             <option value="">{tr('— เลือก —')}</option>
             {GRID_ROW_SOURCES.map(r => <option key={r.key} value={r.key}>{tr(r.label)}</option>)}
@@ -50,11 +56,11 @@ export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [
             <option value="">{docs == null ? tr('กำลังโหลด…') : tr('— ไม่ผูก (ใบพิมพ์ไม่มีเลขฟอร์ม) —')}</option>
             {(docs || []).map(d => <option key={d.doc_key} value={d.doc_key}>{d.form_code ? `${d.form_code} · ` : ''}{d.title || d.doc_key}</option>)}
           </select></Field>
-        <Field label={tr('เติมอัตโนมัติจาก')}>
+        {!itemMode && <Field label={tr('เติมอัตโนมัติจาก')}>
           <select value={g.autofill || ''} disabled={readOnly} onChange={e => set({ autofill: e.target.value })} style={inp}>
             <option value="">{tr('— ไม่มี (กรอกเองทั้งหมด) —')}</option>
             {GRID_AUTOFILL.map(a => <option key={a.key} value={a.key}>{tr(a.label)}</option>)}
-          </select></Field>
+          </select></Field>}
         <Field label={tr('แจ้งเตือนเมื่อทาสัญลักษณ์ที่ติ๊ก "แจ้ง"')}>
           <select value={g.alertEvent || ''} disabled={readOnly} onChange={e => set({ alertEvent: e.target.value })} style={inp}>
             <option value="">{tr('— ไม่แจ้ง —')}</option>
@@ -84,6 +90,50 @@ export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [
       ))}
       {!readOnly && <button type="button" style={ghost} onClick={() => set({ marks: [...marks, { key: `m${marks.length + 1}`, glyph: '', label: '', color: 'muted' }] })}>{tr('+ สัญลักษณ์')}</button>}
 
+      {itemMode && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 12.5 }}>{tr('กลุ่มหัวข้อ (แถว)')}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', margin: '2px 0 6px' }}>
+            {tr('ระดับ = เลขมาก ระดับสูง · คนติ๊กได้ทั้งกลุ่มตัวเองและกลุ่มที่ระดับต่ำกว่า (ทดแทนวันที่คนระดับต่ำกว่าไม่มา) · ตำแหน่งอ่านจากบัญชีผู้ใช้ (/add-user)')}
+          </div>
+          {groups.map((gr, i) => (
+            <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 8, marginBottom: 8 }}>
+              <div style={row}>
+                <Field label={tr('ชื่อกลุ่ม')}><input value={gr.title || ''} disabled={readOnly} onChange={e => setGroup(i, { title: e.target.value })} style={inp} /></Field>
+                <Field label={tr('รหัสกลุ่ม')}><input value={gr.key || ''} disabled={readOnly} onChange={e => setGroup(i, { key: e.target.value.toLowerCase() })} style={inp} /></Field>
+                <Field label={tr('ระดับ')}><input type="number" min={1} value={gr.tier ?? ''} disabled={readOnly} onChange={e => setGroup(i, { tier: Number(e.target.value) })} style={inp} /></Field>
+                <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input type="checkbox" disabled={readOnly} checked={!!gr.note} onChange={e => setGroup(i, { note: e.target.checked })} /> {tr('มีช่องบันทึกการตรวจสอบ')}</label>
+                {!readOnly && <button type="button" style={ghost} onClick={() => set({ groups: groups.filter((_, j) => j !== i) })} aria-label={tr('ลบกลุ่ม')}>✕</button>}
+              </div>
+              <div style={{ fontSize: 12, margin: '6px 0 2px', color: 'var(--text2)' }}>{tr('ตำแหน่งที่ติ๊กกลุ่มนี้')}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {posOpts.map(o => (
+                  <label key={o.value} style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <input type="checkbox" disabled={readOnly} checked={(gr.positions || []).includes(o.value)}
+                      onChange={e => setGroup(i, { positions: e.target.checked ? [...(gr.positions || []), o.value] : (gr.positions || []).filter(x => x !== o.value) })} />
+                    {o.label}</label>
+                ))}
+              </div>
+              <Field label={tr('หัวข้อ (บรรทัดละ 1 ข้อ)')}>
+                <textarea rows={Math.max(3, (gr.rows || []).length + 1)} disabled={readOnly} style={{ ...inp, resize: 'vertical' }}
+                  defaultValue={(gr.rows || []).map(r => r.text).join('\n')}
+                  onBlur={e => {
+                    const lines = e.target.value.split('\n').map(x => x.trim()).filter(Boolean);
+                    /* คงรหัสหัวข้อเดิมตามลำดับ (ข้อมูลที่ติ๊กไว้ผูกกับรหัส) · ข้อใหม่ได้รหัสใหม่ที่ไม่ซ้ำ */
+                    const old = gr.rows || [];
+                    const used = new Set(old.map(r => r.key));
+                    let n = 1;
+                    const next = () => { while (used.has(`r${n}`)) n += 1; used.add(`r${n}`); return `r${n}`; };
+                    setGroup(i, { rows: lines.map((t, j) => ({ key: old[j]?.key || next(), text: t })) });
+                  }} /></Field>
+            </div>
+          ))}
+          {!readOnly && <button type="button" style={ghost} onClick={() => set({ groups: [...groups, { key: `g${groups.length + 1}`, title: '', tier: 1, positions: [], note: true, rows: [] }] })}>{tr('+ กลุ่ม')}</button>}
+        </div>
+      )}
+
+      {!itemMode && <>
       <div style={{ fontWeight: 700, fontSize: 12.5, margin: '10px 0 4px' }}>
         <input value={g.itemsTitle || ''} disabled={readOnly} placeholder={tr('หัวข้อตรวจ')} onChange={e => set({ itemsTitle: e.target.value })} style={{ ...inp, maxWidth: 420 }} />
       </div>
@@ -99,6 +149,7 @@ export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [
         </div>
       ))}
       {!readOnly && <button type="button" style={ghost} onClick={() => set({ items: [...items, { seq: (Math.max(0, ...items.map(x => x.seq || 0)) + 1), text: '', auto: null }] })}>{tr('+ หัวข้อ')}</button>}
+      </>}
 
       {errs.length > 0 && <ul style={{ fontSize: 12, color: 'var(--amber)', margin: '8px 0 0', paddingLeft: 18 }}>{errs.map((e, i) => <li key={i}>{e}</li>)}</ul>}
     </div>

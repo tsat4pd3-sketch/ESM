@@ -26,7 +26,7 @@ import { getWorkDate } from '../utils/workDate';
 import useIsMobile from '../utils/useIsMobile';
 import { askConfirm } from '../utils/askConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
-import { gridOf, markOf, cellGlyph, colorOf, daysOfMonth, ppeToGridCell, autofillOf, gridTally } from '../utils/checkGrid';
+import { gridOf, markOf, cellGlyph, colorOf, daysOfMonth, ppeToGridCell, autofillOf, gridTally, isItemGrid, itemRows, canWriteGroup, groupOfRowKey, groupNoteKey } from '../utils/checkGrid';
 import { loadRoundSignoff } from '../lib/wfSignoff';
 import { printGridSheet } from '../lib/gridPrint';
 import { tr } from '../utils/i18n';
@@ -41,8 +41,8 @@ const pad = (n) => String(n).padStart(2, '0');
  * @param filters แถบกรองของหน้าแม่ (ไลน์/เดือน) — วางใต้หัวเพจตามลำดับมาตรฐาน
  * @param title/icon หัวเพจ
  */
-export default function WfGridSheet({ defKey, lineObj, lines = [], month, filters = null, title, icon }) {
-  const { role, sections = [], fullName, section: homeSection, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
+export default function WfGridSheet({ defKey, lineObj, lines = [], month, filters = null, title, icon, embedded = false }) {
+  const { role, sections = [], fullName, section: homeSection, allUnits, respCostCenters, scopeIdx, position } = useContext(UserContext);
   const { can } = usePerms();
   const isMobile = useIsMobile();
 
@@ -68,6 +68,9 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
   const canRecord = !!cfg?.recordPerm && can(perm1, perm2);
   const af = cfg?.autofill ? autofillOf(cfg.autofill) : null;
   const autoItems = items.filter(it => it.auto);
+  /* 📋 01/12 แถว = หัวข้อหน้าที่ (แบ่งกลุ่มตามระดับ) — ไม่โหลดพนักงาน · ติ๊กได้เฉพาะกลุ่มตัวเอง + กลุ่มที่ต่ำกว่า (DB เช็คซ้ำ) */
+  const itemMode = isItemGrid(cfg);
+  const rowCan = useCallback((rowKey) => canWriteGroup(cfg, groupOfRowKey(cfg, rowKey), { position }), [cfg, position]);
 
   const days = daysOfMonth(month);
   const from = `${month}-01`, to = `${month}-${pad(days)}`;
@@ -91,6 +94,8 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
     const my = `${defKey}|${lineObj.name}|${month}`;
     setLoading(true); setLoadWarn('');
     try {
+      if (itemMode) setEmps(itemRows(cfg));
+      else {
       const fam = getLineFamilyIds(lines, lineObj.id);
       let q = supabase.from('employees').select('id, employee_id_code, name, line_id').eq('is_active', true);
       q = fam.size ? q.in('line_id', [...fam]) : q.eq('line_id', lineObj.id);
@@ -98,6 +103,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
       if (viewRef.current !== my) return;
       if (eErr) setLoadWarn(`${tr('โหลดรายชื่อพนักงานไม่สำเร็จ')}: ${eErr.message}`);
       setEmps(e || []);
+      }
       const { data: sh, error: sErr } = await supabase.from('wf_grid_sheets').select('*')
         .eq('def_key', defKey).eq('line_name', lineObj.name).eq('period_from', `${month}-01`).maybeSingle();
       if (viewRef.current !== my) return;
@@ -115,7 +121,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
       const n = {}; (nRes.data || []).forEach(r => { n[r.row_key] = r.note || ''; });
       setCells(m); setNotes(n);
     } finally { if (viewRef.current === my) setLoading(false); }
-  }, [defKey, lineObj, lines, month, days]);
+  }, [defKey, lineObj, lines, month, days, itemMode, cfg]);
   useEffect(() => { load(); }, [load]);
 
   /* ── ล็อก (มีคนเซ็นแล้ว) ── */
@@ -175,6 +181,8 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
     if (!m) return;
     const seq = m.needsItem ? (seqOverride ?? curSeq) : null;
     if (m.needsItem && seq == null) { toast.error(tr('ยังไม่มีหัวข้อให้เลือก — ตั้งที่หน้าออกแบบใบงาน')); return; }
+    const rc = rowCan(emp.id);
+    if (!rc.ok) { toast.error(`${tr('ติ๊กแถวนี้ไม่ได้')} — ${tr(rc.why)}`); return; }
     const sh = await ensureSheet();
     if (!sh) return;
     const key = ck(emp.id, day);
@@ -197,6 +205,8 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
   const saveNote = async (empId, text) => {
     const cur = notes[empId] || '';
     if (cur === text) return;
+    const rc = rowCan(empId);
+    if (!rc.ok) { toast.error(`${tr('แก้บันทึกนี้ไม่ได้')} — ${tr(rc.why)}`); return; }
     const sh = await ensureSheet();
     if (!sh) return;
     setNotes(n => ({ ...n, [empId]: text }));
@@ -279,14 +289,16 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
 
   /* ── หน้าตา ── */
   const glyphColor = (c) => (c ? colorOf(markOf(cfg, c.mark)?.color).css : undefined);
-  const header = (
-    <PageHeader title={title || def?.name || tr('ใบตรวจแบบตาราง')} icon={icon}
-      actions={<>
+  const headActions = (<>
         {canRecord && af && <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length || !!lock}>
           {busy ? tr('กำลังเติม…') : `${tr('เติมจาก')}${af.label.split(' (')[0]}`}</button>}
         <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>{tr('พิมพ์ / PDF')}</button>
-      </>} />
-  );
+      </>);
+  /* embedded (แท็บใน /workflows) = หน้าแม่มีหัวเพจแล้ว ⇒ ชื่อใบ + ปุ่มเป็นแถวธรรมดา (ห้ามหัวเพจซ้อน) */
+  const header = embedded
+    ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+        <div style={{ fontWeight: 800, fontSize: 15, flex: 1 }}>{title || def?.name || tr('ใบตรวจแบบตาราง')}</div>{headActions}</div>
+    : <PageHeader title={title || def?.name || tr('ใบตรวจแบบตาราง')} icon={icon} actions={headActions} />;
   if (defErr || (def && !cfg)) {
     return <>{header}{filters}<NoticeBar tone="bad">{defErr || tr('ใบงานนี้ไม่มีช่อง "ตารางตรวจ" — ตั้งที่หน้าออกแบบใบงาน')}</NoticeBar></>;
   }
@@ -300,7 +312,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
       {loadWarn && <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{loadWarn} {tr('— ตัวเลขบนหน้านี้อาจไม่ครบ')}</NoticeBar>}
       <WfRoundPanel subject="grid" defKey={defKey} line={lineObj?.name || ''} date={from}
         hasData={sheet ? Object.keys(cells).length > 0 : false} openOnlyWithData
-        summary={`${emps.length} ${tr('คน')} · ${Object.values(cells).filter(c => markOf(cfg, c.mark)?.alert).length} ${tr('ช่องที่ต้องแจ้ง')}`}
+        summary={`${emps.length} ${itemMode ? tr('หัวข้อ') : tr('คน')} · ${Object.values(cells).filter(c => markOf(cfg, c.mark)?.alert).length} ${tr('ช่องที่ต้องแจ้ง')}`}
         onChanged={() => setLockTick(x => x + 1)} />
       {lock && <NoticeBar tone="info" icon="🔒" style={{ marginBottom: 12 }}>{tr('ใบนี้เซ็นแล้ว')} ({lock}) — {tr('แก้ไม่ได้จนกว่าผู้เซ็นจะตีกลับ/เพิกถอน')}</NoticeBar>}
       {!canRecord && cfg && <NoticeBar tone="info" style={{ marginBottom: 12 }}>{tr('ดูอย่างเดียว — บันทึกต้องมีสิทธิ์')} {cfg.recordPerm}</NoticeBar>}
@@ -342,12 +354,51 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
           <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
             <table className="table-sticky" style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: 900 }}>
               <thead><tr>
-                <th style={th(190, 'left')}>{tr('พนักงาน')}</th>
+                <th style={th(itemMode ? 320 : 190, 'left')}>{itemMode ? (cfg?.label || tr('หัวข้อ')) : tr('พนักงาน')}</th>
                 {Array.from({ length: days }, (_, i) => i + 1).map(d => <th key={d} style={{ ...th(26), color: `${month}-${pad(d)}` === today ? 'var(--accent)' : undefined }}>{d}</th>)}
                 {cfg?.rowNote && <th style={th(150, 'left')}>{tr('หมายเหตุ')}</th>}
               </tr></thead>
               <tbody>
-                {emps.map((e, i) => (
+                {itemMode ? (cfg.groups || []).map(g => {
+                  const gc = canWriteGroup(cfg, g, { position });
+                  const can2 = canRecord && !lock && gc.ok;
+                  const nk = groupNoteKey(g);
+                  return [
+                    <tr key={`h:${g.key}`}><td colSpan={days + 1 + (cfg?.rowNote ? 1 : 0)} style={{ ...td, textAlign: 'left', paddingLeft: 8, background: 'var(--bg3)', fontWeight: 800, height: 30 }}>
+                      {g.title}{canRecord && !gc.ok && <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)', marginLeft: 8 }}>🔒 {tr(gc.why)}</span>}
+                    </td></tr>,
+                    ...(g.rows || []).map((r, i) => {
+                      const rk = `${g.key}.${r.key}`;
+                      return (
+                        <tr key={rk}>
+                          <td style={{ ...td, textAlign: 'left', paddingLeft: 6, whiteSpace: 'normal', lineHeight: 1.35 }}>
+                            <span style={{ color: 'var(--muted)', marginRight: 5 }}>{i + 1}.</span>{r.text}
+                          </td>
+                          {Array.from({ length: days }, (_, k) => k + 1).map(d => {
+                            const c = cells[ck(rk, d)];
+                            const m = c ? markOf(cfg, c.mark) : null;
+                            return (
+                              <td key={d} onClick={() => { if (can2) paint({ id: rk, name: r.text }, d); }}
+                                title={c ? `${m?.label || c.mark}${c.note ? `\n${c.note}` : ''}` : ''}
+                                style={{ ...td, cursor: can2 ? 'pointer' : 'default', color: glyphColor(c), fontWeight: 700 }}>{cellGlyph(cfg, c)}</td>
+                            );
+                          })}
+                          {cfg?.rowNote && <td style={td} />}
+                        </tr>
+                      );
+                    }),
+                    g.note ? (
+                      <tr key={nk}>
+                        <td style={{ ...td, textAlign: 'left', paddingLeft: 6, fontWeight: 700, color: 'var(--text2)' }}>{tr('บันทึกการตรวจสอบ')}</td>
+                        <td colSpan={days + (cfg?.rowNote ? 1 : 0)} style={{ ...td, padding: 2 }}>
+                          <textarea key={`${sheet?.id || ''}|${nk}|${notes[nk] || ''}`} defaultValue={notes[nk] || ''} readOnly={!can2} rows={2}
+                            onBlur={ev => { if (can2) saveNote(nk, ev.target.value.trim()); }} placeholder={can2 ? tr('พิมพ์บันทึกของกลุ่มนี้ (ทั้งเดือน)') : ''}
+                            style={{ width: '100%', padding: '3px 5px', fontSize: 12, border: '1px solid transparent', background: 'transparent', color: 'var(--text)', resize: 'vertical' }} />
+                        </td>
+                      </tr>
+                    ) : null,
+                  ];
+                }) : emps.map((e, i) => (
                   <tr key={e.id}>
                     <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', paddingLeft: 6 }}>
                       <span style={{ color: 'var(--muted)', marginRight: 5 }}>{i + 1}</span><b style={{ fontSize: 11 }}>{e.employee_id_code}</b> {e.name}
@@ -379,9 +430,9 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
         <span style={{ flex: 1 }} />
         <span role="status" style={{ color: 'var(--muted)' }}>
           {tr('เดือนนี้')}: {marks.map(m => `${m.glyph === '#' ? m.label.split(' (')[0] : m.glyph} ${stat.by[m.key] || 0}`).join(' · ')}
-          {' · '}{tr('เติมอัตโนมัติ')} {stat.auto} {tr('/ กรอกเอง')} {stat.manual}
+          {af && <>{' · '}{tr('เติมอัตโนมัติ')} {stat.auto} {tr('/ กรอกเอง')} {stat.manual}</>}
           {stat.due > 0 && <>{' · '}{tr('กรอกแล้ว')} <b style={{ color: 'var(--text)' }}>{stat.filled}</b>/{stat.due}
-            {stat.due - stat.filled > 0 && <> · <b style={{ color: 'var(--amber)' }}>{tr('ยังไม่กรอก')} {stat.due - stat.filled}</b></>} ({tr('ถึงวันที่')} {stat.elapsed} · {emps.length} {tr('คน')})</>}
+            {stat.due - stat.filled > 0 && <> · <b style={{ color: 'var(--amber)' }}>{tr('ยังไม่กรอก')} {stat.due - stat.filled}</b></>} ({tr('ถึงวันที่')} {stat.elapsed} · {emps.length} {itemMode ? tr('หัวข้อ') : tr('คน')})</>}
           {(stat.off > 0 || stat.noRun > 0) && <>{' · '}{tr('ไม่นับ')}{stat.off > 0 && <> {tr('วันหยุด')} {stat.off}</>}{stat.noRun > 0 && <> {tr('ไม่ได้ผลิต')} {stat.noRun}</>} {tr('วัน')}</>}
           {stat.unk > 0 && runs != null && <b style={{ color: 'var(--amber)' }}>{' · '}❔ {tr('ไม่รู้ว่าไลน์เดินหรือไม่')} {stat.unk} {tr('วัน')}{stat.runsFailed ? ` (${tr('อ่านตารางกะไม่สำเร็จ')})` : ''}</b>}
         </span>
