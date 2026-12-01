@@ -48,6 +48,10 @@ export const ROLE_META = {
   //    ⚠️ ฝั่ง DR เป็น anon ⇒ กันได้ที่ปุ่ม/handler เท่านั้น (known gap เดิม) · ไม่ให้เห็นหน้าตั้งค่า/ลงทะเบียน/เช็คชื่อ
   //    🔴 ตั้ง scope_depth='all' ที่ /add-user ให้เห็นทั้งโรงงาน · ห้ามให้ scope:all_units (ไม่มีอะไรให้เขียนอยู่แล้ว)
   viewer:           { icon: '👀', label: 'ผู้ทดลองใช้ (ดูอย่างเดียว)', en: 'Demo Viewer', color: '#a3a3a3', desc: 'เข้าดูได้เกือบทุกหน้า แต่กดแก้/บันทึก/อนุมัติอะไรไม่ได้เลย — สำหรับผู้บริหาร/แขกที่มาลองโปรแกรม', axis: 'scope' },
+  // 📟 บัญชีกลาง PDA ตรวจเครื่องหน้าไลน์ (2026-12-01 · คำขอหัวหน้าแผนก "เข้าได้แค่การตรวจสอบ")
+  //    มีแค่ page:/daily-pm · page:/pm-check · page:/pokayoke + am:record · pokayoke:record (ไม่อนุมัติ/ไม่ตั้งค่า/ไม่แจ้งซ่อม)
+  //    ตั้งที่ /add-user: account_kind='shared' + Cost Center ของไลน์นั้นช่องเดียว (1 บัญชีต่อไลน์) · 📄 role-system.md
+  line_checker:     { icon: '📟', label: 'บัญชีตรวจหน้าไลน์ (PDA)', en: 'Line Checker (PDA)', color: '#14b8a6', desc: 'บัญชีกลางบนเครื่อง PDA — ลงผลตรวจ AM + Poka-Yoke ของไลน์ตัวเองได้อย่างเดียว · ไม่เห็นหน้าอื่น · อนุมัติ/แจ้งซ่อมไม่ได้', axis: 'scope' },
   // ⚠️ 'dept_admin' ไม่ใช่ base role — เป็น "bucket สิทธิ์" ของ flag แอดมินหน่วยงาน (profiles.is_dept_admin)
   //   ใช้เป็นคอลัมน์ใน /permissions ตั้งว่าแอดมินหน่วยงานทำ action อะไรได้ · ห้ามเลือกเป็น role ของ user
   //   (bucket:true → AddUser/ตัวเลือก role กรองออก) · ดู migration 20260803_dept_admin.sql
