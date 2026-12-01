@@ -1196,6 +1196,6 @@ migration `20261014_rls_round10_tier_b_final_main.sql` (**apply แล้ว 202
   ⇒ 1 บัญชี ครอบทุกไลน์ย่อยใต้ไลน์แม่นั้น (`canWriteLine` ผ่านแกน CC — ไม่แก้โค้ด)
   · จำลองกับผังจริง 01/12: HYDROFORM → 9 ไลน์ · LINE APRON ASSY → 4 · GOR → 3 · Assembly Line D → 7 · BIG PRESS → LINE A/B · SMALL PRESS → LINE C/D/Finishing · ไม่ล้นข้ามไลน์แม่
   · ส่วนใหญ่ "ไลน์แม่" กับ "แผนก" ในผัง = โหนดเดียวกัน (CC เดียวกัน) · PD1 ไม่มีไลน์แม่ ⇒ ใช้แผนก BIG/SMALL PRESS
-  · ⚠️ Assembly Line B - FORD: CC ไลน์แม่ในทะเบียนไลน์ (2140672101) ≠ CC แผนกในผัง (2140572000) และไลน์ลูกในผังยังไม่ผูก ⇒ ครอบได้แค่ตัวไลน์แม่ — ต้องจัดผังก่อนตั้งบัญชีไลน์นี้
+  · Assembly Line B - FORD: ไลน์เดียว ไม่มีไลน์ลูก ⇒ ติ๊ก CC แผนก `2140572000` ครอบไลน์นี้ครบ · ⚠️ ทะเบียนไลน์ใส่ CC `2140672101` (= Assy B1-FTM REDBACK ระดับไลน์ · ทะเบียน CC ปิดใช้ "ไลน์เก่า ไม่เดินแล้ว") — รอเจ้าของทะเบียนยืนยันว่าจะเปลี่ยนไหม (กระทบรายงานตาม CC)
 - ⚠️ ไม่ได้อยู่ในชุด role array ที่ hardcode `'leader'` (ตั้งใจ — ไม่เอาพฤติกรรมหัวหน้าไลน์มาด้วย) · ฝั่ง DR anon ⇒ กันที่ปุ่มเท่านั้น (known gap เดิม)
 - migration `20261201_role_line_checker_main.sql` — **apply แล้ว 01/12 ผ่าน MCP (MAIN)** · rollback = ลบ 5 แถวใน `role_permissions` (enum ลบไม่ได้)
