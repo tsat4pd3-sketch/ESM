@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 · AM ข้อช่างตรวจ + ใบงานช่างแบบตามงาน (แยกใบพนักงาน/ใบช่าง · เครื่องครบเมื่อมีทั้ง 2 ใบ) · แตะ: **DR** `jig_checkpoints` (+`am_checker`,`am_checker_since`) · `inspections` (+`am_part`) · `src/pages/PMCheckData.jsx` `PMSetup.jsx` `DailyChecker.jsx` · `src/lib/dailyAmBoard.js` `amMonthly.js` `pmDailyStatus.js` · `src/utils/amChecker.js` (ใหม่) `amCheckFreq.js` · edge `pm-daily-scan` · migration `20261201e_am_tech_checker_dr.sql` (ลงแล้ว)
 
 ## ต้องคุยกัน
 
