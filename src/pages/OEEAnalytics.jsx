@@ -3070,7 +3070,7 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
         const { error } = await supabase.from('oee_targets').delete().in('group_name', toDelete);
         if (error) throw error;
       }
-      toast.success('บันทึก Target เรียบร้อย');
+      toast.success(trI18n("บันทึก Target เรียบร้อย"));
       onSaved();
     } catch (e) {
       toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + e.message);

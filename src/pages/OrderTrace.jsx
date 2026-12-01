@@ -198,7 +198,7 @@ export default function OrderTrace() {
       // สแกนมาแล้วไม่เจอเพราะใบยังผลิตอยู่ → หาให้ใหม่ (ไม่ปล่อยให้สแกนแล้วเงียบ)
       if (!rows.length && q && !withOpen) {
         ({ rows, jHits } = await both(true));
-        if (rows.length) toast.info('ใบนี้ยังผลิตไม่จบ — แสดงให้ (สอบกลับปกติดูเฉพาะใบที่ปิดแล้ว)');
+        if (rows.length) toast.info(trI18n("ใบนี้ยังผลิตไม่จบ — แสดงให้ (สอบกลับปกติดูเฉพาะใบที่ปิดแล้ว)"));
       }
       setJulHits(jHits);
       setResults(rows);

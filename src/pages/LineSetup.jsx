@@ -371,12 +371,12 @@ export default function LineSetup({ embedded = false } = {}) {
       .update({ is_active: !retire }).eq('id', lineObj.id).select('id');
     if (error) {
       toast.error(/is_active/.test(error.message || '')
-        ? 'ยังไม่ได้ apply migration 20260821_production_lines_is_active — แจ้ง admin'
+        ? tr("ยังไม่ได้ apply migration 20260821_production_lines_is_active — แจ้ง admin")
         : error.message);
       return;
     }
     // ⚠️ RLS ปฏิเสธ UPDATE = สำเร็จ 0 แถว ไม่ error → ต้องนับแถวเสมอ (กฎ CLAUDE.md)
-    if (!data?.length) { toast.error('ไม่มีแถวถูกแก้ — ตรวจสิทธิ์การแก้ทะเบียนไลน์'); return; }
+    if (!data?.length) { toast.error(tr("ไม่มีแถวถูกแก้ — ตรวจสิทธิ์การแก้ทะเบียนไลน์")); return; }
     toast.success(retire ? `⏸ ${tr("ปลดระวาง")} ${lineObj.name} ${tr("แล้ว")}` : `▶ ${tr("คืนสถานะ")} ${lineObj.name} ${tr("แล้ว")}`);
     invalidateProductionLines();   // ให้หน้าอื่นเห็นทันที ไม่ต้องรอ cache หมดอายุ
     fetchLines();
@@ -414,13 +414,13 @@ export default function LineSetup({ embedded = false } = {}) {
           ...(hasLineTypeCol.current ? { line_type: lineType || null } : {}),
         }).eq('id', lineObj.id);
         if (e2) toast.error('Error: ' + e2.message);
-        else { toast.error('⚠️ บันทึกแล้วบางส่วน — "รูปแบบการไหลงาน/จำนวนเครื่องขนาน" ยังไม่ถูกบันทึก (DB ยังไม่ apply migration 20260723_line_flow_mode.sql)'); await fetchLines(); }
+        else { toast.error(tr("⚠️ บันทึกแล้วบางส่วน — \"รูปแบบการไหลงาน/จำนวนเครื่องขนาน\" ยังไม่ถูกบันทึก (DB ยังไม่ apply migration 20260723_line_flow_mode.sql)")); await fetchLines(); }
       } else if (/line_type/.test(error.message || '')) {
         hasLineTypeCol.current = false;
-        toast.error('⚠️ "ประเภทไลน์" ยังไม่ถูกบันทึก (DB ยังไม่ apply migration 20260722_production_lines_line_type.sql) — กดบันทึกอีกครั้งเพื่อเก็บค่าที่เหลือ');
+        toast.error(tr("⚠️ \"ประเภทไลน์\" ยังไม่ถูกบันทึก (DB ยังไม่ apply migration 20260722_production_lines_line_type.sql) — กดบันทึกอีกครั้งเพื่อเก็บค่าที่เหลือ"));
       } else toast.error('Error: ' + error.message);
     }
-    else { toast.success('บันทึกแล้ว'); await fetchLines(); }
+    else { toast.success(tr("บันทึกแล้ว")); await fetchLines(); }
     setMpSaving(false);
   };
 
@@ -429,7 +429,7 @@ export default function LineSetup({ embedded = false } = {}) {
     if (!await askConfirm(`${tr("เปลี่ยน \"ไลน์แม่\" ของ")} ${line.name} ${tr("เป็น")} "${parentName || tr('(ไม่มี — เป็นไลน์หลัก)')}" ?\n\n${tr("กระทบการรวมเครื่อง/ผัง/กำลังผลิตของทั้งกลุ่ม")}`)) { await fetchLines(); return; }
     /* นับแถว — ไม่มีสิทธิ์/แถวหาย = 0 แถวไม่มี error แล้ว fetchLines() วาดค่าเดิมกลับมาเหมือนจอค้าง
        (เปลี่ยนโครงสร้างไลน์กระทบการรวมเครื่อง/ผัง/กำลังผลิตทั้งกลุ่ม · กฎเขียน DB ข้อ 2) */
-    checkWriteRows(await supabase.from('production_lines').update({ parent_line_name: parentName || null }).eq('id', line.id).select('id'), 'ตั้งไลน์แม่');
+    checkWriteRows(await supabase.from('production_lines').update({ parent_line_name: parentName || null }).eq('id', line.id).select('id'), tr("ตั้งไลน์แม่"));
     await fetchLines();
   };
 
@@ -474,7 +474,7 @@ export default function LineSetup({ embedded = false } = {}) {
     if (childCount > 0) {
       /* นับแถว — เข้ามาในนี้เมื่อ childCount > 0 เท่านั้น ⇒ 0 แถว = ลูกยังชี้ไลน์แม่ที่กำลังถูกลบ
          (ทะเบียนที่จับคู่ด้วย "ชื่อ" ไม่มี FK ช่วย — ปล่อยไว้คือไลน์ลูกกำพร้า) */
-      checkWriteRows(await supabase.from('production_lines').update({ parent_line_name: null }).eq('parent_line_name', line.name).select('id'), 'ปลดไลน์ลูกออกจากไลน์ที่ลบ', { min: childCount });
+      checkWriteRows(await supabase.from('production_lines').update({ parent_line_name: null }).eq('parent_line_name', line.name).select('id'), tr("ปลดไลน์ลูกออกจากไลน์ที่ลบ"), { min: childCount });
     }
     // อ่าน URL ผังก่อนลบ row — จะได้ลบไฟล์ใน storage ตามหลัง DB สำเร็จ (กติกา CLAUDE.md กันไฟล์กำพร้า)
     const { data: delLayout } = await supabase.from('line_layouts').select('image_url').eq('line_name', line.name).maybeSingle();
@@ -499,7 +499,7 @@ export default function LineSetup({ embedded = false } = {}) {
          ⇒ ผังหายทั้งตระกูล กู้ไม่ได้ และไม่มี error ฟ้องใคร */
       const shared = await supabase.from('line_layouts').select('line_name').eq('image_url', delLayout.image_url).limit(1);
       if (shared.error) {
-        toast.error('ลบไลน์แล้ว แต่เช็คไม่ได้ว่ามีไลน์อื่นใช้รูปผังนี้ร่วมอยู่ไหม — จึงไม่ลบไฟล์รูป (ไฟล์ค้างไม่กระทบการใช้งาน ดีกว่าลบรูปของไลน์อื่น)');
+        toast.error(tr("ลบไลน์แล้ว แต่เช็คไม่ได้ว่ามีไลน์อื่นใช้รูปผังนี้ร่วมอยู่ไหม — จึงไม่ลบไฟล์รูป (ไฟล์ค้างไม่กระทบการใช้งาน ดีกว่าลบรูปของไลน์อื่น)"));
       } else if (!(shared.data || []).length) {
         const oldName = decodeURIComponent(delLayout.image_url.split('/employee-photos/')[1] || '');
         if (oldName.startsWith('layouts/')) supabase.storage.from('employee-photos').remove([oldName]).catch(() => {});
@@ -507,7 +507,7 @@ export default function LineSetup({ embedded = false } = {}) {
     }
     /* ⚠️ ที่นี่ใช้ checkWrite (ไม่นับแถว) โดยตั้งใจ — ไลน์ที่ไม่มีพนักงานผูกอยู่เลยก็มีจริง
        0 แถว = ปกติ ไม่ใช่ความล้มเหลว (นับแถวจะกลายเป็น toast แดงหลอก) */
-    checkWrite(await supabase.from('employees').update({ line_id: null }).eq('line_id', line.id), 'ปลดพนักงานออกจากไลน์ที่ลบ');
+    checkWrite(await supabase.from('employees').update({ line_id: null }).eq('line_id', line.id), tr("ปลดพนักงานออกจากไลน์ที่ลบ"));
     const { error: eLine } = await supabase.from('production_lines').delete().eq('id', line.id);
     if (eLine) { toast.error((tr('ลบไลน์ไม่สำเร็จ') + ': ') + eLine.message); return; }
     const remaining = lines.filter(l => l.id !== line.id);
@@ -522,7 +522,7 @@ export default function LineSetup({ embedded = false } = {}) {
   const handleUpdateSection = async (line, section) => {
     // เปลี่ยน Section ของไลน์ = กระทบ scope/สิทธิ์การมองเห็น — ยืนยันก่อน · ยกเลิก = revert หน้าจอ
     if (!await askConfirm(`${tr("เปลี่ยน \"Section\" ของ")} ${line.name} ${tr("เป็น")} "${section || tr('(ไม่มี)')}" ?\n\n${tr("กระทบขอบเขตการมองเห็น (scope) และการผูกใบค่าฝีมือ")}`)) { await fetchLines(); return; }
-    checkWriteRows(await supabase.from('production_lines').update({ section: section || null }).eq('id', line.id).select('id'), 'ตั้ง section ของไลน์');
+    checkWriteRows(await supabase.from('production_lines').update({ section: section || null }).eq('id', line.id).select('id'), tr("ตั้ง section ของไลน์"));
     await fetchLines();
   };
 
@@ -542,7 +542,7 @@ export default function LineSetup({ embedded = false } = {}) {
     const { data: renamed, error: eRen } = await supabase.from('production_lines')
       .update({ name }).eq('id', line.id).select('id');
     if (eRen) { toast.error((tr('เปลี่ยนชื่อไลน์ไม่สำเร็จ') + ': ') + eRen.message); return; }
-    if (!renamed?.length) { toast.error('เปลี่ยนชื่อไลน์ไม่สำเร็จ — ไม่มีสิทธิ์แก้ หรือไลน์ถูกลบไปแล้ว'); return; }
+    if (!renamed?.length) { toast.error(tr("เปลี่ยนชื่อไลน์ไม่สำเร็จ — ไม่มีสิทธิ์แก้ หรือไลน์ถูกลบไปแล้ว")); return; }
     const { error: ePar } = await supabase.from('production_lines')
       .update({ parent_line_name: name }).eq('parent_line_name', old);
     if (ePar) toast.error((tr('เปลี่ยนชื่อไลน์แล้ว แต่ผูกไลน์ลูกกับชื่อใหม่ไม่สำเร็จ') + ': ') + ePar.message);
@@ -578,7 +578,7 @@ export default function LineSetup({ embedded = false } = {}) {
       const { data: hid } = await supabase.from('lpa_questions').select('id, hidden_for_lines').contains('hidden_for_lines', [old]);
       for (const q of hid || []) {
         const next = (q.hidden_for_lines || []).map(n => (n === old ? name : n));
-        checkWriteRows(await supabase.from('lpa_questions').update({ hidden_for_lines: next }).eq('id', q.id).select('id'), 'เปลี่ยนชื่อไลน์ในข้อ LPA ที่ซ่อนไว้');
+        checkWriteRows(await supabase.from('lpa_questions').update({ hidden_for_lines: next }).eq('id', q.id).select('id'), tr("เปลี่ยนชื่อไลน์ในข้อ LPA ที่ซ่อนไว้"));
       }
     } catch { /* best-effort — คอลัมน์ยังไม่ apply ก็ข้าม */ }
     // DR project (client supabaseDR) — production_sessions/dr_products สำคัญสุด (กะที่เปิด + product→line map)
@@ -697,19 +697,19 @@ export default function LineSetup({ embedded = false } = {}) {
          ⇒ ไฟล์ไม่ถูกลบ) — แต่จอยังขึ้น "ลบรูปผังแล้ว" ทั้งที่รูปยังอยู่ = จอโกหก ⇒ นับให้ชัด */
       const dres = await supabase.from('line_layouts').delete().eq('line_name', selectedLine).select('line_name');
       if (dres.error) throw dres.error;
-      if (!(dres.data || []).length) { toast.error('ลบรูปผังไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอ · รูปผังยังอยู่'); return; }
+      if (!(dres.data || []).length) { toast.error(tr("ลบรูปผังไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอ · รูปผังยังอยู่")); return; }
       // ลบไฟล์จาก storage หลัง DB สำเร็จ (best-effort) — เฉพาะเมื่อไม่มีไลน์อื่นแชร์ URL เดียวกัน
       if (layoutImage.includes('/employee-photos/layouts/')) {
         /* 🔴 fail-closed เหมือนตอนลบไลน์ — นับผู้ใช้ร่วมไม่ได้ = ไม่แตะไฟล์ (ดูเหตุผลเต็มที่ handleDeleteLine) */
         const shared = await supabase.from('line_layouts').select('line_name').eq('image_url', layoutImage).limit(1);
         if (shared.error) {
-          toast.error('ลบรูปผังออกจากไลน์นี้แล้ว แต่เช็คไม่ได้ว่าไลน์อื่นใช้ไฟล์เดียวกันอยู่ไหม — จึงไม่ลบไฟล์ (กันรูปของไลน์อื่นหาย)');
+          toast.error(tr("ลบรูปผังออกจากไลน์นี้แล้ว แต่เช็คไม่ได้ว่าไลน์อื่นใช้ไฟล์เดียวกันอยู่ไหม — จึงไม่ลบไฟล์ (กันรูปของไลน์อื่นหาย)"));
         } else if (!(shared.data || []).length) {
           const oldName = decodeURIComponent(layoutImage.split('/employee-photos/')[1] || '');
           if (oldName.startsWith('layouts/')) supabase.storage.from('employee-photos').remove([oldName]).catch(() => {});
         }
       }
-      toast.success('ลบรูปผังแล้ว');
+      toast.success(tr("ลบรูปผังแล้ว"));
       fetchLineData(); // โหลดใหม่ → ไลน์ลูกยืมผังไลน์แม่เอง
     } catch (err) { toast.error((tr('ลบไม่สำเร็จ') + ': ') + err.message); }
   };
@@ -787,7 +787,7 @@ export default function LineSetup({ embedded = false } = {}) {
         const { data: moved, error: eMove } = await supabase.from(table)
           .update({ pos_top: dragPosRef.current.top, pos_left: dragPosRef.current.left }).eq('id', id).select('id');
         if (eMove) toast.error((tr('ย้ายตำแหน่งไม่สำเร็จ') + ': ') + eMove.message);
-        else if (!moved?.length) toast.error('ย้ายตำแหน่งไม่สำเร็จ — ไม่มีสิทธิ์แก้ หรือจุดนี้ถูกลบไปแล้ว');
+        else if (!moved?.length) toast.error(tr("ย้ายตำแหน่งไม่สำเร็จ — ไม่มีสิทธิ์แก้ หรือจุดนี้ถูกลบไปแล้ว"));
         await fetchLineData();
       } else {
         if (kind === 'station') { const st = stations.find(s => s.id === id); if (st) editStation(st); }
@@ -897,7 +897,7 @@ export default function LineSetup({ embedded = false } = {}) {
   };
 
   const handleSaveStation = async () => {
-    if (!formData.name) return toast.error('กรุณาระบุชื่อจุดงาน');
+    if (!formData.name) return toast.error(tr("กรุณาระบุชื่อจุดงาน"));
     hist.pushHistory();
     const existingStation = stations.find(s => s.id === formData.id);
     const payload = {
@@ -926,7 +926,7 @@ export default function LineSetup({ embedded = false } = {}) {
       min_score,
     }));
     if (reqRows.length > 0) {
-      checkWrite(await supabase.from('station_requirements').insert(reqRows), 'บันทึกทักษะที่ต้องการของจุดงาน');
+      checkWrite(await supabase.from('station_requirements').insert(reqRows), tr("บันทึกทักษะที่ต้องการของจุดงาน"));
     }
 
     fetchLineData();
@@ -935,15 +935,15 @@ export default function LineSetup({ embedded = false } = {}) {
   };
 
   const deleteStation = async (id) => {
-    if (!await askConfirm('ยืนยันการลบจุดงานนี้?')) return;
+    if (!await askConfirm(tr("ยืนยันการลบจุดงานนี้?"))) return;
     hist.pushHistory();
     // ล้างทักษะไม่สำเร็จ = หยุด (FK ทำให้ลบจุดต่อไม่ได้อยู่แล้ว) · ลบจุดต้องนับแถว — เดิม error/0 แถวเงียบ (QC 05/10)
     /* ⚠️ checkWrite (ไม่นับแถว) โดยตั้งใจ — จุดงานที่ยังไม่ได้ตั้งทักษะเลยก็มีจริง 0 แถว = ปกติ
        ตัวที่ต้องนับแถวคือการลบจุดงานเองบรรทัดล่าง (ทำไว้แล้ว) */
-    if (!checkWrite(await supabase.from('station_requirements').delete().eq('station_id', id), 'ล้างทักษะของจุดงานที่ลบ')) return;
+    if (!checkWrite(await supabase.from('station_requirements').delete().eq('station_id', id), tr("ล้างทักษะของจุดงานที่ลบ"))) return;
     const { data: gone, error } = await supabase.from('workstations').delete().eq('id', id).select('id');
     if (error) toast.error((tr('ลบจุดงานไม่สำเร็จ') + ': ') + error.message);
-    else if (!gone?.length) toast.error('ลบจุดงานไม่สำเร็จ — ไม่มีสิทธิ์ลบ หรือจุดนี้ถูกลบไปแล้ว');
+    else if (!gone?.length) toast.error(tr("ลบจุดงานไม่สำเร็จ — ไม่มีสิทธิ์ลบ หรือจุดนี้ถูกลบไปแล้ว"));
     fetchLineData();
   };
 
@@ -961,7 +961,7 @@ export default function LineSetup({ embedded = false } = {}) {
   };
 
   const handleSaveMachine = async () => {
-    if (!machineForm.machine_no) return toast.error('กรุณาเลือกเครื่องจักร');
+    if (!machineForm.machine_no) return toast.error(tr("กรุณาเลือกเครื่องจักร"));
     hist.pushHistory();
     const existing = machinePoints.find(p => p.id === machineForm.id);
     const payload = {
@@ -976,18 +976,18 @@ export default function LineSetup({ embedded = false } = {}) {
       ? await supabase.from('machine_points').update(payload).eq('id', machineForm.id).select('id')
       : await supabase.from('machine_points').insert([payload]).select('id');
     if (error) return toast.error('Error: ' + error.message);
-    if (!saved?.length) return toast.error('ไม่มีสิทธิ์แก้ผังไลน์นี้ (บันทึกไม่ติด 0 แถว) — เช็คสิทธิ์ line_setup:edit');
+    if (!saved?.length) return toast.error(tr("ไม่มีสิทธิ์แก้ผังไลน์นี้ (บันทึกไม่ติด 0 แถว) — เช็คสิทธิ์ line_setup:edit"));
     fetchLineData();
     setMachineTempPos(null);
     setMachineForm({ id: null, machine_no: '', redundancy_group: '' });
   };
 
   const deleteMachinePoint = async (id) => {
-    if (!await askConfirm('ยืนยันการลบจุดเครื่องจักรนี้?')) return;
+    if (!await askConfirm(tr("ยืนยันการลบจุดเครื่องจักรนี้?"))) return;
     hist.pushHistory();
     const { data: gone, error } = await supabase.from('machine_points').delete().eq('id', id).select('id');
     if (error) return toast.error((tr('ลบไม่สำเร็จ') + ': ') + error.message);
-    if (!gone?.length) return toast.error('ไม่มีสิทธิ์แก้ผังไลน์นี้ (บันทึกไม่ติด 0 แถว) — เช็คสิทธิ์ line_setup:edit');
+    if (!gone?.length) return toast.error(tr("ไม่มีสิทธิ์แก้ผังไลน์นี้ (บันทึกไม่ติด 0 แถว) — เช็คสิทธิ์ line_setup:edit"));
     fetchLineData();
   };
 
@@ -1010,11 +1010,11 @@ export default function LineSetup({ embedded = false } = {}) {
   };
 
   const deleteFlowLink = async (id) => {
-    if (!await askConfirm('ยืนยันการลบเส้นเชื่อมต่อนี้?')) return;
+    if (!await askConfirm(tr("ยืนยันการลบเส้นเชื่อมต่อนี้?"))) return;
     hist.pushHistory();
     const { data: gone, error } = await supabase.from('machine_flow_links').delete().eq('id', id).select('id');
     if (error) return toast.error((tr('ลบไม่สำเร็จ') + ': ') + error.message);
-    if (!gone?.length) return toast.error('ไม่มีสิทธิ์แก้ผังไลน์นี้ (บันทึกไม่ติด 0 แถว) — เช็คสิทธิ์ line_setup:edit');
+    if (!gone?.length) return toast.error(tr("ไม่มีสิทธิ์แก้ผังไลน์นี้ (บันทึกไม่ติด 0 แถว) — เช็คสิทธิ์ line_setup:edit"));
     fetchLineData();
   };
 

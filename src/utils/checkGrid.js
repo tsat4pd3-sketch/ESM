@@ -54,6 +54,53 @@ export function itemRows(cfg) {
   (cfg.groups || []).forEach(g => (g.rows || []).forEach((r, i) => out.push({ id: itemRowKey(g, r), name: r.text, employee_id_code: `${g.title} · ${i + 1}`, group: g })));
   return out;
 }
+/** 🤖 ตัวเติมรายหัวข้อ (01/12 · user "ทำเติมอัตโนมัติ 4 ข้อ") — หัวข้อที่ตั้ง `row.auto` = คีย์ในชุดนี้
+ *  หลักฐาน = "ระบบมีบันทึกของงานนั้นในวันนั้น" ของ **ทั้งครอบครัวไลน์** (แม่ + ลูก) · จอเป็นคนอ่านฐาน (`WfGridSheet`)
+ *  🔴 มีหลักฐาน = เติมสัญลักษณ์ "ทำแล้ว" เท่านั้น · ไม่มีหลักฐาน = เว้นว่างให้คนติ๊ก **ห้ามเติม × (ไม่มีข้อมูล ≠ ไม่ได้ทำ)**
+ *  🔴 ไม่ทับช่องที่คนกรอกเอง · ไม่เติมวันอนาคต */
+export const GRID_ITEM_AUTO = Object.freeze([
+  { key: 'session_close', label: 'หัวหน้าอนุมัติปิดกะของไลน์ (รายงานการผลิตประจำวัน)' },
+  { key: 'four_m',        label: 'มีการอนุมัติ/ตีกลับใบ 4M ของไลน์ในวันนั้น' },
+  { key: 'pokayoke',      label: 'บันทึกผลตรวจ Poka-Yoke ของไลน์' },
+  { key: 'ppe',           label: 'เช็คชื่อ + ตรวจ PPE พนักงานของไลน์' },
+  /* 01/12 user: "ถ้ามีข้อมูล QA ก็แปลว่าตรวจแล้ว" · "หลายข้อใช้หลักการนี้ได้ ถ้ามีข้อมูลก็ถือว่าทำแล้ว" */
+  { key: 'qa_sheet',      label: 'มีใบตรวจ QA ของไลน์ (ทุกขั้น รวมชิ้นแรก)' },
+  { key: 'session_open',  label: 'เปิดกะผลิตของไลน์ (รายงานการผลิตประจำวัน)' },
+  { key: 'quality_problem', label: 'มีรายงานปัญหาการผลิต หรือของเข้าถังเหลือง/แดง ของไลน์' },
+  { key: 'am',            label: 'บันทึกผลตรวจ AM ของเครื่อง/JIG ในไลน์' },
+]);
+export const itemAutoOf = (k) => GRID_ITEM_AUTO.find(a => a.key === k) || null;
+/** สัญลักษณ์ "ทำแล้ว" ที่ตัวเติมใช้ — `cfg.autofillMap.pass` ก่อน · ไม่ตั้ง = `ok` ถ้ามีในฟอร์ม · ไม่มีเลย = null (ไม่เติม) */
+export function itemPassMark(cfg) {
+  const k = cfg?.autofillMap?.pass || 'ok';
+  return markOf(cfg, k) ? k : null;
+}
+/** หลักฐานรายวัน → แถวที่จะ upsert (pure) · `evidence = { <auto key>: Set<วันที่ 1..31> }` (ไม่มีคีย์ = อ่านไม่ได้/ไม่ได้อ่าน → ข้าม)
+ *  คืน { rows, skipManual } */
+export function itemAutoCells(cfg, evidence, cells, { sheetId, maxDay = 31, by = null } = {}) {
+  const pass = itemPassMark(cfg);
+  const out = []; let skipManual = 0;
+  if (!pass || !isItemGrid(cfg)) return { rows: out, skipManual };
+  (cfg.groups || []).forEach(g => (g.rows || []).forEach(r => {
+    const days = r.auto ? evidence?.[r.auto] : null;
+    if (!days) return;
+    const rk = itemRowKey(g, r);
+    days.forEach(d => {
+      if (!(d >= 1 && d <= maxDay)) return;
+      const cur = cells?.[`${rk}|${d}`];
+      if (cur && cur.source === 'manual') { skipManual += 1; return; }
+      if (cur && cur.mark === pass && cur.source === r.auto) return;
+      out.push({ sheet_id: sheetId, row_key: rk, col: d, mark: pass, item_seq: null, note: null, source: r.auto, updated_by_name: by });
+    });
+  }));
+  return { rows: out, skipManual };
+}
+/** หัวข้อที่ระบบเติมได้ (ใช้บอกบนจอ/ใบพิมพ์ว่าเติมได้กี่ข้อจากทั้งหมด) */
+export const itemAutoRows = (cfg) => itemRows(cfg).filter(r => {
+  const g = r.group; const row = (g.rows || []).find(x => itemRowKey(g, x) === r.id);
+  return !!itemAutoOf(row?.auto);
+});
+
 /** ระดับของฉัน = ระดับสูงสุดของกลุ่มที่ตำแหน่งฉันอยู่ · ไม่อยู่กลุ่มไหน = null */
 export function myGridTier(cfg, positionKey) {
   const tiers = (cfg?.groups || []).filter(g => (g.positions || []).includes(positionKey)).map(g => Number(g.tier) || 0);
@@ -148,6 +195,7 @@ export function validateGrid(cfg) {
         if (!/^[a-z0-9_]{1,20}$/.test(String(r.key || '')) || rk.has(r.key)) errs.push(`${at} หัวข้อที่ ${j + 1}: รหัสซ้ำ/ไม่ถูกต้อง`);
         rk.add(r.key);
         if (!r.text) errs.push(`${at} หัวข้อที่ ${j + 1}: ต้องมีข้อความ`);
+        if (r.auto && !itemAutoOf(r.auto)) errs.push(`${at} หัวข้อที่ ${j + 1}: ตัวเติมอัตโนมัติไม่รู้จัก`);
       });
     });
     if ((cfg.marks || []).some(m => m.needsItem)) errs.push('ตารางตรวจ: แถวแบบหัวข้อหน้าที่ใช้สัญลักษณ์ "ต้องระบุข้อ" ไม่ได้');

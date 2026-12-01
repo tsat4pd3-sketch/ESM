@@ -237,8 +237,8 @@ export default function NPI() {
   /* ── CRUD โปรเจค ── */
   const saveProject = async () => {
     const m = projModal;
-    if (!m.name.trim()) return toast.error('กรอกชื่อโปรเจค');
-    if (!m.template_id) return toast.error('เลือกแม่แบบเฟส (ลูกค้า)');
+    if (!m.name.trim()) return toast.error(tr("กรอกชื่อโปรเจค"));
+    if (!m.template_id) return toast.error(tr("เลือกแม่แบบเฟส (ลูกค้า)"));
     setSaving(true);
     const row = {
       project_code: m.project_code?.trim() || nextProjectCode(projects.map(p => p.project_code), today),
@@ -253,7 +253,7 @@ export default function NPI() {
     else res = await supabase.from('npi_projects').insert({ ...row, created_by_name: fullName || null }).select().single();
     setSaving(false);
     if (res.error) return toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${res.error.message}`);
-    toast.success('บันทึกโปรเจคแล้ว');
+    toast.success(tr("บันทึกโปรเจคแล้ว"));
     setProjModal(null);
     await loadMaster();
     if (!m.id) setProject(res.data.id, { replace: true });
@@ -262,16 +262,16 @@ export default function NPI() {
     /* 🔐 ลบโปรเจค = ลบพาร์ท/เอกสาร/ECI/tooling ทั้งก้อน (FK cascade) ⇒ ต้องแก้ได้ **ทุกพาร์ท**
        🔴 อ่านพาร์ทไม่สำเร็จ = ห้ามลบ (fail-closed) — อ่านสดจาก DB ไม่ใช้ของที่โหลดไว้
           เพราะโมดัลนี้เปิดโปรเจคอื่นที่ไม่ใช่โปรเจคที่เลือกอยู่ได้ */
-    if (!pj?.id) return toast.error('ลบไม่ได้: โปรเจคนี้ไม่มี id — โหลดหน้าใหม่แล้วลองอีกครั้ง');
+    if (!pj?.id) return toast.error(tr("ลบไม่ได้: โปรเจคนี้ไม่มี id — โหลดหน้าใหม่แล้วลองอีกครั้ง"));
     const { data: pjParts, error: ePart } = await supabase.from('npi_parts').select('id, part_no, line_name').eq('project_id', pj.id);
     const block = npiProjectDeleteBlock(partWriteOf, pjParts, { countable: !ePart });
     if (block) return toast.info(block);
     if (!await askConfirm(`${tr("ลบโปรเจค")} ${pj.project_code} ${pj.name} ${tr("พร้อมพาร์ท/เอกสาร/ECI/tooling ทั้งหมด")}?`
       + `${pjParts?.length ? `\n${tr("พาร์ทที่จะหายไปด้วย")} ${pjParts.length} ${tr("รายการ")}` : ''}`
-      + '\n(ถ้าแค่หยุดทำ ให้เปลี่ยนสถานะเป็น "ยกเลิก" แทน)')) return;
+      + tr("\n(ถ้าแค่หยุดทำ ให้เปลี่ยนสถานะเป็น \"ยกเลิก\" แทน)"))) return;
     // RLS ปฏิเสธ DELETE = 0 แถวไม่มี error ⇒ นับแถวก่อนขึ้น "ลบแล้ว" (กฎเขียน DB ข้อ 2)
-    if (!checkWriteRows(await supabase.from('npi_projects').delete().eq('id', pj.id).select('id'), 'ลบโปรเจค')) return;
-    toast.success('ลบแล้ว'); setProject('', { replace: true }); loadMaster();
+    if (!checkWriteRows(await supabase.from('npi_projects').delete().eq('id', pj.id).select('id'), tr("ลบโปรเจค"))) return;
+    toast.success(tr("ลบแล้ว")); setProject('', { replace: true }); loadMaster();
   };
 
   /* ── CRUD พาร์ท ── */
@@ -283,11 +283,11 @@ export default function NPI() {
   };
   const savePart = async () => {
     const m = partModal;
-    if (!m.part_no.trim()) return toast.error('กรอก Part No.');
+    if (!m.part_no.trim()) return toast.error(tr("กรอก Part No."));
     if (!project) return;
     /* 🔐 ด่านซ้ำตอนเขียนจริง — ไลน์ปลายทางมาจากฟอร์ม/ชุด PE ที่เลือก */
     const w = partWriteOf(m.line_name);
-    if (!w.ok) return toast.info(writeBlockText(w, { what: 'พาร์ทของไลน์นี้' }));
+    if (!w.ok) return toast.info(writeBlockText(w, { what: tr("พาร์ทของไลน์นี้") }));
     setSaving(true);
     const row = {
       part_no: m.part_no.trim(), part_name: m.part_name?.trim() || null, mat_no: m.mat_no?.trim() || null,
@@ -307,20 +307,20 @@ export default function NPI() {
       const e1 = phaseRows.length ? (await supabase.from('npi_part_phases').insert(phaseRows)).error : null;
       const e2 = delivRows.length ? (await supabase.from('npi_deliverables').insert(delivRows)).error : null;
       if (e1 || e2) toast.error(`${tr("สร้างพาร์ทแล้ว แต่สร้างเฟส/รายการเอกสารจากแม่แบบไม่ครบ")}: ${(e1 || e2).message} — ${tr("กด 🔄 sync แม่แบบ ในแผงพาร์ท")}`);
-      else if (!template?.phases?.length) toast.info('แม่แบบนี้ยังไม่มีเฟส — ไปตั้งที่แท็บ ⚙️ แม่แบบ แล้วกด 🔄 sync');
+      else if (!template?.phases?.length) toast.info(tr("แม่แบบนี้ยังไม่มีเฟส — ไปตั้งที่แท็บ ⚙️ แม่แบบ แล้วกด 🔄 sync"));
     }
     setSaving(false);
-    toast.success('บันทึกพาร์ทแล้ว');
+    toast.success(tr("บันทึกพาร์ทแล้ว"));
     setPartModal(null);
     await reload();
     if (!m.id) setPartId(res.data.id);
   };
   const delPart = async (p) => {
     const w = partWriteOf(p?.line_name);
-    if (!w.ok) return toast.info(writeBlockText(w, { what: 'พาร์ทของไลน์นี้' }));
+    if (!w.ok) return toast.info(writeBlockText(w, { what: tr("พาร์ทของไลน์นี้") }));
     if (!await askConfirm(`${tr("ลบพาร์ท")} ${p.part_no} ${tr("พร้อมเอกสาร/แบบ/tooling ของพาร์ทนี้ทั้งหมด")}?`)) return;
-    if (!checkWriteRows(await supabase.from('npi_parts').delete().eq('id', p.id).select('id'), 'ลบพาร์ท')) return;
-    toast.success('ลบแล้ว'); setPartId(''); reload();
+    if (!checkWriteRows(await supabase.from('npi_parts').delete().eq('id', p.id).select('id'), tr("ลบพาร์ท"))) return;
+    toast.success(tr("ลบแล้ว")); setPartId(''); reload();
   };
 
   const openPartIn = (pid, t = 'parts') => { setPartId(pid); setTab(t); };

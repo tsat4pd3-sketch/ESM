@@ -641,7 +641,7 @@ export default function Monitoring() {
   const onEditCell = useCallback(async ({ partId, rowKey, periodKey, value }) => {
     /* 🔐 ด่านซ้ำตอนเขียนจริง — `editable` ที่ส่งให้ตารางเป็นแค่การซ่อนช่อง */
     if (!canEditPerm) return;
-    if (!boardWrite.ok) { toast.info(writeBlockText(boardWrite, { what: 'บอร์ดของไลน์นี้' })); return; }
+    if (!boardWrite.ok) { toast.info(writeBlockText(boardWrite, { what: tr("บอร์ดของไลน์นี้") })); return; }
     const def = rowDefs(board).find(r => r.key === rowKey);
     const isText = def?.kind === 'date';
     const isRackOrder = board?.kind === 'rack' && rowKey === 'order';
@@ -651,7 +651,7 @@ export default function Monitoring() {
     if (raw === '') {
       const r = await supabaseDR.from('monitor_cells').delete()
         .eq('board_part_id', partId).eq('row_key', rowKey).eq('period_key', periodKey).select('id');
-      if (!checkWrite(r, 'ล้างค่าในช่อง')) return;
+      if (!checkWrite(r, tr("ล้างค่าในช่อง"))) return;
       setCells(cs => cs.filter(c => !(c.board_part_id === partId && c.row_key === rowKey
         && String(c.period_key).slice(0, 10) === periodKey)));
       if (isRackOrder) await syncRackOrder(partId, periodKey, null);
@@ -669,9 +669,9 @@ export default function Monitoring() {
     };
     const r = await supabaseDR.from('monitor_cells')
       .upsert(row, { onConflict: 'board_part_id,row_key,period_key' }).select('id');
-    if (!checkWrite(r, 'บันทึกช่อง')) return;
+    if (!checkWrite(r, tr("บันทึกช่อง"))) return;
     /* 🔴 RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" ⇒ ต้องนับแถวที่เขียนได้จริง (กฎข้อ 2) */
-    if (!r.data || r.data.length === 0) { toast.error('บันทึกไม่ได้ — ไม่มีสิทธิ์เขียนบอร์ดนี้'); return; }
+    if (!r.data || r.data.length === 0) { toast.error(tr("บันทึกไม่ได้ — ไม่มีสิทธิ์เขียนบอร์ดนี้")); return; }
     setCells(cs => {
       const k = (c) => `${c.board_part_id}|${c.row_key}|${String(c.period_key).slice(0, 10)}`;
       const nk = `${partId}|${rowKey}|${periodKey}`;

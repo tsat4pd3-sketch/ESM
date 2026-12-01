@@ -64,7 +64,7 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
 
   const confirm = async () => {
     const rows = toRoutingRows(matNo, steps);
-    if (!rows.length) { toast.error('ยังไม่ได้ติ๊กขั้นไหนเลย'); return; }
+    if (!rows.length) { toast.error(tr("ยังไม่ได้ติ๊กขั้นไหนเลย")); return; }
     if (existing.length && !await askConfirm(
       `${tr("พาร์ท")} ${matNo} ${tr("มี routing เดิมอยู่")} ${existing.length} ${tr("ขั้น — แทนที่ทั้งชุด?\\n(ชุดเดิมถูกปิดใช้งานเก็บเป็นประวัติ ไม่ลบทิ้ง")})`)) return;
     setSaving(true);

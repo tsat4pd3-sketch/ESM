@@ -366,11 +366,11 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
         const row = { title: f.title || `Drawing ${i + 1}`, sort: i, drawing_url: url };
         let id = f.id;
         if (id) {
-          if (!checkWriteRows(await supabase.from('qa_part_drawings').update(row).eq('id', id).select('id'), 'บันทึกแผ่นรูป')) throw new Error('บันทึกแผ่นรูปไม่สำเร็จ');
+          if (!checkWriteRows(await supabase.from('qa_part_drawings').update(row).eq('id', id).select('id'), tr("บันทึกแผ่นรูป"))) throw new Error('บันทึกแผ่นรูปไม่สำเร็จ');
           if (f._file && initial.frameUrls[id] && initial.frameUrls[id] !== url) stale.push(pathOfUrl(initial.frameUrls[id]));
         } else {
           const res = await supabase.from('qa_part_drawings').insert({ part_id: part.id, ...row }).select('id').single();
-          if (!checkWrite(res, 'เพิ่มแผ่นรูป')) throw new Error('เพิ่มแผ่นรูปไม่สำเร็จ');
+          if (!checkWrite(res, tr("เพิ่มแผ่นรูป"))) throw new Error('เพิ่มแผ่นรูปไม่สำเร็จ');
           id = res.data.id;
           sheetsChanged = true;
         }
@@ -428,19 +428,19 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
       const keepItems = new Set(pts.map(p => p.id));
       const delItems = initial.itemIds.filter(id => !keepItems.has(id));
       if (delItems.length) {
-        if (!checkWriteRows(await supabase.from('qa_inspection_items').delete().in('id', delItems).select('id'), 'ลบจุดตรวจ', { min: delItems.length })) throw new Error('ลบจุดตรวจไม่ครบ');
+        if (!checkWriteRows(await supabase.from('qa_inspection_items').delete().in('id', delItems).select('id'), tr("ลบจุดตรวจ"), { min: delItems.length })) throw new Error('ลบจุดตรวจไม่ครบ');
         delItems.forEach(id => { if (initial.itemImgs[id]) stale.push(initial.itemImgs[id]); });
       }
       // 4) ลบแผ่นที่เอาออก — หลังจุดตรวจถูกถอดหมุดออกจากแผ่นนั้นแล้ว (ข้อ 2)
       const keepFrames = new Set(fr.map(f => f.id));
       const delFrames = initial.frameIds.filter(id => !keepFrames.has(id));
       if (delFrames.length) {
-        if (!checkWriteRows(await supabase.from('qa_part_drawings').delete().in('id', delFrames).select('id'), 'ลบแผ่นรูป', { min: delFrames.length })) throw new Error('ลบแผ่นรูปไม่ครบ');
+        if (!checkWriteRows(await supabase.from('qa_part_drawings').delete().in('id', delFrames).select('id'), tr("ลบแผ่นรูป"), { min: delFrames.length })) throw new Error('ลบแผ่นรูปไม่ครบ');
         delFrames.forEach(id => stale.push(pathOfUrl(initial.frameUrls[id])));
         sheetsChanged = true;
       }
       if (sheetsChanged) {
-        checkWrite(await supabase.from('qa_parts').update({ drawing_updated_at: new Date().toISOString() }).eq('id', part.id), 'ประทับเวลาแก้ drawing ');
+        checkWrite(await supabase.from('qa_parts').update({ drawing_updated_at: new Date().toISOString() }).eq('id', part.id), tr("ประทับเวลาแก้ drawing "));
       }
       // 5) เก็บกวาดไฟล์เก่า — แถวในฐานเลิกอ้างแล้วจริง (นับแถวผ่านด้านบน) · best-effort
       const paths = stale.filter(Boolean);

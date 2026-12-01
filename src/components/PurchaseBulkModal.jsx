@@ -133,7 +133,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
       }
 
       if (!done.length) {
-        toast.error('ไม่มีใบไหนถูกเลื่อน — อาจถูกคนอื่นเลื่อน/ยกเลิกไปแล้ว');
+        toast.error(tr("ไม่มีใบไหนถูกเลื่อน — อาจถูกคนอื่นเลื่อน/ยกเลิกไปแล้ว"));
         await onDone?.(); onClose?.(); return;
       }
 

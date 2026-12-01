@@ -17,6 +17,7 @@ import { docFormSync, withDocFoot, sigAt, fullCode } from '../utils/docForms';
 import { checkWriteRows } from '../utils/dbWrite';
 import { fmtDateFull, todayLocal } from '../utils/dateFormat';
 import { nextProductionOrderNo, buildProductionOrderSnapshot, PROCESS_TYPES } from '../utils/mktRfq';
+import { tr } from '../utils/i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n0 = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('th-TH'));
@@ -116,7 +117,7 @@ export async function issueProductionOrder({ rfq, parts, award, actorName }) {
     production_order_issued_at: issuedAt, production_order_issued_by: actorName || null,
   }).eq('id', award.id).is('production_order_no', null).select('*');
   // RLS ปฏิเสธ UPDATE = 0 แถวไม่มี error ⇒ นับแถวก่อนพิมพ์ (กฎเขียน DB ข้อ 2) · 0 แถวเพราะคนอื่นออกไปก่อน = ไม่พิมพ์ซ้ำซ้อน
-  if (!checkWriteRows(res, 'ออกใบแจ้งจัดทำ', { zeroMsg: 'ไม่ได้ออกใบ — ไม่มีสิทธิ์ หรือมีคนออกใบนี้ไปแล้ว (โหลดหน้าใหม่)' })) return { ok: false, reason: 'เขียนทะเบียนไม่สำเร็จ' };
+  if (!checkWriteRows(res, tr("ออกใบแจ้งจัดทำ"), { zeroMsg: tr("ไม่ได้ออกใบ — ไม่มีสิทธิ์ หรือมีคนออกใบนี้ไปแล้ว (โหลดหน้าใหม่)") })) return { ok: false, reason: 'เขียนทะเบียนไม่สำเร็จ' };
   const printed = printHtml(buildProductionOrderHtml({ snapshot, docNo, issued: { by: actorName, at: issuedAt } }));
   return { ok: true, award: res.data[0], printed };
 }

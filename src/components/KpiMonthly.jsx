@@ -524,7 +524,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       .select('id, kpi_id, month, value').in('kpi_id', c));
     if (!alive()) return;
     if (entRes.error) { toast.error((tr('โหลดค่า KPI กรอกมือไม่สำเร็จ') + ': ') + entRes.error); return; }
-    if (entRes.truncated) toast.error('ค่า KPI กรอกมือโหลดได้ไม่ครบ — ตัวเลขบางเดือนอาจหาย');
+    if (entRes.truncated) toast.error(tr("ค่า KPI กรอกมือโหลดได้ไม่ครบ — ตัวเลขบางเดือนอาจหาย"));
     entRes.rows.forEach(e => { (map[e.kpi_id] = map[e.kpi_id] || {})[e.month] = e.value != null ? Number(e.value) : null; });
     setEntries(map);
 
@@ -533,7 +533,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       .select('id, kpi_id, month, plan_value').in('kpi_id', c));
     if (!alive()) return;
     if (planRes.error) { setPlans({}); return; }
-    if (planRes.truncated) toast.error('แผนรายเดือนโหลดได้ไม่ครบ — บางเดือนอาจไม่ขึ้น');
+    if (planRes.truncated) toast.error(tr("แผนรายเดือนโหลดได้ไม่ครบ — บางเดือนอาจไม่ขึ้น"));
     const pmap = {};
     planRes.rows.forEach(e => { (pmap[e.kpi_id] = pmap[e.kpi_id] || {})[e.month] = e.plan_value != null ? Number(e.plan_value) : null; });
     setPlans(pmap);
@@ -542,16 +542,16 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
 
   const saveCell = async (kpiId, month, raw) => {
     /* 🔐 ด่านชั้นที่ 3 ซ้ำตอนกดจริง — ซ่อนปุ่มอย่างเดียวไม่พอ (deep-link `?scope=` เปิดตรงได้) */
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     const value = raw === '' ? null : Number(raw);
-    if (raw !== '' && !Number.isFinite(value)) { toast.error('กรอกเป็นตัวเลขเท่านั้น'); return; }
+    if (raw !== '' && !Number.isFinite(value)) { toast.error(tr("กรอกเป็นตัวเลขเท่านั้น")); return; }
     const prev = entries[kpiId]?.[month] ?? null;
     if (prev === value) return;
     const { data: up, error } = await supabase.from('kpi_manual_entries')
       .upsert({ kpi_id: kpiId, month, value }, { onConflict: 'kpi_id,month' }).select('kpi_id');
-    if (!error && !up?.length) { toast.error('บันทึกไม่ได้ (ไม่มีสิทธิ์แก้แถวนี้ — RLS ปฏิเสธเงียบ)'); setEntries(p => ({ ...p })); return; }   // กฎ DB ข้อ 2
+    if (!error && !up?.length) { toast.error(tr("บันทึกไม่ได้ (ไม่มีสิทธิ์แก้แถวนี้ — RLS ปฏิเสธเงียบ)")); setEntries(p => ({ ...p })); return; }   // กฎ DB ข้อ 2
     if (error) {
-      toast.error((error.code === '42501' ? 'ไม่มีสิทธิ์กรอก KPI (ต้องมี kpi:manage) — ' : 'บันทึกไม่สำเร็จ: ') + error.message);
+      toast.error((error.code === '42501' ? tr("ไม่มีสิทธิ์กรอก KPI (ต้องมี kpi:manage) — ") : tr("บันทึกไม่สำเร็จ: ")) + error.message);
       setEntries(p => ({ ...p })); // trigger sync กลับค่าเดิม
       return;
     }
@@ -561,17 +561,17 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
   /* บันทึกแผนรายเดือน — คนละตารางกับค่าจริง แต่กติกาเดียวกัน (อ่าน error เสมอ · ว่าง = ลบค่า) */
   const savePlanCell = async (kpiId, month, raw) => {
     /* 🔐 ด่านชั้นที่ 3 ซ้ำตอนกดจริง — ซ่อนปุ่มอย่างเดียวไม่พอ (deep-link `?scope=` เปิดตรงได้) */
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     const value = raw === '' ? null : Number(raw);
-    if (raw !== '' && !Number.isFinite(value)) { toast.error('กรอกเป็นตัวเลขเท่านั้น'); return; }
+    if (raw !== '' && !Number.isFinite(value)) { toast.error(tr("กรอกเป็นตัวเลขเท่านั้น")); return; }
     const prev = plans[kpiId]?.[month] ?? null;
     if (prev === value) return;
     const { data: up, error } = await supabase.from('kpi_month_plans')
       .upsert({ kpi_id: kpiId, month, plan_value: value }, { onConflict: 'kpi_id,month' }).select('kpi_id');
-    if (!error && !up?.length) { toast.error('บันทึกแผนไม่ได้ (ไม่มีสิทธิ์แก้แถวนี้ — RLS ปฏิเสธเงียบ)'); setPlans(p => ({ ...p })); return; }   // กฎ DB ข้อ 2
+    if (!error && !up?.length) { toast.error(tr("บันทึกแผนไม่ได้ (ไม่มีสิทธิ์แก้แถวนี้ — RLS ปฏิเสธเงียบ)")); setPlans(p => ({ ...p })); return; }   // กฎ DB ข้อ 2
     if (error) {
-      toast.error((error.code === '42501' ? 'ไม่มีสิทธิ์ตั้งแผน KPI (ต้องมี kpi:manage) — '
-        : error.code === '42P01' ? 'ยังไม่มีตารางแผนรายเดือนในฐาน (migration 20260916) — ' : 'บันทึกไม่สำเร็จ: ') + error.message);
+      toast.error((error.code === '42501' ? tr("ไม่มีสิทธิ์ตั้งแผน KPI (ต้องมี kpi:manage) — ")
+        : error.code === '42P01' ? tr("ยังไม่มีตารางแผนรายเดือนในฐาน (migration 20260916) — ") : tr("บันทึกไม่สำเร็จ: ")) + error.message);
       setPlans(p => ({ ...p }));
       return;
     }
@@ -711,7 +711,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     if (!src) return false;
     const payload = plantDefPayloadFrom(src, { year, note: `${tr("ค่าโรงงาน — สร้างจากนิยามของ")} ${src.scope_value || src.section || tr('หน่วยงาน')} (${tr("ทะเบียนตั้งเป็นค่าโรงงาน) · กรอกค่าที่แถวนี้")}` });
     const { data, error } = await supabase.from('kpi_definitions').insert(payload).select('id');
-    if (error || !data?.length) { toast.error(`${tr("สร้างนิยามโรงงาน")} "${m.name}" ${tr("ไม่สำเร็จ")}` + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์)')); return false; }
+    if (error || !data?.length) { toast.error(`${tr("สร้างนิยามโรงงาน")} "${m.name}" ${tr("ไม่สำเร็จ")}` + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์)"))); return false; }
     toast.success(`${tr("สร้างนิยามโรงงาน")} "${m.name}" ${tr("แล้ว — กรอกค่าที่ขอบเขต ทั้งโรงงาน")}${m.hiddenEntries ? ` · ${tr("ค่าที่หน่วยเคยกรอกไว้")} ${m.hiddenEntries} ${tr("ช่องยังอยู่ที่แถวของหน่วย (ย้ายให้ไม่ได้เอง — บอกแอดมิน")})` : ''}`);
     await loadDefs();
     return true;
@@ -890,7 +890,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       ${months.tot.costMissQty > 0 ? `<div style="font-size:11px;color:#b45309;margin-top:6px">⚠ ของเสีย ${months.tot.costMissQty.toLocaleString()} ชิ้นยังตีมูลค่าไม่ได้ (พาร์ทไม่มีต้นทุน/ชิ้นใน Material Master) — Cost of defect จึงต่ำกว่าจริง</div>` : ''}
       <table style="margin-top:26px;width:60%"><tr>${(Array.isArray(df?.sig_blocks) && df.sig_blocks.length ? df.sig_blocks : ['Issued', 'Checked', 'Approved']).map(s2 => `<td style="text-align:center;font-size:11px;padding-top:30px;border-top:1px solid #999">${typeof s2 === 'string' ? s2 : s2?.label || ''}</td>`).join('')}</tr></table>`;
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ก่อนพิมพ์'); return; }
+    if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup ก่อนพิมพ์")); return; }
     w.document.write(withDocFoot(html, 'kpi_monthly'));
     w.document.close(); w.focus();
     setTimeout(() => w.print(), 350);
@@ -947,7 +947,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
   /* บันทึกนิยาม KPI (insert/update — update ต้องนับแถว กฎ RLS-เงียบ) */
   const saveDef = async form => {
     /* 🔐 ด่านชั้นที่ 3 ซ้ำตอนกดจริง — ซ่อนปุ่มอย่างเดียวไม่พอ (deep-link `?scope=` เปิดตรงได้) */
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     /* ชื่อ KPI มาจากทะเบียน — เลือกตัวเดิม หรือ "ตั้งชื่อใหม่เข้าทะเบียน" (ตั้งใจเท่านั้น)
        เก็บ `name` เป็น snapshot ด้วย เพื่อให้แถวยังอ่านออกถ้าทะเบียนถูกลบ (FK = set null) */
     let catalogId = form.catalog_id || null;
@@ -962,8 +962,8 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           direction: form.direction || null,
         }).select('id').single();
         if (ce) {
-          toast.error(ce.code === '23505' ? 'ชื่อนี้มีในทะเบียนแล้ว — เลือกจากลิสต์แทน'
-            : ce.code === '42P01' ? 'ยังไม่ได้ apply migration kpi_catalog — แจ้ง admin'
+          toast.error(ce.code === '23505' ? tr("ชื่อนี้มีในทะเบียนแล้ว — เลือกจากลิสต์แทน")
+            : ce.code === '42P01' ? tr("ยังไม่ได้ apply migration kpi_catalog — แจ้ง admin")
               : (tr('เพิ่มชื่อเข้าทะเบียนไม่สำเร็จ') + ': ') + ce.message);
           return false;
         }
@@ -1004,9 +1004,9 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       provider: form.provider === 'formula' ? 'formula' : 'manual',
       provider_config: form.provider === 'formula' ? { formula: form.formula } : null,
     };
-    if (!payload.name) { toast.error('กรอกชื่อ KPI ก่อน'); return false; }
-    if (form.provider === 'formula' && !formulaOf(form.formula)) { toast.error('เลือกสูตรที่จะใช้คำนวณก่อน'); return false; }
-    if (payload.target_value != null && !payload.direction) { toast.error('ตั้งค่าเป้าตัวเลขแล้วต้องเลือกทิศทาง (≥/≤) ด้วย ไม่งั้นตัดสิน ○△✗ ไม่ได้'); return false; }
+    if (!payload.name) { toast.error(tr("กรอกชื่อ KPI ก่อน")); return false; }
+    if (form.provider === 'formula' && !formulaOf(form.formula)) { toast.error(tr("เลือกสูตรที่จะใช้คำนวณก่อน")); return false; }
+    if (payload.target_value != null && !payload.direction) { toast.error(tr("ตั้งค่าเป้าตัวเลขแล้วต้องเลือกทิศทาง (≥/≤) ด้วย ไม่งั้นตัดสิน ○△✗ ไม่ได้")); return false; }
     /* 🔴 ขอบเขตของแถวมาจากช่อง "ขอบเขต" ในโมดัล (default = ขอบเขตที่กำลังดู) — เขียน scope_kind/scope_value ตรง
        บทเรียน 23/09 (ก่อนมี picker): เพิ่มแถวโดยไม่ผูกขอบเขตที่กำลังดู ⇒ แถวใหม่ตกตัวกรองของตารางทันที
        แล้วกดซ้ำเจอ 23505 "ตั้งไว้แล้ว" ทั้งที่ไม่เคยเห็น — ตอนนี้ตารางเห็น "ขอบเขตที่เลือก + บรรพบุรุษ"
@@ -1022,7 +1022,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
         if (!w.ok) { toast.info(writeBlockText(w, { what: `KPI "${payload.name}"`, unit: owner })); return false; }
       }
       const { data: d, error } = await supabase.from('kpi_definitions').update(payload).eq('id', form.id).select('id');
-      if (error || !d?.length) { toast.error(tr('บันทึกไม่สำเร็จ') + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์ kpi:manage)')); return false; }
+      if (error || !d?.length) { toast.error(tr('บันทึกไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์ kpi:manage)"))); return false; }
     } else {
       const { error } = await supabase.from('kpi_definitions').insert(payload);
       if (error) {
@@ -1035,7 +1035,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
         return false;
       }
     }
-    toast.success(scopeCovers(org, form.scope || PLANT, scope) ? 'บันทึก KPI แล้ว'
+    toast.success(scopeCovers(org, form.scope || PLANT, scope) ? tr("บันทึก KPI แล้ว")
       : `${tr("บันทึกแล้ว — แถวนี้อยู่ที่ขอบเขต")} ${org.labelOf(form.scope?.kind, form.scope?.value)} ${tr("เลือกขอบเขตนั้นที่หัวเพจถึงจะเห็น")}`);
     loadDefs();
     return true;
@@ -1045,13 +1045,13 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
   const copyFromYear = async () => {
     /* 🔐 ด่านชั้นที่ 3 ซ้ำตอนกดจริง — สร้างนิยามใหม่ "ในขอบเขตที่เปิดอยู่" (deep-link `?scope=` เปิดตรงได้)
        เดิมมีแต่ removeDef ที่เช็ค ⇒ คัดลอกชุดปีก่อนเข้าไปในขอบเขตของหน่วยอื่นได้ทั้งชุด */
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     const raw = window.prompt(`${tr("คัดลอกชุด KPI จากปีไหนมาปี")} ${year + 543}?\n(${tr("ใส่ปี พ.ศ. เช่น")} ${year + 542})`, String(year + 542));
     if (raw == null) return;
     const be = Number(String(raw).trim());
-    if (!Number.isFinite(be) || be < 2500 || be > 2700) { toast.error('ใส่ปี พ.ศ. 4 หลัก'); return; }
+    if (!Number.isFinite(be) || be < 2500 || be > 2700) { toast.error(tr("ใส่ปี พ.ศ. 4 หลัก")); return; }
     const src = be - 543;
-    if (src === year) { toast.error('เป็นปีเดียวกับที่เปิดอยู่'); return; }
+    if (src === year) { toast.error(tr("เป็นปีเดียวกับที่เปิดอยู่")); return; }
     setCopying(true);
     try {
       const { data: srcAll, error } = await supabase.from('kpi_definitions').select('*').eq('year', src).eq('is_active', true);
@@ -1068,7 +1068,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       if (!await askConfirm(
         `${tr("คัดลอก")} ${todo.length} ${tr("รายการจากปี")} ${be} ${tr("มาปี")} ${year + 543}` +
         (skipped ? `\n(${tr("ข้าม")} ${skipped} ${tr("รายการที่ปีนี้มีอยู่แล้ว")})` : '') +
-        '\n\nคัดลอกเฉพาะ "นิยาม" (ชื่อ/เป้า/สูตร/น้ำหนัก) — ค่ารายเดือนไม่ถูกคัดลอก')) return;
+        tr("\n\nคัดลอกเฉพาะ \"นิยาม\" (ชื่อ/เป้า/สูตร/น้ำหนัก) — ค่ารายเดือนไม่ถูกคัดลอก"))) return;
       const payload = todo.map(r => ({
         year, ...defScopeColumns(org, scope), category: r.category, catalog_id: r.catalog_id || null,
         std_item_id: r.std_item_id || null, std_unit: r.std_unit || null,
@@ -1080,7 +1080,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
         direction: r.direction, weight: r.weight, action_plan: r.action_plan, action_owner: r.action_owner,
       }));
       const { data: ins, error: ie } = await supabase.from('kpi_definitions').insert(payload).select('id');
-      if (ie || !ins?.length) { toast.error(tr('คัดลอกไม่สำเร็จ') + (ie ? ': ' + ie.message : ' (ไม่มีสิทธิ์ kpi:manage)')); return; }
+      if (ie || !ins?.length) { toast.error(tr('คัดลอกไม่สำเร็จ') + (ie ? ': ' + ie.message : tr(" (ไม่มีสิทธิ์ kpi:manage)"))); return; }
       toast.success(`${tr("คัดลอก")} ${ins.length} ${tr("รายการมาปี")} ${year + 543} ${tr("แล้ว — กรอกค่ารายเดือนต่อได้เลย")}`);
       loadDefs();
     } finally { setCopying(false); }
@@ -1090,10 +1090,10 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
      ⚠️ upsert ด้วย source ไม่ใช่ catalog_id (แถวอัตโนมัติไม่จำเป็นต้องผูกทะเบียนชื่อ) */
   const saveAutoTarget = async f => {
     /* 🔐 ด่านชั้นที่ 3 ซ้ำตอนกดจริง — ซ่อนปุ่มอย่างเดียวไม่พอ (deep-link `?scope=` เปิดตรงได้) */
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     const src = `auto:${f.src}`;
     const tv = f.target_value === '' || f.target_value == null ? null : Number(f.target_value);
-    if (tv != null && !f.direction) { toast.error('ตั้งเป้าตัวเลขแล้วต้องเลือกทิศทาง (มากกว่าดี/น้อยกว่าดี) ไม่งั้นตัดสิน ○△✗ ไม่ได้'); return false; }
+    if (tv != null && !f.direction) { toast.error(tr("ตั้งเป้าตัวเลขแล้วต้องเลือกทิศทาง (มากกว่าดี/น้อยกว่าดี) ไม่งั้นตัดสิน ○△✗ ไม่ได้")); return false; }
     const dirCmp = f.direction === 'up' ? '>=' : f.direction === 'down' ? '<=' : null;
     const cv = f.commit_value === '' || f.commit_value == null ? null : Number(f.commit_value);
     const payload = {
@@ -1109,19 +1109,19 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     const cur = autoDefBy[f.src];
     if (cur) {
       const { data: d, error } = await supabase.from('kpi_definitions').update(payload).eq('id', cur.id).select('id');
-      if (error || !d?.length) { toast.error(tr('บันทึกไม่สำเร็จ') + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์ kpi:manage)')); return false; }
+      if (error || !d?.length) { toast.error(tr('บันทึกไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์ kpi:manage)"))); return false; }
     } else {
       const { error } = await supabase.from('kpi_definitions').insert(payload);
       if (error) {
         const twin = error.code === '23505' ? findClosedTwin(closedDefs, payload) : null;   // 🗄️ เป้าแถว auto ที่เคยปิดไว้ → เปิดคืน
         if (twin) return await askConfirm(restoreQuestion(twin, year + 543)) ? restoreDef(twin, { silentConfirm: true }) : false;
         toast.error(error.code === '42703'
-          ? 'ยังไม่ได้ apply migration 20260901_kpi_auto_target.sql (Main) — แจ้ง admin'
+          ? tr("ยังไม่ได้ apply migration 20260901_kpi_auto_target.sql (Main) — แจ้ง admin")
           : (tr('บันทึกไม่สำเร็จ') + ': ') + error.message);
         return false;
       }
     }
-    toast.success('บันทึกเป้าแล้ว');
+    toast.success(tr("บันทึกเป้าแล้ว"));
     loadDefs();
     return true;
   };
@@ -1139,7 +1139,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     if (!rowWrite.ok) { toast.info(writeBlockText(rowWrite, { what: `KPI "${defName(d2)}"`, unit: rowOwner })); return false; }
     if (!silentConfirm && !await askConfirm(`${tr("เปิดคืน")} KPI "${defName(d2)}"?\n${tr("ค่ารายเดือน/แผน/หมายเหตุที่เคยกรอกไว้จะกลับมาด้วย")}`)) return false;
     const ok = checkWriteRows(await supabase.from('kpi_definitions').update({ is_active: true }).eq('id', d2.id).select('id'),
-      `${tr("เปิดคืน")} KPI "${defName(d2)}"`, { zeroMsg: 'ไม่มีสิทธิ์ kpi:manage หรือแถวถูกลบไปแล้ว' });
+      `${tr("เปิดคืน")} KPI "${defName(d2)}"`, { zeroMsg: tr("ไม่มีสิทธิ์ kpi:manage หรือแถวถูกลบไปแล้ว") });
     if (!ok) return false;
     toast.success(`${tr("เปิดคืน")} "${defName(d2)}" ${tr("แล้ว")}`);
     loadDefs();
@@ -1147,7 +1147,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
   };
   const removeDef = async d2 => {
     /* 🔐 ด่านชั้นที่ 3 ซ้ำตอนกดจริง — ซ่อนปุ่มอย่างเดียวไม่พอ (deep-link `?scope=` เปิดตรงได้) */
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     /* 🔴 15/10: แถวที่ตกทอดมาจากขอบเขตอื่น (โรงงาน/แม่) ห้ามปิดจากที่นี่ — เหตุจริง 14–15/10: นิยามระดับโรงงานของ %RM /
        Customer Satisfaction / DL+OH (ที่เก็บ "ค่าโรงงาน" ให้ทุกหน่วย) ถูกกด 🗑 จากหน้า PD ⇒ ค่าหายทุกหน่วยพร้อมกัน */
     if (isInherited(d2)) { toast.error(`"${defName(d2)}" ${tr("ตกทอดมาจาก")} ${defScopeTag(d2)} — ${tr("ปิดใช้งานได้ที่ขอบเขตนั้นเท่านั้น (ถ้าไม่อยากให้โชว์ที่นี่ ให้ตั้งแถวของระดับนี้เอง")})`); return; }
@@ -1155,7 +1155,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       ? '\n\n⚠️ KPI นี้เป็น "ค่าโรงงาน" — ทุกหน่วยที่ถือ KPI นี้จะไม่มีตัวเลขโชว์ทันทีที่ปิด' : '';
     if (!await askConfirm(`${tr("ปิดใช้งาน")} KPI "${defName(d2)}"?\n${tr("ค่าที่กรอกไว้ยังอยู่ (soft delete) — เปิดคืนได้ที่แผง \"🗄️ ปิดใช้งานอยู่\" ใต้แถบปุ่มของตารางนี้")}${sharedWarn}`)) return;
     const { data: r, error } = await supabase.from('kpi_definitions').update({ is_active: false }).eq('id', d2.id).select('id');
-    if (error || !r?.length) { toast.error(tr('ปิดใช้งานไม่สำเร็จ') + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์)')); return; }
+    if (error || !r?.length) { toast.error(tr('ปิดใช้งานไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์)"))); return; }
     loadDefs();
   };
 
@@ -1167,7 +1167,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     const ids = defsForStd.map(d2 => d2.id);
     if (!ids.length) { toast.info(tr('ใบนี้ยังไม่มีแถว KPI — เปิด KPI Standard แล้วหยิบข้อแรกก่อน หน่วยงานจะถูกจำพร้อมแถวนั้น')); setStdPick(unit); setShowStd(true); return false; }
     const ok = checkWriteRows(await supabase.from('kpi_definitions').update({ std_unit: unit || null }).in('id', ids).select('id'),
-      tr('ผูกหน่วยงานมาตรฐาน'), { zeroMsg: 'ไม่มีสิทธิ์ kpi:manage' });
+      tr('ผูกหน่วยงานมาตรฐาน'), { zeroMsg: tr("ไม่มีสิทธิ์ kpi:manage") });
     if (!ok) return false;
     toast.success(unit ? `${tr('ผูกใบนี้กับ')} ${stdUnitLabel(unit)} ${tr('แล้ว')} (${ids.length} ${tr('แถว')})` : tr('ยกเลิกการผูกหน่วยงานมาตรฐานแล้ว'));
     loadDefs();
@@ -1176,13 +1176,13 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
   /* ⚖️ น้ำหนักกรอกตรงที่ตาราง (25/11 · user: "กรอบบนคือต้องไปตั้งตรงไหน") — เดิมซ่อนอยู่ในโมดัล ✏️ ช่องสุดท้าย
      🔴 ระบบใส่น้ำหนักแทนไม่ได้ (เอกสารกลุ่มให้หน่วยงานถ่วงเอง) · แถวที่ตกทอดจากแม่แก้ที่ขอบเขตนั้น */
   const saveWeight = async (d2, raw) => {
-    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: 'KPI ของขอบเขตนี้', unit: scopeOwner })); return; }
+    if (!scopeWrite.ok) { toast.info(writeBlockText(scopeWrite, { what: tr("KPI ของขอบเขตนี้"), unit: scopeOwner })); return; }
     if (isInherited(d2)) { toast.info(`"${defName(d2)}" ${tr("ตกทอดมาจาก")} ${defScopeTag(d2)} — ${tr('ตั้งน้ำหนักที่ขอบเขตนั้น')}`); return; }
     const w = raw === '' ? null : Number(raw);
     if (raw !== '' && (!Number.isFinite(w) || w < 0)) { toast.error(tr('น้ำหนักต้องเป็นตัวเลข ≥ 0')); return; }
     if ((d2.weight ?? null) === w) return;
     const ok = checkWriteRows(await supabase.from('kpi_definitions').update({ weight: w }).eq('id', d2.id).select('id'),
-      `${tr('น้ำหนัก')} "${defName(d2)}"`, { zeroMsg: 'ไม่มีสิทธิ์ kpi:manage' });
+      `${tr('น้ำหนัก')} "${defName(d2)}"`, { zeroMsg: tr("ไม่มีสิทธิ์ kpi:manage") });
     if (ok) loadDefs();
   };
   const curWeight = useMemo(() => (wAudit || []).find(u => sameScope({ kind: u.kind, value: u.value }, kpiScope)) || null, [wAudit, kpiScope]);
@@ -1968,7 +1968,7 @@ function AutoTargetModal({ row, def, year, scopeText, deep, onClose, onSave }) {
   const set = (k, v) => { setDirty(true); setF(p => ({ ...p, [k]: v })); };
   /* ⚠️ ฟอร์มห้ามปิดจากการคลิกนอกกรอบ (UI-CONVENTIONS §5) — กรอกไปแล้วหายทั้งใบ */
   const close = async () => {
-    if (dirty && !await askConfirm('ยังไม่ได้บันทึก — ปิดแล้วค่าที่กรอกจะหาย ปิดเลยไหม?')) return;
+    if (dirty && !await askConfirm(tr("ยังไม่ได้บันทึก — ปิดแล้วค่าที่กรอกจะหาย ปิดเลยไหม?"))) return;
     onClose();
   };
   const inp = { width: '100%', padding: '6px 8px', fontSize: 13, borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' };
@@ -2032,11 +2032,11 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
     try {
       const { data, error } = await supabase.from('kpi_catalog').update({ name }).eq('id', r.id).select('id');
       if (error || !data?.length) {
-        toast.error(error?.code === '23505' ? 'ชื่อนี้มีอยู่แล้วในทะเบียน'
-          : tr('เปลี่ยนชื่อไม่สำเร็จ') + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์ kpi:manage)'));
+        toast.error(error?.code === '23505' ? tr("ชื่อนี้มีอยู่แล้วในทะเบียน")
+          : tr('เปลี่ยนชื่อไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์ kpi:manage)")));
         return;
       }
-      toast.success('เปลี่ยนชื่อแล้ว — มีผลทุกปีที่ใช้ชื่อนี้');
+      toast.success(tr("เปลี่ยนชื่อแล้ว — มีผลทุกปีที่ใช้ชื่อนี้"));
       onChanged?.();
     } finally { setBusy(''); }
   };
@@ -2048,7 +2048,7 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
     try {
       const { data, error } = await supabase.from('kpi_catalog').update({ [col]: value }).eq('id', r.id).select('id');
       if (error || !data?.length) {
-        toast.error(`${tr("แก้")} "${label}" ${tr("ไม่สำเร็จ")}` + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์ kpi:manage)'));
+        toast.error(`${tr("แก้")} "${label}" ${tr("ไม่สำเร็จ")}` + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์ kpi:manage)")));
         return;
       }
       if (col === 'value_scope' && value === 'plant') await onPlantScope?.(r);   // สร้างนิยามโรงงานให้ทันที (ถ้ายังไม่มี)
@@ -2062,7 +2062,7 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
     setBusy(r.id);
     try {
       const { data, error } = await supabase.from('kpi_catalog').update({ is_active: !r.is_active }).eq('id', r.id).select('id');
-      if (error || !data?.length) { toast.error(tr('ทำไม่สำเร็จ') + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์)')); return; }
+      if (error || !data?.length) { toast.error(tr('ทำไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์)"))); return; }
       onChanged?.();
     } finally { setBusy(''); }
   };

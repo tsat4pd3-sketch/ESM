@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { Field, inp, ghost } from './NpiUi';
-import { GRID_COLORS, GRID_ROW_SOURCES, GRID_AUTOFILL, autofillOf, validateGrid, isItemGrid } from '../utils/checkGrid';
+import { GRID_COLORS, GRID_ROW_SOURCES, GRID_AUTOFILL, GRID_ITEM_AUTO, autofillOf, validateGrid, isItemGrid } from '../utils/checkGrid';
 import { loadPositions, positionOptions } from '../utils/positions';
 import { tr } from '../utils/i18n';
 
@@ -125,8 +125,23 @@ export default function WfGridFieldEditor({ value, onChange, readOnly, perms = [
                     const used = new Set(old.map(r => r.key));
                     let n = 1;
                     const next = () => { while (used.has(`r${n}`)) n += 1; used.add(`r${n}`); return `r${n}`; };
-                    setGroup(i, { rows: lines.map((t, j) => ({ key: old[j]?.key || next(), text: t })) });
+                    setGroup(i, { rows: lines.map((t, j) => ({ ...(old[j] || {}), key: old[j]?.key || next(), text: t })) });
                   }} /></Field>
+              {(gr.rows || []).length > 0 && (
+                <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ให้ระบบเติมให้ (เฉพาะวันที่ระบบมีบันทึก · ไม่มีบันทึก = เว้นว่างให้คนติ๊ก)')}</div>
+                  {(gr.rows || []).map((r, j) => (
+                    <div key={r.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 260px', gap: 8, alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j + 1}. {r.text}</span>
+                      <select value={r.auto || ''} disabled={readOnly} aria-label={tr('ตัวเติมอัตโนมัติ')} style={inp}
+                        onChange={e => setGroup(i, { rows: gr.rows.map((x, k) => (k === j ? { ...x, auto: e.target.value || undefined } : x)) })}>
+                        <option value="">{tr('— คนติ๊กเอง —')}</option>
+                        {GRID_ITEM_AUTO.map(a => <option key={a.key} value={a.key}>{tr(a.label)}</option>)}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
           {!readOnly && <button type="button" style={ghost} onClick={() => set({ groups: [...groups, { key: `g${groups.length + 1}`, title: '', tier: 1, positions: [], note: true, rows: [] }] })}>{tr('+ กลุ่ม')}</button>}

@@ -8,7 +8,7 @@
  */
 import { getDocForm, fullCode, withDocFoot } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
-import { cellGlyph, markOf, colorOf, isItemGrid, groupNoteKey } from '../utils/checkGrid';
+import { cellGlyph, markOf, colorOf, isItemGrid, groupNoteKey, itemAutoOf, itemRows } from '../utils/checkGrid';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import { dateLocale } from '../utils/i18n';
 
@@ -39,6 +39,7 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
 
   /* 📋 01/12 แถว = หัวข้อหน้าที่: หัวกลุ่ม → หัวข้อ → บันทึกการตรวจสอบ (ตามใบกระดาษ) */
   const itemMode = isItemGrid(cfg);
+  const itemAutoN = itemMode ? (cfg.groups || []).reduce((n, g) => n + (g.rows || []).filter(r => itemAutoOf(r.auto)).length, 0) : 0;
   const nCols = 3 + days + (cfg?.rowNote ? 1 : 0);
   const itemBody = itemMode ? (cfg.groups || []).map(g => {
     const head = `<tr><td colspan="${nCols}" class="gh">${esc(g.title)}</td></tr>`;
@@ -49,7 +50,7 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
         const col = c ? colorOf(markOf(cfg, c.mark)?.color).print : '#111';
         return `<td class="d" style="color:${col}">${esc(cellGlyph(cfg, c))}</td>`;
       }).join('');
-      return `<tr><td class="n">${i + 1}</td><td class="it" colspan="2">${esc(r.text)}</td>${tds}${cfg?.rowNote ? '<td class="rm"></td>' : ''}</tr>`;
+      return `<tr><td class="n">${i + 1}</td><td class="it" colspan="2">${esc(r.text)}${itemAutoOf(r.auto) ? ' ◆' : ''}</td>${tds}${cfg?.rowNote ? '<td class="rm"></td>' : ''}</tr>`;
     }).join('');
     const note = g.note ? `<tr><td colspan="3" class="it"><b>บันทึกการตรวจสอบ</b></td><td colspan="${nCols - 3}" class="nt">${esc(notes[groupNoteKey(g)] || '')}</td></tr>` : '';
     return head + rowsHtml + note;
@@ -104,6 +105,7 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
 </div>
 ${rows.length && signoff?.status !== 'approved' ? `<div class="warn">ใบนี้ยังเซ็นไม่ครบตามสายเซ็น (${esc(defName || '')}${signoff?.docNo ? ` · ${esc(signoff.docNo)}` : ' · ยังไม่เปิดรอบเซ็น'}) — ช่องที่ว่าง = ยังไม่มีผู้เซ็น</div>` : ''}
 ${!rows.length ? '<div class="warn">ยังอ่านสายเซ็นของใบนี้ไม่ได้ — ช่องเซ็นเว้นว่างไว้</div>' : ''}
+${itemMode && itemAutoN ? `<div class="warn">◆ = หัวข้อที่ระบบเติมให้จากบันทึกในระบบ (${itemAutoN} ข้อ จากทั้งหมด ${itemRows(cfg).length} ข้อ) — เติมเฉพาะวันที่มีบันทึก · ช่องว่าง = ระบบไม่พบบันทึก ไม่ได้แปลว่าไม่ได้ทำ</div>` : ''}
 ${autoItems.length ? `<div class="warn">◆ = ข้อที่ระบบเติมให้อัตโนมัติจาก<b>${esc(autoSourceLabel)}</b> (${autoItems.length} ข้อ จากทั้งหมด ${items.length} ข้อ) — ข้อที่เหลือมาจากการสังเกตของผู้ตรวจเท่านั้น ใบนี้จึงไม่ได้ยืนยันว่าตรวจครบทุกข้อทุกวัน</div>` : ''}
 </body></html>`;
   const w = window.open('', '_blank');

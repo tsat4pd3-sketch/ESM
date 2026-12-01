@@ -157,7 +157,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
     setPrinting(true);
     try {
       const ok = await printOrgChart({ ...opts, nodes });
-      if (!ok) toast.error('เปิดหน้าต่างพิมพ์ไม่ได้ — เบราว์เซอร์บล็อกป๊อปอัป ให้อนุญาตแล้วลองใหม่');
+      if (!ok) toast.error(tr("เปิดหน้าต่างพิมพ์ไม่ได้ — เบราว์เซอร์บล็อกป๊อปอัป ให้อนุญาตแล้วลองใหม่"));
     } catch (e) {
       toast.error(`${tr("ออกใบผังไม่สำเร็จ")}: ${e?.message || e}`);
     }

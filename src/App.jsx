@@ -111,6 +111,7 @@ const ProgramUpdate = lazy(() => import('./pages/ProgramUpdate'));
 import NotFound from './pages/NotFound';
 import Icon, { stripIcon } from './components/Icon';   // ✒️ emoji ในทะเบียนเมนู → ไอคอนเส้นที่จุดวาด (UI §6.36)
 import { ACTIVITIES } from './utils/activityPages';   // 🎯 หมวดกิจกรรม (25/11) — route 9 หน้า
+import { tr } from './utils/i18n';
 const HeijunkaKanban = lazy(() => import('./pages/HeijunkaKanban'));
 const ProductMaster  = lazy(() => import('./pages/ProductMaster'));
 const LineStock      = lazy(() => import('./pages/LineStock'));
@@ -800,7 +801,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             const res = await uploadMyAvatar(blob, userAvatarUrl);   // helper กลาง (ใช้ร่วมกับหน้า Home)
             if (!res.ok) { toast.error(res.message); return; }
             onAvatarSaved?.(res.url);
-            toast.success('เปลี่ยนรูปโปรไฟล์แล้ว');
+            toast.success(tr("เปลี่ยนรูปโปรไฟล์แล้ว"));
           }} />
       </Suspense>
     )}
@@ -1509,8 +1510,8 @@ export function NotificationBell({ userId, role }) {
     if (!userId) return undefined;
     return onPushResubscribeRequest(async (msg) => {
       const r = await handlePushResubscribe(userId, msg);
-      if (r === 'rebound') toast.info('ระบบต่ออายุการแจ้งเตือนเข้ามือถือให้แล้ว 📲');
-      else if (r === 'error') toast.error('ต่ออายุการแจ้งเตือนเข้ามือถือไม่สำเร็จ — เปิดกระดิ่งแล้วกด "เปิด" ใหม่');
+      if (r === 'rebound') toast.info(tr("ระบบต่ออายุการแจ้งเตือนเข้ามือถือให้แล้ว 📲"));
+      else if (r === 'error') toast.error(tr("ต่ออายุการแจ้งเตือนเข้ามือถือไม่สำเร็จ — เปิดกระดิ่งแล้วกด \"เปิด\" ใหม่"));
       refreshPush();
     });
   }, [userId, refreshPush]);
@@ -1519,19 +1520,19 @@ export function NotificationBell({ userId, role }) {
     setPushBusy(true);
     try {
       const ok = await subscribePush(userId);
-      if (!ok && Notification.permission === 'denied') toast.error('เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์');
-      else if (!ok) toast.info('ยังไม่ได้อนุญาตการแจ้งเตือน — กด "อนุญาต" ในกล่องที่เบราว์เซอร์ถาม');
-      else toast.success('เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กด "ทดสอบส่ง" เพื่อเช็คว่าเด้งถึงเครื่องนี้');
-    } catch (e) { toast.error(e.message || 'เปิดไม่สำเร็จ'); }
+      if (!ok && Notification.permission === 'denied') toast.error(tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์"));
+      else if (!ok) toast.info(tr("ยังไม่ได้อนุญาตการแจ้งเตือน — กด \"อนุญาต\" ในกล่องที่เบราว์เซอร์ถาม"));
+      else toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
+    } catch (e) { toast.error(e.message || tr("เปิดไม่สำเร็จ")); }
     finally { setPushBusy(false); refreshPush(); }
   };
   const disablePush = async () => {
     setPushBusy(true);
     const r = await unsubscribePush();
     setPushBusy(false); refreshPush();
-    if (!r.ok) toast.error(`ปิดแจ้งเตือนเข้ามือถือไม่สำเร็จ: ${r.error || 'ไม่ทราบสาเหตุ'}`);
-    else if (r.dbRows === 0) toast.info('ยกเลิกในเครื่องนี้แล้ว (ไม่พบการลงทะเบียนของคุณในระบบ — อาจเป็นของผู้ใช้อื่นบนเครื่องเดียวกัน)');
-    else toast.info('ปิดแจ้งเตือนเข้ามือถือแล้ว');
+    if (!r.ok) toast.error(`${tr("ปิดแจ้งเตือนเข้ามือถือไม่สำเร็จ:")} ${r.error || tr("ไม่ทราบสาเหตุ")}`);
+    else if (r.dbRows === 0) toast.info(tr("ยกเลิกในเครื่องนี้แล้ว (ไม่พบการลงทะเบียนของคุณในระบบ — อาจเป็นของผู้ใช้อื่นบนเครื่องเดียวกัน)"));
+    else toast.info(tr("ปิดแจ้งเตือนเข้ามือถือแล้ว"));
   };
   // ทดสอบส่ง: insert notifications ของตัวเอง (policy notifications_insert_authenticated) → trigger trg_notify_push ยิง send-push
   // ให้หน้างานพิสูจน์ได้ทันทีว่า push ถึงเครื่องนี้ ไม่ต้องรอมี MO จริง
@@ -1540,11 +1541,11 @@ export function NotificationBell({ userId, role }) {
     const now = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const ok = checkWrite(await supabase.from('notifications').insert({
       user_id: userId, type: 'info',
-      title: '🔔 ทดสอบแจ้งเตือน',
-      body:  `ส่งเมื่อ ${now} — ถ้าเห็นข้อความนี้เด้งบนมือถือ แปลว่าระบบส่งถึงเครื่องนี้ได้`,
-    }), 'ส่งทดสอบ');
+      title: tr("🔔 ทดสอบแจ้งเตือน"),
+      body:  `${tr("ส่งเมื่อ")} ${now} ${tr("— ถ้าเห็นข้อความนี้เด้งบนมือถือ แปลว่าระบบส่งถึงเครื่องนี้ได้")}`,
+    }), tr("ส่งทดสอบ"));
     setPushBusy(false);
-    if (ok) toast.success('ส่งทดสอบแล้ว — ปิดจอ/ย่อแอปแล้วรอเด้งภายในไม่กี่วินาที (ถ้าไม่เด้ง: เช็คสิทธิ์แจ้งเตือนของ Chrome + แบตเตอรี่ "ไม่จำกัด")');
+    if (ok) toast.success(tr("ส่งทดสอบแล้ว — ปิดจอ/ย่อแอปแล้วรอเด้งภายในไม่กี่วินาที (ถ้าไม่เด้ง: เช็คสิทธิ์แจ้งเตือนของ Chrome + แบตเตอรี่ \"ไม่จำกัด\")"));
   };
 
   // Close dropdown on outside click
@@ -1560,12 +1561,12 @@ export function NotificationBell({ userId, role }) {
   const markAllRead = async () => {
     const unread = notifs.filter(n => !n.is_read).map(n => n.id);
     if (!unread.length) return;
-    checkWrite(await supabase.from('notifications').update({ is_read: true }).in('id', unread), 'ทำเครื่องหมายอ่านแล้ว');
+    checkWrite(await supabase.from('notifications').update({ is_read: true }).in('id', unread), tr("ทำเครื่องหมายอ่านแล้ว"));
     setNotifs(n => n.map(x => ({ ...x, is_read: true })));
   };
 
   const markOne = async (id) => {
-    checkWrite(await supabase.from('notifications').update({ is_read: true }).eq('id', id), 'ทำเครื่องหมายอ่านแล้ว');
+    checkWrite(await supabase.from('notifications').update({ is_read: true }).eq('id', id), tr("ทำเครื่องหมายอ่านแล้ว"));
     setNotifs(n => n.map(x => x.id === id ? { ...x, is_read: true } : x));
   };
 
@@ -2978,7 +2979,7 @@ export default function App() {
       setPermsVersion(v => v + 1);
       // updated_at ขยับจากการแก้ของตัวเองได้ (รูป/ลายเซ็น) — บอกผู้ใช้เฉพาะตอนสิทธิ์/ขอบเขตเปลี่ยนจริง
       if (before != null && scopeKeyRef.current != null && before !== scopeKeyRef.current) {
-        toast.info('ผู้ดูแลปรับสิทธิ์/ขอบเขตของบัญชีคุณแล้ว — อัปเดตเมนูให้แล้ว (หน้าที่เปิดค้างอยู่ กดรีเฟรชเพื่อโหลดข้อมูลตามขอบเขตใหม่)');
+        toast.info(tr("ผู้ดูแลปรับสิทธิ์/ขอบเขตของบัญชีคุณแล้ว — อัปเดตเมนูให้แล้ว (หน้าที่เปิดค้างอยู่ กดรีเฟรชเพื่อโหลดข้อมูลตามขอบเขตใหม่)"));
       }
     },
   });

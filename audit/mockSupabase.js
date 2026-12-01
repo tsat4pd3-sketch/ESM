@@ -1290,8 +1290,8 @@ const WF_GRID_DUTY = typeof location !== 'undefined' && new URLSearchParams(loca
         form_schema: { fields: [{ key: 'grid', type: 'checkgrid', label: 'หัวข้อบทบาทหน้าที่', rows: 'items', recordPerm: 'lpa:record', docKey: 'supv_duty_daily', rowNote: false,
           marks: [{ key: 'ok', glyph: '/', label: 'ปฏิบัติตามหน้าที่ความรับผิดชอบ', color: 'green' }, { key: 'ng', glyph: '×', label: 'ไม่ปฏิบัติตามหน้าที่ความรับผิดชอบ', color: 'red' }],
           groups: [
-            { key: 'dept', title: 'หัวหน้าแผนก', tier: 2, positions: ['dept_head'], note: true, rows: [{ key: 'r1', text: 'ประชุมและตรวจเช็คคำสั่งการผลิต' }, { key: 'r2', text: 'รายงานปัญหาคุณภาพประจำวัน' }] },
-            { key: 'group', title: 'หัวหน้ากลุ่ม', tier: 1, positions: ['line_leader'], note: true, rows: [{ key: 'r1', text: 'จัดเตรียมความพร้อม วัสดุอุปกรณ์ ชิ้นงาน' }, { key: 'r2', text: 'ตรวจสอบ เครื่องจักร เครื่องมือ อุปกรณ์ (POKAYOKE)' }] },
+            { key: 'dept', title: 'หัวหน้าแผนก', tier: 2, positions: ['dept_head'], note: true, rows: [{ key: 'r1', text: 'ประชุมและตรวจเช็คคำสั่งการผลิต' }, { key: 'r2', text: 'ตรวจสอบเอกสารบันทึกการผลิต', auto: 'session_close' }] },
+            { key: 'group', title: 'หัวหน้ากลุ่ม', tier: 1, positions: ['line_leader'], note: true, rows: [{ key: 'r1', text: 'จัดเตรียมความพร้อม วัสดุอุปกรณ์ ชิ้นงาน' }, { key: 'r2', text: 'ตรวจสอบ เครื่องจักร เครื่องมือ อุปกรณ์ (POKAYOKE)', auto: 'pokayoke' }] },
             { key: 'section', title: 'ตรวจสอบภาพรวมโดยหัวหน้าส่วน', tier: 3, positions: ['section_head'], note: false, rows: [{ key: 'r1', text: 'ตรวจสอบภาพรวมโดยหัวหน้าส่วน' }] }] }] },
         flow_schema: { binding: { subject: 'grid', period: 'month', perShift: false },
           steps: [{ key: 'prepare', label: 'จัดทำโดย', sig_label: 'จัดทำโดย', kind: 'ack', assignee: { rule: 'perm_in_line', perm: 'lpa:record' } },

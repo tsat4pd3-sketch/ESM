@@ -7304,7 +7304,7 @@ test('📥 carry-debt-no-session-window — ของค้างต้องถ
 
   /* 🔁 เปิดกะต้องรับของค้างอัตโนมัติ (คำสั่ง user: "กะถัดไปพอเปิดกะก็ต้องรับงานยกยอดออโต้เลย")
      🔴 ตัวนี้ปลอดภัยเพราะ auto-carry ตอนปิดกะมีอยู่ — ถอดตัวนั้นต้องถอดตัวนี้ด้วย */
-  const openFn = (dr.match(/const handleOpenSession[\s\S]{0,4000}?toast\.success\('เปิดกะสำเร็จ'\)[\s\S]{0,1800}/) || [''])[0];
+  const openFn = (dr.match(/const handleOpenSession[\s\S]{0,4000}?toast\.success\((?:tr\()?['"]เปิดกะสำเร็จ['"]\)?\)[\s\S]{0,1800}/) || [''])[0];
   if (!/loadCarryOffers\(/.test(openFn) || !/importCarryOrders\(/.test(openFn))
     bad.push('src/pages/DailyReport.jsx (เปิดกะแล้วไม่ได้รับของค้างอัตโนมัติ)');
   /* 🔴 "รับยอดต่อ" ต้องเลือกใบได้ (feedback: "ไม่อยากมาส่งต่อกะทุกใบที่เหลือ")
@@ -11735,7 +11735,7 @@ test('🔒 dt-add-needs-canscan — ปุ่ม "+ บันทึก Downtime"
   const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
   assert.match(dr, /\{dtOpen && canScan && \(\s*<button onClick=\{\(\) => \{ setShowDT\(true\)/,
     '\n\n❌ ปุ่ม "+ บันทึก Downtime" ไม่ได้อยู่หลัง `canScan` — role ดูอย่างเดียว/โหมดจำลอง role เห็นปุ่มลง DT\n');
-  assert.match(dr, /if \(!canScan\) \{ toast\.error\('บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime[^']*'\); return; \}\s*setSavingDT\(true\);/,
+  assert.match(dr, /if \(!canScan\) \{ toast\.error\((?:tr\()?['"]บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime[^'"]*['"]\)?\); return; \}\s*setSavingDT\(true\);/,
     '\n\n❌ ฟังก์ชันบันทึก Downtime ไม่มีด่าน `canScan` ก่อน `setSavingDT(true)` — ซ่อนปุ่มอย่างเดียวไม่พอ (DR anon ไม่มี RLS)\n');
 });
 

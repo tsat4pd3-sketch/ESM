@@ -81,7 +81,7 @@ export default function ImageCropModal({
       let f = file;
       if (isHeicFile(file)) {
         try { f = await toDecodableImage(file); }
-        catch (e) { if (!cancelled) { toast.error(e?.message || 'อ่านไฟล์รูปไม่ได้'); onCancel?.(); } return; }
+        catch (e) { if (!cancelled) { toast.error(e?.message || tr("อ่านไฟล์รูปไม่ได้")); onCancel?.(); } return; }
         finally { if (!cancelled) setConverting(false); }
       }
       if (cancelled) return;
@@ -94,7 +94,7 @@ export default function ImageCropModal({
         return;
       }
       if (!allowGif && isGifFile(f)) {
-        toast.error('รูปพนักงานใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน');
+        toast.error(tr("รูปพนักงานใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน"));
         onCancel?.();
         return;
       }
@@ -120,7 +120,7 @@ export default function ImageCropModal({
         if (cancelled) return;
         // เบราว์เซอร์อ่านไฟล์นี้ไม่ออกแม้ผ่านตัวแปลงแล้ว — ถ้าไม่ดักไว้ กรอบครอบรูปจะว่างเปล่าแบบไม่มี error
         // ผู้ใช้กดยืนยันไปได้โดยไม่มีรูปติดไปด้วย · ⚠️ ข้อความต้องชี้ "ฟอร์แมต + วิธีตั้งกล้อง" ห้ามพูดเรื่องขนาดไฟล์
-        toast.error('ไม่สามารถแสดงตัวอย่างรูปนี้ได้ — ไฟล์น่าจะเป็นฟอร์แมตที่เบราว์เซอร์ไม่รองรับ · ตั้งกล้องให้ถ่ายเป็น JPEG แล้วลองใหม่ (Samsung: ตั้งค่ากล้อง → รูปแบบภาพ → ปิด HEIF · iPhone: ตั้งค่า → กล้อง → รูปแบบ → "เข้ากันได้มากที่สุด")');
+        toast.error(tr("ไม่สามารถแสดงตัวอย่างรูปนี้ได้ — ไฟล์น่าจะเป็นฟอร์แมตที่เบราว์เซอร์ไม่รองรับ · ตั้งกล้องให้ถ่ายเป็น JPEG แล้วลองใหม่ (Samsung: ตั้งค่ากล้อง → รูปแบบภาพ → ปิด HEIF · iPhone: ตั้งค่า → กล้อง → รูปแบบ → \"เข้ากันได้มากที่สุด\")"));
         onCancel?.();
       };
       img.src = url;
@@ -165,7 +165,7 @@ export default function ImageCropModal({
       onConfirm(new File([blob], fileName, { type }));
     };
     const asJpeg = () => canvas.toBlob(b => {
-      if (!b) { toast.error('บีบอัดรูปไม่สำเร็จ กรุณาลองใหม่หรือเปลี่ยนรูป'); onCancel?.(); return; }
+      if (!b) { toast.error(tr("บีบอัดรูปไม่สำเร็จ กรุณาลองใหม่หรือเปลี่ยนรูป")); onCancel?.(); return; }
       send(b, 'image/jpeg');
     }, 'image/jpeg', quality);
     if (!webp) return asJpeg();
@@ -195,7 +195,7 @@ export default function ImageCropModal({
         ctx0.drawImage(imgF, 0, 0, canvas.width, canvas.height);
         emit(canvas);
       };
-      imgF.onerror = () => { toast.error('ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ'); onCancel?.(); };
+      imgF.onerror = () => { toast.error(tr("ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ")); onCancel?.(); };
       imgF.src = imgUrl;
       return;
     }
@@ -213,7 +213,7 @@ export default function ImageCropModal({
       emit(canvas);
     };
     img.onerror = () => {
-      toast.error('ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ (เช่น .heic จากกล้อง iPhone) — กรุณาเปลี่ยนรูปเป็น JPG หรือ PNG แล้วลองใหม่');
+      toast.error(tr("ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ (เช่น .heic จากกล้อง iPhone) — กรุณาเปลี่ยนรูปเป็น JPG หรือ PNG แล้วลองใหม่"));
       onCancel?.();
     };
     img.src = imgUrl;

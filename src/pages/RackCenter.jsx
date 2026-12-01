@@ -130,14 +130,14 @@ export default function RackCenter() {
 
   const issuePkg = async (p) => {
     /* ด่านชั้น 2 — ปุ่มถูกซ่อนอยู่แล้ว แต่การซ่อนปุ่มไม่ใช่ด่าน (สิทธิ์เปลี่ยนระหว่างเปิดจอ / ยิงตรง) */
-    if (!canOperate) { toast.error('บัญชีนี้ไม่มีสิทธิ์จ่าย packaging (rack_center:operate)'); return; }
+    if (!canOperate) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์จ่าย packaging (rack_center:operate)")); return; }
     setPkgBusy(p.id);
     try {
       /* CAS + นับแถว (QC 05/10 · กฎเขียน DB ข้อ 2) — 2 เครื่องกดพร้อมกัน / ใบถูกเปลี่ยนไปแล้ว = 0 แถว ห้ามขึ้นเขียว */
       const { data: upd, error } = await supabaseDR.from('packaging_withdrawal_requests')
         .update({ status: 'issued' }).eq('id', p.id).eq('status', p.status).select('id');
       if (error) throw error;
-      if (!upd?.length) toast.info('ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดใหม่');
+      if (!upd?.length) toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดใหม่"));
       else toast.success(`${tr("จ่าย")} packaging ${p.packaging_code} ${tr("แล้ว")}`);
       await load();
     } catch (err) { toast.error(err.message); }
@@ -201,7 +201,7 @@ export default function RackCenter() {
 
   // เอาผลสแกน/deep-link มาเปิดฟอร์มพร้อมกรอกให้ครบ — เหลือกดยืนยันทีเดียว
   const applyScan = useCallback((p) => {
-    if (!p) { toast.error('QR นี้ไม่ใช่ QR เรียกภาชนะ'); return false; }
+    if (!p) { toast.error(tr("QR นี้ไม่ใช่ QR เรียกภาชนะ")); return false; }
     const ln = lines.find(l => l.name.trim().toLowerCase() === p.line.trim().toLowerCase());
     const ct = containerTypes.find(c =>
       String(c.code || '').trim().toLowerCase() === p.ctype.trim().toLowerCase() || c.id === p.ctype);
@@ -218,7 +218,7 @@ export default function RackCenter() {
     const line = searchParams.get('line'), ctype = searchParams.get('ctype');
     if (!line || !ctype || !lines.length || !containerTypes.length) return;
     if (!canOperate) {
-      toast.error('บัญชีนี้ไม่มีสิทธิ์เรียกภาชนะ (rack_center:operate) — ให้ผู้มีสิทธิ์เป็นคนสแกน');
+      toast.error(tr("บัญชีนี้ไม่มีสิทธิ์เรียกภาชนะ (rack_center:operate) — ให้ผู้มีสิทธิ์เป็นคนสแกน"));
       setParams(SCAN_PARAMS_CLEAR, { replace: true });
       return;
     }
@@ -233,7 +233,7 @@ export default function RackCenter() {
       const ct = containerTypes.find(c => c.id === tid);
       if (ct) combos.push({ line: lnName, ct });
     }));
-    if (!combos.length) { toast.error('เลือกไลน์และชนิดภาชนะก่อน'); return; }
+    if (!combos.length) { toast.error(tr("เลือกไลน์และชนิดภาชนะก่อน")); return; }
     const QRCode = (await import('qrcode')).default;   // lazy chunk — ไม่บวม bundle หลัก
     const cells = [];
     for (const c of combos) {
@@ -262,11 +262,11 @@ export default function RackCenter() {
   };
 
   const handleRequest = async () => {
-    if (!canOperate) { toast.error('บัญชีนี้ไม่มีสิทธิ์เรียกภาชนะ (rack_center:operate)'); return; }
-    if (!form.line_name) { toast.error('เลือกไลน์ก่อน'); return; }
-    if (!form.container_type_id) { toast.error('เลือกชนิดภาชนะ'); return; }
+    if (!canOperate) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์เรียกภาชนะ (rack_center:operate)")); return; }
+    if (!form.line_name) { toast.error(tr("เลือกไลน์ก่อน")); return; }
+    if (!form.container_type_id) { toast.error(tr("เลือกชนิดภาชนะ")); return; }
     const qty = parseInt(form.qty) || 0;
-    if (qty <= 0) { toast.error('จำนวนต้องมากกว่า 0'); return; }
+    if (qty <= 0) { toast.error(tr("จำนวนต้องมากกว่า 0")); return; }
     const ctype = containerTypes.find(c => c.id === form.container_type_id);
     setSaving(true);
     const { error } = await supabaseDR.from('rack_requests').insert({
@@ -288,14 +288,14 @@ export default function RackCenter() {
         form.note.trim() ? `📝 ${form.note.trim()}` : '',
       ],
     });
-    toast.success('🔔 เรียกภาชนะแล้ว — รอ Rack Center เตรียม');
+    toast.success(tr("🔔 เรียกภาชนะแล้ว — รอ Rack Center เตรียม"));
     setShowForm(false);
     setForm(EMPTY_FORM);
     load();
   };
 
   const advance = async (r) => {
-    if (!canOperate) { toast.error('บัญชีนี้ไม่มีสิทธิ์เลื่อนขั้นใบเรียกภาชนะ (rack_center:operate)'); return; }
+    if (!canOperate) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์เลื่อนขั้นใบเรียกภาชนะ (rack_center:operate)")); return; }
     const next = { requested: 'preparing', preparing: 'delivered', delivered: 'received' }[r.status];
     if (!next) return;
     setBusyId(r.id);
@@ -307,20 +307,20 @@ export default function RackCenter() {
     const { data: upd, error } = await supabaseDR.from('rack_requests').update(payload).eq('id', r.id).eq('status', r.status).select('id');
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
-    if (!upd?.length) toast.info('ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดใหม่');
+    if (!upd?.length) toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดใหม่"));
     load();
   };
 
   const cancel = async (r) => {
-    if (!canOperate) { toast.error('บัญชีนี้ไม่มีสิทธิ์ยกเลิกใบเรียกภาชนะ (rack_center:operate)'); return; }
-    if (!await askConfirm('ยืนยันยกเลิกการเรียกภาชนะนี้?')) return;
+    if (!canOperate) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ยกเลิกใบเรียกภาชนะ (rack_center:operate)")); return; }
+    if (!await askConfirm(tr("ยืนยันยกเลิกการเรียกภาชนะนี้?"))) return;
     setBusyId(r.id);
     const { data: upd, error } = await supabaseDR.from('rack_requests').update({
       status: 'cancelled', cancelled_by: fullName, cancelled_at: new Date().toISOString(),
     }).eq('id', r.id).eq('status', r.status).select('id');   // CAS — ใบที่ส่ง/รับไปแล้วระหว่างนั้น ห้ามถูกยกเลิกทับ
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
-    if (!upd?.length) toast.info('ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — ยกเลิกไม่ได้ โหลดใหม่');
+    if (!upd?.length) toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — ยกเลิกไม่ได้ โหลดใหม่"));
     load();
   };
 
@@ -469,14 +469,14 @@ export default function RackCenter() {
           ))}
           {canOperate && slaDraft && (
             <button onClick={async () => {
-              if (!canOperate) { toast.error('บัญชีนี้ไม่มีสิทธิ์ตั้ง SLA (rack_center:operate)'); return; }
+              if (!canOperate) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ตั้ง SLA (rack_center:operate)")); return; }
               const payload = { prepare_within_min: Math.max(1, parseInt(slaDraft.prepare_within_min) || 15), deliver_within_min: Math.max(1, parseInt(slaDraft.deliver_within_min) || 45), updated_at: new Date().toISOString() };
               // pkey ของตารางคือ kind (ไม่มีคอลัมน์ id) — upsert ตรงๆ
               // (เดิม select('id') → 42703 ถูกกลืนเงียบ → นึกว่าไม่มีแถว → insert ซ้ำชน pkey)
               const { error } = await supabaseDR.from('internal_delivery_sla')
                 .upsert({ ...payload, kind: 'rack' }, { onConflict: 'kind' });
               if (error) toast.error(error.message);
-              else { setSla(x => ({ ...x, ...payload })); setSlaDraft(null); toast.success('บันทึก SLA แล้ว'); }
+              else { setSla(x => ({ ...x, ...payload })); setSlaDraft(null); toast.success(tr("บันทึก SLA แล้ว")); }
             }} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึก SLA')}</button>
           )}
         </div>

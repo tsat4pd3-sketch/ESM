@@ -126,11 +126,11 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
   };
 
   const handleSave = async () => {
-    if (tab === 'draw' && !hasInk.current) { toast.error('ยังไม่ได้เซ็น — วาดลายเซ็นในกรอบก่อนกดบันทึก'); return; }
+    if (tab === 'draw' && !hasInk.current) { toast.error(tr("ยังไม่ได้เซ็น — วาดลายเซ็นในกรอบก่อนกดบันทึก")); return; }
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { toast.error('ไม่พบข้อมูลผู้ใช้'); setSaving(false); return; }
+      if (!user) { toast.error(tr("ไม่พบข้อมูลผู้ใช้")); setSaving(false); return; }
       const dir = folder || user.id;
 
       const ts = Date.now();
@@ -142,7 +142,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
         filePath = `${dir}/${ts}.png`;
         contentType = 'image/png';
       } else {
-        if (!uploadFile) { toast.error('กรุณาเลือกไฟล์'); setSaving(false); return; }
+        if (!uploadFile) { toast.error(tr("กรุณาเลือกไฟล์")); setSaving(false); return; }
         // บีบรูปก่อนอัปโหลดเสมอ (กฎ Storage: ห้ามส่งรูปดิบ) — รูปถ่ายลายเซ็นจากมือถืออาจหลาย MB
         // ย่อเหลือกว้าง ≤800px PNG (คงพื้นหลังโปร่งของไฟล์ลายเซ็นได้) — ลายเซ็นแสดงผลเล็ก ไม่ต้องละเอียดกว่านี้
         // ⚠️ blob URL ต้อง revoke ทุกทาง (สำเร็จ/ล้ม) — ไม่ revoke = ตรึงไฟล์ไว้ในหน่วยความจำจนรีเฟรชหน้า
@@ -206,7 +206,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
            แต่ของเก่าที่ไม่มี uid ติดมา (เช่น checker_sign 889 ใบ แต่ checker_uid 864) **ยังต้องพึ่งไฟล์เดิม**
          · ค่าเก็บ: ลายเซ็นทั้งระบบ 31 ไฟล์ ≈ ไม่กี่ร้อย KB — ถูกกว่าบันทึกเสียมาก */
 
-      toast.success('บันทึกลายเซ็นเรียบร้อย');
+      toast.success(tr("บันทึกลายเซ็นเรียบร้อย"));
       onSaved(publicUrl);
       onClose();
     } catch (err) {

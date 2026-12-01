@@ -147,12 +147,12 @@ export default function KanbanCabinet({ role }) {
     const moved = checkWriteRows(await supabaseDR.from('kanban_cards')
       .update({ state: to, state_by: fullName || null, updated_by_name: fullName || null,
         ...(to === 'in_box' ? {} : { suggested_at: null, suggest_reason: null }) })
-      .eq('id', c.id).eq('state', c.state).select('id'), 'ย้ายใบคัมบัง');
+      .eq('id', c.id).eq('state', c.state).select('id'), tr("ย้ายใบคัมบัง"));
     if (!moved) { setActing(''); load(); return; }
     /* ledger — ล้มก็ไม่ย้อนสถานะ แต่ต้องบอก ไม่ใช่เงียบ */
     checkWrite(await supabaseDR.from('kanban_card_events')
       .insert({ card_id: c.id, from_state: c.state, to_state: to, source: 'manual', by_name: fullName || null }),
-      'บันทึกประวัติใบคัมบัง');
+      tr("บันทึกประวัติใบคัมบัง"));
     setActing('');
     toast.success(`✅ ${c.card_no} → ${tr(CARD_STATES[to]?.label || to)}`);
     load();

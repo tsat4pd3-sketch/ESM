@@ -141,7 +141,7 @@ export default function DisplayRotation() {
 
   const pick = useCallback(async (id) => {
     if (id === selId) return;
-    if (dirty && !await askConfirm('มีการแก้ที่ยังไม่บันทึก — ทิ้งการแก้แล้วเปลี่ยนจอ?')) return;
+    if (dirty && !await askConfirm(tr("มีการแก้ที่ยังไม่บันทึก — ทิ้งการแก้แล้วเปลี่ยนจอ?"))) return;
     setSelId(id || '');
     const row = id ? plans[id] : null;
     setForm(row ? { ...EMPTY, ...row, items: Array.isArray(row.items) ? row.items : [], note: row.note || '' } : EMPTY);
@@ -202,7 +202,7 @@ export default function DisplayRotation() {
   }, [selId]);
   const send = (payload) => {
     const ch = chanRef.current;
-    if (!ch) { toast.error('ยังต่อช่องสั่งจอไม่ติด — รอสักครู่แล้วลองใหม่'); return; }
+    if (!ch) { toast.error(tr("ยังต่อช่องสั่งจอไม่ติด — รอสักครู่แล้วลองใหม่")); return; }
     ch.send({ type: 'broadcast', event: 'cmd', payload });
   };
   // presence ถูก Realtime ถอดให้เองเมื่อจอหลุด ⇒ มี = ออนไลน์ (เวลาใน meta = ครั้งล่าสุดที่เปลี่ยนหน้า ไม่ใช่ heartbeat)
@@ -213,7 +213,7 @@ export default function DisplayRotation() {
 
   const save = async () => {
     if (!selId || !canEdit) return;
-    if (!canManageDisplay(mySections || [], tvSections, { allUnits })) { toast.error('จอนี้อยู่นอกส่วนงานที่คุณดูแล'); return; }
+    if (!canManageDisplay(mySections || [], tvSections, { allUnits })) { toast.error(tr("จอนี้อยู่นอกส่วนงานที่คุณดูแล")); return; }
     const items = cleanItemsForSave(form.items);
     const bad = items.find(it => !isValidRotationPath(it.path));
     if (bad) { toast.error(`${tr("ที่อยู่หน้าไม่ถูกต้อง")}: "${bad.path}" — ${tr("ต้องขึ้นต้นด้วย / และอยู่ในระบบนี้")}`); return; }
@@ -237,18 +237,18 @@ export default function DisplayRotation() {
     };
     const res = await supabase.from('display_rotations').upsert(payload, { onConflict: 'user_id' }).select('user_id');
     setSaving(false);
-    if (!checkWriteRows(res, 'บันทึกรอบจอ', { zeroMsg: 'บันทึกไม่สำเร็จ — ไม่มีสิทธิ์ตั้งจอนี้ (นอกส่วนงานที่ดูแล หรือไม่มีสิทธิ์ “จอวนหน้า”)' })) return;
-    toast.success(online ? 'บันทึกแล้ว — กด 🔄 รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที' : 'บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)');
+    if (!checkWriteRows(res, tr("บันทึกรอบจอ"), { zeroMsg: tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์ตั้งจอนี้ (นอกส่วนงานที่ดูแล หรือไม่มีสิทธิ์ “จอวนหน้า”)") })) return;
+    toast.success(online ? tr("บันทึกแล้ว — กด 🔄 รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที") : tr("บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)"));
     setDirty(false);
     setReloadKey(k => k + 1);
   };
 
   const removePlan = async () => {
     if (!selId || !plans[selId] || !canEdit) return;
-    if (!await askConfirm('ลบรอบของจอนี้? จอจะหยุดวนและค้างที่หน้าปัจจุบัน')) return;
+    if (!await askConfirm(tr("ลบรอบของจอนี้? จอจะหยุดวนและค้างที่หน้าปัจจุบัน"))) return;
     const res = await supabase.from('display_rotations').delete().eq('user_id', selId).select('user_id');
-    if (!checkWriteRows(res, 'ลบรอบจอ')) return;
-    toast.success('ลบรอบแล้ว');
+    if (!checkWriteRows(res, tr("ลบรอบจอ"))) return;
+    toast.success(tr("ลบรอบแล้ว"));
     setForm(EMPTY); setDirty(false); setReloadKey(k => k + 1);
   };
 

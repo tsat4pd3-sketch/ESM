@@ -1844,7 +1844,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   /* ด่านชั้นเขียนจริง (ไม่พึ่งการซ่อนปุ่ม) — ทุกฟังก์ชันที่ขยับสถานะ/ยอดในหน้านี้เรียกตัวนี้ก่อน (มีด่าน heijunka-monitor-only) */
   const opsGuard = () => {
     if (isOps) return true;
-    toast.error('หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง');
+    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง"));
     return false;
   };   // ปลดบล็อกสแกนจุดส่ง — "ระดับหัวหน้า ไม่ใช่คนที่ถูกบล็อก" (§4.6 ข้อ 5)
   const [workDate, setWorkDate]   = useState(getWorkDate());
@@ -1939,7 +1939,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const okToOperate = useCallback((lineName, what) => {
     const w = lineWrite(lineName);
     if (w.ok) return true;
-    toast.info(writeBlockText(w, { what: what || 'ใบของไลน์นี้' }));
+    toast.info(writeBlockText(w, { what: what || tr("ใบของไลน์นี้") }));
     return false;
   }, [lineWrite]);
   const [parentChildrenMap, setParentChildrenMap] = useState({}); // parent → [children]
@@ -2302,7 +2302,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     setPullBusy(g.first_id);
     const { data: pr, error: eFetch } = await supabaseDR.from('purchase_requests')
       .select('*').eq('id', g.first_id).maybeSingle();
-    if (eFetch || !pr) { toast.error(eFetch?.message || 'ไม่พบใบสั่งซื้อใบนี้แล้ว'); setPullBusy(null); await loadPull(); return; }
+    if (eFetch || !pr) { toast.error(eFetch?.message || tr("ไม่พบใบสั่งซื้อใบนี้แล้ว")); setPullBusy(null); await loadPull(); return; }
     try {
       const patch = { status: next };
       if (next === 'ordered')  { patch.ordered_by = fullName || 'จัดซื้อ'; patch.ordered_at = new Date().toISOString(); }
@@ -2467,8 +2467,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     else if (dup && !errs.length) toast.error(`${tr("ทุกรายการมีใบค้างอยู่ในคิวแล้ว")} (${dup}) — ${tr("ดูที่ตู้งานสโตร์ตามเลขพาร์ท")}`);
     if (errs.length) toast.error(`${tr("สร้างไม่สำเร็จ")} ${errs.length} ${tr("รายการ")}: ${errs[0]}`);
     if (fgSkip.length) toast.error(`${tr("ไม่ได้สร้างใบ")} ${fgSkip.length} ${tr("รายการ")} (${fgSkip.slice(0, 3).join(', ')}${fgSkip.length > 3 ? '…' : ''}) — ${FG_NO_LINE_REQUEST}`);
-    if (noSourceCol) toast.error('บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260907_wip_replenish_source (Main) — ใบไม่ถูกมาร์กว่ามาจากสโตร์');
-    if (noSlocCol) toast.error('บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260908_wip_replenish_storage_location (Main) — ใบไม่ถูกแปะรหัสคลัง SAP');
+    if (noSourceCol) toast.error(tr("บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260907_wip_replenish_source (Main) — ใบไม่ถูกมาร์กว่ามาจากสโตร์"));
+    if (noSlocCol) toast.error(tr("บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260908_wip_replenish_storage_location (Main) — ใบไม่ถูกแปะรหัสคลัง SAP"));
     else if (ok && noSlocLines.size) toast.info(`ℹ️ ${[...noSlocLines].join(', ')} ${tr("ยังไม่ผูกรหัสคลัง SAP — ใบไม่มีมุม SAP (ผูกที่ 📦 Line Stock → แท็บ 🏬 โซนคลัง → ทะเบียนรหัสคลัง")})`);
     await loadPull();
     if (ok) { setViewMode('unified'); setUnifiedStore(storeOfMat(items[0]?.mat_no)); }   // พาไปเห็นใบที่เพิ่งสร้าง — ทำงานต่อได้ทันที
@@ -2536,14 +2536,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     if (!okToOperate(w?.line_name, 'คิวเติมของไลน์นี้')) return;
     const reason = window.prompt(`${tr("ยกเลิกใบเบิก")} ${w.mat_no} × ${fmt(w.request_qty)} → ${w.line_name}\n\n${tr("เหตุผล (บังคับ")}):`, 'ใบผลิตต้นทางปิด/ยกเลิกแล้ว');
     if (reason === null) return;
-    if (!reason.trim()) { toast.error('ต้องใส่เหตุผลการยกเลิก'); return; }
+    if (!reason.trim()) { toast.error(tr("ต้องใส่เหตุผลการยกเลิก")); return; }
     setPullBusy(w.id);
     const res = await supabase.from('wip_replenish_requests')
       .update({ status: 'cancelled', cancel_reason: reason.trim(), cancelled_at: new Date().toISOString(), cancelled_by_name: fullName || null })
       .eq('id', w.id).eq('status', 'pending').select('id');
     setPullBusy(null);
     if (res.error) { toast.error(`${tr("ยกเลิกไม่สำเร็จ")}: ${res.error.message}`); return; }
-    if (!res.data?.length) { toast.info('ใบนี้ถูกหยิบ/เปลี่ยนสถานะจากเครื่องอื่นแล้ว — โหลดคิวใหม่'); await loadPull(); return; }
+    if (!res.data?.length) { toast.info(tr("ใบนี้ถูกหยิบ/เปลี่ยนสถานะจากเครื่องอื่นแล้ว — โหลดคิวใหม่")); await loadPull(); return; }
     toast.success(`${tr("ยกเลิกใบเบิก")} ${w.mat_no} ${tr("แล้ว")}`);
     await loadPull();
   };
@@ -2587,7 +2587,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       }
       if (error) throw error;
       // CAS ไม่ติด = อีกเครื่องขยับใบนี้ไปแล้ว → ปิดโมดัลด้วย ไม่งั้นค้างอยู่กับใบที่ไม่มีอยู่ในสถานะนั้นแล้ว
-      if (!updated || updated.length === 0) { await loadPull(); setPullBusy(null); setDeliverModal(null); toast.info('ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดคิวใหม่'); return; }
+      if (!updated || updated.length === 0) { await loadPull(); setPullBusy(null); setDeliverModal(null); toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดคิวใหม่")); return; }
       if (gate?.event) await logScanBlock(w, gate.event, next === 'preparing' ? 'pick' : 'deliver');
       setDeliverModal(null);
       setPickModal(null);
@@ -2870,7 +2870,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         .is('received_status', null).select('id');
       if (error) throw error;
       if (!claimed || claimed.length === 0) {
-        toast.error('รอบนี้ถูกบันทึกรับของโดยคนอื่นไปแล้ว — รีเฟรชให้ใหม่');
+        toast.error(tr("รอบนี้ถูกบันทึกรับของโดยคนอื่นไปแล้ว — รีเฟรชให้ใหม่"));
         setReceiveModal(null);
         await loadDeliveries();
         setReceiving(false);
@@ -2894,7 +2894,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         const { error: eCase } = await supabaseDR.from('stock_discrepancies').insert(shortCases.map(c => ({ ...c, ref_id: String(claimed[0].id) })));
         if (eCase) toast.error(`${tr("ย้ายส่วนที่ขาดไปคลังพักแล้ว แต่เปิดเคสผลต่างไม่สำเร็จ")}: ${eCase.message} — ${tr("แจ้ง admin (ยอดยังอยู่ที่คลังพัก ไม่หาย")})`);
       }
-      toast.success(mode === 'full' ? '✔️ ยืนยันรับครบแล้ว' : '⚠️ บันทึกรับไม่ครบแล้ว — ส่วนที่ขาดอยู่คลังพัก รอผลิต+สโตร์เคลียร์');
+      toast.success(mode === 'full' ? tr("✔️ ยืนยันรับครบแล้ว") : tr("⚠️ บันทึกรับไม่ครบแล้ว — ส่วนที่ขาดอยู่คลังพัก รอผลิต+สโตร์เคลียร์"));
       setReceiveModal(null);
       await loadDeliveries();
     } catch (err) { toast.error(err.message); }
@@ -3157,7 +3157,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
 
   const viewAct = isOps && !!VIEW_META[viewMode]?.act;   // monitor = ดูอย่างเดียวทุกมุมมอง
   const exportCSV = () => {
-    if (!view.rowList.length) { toast.info('ไม่มีข้อมูลให้ export'); return; }
+    if (!view.rowList.length) { toast.info(tr("ไม่มีข้อมูลให้ export")); return; }
     const head = ['Mat No.', 'Part Name', 'UOM', 'Supplier', ...view.cols.map(c => `${c.line} (${c.shift})`), 'Gross', 'Stock in Line', 'Net', 'Qty/Kanban', 'Kanban'];
     const lines = view.rowList.map(r => {
       const per = kanbanStd[r.mat_no];

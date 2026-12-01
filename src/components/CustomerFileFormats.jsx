@@ -65,7 +65,7 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
     const { data, error } = await supabaseDR.from('customer_pull_formats')
       .select('code, name, customer_name, kind, col_map, is_active, note')
       .in('kind', ['order', 'forecast']).order('kind').order('code');
-    if (error) toast.error('โหลดทะเบียนฟอร์แมตไม่สำเร็จ — ระบบจะใช้ชื่อคอลัมน์ค่าสำรองในโค้ดแทน');
+    if (error) toast.error(tr("โหลดทะเบียนฟอร์แมตไม่สำเร็จ — ระบบจะใช้ชื่อคอลัมน์ค่าสำรองในโค้ดแทน"));
     setRows(data || []);
     setLoading(false);
   }, []);
@@ -81,7 +81,7 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
     const d = adding ? draft : draft;
     if (!d) return;
     const code = String(d.code || '').trim();
-    if (!code) { toast.error('ต้องมีรหัสฟอร์แมต (เช่น tsra_order)'); return; }
+    if (!code) { toast.error(tr("ต้องมีรหัสฟอร์แมต (เช่น tsra_order)")); return; }
     const missing = FIELDS.filter(f => f.required && !fromTags(d.col_map[f.key]).length);
     if (missing.length) {
       toast.error(`${tr("ต้องกรอกชื่อคอลัมน์ของ")}: ${missing.map(f => f.label).join(' · ')} — ${tr("ขาดตัวใดตัวหนึ่งระบบอ่านไฟล์ไม่ได้")}`);
@@ -98,10 +98,10 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
       ? await supabaseDR.from('customer_pull_formats').update(payload).eq('code', code).select('code')
       : await supabaseDR.from('customer_pull_formats').insert(payload).select('code');
     setBusy(false);
-    if (!checkWrite(res, 'บันทึกฟอร์แมตไฟล์')) return;
+    if (!checkWrite(res, tr("บันทึกฟอร์แมตไฟล์"))) return;
     // RLS ปฏิเสธ UPDATE = สำเร็จ 0 แถว ไม่มี error → ต้องนับแถว ห้ามขึ้นเขียวจาก !error
-    if (!res.data?.length) { toast.error('บันทึกไม่สำเร็จ (สิทธิ์ไม่พอ — ได้ 0 แถว)'); return; }
-    toast.success(d._edit ? 'อัปเดตฟอร์แมตแล้ว' : 'เพิ่มฟอร์แมตแล้ว — อัพไฟล์ของลูกค้าเจ้านี้ได้เลย');
+    if (!res.data?.length) { toast.error(tr("บันทึกไม่สำเร็จ (สิทธิ์ไม่พอ — ได้ 0 แถว)")); return; }
+    toast.success(d._edit ? tr("อัปเดตฟอร์แมตแล้ว") : tr("เพิ่มฟอร์แมตแล้ว — อัพไฟล์ของลูกค้าเจ้านี้ได้เลย"));
     setDraft(null); setAdding(false);
     await load(); onChanged?.();
   };
@@ -110,8 +110,8 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
     if (r.is_active && !await askConfirm(`${tr("ปิดใช้")} "${r.name || r.code}"?\n\n${tr("ไฟล์ของลูกค้าเจ้านี้จะอ่านไม่ออกจนกว่าจะเปิดกลับ (ข้อมูลที่นำเข้าไปแล้วไม่หาย")})`)) return;
     const res = await supabaseDR.from('customer_pull_formats')
       .update({ is_active: !r.is_active }).eq('code', r.code).select('code');
-    if (!checkWrite(res, 'เปลี่ยนสถานะฟอร์แมต')) return;
-    if (!res.data?.length) { toast.error('เปลี่ยนสถานะไม่สำเร็จ (สิทธิ์ไม่พอ — ได้ 0 แถว)'); return; }
+    if (!checkWrite(res, tr("เปลี่ยนสถานะฟอร์แมต"))) return;
+    if (!res.data?.length) { toast.error(tr("เปลี่ยนสถานะไม่สำเร็จ (สิทธิ์ไม่พอ — ได้ 0 แถว)")); return; }
     await load(); onChanged?.();
   };
 

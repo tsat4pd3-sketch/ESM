@@ -193,7 +193,7 @@ export default function NotificationConfig() {
 
   const saveOpenMin = async () => {
     const n = Math.round(Number(openMin))
-    if (!Number.isFinite(n) || n < 1) return toast.error('ใส่จำนวนนาที (อย่างน้อย 1)')
+    if (!Number.isFinite(n) || n < 1) return toast.error(tr("ใส่จำนวนนาที (อย่างน้อย 1)"))
     setBusy('openmin')
     const { error } = await supabaseDR.from('dt_alert_config')
       .upsert({ id: 1, open_alert_min: n, updated_at: new Date().toISOString() })
@@ -204,8 +204,8 @@ export default function NotificationConfig() {
   }
 
   const saveToken = async () => {
-    if (!canSetToken) return toast.error('บัญชีนี้ไม่มีสิทธิ์ตั้ง Bot Token (ต้องมี notification:set_token)')
-    if (!tokenInput.trim()) return toast.error('วาง token ก่อน')
+    if (!canSetToken) return toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ตั้ง Bot Token (ต้องมี notification:set_token)"))
+    if (!tokenInput.trim()) return toast.error(tr("วาง token ก่อน"))
     setBusy('token')
     const { error } = await supabase.rpc('set_bot_token', { p_token: tokenInput.trim() })
     setBusy(null)
@@ -213,7 +213,7 @@ export default function NotificationConfig() {
     setTokenInput('')
     const { data: ts } = await supabase.rpc('bot_token_status')
     if (ts) setTokenStatus(ts)
-    toast.success('บันทึก Bot Token แล้ว')
+    toast.success(tr("บันทึก Bot Token แล้ว"))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount
   useEffect(() => { load(); loadPmTeams().then(() => setTeamsVer(v => v + 1)) }, [])
@@ -229,18 +229,18 @@ export default function NotificationConfig() {
   const patchRoom = (id, key, val) => setRooms(prev => prev.map(r => r.id === id ? { ...r, [key]: val } : r))
 
   const saveRoom = async (room) => {
-    if (!room.name.trim()) return toast.error('ใส่ชื่อห้อง')
+    if (!room.name.trim()) return toast.error(tr("ใส่ชื่อห้อง"))
     setBusy(room.id)
     const { error } = await supabase.from('telegram_channels')
       .update({ name: room.name.trim(), chat_id: room.chat_id?.trim() || null, is_active: room.is_active, team: room.team || null })
       .eq('id', room.id)
     setBusy(null)
     if (error) return toast.error(error.message)
-    toast.success('บันทึกห้องแล้ว')
+    toast.success(tr("บันทึกห้องแล้ว"))
   }
 
   const addRoom = async () => {
-    if (!newRoom.name.trim()) return toast.error('ใส่ชื่อห้อง')
+    if (!newRoom.name.trim()) return toast.error(tr("ใส่ชื่อห้อง"))
     setBusy('new')
     const { data, error } = await supabase.from('telegram_channels')
       .insert({ name: newRoom.name.trim(), chat_id: newRoom.chat_id.trim() || null, sort_order: rooms.length + 1 })
@@ -249,7 +249,7 @@ export default function NotificationConfig() {
     if (error) return toast.error(error.message)
     setRooms(prev => [...prev, data])
     setNewRoom({ name: '', chat_id: '' })
-    toast.success('เพิ่มห้องแล้ว')
+    toast.success(tr("เพิ่มห้องแล้ว"))
   }
 
   const deleteRoom = async (room) => {
@@ -263,11 +263,11 @@ export default function NotificationConfig() {
       const cur = Array.isArray(r.channel_ids) ? r.channel_ids : []
       if (cur.includes(room.id)) await updateRule(r.event_key, { channel_ids: cur.filter(id => id !== room.id) })
     }
-    toast.success('ลบห้องแล้ว')
+    toast.success(tr("ลบห้องแล้ว"))
   }
 
   const testRoom = async (room) => {
-    if (!room.chat_id?.trim()) return toast.error('ใส่ chat_id ก่อนทดสอบ')
+    if (!room.chat_id?.trim()) return toast.error(tr("ใส่ chat_id ก่อนทดสอบ"))
     setBusy(`test-${room.id}`)
     try {
       const { data, error } = await supabase.functions.invoke('send-notification', {
@@ -275,9 +275,9 @@ export default function NotificationConfig() {
       })
       if (error) throw error
       if (data?.sent) toast.success(`${tr("ส่งทดสอบไป")} "${room.name}" ${tr("แล้ว — เช็คในกลุ่ม")}`)
-      else toast.error(data?.reason || 'ส่งไม่สำเร็จ — ตรวจ chat_id / บอทอยู่ในกลุ่มหรือยัง')
+      else toast.error(data?.reason || tr("ส่งไม่สำเร็จ — ตรวจ chat_id / บอทอยู่ในกลุ่มหรือยัง"))
     } catch (err) {
-      toast.error(err.message || 'ส่งไม่สำเร็จ')
+      toast.error(err.message || tr("ส่งไม่สำเร็จ"))
     } finally { setBusy(null) }
   }
 
@@ -316,12 +316,12 @@ export default function NotificationConfig() {
     const val = tplDraft.trim() ? tplDraft : null
     await updateRule(rule.event_key, { template: val })
     setEditingTpl(null)
-    toast.success(val ? 'บันทึกข้อความแล้ว' : 'กลับไปใช้ข้อความมาตรฐานของระบบ')
+    toast.success(val ? tr("บันทึกข้อความแล้ว") : tr("กลับไปใช้ข้อความมาตรฐานของระบบ"))
   }
   const resetTpl = async (rule) => {
     await updateRule(rule.event_key, { template: null })
     setEditingTpl(null)
-    toast.info('กลับไปใช้ข้อความมาตรฐานของระบบ')
+    toast.info(tr("กลับไปใช้ข้อความมาตรฐานของระบบ"))
   }
   const insertPh = (ph) => setTplDraft(d => `${d}${d && !d.endsWith(' ') && !d.endsWith('\n') ? ' ' : ''}{${ph}}`)
 

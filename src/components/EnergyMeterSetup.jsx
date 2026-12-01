@@ -100,7 +100,7 @@ export default function EnergyMeterSetup() {
     } catch (e) { toast.error(`${tr('บันทึกไม่สำเร็จ')}: ${e.message}`); } finally { setBusy(''); }
   };
   const remove = async (r) => {
-    if (!await askConfirm(`เอาตู้ "${labelOf(r)}" (มิเตอร์ ${r.scope_name}) ออกจากบอร์ดค่าไฟสด?\nข้อมูล/ประวัติของมิเตอร์ไม่หาย — เพิ่มกลับได้ภายหลัง`)) return;
+    if (!await askConfirm(`${tr("เอาตู้ \"")}${labelOf(r)}${tr("\" (มิเตอร์")} ${r.scope_name}${tr(") ออกจากบอร์ดค่าไฟสด?\nข้อมูล/ประวัติของมิเตอร์ไม่หาย — เพิ่มกลับได้ภายหลัง")}`)) return;
     setBusy(keyOf(r));
     try {
       await callAdmin('remove', { scope_kind: r.scope_kind, scope_name: r.scope_name });

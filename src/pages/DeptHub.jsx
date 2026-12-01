@@ -218,7 +218,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
     const res = await uploadMyAvatar(file, userAvatarUrl);
     if (!res.ok) { toast.error(res.message); return; }
     onAvatarSaved?.(res.url);
-    toast.success('เปลี่ยนรูปโปรไฟล์แล้ว');
+    toast.success(tr("เปลี่ยนรูปโปรไฟล์แล้ว"));
   };
 
   const profileItems = buildProfileMenu({

@@ -739,11 +739,11 @@ function SPCTab({ lineObjs, canRecord, canManage, canExport = false, partOpts = 
 
   const saveChar = async () => {
     const f = charModal;
-    if (!f.part_no.trim() || !f.characteristic.trim()) { toast.error('กรอก Part No. และชื่อจุดควบคุม'); return; }
+    if (!f.part_no.trim() || !f.characteristic.trim()) { toast.error(trI18n("กรอก Part No. และชื่อจุดควบคุม")); return; }
     /* 🔐 ด่านซ้ำตอนเขียนจริง — ไลน์ปลายทางมาจากฟอร์ม (เปลี่ยนได้) */
     const wc = canWriteLine(wctx, f.line_name, lineObjs);
-    if (!wc.ok) { toast.info(writeBlockText(wc, { what: 'จุดควบคุมของไลน์นี้' })); return; }
-    if (f.usl !== '' && f.lsl !== '' && Number(f.usl) <= Number(f.lsl)) { toast.error('USL ต้องมากกว่า LSL'); return; }
+    if (!wc.ok) { toast.info(writeBlockText(wc, { what: trI18n("จุดควบคุมของไลน์นี้") })); return; }
+    if (f.usl !== '' && f.lsl !== '' && Number(f.usl) <= Number(f.lsl)) { toast.error(trI18n("USL ต้องมากกว่า LSL")); return; }
     const payload = {
       part_no: f.part_no.trim(), part_name: f.part_name.trim() || null, line_name: f.line_name || null,
       characteristic: f.characteristic.trim(), unit: f.unit.trim() || null,
@@ -759,7 +759,7 @@ function SPCTab({ lineObjs, canRecord, canManage, canExport = false, partOpts = 
       ? await supabase.from('qa_characteristics').update(payload).eq('id', f.id)
       : await supabase.from('qa_characteristics').insert({ ...payload, created_by: fullName || null });
     if (error) { toast.error(`${trI18n("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
-    toast.success('บันทึกจุดควบคุมแล้ว ✓');
+    toast.success(trI18n("บันทึกจุดควบคุมแล้ว ✓"));
     setCharModal(null);
     loadChars();
   };
@@ -771,7 +771,7 @@ function SPCTab({ lineObjs, canRecord, canManage, canExport = false, partOpts = 
   };
   const saveMeasurementInner = async () => {
     if (!sel) return;
-    if (!selWrite.ok) { toast.info(writeBlockText(selWrite, { what: 'ผลวัดของไลน์นี้' })); return; }
+    if (!selWrite.ok) { toast.info(writeBlockText(selWrite, { what: trI18n("ผลวัดของไลน์นี้") })); return; }
     const vals = readings.map(v => Number(v));
     if (readings.some(v => v === '' || !Number.isFinite(Number(v)))) { toast.error(`${trI18n("กรอกค่าวัดให้ครบ")} ${sel.subgroup_size} ${trI18n("ค่า")}`); return; }
     const { error } = await supabase.from('qa_measurements').insert({
@@ -779,17 +779,17 @@ function SPCTab({ lineObjs, canRecord, canManage, canExport = false, partOpts = 
       readings: vals, operator_name: fullName || null, created_by: fullName || null,
     });
     if (error) { toast.error(`${trI18n("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
-    toast.success('บันทึกผลวัดแล้ว ✓');
+    toast.success(trI18n("บันทึกผลวัดแล้ว ✓"));
     setReadings(Array(sel.subgroup_size).fill(''));
     loadRows('manual', sel.id, limitN);
   };
 
   const delMeasurement = async (id) => {
-    if (!selWrite.ok) { toast.info(writeBlockText(selWrite, { what: 'ผลวัดของไลน์นี้' })); return; }
-    if (!await askConfirm('ลบผลวัดชุดนี้?')) return;
+    if (!selWrite.ok) { toast.info(writeBlockText(selWrite, { what: trI18n("ผลวัดของไลน์นี้") })); return; }
+    if (!await askConfirm(trI18n("ลบผลวัดชุดนี้?"))) return;
     const { error } = await supabase.from('qa_measurements').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
-    toast.success('ลบแล้ว');
+    toast.success(trI18n("ลบแล้ว"));
     loadRows('manual', selId, limitN);
   };
 
@@ -1261,9 +1261,9 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
   };
   const createNCRInner = async () => {
     /* ด่านชั้น 2 — ซ่อนปุ่มไม่ใช่ด่าน (โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / ยิงตรง) · NCR = บันทึกคุณภาพมีเลขที่ */
-    if (!canRecord) { toast.error('เปิด/แก้ NCR ต้องมีสิทธิ์ qa:record'); return; }
+    if (!canRecord) { toast.error(trI18n("เปิด/แก้ NCR ต้องมีสิทธิ์ qa:record")); return; }
     const f = createModal;
-    if (!f.defect_desc.trim()) { toast.error('กรอกรายละเอียดของเสีย'); return; }
+    if (!f.defect_desc.trim()) { toast.error(trI18n("กรอกรายละเอียดของเสีย")); return; }
     /* ✏️ แก้หัวใบที่เปิดผิด (19/10 · หน้างานแจ้ง "เปิดผิดแก้ไม่ได้") — ฟอร์มเดียวกับตอนเปิด ไม่ออกเลขใหม่ */
     if (f.id) {
       const ok = checkWriteRows(await supabase.from('qa_ncr').update({
@@ -1281,7 +1281,7 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
       return;
     }
     const ncr_no = await nextDocNo('qa_ncr', 'ncr_no', 'NCR');
-    if (!ncr_no) { toast.error('ออกเลขที่ NCR ไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง'); return; }
+    if (!ncr_no) { toast.error(trI18n("ออกเลขที่ NCR ไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง")); return; }
     const ins = await supabase.from('qa_ncr').insert({
       ncr_no, report_date: f.report_date || getWorkDate(),
       line_name: f.line_name || null, part_no: f.part_no.trim() || null, part_name: f.part_name.trim() || null,
@@ -1307,13 +1307,13 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
 
   /* ❌ ยกเลิก NCR ที่เปิดผิด/ใบซ้ำ — ไม่ลบ (เลขที่ต้องสอบย้อนได้) · เหตุผลบังคับ (DB check) · ผูก 8D แล้ว = ห้าม */
   const cancelNCR = async (n) => {
-    if (!canManage) { toast.error('ยกเลิกใบ NCR ต้องมีสิทธิ์ qa:manage'); return; }
+    if (!canManage) { toast.error(trI18n("ยกเลิกใบ NCR ต้องมีสิทธิ์ qa:manage")); return; }
     const { count, error: eC } = await supabase.from('qa_capa').select('id', { count: 'exact', head: true }).eq('ncr_id', n.id);
-    if (eC || count == null) { toast.error('ตรวจใบ 8D ที่ผูกอยู่ไม่สำเร็จ — ยังยกเลิกไม่ได้'); return; }
+    if (eC || count == null) { toast.error(trI18n("ตรวจใบ 8D ที่ผูกอยู่ไม่สำเร็จ — ยังยกเลิกไม่ได้")); return; }
     if (count > 0) { toast.error(`${n.ncr_no} ${trI18n("มีใบ 8D ผูกอยู่")} ${count} ${trI18n("ใบ — ยกเลิกไม่ได้ (ปิดผ่านขั้นตอนปกติแทน")})`); return; }
     const reason = window.prompt(`${trI18n("ยกเลิก")} ${n.ncr_no} — ${trI18n("เหตุผล (เช่น เปิดซ้ำกับ NCR-xxx / ควรเป็นเคลมลูกค้า")}):`);
     if (reason == null) return;
-    if (!reason.trim()) { toast.error('ต้องใส่เหตุผลการยกเลิก'); return; }
+    if (!reason.trim()) { toast.error(trI18n("ต้องใส่เหตุผลการยกเลิก")); return; }
     const ok = checkWriteRows(await supabase.from('qa_ncr').update({
       status: 'cancelled', cancel_reason: reason.trim(), cancelled_by: fullName || null, cancelled_at: new Date().toISOString(),
     }).eq('id', n.id).select('id'), `${trI18n("ยกเลิก")} ${n.ncr_no}`);
@@ -1323,9 +1323,9 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
   };
 
   const updateNCR = async (id, patch, msg) => {
-    if (!canRecord) { toast.error('แก้ใบ NCR ต้องมีสิทธิ์ qa:record'); return false; }
+    if (!canRecord) { toast.error(trI18n("แก้ใบ NCR ต้องมีสิทธิ์ qa:record")); return false; }
     // นับแถวที่เขียนจริง (กฎเขียน DB ข้อ 2) — RLS ปฏิเสธ UPDATE = 0 แถวไม่มี error
-    if (!checkWriteRows(await supabase.from('qa_ncr').update(patch).eq('id', id).select('id'), msg || 'บันทึกใบ NCR')) return false;
+    if (!checkWriteRows(await supabase.from('qa_ncr').update(patch).eq('id', id).select('id'), msg || trI18n("บันทึกใบ NCR"))) return false;
     toast.success(msg);
     await load();
     const { data } = await supabase.from('qa_ncr').select('*').eq('id', id).single();
@@ -1465,7 +1465,7 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <button style={ghostBtn} onClick={() => onOpenCapa(detail)}>{trI18n('เปิด 8D CAPA จาก NCR นี้')}</button>
                 <button style={btnSt('var(--amber)')} onClick={() => {
-                  if (!edit.containment.trim()) { toast.error('กรอกมาตรการกักกันก่อน'); return; }
+                  if (!edit.containment.trim()) { toast.error(trI18n("กรอกมาตรการกักกันก่อน")); return; }
                   updateNCR(detail.id, {
                     containment: edit.containment.trim(), root_cause: edit.root_cause.trim() || null,
                     status: detail.status === 'open' ? 'containment' : detail.status,
@@ -1474,7 +1474,7 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
                 {canManage && (
                   <>
                     <button style={btnSt('var(--blue)')} onClick={() => {
-                      if (!edit.disposition) { toast.error('เลือก disposition ก่อน'); return; }
+                      if (!edit.disposition) { toast.error(trI18n("เลือก disposition ก่อน")); return; }
                       updateNCR(detail.id, {
                         containment: edit.containment.trim() || null, root_cause: edit.root_cause.trim() || null,
                         disposition: edit.disposition, disposition_note: edit.disposition_note.trim() || null,
@@ -1482,7 +1482,7 @@ function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
                       }, 'บันทึก disposition แล้ว ✓');
                     }}>{trI18n('บันทึก Disposition')}</button>
                     <button style={btnSt('var(--green)')} onClick={() => {
-                      if (!detail.disposition && !edit.disposition) { toast.error('ต้องมี disposition ก่อนปิดรายการ'); return; }
+                      if (!detail.disposition && !edit.disposition) { toast.error(trI18n("ต้องมี disposition ก่อนปิดรายการ")); return; }
                       updateNCR(detail.id, {
                         status: 'closed', closed_at: new Date().toISOString(), closed_by: fullName || null,
                         ...(edit.disposition ? { disposition: edit.disposition, disposition_note: edit.disposition_note.trim() || null, disposition_by: fullName || null } : {}),
@@ -1569,7 +1569,7 @@ function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs = [], 
     if (prefill._openId) {
       supabase.from('qa_capa').select('*, qa_ncr(ncr_no, source, part_no, line_name)').eq('id', prefill._openId).single()
         .then(({ data, error }) => {
-          if (error || !data) { toast.error('เปิดใบ 8D ไม่สำเร็จ'); return; }
+          if (error || !data) { toast.error(trI18n("เปิดใบ 8D ไม่สำเร็จ")); return; }
           setDetail({
             ...data, ncr_no: data.qa_ncr?.ncr_no,
             ncr_source: data.qa_ncr?.source || 'customer',   // มาจากเคลม = หลุดถึงลูกค้าเสมอ
@@ -1604,10 +1604,10 @@ function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs = [], 
   };
   const saveInner = async (extra = {}, msg = 'บันทึกแล้ว ✓') => {
     const f = { ...detail, ...extra };
-    if (!f.title?.trim()) { toast.error('กรอกหัวข้อ CAPA'); return; }
+    if (!f.title?.trim()) { toast.error(trI18n("กรอกหัวข้อ CAPA")); return; }
     /* 🔐 ด่านซ้ำตอนกดจริง (ซ่อนปุ่มอย่างเดียวไม่พอ — เปิดใบตรงจาก NCR/เคลมได้) */
     const w = canWriteLine(wctx, capaLineOf(f), lineObjs);
-    if (!w.ok) { toast.info(writeBlockText(w, { what: 'ใบ 8D ของไลน์นี้' })); return; }
+    if (!w.ok) { toast.info(writeBlockText(w, { what: trI18n("ใบ 8D ของไลน์นี้") })); return; }
     const payload = {
       ncr_id: f.ncr_id || null, title: f.title.trim(),
       owner_name: f.owner_name?.trim() || null, due_date: f.due_date || null,
@@ -1631,7 +1631,7 @@ function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs = [], 
     const EFF_COLS = ['d6_effective_from', 'eff_window_days', 'eff_defect_type_id', 'eff_defect_type_label', 'eff_verdict', 'eff_measured_at', 'eff_snapshot'];
     // ใบใหม่: ออกเลขครั้งเดียวก่อนเขียน — ออกไม่ได้ = ไม่บันทึก (ห้าม insert capa_no null/เลขซ้ำ)
     const newCapaNo = f.id ? null : await nextDocNo('qa_capa', 'capa_no', 'CAPA');
-    if (!f.id && !newCapaNo) { toast.error('ออกเลขที่ CAPA ไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง'); return; }
+    if (!f.id && !newCapaNo) { toast.error(trI18n("ออกเลขที่ CAPA ไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง")); return; }
     const write = async (p) => (f.id
       ? supabase.from('qa_capa').update(p).eq('id', f.id)
       : supabase.from('qa_capa').insert({ ...p, capa_no: newCapaNo, created_by: fullName || null }));
@@ -1640,7 +1640,7 @@ function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs = [], 
       const slim = { ...payload };
       EFF_COLS.forEach((c) => delete slim[c]);
       ({ error } = await write(slim));
-      if (!error) toast.error('บันทึกแล้ว แต่ยังเก็บ "ผลวัดประสิทธิผล" ไม่ได้ — ยังไม่ได้ apply migration 20260818_capa_effectiveness (แจ้ง admin)');
+      if (!error) toast.error(trI18n("บันทึกแล้ว แต่ยังเก็บ \"ผลวัดประสิทธิผล\" ไม่ได้ — ยังไม่ได้ apply migration 20260818_capa_effectiveness (แจ้ง admin)"));
     }
     if (error) { toast.error(`${trI18n("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
     // แจ้งเฉพาะตอน "เปิดใบใหม่" — แก้ระหว่างทาง/ปิดใบไม่ต้องเด้งซ้ำ
@@ -1826,28 +1826,28 @@ function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs = [], 
               {canRecord && <button style={btnSt('var(--amber)')} onClick={() => save({ status: detail.id ? (detail.status === 'open' ? 'in_progress' : detail.status) : 'open' })}>{trI18n('บันทึก')}</button>}
               {canRecord && detail.id && detail.status !== 'verify' && (
                 <button style={btnSt('var(--blue)')} onClick={() => {
-                  if (!detail.d5_corrective?.trim()) { toast.error('กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจ'); return; }
+                  if (!detail.d5_corrective?.trim()) { toast.error(trI18n("กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจ")); return; }
                   /* ไม่ตั้งวันที่มาตรการมีผล = ระบบวัดผลไม่ได้ และจะไม่มีวันเตือนว่าถึงเวลาสรุป
                      → เตือนแบบไม่บล็อก (ยังไม่ apply migration ก็ต้องส่งตรวจได้ตามปกติ) */
-                  if (!detail.d6_effective_from) toast.info('แนะนำ: กรอก "วันที่มาตรการมีผลจริง" ในแผง 📉 ประสิทธิผล ไม่งั้นระบบวัดผลให้ไม่ได้');
+                  if (!detail.d6_effective_from) toast.info(trI18n("แนะนำ: กรอก \"วันที่มาตรการมีผลจริง\" ในแผง 📉 ประสิทธิผล ไม่งั้นระบบวัดผลให้ไม่ได้"));
                   save({ status: 'verify' }, 'ส่งตรวจประสิทธิผลแล้ว ✓');
                 }}>{trI18n('ส่งตรวจประสิทธิผล')}</button>
               )}
               {canManage && detail.id && (
                 <button style={btnSt('var(--green)')} onClick={async () => {
-                  if (!detail.effectiveness?.trim()) { toast.error('กรอกผลตรวจประสิทธิผลก่อนปิด'); return; }
+                  if (!detail.effectiveness?.trim()) { toast.error(trI18n("กรอกผลตรวจประสิทธิผลก่อนปิด")); return; }
                   /* ด่านเรื่องเอกสาร PE — IATF §10.2.3/10.2.4 บังคับให้ทบทวน PFMEA/Control Plan
                      ⚠️ soft gate โดยตั้งใจ: บังคับให้ "ตอบ" ไม่ได้บังคับให้ "แก้เสร็จ"
                         (แข็งเกินไปคนจะเลี่ยงด้วยการไม่เปิด CAPA เลย ซึ่งแย่กว่า) */
                   const pe = detail.pe_review_status || 'pending';
-                  if (pe === 'pending') { toast.error('ก่อนปิด ต้องสรุปเรื่องเอกสาร PE ก่อน — เลือกว่า "แก้แล้ว" หรือ "ไม่ต้องแก้ (พร้อมเหตุผล)"'); return; }
-                  if (pe === 'na' && !detail.pe_review_note?.trim()) { toast.error('เลือก "ไม่ต้องแก้" ต้องระบุเหตุผล — auditor จะถามข้อนี้'); return; }
+                  if (pe === 'pending') { toast.error(trI18n("ก่อนปิด ต้องสรุปเรื่องเอกสาร PE ก่อน — เลือกว่า \"แก้แล้ว\" หรือ \"ไม่ต้องแก้ (พร้อมเหตุผล)\"")); return; }
+                  if (pe === 'na' && !detail.pe_review_note?.trim()) { toast.error(trI18n("เลือก \"ไม่ต้องแก้\" ต้องระบุเหตุผล — auditor จะถามข้อนี้")); return; }
 
                   /* ── ด่านประสิทธิผล (IATF §10.2.4) — เตือนดัง แต่ไม่บล็อก ──
                      ตัวเลขบอกว่ายังไม่ลด = ปิดได้ถ้าคนยืนยัน แต่ต้อง stamp ไว้ให้เห็นตลอดไป
                      (บล็อกแข็ง คนจะเลี่ยงด้วยการไม่ตั้งค่าการวัดเลย ซึ่งแย่กว่า) */
                   const { j, m, busy } = effRef.current || {};
-                  if (busy && !await askConfirm('ตัวเลขประสิทธิผลยังคำนวณไม่เสร็จ — ปิดใบเลยไหม? (ผลที่บันทึกอาจไม่ใช่ค่าล่าสุด)')) return;
+                  if (busy && !await askConfirm(trI18n("ตัวเลขประสิทธิผลยังคำนวณไม่เสร็จ — ปิดใบเลยไหม? (ผลที่บันทึกอาจไม่ใช่ค่าล่าสุด)"))) return;
                   const n = (v) => (Math.round((v || 0) * 10) / 10).toFixed(1);
                   if (j && (j.verdict === 'not_effective' || j.verdict === 'worse')) {
                     if (!await askConfirm(
@@ -1917,7 +1917,7 @@ function InstrumentTab({ lineObjs, canManage }) {
 
   const save = async () => {
     const f = modal;
-    if (!f.code.trim() || !f.name.trim()) { toast.error('กรอกรหัสและชื่อเครื่องมือ'); return; }
+    if (!f.code.trim() || !f.name.trim()) { toast.error(trI18n("กรอกรหัสและชื่อเครื่องมือ")); return; }
     const payload = {
       code: f.code.trim(), name: f.name.trim(), inst_type: f.inst_type.trim() || null,
       brand: f.brand.trim() || null, serial_no: f.serial_no.trim() || null,
@@ -1928,13 +1928,13 @@ function InstrumentTab({ lineObjs, canManage }) {
       cert_no: f.cert_no.trim() || null, status: f.status, remark: f.remark.trim() || null,
     };
     const wi = canWriteLine(instCtx, f.line_name, lineObjs);
-    if (!wi.ok) { toast.info(writeBlockText(wi, { what: 'เครื่องมือวัดของไลน์นี้' })); return; }
+    if (!wi.ok) { toast.info(writeBlockText(wi, { what: trI18n("เครื่องมือวัดของไลน์นี้") })); return; }
     const { error } = f.id
       ? await supabase.from('qa_instruments').update(payload).eq('id', f.id)
       : await supabase.from('qa_instruments').insert(payload);
     if (error) { toast.error(`${trI18n("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
     invalidateInstruments(); // cache ทะเบียนเครื่องมือกลาง (useInstruments) — ให้ <InstrumentSelect> หน้าอื่นเห็นของใหม่
-    toast.success('บันทึกแล้ว ✓');
+    toast.success(trI18n("บันทึกแล้ว ✓"));
     setModal(null);
     load();
   };

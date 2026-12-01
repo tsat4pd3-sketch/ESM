@@ -158,8 +158,8 @@ export default function FeedbackModal({ onClose }) {
                 status: row.status === 'new' ? 'seen' : row.status })
       .eq('id', row.id).select('id');
     setSavingNote('');
-    if (!checkWrite(res, 'บันทึกคำตอบ')) return;
-    if (!res.data?.length) { toast.error('บันทึกคำตอบไม่สำเร็จ — ไม่มีสิทธิ์แก้เรื่องนี้'); return }
+    if (!checkWrite(res, tr("บันทึกคำตอบ"))) return;
+    if (!res.data?.length) { toast.error(tr("บันทึกคำตอบไม่สำเร็จ — ไม่มีสิทธิ์แก้เรื่องนี้")); return }
     // แจ้งเข้ากระดิ่ง 🔔 ของคนแจ้ง — ไม่งั้นเขาไม่รู้ว่ามีคำตอบแล้ว (best-effort ห้ามทำ flow พัง)
     const { data: { user } } = await supabase.auth.getUser();
     if (row.user_id && row.user_id !== user?.id) {
@@ -169,7 +169,7 @@ export default function FeedbackModal({ onClose }) {
         body: text.slice(0, 160),
       }).then(({ error }) => { if (error) console.warn('feedback reply notify:', error.message); });
     }
-    toast.success('ส่งคำตอบให้ผู้แจ้งแล้ว');
+    toast.success(tr("ส่งคำตอบให้ผู้แจ้งแล้ว"));
     setRows(rs => rs.map(r => r.id === row.id
       ? { ...r, admin_note: text, handled_by: fullName, handled_at: new Date().toISOString(), status: r.status === 'new' ? 'seen' : r.status }
       : r));
@@ -185,13 +185,13 @@ export default function FeedbackModal({ onClose }) {
     // 1) อัปรูปก่อน (ถ้ามี) — ล้มตรงนี้ = ไม่เขียนแถวเลย ผู้ใช้แก้แล้วกดส่งใหม่ได้ ไม่มีของค้างครึ่งทาง
     let urls = [], paths = [];
     if (shots.length) {
-      if (!user?.id) { setSaving(false); toast.error('เซสชันหมดอายุ — เข้าสู่ระบบใหม่แล้วส่งอีกครั้ง'); return; }
+      if (!user?.id) { setSaving(false); toast.error(tr("เซสชันหมดอายุ — เข้าสู่ระบบใหม่แล้วส่งอีกครั้ง")); return; }
       try { ({ urls, paths } = await uploadShots(user.id)); }
       catch (e) {
         setSaving(false);
         // เก็บกวาดรูปที่อัปไปแล้วก่อนจะพัง ไม่งั้นเหลือไฟล์กำพร้าใน storage
         await Promise.allSettled(paths.map(pt => supabase.storage.from('feedback-images').remove([pt])));
-        toast.error(e.message || 'อัปรูปไม่สำเร็จ');
+        toast.error(e.message || tr("อัปรูปไม่สำเร็จ"));
         return;
       }
     }
@@ -207,7 +207,7 @@ export default function FeedbackModal({ onClose }) {
     if (error && urls.length && /images/i.test(error.message || '')) {
       console.warn('[feedback] ไม่มีคอลัมน์ images — ส่งเฉพาะข้อความ', error);
       ({ error } = await supabase.from('user_feedback').insert({ ...row, images: undefined }));
-      if (!error) toast.info('ส่งข้อความแล้ว แต่รูปยังไม่เข้าระบบ (ยังไม่ได้ apply migration images) — แจ้ง admin');
+      if (!error) toast.info(tr("ส่งข้อความแล้ว แต่รูปยังไม่เข้าระบบ (ยังไม่ได้ apply migration images) — แจ้ง admin"));
     }
     setSaving(false);
     if (error) {
@@ -215,7 +215,7 @@ export default function FeedbackModal({ onClose }) {
       await Promise.allSettled(paths.map(pt => supabase.storage.from('feedback-images').remove([pt])));
       // ห้ามขึ้นว่าส่งสำเร็จทั้งที่ไม่เข้า — คนหน้างานจะรอคำตอบที่ไม่มีวันมา
       toast.error(error.code === '42P01'
-        ? 'ยังเปิดใช้งานกล่อง feedback ไม่ได้ — ยังไม่ได้ apply migration user_feedback (แจ้ง admin)'
+        ? tr("ยังเปิดใช้งานกล่อง feedback ไม่ได้ — ยังไม่ได้ apply migration user_feedback (แจ้ง admin)")
         : `${tr("ส่งไม่สำเร็จ")}: ${error.message}`);
       return;
     }
@@ -230,7 +230,7 @@ export default function FeedbackModal({ onClose }) {
         ...(urls.length ? [`🖼 ${tr("แนบ")} ${urls.length} ${tr("รูป")}`, ...urls] : []),
       ],
     });
-    toast.success('ส่งแล้ว ขอบคุณครับ 🙏 ทีมงานจะตามให้');
+    toast.success(tr("ส่งแล้ว ขอบคุณครับ 🙏 ทีมงานจะตามให้"));
     shots.forEach(sh => URL.revokeObjectURL(sh.preview));
     setMsg(''); setShots([]); load();
   };
@@ -252,7 +252,7 @@ export default function FeedbackModal({ onClose }) {
      (ถ้ารัน Claude Code แบบ interactive แล้วกดอนุมัติ MCP ได้ ก็อ่านตรงได้ ไม่ต้องใช้ปุ่มนี้) */
   const copyForClaude = async () => {
     const list = shown;
-    if (!list.length) { toast.info('ไม่มีเรื่องให้คัดลอก'); return; }
+    if (!list.length) { toast.info(tr("ไม่มีเรื่องให้คัดลอก")); return; }
     const byPage = {};
     list.forEach(r => { const k = r.page_path || tr('(ไม่ระบุหน้า)'); byPage[k] = (byPage[k] || 0) + 1; });
     const head = `feedback ${tr("จากผู้ใช้")} ${list.length} ${tr("เรื่อง (ดึงเมื่อ")} ${fmt(new Date().toISOString())})\n`
@@ -276,7 +276,7 @@ export default function FeedbackModal({ onClose }) {
       document.body.appendChild(ta); ta.select();
       const ok = document.execCommand?.('copy');
       document.body.removeChild(ta);
-      ok ? toast.success(`${tr("คัดลอก")} ${list.length} ${tr("เรื่องแล้ว")}`) : toast.error('คัดลอกไม่สำเร็จ — เบราว์เซอร์ไม่อนุญาต');
+      ok ? toast.success(`${tr("คัดลอก")} ${list.length} ${tr("เรื่องแล้ว")}`) : toast.error(tr("คัดลอกไม่สำเร็จ — เบราว์เซอร์ไม่อนุญาต"));
     }
   };
 

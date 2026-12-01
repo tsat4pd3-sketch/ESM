@@ -665,13 +665,13 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     due_date: '', target_value: '', ...pre,
   });
   const saveAction = async () => {
-    if (!modal.problem.trim()) return toast.error('ระบุปัญหา/สิ่งที่ต้องทำก่อน');
+    if (!modal.problem.trim()) return toast.error(tr("ระบุปัญหา/สิ่งที่ต้องทำก่อน"));
     /* 🔴 ต้องตรวจ "ค่าที่จะเขียนจริง" ไม่ใช่ขอบเขตที่กำลังดู (QC audit 15/10)
        `sec` มาจากไลน์ที่เลือกในฟอร์ม ซึ่งอาจเป็นส่วนงานอื่นแม้ขอบเขตที่ดูจะเป็นของเรา
        (`<LineSelect>` fail-open เมื่อ `sections` ว่าง) ⇒ คำนวณ `sec` ก่อน แล้วค่อยตรวจ */
     const sec = modal.line_name ? (secOfLine[modal.line_name] || secFilter || null) : (secFilter || null);
     const wSec = canWriteUnit({ role, section: homeSection, sections, allUnits, respCostCenters, scopeIdx }, sec, { unknownTarget: 'block' });
-    if (!wSec.ok) return toast.info(writeBlockText(wSec, { what: 'ใบ Action ของส่วนงานนี้', unit: sec }));
+    if (!wSec.ok) return toast.info(writeBlockText(wSec, { what: tr("ใบ Action ของส่วนงานนี้"), unit: sec }));
     setSaving(true);
     try {
       const { data: { user } = {} } = await supabase.auth.getUser();
@@ -682,7 +682,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
         source: 'obeya', kpi_key: modal.kpi_key || null,
         target_value: modal.target_value === '' ? null : Number(modal.target_value),
         created_by: user?.id || null, created_by_name: fullName || null,
-      }).select('id'), 'ตั้ง Action Item');
+      }).select('id'), tr("ตั้ง Action Item"));
       if (!ok) return;
       notifyEvent({
         event: 'meeting_action_assigned', type: 'info', ref_table: 'meeting_action_items',
@@ -694,7 +694,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           modal.due_date ? `⏰ ${tr("กำหนดเสร็จ")} ${modal.due_date}` : '',
         ],
       });
-      toast.success('ตั้ง Action Item แล้ว');
+      toast.success(tr("ตั้ง Action Item แล้ว"));
       setModal(null);
       loadActions();
     } finally { setSaving(false); }
@@ -702,13 +702,13 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   const setStatus = async (a, status, extra = null) => {
     /* 🔐 ปิด/เลื่อนใบของส่วนงานอื่นไม่ได้ — ตัดสินจาก section ของ "ใบนั้น" ไม่ใช่ขอบเขตที่กำลังดู */
     const w = canWriteUnit({ role, section: homeSection, sections, allUnits, respCostCenters, scopeIdx }, a?.section);
-    if (!w.ok) return toast.info(writeBlockText(w, { what: 'ใบ Action นี้', unit: a?.section }));
+    if (!w.ok) return toast.info(writeBlockText(w, { what: tr("ใบ Action นี้"), unit: a?.section }));
     const patch = { status, updated_at: new Date().toISOString(), ...(extra || {}) };
     if (status === 'done') patch.done_at = new Date().toISOString();
     // ⚠️ RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" ⇒ ต้องนับแถวจริง ห้ามเชื่อ !error
     const res = await supabase.from('meeting_action_items').update(patch).eq('id', a.id).select('id');
-    if (!checkWrite(res, 'อัพเดท Action')) return false;
-    if (!res.data?.length) { toast.error('ไม่มีสิทธิ์อัพเดทใบนี้ (ติดต่อผู้ดูแลระบบ)'); return false; }
+    if (!checkWrite(res, tr("อัพเดท Action"))) return false;
+    if (!res.data?.length) { toast.error(tr("ไม่มีสิทธิ์อัพเดทใบนี้ (ติดต่อผู้ดูแลระบบ)")); return false; }
     setActions(prev => prev.map(x => (x.id === a.id ? { ...x, ...patch } : x)));
     return true;
   };
@@ -732,7 +732,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     const ok = await setStatus(closing.a, 'done', extra);
     setCloseSaving(false);
     if (!ok) { if (url) removeActionImg(url); return; }
-    toast.success('ปิดงานแล้ว');
+    toast.success(tr("ปิดงานแล้ว"));
     setClosing(null);
   };
 
@@ -1357,7 +1357,7 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
     if (!(n >= 0) || v === '') { toast.error(tr('กรอกค่าแรงเป็นตัวเลข ≥ 0')); return; }
     setBusy(true);
     const ok = checkWriteRows(await supabase.from('obeya_cost_settings').update({ ot_wage_per_hour: n, updated_by_name: fullName || null }).eq('id', 'default').select('id'),
-      tr('ค่าแรงมาตรฐาน OT'), { zeroMsg: 'ไม่มีสิทธิ์ kpi:manage' });
+      tr('ค่าแรงมาตรฐาน OT'), { zeroMsg: tr("ไม่มีสิทธิ์ kpi:manage") });
     setBusy(false);
     if (ok) { toast.success(`${tr('ตั้งค่าแรง OT')} ${n.toLocaleString('en-US')} ${tr('บาท/ชม. แล้ว')}`); onSaved(n); }
   };

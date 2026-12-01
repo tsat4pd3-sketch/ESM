@@ -71,9 +71,9 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
   const [busy, setBusy] = useState('');
 
   const save = async (varKey, sk, month, raw) => {
-    if (!canManage) { toast.error(blockText || 'ไม่มีสิทธิ์กรอกตัวเลขฐานของขอบเขตนี้'); return; }
+    if (!canManage) { toast.error(blockText || tr("ไม่มีสิทธิ์กรอกตัวเลขฐานของขอบเขตนี้")); return; }
     const value = raw === '' ? null : Number(raw);
-    if (raw !== '' && !Number.isFinite(value)) { toast.error('กรอกเป็นตัวเลขเท่านั้น'); return; }
+    if (raw !== '' && !Number.isFinite(value)) { toast.error(tr("กรอกเป็นตัวเลขเท่านั้น")); return; }
     const existing = base.row(sk, varKey, month);
     const prev = existing?.value == null ? null : Number(existing.value);
     if (prev === value) return;
@@ -93,14 +93,14 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
        `save()` เช็ค `canManage` ถูกแล้ว แต่ทางนำเข้า Excel ไม่เช็คเลย — พึ่งด่านชั้น UI ชั้นเดียว
        (`KpiBaseImportModal` กรองด้วย `canPlant`/`canUnit`) ⇒ สลับ props/เรียกจากที่อื่นเมื่อไหร่
        คนที่ถือ `kpi:manage` ที่ขอบเขตหน่วย จะเขียน **ยอดขาย/COGS กลางของโรงงาน** ได้เงียบๆ */
-    if (!canManage) { toast.error(blockText || 'ไม่มีสิทธิ์กรอกตัวเลขฐานของขอบเขตนี้'); return 0; }
+    if (!canManage) { toast.error(blockText || tr("ไม่มีสิทธิ์กรอกตัวเลขฐานของขอบเขตนี้")); return 0; }
     let n = 0, fail = 0;
     for (const [varKey, byMonth] of Object.entries(values)) {
       const lvl = [...BASE_VARS_BY_LEVEL.plant, ...BASE_VARS_BY_LEVEL.unit].find(v => v.key === varKey)?.level;
       /* 🔴 ตัวแปรระดับ "ทั้งโรงงาน" เขียนได้เฉพาะตอนยืนอยู่ที่ขอบเขตทั้งโรงงาน (เท่ากับ `canPlant`
          ที่ส่งเข้าโมดัล) — เช็คซ้ำที่นี่ ไม่ใช่เชื่อว่าโมดัลกรองมาแล้ว */
       if (lvl === 'plant' && !plant) {
-        toast.error('ยอดกลางของโรงงาน (ยอดขาย/COGS) กรอกได้ที่ขอบเขต "ทั้งโรงงาน" เท่านั้น');
+        toast.error(tr("ยอดกลางของโรงงาน (ยอดขาย/COGS) กรอกได้ที่ขอบเขต \"ทั้งโรงงาน\" เท่านั้น"));
         fail++; continue;
       }
       const sk = lvl === 'plant' ? PLANT_BASE_KEY : mySk;

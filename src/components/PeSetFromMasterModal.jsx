@@ -24,8 +24,8 @@ export default function PeSetFromMasterModal({ masters, masterItems, lines, role
   const move = (i, d) => setChosen(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j], n[i]]; return n; });
 
   const create = async () => {
-    if (!form.part_no?.trim()) return toast.error('กรอก Part No.');
-    if (!chosen.length) return toast.error('เลือกกระบวนการอย่างน้อย 1');
+    if (!form.part_no?.trim()) return toast.error(tr("กรอก Part No."));
+    if (!chosen.length) return toast.error(tr("เลือกกระบวนการอย่างน้อย 1"));
     setSaving(true);
     const { data: set, error: e1 } = await supabase.from('pe_doc_sets').insert({
       part_no: form.part_no.trim(), part_name: form.part_name?.trim() || null, model: form.model?.trim() || null, customer: form.customer?.trim() || null,

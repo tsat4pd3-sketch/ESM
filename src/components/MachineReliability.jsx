@@ -113,7 +113,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       .eq('is_active', true)
       .then(({ data, error }) => {
         if (!alive) return;
-        if (error) toast.error('โหลดนโยบายเวลาพักไม่สำเร็จ — เวลาเดินเครื่องจะสูงกว่าจริง');
+        if (error) toast.error(trI18n("โหลดนโยบายเวลาพักไม่สำเร็จ — เวลาเดินเครื่องจะสูงกว่าจริง"));
         setBreaks(data || []);
       });
     return () => { alive = false; };

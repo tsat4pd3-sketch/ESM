@@ -136,7 +136,7 @@ export default function QaPieceStepper({
   };
 
   const submitPiece = () => {
-    if (!canRecord) { toast.error('ไม่มีสิทธิ์บันทึกผลตรวจ'); return; }
+    if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์บันทึกผลตรวจ")); return; }
     if (missing.length) {
       toast.error(`${tr("บันทึกไม่ได้ — ยังไม่ได้ตรวจ")} ${missing.length} ${tr("จุด")} (#${missing.slice(0, 10).map(i => i.balloon_no || '?').join(', #')}${missing.length > 10 ? ' …' : ''}) — ${tr("ต้องครบทุกจุดก่อนบันทึกชิ้น")}`);
       setMissJump(j => ({ id: missing[0].id, n: (j?.n || 0) + 1, at: Date.now() })); return;
@@ -158,16 +158,16 @@ export default function QaPieceStepper({
   };
 
   const submitDispo = () => {
-    if (!dispo.disposition) { toast.error('เลือก disposition ของชิ้นที่ตก'); return; }
-    if (!dispo.remark.trim()) { toast.error('ต้อง remark ว่าจะทำอะไรกับชิ้นนี้ (ชิ้นที่ตกไม่ใช่ defect อัตโนมัติ แต่ต้องมีเหตุผลกำกับ)'); return; }
+    if (!dispo.disposition) { toast.error(tr("เลือก disposition ของชิ้นที่ตก")); return; }
+    if (!dispo.remark.trim()) { toast.error(tr("ต้อง remark ว่าจะทำอะไรกับชิ้นนี้ (ชิ้นที่ตกไม่ใช่ defect อัตโนมัติ แต่ต้องมีเหตุผลกำกับ)")); return; }
     onSavePiece({ ...dispo.payload, disposition: dispo.disposition, remark: dispo.remark.trim() });
     setDispo(null);
   };
 
   const submitAction = () => {
-    if (!canAction) { toast.error('ไม่มีสิทธิ์บันทึก action (ต้องเปิดคีย์ qa:record_action ที่ /permissions)'); return; }
-    if (!act.text.trim()) { toast.error('บอกว่าแก้ไขอะไร — ใบตรวจต้องสืบย้อนได้ว่า alarm นี้ปิดด้วยอะไร'); return; }
-    if (!act.by.trim()) { toast.error('ระบุชื่อคนทำ action'); return; }
+    if (!canAction) { toast.error(tr("ไม่มีสิทธิ์บันทึก action (ต้องเปิดคีย์ qa:record_action ที่ /permissions)")); return; }
+    if (!act.text.trim()) { toast.error(tr("บอกว่าแก้ไขอะไร — ใบตรวจต้องสืบย้อนได้ว่า alarm นี้ปิดด้วยอะไร")); return; }
+    if (!act.by.trim()) { toast.error(tr("ระบุชื่อคนทำ action")); return; }
     onSaveAction({ text: act.text.trim(), by: act.by.trim(), fourM: act.fourM ? { category: act.category } : null });
     setAct(a => ({ ...a, text: '', fourM: false }));
   };

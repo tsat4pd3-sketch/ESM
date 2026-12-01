@@ -230,7 +230,7 @@ export default function TransportMapEditor() {
     const bidir = edge.bidir !== false
     /* 🔴 ลบท่อนเดิมไม่สำเร็จ = ห้ามแทรก 2 ท่อนใหม่ต่อ (ไม่งั้นมีถนนทับกัน 3 เส้น เส้นทางคำนวณเพี้ยน)
        RLS/แถวหายไปแล้ว = 0 แถวไม่มี error ⇒ ต้องนับแถว (กฎเขียน DB ข้อ 2) */
-    if (!checkWriteRows(await supabaseDR.from('transport_edges').delete().eq('id', edge.id).select('id'), 'ลบถนนท่อนเดิม')) return null;
+    if (!checkWriteRows(await supabaseDR.from('transport_edges').delete().eq('id', edge.id).select('id'), tr("ลบถนนท่อนเดิม"))) return null;
     const { data: two, error } = await supabaseDR.from('transport_edges').insert([
       { a_node: edge.a_node, b_node: node.id, bidir, is_active: true, updated_by_name: fullName },
       { a_node: node.id, b_node: edge.b_node, bidir, is_active: true, updated_by_name: fullName },
@@ -243,7 +243,7 @@ export default function TransportMapEditor() {
   const addEdge = async (aId, bId, silent = false) => {
     if (aId === bId) return
     if (edges.some(e => (e.a_node === aId && e.b_node === bId) || (e.a_node === bId && e.b_node === aId))) {
-      if (!silent) toast.info('มีถนนเชื่อมคู่นี้แล้ว'); return
+      if (!silent) toast.info(tr("มีถนนเชื่อมคู่นี้แล้ว")); return
     }
     const A = getNode(aId), B = getNode(bId)
     if (!A || !B) return
@@ -288,7 +288,7 @@ export default function TransportMapEditor() {
     const { error } = await supabaseDR.from('transport_settings')
       .upsert({ id: 1, meters_per_unit: metersPerUnit, updated_by_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' })
     if (error) return toast.error(error.message)
-    setMpu(metersPerUnit); setScaleMode(false); setScalePts([]); setScaleMeters(''); toast.success('บันทึกมาตราส่วนแล้ว')
+    setMpu(metersPerUnit); setScaleMode(false); setScalePts([]); setScaleMeters(''); toast.success(tr("บันทึกมาตราส่วนแล้ว"))
   }
 
   // ─── pointer handlers ───

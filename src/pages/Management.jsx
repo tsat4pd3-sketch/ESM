@@ -503,8 +503,8 @@ export default function Management() {
     for (const l of changed) {
       const res = await supabaseDR.from('production_plan_lots').update({ seq: l.seq })
         .eq('id', l.id).select('id');
-      if (await checkWriteRows(res, 'จัดลำดับกรอบแผน', {
-        zeroMsg: 'จัดลำดับไม่สำเร็จ — บัญชีนี้อาจไม่มีสิทธิ์แก้แผนของไลน์นี้ (แผนไม่ถูกเปลี่ยน)',
+      if (await checkWriteRows(res, tr("จัดลำดับกรอบแผน"), {
+        zeroMsg: tr("จัดลำดับไม่สำเร็จ — บัญชีนี้อาจไม่มีสิทธิ์แก้แผนของไลน์นี้ (แผนไม่ถูกเปลี่ยน)"),
       })) okRows++;
     }
     /* 🔴 เขียนได้ไม่ครบ = ลำดับบนฐานครึ่งๆ ⇒ ต้องบอก ไม่ใช่โหลดใหม่เงียบแล้วให้คนงงว่าทำไมไม่ขยับ */
@@ -680,10 +680,10 @@ export default function Management() {
   /* ── Assign worker ── shared between drag-drop and touch-tap */
   const assignWorker = async (logId, stationId) => {
     // guard ชั้นสุดท้าย — โหมดย้อนหลัง/กะอื่น ห้ามเขียนอะไรทั้งสิ้น (ซ่อนปุ่มอย่างเดียวไม่พอ)
-    if (!isLiveView) { toast.error('โหมดดูย้อนหลัง — จัดกำลังคนได้เฉพาะกะปัจจุบันของวันนี้'); return; }
+    if (!isLiveView) { toast.error(tr("โหมดดูย้อนหลัง — จัดกำลังคนได้เฉพาะกะปัจจุบันของวันนี้")); return; }
     // ด่านสิทธิ์ — RLS ฝั่ง DB รัด daily_production_logs ด้วย management:assign_manpower แล้ว
     // ถ้าไม่กันที่นี่ คนที่ไม่มีสิทธิ์จะกดแล้วเจอ error ดิบจาก Postgres
-    if (!canAssignManpower) { toast.error('บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน'); return; }
+    if (!canAssignManpower) { toast.error(tr("บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน")); return; }
     const finalAssign = stationId === 'Pool' ? null : stationId;
     const droppedWorker = workers.find(w => w.id === logId);
     const prevAssign = droppedWorker?.assigned_line ?? null;
@@ -714,7 +714,7 @@ export default function Management() {
         .eq('employee_id', droppedWorker.employee_id)
         .eq('work_date', workDate)
         .eq('shift', shift)
-        .is('ended_at', null), 'ย้ายจุดแล้ว แต่ปิดประวัติประจำจุดเดิม');
+        .is('ended_at', null), tr("ย้ายจุดแล้ว แต่ปิดประวัติประจำจุดเดิม"));
 
       // สร้าง record ใหม่เฉพาะเมื่อย้ายไปสถานี (ไม่สร้างตอนย้ายกลับ pool)
       if (closedOk && finalAssign) {
@@ -732,7 +732,7 @@ export default function Management() {
           ended_at:         null,
           assigned_by_uid:  user?.id || null,
           assigned_by_name: fullName || null,
-        }), 'บันทึก');
+        }), tr("บันทึก"));
       }
     }
 
@@ -801,7 +801,7 @@ export default function Management() {
               return;
             }
             if (dupPend?.length) {
-              toast.info('เข้าตำแหน่งแล้ว — มีใบ 4M Man ของคน/จุดนี้รอเอกสารอยู่แล้ว (ไม่ออกใบซ้ำ)');
+              toast.info(tr("เข้าตำแหน่งแล้ว — มีใบ 4M Man ของคน/จุดนี้รอเอกสารอยู่แล้ว (ไม่ออกใบซ้ำ)"));
               return;
             }
             /* 📎 ยืมเอกสาร OJT เดิมได้ไหม — กฎอยู่ที่ `utils/fourMDoc.js` ที่เดียว (คำสั่ง user 12/10)
@@ -958,7 +958,7 @@ export default function Management() {
 
   /* ── Save 4M log ── */
   const handleSave4MLog = async () => {
-    if (!log4MForm.description.trim()) { toast.error('กรุณาระบุรายละเอียด'); return; }
+    if (!log4MForm.description.trim()) { toast.error(tr("กรุณาระบุรายละเอียด")); return; }
     const isMan = log4MForm.category === 'Man';
 
     // Compute case/requires_qa
@@ -968,12 +968,12 @@ export default function Management() {
       requires_qa = mc.requiresQa;
       autoApprove = mc.autoApprove;
       change_subtype = log4MForm.moveType === 'same' ? 'same_ok' : log4MForm.skillOk ? 'cross_skill_ok' : 'cross_needs_ojt';
-      if (mc.needsImage && !reqImageFile) { toast.error('กรุณาแนบรูปหลักฐาน OJT'); return; }
+      if (mc.needsImage && !reqImageFile) { toast.error(tr("กรุณาแนบรูปหลักฐาน OJT")); return; }
     } else {
       requires_qa = log4MForm.subtype === 'change';
       change_subtype = log4MForm.subtype;
       autoApprove = false;
-      if (requires_qa && !reqImageFile) { toast.error('กรุณาแนบรูปรายละเอียดการเปลี่ยนแปลง (บังคับสำหรับรายการที่ต้องผ่าน QA)'); return; }
+      if (requires_qa && !reqImageFile) { toast.error(tr("กรุณาแนบรูปรายละเอียดการเปลี่ยนแปลง (บังคับสำหรับรายการที่ต้องผ่าน QA)")); return; }
     }
 
     setIsSaving4M(true);
@@ -988,7 +988,7 @@ export default function Management() {
       //    busy flag reset ที่ finally ด้านล่าง · ข้อมูล 4M ที่พิมพ์ไว้ยังอยู่ในฟอร์ม (return ก่อนล้าง)
       let resized;
       try { resized = await resizeImage(reqImageFile); }
-      catch (err) { toast.error(err?.message || 'อ่านไฟล์รูปไม่ได้'); return; }
+      catch (err) { toast.error(err?.message || tr("อ่านไฟล์รูปไม่ได้")); return; }
       const path = `request/${Date.now()}_${user?.id ?? 'anon'}.jpg`;
       const { error: upErr } = await supabase.storage.from('four-m-images').upload(path, resized, uploadOpts({ upsert: false, contentType: 'image/jpeg' }));
       if (upErr) { toast.error((tr('อัปโหลดรูปไม่สำเร็จ') + ': ') + upErr.message); return; }
@@ -1030,7 +1030,7 @@ export default function Management() {
   const saveHomePosition = async (worker, stationId) => {
     const empId = worker.employee_id || worker.employees?.id;
     if (!empId) return;
-    if (!canAssignManpower) { toast.error('บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน'); return; }
+    if (!canAssignManpower) { toast.error(tr("บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน")); return; }
     // ใช้ line_name ของสถานีจริง ไม่ใช่ selectedLine เฉยๆ — เพราะตอนนี้ selectedLine อาจเป็นไลน์หลัก
     // (เช่น HYDROFORM) ที่รวมจุดงานจากไลน์ย่อยหลายไลน์ (HDF1/HDF2/...) เข้ามาแสดงพร้อมกัน
     const station = dynamicStations.find(s => String(s.id) === String(stationId));
@@ -1047,29 +1047,29 @@ export default function Management() {
   const clearHomePosition = async (worker, station) => {
     const empId = worker.employee_id || worker.employees?.id;
     if (!empId) return;
-    if (!canAssignManpower) { toast.error('บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน'); return; }
+    if (!canAssignManpower) { toast.error(tr("บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน")); return; }
     const ok = await askConfirm({
-      title: 'ยกเลิกตำแหน่งประจำ?',
+      title: tr("ยกเลิกตำแหน่งประจำ?"),
       message: `${worker.employees?.name || ''} (${worker.employees?.employee_id_code || '-'})\n${tr("จุด")}: ${station.station_name || '-'}\n\n${tr("การจัดวางคนของวันนี้ไม่เปลี่ยน — แค่ไม่มีตำแหน่งประจำ")}`,
-      okLabel: 'ยกเลิกตำแหน่งประจำ',
-      cancelLabel: 'ไม่ยกเลิก',
+      okLabel: tr("ยกเลิกตำแหน่งประจำ"),
+      cancelLabel: tr("ไม่ยกเลิก"),
       danger: true,
     });
     if (!ok) return;
     const res = await supabase.from('employee_home_positions').delete()
       .eq('employee_id', empId).eq('station_id', station.id).select('employee_id');
-    if (!await checkWriteRows(res, 'ยกเลิกตำแหน่งประจำ')) return;
+    if (!await checkWriteRows(res, tr("ยกเลิกตำแหน่งประจำ"))) return;
     setHomePositions(prev => { const n = { ...prev }; delete n[empId]; return n; });
-    toast.success('ยกเลิกตำแหน่งประจำแล้ว');
+    toast.success(tr("ยกเลิกตำแหน่งประจำแล้ว"));
   };
 
   /* รับข้อเสนอตำแหน่งประจำ (ยืน 20 วันทำงานติด) — ถามยืนยันก่อน แล้วใช้ saveHomePosition ตัวเดิม */
   const acceptHomeSuggestion = async (worker, station, days) => {
     const ok = await askConfirm({
-      title: 'ตั้งเป็นตำแหน่งประจำ?',
+      title: tr("ตั้งเป็นตำแหน่งประจำ?"),
       message: `${worker.employees?.name || ''} (${worker.employees?.employee_id_code || '-'})\n${tr("จุด")}: ${station.station_name || '-'}\n\n${tr("ยืนจุดนี้")} ${days} ${tr("วันทำงานติดกัน (ไม่นับวันหยุด · วันที่ไม่มา · วันที่ไม่ได้วางจุด")})`,
-      okLabel: 'ตั้งเป็นตำแหน่งประจำ',
-      cancelLabel: 'ไม่ตั้ง',
+      okLabel: tr("ตั้งเป็นตำแหน่งประจำ"),
+      cancelLabel: tr("ไม่ตั้ง"),
     });
     if (!ok) return;
     await saveHomePosition(worker, station.id);
@@ -1135,7 +1135,7 @@ export default function Management() {
   }, [workers, dynamicStations, viewLineNames, belongsToShownMap]);
 
   const assignSpecialTask = async (worker, taskType) => {
-    if (!isLiveView) { toast.error('โหมดดูย้อนหลัง — กำหนดงานนอกไลน์ได้เฉพาะกะปัจจุบันของวันนี้'); return; }
+    if (!isLiveView) { toast.error(tr("โหมดดูย้อนหลัง — กำหนดงานนอกไลน์ได้เฉพาะกะปัจจุบันของวันนี้")); return; }
     const today = getWorkDate();
     // ⚠️ เคยเงียบ: ตารางไม่มี UPDATE policy (จน 20260904) → เปลี่ยนงานให้คนที่มีงานวันนี้แล้ว = 42501
     //    แต่ไม่เช็ค error → modal ปิด จอโชว์งานเดิม · ตอนนี้เช็คเสมอ (supabase-js ไม่ throw)
@@ -3134,7 +3134,7 @@ export default function Management() {
                   supabase.functions.invoke('send-notification', {
                     body: { event: 'status_change', log: { ...pendingDocModal.log, status: 'pending', request_image_url: publicUrl } }
                   }).catch(() => {});
-                  toast.success('แนบเอกสารเรียบร้อย — รอ SV อนุมัติ');
+                  toast.success(tr("แนบเอกสารเรียบร้อย — รอ SV อนุมัติ"));
                   setPendingDocModal(null);
                   fetchData();
                 } catch (err) {

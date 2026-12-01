@@ -108,7 +108,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
   const nCells = chosen.reduce((a, v) => a + Object.keys(values[v.key]).length, 0);
 
   const doImport = async () => {
-    if (!chosen.length) { toast.error('ยังไม่มีตัวแปรที่พร้อมนำเข้า — เลือกแถวให้ตัวแปรก่อน'); return; }
+    if (!chosen.length) { toast.error(tr("ยังไม่มีตัวแปรที่พร้อมนำเข้า — เลือกแถวให้ตัวแปรก่อน")); return; }
     setBusy(true);
     const payload = Object.fromEntries(chosen.map(v => [v.key, values[v.key]]));
     const n = await onSave(payload);

@@ -305,7 +305,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
 
   /* ── ยืนยัน — เขียนจริง ───────────────────────────────────────────────────────────── */
   const apply = async () => {
-    if (!canImport) { toast.error('ไม่มีรายการที่ต้องบันทึก'); return; }
+    if (!canImport) { toast.error(tr("ไม่มีรายการที่ต้องบันทึก")); return; }
     setSaving(true);
 
     /* 🔴 re-plan จาก "ของจริง ณ วินาทีนี้" ก่อนเขียนเสมอ — plan บนจอถูกคำนวณตอนเปิดไฟล์
@@ -321,7 +321,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
     /* ไม่มีทั้งใบให้แก้ และไม่มีแถวใหม่ให้บันทึก = ไฟล์นี้เข้าไปแล้วจริงๆ ⇒ ไม่ต้องทำอะไร
        แต่ถ้ามีแถวใหม่ (แม้ยอดตรงกับ 862 พอดี) ต้องบันทึกร่องรอยการนำเข้าเสมอ */
     if (!liveWrite && !fresh.length) {
-      toast.info('ไฟล์นี้ถูกนำเข้าไปแล้ว — ไม่มีอะไรต้องอัพเดทเพิ่ม');
+      toast.info(tr("ไฟล์นี้ถูกนำเข้าไปแล้ว — ไม่มีอะไรต้องอัพเดทเพิ่ม"));
       setSaving(false); reset(); onClose?.(); return;
     }
 
@@ -380,7 +380,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
         for (let i = 0; i < recs.length; i += 400) {
           const res = await supabaseDR.from('customer_pull_signals')
             .upsert(recs.slice(i, i + 400), { onConflict: 'source,ship_to,customer_part_no,pulled_at,dock_code', ignoreDuplicates: true });
-          if (res.error) { sigErr = res.error.message; checkWrite(res, 'บันทึกแถวสัญญาณดึง'); break; }
+          if (res.error) { sigErr = res.error.message; checkWrite(res, tr("บันทึกแถวสัญญาณดึง")); break; }
         }
       }
 
@@ -412,7 +412,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
             res = await supabaseDR.from('customer_shipping_orders')
               .update({ qty: patch.qty, part_name: patch.part_name, dock_code: patch.dock_code, status: patch.status, ship_time: patch.ship_time })
               .eq('id', x.order.id).eq('status', x.order.status).select('id');
-            if (!res.error) toast.info('ยังไม่ได้ apply migration — อัพเดทยอดให้แล้ว แต่ไม่ได้บันทึกว่ามาจาก e-SMART');
+            if (!res.error) toast.info(tr("ยังไม่ได้ apply migration — อัพเดทยอดให้แล้ว แต่ไม่ได้บันทึกว่ามาจาก e-SMART"));
           }
           if (res.error) failed.push(`${x.group.customer_part_no}: ${res.error.message}`);
           else if (!res.data?.length) failed.push(`${x.group.customer_part_no}: ${tr("ใบถูกเปลี่ยนสถานะไปแล้ว — โหลดใหม่แล้วลองอีกครั้ง")}`);

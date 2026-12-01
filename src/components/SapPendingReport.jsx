@@ -54,13 +54,13 @@ export default function SapPendingReport() {
   const parts = sum.parts.filter(p => !needle || [p.mat_no, p.part_name, ...p.lines].some(v => String(v || '').toLowerCase().includes(needle)));
 
   const clear = async (r) => {
-    if (!canClear) { toast.error('ไม่มีสิทธิ์ (heijunka:operate)'); return; }
+    if (!canClear) { toast.error(tr("ไม่มีสิทธิ์ (heijunka:operate)")); return; }
     if (!await askConfirm(`${tr("ยืนยันว่าตัดใน SAP แล้ว")}?\n\n${r.part_name || ''} MAT ${r.mat_no} × ${fmt(r.sap_pending_qty)} → ${r.line_name}`)) return;
     setBusy(r.id);
     const ok = checkWriteRows(await supabase.from('wip_replenish_requests')
       .update({ sap_cleared_at: new Date().toISOString(), sap_cleared_by_name: fullName || null })
-      .eq('id', r.id).is('sap_cleared_at', null).select('id'), 'บันทึกตัด SAP',
-      { zeroMsg: 'ใบนี้ถูกเคลียร์ไปแล้ว หรือไม่มีสิทธิ์ — กดรีเฟรช' });
+      .eq('id', r.id).is('sap_cleared_at', null).select('id'), tr("บันทึกตัด SAP"),
+      { zeroMsg: tr("ใบนี้ถูกเคลียร์ไปแล้ว หรือไม่มีสิทธิ์ — กดรีเฟรช") });
     setBusy(null);
     if (ok) toast.success(`✔ ${tr("เคลียร์ยอดค้าง SAP ของ")} ${r.mat_no} ${tr("แล้ว")}`);
     load();

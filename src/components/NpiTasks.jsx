@@ -33,7 +33,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
 
   const save = async () => {
     const m = modal;
-    if (!m.title?.trim()) return toast.error('กรอกชื่องาน');
+    if (!m.title?.trim()) return toast.error(tr("กรอกชื่องาน"));
     if (rowBlocked({ part_id: m.part_id })) return;
     if (m.id && rowBlocked(tasks.find(t => t.id === m.id))) return;
     setSaving(true);
@@ -57,7 +57,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
         }).then(({ error }) => { if (error) toast.info(`${tr("บันทึกงานแล้ว แต่ส่งแจ้งเตือนไม่สำเร็จ")}: ${error.message}`); });
       }
     }
-    toast.success('บันทึกงานแล้ว'); setModal(null); onChanged();
+    toast.success(tr("บันทึกงานแล้ว")); setModal(null); onChanged();
   };
   const quick = async (t, status) => {
     if (rowBlocked(t)) return;

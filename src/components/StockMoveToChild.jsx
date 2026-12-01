@@ -107,8 +107,8 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
   const move = async (r) => {
     const to = pick[r.key]?.to || r.best || '';
     const qty = Number(pick[r.key]?.qty ?? r.qty);
-    if (!to) { toast.error('เลือกไลน์ปลายทางก่อน'); return; }
-    if (!(qty > 0)) { toast.error('จำนวนต้องมากกว่า 0'); return; }
+    if (!to) { toast.error(tr("เลือกไลน์ปลายทางก่อน")); return; }
+    if (!(qty > 0)) { toast.error(tr("จำนวนต้องมากกว่า 0")); return; }
     if (qty > r.qty && !await askConfirm(`${tr("ย้าย")} ${qty.toLocaleString()} ${tr("ชิ้น มากกว่าคงเหลือ")} ${r.qty.toLocaleString()} — ${tr("ยอดที่")} ${r.line_name} ${tr("จะติดลบ\\nยืนยัน")}?`)) return;
     /* 🔴 เลือกปลายทางที่ยัง "ไม่ผ่านขั้นขึ้นรูป" ทั้งที่ของเป็นวัตถุดิบ/blank = ถามยืนยันอีกชั้น
        เตือนดัง ไม่บล็อก — บางไลน์ปั๊ม+ประกอบรวมกันจริง และ line_type อาจยังไม่ได้ตั้ง */
@@ -133,7 +133,7 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
     ]).select('id');
     setBusy('');
     if (error) { toast.error(error.message); return; }
-    if ((data?.length || 0) < 2) { toast.error('เขียนไม่ครบ 2 แถว — ตรวจสิทธิ์แล้วลองใหม่'); return; }
+    if ((data?.length || 0) < 2) { toast.error(tr("เขียนไม่ครบ 2 แถว — ตรวจสิทธิ์แล้วลองใหม่")); return; }
     toast.success(`✓ ${tr("ย้าย")} ${r.mat_no} → ${to} ${tr("แล้ว")}`);
     onDone?.();
   };

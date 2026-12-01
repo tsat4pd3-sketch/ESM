@@ -101,7 +101,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
         name: it.topic, formula_text: it.formula_text || null,
         std_item_id: it.id,                       // ดูเหตุผลที่ `pick()` ด้านบน
         std_unit: unit, is_active: true,
-      }))), 'หยิบข้อบังคับที่ขาด');
+      }))), tr("หยิบข้อบังคับที่ขาด"));
       if (ok) { toast.success(`${tr("เพิ่ม")} ${todo.length} ${tr("ข้อแล้ว")}`); onChanged?.(); }
     } finally { setBusy(''); }
   };

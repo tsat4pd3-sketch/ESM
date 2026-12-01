@@ -34,7 +34,7 @@ export default function NpiTemplates({ templates, onChanged }) {
 
   const saveTpl = async () => {
     const m = tplModal;
-    if (!m.label?.trim()) return toast.error('กรอกชื่อแม่แบบ');
+    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อแม่แบบ"));
     const row = { label: m.label.trim(), customer: m.customer?.trim() || null, description: m.description?.trim() || null, is_active: m.is_active !== false, sort: Number(m.sort) || 0 };
     const ok = await run('บันทึกแม่แบบ', () => m.id ? supabase.from('npi_templates').update(row).eq('id', m.id)
       : supabase.from('npi_templates').insert({ ...row, code: slug(m.code || m.label) || `tpl_${Date.now().toString(36)}` }));
@@ -42,7 +42,7 @@ export default function NpiTemplates({ templates, onChanged }) {
   };
   const savePhase = async () => {
     const m = phModal;
-    if (!m.label?.trim()) return toast.error('กรอกชื่อเฟส');
+    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อเฟส"));
     const row = { label: m.label.trim(), seq: Number(m.seq) || 0, color: m.color || null, description: m.description?.trim() || null };
     const ok = await run('บันทึกเฟส', () => m.id ? supabase.from('npi_template_phases').update(row).eq('id', m.id)
       : supabase.from('npi_template_phases').insert({ ...row, template_id: tpl.id, code: slug(m.code || m.label) || `ph_${Date.now().toString(36)}` }));
@@ -50,8 +50,8 @@ export default function NpiTemplates({ templates, onChanged }) {
   };
   const saveDeliv = async () => {
     const m = dvModal;
-    if (!m.label?.trim()) return toast.error('กรอกชื่อรายการ');
-    if (!m.phase_code) return toast.error('เลือกเฟส');
+    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อรายการ"));
+    if (!m.phase_code) return toast.error(tr("เลือกเฟส"));
     const row = { label: m.label.trim(), phase_code: m.phase_code, seq: Number(m.seq) || 0, doc_kind: m.doc_kind || 'other', required: m.required !== false, ppap_element: !!m.ppap_element, owner_role: m.owner_role || null, is_active: m.is_active !== false };
     const ok = await run('บันทึกรายการ', () => m.id ? supabase.from('npi_template_deliverables').update(row).eq('id', m.id)
       : supabase.from('npi_template_deliverables').insert({ ...row, template_id: tpl.id, code: slug(m.code || m.label) || `dv_${Date.now().toString(36)}` }));

@@ -57,7 +57,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
   /* ── แบบ ── */
   const saveDrawing = async () => {
     const m = dwModal;
-    if (!m.rev?.trim()) return toast.error('กรอก Rev');
+    if (!m.rev?.trim()) return toast.error(tr("กรอก Rev"));
     if (rowBlocked({ part_id: m.part_id }, 'แบบของพาร์ทนี้')) return;
     if (m.id && rowBlocked(drawings.find(d => d.id === m.id), 'แบบของพาร์ทนี้')) return;
     setSaving(true);
@@ -75,10 +75,10 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
     else res = await supabase.from('npi_drawing_revisions').insert({ ...row, status: 'draft', created_by_name: fullName || null });
     setSaving(false);
     if (res.error) return toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${res.error.message}${res.error.code === '23505' ? tr(' (rev นี้มีอยู่แล้วในชนิดเดียวกัน)') : ''}`);
-    toast.success('บันทึกแบบแล้ว'); setDwModal(null); onChanged();
+    toast.success(tr("บันทึกแบบแล้ว")); setDwModal(null); onChanged();
   };
   const releaseDrawing = async (dw) => {
-    if (!canApprove) return toast.error('ปล่อยแบบต้องมีสิทธิ์ npi:approve');
+    if (!canApprove) return toast.error(tr("ปล่อยแบบต้องมีสิทธิ์ npi:approve"));
     if (rowBlocked(dw, 'แบบของพาร์ทนี้')) return;
     if (!await askConfirm(`${tr("ปล่อยแบบ")} ${DWG_KIND[dw.kind]} Rev ${dw.rev} ${tr("เป็น \"ปัจจุบัน\"? rev เดิมของชนิดนี้จะถูกตั้งเป็นยกเลิก")}`)) return;
     setSaving(true);
@@ -104,13 +104,13 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
     drawing_revision_id: '', pe_change_request_id: '', four_m_log_id: '', tooling_plan_id: '' });
   const saveEci = async (statusOverride) => {
     const m = { ...eciModal, status: statusOverride || eciModal.status };
-    if (!m.eci_no?.trim()) return toast.error('กรอกเลข ECI');
-    if (!m.title?.trim()) return toast.error('กรอกหัวข้อ');
+    if (!m.eci_no?.trim()) return toast.error(tr("กรอกเลข ECI"));
+    if (!m.title?.trim()) return toast.error(tr("กรอกหัวข้อ"));
     const missing = eciMissingLinks(m);
     if (m.status === 'implemented' && missing.length) return toast.error(`${tr("ปิดงานไม่ได้ — ยังไม่ผูก")}: ${missing.join(' · ')}`);
-    if (m.status === 'rejected' && !m.reject_reason?.trim()) return toast.error('ปฏิเสธต้องมีเหตุผล');
+    if (m.status === 'rejected' && !m.reject_reason?.trim()) return toast.error(tr("ปฏิเสธต้องมีเหตุผล"));
     const decided = ['approved', 'rejected', 'implemented'].includes(m.status);
-    if (decided && m.status !== eciModal._orig_status && !canApprove) return toast.error('ตัดสิน ECI ต้องมีสิทธิ์ npi:approve');
+    if (decided && m.status !== eciModal._orig_status && !canApprove) return toast.error(tr("ตัดสิน ECI ต้องมีสิทธิ์ npi:approve"));
     if (rowBlocked({ part_id: m.part_id }, 'ECI ของพาร์ทนี้')) return;
     if (m.id && rowBlocked(ecis.find(x => x.id === m.id), 'ECI ของพาร์ทนี้')) return;
     setSaving(true);
@@ -136,7 +136,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
         lines: [`${project.name} (${project.project_code})`, p ? `${tr("พาร์ท")} ${p.part_no}` : '', row.title, m.status === 'rejected' ? `${tr("เหตุผล")}: ${row.reject_reason}` : ''],
         ref_table: 'npi_change_requests', ref_id: m.id || undefined });
     }
-    toast.success('บันทึก ECI แล้ว'); setEciModal(null); onChanged();
+    toast.success(tr("บันทึก ECI แล้ว")); setEciModal(null); onChanged();
   };
   const delEci = async (e) => {
     if (rowBlocked(e, 'ECI ของพาร์ทนี้')) return;
@@ -277,7 +277,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
             <button style={ghost} onClick={() => setEciModal(null)}>{tr('ยกเลิก')}</button>
             {canApprove && eciModal.id && eciModal.status !== 'implemented' && eciModal.status !== 'rejected' && (
               <>
-                <button style={{ ...ghost, color: 'var(--red)' }} disabled={saving} onClick={() => { if (!eciModal.reject_reason?.trim()) return toast.error('กรอกเหตุผลที่ปฏิเสธก่อน'); saveEci('rejected'); }}>{tr('ปฏิเสธ')}</button>
+                <button style={{ ...ghost, color: 'var(--red)' }} disabled={saving} onClick={() => { if (!eciModal.reject_reason?.trim()) return toast.error(tr("กรอกเหตุผลที่ปฏิเสธก่อน")); saveEci('rejected'); }}>{tr('ปฏิเสธ')}</button>
                 {eciModal.status !== 'approved' && <button style={btn('#a855f7', '#fff')} disabled={saving} onClick={() => saveEci('approved')}>{tr('อนุมัติ')}</button>}
                 <button style={btn('#22c55e')} disabled={saving} onClick={() => saveEci('implemented')} title={tr('ต้องผูกของจริงครบทุกขาที่ติ๊กว่ากระทบ')}>{tr('✅ ปิดงาน (implemented)')}</button>
               </>

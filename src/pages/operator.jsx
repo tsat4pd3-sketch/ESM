@@ -367,15 +367,15 @@ export default function Operator() {
   const toggleExpLive = async () => {
     const next = !expCfg?.is_enabled;
     if (!await askConfirm(next
-      ? 'เปิดสูตร EXP v2 กับคะแนนจริง?\n\nคะแนนจะถูกคำนวณใหม่จากหลักฐานที่วัดได้ — บางคนจะลดลง\nปิดกลับได้ทุกเมื่อ (ระดับที่อนุมัติไปแล้วเป็นพื้น ไม่ถูกลดต่ำกว่านั้น)'
-      : 'กลับเป็นโหมดทดลอง (shadow)?\nสูตรใหม่จะคำนวณต่อแต่ไม่แตะคะแนนจริง')) return;
+      ? tr("เปิดสูตร EXP v2 กับคะแนนจริง?\n\nคะแนนจะถูกคำนวณใหม่จากหลักฐานที่วัดได้ — บางคนจะลดลง\nปิดกลับได้ทุกเมื่อ (ระดับที่อนุมัติไปแล้วเป็นพื้น ไม่ถูกลดต่ำกว่านั้น)")
+      : tr("กลับเป็นโหมดทดลอง (shadow)?\nสูตรใหม่จะคำนวณต่อแต่ไม่แตะคะแนนจริง"))) return;
     /* ⚠️ RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" ⇒ ต้อง .select() แล้วนับแถว */
     const res = await supabase.from('skill_exp_config')
       .update({ is_enabled: next, updated_at: new Date().toISOString(), updated_by: fullName || null })
       .eq('id', 1).select('id');
-    if (!checkWrite(res, 'สลับโหมด EXP v2')) return;
-    if (!res.data?.length) { toast.error('ไม่มีสิทธิ์เปลี่ยนโหมด (skills:run_weekly_update)'); return; }
-    toast.success(next ? 'เปิดใช้สูตร EXP v2 แล้ว' : 'กลับเป็นโหมดทดลองแล้ว');
+    if (!checkWrite(res, tr("สลับโหมด EXP v2"))) return;
+    if (!res.data?.length) { toast.error(tr("ไม่มีสิทธิ์เปลี่ยนโหมด (skills:run_weekly_update)")); return; }
+    toast.success(next ? tr("เปิดใช้สูตร EXP v2 แล้ว") : tr("กลับเป็นโหมดทดลองแล้ว"));
     fetchExpConfig();
   };
 
@@ -393,7 +393,7 @@ export default function Operator() {
   };
 
   const handleRunWeeklyUpdate = async () => {
-    if (!await askConfirm('รัน Weekly Skill Update สำหรับสัปดาห์ที่แล้ว?\n(ปกติรันอัตโนมัติทุกวันจันทร์ 08:05)')) return;
+    if (!await askConfirm(tr("รัน Weekly Skill Update สำหรับสัปดาห์ที่แล้ว?\n(ปกติรันอัตโนมัติทุกวันจันทร์ 08:05)"))) return;
     setRunningWeekly(true);
     const { data, error } = await supabase.rpc('fn_weekly_skill_update');
     setRunningWeekly(false);
@@ -405,7 +405,7 @@ export default function Operator() {
 
   const handleApproveLevel = async (req) => {
     if (req.to_level === 100 && !luDocFile && !req.doc_url) {
-      toast.error('ระดับ 100 ต้องแนบเอกสารการอบรมก่อน'); return;
+      toast.error(tr("ระดับ 100 ต้องแนบเอกสารการอบรมก่อน")); return;
     }
     setIsReviewing(true);
     // ทุกทางออก (return ก่อนเวลา / throw จาก resizeImage·upload) ต้องผ่าน finally — ปุ่มห้ามค้างหมุน
@@ -418,17 +418,17 @@ export default function Operator() {
       // และตั้งนามสกุลตามชนิดไฟล์จริง — เดิม fix .jpg ทำให้ PDF ถูกเก็บผิดฟอร์แมต
       const isPdf = luDocFile.type === 'application/pdf';
       if (isPdf && luDocFile.size > 20 * 1024 * 1024) {
-        toast.error('ไฟล์ PDF ต้องไม่เกิน 20MB'); return;
+        toast.error(tr("ไฟล์ PDF ต้องไม่เกิน 20MB")); return;
       }
       let fileToUpload = luDocFile;
       if (luDocFile.type.startsWith('image/')) {
         // resizeImage โยน error เมื่อ decode ไม่ได้/ตัวแปลง HEIC ค้าง — รับไว้โชว์ข้อความ (busy flag reset ที่ finally)
         try { fileToUpload = await resizeImage(luDocFile); }
-        catch (err) { toast.error(err?.message || 'อ่านไฟล์รูปไม่ได้'); return; }
+        catch (err) { toast.error(err?.message || tr("อ่านไฟล์รูปไม่ได้")); return; }
       }
       const path = `skill-docs/${req.employee_id}_${req.skill_name}_${Date.now()}.${isPdf ? 'pdf' : 'jpg'}`;
       const { error: upErr } = await supabase.storage.from('four-m-images').upload(path, fileToUpload, uploadOpts({ upsert: false, contentType: isPdf ? 'application/pdf' : 'image/jpeg' }));
-      if (upErr) { toast.error('อัปโหลดเอกสารไม่สำเร็จ'); return; }
+      if (upErr) { toast.error(tr("อัปโหลดเอกสารไม่สำเร็จ")); return; }
       const { data: urlData } = supabase.storage.from('four-m-images').getPublicUrl(path);
       doc_url = urlData.publicUrl;
     }
@@ -465,7 +465,7 @@ export default function Operator() {
   };
 
   const handleRejectLevel = async () => {
-    if (!rejectLuReason.trim()) { toast.error('กรุณาระบุเหตุผล'); return; }
+    if (!rejectLuReason.trim()) { toast.error(tr("กรุณาระบุเหตุผล")); return; }
     const { data: { user } } = await supabase.auth.getUser();
     /* ⚠️ ลำดับเดียวกับ handleApproveLevel: เคลียร์ pending_level ให้สำเร็จก่อน แล้วค่อยปิดคำขอ
        เดิมปิดคำขอก่อนแล้วเคลียร์ทีหลัง + ไม่เช็คผลทั้งคู่ →
@@ -479,7 +479,7 @@ export default function Operator() {
       .select('employee_id');
     if (cErr || !cleared?.length) {
       toast.error(cErr ? (tr('เคลียร์สถานะรออนุมัติไม่สำเร็จ') + ': ') + cErr.message
-                       : 'เคลียร์สถานะรออนุมัติไม่สำเร็จ (ไม่มีสิทธิ์ skills:edit หรือไม่พบแถวสกิลนี้) — ยังไม่ปิดคำขอ');
+                       : tr("เคลียร์สถานะรออนุมัติไม่สำเร็จ (ไม่มีสิทธิ์ skills:edit หรือไม่พบแถวสกิลนี้) — ยังไม่ปิดคำขอ"));
       return;
     }
     // นับแถวด้วยเหตุผลเดียวกับขาอนุมัติ — RLS ปฏิเสธ UPDATE = 0 แถว ไม่มี error
@@ -492,7 +492,7 @@ export default function Operator() {
         : `${tr("ปิดคำขอไม่สำเร็จ — ไม่มีสิทธิ์")} ${rejectLuModal.to_level >= 100 ? 'skills:approve_levelup_100' : 'skills:approve_levelup'}`);
       return;
     }
-    toast.info('Rejected — พนักงานสามารถ farm ต่อได้');
+    toast.info(tr("Rejected — พนักงานสามารถ farm ต่อได้"));
     setRejectLuModal(null); setRejectLuReason('');
     fetchLevelUpRequests();
     fetchEmployees();
@@ -682,7 +682,7 @@ export default function Operator() {
             .update({ mtn_team: nextTeam }).eq('id', editingEmp.id);
           if (mtErr) {
             toast.error(mtErr.code === '42703'
-              ? 'บันทึกข้อมูลพนักงานแล้ว แต่ยังตั้ง “ทีมช่างซ่อม” ไม่ได้ — ยังไม่ได้ apply migration 20260821_production_technician_setup (แจ้ง admin)'
+              ? tr("บันทึกข้อมูลพนักงานแล้ว แต่ยังตั้ง “ทีมช่างซ่อม” ไม่ได้ — ยังไม่ได้ apply migration 20260821_production_technician_setup (แจ้ง admin)")
               : (tr('บันทึกข้อมูลพนักงานแล้ว แต่ตั้งทีมช่างซ่อมไม่ได้') + ': ') + mtErr.message);
           }
         }
@@ -761,7 +761,7 @@ export default function Operator() {
         : '';
       if (skillWarn) toast.error((tr('บันทึกข้อมูลพนักงานแล้ว แต่ระดับทักษะยังบันทึกไม่ได้') + ': ') + skillWarn);
       else if (skipNote) toast.info((tr('บันทึกข้อมูลพนักงานแล้ว') + ' · ') + skipNote);
-      else toast.success('อัปเดตข้อมูลพนักงานเรียบร้อย!');
+      else toast.success(tr("อัปเดตข้อมูลพนักงานเรียบร้อย!"));
       setEditingEmp(null);
       fetchEmployees();
     } catch (err) {
@@ -774,11 +774,11 @@ export default function Operator() {
   const handleAddSkill = async () => {
     /* ด่านชั้น 2 — ทะเบียนนิยามสกิลเป็นของกลาง (ใช้ทั้งโรงงาน) ⇒ ด่าน = คีย์เดียวกับปุ่ม
        ซ่อนปุ่มไม่ใช่ด่าน: โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / เรียกตรงได้ (QC audit §7.4 · 20/10) */
-    if (!canEditSkills) { toast.error('เพิ่มสกิลต้องมีสิทธิ์ skills:edit'); return; }
+    if (!canEditSkills) { toast.error(tr("เพิ่มสกิลต้องมีสิทธิ์ skills:edit")); return; }
     /* ชั้นที่ 3 — "ปลายทาง": สร้างสกิลให้ส่วนงานอื่นไม่ได้ (ช่องเลือกส่วนงานเป็นแค่ตัวกรอง ไม่ใช่ด่าน) */
     if (!sdGuard(newSkill.scope_section.trim(), 'สกิลของส่วนงานนี้')) return;
     const lbl = newSkill.label.trim();
-    if (!lbl) { toast.error('กรุณาระบุชื่อสกิล'); return; }
+    if (!lbl) { toast.error(tr("กรุณาระบุชื่อสกิล")); return; }
     // UUID-based key: never conflicts, works with Thai/any language
     const uid = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
     const name = 'skill_' + uid;
@@ -801,7 +801,7 @@ export default function Operator() {
   const handleDeleteSkill = async (sd) => {
     /* 🔴 ลบนิยามสกิล = ลบคะแนนของพนักงานทุกคน + requirement ทุกจุดงานด้วย
        ⇒ ใช้ `canDelete()` ของกลาง (คุม "บัญชีกลางห้ามลบ" ให้ด้วย) ไม่ใช่ `can()` เปล่า */
-    if (!canDeleteUtil('skills', 'delete', role)) { toast.error('ลบสกิลต้องมีสิทธิ์ skills:delete'); return; }
+    if (!canDeleteUtil('skills', 'delete', role)) { toast.error(tr("ลบสกิลต้องมีสิทธิ์ skills:delete")); return; }
     if (!sdGuard(sd.scope_section, `${tr("สกิล")} "${sd.label}"`)) return;   // ชั้นที่ 3 — ลบของส่วนงานอื่นไม่ได้
     /* 🛡️ ห้ามลบสกิลที่ยังมีคะแนนพนักงาน (user 25/11) — เดิมลบคะแนนทุกคนพ่วงไปด้วย ·
        ด่านจริงอยู่ฝั่ง DB (trigger `trg_skill_def_delete_guard`) — ที่นี่นับก่อนเพื่อบอกเป็นภาษาคน
@@ -826,8 +826,8 @@ export default function Operator() {
   };
 
   const handleUpdateSkill = async () => {
-    if (!canEditSkills) { toast.error('แก้สกิลต้องมีสิทธิ์ skills:edit'); return; }
-    if (!editingSkill?.label?.trim()) { toast.error('กรุณาระบุชื่อสกิล'); return; }
+    if (!canEditSkills) { toast.error(tr("แก้สกิลต้องมีสิทธิ์ skills:edit")); return; }
+    if (!editingSkill?.label?.trim()) { toast.error(tr("กรุณาระบุชื่อสกิล")); return; }
     /* 🔴 ชั้นที่ 3 ต้องเช็ค **2 ฝั่ง** (กฎ "ย้ายของ" 19/10) — แถวเดิม + ส่วนงานที่กำลังจะเขียนลง
        เช็คฝั่งเดียวแปลว่า: ดึงสกิลส่วนงานอื่นมาเป็นของเรา (เดิม) หรือผลักสกิลเราไปให้ส่วนงานอื่น (ปลายทาง) */
     const sdOrig = skillDefs.find(d => d.id === editingSkill.id);
@@ -843,7 +843,7 @@ export default function Operator() {
       allowance_type: editingSkill.category === 'allowance_skill' ? (editingSkill.allowance_type || null) : null,
     }).eq('id', editingSkill.id);
     if (error) { toast.error((tr('แก้ไขไม่สำเร็จ') + ': ') + error.message); return; }
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setEditingSkill(null);
     fetchSkillDefs();
     fetchEmployees();
@@ -2544,7 +2544,7 @@ function SkillSubItemsModal({ skill, onClose }) {
 
   const addItem = async () => {
     const label = newLabel.trim();
-    if (!label) { toast.error('กรุณาระบุหัวข้อ'); return; }
+    if (!label) { toast.error(tr("กรุณาระบุหัวข้อ")); return; }
     setSaving(true);
     const nextSeq = (rows.reduce((m, r) => Math.max(m, r.seq || 0), 0)) + 1;
     const { data: { user } } = await supabase.auth.getUser();
@@ -2557,12 +2557,12 @@ function SkillSubItemsModal({ skill, onClose }) {
   };
 
   const delItem = async (id) => {
-    if (!await askConfirm('ลบหัวข้อนี้?')) return;
+    if (!await askConfirm(tr("ลบหัวข้อนี้?"))) return;
     // นับแถว — RLS (skills:edit/skills:delete) ปฏิเสธ DELETE = 0 แถว ไม่มี error ⇒ จอจะเงียบ
     // แล้วหัวข้อยังอยู่ · ฟังก์ชัน move() ใต้บรรทัดนี้นับแถวถูกอยู่แล้ว — ให้ตรงกันทั้งไฟล์
     const { data: gone, error } = await supabase.from('skill_sub_items').delete().eq('id', id).select('id');
     if (error || !gone?.length) {
-      toast.error(error ? (tr('ลบไม่สำเร็จ') + ': ') + error.message : 'ลบไม่สำเร็จ — ไม่มีสิทธิ์ skills:edit / skills:delete');
+      toast.error(error ? (tr('ลบไม่สำเร็จ') + ': ') + error.message : tr("ลบไม่สำเร็จ — ไม่มีสิทธิ์ skills:edit / skills:delete"));
       return;
     }
     load();
@@ -2577,7 +2577,7 @@ function SkillSubItemsModal({ skill, onClose }) {
     const r2 = await supabase.from('skill_sub_items').update({ seq: a.seq }).eq('id', b.id).select('id');
     const err = r1.error || r2.error;
     if (err) toast.error((tr('เรียงลำดับไม่สำเร็จ') + ': ') + err.message);
-    else if (!r1.data?.length || !r2.data?.length) toast.error('เรียงลำดับไม่ติด — ไม่มีสิทธิ์แก้หัวข้อสกิล (skills:edit)');
+    else if (!r1.data?.length || !r2.data?.length) toast.error(tr("เรียงลำดับไม่ติด — ไม่มีสิทธิ์แก้หัวข้อสกิล (skills:edit)"));
     load();
   };
 

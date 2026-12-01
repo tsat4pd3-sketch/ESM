@@ -284,13 +284,13 @@ export default function Improvements() {
       // ยังไม่ apply migration phase (42703) → seed แบบไม่มีเฟสให้แผนยังเกิด แต่ต้องบอก ห้ามเงียบ
       const { error: e2 } = await supabaseDR.from('improvement_milestones')
         .insert(rows.map(({ phase: _p, ...r }) => r));
-      if (!e2) toast.error('สร้างแผนได้ แต่ป้ายเฟส PDCA ยังบันทึกไม่ได้ — ยังไม่ apply migration 20260819_improvement_milestone_phase (แจ้ง admin)');
+      if (!e2) toast.error(tr("สร้างแผนได้ แต่ป้ายเฟส PDCA ยังบันทึกไม่ได้ — ยังไม่ apply migration 20260819_improvement_milestone_phase (แจ้ง admin)"));
     }
     reloadMilestones(imp.id);
   };
   const addMilestone = async (impId) => {
     const d = msDraft[impId] || {};
-    if (!d.title?.trim()) { toast.error('กรอกชื่อขั้นงานก่อน'); return; }
+    if (!d.title?.trim()) { toast.error(tr("กรอกชื่อขั้นงานก่อน")); return; }
     const cur = msByImp[impId] || [];
     const row = {
       improvement_id: impId, title: d.title.trim(), assignee: d.assignee?.trim() || null,
@@ -303,7 +303,7 @@ export default function Improvements() {
       const { phase: _p, ...noPhase } = row;
       ({ error } = await supabaseDR.from('improvement_milestones').insert(noPhase));
       if (error) { toast.error(error.message); return; }
-      if (d.phase) toast.error('เพิ่มขั้นได้ แต่ป้ายเฟส PDCA ยังบันทึกไม่ได้ — ยังไม่ apply migration 20260819_improvement_milestone_phase (แจ้ง admin)');
+      if (d.phase) toast.error(tr("เพิ่มขั้นได้ แต่ป้ายเฟส PDCA ยังบันทึกไม่ได้ — ยังไม่ apply migration 20260819_improvement_milestone_phase (แจ้ง admin)"));
     }
     setMsDraft(prev => ({ ...prev, [impId]: { title: '', assignee: '', planned_start: '', planned_end: '', phase: '' } }));
     reloadMilestones(impId);
@@ -327,20 +327,20 @@ export default function Improvements() {
   // บันทึก "เริ่มลงมือแก้จริง" — การแก้ไข + วันเริ่มแก้ (จุดตัดเทียบก่อน/หลังเลื่อนตาม → ล้างผลให้คำนวณใหม่)
   const saveDoStart = async () => {
     const { imp, action, date } = doModal;
-    if (!action.trim()) { toast.error('กรอกการแก้ไขที่ลงมือทำก่อน'); return; }
-    if (!date) { toast.error('เลือกวันเริ่มแก้จริงก่อน'); return; }
+    if (!action.trim()) { toast.error(tr("กรอกการแก้ไขที่ลงมือทำก่อน")); return; }
+    if (!date) { toast.error(tr("เลือกวันเริ่มแก้จริงก่อน")); return; }
     // do_started_at = สัญญาณเดียวที่ปลดล็อกการคำนวณ "ผลจริง" (ก่อนหน้านี้ระบบสรุปผลของงานที่ยังไม่ได้ทำ)
     const base = { action_taken: action.trim(), start_date: date, updated_at: new Date().toISOString() };
     let { error } = await supabaseDR.from('improvements').update({ ...base, do_started_at: date }).eq('id', imp.id);
     if (error?.code === '42703') {   // ยังไม่ apply migration → บันทึกส่วนที่บันทึกได้ แต่ห้ามเงียบ
       ({ error } = await supabaseDR.from('improvements').update(base).eq('id', imp.id));
-      if (!error) toast.error('บันทึกแล้ว แต่ยังไม่ได้ stamp "วันเริ่มลงมือ" — ยังไม่ได้ apply migration 20260826 (แจ้ง admin)');
+      if (!error) toast.error(tr("บันทึกแล้ว แต่ยังไม่ได้ stamp \"วันเริ่มลงมือ\" — ยังไม่ได้ apply migration 20260826 (แจ้ง admin)"));
     }
     if (error) { toast.error(error.message); return; }
     setItems(prev => prev.map(i => (i.id === imp.id ? { ...i, action_taken: action.trim(), start_date: date, do_started_at: date } : i)));
     setResults(prev => { const n = { ...prev }; delete n[imp.id]; return n; });
     setDoModal(null);
-    toast.success('บันทึกการแก้ไข + วันเริ่มแก้จริงแล้ว — การเทียบก่อน/หลังยึดวันนี้เป็นจุดตัด');
+    toast.success(tr("บันทึกการแก้ไข + วันเริ่มแก้จริงแล้ว — การเทียบก่อน/หลังยึดวันนี้เป็นจุดตัด"));
   };
   const updateMilestone = async (m, patch) => {
     const { error } = await supabaseDR.from('improvement_milestones').update(patch).eq('id', m.id);
@@ -695,7 +695,7 @@ export default function Improvements() {
         supabaseDR.from('downtime_logs')
           .select('downtime_type_id, machine_no, duration_min, description, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)')
           .in('session_id', c));
-      if (pErr || pTrunc) toast.error('โหลด downtime ไม่ครบ — พาเรโต้อาจชี้เป้าไม่ตรง');
+      if (pErr || pTrunc) toast.error(tr("โหลด downtime ไม่ครบ — พาเรโต้อาจชี้เป้าไม่ตรง"));
       (data || []).forEach(r => {
         const key = `${r.downtime_type_id || ''}::${normCode(r.machine_no)}`; // เครื่องเดียวกันที่พิมพ์ไม่เป๊ะ = แถวเดียวกัน
         const cur = agg.get(key) || { type_id: r.downtime_type_id, machine_no: r.machine_no || '', value: 0, count: 0, planned: dtCategoryOf(r) === 'planned', descCount: new Map() };
@@ -707,7 +707,7 @@ export default function Improvements() {
       const { rows: data, error: pErr, truncated: pTrunc } = await fetchByIds(ids, (c) =>
         supabaseDR.from('defect_logs')
           .select('defect_type_id, qty_ng, description, prod_orders(mat_no)').in('session_id', c));
-      if (pErr || pTrunc) toast.error('โหลดของเสียไม่ครบ — พาเรโต้อาจชี้เป้าไม่ตรง');
+      if (pErr || pTrunc) toast.error(tr("โหลดของเสียไม่ครบ — พาเรโต้อาจชี้เป้าไม่ตรง"));
       (data || []).forEach(r => {
         const mat = r.prod_orders?.mat_no || '';
         const key = `${r.defect_type_id || ''}::${mat}`;
@@ -747,9 +747,9 @@ export default function Improvements() {
   };
 
   const handleSave = async () => {
-    if (!modal.title.trim()) { toast.error('กรอกชื่อโปรเจคปรับปรุงก่อน'); return; }
-    if (!modal.line_name) { toast.error('เลือกไลน์ก่อน'); return; }
-    if (!modal.start_date) { toast.error('เลือกวันเริ่มแก้ไขก่อน'); return; }
+    if (!modal.title.trim()) { toast.error(tr("กรอกชื่อโปรเจคปรับปรุงก่อน")); return; }
+    if (!modal.line_name) { toast.error(tr("เลือกไลน์ก่อน")); return; }
+    if (!modal.start_date) { toast.error(tr("เลือกวันเริ่มแก้ไขก่อน")); return; }
     setSaving(true);
     try {
       const typeList = modal.problem_source === 'defect' ? defectTypes : dtTypes;
@@ -785,7 +785,7 @@ export default function Improvements() {
         const slim = { ...payload };
         NEW_COLS.forEach(k => delete slim[k]);
         ({ data, error } = await runSave(slim));
-        if (!error) toast.error('บันทึกโปรเจคแล้ว แต่ "เป้าหมาย" ยังไม่ถูกบันทึก — ยังไม่ได้ apply migration 20260826_improvement_target_and_do_start (แจ้ง admin)');
+        if (!error) toast.error(tr("บันทึกโปรเจคแล้ว แต่ \"เป้าหมาย\" ยังไม่ถูกบันทึก — ยังไม่ได้ apply migration 20260826_improvement_target_and_do_start (แจ้ง admin)"));
       }
       if (error) throw error;
       row = data;
@@ -819,7 +819,7 @@ export default function Improvements() {
           ],
         });
       }
-      toast.success(modal.id ? 'บันทึกการแก้ไขแล้ว' : 'สร้างโปรเจคปรับปรุงแล้ว — วางแผนขั้นงานใน 🗓 แผนงาน ได้เลย');
+      toast.success(modal.id ? tr("บันทึกการแก้ไขแล้ว") : tr("สร้างโปรเจคปรับปรุงแล้ว — วางแผนขั้นงานใน 🗓 แผนงาน ได้เลย"));
       setModal(null);
       setResults(prev => { const p = { ...prev }; delete p[row.id]; return p; }); // คำนวณผลใหม่
       setGanttOpen(prev => ({ ...prev, [row.id]: !modal.id ? true : prev[row.id] }));
@@ -835,7 +835,7 @@ export default function Improvements() {
     // ลบรูปหลัง DB สำเร็จ (กติกา CLAUDE.md — กันไฟล์กำพร้า)
     removeImpImage(imp.image_before_url);
     removeImpImage(imp.image_after_url);
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
     setItems(prev => prev.filter(i => i.id !== imp.id));
   };
 
@@ -844,7 +844,7 @@ export default function Improvements() {
       .update({ status, result_note, updated_at: new Date().toISOString() }).eq('id', imp.id);
     if (error) { toast.error(error.message); return; }
     setItems(prev => prev.map(i => (i.id === imp.id ? { ...i, status, result_note } : i)));
-    toast.success(status === 'done' ? 'ปิดโปรเจค — สำเร็จ 🎉' : status === 'cancelled' ? 'ยกเลิกโปรเจคแล้ว' : 'กลับมาติดตามผลต่อ');
+    toast.success(status === 'done' ? tr("ปิดโปรเจค — สำเร็จ 🎉") : status === 'cancelled' ? tr("ยกเลิกโปรเจคแล้ว") : tr("กลับมาติดตามผลต่อ"));
   };
 
   /* ── 📋 ใบ A3 Report (PDCA / DMAIC) ────────────────────────────────────────
@@ -873,14 +873,14 @@ export default function Improvements() {
     if (error) {
       // ยังไม่ apply migration = พิมพ์ใบได้ตามปกติ แต่ข้อความไม่ถูกเก็บ — ต้องบอก ห้ามเงียบ
       toast.error(error.code === '42703'
-        ? 'พิมพ์ใบ A3 ได้ แต่ยังบันทึกข้อความไม่ได้ — ยังไม่ได้ apply migration 20260917_improvement_a3_dr (แจ้ง admin)'
+        ? tr("พิมพ์ใบ A3 ได้ แต่ยังบันทึกข้อความไม่ได้ — ยังไม่ได้ apply migration 20260917_improvement_a3_dr (แจ้ง admin)")
         : error.message);
       return false;
     }
-    if (!rows?.length) { toast.error('ไม่มีแถวถูกบันทึก — โปรเจคอาจถูกลบไปแล้ว หรือไม่มีสิทธิ์แก้'); return false; }
+    if (!rows?.length) { toast.error(tr("ไม่มีแถวถูกบันทึก — โปรเจคอาจถูกลบไปแล้ว หรือไม่มีสิทธิ์แก้")); return false; }
     setItems(prev => prev.map(i => (i.id === imp.id ? { ...i, a3: data } : i)));
     setA3Modal(p => (p ? { ...p, imp: { ...p.imp, a3: data } } : p));
-    toast.success('บันทึกเนื้อหา A3 แล้ว');
+    toast.success(tr("บันทึกเนื้อหา A3 แล้ว"));
     return true;
   };
 
@@ -888,7 +888,7 @@ export default function Improvements() {
     const { imp, data, peReqs } = a3Modal;
     const r = results[imp.id];
     // ⚠️ ผลยังคำนวณไม่เสร็จ (async) — พิมพ์ตอนนี้ใบจะเขียนว่า "ไม่มีข้อมูล" ทั้งที่แค่ยังไม่เสร็จ = โกหกบนกระดาษ
-    if (!r) { toast.info('ระบบกำลังคำนวณผลก่อน/หลังของโปรเจคนี้ — รอสักครู่แล้วกดพิมพ์ใหม่'); return; }
+    if (!r) { toast.info(tr("ระบบกำลังคำนวณผลก่อน/หลังของโปรเจคนี้ — รอสักครู่แล้วกดพิมพ์ใหม่")); return; }
     const started = doStarted(imp);
     const mode = resultMode(r, started);
     let ok = false;
@@ -908,7 +908,7 @@ export default function Improvements() {
         section: lines.find(l => l.name === imp.line_name)?.section || null,
       });
     } catch (e) { toast.error(`${tr("พิมพ์ไม่สำเร็จ")}: ${e.message}`); return; }
-    if (!ok) toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up ของเว็บนี้แล้วกดใหม่');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up ของเว็บนี้แล้วกดใหม่"));
   };
 
   /* ── render ── */

@@ -44,7 +44,7 @@ export default function RemoteControl() {
 
   const join = () => {
     const c = code.trim();
-    if (!/^\d{6}$/.test(c)) return toast.error('ใส่รหัส 6 หลักที่โชว์บนจอ (ป้าย 📺 มุมล่างซ้าย)');
+    if (!/^\d{6}$/.test(c)) return toast.error(tr("ใส่รหัส 6 หลักที่โชว์บนจอ (ป้าย 📺 มุมล่างซ้าย)"));
     localStorage.setItem('esm-remote-last-code', c);
     const ch = supabase.channel(`esm-remote-${c}`, { config: { broadcast: { self: false } } });
     ch.on('broadcast', { event: 'cmd' }, ({ payload: p }) => { if (p?.type === 'pong') setLinkOk(true); });

@@ -171,8 +171,8 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
     const res = await supabaseDR.from('demand_mail_inbox')
       .update({ status: 'imported', batch_id: batchId, handled_by: fullName || null, handled_at: new Date().toISOString() })
       .in('id', ids).select('id');
-    if (checkWrite(res, 'ปิดคิวไฟล์จากเมล') && (res.data?.length || 0) < ids.length)
-      toast.error('นำเข้าแล้ว แต่ปิดแถวคิวเมลไม่ครบ — กด "ข้าม" ที่แผง 📬 เอง');
+    if (checkWrite(res, tr("ปิดคิวไฟล์จากเมล")) && (res.data?.length || 0) < ids.length)
+      toast.error(tr("นำเข้าแล้ว แต่ปิดแถวคิวเมลไม่ครบ — กด \"ข้าม\" ที่แผง 📬 เอง"));
     setMailKey(k => k + 1);
   };
 
@@ -289,7 +289,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
            (ไฟล์เล่มเดียวกันย่อมเป็นชนิดเดียวกัน · ชีตที่ไม่มีค่าเวลา = ship-to นั้นไม่ใช้เวลาเท่านั้น) */
         const sureKinds = new Set(ediFiles.filter(f => f.kind?.sure).map(f => f.is862));
         if (sureKinds.size > 1) {
-          toast.error('อย่าเลือกไฟล์ 830 (Forecast) ปนกับ 862 (Shipping) ในครั้งเดียว — แยกนำเข้าทีละชนิด');
+          toast.error(tr("อย่าเลือกไฟล์ 830 (Forecast) ปนกับ 862 (Shipping) ในครั้งเดียว — แยกนำเข้าทีละชนิด"));
           return;
         }
         /* 🔴 รวมผลการเดาระดับ "ไฟล์" ห้ามใช้แค่ชีตแรก (2026-09-17)
@@ -307,7 +307,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
         const byKey = new Map();
         ediFiles.forEach(f => f.rows.forEach(r => byKey.set(`${r.shipTo}|${r.part}|${r.date}|${r.time || ''}|${r.po || ''}`, r)));
         const rows2 = [...byKey.values()];
-        if (!rows2.length) { toast.error('ไม่พบรายการที่มีจำนวน > 0 ในไฟล์ EDI'); return; }
+        if (!rows2.length) { toast.error(tr("ไม่พบรายการที่มีจำนวน > 0 ในไฟล์ EDI")); return; }
         /* map Part Num ลูกค้า → mat_no ภายใน ผ่าน p_no (normalize ตัด ขีด/ช่องว่าง)
            ⚠️ เลขพาร์ทลูกค้าตัวเดียว **มีได้หลายเลข SAP** — ต่างกันที่ "ลูกค้าปลายทาง"
               ข้อมูลจริง 2026-08-24: `RB3B-16E060-BA` → 10100384 (FTM) · 10100385 (AAT)
@@ -331,7 +331,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
           // สินค้าที่ปิดใช้งาน (ECN ออกเลขใหม่แล้ว) — ห้ามเป็นตัวเลือก แม้ kanban_standards ยังเปิดอยู่
           supabaseDR.from('dr_products').select('mat_no').eq('is_active', false),
         ]);
-        if (partMapErr) toast.error('อ่านทะเบียนจับคู่พาร์ท (edi_part_map) ไม่ได้ — ใช้การเดาจาก P/N อย่างเดียวรอบนี้');
+        if (partMapErr) toast.error(tr("อ่านทะเบียนจับคู่พาร์ท (edi_part_map) ไม่ได้ — ใช้การเดาจาก P/N อย่างเดียวรอบนี้"));
         const partMap = buildPartMapIndex(partMapRows || []);
         const nameOfMat = {};
         (prods || []).forEach(x => { if (x.mat_no && !nameOfMat[x.mat_no]) nameOfMat[x.mat_no] = x.name; });
@@ -497,7 +497,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
           + (kindGuess.sure ? '' : ' ⚠️ ไม่ชัด โปรดยืนยันชนิดก่อนนำเข้า'));
         return;
       }
-      if (!manual) { toast.error('อ่านไฟล์ไม่สำเร็จ'); return; }
+      if (!manual) { toast.error(tr("อ่านไฟล์ไม่สำเร็จ")); return; }
       /* 🔴 ไฟล์ EDI ที่หัวตารางเพี้ยน เคย**ตกมาทางนี้เงียบๆ** (ขึ้นจอ map มือ ไม่มีคำว่า EDI)
          = ต้นเหตุ "ออเดอร์ AAT หายทั้งลูกค้า" 2026-09-17 → ต้องบอกว่าขาดคอลัมน์ไหน */
       if (findEdiSheets.near) {
@@ -519,7 +519,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
       const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
       // หัวตาราง = แถวแรกที่มีข้อมูล ≥ 2 ช่อง
       const hIdx = matrix.findIndex(r => r.filter(c => String(c).trim() !== '').length >= 2);
-      if (hIdx < 0) { toast.error('ไม่พบหัวตารางในไฟล์'); return; }
+      if (hIdx < 0) { toast.error(tr("ไม่พบหัวตารางในไฟล์")); return; }
       const hd = matrix[hIdx].map((text, idx) => ({ idx, text: String(text).trim() }));
       const dataRows = matrix.slice(hIdx + 1).filter(r => r.some(c => String(c).trim() !== ''));
       setFileName(fName);
@@ -583,11 +583,11 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
   };
 
   const doImport = async () => {
-    if (mapping.mat_no < 0) { toast.error('ต้อง map คอลัมน์ MAT No. ก่อน'); return; }
-    if (kind === 'orders' && (mapping.due_date < 0 || mapping.qty < 0)) { toast.error('Order ต้อง map จำนวน และ วันที่ส่ง'); return; }
-    if (kind === 'forecast' && !wideMode && (mapping.period < 0 || mapping.qty < 0)) { toast.error('Forecast ต้อง map เดือน และ จำนวน (หรือใช้โหมดหลายคอลัมน์เดือน)'); return; }
+    if (mapping.mat_no < 0) { toast.error(tr("ต้อง map คอลัมน์ MAT No. ก่อน")); return; }
+    if (kind === 'orders' && (mapping.due_date < 0 || mapping.qty < 0)) { toast.error(tr("Order ต้อง map จำนวน และ วันที่ส่ง")); return; }
+    if (kind === 'forecast' && !wideMode && (mapping.period < 0 || mapping.qty < 0)) { toast.error(tr("Forecast ต้อง map เดือน และ จำนวน (หรือใช้โหมดหลายคอลัมน์เดือน)")); return; }
     const { records, skipped } = buildRecords();
-    if (!records.length) { toast.error('ไม่มีแถวที่นำเข้าได้ — ตรวจ mapping อีกครั้ง'); return; }
+    if (!records.length) { toast.error(tr("ไม่มีแถวที่นำเข้าได้ — ตรวจ mapping อีกครั้ง")); return; }
     // กันนับซ้ำ: manual import เป็นการ "เพิ่มทับ" ไม่ใช่แทนที่ — ถ้ามีไฟล์ประเภทเดียวกันอยู่แล้ว เตือนก่อน
     const sameKind = batches.filter(b => b.kind === kind);
     if (sameKind.length && !await askConfirm(
@@ -655,7 +655,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
     if (!edi) return;
     let coveredCount = 0, pullCoveredCount = 0, fcCount = 0, fcSkipped = 0, keptCount = 0, cumCount = 0, cumQty = 0;
     if (!edi.kindGuess?.sure && !edi.kindForced) {
-      toast.error('ระบบแยกไม่ออกว่าเป็น 830 หรือ 862 — กดเลือกชนิดก่อนนำเข้า');
+      toast.error(tr("ระบบแยกไม่ออกว่าเป็น 830 หรือ 862 — กดเลือกชนิดก่อนนำเข้า"));
       return;
     }
     setSaving(true);
@@ -884,7 +884,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
     }
     const { error } = await supabaseDR.from('demand_upload_batches').delete().eq('id', b.id);
     if (error) { toast.error(error.message); return; }
-    toast.success('ลบชุดข้อมูลแล้ว');
+    toast.success(tr("ลบชุดข้อมูลแล้ว"));
     await loadBatches();
     onImported?.();
   };
@@ -1484,7 +1484,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
   const setEdit = (mat, field, val) => setEdits(e => ({ ...e, [mat]: { ...e[mat], [field]: val === '' ? '' : Number(val) } }));
 
   const exportCSV = () => {
-    if (!rows.length) { toast.info('ไม่มีข้อมูลให้ export'); return; }
+    if (!rows.length) { toast.info(tr("ไม่มีข้อมูลให้ export")); return; }
     const esc = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
     const isProd = calcType === 'production';
     const head = isProd
@@ -1521,9 +1521,9 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
     if (error && /hours_per_day/.test(error.message || '')) {           // ยังไม่ได้ apply migration → บันทึกค่าเดิมได้
       const { hours_per_day, ...base } = full;
       ({ error } = await supabaseDR.from('kanban_calc_settings').update(base).eq('id', 'default'));
-      if (!error) { toast.info('บันทึกค่ากลางแล้ว (hours/day ต้อง apply migration ก่อนถึงจำได้ข้ามรอบ)'); return; }
+      if (!error) { toast.info(tr("บันทึกค่ากลางแล้ว (hours/day ต้อง apply migration ก่อนถึงจำได้ข้ามรอบ)")); return; }
     }
-    if (error) toast.error(error.message); else toast.success('บันทึกค่ากลางแล้ว');
+    if (error) toast.error(error.message); else toast.success(tr("บันทึกค่ากลางแล้ว"));
   };
 
   const doApply = async () => {
@@ -1566,7 +1566,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
         }
       }
       toast.success(`✅ ${tr("อัปเดต")} kanban ${changedRows.length} ${tr("รายการเข้าระบบดึงแล้ว")}`);
-      if (paramWarn) toast.info('หมายเหตุ: param เฉพาะ Production ยังไม่ถูกจำ (ต้อง apply migration 20260716_kanban_production_calc)');
+      if (paramWarn) toast.info(tr("หมายเหตุ: param เฉพาะ Production ยังไม่ถูกจำ (ต้อง apply migration 20260716_kanban_production_calc)"));
       setPreview(null);
       await load();
     } catch (err) { toast.error(err.message); }
@@ -1584,7 +1584,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
     const skipped = Object.values(mapSel).filter(v => v && !drMap[v]).length;
     /* ไม่เหลือคู่ให้เขียน — ต้องบอกเหตุที่ถูกต้อง (นอกขอบเขต ≠ ไม่มีในทะเบียน ≠ ยังไม่ได้เลือก) */
     if (!pairs.length) {
-      if (!outScope) toast.info(skipped ? 'เลข SAP ที่เลือกไม่มีใน Product Master — เลือกจากลิสต์' : 'ยังไม่ได้เลือกคู่ SAP');
+      if (!outScope) toast.info(skipped ? tr("เลข SAP ที่เลือกไม่มีใน Product Master — เลือกจากลิสต์") : tr("ยังไม่ได้เลือกคู่ SAP"));
       return;
     }
     if (skipped) toast.info(`${tr("ข้าม")} ${skipped} ${tr("พาร์ทที่เลข SAP ไม่มีใน")} Product Master`);
@@ -1596,11 +1596,11 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
         const name = drMap[sap]?.name || null;
         /* นับแถว — คู่ที่มาถึงตรงนี้ถูกกรองแล้วว่าเลข SAP มีใน Product Master (drMap) ⇒ 0 แถว = เขียนไม่ติดจริง
            ปล่อยผ่านคือ forecast ถูก re-point ไป MAT ที่ไม่มีใครรู้จัก (เคสที่คอมเมนต์ข้างบนเตือนไว้) */
-        let ok = checkWriteRows(await supabaseDR.from('dr_products').update({ p_no: cust }).eq('mat_no', sap).select('mat_no'), 'ผูกเลขลูกค้าเข้าสินค้า');   // future uploads
+        let ok = checkWriteRows(await supabaseDR.from('dr_products').update({ p_no: cust }).eq('mat_no', sap).select('mat_no'), tr("ผูกเลขลูกค้าเข้าสินค้า"));   // future uploads
         // single source: p_no เก็บซ้ำใน kanban_standards ด้วย — เขียน write-through กันตาราง 2 ฝั่ง map เลข SAP ไม่ตรง (stale → map ผิด)
         // best-effort (บางพาร์ทไม่มีแถว kanban = 0 แถว ไม่ใช่ error) — แต่ error จริงต้องเห็น (supabase-js ไม่ throw · try/catch เดิมไม่มีวันจับ)
-        ok = checkWrite(await supabaseDR.from('kanban_standards').update({ p_no: cust }).eq('mat_no', sap), 'เขียน p_no ลง kanban_standards') && ok;   // ⚠️ ไม่นับแถว: พาร์ทที่ไม่มีแถว kanban = 0 แถว ถูกต้องแล้ว
-        ok = checkWrite(await supabaseDR.from('customer_forecasts').update({ mat_no: sap, part_name: name }).eq('mat_no', cust), 'แก้ forecast เดิมให้ใช้ MAT ใหม่') && ok; // ⚠️ ไม่นับแถว: ยังไม่มี forecast ของเลขลูกค้านี้ = 0 แถว ถูกต้องแล้ว
+        ok = checkWrite(await supabaseDR.from('kanban_standards').update({ p_no: cust }).eq('mat_no', sap), tr("เขียน p_no ลง kanban_standards")) && ok;   // ⚠️ ไม่นับแถว: พาร์ทที่ไม่มีแถว kanban = 0 แถว ถูกต้องแล้ว
+        ok = checkWrite(await supabaseDR.from('customer_forecasts').update({ mat_no: sap, part_name: name }).eq('mat_no', cust), tr("แก้ forecast เดิมให้ใช้ MAT ใหม่")) && ok; // ⚠️ ไม่นับแถว: ยังไม่มี forecast ของเลขลูกค้านี้ = 0 แถว ถูกต้องแล้ว
         if (!ok) failed++;
       }
       if (failed) {

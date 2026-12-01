@@ -691,7 +691,7 @@ export default function Checkin() {
   };
 
   const borrowEmployee = async (emp) => {
-    if (!borrowLineId) { toast.error('เลือกไลน์ปลายทางที่จะให้มาช่วยก่อน'); return; }
+    if (!borrowLineId) { toast.error(tr("เลือกไลน์ปลายทางที่จะให้มาช่วยก่อน")); return; }
     const { error } = await supabase.from('line_helpers').insert({
       work_date:       shiftInfo.workDateStr,
       shift:           shiftInfo.shift,
@@ -700,7 +700,7 @@ export default function Checkin() {
       created_by_name: fullName || null,
     });
     if (error) {
-      if (error.code === '42P01') toast.error('ยืมตัวยังใช้ไม่ได้ — ยังไม่ได้ apply migration 20260819_line_helpers_main (แจ้ง admin)');
+      if (error.code === '42P01') toast.error(tr("ยืมตัวยังใช้ไม่ได้ — ยังไม่ได้ apply migration 20260819_line_helpers_main (แจ้ง admin)"));
       else if (error.code === '23505') await resolveBorrowConflict(emp);
       else toast.error((tr('ยืมตัวไม่สำเร็จ') + ': ') + error.message);
       return;
@@ -734,7 +734,7 @@ export default function Checkin() {
     const { data: moved, error: mErr } = await supabase.from('line_helpers')
       .update({ to_line_id: Number(borrowLineId), created_by_name: fullName || null })
       .eq('id', cur.id).select('id');
-    if (mErr || !moved?.length) { toast.error((tr('ย้ายการยืมไม่สำเร็จ') + ': ') + (mErr?.message || 'ไม่มีแถวถูกแก้ (สิทธิ์?)')); return; }
+    if (mErr || !moved?.length) { toast.error((tr('ย้ายการยืมไม่สำเร็จ') + ': ') + (mErr?.message || tr("ไม่มีแถวถูกแก้ (สิทธิ์?)"))); return; }
     toast.success(`🤝 ${tr("ย้าย")} ${emp.name} ${tr("จาก")} ${curLine} ${tr("มาช่วย")} ${target} ${tr("แล้ว")}`);
     notifyBorrowed(emp, borrowLineId);
     setShowBorrowModal(false);
@@ -798,7 +798,7 @@ export default function Checkin() {
     setConfirmSave(false);
     setIsSaving(true);
     const { data: userData } = await supabase.auth.getUser();
-    if (!userData?.user?.id) { toast.error('กรุณา Login ก่อน'); setIsSaving(false); return; }
+    if (!userData?.user?.id) { toast.error(tr("กรุณา Login ก่อน")); setIsSaving(false); return; }
 
     const { workDateStr } = shiftInfo;
     // บันทึกเฉพาะรายชื่อที่แสดงบนจอ (displayed) ไม่ใช่ roster ที่โหลดมาทั้งหมด —
@@ -873,14 +873,14 @@ export default function Checkin() {
               booked_by_name: fullName || null,
             })),
             { onConflict: 'employee_id,work_date,shift' }
-          ), 'จองรถ OT ล่วงหน้า');
+          ), tr("จองรถ OT ล่วงหน้า"));
         }
         if (toUnbookExtra.length) {
           checkWrite(await supabase.from('ot_night_bookings')
             .delete()
             .eq('work_date', d)
             .eq('shift', otShift)
-            .in('employee_id', toUnbookExtra), 'ยกเลิกจองรถ OT ล่วงหน้า');
+            .in('employee_id', toUnbookExtra), tr("ยกเลิกจองรถ OT ล่วงหน้า"));
         }
       }
     }
@@ -1042,7 +1042,7 @@ export default function Checkin() {
   };
 
   const handleSaveOtBookModal = async () => {
-    if (!otBookDate || !otBookShift) { toast.error('เลือกวันที่และกะก่อน'); return; }
+    if (!otBookDate || !otBookShift) { toast.error(tr("เลือกวันที่และกะก่อน")); return; }
     setOtBookSaving(true);
     try {
       const { data: userData } = await supabase.auth.getUser();
@@ -1123,7 +1123,7 @@ export default function Checkin() {
       const { data: empData } = await empQ;
       const lineIds = exportSection ? lines.filter(l => l.section === exportSection).map(l => l.id) : null;
       const scopedEmp = (empData || []).filter(e => !lineIds || lineIds.includes(e.line_id));
-      if (!scopedEmp.length) { toast.error('ไม่พบพนักงานในส่วนงานนี้'); setExporting(false); return; }
+      if (!scopedEmp.length) { toast.error(tr("ไม่พบพนักงานในส่วนงานนี้")); setExporting(false); return; }
       /* 🔴 เรียงกลุ่มให้ตรงกับลำดับบนจอ (หน้างาน → ช่าง → สนับสนุน · 14/10)
          คนกาช่องตามลำดับแถวที่เห็นบนจอ ⇒ กระดาษสลับลำดับ = กาผิดคน */
       scopedEmp.sort((a, b) => GROUP_ORDER.indexOf(staffGroupOf(a)) - GROUP_ORDER.indexOf(staffGroupOf(b))
@@ -1142,7 +1142,7 @@ export default function Checkin() {
         .gte('work_date', dateFrom).lte('work_date', dateTo)
         .in('employee_id', c));
       if (logRes.error || logRes.truncated) {
-        toast.error('โหลดข้อมูลการมาทำงานไม่ครบ — ยังพิมพ์ไม่ได้ (ใบจะขึ้นว่า "ขาดงาน" ผิด) ลองลดช่วงวันที่ หรือเลือกส่วนงานให้แคบลง');
+        toast.error(tr("โหลดข้อมูลการมาทำงานไม่ครบ — ยังพิมพ์ไม่ได้ (ใบจะขึ้นว่า \"ขาดงาน\" ผิด) ลองลดช่วงวันที่ หรือเลือกส่วนงานให้แคบลง"));
         setExporting(false); return;
       }
       const logData = logRes.rows;
@@ -1291,7 +1291,7 @@ export default function Checkin() {
       stampCode(dfAtt);
 
       doc.save(`attendance_forms_${exportMonth}_${exportHalf}${exportSection ? '_' + exportSection : ''}.pdf`);
-      toast.success('สร้างไฟล์ PDF สำเร็จ');
+      toast.success(tr("สร้างไฟล์ PDF สำเร็จ"));
       setShowExport(false);
     } catch (err) {
       console.error(err);

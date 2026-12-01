@@ -303,9 +303,9 @@ export default function BbsCheck() {
          (month_key, line_name, shift) เดิม → PostgREST infer on_conflict ไม่ได้
          (กับดักเดียวกับที่เขียนเตือนไว้ใน migration ตั้งต้นของ BBS) */
       toast.error(error.code === '42P01'
-        ? 'ยังไม่ได้ apply migration ของ BBS — แจ้งผู้ดูแลระบบ'
+        ? tr("ยังไม่ได้ apply migration ของ BBS — แจ้งผู้ดูแลระบบ")
         : error.code === '42P10'
-          ? 'ยังไม่ได้รัน migration ยุบใบ BBS ตามกะ (20261002) — แจ้งผู้ดูแลระบบ ยังบันทึกไม่ได้'
+          ? tr("ยังไม่ได้รัน migration ยุบใบ BBS ตามกะ (20261002) — แจ้งผู้ดูแลระบบ ยังบันทึกไม่ได้")
           : `${tr("สร้างใบไม่สำเร็จ")}: ${error.message}`);
       return null;
     }
@@ -329,7 +329,7 @@ export default function BbsCheck() {
       && (brush !== 'ng' || cur.agreement_seq === brushSeq);
     if (same) {
       // 📱 มือถือ: แตะเบิ้ลด้วยถุงมือ = ลบช่องที่เพิ่งทาไปเงียบๆ ⇒ ถามก่อน (จอคอมคลิกซ้ำล้างทันทีเหมือนเดิม · 2026-10-20)
-      if (isMobile && !await askConfirm('ล้างเครื่องหมายช่องนี้?')) return;
+      if (isMobile && !await askConfirm(tr("ล้างเครื่องหมายช่องนี้?"))) return;
       const { error } = await supabase.from('bbs_observations').delete().eq('id', cur.id);
       if (error) return toast.error(`${tr("ล้างช่องไม่สำเร็จ")}: ${error.message}`);
       setCells(c => { const n = { ...c }; delete n[key]; return n; });
@@ -399,7 +399,7 @@ export default function BbsCheck() {
   const autoFill = async () => {
     if (!canRecord || !lineObj) return;
     if (!autoAgreements.length) {
-      return toast.error('ยังไม่มีข้อตกลงข้อไหนผูกกับผลตรวจ PPE — ตั้งที่ปุ่ม 📋 ข้อตกลง');
+      return toast.error(tr("ยังไม่มีข้อตกลงข้อไหนผูกกับผลตรวจ PPE — ตั้งที่ปุ่ม 📋 ข้อตกลง"));
     }
     setBusy(true);
     try {
@@ -420,7 +420,7 @@ export default function BbsCheck() {
       const lp = await fetchAllPages(q, { orderBy: ['work_date', 'employee_id'] });
       if (lp.error) { toast.error(`${tr("อ่านผลตรวจ PPE ไม่สำเร็จ")}: ${lp.error}`); return; }
       // โหลดไม่ครบ = ช่องที่ขาดจะถูกอ่านว่า "ไม่ได้ตรวจ" ⇒ ห้ามเติมต่อเงียบๆ
-      if (lp.truncated) { toast.error('ผลตรวจ PPE เดือนนี้เยอะเกินกว่าจะโหลดครบ — ยังเติมอัตโนมัติไม่ได้'); return; }
+      if (lp.truncated) { toast.error(tr("ผลตรวจ PPE เดือนนี้เยอะเกินกว่าจะโหลดครบ — ยังเติมอัตโนมัติไม่ได้")); return; }
       const logs = lp.rows;
 
       const rows = []; let skipManual = 0;
@@ -437,7 +437,7 @@ export default function BbsCheck() {
       if (!rows.length) {
         toast.info(skipManual
           ? `${tr("ไม่มีอะไรให้เติม")} — ${skipManual} ${tr("ช่องเป็นของที่กรอกเอง (ระบบไม่ทับ")})`
-          : 'ไม่มีข้อมูลการตรวจ PPE ของเดือน/ไลน์/กะนี้');
+          : tr("ไม่มีข้อมูลการตรวจ PPE ของเดือน/ไลน์/กะนี้"));
         return;
       }
 
@@ -483,9 +483,9 @@ export default function BbsCheck() {
     const { data, error } = await supabase.from('bbs_sheets')
       .update(patch).eq('id', sh.id).select('id');
     if (error) return toast.error(`${tr("บันทึกผู้ตรวจไม่สำเร็จ")}: ${error.message}`);
-    if (!data?.length) return toast.error('บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์แก้ใบนี้');
+    if (!data?.length) return toast.error(tr("บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์แก้ใบนี้"));
     setSheet(s => ({ ...s, ...patch }));
-    toast.success(pk.self || !pk.name ? 'บันทึกผู้ตรวจสอบแล้ว' : `${tr("บันทึกผู้ตรวจสอบแล้ว — ลายเซ็นจะขึ้นเมื่อ")} ${pk.name} ${tr("สแกนบัตร/login มาเลือกตัวเอง")}`);
+    toast.success(pk.self || !pk.name ? tr("บันทึกผู้ตรวจสอบแล้ว") : `${tr("บันทึกผู้ตรวจสอบแล้ว — ลายเซ็นจะขึ้นเมื่อ")} ${pk.name} ${tr("สแกนบัตร/login มาเลือกตัวเอง")}`);
   };
 
   const setInspectorCode = async (code) => {
@@ -510,7 +510,7 @@ export default function BbsCheck() {
     const { data, error } = await supabase.from('bbs_sheets')
       .update({ inspector_code: code || null, ...sigPatch, updated_by_name: fullName || null })
       .eq('id', sh.id).select('id');
-    if (error || !data?.length) return toast.error('บันทึกรหัสพนักงานไม่สำเร็จ');
+    if (error || !data?.length) return toast.error(tr("บันทึกรหัสพนักงานไม่สำเร็จ"));
     // ต้องอัปเดต state ด้วย — ไม่งั้นลายเซ็นจากรหัสใหม่ไม่ถูกโหลด (ใบพิมพ์ใช้รหัสเก่า)
     setSheet(s => (s && s.id === sh.id ? { ...s, inspector_code: code || null, ...sigPatch } : s));
     if (note) toast.info(note);
@@ -577,12 +577,12 @@ export default function BbsCheck() {
   }, [cells, month, days, emps.length, runs, calMap]);
 
   const doPrint = async () => {
-    if (!sheet) return toast.error('ยังไม่มีใบของเดือน/ไลน์นี้ — บันทึกอย่างน้อย 1 ช่องก่อน');
+    if (!sheet) return toast.error(tr("ยังไม่มีใบของเดือน/ไลน์นี้ — บันทึกอย่างน้อย 1 ช่องก่อน"));
     /* ✍️ ลายเซ็นผู้ตรวจ: โปรไฟล์ที่เลือก → ฐานพนักงานตามรหัส → เว้นช่องเซ็นมือ (resolve สดตอนกดพิมพ์)
        ระบุไม่ได้/ยังไม่มีลายเซ็น = บอกเหตุผลบนจอ ห้ามออกใบช่องว่างเงียบๆ */
     const signer = sheet.inspector_code ? await resolveEmployeeSigner(supabase, sheet.inspector_code) : null;
     const sigUrl = sheet.inspector_sig_url || null;   // A6: ลายเซ็นที่บันทึกไว้เท่านั้น — ไม่ resolve จากรหัสที่พิมพ์ตอนพิมพ์ใบ
-    if (!sigUrl) toast.info(signer?.note || 'ยังไม่ได้ระบุผู้ตรวจ (เลือกชื่อ หรือสแกน/พิมพ์รหัสพนักงาน) — ใบจะเว้นช่องลายเซ็นไว้ให้เซ็นมือ');
+    if (!sigUrl) toast.info(signer?.note || tr("ยังไม่ได้ระบุผู้ตรวจ (เลือกชื่อ หรือสแกน/พิมพ์รหัสพนักงาน) — ใบจะเว้นช่องลายเซ็นไว้ให้เซ็นมือ"));
     /* ✍️ ช่องเซ็นตามสายเซ็น e-Workflow (25/11) · อ่านไม่ได้ = บอก แล้วพิมพ์ช่องเดิม (ห้ามพิมพ์ช่องว่างเหมือน "ยังไม่มีใครเซ็น") */
     const so = lineObj ? await loadRoundSignoff(supabase, { subject: 'bbs', line: lineObj.name, date: `${month}-01` }) : null;
     if (so?.error) toast.error(`${tr('อ่านลายเซ็นตามสายเซ็นไม่สำเร็จ — ใบจะใช้ช่องเซ็นเดิม')}: ${so.error}`);
@@ -591,7 +591,7 @@ export default function BbsCheck() {
       days, employees: emps, cells, rowNotes, agreements, autoCount: autoAgreements.length,
       signoff: so && !so.error ? so : null,
     });
-    if (!ok) toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้ก่อน');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้ก่อน"));
   };
 
   const lbl = { fontSize: 11, color: 'var(--muted)', fontWeight: 700, display: 'block', marginBottom: 3 };
@@ -949,13 +949,13 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
 
   const save = async () => {
     /* ด่านชั้น 2 — ข้อตกลง BBS เป็นของกลางทั้งโรงงาน ⇒ ด่าน = คีย์เดียวกับปุ่ม (QC audit §7.4 · 20/10) */
-    if (!canManage) { toast.error('แก้ข้อตกลงความปลอดภัยต้องมีสิทธิ์ bbs:manage'); return; }
+    if (!canManage) { toast.error(tr("แก้ข้อตกลงความปลอดภัยต้องมีสิทธิ์ bbs:manage")); return; }
     setSaving(true);
     try {
       const bad = rows.filter(r => !String(r.text || '').trim());
-      if (bad.length) { toast.error('มีข้อที่ยังไม่ได้พิมพ์ข้อความ'); return; }
+      if (bad.length) { toast.error(tr("มีข้อที่ยังไม่ได้พิมพ์ข้อความ")); return; }
       const seqs = rows.map(r => r.seq);
-      if (new Set(seqs).size !== seqs.length) { toast.error('เลขข้อซ้ำกัน'); return; }
+      if (new Set(seqs).size !== seqs.length) { toast.error(tr("เลขข้อซ้ำกัน")); return; }
 
       const up = rows.map(({ _new, ...r }) => ({
         ...(r.id ? { id: r.id } : {}),
@@ -969,7 +969,7 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
       if (error) {
         // 23505 = ชนกับ unique index ของเลขข้อ (bbs_agree_seq_uniq) — แปลเป็นภาษาคน
         toast.error(error.code === '23505'
-          ? 'เลขข้อซ้ำกับข้อที่มีอยู่แล้ว — เปลี่ยนเลขข้อแล้วบันทึกใหม่'
+          ? tr("เลขข้อซ้ำกับข้อที่มีอยู่แล้ว — เปลี่ยนเลขข้อแล้วบันทึกใหม่")
           : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
         return;
       }
@@ -983,10 +983,10 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
         /* 🔴 ต้องอ่านผลที่คืนมา (19/11) — เดิมทิ้งผล ⇒ ปิดไม่ครบก็ยังขึ้น "บันทึกแล้ว" ต่อท้าย toast แดง
            แล้วปิดหน้าต่าง · ไม่ครบ = ค้างหน้าต่างไว้ให้กดบันทึกซ้ำ (ข้อที่ upsert ไปแล้วซ้ำได้ไม่เสียหาย) */
         const closed = checkWriteRows(await supabase.from('bbs_agreements').update({ is_active: false })
-          .in('id', gone.map(g => g.id)).select('id'), 'ปิดข้อตกลงเดิม', { min: gone.length });
+          .in('id', gone.map(g => g.id)).select('id'), tr("ปิดข้อตกลงเดิม"), { min: gone.length });
         if (!closed) return;
       }
-      toast.success('บันทึกข้อตกลงแล้ว');
+      toast.success(tr("บันทึกข้อตกลงแล้ว"));
       onClose();
     } finally { setSaving(false); }
   };

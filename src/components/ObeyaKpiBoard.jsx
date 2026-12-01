@@ -1318,7 +1318,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
     setLayoutOverride(next);
     const ok = checkWriteRows(await supabase.from('kpi_board_layouts').upsert(
       { year, scope_kind: kscope.kind || 'plant', scope_value: kscope.value || '', row_keys: next },
-      { onConflict: 'year,scope_kind,scope_value' }).select('id'), 'บันทึกลำดับแผ่น KPI');
+      { onConflict: 'year,scope_kind,scope_value' }).select('id'), tr("บันทึกลำดับแผ่น KPI"));
     if (!ok) setLayoutOverride(prev);
   };
   const controls = (

@@ -499,7 +499,7 @@ export default function MorningMeeting() {
     ref_kind: null, ref_id: null, ...prefill,
   });
   const saveAction = async () => {
-    if (!actModal.problem.trim()) return toast.error('กรุณาระบุปัญหา/สิ่งที่ต้องทำ');
+    if (!actModal.problem.trim()) return toast.error(tr("กรุณาระบุปัญหา/สิ่งที่ต้องทำ"));
     /* 🔐 ตรวจ "ค่าที่จะเขียนจริง" (ไลน์ที่เลือกอาจเป็นของส่วนงานอื่น) ไม่ใช่ขอบเขตที่กำลังดู */
     const actSec = actModal.line_name ? (secByLine[actModal.line_name] || secFilter || null) : (secFilter || null);
     if (!actGuard(actSec, 'ใบ Action ของส่วนงานนี้')) return;
@@ -531,7 +531,7 @@ export default function MorningMeeting() {
           actModal.root_cause?.trim() ? `🔍 ${actModal.root_cause.trim()}` : '',
         ],
       });
-      toast.success('บันทึก Action Item แล้ว');
+      toast.success(tr("บันทึก Action Item แล้ว"));
       setActModal(null);
       load();
     } catch (e) {
@@ -553,7 +553,7 @@ export default function MorningMeeting() {
     const { data: saved, error } = await supabase.from('meeting_action_items')
       .update(patch).eq('id', a.id).select('id');
     if (error) return toast.error(error.message);
-    if (!saved?.length) return toast.error('เปลี่ยนสถานะไม่สำเร็จ — ไม่มีสิทธิ์ morning_meeting:record');
+    if (!saved?.length) return toast.error(tr("เปลี่ยนสถานะไม่สำเร็จ — ไม่มีสิทธิ์ morning_meeting:record"));
     setActions(prev => prev.map(x => (x.id === a.id ? { ...x, ...patch } : x)));
   };
 
@@ -580,7 +580,7 @@ export default function MorningMeeting() {
         },
       });
       if (error) throw error;
-      toast.success('ส่งสรุปเข้า Telegram แล้ว');
+      toast.success(tr("ส่งสรุปเข้า Telegram แล้ว"));
     } catch (e) {
       toast.error(`${tr("ส่งไม่สำเร็จ")}: ${e.message}`);
     } finally {
@@ -1062,7 +1062,7 @@ export default function MorningMeeting() {
     }
   }, [slideCount]);
   const handleGestureError = useCallback(() => {
-    toast.error('เปิดกล้องไม่สำเร็จ — เช็คว่าเบราว์เซอร์ได้รับสิทธิ์ใช้กล้อง');
+    toast.error(tr("เปิดกล้องไม่สำเร็จ — เช็คว่าเบราว์เซอร์ได้รับสิทธิ์ใช้กล้อง"));
     setGestureOn(false);
   }, []);
 

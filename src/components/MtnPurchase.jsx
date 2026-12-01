@@ -87,13 +87,13 @@ async function loadMoNos(orderIds) {
  *  คืน true เมื่อบันทึกสำเร็จ · ล้ม = toast บอก ห้ามเงียบ */
 async function savePrNo(pr, raw) {
   const no = normalizePrNo(raw);
-  if (!no) { toast.error('ใส่เลข PR จาก SAP'); return false; }
+  if (!no) { toast.error(tr("ใส่เลข PR จาก SAP")); return false; }
   const dup = await supabaseDR.from('mtn_purchase_requests').select('id, order_id, item_name').eq('pr_no', no).neq('id', pr.id).neq('status', 'cancelled');
   if (dup.error) { toast.error(`${tr("ตรวจเลขซ้ำไม่สำเร็จ")}: ${dup.error.message} — ${tr("ยังไม่ได้บันทึก")}`); return false; }
   if ((dup.data || []).length
     && !await askConfirm(`${tr("เลข")} PR ${no} ${tr("ผูกกับรายการอื่นอยู่แล้ว")} ${dup.data.length} ${tr("รายการ")} (${dup.data.slice(0, 3).map(d => d.item_name).join(', ')}${dup.data.length > 3 ? ' …' : ''})\n\nPR ${tr("ใน SAP ใบเดียวมีหลายรายการได้ — ยืนยันผูกเลขนี้ด้วย")}?`)) return false;
   return checkWriteRows(await supabaseDR.from('mtn_purchase_requests')
-    .update({ pr_no: no, updated_at: new Date().toISOString() }).eq('id', pr.id).select('id'), 'บันทึกเลข PR');
+    .update({ pr_no: no, updated_at: new Date().toISOString() }).eq('id', pr.id).select('id'), tr("บันทึกเลข PR"));
 }
 
 /* ⏸️ ช่วงหยุดนับ MTTR (20/10 · คำสั่ง user) — เริ่มตอน MTN ตัดสินเส้นทาง · จบเมื่อพร้อมซ่อมต่อ
@@ -111,10 +111,10 @@ async function endHoldIfPartsIn(orderId) {
     supabaseDR.from('mtn_orders').select('id, repair_path, mttr_hold_from, mttr_hold_to').eq('id', orderId).maybeSingle(),
     supabaseDR.from('mtn_purchase_requests').select('id').eq('order_id', orderId).in('status', ['requested', 'ordered']),
   ]);
-  if (o.error || open.error) { toast.error('ตรวจว่าอะไหล่ครบหรือยังไม่สำเร็จ — ถ้าครบแล้วกด "▶ กลับมาซ่อมต่อ" ในใบ MO'); return; }
+  if (o.error || open.error) { toast.error(tr("ตรวจว่าอะไหล่ครบหรือยังไม่สำเร็จ — ถ้าครบแล้วกด \"▶ กลับมาซ่อมต่อ\" ในใบ MO")); return; }
   if (!isMttrHeld(o.data) || (open.data || []).length) return;
   if (checkWrite(await supabaseDR.from('mtn_orders').update({ mttr_hold_to: new Date().toISOString() })
-    .eq('id', orderId).is('mttr_hold_to', null), 'จบช่วงหยุด MTTR')) toast.success('อะไหล่ครบแล้ว — เริ่มนับ MTTR ช่างต่อ');
+    .eq('id', orderId).is('mttr_hold_to', null), tr("จบช่วงหยุด MTTR"))) toast.success(tr("อะไหล่ครบแล้ว — เริ่มนับ MTTR ช่างต่อ"));
 }
 
 /** แจ้งแอดมินช่าง (`mtn_pr_waiting` · ผู้รับตั้งที่ /notification-config) — fire-and-forget */
@@ -164,33 +164,33 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
     if (ownBlock()) return;
     const ok = checkWriteRows(await supabaseDR.from('mtn_purchase_requests')
       .update({ status: 'ordered', ordered_at: new Date().toISOString(), ordered_by: fullName || null, po_no: val.trim() || null, updated_at: new Date().toISOString() })
-      .eq('id', pr.id).eq('status', 'requested').select('id'), 'บันทึกสั่งซื้อ',
-      { zeroMsg: 'ใบนี้ถูกเปลี่ยนสถานะไปแล้ว (มีคนกดก่อน) — โหลดใหม่' });
-    if (ok) { toast.success('บันทึก "สั่งแล้ว"'); setMode(null); onChanged?.(); }
+      .eq('id', pr.id).eq('status', 'requested').select('id'), tr("บันทึกสั่งซื้อ"),
+      { zeroMsg: tr("ใบนี้ถูกเปลี่ยนสถานะไปแล้ว (มีคนกดก่อน) — โหลดใหม่") });
+    if (ok) { toast.success(tr("บันทึก \"สั่งแล้ว\"")); setMode(null); onChanged?.(); }
   });
   const doReceive = () => run(async () => {
     if (ownBlock()) return;
     const q = Number(val);
-    if (!(q > 0)) return toast.error('ใส่จำนวนที่รับจริง');
+    if (!(q > 0)) return toast.error(tr("ใส่จำนวนที่รับจริง"));
     /* 🔴 บังคับเลข Invoice (18/11 · คำสั่งหน้างาน) — ด่านอยู่**ฝั่งจอ** ไม่ใช่ฝั่ง DB
        (ใส่ raise ใน RPC = แท็บที่เปิดค้างบนบันเดิลเก่ากดรับของไม่ได้ทั้งโรงงานตอน deploy) */
     const invNo = inv.trim();
-    if (!invNo) return toast.error('ใส่เลข Invoice ที่มากับของ');
+    if (!invNo) return toast.error(tr("ใส่เลข Invoice ที่มากับของ"));
     const { data, error } = await supabaseDR.rpc('mtn_pr_receive',
       { p_id: pr.id, p_qty: q, p_by_name: fullName || null, p_invoice_no: invNo });
     if (error) return toast.error(`${tr("รับของไม่สำเร็จ")}: ${error.message}`);
-    toast.success(pr.part_id ? `${tr("รับของแล้ว — สต็อกคงเหลือ")} ${data}` : 'รับของแล้ว (ไม่ผูกอะไหล่ในทะเบียน — ไม่มีสต็อกให้เข้า)');
+    toast.success(pr.part_id ? `${tr("รับของแล้ว — สต็อกคงเหลือ")} ${data}` : tr("รับของแล้ว (ไม่ผูกอะไหล่ในทะเบียน — ไม่มีสต็อกให้เข้า)"));
     await endHoldIfPartsIn(pr.order_id);
     setMode(null); setInv(''); onChanged?.();
   });
   const doCancel = () => run(async () => {
     if (ownBlock()) return;
-    if (!val.trim()) return toast.error('ใส่เหตุผลที่ยกเลิก');
+    if (!val.trim()) return toast.error(tr("ใส่เหตุผลที่ยกเลิก"));
     const ok = checkWriteRows(await supabaseDR.from('mtn_purchase_requests')
       .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: fullName || null, cancel_reason: val.trim(), updated_at: new Date().toISOString() })
-      .eq('id', pr.id).in('status', ['requested', 'ordered']).select('id'), 'ยกเลิก PR',
-      { zeroMsg: 'ใบนี้รับของ/ยกเลิกไปแล้ว — โหลดใหม่' });
-    if (ok) { toast.success('ยกเลิก PR แล้ว'); setMode(null); onChanged?.(); }
+      .eq('id', pr.id).in('status', ['requested', 'ordered']).select('id'), tr("ยกเลิก PR"),
+      { zeroMsg: tr("ใบนี้รับของ/ยกเลิกไปแล้ว — โหลดใหม่") });
+    if (ok) { toast.success(tr("ยกเลิก PR แล้ว")); setMode(null); onChanged?.(); }
   });
 
   return (
@@ -289,8 +289,8 @@ function NewPrForm({ parts = [], glCodes = [], defaults = {}, fullName, onDone, 
 
   const save = async () => {
     const qty = Number(f.qty);
-    if (!f.item_name.trim()) return toast.error('ระบุรายการที่ขอซื้อ');
-    if (!(qty > 0)) return toast.error('จำนวนต้องมากกว่า 0');
+    if (!f.item_name.trim()) return toast.error(tr("ระบุรายการที่ขอซื้อ"));
+    if (!(qty > 0)) return toast.error(tr("จำนวนต้องมากกว่า 0"));
     setBusy(true);
     try {
       const price = f.unit_price === '' ? null : Number(f.unit_price);
@@ -315,7 +315,7 @@ function NewPrForm({ parts = [], glCodes = [], defaults = {}, fullName, onDone, 
       }
       const { error } = await supabaseDR.from('mtn_purchase_requests').insert(row);
       if (error) return toast.error(`${tr("บันทึกใบขอซื้อไม่สำเร็จ")}: ${error.message}`);
-      toast.success(row.pr_no ? `${tr("บันทึกใบขอซื้อ")} PR ${row.pr_no} ${tr("แล้ว")}` : 'บันทึกใบขอซื้อแล้ว — แจ้งแอดมินช่างกรอกเลข PR จาก SAP');
+      toast.success(row.pr_no ? `${tr("บันทึกใบขอซื้อ")} PR ${row.pr_no} ${tr("แล้ว")}` : tr("บันทึกใบขอซื้อแล้ว — แจ้งแอดมินช่างกรอกเลข PR จาก SAP"));
       if (!row.pr_no) notifyPrWaiting({ order: defaults.order || { id: row.order_id }, team: row.team, fullName,
         why: `🛒 ${tr("ขอซื้อ")} "${row.item_name}" × ${row.qty}${row.unit ? ` ${row.unit}` : ''} — ${tr("รอเลข PR จาก")} SAP` });
       onDone?.();
@@ -406,12 +406,12 @@ function PrGroupCard({ g, canEdit, mayAdd, fullName, parts, glCodes, orderId, te
   const recvables = g.openRows;
   const doBulkReceive = async () => {
     const invNo = inv.trim();
-    if (!invNo) return toast.error('ใส่เลข Invoice ที่มากับของ');
+    if (!invNo) return toast.error(tr("ใส่เลข Invoice ที่มากับของ"));
     /* 🔴 กล่องยืนยันในแอป ห้าม window.confirm (ด่าน `no-native-confirm` · ทั้งระบบย้ายมา askConfirm 18/11) */
     if (!await askConfirm({
       title: `${tr("รับของเข้า")} ${recvables.length} ${tr("รายการของใบ")} PR ${g.prNo}?`,
       message: `${tr("ใช้เลข")} Invoice ${invNo} ${tr("กับทุกรายการ · อะไหล่ที่ผูกทะเบียนจะเข้าสต็อกให้เอง")}`,
-      okLabel: 'รับของ',
+      okLabel: tr("รับของ"),
     })) return;
     setBusy(true);
     let ok = 0; const fails = [];
@@ -524,17 +524,17 @@ export function MtnPrPanel({ order, parts = [], fullName, canEdit = false, canAd
     const patch = { repair_path: k || null };
     if (holds && !order?.mttr_hold_from) { patch.mttr_hold_from = nowIso; patch.mttr_hold_to = null; }
     if (!holds && isMttrHeld(order)) patch.mttr_hold_to = nowIso;
-    const ok = checkWriteRows(await supabaseDR.from('mtn_orders').update(patch).eq('id', orderId).select('id'), 'บันทึกเส้นทางงานซ่อม');
+    const ok = checkWriteRows(await supabaseDR.from('mtn_orders').update(patch).eq('id', orderId).select('id'), tr("บันทึกเส้นทางงานซ่อม"));
     if (!ok) { setPath(prev); return; }
     if (needs && !prs.some(p => p.status !== 'cancelled'))
       notifyPrWaiting({ order, team: teamKey, fullName, why: `🛒 MTN ${tr("ตัดสิน")}: ${repairPathMeta(k)?.label} — ${tr("รอเปิด")} PR` });
     onOrderChanged?.();
   };
   const resumeRepair = async () => {
-    if (!await askConfirm('จบช่วงหยุด MTTR แล้วเริ่มนับเวลาซ่อมของช่างต่อ?')) return;
+    if (!await askConfirm(tr("จบช่วงหยุด MTTR แล้วเริ่มนับเวลาซ่อมของช่างต่อ?"))) return;
     if (checkWriteRows(await supabaseDR.from('mtn_orders').update({ mttr_hold_to: new Date().toISOString() })
-      .eq('id', orderId).is('mttr_hold_to', null).select('id'), 'จบช่วงหยุด MTTR', { zeroMsg: 'ช่วงหยุด MTTR ของใบนี้จบไปแล้ว — โหลดใหม่' })) {
-      toast.success('เริ่มนับ MTTR ช่างต่อแล้ว'); onOrderChanged?.();
+      .eq('id', orderId).is('mttr_hold_to', null).select('id'), tr("จบช่วงหยุด MTTR"), { zeroMsg: tr("ช่วงหยุด MTTR ของใบนี้จบไปแล้ว — โหลดใหม่") })) {
+      toast.success(tr("เริ่มนับ MTTR ช่างต่อแล้ว")); onOrderChanged?.();
     }
   };
   const held = isMttrHeld(order);
@@ -653,7 +653,7 @@ export function MtnPrBoard({ parts = [], fullName, canEdit = false, onStockChang
         .order('report_at', { ascending: false }).limit(500),
     ]);
     setErr(r.error?.message || m.error || (pm.error ? `${tr("โหลดใบ MO ที่ต้องเปิด PR ไม่สำเร็จ")}: ${pm.error.message}` : null));
-    if ((pm.data || []).length >= 500) toast.info('ใบ MO ที่ต้องเปิด PR เกิน 500 ใบ — คิวโชว์ 500 ใบล่าสุด');
+    if ((pm.data || []).length >= 500) toast.info(tr("ใบ MO ที่ต้องเปิด PR เกิน 500 ใบ — คิวโชว์ 500 ใบล่าสุด"));
     setPrs(rows); setGlCodes(g.rows); setMos(m.byId); setPathMos(pm.data || []);
   }, []);
   useEffect(() => {
@@ -784,18 +784,18 @@ export function MtnGlMaster({ canEdit = false, fullName }) {
   }, []);
   useEffect(() => { load(); }, [load]);
   const add = async () => {
-    if (!n.gl_code.trim()) return toast.error('ใส่รหัส GL');
-    if (checkWrite(await supabaseDR.from('mtn_gl_codes').insert({ ...n, gl_code: n.gl_code.trim(), updated_by_name: fullName || null }), 'เพิ่มรหัส GL')) {
+    if (!n.gl_code.trim()) return toast.error(tr("ใส่รหัส GL"));
+    if (checkWrite(await supabaseDR.from('mtn_gl_codes').insert({ ...n, gl_code: n.gl_code.trim(), updated_by_name: fullName || null }), tr("เพิ่มรหัส GL"))) {
       setN(p => ({ ...p, gl_code: '', name: '' })); load();
     }
   };
   const upd = async (id, patch) => {
-    if (checkWriteRows(await supabaseDR.from('mtn_gl_codes').update({ ...patch, updated_at: new Date().toISOString(), updated_by_name: fullName || null }).eq('id', id).select('id'), 'แก้รหัส GL')) load();
+    if (checkWriteRows(await supabaseDR.from('mtn_gl_codes').update({ ...patch, updated_at: new Date().toISOString(), updated_by_name: fullName || null }).eq('id', id).select('id'), tr("แก้รหัส GL"))) load();
   };
   const setDefault = async (g) => {
     // ตั้งต้นได้ตัวเดียวต่อหมวด — ปลดตัวอื่นในหมวดก่อน
     const others = rows.filter(x => x.category === g.category && x.is_default && x.id !== g.id);
-    for (const o of others) if (!checkWrite(await supabaseDR.from('mtn_gl_codes').update({ is_default: false }).eq('id', o.id), 'ปลดรหัสตั้งต้น')) return;
+    for (const o of others) if (!checkWrite(await supabaseDR.from('mtn_gl_codes').update({ is_default: false }).eq('id', o.id), tr("ปลดรหัสตั้งต้น"))) return;
     upd(g.id, { is_default: !g.is_default });
   };
   return (

@@ -105,13 +105,13 @@ export default function CompanyCalendar() {
 
   const handleAddSingle = async () => {
     if (!canEdit) return;
-    if (!singleDate) return toast.error('เลือกวันที่ก่อน');
+    if (!singleDate) return toast.error(tr("เลือกวันที่ก่อน"));
     setLoading(true);
     const { error } = await supabase.from('company_calendar').upsert({
       work_date: singleDate, day_type: singleType, note: singleNote.trim() || null, updated_at: new Date().toISOString(),
     }, { onConflict: 'work_date' });
     if (error) toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message);
-    else toast.success('เพิ่มวันหยุดเรียบร้อย');
+    else toast.success(tr("เพิ่มวันหยุดเรียบร้อย"));
     await fetchYear();
     setLoading(false);
     setSingleDate(''); setSingleNote('');
