@@ -1054,7 +1054,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                     img={imgOf(sap)}
                     status={{ label: plan ? '📋 แผน 862 · รอ e-SMART' : od ? ("🔴 " + tr("เลยเวลา")) : pl ? '🟠 หลุดเฟส' : statusLabel(o), color: cardColor }}
                     metric={{ label: tr("จำนวนส่ง"), value: fmt(o.qty), unit: tr("ชิ้น") }}
-                    aside={{ label: tr("รอบส่ง"), value: `🕐 ${o.ship_time ? o.ship_time.slice(0, 5) : 'ไม่ระบุเวลา'}${o.due_date !== day ? ` (เช้า ${(o.due_date || '').slice(5)})` : ''} · ${o.customer ? (custLabel ? custLabel(o.customer) : o.customer) : '—'}` }}
+                    aside={{ label: tr("รอบส่ง"), value: `🕐 ${o.ship_time ? o.ship_time.slice(0, 5) : tr('ไม่ระบุเวลา')}${o.due_date !== day ? ` (${tr('เช้า')} ${(o.due_date || '').slice(5)})` : ''} · ${o.customer ? (custLabel ? custLabel(o.customer) : o.customer) : '—'}` }}
                     rows={[
                       { k: tr("เลขลูกค้า"), v: o.customer_part_no && o.customer_part_no !== sap ? o.customer_part_no : null },
                       { k: 'PO / Dock', v: [o.order_no && `PO ${o.order_no}`, o.dock_code && `Dock ${o.dock_code}`].filter(Boolean).join(' · ') || null },

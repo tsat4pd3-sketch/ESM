@@ -28,8 +28,7 @@
 import { machineReliability, normEquipKey, resolveEquip, buildEquipIndex } from './mtnMetrics.js';
 import { resolvePlanDue, ymdBangkok, STATUS_META } from '../lib/pmSchedule.js';
 import { addDaysStr } from './workDate.js';
-import { dateLocale } from './i18n.js';
-import { tr } from './i18n.js';
+import { tr, unitDays, dateLocale } from './i18n.js';
 
 /** หน้าต่างเปรียบเทียบ: 30 วันล่าสุด vs 60 วันก่อนหน้า (รวม 90 = เท่ากับที่ downtime มีข้อมูลสม่ำเสมอ
  *  เริ่ม 19/06) · ช่วงก่อนยาวกว่า 2 เท่าเพื่อให้ฐานนิ่ง ไม่แกว่งตามเดือนเดียว — เทียบกันด้วย "ต่อชั่วโมงเดิน" */
@@ -188,7 +187,7 @@ export const RULES = [
     when: ({ pv }) => pv.status === 'overdue',
     make: ({ pv, todayStr }) => ({
       priority: 1, action: tr("ทำ PM ที่เลยกำหนด"),
-      why: `แผน PM ครบกำหนด ${fmtYmd(pv.dueYmd)} — เลยมา ${Math.abs(pv.daysTo ?? 0)} วัน`,
+      why: `${tr('แผน PM ครบกำหนด')} ${fmtYmd(pv.dueYmd)} — ${tr('เลยมา')} ${Math.abs(pv.daysTo ?? 0)} ${unitDays(Math.abs(pv.daysTo ?? 0))}`,
       byYmd: todayStr, link: '/pm?tab=plan', linkLabel: tr("แผน PM"),
     }),
   },

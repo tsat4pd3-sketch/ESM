@@ -62,7 +62,7 @@ export default function OrgScopePicker({
      ผู้เรียกที่ส่ง `index` มาเอง ต้องส่งตัวนี้มาด้วย */
   failed = '',
   index, value, onChange, scopeSet = null, sections = [], kinds = null, costCenter = true,
-  plantLabel = SCOPE_KIND_META.plant.label, native = true, pickable = null, width = 260, style, inputStyle, disabled, title, id,
+  plantLabel = tr(SCOPE_KIND_META.plant.label), native = true, pickable = null, width = 260, style, inputStyle, disabled, title, id,
   ccOnly = false,   // 💰 Obeya/KPI "สรุปตาม cost center" — ลิสต์หลัก = รหัส CC หนึ่งแถวต่อรหัส (1 รหัสครอบหลายไลน์ · 30/10 คำสั่ง user)
 }) {
   const ccAllowed = !ccOnly && costCenter && (!kinds || kinds.includes('cost_center'));   // ccOnly: รหัสอยู่ช่องหลักแล้ว

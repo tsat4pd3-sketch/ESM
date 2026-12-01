@@ -31,6 +31,7 @@ import {
   isMtnFormRow, isToolTeamRow, mtnApprovalState, qaAppliesTo, isApprovalBlocked, approvalKindPending,
 } from './mtnMoForm.js';
 import { MANAGER_SIGN_MIN_RANK } from './signRank.js';
+import { tr } from './i18n.js';
 
 /* 🤝 ขั้นรับมอบ/ติดตามผล (ช่องของหัวหน้าแผนกผู้แจ้ง) — ระดับขั้นต่ำ = **วิศวกร (30)** (2026-11-13 · คำสั่ง user)
    เดิม 40 (หัวหน้าไลน์) แต่ผู้เปิดใบข้ามด่านตำแหน่งได้เสมอ (`isReporterSelf`) ⇒ QC/พนักงานที่เปิดใบรับมอบเองได้
@@ -1034,7 +1035,7 @@ export function moStatusLabel(order) {
     if (stage === 8) return MO_LABEL_WAIT_COST_MGR;
     return MO_STATUS_LABEL.handover;     // null = ไม่ได้ select เวลาเซ็นมา / ฟอร์มอื่น
   }
-  if (st !== 'checked') return MO_STATUS_LABEL[st] || st || MO_STATUS_LABEL.pending;
+  if (st !== 'checked') return tr(MO_STATUS_LABEL[st] || st || MO_STATUS_LABEL.pending);
   // แถวที่ไม่ได้ select `qa_skipped_at` มาด้วย = ตัดสินไม่ได้ว่าข้ามหรือยัง → ใช้ป้ายรวม ห้ามเดา
   if (order?.qa_skipped_at === undefined) return MO_STATUS_LABEL.checked;
   return isWaitingQa(order) ? MO_LABEL_WAIT_QA : MO_LABEL_WAIT_HANDOVER;

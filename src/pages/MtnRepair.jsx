@@ -1217,7 +1217,7 @@ const HANDOFF_CAP = 2000;
               ค่าเก็บเป็น `stage` ไม่ใช่เลขขั้น · ป้ายมาจาก `moWaitMeta()` ห้ามพิมพ์ชื่อขั้นซ้ำ */}
           <select value={fWait} onChange={e => setFWait(e.target.value)} aria-label={trI18n('รอขั้นไหน')}>
             <option value="">{allOf('ขั้น')}</option>
-            {waitOpts.map(w => <option key={w.stage} value={w.stage}>{w.icon} {trI18n('รอ')}{w.title} ({w.n})</option>)}
+            {waitOpts.map(w => <option key={w.stage} value={w.stage}>{w.icon} {trI18n('รอ')}{trI18n(w.title)} ({w.n})</option>)}
             {fWait && !waitOpts.some(w => w.stage === fWait) && <option value={fWait}>⚠ {fWait} {trI18n('(ไม่มีใบค้าง)')}</option>}
           </select>
           {/* 🛒 งาน PR (20/10) — ตัวเลขในวงเล็บนับหลังตัวกรองอื่น (ยกเว้นตัวนี้เอง) · สถานะคิดที่ `prQueueStateOf()` */}
@@ -3270,7 +3270,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 8, background: done ? 'var(--bg2)' : 'transparent', opacity: done || note || skipped ? 1 : 0.55 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <div style={{ fontSize: 12.5, fontWeight: 800, color: done ? 'var(--accent)' : (skipped || note) ? 'var(--amber)' : 'var(--muted)' }}>
-          {mark} {trI18n('ขั้น')} {n}: {meta?.title}
+          {mark} {trI18n('ขั้น')} {n}: {trI18n(meta?.title)}
           <span style={{ fontWeight: 600, color: 'var(--muted)', marginLeft: 6, fontSize: 11 }}>· {meta?.who}</span>
           {skipped && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-pill)', padding: '1px 8px', whiteSpace: 'nowrap' }}>⏭ {qaAppliesTo(o) ? trI18n("ข้าม (ไม่เกี่ยวกับคุณภาพ)") : trI18n("ไม่ต้องตรวจ (งานปรับปรุง/สร้าง)")}</span>}
         </div>

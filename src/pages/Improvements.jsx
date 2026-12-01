@@ -1318,7 +1318,7 @@ export default function Improvements() {
                         <span style={{ fontSize: 11, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', color: 'var(--muted)' }}>▶</span>
                         <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>{tr('แผนงาน')} {ms.length ? `${doneCnt}/${ms.length} ${tr("ขั้น")}` : tr("(ยังไม่วางแผน)")}</span>
                         {/* legend PDCA — บอกว่าแผนอิงหลักอะไร + ตัวอักษรสีตรงกับป้ายหน้าแต่ละขั้น */}
-                        <span title={Object.values(PHASES).map(p => `${p.s} = ${p.label}`).join('\n')}
+                        <span title={Object.values(PHASES).map(p => `${p.s} = ${tr(p.label)}`).join('\n')}
                           style={{ display: 'inline-flex', gap: 2, fontSize: 11, fontWeight: 900, flexShrink: 0 }}>
                           {Object.values(PHASES).map(p => <span key={p.s} style={{ color: p.c }}>{p.s}</span>)}
                         </span>

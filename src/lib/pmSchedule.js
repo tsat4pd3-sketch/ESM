@@ -1,6 +1,7 @@
 const FREQ_DAYS = { daily: 1, weekly: 7, monthly: 30, quarterly: 90 }
 import { addDaysStr } from '../utils/workDate.js'
 import { basisOf, CYCLE_BASIS } from '../utils/pmRunDay.js'
+import { tr, unitDays } from '../utils/i18n.js'
 
 /* ═══ รอบ PM = "จำนวนวัน" (2026-09-23 · feedback "ตั้งแผน PM ไม่ได้ว่าครั้งถัดไปจะ PM เมื่อไหร่") ═══
    ต้นเหตุ: รอบเดิมเลือกได้แค่ 5 ค่าของ `checklists.frequency` และค่า default ของฟอร์มคือ 'periodic'
@@ -30,8 +31,9 @@ export function cycleDaysOf(frequency, intervalDays) {
 /** ป้ายรอบที่คนอ่าน — ใช้แทน FREQ_LABEL[frequency] ทุกจุดที่โชว์ "ความถี่" */
 export function cycleLabel(frequency, intervalDays) {
   const d = cycleDaysOf(frequency, intervalDays)
-  if (!d) return 'ไม่มีรอบ'
-  return CYCLE_PRESETS.find(p => p.days === d)?.label || `ทุก ${d} วัน`
+  if (!d) return tr('ไม่มีรอบ')
+  const hit = CYCLE_PRESETS.find(p => p.days === d)?.label
+  return hit ? tr(hit) : `${tr('ทุก')} ${d} ${unitDays(d)}`
 }
 
 export const FREQ_LABEL = {

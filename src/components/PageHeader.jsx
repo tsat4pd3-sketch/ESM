@@ -175,7 +175,7 @@ function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
   const [spinAt, setSpinAt] = useState(0);
   const byKey = Object.fromEntries(tools.map(t => [t.key, t]));
   const list = full
-    ? TOOL_ORDER.map(k => byKey[k] || { key: k, label: TOOL_LABEL[k], disabled: true, why: 'หน้านี้ไม่ใช้ปุ่มนี้' })
+    ? TOOL_ORDER.map(k => byKey[k] || { key: k, label: TOOL_LABEL[k], disabled: true, why: tr('หน้านี้ไม่ใช้ปุ่มนี้') })
     : [...tools].sort((a, b) => TOOL_ORDER.indexOf(a.key) - TOOL_ORDER.indexOf(b.key));
   return (
     <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 8 }}>

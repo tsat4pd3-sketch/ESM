@@ -205,7 +205,7 @@ export default function LineRequestHistory() {
                     <td style={{ ...td, fontWeight: 600 }}>{r.line_name || '—'}</td>
                     <td style={{ ...td, maxWidth: 320 }}><MatLabel mat={r.mat_no} name={r.part_name} /></td>
                     <td style={{ ...td, fontSize: 12 }}>
-                      <div>{reqSourceMeta(r.source).short}</div>
+                      <div>{tr(reqSourceMeta(r.source).short)}</div>
                       <div style={{ color: 'var(--muted)', fontSize: 11 }}>{r.requested_by || '—'}</div>
                     </td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmtQty(r.request_qty)} <span style={{ fontSize: 11, color: 'var(--muted)' }}>{unit}</span></td>

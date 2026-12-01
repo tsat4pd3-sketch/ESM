@@ -392,7 +392,7 @@ export default function PermissionsManagement() {
             <Fragment key={g.group}>
               <tr>
                 <td colSpan={cols.length + 1} style={{ paddingTop: 14, paddingBottom: 4 }}>
-                  <span style={s.groupTitle}>{g.group}</span>
+                  <span style={s.groupTitle}>{tr(g.group)}</span>
                 </td>
               </tr>
               {g.items.map(p => (
@@ -575,7 +575,7 @@ export default function PermissionsManagement() {
                   {matrixCols.map(r => {
                     const n = accounts ? (accounts[r.value] || 0) : null;
                     return (
-                      <th key={r.value} style={{ textAlign: 'center', padding: '8px 4px', minWidth: 82 }} title={`${r.value}${r.desc ? ' — ' + r.desc : ''}`}>
+                      <th key={r.value} style={{ textAlign: 'center', padding: '8px 4px', minWidth: 82 }} title={`${r.value}${r.desc ? ' — ' + tr(r.desc) : ''}`}>
                         <div style={{ fontSize: 11, fontWeight: 800, color: r.color }}>{r.icon} {tr(r.label)}</div>
                         <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>
                           {r.bucket ? tr("ธงเสริม") : n == null ? '—' : n > 0 ? `${n} ${tr("คน")}` : tr("ยังไม่มีใครถือ")}
@@ -590,7 +590,7 @@ export default function PermissionsManagement() {
                   <Fragment key={g.group}>
                     <tr>
                       <td colSpan={matrixCols.length + 1} style={{ paddingTop: 14, paddingBottom: 4 }}>
-                        <span style={s.groupTitle}>{g.group}</span>
+                        <span style={s.groupTitle}>{tr(g.group)}</span>
                       </td>
                     </tr>
                     {g.items.map(it => (

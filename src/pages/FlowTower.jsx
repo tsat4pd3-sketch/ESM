@@ -282,7 +282,7 @@ export default function FlowTower() {
           </span>
         ) : usedDivs.map(dv => (
           <span key={dv.code} style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 'var(--r-pill)', color: dv.color, background: `${tint(dv.color, 'dim')}`, border: `1px solid ${tint(dv.color, 'line')}` }}>
-            {dv.icon} {dv.name}
+            {dv.icon} {tr(dv.name)}
           </span>
         ))}
         <button onClick={() => navigate('/org-setup')} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}>
@@ -312,7 +312,7 @@ export default function FlowTower() {
                     opacity: 1,
                   }}>
                   <div style={{ fontSize: 20, lineHeight: 1 }}>{s.icon}</div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, minHeight: 30 }}>{s.name}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, minHeight: 30 }}>{tr(s.name)}</div>
                   {s.lines.map(([a, b], j) => (
                     <div key={j}>
                       <div style={{ fontSize: j === 0 ? 17 : 12, fontWeight: j === 0 ? 900 : 700, color: j === 0 ? 'var(--text)' : 'var(--text2)', fontFamily: 'var(--font-display)' }}>{a}</div>

@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 /* ═══ 📥 เติมเต็ม (Replenishment) — "ของลดต่ำกว่า Max เท่าไหร่ ⇒ ต้องเติมเท่าไหร่" ═══════
  *
  * ที่มา (2026-10-20/21 · user): *"ที่จริงระบบกัมบัง มันคือเติมเต็มใช่มั้ย มันควรจะตีกรอบได้ว่า
@@ -174,9 +175,9 @@ export function minAlerts(levels = [], onHandOf = () => null, ownerLineOf = () =
     try { el = movesElsewhereOf(line, mat); } catch { el = null; }
     const where = String(el?.line_name ?? '').trim();
     if (!where || where === String(line ?? '').trim()) return { tail: '', flag: {} };
-    const when = el?.lastAt ? ` ล่าสุด ${String(el.lastAt).slice(0, 10)}` : '';
+    const when = el?.lastAt ? ` ${tr('ล่าสุด')} ${String(el.lastAt).slice(0, 10)}` : '';
     return {
-      tail: ` · 🔎 ของตัวนี้ขยับจริงที่ "${where}"${when} ⇒ ทะเบียนน่าจะตั้ง min ผิดที่`,
+      tail: ` · 🔎 ${tr('ของตัวนี้ขยับจริงที่')} "${where}"${when} ⇒ ${tr('ทะเบียนน่าจะตั้ง min ผิดที่')}`,
       flag: { wrongPlace: true, elsewhere: { line_name: where, lastAt: el?.lastAt ?? null, moves: num(el?.moves) } },
     };
   };
@@ -207,7 +208,7 @@ export function minAlerts(levels = [], onHandOf = () => null, ownerLineOf = () =
       const at = lastMoveOf(l.line_name, l.mat_no);
       if (!at) {
         return { ...base, state: 'unknown', ...el.flag,
-          why: `บัญชีของคู่นี้ไม่เคยขยับเลย — เลข 0 ไม่ได้แปลว่าของหมด${el.tail}` };
+          why: `${tr('บัญชีของคู่นี้ไม่เคยขยับเลย — เลข 0 ไม่ได้แปลว่าของหมด')}${el.tail}` };
       }
       const age = daysSince(at, now);
       if (age == null) return { ...base, state: 'unknown', why: 'อ่านเวลาเคลื่อนไหวล่าสุดของบัญชีไม่ได้' };

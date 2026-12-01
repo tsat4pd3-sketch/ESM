@@ -56,7 +56,7 @@ export default function CapacityLoadChart({
           {/* เส้นกำลัง — มีค่าจริงเท่านั้นถึงวาด */}
           {capacity !== null ? (
             <ReferenceLine y={capacity} stroke={C_OK} strokeDasharray="5 4"
-              label={{ value: `กำลังปกติ ${capacity}`, position: 'insideTopRight', fill: C_OK, fontSize: AXIS_FS, fontWeight: 700 }} />
+              label={{ value: `${tr('กำลังปกติ')} ${capacity}`, position: 'insideTopRight', fill: C_OK, fontSize: AXIS_FS, fontWeight: 700 }} />
           ) : null}
           {capacityMax !== null && capacity !== null && capacityMax > capacity ? (
             <ReferenceLine y={capacityMax} stroke={C_HARD} strokeDasharray="2 4"

@@ -212,7 +212,7 @@ function WiSheet({ doc, signRows }) {
         ))}
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', borderTop: '2px solid var(--text)' }}>
-        <thead><tr style={{ background: 'var(--green-dim)' }}>{['ลำดับ', 'ขั้นตอนการปฏิบัติงาน', 'เวลา (นาที)', 'จุดสำคัญในการปฏิบัติงาน', 'S/Q'].map(h => <th key={h} style={{ ...cell, fontWeight: 800 }}>{h}</th>)}</tr></thead>
+        <thead><tr style={{ background: 'var(--green-dim)' }}>{['ลำดับ', 'ขั้นตอนการปฏิบัติงาน', 'เวลา (นาที)', 'จุดสำคัญในการปฏิบัติงาน', 'S/Q'].map(h => <th key={h} style={{ ...cell, fontWeight: 800 }}>{tr(h)}</th>)}</tr></thead>
         <tbody>
           {doc.steps.map((s, i) => (
             <tr key={s.key}>
@@ -436,7 +436,7 @@ export default function WiBuilder() {
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหาชื่อเรื่อง / เลขที่ / หน่วยงาน / ผู้จัดทำ')} />
-            {list && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} จาก {list.length} เล่ม</span>}
+            {list && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} {tr('จาก')} {list.length} {tr('เล่ม')}</span>}
           </div>
           {listErr && <Notice tone="bad">{listErr}</Notice>}
           {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>กำลังโหลด…</div>
@@ -444,7 +444,7 @@ export default function WiBuilder() {
             : (
               <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead><tr>{['ชื่อเรื่อง', 'เลขที่', 'Rev', 'หน่วยงาน', 'สถานะ', 'ผู้จัดทำ', 'แก้ล่าสุด'].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{h}</th>)}</tr></thead>
+                  <thead><tr>{['ชื่อเรื่อง', 'เลขที่', 'Rev', 'หน่วยงาน', 'สถานะ', 'ผู้จัดทำ', 'แก้ล่าสุด'].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{tr(h)}</th>)}</tr></thead>
                   <tbody>
                     {shown.map(r => (
                       <tr key={r.id} onClick={() => openDoc(r.id, wiEditable(r.status) ? 'edit' : 'preview')} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>

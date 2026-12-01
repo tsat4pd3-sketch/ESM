@@ -866,7 +866,7 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
             const gained = q.full > q.now;
             return (
               <div key={qi} style={{ ...cardSt, borderLeft: `4px solid ${gained ? 'var(--accent2)' : 'var(--accent)'}` }}>
-                <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.45, marginBottom: 9 }}>“{q.q}”</div>
+                <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.45, marginBottom: 9 }}>“{tr(q.q)}”</div>
 
                 {/* สายข้อมูล — หัวใจของหน้านี้: ให้เห็นว่าคำตอบต้องต่อจากหลายแผนก และขาดตรงไหน */}
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 5 }}>
@@ -888,7 +888,7 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
                           background: ok ? 'var(--green-dim)' : sim ? 'var(--blue-dim)' : 'transparent',
                           border: `1px ${ok ? 'solid' : 'dashed'} ${ok ? 'var(--green-line)' : sim ? 'var(--blue)' : 'var(--border2)'}`,
                         }}>
-                          {ok ? '✓' : sim ? '🧪' : '○'} {s.l}
+                          {ok ? '✓' : sim ? '🧪' : '○'} {tr(s.l)}
                           <span style={{ opacity: 0.65, marginLeft: 4 }}>· {tr(s.d)}</span>
                         </span>
                       </span>
@@ -902,14 +902,14 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
                       <span style={{ fontSize: 12.5, fontWeight: 700 }}>{tr('วันนี้')}</span>
                       <LevelPill n={q.now} /><Badge tone="real">{tr('วัดจริง')}</Badge>
                     </div>
-                    <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text2)' }}>{q.nowTxt}</div>
+                    <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text2)' }}>{tr(q.nowTxt)}</div>
                   </div>
                   <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                     <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 5 }}>
                       <span style={{ fontSize: 12.5, fontWeight: 700 }}>{tr('เมื่อข้อมูลเชื่อมครบ')}</span>
                       <LevelPill n={q.full} /><Badge tone="guess">{tr('คาดการณ์')}</Badge>
                     </div>
-                    <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{q.fullTxt}</div>
+                    <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{tr(q.fullTxt)}</div>
                   </div>
                 </div>
 
@@ -947,7 +947,7 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
 
                 {q.need?.length > 0 && (
                   <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted)' }}>
-                    <b style={{ color: 'var(--amber)' }}>{tr('ต้องเติมอะไรถึงจะไปถึง:')}</b> {q.need.join(' · ')}
+                    <b style={{ color: 'var(--amber)' }}>{tr('ต้องเติมอะไรถึงจะไปถึง:')}</b> {q.need.map(x => tr(x)).join(' · ')}
                     <button onClick={() => navigate(q.to)} style={{
                       marginLeft: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                       color: 'var(--accent)', fontSize: 12, fontWeight: 700, textDecoration: 'underline',
@@ -1254,7 +1254,7 @@ function RoiTab({ c, loss, rates, demoOn, day, navigate, isMobile }) {
               <span style={{ fontSize: 15 }}>{x.icon}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{x.t}</span>
-                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)' }}>{x.d}</span>
+                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)' }}>{tr(x.d)}</span>
               </span>
               <span style={{ fontSize: 12, color: 'var(--accent)', whiteSpace: 'nowrap' }}>→</span>
             </button>
@@ -1655,7 +1655,7 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
                     : has ? <Badge tone="real">{fmtNum(d.n)} {tr('แถว')}</Badge>
                       : sim ? <Badge tone="sim">{tr('🧪 จำลอง')}</Badge> : <Badge tone="guess">{tr('0 แถว')}</Badge>}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '5px 0 7px', lineHeight: 1.55 }}>{d.q}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '5px 0 7px', lineHeight: 1.55 }}>{tr(d.q)}</div>
 
                 {sim ? (
                   <>
