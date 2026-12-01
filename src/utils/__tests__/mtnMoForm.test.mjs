@@ -165,3 +165,33 @@ test('🔴 ไม่รู้รหัสทีม = ใช้ป้ายตั
   /* ช่องว่างทั้งคู่ = ไม่มีป้าย (ไม่ใช่ "undefined APPROVE") */
   assert.equal(moTechSignBox({}, '', '').label, '');
 });
+
+/* ── ✍️ ลายเซ็นที่เก็บไว้ในใบ ต้องส่งออกมาด้วย (01/12 · ผลออดิททั้งฐาน) ──────────────
+   ออดิท 30/11: ใบฟอร์ม JIG 2,282 ใบ ช่องฝั่งช่างว่าง 114 — **103 ใบมี `checker_sign` อยู่แล้ว**
+   แต่ใบพิมพ์ส่งค่าสำรองเป็น null ตายตัว ⇒ ลายเซ็นที่คนกดเซ็นจริงไม่เคยขึ้นกระดาษ
+   (คลาสเดียวกับช่อง "ผู้ออก M/O" ที่แก้ไป 30/11 — ด่าน mo-sign-ink-equal คุมอีกฝั่ง) */
+test('ใบทีมเครื่องมือ — ต้องคืน checker_sign เป็นค่าสำรองของช่องฝั่งช่าง (ไม่งั้น 103 ใบที่เซ็นแล้วยังว่าง)', async () => {
+  const { moTechSignBox } = await import('../mtnMoForm.js');
+  const die = {
+    mtn_dept: 'die_maintenance',
+    tech_main: 'อนุพนธ์ เค้าแคน', tech_main_uid: null, repair_done_at: '2026-11-12T08:01:14Z',
+    checker_name: 'toolingmaintenance', checker_uid: 'u-head', check_at: '2026-11-18T02:09:41Z',
+    checker_sign: 'https://x/sign/checker.png',
+  };
+  assert.equal(moTechSignBox(die, 'DIE', '').sign, 'https://x/sign/checker.png');
+  /* ไม่มีค่าเก็บไว้ = null (ไม่ใช่ undefined — ใบพิมพ์เช็ค falsy แล้วเว้นช่องให้เซ็นมือ) */
+  assert.equal(moTechSignBox({ ...die, checker_sign: null }, 'DIE', '').sign, null);
+});
+
+test('🔴 ขาช่างที่ซ่อม (tech) ห้ามยืม checker_sign มาใช้ — คนละคนกัน', async () => {
+  const { moTechSignBox } = await import('../mtnMoForm.js');
+  const pro = {
+    mtn_dept: 'production',
+    tech_main: 'สมชาย', tech_main_uid: 'u-tech', repair_done_at: '2026-11-18T01:00:00Z',
+    checker_name: 'หัวหน้าไลน์', checker_uid: 'u-line', check_at: '2026-11-18T02:00:00Z',
+    checker_sign: 'https://x/sign/หัวหน้าไลน์.png',
+  };
+  const r = moTechSignBox(pro, 'PRO', '');
+  assert.equal(r.who, 'tech');
+  assert.equal(r.sign, null, 'ช่องนี้เป็นของ tech_main — เอาลายเซ็นหัวหน้ามาแปะ = ลายเซ็นปลอมบนเอกสาร');
+});
