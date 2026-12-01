@@ -29,7 +29,8 @@ const SHIFT_OPTIONS = [{ value: 'day', label: 'กะเช้า' }, { value: '
 const metaOf = (s) => CHECK_DAY_META[s];
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const cellBase = { border: '1px solid var(--border)', textAlign: 'center', fontSize: 11.5, minWidth: 26, padding: '3px 1px', whiteSpace: 'nowrap' };
-const stickyCol = { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, textAlign: 'left', minWidth: 180, maxWidth: 240, padding: '3px 8px' };
+// ชื่ออุปกรณ์ยาว = ตัดบรรทัดในคอลัมน์ตัวเอง (cellBase เป็น nowrap ⇒ เดิมล้นทับช่องวันที่ 1-3)
+const stickyCol = { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, textAlign: 'left', minWidth: 180, maxWidth: 240, width: 240, padding: '3px 8px', whiteSpace: 'normal', overflowWrap: 'anywhere' };
 
 export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) {
   const [month, setMonth] = useState(() => getWorkDate().slice(0, 7));
