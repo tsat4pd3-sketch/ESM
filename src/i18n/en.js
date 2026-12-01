@@ -19031,6 +19031,10 @@ const EN = {
   'ยังไม่มีวันที่ต้องตรวจในช่วงนี้': 'No check due in this period',
   'เอง)': ' itself)',
 
+  'ของตัวนี้ขยับจริงที่': 'this item actually moves at',
+  'ทะเบียนน่าจะตั้ง min ผิดที่': 'the min is probably set on the wrong line',
+  'ไม่ต้องตรวจ': 'no check needed',
+
 };
 
 export default EN;
