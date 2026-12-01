@@ -154,7 +154,7 @@ export default function BomDupPanel({ onOpenSheet }) {
       reviewed_by_name: fullName || null,
       reviewed_at: new Date().toISOString(),
       updated_by_name: fullName || null,
-    }, { onConflict: 'sheet_mat,component_mat' }).select('sheet_mat'), 'บันทึกผลตรวจคู่ BOM');
+    }, { onConflict: 'sheet_mat,component_mat' }).select('sheet_mat'), tr("บันทึกผลตรวจคู่ BOM"));
     setBusyKey('');
     if (!ok) return;
     setNoteFor(''); setNoteText('');
@@ -167,10 +167,10 @@ export default function BomDupPanel({ onOpenSheet }) {
     setBusyKey(p.dupKey);
     const ok = checkWriteRows(await supabaseDR.from('bom_dup_reviews').delete()
       .eq('sheet_mat', p.sheetMat.toUpperCase()).eq('component_mat', p.mat)
-      .select('sheet_mat'), 'ยกเลิกผลตรวจคู่ BOM');
+      .select('sheet_mat'), tr("ยกเลิกผลตรวจคู่ BOM"));
     setBusyKey('');
     if (!ok) return;
-    toast.info('ยกเลิกผลตรวจแล้ว — คู่นี้กลับเข้าคิว');
+    toast.info(tr("ยกเลิกผลตรวจแล้ว — คู่นี้กลับเข้าคิว"));
     await load();
   };
 

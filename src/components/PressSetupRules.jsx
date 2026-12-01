@@ -131,8 +131,8 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
     setBusy(false);
     if (!checkWrite(res, `${tr("บันทึกกฎ")} ${scopeLabel(r)}`)) return;
     // 🔴 RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" → ต้องนับแถว ห้ามขึ้นเขียวจาก !error
-    if (!res.data?.length) { toast.error('บันทึกไม่ติด (0 แถว) — อาจไม่มีสิทธิ์แก้กฎนี้'); return; }
-    toast.success('บันทึกแล้ว');
+    if (!res.data?.length) { toast.error(tr("บันทึกไม่ติด (0 แถว) — อาจไม่มีสิทธิ์แก้กฎนี้")); return; }
+    toast.success(tr("บันทึกแล้ว"));
     setDraft(x => { const n = { ...x }; delete n[r.id]; return n; });
     load();
   };
@@ -140,7 +140,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
   const addRule = async () => {
     const a = adding || {};
     if (a.scope_kind !== 'global' && !String(a.scope_value || '').trim()) {
-      toast.error(a.scope_kind === 'line' ? 'เลือกไลน์ก่อน' : 'กรอกเลขเครื่องก่อน'); return;
+      toast.error(a.scope_kind === 'line' ? tr("เลือกไลน์ก่อน") : tr("กรอกเลขเครื่องก่อน")); return;
     }
     const payload = {
       scope_kind: a.scope_kind || 'global',
@@ -154,16 +154,16 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
     setBusy(true);
     const res = await supabaseDR.from('press_setup_rules').insert([payload]).select('id');
     setBusy(false);
-    if (!checkWrite(res, 'เพิ่มกฎ')) return;
-    toast.success('เพิ่มกฎแล้ว'); setAdding(null); load();
+    if (!checkWrite(res, tr("เพิ่มกฎ"))) return;
+    toast.success(tr("เพิ่มกฎแล้ว")); setAdding(null); load();
   };
 
   const toggle = async (r) => {
     const on = r.is_active !== false;
     if (on && !await askConfirm(`${tr("ปิดใช้กฎ")} "${scopeLabel(r)}" ?\n\n${tr("จอที่ใช้กฎนี้จะกลับไปเป็น \"ยังไม่มีกฎ\" (ตอบเวลา setup ไม่ได้) จนกว่าจะเปิดกลับ")}`)) return;
     const res = await supabaseDR.from('press_setup_rules').update({ is_active: !on }).eq('id', r.id).select('id');
-    if (!checkWrite(res, 'เปลี่ยนสถานะกฎ')) return;
-    if (!res.data?.length) { toast.error('เปลี่ยนสถานะไม่ติด (0 แถว) — อาจไม่มีสิทธิ์'); return; }
+    if (!checkWrite(res, tr("เปลี่ยนสถานะกฎ"))) return;
+    if (!res.data?.length) { toast.error(tr("เปลี่ยนสถานะไม่ติด (0 แถว) — อาจไม่มีสิทธิ์")); return; }
     load();
   };
 

@@ -1185,7 +1185,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   }, [selSession?.id, selSession?.line_name, load, loadDT, loadProdOrders, loadCarryOrders, loadDefectLogs]);
 
   const handleOpenSession = async () => {
-    if (!openForm.line_name) { toast.error('เลือกไลน์ก่อน'); return; }
+    if (!openForm.line_name) { toast.error(tr("เลือกไลน์ก่อน")); return; }
     /* 🔴 ชั้น ③ — ช่องเลือกไลน์เป็น "ตัวกรองการดู" ไม่ใช่ด่าน (ของกลางเป็น fail-open โดยตั้งใจ)
        ⇒ ต้องเช็คขอบเขตซ้ำตรงนี้ก่อน insert · เดิมไม่มีเลย = เปลี่ยนค่าใน dropdown ก็เปิดกะข้ามไลน์ได้
        `openScopeLineNames === null` = บัญชีไม่ถูกจำกัด (admin/QA) ⇒ ผ่าน */
@@ -1234,7 +1234,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         : (tr('เปิดกะไม่สำเร็จ') + ': ') + error.message);
       return;
     }
-    toast.success('เปิดกะสำเร็จ');
+    toast.success(tr("เปิดกะสำเร็จ"));
 
     /* ── 📥 รับของค้างของไลน์นี้เข้ากะใหม่ **อัตโนมัติ** (คำสั่ง user 20/10:
           "กะถัดไปพอเปิดกะก็ต้องรับงานยกยอดออโต้เลย") ─────────────────────────────────
@@ -1339,7 +1339,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
              OEE จะถูกคิดจากเวลาที่ไม่เคยถูกบันทึก (จอกับฐานไม่ตรงกันถาวร · กฎเขียน DB ข้อ 2) */
           checkWriteRows(await supabaseDR.from('prod_orders')
             .update({ [w.field]: new Date(w.ms).toISOString() }).eq('id', w.id).select('id'),
-            w.field === 'opened_at' ? 'บันทึกเวลาเริ่ม MAT' : 'บันทึกเวลาจบ MAT');
+            w.field === 'opened_at' ? tr("บันทึกเวลาเริ่ม MAT") : tr("บันทึกเวลาจบ MAT"));
         }
       }
       /* ⚠️ ข้ามแล้วต้องบอก — เดิมข้ามเงียบๆ แต่ toast ยังขึ้น "สำเร็จ" = จอโกหก (ENGINEERING-PRINCIPLES) */
@@ -1387,7 +1387,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       const qtyBefore = Number(selSession.actual_qty) || 0;
       toast.success(qtyBefore !== totalProduced
         ? `${tr("บันทึกเวลาและคำนวณ OEE ใหม่สำเร็จ · ยอดผลิตอัปเดตตามใบผลิตล่าสุด")} ${qtyBefore.toLocaleString()} → ${totalProduced.toLocaleString()} ${tr("ชิ้น")}`
-        : 'บันทึกเวลาและคำนวณ OEE ใหม่สำเร็จ');
+        : tr("บันทึกเวลาและคำนวณ OEE ใหม่สำเร็จ"));
       setShowEditTimes(false);
       setMatTimeOverride({});
       load();
@@ -1470,11 +1470,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   };
 
   const handleAddDT = async () => {
-    if (!selSession || !dtForm.downtime_type_id) { toast.error('เลือกประเภท Downtime'); return; }
+    if (!selSession || !dtForm.downtime_type_id) { toast.error(tr("เลือกประเภท Downtime")); return; }
     // เครื่องจักร + ชิ้นงาน ไม่บังคับทุกประเภท — downtime หลายอย่าง (5ส/ประชุม/รอวัตถุดิบ/QA recheck)
     // เป็นการหยุดระดับไลน์ ไม่ผูกเครื่อง/ชิ้นงานเฉพาะ · ผูกได้ถ้าต้องการ (machine_no/mat_no nullable)
     const { startedAt, endedAt, durMin } = computeDtTimes();
-    if (!startedAt && !durMin) { toast.error('กรอกเวลาหรือระยะเวลาอย่างน้อย 1 อย่าง'); return; }
+    if (!startedAt && !durMin) { toast.error(tr("กรอกเวลาหรือระยะเวลาอย่างน้อย 1 อย่าง")); return; }
 
     /* ═══ 🔴 ด่านกันเวลาที่ "เป็นไปไม่ได้" (2026-09-23 · คำสั่ง user "ต้องทำ errorproof ดักไม่ให้เกิดอีก") ═══
        เคสจริง Laser GOR 23/09: downtime 04:19–04:39 บนกะเช้าที่เปิด 08:00 = **ก่อนเปิดกะ 3 ชม. 41 นาที**
@@ -1538,7 +1538,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
        🔴 กฎ+ข้อความอยู่ `utils/unclassified.js` ห้ามเขียนเงื่อนไข/ข้อความเองที่นี่ */
     const dtTypeName = dtTypes.find(t => t.id === dtForm.downtime_type_id)?.name_th || '';
     const dtDescChk = checkOtherDescription(dtTypeName, dtForm.description);
-    if (!dtDescChk.ok) { toast.error(otherDescMessage(dtDescChk.reason, 'สาเหตุที่หยุด')); return; }
+    if (!dtDescChk.ok) { toast.error(otherDescMessage(dtDescChk.reason, tr("สาเหตุที่หยุด"))); return; }
     // นอกแผน (เครื่องเสีย) ส่วนใหญ่ควรระบุเครื่อง — ไม่บังคับ (พาร์ทหมด/ไฟดับทั้งโรงงานลงเครื่องไม่ได้)
     // แต่ไม่ปล่อยข้ามเงียบ: ถ้า unplanned แล้วไม่เลือกเครื่อง เด้งถามยืนยันก่อน (planned ไม่ผูกเครื่องอยู่แล้ว ไม่ถาม)
     const dtCat = dtTypes.find(t => t.id === dtForm.downtime_type_id)?.category;
@@ -1558,9 +1558,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         ? `\n\n💡 ${tr("หมายเหตุที่พิมพ์ไว้มีเลขเครื่อง")}: ${noteHits.slice(0, 3).join(', ')}\n   ${tr("ถ้าใช่ กด \"ยกเลิก\" แล้วเลือกในช่องเครื่องจักร (ค้นหาได้ทั้งทะเบียน")})`
         : '\n\n(ช่องเครื่องจักรค้นหาได้ทั้งทะเบียน — พิมพ์เลขเครื่องแล้วเลือกจากลิสต์)';
       const ok = await askConfirm(
-        'Downtime นอกแผนนี้ยังไม่ได้เลือกเครื่องจักร\n' +
+        tr("Downtime นอกแผนนี้ยังไม่ได้เลือกเครื่องจักร\n") +
         tr('ไม่ระบุเครื่อง = ต่อใบซ่อม / คิด OEE รายเครื่อง / จัดคิวให้ทีมช่างที่ถูก ไม่ได้') + hint +
-        '\n\nยืนยันบันทึกโดยไม่เลือกเครื่อง? — เช่น พาร์ทหมด / ไฟดับทั้งโรงงาน');
+        tr("\n\nยืนยันบันทึกโดยไม่เลือกเครื่อง? — เช่น พาร์ทหมด / ไฟดับทั้งโรงงาน"));
       if (!ok) return;
     }
     /* 🔍 ใบที่ "ปิดตรงเวลาเลิกกะ" — เตือนแต่ไม่บล็อก (13/11 · คำสั่ง user)
@@ -1605,12 +1605,12 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     });
     const dtWarns = [dtEndChk, dtCapChk, dtOutChk].filter(Boolean);
     if (dtWarns.length && !await askConfirm(
-      dtWarns.map(w => w.text).join('\n\n────────────────\n\n') + '\n\nยืนยันบันทึกตามนี้?')) return;
+      dtWarns.map(w => w.text).join('\n\n────────────────\n\n') + tr("\n\nยืนยันบันทึกตามนี้?"))) return;
 
     /* 🔒 ด่านชั้น 2 ตอนเขียนจริง (18/11 · user ลอง "จำลอง role" แล้วลง DT ได้) — เดิมปุ่ม "+ บันทึก Downtime"
        ไม่ได้เช็ค `canScan` เลย (ปุ่มแก้/ปิดรายการเช็ค แต่ปุ่มเพิ่มไม่เช็ค) · ฝั่ง DR เป็น anon ไม่มี RLS คอยกัน
        ⇒ ต้องกันในฟังก์ชันที่เขียน DB ด้วย ห้ามพึ่งการซ่อนปุ่มอย่างเดียว (กฎ "ช่องเลือก/ปุ่ม = ตัวกรอง ไม่ใช่ด่าน") */
-    if (!canScan) { toast.error('บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime (ต้องมี daily_report:record)'); return; }
+    if (!canScan) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime (ต้องมี daily_report:record)")); return; }
 
     setSavingDT(true);
     const { data: { user } } = await supabase.auth.getUser();
@@ -1673,7 +1673,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       }
     }
 
-    toast.success(dtForm.id ? 'แก้ไข Downtime แล้ว' : 'บันทึก Downtime แล้ว');
+    toast.success(dtForm.id ? tr("แก้ไข Downtime แล้ว") : tr("บันทึก Downtime แล้ว"));
     setShowDT(false);
     setDtForm({ id: null, downtime_type_id: '', mode: 'start_end', start_time: '', end_time: '', duration_min: '', machine_no: '', mat_no: '', description: '' });
     loadDT(selSession.id);
@@ -1998,7 +1998,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         title: `${tr("เปิดใบผลิต")} ${b.mats.join(', ')} ${tr("ที่")} ${b.lineName} — ${tr("ต้องเบิกจากสโตร์ตาม")} BOM:` });
       storeBarReq.current++;          // ผลคำนวณที่ค้างอยู่ห้ามทับหลังกดแล้ว
       setStoreBar(null);
-      if (r.cancelled) { toast.info('ยังไม่แจ้งสโตร์ — กด 🔁 คำนวณ + แจ้งสโตร์ ที่แผงเรียกชิ้นส่วนได้ภายหลัง'); return; }
+      if (r.cancelled) { toast.info(tr("ยังไม่แจ้งสโตร์ — กด 🔁 คำนวณ + แจ้งสโตร์ ที่แผงเรียกชิ้นส่วนได้ภายหลัง")); return; }
       if (r.nothingToSend) return;
       const t = syncSummaryText(r);
       if (r.error || r.writeErrors?.length) toast.error(`${tr("แจ้งสโตร์ไม่สำเร็จ")} — ${t}`);
@@ -2062,16 +2062,16 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   const handleScanOpenInner = async () => {
     const prodNo = openProdForm.prod_no.trim();
     const matNo  = openProdForm.mat_no.trim();
-    if (!prodNo) { toast.error('สแกนหรือกรอก PROD.NO ก่อน'); return; }
-    if (!matNo)  { toast.error('สแกนหรือกรอก MAT.NO ก่อน');  return; }
+    if (!prodNo) { toast.error(tr("สแกนหรือกรอก PROD.NO ก่อน")); return; }
+    if (!matNo)  { toast.error(tr("สแกนหรือกรอก MAT.NO ก่อน"));  return; }
     /* 🔴 ด่านท้าย: เลขใบที่ยังมีอักษรไทยปน = แป้นค้างแล้วแปลงกลับไม่ได้ **ห้ามเปิดใบ**
        (เคสจริง 20/10: เปิดใบขยะ 6 ใบใน 10 วินาที แล้วตอนไล่ลบ ลบใบยกยอดตัวจริงติดไปด้วย) */
     if (hasThai(prodNo) || hasThai(matNo)) {
-      toast.error('⌨️ แป้นพิมพ์ค้างอยู่ภาษาไทย — เลขใบที่ยิงมาอ่านไม่ออก · สลับแป้นเป็นอังกฤษแล้วยิงใหม่');
+      toast.error(tr("⌨️ แป้นพิมพ์ค้างอยู่ภาษาไทย — เลขใบที่ยิงมาอ่านไม่ออก · สลับแป้นเป็นอังกฤษแล้วยิงใหม่"));
       return;
     }
-    if (!openProdForm.qty || parseInt(openProdForm.qty) < 1) { toast.error('ระบุจำนวนชิ้น'); return; }
-    if (openProdForm.is_backfill && !openProdForm.backfill_time) { toast.error('ระบุเวลาที่เริ่มผลิตจริงก่อน (บังคับสำหรับยิงย้อนหลัง)'); return; }
+    if (!openProdForm.qty || parseInt(openProdForm.qty) < 1) { toast.error(tr("ระบุจำนวนชิ้น")); return; }
+    if (openProdForm.is_backfill && !openProdForm.backfill_time) { toast.error(tr("ระบุเวลาที่เริ่มผลิตจริงก่อน (บังคับสำหรับยิงย้อนหลัง)")); return; }
     // กันเวลา backfill หลุดกรอบกะ (เช่น กะเช้าเผลอกรอก 23:0x → การ์ดเด้งไปกะกลางคืนใน Heijunka)
     if (openProdForm.is_backfill && openProdForm.backfill_time && selSession) {
       const winErr = backfillWindowError(openProdForm.backfill_time);
@@ -2154,11 +2154,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         .sort((a, b) => String(a.opened_at || '').localeCompare(String(b.opened_at || '')));
       const existingPartner = pool[0];
       if (existingPartner) {
-        checkWriteRows(await supabaseDR.from('prod_orders').update({ paired_order_id: data.id }).eq('id', existingPartner.id).select('id'), 'ผูกคู่ RH/LH (ใบที่เปิดค้าง)');
+        checkWriteRows(await supabaseDR.from('prod_orders').update({ paired_order_id: data.id }).eq('id', existingPartner.id).select('id'), tr("ผูกคู่ RH/LH (ใบที่เปิดค้าง)"));
         checkWriteRows(await supabaseDR.from('prod_orders').update({
           paired_order_id: existingPartner.id,
           ...(existingPartner.opened_at ? { opened_at: existingPartner.opened_at } : {}),
-        }).eq('id', data.id).select('id'), 'ผูกคู่ RH/LH (ใบใหม่)');
+        }).eq('id', data.id).select('id'), tr("ผูกคู่ RH/LH (ใบใหม่)"));
         toast.success(`${tr("เปิด")} Order ${prodNo} ✓ ${tr("และผูกคู่กับ")} ${existingPartner.prod_no} (RH/LH) ${tr("อัตโนมัติ")}`);
       } else {
         const waiting = prodOrders.filter(o => o.mat_no === matNo && o.status === 'open' && !o.paired_order_id).length + 1;
@@ -2288,7 +2288,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   //  ลบแล้วสแกนปิดใหม่ trigger จะโพสต์ให้ใหม่ถูกต้อง) · อนุญาตเฉพาะกะที่ยังเปิดอยู่
   // เพราะหลังปิดกะ ยอด/OEE ถูก stamp ลง session แล้ว ถอยใบจะทำตัวเลขไม่ตรงกัน
   const handleRevertOrder = async (o) => {
-    if (selSession?.status !== 'open') { toast.error('กะนี้ปิด/ส่งขออนุมัติปิดแล้ว — ถอยใบไม่ได้ (ยอดถูกสรุปไปแล้ว)'); return; }
+    if (selSession?.status !== 'open') { toast.error(tr("กะนี้ปิด/ส่งขออนุมัติปิดแล้ว — ถอยใบไม่ได้ (ยอดถูกสรุปไปแล้ว)")); return; }
     if (!await askConfirm(
       `↩️ ${tr("ถอยใบ")} ${o.prod_no} (${o.mat_no} · ${coalesceQty(o)} ${tr("ชิ้น) กลับเป็น \"กำลังผลิต")}"?\n\n` +
       `• ${tr("ยอดที่รับเข้า stock อัตโนมัติตอนปิดใบจะถูกถอนออก")}\n` +
@@ -2343,7 +2343,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   const coalesceQty = (o) => o.qty_ok ?? o.qty;
 
   const handleScanClose = async () => {
-    if (!closeMatch) { toast.error('ไม่พบ PROD.NO นี้ หรือปิดไปแล้ว'); return; }
+    if (!closeMatch) { toast.error(tr("ไม่พบ PROD.NO นี้ หรือปิดไปแล้ว")); return; }
     await doConfirmCloseOrder(closeMatch);
   };
 
@@ -2389,7 +2389,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       /* CAS `.eq('status','open')` + นับแถว — RLS/แข่งกับอีกเครื่อง = "สำเร็จ 0 แถว ไม่มี error" */
       const ok = await checkWriteRows(await supabaseDR.from('prod_orders').update({
         status: 'confirmed', confirmed_by: fullName, confirmed_at: new Date().toISOString(), qty_ok: row.qty,
-        closed_from_line: selSession?.line_name || '(ไม่รู้ไลน์ของจอ)',   // 🔴 ตัวจุด trigger เขียน audit_log
+        closed_from_line: selSession?.line_name || tr("(ไม่รู้ไลน์ของจอ)"),   // 🔴 ตัวจุด trigger เขียน audit_log
       }).eq('id', row.id).eq('status', 'open').select('id'), `${tr("ปิดใบ")} ${row.prod_no} (${tr("ไลน์")} ${lineName})`,
       { zeroMsg: `${tr("ปิดใบ")} ${row.prod_no} ${tr("ไม่สำเร็จ (0 แถว — อาจมีคนปิดไปแล้วจากไลน์นั้น) · สแกนใหม่เพื่อดูสถานะล่าสุด")}` });
       if (!ok) return;
@@ -2425,10 +2425,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   const handleManualOpen = async () => {
     const matNo = manualForm.mat_no;
     const qty = parseInt(manualForm.qty);
-    if (!matNo) { toast.error('เลือกสินค้าก่อน'); return; }
-    if (!qty || qty < 1) { toast.error('ระบุเป้าหมายผลิต (ชิ้น)'); return; }
+    if (!matNo) { toast.error(tr("เลือกสินค้าก่อน")); return; }
+    if (!qty || qty < 1) { toast.error(tr("ระบุเป้าหมายผลิต (ชิ้น)")); return; }
     // เปิดเป้าย้อนหลัง — กติกาเดียวกับใบสแกน: บังคับกรอกเวลา + กันเวลาหลุดกรอบกะ
-    if (manualForm.is_backfill && !manualForm.backfill_time) { toast.error('ระบุเวลาที่เริ่มผลิตจริงก่อน (บังคับสำหรับเปิดย้อนหลัง)'); return; }
+    if (manualForm.is_backfill && !manualForm.backfill_time) { toast.error(tr("ระบุเวลาที่เริ่มผลิตจริงก่อน (บังคับสำหรับเปิดย้อนหลัง)")); return; }
     if (manualForm.is_backfill && manualForm.backfill_time && selSession) {
       const winErr = backfillWindowError(manualForm.backfill_time);
       if (winErr) { toast.error(winErr); return; }
@@ -2517,7 +2517,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         if (pe) {
           toast.error(`${tr("เปิดเป้าคู่ไม่สำเร็จ")}: ${pe.message}`);
         } else {
-          checkWriteRows(await supabaseDR.from('prod_orders').update({ paired_order_id: pairCreated.id }).eq('id', created.id).select('id'), 'ผูกคู่ RH/LH');
+          checkWriteRows(await supabaseDR.from('prod_orders').update({ paired_order_id: pairCreated.id }).eq('id', created.id).select('id'), tr("ผูกคู่ RH/LH"));
           toast.success(`${tr("เปิดเป้าคู่")} ${pairMat} · ${qty} ${tr("ชิ้น")} ✓${pairSession.id !== selSession.id ? ` (${tr("ไลน์")} ${pairLine} — ${tr("ไปอัพเดทยอดที่หน้ากะของไลน์นั้น")})` : ''}`);
         }
       }
@@ -2538,8 +2538,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const ok = await askConfirm(
       `${tr("งานคู่ RH/LH — ใบ")} ${plan.partner.prod_no} (${plan.partner.mat_no}) ${tr("ยอดอยู่ที่")} ${plan.from} ${tr("ชิ้น")}\n` +
       `${tr("ลงยอดเป็น")} ${plan.to} ${tr("ชิ้นให้ด้วยเลยมั้ย")}?` +
-      (plan.locked ? '\n\n⚠️ ใบคู่ปิด/ยืนยันไปแล้ว — กดตกลงจะไปทับยอดของใบที่ปิดแล้ว' : '') +
-      '\n\n(กดยกเลิก = ลงเฉพาะใบนี้ อีกข้างไปลงเอง)');
+      (plan.locked ? tr("\n\n⚠️ ใบคู่ปิด/ยืนยันไปแล้ว — กดตกลงจะไปทับยอดของใบที่ปิดแล้ว") : '') +
+      tr("\n\n(กดยกเลิก = ลงเฉพาะใบนี้ อีกข้างไปลงเอง)"));
     if (!ok) return;
     const nowIso = new Date().toISOString();
     const payload = close
@@ -2569,7 +2569,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   };
   const handleManualQtyUpdateInner = async (o) => {
     const v = parseInt(manualQtyDraft[o.id]);
-    if (isNaN(v) || v < 0) { toast.error('กรอกยอดสะสม (ชิ้น) ก่อน'); return; }
+    if (isNaN(v) || v < 0) { toast.error(tr("กรอกยอดสะสม (ชิ้น) ก่อน")); return; }
     // ใบสแกนมีจำนวนตายตัวตาม kanban card — ทำเกินใบไม่ได้ (ใบ manual เป็นเป้าที่ตั้งเอง เกินได้)
     if (!o.is_manual && v > o.qty) {
       toast.error(`${tr("ใบนี้มี")} ${o.qty} ${tr("ชิ้น กรอกเกินไม่ได้ — ถ้าทำครบแล้วให้สแกนปิดใบ")}`);
@@ -2582,7 +2582,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const qres = await supabaseDR.from('prod_orders')
       .update({ qty_actual: v, qty_updated_at: new Date().toISOString() }).eq('id', o.id).select('id');
     if (!checkWriteRows(qres, `${tr("ลงยอดใบ")} ${o.prod_no || o.mat_no || ''}`.trim(),
-      { zeroMsg: 'ลงยอดไม่สำเร็จ (0 แถว — อาจมีคนปิดใบไปก่อน หรือสิทธิ์เขียนไม่พอ) · รีเฟรชแล้วลองใหม่' })) return;
+      { zeroMsg: tr("ลงยอดไม่สำเร็จ (0 แถว — อาจมีคนปิดใบไปก่อน หรือสิทธิ์เขียนไม่พอ) · รีเฟรชแล้วลองใหม่") })) return;
     // log ประวัติต่อช่วง (ยอดหลักเขียนไปแล้ว — ประวัติล้มไม่ย้อนยอด แต่ต้องบอกบนจอ)
     await logQtyUpdate({ order_id: o.id, qty_accum: v, qty_delta: delta, logged_by: fullName }, o.prod_no || o.mat_no);
     toast.success(`${tr("อัพเดทยอด")} ${o.mat_no}: ${v}/${o.qty_target ?? o.qty} ${tr("ชิ้น")} (${delta >= 0 ? '+' : ''}${delta} ${tr("จากครั้งก่อน")}) ✓`);
@@ -2601,7 +2601,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   const handleManualCloseInner = async (o) => {
     const draft = parseInt(manualQtyDraft[o.id]);
     const finalQty = !isNaN(draft) ? draft : (o.qty_actual || 0);
-    if (finalQty < 0) { toast.error('ยอดผลิตจริงติดลบไม่ได้'); return; }
+    if (finalQty < 0) { toast.error(tr("ยอดผลิตจริงติดลบไม่ได้")); return; }
     if (!await qtyFitPass(o, finalQty)) return;   // 🛡️ poka-yoke — ตรวจก่อนถามยืนยันปิดใบ
     if (!await askConfirm(`${tr("ปิดใบ")} ${o.prod_no} (${o.mat_no}) ${tr("ด้วยยอดผลิตจริง")} ${finalQty} ${tr("ชิ้น?\\nเป้าที่ตั้งไว้")} ${o.qty_target ?? o.qty} ${tr("ชิ้น")}`)) return;
     const nowIso = new Date().toISOString();
@@ -2613,7 +2613,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       qty: finalQty, qty_ok: finalQty, qty_actual: finalQty, qty_updated_at: nowIso,
     }).eq('id', o.id).eq('status', 'open').select('id');
     if (!checkWriteRows(cres, `${tr("ปิดใบ")} ${o.prod_no || o.mat_no || ''}`.trim(),
-      { zeroMsg: 'ปิดใบไม่สำเร็จ (0 แถว — ใบนี้อาจถูกปิดไปแล้วจากเครื่องอื่น) · รีเฟรชแล้วเช็คยอดก่อนทำซ้ำ' })) {
+      { zeroMsg: tr("ปิดใบไม่สำเร็จ (0 แถว — ใบนี้อาจถูกปิดไปแล้วจากเครื่องอื่น) · รีเฟรชแล้วเช็คยอดก่อนทำซ้ำ") })) {
       loadProdOrders(selSession.id, selSession.line_name);
       return;
     }
@@ -2628,20 +2628,20 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
   // ── บันทึกงานเสีย handler ──────────────────────────────────────
   const handleAddDefectLog = async () => {
-    if (!selSession || !defectForm.defect_type_id) { toast.error('เลือกประเภทงานเสีย'); return; }
+    if (!selSession || !defectForm.defect_type_id) { toast.error(tr("เลือกประเภทงานเสีย")); return; }
     // ไลน์เดียวอาจผลิตได้หลาย MAT.NO พร้อมกัน — ถ้าไลน์นี้มี MAT.NO ที่ผลิตอยู่ ต้องเลือกก่อนทุกครั้ง
     // เพื่อไม่ให้งานเสียถูกลงรวมเป็นของไลน์ทั้งไลน์ทั้งที่เสียแค่ MAT.NO เดียว
     const matNoOptions = Array.from(new Set(prodOrders.filter(o => o.status !== 'cancelled').map(o => o.mat_no))).filter(Boolean);
-    if (matNoOptions.length && !defectForm.mat_no) { toast.error('เลือก MAT.NO ที่เสียก่อน'); return; }
+    if (matNoOptions.length && !defectForm.mat_no) { toast.error(tr("เลือก MAT.NO ที่เสียก่อน")); return; }
     const ng      = parseInt(defectForm.qty_ng)      || 0;
     const suspect = parseInt(defectForm.qty_suspect) || 0;
     const repair  = parseInt(defectForm.qty_repair)  || 0;
-    if (ng < 0 || suspect < 0 || repair < 0) { toast.error('จำนวนงานเสียติดลบไม่ได้ — แก้ช่องที่มีเครื่องหมายลบ'); return; }
-    if (ng + suspect + repair === 0) { toast.error('กรอกจำนวนงานเสียอย่างน้อย 1 ช่อง'); return; }
+    if (ng < 0 || suspect < 0 || repair < 0) { toast.error(tr("จำนวนงานเสียติดลบไม่ได้ — แก้ช่องที่มีเครื่องหมายลบ")); return; }
+    if (ng + suspect + repair === 0) { toast.error(tr("กรอกจำนวนงานเสียอย่างน้อย 1 ช่อง")); return; }
     /* 🗑️ กฎเดียวกับฝั่ง Downtime — พิมพ์คำกลวงซ้ำไม่ผ่าน (utils/unclassified.js) */
     const defTypeName = defectTypes.find(t => t.id === defectForm.defect_type_id)?.name_th || '';
     const defDescChk = checkOtherDescription(defTypeName, defectForm.description);
-    if (!defDescChk.ok) { toast.error(otherDescMessage(defDescChk.reason, 'อาการของเสีย')); return; }
+    if (!defDescChk.ok) { toast.error(otherDescMessage(defDescChk.reason, tr("อาการของเสีย"))); return; }
     setSavingDefect(true);
     /* 📷 อัปโหลดรูป **ก่อน** เขียนแถว — ล้มแล้วเขียนต่อ = แถวบอกว่ามีรูปแต่เปิดไม่ขึ้น (ห้ามล้มเหลวเงียบ)
        ⚠️ คีย์ชื่อไฟล์ใช้ `session_id` ไม่ใช่ id ของแถว (ตอน insert ยังไม่มี id) */
@@ -2702,7 +2702,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     setSavingDefect(false);
     if (error) { toast.error(error.message); return; }
     if (childDropped) {
-      toast.error('บันทึกงานเสียแล้ว แต่ยังเก็บ "พาร์ทลูกที่เสีย" ไม่ได้ — ยังไม่ได้ apply migration '
+      toast.error(tr("บันทึกงานเสียแล้ว แต่ยังเก็บ \"พาร์ทลูกที่เสีย\" ไม่ได้ — ยังไม่ได้ apply migration ")
         + ('20261116_defect_child_part_dr.sql (' + tr('ฝั่ง Product DB) · แจ้งผู้ดูแลระบบ')));
     }
     /* 🔴 ลบไฟล์เก่าได้หลังเขียนแถวสำเร็จเท่านั้น (กฎเหล็ก db-write ข้อ 2) */
@@ -2779,13 +2779,13 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       const bres = await supabaseDR.from('quality_bin_records')
         .update({ is_active: false, note: tr('ปิดอัตโนมัติ: รายการงานเสียต้นทางถูกลบ') })
         .in('id', (tied || []).map(t => t.id)).select('id');
-      if (!checkWriteRows(bres, 'ปิดใบถังที่ผูกกับรายการงานเสีย',
-        { zeroMsg: 'ปิดใบถังไม่สำเร็จ (0 แถว) — ยังไม่ลบรายการงานเสีย เพื่อไม่ให้เหลือใบถังกำพร้า' })) return;
+      if (!checkWriteRows(bres, tr("ปิดใบถังที่ผูกกับรายการงานเสีย"),
+        { zeroMsg: tr("ปิดใบถังไม่สำเร็จ (0 แถว) — ยังไม่ลบรายการงานเสีย เพื่อไม่ให้เหลือใบถังกำพร้า") })) return;
     }
     const dres = await supabaseDR.from('defect_logs').delete().eq('id', id).select('id');
-    if (!checkWriteRows(dres, 'ลบรายการงานเสีย',
-      { zeroMsg: 'ลบไม่สำเร็จ (0 แถว — อาจถูกลบไปแล้ว) · รีเฟรชแล้วเช็คอีกครั้ง' })) { loadDefectLogs(selSession.id); return; }
-    toast.success(n ? `${tr("ลบรายการงานเสียแล้ว · ปิดใบถัง")} ${n} ${tr("ใบ")}` : 'ลบรายการงานเสียแล้ว');
+    if (!checkWriteRows(dres, tr("ลบรายการงานเสีย"),
+      { zeroMsg: tr("ลบไม่สำเร็จ (0 แถว — อาจถูกลบไปแล้ว) · รีเฟรชแล้วเช็คอีกครั้ง") })) { loadDefectLogs(selSession.id); return; }
+    toast.success(n ? `${tr("ลบรายการงานเสียแล้ว · ปิดใบถัง")} ${n} ${tr("ใบ")}` : tr("ลบรายการงานเสียแล้ว"));
     loadDefectLogs(selSession.id);
   };
 
@@ -2818,7 +2818,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     if (carriedFrom && o?.prod_no) {
       checkWriteRows(await supabaseDR.from('prod_orders').update({ status: 'carry_over' })
         .eq('session_id', carriedFrom).eq('prod_no', o.prod_no).eq('status', 'imported')
-        .select('id'), 'คืนยอดค้างให้กะก่อน',
+        .select('id'), tr("คืนยอดค้างให้กะก่อน"),
         { zeroMsg: `${tr("ลบใบแล้ว แต่คืนยอดค้างให้กะก่อนไม่ได้ (0 แถว — ใบต้นทางอาจถูกปิด/ลบไปแล้ว) · ยอดค้าง")} ${o.prod_no} ${tr("จะไม่โผล่ให้รับ ต้องเปิดใบเองที่กะนี้")}` });
       loadCarryOrders(selSession.id, selSession.line_name);   // แบนเนอร์ยอดค้างต้องกลับมาทันที
     }
@@ -3032,9 +3032,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
     // เตือนถ้ากะนี้ไม่มีข้อมูลการผลิตเลย — เผื่อพนักงานลืม Scan เปิด Order / บันทึก Downtime ก่อนปิดกะ
     if (prodOrders.length === 0 && dtLogs.length === 0) {
-      if (!await askConfirm('กะนี้ยังไม่มี Prod Order และไม่มี Downtime เลย — ยืนยันจะปิดกะหรือไม่?')) return;
+      if (!await askConfirm(tr("กะนี้ยังไม่มี Prod Order และไม่มี Downtime เลย — ยืนยันจะปิดกะหรือไม่?"))) return;
     } else if (prodOrders.length === 0) {
-      if (!await askConfirm('กะนี้ยังไม่มี Prod Order เลย (มีแต่ Downtime) — ยืนยันจะปิดกะหรือไม่?')) return;
+      if (!await askConfirm(tr("กะนี้ยังไม่มี Prod Order เลย (มีแต่ Downtime) — ยืนยันจะปิดกะหรือไม่?"))) return;
     }
 
     setSavingClose(true);
@@ -3154,7 +3154,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       if (ov.start) {
         const firstOrder = orders.reduce((a, b) => (!a.opened_at || (b.opened_at && new Date(b.opened_at) < new Date(a.opened_at))) ? b : a);
         const ms = new Date(`${selSession.work_date}T${ov.start.slice(0,5)}:00`).getTime();
-        checkWriteRows(await supabaseDR.from('prod_orders').update({ opened_at: new Date(ms).toISOString() }).eq('id', firstOrder.id).select('id'), 'บันทึกเวลาเริ่ม MAT');
+        checkWriteRows(await supabaseDR.from('prod_orders').update({ opened_at: new Date(ms).toISOString() }).eq('id', firstOrder.id).select('id'), tr("บันทึกเวลาเริ่ม MAT"));
       }
       if (ov.end) {
         const confirmedOrders = orders.filter(o => o.status === 'confirmed' && o.confirmed_at);
@@ -3162,7 +3162,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           const lastOrder = confirmedOrders.reduce((a, b) => (new Date(b.confirmed_at) > new Date(a.confirmed_at)) ? b : a);
           let ms = new Date(`${selSession.work_date}T${ov.end.slice(0,5)}:00`).getTime();
           if (lastOrder.opened_at && ms < new Date(lastOrder.opened_at).getTime()) ms += 86400000;
-          checkWriteRows(await supabaseDR.from('prod_orders').update({ confirmed_at: new Date(ms).toISOString() }).eq('id', lastOrder.id).select('id'), 'บันทึกเวลาปิด MAT');
+          checkWriteRows(await supabaseDR.from('prod_orders').update({ confirmed_at: new Date(ms).toISOString() }).eq('id', lastOrder.id).select('id'), tr("บันทึกเวลาปิด MAT"));
         }
       }
     }
@@ -3268,7 +3268,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       }).eq('id', selSession.id);
       if (noteErr) {
         console.warn('[close] เก็บหมายเหตุ/เคลียร์สถานะปฏิเสธไม่สำเร็จ', noteErr);
-        if (closeNote.trim()) toast.error('ปิดกะเรียบร้อย แต่ "หมายเหตุ" ยังบันทึกไม่ได้ — ยังไม่ได้ apply migration close_request_note (แจ้ง admin)');
+        if (closeNote.trim()) toast.error(tr("ปิดกะเรียบร้อย แต่ \"หมายเหตุ\" ยังบันทึกไม่ได้ — ยังไม่ได้ apply migration close_request_note (แจ้ง admin)"));
       }
     } catch (e) { console.warn('[close] note update exception', e); }
 
@@ -3357,7 +3357,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const openDtNow = dtLogs.filter(d => d.duration_min == null && !d.ended_at);
     if (openDtNow.length) {
       toast.error(`${tr("อนุมัติไม่ได้ — กะนี้มี Downtime เปิดค้าง")} ${openDtNow.length} ${tr("รายการ")} (${
-        openDtNow.map(d => d.dr_downtime_types?.name_th || d.machine_no || 'ไม่ระบุ').slice(0, 3).join(' · ')}${
+        openDtNow.map(d => d.dr_downtime_types?.name_th || d.machine_no || tr("ไม่ระบุ")).slice(0, 3).join(' · ')}${
         openDtNow.length > 3 ? ' …' : ''}) · ${tr("นาทีที่หยุดจะไม่ถูกหักใน %A เลย ⇒ กด \"ปฏิเสธ\" ตีกลับให้ไลน์ปิดรายการแล้วขอปิดกะใหม่")}`);
       return;
     }
@@ -3376,7 +3376,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         const { error: apErr } = await supabaseDR.from('production_sessions').update({ close_approve_note: approveNote.trim() }).eq('id', selSession.id);
         if (apErr) {
           console.warn('[approve] เก็บหมายเหตุผู้อนุมัติไม่สำเร็จ', apErr);
-          toast.error('อนุมัติปิดกะแล้ว แต่ "หมายเหตุ" ยังบันทึกไม่ได้ — ยังไม่ได้ apply migration close_approve_note (แจ้ง admin)');
+          toast.error(tr("อนุมัติปิดกะแล้ว แต่ \"หมายเหตุ\" ยังบันทึกไม่ได้ — ยังไม่ได้ apply migration close_approve_note (แจ้ง admin)"));
         }
       } catch (e) { console.warn('[approve] note update exception', e); }
     }
@@ -3424,11 +3424,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const { data: alreadyImported } = await supabaseDR.from('prod_orders')
       .select('id').eq('session_id', selSession.id).eq('status', 'imported').limit(1);
     if (alreadyImported?.length) {
-      toast.error('ไม่สามารถปฏิเสธได้ — มียอดยกของกะนี้ถูกกะถัดไปรับไปแล้ว กรุณาแก้ไขร่วมกับหัวหน้ากะถัดไปก่อน');
+      toast.error(tr("ไม่สามารถปฏิเสธได้ — มียอดยกของกะนี้ถูกกะถัดไปรับไปแล้ว กรุณาแก้ไขร่วมกับหัวหน้ากะถัดไปก่อน"));
       return;
     }
     const reason = rejectReason.trim();
-    if (!reason) { toast.error('กรุณาระบุสิ่งที่ต้องกลับไปแก้ไข (remark) ให้หัวหน้ากลุ่มทราบ'); return; }
+    if (!reason) { toast.error(tr("กรุณาระบุสิ่งที่ต้องกลับไปแก้ไข (remark) ให้หัวหน้ากลุ่มทราบ")); return; }
     setSavingReject(true);
     // คืนสถานะ order ที่เคยถูกยกยอด/ยกเลิกไว้ตอนขอปิดกะ กลับเป็น open เพื่อให้ leader แก้ไขใหม่ได้
     const { error: wErr2263 } = await supabaseDR.from('prod_orders').update({
@@ -3460,13 +3460,13 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       }).eq('id', selSession.id);
       if (rejErr) {
         console.warn('[reject] เก็บเหตุผลปฏิเสธไม่สำเร็จ', rejErr);
-        toast.error('ปฏิเสธคำขอแล้ว แต่ "เหตุผล" ยังบันทึกไม่ได้ — ยังไม่ได้ apply migration close_reject_reason (แจ้ง admin) · กรุณาแจ้งหัวหน้ากลุ่มด้วยวิธีอื่น');
+        toast.error(tr("ปฏิเสธคำขอแล้ว แต่ \"เหตุผล\" ยังบันทึกไม่ได้ — ยังไม่ได้ apply migration close_reject_reason (แจ้ง admin) · กรุณาแจ้งหัวหน้ากลุ่มด้วยวิธีอื่น"));
       }
     } catch (e) { console.warn('[reject] reason update exception', e); }
     setSavingReject(false);
     setShowRejectModal(false);
     setRejectReason('');
-    toast.info('ปฏิเสธคำขอปิดกะ — ส่งให้หัวหน้ากลุ่มกลับไปแก้ไข');
+    toast.info(tr("ปฏิเสธคำขอปิดกะ — ส่งให้หัวหน้ากลุ่มกลับไปแก้ไข"));
     notifyProdClose({
       status: 'closed_rejected', line_name: selSession.line_name, shift: selSession.shift,
       work_date: selSession.work_date, actor: fullName,
@@ -3499,18 +3499,18 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const reason = cleanVoidReason(window.prompt(
       `${tr("ทำกะ")} ${selSession.line_name} ${selSession.shift === 'day' ? tr('กะเช้า') : tr('กะดึก')} ${fmtDate(selSession.work_date)} ${tr("เป็นโมฆะ")}\n`
       + (tr('ระบุเหตุผล (บังคับ — จะถูกเก็บไว้กับใบนี้') + '):'), 'เปิดกะผิด/ซ้ำ'));
-    if (!reason) { toast.info('ยกเลิก — ใบโมฆะต้องมีเหตุผล'); return; }
+    if (!reason) { toast.info(tr("ยกเลิก — ใบโมฆะต้องมีเหตุผล")); return; }
     const r = checkWriteRows(await supabaseDR.from('production_sessions')
       .update({ status: SESSION_VOID, void_reason: reason, voided_by_name: fullName })
-      .eq('id', selSession.id).in('status', SESSION_STATUSES_LIVE).select('id'), 'ทำกะเป็นโมฆะ');
+      .eq('id', selSession.id).in('status', SESSION_STATUSES_LIVE).select('id'), tr("ทำกะเป็นโมฆะ"));
     if (!r) return;
-    toast.success('ทำเป็นโมฆะเรียบร้อย — ช่องกะนี้ว่างให้เปิดใบใหม่ได้ และยังสืบย้อนได้ว่าเคยเปิดผิด');
+    toast.success(tr("ทำเป็นโมฆะเรียบร้อย — ช่องกะนี้ว่างให้เปิดใบใหม่ได้ และยังสืบย้อนได้ว่าเคยเปิดผิด"));
     setSelSession(null);
     load();
   };
 
   const handleDeleteDT = async (id) => {
-    if (!await askConfirm('ลบ Downtime นี้?')) return;
+    if (!await askConfirm(tr("ลบ Downtime นี้?"))) return;
     const { error } = await supabaseDR.from('downtime_logs').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     loadDT(selSession.id);
@@ -3531,12 +3531,12 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     /* 🔴 13/11 — ไม่เลือกทีม = ไม่เรียก (เดิมถอยไป 'maintenance' เงียบๆ ⇒ ส่งผิดทีมบ่อย
        และตอนนี้ฐานเปิดใบ MO ตามทีมนี้ด้วย ⇒ ใบไปผิดคิวตามไปอีก) */
     const teamKey = teamKeyOf(team);
-    if (!teamKey) { toast.error('เลือกทีมช่างก่อน — เรียกผิดทีมแล้วช่างที่ถูกไม่ได้รับแจ้ง'); return; }
+    if (!teamKey) { toast.error(tr("เลือกทีมช่างก่อน — เรียกผิดทีมแล้วช่างที่ถูกไม่ได้รับแจ้ง")); return; }
     /* นับแถว — ถ้าเขียนไม่ติดแล้วยิงแจ้งเตือนต่อ ช่างจะมาโดยที่ใบไม่มีประวัติ "เรียกเมื่อไหร่/ใครเรียก"
        และปุ่มยังกดซ้ำได้เรื่อยๆ (กฎเขียน DB ข้อ 2) */
     const ok = checkWriteRows(await supabaseDR.from('downtime_logs').update({
       call_mtn: true, call_mtn_at: new Date().toISOString(), call_mtn_by: fullName, call_mtn_team: teamKey,
-    }).eq('id', d.id).select('id'), 'เรียกช่าง');
+    }).eq('id', d.id).select('id'), tr("เรียกช่าง"));
     if (!ok) return;
     const dtType = dtTypes.find(t => t.id === d.downtime_type_id);
     const mcName = machines.find(m => m.machine_no === d.machine_no)?.machine_name || '';
@@ -5193,8 +5193,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
               fillOrderId={moFromDt.fillOrderId} hasBefore={moFromDt.hasBefore}
               onClose={() => setMoFromDt(null)}
               onSaved={() => { setMoFromDt(null); toast.success(moFromDt.fillOrderId
-                ? '📝 เพิ่มรายละเอียดใบแจ้งซ่อมแล้ว'
-                : '📝 เปิดใบแจ้งซ่อมแล้ว — ไปดำเนินการต่อที่หน้า "แจ้งซ่อม MTN"'); if (selSession?.id) loadDT(selSession.id); }} />
+                ? tr("📝 เพิ่มรายละเอียดใบแจ้งซ่อมแล้ว")
+                : tr("📝 เปิดใบแจ้งซ่อมแล้ว — ไปดำเนินการต่อที่หน้า \"แจ้งซ่อม MTN\"")); if (selSession?.id) loadDT(selSession.id); }} />
         )}
         {moDtPick && (() => { const pickTone = moDtPick.mode === 'call' ? 'bad' : 'info'; const pickColor = toneVar(pickTone);
           /* 🔴 ชั้น overlay ห้ามมี onClick ปิด (QC audit 06/10) — modal นี้มีปุ่มเลือกทีมช่าง
@@ -7812,7 +7812,7 @@ function StaleTab({ stale, onOpenSession, role }) {
       `${tr("ทำกะเปล่าที่ค้าง")} ${ids.length} ${tr("กะเป็นโมฆะ\\n(ไม่มี Order / Downtime / ของเสีย เลยสักรายการ")})\n\n`
       + `${names.slice(0, 12).join('\n')}${names.length > 12 ? `\n… ${tr("และอีก")} ${names.length - 12} ${tr("กะ")}` : ''}\n\n`
       + (tr('ระบุเหตุผล (บังคับ — จะถูกเก็บไว้กับทุกใบที่ทำโมฆะรอบนี้') + '):'), 'เปิดกะผิด/เปิดทิ้งไว้ ไม่มีการผลิต'));
-    if (!reason) { toast.info('ยกเลิก — ใบโมฆะต้องมีเหตุผล'); return; }
+    if (!reason) { toast.info(tr("ยกเลิก — ใบโมฆะต้องมีเหตุผล")); return; }
     setEmptyScan(e => ({ ...e, busy: true }));
     /* 🔴 นับแถวที่เขียนจริง — RLS/trigger ปฏิเสธ = "สำเร็จ 0 แถว ไม่มี error" (กฎเหล็ก DB ข้อ 2)
        และถ้าเขียนได้ไม่ครบ ต้องบอกว่าได้กี่กะจากกี่กะ ห้ามขึ้นเขียวว่าครบ */
@@ -7822,7 +7822,7 @@ function StaleTab({ stale, onOpenSession, role }) {
     const done = (res.data || []).length;
     setEmptyScan(e => ({ ...e, busy: false }));
     if (res.error) { toast.error((tr('ทำโมฆะไม่สำเร็จ') + ': ') + res.error.message); return; }
-    if (!done) { toast.error('ทำโมฆะไม่สำเร็จ — ไม่มีแถวถูกแก้เลย (ไม่มีสิทธิ์ หรือกะมีข้อมูลแล้ว)'); return; }
+    if (!done) { toast.error(tr("ทำโมฆะไม่สำเร็จ — ไม่มีแถวถูกแก้เลย (ไม่มีสิทธิ์ หรือกะมีข้อมูลแล้ว)")); return; }
     if (done < ids.length) toast.warn(`${tr("ทำโมฆะได้")} ${done} ${tr("จาก")} ${ids.length} ${tr("กะ — ที่เหลือมีข้อมูลแล้วหรือไม่มีสิทธิ์ (กดตรวจใหม่อีกครั้ง")})`);
     else toast.success(`${tr("ทำกะเปล่าที่ค้าง")} ${done} ${tr("กะเป็นโมฆะเรียบร้อย — ยังสืบย้อนได้ว่าเคยเปิดผิด")}`);
     setEmptyScan(null);
@@ -8048,14 +8048,14 @@ function HistoryTab({ role }) {
     const reason = cleanVoidReason(window.prompt(
       `${tr("ทำกะ")} ${s.line_name} ${s.shift === 'day' ? tr('กะเช้า') : tr('กะดึก')} ${fmtDate(s.work_date)} ${tr("เป็นโมฆะ")}\n`
       + (tr('ระบุเหตุผล (บังคับ — จะถูกเก็บไว้กับใบนี้') + '):'), 'เปิดกะผิด/ซ้ำ แล้วปิดทิ้ง'));
-    if (!reason) { toast.info('ยกเลิก — ใบโมฆะต้องมีเหตุผล'); return; }
+    if (!reason) { toast.info(tr("ยกเลิก — ใบโมฆะต้องมีเหตุผล")); return; }
     setDeleting(s.id);
     const r = checkWriteRows(await supabaseDR.from('production_sessions')
       .update({ status: SESSION_VOID, void_reason: reason, voided_by_name: fullName })
-      .eq('id', s.id).eq('status', 'closed').select('id'), 'ทำกะเป็นโมฆะ');
+      .eq('id', s.id).eq('status', 'closed').select('id'), tr("ทำกะเป็นโมฆะ"));
     setDeleting(null);
     if (!r) return;
-    toast.success('ทำเป็นโมฆะเรียบร้อย — ใบนี้จะไม่ถูกนับเป็นกะจริงอีก');
+    toast.success(tr("ทำเป็นโมฆะเรียบร้อย — ใบนี้จะไม่ถูกนับเป็นกะจริงอีก"));
     setSessions(prev => prev.map(x => x.id === s.id
       ? { ...x, status: SESSION_VOID, void_reason: reason, voided_by_name: fullName } : x));
   };
@@ -8230,7 +8230,7 @@ function HistoryTab({ role }) {
                         e.stopPropagation();
                         const r = await reprintProblemReport({ doc, session: s });
                         if (!r.ok) { toast.error(r.reason); return; }
-                        if (r.countError) toast.info('พิมพ์แล้ว — แต่บันทึกจำนวนครั้งที่พิมพ์ซ้ำไม่สำเร็จ');
+                        if (r.countError) toast.info(tr("พิมพ์แล้ว — แต่บันทึกจำนวนครั้งที่พิมพ์ซ้ำไม่สำเร็จ"));
                         setProbDocs(m => ({ ...m, [s.id]: (m[s.id] || []).map(d =>
                           d.id === doc.id ? { ...d, reprint_count: (Number(d.reprint_count) || 0) + 1 } : d) }));
                       }}
@@ -8246,10 +8246,10 @@ function HistoryTab({ role }) {
                     onClick={async e => {
                       e.stopPropagation();
                       const d = await loadDetail(s.id);
-                      if (!d) { toast.error('โหลดรายละเอียดกะนี้ไม่สำเร็จ — ลองใหม่อีกครั้ง (ยังไม่ออกใบ)'); return; }
+                      if (!d) { toast.error(tr("โหลดรายละเอียดกะนี้ไม่สำเร็จ — ลองใหม่อีกครั้ง (ยังไม่ออกใบ)")); return; }
                       const dts = d.dts || [], defs = d.defects || [];
                       if (!dts.length && !defs.length) {
-                        toast.info('กะนี้ไม่มี Downtime และของเสียบันทึกไว้ — ไม่มีอะไรเข้าใบรายงานปัญหา');
+                        toast.info(tr("กะนี้ไม่มี Downtime และของเสียบันทึกไว้ — ไม่มีอะไรเข้าใบรายงานปัญหา"));
                         return;
                       }
                       const R = buildProblemReport({ downtimes: dts, defects: defs, minMinutes: PROBLEM_MIN_MINUTES });
@@ -8260,7 +8260,7 @@ function HistoryTab({ role }) {
                         docMatchesNow(doc, { downtimes: dts, defects: defs }) === true);
                       if (same && !await askConfirm(
                         `${tr("กะนี้ออกใบ")} ${same.doc_no} ${tr("ไปแล้ว และเนื้อใบยังเหมือนเดิมทุกอย่าง")}\n\n`
-                        + 'ถ้าแค่อยากได้กระดาษอีกแผ่น ให้กดปุ่ม 🧾 เลขที่ใบ (พิมพ์ซ้ำใบเดิม) แทน\n'
+                        + tr("ถ้าแค่อยากได้กระดาษอีกแผ่น ให้กดปุ่ม 🧾 เลขที่ใบ (พิมพ์ซ้ำใบเดิม) แทน\n")
                         + tr('กด ตกลง = ออกใบใหม่อีกเลขหนึ่ง'))) return;
                       setHistSheet({ session: s, title: R.headline || '', dts, defs });
                     }}
@@ -8736,7 +8736,7 @@ function ExportTab() {
     setLoading(false);
     if (error) { toast.error(error); return null; }
     // ชนเพดานหน้า = ข้อมูลไม่ครบ **ห้ามปล่อยให้ export ออกไปเงียบๆ**
-    if (truncated) { toast.error('ช่วงวันที่กว้างเกินกว่าจะโหลดครบ — ย่อช่วงลงก่อน export (ตัวเลขจะขาด)'); return null; }
+    if (truncated) { toast.error(tr("ช่วงวันที่กว้างเกินกว่าจะโหลดครบ — ย่อช่วงลงก่อน export (ตัวเลขจะขาด)")); return null; }
     return rows;
   };
 
@@ -9306,7 +9306,7 @@ function DefectTypeSetup({ role }) {
   };
 
   const handleSave = async () => {
-    if (!form.name_th) { toast.error('กรอกชื่อประเภท'); return; }
+    if (!form.name_th) { toast.error(tr("กรอกชื่อประเภท")); return; }
     setSaving(true);
     const payload = { ...form, process_type: form.process_type || null, sort_order: parseInt(form.sort_order) || 0 };
     const { error } = editing === 'new'
@@ -9315,13 +9315,13 @@ function DefectTypeSetup({ role }) {
     if (!error) invalidateTable('dr_defect_types');   // ล้าง cache master ทุกคีย์ของตารางนี้ (2026-09-15)
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setEditing(null);
     load();
   };
 
   const handleDelete = async (id) => {
-    if (!await askConfirm('ลบประเภทนี้?')) return;
+    if (!await askConfirm(tr("ลบประเภทนี้?"))) return;
     const { error } = await supabaseDR.from('dr_defect_types').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     invalidateTable('dr_defect_types');
@@ -9463,14 +9463,14 @@ function BreakLineRules({ policy, lines, canEdit, onClose }) {
 
   const handleAdd = async () => {
     const ln = String(addLine || '').trim();
-    if (!ln) { toast.error('เลือกไลน์ก่อน'); return; }
+    if (!ln) { toast.error(tr("เลือกไลน์ก่อน")); return; }
     const d = ruleDurationOf({ duration_min: addMin });
     if (d === null) { toast.error(`${tr("กรอกนาที")} 0–${BREAK_RULE_MAX} (0 = ${tr("ไลน์นี้ไม่มีพักรายการนี้")})`); return; }
     setBusy(true);
     /* upsert บนคีย์ (policy_id, line_name) = unique index คอลัมน์ล้วน (ไม่ใช่ expression/partial) */
     const ok = checkWrite(await supabaseDR.from('break_line_rules')
       .upsert({ policy_id: policy.id, line_name: ln, duration_min: d, updated_at: new Date().toISOString() },
-              { onConflict: 'policy_id,line_name' }), 'บันทึกข้อยกเว้นเวลาพักรายไลน์');
+              { onConflict: 'policy_id,line_name' }), tr("บันทึกข้อยกเว้นเวลาพักรายไลน์"));
     setBusy(false);
     if (!ok) return;
     toast.success(`${ln} → ${d} ${tr("นาที")}`);
@@ -9481,7 +9481,7 @@ function BreakLineRules({ policy, lines, canEdit, onClose }) {
   const handleRemove = async (r) => {
     if (!await askConfirm(`${tr("เอาข้อยกเว้นของ")} ${r.line_name} ${tr("ออก?\\nไลน์นี้ (และไลน์ลูกที่ได้ตามมัน) จะกลับไปใช้ค่ากลาง")} ${centralMin} ${tr("นาที")}`)) return;
     const ok = checkWriteRows(await supabaseDR.from('break_line_rules').delete().eq('id', r.id).select('id'),
-      'ลบข้อยกเว้นเวลาพักรายไลน์');
+      tr("ลบข้อยกเว้นเวลาพักรายไลน์"));
     if (!ok) return;
     afterSave();
   };
@@ -9606,16 +9606,16 @@ function BreakPolicySetup({ role }) {
   const handleSave = async () => {
     /* ด่านชั้น 2 — ทะเบียนของกลางทั้งโรงงาน (ไม่มีเจ้าของรายหน่วย) ⇒ ด่าน = คีย์สิทธิ์เดียวกับปุ่ม
        (ซ่อนปุ่มไม่ใช่ด่าน · QC audit §7.4 · 20/10) */
-    if (!canEdit) { toast.error('แก้นโยบายหยุดพักต้องมีสิทธิ์ daily_report:setup'); return; }
-    if (!form.name_th) { toast.error('กรอกชื่อ'); return; }
+    if (!canEdit) { toast.error(tr("แก้นโยบายหยุดพักต้องมีสิทธิ์ daily_report:setup")); return; }
+    if (!form.name_th) { toast.error(tr("กรอกชื่อ")); return; }
     const dur = parseInt(form.duration_min);
-    if (!(dur > 0)) { toast.error('ระยะเวลาต้องมากกว่า 0'); return; }
+    if (!(dur > 0)) { toast.error(tr("ระยะเวลาต้องมากกว่า 0")); return; }
     const byEnd = form.anchor === 'shift_end';
     const off = parseInt(form.offset_min);
     /* 🔴 พักท้ายกะต้องจบไม่เกินเวลาเลิกกะ ⇒ "เริ่มก่อนเลิกกะ" ต้องไม่น้อยกว่าความยาวพัก
        ตั้งผิด = พักล้นออกนอกกะ แล้วถูกตัดทิ้งเงียบๆ (ฐานเวลา %A/%P เพี้ยนโดยไม่มีใครเห็น)
        — มี CHECK ฝั่ง DB กันอีกชั้น แต่ต้องบอกเหตุผลที่จอด้วย ไม่ใช่ปล่อยให้เด้ง error ดิบ */
-    if (byEnd && !(off > 0)) { toast.error('กรอก "เริ่มก่อนเลิกกะ (นาที)" ให้มากกว่า 0'); return; }
+    if (byEnd && !(off > 0)) { toast.error(tr("กรอก \"เริ่มก่อนเลิกกะ (นาที)\" ให้มากกว่า 0")); return; }
     if (byEnd && off < dur) { toast.error(`${tr("พักยาว")} ${dur} ${tr("นาที แต่เริ่มก่อนเลิกกะแค่")} ${off} ${tr("นาที — พักจะล้นเลยเวลาเลิกกะ")}`); return; }
     setSaving(true);
     /* เก็บเฉพาะช่องที่ "โหมดนั้นใช้จริง" — อีกช่องต้องเป็น null ไม่ใช่ค่าค้างจากโหมดก่อน
@@ -9624,7 +9624,7 @@ function BreakPolicySetup({ role }) {
        เพราะ 0 แปลว่า "วันหยุดไม่พักเลย" ซึ่งเป็นคนละความหมาย */
     const holRaw = String(form.duration_min_holiday ?? '').trim();
     const hol = holRaw === '' ? null : parseInt(holRaw);
-    if (hol !== null && !(hol >= 0)) { toast.error('นาทีพักวันหยุดต้องเป็นตัวเลข 0 ขึ้นไป (เว้นว่าง = ใช้ค่าปกติ)'); setSaving(false); return; }
+    if (hol !== null && !(hol >= 0)) { toast.error(tr("นาทีพักวันหยุดต้องเป็นตัวเลข 0 ขึ้นไป (เว้นว่าง = ใช้ค่าปกติ)")); setSaving(false); return; }
     if (hol !== null && byEnd && off < hol) { toast.error(`${tr("วันหยุดพัก")} ${hol} ${tr("นาที แต่เริ่มก่อนเลิกกะแค่")} ${off} ${tr("นาที — พักจะล้นเลยเวลาเลิกกะ")}`); setSaving(false); return; }
     const payload = {
       ...form, duration_min: dur, sort_order: parseInt(form.sort_order) || 0,
@@ -9635,20 +9635,20 @@ function BreakPolicySetup({ role }) {
     };
     const ok = checkWrite(editing === 'new'
       ? await supabaseDR.from('break_policies').insert(payload)
-      : await supabaseDR.from('break_policies').update(payload).eq('id', editing), 'บันทึกนโยบายหยุดพัก');
+      : await supabaseDR.from('break_policies').update(payload).eq('id', editing), tr("บันทึกนโยบายหยุดพัก"));
     if (ok) invalidateTable('break_policies');   // ล้าง cache master ทุกคีย์ของตารางนี้ (2026-09-15)
     setSaving(false);
     if (!ok) return;
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setEditing(null);
     load();
   };
 
   const handleDelete = async (id) => {
-    if (!canEdit) { toast.error('ลบนโยบายหยุดพักต้องมีสิทธิ์ daily_report:setup'); return; }
-    if (!await askConfirm('ลบนโยบายนี้?')) return;
+    if (!canEdit) { toast.error(tr("ลบนโยบายหยุดพักต้องมีสิทธิ์ daily_report:setup")); return; }
+    if (!await askConfirm(tr("ลบนโยบายนี้?"))) return;
     // นับแถวที่ลบจริง — นโยบายพักเป็นฐานเวลาของ %A/%P ทั้งโรงงาน ลบไม่ติดแล้วบอกว่าลบ = จอโกหก
-    if (!checkWriteRows(await supabaseDR.from('break_policies').delete().eq('id', id).select('id'), 'ลบนโยบายหยุดพัก')) return;
+    if (!checkWriteRows(await supabaseDR.from('break_policies').delete().eq('id', id).select('id'), tr("ลบนโยบายหยุดพัก"))) return;
     invalidateTable('break_policies');
     load();
   };
@@ -9894,7 +9894,7 @@ function ProductSetup({ role }) {
   };
 
   const handleSave = async () => {
-    if (!form.name) { toast.error('กรอกชื่อสินค้า'); return; }
+    if (!form.name) { toast.error(tr("กรอกชื่อสินค้า")); return; }
     /* ชั้นที่ 3 — เช็ค 2 ฝั่ง: แถวเดิม/ต้นฉบับ EC + ไลน์ปลายทางที่กำลังจะเขียนลง (กฎ "ย้ายของ") */
     {
       const orig = editing !== 'new' ? items.find(i => i.id === editing) : null;
@@ -9929,7 +9929,7 @@ function ProductSetup({ role }) {
           is_active: false,
           superseded_at: form.effective_from || today(),
           superseded_by: inserted.id,
-        }).eq('id', ecSource.id).select('id'), 'ปิดใช้งานสินค้าเลขเดิม (EC)',
+        }).eq('id', ecSource.id).select('id'), tr("ปิดใช้งานสินค้าเลขเดิม (EC)"),
           { zeroMsg: `${tr("บันทึกเลขใหม่แล้ว แต่ปิดเลขเดิม")} ${ecSource.mat_no || ''} ${tr("ไม่ได้ (0 แถว) — ไปปิดเองที่ทะเบียนสินค้า ไม่งั้นมี 2 เลขใช้งานพร้อมกัน")}` });
       }
     } else {
@@ -9939,7 +9939,7 @@ function ProductSetup({ role }) {
 
     setSaving(false);
     invalidateTable('dr_products');   // ล้าง cache master ทุกคีย์ของตารางนี้ (2026-09-15)
-    toast.success(ecSource ? '🔄 Engineering Change บันทึกสำเร็จ' : 'บันทึกสำเร็จ');
+    toast.success(ecSource ? tr("🔄 Engineering Change บันทึกสำเร็จ") : tr("บันทึกสำเร็จ"));
     setEditing(null);
     setEcSource(null);
     load();
@@ -9948,7 +9948,7 @@ function ProductSetup({ role }) {
   const handleDelete = async (id) => {
     const row = items.find(i => i.id === id);
     if (!pGuard(row?.line_name, `${tr("สินค้า")} ${row?.mat_no || row?.name || ''}`)) return;   // ชั้นที่ 3
-    if (!await askConfirm('ลบสินค้านี้?')) return;
+    if (!await askConfirm(tr("ลบสินค้านี้?"))) return;
     const { error } = await supabaseDR.from('dr_products').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     invalidateTable('dr_products');
@@ -9966,8 +9966,8 @@ function ProductSetup({ role }) {
   };
 
   const handleKanbanSave = async () => {
-    if (!kanbanForm.mat_no.trim()) { toast.error('กรอก MAT.NO ก่อน'); return; }
-    if (!kanbanForm.qty_per_kanban || Number(kanbanForm.qty_per_kanban) < 1) { toast.error('Qty ต้องมากกว่า 0'); return; }
+    if (!kanbanForm.mat_no.trim()) { toast.error(tr("กรอก MAT.NO ก่อน")); return; }
+    if (!kanbanForm.qty_per_kanban || Number(kanbanForm.qty_per_kanban) < 1) { toast.error(tr("Qty ต้องมากกว่า 0")); return; }
     // 2026-09-07 MAT.NO นอก Product Master → ถามยืนยัน (เดิมบล็อกแข็ง — user สั่ง: ทะเบียนไม่มีต้องยังใช้ค่าที่เคยบันทึกได้)
     //   บันทึกได้แต่ product_id = null (สแกนเปิดใบ join ด้วย mat_no ยังใช้ได้เมื่อเพิ่มสินค้าทีหลัง)
     const matched = items.find(i => String(i.mat_no || '').trim().toUpperCase() === kanbanForm.mat_no.trim().toUpperCase());
@@ -9985,13 +9985,13 @@ function ProductSetup({ role }) {
     if (!error) invalidateTable('kanban_standards');   // ล้าง cache master ทุกคีย์ของตารางนี้ (2026-09-15)
     setKanbanSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setKanbanEditing(null);
     load();
   };
 
   const handleKanbanDelete = async (id) => {
-    if (!await askConfirm('ลบ Kanban Standard นี้?')) return;
+    if (!await askConfirm(tr("ลบ Kanban Standard นี้?"))) return;
     const { error } = await supabaseDR.from('kanban_standards').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     invalidateTable('kanban_standards');
@@ -10298,7 +10298,7 @@ function DowntimeTypeSetup({ role }) {
   };
 
   const handleSave = async () => {
-    if (!form.name_th) { toast.error('กรอกชื่อประเภท'); return; }
+    if (!form.name_th) { toast.error(tr("กรอกชื่อประเภท")); return; }
     setSaving(true);
     // ค่าว่าง = ยังไม่จัดหมวด Lean → เก็บเป็น null (ห้ามเก็บ '' — จะกลายเป็นถังใหม่ในหน้าวิเคราะห์)
     /* 🔧 ธง "ของช่างไหม" — `mb_flag` เป็นคีย์บนจอ ต้องแปลงเป็น boolean/null ก่อนลงฐาน
@@ -10315,13 +10315,13 @@ function DowntimeTypeSetup({ role }) {
     if (!error) invalidateTable('dr_downtime_types');   // ล้าง cache master ทุกคีย์ของตารางนี้ (2026-09-15)
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setEditing(null);
     load();
   };
 
   const handleDelete = async (id) => {
-    if (!await askConfirm('ลบประเภทนี้?')) return;
+    if (!await askConfirm(tr("ลบประเภทนี้?"))) return;
     const { error } = await supabaseDR.from('dr_downtime_types').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     invalidateTable('dr_downtime_types');

@@ -18,6 +18,7 @@
 import { checkWriteRows } from '../utils/dbWrite';
 import { markPresentRecord } from '../utils/badgeCheckin';
 import { legacyPatchOf } from '../utils/ppeRequirements';
+import { tr } from '../utils/i18n.js';
 
 /** คอลัมน์ของแถวเช็คชื่อ (ใช้ตอนอ่านแถวเดิมมา merge) */
 export const CHECKIN_COLS = 'id, shift, is_present, has_helmet, has_boots, has_gloves, has_ot, '
@@ -118,7 +119,7 @@ export async function savePpeChecks(sb, { emp, workDateStr, required = [], okByI
   }));
   const wrote = checkWriteRows(await sb.from('ppe_check_items')
     .upsert(rows, { onConflict: 'work_date,employee_id,item_id' })
-    .select('item_id'), 'บันทึกผลตรวจ PPE', { min: rows.length });
+    .select('item_id'), tr("บันทึกผลตรวจ PPE"), { min: rows.length });
   if (!wrote) return { ok: false, legacySynced: false };
 
   // 🔁 ซิงก์ 3 คอลัมน์เดิม ไม่งั้นจอเช็คชื่อ/ชิป "PPE ไม่ครบ" กับจอนี้เถียงกัน
@@ -126,6 +127,6 @@ export async function savePpeChecks(sb, { emp, workDateStr, required = [], okByI
   if (!Object.keys(patch).length) return { ok: true, legacySynced: true };
   const synced = checkWriteRows(await sb.from('daily_production_logs')
     .update(patch).eq('work_date', workDateStr).eq('employee_id', emp.id)
-    .select('employee_id'), 'ซิงก์ PPE กับใบเช็คชื่อ');
+    .select('employee_id'), tr("ซิงก์ PPE กับใบเช็คชื่อ"));
   return { ok: true, legacySynced: !!synced };
 }

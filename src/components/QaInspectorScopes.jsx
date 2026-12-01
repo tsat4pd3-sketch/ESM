@@ -66,21 +66,21 @@ export default function QaInspectorScopes({ canManage = false }) {
 
   const add = async (nodeId, person) => {
     const empId = person?.employee_id;
-    if (!empId) { toast.error('เลือกคนจากทะเบียนพนักงาน (ยังไม่ผูกตัวตน เพิ่มไม่ได้)'); return; }
-    if (rows.some(r => r.org_node_id === nodeId && r.employee_id === empId)) { toast.info('ผูกไว้แล้ว'); return; }
+    if (!empId) { toast.error(tr("เลือกคนจากทะเบียนพนักงาน (ยังไม่ผูกตัวตน เพิ่มไม่ได้)")); return; }
+    if (rows.some(r => r.org_node_id === nodeId && r.employee_id === empId)) { toast.info(tr("ผูกไว้แล้ว")); return; }
     setBusy(true);
     const res = await supabase.from('qa_inspector_scopes')
       .insert({ employee_id: empId, org_node_id: nodeId }).select('id');
-    const ok = checkWriteRows(res, 'ผูก QC กับหน่วยที่รับตรวจ');
+    const ok = checkWriteRows(res, tr("ผูก QC กับหน่วยที่รับตรวจ"));
     setBusy(false);
-    if (ok) { toast.success('ผูกแล้ว'); load(); }
+    if (ok) { toast.success(tr("ผูกแล้ว")); load(); }
   };
 
   const remove = async (row) => {
     setBusy(true);
     const res = await supabase.from('qa_inspector_scopes')
       .delete().eq('id', row.id).select('id');
-    const ok = checkWriteRows(res, 'เอา QC ออกจากหน่วย');
+    const ok = checkWriteRows(res, tr("เอา QC ออกจากหน่วย"));
     setBusy(false);
     if (ok) load();
   };

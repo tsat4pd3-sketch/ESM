@@ -91,16 +91,16 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
   const approve = async (r, task, step) => {
     const isAck = step?.kind === 'ack';
     if (!await confirmSign({
-      what: `${isAck ? 'รับทราบ' : 'อนุมัติ'} — ${r.def.name}`, docLabel: 'ใบรอบ',
-      orderNo: `${r.inst.doc_no} · ${line} · ${r.from === r.to ? fmtD(r.from) : `${fmtD(r.from)}–${fmtD(r.to)}`}${r.inst.shift ? ` · ${r.inst.shift === 'night' ? 'กะดึก' : 'กะเช้า'}` : ''}`,
+      what: `${isAck ? tr("รับทราบ") : tr("อนุมัติ")} — ${r.def.name}`, docLabel: tr("ใบรอบ"),
+      orderNo: `${r.inst.doc_no} · ${line} · ${r.from === r.to ? fmtD(r.from) : `${fmtD(r.from)}–${fmtD(r.to)}`}${r.inst.shift ? ` · ${r.inst.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")}` : ''}`,
       actor: fullName, as: step?.label,
-      effect: `${summary ? `${summary} · ` : ''}เซ็นแล้วผลตรวจในรอบนี้จะถูกล็อก (แก้ = ต้องเพิกถอนก่อน)`,
-      warn: '⚠️ เซ็นแล้วแก้เองไม่ได้ — ต้องให้ผู้มีสิทธิ์เพิกถอนพร้อมเหตุผล',
+      effect: `${summary ? `${summary} · ` : ''}${tr("เซ็นแล้วผลตรวจในรอบนี้จะถูกล็อก (แก้ = ต้องเพิกถอนก่อน)")}`,
+      warn: tr("⚠️ เซ็นแล้วแก้เองไม่ได้ — ต้องให้ผู้มีสิทธิ์เพิกถอนพร้อมเหตุผล"),
     })) return;
     setBusy(true);
     const res = await supabase.rpc('wf_act', { p_task: task.id, p_action: 'approve', p_comment: null, p_expected_rev: r.inst.step_rev });
     setBusy(false);
-    if (checkWrite(res, isAck ? 'รับทราบ' : 'อนุมัติ')) done(isAck ? 'รับทราบ' : 'อนุมัติ'); else setTick(x => x + 1);
+    if (checkWrite(res, isAck ? tr("รับทราบ") : tr("อนุมัติ"))) done(isAck ? 'รับทราบ' : 'อนุมัติ'); else setTick(x => x + 1);
   };
   const submitReason = async (r, task) => {
     if (reason.trim().length < 5) { toast.error(tr('ต้องใส่เหตุผลอย่างน้อย 5 ตัวอักษร')); return; }

@@ -49,17 +49,17 @@ export default function NotifyPrefsModal({ role, onClose }) {
     setBusy(ev);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user?.id) return toast.error('เซสชันหมดอายุ — ออกแล้วเข้าใหม่');
+      if (!user?.id) return toast.error(tr("เซสชันหมดอายุ — ออกแล้วเข้าใหม่"));
       if (nextMuted) {
         const res = await supabase.from('notification_user_prefs')
           .upsert({ user_id: user.id, event_key: ev, muted: true, updated_at: new Date().toISOString() },
             { onConflict: 'user_id,event_key' });
-        if (!checkWrite(res, 'ปิดแจ้งเตือนเรื่องนี้')) return;
+        if (!checkWrite(res, tr("ปิดแจ้งเตือนเรื่องนี้"))) return;
       } else {
         const res = await supabase.from('notification_user_prefs')
           .delete().eq('user_id', user.id).eq('event_key', ev).select('event_key');
-        if (!checkWriteRows(res, 'เปิดแจ้งเตือนเรื่องนี้',
-          { zeroMsg: 'เรื่องนี้เปิดอยู่แล้ว (ไม่มีรายการปิดค้างไว้) — รีเฟรชแล้วลองใหม่' })) return;
+        if (!checkWriteRows(res, tr("เปิดแจ้งเตือนเรื่องนี้"),
+          { zeroMsg: tr("เรื่องนี้เปิดอยู่แล้ว (ไม่มีรายการปิดค้างไว้) — รีเฟรชแล้วลองใหม่") })) return;
       }
       setMuted(prev => { const n = new Set(prev); if (nextMuted) n.add(ev); else n.delete(ev); return n; });
     } finally { setBusy(''); }

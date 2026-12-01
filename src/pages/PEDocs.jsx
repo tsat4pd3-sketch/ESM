@@ -221,7 +221,7 @@ export default function PEDocs() {
       toast.success(`${tr("ดาวน์โหลดแล้ว")} · ${filename} (${sheets} ${tr("ชีท")})`);
       if (notes?.length) setExportNotes(notes);
     } catch (e) {
-      toast.error(e?.message || 'สร้างไฟล์ไม่สำเร็จ');
+      toast.error(e?.message || tr("สร้างไฟล์ไม่สำเร็จ"));
     } finally {
       setExporting(false);
     }
@@ -232,18 +232,18 @@ export default function PEDocs() {
     if (!curSet || !procs.length) return;
     const box = printChartRef.current;
     const svg = box?.querySelector('svg');
-    if (!svg) { toast.error('ยังเตรียมผังไม่เสร็จ ลองใหม่อีกครั้ง'); return; }
+    if (!svg) { toast.error(tr("ยังเตรียมผังไม่เสร็จ ลองใหม่อีกครั้ง")); return; }
     try {
       const { printPfc } = await import('../lib/pePfcPrint');
       const r = await printPfc({
         set: curSet, procs, svgHtml: svg.outerHTML,
         legendHtml: box.querySelector('[data-legend]')?.innerHTML || '',
       });
-      if (!r.ok && r.reason === 'popup') { toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้แล้วลองใหม่'); return; }
+      if (!r.ok && r.reason === 'popup') { toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้แล้วลองใหม่")); return; }
       /* ลงหน้าเดียวเสมอ แต่ถ้าต้องย่อจนตัวหนังสือเล็กเกินอ่าน ต้องบอก ห้ามปล่อยให้ไปเจอเองตอนพิมพ์ออกมา */
       if (r.tooSmall) setExportNotes([`${tr("ผังลงได้ 1 หน้าตามที่ตั้งไว้ แต่ต้องย่อจนตัวหนังสือเหลือ")} ~${r.fontMm.toFixed(1)} ${tr("มม. (เล็กกว่า 1.6 มม. = อ่านด้วยตาเปล่าลำบาก) — ขั้นงาน")} ${procs.length} OP ${tr("เยอะเกินกว่ากระดาษ")} ${r.paper} ${r.landscape ? tr('แนวนอน') : tr('แนวตั้ง')} ${tr("จะรับไหว · เปลี่ยนขนาดกระดาษได้ที่ /doc-forms (doc_key: pe_pfc) หรือพิมพ์จากไฟล์ PFC ต้นฉบับแทน")}`]);
     } catch (e) {
-      toast.error(e?.message || 'เปิดหน้าพิมพ์ไม่สำเร็จ');
+      toast.error(e?.message || tr("เปิดหน้าพิมพ์ไม่สำเร็จ"));
     }
   };
   const procById = useMemo(() => Object.fromEntries(procs.map(p => [p.id, p])), [procs]);
@@ -252,27 +252,27 @@ export default function PEDocs() {
   /* ── save helpers (ทุกตัวเช็ค error ตามกฎ supabase-js คืน {error} ไม่ throw) — คืน row ที่บันทึก (null = fail) ── */
   const saveRow = async (table, form, patch, after) => {
     /* 🔐 ด่านซ้ำตอนเขียนจริง — ทุกตัวแก้เอกสารของชุดที่เปิดอยู่ (`?set=` เปิดตรงได้) */
-    if (!setWrite.ok) { toast.info(writeBlockText(setWrite, { what: 'เอกสาร PE ของชุดนี้' })); return null; }
+    if (!setWrite.ok) { toast.info(writeBlockText(setWrite, { what: tr("เอกสาร PE ของชุดนี้") })); return null; }
     setSaving(true);
     const q = form.id
       ? supabase.from(table).update(patch).eq('id', form.id).select('*').single()
       : supabase.from(table).insert(patch).select('*').single();
     const { data, error } = await q;
     setSaving(false);
-    if (error) { toast.error(error.code === '23505' ? 'เลข OP นี้มีอยู่แล้วในชุดเอกสาร' : error.message); return null; }
-    toast.success('บันทึกแล้ว');
+    if (error) { toast.error(error.code === '23505' ? tr("เลข OP นี้มีอยู่แล้วในชุดเอกสาร") : error.message); return null; }
+    toast.success(tr("บันทึกแล้ว"));
     after?.();
     return data;
   };
   const deleteRow = async (table, id, label, after, imgUrl) => {
-    if (!setWrite.ok) { toast.info(writeBlockText(setWrite, { what: 'เอกสาร PE ของชุดนี้' })); return; }
+    if (!setWrite.ok) { toast.info(writeBlockText(setWrite, { what: tr("เอกสาร PE ของชุดนี้") })); return; }
     if (!await askConfirm(`${tr("ลบ")}${label}?`)) return;
     /* 🔴 RLS ปฏิเสธ DELETE = "0 แถว ไม่มี error" ⇒ เช็คแค่ error แล้วลบไฟล์ = แถวยังอยู่ แต่รูปหายถาวร
        (กฎเหล็ก DB ข้อ 2) ⇒ ต้อง `.select()` นับแถวให้ได้ > 0 ก่อนแตะ storage */
     const res = await supabase.from(table).delete().eq('id', id).select('id');
     if (!checkWriteRows(res, `${tr("ลบ")}${label}`)) return;
     if (imgUrl) removePeImage(imgUrl);   // ลบไฟล์หลังยืนยันว่าแถวหายจริงแล้วเท่านั้น (best-effort)
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
     after?.();
   };
   // อัปโหลดรูป → คืน public URL (GIF ส่งดิบ ≤2MB · อื่นบีบ 2560/q0.9) — เรียกหลัง DB row มี id แล้ว
@@ -300,7 +300,7 @@ export default function PEDocs() {
     /* 🔴 UPDATE ที่ถูก RLS ปฏิเสธ = 0 แถว ไม่มี error ⇒ แถวยังชี้ไฟล์เก่า แต่เราลบไฟล์เก่าไปแล้ว
        = รูปพังถาวร + ไฟล์ใหม่กลายเป็นขยะ ⇒ นับแถวก่อนแตะ storage */
     const res = await supabase.from(table).update({ image_url: url }).eq('id', row.id).select('id');
-    if (!checkWriteRows(res, 'บันทึกรูปแนบ')) return;
+    if (!checkWriteRows(res, tr("บันทึกรูปแนบ"))) return;
     if (row.image_url) removePeImage(row.image_url);
   };
 
@@ -333,8 +333,8 @@ export default function PEDocs() {
   const proposeOne = async (it) => {
     const opts = { setId, by: fullName || null, pendingSourceIds: pendingSrc };
     const rows = it.master_item_id ? improvementProposals([it], masterById, opts) : newItemProposals([it], procs, masterItems, opts);
-    if (!rows.length) { toast.error(it.master_item_id ? 'ยังไม่เข้าเกณฑ์เสนอ — ต้องมี Action taken + S/O/D ใหม่ครบ และ RPN ใหม่ต่ำกว่า master' : 'failure mode นี้มีใน master แล้ว หรือ OP ยังไม่ผูกกระบวนการมาตรฐาน'); return; }
-    if (await insertProposals(rows, 'เสนอเข้า master')) toast.success('ส่งข้อเสนอเข้าคลัง PFMEA แล้ว — PE ตัดสินที่แท็บ 📚');
+    if (!rows.length) { toast.error(it.master_item_id ? tr("ยังไม่เข้าเกณฑ์เสนอ — ต้องมี Action taken + S/O/D ใหม่ครบ และ RPN ใหม่ต่ำกว่า master") : tr("failure mode นี้มีใน master แล้ว หรือ OP ยังไม่ผูกกระบวนการมาตรฐาน")); return; }
+    if (await insertProposals(rows, 'เสนอเข้า master')) toast.success(tr("ส่งข้อเสนอเข้าคลัง PFMEA แล้ว — PE ตัดสินที่แท็บ 📚"));
   };
   /* ออก revision PFMEA แล้ว → กวาดทั้งชุดหาแถวที่ดีกว่า master / failure mode ใหม่ → เสนอ (ไม่อัพเดทเอง) */
   const autoPropose = async (revisionId) => {
@@ -777,7 +777,7 @@ export default function PEDocs() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btnSm} onClick={() => setSetModal(null)}>{tr('ยกเลิก')}</button>
             <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!setModal.part_no?.trim()) { toast.error('กรอก Part No. ก่อน'); return; }
+              if (!setModal.part_no?.trim()) { toast.error(tr("กรอก Part No. ก่อน")); return; }
               // MAT SAP ควรมีจริงใน Product Master (join key) — ตรวจเมื่อทะเบียนโหลดแล้วเท่านั้น ไม่งั้นบันทึกไม่ได้ทั้งที่ทะเบียนแค่ยังไม่มา
               // 2026-09-07 เปลี่ยนจากบล็อกแข็งเป็น confirm (คำสั่ง user: ทะเบียนไม่มี → ยังใช้ค่าที่เคยบันทึก/พาร์ทที่ยังไม่ขึ้น master ได้ ห้ามบล็อกเงียบ)
               const matIn = setModal.mat_no?.trim().toUpperCase();
@@ -877,7 +877,7 @@ export default function PEDocs() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btnSm} onClick={() => setProcModal(null)}>{tr('ยกเลิก')}</button>
             <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!procModal.op_no?.trim() || !procModal.name?.trim()) { toast.error('กรอกเลข OP และชื่อกระบวนการก่อน'); return; }
+              if (!procModal.op_no?.trim() || !procModal.name?.trim()) { toast.error(tr("กรอกเลข OP และชื่อกระบวนการก่อน")); return; }
               const patch = {
                 set_id: procModal.set_id, op_no: procModal.op_no.trim(), seq: Number(procModal.seq) || 0,
                 name: procModal.name.trim(), kind: procModal.kind, machine_no: procModal.machine_no?.trim() || null,
@@ -943,8 +943,8 @@ export default function PEDocs() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btnSm} onClick={() => setFmeaModal(null)}>{tr('ยกเลิก')}</button>
             <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!fmeaModal.process_id) { toast.error('เลือก OP ก่อน'); return; }
-              if (!fmeaModal.failure_mode?.trim()) { toast.error('กรอก Failure Mode ก่อน'); return; }
+              if (!fmeaModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
+              if (!fmeaModal.failure_mode?.trim()) { toast.error(tr("กรอก Failure Mode ก่อน")); return; }
               const num = (v) => (v !== '' && v != null ? Number(v) : null);
               const patch = {
                 process_id: fmeaModal.process_id, seq: Number(fmeaModal.seq) || 0,
@@ -998,8 +998,8 @@ export default function PEDocs() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btnSm} onClick={() => setCpModal(null)}>{tr('ยกเลิก')}</button>
             <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!cpModal.process_id) { toast.error('เลือก OP ก่อน'); return; }
-              if (!cpModal.product_char?.trim() && !cpModal.process_char?.trim()) { toast.error('กรอก characteristic อย่างน้อย 1 ช่อง'); return; }
+              if (!cpModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
+              if (!cpModal.product_char?.trim() && !cpModal.process_char?.trim()) { toast.error(tr("กรอก characteristic อย่างน้อย 1 ช่อง")); return; }
               const patch = {
                 process_id: cpModal.process_id, char_no: cpModal.char_no !== '' && cpModal.char_no != null ? Number(cpModal.char_no) : null,
                 sub_op: cpModal.sub_op?.trim() || null,
@@ -1051,7 +1051,7 @@ export default function PEDocs() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btnSm} onClick={() => setRevModal(null)}>{tr('ยกเลิก')}</button>
             <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!revModal.content?.trim()) { toast.error('กรอกเนื้อหาการแก้ไขก่อน'); return; }
+              if (!revModal.content?.trim()) { toast.error(tr("กรอกเนื้อหาการแก้ไขก่อน")); return; }
               const patch = {
                 set_id: revModal.set_id, doc_type: revModal.doc_type,
                 rev_no: revModal.rev_no !== '' && revModal.rev_no != null ? Number(revModal.rev_no) : null,

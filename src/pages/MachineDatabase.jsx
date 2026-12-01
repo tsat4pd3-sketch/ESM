@@ -166,13 +166,13 @@ export default function MachineDatabase() {
   /* + เพิ่มโซน facility ใหม่ → insert pm_facility_areas (DR) ก่อน แล้วค่อยเลือก (2026-09-07)
      ห้ามพิมพ์ชื่อโซนลง machines.line_name ตรงๆ — MtnMachineLayout/Energy จับคู่โซนด้วยชื่อ พิมพ์ต่างตัวเดียว = โซนซ้ำ */
   const addFacilityArea = async () => {
-    if (!canEdit) { toast.error('เพิ่มโซน facility ต้องมีสิทธิ์ machines:edit'); return; }
+    if (!canEdit) { toast.error(tr("เพิ่มโซน facility ต้องมีสิทธิ์ machines:edit")); return; }
     const name = String(newArea || '').trim();
-    if (!name) { toast.error('พิมพ์ชื่อโซน/ระบบก่อน'); return; }
+    if (!name) { toast.error(tr("พิมพ์ชื่อโซน/ระบบก่อน")); return; }
     const dup = facilityAreas.find(a => a.trim().toLowerCase() === name.toLowerCase());
     if (dup) { setEditing(f => ({ ...f, line_name: dup })); setNewArea(null); toast.info(`${tr("มีโซน")} "${dup}" ${tr("อยู่แล้ว — เลือกให้แล้ว")}`); return; }
     setAreaSaving(true);
-    const ok = checkWrite(await supabaseDR.from('pm_facility_areas').insert({ name, sort_order: facilityAreas.length + 1 }), 'เพิ่มโซน facility');
+    const ok = checkWrite(await supabaseDR.from('pm_facility_areas').insert({ name, sort_order: facilityAreas.length + 1 }), tr("เพิ่มโซน facility"));
     setAreaSaving(false);
     if (!ok) return;
     setFacilityAreas(a => [...a, name]);
@@ -259,8 +259,8 @@ export default function MachineDatabase() {
 
   const handleSave = async () => {
     const isFac = editing.equipment_category && editing.equipment_category !== 'production';
-    if (!editing.line_name)  { toast.error(isFac ? 'กรอกชื่อระบบ/พื้นที่ facility' : 'เลือกไลน์'); return; }
-    if (!editing.machine_no.trim()) { toast.error('กรอกหมายเลขเครื่อง'); return; }
+    if (!editing.line_name)  { toast.error(isFac ? tr("กรอกชื่อระบบ/พื้นที่ facility") : tr("เลือกไลน์")); return; }
+    if (!editing.machine_no.trim()) { toast.error(tr("กรอกหมายเลขเครื่อง")); return; }
     setSaving(true);
     /* "เครื่องที่เดินเอง" = ชนิด machine + อยู่ไลน์ผลิต — เกณฑ์เดียวที่ใช้ทั้งฟอร์มและตอนบันทึก */
     const isRunningMachine = kindOf(editing.equipment_kind) === 'machine'
@@ -319,13 +319,13 @@ export default function MachineDatabase() {
     // ⚠️ ชนิดอุปกรณ์บันทึกไม่ติด (migration ยังไม่ apply) → เตือน ห้ามเงียบ (บทเรียนจาก equipment_category)
     if (strippedKind && kindOf(editing.equipment_kind) !== 'machine') {
       setSaving(false);
-      toast.error('⚠️ ยังไม่ได้ apply migration "equipment_kind" — บันทึกเป็นเครื่องจักรชั่วคราว · apply แล้วมาแก้ชนิดอีกครั้ง');
+      toast.error(tr("⚠️ ยังไม่ได้ apply migration \"equipment_kind\" — บันทึกเป็นเครื่องจักรชั่วคราว · apply แล้วมาแก้ชนิดอีกครั้ง"));
       setEditing(null); load(); return;
     }
     // ⚠️ บันทึกหมวด Facility/Utility ไม่ติดเพราะยังไม่ได้ apply migration equipment_category → เตือนแทนที่จะเงียบ
     if (strippedCat && isFac) {
       setSaving(false);
-      toast.error('⚠️ ยังไม่ได้ apply migration "machines_equipment_category" — เครื่องถูกบันทึกเป็น "ไลน์ผลิต" ชั่วคราว · apply migration แล้วแก้หมวดเป็น Facility อีกครั้ง');
+      toast.error(tr("⚠️ ยังไม่ได้ apply migration \"machines_equipment_category\" — เครื่องถูกบันทึกเป็น \"ไลน์ผลิต\" ชั่วคราว · apply migration แล้วแก้หมวดเป็น Facility อีกครั้ง"));
       setEditing(null); load(); return;
     }
     /* 🔨 ความสูงแม่พิมพ์ (die height) — เก็บที่ equipment_die (1:1 · ตัวเดียวกับ /equipment?tab=die) (19/10)
@@ -335,7 +335,7 @@ export default function MachineDatabase() {
     if (kindOf(editing.equipment_kind) === 'die' && mid) {
       const h = numOrNull(editing.die_height_mm);
       if (h !== (editing._die_height_orig ?? null)) {
-        const ok = checkWrite(await supabaseDR.from('equipment_die').upsert({ machine_id: mid, die_height_mm: h }, { onConflict: 'machine_id' }), 'บันทึกความสูงแม่พิมพ์');
+        const ok = checkWrite(await supabaseDR.from('equipment_die').upsert({ machine_id: mid, die_height_mm: h }, { onConflict: 'machine_id' }), tr("บันทึกความสูงแม่พิมพ์"));
         if (!ok) { setSaving(false); setEditing(null); load(); return; }
       }
     }
@@ -344,11 +344,11 @@ export default function MachineDatabase() {
       try {
         const { error: wErr233 } = await supabaseDR.from('facility_supply_links').delete().eq('machine_id', editing.id);
         if (wErr233) { setSaving(false); toast.error((tr('ล้างการเชื่อม facility เดิม (ยังไม่เขียนชุดใหม่ กันซ้ำ)ไม่สำเร็จ') + ': ') + wErr233.message); return; }
-        if (supplyLines.length) checkWrite(await supabaseDR.from('facility_supply_links').insert(supplyLines.map(ln => ({ machine_id: editing.id, line_name: ln }))), 'บันทึกไลน์ที่ facility นี้จ่าย');
+        if (supplyLines.length) checkWrite(await supabaseDR.from('facility_supply_links').insert(supplyLines.map(ln => ({ machine_id: editing.id, line_name: ln }))), tr("บันทึกไลน์ที่ facility นี้จ่าย"));
       } catch { /* supabase-js ไม่ throw — catch นี้ไม่มีวันทำงาน คงไว้กันโค้ดข้างบนโยนเอง */ }
     }
     setSaving(false);
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setEditing(null);
     load();
   };
@@ -843,8 +843,8 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   const handleSave = async () => {
     /* ด่านชั้น 2 — ทะเบียนนี้เป็น "ของกลางทั้งโรงงาน" (ไม่มีเจ้าของรายหน่วย) ⇒ ด่าน = คีย์สิทธิ์
        ซ่อนปุ่มไม่ใช่ด่าน: โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / เรียกตรงได้ (QC audit §7.4 · 20/10) */
-    if (!canEdit) { toast.error('แก้ทะเบียนประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit'); return; }
-    if (!form.label.trim()) { toast.error('กรอกชื่อประเภท'); return; }
+    if (!canEdit) { toast.error(tr("แก้ทะเบียนประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
+    if (!form.label.trim()) { toast.error(tr("กรอกชื่อประเภท")); return; }
     setSaving(true);
     const payload = { label: form.label.trim(), color: form.color, icon: form.icon.trim() || null, sort_order: parseInt(form.sort_order) || 0, is_active: form.is_active,
       ...(hasMoCol ? { mo_item_type: (form.mo_item_type || '').trim() || null } : {}) };
@@ -852,17 +852,17 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
       ? await supabaseDR.from('machine_types').insert(payload)
       : await supabaseDR.from('machine_types').update(payload).eq('id', editingId);
     setSaving(false);
-    if (error) { toast.error(error.message.includes('duplicate') ? 'มีชื่อประเภทนี้อยู่แล้ว' : error.message); return; }
-    toast.success('บันทึกสำเร็จ');
+    if (error) { toast.error(error.message.includes('duplicate') ? tr("มีชื่อประเภทนี้อยู่แล้ว") : error.message); return; }
+    toast.success(tr("บันทึกสำเร็จ"));
     cancelEdit();
     onChange();
   };
 
   const handleDelete = async (t) => {
-    if (!canEdit) { toast.error('ลบประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit'); return; }
+    if (!canEdit) { toast.error(tr("ลบประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
     if (!await askConfirm(`${tr("ลบประเภท")} "${t.label}" ?\n\n${tr("เครื่องจักรที่ใช้ประเภทนี้จะกลายเป็น \"ไม่ระบุประเภท")}"`)) return;
     // นับแถวที่ลบจริง (กฎเขียน DB ข้อ 2) — 0 แถวแล้วปิดเงียบ = ทะเบียนยังอยู่แต่จอบอกว่าลบแล้ว
-    if (!checkWriteRows(await supabaseDR.from('machine_types').delete().eq('id', t.id).select('id'), 'ลบประเภทเครื่องจักร')) return;
+    if (!checkWriteRows(await supabaseDR.from('machine_types').delete().eq('id', t.id).select('id'), tr("ลบประเภทเครื่องจักร"))) return;
     onChange();
   };
 

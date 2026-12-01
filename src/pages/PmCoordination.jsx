@@ -293,7 +293,7 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
   const notify = async () => {
     /* 🔐 แจ้ง Production = ส่งข้อความออกไปข้างนอก + เขียนสถานะของแผน ⇒ ต้องเป็นไลน์ในขอบเขตเรา
        (เดิมไม่มีด่าน: เห็นแผนของส่วนงานอื่น = กดแจ้งแทนเขาได้ แล้วสถานะเปลี่ยนด้วย) */
-    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: 'แผน PM ของไลน์นี้' })); return; }
+    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: tr("แผน PM ของไลน์นี้") })); return; }
     try {
       /* functions.invoke ไม่ throw — คืน { error } (QC 05/10 · เดิมกลืน แล้วขึ้น "แจ้งแล้ว" ทั้งที่ไม่มีใครได้รับ) */
       const { error: eFn } = await supabase.functions.invoke('send-notification', {
@@ -305,18 +305,18 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
       });
       if (eFn) throw eFn;
       /* นับแถว — แจ้งเตือนออกไปแล้ว ถ้าสถานะไม่ขยับ ใบจะยังขึ้น "ยังไม่แจ้ง" แล้วมีคนกดแจ้งซ้ำ (สแปมผลิต) */
-      const ok = checkWriteRows(await supabaseDR.from('pm_coordination_plans').update({ status: 'notified', updated_at: new Date().toISOString() }).eq('id', p.id).select('id'), 'ส่งแจ้งเตือนแล้ว แต่ตั้งสถานะ "แจ้งแล้ว"');
-      if (ok) toast.success('แจ้ง Production แล้ว');
+      const ok = checkWriteRows(await supabaseDR.from('pm_coordination_plans').update({ status: 'notified', updated_at: new Date().toISOString() }).eq('id', p.id).select('id'), tr("ส่งแจ้งเตือนแล้ว แต่ตั้งสถานะ \"แจ้งแล้ว\""));
+      if (ok) toast.success(tr("แจ้ง Production แล้ว"));
       onReload();
     } catch (e) { toast.error((tr('แจ้งไม่สำเร็จ') + ': ') + (e.message || e)); }
   };
   const setStatus = async (status) => {
-    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: 'แผน PM ของไลน์นี้' })); return; }
+    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: tr("แผน PM ของไลน์นี้") })); return; }
     const { error: wErr215 } = await supabaseDR.from('pm_coordination_plans').update({ status, updated_at: new Date().toISOString() }).eq('id', p.id);
     if (wErr215) { toast.error((tr('เปลี่ยนสถานะแผนไม่สำเร็จ') + ': ') + wErr215.message); return; }
     // ผูกแผน PM เดิม + ปิดเป็น "เสร็จ" → ถามว่าจะ stamp วันทำล่าสุดในระบบแผน PM ด้วยไหม (เลื่อนรอบถัดไป)
     if (status === 'done' && p.pm_plan_id && pmPlan) {
-      if (await askConfirm('PM ของเครื่องนี้ทำเสร็จจริงแล้ว?\nกด OK เพื่ออัพเดท "วันทำล่าสุด" ในระบบแผน PM (เลื่อนรอบถัดไปให้อัตโนมัติ)')) {
+      if (await askConfirm(tr("PM ของเครื่องนี้ทำเสร็จจริงแล้ว?\nกด OK เพื่ออัพเดท \"วันทำล่าสุด\" ในระบบแผน PM (เลื่อนรอบถัดไปให้อัตโนมัติ)"))) {
         // วันทำ PM = "วันทำงาน" (ก่อน 08:00 = วันก่อนหน้า) — ชุดเดียวกับ PMCheckData (QC 05/10)
         const done = getWorkDate();
         const patch = { last_done_at: done };
@@ -329,26 +329,26 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
         // RLS ปฏิเสธ UPDATE = 0 แถวไม่มี error ⇒ นับแถว (กฎเขียน DB ข้อ 2)
         const { data: upd, error } = await supabaseDR.from('pm_plans').update(patch).eq('id', p.pm_plan_id).select('id');
         if (error) toast.error((tr('อัพเดทแผน PM ไม่สำเร็จ') + ': ') + error.message);
-        else if (!upd?.length) toast.error('อัพเดทแผน PM ไม่สำเร็จ — ไม่มีสิทธิ์หรือแผนถูกลบไปแล้ว');
-        else toast.success('อัพเดทวันทำล่าสุดในระบบแผน PM แล้ว');
+        else if (!upd?.length) toast.error(tr("อัพเดทแผน PM ไม่สำเร็จ — ไม่มีสิทธิ์หรือแผนถูกลบไปแล้ว"));
+        else toast.success(tr("อัพเดทวันทำล่าสุดในระบบแผน PM แล้ว"));
       }
     }
     onReload();
   };
   const toggleTask = async (t) => {
     // 🔐 ติ๊ก/ปลดติ๊กงานในแผน = เขียนแถวของแผนนั้น ⇒ ด่านเดียวกับเปลี่ยนสถานะแผน
-    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: 'งานในแผน PM ของไลน์นี้' })); return; }
-    checkWriteRows(await supabaseDR.from('pm_coordination_tasks').update({ done: !t.done }).eq('id', t.id).select('id'), 'ติ๊กงาน');
+    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: tr("งานในแผน PM ของไลน์นี้") })); return; }
+    checkWriteRows(await supabaseDR.from('pm_coordination_tasks').update({ done: !t.done }).eq('id', t.id).select('id'), tr("ติ๊กงาน"));
     onReload();
   };
   const del = async () => {
-    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: 'แผน PM ของไลน์นี้' })); return; }
-    if (!await askConfirm('ลบแผนนี้?')) return;
+    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: tr("แผน PM ของไลน์นี้") })); return; }
+    if (!await askConfirm(tr("ลบแผนนี้?"))) return;
     // RLS DELETE ปฏิเสธ = 0 แถวไม่มี error ⇒ นับแถวก่อนขึ้น "ลบแล้ว" (กฎเขียน DB ข้อ 2)
     const res = await supabaseDR.from('pm_coordination_plans').delete().eq('id', p.id).select('id');
-    if (checkWrite(res, 'ลบแผน')) {
-      if (res.data?.length) toast.success('ลบแล้ว');
-      else toast.error('ลบแผนไม่สำเร็จ — ไม่มีสิทธิ์หรือแผนถูกลบไปแล้ว');
+    if (checkWrite(res, tr("ลบแผน"))) {
+      if (res.data?.length) toast.success(tr("ลบแล้ว"));
+      else toast.error(tr("ลบแผนไม่สำเร็จ — ไม่มีสิทธิ์หรือแผนถูกลบไปแล้ว"));
     }
     onReload();
   };
@@ -476,11 +476,11 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
   const rmTask = (i) => setTasks(ts => ts.filter((_, j) => j !== i));
 
   const save = async () => {
-    if (!f.title.trim()) return toast.error('กรอกหัวเรื่องงาน');
+    if (!f.title.trim()) return toast.error(tr("กรอกหัวเรื่องงาน"));
     // ด่านชั้น 2 ก่อนเขียน — ต้นทาง (แผนเดิม) และปลายทาง (ไลน์ที่เลือกอยู่ตอนนี้)
     if (!plan._new) {
       const srcWrite = canWriteLine(wctx, plan?.line_name, lines);
-      if (!srcWrite.ok) return toast.info(writeBlockText(srcWrite, { what: 'แผน PM ของไลน์นี้' }));
+      if (!srcWrite.ok) return toast.info(writeBlockText(srcWrite, { what: tr("แผน PM ของไลน์นี้") }));
     }
     const dstWrite = canWriteLine(wctx, f.line_name, lines);
     if (!dstWrite.ok) return toast.info(writeBlockText(dstWrite, { what: `${tr("แผน PM ของไลน์")} "${f.line_name}"` }));
@@ -527,7 +527,7 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
       const { error: eDel } = await supabaseDR.from('pm_coordination_tasks').delete().in('id', oldIds);
       if (eDel) { setBusy(false); toast.error(`${tr("บันทึกรายการใหม่แล้ว แต่ลบรายการเดิมไม่สำเร็จ — แผนนี้อาจมีงานซ้ำ ลบแถวเกินออกเอง")}: ${eDel.message}`); onSaved(); return; }
     }
-    setBusy(false); toast.success('บันทึกแล้ว'); onSaved();
+    setBusy(false); toast.success(tr("บันทึกแล้ว")); onSaved();
   };
 
   return (
@@ -659,7 +659,7 @@ function printPlan(p, tasks) {
   <div class="sign">${(docFormSync('pm_coordination', { sig_blocks: ['ผู้จัดทำ (Maintenance)', 'รับทราบ (Production)'] }).sig_blocks || []).map(s => `<div>${s}</div>`).join('')}</div>
   </body></html>`;
   const w = window.open('', '_blank');
-  if (!w) { toast.error('เปิดหน้าต่างพิมพ์ไม่ได้ (popup ถูกบล็อก)'); return; }
+  if (!w) { toast.error(tr("เปิดหน้าต่างพิมพ์ไม่ได้ (popup ถูกบล็อก)")); return; }
   w.document.write(withDocFoot(html, 'pm_coordination')); w.document.close();
   w.onload = () => { w.focus(); w.print(); };
 }

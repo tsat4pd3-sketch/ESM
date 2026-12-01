@@ -348,7 +348,7 @@ function StockTab({ role, scope }) {
   const reviewTxn = async (txn, decision, reason) => {
     /* 🔐 ด่านซ้ำตอนกดจริง — ลิสต์กรองแล้วยังไม่พอ (แถวเก่าค้างในหน่วยความจำ/กดจาก 2 แท็บ) */
     const w = canWriteLine(wctx, txn.line_name, lines);
-    if (!w.ok) { toast.info(writeBlockText(w, { what: 'ใบขอปรับยอดของไลน์นี้' })); return; }
+    if (!w.ok) { toast.info(writeBlockText(w, { what: tr("ใบขอปรับยอดของไลน์นี้") })); return; }
     setReviewing(txn.id);
     const patch = decision === 'approved'
       ? { status:'approved', reviewed_by: fullName, reviewed_at: new Date().toISOString(), reject_reason: null }
@@ -358,11 +358,11 @@ function StockTab({ role, scope }) {
     setReviewing(null);
     if (error) { toast.error(error.message); return; }
     if (!updated || updated.length === 0) {
-      toast.error('รายการนี้ถูกอนุมัติ/ปฏิเสธโดยคนอื่นไปแล้ว — รีเฟรชคิวให้ใหม่');
+      toast.error(tr("รายการนี้ถูกอนุมัติ/ปฏิเสธโดยคนอื่นไปแล้ว — รีเฟรชคิวให้ใหม่"));
       loadPending(); load(); if (showTxn) loadTxns();
       return;
     }
-    toast.success(decision === 'approved' ? '✅ อนุมัติแล้ว — เข้า stock' : '❌ ปฏิเสธแล้ว');
+    toast.success(decision === 'approved' ? tr("✅ อนุมัติแล้ว — เข้า stock") : tr("❌ ปฏิเสธแล้ว"));
     setRejectTx(null); setRejectReason('');
     loadPending(); load(); if (showTxn) loadTxns();
   };
@@ -370,11 +370,11 @@ function StockTab({ role, scope }) {
   const handleSave = async () => {
     /* 🔐 ลงรายการเข้า/ออกของไลน์อื่นไม่ได้ (ชั้นที่ 3 · 15/10) */
     const wr = canWriteLine(wctx, form.line_name, lines);
-    if (!wr.ok) { toast.info(writeBlockText(wr, { what: 'สต็อกของไลน์นี้' })); return; }
-    if (!form.line_name) { toast.error('เลือกไลน์ก่อน'); return; }
-    if (!form.mat_no.trim()) { toast.error('กรอก Mat No.'); return; }
+    if (!wr.ok) { toast.info(writeBlockText(wr, { what: tr("สต็อกของไลน์นี้") })); return; }
+    if (!form.line_name) { toast.error(tr("เลือกไลน์ก่อน")); return; }
+    if (!form.mat_no.trim()) { toast.error(tr("กรอก Mat No.")); return; }
     const qty = parseFloat(form.qty);
-    if (!qty || qty <= 0) { toast.error('จำนวนต้องมากกว่า 0'); return; }
+    if (!qty || qty <= 0) { toast.error(tr("จำนวนต้องมากกว่า 0")); return; }
     const matUpper = form.mat_no.trim().toUpperCase();
     if (form.type === 'issue' && isFgMat(matUpper)) {
       toast.error(`MAT ${matUpper} ${tr("ขึ้นต้นด้วย 1 = FG งานสำเร็จ — ไม่ต้องจ่ายเข้าไลน์ ระบบหักให้อัตโนมัติเมื่อกด \"ส่งแล้ว\" ที่หน้า 🚚 Delivery (แก้ยอดใช้ 🔧 ปรับยอด")})`);
@@ -451,7 +451,7 @@ function StockTab({ role, scope }) {
   }, [txnScoped.rows, txnQ]);
   const signedQty = (t) => { const q = parseFloat(t.qty) || 0; return (t.type === 'consume' || t.type === 'return') ? -Math.abs(q) : q; };
   const exportTxns = () => {
-    if (!txnRows.length) { toast.info('ไม่มีรายการให้ export'); return; }
+    if (!txnRows.length) { toast.info(tr("ไม่มีรายการให้ export")); return; }
     const head = ['วันที่งาน', 'เวลาบันทึก', 'ไลน์/คลัง', 'Part Name', 'MAT', 'ประเภท', 'จำนวน', 'สถานะ', tr("หมายเหตุ"), 'โดย'];
     const body = txnRows.map(t => [t.work_date, t.created_at ? new Date(t.created_at).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' }) : '',
       t.line_name, t.part_name || '', t.mat_no, TYPE_LABEL[t.type] || t.type, signedQty(t), STATUS_LABEL[t.status] || t.status || '', t.note || '', t.created_by || '']
@@ -1277,10 +1277,10 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
   const handleSave = async () => {
     /* ด่านซ้ำตอนเขียนจริง — ไลน์ปลายทางมาจากฟอร์ม */
     const wr = canWriteLine(rndCtx, form.line_name, lines);
-    if (!wr.ok) { toast.info(writeBlockText(wr, { what: 'รอบจัดส่งของไลน์นี้' })); return; }
-    if (!form.line_name.trim()) { toast.error('กรอกชื่อไลน์'); return; }
-    if (!form.round_no || parseInt(form.round_no) < 1) { toast.error('กรอก Round No.'); return; }
-    if (!form.delivery_time) { toast.error('กรอกเวลาจัดส่ง'); return; }
+    if (!wr.ok) { toast.info(writeBlockText(wr, { what: tr("รอบจัดส่งของไลน์นี้") })); return; }
+    if (!form.line_name.trim()) { toast.error(tr("กรอกชื่อไลน์")); return; }
+    if (!form.round_no || parseInt(form.round_no) < 1) { toast.error(tr("กรอก Round No.")); return; }
+    if (!form.delivery_time) { toast.error(tr("กรอกเวลาจัดส่ง")); return; }
     setSaving(true);
     const payload = {
       line_name:     form.line_name.trim(),
@@ -1321,7 +1321,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
     }
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(editId ? 'แก้ไขรอบจัดส่งแล้ว' : 'เพิ่มรอบจัดส่งแล้ว');
+    toast.success(editId ? tr("แก้ไขรอบจัดส่งแล้ว") : tr("เพิ่มรอบจัดส่งแล้ว"));
     setShowModal(false);
     load();
   };
@@ -1329,11 +1329,11 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
   const handleDelete = async (id) => {
     const row = rounds.find(r => r.id === id);
     const wd = canWriteLine(rndCtx, row?.line_name, lines);
-    if (!wd.ok) { toast.info(writeBlockText(wd, { what: 'รอบจัดส่งของไลน์นี้' })); return; }
-    if (!await askConfirm('ยืนยันลบรอบจัดส่งนี้?')) return;
+    if (!wd.ok) { toast.info(writeBlockText(wd, { what: tr("รอบจัดส่งของไลน์นี้") })); return; }
+    if (!await askConfirm(tr("ยืนยันลบรอบจัดส่งนี้?"))) return;
     const { error } = await supabaseDR.from('kanban_delivery_rounds').update({ is_active: false }).eq('id', id);
     if (error) { toast.error(error.message); return; }
-    toast.success('ลบรอบจัดส่งแล้ว');
+    toast.success(tr("ลบรอบจัดส่งแล้ว"));
     load();
   };
 
@@ -1719,19 +1719,19 @@ function InflowRulesTab({ canEdit }) {
 
   /* ด่านชั้น 2 ของทั้งแท็บ — กฎพวกนี้ตัดสินว่า "ของเข้าคลังไหม" ทั้งโรงงาน (ปิดผิด = ของหายเงียบทั้งกะ)
      ⇒ ซ่อนปุ่มไม่พอ ต้องเช็คคีย์เดียวกับปุ่มในทุกฟังก์ชันที่เขียน (สิทธิ์เปลี่ยนระหว่างเปิดจอ / ยิงตรง) */
-  const noPerm = () => { if (!canEdit) { toast.error('แก้กฎรับงานเข้าคลังต้องมีสิทธิ์ line_stock:manage_rounds'); return true; } return false; };
+  const noPerm = () => { if (!canEdit) { toast.error(tr("แก้กฎรับงานเข้าคลังต้องมีสิทธิ์ line_stock:manage_rounds")); return true; } return false; };
 
   const addRule = async () => {
     if (noPerm()) return;
     const mv = form.match_value.trim().toUpperCase();
     const dest = form.dest_line_name.trim();
-    if (!mv) { toast.error(form.match_type === 'prefix' ? 'กรอกเลขขึ้นต้น MAT เช่น 1 หรือ 2' : 'กรอก MAT No.'); return; }
+    if (!mv) { toast.error(form.match_type === 'prefix' ? tr("กรอกเลขขึ้นต้น MAT เช่น 1 หรือ 2") : tr("กรอก MAT No.")); return; }
     // MAT ตรงตัวนอก Product Master → ถามยืนยัน (2026-09-07 เดิมบล็อกแข็ง) — trigger เทียบตรงตัว พิมพ์ผิดตัวเดียวของไปกองผิดคลังเงียบๆ จึงเตือนชัด
     if (form.match_type === 'mat' && !products.some(p => String(p.mat_no || '').toUpperCase() === mv)
       && !await askConfirm(`MAT ${mv} ${tr("ไม่มีใน Product Master — กฎจะ match เฉพาะเลขนี้ตรงตัว · ใช้ค่านี้ต่อหรือไม่")}?`)) return;
-    if (!dest) { toast.error('เลือกปลายทาง เช่น FG WAREHOUSE / STORE'); return; }
+    if (!dest) { toast.error(tr("เลือกปลายทาง เช่น FG WAREHOUSE / STORE")); return; }
     setSaving(true);
-    const ok = checkWriteRows(await supabaseDR.from('stock_inflow_rules').upsert({ match_type: form.match_type, match_value: mv, dest_line_name: dest, is_active: true, updated_at: new Date().toISOString() }, { onConflict: 'match_type,match_value' }).select('id'), 'บันทึกกฎ');
+    const ok = checkWriteRows(await supabaseDR.from('stock_inflow_rules').upsert({ match_type: form.match_type, match_value: mv, dest_line_name: dest, is_active: true, updated_at: new Date().toISOString() }, { onConflict: 'match_type,match_value' }).select('id'), tr("บันทึกกฎ"));
     setSaving(false);
     if (!ok) return;
     toast.success(`✓ ${form.match_type === 'prefix' ? `MAT ${tr("ขึ้นต้น")} ${mv}` : mv} → ${dest}`);
@@ -1746,7 +1746,7 @@ function InflowRulesTab({ canEdit }) {
     if (modeKey === inflowModeOf(r)) return;
     if (modeKey === 'off' && !await askConfirm(
       `${tr("ปิดกฎ")} "${r.match_type === 'prefix' ? `MAT ${tr("ขึ้นต้น")} ${r.match_value}` : r.match_value} → ${r.dest_line_name}"?\n\n`
-      + '⚠️ ปิดแล้ว ใบผลิตที่ปิดต่อจากนี้จะ "ไม่เข้าคลังนี้เลย" และไม่มีคิวให้ใครกดรับ\n'
+      + tr("⚠️ ปิดแล้ว ใบผลิตที่ปิดต่อจากนี้จะ \"ไม่เข้าคลังนี้เลย\" และไม่มีคิวให้ใครกดรับ\n")
       + tr('ถ้าต้องการให้คนนับของก่อนรับ ให้เลือก 🟡 ต้องยืนยันรับ แทน'))) return;
     /* 🔴🔴 27/10 — ออกจากโหมด 🔧 ตอนยังมีใบล็อตค้างที่ไลน์ = **ของหายจากบัญชี**
        โหมด 🔧 ทำให้ trigger `fn_post_confirmed_output` ข้าม ⇒ ใบผลิตที่ปิดไปแล้วช่วงนั้นไม่มี
@@ -1761,14 +1761,14 @@ function InflowRulesTab({ canEdit }) {
       if (eLot) { toast.error(`${tr("เช็คใบล็อตค้างไม่ได้")} (${eLot.message}) — ${tr("ยังไม่สลับโหมด")}`); return; }
       if (count && !await askConfirm(
         `${r.match_value} ${tr("ยังมีใบล็อตค้างที่ไลน์ผลิต")} ${count} ${tr("ใบ")}\n\n`
-        + '⚠️ สลับโหมดตอนนี้ = ของบนใบพวกนั้น "ไม่เข้าคลังเลย"\n'
-        + '(ปุ่มปิดล็อตจะเลิกลงสต็อก และใบผลิตเก่าก็ไม่มีใบ "รอรับเข้า" รองรับ)\n\n'
+        + tr("⚠️ สลับโหมดตอนนี้ = ของบนใบพวกนั้น \"ไม่เข้าคลังเลย\"\n")
+        + tr("(ปุ่มปิดล็อตจะเลิกลงสต็อก และใบผลิตเก่าก็ไม่มีใบ \"รอรับเข้า\" รองรับ)\n\n")
         + tr('ให้สโตร์ปิดใบล็อตที่ค้างให้หมดก่อน แล้วค่อยสลับ — กด OK ถ้ารู้อยู่แล้วและจะไปลงยอดมือเอง'))) return;
     }
     const { data, error } = await supabaseDR.from('stock_inflow_rules')
       .update({ ...inflowPatchFor(modeKey, r), updated_at: new Date().toISOString() }).eq('id', r.id).select('id');
     if (error) { toast.error(error.message); return; }
-    if (!data?.length) { toast.error('บันทึกไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอหรือกฎถูกลบไปแล้ว'); load(); return; }
+    if (!data?.length) { toast.error(tr("บันทึกไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอหรือกฎถูกลบไปแล้ว")); load(); return; }
     toast.success(`${INFLOW_MODES[modeKey].label} · ${r.dest_line_name}`);
     load();
   };
@@ -1776,8 +1776,8 @@ function InflowRulesTab({ canEdit }) {
   const deleteRule = async (r) => {
     if (noPerm()) return;
     if (!await askConfirm(`${tr("ลบกฎ")} "${r.match_type === 'prefix' ? `MAT ${tr("ขึ้นต้น")} ${r.match_value}` : r.match_value} → ${r.dest_line_name}"?`)) return;
-    if (!checkWriteRows(await supabaseDR.from('stock_inflow_rules').delete().eq('id', r.id).select('id'), 'ลบกฎ')) return;
-    toast.success('ลบกฎแล้ว');
+    if (!checkWriteRows(await supabaseDR.from('stock_inflow_rules').delete().eq('id', r.id).select('id'), tr("ลบกฎ"))) return;
+    toast.success(tr("ลบกฎแล้ว"));
     load();
   };
 

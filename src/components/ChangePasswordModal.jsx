@@ -37,7 +37,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
       password: current,
     });
     if (authErr) {
-      toast.error('รหัสผ่านเดิมไม่ถูกต้อง');
+      toast.error(tr("รหัสผ่านเดิมไม่ถูกต้อง"));
       setLoading(false);
       return;
     }
@@ -50,7 +50,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
       return;
     }
 
-    toast.success('เปลี่ยนรหัสผ่านสำเร็จแล้ว');
+    toast.success(tr("เปลี่ยนรหัสผ่านสำเร็จแล้ว"));
     handleClose();
   };
 

@@ -41,10 +41,10 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
   const reason = f.reason === 'อื่นๆ' ? f.reason_free.trim() : f.reason;
 
   const submit = () => {
-    if (!f.part_no.trim() && !f.part_name.trim()) { toast.error('กรอก Part No. หรือชื่องานอย่างน้อย 1 ช่อง'); return; }
+    if (!f.part_no.trim() && !f.part_name.trim()) { toast.error(tr("กรอก Part No. หรือชื่องานอย่างน้อย 1 ช่อง")); return; }
     /* 🔴 ไม่มีเวลาที่ขอ = วางบนไทม์ไลน์ไม่ได้ แล้วทั้งคิวหลังจากนั้นจะเชื่อไม่ได้ ⇒ บล็อกตรงนี้ที่เดียว
        (ต่างจาก "เกินกำลัง" ที่เป็นแค่คำเตือน — อันนั้นคนตั้งใจอัดงานได้) */
-    if (estMin <= 0) { toast.error('ต้องระบุเวลาที่ขอใช้เครื่อง — ไม่งั้นวางลงไทม์ไลน์ไม่ได้'); return; }
+    if (estMin <= 0) { toast.error(tr("ต้องระบุเวลาที่ขอใช้เครื่อง — ไม่งั้นวางลงไทม์ไลน์ไม่ได้")); return; }
     onAdd({
       trial_part_no: f.part_no.trim() || null,
       trial_part_name: f.part_name.trim() || null,

@@ -149,11 +149,11 @@ export default function MonthlyReviewExport({ onClose }) {
   );
 
   const handleGenerate = async () => {
-    if (!selSections.length) { toast.error('เลือกอย่างน้อย 1 ไลน์'); return; }
+    if (!selSections.length) { toast.error(tr("เลือกอย่างน้อย 1 ไลน์")); return; }
     setBusy(true);
     try {
       const { buildMonthlyReviewData, generateMonthlyReviewPptx } = await import('../lib/monthlyReviewPptx');
-      toast.info('กำลังรวบรวมข้อมูล…');
+      toast.info(tr("กำลังรวบรวมข้อมูล…"));
       const data = await buildMonthlyReviewData({ monthKey, sections: selSections, trendMonths, mode });
       // ก้อนเสริมของโหมด full (เป้า OEE / ถังเหลือง / ผังกำลังคน) โหลดไม่ครบ = สไลด์นั้นบอกเอง แต่ต้องเตือนที่นี่ด้วย
       (data.full?.warns || []).forEach(w => toast.error(`⚠ ${w}`));
@@ -167,14 +167,14 @@ export default function MonthlyReviewExport({ onClose }) {
           ? `⚠ ${tr("เทรนด์ย้อนหลัง")}: ${data.trend.warn} — ${tr("สไลด์ progression ยังมี แต่ตัวเลขเดือนก่อนอาจคลาดเคลื่อน (หมายเหตุกำกับบนสไลด์แล้ว")})`
           : `⚠ ${tr("เทรนด์ย้อนหลัง")}: ${data.trend.warn} — ${tr("เด็คนี้จะไม่มีสไลด์")} progression`);
       } else if (trendMonths > 1 && mode !== 'full' && !hasTrend) {
-        toast.info('ย้อนหลังไม่มีกะที่ปิดแล้วพอเทียบ — เด็คนี้จะไม่มีสไลด์ progression');
+        toast.info(tr("ย้อนหลังไม่มีกะที่ปิดแล้วพอเทียบ — เด็คนี้จะไม่มีสไลด์ progression"));
       }
       // โหมด full พึ่งข้อมูลย้อนหลังทั้งปีเป็นแกนหลัก — ไม่มี byLine = สไลด์รายไลน์ว่างทั้งเล่ม ต้องบอกให้ตรง
       if (mode === 'full' && !data.trend?.byLine) {
-        toast.error('⚠ ดึงข้อมูลย้อนหลังทั้งปีไม่สำเร็จ — สไลด์เจาะรายไลน์จะไม่มีกราฟ ลองลดจำนวนไลน์แล้วสร้างใหม่');
+        toast.error(tr("⚠ ดึงข้อมูลย้อนหลังทั้งปีไม่สำเร็จ — สไลด์เจาะรายไลน์จะไม่มีกราฟ ลองลดจำนวนไลน์แล้วสร้างใหม่"));
       }
       // โหลดข้อมูลบางส่วนไม่สำเร็จ = บอกดังๆ แล้วให้ผู้ใช้ตัดสินใจ (ห้ามปล่อยเด็คตัวเลขต่ำกว่าจริงออกไปเงียบๆ)
-      if (data.dataWarn) toast.error('⚠ โหลด downtime/ของเสีย/ใบงานไม่ครบ — ตัวเลข DT/PPM ในเด็คอาจต่ำกว่าจริง ลองใหม่อีกครั้ง');
+      if (data.dataWarn) toast.error(tr("⚠ โหลด downtime/ของเสีย/ใบงานไม่ครบ — ตัวเลข DT/PPM ในเด็คอาจต่ำกว่าจริง ลองใหม่อีกครั้ง"));
       const df = docFormSync('monthly_review', {});
       const [logoDataUrl, ...photoUrls] = await Promise.all([
         urlToDataUrl(df.logo_url || tsLogoR01),
@@ -182,7 +182,7 @@ export default function MonthlyReviewExport({ onClose }) {
         urlToDataUrl(dividerImg),
       ]);
       const [pA, pB, pC, pD, pDiv] = photoUrls;
-      toast.info('กำลังสร้างไฟล์ PowerPoint…');
+      toast.info(tr("กำลังสร้างไฟล์ PowerPoint…"));
       const fname = await generateMonthlyReviewPptx(data, {
         logoDataUrl,
         photos: {
@@ -197,7 +197,7 @@ export default function MonthlyReviewExport({ onClose }) {
       toast.success(`${tr("ดาวน์โหลดแล้ว")}: ${fname}`);
       onClose?.();
     } catch (e) {
-      toast.error(e.message || 'สร้างรายงานไม่สำเร็จ');
+      toast.error(e.message || tr("สร้างรายงานไม่สำเร็จ"));
     } finally { setBusy(false); }
   };
 

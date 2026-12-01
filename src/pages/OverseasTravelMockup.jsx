@@ -227,11 +227,11 @@ export default function OverseasTravelMockup() {
         const fresh = newRecord(r.id, form, today);
         return { ...fresh, no: r.no, log: r.log };     // ส่งใหม่ = เริ่มอนุมัติใหม่ทั้งสาย
       }, 'ผู้เดินทางแก้ไขและส่งใหม่');
-      toast.success('ส่งใหม่แล้ว — เริ่มอนุมัติใหม่ตั้งแต่ Line Manager');
+      toast.success(tr("ส่งใหม่แล้ว — เริ่มอนุมัติใหม่ตั้งแต่ Line Manager"));
     } else {
       setItems(xs => [newRecord(seq, form, today), ...xs]);
       setSeq(n => n + 1);
-      toast.success('ยื่นคำขอแล้ว — ส่งถึง Line Manager + Finance ตรวจงบ (จำลอง)');
+      toast.success(tr("ยื่นคำขอแล้ว — ส่งถึง Line Manager + Finance ตรวจงบ (จำลอง)"));
     }
     setForm(blankRequest(today)); setEditId(null);
   };
@@ -243,7 +243,7 @@ export default function OverseasTravelMockup() {
 
   const doReturn = (r) => {
     const lvl = nextApproval(r);
-    if (!reason.trim()) { toast.error('ส่งกลับแก้ไขต้องใส่เหตุผล'); return; }
+    if (!reason.trim()) { toast.error(tr("ส่งกลับแก้ไขต้องใส่เหตุผล")); return; }
     upd(r.id, (n) => { n.returned = { by: lvl.label, reason: reason.trim() }; return n; }, `${lvl.label} ${tr("ส่งกลับแก้ไข")}: ${reason.trim()}`);
     setReturnFor(null); setReason('');
   };
@@ -383,7 +383,7 @@ export default function OverseasTravelMockup() {
                         <input type="checkbox" checked={line.receipt} onChange={e => setLine(l => ({ ...l, receipt: e.target.checked }))} /> {tr('มีใบเสร็จ')}
                       </label>
                       <button type="button" style={btnGhost} onClick={() => {
-                        if (!(Number(line.amount) > 0)) { toast.error('ใส่ยอดเงิน'); return; }
+                        if (!(Number(line.amount) > 0)) { toast.error(tr("ใส่ยอดเงิน")); return; }
                         upd(r.id, n => { n.claim.lines = [...n.claim.lines, { ...line, amount: Number(line.amount) }]; return n; });
                         setLine(l => ({ ...l, amount: '' }));
                       }}>{tr('+ เพิ่มรายการ')}</button>
@@ -400,7 +400,7 @@ export default function OverseasTravelMockup() {
                     <textarea rows={3} value={r.report.text} onChange={e => { const v = e.target.value; upd(r.id, n => { n.report.text = v; return n; }); }} />
                     <div>
                       <button type="button" style={btnPrimary} onClick={() => {
-                        if (!r.report.text.trim()) { toast.error('สรุปผลการเดินทางก่อนยื่น'); return; }
+                        if (!r.report.text.trim()) { toast.error(tr("สรุปผลการเดินทางก่อนยื่น")); return; }
                         upd(r.id, n => { n.report.submitted = true; return n; }, 'ยื่น Business Trip Report');
                       }}>{tr('ยื่น Business Trip Report')}</button>
                     </div>

@@ -264,7 +264,7 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
 
   const save = async () => {
     const nm = name.trim();
-    if (!nm) { toast.error('กรอกชื่อโซนก่อน'); return; }
+    if (!nm) { toast.error(tr("กรอกชื่อโซนก่อน")); return; }
     setBusy(true);
     try {
       const payload = {
@@ -286,7 +286,7 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
         const { error } = await supabaseDR.from('storage_zones').insert(payload);
         if (error) throw error;
       }
-      toast.success('บันทึกโซนแล้ว');
+      toast.success(tr("บันทึกโซนแล้ว"));
       onSaved();
     } catch (e) {
       toast.error(e.code === '23505' ? `${tr("ชื่อโซน")} "${nm}" ${tr("มีอยู่แล้ว — ใช้ชื่อไม่ซ้ำ (ชื่อคือกุญแจจับคู่กรอบบนผัง")})` : `${tr("บันทึกไม่สำเร็จ")}: ${e.message}`);

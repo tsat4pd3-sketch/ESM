@@ -64,10 +64,10 @@ export default function EnergyMqttTopics({ points, canEdit }) {
 
   const save = async () => {
     const topic = form.topic.trim();
-    if (!topic) return toast.error('ใส่ topic ด้วย');
-    if (!form.scope_name) return toast.error('เลือกจุดวัดที่ topic นี้ผูกอยู่');
+    if (!topic) return toast.error(tr("ใส่ topic ด้วย"));
+    if (!form.scope_name) return toast.error(tr("เลือกจุดวัดที่ topic นี้ผูกอยู่"));
     const scale = Number(form.scale);
-    if (!Number.isFinite(scale) || scale === 0) return toast.error('ตัวคูณต้องเป็นตัวเลขและไม่เป็น 0');
+    if (!Number.isFinite(scale) || scale === 0) return toast.error(tr("ตัวคูณต้องเป็นตัวเลขและไม่เป็น 0"));
     setBusy(true);
     const payload = {
       topic, field: form.field, scope_kind: form.scope_kind, scope_name: form.scope_name,
@@ -80,13 +80,13 @@ export default function EnergyMqttTopics({ points, canEdit }) {
     setBusy(false);
     if (error) {
       // ห้ามโยน error ดิบใส่หน้างาน — แปลเป็นภาษาคนตามเคสที่เจอจริง
-      if (error.code === '42P01') return toast.error('ยังไม่ได้ apply migration 20260820_energy_mqtt_topics (แจ้ง admin)');
+      if (error.code === '42P01') return toast.error(tr("ยังไม่ได้ apply migration 20260820_energy_mqtt_topics (แจ้ง admin)"));
       if (error.code === '23505') return toast.error(`topic ${tr("นี้ผูกกับค่า")} "${mqttField(form.field).label}" ${tr("ไปแล้ว")}`);
       return toast.error(error.message);
     }
     // RLS ปฏิเสธ update = คืน 0 แถวโดยไม่ error → ต้องนับแถว ห้ามขึ้นว่าสำเร็จ
-    if (editId && !(data || []).length) return toast.error('บันทึกไม่สำเร็จ (ไม่มีแถวถูกแก้)');
-    toast.success(editId ? 'แก้ไขแล้ว' : 'เพิ่ม topic แล้ว');
+    if (editId && !(data || []).length) return toast.error(tr("บันทึกไม่สำเร็จ (ไม่มีแถวถูกแก้)"));
+    toast.success(editId ? tr("แก้ไขแล้ว") : tr("เพิ่ม topic แล้ว"));
     setForm(EMPTY); setEditId(null); load();
   };
 

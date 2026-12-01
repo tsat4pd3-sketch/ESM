@@ -48,7 +48,7 @@ export function RfqFilesCard({ rfq, files, canEdit, canAssess, fullName, onReloa
   const kinds = visibleFileKinds({ canEdit }).filter(k => canUploadKind(k, { canEdit, canAssess }));
   const canUpload = kinds.length > 0 && !isClosed(rfq.status);
   const upload = async (file) => {
-    if (!canUploadKind(kind, { canEdit, canAssess })) return toast.error('ชนิดเอกสารนี้คุณแนบไม่ได้');
+    if (!canUploadKind(kind, { canEdit, canAssess })) return toast.error(tr("ชนิดเอกสารนี้คุณแนบไม่ได้"));
     setBusy(true);
     const info = await uploadAttachmentInfo(MKT_BUCKET, `rfq/${rfq.id}`, file);
     if (!info) { setBusy(false); return; }
@@ -56,15 +56,15 @@ export function RfqFilesCard({ rfq, files, canEdit, canAssess, fullName, onReloa
       rfq_id: rfq.id, kind, file_url: info.url, file_name: info.name, size_bytes: info.size, uploaded_by_name: fullName || null,
     }).select('id');
     setBusy(false);
-    if (!checkWriteRows(res, 'บันทึกเอกสารแนบ')) { removeAttachment(MKT_BUCKET, info.url); return; }
+    if (!checkWriteRows(res, tr("บันทึกเอกสารแนบ"))) { removeAttachment(MKT_BUCKET, info.url); return; }
     toast.success(`${tr("แนบ")} ${fileKindMeta(kind).label} ${tr("แล้ว")}`); onReload?.();
   };
   const del = async (f) => {
     if (!await askConfirm(`${tr("ลบไฟล์")} ${f.file_name || ''} (${fileKindMeta(f.kind).label})?`)) return;
     // 🔴 ลบแถวให้สำเร็จ (นับแถว > 0) ก่อนค่อยลบไฟล์ใน storage — ไม่งั้นไฟล์หายแต่แถวยังชี้
-    if (!checkWriteRows(await supabase.from('mkt_rfq_files').delete().eq('id', f.id).select('id'), 'ลบเอกสารแนบ')) return;
+    if (!checkWriteRows(await supabase.from('mkt_rfq_files').delete().eq('id', f.id).select('id'), tr("ลบเอกสารแนบ"))) return;
     removeAttachment(MKT_BUCKET, f.file_url);
-    toast.success('ลบแล้ว'); onReload?.();
+    toast.success(tr("ลบแล้ว")); onReload?.();
   };
   const groups = Object.keys(FILE_KINDS).map(k => ({ k, rows: files.filter(f => f.kind === k) })).filter(g => g.rows.length);
   const unknownKind = files.filter(f => !FILE_KINDS[f.kind]);
@@ -131,10 +131,10 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
     if (!await askConfirm(`${tr("ส่ง")} ${rfq.rfq_no} ${tr("ให้ทีม IEC ประเมินความเป็นไปได้ (รอบ")} ${round})?\n${tr("ระบบจะเปลี่ยนสถานะเป็น \"IEC/แผนกกำลังประเมิน\" และแจ้งทีม IEC ในแอป")}`)) return;
     setBusy(true);
     const res = await supabase.from('mkt_rfq_assessments').insert({ rfq_id: rfq.id, round, status: 'draft', requested_by_name: fullName || null, requested_at: nowIso() }).select('id');
-    if (!checkWriteRows(res, 'เปิดรอบประเมิน')) { setBusy(false); return; }
+    if (!checkWriteRows(res, tr("เปิดรอบประเมิน"))) { setBusy(false); return; }
     const r2 = await supabase.from('mkt_rfqs').update({ status: 'assessing', assess_requested_at: nowIso() }).eq('id', rfq.id).select('id');
     setBusy(false);
-    if (!checkWriteRows(r2, 'เปลี่ยนสถานะ RFQ')) return;
+    if (!checkWriteRows(r2, tr("เปลี่ยนสถานะ RFQ"))) return;
     notifyEvent({
       event: 'rfq_assess_requested', title: `📐 RFQ ${rfq.rfq_no} ${tr("รอ IEC ประเมิน (รอบ")} ${round})`,
       lines: [`${rfq.customer || '—'} · ${rfq.model || ''} ${rfq.title ? '· ' + rfq.title : ''}`.trim(), rfq.due_date ? `${tr("กำหนดส่งใบเสนอราคา")} ${fmtDate(rfq.due_date)}` : null, `${tr("ส่งโดย")} ${fullName || 'Marketing'}`],
@@ -161,7 +161,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
     setBusy(true);
     // compare-and-swap: แก้ได้เฉพาะร่าง — ส่งไปแล้ว/มีคนส่งก่อน = 0 แถว ต้องบอก ไม่ใช่เงียบ
     const res = await supabase.from('mkt_rfq_assessments').update(payload).eq('id', form.id).eq('status', 'draft').select('id');
-    if (!checkWriteRows(res, submit ? 'ส่งผลประเมิน' : 'บันทึกร่าง', { zeroMsg: 'ใบประเมินรอบนี้ถูกส่งไปแล้ว (มีคนกดก่อน) — โหลดใหม่' })) { setBusy(false); return; }
+    if (!checkWriteRows(res, submit ? tr("ส่งผลประเมิน") : tr("บันทึกร่าง"), { zeroMsg: tr("ใบประเมินรอบนี้ถูกส่งไปแล้ว (มีคนกดก่อน) — โหลดใหม่") })) { setBusy(false); return; }
     if (submit) {
       // สถานะ RFQ ขยับเองเฉพาะตอนยังอยู่ "กำลังประเมิน" (ถ้า MKT ย้ายไปอย่างอื่นแล้ว ไม่ทับ)
       const r2 = await supabase.from('mkt_rfqs').update({ status: 'pre_review' }).eq('id', rfq.id).eq('status', 'assessing').select('id');
@@ -173,7 +173,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
       });
     }
     setBusy(false);
-    toast.success(submit ? 'ส่งผลประเมินให้ Marketing แล้ว' : 'บันทึกร่างแล้ว'); onReload?.();
+    toast.success(submit ? tr("ส่งผลประเมินให้ Marketing แล้ว") : tr("บันทึกร่างแล้ว")); onReload?.();
   };
 
   const setF = (k, v) => setForm(f => ({ ...f, [k]: v }));

@@ -453,7 +453,7 @@ function TvShellBar({ pathname, search, now, loadErr, active, idx, n, sec, elaps
         )}
         {onLogout && (
           <button type="button" title={tr('ออกจากระบบ (บัญชีจอนี้)')} aria-label={tr('ออกจากระบบ')} style={barBtn}
-            onClick={async () => { if (await askConfirm('ออกจากระบบบัญชีจอนี้?\nจอจะกลับไปหน้าเข้าสู่ระบบ')) onLogout(); }}>🚪</button>
+            onClick={async () => { if (await askConfirm(tr("ออกจากระบบบัญชีจอนี้?\nจอจะกลับไปหน้าเข้าสู่ระบบ"))) onLogout(); }}>🚪</button>
         )}
       </div>
       {active && n > 1 && (

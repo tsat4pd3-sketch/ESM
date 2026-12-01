@@ -215,13 +215,13 @@ export default function QualityBins({ mode = 'full' }) {
   const guardLines = (names, what) => {
     const list = (Array.isArray(names) ? names : [names]);
     if (!lines.length) {
-      toast.error('ยังโหลดทะเบียนไลน์ไม่เสร็จ — ยังตัดสินไม่ได้ว่าแถวนี้อยู่ในขอบเขตที่คุณดูแลไหม ลองใหม่อีกครั้ง');
+      toast.error(trI18n("ยังโหลดทะเบียนไลน์ไม่เสร็จ — ยังตัดสินไม่ได้ว่าแถวนี้อยู่ในขอบเขตที่คุณดูแลไหม ลองใหม่อีกครั้ง"));
       return false;
     }
     const ctx = { role, section: homeSection, sections: sections || [], allUnits, respCostCenters, scopeIdx };
     for (const n of list) {
       const w = canWriteLine(ctx, n, lines, { unknownTarget: 'block' });
-      if (!w.ok) { toast.error(writeBlockText(w, { what, unit: n || '(ไม่ระบุไลน์)' })); return false; }
+      if (!w.ok) { toast.error(writeBlockText(w, { what, unit: n || trI18n("(ไม่ระบุไลน์)") })); return false; }
     }
     return true;
   };
@@ -229,7 +229,7 @@ export default function QualityBins({ mode = 'full' }) {
   /** ✍️ ช่อง QA บนใบคือลายเซ็นตาม WI — ไม่รู้ชื่อคนกด = ห้ามเขียนใบที่ "ปิดโดยไม่มีชื่อผู้พิจารณา" */
   const guardSigner = () => {
     if (String(fullName || '').trim()) return true;
-    toast.error('บัญชีนี้ยังไม่มีชื่อ-นามสกุลในโปรไฟล์ — ช่องผู้พิจารณา (QA) บนใบต้องมีชื่อ ตั้งชื่อก่อนจึงตัดสินผลได้');
+    toast.error(trI18n("บัญชีนี้ยังไม่มีชื่อ-นามสกุลในโปรไฟล์ — ช่องผู้พิจารณา (QA) บนใบต้องมีชื่อ ตั้งชื่อก่อนจึงตัดสินผลได้"));
     return false;
   };
 
@@ -330,7 +330,7 @@ export default function QualityBins({ mode = 'full' }) {
     if (error) {
       // ยังไม่ apply migration = ต้องบอกให้ชัด ห้ามโชว์เป็น "ไม่มีข้อมูล"
       toast.error(error.code === '42P01'
-        ? 'ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง — แจ้ง admin ให้ apply migration 20260819_quality_bin_records'
+        ? trI18n("ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง — แจ้ง admin ให้ apply migration 20260819_quality_bin_records")
         : error.message);
       setRows([]);
       return;
@@ -445,12 +445,12 @@ export default function QualityBins({ mode = 'full' }) {
   const save = async () => {
     /* ด่านชั้น 2 — ซ่อนปุ่มไม่ใช่ด่าน (สิทธิ์เปลี่ยนระหว่างเปิดจอ / โมดัลเปิดค้าง / ยิงตรง)
        ถังเหลือง-แดง = บันทึกคุณภาพที่มีอายุเอกสาร ⇒ คนที่ไม่มี scrap:record ห้ามเขียน */
-    if (!canRecord) { toast.error('บัญชีนี้ไม่มีสิทธิ์บันทึกของเสีย (scrap:record)'); return; }
+    if (!canRecord) { toast.error(trI18n("บัญชีนี้ไม่มีสิทธิ์บันทึกของเสีย (scrap:record)")); return; }
     const isY = bin === 'yellow';
-    if (!form.work_date) { toast.error('กรอกวันที่ลงถัง'); return; }
-    if (!numOrNull(form.qty)) { toast.error('กรอกจำนวนชิ้นงาน'); return; }
-    if ([form.qty, form.qty_ok, form.qty_ng].some(v => (numOrNull(v) ?? 0) < 0)) { toast.error('จำนวนติดลบไม่ได้ — แก้ช่องที่มีเครื่องหมายลบ'); return; }
-    if (!form.part_name.trim() && !form.mat_no.trim()) { toast.error('ระบุชื่อหรือรหัสชิ้นงาน'); return; }
+    if (!form.work_date) { toast.error(trI18n("กรอกวันที่ลงถัง")); return; }
+    if (!numOrNull(form.qty)) { toast.error(trI18n("กรอกจำนวนชิ้นงาน")); return; }
+    if ([form.qty, form.qty_ok, form.qty_ng].some(v => (numOrNull(v) ?? 0) < 0)) { toast.error(trI18n("จำนวนติดลบไม่ได้ — แก้ช่องที่มีเครื่องหมายลบ")); return; }
+    if (!form.part_name.trim() && !form.mat_no.trim()) { toast.error(trI18n("ระบุชื่อหรือรหัสชิ้นงาน")); return; }
     /* ทาง "ขอใช้" ต้องมีใบ FM-QA-042 อนุมัติ (WI §5.4) — ไม่มีเลขใบ = ยังปิดสายงานไม่ได้
        ⚠️ เตือน ไม่บล็อก: เลขใบอาจยังไม่ออกตอนที่ QA ตัดสิน (กติกาเดียวกับ checkStdSelection) */
     if (isY && form.qa_decision === 'use_as_is' && !form.special_use_doc_no.trim()) {
@@ -506,12 +506,12 @@ export default function QualityBins({ mode = 'full' }) {
       const prevDec = editing === 'new' ? null : (editing.qa_decision || null);
       if ((form.return_date || null) !== (editing === 'new' ? null : (editing.return_date || null)) && !canDecide) {
         setSaving(false);
-        toast.error('วันกลับเข้ากระบวนการ = QA ตรวจรับ (ขั้น 4) เท่านั้น — ไม่ได้บันทึก');
+        toast.error(trI18n("วันกลับเข้ากระบวนการ = QA ตรวจรับ (ขั้น 4) เท่านั้น — ไม่ได้บันทึก"));
         return;
       }
       if (dec !== prevDec && !canDecide) {
         setSaving(false);
-        toast.error('ผลการพิจารณาเปลี่ยนได้เฉพาะ QA (สิทธิ์ qa:bin_decide) — คืนช่องผลพิจารณาเป็นค่าเดิมแล้วบันทึกใหม่');
+        toast.error(trI18n("ผลการพิจารณาเปลี่ยนได้เฉพาะ QA (สิทธิ์ qa:bin_decide) — คืนช่องผลพิจารณาเป็นค่าเดิมแล้วบันทึกใหม่"));
         return;
       }
       payload.qa_decision = dec;
@@ -532,8 +532,8 @@ export default function QualityBins({ mode = 'full' }) {
       else savedId = res.data?.id || null;
     } else {
       const res = await supabaseDR.from('quality_bin_records').update(payload).eq('id', editing.id).select('id');
-      ok = checkWriteRows(res, 'แก้ไขรายการในถัง',
-        { zeroMsg: 'แก้ไขไม่สำเร็จ (0 แถว — อาจมีคนลบ/แก้ไปก่อน หรือไม่มีสิทธิ์) · รีเฟรชแล้วลองใหม่' });
+      ok = checkWriteRows(res, trI18n("แก้ไขรายการในถัง"),
+        { zeroMsg: trI18n("แก้ไขไม่สำเร็จ (0 แถว — อาจมีคนลบ/แก้ไปก่อน หรือไม่มีสิทธิ์) · รีเฟรชแล้วลองใหม่") });
     }
     setSaving(false);
     if (!ok) return;
@@ -554,7 +554,7 @@ export default function QualityBins({ mode = 'full' }) {
         payload.cause ? `📝 ${payload.cause}` : '',
       ],
     });
-    toast.success(editing === 'new' ? 'บันทึกแล้ว' : 'แก้ไขแล้ว');
+    toast.success(editing === 'new' ? trI18n("บันทึกแล้ว") : trI18n("แก้ไขแล้ว"));
     setEditing(null);
     /* 🔴 เลือก "ทำลาย" ในฟอร์มแล้วบันทึก = ต้องย้ายลงถังแดงด้วย (บั๊ก A 10/11)
        เดิมบันทึกแค่ผล ไม่ย้าย ⇒ ใบหลุดคิวรอพิจารณา ไม่มีใบแดง ไม่เข้าสายขออนุมัติทำลาย
@@ -577,7 +577,7 @@ export default function QualityBins({ mode = 'full' }) {
     const { data, error } = await supabaseDR.from('stock_receipts').select('id, dest_line_name')
       .eq('quality_bin_id', binId).in('status', ['pending', 'received']).limit(1);
     if (error) { toast.error(`${trI18n("เช็คใบรอรับเข้าคลังไม่ได้")} (${error.message}) — ${trI18n("ดูคิว \"รอรับเข้า\" ที่ Stock Management › รับของเข้าคลัง")}`); return; }
-    if (!data?.length) toast.error('⚠ ไม่ได้ออกใบรอรับเข้าคลัง — พาร์ทนี้ยังไม่มีกฎรับเข้า (ตั้งที่ Stock Management › ตั้งค่า › กฎรับเข้า) · ของที่คืนยังไม่เข้าสต็อก');
+    if (!data?.length) toast.error(trI18n("⚠ ไม่ได้ออกใบรอรับเข้าคลัง — พาร์ทนี้ยังไม่มีกฎรับเข้า (ตั้งที่ Stock Management › ตั้งค่า › กฎรับเข้า) · ของที่คืนยังไม่เข้าสต็อก"));
     else toast.info(`📥 ${trI18n("ออกใบรอรับเข้า")} ${data[0].dest_line_name} ${trI18n("แล้ว — ไลน์ส่งของเข้าคลัง ให้คลังนับรับ")}`);
   };
 
@@ -602,25 +602,25 @@ export default function QualityBins({ mode = 'full' }) {
   });
 
   const remove = async (r) => {
-    if (!canManage) { toast.error('ลบรายการของเสียต้องมีสิทธิ์ scrap:manage'); return; }
+    if (!canManage) { toast.error(trI18n("ลบรายการของเสียต้องมีสิทธิ์ scrap:manage")); return; }
     if (!guardLines(r.line_name, 'การลบรายการในถัง')) return;
     if (!await askConfirm(`${trI18n("ลบรายการ")} ${r.part_name || r.mat_no} (${r.qty} ${trI18n("ชิ้น")}) ?`)) return;
     // soft delete — ใบเก่าต้องยังสืบย้อนได้ (บันทึกคุณภาพ ห้ามลบทิ้งจริง)
     // นับแถวที่เขียนจริง (กฎเขียน DB ข้อ 2) — 0 แถวแล้วขึ้น "ลบแล้ว" = จอโกหก แถวยังอยู่
-    if (!checkWriteRows(await supabaseDR.from('quality_bin_records').update({ is_active: false }).eq('id', r.id).select('id'), 'ลบรายการ')) return;
-    toast.success('ลบแล้ว'); load();
+    if (!checkWriteRows(await supabaseDR.from('quality_bin_records').update({ is_active: false }).eq('id', r.id).select('id'), trI18n("ลบรายการ"))) return;
+    toast.success(trI18n("ลบแล้ว")); load();
   };
 
   /** ซ่อมแล้ว NG → ย้ายลงถังแดง (ตามหมายเหตุท้ายฟอร์มเหลือง) */
   /** @param {{skipConfirm?:boolean}} opt — คนกดยืนยันมาแล้วจากคิวรอพิจารณา ⇒ ห้ามถามซ้ำ
    *  (CLAUDE.md §อนุมัติ: "ห้ามถามพร่ำเพรื่อ" — ถาม 2 กล่องติดกัน คนกดผ่านโดยไม่อ่านทั้งคู่) */
   const toRed = async (r, { skipConfirm = false } = {}) => {
-    if (!canRecord) { toast.error('บัญชีนี้ไม่มีสิทธิ์บันทึกของเสีย (scrap:record)'); return; }
+    if (!canRecord) { toast.error(trI18n("บัญชีนี้ไม่มีสิทธิ์บันทึกของเสีย (scrap:record)")); return; }
     /* จำนวนที่ย้าย: ซ่อมแล้ว NG มาก่อน · ถ้า QA ชี้ "ทำลาย" ตรงๆ โดยไม่ผ่านการซ่อม ใช้จำนวนทั้งใบ
        (WI §5.4 — ทำลายเป็น 1 ใน 3 ทางที่ QA เลือกได้ ไม่ได้บังคับให้ซ่อมก่อน) */
     if (!guardLines(r.line_name, 'การย้ายของลงถังแดง')) return;
     const qty = (Number(r.qty_ng) || 0) || (r.qa_decision === 'scrap' ? (Number(r.qty) || 0) : 0);
-    if (!qty) { toast.error('ยังไม่ได้กรอกจำนวน NG หลังซ่อม (หรือให้ QA ชี้ผลเป็น 🔴 ทำลาย)'); return; }
+    if (!qty) { toast.error(trI18n("ยังไม่ได้กรอกจำนวน NG หลังซ่อม (หรือให้ QA ชี้ผลเป็น 🔴 ทำลาย)")); return; }
     if (!skipConfirm && !await askConfirm(`${trI18n("ย้าย")} ${qty} ${trI18n("ชิ้นลงถังแดง")}?\n\n${r.part_name || r.mat_no}\n${trI18n("ระบบจะสร้างรายการถังแดงที่ผูกกับใบนี้ให้")}`)) return;
     const { error } = await supabaseDR.from('quality_bin_records').insert({
       bin: 'red', work_date: today(), line_name: r.line_name,
@@ -636,7 +636,7 @@ export default function QualityBins({ mode = 'full' }) {
       found_img: r.found_img || null,
     });
     if (error) { toast.error(error.message); return; }
-    toast.success('สร้างรายการถังแดงแล้ว — ไปกรอกผู้กำจัดทำลายที่แท็บถังแดง');
+    toast.success(trI18n("สร้างรายการถังแดงแล้ว — ไปกรอกผู้กำจัดทำลายที่แท็บถังแดง"));
     notifyRed(r, qty);
     restampQ([r.defect_log_id]);
     load();   // ใบเหลืองใบนี้ต้องเปลี่ยนเป็น "🔴 ย้ายแล้ว" ทันที ไม่งั้นกดซ้ำได้
@@ -648,7 +648,7 @@ export default function QualityBins({ mode = 'full' }) {
      🔴 ทุกปุ่มเขียนผ่าน `checkWriteRows` — RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error"
      🔴 ห้ามเดาผลให้ — ปุ่มคือ "คนกดตัดสิน" · ระบบตั้งแท็กให้เฉยๆ ไม่เคยตัดสินเอง */
   const decide = async (r, kind) => {
-    if (!canDecide) { toast.error('ตัดสินผลถังเหลืองได้เฉพาะ QA (สิทธิ์ qa:bin_decide)'); return; }
+    if (!canDecide) { toast.error(trI18n("ตัดสินผลถังเหลืองได้เฉพาะ QA (สิทธิ์ qa:bin_decide)")); return; }
     if (deciding) return;
     if (!guardLines(r.line_name, 'ผลพิจารณาของในถังเหลือง') || !guardSigner()) return;
     const qty = Number(r.qty) || 0;
@@ -662,11 +662,11 @@ export default function QualityBins({ mode = 'full' }) {
     const label = kind === 'good' ? 'ตรวจแล้วใช้ได้' : 'ส่งซ่อม';
     if (!await confirmSign({
       what: `${trI18n("ผลพิจารณา")} "${label}" — ${qty.toLocaleString()} ${trI18n("ชิ้น")}`,
-      docLabel: 'ใบถังเหลือง', orderNo: binDocLabel(r),
-      actor: fullName || '(ไม่รู้ชื่อผู้ใช้)', as: 'ผู้พิจารณา (ช่อง QA บนใบ)',
+      docLabel: trI18n("ใบถังเหลือง"), orderNo: binDocLabel(r),
+      actor: fullName || trI18n("(ไม่รู้ชื่อผู้ใช้)"), as: trI18n("ผู้พิจารณา (ช่อง QA บนใบ)"),
       effect: kind === 'good'
         ? `${trI18n("ปิดออกจากถังเหลือง · บันทึกว่ากลับเข้ากระบวนการวันที่")} ${when}`
-        : 'ส่งให้ฝ่ายผลิตซ่อม (ขั้น 3) → ซ่อมเสร็จแล้ว QA ตรวจรับ (ขั้น 4)',
+        : trI18n("ส่งให้ฝ่ายผลิตซ่อม (ขั้น 3) → ซ่อมเสร็จแล้ว QA ตรวจรับ (ขั้น 4)"),
       warn: BIN_SIGN_WARN,
     })) return;
     setDeciding(r.id);
@@ -674,7 +674,7 @@ export default function QualityBins({ mode = 'full' }) {
        จะถูกด่าน `write-result-discarded` จับ (และของจริงคือล้มแล้วเงียบ) */
     const res = await supabaseDR.from('quality_bin_records').update(patch).eq('id', r.id).select('id');
     const ok = checkWriteRows(res, `${trI18n("บันทึกผลพิจารณา")} "${label}"`,
-      { zeroMsg: 'บันทึกผลไม่สำเร็จ (0 แถว — อาจมีคนแก้ไปก่อน) · รีเฟรชแล้วลองใหม่' });
+      { zeroMsg: trI18n("บันทึกผลไม่สำเร็จ (0 แถว — อาจมีคนแก้ไปก่อน) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
     if (!ok) return;
     if (kind === 'good') {
@@ -699,19 +699,19 @@ export default function QualityBins({ mode = 'full' }) {
   const saveRepair = async () => {
     const f = repairing; if (!f) return;
     const r = f.row;
-    if (!canRecord) { toast.error('ลงผลซ่อมต้องมีสิทธิ์ scrap:record'); return; }
+    if (!canRecord) { toast.error(trI18n("ลงผลซ่อมต้องมีสิทธิ์ scrap:record")); return; }
     if (!guardLines(r.line_name, 'ผลซ่อมของในถังเหลือง') || !guardSigner()) return;
     const okQ = numOrNull(f.ok) ?? 0; const ngQ = numOrNull(f.ng) ?? 0;
     const qty = Number(r.qty) || 0;
-    if (okQ < 0 || ngQ < 0) { toast.error('จำนวนติดลบไม่ได้'); return; }
+    if (okQ < 0 || ngQ < 0) { toast.error(trI18n("จำนวนติดลบไม่ได้")); return; }
     if (okQ + ngQ !== qty) { toast.error(`${trI18n("ซ่อมดี + ซ่อมไม่ได้ ต้องรวมเท่ากับจำนวนในใบ")} (${qty} ${trI18n("ชิ้น) — ตอนนี้รวม")} ${okQ + ngQ}`); return; }
-    if (!String(f.detail || '').trim()) { toast.error('กรอกรายละเอียดการซ่อม (ทำอะไร ตาม WI ไหน)'); return; }
+    if (!String(f.detail || '').trim()) { toast.error(trI18n("กรอกรายละเอียดการซ่อม (ทำอะไร ตาม WI ไหน)")); return; }
     setDeciding(r.id);
     const res = await supabaseDR.from('quality_bin_records').update({
       repair_date: today(), repair_by: fullName || null, repair_detail: f.detail.trim(),
       qty_ok: okQ, qty_ng: ngQ, repair_reject_note: null,
     }).eq('id', r.id).eq('qa_decision', 'repair').select('id');
-    const ok = checkWriteRows(res, 'ลงผลซ่อม', { zeroMsg: 'ลงผลซ่อมไม่สำเร็จ (0 แถว — QA อาจเปลี่ยนผลพิจารณาไปแล้ว) · รีเฟรชแล้วลองใหม่' });
+    const ok = checkWriteRows(res, trI18n("ลงผลซ่อม"), { zeroMsg: trI18n("ลงผลซ่อมไม่สำเร็จ (0 แถว — QA อาจเปลี่ยนผลพิจารณาไปแล้ว) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
     if (!ok) return;
     setRepairing(null);
@@ -722,15 +722,15 @@ export default function QualityBins({ mode = 'full' }) {
 
   /* ═══ ขั้น 4 — QA ตรวจรับงานซ่อม (ผ่าน = กลับเข้ากระบวนการ · NG ที่เหลือ → ถังแดง) ═══ */
   const acceptRepair = async (r) => {
-    if (!canDecide) { toast.error('ตรวจรับงานซ่อมได้เฉพาะ QA (สิทธิ์ qa:bin_decide)'); return; }
+    if (!canDecide) { toast.error(trI18n("ตรวจรับงานซ่อมได้เฉพาะ QA (สิทธิ์ qa:bin_decide)")); return; }
     if (deciding) return;
     if (!guardLines(r.line_name, 'ตรวจรับงานซ่อม') || !guardSigner()) return;
     const okQ = Number(r.qty_ok) || 0; const ngQ = Number(r.qty_ng) || 0;
     const when = today();
     if (!await confirmSign({
       what: `${trI18n("ตรวจรับงานซ่อม — ดี")} ${okQ.toLocaleString()} ${trI18n("ชิ้น")}${ngQ ? ` · ${trI18n("ซ่อมไม่ได้")} ${ngQ.toLocaleString()} ${trI18n("ชิ้น")}` : ''}`,
-      docLabel: 'ใบถังเหลือง', orderNo: binDocLabel(r),
-      actor: fullName || '(ไม่รู้ชื่อผู้ใช้)', as: 'QA ผู้ตรวจรับ (ติดแท็กเขียว)',
+      docLabel: trI18n("ใบถังเหลือง"), orderNo: binDocLabel(r),
+      actor: fullName || trI18n("(ไม่รู้ชื่อผู้ใช้)"), as: trI18n("QA ผู้ตรวจรับ (ติดแท็กเขียว)"),
       effect: `${trI18n("ของดีกลับเข้ากระบวนการวันที่")} ${when}${ngQ ? ` · ${ngQ} ${trI18n("ชิ้นที่ซ่อมไม่ได้ย้ายลงถังแดง")}` : ''}`,
       warn: BIN_SIGN_WARN,
     })) return;
@@ -738,7 +738,7 @@ export default function QualityBins({ mode = 'full' }) {
     const res = await supabaseDR.from('quality_bin_records').update({
       return_date: when, repair_accepted_by: fullName || null, repair_accepted_at: new Date().toISOString(),
     }).eq('id', r.id).not('repair_date', 'is', null).select('id');
-    const ok = checkWriteRows(res, 'ตรวจรับงานซ่อม', { zeroMsg: 'ตรวจรับไม่สำเร็จ (0 แถว — ผลซ่อมอาจถูกตีกลับ/แก้ไปแล้ว) · รีเฟรชแล้วลองใหม่' });
+    const ok = checkWriteRows(res, trI18n("ตรวจรับงานซ่อม"), { zeroMsg: trI18n("ตรวจรับไม่สำเร็จ (0 แถว — ผลซ่อมอาจถูกตีกลับ/แก้ไปแล้ว) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
     if (!ok) return;
     toast.success(`✅ ${trI18n("ตรวจรับแล้ว — ดี")} ${okQ} ${trI18n("ชิ้นกลับเข้ากระบวนการ")}`);
@@ -750,49 +750,49 @@ export default function QualityBins({ mode = 'full' }) {
   /* ↩️ ตีกลับงานซ่อม — เดิม window.prompt (กล่องของเบราว์เซอร์ ไม่ตรงหน้าตาระบบ · 16/11) ⇒ โมดัลกรอกเหตุผล
      เปิดโมดัลได้เมื่อผ่านด่านสิทธิ์แล้วเท่านั้น · ด่านทั้งหมดเช็คซ้ำอีกรอบตอนกดบันทึก (rejectRepair) */
   const openReject = (r) => {
-    if (!canDecide) { toast.error('ตีกลับงานซ่อมได้เฉพาะ QA (สิทธิ์ qa:bin_decide)'); return; }
+    if (!canDecide) { toast.error(trI18n("ตีกลับงานซ่อมได้เฉพาะ QA (สิทธิ์ qa:bin_decide)")); return; }
     setRejecting({ row: r, reason: '' });
   };
   const rejectRepair = async (r, reasonIn) => {
-    if (!canDecide) { toast.error('ตีกลับงานซ่อมได้เฉพาะ QA (สิทธิ์ qa:bin_decide)'); return; }
+    if (!canDecide) { toast.error(trI18n("ตีกลับงานซ่อมได้เฉพาะ QA (สิทธิ์ qa:bin_decide)")); return; }
     if (deciding) return;
     if (!guardLines(r.line_name, 'ตีกลับงานซ่อม') || !guardSigner()) return;
     /* ต้องพิมพ์เหตุผล = ด่านอยู่แล้ว ไม่ถามซ้ำ (กฎ "ห้ามถามพร่ำเพรื่อ") */
     const reason = String(reasonIn || '');
-    if (!reason.trim()) { toast.error('ต้องใส่เหตุผลการตีกลับ'); return; }
+    if (!reason.trim()) { toast.error(trI18n("ต้องใส่เหตุผลการตีกลับ")); return; }
     setDeciding(r.id);
     const res = await supabaseDR.from('quality_bin_records').update({
       repair_date: null, qty_ok: null, qty_ng: null,
       repair_reject_note: reason.trim(), repair_reject_count: (Number(r.repair_reject_count) || 0) + 1,
     }).eq('id', r.id).is('return_date', null).select('id');
-    const ok = checkWriteRows(res, 'ตีกลับงานซ่อม', { zeroMsg: 'ตีกลับไม่สำเร็จ (0 แถว — อาจตรวจรับไปแล้ว) · รีเฟรชแล้วลองใหม่' });
+    const ok = checkWriteRows(res, trI18n("ตีกลับงานซ่อม"), { zeroMsg: trI18n("ตีกลับไม่สำเร็จ (0 แถว — อาจตรวจรับไปแล้ว) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
     if (!ok) return;
     setRejecting(null);
-    toast.success('↩️ ตีกลับให้ฝ่ายผลิตซ่อมใหม่แล้ว');
+    toast.success(trI18n("↩️ ตีกลับให้ฝ่ายผลิตซ่อมใหม่แล้ว"));
     notifyStep('qbin_repair_rejected', r, [`↩️ QA ${trI18n("ตีกลับงานซ่อม")}: ${reason.trim()}`]);
     load();
   };
 
   /** 🔴 เสียแน่ → ตัดสิน scrap แล้วย้ายลงถังแดง (ใช้ตัวเดิม `toRed` ที่ผูก from_yellow_id ให้) */
   const decideScrap = async (r) => {
-    if (!canDecide) { toast.error('ตัดสินผลถังเหลืองได้เฉพาะ QA (สิทธิ์ qa:bin_decide)'); return; }
+    if (!canDecide) { toast.error(trI18n("ตัดสินผลถังเหลืองได้เฉพาะ QA (สิทธิ์ qa:bin_decide)")); return; }
     if (deciding) return;
     if (!guardLines(r.line_name, 'ผลพิจารณาของในถังเหลือง') || !guardSigner()) return;
     /* 🔴 "เสียแน่" = ตัดของทิ้งจริง + เปิดสายขออนุมัติทำลาย ⇒ ต้องถามยืนยันเหมือนกัน (เดิมไม่ถามเลย) */
     if (!await confirmSign({
       what: `${trI18n("ผลพิจารณา \"เสียแน่ — ซ่อมไม่ได้")}" ${(Number(r.qty) || 0).toLocaleString()} ${trI18n("ชิ้น")}`,
-      docLabel: 'ใบถังเหลือง', orderNo: binDocLabel(r),
-      actor: fullName || '(ไม่รู้ชื่อผู้ใช้)', as: 'ผู้พิจารณา (ช่อง QA บนใบ)',
-      effect: 'ติดแท็กแดง → ย้ายลงถังแดง เพื่อออกใบขออนุมัติทำลายตาม DOA',
+      docLabel: trI18n("ใบถังเหลือง"), orderNo: binDocLabel(r),
+      actor: fullName || trI18n("(ไม่รู้ชื่อผู้ใช้)"), as: trI18n("ผู้พิจารณา (ช่อง QA บนใบ)"),
+      effect: trI18n("ติดแท็กแดง → ย้ายลงถังแดง เพื่อออกใบขออนุมัติทำลายตาม DOA"),
       warn: BIN_SIGN_WARN,
     })) return;
     setDeciding(r.id);
     const res = await supabaseDR.from('quality_bin_records')
       .update({ qa_decision: 'scrap', qa_decision_at: new Date().toISOString(), qa_by: fullName || null })
       .eq('id', r.id).select('id');
-    const ok = checkWriteRows(res, 'บันทึกผลพิจารณา "เสียแน่"',
-      { zeroMsg: 'บันทึกผลไม่สำเร็จ (0 แถว — อาจมีคนแก้ไปก่อน) · รีเฟรชแล้วลองใหม่' });
+    const ok = checkWriteRows(res, trI18n("บันทึกผลพิจารณา \"เสียแน่\""),
+      { zeroMsg: trI18n("บันทึกผลไม่สำเร็จ (0 แถว — อาจมีคนแก้ไปก่อน) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
     if (!ok) return;
     /* ส่งแถวที่ "ตัดสินแล้ว" เข้า toRed — ไม่งั้นมันอ่าน qa_decision เก่า (null) แล้วหาจำนวนไม่เจอ */
@@ -801,7 +801,7 @@ export default function QualityBins({ mode = 'full' }) {
 
   const doPrint = async () => {
     const ok = await printQualityBin({ bin, records: filtered });
-    if (!ok) toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน');
+    if (!ok) toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน"));
   };
 
   const B = BINS.find(b => b.key === bin);

@@ -53,8 +53,8 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
 
   const savePlan = async () => {
     const m = planModal;
-    if (!m.part_id) return toast.error('เลือกพาร์ท');
-    if (!m.tool_name?.trim()) return toast.error('กรอกชื่อเครื่องมือ');
+    if (!m.part_id) return toast.error(tr("เลือกพาร์ท"));
+    if (!m.tool_name?.trim()) return toast.error(tr("กรอกชื่อเครื่องมือ"));
     if (rowBlocked({ part_id: m.part_id })) return;
     if (m.id && rowBlocked(planOf(m.id))) return;
     setSaving(true);
@@ -82,7 +82,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
       } else toast.info(`${tr("ไม่มีแม่แบบขั้นงานของชนิด")} "${TOOL_KIND[m.tool_kind]?.label}" — ${tr("เพิ่มขั้นเองได้")}`);
     }
     setSaving(false);
-    toast.success('บันทึกแผนแล้ว'); setPlanModal(null);
+    toast.success(tr("บันทึกแผนแล้ว")); setPlanModal(null);
     setOpenIds(s => new Set(s).add(res.data.id));
     onChanged();
   };
@@ -95,7 +95,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
   };
   const saveStep = async () => {
     const m = stepModal;
-    if (!m.name?.trim()) return toast.error('กรอกชื่อขั้นงาน');
+    if (!m.name?.trim()) return toast.error(tr("กรอกชื่อขั้นงาน"));
     if (rowBlocked(planOf(m.tooling_id), 'ขั้นงานของแผนนี้')) return;
     setSaving(true);
     const pct = Math.max(0, Math.min(100, Number(m.progress_pct) || 0));

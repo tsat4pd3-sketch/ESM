@@ -146,7 +146,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
   const [busy, setBusy] = useState(null);
   const rpc = async (key, fn, args, okMsg) => {
     // ด่านชั้นเขียนจริง — ไม่พึ่งการซ่อนปุ่ม (monitor = ห้ามขยับยอดเด็ดขาด)
-    if (readOnly) { toast.error('หน้านี้ดูอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง'); return null; }
+    if (readOnly) { toast.error(tr("หน้านี้ดูอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง")); return null; }
     setBusy(key);
     const { data, error } = await supabaseDR.rpc(fn, args);
     setBusy(null);
@@ -220,7 +220,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
   const [woFor, setWoFor] = useState(null);
   const [woReason, setWoReason] = useState('');
   const doWriteoff = async (g) => {
-    if (!woReason.trim()) { toast.error('ต้องใส่เหตุผลการตัดยอด'); return; }
+    if (!woReason.trim()) { toast.error(tr("ต้องใส่เหตุผลการตัดยอด")); return; }
     if (!await askConfirm(`${tr("ตัดยอดค้างที่")} ${g.vendor} ${tr("ทั้งหมด")} ${fmt(g.open)} ${tr("ชิ้น")} (${g.orders} ${tr("ใบ)?\\nย้อนไม่ได้ — ใบจะถูกปิด")}`)) return;
     const ok = await rpc(`wo|${g.vendor}`, 'plating_writeoff', { p_vendor: g.vendor, p_order_ids: null, p_reason: woReason.trim(), p_by: by() },
       (d) => `✂️ ${tr("ตัดยอดค้าง")} ${g.vendor} ${fmt(d?.qty)} ${tr("ชิ้น")} (${d?.orders} ${tr("ใบ")})`);
@@ -241,9 +241,9 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
     const t = direct.find(x => x.fg === fg);
     const qv = Number(whQty[a.after]);
     const toLoc = t ? locOf(t.fg) : null;
-    if (!t) { toast.error('เลือก FG ที่จะแปลงเข้า'); return; }
+    if (!t) { toast.error(tr("เลือก FG ที่จะแปลงเข้า")); return; }
     if (!toLoc) { toast.error(`${tr("ยังไม่มีกฎรับเข้าคลังของ")} ${t.fg} — ${tr("ตั้งที่ /line-stock?tab=settings&set=inflow ก่อน")}`); return; }
-    if (!(qv > 0)) { toast.error('ใส่จำนวน'); return; }
+    if (!(qv > 0)) { toast.error(tr("ใส่จำนวน")); return; }
     const ok = await rpc(`wh|${a.after}`, 'plating_to_wh', {
       p_after: a.after, p_fg: t.fg, p_qty: qv, p_from_loc: a.loc, p_to_loc: toLoc, p_note: null, p_by: by(),
     }, (d) => `🏬 ${tr("ส่ง")} ${a.after} ${fmt(qv)} → ${toLoc} ${tr("เป็น")} ${t.fg} ${fmt(d?.fg_qty)} ${tr("ชิ้น")}`);
@@ -256,7 +256,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
   const [linkPick, setLinkPick] = useState({});      // after → before ที่เลือก
   const doLink = async (r) => {
     const before = linkPick[r.after];
-    if (!before) { toast.error('เลือกเลขก่อนชุบก่อน'); return; }
+    if (!before) { toast.error(tr("เลือกเลขก่อนชุบก่อน")); return; }
     const ok = await rpc(`link|${r.after}`, 'plating_setup_route', {
       p_before: before, p_after: r.after, p_after_name: null, p_vendor: null, p_process_type: null, p_by: by(),
     }, `🌳 ${tr("ผูก")} BOM ${r.after} ← ${before} ${tr("แล้ว")}`);

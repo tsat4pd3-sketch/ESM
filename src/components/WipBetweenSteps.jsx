@@ -130,7 +130,7 @@ export default function WipBetweenSteps() {
 
   const saveCount = async () => {
     const qty = Number(countQty);
-    if (!(qty >= 0)) { toast.error('กรอกจำนวนที่นับได้จริง (0 ขึ้นไป)'); return; }
+    if (!(qty >= 0)) { toast.error(tr("กรอกจำนวนที่นับได้จริง (0 ขึ้นไป)")); return; }
     setSaving(true);
     try {
       const { error } = await supabaseDR.from('wip_adjustments').insert({
@@ -143,7 +143,7 @@ export default function WipBetweenSteps() {
       load();
     } catch (e) {
       toast.error(String(e.message || '').includes('wip_adjustments')
-        ? 'ยังไม่ได้ apply migration 20260818_wip_adjustments_dr — แจ้ง admin แล้วค่อยนับจริงได้'
+        ? tr("ยังไม่ได้ apply migration 20260818_wip_adjustments_dr — แจ้ง admin แล้วค่อยนับจริงได้")
         : (tr('บันทึกไม่สำเร็จ') + ': ') + (e.message || e));
     } finally { setSaving(false); }
   };

@@ -15,6 +15,7 @@ import { supabase } from '../supabaseClient'
 import { toast } from '../components/Toast'
 import { checkWriteRows } from '../utils/dbWrite'
 import { amMonthlySignoffText } from '../utils/amApproval'
+import { tr } from '../utils/i18n.js';
 
 export const AM_SIGNOFF_TABLE = 'am_monthly_signoffs'
 const COLS = 'id, month, line_name, shift, snapshot, signed_by, signed_by_name, position, position_rank, signature_url, signed_at, note, status, revoked_by, revoked_by_name, revoked_at, revoke_reason'
@@ -53,8 +54,8 @@ export function signoffsByLine(rows = []) {
  */
 export async function signAmMonthly({ verdict, opensOn, month, shift, lineName, snapshot, userId,
   fullName, position, positionRank, signatureUrl, note }) {
-  if (!verdict?.ok) { toast.error(amMonthlySignoffText(verdict, { opensOn }) || 'ลงนามไม่ได้'); return false }
-  if (!snapshot || !userId) { toast.error('ลงนามไม่ได้ — ยังไม่มีสรุปของไลน์นี้ หรือยังไม่รู้ตัวตนผู้ลงนาม'); return false }
+  if (!verdict?.ok) { toast.error(amMonthlySignoffText(verdict, { opensOn }) || tr("ลงนามไม่ได้")); return false }
+  if (!snapshot || !userId) { toast.error(tr("ลงนามไม่ได้ — ยังไม่มีสรุปของไลน์นี้ หรือยังไม่รู้ตัวตนผู้ลงนาม")); return false }
   const res = await supabase.from(AM_SIGNOFF_TABLE).insert({
     month, shift, line_name: lineName, snapshot,
     signed_by: userId, signed_by_name: fullName || null,
@@ -63,14 +64,14 @@ export async function signAmMonthly({ verdict, opensOn, month, shift, lineName, 
     status: 'signed',
   }).select('id')
   if (res.error?.code === '23505') {
-    toast.error('ไลน์นี้มีคนลงนามเดือน/กะนี้ไปแล้ว (เพิ่งลงนามระหว่างที่คุณเปิดจออยู่) — รีเฟรชเพื่อดูลายเซ็นล่าสุด')
+    toast.error(tr("ไลน์นี้มีคนลงนามเดือน/กะนี้ไปแล้ว (เพิ่งลงนามระหว่างที่คุณเปิดจออยู่) — รีเฟรชเพื่อดูลายเซ็นล่าสุด"))
     return false
   }
   if (isMissingTableError(res.error)) {
-    toast.error('ยังลงนามไม่ได้ — ตาราง am_monthly_signoffs ยังไม่ถูกสร้างบน Main (รอ admin apply migration)')
+    toast.error(tr("ยังลงนามไม่ได้ — ตาราง am_monthly_signoffs ยังไม่ถูกสร้างบน Main (รอ admin apply migration)"))
     return false
   }
-  return checkWriteRows(res, 'ลงนามทบทวน AM รายเดือน')
+  return checkWriteRows(res, tr("ลงนามทบทวน AM รายเดือน"))
 }
 
 /**
@@ -78,12 +79,12 @@ export async function signAmMonthly({ verdict, opensOn, month, shift, lineName, 
  * @returns {Promise<boolean>}
  */
 export async function revokeAmMonthly({ verdict, id, reason, userId, fullName }) {
-  if (!verdict?.ok) { toast.error(amMonthlySignoffText(verdict) || 'เพิกถอนไม่ได้'); return false }
+  if (!verdict?.ok) { toast.error(amMonthlySignoffText(verdict) || tr("เพิกถอนไม่ได้")); return false }
   const res = await supabase.from(AM_SIGNOFF_TABLE).update({
     status: 'revoked', revoked_by: userId, revoked_by_name: fullName || null,
     revoked_at: new Date().toISOString(), revoke_reason: String(reason || '').trim(),
   }).eq('id', id).eq('status', 'signed').select('id')
-  return checkWriteRows(res, 'เพิกถอนลายเซ็น', {
-    zeroMsg: 'เพิกถอนไม่สำเร็จ: ลายเซ็นนี้ถูกเพิกถอนไปแล้ว หรือบัญชีนี้ไม่มีสิทธิ์ "AM: ลงนามทบทวนรายเดือน" — รีเฟรชแล้วลองใหม่',
+  return checkWriteRows(res, tr("เพิกถอนลายเซ็น"), {
+    zeroMsg: tr("เพิกถอนไม่สำเร็จ: ลายเซ็นนี้ถูกเพิกถอนไปแล้ว หรือบัญชีนี้ไม่มีสิทธิ์ \"AM: ลงนามทบทวนรายเดือน\" — รีเฟรชแล้วลองใหม่"),
   })
 }

@@ -158,7 +158,7 @@ function SetPairNote({ set, products, role, onDone, prodLines = [] }) {
     if (!await askConfirm(
       `${tr("ตั้งให้")} ${a} ↔ ${b} ${tr("เป็นคู่ RH/LH ในทะเบียนสินค้า")}?\n`
       + (olds.length ? `\n⚠️ ${tr("จะปลดคู่เดิมออกก่อน")}: ${olds.join(', ')}\n` : '')
-      + '\nมีผลกับการคำนวณ OEE ของทั้ง 2 พาร์ท (ยุบ shot งานคู่)')) return;
+      + tr("\nมีผลกับการคำนวณ OEE ของทั้ง 2 พาร์ท (ยุบ shot งานคู่)"))) return;
 
     setBusy(true);
     try {
@@ -465,24 +465,24 @@ export default function DieRegistry() {
       .sort((a, b) => String(a.ext?.die_no || '~').localeCompare(String(b.ext?.die_no || '~')));
   };
   const saveShare = async (s) => {
-    if (!inScope(s.line_name)) return toast.error('ชุดนี้อยู่นอกส่วนงานของคุณ');
-    if (!addShare?.machineId) return toast.error('เลือกแม่พิมพ์ที่จะใช้ร่วมก่อน');
+    if (!inScope(s.line_name)) return toast.error(tr("ชุดนี้อยู่นอกส่วนงานของคุณ"));
+    if (!addShare?.machineId) return toast.error(tr("เลือกแม่พิมพ์ที่จะใช้ร่วมก่อน"));
     setSaving(true);
     const ok = checkWrite(await supabaseDR.from('die_set_shared_dies').insert({
       die_set_id: s.id, machine_id: addShare.machineId, op_seq: numOrNull(addShare.opSeq),
-    }), 'เพิ่มแม่พิมพ์ใช้ร่วม');
+    }), tr("เพิ่มแม่พิมพ์ใช้ร่วม"));
     setSaving(false);
     if (!ok) return;
-    toast.success('เพิ่มแม่พิมพ์ใช้ร่วมแล้ว');
+    toast.success(tr("เพิ่มแม่พิมพ์ใช้ร่วมแล้ว"));
     setAddShare(null); load();
   };
   const removeShare = async (s, d) => {
-    if (!inScope(s.line_name)) return toast.error('ชุดนี้อยู่นอกส่วนงานของคุณ');
+    if (!inScope(s.line_name)) return toast.error(tr("ชุดนี้อยู่นอกส่วนงานของคุณ"));
     if (!await askConfirm(`${tr("เลิกใช้แม่พิมพ์")} ${d.ext?.die_no || d.machine_no} ${tr("ร่วมในชุด")} ${s.set_code || s.part_name}?\n(${tr("แม่พิมพ์ยังอยู่ชุดบ้านเหมือนเดิม ไม่ถูกลบ")})`)) return;
     // delete ที่ RLS ปฏิเสธ = "สำเร็จ 0 แถว" ⇒ ต้องนับแถว (กฎเหล็ก DB ข้อ 2)
     if (!checkWriteRows(await supabaseDR.from('die_set_shared_dies').delete()
-      .eq('die_set_id', s.id).eq('machine_id', d.id).select('machine_id'), 'เลิกใช้ร่วม')) return;
-    toast.success('เลิกใช้ร่วมแล้ว'); load();
+      .eq('die_set_id', s.id).eq('machine_id', d.id).select('machine_id'), tr("เลิกใช้ร่วม"))) return;
+    toast.success(tr("เลิกใช้ร่วมแล้ว")); load();
   };
 
   /* ── 📥 Export Excel ให้ทีม DIE ไล่ข้อมูล (05/11) ─────────────────
@@ -524,7 +524,7 @@ export default function DieRegistry() {
   /* ── บันทึกชุด ─────────────────────────────────────────────── */
   const saveSet = async () => {
     const f = editSet;
-    if (!f.part_name?.trim()) return toast.error('กรอกชื่อพาร์ท/ชื่อชุดก่อน');
+    if (!f.part_name?.trim()) return toast.error(tr("กรอกชื่อพาร์ท/ชื่อชุดก่อน"));
     setSaving(true);
     const payload = {
       set_code: f.set_code?.trim() || null,
@@ -546,7 +546,7 @@ export default function DieRegistry() {
       : await supabaseDR.from('die_sets').insert(payload);
     setSaving(false);
     if (error) return toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message);
-    toast.success('บันทึกชุดแม่พิมพ์แล้ว');
+    toast.success(tr("บันทึกชุดแม่พิมพ์แล้ว"));
     invalidateDieSetKinds(); // ใบแจ้งซ่อมแม่พิมพ์เติม "ชนิดอุปกรณ์" จากรูปแบบชุด — ล้าง cache ให้เห็นค่าใหม่
     setEditSet(null); load();
   };
@@ -581,7 +581,7 @@ export default function DieRegistry() {
     const { error } = await supabaseDR.from('equipment_die').upsert(payload, { onConflict: 'machine_id' });
     setSaving(false);
     if (error) return toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message);
-    toast.success('บันทึกแม่พิมพ์แล้ว');
+    toast.success(tr("บันทึกแม่พิมพ์แล้ว"));
     invalidateDieSetKinds(); // ประเภท OP ของแม่พิมพ์ = ตัวเติม "ชนิดอุปกรณ์" ในใบแจ้งซ่อม — ล้าง cache ให้เห็นค่าใหม่
     setEditDie(null); load();
   };

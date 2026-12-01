@@ -63,13 +63,13 @@ export default function MtnOutsourcePanel({ order, parts = [], fullName = '', ca
      ลำดับบังคับ: จองสถานะก่อน → ขยับสต็อก → สต็อกล้มคืนสถานะ (กฎเหล็ก DB ข้อ 6) */
   const receive = async (row, qtyBack, note) => {
     const q = num(qtyBack);
-    if (!q || q <= 0) return toast.error('ใส่จำนวนที่รับกลับ');
+    if (!q || q <= 0) return toast.error(tr("ใส่จำนวนที่รับกลับ"));
     setBusy(true);
     try {
       const claim = await supabaseDR.from('mtn_outsource_parts')
         .update({ back_at: new Date().toISOString(), back_by: fullName || null, updated_at: new Date().toISOString(), updated_by_name: fullName || null })
         .eq('id', row.id).is('back_at', null).is('cancelled_at', null).select('id');
-      if (!checkWriteRows(claim, 'รับของกลับจากร้านซ่อม')) { setBusy(false); return; }
+      if (!checkWriteRows(claim, tr("รับของกลับจากร้านซ่อม"))) { setBusy(false); return; }
 
       /* ของนอกทะเบียน (`part_id` ว่าง) = ไม่มีที่ให้เข้าสต็อก — จบแค่สถานะ ต้องบอกบนจอ */
       if (!row.part_id) {
@@ -106,11 +106,11 @@ export default function MtnOutsourcePanel({ order, parts = [], fullName = '', ca
   const cancel = async (row) => {
     const reason = window.prompt(`${tr("ยกเลิกรายการ")} "${row.part_name}" — ${tr("เพราะอะไร? (ซ่อมไม่ได้ / ไม่เอากลับ")})`);
     if (reason == null) return;
-    if (!reason.trim()) return toast.error('ต้องใส่เหตุผล');
+    if (!reason.trim()) return toast.error(tr("ต้องใส่เหตุผล"));
     const r = await supabaseDR.from('mtn_outsource_parts')
       .update({ cancelled_at: new Date().toISOString(), cancel_reason: reason.trim(), updated_at: new Date().toISOString(), updated_by_name: fullName || null })
       .eq('id', row.id).is('back_at', null).is('cancelled_at', null).select('id');
-    if (checkWriteRows(r, 'ยกเลิกรายการส่งซ่อมนอก')) load();
+    if (checkWriteRows(r, tr("ยกเลิกรายการส่งซ่อมนอก"))) load();
   };
 
   if (!orderId) return null;
@@ -207,8 +207,8 @@ function AddForm({ parts, fullName, orderId, onCancel, onDone }) {
 
   const save = async () => {
     const qty = num(f.qty);
-    if (!f.part_name.trim()) return toast.error('เลือกหรือพิมพ์ชื่ออะไหล่');
-    if (!qty || qty <= 0) return toast.error('ใส่จำนวนที่ส่งไปซ่อม');
+    if (!f.part_name.trim()) return toast.error(tr("เลือกหรือพิมพ์ชื่ออะไหล่"));
+    if (!qty || qty <= 0) return toast.error(tr("ใส่จำนวนที่ส่งไปซ่อม"));
     setBusy(true);
     const ok = checkWrite(await supabaseDR.from('mtn_outsource_parts').insert({
       order_id: orderId,
@@ -222,7 +222,7 @@ function AddForm({ parts, fullName, orderId, onCancel, onDone }) {
       note: f.note.trim() || null,
       sent_by: fullName || null,
       updated_by_name: fullName || null,
-    }), 'บันทึกของส่งซ่อมนอก');
+    }), tr("บันทึกของส่งซ่อมนอก"));
     setBusy(false);
     if (ok) onDone();
   };

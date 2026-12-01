@@ -303,7 +303,7 @@ export default function PermissionsManagement() {
     /* 🔴 ด่านของ "คนที่เปิดจอนี้" (QC audit 2026-10-06) — เดิมหน้านี้ไม่เช็คสิทธิ์ผู้ดูเลย
        (`role` ในพารามิเตอร์คือ role ของ**คอลัมน์** ไม่ใช่ของผู้ใช้) ⇒ ใครที่ถือ `page:/permissions`
        ได้ matrix ที่ติ๊กได้ทุกช่อง · `canSeeded` = deploy-safe (ยังไม่ apply migration ⇒ admin เท่านั้น) */
-    if (!canManage) { toast.error('ไม่มีสิทธิ์แก้ตารางสิทธิ์ (ต้องมี permissions:manage)'); return; }
+    if (!canManage) { toast.error(tr("ไม่มีสิทธิ์แก้ตารางสิทธิ์ (ต้องมี permissions:manage)")); return; }
     // ยืนยันเฉพาะตอน "ปิดสิทธิ์" (current=true→false) — มีผลทุกเครื่องทันที กันแตะ matrix พลาด
     // (เปิดสิทธิ์ = additive ไม่ต้องถาม ให้แก้ matrix ลื่น)
     if (current && !await askConfirm(`${tr("ปิดสิทธิ์")} "${permissionKey}" ${tr("ของ")} role "${role}" ?\n\n${tr("มีผลทุกเครื่องทันที — ผู้ใช้ role นี้จะเข้า/ทำสิ่งนี้ไม่ได้")}`)) return;
@@ -332,9 +332,9 @@ export default function PermissionsManagement() {
     const revert = () => setRows(prev => existed
       ? prev.map(r => (r.role === role && r.permission_key === permissionKey) ? { ...r, allowed: current } : r)
       : prev.filter(r => !(r.role === role && r.permission_key === permissionKey)));
-    if (!checkWrite(res, 'บันทึกสิทธิ์')) { revert(); return; }
+    if (!checkWrite(res, tr("บันทึกสิทธิ์"))) { revert(); return; }
     if (!(res.data || []).length) {
-      toast.error('บันทึกไม่ติด (0 แถว) — ไม่มีสิทธิ์แก้ทะเบียนสิทธิ์ (ต้องมี permissions:manage)');
+      toast.error(tr("บันทึกไม่ติด (0 แถว) — ไม่มีสิทธิ์แก้ทะเบียนสิทธิ์ (ต้องมี permissions:manage)"));
       revert();
       return;
     }

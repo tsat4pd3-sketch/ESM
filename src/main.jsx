@@ -6,6 +6,7 @@ import { LangProvider } from './utils/useLang.js'   // 🌐 ปุ่มสล�
 import { onMasterLoadFail } from './utils/masterCache.js'
 import { hasPendingInput } from './utils/pendingInput.js'
 import { toast } from './components/Toast'
+import { tr } from './utils/i18n';
 
 /* 🔴 โหลดทะเบียน (master) ไม่สำเร็จ = ต้องเห็นบนจอ ห้ามเงียบ (2026-10-04)
    เคส 30/09: คิวรีล้มเงียบ → ลิสต์ว่างถูก cache ทับ 4 ชม. → หน้างานนึกว่าข้อมูลหาย
@@ -16,8 +17,8 @@ onMasterLoadFail((key, err, { hadFallback }) => {
   if (Date.now() - lastFailAt < 10_000) return;
   lastFailAt = Date.now();
   toast.error(hadFallback
-    ? 'โหลดข้อมูลทะเบียนไม่สำเร็จ — กำลังแสดงของเดิมที่เก็บไว้ อาจไม่ใช่ล่าสุด (กดรีเฟรชอีกครั้ง)'
-    : 'โหลดข้อมูลทะเบียนไม่สำเร็จ — บางรายการอาจยังไม่ขึ้น กรุณากดรีเฟรช (Ctrl+Shift+R)');
+    ? tr("โหลดข้อมูลทะเบียนไม่สำเร็จ — กำลังแสดงของเดิมที่เก็บไว้ อาจไม่ใช่ล่าสุด (กดรีเฟรชอีกครั้ง)")
+    : tr("โหลดข้อมูลทะเบียนไม่สำเร็จ — บางรายการอาจยังไม่ขึ้น กรุณากดรีเฟรช (Ctrl+Shift+R)"));
   console.warn('[masterLoadFail]', key, err);
 });
 

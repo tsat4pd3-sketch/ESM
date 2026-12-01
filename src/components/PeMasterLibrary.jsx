@@ -43,7 +43,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
   };
   const confirmMaster = (m) => write('ยืนยันกระบวนการ', () => supabase.from('pe_master_processes').update({ confirmed_by: fullName || tr('ไม่ระบุชื่อ'), confirmed_at: new Date().toISOString() }).eq('id', m.id));
   const saveMp = async () => {
-    const m = mpModal; if (!m.name?.trim()) return toast.error('กรอกชื่อ');
+    const m = mpModal; if (!m.name?.trim()) return toast.error(tr("กรอกชื่อ"));
     const row = { name: m.name.trim(), kind: m.kind, process_type: m.process_type?.trim() || null, description: m.description?.trim() || null, is_active: m.is_active !== false,
       family_tags: String(m.tags || '').split(',').map(s => s.trim()).filter(Boolean) };
     const ok = await write('บันทึกกระบวนการ', () => m.id ? supabase.from('pe_master_processes').update(row).eq('id', m.id)
@@ -51,7 +51,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
     if (ok) setMpModal(null);
   };
   const saveItem = async () => {
-    const it = itemModal; if (!it.failure_mode?.trim()) return toast.error('กรอก Failure Mode');
+    const it = itemModal; if (!it.failure_mode?.trim()) return toast.error(tr("กรอก Failure Mode"));
     const num = (v) => (v === '' || v == null ? null : Number(v));
     const row = { seq: Number(it.seq) || 0, requirement: it.requirement?.trim() || null, failure_mode: it.failure_mode.trim(), effects: it.effects?.trim() || null, severity: num(it.severity), classification: it.classification || null,
       causes: it.causes?.trim() || null, prevention: it.prevention?.trim() || null, occurrence: num(it.occurrence), detection_ctrl: it.detection_ctrl?.trim() || null, detection: num(it.detection), best_practice: it.best_practice?.trim() || null, is_active: it.is_active !== false };
@@ -70,14 +70,14 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
     let m = null;
     if (p.kind === 'improve' && p.master_item_id) {
       m = itemById[p.master_item_id];
-      if (!m) return toast.error('ไม่พบ master item แล้ว (ถูกลบ?) — ปฏิเสธข้อเสนอนี้แทน');
+      if (!m) return toast.error(tr("ไม่พบ master item แล้ว (ถูกลบ?) — ปฏิเสธข้อเสนอนี้แทน"));
     }
     setSaving(true);
     const { data: claimed, error: eClaim } = await supabase.from('pe_master_proposals')
       .update({ status: 'accepted', decided_by: fullName || tr('ไม่ระบุชื่อ'), decided_at: new Date().toISOString() })
       .eq('id', p.id).eq('status', 'proposed').select('id');
     if (eClaim) { setSaving(false); return toast.error(`${tr("รับข้อเสนอไม่สำเร็จ")}: ${eClaim.message}`); }
-    if (!claimed?.length) { setSaving(false); onChanged(); return toast.error('ข้อเสนอนี้ถูกตัดสินไปแล้ว (หรือไม่มีสิทธิ์) — โหลดรายการใหม่ให้แล้ว'); }
+    if (!claimed?.length) { setSaving(false); onChanged(); return toast.error(tr("ข้อเสนอนี้ถูกตัดสินไปแล้ว (หรือไม่มีสิทธิ์) — โหลดรายการใหม่ให้แล้ว")); }
 
     let err;
     if (m) {
@@ -96,7 +96,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
       const { data: back, error: eBack } = await supabase.from('pe_master_proposals')
         .update({ status: 'proposed', decided_by: null, decided_at: null }).eq('id', p.id).eq('status', 'accepted').select('id');
       setSaving(false); onChanged();
-      return toast.error(`${tr("รับข้อเสนอไม่สำเร็จ")}: ${err.message}${eBack || !back?.length ? ' — ⚠️ คืนสถานะข้อเสนอไม่สำเร็จ ข้อเสนอค้างเป็น "รับแล้ว" ทั้งที่ master ยังไม่เปลี่ยน แจ้ง admin' : ''}`);
+      return toast.error(`${tr("รับข้อเสนอไม่สำเร็จ")}: ${err.message}${eBack || !back?.length ? tr(" — ⚠️ คืนสถานะข้อเสนอไม่สำเร็จ ข้อเสนอค้างเป็น \"รับแล้ว\" ทั้งที่ master ยังไม่เปลี่ยน แจ้ง admin") : ''}`);
     }
     const { data: vRows, error: eVer } = await supabase.from('pe_master_processes')
       .update({ version: ((masters.find(x => x.id === p.master_process_id)?.version) || 1) + 1 })
@@ -104,10 +104,10 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
     setSaving(false);
     onChanged();
     if (eVer || !vRows?.length) return toast.error(`${tr("อัพเดท master แล้ว แต่ขึ้นเลข version กระบวนการไม่สำเร็จ")}${eVer ? `: ${eVer.message}` : ''} — ${tr("พาร์ทอื่นจะยังไม่เห็นป้าย ⬆️ แจ้ง")} admin`);
-    toast.success('อัพเดท master แล้ว — พาร์ทอื่นที่ถือเวอร์ชันเก่าจะเห็นป้าย ⬆️');
+    toast.success(tr("อัพเดท master แล้ว — พาร์ทอื่นที่ถือเวอร์ชันเก่าจะเห็นป้าย ⬆️"));
   };
   const reject = async () => {
-    const r = rejectModal; if (!r.reason?.trim()) return toast.error('กรอกเหตุผล');
+    const r = rejectModal; if (!r.reason?.trim()) return toast.error(tr("กรอกเหตุผล"));
     const ok = await write('ปฏิเสธข้อเสนอ', () => supabase.from('pe_master_proposals').update({ status: 'rejected', reject_reason: r.reason.trim(), decided_by: fullName || tr('ไม่ระบุชื่อ'), decided_at: new Date().toISOString() }).eq('id', r.id));
     if (ok) setRejectModal(null);
   };

@@ -108,8 +108,8 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
 
   const save = async (extra = {}, msg = 'บันทึกแล้ว ✓') => {
     const f = { ...detail, ...extra };
-    if (!f.customer?.trim()) { toast.error('กรอกชื่อลูกค้า'); return null; }
-    if (!f.defect_desc?.trim()) { toast.error('กรอกอาการที่ลูกค้าแจ้ง'); return null; }
+    if (!f.customer?.trim()) { toast.error(tr("กรอกชื่อลูกค้า")); return null; }
+    if (!f.defect_desc?.trim()) { toast.error(tr("กรอกอาการที่ลูกค้าแจ้ง")); return null; }
     setBusy(true);
     const payload = {
       claim_date: f.claim_date, customer: f.customer.trim(), customer_ref: f.customer_ref?.trim() || null,
@@ -126,7 +126,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
     if (f.id) ({ data: row, error } = await supabase.from('qa_customer_claims').update(payload).eq('id', f.id).select('id').single());
     else {
       const claim_no = await nextDocNo('qa_customer_claims', 'claim_no', 'CLM');
-      if (!claim_no) { setBusy(false); toast.error('ออกเลขที่เคลมไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง'); return null; }
+      if (!claim_no) { setBusy(false); toast.error(tr("ออกเลขที่เคลมไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง")); return null; }
       ({ data: row, error } = await supabase.from('qa_customer_claims').insert({ ...payload, claim_no, created_by: fullName || null }).select('id').single());
     }
     setBusy(false);
@@ -153,7 +153,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
   const cancel = async (c) => {
     const reason = window.prompt(`${tr("ยกเลิก")} ${c.claim_no} — ${tr("เหตุผล (เช่น เปิดซ้ำกับ CLM-xxx / กรอกผิดใบ")}):`);
     if (reason == null) return;
-    if (!reason.trim()) { toast.error('ต้องใส่เหตุผลการยกเลิก'); return; }
+    if (!reason.trim()) { toast.error(tr("ต้องใส่เหตุผลการยกเลิก")); return; }
     setBusy(true);
     const ok = checkWriteRows(await supabase.from('qa_customer_claims').update({
       status: QA_CANCELLED, cancel_reason: reason.trim(), cancelled_by: fullName || null, cancelled_at: new Date().toISOString(),
@@ -170,7 +170,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
     if (!canRecord) return;
     setBusy(true);
     const capa_no = await nextDocNo('qa_capa', 'capa_no', 'CAPA');
-    if (!capa_no) { setBusy(false); toast.error('ออกเลขที่ CAPA ไม่สำเร็จ — ลองใหม่อีกครั้ง'); return; }
+    if (!capa_no) { setBusy(false); toast.error(tr("ออกเลขที่ CAPA ไม่สำเร็จ — ลองใหม่อีกครั้ง")); return; }
     const { data, error } = await supabase.from('qa_capa').insert({
       capa_no, ncr_id: c.ncr_id || null,
       title: `${tr("เคลมลูกค้า")} ${c.customer} — ${c.defect_desc.slice(0, 50)} (${c.claim_no})`,
@@ -180,7 +180,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
     }).select('id').single();
     if (error) { setBusy(false); toast.error(error.message); return; }
     /* นับแถว — ใบ CAPA ถูกสร้างแล้ว ถ้าผูกกลับไม่ติด เคลมจะไม่มี capa_id = ใบ CAPA กำพร้า หาไม่เจอจากเคลม */
-    checkWriteRows(await supabase.from('qa_customer_claims').update({ capa_id: data.id, status: c.status === 'open' ? 'investigating' : c.status }).eq('id', c.id).select('id'), 'ผูก CAPA เข้าเคลม',
+    checkWriteRows(await supabase.from('qa_customer_claims').update({ capa_id: data.id, status: c.status === 'open' ? 'investigating' : c.status }).eq('id', c.id).select('id'), tr("ผูก CAPA เข้าเคลม"),
       { zeroMsg: `${tr("เปิด")} CAPA ${capa_no} ${tr("แล้ว แต่ผูกกลับเข้าเคลมไม่ได้ (0 แถว) — ไปผูกเองที่แท็บ")} CAPA` });
     notifyEvent({
       event: 'qa_capa_opened', type: 'info', ref_table: 'qa_capa', ref_id: data.id,
@@ -400,14 +400,14 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           {!ro && <button style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</button>}
           {!ro && detail.id && detail.status !== 'replied' && (
             <button style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
-              if (!detail.reply_note?.trim()) { toast.error('กรอกสรุปที่ตอบลูกค้าก่อน'); return; }
+              if (!detail.reply_note?.trim()) { toast.error(tr("กรอกสรุปที่ตอบลูกค้าก่อน")); return; }
               save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
             }}>{tr('📤 บันทึกว่าตอบลูกค้าแล้ว')}</button>
           )}
           {canManage && detail.id && isOpenQaDoc(detail) && (
             <button style={btnSt('#22c55e')} disabled={busy} onClick={() => {
               /* ⚠️ ปิดเคลมโดยไม่มี 8D = ไม่มีหลักฐานว่าแก้อะไร — auditor จับข้อนี้แน่ */
-              if (!detail.capa_id) { toast.error('ปิดเคลมไม่ได้ — ต้องเปิด 8D และดำเนินการแก้ไขก่อน'); return; }
+              if (!detail.capa_id) { toast.error(tr("ปิดเคลมไม่ได้ — ต้องเปิด 8D และดำเนินการแก้ไขก่อน")); return; }
               save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
             }}>{tr('✅ ปิดเคลม')}</button>
           )}

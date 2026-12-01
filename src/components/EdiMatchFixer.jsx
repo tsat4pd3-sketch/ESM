@@ -52,7 +52,7 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
   const lbl = (c) => (custLabel ? custLabel(c) : c);
 
   const save = async (shipTo, part, mat, note) => {
-    if (!mat) { toast.error('เลือก MAT SAP ก่อน'); return; }
+    if (!mat) { toast.error(tr("เลือก MAT SAP ก่อน")); return; }
     /* 🔴 คู่นี้ตอบแค่ "ส่งอะไรให้ลูกค้า" (Delivery · shipping chart) ⇒ ต้องเป็นตัวขาย 1xx เสมอ (user 01/10)
        2xx ได้ความต้องการจาก BOM ของ 1xx ที่เรียกมันอยู่แล้ว · ผูก 2xx ตรงๆ = ใบส่งของเป็นงานระหว่างทาง + ความต้องการนับซ้ำ */
     if (!isFgMat(mat)) {
@@ -65,8 +65,8 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
       .upsert({ ship_to: shipTo || '', part_key: normKey(part), customer_part_no: part, mat_no: mat, note: note || null },
         { onConflict: 'ship_to,part_key' })
       .select('id');
-    if (checkWrite(res, 'บันทึกการจับคู่พาร์ท')) {
-      if (!res.data?.length) toast.error('บันทึกไม่สำเร็จ (0 แถว)');
+    if (checkWrite(res, tr("บันทึกการจับคู่พาร์ท"))) {
+      if (!res.data?.length) toast.error(tr("บันทึกไม่สำเร็จ (0 แถว)"));
       else {
         toast.success(`✅ ${tr("จำแล้ว")}: ${part}${shipTo ? ` (${lbl(shipTo)})` : ''} → ${mat} · ${tr("อ่านไฟล์ใหม่")}…`);
         await onSaved?.();

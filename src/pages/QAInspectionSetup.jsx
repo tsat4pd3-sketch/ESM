@@ -285,7 +285,7 @@ export default function QAInspectionSetup() {
   /* ── Part CRUD ── */
   const savePart = async () => {
     const f = partModal;
-    if (!f.part_no.trim()) { toast.error('กรอก Part No.'); return; }
+    if (!f.part_no.trim()) { toast.error(tr("กรอก Part No.")); return; }
     const payload = {
       part_no: f.part_no.trim(), part_name: f.part_name.trim() || null,
       customer: f.customer.trim() || null, model: f.model.trim() || null,
@@ -298,7 +298,7 @@ export default function QAInspectionSetup() {
     };
     /* 🔐 ด่านซ้ำตอนกดจริง — ไลน์ปลายทางมาจากฟอร์ม (เปลี่ยนไลน์ได้) จึงเช็คค่าที่จะเขียนจริง */
     const w = canWriteLine(wctx, f.line_name, lines);
-    if (!w.ok) { toast.info(writeBlockText(w, { what: 'พาร์ทของไลน์นี้' })); return; }
+    if (!w.ok) { toast.info(writeBlockText(w, { what: tr("พาร์ทของไลน์นี้") })); return; }
     /* MAT 1 ตัว = พาร์ท QA 1 ตัว — ซ้ำ = งานเรียกตรวจไม่รู้จะเปิดใบของพาร์ทไหน (อ่านไม่ได้ = ไม่บันทึก) */
     if (payload.mat_no) {
       let dq = supabase.from('qa_parts').select('part_no').eq('mat_no', payload.mat_no).limit(1);
@@ -311,7 +311,7 @@ export default function QAInspectionSetup() {
       ? await supabase.from('qa_parts').update(payload).eq('id', f.id).select().single()
       : await supabase.from('qa_parts').insert({ ...payload, created_by: fullName || null }).select().single();
     if (error) { toast.error(error.code === '23505' ? `Part No. ${f.part_no} ${tr("มีอยู่แล้ว")}` : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
-    toast.success('บันทึก Part แล้ว ✓');
+    toast.success(tr("บันทึก Part แล้ว ✓"));
     setPartModal(null);
     await loadParts();
     setSelId(data.id);
@@ -319,12 +319,12 @@ export default function QAInspectionSetup() {
 
   const delPart = async () => {
     if (!sel) return;
-    if (!partWrite.ok) { toast.info(writeBlockText(partWrite, { what: 'พาร์ทของไลน์นี้' })); return; }
+    if (!partWrite.ok) { toast.info(writeBlockText(partWrite, { what: tr("พาร์ทของไลน์นี้") })); return; }
     /* 🔴 FK ใบตรวจ → พาร์ท = ON DELETE CASCADE (ผลรายจุด/รายชิ้น/action ตามไปด้วย) ⇒ ลบพาร์ทที่เคยตรวจ
        = **ประวัติตรวจทั้งหมดหายถาวร** (audit 19/10) ⇒ เคยตรวจแล้วห้ามลบ ให้ปิดใช้งานแทน · นับไม่ได้ = ห้ามลบ */
     const { count: nSheets, error: eCnt } = await supabase.from('qa_inspection_sheets')
       .select('id', { count: 'exact', head: true }).eq('part_id', sel.id);
-    if (eCnt || nSheets == null) { toast.error('ตรวจประวัติใบตรวจของพาร์ทนี้ไม่สำเร็จ — ยังลบไม่ได้'); return; }
+    if (eCnt || nSheets == null) { toast.error(tr("ตรวจประวัติใบตรวจของพาร์ทนี้ไม่สำเร็จ — ยังลบไม่ได้")); return; }
     if (nSheets > 0) {
       toast.error(`${sel.part_no} ${tr("มีใบตรวจแล้ว")} ${nSheets} ${tr("ใบ — ลบไม่ได้ (ประวัติตรวจจะหายถาวร) ให้แก้พาร์ทเป็น \"ปิดใช้งาน\" แทน")}`);
       return;
@@ -336,9 +336,9 @@ export default function QAInspectionSetup() {
        แล้วเดินไปลบ `qa-drawings/parts/<id>` ทั้งโฟลเดอร์ ⇒ **แถวยังอยู่ แต่แบบหายหมด กู้ไม่ได้**
        แล้วจอยังขึ้น "ลบแล้ว" · ลำดับที่ปลอดภัยมีทางเดียว: ยืนยันแถวหายจริงก่อน ค่อยเก็บกวาดไฟล์ */
     const res = await supabase.from('qa_parts').delete().eq('id', sel.id).select('id');
-    if (!checkWrite(res, 'ลบพาร์ท')) return;
+    if (!checkWrite(res, tr("ลบพาร์ท"))) return;
     if (!(res.data || []).length) {
-      toast.error('ลบไม่สำเร็จ (0 แถว) — สิทธิ์ qa:manage ไม่พอ · แบบและจุดตรวจยังอยู่ครบ');
+      toast.error(tr("ลบไม่สำเร็จ (0 แถว) — สิทธิ์ qa:manage ไม่พอ · แบบและจุดตรวจยังอยู่ครบ"));
       return;
     }
     // แถวหายจริงแล้ว เก็บกวาดไฟล์ drawing ทั้งโฟลเดอร์ กันไฟล์กำพร้าใน storage (best-effort)
@@ -347,7 +347,7 @@ export default function QAInspectionSetup() {
       const paths = (files || []).map(f => `parts/${partId}/${f.name}`);
       if (paths.length) await supabase.storage.from('qa-drawings').remove(paths);
     } catch { /* ลบไฟล์พลาดไม่ต้องกระทบ flow หลัก */ }
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
     setSelId(null);
     loadParts();
   };
@@ -356,7 +356,7 @@ export default function QAInspectionSetup() {
   const sendToSPC = async (it) => {
     /* 🔐 `qa_characteristics` = ตารางเดียวกับแท็บ SPC ที่ปิดไปแล้ว ⇒ ต้องมีด่านเดียวกัน
        (QC audit 15/10 "ประตูที่สอง" — เดิมปุ่มนี้เปิดด้วย canManage ล้วน) */
-    if (!partWrite.ok) { toast.info(writeBlockText(partWrite, { what: 'จุดควบคุมของไลน์นี้' })); return; }
+    if (!partWrite.ok) { toast.info(writeBlockText(partWrite, { what: tr("จุดควบคุมของไลน์นี้") })); return; }
     const { error } = await supabase.from('qa_characteristics').insert({
       part_no: sel.part_no, part_name: sel.part_name || null, line_name: sel.line_name || null,
       characteristic: it.characteristic, unit: it.unit || null,

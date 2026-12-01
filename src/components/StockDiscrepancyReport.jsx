@@ -78,7 +78,7 @@ export default function StockDiscrepancyReport() {
     const ok = checkWriteRows(await supabaseDR.from('stock_discrepancies').update({
       status: 'proposed', proposed_outcome: outcome, proposed_by: fullName || null, proposed_side: side, proposed_at: new Date().toISOString(),
       sap_doc: sapDoc.trim() || null, resolve_note: note.trim() || null,
-    }).eq('id', d.id).eq('status', 'open').select('id'), 'เสนอผลเคลียร์', { zeroMsg: 'เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช' });
+    }).eq('id', d.id).eq('status', 'open').select('id'), tr("เสนอผลเคลียร์"), { zeroMsg: tr("เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช") });
     setBusy(null);
     if (ok) { toast.success(`🤝 ${tr("เสนอ")} "${outcomeLabel(outcome, d)}" ${tr("แล้ว — รออีกฝ่ายยืนยัน")}`); setForm(null); }
     load();
@@ -95,7 +95,7 @@ export default function StockDiscrepancyReport() {
     const claimed = checkWriteRows(await supabaseDR.from('stock_discrepancies').update({
       status: d.proposed_outcome, confirmed_by: fullName || null, confirmed_side: side, resolved_at: now, resolved_by: fullName || null,
       sap_doc: sapDoc.trim() || d.sap_doc || null, resolve_note: note.trim() || d.resolve_note || null,
-    }).eq('id', d.id).eq('status', 'proposed').select('id'), 'ยืนยันเคลียร์', { zeroMsg: 'เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช' });
+    }).eq('id', d.id).eq('status', 'proposed').select('id'), tr("ยืนยันเคลียร์"), { zeroMsg: tr("เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช") });
     if (!claimed) { setBusy(null); load(); return; }
     const { error: eLedger } = await supabaseDR.from('line_stock_transactions').insert(
       resolveLedgerRows(d, { outcome: d.proposed_outcome, by: fullName, workDate: getWorkDate(), sapDoc: sapDoc.trim() || d.sap_doc }));
@@ -111,22 +111,22 @@ export default function StockDiscrepancyReport() {
 
   const rejectProposal = async (d) => {
     const side = sides.find(s => s !== d.proposed_side);
-    if (!side) { toast.error('ต้องเป็นอีกฝ่ายถึงจะตีกลับได้'); return; }
+    if (!side) { toast.error(tr("ต้องเป็นอีกฝ่ายถึงจะตีกลับได้")); return; }
     const why = window.prompt(`${tr("ไม่เห็นด้วยกับ")} "${outcomeLabel(d.proposed_outcome, d)}" — ${tr("เหตุผล (บังคับ")})`, '');
     if (why == null) return;
-    if (!why.trim()) { toast.error('ใส่เหตุผลที่ไม่เห็นด้วย'); return; }
+    if (!why.trim()) { toast.error(tr("ใส่เหตุผลที่ไม่เห็นด้วย")); return; }
     setBusy(d.id);
     const ok = checkWriteRows(await supabaseDR.from('stock_discrepancies').update({
       status: 'open', proposed_outcome: null, proposed_by: null, proposed_side: null, proposed_at: null,
       resolve_note: `${tr("ตีกลับโดย")} ${fullName || '—'} (${SIDE_LABEL[side]}): ${why.trim()}`,
-    }).eq('id', d.id).eq('status', 'proposed').select('id'), 'ตีกลับข้อเสนอ', { zeroMsg: 'เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช' });
+    }).eq('id', d.id).eq('status', 'proposed').select('id'), tr("ตีกลับข้อเสนอ"), { zeroMsg: tr("เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช") });
     setBusy(null);
-    if (ok) toast.info('ตีกลับแล้ว — เคสกลับไปรอเคลียร์');
+    if (ok) toast.info(tr("ตีกลับแล้ว — เคสกลับไปรอเคลียร์"));
     load();
   };
 
   const exportCsv = () => {
-    if (!list.length) { toast.info('ไม่มีรายการให้ export'); return; }
+    if (!list.length) { toast.info(tr("ไม่มีรายการให้ export")); return; }
     const head = ['วันที่งาน', tr("ไลน์"), 'Part Name', 'MAT', 'ส่ง', 'รับจริง', tr("ขาด"), 'สถานะ', 'ผลที่เสนอ', 'เสนอโดย', 'ยืนยันโดย', 'เลข SAP', tr("หมายเหตุ"), 'แจ้งโดย', 'ที่มา'];
     const body = list.map(r => [r.work_date, r.line_name, r.part_name || '', r.mat_no, r.sent_qty, r.received_qty, r.short_qty,
       STATUS_LABEL[r.status] || r.status, outcomeLabel(r.proposed_outcome, r), r.proposed_by || '', r.confirmed_by || '',

@@ -120,12 +120,12 @@ export default function BomPhantomPanel({ onOpenSheet }) {
         /* 🔑 upsert ด้วย primary key คอลัมน์ล้วน (mat_no) · ต่อ .select() แล้วนับแถว
            🔴 RLS ปฏิเสธ UPDATE/DELETE = "สำเร็จ 0 แถว ไม่มี error" ⇒ ต้อง checkWriteRows */
         const ok = checkWriteRows(await supabaseDR.from('bom_phantom_mats').upsert({
-          mat_no: mat, seeded: false, created_by: 'จอ /products?tab=phantom',
-        }, { onConflict: 'mat_no' }).select('mat_no'), 'ติ๊กเป็นของลม');
+          mat_no: mat, seeded: false, created_by: tr("จอ /products?tab=phantom"),
+        }, { onConflict: 'mat_no' }).select('mat_no'), tr("ติ๊กเป็นของลม"));
         if (!ok) return;
       } else {
         const ok = checkWriteRows(await supabaseDR.from('bom_phantom_mats').delete()
-          .eq('mat_no', mat).select('mat_no'), 'เอาออกจากทะเบียนของลม');
+          .eq('mat_no', mat).select('mat_no'), tr("เอาออกจากทะเบียนของลม"));
         if (!ok) return;
       }
       toast.success(on ? `${mat} = ${tr("ของลม — ลูกของมันจะถูกตัดที่ชั้นแม่")}` : `${mat} = ${tr("ของจริง — ใบของมันตัดลูกเอง")}`);
@@ -138,7 +138,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
     setBusy(mat);
     try {
       const ok = checkWriteRows(await supabaseDR.from('bom_phantom_mats')
-        .update({ seeded: false }).eq('mat_no', mat).select('mat_no'), 'ยืนยันของลม');
+        .update({ seeded: false }).eq('mat_no', mat).select('mat_no'), tr("ยืนยันของลม"));
       if (!ok) return;
       toast.success(`${tr("ยืนยัน")} ${mat} ${tr("เป็นของลมแล้ว")}`);
       await load();

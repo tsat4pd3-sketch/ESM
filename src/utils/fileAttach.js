@@ -17,6 +17,7 @@ import { toast } from '../components/Toast';
 import { toDecodableImage, isHeicFile } from './heicToJpeg';
 import { looksLikeImage, isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from './imageFileKind';
 import { uploadOpts } from './storageUpload';
+import { tr } from './i18n.js';
 
 export const ATTACH_MAX_MB = 20;
 /** ชนิดไฟล์ที่ช่องแนบเปิดรับ — ตรงกับ allowed_mime_types ของ bucket (ไม่ตรง = อัปแล้วโดนปฏิเสธฝั่ง server) */
@@ -37,12 +38,12 @@ export const attachFileName = (url) => {
  */
 export async function uploadAttachmentInfo(bucket, folder, file) {
   if (!file) return null;
-  if (file.size > ATTACH_MAX_MB * 1024 * 1024) { toast.error(`ไฟล์ใหญ่เกิน ${ATTACH_MAX_MB}MB`); return null; }
+  if (file.size > ATTACH_MAX_MB * 1024 * 1024) { toast.error(`${tr("ไฟล์ใหญ่เกิน")} ${ATTACH_MAX_MB}MB`); return null; }
   const origName = file.name || 'ไฟล์';
   // HEIC/HEIF จากกล้องมือถือ → JPEG ก่อน · แปลงไม่ได้ = หยุดทั้งอัปโหลด + บอกวิธีแก้ (ห้ามส่งไฟล์ดิบขึ้นไป)
   if (isHeicFile(file)) {
     try { file = await toDecodableImage(file); }
-    catch (e) { toast.error(e?.message || 'อ่านไฟล์รูปไม่ได้'); return null; }
+    catch (e) { toast.error(e?.message || tr("อ่านไฟล์รูปไม่ได้")); return null; }
   }
   if (isGifFile(file) && file.size > GIF_MAX_BYTES) { toast.error(GIF_TOO_BIG_MSG); return null; }
   let toUpload = file;
@@ -57,7 +58,7 @@ export async function uploadAttachmentInfo(bucket, folder, file) {
   }
   const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
   const { error } = await supabase.storage.from(bucket).upload(path, toUpload, uploadOpts({ upsert: true }));
-  if (error) { toast.error(`อัพโหลดไม่สำเร็จ: ${error.message}`); return null; }
+  if (error) { toast.error(`${tr("อัพโหลดไม่สำเร็จ:")} ${error.message}`); return null; }
   return {
     url: supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl,
     name: origName, size: toUpload.size ?? file.size, type: toUpload.type || file.type || null,

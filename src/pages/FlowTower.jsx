@@ -192,7 +192,7 @@ export default function FlowTower() {
 
   const setLot = async (row) => {
     const v = Number(row.suggested_lot);
-    if (!(v > 0)) { toast.error('ยังไม่มีค่าบรรจุต่อกล่องให้ใช้เป็นค่าเริ่มต้น — ตั้งเองที่ Product Master'); return; }
+    if (!(v > 0)) { toast.error(tr("ยังไม่มีค่าบรรจุต่อกล่องให้ใช้เป็นค่าเริ่มต้น — ตั้งเองที่ Product Master")); return; }
     if (!await askConfirm(`${tr("ตั้งขนาดล็อตของ")} ${row.mat_no} = ${fmt(v)} ${tr("ชิ้น (1 กล่อง)?\\n\\nความต้องการที่ค้างอยู่")} ${fmt(row.pending_qty)} ${tr("ชิ้น จะถูกแปลงเป็นใบสั่งในรอบผลิตถัดไป")}`)) return;
     setBusy(row.mat_no);
     const { data, error } = await supabaseDR.from('kanban_standards')
@@ -200,7 +200,7 @@ export default function FlowTower() {
     setBusy('');
     if (error) { toast.error(error.message); return; }
     // ⚠️ RLS/เงื่อนไขไม่ตรง = สำเร็จ 0 แถว ไม่ error — ต้องนับแถวก่อนบอกว่าสำเร็จ
-    if (!data?.length) { toast.error('ไม่มีแถวถูกแก้ — ตรวจว่าพาร์ทนี้ยังเปิดใช้งานอยู่'); return; }
+    if (!data?.length) { toast.error(tr("ไม่มีแถวถูกแก้ — ตรวจว่าพาร์ทนี้ยังเปิดใช้งานอยู่")); return; }
     toast.success(`${tr("ตั้งล็อต")} ${row.mat_no} = ${fmt(v)} ${tr("ชิ้นแล้ว")}`);
     load();
   };

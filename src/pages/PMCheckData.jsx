@@ -553,8 +553,8 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
     // ด่านชั้น 2 — ปุ่มถูกซ่อนอยู่แล้ว แต่โมดัลอาจเปิดค้างไว้ตอนสลับทีม/สิทธิ์เปลี่ยน (fail-closed)
     if (!canRecord) {
       return toast.info(deptWrite && !deptWrite.ok
-        ? teamBlockText(deptWrite, 'ผลตรวจของทีมนี้')
-        : 'ไม่มีสิทธิ์บันทึก action / ค่าวัดใหม่ของผลตรวจนี้')
+        ? teamBlockText(deptWrite, tr("ผลตรวจของทีมนี้"))
+        : tr("ไม่มีสิทธิ์บันทึก action / ค่าวัดใหม่ของผลตรวจนี้"))
     }
     setSaving(true)
     try {
@@ -564,7 +564,7 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
         patch.recheck_avg = recheckAvg; patch.final_status = finalStatus
       }
       // นับแถวที่เขียนจริง (กฎเขียน DB ข้อ 2) — เขียน 0 แถวแล้วขึ้นสำเร็จ = action หายทั้งที่คนกรอกแล้ว
-      const ok = checkWriteRows(await supabaseDR.from('inspection_results').update(patch).eq('id', result.id).select('id'), 'บันทึก action / ค่าวัดใหม่')
+      const ok = checkWriteRows(await supabaseDR.from('inspection_results').update(patch).eq('id', result.id).select('id'), tr("บันทึก action / ค่าวัดใหม่"))
       if (!ok) return
       onSaved()
     } catch (err) { toast.error(err.message) }
@@ -746,7 +746,7 @@ function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, user
     let alive = true
     supabaseDR.from('jig_checkpoints').select('*').in('id', cpIdsKey.split(',')).order('sort_order').then(({ data, error }) => {
       if (!alive) return
-      if (error) { toast.error('โหลดจุดตรวจของใบนี้ไม่สำเร็จ — ใช้รายการของหน้าที่เปิดอยู่แทน (อาจไม่ครบ)'); setOwnCps(null); return }
+      if (error) { toast.error(tr("โหลดจุดตรวจของใบนี้ไม่สำเร็จ — ใช้รายการของหน้าที่เปิดอยู่แทน (อาจไม่ครบ)")); setOwnCps(null); return }
       setOwnCps(data ?? [])
     })
     return () => { alive = false }
@@ -778,17 +778,17 @@ function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, user
   }
 
   const handleApprove = async () => {
-    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, 'ผลตรวจของทีมนี้')); return }
-    if (lineWrite && !lineWrite.ok) { toast.info(writeBlockText(lineWrite, { what: `ใบตรวจ AM ของไลน์ ${jig?.line_name || ''}` })); return }   // A4
+    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("ผลตรวจของทีมนี้"))); return }
+    if (lineWrite && !lineWrite.ok) { toast.info(writeBlockText(lineWrite, { what: `${tr("ใบตรวจ AM ของไลน์")} ${jig?.line_name || ''}` })); return }   // A4
     if (amVerdict && !amVerdict.ok) { toast.info(verdictText(amVerdict)); return }   // ด่านซ้ำตอนเขียนจริง (ปุ่มซ่อนอย่างเดียวไม่พอ)
     /* 🔴 A2 (23/11): อนุมัติ = เซ็นรับ ⇒ ถามยืนยันผ่านของกลางก่อนเขียน DB (CLAUDE.md §4M · signConfirm.js)
        ตีกลับไม่ต้องถาม — มีด่าน "ต้องพิมพ์เหตุผล" อยู่แล้ว (ห้ามถามพร่ำเพรื่อ) */
     if (!await confirmSign({
-      what: isAm ? 'อนุมัติผลตรวจ AM' : 'ยืนยันผลตรวจ',
-      docLabel: 'ใบตรวจ', orderNo: [jig?.name, formatDate(insp.inspected_at)].filter(Boolean).join(' — '),
-      actor: myFullName, as: isAm ? 'ผู้อนุมัติ' : 'หัวหน้าผู้ยืนยัน',
-      effect: 'ใบเปลี่ยนเป็น "อนุมัติแล้ว" · ลายเซ็นคุณขึ้นช่องผู้อนุมัติในใบพิมพ์',
-      warn: '⚠️ อนุมัติแล้ว ยกเลิกหรือเปลี่ยนเป็นตีกลับในระบบไม่ได้',
+      what: isAm ? tr("อนุมัติผลตรวจ AM") : tr("ยืนยันผลตรวจ"),
+      docLabel: tr("ใบตรวจ"), orderNo: [jig?.name, formatDate(insp.inspected_at)].filter(Boolean).join(' — '),
+      actor: myFullName, as: isAm ? tr("ผู้อนุมัติ") : tr("หัวหน้าผู้ยืนยัน"),
+      effect: tr("ใบเปลี่ยนเป็น \"อนุมัติแล้ว\" · ลายเซ็นคุณขึ้นช่องผู้อนุมัติในใบพิมพ์"),
+      warn: tr("⚠️ อนุมัติแล้ว ยกเลิกหรือเปลี่ยนเป็นตีกลับในระบบไม่ได้"),
     })) return
     setApproving(true)
     /* 🔴 A3 (23/11): compare-and-swap — เขียนได้เฉพาะใบที่ยัง "รออนุมัติ" อยู่จริง
@@ -809,8 +809,8 @@ function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, user
 
   const handleReject = async () => {
     if (!rejectReason.trim()) return
-    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, 'ผลตรวจของทีมนี้')); return }
-    if (lineWrite && !lineWrite.ok) { toast.info(writeBlockText(lineWrite, { what: `ใบตรวจ AM ของไลน์ ${jig?.line_name || ''}` })); return }   // A4
+    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("ผลตรวจของทีมนี้"))); return }
+    if (lineWrite && !lineWrite.ok) { toast.info(writeBlockText(lineWrite, { what: `${tr("ใบตรวจ AM ของไลน์")} ${jig?.line_name || ''}` })); return }   // A4
     if (amVerdict && !amVerdict.ok) { toast.info(verdictText(amVerdict)); return }
     setApproving(true)
     const { data, error } = await supabaseDR.from('inspections').update({
@@ -837,7 +837,7 @@ function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, user
        คลาสเดียวกับ fn_audit ที่อ่าน coalesce(full_name, email) แล้วไม่บันทึกผู้แก้ทั้งระบบ */
     const { data: profs, error: profErr } = await supabase
       .from('profiles').select('id, full_name, signature_url, employee_id').in('id', userIds)
-    if (profErr) { console.warn('[buildExportArgs] profiles', profErr.message); toast.error('โหลดชื่อ/ลายเซ็นผู้ตรวจไม่สำเร็จ — ใบที่พิมพ์จะไม่มีลายเซ็น') }
+    if (profErr) { console.warn('[buildExportArgs] profiles', profErr.message); toast.error(tr("โหลดชื่อ/ลายเซ็นผู้ตรวจไม่สำเร็จ — ใบที่พิมพ์จะไม่มีลายเซ็น")) }
     const profMap = Object.fromEntries((profs ?? []).map(p => [p.id, p]))
     /* ✍️ C1 (03/11): บัญชีที่ยังไม่ตั้งลายเซ็นในโปรไฟล์ → ถอยไปใช้ลายเซ็นในฐานพนักงานที่ผูกไว้
        (ลำดับอยู่ที่ signatureOfPerson() ที่เดียว · โปรไฟล์ชนะเสมอ) · อ่านไม่ได้ = บอก ไม่เงียบ */
@@ -846,7 +846,7 @@ function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, user
     if (needEmp.length) {
       const er = await loadEmployeeSigners(supabase, { ids: needEmp })
       if (er.error) toast.error(`${tr("โหลดลายเซ็นจากฐานพนักงานไม่สำเร็จ — ช่องที่ไม่มีลายเซ็นโปรไฟล์จะเว้นว่าง")} (${er.error})`)
-      else if (er.sigColumnMissing) toast.info('ฐานพนักงานยังไม่เปิดช่องลายเซ็น — ผู้ที่ไม่มีลายเซ็นในโปรไฟล์จะเว้นช่องให้เซ็นมือ')
+      else if (er.sigColumnMissing) toast.info(tr("ฐานพนักงานยังไม่เปิดช่องลายเซ็น — ผู้ที่ไม่มีลายเซ็นในโปรไฟล์จะเว้นช่องให้เซ็นมือ"))
       for (const e of er.rows) empSig[e.id] = e.signature_url || null
     }
     const sigCache = {}
@@ -879,7 +879,7 @@ function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, user
     const methods = Object.fromEntries((await fetchCheckingMethods({ includeInactive: true })).map(m => [m.code, m.label || m.code]))
     // เลขฟอร์ม/Rev/Effective อ่านจาก Document Master กลาง (doc_control แก้ได้ที่ /doc-forms) · fallback ค่าเดิม
     const docForm = await getDocForm('pm_jig', { form_code: 'FM-JIG-003', rev: 'Rev.00', effective_date: '01/07/2020' })
-    checkWriteRows(await supabaseDR.from('inspections').update({ exported_by: userId, exported_at: new Date().toISOString() }).eq('id', insp.id).select('id'), 'บันทึกว่า export แล้ว');
+    checkWriteRows(await supabaseDR.from('inspections').update({ exported_by: userId, exported_at: new Date().toISOString() }).eq('id', insp.id).select('id'), tr("บันทึกว่า export แล้ว"));
     // 🔴 ใบที่มีผลตรวจแต่จับคู่จุดตรวจไม่ได้เลย = ใบพิมพ์ไม่มีตาราง — หยุดแล้วบอก ห้ามออกใบเปล่าเงียบๆ
     if (results.length && !checkpoints.some(c => resultMap[c.id])) throw new Error('ยังโหลดจุดตรวจของใบนี้ไม่เสร็จ/ไม่พบ — รอสักครู่แล้วกด export อีกครั้ง')
     return { jig, inspection: insp, checkpoints, results: resultMap, inspector, approver, exporter, categories, docForm, methods }
@@ -1197,13 +1197,13 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
   const shortName = (jig) => jig.machine_no || jig.jig_no || jig.name
 
   const save = async () => {
-    if (sec.status !== 'ok' || sec.key !== loadKey) { toast.error('ข้อมูลจุดตรวจยังโหลดไม่เสร็จ — รอสักครู่แล้วกดบันทึกใหม่'); return }
-    if (!canRecord) { toast.error('ไม่มีสิทธิ์บันทึกผลตรวจ AM'); return }
-    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, 'งานตรวจของทีมนี้')); return }
-    if (noCl.length) { toast.error(`บันทึกไม่ได้ — ${noCl.map(m => m.jig.name).join(', ')} ยังไม่มีจุดตรวจ AM (ตั้งที่ PM Setup แท็บฝ่ายผลิต)`); return }
+    if (sec.status !== 'ok' || sec.key !== loadKey) { toast.error(tr("ข้อมูลจุดตรวจยังโหลดไม่เสร็จ — รอสักครู่แล้วกดบันทึกใหม่")); return }
+    if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์บันทึกผลตรวจ AM")); return }
+    if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("งานตรวจของทีมนี้"))); return }
+    if (noCl.length) { toast.error(`${tr("บันทึกไม่ได้ —")} ${noCl.map(m => m.jig.name).join(', ')} ${tr("ยังไม่มีจุดตรวจ AM (ตั้งที่ PM Setup แท็บฝ่ายผลิต)")}`); return }
     if (missingList.length) {
       const txt = missingList.slice(0, 8).map(x => `${shortName(x.m.jig)} ข้อ ${x.no}`).join(', ')
-      toast.error(`บันทึกไม่ได้ — ยังไม่ได้ตรวจ ${missingList.length} จุด (${txt}${missingList.length > 8 ? ' …' : ''}) — ตรวจให้ครบทุกข้อก่อน`)
+      toast.error(`${tr("บันทึกไม่ได้ — ยังไม่ได้ตรวจ")} ${missingList.length} ${tr("จุด (")}${txt}${missingList.length > 8 ? ' …' : ''}${tr(") — ตรวจให้ครบทุกข้อก่อน")}`)
       jumpTo(missingList[0].cp.id); return
     }
     {
@@ -1830,13 +1830,13 @@ export default function PMCheckData({ mode = 'pm' }) {
         .update({ mo_waived_reason: reason, mo_waived_by: userId || null, mo_waived_at: new Date().toISOString() })
         .eq('id', moPrompt.insp.id).select('id')
       if (res.error?.code === '42703' || res.error?.code === 'PGRST204') {
-        toast.error('ยังบันทึกเหตุผล "ไม่เปิดใบซ่อม" ไม่ได้ — ยังไม่ได้ apply migration 20261102_am_ng_mo_waiver_dr (แจ้ง admin) · ตอนนี้ต้องเปิดใบแจ้งซ่อม')
+        toast.error(tr("ยังบันทึกเหตุผล \"ไม่เปิดใบซ่อม\" ไม่ได้ — ยังไม่ได้ apply migration 20261102_am_ng_mo_waiver_dr (แจ้ง admin) · ตอนนี้ต้องเปิดใบแจ้งซ่อม"))
         return
       }
-      if (!checkWriteRows(res, 'บันทึกเหตุผลที่ไม่เปิดใบซ่อม')) return
+      if (!checkWriteRows(res, tr("บันทึกเหตุผลที่ไม่เปิดใบซ่อม"))) return
       setInspections(prev => prev.map(i => (i.id === moPrompt.insp.id ? { ...i, mo_waived_reason: reason } : i)))
       setMoPrompt(null)
-      toast.success('บันทึกเหตุผลแล้ว — บอร์ด AM จะแสดงเหตุผลนี้แทนใบซ่อม')
+      toast.success(tr("บันทึกเหตุผลแล้ว — บอร์ด AM จะแสดงเหตุผลนี้แทนใบซ่อม"))
     } finally { setMoSaving(false) }
   }
 
@@ -1882,10 +1882,10 @@ export default function PMCheckData({ mode = 'pm' }) {
       if (error?.code === '42703') {
         const { source_inspection_id: _drop, ...slim } = payload // eslint-disable-line no-unused-vars
         ;({ data, error } = await supabaseDR.from('mtn_orders').insert(slim).select().single())
-        if (!error) toast.info('เปิดใบซ่อมแล้ว แต่ยังผูกกลับผลตรวจไม่ได้ — ยังไม่ได้รัน migration 20260902_mtn_order_from_inspection (แจ้ง admin)')
+        if (!error) toast.info(tr("เปิดใบซ่อมแล้ว แต่ยังผูกกลับผลตรวจไม่ได้ — ยังไม่ได้รัน migration 20260902_mtn_order_from_inspection (แจ้ง admin)"))
       }
       if (error) {
-        toast.error(error.code === '23505' ? 'ผลตรวจใบนี้มีใบแจ้งซ่อมอยู่แล้ว' : error.message)
+        toast.error(error.code === '23505' ? tr("ผลตรวจใบนี้มีใบแจ้งซ่อมอยู่แล้ว") : error.message)
         return
       }
       fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-mtn-notification', {
@@ -2040,7 +2040,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     // 🔴 จุดตรวจ/ใบตรวจต้องเป็นของเครื่อง+แผนกที่เปิดอยู่จริง (กันคำตอบเก่าทับ — ดู loadReqRef)
     //    checklistId + checkpoints ถูก set คู่กันใน callback เดียวที่ผ่าน live() แล้ว ⇒ เช็ค key พอ
     if (cpLoad.status !== 'ok' || cpLoad.key !== `${selectedJig?.id}|${department}`) {
-      toast.error('ข้อมูลจุดตรวจยังโหลดไม่เสร็จหรือไม่ตรงกับเครื่องที่เปิดอยู่ — รอสักครู่แล้วกดบันทึกใหม่')
+      toast.error(tr("ข้อมูลจุดตรวจยังโหลดไม่เสร็จหรือไม่ตรงกับเครื่องที่เปิดอยู่ — รอสักครู่แล้วกดบันทึกใหม่"))
       return
     }
     /* 🚩 ด่าน "NG ต้องมีเหตุผล" (19/11 · คำสั่ง user) — ตัดสินที่ `ngReasonCheck()` ที่เดียว
@@ -2109,7 +2109,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       // 🔩 ค่าชิมที่กรอกมาด้วย → ประวัติชิมของจุด (ผูก inspection_id) — ล้มต้องบอก ห้ามให้ใบตรวจหลักล้มตาม
       const shimEntries = shimPoints.map(pt => [pt, shimVals[pt.id]]).filter(([, v]) => v && v.mm !== '' && v.mm != null && !Number.isNaN(Number(v.mm)))
       if (shimEntries.length) {
-        if (!canShim) toast.error('ค่าชิมไม่ถูกบันทึก — บัญชีนี้ไม่มีสิทธิ์ fixture_shim:record')
+        if (!canShim) toast.error(tr("ค่าชิมไม่ถูกบันทึก — บัญชีนี้ไม่มีสิทธิ์ fixture_shim:record"))
         else {
           let okN = 0; const warns = []
           for (const [pt, v] of shimEntries) {
@@ -2159,7 +2159,7 @@ export default function PMCheckData({ mode = 'pm' }) {
         const note = amApprovalAssumptionText(onSite.verdict?.assumed)
         if (note) toast.info(note)
       } else {
-        toast.success(badgeEmp ? `${tr("บันทึกผลการตรวจสำเร็จ — ผู้ตรวจ")} ${badgeEmp.name}` : 'บันทึกผลการตรวจสำเร็จ')
+        toast.success(badgeEmp ? `${tr("บันทึกผลการตรวจสำเร็จ — ผู้ตรวจ")} ${badgeEmp.name}` : tr("บันทึกผลการตรวจสำเร็จ"))
         if (onSite) toast.info(onSite.text)
       }
       if (pmDraftKey) clearDraft(pmDraftKey)

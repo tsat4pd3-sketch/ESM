@@ -245,8 +245,8 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
     if (!await askConfirm(`${tr("ลบอะไหล่")} "${p.name}" ${tr("ออกจากคลัง?\\n(ประวัติการเบิก-รับยังอยู่ ไม่ถูกลบ")})`)) return;
     // ลบ = soft delete ⇒ RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" ⇒ ต้องนับแถว (กฎเหล็ก DB ข้อ 2)
     const res = await supabaseDR.from('mtn_spare_parts').update({ is_active: false }).eq('id', p.id).select('id');
-    if (!checkWriteRows(res, 'ลบอะไหล่')) return;
-    toast.success('ลบแล้ว'); reloadAll();
+    if (!checkWriteRows(res, tr("ลบอะไหล่"))) return;
+    toast.success(tr("ลบแล้ว")); reloadAll();
   };
 
   const printList = () => {
@@ -279,7 +279,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       <div style="margin-top:6px;font-size:9px;color:#555">Rank ตาม WI-JIG-010: A = ${esc(RANK_META.A.desc)} · B = ${esc(RANK_META.B.desc)} · C = ${esc(RANK_META.C.desc)}</div>
       </body></html>`;
     const w = window.open('', '_blank');
-    if (!w) return toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์');
+    if (!w) return toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์"));
     w.document.write(withDocFoot(html, 'spare_part_list'));
     w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
   };
@@ -636,8 +636,8 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
   };
 
   const save = async () => {
-    if (!f.name.trim()) return toast.error('กรอกชื่ออะไหล่');
-    if (f.rank_override && !f.rank_note.trim()) return toast.error('กำหนด Rank เองต้องระบุเหตุผล');
+    if (!f.name.trim()) return toast.error(tr("กรอกชื่ออะไหล่"));
+    if (f.rank_override && !f.rank_note.trim()) return toast.error(tr("กำหนด Rank เองต้องระบุเหตุผล"));
     setSaving(true);
     const payload = {
       code: f.code.trim() || null, name: f.name.trim(), unit: f.unit.trim() || tr("ชิ้น"),
@@ -687,7 +687,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
     if (err) return toast.error(err.message);
     // ลบรูปเก่าหลัง DB สำเร็จเท่านั้น (best-effort) — กันไฟล์กำพร้าใน bucket
     if (oldImg && img !== oldImg) removeMtnImg(oldImg);
-    toast.success(isNew ? 'เพิ่มอะไหล่แล้ว' : 'บันทึกแล้ว');
+    toast.success(isNew ? tr("เพิ่มอะไหล่แล้ว") : tr("บันทึกแล้ว"));
     onSaved(); onClose();
   };
 
@@ -986,7 +986,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
       const other = isImportOf('spare', sheets) ? null : whichImport(sheets, 'spare');
       if (other) { setWrong(other); setParsed(null); }
       else if (!best || !best.rows.length) {
-        toast.error('อ่านไฟล์ไม่ได้ — ต้องมีหัวคอลัมน์ "ชื่ออะไหล่" หรือ "รหัส" อย่างน้อย 1 คอลัมน์');
+        toast.error(tr("อ่านไฟล์ไม่ได้ — ต้องมีหัวคอลัมน์ \"ชื่ออะไหล่\" หรือ \"รหัส\" อย่างน้อย 1 คอลัมน์"));
         setParsed(null);
       } else setParsed(best);
     } catch (err) { toast.error((tr('อ่านไฟล์ไม่สำเร็จ') + ': ') + err.message); setParsed(null); }
@@ -1017,7 +1017,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
       + blocked.slice(0, 5).map(r => `· ${r.existing.name}`).join('\n')
       + (blocked.length > 5 ? `\n· …${tr("อีก")} ${blocked.length - 5} ${tr("แถว")}` : '')
       + `\n\n${tr("นำเข้าส่วนที่เหลือ")} ${todo.length} ${tr("แถวต่อไหม")}?`)) return;
-    if (!todo.length) return toast.error(blocked.length ? 'ทุกแถวเป็นของทีมอื่น — ไม่มีอะไรนำเข้าได้' : 'ไม่มีแถวที่นำเข้าได้');
+    if (!todo.length) return toast.error(blocked.length ? tr("ทุกแถวเป็นของทีมอื่น — ไม่มีอะไรนำเข้าได้") : tr("ไม่มีแถวที่นำเข้าได้"));
     setBusy(true);
     let created = 0, updated = 0, failed = 0, stockDone = 0;
     for (let i = 0; i < todo.length; i++) {
@@ -1058,7 +1058,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
           part_id: pid, month_key, qty_out, qty_in: 0, source: 'manual',
         }));
         if (uRows.length && pid)
-          checkWrite(await supabaseDR.from('mtn_spare_usage_monthly').upsert(uRows, { onConflict: 'part_id,month_key,source' }), 'บันทึกยอดใช้อะไหล่รายเดือน');
+          checkWrite(await supabaseDR.from('mtn_spare_usage_monthly').upsert(uRows, { onConflict: 'part_id,month_key,source' }), tr("บันทึกยอดใช้อะไหล่รายเดือน"));
       } catch { failed++; }
     }
     setBusy(false); setProgress(null);
@@ -1192,7 +1192,7 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
   const [n, setN] = useState(() => ({ key: '', label: '', icon: '', color: pickUnusedColor(cats.map(c => c.color)) }));
   const add = async () => {
     const key = n.key.trim().toUpperCase();
-    if (!key || !n.label.trim()) return toast.error('กรอกรหัสหมวดและชื่อ');
+    if (!key || !n.label.trim()) return toast.error(tr("กรอกรหัสหมวดและชื่อ"));
     const { error } = await supabaseDR.from('mtn_spare_categories')
       .insert({ key, label: n.label.trim(), icon: n.icon.trim() || null, color: n.color, sort_order: cats.length + 1 });
     if (error) return toast.error(error.message);

@@ -183,7 +183,7 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
     const ok = await revokeAmMonthly({ verdict: v, id: revoking.id, reason, userId: uid, fullName })
     setBusy(false)
     if (!ok) return
-    toast.success('เพิกถอนลายเซ็นแล้ว — ลงนามใหม่ได้')
+    toast.success(tr("เพิกถอนลายเซ็นแล้ว — ลงนามใหม่ได้"))
     setRevoking(null); setReason(''); setSignTick(t => t + 1)
   }
 

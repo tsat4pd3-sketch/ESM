@@ -159,8 +159,8 @@ export default function Rfq() {
   /* ── CRUD RFQ ── */
   const saveRfq = async () => {
     const m = rfqModal;
-    if (!m.customer?.trim()) return toast.error('เลือกลูกค้า');
-    if (m.annual_volume !== '' && m.annual_volume != null && !m.volume_source) return toast.error('ใส่ volume แล้วต้องบอกที่มาด้วย (RFQ / ประมาณการขาย / Model Report)');
+    if (!m.customer?.trim()) return toast.error(tr("เลือกลูกค้า"));
+    if (m.annual_volume !== '' && m.annual_volume != null && !m.volume_source) return toast.error(tr("ใส่ volume แล้วต้องบอกที่มาด้วย (RFQ / ประมาณการขาย / Model Report)"));
     setSaving(true);
     const row = {
       rfq_no: m.rfq_no?.trim() || nextRfqNo(rfqs.map(r => r.rfq_no), today),
@@ -176,29 +176,29 @@ export default function Rfq() {
       ? await supabase.from('mkt_rfqs').update(row).eq('id', m.id).select('id')
       : await supabase.from('mkt_rfqs').insert({ ...row, created_by_name: fullName || null }).select('id');
     setSaving(false);
-    if (!checkWriteRows(res, 'บันทึก RFQ')) return;
-    toast.success('บันทึก RFQ แล้ว'); setRfqModal(null); await loadAll();
+    if (!checkWriteRows(res, tr("บันทึก RFQ"))) return;
+    toast.success(tr("บันทึก RFQ แล้ว")); setRfqModal(null); await loadAll();
     if (!m.id) setRfq(res.data[0].id);
   };
   const delRfq = async (r) => {
-    if (awardOf[r.id]) return toast.info('RFQ นี้มีผลตัดสินแล้ว — ลบไม่ได้ ให้เปลี่ยนสถานะเป็น "ยกเลิก" แทน');
+    if (awardOf[r.id]) return toast.info(tr("RFQ นี้มีผลตัดสินแล้ว — ลบไม่ได้ ให้เปลี่ยนสถานะเป็น \"ยกเลิก\" แทน"));
     if (!await askConfirm(`${tr("ลบ")} ${r.rfq_no} (${r.customer || '—'}) ${tr("พร้อมพาร์ททั้งหมด")}?`)) return;
-    if (!checkWriteRows(await supabase.from('mkt_rfqs').delete().eq('id', r.id).select('id'), 'ลบ RFQ')) return;
-    toast.success('ลบแล้ว'); setRfq(''); loadAll();
+    if (!checkWriteRows(await supabase.from('mkt_rfqs').delete().eq('id', r.id).select('id'), tr("ลบ RFQ"))) return;
+    toast.success(tr("ลบแล้ว")); setRfq(''); loadAll();
   };
   const setStatus = async (s) => {
     if (!rfq) return;
     // 🔴 ข้ามขั้นประเมินไม่ได้ (feedback 12/11) — กฎอยู่ assessmentGate() · ทางหลักคือปุ่ม "ส่งให้ IEC ประเมิน" ในการ์ดประเมิน
     const g = assessmentGate(s, { assessments });
     if (!g.ok) return toast.error(g.reason);
-    if (!checkWriteRows(await supabase.from('mkt_rfqs').update({ status: s }).eq('id', rfq.id).select('id'), 'เปลี่ยนสถานะ')) return;
+    if (!checkWriteRows(await supabase.from('mkt_rfqs').update({ status: s }).eq('id', rfq.id).select('id'), tr("เปลี่ยนสถานะ"))) return;
     loadAll();
   };
 
   /* ── CRUD พาร์ท ── */
   const savePart = async () => {
     const m = partModal;
-    if (!m.part_no?.trim()) return toast.error('กรอก Part No.');
+    if (!m.part_no?.trim()) return toast.error(tr("กรอก Part No."));
     setSaving(true);
     const row = {
       part_no: m.part_no.trim(), part_name: m.part_name?.trim() || null, parent_part_id: m.parent_part_id || null,
@@ -210,13 +210,13 @@ export default function Rfq() {
       ? await supabase.from('mkt_rfq_parts').update(row).eq('id', m.id).select('id')
       : await supabase.from('mkt_rfq_parts').insert({ ...row, rfq_id: rfq.id }).select('id');
     setSaving(false);
-    if (!checkWriteRows(res, 'บันทึกพาร์ท')) return;
-    toast.success('บันทึกพาร์ทแล้ว'); setPartModal(null); loadParts(rfq.id);
+    if (!checkWriteRows(res, tr("บันทึกพาร์ท"))) return;
+    toast.success(tr("บันทึกพาร์ทแล้ว")); setPartModal(null); loadParts(rfq.id);
   };
   const delPart = async (p) => {
     if (!await askConfirm(`${tr("ลบพาร์ท")} ${p.part_no}?`)) return;
-    if (!checkWriteRows(await supabase.from('mkt_rfq_parts').delete().eq('id', p.id).select('id'), 'ลบพาร์ท')) return;
-    toast.success('ลบแล้ว'); loadParts(rfq.id);
+    if (!checkWriteRows(await supabase.from('mkt_rfq_parts').delete().eq('id', p.id).select('id'), tr("ลบพาร์ท"))) return;
+    toast.success(tr("ลบแล้ว")); loadParts(rfq.id);
   };
 
   /* ── CRD → โปรเจค NPI (ระบบเสนอ คนยืนยัน) ── */
@@ -231,16 +231,16 @@ export default function Rfq() {
     setSaving(true);
     let projectId = m.existing_id || null;
     if (m.mode === 'create') {
-      if (!m.name.trim()) { setSaving(false); return toast.error('กรอกชื่อโปรเจค'); }
+      if (!m.name.trim()) { setSaving(false); return toast.error(tr("กรอกชื่อโปรเจค")); }
       const tpl = templates.find(t => t.id === m.template_id);
-      if (!tpl) { setSaving(false); return toast.error('เลือกแม่แบบเฟส (ลูกค้า) — ยังไม่มีแม่แบบ ให้ไปตั้งที่ /npi แท็บ ⚙️'); }
+      if (!tpl) { setSaving(false); return toast.error(tr("เลือกแม่แบบเฟส (ลูกค้า) — ยังไม่มีแม่แบบ ให้ไปตั้งที่ /npi แท็บ ⚙️")); }
       const resP = await supabase.from('npi_projects').insert({
         project_code: nextProjectCode(npiProjects.map(p => p.project_code), today),
         name: m.name.trim(), customer: m.customer || null, model: m.model || null, template_id: tpl.id,
         kickoff_date: m.kickoff_date || null, sop_date: m.sop_date || null, status: 'planning',
         description: m.description || null, created_by_name: fullName || null,
       }).select('id');
-      if (!checkWriteRows(resP, 'สร้างโปรเจค NPI')) { setSaving(false); return; }
+      if (!checkWriteRows(resP, tr("สร้างโปรเจค NPI"))) { setSaving(false); return; }
       projectId = resP.data[0].id;
       // พาร์ทแม่ของ RFQ → npi_parts + เฟส/รายการเอกสารจากแม่แบบ (snapshot — ท่าเดียวกับ /npi)
       const fails = [];
@@ -254,14 +254,14 @@ export default function Rfq() {
       }
       if (fails.length) toast.error(`${tr("สร้างโปรเจคแล้ว แต่พาร์ทไม่ครบ")}: ${fails.join(' · ')} — ${tr("ไปเติมที่")} /npi`);
     }
-    if (!projectId) { setSaving(false); return toast.error('เลือกโปรเจค NPI ที่จะผูก'); }
+    if (!projectId) { setSaving(false); return toast.error(tr("เลือกโปรเจค NPI ที่จะผูก")); }
     const res = await supabase.from('mkt_rfqs').update({
       npi_project_id: projectId, crd_no: m.crd_no?.trim() || null, crd_sent_at: m.crd_sent_at || null,
       ...(rfq.status === 'received' ? { status: 'assessing' } : {}),
     }).eq('id', rfq.id).select('id');
     setSaving(false);
-    if (!checkWriteRows(res, 'ผูกโปรเจค NPI')) return;
-    toast.success(m.mode === 'create' ? 'สร้างโปรเจค NPI และผูกกับ RFQ แล้ว' : 'ผูกโปรเจค NPI แล้ว');
+    if (!checkWriteRows(res, tr("ผูกโปรเจค NPI"))) return;
+    toast.success(m.mode === 'create' ? tr("สร้างโปรเจค NPI และผูกกับ RFQ แล้ว") : tr("ผูกโปรเจค NPI แล้ว"));
     setNpiModal(null); loadAll();
   };
 
@@ -273,8 +273,8 @@ export default function Rfq() {
   });
   const saveAward = async () => {
     const m = awardModal;
-    if (m.outcome === 'lost' && !m.loss_reason.trim()) return toast.error('ไม่ได้งานต้องบันทึกเหตุผล (Lost reason)');
-    if (award?.production_order_no && m.outcome !== 'awarded') return toast.error('ออกใบแจ้งจัดทำไปแล้ว — เปลี่ยนผลเป็นไม่ได้งาน/ยกเลิกไม่ได้ (ติดต่อ admin ถ้าออกใบผิด)');
+    if (m.outcome === 'lost' && !m.loss_reason.trim()) return toast.error(tr("ไม่ได้งานต้องบันทึกเหตุผล (Lost reason)"));
+    if (award?.production_order_no && m.outcome !== 'awarded') return toast.error(tr("ออกใบแจ้งจัดทำไปแล้ว — เปลี่ยนผลเป็นไม่ได้งาน/ยกเลิกไม่ได้ (ติดต่อ admin ถ้าออกใบผิด)"));
     setSaving(true);
     const row = {
       rfq_id: rfq.id, outcome: m.outcome, decided_at: m.decided_at || null, loss_reason: m.loss_reason?.trim() || null,
@@ -284,16 +284,16 @@ export default function Rfq() {
     };
     // upsert คีย์ = rfq_id (unique index คอลัมน์ล้วน — กฎเขียน DB ข้อ 3) · ต้องมี policy UPDATE ด้วย (มี)
     const res = await supabase.from('mkt_awards').upsert(row, { onConflict: 'rfq_id' }).select('id');
-    if (!checkWriteRows(res, 'บันทึกผล')) { setSaving(false); return; }
+    if (!checkWriteRows(res, tr("บันทึกผล"))) { setSaving(false); return; }
     const r2 = await supabase.from('mkt_rfqs').update({ status: m.outcome }).eq('id', rfq.id).select('id');
     setSaving(false);
-    if (!checkWriteRows(r2, 'อัปเดตสถานะ RFQ')) return;
-    toast.success('บันทึกผลแล้ว'); setAwardModal(null); loadAll();
+    if (!checkWriteRows(r2, tr("อัปเดตสถานะ RFQ"))) return;
+    toast.success(tr("บันทึกผลแล้ว")); setAwardModal(null); loadAll();
   };
   const doIssue = async () => {
     const r = await issueProductionOrder({ rfq, parts, award, actorName: fullName || null });
     if (!r.ok) return toast.error(r.reason);
-    if (r.printed === false) toast.info('ออกเลขใบแล้ว แต่เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กด "พิมพ์ซ้ำ" ได้');
+    if (r.printed === false) toast.info(tr("ออกเลขใบแล้ว แต่เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กด \"พิมพ์ซ้ำ\" ได้"));
     loadAll();
   };
   const doReprint = async () => {

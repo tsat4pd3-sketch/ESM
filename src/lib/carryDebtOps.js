@@ -17,6 +17,7 @@ import { supabaseDR } from '../supabaseClient';
 import { fetchByIds } from '../utils/fetchByIds';
 import { checkWriteRows } from '../utils/dbWrite';
 import { carryOffers, debtPcs, PENDING_STATUSES, TAKEABLE_SESSION_STATUSES } from '../utils/carryDebt';
+import { tr } from '../utils/i18n.js';
 
 /* 🔴 คอลัมน์ต้องเลือกเท่าที่ใช้ (egress วัดจริง 25/09: `select=*` ที่นี่ = 61% ของ traffic ตารางนี้)
    **เพิ่มฟิลด์ที่ `importCarryOrders` ส่งต่อ = ต้องเติมที่นี่ด้วย** ไม่งั้นค่าหายเงียบ */
@@ -74,8 +75,8 @@ const closeSource = async (prodNo, sessionId) => {
      แล้วถอยไปโหมด checkWrite เงียบๆ (RLS ปฏิเสธ = 0 แถว ไม่มี error ⇒ กลืนหมด) */
   const res = await supabaseDR.from('prod_orders').update({ status: 'imported' })
     .eq('prod_no', prodNo).in('status', PENDING_STATUSES).neq('session_id', sessionId).select('id');
-  return checkWriteRows(res, 'ปิดใบต้นทาง', {
-    zeroMsg: `ไม่ได้ปิดใบต้นทาง ${prodNo} (0 แถว — อาจมีกะอื่นปิดไปแล้ว) · ถ้าแบนเนอร์ยอดค้างยังไม่หาย กดรับยอดอีกครั้ง`,
+  return checkWriteRows(res, tr("ปิดใบต้นทาง"), {
+    zeroMsg: `${tr("ไม่ได้ปิดใบต้นทาง")} ${prodNo} ${tr("(0 แถว — อาจมีกะอื่นปิดไปแล้ว) · ถ้าแบนเนอร์ยอดค้างยังไม่หาย กดรับยอดอีกครั้ง")}`,
   });
 };
 

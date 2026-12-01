@@ -106,12 +106,12 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
     setSaving(false);
     if (error) {
       toast.error(error.code === '42703'
-        ? 'ยังบันทึกไม่ได้ — ต้อง apply migration 20260819_problem_fix_followup ก่อน (แจ้ง admin)'
+        ? tr("ยังบันทึกไม่ได้ — ต้อง apply migration 20260819_problem_fix_followup ก่อน (แจ้ง admin)")
         : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
       return;
     }
-    if (!data?.length) { toast.error('บันทึกไม่สำเร็จ — ไม่พบรายการนี้แล้ว (อาจถูกลบไป)'); return; }
-    toast.success('บันทึกวิธีแก้ไขแล้ว');
+    if (!data?.length) { toast.error(tr("บันทึกไม่สำเร็จ — ไม่พบรายการนี้แล้ว (อาจถูกลบไป)")); return; }
+    toast.success(tr("บันทึกวิธีแก้ไขแล้ว"));
     onSaved?.();
     onClose?.();
   }, [kind, row, fix, fixBy, res, resBy, onClose, onSaved]);

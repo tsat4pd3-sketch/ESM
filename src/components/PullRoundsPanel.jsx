@@ -79,14 +79,14 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
     ['period_start', 'period_end', 'pickup_time', 'prepare_from', 'prepare_to', 'delivery_time'].forEach(k => {
       if (k in patch) patch[k] = hhmm(patch[k]) || null;
     });
-    if ('pickup_time' in patch && !patch.pickup_time) { toast.error('เวลารถมารับห้ามว่าง'); return; }
+    if ('pickup_time' in patch && !patch.pickup_time) { toast.error(tr("เวลารถมารับห้ามว่าง")); return; }
     setBusy(r.id);
     // ⚠️ RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" → ต้องนับแถวที่เขียนได้จริง (กฎเหล็กข้อ 2)
     const res = await supabaseDR.from('customer_pull_rounds').update(patch).eq('id', r.id).select('id');
     setBusy(null);
-    if (!checkWrite(res, 'บันทึกรอบรับ')) return;
-    if (!res.data?.length) { toast.error('บันทึกไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่'); return; }
-    toast.success('บันทึกแล้ว'); await load();
+    if (!checkWrite(res, tr("บันทึกรอบรับ"))) return;
+    if (!res.data?.length) { toast.error(tr("บันทึกไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่")); return; }
+    toast.success(tr("บันทึกแล้ว")); await load();
   };
 
   const addRow = async () => {
@@ -105,14 +105,14 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
       updated_by_name: fullName || null,
     };
     if (!rec.ship_to || !rec.period_start || !rec.period_end || !rec.pickup_time) {
-      toast.error('ต้องกรอก ลูกค้า · ช่วงดึง (ต้น-ปลาย) · เวลารถมารับ'); return;
+      toast.error(tr("ต้องกรอก ลูกค้า · ช่วงดึง (ต้น-ปลาย) · เวลารถมารับ")); return;
     }
     setBusy('new');
     const res = await supabaseDR.from('customer_pull_rounds').insert(rec).select('id');
     setBusy(null);
-    if (res.error?.code === '23505') { toast.error('มีรอบของ ลูกค้า+dock+รูปแบบ+ช่วงเวลานี้อยู่แล้ว — แก้แถวเดิมแทน'); return; }
-    if (!checkWrite(res, 'เพิ่มรอบรับ')) return;
-    toast.success('เพิ่มแล้ว'); setAdding(null); await load();
+    if (res.error?.code === '23505') { toast.error(tr("มีรอบของ ลูกค้า+dock+รูปแบบ+ช่วงเวลานี้อยู่แล้ว — แก้แถวเดิมแทน")); return; }
+    if (!checkWrite(res, tr("เพิ่มรอบรับ"))) return;
+    toast.success(tr("เพิ่มแล้ว")); setAdding(null); await load();
   };
 
   const removeRow = async (r) => {
@@ -120,9 +120,9 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
     setBusy(r.id);
     const res = await supabaseDR.from('customer_pull_rounds').delete().eq('id', r.id).select('id');
     setBusy(null);
-    if (!checkWrite(res, 'ลบรอบรับ')) return;
-    if (!res.data?.length) { toast.error('ลบไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่'); return; }
-    toast.success('ลบแล้ว'); await load();
+    if (!checkWrite(res, tr("ลบรอบรับ"))) return;
+    if (!res.data?.length) { toast.error(tr("ลบไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่")); return; }
+    toast.success(tr("ลบแล้ว")); await load();
   };
 
   const th = { padding: '6px 8px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, whiteSpace: 'nowrap' };

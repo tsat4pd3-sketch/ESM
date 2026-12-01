@@ -476,7 +476,7 @@ table{border-collapse:collapse;width:100%}
 </tr></thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์'); return; }
+    if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(withDocFoot(html, 'ot_booking')); w.document.close();
   };
 
@@ -864,7 +864,7 @@ table{border-collapse:collapse;width:100%}
 </tr></thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์'); return; }
+    if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(withDocFoot(html, 'report_daily')); w.document.close();
   };
 
@@ -1051,7 +1051,7 @@ table{border-collapse:collapse;width:100%}
 </tr></thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์'); return; }
+    if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(withDocFoot(html, 'report_employee')); w.document.close();
   };
 
@@ -1252,7 +1252,7 @@ table{border-collapse:collapse;width:100%}
 </tr></thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์'); return; }
+    if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(withDocFoot(html, 'report_station_log')); w.document.close();
   };
 
@@ -1440,7 +1440,7 @@ table{border-collapse:collapse;width:100%}
 </tr></thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
     const w = window.open('', '_blank');
-    if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์'); return; }
+    if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(withDocFoot(html, 'report_period_summary')); w.document.close();
   };
 
@@ -1661,7 +1661,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   /* 🔗 ใบที่เดินผ่าน e-Workflow: กดผ่าน RPC `four_m_wf_act` (engine เขียนผลกลับ four_m_logs ให้เอง · ปุ่มเดิมถูกบล็อกที่ DB) */
   const engineAct = async (log, action, comment, qaImageUrl) => {
     const er = fourMEngineRow(engine?.get(String(log.id)), myUid);
-    if (!er.mine) { toast.error('ใบนี้ไม่ได้มอบให้คุณ — โหลดใหม่'); load(); return false; }
+    if (!er.mine) { toast.error(trI18n("ใบนี้ไม่ได้มอบให้คุณ — โหลดใหม่")); load(); return false; }
     const { data, error } = await supabase.rpc('four_m_wf_act', {
       p_task: er.mine.id, p_action: action, p_comment: comment || null, p_expected_rev: er.rev, p_qa_image_url: qaImageUrl || null,
     });
@@ -1695,24 +1695,24 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
           และ "ตีกลับ" ต้องพิมพ์เหตุผล = มีด่านโดยธรรมชาติ (ห้ามถามพร่ำเพรื่อ · UI §5.4) */
     if (er.engine) {
       if (!await confirmSign({
-        what: 'อนุมัติใบ 4M (หัวหน้างาน)', docLabel: 'ใบ 4M',
+        what: trI18n("อนุมัติใบ 4M (หัวหน้างาน)"), docLabel: trI18n("ใบ 4M"),
         orderNo: [log.category, log.line_name, er.docNo].filter(Boolean).join(' · ') || log.id,
-        actor: fullName, as: 'หัวหน้างาน (SV) — ตามที่ e-Workflow มอบหมาย',
-        effect: log.requires_qa !== false ? 'ส่งต่อให้ QA ตรวจ + แจ้งเตือนในแอปทันที' : 'อนุมัติปิดเลย (ใบนี้ไม่ต้องผ่าน QA) + แจ้งเตือนในแอปทันที',
+        actor: fullName, as: trI18n("หัวหน้างาน (SV) — ตามที่ e-Workflow มอบหมาย"),
+        effect: log.requires_qa !== false ? trI18n("ส่งต่อให้ QA ตรวจ + แจ้งเตือนในแอปทันที") : trI18n("อนุมัติปิดเลย (ใบนี้ไม่ต้องผ่าน QA) + แจ้งเตือนในแอปทันที"),
       })) return;
-      if (await engineAct(log, 'approve')) toast.success(log.requires_qa !== false ? 'SV Approved → รอ QA' : 'Approved เรียบร้อย');
+      if (await engineAct(log, 'approve')) toast.success(log.requires_qa !== false ? trI18n("SV Approved → รอ QA") : trI18n("Approved เรียบร้อย"));
       load();
       return;
     }
     if (!await confirmSign({
-      what: 'อนุมัติใบ 4M (หัวหน้างาน)',
-      docLabel: 'ใบ 4M',
+      what: trI18n("อนุมัติใบ 4M (หัวหน้างาน)"),
+      docLabel: trI18n("ใบ 4M"),
       orderNo: [log.category, log.line_name].filter(Boolean).join(' · ') || log.id,
       actor: fullName,
-      as: 'หัวหน้างาน (SV)',
+      as: trI18n("หัวหน้างาน (SV)"),
       effect: log.requires_qa !== false
-        ? 'ส่งต่อให้ QA ตรวจ + แจ้งเตือนออกทันที'
-        : 'อนุมัติปิดเลย (ใบนี้ไม่ต้องผ่าน QA) + แจ้งเตือนออกทันที',
+        ? trI18n("ส่งต่อให้ QA ตรวจ + แจ้งเตือนออกทันที")
+        : trI18n("อนุมัติปิดเลย (ใบนี้ไม่ต้องผ่าน QA) + แจ้งเตือนออกทันที"),
     })) return;
 
     const { data: { user } } = await supabase.auth.getUser();
@@ -1732,8 +1732,8 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     const { data: updated, error } = await supabase.from('four_m_logs').update(update)
       .eq('id', log.id).eq('status', log.status).select('id');
     if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); return; }
-    if (!updated?.length) { toast.info('รายการนี้ถูกจัดการโดยผู้อื่นไปแล้ว — รีเฟรชข้อมูลใหม่'); load(); return; }
-    toast.success(nextStatus === 'pending_qa' ? 'SV Approved → รอ QA' : 'Approved เรียบร้อย');
+    if (!updated?.length) { toast.info(trI18n("รายการนี้ถูกจัดการโดยผู้อื่นไปแล้ว — รีเฟรชข้อมูลใหม่")); load(); return; }
+    toast.success(nextStatus === 'pending_qa' ? trI18n("SV Approved → รอ QA") : trI18n("Approved เรียบร้อย"));
     supabase.functions.invoke('send-notification', { body: { event: 'status_change', log: { ...log, ...update, status: nextStatus } } }).catch(() => {});
     load();
   };
@@ -1742,7 +1742,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     setIsApprovingSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user?.id) { toast.error('เซสชันหมดอายุ — กรุณา login ใหม่'); return; }
+      if (!user?.id) { toast.error(trI18n("เซสชันหมดอายุ — กรุณา login ใหม่")); return; }
       const selfBlock = fourMSelfBlock(qaApproveModal, user.id);
       if (selfBlock) { toast.error(selfBlock.text); return; }
 
@@ -1750,7 +1750,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
       if (qaImageFile) {
         let resized;
         try { resized = await resizeImage(qaImageFile); }
-        catch (err) { toast.error(err?.message || 'อ่านไฟล์รูปไม่สำเร็จ — ลองใช้ JPG/PNG'); return; }
+        catch (err) { toast.error(err?.message || trI18n("อ่านไฟล์รูปไม่สำเร็จ — ลองใช้ JPG/PNG")); return; }
         const path = `qa/${Date.now()}_${user.id}.jpg`;
         const { error: upErr } = await supabase.storage.from('four-m-images').upload(path, resized, uploadOpts({ upsert: false, contentType: 'image/jpeg' }));
         if (upErr) { toast.error((trI18n('อัปโหลดรูปไม่สำเร็จ') + ': ') + upErr.message); return; }
@@ -1763,7 +1763,7 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
             const oldPath = decodeURIComponent(qaApproveModal.qa_image_url.split('/four-m-images/')[1] || '').split('?')[0];
             if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
           }
-          toast.success('QA Approved เรียบร้อย');
+          toast.success(trI18n("QA Approved เรียบร้อย"));
           setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null);
         } else if (qa_image_url) {
           /* RPC ล้ม = ใบไม่ได้ชี้รูปนี้ ⇒ ลบไฟล์ที่เพิ่งอัปทิ้ง (ไม่ทิ้งขยะใน storage) */
@@ -1778,13 +1778,13 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
       const { data: updated, error } = await supabase.from('four_m_logs').update(update)
         .eq('id', qaApproveModal.id).eq('status', 'pending_qa').select('id');
       if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); return; }
-      if (!updated?.length) { toast.info('รายการนี้ถูกจัดการโดยผู้อื่นไปแล้ว — รีเฟรชข้อมูลใหม่'); setQaApproveModal(null); load(); return; }
+      if (!updated?.length) { toast.info(trI18n("รายการนี้ถูกจัดการโดยผู้อื่นไปแล้ว — รีเฟรชข้อมูลใหม่")); setQaApproveModal(null); load(); return; }
       // แทนที่รูป QA เดิม (เช่นเคยอนุมัติแล้วถูก Reset) → ลบไฟล์เก่าหลัง DB update สำเร็จ (best-effort — กฎ storage)
       if (qa_image_url && qaApproveModal.qa_image_url?.includes('/four-m-images/')) {
         const oldPath = decodeURIComponent(qaApproveModal.qa_image_url.split('/four-m-images/')[1] || '').split('?')[0];
         if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
       }
-      toast.success('QA Approved เรียบร้อย');
+      toast.success(trI18n("QA Approved เรียบร้อย"));
       supabase.functions.invoke('send-notification', { body: { event: 'status_change', log: { ...qaApproveModal, ...update, status: 'approved' } } }).catch(() => {});
       setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null);
       load();
@@ -1794,11 +1794,11 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   };
 
   const handleReject = async () => {
-    if (!rejectReason.trim()) { toast.error('กรุณาระบุเหตุผล'); return; }
+    if (!rejectReason.trim()) { toast.error(trI18n("กรุณาระบุเหตุผล")); return; }
     const { data: { user } } = await supabase.auth.getUser();
     const log = logs.find(l => l.id === rejectModal);
     if (log && fourMEngineRow(engine?.get(String(log.id)), myUid).engine) {
-      if (await engineAct(log, 'reject', rejectReason.trim())) { toast.success('Rejected แล้ว'); setRejectModal(null); setRejectReason(''); }
+      if (await engineAct(log, 'reject', rejectReason.trim())) { toast.success(trI18n("Rejected แล้ว")); setRejectModal(null); setRejectReason(''); }
       load();
       return;
     }
@@ -1809,8 +1809,8 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     if (log) q = q.in('status', ['pending', 'pending_qa']);
     const { data: updated, error } = await q.select('id');
     if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); return; }
-    if (!updated?.length) { toast.info('รายการนี้ถูกจัดการโดยผู้อื่นไปแล้ว — รีเฟรชข้อมูลใหม่'); setRejectModal(null); setRejectReason(''); load(); return; }
-    toast.success('Rejected แล้ว');
+    if (!updated?.length) { toast.info(trI18n("รายการนี้ถูกจัดการโดยผู้อื่นไปแล้ว — รีเฟรชข้อมูลใหม่")); setRejectModal(null); setRejectReason(''); load(); return; }
+    toast.success(trI18n("Rejected แล้ว"));
     if (log) supabase.functions.invoke('send-notification', { body: { event: 'status_change', log: { ...log, status: 'rejected', reject_reason: rejectReason.trim() } } }).catch(() => {});
     setRejectModal(null); setRejectReason('');
     load();
@@ -1888,18 +1888,18 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   const handleExportChangePointPdf = async () => {
     // 🔴 เดิมปุ่มถูก disable เงียบๆ ตอนยังไม่เลือกไลน์ ⇒ คนกดไม่ไปแล้วไม่รู้ว่าต้องเลือกอะไร (feedback หน้างาน 05/11)
     if (!line) {
-      toast.error('ใบ Changing Point ออกได้ทีละ 1 ไลน์ — เลือกไลน์ก่อน');
+      toast.error(trI18n("ใบ Changing Point ออกได้ทีละ 1 ไลน์ — เลือกไลน์ก่อน"));
       setFourMView('sheet');   // พาไปหน้าที่มีปุ่มเลือกไลน์ให้กด
       return;
     }
-    if (!cpcMonth) { toast.error('เลือกเดือนก่อน'); return; }
+    if (!cpcMonth) { toast.error(trI18n("เลือกเดือนก่อน")); return; }
     setCpcExporting(true);
     try {
       const html = cpcSheet.key === `${line}|${cpcMonth}` && cpcSheet.html
         ? cpcSheet.html
         : await loadChangePointSheetHtml(line, cpcMonth);
       const w = window.open('', '_blank');
-      if (!w) { toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up แล้วกดใหม่'); return; }
+      if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up แล้วกดใหม่")); return; }
       w.document.write(changePointPrintDoc(html));
       w.document.close();
     } catch (e) {
@@ -2284,13 +2284,13 @@ function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                               status: 'pending', sv_approved_by: null, sv_approved_at: null,
                               approved_by: null, approved_at: null, reject_reason: null, qa_image_url: null,
                             }).eq('id', l.id).select('id');
-                            if (!checkWriteRows(res, 'Reset ใบ 4M')) return;
+                            if (!checkWriteRows(res, trI18n("Reset ใบ 4M"))) return;
                             if (oldQaUrl?.includes('/four-m-images/')) {
                               const oldPath = decodeURIComponent(oldQaUrl.split('/four-m-images/')[1] || '').split('?')[0];
                               if (oldPath) supabase.storage.from('four-m-images').remove([oldPath]).catch(() => {});
                             }
                             notifyFourMTelegram({ event: 'status_change', log: { ...l, status: 'pending', reject_reason: null } });   // ส่วนงานที่ใช้ e-Workflow = DB แจ้งผู้อนุมัติในแอปเอง
-                            toast.success('Reset กลับเป็นรออนุมัติแล้ว');
+                            toast.success(trI18n("Reset กลับเป็นรออนุมัติแล้ว"));
                             load();
                           }}
                             style={{ padding: '3px 8px', borderRadius: 5, fontSize: 11, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--muted)', border: '1px solid var(--border)' }}>
@@ -2361,12 +2361,12 @@ function DocumentControlPanel() {
     }, { onConflict: 'doc_key' });
     setSaving(false);
     if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); return; }
-    toast.success('บันทึกข้อมูลเอกสารสำเร็จ');
+    toast.success(trI18n("บันทึกข้อมูลเอกสารสำเร็จ"));
     load();
   };
 
   const addRevision = async () => {
-    if (!newRev.rev.trim()) { toast.error('กรุณาระบุ Rev'); return; }
+    if (!newRev.rev.trim()) { toast.error(trI18n("กรุณาระบุ Rev")); return; }
     const { error } = await supabase.from('doc_form_revisions').insert([{
       doc_key: DOC_KEY, seq: Math.max(0, ...revisions.map(r => r.seq || 0)) + 1, // max+1 กัน seq ซ้ำหลังลบแถวกลาง
       record_date: newRev.record_date || null,
@@ -2383,7 +2383,7 @@ function DocumentControlPanel() {
 
   const removeRevision = async (r) => {
     if (!await askConfirm(`${trI18n("ลบ")} Rev "${r.rev}"?`)) return;
-    checkWriteRows(await supabase.from('doc_form_revisions').delete().eq('id', r.id).select('id'), 'ลบ revision');
+    checkWriteRows(await supabase.from('doc_form_revisions').delete().eq('id', r.id).select('id'), trI18n("ลบ revision"));
     load();
   };
 
@@ -3687,7 +3687,7 @@ function SkillAllowanceTab() {
     [scope]);
 
   const load = async () => {
-    if (!workType) { toast.error('เลือก "ประเภทงาน" ก่อนดึงข้อมูล'); return; } // เดิม query ด้วย '' ได้ผลว่างโดยไม่บอกสาเหตุ
+    if (!workType) { toast.error(trI18n("เลือก \"ประเภทงาน\" ก่อนดึงข้อมูล")); return; } // เดิม query ด้วย '' ได้ผลว่างโดยไม่บอกสาเหตุ
     setLoading(true);
     const days = periodDays();
     const startDate = `${year}-${String(month).padStart(2,'0')}-${String(days[0]).padStart(2,'0')}`;

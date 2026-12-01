@@ -266,7 +266,7 @@ export default function VSM() {
   /* ── สร้างร่างจากข้อมูลจริง (แท็บเอกสาร) ────────────────────────────────── */
   const generate = useCallback(async (keepOverrides = false) => {
     const fg = products.find(p => p.mat_no === matNo);
-    if (!fg) { toast.error('เลือกสินค้า (FG) ก่อน'); return; }
+    if (!fg) { toast.error(tr("เลือกสินค้า (FG) ก่อน")); return; }
     setBusy(true);
     try {
       const raw = await fetchRaw(fg, monthKey);
@@ -275,9 +275,9 @@ export default function VSM() {
       setOverrides(ov);
       setModel(buildVsmModel({ ...raw, overrides: ov }));
       if (!keepOverrides) setMapMeta(null);
-      toast.success('สร้างร่างจากข้อมูลจริงแล้ว');
+      toast.success(tr("สร้างร่างจากข้อมูลจริงแล้ว"));
     } catch (e) {
-      toast.error(e.message || 'สร้างร่างไม่สำเร็จ');
+      toast.error(e.message || tr("สร้างร่างไม่สำเร็จ"));
     } finally { setBusy(false); }
   }, [matNo, monthKey, products, fetchRaw, overrides]);
 
@@ -349,7 +349,7 @@ export default function VSM() {
         // ต้องเหลือทางลองใหม่บนจอเสมอ — toast อย่างเดียวหายไปแล้วกลายเป็นจอว่างตัน (เคสจริง 2026-08-20)
         if (!dead) {
           setLiveErr(e.message || 'โหลดโครงสายธารไม่สำเร็จ');
-          toast.error(e.message || 'โหลดโครงสายธารไม่สำเร็จ');
+          toast.error(e.message || tr("โหลดโครงสายธารไม่สำเร็จ"));
         }
       } finally { if (!dead) setLiveBusy(false); }
     })();
@@ -451,7 +451,7 @@ export default function VSM() {
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setMapMeta(data);
-    toast.success('บันทึกใบ VSM แล้ว');
+    toast.success(tr("บันทึกใบ VSM แล้ว"));
     loadSaved();
   }, [model, rawRef, matNo, state, monthKey, overrides, mapMeta, fullName, loadSaved]);
 
@@ -467,7 +467,7 @@ export default function VSM() {
     setA3(data.data?.a3 || {});
     setRawRef(null);                 // snapshot — ต้องกด "สร้างร่างใหม่" ถึงจะดึงข้อมูลสดอีกรอบ
     setShowLoad(false);
-    toast.info('เปิดใบที่บันทึกไว้ (ตัวเลขเป็น snapshot ตอนบันทึก)');
+    toast.info(tr("เปิดใบที่บันทึกไว้ (ตัวเลขเป็น snapshot ตอนบันทึก)"));
   }, []);
 
   // ผังที่พิมพ์ = clone SVG ตัวจริงบนจอ (ชุดสีสว่างที่ render ซ่อนไว้) ห้ามวาด layout ใหม่ในตัวพิมพ์
@@ -485,9 +485,9 @@ export default function VSM() {
   const doPrint = useCallback(async (kind) => {
     if (!model) return;
     const payload = printPayload();
-    if (!payload) { toast.error('ยังไม่มีผังให้พิมพ์'); return; }
+    if (!payload) { toast.error(tr("ยังไม่มีผังให้พิมพ์")); return; }
     const ok = await (kind === 'a3' ? printVsmA3(payload) : printVsm(payload));
-    if (!ok) toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน"));
   }, [model, printPayload]);
 
   /* ── UI ─────────────────────────────────────────────────────────────────── */

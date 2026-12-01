@@ -63,7 +63,7 @@ export default function LineFlowPanel({ lineName, lines = [], canEdit = false })
   const pickLines = useMemo(() => (lines || []).filter(l => l.name !== lineName), [lines, lineName]);
 
   const save = async () => {
-    if (!form?.other) { toast.error('เลือกไลน์ปลายทางก่อน'); return; }
+    if (!form?.other) { toast.error(tr("เลือกไลน์ปลายทางก่อน")); return; }
     setSaving(true);
     const row = {
       from_line: form.dir === 'down' ? lineName : form.other,
@@ -75,7 +75,7 @@ export default function LineFlowPanel({ lineName, lines = [], canEdit = false })
     const { error } = await supabaseDR.from('line_flow_links').upsert(row, { onConflict: 'from_line,to_line' });
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('บันทึกสายการไหลแล้ว');
+    toast.success(tr("บันทึกสายการไหลแล้ว"));
     setForm(null);
     load();
   };
