@@ -15036,7 +15036,7 @@ const EN = {
   "รายการนี้จะยังนับเป็นของค้างในถังจนกว่าจะกรอกเลขใบ": "this item stays pending in the bin until a report number is entered",
   "ยังไม่ได้บันทึกรายการ ลองกดบันทึกอีกครั้ง": "item not saved — press save again",
   "เช็คใบรอรับเข้าคลังไม่ได้": "Cannot check pending receipts",
-  "ดูคิว \"รอรับเข้า\" ที่สต็อกในไลน์": "see the \"pending receipt\" queue in line stock",
+  "ดูคิว \"รอรับเข้า\" ที่ Stock Management › รับของเข้าคลัง": "see the \"pending receipt\" queue in Stock Management › Receive into store",
   "ออกใบรอรับเข้า": "Receipt request issued",
   "แล้ว — ไลน์ส่งของเข้าคลัง ให้คลังนับรับ": "— the line sends goods to the warehouse for counting",
   "บันทึกผลแล้ว แต่คิด %Q ของกะใหม่ไม่สำเร็จ": "Result saved, but recomputing the shift's %Q failed",
