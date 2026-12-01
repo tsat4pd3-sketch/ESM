@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 09:54 · ใบพิมพ์ MO ฟอร์ม JIG: ช่องฝั่งช่างดึง `checker_sign` ที่เก็บไว้แล้วมาใช้ (ออดิทเจอ 103 ใบมีลายเซ็นในฐานแต่ใบพิมพ์ส่ง null) · แตะ: `src/utils/mtnMoForm.js` (moTechSignBox) `src/pages/MtnRepair.jsx` (printMoReport ช่องฝั่งช่าง) `src/utils/__tests__/mtnMoForm.test.mjs` `docs/modules/mtn-work-order.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-01 · role ใหม่ `line_checker` (บัญชีกลาง PDA ตรวจ AM+Poka-Yoke รายไลน์) · แตะ: enum `user_role` · `role_permissions`/`permission_catalog` (MAIN) · `src/utils/roleMeta.js` · `docs/modules/role-system.md`
 
 ## ต้องคุยกัน
