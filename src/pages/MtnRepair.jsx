@@ -30,6 +30,7 @@ import { ackWaitsOnMe, signWaitsOnMe } from '../utils/myQueue';   // ✍️ ก�
 import { confirmSign, needsSignConfirm } from '../utils/signConfirm';
 import { moTimeline } from '../utils/mtnTimeline';   // ⏱️ 4 ช่วงของไลน์หยุด (คำศัพท์ชุดเดียวของระบบ)
 import { MO_DONE_STATUSES, MO_STATUS_META as STATUS_META, QA_NOT_RELATED, QA_RELATED, QA_SKIP_REASON_STEP4, canBounceBack, canDoStep, canHandoff, canSignMtnApproval, canSkipQa, isMoOpen, isOrderReporter, isQaSkipped, isWaitingQa, lastStep, orderReporterText, nextStepOf, moQaState, mtnCloseStage, moStatusLabel, moStatusMeta, orderInReporterScope, stageOf, stepDenyHint, stepLabel, stepMeta, moFlow, moWaitMeta, qaRelatedView, moRemoveMode, canCancelOwnMo, canCancelReportedMo, MO_REMOVE_BLOCKED, MO_REMOVE_CANCEL, MO_REMOVE_DELETE, actorSideOf, stepAssumptions, assumptionHint, showsAccountHint, canFillMoDetails } from '../utils/mtnStepPerm';
+import { signerUidIfSelf } from '../utils/mtnStepPerm';
 import { positionRank } from '../utils/positions';
 import { findOpenOnMachine, dupLevel } from '../utils/mtnDuplicate';
 /* 🔢 เลข MO ออกยังไง — ต้องตรงกับ RPC `mtn_assign_mo_no` เป๊ะ (14/10 · ห้ามเดารูปแบบเองในหน้า) */
@@ -4333,7 +4334,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       } else if (stage === 'assign') {
         if (!f.assigned_techs.length && !isReject) { setSaving(false); return toast.error('มอบหมายช่างอย่างน้อย 1 คน'); }
         if (isReject && !f.reject_reason.trim()) { setSaving(false); return toast.error('ระบุเหตุผลที่ตีกลับ'); }
-        Object.assign(upd, { accept_at: editMode ? o.accept_at : new Date().toISOString(), accepted_by: f.accepted_by, repair_type: f.repair_type, assign_note: f.assign_note, target_done_at: f.target_done_at || null,
+        /* ✍️ ผูก uid ของผู้รับ MO — ไม่มี uid = ใบพิมพ์หาลายเซ็นไม่เจอ ช่องว่างถาวร
+           (ออดิท 01/12: ว่าง 15/15 ใบเพราะคอลัมน์นี้เป็น null ทุกใบ)
+           🔴 stamp ได้เฉพาะตอน "ชื่อในช่อง = บัญชีที่กำลังกด" — เลือกชื่อคนอื่นแล้ว stamp uid เขา
+              = ใบพิมพ์จะวาดลายเซ็นของคนที่ไม่ได้กดอะไรเลย (ลายเซ็นปลอม) · กฎอยู่ที่ signerUidIfSelf()
+           🔴 ไม่เขียนทับของเดิมด้วย null — เซ็นแล้วเป็น one-way (กด ✏️ แก้ขั้นนี้ทีหลังห้ามลบลายเซ็น) */
+        const accUid = signerUidIfSelf(f.accepted_by, { fullName, uid: getActor()?.uid || null });
+        Object.assign(upd, { accept_at: editMode ? o.accept_at : new Date().toISOString(), accepted_by: f.accepted_by, ...(accUid ? { accepted_by_uid: accUid } : {}), repair_type: f.repair_type, assign_note: f.assign_note, target_done_at: f.target_done_at || null,
           // 👥 หลายช่าง (14/10): assigned_techs = ตัวจริง · assigned_to = ชื่อต่อกันให้ผู้อ่านเดิม (ใบพิมพ์/Excel/edge)
           assigned_to: joinTechs(f.assigned_techs), assigned_techs: f.assigned_techs });
         /* Reject = "ตีกลับให้ผู้แจ้ง" (ผิดแผนก) — เด้งกลับหาผู้แจ้งพร้อมเหตุผล ให้แก้แผนกแล้วส่งใหม่ (ไม่ทิ้งใบ)
@@ -4633,7 +4640,18 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           <Field label={`${trI18n("ประเภทงานซ่อม")}${o.repair_type && !editMode ? trI18n(' (ผู้แจ้งระบุมา — แก้ได้ก่อนออกเลข MO)') : ''}`} required><select value={f.repair_type} onChange={e => set('repair_type', e.target.value)} style={inp}>{teamRepairTypes.map(r => <option key={r.id} value={r.name}>{r.name} ({r.prefix})</option>)}</select></Field>
           {isReject ? <><div style={{ fontSize: 11.5, color: canBounceBack(o) ? 'var(--amber)' : 'var(--red)', background: canBounceBack(o) ? 'var(--amber-dim)' : 'var(--red-dim)', border: `1px solid ${canBounceBack(o) ? 'var(--amber-line)' : 'var(--red-line)'}`, borderRadius: 'var(--r-md)', padding: '7px 10px' }}>{canBounceBack(o) ? trI18n("↩️ ตีกลับให้ผู้แจ้ง — ใบจะเด้งกลับหาผู้แจ้งพร้อมเหตุผล ให้แก้แผนกแล้วส่งใหม่ (ไม่ทิ้งใบ · เวลาเริ่มนับใหม่ให้แผนกที่ถูก)") : `⛔ ${trI18n("ใบนี้เดินไปถึงขั้น")} ${o.current_step} ${trI18n("แล้ว — ตีกลับไม่ได้ (ผลงาน/ลายเซ็นขั้น 3 เป็นต้นไปจะหายจากใบ) กดบันทึกจะไม่ผ่าน · ถ้าแจ้งผิดแผนกจริง ให้ปิดใบนี้แล้วเปิดใบใหม่ให้ทีมที่ถูก")}`}</div><Field label={trI18n('เหตุผลที่ตีกลับ (เช่น ผิดแผนก — ควรแจ้ง JIG MTN)')} required><textarea value={f.reject_reason} onChange={e => set('reject_reason', e.target.value)} style={{ ...inp, minHeight: 60 }} /></Field></> : <>
             {/* หัวหน้าช่าง = <PersonSelect> (role ซ่อมบำรุง/หัวหน้าขึ้นก่อน) — เก็บชื่อ snapshot เหมือนเดิม · 2026-09-07 */}
-            <Field label={trI18n('ผู้รับเรื่อง / จ่ายงาน (หัวหน้าช่าง)')}><PersonSelect value={f.accepted_by} source="both" roles={MTN_HEAD_ROLES} teams={acceptTeams} onChange={res => set('accepted_by', res.name)} inputStyle={{ background: 'var(--bg)' }} /></Field>
+            <Field label={trI18n('ผู้รับเรื่อง / จ่ายงาน (หัวหน้าช่าง)')}>
+              <PersonSelect value={f.accepted_by} source="both" roles={MTN_HEAD_ROLES} teams={acceptTeams} onChange={res => set('accepted_by', res.name)} inputStyle={{ background: 'var(--bg)' }} />
+              {/* ✍️ ใบพิมพ์หาลายเซ็นช่องนี้จาก uid เท่านั้น · stamp ได้เฉพาะตอนชื่อ = บัญชีที่กดอยู่
+                  ⇒ กรอกชื่อคนอื่น = ช่องว่างบนกระดาษ ต้องบอกตรงนี้ ห้ามให้ไปเจอตอนปริ้นออกมาแล้ว
+                  (ออดิท 01/12: ใบฟอร์ม MTN ช่องนี้ว่าง 15/15 ใบเพราะไม่เคยผูกบัญชีเลย) */}
+              {!editMode && f.accepted_by && !signerUidIfSelf(f.accepted_by, { fullName, uid: getActor()?.uid || null }) && (
+                <div style={{ fontSize: 11.5, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '7px 10px', marginTop: 5, lineHeight: 1.6 }}>
+                  ⚠️ {trI18n('ชื่อนี้ไม่ใช่บัญชีที่กำลังใช้งาน')} ({fullName || trI18n('ไม่ทราบชื่อบัญชี')}) — {trI18n('ช่อง "ผู้รับ MO" บนใบพิมพ์จะว่าง ต้องเซ็นด้วยมือ')}
+                  <div style={{ opacity: 0.85 }}>{trI18n('อยากให้ลายเซ็นขึ้นเอง ให้เจ้าตัวเป็นคนกดรับงานด้วยบัญชีตัวเอง')}</div>
+                </div>
+              )}
+            </Field>
             <Field label={`${trI18n("มอบหมายช่างซ่อม — เลือกได้หลายคน")}${techGroups.teamKey ? ` (${trI18n("ทีม")} ${deptNameOf(techGroups.teamKey)})` : ''}`} required>
               <TechMultiPick value={f.assigned_techs} groups={techGroups} onChange={v => set('assigned_techs', v)} />
               {/* ⚠️ ไม่มีช่างในทีมของใบเลย = ต้องบอกว่าเพราะอะไรและแก้ที่ไหน ห้ามปล่อยให้ไล่หาเอง

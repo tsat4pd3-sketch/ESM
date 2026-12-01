@@ -873,3 +873,26 @@ test('🔴 ใบที่ยังติดด่านอนุมัติจ
   const improve = { ...MO40, status: 'pending', current_step: 1, purpose: 'improve', mo_approved_by: null };
   assert.deepEqual(moPendingAcks(improve), []);
 });
+
+/* ── ✍️ signerUidIfSelf — stamp uid ได้เฉพาะคนที่กดเอง (01/12 · ผลออดิทช่องเซ็นว่าง) ────────
+   ช่อง "ผู้รับ MO" ว่าง 15/15 ใบเพราะ accepted_by_uid เป็น null ทุกใบ (ตัวรับค่าทิ้ง res.uid)
+   🔴 แต่เอา uid จาก picker มาใส่ตรงๆ ไม่ได้ — เลือกชื่อใครก็ได้ ⇒ ใบจะพิมพ์ลายเซ็นของคนที่
+      ไม่ได้กดอะไรเลย = ลายเซ็นปลอมบนเอกสารควบคุม */
+test('signerUidIfSelf — ชื่อในช่อง = บัญชีที่กดอยู่ ⇒ ได้ uid (ช่องว่างเวลาต่างกัน/เว้นวรรคเกิน ต้องยังตรง)', async () => {
+  const { signerUidIfSelf } = await import('../mtnStepPerm.js');
+  assert.equal(signerUidIfSelf('สมชาย ใจดี', { fullName: 'สมชาย  ใจดี', uid: 'u1' }), 'u1');
+  assert.equal(signerUidIfSelf('  สมชาย ใจดี  ', { fullName: 'สมชาย ใจดี', uid: 'u1' }), 'u1');
+});
+
+test('🔴 signerUidIfSelf — เลือกชื่อคนอื่น ต้องได้ null (ห้ามวาดลายเซ็นคนที่ไม่ได้กด)', async () => {
+  const { signerUidIfSelf } = await import('../mtnStepPerm.js');
+  assert.equal(signerUidIfSelf('สมหวัง ทองหลอม', { fullName: 'สมชาย ใจดี', uid: 'u1' }), null);
+});
+
+test('signerUidIfSelf — ข้อมูลไม่ครบ = null ไม่ใช่ undefined (จอเช็ค falsy แล้วเขียนเตือน)', async () => {
+  const { signerUidIfSelf } = await import('../mtnStepPerm.js');
+  assert.equal(signerUidIfSelf('สมชาย ใจดี', { fullName: 'สมชาย ใจดี' }), null, 'ไม่มี uid = null');
+  assert.equal(signerUidIfSelf('', { fullName: 'สมชาย ใจดี', uid: 'u1' }), null, 'ชื่อว่าง = null');
+  assert.equal(signerUidIfSelf('สมชาย ใจดี', {}), null);
+  assert.equal(signerUidIfSelf(null, { fullName: 'x', uid: 'u1' }), null);
+});

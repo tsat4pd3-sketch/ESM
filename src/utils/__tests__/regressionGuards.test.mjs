@@ -13503,3 +13503,35 @@ test('🛡️ mo-sign-ink-equal — ที่เซ็นบนใบ MO (MTN) �
     + '   กฎ: ทุกช่องเซ็นบนใบ FM-MTN-006 ต้องมีที่เซ็นเท่ากัน (≥ 40px) · วัดซ้ำได้ด้วย audit/printsweep.mjs\n'
     + '   📄 docs/modules/mtn-work-order.md §ช่องลายเซ็นบนใบพิมพ์\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ✍️ mo-accept-uid-self-only — uid ของช่องเซ็นที่กรอกชื่อได้ ต้องเป็นของ "คนที่กดเอง" (01/12)
+
+   ออดิททั้งฐาน 01/12: ช่อง "ผู้รับ MO" บนใบพิมพ์ FM-MTN-006 ว่าง 15 ใบ — ไม่ผูกบัญชีทั้ง 15
+   (`accepted_by_uid` null ทุกใบ) ทั้งที่ช่องกรอกเป็น PersonSelect อยู่แล้ว เพราะตัวรับค่า
+   หยิบแค่ `res.name` ทิ้ง `res.uid` ⇒ ไม่มี uid = `signUrlOf()` หาลายเซ็นไม่เจอตลอดกาล
+
+   🔴 ทางแก้ที่ **ผิด** และห้ามทำ: `onChange={res => { set('accepted_by', res.name); set('accepted_by_uid', res.uid) }}`
+      picker เลือกชื่อใครก็ได้ ⇒ ใบพิมพ์จะวาดลายเซ็นโปรไฟล์ของคนที่ไม่ได้กดอะไรเลย
+      = ลายเซ็นปลอมบนเอกสารควบคุม (กฎเดียวกับที่ห้าม stamp เวลาเซ็นตอนพิมพ์ชื่อผู้จัดการ)
+   ⇒ ต้องผ่าน `signerUidIfSelf()` (`utils/mtnStepPerm.js`) ที่เดียว
+   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-accept-uid-self-only — ห้าม stamp uid ของคนที่ไม่ได้กดเอง', () => {
+  const page = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const util = readFileSync(ROOT + '/src/utils/mtnStepPerm.js', 'utf8');
+  const bad = [];
+
+  if (!/export function signerUidIfSelf/.test(util))
+    bad.push('ไม่มี signerUidIfSelf() ใน mtnStepPerm.js — กฎ "uid ต้องเป็นของคนที่กด" หายไปแล้ว');
+  if (!/signerUidIfSelf\(f\.accepted_by/.test(page))
+    bad.push('ขั้นรับงานไม่ได้ stamp accepted_by_uid ผ่าน signerUidIfSelf — ช่อง "ผู้รับ MO" จะว่างเหมือนเดิม');
+
+  /* 🔴 ห้ามหยิบ uid จาก picker มาใส่ช่องเซ็นตรงๆ (ทุกช่อง ไม่ใช่แค่ accepted_by) */
+  const raw = page.match(/set\('\w*_?uid',\s*res\.uid\)/g) || [];
+  if (raw.length) bad.push(`หยิบ res.uid จาก picker มาใส่ช่องเซ็นตรงๆ ${raw.length} จุด (${raw.join(' · ')}) — ต้องผ่าน signerUidIfSelf()`);
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่าน uid ของช่องเซ็นพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ลายเซ็นบนใบ = หลักฐานว่า "คนนี้กดจริง" — uid ของคนที่ไม่ได้กด ห้ามขึ้นใบ\n'
+    + '   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน\n');
+});
