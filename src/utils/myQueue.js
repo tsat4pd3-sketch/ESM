@@ -36,7 +36,7 @@ import { assignedTechsOf } from './mtnPurchase.js';
 import { isMtnFormRow, isApprovalBlocked } from './mtnMoForm.js';
 import { bkkDateStr } from './workDate.js';
 import { binTagAge, ncStep } from './qualityBin.js';   // อายุแท็กถังเหลือง/แดง (WI-PD3-087 §5.6) — ห้ามเขียนเลขวันซ้ำที่นี่
-import { tr } from './i18n.js';
+import { tr, unitDays, unitSheets } from './i18n.js';
 
 /** 3 ชั้นของคิว — ชื่อชั้นใช้ร่วมกับจอ ห้ามพิมพ์สตริงเองในหน้า */
 export const TIER = { MINE: 'mine', UNIT: 'unit', FLOOR: 'floor' };
@@ -230,10 +230,10 @@ function moItem(o, w, tier) {
   return {
     key: `mo:${o.id}`,
     icon: w.meta?.icon || '🔧',
-    title: `${o.mo_no || 'ใบซ่อม'} — ${w.meta?.title || `ขั้น ${w.step}`}`,
+    title: `${o.mo_no || tr('ใบซ่อม')} — ${w.meta?.title ? tr(w.meta.title) : `${tr('ขั้น')} ${w.step}`}`,
     detail: [o.line_name, o.machine_no].filter(Boolean).join(' · ') || o.dept_section || '',
     age, tier,
-    tag: tier === TIER.MINE ? null : (w.meta?.whoShort || null),
+    tag: tier === TIER.MINE ? null : (w.meta?.whoShort ? tr(w.meta.whoShort) : null),
     to: `/mtn-repair?mo=${encodeURIComponent(o.id)}`,   // MtnRepair อ่าน `?mo=` แล้วเปิด drawer ของใบนั้นให้
   };
 }
@@ -342,7 +342,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
        🔴 ไม่ได้ส่ง `prOf` มา (ผู้เรียกไม่มีข้อมูล PR) = พฤติกรรมเดิมเป๊ะ ไม่ตัดอะไรทิ้ง */
     if (!w.byName && soleSignerFor(o, w, me) && scopeStateOf(o, me) === 'in'
         && !moPrBlocked(o, src.prOf ? src.prOf(o) : null)) {
-      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: '✍️ รอคุณเซ็น' });
+      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: tr('✍️ รอคุณเซ็น') });
       /* สะสมไว้ทำ "ป้ายคาไว้" บรรทัดเดียวต่อขั้น (คำสั่ง user 22/10) — ดู signRollup ข้างล่าง */
       const sk = w.meta.stage || `step${w.step}`;
       const cur = signByStage.get(sk) || { stage: sk, meta: w.meta, count: 0, oldest: null };
@@ -361,9 +361,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     if (!keep(s)) continue;
     unit.push({
       key: `ses:${s.id}`, icon: '📋', tier: TIER.UNIT,
-      title: `คำขอปิดกะ — ${s.line_name || '-'}`,
-      detail: s.shift === 'night' ? 'กะดึก' : tr("กะเช้า"),
-      age: ageDays(s.work_date, now), tag: 'รอหัวหน้าอนุมัติ',
+      title: `${tr('คำขอปิดกะ')} — ${s.line_name || '-'}`,
+      detail: s.shift === 'night' ? tr('กะดึก') : tr("กะเช้า"),
+      age: ageDays(s.work_date, now), tag: tr('รอหัวหน้าอนุมัติ'),
       to: `/daily-report?date=${s.work_date || ''}`,
     });
   }
@@ -376,7 +376,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       title: `4M ${f.category || ''} — ${f.line_name || '-'}`.trim(),
       detail: String(f.description || '').slice(0, 48),
       age: ageDays(f.work_date, now),
-      tag: f.status === 'pending_qa' ? 'รอ QA' : 'รอหัวหน้า',
+      tag: f.status === 'pending_qa' ? tr('รอ QA') : tr('รอหัวหน้า'),
       /* ลิงก์เดียวกับคิวงานค้างใน DeptDashboard — ใบค้างมักเก่ากว่าช่วง default 7 วัน จึงต้องส่ง from= ไปด้วย */
       to: `/report?tab=4&status=${encodeURIComponent(f.status || '')}&from=${f.work_date || ''}&focus=${f.id}`,
     });
@@ -402,9 +402,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     return { n, pcs, oldest, over };
   };
   const binDetail = (g, where) => [where,
-    `${g.pcs.toLocaleString()} ชิ้น`,
-    g.oldest != null ? `เก่าสุด ${g.oldest.toLocaleString()} วัน` : null,
-    g.over ? `⏱ เกินอายุแท็ก ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · ');
+    `${g.pcs.toLocaleString()} ${tr('ชิ้น')}`,
+    g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : null,
+    g.over ? `⏱ ${tr('เกินอายุแท็ก')} ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · ');
 
   /* 🔴 **สรุปบรรทัดเดียวทั้ง 2 ชั้น ห้ามแตกรายตัว** — ชั้น unit มีเพดาน 6 แถว (CAP)
      14 ใบ (ยอดจริง 09/11) จะดันใบซ่อม/4M ของหน่วยงานตกจอหมด · หลักเดียวกับคำขอขึ้นขั้นทักษะ
@@ -418,10 +418,10 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     const nQa = mineBins.filter(b => ownerOf(b) === 'qa').length;
     unit.push({
       key: 'binpend_unit', icon: '🟡', tier: TIER.UNIT, count: gUnit.n,
-      title: `ถังเหลืองค้างในสาย ${gUnit.n.toLocaleString()} รายการ`,
-      detail: [binDetail(gUnit, 'หน่วยงานของคุณ'), `รอ QA ${nQa} · รอฝ่ายผลิต (ซ่อม/ย้ายแดง) ${nProd}`].join(' · '),
+      title: `${tr('ถังเหลืองค้างในสาย')} ${gUnit.n.toLocaleString()} ${tr('รายการ')}`,
+      detail: [binDetail(gUnit, tr('หน่วยงานของคุณ')), `${tr('รอ QA')} ${nQa} · ${tr('รอฝ่ายผลิต (ซ่อม/ย้ายแดง)')} ${nProd}`].join(' · '),
       age: gUnit.oldest,
-      tag: nProd ? 'ฝ่ายผลิต: ลงผลซ่อม / ย้ายลงถังแดง' : (gUnit.over ? 'เกินอายุแท็กแล้ว' : 'รอ QA ตัดสิน/ตรวจรับ'),
+      tag: nProd ? tr('ฝ่ายผลิต: ลงผลซ่อม / ย้ายลงถังแดง') : (gUnit.over ? tr('เกินอายุแท็กแล้ว') : tr('รอ QA ตัดสิน/ตรวจรับ')),
       to: '/scrap-report?tab=bins',
     });
   }
@@ -434,10 +434,10 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       const nAccept = qaRows.filter(b => ncStep({ ...b, bin: 'yellow', is_active: true }).step === 4).length;
       mine.push({
         key: 'binqa_mine', icon: '🔎', tier: TIER.MINE, count: qaRows.length,
-        title: `ถังเหลืองรอ QA ${qaRows.length.toLocaleString()} รายการ`,
-        detail: [`ตัดสิน ${qaRows.length - nAccept} · ตรวจรับงานซ่อม ${nAccept}`, `${g.pcs.toLocaleString()} ชิ้น`,
-          g.over ? `⏱ เกินอายุแท็ก ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · '),
-        age: g.oldest, tag: 'รอ QA', to: '/qa?tab=bins',
+        title: `${tr('ถังเหลืองรอ QA')} ${qaRows.length.toLocaleString()} ${tr('รายการ')}`,
+        detail: [`${tr('ตัดสิน')} ${qaRows.length - nAccept} · ${tr('ตรวจรับงานซ่อม')} ${nAccept}`, `${g.pcs.toLocaleString()} ${tr('ชิ้น')}`,
+          g.over ? `⏱ ${tr('เกินอายุแท็ก')} ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · '),
+        age: g.oldest, tag: tr('รอ QA'), to: '/qa?tab=bins',
       });
     }
   }
@@ -447,8 +447,8 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   if (gAll.n) {
     floor.push({
       key: 'binpend', icon: '🟡', tier: TIER.FLOOR, count: gAll.n,
-      title: `ถังเหลืองรอพิจารณา ${gAll.n.toLocaleString()} รายการ`,
-      detail: binDetail(gAll, 'ทั้งโรงงาน · QA/หัวหน้าตัดสิน'),
+      title: `${tr('ถังเหลืองรอพิจารณา')} ${gAll.n.toLocaleString()} ${tr('รายการ')}`,
+      detail: binDetail(gAll, `${tr('ทั้งโรงงาน')} · ${tr('QA/หัวหน้าตัดสิน')}`),
       age: null, to: '/scrap-report?tab=bins',
     });
   }
@@ -472,12 +472,12 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       }
       unit.push({
         key: 'binred_unit', icon: '🔴', tier: TIER.UNIT, count: mineRed.length,
-        title: `ถังแดงยังไม่ออกใบรายงานของเสีย ${mineRed.length.toLocaleString()} รายการ`,
-        detail: ['หน่วยงานของคุณ', `${pcs.toLocaleString()} ชิ้น`,
-          oldest != null ? `เก่าสุด ${oldest.toLocaleString()} วัน` : null,
-          over ? `⏱ เกินอายุแท็ก ${over.toLocaleString()}` : null].filter(Boolean).join(' · '),
+        title: `${tr('ถังแดงยังไม่ออกใบรายงานของเสีย')} ${mineRed.length.toLocaleString()} ${tr('รายการ')}`,
+        detail: [tr('หน่วยงานของคุณ'), `${pcs.toLocaleString()} ${tr('ชิ้น')}`,
+          oldest != null ? `${tr('เก่าสุด')} ${oldest.toLocaleString()} ${unitDays(oldest)}` : null,
+          over ? `⏱ ${tr('เกินอายุแท็ก')} ${over.toLocaleString()}` : null].filter(Boolean).join(' · '),
         age: oldest,
-        tag: 'หัวหน้าแผนก: ทวงหัวหน้าไลน์ออกใบขออนุมัติทำลาย',
+        tag: tr('หัวหน้าแผนก: ทวงหัวหน้าไลน์ออกใบขออนุมัติทำลาย'),
         to: '/scrap-report?tab=bins',
       });
     }
@@ -487,15 +487,15 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   for (const a of need('actions', src.actions)) {
     const it = {
       key: `act:${a.id}`, icon: '🎯',
-      title: String(a.problem || 'งานติดตาม').slice(0, 48),
+      title: String(a.problem || tr('งานติดตาม')).slice(0, 48),
       detail: [a.line_name, a.section].filter(Boolean).join(' · '),
       age: ageDays(a.due_date || a.meeting_date, now),
-      tag: a.status === 'doing' ? 'กำลังทำ' : 'ยังไม่เริ่ม',
+      tag: a.status === 'doing' ? tr('กำลังทำ') : tr('ยังไม่เริ่ม'),
       to: '/morning-meeting',
       tier: TIER.MINE,
     };
     if (isMe({ uid: a.assignee_uid, name: a.assignee }, me)) mine.push(it);
-    else if (keep(a)) unit.push({ ...it, tier: TIER.UNIT, tag: a.assignee || 'ยังไม่มีผู้รับผิดชอบ' });
+    else if (keep(a)) unit.push({ ...it, tier: TIER.UNIT, tag: a.assignee || tr('ยังไม่มีผู้รับผิดชอบ') });
   }
 
   // ── ⬆️ คำขอขึ้นขั้นทักษะรออนุมัติ (2026-10-13 · คำสั่ง user) ───────────────────────
@@ -512,9 +512,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       unit.push({
         key: `rfqassess:${r.id}`, icon: '📐', tier: TIER.UNIT,
         title: `RFQ ${r.rfq_no || '-'} — ${[r.customer, r.model].filter(Boolean).join(' ') || r.title || ''}`.trim(),
-        detail: `รอ IEC ประเมินความเป็นไปได้ (รอบ ${r.round ?? 1})${r.due_date ? ` · ส่งใบเสนอราคา ${r.due_date}` : ''}`,
+        detail: `${tr('รอ IEC ประเมินความเป็นไปได้')} (${tr('รอบ')} ${r.round ?? 1})${r.due_date ? ` · ${tr('ส่งใบเสนอราคา')} ${r.due_date}` : ''}`,
         age: ageDays(r.requested_at, now),
-        tag: r.priority === 'urgent' ? '🔴 ด่วน' : 'รอ IEC',
+        tag: r.priority === 'urgent' ? tr('🔴 ด่วน') : tr('รอ IEC'),
         to: `/rfq?rfq=${r.rfq_id}`,
       });
     }
@@ -539,8 +539,8 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     for (const g of byLine.values()) {
       unit.push({
         key: `amappr:${g.line}`, icon: '✍️', tier: TIER.UNIT, count: g.n,
-        title: `ใบตรวจ AM รออนุมัติ ${g.n} ใบ — ${g.line}`,
-        detail: 'หัวหน้ากลุ่ม/หัวหน้าแผนกรับทราบผลตรวจ', age: g.oldest, tag: 'รออนุมัติ',
+        title: `${tr('ใบตรวจ AM รออนุมัติ')} ${g.n} ${unitSheets(g.n)} — ${g.line}`,
+        detail: tr('หัวหน้ากลุ่ม/หัวหน้าแผนกรับทราบผลตรวจ'), age: g.oldest, tag: tr('รออนุมัติ'),
         to: '/daily-checker?tab=amcheck',
       });
     }
@@ -561,8 +561,8 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     for (const g of byDef.values()) {
       unit.push({
         key: `wf:${g.def}`, icon: '✍️', tier: TIER.UNIT, count: g.n,
-        title: `${g.def} — รอคุณเซ็น ${g.n} ใบ`,
-        detail: g.bound ? 'ใบรอบเอกสาร (e-Workflow)' : 'ใบงาน e-Workflow', age: g.oldest, tag: 'รอเซ็น',
+        title: `${g.def} — ${tr('รอคุณเซ็น')} ${g.n} ${unitSheets(g.n)}`,
+        detail: g.bound ? tr('ใบรอบเอกสาร (e-Workflow)') : tr('ใบงาน e-Workflow'), age: g.oldest, tag: tr('รอเซ็น'),
         to: '/workflows?tab=inbox',
       });
     }
@@ -580,9 +580,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       }
       unit.push({
         key: 'levelup', icon: '⬆️', tier: TIER.UNIT, count: lu.length,
-        title: `คำขอขึ้นขั้นทักษะรออนุมัติ ${lu.length.toLocaleString()} รายการ`,
-        detail: Object.keys(byLv).sort((a, b) => b - a).map(k => `ขั้น ${k}: ${byLv[k]}`).join(' · '),
-        age: oldest, tag: 'รอหัวหน้าอนุมัติ',
+        title: `${tr('คำขอขึ้นขั้นทักษะรออนุมัติ')} ${lu.length.toLocaleString()} ${tr('รายการ')}`,
+        detail: Object.keys(byLv).sort((a, b) => b - a).map(k => `${tr('ขั้น')} ${k}: ${byLv[k]}`).join(' · '),
+        age: oldest, tag: tr('รอหัวหน้าอนุมัติ'),
         to: '/operator?tab=levelup',
       });
     }
@@ -596,11 +596,11 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       key: `mowait:${g.stage}`, icon: g.meta.icon || '🔧', tier: TIER.FLOOR, count: g.count,
       /* ชื่อขั้น/ผู้รับผิดชอบ อ่านจาก `stepMeta()` เท่านั้น — ห้ามพิมพ์ชื่อขั้นซ้ำที่นี่
          (อีโมจิอยู่ `meta.icon` ไม่ได้อยู่ใน `meta.title` ⇒ ต่อ title ตรงๆ ได้) */
-      title: `ใบซ่อมรอ${g.meta.title} ${g.count.toLocaleString()} ใบ`,
+      title: `${tr('ใบซ่อมรอ')}${tr(g.meta.title)} ${g.count.toLocaleString()} ${unitSheets(g.count)}`,
       capped: countsCapped,          // 🔴 นับไม่ครบ = จอต้องเขียนบอก ห้ามโชว์เลขเฉยๆ
-      detail: ['ทั้งโรงงาน', g.meta.whoShort || g.meta.who || 'ผู้รับผิดชอบ',
-        g.oldest != null ? `เก่าสุด ${g.oldest.toLocaleString()} วัน` : null,
-        countsCapped ? 'อย่างน้อย (นับได้ไม่ครบ)' : null].filter(Boolean).join(' · '),
+      detail: [tr('ทั้งโรงงาน'), tr(g.meta.whoShort || g.meta.who || 'ผู้รับผิดชอบ'),
+        g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : null,
+        countsCapped ? tr('อย่างน้อย (นับได้ไม่ครบ)') : null].filter(Boolean).join(' · '),
       /* 🔴 ลิงก์ต้องพาไปถึง "กองนั้น" จริง (06/10) — `?wait=<stage>` กรองขั้นที่รออยู่
          + `from=` ถอยขอบล่างให้ครอบใบที่เก่าสุดของกอง ไม่งั้นตัวกรองวันที่ default ซ่อนใบค้างหมด
          (กับดักเดียวกับคิว 4M: "ใบค้างมักเก่ากว่าช่วง default") · ไม่รู้อายุ = ไม่ส่ง from ให้หน้าใช้ค่าเดิม */
@@ -625,9 +625,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   [...signByStage.values()].filter(g => g.count >= 2).forEach(g => {
     mine.push({
       key: `sign:${g.stage}`, icon: '✍️', tier: TIER.MINE, sign: true, rollup: true,
-      title: `รอคุณเซ็น ${g.count.toLocaleString()} ใบ — ${g.meta?.title || g.stage}`,
-      detail: ['กดเพื่อเปิดรายการที่รอคุณอนุมัติ',
-        g.oldest != null ? `เก่าสุด ${g.oldest.toLocaleString()} วัน` : null].filter(Boolean).join(' · '),
+      title: `${tr('รอคุณเซ็น')} ${g.count.toLocaleString()} ${unitSheets(g.count)} — ${g.meta?.title ? tr(g.meta.title) : g.stage}`,
+      detail: [tr('กดเพื่อเปิดรายการที่รอคุณอนุมัติ'),
+        g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : null].filter(Boolean).join(' · '),
       count: g.count, age: null,
       to: `/mtn-repair?tab=list&wait=${encodeURIComponent(g.stage)}`
         + (g.oldest != null ? `&from=${dayKeyBack(g.oldest, now)}` : ''),
@@ -639,9 +639,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   if (ackCount > 0) {
     mine.push({
       key: 'sign:ack_dept', icon: '✍️', tier: TIER.MINE, sign: true, rollup: true,
-      title: `รอคุณเซ็นรับทราบ ${ackCount.toLocaleString()} ใบ — ผู้จัดการต้นสังกัด`,
-      detail: ['ไม่บล็อกงาน — เซ็นตอนว่างได้', 'กดเพื่อเปิดรายการ',
-        ackOldest != null ? `เก่าสุด ${ackOldest.toLocaleString()} วัน` : null].filter(Boolean).join(' · '),
+      title: `${tr('รอคุณเซ็นรับทราบ')} ${ackCount.toLocaleString()} ${unitSheets(ackCount)} — ${tr('ผู้จัดการต้นสังกัด')}`,
+      detail: [tr('ไม่บล็อกงาน — เซ็นตอนว่างได้'), tr('กดเพื่อเปิดรายการ'),
+        ackOldest != null ? `${tr('เก่าสุด')} ${ackOldest.toLocaleString()} ${unitDays(ackOldest)}` : null].filter(Boolean).join(' · '),
       count: ackCount, age: null,
       to: `/mtn-repair?tab=list&ack=pending${ackOldest != null ? `&from=${dayKeyBack(ackOldest, now)}` : ''}`,
     });

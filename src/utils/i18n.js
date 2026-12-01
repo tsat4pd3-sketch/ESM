@@ -86,6 +86,8 @@ if (typeof window !== 'undefined') window.__trMissing = trMissing;   // ให�
 export const dateLocale = (lang = cur) => (lang === 'th' ? 'th-TH' : 'en-GB');
 
 export const unitDays = (n, lang = cur) => (lang === 'th' ? 'วัน' : (Number(n) === 1 ? 'day' : 'days'));
+/** หน่วย "ใบ" (ใบงาน/ใบซ่อม/ใบตรวจ) ที่ตามหลังตัวเลข — อังกฤษผันพหูพจน์ (`5 sheets` · `1 sheet`) · ไทยคงเดิม */
+export const unitSheets = (n, lang = cur) => (lang === 'th' ? 'ใบ' : (Number(n) === 1 ? 'sheet' : 'sheets'));
 
 /** `allOf(noun)` ฝั่งอังกฤษ — `ทุก<คำนาม>` → `All <noun>` (คำนามแปลต่อผ่าน tr) */
 export const allLabel = (noun, lang = cur) => (lang === 'th' ? `ทุก${noun}` : `All ${tr(noun, lang)}`);

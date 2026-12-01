@@ -174,7 +174,7 @@ export async function loadMyQueue(me) {
   const amPendingTruncated = Array.isArray(amR?.data) && amR.data.length >= 1000;
 
   // อ่านล้ม = null (⇒ partial · จอเขียนว่าโหลดไม่ครบ) ไม่ใช่ undefined (= ไม่ได้โหลด)
-  const wfTasks = !me.uid ? undefined : wfR.error ? null : (wfR.data || []).map(t => ({ id: t.id, created_at: t.created_at, def: t.wf_instances?.wf_defs?.name || 'ใบงาน',
+  const wfTasks = !me.uid ? undefined : wfR.error ? null : (wfR.data || []).map(t => ({ id: t.id, created_at: t.created_at, def: t.wf_instances?.wf_defs?.name || tr('ใบงาน'),
     bound: !!t.wf_instances?.subject_kind, line_name: t.wf_instances?.line_name || null }));
 
   const moRows = ok(moR);
@@ -189,7 +189,7 @@ export async function loadMyQueue(me) {
     summaries.push({
       key: 'line_issue_gap', icon: '🧾',
       title: `${tr("ไลน์ใช้ของแล้วแต่สโตร์ยังไม่ลงจ่าย")} ${Number(gapR.count).toLocaleString()} ${tr("รายการ")}`,
-      detail: od == null ? 'นับรายการเกิน 1 กะไม่ได้' : (od ? `${tr("เกิน 1 กะ")} ${od.toLocaleString()} ${tr("รายการ — สโตร์กดยืนยันจ่าย")}` : 'ยังอยู่ในกะนี้'),
+      detail: od == null ? tr('นับรายการเกิน 1 กะไม่ได้') : (od ? `${tr("เกิน 1 กะ")} ${od.toLocaleString()} ${tr("รายการ — สโตร์กดยืนยันจ่าย")}` : tr('ยังอยู่ในกะนี้')),
       count: Number(gapR.count), to: '/line-stock?tab=out',
     });
   }
@@ -197,7 +197,7 @@ export async function loadMyQueue(me) {
     summaries.push({
       key: 'pr_unordered', icon: '🧾',
       title: `${tr("ใบขอซื้อรอกดสั่งซื้อ")} ${Number(prR.count).toLocaleString()} ${tr("รายการ")}`,
-      detail: 'ระบบระเบิดความต้องการสร้างให้ — ยังไม่มีเจ้าภาพกดสั่ง',
+      detail: tr('ระบบระเบิดความต้องการสร้างให้ — ยังไม่มีเจ้าภาพกดสั่ง'),
       count: Number(prR.count), to: '/line-stock',
     });
   }
@@ -282,12 +282,12 @@ function Row({ it, onGo }) {
 
 function Group({ tier, items, onGo }) {
   const { shown, hidden } = capped(items, tier);
-  const empty = EMPTY_TEXT[tier];
+  const empty = tr(EMPTY_TEXT[tier]);
   if (!shown.length && !empty) return null;        // ชั้นโรงงานไม่มีของ = ไม่ต้องมีหัวข้อเปล่า
   return (
     <div style={{ marginBottom: 6 }}>
       <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', padding: '4px 8px 2px', letterSpacing: 0.2 }}>
-        <TierTitle text={TIER_TITLE[tier]} suffix={shown.length ? ` · ${items.length}` : ''} />
+        <TierTitle text={tr(TIER_TITLE[tier])} suffix={shown.length ? ` · ${items.length}` : ''} />
       </div>
       {shown.length === 0
         ? <div style={{ fontSize: 11.5, color: 'var(--muted)', padding: '2px 8px 6px' }}>{empty}</div>

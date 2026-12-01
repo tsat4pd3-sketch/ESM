@@ -637,7 +637,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   // การ์ดข้อมูล user (ใช้ทั้ง drawer มือถือ + แผงโปรไฟล์บน desktop)
   const userCard = (clickable) => (
     <div onClick={clickable ? toggleFooter : undefined}
-      title={clickable ? (footerOpen ? 'พับเมนูโปรไฟล์' : 'กางเมนูโปรไฟล์ (ลายเซ็น/รหัสผ่าน/ธีม/ออกจากระบบ)') : undefined}
+      title={clickable ? (footerOpen ? tr('พับเมนูโปรไฟล์') : tr('กางเมนูโปรไฟล์ (ลายเซ็น/รหัสผ่าน/ธีม/ออกจากระบบ)')) : undefined}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         padding: '8px 10px', borderRadius: 8,
@@ -731,7 +731,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           <Link key={it.key} to={it.to} onClick={closeNav} className="nav-link"
             style={{ color: location.pathname === it.to ? 'var(--accent)' : (it.color || 'var(--text2)') }}>
             <Icon glyph={it.icon} size={15} />
-            <span style={{ whiteSpace: 'nowrap' }}>{it.label}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>{tr(it.label)}</span>
           </Link>
         );
       }
@@ -741,7 +741,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             style={{ ...style, justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon glyph={it.icon} size={15} />
-              <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{it.label}</span>
+              <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{tr(it.label)}</span>
             </div>
             <div style={{
               width: 36, height: 20, borderRadius: 10, flexShrink: 0,
@@ -761,7 +761,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         <button key={it.key} onClick={() => { it.onClick?.(); if (it.key !== 'logout') closeNav?.(); }}
           className="nav-link" style={style}>
           <Icon glyph={it.icon} size={15} />
-          <span style={{ whiteSpace: 'nowrap' }}>{it.label}</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{tr(it.label)}</span>
         </button>
       );
     })}
@@ -993,7 +993,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               <img src={tsLogo} alt="Thai Summit Group" width={30} height={30} style={{ borderRadius: 4 }} />
             </Link>
             {railBtn({
-              key: '__search', icon: '🔎', label: 'ค้นหา', title: 'ค้นหาเมนู (Ctrl+K)',
+              key: '__search', icon: '🔎', label: tr('ค้นหา'), title: tr('ค้นหาเมนู (Ctrl+K)'),
               onClick: onOpenPalette, isOpenPanel: false, isCurrent: false,
             })}
             <div style={{ width: 40, borderTop: '1px solid var(--border)', margin: '2px 0', flexShrink: 0 }} />
@@ -1025,7 +1025,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* โปรไฟล์ user — รายละเอียด/ลายเซ็น/รหัสผ่าน/รีโมท/ธีม/ออกจากระบบ อยู่ในแผงนี้ (ไม่หายไปไหน) */}
             <button
               onClick={() => setPanel(p => (p === '__me' && !pinned) ? null : '__me')}
-              title={`${displayName} · โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ`}
+              title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`}
               aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
               style={{
                 visibility: panelOpen ? 'hidden' : 'visible',   // 🪪 20/11: แผงเปิด = การ์ดผู้ใช้อยู่ท้ายแผงแทน (คงที่ว่างกันรางกระโดด)
@@ -1151,7 +1151,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* 🪪 การ์ดผู้ใช้ท้ายแผง (20/11 · sidebar ทาง ข) — แทนวงกลมบนรางตอนแผงเปิด · กด = แผงโปรไฟล์ (ที่เดิม)
                 แผงโปรไฟล์มีการ์ดของมันเองอยู่แล้ว ⇒ ไม่วาดซ้ำ · อักษรย่อไล่เฉดเขียวสีเดียว (20/11 user) — ห้ามไล่ข้ามสีสถานะ (กฎ 23/09) */}
             {panel !== '__me' && (
-              <button onClick={() => setPanel('__me')} title={`${displayName} · โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ`} style={{
+              <button onClick={() => setPanel('__me')} title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`} style={{
                 marginTop: 8, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
                 padding: '9px 10px', borderRadius: 10, cursor: 'pointer', outline: 'none',
                 background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)',
