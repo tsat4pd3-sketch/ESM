@@ -1192,7 +1192,10 @@ migration `20261014_rls_round10_tier_b_final_main.sql` (**apply แล้ว 202
   ⇒ เมนูเหลือ Daily Checker (แท็บ AM · บันทึกผลตรวจ AM · Poka-Yoke) + `/pm` (ติดมากับ `page:/pm-check` — **user ยอมให้เห็น** ตรวจอุปกรณ์/สรุปรายเดือน/SPC แบบดู)
 - **ไม่ให้ (เคาะแล้ว):** `am:approve` · `pm:setup` · `pokayoke:manage` · **`mtn_repair:report` (ไม่ให้เปิด MO — หัวหน้าเปิดเอง)**
 - บัญชีกลางอนุมัติ/ลงนาม AM ไม่ได้อยู่แล้ว (`isShared` ใน `PMCheckData.jsx`) · ผู้ตรวจ = สแกนบัตรพนักงาน
-- **ตั้งที่ `/add-user`:** ชุดสิทธิ์ `📟 บัญชีตรวจหน้าไลน์` · `account_kind='shared'` · ติ๊ก **Cost Center ของไลน์นั้นช่องเดียว**
-  (`canWriteLine` ตัดสินที่ตัวไลน์ผ่านแกน CC — ไม่แก้โค้ด) · ⚠️ ไลน์ที่ไม่มีรหัส CC ของตัวเอง = ตกทอดจากแม่ ⇒ ขอบเขตกว้างเท่าหน่วยแม่
+- **ตั้งที่ `/add-user`:** ชุดสิทธิ์ `📟 บัญชีตรวจหน้าไลน์` · `account_kind='shared'` · ติ๊ก **CC ของไลน์แม่ / แผนก ช่องเดียว — ห้ามติ๊กไลน์ย่อย** (user เคาะ 01/12)
+  ⇒ 1 บัญชี ครอบทุกไลน์ย่อยใต้ไลน์แม่นั้น (`canWriteLine` ผ่านแกน CC — ไม่แก้โค้ด)
+  · จำลองกับผังจริง 01/12: HYDROFORM → 9 ไลน์ · LINE APRON ASSY → 4 · GOR → 3 · Assembly Line D → 7 · BIG PRESS → LINE A/B · SMALL PRESS → LINE C/D/Finishing · ไม่ล้นข้ามไลน์แม่
+  · ส่วนใหญ่ "ไลน์แม่" กับ "แผนก" ในผัง = โหนดเดียวกัน (CC เดียวกัน) · PD1 ไม่มีไลน์แม่ ⇒ ใช้แผนก BIG/SMALL PRESS
+  · ⚠️ Assembly Line B - FORD: CC ไลน์แม่ในทะเบียนไลน์ (2140672101) ≠ CC แผนกในผัง (2140572000) และไลน์ลูกในผังยังไม่ผูก ⇒ ครอบได้แค่ตัวไลน์แม่ — ต้องจัดผังก่อนตั้งบัญชีไลน์นี้
 - ⚠️ ไม่ได้อยู่ในชุด role array ที่ hardcode `'leader'` (ตั้งใจ — ไม่เอาพฤติกรรมหัวหน้าไลน์มาด้วย) · ฝั่ง DR anon ⇒ กันที่ปุ่มเท่านั้น (known gap เดิม)
 - migration `20261201_role_line_checker_main.sql` — **apply แล้ว 01/12 ผ่าน MCP (MAIN)** · rollback = ลบ 5 แถวใน `role_permissions` (enum ลบไม่ได้)

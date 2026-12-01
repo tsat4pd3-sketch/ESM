@@ -50,7 +50,7 @@ export const ROLE_META = {
   viewer:           { icon: '👀', label: 'ผู้ทดลองใช้ (ดูอย่างเดียว)', en: 'Demo Viewer', color: '#a3a3a3', desc: 'เข้าดูได้เกือบทุกหน้า แต่กดแก้/บันทึก/อนุมัติอะไรไม่ได้เลย — สำหรับผู้บริหาร/แขกที่มาลองโปรแกรม', axis: 'scope' },
   // 📟 บัญชีกลาง PDA ตรวจเครื่องหน้าไลน์ (2026-12-01 · คำขอหัวหน้าแผนก "เข้าได้แค่การตรวจสอบ")
   //    มีแค่ page:/daily-pm · page:/pm-check · page:/pokayoke + am:record · pokayoke:record (ไม่อนุมัติ/ไม่ตั้งค่า/ไม่แจ้งซ่อม)
-  //    ตั้งที่ /add-user: account_kind='shared' + Cost Center ของไลน์นั้นช่องเดียว (1 บัญชีต่อไลน์) · 📄 role-system.md
+  //    ตั้งที่ /add-user: account_kind='shared' + CC ของไลน์แม่หรือแผนกช่องเดียว (ไม่ใช่ไลน์ย่อย) · 📄 role-system.md
   line_checker:     { icon: '📟', label: 'บัญชีตรวจหน้าไลน์ (PDA)', en: 'Line Checker (PDA)', color: '#14b8a6', desc: 'บัญชีกลางบนเครื่อง PDA — ลงผลตรวจ AM + Poka-Yoke ของไลน์ตัวเองได้อย่างเดียว · ไม่เห็นหน้าอื่น · อนุมัติ/แจ้งซ่อมไม่ได้', axis: 'scope' },
   // ⚠️ 'dept_admin' ไม่ใช่ base role — เป็น "bucket สิทธิ์" ของ flag แอดมินหน่วยงาน (profiles.is_dept_admin)
   //   ใช้เป็นคอลัมน์ใน /permissions ตั้งว่าแอดมินหน่วยงานทำ action อะไรได้ · ห้ามเลือกเป็น role ของ user
