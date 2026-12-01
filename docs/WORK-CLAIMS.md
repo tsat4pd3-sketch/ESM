@@ -21,11 +21,11 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-01 · ประวัติเบิก-ส่ง: เพิ่มส่วนต่าง รับ − ส่ง (ข้าง รับ − ขอ) · แตะ: `src/utils/requestHistory.js` `src/utils/__tests__/requestHistory.test.mjs` `src/components/LineRequestHistory.jsx` `src/i18n/en.js` `docs/modules/store-board-workflow.md` · ไม่มี migration
 
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-01 · หลัก · ประวัติเบิก-ส่ง: ส่วนต่าง 2 คอลัมน์ รับ − ขอ / รับ − ส่ง (`sentDiffOf` · ไม่มียอดส่ง = —) จอ + CSV · ไฟล์หลัก `src/utils/requestHistory.js` `src/components/LineRequestHistory.jsx` · ไม่มี migration
 - 2026-12-01 · หลัก · **📘 WI การใช้โปรแกรม** (`/wi-builder` · หมวดภาพรวม) — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION (กล่องขั้นตอน + รูปหน้าจอ + ลากวาดกรอบแดง n.k + ตาราง เวลา/จุดสำคัญ/S-Q + Actual time) · ทะเบียน/แก้ไข/ตัวอย่าง-พิมพ์ A4 · ออก Rev ใหม่ · **ช่องเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc`** (ผู้จัดทำ = คนกดส่ง → ผู้ตรวจสอบ → ผู้อนุมัติ · ค่าเริ่มต้นหัวหน้าตามผัง 1/2 ชั้น) · สิทธิ์ admin/manager/supervisor (`wi:edit`) · ไฟล์หลัก `src/pages/WiBuilder.jsx` `src/utils/wiDoc.js` `src/lib/wiPrint.js` `docs/modules/wi-builder.md` (+ แตะ `Workflows.jsx` ลิงก์เปิด WI · `WorkflowDesigner.jsx`/`wfSchema.js` รู้จัก record ตัวที่ 2) · migration `20261201b_wi_builder_main.sql` (MAIN · ลงแล้วผ่าน MCP · สำรอง `wf_request_publish` ที่ `archive.bk_fn_20261201b_wi`)
 - 2026-12-01 · หลัก · ช่อง **"ผู้รับ MO" ผูกบัญชีคนที่กดรับงาน** (ปิดช่องโหว่จากออดิท — ว่าง 15/15 ใบ เพราะตัวรับค่า PersonSelect ทิ้ง `res.uid`) · กติกาใหม่ `signerUidIfSelf()` ใน `utils/mtnStepPerm.js`: stamp uid ได้ต่อเมื่อชื่อในช่อง = บัญชีที่กำลังกด (🔴 หยิบ `res.uid` จาก picker มาใส่ตรงๆ = ลายเซ็นปลอมของคนที่ไม่ได้กด) + กล่องเหลืองเตือนตั้งแต่ตอนกรอกว่าช่องจะว่างบนกระดาษ · ไฟล์หลัก `src/utils/mtnStepPerm.js` `src/pages/MtnRepair.jsx` `docs/modules/mtn-work-order.md` · ด่าน `mo-accept-uid-self-only` + 3 เทส · ไม่มี migration · ใบเก่า 15 ใบแก้ย้อนหลังไม่ได้
 - 2026-12-01 · หลัก · ประวัติเบิก-ส่ง: ผลใหม่ `sent_short` "ส่งไม่ครบ" (ไลน์รับครบตามที่สโตร์ส่ง แต่ส่ง < ขอ) แยกจาก "รับไม่ครบ" (รับ < ส่ง) + การ์ด/ตัวกรอง · ข้อมูลจริง 2 ใบเปลี่ยนป้าย · ไฟล์หลัก `src/utils/requestHistory.js` `src/components/LineRequestHistory.jsx` `docs/modules/store-board-workflow.md` · ไม่มี migration
