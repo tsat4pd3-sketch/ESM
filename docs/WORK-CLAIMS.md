@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 · ประวัติเบิก-ส่ง: เพิ่มส่วนต่าง รับ − ส่ง (ข้าง รับ − ขอ) · แตะ: `src/utils/requestHistory.js` `src/utils/__tests__/requestHistory.test.mjs` `src/components/LineRequestHistory.jsx` `src/i18n/en.js` `docs/modules/store-board-workflow.md` · ไม่มี migration
 
 ## ต้องคุยกัน
 
