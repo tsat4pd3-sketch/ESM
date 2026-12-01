@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 08:49 · แช่หมวด/เพดาน downtime + ธงงานทดลองของเสีย ลงรายแถว (คิด %A/%Q ย้อนหลังได้) · แตะ: **DR** `downtime_logs` (+`dt_category`,`dt_planned_cap_min`) · `defect_logs` (+`excl_from_q`) · `src/utils/oee.js` (§เพดาน/§7.1 — ลำดับ snapshot ชนะทะเบียนสด) · `src/pages/DailyReport.jsx` (เฉพาะ payload ปิดกะ/ขอปิด/คำนวณใหม่ **ไม่แตะ toast/confirm** — เลี่ยงชนจอง i18n รอบ 13) · `.select()` ของคิวรีที่ embed `category`/`excl_from_q` ทั้งระบบ · migration `20261201d_type_freeze_dr.sql`
 - หลัก · เริ่ม 2026-12-01 · i18n รอบ 13 — ห่อ tr() ข้อความ toast/confirm/checkWrite ทั้งระบบ (codemod เฉพาะ call site) + พจนานุกรม · แตะ: `src/i18n/en.js` + call site `toast.*`/`askConfirm`/`confirmSign`/`checkWrite*` ใน pages/components/utils (ไม่แตะตรรกะ · ไม่มี migration)
 
 ## ต้องคุยกัน
