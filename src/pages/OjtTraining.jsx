@@ -118,7 +118,7 @@ function SignPadModal({ title, onCancel, onDone }) {
   const pad = useRef(null);
   const done = async () => {
     const b = await pad.current?.getBlob();
-    if (!b) { toast.error('ยังไม่ได้เซ็น'); return; }
+    if (!b) { toast.error(tr("ยังไม่ได้เซ็น")); return; }
     onDone(b);
   };
   return (
@@ -377,7 +377,7 @@ export default function OjtTraining() {
 
   const addEmployee = (emp) => {
     setEditing(prev => {
-      if (prev.attendees.some(a => a.employee_id === emp.id)) { toast.info('พนักงานคนนี้อยู่ในรายชื่อแล้ว'); return prev; }
+      if (prev.attendees.some(a => a.employee_id === emp.id)) { toast.info(tr("พนักงานคนนี้อยู่ในรายชื่อแล้ว")); return prev; }
       return {
         ...prev,
         attendees: [...prev.attendees, {
@@ -429,7 +429,7 @@ export default function OjtTraining() {
      คืน { urls: Map<idx,url>, oldPaths: [] } — ผู้เรียกเป็นคน setState ทีเดียวจบ */
   const uploadSignatures = async (entries) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.id) { toast.error('เซสชันหมดอายุ — กรุณา login ใหม่'); return null; }
+    if (!user?.id) { toast.error(tr("เซสชันหมดอายุ — กรุณา login ใหม่")); return null; }
     const urls = new Map(); const oldPaths = []; const failed = [];
     for (const { idx, blob } of entries) {
       // path ต้องอยู่ในโฟลเดอร์ auth.uid ของคนบันทึก (RLS bucket signatures) — ชื่อไฟล์กันชนด้วย timestamp
@@ -467,7 +467,7 @@ export default function OjtTraining() {
       const res = await uploadSignatures([{ idx, blob }]);
       if (!res) return;
       applySignUrls(res);
-      if (res.urls.size) toast.success('บันทึกลายเซ็นแล้ว');
+      if (res.urls.size) toast.success(tr("บันทึกลายเซ็นแล้ว"));
     } catch (e) { toast.error((tr('เกิดข้อผิดพลาด') + ': ') + e.message); }
   };
 
@@ -486,9 +486,9 @@ export default function OjtTraining() {
   };
 
   const handleSave = async () => {
-    if (!editing.train_date) { toast.error('เลือกวันที่อบรม'); return; }
-    if (!editing.topic?.trim()) { toast.error('กรอกหัวข้อที่สอน'); return; }
-    if (!editing.attendees.length) { toast.error('เพิ่มพนักงานอย่างน้อย 1 คน'); return; }
+    if (!editing.train_date) { toast.error(tr("เลือกวันที่อบรม")); return; }
+    if (!editing.topic?.trim()) { toast.error(tr("กรอกหัวข้อที่สอน")); return; }
+    if (!editing.attendees.length) { toast.error(tr("เพิ่มพนักงานอย่างน้อย 1 คน")); return; }
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -553,14 +553,14 @@ export default function OjtTraining() {
           mime_type: f.mime_type || null, size_bytes: f.size_bytes || null,
           uploaded_by: user?.id || null, uploaded_name: fullName || null,
           sort_order: (editing.files.length - newFiles.length) + i,
-        }))), 'บันทึกใบแล้ว แต่แนบไฟล์');
+        }))), tr("บันทึกใบแล้ว แต่แนบไฟล์"));
       }
       const rmFiles = (editing._removedFiles || []).filter(f => f.id);
       if (rmFiles.length) {
         /* 🔴 นับแถวก่อนแตะ storage — RLS ปฏิเสธ delete = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
            ไม่นับแล้วลบไฟล์ไปก่อน = แถวยังอยู่แต่ไฟล์หายถาวร ⇒ จอโชว์ไฟล์แนบที่กดแล้ว 404 */
         const delRes = await supabase.from('ojt_training_files').delete().in('id', rmFiles.map(f => f.id)).select('id');
-        if (checkWriteRows(delRes, 'เอาไฟล์แนบออก')) rmFiles.forEach(f => removeAttachment(OJT_BUCKET, f.file_url));
+        if (checkWriteRows(delRes, tr("เอาไฟล์แนบออก"))) rmFiles.forEach(f => removeAttachment(OJT_BUCKET, f.file_url));
       }
       // ใบบันทึกสำเร็จแล้ว ค่อยลบไฟล์ลายเซ็นเก่าที่ถูกเซ็นทับ (best-effort)
       if (editing._replacedSigPaths?.length) {
@@ -576,7 +576,7 @@ export default function OjtTraining() {
           `👥 ${tr("ผู้เข้าอบรม")} ${editing.attendees.length} ${tr("คน · ผู้สอน")} ${editing.trainer_name || '—'}`,
         ],
       });
-      toast.success('บันทึกใบอบรม OJT เรียบร้อย');
+      toast.success(tr("บันทึกใบอบรม OJT เรียบร้อย"));
       setEditing(null);
       load();
     } catch (e) {
@@ -600,17 +600,17 @@ export default function OjtTraining() {
     const { data: att, error: attErr } = await supabase.from('ojt_training_attendees').select('sign_url').eq('training_id', t.id);
     if (!mayDelete) {
       // ทางที่ 2 (เจ้าของใบ) — ทวนเงื่อนไขกับข้อมูลสดอีกรอบ ชิปบนจออาจเก่ากว่าความจริง
-      if (!ownsSheet(t)) { toast.error('ลบได้เฉพาะใบที่คุณเป็นคนสร้าง — ใบของคนอื่นต้องให้ระดับจัดการลบ'); return; }
+      if (!ownsSheet(t)) { toast.error(tr("ลบได้เฉพาะใบที่คุณเป็นคนสร้าง — ใบของคนอื่นต้องให้ระดับจัดการลบ")); return; }
       if (attErr) { toast.error((tr('ตรวจลายเซ็นในใบไม่สำเร็จ จึงยังไม่ลบ') + ': ') + attErr.message); return; }
-      if ((att || []).some(a => a.sign_url)) { toast.error('ใบนี้มีพนักงานเซ็นแล้ว — ลบได้เฉพาะระดับจัดการ (แก้ไขใบแทนได้)'); return; }
+      if ((att || []).some(a => a.sign_url)) { toast.error(tr("ใบนี้มีพนักงานเซ็นแล้ว — ลบได้เฉพาะระดับจัดการ (แก้ไขใบแทนได้)")); return; }
     }
     // ไฟล์แนบ: อ่าน URL ไว้ก่อน (แถวจะหายไปกับ cascade) แล้วค่อยลบไฟล์หลังยืนยันว่าใบหายจริง
     const { data: fls } = await supabase.from('ojt_training_files').select('file_url').eq('training_id', t.id);
     /* 🔴 นับแถวก่อนแตะ storage (QC audit 06/10) — RLS ปฏิเสธ = 0 แถว ไม่มี error
        ไม่นับ = ใบอบรมยังอยู่ แต่ลายเซ็นพนักงานทุกคนถูกลบ ⇒ ใบเสียถาวร เซ็นใหม่ไม่ได้ */
     const dres = await supabase.from('ojt_trainings').delete().eq('id', t.id).select('id');
-    if (!checkWrite(dres, 'ลบใบอบรม')) return;
-    if (!(dres.data || []).length) { toast.error('ลบไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอ · ใบและลายเซ็นยังอยู่ครบ'); return; }
+    if (!checkWrite(dres, tr("ลบใบอบรม"))) return;
+    if (!(dres.data || []).length) { toast.error(tr("ลบไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอ · ใบและลายเซ็นยังอยู่ครบ")); return; }
     // ยืนยันใบหายจริงแล้ว ค่อยลบไฟล์ลายเซ็นของใบนี้ (best-effort — กฎ storage)
     const { data: { user } } = await supabase.auth.getUser();
     const paths = (att || []).map(a => a.sign_url).filter(u => u?.includes('/signatures/'))
@@ -618,7 +618,7 @@ export default function OjtTraining() {
       .filter(p => user?.id && p.startsWith(`${user.id}/`));
     if (paths.length) supabase.storage.from('signatures').remove(paths).catch(() => {});
     (fls || []).forEach(f => removeAttachment(OJT_BUCKET, f.file_url));
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
     load();
   };
 
@@ -791,7 +791,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 <script>window.onload = () => window.print();</script>
 </body></html>`;
       const w = window.open('', '_blank');
-      if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่'); return; }
+      if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่")); return; }
       w.document.write(html);
       w.document.close();
     } finally { setPrinting(null); }
@@ -846,15 +846,15 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
     const deny = signDenyFor(kind);
     if (deny) return toast.error(deny);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.id) return toast.error('เซสชันหมดอายุ — กรุณา login ใหม่');
+    if (!user?.id) return toast.error(tr("เซสชันหมดอายุ — กรุณา login ใหม่"));
     const mySig = (profiles.find(p => p.id === user.id) || {}).signature_url || null;
     if (!await confirmSign({
       what: S.what,
-      docLabel: 'ใบอบรม',
+      docLabel: tr("ใบอบรม"),
       orderNo: [fmtDate(editing.train_date), editing.topic].filter(Boolean).join(' · ') || editing.id,
       actor: fullName,
       as: S.label,
-      effect: mySig ? 'ลงชื่อ + ลายเซ็นของคุณบนใบนี้' : 'ลงชื่อ + เวลาของคุณบนใบนี้ (โปรไฟล์ยังไม่มีลายเซ็น)',
+      effect: mySig ? tr("ลงชื่อ + ลายเซ็นของคุณบนใบนี้") : tr("ลงชื่อ + เวลาของคุณบนใบนี้ (โปรไฟล์ยังไม่มีลายเซ็น)"),
     })) return;
     const patch = { [S.nameKey]: fullName || null, [S.uidKey]: user.id, [S.sigKey]: mySig, [S.atKey]: new Date().toISOString() };
     const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), `${S.verb}${tr("ใบอบรม")}`);
@@ -867,15 +867,15 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
   /* 🔓 ปลดลายเซ็น — เซ็นแล้วเจ้าตัวแก้เองไม่ได้ ต้องให้ผู้ถือสิทธิ์ที่สูงกว่าปลด (หลักเดียวกับใบ MO) */
   const clearSelfSignOjt = async (kind) => {
     const S = SELF_SIGN[kind];
-    if (!mayDelete) return toast.error('ปลดลายเซ็นได้เฉพาะผู้ถือสิทธิ์ลบใบอบรม (ojt:delete)');
+    if (!mayDelete) return toast.error(tr("ปลดลายเซ็นได้เฉพาะผู้ถือสิทธิ์ลบใบอบรม (ojt:delete)"));
     if (typeof window !== 'undefined'
       && !await askConfirm(`${tr("ปลดลายเซ็น")} "${S.label}" ${tr("ของ")} "${editing[S.nameKey] || '—'}" ?\n\n${tr("ใบจะกลับไปสถานะรอ และต้องให้เจ้าตัวกดเซ็นใหม่")}`)) return;
     const patch = { [S.nameKey]: null, [S.uidKey]: null, [S.sigKey]: null, [S.atKey]: null };
-    const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), 'ปลดลายเซ็น');
+    const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), tr("ปลดลายเซ็น"));
     if (!rows) return;
     setEditing(prev => ({ ...prev, ...patch }));
     setTrainings(prev => prev.map(t => (t.id === editing.id ? { ...t, ...patch } : t)));
-    toast.success('ปลดลายเซ็นแล้ว');
+    toast.success(tr("ปลดลายเซ็นแล้ว"));
   };
 
   /* กล่องช่อง "เซ็นเอง" — วาดจากทะเบียน SELF_SIGN ตัวเดียว ห้ามก๊อปเป็น 2 ก้อน

@@ -39,10 +39,10 @@ export default function MobilePushPrompt({ userId }) {
     setBusy(true);
     try {
       const ok = await subscribePush(userId);
-      if (ok) toast.success('เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กดกระดิ่งแล้วกด "ทดสอบส่ง" เพื่อเช็คว่าเด้งถึงเครื่องนี้');
-      else if (Notification.permission === 'denied') toast.error('เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์');
-      else toast.info('ยังไม่ได้อนุญาต — กด "อนุญาต" ในกล่องที่เบราว์เซอร์ถาม');
-    } catch (e) { toast.error(e?.message || 'เปิดไม่สำเร็จ'); }
+      if (ok) toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กดกระดิ่งแล้วกด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
+      else if (Notification.permission === 'denied') toast.error(tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์"));
+      else toast.info(tr("ยังไม่ได้อนุญาต — กด \"อนุญาต\" ในกล่องที่เบราว์เซอร์ถาม"));
+    } catch (e) { toast.error(e?.message || tr("เปิดไม่สำเร็จ")); }
     finally { setBusy(false); refresh(); }
   };
 

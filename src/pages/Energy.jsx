@@ -312,7 +312,7 @@ export default function Energy() {
       /* ล้างค่า = ลบแถว · ต้องอ่านผล (QC audit 06/10) — ทิ้งผลแล้ว `load()` จะวาดค่าเดิม
          กลับมาเงียบๆ เหมือนจอค้าง (บรรทัด upsert ข้างล่างในฟังก์ชันเดียวกันอ่าน error ถูกอยู่แล้ว) */
       if (old?.id) {
-        if (!checkWriteRows(await supabaseDR.from('energy_monthly').delete().eq('id', old.id).select('id'), 'ล้างค่า')) return;
+        if (!checkWriteRows(await supabaseDR.from('energy_monthly').delete().eq('id', old.id).select('id'), tr("ล้างค่า"))) return;
         load();
       }
       return;
@@ -337,7 +337,7 @@ export default function Energy() {
       .upsert({ scope_kind: p.kind, scope_name: p.name, is_metered: on }, { onConflict: 'scope_kind,scope_name' });
     // ห้ามเงียบ: ยังไม่ apply migration ต้องบอกให้ชัดว่าทำไมกดแล้วไม่เปลี่ยน
     if (error) return toast.error(error.code === '42P01'
-      ? 'ยังตั้งชั้นจุดวัดไม่ได้ — ยังไม่ได้ apply migration 20260819_energy_carbon_c1 (แจ้ง admin)'
+      ? tr("ยังตั้งชั้นจุดวัดไม่ได้ — ยังไม่ได้ apply migration 20260819_energy_carbon_c1 (แจ้ง admin)")
       : error.message);
     load();
   };
@@ -857,15 +857,15 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month }) {
 
   const add = async () => {
     const v = Number(kg);
-    if (!Number.isFinite(v) || v <= 0) return toast.error('กรอกค่าการปล่อย (kgCO2e ต่อ 1 kWh) ให้ถูกต้อง');
-    if (!ref.trim()) return toast.error('ต้องระบุที่มาของค่า (เช่น ประกาศ TGO ฉบับไหน) — ไม่มีที่มา = ใช้อ้างอิงกับลูกค้าไม่ได้');
+    if (!Number.isFinite(v) || v <= 0) return toast.error(tr("กรอกค่าการปล่อย (kgCO2e ต่อ 1 kWh) ให้ถูกต้อง"));
+    if (!ref.trim()) return toast.error(tr("ต้องระบุที่มาของค่า (เช่น ประกาศ TGO ฉบับไหน) — ไม่มีที่มา = ใช้อ้างอิงกับลูกค้าไม่ได้"));
     setBusy(true);
     const { error } = await supabaseDR.from('energy_emission_factors')
       .upsert({ utility_key: 'electric', kg_co2e: v, effective_from: from, source_ref: ref.trim() },
         { onConflict: 'utility_key,effective_from' });
     setBusy(false);
     if (error) return toast.error(error.code === '42P01'
-      ? 'ยังไม่ได้ apply migration 20260819_energy_carbon_c1 (แจ้ง admin)' : error.message);
+      ? tr("ยังไม่ได้ apply migration 20260819_energy_carbon_c1 (แจ้ง admin)") : error.message);
     setKg(''); setRef(''); onSaved();
   };
 

@@ -34,15 +34,15 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
 
   const add = async () => {
     const t = text.trim();
-    if (!t) { toast.error('พิมพ์ข้อความก่อนบันทึก'); return; }
+    if (!t) { toast.error(tr("พิมพ์ข้อความก่อนบันทึก")); return; }
     setBusy(true);
     const res = await supabase.from('kpi_month_notes').insert({
       year: ctx.year, month: ctx.month, scope_kind: ctx.scopeKind, scope_value: ctx.scopeValue || '',
       row_key: ctx.rowKey, kind, text: t, created_by_name: ctx.fullName || null,
     }).select('id');
     setBusy(false);
-    if (!checkWrite(res, 'บันทึกหมายเหตุ')) return;
-    if (!res.data?.length) { toast.error('บันทึกหมายเหตุไม่สำเร็จ — ไม่มีสิทธิ์ (ต้องมี kpi:manage)'); return; }
+    if (!checkWrite(res, tr("บันทึกหมายเหตุ"))) return;
+    if (!res.data?.length) { toast.error(tr("บันทึกหมายเหตุไม่สำเร็จ — ไม่มีสิทธิ์ (ต้องมี kpi:manage)")); return; }
     /* 📷 แถวเขียนสำเร็จก่อน ค่อยอัปโหลดรูปแล้วผูก URL — รูปล้มข้อความยังอยู่ (บอกตรงๆ ไม่เงียบ) · ผูกไม่ได้ = ลบไฟล์ทิ้ง (กฎ db-write ข้อ 2) */
     if (file) {
       const id = res.data[0].id;
@@ -50,21 +50,21 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
       try {
         const blob = await resizeActionImage(file);
         const url = await uploadActionImg(blob, `kpi-note/${ctx.year}-${String(ctx.month).padStart(2, '0')}-${id}.${imgExt(blob)}`);
-        const ok = checkWriteRows(await supabase.from('kpi_month_notes').update({ image_url: url }).eq('id', id).select('id'), 'แนบรูปหมายเหตุ');
+        const ok = checkWriteRows(await supabase.from('kpi_month_notes').update({ image_url: url }).eq('id', id).select('id'), tr("แนบรูปหมายเหตุ"));
         if (!ok) removeActionImg(url);
       } catch (e) {
         toast.error((tr('บันทึกข้อความแล้ว แต่อัปโหลดรูปไม่สำเร็จ') + ': ') + (e?.message || e));
       } finally { setBusy(false); }
     }
     setText(''); setFile(null);
-    toast.success('บันทึกหมายเหตุแล้ว');
+    toast.success(tr("บันทึกหมายเหตุแล้ว"));
     onChanged?.();
   };
   const remove = async (n) => {
     if (!await askConfirm(`${tr("ลบหมายเหตุนี้")}?\n"${n.text.slice(0, 80)}"`)) return;
     const res = await supabase.from('kpi_month_notes').update({ is_active: false }).eq('id', n.id).select('id');
-    if (!checkWrite(res, 'ลบหมายเหตุ')) return;
-    if (!res.data?.length) { toast.error('ลบไม่สำเร็จ — ไม่มีสิทธิ์ (ต้องมี kpi:manage)'); return; }
+    if (!checkWrite(res, tr("ลบหมายเหตุ"))) return;
+    if (!res.data?.length) { toast.error(tr("ลบไม่สำเร็จ — ไม่มีสิทธิ์ (ต้องมี kpi:manage)")); return; }
     onChanged?.();
   };
 

@@ -100,14 +100,14 @@ export function PlanSparesModal({ row, canEdit, canIssue, byName, byUid, onClose
   const audit = { updated_by_name: byName || null, updated_by_uid: byUid || null }
   const addLine = async () => {
     const q = Number(pickQty)
-    if (!pick.id) return toast.error('เลือกอะไหล่จากทะเบียนก่อน')
-    if (!(q > 0)) return toast.error('จำนวนต่อรอบต้องมากกว่า 0')
+    if (!pick.id) return toast.error(tr("เลือกอะไหล่จากทะเบียนก่อน"))
+    if (!(q > 0)) return toast.error(tr("จำนวนต่อรอบต้องมากกว่า 0"))
     setBusy(true)
     const { data, error } = await supabaseDR.from('pm_plan_spares')
       .insert({ checklist_id: clId, part_id: pick.id, qty_per_pm: q, ...audit }).select('id')
     setBusy(false)
     if (error) return toast.error(`${tr("เพิ่มอะไหล่ไม่สำเร็จ")}: ${error.message}`)
-    if (!data?.length) return toast.error('เพิ่มอะไหล่ไม่สำเร็จ (บันทึกได้ 0 แถว)')
+    if (!data?.length) return toast.error(tr("เพิ่มอะไหล่ไม่สำเร็จ (บันทึกได้ 0 แถว)"))
     setPick({ id: '', text: '' }); setPickQty('1'); await load(); onChanged?.()
   }
   const updQty = async (l, v) => {

@@ -87,7 +87,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
   const set = (k, patch) => setRows(r => ({ ...r, [k]: { ...r[k], ...patch } }));
 
   const save = async () => {
-    if (!picked.length) { toast.error('ยังไม่ได้เลือกถัง หรือจำนวนเป็น 0'); return; }
+    if (!picked.length) { toast.error(tr("ยังไม่ได้เลือกถัง หรือจำนวนเป็น 0")); return; }
     setSaving(true);
     const payload = picked.map(b => ({
       bin: b.key,
@@ -120,11 +120,11 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
            ไม่งั้นชี้ให้ admin ไปรัน migration ที่รันไปแล้ว แล้ววนหาไม่เจอว่าขาดตัวไหน */
         ? `${tr("ยังบันทึกไม่ได้ — ตาราง quality_bin_records ขาดคอลัมน์ที่โค้ดนี้ใช้")} (${error.message}) · ${tr("แจ้ง admin ให้ apply migration ที่ค้าง")}`
         : error.code === '42P01'
-          ? 'ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง — แจ้ง admin ให้ apply migration 20260819_quality_bin_records'
+          ? tr("ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง — แจ้ง admin ให้ apply migration 20260819_quality_bin_records")
           : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
       return;
     }
-    if (!data?.length) { toast.error('บันทึกไม่สำเร็จ — ไม่มีรายการถูกสร้าง'); return; }
+    if (!data?.length) { toast.error(tr("บันทึกไม่สำเร็จ — ไม่มีรายการถูกสร้าง")); return; }
     toast.success(`${tr("ลงถังแล้ว")} ${data.length} ${tr("รายการ")}`);
     /* แจ้ง QA เหมือนฟอร์ม "เพิ่ม" ใน /qa (QualityBins) — เดิมทางนี้ (ลงถังจาก Daily Report = ทางหลักของหน้างาน)
        ไม่แจ้งใครเลย ⇒ notification `quality_bin_added` = 0 ตลอดประวัติ · QA ไม่รู้ว่ามีของรอตัดสิน (workflow audit 05/10) */

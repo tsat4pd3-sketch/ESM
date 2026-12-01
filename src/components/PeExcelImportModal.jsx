@@ -71,7 +71,7 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
   const target = sets.find((s) => s.id === targetId);
 
   async function analyse() {
-    if (!files.fmea && !files.cp) { toast.error('เลือกไฟล์ PFMEA หรือ Control Plan อย่างน้อย 1 ไฟล์'); return; }
+    if (!files.fmea && !files.cp) { toast.error(tr("เลือกไฟล์ PFMEA หรือ Control Plan อย่างน้อย 1 ไฟล์")); return; }
     setBusy(true);
     try {
       const parts = {};
@@ -107,8 +107,8 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
   }
 
   async function apply() {
-    if (mode === 'new' && !meta.part_no.trim()) { toast.error('กรอก Part No. ของชุดใหม่ก่อน'); return; }
-    if (mode === 'fill' && !targetId) { toast.error('เลือกชุดเอกสารปลายทางก่อน'); return; }
+    if (mode === 'new' && !meta.part_no.trim()) { toast.error(tr("กรอก Part No. ของชุดใหม่ก่อน")); return; }
+    if (mode === 'fill' && !targetId) { toast.error(tr("เลือกชุดเอกสารปลายทางก่อน")); return; }
     const warn = mode === 'fill'
       ? `${tr("จะแทนที่รายการ PFMEA / Control Plan / ประวัติแก้ไข ทั้งหมดของชุด")} "${target?.part_no}" ${tr("ด้วยข้อมูลจากไฟล์\\n(ขั้นงาน OP เดิมที่แก้ไว้จะไม่ถูกลบ)\\n\\nยืนยัน")}?`
       : `${tr("จะสร้างชุดเอกสารใหม่")} "${meta.part_no}" ${tr("พร้อม")} ${plan.ops.length} OP\n\n${tr("ยืนยัน")}?`;

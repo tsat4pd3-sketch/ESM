@@ -275,7 +275,7 @@ export default function ProductionPlan() {
         .eq('status', 'confirmed').in('session_id', c));
       const orderRows = poRes.rows;
       if (poRes.error || poRes.truncated) {
-        toast.error('โหลดใบผลิตย้อนหลังไม่ครบ — กำลังผลิตที่คำนวณได้อาจต่ำกว่าจริง (แผน OT/กะดึกจะเกินจำเป็น)');
+        toast.error(tr("โหลดใบผลิตย้อนหลังไม่ครบ — กำลังผลิตที่คำนวณได้อาจต่ำกว่าจริง (แผน OT/กะดึกจะเกินจำเป็น)"));
       }
       // sum ต่อ (session, mat) = ยอด + เวลาวิ่งรวม (นาที) ของ mat นั้นในกะนั้น
       const perSessMat = {};

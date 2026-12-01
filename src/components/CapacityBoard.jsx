@@ -172,7 +172,7 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
 
   const saveReg = async () => {
     const dirty = Object.entries(draft);
-    if (!dirty.length) { toast.info('ยังไม่ได้แก้อะไร'); return; }
+    if (!dirty.length) { toast.info(tr("ยังไม่ได้แก้อะไร")); return; }
     setSaving(true);
     let ok = true;
     for (const [key, patch] of dirty) {
@@ -183,10 +183,10 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
       const res = await supabaseDR.from('capacity_shift_patterns')
         .update({ hours_per_day: hours, day_source: patch.day_source, updated_at: new Date().toISOString() })
         .eq('key', key).select('key');
-      ok = checkWriteRows(res, 'บันทึกรูปแบบกะ', { zeroMsg: `${key}: ${tr("บันทึกไม่สำเร็จ (0 แถว) — ตรวจสิทธิ์ หรือแถวนี้ถูกลบไปแล้ว")}` });
+      ok = checkWriteRows(res, tr("บันทึกรูปแบบกะ"), { zeroMsg: `${key}: ${tr("บันทึกไม่สำเร็จ (0 แถว) — ตรวจสิทธิ์ หรือแถวนี้ถูกลบไปแล้ว")}` });
     }
     setSaving(false);
-    if (ok) { toast.success('✅ บันทึกทะเบียนรูปแบบกะแล้ว'); setDraft({}); load(); }
+    if (ok) { toast.success(tr("✅ บันทึกทะเบียนรูปแบบกะแล้ว")); setDraft({}); load(); }
   };
 
   if (!linesWithDemand.length) {

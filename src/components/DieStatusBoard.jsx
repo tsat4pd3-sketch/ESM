@@ -110,7 +110,7 @@ export default function DieStatusBoard({
       return toast.error(miss ? MIGRATION_HINT : (tr('บันทึกไม่สำเร็จ') + ': ') + error.message);
     }
     patchDieExt(d.id, { status_note: v.trim() || null, status_updated_at: new Date().toISOString(), status_updated_by_name: fullName || null });
-    toast.success('บันทึกหมายเหตุแล้ว');
+    toast.success(tr("บันทึกหมายเหตุแล้ว"));
   };
 
   const chip = (label, value, { color = 'var(--text)', border = 'var(--border)', active = false, onClick } = {}) => (

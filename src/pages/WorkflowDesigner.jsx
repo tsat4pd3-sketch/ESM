@@ -185,7 +185,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
     setBusy(true);
     const res = await supabase.rpc('wf_save_draft', { p: payload() });
     setBusy(false);
-    if (!checkWrite(res, 'บันทึกร่าง')) return null;
+    if (!checkWrite(res, tr("บันทึกร่าง"))) return null;
     toast.success(tr('บันทึกร่างแล้ว'));
     up({ defId: res.data.def_id });
     onSaved(res.data.def_id);
@@ -198,7 +198,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
     setBusy(true);
     const res = await supabase.rpc('wf_request_publish', { p_version: saved.version_id });
     setBusy(false);
-    if (!checkWrite(res, 'ส่งขอเผยแพร่')) return;
+    if (!checkWrite(res, tr("ส่งขอเผยแพร่"))) return;
     fire(res.data);
     toast.success(tr('ส่งขอเผยแพร่แล้ว — รอ admin'));
     onSaved(saved.def_id);
@@ -207,7 +207,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
     setBusy(true);
     const res = await supabase.rpc('wf_set_def_status', { p_def: def.id, p_status: st });
     setBusy(false);
-    if (checkWrite(res, st === 'retired' ? 'เลิกใช้ใบงาน' : 'เปิดใช้ใบงาน')) { toast.success(tr('บันทึกแล้ว')); onSaved(def.id); }
+    if (checkWrite(res, st === 'retired' ? tr("เลิกใช้ใบงาน") : tr("เปิดใช้ใบงาน"))) { toast.success(tr('บันทึกแล้ว')); onSaved(def.id); }
   };
   const previewFlow = wfFlow({ status: 'in_progress', current_step: 0 }, { steps: s.steps });
   /* แถบ 4 ขั้นด้านบน — ขั้นที่ยังมีข้อผิด = "กำลังทำ" · ผ่านแล้ว = ✓ (ของกลาง StepFlow · ไม่ใช่ pattern ใหม่) */
@@ -508,7 +508,7 @@ function RecordRolloutCard({ canPublish, sampleSec, onSample }) {
     setBusy(sec);
     const res = await supabase.rpc('wf_set_rollout', { p_subject: 'four_m', p_section: sec, p_on: next });
     setBusy('');
-    if (checkWrite(res, 'สวิตช์ e-Workflow 4M')) { toast.success(tr('บันทึกแล้ว')); setTick(t => t + 1); }
+    if (checkWrite(res, tr("สวิตช์ e-Workflow 4M"))) { toast.success(tr('บันทึกแล้ว')); setTick(t => t + 1); }
   };
   return (
     <div style={card}>
@@ -582,7 +582,7 @@ function ReviewCard({ v, def, onDone }) {
     setBusy(true);
     const res = await supabase.rpc('wf_review_publish', { p_version: v.id, p_approve: approve, p_note: note || null });
     setBusy(false);
-    if (!checkWrite(res, approve ? 'เผยแพร่' : 'ส่งกลับ')) return;
+    if (!checkWrite(res, approve ? tr("เผยแพร่") : tr("ส่งกลับ"))) return;
     fire(res.data);
     toast.success(approve ? tr('เผยแพร่แล้ว') : tr('ส่งกลับแล้ว'));
     onDone();

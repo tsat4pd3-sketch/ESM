@@ -106,9 +106,9 @@ export default function FixtureShimPanel({
 
   const save = async () => {
     if (!point) return;
-    if (preview.after == null) { toast.error('กรอกค่าชิมก่อน'); return; }
-    if (preview.after < 0)     { toast.error('ค่ารวมติดลบไม่ได้'); return; }
-    if (f.reason === 'other' && !f.note.trim()) { toast.error('เหตุผล "อื่นๆ" ต้องระบุรายละเอียด'); return; }
+    if (preview.after == null) { toast.error(tr("กรอกค่าชิมก่อน")); return; }
+    if (preview.after < 0)     { toast.error(tr("ค่ารวมติดลบไม่ได้")); return; }
+    if (f.reason === 'other' && !f.note.trim()) { toast.error(tr("เหตุผล \"อื่นๆ\" ต้องระบุรายละเอียด")); return; }
     if (afterStack?.level === 'over' &&
         !await askConfirm(`${tr("หลังบันทึกจะเป็น")} ${preview.after} mm ${tr("ซึ่ง **เกินเพดาน")} ${point.max_shim_mm} mm**\n\n${tr("ชิมชดเชยต่อไปไม่ไหวแล้ว — ควรเปิดใบซ่อมเพื่อเปลี่ยนชิ้นส่วนจริง\\n\\nยืนยันบันทึกต่อ")}?`)) return;
 
@@ -136,8 +136,8 @@ export default function FixtureShimPanel({
       .update({ approved_by: fullName || tr('ไม่ระบุ'), approved_at: new Date().toISOString() })
       .eq('id', ev.id).select('id');
     if (error) return toast.error(`${tr("อนุมัติไม่สำเร็จ")}: ${error.message}`);
-    if (!data?.length) return toast.error('อนุมัติไม่สำเร็จ — ไม่มีแถวถูกเขียน');
-    toast.success('อนุมัติแล้ว');
+    if (!data?.length) return toast.error(tr("อนุมัติไม่สำเร็จ — ไม่มีแถวถูกเขียน"));
+    toast.success(tr("อนุมัติแล้ว"));
     load();
   };
 

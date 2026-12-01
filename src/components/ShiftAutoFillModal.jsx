@@ -148,7 +148,7 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
         if (error) {
           failed = true;
           toast.error(error.code === '42703'
-            ? 'ยังเติมกะไม่ได้ — ยังไม่ได้ apply migration ของคอลัมน์ที่ใช้ (แจ้ง admin)'
+            ? tr("ยังเติมกะไม่ได้ — ยังไม่ได้ apply migration ของคอลัมน์ที่ใช้ (แจ้ง admin)")
             : (tr('เติมกะไม่สำเร็จ') + ': ') + error.message);
           return;
         }

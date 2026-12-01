@@ -97,7 +97,7 @@ export default function PeChangeRequests({
     const { data, error } = await q;
     if (error) {
       /* ยังไม่ apply migration = ตารางไม่มี → บอกให้ชัด ห้ามเงียบ */
-      if (error.code === '42P01') toast.error('ยังไม่ได้ติดตั้งตาราง pe_change_requests — แจ้ง admin ให้ apply migration 20260817_pe_change_requests');
+      if (error.code === '42P01') toast.error(tr("ยังไม่ได้ติดตั้งตาราง pe_change_requests — แจ้ง admin ให้ apply migration 20260817_pe_change_requests"));
       setRows([]);
     } else setRows(data || []);
     setLoading(false);
@@ -121,8 +121,8 @@ export default function PeChangeRequests({
         setSetInfo(m);
         setSugs([]);
         toast.error(m.how === 'ambiguous_line'
-          ? 'ไลน์นี้มีหลายพาร์ทในระบบ — ระบุเลขพาร์ทใน CAPA ก่อน'
-          : 'ยังไม่มีชุดเอกสาร PE ของพาร์ทนี้ — นำเข้าที่ /pe-docs ก่อน');
+          ? tr("ไลน์นี้มีหลายพาร์ทในระบบ — ระบุเลขพาร์ทใน CAPA ก่อน")
+          : tr("ยังไม่มีชุดเอกสาร PE ของพาร์ทนี้ — นำเข้าที่ /pe-docs ก่อน"));
         return;
       }
       setSetInfo(m);
@@ -157,15 +157,15 @@ export default function PeChangeRequests({
       ).map((x, i) => ({ ...x, _k: i, set_id: x.set_id || m.set.id }));
       setSugs(list);
       setPicked(Object.fromEntries(list.map((x) => [x._k, true])));
-      if (!list.length) toast.info('ไม่พบจุดที่ควรแก้จากข้อมูลที่กรอก — ลองเติม D2/D4 ให้ละเอียดขึ้น');
+      if (!list.length) toast.info(tr("ไม่พบจุดที่ควรแก้จากข้อมูลที่กรอก — ลองเติม D2/D4 ให้ละเอียดขึ้น"));
     } catch (e) {
-      toast.error(e?.message || 'ค้นเอกสารไม่สำเร็จ');
+      toast.error(e?.message || tr("ค้นเอกสารไม่สำเร็จ"));
     } finally { setBusy(false); }
   };
 
   const saveSuggestions = async () => {
     const chosen = (sugs || []).filter((x) => picked[x._k]);
-    if (!chosen.length) { toast.error('ยังไม่ได้เลือกรายการ'); return; }
+    if (!chosen.length) { toast.error(tr("ยังไม่ได้เลือกรายการ")); return; }
     setBusy(true);
     const payload = chosen.map((x) => ({
       ref_kind: source.kind, ref_id: source.id, ref_label: source.label || null,
@@ -192,8 +192,8 @@ export default function PeChangeRequests({
 
   const saveManual = async () => {
     const sid = setInfo?.set?.id;
-    if (!manual?.proposal?.trim()) { toast.error('กรอกสิ่งที่ต้องแก้'); return; }
-    if (!sid) { toast.error('กด "🔍 หาเอกสารที่เกี่ยว" ก่อน เพื่อจับคู่ชุดเอกสาร'); return; }
+    if (!manual?.proposal?.trim()) { toast.error(tr("กรอกสิ่งที่ต้องแก้")); return; }
+    if (!sid) { toast.error(tr("กด \"🔍 หาเอกสารที่เกี่ยว\" ก่อน เพื่อจับคู่ชุดเอกสาร")); return; }
     setBusy(true);
     const { error } = await supabase.from('pe_change_requests').insert({
       ref_kind: source.kind, ref_id: source.id, ref_label: source.label || null,
@@ -210,7 +210,7 @@ export default function PeChangeRequests({
         `📝 ${manual.proposal.trim().slice(0, 300)}`,
       ],
     });
-    toast.success('เพิ่มคำขอแล้ว'); setManual(null); load();
+    toast.success(tr("เพิ่มคำขอแล้ว")); setManual(null); load();
   };
 
   const decide = async (cr, status) => {
@@ -218,20 +218,20 @@ export default function PeChangeRequests({
     if (status === 'rejected') {
       reason = window.prompt('เหตุผลที่ไม่แก้เอกสาร (auditor จะถามข้อนี้):', '');
       if (reason == null) return;
-      if (!reason.trim()) { toast.error('ต้องระบุเหตุผล'); return; }
+      if (!reason.trim()) { toast.error(tr("ต้องระบุเหตุผล")); return; }
     }
     const { error } = await supabase.from('pe_change_requests')
       .update({ status, reject_reason: reason?.trim() || null, decided_by: fullName || null, decided_at: new Date().toISOString() })
       .eq('id', cr.id);
     if (error) { toast.error(error.message); return; }
-    toast.success(status === 'rejected' ? 'บันทึกว่าไม่แก้ พร้อมเหตุผลแล้ว' : 'รับเรื่องแล้ว');
+    toast.success(status === 'rejected' ? tr("บันทึกว่าไม่แก้ พร้อมเหตุผลแล้ว") : tr("รับเรื่องแล้ว"));
     load();
   };
 
   /* ออก revision จริง → ผูกกลับเข้า pe_doc_revisions (ref_kind/ref_id เล่าที่มาเอง) */
   const doApply = async () => {
     const a = applyFor;
-    if (!a?.content?.trim()) { toast.error('กรอกสรุปการแก้ไข'); return; }
+    if (!a?.content?.trim()) { toast.error(tr("กรอกสรุปการแก้ไข")); return; }
     setBusy(true);
     const { data: rev, error: e1 } = await supabase.from('pe_doc_revisions').insert({
       set_id: a.cr.set_id, doc_type: a.cr.doc_type === 'pfc' ? 'pfc' : a.cr.doc_type,
@@ -248,7 +248,7 @@ export default function PeChangeRequests({
       .eq('id', a.cr.id);
     setBusy(false);
     if (e2) { toast.error(e2.message); return; }
-    toast.success('ออก revision และปิดคำขอแล้ว ✓');
+    toast.success(tr("ออก revision และปิดคำขอแล้ว ✓"));
     setApplyFor(null); load();
   };
 

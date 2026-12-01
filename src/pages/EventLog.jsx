@@ -185,11 +185,11 @@ export default function EventLog() {
   /* ── Submit new event ── */
   const handleSubmit = async () => {
     if (!canCreate) {
-      toast.error('คุณไม่มีสิทธิ์บันทึก Event ใหม่');
+      toast.error(tr("คุณไม่มีสิทธิ์บันทึก Event ใหม่"));
       return;
     }
     if (!form.line_name || !form.event_no) {
-      toast.error('กรุณาเลือก ไลน์ผลิต และ Event ให้ครบ');
+      toast.error(tr("กรุณาเลือก ไลน์ผลิต และ Event ให้ครบ"));
       return;
     }
     setSubmitting(true);
@@ -276,7 +276,7 @@ export default function EventLog() {
         });
       } catch (_) { /* notification failure is non-critical */ }
 
-      toast.success('บันทึก Event สำเร็จ');
+      toast.success(tr("บันทึก Event สำเร็จ"));
       setTab('list', { replace: true });   // ระบบสั่งเด้งเอง — ไม่ push ไม่งั้นกด Back ย้อนเข้าฟอร์มที่บันทึกไปแล้ว
       setForm({ work_date: today, event_time: new Date().toTimeString().slice(0,5), line_name: '', station_number: '', weld_cell_operator: '', event_no: '', issue_description: '', qty_total: 0, qty_ok: 0, qty_ng: 0, qty_rework: 0, qty_scrap: 0, remark: '' });
       fetchAll();
@@ -537,7 +537,7 @@ function fmtTime(isoOrTime) {
 /* ─── Excel Export ───────────────────────────────────────────── */
 async function exportExcel(logs) {
   const XLSX = await import('xlsx');
-  if (!logs.length) { toast.info('ไม่มีข้อมูลที่จะส่งออก'); return; }
+  if (!logs.length) { toast.info(tr("ไม่มีข้อมูลที่จะส่งออก")); return; }
 
   const d = new Date();
   const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -667,7 +667,7 @@ async function exportExcel(logs) {
 
 /* ─── PDF Export ─────────────────────────────────────────────── */
 function exportPDF(logs) {
-  if (!logs.length) { toast.info('ไม่มีข้อมูลที่จะส่งออก'); return; }
+  if (!logs.length) { toast.info(tr("ไม่มีข้อมูลที่จะส่งออก")); return; }
 
   const buildRows = () => {
     return logs.map(log => {
@@ -1051,7 +1051,7 @@ function EventDetailModal({ log, matrix, checkItems, eventDefs, role: roleProp, 
     try {
       const { error } = await supabase.from('cqi15_event_logs').delete().eq('id', log.id);
       if (error) throw error;
-      toast.success('ลบ Event Log สำเร็จ');
+      toast.success(tr("ลบ Event Log สำเร็จ"));
       onRefresh();
     } catch (err) {
       toast.error((tr('ลบไม่สำเร็จ') + ': ') + err.message);
@@ -1094,7 +1094,7 @@ function EventDetailModal({ log, matrix, checkItems, eventDefs, role: roleProp, 
         if (eFin || !fin?.length) {
           throw new Error(`บันทึกผลอนุมัติ [${roleKey}] แล้ว แต่ปิดสถานะใบไม่สำเร็จ${eFin ? ` (${eFin.message})` : ' (ไม่มีสิทธิ์/ไม่พบใบ)'} — ใบยังค้างสถานะเดิม แจ้ง admin`);
         }
-        toast.success(status === 'approved' ? 'อนุมัติสำเร็จ' : 'ปฏิเสธแล้ว');
+        toast.success(status === 'approved' ? tr("อนุมัติสำเร็จ") : tr("ปฏิเสธแล้ว"));
         onRefresh();
       } else {
         toast.success(status === 'approved' ? `${tr("อนุมัติ")} [${roleKey}] ${tr("สำเร็จ")}` : `${tr("ปฏิเสธ")} [${roleKey}]`);

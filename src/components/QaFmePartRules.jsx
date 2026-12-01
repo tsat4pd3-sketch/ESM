@@ -63,12 +63,12 @@ export default function QaFmePartRules({ canEdit, fullName, centralMode }) {
     };
     if (row.mid_mode) row.is_active = true;   // โหมดใหม่ชนะธงเก่า (is_active=false = ปิด Middle แบบเดิม)
     if (row.mid_mode === 'min' && !row.mid_every_min) {
-      toast.error('โหมดตามเวลา ต้องใส่ "ทุกกี่นาที" (5–1440)');
+      toast.error(tr("โหมดตามเวลา ต้องใส่ \"ทุกกี่นาที\" (5–1440)"));
     }
     setBusy(mat);
     const res = await supabase.from('qa_fme_part_rules').upsert(row, { onConflict: 'mat_no' }).select('mat_no');
     setBusy('');
-    if (!checkWrite(res, 'บันทึกกฎรายพาร์ท')) return;
+    if (!checkWrite(res, tr("บันทึกกฎรายพาร์ท"))) return;
     setRules(m => ({ ...m, [mat]: row }));
   };
 

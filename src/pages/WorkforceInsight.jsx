@@ -808,13 +808,13 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
   }));
 
   const doExcel = async () => {
-    if (!shown.length) { toast.info('ไม่มีข้อมูลให้ export'); return; }
+    if (!shown.length) { toast.info(trI18n("ไม่มีข้อมูลให้ export")); return; }
     try {
       await exportOtMonthlyExcel({ monthKey: month, threshold, rows: exportRows(), note: sourceNote() });
     } catch (e) { toast.error((trI18n('สร้างไฟล์ Excel ไม่สำเร็จ') + ': ') + (e?.message || e)); }
   };
   const doCSV = () => {
-    if (!shown.length) { toast.info('ไม่มีข้อมูลให้ export'); return; }
+    if (!shown.length) { toast.info(trI18n("ไม่มีข้อมูลให้ export")); return; }
     downloadCSV('csv_ot_individual', `OT-${trI18n("รายบุคคล")}-${month}.csv`,
       ['ลำดับ', 'รหัสพนักงาน', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ส่วน', 'ฝ่าย', 'OT วันทำงาน', 'OT วันหยุด', 'Total (วัน)', trI18n("หมายเหตุ")],
       exportRows().map((r, i) => [i + 1, r.code, r.name, r.position, r.section, r.department, r.working, r.holiday, r.total, r.reason]));

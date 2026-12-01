@@ -143,14 +143,14 @@ export default function PpeSetup() {
     setSaving(String(item.id));
     const own = ownRow(item.id);
     if (v === 'inherit') {
-      if (own && !checkWriteRows(await supabase.from('ppe_requirements').delete().eq('id', own.id).select('id'), 'ยกเลิกการตั้งค่า')) {
+      if (own && !checkWriteRows(await supabase.from('ppe_requirements').delete().eq('id', own.id).select('id'), tr("ยกเลิกการตั้งค่า"))) {
         setSaving(''); return;
       }
     } else {
       const { data: u } = await supabase.auth.getUser();
       const row = { scope_kind: kind, scope_key: String(scopeKey), item_id: item.id,
         required: v === 'required', updated_at: new Date().toISOString(), updated_by: u?.user?.id || null };
-      if (!checkWrite(await supabase.from('ppe_requirements').upsert(row, { onConflict: 'scope_kind,scope_key,item_id' }), 'บันทึกข้อกำหนด PPE')) {
+      if (!checkWrite(await supabase.from('ppe_requirements').upsert(row, { onConflict: 'scope_kind,scope_key,item_id' }), tr("บันทึกข้อกำหนด PPE"))) {
         setSaving(''); return;
       }
     }

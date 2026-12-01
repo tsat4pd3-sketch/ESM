@@ -317,12 +317,12 @@ export default function MtnMachineLayout({ setupMode = false }) {
   }
   const deleteArea = async (id) => {
     if (!editMode) return
-    if (!await askConfirm('ลบโซนนี้? (อุปกรณ์ที่วางบนโซนนี้จะถูกเอาออกจากผัง แต่ตัวอุปกรณ์+ประวัติ PM ไม่หาย)')) return
+    if (!await askConfirm(tr("ลบโซนนี้? (อุปกรณ์ที่วางบนโซนนี้จะถูกเอาออกจากผัง แต่ตัวอุปกรณ์+ประวัติ PM ไม่หาย)"))) return
     const oldPath = areas.find(a => a.id === id)?.image_path
     /* 🔴 นับแถวก่อนแตะ storage (QC audit 06/10) — ไม่นับ = โซนยังอยู่ แต่รูปผังถูกลบ */
     const dres = await supabaseDR.from('pm_facility_areas').delete().eq('id', id).select('id')
-    if (!checkWrite(dres, 'ลบโซน')) return
-    if (!(dres.data || []).length) return toast.error('ลบโซนไม่สำเร็จ (0 แถว) — รูปผังยังอยู่')
+    if (!checkWrite(dres, tr("ลบโซน"))) return
+    if (!(dres.data || []).length) return toast.error(tr("ลบโซนไม่สำเร็จ (0 แถว) — รูปผังยังอยู่"))
     // ยืนยันโซนหายจริงแล้วค่อยเก็บกวาดไฟล์รูปผังโซน กันไฟล์กำพร้าใน storage (best-effort)
     if (oldPath) supabaseDR.storage.from('jig-images').remove([oldPath]).then(() => {}, () => {})
     setAreaId(prev => prev === id ? null : prev); await reloadAreas()
@@ -350,7 +350,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
       if (prevPath && prevPath !== path) supabaseDR.storage.from('jig-images').remove([prevPath]).then(() => {}, () => {})
       await reloadAreas()
       setFacImage(`${publicUrl(path)}?v=${file.size}`)
-      toast.success('อัปโหลดรูปผังแล้ว')
+      toast.success(tr("อัปโหลดรูปผังแล้ว"))
     } catch (err) { toast.error(err.message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
   const placeJig = async (pct) => {
@@ -373,7 +373,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
     if (!jigId) return
     hist.pushHistory()
     const { error } = await supabaseDR.from('pm_facility_points').insert({ area_id: areaId, jig_id: jigId, pos_top: pct.top, pos_left: pct.left })
-    if (error) return toast.error(error.message.includes('duplicate') ? 'อุปกรณ์นี้อยู่บนโซนนี้แล้ว' : error.message)
+    if (error) return toast.error(error.message.includes('duplicate') ? tr("อุปกรณ์นี้อยู่บนโซนนี้แล้ว") : error.message)
     setArmedJig(null); setArmedMachine(null); loadFacilityArea()
   }
   const movePoint = async (pointId, pct) => {
@@ -381,13 +381,13 @@ export default function MtnMachineLayout({ setupMode = false }) {
     hist.pushHistory()
     setFacPoints(prev => prev.map(p => p.id === pointId ? { ...p, pos_top: pct.top, pos_left: pct.left } : p))
     /* นับแถว — จอขยับหมุดไปแล้วบรรทัดบน ถ้าเขียนไม่ติดมันจะเด้งกลับที่เดิมตอนโหลดใหม่ */
-    checkWriteRows(await supabaseDR.from('pm_facility_points').update({ pos_top: pct.top, pos_left: pct.left }).eq('id', pointId).select('id'), 'บันทึกตำแหน่งบนผัง');
+    checkWriteRows(await supabaseDR.from('pm_facility_points').update({ pos_top: pct.top, pos_left: pct.left }).eq('id', pointId).select('id'), tr("บันทึกตำแหน่งบนผัง"));
   }
   const removePoint = async (pointId) => {
     if (!editMode) return
     hist.pushHistory()
     setFacPoints(prev => prev.filter(p => p.id !== pointId))
-    checkWriteRows(await supabaseDR.from('pm_facility_points').delete().eq('id', pointId).select('id'), 'ถอดอุปกรณ์ออกจากผัง');
+    checkWriteRows(await supabaseDR.from('pm_facility_points').delete().eq('id', pointId).select('id'), tr("ถอดอุปกรณ์ออกจากผัง"));
   }
 
   /* ── enrich markers for the current view + department filter ── */
@@ -696,7 +696,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                   {unplacedJigs.map(([id, info]) => {
                     const c = colorFor(info.checklists)
                     return (
-                      <div key={id} onClick={() => { if (!canEdit) return; facImage ? (setArmedJig(id), setArmedMachine(null)) : toast.error('อัปโหลดรูปผังโซนก่อน') }}
+                      <div key={id} onClick={() => { if (!canEdit) return; facImage ? (setArmedJig(id), setArmedMachine(null)) : toast.error(tr("อัปโหลดรูปผังโซนก่อน")) }}
                         title={!canEdit ? tr('ไม่มีสิทธิ์แก้ผัง') : facImage ? tr('คลิกแล้วไปคลิกบนผังเพื่อวาง') : tr('อัปโหลดรูปผังก่อน')}
                         style={{ ...S.unplacedRow, border: `1px solid ${armedJig === id ? 'var(--accent)' : 'var(--border)'}`, background: armedJig === id ? 'var(--accent-dim)' : 'var(--bg3)' }}>
                         <div style={S.unplacedTop}>
@@ -710,7 +710,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                   })}
                   {/* bridge: facility/utility จากฐานเครื่องจักร — คลิกแล้ววาง = สร้าง shadow jig อัตโนมัติ */}
                   {facMachines.map(m => (
-                    <div key={`m-${m.id}`} onClick={() => { if (!canEdit) return; facImage ? (setArmedMachine(m.id), setArmedJig(null)) : toast.error('อัปโหลดรูปผังโซนก่อน') }}
+                    <div key={`m-${m.id}`} onClick={() => { if (!canEdit) return; facImage ? (setArmedMachine(m.id), setArmedJig(null)) : toast.error(tr("อัปโหลดรูปผังโซนก่อน")) }}
                       title={!canEdit ? tr('ไม่มีสิทธิ์แก้ผัง') : facImage ? tr('ดึงจากฐานเครื่องจักร — คลิกแล้ววางบนผัง') : tr('อัปโหลดรูปผังก่อน')}
                       style={{ ...S.unplacedRow, border: `1px dashed ${armedMachine === m.id ? 'var(--accent)' : 'var(--border2)'}`, background: armedMachine === m.id ? 'var(--accent-dim)' : 'var(--bg2)' }}>
                       <div style={S.unplacedTop}>

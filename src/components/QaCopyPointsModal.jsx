@@ -60,7 +60,7 @@ export default function QaCopyPointsModal({ part, itemCount, parts, lines, wctx,
 
   const toggle = (p) => {
     const w = writeOf(p);
-    if (!w.ok) { toast.info(writeBlockText(w, { what: 'พาร์ทของไลน์นี้' })); return; }
+    if (!w.ok) { toast.info(writeBlockText(w, { what: tr("พาร์ทของไลน์นี้") })); return; }
     if (counts?.[p.id]?.items > 0) { toast.info(`${partLabel(p)} ${tr("มีจุดตรวจอยู่แล้ว — จะไม่ทับ แก้ที่พาร์ทนั้นแทน")}`); return; }
     setPicked(s => s.includes(p.id) ? s.filter(x => x !== p.id) : [...s, p.id]);
   };
@@ -68,11 +68,11 @@ export default function QaCopyPointsModal({ part, itemCount, parts, lines, wctx,
   const run = async () => {
     // 🔐 ด่านซ้ำตอนกดจริง — คัดเฉพาะพาร์ทที่ยังแก้ได้ ณ ตอนนี้
     const targets = others.filter(p => picked.includes(p.id) && writeOf(p).ok);
-    if (!targets.length) { toast.info('เลือกพาร์ทปลายทางก่อน'); return; }
+    if (!targets.length) { toast.info(tr("เลือกพาร์ทปลายทางก่อน")); return; }
     if (!await askConfirm(
       `${tr("คัดลอก")} ${itemCount} ${tr("จุดตรวจของ")} ${partLabel(part)} ${tr("ไปอีก")} ${targets.length} ${tr("พาร์ท")}\n`
-      + (withDrawings ? '+ แผ่นแบบ (เฉพาะพาร์ทที่ยังไม่มีแบบ — หมุดอยู่ตำแหน่งเดิม)\n' : '(ไม่คัดลอกแบบ — ต้องปักหมุดใหม่บนแบบของพาร์ทนั้น)\n')
-      + '\n⚠️ พาร์ทที่ "มีจุดตรวจอยู่แล้ว" จะถูกข้าม ไม่ทับของเดิม\n\nยืนยัน?')) return;
+      + (withDrawings ? tr("+ แผ่นแบบ (เฉพาะพาร์ทที่ยังไม่มีแบบ — หมุดอยู่ตำแหน่งเดิม)\n") : tr("(ไม่คัดลอกแบบ — ต้องปักหมุดใหม่บนแบบของพาร์ทนั้น)\n"))
+      + tr("\n⚠️ พาร์ทที่ \"มีจุดตรวจอยู่แล้ว\" จะถูกข้าม ไม่ทับของเดิม\n\nยืนยัน?"))) return;
     setBusy(true); setReport(null);
     try {
       const { results } = await copyQaPointsToParts(part.id, targets.map(p => p.id), { withDrawings });

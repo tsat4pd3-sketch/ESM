@@ -47,9 +47,9 @@ export default function ProcessTypeSetup({ role }) {
     setForm(item ? { ...item } : { key: '', label: '', icon: '🏭', color: pickUnusedColor(items.map(i => i.color)), sort_order: items.length + 1, is_active: true });
   };
   const handleSave = async () => {
-    if (!form.label?.trim()) { toast.error('กรอกชื่อกระบวนการ'); return; }
+    if (!form.label?.trim()) { toast.error(tr("กรอกชื่อกระบวนการ")); return; }
     const key = editing === 'new' ? (slug(form.key) || slug(form.label)) : form.key;
-    if (!key) { toast.error('กรอก key ภาษาอังกฤษ (เช่น laser_cutting)'); return; }
+    if (!key) { toast.error(tr("กรอก key ภาษาอังกฤษ (เช่น laser_cutting)")); return; }
     if (editing === 'new' && items.some(i => i.key === key)) { toast.error(`key "${key}" ${tr("มีอยู่แล้ว")}`); return; }
     setSaving(true);
     const { error } = await supabaseDR.from('process_types').upsert({
@@ -58,7 +58,7 @@ export default function ProcessTypeSetup({ role }) {
     }, { onConflict: 'key' });
     setSaving(false);
     if (error) { toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message + (' (' + tr('ยัง apply migration process_types ไม่ครบ') + '?)')); return; }
-    toast.success('บันทึกกระบวนการแล้ว — มีผลทุกจุดที่ใช้ทันที');
+    toast.success(tr("บันทึกกระบวนการแล้ว — มีผลทุกจุดที่ใช้ทันที"));
     setEditing(null); load();
   };
   /* 🔴 fail-closed ก่อนลบ (QC audit 2026-10-06) — `process_types.key` จับคู่ด้วย**ข้อความ ไม่ผูก FK**
@@ -74,7 +74,7 @@ export default function ProcessTypeSetup({ role }) {
     if (!await askConfirm(`${tr("ลบกระบวนการ")} "${it.label}"?\n${tr("ตรวจแล้วไม่มีเครื่องจักร/สินค้า/สูตรพัก/ขั้นตอน ที่ tag ค่านี้อยู่")}`)) return;
     const { error } = await supabaseDR.from('process_types').delete().eq('key', it.key);
     if (error) { toast.error(error.message); return; }
-    toast.success('ลบแล้ว'); load();
+    toast.success(tr("ลบแล้ว")); load();
   };
 
   return (

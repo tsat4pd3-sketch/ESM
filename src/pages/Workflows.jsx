@@ -202,7 +202,7 @@ function NewForm({ def, version, onDone }) {
     setBusy(true);
     const res = await supabase.rpc('wf_start', { p_key: def.key, p_title: title, p_data: data });
     setBusy(false);
-    if (!checkWrite(res, 'เปิดใบ')) return;
+    if (!checkWrite(res, tr("เปิดใบ"))) return;
     fireNotify(res.data, res.data?.id);
     toast.success(`${tr('เปิดใบแล้ว')} ${res.data?.doc_no || ''}`);
     onDone(res.data?.id);
@@ -275,8 +275,8 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
     reloadAll();
   };
   const approve = async () => {
-    if (!await confirmSign({ what: isAck ? 'รับทราบ' : tr("อนุมัติ"), orderNo: inst.doc_no, docLabel: def?.name || 'ใบงาน', actor: fullName, as: step?.label,
-      effect: (inst.current_step + 1 >= (version?.flow_schema?.steps?.length || 0)) ? 'ใบจบ (อนุมัติครบ)' : 'ส่งต่อขั้นถัดไป' })) return;
+    if (!await confirmSign({ what: isAck ? tr("รับทราบ") : tr("อนุมัติ"), orderNo: inst.doc_no, docLabel: def?.name || tr("ใบงาน"), actor: fullName, as: step?.label,
+      effect: (inst.current_step + 1 >= (version?.flow_schema?.steps?.length || 0)) ? tr("ใบจบ (อนุมัติครบ)") : tr("ส่งต่อขั้นถัดไป") })) return;
     run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: 'approve', p_comment: null, p_expected_rev: inst.step_rev }), isAck ? 'รับทราบ' : tr("อนุมัติ"));
   };
   const withReason = () => {

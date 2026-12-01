@@ -157,7 +157,7 @@ export default function SchemaMap() {
     detailCache.current.clear();
     setOver({ main: undefined, dr: undefined });
     setReloadKey(x => x + 1);
-    toast.info('กำลังอ่านโครงสร้างใหม่จากฐานข้อมูล…');
+    toast.info(tr("กำลังอ่านโครงสร้างใหม่จากฐานข้อมูล…"));
   };
 
   /* ── ทะเบียนตารางจริง + ดัชนี "ตาราง → หน้าที่ใช้" ─────────────────────────────── */
@@ -235,10 +235,10 @@ export default function SchemaMap() {
   const copy = async (text, okMsg) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(okMsg || 'คัดลอกแล้ว');
+      toast.success(okMsg || tr("คัดลอกแล้ว"));
     } catch {
       // จอ TV / เบราว์เซอร์เก่าไม่มี clipboard API — ห้ามเงียบ บอกทางออกแทน
-      toast.error('เบราว์เซอร์นี้คัดลอกอัตโนมัติไม่ได้ — ลากคลุมข้อความในกล่องแล้วกด Ctrl+C');
+      toast.error(tr("เบราว์เซอร์นี้คัดลอกอัตโนมัติไม่ได้ — ลากคลุมข้อความในกล่องแล้วกด Ctrl+C"));
     }
   };
 

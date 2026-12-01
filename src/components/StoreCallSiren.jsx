@@ -138,7 +138,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
        โดยที่คนกดคิดว่ารับทราบแล้ว (กฎเขียน DB ข้อ 2) */
     checkWriteRows(await supabase.from('wip_replenish_requests')
       .update({ store_ack_at: new Date().toISOString(), store_ack_by_name: who.name || null, store_ack_by_uid: who.uid || null })
-      .eq('id', a.id).select('id'), 'บันทึกรับทราบเสียงเตือนใบขอเบิก');
+      .eq('id', a.id).select('id'), tr("บันทึกรับทราบเสียงเตือนใบขอเบิก"));
   };
 
   const inline = variant === 'inline';

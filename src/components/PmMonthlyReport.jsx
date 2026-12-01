@@ -95,16 +95,16 @@ export default function PmMonthlyReport() {
   const doSign = async (teamKey, step, section = null) => {
     if (busy) return
     if (isStale(data?.key, curKey) || isStale(sign?.key, curKey)) { toast.error(staleBlockText({ unitWord: tr('เดือน') })); return }
-    if (!sign?.ok) { toast.error('อ่านทะเบียนลงนามไม่ได้ — ยังลงนามไม่ได้ (กันลงซ้ำ)'); return }
+    if (!sign?.ok) { toast.error(tr("อ่านทะเบียนลงนามไม่ได้ — ยังลงนามไม่ได้ (กันลงซ้ำ)")); return }
     const v = verdictFor(teamKey, step, section)     // 🔴 คิดใหม่ตอนกด
     if (!v.ok) { toast.error(pmMonthlySignText(v, { teamLabel: teamLabel(teamKey), section })); return }
     const st = PM_SIGN_STEPS[step]
     const ok0 = await confirmSign({
       what: `${st.short} — ${tr("สรุปใบตรวจ")} PM ${teamLabel(teamKey)}${section ? ` · ${tr("ส่วนงาน")} ${section}` : ''}`,
-      orderNo: `${tr("เดือน")} ${month}`, docLabel: 'สรุปรายเดือน',
+      orderNo: `${tr("เดือน")} ${month}`, docLabel: tr("สรุปรายเดือน"),
       actor: fullName, as: `${st.label}${v.via?.kind === 'acting' ? tr(' (รักษาการ)') : ''}`,
-      effect: step === 3 ? 'ส่วนงานที่ถูกตรวจจะรับทราบได้ (ขั้น ④)' : 'ปิดสายลงนามของส่วนงานนี้',
-      warn: 'แก้ไขภายหลังได้ด้วยการเพิกถอนพร้อมเหตุผล (ไม่ลบ — ประวัติยังอยู่)',
+      effect: step === 3 ? tr("ส่วนงานที่ถูกตรวจจะรับทราบได้ (ขั้น ④)") : tr("ปิดสายลงนามของส่วนงานนี้"),
+      warn: tr("แก้ไขภายหลังได้ด้วยการเพิกถอนพร้อมเหตุผล (ไม่ลบ — ประวัติยังอยู่)"),
     })
     if (!ok0) return
     setBusy(true)
@@ -118,15 +118,15 @@ export default function PmMonthlyReport() {
   }
   const doRevoke = async () => {
     if (!revoking || busy) return
-    if (!permitted(revoking.step) || isSharedAccount()) { toast.error('บัญชีนี้เพิกถอนไม่ได้'); return }
+    if (!permitted(revoking.step) || isSharedAccount()) { toast.error(tr("บัญชีนี้เพิกถอนไม่ได้")); return }
     setBusy(true)
     const ok = await revokePmMonthly({ row: revoking, reason, fullName })
     setBusy(false)
-    if (ok) { toast.success('เพิกถอนแล้ว'); setRevoking(null); setReason(''); setTick(t => t + 1) }
+    if (ok) { toast.success(tr("เพิกถอนแล้ว")); setRevoking(null); setReason(''); setTick(t => t + 1) }
   }
 
   const exportXlsx = async () => {
-    if (!data?.ok) { toast.error('ยังไม่มีข้อมูลของเดือนนี้'); return }
+    if (!data?.ok) { toast.error(tr("ยังไม่มีข้อมูลของเดือนนี้")); return }
     try {
       const XLSX = await import('xlsx')
       const head = ['ทีม', 'ส่วนงานที่ถูกตรวจ', 'ใบตรวจ', 'ผ่านขั้น ②', 'รอ ②', 'ตีกลับ', 'NG', tr("เครื่อง"),

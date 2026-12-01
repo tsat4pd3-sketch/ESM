@@ -197,7 +197,7 @@ export default function StockCountSheet({ role, scope }) {
     let ok = true;
     for (let i = 0; i < rows.length && ok; i += 300) {
       ok = checkWrite(await supabaseDR.from('line_stock_transactions').insert(rows.slice(i, i + 300)),
-        'หักสต็อกย้อนหลัง');
+        tr("หักสต็อกย้อนหลัง"));
     }
     setCutting(false);
     if (ok) { toast.success(`✅ ${tr("หักแล้ว")} ${rows.length} ${tr("ใบ")} · ${n0(openQty)} ${tr("ชิ้น")}`); load(); }
@@ -276,18 +276,18 @@ export default function StockCountSheet({ role, scope }) {
       toast.error(`⏳ ${tr('กันไว้')} ${blocked.length} ${tr('พาร์ทที่มีใบปรับยอดค้างรออนุมัติ')} — `
         + `${tr('ยอดในจอยังไม่รวมใบนั้น นับซ้ำจะหักซ้ำ')} · ${tr('ให้อนุมัติ/ตีกลับใบเดิมที่แท็บ')} 📦 Stock ${tr('ก่อน')}`);
     }
-    if (!txns.length) { toast.info(blocked.length ? 'ไม่มีแถวที่บันทึกได้ในรอบนี้' : 'ยังไม่มีแถวที่ยอดต่างจากระบบ'); return; }
+    if (!txns.length) { toast.info(blocked.length ? tr("ไม่มีแถวที่บันทึกได้ในรอบนี้") : tr("ยังไม่มีแถวที่ยอดต่างจากระบบ")); return; }
     const approved = approveNow && canApprove;
     if (!await askConfirm(
       `${tr("บันทึกผลตรวจนับ")} ${txns.length} ${tr("รายการที่")} ${lineFilter}?`
       + `\n📈 ${tr("เพิ่ม")} ${summary.up} ${tr("พาร์ท")} (${n0(summary.upQty)} ${tr("ชิ้น) · ลด")} ${summary.down} ${tr("พาร์ท")} (${n0(summary.downQty)} ${tr("ชิ้น")})`
-      + (approved ? '\n\n✅ มีผลกับยอดคงเหลือทันที (คุณมีสิทธิ์อนุมัติ)' : '\n\n⏳ เข้าคิวรออนุมัติจากสโตร์ก่อนมีผล'))) return;
+      + (approved ? tr("\n\n✅ มีผลกับยอดคงเหลือทันที (คุณมีสิทธิ์อนุมัติ)") : tr("\n\n⏳ เข้าคิวรออนุมัติจากสโตร์ก่อนมีผล")))) return;
     setSaving(true);
     let ok = true;
     const withStatus = txns.map(t => ({ ...t, status: approved ? 'approved' : 'pending' }));
     for (let i = 0; i < withStatus.length && ok; i += 300) {
       ok = checkWrite(await supabaseDR.from('line_stock_transactions').insert(withStatus.slice(i, i + 300)),
-        'บันทึกผลตรวจนับ');
+        tr("บันทึกผลตรวจนับ"));
     }
     setSaving(false);
     if (!ok) return;

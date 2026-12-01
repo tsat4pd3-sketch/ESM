@@ -169,7 +169,7 @@ export default function PmForecast() {
     const { error } = await supabaseDR.from('pm_plans').update(patch).eq('id', planId)
     if (error) return toast.error(error.message)
     setRows(prev => prev.map(r => r.plan.id === planId ? { ...r, plan: { ...r.plan, ...patch } } : r))
-    toast.success('บันทึกแล้ว')
+    toast.success(tr("บันทึกแล้ว"))
   }
 
   /* 🗂️ ตัวกรอง (19/10 audit หน้า PM) — ขอบเขตไลน์ (รวมไลน์ลูก) · สถานะ · ค้นหา · กติกา `utils/pmPlanFilter.js`

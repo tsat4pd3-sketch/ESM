@@ -62,7 +62,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
   const openEdit = (r) => { setForm({ ...r }); setEditing(r.id) }
 
   const save = async () => {
-    if (!form.code.trim() || !form.label.trim()) { toast.error('กรุณากรอก code และ label'); return }
+    if (!form.code.trim() || !form.label.trim()) { toast.error(tr("กรุณากรอก code และ label")); return }
     setSaving(true)
     try {
       const payload = {
@@ -77,19 +77,19 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
         let t = form.team || null
         // กันคนทีมเดียวเผลอสร้าง/ย้ายเป็นของกลาง (กระทบทุกทีม)
         if (!isBoss && !unscoped && !myKeys.includes(teamKeyOf(t))) t = myKeys.length === 1 ? myKeys[0] : null
-        if (!isBoss && !unscoped && !t) { setSaving(false); toast.error('เลือกทีมของรายการก่อน — สร้างรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า'); return }
+        if (!isBoss && !unscoped && !t) { setSaving(false); toast.error(tr("เลือกทีมของรายการก่อน — สร้างรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า")); return }
         payload.team = t
       }
       const { error } = editing === 'new'
         ? await supabaseDR.from(table).insert(payload)
         : await supabaseDR.from(table).update(payload).eq('id', editing)
       if (error) throw error
-      toast.success('บันทึกแล้ว')
+      toast.success(tr("บันทึกแล้ว"))
       setEditing(null)
       await fetchRows()
       onChanged?.()
     } catch (err) {
-      toast.error(err.message.includes('duplicate') ? 'code นี้มีอยู่แล้ว' : err.message)
+      toast.error(err.message.includes('duplicate') ? tr("code นี้มีอยู่แล้ว") : err.message)
     } finally { setSaving(false) }
   }
 
@@ -97,7 +97,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
     if (!await askConfirm(`${tr("ลบ")} "${r.label}" (${r.code}) ?\n${tr("จุดตรวจที่ใช้ค่านี้จะยังเก็บ code เดิมไว้")}`)) return
     const { error } = await supabaseDR.from(table).delete().eq('id', r.id)
     if (error) { toast.error(error.message); return }
-    toast.success('ลบแล้ว')
+    toast.success(tr("ลบแล้ว"))
     await fetchRows()
     onChanged?.()
   }

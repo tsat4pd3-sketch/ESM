@@ -264,7 +264,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
   const delCell = async (c) => {
     if (!await askConfirm(`${tr("ลบช่อง")} "${c.shelf_code}" ${tr("ออกจากผัง?\\n(ตัวอะไหล่ไม่ถูกลบ · กด Undo คืนได้")})`)) return;
     hist.pushHistory();
-    checkWriteRows(await supabaseDR.from('mtn_rack_cells').delete().eq('id', c.id).select('id'), 'ลบช่องชั้นวาง');
+    checkWriteRows(await supabaseDR.from('mtn_rack_cells').delete().eq('id', c.id).select('id'), tr("ลบช่องชั้นวาง"));
     setSelCell(null); loadCells(rackId);
   };
   const renameCell = async (c) => {
@@ -272,7 +272,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
     if (!v?.trim() || v.trim() === c.shelf_code) return;
     hist.pushHistory();
     const { error } = await supabaseDR.from('mtn_rack_cells').update({ shelf_code: v.trim() }).eq('id', c.id);
-    if (error) return toast.error(error.code === '23505' ? 'รหัสนี้มีช่องอยู่แล้ว' : error.message);
+    if (error) return toast.error(error.code === '23505' ? tr("รหัสนี้มีช่องอยู่แล้ว") : error.message);
     loadCells(rackId);
   };
 
@@ -296,8 +296,8 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
       const { error: e2 } = await supabaseDR.from('mtn_rack_maps').update({ image_url: url }).eq('id', rack.id);
       if (e2) throw e2;
       if (old) removeRackImg(old);              // ลบไฟล์เก่าหลัง DB สำเร็จเท่านั้น (best-effort)
-      toast.success('อัปโหลดรูปชั้นวางแล้ว'); loadRacks();
-    } catch (err) { toast.error(err.message || 'อัปโหลดไม่สำเร็จ'); }
+      toast.success(tr("อัปโหลดรูปชั้นวางแล้ว")); loadRacks();
+    } catch (err) { toast.error(err.message || tr("อัปโหลดไม่สำเร็จ")); }
   };
 
   if (loading) return <div style={{ color: 'var(--muted)', padding: 20 }}>{tr('กำลังโหลด…')}</div>;
@@ -534,7 +534,7 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
     setSaving(true);
     const have = new Set(existing.map(c => String(c.shelf_code).trim().toUpperCase()));
     const rowsToAdd = preview.filter(p => !have.has(p.shelf_code.toUpperCase())).map(p => ({ ...p, rack_id: rackId }));
-    if (!rowsToAdd.length) { setSaving(false); return toast.error('ทุกรหัสมีช่องอยู่แล้ว'); }
+    if (!rowsToAdd.length) { setSaving(false); return toast.error(tr("ทุกรหัสมีช่องอยู่แล้ว")); }
     onBeforeSave?.();        // สร้างทีเดียวหลายสิบช่อง — ต้องกด Undo ล้างทั้งชุดได้
     const { error } = await supabaseDR.from('mtn_rack_cells').insert(rowsToAdd);
     setSaving(false);
@@ -590,27 +590,27 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!name.trim()) return toast.error('ตั้งชื่อผัง');
+    if (!name.trim()) return toast.error(tr("ตั้งชื่อผัง"));
     setSaving(true);
     if (mode === 'new') {
       const { data, error } = await supabaseDR.from('mtn_rack_maps')
         .insert({ name: name.trim(), team, section: sectionKeyOf(section) || null, note: note.trim() || null }).select('id').single();
       setSaving(false);
       if (error) return toast.error(error.message);
-      toast.success('สร้างผังแล้ว — อัปโหลดรูปชั้นวางต่อได้เลย'); onSaved(data.id);
+      toast.success(tr("สร้างผังแล้ว — อัปโหลดรูปชั้นวางต่อได้เลย")); onSaved(data.id);
     } else {
       const { error } = await supabaseDR.from('mtn_rack_maps')
         .update({ name: name.trim(), team, section: sectionKeyOf(section) || null, note: note.trim() || null }).eq('id', rack.id);
       setSaving(false);
       if (error) return toast.error(error.message);
-      toast.success('บันทึกแล้ว'); onSaved(rack.id);
+      toast.success(tr("บันทึกแล้ว")); onSaved(rack.id);
     }
   };
   const del = async () => {
     if (!await askConfirm(`${tr("ลบผัง")} "${rack.name}"?\n${tr("ช่องทั้งหมดบนผังนี้จะถูกลบด้วย (ตัวอะไหล่ไม่ถูกลบ")})`)) return;
     const { error } = await supabaseDR.from('mtn_rack_maps').update({ is_active: false }).eq('id', rack.id);
     if (error) return toast.error(error.message);
-    toast.success('ลบผังแล้ว'); onSaved(null);
+    toast.success(tr("ลบผังแล้ว")); onSaved(null);
   };
 
   return (

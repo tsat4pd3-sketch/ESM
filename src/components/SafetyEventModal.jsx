@@ -51,13 +51,13 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
   }, [f.kind]);
 
   const close = async () => {
-    if (dirty && !await askConfirm('ยังไม่ได้บันทึก — ปิดแล้วข้อมูลที่กรอกจะหาย ยืนยันปิด?')) return;
+    if (dirty && !await askConfirm(tr("ยังไม่ได้บันทึก — ปิดแล้วข้อมูลที่กรอกจะหาย ยืนยันปิด?"))) return;
     onClose?.();
   };
 
   const save = async () => {
-    if (!f.event_date) { toast.error('เลือกวันที่เกิดเหตุก่อน'); return; }
-    if (!f.description.trim()) { toast.error('กรอกรายละเอียดเหตุการณ์ก่อน — เหตุการณ์ที่ไม่มีรายละเอียดเอาไปใช้ต่อไม่ได้'); return; }
+    if (!f.event_date) { toast.error(tr("เลือกวันที่เกิดเหตุก่อน")); return; }
+    if (!f.description.trim()) { toast.error(tr("กรอกรายละเอียดเหตุการณ์ก่อน — เหตุการณ์ที่ไม่มีรายละเอียดเอาไปใช้ต่อไม่ได้")); return; }
     setBusy(true);
     const payload = {
       event_date: f.event_date,
@@ -79,7 +79,7 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
       if (editing) {
         const { data, error } = await supabase.from('safety_events').update(payload).eq('id', init.id).select('id');
         if (error) throw error;
-        if (!data?.length) { toast.error('บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ safety:record'); return; }
+        if (!data?.length) { toast.error(tr("บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ safety:record")); return; }
       } else {
         const { data, error } = await supabase.from('safety_events')
           .insert({ ...payload, reported_by_name: fullName || null }).select('id').single();
@@ -104,24 +104,24 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
           ],
         });
       }
-      toast.success(editing ? 'แก้ไขเหตุการณ์แล้ว' : 'บันทึกเหตุการณ์แล้ว');
+      toast.success(editing ? tr("แก้ไขเหตุการณ์แล้ว") : tr("บันทึกเหตุการณ์แล้ว"));
       onSaved?.();
     } catch (e) {
       toast.error(
-        e?.code === '42P01' ? 'ยังไม่ได้ apply migration safety_events (Main) — แจ้ง admin'
-          : e?.code === '42501' ? 'ไม่มีสิทธิ์บันทึก (ต้องมี safety:record)'
+        e?.code === '42P01' ? tr("ยังไม่ได้ apply migration safety_events (Main) — แจ้ง admin")
+          : e?.code === '42501' ? tr("ไม่มีสิทธิ์บันทึก (ต้องมี safety:record)")
             : (tr('บันทึกไม่สำเร็จ') + ': ') + (e?.message || e));
     } finally { setBusy(false); }
   };
 
   const remove = async () => {
-    if (!await askConfirm('ซ่อนเหตุการณ์นี้ออกจากบอร์ด?\nระบบไม่ลบทิ้ง (เก็บไว้ในประวัติ) แต่จะไม่ถูกนับใน KPI อีก')) return;
+    if (!await askConfirm(tr("ซ่อนเหตุการณ์นี้ออกจากบอร์ด?\nระบบไม่ลบทิ้ง (เก็บไว้ในประวัติ) แต่จะไม่ถูกนับใน KPI อีก"))) return;
     setBusy(true);
     const { data, error } = await supabase.from('safety_events')
       .update({ is_active: false }).eq('id', init.id).select('id');
     setBusy(false);
-    if (error || !data?.length) { toast.error(tr('ทำไม่สำเร็จ') + (error ? ': ' + error.message : ' (ไม่มีสิทธิ์)')); return; }
-    toast.success('ซ่อนออกจากบอร์ดแล้ว');
+    if (error || !data?.length) { toast.error(tr('ทำไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์)"))); return; }
+    toast.success(tr("ซ่อนออกจากบอร์ดแล้ว"));
     onSaved?.();
   };
 

@@ -136,7 +136,7 @@ export default function PokaYokeCheck() {
 
   // บันทึกผลทดสอบ 1 อุปกรณ์ (upsert)
   const saveCheck = async (device, patch) => {
-    if (!canRecord) { toast.error('ไม่มีสิทธิ์บันทึก'); return; }
+    if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์บันทึก")); return; }
     if (!lineGuard(device.line_name, 'ผลทดสอบ Poka-Yoke ')) return;
     const prev = checks[device.id] || {};
     /* 🔴 ด่านตอนเขียนจริง ไม่ใช่แค่ซ่อนปุ่ม — ช่องหมายเหตุเดิมลบข้อความทิ้งได้ */
@@ -181,7 +181,7 @@ export default function PokaYokeCheck() {
 
   // ── ทะเบียนอุปกรณ์ ──
   const saveDevice = async () => {
-    if (!dEditing.name?.trim()) { toast.error('กรอกชื่ออุปกรณ์'); return; }
+    if (!dEditing.name?.trim()) { toast.error(tr("กรอกชื่ออุปกรณ์")); return; }
     // ย้ายของต้องเช็ค 2 ฝั่ง: ไลน์เดิมของแถว (ต้นทาง) + ไลน์ที่กำลังจะเขียน (ปลายทาง)
     const orig = dEditing.id ? devices.find(x => x.id === dEditing.id) : null;
     if (orig && !lineGuard(orig.line_name, 'อุปกรณ์ Poka-Yoke ')) return;
@@ -196,7 +196,7 @@ export default function PokaYokeCheck() {
     };
     const { error } = await supabase.from('pokayoke_devices').upsert(row, { onConflict: 'id' });
     if (error) { toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message); return; }
-    toast.success('บันทึกอุปกรณ์แล้ว'); setDEditing(null); load();
+    toast.success(tr("บันทึกอุปกรณ์แล้ว")); setDEditing(null); load();
   };
   /* 🗑️ ลบอุปกรณ์ (19/11 · ออดิท check sheet ข้อ 3) — เดิม FK `on delete cascade` ⇒ ลบอุปกรณ์ =
      **ผลทดสอบย้อนหลังทั้งหมดหายถาวร** (หลักฐานการตรวจ error-proofing) ⇒
@@ -211,11 +211,11 @@ export default function PokaYokeCheck() {
     if (count > 0) {
       if (!await askConfirm(`"${d.name}" ${tr("มีผลทดสอบย้อนหลัง")} ${count} ${tr("ครั้ง — ลบไม่ได้เพราะจะทำให้ประวัติการตรวจหาย\\n\\nปิดใช้งานแทนไหม? (หายจากใบตรวจ แต่ผลทดสอบย้อนหลังยังอยู่ครบ")})`)) return;
       if (!checkWriteRows(await supabase.from('pokayoke_devices').update({ is_active: false })
-        .eq('id', d.id).select('id'), 'ปิดใช้งานอุปกรณ์')) return;
+        .eq('id', d.id).select('id'), tr("ปิดใช้งานอุปกรณ์"))) return;
       toast.success(`${tr("ปิดใช้งาน")} "${d.name}" ${tr("แล้ว")}`); load(); return;
     }
     if (!await askConfirm(`${tr("ลบอุปกรณ์")} "${d.name}"? (${tr("ยังไม่มีผลทดสอบ")})`)) return;
-    if (!checkWriteRows(await supabase.from('pokayoke_devices').delete().eq('id', d.id).select('id'), 'ลบอุปกรณ์')) return;
+    if (!checkWriteRows(await supabase.from('pokayoke_devices').delete().eq('id', d.id).select('id'), tr("ลบอุปกรณ์"))) return;
     load();
   };
 

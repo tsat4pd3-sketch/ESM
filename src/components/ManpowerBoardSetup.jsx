@@ -81,15 +81,15 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
       if (v === '') {
         if (cur == null) return;
         const res = await supabase.from('station_slot_plans').delete().eq('station_id', stationId).select('station_id');
-        if (!checkWrite(res, 'ล้างจำนวนคนของจุด')) return;
-        if (!res.data?.length) { toast.error('ล้างไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+        if (!checkWrite(res, tr("ล้างจำนวนคนของจุด"))) return;
+        if (!res.data?.length) { toast.error(tr("ล้างไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       } else {
         const n = Number(v);
-        if (!Number.isInteger(n) || n < 0 || n > 20) { toast.error('คนต่อกะต้องเป็นเลขเต็ม 0–20'); return; }
+        if (!Number.isInteger(n) || n < 0 || n > 20) { toast.error(tr("คนต่อกะต้องเป็นเลขเต็ม 0–20")); return; }
         if (cur === n) return;
         const res = await supabase.from('station_slot_plans').upsert({ station_id: stationId, per_shift: n }, { onConflict: 'station_id' }).select('station_id');
-        if (!checkWrite(res, 'บันทึกจำนวนคนของจุด')) return;
-        if (!res.data?.length) { toast.error('บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+        if (!checkWrite(res, tr("บันทึกจำนวนคนของจุด"))) return;
+        if (!res.data?.length) { toast.error(tr("บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       }
       onChanged();
     } finally {
@@ -101,11 +101,11 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
   const fillLine = async (l) => {
     if (blocked()) return;
     const rows = stationsOf(l).filter(st => !needOf.has(String(st.id))).map(st => ({ station_id: st.id, per_shift: 1 }));
-    if (!rows.length) { toast.info('ทุกจุดของไลน์นี้ตั้งไว้แล้ว'); return; }
+    if (!rows.length) { toast.info(tr("ทุกจุดของไลน์นี้ตั้งไว้แล้ว")); return; }
     setBusy(true);
     try {
       const res = await supabase.from('station_slot_plans').upsert(rows, { onConflict: 'station_id' }).select('station_id');
-      if (!checkWrite(res, 'ตั้งจุดละ 1 คน')) return;
+      if (!checkWrite(res, tr("ตั้งจุดละ 1 คน"))) return;
       if ((res.data?.length || 0) < rows.length) toast.error(`${tr("บันทึกได้")} ${res.data?.length || 0}/${rows.length} ${tr("จุด — ตรวจสิทธิ์")} manpower_board:edit`);
       else toast.success(`${tr("ตั้ง")} ${rows.length} ${tr("จุด = 1 คน/กะ แล้ว")}`);
       onChanged();
@@ -123,18 +123,18 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
       if (raw === '') {                         // ลบค่าที่ตั้งไว้ = กลับไปใช้ std
         if (!cur) return;
         const res = await supabase.from('manpower_slot_plans').delete().eq('id', cur.id).select('id');
-        if (!checkWrite(res, 'ล้างจำนวนช่อง')) return;
-        if (!res.data?.length) { toast.error('ล้างไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+        if (!checkWrite(res, tr("ล้างจำนวนช่อง"))) return;
+        if (!res.data?.length) { toast.error(tr("ล้างไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       } else {
         const n = Number(raw);
-        if (!Number.isInteger(n) || n < 0 || n > 500) { toast.error('จำนวนช่องต้องเป็นเลขเต็ม 0–500'); return; }
+        if (!Number.isInteger(n) || n < 0 || n > 500) { toast.error(tr("จำนวนช่องต้องเป็นเลขเต็ม 0–500")); return; }
         const res = await supabase.from('manpower_slot_plans')
           .upsert({ org_node_id: nodeId, team, slots: n }, { onConflict: 'org_node_id,team' }).select('id');
-        if (!checkWrite(res, 'บันทึกจำนวนช่อง')) return;
-        if (!res.data?.length) { toast.error('บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+        if (!checkWrite(res, tr("บันทึกจำนวนช่อง"))) return;
+        if (!res.data?.length) { toast.error(tr("บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       }
       setDraft(d => { const x = { ...d }; delete x[key]; return x; });
-      toast.success('บันทึกแล้ว');
+      toast.success(tr("บันทึกแล้ว"));
       onChanged();
     } finally { setBusy(false); }
   };
@@ -142,11 +142,11 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
   const addTech = async (lineId, emp) => {
     if (blocked()) return;
     if (!emp?.employee_id) return;
-    if (lineTechs.some(t => t.line_id === lineId && t.employee_id === emp.employee_id)) { toast.info('ผูกไว้แล้ว'); return; }
+    if (lineTechs.some(t => t.line_id === lineId && t.employee_id === emp.employee_id)) { toast.info(tr("ผูกไว้แล้ว")); return; }
     setBusy(true);
     try {
       const res = await supabase.from('line_technicians').insert({ employee_id: emp.employee_id, line_id: lineId }).select('id');
-      if (!checkWrite(res, 'ผูกช่างประจำไลน์')) return;
+      if (!checkWrite(res, tr("ผูกช่างประจำไลน์"))) return;
       toast.success(`${tr("ผูก")} ${emp.name} ${tr("แล้ว")}`);
       onChanged();
     } finally { setBusy(false); }
@@ -158,8 +158,8 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
     setBusy(true);
     try {
       const res = await supabase.from('line_technicians').delete().eq('id', row.id).select('id');
-      if (!checkWrite(res, 'เอาช่างออก')) return;
-      if (!res.data?.length) { toast.error('ลบไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+      if (!checkWrite(res, tr("เอาช่างออก"))) return;
+      if (!res.data?.length) { toast.error(tr("ลบไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       onChanged();
     } finally { setBusy(false); }
   };
@@ -170,13 +170,13 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
   const addFlex = async (nodeId, emp) => {
     if (blocked()) return;
     if (!emp?.employee_id) return;
-    if (flexUnits.some(f => f.org_node_id === nodeId && f.employee_id === emp.employee_id && flexKind(f) === 'flex')) { toast.info('ผูกไว้แล้ว'); return; }
+    if (flexUnits.some(f => f.org_node_id === nodeId && f.employee_id === emp.employee_id && flexKind(f) === 'flex')) { toast.info(tr("ผูกไว้แล้ว")); return; }
     const home = empById.get(emp.employee_id);
-    if (home?.org_node_id === nodeId) { toast.info('คนนี้สังกัดหน่วยนี้อยู่แล้ว ไม่ต้องผูก'); return; }
+    if (home?.org_node_id === nodeId) { toast.info(tr("คนนี้สังกัดหน่วยนี้อยู่แล้ว ไม่ต้องผูก")); return; }
     setBusy(true);
     try {
       const res = await supabase.from('employee_flex_units').insert({ employee_id: emp.employee_id, org_node_id: nodeId, kind: 'flex' }).select('id');
-      if (!checkWrite(res, 'ผูกคนวิ่งข้ามแผนก')) return;
+      if (!checkWrite(res, tr("ผูกคนวิ่งข้ามแผนก"))) return;
       toast.success(`${emp.name} ${tr("จะขึ้นบอร์ดแผนกนี้ด้วย (ไม่นับเป็นกำลังคน")})`);
       onChanged();
     } finally { setBusy(false); }
@@ -188,8 +188,8 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
     setBusy(true);
     try {
       const res = await supabase.from('employee_flex_units').delete().eq('id', row.id).select('id');
-      if (!checkWrite(res, 'เอาคนวิ่งข้ามแผนกออก')) return;
-      if (!res.data?.length) { toast.error('ลบไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+      if (!checkWrite(res, tr("เอาคนวิ่งข้ามแผนกออก"))) return;
+      if (!res.data?.length) { toast.error(tr("ลบไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       onChanged();
     } finally { setBusy(false); }
   };
@@ -200,13 +200,13 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
   const addActing = async (nodeId, emp) => {
     if (blocked()) return;
     if (!emp?.employee_id) return;
-    if (flexUnits.some(f => f.org_node_id === nodeId && f.employee_id === emp.employee_id && flexKind(f) === 'acting')) { toast.info('ตั้งรักษาการไว้แล้ว'); return; }
+    if (flexUnits.some(f => f.org_node_id === nodeId && f.employee_id === emp.employee_id && flexKind(f) === 'acting')) { toast.info(tr("ตั้งรักษาการไว้แล้ว")); return; }
     const home = empById.get(emp.employee_id);
-    if (home?.org_node_id === nodeId) { toast.info('คนนี้สังกัดหน่วยนี้อยู่แล้ว — เป็นหัวหน้าตัวจริง ไม่ใช่รักษาการ'); return; }
+    if (home?.org_node_id === nodeId) { toast.info(tr("คนนี้สังกัดหน่วยนี้อยู่แล้ว — เป็นหัวหน้าตัวจริง ไม่ใช่รักษาการ")); return; }
     setBusy(true);
     try {
       const res = await supabase.from('employee_flex_units').insert({ employee_id: emp.employee_id, org_node_id: nodeId, kind: 'acting' }).select('id');
-      if (!checkWrite(res, 'ตั้งรักษาการ')) return;
+      if (!checkWrite(res, tr("ตั้งรักษาการ"))) return;
       toast.success(`${emp.name} ${tr("จะขึ้นหัวผังหน่วยนี้ในฐานะรักษาการ (สังกัด/cost center ไม่เปลี่ยน")})`);
       onChanged();
     } finally { setBusy(false); }
@@ -218,8 +218,8 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
     setBusy(true);
     try {
       const res = await supabase.from('employee_flex_units').delete().eq('id', row.id).select('id');
-      if (!checkWrite(res, 'ยกเลิกรักษาการ')) return;
-      if (!res.data?.length) { toast.error('ลบไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit'); return; }
+      if (!checkWrite(res, tr("ยกเลิกรักษาการ"))) return;
+      if (!res.data?.length) { toast.error(tr("ลบไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์ manpower_board:edit")); return; }
       onChanged();
     } finally { setBusy(false); }
   };

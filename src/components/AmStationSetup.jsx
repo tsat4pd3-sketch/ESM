@@ -88,17 +88,17 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
     try {
       let sid = edit.id
       if (sid) {
-        if (!checkWriteRows(await supabaseDR.from('am_stations').update({ name: edit.name.trim(), updated_by_name: actorName || null }).eq('id', sid).select('id'), 'แก้ชื่อสถานี')) return
+        if (!checkWriteRows(await supabaseDR.from('am_stations').update({ name: edit.name.trim(), updated_by_name: actorName || null }).eq('id', sid).select('id'), tr("แก้ชื่อสถานี"))) return
         // แทนสมาชิกทั้งชุด: ลบของเดิมก่อน — ลบไม่สำเร็จ = หยุด ห้าม insert ต่อ (กฎเขียน DB ข้อ 1)
-        if (!checkWrite(await supabaseDR.from('am_station_members').delete().eq('station_id', sid), 'ล้างสมาชิกเดิม')) return
+        if (!checkWrite(await supabaseDR.from('am_station_members').delete().eq('station_id', sid), tr("ล้างสมาชิกเดิม"))) return
       } else {
         const res = await supabaseDR.from('am_stations').insert({ name: edit.name.trim(), line_name: edit.line_name, created_by: userId, updated_by_name: actorName || null }).select('id').single()
-        if (!checkWrite(res, 'สร้างสถานี')) return
+        if (!checkWrite(res, tr("สร้างสถานี"))) return
         sid = res.data.id
       }
       const rows = edit.jigIds.map((jig_id, i) => ({ station_id: sid, jig_id, sort_order: i + 1, updated_by_name: actorName || null }))
       const mres = await supabaseDR.from('am_station_members').insert(rows).select('id')
-      if (!checkWriteRows(mres, 'บันทึกอุปกรณ์ในสถานี', { min: rows.length })) {
+      if (!checkWriteRows(mres, tr("บันทึกอุปกรณ์ในสถานี"), { min: rows.length })) {
         // สร้างใหม่แล้วใส่สมาชิกไม่ได้ = ปิดสถานีเปล่าทิ้ง (กันสถานีว่างค้างในบอร์ด)
         if (!edit.id) {
           const off = await supabaseDR.from('am_stations').update({ is_active: false }).eq('id', sid).select('id')
@@ -116,8 +116,8 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
     if (!await askConfirm(`${tr('ลบสถานี')} "${s.name}" ?\n\n${tr('อุปกรณ์กลับไปตรวจทีละใบเหมือนเดิม · ผลตรวจที่บันทึกไปแล้วไม่หาย (เก็บรายอุปกรณ์)')}`)) return
     setBusy(true)
     try {
-      if (!checkWrite(await supabaseDR.from('am_station_members').delete().eq('station_id', s.id), 'ถอดอุปกรณ์ออกจากสถานี')) return
-      if (!checkWriteRows(await supabaseDR.from('am_stations').update({ is_active: false, updated_by_name: actorName || null }).eq('id', s.id).select('id'), 'ลบสถานี')) return
+      if (!checkWrite(await supabaseDR.from('am_station_members').delete().eq('station_id', s.id), tr("ถอดอุปกรณ์ออกจากสถานี"))) return
+      if (!checkWriteRows(await supabaseDR.from('am_stations').update({ is_active: false, updated_by_name: actorName || null }).eq('id', s.id).select('id'), tr("ลบสถานี"))) return
       toast.success(tr('ลบสถานีแล้ว')); if (edit?.id === s.id) setEdit(null); await load()
     } finally { setBusy(false) }
   }

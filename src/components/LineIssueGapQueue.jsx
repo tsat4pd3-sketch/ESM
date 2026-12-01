@@ -94,7 +94,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
 
   const reject = async (r) => {
     if (!canIssue) return;
-    if (!reason.trim()) { toast.error('ใส่เหตุผลว่าทำไมไม่ได้จ่าย'); return; }
+    if (!reason.trim()) { toast.error(tr("ใส่เหตุผลว่าทำไมไม่ได้จ่าย")); return; }
     setBusy(keyOf(r));
     const { error } = await supabaseDR.rpc('line_issue_gap_reject', { p_line: r.line_name, p_mat: r.mat_no, p_reason: reason.trim(), ...by() });
     setBusy(null);

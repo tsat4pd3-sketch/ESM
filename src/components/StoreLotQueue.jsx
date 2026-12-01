@@ -241,7 +241,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
       const { data, error } = await supabaseDR.from('child_lot_requests')
         .update({ status: 'producing' }).eq('id', lot.id).eq('status', 'pending').select('id');
       if (error) throw error;
-      if (!data?.length) toast.info('ล็อตนี้ถูกอัปเดตไปแล้วจากอีกเครื่อง');
+      if (!data?.length) toast.info(tr("ล็อตนี้ถูกอัปเดตไปแล้วจากอีกเครื่อง"));
       else toast.success(`${tr("รับงาน")} ${lot.child_mat_no} ${tr("แล้ว · สโตร์เห็นว่าไลน์เริ่มทำ")}`);
       await load();
     } catch (e) { toast.error(e.message || String(e)); }
@@ -264,7 +264,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
         if (error) throw error;
         done += data?.length || 0;
       }
-      if (!done)              toast.info('ล็อตชุดนี้ถูกอัปเดตไปแล้วจากอีกเครื่อง');
+      if (!done)              toast.info(tr("ล็อตชุดนี้ถูกอัปเดตไปแล้วจากอีกเครื่อง"));
       else if (done < ids.length) toast.info(`${tr("รับงานได้")} ${done}/${ids.length} ${tr("ล็อต — ที่เหลือเครื่องอื่นรับไปก่อนแล้ว")}`);
       else                    toast.success(`${tr("รับงาน")} ${g.mat} ${tr("ครบ")} ${done} ${tr("ล็อตแล้ว")}`);
       await load();

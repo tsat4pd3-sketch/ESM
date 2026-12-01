@@ -231,7 +231,7 @@ export default function DailyPM() {
     const movedRegPreview = targets.some(t => t.jig_id === jig.id)
     const ok = await askConfirm(
       jig.line_name
-        ? `${tr("ย้าย")} "${jig.name}" ${tr("จากไลน์")} ${jig.line_name} → ${line_name} ?${movedRegPreview ? '\n\nรายการลงทะเบียน Daily PM ของอุปกรณ์นี้จะย้ายตามไปด้วย' : ''}`
+        ? `${tr("ย้าย")} "${jig.name}" ${tr("จากไลน์")} ${jig.line_name} → ${line_name} ?${movedRegPreview ? tr("\n\nรายการลงทะเบียน Daily PM ของอุปกรณ์นี้จะย้ายตามไปด้วย") : ''}`
         : `${tr("กำหนดให้")} "${jig.name}" ${tr("อยู่ไลน์")} ${line_name} ?`)
     if (!ok) { setJigs(prev => [...prev]); return } // re-render → select กลับค่าเดิม
     const { error } = await supabaseDR.from('jigs').update({ line_name }).eq('id', jig.id)
@@ -260,9 +260,9 @@ export default function DailyPM() {
          (08/10 audit AM↔PM) · ยืนยันก่อนเพราะมีผลต่อการเตือนทั้งไลน์ · แผน AM ของจิ๊กไม่ถูกแตะ (คนตัดสินเองที่ PM Setup) */
       const rows = targets.filter(t => t.line_name === line_name && t.jig_id === jig.id)
       if (!rows.length) return
-      if (!await askConfirm(`${tr("เอา")} "${jig.name}" ${tr("ออกจากรายการเช็ค AM รายวันของไลน์")} ${line_name} ?${rows.some(t => t.shift) ? '\n\n(รวมแถวที่ตั้งไว้เฉพาะกะด้วย)' : ''}`)) return
+      if (!await askConfirm(`${tr("เอา")} "${jig.name}" ${tr("ออกจากรายการเช็ค AM รายวันของไลน์")} ${line_name} ?${rows.some(t => t.shift) ? tr("\n\n(รวมแถวที่ตั้งไว้เฉพาะกะด้วย)") : ''}`)) return
       const ok = checkWriteRows(await supabaseDR.from('pm_daily_line_targets').update({ is_active: false })
-        .in('id', rows.map(t => t.id)).select('id'), 'เอาออกจากทะเบียน AM')
+        .in('id', rows.map(t => t.id)).select('id'), tr("เอาออกจากทะเบียน AM"))
       if (!ok) return
       invalidateTable('pm_daily_line_targets')
       setTargets(prev => prev.filter(t => !rows.some(r => r.id === t.id)))

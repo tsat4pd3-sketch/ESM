@@ -33,7 +33,7 @@ export default function DieMatLinkButton({ set, mat, role, onDone }) {
 
   async function link() {
     if (!await askConfirm(`${tr("ผูก")} MAT ${m} ${tr("เข้ากับชุดแม่พิมพ์")} ${set.set_code}?\n\n`
-      + 'ทะเบียนแม่พิมพ์จะจำว่าชุดนี้ทำพาร์ทนี้ ⇒ ครั้งต่อไประบบขึ้นแม่พิมพ์ชุดนี้เป็น "ทะเบียนยืนยัน"\n'
+      + tr("ทะเบียนแม่พิมพ์จะจำว่าชุดนี้ทำพาร์ทนี้ ⇒ ครั้งต่อไประบบขึ้นแม่พิมพ์ชุดนี้เป็น \"ทะเบียนยืนยัน\"\n")
       + (tr('แก้ได้ภายหลังที่') + ' /equipment?tab=die'))) return;
     setBusy(true);
     try {

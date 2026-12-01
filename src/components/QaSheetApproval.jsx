@@ -64,14 +64,14 @@ export default function QaSheetApproval({ sheet, onChanged }) {
 
   const approve = async () => {
     const ok = await confirmSign({
-      what: 'อนุมัติใบตรวจ QA', docLabel: 'ใบตรวจ', orderNo: sheetLabel(sheet),
-      actor: fullName || '—', as: 'หัวหน้า QA',
-      effect: 'ใบนี้ขึ้นสถานะ "อนุมัติแล้ว" — ผลตรวจในใบไม่เปลี่ยน',
+      what: tr("อนุมัติใบตรวจ QA"), docLabel: tr("ใบตรวจ"), orderNo: sheetLabel(sheet),
+      actor: fullName || '—', as: tr("หัวหน้า QA"),
+      effect: tr("ใบนี้ขึ้นสถานะ \"อนุมัติแล้ว\" — ผลตรวจในใบไม่เปลี่ยน"),
     });
     if (!ok) return;
     const row = await write({ approval_status: 'approved', approved_by_uid: myUid, approved_by_name: fullName || null, approved_at: new Date().toISOString(), reject_reason: null }, 'อนุมัติใบตรวจ');
     if (!row) return;
-    toast.success('อนุมัติใบตรวจแล้ว');
+    toast.success(tr("อนุมัติใบตรวจแล้ว"));
     if (row.created_by_uid && row.created_by_uid !== myUid) {
       createNotification(row.created_by_uid, { title: 'ใบตรวจ QA ได้รับการอนุมัติ', body: sheetLabel(row), type: 'success', refTable: 'qa_inspection_sheets', refId: row.id, link: `/qa?tab=sheet&sheet=${row.id}` })
         .catch(e => toast.info(`${tr("อนุมัติแล้ว แต่แจ้งคนตรวจไม่สำเร็จ")}: ${e.message}`));
@@ -83,7 +83,7 @@ export default function QaSheetApproval({ sheet, onChanged }) {
     if (!qaRejectReasonValid(reason)) { toast.error(`${tr("ต้องพิมพ์เหตุผลอย่างน้อย")} ${QA_REJECT_MIN} ${tr("ตัวอักษร")}`); return; }
     const row = await write({ approval_status: 'rejected', approved_by_uid: myUid, approved_by_name: fullName || null, approved_at: new Date().toISOString(), reject_reason: reason.trim() }, 'ตีกลับใบตรวจ');
     if (!row) return;
-    toast.success('ตีกลับใบตรวจแล้ว');
+    toast.success(tr("ตีกลับใบตรวจแล้ว"));
     if (row.created_by_uid && row.created_by_uid !== myUid) {
       createNotification(row.created_by_uid, { title: 'ใบตรวจ QA ถูกตีกลับ', body: `${sheetLabel(row)} — ${row.reject_reason}`, type: 'error', refTable: 'qa_inspection_sheets', refId: row.id, link: `/qa?tab=sheet&sheet=${row.id}` })
         .catch(e => toast.info(`${tr("ตีกลับแล้ว แต่แจ้งคนตรวจไม่สำเร็จ")}: ${e.message}`));

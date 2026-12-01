@@ -26,7 +26,7 @@ export default function DieStatusEditor({ die, canEdit, fullName, ready, onSaved
       const miss = error.code === '42703' || error.code === '42P01';
       return toast.error(miss ? MIGRATION_HINT : (tr('บันทึกสถานะไม่สำเร็จ') + ': ') + error.message);
     }
-    toast.success('บันทึกสถานะแม่พิมพ์แล้ว');
+    toast.success(tr("บันทึกสถานะแม่พิมพ์แล้ว"));
     onSaved?.({
       die_status: status || null, status_note: note?.trim() || null,
       status_updated_at: new Date().toISOString(), status_updated_by_name: fullName || null,

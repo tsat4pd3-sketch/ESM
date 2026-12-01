@@ -71,34 +71,34 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
   const setEnd = async (row, value) => {
     setBusy(true);
     const ok = checkWriteRows(await supabase.from('org_assignments')
-      .update({ ends_on: value || null }).eq('id', row.id).select('id'), 'กำหนดวันสิ้นสุด');
+      .update({ ends_on: value || null }).eq('id', row.id).select('id'), tr("กำหนดวันสิ้นสุด"));
     setBusy(false);
-    if (ok) { toast.success(value ? `${tr("กำหนดวันสิ้นสุด")} ${value}` : 'ล้างวันสิ้นสุดแล้ว'); load(); }
+    if (ok) { toast.success(value ? `${tr("กำหนดวันสิ้นสุด")} ${value}` : tr("ล้างวันสิ้นสุดแล้ว")); load(); }
   };
   const confirmRow = async (row) => {
     setBusy(true);
     const ok = checkWriteRows(await supabase.from('org_assignments')
-      .update({ confirmed_at: new Date().toISOString() }).eq('id', row.id).select('id'), 'ยืนยันรายการ');
+      .update({ confirmed_at: new Date().toISOString() }).eq('id', row.id).select('id'), tr("ยืนยันรายการ"));
     setBusy(false);
-    if (ok) { toast.success('ยืนยันแล้ว'); load(); }
+    if (ok) { toast.success(tr("ยืนยันแล้ว")); load(); }
   };
   const remove = async (row) => {
     if (!await askConfirm(`${tr("ลบ")} "${nameOf(row.profile_id)} — ${nodeById.get(row.org_node_id)?.name || '?'}" ?`)) return;
     setBusy(true);
-    const ok = checkWriteRows(await supabase.from('org_assignments').delete().eq('id', row.id).select('id'), 'ลบรายการ');
+    const ok = checkWriteRows(await supabase.from('org_assignments').delete().eq('id', row.id).select('id'), tr("ลบรายการ"));
     setBusy(false);
-    if (ok) { toast.success('ลบแล้ว'); load(); }
+    if (ok) { toast.success(tr("ลบแล้ว")); load(); }
   };
   const add = async () => {
-    if (!form.profile_id || !form.org_node_id) return toast.error('เลือกคนและหน่วยงานก่อน');
+    if (!form.profile_id || !form.org_node_id) return toast.error(tr("เลือกคนและหน่วยงานก่อน"));
     setBusy(true);
     const ok = checkWrite(await supabase.from('org_assignments').insert({
       profile_id: form.profile_id, org_node_id: form.org_node_id, kind: form.kind,
       ends_on: form.ends_on || null, source: 'manual',
       confirmed_at: new Date().toISOString(),          // คนกรอกเอง = ยืนยันในตัว
-    }).select('id'), 'เพิ่มรายการ');
+    }).select('id'), tr("เพิ่มรายการ"));
     setBusy(false);
-    if (ok) { toast.success('เพิ่มแล้ว'); setOpen(false);
+    if (ok) { toast.success(tr("เพิ่มแล้ว")); setOpen(false);
       setForm({ profile_id: '', org_node_id: '', kind: 'acting', ends_on: '' }); load(); }
   };
 

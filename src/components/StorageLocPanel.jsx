@@ -138,9 +138,9 @@ export default function StorageLocPanel() {
 
   const save = async (form) => {
     const code = slocLabel(form.code);
-    if (!code) { toast.error('ใส่รหัสคลัง'); return false; }
+    if (!code) { toast.error(tr("ใส่รหัสคลัง")); return false; }
     if (!slocValid(code)) { toast.error(`${tr("รหัสไม่ถูกรูปแบบ")} — ${SLOC_FORMAT_HINT}`); return false; }
-    if (!form.name.trim()) { toast.error('ใส่ชื่อพื้นที่'); return false; }
+    if (!form.name.trim()) { toast.error(tr("ใส่ชื่อพื้นที่")); return false; }
     const lineNames = [...new Set((form.line_names || []).map(s => String(s).trim()).filter(Boolean))];
     // ไลน์เดียวผูก 2 SLoc ตรงๆ ไม่ได้ (ตกทอดจากแม่แล้วผูกเองที่ลูกได้ — ลูกชนะแม่)
     const clash = rows.filter(r => r.code !== edit?.code && r.is_active !== false && (r.line_names || []).some(n => lineNames.includes(n)));
@@ -172,7 +172,7 @@ export default function StorageLocPanel() {
         : error.message);
       return false;
     }
-    toast.success(edit?.code ? 'แก้ไขแล้ว' : `${tr("เพิ่มรหัส")} ${code} ${tr("แล้ว")}`);
+    toast.success(edit?.code ? tr("แก้ไขแล้ว") : `${tr("เพิ่มรหัส")} ${code} ${tr("แล้ว")}`);
     /* 🔴 13/10: trigger ฝั่ง DB เติม SLoc ได้แค่ "ตอน insert" ⇒ แถวที่เขียนก่อนวันลงทะเบียนค้างว่างต่อไป
        (เคยค้าง 602 แถวที่ไลน์ปั๊ม ตั้งแต่ลงทะเบียน 4 รหัสจนถึงรอบ backfill ถัดไป) ⇒ ผูกไลน์เสร็จต้องชวนกด ♻️ เลย
        ไม่แปะให้เองเพราะปุ่มนั้นเขียนทีเดียวทั้งทะเบียน (ต้องให้คนเห็นพรีวิว+ยืนยันก่อน) */
@@ -184,12 +184,12 @@ export default function StorageLocPanel() {
   const remove = async (r) => {
     /* 🔴 fail-closed — นับการใช้งานไม่ได้ = ห้ามลบ (QC audit 06/10)
        เดิมคิวรีนับล้มแล้วถือว่า "ไม่มีใครใช้" ⇒ ลบรหัสที่ BOM/ledger/จุดส่ง ยังอ้างอยู่ได้ */
-    if (countFailed) { toast.error('ตรวจการใช้งานของรหัสนี้ไม่ได้ — ยังลบไม่ได้ (กดรีเฟรชแล้วลองอีกครั้ง)'); return; }
+    if (countFailed) { toast.error(tr("ตรวจการใช้งานของรหัสนี้ไม่ได้ — ยังลบไม่ได้ (กดรีเฟรชแล้วลองอีกครั้ง)")); return; }
     if (usedCount[slocLabel(r.code)]) { toast.error(`${tr("รหัส")} ${r.code} ${tr("ถูกใช้อยู่ (BOM / ledger / จุดส่ง) — ปิดใช้งานแทนการลบ (กดแก้ไข → เอาติ๊ก \"ใช้งาน\" ออก")})`); return; }
     if (!await askConfirm(`${tr("ลบรหัส")} ${r.code} · ${r.name}?`)) return;
     const { error } = await supabaseDR.from('storage_locations').delete().eq('code', r.code);
     if (error) { toast.error(error.message); return; }
-    toast.success('ลบแล้ว'); load();
+    toast.success(tr("ลบแล้ว")); load();
   };
 
   /* แปะรหัสคลังย้อนหลังให้ ledger + จุดส่ง ที่เขียนก่อนมีชั้นนี้ — เฉพาะแถวที่ยัง null (รันซ้ำได้ ไม่ทับที่ tag แล้ว)
@@ -197,7 +197,7 @@ export default function StorageLocPanel() {
   const backfill = async () => {
     const active = rows.filter(r => r.is_active !== false);
     const plan = active.map(r => ({ code: slocLabel(r.code), names: coverOf(r) })).filter(p => p.names.length);
-    if (!plan.length) { toast.error('ยังไม่มีรหัสคลังที่ผูกไลน์ไว้ — ผูกก่อน (กด ✏️ ที่รหัส)'); return; }
+    if (!plan.length) { toast.error(tr("ยังไม่มีรหัสคลังที่ผูกไลน์ไว้ — ผูกก่อน (กด ✏️ ที่รหัส)")); return; }
     const preview = plan.map(p => `${p.code} ← ${p.names.length} ${tr("ไลน์")}`).join('\n');
     if (!await askConfirm(`${tr("แปะรหัสคลังให้รายการเก่าที่ยังไม่มีมุม")} SAP (${untagged ?? '?'} ${tr("แถว")})\n\n${preview}\n\n${tr("เฉพาะแถวที่ยังว่าง — ไม่ทับที่แปะแล้ว · ดำเนินการ")}?`)) return;
     setBusy(true);

@@ -427,7 +427,7 @@ export default function ProductMaster() {
       // parts_master เป็นเจ้าของ "ชื่อ + รูป" — เลือกแล้วเติมชื่อจากทะเบียนทับเสมอ (กันชื่อ drift)
       // รูปเติมเฉพาะเมื่อฟอร์มยังไม่มี (ไม่ทับรูปที่ผู้ใช้เพิ่งเลือก)
       setForm(f => ({ ...f, mat_no: mat, name: p.part_name || f.name, image_url: f.image_url || p.image_url || '' }));
-      toast.info('เติม MAT + ชื่อจากทะเบียนกลางแล้ว — กรอกรายละเอียดฝั่งผลิต (ไลน์/CT/ลูกค้า) ต่อได้เลย');
+      toast.info(tr("เติม MAT + ชื่อจากทะเบียนกลางแล้ว — กรอกรายละเอียดฝั่งผลิต (ไลน์/CT/ลูกค้า) ต่อได้เลย"));
     }
     setPartsPickFor(null);
   };
@@ -471,7 +471,7 @@ export default function ProductMaster() {
   };
 
   const handleSave = async () => {
-    if (!form.name) { toast.error('กรอกชื่อสินค้า'); return; }
+    if (!form.name) { toast.error(tr("กรอกชื่อสินค้า")); return; }
     /* 🔐 ชั้นที่ 3 — เช็ค **2 ฝั่ง** (กฎ "ย้ายของ" 19/10): แถวเดิม/ต้นฉบับ EC + ไลน์ที่กำลังจะเขียนลง
        เช็คฝั่งเดียว = ย้ายสินค้าของไลน์เราไปให้ส่วนงานอื่น หรือดึงสินค้าเขามาเป็นของเรา ยังทำได้ */
     {
@@ -481,7 +481,7 @@ export default function ProductMaster() {
       if (!pGuard(form.line_name, 'สินค้าของไลน์นี้')) return;
     }
     if (form.posting_mode === 'lot_accumulate' && !(Number(form.lot_accumulate_threshold) > 0)) {
-      toast.error('กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot'); return;
+      toast.error(tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot")); return;
     }
     // 🚫 คู่ RH/LH ต้องอยู่ไลน์เดียวกัน (เคสจริง 13/10 GOR 297 ก่อนชุบ↔หลังชุบ → Daily Report สลับ MAT ทั้งกะ · utils/pairOrder.js)
     //    เช็คก่อนอัปโหลดรูป — ไม่งั้นบล็อกแล้วรูปค้างใน storage
@@ -530,7 +530,7 @@ export default function ProductMaster() {
             is_active: false,
             superseded_at: form.effective_from || localDateStr(),
             superseded_by: inserted.id,
-          }).eq('id', ecSource.id).select('id'), 'ปิดใช้งานสินค้าเลขเดิม (EC)',
+          }).eq('id', ecSource.id).select('id'), tr("ปิดใช้งานสินค้าเลขเดิม (EC)"),
             { zeroMsg: `${tr("บันทึกเลขใหม่แล้ว แต่ปิดเลขเดิม")} ${ecSource.mat_no || ''} ${tr("ไม่ได้ (0 แถว) — ไปปิดเองที่ทะเบียนสินค้า ไม่งั้นมี 2 เลขใช้งานพร้อมกัน")}` });
           // EC = พาร์ทเดิม revision ใหม่ → ลงทะเบียน MAT ใหม่เข้าทะเบียนกลาง parts_master ให้อัตโนมัติ
           // สืบทอดเฉพาะ "คุณสมบัติทางกายภาพ" จากเลขเดิม (uom/จำนวนต่อกล่อง/supplier/รูป) —
@@ -568,8 +568,8 @@ export default function ProductMaster() {
                   note: `EC ${tr("ต่อจาก")} ${ecSource.mat_no || ecSource.name} · ${tr("มีผล")} ${effDate}` + (oldPm ? ' · สืบทอด uom/จำนวนต่อกล่อง/supplier จากเลขเดิม — ต้นทุนให้บัญชีเติม' : ''),
                 });
                 if (pmErr) toast.error((tr('ลงทะเบียน Material Master ไม่สำเร็จ') + ': ') + pmErr.message + (' — ' + tr('ไปเพิ่มเองที่ แท็บ') + ' Material Master'));
-                else if (oldPm) toast.info('🗂 ลงทะเบียน MAT ใหม่ใน Material Master แล้ว (สืบทอดข้อมูลจากเลขเดิม · ต้นทุนให้บัญชีเติม)');
-                else if (!oldPmUnread) toast.info('🗂 ลงทะเบียน MAT ใหม่ใน Material Master แล้ว — เลขเดิมไม่มีในทะเบียน ไปเติม จำนวนต่อกล่อง/supplier/ต้นทุน ที่ แท็บ Material Master');
+                else if (oldPm) toast.info(tr("🗂 ลงทะเบียน MAT ใหม่ใน Material Master แล้ว (สืบทอดข้อมูลจากเลขเดิม · ต้นทุนให้บัญชีเติม)"));
+                else if (!oldPmUnread) toast.info(tr("🗂 ลงทะเบียน MAT ใหม่ใน Material Master แล้ว — เลขเดิมไม่มีในทะเบียน ไปเติม จำนวนต่อกล่อง/supplier/ต้นทุน ที่ แท็บ Material Master"));
               }
               /* ฝากรอยไว้ที่แถวทะเบียนของเลขเดิม (นอกเงื่อนไขข้างบน — ดูคอมเมนต์ 🔴)
                  ไม่ปิด `is_active`: ของ rev เก่ายังไหลอยู่ในคลัง/รอบส่งช่วงเปลี่ยนผ่าน การเลิกใช้เป็นการตัดสินใจของคน
@@ -577,7 +577,7 @@ export default function ProductMaster() {
               if (oldPm) {
                 const tag = `${tr("ถูกแทนโดย")} EC → ${payload.mat_no} ${tr("มีผล")} ${effDate}`;
                 if (!String(oldPm.note || '').includes(tag)) {
-                  checkWriteRows(await supabaseDR.from('parts_master').update({ note: oldPm.note ? `${oldPm.note} · ${tag}` : tag }).eq('id', oldPm.id).select('id'), 'ติดหมายเหตุทะเบียนกลางเดิม');
+                  checkWriteRows(await supabaseDR.from('parts_master').update({ note: oldPm.note ? `${oldPm.note} · ${tag}` : tag }).eq('id', oldPm.id).select('id'), tr("ติดหมายเหตุทะเบียนกลางเดิม"));
                 }
               }
             } catch (e) { console.warn('EC → parts_master:', e); }
@@ -611,7 +611,7 @@ export default function ProductMaster() {
           op_parent_mat: form.is_operation ? ((form.op_parent_mat || '').trim().toUpperCase() || null) : null,
           op_seq: form.is_operation && form.op_seq !== '' && form.op_seq != null ? parseInt(form.op_seq) : null,
         }).eq('id', savedId);
-        if (opErr) toast.error('บันทึกสินค้าสำเร็จ แต่ฟิลด์ "รายการขั้นตอน (OP)" ยังไม่ถูกบันทึก — ยังไม่ได้ apply migration 20260817_operation_items_dr (แจ้ง admin)');
+        if (opErr) toast.error(tr("บันทึกสินค้าสำเร็จ แต่ฟิลด์ \"รายการขั้นตอน (OP)\" ยังไม่ถูกบันทึก — ยังไม่ได้ apply migration 20260817_operation_items_dr (แจ้ง admin)"));
       }
       // ผูกคู่ RH/LH สองทาง — ถ้าเปลี่ยน/ยกเลิกคู่เดิม ให้เลิกผูกฝั่งคู่เดิมด้วย
       const oldPairMatNo = editing !== 'new' ? items.find(i => i.id === editing)?.pair_mat_no : null;
@@ -629,16 +629,16 @@ export default function ProductMaster() {
       if (imageFile && payload.name) {
         // ⚠️ ไม่นับแถว: พาร์ทที่ไม่มี variant ชื่อเดียวกัน = 0 แถว ถูกต้องแล้ว
         checkWrite(await supabaseDR.from('dr_products').update({ image_url: imageUrl })
-          .eq('name', payload.name).neq('id', savedId), 'sync รูปให้ variant');  // eq ไม่ใช่ ilike — กันชื่อที่มี % _ ไปแมตช์ผิดตัว
+          .eq('name', payload.name).neq('id', savedId), tr("sync รูปให้ variant"));  // eq ไม่ใช่ ilike — กันชื่อที่มี % _ ไปแมตช์ผิดตัว
       }
       // รูป = ตัวตนพาร์ท (โมเดลทะเบียนกลาง) — เติมเข้า parts_master เมื่อทะเบียนยังไม่มีรูปของ mat นี้ (ไม่ทับของเดิม)
       if (imageFile && imageUrl && payload.mat_no) {
         const { data: pmRows } = await supabaseDR.from('parts_master').select('id, image_url').eq('mat_no', payload.mat_no).limit(1);
         if (pmRows?.[0] && !pmRows[0].image_url) {
-          checkWriteRows(await supabaseDR.from('parts_master').update({ image_url: imageUrl }).eq('id', pmRows[0].id).select('id'), 'sync รูปไปทะเบียนกลาง');
+          checkWriteRows(await supabaseDR.from('parts_master').update({ image_url: imageUrl }).eq('id', pmRows[0].id).select('id'), tr("sync รูปไปทะเบียนกลาง"));
         }
       }
-      toast.success(ecSource ? '🔄 Engineering Change บันทึกสำเร็จ' : 'บันทึกสำเร็จ');
+      toast.success(ecSource ? tr("🔄 Engineering Change บันทึกสำเร็จ") : tr("บันทึกสำเร็จ"));
       setEditing(null); setEcSource(null);
       load();
     } catch (err) {
@@ -655,10 +655,10 @@ export default function ProductMaster() {
   const handleDelete = async (id) => {
     const row = items.find(i => i.id === id);
     if (!pGuard(row?.line_name, `${tr("สินค้า")} ${row?.mat_no || row?.name || ''}`)) return;   // ชั้นที่ 3
-    if (!await askConfirm('ปิดใช้งานสินค้านี้?\n\nสินค้าจะถูกซ่อนจากรายการ แต่เก็บประวัติไว้ (เปิดกลับได้จากปุ่ม "แสดงประวัติ")')) return;
+    if (!await askConfirm(tr("ปิดใช้งานสินค้านี้?\n\nสินค้าจะถูกซ่อนจากรายการ แต่เก็บประวัติไว้ (เปิดกลับได้จากปุ่ม \"แสดงประวัติ\")"))) return;
     const { error } = await supabaseDR.from('dr_products').update({ is_active: false }).eq('id', id);
     if (error) { toast.error(error.message); return; }
-    toast.success('ปิดใช้งานสินค้าแล้ว');
+    toast.success(tr("ปิดใช้งานสินค้าแล้ว"));
     load();
   };
 
@@ -667,7 +667,7 @@ export default function ProductMaster() {
     if (!pGuard(row?.line_name, `${tr("สินค้า")} ${row?.mat_no || row?.name || ''}`)) return;   // ชั้นที่ 3
     const { error } = await supabaseDR.from('dr_products').update({ is_active: true }).eq('id', id);
     if (error) { toast.error(error.message); return; }
-    toast.success('เปิดใช้งานสินค้าแล้ว');
+    toast.success(tr("เปิดใช้งานสินค้าแล้ว"));
     load();
   };
 
@@ -680,8 +680,8 @@ export default function ProductMaster() {
       : { product_id: defaultProductId, mat_no: defaultMatNo || '', qty_per_kanban: 1, is_active: true });
   };
   const handleKanbanSave = async () => {
-    if (!kanbanForm.mat_no.trim()) { toast.error('กรอก MAT.NO ก่อน'); return; }
-    if (Number(kanbanForm.qty_per_kanban) < 1) { toast.error('Qty ต้องมากกว่า 0'); return; }
+    if (!kanbanForm.mat_no.trim()) { toast.error(tr("กรอก MAT.NO ก่อน")); return; }
+    if (Number(kanbanForm.qty_per_kanban) < 1) { toast.error(tr("Qty ต้องมากกว่า 0")); return; }
     setKanbanSaving(true);
     const payload = { product_id: kanbanForm.product_id || null, mat_no: kanbanForm.mat_no.trim().toUpperCase(), qty_per_kanban: parseInt(kanbanForm.qty_per_kanban), is_active: kanbanForm.is_active };
     // upsert on mat_no (unique key) แทน insert ตรงๆ — MAT.NO อาจมีแถวค้างอยู่แล้วจาก
@@ -693,12 +693,12 @@ export default function ProductMaster() {
     if (!error) invalidateTable('kanban_standards');   // ล้าง cache master (2026-09-15)
     setKanbanSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('บันทึกสำเร็จ');
+    toast.success(tr("บันทึกสำเร็จ"));
     setKanbanEditing(null);
     load();
   };
   const handleKanbanDelete = async (id) => {
-    if (!await askConfirm('ลบ Kanban Standard นี้?')) return;
+    if (!await askConfirm(tr("ลบ Kanban Standard นี้?"))) return;
     const { error } = await supabaseDR.from('kanban_standards').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     if (!error) invalidateTable('kanban_standards');   // ล้าง cache master (2026-09-15)
@@ -818,12 +818,12 @@ export default function ProductMaster() {
     });
     setCsvImporting(false);
 
-    if (!allRows.length) { toast.error('ไม่พบข้อมูลในไฟล์ หรือ format ไม่ถูกต้อง'); return; }
+    if (!allRows.length) { toast.error(tr("ไม่พบข้อมูลในไฟล์ หรือ format ไม่ถูกต้อง")); return; }
 
     const exampleCount = allRows.filter(r => r.mat_no?.startsWith('EXAMPLE-')).length;
     const rows = allRows.filter(r => !r.mat_no?.startsWith('EXAMPLE-'));
     if (exampleCount) toast.info(`${tr("ข้ามแถวตัวอย่าง")} ${exampleCount} ${tr("รายการอัตโนมัติ")}`);
-    if (!rows.length) { toast.error('ไม่พบข้อมูลจริงในไฟล์ (มีแต่แถวตัวอย่าง)'); return; }
+    if (!rows.length) { toast.error(tr("ไม่พบข้อมูลจริงในไฟล์ (มีแต่แถวตัวอย่าง)")); return; }
 
     const existingMatNos = new Set(items.map(i => i.mat_no).filter(Boolean));
     const newRows = [], dupRows = [], invalidRows = [];
@@ -844,7 +844,7 @@ export default function ProductMaster() {
     const { type, newRows, dupRows, invalidRows: _iv, overwriteAll } = csvPreview;
     const selectedDups = dupRows.filter(d => overwriteAll || d.include).map(d => d.row);
     const toImport = [...newRows, ...selectedDups];
-    if (!toImport.length) { toast.error('ไม่มีรายการที่จะนำเข้า'); return; }
+    if (!toImport.length) { toast.error(tr("ไม่มีรายการที่จะนำเข้า")); return; }
 
     if (type === 'products') {
       /* 🔐 ชั้นที่ 3 — CSV คือทางเขียนทะเบียนสินค้าที่ "เร็วและเงียบที่สุด" (ทีละหลายสิบแถว)
@@ -1815,7 +1815,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
       return { product_id: op.id, mat_no: k?.mat_no || mat, part_name: k?.part_name || null, part_no: k?.part_no || null,
         uom: k?.uom || null, qty_per_unit: Number(q), is_active: true, created_by: fullName, updated_at: new Date().toISOString() };
     });
-    if (!rows.length) { toast.error('เลือกของที่ขั้นนี้กินอย่างน้อย 1 รายการ'); return; }
+    if (!rows.length) { toast.error(tr("เลือกของที่ขั้นนี้กินอย่างน้อย 1 รายการ")); return; }
     if (!guard?.(`${tr("ของที่ขั้น")} ${op.mat_no} ${tr("กิน")}`)) return;
     setBusy(true);
     const res = await supabaseDR.from('bom_items').insert(rows).select('id');
@@ -2131,7 +2131,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
   const [bomBack, setBomBack] = useState([]);   // เส้นทางที่กดเข้ามา (ใบแม่ → ใบลูก) สำหรับปุ่มย้อนกลับ
   const makeBomHead = async (part) => {
     const mat = String(part?.mat_no ?? '').trim().toUpperCase();
-    if (!mat) { toast.error('พาร์ทนี้ไม่มี MAT'); return; }
+    if (!mat) { toast.error(tr("พาร์ทนี้ไม่มี MAT")); return; }
     const exist = products.find(pr => String(pr.mat_no ?? '').trim().toUpperCase() === mat);
     if (exist) { setSelProduct(exist); setSearch(exist.mat_no); toast.info(`${mat} ${tr("มีใบ BOM อยู่แล้ว — เลือกให้แล้ว")}`); return; }
     /* 🔴 ชื่อว่าง = ไม่เปิดใบให้ ห้ามเอาเลข MAT มาเป็นชื่อ (เคสจริง 02/10 — ชื่อเป็นเลขแล้วดูเหมือนปกติ) */
@@ -2178,7 +2178,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     if (!parsed.rows.length) {
       setSapBusy(false);
       const other = whichImport(sapSheets, 'sap_bom');   // 📥 ไฟล์ของจุดนำเข้าอื่น = บอกทางไป
-      toast.error(other ? wrongFileText(other, 'sap_bom') : (parsed.warnings[0] || 'ไม่พบบรรทัด component ในไฟล์นี้'));
+      toast.error(other ? wrongFileText(other, 'sap_bom') : (parsed.warnings[0] || tr("ไม่พบบรรทัด component ในไฟล์นี้")));
       return;
     }
 
@@ -2189,7 +2189,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       setSapBusy(false);
       toast.error(fileMat
         ? `${tr("ไฟล์นี้เป็น BOM ของ")} ${parsed.root.mat_no} — ${tr("ยังไม่มีใบ BOM ในระบบ กดปุ่ม \"➕ เปิดใบ BOM ให้พาร์ทจากทะเบียน\" ก่อน")}`
-        : 'ไฟล์ไม่ได้บอกเลข Material ของหัวใบ — เลือกใบ BOM ปลายทางจากลิสต์ซ้ายก่อน แล้วนำเข้าใหม่');
+        : tr("ไฟล์ไม่ได้บอกเลข Material ของหัวใบ — เลือกใบ BOM ปลายทางจากลิสต์ซ้ายก่อน แล้วนำเข้าใหม่"));
       return;
     }
     /* 🏛️ 19/11 แบบ SAP: แตกไฟล์หลายชั้นเป็น "1 MAT = 1 ใบ" — ชั้น 1 ลงใบหัว · ชั้นลึกลงใบของตัวแม่
@@ -2316,7 +2316,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       const r1 = await fn(false);
       if (r1.error?.code !== '42703') return r1;
       const r2 = await fn(true);
-      if (!r2.error) toast.info('นำเข้าแล้ว แต่ยังไม่ได้ apply migration 20261001_bom_items_prod_sloc_dr (DR) — ช่อง Prod.SLoc ยังไม่ถูกเก็บ');
+      if (!r2.error) toast.info(tr("นำเข้าแล้ว แต่ยังไม่ได้ apply migration 20261001_bom_items_prod_sloc_dr (DR) — ช่อง Prod.SLoc ยังไม่ถูกเก็บ"));
       return r2;
     };
     const strip = (o) => { const { prod_sloc, ...rest } = o; void prod_sloc; return rest; };
@@ -2347,11 +2347,11 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       if (res.error?.code === '23505') {
         setSapBusy(false);
         toast.error(res.error.message.includes('item_uniq')
-          ? 'เลขรายการ (ITEM) ชนกันในใบนี้ — ยังไม่ได้ apply migration 20261001b_bom_item_no_uniq_per_parent_dr (DR) หรือใบนี้มีแถวเลขซ้ำใต้ตัวแม่เดียวกัน'
+          ? tr("เลขรายการ (ITEM) ชนกันในใบนี้ — ยังไม่ได้ apply migration 20261001b_bom_item_no_uniq_per_parent_dr (DR) หรือใบนี้มีแถวเลขซ้ำใต้ตัวแม่เดียวกัน")
           : `${tr("มีแถวซ้ำกับของเดิมในใบนี้")} (${res.error.message}) — ${tr("ลองกดนำเข้าใหม่อีกครั้ง ระบบจะเทียบใหม่ให้")}`);
         return;
       }
-      if (!checkWrite(res, 'นำเข้าแถว BOM ใหม่')) { setSapBusy(false); return; }
+      if (!checkWrite(res, tr("นำเข้าแถว BOM ใหม่"))) { setSapBusy(false); return; }
       added += (res.data || []).length;
     }
     for (const r of diff.update) {
@@ -2361,7 +2361,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       changed += (res.data || []).length;        // RLS ปฏิเสธ UPDATE = 0 แถว ไม่มี error ⇒ ต้องนับแถว
     }
     setSapBusy(false);
-    if (diff.update.length && !changed) { toast.error('แก้ไขไม่สำเร็จสักแถว — สิทธิ์เขียน BOM อาจไม่พอ'); return; }
+    if (diff.update.length && !changed) { toast.error(tr("แก้ไขไม่สำเร็จสักแถว — สิทธิ์เขียน BOM อาจไม่พอ")); return; }
     toast.success(`${tr("นำเข้าจาก SAP แล้ว · เพิ่ม")} ${added} · ${tr("แก้")} ${changed}${miss.length ? ` · ${tr("ลงทะเบียนพาร์ทใหม่")} ${miss.length}` : ''}`);
     setSapImp(null);
     invalidateTable('bom_items');
@@ -2507,21 +2507,21 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       .update({ ...r.patch, updated_at: new Date().toISOString() }).eq('id', it.id).select('id');
     if (error) {
       toast.error(error.code === '42703'
-        ? 'ยังเก็บชั้นไม่ได้ — ยังไม่ได้ apply migration 20260916_bom_level_parent_mat (แจ้งผู้ดูแลระบบ)'
+        ? tr("ยังเก็บชั้นไม่ได้ — ยังไม่ได้ apply migration 20260916_bom_level_parent_mat (แจ้งผู้ดูแลระบบ)")
         // ซ้ำระดับ "ใต้ตัวแม่เดียวกัน" (unique index 20260921) — บอกให้รู้ว่าต้องรวม qty ไม่ใช่ย้ายมาซ้อน
         : error.code === '23505'
           ? `${tr("ย้ายไม่ได้ — ใต้")} ${toMat || selProduct?.mat_no} ${tr("มี")} ${it.mat_no} ${tr("อยู่แล้ว (รวม QTY ที่บรรทัดนั้นแทน")})`
           : error.message);
       return;
     }
-    if (!data?.length) { toast.error('ย้ายไม่สำเร็จ — สิทธิ์ไม่พอ (0 แถวถูกแก้)'); return; }
+    if (!data?.length) { toast.error(tr("ย้ายไม่สำเร็จ — สิทธิ์ไม่พอ (0 แถวถูกแก้)")); return; }
     toast.success(toMat ? `${tr("ย้าย")} ${it.mat_no} ${tr("ไปอยู่ใต้")} ${toMat} ${tr("แล้ว")} ✓` : `${tr("คืน")} ${it.mat_no} ${tr("กลับชั้น 1 แล้ว")} ✓`);
     loadItems(selProduct.id); loadAll();
   };
 
   const handlePickerSave = async () => {
     if (!bomGuard()) return;
-    if (!pickerSel.length) { toast.error('เลือกพาร์ทอย่างน้อย 1 รายการ'); return; }
+    if (!pickerSel.length) { toast.error(tr("เลือกพาร์ทอย่างน้อย 1 รายการ")); return; }
     const invalid = pickerSel.find(x => !parseFloat(x.qty_per_unit) || parseFloat(x.qty_per_unit) <= 0);
     if (invalid) { toast.error(`QTY ${tr("ของ")} ${invalid.part.part_name} ${tr("ต้องมากกว่า")} 0`); return; }
     setSaving(true);
@@ -2556,7 +2556,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
         updated_at:   new Date().toISOString(),
         is_active:    true,
       }));
-    if (!rows.length) { setSaving(false); toast.info('พาร์ทที่เลือกมีอยู่ใน BOM แล้วทั้งหมด'); return; }
+    if (!rows.length) { setSaving(false); toast.info(tr("พาร์ทที่เลือกมีอยู่ใน BOM แล้วทั้งหมด")); return; }
 
     /* ถามย้ำเมื่อกำลังใส่ของที่อยู่ชั้นลึกของใบนี้แล้วเข้าชั้น 1 (เคส 10011/20011/30011 ของ user)
        ⚠️ ถามหลังกรอง rows แล้ว เพื่อไม่ถามถึงตัวที่ถูกตัดออกไปอยู่ดี */
@@ -2590,11 +2590,11 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     if (error?.code === '42703') {
       ({ error } = await supabaseDR.from('bom_items')
         .insert(rows.map(({ item_no, parent_mat, ...r }) => r)));
-      if (!error) toast.info('เพิ่มพาร์ทแล้ว — แต่ยังตั้งเลขรายการ/ชั้นไม่ได้ (ยังไม่ได้ apply migration)');
+      if (!error) toast.info(tr("เพิ่มพาร์ทแล้ว — แต่ยังตั้งเลขรายการ/ชั้นไม่ได้ (ยังไม่ได้ apply migration)"));
     }
     setSaving(false);
     if (error) { toast.error(error.code === '23505'
-      ? 'ซ้ำ — พาร์ทนี้มีอยู่ใต้ตัวแม่เดียวกันแล้ว หรือมีคนแก้ BOM นี้พร้อมกัน กดโหลดใหม่แล้วลองอีกครั้ง'
+      ? tr("ซ้ำ — พาร์ทนี้มีอยู่ใต้ตัวแม่เดียวกันแล้ว หรือมีคนแก้ BOM นี้พร้อมกัน กดโหลดใหม่แล้วลองอีกครั้ง")
       : error.message); return; }
     toast.success(`${tr("เพิ่ม")} ${rows.length} ${tr("พาร์ท")}${pickerParent ? ` ${tr("ใต้")} ${pickerParent}` : ''} ${tr("ใน BOM แล้ว")}`);
     setShowPicker(false);
@@ -2605,16 +2605,16 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
   const handleEditSave = async () => {
     if (!bomGuard()) return;
     const qty = parseFloat(form.qty_per_unit);
-    if (!qty || qty <= 0) { toast.error('QTY ต้องมากกว่า 0'); return; }
+    if (!qty || qty <= 0) { toast.error(tr("QTY ต้องมากกว่า 0")); return; }
     const itemNo = String(form.item_no).trim() === '' ? null : parseInt(form.item_no, 10);
     if (itemNo !== null && (!Number.isFinite(itemNo) || itemNo < 1 || itemNo > 9999)) {
-      toast.error('เลขรายการต้องเป็น 1–9999 (SAP ใช้ 4 หลัก เช่น 0010) หรือเว้นว่างถ้ายังไม่ตั้ง'); return;
+      toast.error(tr("เลขรายการต้องเป็น 1–9999 (SAP ใช้ 4 หลัก เช่น 0010) หรือเว้นว่างถ้ายังไม่ตั้ง")); return;
     }
     // รูปแบบรหัสคลังผิด = บล็อก (DB มี check ด้วย — บอกก่อนจะได้ไม่เจอ error ดิบ)
     if (!slocValid(form.storage_location)) { toast.error(`${tr("รหัสคลังไม่ถูกรูปแบบ")} — ${SLOC_FORMAT_HINT}`); return; }
     setSaving(true);
     const partName = String(form.part_name ?? '').trim();
-    if (!partName) { toast.error('ชื่อพาร์ทต้องไม่ว่าง'); setSaving(false); return; }
+    if (!partName) { toast.error(tr("ชื่อพาร์ทต้องไม่ว่าง")); setSaving(false); return; }
     const base = {
       qty_per_unit: qty,
       qty_per_pkg:  form.qty_per_pkg ? parseFloat(form.qty_per_pkg) : null,
@@ -2633,7 +2633,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     // ยังไม่ apply migration = แก้ qty/note ได้เหมือนเดิม แต่ต้องบอกว่าอะไรไม่ถูกบันทึก **ห้ามเงียบ**
     if (error?.code === '42703') {
       ({ error } = await supabaseDR.from('bom_items').update(base).eq('id', editItem.id));
-      if (!error) toast.info('บันทึกแล้ว — แต่เลขรายการ/คลัง/ขั้นตอน ยังเก็บไม่ได้ (ยังไม่ได้ apply migration)');
+      if (!error) toast.info(tr("บันทึกแล้ว — แต่เลขรายการ/คลัง/ขั้นตอน ยังเก็บไม่ได้ (ยังไม่ได้ apply migration)"));
     }
     setSaving(false);
     if (error) {
@@ -2643,7 +2643,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
         : error.message);
       return;
     }
-    toast.success('แก้ไขแล้ว');
+    toast.success(tr("แก้ไขแล้ว"));
     setShowEdit(false);
     loadItems(selProduct.id);
   };
@@ -2653,7 +2653,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     if (!await askConfirm(`${tr("ลบ")} ${it.part_name || ''} · MAT ${it.mat_no} ${tr("ออกจาก")} BOM?`)) return;
     const { error } = await supabaseDR.from('bom_items').delete().eq('id', it.id);
     if (error) { toast.error(error.message); return; }
-    toast.success('ลบพาร์ทแล้ว');
+    toast.success(tr("ลบพาร์ทแล้ว"));
     loadItems(selProduct.id);
     loadAll();
   };
@@ -2678,7 +2678,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     const { data, error } = await supabaseDR.from('bom_items')
       .update({ is_active: false }).in('id', ids).select('id');
     if (error) { toast.error(`${tr("ลบไม่สำเร็จ")}: ${error.message}`); return; }
-    if (!data?.length) { toast.error('ลบไม่สำเร็จ — ไม่มีแถวไหนถูกแก้ (สิทธิ์ไม่พอ/แถวถูกลบไปแล้ว)'); return; }
+    if (!data?.length) { toast.error(tr("ลบไม่สำเร็จ — ไม่มีแถวไหนถูกแก้ (สิทธิ์ไม่พอ/แถวถูกลบไปแล้ว)")); return; }
     if (data.length < ids.length) toast.info(`${tr("ลบได้")} ${data.length} ${tr("จาก")} ${ids.length} ${tr("แถว — ที่เหลือแก้ไม่ได้")}`);
     else toast.success(`${tr("ลบแถวนับซ้ำแล้ว")} ${data.length} ${tr("รายการ")}`);
     loadItems(selProduct.id);
@@ -2687,13 +2687,13 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
 
   const handleCopyBom = async () => {
     if (!bomGuard()) return;
-    if (!copySource) { toast.error('เลือก product ต้นฉบับก่อน'); return; }
+    if (!copySource) { toast.error(tr("เลือก product ต้นฉบับก่อน")); return; }
     setCopying(true);
     try {
       const { data: srcItems, error: e1 } = await supabaseDR.from('bom_items')
         .select('*').eq('product_id', copySource).eq('is_active', true);
       if (e1) throw e1;
-      if (!srcItems || srcItems.length === 0) { toast.error('Product ต้นฉบับไม่มีพาร์ทใน BOM'); return; }
+      if (!srcItems || srcItems.length === 0) { toast.error(tr("Product ต้นฉบับไม่มีพาร์ทใน BOM")); return; }
       const usedMats = new Set(items.map(i => i.mat_no));
       const toInsert = srcItems
         .filter(i => !usedMats.has(i.mat_no))
@@ -2703,7 +2703,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
           created_by: fullName,
           updated_at: new Date().toISOString(),
         }));
-      if (toInsert.length === 0) { toast.info('ทุกพาร์ทมีอยู่ใน BOM นี้แล้ว'); return; }
+      if (toInsert.length === 0) { toast.info(tr("ทุกพาร์ทมีอยู่ใน BOM นี้แล้ว")); return; }
       const { error: e2 } = await supabaseDR.from('bom_items').insert(toInsert);
       if (e2) throw e2;
       toast.success(`${tr("คัดลอก")} ${toInsert.length} ${tr("พาร์ทเข้า BOM แล้ว")}`);
@@ -2711,7 +2711,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       setCopySource('');
       loadItems(selProduct.id);
       loadAll();
-    } catch(e) { toast.error(e?.message || 'เกิดข้อผิดพลาด'); }
+    } catch(e) { toast.error(e?.message || tr("เกิดข้อผิดพลาด")); }
     finally { setCopying(false); }
   };
 
@@ -2872,7 +2872,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                       const back = items.find(i => i.id === prev.id);
                       setBomBack(b => b.slice(0, -1));
                       if (back) { setSelProduct(back); setSearch(back.mat_no || ''); }
-                      else toast.info('ใบเดิมไม่อยู่ในลิสต์แล้ว — เลือกจากด้านซ้ายได้'); }}
+                      else toast.info(tr("ใบเดิมไม่อยู่ในลิสต์แล้ว — เลือกจากด้านซ้ายได้")); }}
                     style={{ ...btnSecondary, padding: '3px 10px', fontSize: 11.5, marginTop: 6 }}>
                     {tr("กลับไปใบ")} {bomBack[bomBack.length - 1].mat_no || bomBack[bomBack.length - 1].name}
                   </button>
@@ -3656,12 +3656,12 @@ function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadK
     });
     setCsvImporting(false);
 
-    if (!allRows.length) { toast.error('ไม่พบข้อมูลในไฟล์ หรือ format ไม่ถูกต้อง'); return; }
+    if (!allRows.length) { toast.error(tr("ไม่พบข้อมูลในไฟล์ หรือ format ไม่ถูกต้อง")); return; }
 
     const exampleCount = allRows.filter(r => r.mat_no?.startsWith('EXAMPLE-')).length;
     const rows = allRows.filter(r => !r.mat_no?.startsWith('EXAMPLE-'));
     if (exampleCount) toast.info(`${tr("ข้ามแถวตัวอย่าง")} ${exampleCount} ${tr("รายการอัตโนมัติ")}`);
-    if (!rows.length) { toast.error('ไม่พบข้อมูลจริงในไฟล์ (มีแต่แถวตัวอย่าง)'); return; }
+    if (!rows.length) { toast.error(tr("ไม่พบข้อมูลจริงในไฟล์ (มีแต่แถวตัวอย่าง)")); return; }
 
     const existingMatNos = new Set(parts.map(p => p.mat_no).filter(Boolean));
     const newRows = [], dupRows = [], invalidRows = [];
@@ -3723,7 +3723,7 @@ function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadK
   function openEdit(p) { setEditPart(p); setForm({ ...EMPTY_PART, ...p }); setImageFile(null); setShowModal(true); }
 
   async function handleSave() {
-    if (!form.mat_no.trim() || !form.part_name.trim()) { toast.error('กรอก Mat SAP และ Part Name'); return; }
+    if (!form.mat_no.trim() || !form.part_name.trim()) { toast.error(tr("กรอก Mat SAP และ Part Name")); return; }
     setSaving(true);
     try {
       let imageUrl = form.image_url || null;
@@ -3775,7 +3775,7 @@ function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadK
         if (r.error) toast.error(`${tr("บันทึกแล้ว แต่เติมรูปให้สินค้าไม่สำเร็จ")}: ${r.error.message}`);
       }
       }
-      toast.success(editPart ? 'อัปเดตสำเร็จ' : 'เพิ่มพาร์ทสำเร็จ');
+      toast.success(editPart ? tr("อัปเดตสำเร็จ") : tr("เพิ่มพาร์ทสำเร็จ"));
       setShowModal(false);
       load();
     } catch (err) {
@@ -3790,7 +3790,7 @@ function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadK
     // ยืนยันเฉพาะตอน "ปิดใช้งาน" พาร์ท — เปิดกลับไม่ต้องถาม
     if (p.is_active && !await askConfirm(`${tr("ปิดใช้งานพาร์ท")} "${p.part_no || p.mat_no || ''}" ?\n\n${tr("จะหายจากการเลือกใช้ (ข้อมูลเดิมยังอยู่ เปิดกลับได้")})`)) return;
     /* นับแถว — ปุ่มสลับสถานะ: 0 แถวแล้ว load() จะวาดค่าเดิมกลับมา = ดูเหมือนปุ่มกดไม่ติดโดยไม่มีคำอธิบาย */
-    checkWriteRows(await supabaseDR.from('parts_master').update({ is_active: !p.is_active }).eq('id', p.id).select('id'), 'เปิด/ปิดใช้งานพาร์ท');
+    checkWriteRows(await supabaseDR.from('parts_master').update({ is_active: !p.is_active }).eq('id', p.id).select('id'), tr("เปิด/ปิดใช้งานพาร์ท"));
     load();
   }
 
@@ -4113,9 +4113,9 @@ function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
   const openAddLink  = () => { setEditLink(null); setLinkForm(EMPTY_PKG_LINK); setShowLink(true); };
   const openEditLink = (it) => { setEditLink(it); setLinkForm({ packaging_code: it.packaging_code, packaging_name: it.packaging_name || '', pcs_per_pkg: it.pcs_per_pkg, note: it.note || '' }); setShowLink(true); };
   const saveLink = async () => {
-    if (!linkForm.packaging_code) { toast.error('เลือก packaging ก่อน'); return; }
+    if (!linkForm.packaging_code) { toast.error(tr("เลือก packaging ก่อน")); return; }
     const pcs = parseInt(linkForm.pcs_per_pkg);
-    if (!pcs || pcs < 1) { toast.error('จำนวนชิ้น/บรรจุภัณฑ์ ต้อง ≥ 1'); return; }
+    if (!pcs || pcs < 1) { toast.error(tr("จำนวนชิ้น/บรรจุภัณฑ์ ต้อง ≥ 1")); return; }
     setSaving(true);
     const payload = { packaging_code: linkForm.packaging_code, packaging_name: linkForm.packaging_name || masters.find(m => m.code === linkForm.packaging_code)?.name || null, pcs_per_pkg: pcs, note: linkForm.note.trim() || null };
     const { error } = editLink
@@ -4123,7 +4123,7 @@ function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
       : await supabaseDR.from('product_packaging').insert({ ...payload, product_id: selProduct.id, created_by: fullName });
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(editLink ? 'แก้ไขแล้ว' : 'ผูก packaging แล้ว'); setShowLink(false); loadLinks(selProduct.id); loadAll();
+    toast.success(editLink ? tr("แก้ไขแล้ว") : tr("ผูก packaging แล้ว")); setShowLink(false); loadLinks(selProduct.id); loadAll();
   };
   /* 🔴 ปุ่มลบจริง ต้องอ่าน error + นับแถว (QC audit 06/10) — RLS ปฏิเสธ UPDATE = 0 แถว ไม่มี error
      เดิมทิ้งผลทั้งก้อน ⇒ กดลบแล้ว `loadLinks()` วาดแถวเดิมกลับมา โดยไม่มีอะไรบอกว่าทำไม
@@ -4131,16 +4131,16 @@ function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
   const delLink = async (it) => {
     if (!await askConfirm(`${tr("ลบ")} ${it.packaging_code} ${tr("ออกจาก product นี้")}?`)) return;
     const res = await supabaseDR.from('product_packaging').update({ is_active: false }).eq('id', it.id).select('id');
-    if (!checkWrite(res, 'ลบบรรจุภัณฑ์ออกจากสินค้า')) return;
-    if (!(res.data || []).length) { toast.error('ลบไม่สำเร็จ (0 แถว) — สิทธิ์เขียนไม่พอ'); return; }
-    toast.success('ลบแล้ว');
+    if (!checkWrite(res, tr("ลบบรรจุภัณฑ์ออกจากสินค้า"))) return;
+    if (!(res.data || []).length) { toast.error(tr("ลบไม่สำเร็จ (0 แถว) — สิทธิ์เขียนไม่พอ")); return; }
+    toast.success(tr("ลบแล้ว"));
     loadLinks(selProduct.id); loadAll();
   };
 
   const saveMaster = async () => {
-    if (!masterForm.code.trim() || !masterForm.name.trim()) { toast.error('กรอก code + ชื่อ'); return; }
+    if (!masterForm.code.trim() || !masterForm.name.trim()) { toast.error(tr("กรอก code + ชื่อ")); return; }
     // 📦 ประเภทบังคับเลือกจากทะเบียน (user 05/11)
-    if (!String(masterForm.category || '').trim()) { toast.error('เลือกประเภทภาชนะ'); return; }
+    if (!String(masterForm.category || '').trim()) { toast.error(tr("เลือกประเภทภาชนะ")); return; }
     setSaving(true);
     const payload = { code: masterForm.code.trim().toUpperCase(), name: masterForm.name.trim(), category: masterForm.category || null, supplier: (masterForm.supplier || '').trim() || null };
     const { error } = editMaster
@@ -4148,14 +4148,14 @@ function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
       : await supabaseDR.from('container_types').insert({ ...payload, is_active: true });
     setSaving(false);
     if (error) { toast.error(error.code === '23505' ? `code ${payload.code} ${tr("ซ้ำ")}` : error.message); return; }
-    toast.success('บันทึกภาชนะแล้ว'); setMasterForm(EMPTY_PKG_MASTER); setEditMaster(null); loadAll();
+    toast.success(tr("บันทึกภาชนะแล้ว")); setMasterForm(EMPTY_PKG_MASTER); setEditMaster(null); loadAll();
   };
   const delMaster = async (m) => {
     if (!await askConfirm(`${tr("ลบ")} ${m.code}?`)) return;
     const res = await supabaseDR.from('container_types').update({ is_active: false }).eq('id', m.id).select('id');
-    if (!checkWrite(res, 'ปิดใช้งานภาชนะ')) return;
-    if (!(res.data || []).length) { toast.error('ลบไม่สำเร็จ (0 แถว) — สิทธิ์เขียนไม่พอ'); return; }
-    toast.success('ลบแล้ว');
+    if (!checkWrite(res, tr("ปิดใช้งานภาชนะ"))) return;
+    if (!(res.data || []).length) { toast.error(tr("ลบไม่สำเร็จ (0 แถว) — สิทธิ์เขียนไม่พอ")); return; }
+    toast.success(tr("ลบแล้ว"));
     loadAll();
   };
 
@@ -4367,12 +4367,12 @@ function KanbanStdPanel({ canEdit, fullName }) {
   };
 
   const handleSave = async () => {
-    if (!form.mat_no.trim()) { toast.error('กรอก Mat No.'); return; }
+    if (!form.mat_no.trim()) { toast.error(tr("กรอก Mat No.")); return; }
     const qty = parseFloat(form.qty_per_kanban);
-    if (!qty || qty <= 0) { toast.error('กรอก Qty/Kanban ให้ถูกต้อง'); return; }
+    if (!qty || qty <= 0) { toast.error(tr("กรอก Qty/Kanban ให้ถูกต้อง")); return; }
     const minQ = form.min_qty === '' ? null : parseInt(form.min_qty);
     const maxQ = form.max_qty === '' ? null : parseInt(form.max_qty);
-    if (minQ != null && maxQ != null && maxQ < minQ) { toast.error('Max ต้อง ≥ Min'); return; }
+    if (minQ != null && maxQ != null && maxQ < minQ) { toast.error(tr("Max ต้อง ≥ Min")); return; }
     setSaving(true);
     const { error } = await supabaseDR.from('kanban_standards').upsert({
       mat_no: form.mat_no.trim().toUpperCase(),
@@ -4386,7 +4386,7 @@ function KanbanStdPanel({ canEdit, fullName }) {
     }, { onConflict: 'mat_no' });
     setSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('บันทึก Kanban Std แล้ว');
+    toast.success(tr("บันทึก Kanban Std แล้ว"));
     setShowModal(false);
     load();
   };

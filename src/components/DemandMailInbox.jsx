@@ -95,8 +95,8 @@ export default function DemandMailInbox({ refreshKey, onOpen, fullName }) {
     const res = await supabaseDR.from('demand_mail_inbox')
       .update({ status: 'skipped', note: note || null, handled_by: fullName || null, handled_at: new Date().toISOString() })
       .eq('id', r.id).select('id');
-    if (!checkWrite(res, 'ข้ามไฟล์จากเมล')) return;
-    if (!res.data?.length) { toast.error('บันทึกไม่สำเร็จ (0 แถว)'); return; }
+    if (!checkWrite(res, tr("ข้ามไฟล์จากเมล"))) return;
+    if (!res.data?.length) { toast.error(tr("บันทึกไม่สำเร็จ (0 แถว)")); return; }
     load();
   };
 

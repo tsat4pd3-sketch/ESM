@@ -32,7 +32,8 @@ export const SIGN_STAGES = Object.freeze([
 /** `true` = จังหวะนี้ต้องถามยืนยันก่อนเขียน */
 export const needsSignConfirm = (stage) => SIGN_STAGES.includes(String(stage || ''));
 
-import { askConfirm } from './askConfirm.js';   // .js เพื่อให้ node --test import ได้ (vite ไม่สน)
+import { askConfirm } from './askConfirm.js';
+import { tr } from './i18n.js';   // .js เพื่อให้ node --test import ได้ (vite ไม่สน)
 
 const line = (label, v) => (v ? `${label}: ${v}` : null);
 
@@ -50,13 +51,13 @@ const line = (label, v) => (v ? `${label}: ${v}` : null);
  */
 export function signConfirmText({ what, orderNo, actor, as, effect, warn, docLabel = 'ใบ' } = {}) {
   return [
-    `ยืนยันเซ็น — ${what || 'อนุมัติ'}`,
+    `${tr('ยืนยันเซ็น')} — ${what || tr('อนุมัติ')}`,
     '',
-    line(docLabel, orderNo),
-    line('เซ็นในนาม', [actor, as && `(${as})`].filter(Boolean).join(' ')),
-    effect ? line('ผลที่จะเกิด', effect) : null,
+    line(tr(docLabel), orderNo),
+    line(tr('เซ็นในนาม'), [actor, as && `(${as})`].filter(Boolean).join(' ')),
+    effect ? line(tr('ผลที่จะเกิด'), effect) : null,
     '',
-    warn || '⚠️ เซ็นแล้วแก้เองไม่ได้ — ต้องให้ผู้ถือสิทธิ์แก้ย้อนหลังมาปลดให้',
+    warn || tr('⚠️ เซ็นแล้วแก้เองไม่ได้ — ต้องให้ผู้ถือสิทธิ์แก้ย้อนหลังมาปลดให้'),
   ].filter(v => v !== null).join('\n');
 }
 

@@ -355,13 +355,13 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
     let res = await supabase.from('wip_replenish_requests').insert({ ...base, storage_location: lineSloc });
     if (res.error?.code === '42703') {
       res = await supabase.from('wip_replenish_requests').insert(base);
-      if (!res.error) toast.info('บันทึกแล้ว แต่ยังไม่ได้ apply migration 20260908_wip_replenish_storage_location (Main) — ใบไม่ถูกแปะรหัสคลัง SAP');
+      if (!res.error) toast.info(tr("บันทึกแล้ว แต่ยังไม่ได้ apply migration 20260908_wip_replenish_storage_location (Main) — ใบไม่ถูกแปะรหัสคลัง SAP"));
     }
     return res;
   };
   const place = async (s, qtyInput) => {
     const qty = Number(qtyInput);
-    if (!(qty > 0)) { toast.error('ระบุจำนวนที่ต้องการเบิกก่อน'); return; }
+    if (!(qty > 0)) { toast.error(tr("ระบุจำนวนที่ต้องการเบิกก่อน")); return; }
     setBusy(s.mat_no);
     const now = new Date().toISOString();
     const { error } = await insertReq({
@@ -374,7 +374,7 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
     if (error) {
       // 23505 = มีใบค้างของพาร์ทนี้อยู่แล้ว (unique index) — อีกเครื่องกดไปก่อน
       toast.error(error.code === '23505'
-        ? 'พาร์ทนี้มีใบขอเบิกค้างอยู่แล้ว (อาจมีคนกดไปก่อน) — กด ↻ ดูรายการ'
+        ? tr("พาร์ทนี้มีใบขอเบิกค้างอยู่แล้ว (อาจมีคนกดไปก่อน) — กด ↻ ดูรายการ")
         : `${tr("เบิกไม่สำเร็จ")}: ${error.message}`);
       load(); return;
     }
@@ -443,8 +443,8 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
        เขียนตัวพิมพ์เล็กลงไป = พาร์ทเดียวกันแตกเป็น 2 คีย์ทั้ง ledger/สรุปยอด */
     const mat = String(adhocMat ?? '').trim();
     const qty = Number(adhocQty);
-    if (!mat) { toast.error('เลือกพาร์ทที่จะขอเบิกก่อน'); return; }
-    if (!(qty > 0)) { toast.error('ระบุจำนวนที่ต้องการเบิก'); return; }
+    if (!mat) { toast.error(tr("เลือกพาร์ทที่จะขอเบิกก่อน")); return; }
+    if (!(qty > 0)) { toast.error(tr("ระบุจำนวนที่ต้องการเบิก")); return; }
     /* 05/11 — มีใบค้างแล้วก็ขอเพิ่มได้: ใบที่ยังรอหยิบจะถูกเพิ่มยอด (syncLineOrderDemand) แทนการเปิดใบซ้ำ */
     /* 🔴 04/11 (คำสั่ง user) — พาร์ทที่ไลน์นี้ผลิตเอง ขอจากสโตร์ไม่ได้ (ขอผิดทิศ · ต้องผลิตเติม/เบิกลูกใน BOM)
        ทะเบียนอ่านไม่ได้ = บล็อก (ตรวจไม่ได้ ห้ามปล่อยผ่าน) · กติกา `selfMadeRequestBlock` (partRefStock.js) */
@@ -473,7 +473,7 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
       on_hand_at_req: s.have, min_at_req: s.min,
     });
     setBusy(null);
-    if (error) { toast.error(error.code === '23505' ? 'พาร์ทนี้มีใบค้างอยู่แล้ว' : error.message); load(); return; }
+    if (error) { toast.error(error.code === '23505' ? tr("พาร์ทนี้มีใบค้างอยู่แล้ว") : error.message); load(); return; }
     toast.info(`⏸ ${tr("พัก")} "${s.mat_no}" ${tr("ไว้ก่อน — ยังอยู่ในรายการ ไม่หายไปไหน")}`);
     load();
   };
@@ -489,13 +489,13 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
       .eq('id', r.id).eq('status', 'hold').select('id');
     setBusy(null);
     if (error) { toast.error(error.message); return; }
-    if (!data?.length) { toast.error('รายการนี้ถูกเปลี่ยนสถานะไปแล้ว — กด ↻'); load(); return; }
+    if (!data?.length) { toast.error(tr("รายการนี้ถูกเปลี่ยนสถานะไปแล้ว — กด ↻")); load(); return; }
     notifyEvent({
       event: 'wip_request_placed', type: 'info', ref_table: 'wip_replenish_requests',
       line_name: lineName, actor: fullName,
       lines: [`🏭 ${tr("ไลน์")}: ${lineName}`, `🔩 ${r.mat_no} · ${tr("ขอเบิก")} ${fmtQty(r.request_qty)} ${tr("ชิ้น")}`, '↩ ปลดจากที่พักไว้'],
     });
-    toast.success('📦 แจ้งสโตร์แล้ว');
+    toast.success(tr("📦 แจ้งสโตร์แล้ว"));
     load();
   };
 
@@ -509,7 +509,7 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
       .update({ status: 'cancelled' }).eq('id', r.id).eq('status', 'hold').select('id');
     setBusy(null);
     if (error) { toast.error(error.message); return; }
-    if (!data?.length) { toast.error('ยกเลิกไม่ได้ — รายการนี้ถูกเปลี่ยนสถานะไปแล้ว (เบิกแล้ว/สโตร์กำลังจัด) หรือไม่มีสิทธิ์ · กด ↻'); load(); return; }
+    if (!data?.length) { toast.error(tr("ยกเลิกไม่ได้ — รายการนี้ถูกเปลี่ยนสถานะไปแล้ว (เบิกแล้ว/สโตร์กำลังจัด) หรือไม่มีสิทธิ์ · กด ↻")); load(); return; }
     toast.info(`✕ ${tr("ยกเลิก")} "${r.mat_no}" ${tr("แล้ว")}`);
     load();
   };
@@ -527,7 +527,7 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
       const a = window.prompt(`${tr("ได้รับจริงกี่")}${qtyUnit(r.uom)}? (${tr("สโตร์ส่งมา")} ${fmtQty(issued)} ${qtyUnit(r.uom)})`, '');
       if (a === null) return;
       qty = Number(a);
-      if (!(qty >= 0)) { toast.error('จำนวนไม่ถูกต้อง'); return; }
+      if (!(qty >= 0)) { toast.error(tr("จำนวนไม่ถูกต้อง")); return; }
       note = window.prompt('หมายเหตุ / ปัญหาที่เจอ (เว้นว่างได้):', '') || null;
     }
     setBusy(r.id);
@@ -539,7 +539,7 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
        ใบที่ถูกยกเลิก = ชุบชีวิตใบขยะ · ใบที่สโตร์ยังไม่หยิบ (pending) = ปิดลูปทั้งที่สต็อกยังไม่เคยถูกตัด */
     setBusy(null);
     if (error) { toast.error(error.message); return; }
-    if (!data?.length) { toast.error('ยืนยันรับไม่ได้ — รายการนี้ถูกรับ/ยกเลิก/เปลี่ยนสถานะไปแล้ว หรือไม่มีสิทธิ์ · กด ↻'); load(); return; }
+    if (!data?.length) { toast.error(tr("ยืนยันรับไม่ได้ — รายการนี้ถูกรับ/ยกเลิก/เปลี่ยนสถานะไปแล้ว หรือไม่มีสิทธิ์ · กด ↻")); load(); return; }
     const lead = agoMin(r.requested_at);
     const ledgered = r.stock_txn_ids?.length > 0;
     const short = ledgered ? Math.max(0, issued - qty) : 0;
@@ -562,9 +562,9 @@ export default function LinePartCallPanel({ lineName, lines = [], role, fullName
     toast.success(`✅ ${tr("ปิดงาน")} ${r.mat_no}${lead != null ? ` · ${tr("ใช้เวลา")} ${lead} ${tr("นาที")}` : ''}`
       + (ledgered
         ? ` · ${tr("ยอดเข้าไลน์")} +${fmtQty(issued)} ${tr("ตั้งแต่สโตร์เตรียมของแล้ว")}${short > 0 ? ` (${tr("ส่วนที่ไม่ได้รับ")} ${fmtQty(short)} ${tr("ย้ายไปคลังพัก รอผลิต+สโตร์เคลียร์")})` : ''}`
-        : ' · ⚠ ใบนี้ยังไม่ถูกตัดสต็อก — ยอดในไลน์ไม่เปลี่ยน แจ้งสโตร์'));
+        : tr(" · ⚠ ใบนี้ยังไม่ถูกตัดสต็อก — ยอดในไลน์ไม่เปลี่ยน แจ้งสโตร์")));
     // ใบเก่า (ก่อน 19/11) = "ไม่หัก STORE" · ใบใหม่ = หักเต็มแล้วติดลบ (STORE_NEG_NOTE)
-    if (r.stock_txn_note && /ไม่หัก STORE/.test(r.stock_txn_note)) toast.info('ℹ️ ฝั่งสโตร์ยังไม่ถูกหักยอด เพราะ STORE ไม่มียอดตั้งต้นของพาร์ทนี้ — สโตร์ต้องลงรับเข้า STORE ก่อน');
+    if (r.stock_txn_note && /ไม่หัก STORE/.test(r.stock_txn_note)) toast.info(tr("ℹ️ ฝั่งสโตร์ยังไม่ถูกหักยอด เพราะ STORE ไม่มียอดตั้งต้นของพาร์ทนี้ — สโตร์ต้องลงรับเข้า STORE ก่อน"));
     else if (r.stock_txn_note && r.stock_txn_note.includes(STORE_NEG_NOTE)) toast.info(`ℹ️ ${STORE_NEG_NOTE}`);
     load();
   };
@@ -1024,7 +1024,7 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
     if (!m) return;
     // 2026-09-07 นอกทะเบียน (กลุ่ม 📜 เคยบันทึกไว้) → ถามยืนยันแทนบล็อกแข็ง — พิมพ์ผิด = จุดเฝ้าที่ไม่เคยเตือน จึงเตือนชัด
     if (!newMatKnown && !await askConfirm(`"${m}" ${tr("ไม่มีใน Product Master / BOM — ใช้ค่านี้ต่อหรือไม่")}?`)) return;
-    if (rows.some(r => r.mat_no.toLowerCase() === m.toLowerCase())) { toast.info('มีพาร์ทนี้ในรายการแล้ว'); setNewMat(''); setNewMatKnown(false); return; }
+    if (rows.some(r => r.mat_no.toLowerCase() === m.toLowerCase())) { toast.info(tr("มีพาร์ทนี้ในรายการแล้ว")); setNewMat(''); setNewMatKnown(false); return; }
     setRows(rs => [{ mat_no: m, id: null, min_qty: '', max_qty: '', reorder_qty: '', have: null, atParent: false }, ...rs]);
     setNewMat(''); setNewMatKnown(false);
   };

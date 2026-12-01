@@ -161,7 +161,7 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
     setRaw(prev => prev.filter(x => x.id !== a.id))
     /* นับแถว — แถบ alert ถูกถอดจากจอไปแล้วบรรทัดบน ถ้าเขียนไม่ติดเสียงจะกลับมาดังรอบหน้า
        โดยที่คนกดคิดว่ารับทราบแล้ว (กฎเขียน DB ข้อ 2) */
-    checkWriteRows(await supabaseDR.from('downtime_logs').update({ [metaOf(a).ackField]: new Date().toISOString() }).eq('id', a.id).select('id'), 'บันทึกรับทราบเสียงเตือน');
+    checkWriteRows(await supabaseDR.from('downtime_logs').update({ [metaOf(a).ackField]: new Date().toISOString() }).eq('id', a.id).select('id'), tr("บันทึกรับทราบเสียงเตือน"));
   }
 
   /* ยังไม่มีเหตุ แต่เสียงล็อกอยู่ = ต้องบอกตั้งแต่ตอนนี้ (จอห้องช่างที่เปิดทิ้งไว้)
