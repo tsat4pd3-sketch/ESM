@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gridOf, cellGlyph, ppeToGridCell, validateGrid, emptyGrid, daysOfMonth, isBbsGridMonth, gridTally } from '../checkGrid.js';
 import { ppeToMark } from '../bbsMarks.js';
-import { isItemGrid, itemRows, myGridTier, canWriteGroup, groupOfRowKey, groupNoteKey } from '../checkGrid.js';
+import { isItemGrid, itemRows, myGridTier, canWriteGroup, groupOfRowKey, groupNoteKey, itemAutoCells, itemPassMark, GRID_ITEM_AUTO } from '../checkGrid.js';
 
 const BBS = {
   type: 'checkgrid', rows: 'line_employees', recordPerm: 'bbs:record', autofill: 'ppe_daily',
@@ -104,4 +104,25 @@ test('migration 20261201 — DB ใช้ตรรกะเดียวกัน
   assert.match(sql, /p_row_key like 'note:%'/);
   assert.match(sql, /coalesce\(\(g->>'tier'\)::int, 0\) <= my_tier/);
   assert.match(sql, /coalesce\(f->>'rows', ''\) <> 'items' then return true/);
+});
+
+test('ตัวเติมรายหัวข้อ — มีหลักฐาน = "ทำแล้ว" เท่านั้น · ไม่มี = เว้นว่าง · ไม่ทับที่กรอกเอง · ไม่เกินวันของเดือน', () => {
+  const cfg = { ...DUTY, groups: [
+    { ...DUTY.groups[0], rows: [{ key: 'r1', text: 'ปิดกะ', auto: 'session_close' }, { key: 'r2', text: 'ประชุม' }] },
+    { ...DUTY.groups[1], rows: [{ key: 'r1', text: 'PPE', auto: 'ppe' }] },
+  ] };
+  assert.equal(itemPassMark(cfg), 'ok');
+  const ev = { session_close: new Set([1, 2, 40]), ppe: new Set([2]) };
+  const cells = { 'dept.r1|2': { mark: 'ng', source: 'manual' } };
+  const { rows, skipManual } = itemAutoCells(cfg, ev, cells, { sheetId: 's1', maxDay: 30 });
+  assert.deepEqual(rows.map(r => `${r.row_key}|${r.col}|${r.mark}|${r.source}`).sort(), ['dept.r1|1|ok|session_close', 'group.r1|2|ok|ppe']);
+  assert.equal(skipManual, 1);
+  assert.ok(rows.every(r => r.mark === 'ok'));                       // ห้ามเติม × เด็ดขาด
+  assert.equal(itemAutoCells(cfg, {}, {}, { sheetId: 's1' }).rows.length, 0);   // อ่านไม่ได้/ไม่มีหลักฐาน = ไม่เติม
+  assert.equal(itemAutoCells({ ...cfg, marks: [{ key: 'done', glyph: '/' }] }, ev, {}, { sheetId: 's1' }).rows.length, 0);   // ไม่มีสัญลักษณ์ "ทำแล้ว" = ไม่เดา
+  assert.deepEqual(GRID_ITEM_AUTO.map(a => a.key), ['session_close', 'four_m', 'pokayoke', 'ppe']);
+});
+test('validateGrid — ตัวเติมรายหัวข้อที่ไม่รู้จัก = ผิด', () => {
+  const bad = { ...DUTY, groups: [{ ...DUTY.groups[0], rows: [{ key: 'r1', text: 'x', auto: 'nope' }] }] };
+  assert.ok(validateGrid(bad).some(e => /ตัวเติมอัตโนมัติไม่รู้จัก/.test(e)));
 });
