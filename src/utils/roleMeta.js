@@ -21,6 +21,7 @@ export const ROLE_META = {
   leader:           { icon: '👥', label: 'สิทธิ์ระดับไลน์',  en: 'Line/Team Scope',  color: '#22c55e', desc: 'เฉพาะไลน์ + ทีมที่รับผิดชอบ', axis: 'scope', orgLevel: 6 },
   qa:               { icon: '✅', label: 'งานคุณภาพ',        en: 'Quality',          color: '#c084fc', desc: 'อนุมัติ 4M/CQI-15 + QA Center', axis: 'unit' },
   document_control: { icon: '🗂️', label: 'งานเอกสาร',        en: 'Document Control', color: '#fb923c', desc: 'ปฏิทินบริษัท + เอกสารควบคุม', axis: 'unit' },
+  qsm:              { icon: '📋', label: 'ระบบคุณภาพ-สิ่งแวดล้อม-ความปลอดภัย (QSM)', en: 'QSM (QMR · EMR · Safety)', color: '#a78bfa', desc: 'ส่วนงาน QSM — แจ้งซ่อม/ตรวจรับใบตัวเอง · ทะเบียนเอกสาร · BBS/ความปลอดภัย · บันทึกพลังงาน · LPA · ดู OEE/Obeya/รายงานทั้งโรงงาน — ไม่มีสิทธิ์ฝั่งผลิต (กะ · 4M · พนักงาน · แผน)', axis: 'unit' },
   // 🚫 `sale` เลิกใช้แล้ว — **ยุบรวมเข้า `planner_store`** (user 2026-09-23: *"store แผนงาน ข้อมูล รวมกัน
   //    planner_store sale ก็รวมกัน"*) · ฝั่ง Store กับ แผนงาน&ข้อมูล เป็นทีมเดียวกันในความเป็นจริง
   //    ยุบได้ไม่ต้องย้ายสิทธิ์: วัดแล้ว `planner_store` ⊇ `sale` อยู่แล้วทุกคีย์ ยกเว้น `skills:edit_high`

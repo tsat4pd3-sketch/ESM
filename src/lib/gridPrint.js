@@ -8,7 +8,7 @@
  */
 import { getDocForm, fullCode, withDocFoot } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
-import { cellGlyph, markOf, colorOf } from '../utils/checkGrid';
+import { cellGlyph, markOf, colorOf, isItemGrid, groupNoteKey } from '../utils/checkGrid';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import { dateLocale } from '../utils/i18n';
 
@@ -37,7 +37,24 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
   const monthLabel = yy && mm ? `${monthsShort()[mm - 1] || mm} ${yearDisplay(yy)}` : '—';
   const dayCols = Array.from({ length: days }, (_, i) => i + 1);
 
-  const body = employees.map((e, i) => {
+  /* 📋 01/12 แถว = หัวข้อหน้าที่: หัวกลุ่ม → หัวข้อ → บันทึกการตรวจสอบ (ตามใบกระดาษ) */
+  const itemMode = isItemGrid(cfg);
+  const nCols = 3 + days + (cfg?.rowNote ? 1 : 0);
+  const itemBody = itemMode ? (cfg.groups || []).map(g => {
+    const head = `<tr><td colspan="${nCols}" class="gh">${esc(g.title)}</td></tr>`;
+    const rowsHtml = (g.rows || []).map((r, i) => {
+      const rk = `${g.key}.${r.key}`;
+      const tds = dayCols.map(d => {
+        const c = cells[`${rk}|${d}`];
+        const col = c ? colorOf(markOf(cfg, c.mark)?.color).print : '#111';
+        return `<td class="d" style="color:${col}">${esc(cellGlyph(cfg, c))}</td>`;
+      }).join('');
+      return `<tr><td class="n">${i + 1}</td><td class="it" colspan="2">${esc(r.text)}</td>${tds}${cfg?.rowNote ? '<td class="rm"></td>' : ''}</tr>`;
+    }).join('');
+    const note = g.note ? `<tr><td colspan="3" class="it"><b>บันทึกการตรวจสอบ</b></td><td colspan="${nCols - 3}" class="nt">${esc(notes[groupNoteKey(g)] || '')}</td></tr>` : '';
+    return head + rowsHtml + note;
+  }).join('') : '';
+  const body = itemMode ? itemBody : employees.map((e, i) => {
     const tds = dayCols.map(d => {
       const c = cells[`${e.id}|${d}`];
       const col = c ? colorOf(markOf(cfg, c.mark)?.color).print : '#111';
@@ -46,7 +63,7 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
     return `<tr><td class="n">${i + 1}</td><td class="c">${esc(e.employee_id_code || '')}</td><td class="nm">${esc(e.name || '')}</td>${tds}`
       + `${cfg?.rowNote ? `<td class="rm">${esc(notes[e.id] || '')}</td>` : ''}</tr>`;
   }).join('');
-  const blanks = Array.from({ length: Math.max(0, 14 - employees.length) }, (_, i) =>
+  const blanks = itemMode ? '' : Array.from({ length: Math.max(0, 14 - employees.length) }, (_, i) =>
     `<tr><td class="n">${employees.length + i + 1}</td><td class="c"></td><td class="nm"></td>${dayCols.map(() => '<td class="d"></td>').join('')}${cfg?.rowNote ? '<td class="rm"></td>' : ''}</tr>`).join('');
 
   const sigHtml = rows.length
@@ -69,6 +86,8 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
   .box h4 { margin: 0 0 3px; font-size: 9.5px; } .ag { font-size: 8px; line-height: 1.45; } .lg { display: inline-block; margin-right: 10px; font-size: 8.5px; }
   .sig { width: 150px; flex: none; text-align: center; border: 1px solid #000; padding: 4px; } .sig .im { height: 34px; display: flex; align-items: center; justify-content: center; }
   .sig .im img { max-height: 34px; max-width: 100%; } .sig .ln { border-top: 1px dotted #555; margin-top: 2px; padding-top: 2px; font-size: 8.5px; }
+  td.it { text-align: left; padding: 2px 3px; font-size: 8px; white-space: normal; height: auto; } td.gh { text-align: left; padding: 2px 4px; font-weight: 700; background: #eee; font-size: 9px; }
+  td.nt { text-align: left; padding: 2px 4px; font-size: 8px; height: 24px; vertical-align: top; }
   .warn { border: 1px solid #b45309; background: #fffbeb; color: #7c2d12; font-size: 8px; padding: 3px 6px; margin-top: 4px; line-height: 1.5; }
 </style></head><body>
 <div class="hd">${logo ? `<img src="${logo}" alt="">` : ''}
@@ -76,7 +95,7 @@ export async function printGridSheet({ defName, cfg, sheet, month, days, employe
     <div class="sub">ส่วนงาน ${esc(sheet?.section || '-')} · พื้นที่ ${esc(sheet?.line_name || '-')}</div></div>
   <div class="rt">${code ? `<div>ฟอร์ม: ${esc(code)}</div>` : ''}${signoff?.docNo ? `<div>เลขที่: ${esc(signoff.docNo)}</div>` : ''}</div>
 </div>
-<table class="g"><thead><tr><th class="n">ที่</th><th class="c">รหัส</th><th class="nm">ชื่อ-สกุล</th>${dayCols.map(d => `<th>${d}</th>`).join('')}${cfg?.rowNote ? '<th class="rm">หมายเหตุ</th>' : ''}</tr></thead>
+<table class="g">${itemMode ? '<colgroup><col style="width:16px"><col style="width:40px"><col style="width:190px"></colgroup>' : ''}<thead><tr><th class="n">ที่</th>${itemMode ? `<th class="it" colspan="2">${esc(cfg?.label || 'หัวข้อ')}</th>` : '<th class="c">รหัส</th><th class="nm">ชื่อ-สกุล</th>'}${dayCols.map(d => `<th>${d}</th>`).join('')}${cfg?.rowNote ? '<th class="rm">หมายเหตุ</th>' : ''}</tr></thead>
 <tbody>${body}${blanks}</tbody></table>
 <div class="bot">
   ${items.length ? `<div class="box"><h4>${esc(cfg?.itemsTitle || 'หัวข้อตรวจ')}</h4>${items.map(i => `<div class="ag"><b>${i.seq}.</b> ${esc(i.text)}${i.auto ? ' ◆' : ''}</div>`).join('')}</div>` : ''}

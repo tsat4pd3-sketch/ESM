@@ -29,7 +29,46 @@ export const colorOf = (c) => GRID_COLORS[c] || GRID_COLORS.muted;
 /** แหล่งแถว (ใครอยู่ในตาราง) */
 export const GRID_ROW_SOURCES = Object.freeze([
   { key: 'line_employees', label: 'พนักงานในไลน์ (รวมไลน์ลูก)' },
+  /* 📋 01/12 (user: ใบ "หน้าที่หัวหน้างานประจำวัน") — แถว = หัวข้อหน้าที่ที่พิมพ์เอง แบ่งกลุ่มตามระดับ (`cfg.groups`)
+     · คนติ๊กได้ = กลุ่มของตัวเอง + กลุ่มระดับต่ำกว่า (ทดแทนวันที่คนระดับต่ำกว่าไม่มา) · ตัดสินที่ `canWriteGroup()` ↔ DB `wf_grid_can_write_row()` */
+  { key: 'items', label: 'หัวข้อหน้าที่ (พิมพ์เอง · แบ่งกลุ่มตามระดับ)' },
 ]);
+
+/* ══ 📋 แถว = หัวข้อหน้าที่ (rows: 'items') ═══════════════════════════════════════════
+   cfg.groups = [{ key, title, tier, positions: [positions.key], note: bool, rows: [{ key, text }] }]
+   · `tier` = ระดับ (ตัวเลขมาก = สูง) · ไม่ใช่ลำดับบนใบ (บนใบ หัวหน้าส่วนอยู่ล่างสุดแต่ระดับสูงสุด)
+   · row_key ในฐาน = `<กลุ่ม>.<แถว>` · หมายเหตุของกลุ่ม = row_key `note:<กลุ่ม>` (ตาราง wf_grid_row_notes)
+   🔴 ตรรกะ "ใครติ๊กกลุ่มไหนได้" ต้องตรงกับ `wf_grid_can_write_row()` ฝั่ง DB (migration 20261201) — เทสคู่ใน checkGrid.test.mjs */
+export const isItemGrid = (cfg) => cfg?.rows === 'items';
+export const itemRowKey = (g, r) => `${g.key}.${r.key}`;
+export const groupNoteKey = (g) => `note:${g.key}`;
+export const groupOfRowKey = (cfg, rowKey) => {
+  const k = String(rowKey || '');
+  const gk = k.startsWith('note:') ? k.slice(5) : k.split('.')[0];
+  return (cfg?.groups || []).find(g => g.key === gk) || null;
+};
+/** แถวทั้งใบเรียงตามกลุ่ม — รูปเดียวกับแถวพนักงาน ({ id, name, employee_id_code }) ให้จอ/ใบพิมพ์/มือถือใช้ตัวเดิม */
+export function itemRows(cfg) {
+  if (!isItemGrid(cfg)) return [];
+  const out = [];
+  (cfg.groups || []).forEach(g => (g.rows || []).forEach((r, i) => out.push({ id: itemRowKey(g, r), name: r.text, employee_id_code: `${g.title} · ${i + 1}`, group: g })));
+  return out;
+}
+/** ระดับของฉัน = ระดับสูงสุดของกลุ่มที่ตำแหน่งฉันอยู่ · ไม่อยู่กลุ่มไหน = null */
+export function myGridTier(cfg, positionKey) {
+  const tiers = (cfg?.groups || []).filter(g => (g.positions || []).includes(positionKey)).map(g => Number(g.tier) || 0);
+  return tiers.length ? Math.max(...tiers) : null;
+}
+/** ติ๊กกลุ่มนี้ได้ไหม (ชั้นตำแหน่ง · สิทธิ์บันทึก/ขอบเขตไลน์/ล็อกตรวจแยก) — ใบแถวพนักงาน = ได้เสมอ (พฤติกรรมเดิม)
+ *  คืน { ok, why } · ไม่มี role ไหนข้าม (แม้ admin — ตรงกับ DB) · ไม่รู้ตำแหน่ง/ตำแหน่งไม่อยู่กลุ่มไหน = ไม่ได้ (บอกเหตุผล) */
+export function canWriteGroup(cfg, group, { position = null } = {}) {
+  if (!isItemGrid(cfg)) return { ok: true };
+  if (!group) return { ok: false, why: 'ไม่รู้ว่าแถวนี้อยู่กลุ่มไหน' };
+  const mine = myGridTier(cfg, position);
+  if (mine == null) return { ok: false, why: position ? 'ตำแหน่งของคุณไม่ได้อยู่ในกลุ่มไหนของใบนี้' : 'บัญชีของคุณยังไม่ได้ตั้งตำแหน่ง (ตั้งที่ /add-user)' };
+  if ((Number(group.tier) || 0) > mine) return { ok: false, why: `กลุ่ม "${group.title}" เป็นระดับสูงกว่าคุณ` };
+  return { ok: true };
+}
 
 /** ตัวเติมอัตโนมัติ — หัวข้อที่ตั้ง `auto` = คีย์ในชุดนี้จะถูกเติมให้ */
 export const GRID_AUTOFILL = Object.freeze([
@@ -91,6 +130,29 @@ export function validateGrid(cfg) {
   if (!cfg) return errs;
   if (!cfg.recordPerm) errs.push('ตารางตรวจ: ยังไม่ได้เลือกคีย์สิทธิ์บันทึก');
   if (!GRID_ROW_SOURCES.some(r => r.key === cfg.rows)) errs.push('ตารางตรวจ: ยังไม่ได้เลือกแหล่งแถว');
+  if (isItemGrid(cfg)) {
+    const gs = cfg.groups || [];
+    if (!gs.length) errs.push('ตารางตรวจ: แถวแบบหัวข้อหน้าที่ต้องมีอย่างน้อย 1 กลุ่ม');
+    const gk = new Set();
+    gs.forEach((g, i) => {
+      const at = `กลุ่มที่ ${i + 1}`;
+      if (!/^[a-z][a-z0-9_]{0,19}$/.test(String(g.key || ''))) errs.push(`${at}: รหัสต้องเป็นอังกฤษตัวเล็ก`);
+      else if (gk.has(g.key)) errs.push(`${at}: รหัส "${g.key}" ซ้ำ`);
+      gk.add(g.key);
+      if (!g.title) errs.push(`${at}: ต้องมีชื่อกลุ่ม`);
+      if (!Number.isInteger(Number(g.tier)) || Number(g.tier) < 1) errs.push(`${at}: ระดับต้องเป็นเลขจำนวนเต็มตั้งแต่ 1`);
+      if (!(g.positions || []).length) errs.push(`${at}: ยังไม่ได้เลือกตำแหน่งที่ติ๊กกลุ่มนี้`);
+      if (!(g.rows || []).length) errs.push(`${at}: ยังไม่มีหัวข้อ`);
+      const rk = new Set();
+      (g.rows || []).forEach((r, j) => {
+        if (!/^[a-z0-9_]{1,20}$/.test(String(r.key || '')) || rk.has(r.key)) errs.push(`${at} หัวข้อที่ ${j + 1}: รหัสซ้ำ/ไม่ถูกต้อง`);
+        rk.add(r.key);
+        if (!r.text) errs.push(`${at} หัวข้อที่ ${j + 1}: ต้องมีข้อความ`);
+      });
+    });
+    if ((cfg.marks || []).some(m => m.needsItem)) errs.push('ตารางตรวจ: แถวแบบหัวข้อหน้าที่ใช้สัญลักษณ์ "ต้องระบุข้อ" ไม่ได้');
+    if (cfg.autofill) errs.push('ตารางตรวจ: แถวแบบหัวข้อหน้าที่ยังไม่มีตัวเติมอัตโนมัติ');
+  }
   const marks = cfg.marks || [];
   if (!marks.length) errs.push('ตารางตรวจ: ต้องมีสัญลักษณ์อย่างน้อย 1 ตัว');
   const seen = new Set();

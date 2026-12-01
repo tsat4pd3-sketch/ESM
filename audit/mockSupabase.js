@@ -1278,12 +1278,27 @@ const WF_GRID_FIXTURE = typeof location !== 'undefined' && new URLSearchParams(l
           steps: [{ key: 'issue', label: 'ผู้ตรวจ', sig_label: 'ออกโดย', kind: 'ack', assignee: { rule: 'perm_in_line', perm: 'bbs:record' } },
                   { key: 'check', label: 'Supervisor', sig_label: 'ตรวจสอบโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'bbs:check' } }] } } }]
   : null
+/* 📋 ?wfgrid=duty (01/12) — ใบ "หน้าที่หัวหน้างานประจำวัน" (แถว = หัวข้อหน้าที่ แบ่งกลุ่มตามระดับ) ⇒ ถ่ายรูป/สวีปจอแบบกลุ่ม */
+const WF_GRID_DUTY = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wfgrid') === 'duty'
+  ? [{ id: 'wfd-duty', key: 'supv_duty_daily', name: 'หน้าที่และความรับผิดชอบของหัวหน้างานประจำวัน', status: 'active', current_version_id: 'wfv-duty',
+      wf_versions: {
+        form_schema: { fields: [{ key: 'grid', type: 'checkgrid', label: 'หัวข้อบทบาทหน้าที่', rows: 'items', recordPerm: 'lpa:record', docKey: 'supv_duty_daily', rowNote: false,
+          marks: [{ key: 'ok', glyph: '/', label: 'ปฏิบัติตามหน้าที่ความรับผิดชอบ', color: 'green' }, { key: 'ng', glyph: '×', label: 'ไม่ปฏิบัติตามหน้าที่ความรับผิดชอบ', color: 'red' }],
+          groups: [
+            { key: 'dept', title: 'หัวหน้าแผนก', tier: 2, positions: ['dept_head'], note: true, rows: [{ key: 'r1', text: 'ประชุมและตรวจเช็คคำสั่งการผลิต' }, { key: 'r2', text: 'รายงานปัญหาคุณภาพประจำวัน' }] },
+            { key: 'group', title: 'หัวหน้ากลุ่ม', tier: 1, positions: ['line_leader'], note: true, rows: [{ key: 'r1', text: 'จัดเตรียมความพร้อม วัสดุอุปกรณ์ ชิ้นงาน' }, { key: 'r2', text: 'ตรวจสอบ เครื่องจักร เครื่องมือ อุปกรณ์ (POKAYOKE)' }] },
+            { key: 'section', title: 'ตรวจสอบภาพรวมโดยหัวหน้าส่วน', tier: 3, positions: ['section_head'], note: false, rows: [{ key: 'r1', text: 'ตรวจสอบภาพรวมโดยหัวหน้าส่วน' }] }] }] },
+        flow_schema: { binding: { subject: 'grid', period: 'month', perShift: false },
+          steps: [{ key: 'prepare', label: 'จัดทำโดย', sig_label: 'จัดทำโดย', kind: 'ack', assignee: { rule: 'perm_in_line', perm: 'lpa:record' } },
+                  { key: 'approve', label: 'อนุมัติโดย', sig_label: 'อนุมัติโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'lpa:manage', match: 'section' } }] } } }]
+  : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 const rowsFor = (table) => {
   if (table === 'display_rotations' && ROT_PATHS) {
     return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
   }
   if (table === 'wf_defs' && WF_GRID_FIXTURE) return WF_GRID_FIXTURE
+  if (table === 'wf_defs' && WF_GRID_DUTY) return WF_GRID_DUTY
   if (TABLE_FIXED[table]) return TABLE_FIXED[table]
   const fn = TABLE_ROWS[table]
   const base = fn ? ROWS.map((r, idx) => fn(r, idx + 1)) : ROWS

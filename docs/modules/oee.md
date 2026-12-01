@@ -1779,6 +1779,30 @@ user: *"ดู OEE รายพาร์ท หน้าเดียวกับ
 `recomputeSessionOee.mjs` (ตัวโหลด+คำนวณ) · `verifyOee.mjs` (เทียบกับค่าที่ stamp) · `lineFlow.json` (snapshot โหมดไลน์)
 ⚠️ **แซนด์บ็อกซ์ของ AI session ต่อเน็ตออกไป Supabase ไม่ได้** — ต้องดึงข้อมูลผ่าน MCP มาเป็นไฟล์ JSON ก่อน
 
+### 📸 snapshot ที่ 3 — `close_input_snapshot` (2026-12-01 · คำสั่ง user "เก็บ input ตอนปิดกะเป็น snapshot")
+
+**ที่มา (เคสจริง 01/12):** ต้องแก้ %P ของ 7 กะที่ปิดก่อน deploy (ชิ้นซ่อม/ชิ้นสงสัยไม่เข้าตัวเศษ %P)
+แล้วพบว่า **คิด %A ย้อนหลังให้ตรงของเดิมไม่ได้เลย — `A ที่คิดใหม่ ≠ A ที่ประทับ` ทั้ง 6 ใบ**
+⇒ แก้ได้แค่ "ตัวเศษ" ด้วยการคูณสัดส่วนกับค่าที่ประทับไว้ (ใบแรกยืนยันว่าถูก เพราะสองวิธีให้เลขตรงกันเป๊ะ)
+
+**เก็บอะไร** (`production_sessions.close_input_snapshot` jsonb · DR · nullable):
+
+| ชนิด | ช่อง | ใครชนะตอนคิดใหม่ |
+|---|---|---|
+| (ก) ทะเบียนที่เปลี่ยนทีหลังได้ | `machine_count` · `line_flow{flow_mode,parallel_stations}` · `affects_lanes` | 🔴 **snapshot ชนะเสมอ** (เพิ่มเครื่องปีหน้า เลขกะเก่าต้องไม่ขยับ) |
+| (ข) สิ่งที่คนกรอกตอนปิด | `mat_time_override` · `carry_qty_actual` · `carry_over_decisions` · `carry_stop_time` | 🔴 **ผู้เรียกที่ส่งค่ามาชนะ** — ใบที่ถูกตีกลับแล้วปิดใหม่ ต้องใช้คำตัดสิน *รอบใหม่* |
+
+🔴 **ชนิด (ข) ตัดสินด้วย "ผู้เรียกส่งมาไหม"** ⇒ พารามิเตอร์พวกนี้ใน `computeSessionOee`
+default เป็น `undefined` **ไม่ใช่ `{}`** (จอปิดกะส่งของรอบนี้เสมอ · จอที่คิดย้อนหลังไม่ส่ง = ได้ของที่ตรึงไว้)
+
+- เจ้าของกฎ `src/utils/oee.js` — `makeCloseInputSnapshot()` / `readCloseInputs()` / `CLOSE_INPUT_SNAPSHOT_V`
+- `computeSessionOee()` คืน `closeInputSnapshot` ของรอบนี้ ให้จอ stamp กลับลงใบได้ตรงๆ (แบบเดียวกับ `breakSnapshot`)
+- 🔴 กฎร่วมกับ snapshot ตัวอื่น: **ไม่มี = ถอยไปทะเบียนสด/ค่าที่ส่งมาเหมือนเดิมเป๊ะ · ห้ามบล็อก · ห้าม backfill กะเก่า**
+  (เดาทะเบียน/คำตัดสินของวันนั้นไม่ได้ — กะที่ปิดก่อน 01/12 จึงยังคิดย้อนไม่ตรงเหมือนเดิม **ตั้งใจ**)
+- ด่าน: `src/utils/__tests__/closeInputSnapshot.test.mjs` (8 เทส · รวมด่าน "stamp `break_snapshot` ที่ไหน
+  ต้อง stamp `close_input_snapshot` ที่นั่น")
+- migration `supabase/migrations/20261201c_close_input_snapshot_dr.sql` (เพิ่มคอลัมน์ nullable ย้อนได้)
+
 ### ⚠️ คำนวณ OEE กะเก่าย้อนหลัง = ได้เลขที่ต่างจาก stamp ด้วย 3 สาเหตุซ้อนกัน
 อย่าเข้าใจผิดว่า "คำนวณใหม่แล้วไม่ตรง = สูตรพัง":
 1. **กรอบกะเปลี่ยน** (สิ่งที่ตั้งใจแก้)
