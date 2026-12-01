@@ -120,7 +120,7 @@ test('ตัวเติมรายหัวข้อ — มีหลักฐ
   assert.ok(rows.every(r => r.mark === 'ok'));                       // ห้ามเติม × เด็ดขาด
   assert.equal(itemAutoCells(cfg, {}, {}, { sheetId: 's1' }).rows.length, 0);   // อ่านไม่ได้/ไม่มีหลักฐาน = ไม่เติม
   assert.equal(itemAutoCells({ ...cfg, marks: [{ key: 'done', glyph: '/' }] }, ev, {}, { sheetId: 's1' }).rows.length, 0);   // ไม่มีสัญลักษณ์ "ทำแล้ว" = ไม่เดา
-  assert.deepEqual(GRID_ITEM_AUTO.map(a => a.key), ['session_close', 'four_m', 'pokayoke', 'ppe']);
+  assert.deepEqual(GRID_ITEM_AUTO.map(a => a.key), ['session_close', 'four_m', 'pokayoke', 'ppe', 'qa_sheet', 'session_open', 'quality_problem', 'am']);
 });
 test('validateGrid — ตัวเติมรายหัวข้อที่ไม่รู้จัก = ผิด', () => {
   const bad = { ...DUTY, groups: [{ ...DUTY.groups[0], rows: [{ key: 'r1', text: 'x', auto: 'nope' }] }] };

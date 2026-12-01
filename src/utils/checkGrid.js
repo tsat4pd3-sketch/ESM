@@ -63,6 +63,11 @@ export const GRID_ITEM_AUTO = Object.freeze([
   { key: 'four_m',        label: 'มีการอนุมัติ/ตีกลับใบ 4M ของไลน์ในวันนั้น' },
   { key: 'pokayoke',      label: 'บันทึกผลตรวจ Poka-Yoke ของไลน์' },
   { key: 'ppe',           label: 'เช็คชื่อ + ตรวจ PPE พนักงานของไลน์' },
+  /* 01/12 user: "ถ้ามีข้อมูล QA ก็แปลว่าตรวจแล้ว" · "หลายข้อใช้หลักการนี้ได้ ถ้ามีข้อมูลก็ถือว่าทำแล้ว" */
+  { key: 'qa_sheet',      label: 'มีใบตรวจ QA ของไลน์ (ทุกขั้น รวมชิ้นแรก)' },
+  { key: 'session_open',  label: 'เปิดกะผลิตของไลน์ (รายงานการผลิตประจำวัน)' },
+  { key: 'quality_problem', label: 'มีรายงานปัญหาการผลิต หรือของเข้าถังเหลือง/แดง ของไลน์' },
+  { key: 'am',            label: 'บันทึกผลตรวจ AM ของเครื่อง/JIG ในไลน์' },
 ]);
 export const itemAutoOf = (k) => GRID_ITEM_AUTO.find(a => a.key === k) || null;
 /** สัญลักษณ์ "ทำแล้ว" ที่ตัวเติมใช้ — `cfg.autofillMap.pass` ก่อน · ไม่ตั้ง = `ok` ถ้ามีในฟอร์ม · ไม่มีเลย = null (ไม่เติม) */

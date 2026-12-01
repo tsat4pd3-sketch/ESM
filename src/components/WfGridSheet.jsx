@@ -23,6 +23,7 @@ import { loadRunDays, ranOn } from '../utils/runDays';
 import { loadCompanyCalendar } from '../utils/companyCalendar';
 import { checkDayState, CHECK_DAY } from '../utils/dailyCheckDay';
 import { getWorkDate, workDateOfTime, addDaysStr } from '../utils/workDate';
+import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import useIsMobile from '../utils/useIsMobile';
 import { askConfirm } from '../utils/askConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
@@ -247,6 +248,30 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
         const r = await fetchAllPages(() => supabase.from('pokayoke_checks').select('id, check_date, pokayoke_devices!inner(line_name)')
           .in('pokayoke_devices.line_name', fam).gte('check_date', from).lte('check_date', last), { orderBy: ['check_date', 'id'] });
         if (r.error || r.truncated) failed.push(itemAutoOf('pokayoke').label); else { ev.pokayoke = new Set(); r.rows.forEach(x => put('pokayoke', x.check_date)); }
+      }
+      if (want.has('qa_sheet')) {
+        const r = await fetchAllPages(() => supabase.from('qa_inspection_sheets').select('id, work_date')
+          .in('line_name', fam).gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('qa_sheet').label); else { ev.qa_sheet = new Set(); r.rows.forEach(x => put('qa_sheet', x.work_date)); }
+      }
+      if (want.has('session_open')) {
+        const r = await fetchAllPages(() => supabaseDR.from('production_sessions').select('id, work_date')
+          .in('line_name', fam).gte('work_date', from).lte('work_date', last).in('status', SESSION_STATUSES_REAL), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('session_open').label); else { ev.session_open = new Set(); r.rows.forEach(x => put('session_open', x.work_date)); }
+      }
+      if (want.has('quality_problem')) {
+        const a = await fetchAllPages(() => supabaseDR.from('prod_problem_reports').select('id, work_date')
+          .in('line_name', fam).eq('is_active', true).gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        const b = await fetchAllPages(() => supabaseDR.from('quality_bin_records').select('id, work_date')
+          .in('line_name', fam).eq('is_active', true).gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        if (a.error || a.truncated || b.error || b.truncated) failed.push(itemAutoOf('quality_problem').label);
+        else { ev.quality_problem = new Set(); [...a.rows, ...b.rows].forEach(x => put('quality_problem', x.work_date)); }
+      }
+      if (want.has('am')) {
+        const lo = `${from}T08:00:00+07:00`; const hi = `${addDaysStr(last, 1)}T08:00:00+07:00`;
+        const r = await fetchAllPages(() => supabaseDR.from('inspections').select('id, inspected_at, jigs!inner(line_name)')
+          .in('jigs.line_name', fam).gte('inspected_at', lo).lt('inspected_at', hi), { orderBy: ['inspected_at', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('am').label); else { ev.am = new Set(); r.rows.forEach(x => put('am', workDateOfTime(x.inspected_at))); }
       }
       if (want.has('ppe')) {
         const famIds = [...getLineFamilyIds(lines, lineObj.id)];
