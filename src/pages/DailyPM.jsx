@@ -106,6 +106,7 @@ export default function DailyPM() {
     setOpenSessionLines(res.openSessionLines)
     setRunByLine(res.runByLine)
     setMoFollow(res.moFollow)
+    if (res.techError) toast.error(`${tr('อ่านข้อช่างตรวจไม่สำเร็จ — เครื่องที่มีข้อช่างนับว่ารอช่าง')} (${res.techError})`)
     setLoading(false)
   }, [])
 
@@ -427,7 +428,11 @@ export default function DailyPM() {
                                 🧩 {x.station.name} — {tr('ขาด')} {x.missing.map(jigNameOf).join(', ')}
                               </span>
                             ))}
-                            {row.missing.filter(m => !inSt.has(m.jig_id)).map(m => <span key={m.jig_id} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', color: 'var(--muted)' }}>{m.machine_no ? `${m.machine_no} · ` : ''}{m.name}</span>)}
+                            {row.missing.filter(m => !inSt.has(m.jig_id)).map(m => {
+                              // 🔧 พนักงานตรวจแล้ว แต่ข้อช่างยังค้าง (01/12 · utils/amChecker.js) — บอกว่าค้างที่ช่าง ไม่ใช่พนักงานลืมตรวจ
+                              const tw = resultByJig[m.jig_id]?.techWait
+                              return <span key={m.jig_id} title={tw?.length ? `${tr('รอช่างตรวจ')}: ${tw.join(', ')}` : undefined} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', color: 'var(--muted)' }}>{m.machine_no ? `${m.machine_no} · ` : ''}{m.name}{tw && <b style={{ color: 'var(--amber)' }}> · 🔧 {tr('รอช่าง')}{tw.length ? ` ${tw.length} ${tr('ข้อ')}` : ''}</b>}</span>
+                            })}
                           </>)
                         })()}
                       </div>

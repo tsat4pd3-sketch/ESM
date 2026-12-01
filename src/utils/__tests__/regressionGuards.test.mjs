@@ -13536,3 +13536,20 @@ test('🛡️ mo-accept-uid-self-only — ห้าม stamp uid ของคน
     + '   กฎ: ลายเซ็นบนใบ = หลักฐานว่า "คนนี้กดจริง" — uid ของคนที่ไม่ได้กด ห้ามขึ้นใบ\n'
     + '   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน\n');
 });
+
+/* 🔧 ใบช่าง ≠ ใบพนักงาน (01/12 · utils/amChecker.js) — ทุกจุดที่ตัดสิน "กะนี้พนักงานตรวจ AM เครื่องนี้แล้ว"
+   ต้องตัดใบ `am_part='tech'` ออก ไม่งั้นช่างตรวจ 2 ข้อ = เครื่องขึ้นเขียวทั้งที่พนักงานยังไม่ได้ตรวจ 13 ข้อ */
+test('🛡️ am-tech-insp-excluded — ตัวตัดสินใบ AM ของกะ กรองใบช่างออก', () => {
+  const files = {
+    'src/lib/dailyAmBoard.js': /isTechInsp\(i\)/,
+    'src/lib/amMonthly.js': /isTechInsp\(i\)/,
+    'src/pages/PMCheckData.jsx': /isTechInsp\(i\)/,
+    'supabase/functions/pm-daily-scan/index.ts': /am_part === 'tech'/,
+  };
+  for (const [f, re] of Object.entries(files)) {
+    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    assert.match(src, re, `\n\n❌ ${f} ไม่กรองใบช่าง (am_part='tech') ออกจาก "พนักงานตรวจแล้ว" — ดู src/utils/amChecker.js\n`);
+  }
+  const board = stripComments(readFileSync(join(ROOT, 'src/lib/dailyAmBoard.js'), 'utf8'));
+  assert.match(board, /applyTechPending\(resultByJig/, '\n\n❌ loadDailyAm ไม่ใส่ข้อช่างค้าง — เครื่องขึ้นครบทั้งที่ช่างยังไม่ตรวจ\n');
+});

@@ -14,7 +14,8 @@ import CommitInput from '../components/CommitInput';
 import { DEPT_LABEL, EQUIP_TYPE_LABEL, CYCLE_PRESETS, cycleDaysOf, cycleLabel, freqForCycle, ymdBangkok } from '../lib/pmSchedule'
 import { addDays as addDaysYmd } from '../utils/pmUsage'
 import { loadPmTeams, pmTeamsSync, teamKind, teamKindOf, teamEquipTypeOf, clearPmTeamsCache, isAmTeam, teamLabel } from '../utils/pmTeams'
-import { AM_FREQS, AM_FREQ_META, amFreqOf, amFreqSetupIssue } from '../utils/amCheckFreq'   // 🗓️ รอบตรวจรายหัวข้อ AM (26/11)
+import { AM_FREQS, AM_FREQ_META, amFreqOf } from '../utils/amCheckFreq'   // 🗓️ รอบตรวจรายหัวข้อ AM (26/11)
+import { AM_CHECKERS, AM_CHECKER_META, amCheckerOf, amSheetSetupIssue } from '../utils/amChecker'   // 🔧 ข้อช่างตรวจ (01/12)
 // picker กลาง (single-source audit 2026-09-07) — ไลน์/เครื่อง/พาร์ท/กระบวนการ อ่านจากทะเบียน ไม่พิมพ์เอง
 import LineSelect from '../components/LineSelect'
 import MachineSelect from '../components/MachineSelect'
@@ -235,6 +236,16 @@ function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onCpImage,
             {AM_FREQS.map(f => (
               <button key={f} type="button" onClick={() => onChange({ am_check_freq: f })} style={S.freqBtn(amFreqOf(cp) === f)}
                 title={tr(AM_FREQ_META[f].short)}>{tr(AM_FREQ_META[f].label)}</button>
+            ))}
+          </div>
+          {/* 🔧 ผู้ตรวจ (01/12 · utils/amChecker.js) — ข้อช่างไม่อยู่ในใบพนักงาน · ช่างบันทึกที่ Daily Checker แท็บ "งานช่าง AM" */}
+          <label style={{ ...S.label, marginTop: 8 }}>{tr('ผู้ตรวจ (AM)')}</label>
+          <div style={S.freqBtns}>
+            {AM_CHECKERS.map(k => (
+              <button key={k} type="button" onClick={() => onChange({ am_checker: k })} style={S.freqBtn(amCheckerOf(cp) === k)}
+                title={k === 'tech' ? tr('ช่างของฝ่ายผลิตตรวจ — ไม่อยู่ในใบพนักงาน · บันทึกที่แท็บ "งานช่าง AM" (บัตรต้องเป็นช่าง)') : tr('พนักงานตรวจในใบ AM ปกติ')}>
+                {AM_CHECKER_META[k].icon} {tr(AM_CHECKER_META[k].label)}
+              </button>
             ))}
           </div>
         </div>
@@ -691,7 +702,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
     if (i < 0) return prev
     const src = prev[i]
     const copy = newCheckpoint({
-      name: src.name, type: src.type, category: src.category, checking_method: src.checking_method, am_check_freq: amFreqOf(src),
+      name: src.name, type: src.type, category: src.category, checking_method: src.checking_method, am_check_freq: amFreqOf(src), am_checker: amCheckerOf(src),
       unit: src.unit, group_name: src.group_name, axis: src.axis === 'Y' ? 'X' : 'Y',
       x_pos: src.x_pos, y_pos: src.y_pos, _frameKey: src._frameKey,
       image_path: src.image_path, _imgPreview: src._imgPreview,
@@ -775,7 +786,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
       if (lo != null && hi != null && lo >= hi) { setError(`${tr("จุดตรวจ")} "${c.name.trim()}" ${tr("ค่าต่ำสุด")} (${lo}) ${tr("ต้องน้อยกว่าค่าสูงสุด")} (${hi}) — ${tr("ไม่งั้นจะขึ้น NG ทุกครั้ง")}`); return }
     }
     // รูปหลายมุมได้ตั้งแต่ 1 รูปขึ้นไป ไม่บังคับจำนวน — 2 รูปขึ้นไปปัดดูรอบเครื่องได้ ยิ่งเยอะยิ่งลื่น
-    if (isAmTeam(department)) { const fIssue = amFreqSetupIssue(checkpoints); if (fIssue) { setError(tr(fIssue)); return } }
+    if (isAmTeam(department)) { const fIssue = amSheetSetupIssue(checkpoints); if (fIssue) { setError(tr(fIssue)); return } }   // 🔧 ต้องมีข้อพนักงาน + ทุกกะ 1 ข้อ
     if (editJig?.id && framesLoadErr) { setError(`${tr('โหลดรูปเครื่องไม่สำเร็จ')} (${framesLoadErr}) — ${tr('ยังบันทึกไม่ได้ กันรูปของแผนกอื่นถูกทับ · ปิดแล้วเปิดใหม่')}`); return }
     setSaving(true); setError('')
     try {
@@ -968,6 +979,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
             axis: c.type === 'variable' ? (c.axis ?? null) : null,
             category: c.category ?? null, checking_method: c.checking_method ?? null, unit: c.unit || null,
             am_check_freq: isAmTeam(department) ? amFreqOf(c) : 'shift',   // 🗓️ ใบ PM ไม่ใช้ — เก็บค่าเดิมทุกกะ
+            am_checker: isAmTeam(department) ? amCheckerOf(c) : 'operator',  // 🔧 ข้อช่างตรวจ (01/12) — ใบ PM ไม่ใช้ · วันเริ่มมีผล trigger ตั้งให้
             spc_enabled: c.spc_enabled !== false,   // 📈 SPC อุปกรณ์ (26/11) — ปิดรายข้อได้ (ตัวนับ/ข้อที่ไม่ใช่ค่ากระบวนการ)
             nominal: c.nominal !== '' && c.nominal != null ? Number(c.nominal) : null,
             lsl: c.lsl !== '' && c.lsl != null ? Number(c.lsl) : null,
