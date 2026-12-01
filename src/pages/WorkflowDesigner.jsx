@@ -235,7 +235,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
       <div style={card}><StepFlow steps={guide}
         waiting={firstOpen >= 0 ? `${tr('กรอกส่วน')} "${tr(parts[firstOpen].label)}" ${tr('ให้ครบ (ดู ⚠ ในส่วนนั้น)')}` : tr('คุณ — กด "ส่งขอเผยแพร่" ด้านล่าง')} /></div>
 
-      {record && <RecordRolloutCard canPublish={canPublish} sampleSec={sampleSec} onSample={setSampleSec} />}
+      {s.record === 'four_m' && <RecordRolloutCard canPublish={canPublish} sampleSec={sampleSec} onSample={setSampleSec} />}
 
       {!s.defId && !readOnly && (
         <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -305,7 +305,9 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
 
       <div style={card}>
         <div style={{ fontWeight: 800, marginBottom: 4 }}>{record ? '②' : '③'} {tr('ผู้อนุมัติ (เรียงตามลำดับ)')}</div>
-        {hint(record
+        {hint(s.record === 'wi_doc'
+          ? tr('ใบ WI การใช้โปรแกรม: 2 ขั้นตายตัว ผู้ตรวจสอบ → ผู้อนุมัติ (ผู้จัดทำ = คนกดส่งเซ็นที่ /wi-builder) · ปรับได้เฉพาะ "ใครทำขั้นนี้" · คนที่เซ็นขั้นแรกแล้วจะไม่ได้งานขั้นถัดไปของใบเดียวกัน')
+          : record
           ? tr('ใบ 4M: 2 ขั้นตายตัว SV → QA (ใบที่ไม่ต้องผ่าน QA ระบบข้ามขั้น QA เอง) · ปรับได้เฉพาะ "ใครทำขั้นนี้" · คนที่อนุมัติขั้น SV แล้วจะไม่ได้งานขั้น QA ของใบเดียวกัน')
           : tr('ใบจะเดินทีละขั้นจากบนลงล่าง · ใต้แต่ละขั้นบอกว่าขั้นนั้นจะส่งถึงใคร — ถ้าขึ้น ⛔ แปลว่าเผยแพร่แล้วใบจะค้าง'))}
         {errList(errsAt('step'))}
@@ -323,12 +325,12 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
                   <select value={preset} disabled={readOnly} onChange={e => {
                     const p = APPROVER_PRESETS.find(x => x.id === e.target.value);
                     if (!p) return setStep(i, { assignee: {} });
-                    const byLine = !!s.binding || record;
+                    const byLine = !!s.binding || s.record === 'four_m';
                     if (p.custom) return setStep(i, { assignee: { rule: byLine ? 'perm_in_line' : 'perm_in_unit', unit: byLine ? undefined : 'instance', match: byLine ? (record ? 'scope' : 'line') : undefined } });
                     setStep(i, { assignee: { ...p.assignee }, ...(p.id === 'creator' ? { kind: 'ack' } : {}) });
                   }} style={inp}>
                     <option value="">{tr('— เลือก —')}</option>
-                    {APPROVER_PRESETS.filter(p => (record ? p.id !== 'creator' : !p.recordOnly) || p.id === preset).map(p => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
+                    {APPROVER_PRESETS.filter(p => (record ? p.id !== 'creator' && (!p.recordOnly || s.record === 'four_m') : !p.recordOnly) || p.id === preset).map(p => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
                   </select></Field>
                 <Field label={tr('ผู้รับทำอะไรได้')}>
                   <select value={st.kind || 'approve'} disabled={readOnly || record} onChange={e => setStep(i, { kind: e.target.value })} style={inp}>
@@ -375,7 +377,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
               </div>
               {kw && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 4 }}>⚠ {tr(kw)}</div>}
               {st.skip_if && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>↷ {tr('ข้ามขั้นนี้เมื่อใบไม่ต้องผ่าน QA')}</div>}
-              <StepPreview step={st} section={record ? sampleSec : s.ownerSection} />
+              <StepPreview step={st} section={s.record === 'four_m' ? sampleSec : s.ownerSection} />
               {errList(errsAt('step', i))}
             </div>
           );

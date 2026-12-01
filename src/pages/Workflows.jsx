@@ -6,6 +6,7 @@
    🔴 กดซ้อน/ใบเปลี่ยนระหว่างเปิด = RPC ปฏิเสธ (step_rev) แล้วจอโหลดใหม่
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import Page from '../components/Page';
@@ -293,6 +294,12 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ผู้เปิด')}: {inst.created_by_name || '—'} · {tr('ส่วนงาน')}: {inst.section || '—'} · {fmt(inst.created_at)} · v{version?.version_no ?? '?'}</span>
       </div>
       {inst.title && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>{inst.title}</div>}
+      {/* 📘 ใบ WI การใช้โปรแกรม (01/12) — ตัวเอกสารอยู่ที่ /wi-builder · ผู้ตรวจสอบ/ผู้อนุมัติต้องเห็นเนื้อหาก่อนกด */}
+      {inst.subject_kind === 'wi_doc' && inst.subject_key && (
+        <div style={{ marginBottom: 10 }}>
+          <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📘 {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
+        </div>
+      )}
       <StepFlow steps={flow.steps} waiting={flow.waiting} unknown={!flow.known} style={{ marginBottom: 12 }} />
       {inst.status === 'in_progress' && !inst.blocked_reason && openCount > 1 && (
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('ขั้นนี้มีผู้มีสิทธิ์อนุมัติ')} {openCount} {tr('คน — ใครกดก่อนก็ได้')}</div>

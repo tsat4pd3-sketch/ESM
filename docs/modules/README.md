@@ -16,6 +16,7 @@
 | 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08 · ยกจากเว็บ TSAT4 Activity 2026-11-29) | `docs/modules/activity-cfo.md` |
 | 💬 AskBot — แชทถามข้อมูลในระบบ (ปุ่มลอยขวาล่าง · ขั้นที่ 1 ยังไม่มี AI · 2026-11-19) | `docs/modules/askbot.md` |
 | 🔗 Audit AM↔PM ทั้งโปรเจค — 2 ระบบ AM ไม่ sync · null due = "ปกติ" · ลำดับแก้ 3 รอบ (2026-10-08 · ยังไม่แก้) | `docs/modules/am-pm-linkage-audit.md` |
+| 📘 WI การใช้โปรแกรม — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ช่องเซ็นผ่าน e-Workflow `wi_doc` (`/wi-builder` · 2026-12-01) | `docs/modules/wi-builder.md` |
 | 🦺 BBS — สังเกตพฤติกรรมความปลอดภัย (Behavior-Based Safety · paperless · 2026-08-21) | `docs/modules/bbs-safety.md` |
 | 🌳 ชั้น BOM ที่แก้ได้ + ผูกขั้นตอน (PFC/OP) — `/products` แท็บ BOM (2026-09-16) | `docs/modules/bom-levels.md` |
 | ด่านใน `npm run build` — ที่มาของแต่ละด่าน + เคสจริงที่ทำให้ต้องมี | `docs/modules/build-gates.md` |

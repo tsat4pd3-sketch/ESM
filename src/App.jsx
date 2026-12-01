@@ -148,7 +148,8 @@ const Activity = lazy(() => import('./pages/Activity'));   // 🎯 หมวด�
 const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻️ 5S ต่อฐานข้อมูลแล้ว (27/11 · ยกจากระบบ Core · loop smf01)
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
-const Workflows = lazy(() => import('./pages/Workflows'));             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
+const Workflows = lazy(() => import('./pages/Workflows'));
+const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน (Key User → admin เผยแพร่)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
@@ -192,6 +193,8 @@ export const NAV_ITEMS = [
   { to: '/obeya',       icon: '🏛️', label: 'OBEYA (KPI · SQDCM · งานค้าง)', group: 'ภาพรวม' },
   /* 🧩 ใบงานออนไลน์ (e-Workflow · 13/11) — ใบที่ Key User ออกแบบเอง · เปิดใบ/อนุมัติของทุกฝ่าย = ของทุกคน */
   { to: '/workflows',   icon: '✍️', label: 'ใบงานออนไลน์ (e-Workflow)', group: 'ภาพรวม' },
+  /* 📘 WI การใช้โปรแกรม (01/12 · คำสั่ง user) — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ผู้ตรวจสอบ/ผู้อนุมัติเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc` */
+  { to: '/wi-builder',  icon: '📘', label: 'WI การใช้โปรแกรม', group: 'ภาพรวม' },
   /* 📦 อัพเดทโปรแกรม — รายการสิ่งที่เพิ่ม/แก้ไปในระบบ อ่านจากประวัติการแก้จริง (git) ไม่ใช่ลิสต์ที่พิมพ์มือ
        อยู่หมวดภาพรวมเพราะเป็นของทุกคน (ทีมงานอยากรู้ว่าของที่แจ้งไปแก้แล้วยัง · ผู้มาเยี่ยมชมอยากรู้ว่าระบบยังมีคนดูแล) */
   { to: '/program-update', icon: '📦', label: 'อัพเดทโปรแกรม',    group: 'ภาพรวม' },
@@ -2567,6 +2570,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               } />
               <Route path="/workflows" element={
                 <RoleRoute path="/workflows" userRole={role}><Workflows /></RoleRoute>
+              } />
+              <Route path="/wi-builder" element={
+                <RoleRoute path="/wi-builder" userRole={role}><WiBuilder /></RoleRoute>
               } />
               <Route path="/workflow-designer" element={
                 <RoleRoute path="/workflow-designer" userRole={role}><WorkflowDesigner /></RoleRoute>
