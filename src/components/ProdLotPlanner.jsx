@@ -41,7 +41,7 @@ import { breakIntervalsIn } from '../utils/oee';
 import { loadMinAlerts } from '../lib/minDemandOps';
 import MinDemandPanel from './MinDemandPanel';
 import { buildHorizon, assignShifts, horizonSummary, orderAcrossHorizon, SEG_HOURS, SHIFT_LABEL } from '../utils/planHorizon';
-import { layoutLots } from '../utils/planTimeline';
+import { layoutLots, makePinBase } from '../utils/planTimeline';
 import PlanTimeline from './PlanTimeline';
 import FilterBar from './FilterBar';
 import LineSelect from './LineSelect';
@@ -137,6 +137,10 @@ export default function ProdLotPlanner({
   const [useOtHoliday, setUseOtHoliday] = useState(false);
   const [lots, setLots]   = useState([]);
   const [orders, setOrders] = useState([]);
+  /* ⏱️ "ตอนนี้" ของเลนของจริง — อัปเดตตอนโหลดข้อมูล ไม่ตั้ง timer
+     (ใบที่ยังไม่ปิดวาดถึงเวลานี้ · ค่าค้างไม่กี่นาทีไม่ทำให้อ่านผิด แต่ timer ทุกวินาที
+      = re-render ทั้งไทม์ไลน์ทิ้งๆ) */
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [ordersErr, setOrdersErr] = useState(null);   // โหลดใบผลิตไม่ได้ ≠ "ยังไม่มีใครผลิต" — ต้องเขียนบนจอ
   const [dies, setDies]   = useState([]);          // die_sets + ความสูงจาก equipment_die
   const [rules, setRules] = useState([]);
@@ -190,7 +194,7 @@ export default function ProdLotPlanner({
     setLoading(true);
     const [lotRes, dieRes, ruleRes, sessRes, brkRes] = await Promise.all([
       supabaseDR.from('production_plan_lots')
-        .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, machine_no, die_no, status, prod_order_id, due_date, source, setup_min_est, note, cancel_reason, planned_by')
+        .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, machine_no, die_no, status, prod_order_id, due_date, source, setup_min_est, note, cancel_reason, planned_by, start_offset_min')
         .gte('work_date', date).lte('work_date', lastDate).eq('line_name', lineName),
       supabaseDR.from('die_sets').select('id, set_code, mat_no, mat_no_2, part_name, line_name, equipment_die(die_height_mm)').eq('is_active', true),
       supabaseDR.from('press_setup_rules').select('*').eq('is_active', true),
@@ -213,7 +217,7 @@ export default function ProdLotPlanner({
       const sids = (sessRes.data || []).map(s => s.id);
       if (sids.length) {
         const r = await fetchByIds(sids, part => supabaseDR.from('prod_orders')
-          .select('id, mat_no, prod_no, qty, qty_ok, qty_actual, status, is_manual, opened_at')
+          .select('id, mat_no, prod_no, qty, qty_ok, qty_actual, status, is_manual, opened_at, confirmed_at, stopped_at')
           .in('session_id', part));
         if (alive()) {
           setOrders(r.rows);
@@ -221,7 +225,7 @@ export default function ProdLotPlanner({
         }
       } else if (alive()) { setOrders([]); setOrdersErr(null); }
     }
-    if (alive()) { setLoading(false); setDirty(false); }
+    if (alive()) { setNowMs(Date.now()); setLoading(false); setDirty(false); }
   }, [lineName, date, lastDate]);
 
   /* 🔴 guard stale-response (กฎเหล็ก db-write-rules ข้อ 4) — จอนี้ยิงคิวรีตาม state
@@ -268,11 +272,16 @@ export default function ProdLotPlanner({
   /* ── 🔗 วางคิวลงบนขอบเขตจริง แล้วดูว่าล็อตไหน "ตกกะไหน" ────────────────────────────
      🔴 คำนวณที่นี่ **ที่เดียว** แล้วส่งต่อให้ทั้งหัวสรุป · ตาราง · ปุ่มบันทึก
         (ให้ไทม์ไลน์คิดเองอีกรอบ = 2 จอตอบคนละเลข — บทเรียนเดิมของโมดูลนี้) */
+  /* 🧲 ต้นทางของเวลาที่คนตรึงเอง = ต้นกะของล็อตนั้น — **ตัวเดียวกับที่ส่งให้ไทม์ไลน์**
+     (คนละตัว = หัวสรุปกับไทม์ไลน์ตอบคนละเวลา ซึ่งเป็นบทเรียนเดิมของโมดูลนี้) */
+  const pinBase = useMemo(() => makePinBase({ segments: horizon.segments, startMs: horizon.startMs }),
+    [horizon.segments, horizon.startMs]);
   const lay = useMemo(() => layoutLots({
     lots, ctOf, pairOf, dieOf, rule,
     startMs: horizon.startMs, endMs: horizon.endMs, breaks, closed: horizon.closed,
     rowSpanMs: SEG_HOURS * 3600000,          // 1 บรรทัดที่คนมอง = 1 กะ (ดู planTimeline §ช่องนามธรรม)
-  }), [lots, ctOf, pairOf, dieOf, rule, horizon, breaks]);
+    pinBase,
+  }), [lots, ctOf, pairOf, dieOf, rule, horizon, breaks, pinBase]);
   const landing = useMemo(() => assignShifts(lay.boxes, horizon.segments), [lay.boxes, horizon.segments]);
   const landingOf = useMemo(() => Object.fromEntries(landing.map(a => [a.id, a])), [landing]);
   const hz = useMemo(() => horizonSummary({
@@ -580,6 +589,18 @@ export default function ProdLotPlanner({
             closed={horizon.closed} segments={horizon.segments} skipped={horizon.skipped}
             editable={mayWrite} nameOfMat={nameOfMat}
             onReorder={(next) => { setLots(next); setDirty(true); }}
+            /* 🧲 ปล่อยบนพื้นราง = ตรึงเวลาเริ่ม / ข้ามกะ-ข้ามวัน (01/12 · user เลือกแบบ ค)
+               🔴 ตรึงแล้วยัง **ไม่เขียนฐาน** — ต้องกด "บันทึกแผน" เหมือนการลากสลับลำดับ
+               🔴 ปล่อยไม่สำเร็จ ต้องบอกด้วย toast ห้ามเงียบ (คนจะคิดว่าตรึงแล้ว) */
+            onPin={(next, info) => {
+              if (info?.failed) { toast.error(tr('อ่านตำแหน่งที่ปล่อยไม่ได้ — ยังไม่ตรึงเวลา ลองลากช้าลงอีกครั้ง')); return; }
+              setLots(next); setDirty(true);
+              if (info?.unpinned) toast.success(tr('ปลดตรึงเวลาแล้ว — ระบบคิดเวลาให้ตามคิว'));
+            }}
+            /* 📡 ใบผลิตจริงของไลน์นี้ — เลนที่ 2 ใต้กรอบแผน **อ่านอย่างเดียว**
+               (01/12 · user "เห็นว่ามีงานอะไรที่ผลิตเปิดไว้บ้าง ตรงมั้ย มอนิเตอร์ตรงนี้")
+               🔴 ส่งไปแค่ดู — การลากกรอบแผนไม่เขียน `prod_orders` สักแถว */
+            actualOrders={orders} nowMs={nowMs}
           />
           {/* 🔴 ปฏิทินยังไม่โหลด = ยังไม่ได้เช็ควันหยุด ต้องเขียนบนจอ ห้ามเงียบ */}
           {horizon.calendarUnknown && (
