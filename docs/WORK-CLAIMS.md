@@ -22,12 +22,12 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-01 · ประวัติเบิก-ส่ง: แยก "ส่งไม่ครบ" (สโตร์ส่งขาด) ออกจาก "รับไม่ครบ" (ไลน์รับขาดจากที่ส่ง) · แตะ: `src/utils/requestHistory.js` `src/utils/__tests__/requestHistory.test.mjs` `src/components/LineRequestHistory.jsx` `src/i18n/en.js` · ไม่มี migration
-- หลัก · เริ่ม 2026-12-01 11:05 · ช่อง "ผู้รับ MO" ผูก `accepted_by_uid` ตอนรับงาน (ออดิทเจอ 15/15 ใบไม่ผูกบัญชี ⇒ ช่องเซ็นว่างถาวร) · แตะ: `src/utils/mtnStepPerm.js` (helper ใหม่) `src/pages/MtnRepair.jsx` (StepModal ขั้น assign) `src/utils/__tests__/mtnStepPerm.test.mjs` `docs/modules/mtn-work-order.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-01 · หน้าสร้าง WI การใช้โปรแกรม (`/wi-builder` · ช่องเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc`) · แตะ: `src/pages/WiBuilder.jsx` (ใหม่) `src/lib/wiPrint.js` (ใหม่) `src/utils/wiDoc.js` (ใหม่) `src/App.jsx` (route+เมนู) `docs/modules/wi-builder.md` (ใหม่) · migration ใหม่: ตาราง `wi_documents` · bucket `wi-images` · trigger `wf_wi_sync` บน wf_instances · RPC `wi_submit` · seed doc_forms/permission
 
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-01 · หลัก · ช่อง **"ผู้รับ MO" ผูกบัญชีคนที่กดรับงาน** (ปิดช่องโหว่จากออดิท — ว่าง 15/15 ใบ เพราะตัวรับค่า PersonSelect ทิ้ง `res.uid`) · กติกาใหม่ `signerUidIfSelf()` ใน `utils/mtnStepPerm.js`: stamp uid ได้ต่อเมื่อชื่อในช่อง = บัญชีที่กำลังกด (🔴 หยิบ `res.uid` จาก picker มาใส่ตรงๆ = ลายเซ็นปลอมของคนที่ไม่ได้กด) + กล่องเหลืองเตือนตั้งแต่ตอนกรอกว่าช่องจะว่างบนกระดาษ · ไฟล์หลัก `src/utils/mtnStepPerm.js` `src/pages/MtnRepair.jsx` `docs/modules/mtn-work-order.md` · ด่าน `mo-accept-uid-self-only` + 3 เทส · ไม่มี migration · ใบเก่า 15 ใบแก้ย้อนหลังไม่ได้
 - 2026-12-01 · หลัก · ✅ ป้ายรายงานเทียบตัดแบบ SAP "⚠ ตัด 2 ทาง" → "มีล็อตเริ่มในช่วงนี้" (ตรวจแล้วไม่มีใบผลิตตัดซ้ำหลังมีล็อต) + ถังเหลืองชี้ชื่อหน้า Stock Management แทน "สต็อกในไลน์" · ไม่มี migration
 
 - 2026-12-01 · หลัก · **ออดิทช่องเซ็นว่างทั้งฐาน** (2,453 ใบที่มีเลข MO): ฟอร์ม MTN ว่าง 40 จุด (ผู้ออก M/O 24 · ผู้รับ MO 15 · ผจก.ต้นสังกัด 1) · ฟอร์ม JIG ว่าง 114 จุด — **103 ใบมี `checker_sign` อยู่แล้วแต่ใบพิมพ์ส่ง null** ⇒ แก้ `moTechSignBox()` ให้คืนช่อง `sign` (ขา checker = checker_sign · ขา tech = null ห้ามยืม) + ใบพิมพ์ใช้ `sgn(t.uid, t.sign)` ⇒ ว่างเหลือ 11 ใบ · ไฟล์หลัก `src/utils/mtnMoForm.js` `src/pages/MtnRepair.jsx` `docs/modules/mtn-work-order.md` · ด่าน `sgn(t.uid, null)` ใน regressionGuards + 2 เทสใน mtnMoForm.test.mjs · ไม่มี migration · ที่เหลือแก้ฝั่งคน: ตั้งลายเซ็นโปรไฟล์ (คืน 20 ใบ) · 19 ใบชื่อไม่ผูกบัญชี แก้ย้อนหลังไม่ได้
