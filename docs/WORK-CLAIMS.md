@@ -26,6 +26,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก · เริ่ม 2026-12-01 · ใบตรวจแบบตาราง (e-Workflow) รองรับ **แถว = หัวข้อหน้าที่ แบ่งกลุ่มตามระดับ** (ใบ "หน้าที่หัวหน้างานประจำวัน" APRON ASSY) · แตะ: `src/utils/checkGrid.js` `src/components/WfGridSheet.jsx` `src/components/WfGridFieldEditor.jsx` `src/lib/gridPrint.js` · DB Main: `wf_grid_cells`/`wf_grid_row_notes` + `wf_grid_can_write` · `docs/modules/e-workflow.md` · ⚠️ i18n รอบ 12 แตะไฟล์ 3 ตัวแรกได้ — ผมแก้ตรรกะ ถ้าชนจะ merge ให้
 - หลัก · เริ่ม 2026-12-01 · i18n รอบ 12 — กวาดข้อความไทยที่เหลือในโหมด EN ทั้งระบบ (เตรียม rollout) · แตะ: `src/i18n/en.js` + ห่อ `tr()` ในหน้า/คอมโพเนนต์/utils ที่ยังเป็นไทย (ไม่แตะตรรกะ · ไม่มี migration) · ไฟล์ใช้ร่วม `src/App.jsx` แตะเฉพาะป้ายข้อความ
 
+- หลัก · เริ่ม 2026-12-01 09:40 · เพิ่ม role `qsm` (ระบบคุณภาพ-สิ่งแวดล้อม-ความปลอดภัย) + QSM เป็นหน่วยสนับสนุนในทะเบียนไลน์ · แตะ: enum `user_role` · `role_permissions` · `permission_catalog`(ถ้าจำเป็น) · `production_lines` (แถว QSM) · `profiles` 1 บัญชี · `src/utils/roleMeta.js` · `src/i18n/en.js` · `docs/modules/role-system.md` · migration `20261201_role_qsm_main.sql`
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
