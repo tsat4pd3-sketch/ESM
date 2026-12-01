@@ -28,6 +28,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-01 · หลัก · ใบหน้าที่หัวหน้างาน: ข้อ 4M เติมจาก "มีใบ 4M บันทึกในวันนั้น" (work_date · ทุกสถานะ) แทน "มีการอนุมัติ/ตีกลับ" — พ.ย. 3 → 23 วัน · ไฟล์ `src/components/WfGridSheet.jsx` `src/utils/checkGrid.js` `docs/modules/e-workflow.md` · ไม่มี migration
 - 2026-12-01 · หลัก · ใบหน้าที่หัวหน้างาน v5: เติมจากระบบเป็น **10/14 ข้อ** ตามหลัก user "มีข้อมูล = ทำแล้ว" (เพิ่ม ใบ QA ทุกขั้น · เปิดกะ · ปัญหา/ถัง · AM) · ไฟล์ `src/utils/checkGrid.js` `src/components/WfGridSheet.jsx` `docs/modules/e-workflow.md` · ไม่มี migration
 - 2026-12-01 · หลัก · ใบ "หน้าที่หัวหน้างานประจำวัน" (`supv_duty_daily` v3): **เติมจากระบบ 4 หัวข้อ** (ปิดกะ · 4M · Poka-Yoke · PPE · อ่านทั้งครอบครัวไลน์ · มีบันทึก = ทำแล้ว · ไม่มี = เว้นว่าง) + ผู้จัดการเข้ากลุ่มหัวหน้าส่วน · ไฟล์หลัก `src/utils/checkGrid.js` (`GRID_ITEM_AUTO` · `itemAutoCells`) `src/components/WfGridSheet.jsx` `WfGridFieldEditor.jsx` `src/lib/gridPrint.js` `docs/modules/e-workflow.md` · ไม่มี migration (แก้ใบงานเป็นเวอร์ชันใหม่ผ่าน MCP)
 - 2026-12-01 · หลัก · **i18n รอบ 13** โหมด EN: ข้อความ toast/confirm/checkWrite/askConfirm ทั้งระบบ — codemod ห่อ `tr()` ที่ call site 179 ไฟล์ 1,748 จุด · en.js +1,417 คีย์ · ของกลาง `signConfirm.js`/`askConfirm.js` ผ่าน tr · ด่าน 2 ตัวรับ tr() ครอบข้อความ · ไฟล์หลัก `src/i18n/en.js` `docs/modules/i18n.md` §รอบ 13 · ไม่มี migration

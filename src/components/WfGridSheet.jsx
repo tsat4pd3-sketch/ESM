@@ -238,11 +238,10 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
         if (r.error || r.truncated) failed.push(itemAutoOf('session_close').label); else { ev.session_close = new Set(); r.rows.forEach(x => put('session_close', x.work_date)); }
       }
       if (want.has('four_m')) {
-        const lo = `${from}T08:00:00+07:00`; const hi = `${addDaysStr(last, 1)}T08:00:00+07:00`;
-        const r = await fetchAllPages(() => supabase.from('four_m_logs').select('id, sv_approved_at, approved_at').in('line_name', fam)
-          .or(`and(sv_approved_at.gte.${lo},sv_approved_at.lt.${hi}),and(approved_at.gte.${lo},approved_at.lt.${hi})`), { orderBy: ['id'] });
-        if (r.error || r.truncated) failed.push(itemAutoOf('four_m').label);
-        else { ev.four_m = new Set(); r.rows.forEach(x => { put('four_m', workDateOfTime(x.sv_approved_at)); put('four_m', workDateOfTime(x.approved_at)); }); }
+        /* 01/12 user: "มีใบ 4M บันทึกในวันนั้น" — นับตามวันที่ของใบ (work_date) ทุกสถานะ */
+        const r = await fetchAllPages(() => supabase.from('four_m_logs').select('id, work_date').in('line_name', fam)
+          .gte('work_date', from).lte('work_date', last), { orderBy: ['work_date', 'id'] });
+        if (r.error || r.truncated) failed.push(itemAutoOf('four_m').label); else { ev.four_m = new Set(); r.rows.forEach(x => put('four_m', x.work_date)); }
       }
       if (want.has('pokayoke')) {
         const r = await fetchAllPages(() => supabase.from('pokayoke_checks').select('id, check_date, pokayoke_devices!inner(line_name)')
