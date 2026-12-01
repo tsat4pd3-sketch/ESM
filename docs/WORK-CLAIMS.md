@@ -21,12 +21,12 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-01 11:05 · ช่อง "ผู้รับ MO" ผูก `accepted_by_uid` ตอนรับงาน (ออดิทเจอ 15/15 ใบไม่ผูกบัญชี ⇒ ช่องเซ็นว่างถาวร) · แตะ: `src/utils/mtnStepPerm.js` (helper ใหม่) `src/pages/MtnRepair.jsx` (StepModal ขั้น assign) `src/utils/__tests__/mtnStepPerm.test.mjs` `docs/modules/mtn-work-order.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-01 · หน้าสร้าง WI การใช้โปรแกรม (`/wi-builder` · ช่องเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc`) · แตะ: `src/pages/WiBuilder.jsx` (ใหม่) `src/lib/wiPrint.js` (ใหม่) `src/utils/wiDoc.js` (ใหม่) `src/App.jsx` (route+เมนู) `docs/modules/wi-builder.md` (ใหม่) · migration ใหม่: ตาราง `wi_documents` · bucket `wi-images` · trigger `wf_wi_sync` บน wf_instances · RPC `wi_submit` · seed doc_forms/permission
 
 ## ต้องคุยกัน
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-01 · หลัก · ช่อง **"ผู้รับ MO" ผูกบัญชีคนที่กดรับงาน** (ปิดช่องโหว่จากออดิท — ว่าง 15/15 ใบ เพราะตัวรับค่า PersonSelect ทิ้ง `res.uid`) · กติกาใหม่ `signerUidIfSelf()` ใน `utils/mtnStepPerm.js`: stamp uid ได้ต่อเมื่อชื่อในช่อง = บัญชีที่กำลังกด (🔴 หยิบ `res.uid` จาก picker มาใส่ตรงๆ = ลายเซ็นปลอมของคนที่ไม่ได้กด) + กล่องเหลืองเตือนตั้งแต่ตอนกรอกว่าช่องจะว่างบนกระดาษ · ไฟล์หลัก `src/utils/mtnStepPerm.js` `src/pages/MtnRepair.jsx` `docs/modules/mtn-work-order.md` · ด่าน `mo-accept-uid-self-only` + 3 เทส · ไม่มี migration · ใบเก่า 15 ใบแก้ย้อนหลังไม่ได้
 - 2026-12-01 · หลัก · ประวัติเบิก-ส่ง: ผลใหม่ `sent_short` "ส่งไม่ครบ" (ไลน์รับครบตามที่สโตร์ส่ง แต่ส่ง < ขอ) แยกจาก "รับไม่ครบ" (รับ < ส่ง) + การ์ด/ตัวกรอง · ข้อมูลจริง 2 ใบเปลี่ยนป้าย · ไฟล์หลัก `src/utils/requestHistory.js` `src/components/LineRequestHistory.jsx` `docs/modules/store-board-workflow.md` · ไม่มี migration
 - 2026-12-01 · หลัก · ✅ ป้ายรายงานเทียบตัดแบบ SAP "⚠ ตัด 2 ทาง" → "มีล็อตเริ่มในช่วงนี้" (ตรวจแล้วไม่มีใบผลิตตัดซ้ำหลังมีล็อต) + ถังเหลืองชี้ชื่อหน้า Stock Management แทน "สต็อกในไลน์" · ไม่มี migration
 
