@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 11:05 · ช่อง "ผู้รับ MO" ผูก `accepted_by_uid` ตอนรับงาน (ออดิทเจอ 15/15 ใบไม่ผูกบัญชี ⇒ ช่องเซ็นว่างถาวร) · แตะ: `src/utils/mtnStepPerm.js` (helper ใหม่) `src/pages/MtnRepair.jsx` (StepModal ขั้น assign) `src/utils/__tests__/mtnStepPerm.test.mjs` `docs/modules/mtn-work-order.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-01 · หน้าสร้าง WI การใช้โปรแกรม (`/wi-builder` · ช่องเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc`) · แตะ: `src/pages/WiBuilder.jsx` (ใหม่) `src/lib/wiPrint.js` (ใหม่) `src/utils/wiDoc.js` (ใหม่) `src/App.jsx` (route+เมนู) `docs/modules/wi-builder.md` (ใหม่) · migration ใหม่: ตาราง `wi_documents` · bucket `wi-images` · trigger `wf_wi_sync` บน wf_instances · RPC `wi_submit` · seed doc_forms/permission
 
 ## ต้องคุยกัน
