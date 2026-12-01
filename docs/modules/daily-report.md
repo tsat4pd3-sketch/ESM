@@ -2037,8 +2037,15 @@ Alarm History บน `/line-oee` เอาค่านี้ไปวาดส�
 
 ### จุดที่ stamp
 - `handleCloseSession` → payload ทั้ง 2 ทาง (`pending_close` ของหัวหน้ากลุ่ม + `closed` ของ SV+)
-- ปุ่ม **"คำนวณ OEE ใหม่"** (บันทึกเวลา) → stamp `ct_snapshot` + `break_snapshot` พร้อม A/P/Q
+- ปุ่ม **"คำนวณ OEE ใหม่"** (บันทึกเวลา) → stamp `ct_snapshot` + `break_snapshot` + `close_input_snapshot` พร้อม A/P/Q
 - `handleApproveClose` **ไม่แตะ** (พลิกสถานะเท่านั้น) ⇒ snapshot ที่เขียนตอน `pending_close` อยู่ต่อ
+
+### 📸 snapshot ตัวที่ 3 — `close_input_snapshot` (01/12 · คำสั่ง user)
+**ที่มา:** 01/12 แก้ %P ของ 7 กะที่ปิดก่อน deploy แล้วพบว่า **คิด %A ย้อนหลังให้ตรงของเดิมไม่ได้เลย**
+เพราะ input ที่หัวหน้ากรอกบนฟอร์มปิดกะ (ช่วงเวลา MAT ที่แก้มือ · คำตัดสิน/เวลาหยุด/ยอดของใบยกยอด)
+และทะเบียนที่เปลี่ยนทีหลังได้ (จำนวนเลน · `flow_mode` · เครื่องที่ครอบหลายเลน) **ไม่ได้ถูกเก็บไว้กับใบกะ**
+🔴 **ทุกจุดที่ stamp `break_snapshot` ต้อง stamp `close_input_snapshot` ด้วย** (มีด่านใน
+`src/utils/__tests__/closeInputSnapshot.test.mjs`) · กติกาเต็ม → `docs/modules/oee.md` §snapshot ที่ 3
 
 ### ขนาด (egress — กฎเขียน DB ข้อ 11)
 เก็บเฉพาะนโยบายที่เข้าเงื่อนไขกะ/กระบวนการนั้น (ปกติ 3–5 แถว ≈ 0.6–0.8 KB/กะ) · จอที่ `select('*')`
