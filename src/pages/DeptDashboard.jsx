@@ -5,7 +5,7 @@ import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
 import { OBEYA_TITLE, OBEYA_ICON } from '../utils/obeyaPage';
-import { wavg, orderPlanQty, dtMinBySession, oeeTargetForLines, buildCtMap, sessionProducedQty, ppmFromDefects, fmtPpm, QBIN_EMBED } from '../utils/oee';
+import { wavg, orderPlanQty, dtMinBySession, oeeTargetForLines, buildCtMap, sessionProducedQty, ppmFromDefects, fmtPpm, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
 import { liveOeeByLine } from '../lib/liveLineOee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { loadBreakPolicies, fetchOeeTargets, loadCtProducts, loadCtKanban } from '../utils/oeeMasters';
@@ -182,11 +182,11 @@ async function loadProduction(ctx) {
      → ผ่าน fetchByIds ทุกคิวรีที่ยิงด้วย id list (QC audit 2026-08-20 · T3-14) */
   const [ordRes, dtRes, defRes, { data: prods }, dt7Res] = await Promise.all([
     fetchByIds(ids, c => supabaseDR.from('prod_orders').select('id, session_id, status, qty, qty_ok, qty_actual, qty_target, mat_no, opened_at').in('session_id', c)),
-    fetchByIds(ids, c => supabaseDR.from('downtime_logs').select('id, session_id, duration_min, started_at, ended_at, machine_no, description, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
+    fetchByIds(ids, c => supabaseDR.from('downtime_logs').select('id, session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
     /* prod_orders(mat_no)/is_trial/excl_from_q/QBIN_EMBED = ให้ OEE สดของกะที่ยังเปิดคิด %P/%Q ตามกฎเดียวกับจออื่น (11/11) */
-    fetchByIds(ids, c => supabaseDR.from('defect_logs').select(`id, session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), dr_defect_types(excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
+    fetchByIds(ids, c => supabaseDR.from('defect_logs').select(`id, session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
     loadPairMap().then(data => ({ data })),   // cache ทะเบียนสินค้ากลาง (25/09)
-    fetchByIds(ids7, c => supabaseDR.from('downtime_logs').select('id, session_id, duration_min, started_at, ended_at, machine_no, description, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
+    fetchByIds(ids7, c => supabaseDR.from('downtime_logs').select('id, session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
     loadOpInfo(), // map รายการขั้นตอน (OP งานขับนัท) — ตัวสุดท้ายไม่เข้า destructure แค่ให้ cache พร้อม
   ]);
   // นโยบายพัก + เป้า OEE — ล้ม = ติดธง loadErr (ห้ามถือว่า "ไม่มีพัก" แล้วหักซ้ำ / ห้ามเดาเป้า 80/65)
@@ -257,7 +257,7 @@ function ProductionView({ d, ctx }) {
       const pt = pairAwareTotal(collapseOps(Object.values(perMat), opInfoSync()), pairOf);
       L.target += pt.target + nulls.reduce((a, od) => a + orderPlanQty(od), 0);
       L.actual += pt.produced + nulls.reduce((a, od) => a + (od.status === 'confirmed' ? (od.qty_ok ?? od.qty ?? 0) : (od.qty_actual ?? 0)), 0);
-      (dtBy[s.id] || []).forEach(x => { if (x.dr_downtime_types?.category !== 'planned') L.dt += dtMinOf(x); });
+      (dtBy[s.id] || []).forEach(x => { if (dtCategoryOf(x) !== 'planned') L.dt += dtMinOf(x); });
       const planned = eff[s.id]?.planned || 0;
       L.planned += planned;
       L.ng += ngBy[s.id] || 0;
@@ -349,7 +349,7 @@ function ProductionView({ d, ctx }) {
 
   const dtRecords = useMemo(() => {
     const sMap = {}; d.sess7.forEach(s => { sMap[s.id] = s; });
-    return d.dt7.filter(x => x.dr_downtime_types?.category !== 'planned').map(x => ({
+    return d.dt7.filter(x => dtCategoryOf(x) !== 'planned').map(x => ({
       cat: dtBucketName(x, dtIdx), value: dtMinOf(x),   // 🗑️ เดาจากคำ → ไม่ได้ก็แตกตามเครื่อง
       machine: x.machine_no || '(ไม่ระบุเครื่อง)', line: sMap[x.session_id]?.line_name || '-',
       shift: sMap[x.session_id]?.shift === 'night' ? 'กะดึก' : tr("กะเช้า"), date: sMap[x.session_id]?.work_date, note: x.description || '',
@@ -443,7 +443,7 @@ async function loadMaintenance(ctx) {
   /* ⚠️ 30 วัน ≈ 270 กะ — `.in()` ตรงๆ URL ยาวเกินจน proxy ตัด แล้วคืนค่าว่าง "เงียบ"
      (จอช่างจะขึ้น DT 0 นาที / เครื่องหยุดซ้ำ 0 เครื่อง ทั้งที่มีของจริง) → ผ่าน fetchByIds เสมอ */
   const [dt30Res, { data: cls }] = await Promise.all([
-    fetchByIds(sIds, c => supabaseDR.from('downtime_logs').select('session_id, machine_no, duration_min, started_at, ended_at, call_mtn, description, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
+    fetchByIds(sIds, c => supabaseDR.from('downtime_logs').select('session_id, machine_no, duration_min, started_at, ended_at, call_mtn, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
     supabaseDR.from('checklists').select('id, equipment_id, department').eq('module', 'mtn'),
   ]);
   const eqIds = [...new Set((cls || []).map(c => c.equipment_id).filter(Boolean))];
@@ -498,7 +498,7 @@ function MaintenanceView({ d, ctx }) {
   const gap = useMemo(() => {
     const sMap = {}; d.sess30.forEach(s => { sMap[s.id] = s; });
     const byMc = {};
-    d.dt30.filter(x => x.dr_downtime_types?.category !== 'planned' && x.machine_no).forEach(x => {
+    d.dt30.filter(x => dtCategoryOf(x) !== 'planned' && x.machine_no).forEach(x => {
       const m = (byMc[x.machine_no] ||= { machine: x.machine_no, times: 0, min: 0, line: sMap[x.session_id]?.line_name || '', last: null, causes: {} });
       m.times++; m.min += dtMinOf(x);
       const c = dtBucketName(x, dtIdx); m.causes[c] = (m.causes[c] || 0) + 1;
@@ -519,7 +519,7 @@ function MaintenanceView({ d, ctx }) {
     && ['open', 'unknown'].includes(dtOpenKind(x, sess30Status[x.session_id] ?? null))), [d.dt30, sess30Status]);
   const byStep = {};
   scopedMo.forEach(o => { byStep[o.status] = (byStep[o.status] || 0) + 1; });
-  const unplannedMin = d.dt30.filter(x => x.dr_downtime_types?.category !== 'planned').reduce((a, x) => a + dtMinOf(x), 0);
+  const unplannedMin = d.dt30.filter(x => dtCategoryOf(x) !== 'planned').reduce((a, x) => a + dtMinOf(x), 0);
 
   const actions = [
     ...callMtn.map(x => ({ icon: '📞', title: `${tr("เรียกช่างแล้วยังไม่ปิด")} — ${x.machine_no || tr('ไม่ระบุเครื่อง')}`, detail: x.dr_downtime_types?.name_th || x.description || '', tag: 'ด่วน', tagColor: 'var(--red)', to: '/mtn-repair' })),
@@ -730,7 +730,7 @@ async function loadQa(ctx) {
     /* 🔴 ต้อง select `is_trial` + `dr_defect_types(excl_from_q)` + ทะเบียนถัง (QBIN_EMBED) ด้วย —
        ไม่ถามมา = `ppmFromDefects` แยก "งานทดลอง" กับ "ของสงสัยที่ QA ยังไม่ตัดสิน" ไม่ออก
        (บั๊กจริงถึง 16/11: ของเสียจากการลองแม่พิมพ์ไปโทษไลน์ผลิต — Laser GOR 145 → 1,432 PPM) */
-    fetchByIds(ids, c => supabaseDR.from('defect_logs').select(`id, session_id, qty_ng, qty_suspect, description, is_trial, defect_type_id, prod_orders(mat_no), dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
+    fetchByIds(ids, c => supabaseDR.from('defect_logs').select(`id, session_id, qty_ng, qty_suspect, description, is_trial, defect_type_id, prod_orders(mat_no), excl_from_q, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
     fetchByIds(ids, c => supabaseDR.from('prod_orders').select('id, session_id, status, qty, qty_ok, qty_actual').in('session_id', c)),
   ]);
   if (defRes.error) console.warn('[deptDashboard/qa] โหลดของเสียไม่สำเร็จ', defRes.error);

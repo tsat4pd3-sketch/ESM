@@ -294,7 +294,7 @@ function QualityDashboard() {
           .select('id, session_id, mat_no, part_name, qty, qty_ok, qty_actual, status')
           .not('status', 'in', '("cancelled")').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('defect_logs')
-          .select(`session_id, prod_order_id, qty_ng, qty_suspect, qty_repair, is_trial, dr_defect_types(name_th, color, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
+          .select(`session_id, prod_order_id, qty_ng, qty_suspect, qty_repair, is_trial, excl_from_q, dr_defect_types(name_th, color, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
       ]);
       const oo = ooRes.rows, dd = ddRes.rows;
       // นับ NCR ค้างให้ตรงกับ scope ของ leader (ตัวเลข KPI จะได้ตรงกับรายการในแท็บ NCR)

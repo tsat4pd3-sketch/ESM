@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useContext, useRef, useCallback, useMemo, Fragment } from 'react';
-import { halfDayBreakIntervals, halfDayBreakBands, breakBandTitle } from '../utils/oee';
+import { halfDayBreakIntervals, halfDayBreakBands, breakBandTitle, dtCategoryOf } from '../utils/oee';
 import { createPortal } from 'react-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
@@ -474,7 +474,7 @@ export default function Management() {
     (orders || []).forEach(o => { (ordersBySession[o.session_id] ||= []).push(o); });
     // downtime ของ session เหล่านี้ — ใช้วาดแถบ ⛔ บนไทม์ไลน์ และบอกสาเหตุใน tooltip ของใบที่ดีเลย์
     const { data: dtLogs } = await supabaseDR.from('downtime_logs')
-      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dr_downtime_types(category, planned_cap_min, name_th)')
+      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min, name_th)')
       .in('session_id', sessionIds);
     const dtBySession = {};
     (dtLogs || []).forEach(d => { (dtBySession[d.session_id] ||= []).push(d); });
@@ -1772,7 +1772,7 @@ export default function Management() {
             return {
               s: ds, e: Math.max(de, ds + 60000), name: d.dr_downtime_types?.name_th || 'Downtime',
               machine: d.machine_no || '', desc: d.description || '',
-              planned: d.dr_downtime_types?.category === 'planned',
+              planned: dtCategoryOf(d) === 'planned',
               min: d.duration_min || Math.round((de - ds) / 60000),
               line_name: sx.line_name,
             };

@@ -54,7 +54,7 @@ import { pairAwareTotal, collapseOps } from '../utils/pairTotals';
 import { dtBucketName, buildDtIndex } from '../utils/downtimeCategory';
 import { loadOpInfo, opInfoSync } from '../utils/opItems';
 import { wavg, wLoad, wRun, wProd, isTrialDefect, normOeeTarget, avgOeeTarget, weightedOeeOf, weekOfMonth,
-         buildCtMap, groupLean, dtMinBySession, ppmOf, SIX_BIG_LOSSES, EIGHT_WASTES } from '../utils/oee';
+         buildCtMap, groupLean, dtMinBySession, ppmOf, SIX_BIG_LOSSES, EIGHT_WASTES, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -217,7 +217,7 @@ function ppmOfSessions(ss, defectsIdx, ordersIdx) {
 
 /** ชั่วโมงหยุดนอกแผน + ประเภทที่หยุดนานสุด + นาทีแยกรายประเภท (ใช้ทำกราฟ DT รายประเภท 12 เดือน) */
 function dtOfSessions(ss, dtIdx) {
-  const unplanned = rowsOfSessions(ss, dtIdx).filter(d => d.dr_downtime_types?.category !== 'planned');
+  const unplanned = rowsOfSessions(ss, dtIdx).filter(d => dtCategoryOf(d) !== 'planned');
   const byType = {};
   // ⚠️ ห้ามตั้งชื่อ `dtIdx` ที่นี่ — ชนกับพารามิเตอร์ `dtIdx` (= ดัชนีรายกะ) ของฟังก์ชันนี้
   const typeIdx = buildDtIndex(unplanned);
@@ -401,10 +401,10 @@ async function buildTrendMonths({ monthKeys, sections, allLineNames, perLine = f
     if (sessions.truncated) return { series: {}, byLine: null, warn: 'กะย้อนหลังเกินเพดานที่ดึงได้ — ลดช่วงเดือนหรือลดจำนวนไลน์' };
     const ids = sessions.map(x => x.id);
     const [dtR, defR, ordR, brkR] = await Promise.all([
-      fetchByIds(ids, c => supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
+      fetchByIds(ids, c => supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
       fetchByIdsTolerant(ids,
         (sel, c) => supabaseDR.from('defect_logs').select(sel).in('session_id', c),
-        'session_id, qty_ng, qty_suspect, is_trial, dr_defect_types(excl_from_q)',
+        'session_id, qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(excl_from_q)',
         'session_id, qty_ng, qty_suspect'),
       fetchByIds(ids, c => supabaseDR.from('prod_orders').select('session_id, mat_no, qty, qty_ok, qty_actual, status').in('session_id', c)),
       supabaseDR.from('break_policies').select(BREAK_POLICY_COLS).eq('is_active', true),
@@ -593,9 +593,9 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
   //    (เคยเขียน name → query ล้มเงียบทั้งเด็ค DT=0h — ต้นเหตุรายงาน JULY 2026 ว่าง)
   /* ⚠️ `started_at`/`ended_at` ต้องอยู่ทั้ง FULL และ SLIM — `dtMinOutsideBreaks` ตัดช่วงพักไม่ได้
      ถ้าไม่มี `started_at` แล้วคืนค่าดิบเงียบๆ ⇒ ตกลงมา SLIM เมื่อไหร่ ตัวเลขจะหักซ้ำโดยไม่มีใครรู้ */
-  const DT_FULL = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, fix_action, fix_by, followup_result, followup_by, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)';
-  const DT_SLIM = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, dr_downtime_types(name_th, category, planned_cap_min)';
-  const DEF_FULL = 'session_id, qty_ng, qty_suspect, description, is_trial, fix_action, fix_by, followup_result, dr_defect_types(name_th, excl_from_q, six_big_loss, waste_type)';
+  const DT_FULL = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, fix_action, fix_by, followup_result, followup_by, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)';
+  const DT_SLIM = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)';
+  const DEF_FULL = 'session_id, qty_ng, qty_suspect, description, is_trial, fix_action, fix_by, followup_result, excl_from_q, dr_defect_types(name_th, excl_from_q, six_big_loss, waste_type)';
   const DEF_SLIM = 'session_id, qty_ng, qty_suspect, description, dr_defect_types(name_th)';
   const [dtRes, defRes, ordRes, brkRes] = await Promise.all([
     fetchByIdsTolerant(sessIds, (sel, c) => supabaseDR.from('downtime_logs').select(sel).in('session_id', c), DT_FULL, DT_SLIM),

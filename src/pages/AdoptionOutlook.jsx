@@ -10,7 +10,7 @@ import useTabParam from '../utils/useTabParam';
 import useIsMobile from '../utils/useIsMobile';
 import { RATE_COMPONENTS, fmtBaht } from '../utils/costSaving';
 import { rnd, rint, pick } from '../utils/seededRandom';
-import { groupLean } from '../utils/oee';
+import { groupLean, dtCategoryOf } from '../utils/oee';
 import { tr } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
@@ -586,7 +586,7 @@ async function loadAll() {
 
   const [dts, defs, rates] = await Promise.all([
     ids.length ? inChunks(ids, c => supabaseDR.from('downtime_logs')
-      .select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category, planned_cap_min)').in('session_id', c)) : [],
+      .select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', c)) : [],
     ids.length ? inChunks(ids, c => supabaseDR.from('defect_logs')
       .select('session_id, qty_ng, qty_suspect').in('session_id', c)) : [],
     supabase.from('cost_center_rates').select('*')   // ก้อน rate มาจาก RATE_COMPONENTS — เพิ่มก้อนใหม่แล้วไม่ต้องมาแก้ select
@@ -596,7 +596,7 @@ async function loadAll() {
   let unplannedMin = 0, plannedMin = 0;
   dts.forEach(d => {
     const m = dtMinOf(d);
-    if (d.dr_downtime_types?.category === 'planned') plannedMin += m; else unplannedMin += m;
+    if (dtCategoryOf(d) === 'planned') plannedMin += m; else unplannedMin += m;
   });
   const ngQty = defs.reduce((a, d) => a + (+d.qty_ng || 0) + (+d.qty_suspect || 0), 0);
   const sessWithNg = new Set(defs.map(d => d.session_id)).size;
@@ -609,7 +609,7 @@ async function loadAll() {
       linesAll, linesWithCc, empActive, checkinLogs, forecasts, skills, ojt,
       rateRows: rates?.length || 0,   // มี Activity Rate กี่ cost center — สายข้อมูล "คิดเป็นเงิน" ขาดตรงนี้
       /* ตัวหาร/ตัวตั้งที่ต้องนับจากหน้าต่างเดียวกัน (ไม่ใช่ทั้งฐาน) */
-      sessWin: ids.length, sessWithNg, dtUnplannedRows: dts.filter(d => d.dr_downtime_types?.category !== 'planned').length,
+      sessWin: ids.length, sessWithNg, dtUnplannedRows: dts.filter(d => dtCategoryOf(d) !== 'planned').length,
     },
     loss: { unplannedMin, plannedMin, ngQty, sessWin: ids.length, from, to: today },
     rates, ents,
@@ -702,7 +702,7 @@ async function loadDeepDive() {
   const ids = cands.map(s => s.id);
   const [dtRaw, defRaw] = await Promise.all([
     inChunks(ids, c => supabaseDR.from('downtime_logs')
-      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)')
+      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)')
       .in('session_id', c)),
     inChunks(ids, c => supabaseDR.from('defect_logs')
       .select('session_id, qty_ng, qty_suspect, description, dr_defect_types(name_th, six_big_loss)')

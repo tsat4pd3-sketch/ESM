@@ -9,7 +9,7 @@
    · **ยอดผลิต = "ชิ้น"** ห้ามยุบคู่ RH/LH (กฎ "ชิ้น ≠ shot") — ยุบเฉพาะชั้น OP (ขั้นตอนของชิ้นเดียวกัน)
    · ไฟล์นี้ **pure** (ห้าม import supabase) — เทสด้วย `node --test` ตรงๆ · วันที่รับ `today` จากผู้เรียกเสมอ
    📄 docs/modules/askbot.md */
-import { wavg, wLoad, wRun, wProd, orderProducedQty, dtMinBySession, dtPlannedSplit, dtRawMin, defectQtyAll, sumSuspectPending } from './oee.js';
+import { wavg, wLoad, wRun, wProd, orderProducedQty, dtMinBySession, dtPlannedSplit, dtRawMin, defectQtyAll, sumSuspectPending, dtCategoryOf } from './oee.js';
 import { dtTypeName } from './downtimeCategory.js';
 import { isVague } from './unclassified.js';
 import { OPEN_MO_STATUSES, MO_STATUS_LABEL } from './mtnStepPerm.js';
@@ -326,7 +326,7 @@ export function openDowntimeList(rows = [], nowMs, kindOf) {
     const k = kindOf(d);
     if (k === 'done') continue;
     const e = { machine: d.machine_no || 'ไม่ระบุเครื่อง', line: d.production_sessions?.line_name || 'ไม่ระบุไลน์',
-      type: dtTypeName(d) || tr("ไม่ระบุประเภท"), planned: d?.dr_downtime_types?.category === 'planned',
+      type: dtTypeName(d) || tr("ไม่ระบุประเภท"), planned: dtCategoryOf(d) === 'planned',
       /* ไม่มีเวลาเริ่ม = ไม่รู้ว่าหยุดมานานเท่าไหร่ ⇒ null (จอเขียน "ไม่ทราบเวลาเริ่ม") ห้ามโชว์ 0 นาที */
       min: d.started_at ? dtRawMin(d, nowMs) : null };
     (k === 'forgotten' ? forgotten : open).push(e);

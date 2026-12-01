@@ -16,7 +16,7 @@ import { toast } from '../components/Toast';
 import ToggleDot from '../components/ToggleDot';
 import useUndoHistory, { undoBtnStyle } from '../utils/useUndoHistory';
 import { SESSION_STATUSES_LIVE } from '../utils/sessionStatus';
-import { computeLiveOee, shiftStartDate, wavg, wLoad, wRun, wProd, buildCtMap, isTrialDefect, defectQty, ngByMatFrom, breakIntervalsIn, overlapMinutesWith, dtMinOutsideBreaks, laneWeightFn, dtMinBySession, orderPlanQty, oeeTargetForLines, QBIN_EMBED } from '../utils/oee';
+import { computeLiveOee, shiftStartDate, wavg, wLoad, wRun, wProd, buildCtMap, isTrialDefect, defectQty, ngByMatFrom, breakIntervalsIn, overlapMinutesWith, dtMinOutsideBreaks, laneWeightFn, dtMinBySession, orderPlanQty, oeeTargetForLines, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { usePolling } from '../utils/usePolling';
 import { RATE, LIVE } from '../utils/refreshRates';
@@ -811,11 +811,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     const sessIds = sessions.map(s => s.id);
     const [oRes, dRes, fRes, prods, breaks, kstds] = await Promise.all([
       supabaseDR.from('prod_orders').select('session_id, status, qty, qty_ok, qty_actual, qty_target, qty_ng, mat_no, opened_at').in('session_id', sessIds),
-      supabaseDR.from('downtime_logs').select('session_id, duration_min, ended_at, started_at, machine_no, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
+      supabaseDR.from('downtime_logs').select('session_id, duration_min, ended_at, started_at, machine_no, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
       // ⚠️ NG ต้องมาจาก defect_logs — prod_orders.qty_ng ไม่เคยถูกเขียนทั้งระบบ (ยืนยัน 0/6100 แถว)
       // เดิมไม่ส่ง ngQty เข้า computeLiveOee → Q สดเป็น 100% เสมอ = OEE บนผังสูงกว่าความจริงทุกไลน์ (แก้ 2026-08-05)
       // prod_orders(mat_no) = ไว้ชี้ CT ของ NG ตอนบวกเข้าตัวเศษ %P (ngByMatFrom)
-      supabaseDR.from('defect_logs').select(`session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), dr_defect_types(excl_from_q), ${QBIN_EMBED}`).in('session_id', sessIds),
+      supabaseDR.from('defect_logs').select(`session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`).in('session_id', sessIds),
       // ⚡ master 3 ตัวล่างนี้ผ่าน cache (10 นาที) — เดิมดึงทั้งตารางทุก 30 วิ กิน egress ~70% ของรอบ
       //    โดยไม่ได้ความสดอะไรเพิ่ม (CT/นโยบายพัก เปลี่ยนเดือนละไม่กี่ครั้ง) ดู src/utils/masterCache.js
       loadCtProducts().catch((e) => { console.error('[FactoryMap] โหลด CT สินค้าไม่สำเร็จ:', e); return null; }),
@@ -904,7 +904,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       const plannedRows = [];   // เก็บช่วงจริงไว้ clamp กับหน้าต่าง [anchor, now] ทีหลัง (ดูหมายเหตุที่ availMin)
       let plannedNoTime = 0;    // หยุดตามแผนที่ไม่มีเวลาเริ่ม — ไม่รู้ว่าตกช่วงไหน
       dl.forEach(d => {
-        if (d.dr_downtime_types?.category === 'planned') {
+        if (dtCategoryOf(d) === 'planned') {
           // หยุดตามแผน — ไม่นับเป็น loss แต่ต้องหักออกจาก "เวลาที่มีให้ผลิต" ตอนคิดว่าควรผลิตได้เท่าไหร่
           const ps = d.started_at ? new Date(d.started_at).getTime() : null;
           if (ps != null) {
@@ -1016,7 +1016,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       /* ไลน์เครื่องขนานบันทึก downtime รายเครื่อง ⇒ หารด้วยจำนวนเลนก่อนหักจากเวลากะ (oee.js §3.2)
          ไม่หาร = plannedMin ทะลุความยาวกะ ⇒ wLoad เหลือ 0 ⇒ กะนั้นหายจากค่าเฉลี่ยของไลน์เงียบๆ */
       const laneW = laneWeightFn(parallelUnitsOf(flowByLineRef.current[s.line_name]), affectsLnRef.current);
-      const plannedDtMinAll = dl.filter(d => d.dr_downtime_types?.category === 'planned')
+      const plannedDtMinAll = dl.filter(d => dtCategoryOf(d) === 'planned')
         .reduce((a, d) => a + dtMinOutsideBreaks(d, wLoadBrkIv) * laneW(d), 0);
       const lr = s.oee != null ? null : liveOee(s, os, dl);
       const oeeVal = s.oee != null ? Number(s.oee) : (lr && lr.oee != null ? Math.round(lr.oee) : null);
@@ -1209,7 +1209,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     for (let i = 0; i < rows.length; i += 120) {
       const ids = rows.slice(i, i + 120).map(s => s.id);
       const { data: dts, error: dErr } = await supabaseDR.from('downtime_logs')
-        .select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category, planned_cap_min)').in('session_id', ids);
+        .select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', ids);
       if (dErr) { setOeeHistRaw([]); return; }
       dtsAll.push(...(dts || []));
     }
@@ -1621,7 +1621,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
            ⇒ `pairMap[m]` ระเบิด ⇒ catch กลืน ⇒ แผงนี้เป็น 0/0 ทั้งแผงตั้งแต่ 25/09 ถึง 02/10 (user ทัก "เมื่อวานมีผลิตงานนะ") */
         const [ordRes, dtRes, defRes, pairMap, rvBreaks] = await Promise.all([
           supabaseDR.from('prod_orders').select('session_id, status, qty, qty_ok, qty_actual, qty_target, mat_no').in('session_id', sessIds),
-          supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
+          supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
           supabaseDR.from('defect_logs').select('session_id, qty_ng, qty_suspect').in('session_id', sessIds),
           loadPairMap(),   // cache ทะเบียนสินค้ากลาง (25/09)
           loadBreakPolicies(),   // ล้ม = โยน ⇒ แผงบอกโหลดไม่สำเร็จ (ห้ามถือว่า "ไม่มีพัก" แล้วหักซ้ำ)
@@ -1651,7 +1651,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           o.actual += ptot.produced + nullOs.reduce((a, od) => a + (od.status === 'confirmed' ? (od.qty_ok ?? od.qty ?? 0) : (od.qty_actual ?? 0)), 0);
           // Downtime นอกแผนทั้งวัน (dtMin = "เครื่องหยุดกี่นาที" ใช้นาทีเต็ม) · plannedMin (น้ำหนัก) ตัดส่วนทับพักแล้ว
           (dtBySess[s.id] || []).forEach(d => {
-            if (d.dr_downtime_types?.category === 'planned') return;
+            if (dtCategoryOf(d) === 'planned') return;
             o.dtMin += d.duration_min != null ? (Number(d.duration_min) || 0)
               : (d.started_at && d.ended_at ? Math.max(0, (new Date(d.ended_at) - new Date(d.started_at)) / 60000) : 0);
           });
@@ -1692,7 +1692,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const ids = (sessions || []).map(s => s.id);
         const [ordRes, dtRes, defRes, fourMRes, prodRes] = await Promise.all([
           ids.length ? supabaseDR.from('prod_orders').select('session_id, mat_no, status, qty, qty_ok, qty_actual, qty_target, is_manual, prod_no, machine_no').in('session_id', ids) : { data: [] },
-          ids.length ? supabaseDR.from('downtime_logs').select('id, session_id, machine_no, description, duration_min, started_at, ended_at, carry_over, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', ids) : { data: [] },
+          ids.length ? supabaseDR.from('downtime_logs').select('id, session_id, machine_no, description, duration_min, started_at, ended_at, carry_over, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', ids) : { data: [] },
           ids.length ? supabaseDR.from('defect_logs').select('id, session_id, qty_ng, qty_suspect, qty_repair, description, dr_defect_types(name_th), prod_orders(mat_no)').in('session_id', ids) : { data: [] },
           supabase.from('four_m_logs').select('id, line_name, category, description, status').eq('work_date', storyDate).in('line_name', fam),
           loadProductsMaster().then(rows => ({ data: rows || [] })),   // cache กลาง (25/09) — ต้องการ name + pair_mat_no
@@ -1730,7 +1730,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             : Math.round(d.duration_min != null ? Number(d.duration_min) || 0
               : (d.started_at && d.ended_at ? Math.max(0, (new Date(d.ended_at) - new Date(d.started_at)) / 60000) : 0));
           return { id: d.id, session_id: d.session_id, mins, machine: d.machine_no, note: d.description,
-            type: d.dr_downtime_types?.name_th || tr("ไม่ระบุประเภท"), planned: d.dr_downtime_types?.category === 'planned',
+            type: d.dr_downtime_types?.name_th || tr("ไม่ระบุประเภท"), planned: dtCategoryOf(d) === 'planned',
             open, carry_over: d.carry_over, shift: sessById[d.session_id]?.shift };
         }).sort((a, b) => (b.mins ?? 0) - (a.mins ?? 0));
         const dtUnplanned = dtRows.filter(d => !d.planned);

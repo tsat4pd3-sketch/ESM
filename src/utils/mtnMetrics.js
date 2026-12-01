@@ -40,7 +40,7 @@
    ⚠️ ทุกฟังก์ชันในไฟล์นี้ต้อง **pure** (ไม่ import supabase) — ผู้เรียกส่งข้อมูลมาให้
       (`oee.js` pure เหมือนกัน import ได้)
    ═══════════════════════════════════════════════════════════════════════════ */
-import { policyBreakForShift, breakIntervalsIn, overlapMinutesWith, shiftStartDate } from './oee.js';   // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
+import { policyBreakForShift, breakIntervalsIn, overlapMinutesWith, shiftStartDate, dtCategoryOf } from './oee.js';   // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
 import { lineFamilyKey, scopeKeyByFamily } from './machineNo.js';
 import { tr } from './i18n.js';
 
@@ -122,7 +122,7 @@ export const dtMinutes = (d) =>
 /** ยังไม่ปิด = ไม่รู้ว่านานเท่าไหร่ (ห้ามตีเป็น 0 นาทีแล้วเอาไปเฉลี่ย) */
 export const isOpenDt = (d) => !d?.ended_at && d?.duration_min == null;
 /** หยุดตามแผน (PM/เปลี่ยนรุ่น) ≠ เครื่องเสีย — ไม่นับเป็น failure ของ MTBF */
-export const isPlannedDt = (d) => (d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned';
+export const isPlannedDt = (d) => (dtCategoryOf(d) ?? d?.dt_category) === 'planned';
 
 /* ═══ ช่วงย่อยของการหยุด 1 ครั้ง — รอช่าง / ซ่อมจริง / กลับมารัน (2026-09-14) ═══════════════
    โจทย์ user: "MTTR นับจาก รับงาน-ซ่อมเสร็จ และน่าจะต้องมีอีกค่าคือ waiting time

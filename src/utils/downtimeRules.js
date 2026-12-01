@@ -8,6 +8,7 @@
 
 import { SESSION_STATUSES_LIVE } from './sessionStatus.js';
 import { tr } from './i18n.js';
+import { dtCategoryOf } from './oee.js';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 
 // รายการยังเปิดค้างอยู่จริง (ไม่สนประเภท)
 export function isOpenDT(d) {
@@ -16,7 +17,7 @@ export function isOpenDT(d) {
 
 // หยุดตามแผน (ไม่มี join ประเภทมาด้วย = ถือว่านอกแผนไว้ก่อน — ปลอดภัยกว่า)
 export function isPlannedDT(d) {
-  return d?.dr_downtime_types?.category === 'planned';
+  return dtCategoryOf(d) === 'planned';
 }
 
 // ต้อง Andon แดง — เปิดค้าง + นอกแผนเท่านั้น (planned = แสดงแยกแบบสงบ ห้ามซ่อน แต่ไม่ alarm)

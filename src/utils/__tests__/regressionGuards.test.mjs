@@ -13536,3 +13536,80 @@ test('🛡️ mo-accept-uid-self-only — ห้าม stamp uid ของคน
     + '   กฎ: ลายเซ็นบนใบ = หลักฐานว่า "คนนี้กดจริง" — uid ของคนที่ไม่ได้กด ห้ามขึ้นใบ\n'
     + '   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน\n');
 });
+
+/* ── 🛡️ snapshot ที่ 4: ตรึงคำตัดสินของทะเบียนประเภทลงรายแถว (2026-12-01) ────────────────
+   ที่มา: ไล่ทั้งระบบตามคำสั่ง user ("ยังมีที่ไหนคิดย้อนหลังไม่ได้อีก") แล้วพบตัวใหญ่สุด —
+     `dr_downtime_types` 92 แถว **แก้ 63 แถวใน 90 วัน** · `dr_defect_types` 32 แถว **แก้ 27**
+     แต่ใบ downtime/ของเสียไม่เก็บคำตัดสินของวันนั้น ⇒ **%A/%Q ของกะที่ปิดแล้วขยับเงียบ**
+     (วัดจริง: แก้ 15 ชนิดช่วง 16-18/11 กระทบ downtime ของกะเก่า 3,604 แถว)
+   2 ด่านล่างกันไว้ 2 ชั้น: ① คิวรีต้องดึงคอลัมน์ที่ตรึงมา ② ห้ามอ่านทะเบียนสดตรงๆ ในหน้า */
+
+/* 🧹 ลอกคอมเมนต์อีกชั้น (คงเลขบรรทัด) — `stripComments` ตัวกลางเสีย state ได้ถ้าไฟล์มี
+   regex literal / ข้อความ JSX ที่มี quote เดี่ยว ⇒ คอมเมนต์บางก้อนรอด แล้วด่านไปจับ
+   "ประโยคที่พูดถึงคิวรี" แทนตัวคิวรีจริง (เจอจริง: DeptDashboard.jsx:730 ที่เป็นคอมเมนต์) */
+const deComment = (code) => code
+  .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+  .replace(/\/\/[^\n]*/g, (m) => ' '.repeat(m.length));
+
+test('🛡️ type-freeze-cols — คิวรีที่ขอ category/excl_from_q จากทะเบียน ต้องดึงคอลัมน์ที่ตรึงมาด้วย', () => {
+  /* ยกเว้นรายไฟล์ + ข้อความใน select — ต้องเขียนเหตุผลทุกตัว */
+  const ALLOW = {};
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/oee.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    const checks = [
+      [/dr_downtime_types\([^)]*\b(category|planned_cap_min)\b/g, 'dt_category', 'dt_category, dt_planned_cap_min'],
+      [/dr_defect_types\([^)]*\bexcl_from_q\b/g,                  'excl_from_q', 'excl_from_q'],
+    ];
+    for (const [re, need, fix] of checks) {
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(code))) {
+        /* ดูย้อนขึ้นไปจากจุด embed จนถึงต้นรายการคอลัมน์ — `select('*, …)` ได้คอลัมน์พวกนี้มาเองแล้ว */
+        const head = code.slice(Math.max(0, m.index - 600), m.index);
+        const startsStar = /[('`]\s*\*\s*,[^'`)]*$/.test(head);
+        if (startsStar) continue;
+        if (head.includes(need)) continue;
+        const line = code.slice(0, m.index).split('\n').length;
+        const key = `${rel}:${line}`;
+        if ((ALLOW[rel] || []).some(([snip]) => head.includes(snip))) continue;
+        bad.push(`${key}  (ขาด ${fix})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ คิวรีด้านล่างขอ `category`/`planned_cap_min`/`excl_from_q` จากทะเบียน แต่ไม่ได้ดึงคอลัมน์ที่ตรึงไว้มา\n'
+    + '   ทำไมห้าม: ไม่ดึงมา = อ่านทะเบียน "วันนี้" ⇒ แก้ทะเบียนทีหลัง แล้ว %A/%Q ของกะที่ปิดแล้วขยับเงียบ\n'
+    + '            (วัดจริง 16-18/11: แก้ 15 ชนิด กระทบ downtime ของกะเก่า 3,604 แถว · +198 กะที่ %A เปลี่ยน)\n'
+    + '   แก้ยังไง: ต่อคอลัมน์ที่ตรึงไว้เข้าไปใน select (ก่อน embed ก็ได้) —\n'
+    + '            .select(`session_id, duration_min, ${DT_FREEZE_COLS}, dr_downtime_types(category, planned_cap_min)`)\n'
+    + '            .select(`session_id, qty_ng, ${DFT_FREEZE_COLS}, dr_defect_types(excl_from_q)`)\n'
+    + '            (`select(\'*, …\')` ไม่ต้องต่อ — ได้มาเองแล้ว) · กฎเต็ม: oee.js §snapshot ที่ 4\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+test('🛡️ dt-category-single-entry — ห้ามอ่านหมวด/ธงจากทะเบียนสดตรงๆ ในหน้า (ต้องผ่าน oee.js)', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/oee.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    for (const re of [
+      /dr_downtime_types\s*\??\s*\.\s*(category|planned_cap_min)\b/g,
+      /dr_defect_types\s*\??\s*\.\s*excl_from_q\b/g,
+    ]) {
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(code))) bad.push(`${rel}:${code.slice(0, m.index).split('\n').length}`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์ด้านล่างอ่านหมวด downtime / ธงงานทดลอง จาก **ทะเบียนสด** ตรงๆ\n'
+    + '   ทำไมห้าม: ค่าที่ตรึงไว้ตอนปิดกะ (`dt_category` · `dt_planned_cap_min` · `excl_from_q`) จะถูกข้าม\n'
+    + '            ⇒ จอนี้ตอบคนละเลขกับจอที่อ่านผ่านของกลาง บนข้อมูลชุดเดียวกัน\n'
+    + '   แก้ยังไง: `dtCategoryOf(d)` · `dtPlannedCapOf(d)` · `exclFromQOf(d)` / `isTrialDefect(d)` / `trialState(d)`\n'
+    + '            จาก `utils/oee` (oee.js §snapshot ที่ 4) — ค่าที่ตรึงชนะทะเบียนสดเสมอ\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});

@@ -39,6 +39,7 @@ import { MO_VOID_NOT_IN } from '../utils/mtnStepPerm';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 
 /* ── เฟส PDCA ของขั้นงาน (คำสั่ง user 2026-08-19: แผนงานต้องเห็นชัดว่าขั้นไหนคือ P-D-C-A) ──
    เก็บเป็นคอลัมน์ `improvement_milestones.phase` (migration 20260819_improvement_milestone_phase_dr)
@@ -471,7 +472,7 @@ export default function Improvements() {
       //    คิวรีล้มเหลวเงียบ แล้วผลก่อน/หลังจะเป็น 0 ทั้งคู่ = โปรเจคดูเหมือน "แก้หายสนิท" ทั้งที่วัดไม่ได้
       const dtRes = await fetchByIds(allIds, c => {
         let q = supabaseDR.from('downtime_logs')
-          .select('session_id, duration_min, machine_no, mat_no, dr_downtime_types(category, planned_cap_min)')
+          .select('session_id, duration_min, machine_no, mat_no, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)')
           .in('session_id', c);
         if (imp.problem_type_id) q = q.eq('downtime_type_id', imp.problem_type_id);
         if (imp.mat_no) q = q.eq('mat_no', imp.mat_no);
@@ -482,7 +483,7 @@ export default function Improvements() {
       if (imp.machine_no) rows = rows.filter(r => sameMc(r.machine_no, imp.machine_no));
       // นับเฉพาะ downtime "นอกแผน" เหมือน KPI หลัก (planned = นับสต็อก/ไม่มีแผนผลิต ไม่ใช่ loss)
       // — ถ้าผู้ใช้ไม่ได้เจาะจงชนิด (ทุกประเภท) ต้องตัด planned ออก ไม่งั้นผลก่อน/หลังเพี้ยน
-      if (!imp.problem_type_id) rows = rows.filter(r => r.dr_downtime_types?.category !== 'planned');
+      if (!imp.problem_type_id) rows = rows.filter(r => dtCategoryOf(r) !== 'planned');
       const sum = (arr) => arr.reduce((a, r) => a + (Number(r.duration_min) || 0), 0);
       const bRows = rows.filter(r => !idSetAfter.has(r.session_id));
       const aRows = rows.filter(r => idSetAfter.has(r.session_id));
@@ -692,12 +693,12 @@ export default function Improvements() {
       //    (บรรทัด 379/404 ในไฟล์นี้ใช้ fetchByIds อยู่แล้ว ตัวนี้ตกสำรวจ)
       const { rows: data, error: pErr, truncated: pTrunc } = await fetchByIds(ids, (c) =>
         supabaseDR.from('downtime_logs')
-          .select('downtime_type_id, machine_no, duration_min, description, dr_downtime_types(category, planned_cap_min)')
+          .select('downtime_type_id, machine_no, duration_min, description, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)')
           .in('session_id', c));
       if (pErr || pTrunc) toast.error('โหลด downtime ไม่ครบ — พาเรโต้อาจชี้เป้าไม่ตรง');
       (data || []).forEach(r => {
         const key = `${r.downtime_type_id || ''}::${normCode(r.machine_no)}`; // เครื่องเดียวกันที่พิมพ์ไม่เป๊ะ = แถวเดียวกัน
-        const cur = agg.get(key) || { type_id: r.downtime_type_id, machine_no: r.machine_no || '', value: 0, count: 0, planned: r.dr_downtime_types?.category === 'planned', descCount: new Map() };
+        const cur = agg.get(key) || { type_id: r.downtime_type_id, machine_no: r.machine_no || '', value: 0, count: 0, planned: dtCategoryOf(r) === 'planned', descCount: new Map() };
         cur.value += Number(r.duration_min) || 0; cur.count += 1;
         pushDesc(cur, r.description);
         agg.set(key, cur);

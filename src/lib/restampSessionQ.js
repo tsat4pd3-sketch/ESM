@@ -32,7 +32,7 @@ export async function restampSessionQByDefects(defectLogIds) {
     if (e2) return { ok: false, changed, reason: e2.message };
     if (!s || !SESSION_STATUSES_DONE.includes(s.status)) continue;
     const { data: defs, error: e3 } = await supabaseDR.from('defect_logs')
-      .select(`qty_ng, qty_suspect, is_trial, dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
+      .select(`qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
       .eq('session_id', sid);
     if (e3) return { ok: false, changed, reason: e3.message };
     const patch = restampQPatch(s, defs);
