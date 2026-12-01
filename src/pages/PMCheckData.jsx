@@ -39,8 +39,9 @@ import NoticeBar from '../components/NoticeBar';
 import EquipSpcModal from '../components/EquipSpcModal'   // 📈 SPC อุปกรณ์ (26/11)
 import { tr, dateLocale } from '../utils/i18n';
 import { getWorkDate } from '../utils/workDate'
-import { amShiftInfo, AM_MO_COLS, loadAmCpLastDone } from '../lib/dailyAmBoard'
-import { splitDueCps, AM_FREQ_META } from '../utils/amCheckFreq'   // 🗓️ รอบตรวจรายหัวข้อ AM (26/11)
+import { amShiftInfo, AM_MO_COLS, loadAmCpLastDone, loadAmTechState } from '../lib/dailyAmBoard'
+import { splitDueCps, AM_FREQ_META, lookbackStart } from '../utils/amCheckFreq'   // 🗓️ รอบตรวจรายหัวข้อ AM (26/11)
+import { splitByChecker, isTechInsp, techBadgeGate, techPendingAt } from '../utils/amChecker'   // 🔧 ข้อช่างตรวจ + ใบงานช่าง (01/12)
 import { amSlotOf } from '../lib/amMonthly'
 import { DEFAULT_POINT_KINDS, pointDueStatus, pointPin, shimStack, deriveShimAction } from '../utils/fixturePoints'
 import { recordShimEvent } from '../utils/fixtureShimApi'
@@ -1094,7 +1095,11 @@ const pmHasInput = (results, notes) => !!(notes && String(notes).trim())
    · บันทึกล้มกลางทาง = ตัวที่บันทึกแล้วไม่บันทึกซ้ำ (savedIds) + บอกบนจอว่าล้มที่ตัวไหน
    📄 docs/modules/pm-hub-check-setup.md §🧩 สถานี AM */
 function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, deptWrite, amLineWrite = null, userId, userRole, fullName, myPosition,
-  myEmployeeId, isSharedAccount, inspectorCode, setInspectorCode, checkedThisShift, ownerTeamOf, onSavedJig, onQueueMo, onOpenSingle, isMobileView = false }) {
+  myEmployeeId, isSharedAccount, inspectorCode, setInspectorCode, checkedThisShift, ownerTeamOf, onSavedJig, onQueueMo, onOpenSingle, isMobileView = false,
+  part = 'operator', amLineWriteOf = null }) {
+  /* 🔧 part (01/12 · utils/amChecker.js): 'operator' = ใบสถานีของพนักงาน (ตัดข้อช่างออก) ·
+     'tech' = ใบงานช่างแบบตามงาน (เฉพาะข้อช่างของเครื่องที่ช่างเลือก · บัตรต้องเป็นช่าง · ใบบันทึก `am_part='tech'`) */
+  const isTechPart = part === 'tech'
   const [sec, setSec] = useState({ key: '', status: 'loading', list: [], err: '' })   // list: [{ jig, checklistId, cps, ngHist }]
   const [results, setResults] = useState({})
   const [notes, setNotes] = useState('')
@@ -1118,7 +1123,7 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
     return () => mq.removeEventListener('change', on)
   }, [])
   const memberKey = memberJigs.map(j => j.id).join(',')
-  const loadKey = `${station.id}|${memberKey}|${amDept}`
+  const loadKey = `${station.id}|${memberKey}|${amDept}|${part}`
   /* 📝 ร่างในเครื่อง (มือถือ · 23/11 · ชุดเดียวกับใบเดี่ยว utils/formDraft.js) — คีย์ = สถานี|สมาชิก|ทีม|คนกรอก
      เก็บ savedIds ด้วย: บันทึกได้บางเครื่องแล้วแอปปิด → กู้คืนแล้วตัวที่บันทึกแล้วไม่บันทึกซ้ำ
      จอคอมไม่โหลด/ไม่วาดแถบ (pendingDraft ตั้งเฉพาะมือถือ) */
@@ -1139,10 +1144,13 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
           if (error) throw error
           const ngHist = await loadNgHistory(jig).catch(e => ({ byCp: {}, machine: null, error: String(e?.message || e) }))
           // 🗓️ รอบตรวจรายหัวข้อ AM (26/11) — cps = ข้อที่ถึงรอบกะนี้ · allCps = ทั้งใบ · อ่านประวัติไม่ได้ = ทุกข้อถึงรอบ + บอก
-          const all = data ?? []
-          const ld = all.length ? await loadAmCpLastDone(all) : { map: new Map(), error: null }
+          // 🔧 01/12 — แยกข้อพนักงาน/ข้อช่าง: ใบนี้เห็นเฉพาะส่วนของตัวเอง · ข้อช่างนับรอบจากใบช่างเท่านั้น
+          const sp0 = splitByChecker(data ?? [])
+          const all = isTechPart ? sp0.tech : sp0.operator
+          const ld = all.length ? await loadAmCpLastDone(all, new Date(), { part: isTechPart ? 'tech' : null }) : { map: new Map(), error: null }
           const sp = splitDueCps(all, amSlotOf(new Date()), ld.map)
-          list.push({ jig, checklistId: cl?.id ?? null, cps: sp.due, allCps: all, notDue: sp.notDue, freqErr: ld.error ? String(ld.error) : '', ngHist })
+          list.push({ jig, checklistId: cl?.id ?? null, cps: sp.due, allCps: all, notDue: sp.notDue, freqErr: ld.error ? String(ld.error) : '', ngHist,
+            otherN: isTechPart ? sp0.operator.length : sp0.tech.length })
         }
         // รูปแยกตามแผนก (26/11 · utils/jigFrames.js) — เห็นเฉพาะชุดรูปของทีม AM นี้
         const imgRes = await loadDeptFrames(memberJigs.map(j => j.id), amDept)
@@ -1200,7 +1208,7 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
     if (sec.status !== 'ok' || sec.key !== loadKey) { toast.error(tr("ข้อมูลจุดตรวจยังโหลดไม่เสร็จ — รอสักครู่แล้วกดบันทึกใหม่")); return }
     if (!canRecord) { toast.error(tr("ไม่มีสิทธิ์บันทึกผลตรวจ AM")); return }
     if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("งานตรวจของทีมนี้"))); return }
-    if (noCl.length) { toast.error(`${tr("บันทึกไม่ได้ —")} ${noCl.map(m => m.jig.name).join(', ')} ${tr("ยังไม่มีจุดตรวจ AM (ตั้งที่ PM Setup แท็บฝ่ายผลิต)")}`); return }
+    if (noCl.length) { toast.error(`${tr("บันทึกไม่ได้ —")} ${noCl.map(m => m.jig.name).join(', ')} ${isTechPart ? tr("ไม่มีข้อช่างตรวจ (ตั้งที่ PM Setup แท็บฝ่ายผลิต)") : tr("ยังไม่มีจุดตรวจ AM (ตั้งที่ PM Setup แท็บฝ่ายผลิต)")}`); return }
     if (missingList.length) {
       const txt = missingList.slice(0, 8).map(x => `${shortName(x.m.jig)} ข้อ ${x.no}`).join(', ')
       toast.error(`${tr("บันทึกไม่ได้ — ยังไม่ได้ตรวจ")} ${missingList.length} ${tr("จุด (")}${txt}${missingList.length > 8 ? ' …' : ''}${tr(") — ตรวจให้ครบทุกข้อก่อน")}`)
@@ -1223,17 +1231,21 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
       let hits = 0, loadError = false, badgeEmp = null
       if (normBadgeCode(raw)) {
         const { data: rows, error: eEmp } = await supabase.from('employees')
-          .select('id, employee_id_code, name, position').in('employee_id_code', [...new Set([raw, normBadgeCode(raw)])])
+          .select('id, employee_id_code, name, position, staff_kind').in('employee_id_code', [...new Set([raw, normBadgeCode(raw)])])
         loadError = !!eEmp
         hits = (rows ?? []).filter(e => normBadgeCode(e.employee_id_code) === normBadgeCode(raw)).length
         badgeEmp = findByBadge(rows ?? [], raw)
       }
       const gate = amBadgeGate({ code: raw, employee: badgeEmp, hits, loadError, kind: 'AM' })
       if (!gate.ok) { toast.error(gate.text); return }
+      // 🔧 ใบงานช่าง: บัตรต้องเป็น "ช่าง" ในทะเบียนพนักงาน (01/12 · user เลือก) — พนักงานตรวจแทนไม่ได้อีก
+      if (isTechPart) { const tg = techBadgeGate({ employee: badgeEmp, code: raw }); if (!tg.ok) { toast.error(tr(tg.text)); return } }
+      // ใบงานช่างครอบหลายไลน์ได้ ⇒ รับทราบหน้าเครื่องได้เมื่อทุกเครื่องอยู่ในไลน์ที่เราแก้ได้ (ด่าน A4 ชุดเดียวกับใบเดี่ยว)
+      const lineOk = amLineWriteOf ? pending.every(m => amLineWriteOf(m.jig.line_name)?.ok !== false) : amLineWrite?.ok !== false
       const onSite = amOnSiteApproval({
         inspectorRank: positionRank(badgeEmp.position), approverRank: positionRank(myPosition),
         isSelf: myEmployeeId === undefined ? null : (!!myEmployeeId && badgeEmp.id === myEmployeeId),
-        canApprove: amApproveAllowed({ can: (r, a) => can(r, a, userRole), isSeeded: isActionSeeded }) && deptWrite?.ok !== false && amLineWrite?.ok !== false,
+        canApprove: amApproveAllowed({ can: (r, a) => can(r, a, userRole), isSeeded: isActionSeeded }) && deptWrite?.ok !== false && lineOk,
         isShared: !!isSharedAccount,
       })
       const approvalPatch = onSite.approve ? { approval_status: 'approved', approved_by: userId, approved_at: new Date().toISOString() } : {}
@@ -1244,8 +1256,8 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
         const overall = overallOf(m.cps, calcRes)
         const { data: insp, error: e1 } = await supabaseDR.from('inspections').insert({
           jig_id: m.jig.id, checklist_id: m.checklistId, inspector_id: userId, status: overall,
-          notes: [notes.trim(), `[สถานี AM: ${station.name}]`].filter(Boolean).join(' '),
-          inspector_code: raw || null, ...approvalPatch,
+          notes: [notes.trim(), isTechPart ? '[งานช่าง AM]' : `[สถานี AM: ${station.name}]`].filter(Boolean).join(' '),
+          inspector_code: raw || null, ...approvalPatch, ...(isTechPart ? { am_part: 'tech' } : null),
         }).select().single()
         if (e1) { failMsg = `${m.jig.name}: ${e1.message}`; break }
         const { error: e2 } = await supabaseDR.from('inspection_results').insert(buildResultRows(insp.id, m.cps, calcRes, (id) => carryOf(m, id)?.text || ''))
@@ -1266,7 +1278,7 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
             type: 'error', refTable: 'inspections', refId: d.insp.id, link: inspNotifLink(amDept, d.m.jig.id), lineName: d.m.jig.line_name || null,
           }).catch(() => {})
         }
-        if (d.overall !== 'pending' && d.m.checklistId) {
+        if (!isTechPart && d.overall !== 'pending' && d.m.checklistId) {   // ใบช่างไม่เลื่อนรอบแผนของใบ AM (เฉพาะใบพนักงาน)
           const pe = await stampPlansAfterCheck(d.m.checklistId)
           if (pe) planErrs.push(`${shortName(d.m.jig)}: ${pe}`)
         }
@@ -1279,9 +1291,10 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
       if (failMsg) {
         toast.error(`${tr('บันทึกแล้ว')} ${done.length}/${pending.length} ${tr('เครื่อง · ล้มที่')} ${failMsg} — ${tr('กดบันทึกอีกครั้งเพื่อบันทึกตัวที่เหลือ (ตัวที่บันทึกแล้วไม่ซ้ำ)')}`)
       } else {
+        const what = isTechPart ? tr('บันทึกงานช่าง') : `${tr('บันทึกสถานี')} ${station.name}`
         toast.success(onSite.approve
-          ? `${tr('บันทึกสถานี')} ${station.name} ${tr('ครบ')} ${done.length} ${tr('เครื่อง — ผู้ตรวจ')} ${badgeEmp?.name || raw} · ${fullName || tr('คุณ')} ${tr('ทวนสอบ/รับทราบแล้ว')}`
-          : `${tr('บันทึกสถานี')} ${station.name} ${tr('ครบ')} ${done.length} ${tr('เครื่อง — ผู้ตรวจ')} ${badgeEmp?.name || raw}`)
+          ? `${what} ${tr('ครบ')} ${done.length} ${tr('เครื่อง — ผู้ตรวจ')} ${badgeEmp?.name || raw} · ${fullName || tr('คุณ')} ${tr('ทวนสอบ/รับทราบแล้ว')}`
+          : `${what} ${tr('ครบ')} ${done.length} ${tr('เครื่อง — ผู้ตรวจ')} ${badgeEmp?.name || raw}`)
         if (!onSite.approve && onSite.text) toast.info(onSite.text)
         setNotes('')
         if (draftKey) clearDraft(draftKey)
@@ -1305,10 +1318,17 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
     <div>
       {spcCp && <EquipSpcModal cp={spcCp.cp} jigName={spcCp.jigName} onClose={() => setSpcCp(null)} />}
       <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--accent-dim)', border: '1px solid var(--border2)' }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🧩 {tr('สถานี')} {station.name}</div>
-        <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
-          {station.line_name} · {secList.length} {tr('เครื่อง ตรวจในใบเดียว กดบันทึกครั้งเดียว — ระบบแยกเก็บผลรายเครื่อง')}
-        </div>
+        {isTechPart ? (<>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🔧 {tr('งานช่าง AM')} · {secList.length} {tr('เครื่อง')}</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
+            {tr('เฉพาะข้อช่างตรวจของเครื่องที่เลือก · สแกนบัตรช่างครั้งเดียว กดบันทึกครั้งเดียว — ระบบแยกเก็บผลรายเครื่อง (ใบช่าง)')}
+          </div>
+        </>) : (<>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🧩 {tr('สถานี')} {station.name}</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
+            {station.line_name} · {secList.length} {tr('เครื่อง ตรวจในใบเดียว กดบันทึกครั้งเดียว — ระบบแยกเก็บผลรายเครื่อง')}
+          </div>
+        </>)}
       </div>
       <DraftRestoreBar draft={pendingDraft} what={`${tr('ใบสถานี')} ${station.name}`} onRestore={restoreDraft} onDiscard={discardDraft} />
       {framesByJig.key === loadKey && framesByJig.err && (
@@ -1335,10 +1355,12 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', marginBottom: 8, flexWrap: 'wrap' }}>
               <b style={{ fontSize: 13.5, color: 'var(--text)' }}>{mi + 1}. {m.jig.name}</b>
               {owner && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· {tr('PM โดย')} {deptNameOf(owner) || owner}</span>}
-              {shift && <span style={{ fontSize: 11, fontWeight: 700, color: shift === 'fail' ? 'var(--red)' : shift === 'pass' ? 'var(--green)' : 'var(--amber)' }}>· {tr('กะนี้')} {shift === 'fail' ? 'NG' : shift === 'pass' ? tr('ตรวจแล้ว') : tr('ไม่ครบ')}</span>}
+              {isTechPart && m.jig.line_name && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· {m.jig.line_name}</span>}
+              {shift && <span style={{ fontSize: 11, fontWeight: 700, color: shift === 'fail' ? 'var(--red)' : shift === 'pass' ? 'var(--green)' : 'var(--amber)' }}>· {isTechPart ? tr('พนักงานกะนี้') : tr('กะนี้')} {shift === 'fail' ? 'NG' : shift === 'pass' ? tr('ตรวจแล้ว') : tr('ไม่ครบ')}</span>}
+              {!isTechPart && m.otherN > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· 🔧 {tr('ข้อช่าง')} {m.otherN} {tr('ข้อ (ช่างบันทึกที่แท็บงานช่าง)')}</span>}
               <span style={{ flex: 1 }} />
               {saved && <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--green)' }}>✓ {tr('บันทึกแล้ว')}</span>}
-              <button type="button" onClick={() => onOpenSingle?.(m.jig.id)} style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ประวัติเครื่องนี้')}</button>
+              {onOpenSingle && <button type="button" onClick={() => onOpenSingle(m.jig.id)} style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ประวัติเครื่องนี้')}</button>}
             </div>
             {m.ngHist?.error && <div style={{ fontSize: 11.5, color: 'var(--amber)', margin: '0 0 6px' }}>⚠ {tr('อ่านประวัติการตรวจครั้งก่อนไม่ได้ — ต้องพิมพ์เหตุผล NG เอง')}</div>}
             {!saved && !m.allCps.length && <div style={{ fontSize: 12.5, color: 'var(--amber)' }}>{tr('เครื่องนี้ยังไม่มีจุดตรวจ AM — ตั้งที่ PM Setup แท็บฝ่ายผลิต')}</div>}
@@ -1387,14 +1409,14 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
         )
       })}
       {allSaved ? (
-        <div style={{ padding: 14, textAlign: 'center', color: 'var(--green)', fontWeight: 800 }}>✓ {tr('บันทึกครบทุกเครื่องในสถานีแล้ว')}</div>
+        <div style={{ padding: 14, textAlign: 'center', color: 'var(--green)', fontWeight: 800 }}>✓ {isTechPart ? tr('บันทึกงานช่างครบทุกเครื่องที่เลือกแล้ว') : tr('บันทึกครบทุกเครื่องในสถานีแล้ว')}</div>
       ) : (<>
         <InspectorCodeField value={inspectorCode} onChange={setInspectorCode} required style={{ marginTop: 8 }} />
         <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder={tr('หมายเหตุ (ถ้ามี)...')} style={{ marginTop: 8 }} />
         <button onClick={save} disabled={saving || !canRecord}
           style={{ ...S.saveBtn, background: missingList.length ? 'var(--accent2)' : 'var(--accent)', color: missingList.length ? SAVE_WARN_INK : 'var(--accent-ink)', opacity: (saving || !canRecord) ? 0.6 : 1 }}>
           {saving ? tr('กำลังบันทึก...') : !canRecord ? tr('ไม่มีสิทธิ์บันทึกผลตรวจ AM')
-            : missingList.length ? `${tr('ยังบันทึกไม่ได้ — ยังไม่ตรวจ')} ${missingList.length} ${tr('จุด')}` : `${tr('บันทึกทั้งสถานี')} (${pending.length} ${tr('เครื่อง')})`}
+            : missingList.length ? `${tr('ยังบันทึกไม่ได้ — ยังไม่ตรวจ')} ${missingList.length} ${tr('จุด')}` : `${isTechPart ? tr('บันทึกงานช่าง') : tr('บันทึกทั้งสถานี')} (${pending.length} ${tr('เครื่อง')})`}
         </button>
       </>)}
     </div>
@@ -1406,7 +1428,10 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
    'am' (/daily-checker?tab=amcheck) = เฉพาะทีม AM — ?dept= ที่ไม่ใช่ทีม AM ถูกแทนด้วยทีม AM ตัวแรก
    แยกด้วย `isAmTeam()` (mtn_teams.kind) เท่านั้น ห้าม hardcode 'production' */
 export default function PMCheckData({ mode = 'pm' }) {
-  const amMode = mode === 'am'
+  /* 🔧 'amtech' (01/12 · คำสั่ง user "ใบตรวจ base on job") = ใบงานช่าง AM — รายการเครื่องที่มีข้อช่างตรวจ ·
+     ช่างติ๊กเลือกได้หลายเครื่อง → ใบเดียว (AmStationSheet part='tech') · กติกา src/utils/amChecker.js */
+  const techMode = mode === 'amtech'
+  const amMode = mode === 'am' || techMode
   const [searchParams] = useSearchParams()
   const setParams = useMergeParams()
   const rawDept = searchParams.get('dept')
@@ -1475,8 +1500,14 @@ export default function PMCheckData({ mode = 'pm' }) {
   const [freqInfo, setFreqInfo] = useState({ key: '', notDue: new Map(), err: '' })
   const [showNotDue, setShowNotDue] = useState(false)
   const [spcCp, setSpcCp] = useState(null)   // 📈 หน้าต่างกราฟ SPC ของข้อ (26/11)
-  const checkpoints = useMemo(() => (showNotDue || !freqInfo.notDue.size ? loadedCps : loadedCps.filter(c => !freqInfo.notDue.has(c.id))),
-    [loadedCps, freqInfo, showNotDue])
+  /* 🔧 ข้อช่างตรวจ (01/12 · utils/amChecker.js) — ใบพนักงานไม่มีข้อช่าง (ช่างบันทึกที่แท็บงานช่าง) · ประวัติยังเห็นทุกข้อ (`loadedCps`) */
+  const { opCps, techCpsOfSheet } = useMemo(() => {
+    if (!isAmTeam(department)) return { opCps: loadedCps, techCpsOfSheet: [] }
+    const sp = splitByChecker(loadedCps)
+    return { opCps: sp.operator, techCpsOfSheet: sp.tech }
+  }, [loadedCps, department])
+  const checkpoints = useMemo(() => (showNotDue || !freqInfo.notDue.size ? opCps : opCps.filter(c => !freqInfo.notDue.has(c.id))),
+    [opCps, freqInfo, showNotDue])
   const [otherDepts, setOtherDepts] = useState([])   // แผนกอื่นที่ลงจุดตรวจของเครื่องนี้ไว้ (โชว์เมื่อแผนกปัจจุบันยังไม่มี)
   /* 🔴 กันคำตอบเก่าทับเครื่องใหม่ (stale-response · 2026-10-19 audit PM)
      สลับเครื่องเร็วๆ = คิวรีของเครื่องก่อนตอบทีหลัง แล้วเขียน checklistId/จุดตรวจ/รูป ของเครื่องเก่าทับ
@@ -1616,6 +1647,10 @@ export default function PMCheckData({ mode = 'pm' }) {
   // จัดกลุ่มตามไลน์ + สถานะว่ากะนี้ตรวจแล้วหรือยัง — ไม่ใช่เครื่องทุกตัวทุกแผนกแบบแท็บซ่อมบำรุง
   const [dailyLineByJig, setDailyLineByJig] = useState(null)   // jig_id -> [line_name] (null = แท็บอื่น)
   const [checkedThisShift, setCheckedThisShift] = useState({}) // jig_id -> 'pass' | 'fail'
+  const [techInfo, setTechInfo] = useState(null)               // 🔧 ใบงานช่าง: { cpsByJig: Map, pendingByJig, error, unknown } · null = กำลังโหลด
+  const [techSel, setTechSel] = useState(() => new Set())      // 🔧 เครื่องที่ช่างติ๊กเลือกจะไปตรวจ
+  const [techReload, setTechReload] = useState(0)
+  const [techGo, setTechGo] = useState(false)                  // จอแคบ: กด "ตรวจเครื่องที่เลือก" แล้วไปหน้าใบ
   useEffect(() => {
     // 🔗 ทีม AM = `isAmTeam` (ห้าม hardcode 'production') · กะ/เวลาเริ่มกะ = `amShiftInfo` ชุดเดียวกับจอ AM/ผังรวมโรงงาน (08/10)
     if (!isAmTeam(department)) { setDailyLineByJig(null); setCheckedThisShift({}); return }
@@ -1628,7 +1663,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       const ws = amShiftInfo().shiftStart
       const clIds = new Set((amCls ?? []).filter(c => isAmTeam(c.department)).map(c => c.id))
       const { data: insp, error: eIn } = await supabaseDR.from('inspections')
-        .select('jig_id, status, checklist_id')
+        .select('jig_id, status, checklist_id, am_part')
         .gte('inspected_at', ws.toISOString())
         .order('inspected_at', { ascending: false })
       if (cancelled) return
@@ -1637,8 +1672,17 @@ export default function PMCheckData({ mode = 'pm' }) {
       if (eAm) setListErr(e => e || `${tr("สถานะตรวจกะนี้")}: ${eAm.message}`)
       const st = {}
       for (const i of insp ?? []) {
-        if (!clIds.has(i.checklist_id)) continue
+        if (!clIds.has(i.checklist_id) || isTechInsp(i)) continue   // 🔧 ใบช่างไม่ใช่ใบพนักงาน (01/12)
         if (!st[i.jig_id]) st[i.jig_id] = i.status // ล่าสุดชนะ (เรียง desc แล้ว)
+      }
+      // 🔧 ใบงานช่าง: ข้อช่างต่อเครื่อง + ค้างกี่ข้อในรอบนี้ (อ่านไม่ได้ = ถือว่าค้าง + เขียนบอก)
+      if (techMode) {
+        const slot = amSlotOf(new Date())
+        const ts = await loadAmTechState({ amClIds: [...clIds], fromDate: slot ? lookbackStart(slot.workDate) : null, toISO: null })
+        if (cancelled) return
+        const pend = {}
+        for (const [jid, cps] of ts.cpsByJig) pend[jid] = techPendingAt(cps, slot, ts.doneByCp)
+        setTechInfo({ cpsByJig: ts.cpsByJig, pendingByJig: pend, error: ts.error || '', unknown: !ts.doneByCp })
       }
       const byJig = {}
       ;(tg ?? []).forEach(t => { (byJig[t.jig_id] ||= []).push(t.line_name) })
@@ -1646,7 +1690,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       setCheckedThisShift(st)
     })()
     return () => { cancelled = true }
-  }, [department])
+  }, [department, techMode, techReload])
 
   useEffect(() => {
     if (!equipParam || jigs.length === 0) { setSelectedJig(null); return }
@@ -1946,8 +1990,9 @@ export default function PMCheckData({ mode = 'pm' }) {
       // 🗓️ ใบ AM: ข้อไหนถึงรอบกะนี้ (อ่านประวัติไม่ได้ = ทุกข้อถึงรอบ + เขียนบอก)
       let fInfo = { key, notDue: new Map(), err: '' }
       if (isAmTeam(department) && cps.length) {
-        const ld = await loadAmCpLastDone(cps)
-        const sp = splitDueCps(cps, amSlotOf(new Date()), ld.map)
+        const opOnly = splitByChecker(cps).operator   // 🔧 ข้อช่างไม่อยู่ในใบพนักงาน (01/12)
+        const ld = await loadAmCpLastDone(opOnly)
+        const sp = splitDueCps(opOnly, amSlotOf(new Date()), ld.map)
         fInfo = { key, notDue: new Map(sp.notDue.map(x => [x.cp.id, x])), err: ld.error ? String(ld.error) : '' }
       }
       if (!live()) return
@@ -2214,8 +2259,12 @@ export default function PMCheckData({ mode = 'pm' }) {
   const jigGroups = amTab ? [] : groupEquipRowsByLine(deptJigs.map(j => ({ jig: j })), scopeLines)
 
   // จอแคบ: โชว์ทีละคอลัมน์ (ยังไม่เลือก=ลิสต์ · เลือกแล้ว=ฟอร์ม) · desktop โชว์ทั้งคู่เหมือนเดิม
-  const showSidebar = !isNarrow || !selectedJig
-  const showMain = !isNarrow || !!selectedJig
+  const showSidebar = techMode ? (!isNarrow || !techGo) : (!isNarrow || !selectedJig)
+  const showMain = !techMode && (!isNarrow || !!selectedJig)
+  const showTechMain = techMode && (!isNarrow || techGo)
+  // 🔧 ใบงานช่าง: เครื่องที่ติ๊ก เรียงตามรายการ (เฉพาะที่ยังอยู่ในรายการ — ตัวกรอง/ขอบเขตเปลี่ยนแล้วไม่ลากของที่มองไม่เห็นไปบันทึก)
+  const techJigs = techMode ? jigs.filter(j => techSel.has(j.id) && techInfo?.cpsByJig?.has(j.id) && dailyLineByJig?.[j.id]
+    && (!amScopeSet || dailyLineByJig[j.id].some(ln => amScopeSet.has(ln)))) : []
 
   /* 🧭 หน้าช่าง (mode pm) ถูกเปิดด้วยทีม AM (ลิงก์เก่า/ป้าย QR/แจ้งเตือน) → พาไปหน้าบันทึก AM ของตัวเอง */
   if (!amMode && isAmTeam(department)) {
@@ -2230,7 +2279,7 @@ export default function PMCheckData({ mode = 'pm' }) {
   return (
     <Page width="full">
     {/* UI-STANDARD 2026-09-24 — หัวเพจมาตรฐาน (ใน PmHub/DailyChecker ชื่อถูกซ่อน เหลือหัวของ hub ชั้นเดียว) */}
-    <PageHeader title={tr(amMode ? 'บันทึกผลตรวจ AM' : 'บันทึกผลตรวจ PM')} icon="✅" />
+    <PageHeader title={tr(techMode ? 'งานช่าง AM' : amMode ? 'บันทึกผลตรวจ AM' : 'บันทึกผลตรวจ PM')} icon={techMode ? '🔧' : '✅'} />
     {/* 🔐 เปิดทีมอื่นอยู่ — ดูได้ แต่ลงผล/อนุมัติ/เลื่อนรอบไม่ได้ (ต้องเขียนบอก ห้ามปุ่มเทาเฉยๆ) */}
     {!deptWrite.ok && (
       <div style={{ margin: '0 0 10px', padding: '8px 10px', borderLeft: '4px solid var(--amber)',
@@ -2281,16 +2330,26 @@ export default function PMCheckData({ mode = 'pm' }) {
             <span onClick={() => window.location.reload()} style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}>{tr('โหลดใหม่')}</span>
           </div>
         )}
+        {techMode && techSel.size > 0 && (
+          <div style={{ padding: '0 16px 8px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลือกแล้ว')} {techSel.size} {tr('เครื่อง')}</span>
+            {isNarrow && <button type="button" className="tbtn" onClick={() => setTechGo(true)} style={{ padding: '4px 12px', fontSize: 12.5, fontWeight: 800 }}>🔧 {tr('ตรวจเครื่องที่เลือก')}</button>}
+            <button type="button" className="tbtn" onClick={() => setTechSel(new Set())} style={{ padding: '4px 10px', fontSize: 12 }}>{tr('ล้าง')}</button>
+          </div>
+        )}
         <div style={S.jigList}>
           {isAmTeam(department) ? (() => {
             // แท็บฝ่ายผลิต: เฉพาะเครื่องที่ลงทะเบียน Daily PM จัดกลุ่มตามไลน์ + สถานะกะนี้
-            if (dailyLineByJig == null) return <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20 }}>{tr('กำลังโหลด...')}</p>
+            if (dailyLineByJig == null || (techMode && !techInfo)) return <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20 }}>{tr('กำลังโหลด...')}</p>
+            // 🔧 ใบงานช่าง: ค้างกี่ข้อในรอบนี้ (null = อ่านประวัติไม่ได้ ⇒ ถือว่าค้างทุกข้อ)
+            const techPendOf = (jid) => { const p = techInfo?.pendingByJig?.[jid]; return p === undefined ? [] : (p ?? techInfo.cpsByJig.get(jid) ?? []) }
             const lineParam = searchParams.get('line')
             const byLine = {}
             const hiddenLines = new Set()   // ไลน์ที่ลงทะเบียน AM แต่อยู่นอกขอบเขตของบัญชีนี้ — ต้องเขียนบนจอว่าซ่อนกี่ไลน์
             jigs.forEach(j => {
               const lns = dailyLineByJig[j.id]
               if (!lns || !matchJig(j)) return
+              if (techMode && !techInfo?.cpsByJig?.has(j.id)) return   // 🔧 ใบงานช่าง = เฉพาะเครื่องที่มีข้อช่าง
               lns.forEach(ln => {
                 if (amScopeSet && !amScopeSet.has(ln)) { hiddenLines.add(ln); return }
                 if (lineParam && ln !== lineParam) return
@@ -2309,7 +2368,7 @@ export default function PMCheckData({ mode = 'pm' }) {
             //    department=production) แต่หน้านี้ลิสต์เฉพาะเครื่องที่ "ลงทะเบียน AM" (pm_daily_line_targets)
             //    → เครื่องที่ลงจุดตรวจไว้แล้วแต่ยังไม่ลงทะเบียน หายไปเงียบๆ (เจอจริง 21 จาก 27 เครื่อง)
             //    ไม่เดาลงทะเบียนให้เอง (เป็นการตัดสินใจว่าไลน์ไหนต้องตรวจอะไร) แต่ต้องไม่ซ่อน
-            const pendingReg = jigs.filter(j => hasAmChecklist(j.id) && !dailyLineByJig[j.id])
+            const pendingReg = techMode ? [] : jigs.filter(j => hasAmChecklist(j.id) && !dailyLineByJig[j.id])   // 🔧 ใบงานช่างไม่เกี่ยวกับการลงทะเบียน
             const pendingBlock = pendingReg.length > 0 && (
               <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', border: '1px dashed var(--amber)55', background: 'var(--amber-dim)' }}>
                 <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--amber)' }}>{tr('⚠ มีรายการตรวจ AM แล้ว แต่ยังไม่ได้ลงทะเบียน ·')} {pendingReg.length} {tr('เครื่อง')}</div>
@@ -2324,6 +2383,18 @@ export default function PMCheckData({ mode = 'pm' }) {
                 </Link>
               </div>
             )
+            const techNote = techMode && (techInfo?.error || techInfo?.unknown) ? (
+              <div style={{ padding: '0 4px 6px', fontSize: 11, color: 'var(--amber)', lineHeight: 1.5 }}>
+                ⚠ {tr('อ่านประวัติข้อช่างไม่ได้ — ถือว่าทุกข้อค้าง')}{techInfo.error ? ` (${techInfo.error})` : ''}
+              </div>
+            ) : null
+            if (techMode && !lineNames.length) return (<>
+              {scopeNote}{techNote}
+              <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>
+                {tr('ยังไม่มีเครื่องที่มีข้อ "ช่างตรวจ"')}{lineParam ? ` (${tr('ไลน์')} ${lineParam})` : ''}<br />
+                <span style={{ fontSize: 11 }}>{tr('ตั้งที่ PM Setup แท็บฝ่ายผลิต → ปุ่มผู้ตรวจ 🔧 ช่าง ของแต่ละข้อ')}</span>
+              </p>
+            </>)
             if (!lineNames.length) return (<>
               {scopeNote}
               <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>
@@ -2334,7 +2405,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               {pendingBlock}
             </>)
             return (<>
-              {scopeNote}
+              {scopeNote}{techNote}
               {lineParam && (
                 <div style={{ fontSize: 11, color: 'var(--muted)', padding: '0 4px 6px' }}>
                   {tr("กรองเฉพาะไลน์")} {lineParam} · <span onClick={() => setParams({ line: null })} style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}>{tr('ดูทุกไลน์')}</span>
@@ -2342,9 +2413,33 @@ export default function PMCheckData({ mode = 'pm' }) {
               )}
               {lineNames.map(ln => (
                 <div key={ln} style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: deptColor, padding: '2px 4px 4px' }}>{ln} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{tr('· ตรวจแล้ว')} {byLine[ln].filter(j => checkedThisShift[j.id]).length}/{byLine[ln].length}</span></div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: deptColor, padding: '2px 4px 4px' }}>{ln} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{techMode
+                    ? <>{tr('· ช่างตรวจครบรอบ')} {byLine[ln].filter(j => !techPendOf(j.id).length).length}/{byLine[ln].length}</>
+                    : <>{tr('· ตรวจแล้ว')} {byLine[ln].filter(j => checkedThisShift[j.id]).length}/{byLine[ln].length}</>}</span></div>
                   {byLine[ln].map(jig => {
                     const st = checkedThisShift[jig.id]
+                    if (techMode) {
+                      // 🔧 แถวใบงานช่าง — ติ๊กเลือกหลายเครื่อง · บอกข้อที่ค้างของรอบนี้ (ชื่อข้อ = "ไปตรวจหัวข้ออะไร")
+                      const pend = techPendOf(jig.id)
+                      const on = techSel.has(jig.id)
+                      return (
+                        <label key={`${ln}-${jig.id}`} style={{ ...S.jigItem(on, deptColor), display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={on} style={{ marginTop: 3, flexShrink: 0 }}
+                            onChange={() => setTechSel(prev => { const n = new Set(prev); n.has(jig.id) ? n.delete(jig.id) : n.add(jig.id); return n })} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', margin: 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jig.name}</p>
+                              <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, padding: '1px 7px', borderRadius: 'var(--r-pill)',
+                                background: pend.length ? 'var(--amber-dim)' : 'var(--green-dim)', color: pend.length ? 'var(--amber)' : 'var(--green)' }}>
+                                {pend.length ? `🔧 ${tr('ค้าง')} ${pend.length} ${tr('ข้อ')}` : tr('✓ ครบรอบ')}
+                              </span>
+                            </div>
+                            {jig.machine_no && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '2px 0 0' }}>{jig.machine_no}</p>}
+                            {pend.length > 0 && <p style={{ fontSize: 11, color: 'var(--text2)', margin: '2px 0 0', lineHeight: 1.45 }}>{pend.slice(0, 3).map(c => c.name).join(' · ')}{pend.length > 3 ? ` +${pend.length - 3}` : ''}</p>}
+                          </div>
+                        </label>
+                      )
+                    }
                     return (
                       <div key={`${ln}-${jig.id}`} onClick={() => selectJig(jig)} style={S.jigItem(selectedJig?.id === jig.id, deptColor)}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
@@ -2394,6 +2489,33 @@ export default function PMCheckData({ mode = 'pm' }) {
           </>)}
         </div>
       </div>
+      )}
+
+      {/* 🔧 ใบงานช่าง (01/12) — ใบเดียวของเครื่องที่ติ๊ก · ตัวบันทึกเดียวกับใบสถานี (part='tech') */}
+      {showTechMain && (
+        <div style={S.main}>
+          <div style={{ ...S.body, ...(isNarrow ? { padding: 12 } : null) }}>
+            {isNarrow && (
+              <button type="button" onClick={() => setTechGo(false)} style={{ marginBottom: 10, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('← เลือกเครื่อง')}</button>
+            )}
+            {!techJigs.length ? (
+              <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 14, lineHeight: 1.6 }}>
+                {tr('ติ๊กเครื่องที่จะไปตรวจจากรายการซ้าย (เลือกได้หลายเครื่อง)')}<br />
+                <span style={{ fontSize: 12 }}>{tr('รายการซ้ายบอกว่าแต่ละเครื่องค้างข้อช่างข้อไหนในรอบนี้')}</span>
+              </div>
+            ) : (
+              <AmStationSheet station={{ id: 'tech', name: tr('งานช่าง AM'), line_name: '' }} memberJigs={techJigs} amDept={department} methodIndex={methodIndex}
+                part="tech" amLineWriteOf={amLineWriteOf}
+                canRecord={canRecord} deptWrite={deptWrite} userId={userId} userRole={userRole} fullName={fullName}
+                myPosition={myPosition} myEmployeeId={myEmployeeId} isSharedAccount={isSharedAccount}
+                inspectorCode={inspectorCode} setInspectorCode={setInspectorCode} checkedThisShift={checkedThisShift}
+                ownerTeamOf={ownerTeamOf} isMobileView={isMobileView}
+                onSavedJig={() => setTechReload(n => n + 1)}
+                onQueueMo={(items) => setMoQueue(prev => [...prev, ...items])}
+                onOpenSingle={null} />
+            )}
+          </div>
+        </div>
       )}
 
       {/* Main */}
@@ -2496,8 +2618,16 @@ export default function PMCheckData({ mode = 'pm' }) {
                 const freqBanner = cpLoad.status === 'ok' && freqInfo.key === `${selectedJig.id}|${department}` && (notDueN > 0 || freqInfo.err) ? (
                   <AmNotDueBar notDue={[...freqInfo.notDue.values()]} err={freqInfo.err} shown={showNotDue} onToggle={() => setShowNotDue(v => !v)} />
                 ) : null
+                // 🔧 ข้อช่างตรวจ (01/12) — ไม่ต้องกรอกในใบพนักงาน บอกให้รู้ว่ามีกี่ข้อ ใครตรวจ ที่ไหน
+                const techBanner = cpLoad.status === 'ok' && techCpsOfSheet.length > 0 ? (
+                  <div style={{ margin: '0 0 10px', padding: '7px 10px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px dashed var(--border2)', fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
+                    🔧 <b>{tr('ข้อช่างตรวจ')} {techCpsOfSheet.length} {tr('ข้อ')}</b> — {techCpsOfSheet.slice(0, 4).map(c => c.name).join(' · ')}{techCpsOfSheet.length > 4 ? ' …' : ''}
+                    <span style={{ color: 'var(--muted)' }}> · {tr('ไม่ต้องกรอกในใบนี้ — ช่างบันทึกที่แท็บ "งานช่าง AM" · เครื่องนับว่าตรวจครบเมื่อช่างตรวจด้วย')}</span>
+                  </div>
+                ) : null
                 const formNode = (
                   <>
+                  {techBanner}
                   {freqBanner}
                   {cpLoad.status === 'loading' ? (
                     <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: '32px 12px' }}>{tr('กำลังโหลดรายการตรวจ…')}</div>

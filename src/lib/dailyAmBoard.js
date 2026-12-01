@@ -22,6 +22,7 @@ import { loadRunDays } from '../utils/runDays'
 import { runKey } from '../utils/dailyCheckDay'
 import { amMonthRange, amSlotOf } from './amMonthly'
 import { amFreqOf, lookbackStart } from '../utils/amCheckFreq'
+import { isTechInsp, techPendingAt, applyTechPending } from '../utils/amChecker'
 
 // ส่วน pure (กะ · ขอบเขตอุปกรณ์ · สรุปต่อไลน์) อยู่ใน pmDailyStatus.js (ไม่แตะ supabase ⇒ เทสได้) — re-export ให้จอเรียกจากที่เดียว
 export { amShiftInfo, isDailyAmEquipment, dailyAmTargetsByLine, dailyAmLineStatus, amModeNote } from './pmDailyStatus'
@@ -66,12 +67,13 @@ export async function loadDailyAm({ now = new Date(), lines = null } = {}) {
   if (amClIds.size > 0) {
     const { data: insp, error: iErr } = await supabaseDR
       .from('inspections')
-      .select('id, jig_id, status, checklist_id, inspected_at')
+      .select('id, jig_id, status, checklist_id, inspected_at, am_part')
       .gte('inspected_at', startISO)
       .order('inspected_at', { ascending: false })
     if (iErr) return { ok: false, error: iErr }
     for (const i of insp ?? []) {
       if (!amClIds.has(i.checklist_id)) continue
+      if (isTechInsp(i)) continue   // 🔧 ใบช่าง ≠ "พนักงานตรวจเครื่องแล้ว" (01/12 · utils/amChecker.js)
       if (!resultByJig[i.jig_id]) resultByJig[i.jig_id] = { status: i.status, id: i.id, inspected_at: i.inspected_at }
     }
   }
@@ -127,11 +129,57 @@ export async function loadDailyAm({ now = new Date(), lines = null } = {}) {
   // 🔧 B3 — ล้มได้โดยไม่ทำให้บอร์ดล้ม: `moFollow.ok=false` ⇒ จอเขียนว่า "อ่านสถานะใบซ่อมไม่ได้" (ไม่ใช่ "ยังไม่เปิดใบ")
   const moFollow = await loadAmMoFollow({ resultByJig, amClIds, shiftStart: si.shiftStart })
 
+  /* 🔧 ข้อช่างตรวจ (01/12 · utils/amChecker.js) — ใบพนักงานผ่านแต่ข้อช่างที่ถึงรอบยังไม่ตรวจ = ยังไม่ครบ
+     อ่านไม่ได้ = ไม่ล้มบอร์ด · ถือว่าข้อช่างค้าง (fail-safe) + `techError` ให้จอเขียนบอก */
+  const slot = { workDate: si.workDateStr, shift: si.shift }
+  const tech = await loadAmTechState({ amClIds: [...amClIds], fromDate: lookbackStart(slot.workDate), toISO: null })
+  const techPendingByJig = {}
+  for (const [jigId, cps] of tech.cpsByJig) techPendingByJig[jigId] = techPendingAt(cps, slot, tech.doneByCp)
+
   return {
-    ok: true, shift: si, jigs, targets, lines: linesForFam, resultByJig, firstOrderByLine,
+    ok: true, shift: si, jigs, targets, lines: linesForFam, resultByJig: applyTechPending(resultByJig, techPendingByJig), firstOrderByLine,
     openSessionLines: openFam, runByLine, moFollow,
     amStations: st.data, amStationsError: st.error,
+    techPendingByJig, techError: tech.error,
   }
+}
+
+/** 🔧 ข้อช่างตรวจของใบ AM (01/12 · utils/amChecker.js) — ข้อช่างต่อเครื่อง + "ข้อนี้มีผลจากใบช่างในช่องไหนบ้าง"
+ *  @param {{ amClIds:string[], fromDate:string|null, toISO:string|null }} p  ช่วงประวัติ: ตั้งแต่ 08:00 ของ `fromDate` (ไทย) ถึง `toISO` (null = ปัจจุบัน)
+ *  @returns {Promise<{ cpsByJig: Map<string,object[]>, doneByCp: Map|null, error: string|null }>}
+ *   🔴 อ่านข้อช่างไม่ได้ = `cpsByJig` ว่าง + error (ไม่รู้ว่ามีข้อช่าง = พฤติกรรมเดิม แต่จอต้องเขียนบอก)
+ *   🔴 อ่านประวัติไม่ได้ = `doneByCp:null` ⇒ `techPendingAt()` คืน null = ถือว่าค้าง */
+export async function loadAmTechState({ amClIds = [], fromDate = null, toISO = null } = {}) {
+  const cpsByJig = new Map()
+  if (!amClIds.length) return { cpsByJig, doneByCp: new Map(), error: null }
+  const r = await fetchByIds(amClIds, c => supabaseDR.from('jig_checkpoints')
+    .select('id, name, checklist_id, jig_id, am_check_freq, am_checker, am_checker_since, sort_order')
+    .in('checklist_id', c).eq('am_checker', 'tech'))
+  if (r.error) return { cpsByJig, doneByCp: new Map(), error: String(r.error) }
+  const cps = (r.rows || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  if (!cps.length) return { cpsByJig, doneByCp: new Map(), error: null }
+  for (const c of cps) {
+    if (!c.jig_id) continue
+    if (!cpsByJig.has(c.jig_id)) cpsByJig.set(c.jig_id, [])
+    cpsByJig.get(c.jig_id).push(c)
+  }
+  if (!fromDate) return { cpsByJig, doneByCp: null, error: 'คำนวณช่วงรอบไม่ได้' }
+  const res = await fetchByIds(cps.map(c => c.id), c => {
+    let q = supabaseDR.from('inspection_results')
+      .select('id, checkpoint_id, inspections!inner(inspected_at, am_part)').in('checkpoint_id', c)
+      .eq('inspections.am_part', 'tech').gte('inspections.inspected_at', `${fromDate}T08:00:00+07:00`)
+    if (toISO) q = q.lt('inspections.inspected_at', toISO)
+    return q
+  })
+  if (res.error) return { cpsByJig, doneByCp: null, error: String(res.error) }
+  const doneByCp = new Map()
+  for (const row of res.rows || []) {
+    const s = amSlotOf(row.inspections?.inspected_at)
+    if (!s) continue
+    if (!doneByCp.has(row.checkpoint_id)) doneByCp.set(row.checkpoint_id, [])
+    doneByCp.get(row.checkpoint_id).push(s)
+  }
+  return { cpsByJig, doneByCp, error: null }
 }
 
 /** 🧩 สถานี AM (23/11) — ป้อน `stationMateKeysFn()`: เพื่อนร่วมสถานีมีใบผลิต = ตัวนี้ต้องตรวจด้วย
@@ -218,7 +266,7 @@ export async function loadMonthlyAm({ month, lines = null } = {}) {
   let inspections = []
   if (amClIds.length) {
     const r = await fetchByIds(amClIds, c => supabaseDR.from('inspections')
-      .select('id, jig_id, status, inspected_at').in('checklist_id', c)
+      .select('id, jig_id, status, inspected_at, am_part').in('checklist_id', c)
       .gte('inspected_at', rg.from).lt('inspected_at', rg.to))
     if (r.error) return { ok: false, error: { message: r.error } }
     inspections = r.rows ?? []
@@ -256,28 +304,36 @@ export async function loadMonthlyAm({ month, lines = null } = {}) {
     }
   }
   const st = await loadAmStations()
+  /* 🔧 ข้อช่างตรวจ (01/12) — ประวัติใบช่างตั้งแต่ต้นสัปดาห์แรก ถึง 7 วันหลังสิ้นเดือน (รอบรายสัปดาห์ข้ามเดือนได้)
+     อ่านไม่ได้ = ข้อช่างทุกช่องถือว่าค้าง + `techError` ให้จอเขียนบอก (ไม่ล้มรายงาน) */
+  const techTo = new Date(Date.parse(rg.to) + 7 * 86400e3).toISOString()
+  const tech = await loadAmTechState({ amClIds, fromDate: lookbackStart(rg.first), toISO: techTo })
 
   return {
     ok: true, month, range: rg, jigs: jigRes.data ?? [], amEquipIds, targets, lines: linesAll, inspections,
     runsByKey: runs.ok ? runs.byKey : null, runsError: runs.ok ? null : (runs.error?.message || String(runs.error)),
     ordersByKey, ordersError, amStations: st.data, amStationsError: st.error,
+    techCpsByJig: tech.cpsByJig, techDoneByCp: tech.doneByCp, techError: tech.error,
   }
 }
 
 /** 🗓️ รอบตรวจรายหัวข้อ AM (26/11 · utils/amCheckFreq.js) — "ข้อนี้มีผลตรวจในช่องไหนบ้าง" ย้อนถึงต้นรอบที่ยาวสุด
  *  ดึงเฉพาะข้อที่ไม่ใช่ "ทุกกะ" · ไม่มีข้อแบบนั้น = ไม่ยิงฐาน
  *  @returns {Promise<{ map: Map<string,{workDate:string,shift:string}[]>|null, error: string|null }>}
- *   🔴 `map:null` = อ่านไม่ได้ ⇒ ผู้เรียกถือว่าทุกข้อถึงรอบ + เขียนบนจอ (splitDueCps) */
-export async function loadAmCpLastDone(cps = [], now = new Date()) {
+ *   🔴 `map:null` = อ่านไม่ได้ ⇒ ผู้เรียกถือว่าทุกข้อถึงรอบ + เขียนบนจอ (splitDueCps)
+ *   `part:'tech'` = นับเฉพาะผลจากใบช่าง (ใบงานช่าง · utils/amChecker.js) */
+export async function loadAmCpLastDone(cps = [], now = new Date(), { part = null } = {}) {
   const ids = (cps || []).filter(c => amFreqOf(c) !== 'shift').map(c => c.id)
   if (!ids.length) return { map: new Map(), error: null }
   const slot = amSlotOf(now)
   const from = slot ? lookbackStart(slot.workDate) : null
   if (!from) return { map: null, error: 'คำนวณช่วงรอบไม่ได้' }
   const r = await fetchByIds(ids, c => supabaseDR.from('inspection_results')
-    .select('id, checkpoint_id, inspections!inner(inspected_at)').in('checkpoint_id', c)
+    .select('id, checkpoint_id, inspections!inner(inspected_at, am_part)').in('checkpoint_id', c)
     .gte('inspections.inspected_at', `${from}T08:00:00+07:00`))
   if (r.error) return { map: null, error: r.error }
+  // 🔧 ใบงานช่าง (01/12) — ข้อช่างนับเฉพาะผลจากใบช่าง (พนักงานเคยตรวจแทนก่อนติดป้าย ≠ ช่างตรวจแล้ว)
+  if (part) r.rows = (r.rows || []).filter(x => (x.inspections?.am_part || 'operator') === part)
   const map = new Map()
   for (const row of r.rows || []) {
     const s = amSlotOf(row.inspections?.inspected_at)
