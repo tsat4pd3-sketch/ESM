@@ -2391,7 +2391,7 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
          🔴 19/11 หน้างานแจ้ง: ใบ DIE ขึ้นป้าย "JIG APPROVE" + ดึงชื่อช่างที่ซ่อม (ไม่มีลายเซ็นเลย 82/82 ใบ)
             ⇒ ป้ายมาจากรหัสทีมในทะเบียน · คนเซ็น = หัวหน้าแผนกช่างที่ตรวจรับขั้น 4 (เฉพาะทีมเครื่องมือ) */
       const t = moTechSignBox(o, moCodeOf(o.mtn_dept || deptForItem(o.item_type)), moSig[0]);
-      return sign(t.label, t.name, sgn(t.uid, null), t.at, 0);
+      return sign(t.label, t.name, sgn(t.uid, t.sign), t.at, 0);
     })()}${sign(moSig[1], o.qa_checker, sgn(o.qa_checker_uid, o.qa_sign), o.qa_at, 1)}${sign(moSig[2], o.ho_checker, sgn(o.ho_checker_uid, o.ho_sign), o.ho_at, 2)}${sign(moSig[3], o.approver_name, sgn(o.approver_uid, o.approve_sign), o.approve_at, 3)}</tr>
   </table>
   ${note ? `<div style="font-size:7pt;margin:2pt 0 1pt;color:#333">&#9432; ${esc(note)}</div>` : ''}

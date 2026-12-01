@@ -9728,6 +9728,14 @@ test('✍️ mo-print-tech-sign-box — ใบ DIE/JIG: ช่องเซ็น
     '\n\n❌ ใบพิมพ์ไม่ได้ใช้ moTechSignBox() — กลับไปหยิบ tech_main ใส่ช่องแรกเองแล้ว\n');
   assert.doesNotMatch(page, /sign\(moSig\[0\], o\.tech_main/,
     '\n\n❌ ช่อง 1 กลับไปผูก tech_main ตรงๆ — ใบ DIE จะไม่มีลายเซ็นอีก (82/82 ใบ)\n');
+  /* ✍️ 01/12 (ออดิททั้งฐาน): ช่องนี้เคยส่งค่าสำรองเป็น null ตายตัว ⇒ `checker_sign` ที่เก็บไว้
+     ไม่เคยถูกวาดลงกระดาษ — ใบฟอร์ม JIG 2,282 ใบ ว่าง 114 ใบ โดย **103 ใบมีลายเซ็นอยู่แล้ว**
+     🔴 กลับไปส่ง null = ลายเซ็นที่คนกดเซ็นจริงหายอีกรอบ (เงียบ ไม่มี error ใดฟ้อง) */
+  assert.doesNotMatch(page, /sgn\(t\.uid, null\)/,
+    '\n\n❌ ช่องฝั่งช่างส่งลายเซ็นสำรองเป็น null — checker_sign ที่เก็บไว้จะไม่ขึ้นใบ (103 ใบ)\n'
+    + '   ใช้ sgn(t.uid, t.sign) · กฎอยู่ที่ moTechSignBox() ใน src/utils/mtnMoForm.js\n');
+  assert.match(u, /checker_sign/,
+    '\n\n❌ moTechSignBox ไม่คืน checker_sign — ใบพิมพ์ไม่มีค่าสำรองให้ใช้\n');
   /* ป้ายต้องมาจากทะเบียนทีม ห้าม hardcode 'DIE APPROVE' ในหน้า */
   assert.doesNotMatch(page, /'DIE APPROVE'|"DIE APPROVE"/,
     '\n\n❌ อย่า hardcode ป้ายช่องเซ็นในหน้า — ต้องมาจาก mtn_teams.mo_code (moCodeOf)\n');
