@@ -21,6 +21,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## กำลังทำอยู่
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-01 · ใบตรวจแบบตาราง (e-Workflow) รองรับ **แถว = หัวข้อหน้าที่ แบ่งกลุ่มตามระดับ** (ใบ "หน้าที่หัวหน้างานประจำวัน" APRON ASSY) · แตะ: `src/utils/checkGrid.js` `src/components/WfGridSheet.jsx` `src/components/WfGridFieldEditor.jsx` `src/lib/gridPrint.js` · DB Main: `wf_grid_cells`/`wf_grid_row_notes` + `wf_grid_can_write` · `docs/modules/e-workflow.md` · ⚠️ i18n รอบ 12 แตะไฟล์ 3 ตัวแรกได้ — ผมแก้ตรรกะ ถ้าชนจะ merge ให้
 - หลัก · เริ่ม 2026-12-01 · i18n รอบ 12 — กวาดข้อความไทยที่เหลือในโหมด EN ทั้งระบบ (เตรียม rollout) · แตะ: `src/i18n/en.js` + ห่อ `tr()` ในหน้า/คอมโพเนนต์/utils ที่ยังเป็นไทย (ไม่แตะตรรกะ · ไม่มี migration) · ไฟล์ใช้ร่วม `src/App.jsx` แตะเฉพาะป้ายข้อความ
 - หลัก · เริ่ม 2026-12-01 · เตรียมเยี่ยมชม Smart Factory ของ TCM 14/12 (run-of-show + สคริปต์เดโม + ตรวจความพร้อมจอ) · แตะ: `docs/meetings/TCM_*` (เอกสารใหม่) · อ่านอย่างเดียว: `/factory-map` `/daily-report` `/qa` `/daily-checker` `/heijunka` · ถ้าต้องแก้หน้าใดจะจองเพิ่มก่อน
 
