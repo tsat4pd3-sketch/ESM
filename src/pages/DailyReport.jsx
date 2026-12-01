@@ -61,7 +61,7 @@ import StoreLotQueue from '../components/StoreLotQueue';
 import LineWipPanel from '../components/LineWipPanel';
 import LinePartCallPanel from '../components/LinePartCallPanel';
 import ProcessTypeSetup from '../components/ProcessTypeSetup';
-import { affectsLanesMap, computeSessionOee, sessionProducedQty, strictOee, strictGap, STRICT_WARN_SHARE_PCT, policyBreakOverlapMin, breakIntervalsIn, breakBandsIn, breakBandName, breakBandTitle, dtMinOutsideBreaks, overlapMinutesWith, buildCtMap, ctForMat, groupSameProductKeys, shiftFrameOf, shiftStartDate, clampWinToShift, unionIv, dtMinOutsideWork, SIX_BIG_LOSSES, EIGHT_WASTES, sumDefectQty, isTrialDefect, splitDefectQty, QBIN_EMBED, sumSuspectPending, sumReworkPending, ngByMatFrom, producedTotalCount, sessionTotalCount, orderCloseMs, matRawWindow } from '../utils/oee';
+import { affectsLanesMap, computeSessionOee, sessionProducedQty, strictOee, strictGap, STRICT_WARN_SHARE_PCT, policyBreakOverlapMin, breakIntervalsIn, breakBandsIn, breakBandName, breakBandTitle, dtMinOutsideBreaks, overlapMinutesWith, buildCtMap, ctForMat, groupSameProductKeys, shiftFrameOf, shiftStartDate, clampWinToShift, unionIv, dtMinOutsideWork, SIX_BIG_LOSSES, EIGHT_WASTES, sumDefectQty, isTrialDefect, splitDefectQty, QBIN_EMBED, sumSuspectPending, sumReworkPending, ngByMatFrom, producedTotalCount, sessionTotalCount, orderCloseMs, matRawWindow, dtCategoryOf } from '../utils/oee';
 import { planMatTimeWrites, MAT_TIME_SKIP_OPEN } from '../utils/matTimeEdit';
 import { resolveShiftTime, checkShiftTime, shiftWindow, windowLabel, fmtOffset, MAX_SHIFT_MIN, checkCloseTime, dtCoverMin } from '../utils/shiftWindow';
 import { handoverOf, handoverBlockText, sessionLabel as hoSessionLabel } from '../utils/sessionHandover';
@@ -106,6 +106,7 @@ import CustomerSelect from '../components/CustomerSelect';
 import { notifyEvent } from '../utils/notifyEvent';
 import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays, ballSideText } from '../utils/staleSessions';
 import { carryDowntimesTo, prevSessionOfLine, nextOpenSessionOfLine } from '../lib/downtimeCarry';
+import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
 import { decidedDtLogs } from '../utils/downtimeCarryRules';
 import { openShiftDefaults, shiftStartTime, addDaysStr } from '../utils/workDate';
 import { liveChannel } from '../utils/liveChannel';
@@ -1382,6 +1383,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       };
       const { error: wErr769 } = await supabaseDR.from('production_sessions').update(update).eq('id', selSession.id);
       if (wErr769) { toast.error((tr('บันทึกเวลา/OEE ของกะไม่สำเร็จ') + ': ') + wErr769.message); return; }
+      /* 📸 ตรึงคำตัดสินของทะเบียนประเภทด้วย — แถวที่ตรึงแล้วถูกข้าม (oee.js §snapshot ที่ 4) */
+      const frzRe = await stampTypeFreeze(supabaseDR, { downtimes: dtLogs, defects: defectLogs });
+      if (frzRe.failed) toast.error(`${tr('ตรึงค่าทะเบียนประเภทไม่สำเร็จ')} ${frzRe.failed} ${tr('รายการ')}`);
       /* ยอดเปลี่ยน = ต้องเห็น ห้ามแก้เงียบ — คนกดปุ่มนี้ตั้งใจแก้ "เวลา" ไม่ได้ตั้งใจแก้ "ยอด"
          ถ้ายอดขยับด้วย แปลว่าใบผลิตถูกแก้หลังปิดกะ ซึ่งเขาควรรู้ก่อนเอาเลขไปรายงาน */
       const qtyBefore = Number(selSession.actual_qty) || 0;
@@ -3019,7 +3023,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           const win = selSession ? shiftWindow(selSession, Date.now()) : null;
           if (!win?.hardEnd) return 0;
           return previewDecidedDt().filter(d => {
-            if (d?.dr_downtime_types?.category === 'planned') return false;
+            if (dtCategoryOf(d) === 'planned') return false;
             const st = d?.started_at ? Date.parse(d.started_at) : null;
             const en = d?.ended_at ? Date.parse(d.ended_at) : null;
             if (!st || !en) return false;
@@ -3253,6 +3257,12 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const { error } = await supabaseDR.from('production_sessions').update(payload).eq('id', selSession.id);
     setSavingClose(false);
     if (error) { toast.error(error.message); return; }
+
+    /* 📸 ตรึง "คำตัดสินของทะเบียนประเภท" ลงแถว DT/ของเสียของกะนี้ (oee.js §snapshot ที่ 4 · 01/12)
+       ไม่ตรึง = แก้ทะเบียนวันหลัง แล้ว %A/%Q ของกะที่ปิดแล้วขยับเงียบ (วัดจริง: 3,604 แถวใน 3 วัน)
+       🔴 ล้มเหลวต้องเห็น — ปิดกะไปแล้ว ไม่ย้อน แต่คนต้องรู้ว่าเลขอาจขยับทีหลัง */
+    const frz = await stampTypeFreeze(supabaseDR, { downtimes: updatedDtLogs, defects: defectLogs });
+    if (frz.failed) toast.error(`${tr('ตรึงค่าทะเบียนประเภทไม่สำเร็จ')} ${frz.failed} ${tr('รายการ — ตัวเลขย้อนหลังอาจขยับเมื่อมีการแก้ทะเบียน')}`);
 
     // หมายเหตุของผู้ขอปิดกะ + เคลียร์ร่องรอยการถูกปฏิเสธรอบก่อน (ส่งขอใหม่แล้ว = ไม่ค้างสถานะถูกตีกลับ
     // ไม่งั้นไอคอน ✕ ในลิสต์กะค้างอยู่ทั้งที่แก้แล้ว) — update แยก best-effort เหมือน close_approve_note
@@ -3607,7 +3617,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   };
 
   const totalDT      = dtLogs.reduce((s, d) => s + (d.duration_min || 0), 0);
-  const unplannedDT  = dtLogs.filter(d => d.dr_downtime_types?.category === 'unplanned').reduce((s, d) => s + (d.duration_min || 0), 0);
+  const unplannedDT  = dtLogs.filter(d => dtCategoryOf(d) === 'unplanned').reduce((s, d) => s + (d.duration_min || 0), 0);
 
   if (loading) return <div style={{ color: 'var(--muted)', textAlign: 'center', padding: 40 }}>{tr('กำลังโหลด...')}</div>;
 
@@ -5031,7 +5041,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
               {dtLogs.length === 0 && <div style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มี Downtime ในกะนี้')}</div>}
               <div style={DT_GRID}>
                 {limitRows('downtime', dtLogs).map(d => {
-                  const cat = CAT_META[d.dr_downtime_types?.category] || CAT_META.unplanned;
+                  const cat = CAT_META[dtCategoryOf(d)] || CAT_META.unplanned;
                   return (
                     <div key={d.id}>
                     {/* flexWrap: แถวนี้มีปุ่ม nowrap ต่อท้ายถึง 6 ตัว (📞/📝/🛠/💬/✎/✕) — จอมือถือไม่ wrap = ปุ่ม ✎ ตกขอบจอ
@@ -5057,13 +5067,13 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                         {fmtMin(d.duration_min)}
                       </div>
                       {/* เรียกช่าง MTN — เฉพาะรายการที่ยังเปิดค้าง (เครื่องยังหยุดอยู่) และไม่ใช่ DT ในแผน */}
-                      {canScan && d.duration_min == null && !d.ended_at && d.dr_downtime_types?.category !== 'planned' && (
+                      {canScan && d.duration_min == null && !d.ended_at && dtCategoryOf(d) !== 'planned' && (
                         d.call_mtn
                           ? <span title={`${tr("เรียกช่างแล้ว")}${d.call_mtn_by ? ` ${tr("โดย")} ${d.call_mtn_by}` : ''}`} style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)', background: 'var(--green-dim)', border: '1px solid var(--green-line)', borderRadius: 'var(--r-pill)', padding: '3px 9px', whiteSpace: 'nowrap' }}>{tr('📞 เรียกช่างแล้ว')}</span>
                           : <button onClick={() => setMoDtPick({ d, team: '', hint: teamForMachine(d.machine_no, machines) || '', mode: 'call' })} title={tr('แจ้งช่าง MTN ให้เข้าหน้างานทันที — เลือกทีมช่างก่อน')} style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: 'var(--red)', border: 'none', borderRadius: 'var(--r-md)', padding: '4px 11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>{tr('เรียกช่าง')}</button>
                       )}
                       {/* เปิดใบแจ้งซ่อม MO จาก downtime — เฉพาะ "นอกแผน" (ในแผน เช่น Set up/รอ QA/5ส. ไม่ใช่เหตุเครื่องเสีย — คำสั่ง user 2026-07-24) */}
-                      {canScan && can('mtn_repair', 'report', role) && d.dr_downtime_types?.category !== 'planned' && (
+                      {canScan && can('mtn_repair', 'report', role) && dtCategoryOf(d) !== 'planned' && (
                         /* ⏳ 13/11 — เรียกช่างแล้ว = ฐานเปิดใบให้เองแล้ว (trigger) ⇒ ปุ่มนี้คือ "ไปเติมรายละเอียด"
                             ไม่ใช่ "เปิดใบใหม่" · ป้ายต้องตรงกับความจริง ไม่งั้นคนกดแล้วเจอ toast ว่ามีใบแล้วก็งง
                             🔴 ไม่ยิงคิวรีเพิ่มเพื่อถามว่าใบครบยัง — ตอนกดถามฐานสดอยู่แล้วใน openMoPicker
@@ -5599,7 +5609,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     const e0 = d.ended_at ? new Date(d.ended_at).getTime() : s0 + (d.duration_min || 0) * 60000;
                     const s = Math.max(s0, winStart), e = Math.min(e0, winEnd);
                     if (e > s) {
-                      const planned = d.dr_downtime_types?.category === 'planned';
+                      const planned = dtCategoryOf(d) === 'planned';
                       blocks.push({ start: s, end: e, label: d.dr_downtime_types?.name_th || 'Downtime', color: planned ? 'var(--amber)' : 'var(--red)' });
                     }
                   });
@@ -6231,7 +6241,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     const e0 = d.ended_at ? new Date(d.ended_at).getTime() : s0 + (d.duration_min || 0) * 60000;
                     const s = Math.max(s0, winStart), e = Math.min(e0, winEnd);
                     if (e > s) {
-                      const planned = d.dr_downtime_types?.category === 'planned';
+                      const planned = dtCategoryOf(d) === 'planned';
                       blocks.push({ start: s, end: e, label: d.dr_downtime_types?.name_th || 'Downtime', color: planned ? 'var(--amber)' : 'var(--red)' });
                     }
                   });
@@ -8375,7 +8385,7 @@ function HistoryTab({ role }) {
                     const brkIvS = shiftStartMs && shiftEndMs ? histBreakIv(shiftStartMs, shiftEndMs, s.work_date, s.shift, null, shiftEndMs, s.line_name) : [];
                     const breakMin = brkIvS.reduce((a, [x, y]) => a + (y - x) / 60000, 0);
                     // หยุดในแผนที่ทับช่วงพัก ถูกกันออกจากฐานไปแล้วรอบหนึ่ง — ห้ามหักซ้ำ (utils/oee §3.1)
-                    const plannedDtMin = dts.filter(d => d.dr_downtime_types?.category === 'planned')
+                    const plannedDtMin = dts.filter(d => dtCategoryOf(d) === 'planned')
                       .reduce((a, d) => a + dtMinOutsideBreaks(d, brkIvS), 0);
                     const st = strictOee({ shiftMin: s.shift_min, breakMin, plannedDtMin, a: s.oee_a, p: s.oee_p, q: s.oee_q });
                     if (!st || st.oee == null) return null;
@@ -8565,7 +8575,7 @@ function HistoryTab({ role }) {
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         {dts.map(d => {
-                          const cat = CAT_META[d.dr_downtime_types?.category] || CAT_META.unplanned;
+                          const cat = CAT_META[dtCategoryOf(d)] || CAT_META.unplanned;
                           return (
                             <div key={d.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 10px', background: 'var(--card)', borderRadius: 'var(--r-md)', borderLeft: `3px solid ${d.dr_downtime_types?.color || 'var(--muted)'}` }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -8763,7 +8773,7 @@ function ExportTab() {
 
   const buildOutput = (sessions) => sessions.map(s => {
     const totalDT     = (s.downtime_logs || []).reduce((a, d) => a + (d.duration_min || 0), 0);
-    const unplanDT    = (s.downtime_logs || []).filter(d => d.dr_downtime_types?.category !== 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
+    const unplanDT    = (s.downtime_logs || []).filter(d => dtCategoryOf(d) !== 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
     const planDT      = totalDT - unplanDT;
     // NG ยึด defect_logs (session.qty_ng เป็น rollup ตัวเดียวกัน — บวกซ้ำ = 2 เท่า · แก้ 2026-08-05)
     const dfRows      = s.defect_logs || [];
@@ -8803,8 +8813,8 @@ function ExportTab() {
     const rows = [];
     for (const s of sessions) {
       const dts = s.downtime_logs || [];
-      const unplanDT = dts.filter(d => d.dr_downtime_types?.category !== 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
-      const planDT   = dts.filter(d => d.dr_downtime_types?.category === 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
+      const unplanDT = dts.filter(d => dtCategoryOf(d) !== 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
+      const planDT   = dts.filter(d => dtCategoryOf(d) === 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
       const dfR2     = s.defect_logs || [];   // NG ยึด defect_logs — บวก session.qty_ng ซ้ำ = 2 เท่า (แก้ 2026-08-05)
       const ngQty    = dfR2.length ? dfR2.reduce((a, d) => a + (d.qty_ng || 0) + (d.qty_suspect || 0), 0) : (s.qty_ng || 0);
       /* 🔴 "ยอดผลิต" = ทุกชิ้นที่เครื่องทำออกมา (oee.js §7.2.2) ไม่ใช่ยอดสแกน
@@ -8837,7 +8847,7 @@ function ExportTab() {
           'ไลน์': '',
           'กะ': '  └ DT',
           'สินค้า': d.dr_downtime_types?.name_th || 'ไม่ระบุ',
-          'Cycle Time (วิ)': d.dr_downtime_types?.category === 'planned' ? 'Planned' : 'Unplanned',
+          'Cycle Time (วิ)': dtCategoryOf(d) === 'planned' ? 'Planned' : 'Unplanned',
           'Unplanned DT (นาที)': '',
           'Planned DT (นาที)': '',
           'ยอดผลิต': '',
@@ -8859,7 +8869,7 @@ function ExportTab() {
       'ไลน์': s.line_name,
       'กะ': s.shift === 'day' ? 'เช้า' : 'ดึก',
       'ประเภท': d.dr_downtime_types?.name_th || 'ไม่ระบุ',
-      'หมวด': d.dr_downtime_types?.category === 'planned' ? 'ในแผน' : 'นอกแผน',
+      'หมวด': dtCategoryOf(d) === 'planned' ? 'ในแผน' : 'นอกแผน',
       'ระยะเวลา (นาที)': d.duration_min != null ? +Number(d.duration_min).toFixed(1) : '',
       'เครื่องจักร': d.machine_no || '',
       'รายละเอียด': d.description || '',
@@ -9043,7 +9053,7 @@ function ExportTab() {
         head: [['ประเภท', 'หมวด', 'ระยะเวลา (นาที)', 'เครื่องจักร', 'รายละเอียด']],
         body: dts.length ? dts.map(d => [
           d.dr_downtime_types?.name_th || '-',
-          d.dr_downtime_types?.category === 'planned' ? 'ในแผน' : 'นอกแผน',
+          dtCategoryOf(d) === 'planned' ? 'ในแผน' : 'นอกแผน',
           d.duration_min != null ? Number(d.duration_min).toFixed(1) : '-',
           d.machine_no || '-', d.description || '-',
         ]) : [['-', '-', '-', '-', 'ไม่มี Downtime']],

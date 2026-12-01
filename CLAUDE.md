@@ -240,9 +240,13 @@ Realtime + Edge Functions/Deno) · Telegram Bot API · deploy = Render.com (Stat
 > · 🏭 **"ไลน์นี้พักกี่นาที" ไม่เท่ากันทุกไลน์** — เจ้าของกฎ **`src/utils/breakLineRules.js`** (`break_line_rules`)
 >   🔴 **ห้ามทับค่า/ไล่สายเองในหน้า · ห้ามถอดการอ่านทะเบียนกลาง** (ด่าน `break-line-rules-single-entry`)
 
-> ### 🔴🔴 กฎเหล็กข้าม session — **ปิดกะต้องตรึง CT + นโยบายพักเป็น snapshot** (2026-11-11 · คำสั่ง user)
-> `ct_snapshot`/`break_snapshot` (DR) · เจ้าของกฎ **`src/utils/oee.js` §snapshot** · **เก็บ input ไม่ใช่ช่วงพักสำเร็จรูป**
-> · 🔴 **ไม่มี snapshot = ถอยไปทะเบียนสดเป๊ะ ห้ามบล็อก ห้าม backfill กะเก่า** · 🔴 **มีแล้วห้ามทับด้วยทะเบียนวันนี้** (2 ด่าน)
+> ### 🔴🔴 กฎเหล็กข้าม session — **ปิดกะต้องตรึงของที่ใช้คิดเป็น snapshot** (2026-11-11 · คำสั่ง user)
+> เจ้าของกฎ **`src/utils/oee.js` §snapshot** · **เก็บ input ไม่ใช่ผลลัพธ์สำเร็จรูป** · 4 ตัว (DR):
+> `ct_snapshot` · `break_snapshot` · `close_input_snapshot` (ที่กะ) · **หมวด/เพดาน downtime + ธงงานทดลอง
+> ของเสีย ตรึง*รายแถว*** (`downtime_logs.dt_category`/`dt_planned_cap_min` · `defect_logs.excl_from_q`)
+> · 🔴 **ไม่มี snapshot = ถอยไปทะเบียนสดเป๊ะ ห้ามบล็อก ห้าม backfill ของเก่า** · 🔴 **มีแล้วห้ามทับด้วยทะเบียนวันนี้**
+> · 🔴 **หมวด/ธงอ่านผ่าน `dtCategoryOf`/`dtPlannedCapOf`/`exclFromQOf` เท่านั้น · คิวรีที่ขอ `category`/`excl_from_q`
+>   ต้องต่อ `DT_FREEZE_COLS`/`DFT_FREEZE_COLS` ใน select** (ไม่ต่อ = อ่านทะเบียนวันนี้เงียบ) · **4 ด่าน**
 
 > 📄 รายละเอียดเต็ม → `docs/modules/oee.md`
 

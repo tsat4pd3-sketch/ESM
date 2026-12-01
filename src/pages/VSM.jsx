@@ -21,7 +21,7 @@ import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCalendar';
 import { groupRoutings } from '../utils/routing';
-import { buildCtMap, dtMinBySession, QBIN_EMBED } from '../utils/oee';
+import { buildCtMap, dtMinBySession, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { fetchByIds } from '../utils/fetchByIds';
 import { buildVsmModel, fmtMct, fmtMinSec } from '../lib/vsmModel';
@@ -231,7 +231,7 @@ export default function VSM() {
       //    + `const { data }` กลืน error ⇒ C/O (setup) กับเวลาหยุดตามแผน ต่ำกว่าจริง/เป็น 0
       //    แล้ว **ค้างอยู่ใน snapshot ที่พิมพ์ออกไปแล้ว** (VSM เก็บถาวร แก้ย้อนหลังไม่ได้)
       const dtRes = await fetchByIds(sessionIds, (c) => supabaseDR.from('downtime_logs')
-        .select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category, planned_cap_min, six_big_loss)')
+        .select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min, six_big_loss)')
         .in('session_id', c));
       const dtRaw = dtRes.rows;
       if (dtRes.error || dtRes.truncated) setLoadWarn('โหลด downtime ไม่ครบ — ค่า C/O และเวลาหยุดตามแผนอาจต่ำกว่าจริง (อย่าเพิ่งบันทึกเป็นเอกสาร)');
@@ -239,7 +239,7 @@ export default function VSM() {
       const downtimes = dtRaw.map(d => ({
         line_name: lineOf[d.session_id],
         duration_min: d.duration_min,
-        category: d.dr_downtime_types?.category || null,
+        category: dtCategoryOf(d) || null,
         six_big_loss: d.dr_downtime_types?.six_big_loss || null,
       }));
       /* เวลารับภาระต่อกะ (ตัวถ่วงน้ำหนัก OEE ตามกฎ CLAUDE.md) = shift_min − planned downtime
@@ -376,12 +376,12 @@ export default function VSM() {
           .select('session_id, mat_no, status, qty, qty_ok, qty_actual, qty_target, machine_no, opened_at, confirmed_at')
           .in('session_id', ids),
         supabaseDR.from('downtime_logs')
-          .select('session_id, machine_no, description, started_at, ended_at, duration_min, created_at, dr_downtime_types(name_th, category, planned_cap_min)')
+          .select('session_id, machine_no, description, started_at, ended_at, duration_min, created_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)')
           .in('session_id', ids),
         // excl_from_q ต้อง join มาด้วย ไม่งั้นงานทดลองตกหล่นเงียบ (กฎ %Q)
         supabaseDR.from('defect_logs')
           // prod_orders(mat_no) = ไว้ชี้ CT ของ NG ตอนบวกเข้าตัวเศษ %P (ngByMatFrom)
-          .select(`session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
+          .select(`session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
           .in('session_id', ids),
       ]);
       if (o.error || d.error || f.error) partial = true;

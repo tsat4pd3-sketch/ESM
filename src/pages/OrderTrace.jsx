@@ -30,6 +30,7 @@ import { urlBool } from '../utils/urlInit';
 
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
+import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 /*
   🔎 สอบกลับ Order (Order Traceability) — 2026-07-30
   รู้ prod_no ที่สแกน kanban → เห็นทุกอย่างที่เกิดขึ้นกับใบนั้น + สถานการณ์รอบข้าง ณ เวลานั้น:
@@ -268,7 +269,7 @@ export default function OrderTrace() {
         supabaseDR.from('prod_order_qty_updates').select('qty_accum, qty_delta, is_final, logged_at, logged_by').eq('order_id', sel.id).order('logged_at'),
         supabaseDR.from('defect_logs').select('qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, prod_order_id, dr_defect_types(name_th)').eq('session_id', sess.id).order('logged_at'),
         supabaseDR.from('prod_orders').select('id, prod_no, mat_no, part_name, status, qty, qty_target, qty_actual, qty_ok, opened_at, confirmed_at').eq('session_id', sess.id).order('opened_at'),
-        supabaseDR.from('downtime_logs').select('id, machine_no, description, duration_min, started_at, ended_at, carry_over, dr_downtime_types(name_th, category, planned_cap_min)').eq('session_id', sess.id).order('started_at'),
+        supabaseDR.from('downtime_logs').select('id, machine_no, description, duration_min, started_at, ended_at, carry_over, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').eq('session_id', sess.id).order('started_at'),
       ]);
       t.qtyUpdates = qu.data || []; t.defects = df.data || []; t.sessionOrders = so.data || []; t.downtimes = dt.data || [];
 
@@ -868,7 +869,7 @@ export default function OrderTrace() {
     trace.defects.filter(d => d.prod_order_id === sel.id).forEach(d => ev.push({ t: d.logged_at, icon: '🚫', warn: true, text: `NG ${d.dr_defect_types?.name_th || ''} ${d.qty_ng || 0} ${trI18n("ชิ้น")}${d.qty_suspect ? ` ${trI18n("สงสัย")} ${d.qty_suspect}` : ''}${d.description ? ` — ${d.description}` : ''} (${d.reported_by_name || '—'})` }));
     trace.downtimes.forEach(d => {
       const inWin = overlapsOrder(d.started_at, d.ended_at);
-      const planned = d.dr_downtime_types?.category === 'planned';
+      const planned = dtCategoryOf(d) === 'planned';
       ev.push({ t: d.started_at || sel.opened_at, icon: planned ? '🕐' : '🔴', warn: !planned && inWin, dim: planned,
         text: `${planned ? trI18n('หยุดตามแผน') : 'Downtime'}: ${d.dr_downtime_types?.name_th || ''}${d.machine_no ? ` · ${d.machine_no}` : ''} ${Math.round(d.duration_min || 0)} ${trI18n("นาที")}${d.description ? ` — ${d.description}` : ''}${inWin && !planned ? trI18n(' ⟵ ช่วงเดียวกับใบนี้') : ''}${d.carry_over ? trI18n(' (ยกข้ามกะ)') : ''}` });
       const mo = trace.mos.find(m => m.source_downtime_id === d.id);
@@ -904,7 +905,7 @@ export default function OrderTrace() {
     const dtIn = (s, e) => {
       let unpl = 0, plan = 0, untimed = 0;
       trace.downtimes.forEach(d => {
-        const planned = d.dr_downtime_types?.category === 'planned';
+        const planned = dtCategoryOf(d) === 'planned';
         if (!d.started_at) { if (!planned) untimed += d.duration_min || 0; return; }
         const a = new Date(d.started_at).getTime();
         const b = d.ended_at ? new Date(d.ended_at).getTime() : a + (d.duration_min || 0) * 60000;
@@ -1696,7 +1697,7 @@ export default function OrderTrace() {
                 )}
                 {trace.downtimes.map((d, i) => {
                   const mo = trace.mos.find(m => m.source_downtime_id === d.id);
-                  const planned = d.dr_downtime_types?.category === 'planned';
+                  const planned = dtCategoryOf(d) === 'planned';
                   return (
                     <div key={i} style={{ padding: '7px 0', borderTop: i ? '1px solid var(--border2)' : 'none', fontSize: 12.5, opacity: planned ? 0.65 : 1 }}>
                       <b style={{ color: planned ? 'var(--muted)' : 'var(--red)' }}>{d.dr_downtime_types?.name_th || '—'}</b>

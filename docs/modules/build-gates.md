@@ -374,3 +374,31 @@ tail -5 build.log
 - ตรวจ 2 ข้อโดยอ่านซอร์สเป็นข้อความ (ไม่ต่อฐาน): ① `can()`/`canSeeded()`/`hasPermission()` literal ใน `src/` ⊆ catalog ที่ไล่จาก migration
   (insert เพิ่ม · delete ถอด · ตัดคอมเมนต์ก่อน) ② คีย์ `'a:b'` ใน `insert into role_permissions` ⊆ catalog เว้นลิสต์ `RETIRED_SEEDED` (ต้องไม่มีโค้ดเรียก)
 - ตก = เขียน migration เติม catalog (ห้ามแก้ด้วยการขยายลิสต์ยกเว้น) · call แบบ dynamic (`approve_${role}` · `STEP_PERM[step]`) ด่านนี้ไม่เห็น — ตรวจมือตาม role-system.md
+
+## 📸 ด่าน snapshot ที่ 4 — ตรึงคำตัดสินของทะเบียนประเภทลงรายแถว (2026-12-01)
+
+เกิดจากคำสั่ง user *"ไล่ดูทั้งระบบว่ายังมีที่ไหนคิดย้อนหลังไม่ได้อีก"* → *"ทำข้อ 1 เลย"*
+ปัญหา: `dr_downtime_types` (92 แถว · แก้ 63 ใน 90 วัน) และ `dr_defect_types` (32 · แก้ 27)
+ถูกอ่าน**สด**ทุกครั้งที่คิดเลข ⇒ แก้ทะเบียนวันนี้ = %A/%Q ของกะที่ปิดแล้วขยับเงียบ
+(วัดจริง: แก้ 15 ชนิด 16-18/11 กระทบ downtime ของกะเก่า 3,604 แถว) · ตอนนี้ตรึงที่
+`downtime_logs.dt_category`/`dt_planned_cap_min` · `defect_logs.excl_from_q`
+
+**2 ด่านใน `regressionGuards.test.mjs`:**
+- `type-freeze-cols` — คิวรีที่ embed `category`/`planned_cap_min`/`excl_from_q` **ต้อง select
+  คอลัมน์ที่ตรึงมาด้วย** (`select('*, …')` ยกเว้นให้ · มี `ALLOW` รายไฟล์+ข้อความใน select ถ้าจำเป็น)
+  🔴 ไม่ดึงมา = อ่านทะเบียนวันนี้เงียบๆ — คลาสเดียวกับลืม `QBIN_EMBED` / ลืม `pairMap`
+- `dt-category-single-entry` — ห้ามอ่าน `dr_downtime_types?.category` / `?.planned_cap_min` /
+  `dr_defect_types?.excl_from_q` ตรงๆ ในหน้า · ต้องผ่าน `dtCategoryOf` / `dtPlannedCapOf` /
+  `exclFromQOf` (→ `isTrialDefect` / `trialState` / `dtPlannedSplit`) ใน `utils/oee.js`
+
+**🧹 `deComment()` (ใหม่รอบนี้ · ใช้ร่วมได้):** `stripComments` ตัวกลางเสีย state ได้เมื่อไฟล์มี
+regex literal / ข้อความ JSX ที่มี quote เดี่ยว ⇒ คอมเมนต์บางก้อน**รอด** แล้วด่านไปจับ
+"ประโยคที่พูดถึงคิวรี" แทนคิวรีจริง (เจอจริงตอนเขียนด่านนี้: `DeptDashboard.jsx:730` เป็นคอมเมนต์)
+⇒ ลอกอีกชั้นด้วย regex ที่**คงเลขบรรทัด** (แทนด้วยช่องว่าง) ก่อนสแกน — ด่านใหม่ที่สแกนซอร์ส
+ควรใช้ `deComment(stripComments(...))` เสมอ
+
+**เทส:** `src/utils/__tests__/typeFreeze.test.mjs` (13 เทส) — ครอบ "ค่าที่ตรึงชนะทะเบียนสด" ·
+"null = ถอยไปทะเบียนสด" · `dtPlannedSplit`/`sessionDowntimeMin` ให้เลขเดิมแม้ทะเบียนถูกแก้ทั้งก้อน ·
+`typeFreezePatches` (จัดกลุ่ม · ข้ามแถวที่ตรึงแล้ว · ตอบไม่ได้ = ข้าม) · ชื่อคอลัมน์ตรง migration
+🔴 กับดักที่เทสกันไว้: `trialState` เดิมเช็ค `!== undefined` ⇒ แถวที่ `select('*')` ได้ `null` มา
+(ทุกแถวที่ปิดก่อน 01/12) จะถูกตอบว่า "ไม่ใช่งานทดลอง" เงียบทั้งฐาน → เปลี่ยนเป็น `!= null`

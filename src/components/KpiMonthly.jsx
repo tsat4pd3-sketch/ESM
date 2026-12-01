@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, useContext, Fragment
 import { UserContext } from '../App';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
-import { wavg, wLoad, sumDefectQty, dtMinBySession, ppmOf, QBIN_EMBED } from '../utils/oee';
+import { wavg, wLoad, sumDefectQty, dtMinBySession, ppmOf, QBIN_EMBED, isTrialDefect } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { defectUnitCost } from '../utils/costSaving';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -416,7 +416,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
          → fetchByIds ทำครบ 3 ชั้น (ก้อน id + หน้า + order คงที่) */
       const dtPlanned = {}, dtUnplanned = {};
       const dtRes = await fetchByIds(ids, (c) => supabaseDR.from('downtime_logs')
-        .select('id, session_id, duration_min, dr_downtime_types(category, planned_cap_min)').in('session_id', c));
+        .select('id, session_id, duration_min, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', c));
       if (dtRes.error) throw new Error(dtRes.error);
       if (dtRes.truncated) throw new Error('โหลด Downtime ไม่ครบ — ตัวเลข OEE/DT จะผิด ยังสร้างรายงานไม่ได้');
       /* นาที downtime ที่ตกอยู่ในช่วงพักตามนโยบาย ถูกกันออกจากฐานเวลาไปแล้ว **ห้ามหักซ้ำ** (utils/oee §3.1)
@@ -430,7 +430,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       setProg(`${tr("โหลด")} Downtime ${dtRes.rows.length} ${tr("แถว...")}`);
       // 3) ของเสีย (line-mode ต้องรู้ is_trial + excl_from_q + mat สำหรับคิดเงิน)
       const defRes = await fetchByIds(ids, (c) => supabaseDR.from('defect_logs')
-        .select(`id, session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
+        .select(`id, session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
         .in('session_id', c));
       if (defRes.error) throw new Error(defRes.error);
       if (defRes.truncated) throw new Error('โหลดของเสียไม่ครบ — PPM/Cost of defect จะผิด ยังสร้างรายงานไม่ได้');
@@ -645,7 +645,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       const defs2 = defBySession[s.id] || [];
       m.ng += sumDefectQty(defs2, 'line');
       defs2.forEach(d => {
-        if (d.is_trial || d.dr_defect_types?.excl_from_q) return; // ฐานเดียวกับ PPM (line-mode)
+        if (isTrialDefect(d)) return;   // ฐานเดียวกับ PPM (line-mode) · ค่าที่ตรึงชนะทะเบียนสด (oee.js)
         const qty = (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0);
         if (!qty) return;
         const mat = d.prod_orders?.mat_no || null;

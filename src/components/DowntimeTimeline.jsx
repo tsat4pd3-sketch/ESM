@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CLOSE_AHEAD_WARN_MIN, dtCoverMin, fmtOffset } from '../utils/shiftWindow';
 
 import { tr, dateLocale } from '../utils/i18n';
+import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 /**
  * ⏱ ไทม์ไลน์เครื่องหยุดรายไลน์ — "หยุดตอนไหนของวัน" ไม่ใช่แค่ "หยุดรวมกี่นาที"
  *
@@ -110,7 +111,7 @@ export default function DowntimeTimeline({ sessions = [], downtimes = [], workDa
         row.untimedMin += Number(d.duration_min) || 0;
         continue;
       }
-      const planned = d.dr_downtime_types?.category === 'planned';
+      const planned = dtCategoryOf(d) === 'planned';
       row.stops.push({
         ...sp, planned,
         open: !d.ended_at && !(Number(d.duration_min) > 0),

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
-import { wavg, orderPlanQty, dtMinBySession, oeeTargetForLines } from '../utils/oee';
+import { wavg, orderPlanQty, dtMinBySession, oeeTargetForLines, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { loadBreakPolicies, fetchOeeTargets } from '../utils/oeeMasters';
 import { valueInk, statusOf } from '../utils/statusTone';
@@ -244,7 +244,7 @@ export default function GroupOverview() {
       const sessIds = sessions.map(s => s.id);
       const [ordRes, dtRes, defRes, pairMap, , brk] = await Promise.all([   // loadPairMap() คืน map/null ไม่ใช่ { data }
         supabaseDR.from('prod_orders').select('session_id, status, qty, qty_ok, qty_actual, qty_target, mat_no').in('session_id', sessIds),
-        supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
+        supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
         supabaseDR.from('defect_logs').select('session_id, qty_ng, qty_suspect').in('session_id', sessIds),
         loadPairMap(),   // cache ทะเบียนสินค้ากลาง (25/09) — เดิมดึงทั้งตารางทุกรอบโหลด
         loadOpInfo(), // map รายการขั้นตอน (OP งานขับนัท) — ตัวที่ 5 ไม่เข้า destructure แค่ให้ cache พร้อม
@@ -277,7 +277,7 @@ export default function GroupOverview() {
 
         // dtMin = "เครื่องหยุดกี่นาที" (นาทีเต็ม) · planned = น้ำหนัก (ตัดส่วนทับพักแล้ว) — ห้ามสลับ 2 ชุดนี้
         (dtBySess[s.id] || []).forEach(x => {
-          if (x.dr_downtime_types?.category === 'planned') return;
+          if (dtCategoryOf(x) === 'planned') return;
           o.dtMin += x.duration_min != null ? (Number(x.duration_min) || 0)
             : (x.started_at && x.ended_at ? Math.max(0, (new Date(x.ended_at) - new Date(x.started_at)) / 60000) : 0);
         });
