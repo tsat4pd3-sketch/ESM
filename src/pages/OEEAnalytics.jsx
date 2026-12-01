@@ -26,7 +26,7 @@ import { parallelUnitsOf, flowModeOf } from '../utils/lineTypes';
 import { lazy, Suspense } from 'react';
 import { defectUnitCost, fmtBaht, lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import { loadAffectsLanes } from '../utils/affectsLanes';
-import { qRatio, computeSessionOee, computeLiveOee, shiftStartDate, LIVE_MIN_ELAPSED, strictOee, wavg, wLoad, wRun, wProd, policyBreakForShift, breakIntervalsIn, dtMinOutsideBreaks, laneWeightFn, parallelNBySession, dtLineMin, laneBySessionId, buildCtMap, sumDefectQty, splitDefectQty, ngByMatFrom, isTrialDefect, avgOeeTarget, QBIN_EMBED, defectQty, defectQtyAll, suspectPendingQty } from '../utils/oee';
+import { qRatio, computeSessionOee, computeLiveOee, shiftStartDate, LIVE_MIN_ELAPSED, strictOee, wavg, wLoad, wRun, wProd, policyBreakForShift, breakIntervalsIn, dtMinOutsideBreaks, laneWeightFn, parallelNBySession, dtLineMin, laneBySessionId, buildCtMap, sumDefectQty, splitDefectQty, ngByMatFrom, isTrialDefect, avgOeeTarget, QBIN_EMBED, defectQty, defectQtyAll, suspectPendingQty, dtCategoryOf } from '../utils/oee';
 import { statusColor, statusOf, toneVar } from '../utils/statusTone';
 import OeeHeadline, { GaugeRing, METRIC_COLOR, oeeColor } from '../components/OeeHeadline';
 import LineLensMap from '../components/LineLensMap';     // 🗺️ ผังเครื่องจักรของไลน์ (ของกลางตัวเดียวกับ /factory-map)
@@ -184,8 +184,8 @@ function calcOEE(sessions, downtimes, defects, breakPols = [], lines = null, aff
           workDate: s.work_date, shift: s.shift, lineName: s.line_name })   // 🏭 ข้อยกเว้นเวลาพักรายไลน์ (ทะเบียนกลาง · 20/10)
       : [];
     const laneW = laneOf ? laneWeightFn(laneOf(s), affectsBy) : () => 1;
-    const plannedMin   = sessionDT.filter(d => d.dr_downtime_types?.category === 'planned').reduce((a, d) => a + dtMinOutsideBreaks(d, brkIv) * laneW(d), 0);
-    const unplannedMin = sessionDT.filter(d => d.dr_downtime_types?.category !== 'planned').reduce((a, d) => a + dtMinOutsideBreaks(d, brkIv) * laneW(d), 0);
+    const plannedMin   = sessionDT.filter(d => dtCategoryOf(d) === 'planned').reduce((a, d) => a + dtMinOutsideBreaks(d, brkIv) * laneW(d), 0);
+    const unplannedMin = sessionDT.filter(d => dtCategoryOf(d) !== 'planned').reduce((a, d) => a + dtMinOutsideBreaks(d, brkIv) * laneW(d), 0);
 
     const ngQty = sessionDefects.reduce((a, d) => a + (d.qty_ng || 0), 0) + (s.qty_ng || 0);
     const totalQty = s.actual_qty || 0;
@@ -985,7 +985,7 @@ export default function OEEAnalytics() {
     const sessOf = new Set(tdSessionsTeamFiltered.filter(x => fam.has(x.line_name)).map(x => x.id));
     const now = Date.now();
     return tdDowntimesScoped
-      .filter(d => sessOf.has(d.session_id) && d.dr_downtime_types?.category !== 'planned')
+      .filter(d => sessOf.has(d.session_id) && dtCategoryOf(d) !== 'planned')
       .map(d => {
         const open = !d.ended_at && d.duration_min == null;
         const mins = open
@@ -1025,7 +1025,7 @@ export default function OEEAnalytics() {
       /* 🗑️ "อื่นๆ / Alarm ไม่ระบุสาเหตุ" แตกตามเครื่อง (utils/downtimeCategory 23/09)
          — แท่งที่ยุบรวมไว้บอกไม่ได้ว่าไปแก้เครื่องไหน ทั้งที่ 92% ของใบกรอก machine_no ไว้แล้ว */
       const name = dtBucketName(d, tdDtIdx);
-      const cat  = d.dr_downtime_types?.category || 'unplanned';
+      const cat  = dtCategoryOf(d) || 'unplanned';
       // typeId ไว้ query ย้อนหลังของสาเหตุนี้ตอนกดเจาะ (ชื่อเป็น snapshot เทียบตรงๆ ไม่ได้)
       if (!map[name]) map[name] = { name, min: 0, rawMin: 0, category: cat, typeId: d.downtime_type_id || null };
       map[name].min += dtLineMin(d, tdLaneOfRow(d), { affectsBy: affectsLn });   // 🔀 นาทีของไลน์ (ขนานหารเลน)
@@ -1053,7 +1053,7 @@ export default function OEEAnalytics() {
   const tdDtByPart = useMemo(() => {
     const map = {};
     for (const d of tdDowntimesScoped) {
-      if (d.dr_downtime_types?.category === 'planned') continue;
+      if (dtCategoryOf(d) === 'planned') continue;
       const mat = d.mat_no || 'ไม่ระบุ MAT.NO';
       if (!map[mat]) map[mat] = { mat, part: tdProductsByMat[mat] || mat, min: 0 };
       map[mat].min += dtLineMin(d, tdLaneOfRow(d), { affectsBy: affectsLn });   // 🔀 นาทีของไลน์
@@ -1118,7 +1118,7 @@ export default function OEEAnalytics() {
     return tdDowntimesScoped
       .filter(d => (tdDtDrill.kind === 'cause'
         ? dtBucketName(d, tdDtIdx) === tdDtDrill.key   // ต้องเป็นสูตรเดียวกับตอนสร้างคีย์ใน tdDtByCause
-        : d.dr_downtime_types?.category !== 'planned' && (d.mat_no || 'ไม่ระบุ MAT.NO') === tdDtDrill.key))
+        : dtCategoryOf(d) !== 'planned' && (d.mat_no || 'ไม่ระบุ MAT.NO') === tdDtDrill.key))
       .map(d => ({ ...d, _s: sMap[d.session_id] || null }))
       .sort((a, b) => (b.duration_min || 0) - (a.duration_min || 0));
   }, [tdDtDrill, tdDowntimesScoped, tdSessions, tdDtIdx]);
@@ -1592,21 +1592,21 @@ export default function OEEAnalytics() {
   }, [linesFull, ccRates]);
 
   const dtIdx = useMemo(() => buildDtIndex(downtimes), [downtimes]);
-  const dtRecords = useMemo(() => downtimes.filter(d => dtIncludePlanned || d.dr_downtime_types?.category !== 'planned').map(d => {
+  const dtRecords = useMemo(() => downtimes.filter(d => dtIncludePlanned || dtCategoryOf(d) !== 'planned').map(d => {
     const s = sessById[d.session_id] || {};
     const min = Number(d.duration_min) || 0;
     return {
       cat: dtBucketName(d, dtIdx),
       value: min,
       // หยุดตามแผนไม่ใช่ loss → ไม่ตีเป็นเงิน (กฎเดียวกับ dtCost) แต่ยังอยู่ในพาเรโตตอนติ๊ก "รวมในแผน"
-      baht: d.dr_downtime_types?.category === 'planned' ? null : priceMin(min, s.line_name, s.work_date),
+      baht: dtCategoryOf(d) === 'planned' ? null : priceMin(min, s.line_name, s.work_date),
       machine: d.machine_no || '', line: s.line_name || '',
       product: d.mat_no || '', shift: s.shift === 'day' ? trI18n("กะเช้า") : s.shift === 'night' ? 'กะดึก' : '',
       man: d.reported_by_name || '', date: s.work_date || '',
       note: d.description || '',
     };
   }), [downtimes, sessById, dtIncludePlanned, priceMin]);
-  const dtPlannedMin = useMemo(() => downtimes.filter(d => d.dr_downtime_types?.category === 'planned')
+  const dtPlannedMin = useMemo(() => downtimes.filter(d => dtCategoryOf(d) === 'planned')
     .reduce((a, d) => a + (Number(d.duration_min) || 0), 0), [downtimes]);
   /* 💰 มูลค่าดาวไทม์นอกแผน (2026-08-19 · คำสั่ง user "รายละเอียดดาวไทม์ควร link เรื่องเงินออกมาให้เห็น")
      บาท = นาที/60 × activity rate (DL+DP+IDP+OH เต็ม) ของ cost center ไลน์นั้น ณ วันเกิดเหตุ
@@ -1618,7 +1618,7 @@ export default function OEEAnalytics() {
     const noRate = new Map();   // ไลน์ -> นาทีที่ตีมูลค่าไม่ได้
     let baht = 0, pricedMin = 0, totalMin = 0;
     downtimes.forEach(d => {
-      if (d.dr_downtime_types?.category === 'planned') return;
+      if (dtCategoryOf(d) === 'planned') return;
       const min = Number(d.duration_min) || 0;
       if (!min) return;
       totalMin += min;
@@ -2333,7 +2333,7 @@ export default function OEEAnalytics() {
                               </td>
                               <td style={td}>{d.machine_no || '—'}</td>
                               <td style={{ ...td, fontFamily: 'monospace', fontSize: 11.5 }}>{d.mat_no || '—'}</td>
-                              <td style={{ ...td, fontWeight: 800, textAlign: 'right', color: d.dr_downtime_types?.category === 'planned' ? 'var(--muted)' : 'var(--blue)' }}>
+                              <td style={{ ...td, fontWeight: 800, textAlign: 'right', color: dtCategoryOf(d) === 'planned' ? 'var(--muted)' : 'var(--blue)' }}>
                                 {Math.round(d.duration_min || 0).toLocaleString()}
                               </td>
                               <td style={{ ...td, minWidth: 200 }}>

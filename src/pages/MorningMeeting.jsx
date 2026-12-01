@@ -20,7 +20,7 @@ import { orderTotal } from '../utils/pairTotals';
 import { loadOpInfo, opInfoSync } from '../utils/opItems';
 import { loadPairMap } from '../utils/useProducts';
 import { loadDocForms, withDocFoot } from '../utils/docForms';
-import { wavg, wLoad, dtMinBySession, orderPlanQty } from '../utils/oee';
+import { wavg, wLoad, dtMinBySession, orderPlanQty, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { notifyEvent } from '../utils/notifyEvent';
 import Page from '../components/Page';
@@ -367,7 +367,7 @@ export default function MorningMeeting() {
     const oeeAvg = oeeAvgRaw != null ? Math.round(oeeAvgRaw) : null;
     // แยก นอกแผน/ในแผน — ตัวชี้วัดหลักนับเฉพาะ "นอกแผน" (ในแผน เช่น นับสต็อก/ไม่มีแผนผลิต
     // เป็นเรื่องปกติ ไม่ใช่ความเสียหาย ถ้ารวมจะกลบตัวเลขจริงจนดูวิกฤตเกินเหตุ)
-    const isPlanned = (d) => d.dr_downtime_types?.category === 'planned';
+    const isPlanned = (d) => dtCategoryOf(d) === 'planned';
     const dtMin = Math.round(downtimes.filter(d => !isPlanned(d)).reduce((a, d) => a + (Number(d.duration_min) || 0), 0));
     const dtPlannedMin = Math.round(downtimes.filter(isPlanned).reduce((a, d) => a + (Number(d.duration_min) || 0), 0));
     const dtCount = downtimes.filter(d => !isPlanned(d)).length;
@@ -406,7 +406,7 @@ export default function MorningMeeting() {
         ng: ngBySess[s.id] ?? s.qty_ng ?? 0,
         // DT บนการ์ด = "นอกแผน" เท่านั้น — ในแผน (นับสต๊อก/ไม่มีแผนผลิต) ไม่ใช่ความเสียหาย
         // ห้ามรวม (เคยรวมแล้วไลน์ไม่มีแผนผลิตโชว์ DT ก้อนใหญ่สีแดง เช่น 569/1620น. ทั้งที่แค่ไม่มีแผน — 2026-07-15)
-        dtMin: Math.round(downtimes.filter(d => d.session_id === s.id && d.dr_downtime_types?.category !== 'planned').reduce((a, d) => a + (Number(d.duration_min) || 0), 0)),
+        dtMin: Math.round(downtimes.filter(d => d.session_id === s.id && dtCategoryOf(d) !== 'planned').reduce((a, d) => a + (Number(d.duration_min) || 0), 0)),
       };
     }).filter(Boolean);
     return { line: l, shifts };
@@ -430,7 +430,7 @@ export default function MorningMeeting() {
       const dtMin = Math.round(dts.reduce((a, d) => a + (Number(d.duration_min) || 0), 0));
       const topDt = (() => {
         // สาเหตุจาก downtime: เน้นนอกแผนก่อน (planned เช่น นับสต็อกไม่ใช่สาเหตุงานหลุด) — ไม่มีนอกแผนค่อย fallback
-        const pool = dts.filter(d => d.dr_downtime_types?.category !== 'planned');
+        const pool = dts.filter(d => dtCategoryOf(d) !== 'planned');
         const g = {};
         (pool.length ? pool : dts).forEach(d => {
           const k = dtBucketName(d, null);   // การ์ดรายใบ — ไม่ต้องเดา ใช้ของจริง
@@ -459,7 +459,7 @@ export default function MorningMeeting() {
       /* 🗑️ ประเภทที่บอกอะไรไม่ได้ ("อื่นๆ" / "Alarm ไม่ระบุสาเหตุ") แตกตามเครื่อง
          — 92% ของใบพวกนี้กรอก machine_no ไว้แล้ว (utils/downtimeCategory 23/09) */
       const k = dtBucketName(d, dtIdx);
-      g[k] = g[k] || { name: k, color: d.dr_downtime_types?.color, planned: d.dr_downtime_types?.category === 'planned', min: 0, count: 0, machines: new Set(), carry: false, descs: {} };
+      g[k] = g[k] || { name: k, color: d.dr_downtime_types?.color, planned: dtCategoryOf(d) === 'planned', min: 0, count: 0, machines: new Set(), carry: false, descs: {} };
       const min = Number(d.duration_min) || 0;
       g[k].min += min;
       g[k].count += 1;

@@ -13536,3 +13536,152 @@ test('🛡️ mo-accept-uid-self-only — ห้าม stamp uid ของคน
     + '   กฎ: ลายเซ็นบนใบ = หลักฐานว่า "คนนี้กดจริง" — uid ของคนที่ไม่ได้กด ห้ามขึ้นใบ\n'
     + '   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน\n');
 });
+
+/* ── 🧲 plan-timeline-never-silent (01/12 · user "ขยับจัดแผนแบบ drag&drop ไม่เห็นได้เลย") ──
+   ไทม์ไลน์ลากสลับลำดับใน `/production-plan?tab=lots` เดิมเรนเดอร์ด้วย
+     {rec.rows.length > 0 && frame.startMs && ( …การ์ด… )}
+   ⇒ ไม่เข้าเงื่อนไข = **การ์ดทั้งใบหายไปโดยไม่มีข้อความ**
+   เคสจริง: ล็อตล่าสุดในระบบ 27/11 แต่เปิดหน้าวันที่ 01/12 ⇒ `rec.rows` ว่าง ⇒ จอว่าง
+   ⇒ คนเข้าใจว่า **ระบบไม่มีฟีเจอร์ลาก** ทั้งที่มีมานานแล้ว
+   (กฎความซื่อสัตย์ของจอ: ข้อมูลไม่พอ **ต้องเขียนบนจอ · ห้ามซ่อนแผง**) */
+test('🛡️ plan-timeline-never-silent — วาดไทม์ไลน์จัดแผนไม่ได้ ต้องบอกเหตุผล ห้ามซ่อนเงียบ', () => {
+  const rel = 'src/components/ProdLotPlanner.jsx';
+  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  /* ต้องมีสาขา "วาดไม่ได้" คู่กับสาขาที่วาดได้ */
+  assert.match(code, /!\(rec\.rows\.length > 0 && frame\.startMs\)/,
+    `\n\n❌ ${rel} ไม่มีสาขา "วาดไทม์ไลน์ไม่ได้" — การ์ดจะหายเงียบเมื่อไม่มีล็อต/ไม่มีกรอบกะ\n`
+    + '   (user 01/12 เข้าใจว่าระบบไม่มีฟีเจอร์ลาก ทั้งที่มีอยู่แล้ว)\n');
+  /* และต้องแยกเหตุผล 2 แบบ ไม่ใช่ข้อความเดียวคลุม */
+  assert.match(code, /ยังไม่มีล็อตในขอบเขตนี้/, `\n\n❌ ${rel} ไม่ได้บอกเคส "ไม่มีล็อต"\n`);
+  assert.match(code, /คิดกรอบกะของขอบเขตนี้ไม่ได้/, `\n\n❌ ${rel} ไม่ได้บอกเคส "ไม่มีกรอบกะ"\n`);
+});
+
+/* ── 🧲 plan-pin-base-single-entry (01/12 · user เลือกแบบ ค "ลากตามเวลาจริง + ข้ามกะ/ข้ามวัน") ──
+   `production_plan_lots.start_offset_min` = **นาทีจากต้นกะของล็อตตัวเอง** ไม่ใช่จากต้นกรอบที่ดู
+   กับดัก: หน้าไหนอ่าน `lot.start_offset_min` แล้วบวกกับ `startMs` ของกรอบเอง จะได้เวลาถูก
+   เฉพาะตอนเปิดหน้าวันเดียวกับกะนั้น — เปิดวันอื่น (กรอบเริ่มคนละจุด) กล่องที่ตรึงไว้
+   **เดินหนีไปวางผิดเวลาเงียบๆ** โดยที่หน้าตายังดูปกติทุกอย่าง
+   ⇒ เจ้าของกฎ = `src/utils/planTimeline.js` (`pinnedOffsetMin` · `makePinBase` · `pinLotToSeg`)
+      หน้าอื่นส่ง `pinBase` เข้า `layoutLots` เท่านั้น ห้ามอ่านช่องนี้เอง */
+test('🛡️ plan-pin-base-single-entry — "นาทีที่ตรึงไว้" อ่านผ่านของกลางเท่านั้น', () => {
+  const owner = 'src/utils/planTimeline.js';
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => relative(ROOT, f).split('\\').join('/') !== owner);
+  const bad = [];
+  for (const f of files) {
+    const code = stripComments(readFileSync(f, 'utf8'));
+    /* `.start_offset_min` = อ่านจากอ็อบเจกต์ล็อต · สตริงใน select (`'…start_offset_min'`) ไม่เข้าข่าย */
+    if (/\.start_offset_min\b/.test(code)) bad.push(relative(ROOT, f).split('\\').join('/'));
+  }
+  assert.deepEqual(bad, [],
+    `\n\n❌ อ่าน \`.start_offset_min\` เองใน: ${bad.join(', ')}\n`
+    + `   กฎ: นาทีที่ตรึงไว้นับจาก **ต้นกะของล็อตเอง** ⇒ ต้องผ่าน \`${owner}\`\n`
+    + '   (`pinnedOffsetMin()` อ่านค่า · `makePinBase()` หาต้นกะ · `pinLotToSeg()` ตรึง/ย้ายกะ)\n'
+    + '   บวกกับต้นกรอบที่กำลังดูเอง = เปิดหน้าคนละวันแล้วกล่องที่ตรึงไว้วางผิดเวลาเงียบๆ\n');
+});
+
+/* ตรึงเวลาแล้วชน/หาต้นกะไม่เจอ = แผนที่เป็นไปไม่ได้ ⇒ จอต้องเขียนบอก ห้ามเก็บไว้ใน tooltip */
+test('🛡️ plan-pin-conflict-visible — ล็อตที่ตรึงแล้วชน/กำพร้า ต้องขึ้นบนจอ', () => {
+  const rel = 'src/components/PlanTimeline.jsx';
+  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  for (const k of ['pinOverlapCount', 'pinOrphanCount', 'pinnedCount']) {
+    assert.ok(code.includes(`lay.${k}`),
+      `\n\n❌ ${rel} ไม่ได้เขียน \`lay.${k}\` บนจอ\n`
+      + '   กฎ: ตรึงเวลาแล้วชนใบก่อนหน้า = เครื่องทำพร้อมกันไม่ได้ · ตรึงกับกะนอกกรอบ = ระบบคิดให้แทน\n'
+      + '   ทั้ง 2 อย่างเปลี่ยนความหมายของแผน ⇒ ต้องอยู่บนจอ (กฎความซื่อสัตย์ของจอ)\n');
+  }
+});
+
+/* ── 🛡️ snapshot ที่ 4: ตรึงคำตัดสินของทะเบียนประเภทลงรายแถว (2026-12-01) ────────────────
+   ที่มา: ไล่ทั้งระบบตามคำสั่ง user ("ยังมีที่ไหนคิดย้อนหลังไม่ได้อีก") แล้วพบตัวใหญ่สุด —
+     `dr_downtime_types` 92 แถว **แก้ 63 แถวใน 90 วัน** · `dr_defect_types` 32 แถว **แก้ 27**
+     แต่ใบ downtime/ของเสียไม่เก็บคำตัดสินของวันนั้น ⇒ **%A/%Q ของกะที่ปิดแล้วขยับเงียบ**
+     (วัดจริง: แก้ 15 ชนิดช่วง 16-18/11 กระทบ downtime ของกะเก่า 3,604 แถว)
+   2 ด่านล่างกันไว้ 2 ชั้น: ① คิวรีต้องดึงคอลัมน์ที่ตรึงมา ② ห้ามอ่านทะเบียนสดตรงๆ ในหน้า */
+
+/* 🧹 ลอกคอมเมนต์อีกชั้น (คงเลขบรรทัด) — `stripComments` ตัวกลางเสีย state ได้ถ้าไฟล์มี
+   regex literal / ข้อความ JSX ที่มี quote เดี่ยว ⇒ คอมเมนต์บางก้อนรอด แล้วด่านไปจับ
+   "ประโยคที่พูดถึงคิวรี" แทนตัวคิวรีจริง (เจอจริง: DeptDashboard.jsx:730 ที่เป็นคอมเมนต์) */
+const deComment = (code) => code
+  .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+  .replace(/\/\/[^\n]*/g, (m) => ' '.repeat(m.length));
+
+test('🛡️ type-freeze-cols — คิวรีที่ขอ category/excl_from_q จากทะเบียน ต้องดึงคอลัมน์ที่ตรึงมาด้วย', () => {
+  /* ยกเว้นรายไฟล์ + ข้อความใน select — ต้องเขียนเหตุผลทุกตัว */
+  const ALLOW = {};
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/oee.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    const checks = [
+      [/dr_downtime_types\([^)]*\b(category|planned_cap_min)\b/g, 'dt_category', 'dt_category, dt_planned_cap_min'],
+      [/dr_defect_types\([^)]*\bexcl_from_q\b/g,                  'excl_from_q', 'excl_from_q'],
+    ];
+    for (const [re, need, fix] of checks) {
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(code))) {
+        /* ดูย้อนขึ้นไปจากจุด embed จนถึงต้นรายการคอลัมน์ — `select('*, …)` ได้คอลัมน์พวกนี้มาเองแล้ว */
+        const head = code.slice(Math.max(0, m.index - 600), m.index);
+        const startsStar = /[('`]\s*\*\s*,[^'`)]*$/.test(head);
+        if (startsStar) continue;
+        if (head.includes(need)) continue;
+        const line = code.slice(0, m.index).split('\n').length;
+        const key = `${rel}:${line}`;
+        if ((ALLOW[rel] || []).some(([snip]) => head.includes(snip))) continue;
+        bad.push(`${key}  (ขาด ${fix})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ คิวรีด้านล่างขอ `category`/`planned_cap_min`/`excl_from_q` จากทะเบียน แต่ไม่ได้ดึงคอลัมน์ที่ตรึงไว้มา\n'
+    + '   ทำไมห้าม: ไม่ดึงมา = อ่านทะเบียน "วันนี้" ⇒ แก้ทะเบียนทีหลัง แล้ว %A/%Q ของกะที่ปิดแล้วขยับเงียบ\n'
+    + '            (วัดจริง 16-18/11: แก้ 15 ชนิด กระทบ downtime ของกะเก่า 3,604 แถว · +198 กะที่ %A เปลี่ยน)\n'
+    + '   แก้ยังไง: ต่อคอลัมน์ที่ตรึงไว้เข้าไปใน select (ก่อน embed ก็ได้) —\n'
+    + '            .select(`session_id, duration_min, ${DT_FREEZE_COLS}, dr_downtime_types(category, planned_cap_min)`)\n'
+    + '            .select(`session_id, qty_ng, ${DFT_FREEZE_COLS}, dr_defect_types(excl_from_q)`)\n'
+    + '            (`select(\'*, …\')` ไม่ต้องต่อ — ได้มาเองแล้ว) · กฎเต็ม: oee.js §snapshot ที่ 4\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+test('🛡️ dt-category-single-entry — ห้ามอ่านหมวด/ธงจากทะเบียนสดตรงๆ ในหน้า (ต้องผ่าน oee.js)', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/oee.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    for (const re of [
+      /dr_downtime_types\s*\??\s*\.\s*(category|planned_cap_min)\b/g,
+      /dr_defect_types\s*\??\s*\.\s*excl_from_q\b/g,
+    ]) {
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(code))) bad.push(`${rel}:${code.slice(0, m.index).split('\n').length}`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์ด้านล่างอ่านหมวด downtime / ธงงานทดลอง จาก **ทะเบียนสด** ตรงๆ\n'
+    + '   ทำไมห้าม: ค่าที่ตรึงไว้ตอนปิดกะ (`dt_category` · `dt_planned_cap_min` · `excl_from_q`) จะถูกข้าม\n'
+    + '            ⇒ จอนี้ตอบคนละเลขกับจอที่อ่านผ่านของกลาง บนข้อมูลชุดเดียวกัน\n'
+    + '   แก้ยังไง: `dtCategoryOf(d)` · `dtPlannedCapOf(d)` · `exclFromQOf(d)` / `isTrialDefect(d)` / `trialState(d)`\n'
+    + '            จาก `utils/oee` (oee.js §snapshot ที่ 4) — ค่าที่ตรึงชนะทะเบียนสดเสมอ\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* 🔧 ใบช่าง ≠ ใบพนักงาน (01/12 · utils/amChecker.js) — ทุกจุดที่ตัดสิน "กะนี้พนักงานตรวจ AM เครื่องนี้แล้ว"
+   ต้องตัดใบ `am_part='tech'` ออก ไม่งั้นช่างตรวจ 2 ข้อ = เครื่องขึ้นเขียวทั้งที่พนักงานยังไม่ได้ตรวจ 13 ข้อ */
+test('🛡️ am-tech-insp-excluded — ตัวตัดสินใบ AM ของกะ กรองใบช่างออก', () => {
+  const files = {
+    'src/lib/dailyAmBoard.js': /isTechInsp\(i\)/,
+    'src/lib/amMonthly.js': /isTechInsp\(i\)/,
+    'src/pages/PMCheckData.jsx': /isTechInsp\(i\)/,
+    'supabase/functions/pm-daily-scan/index.ts': /am_part === 'tech'/,
+  };
+  for (const [f, re] of Object.entries(files)) {
+    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    assert.match(src, re, `\n\n❌ ${f} ไม่กรองใบช่าง (am_part='tech') ออกจาก "พนักงานตรวจแล้ว" — ดู src/utils/amChecker.js\n`);
+  }
+  const board = stripComments(readFileSync(join(ROOT, 'src/lib/dailyAmBoard.js'), 'utf8'));
+  assert.match(board, /applyTechPending\(resultByJig/, '\n\n❌ loadDailyAm ไม่ใส่ข้อช่างค้าง — เครื่องขึ้นครบทั้งที่ช่างยังไม่ตรวจ\n');
+});

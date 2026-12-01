@@ -73,7 +73,7 @@ async function closedAndOpen(period, lineNames, cols) {
 }
 
 /* คอลัมน์ downtime ชุดเดียวของแชท — `started_at/ended_at` ให้ตัดช่วงพักได้ · `planned_cap_min` ให้เพดานหยุดตามแผนทำงาน */
-const DT_COLS = 'id, session_id, started_at, ended_at, duration_min, machine_no, description, dr_downtime_types(name_th, category, planned_cap_min)';
+const DT_COLS = 'id, session_id, started_at, ended_at, duration_min, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)';
 
 /* ยอดผลิต: กะที่ยังเปิดถูกรวมแล้ว แต่ยอดยังขยับได้ — ต้องบอก */
 const liveNote = (n) => (n ? `🟢 รวมกะที่กำลังเดิน ${n} กะ — ยอดยังเพิ่มได้` : null);
@@ -232,7 +232,7 @@ async function toolOeeLowest({ lineName, period, all, vis }) {
 async function toolDownNow({ lineName, all, vis, nowMs }) {
   const names = scopeNames(all, vis, lineName);
   const { data, error } = await supabaseDR.from('downtime_logs')
-    .select('id, machine_no, started_at, ended_at, duration_min, dr_downtime_types(name_th, category, planned_cap_min), production_sessions(line_name, status)')
+    .select('id, machine_no, started_at, ended_at, duration_min, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min), production_sessions(line_name, status)')
     .is('duration_min', null).is('ended_at', null)
     /* cap-ok: แถวเปิดค้างทั้งโรงงานมีหลักหน่วย-สิบ (ไซเรนก็ดึงชุดนี้ทั้งก้อน) */
     .limit(500);
@@ -308,7 +308,7 @@ async function toolDefect({ lineName, period, all, vis }) {
   const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
   const df = await fetchByIds(closed.rows.map(s => s.id), c => supabaseDR.from('defect_logs')
-    .select(`id, session_id, qty_ng, qty_suspect, is_trial, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c));
+    .select(`id, session_id, qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c));
   if (df.error || df.truncated) return fail('รายการของเสีย', df.error || 'ข้อมูลเยอะเกินเพดาน — ลองช่วงสั้นลง');
   const r = defectTop(df.rows, 5);
   const source = `ของเสีย · ${whoText(lineName, vis)} · ${period.label} · กะที่ปิดแล้ว ${closed.rows.length} กะ`;

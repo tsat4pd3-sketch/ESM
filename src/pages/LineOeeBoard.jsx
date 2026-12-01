@@ -4,7 +4,7 @@ import { toneVar, toneDim, toneLine } from '../utils/statusTone';   // 🎨 toke
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
-import { wavg, wLoad, wRun, wProd, buildCtMap, computeLiveOee, isTrialDefect, defectQty, ngByMatFrom, dtMinBySession, QBIN_EMBED } from '../utils/oee';
+import { wavg, wLoad, wRun, wProd, buildCtMap, computeLiveOee, isTrialDefect, defectQty, ngByMatFrom, dtMinBySession, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { parallelUnitsOf, flowModeOf } from '../utils/lineTypes';
 import { isOpenDT, isPlannedDT, dtOpenKind, isForgottenDT, DT_OPEN_META } from '../utils/downtimeRules';
@@ -157,11 +157,11 @@ export default function LineOeeBoard() {
 
     const [dtR, defR, prods, kstds, breaks] = await Promise.all([
       fetchByIds(ids, c => supabaseDR.from('downtime_logs')
-        .select('id, session_id, duration_min, started_at, ended_at, machine_no, description, call_mtn, dr_downtime_types(name_th, category, planned_cap_min)')
+        .select('id, session_id, duration_min, started_at, ended_at, machine_no, description, call_mtn, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)')
         .in('session_id', c)),
       fetchByIds(ids, c => supabaseDR.from('defect_logs')
         // prod_orders(mat_no) = ไว้ชี้ CT ของ NG ตอนบวกเข้าตัวเศษ %P (ngByMatFrom)
-        .select(`id, session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`)
+        .select(`id, session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), excl_from_q, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`)
         .in('session_id', c)),
       // master ผ่าน cache กลาง — key เดียวกับ FactoryMap = แชร์กัน ไม่ดึงซ้ำ (กฎ egress)
       // ล้ม = null (loader กลางโยน ไม่ cache ลิสต์ว่างทับของดี) ⇒ ติดธง partial บอกบนจอ ห้ามถือว่า "ไม่มี CT/ไม่มีพัก"
@@ -312,7 +312,7 @@ export default function LineOeeBoard() {
     const dtIdx = buildDtIndex(dts);
     const dtTop = {}, defTop = {};
     dts.forEach(d2 => {
-      if (!kpiSessIds.has(d2.session_id) || d2.dr_downtime_types?.category === 'planned') return; // Pareto นับเฉพาะนอกแผน
+      if (!kpiSessIds.has(d2.session_id) || dtCategoryOf(d2) === 'planned') return; // Pareto นับเฉพาะนอกแผน
       /* 🗑️ ถังขยะ "อื่นๆ / Alarm ไม่ระบุสาเหตุ" ต้องแตกตามเครื่อง (utils/downtimeCategory 23/09)
          ไม่งั้นแท่งเดียวกินนาทีจากหลายเครื่องรวมกัน — ช่างอ่านแล้วไปไล่ต่อไม่ได้ */
       const k = dtBucketName(d2, dtIdx);
@@ -353,7 +353,7 @@ export default function LineOeeBoard() {
       trend, overall, A, P, Q, tgt, variance: overall != null ? +(overall - tgt).toFixed(1) : null,
       loadMin, runMin, unplMin, plMin, produced, ngTotal,
       dtTop6: top6(dtTop), defTop6: top6(defTop), history, forgottenDt,
-      dtTrash: dtTrashStats(dts.filter(d2 => kpiSessIds.has(d2.session_id) && d2.dr_downtime_types?.category !== 'planned'), { index: dtIdx }),
+      dtTrash: dtTrashStats(dts.filter(d2 => kpiSessIds.has(d2.session_id) && dtCategoryOf(d2) !== 'planned'), { index: dtIdx }),
       hasOpen: !!openNow.length, activeDt, liveNow, liveLine, liveMore, liveNoDt, kpiN: kpiRows.length,
       liveInWindow: kpiRows.some(r => r.live && r.oee != null),
     };

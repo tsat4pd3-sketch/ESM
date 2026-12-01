@@ -22,11 +22,15 @@ const PMCheckData       = lazy(() => import('./PMCheckData'));
 /* ✅ บันทึกผลตรวจ AM (19/11 · คำสั่ง user) — ตัวบันทึกเดียวกับ PM ช่าง แต่ล็อกเฉพาะทีม AM
    (หน้า /pm?tab=check เหลือเฉพาะทีมช่าง · เปิดด้วยทีม AM จะถูกพามาที่นี่) · สิทธิ์ piggyback page:/pm-check เดิม */
 const AmCheck = () => <PMCheckData mode="am" />;
+/* 🔧 งานช่าง AM (01/12 · คำสั่ง user "ใบตรวจ base on job") — ข้อ AM ที่ต้องให้ช่างตรวจ เลือกได้หลายเครื่องในใบเดียว
+   แยกใบจากพนักงาน (inspections.am_part='tech') · บัตรต้องเป็นช่าง · สิทธิ์ piggyback page:/pm-check เดิม · src/utils/amChecker.js */
+const AmTechCheck = () => <PMCheckData mode="amtech" />;
 
 // เพิ่มระบบเช็คใหม่ตรงนี้ (key/label/หน้าเดิมที่คุมสิทธิ์/component)
 const TABS = [
   { key: 'pm',       label: 'Autonomous Maintenance (AM)', page: '/daily-pm', Comp: DailyPM },
   { key: 'amcheck',  label: 'บันทึกผลตรวจ AM',            page: '/pm-check', Comp: AmCheck },
+  { key: 'amtech',   label: 'งานช่าง AM',                 page: '/pm-check', Comp: AmTechCheck },
   { key: 'pokayoke', label: 'Poka-Yoke Check',            page: '/pokayoke', Comp: PokaYokeCheck },
   { key: 'lpa',      label: 'Layer Process Audit (LPA)',   page: '/lpa',      Comp: LayerProcessAudit },
   { key: 'bbs',      label: 'สังเกตพฤติกรรมความปลอดภัย (BBS)', page: '/bbs',  Comp: BbsCheck },

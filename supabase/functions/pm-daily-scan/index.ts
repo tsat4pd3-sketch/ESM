@@ -98,12 +98,14 @@ Deno.serve(async () => {
     const prodIds = new Set((rProdCls.data ?? []).filter(c => amKeys.has(c.department)).map(c => c.id));
     const alerted = new Set((rAlerts.data ?? []).map(a => a.line_name));
 
-    const { data: insp, error: eInsp } = await db.from('inspections').select('jig_id, checklist_id, status, inspected_at').in('jig_id', allJigIds).gte('inspected_at', startISO).order('inspected_at', { ascending: false });
+    const { data: insp, error: eInsp } = await db.from('inspections').select('jig_id, checklist_id, status, inspected_at, am_part').in('jig_id', allJigIds).gte('inspected_at', startISO).order('inspected_at', { ascending: false });
     // อ่านประวัติการตรวจไม่ได้ = ไม่รู้ว่าใครตรวจแล้ว → เตือนไปก็ผิด (กฎ "ไม่รู้ ≠ ยังไม่ทำ")
     if (eInsp) throw new Error('อ่านประวัติการตรวจ AM ไม่สำเร็จ — หยุดไว้ก่อนกันเตือนคนที่ตรวจแล้ว: ' + eInsp.message);
     // ล่าสุดชนะ (เรียง desc) · 'pending' = ตรวจไม่ครบ ยังไม่นับ — กติกาเดียวกับ computeDailyPmStatus
     const latest: Record<string, string> = {};
-    for (const i of insp ?? []) { if (!prodIds.has(i.checklist_id)) continue; if (!(i.jig_id in latest)) latest[i.jig_id] = i.status; }
+    // 🔧 ใบช่าง (am_part='tech' · 01/12 · src/utils/amChecker.js) ≠ "พนักงานตรวจเครื่องแล้ว" — ตัวเตือนนี้เตือนเฉพาะใบพนักงาน
+    //    (ข้อช่างค้าง = บอร์ด/รายงานรายเดือนขึ้น "รอช่าง" · ไม่ยิงเตือนพนักงาน)
+    for (const i of insp ?? []) { if (!prodIds.has(i.checklist_id) || i.am_part === 'tech') continue; if (!(i.jig_id in latest)) latest[i.jig_id] = i.status; }
     const checked = new Set<string>(Object.entries(latest).filter(([, st]) => st && st !== 'pending').map(([id]) => id));
 
     const lines = Object.keys(byLine);
