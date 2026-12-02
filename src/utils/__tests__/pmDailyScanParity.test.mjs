@@ -66,3 +66,33 @@ test('🧩 สถานี AM: กฎเพื่อนร่วมสถาน�
   assert.ok(r.required.some(t => t.jig_id === 'j3' && t.viaStation));
   assert.ok(r.notRunning.some(t => t.jig_id === 'j1'));
 });
+
+/* 🔔 เตือนข้อช่าง AM ค้าง (02/12) — สำเนาฝั่ง edge ต้องตัดสินตรงกับ src/utils/amChecker.js */
+test('techAlertSplit / periodKey / amSlotOf ของตัวเตือน = ของจอ', async () => {
+  const app = await import('../amChecker.js');
+  const freq = await import('../amCheckFreq.js');
+  const { amSlotOf } = await import('../../lib/amMonthly.js');
+  const cps = [
+    { id: 's', am_checker: 'tech' }, { id: 'd', am_checker: 'tech', am_check_freq: 'daily' },
+    { id: 'w', am_checker: 'tech', am_check_freq: 'weekly' }, { id: 'm', am_checker: 'tech', am_check_freq: 'monthly' },
+    { id: 'n', am_checker: 'tech', am_checker_since: '2026-12-10' }, { id: 'o', am_checker: 'operator' },
+  ];
+  const done = new Map([['d', [{ workDate: '2026-12-06', shift: 'night' }]], ['w', [{ workDate: '2026-11-30', shift: 'day' }]]]);
+  for (const wd of ['2026-12-02', '2026-12-06', '2026-12-31', '2026-11-30', '2026-12-13']) {
+    for (const sh of ['day', 'night']) {
+      const slot = { workDate: wd, shift: sh };
+      for (const dm of [done, new Map(), null]) {
+        const a = app.techAlertSplit(cps, slot, dm), b = edge.techAlertSplit(cps, slot, dm);
+        assert.deepEqual(b && { i: b.inShift.map(c => c.id), e: b.endOfPeriod.map(c => c.id) },
+          a && { i: a.inShift.map(c => c.id), e: a.endOfPeriod.map(c => c.id) }, `${wd} ${sh}`);
+      }
+      for (const f of ['shift', 'daily', 'weekly', 'monthly']) assert.equal(edge.periodKey(f, wd, sh), freq.periodKey(f, wd, sh));
+    }
+    assert.equal(edge.lookbackStart(wd), freq.lookbackStart(wd));
+  }
+  for (const ts of ['2026-12-03T01:00:00Z', '2026-12-03T00:59:00Z', '2026-12-03T13:00:00Z']) assert.deepEqual(edge.amSlotOf(ts), amSlotOf(ts));
+  // วันสุดท้ายของรอบ: อาทิตย์ 6/12 · สิ้นเดือน 31/12
+  assert.deepEqual(app.techAlertSplit(cps, { workDate: '2026-12-06', shift: 'day' }, new Map()).endOfPeriod.map(c => c.id), ['w']);
+  assert.deepEqual(app.techAlertSplit(cps, { workDate: '2026-12-31', shift: 'day' }, new Map()).endOfPeriod.map(c => c.id), ['m']);
+  assert.deepEqual(app.techAlertSplit(cps, { workDate: '2026-12-02', shift: 'day' }, done).inShift.map(c => c.id), ['s', 'd']);
+});

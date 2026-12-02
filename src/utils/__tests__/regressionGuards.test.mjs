@@ -13684,4 +13684,8 @@ test('🛡️ am-tech-insp-excluded — ตัวตัดสินใบ AM ข
   }
   const board = stripComments(readFileSync(join(ROOT, 'src/lib/dailyAmBoard.js'), 'utf8'));
   assert.match(board, /applyTechPending\(resultByJig/, '\n\n❌ loadDailyAm ไม่ใส่ข้อช่างค้าง — เครื่องขึ้นครบทั้งที่ช่างยังไม่ตรวจ\n');
+  // 🔔 02/12 — ตัวเตือนข้อช่างค้างต้องตัดสินด้วย techAlertSplit (สำเนาใน amRun.js · parity test) และยิงเรื่อง am_tech_pending ในแอปเท่านั้น
+  const scan = stripComments(readFileSync(join(ROOT, 'supabase/functions/pm-daily-scan/index.ts'), 'utf8'));
+  assert.match(scan, /techAlertSplit\(/, '\n\n❌ pm-daily-scan ไม่ได้ใช้ techAlertSplit ตัดสินข้อช่างค้าง — กติกาจะเพี้ยนจากจอ\n');
+  assert.match(scan, /event: 'am_tech_pending'[\s\S]{0,200}send-event-notification|EVENT_URL/, '\n\n❌ เตือนข้อช่างค้างต้องผ่าน send-event-notification (ในแอป)\n');
 });
