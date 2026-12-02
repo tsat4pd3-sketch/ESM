@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-02 · Docker image สำหรับขึ้น INET (static ESM + NM · nginx) · แตะ: `Dockerfile` `.dockerignore` `deploy/nginx/**` `docs/modules/deploy.md` (ไม่แตะโค้ดแอป · ไม่แตะ render.yaml)
 - หลัก · เริ่ม 2026-12-02 · Daily Checker มาตรฐาน รอบ 3: **BBS** (ติ๊กมือวันนี้เท่านั้น · เติม PPE ย้อนได้ในเดือน · สแกนบัตร · ย้าย ส.ค.–พ.ย. เข้า wf_grid) · แตะ: `src/pages/BbsCheck.jsx` `src/components/WfGridSheet.jsx` `src/utils/checkGrid.js` · Main `wf_grid_cells` (+updated_by_code · trigger bbs_grid) `wf_grid_sheets` (เติมใบ ส.ค.–พ.ย.) · `docs/modules/bbs-safety.md`
 
 ## ต้องคุยกัน
