@@ -32,7 +32,13 @@ const pageCache = new Map();
 export function pagesOf(url) {
   if (!pageCache.has(url)) {
     pageCache.set(url, (async () => {
-      const pdf = await openPdf(url);
+      /* 02/12 user จอ "เปิดเอกสาร PDF ไม่ได้" — โหลดทั้งไฟล์เองก่อน (ไม่ให้ pdfjs ยิง Range request ไปที่ storage)
+         + แยกสาเหตุให้จอบอกได้: ไม่พบไฟล์ / โหลดไม่ได้ / ไฟล์เปิดไม่ได้ (ห้ามล้มเงียบ) */
+      let res;
+      try { res = await fetch(url, { cache: 'no-store' }); } catch { throw new Error('net'); }
+      if (!res.ok) throw new Error(res.status === 404 || res.status === 400 ? 'missing' : `http ${res.status}`);
+      let pdf;
+      try { pdf = await openPdf(new Uint8Array(await res.arrayBuffer())); } catch (e) { console.error('[strategyPdf]', e); throw new Error('parse'); }
       const out = [];
       for (let n = 1; n <= pdf.numPages; n++) {
         const page = await pdf.getPage(n);
@@ -47,6 +53,15 @@ export function pagesOf(url) {
     })().catch((e) => { pageCache.delete(url); throw e; }));
   }
   return pageCache.get(url);
+}
+
+/** ข้อความบนจอตามสาเหตุที่ `pagesOf` โยนมา */
+export function strategyErrText(e) {
+  const m = String(e?.message || '');
+  if (m === 'missing') return 'ไม่พบไฟล์ PDF ในคลังเอกสาร · อัปโหลดใหม่ที่ Setting → กลยุทธ์';
+  if (m === 'net') return 'โหลดไฟล์ PDF ไม่ได้ · ตรวจการเชื่อมต่อแล้วกด รีเฟรช';
+  if (m.startsWith('http ')) return `โหลดไฟล์ PDF ไม่ได้ (HTTP ${m.slice(5)})`;
+  return 'ไฟล์ PDF นี้เปิดไม่ได้ · อัปโหลดไฟล์ใหม่ที่ Setting → กลยุทธ์';
 }
 
 /** กลยุทธ์ของกิจกรรม **ทุกปี** (30/11 · ประวัติรายปี · user "แต่ละปีกลยุทธ์เป็นยังไง") — { rows (ปีใหม่ → เก่า), err, loading, reload } */

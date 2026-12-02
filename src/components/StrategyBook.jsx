@@ -8,7 +8,7 @@
    · pdfjs โหลดเฉพาะตอนเปิดกลยุทธ์ (import แบบ lazy) — หน้าอื่น/จอ TV ไม่โหลด */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../utils/i18n';
-import { defaultStrategyYear, pagesOf, useStrategies } from '../utils/strategyPdf';
+import { defaultStrategyYear, pagesOf, strategyErrText, useStrategies } from '../utils/strategyPdf';
 import { yearDisplay } from '../utils/dateFormat';
 import useFitHeight from '../utils/useFitHeight';
 
@@ -28,7 +28,7 @@ export function Book({ url, title }) {
   const [fitRef, fitH] = useFitHeight(0, 260);
   useEffect(() => {
     let alive = true;
-    pagesOf(url).then(list => alive && setGot({ url, list, err: '' }), () => alive && setGot({ url, list: [], err: 'เปิดเอกสาร PDF ไม่ได้' }));
+    pagesOf(url).then(list => alive && setGot({ url, list, err: '' }), (e) => alive && setGot({ url, list: [], err: strategyErrText(e) }));
     return () => { alive = false; };
   }, [url]);
   useEffect(() => {
@@ -63,7 +63,7 @@ export function Book({ url, title }) {
     <div ref={(el) => { box.current = el; fitRef.current = el; }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, background: 'var(--bg)', ...(isFull ? { padding: 12 } : null) }}>
       {!ready ? (
         <div style={{ padding: 32, textAlign: 'center', fontSize: 13, color: got.url === url ? 'var(--red)' : 'var(--muted)' }}>
-          {tr(got.url === url ? 'เปิดเอกสาร PDF ไม่ได้' : 'กำลังเปิดเอกสาร…')}
+          {got.url === url ? tr(got.err || 'เปิดเอกสาร PDF ไม่ได้') : tr('กำลังเปิดเอกสาร…')}
         </div>
       ) : (
         <>
