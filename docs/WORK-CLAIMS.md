@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-02 · เตือนข้อช่าง AM ค้าง (ในแอป · ผู้รับชุดเดียวกับส้ม AM) · แตะ: edge `pm-daily-scan` (+`amRun.js`) · `src/utils/amChecker.js` · **Main** `notification_rules` (+แถว `am_tech_pending`) · **DR** `pm_daily_alerts` (color `tech`)
+- หลัก · เริ่ม 2026-12-02 · Daily Checker มาตรฐาน รอบ 2: **LPA** (Leader ห้ามย้อน · SV/M ย้อนได้ในรอบ · ผู้ตรวจสแกนบัตร) · แตะ: `src/pages/LayerProcessAudit.jsx` `src/lib/lpaGate.js` (ใหม่) · Main `lpa_audits` (+auditor_code · trigger) · `docs/modules/lpa-audit.md`
 - หลัก · เริ่ม 2026-12-01 10:20 · แช่สังกัด (ส่วนงาน/ไลน์/CC) ลงใบเช็คชื่อตอนบันทึก — สรุปย้อนหลังรายหน่วยต้องไม่ขยับเมื่อย้ายคน · แตะ: **MAIN** `daily_production_logs` (+คอลัมน์สังกัด) · `src/lib/checkinSave.js` · จอ/สูตรที่กรุ๊ปเช็คชื่อรายหน่วย (`src/utils/` ที่เกี่ยวกับ attendance) · RPC `obeya_attendance_rollup` · migration `20261201g_checkin_unit_stamp_main.sql`
 
 ## ต้องคุยกัน
