@@ -27,7 +27,12 @@ import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import useIsMobile from '../utils/useIsMobile';
 import { askConfirm } from '../utils/askConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
-import { gridOf, markOf, cellGlyph, colorOf, daysOfMonth, ppeToGridCell, autofillOf, gridTally, isItemGrid, itemRows, canWriteGroup, groupOfRowKey, groupNoteKey, itemAutoCells, itemAutoOf, itemPassMark } from '../utils/checkGrid';
+import { gridOf, markOf, cellGlyph, colorOf, daysOfMonth, ppeToGridCell, autofillOf, gridTally, isItemGrid, itemRows, canWriteGroup, groupOfRowKey, groupNoteKey, itemAutoCells, itemAutoOf, itemPassMark, bbsCellGate } from '../utils/checkGrid';
+import InspectorCodeField from './InspectorCodeField';   // 🪪 02/12 BBS: ผู้ตรวจสแกนบัตรก่อนติ๊ก
+import { amBadgeGate } from '../utils/amApproval';
+import { findByBadge, normBadgeCode } from '../utils/badgeCheckin';
+import { visibleInterval } from '../utils/usePolling';
+import { RATE } from '../utils/refreshRates';
 import { loadRoundSignoff } from '../lib/wfSignoff';
 import { printGridSheet } from '../lib/gridPrint';
 import { tr } from '../utils/i18n';
@@ -41,8 +46,11 @@ const pad = (n) => String(n).padStart(2, '0');
  * @param month   'YYYY-MM' (รอบรายเดือน)
  * @param filters แถบกรองของหน้าแม่ (ไลน์/เดือน) — วางใต้หัวเพจตามลำดับมาตรฐาน
  * @param title/icon หัวเพจ
+ * @param todayOnly 🕗 02/12 (BBS · Daily Checker มาตรฐาน รอบ 3) ติ๊กมือ/ล้างช่อง = วันนี้เท่านั้น · ตัวเติมอัตโนมัติ = เดือนนี้ถึงวันนี้
+ *                  ด่าน `bbsCellGate()` ↔ DB trigger `trg_wf_grid_cells_bbs_today` (ฝั่ง DB ผูก def_key 'bbs_grid')
+ * @param badgeScan 🪪 02/12 ผู้ตรวจต้องสแกนบัตรก่อนติ๊ก — ชื่อ/รหัสในช่อง = คนตามบัตร (ไม่ใช่บัญชีที่ login · PDA ใช้บัญชีกลาง)
  */
-export default function WfGridSheet({ defKey, lineObj, lines = [], month, filters = null, title, icon, embedded = false }) {
+export default function WfGridSheet({ defKey, lineObj, lines = [], month, filters = null, title, icon, embedded = false, todayOnly = false, badgeScan = false }) {
   const { role, sections = [], fullName, section: homeSection, allUnits, respCostCenters, scopeIdx, position } = useContext(UserContext);
   const { can } = usePerms();
   const isMobile = useIsMobile();
@@ -75,7 +83,14 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
 
   const days = daysOfMonth(month);
   const from = `${month}-01`, to = `${month}-${pad(days)}`;
-  const today = getWorkDate();
+  /* 🕗 วันทำงานเดินเอง (คำนวณในเครื่อง ไม่ยิงฐาน) — เปิดจอค้างข้าม 08:00 แล้ว "วันนี้" ต้องตาม */
+  const [today, setToday] = useState(() => getWorkDate());
+  useEffect(() => visibleInterval(() => { const d = getWorkDate(); setToday(t => (t === d ? t : d)); }, RATE.METER), []);
+  /* 🪪 บัตรผู้ตรวจ — สแกนครั้งเดียวใช้ทั้งวัน · ผูกกับวันที่สแกน ⇒ ข้ามวัน = ว่างเอง (คนใหม่ต้องสแกนใหม่) */
+  const [badge, setBadge] = useState({ code: '', at: '', emp: null });
+  const inspectorCode = badge.at === today ? badge.code : '';
+  const setInspectorCode = (code) => setBadge({ code, at: today, emp: null });
+  const isOpenDay = (d) => !todayOnly || `${month}-${pad(d)}` === today;
 
   /* ── ข้อมูลใบ ── */
   const [emps, setEmps] = useState([]);
@@ -184,6 +199,31 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
     if (m.needsItem && seq == null) { toast.error(tr('ยังไม่มีหัวข้อให้เลือก — ตั้งที่หน้าออกแบบใบงาน')); return; }
     const rc = rowCan(emp.id);
     if (!rc.ok) { toast.error(`${tr('ติ๊กแถวนี้ไม่ได้')} — ${tr(rc.why)}`); return; }
+    /* 🕗 ด่านวัน — คิดใหม่ "ตอนกด" (จอค้างข้ามวัน) · DB ปฏิเสธซ้ำอีกชั้น */
+    if (todayOnly) {
+      const g = bbsCellGate({ month, day, source: 'manual', today: getWorkDate() });
+      if (!g.ok) { toast.error(tr(g.text)); return; }
+    }
+    /* 🪪 ผู้ตรวจ = คนตามบัตร (อ่านทะเบียนพนักงานครั้งแรกของรหัสนั้น · ไม่พบ/ซ้ำ/อ่านไม่ได้ = ไม่บันทึก) */
+    let who = null;
+    if (badgeScan) {
+      const raw = inspectorCode.trim();
+      if (badge.emp && badge.at === today && badge.code === inspectorCode) who = { emp: badge.emp, raw };
+      else {
+        let hits = 0, loadError = false, found = null;
+        if (normBadgeCode(raw)) {
+          const { data: rows, error: eEmp } = await supabase.from('employees')
+            .select('id, employee_id_code, name').in('employee_id_code', [...new Set([raw, normBadgeCode(raw)])]);
+          loadError = !!eEmp;
+          hits = (rows ?? []).filter(e => normBadgeCode(e.employee_id_code) === normBadgeCode(raw)).length;
+          found = findByBadge(rows ?? [], raw);
+        }
+        const bg = amBadgeGate({ code: raw, employee: found, hits, loadError, kind: def?.name || 'BBS' });
+        if (!bg.ok) { toast.error(bg.code === 'no_code' ? tr('สแกนบัตรผู้ตรวจก่อนติ๊ก (คนที่สังเกตจริง)') : bg.text); return; }
+        who = { emp: found, raw };
+        setBadge(b => (b.code === inspectorCode && b.at === today ? { ...b, emp: found } : b));
+      }
+    }
     const sh = await ensureSheet();
     if (!sh) return;
     const key = ck(emp.id, day);
@@ -196,7 +236,8 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
       return;
     }
     const { data, error } = await supabase.from('wf_grid_cells').upsert({
-      sheet_id: sh.id, row_key: emp.id, col: day, mark: mk, item_seq: seq, source: 'manual', note: null, updated_by_name: fullName || null,
+      sheet_id: sh.id, row_key: emp.id, col: day, mark: mk, item_seq: seq, source: 'manual', note: null,
+      updated_by_name: (who ? who.emp.name : fullName) || null, ...(who ? { updated_by_code: who.raw } : {}),
     }, { onConflict: 'sheet_id,row_key,col' }).select('id, row_key, col, mark, item_seq, note, source').single();
     if (error) { toast.error(`${tr('บันทึกไม่สำเร็จ')}: ${error.message}`); return; }
     setCells(c => ({ ...c, [key]: data }));
@@ -298,6 +339,10 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
   const autoFill = async () => {
     if (!af || !lineObj) return;
     if (!autoItems.length) { toast.error(tr('ยังไม่มีหัวข้อที่ผูกกับตัวเติมอัตโนมัติ — ตั้งที่หน้าออกแบบใบงาน')); return; }
+    if (todayOnly) {
+      const g = bbsCellGate({ month, day: 1, source: af.key || 'auto', today: getWorkDate() });
+      if (!g.ok) { toast.error(tr(g.text)); return; }
+    }
     setBusy(true);
     try {
       const sh = await ensureSheet();
@@ -397,6 +442,15 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
         onChanged={() => setLockTick(x => x + 1)} />
       {lock && <NoticeBar tone="info" icon="🔒" style={{ marginBottom: 12 }}>{tr('ใบนี้เซ็นแล้ว')} ({lock}) — {tr('แก้ไม่ได้จนกว่าผู้เซ็นจะตีกลับ/เพิกถอน')}</NoticeBar>}
       {!canRecord && cfg && <NoticeBar tone="info" style={{ marginBottom: 12 }}>{tr('ดูอย่างเดียว — บันทึกต้องมีสิทธิ์')} {cfg.recordPerm}</NoticeBar>}
+      {todayOnly && canRecord && !lock && (today.slice(0, 7) === month
+        ? <NoticeBar tone="info" icon="🕗" style={{ marginBottom: 12 }}>{tr('ติ๊กได้เฉพาะวันนี้')} ({today}) — {tr('วันอื่นดูอย่างเดียว ห้ามลงย้อนหลัง')}{af ? ` · ${tr('ปุ่มเติมอัตโนมัติเติมย้อนได้ภายในเดือนนี้')}` : ''}</NoticeBar>
+        : <NoticeBar tone="info" icon="🔒" style={{ marginBottom: 12 }}>{tr('เดือนนี้ปิดรับแล้ว — ดูอย่างเดียว (ลงผลได้เฉพาะวันนี้)')}</NoticeBar>)}
+      {badgeScan && canRecord && !lock && today.slice(0, 7) === month && (
+        <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 10, maxWidth: 520, background: 'var(--card-surf)' }}>
+          <InspectorCodeField value={inspectorCode} onChange={setInspectorCode} required label={tr('ผู้ตรวจ — สแกนบัตรพนักงาน (คนที่สังเกตจริง)')} />
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{tr('สแกนครั้งเดียวใช้ได้ทั้งวัน · เปลี่ยนคนตรวจ = สแกนบัตรใหม่ · ชื่อที่บันทึกในช่อง = คนตามบัตร')}</div>
+        </div>
+      )}
 
       {af && (
         <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber)', borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 12, lineHeight: 1.6, maxWidth: 520, marginBottom: 10 }}>
@@ -430,7 +484,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
 
       {loading ? <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
         : !emps.length ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>{tr('ไม่มีพนักงานในไลน์นี้ — ตรวจที่หน้าฐานข้อมูลพนักงานว่าผูก “ไลน์” ไว้แล้วหรือยัง')}</div>
-        : isMobile ? <MobileDay {...{ cfg, marks, items, emps, cells, days, month, today, canRecord: canRecord && !lock, paint }} />
+        : isMobile ? <MobileDay {...{ cfg, marks, items, emps, cells, days, month, today, canRecord: canRecord && !lock, paint, isOpenDay }} />
         : (
           <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
             <table className="table-sticky" style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: 900 }}>
@@ -460,7 +514,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
                             const c = cells[ck(rk, d)];
                             const m = c ? markOf(cfg, c.mark) : null;
                             return (
-                              <td key={d} onClick={() => { if (can2) paint({ id: rk, name: r.text }, d); }}
+                              <td key={d} onClick={() => { if (can2 && isOpenDay(d)) paint({ id: rk, name: r.text }, d); }}
                                 title={c ? `${m?.label || c.mark}\n${c.source !== 'manual' ? `${tr('ระบบเติมจาก')}: ${tr(itemAutoOf(c.source)?.label || c.source)}` : tr('กรอกเอง')}${c.note ? `\n${c.note}` : ''}` : ''}
                                 style={{ ...td, cursor: can2 ? 'pointer' : 'default', color: glyphColor(c), fontWeight: 700,
                                   background: c && c.source !== 'manual' ? 'var(--green-dim)' : undefined }}>{cellGlyph(cfg, c)}</td>
@@ -490,10 +544,10 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
                       const c = cells[ck(e.id, d)];
                       const m = c ? markOf(cfg, c.mark) : null;
                       return (
-                        <td key={d} onClick={() => { if (canRecord && !lock) paint(e, d); }}
+                        <td key={d} onClick={() => { if (canRecord && !lock && isOpenDay(d)) paint(e, d); }}
                           title={c ? `${m?.label || c.mark}${c.item_seq ? ` (${tr('ข้อ')} ${c.item_seq})` : ''}\n${c.source !== 'manual' ? tr('เติมอัตโนมัติ') : tr('กรอกเอง')}${c.note ? `\n${c.note}` : ''}` : ''}
-                          style={{ ...td, cursor: canRecord && !lock ? 'pointer' : 'default', color: glyphColor(c), fontWeight: 700,
-                            background: c && c.source !== 'manual' ? 'var(--green-dim)' : undefined }}>{cellGlyph(cfg, c)}</td>
+                          style={{ ...td, cursor: canRecord && !lock && isOpenDay(d) ? 'pointer' : 'default', color: glyphColor(c), fontWeight: 700,
+                            background: c && c.source !== 'manual' ? 'var(--green-dim)' : (todayOnly && isOpenDay(d) && canRecord && !lock ? 'var(--accent-dim)' : undefined) }}>{cellGlyph(cfg, c)}</td>
                       );
                     })}
                     {cfg?.rowNote && <td style={{ ...td, padding: 2 }}>
@@ -533,10 +587,11 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
 }
 
 /* ── มือถือ: เลือกวัน → การ์ดต่อคน → กดชิป (ชิป ≥44px ใส่ถุงมือกดได้) ── */
-function MobileDay({ cfg, marks, items, emps, cells, days, month, today, canRecord, paint }) {
+function MobileDay({ cfg, marks, items, emps, cells, days, month, today, canRecord: canRecordAll, paint, isOpenDay = () => true }) {
   const [sel, setSel] = useState(() => (today.slice(0, 7) === month ? Number(today.slice(8, 10)) : 1));
   const [pick, setPick] = useState(null);
   const day = Math.min(sel, days);
+  const canRecord = canRecordAll && isOpenDay(day);   // 🕗 todayOnly: วันอื่น = ดูอย่างเดียว
   const done = emps.filter(e => cells[ck(e.id, day)]).length;
   const nav = { width: 46, height: 46, borderRadius: 10, fontSize: 18, cursor: 'pointer', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text)' };
   return (

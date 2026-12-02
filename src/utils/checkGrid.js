@@ -11,10 +11,32 @@
    Pure — ไม่แตะ supabase
    ═══════════════════════════════════════════════════════════════════════════════ */
 
-/** BBS ย้ายมาใช้ตารางกลางตั้งแต่เดือนนี้ (คำสั่ง user 26/11 "เริ่มตารางใหม่ 1 ธ.ค.") — ก่อนหน้านี้ยังอยู่ bbs_* เดิม */
+/** BBS ใช้ตารางกลาง (ใบงาน `bbs_grid`) **ทุกเดือน** — 02/12 user "ย้ายข้อมูลเก่าเข้าจอใหม่ในรอบนี้"
+ *  ข้อมูล ส.ค.–พ.ย. 2569 ถูกคัดลอกจาก bbs_* เข้า wf_grid_* แล้ว (migration 20261202b · id ใน archive.bbs_grid_migrated_20261202)
+ *  · `BBS_GRID_FROM` = เดือนแรกที่มีข้อมูล BBS (เดิม '2026-12' = เดือนที่เริ่มใช้ตารางกลาง) */
 export const BBS_GRID_KEY = 'bbs_grid';
-export const BBS_GRID_FROM = '2026-12';
-export const isBbsGridMonth = (monthKey) => String(monthKey || '') >= BBS_GRID_FROM;
+export const BBS_GRID_FROM = '2026-08';
+export const isBbsGridMonth = (monthKey) => /^\d{4}-\d{2}$/.test(String(monthKey || ''));
+
+/** 🕗 BBS "ช่องนี้เขียนได้ไหม" (02/12 · Daily Checker มาตรฐาน รอบ 3 · user เคาะ)
+ *  · ติ๊กมือ (`source:'manual'`) / ล้างช่อง = **วันนี้เท่านั้น**
+ *  · ตัวเติม PPE (source อื่น) = เดือนเดียวกับวันนี้ และไม่เกินวันนี้
+ *  🔴 ตรรกะต้องตรงกับ trigger `trg_wf_grid_cells_bbs_today` (migration 20261202b) · `today` = getWorkDate() ของจอ
+ *  @returns {{ ok:boolean, code:'ok'|'past'|'future'|'other_month'|'bad_input', text:string }} */
+export function bbsCellGate({ month, day, source = 'manual', today }) {
+  const d = Number(day);
+  if (!/^\d{4}-\d{2}$/.test(String(month || '')) || !(d >= 1 && d <= 31) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) {
+    return { ok: false, code: 'bad_input', text: 'ระบุวันของช่องไม่ได้' };
+  }
+  const ds = `${month}-${String(d).padStart(2, '0')}`;
+  if (ds > today) return { ok: false, code: 'future', text: `ห้ามลงล่วงหน้า — วันนี้คือ ${today}` };
+  if (source === 'manual') {
+    if (ds === today) return { ok: true, code: 'ok', text: '' };
+    return { ok: false, code: 'past', text: `ติ๊ก BBS ได้เฉพาะวันนี้ (${today}) — วันที่ ${ds} ปิดรับแล้ว` };
+  }
+  if (month !== today.slice(0, 7)) return { ok: false, code: 'other_month', text: `เติมอัตโนมัติได้เฉพาะเดือนนี้ (${today.slice(0, 7)})` };
+  return { ok: true, code: 'ok', text: '' };
+}
 
 /** สีของสัญลักษณ์ — ชื่อ token เท่านั้น (ห้ามสีดิบ) · `print` = สีบนกระดาษ (ใบพิมพ์ไม่มี CSS variable) */
 export const GRID_COLORS = Object.freeze({
