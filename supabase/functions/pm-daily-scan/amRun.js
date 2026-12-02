@@ -77,3 +77,70 @@ export function stationMateKeysFn(amStations, machineNoOf) {
     return [...new Set(byStation.get(sid).filter(id => id !== jigId).flatMap(id => amMachineKeys(machineNoOf(id))))];
   };
 }
+
+/* ── 🔔 เตือนข้อช่าง AM ค้าง (02/12) — สำเนา JS ล้วนของ src/utils/amChecker.js + src/utils/amCheckFreq.js
+   (`amFreqOf` `periodKey` `techPendingAt` `isLastDayOfPeriod` `techAlertSplit`) · ด่าน pmDailyScanParity เทียบผล */
+const AM_FREQS = ['shift', 'daily', 'weekly', 'monthly'];
+export const amFreqOf = (cp) => (AM_FREQS.includes(cp?.am_check_freq) ? cp.am_check_freq : 'shift');
+const pad2 = (n) => String(n).padStart(2, '0');
+export function weekStartOf(workDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(workDate || ''));
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+export function periodKey(freq, workDate, shift) {
+  if (!workDate) return null;
+  if (freq === 'daily') return workDate;
+  if (freq === 'weekly') return weekStartOf(workDate);
+  if (freq === 'monthly') return String(workDate).slice(0, 7);
+  return `${workDate}|${shift || ''}`;
+}
+export function lookbackStart(workDate) {
+  const w = weekStartOf(workDate);
+  const mo = workDate ? `${String(workDate).slice(0, 7)}-01` : null;
+  if (!w || !mo) return null;
+  return w < mo ? w : mo;
+}
+const isTechCp = (cp) => cp?.am_checker === 'tech';
+export function techPendingAt(techCps = [], slot = null, techDoneByCp = null) {
+  if (!slot?.workDate) return null;
+  const active = (techCps || []).filter(c => isTechCp(c) && (!c.am_checker_since || String(c.am_checker_since) <= slot.workDate));
+  if (!active.length) return [];
+  if (!techDoneByCp) return null;
+  return active.filter(cp => {
+    const f = amFreqOf(cp);
+    const cur = periodKey(f, slot.workDate, slot.shift);
+    return !(techDoneByCp.get(cp.id) || []).some(s => periodKey(f, s.workDate, s.shift) === cur);
+  });
+}
+export function isLastDayOfPeriod(freq, workDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(workDate || ''));
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (freq === 'weekly') return d.getUTCDay() === 0;
+  if (freq === 'monthly') { const n = new Date(d); n.setUTCDate(n.getUTCDate() + 1); return n.getUTCMonth() !== d.getUTCMonth(); }
+  return true;
+}
+export function techAlertSplit(techCps = [], slot = null, techDoneByCp = null) {
+  const pend = techPendingAt(techCps, slot, techDoneByCp);
+  if (pend == null) return null;
+  const inShift = [], endOfPeriod = [];
+  for (const cp of pend) {
+    const f = amFreqOf(cp);
+    if (f === 'shift' || f === 'daily') inShift.push(cp);
+    else if (isLastDayOfPeriod(f, slot.workDate)) endOfPeriod.push(cp);
+  }
+  return { inShift, endOfPeriod };
+}
+/** เวลา (ISO) → ช่อง AM ตามเวลาไทย (สำเนา `amSlotOf` · src/lib/amMonthly.js) */
+export function amSlotOf(ts) {
+  const ms = Date.parse(ts);
+  if (!Number.isFinite(ms)) return null;
+  const t = new Date(ms + 7 * 3600000);
+  const h = t.getUTCHours();
+  const shift = h >= 8 && h < 20 ? 'day' : 'night';
+  if (h < 8) t.setUTCDate(t.getUTCDate() - 1);
+  return { workDate: `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())}`, shift };
+}

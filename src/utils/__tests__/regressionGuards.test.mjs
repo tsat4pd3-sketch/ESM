@@ -13690,4 +13690,57 @@ test('🛡️ am-tech-insp-excluded — ตัวตัดสินใบ AM ข
   }
   const board = stripComments(readFileSync(join(ROOT, 'src/lib/dailyAmBoard.js'), 'utf8'));
   assert.match(board, /applyTechPending\(resultByJig/, '\n\n❌ loadDailyAm ไม่ใส่ข้อช่างค้าง — เครื่องขึ้นครบทั้งที่ช่างยังไม่ตรวจ\n');
+  // 🔔 02/12 — ตัวเตือนข้อช่างค้างต้องตัดสินด้วย techAlertSplit (สำเนาใน amRun.js · parity test) และยิงเรื่อง am_tech_pending ในแอปเท่านั้น
+  const scan = stripComments(readFileSync(join(ROOT, 'supabase/functions/pm-daily-scan/index.ts'), 'utf8'));
+  assert.match(scan, /techAlertSplit\(/, '\n\n❌ pm-daily-scan ไม่ได้ใช้ techAlertSplit ตัดสินข้อช่างค้าง — กติกาจะเพี้ยนจากจอ\n');
+  assert.match(scan, /event: 'am_tech_pending'[\s\S]{0,200}send-event-notification|EVENT_URL/, '\n\n❌ เตือนข้อช่างค้างต้องผ่าน send-event-notification (ในแอป)\n');
+});
+
+/* ── 🛡️ snapshot ที่ 5: สังกัด ณ วันที่เช็คชื่อ (2026-12-02) ──────────────────────────────
+   วัดจาก `audit_log` 90 วัน: ย้ายสังกัดพนักงาน **387 คนจาก 421 · 757 ครั้ง**
+   (เปลี่ยนไลน์ 257 · โหนดผัง 469 · ทีม 110 · ส่วนงาน 56) — `daily_production_logs`
+   เก็บแค่ `employee_id` ⇒ สรุป "ย้อนหลังรายหน่วย" join ทะเบียนวันนี้ ⇒ ยอดเดือนก่อนย้ายตามคนไป
+   ⇒ ตรึง `emp_section`/`emp_team`/`emp_line_id`/`emp_org_node_id` ลงแถว (utils/checkinUnit.js) */
+
+test('🛡️ checkin-unit-cols — คิวรีเช็คชื่อที่ขอสังกัดจาก employees ต้องดึงคอลัมน์ที่ตรึงมาด้วย', () => {
+  /* ยกเว้นรายไฟล์ + ข้อความใน select — ต้องเขียนเหตุผลทุกตัว
+     🔴 ยกเว้นได้เฉพาะคิวรี "วันเดียว/วันนี้" (สังกัดวันนี้ = สังกัดตอนนั้นอยู่แล้ว)
+        คิวรีที่มีช่วงวัน (`gte`/`lte` work_date) ยกเว้นไม่ได้เด็ดขาด */
+  const ALLOW = {
+    'src/pages/DeptHub.jsx': [["select('id, employees!inner(line_id)'", 'นับหัวคนของวันนี้ (head:true) — กรองด้วย line_id ฝั่ง DB · วันเดียว ไม่ใช่สรุปย้อนหลัง']],
+    'src/pages/Management.jsx': [
+      ["eq('work_date', today)", 'บอร์ดจัดคนของวันนี้ — สังกัดวันนี้คือสังกัดตอนนั้น'],
+    ],
+    'src/pages/MorningMeeting.jsx': [["select('employee_id, is_present, leave_type, shift, employees(line_id)'", 'ประชุมเช้า = ของวันนี้วันเดียว']],
+  };
+  /* รูปของ embed เท่านั้น: `employees(` / `employees!inner(` — ไม่ใช่ `row.employees?.line_id` ในโค้ด */
+  const UNIT_FIELDS = /employees(?:!inner)?\(\s*[^)]*\b(?:section|team|line_id|org_node_id)\b/;
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/checkinUnit.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    const re = /from\(\s*'daily_production_logs'\s*\)/g;
+    let m;
+    while ((m = re.exec(code))) {
+      /* หน้าต่าง = ตั้งแต่ from(...) ถึง from( ตัวถัดไป (ไม่ให้ไหลไปจับ select ของคิวรีข้างล่าง) */
+      const raw = code.slice(m.index + 1, m.index + 700);
+      const nextFrom = raw.indexOf(".from('");
+      const win = nextFrom >= 0 ? raw.slice(0, nextFrom) : raw;
+      if (!UNIT_FIELDS.test(win)) continue;               // ไม่ได้ขอสังกัดมา = ไม่เกี่ยว
+      if (/[('`]\s*\*\s*,/.test(win)) continue;           // select('*, …') ได้มาเองแล้ว
+      if (win.includes('emp_section') || win.includes('CHECKIN_UNIT_COLS')) continue;
+      const line = code.slice(0, m.index).split('\n').length;
+      if ((ALLOW[rel] || []).some(([snip]) => win.includes(snip))) continue;
+      bad.push(`${rel}:${line}`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ คิวรี `daily_production_logs` ด้านล่างขอสังกัด (section/team/line_id/org_node_id) จาก `employees`\n'
+    + '   แต่ไม่ได้ดึงคอลัมน์ที่ตรึงไว้บนแถวมาด้วย\n'
+    + '   ทำไมห้าม: ไม่ดึงมา = อ่านสังกัด "วันนี้" ⇒ ย้ายคน 1 คน ยอดคนมา/OT/PPE ของเดือนก่อนย้ายตามไปทั้งก้อน\n'
+    + '            (วัดจริง 90 วัน: ย้ายสังกัด 387 คนจาก 421 รวม 757 ครั้ง)\n'
+    + '   แก้ยังไง: ต่อ `${CHECKIN_UNIT_COLS}` ใน select แล้วอ่านผ่าน logSectionOf / logTeamOf /\n'
+    + '            logLineIdOf / logOrgNodeOf (`utils/checkinUnit.js`) — ค่าที่ตรึงชนะทะเบียนสด\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
 });
