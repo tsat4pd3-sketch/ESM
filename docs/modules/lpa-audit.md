@@ -387,3 +387,20 @@ leader 203/306 (ขาด 103) · **supervisor 40/63 (ขาด 23)** · **manag
 8. **ห้ามใส่ `exception when others then return null`** — อ่านฐานไม่ได้ต้องให้ cron บันทึกว่าล้ม
 
 migration: `supabase/migrations/20261125_lpa_mgmt_notify_main.sql` (**apply แล้ว** · rollback ในหัวไฟล์)
+
+## 🧭 Daily Checker มาตรฐาน รอบ 2 — ย้อนวันตามชั้น + ผู้ตรวจสแกนบัตร (2026-12-02 · user เคาะ · UI §6.49)
+- **วัดก่อนลง (1,578 ใบ):** Leader 1,271 — วันเดียวกัน 982 · ช้า 1-3 วัน 179 · เกิน 3 วัน 109 ·
+  Supervisor 305 — วันเดียวกัน 114 (37%) · ช้า 1-3 วัน 81 · เกิน 3 วัน 108 · Manager 2
+- **user เคาะ:** Leader (รายวัน) = **ลงได้เฉพาะกะปัจจุบัน** · Supervisor/Manager/GM = **ย้อนได้ภายในรอบของตัวเอง**
+  (สัปดาห์ 1-7/8-14/15-21/22+ · เดือน · ไตรมาส = `lpaPeriodRange()` ตัวเดียวกับสถานะแผน) · ห้ามล่วงหน้า · ใบที่ลงย้อน = ติดป้าย "↺ ลงย้อนหลัง"
+  (คิดจาก `created_at` เทียบ `audit_date` — `lpaIsBackdated()` · ไม่มีคอลัมน์ธง) โชว์ที่แท็บลงผล + สรุปตารางรายเดือน
+- **ด่าน:** จอ `lpaAuditGate()` (`src/lib/lpaGate.js` · เทส `src/lib/__tests__/lpaGate.test.mjs`) — Leader ไม่มีช่องเลือกวัน ·
+  ชั้นอื่นช่องวันมี min/max ตามรอบ · ปุ่มบันทึกปิดเมื่อนอกหน้าต่าง · ตัดสินซ้ำตอนกด
+  + DB trigger `trg_lpa_audits_period` → `lpa_audit_in_window()` (ตรรกะเดียวกัน · INSERT/UPDATE เช็คทั้ง OLD/NEW · `auth.uid() is null` = SQL admin ผ่าน)
+- **ผู้ตรวจ = สแกนบัตร** (`<InspectorCodeField required>` + `amBadgeGate` ตอนกด) · `auditor_name` = ชื่อตามบัตร · `auditor_code` (ใหม่) ·
+  `auditor_sig_url` = ลายเซ็นในทะเบียนพนักงานของคนตามบัตร (`resolveEmployeeSigner` · ไม่มี = ว่าง + toast บอก)
+  · 🔴 **ถอดแล้ว:** เลือกชื่อผู้ตรวจ (PersonSelect) · แผ่นเซ็น/ปุ่ม "เซ็นเป็นผู้ตรวจ" ของคนที่ login · กติกา A6 ล้างลายเซ็นเมื่อคนอื่นแก้
+    (บัตรผูกตัวคนอยู่แล้ว — แก้ใบ = ต้องสแกนบัตรใหม่ = ชื่อ/ลายเซ็นเปลี่ยนตามคนที่แก้) · ด่าน upload/lineGuard ถอด `handleSignDone` ตาม
+- แท็บย่อยเรียงตามมาตรฐาน: **ลงผล · ตารางรายเดือน · แผนตรวจ · คำถาม** (คีย์ `?sub=` เดิม audit/report/plan/questions — ลิงก์เก่าไม่พัง)
+- วันทำงาน/กะ = `utils/workDate.js` (เลิกก๊อปเอง) · ข้อความ "วันนี้บันทึกแล้ว" แก้เป็น "ของวันที่ X" (เดิมขึ้นทุกวันแม้ดูวันเก่า)
+- migration `20261202_lpa_audit_period_main.sql` (Main)

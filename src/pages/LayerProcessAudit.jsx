@@ -22,7 +22,6 @@ import tsLogoUrl from '../assets/TS logo.png';
 import { getDocForm, docFormSync, loadDocForms, fullCode } from '../utils/docForms';
 import useTabParam from '../utils/useTabParam';
 import { notifyEvent } from '../utils/notifyEvent';
-import { uploadOpts } from '../utils/storageUpload';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import FilterBar from '../components/FilterBar';
@@ -41,8 +40,14 @@ import DraftRestoreBar from '../components/DraftRestoreBar';
 
 import NoticeBar from '../components/NoticeBar';
 import { tr } from '../utils/i18n';
-import { pickSignerPatch, isSelfName } from '../utils/selfSign';
-import { checkWriteRows } from '../utils/dbWrite';
+import { getWorkDate, getCurrentShift } from '../utils/workDate';   // วันทำงาน/กะ = ของกลาง (เลิกก๊อปเอง 02/12)
+/* 🧭 Daily Checker มาตรฐาน รอบ 2 (02/12 · user เคาะ): Leader ห้ามย้อน · SV/M/GM ย้อนได้ในรอบ · ผู้ตรวจสแกนบัตร
+   ด่านตอนกด = `lpaAuditGate()` + DB trigger `trg_lpa_audits_period` (ตรรกะเดียวกัน) · UI §6.49 */
+import { lpaAuditGate, lpaIsBackdated } from '../lib/lpaGate';
+import InspectorCodeField from '../components/InspectorCodeField';
+import { amBadgeGate } from '../utils/amApproval';
+import { findByBadge, normBadgeCode } from '../utils/badgeCheckin';
+import { resolveEmployeeSigner } from '../utils/employeeSignature';
 import { askConfirm } from '../utils/askConfirm';
 /* ══════════════════════════════════════════════════════════════
    📋 Layer Process Audit (LPA) — paperless แทนฟอร์มกระดาษ 2 ใบ:
@@ -77,9 +82,6 @@ const SHIFT_META = { day: 'กะเช้า (Shift 01)', night: 'กะดึ�
 
 /* ── date helpers (กฎ work date ตัด 08:00 — ห้าม toISOString) ── */
 const pad2 = (n) => String(n).padStart(2, '0');
-const localDateStr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const getWorkDate = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return localDateStr(d); };
-const getCurrentShift = () => { const h = new Date().getHours(); return h >= 8 && h < 20 ? 'day' : 'night'; };
 const thDate = (dstr) => { if (!dstr) return ''; const [y, m, d] = dstr.split('-').map(Number); return `${d}/${m}/${y + 543}`; };
 const monthLabel = (mk) => { const [y, m] = mk.split('-').map(Number); const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return `${en[m - 1]}-${String(y).slice(2)}`; };
 // ไตรมาสของเดือน (Q1 ม.ค-มี.ค / Q2 เม.ย-มิ.ย / Q3 ก.ค-ก.ย / Q4 ต.ค-ธ.ค) + 3 เดือนของไตรมาสนั้น
@@ -105,34 +107,6 @@ async function urlToDataUrl(url) {
   } catch { return null; }
 }
 
-/* ── แผ่นเซ็นชื่อ (canvas → PNG) — pattern เดียวกับ OjtTraining ── */
-function SignPadModal({ title, onCancel, onDone }) {
-  const cvRef = useRef(null);
-  const drawing = useRef(false);
-  const last = useRef({ x: 0, y: 0 });
-  const dirty = useRef(false);
-  useEffect(() => { const c = cvRef.current; if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); } }, []);
-  const pos = (e) => { const c = cvRef.current, r = c.getBoundingClientRect(), t = e.touches?.[0] || e; return { x: (t.clientX - r.left) * (c.width / r.width), y: (t.clientY - r.top) * (c.height / r.height) }; };
-  const down = (e) => { e.preventDefault(); drawing.current = true; last.current = pos(e); };
-  const move = (e) => { if (!drawing.current) return; e.preventDefault(); const c = cvRef.current, ctx = c.getContext('2d'), p = pos(e); ctx.strokeStyle = '#111'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(last.current.x, last.current.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last.current = p; dirty.current = true; };
-  const up = () => { drawing.current = false; };
-  const clear = () => { const c = cvRef.current, ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); dirty.current = false; };
-  const done = () => { if (!dirty.current) { toast.error(tr("ยังไม่ได้เซ็น")); return; } cvRef.current.toBlob(b => b && onDone(b), 'image/png'); };
-  return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 620px)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>✍️ {title}</div>
-        <canvas ref={cvRef} width={560} height={180} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
-          style={{ width: '100%', height: 160, border: '1px dashed var(--border2)', borderRadius: 10, background: '#fff', touchAction: 'none', cursor: 'crosshair', display: 'block' }} />
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={clear} style={btnGray}>{tr('ล้าง')}</button>
-          <button onClick={onCancel} style={btnGray}>{tr('ยกเลิก')}</button>
-          <button onClick={done} style={btnAccent}>{tr('ใช้ลายเซ็นนี้')}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /** ภาพรวมคำตอบ+สถานีของใบ LPA เป็นสตริง — เทียบว่า "แก้แล้วยังไม่บันทึก" ไหม (ร่างในเครื่อง) */
 const lpaSnap = (answers, station) => JSON.stringify([
@@ -168,7 +142,6 @@ export default function LayerProcessAudit() {
      ⚠️ ห้ามตั้งชื่อตัวแปรท้องถิ่นว่า `canDelete` อีก — มีด่าน `no-shadow-candelete` */
   const mayDelete = canDeleteUtil('lpa', 'manage', role);
   // 📜 ชื่อที่เคยบันทึกไว้ (Main lpa_*) — ผู้ตรวจ/4 ชั้นที่ไม่มีใน profiles (ย้ายจากกระดาษ) ยังเลือกซ้ำได้ (2026-09-07)
-  const auditorHist = useColumnHistory(supabase, 'lpa_audits', 'auditor_name');
   const layerHist = {
     leader_name: useColumnHistory(supabase, 'lpa_plans', 'leader_name'),
     supervisor_name: useColumnHistory(supabase, 'lpa_plans', 'supervisor_name'),
@@ -240,7 +213,6 @@ export default function LayerProcessAudit() {
   const [auditPlanStations, setAuditPlanStations] = useState([]); // สถานีในแผนเดือนที่ตรวจ — ตัวเลือกช่อง "Station ที่ตรวจ"
   const [wsNames, setWsNames] = useState([]);        // จุดงาน (workstations) ของครอบครัวไลน์ที่เลือก — ตัวเลือกสถานี (2026-09-07)
   const [savingAudit, setSavingAudit] = useState(false);
-  const [showSignPad, setShowSignPad] = useState(false);
 
   /* ══ 🔴 กันคำตอบของคิวรีเก่ามาทับจอ — stale-response race (QC audit ข้อ ④ · 2026-10-19) ══════
      คิวรีที่ยิงไปแล้ว **ยกเลิกไม่ได้** ⇒ ต้อง "ทิ้งคำตอบที่มาช้า" ทีหลัง ไม่ใช่หวังว่ามันจะมาตามลำดับ
@@ -682,11 +654,12 @@ export default function LayerProcessAudit() {
         /* เก็บ `question_text` ที่ snapshot ไว้ตอนตรวจด้วย — ข้อที่ถูกลบ/ปิดใช้ทีหลังจะไม่มีคำถาม
            ให้ดูอีกแล้ว ถ้าไม่พกข้อความมา ใบเก่าจะหายไปเงียบๆ (ดู savedOnlyAnswers) */
         (existing.lpa_audit_answers || []).forEach(a => { if (a.question_id) ans[a.question_id] = { answer: a.answer, note: a.note || '', text: a.question_text || '' }; });
-        setDraft({ key, id: existing.id, station: existing.station || planStation, auditor_name: existing.auditor_name || fullName || '', auditor_sig_url: existing.auditor_sig_url || null, answers: ans });
+        setDraft({ key, id: existing.id, station: existing.station || planStation, auditor_name: existing.auditor_name || '', auditor_sig_url: existing.auditor_sig_url || null,
+          auditor_code: '', saved_code: existing.auditor_code || '', created_at: existing.created_at || null, audit_date: existing.audit_date, answers: ans });
         loadedSnapRef.current = lpaSnap(ans, existing.station || planStation);
         savedAnswersRef.current = Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, v.answer]));
       } else {
-        setDraft({ key, id: null, station: planStation, auditor_name: fullName || '', auditor_sig_url: myProfile?.signature_url || null, answers: {} });
+        setDraft({ key, id: null, station: planStation, auditor_name: '', auditor_sig_url: null, auditor_code: '', saved_code: '', created_at: null, answers: {} });
         loadedSnapRef.current = lpaSnap({}, planStation);
         savedAnswersRef.current = {};
       }
@@ -722,51 +695,16 @@ export default function LayerProcessAudit() {
     return { ...prev, answers: ans };
   });
 
-  const handleSignDone = async (blob) => {
-    if (!lineGuard('ใบตรวจ LPA ของไลน์นี้')) return;
-    if (!isSelfName(draft?.auditor_name, fullName)) { setShowSignPad(false); toast.error(tr("เซ็นได้เฉพาะผู้ตรวจที่ระบุในใบ (ต้อง login เป็นคนนั้น)")); return; }
-    const keyAtSign = draftKeyRef.current;
-    setShowSignPad(false);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user?.id) { toast.error(tr("เซสชันหมดอายุ — กรุณา login ใหม่")); return; }
-      const path = `${user.id}/lpa_${Date.now()}.png`;
-      const { error } = await supabase.storage.from('signatures').upload(path, blob, uploadOpts({ contentType: 'image/png' }));
-      if (error) { toast.error((tr('อัปโหลดลายเซ็นไม่สำเร็จ') + ': ') + error.message); return; }
-      const url = supabase.storage.from('signatures').getPublicUrl(path).data.publicUrl;
-      // ลบไฟล์เซ็นเฉพาะกิจอันเก่า (เฉพาะโฟลเดอร์ตัวเอง — ไม่ลบลายเซ็นโปรไฟล์)
-      const old = draft?.auditor_sig_url;
-      if (old?.includes('/signatures/') && old.includes('/lpa_') && old !== myProfile?.signature_url) {
-        const oldPath = decodeURIComponent(old.split('/signatures/')[1] || '').split('?')[0];
-        if (oldPath.startsWith(`${user.id}/`)) supabase.storage.from('signatures').remove([oldPath]).catch(() => {});
-      }
-      /* ใบร่างเปลี่ยนไปแล้วระหว่างอัปโหลด = ลายเซ็นนี้ไม่ใช่ของใบที่เห็นอยู่ ห้ามแปะทับ */
-      if (draftKeyRef.current !== keyAtSign) { toast.info(tr("เปลี่ยนใบตรวจระหว่างบันทึกลายเซ็น — เซ็นใหม่ในใบที่ต้องการ")); return; }
-      setDraft(prev => ({ ...prev, auditor_sig_url: url }));
-      toast.success(tr("บันทึกลายเซ็นแล้ว"));
-    } catch (e) { toast.error((tr('เกิดข้อผิดพลาด') + ': ') + e.message); }
-  };
-
-  /* ✍️ ผู้ตรวจเซ็นเอง (13/11 · คำสั่ง user) — ใบที่บันทึกไว้แล้วแต่ช่องลายเซ็นว่าง (คนอื่นบันทึกแทน)
-     เจ้าตัว login แล้วกดเซ็น ⇒ เขียนลายเซ็นโปรไฟล์ของตัวเองลงใบ · ไม่มีลายเซ็นโปรไฟล์ = เปิดแผ่นเซ็นแทน */
-  const signAsAuditor = async () => {
-    if (!draft?.id) return;
-    if (!isSelfName(draft.auditor_name, fullName)) { toast.error(tr("เซ็นได้เฉพาะผู้ตรวจที่ระบุในใบ (ต้อง login เป็นคนนั้น)")); return; }
-    if (!lineGuard('ใบตรวจ LPA ของไลน์นี้')) return;
-    const mySig = myProfile?.signature_url || null;
-    if (!mySig) { setShowSignPad(true); return; }
-    const res = await supabase.from('lpa_audits').update({ auditor_sig_url: mySig, updated_at: new Date().toISOString() })
-      .eq('id', draft.id).select('id');
-    if (!checkWriteRows(res, tr("เซ็นผู้ตรวจ LPA"))) return;
-    setDraft(prev => (prev?.id === draft.id ? { ...prev, auditor_sig_url: mySig } : prev));
-    toast.success(tr("เซ็นผู้ตรวจแล้ว"));
-  };
-
   const saveAudit = async () => {
     if (!canRecord) return;
     if (!lineGuard('ใบตรวจ LPA ของไลน์นี้')) return;
     const mis = draftMismatch();
     if (mis) { toast.error(mis); return; }
+    /* 🕗 ด่านวันตามชั้น — คิดใหม่ "ตอนกด" (เปิดจอค้างข้ามกะ/ข้ามรอบ) · DB ปฏิเสธซ้ำอีกชั้น */
+    {
+      const g = lpaAuditGate({ layer: auditLayer, date: auditDate, shift: selShift });
+      if (!g.ok) { toast.error(g.text); return; }
+    }
     const unanswered = auditQuestions.filter(q => !draft.answers[q.id]?.answer);
     if (unanswered.length) { toast.error(`${tr("ยังตอบไม่ครบ")} ${unanswered.length} ${tr("ข้อ (ข้อแรก")}: ${unanswered[0].seq}. ${unanswered[0].question.slice(0, 40)}...)`); return; }
     /* 🚩 ตอบ "N" (ไม่ตรงตามมาตรฐาน) ต้องมีเหตุผล (23/11 · คำสั่ง user — ขยายจากใบตรวจ AM/PM)
@@ -785,17 +723,32 @@ export default function LayerProcessAudit() {
     }
     const needNote = auditQuestions.filter(q => ['N', 'T'].includes(draft.answers[q.id]?.answer) && !draft.answers[q.id]?.note?.trim());
     if (needNote.length) { toast.error(`${tr("ข้อที่ตอบ N/T ต้องกรอกรายละเอียดปัญหา (ข้อ")} ${needNote.map(q => q.seq).join(', ')})`); return; }
+    /* 🪪 ผู้ตรวจ = คนตามบัตร (02/12 · user เคาะ "สแกนบัตรเหมือนทุกระบบ") — อ่านทะเบียน "ตอนกด" ·
+       ไม่พบ/ซ้ำ/อ่านไม่ได้ = ไม่บันทึก · ลายเซ็น = ของคนตามบัตรในทะเบียนพนักงาน (ไม่มี = ช่องเซ็นว่าง + จอบอก)
+       แทนของเดิม (เลือกชื่อ + แผ่นเซ็นของคนที่ login · A6 ล้างลายเซ็นเมื่อคนอื่นแก้) — บัตรผูกตัวคนอยู่แล้ว */
+    const raw = (draft.auditor_code || '').trim();
+    let badgeEmp = null, signer;
+    {
+      let hits = 0, loadError = false;
+      if (normBadgeCode(raw)) {
+        const { data: rows, error: eEmp } = await supabase.from('employees')
+          .select('id, employee_id_code, name').in('employee_id_code', [...new Set([raw, normBadgeCode(raw)])]);
+        loadError = !!eEmp;
+        hits = (rows ?? []).filter(e => normBadgeCode(e.employee_id_code) === normBadgeCode(raw)).length;
+        badgeEmp = findByBadge(rows ?? [], raw);
+      }
+      const bg = amBadgeGate({ code: raw, employee: badgeEmp, hits, loadError, kind: 'LPA' });
+      if (!bg.ok) { toast.error(bg.code === 'no_code' ? tr('สแกนบัตรผู้ตรวจก่อนบันทึก (คนที่ตรวจจริง)') : bg.text); return; }
+      signer = await resolveEmployeeSigner(supabase, raw);
+    }
     setSavingAudit(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      /* 🔴 A6 (24/11 · คำสั่ง user "ลายเซ็นต้องเป็นของเจ้าตัว"): คนอื่น (ไม่ใช่ผู้ตรวจในใบ) แก้คำตอบ/สถานีของใบที่เซ็นแล้ว
-         ⇒ ลายเซ็นเดิมรับรองเนื้อหาที่เจ้าตัวไม่เคยเห็น ⇒ ล้างทิ้ง ให้ผู้ตรวจ login มาเซ็นใหม่ (ใบนับเป็น "รอเซ็น") */
-      const editedByOther = !!draft.id && !!draft.auditor_sig_url && !isSelfName(draft.auditor_name, fullName)
-        && lpaSnap(draft.answers, draft.station) !== loadedSnapRef.current;
+      const sigUrl = signer?.state === 'ok' ? (signer.signatureUrl || null) : null;
       const row = {
         ...(draft.id ? { id: draft.id } : {}),
         line_name: selLine, shift: selShift, audit_date: auditDate, layer: auditLayer,
-        station: draft.station || null, auditor_name: draft.auditor_name || null, auditor_sig_url: editedByOther ? null : (draft.auditor_sig_url || null),
+        station: draft.station || null, auditor_name: badgeEmp.name || null, auditor_code: raw, auditor_sig_url: sigUrl,
         updated_at: new Date().toISOString(),
         ...(draft.id ? {} : { created_by: user?.id || null, created_by_name: fullName || null }),
       };
@@ -824,7 +777,7 @@ export default function LayerProcessAudit() {
       if (newFinds.length) notifyEvent({
         event: 'lpa_finding', type: 'error', ref_table: 'lpa_audits', ref_id: saved.id,
         link: `/daily-checker?tab=lpa&sub=audit&line=${encodeURIComponent(selLine)}&shift=${selShift}&date=${auditDate}&layer=${auditLayer}`,
-        line_name: selLine, actor: draft.auditor_name || fullName,
+        line_name: selLine, actor: badgeEmp.name || fullName,
         lines: [
           `🏭 ${tr("ไลน์")}: ${selLine} · ${SHIFT_META[selShift]} · 📅 ${thDate(auditDate)}`,
           `🔍 ${tr("ชั้น")} ${LAYERS.find(l => l.key === auditLayer)?.label || auditLayer}${draft.station ? ` · ${tr("จุด")} ${draft.station}` : ''}`,
@@ -834,8 +787,9 @@ export default function LayerProcessAudit() {
         ],
       });
       toast.success(`${tr("บันทึกผลตรวจ")} LPA ${thDate(auditDate)} ${tr("เรียบร้อย")}`);
-      if (editedByOther) toast.info(`${tr("ใบนี้ถูกแก้โดยคนที่ไม่ใช่ผู้ตรวจ — ล้างลายเซ็นของ")} ${draft.auditor_name} ${tr("แล้ว ต้องให้เจ้าตัว login มาเซ็นใหม่")}`);
-      setDraft(prev => ({ ...prev, id: saved.id, ...(editedByOther ? { auditor_sig_url: null } : {}) }));
+      if (!sigUrl) toast.info(`${badgeEmp.name}: ${signer?.note || tr('ยังไม่มีลายเซ็นในทะเบียนพนักงาน — ช่องเซ็นในใบพิมพ์จะว่าง')}`);
+      setDraft(prev => ({ ...prev, id: saved.id, auditor_name: badgeEmp.name || '', auditor_sig_url: sigUrl, saved_code: raw,
+        created_at: prev.created_at || saved.created_at || null, audit_date: auditDate }));
       loadedSnapRef.current = lpaSnap(draft.answers, draft.station);   // บันทึกแล้ว = ไม่มีของค้าง ⇒ ร่างถูกล้างเอง
       if (lpaDraftKey) clearDraft(lpaDraftKey);
       loadMonth();
@@ -1156,14 +1110,17 @@ ${issuesHtml}
   const lpaFormNo = fullCode(lpaDoc) || FORM_NO;
   const lpaFormCode = lpaDoc.form_code || FORM_NO.split(' ')[0];
 
+  /* 🕗 ด่านวันตามชั้นของใบที่เปิดอยู่ (คิดทุกครั้งที่วาด — ข้ามกะ/รอบแล้วปุ่มบันทึกปิดเอง) · ตัดสินซ้ำตอนกด */
+  const auditGate = lpaAuditGate({ layer: auditLayer, date: auditDate, shift: selShift });
+
   return (
     <Page>
       <PageHeader title="Layer Process Audit (LPA)" icon="📋"
         sub={`${tr("แผนตรวจ + บันทึกผล + รายงาน")} ${lpaFormNo} — Leader ${tr("ทุกวัน · Supervisor รายสัปดาห์ · Manager รายเดือน · GM รายไตรมาส")}`}
         tabs={[
-          { key: 'audit', label: tr("บันทึกผลตรวจ") },
+          { key: 'audit', label: tr("ลงผล") },
+          { key: 'report', label: tr("ตารางรายเดือน") },
           { key: 'plan', label: tr("แผนตรวจ") },
-          { key: 'report', label: tr("รายงาน") },
           canManage && { key: 'questions', label: 'คำถาม' },
         ]}
         tab={tab} onTab={setTab} />
@@ -1305,11 +1262,17 @@ ${issuesHtml}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
             <div>
               <div style={lb}>{tr('วันที่ตรวจ')}</div>
-              <input type="date" value={auditDate} onChange={e => e.target.value && setAuditDate(e.target.value)} style={{ width: 150, padding: '6px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }} />
+              {/* 🕗 Leader = วันนี้เท่านั้น (ไม่มีช่องเลือก) · ชั้นอื่น = ย้อนได้ในรอบ (min/max จาก lpaAuditGate) */}
+              {auditLayer === 'leader'
+                ? <span style={{ display: 'inline-block', padding: '6px 10px', fontSize: 13, fontWeight: 800, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 'var(--ctl-r)', background: 'var(--accent-dim)' }}>
+                    📅 {thDate(auditGate.cur.date)} · {tr('วันนี้')}
+                  </span>
+                : <input type="date" value={auditDate} min={auditGate.minDate || undefined} max={auditGate.maxDate}
+                    onChange={e => e.target.value && setAuditDate(e.target.value)} style={{ width: 150, padding: '6px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }} />}
             </div>
             <div>
               <div style={lb}>{tr('ชั้นผู้ตรวจ (Layer)')}</div>
-              <select value={auditLayer} onChange={e => setAuditLayer(e.target.value)} style={{ width: 190, padding: '7px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }}>
+              <select value={auditLayer} onChange={e => { const v = e.target.value; setAuditLayer(v); if (v === 'leader') setAuditDate(getWorkDate()); }} style={{ width: 190, padding: '7px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }}>
                 {LAYERS.map(l => <option key={l.key} value={l.key}>{tr(l.label)} · {tr(l.freq)}</option>)}
               </select>
             </div>
@@ -1319,37 +1282,44 @@ ${issuesHtml}
               <SelectOrFree value={draft?.station || ''} onChange={v => setDraft(prev => ({ ...prev, station: v }))} placeholder={tr('— เลือกสถานี —')} compact
                 options={[...auditPlanStations, ...wsNames]} style={{ width: 190, padding: '6px 10px', borderRadius: 7, fontSize: 13 }} />
             </div>
-            <div>
-              <div style={lb}>{tr('ผู้ตรวจ')}</div>
-              {/* ผู้ตรวจจาก profiles → ลายเซ็นตามคนที่เลือก (ไม่ใช่แค่โปรไฟล์ตัวเอง) · พิมพ์เองยังได้ (2026-09-07) */}
-              <PersonSelect value={draft?.auditor_name || ''} history={auditorHist} style={{ width: 200 }}
-                onChange={r => setDraft(prev => {
-                  /* 🔴 ลายเซ็นติดเฉพาะเมื่อเลือก "ตัวเอง" — เลือกคนอื่น = ช่องลายเซ็นว่าง รอเจ้าตัวมาเซ็นเอง (utils/selfSign.js) */
-                  const pk = pickSignerPatch(r.name, { fullName, mySig: myProfile?.signature_url || null });
-                  const keepDrawn = pk.self && isSelfName(prev?.auditor_name, fullName) && prev?.auditor_sig_url;
-                  return { ...prev, auditor_name: r.name, auditor_sig_url: keepDrawn ? prev.auditor_sig_url : pk.sig };
-                })} />
-            </div>
-            <div>
-              <div style={lb}>{tr('ลายเซ็น')}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                {draft?.auditor_sig_url
-                  ? <img src={draft.auditor_sig_url} alt="" style={{ height: 30, background: '#fff', borderRadius: 4, padding: 2 }} />
-                  : <span style={{ fontSize: 11, color: draft?.auditor_name && !isSelfName(draft.auditor_name, fullName) ? 'var(--amber)' : 'var(--muted)' }}>
-                      {draft?.auditor_name && !isSelfName(draft.auditor_name, fullName) ? `${tr("รอ")} ${draft.auditor_name} login ${tr("มาเซ็นเอง")}` : tr('ยังไม่มี')}
-                    </span>}
-                {/* ✍️ แผ่นเซ็น/ปุ่มเซ็น = เฉพาะเจ้าตัว (ผู้ตรวจที่ระบุ = คนที่ login) */}
-                {canRecord && isSelfName(draft?.auditor_name, fullName) && (draft?.id && !draft?.auditor_sig_url
-                  ? <button onClick={signAsAuditor} style={{ ...btnGray, padding: '5px 10px', fontSize: 12 }}>{tr('✍️ เซ็นเป็นผู้ตรวจ')}</button>
-                  : <button onClick={() => setShowSignPad(true)} style={{ ...btnGray, padding: '5px 10px', fontSize: 12 }}>{tr('เซ็นใหม่')}</button>)}
+            {canRecord && (
+              <InspectorCodeField value={draft?.auditor_code || ''} required
+                label={tr('ผู้ตรวจ — สแกนบัตรพนักงาน (คนที่ตรวจจริง)')}
+                onChange={v => setDraft(prev => (prev ? { ...prev, auditor_code: v } : prev))} />
+            )}
+            {draft?.id && (
+              <div>
+                <div style={lb}>{tr('ผู้ตรวจในใบที่บันทึกไว้')}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+                  <b>{draft.auditor_name || '—'}</b>{draft.saved_code ? <span style={{ color: 'var(--muted)' }}>({draft.saved_code})</span> : null}
+                  {draft.auditor_sig_url
+                    ? <img src={draft.auditor_sig_url} alt="" style={{ height: 30, background: '#fff', borderRadius: 4, padding: 2 }} />
+                    : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีลายเซ็น')}</span>}
+                </div>
               </div>
-            </div>
+            )}
           </div>
+
+          {/* 🕗 ใบนี้ลงได้ไหม (ตามชั้น) · ใบที่ลงย้อน = ติดป้าย */}
+          {!auditGate.ok && (
+            <NoticeBar tone="warn" style={{ marginBottom: 10 }}
+              action={auditLayer === 'leader' && auditGate.code === 'other_shift'
+                ? { label: tr('สลับเป็นกะปัจจุบัน'), onClick: () => changeShift(auditGate.cur.shift) }
+                : auditLayer === 'leader' ? { label: tr('ไปวันนี้'), onClick: () => setAuditDate(auditGate.cur.date) } : undefined}>
+              {auditGate.text}
+            </NoticeBar>
+          )}
+          {auditGate.ok && auditGate.backdated && (
+            <NoticeBar tone="info" icon="↺" style={{ marginBottom: 10 }}>
+              {tr('ลงย้อนหลัง — ใบนี้จะติดป้าย "ลงย้อนหลัง" (ย้อนได้ภายในรอบของชั้นนี้เท่านั้น)')}
+            </NoticeBar>
+          )}
 
           {draft?.id && (
             <div style={{ fontSize: 12, color: 'var(--green)', marginBottom: 8, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               {/* สถานะ "บันทึกแล้ว" ต้องเห็นเสมอ · วิธีแก้ไขพับได้ (ปุ่มลบยืนอยู่ข้างๆ แล้ว) · 19/11 */}
-              ✅ {tr('วันนี้บันทึกผลตรวจชั้นนี้ไว้แล้ว')}{' '}
+              ✅ {tr('บันทึกผลตรวจชั้นนี้ของวันที่')} {thDate(auditDate)} {tr('ไว้แล้ว')}{' '}
+              {lpaIsBackdated(draft) && <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--amber)', border: '1px solid var(--amber)', borderRadius: 10, padding: '0 6px' }}>↺ {tr('ลงย้อนหลัง')}</span>}
               <MoreMark text={tr('แก้ไขแล้วกดบันทึกทับได้')} />
               {mayDelete && <button onClick={deleteAudit} style={{ ...btnGray, color: 'var(--red)', border: '1px solid var(--red-line)', fontSize: 12, padding: '4px 10px' }}>{tr('ลบผลตรวจนี้')}</button>}
             </div>
@@ -1435,7 +1405,7 @@ ${issuesHtml}
 
           {canRecord && !isMobile && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <button onClick={saveAudit} disabled={savingAudit} style={{ ...btnAccent, padding: '10px 26px' }}>
+              <button onClick={saveAudit} disabled={savingAudit || !auditGate.ok} style={{ ...btnAccent, padding: '10px 26px', ...(auditGate.ok ? null : { opacity: 0.5, cursor: 'not-allowed' }) }}>
                 {savingAudit ? tr('กำลังบันทึก...') : tr('บันทึกผลตรวจ')}
               </button>
             </div>
@@ -1444,7 +1414,7 @@ ${issuesHtml}
           {canRecord && isMobile && (
             <div className="m-savebar">
               <span className="m-savebar-sum">{tr('ตอบแล้ว')} {auditQuestions.filter(q => draft?.answers[q.id]?.answer).length}/{auditQuestions.length} {tr('ข้อ')}</span>
-              <button type="button" onClick={saveAudit} disabled={savingAudit}>{savingAudit ? tr('กำลังบันทึก...') : tr('บันทึกผลตรวจ')}</button>
+              <button type="button" onClick={saveAudit} disabled={savingAudit || !auditGate.ok}>{savingAudit ? tr('กำลังบันทึก...') : tr('บันทึกผลตรวจ')}</button>
             </div>
           )}
           {!canRecord && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('คุณมีสิทธิ์ดูอย่างเดียว (บันทึกผลได้เฉพาะ role ที่มีสิทธิ์ lpa:record)')}</div>}
@@ -1494,6 +1464,15 @@ ${issuesHtml}
                 {tr("ตรวจแล้วเดือนนี้")}: <b style={{ color: 'var(--text)' }}>{monthAudits.length}</b> {tr("ครั้ง")}
                 (Leader {monthAudits.filter(a => a.layer === 'leader').length} · SV {monthAudits.filter(a => a.layer === 'supervisor').length} · MGR {monthAudits.filter(a => a.layer === 'manager').length} · GM {monthAudits.filter(a => a.layer === 'gm').length})
                 {issues.length > 0 && <span style={{ color: 'var(--red)', fontWeight: 700 }}> {tr('· พบปัญหา N/T')} {issues.length} {tr('รายการ')}</span>}
+                {/* ↺ ใบที่ลงย้อนหลัง (SV/M/GM ย้อนได้ในรอบ · 02/12) — บอกให้เห็น ไม่ซ่อนว่าลงทีหลัง */}
+                {(() => {
+                  const back = monthAudits.filter(lpaIsBackdated);
+                  return back.length > 0 && (
+                    <div style={{ marginTop: 3, fontSize: 12, color: 'var(--amber)' }}>
+                      ↺ {tr('ลงย้อนหลัง')} {back.length} {tr('ใบ')}: {back.map(a => `${thDate(a.audit_date)} ${tr(LAYERS.find(l => l.key === a.layer)?.label || a.layer)}`).join(' · ')}
+                    </div>
+                  );
+                })()}
                 {/* 🔴 "ตรวจแล้ว N ครั้ง" ลอยๆ ตอบไม่ได้ว่าขาดกี่วัน — ต้องมีตัวหาร (ดู utils/dailyCheckDay.js) */}
                 <div style={{ marginTop: 3, fontSize: 12, color: sum.missed ? 'var(--red)' : 'var(--muted)' }}>
                   {checkDaysNote(sum)}{sum.pct != null && <> {tr('· ความครบ')} <b>{sum.pct}%</b></>}
@@ -1748,7 +1727,6 @@ ${issuesHtml}
         </div>
       )}
 
-      {showSignPad && <SignPadModal title={`${draft?.auditor_name || ''} — ${tr("เซ็นผู้ตรวจ")}`} onCancel={() => setShowSignPad(false)} onDone={handleSignDone} />}
     </Page>
   );
 }
