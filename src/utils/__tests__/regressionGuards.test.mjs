@@ -3585,8 +3585,10 @@ test('🛡️ /lpa: ทุกฟังก์ชันที่เขียนใ
   const code = stripComments(readFileSync(join(ROOT, 'src/pages/LayerProcessAudit.jsx'), 'utf8'));
   assert.ok(/const\s+lineWrite\s*=\s*canWriteLine\(/.test(code),
     '\n\n❌ LayerProcessAudit ไม่มี lineWrite = canWriteLine(...) — ด่านชั้น 3 ของไลน์ที่เลือกอยู่\n');
+  /* 02/12: ถอด `handleSignDone` — แผ่นเซ็นของคนที่ login ถูกแทนด้วย "สแกนบัตร → ลายเซ็นจากทะเบียนพนักงาน"
+     (Daily Checker มาตรฐาน รอบ 2 · user เคาะ) ⇒ ไม่มีทางอัปโหลดลายเซ็นจากหน้านี้แล้ว */
   for (const fn of ['const savePlan', 'const saveQuarter', 'const saveAudit', 'const deleteAudit',
-                    'const handleSignDone', 'const fillStationsFromWorkstations']) {
+                    'const fillStationsFromWorkstations']) {
     const at = code.indexOf(fn);
     assert.ok(at > -1, `LayerProcessAudit: หา ${fn} ไม่เจอ — ด่านนี้ต้องแก้ตามโครงไฟล์ใหม่`);
     assert.ok(/lineGuard\(/.test(code.slice(at, at + 320)),
@@ -11247,7 +11249,11 @@ test('🛡️ ฟอร์มที่มีช่องเลือกผู้
   const read = (f) => stripComments(readFileSync(join(ROOT, f), 'utf8'))
   const lpa = read('src/pages/LayerProcessAudit.jsx')
   assert.doesNotMatch(lpa, /auditor_sig_url:\s*r\.kind === 'free'/, '\n\n❌ LPA: ห้ามดึง r.signature_url ของผู้ตรวจที่เลือก\n')
-  assert.match(lpa, /pickSignerPatch\(r\.name/, '\n\n❌ LPA: ช่องผู้ตรวจต้องผ่าน pickSignerPatch\n')
+  /* 02/12 (user เคาะ "ผู้ตรวจสแกนบัตรเหมือนทุกระบบ"): LPA เลิกช่องเลือกชื่อ ⇒ ลายเซ็น = ของคนตามบัตรที่สแกน "ตอนกดบันทึก"
+     (เจตนาเดิมยังอยู่: ลายเซ็นต้องเป็นของคนที่ทำจริง) — ด่านเปลี่ยนมาตรวจกลไกใหม่แทน pickSignerPatch */
+  assert.match(lpa, /amBadgeGate\(\{ code: raw/, '\n\n❌ LPA: บันทึกต้องผ่านด่านบัตร amBadgeGate ตอนกด\n')
+  assert.match(lpa, /signer = await resolveEmployeeSigner\(supabase, raw\)/, '\n\n❌ LPA: ลายเซ็นต้องมาจากทะเบียนพนักงานของคนตามบัตร\n')
+  assert.doesNotMatch(lpa, /auditor_sig_url:\s*myProfile/, '\n\n❌ LPA: ห้ามแปะลายเซ็นโปรไฟล์ของคนที่ login ลงใบ (ผู้ตรวจ = คนตามบัตร)\n')
   const bbs = read('src/pages/BbsCheck.jsx')
   assert.doesNotMatch(bbs, /inspector_sig_url:\s*p\?\.signature_url/, '\n\n❌ BBS: ห้ามแปะลายเซ็นของผู้ตรวจที่เลือก\n')
   assert.match(bbs, /pickSignerPatch\(p\?\.full_name/, '\n\n❌ BBS: ต้องผ่าน pickSignerPatch\n')
@@ -12115,7 +12121,6 @@ const UPLOAD_SITES = {
   'src/components/FeedbackModal.jsx':  { n: 1, via: 'compressScreenshotImage 1920px webp',                   tokens: ['compressScreenshotImage'] },
   'src/components/SignatureModal.jsx': { n: 1, via: 'canvas 800px + ตัดพื้นกระดาษให้ขาวก่อน toBlob PNG',      tokens: ['toBlob', 'pickPaperCutoff'] },
   'src/pages/OjtTraining.jsx':         { n: 1, via: 'ลายเซ็นวาดบนจอ (canvas toBlob PNG ~14 KB)',             tokens: ['toBlob'] },
-  'src/pages/LayerProcessAudit.jsx':   { n: 1, via: 'ลายเซ็นวาดบนจอ (canvas toBlob PNG ~14 KB)',             tokens: ['toBlob'] },
 
   /* ── helper ที่ "ผู้เรียกบีบมาให้" — ต้องพิสูจน์ที่ไฟล์ผู้เรียก ───────────── */
   'src/utils/profileSelf.js': {
@@ -12987,7 +12992,8 @@ test('🛡️ daily-checker-2411 — แผน/อนุมัติ/ลาย�
     [/lpaPlanCellStatus\(/, 'P4/P5: สถานะช่องแผนต้องผ่าน lpaPlanCellStatus() (นับตามรอบ · ไลน์ไม่เดิน · รอเซ็น)'],
     [/lpaAutoFillQuarter\(/, 'P3: เติมแผนต้องผ่าน lpaAutoFillQuarter() (ข้ามวันที่ผ่านแล้ว)'],
     [/levels=\{LAYER_PICK_LEVELS\[k\]\}/, 'P6: ช่องผู้ตรวจต้องดันตำแหน่งที่ตรงขึ้นก่อน'],
-    [/editedByOther \? null/, 'A6: คนอื่นแก้ใบที่เซ็นแล้ว ต้องล้างลายเซ็นผู้ตรวจ'],
+    /* A6 เดิม (ล้างลายเซ็นเมื่อคนอื่นแก้) ถูกแทนด้วยบัตร 02/12: แก้ใบ = ต้องสแกนบัตร = ชื่อ+ลายเซ็นเป็นของคนที่แก้เสมอ */
+    [/auditor_name: badgeEmp\.name \|\| null, auditor_code: raw, auditor_sig_url: sigUrl/, 'A6/02-12: บันทึกต้องเขียนชื่อ+รหัส+ลายเซ็นของคนตามบัตรทุกครั้ง'],
     [/const newFinds = finds\.filter/, 'N5: แจ้ง lpa_finding เฉพาะข้อ N/T ใหม่'],
   ]) if (!re.test(lpa)) bad.push(why);
   if (/plan_leader: true[\s\S]{0,40}working\.forEach/.test(lpa)) bad.push('P3: autoFillQuarter เขียนเองในหน้าอีกแล้ว');
