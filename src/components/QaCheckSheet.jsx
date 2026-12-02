@@ -932,7 +932,7 @@ export default function QaCheckSheet({ canRecord }) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
           {!items.length ? (
             <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-              พาร์ทนี้ยังไม่มีจุดตรวจ — ตั้งมาตรฐานที่หน้า “มาตรฐานการตรวจ &amp; Drawing” ก่อน
+              {tr("พาร์ทนี้ยังไม่มีจุดตรวจ — ตั้งมาตรฐานที่หน้า “มาตรฐานการตรวจ & Drawing” ก่อน")}
             </span>
           ) : (
             <>

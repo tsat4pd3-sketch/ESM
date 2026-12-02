@@ -6,6 +6,7 @@
 import { supabaseDR } from '../supabaseClient'
 import { loadDeptFrames } from '../utils/jigFrames'
 import { fitContain, pinsOnFrame } from '../utils/imageFit.js'
+import { tr } from '../utils/i18n.js';
 
 // ── Constants ─────────────────────────────────────────────────
 const W = 297   // A4 landscape width mm
@@ -273,7 +274,7 @@ export async function exportInspectionPDF({
 
   const imgBox = jigImg ? placeImage(jigImg, M + 0.5, IMG_Y + 0.5, IMG_W - 1, IMG_H - 1) : null
   if (!imgBox) {
-    txt(doc, jigImg ? '[ อ่านรูปภาพไม่สำเร็จ ]' : '[ ไม่มีรูปภาพ ]', M + IMG_W / 2, IMG_Y + IMG_H / 2, { size: 8, align: 'center', color: [150, 150, 150] })
+    txt(doc, jigImg ? tr("[ อ่านรูปภาพไม่สำเร็จ ]") : tr("[ ไม่มีรูปภาพ ]"), M + IMG_W / 2, IMG_Y + IMG_H / 2, { size: 8, align: 'center', color: [150, 150, 150] })
   }
 
   const PIN_R = 2.2
@@ -282,8 +283,8 @@ export async function exportInspectionPDF({
   /* หมุด = % ของ "รูปจริง" (ไม่ใช่ของกรอบ) และเฉพาะจุดที่วางบนเฟรมนี้ — กติกาเดียวกับจอตรวจ */
   const { on: framePins, offFrame } = imgBox ? pinsOnFrame(checkpoints, frameId, frameId) : { on: [], offFrame: 0 }
   const framePinIds = new Set(framePins.map(c => c.id))
-  const pinNote = frameErr ? 'อ่านรายการรูปหลายมุมไม่สำเร็จ — หมุดแสดงเฉพาะจุดที่ผูกรูปหลัก'
-    : offFrame ? `อีก ${offFrame} จุดวางหมุดไว้บนรูปมุมอื่น (ดูในระบบ) — ไม่แสดงบนรูปนี้` : ''
+  const pinNote = frameErr ? tr("อ่านรายการรูปหลายมุมไม่สำเร็จ — หมุดแสดงเฉพาะจุดที่ผูกรูปหลัก")
+    : offFrame ? `${tr("อีก")} ${offFrame} ${tr("จุดวางหมุดไว้บนรูปมุมอื่น (ดูในระบบ) — ไม่แสดงบนรูปนี้")}` : ''
   if (pinNote) txt(doc, pinNote, M + 1.5, IMG_Y + IMG_H - 2, { size: 5, color: [120, 120, 120] })
 
   checkpoints.forEach((cp, i) => {
@@ -332,10 +333,10 @@ export async function exportInspectionPDF({
   drawRect(doc, DP_X + 2, IMG_Y + 29, DP_W - 4, 22)
   txt(doc, 'X', DP_X + 4, IMG_Y + 33, { size: 6 })
   txt(doc, 'Y', DP_X + DP_W / 2, IMG_Y + 31, { size: 6, align: 'center' })
-  txt(doc, 'ตัวอย่าง การวัดขนาด Locator Pin ตามแกน', DP_X + DP_W / 2, IMG_Y + 53, {
+  txt(doc, tr("ตัวอย่าง การวัดขนาด Locator Pin ตามแกน"), DP_X + DP_W / 2, IMG_Y + 53, {
     size: 5, align: 'center', color: [80, 80, 80],
   })
-  txt(doc, 'อ้างอิง X และ Y', DP_X + DP_W / 2, IMG_Y + 56, { size: 5, align: 'center', color: [80, 80, 80] })
+  txt(doc, tr("อ้างอิง X และ Y"), DP_X + DP_W / 2, IMG_Y + 56, { size: 5, align: 'center', color: [80, 80, 80] })
 
   // SECTION 4: DATA TABLES
   let curY = IMG_Y + IMG_H + 1
@@ -411,7 +412,7 @@ export async function exportInspectionPDF({
           { header: 'Check.3',  dataKey: 'v3' },
           { header: 'Avg',      dataKey: 'avg' },
           { header: 'OK/NG',    dataKey: 'okng' },
-          { header: 'Action (การปรับปรุงแก้ไข)', dataKey: 'action' },
+          { header: tr("Action (การปรับปรุงแก้ไข)"), dataKey: 'action' },
           { header: 'Date/Time', dataKey: 'date' },
           { header: 'Results\nOK/NG', dataKey: 'results' },
           { header: 'Approve\nResults', dataKey: 'approve' },
@@ -475,7 +476,7 @@ export async function exportInspectionPDF({
           { header: 'Item', dataKey: 'item' }, { header: 'Check Point', dataKey: 'name' },
           { header: 'Standard', dataKey: 'std' }, { header: 'Checking', dataKey: 'checking' },
           { header: 'Picture', dataKey: 'picture' }, { header: 'OK/NG', dataKey: 'okng' },
-          { header: 'Action (การดำเนินการ NG)', dataKey: 'action' }, { header: 'Date/Time', dataKey: 'date' },
+          { header: tr("Action (การดำเนินการ NG)"), dataKey: 'action' }, { header: 'Date/Time', dataKey: 'date' },
           { header: 'Results\nOK/NG', dataKey: 'results' }, { header: 'Approve\nResults', dataKey: 'approve' },
           { header: 'Remark', dataKey: 'remark' },
         ],
@@ -524,7 +525,7 @@ export async function exportInspectionPDF({
   const legendItems = Object.entries(CAT_LABEL).map(([k, v]) => `${k} = ${v}`)
   const legendLines = [
     ...doc.splitTextToSize(legendItems.join('     '), LEG_W),
-    'NG = ผิดปกติ     OK = ปกติ',
+    tr("NG = ผิดปกติ     OK = ปกติ"),
   ]
   const LINE = 3.6
   const FOOT_H = 4                          // แถวเลขฟอร์มของตัวเอง ใต้คำอธิบาย ไม่ทับกัน

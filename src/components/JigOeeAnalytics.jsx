@@ -112,10 +112,10 @@ function ShiftView({ sp, setParam }) {
             <JigKpiRow items={[
               { label: `OEE ${trI18n("รวม")} ${data.jigs.length} ${trI18n("จิ๊ก")}`, value: fmtPct(all.oee), color: tone(all.oee), sub: trI18n("ถ่วงตามเวลา (ไม่เฉลี่ย %)") },
               { label: 'Availability', value: fmtPct(all.A), color: tone(all.A) },
-              { label: 'Performance', value: fmtPct(all.P), color: tone(all.P), sub: all.partialP ? 'บางจิ๊กไม่รู้ CT — ไม่นับในตัวนี้' : null },
-              { label: 'Quality', value: fmtPct(all.Q), color: tone(all.Q, 0.99), sub: all.partialQ ? 'บางจิ๊กไม่มีใบ — ยังไม่รู้ NG ที่คนตัดสิน' : null },
+              { label: 'Performance', value: fmtPct(all.P), color: tone(all.P), sub: all.partialP ? trI18n("บางจิ๊กไม่รู้ CT — ไม่นับในตัวนี้") : null },
+              { label: 'Quality', value: fmtPct(all.Q), color: tone(all.Q, 0.99), sub: all.partialQ ? trI18n("บางจิ๊กไม่มีใบ — ยังไม่รู้ NG ที่คนตัดสิน") : null },
               { label: trI18n("ชิ้นจากเครื่อง"), value: all.pieces.toLocaleString(), sub: `NG ${trI18n("หน้าเครื่อง")} ${all.ngMachine}` },
-              { label: 'MTTR / MTBF', value: all.mttrMin == null ? '–' : `${all.mttrMin.toFixed(1)} น.`, sub: all.mtbfMin == null ? 'ไม่มี Alarm' : `MTBF ${all.mtbfMin.toFixed(1)} ${trI18n("น.")} · Alarm ${all.faultN} ${trI18n("ครั้ง")}` },
+              { label: 'MTTR / MTBF', value: all.mttrMin == null ? '–' : `${all.mttrMin.toFixed(1)} ${trI18n("น.")}`, sub: all.mtbfMin == null ? trI18n("ไม่มี Alarm") : `MTBF ${all.mtbfMin.toFixed(1)} ${trI18n("น.")} · Alarm ${all.faultN} ${trI18n("ครั้ง")}` },
             ]} />
           )}
           <KindLegend />
@@ -216,7 +216,7 @@ function ReportView({ setSp }) {
         onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} onView={tr.setView} onReload={load} loading={!!data?.loading}>
         {/* จิ๊กที่ต่อ Node-RED มีไม่กี่ตัว ⇒ ชิปกดเลือก (ตัวกรองการดู ไม่ใช่ช่องกรอกเลขเครื่อง) */}
         <div role="radiogroup" aria-label={trI18n("จิ๊ก/เครื่อง")} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {[{ k: '', label: 'ทุกจิ๊ก' }, ...(data?.jigs || []).map(j => ({ k: `${j.sourceId}|${j.tag}`, label: j.machineNo }))].map(o => (
+          {[{ k: '', label: trI18n("ทุกจิ๊ก") }, ...(data?.jigs || []).map(j => ({ k: `${j.sourceId}|${j.tag}`, label: j.machineNo }))].map(o => (
             <button key={o.k || 'all'} type="button" role="radio" aria-checked={pick === o.k} className={`pg-btn${pick === o.k ? ' primary' : ''}`} onClick={() => setPick(o.k)}>{o.label}</button>
           ))}
         </div>
@@ -229,10 +229,10 @@ function ReportView({ setSp }) {
         <JigKpiRow items={[
           { label: trI18n("OEE ช่วงที่เลือก"), value: fmtPct(all.oee), color: tone(all.oee), sub: `${rows.length} ${trI18n("กะ-จิ๊ก · ถ่วงตามเวลา")}` },
           { label: 'Availability', value: fmtPct(all.A), color: tone(all.A) },
-          { label: 'Performance', value: fmtPct(all.P), color: tone(all.P), sub: all.partialP ? 'บางกะไม่รู้ CT — ไม่นับ' : null },
-          { label: 'Quality', value: fmtPct(all.Q), color: tone(all.Q, 0.99), sub: all.partialQ ? 'บางกะไม่มีใบ — ไม่รู้ NG ที่คนตัดสิน' : null },
+          { label: 'Performance', value: fmtPct(all.P), color: tone(all.P), sub: all.partialP ? trI18n("บางกะไม่รู้ CT — ไม่นับ") : null },
+          { label: 'Quality', value: fmtPct(all.Q), color: tone(all.Q, 0.99), sub: all.partialQ ? trI18n("บางกะไม่มีใบ — ไม่รู้ NG ที่คนตัดสิน") : null },
           { label: trI18n("ชิ้นจากเครื่อง"), value: all.pieces.toLocaleString(), sub: `NG ${trI18n("หน้าเครื่อง")} ${all.ngMachine}` },
-          { label: 'MTTR / MTBF', value: all.mttrMin == null ? '–' : `${all.mttrMin.toFixed(1)} น.`, sub: all.mtbfMin == null ? 'ไม่มี Alarm' : `MTBF ${all.mtbfMin.toFixed(1)} ${trI18n("น.")} · Alarm ${all.faultN} ${trI18n("ครั้ง")}` },
+          { label: 'MTTR / MTBF', value: all.mttrMin == null ? '–' : `${all.mttrMin.toFixed(1)} ${trI18n("น.")}`, sub: all.mtbfMin == null ? trI18n("ไม่มี Alarm") : `MTBF ${all.mtbfMin.toFixed(1)} ${trI18n("น.")} · Alarm ${all.faultN} ${trI18n("ครั้ง")}` },
         ]} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 12, alignItems: 'start' }}>
           <div style={card}>

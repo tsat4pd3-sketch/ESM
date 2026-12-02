@@ -145,7 +145,7 @@ export default function useEditSmf({ sec, year, yearPick, canEdit, tick, q, onLo
       {data.err && <div style={{ fontSize: 13, color: 'var(--red)' }}>{data.err}</div>}
       <div style={{ overflow: 'auto', maxHeight: '66vh', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>{['วันที่ส่ง', 'ชื่อโครงการ (After)', 'กระบวนการเดิม (Before)', 'ผู้เสนอ', 'โครงการ', 'เทคโนโลยี', 'เวลา ก่อน→หลัง (นาที)', 'สถานะ'].map(h => <th key={h} style={th}>{tr(h)}</th>)}</tr></thead>
+          <thead><tr>{[tr("วันที่ส่ง"), tr("ชื่อโครงการ (After)"), tr("กระบวนการเดิม (Before)"), tr("ผู้เสนอ"), tr("โครงการ"), tr("เทคโนโลยี"), tr("เวลา ก่อน→หลัง (นาที)"), tr("สถานะ")].map(h => <th key={h} style={th}>{tr(h)}</th>)}</tr></thead>
           <tbody>
             {shown.map(i => {
               const on = pick === i.act_idea;

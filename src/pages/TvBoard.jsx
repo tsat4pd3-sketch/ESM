@@ -222,7 +222,7 @@ export default function TvBoard({ onOpenMenu = null }) {
             title={tr('ทุกส่วนงานที่บัญชีนี้มีสิทธิ์เห็น')} />
           {dept === 'mo' && <>
             <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
-            {[{ key: '', icon: '🧾', label: 'ทุกขั้น' }, ...MO_TV_GROUPS].map(x => (
+            {[{ key: '', icon: '🧾', label: tr("ทุกขั้น") }, ...MO_TV_GROUPS].map(x => (
               <button key={x.key || 'all'} onClick={() => setParam('mo', x.key)} style={btn((sp.get('mo') || '') === x.key)}>{x.icon} {tr(x.label)}</button>
             ))}
           </>}

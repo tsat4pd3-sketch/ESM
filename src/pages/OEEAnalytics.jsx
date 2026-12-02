@@ -2258,7 +2258,7 @@ export default function OEEAnalytics() {
                       </div>
                       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
                         {tdDate} · {tdDrillRows.length} {trI18n('รายการ · รวม')} <b style={{ color: 'var(--blue)' }}>{Math.round(totMin).toLocaleString()}</b> {trI18n("นาทีที่ไลน์หยุด")}
-                        {tdDtDrill.kind === 'part' && ' · เฉพาะนอกแผน'}
+                        {tdDtDrill.kind === 'part' && trI18n(" · เฉพาะนอกแผน")}
                       </div>
                       {/* 🔀 ไลน์เครื่องขนาน — ต้องบอกว่าทำไมผลรวมไม่เท่ากับการบวกเลขในคอลัมน์ ไม่งั้นคนอ่านว่าจอคำนวณผิด */}
                       {drillParallel && (
@@ -2733,9 +2733,9 @@ export default function OEEAnalytics() {
             <div style={s.title}>{trI18n('มูลค่าของเสีย (ช่วงที่เลือก)')}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, alignContent: 'start' }}>
               {[
-                { k: 'all',   label: 'ของเสียทั้งหมด',            sub: 'รวมงานทดลอง',                      color: 'var(--red)', qty: defectCost.qtyAll },
-                { k: 'line',  label: 'จากไลน์ผลิต',               sub: 'ตัวที่คิดเข้า %Q (ไม่รวมงานทดลอง/ของรอ QA)', color: 'var(--amber)', qty: defectCost.qtyLine },
-                { k: 'trial', label: 'งานทดลอง (Try-out)',     sub: 'ไม่ถูกนับใน %Q',                    color: 'var(--blue)', qty: defectCost.qtyTrial },
+                { k: 'all',   label: trI18n("ของเสียทั้งหมด"),            sub: trI18n("รวมงานทดลอง"),                      color: 'var(--red)', qty: defectCost.qtyAll },
+                { k: 'line',  label: trI18n("จากไลน์ผลิต"),               sub: trI18n("ตัวที่คิดเข้า %Q (ไม่รวมงานทดลอง/ของรอ QA)"), color: 'var(--amber)', qty: defectCost.qtyLine },
+                { k: 'trial', label: trI18n("งานทดลอง (Try-out)"),     sub: trI18n("ไม่ถูกนับใน %Q"),                    color: 'var(--blue)', qty: defectCost.qtyTrial },
               ].map(c => (
                 <div key={c.k} style={{ background: 'var(--card-surf)', border: `1px solid ${tint(c.color, 'line')}`, borderLeft: `4px solid ${c.color}`, borderRadius: 'var(--r-md)', padding: '10px 14px' }}>
                   <div style={{ fontSize: 11.5, color: 'var(--text2)', fontWeight: 700 }}>{trI18n(c.label)}</div>

@@ -589,7 +589,7 @@ export default function StoreTimeChart({
           }}>{tr(f.label)}</button>
         ))}
         <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6 }}>{tr('เรียง:')}</span>
-        {[{ k: 'urgent', label: '⚡ ใกล้ดิวก่อน' }, { k: 'time', label: 'ตามเวลาส่ง' }].map(s => (
+        {[{ k: 'urgent', label: tr("⚡ ใกล้ดิวก่อน") }, { k: 'time', label: tr("ตามเวลาส่ง") }].map(s => (
           <button key={s.k} onClick={() => setSortMode(s.k)} style={{
             padding: '6px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
             background: sortMode === s.k ? 'var(--accent)' : 'var(--bg2)',

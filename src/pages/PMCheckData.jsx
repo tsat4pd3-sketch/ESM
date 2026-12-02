@@ -593,7 +593,7 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
         <p style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700, textTransform: 'uppercase', margin: 0 }}>{tr('NG — ยังไม่มี action')}</p>
         <p style={{ fontSize: 11.5, color: 'var(--muted)', margin: '2px 0 0', lineHeight: 1.45 }}>
           {deptWrite && !deptWrite.ok
-            ? teamBlockText(deptWrite, 'ผลตรวจของทีมนี้')
+            ? teamBlockText(deptWrite, tr("ผลตรวจของทีมนี้"))
             : tr("บันทึก action / ค่าวัดใหม่ได้เฉพาะผู้มีสิทธิ์ลงผลตรวจของทีมนี้")}
         </p>
       </div>
@@ -1069,7 +1069,7 @@ function ShimRecordSection({ points, shown, shimKinds, shimVals, setShimVals, ca
               {mm != null && (
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: overMax ? 'var(--red)' : SHIM_PIN_COLOR }}>
                   {act === 'check' ? tr("→ ยืนยันเท่าเดิม") : act === 'add' ? `→ ${tr("เพิ่ม")} +${(mm - Number(pt.current_shim_mm)).toFixed(2)} mm` : `→ ${tr("ลด")} ${(mm - Number(pt.current_shim_mm)).toFixed(2)} mm`}
-                  {overMax && ' · เกินเพดาน — ควรเปิดใบซ่อมเปลี่ยนชิ้นส่วน'}
+                  {overMax && tr(" · เกินเพดาน — ควรเปิดใบซ่อมเปลี่ยนชิ้นส่วน")}
                 </span>
               )}
             </div>

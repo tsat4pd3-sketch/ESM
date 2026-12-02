@@ -28,6 +28,7 @@
 import { checkDayState, summarizeCheckDays, CHECK_DAY, runKey } from '../utils/dailyCheckDay.js'
 import { openFamilyLines, isDailyAmEquipment, runningMachinesByLine, amTargetsByRun, stationMateKeysFn } from './pmDailyStatus.js'
 import { isTechInsp, techPendingAt } from '../utils/amChecker.js'
+import { tr } from '../utils/i18n.js';
 
 const pad2 = (n) => String(n).padStart(2, '0')
 
@@ -235,11 +236,11 @@ export function amModeDaysNote(md) {
   if (!md) return null
   const mc = md.machine || 0, mx = md.mixed || 0, ln = (md.line_no_mno || 0) + (md.line || 0)
   if (!mc && !mx && !ln) return null
-  if (!mc && !mx) return 'ตัดสินทั้งไลน์ (ใบผลิตไม่ลงเลขเครื่อง)'
+  if (!mc && !mx) return tr("ตัดสินทั้งไลน์ (ใบผลิตไม่ลงเลขเครื่อง)")
   const parts = []
-  if (mc) parts.push(`รายเครื่อง ${mc} วัน`)
-  if (mx) parts.push(`ใบผลิตลงเลขเครื่องไม่ครบ ${mx} วัน (เครื่องที่ไม่อยู่บนใบยังนับต้องตรวจ)`)
-  if (ln) parts.push(`ทั้งไลน์ ${ln} วัน (ใบผลิตไม่ลงเลขเครื่อง)`)
+  if (mc) parts.push(`${tr("รายเครื่อง")} ${mc} ${tr("วัน")}`)
+  if (mx) parts.push(`${tr("ใบผลิตลงเลขเครื่องไม่ครบ")} ${mx} ${tr("วัน (เครื่องที่ไม่อยู่บนใบยังนับต้องตรวจ)")}`)
+  if (ln) parts.push(`${tr("ทั้งไลน์")} ${ln} ${tr("วัน (ใบผลิตไม่ลงเลขเครื่อง)")}`)
   return parts.join(' · ')
 }
 
@@ -249,10 +250,10 @@ export function amModeDaysShort(md) {
   const mc = md.machine || 0, mx = md.mixed || 0, ln = (md.line_no_mno || 0) + (md.line || 0)
   if (!mc && !mx && !ln) return null
   const parts = []
-  if (mc) parts.push(`รายเครื่อง ${mc}`)
-  if (mx) parts.push(`ไม่ครบ ${mx}`)
-  if (ln) parts.push(`ทั้งไลน์ ${ln}`)
-  return `${parts.join(' · ')} วัน`
+  if (mc) parts.push(`${tr("รายเครื่อง")} ${mc}`)
+  if (mx) parts.push(`${tr("ไม่ครบ")} ${mx}`)
+  if (ln) parts.push(`${tr("ทั้งไลน์")} ${ln}`)
+  return `${parts.join(' · ')} ${tr("วัน")}`
 }
 
 /** สรุปรวมของหลายไลน์ (เช่น หลังกรอง) — ระดับเครื่อง-วัน · ตัวหารจาก `summarizeCheckDays` ที่เดียว */
@@ -262,16 +263,16 @@ export function amRowsSummary(rows) {
 
 /** ตาราง → แถวไฟล์ Excel (aoa) — ใช้ mark/ผลตรวจชุดเดียวกับจอ */
 export function amMonthlyAoa(rep, metaOf) {
-  const head = ['ไลน์', 'เครื่อง', 'เลขเครื่อง', ...rep.days.map(d => Number(d.slice(8))),
-    'ต้องตรวจ', 'ตรวจแล้ว', 'ขาด', 'ไม่ได้ผลิต', 'ไม่รู้', '% ครบ', 'NG']
+  const head = [tr("ไลน์"), tr("เครื่อง"), tr("เลขเครื่อง"), ...rep.days.map(d => Number(d.slice(8))),
+    tr("ต้องตรวจ"), tr("ตรวจแล้ว"), tr("ขาด"), tr("ไม่ได้ผลิต"), tr("ไม่รู้"), tr("% ครบ"), 'NG']
   const tail = (s, ng) => [s.due, s.done, s.missed, s.no_run, s.unknown, s.pct == null ? '–' : `${s.pct}%`, ng]
   const cellText = (c) => (c.state === CHECK_DAY.done
     ? (c.result ? AM_RESULT_META[c.result]?.mark ?? 'OK' : `${c.checked}/${c.due}`)
     : `${metaOf(c.state)?.mark || ''}${c.techWait ? ' 🔧' : ''}`)   // 🔧 = พนักงานตรวจแล้ว รอข้อช่าง (01/12)
   const out = [head]
   for (const r of rep.rows) {
-    out.push([r.line_name === '—' ? 'ยังไม่ระบุไลน์' : r.line_name, `รวม ${r.machines.length} เครื่อง`, '',
-      ...r.cells.map(c => (c.state === CHECK_DAY.done ? (c.ng ? `NG ${c.ng}` : 'ครบ')
+    out.push([r.line_name === '—' ? tr("ยังไม่ระบุไลน์") : r.line_name, `${tr("รวม")} ${r.machines.length} ${tr("เครื่อง")}`, '',
+      ...r.cells.map(c => (c.state === CHECK_DAY.done ? (c.ng ? `NG ${c.ng}` : tr("ครบ"))
         : c.state === CHECK_DAY.missed && c.checked ? `${cellText(c)} ${c.checked}/${c.due}` : cellText(c))), ...tail(r.sum, r.ngN)])
     for (const m of r.machines) out.push(['', m.name, m.machine_no || '', ...m.cells.map(cellText), ...tail(m.sum, m.ngN)])
   }
@@ -330,8 +331,8 @@ const SUM_FIELDS = [['done', 'ตรวจแล้ว'], ['missed', 'ขาด'
  * @returns {{ field:string, label:string, was:any, now:any, machine?:string }[]}
  */
 export function amSignoffDrift(snapshot, row) {
-  if (!snapshot || typeof snapshot !== 'object' || !snapshot.sum) return [{ field: 'snapshot', label: 'อ่านสรุปที่ลงนามไว้ไม่ได้', was: null, now: null }]
-  if (!row) return [{ field: 'line', label: 'ไลน์นี้ไม่อยู่ในรายงานแล้ว', was: snapshot.line_name ?? null, now: null }]
+  if (!snapshot || typeof snapshot !== 'object' || !snapshot.sum) return [{ field: 'snapshot', label: tr("อ่านสรุปที่ลงนามไว้ไม่ได้"), was: null, now: null }]
+  if (!row) return [{ field: 'line', label: tr("ไลน์นี้ไม่อยู่ในรายงานแล้ว"), was: snapshot.line_name ?? null, now: null }]
   const out = []
   const live = sumPick(row.sum)
   for (const [f, label] of SUM_FIELDS) {
@@ -343,14 +344,14 @@ export function amSignoffDrift(snapshot, row) {
   for (const [id, m] of nowM) {
     const p = was.get(id)
     const name = m.machine_no || m.name
-    if (!p) { out.push({ field: 'machine_added', label: 'เครื่องที่เพิ่มหลังลงนาม', was: null, now: name, machine: name }); continue }
+    if (!p) { out.push({ field: 'machine_added', label: tr("เครื่องที่เพิ่มหลังลงนาม"), was: null, now: name, machine: name }); continue }
     const s = sumPick(m.sum)
     if (p.done !== s.done || p.missed !== s.missed || (p.ngN ?? 0) !== (m.ngN ?? 0)) {
-      out.push({ field: 'machine', label: 'ผลรายเครื่องเปลี่ยน', was: `${p.done}/${p.due} NG ${p.ngN ?? 0}`, now: `${s.done}/${s.due} NG ${m.ngN ?? 0}`, machine: name })
+      out.push({ field: 'machine', label: tr("ผลรายเครื่องเปลี่ยน"), was: `${p.done}/${p.due} NG ${p.ngN ?? 0}`, now: `${s.done}/${s.due} NG ${m.ngN ?? 0}`, machine: name })
     }
   }
   for (const [id, p] of was) {
-    if (!nowM.has(id)) out.push({ field: 'machine_removed', label: 'เครื่องที่หายไปหลังลงนาม', was: p.machine_no || p.name, now: null, machine: p.machine_no || p.name })
+    if (!nowM.has(id)) out.push({ field: 'machine_removed', label: tr("เครื่องที่หายไปหลังลงนาม"), was: p.machine_no || p.name, now: null, machine: p.machine_no || p.name })
   }
   return out
 }
@@ -362,22 +363,22 @@ export function amSignoffDrift(snapshot, row) {
  * @param {Map<string,{active:object|null,revoked:object[]}>|null} byLine  ผลของ `signoffsByLine()` · `null` = อ่านทะเบียนไม่ได้
  * @param {{ positionLabel?:(v:any)=>string, fmt?:(iso:string)=>string, unreadable?:string }} [o]
  */
-export function amSignoffAoa(lineRows, byLine, { positionLabel = (v) => v || '', fmt = (s) => s || '', unreadable = 'อ่านทะเบียนลงนามไม่ได้' } = {}) {
-  const head = ['ไลน์', 'สถานะ', 'ผู้ลงนาม', 'ตำแหน่ง', 'วันที่ลงนาม', 'ลายเซ็น (URL)', 'หมายเหตุ',
-    'ณ ตอนลงนาม: ตรวจ/ต้อง', 'ขาด', '% ครบ', 'NG', 'ตัวเลขปัจจุบันต่างจากที่ลงนาม', 'เคยเพิกถอน']
+export function amSignoffAoa(lineRows, byLine, { positionLabel = (v) => v || '', fmt = (s) => s || '', unreadable = tr("อ่านทะเบียนลงนามไม่ได้") } = {}) {
+  const head = [tr("ไลน์"), tr("สถานะ"), tr("ผู้ลงนาม"), tr("ตำแหน่ง"), tr("วันที่ลงนาม"), tr("ลายเซ็น (URL)"), tr("หมายเหตุ"),
+    tr("ณ ตอนลงนาม: ตรวจ/ต้อง"), tr("ขาด"), tr("% ครบ"), 'NG', tr("ตัวเลขปัจจุบันต่างจากที่ลงนาม"), tr("เคยเพิกถอน")]
   const out = [head]
   for (const r of lineRows || []) {
-    const name = r.line_name === '—' ? 'ยังไม่ระบุไลน์' : r.line_name
+    const name = r.line_name === '—' ? tr("ยังไม่ระบุไลน์") : r.line_name
     if (!byLine) { out.push([name, unreadable]); continue }
     const e = byLine.get(r.line_name)
     const a = e?.active
     const revN = e?.revoked?.length || 0
-    if (!a) { out.push([name, 'ยังไม่ลงนาม', '', '', '', '', '', '', '', '', '', '', revN || '']); continue }
+    if (!a) { out.push([name, tr("ยังไม่ลงนาม"), '', '', '', '', '', '', '', '', '', '', revN || '']); continue }
     const s = a.snapshot?.sum || {}
     const drift = amSignoffDrift(a.snapshot, r)
-    out.push([name, 'ลงนามแล้ว', a.signed_by_name || '', positionLabel(a.position) || '', fmt(a.signed_at), a.signature_url || '(ไม่มีลายเซ็นในโปรไฟล์)',
+    out.push([name, tr("ลงนามแล้ว"), a.signed_by_name || '', positionLabel(a.position) || '', fmt(a.signed_at), a.signature_url || tr("(ไม่มีลายเซ็นในโปรไฟล์)"),
       a.note || '', `${s.done ?? '–'}/${s.due ?? '–'}`, s.missed ?? '–', s.pct == null ? '–' : `${s.pct}%`, a.snapshot?.ngN ?? '–',
-      drift.length ? amSignoffDriftText(drift) : 'ตรงกัน', revN || ''])
+      drift.length ? amSignoffDriftText(drift) : tr("ตรงกัน"), revN || ''])
   }
   return out
 }
@@ -388,5 +389,5 @@ export function amSignoffDriftText(drift) {
   return drift.slice(0, 4).map(d => (d.machine
     ? `${d.label} ${d.machine}${d.was != null && d.now != null ? ` (${d.was} → ${d.now})` : ''}`
     : `${d.label}${d.was != null || d.now != null ? ` ${d.was ?? '–'} → ${d.now ?? '–'}` : ''}`)).join(' · ')
-    + (drift.length > 4 ? ` · อีก ${drift.length - 4} รายการ` : '')
+    + (drift.length > 4 ? ` ${tr("· อีก")} ${drift.length - 4} ${tr("รายการ")}` : '')
 }

@@ -466,7 +466,7 @@ export default function Rfq() {
             <Field label={tr('Volume/ปี ที่ใช้คิดยอด')} hint={rfq.annual_volume != null ? `RFQ: ${fmtN(rfq.annual_volume)}` : tr("RFQ ไม่มี volume")}><input type="number" style={inp} value={awardModal.annual_volume} onChange={e => setAwardModal({ ...awardModal, annual_volume: e.target.value })} /></Field>
             <Field label={tr('ราคาชิ้น (THB/pc)')}><input type="number" step="0.01" style={inp} value={awardModal.unit_price} onChange={e => setAwardModal({ ...awardModal, unit_price: e.target.value })} /></Field>
             <Field label={tr('ราคาแม่พิมพ์/JIG (THB)')}><input type="number" step="0.01" style={inp} value={awardModal.tooling_price} onChange={e => setAwardModal({ ...awardModal, tooling_price: e.target.value })} /></Field>
-            <Field label={tr('ยอดขาย/ปี (คำนวณ)')}><div style={{ ...inp, background: 'transparent', fontWeight: 800 }}>{(() => { const s = annualSales(awardModal.annual_volume, awardModal.unit_price); return s == null ? 'ยังคิดไม่ได้ (ขาด volume/ราคา)' : `${fmtN(s, 2)} THB`; })()}</div></Field>
+            <Field label={tr('ยอดขาย/ปี (คำนวณ)')}><div style={{ ...inp, background: 'transparent', fontWeight: 800 }}>{(() => { const s = annualSales(awardModal.annual_volume, awardModal.unit_price); return s == null ? tr("ยังคิดไม่ได้ (ขาด volume/ราคา)") : `${fmtN(s, 2)} THB`; })()}</div></Field>
             {awardModal.outcome === 'awarded' && (<>
               <Field label={tr('PO จากลูกค้า')}><input style={inp} value={awardModal.po_no} onChange={e => setAwardModal({ ...awardModal, po_no: e.target.value })} /></Field>
               <Field label="Tool Order (TO)"><input style={inp} value={awardModal.to_no} onChange={e => setAwardModal({ ...awardModal, to_no: e.target.value })} /></Field>
@@ -502,7 +502,7 @@ function RfqTable({ rows, hidden, awardOf, npiOf, onPick, today }) {
                   <td style={tdSt}>{r.process_type === 'plastic' ? tr('ฉีด') : tr('ปั๊ม')}</td>
                   <td style={tdSt}><Pill label={tr(st.label)} color={statusColor(st.tone)} small /></td>
                   <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(r.annual_volume)}{r.annual_volume != null && !r.volume_source && <span title={tr('ไม่ได้บอกที่มา')} style={{ color: statusColor('warn') }}> ?</span>}</td>
-                  <td style={{ ...tdSt, color: late ? statusColor('bad') : undefined, fontWeight: late ? 800 : 400 }}>{r.due_date ? fmtDate(r.due_date) : '—'}{late && ' เลย'}</td>
+                  <td style={{ ...tdSt, color: late ? statusColor('bad') : undefined, fontWeight: late ? 800 : 400 }}>{r.due_date ? fmtDate(r.due_date) : '—'}{late && tr(" เลย")}</td>
                   <td style={tdSt}>{r.crd_no ? `CRD ${r.crd_no}` : (r.npi_project_id ? '' : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ส่ง')}</span>)}{r.npi_project_id && <span style={{ marginLeft: 6 }}>{npiOf[r.npi_project_id]?.project_code || 'NPI'}</span>}</td>
                   <td style={tdSt}>{a ? <Pill label={tr(RFQ_OUTCOMES[a.outcome]?.label) || a.outcome} color={statusColor(RFQ_OUTCOMES[a.outcome]?.tone || 'none')} small /> : '—'}</td>
                 </tr>
@@ -545,19 +545,19 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
             {canEdit && <DeleteButton onClick={onDel} title={tr('ลบ RFQ')} />}
           </div>
         </div>
-        {row('ชื่องาน', rfq.title)}
-        {row('ชนิดงาน', PROCESS_TYPES[rfq.process_type])}
+        {row(tr("ชื่องาน"), rfq.title)}
+        {row(tr("ชนิดงาน"), PROCESS_TYPES[rfq.process_type])}
         {row('Make-to-print / Co-design', JOB_TYPES[rfq.job_type] || <span style={{ color: statusColor('warn') }}>{tr('ยังไม่ระบุ — ตัวนี้บอกว่า IEC ต้องออกแบบก่อนคิดราคาไหม')}</span>)}
-        {row('ความเร่งด่วน', PRIORITIES[rfq.priority])}
-        {row('รับ RFQ / กำหนดส่ง', `${rfq.received_date ? fmtDate(rfq.received_date) : '—'} → ${rfq.due_date ? fmtDate(rfq.due_date) : '—'}${rfq.due_date && !isClosed(rfq.status) && rfq.due_date < today ? tr(' (เลยกำหนด)') : ''}`)}
-        {row('SOP ลูกค้า', rfq.sop_date_customer ? fmtDate(rfq.sop_date_customer) : '—')}
-        {row('Volume/ปี', rfq.annual_volume != null ? <>{fmtN(rfq.annual_volume)} {tr('ชิ้น · ที่มา:')} {VOLUME_SOURCES[rfq.volume_source] || <span style={{ color: statusColor('warn') }}>{tr('ไม่ได้ระบุ')}</span>}</> : 'ยังไม่ระบุ')}
-        {row('อายุรุ่น / ยอดรวมตลอดอายุ', rfq.model_life_years != null
+        {row(tr("ความเร่งด่วน"), PRIORITIES[rfq.priority])}
+        {row(tr("รับ RFQ / กำหนดส่ง"), `${rfq.received_date ? fmtDate(rfq.received_date) : '—'} → ${rfq.due_date ? fmtDate(rfq.due_date) : '—'}${rfq.due_date && !isClosed(rfq.status) && rfq.due_date < today ? tr(' (เลยกำหนด)') : ''}`)}
+        {row(tr("SOP ลูกค้า"), rfq.sop_date_customer ? fmtDate(rfq.sop_date_customer) : '—')}
+        {row(tr("Volume/ปี"), rfq.annual_volume != null ? <>{fmtN(rfq.annual_volume)} {tr('ชิ้น · ที่มา:')} {VOLUME_SOURCES[rfq.volume_source] || <span style={{ color: statusColor('warn') }}>{tr('ไม่ได้ระบุ')}</span>}</> : tr("ยังไม่ระบุ"))}
+        {row(tr("อายุรุ่น / ยอดรวมตลอดอายุ"), rfq.model_life_years != null
           ? <>{fmtN(rfq.model_life_years, 1)} {tr('ปี')} · {lifetimeVolume(rfq.annual_volume, rfq.model_life_years) != null ? `${fmtN(lifetimeVolume(rfq.annual_volume, rfq.model_life_years))} ${tr('ชิ้น')}` : <span style={{ color: statusColor('warn') }}>{tr('คิดยอดรวมไม่ได้ — ขาด volume/ปี')}</span>}</>
           : <span style={{ color: statusColor('warn') }}>{tr('ยังไม่ระบุ model life — ค่าแม่พิมพ์ต่อชิ้นคิดไม่ได้')}</span>)}
         {row('APW / MPW', `${fmtN(rfq.apw)} / ${fmtN(rfq.mpw)}`)}
-        {row('🔒 ราคาเป้าหมายลูกค้า', rfq.customer_target_price != null ? `${fmtN(rfq.customer_target_price, 2)} THB/pc` : '—')}
-        {row('ผู้รับผิดชอบ', rfq.owner_name)}
+        {row(tr("🔒 ราคาเป้าหมายลูกค้า"), rfq.customer_target_price != null ? `${fmtN(rfq.customer_target_price, 2)} THB/pc` : '—')}
+        {row(tr("ผู้รับผิดชอบ"), rfq.owner_name)}
         {rfq.remark && row(tr("หมายเหตุ"), rfq.remark)}
       </div>
 
@@ -565,10 +565,10 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
       <div style={card}>
         <div style={{ fontWeight: 800, marginBottom: 6 }}>{tr('CRD → IEC / โปรเจค NPI')}</div>
         {rfq.npi_project_id ? (<>
-          {row('เลขที่ CRD', rfq.crd_no)}
-          {row('วันส่ง CRD', rfq.crd_sent_at ? fmtDate(rfq.crd_sent_at) : '—')}
-          {row('โปรเจค NPI', npi ? <Link to={`/npi?project=${rfq.npi_project_id}`}>🚀 {npi.project_code} · {npi.name}</Link> : <span style={{ color: statusColor('warn') }}>{tr('ผูกไว้แต่ไม่พบโปรเจค (ถูกลบ?)')}</span>)}
-          {npi && row('สถานะ NPI', `${npi.status || '—'} · SOP ${npi.sop_date ? fmtDate(npi.sop_date) : '—'}`)}
+          {row(tr("เลขที่ CRD"), rfq.crd_no)}
+          {row(tr("วันส่ง CRD"), rfq.crd_sent_at ? fmtDate(rfq.crd_sent_at) : '—')}
+          {row(tr("โปรเจค NPI"), npi ? <Link to={`/npi?project=${rfq.npi_project_id}`}>🚀 {npi.project_code} · {npi.name}</Link> : <span style={{ color: statusColor('warn') }}>{tr('ผูกไว้แต่ไม่พบโปรเจค (ถูกลบ?)')}</span>)}
+          {npi && row(tr("สถานะ NPI"), `${npi.status || '—'} · SOP ${npi.sop_date ? fmtDate(npi.sop_date) : '—'}`)}
           {canEdit && <button style={{ ...ghost, marginTop: 6 }} onClick={onNpi}>{tr('แก้การผูก / เลข CRD')}</button>}
         </>) : (<>
           <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 8 }}>{tr('ยังไม่ได้ส่ง CRD — ส่งแล้วระบบจะสร้างโปรเจค NPI ให้ IEC ทำ APQP/PPAP ต่อ (ชื่อ/พาร์ทระบบเสนอ คุณยืนยัน)')}</div>
@@ -618,18 +618,18 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
         {!award ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr("ยังไม่มีผล — ลูกค้าตัดสินแล้วมาบันทึกที่นี่ (ได้งาน = ออกใบแจ้งจัดทำให้โรงงานได้ทันที")})</div> : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '0 16px', alignItems: 'start' }}>
             <div>
-              {row('วันที่ตัดสิน', award.decided_at ? fmtDate(award.decided_at) : '—')}
-              {row('ราคาชิ้น', award.unit_price != null ? `${fmtN(award.unit_price, 2)} THB/pc` : '—')}
-              {row('ราคาแม่พิมพ์/JIG', award.tooling_price != null ? `${fmtN(award.tooling_price, 2)} THB` : '—')}
-              {row('Volume ที่ใช้คิด', award.annual_volume != null ? `${fmtN(award.annual_volume)} ${tr("ชิ้น/ปี")}` : '—')}
-              {row('ยอดขาย/ปี', sales == null ? <span style={{ color: statusColor('warn') }}>{tr('คิดไม่ได้ — ขาด volume หรือราคา')}</span> : `${fmtN(sales, 2)} THB`)}
-              {award.outcome === 'lost' && row('เหตุผล', award.loss_reason)}
+              {row(tr("วันที่ตัดสิน"), award.decided_at ? fmtDate(award.decided_at) : '—')}
+              {row(tr("ราคาชิ้น"), award.unit_price != null ? `${fmtN(award.unit_price, 2)} THB/pc` : '—')}
+              {row(tr("ราคาแม่พิมพ์/JIG"), award.tooling_price != null ? `${fmtN(award.tooling_price, 2)} THB` : '—')}
+              {row(tr("Volume ที่ใช้คิด"), award.annual_volume != null ? `${fmtN(award.annual_volume)} ${tr("ชิ้น/ปี")}` : '—')}
+              {row(tr("ยอดขาย/ปี"), sales == null ? <span style={{ color: statusColor('warn') }}>{tr('คิดไม่ได้ — ขาด volume หรือราคา')}</span> : `${fmtN(sales, 2)} THB`)}
+              {award.outcome === 'lost' && row(tr("เหตุผล"), award.loss_reason)}
               {award.outcome === 'awarded' && row('PO / TO', `${award.po_no || '—'} / ${award.to_no || '—'}`)}
             </div>
             <div>
               {award.production_order_no ? (<>
-                {row('ใบแจ้งจัดทำ', <b>{award.production_order_no}</b>)}
-                {row('ออกเมื่อ / โดย', `${award.production_order_issued_at ? fmtDate(award.production_order_issued_at) : '—'} · ${award.production_order_issued_by || '—'}${award.reprint_count ? ` · ${tr("พิมพ์ซ้ำ")} ${award.reprint_count} ${tr("ครั้ง")}` : ''}`)}
+                {row(tr("ใบแจ้งจัดทำ"), <b>{award.production_order_no}</b>)}
+                {row(tr("ออกเมื่อ / โดย"), `${award.production_order_issued_at ? fmtDate(award.production_order_issued_at) : '—'} · ${award.production_order_issued_by || '—'}${award.reprint_count ? ` · ${tr("พิมพ์ซ้ำ")} ${award.reprint_count} ${tr("ครั้ง")}` : ''}`)}
                 {drift.length > 0 && <div style={{ fontSize: 12, color: statusColor('warn'), fontWeight: 700, marginTop: 4 }}>{tr('⚠️ ข้อมูลปัจจุบันต่างจากใบที่ออกไปแล้ว:')} {drift.join(' · ')} {tr('— พิมพ์ซ้ำจะได้ใบเดิม (เลขเดียวกันต้องเนื้อเดียวกัน)')}</div>}
               </>) : award.outcome === 'awarded'
                 ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ยังไม่ออกใบแจ้งจัดทำ — ออกแล้วระบบจดเลขที่ + เนื้อใบไว้ (รอยต่อไปโรงงาน · เลข SAP Material ออกทีหลังโดยคนเปิดใน SAP)')}</div>

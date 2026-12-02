@@ -192,8 +192,8 @@ export default function QualityBinDetailModal({ row, hasRedChild = false, scrapD
                 <Row k={tr("ประเภทของเสีย")} v={dl.dr_defect_types?.name_th} />
                 <Row k={tr("รายละเอียด")} v={dl.description} />
                 <Row k={tr("จำนวน")} v={[
-                  dl.qty_ng ? `เสีย ${dl.qty_ng}` : '', dl.qty_suspect ? `สงสัย ${dl.qty_suspect}` : '',
-                  dl.qty_repair ? `ซ่อม ${dl.qty_repair}` : '', dl.is_trial ? 'งานทดลอง' : '',
+                  dl.qty_ng ? `${tr("เสีย")} ${dl.qty_ng}` : '', dl.qty_suspect ? `${tr("สงสัย")} ${dl.qty_suspect}` : '',
+                  dl.qty_repair ? `${tr("ซ่อม")} ${dl.qty_repair}` : '', dl.is_trial ? tr("งานทดลอง") : '',
                 ].filter(Boolean).join(' · ')} />
                 <Row k={tr("วิธีแก้ไข")} v={dl.fix_action ? `${dl.fix_action}${dl.fix_by ? ` (${dl.fix_by})` : ''}` : null} />
               </>)}

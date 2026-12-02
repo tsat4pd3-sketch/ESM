@@ -553,7 +553,7 @@ const BRAND = EDITION === 'full'
 /** หัวแผงเมนู: โลโก้ + ชื่อระบบ (ใช้ทั้งแผง desktop และ drawer มือถือ — หน้าตาเดียวกัน) */
 function SidebarBrand({ onGo }) {
   return (<>
-    <Link to={EDITION_HOME} title="หน้าหลัก (เลือกโมดูล)" style={{ lineHeight: 0, flexShrink: 0 }} onClick={onGo}>
+    <Link to={EDITION_HOME} title={tr("หน้าหลัก (เลือกโมดูล)")} style={{ lineHeight: 0, flexShrink: 0 }} onClick={onGo}>
       <img src={tsLogo} alt="Thai Summit Group" width={30} height={30} style={{ borderRadius: 6 }} />
     </Link>
     <div style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>
@@ -681,12 +681,12 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             · อ่านทะเบียน/ผังไม่ได้ = ขอบเขตที่ใช้อยู่มาจาก profiles ล้วน ⇒ บอกคนใช้ ไม่ใช่ปล่อยให้งงว่าทำไมไม่เห็นหน่วยที่รักษาการ */}
         {assignOverlay?.failed ? (
           <div style={{ fontSize: 11, color: 'var(--amber)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            title="อ่านทะเบียนมอบหมาย/ผังองค์กรไม่ได้ — ขอบเขตตอนนี้มาจากที่ตั้งไว้ในบัญชีเท่านั้น (รีเฟรชแล้วลองใหม่)">
-            ⚠️ รักษาการ: อ่านไม่ได้ — ใช้ขอบเขตบัญชีอย่างเดียว
+            title={tr("อ่านทะเบียนมอบหมาย/ผังองค์กรไม่ได้ — ขอบเขตตอนนี้มาจากที่ตั้งไว้ในบัญชีเท่านั้น (รีเฟรชแล้วลองใหม่)")}>
+            {tr("⚠️ รักษาการ: อ่านไม่ได้ — ใช้ขอบเขตบัญชีอย่างเดียว")}
           </div>
         ) : (assignOverlay?.applied?.filter(a => !a.skipped).length ? (
           <div style={{ fontSize: 11, color: 'var(--accent2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            title={assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}${a.ends_on ? ` (ถึง ${a.ends_on})` : ''}`).join(' · ')}>
+            title={assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}${a.ends_on ? ` ${tr("(ถึง")} ${a.ends_on})` : ''}`).join(' · ')}>
             🔄 {assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}`).join(' · ')}
           </div>
         ) : null)}
@@ -711,7 +711,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       }}>
         {userRole?.toUpperCase() ?? 'ADMIN'}
       </div>
-      {clickable && !footerOpen && remoteCode && <span style={{ fontSize: 12, flexShrink: 0 }} title={`รับรีโมทอยู่ · ${remoteCode}`}>📺</span>}
+      {clickable && !footerOpen && remoteCode && <span style={{ fontSize: 12, flexShrink: 0 }} title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`}>📺</span>}
       {clickable && <span style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0 }}>{footerOpen ? '▾' : '▸'}</span>}
     </div>
   );
@@ -795,7 +795,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             ⇒ GIF ถึง 2MB ถูกอัปเป็น `avatar_*.jpg` + contentType image/jpeg (นามสกุลโกหกเนื้อไฟล์)
             และโผล่บน sidebar ทุกหน้าทุกเครื่อง (QC audit 20/10) */}
         <ImageCropModal file={avatarFile} aspect={1} shape="circle" outputSize={480} allowGif={false} webp
-          title="จัดตำแหน่งรูปโปรไฟล์" onCancel={() => setAvatarFile(null)}
+          title={tr("จัดตำแหน่งรูปโปรไฟล์")} onCancel={() => setAvatarFile(null)}
           onConfirm={async (blob) => {
             setAvatarFile(null);
             const res = await uploadMyAvatar(blob, userAvatarUrl);   // helper กลาง (ใช้ร่วมกับหน้า Home)
@@ -841,7 +841,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           : { to: item.to, onClick })}
         className="nav-link"
         aria-current={cur ? 'page' : undefined}
-        title={guest ? `${tr(item.label)} — ทางลัด · เมนูนี้อยู่หมวด "${tr(item.group)}"` : tr(item.label)}
+        title={guest ? `${tr(item.label)} ${tr("— ทางลัด · เมนูนี้อยู่หมวด \"")}${tr(item.group)}"` : tr(item.label)}
         style={{
           ...(cur
             ? (guest
@@ -957,7 +957,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           (แถวเต็มความกว้างใน drawer/แผงไม่มีปัญหานี้ จึงใช้ `borderLeft` ได้) */
     const railBtn = ({ key, icon, label, title, onClick, isOpenPanel, isCurrent }) => (
       <button key={key} onClick={onClick}
-        title={isCurrent ? `${title} — หน้าที่เปิดอยู่ตอนนี้อยู่ในหมวดนี้` : title}
+        title={isCurrent ? `${title} ${tr("— หน้าที่เปิดอยู่ตอนนี้อยู่ในหมวดนี้")}` : title}
         aria-current={isCurrent ? 'true' : undefined}
         style={{
           position: 'relative',
@@ -1000,7 +1000,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         }}>
             {/* 🪪 20/11 (คำสั่ง user · sidebar ทาง ข): แผงเปิด = โลโก้ย้ายไปหัวแผง ⇒ ซ่อนบนรางแต่ "คงที่ว่าง" (visibility)
                 ไม่งั้นไอคอนทั้งรางกระโดดขึ้นทุกครั้งที่เปิด/ปิดแผง · แผงหุบ = กลับมาเหมือนเดิม */}
-            <Link to="/" title="หน้าหลัก (เลือกโมดูล)" aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
+            <Link to="/" title={tr("หน้าหลัก (เลือกโมดูล)")} aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
               style={{ flexShrink: 0, lineHeight: 0, marginBottom: 2, visibility: panelOpen ? 'hidden' : 'visible' }}>
               <img src={tsLogo} alt="Thai Summit Group" width={30} height={30} style={{ borderRadius: 4 }} />
             </Link>
@@ -1053,12 +1053,12 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 <span style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', color: 'var(--text2)', display: 'block' }}><AvatarSilhouette /></span>
               )}
               {remoteCode && (
-                <span title={`รับรีโมทอยู่ · ${remoteCode}`} style={{ position: 'absolute', right: -3, top: -3, fontSize: 12 }}>📺</span>
+                <span title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`} style={{ position: 'absolute', right: -3, top: -3, fontSize: 12 }}>📺</span>
               )}
               {/* เลข "รอคุณโดยตรง" — **นับเฉพาะชั้นนั้น** (badgeCount ใน myQueue.js)
                   0 = ไม่วาดเลย · โหลดไม่ครบก็ไม่วาด (เลขที่อาจผิดแย่กว่าไม่มีเลข) */}
               {myQueue.badge > 0 && (
-                <span title={`มีงานรอคุณโดยตรง ${myQueue.badge} รายการ`} style={{
+                <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
                   position: 'absolute', right: -4, bottom: -2, minWidth: 17, height: 17, padding: '0 4px',
                   borderRadius: 999, background: '#ef4444', color: '#fff',
                   fontSize: 11, fontWeight: 800, lineHeight: '17px', textAlign: 'center',
@@ -1066,7 +1066,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
               )}
             </button>
-            <button onClick={onClose} title="ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)" style={{
+            <button onClick={onClose} title={tr("ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)")} style={{
               width: 32, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 4,
               background: 'var(--bg3)', border: '1px solid var(--border2)',
               color: 'var(--text2)', fontSize: 12, cursor: 'pointer', outline: 'none',
@@ -1094,7 +1094,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '12px 0 10px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
               <SidebarBrand onGo={() => { if (!pinned) setPanel(null); }} />
               {/* 20/11: ไอคอนเส้นชุดเดียวกับเมนู แทน emoji 📌/✕ (emoji สีแดงชนพาเลต · UI §6.36) — หน้าที่ปุ่มเดิมทุกอย่าง */}
-              {onTogglePin && <button onClick={onTogglePin} aria-pressed={pinned} title={pinned ? 'เลิกปักหมุด — แผงจะปิดเองหลังเลือกเมนู' : 'ปักหมุดแผงค้างไว้ (เนื้อหาหลักจะแคบลง)'} style={{
+              {onTogglePin && <button onClick={onTogglePin} aria-pressed={pinned} title={pinned ? tr("เลิกปักหมุด — แผงจะปิดเองหลังเลือกเมนู") : tr("ปักหมุดแผงค้างไว้ (เนื้อหาหลักจะแคบลง)")} style={{
                 width: 28, height: 28, borderRadius: 8, flexShrink: 0, cursor: 'pointer', outline: 'none',
                 border: `1px solid ${pinned ? 'var(--accent)' : 'var(--border2)'}`,
                 background: pinned ? 'var(--accent-dim)' : 'transparent',
@@ -1102,7 +1102,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}><Icon name="Pin" size={15} /></button>}
               {!pinned && (
-                <button onClick={() => setPanel(null)} title="ปิดแผง (Esc)" aria-label="ปิดแผง" style={{
+                <button onClick={() => setPanel(null)} title={tr("ปิดแผง (Esc)")} aria-label={tr("ปิดแผง")} style={{
                   width: 28, height: 28, borderRadius: 8, flexShrink: 0, cursor: 'pointer', outline: 'none',
                   border: '1px solid var(--border2)', background: 'transparent',
                   color: 'var(--muted)', fontSize: 12,
@@ -1134,8 +1134,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               {panel === '__star' && (
                 starItems.length === 0 ? (
                   <div style={{ padding: '18px 10px', color: 'var(--muted)', fontSize: 12, textAlign: 'center' }}>
-                    ยังไม่มีสถิติการใช้งานบนเครื่องนี้
-                    <div style={{ marginTop: 4, fontSize: 11 }}>เข้าหน้าต่างๆ แล้วหน้าที่ใช้บ่อยจะมาอยู่ที่นี่เอง</div>
+                    {tr("ยังไม่มีสถิติการใช้งานบนเครื่องนี้")}
+                    <div style={{ marginTop: 4, fontSize: 11 }}>{tr("เข้าหน้าต่างๆ แล้วหน้าที่ใช้บ่อยจะมาอยู่ที่นี่เอง")}</div>
                   </div>
                 ) : starItems.map(item => (
                   <Link
@@ -1176,7 +1176,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                       display: 'block', overflow: 'hidden', color: 'var(--accent-ink)' }}><AvatarSilhouette /></span>
                   )}
                   {myQueue.badge > 0 && (
-                    <span title={`มีงานรอคุณโดยตรง ${myQueue.badge} รายการ`} style={{
+                    <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
                       position: 'absolute', right: -5, top: -4, minWidth: 17, height: 17, padding: '0 4px',
                       borderRadius: 999, background: 'var(--red)', color: '#fff',
                       fontSize: 11, fontWeight: 800, lineHeight: '13px', textAlign: 'center', border: '2px solid var(--bg3)',
@@ -1222,7 +1222,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           <SidebarBrand onGo={onClose} />
           <button
             onClick={onClose}
-            title="พับเมนู" aria-label="พับเมนู"
+            title={tr("พับเมนู")} aria-label={tr("พับเมนู")}
             style={{
               width: 32, height: 32, borderRadius: 8, flexShrink: 0,
               background: 'var(--bg3)', border: '1px solid var(--border2)',
@@ -1244,7 +1244,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             }}
           />
           {navQ && (
-            <button onClick={() => setNavQ('')} title="ล้างคำค้น" style={{
+            <button onClick={() => setNavQ('')} title={tr("ล้างคำค้น")} style={{
               position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)',
               width: 20, height: 20, borderRadius: 5, border: 'none', background: 'transparent',
               color: 'var(--muted)', cursor: 'pointer', fontSize: 13, lineHeight: 1,
@@ -1257,8 +1257,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           {searchHits ? (
             searchHits.length === 0 ? (
               <div style={{ padding: '18px 10px', color: 'var(--muted)', fontSize: 12, textAlign: 'center' }}>
-                ไม่พบเมนูที่ตรงกับ “{navQ}”
-                <div style={{ marginTop: 4, fontSize: 11 }}>เมนูที่ไม่มีสิทธิ์เข้าจะไม่แสดง</div>
+                {tr("ไม่พบเมนูที่ตรงกับ “")}{navQ}”
+                <div style={{ marginTop: 4, fontSize: 11 }}>{tr("เมนูที่ไม่มีสิทธิ์เข้าจะไม่แสดง")}</div>
               </div>
             ) : searchHits.map(item => (
               <Link
@@ -1277,7 +1277,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* ⭐ ใช้บ่อย — คนหน้างานวนอยู่ 3-5 หน้าเดิมทั้งวัน ยกขึ้นบนสุดไม่ต้องไล่หาในหมวด
                 (แนวคิดเดียวกับปุ่ม ⭐ บน rail ของ desktop · ไม่มีสถิติ = ไม่โชว์บล็อกเปล่า) */}
             {starItems.length > 0 && (<>
-              <div style={{ padding: '4px 9px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.03em' }}>⭐ ใช้บ่อย</div>
+              <div style={{ padding: '4px 9px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.03em' }}>{tr("⭐ ใช้บ่อย")}</div>
               {starItems.slice(0, 5).map(item => (
                 <Link
                   key={`star-${item.to}`} to={item.to} className="nav-link"
@@ -1595,7 +1595,7 @@ export function NotificationBell({ userId, role }) {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           cursor: 'pointer', position: 'relative', boxShadow: 'var(--shadow-sm)',
         }}
-        title={mineN > 0 ? `มีงานรอคุณ ${mineN} รายการ` : unread > 0 ? `แจ้งเตือนทั่วไปยังไม่อ่าน ${unread}` : 'แจ้งเตือน'}
+        title={mineN > 0 ? `${tr("มีงานรอคุณ")} ${mineN} ${tr("รายการ")}` : unread > 0 ? `${tr("แจ้งเตือนทั่วไปยังไม่อ่าน")} ${unread}` : tr("แจ้งเตือน")}
       >
         🔔
         {/* เลขแดง = งานที่รอคุณโดยตรงเท่านั้น · แจ้งเตือนทั่วไปที่ยังไม่อ่าน = จุดเล็กสีเทา (ไม่แย่งความสนใจ) */}
@@ -1627,15 +1627,15 @@ export function NotificationBell({ userId, role }) {
           maxHeight: '70vh', display: 'flex', flexDirection: 'column',
         }}>
           <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 700, fontSize: 13 }}>🔔 แจ้งเตือน</span>
+            <span style={{ fontWeight: 700, fontSize: 13 }}>{tr("🔔 แจ้งเตือน")}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button onClick={toggleMute} title={muted ? 'เปิดเสียงแจ้งเตือน' : 'ปิดเสียงแจ้งเตือน'}
+              <button onClick={toggleMute} title={muted ? tr("เปิดเสียงแจ้งเตือน") : tr("ปิดเสียงแจ้งเตือน")}
                 style={{ fontSize: 14, background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1, opacity: muted ? 0.5 : 1 }}>
                 {muted ? '🔕' : '🔔'}
               </button>
               {curTab === 'feed' && unread > 0 && (
                 <button onClick={markAllRead} style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                  อ่านทั้งหมด
+                  {tr("อ่านทั้งหมด")}
                 </button>
               )}
             </div>
@@ -1646,40 +1646,40 @@ export function NotificationBell({ userId, role }) {
             <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border)', fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: 'var(--bg2)' }}>
               {pushState === 'subscribed' ? (
                 <>
-                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>📲 เปิดแจ้งเตือนเข้ามือถือแล้ว</span>
+                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{tr("📲 เปิดแจ้งเตือนเข้ามือถือแล้ว")}</span>
                   <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button onClick={testPush} disabled={pushBusy} title="ส่งแจ้งเตือนทดสอบถึงตัวเอง เพื่อเช็คว่าเด้งถึงเครื่องนี้"
+                    <button onClick={testPush} disabled={pushBusy} title={tr("ส่งแจ้งเตือนทดสอบถึงตัวเอง เพื่อเช็คว่าเด้งถึงเครื่องนี้")}
                       style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'none', border: '1px solid var(--accent)', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>
-                      {pushBusy ? '…' : 'ทดสอบส่ง'}
+                      {pushBusy ? '…' : tr("ทดสอบส่ง")}
                     </button>
                     <button onClick={disablePush} disabled={pushBusy}
-                      style={{ fontSize: 11, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>ปิด</button>
+                      style={{ fontSize: 11, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>{tr("ปิด")}</button>
                   </div>
                 </>
               ) : pushState === 'stale' ? (
                 <>
-                  <span style={{ color: 'var(--accent2)', fontWeight: 600 }}>⚠️ การลงทะเบียนหลุด — กดเปิดใหม่</span>
+                  <span style={{ color: 'var(--accent2)', fontWeight: 600 }}>{tr("⚠️ การลงทะเบียนหลุด — กดเปิดใหม่")}</span>
                   <button onClick={enablePush} disabled={pushBusy}
                     style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>
-                    {pushBusy ? 'กำลังเปิด…' : 'เปิด'}
+                    {pushBusy ? tr("กำลังเปิด…") : tr("เปิด")}
                   </button>
                 </>
               ) : pushState === 'check-failed' ? (
                 <>
-                  <span style={{ color: 'var(--accent2)' }}>⚠️ ตรวจสถานะแจ้งเตือนเข้ามือถือไม่ได้ (เครือข่าย/ฐานข้อมูล)</span>
+                  <span style={{ color: 'var(--accent2)' }}>{tr("⚠️ ตรวจสถานะแจ้งเตือนเข้ามือถือไม่ได้ (เครือข่าย/ฐานข้อมูล)")}</span>
                   <button onClick={refreshPush} disabled={pushBusy}
-                    style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>ลองใหม่</button>
+                    style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>{tr("ลองใหม่")}</button>
                 </>
               ) : pushState === 'denied' ? (
-                <span style={{ color: 'var(--accent2)' }}>🔕 เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์ก่อน</span>
+                <span style={{ color: 'var(--accent2)' }}>{tr("🔕 เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์ก่อน")}</span>
               ) : pushState === 'ios-need-install' ? (
-                <span style={{ color: 'var(--muted)' }}>📲 iPhone: กด “แชร์ → เพิ่มไปยังหน้าจอโฮม” แล้วเปิดจากไอคอนก่อน จึงเปิดแจ้งเตือนได้</span>
+                <span style={{ color: 'var(--muted)' }}>{tr("📲 iPhone: กด “แชร์ → เพิ่มไปยังหน้าจอโฮม” แล้วเปิดจากไอคอนก่อน จึงเปิดแจ้งเตือนได้")}</span>
               ) : (
                 <>
-                  <span style={{ color: 'var(--text2)' }}>📲 เด้งแจ้งเตือนเข้ามือถือแม้ปิดแอป</span>
+                  <span style={{ color: 'var(--text2)' }}>{tr("📲 เด้งแจ้งเตือนเข้ามือถือแม้ปิดแอป")}</span>
                   <button onClick={enablePush} disabled={pushBusy}
                     style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>
-                    {pushBusy ? 'กำลังเปิด…' : 'เปิด'}
+                    {pushBusy ? tr("กำลังเปิด…") : tr("เปิด")}
                   </button>
                 </>
               )}
@@ -1689,8 +1689,8 @@ export function NotificationBell({ userId, role }) {
           {/* แท็บ: 🎯 รอคุณ (สถานะงานจริงตอนนี้) · 📢 แจ้งเตือนทั่วไป (ฟีดเหตุการณ์ของส่วนงาน) */}
           <div role="tablist" style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
             {[
-              { k: 'mine', label: '🎯 รอคุณ', n: mineN, hot: mineN > 0 },
-              { k: 'feed', label: '📢 แจ้งเตือนทั่วไป', n: unread, hot: false },
+              { k: 'mine', label: tr("🎯 รอคุณ"), n: mineN, hot: mineN > 0 },
+              { k: 'feed', label: tr("📢 แจ้งเตือนทั่วไป"), n: unread, hot: false },
             ].map(t => (
               <button key={t.k} role="tab" aria-selected={curTab === t.k} onClick={() => setTab(t.k)}
                 style={{
@@ -1708,11 +1708,11 @@ export function NotificationBell({ userId, role }) {
           {curTab === 'mine' && (
             <div style={{ overflowY: 'auto', flex: 1 }}>
               {myQueue.q?.partial && (
-                <div style={{ padding: '6px 14px', fontSize: 11, color: '#f59e0b' }}>⚠️ โหลดคิวงานไม่ครบ — รายการด้านล่างไม่ใช่ทั้งหมด</div>
+                <div style={{ padding: '6px 14px', fontSize: 11, color: '#f59e0b' }}>{tr("⚠️ โหลดคิวงานไม่ครบ — รายการด้านล่างไม่ใช่ทั้งหมด")}</div>
               )}
-              {!myQueue.q && <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>กำลังดูงานที่รอคุณ…</div>}
+              {!myQueue.q && <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr("กำลังดูงานที่รอคุณ…")}</div>}
               {myQueue.q && !myQueue.q.mine.length && (
-                <div style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>✅ ไม่มีงานที่รอคุณอยู่</div>
+                <div style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr("✅ ไม่มีงานที่รอคุณอยู่")}</div>
               )}
               {myQueue.q?.mine.map(it => (
                 <div key={it.key} onClick={() => { setOpen(false); if (it.to) navigate(it.to); }}
@@ -1724,7 +1724,7 @@ export function NotificationBell({ userId, role }) {
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{it.title}</div>
                       {it.detail && <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.detail}</div>}
                       <div style={{ fontSize: 11, color: it.age != null && it.age >= OLD_DAYS ? '#ef4444' : 'var(--muted)', marginTop: 2 }}>
-                        {it.sign ? '✍️ ช่องนี้รอคุณเซ็น · ' : ''}{it.age != null ? `ค้าง ${it.age} วัน` : ''}
+                        {it.sign ? tr("✍️ ช่องนี้รอคุณเซ็น · ") : ''}{it.age != null ? `${tr("ค้าง")} ${it.age} ${tr("วัน")}` : ''}
                       </div>
                     </div>
                     {it.to && <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 14, color: 'var(--muted)' }}>›</span>}
@@ -1733,7 +1733,7 @@ export function NotificationBell({ userId, role }) {
               ))}
               {myQueue.q && myQueue.q.counts.unit > 0 && (
                 <div style={{ padding: '8px 14px', fontSize: 11, color: 'var(--muted)' }}>
-                  🏭 คิวของหน่วยงานคุณอีก {myQueue.q.counts.unit} รายการ (ไม่ได้รอคุณโดยตรง) — ดูที่เมนูบัญชี › คิวงานของฉัน
+                  {tr("🏭 คิวของหน่วยงานคุณอีก")} {myQueue.q.counts.unit} {tr("รายการ (ไม่ได้รอคุณโดยตรง) — ดูที่เมนูบัญชี › คิวงานของฉัน")}
                 </div>
               )}
             </div>
@@ -1742,7 +1742,7 @@ export function NotificationBell({ userId, role }) {
           {curTab === 'feed' && (
           <div style={{ overflowY: 'auto', flex: 1 }}>
             {notifs.length === 0 ? (
-              <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>ไม่มีแจ้งเตือน</div>
+              <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr("ไม่มีแจ้งเตือน")}</div>
             ) : notifs.map(n => (
               <div
                 key={n.id}
@@ -1752,7 +1752,7 @@ export function NotificationBell({ userId, role }) {
                   const target = notifTarget(n);
                   if (target) { setOpen(false); navigate(target); }
                 }}
-                title={notifTarget(n) ? 'กดเพื่อเปิดหน้าที่เกี่ยวข้อง' : undefined}
+                title={notifTarget(n) ? tr("กดเพื่อเปิดหน้าที่เกี่ยวข้อง") : undefined}
                 style={{
                   padding: '9px 14px', borderBottom: '1px solid var(--border)',
                   background: n.is_read ? 'transparent' : 'var(--accent-dim)',
@@ -1790,7 +1790,7 @@ function ToggleBtn({ isOpen, onClick }) {
   return (
     <button
       onClick={onClick}
-      title="เปิดเมนู"
+      title={tr("เปิดเมนู")}
       style={{
         // เครื่องหมายเหมือนปุ่มมุมขวาบน (🔔/filter): 36×36 radius8 bg3 border2
         // top:10 คงที่ (ฝั่งซ้ายไม่มีช่องว่างสำรองแบบขวา — ถ้าเลื่อนลงจะทับ pool/board)
@@ -1969,8 +1969,8 @@ function ShiftEndBanner({ minLeft }) {
     <div role="alert" onClick={() => setHiddenAbove(minLeft > 5 ? 5 : 0)}
       style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 2300, padding: '8px 14px', cursor: 'pointer',
         background: '#b45309', color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.45, textAlign: 'center' }}>
-      ⏰ อีก {minLeft} นาที ระบบจะออกจากระบบเอง (หมดกะ) — กดบันทึกงานที่กรอกค้างก่อน
-      <span style={{ fontWeight: 500, opacity: 0.9 }}> · แตะเพื่อซ่อน</span>
+      {tr("⏰ อีก")} {minLeft} {tr("นาที ระบบจะออกจากระบบเอง (หมดกะ) — กดบันทึกงานที่กรอกค้างก่อน")}
+      <span style={{ fontWeight: 500, opacity: 0.9 }}> {tr("· แตะเพื่อซ่อน")}</span>
     </div>
   );
 }
@@ -1992,28 +1992,28 @@ function AutoLogoutWarning({ secsLeft, onStay, onLogout }) {
       }}>
         <div style={{ fontSize: 40, marginBottom: 12 }}>⏱️</div>
         <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>
-          คุณไม่ได้ใช้งานระบบ
+          {tr("คุณไม่ได้ใช้งานระบบ")}
         </div>
         <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 20, lineHeight: 1.6 }}>
-          ระบบจะออกจากระบบอัตโนมัติใน
+          {tr("ระบบจะออกจากระบบอัตโนมัติใน")}
           <span style={{ fontWeight: 800, color: '#ef4444', fontSize: 20, display: 'block', margin: '6px 0' }}>
             {timeStr}
           </span>
-          เพื่อความปลอดภัยของข้อมูล
+          {tr("เพื่อความปลอดภัยของข้อมูล")}
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
           <button onClick={onStay} style={{
             padding: '10px 24px', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer',
             background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none',
           }}>
-            ยังอยู่ที่นี่
+            {tr("ยังอยู่ที่นี่")}
           </button>
           <button onClick={onLogout} style={{
             padding: '10px 24px', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer',
             background: 'rgba(239,68,68,0.12)', color: '#ef4444',
             border: '1px solid rgba(239,68,68,0.35)',
           }}>
-            ออกจากระบบ
+            {tr("ออกจากระบบ")}
           </button>
         </div>
       </div>
@@ -2105,11 +2105,11 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
       fontSize: 12.5, fontWeight: 700, backdropFilter: 'blur(6px)', boxShadow: 'var(--shadow-float)',
       maxWidth: '92vw', flexWrap: 'wrap', justifyContent: 'center',
     }}>
-      <span>🎭 กำลังดูในมุมมอง: {roleLabel(viewAs.role)}{viewAs.deptAdmin ? ' + 🛡️ แอดมินหน่วยงาน' : ''}{viewAs.mtnTeams?.length ? ` + 🔧 ${viewAs.mtnTeams.length} ทีมช่าง` : ''}</span>
-      <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}>การบันทึกยังเป็นสิทธิ์จริงของ admin</span>
+      <span>{tr("🎭 กำลังดูในมุมมอง:")} {roleLabel(viewAs.role)}{viewAs.deptAdmin ? tr(" + 🛡️ แอดมินหน่วยงาน") : ''}{viewAs.mtnTeams?.length ? ` + 🔧 ${viewAs.mtnTeams.length} ${tr("ทีมช่าง")}` : ''}</span>
+      <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}>{tr("การบันทึกยังเป็นสิทธิ์จริงของ admin")}</span>
       <button onClick={() => onApplyViewAs(null)}
         style={{ padding: '4px 12px', borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: 'pointer', background: '#a855f7', color: '#fff', border: 'none', whiteSpace: 'nowrap' }}>
-        ✕ ออกจากโหมด
+        {tr("✕ ออกจากโหมด")}
       </button>
     </div>
   ) : null;
@@ -2225,7 +2225,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     if (!canAccessPage('/tv', role)) return <Navigate to="/" replace />;
     return (
       <UserContext.Provider value={userCtx}>
-        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>กำลังโหลด...</div>}>
+        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
           {/* บัญชีจอแขวน (role display) = ไม่มีคนกด ⇒ ไม่มีปุ่มเมนู (คงหน้าโล่งตามเดิม) */}
           <TvBoard onOpenMenu={tvShell ? null : () => setTvNavOpen(true)} />
         </Suspense>
@@ -2267,7 +2267,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     if (EDITION_HOME !== '/') return <Navigate to={EDITION_HOME} replace />;
     return (
       <UserContext.Provider value={userCtx}>
-        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>กำลังโหลด...</div>}>
+        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
           <DeptHub onLogout={handleLogout} theme={theme} onToggleTheme={onToggleTheme} userFullName={userFullName} userRole={role} userPosition={userPosition}
             userEmail={userEmail} userAvatarUrl={userAvatarUrl} onAvatarSaved={onAvatarSaved}
             userSignatureUrl={userSignatureUrl} onSignatureSaved={onSignatureSaved}
@@ -3015,7 +3015,7 @@ export default function App() {
 
       {session === undefined || (session && (!profileLoaded || !permsLoaded)) ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--muted)', fontFamily: 'var(--font-display)', fontSize: 14 }}>
-          กำลังโหลด...
+          {tr("กำลังโหลด...")}
         </div>
       ) : (
         <Router key={lang}>

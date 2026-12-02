@@ -219,12 +219,12 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
         <KpiBaseImportModal year={year} unitLabel={label} unitSk={mySk} base={base} canPlant={plant && canManage} canUnit={canManage}
           onSave={saveMany} onClose={() => setImporting(false)} />
       )}
-      {block('🏭 ค่ากลางทั้งโรงงาน — คนกลางกรอกครั้งเดียว ทุกหน่วยใช้ตัวเดียวกัน', BASE_VARS_BY_LEVEL.plant, PLANT_BASE_KEY, plant && canManage,
-        plant ? (canManage ? '' : (blockText || 'ดูได้อย่างเดียว — ต้องมีสิทธิ์ kpi:manage + ใบผ่านทั้งโรงงาน'))
+      {block(tr("🏭 ค่ากลางทั้งโรงงาน — คนกลางกรอกครั้งเดียว ทุกหน่วยใช้ตัวเดียวกัน"), BASE_VARS_BY_LEVEL.plant, PLANT_BASE_KEY, plant && canManage,
+        plant ? (canManage ? '' : (blockText || tr("ดูได้อย่างเดียว — ต้องมีสิทธิ์ kpi:manage + ใบผ่านทั้งโรงงาน")))
           : <span>{tr('อ่านอย่างเดียวที่นี่ — กรอกที่ขอบเขต')} <b style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={onGoPlant}>{tr('ทั้งโรงงาน')}</b></span>,
         csatN > 0 ? CSAT_KEYS : null)}
-      {block(plant ? '🏢 ยอดรวมทั้งโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน)' : `🏢 ${tr("ยอดเงินของ")} ${label} (${tr("กรอกยอดเงินอย่างเดียว ระบบหารให้")})`,
-        BASE_VARS_BY_LEVEL.unit, mySk, canManage, canManage ? '' : (blockText || 'ดูได้อย่างเดียว'))}
+      {block(plant ? tr("🏢 ยอดรวมทั้งโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน)") : `🏢 ${tr("ยอดเงินของ")} ${label} (${tr("กรอกยอดเงินอย่างเดียว ระบบหารให้")})`,
+        BASE_VARS_BY_LEVEL.unit, mySk, canManage, canManage ? '' : (blockText || tr("ดูได้อย่างเดียว")))}
     </details>
   );
 }

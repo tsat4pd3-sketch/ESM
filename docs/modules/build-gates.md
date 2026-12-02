@@ -416,3 +416,8 @@ regex literal / ข้อความ JSX ที่มี quote เดี่ย�
 - `ALLOW` ยกเว้นได้**เฉพาะคิวรีวันเดียว/วันนี้** · คิวรีที่มีช่วงวัน (`gte`/`lte`) ยกเว้นไม่ได้
 - เทส `src/utils/__tests__/checkinUnit.test.mjs` (8 เทส — รวมด่านสแกนซอร์สว่า `checkinLogRow`
   ยังตรึงครบ 4 ช่อง และ `/checkin` ยังประกอบแถวผ่านของกลางตัวเดียว)
+
+## 🛡️ i18n-raw-thai — ข้อความไทยดิบที่ผู้ใช้เห็นต้องผ่าน tr() (2026-12-02 · รอบ 14)
+`src/utils/__tests__/i18nRawThai.test.mjs` · สแกนด้วย babel (`@babel/parser` devDependency) ไม่ใช่ regex ⇒ จับ JSXText/attribute/argument ของ toast-confirm ทุกรูปแบบ ไม่ใช่แค่บรรทัดเดียวแบบ `i18n-chrome-literal`
+**ที่มา:** รอบ 12-13 วัดโหมด EN เจอไทยดิบจากหน้าใหม่ของทีมทุกรอบ (WiBuilder · กิจกรรม · toast 1,748 จุด) เพราะด่านเดิมปล่อยผ่าน · user: "ปีหน้าต้อง rollout"
+**แก้เมื่อล่ม:** ห่อ `tr("…")` / `${tr("ท่อน")}` · ห้ามเพิ่ม ALLOW (มีไว้สำหรับหน้า mockup เท่านั้น) · 📄 `docs/modules/i18n.md` §รอบ 14

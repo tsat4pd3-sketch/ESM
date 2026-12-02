@@ -1081,13 +1081,13 @@ export default function Operator() {
           index ต้องคงเดิม (0 พนักงาน · 1 กำหนดสกิล · 2 Level Up) เพราะเนื้อหาอ้าง tab === n · QC audit 2026-08-03 */}
       <PageHeader title={tr('ฐานข้อมูลพนักงาน')} icon="👥"
         tabs={[
-          [0, '👥 พนักงาน', true],
-          [1, '⚙️ กำหนดสกิล', can('skills', 'edit', role)],
+          [0, tr("👥 พนักงาน"), true],
+          [1, tr("⚙️ กำหนดสกิล"), can('skills', 'edit', role)],
           [2, '⬆️ Level Up', can('skills', 'approve_levelup', role) || can('skills', 'approve_levelup_100', role)],
           /* ➕ โผล่ตามสิทธิ์หน้าเดิม `page:/register` **และ** ต้องกดบันทึกได้จริง (`employees:register`)
              — เดิม role `qa` เห็นเมนู "เพิ่มพนักงาน" แต่กดบันทึกไม่ได้ (ฟอร์มบล็อก) = เมนูหลอก
              คนที่ไม่มีสิทธิ์ย่อยไม่เห็นแท็บ ⇒ ไม่มีข้อมูลใหม่หลุดให้ใคร (เหมือน EquipmentHub) */
-          [3, '➕ เพิ่มพนักงาน', hasPermission('page:/register', role) && can('employees', 'register', role)],
+          [3, tr("➕ เพิ่มพนักงาน"), hasPermission('page:/register', role) && can('employees', 'register', role)],
         ].filter(([, , show]) => show).map(([i, t]) => ({
           key: TAB_KEYS[i], label: t,
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
@@ -1186,9 +1186,9 @@ export default function Operator() {
                 ส่วน Direct/Indirect ข้างล่าง = ประเภทแรงงานเชิงต้นทุน (derive จากแผนกในผังองค์กร) */}
             <span style={{ width: 1, height: 20, background: 'var(--border2)', margin: '0 2px' }} />
             {[
-              { k: 'shopfloor',  icon: '🧑‍🏭', label: 'หน้างาน',  color: 'var(--green)', title: tr("พนักงานหน้าไลน์ — เช็คชื่อ · นับเป็นกำลังคนของไลน์") },
-              { k: 'technician', icon: '🔧', label: 'ช่าง',     color: 'var(--blue)', title: tr("ช่างซ่อมบำรุง/จิ๊ก/แม่พิมพ์ — เช็คชื่อได้ แต่ไม่นับเป็นกำลังคนของไลน์ (ซ่อมข้ามไลน์)") },
-              { k: 'support',    icon: '🗂️', label: 'สนับสนุน', color: 'var(--blue)', title: tr("QA · วิศวกรรม · ธุรการ · สโตร์ — เช็คชื่อได้ ไม่นับกำลังคนของไลน์") },
+              { k: 'shopfloor',  icon: '🧑‍🏭', label: tr("หน้างาน"),  color: 'var(--green)', title: tr("พนักงานหน้าไลน์ — เช็คชื่อ · นับเป็นกำลังคนของไลน์") },
+              { k: 'technician', icon: '🔧', label: tr("ช่าง"),     color: 'var(--blue)', title: tr("ช่างซ่อมบำรุง/จิ๊ก/แม่พิมพ์ — เช็คชื่อได้ แต่ไม่นับเป็นกำลังคนของไลน์ (ซ่อมข้ามไลน์)") },
+              { k: 'support',    icon: '🗂️', label: tr("สนับสนุน"), color: 'var(--blue)', title: tr("QA · วิศวกรรม · ธุรการ · สโตร์ — เช็คชื่อได้ ไม่นับกำลังคนของไลน์") },
             ].map(t => {
               const active = filterStaffKind === t.k;
               return (
@@ -1586,7 +1586,7 @@ export default function Operator() {
                               </span>
                             )}
                             {!sdOk && (
-                              <span title={writeBlockText(sdWrite(sd.scope_section), { what: 'สกิลนี้', unit: sd.scope_section || '' })}
+                              <span title={writeBlockText(sdWrite(sd.scope_section), { what: tr("สกิลนี้"), unit: sd.scope_section || '' })}
                                 style={{ fontSize: 11, background: 'rgba(148,163,184,0.15)', color: 'var(--muted)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
                                 {tr("ดูได้ แก้ไม่ได้")}
                               </span>
@@ -2496,9 +2496,9 @@ export default function Operator() {
                     const { data, error } = await supabase.from('employees')
                       .update({ signature_url: url }).eq('id', editingEmp.id).select('id');
                     if (error) return { ok: false, message: isMissingColumnError(error)
-                      ? 'ระบบยังไม่ได้เปิดคอลัมน์ลายเซ็นพนักงาน (รอ apply migration 20261103) — ยังผูกลายเซ็นกับพนักงานไม่ได้'
+                      ? tr("ระบบยังไม่ได้เปิดคอลัมน์ลายเซ็นพนักงาน (รอ apply migration 20261103) — ยังผูกลายเซ็นกับพนักงานไม่ได้")
                       : error.message };
-                    if (!data?.length) return { ok: false, message: 'ระบบไม่ได้แก้แถวไหนเลย (0 แถว) — สิทธิ์ไม่พอแก้พนักงานคนนี้' };
+                    if (!data?.length) return { ok: false, message: tr("ระบบไม่ได้แก้แถวไหนเลย (0 แถว) — สิทธิ์ไม่พอแก้พนักงานคนนี้") };
                     return { ok: true };
                   }}
                   onClose={() => setEmpSigOpen(false)}

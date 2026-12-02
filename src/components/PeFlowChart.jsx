@@ -243,7 +243,7 @@ export default function PeFlowChart({ procs = [], onPick, mode = 'dark', highlig
       {feeds.map((f) => (
         <g key={f.id}>
           <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={5} fill={theme.feedFill} stroke={theme.feedStroke} strokeWidth={1.2} strokeDasharray="4 3" />
-          {(f.parts.length ? f.parts : ['(ยังไม่ระบุ child part)']).slice(0, 2).map((p, i) => (
+          {(f.parts.length ? f.parts : [tr("(ยังไม่ระบุ child part)")]).slice(0, 2).map((p, i) => (
             <text key={i} x={f.x + f.w / 2} y={f.y + 19 + i * 15} textAnchor="middle" fontSize={11} fill={theme.text}>{p.length > 24 ? `${p.slice(0, 23)}…` : p}</text>
           ))}
           {f.parts.length > 2 && <text x={f.x + f.w / 2} y={f.y + 45} textAnchor="middle" fontSize={11} fill={theme.muted}>{tr('+ อีก')} {f.parts.length - 2}</text>}

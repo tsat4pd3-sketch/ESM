@@ -306,7 +306,7 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>📥 {tr(importLabel('planner_monitoring'))}</div>
         <div style={{ marginBottom: 10 }}><ImportInfo k="planner_monitoring" /></div>
         <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
-          {tr("ไฟล์")} <b>1.Monitoring-&lt;เดือน&gt;.xlsx</b> {tr('— ลูกค้าที่ไม่ได้ส่ง EDI (TSPK · TSESA · TSLA · TSRA · GWM · Argen)')}<br />
+          {tr("ไฟล์")} <b>{tr("1.Monitoring-<เดือน>.xlsx")}</b> {tr('— ลูกค้าที่ไม่ได้ส่ง EDI (TSPK · TSESA · TSLA · TSRA · GWM · Argen)')}<br />
           {tr("ระบบจะอ่าน")}: <b>{tr('ตารางบอร์ดของทุกชีท')}</b> · <b>{tr('FC รายเดือน')}</b> · <b>MIN/MAX</b> ·
           <b>{tr('ออเดอร์ล่วงหน้า')}</b>{tr('ของชีทลูกค้า/Argen ·')} <b>{tr('ยอดคงเหลือ')}</b> · <b>{tr('ประวัติการส่ง')}</b>
           — {tr("แล้วขึ้นสรุปให้ตรวจก่อนเขียนเสมอ")}

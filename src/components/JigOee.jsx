@@ -308,10 +308,10 @@ export function HourlyChart({ buckets = [], segments = null }) {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-        {tile('ชิ้นดี (เครื่อง)', fmtN(sum.good), `NG ${tr("หน้าเครื่อง")} ${sum.ng}`)}
-        {tile('เป้า (เวลาแผน ÷ CT)', fmtN(sum.target), sum.target == null ? 'ยังไม่รู้ CT บางชั่วโมง' : 'ชิ้น · เฉพาะชั่วโมงที่ผ่านไปแล้ว')}
-        {tile('ทำได้', sum.achieve == null ? '–' : `${Math.round(sum.achieve * 100)}%`, 'ของเป้า', toneOfPct(sum.achieve, 0.85))}
-        {tile('เฉลี่ย', sum.perHour == null ? '–' : sum.perHour.toFixed(1), 'ชิ้น / ชั่วโมงแผน')}
+        {tile(tr("ชิ้นดี (เครื่อง)"), fmtN(sum.good), `NG ${tr("หน้าเครื่อง")} ${sum.ng}`)}
+        {tile(tr("เป้า (เวลาแผน ÷ CT)"), fmtN(sum.target), sum.target == null ? tr("ยังไม่รู้ CT บางชั่วโมง") : tr("ชิ้น · เฉพาะชั่วโมงที่ผ่านไปแล้ว"))}
+        {tile(tr("ทำได้"), sum.achieve == null ? '–' : `${Math.round(sum.achieve * 100)}%`, tr("ของเป้า"), toneOfPct(sum.achieve, 0.85))}
+        {tile(tr("เฉลี่ย"), sum.perHour == null ? '–' : sum.perHour.toFixed(1), tr("ชิ้น / ชั่วโมงแผน"))}
       </div>
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr("ชิ้น / ชั่วโมง")}</div>
       <div style={{ width: '100%', height: 200 }}>
@@ -368,15 +368,15 @@ export function DailyCapacityChart({ rows = [], onPick }) {
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 6, padding: '8px 10px', fontSize: 12, color: 'var(--text)', boxShadow: 'var(--shadow-float)', display: 'grid', gap: 2 }}>
         <div style={{ fontWeight: 700, marginBottom: 2 }}>{d.d}{onPick ? tr(" · คลิกเพื่อดูทั้งวัน") : ''}</div>
         {line('var(--green)', d.good.toLocaleString(), `${tr("ชิ้นดี")}${d.cap != null ? ` · ${tr("ควรได้")} ${d.cap.toLocaleString()}${d.achieve != null ? ` (${Math.round(d.achieve * 100)}%)` : ''}` : tr(' · ไม่รู้ CT บางกะ')}`)}
-        {d.ng > 0 && line('var(--red)', d.ng.toLocaleString(), 'NG หน้าเครื่อง')}
-        {line('var(--border2)', fmtM(d.planned), 'เวลาแผนผลิต')}
+        {d.ng > 0 && line('var(--red)', d.ng.toLocaleString(), tr("NG หน้าเครื่อง"))}
+        {line('var(--border2)', fmtM(d.planned), tr("เวลาแผนผลิต"))}
         {line(KIND_META.run.color, fmtM(d.run), tr(KIND_META.run.label))}
         {d.minor > 0 && line(KIND_META.minor.color, fmtM(d.minor), tr(KIND_META.minor.label))}
         {d.fault > 0 && line(KIND_META.fault.color, fmtM(d.fault), tr(KIND_META.fault.label))}
         {d.unplanned > 0 && line(KIND_META.unplanned.color, fmtM(d.unplanned), tr(KIND_META.unplanned.label))}
         {d.idle > 0 && line(KIND_META.idle.color, fmtM(d.idle), tr(KIND_META.idle.label))}
         {d.breakOver > 0 && line(KIND_META.break_over.color, fmtM(d.breakOver), tr(KIND_META.break_over.label))}
-        {line(KIND_META.planned_stop.color, fmtM(d.excluded), 'หยุดตามแผน / พัก / ไม่มีแผน (ไม่นับในเวลาแผน)')}
+        {line(KIND_META.planned_stop.color, fmtM(d.excluded), tr("หยุดตามแผน / พัก / ไม่มีแผน (ไม่นับในเวลาแผน)"))}
       </div>
     );
   };
@@ -413,7 +413,7 @@ export function ShiftTrendChart({ rows = [], target = 0.85 }) {
           <XAxis dataKey="k" tick={axisTick()} interval="preserveStartEnd" />
           <YAxis width="auto" tick={axisTick()} domain={[0, 100]} />
           <Tooltip {...tooltipProps()} />
-          <ReferenceLine y={target * 100} stroke="var(--green)" strokeDasharray="4 3" label={{ value: `เป้า ${Math.round(target * 100)}%`, fill: 'var(--green)', fontSize: 11, position: 'insideTopLeft' }} />
+          <ReferenceLine y={target * 100} stroke="var(--green)" strokeDasharray="4 3" label={{ value: `${tr("เป้า")} ${Math.round(target * 100)}%`, fill: 'var(--green)', fontSize: 11, position: 'insideTopLeft' }} />
           <Line dataKey="OEE" stroke="var(--green)" strokeWidth={2.5} dot={{ r: 2 }} connectNulls={false} {...chartAnim()} />
           <Line dataKey="A" stroke="var(--blue)" dot={false} connectNulls={false} {...chartAnim()} />
           <Line dataKey="P" stroke="var(--amber)" dot={false} connectNulls={false} {...chartAnim()} />
@@ -559,10 +559,10 @@ export function JigDrilldown({ j, trendRows = null, target = 0.85 }) {
       <JigKpiRow items={[
         { label: `OEE ${span} (${tr("จากเครื่อง")})`, value: fmtPct(o.oee), color: toneOfPct(o.oee, target), sub: `${tr("เป้า")} ${Math.round(target * 100)}% · ${tr("สูตร")} ESM` },
         { label: 'Availability', value: fmtPct(o.A), color: toneOfPct(o.A, target), sub: `${tr("เดิน")} ${fmtHM(o.operatingSec)} / ${tr("แผน")} ${fmtHM(o.plannedSec)}` },
-        { label: 'Performance', value: fmtPct(o.P), color: toneOfPct(o.P, target), sub: o.ct ? `CT ${Math.round(o.ct * 10) / 10} s (${tr("พาร์ทในใบ) · เฉลี่ย")} ${o.avgCycleSec?.toFixed(1) ?? '–'} s` : 'ไม่รู้ CT' },
-        { label: 'Quality', value: fmtPct(o.Q), color: toneOfPct(o.Q, 0.99), sub: o.ngPeople == null ? 'ไม่มีใบ ⇒ ไม่รู้ NG ที่คนตัดสิน' : `NG ${tr("คนตัดสิน")} ${o.ngPeople} · ${tr("หน้าเครื่อง")} ${o.ngMachine}` },
+        { label: 'Performance', value: fmtPct(o.P), color: toneOfPct(o.P, target), sub: o.ct ? `CT ${Math.round(o.ct * 10) / 10} s (${tr("พาร์ทในใบ) · เฉลี่ย")} ${o.avgCycleSec?.toFixed(1) ?? '–'} s` : tr("ไม่รู้ CT") },
+        { label: 'Quality', value: fmtPct(o.Q), color: toneOfPct(o.Q, 0.99), sub: o.ngPeople == null ? tr("ไม่มีใบ ⇒ ไม่รู้ NG ที่คนตัดสิน") : `NG ${tr("คนตัดสิน")} ${o.ngPeople} · ${tr("หน้าเครื่อง")} ${o.ngMachine}` },
         { label: tr("ชิ้น: เครื่อง / ยืนยัน / แผน"), value: `${o.pieces ?? '–'} / ${j.orders.length ? j.confirmedQty : '–'} / ${j.orders.length ? j.planQty : '–'}`, sub: `${ordersDone.length}/${j.orders.length} ${tr("ใบปิดแล้ว")}` },
-        { label: 'MTTR / MTBF (Alarm)', value: `${o.mttrMin == null ? '–' : `${o.mttrMin.toFixed(1)} น.`}`, sub: o.mtbfMin == null ? 'ไม่มี Alarm' : `MTBF ${o.mtbfMin.toFixed(1)} ${tr("น.")} · Alarm ${o.counts.alarm + o.counts.alarmMinor} ${tr("ครั้ง")}` },
+        { label: 'MTTR / MTBF (Alarm)', value: `${o.mttrMin == null ? '–' : `${o.mttrMin.toFixed(1)} ${tr("น.")}`}`, sub: o.mtbfMin == null ? tr("ไม่มี Alarm") : `MTBF ${o.mtbfMin.toFixed(1)} ${tr("น.")} · Alarm ${o.counts.alarm + o.counts.alarmMinor} ${tr("ครั้ง")}` },
       ]} />
       {(why.length > 0 || o.pOver) && (
         <div style={{ fontSize: 12.5, color: 'var(--amber)', ...card, padding: 10 }}>
@@ -570,18 +570,18 @@ export function JigDrilldown({ j, trendRows = null, target = 0.85 }) {
           {o.pOver && <div style={{ color: 'var(--red)' }}>⚠ %P {tr("เกิน 100% (ตัดไว้) — CT ในระบบอาจยาวกว่าที่จิ๊กทำได้จริง")}</div>}
         </div>
       )}
-      {sec(span === 'ทั้งวัน' ? 'สถานะตลอดวัน' : 'สถานะตลอดกะ', `${hm(j.win.startMs)}–${hm(j.win.endMs)} · ${tr("ลากบนแถบเพื่อซูม · คลิกเพื่อดูช่วง ±15 นาที · ชี้เพื่อดูเวลาและสาเหตุ · อัปเดตล่าสุด")} ${j.lastEventAt ? hm(j.lastEventAt) : '–'}`, (
+      {sec(span === 'ทั้งวัน' ? tr("สถานะตลอดวัน") : tr("สถานะตลอดกะ"), `${hm(j.win.startMs)}–${hm(j.win.endMs)} · ${tr("ลากบนแถบเพื่อซูม · คลิกเพื่อดูช่วง ±15 นาที · ชี้เพื่อดูเวลาและสาเหตุ · อัปเดตล่าสุด")} ${j.lastEventAt ? hm(j.lastEventAt) : '–'}`, (
         <div style={{ display: 'grid', gap: 8 }}>
           <ZoomStateStrip key={`${j.win.startMs}-${j.win.endMs}`} segments={j.segments} startMs={j.win.startMs} endMs={j.win.endMs} />
         </div>
       ))}
-      {sec('ยอดผลิต & สถานะเครื่องรายชั่วโมง', 'บน: ชิ้นดี + NG จากเครื่อง เทียบเป้า (เวลาแผนของชั่วโมง ÷ CT พาร์ทในใบ) · ล่าง: แต่ละชั่วโมงหมดเวลาไปกับสถานะไหน', <HourlyChart buckets={j.buckets} segments={j.segments} />)}
+      {sec(tr("ยอดผลิต & สถานะเครื่องรายชั่วโมง"), tr("บน: ชิ้นดี + NG จากเครื่อง เทียบเป้า (เวลาแผนของชั่วโมง ÷ CT พาร์ทในใบ) · ล่าง: แต่ละชั่วโมงหมดเวลาไปกับสถานะไหน"), <HourlyChart buckets={j.buckets} segments={j.segments} />)}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 12, alignItems: 'start' }}>
-        {sec(`OEE Loss ${span}`, 'เวลาแผนหายไปไหนบ้าง (Six Big Losses แบบย่อ)', <LossWaterfall o={o} />)}
+        {sec(`OEE Loss ${span}`, tr("เวลาแผนหายไปไหนบ้าง (Six Big Losses แบบย่อ)"), <LossWaterfall o={o} />)}
         {sec(`Pareto ${tr("สาเหตุการหยุด")} ${span}`, `Alarm/Idle/${tr("หยุดนอกแผน ≥ 2 นาที + หยุดสั้น (นับใน Performance) · หยุดสั้น")} ${o.counts.minor} ${tr("ครั้ง")} ${fmtMin(o.minorSec)}`, <StopParetoChart pareto={j.pareto} onPick={r => setPick(p => (p?.key === r.key ? null : r))} />)}
       </div>
       {pick && <StopDrillPanel row={pick} events={j.events} orders={j.orders} tagNo={drillTagNo} fromMs={j.win.startMs} toMs={j.endMs ?? j.win.endMs} onClose={() => setPick(null)} />}
-      {sec('ใบผลิตบนจิ๊กนี้ (ESM)', 'เป้า/ยอดยืนยันจากพนักงาน เทียบชิ้นที่เครื่องนับ — ตัวเชื่อม = เครื่องที่เลือกตอนเปิดใบ', (
+      {sec(tr("ใบผลิตบนจิ๊กนี้ (ESM)"), tr("เป้า/ยอดยืนยันจากพนักงาน เทียบชิ้นที่เครื่องนับ — ตัวเชื่อม = เครื่องที่เลือกตอนเปิดใบ"), (
           j.orders.length ? (
             <div style={{ display: 'grid', gap: 4, fontSize: 12.5 }}>
               {j.orders.map(x => (
@@ -600,8 +600,8 @@ export function JigDrilldown({ j, trendRows = null, target = 0.85 }) {
             </div>
           ) : <div style={{ fontSize: 12.5, color: 'var(--amber)' }}>{tr(WHY_TEXT.no_order)}</div>
         ))}
-      {sec('การหยุดล่าสุด', 'ไม่รวมหยุดสั้น และช่วงไม่มีแผน', <StopTable stops={j.stops} />)}
-      {trendRows && sec('แนวโน้มรายกะ', `A / P / Q / OEE ${tr("จากเครื่อง")} · ${trendRows.length} ${tr("กะล่าสุด")}`, <ShiftTrendChart rows={trendRows} target={target} />)}
+      {sec(tr("การหยุดล่าสุด"), tr("ไม่รวมหยุดสั้น และช่วงไม่มีแผน"), <StopTable stops={j.stops} />)}
+      {trendRows && sec(tr("แนวโน้มรายกะ"), `A / P / Q / OEE ${tr("จากเครื่อง")} · ${trendRows.length} ${tr("กะล่าสุด")}`, <ShiftTrendChart rows={trendRows} target={target} />)}
     </div>
   );
 }

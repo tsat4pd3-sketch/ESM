@@ -631,22 +631,22 @@ export default function MorningMeeting() {
       {[
         // เป้า 0 = ยังไม่มีเป้าให้เทียบ (ไม่ตั้ง target/std และไม่มีใบงาน) — โชว์ "—" ไม่ใช่ 0% แดง
         sum.target > 0
-          ? { label: 'ผลิตรวม (ชิ้น)', value: `${sum.actual.toLocaleString()}/${sum.target.toLocaleString()}`, sub: `${sum.achieve}% ${tr("ของเป้า")}`, color: achieveColor(sum.achieve) }
-          : { label: 'ผลิตรวม (ชิ้น)', value: sum.actual.toLocaleString(), sub: 'ไม่มีเป้าให้เทียบ (ยังไม่ตั้ง target/std)', color: 'var(--text)' },
-        { label: 'OEE เฉลี่ย', value: sum.oeeAvg != null ? `${sum.oeeAvg}%` : '—', sub: tr("เฉพาะกะที่ปิดแล้ว"), color: sum.oeeAvg == null ? 'var(--muted)' : sum.oeeAvg >= 85 ? 'var(--green)' : sum.oeeAvg >= 65 ? 'var(--amber)' : 'var(--red)' },
+          ? { label: tr("ผลิตรวม (ชิ้น)"), value: `${sum.actual.toLocaleString()}/${sum.target.toLocaleString()}`, sub: `${sum.achieve}% ${tr("ของเป้า")}`, color: achieveColor(sum.achieve) }
+          : { label: tr("ผลิตรวม (ชิ้น)"), value: sum.actual.toLocaleString(), sub: tr("ไม่มีเป้าให้เทียบ (ยังไม่ตั้ง target/std)"), color: 'var(--text)' },
+        { label: tr("OEE เฉลี่ย"), value: sum.oeeAvg != null ? `${sum.oeeAvg}%` : '—', sub: tr("เฉพาะกะที่ปิดแล้ว"), color: sum.oeeAvg == null ? 'var(--muted)' : sum.oeeAvg >= 85 ? 'var(--green)' : sum.oeeAvg >= 65 ? 'var(--amber)' : 'var(--red)' },
         // ผลรวมนาทีของ "ทุกรายการทุกเครื่องทุกไลน์" (เวลาซ้อนกันได้) เทียบกับฐานเวลาเครื่องรวม
         // ที่มีจริงของวันนั้น → % ทำให้เห็นทันทีว่าเยอะหรือน้อย (เกณฑ์สี: <3% เขียว · 3-8% เหลือง · >8% แดง)
         sum.dtPct != null
           ? {
-              label: 'Downtime นอกแผน', value: `${sum.dtPct}%`,
+              label: tr("Downtime นอกแผน"), value: `${sum.dtPct}%`,
               // sub ต้องสั้นพอไม่ล้นการ์ด — รายละเอียดเต็ม (สูตรฐาน) อยู่ใน tooltip
               sub: `${sum.dtMin.toLocaleString()} ${tr("นาที")} · ${sum.dtCount} ${tr("ครั้ง / ฐาน")} ≈${Math.round(sum.dtBaseMin / 60).toLocaleString()} ${tr("ชม.")}${sum.dtPlannedMin ? ` · ${tr("ในแผนอีก")} ${sum.dtPlannedMin.toLocaleString()} ${tr("น.")}` : ''}`,
               title: `Downtime ${tr("นอกแผน")} ${sum.dtMin.toLocaleString()} ${tr("นาที")} (≈${(sum.dtMin / 60).toFixed(1)} ${tr("ชม.) จาก")} ${sum.dtCount} ${tr("รายการ\\nฐานเวลาเครื่องรวม")} ≈${Math.round(sum.dtBaseMin / 60).toLocaleString()} ${tr("ชม. = นาทีกะที่เปิด × จำนวนเครื่องของไลน์")} (${sum.dtMachines} ${tr("เครื่อง)\\nในแผน (planned เช่น นับสต็อก/ไม่มีแผนผลิต")}) ${sum.dtPlannedMin.toLocaleString()} ${tr("นาที — แสดงแยก ไม่นับใน %\\nเวลารายการซ้อนกันได้ (หลายเครื่องเสียพร้อมกัน) จึงเกิน 24 ชม./วันได้")}`,
               color: sum.dtMin === 0 ? 'var(--green)' : sum.dtPct > 8 ? 'var(--red)' : sum.dtPct >= 3 ? 'var(--amber)' : 'var(--green)',
             }
-          : { label: 'Downtime นอกแผน', value: `${sum.dtMin.toLocaleString()} นาที`, sub: `${sum.dtCount} ${tr("ครั้ง — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้")}`, color: sum.dtMin > 0 ? 'var(--red)' : 'var(--green)' },
-        { label: 'ของเสีย (NG)', value: sum.ng.toLocaleString(), sub: tr("จากทุกกะ"), color: sum.ng > 0 ? 'var(--red)' : 'var(--green)' },
-        { label: 'เข้างาน', value: `${sum.present}/${sum.attTotal}`, sub: sum.attTotal ? `${pctStr(sum.present, sum.attTotal)}%` : tr("ไม่มีข้อมูลเช็คชื่อวันนั้น"), color: 'var(--blue)' },
+          : { label: tr("Downtime นอกแผน"), value: `${sum.dtMin.toLocaleString()} ${tr("นาที")}`, sub: `${sum.dtCount} ${tr("ครั้ง — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้")}`, color: sum.dtMin > 0 ? 'var(--red)' : 'var(--green)' },
+        { label: tr("ของเสีย (NG)"), value: sum.ng.toLocaleString(), sub: tr("จากทุกกะ"), color: sum.ng > 0 ? 'var(--red)' : 'var(--green)' },
+        { label: tr("เข้างาน"), value: `${sum.present}/${sum.attTotal}`, sub: sum.attTotal ? `${pctStr(sum.present, sum.attTotal)}%` : tr("ไม่มีข้อมูลเช็คชื่อวันนั้น"), color: 'var(--blue)' },
       ].map(k => (
         <div key={k.label} title={k.title || undefined} style={{ ...card, height: '100%', minHeight: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4, minWidth: 0 }}>
           <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr(k.label)}</div>
@@ -729,7 +729,7 @@ export default function MorningMeeting() {
                 </div>
                 {notClosed.length > 0 && (
                   <div style={{ marginTop: 'auto' }}>
-                    <span style={chip('var(--amber)')}>{tr('⏳ ยังไม่ปิดกะ:')} {notClosed.map(sh => (sh === 'day' ? tr("กะเช้า") : 'กะดึก')).join(' + ')}</span>
+                    <span style={chip('var(--amber)')}>{tr('⏳ ยังไม่ปิดกะ:')} {notClosed.map(sh => (sh === 'day' ? tr("กะเช้า") : tr("กะดึก"))).join(' + ')}</span>
                   </div>
                 )}
               </>
@@ -751,7 +751,7 @@ export default function MorningMeeting() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
-                {['ไลน์', 'พาร์ท / ใบงาน', 'เป้า', 'ได้จริง', 'ขาด', 'สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)', canRecord ? '' : null].filter(v => v !== null).map(h => (
+                {[tr("ไลน์"), tr("พาร์ท / ใบงาน"), tr("เป้า"), tr("ได้จริง"), tr("ขาด"), tr("สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)"), canRecord ? '' : null].filter(v => v !== null).map(h => (
                   <th key={h} style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, whiteSpace: 'nowrap' }}>{tr(h)}</th>
                 ))}
               </tr>
@@ -1132,7 +1132,7 @@ export default function MorningMeeting() {
               <span style={{ fontSize: 13, color: 'var(--text2)', fontWeight: 700 }}>{slide + 1}/{slides.length}</span>
               <button onClick={() => setSlide(s => Math.min(slides.length - 1, s + 1))} disabled={slide === slides.length - 1} style={{ ...btnSt(false), fontSize: 16, opacity: slide === slides.length - 1 ? 0.4 : 1 }}>▶</button>
               <button onClick={() => setGestureOn(v => !v)} style={{ ...btnSt(gestureOn), position: 'relative' }}
-                title={'ควบคุมด้วยท่ามือผ่านกล้อง (ประมวลผลในเครื่อง ไม่ส่งภาพออกไปไหน)\n☝️ ชี้นิ้ว ◀/▶ ค้าง = เปลี่ยนวาระ · ชี้ ▲/▼ ค้าง = เลื่อนหน้า\n✋ ปัดซ้าย/ขวา = เปลี่ยนวาระ · ค้าง = ถัดไป · ✊ ค้าง = ออกจากโหมด'}>
+                title={tr("ควบคุมด้วยท่ามือผ่านกล้อง (ประมวลผลในเครื่อง ไม่ส่งภาพออกไปไหน)\n☝️ ชี้นิ้ว ◀/▶ ค้าง = เปลี่ยนวาระ · ชี้ ▲/▼ ค้าง = เลื่อนหน้า\n✋ ปัดซ้าย/ขวา = เปลี่ยนวาระ · ค้าง = ถัดไป · ✊ ค้าง = ออกจากโหมด")}>
                 {gestureOn ? tr("ปิดท่ามือ") : tr("คุมด้วยท่ามือ")}
                 <ToggleDot on={gestureOn} />
               </button>

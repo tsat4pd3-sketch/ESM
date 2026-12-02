@@ -238,7 +238,7 @@ export default function WipBetweenSteps() {
                         {r.between.map(b => (
                           <div key={b.from + b.to} style={{ fontSize: 11, marginTop: 3, color: b.qty < 0 ? '#f59e0b' : 'var(--text2)' }}>
                             ↳ {tr("ค้างระหว่าง")} {b.from} → {b.to}: <b>{b.qty.toLocaleString()}</b>
-                            {b.qty < 0 && ' ⚠ ติดลบ — ลำดับสถานี/ของเสียยังไม่ถูกปรับ'}
+                            {b.qty < 0 && tr(" ⚠ ติดลบ — ลำดับสถานี/ของเสียยังไม่ถูกปรับ")}
                           </div>
                         ))}
                         {r.stations.length > 1 && (

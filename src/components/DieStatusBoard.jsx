@@ -150,8 +150,8 @@ export default function DieStatusBoard({
         />
         {/* ชิปสถานะ = ตัวกรอง (กดเพื่อกรอง) ⇒ อยู่ "ใน" แถบกรอง ไม่ใช่แถวการ์ดเหนือมัน (UI-STANDARD §2.1) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {chip('ทั้งหมด', activeDies.length, { active: !fStatus, onClick: () => setFStatus('') })}
-          {chip('🔧 มีใบซ่อมค้าง', counts.mo, {
+          {chip(tr("ทั้งหมด"), activeDies.length, { active: !fStatus, onClick: () => setFStatus('') })}
+          {chip(tr("🔧 มีใบซ่อมค้าง"), counts.mo, {
             color: counts.mo ? '#ef4444' : 'var(--text)', border: counts.mo ? 'rgba(239,68,68,0.5)' : 'var(--border)',
             active: fStatus === 'mo', onClick: () => setFStatus(v => v === 'mo' ? '' : 'mo'),
           })}
@@ -162,7 +162,7 @@ export default function DieStatusBoard({
             color: counts.unset ? '#f59e0b' : 'var(--text)', border: counts.unset ? 'rgba(245,158,11,0.5)' : 'var(--border)',
             active: fStatus === 'unset', onClick: () => setFStatus(v => v === 'unset' ? '' : 'unset'),
           })}
-          {chip('⚠️ เจียรครบเกณฑ์', counts.regrind, {
+          {chip(tr("⚠️ เจียรครบเกณฑ์"), counts.regrind, {
             color: counts.regrind ? '#ef4444' : 'var(--text)', border: counts.regrind ? 'rgba(239,68,68,0.5)' : 'var(--border)',
             active: fStatus === 'regrind', onClick: () => setFStatus(v => v === 'regrind' ? '' : 'regrind'),
           })}

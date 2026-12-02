@@ -152,10 +152,10 @@ export default function MoStalePanel({
                 <Chip key={s.key} tone={staleTone(s.hard > 0 ? hardDays : days)}
                   label={`${s.icon} ${s.title}`} sub={`${s.stale} ${tr("ใบ")}`}
                   onClick={s.stage && onStage ? () => onStage(s.stage) : undefined}
-                  title={[`ค้างเกิน ${days} วัน ${s.stale} ใบ (จากทั้งขั้น ${s.n} ใบ)`,
-                    s.hard > 0 && `เกิน ${hardDays} วัน ${s.hard} ใบ`,
-                    s.oldest != null && `เก่าสุด ${s.oldest} วัน`,
-                    s.stage ? 'กดเพื่อกรองลิสต์เฉพาะขั้นนี้' : 'ใบนอกลำดับขั้น — กรองด้วย "รอขั้นไหน" ไม่ได้',
+                  title={[`${tr("ค้างเกิน")} ${days} ${tr("วัน")} ${s.stale} ${tr("ใบ (จากทั้งขั้น")} ${s.n} ${tr("ใบ)")}`,
+                    s.hard > 0 && `${tr("เกิน")} ${hardDays} ${tr("วัน")} ${s.hard} ${tr("ใบ")}`,
+                    s.oldest != null && `${tr("เก่าสุด")} ${s.oldest} ${tr("วัน")}`,
+                    s.stage ? tr("กดเพื่อกรองลิสต์เฉพาะขั้นนี้") : tr("ใบนอกลำดับขั้น — กรองด้วย \"รอขั้นไหน\" ไม่ได้"),
                   ].filter(Boolean).join(' · ')} />
               ))}
             </div>
@@ -167,9 +167,9 @@ export default function MoStalePanel({
               <Chip key={t.dept || '(none)'} tone={staleTone(t.hard > 0 ? hardDays : days)}
                 label={t.dept ? (teamName(t.dept) || t.dept) : tr('(ไม่ระบุทีม)')} sub={`${t.stale} ${tr("ใบ")}`}
                 onClick={t.dept && onTeam ? () => onTeam(t.dept) : undefined}
-                title={[`ค้างเกิน ${days} วัน ${t.stale} ใบ (จากทั้งทีม ${t.n} ใบ)`,
-                  t.oldest != null && `เก่าสุด ${t.oldest} วัน`,
-                  t.dept ? 'กดเพื่อกรองลิสต์เฉพาะทีมนี้' : 'ใบที่ยังไม่ระบุทีมช่าง — กรองด้วยทีมไม่ได้',
+                title={[`${tr("ค้างเกิน")} ${days} ${tr("วัน")} ${t.stale} ${tr("ใบ (จากทั้งทีม")} ${t.n} ${tr("ใบ)")}`,
+                  t.oldest != null && `${tr("เก่าสุด")} ${t.oldest} ${tr("วัน")}`,
+                  t.dept ? tr("กดเพื่อกรองลิสต์เฉพาะทีมนี้") : tr("ใบที่ยังไม่ระบุทีมช่าง — กรองด้วยทีมไม่ได้"),
                 ].filter(Boolean).join(' · ')} />
             ))}
           </div>
@@ -188,9 +188,9 @@ export default function MoStalePanel({
                     sub={`${s2.n} ${tr("ใบ")}`}
                     onClick={() => setSide(side === s2.side ? '' : s2.side)}
                     title={[s2.meta.hint,
-                      s2.hard > 0 && `เกิน ${hardDays} วัน ${s2.hard} ใบ`,
-                      s2.oldest != null && `เก่าสุด ${s2.oldest} วัน`,
-                      side === s2.side ? 'กดอีกครั้งเพื่อย่อ' : 'กดเพื่อดูว่าต้องไปตามใคร',
+                      s2.hard > 0 && `${tr("เกิน")} ${hardDays} ${tr("วัน")} ${s2.hard} ${tr("ใบ")}`,
+                      s2.oldest != null && `${tr("เก่าสุด")} ${s2.oldest} ${tr("วัน")}`,
+                      side === s2.side ? tr("กดอีกครั้งเพื่อย่อ") : tr("กดเพื่อดูว่าต้องไปตามใคร"),
                     ].filter(Boolean).join(' · ')} />
                 ))}
               </div>
@@ -223,10 +223,10 @@ export default function MoStalePanel({
                           style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'baseline', fontSize: 11.5,
                             color: 'var(--text2)', padding: '4px 7px', borderRadius: 'var(--r-md)', background: 'var(--bg3)',
                             borderLeft: `3px solid ${statusColor(t.tone)}`, cursor: act ? 'pointer' : 'default' }}
-                          title={[`ค้างเกิน ${days} วัน ${t.n} ใบ`,
-                            t.hard > 0 && `เกิน ${hardDays} วัน ${t.hard} ใบ`,
-                            t.oldest != null && `เก่าสุด ${t.oldest} วัน`,
-                            act ? 'กดเพื่อกรองลิสต์ด้านล่างเฉพาะกองนี้' : 'ชี้เป้าไม่ได้ — กรองอัตโนมัติไม่ได้ ต้องเปิดดูทีละใบ',
+                          title={[`${tr("ค้างเกิน")} ${days} ${tr("วัน")} ${t.n} ${tr("ใบ")}`,
+                            t.hard > 0 && `${tr("เกิน")} ${hardDays} ${tr("วัน")} ${t.hard} ${tr("ใบ")}`,
+                            t.oldest != null && `${tr("เก่าสุด")} ${t.oldest} ${tr("วัน")}`,
+                            act ? tr("กดเพื่อกรองลิสต์ด้านล่างเฉพาะกองนี้") : tr("ชี้เป้าไม่ได้ — กรองอัตโนมัติไม่ได้ ต้องเปิดดูทีละใบ"),
                           ].filter(Boolean).join(' · ')}>
                           <b style={{ color: toneInk(t.tone), minWidth: 62 }}>{t.oldest} {tr('วัน')}</b>
                           <b style={{ color: 'var(--text)' }}>{tr(t.label)}</b>

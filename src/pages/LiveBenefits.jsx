@@ -246,7 +246,7 @@ function FlowTab({ flow, months, model, minPerEntry, setMin }) {
                   );
                 })}
               </div>
-              {[['vsBase', 'เทียบฐาน'], ['vsPrev', 'เทียบเดือนก่อน']].map(([k, lbl]) => {
+              {[['vsBase', tr("เทียบฐาน")], ['vsPrev', tr("เทียบเดือนก่อน")]].map(([k, lbl]) => {
                 const c = t[k];
                 if (!c || c.improved == null) return null;
                 return (

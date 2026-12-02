@@ -72,9 +72,9 @@ export default function BomSheetGroups({ groups = [], counts = {}, search = '', 
         alignContent: 'start', marginBottom: 10 }}>
         {[
           { k: 'ต้องดู', v: counts.open ?? 0, c: counts.open ? WARN : OK, sub: `${tr("จาก")} ${counts.total ?? 0} ${tr("พาร์ทที่นิยามหลายใบ")}` },
-          { k: '🔴 ไม่มีใบของตัวเอง', v: counts.noOwn ?? 0, c: counts.noOwn ? BAD : OK, sub: 'ตารางคู่มองไม่เห็นเลย' },
-          { k: '⚠️ นิยามไว้ ≥3 ใบ', v: counts.threePlus ?? 0, c: counts.threePlus ? BAD : OK, sub: 'เทียบ 2 ใบแล้วตัดสินไม่ได้' },
-          { k: 'ทุกใบตรงกัน', v: counts.agree ?? 0, c: OK, sub: 'ยังเสี่ยงแก้ใบเดียวแล้วใบอื่นค้าง' },
+          { k: '🔴 ไม่มีใบของตัวเอง', v: counts.noOwn ?? 0, c: counts.noOwn ? BAD : OK, sub: tr("ตารางคู่มองไม่เห็นเลย") },
+          { k: '⚠️ นิยามไว้ ≥3 ใบ', v: counts.threePlus ?? 0, c: counts.threePlus ? BAD : OK, sub: tr("เทียบ 2 ใบแล้วตัดสินไม่ได้") },
+          { k: 'ทุกใบตรงกัน', v: counts.agree ?? 0, c: OK, sub: tr("ยังเสี่ยงแก้ใบเดียวแล้วใบอื่นค้าง") },
         ].map(s => (
           <div key={s.k} style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'var(--card-surf)',
             border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>

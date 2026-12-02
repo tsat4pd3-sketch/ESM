@@ -706,7 +706,7 @@ export default function Energy() {
                         {/* 2 กราฟซ้อนแกน X เดียวกัน ⇒ ความกว้างแกน Y ต้องเท่ากัน (§6.19) — คำนวณจากตัวเลขจริงของทั้งคู่ ไม่ใช่เลขตายตัว */}
                         <YAxis width={alignedYWidth([...trend.map(t => fmtPieces(t.pieces)), ...trend.map(t => fmtAxis(t.sec))])} tick={{ fontSize: 11, fill: 'var(--muted)' }}
                           tickFormatter={fmtPieces} />
-                        <Tooltip contentStyle={tipStyle} formatter={(v) => [v == null ? '—' : Math.round(v).toLocaleString(), 'ผลิตได้ (ชิ้น)']} />
+                        <Tooltip contentStyle={tipStyle} formatter={(v) => [v == null ? '—' : Math.round(v).toLocaleString(), tr("ผลิตได้ (ชิ้น)")]} />
                         <Bar {...chartAnim()} dataKey="pieces" name="ผลิตได้ (ชิ้น)" fill={NEUTRAL} radius={[3, 3, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -716,7 +716,7 @@ export default function Energy() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                         <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted)' }} />
                         <YAxis tickFormatter={fmtAxis} width={alignedYWidth([...trend.map(t => fmtPieces(t.pieces)), ...trend.map(t => fmtAxis(t.sec))])} tick={{ fontSize: 11, fill: 'var(--amber)' }} />
-                        <Tooltip contentStyle={tipStyle} formatter={(v) => [v == null ? '—' : v, 'kWh ต่อชิ้น (SEC)']} />
+                        <Tooltip contentStyle={tipStyle} formatter={(v) => [v == null ? '—' : v, tr("kWh ต่อชิ้น (SEC)")]} />
                         <Line {...chartAnim()} type="monotone" dataKey="sec" name="kWh ต่อชิ้น (SEC)" stroke="var(--amber)" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
                       </LineChart>
                     </ResponsiveContainer>
@@ -758,7 +758,7 @@ export default function Energy() {
                       <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--muted)' }} tickFormatter={v => Math.round(v).toLocaleString()} />
                       <YAxis type="category" dataKey="label" width={130} tick={{ fontSize: 11, fill: 'var(--text2)' }} tickFormatter={shortTick(16)} />
                       <Tooltip contentStyle={tipStyle}
-                        formatter={(v, n, o) => [`${v > 0 ? '+' : ''}${Math.round(v).toLocaleString()} kWh (${o.payload.pct == null ? tr('จุดใหม่') : `${o.payload.pct > 0 ? '+' : ''}${o.payload.pct}%`})`, 'ส่วนต่าง']} />
+                        formatter={(v, n, o) => [`${v > 0 ? '+' : ''}${Math.round(v).toLocaleString()} kWh (${o.payload.pct == null ? tr('จุดใหม่') : `${o.payload.pct > 0 ? '+' : ''}${o.payload.pct}%`})`, tr("ส่วนต่าง")]} />
                       <ReferenceLine x={0} stroke="var(--border2)" />
                       <Bar {...chartAnim()} dataKey="delta" fill={CELL_BAR_FILL} radius={[0, 3, 3, 0]}>
                         {contribRows.map((r, i) => <Cell key={i} fill={r.isNew || r.isGone ? NEUTRAL : r.delta > 0 ? BAD : GOOD} />)}

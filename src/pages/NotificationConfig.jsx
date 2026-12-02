@@ -690,7 +690,7 @@ export default function NotificationConfig() {
                         <div>
                           <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{tr('ตัวอย่าง (ข้อมูลสมมติ):')}</div>
                           <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, fontSize: 12, color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
-                            dangerouslySetInnerHTML={{ __html: renderPreview(tplDraft) || '<span style="color:var(--muted)">— ว่าง (จะใช้ข้อความมาตรฐาน) —</span>' }} />
+                            dangerouslySetInnerHTML={{ __html: renderPreview(tplDraft) || tr("<span style=\"color:var(--muted)\">— ว่าง (จะใช้ข้อความมาตรฐาน) —</span>") }} />
                         </div>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           <button type="button" className="pg-btn sm primary" onClick={() => saveTpl(rule)}

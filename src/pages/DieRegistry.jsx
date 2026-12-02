@@ -696,9 +696,9 @@ export default function DieRegistry() {
           /* ⏱️ ความสูงแม่พิมพ์ = ตัวแปรของเวลาเปลี่ยนรุ่น — ยังไม่ครบ = จัดลำดับผลิตให้ประหยัดที่สุดไม่ได้
              (ตั้งใจโชว์จำนวนที่ "ยังไม่รู้" ตรงๆ ไม่ซ่อน ตามกฎความซื่อสัตย์ของจอ) */
           { t: tr("ยังไม่ระบุความสูง"), v: stat.noHeight, warn: stat.noHeight > 0,
-            hint: 'ความสูงแม่พิมพ์ (มม.) ใช้คำนวณเวลาเปลี่ยนรุ่นงานปั๊ม — ยังไม่กรอก = ระบบจัดลำดับให้ประหยัดเวลาไม่ได้' },
+            hint: tr("ความสูงแม่พิมพ์ (มม.) ใช้คำนวณเวลาเปลี่ยนรุ่นงานปั๊ม — ยังไม่กรอก = ระบบจัดลำดับให้ประหยัดเวลาไม่ได้") },
           { t: tr("ยังไม่ระบุรูปแบบชุด"), v: stat.noKind, warn: stat.noKind > 0,
-            hint: 'รูปแบบชุดว่าง = ใบแจ้งซ่อมเติมชนิดอุปกรณ์ให้ไม่ได้ (ถ้าแม่พิมพ์ไม่มีประเภท OP) · กรองด้วยช่อง "รูปแบบชุด" → ยังไม่ระบุ' },
+            hint: tr("รูปแบบชุดว่าง = ใบแจ้งซ่อมเติมชนิดอุปกรณ์ให้ไม่ได้ (ถ้าแม่พิมพ์ไม่มีประเภท OP) · กรองด้วยช่อง \"รูปแบบชุด\" → ยังไม่ระบุ") },
           { t: tr("ชุดที่ข้อมูลไม่ครบ"), v: stat.todo, warn: stat.todo > 0 },
         ].map(c => (
           <div key={c.t} title={tr(c.hint) || undefined} style={{
@@ -930,9 +930,9 @@ export default function DieRegistry() {
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateDiePressLines}
           help={tr('ชื่อในทะเบียนนี้คือค่าที่เก็บใน die_sets.line_name / machines.line_name (text) — แยกจากทะเบียนไลน์ผลิต (production_lines) ตั้งใจไม่ให้ชื่อเครื่องปั๊มโผล่ใน dropdown ไลน์ผลิตทุกหน้า · ปิดใช้ = ไม่โผล่ให้เลือกใหม่ (ชุดเก่ายังอ่านออก)')}
           fields={[
-            { key: 'name', label: tr("ชื่อกลุ่ม/ไลน์"), required: true, placeholder: 'เช่น LINE A ( 800 Ton )' },
-            { key: 'tonnage', label: 'Tonnage', type: 'text', placeholder: 'เช่น 800 Ton', width: 120 },
-            { key: 'ref_production_line', label: tr("ไลน์ผลิตอ้างอิง"), placeholder: 'เช่น HDF1 (ถ้าเป็นไลน์ผลิตจริง)' },
+            { key: 'name', label: tr("ชื่อกลุ่ม/ไลน์"), required: true, placeholder: tr("เช่น LINE A ( 800 Ton )") },
+            { key: 'tonnage', label: 'Tonnage', type: 'text', placeholder: tr("เช่น 800 Ton"), width: 120 },
+            { key: 'ref_production_line', label: tr("ไลน์ผลิตอ้างอิง"), placeholder: tr("เช่น HDF1 (ถ้าเป็นไลน์ผลิตจริง)") },
             { key: 'note', label: tr("หมายเหตุ") },
           ]} />
       </CollapseCard>
@@ -950,7 +950,7 @@ export default function DieRegistry() {
           onChanged={() => { invalidateDieSetKinds(); load(); }}
           help={tr('ประเภท OP = หน้าที่ของแม่พิมพ์ตัวนั้น (ตั้งที่ปุ่มแก้แม่พิมพ์รายตัว) · &quot;ชนิดอุปกรณ์ในใบแจ้งซ่อม&quot; ที่ตั้งตรงนี้ **ชนะ** ค่าของรูปแบบชุด — ใช้กับชุดที่มีแม่พิมพ์ต่างหน้าที่กันในชุดเดียว (เช่น HDF: HYDRO / BENDING / PREFORM) · ว่าง = ใช้ค่าของรูปแบบชุด · ปิดใช้ = ไม่โผล่ให้เลือกใหม่ (แม่พิมพ์เก่ายังอ่านออก)')}
           fields={[
-            { key: 'label', label: tr("ชื่อที่หน้างานเรียก"), required: true, placeholder: 'เช่น Hydroform / ดัด' },
+            { key: 'label', label: tr("ชื่อที่หน้างานเรียก"), required: true, placeholder: tr("เช่น Hydroform / ดัด") },
             { key: 'mo_item_type', label: tr("ชนิดอุปกรณ์ในใบแจ้งซ่อม"), type: 'select', options: dieItemTypeOpts, width: 190 },
           ]} />
       </CollapseCard>
@@ -963,8 +963,8 @@ export default function DieRegistry() {
           onChanged={() => { invalidateDieSetKinds(); setKindsVer(v => v + 1); }}
           help={tr('ตั้งชื่อเป็นคำที่หน้างานเรียกจริงได้เลย (แก้ชื่อทีหลังได้ ชุดเดิมไม่กระทบ) · &quot;ชนิดอุปกรณ์ในใบแจ้งซ่อม&quot; = ค่าที่ใบ MO เติมให้เองเมื่อผู้แจ้งเลือกแม่พิมพ์ในชุดแบบนี้ (ว่าง = ให้ผู้แจ้งเลือกเอง · เพิ่มชื่อใหม่ได้ที่ /mtn-repair แท็บข้อมูลหลัก › ชนิดอุปกรณ์) · ปิดใช้ = ไม่โผล่ให้เลือกใหม่ (ชุดเก่ายังอ่านออก)')}
           fields={[
-            { key: 'label', label: tr("ชื่อที่หน้างานเรียก"), required: true, placeholder: 'เช่น HYDROFORM DIE / แม่พิมพ์ดัด' },
-            { key: 'description', label: tr("คำอธิบาย (ภาษาบ้านๆ)"), placeholder: 'โชว์ใต้ช่องเลือกตอนแก้ชุด' },
+            { key: 'label', label: tr("ชื่อที่หน้างานเรียก"), required: true, placeholder: tr("เช่น HYDROFORM DIE / แม่พิมพ์ดัด") },
+            { key: 'description', label: tr("คำอธิบาย (ภาษาบ้านๆ)"), placeholder: tr("โชว์ใต้ช่องเลือกตอนแก้ชุด") },
             { key: 'mo_item_type', label: tr("ชนิดอุปกรณ์ในใบแจ้งซ่อม"), type: 'select', options: dieItemTypeOpts, width: 190 },
           ]} />
       </CollapseCard>

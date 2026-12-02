@@ -123,7 +123,7 @@ export default function OpenOrderDemandPanel({ q = '' }) {
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    {[['ชิ้นส่วน', 'left'], ['ต้องใช้', 'right'], ['หน้าไลน์มี', 'right'], ['ต้องส่งเพิ่ม', 'right'], ['STORE มี', 'right'], ['จากใบผลิต', 'left']].map(([h, al]) => (
+                    {[[tr("ชิ้นส่วน"), 'left'], [tr("ต้องใช้"), 'right'], [tr("หน้าไลน์มี"), 'right'], [tr("ต้องส่งเพิ่ม"), 'right'], [tr("STORE มี"), 'right'], [tr("จากใบผลิต"), 'left']].map(([h, al]) => (
                       <th key={h} style={{ padding: '8px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: al, whiteSpace: 'nowrap' }}>{tr(h)}</th>
                     ))}
                   </tr>

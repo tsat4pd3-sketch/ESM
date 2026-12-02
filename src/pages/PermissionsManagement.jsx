@@ -647,7 +647,7 @@ export default function PermissionsManagement() {
               {tr("ต้องการให้ใครเข้าหน้าไหนได้ ให้ติ๊กที่")} <strong>{tr('role เดิมของเขา')}</strong> {tr("ในตารางนี้ · แล้วค่อยไปเพิ่มอำนาจ แก้/อนุมัติ ให้เขาที่แท็บ")} <strong>"{tr("สิทธิ์การทำงาน")}"</strong> {tr("คอลัมน์แอดมินหน่วยงาน")}
             </div>
           </div>
-          {renderPermTable(pageGroups, 'หน้า', PAGE_COLS)}
+          {renderPermTable(pageGroups, tr("หน้า"), PAGE_COLS)}
         </>
       )}
 
@@ -657,7 +657,7 @@ export default function PermissionsManagement() {
             <strong style={{ color: 'var(--accent2)' }}>{tr('หมายเหตุ:')}</strong>{' '}
             {tr("สิทธิ์รายการย่อยเหล่านี้จะมีผลจริงกับแต่ละหน้า")} <strong>{tr('เมื่อหน้านั้นถูกอัปเดตให้อ่านค่าจากระบบนี้')}</strong> ({tr("กำลังทยอยเปิดใช้ทีละหน้า) — ระหว่างนี้หน้าที่ยังไม่อัปเดตจะยึดตามพฤติกรรมเดิม ค่าที่ตั้งไว้ตรงนี้จะถูกใช้ทันทีที่หน้านั้นเปิดใช้ระบบใหม่")}
           </div>
-          {renderPermTable(actionGroups, 'การทำงาน')}
+          {renderPermTable(actionGroups, tr("การทำงาน"))}
         </>
       )}
     </Page>

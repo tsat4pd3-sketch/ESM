@@ -40,8 +40,8 @@ export default function StoreNotifyBar({ bar, busy = false, onOpen, onDismiss, o
       </div>
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         {err
-          ? <>{onRetry && btn('ลองใหม่', onRetry, true)}{btn('ปิด', onDismiss)}</>
-          : (!loading || res) && <>{btn(send ? 'ดู / แจ้งสโตร์' : 'ดูรายละเอียด', onOpen, true)}{btn('ไว้ทีหลัง', onDismiss)}</>}
+          ? <>{onRetry && btn(tr("ลองใหม่"), onRetry, true)}{btn(tr("ปิด"), onDismiss)}</>
+          : (!loading || res) && <>{btn(send ? tr("ดู / แจ้งสโตร์") : tr("ดูรายละเอียด"), onOpen, true)}{btn(tr("ไว้ทีหลัง"), onDismiss)}</>}
       </div>
     </div>
   );

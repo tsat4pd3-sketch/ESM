@@ -224,7 +224,7 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
 
       {step === 'preview' && plan && (<>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-          {[['ขั้นงาน (OP)', plan.ops.length], ['PFMEA', plan.fmea.length], ['Control Plan', plan.cp.length], ['ประวัติแก้ไข', plan.revisions.length]].map(([k, v]) => (
+          {[[tr("ขั้นงาน (OP)"), plan.ops.length], ['PFMEA', plan.fmea.length], ['Control Plan', plan.cp.length], [tr("ประวัติแก้ไข"), plan.revisions.length]].map(([k, v]) => (
             <div key={k} style={{ flex: '1 1 150px', padding: 10, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>{k}</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: v ? 'var(--accent)' : 'var(--muted)' }}>{v}</div>

@@ -410,7 +410,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         {errList(errsAt('roles'))}
       </div>}
 
-      <CollapseCard id="wf-designer-advanced" storePrefix="wfd" title="⚙️ ตั้งค่าขั้นสูง (รหัสใบ · เลขที่ใบ · ผูกกับเอกสารในระบบ)"
+      <CollapseCard id="wf-designer-advanced" storePrefix="wfd" title={tr("⚙️ ตั้งค่าขั้นสูง (รหัสใบ · เลขที่ใบ · ผูกกับเอกสารในระบบ)")}
         defaultOpen={!!s.binding || sectionHasErr('advanced') || sectionHasErr('binding')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, alignItems: 'end' }}>
           <Field label={tr('รหัสใบงาน (ระบบตั้งให้)')} hint={tr('ใช้ภายในระบบ ไม่ใช่เลข Revision · เปลี่ยนไม่ได้หลังเผยแพร่')}>

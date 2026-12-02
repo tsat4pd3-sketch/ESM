@@ -370,7 +370,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>
             {tr("ไฟล์ flow ตั้ง env ของ Node-RED ชื่อ")} <code>{envVarName(src)}</code>
-            {hasEnergy && ' · แม่แบบค่าไฟ = schema TSS Smart Energy'}{hasMachine && ' · แม่แบบเครื่องจักร = Node-RED OEE PD2 (oee_stop / oee_piece)'}
+            {hasEnergy && tr(" · แม่แบบค่าไฟ = schema TSS Smart Energy")}{hasMachine && tr(" · แม่แบบเครื่องจักร = Node-RED OEE PD2 (oee_stop / oee_piece)")}
           </div>
         </div>
       </div>

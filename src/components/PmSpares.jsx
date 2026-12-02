@@ -159,7 +159,7 @@ export function PlanSparesModal({ row, canEdit, canIssue, byName, byUid, onClose
                 <tr key={i.line.id}>
                   <td style={td}>
                     <b style={{ color: 'var(--text)' }}>{i.part?.name || tr('อะไหล่ถูกลบจากทะเบียน')}</b>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{[i.part?.code, i.part?.shelf && `ชั้น ${i.part.shelf}`].filter(Boolean).join(' · ') || '—'}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{[i.part?.code, i.part?.shelf && `${tr("ชั้น")} ${i.part.shelf}`].filter(Boolean).join(' · ') || '—'}</div>
                   </td>
                   <td style={td}>
                     {canEdit
@@ -282,7 +282,7 @@ function SpareDemandModal({ demand, error, onClose, onOpenPlan }) {
               <tr key={r.part.id}>
                 <td style={td}>
                   <b style={{ color: 'var(--text)' }}>{r.part.name}</b>
-                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{[r.part.code, r.part.shelf && `ชั้น ${r.part.shelf}`].filter(Boolean).join(' · ') || '—'}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{[r.part.code, r.part.shelf && `${tr("ชั้น")} ${r.part.shelf}`].filter(Boolean).join(' · ') || '—'}</div>
                 </td>
                 <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{fmtN(r.needQty)} {r.part.unit || ''}{r.estimate && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('≈ ประมาณเผื่อ (นับตามวันเดิน)')}</div>}</td>
                 <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{fmtN(r.stock)}</td>

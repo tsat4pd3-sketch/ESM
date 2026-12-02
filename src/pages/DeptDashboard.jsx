@@ -589,7 +589,7 @@ function MaintenanceView({ d, ctx }) {
     </Section>
 
     <Section title={tr('ทางลัด')}>
-      <Links navigate={navigate} items={[['/tv?dept=maintenance', '📺 Andon Board (จอแขวน)', callMtn.length || null], ['/mtn-repair', '🛠️ แจ้งซ่อม MO', scopedMo.length], ['/pm?tab=plan', ("📅 " + tr("แผน PM")), overdue.length], ['/pm?tab=forecast', '🔧 PM ล่วงหน้า'], ['/daily-checker', '✅ Daily Checker'], ['/mtn-layout', '🗺️ ผังเครื่องจักร']]} />
+      <Links navigate={navigate} items={[['/tv?dept=maintenance', tr("📺 Andon Board (จอแขวน)"), callMtn.length || null], ['/mtn-repair', tr("🛠️ แจ้งซ่อม MO"), scopedMo.length], ['/pm?tab=plan', ("📅 " + tr("แผน PM")), overdue.length], ['/pm?tab=forecast', tr("🔧 PM ล่วงหน้า")], ['/daily-checker', '✅ Daily Checker'], ['/mtn-layout', tr("🗺️ ผังเครื่องจักร")]]} />
     </Section>
   </>);
 }
@@ -705,7 +705,7 @@ function StoreView({ d, ctx }) {
     </Section>
 
     <Section title={tr('ทางลัด')}>
-      <Links navigate={navigate} items={[['/line-stock', '📦 Store'], ['/store-monitor', '🚨 เฝ้าระวังสต๊อก', under.length], ['/heijunka', '🎴 Kanban'], ['/customer-demand', '🚚 Delivery'], ['/rundown-stock', '📉 Rundown']]} />
+      <Links navigate={navigate} items={[['/line-stock', '📦 Store'], ['/store-monitor', tr("🚨 เฝ้าระวังสต๊อก"), under.length], ['/heijunka', '🎴 Kanban'], ['/customer-demand', '🚚 Delivery'], ['/rundown-stock', '📉 Rundown']]} />
     </Section>
   </>);
 }
@@ -890,9 +890,9 @@ function QaView({ d, ctx }) {
     <Section title={tr('ทางลัด')}>
       <Links navigate={navigate} items={[['/qa', '🔍 Quality Control'],
         // คิวอนุมัติ 4M ทั้งก้อน — from = ใบเก่าสุด (d.fourM เรียงวันจากเก่าไปใหม่) ให้เห็นครบทุกใบที่ค้าง
-        [`${FOURM_TAB}&status=pending_qa${d.fourM.length ? `&from=${d.fourM[0].work_date}` : ''}`, '📝 4M รออนุมัติ', d.fourM.length],
-        ['/qa?tab=claims', '📮 เคลมลูกค้า', claimOpen.length], ['/qa?tab=capa', '🛠 8D / CAPA', capaOpen.length], ['/pe-docs', '📐 PFMEA / Control Plan', d.crOpen],
-        ['/qa-setup', '📐 มาตรฐานการตรวจ'], ['/daily-checker?tab=lpa', '📋 LPA', lpaIssues.length], ['/scrap-report', '♻️ ใบรายงานของเสีย'], ['/event-log', '⚡ CQI-15']]} />
+        [`${FOURM_TAB}&status=pending_qa${d.fourM.length ? `&from=${d.fourM[0].work_date}` : ''}`, tr("📝 4M รออนุมัติ"), d.fourM.length],
+        ['/qa?tab=claims', tr("📮 เคลมลูกค้า"), claimOpen.length], ['/qa?tab=capa', '🛠 8D / CAPA', capaOpen.length], ['/pe-docs', '📐 PFMEA / Control Plan', d.crOpen],
+        ['/qa-setup', tr("📐 มาตรฐานการตรวจ")], ['/daily-checker?tab=lpa', '📋 LPA', lpaIssues.length], ['/scrap-report', tr("♻️ ใบรายงานของเสีย")], ['/event-log', '⚡ CQI-15']]} />
     </Section>
   </>);
 }

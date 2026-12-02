@@ -448,7 +448,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
           <button type="button" className="pg-btn" onClick={() => navigate('/factory-map')} style={S.viewBtn(false)}>{tr('กลับผังรวมโรงงาน')}</button>
         )}
         tabs={[
-          !setupMode && { key: 'overview', label: 'ภาพรวมทั้งโรงงาน' },
+          !setupMode && { key: 'overview', label: tr("ภาพรวมทั้งโรงงาน") },
           { key: 'production', label: tr("ไลน์ผลิต") },
           { key: 'facility', label: 'Facility / Utility' },
         ]}

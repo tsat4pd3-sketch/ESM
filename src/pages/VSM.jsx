@@ -585,12 +585,12 @@ export default function VSM() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, alignContent: 'start' }}>
             {[
-              ['title', 'หัวเรื่อง A3', 'เช่น ลด Lead time สาย REINF ASY BDY SD RR', 2],
-              ['background', '① ความเป็นมา / เหตุผลที่ต้องทำ', 'ทำไมต้องทำเรื่องนี้ · กระทบใคร · เกี่ยวกับนโยบายอะไร', 4],
-              ['target', '③ เป้าหมาย (วัดได้)', 'เช่น ลด PLT จาก 81 → 60 วัน ภายใน ธ.ค.', 3],
-              ['rootCause', '④ วิเคราะห์สาเหตุราก (5 Why / ก้างปลา)', 'ทำไม → ทำไม → ทำไม …', 4],
-              ['countermeasures', '⑤ มาตรการแก้ไข', 'จะแก้ที่จุดไหน ด้วยวิธีอะไร', 4],
-              ['followup', '⑦ ติดตามผล', 'วัดผลเมื่อไหร่ ด้วยตัวชี้วัดอะไร ใครตรวจ', 3],
+              ['title', tr("หัวเรื่อง A3"), tr("เช่น ลด Lead time สาย REINF ASY BDY SD RR"), 2],
+              ['background', tr("① ความเป็นมา / เหตุผลที่ต้องทำ"), tr("ทำไมต้องทำเรื่องนี้ · กระทบใคร · เกี่ยวกับนโยบายอะไร"), 4],
+              ['target', tr("③ เป้าหมาย (วัดได้)"), tr("เช่น ลด PLT จาก 81 → 60 วัน ภายใน ธ.ค."), 3],
+              ['rootCause', tr("④ วิเคราะห์สาเหตุราก (5 Why / ก้างปลา)"), tr("ทำไม → ทำไม → ทำไม …"), 4],
+              ['countermeasures', tr("⑤ มาตรการแก้ไข"), tr("จะแก้ที่จุดไหน ด้วยวิธีอะไร"), 4],
+              ['followup', tr("⑦ ติดตามผล"), tr("วัดผลเมื่อไหร่ ด้วยตัวชี้วัดอะไร ใครตรวจ"), 3],
             ].map(([k, label, ph, rows]) => (
               <div key={k} style={{ gridColumn: k === 'title' ? '1 / -1' : undefined }}>
                 <label style={{ fontSize: 11.5, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{label}</label>
@@ -613,7 +613,7 @@ export default function VSM() {
             </div>
             {(a3.plan || []).map((r, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 140px 120px 110px 32px', gap: 6, marginBottom: 5 }}>
-                {[['what', 'สิ่งที่ต้องทำ'], ['who', 'ผู้รับผิดชอบ'], ['when', 'กำหนดเสร็จ'], ['status', 'สถานะ']].map(([f, ph]) => (
+                {[['what', tr("สิ่งที่ต้องทำ")], ['who', tr("ผู้รับผิดชอบ")], ['when', tr("กำหนดเสร็จ")], ['status', tr("สถานะ")]].map(([f, ph]) => (
                   f === 'who'
                     // ผู้รับผิดชอบเลือกจากทะเบียนคน — พิมพ์เองได้ (เจ้าของแผน A3 เป็นชื่อทีมได้) (2026-09-07)
                     ? <PersonSelect key={f} value={r.who || ''} placeholder={ph} allowFree freeHint={tr("ระบุเป็นชื่อทีมได้")}
@@ -777,7 +777,7 @@ export default function VSM() {
               </div>
             ))}
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
-              %VA = VA ÷ (VA + NVA) × 100 &nbsp;โดย NVA = PLT × A/T
+              {tr("%VA = VA ÷ (VA + NVA) × 100  โดย NVA = PLT × A/T")}
               <br />({tr("สูตรเดียวกับใบ VSM กระดาษของบริษัท")})
             </div>
           </div>
@@ -796,15 +796,15 @@ export default function VSM() {
         // แปลผล OEE สดต่อกล่อง — "ประเมินไม่ได้" ต้องบอกเหตุผล ห้ามโชว์ 0 (กฎ null + เหตุผล)
         const liveOeeOf = lv => {
           if (!lv || lv.status === 'unknown') return { v: null, note: lv?.reason || '—' };
-          if (lv.status === 'idle') return { v: null, note: 'ยังไม่เปิดกะวันนี้' };
-          if (lv.status === 'closed') return { v: lv.closedOee, note: 'กะปิดแล้ว · ค่าที่ stamp' };
-          if (!lv.live) return { v: null, note: 'ยังประเมินไม่ได้ — กะต้องเปิดเกิน 10 นาที (และกะต้องมีเวลาเริ่ม)' };
+          if (lv.status === 'idle') return { v: null, note: tr("ยังไม่เปิดกะวันนี้") };
+          if (lv.status === 'closed') return { v: lv.closedOee, note: tr("กะปิดแล้ว · ค่าที่ stamp") };
+          if (!lv.live) return { v: null, note: tr("ยังประเมินไม่ได้ — กะต้องเปิดเกิน 10 นาที (และกะต้องมีเวลาเริ่ม)") };
           if (lv.live.noOutput) return { v: null, note: `${tr("ยังไม่ผลิตชิ้นแรก")} · A ${lv.live.A}%` };
           if (lv.live.noCt) return { v: null, note: `${tr("ชิ้นงานยังไม่ตั้ง CT — ประเมิน P ไม่ได้")} · A ${lv.live.A}%` };
           return {
             v: lv.live.oee,
             note: `A ${lv.live.A} · P ${lv.live.P} · Q ${lv.live.Q}`
-              + (lv.live.qtyNoCt ? ' · ⚠CT ไม่ครบ' : '') + (lv.live.pOver ? ' · ⚠%P ตัน' : ''),
+              + (lv.live.qtyNoCt ? tr(" · ⚠CT ไม่ครบ") : '') + (lv.live.pOver ? tr(" · ⚠%P ตัน") : ''),
           };
         };
         return <>

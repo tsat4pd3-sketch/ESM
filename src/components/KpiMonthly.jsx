@@ -196,7 +196,7 @@ function ChartModal({ c, curIdx, onClose }) {
               domain={focus ? focus.domain : [0, 'auto']} ticks={focus ? focus.ticks : undefined} allowDataOverflow={!!focus} />
             {c.target != null && (
               <ReferenceLine y={c.target} stroke="#f59e0b" strokeDasharray="6 4"
-                label={{ value: `เป้า ${c.dir === 'down' ? '≤' : '≥'} ${Number(c.target).toLocaleString(undefined, { maximumFractionDigits: 1 })}`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 12, fontWeight: 800 }} />
+                label={{ value: `${tr("เป้า")} ${c.dir === 'down' ? '≤' : '≥'} ${Number(c.target).toLocaleString(undefined, { maximumFractionDigits: 1 })}`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 12, fontWeight: 800 }} />
             )}
             {c.kind === 'bar' ? (
               <Bar dataKey="v" fill={CELL_BAR_FILL} radius={[4, 4, 0, 0]} {...chartAnim()}>
@@ -1348,8 +1348,8 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                                   <span title={`${tr("เทียบผลกับแผน \"ถึงเดือนที่")} ${pg.upTo}" ${tr("ด้วยวิธีรวมของ KPI นี้")} (${summaryModeLabel(pg.mode)})`
                                     + `\n${tr("ผล")} ${fmtKpi(pg.actual, d2)} · ${tr("แผน")} ${fmtKpi(pg.plan, d2)} · ${tr("เทียบจาก")} ${pg.months} ${tr("เดือน")}`
                                     + (pg.skipped ? ` (${tr("ข้าม")} ${pg.skipped} ${tr("เดือนที่มีผลแต่ยังไม่ตั้งแผน")})` : '')
-                                    + (pg.approx ? '\n⚠ KPI นี้คิดจากยอดรวมทั้งปี แต่แผนไม่มียอดดิบให้หาร — ใช้ค่าเฉลี่ยแทน' : '')
-                                    + '\nนี่ไม่ใช่คะแนนทางการ — คะแนน 1/0.5/0 ตัดสินจากเป้าทั้งปีเหมือนเดิม'}>
+                                    + (pg.approx ? tr("\n⚠ KPI นี้คิดจากยอดรวมทั้งปี แต่แผนไม่มียอดดิบให้หาร — ใช้ค่าเฉลี่ยแทน") : '')
+                                    + tr("\nนี่ไม่ใช่คะแนนทางการ — คะแนน 1/0.5/0 ตัดสินจากเป้าทั้งปีเหมือนเดิม")}>
                                     <b>{pg.onTrack == null ? '↔' : pg.onTrack ? '▲' : '▼'}</b>{' '}
                                     {pg.onTrack == null ? tr("เป้ายังไม่ระบุทิศทาง") : pg.onTrack ? tr("ตามแผน") : tr("ช้ากว่าแผน")}
                                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
@@ -1398,7 +1398,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                         {ak && ak.key === 'mtbf' && autoSeries && (
                           <tr style={{ background: 'var(--bg2)', opacity: 0.85 }}>
                             <td style={{ ...tdSt, textAlign: 'left', whiteSpace: 'normal', fontSize: 11, color: 'var(--muted)' }}
-                              title={'เวลาที่เดินได้ ÷ จำนวนครั้งที่เสีย = เดินได้นานแค่ไหนถึงจะเสียอีกครั้ง\nสูตรทางการหารด้วยจำนวนเครื่อง จึงได้ ~730 ทุกเดือนไม่ว่าจะเสียมากหรือน้อย'}>
+                              title={tr("เวลาที่เดินได้ ÷ จำนวนครั้งที่เสีย = เดินได้นานแค่ไหนถึงจะเสียอีกครั้ง\nสูตรทางการหารด้วยจำนวนเครื่อง จึงได้ ~730 ทุกเดือนไม่ว่าจะเสียมากหรือน้อย")}>
                               ⏱️ <b>{tr('ชม.เดินต่อการเสีย 1 ครั้ง')}</b> {tr('· [(730 × เครื่อง) − ชม.เสีย] ÷')} <b>{tr('จำนวนครั้งที่เสีย')}</b>
                               <div style={{ fontSize: 11 }}>{tr('ไม่ใช่ค่าทางการ — ไว้ดูว่าเดือนไหนแย่จริง (แถวบนคือค่าที่ส่งกลุ่ม)')}</div>
                             </td>
@@ -1532,7 +1532,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       {/* 💰 ตัวเลขฐานจากบัญชี/SAP (15/10) — คนกลางกรอกค่ากลางที่ ทั้งโรงงาน · หน่วยกรอกยอดเงินของตัวเอง · KPI สูตรคำนวณเอง */}
       {!kpiMissing && allDefs && (
         <KpiBaseInputsPanel year={year} scope={kpiScope} org={org} rows={baseRows} base={baseIndex} canManage={canManage} onChanged={reloadBase}
-          onGoPlant={() => setScope({ ...PLANT })} blockText={canManageKpi && !scopeWrite.ok ? writeBlockText(scopeWrite, { what: 'ตัวเลขฐานของขอบเขตนี้', unit: scopeOwner }) : ''}
+          onGoPlant={() => setScope({ ...PLANT })} blockText={canManageKpi && !scopeWrite.ok ? writeBlockText(scopeWrite, { what: tr("ตัวเลขฐานของขอบเขตนี้"), unit: scopeOwner }) : ''}
           defaultOpen={isPlant(kpiScope) || (allDefs || []).some(d => formulaOfDef(d))} />
       )}
       {/* ═══ 📋 สถานะใบ KPI (25/11 · user: "ทั้งแจ้งเตือน ทั้ง selector ปนกันไปหมด") ═══
@@ -1686,9 +1686,9 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                 const tipCat = tr('ดู/แก้ชื่อ KPI ในทะเบียน — แก้ชื่อแล้วเปลี่ยนพร้อมกันทุกปีทุกส่วนงาน');
                 return (
                   <OverflowMenu items={[
-                    { key: 'plan', icon: '📅', label: 'แสดงแถวแผนประกอบ', badge: showPlan ? '✓' : null, onClick: () => setShowPlan(v => !v), title: tipPlan },
-                    { key: 'copy', icon: '📋', label: copying ? 'กำลังคัดลอก…' : 'คัดลอกชุด KPI จากปีอื่น', onClick: copyFromYear, disabled: copying, hidden: !canManage || catMissing, title: tipCopy },
-                    { key: 'cat', icon: '🗂', label: 'ทะเบียนชื่อ KPI', badge: catalog.length, onClick: () => setShowCat(true), hidden: !canManage || catMissing, title: tipCat },
+                    { key: 'plan', icon: '📅', label: tr("แสดงแถวแผนประกอบ"), badge: showPlan ? '✓' : null, onClick: () => setShowPlan(v => !v), title: tipPlan },
+                    { key: 'copy', icon: '📋', label: copying ? tr("กำลังคัดลอก…") : tr("คัดลอกชุด KPI จากปีอื่น"), onClick: copyFromYear, disabled: copying, hidden: !canManage || catMissing, title: tipCopy },
+                    { key: 'cat', icon: '🗂', label: tr("ทะเบียนชื่อ KPI"), badge: catalog.length, onClick: () => setShowCat(true), hidden: !canManage || catMissing, title: tipCat },
                   ]} />
                 );
               })()}
@@ -1888,7 +1888,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           )}
           <InfoMore id="kpi-table-backfill" size={11} lead={tr("ลงย้อนหลังได้ — เลือกปีที่หัวเพจ")} label={tr('วิธีกรอกย้อนหลัง · คัดลอกชุด KPI')} style={{ marginTop: 8 }}>
             {tr("กรอกได้ครบทั้ง 12 เดือน (ไม่ล็อกเฉพาะเดือนปัจจุบัน) · ปีที่ยังไม่มีชุด KPI กด")} <b>{tr('คัดลอกชุด KPI จากปีอื่น')}</b> {tr("(เมนู ⋯) จะได้รายการเดิมมาทั้งชุดโดยไม่ต้องพิมพ์ชื่อใหม่")}
-            {!catMissing && ' · ชื่อ KPI ผูกกับทะเบียนกลาง ⇒ เทียบข้ามปีได้แม้เปลี่ยนชื่อทีหลัง'}
+            {!catMissing && tr(" · ชื่อ KPI ผูกกับทะเบียนกลาง ⇒ เทียบข้ามปีได้แม้เปลี่ยนชื่อทีหลัง")}
           </InfoMore>
           <InfoMore id="kpi-monthly-howto" size={11} lead={tr("กรอกแล้วบันทึกทันทีตอนออกจากช่อง")} label={tr('วิธีกรอก · ความหมายสัญลักษณ์')} style={{ marginTop: 8 }}>
             (Enter/{tr("คลิกที่อื่น) · ลบค่า = เว้นว่าง")} ·

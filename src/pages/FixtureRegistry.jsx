@@ -612,7 +612,7 @@ export default function FixtureRegistry() {
           {!points.length ? (
             <div style={{ fontSize: 13, color: 'var(--muted)' }}>
               {tr("ยังไม่มีจุดในทะเบียนของฟิกเจอร์ตัวนี้")}
-              {canManage && ' — กด “สร้างจากแม่แบบ” เพื่อเริ่มเร็วที่สุด'}
+              {canManage && tr(" — กด “สร้างจากแม่แบบ” เพื่อเริ่มเร็วที่สุด")}
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>

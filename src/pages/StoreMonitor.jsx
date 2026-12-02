@@ -133,7 +133,7 @@ export default function StoreMonitor() {
     <Page top="flush">
       <PageHeader title={tr('เฝ้าระวังสต๊อก & รอบส่ง (Abnormality Monitor)')} icon="🚨"
         sub={tr('จับความผิดปกติของสต๊อก/รอบส่ง แล้วสรุปเป็น จะขาด / ล้น (แนวคิด TEI-TEI ของ Toyota)')}
-        tools={[{ key: 'refresh', label: 'รีเฟรช', onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */ />
+        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */ />
 
 
       {/* UI-STANDARD 2026-09-24 — ไลน์ (ขอบเขต) ก่อน → ชนิดเรื่อง (Segmented) */}
@@ -158,10 +158,10 @@ export default function StoreMonitor() {
           และตัวเลขพวกนี้นับจาก `scoped` ที่ผ่านตัวกรองแล้ว ⇒ อยู่ใต้แถบกรองอ่านตรงกว่า */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
         {[
-          { icon: '🟥', label: 'จะขาด (Shortage)', value: nShort, warn: nShort > 0, tone: 'var(--red)' },
-          { icon: '🟧', label: 'ล้น (Over stock)', value: nOver, warn: nOver > 0, tone: 'var(--amber)' },
-          { icon: '⏰', label: 'รอบส่งเลยเวลา', value: nLate, warn: nLate > 0, tone: 'var(--red)' },
-          { icon: '📊', label: 'รายการทั้งหมด', value: scoped.length, tone: 'var(--text)' },
+          { icon: '🟥', label: tr("จะขาด (Shortage)"), value: nShort, warn: nShort > 0, tone: 'var(--red)' },
+          { icon: '🟧', label: tr("ล้น (Over stock)"), value: nOver, warn: nOver > 0, tone: 'var(--amber)' },
+          { icon: '⏰', label: tr("รอบส่งเลยเวลา"), value: nLate, warn: nLate > 0, tone: 'var(--red)' },
+          { icon: '📊', label: tr("รายการทั้งหมด"), value: scoped.length, tone: 'var(--text)' },
         ].map(c => (
           <div key={c.label} style={{ flex: '1 1 140px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {tr(c.label)}</div>
@@ -202,7 +202,7 @@ export default function StoreMonitor() {
                 /* ป้ายสถานะบอกอาการเจาะจง (ต่ำกว่า Min / เกิน Max / เลยเวลา) — เดิมมี 2 ป้าย
                    ("ต่ำกว่า Min" + "จะขาด") ซึ่งพูดเรื่องเดียวกัน · สีบอก shortage/over อยู่แล้ว */
                 status={{ label: f.title, color: tone, bg: `${tint(tone, 'dim')}`, border: `${tint(tone, 'line')}` }}
-                aside={{ label: red ? 'ไลน์ที่จะขาด' : 'ไลน์ที่ล้น', value: f.line || 'ทุกไลน์รวมกัน' }}
+                aside={{ label: red ? tr("ไลน์ที่จะขาด") : tr("ไลน์ที่ล้น"), value: f.line || tr("ทุกไลน์รวมกัน") }}
                 rows={[{ k: tr("เคส"), v: `${f.code} · ${red ? 'Shortage' : 'Over stock'}` }]}
                 note={f.detail}
                 alert={blink} />

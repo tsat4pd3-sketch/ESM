@@ -204,9 +204,9 @@ export default function GestureCam({ onGesture, onError }) {
         </div>
       )}
       <div style={{ padding: '5px 8px', fontSize: 11, color: 'var(--text2)', background: 'var(--bg2)', lineHeight: 1.5 }}>
-        {status === 'loading' && '⏳ กำลังโหลดโมเดล…'}
+        {status === 'loading' && tr("⏳ กำลังโหลดโมเดล…")}
         {status === 'running' && <>☝️ {tr("ชี้ ◀▶ = เปลี่ยนวาระ · ชี้ ▲▼ = เลื่อน · ✊ ค้าง = ออก")}</>}
-        {status === 'error' && '⚠️ เปิดกล้องไม่สำเร็จ — เช็คสิทธิ์กล้องของเบราว์เซอร์'}
+        {status === 'error' && tr("⚠️ เปิดกล้องไม่สำเร็จ — เช็คสิทธิ์กล้องของเบราว์เซอร์")}
       </div>
     </div>
   );

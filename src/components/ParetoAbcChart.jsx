@@ -202,7 +202,7 @@ export default function ParetoAbcChart({
             เปลี่ยนทั้งลำดับและการแบ่งกลุ่ม ABC (ไม่ใช่แค่โชว์ตัวเลขเพิ่ม) */}
         {hasMoney && (
           <div style={{ flexShrink: 0, display: 'flex', gap: 4, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 2 }}>
-            {[['value', unit], ['baht', '฿ บาท']].map(([k, lb]) => (
+            {[['value', unit], ['baht', tr("฿ บาท")]].map(([k, lb]) => (
               <button key={k} onClick={() => setMeasure(k)}
                 title={k === 'baht' ? tr("เรียงตามมูลค่าความสูญเสีย (นาที/60 × activity rate ของไลน์)") : `${tr("เรียงตาม")}${unit}`}
                 style={{ background: measure === k ? 'var(--accent)' : 'transparent', color: measure === k ? 'var(--accent-ink)' : 'var(--text2)',
@@ -337,7 +337,7 @@ export default function ParetoAbcChart({
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10, lineHeight: 1.7 }}>
                 <b style={{ color: ABC.A.color }}>A</b> = {tr("สะสมถึง 80% แรก — แก้กลุ่มนี้ได้ผลมากที่สุด")} · <b style={{ color: ABC.B.color }}>B</b> = 80–95% · <b style={{ color: ABC.C.color }}>C</b> = 5% {tr("สุดท้าย")}
-                {dims.length > 0 && ' · คลิกแถวเพื่อเจาะลึก'}
+                {dims.length > 0 && tr(" · คลิกแถวเพื่อเจาะลึก")}
               </div>
             </div>
           </div>

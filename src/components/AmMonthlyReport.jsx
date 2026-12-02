@@ -472,7 +472,7 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
                   }
                   const v = signVerdict(r.line_name)
                   const w = lineWrite(r.line_name)
-                  const why = v.code === 'scope' ? writeBlockText(w, { what: 'การลงนามของไลน์นี้', unit: r.line_name }) : amMonthlySignoffText(v, { opensOn: mc.opensOn })
+                  const why = v.code === 'scope' ? writeBlockText(w, { what: tr("การลงนามของไลน์นี้"), unit: r.line_name }) : amMonthlySignoffText(v, { opensOn: mc.opensOn })
                   return (
                     <div key={r.line_name} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '6px 10px', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)' }}>
                       <b style={{ minWidth: 140, fontSize: 12, color: 'var(--text)' }}>{lineLabel}</b>

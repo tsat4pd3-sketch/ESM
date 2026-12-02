@@ -265,7 +265,7 @@ export default function PmForecast() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 860 }}>
               <thead>
                 <tr style={{ background: 'var(--bg3)', color: 'var(--muted)', textAlign: 'left' }}>
-                  {['ไลน์ / อุปกรณ์', 'ชนิด', 'ความคืบหน้า', 'คาดวัน PM', 'อีก', 'ระยะ PM (ชม.)', 'lead (วัน)', 'เผื่อ %', 'buffer (ชิ้น)', ...(canCoord ? ['ประสานงาน'] : [])].map(h => <th key={h} style={{ padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(h)}</th>)}
+                  {[tr("ไลน์ / อุปกรณ์"), tr("ชนิด"), tr("ความคืบหน้า"), tr("คาดวัน PM"), tr("อีก"), tr("ระยะ PM (ชม.)"), tr("lead (วัน)"), tr("เผื่อ %"), tr("buffer (ชิ้น)"), ...(canCoord ? [tr("ประสานงาน")] : [])].map(h => <th key={h} style={{ padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(h)}</th>)}
                 </tr>
               </thead>
               <tbody>

@@ -27,8 +27,8 @@ export default function PlanSlipFrame({
   if (planUnknown) {
     if (leftPct == null) return null;
     return (
-      <div title={'ระบบคำนวณกรอบคิวอุดมคติของใบนี้ไม่ได้ — ยังไม่รู้ cycle time\n'
-        + '— ไม่ใช่ "อยู่ในกรอบ" และไม่ใช่ "ไม่มีแผน" · ไปกรอก CT ที่ Product Master'}
+      <div title={tr("ระบบคำนวณกรอบคิวอุดมคติของใบนี้ไม่ได้ — ยังไม่รู้ cycle time\n")
+        + tr("— ไม่ใช่ \"อยู่ในกรอบ\" และไม่ใช่ \"ไม่มีแผน\" · ไปกรอก CT ที่ Product Master")}
         style={{
           position: 'absolute', top: 1, bottom: 1, left: `${leftPct}%`, width: 0,
           borderLeft: '2px dotted var(--muted)', opacity: 0.8, zIndex: 1, pointerEvents: 'none',

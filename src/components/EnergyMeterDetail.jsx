@@ -188,7 +188,7 @@ export default function EnergyMeterDetail({ m, machines, boardMeters, totalToday
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{tr('กราฟสด ·')} {m.label}</div>
             <div role="radiogroup" aria-label={tr('ช่วงกราฟ')} style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
-              {[[60, '60 นาที'], [1440, '24 ชม.']].map(([v, l]) => (
+              {[[60, tr("60 นาที")], [1440, tr("24 ชม.")]].map(([v, l]) => (
                 <button key={v} type="button" role="radio" aria-checked={win === v} className={`pg-btn${win === v ? ' primary' : ''}`} onClick={() => setWin(v)}>{tr(l)}</button>
               ))}
             </div>
@@ -205,7 +205,7 @@ export default function EnergyMeterDetail({ m, machines, boardMeters, totalToday
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="t" type="number" domain={xDomain} scale="time" tick={false} height={4} />
                     <YAxis width={yW} tick={axisTick()} tickFormatter={fmtAxis} domain={[0, (max) => Math.max(max, m.limitKw || 0) * 1.05]} />
-                    <Tooltip {...tooltipProps()} labelFormatter={dayLabel} formatter={(v) => [`${fmt(v, 2)} kW`, 'กำลังไฟ']} />
+                    <Tooltip {...tooltipProps()} labelFormatter={dayLabel} formatter={(v) => [`${fmt(v, 2)} kW`, tr("กำลังไฟ")]} />
                     {m.limitKw != null && <ReferenceLine y={m.limitKw} stroke={BAD} strokeDasharray="6 4" />}
                     <Line type="monotone" dataKey="kw" stroke={GOOD} dot={false} strokeWidth={1.8} {...chartAnim()} connectNulls={false} />
                   </LineChart>
@@ -216,7 +216,7 @@ export default function EnergyMeterDetail({ m, machines, boardMeters, totalToday
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="t" type="number" domain={xDomain} scale="time" tickFormatter={hhmm} tick={axisTick()} minTickGap={40} />
                     <YAxis width={yW} tick={axisTick()} tickFormatter={fmtAxis} domain={[0, (max) => Math.max(max, m.limitA || 0) * 1.05]} />
-                    <Tooltip {...tooltipProps()} labelFormatter={dayLabel} formatter={(v) => [`${fmt(v, 1)} A`, 'กระแส']} />
+                    <Tooltip {...tooltipProps()} labelFormatter={dayLabel} formatter={(v) => [`${fmt(v, 1)} A`, tr("กระแส")]} />
                     {m.limitA != null && <ReferenceLine y={m.limitA} stroke={BAD} strokeDasharray="6 4" />}
                     <Line type="monotone" dataKey="a" stroke={ACC} dot={false} strokeWidth={1.8} {...chartAnim()} connectNulls={false} />
                   </LineChart>
@@ -285,7 +285,7 @@ export default function EnergyMeterDetail({ m, machines, boardMeters, totalToday
                   <XAxis dataKey="day" tick={axisTick()} tickFormatter={(d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`} minTickGap={8} />
                   <YAxis width="auto" tick={axisTick()} tickFormatter={fmtAxis} />
                   <Tooltip {...tooltipProps()} labelFormatter={(d) => new Date(`${d}T00:00:00+07:00`).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short' })}
-                    formatter={(v, k, p) => [`${fmt(v)} kWh${p?.payload?.peak != null ? ` · ${tr("สูงสุด")} ${fmt(p.payload.peak)} kW` : ''}`, 'ใช้ไฟ']} />
+                    formatter={(v, k, p) => [`${fmt(v)} kWh${p?.payload?.peak != null ? ` · ${tr("สูงสุด")} ${fmt(p.payload.peak)} kW` : ''}`, tr("ใช้ไฟ")]} />
                   <Bar dataKey="kwh" fill={INFO} {...chartAnim()} />
                 </BarChart>
               </ResponsiveContainer>
@@ -363,7 +363,7 @@ function PhasePanel({ m }) {
           {row('L1', p.a[0], 'A', aMax, ACC)}{row('L2', p.a[1], 'A', aMax, ACC)}{row('L3', p.a[2], 'A', aMax, ACC)}
           <div style={{ fontSize: 12, fontWeight: 700, color: GOOD, marginTop: 4 }}>{tr('กำลังไฟแต่ละเฟส (kW)')} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>{tr('ประมาณจากสัดส่วนกระแส')}</span></div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-            {[['L1', p.kwEst[0]], ['L2', p.kwEst[1]], ['L3', p.kwEst[2]], ['รวม', m.kw]].map(([l, v], i) => (
+            {[['L1', p.kwEst[0]], ['L2', p.kwEst[1]], ['L3', p.kwEst[2]], [tr("รวม"), m.kw]].map(([l, v], i) => (
               <div key={l} style={{ border: `1px solid ${i === 3 ? GOOD : 'var(--border)'}`, borderRadius: 6, padding: '6px 4px', textAlign: 'center' }}>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(l)}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: GOOD }}>{fmt(v, 2)}</div>

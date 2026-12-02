@@ -152,8 +152,8 @@ export default function CostCenterRatePanel({ nodes, lines }) {
         <SimpleMasterPanel client={supabase} table="cost_centers" keyCol="code" canManage={canEdit} onChanged={invalidateCostCenters}
           onBeforeDelete={async (r) => costCenterBlockMessage(r.code, await loadCostCenterRefs(supabase, r.code))}
           fields={[
-            { key: 'name', label: tr("ชื่อ/หน่วยงานที่ใช้"), placeholder: 'เช่น กลุ่ม Assy 2' },
-            { key: 'section', label: tr("ส่วนงาน"), placeholder: 'เช่น PD5' },
+            { key: 'name', label: tr("ชื่อ/หน่วยงานที่ใช้"), placeholder: tr("เช่น กลุ่ม Assy 2") },
+            { key: 'section', label: tr("ส่วนงาน"), placeholder: tr("เช่น PD5") },
             { key: 'note', label: tr("หมายเหตุ") },
           ]}
           help={tr('รหัสจากบัญชี · ไลน์/ผัง/rate เก็บรหัสนี้เป็น text · เพิ่มรหัสใหม่ที่นี่ก่อนแล้วค่อยไปตั้งที่ไลน์/ผัง')}

@@ -170,10 +170,10 @@ export default function FixtureShimPanel({
           {/* สถานะปัจจุบันของจุด */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {[
-              ['ค่ารวมปัจจุบัน', fmt(st.current), LV[st.level].c],
-              ['baseline (วันรับมอบ)', fmt(st.baseline), '#94a3b8'],
-              ['ห่างจาก baseline', st.added == null ? '—' : `${st.added > 0 ? '+' : ''}${st.added} mm`, '#94a3b8'],
-              ['เพดาน', fmt(n0(point.max_shim_mm)), LV[st.level].c],
+              [tr("ค่ารวมปัจจุบัน"), fmt(st.current), LV[st.level].c],
+              [tr("baseline (วันรับมอบ)"), fmt(st.baseline), '#94a3b8'],
+              [tr("ห่างจาก baseline"), st.added == null ? '—' : `${st.added > 0 ? '+' : ''}${st.added} mm`, '#94a3b8'],
+              [tr("เพดาน"), fmt(n0(point.max_shim_mm)), LV[st.level].c],
             ].map(([k, v, c]) => (
               <div key={k} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
                                     padding: '8px 14px', minWidth: 128 }}>
@@ -219,7 +219,7 @@ export default function FixtureShimPanel({
                 </Field>
                 <Field label={tr('วิธีกรอก')} hint={tr('ลงที่ค่ารวมเหมือนกัน')}>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    {[['delta', '+ / − จากเดิม'], ['total', 'พิมพ์ค่ารวม']].map(([k, l]) => (
+                    {[['delta', tr("+ / − จากเดิม")], ['total', tr("พิมพ์ค่ารวม")]].map(([k, l]) => (
                       <button key={k} onClick={() => setMode(k)}
                               style={{ flex: 1, padding: '7px 4px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer',
                                        border: `1px solid ${mode === k ? '#16a34a' : 'var(--border)'}`,

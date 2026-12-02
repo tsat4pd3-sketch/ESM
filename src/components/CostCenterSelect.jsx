@@ -39,7 +39,7 @@ export default function CostCenterSelect({
   return (
     <SearchSelect value={sel ? sel.id : ''} text={sel ? sel.label : (value || '')} options={options} onChange={emit}
       allowFree={allowFree} placeholder={placeholder} emptyText={tr('ไม่พบรหัสในทะเบียน — เพิ่มได้ที่ /org-setup แผง 💰 Cost Center')}
-      loadFail={failed ? registryFailText('ทะเบียน Cost Center', stale) : ''}
+      loadFail={failed ? registryFailText(tr("ทะเบียน Cost Center"), stale) : ''}
       disabled={disabled} inputStyle={{ fontFamily: 'monospace', ...inputStyle }} style={style} />
   );
 }

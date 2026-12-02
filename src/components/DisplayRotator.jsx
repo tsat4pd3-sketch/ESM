@@ -344,9 +344,9 @@ export default function DisplayRotator({ userId, role, disabled, shell = false, 
         onLogout={onLogout} theme={theme} onToggleTheme={onToggleTheme}
         controls={active && cur ? (
           <>
-            {btn('◀', () => goTo(stepIndex(idx, n, -1)), 'หน้าก่อนหน้า', barBtn)}
-            {btn(held ? '▶' : '⏸', () => setHeld(h => !h), held ? 'วนต่อ' : 'หยุดค้างหน้านี้', barBtn)}
-            {btn('▶▶', () => goTo(stepIndex(idx, n, 1)), 'หน้าถัดไป', barBtn)}
+            {btn('◀', () => goTo(stepIndex(idx, n, -1)), tr("หน้าก่อนหน้า"), barBtn)}
+            {btn(held ? '▶' : '⏸', () => setHeld(h => !h), held ? tr("วนต่อ") : tr("หยุดค้างหน้านี้"), barBtn)}
+            {btn('▶▶', () => goTo(stepIndex(idx, n, 1)), tr("หน้าถัดไป"), barBtn)}
           </>
         ) : null}
       />
@@ -384,9 +384,9 @@ export default function DisplayRotator({ userId, role, disabled, shell = false, 
           ⚠ {tr("ข้าม")} {skipped.length} {tr("หน้า")}
         </span>
       )}
-      {btn('◀', () => goTo(stepIndex(idx, n, -1)), 'หน้าก่อนหน้า')}
-      {btn(held ? '▶' : '⏸', () => setHeld(h => !h), held ? 'วนต่อ' : 'หยุดค้างหน้านี้')}
-      {btn('▶▶', () => goTo(stepIndex(idx, n, 1)), 'หน้าถัดไป')}
+      {btn('◀', () => goTo(stepIndex(idx, n, -1)), tr("หน้าก่อนหน้า"))}
+      {btn(held ? '▶' : '⏸', () => setHeld(h => !h), held ? tr("วนต่อ") : tr("หยุดค้างหน้านี้"))}
+      {btn('▶▶', () => goTo(stepIndex(idx, n, 1)), tr("หน้าถัดไป"))}
     </div>
   );
 }

@@ -102,7 +102,7 @@ export default function MoTvBoard({ inScope, isMobile = false }) {
 
       {/* ── ภาพรวมทุกกอง (ป้าย) — จอคอมกดสลับกองได้ · จอ TV เป็นป้ายอ่านอย่างเดียว ── */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {[{ key: '', icon: '🧾', label: 'ทุกขั้น' }, ...MO_TV_GROUPS].map(x => {
+        {[{ key: '', icon: '🧾', label: tr("ทุกขั้น") }, ...MO_TV_GROUPS].map(x => {
           const n = x.key ? board.counts[x.key] : board.total;
           const on = (group || '') === x.key || (board.badGroup && !x.key);
           if (x.key === 'other' && !n) return null;   // ตะกร้ารับท้ายว่าง = ไม่ต้องกินที่

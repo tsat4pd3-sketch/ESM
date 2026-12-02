@@ -414,10 +414,10 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
         {jph.sum && (
           <div style={{ display:'flex', flexWrap:'wrap', gap:16, marginBottom:10, alignItems:'center' }}>
             {[
-              ['JPH มาตรฐาน (ถ่วงยอด)', n1(jph.sum.avgStd), 'var(--text)'],
-              ['JPH ของจริง (ถ่วงยอด)', n1(jph.sum.avgActual), '#22c55e'],
-              ['ทำได้กี่ % ของมาตรฐาน', pct(jph.sum.avgRatio), '#f59e0b'],
-              ['OEE ที่ใช้เทียบ', usedOee ? pct(usedOee) : '—', '#3b82f6'],
+              [tr("JPH มาตรฐาน (ถ่วงยอด)"), n1(jph.sum.avgStd), 'var(--text)'],
+              [tr("JPH ของจริง (ถ่วงยอด)"), n1(jph.sum.avgActual), '#22c55e'],
+              [tr("ทำได้กี่ % ของมาตรฐาน"), pct(jph.sum.avgRatio), '#f59e0b'],
+              [tr("OEE ที่ใช้เทียบ"), usedOee ? pct(usedOee) : '—', '#3b82f6'],
             ].map(([lab, v, c]) => (
               <div key={lab}>
                 <div style={{ fontSize:11, color:'var(--muted)' }}>{lab}</div>
@@ -440,9 +440,9 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
           <div style={{ overflowX:'auto', overflowY:'auto', maxHeight:'46vh', border:'1px solid var(--border2)', borderRadius: 'var(--r-md)' }}>
             <table style={{ width:'100%', borderCollapse:'collapse', minWidth:940 }}>
               <thead><tr>
-                {[['MAT / ชื่องาน', 'left'], ['ลูกค้า', 'left'], ['ยอด 12 ด. (ชิ้น)', 'right'], ['CT (วิ)', 'right'],
-                  ['JPH มาตรฐาน', 'right'], ['ควรได้ (×OEE)', 'right'], ['JPH ของจริง', 'right'],
-                  ['ทำได้ %', 'right'], ['สถานะ', 'left']].map(([h, al]) => (
+                {[[tr("MAT / ชื่องาน"), 'left'], [tr("ลูกค้า"), 'left'], [tr("ยอด 12 ด. (ชิ้น)"), 'right'], [tr("CT (วิ)"), 'right'],
+                  [tr("JPH มาตรฐาน"), 'right'], [tr("ควรได้ (×OEE)"), 'right'], [tr("JPH ของจริง"), 'right'],
+                  [tr("ทำได้ %"), 'right'], [tr("สถานะ"), 'left']].map(([h, al]) => (
                   <th key={h} style={{ ...th, textAlign: al, position:'sticky', top:0, background:'var(--card)', zIndex:1 }}>{tr(h)}</th>
                 ))}
               </tr></thead>

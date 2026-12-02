@@ -130,7 +130,7 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
         padding: 20, width: 'min(96vw, 620px)', maxHeight: '90vh', overflowY: 'auto',
       }}>
         <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginBottom: 3 }}>
-          วิธีแก้ไข &amp; ผลตรวจติดตาม
+          {tr("วิธีแก้ไข & ผลตรวจติดตาม")}
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{title}</div>
 
@@ -151,7 +151,7 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
               {wiHits.map(w => (
                 <button key={w.code} type="button"
                   onClick={() => setFix(v => (txt(v) ? `${v.replace(/\s+$/, '')} · ` : '') + `${tr("ซ่อมตาม")} ${w.wi_no}`)}
-                  title={`${w.code} — ${w.symptom}\n${w.wi_no}${w.why === 'symptom' ? '\n\n(จับคู่จากคำในอาการ — ตรวจว่าตรงเล่มก่อนใช้)' : ''}`}
+                  title={`${w.code} — ${w.symptom}\n${w.wi_no}${w.why === 'symptom' ? tr("\n\n(จับคู่จากคำในอาการ — ตรวจว่าตรงเล่มก่อนใช้)") : ''}`}
                   style={{ maxWidth: 280, textAlign: 'left', fontSize: 11.5, lineHeight: 1.35,
                     padding: '5px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer', color: 'var(--text)',
                     background: w.why === 'code' ? 'rgba(168,85,247,0.14)' : 'var(--bg2)',

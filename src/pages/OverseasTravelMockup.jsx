@@ -306,7 +306,7 @@ export default function OverseasTravelMockup() {
 
       {tab === 'overview' && (
         <div style={{ display: 'grid', gap: 12 }}>
-          {items.length ? items.map(r => reqCard(r, null, { log: true })) : empty('ยังไม่มีคำขอ')}
+          {items.length ? items.map(r => reqCard(r, null, { log: true })) : empty(tr("ยังไม่มีคำขอ"))}
         </div>
       )}
 
@@ -407,7 +407,7 @@ export default function OverseasTravelMockup() {
                   </div>
                 )}
               </div>
-            ))) : empty('ไม่มีงานรอผู้เดินทาง')}
+            ))) : empty(tr("ไม่มีงานรอผู้เดินทาง"))}
           </div>
         </div>
       )}
@@ -436,7 +436,7 @@ export default function OverseasTravelMockup() {
                 )}
               </div>
             ));
-          }) : empty('ไม่มีคำขอรอพิจารณา')}
+          }) : empty(tr("ไม่มีคำขอรอพิจารณา"))}
         </div>
       )}
 
@@ -449,7 +449,7 @@ export default function OverseasTravelMockup() {
                 ? <button type="button" style={btnPrimary} onClick={() => upd(r.id, n => { n.hrOk = true; return n; }, 'HR ตรวจสิทธิ์การเดินทาง: ผ่าน')}>{tr('HR: สิทธิ์การเดินทางผ่าน')}</button>
                 : <button type="button" style={btnPrimary} onClick={() => upd(r.id, n => { n.compOk = true; return n; }, `Compliance ${tr("ตรวจข้อกำหนด")} ${r.country}: ${tr("ผ่าน")}`)}>{tr('Compliance: ข้อกำหนดประเทศ/ลูกค้าผ่าน')}</button>}
             </div>
-          ))) : empty('ไม่มีคำขอรอ HR / Compliance')}
+          ))) : empty(tr("ไม่มีคำขอรอ HR / Compliance"))}
         </div>
       )}
 
@@ -489,7 +489,7 @@ export default function OverseasTravelMockup() {
                 </div>
               </div>
             ));
-          }) : empty('ไม่มีคำขอรอ Travel / Admin')}
+          }) : empty(tr("ไม่มีคำขอรอ Travel / Admin"))}
         </div>
       )}
 
@@ -547,7 +547,7 @@ export default function OverseasTravelMockup() {
                 )}
               </div>
             ));
-          }) : empty('ไม่มีงานรอ Finance')}
+          }) : empty(tr("ไม่มีงานรอ Finance"))}
         </div>
       )}
     </Page>

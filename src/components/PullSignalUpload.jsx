@@ -528,7 +528,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
         {parsed?.ok && (
           <>
             <div style={{ ...noteBox('#0ea5e9'), marginBottom: 10 }}>
-              <b>{parsed.profile?.name}</b>{parsed.guessed && ' · ⚠ เดารูปแบบจากคอลัมน์ (ไม่เจอคำสำคัญในหัวไฟล์)'}
+              <b>{parsed.profile?.name}</b>{parsed.guessed && tr(" · ⚠ เดารูปแบบจากคอลัมน์ (ไม่เจอคำสำคัญในหัวไฟล์)")}
               {' · '}{tr('ช่วงเวลา')} {parsed.windowStart ? `${timeStr(parsed.windowStart)}–` : ''}{parsed.windowEnd ? timeStr(parsed.windowEnd) : '—'}
               {' · '}{rowsInFile} {tr('แถว')}{dupCount > 0 && ` · ⏭ ${tr("เคยนำเข้าแล้ว")} ${dupCount} ${tr("แถว (ไม่นับซ้ำ")})`}
               {parsed.meta?.supplier_code && ` · GSDB ${parsed.meta.supplier_code}`}

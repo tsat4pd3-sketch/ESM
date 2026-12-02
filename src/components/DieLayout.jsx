@@ -422,7 +422,7 @@ export default function DieLayout({
                        ป้ายห้อยใต้ด้วย position:absolute top:100% (ห้าม flex column — จุดกึ่งกลางจะเลื่อนขึ้นครึ่งป้าย) */
                     <div key={d.id} data-die={d.id}
                       onClick={(e) => { e.stopPropagation(); setSelId(d.id); }}
-                      title={`${d.machine_no}\n${st.label}${st.mos.length ? `\n${st.mos.map(o => o.mo_no || '(ยังไม่ออกเลข MO)').join(', ')}` : ''}`}
+                      title={`${d.machine_no}\n${st.label}${st.mos.length ? `\n${st.mos.map(o => o.mo_no || tr("(ยังไม่ออกเลข MO)")).join(', ')}` : ''}`}
                       className={st.blink ? 'dt-alarm-blink' : ''}
                       style={{
                         position: 'absolute', left: `${pos.x}%`, top: `${pos.y}%`,

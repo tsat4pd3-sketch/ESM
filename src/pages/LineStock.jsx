@@ -651,7 +651,7 @@ function StockTab({ role, scope }) {
             <table style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--bg2)' }}>
-                  {['วันที่',tr("ไลน์"),'ชิ้นงาน','ประเภท','จำนวน',tr("หมายเหตุ"),'โดย', canApprove ? 'จัดการ' : 'สถานะ'].map(h => (
+                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map(h => (
                     <th key={h} style={{ padding:'8px 12px', fontSize:11, fontWeight:800, color:'var(--muted)', textAlign:'left', whiteSpace:'nowrap', textTransform:'uppercase' }}>{tr(h)}</th>
                   ))}
                 </tr>
@@ -708,13 +708,13 @@ function StockTab({ role, scope }) {
         {/* 📏 ตัวเลขต้องมีหน่วย + ฐานเทียบ (UI §6.18 ข้อ 4) — "1" เฉยๆ ตอบไม่ได้ว่ามากหรือน้อย
             "Stock หมด" เป็นส่วนหนึ่งของ "รายการพาร์ท" จึงบอกสัดส่วนของยอดรวมกำกับ */}
         {[
-          { label:'ไลน์ที่มี stock', value: Object.keys(stockByLine).length, unit:tr("ไลน์"), icon:'🏭' },
-          { label:'รายการพาร์ท', value: filteredStock.length, unit:tr("รายการ"), icon:'🔩',
+          { label:tr("ไลน์ที่มี stock"), value: Object.keys(stockByLine).length, unit:tr("ไลน์"), icon:'🏭' },
+          { label:tr("รายการพาร์ท"), value: filteredStock.length, unit:tr("รายการ"), icon:'🔩',
             sub: lineFilter ? `${tr("เฉพาะ")} ${lineFilter}`
                  : scopePickLines ? `${scopePick.label} · ${scopePickLines.length} ${tr("ไลน์")}`
                  : scopeNames ? `${scopeNames.length} ${tr("ไลน์ในขอบเขตของคุณ + คลัง")}` : tr("ทุกไลน์/คลัง") },
-          { label:'Stock หมด / ติดลบ', value: totalLow, unit:tr("รายการ"), icon:'⚠️', warn: totalLow > 0,
-            sub: filteredStock.length > 0 ? `${Math.round(totalLow / filteredStock.length * 100)}% ${tr("ของ")} ${filteredStock.length} ${tr("รายการ")}` : 'ยังไม่มีรายการ' },
+          { label:tr("Stock หมด / ติดลบ"), value: totalLow, unit:tr("รายการ"), icon:'⚠️', warn: totalLow > 0,
+            sub: filteredStock.length > 0 ? `${Math.round(totalLow / filteredStock.length * 100)}% ${tr("ของ")} ${filteredStock.length} ${tr("รายการ")}` : tr("ยังไม่มีรายการ") },
         ].map(c => (
           <div key={c.label} style={{ ...card, padding:'12px 16px', borderColor: c.warn ? 'var(--red-line)' : 'var(--border)' }}>
             <div style={{ fontSize:11, color:'var(--muted)', fontWeight:700 }}>{c.icon} {tr(c.label)}</div>
@@ -834,7 +834,7 @@ function StockTab({ role, scope }) {
                     <table style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
                         <tr style={{ background:'var(--bg2)' }}>
-                          {[['#','left'],['รูป','left'],['ชิ้นงาน','left'],['STD/กล่อง','right'],['MAX','right'],['MIN','right'],['คงเหลือ (ชิ้น)','right'],['สถานะ','left']].map(([h, al]) => (
+                          {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al]) => (
                             <th key={h} style={{ padding:'8px 14px', fontSize:11, fontWeight:800, color:'var(--muted)', textAlign: al, whiteSpace:'nowrap', textTransform:'uppercase' }}>{tr(h)}</th>
                           ))}
                           {canIssue && <th style={{ padding:'8px 14px', width:90 }}></th>}
@@ -914,7 +914,7 @@ function StockTab({ role, scope }) {
                         </div>
                         {sv.rows.length > 0 && (
                           <table style={{ marginTop:6, borderCollapse:'collapse', fontSize:12 }}>
-                            <thead><tr>{['ของที่ขั้นกิน','ในระบบ (ของดิบ)','+ ชิ้นผ่านขั้น','= SAP เห็น'].map(h => (
+                            <thead><tr>{[tr("ของที่ขั้นกิน"),tr("ในระบบ (ของดิบ)"),tr("+ ชิ้นผ่านขั้น"),tr("= SAP เห็น")].map(h => (
                               <th key={h} style={{ padding:'4px 12px', textAlign: h === 'ของที่ขั้นกิน' ? 'left' : 'right', fontSize:11, color:'var(--muted)', fontWeight:800 }}>{tr(h)}</th>))}</tr></thead>
                             <tbody>{sv.rows.map(r => (
                               <tr key={r.mat_no}>

@@ -86,7 +86,7 @@ export default function DailyBars({ data, height = 150, unit = '', valueLabel, m
               const tip = [r.label,
                 ...(r.segs || []).filter((s) => s.v > 0).map((s) => `${s.name}: ${fmtNum(s.v)}${unit}`),
                 r.marker?.v ? `${r.marker.name}: ${fmtNum(r.marker.v)}${unit}` : null,
-                r.empty ? 'ไม่มีการผลิต' : null].filter(Boolean).join('\n');
+                r.empty ? tr("ไม่มีการผลิต") : null].filter(Boolean).join('\n');
               return (
                 <div key={r.key} title={tip} style={{
                   flex: `1 0 ${minBar}px`, maxWidth: maxBar, height: '100%',

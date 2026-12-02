@@ -158,7 +158,7 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
 
       {plan && (<>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-          {[['บอร์ด', t.sheets], ['พาร์ทในไฟล์', t.parts], ['เพิ่มใหม่', t.add], ['แก้ชื่อ/STD/ลำดับ', t.update], ['ถอดออก', t.remove], ['MAX/MIN เปลี่ยน', plan.minmax.length]].map(([k, v]) => (
+          {[[tr("บอร์ด"), t.sheets], [tr("พาร์ทในไฟล์"), t.parts], [tr("เพิ่มใหม่"), t.add], [tr("แก้ชื่อ/STD/ลำดับ"), t.update], [tr("ถอดออก"), t.remove], [tr("MAX/MIN เปลี่ยน"), plan.minmax.length]].map(([k, v]) => (
             <div key={k} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr(k)}</div>
               <div style={{ fontSize: 20, fontWeight: 800 }}>{fmt(v)}</div>
@@ -167,7 +167,7 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
         </div>
 
         <Sec title={tr("รายบอร์ด")} n={plan.sheets.length}>
-          <List rows={plan.sheets} render={s => <><b>{s.sloc}</b> · {tr('ในไฟล์')} {s.upserts.length} · {tr('เพิ่ม')} {s.add.length} · {tr('แก้')} {s.update.length} · {tr('ถอด')} {s.remove.length}{s.dupMats.length ? ` · ⚠ MAT ซ้ำในชีท ${s.dupMats.length}` : ''}</>} />
+          <List rows={plan.sheets} render={s => <><b>{s.sloc}</b> · {tr('ในไฟล์')} {s.upserts.length} · {tr('เพิ่ม')} {s.add.length} · {tr('แก้')} {s.update.length} · {tr('ถอด')} {s.remove.length}{s.dupMats.length ? ` ${tr("· ⚠ MAT ซ้ำในชีท")} ${s.dupMats.length}` : ''}</>} />
         </Sec>
         {plan.skipped.length > 0 && (
           <Sec title={tr("ชีทที่ไม่ได้นำเข้า")} n={plan.skipped.length} tone="var(--amber)">
@@ -200,7 +200,7 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
         </Sec>
         {plan.dupAcross.length > 0 && (
           <Sec title={tr("MAT เดียวกันอยู่หลายชีท")} n={plan.dupAcross.length} tone="var(--amber)">
-            <List rows={plan.dupAcross} render={d => <><b>{d.mat}</b> — {d.sheets.join(' และ ')} ({tr("ขึ้นทั้ง 2 บอร์ด · ที่จัดเก็บหลักใช้ชีทแรก")})</>} />
+            <List rows={plan.dupAcross} render={d => <><b>{d.mat}</b> — {d.sheets.join(tr(" และ "))} ({tr("ขึ้นทั้ง 2 บอร์ด · ที่จัดเก็บหลักใช้ชีทแรก")})</>} />
           </Sec>
         )}
 

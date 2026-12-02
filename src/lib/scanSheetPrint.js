@@ -3,6 +3,7 @@
    QR = รูปแบบข้อความของระบบ (`ESM:<ชนิด>:<id>`) ไม่ใช่ลิงก์ — แผ่นนี้ใช้ยิงในแอป (ช่องที่มีปุ่ม 📷)
    รหัสสั้นกว่าลิงก์ ⇒ QR โปร่งกว่า ยิงติดเร็วจากระยะ ๓๐–๕๐ ซม. */
 import { buildQrPayload } from '../utils/qrCode.js';
+import { tr } from '../utils/i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 
@@ -17,12 +18,12 @@ export async function buildScanSheetHtml({ line, downtime = [], defects = [], fo
       <div class="t"><div class="n">${esc(row.name_th)}</div>${tag ? `<div class="g">${esc(tag)}</div>` : ''}</div>
     </div>`;
   const dtCells = [];
-  for (const t of downtime) dtCells.push(await cell('downtime_type', t, t.category === 'planned' ? 'ในแผน' : ''));
+  for (const t of downtime) dtCells.push(await cell('downtime_type', t, t.category === 'planned' ? tr("ในแผน") : ''));
   const ngCells = [];
   for (const t of defects) ngCells.push(await cell('defect_type', t, ''));
   const lineQr = await toSvg(buildQrPayload('line', line.id));
 
-  return `<html><head><meta charset="utf-8"><title>ใบสแกนประจำไลน์ ${esc(line.name)}</title>
+  return `<html><head><meta charset="utf-8"><title>${tr("ใบสแกนประจำไลน์")} ${esc(line.name)}</title>
 <style>
   @page { size: A4 portrait; margin: 9mm; }
   body { font-family: Sarabun, Tahoma, sans-serif; margin: 0; color: #000; }
@@ -47,13 +48,13 @@ ${formCode ? `<div class="fc">${esc(formCode)}</div>` : ''}
   <div class="q">${lineQr}</div>
   <div>
     <div class="ln">🏭 ${esc(line.name)}</div>
-    <div class="sub">ใบสแกนประจำไลน์ — ยิงด้วยเครื่อง handheld ที่ช่องที่มีปุ่ม 📷 แทนการเลือกจากรายการ<br/>
-      QR มุมซ้าย = ไลน์นี้ · ⏱ = ประเภท Downtime · 🔴 = ประเภทงานเสีย${printedAt ? ` · พิมพ์ ${esc(printedAt)}` : ''}</div>
+    <div class="sub">${tr("ใบสแกนประจำไลน์ — ยิงด้วยเครื่อง handheld ที่ช่องที่มีปุ่ม 📷 แทนการเลือกจากรายการ")}<br/>
+      ${tr("QR มุมซ้าย = ไลน์นี้ · ⏱ = ประเภท Downtime · 🔴 = ประเภทงานเสีย")}${printedAt ? ` ${tr("· พิมพ์")} ${esc(printedAt)}` : ''}</div>
   </div>
 </div>
-<h2>⏱ ประเภท Downtime (${downtime.length})</h2>
+<h2>${tr("⏱ ประเภท Downtime (")}${downtime.length})</h2>
 ${dtCells.length ? `<div class="grid">${dtCells.join('')}</div>` : '<div class="empty">— ไม่ได้เลือก —</div>'}
-<h2>🔴 ประเภทงานเสีย (${defects.length})</h2>
+<h2>${tr("🔴 ประเภทงานเสีย (")}${defects.length})</h2>
 ${ngCells.length ? `<div class="grid">${ngCells.join('')}</div>` : '<div class="empty">— ไม่ได้เลือก —</div>'}
 <script>window.onload=function(){setTimeout(function(){window.print()},400)}</script>
 </body></html>`;

@@ -87,13 +87,13 @@ export default function PlanFrameRow({
           if (left >= 100) return null;
           const qty = Number(b.lot.qty_plan) || 0;
           const tip = [
-            `🧾 กรอบแผน · ${b.lot.mat_no ? matText(b.lot.mat_no, matIdx, { name: b.lot.part_name }) : '(ใบจองเครื่องทดลอง)'}`,
-            `วางแผน ${qty.toLocaleString()} ชิ้น · ลำดับที่ ${b.seq}`,
+            `${tr("🧾 กรอบแผน ·")} ${b.lot.mat_no ? matText(b.lot.mat_no, matIdx, { name: b.lot.part_name }) : tr("(ใบจองเครื่องทดลอง)")}`,
+            `${tr("วางแผน")} ${qty.toLocaleString()} ${tr("ชิ้น · ลำดับที่")} ${b.seq}`,
             st.label,
-            b.noCt ? '⚠ ไม่รู้ CT ของพาร์ทนี้ — กล่องนี้ไม่ได้สเกลกับเวลา (ตำแหน่งเป็นลำดับ ไม่ใช่เวลาจริง)' : null,
-            b.afterUnknown && !b.noCt ? '⚠ มีล็อตที่คำนวณเวลาไม่ได้อยู่ก่อนหน้า — เวลาของกล่องนี้เชื่อไม่ได้' : null,
-            '— กรอบ ไม่ใช่ใบผลิต · ไม่นับเป็นยอดที่ทำได้',
-            canDrag ? '🧲 ลากเพื่อสลับลำดับ (ที่เหลือขยับตามเอง) · ข้ามกะไม่ได้' : null,
+            b.noCt ? tr("⚠ ไม่รู้ CT ของพาร์ทนี้ — กล่องนี้ไม่ได้สเกลกับเวลา (ตำแหน่งเป็นลำดับ ไม่ใช่เวลาจริง)") : null,
+            b.afterUnknown && !b.noCt ? tr("⚠ มีล็อตที่คำนวณเวลาไม่ได้อยู่ก่อนหน้า — เวลาของกล่องนี้เชื่อไม่ได้") : null,
+            tr("— กรอบ ไม่ใช่ใบผลิต · ไม่นับเป็นยอดที่ทำได้"),
+            canDrag ? tr("🧲 ลากเพื่อสลับลำดับ (ที่เหลือขยับตามเอง) · ข้ามกะไม่ได้") : null,
           ].filter(Boolean).join('\n');
           const dropHere = canDrag && drag?.shiftKey === shiftKey && overIdx === boxIndex;
           return (

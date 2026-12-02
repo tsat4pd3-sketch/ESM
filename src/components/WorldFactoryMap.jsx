@@ -275,9 +275,9 @@ export default function WorldFactoryMap({
                 {hover.kind === 'country' ? `${o.list.length} ${tr("โรงงาน")}` : `${o.groupMeta?.icon} ${o.groupMeta?.short} · ${o.region}`}
               </div>
               {[['OEE', o.oee == null ? '—' : o.oee + '%', col],
-              ['ผลิต/เป้า', `${fmt(o.actual)}/${fmt(o.target)}`, 'var(--text)'],
+              [tr("ผลิต/เป้า"), `${fmt(o.actual)}/${fmt(o.target)}`, 'var(--text)'],
               ['Downtime', `${fmt(o.dtMin)} ${tr("น.")}`, o.dtMin > 0 ? '#f59e0b' : 'var(--text)'],
-              ['ของเสีย', `${fmt(o.ng)} ${tr("ชิ้น")}`, o.ng > 0 ? '#ef4444' : 'var(--text)']].map(([l, v, c2]) => (
+              [tr("ของเสีย"), `${fmt(o.ng)} ${tr("ชิ้น")}`, o.ng > 0 ? '#ef4444' : 'var(--text)']].map(([l, v, c2]) => (
                 <div key={l} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                   <span style={{ color: 'var(--muted)' }}>{l}</span><b style={{ color: c2 }}>{v}</b>
                 </div>

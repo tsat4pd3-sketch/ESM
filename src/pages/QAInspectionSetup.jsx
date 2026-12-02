@@ -427,17 +427,17 @@ export default function QAInspectionSetup() {
                   {sel.part_kind && <Chip label={PART_KIND[sel.part_kind] || sel.part_kind} color="var(--blue)" />}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                  {[sel.customer && `ลูกค้า: ${sel.customer}`, sel.model && `Model: ${sel.model}`, sel.line_name && `ไลน์: ${sel.line_name}`,
+                  {[sel.customer && `${tr("ลูกค้า:")} ${sel.customer}`, sel.model && `Model: ${sel.model}`, sel.line_name && `${tr("ไลน์:")} ${sel.line_name}`,
                     sel.dwg_no && `Dwg.No: ${sel.dwg_no}`, sel.drawing_rev && `Rev: ${sel.drawing_rev}`,
                     sel.concern_no && `Concern No: ${sel.concern_no}`,
-                    sel.drawing_updated_at && `อัพเดต ${fmtDT(sel.drawing_updated_at)}`]
+                    sel.drawing_updated_at && `${tr("อัพเดต")} ${fmtDT(sel.drawing_updated_at)}`]
                     .filter(Boolean).join(' · ') || '—'}
                 </div>
               </div>
               {/* 🔐 มีสิทธิ์ qa:manage แต่พาร์ทนี้เป็นของไลน์ส่วนงานอื่น — เขียนบอก ห้ามซ่อนปุ่มเงียบ */}
               {canManage && !partWrite.ok && (
                 <div style={{ fontSize: 12, color: 'var(--amber)', padding: '6px 0' }}>
-                  {writeBlockText(partWrite, { what: 'พาร์ทนี้' })}
+                  {writeBlockText(partWrite, { what: tr("พาร์ทนี้") })}
                 </div>
               )}
               {canManage && partWrite.ok && (

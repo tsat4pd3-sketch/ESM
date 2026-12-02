@@ -43,7 +43,7 @@ export default function SupplierSelect({
   return (
     <SearchSelect value={sel ? sel.id : ''} text={sel ? sel.label : (value || '')} options={options} onChange={emit}
       allowFree={allowFree} placeholder={placeholder} freeHint={freeHint} emptyText={tr('ไม่พบผู้ขายในทะเบียน')}
-      loadFail={failed ? registryFailText('ทะเบียนผู้ขาย', stale) : ''}
+      loadFail={failed ? registryFailText(tr("ทะเบียนผู้ขาย"), stale) : ''}
       disabled={disabled} inputStyle={inputStyle} style={style} />
   );
 }

@@ -48,7 +48,7 @@ export default function CustomerSelect({
   return (
     <SearchSelect value={sel ? sel.id : ''} text={sel ? sel.label : (value || '')} options={options} onChange={emit}
       allowFree={allowFree} placeholder={placeholder} freeHint={freeHint} emptyText={tr('ยังไม่มีลูกค้าชื่อนี้ใน Product Master')}
-      loadFail={failed ? registryFailText('ทะเบียนลูกค้า', stale) : ''}
+      loadFail={failed ? registryFailText(tr("ทะเบียนลูกค้า"), stale) : ''}
       disabled={disabled} inputStyle={inputStyle} style={style} />
   );
 }

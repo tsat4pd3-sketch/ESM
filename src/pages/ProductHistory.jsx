@@ -354,7 +354,7 @@ export default function ProductHistory() {
                 </div>
                 {/* ลำดับ Part No. → ชื่องาน (บรรทัดบน) → MAT (บรรทัดล่าง) — UI §6.21 · 2026-09-30 */}
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                  <span style={{ fontFamily: 'ui-monospace, monospace' }}>MAT {selMat.mat_no}</span> {trI18n('· ไลน์ปัจจุบัน')} <b>{selMat.line_name || '—'}</b> · CT {selMat.cycle_time_sec || '—'}s {!selMat.is_active && '· ⛔ ปิดใช้งาน'}
+                  <span style={{ fontFamily: 'ui-monospace, monospace' }}>MAT {selMat.mat_no}</span> {trI18n('· ไลน์ปัจจุบัน')} <b>{selMat.line_name || '—'}</b> · CT {selMat.cycle_time_sec || '—'}s {!selMat.is_active && trI18n("· ⛔ ปิดใช้งาน")}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -418,11 +418,11 @@ export default function ProductHistory() {
           {/* สรุป */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10, marginBottom: 16 }}>
             {[
-              { label: 'จำนวนใบ', value: summary.orders, color: 'var(--text)' },
-              { label: 'ผลิตได้รวม', value: summary.produced.toLocaleString(), color: 'var(--green)' },
-              { label: 'เป้ารวม', value: summary.target.toLocaleString(), color: 'var(--blue)' },
-              { label: 'NG รวม', value: summary.ng.toLocaleString(), color: 'var(--red)' },
-              { label: 'ผลิตกี่ไลน์', value: summary.linesUsed.length, color: 'var(--blue)' },
+              { label: trI18n("จำนวนใบ"), value: summary.orders, color: 'var(--text)' },
+              { label: trI18n("ผลิตได้รวม"), value: summary.produced.toLocaleString(), color: 'var(--green)' },
+              { label: trI18n("เป้ารวม"), value: summary.target.toLocaleString(), color: 'var(--blue)' },
+              { label: trI18n("NG รวม"), value: summary.ng.toLocaleString(), color: 'var(--red)' },
+              { label: trI18n("ผลิตกี่ไลน์"), value: summary.linesUsed.length, color: 'var(--blue)' },
             ].map(s => (
               <div key={s.label} style={card}>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n(s.label)}</div>

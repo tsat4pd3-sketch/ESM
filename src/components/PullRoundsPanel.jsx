@@ -166,7 +166,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
       {adding && (
         <div style={{ background: 'var(--bg2-surf)', border: '1px dashed var(--accent)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            {[['ship_to', 'ลูกค้า (code)', 'text'], ['dock_code', 'Dock', 'text'], ['supplier_code', 'รหัสผู้ส่ง', 'text']].map(([k, l]) => (
+            {[['ship_to', tr("ลูกค้า (code)"), 'text'], ['dock_code', 'Dock', 'text'], ['supplier_code', tr("รหัสผู้ส่ง"), 'text']].map(([k, l]) => (
               <label key={k} style={{ fontSize: 11, color: 'var(--muted)' }}>{l}<br />
                 <input value={adding[k]} onChange={e => setAdding(a => ({ ...a, [k]: e.target.value }))} style={inp} /></label>
             ))}
@@ -174,8 +174,8 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
               <select value={adding.pattern} onChange={e => setAdding(a => ({ ...a, pattern: e.target.value }))} style={inp}>
                 {PATTERNS.map(p => <option key={p.key} value={p.key}>{tr(p.label)}</option>)}
               </select></label>
-            {[['period_start', 'ช่วงดึง ต้น'], ['period_end', 'ช่วงดึง ปลาย'], ['prepare_from', 'เตรียม ต้น'],
-              ['prepare_to', 'เตรียม ปลาย'], ['pickup_time', '⭐ รถมารับ'], ['delivery_time', 'ถึงลูกค้า']].map(([k, l]) => (
+            {[['period_start', tr("ช่วงดึง ต้น")], ['period_end', tr("ช่วงดึง ปลาย")], ['prepare_from', tr("เตรียม ต้น")],
+              ['prepare_to', tr("เตรียม ปลาย")], ['pickup_time', tr("⭐ รถมารับ")], ['delivery_time', tr("ถึงลูกค้า")]].map(([k, l]) => (
               <label key={k} style={{ fontSize: 11, color: 'var(--muted)' }}>{l}<br />
                 <input type="time" value={adding[k]} onChange={e => setAdding(a => ({ ...a, [k]: e.target.value }))} style={inp} /></label>
             ))}

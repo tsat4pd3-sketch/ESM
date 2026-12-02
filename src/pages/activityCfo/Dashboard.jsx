@@ -145,7 +145,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
   const curLabel = `${tr('ปี')} ${yearDisplay(year)}`;
 
   if (sec === 'summary') {
-    const filters = <>{deptPick}{scopePick(scopeF, setScopeF, 'ทุก Scope')}</>;
+    const filters = <>{deptPick}{scopePick(scopeF, setScopeF, tr("ทุก Scope"))}</>;
     if (!byDept(data.cur).length) return <>{head(filters)}<Note>{tr('ยังไม่มีข้อมูลรายเดือนของปีนี้')}{dept ? ` (${dept})` : ''}</Note></>;
     const mS = monthsShort();
     const mL = monthsLong();
@@ -212,7 +212,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
   }
 
   if (sec === 'scope') {
-    const filters = <>{scopePick(scopeS, setScopeS, 'ทุก Scope')}{deptPick}</>;
+    const filters = <>{scopePick(scopeS, setScopeS, tr("ทุก Scope"))}{deptPick}</>;
     const list = prog.filter(p => (!scopeS || p.scope === scopeS) && (!dept || p.department === dept)
       && (!needle || `${p.department} ${p.name} ${p.detail || ''} ${p.source}`.toLowerCase().includes(needle)))
       .sort((a, b) => (a.scope ?? 9) - (b.scope ?? 9) || a.scope_code.localeCompare(b.scope_code, 'en', { numeric: true })
@@ -270,7 +270,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
             {' · '}{tr('ขาด')} <b style={{ color: list.length - full ? 'var(--red)' : 'var(--text2)' }}>{list.length - full}</b> · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{t3(Math.round(total * 10000) / 10000)}</b> tCO₂e
           </span>
           <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
-            {[['green', 'บันทึกแล้ว'], ['red', 'ถึงกำหนดแต่ยังไม่บันทึก'], [null, 'ยังไม่ถึงกำหนด']].map(([t, l]) => (
+            {[['green', tr("บันทึกแล้ว")], ['red', tr("ถึงกำหนดแต่ยังไม่บันทึก")], [null, tr("ยังไม่ถึงกำหนด")]].map(([t, l]) => (
               <span key={l} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
                 <span style={{ width: 11, height: 11, borderRadius: 3, border: `1.5px solid ${t ? `var(--${t})` : 'var(--border2)'}`, background: t ? `var(--${t}-dim)` : 'transparent' }} />{tr(l)}
               </span>
@@ -294,7 +294,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
   return (
     <>
       {head()}
-      <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ CFO" />
+      <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle={tr("คณะกรรมการ CFO")} />
     </>
   );
 }

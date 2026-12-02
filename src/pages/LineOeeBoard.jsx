@@ -489,7 +489,7 @@ export default function LineOeeBoard() {
                     <span className="dt-alarm-icon">🔴</span> {tr("หยุด")}
                   </div>
                   <div style={{ fontSize: T(11.5, 22), color: tv ? 'var(--text2)' : 'var(--muted)', marginTop: 4 }}>
-                    {C.activeDt.map(d2 => d2.dr_downtime_types?.name_th || 'ไม่ระบุ').join(' · ')}
+                    {C.activeDt.map(d2 => d2.dr_downtime_types?.name_th || tr("ไม่ระบุ")).join(' · ')}
                   </div>
                 </>
               ) : C.hasOpen ? (
@@ -648,7 +648,7 @@ export default function LineOeeBoard() {
             {C.activeDt.length ? (
               // shake เฉพาะไอคอน 🔴 — ห้าม shake ทั้งประโยค (กฎเดียวกับที่แก้ในตาราง Alarm History ข้างบน)
               <b style={{ color: 'var(--red)', fontSize: T(14, 28) }}>
-                <span className="dt-alarm-icon">🔴</span> {line} {tr('หยุดอยู่:')} {C.activeDt.map(d2 => d2.dr_downtime_types?.name_th || 'ไม่ระบุ').join(' · ')}
+                <span className="dt-alarm-icon">🔴</span> {line} {tr('หยุดอยู่:')} {C.activeDt.map(d2 => d2.dr_downtime_types?.name_th || tr("ไม่ระบุ")).join(' · ')}
               </b>
             ) : C.hasOpen ? (
               /* %P ถูก cap = เลขไม่น่าเชื่อ ⇒ แถบท้ายจอต้องเตือนเหมือนการ์ดบน (ห้ามเขียวสนิท) */

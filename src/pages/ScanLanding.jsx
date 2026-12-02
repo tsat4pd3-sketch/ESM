@@ -388,7 +388,7 @@ export default function ScanLanding() {
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 2 }}>{tr('จุดส่งงาน')}</div>
             <div style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.2 }}>{pointHit.name || pointHit.code || '—'}</div>
             <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
-              {[pointHit.code && `รหัส ${pointHit.code}`, (pointHit.line_names || []).join(', ')].filter(Boolean).join(' · ')}
+              {[pointHit.code && `${tr("รหัส")} ${pointHit.code}`, (pointHit.line_names || []).join(', ')].filter(Boolean).join(' · ')}
               {pointHit.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· ปิดใช้งานแล้ว')}</b>}
             </div>
             <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '10px 0 0', lineHeight: 1.7 }}>
@@ -414,7 +414,7 @@ export default function ScanLanding() {
                 <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 2 }}>{tr('ไลน์ผลิต')}</div>
                 <div style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.2 }}>{lineHit.name}</div>
                 <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
-                  {[lineHit.section && `ส่วนงาน ${lineHit.section}`, lineHit.parent_line_name && `ใต้ ${lineHit.parent_line_name}`].filter(Boolean).join(' · ')}
+                  {[lineHit.section && `${tr("ส่วนงาน")} ${lineHit.section}`, lineHit.parent_line_name && `${tr("ใต้")} ${lineHit.parent_line_name}`].filter(Boolean).join(' · ')}
                   {lineHit.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· ปิดใช้งานแล้ว')}</b>}
                 </div>
               </div>
@@ -436,7 +436,7 @@ export default function ScanLanding() {
               <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 2 }}>{tr('พนักงาน')}</div>
               <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.2 }}>{emp.name || '—'}</div>
               <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
-                {[`รหัส ${emp.employee_id_code}`, emp.position, lineById[String(emp.line_id)]?.name, emp.section].filter(Boolean).join(' · ')}
+                {[`${tr("รหัส")} ${emp.employee_id_code}`, emp.position, lineById[String(emp.line_id)]?.name, emp.section].filter(Boolean).join(' · ')}
                 {emp.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· พ้นสภาพ / ปิดใช้งาน')}</b>}
               </div>
             </div>
@@ -569,7 +569,7 @@ export default function ScanLanding() {
                 <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 2 }}>{isDt ? tr('⏱ ประเภท Downtime') : tr('🔴 ประเภทงานเสีย')}</div>
                 <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.2 }}>{t.name_th || '—'}</div>
                 <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
-                  {[isDt && (t.category === 'planned' ? 'ในแผน' : 'นอกแผน'), t.process_type && `กระบวนการ ${t.process_type}`].filter(Boolean).join(' · ')}
+                  {[isDt && (t.category === 'planned' ? tr("ในแผน") : tr("นอกแผน")), t.process_type && `${tr("กระบวนการ")} ${t.process_type}`].filter(Boolean).join(' · ')}
                   {t.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· ปิดใช้งานแล้ว — ยิงลงใบไม่ได้ พิมพ์แผ่นใหม่')}</b>}
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '10px 0 0', lineHeight: 1.7 }}>
@@ -606,7 +606,7 @@ export default function ScanLanding() {
               </div>
               <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.2, wordBreak: 'break-all' }}>{order ? order.prod_no : mat}</div>
               <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
-                {[order && `MAT ${mat}`, name, sess && `${sess.line_name} · ${sess.work_date} ${sess.shift === 'night' ? 'กะดึก' : 'กะเช้า'}`].filter(Boolean).join(' · ')}
+                {[order && `MAT ${mat}`, name, sess && `${sess.line_name} · ${sess.work_date} ${sess.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")}`].filter(Boolean).join(' · ')}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
