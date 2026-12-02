@@ -17,6 +17,14 @@
  * นิยามที่ตกลงไว้ (เปลี่ยนที่นี่ที่เดียว):
  *   1 วัน OT = 1 วันงานที่คนนั้น "ทำ OT" — ไม่ว่าจะกี่ชั่วโมง (has_extended_ot ไม่นับเพิ่มเป็นอีกวัน)
  *   เพราะคำถามของ HR คือ *จำนวนวัน* ไม่ใช่จำนวนชั่วโมง (ระบบยังไม่เก็บชั่วโมง OT จริงรายคน)
+ *
+ * 🔴 02/12 (คำสั่ง user "ใบจอง OT วันทำงาน ให้เชื่อเช็คชื่อจริง"):
+ *   · **วันทำงาน = เช็คชื่อจริงเท่านั้น** (`has_ot` + มาจริง) — ใบจอง (`ot_night_bookings`) ไม่ทำให้เกิด "วัน OT"
+ *     ไม่ว่าจะเปิด countBookingOnly หรือไม่ · ใบจองวันทำงานใช้แค่ "ชื่องาน" ประกอบวันที่เช็คชื่อแล้ว
+ *     (ข้อมูลจริง 35 วัน: ติ๊ก OT โดยไม่มีใบจอง 676 คน-วัน · จอง 100 ใบที่ไม่ได้ติ๊กมา OT — ใบจองเป็น "แผน" ไม่ใช่ "ทำจริง")
+ *   · **วันหยุด (ot15/ot2/ม.75/ส-อา ไม่มาร์ค) = มาจริง (`is_present`) นับเป็นวัน OT แม้ไม่ติ๊ก** (กติกาเดียวกับ
+ *     `otCost.otHoursOfLog` + ฟอร์ม OT /report) · ไม่มีแถวเช็คชื่อเลยแต่มีใบจอง → นับเมื่อ countBookingOnly (วันหยุดบางวันไม่มีใครเช็คชื่อ)
+ *   · แถวที่ `is_present === false` ไม่นับแม้ติ๊ก OT ค้าง
  */
 
 /** วันในสัปดาห์จาก 'YYYY-MM-DD' แบบ local (0=อา .. 6=ส) — ห้ามใช้ new Date(str) ตรงๆ (UTC) */
@@ -66,8 +74,8 @@ export function prevMonthKey(monthKey) {
  * @param {Map|object} p.taskNameById  id งาน OT → ชื่องาน (ot_task_types)
  * @param {Map|object} p.dayTypeMap    'YYYY-MM-DD' → day_type จาก company_calendar
  * @param {(id:string)=>boolean} [p.includeEmployee] ตัวกรองขอบเขต (scope/ส่วนงาน) — ไม่ส่ง = เอาทุกคน
- * @param {boolean} [p.countBookingOnly=true] นับวันที่มี "ใบจอง OT" แต่ไม่มีแถวเช็คชื่อด้วยหรือไม่
- *        (จำเป็นสำหรับวันหยุด — วันหยุดมักไม่มีการเช็คชื่อ แต่มีใบจองรถ OT อยู่)
+ * @param {boolean} [p.countBookingOnly=true] **เฉพาะวันหยุด**: นับวันที่มี "ใบจอง OT" แต่ไม่มีแถวเช็คชื่อด้วยหรือไม่
+ *        (วันหยุดบางวันไม่มีการเช็คชื่อ แต่มีใบจองรถ OT อยู่) · วันทำงานไม่มีผล — เชื่อเช็คชื่อจริงเสมอ (02/12)
  */
 export function summarizeOtMonth({
   monthKey, logs = [], bookings = [], taskNameById, dayTypeMap,
@@ -87,13 +95,21 @@ export function summarizeOtMonth({
   };
 
   for (const r of logs) {
-    if (!r?.has_ot || !inMonth(r.work_date) || !keep(r.employee_id)) continue;
+    if (!r || !inMonth(r.work_date) || !keep(r.employee_id)) continue;
+    if (r.is_present === false) continue;                                  // ไม่มา = ไม่มี OT แม้ติ๊กค้าง
+    const kind = dayKindOf(r.work_date, dayTypeMap);
+    const otDay = kind.holiday ? (r.is_present === true || !!r.has_ot) : !!r.has_ot;   // วันหยุด: มาจริง = OT ทั้งกะ
+    if (!otDay) continue;
     touch(r.employee_id, r.work_date).viaLog = true;
   }
   for (const b of bookings) {
     if (!inMonth(b?.work_date) || !keep(b.employee_id)) continue;
     const hasLog = byEmp.get(b.employee_id)?.get(b.work_date)?.viaLog;
-    if (!hasLog && !countBookingOnly) continue;   // ไม่นับใบจองลอย — แต่ยังต้องเก็บ "เหตุผล" ของวันที่มี log
+    if (!hasLog) {
+      const kind = dayKindOf(b.work_date, dayTypeMap);
+      if (!kind.holiday) continue;                 // 🔴 วันทำงาน: ใบจองไม่ใช่ "ทำจริง" — ไม่สร้างวัน OT (02/12)
+      if (!countBookingOnly) continue;             // วันหยุด: ไม่นับใบจองลอยเมื่อปิดตัวเลือก
+    }
     const day = touch(b.employee_id, b.work_date);
     day.viaBooking = true;
     const name = b.task_type_id ? get(taskNameById, b.task_type_id) : null;

@@ -54,7 +54,7 @@ import { can } from '../utils/permissions';
 import { dtBucketName, buildDtIndex } from '../utils/downtimeCategory';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { otCostOf, otCostYearRows, otRateText, otCandidate } from '../utils/otCost';   // 💸 26/11 ค่า OT = ก้อนที่ 3 ของแกน C
-import { loadCompanyCalendar, getDayType } from '../utils/companyCalendar';
+import { loadCompanyCalendar, getDayType, isOtHolidayType } from '../utils/companyCalendar';
 import { otPeriodMeta } from '../utils/otPeriods';
 import { moCostOf, moCostYearRows, MO_COST_EXCLUDED_STATUSES } from '../utils/moCost';   // 🔧 27/11 ค่าซ่อม MO = ก้อนที่ 4 ของแกน C
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
@@ -504,6 +504,11 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     const bkHours = {};
     bookings.forEach(b => { const h = otPeriodMeta(b.ot_period)?.hours; if (h) bkHours[`${b.employee_id}|${b.work_date}`] = h; });
     const ot = otCostOf({ logs: fAttendC, rate: otRate, dayTypeOf: calReady ? getDayType : () => null, bookingHoursOf: (e, d) => bkHours[`${e}|${d}`] ?? null });
+    /* 📋 02/12 "ใบจอง OT วันทำงาน ให้เชื่อเช็คชื่อจริง" — ใบจองไม่คิดเงิน · นับให้เห็นว่าจองแล้วไม่ได้ติ๊กมา OT กี่คน-วัน (เฉพาะคนที่มีแถวเช็คชื่อในขอบเขต) */
+    const otKey = new Set(); const seenKey = new Set();
+    fAttendC.forEach(a => { const k = `${a.employee_id}|${String(a.work_date || '').slice(0, 10)}`; seenKey.add(k); if ((a.has_ot || a.has_extended_ot) && a.is_present !== false) otKey.add(k); });
+    const otBookedUnticked = bookings.reduce((n, b) => { const d = String(b.work_date || '').slice(0, 10); const k = `${b.employee_id}|${d}`;
+      return n + (seenKey.has(k) && !otKey.has(k) && !(calReady && isOtHolidayType(getDayType(d))) ? 1 : 0); }, 0);
     Object.entries(ot.byDate).forEach(([wd, b]) => { (byDay[wd] || (byDay[wd] = { k: wd, dt: 0, ng: 0 })).ot = Math.round(b.baht); });
     /* 🔧 ค่าซ่อม MO (ค่าที่ช่างกรอก · นับวันรับมอบ) — ขอบเขตตามไลน์ของใบ (ใบไม่ระบุไลน์ = นับเฉพาะ ทั้งโรงงาน) */
     const mo = moCostOf({ orders: moOrders.filter(o => (o.line_name ? lineOk(o.line_name) : isPlant(scope))), laborByOrder: moLabor, partsByOrder: moParts });
@@ -518,7 +523,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     /* แถวที่ถูกตัดด้วยขอบเขตต้องเห็นบนจอเสมอ — ตอน note (ว่าง/คิดไม่ครบ) แทนท้ายแผ่น ก็ต้องต่อท้าย note (กฎ "กรองแถวออกแล้วต้องเขียนว่าซ่อนกี่รายการ") */
     const unscopedTxt = otUnscoped ? `ไม่ระบุจุดงาน ${otUnscoped} คน-วัน ไม่ได้นับ` : '';
     return { ...c, note: c.note && unscopedTxt ? `${c.note} · ${unscopedTxt}` : c.note,
-      otHours: ot.hours, otRows: ot.rows, otHolidayGuess: ot.holidayGuess, otHolidayUnticked: ot.holidayUnticked, otAbsentTicked: ot.absentTicked, otUnscoped, moN: mo.nCost, moNoCost: mo.nNoCost };
+      otHours: ot.hours, otRows: ot.rows, otHolidayGuess: ot.holidayGuess, otHolidayUnticked: ot.holidayUnticked, otAbsentTicked: ot.absentTicked, otBookedUnticked, otUnscoped, moN: mo.nCost, moNoCost: mo.nNoCost };
   }, [fDts, fDefs, fSess, fAttendC, otUnscoped, bookings, otRate, otRateFail, calReady, moOrders, moLabor, moParts, moBad, lineOk, scope, lines, ccRates, partCost]);
 
   // ── โหมดปี: KPI จากผลรวมรายเดือน (obeyaYear.js) — โครงผลลัพธ์เดียวกับโหมดเดือน ─────────
@@ -1046,7 +1051,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           {has('C') && (
           <Sheet k={k} cw={cw} idx={3} icon={axisSheet('C').icon} title={tr('C เงินที่เสียไปจริง')}
             sub={`${isYear ? tr("รวมทั้งปี · ") : ""}${tr("ของเสีย + ค่า OT + ค่าซ่อม MO")}${otRate != null ? ` (${tr('OT ประมาณ')} ${otRateText(otRate)} × 1.5/2)` : ''} · ${tr('เครื่องหยุด = ค่าเสียโอกาส แยกไว้')}`}
-            subFull={`${tr("ตัวเลขใหญ่ = เงินที่จ่ายจริง: ของเสียที่ทิ้ง + ค่า OT ที่จ่าย + ค่าซ่อม MO")} · ${tr('เครื่องหยุดนอกแผน × อัตราค่าแรง = "ค่าเสียโอกาส" ไม่ใช่เงินที่ออกจากกระเป๋า จึงแสดงแยก (แท่งโปร่งเส้นประ) ไม่รวมในยอด')} — ${tr('ค่าซ่อม MO = ค่าแรง + อะไหล่ที่ช่างกรอกในใบ นับวันที่ผู้แจ้งรับมอบ')} · ${tr('ค่า OT = ชม. OT จากเช็คชื่อ × ค่าแรงมาตรฐาน × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2) · ประมาณการให้เห็นภาพ ไม่ใช่ต้นทุนบัญชี')} · ${tr('วันหยุด = ทุกคนที่มาจริงนับ OT ทั้งกะ (ไม่ดูช่องติ๊ก OT) · ไม่มา = ไม่นับแม้ติ๊กค้าง')}${kC.otHolidayGuess ? ` · ${tr('วันหยุดที่ไม่มีใบจอง OT คิด 8 ชม.')} ${kC.otHolidayGuess} ${tr('คน-วัน')}` : ''}${kC.otHolidayUnticked ? ` · ${tr('มาวันหยุดแต่ไม่ได้ติ๊ก OT')} ${kC.otHolidayUnticked} ${tr('คน-วัน')}` : ''}${kC.otAbsentTicked ? ` · ${tr('ติ๊ก OT แต่ไม่มา (ไม่นับ)')} ${kC.otAbsentTicked} ${tr('คน-วัน')}` : ''}${kC.otUnscoped ? ` · ${tr('แถวเช็คชื่อที่ไม่ระบุจุดงาน นับเฉพาะเมื่อดู ทั้งโรงงาน')}` : ''}${kC.otApprox ? ` · ${tr('วันหยุดในโหมดปีคิด 8 ชม./คน')}` : ''}`}
+            subFull={`${tr("ตัวเลขใหญ่ = เงินที่จ่ายจริง: ของเสียที่ทิ้ง + ค่า OT ที่จ่าย + ค่าซ่อม MO")} · ${tr('เครื่องหยุดนอกแผน × อัตราค่าแรง = "ค่าเสียโอกาส" ไม่ใช่เงินที่ออกจากกระเป๋า จึงแสดงแยก (แท่งโปร่งเส้นประ) ไม่รวมในยอด')} — ${tr('ค่าซ่อม MO = ค่าแรง + อะไหล่ที่ช่างกรอกในใบ นับวันที่ผู้แจ้งรับมอบ')} · ${tr('ค่า OT = ชม. OT จากเช็คชื่อ × ค่าแรงมาตรฐาน × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2) · ประมาณการให้เห็นภาพ ไม่ใช่ต้นทุนบัญชี')} · ${tr('วันหยุด = ทุกคนที่มาจริงนับ OT ทั้งกะ (ไม่ดูช่องติ๊ก OT) · ไม่มา = ไม่นับแม้ติ๊กค้าง')}${kC.otHolidayGuess ? ` · ${tr('วันหยุดที่ไม่มีใบจอง OT คิด 8 ชม.')} ${kC.otHolidayGuess} ${tr('คน-วัน')}` : ''}${kC.otHolidayUnticked ? ` · ${tr('มาวันหยุดแต่ไม่ได้ติ๊ก OT')} ${kC.otHolidayUnticked} ${tr('คน-วัน')}` : ''}${kC.otAbsentTicked ? ` · ${tr('ติ๊ก OT แต่ไม่มา (ไม่นับ)')} ${kC.otAbsentTicked} ${tr('คน-วัน')}` : ''}${kC.otBookedUnticked ? ` · ${tr('จอง OT วันทำงานแต่ไม่ได้ติ๊กมา OT (ใบจองไม่คิดเงิน)')} ${kC.otBookedUnticked} ${tr('คน-วัน')}` : ''}${kC.otUnscoped ? ` · ${tr('แถวเช็คชื่อที่ไม่ระบุจุดงาน นับเฉพาะเมื่อดู ทั้งโรงงาน')}` : ''}${kC.otApprox ? ` · ${tr('วันหยุดในโหมดปีคิด 8 ชม./คน')}` : ''}`}
             big={kC.value != null ? fmtBaht(kC.value) : '—'}
             bigNote={kC.oppBaht > 0 ? `${tr('ค่าเสียโอกาส')} ${fmtBaht(kC.oppBaht)}` : undefined}
             stat={costStat}

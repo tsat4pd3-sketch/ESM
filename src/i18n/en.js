@@ -13593,7 +13593,7 @@ const EN = {
   "จากคนที่ทำ": "of those who worked",
   "ใกล้เกณฑ์": "near threshold",
   "ถ้าทำต่อในอัตราเดิมจนสิ้นเดือน (ผ่านมา": "if continued at this rate to month end (so far",
-  "วัน) — คนที่มาทำ OT วันนั้นจะไม่ถูกนับ เว้นแต่มีใบจอง OT ไว้": "days) — people who worked OT that day aren't counted unless they had an OT booking",
+  "วัน) — คนที่มาทำ OT วันนั้นจะไม่ถูกนับ เว้นแต่เป็นวันหยุดที่มีใบจอง OT ไว้ (วันทำงานเชื่อเช็คชื่อจริงเท่านั้น)": "days) — people who worked OT that day aren't counted, unless it is a holiday with an OT booking (working days trust the actual check-in only)",
   "รหัสพนักงานที่มี OT แต่ไม่พบในทะเบียนพนักงาน (ลบ/ย้ายบริษัทแล้ว) — ไม่อยู่ในตารางด้านล่าง": "employee ids with OT but not in the registry (deleted/transferred) — not in the table below",
   "คนที่ทำ OT ตั้งแต่": "people with OT of",
   "วันขึ้นไป": "days or more",
@@ -21295,6 +21295,13 @@ const EN = {
   ") · แดง": ") · red",
   ") แล้วบวกกัน — ไม่ได้ใช้ rate เดียวคูณทั้งส่วนงาน": ") then summed — not one rate applied to the whole section",
   ") — ใบ": ") — sheet",
+  /* ── OT วันทำงานเชื่อเช็คชื่อจริง — ใบจองไม่นับเป็นวัน OT (02/12) ── */
+  ' + ใบจอง OT เฉพาะวันหยุดที่ไม่มีเช็คชื่อ': ' + OT bookings only for holidays with no check-in',
+  'วันทำงานเชื่อเช็คชื่อจริง (ใบจอง = ชื่องานเท่านั้น) · วันหยุดมาจริง = วัน OT': 'working days trust the actual check-in (a booking only supplies the task name) · present on a holiday = an OT day',
+  'วันหยุดบางวันไม่มีการเช็คชื่อ แต่มีใบจอง OT อยู่ — ปิดตัวเลือกนี้ = นับเฉพาะวันที่มีการเช็คชื่อจริง · วันทำงานเชื่อเช็คชื่อจริงเสมอ ไม่เกี่ยวกับตัวเลือกนี้': 'Some holidays have no check-in but do have OT bookings — untick to count only days with an actual check-in · working days always trust the check-in regardless of this option',
+  'นับใบจอง OT วันหยุดที่ไม่มีเช็คชื่อด้วย': 'Also count holiday OT bookings with no check-in',
+  'วันหยุดมาจากใบจอง (ไม่มีเช็คชื่อ)': 'holiday(s) from bookings (no check-in)',
+  'จอง OT วันทำงานแต่ไม่ได้ติ๊กมา OT (ใบจองไม่คิดเงิน)': 'booked OT on a working day but not ticked as OT (bookings are not costed)',
 
 };
 

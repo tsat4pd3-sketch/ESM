@@ -791,7 +791,7 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
 
   const sourceNote = () => {
     const parts = [
-      `${trI18n("ที่มา: ระบบ ESM — เช็คชื่อรายวัน (ติ๊ก")} OT)${useBookings ? trI18n(' + ใบจอง OT') : ''} · ${trI18n("ปฏิทินบริษัทเป็นตัวตัดสินวันทำงาน/วันหยุด")}`,
+      `${trI18n("ที่มา: ระบบ ESM — เช็คชื่อรายวัน (ติ๊ก")} OT)${useBookings ? trI18n(' + ใบจอง OT เฉพาะวันหยุดที่ไม่มีเช็คชื่อ') : ''} · ${trI18n("ปฏิทินบริษัทเป็นตัวตัดสินวันทำงาน/วันหยุด")} · ${trI18n('วันทำงานเชื่อเช็คชื่อจริง (ใบจอง = ชื่องานเท่านั้น) · วันหยุดมาจริง = วัน OT')}`,
       `${trI18n("นับเป็น \"วัน\" ที่ทำ OT (ไม่ใช่ชั่วโมง) · ข้อมูล ณ")} ${today}`,
     ];
     if (coverage.missingDays.length) {
@@ -841,9 +841,9 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
           {trI18n('แสดงเฉพาะที่ถึงเกณฑ์')}
         </label>
         <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
-          title={trI18n('วันหยุดมักไม่มีการเช็คชื่อ แต่มีใบจอง OT อยู่ — ปิดตัวเลือกนี้ = นับเฉพาะวันที่มีการเช็คชื่อจริง')}>
+          title={trI18n('วันหยุดบางวันไม่มีการเช็คชื่อ แต่มีใบจอง OT อยู่ — ปิดตัวเลือกนี้ = นับเฉพาะวันที่มีการเช็คชื่อจริง · วันทำงานเชื่อเช็คชื่อจริงเสมอ ไม่เกี่ยวกับตัวเลือกนี้')}>
           <input type="checkbox" checked={useBookings} onChange={e => setUseBookings(e.target.checked)} />
-          {trI18n('นับใบจอง OT ที่ไม่มีเช็คชื่อด้วย')}
+          {trI18n('นับใบจอง OT วันหยุดที่ไม่มีเช็คชื่อด้วย')}
         </label>
         <span className="spacer" />
         <button onClick={doExcel} style={csvBtnSt}>{trI18n('Excel (ฟอร์ม HR)')}</button>
@@ -873,7 +873,7 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
           <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>⚠ {trI18n("ช่องโหว่ข้อมูล — ตัวเลขนี้คือ \"ขั้นต่ำ\" ไม่ใช่ยอดเต็ม")}</div>
           {coverage.missingDays.length > 0 && (
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
-              {coverage.missingDays.length} {trI18n('วันในเดือนนี้ไม่มีการเช็คชื่อในระบบเลย (วันหยุด')} {coverage.missingHolidayDays} {trI18n('วัน · วันทำงาน')} {coverage.missingWorkingDays} {trI18n("วัน) — คนที่มาทำ OT วันนั้นจะไม่ถูกนับ เว้นแต่มีใบจอง OT ไว้")}
+              {coverage.missingDays.length} {trI18n('วันในเดือนนี้ไม่มีการเช็คชื่อในระบบเลย (วันหยุด')} {coverage.missingHolidayDays} {trI18n('วัน · วันทำงาน')} {coverage.missingWorkingDays} {trI18n("วัน) — คนที่มาทำ OT วันนั้นจะไม่ถูกนับ เว้นแต่เป็นวันหยุดที่มีใบจอง OT ไว้ (วันทำงานเชื่อเช็คชื่อจริงเท่านั้น)")}
             </div>
           )}
           {coverage.missingDays.length > 0 && (
@@ -954,7 +954,7 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
                     )}
                     <td style={{ fontSize: 11.5, color: 'var(--text2)' }}>
                       {r.reasonText || <span style={{ color: 'var(--muted)' }}>{trI18n('— ไม่ได้ระบุงานในใบจอง —')}</span>}
-                      {r.bookingOnly > 0 && <span style={{ color: 'var(--muted)' }}> · {r.bookingOnly} {trI18n('วันมาจากใบจอง (ไม่มีเช็คชื่อ)')}</span>}
+                      {r.bookingOnly > 0 && <span style={{ color: 'var(--muted)' }}> · {r.bookingOnly} {trI18n('วันหยุดมาจากใบจอง (ไม่มีเช็คชื่อ)')}</span>}
                     </td>
                   </tr>
                   {open && (
