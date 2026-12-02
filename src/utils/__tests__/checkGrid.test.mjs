@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gridOf, cellGlyph, ppeToGridCell, validateGrid, emptyGrid, daysOfMonth, isBbsGridMonth, gridTally } from '../checkGrid.js';
+import { gridOf, cellGlyph, ppeToGridCell, validateGrid, emptyGrid, daysOfMonth, isBbsGridMonth, gridTally, bbsCellGate } from '../checkGrid.js';
 import { ppeToMark } from '../bbsMarks.js';
 import { isItemGrid, itemRows, myGridTier, canWriteGroup, groupOfRowKey, groupNoteKey, itemAutoCells, itemPassMark, GRID_ITEM_AUTO } from '../checkGrid.js';
 
@@ -50,11 +50,25 @@ test('ตัวช่วยอื่น', () => {
   assert.equal(gridOf(null), null);
   assert.equal(daysOfMonth('2026-02'), 28);
   assert.equal(daysOfMonth('x'), 0);
-  assert.equal(isBbsGridMonth('2026-11'), false);
+  assert.equal(isBbsGridMonth('2026-08'), true);   // 02/12 ทุกเดือนใช้ตารางกลาง (ย้ายข้อมูลเก่าแล้ว)
   assert.equal(isBbsGridMonth('2026-12'), true);
+  assert.equal(isBbsGridMonth(''), false);
   assert.equal(isBbsGridMonth('2027-01'), true);
   const t = gridTally(BBS, { a: { mark: 'ok', source: 'ppe' }, b: { mark: 'ng', source: 'manual' } });
   assert.deepEqual([t.by.ok, t.by.ng, t.auto, t.manual], [1, 1, 1, 1]);
+});
+
+/* 🕗 02/12 BBS ติ๊กมือ = วันนี้ · เติม PPE = ในเดือน ≤ วันนี้ — ตรรกะต้องตรงกับ trigger trg_wf_grid_cells_bbs_today (20261202b) */
+test('bbsCellGate — ติ๊กมือวันนี้เท่านั้น · ตัวเติมย้อนได้ในเดือน', () => {
+  const today = '2026-12-10';
+  assert.equal(bbsCellGate({ month: '2026-12', day: 10, today }).ok, true);
+  assert.equal(bbsCellGate({ month: '2026-12', day: 9, today }).code, 'past');
+  assert.equal(bbsCellGate({ month: '2026-12', day: 11, today }).code, 'future');
+  assert.equal(bbsCellGate({ month: '2026-11', day: 30, today }).code, 'past');
+  assert.equal(bbsCellGate({ month: '2026-12', day: 1, source: 'ppe', today }).ok, true);
+  assert.equal(bbsCellGate({ month: '2026-12', day: 11, source: 'ppe', today }).code, 'future');
+  assert.equal(bbsCellGate({ month: '2026-11', day: 30, source: 'ppe', today }).code, 'other_month');
+  assert.equal(bbsCellGate({ month: '2026-12', day: 'x', today }).ok, false);
 });
 
 /* 📋 01/12 แถว = หัวข้อหน้าที่ แบ่งกลุ่มตามระดับ — ตรรกะต้องตรงกับ DB `wf_grid_can_write_row()` (migration 20261201)

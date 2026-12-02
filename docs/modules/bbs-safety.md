@@ -177,7 +177,15 @@ migration `20260821_bbs_safety_observation.sql` (**apply แล้ว 2026-08-21
 · ใบพิมพ์: ช่องเซ็นตามสายเซ็น (ชื่อ/วันที่/ลายเซ็นโปรไฟล์ของคนกดเซ็น) แทนช่อง "ผู้ตรวจสอบ" ช่องเดียว · ช่อง "บันทึกข้อมูลโดย" บนหัวใบยังเป็นผู้ตรวจ (`inspector_*`) เหมือนเดิม
 📄 `docs/modules/e-workflow.md` §BBS
 
-## 🧩 ธ.ค. 2569 เป็นต้นไป = ใบตรวจแบบตารางของ e-Workflow (2026-11-26 · คำสั่ง user "เริ่มตารางใหม่ 1 ธ.ค.")
-เดือน ≥ `BBS_GRID_FROM` (`src/utils/checkGrid.js`) จอ BBS วาด `<WfGridSheet defKey="bbs_grid">` · ข้อมูลอยู่ `wf_grid_*` ไม่ใช่ `bbs_*`
+## 🧩 BBS = ใบตรวจแบบตารางของ e-Workflow (เริ่ม 2026-11-26 · ทุกเดือนตั้งแต่ 2026-12-02)
+จอ BBS วาด `<WfGridSheet defKey="bbs_grid" todayOnly badgeScan>` **ทุกเดือน** · ข้อมูลอยู่ `wf_grid_*` ไม่ใช่ `bbs_*`
 · สัญลักษณ์/หัวข้อ 13 ข้อ/ตัวเติม PPE/แจ้งเตือน `bbs_unsafe`/สายเซ็น = ตั้งที่ `/workflow-designer` ใบงาน `bbs_grid`
-· ต.ค.–พ.ย. ยังเป็นจอ/ตารางเดิม (`bbs_*` + ใบงาน `bbs_monthly`) จนกว่าจะย้ายย้อนหลัง → แล้วลบตารางเดิม (รอ user ยืนยัน) · 📄 `e-workflow.md` §ขั้น 2
+· 📦 **02/12 ย้ายข้อมูล ส.ค.–พ.ย. จาก `bbs_*` เข้า `wf_grid_*` แล้ว** (migration `20261202b_bbs_grid_today_only_main.sql` · copy ไม่ลบของเดิม)
+  — 19 ใบ + 6,217 ช่องใหม่ · ช่องที่มีอยู่แล้วไม่ทับ (วัดก่อนลง: 0 ช่องขัดกัน) · หัวใบเก็บผู้ตรวจเดิมใน `header` (`legacy_sheet_id`/`inspector_*`)
+  · id ที่สร้าง = `archive.bbs_grid_migrated_20261202` (ย้อนได้ — SQL ท้าย migration) · **ตาราง `bbs_*` + โค้ดจอเดิมใน `BbsCheck.jsx` ยังอยู่ (ไม่มีทางเข้าแล้ว) รอ user เคาะถอด**
+
+### 🕗 Daily Checker มาตรฐาน รอบ 3 (2026-12-02 · user เคาะ)
+· **ติ๊กมือ/ล้างช่อง = วันนี้เท่านั้น** · **ตัวเติม PPE = เดือนนี้ถึงวันนี้** (เติมย้อนในเดือนได้ · ข้ามเดือน/ล่วงหน้าไม่ได้)
+  ด่านจอ `bbsCellGate()` (`utils/checkGrid.js` · เทสใน `checkGrid.test.mjs`) ↔ DB trigger `trg_wf_grid_cells_bbs_today` (ผูก def_key `bbs_grid` เท่านั้น — ใบตารางอื่นไม่โดน)
+· **ผู้ตรวจสแกนบัตรก่อนติ๊ก** — `amBadgeGate` ตัวเดียวกับ AM/Poka-Yoke/LPA · ช่องที่ติ๊กเก็บ `updated_by_name` = คนตามบัตร + `updated_by_code` = รหัสบัตร · สแกนครั้งเดียวใช้ทั้งวัน (ข้ามวัน = ว่างเอง)
+· หมายเหตุท้ายแถว (`wf_grid_row_notes`) ไม่ได้ล็อกวัน (เป็นของทั้งเดือน)

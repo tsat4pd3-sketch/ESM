@@ -13076,7 +13076,12 @@ test('🧩 wf-checkgrid — ใบตรวจแบบตาราง: จอ�
   if (/from '\.\.\/utils\/bbsMarks'/.test(sheet) || /from '\.\.\/utils\/bbsMarks'/.test(rd('src/lib/gridPrint.js')))
     bad.push('WfGridSheet/gridPrint: ห้าม import สัญลักษณ์ BBS ตายตัว — อ่านจาก checkgrid ของใบงาน');
   if (/from\('wf_grid_(cells|sheets|row_notes)'\)/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: ห้ามเขียน wf_grid_* เอง — ใช้ <WfGridSheet>');
-  if (!/isBbsGridMonth\(month\)[\s\S]{0,200}<WfGridSheet defKey=\{BBS_GRID_KEY\}/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: เดือนตั้งแต่ BBS_GRID_FROM ต้องวาด <WfGridSheet defKey={BBS_GRID_KEY}>');
+  if (!/isBbsGridMonth\(month\)[\s\S]{0,200}<WfGridSheet defKey=\{BBS_GRID_KEY\}/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: ทุกเดือนต้องวาด <WfGridSheet defKey={BBS_GRID_KEY}> (02/12 ย้ายข้อมูลเก่าแล้ว)');
+  /* 🕗 02/12 Daily Checker มาตรฐาน รอบ 3 — BBS ติ๊กมือวันนี้เท่านั้น + สแกนบัตรก่อนติ๊ก (ด่านจอ + DB trigger ต้องอยู่คู่กัน) */
+  if (!/<WfGridSheet defKey=\{BBS_GRID_KEY\}[^>]*todayOnly badgeScan/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: <WfGridSheet> ต้องส่ง todayOnly badgeScan (user เคาะ 02/12 ห้ามติ๊กย้อน)');
+  if (!/bbsCellGate\(\{ month, day, source: 'manual', today: getWorkDate\(\) \}\)/.test(sheet)) bad.push('WfGridSheet.paint: todayOnly ต้องคิดด่านวันใหม่ตอนกด (bbsCellGate + getWorkDate())');
+  if (!/amBadgeGate\(/.test(sheet)) bad.push('WfGridSheet.paint: badgeScan ต้องผ่าน amBadgeGate');
+  if (!readFileSync(join(ROOT, 'supabase/migrations/20261202b_bbs_grid_today_only_main.sql'), 'utf8').includes('create trigger trg_wf_grid_cells_bbs_today')) bad.push('migration: ต้องมี trg_wf_grid_cells_bbs_today');
   const mig = readFileSync(join(ROOT, 'supabase/migrations/20261126_wf_checkgrid_main.sql'), 'utf8');
   for (const t of ['trg_wf_grid_sheets_lock', 'trg_wf_grid_cells_lock', 'trg_wf_grid_notes_lock']) if (!mig.includes(`create trigger ${t}`)) bad.push(`migration: ต้องมี ${t}`);
   if (!/using \(wf_grid_can_write\(def_key\)\)/.test(mig)) bad.push('migration: RLS เขียน wf_grid_sheets ต้องผ่าน wf_grid_can_write');

@@ -608,14 +608,16 @@ export default function BbsCheck() {
       </FilterBar>
   );
 
-  /* 🧩 26/11 (คำสั่ง user "เริ่มตารางใหม่ 1 ธ.ค."): ธ.ค. 2569 เป็นต้นไป BBS = ใบตรวจแบบตารางของ e-Workflow
+  /* 🧩 26/11 (คำสั่ง user "เริ่มตารางใหม่ 1 ธ.ค."): BBS = ใบตรวจแบบตารางของ e-Workflow
      (ใบงาน `bbs_grid` · ตาราง wf_grid_* · สัญลักษณ์/หัวข้อ/สายเซ็นตั้งที่ /workflow-designer)
-     ต.ค.–พ.ย. ยังเป็นใบเดิมด้านล่าง (ตาราง bbs_*) จนกว่าจะย้ายข้อมูลย้อนหลัง */
+     · 02/12 (Daily Checker มาตรฐาน รอบ 3): **ทุกเดือน** ใช้ตารางกลาง — ข้อมูล ส.ค.–พ.ย. ย้ายจาก bbs_* แล้ว (migration 20261202b)
+       ติ๊กมือ = วันนี้เท่านั้น (`todayOnly`) · ผู้ตรวจสแกนบัตรก่อนติ๊ก (`badgeScan`) · เติม PPE ย้อนได้ในเดือน
+     · ใบเดิมด้านล่าง (ตาราง bbs_*) ไม่มีทางเข้าแล้ว — เก็บไว้จนกว่าจะเคาะถอด */
   if (isBbsGridMonth(month)) {
     return (
       <Page width="full">
         <WfGridSheet defKey={BBS_GRID_KEY} lineObj={lineObj} lines={lines} month={month} filters={filterBar}
-          title={tr('สังเกตพฤติกรรมความปลอดภัย (BBS)')} icon="🦺" />
+          title={tr('สังเกตพฤติกรรมความปลอดภัย (BBS)')} icon="🦺" todayOnly badgeScan />
       </Page>
     );
   }
