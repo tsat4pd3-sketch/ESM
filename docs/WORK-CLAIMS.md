@@ -23,7 +23,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-02 · Docker image สำหรับขึ้น INET (static ESM + NM · nginx) · แตะ: `Dockerfile` `.dockerignore` `deploy/nginx/**` `docs/modules/deploy.md` (ไม่แตะโค้ดแอป · ไม่แตะ render.yaml)
 - หลัก · เริ่ม 2026-12-02 · Daily Checker มาตรฐาน รอบ 3: **BBS** (ติ๊กมือวันนี้เท่านั้น · เติม PPE ย้อนได้ในเดือน · สแกนบัตร · ย้าย ส.ค.–พ.ย. เข้า wf_grid) · แตะ: `src/pages/BbsCheck.jsx` `src/components/WfGridSheet.jsx` `src/utils/checkGrid.js` · Main `wf_grid_cells` (+updated_by_code · trigger bbs_grid) `wf_grid_sheets` (เติมใบ ส.ค.–พ.ย.) · `docs/modules/bbs-safety.md`
 
 ## ต้องคุยกัน
@@ -32,6 +31,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-02 · หลัก · Docker image สำหรับขึ้น INET (ขั้น 1 static): `Dockerfile` (node:22 build ตัวเต็ม → nginx-unprivileged :8080 · `EDITION=esm|nm` · Supabase เป็น build-arg) · `deploy/nginx/default.conf` (ถอดแบบ cache/rewrite จาก render.yaml · `/assets` 404 จริง · `/healthz`) · `.dockerignore` · 📄 `docs/modules/deploy.md` §Docker image · ไม่แตะโค้ดแอป · ไม่มี migration · ยังไม่เคย build บนเครื่องที่มี docker
 - 2026-12-02 · หลัก · OT วันทำงานเชื่อเช็คชื่อจริง: `utils/otSummary.js` ใบจองวันทำงานไม่สร้างวัน OT (ให้แค่ชื่องาน) · วันหยุดมาจริง = วัน OT · ไม่มา = ไม่นับ · `/workforce-insight` ป้าย/checkbox เฉพาะวันหยุด · แผ่น C เขียน "จองแต่ไม่ได้ติ๊กมา" · ไม่มี migration
 
 - 2026-12-02 · หลัก · Obeya แผ่น C ค่า OT รอบ 2: วันหยุดนับคนมาจริง (`is_present`) ไม่ดูช่องติ๊ก · ไม่มา = ไม่นับ · ขอบเขตย่อยตัดแถวไม่ระบุจุดงาน + เขียนบนจอ · ไฟล์หลัก `src/utils/otCost.js` `src/components/ObeyaSqdcmBoard.jsx` · migration `20261202_obeya_attendance_rollup_present_main.sql` (MAIN · apply แล้ว) · ด่าน `obeya-ot-cost-scoped-attend`
