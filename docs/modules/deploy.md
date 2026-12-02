@@ -185,7 +185,13 @@ push เข้า main วันละถึง 31 ครั้ง (หลาย
 - `/healthz` = 200 (ให้ LB/HEALTHCHECK ใช้) · TLS **ไม่อยู่ใน image** — ให้ LB/reverse proxy ของ INET ทำ
 - ไม่มี `.git` ใน context ⇒ `gen-changelog` คง `public/changelog.json` ที่ commit ไว้ (จอ `/program-update` = ณ commit ล่าสุดที่ generate)
 - ⚠️ **หน้าต่าง deploy ยังใช้** — สลับ image บน INET = เหมือน deploy Render (แท็บที่เปิดค้างโหลด chunk ใหม่) ⇒ ทำช่วงพัก/นอกกะ
-- ยังไม่มี: pipeline build/push อัตโนมัติ (รอรู้ว่า INET ใช้ registry/บริการตัวไหน) · ยังไม่เคย build จริงบนเครื่องที่มี docker
+- **build + push = `.github/workflows/docker-image.yml`** (INET = container service ดึง image จาก registry · user 02/12)
+  · **กดเองเท่านั้น** (Run workflow · เลือก `both/esm/nm`) — ไม่ผูก push/cron เพราะ push image อาจ = deploy
+  · ลำดับ **build → smoke test (`/healthz` · `/version.json` · SPA rewrite · `/assets` ที่ไม่มี = 404) → ค่อย push**
+  · tag = `esm-web:<sha7>` / `esm-nm:<sha7>` · `latest` เฉพาะเมื่อติ๊ก — 🔴 **ให้ INET ผูก tag sha** (ย้อน = ชี้ sha เก่า)
+  · registry ตั้งต้น = GHCR (`ghcr.io/<owner>` · GITHUB_TOKEN) · ตั้ง `INET_REGISTRY`/`_USER`/`_PASSWORD` ครบ = ใช้ของ INET แทน
+  · secret บังคับ `ESM_VITE_SUPABASE_URL` + `ESM_VITE_SUPABASE_ANON_KEY` · workflow **ปฏิเสธ key ที่เป็น service_role / `sb_secret_`**
+  · GHCR ของรีโป private = package private ⇒ INET ต้องมี credential ดึง (PAT `read:packages`)
 
 **ขั้น 2 — self-host Supabase (ความเสี่ยงสูง ห้ามเริ่มจนครบเงื่อนไข)**
 🔴 **เงื่อนไขที่ต้องมีครบก่อน ขาดข้อใดข้อหนึ่ง = ยังไม่ย้าย:**
