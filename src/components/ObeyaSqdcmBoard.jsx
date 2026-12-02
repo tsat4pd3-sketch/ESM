@@ -53,7 +53,8 @@ import { toast } from './Toast';
 import { can } from '../utils/permissions';
 import { dtBucketName, buildDtIndex } from '../utils/downtimeCategory';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
-import { otCostOf, otCostYearRows, otRateText, otCandidate } from '../utils/otCost';   // 💸 26/11 ค่า OT = ก้อนที่ 3 ของแกน C
+import { otCostOf, otCostYearRows, otRateText, otCandidate } from '../utils/otCost';
+import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';   // 📸 02/12 จุดงานว่าง → ถอยไปสังกัดที่ตรึง/ทะเบียนคน   // 💸 26/11 ค่า OT = ก้อนที่ 3 ของแกน C
 import { loadCompanyCalendar, getDayType, isOtHolidayType } from '../utils/companyCalendar';
 import { otPeriodMeta } from '../utils/otPeriods';
 import { moCostOf, moCostYearRows, MO_COST_EXCLUDED_STATUSES } from '../utils/moCost';   // 🔧 27/11 ค่าซ่อม MO = ก้อนที่ 4 ของแกน C
@@ -277,7 +278,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           .select('id, work_date, line_name, oee, oee_a, oee_p, oee_q, actual_qty, qty_ng, shift_min')
           .eq('status', 'closed').gte('work_date', prev.from).lte('work_date', prev.to), { orderBy: ['work_date', 'id'] }),
         fetchAllPages(() => supabase.from('daily_production_logs')
-          .select('work_date, employee_id, shift, is_present, has_helmet, has_boots, has_gloves, has_ot, has_extended_ot, assigned_line')
+          .select(`work_date, employee_id, shift, is_present, has_helmet, has_boots, has_gloves, has_ot, has_extended_ot, assigned_line, ${CHECKIN_UNIT_COLS}, employees(line_id)`)
           .gte('work_date', from).lte('work_date', to), { orderBy: ['work_date'] }),
         /* 💸 ใบจอง OT วันหยุด = ชั่วโมงต่อคน (8/10) ของวันที่ปฏิทินมาร์ค ot15/ot2 — วันทำงานไม่ใช้ (ชม.ตามกะ) */
         fetchAllPages(() => supabase.from('ot_night_bookings')
@@ -410,31 +411,42 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   const fOrders = useMemo(() => orders.filter(o => sessIds.has(o.session_id)), [orders, sessIds]);
   /* เช็คชื่อ: แปลง id จุดงาน → ชื่อไลน์ก่อนกรอง · แถวที่ไม่รู้จุดงาน/จุดงานไม่ผูกไลน์ = คงไว้ (กันแกน S/M หาย) */
   const lineOfStation = useCallback((st) => (st == null ? null : (stationLine[String(st)] || null)), [stationLine]);
+  /* 📸 02/12 (user: "จะเลือกคอสเซนเตอร์ไหนก็ขึ้น 3000") — เช็คชื่อ ~20–40% ของคน OT ไม่มีจุดงาน (`assigned_line` ว่าง · ไลน์ Inspection/QA/HYDROFORM/Assy)
+     ⇒ แถวพวกนี้เคย "ไม่รู้ไลน์" แล้วถูกคงไว้ทุกขอบเขต = ทุก CC เห็น S/M/C ก้อนเดียวกัน · ถอยไป **สังกัดที่ตรึงบนแถว (`emp_line_id`) → ทะเบียนคน (`employees.line_id`)**
+     ผ่าน `logLineIdOf()` (utils/checkinUnit.js · ค่าตรึงชนะทะเบียนสด) · จุดงานยังชนะถ้ามี (คนถูกยืมไปไลน์อื่นวันนั้น) · ไม่รู้ทั้งคู่ = คงไว้ให้ S/M · แกน C ตัดออกแล้วเขียนบอก */
+  const lineNameById = useMemo(() => Object.fromEntries(lines.map(l => [String(l.id), l.name])), [lines]);
+  const lineOfLog = useCallback((a) => {
+    const st = lineOfStation(a?.assigned_line); if (st) return st;
+    const id = logLineIdOf(a);
+    return id != null ? (lineNameById[String(id)] || null) : null;
+  }, [lineOfStation, lineNameById]);
   const fAttend = useMemo(
-    () => attend.filter((a) => { const ln = lineOfStation(a.assigned_line); return !ln || lineOk(ln); }),
-    [attend, lineOk, lineOfStation],
+    () => attend.filter((a) => { const ln = lineOfLog(a); return !ln || lineOk(ln); }),
+    [attend, lineOk, lineOfLog],
   );
   /* 💸 02/12 แกน C (เงิน) ในขอบเขตย่อย: นับเฉพาะแถวที่รู้ไลน์ — แถว "ไม่ระบุจุดงาน" (10–40% ของคน OT ต่อวัน) เคยถูกบวกเข้าทุกหน่วย
      ⇒ หน่วยที่มีคน OT 10 คนโชว์เหมือน 30 · แกน S/M ยังคงแถวพวกนี้ไว้ (คนละคำถาม) · ทั้งโรงงาน = ชุดเดียวกับ fAttend · จอเขียนว่าตัดกี่คน-วัน */
   const fAttendC = useMemo(
-    () => (isPlant(scope) ? fAttend : fAttend.filter((a) => !!lineOfStation(a.assigned_line))),
-    [fAttend, scope, lineOfStation],
+    () => (isPlant(scope) ? fAttend : fAttend.filter((a) => !!lineOfLog(a))),
+    [fAttend, scope, lineOfLog],
   );
-  const otUnscoped = useMemo(() => (isPlant(scope) ? 0 : fAttend.reduce((n, a) => n + (!lineOfStation(a.assigned_line) && otCandidate(a) ? 1 : 0), 0)), [fAttend, scope, lineOfStation]);
+  const otUnscoped = useMemo(() => (isPlant(scope) ? 0 : fAttend.reduce((n, a) => n + (!lineOfLog(a) && otCandidate(a) ? 1 : 0), 0)), [fAttend, scope, lineOfLog]);
 
   // ── โหมดปี: กรอง scope แถวสรุปแบบเดียวกับแถวดิบ ─────────────────────────────────
   const ySess = useMemo(() => (yr?.sessions || []).filter(r => lineOk(r.line)), [yr, lineOk]);
   const yDts = useMemo(() => (yr?.downtime || []).filter(r => lineOk(r.line)), [yr, lineOk]);
   const yDefs = useMemo(() => (yr?.defects || []).filter(r => lineOk(r.line)), [yr, lineOk]);
   const yOrders = useMemo(() => (yr?.orders || []).filter(r => lineOk(r.line)), [yr, lineOk]);
+  /* โหมดปี: RPC กรุ๊ปด้วย (จุดงาน, สังกัดไลน์ `emp_line`) — ถอยแบบเดียวกับโหมดเดือน · RPC รุ่นเก่าไม่มี emp_line = ไม่รู้ไลน์เหมือนเดิม */
+  const lineOfYearRow = useCallback((a) => lineOfStation(a?.line) || (a?.emp_line != null ? (lineNameById[String(a.emp_line)] || null) : null), [lineOfStation, lineNameById]);
   const yAttend = useMemo(
-    () => (yr?.attend || []).filter((a) => { const ln = lineOfStation(a.line); return !ln || lineOk(ln); }),
-    [yr, lineOk, lineOfStation],
+    () => (yr?.attend || []).filter((a) => { const ln = lineOfYearRow(a); return !ln || lineOk(ln); }),
+    [yr, lineOk, lineOfYearRow],
   );
-  const yAttendC = useMemo(() => (isPlant(scope) ? yAttend : yAttend.filter((a) => !!lineOfStation(a.line))), [yAttend, scope, lineOfStation]);
+  const yAttendC = useMemo(() => (isPlant(scope) ? yAttend : yAttend.filter((a) => !!lineOfYearRow(a))), [yAttend, scope, lineOfYearRow]);
   /* คน-วันที่ถูกตัด (ปี) — RPC ให้แค่ตัวนับคนติ๊ก OT (`ot`) + วันหยุดมาจริง ⇒ ประมาณจากผลรวมฟิลด์ OT ของแถวไม่รู้ไลน์ */
-  const yOtUnscoped = useMemo(() => (isPlant(scope) ? 0 : yAttend.reduce((n, a) => n + (lineOfStation(a.line) ? 0
-    : ((Number(a.ot_day) || 0) + (Number(a.ot_ext) || 0) + (Number(a.ot_night) || 0) + (Number(a.ot_hol15) || 0) + (Number(a.ot_hol2) || 0))), 0)), [yAttend, scope, lineOfStation]);
+  const yOtUnscoped = useMemo(() => (isPlant(scope) ? 0 : yAttend.reduce((n, a) => n + (lineOfYearRow(a) ? 0
+    : ((Number(a.ot_day) || 0) + (Number(a.ot_ext) || 0) + (Number(a.ot_night) || 0) + (Number(a.ot_hol15) || 0) + (Number(a.ot_hol2) || 0))), 0)), [yAttend, scope, lineOfYearRow]);
 
   // ── เป้า OEE ของขอบเขตที่เลือก (เฉลี่ยรายกรุ๊ป — ไม่เก็บระดับ section ใน DB) ──────
   const target = useMemo(() => {

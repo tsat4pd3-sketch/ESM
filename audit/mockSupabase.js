@@ -462,7 +462,10 @@ const TABLE_ROWS = {
   /* 🎯 คะแนนทักษะคละ 25–100 ให้คนในทะเบียน (id-*) — มีทั้งคนผ่านครบ ผ่านบางข้อ และไม่มีคะแนน */
   employee_skills: (r, i) => ({ ...r, employee_id: `id-${(i % 14) + 1}`, skill_name: i % 2 ? 'SPOT' : 'GAUGE', score: [25, 50, 75, 100][i % 4] }),
   daily_production_logs: (r, i) => ({ ...r, employee_id: `id-${(i % 14) + 1}`, work_date: _recentDay(i % 20),
-    shift: i % 3 ? 'day' : 'night', is_present: i % 6 !== 0, leave_type: i % 12 === 0 ? 'ลาป่วย' : null }),
+    shift: i % 3 ? 'day' : 'night', is_present: i % 6 !== 0, leave_type: i % 12 === 0 ? 'ลาป่วย' : null,
+    /* 📸 02/12 สังกัดที่ตรึง — บางแถวตรึง (i%3) · บางแถวว่างให้ถอยไป employees.line_id · บางแถวไม่รู้เลย (i%5===0 + employees ว่าง) */
+    emp_line_id: isNullish(r) ? null : (i % 3 ? (i % 7) + 1 : null),
+    employees: isNullish(r) || i % 5 === 0 ? null : { ...(r.employees || {}), line_id: (i % 9) + 1 } }),
   /* ⚙️ หมุดเครื่องบนผังไลน์ — ต้องมีพิกัด "xx%" (รูปแบบเดียวกับของจริง) และกระจุกอยู่โซนกลาง (2026-10-16 · ห้ามถอด)
      เดิมไม่มี pos_top/pos_left ⇒ หมุดทุกตัวกองที่มุมซ้ายบน · โหมด "ครอปเฉพาะโซนที่มีหมุด" (MachineFloorMap autoCrop)
      ไม่เคยถูกรันใน harness · แถว NULLISH = พิกัดว่าง ⇒ ต้องไม่ทำให้กรอบครอปพัง (cropBox ข้ามจุดที่ไม่มีพิกัด) */
@@ -1434,7 +1437,7 @@ const OBEYA_ATTEND = () => ([
   /* 💸 26/11 ฟิลด์ OT แยกชนิด (ot_day/ot_ext/ot_night/ot_hol15/ot_hol2) — เดือน 1 มีครบ · เดือน 3 เป็นแถว RPC รุ่นเก่า (ไม่มีฟิลด์ใหม่) ⇒ สาขา legacy ต้องถูกรัน ห้ามถอด */
   { m: '2026-01', line: 'ws-1', n: 400, present: 380, ppe_ok: 350, ot: 20, ot_day: 12, ot_ext: 3, ot_night: 3, ot_hol15: 1, ot_hol2: 1 },
   { m: '2026-02', line: 'ws-1', n: 380, present: 300, ppe_ok: 100, ot: 0, ot_day: 0, ot_ext: 0, ot_night: 0, ot_hol15: 0, ot_hol2: 0 },
-  { m: '2026-03', line: null, n: 50, present: 50, ppe_ok: 50, ot: 5 },
+  { m: '2026-03', line: null, emp_line: 1, n: 50, present: 50, ppe_ok: 50, ot: 5 },   // 📸 02/12 ไม่มีจุดงานแต่รู้สังกัดไลน์ (RPC emp_line) → สาขาถอยต้องถูกรัน
   { m: '2026-04', line: 'ws-ไม่รู้จัก', n: 10, present: null, ppe_ok: null, ot: null },
 ])
 /* ⚡ KPI ช่าง (24/09) — Σ รายเดือนทรงเดียวกับ RPC จริง: มีเดือนที่มีข้อมูล/ไม่มี · ทีม jig มีใบไม่ตั้งกำหนด · เดือนที่ jig ไม่เสียเลย */
