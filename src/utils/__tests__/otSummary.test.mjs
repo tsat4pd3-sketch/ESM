@@ -65,11 +65,12 @@ test('summarizeOtMonth: นับวัน ไม่ใช่นับแถว 
   assert.equal(rows.find(r => r.employeeId === 'B').total, 1);
 });
 
-test('summarizeOtMonth: ใบจองที่ไม่มีเช็คชื่อ นับได้ (วันหยุดมักไม่มีคนเช็คชื่อ) และปิดได้', () => {
+test('summarizeOtMonth: ใบจองวันหยุดที่ไม่มีเช็คชื่อ นับได้ (วันหยุดบางวันไม่มีคนเช็คชื่อ) และปิดได้ · ใบจองวันทำงานไม่สร้างวัน OT', () => {
   const logs = [{ work_date: '2026-08-03', employee_id: 'A', has_ot: true }];
   const bookings = [
     { work_date: '2026-08-03', employee_id: 'A', task_type_id: 't1' },
     { work_date: '2026-08-08', employee_id: 'A', task_type_id: 't2' }, // วันหยุด ot2 ไม่มี log
+    { work_date: '2026-08-10', employee_id: 'A', task_type_id: 't2' }, // 🔴 วันทำงาน ไม่มี log = ใบจองลอย ไม่นับ (02/12)
   ];
   const on = summarizeOtMonth({ monthKey: '2026-08', logs, bookings, taskNameById: TASKS, dayTypeMap: CAL })[0];
   assert.equal(on.total, 2);
@@ -91,8 +92,11 @@ test('summarizeOtMonth: เหตุผลรวมตามงานที่�
     { work_date: '2026-08-06', employee_id: 'A', task_type_id: null }, // ไม่ระบุงาน = ไม่เดาให้
     { work_date: '2026-08-03', employee_id: 'Z', task_type_id: 't3' },
   ];
+  // 02/12: วันทำงานต้องมีเช็คชื่อจริง ใบจองให้แค่ชื่องาน
+  const logs = ['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06'].map(d => ({ work_date: d, employee_id: 'A', has_ot: true, is_present: true }))
+    .concat([{ work_date: '2026-08-03', employee_id: 'Z', has_ot: true, is_present: true }]);
   const rows = summarizeOtMonth({
-    monthKey: '2026-08', logs: [], bookings, taskNameById: TASKS, dayTypeMap: CAL,
+    monthKey: '2026-08', logs, bookings, taskNameById: TASKS, dayTypeMap: CAL,
     includeEmployee: (id) => id !== 'Z',
   });
   assert.equal(rows.length, 1);
@@ -147,3 +151,27 @@ test('monthDayStats: นับวันทำงาน/วันหยุดต�
   const upto = monthDayStats('2026-08', CAL, '2026-08-10');
   assert.equal(upto.days, 10);
 });
+
+test('⭐ 02/12 วันทำงานเชื่อเช็คชื่อจริง: ใบจองไม่สร้างวัน OT · ติ๊กแต่ไม่มา = ไม่นับ · วันหยุดมาจริงไม่ติ๊ก = วัน OT', () => {
+  const logs = [
+    { work_date: '2026-08-03', employee_id: 'A', has_ot: false, is_present: true },   // วันทำงาน มา ไม่ติ๊ก + มีใบจอง → ไม่นับ
+    { work_date: '2026-08-04', employee_id: 'A', has_ot: true, is_present: false },   // ติ๊กค้างแต่ไม่มา → ไม่นับ
+    { work_date: '2026-08-05', employee_id: 'A', has_ot: true, is_present: true },    // นับ (วันทำงาน)
+    { work_date: '2026-08-02', employee_id: 'A', has_ot: false, is_present: true },   // วันหยุด ot15 มาจริงไม่ติ๊ก → นับ
+    { work_date: '2026-08-16', employee_id: 'A', has_ot: false, is_present: false },  // วันหยุด ไม่มา → ไม่นับ
+    { work_date: '2026-08-09', employee_id: 'A', has_ot: false, is_present: true },   // อาทิตย์ไม่มาร์ค = วันหยุด มาจริง → นับ
+  ];
+  const bookings = [
+    { work_date: '2026-08-03', employee_id: 'A', task_type_id: 't1' },   // วันทำงาน มี log แต่ไม่ติ๊ก → ไม่นับ (ทั้งเปิด/ปิด countBookingOnly)
+    { work_date: '2026-08-04', employee_id: 'A', task_type_id: 't1' },   // ติ๊กแต่ไม่มา + ใบจอง → ไม่นับ
+    { work_date: '2026-08-11', employee_id: 'A', task_type_id: 't2' },   // วันทำงาน ไม่มี log → ไม่นับ
+    { work_date: '2026-08-08', employee_id: 'A', task_type_id: 't2' },   // วันหยุด ot2 ไม่มี log → นับเมื่อเปิด countBookingOnly
+  ];
+  const on = summarizeOtMonth({ monthKey: '2026-08', logs, bookings, taskNameById: TASKS, dayTypeMap: CAL })[0];
+  assert.deepEqual(on.days.map(d => d.date), ['2026-08-02', '2026-08-05', '2026-08-08', '2026-08-09']);
+  assert.equal(on.working, 1); assert.equal(on.holiday, 3); assert.equal(on.bookingOnly, 1);
+  const off = summarizeOtMonth({ monthKey: '2026-08', logs, bookings, taskNameById: TASKS, dayTypeMap: CAL, countBookingOnly: false })[0];
+  assert.deepEqual(off.days.map(d => d.date), ['2026-08-02', '2026-08-05', '2026-08-09']);
+  assert.equal(off.bookingOnly, 0);
+});
+
