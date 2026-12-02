@@ -212,28 +212,28 @@ class RootErrorBoundary extends Component {
         fontFamily: 'Sarabun, Tahoma, sans-serif', padding: 24, textAlign: 'center',
       }}>
         <div style={{ fontSize: 40 }}>🔄</div>
-        <div style={{ fontSize: 17, fontWeight: 700 }}>โปรแกรมมีการอัพเดทเวอร์ชันใหม่ หรือการโหลดหน้ามีปัญหา</div>
-        <div style={{ fontSize: 13, opacity: 0.75 }}>กดปุ่มด้านล่างเพื่อโหลดหน้าใหม่ — ข้อมูลที่บันทึกไว้แล้วไม่หายไปไหน</div>
+        <div style={{ fontSize: 17, fontWeight: 700 }}>{tr("โปรแกรมมีการอัพเดทเวอร์ชันใหม่ หรือการโหลดหน้ามีปัญหา")}</div>
+        <div style={{ fontSize: 13, opacity: 0.75 }}>{tr("กดปุ่มด้านล่างเพื่อโหลดหน้าใหม่ — ข้อมูลที่บันทึกไว้แล้วไม่หายไปไหน")}</div>
         <button
           onClick={() => { sessionStorage.removeItem(RELOAD_KEY); window.location.reload(); }}
           style={{
             padding: '12px 28px', borderRadius: 10, border: 'none', background: '#3dd65c',
             color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
           }}>
-          โหลดหน้าใหม่
+          {tr("โหลดหน้าใหม่")}
         </button>
         <div style={{ fontSize: 11, opacity: 0.5, maxWidth: 520, wordBreak: 'break-word' }}>
           {String(this.state.error?.message || this.state.error)}
         </div>
         {/* รายละเอียดสำหรับแจ้งผู้ดูแล — ย่อไว้ ไม่รบกวนคนที่แค่อยากกดโหลดใหม่ */}
         <details style={{ maxWidth: 640, width: '100%', textAlign: 'left' }}>
-          <summary style={{ fontSize: 11.5, opacity: 0.6, cursor: 'pointer' }}>รายละเอียดสำหรับแจ้งผู้ดูแล</summary>
+          <summary style={{ fontSize: 11.5, opacity: 0.6, cursor: 'pointer' }}>{tr("รายละเอียดสำหรับแจ้งผู้ดูแล")}</summary>
           <pre style={{ fontSize: 11, opacity: 0.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
             maxHeight: 220, overflow: 'auto', marginTop: 8 }}>{this.details()}</pre>
           <button onClick={() => { try { navigator.clipboard.writeText(this.details()); } catch { /* ไม่มีสิทธิ์คลิปบอร์ด */ } }}
             style={{ fontSize: 11.5, fontWeight: 700, padding: '6px 12px', borderRadius: 8, cursor: 'pointer',
               background: 'transparent', color: 'inherit', border: '1px solid currentColor', opacity: 0.7, fontFamily: 'inherit' }}>
-            📋 คัดลอกรายละเอียด
+            {tr("📋 คัดลอกรายละเอียด")}
           </button>
         </details>
       </div>

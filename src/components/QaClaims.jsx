@@ -220,10 +220,10 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       {/* ── สรุปสั้น: ตัวเลขที่ผู้จัดการถามก่อนเสมอ ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
         {[
-          ['📮 เคลมที่ยังไม่ปิด', openList.length, openList.length ? '#f59e0b' : '#22c55e', 'ทั้งหมดในทะเบียน'],
-          ['⏰ เลยกำหนดตอบ', overdue.length, overdue.length ? '#ef4444' : '#22c55e', 'ยังไม่ได้ตอบลูกค้า'],
-          ['🔁 เคลมซ้ำ', sureIds.size, sureIds.size ? '#ef4444' : '#22c55e', maybeIds.size ? `+ ${tr("อาจซ้ำอีก")} ${maybeIds.size} ${tr("ใบ (ใน")} ${REPEAT_MONTHS} ${tr("เดือน")})` : `${tr("พาร์ท+อาการเดิมใน")} ${REPEAT_MONTHS} ${tr("เดือน")}`],
-          ['🛠 ผูก 8D แล้ว', scoped.filter((c) => c.capa_id).length, undefined, `${tr("จากทั้งหมด")} ${scoped.length} ${tr("ใบ")}`],
+          [tr("📮 เคลมที่ยังไม่ปิด"), openList.length, openList.length ? '#f59e0b' : '#22c55e', tr("ทั้งหมดในทะเบียน")],
+          [tr("⏰ เลยกำหนดตอบ"), overdue.length, overdue.length ? '#ef4444' : '#22c55e', tr("ยังไม่ได้ตอบลูกค้า")],
+          [tr("🔁 เคลมซ้ำ"), sureIds.size, sureIds.size ? '#ef4444' : '#22c55e', maybeIds.size ? `+ ${tr("อาจซ้ำอีก")} ${maybeIds.size} ${tr("ใบ (ใน")} ${REPEAT_MONTHS} ${tr("เดือน")})` : `${tr("พาร์ท+อาการเดิมใน")} ${REPEAT_MONTHS} ${tr("เดือน")}`],
+          [tr("🛠 ผูก 8D แล้ว"), scoped.filter((c) => c.capa_id).length, undefined, `${tr("จากทั้งหมด")} ${scoped.length} ${tr("ใบ")}`],
         ].map(([label, val, color, sub]) => (
           <div key={label} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '10px 13px' }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>

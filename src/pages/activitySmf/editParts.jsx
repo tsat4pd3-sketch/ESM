@@ -58,7 +58,7 @@ export function MonthEditor({ data, canEdit, reload, yearPick }) {
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล Smart Factory')}</div>}
       <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>{['เดือน', 'เป้าหมาย', 'ผลงาน', 'ผลต่าง', '% บรรลุ', 'หมายเหตุ'].map((h, i) => <th key={h} style={{ ...th, textAlign: i > 0 && i < 5 ? 'right' : 'left' }}>{tr(h)}</th>)}</tr></thead>
+          <thead><tr>{[tr("เดือน"), tr("เป้าหมาย"), tr("ผลงาน"), tr("ผลต่าง"), tr("% บรรลุ"), tr("หมายเหตุ")].map((h, i) => <th key={h} style={{ ...th, textAlign: i > 0 && i < 5 ? 'right' : 'left' }}>{tr(h)}</th>)}</tr></thead>
           <tbody>
             {Array.from({ length: 12 }, (_, i) => i + 1).map(m => {
               const r = rows[m];
@@ -131,9 +131,9 @@ export function IdeaView({ idea, images, evals, projName, onClose }) {
         <div style={{ ...box, marginTop: 12 }}>
           <div style={{ fontWeight: 700, marginBottom: 8, color: 'var(--text)' }}>{tr('ผลลัพธ์ที่คาดหวัง')}</div>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['', 'ก่อน', 'หลัง', 'ลดลง'].map(h => <th key={h} style={{ ...th, background: 'transparent', textAlign: h ? 'right' : 'left' }}>{tr(h)}</th>)}</tr></thead>
+            <thead><tr>{['', tr("ก่อน"), tr("หลัง"), tr("ลดลง")].map(h => <th key={h} style={{ ...th, background: 'transparent', textAlign: h ? 'right' : 'left' }}>{tr(h)}</th>)}</tr></thead>
             <tbody>
-              {[['เวลาทำงาน (นาที)', 'time'], ['การใช้กระดาษ (แผ่น)', 'paper'], ['ขั้นตอนการทำงาน', 'steps']].map(([l, k]) => (
+              {[[tr("เวลาทำงาน (นาที)"), 'time'], [tr("การใช้กระดาษ (แผ่น)"), 'paper'], [tr("ขั้นตอนการทำงาน"), 'steps']].map(([l, k]) => (
                 <tr key={k}><td style={td}>{tr(l)}</td><td style={{ ...td, textAlign: 'right' }}>{fmtNum(idea[`${k}_before`])}</td><td style={{ ...td, textAlign: 'right' }}>{fmtNum(idea[`${k}_after`])}</td><td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{save(idea[`${k}_before`], idea[`${k}_after`])}</td></tr>
               ))}
             </tbody>
@@ -183,7 +183,7 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
       <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflowY: 'auto' }}>
         <h3 style={{ marginTop: 0, fontSize: 17, color: 'var(--text)' }}>{tr(mode === 'add' ? 'เพิ่มข้อเสนอ Work Flow Automation' : 'แก้ไขข้อเสนอ')}</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
-          {head('01 ผู้เสนอ / ทีม')}
+          {head(tr("01 ผู้เสนอ / ทีม"))}
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={lab}>{tr('ผู้ส่ง')} *</label>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -194,20 +194,20 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
               <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 13, minWidth: 64 }}>{value.employee_code || '-'}</span>
             </div>
           </div>
-          {select('project_code', 'โครงการ', projects.map(p => ({ value: p.code, label: p.name })), x => x.label)}
-          {field('team_name', 'ชื่อทีม / กลุ่ม')}
-          {field('department', 'หน่วยงาน')}
-          {field('members', 'สมาชิกในทีม (คั่นด้วย ,)', { wide: true })}
-          {head('02 กระบวนการเดิม (Before)')}
-          {field('process_name', 'ชื่อกระบวนการ', { required: true, wide: true })}
-          {field('current_description', 'วิธีทำงานปัจจุบัน', { area: true, wide: true })}
-          {field('current_problem', 'ปัญหาที่พบ', { area: true, wide: true })}
-          {select('frequency', 'ความถี่', WF_FREQUENCY)}
-          {head('03 โครงการใหม่ (After)')}
-          {field('project_name', 'ชื่อโครงการ', { required: true, wide: true })}
-          {field('improvement_description', 'วิธีปรับปรุง', { area: true, wide: true })}
-          {select('proposed_technology', 'เทคโนโลยี', ['', ...techs], x => x || '-')}
-          {head('04 ประโยชน์')}
+          {select('project_code', tr("โครงการ"), projects.map(p => ({ value: p.code, label: p.name })), x => x.label)}
+          {field('team_name', tr("ชื่อทีม / กลุ่ม"))}
+          {field('department', tr("หน่วยงาน"))}
+          {field('members', tr("สมาชิกในทีม (คั่นด้วย ,)"), { wide: true })}
+          {head(tr("02 กระบวนการเดิม (Before)"))}
+          {field('process_name', tr("ชื่อกระบวนการ"), { required: true, wide: true })}
+          {field('current_description', tr("วิธีทำงานปัจจุบัน"), { area: true, wide: true })}
+          {field('current_problem', tr("ปัญหาที่พบ"), { area: true, wide: true })}
+          {select('frequency', tr("ความถี่"), WF_FREQUENCY)}
+          {head(tr("03 โครงการใหม่ (After)"))}
+          {field('project_name', tr("ชื่อโครงการ"), { required: true, wide: true })}
+          {field('improvement_description', tr("วิธีปรับปรุง"), { area: true, wide: true })}
+          {select('proposed_technology', tr("เทคโนโลยี"), ['', ...techs], x => x || '-')}
+          {head(tr("04 ประโยชน์"))}
           <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>
             {WF_BENEFITS.map(b => {
               const on = value.improvement_benefits.includes(b.value);
@@ -219,15 +219,15 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
               );
             })}
           </div>
-          {head('05 ผลลัพธ์ที่คาดหวัง (ก่อน → หลัง)')}
-          {field('time_before', 'เวลาก่อน (นาที)', { number: true })}{field('time_after', 'เวลาหลัง (นาที)', { number: true })}
-          {field('paper_before', 'กระดาษก่อน (แผ่น)', { number: true })}{field('paper_after', 'กระดาษหลัง (แผ่น)', { number: true })}
-          {field('steps_before', 'ขั้นตอนก่อน', { number: true })}{field('steps_after', 'ขั้นตอนหลัง', { number: true })}
-          {head('06 ประเมิน')}
-          {select('difficulty', 'ความยาก', WF_DIFFICULTY)}
-          {select('budget', 'งบประมาณ', WF_BUDGET)}
-          {select('project_status', 'สถานะ', WF_STATUS, x => x.label)}
-          {field('admin_note', 'หมายเหตุผู้ประเมิน', { area: true, wide: true })}
+          {head(tr("05 ผลลัพธ์ที่คาดหวัง (ก่อน → หลัง)"))}
+          {field('time_before', tr("เวลาก่อน (นาที)"), { number: true })}{field('time_after', tr("เวลาหลัง (นาที)"), { number: true })}
+          {field('paper_before', tr("กระดาษก่อน (แผ่น)"), { number: true })}{field('paper_after', tr("กระดาษหลัง (แผ่น)"), { number: true })}
+          {field('steps_before', tr("ขั้นตอนก่อน"), { number: true })}{field('steps_after', tr("ขั้นตอนหลัง"), { number: true })}
+          {head(tr("06 ประเมิน"))}
+          {select('difficulty', tr("ความยาก"), WF_DIFFICULTY)}
+          {select('budget', tr("งบประมาณ"), WF_BUDGET)}
+          {select('project_status', tr("สถานะ"), WF_STATUS, x => x.label)}
+          {field('admin_note', tr("หมายเหตุผู้ประเมิน"), { area: true, wide: true })}
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>{tr('รูป Before / After: แนบเพิ่มได้ในรอบถัดไป (รูปที่ย้ายมาจากเว็บเดิมยังอยู่ครบ)')}</div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>

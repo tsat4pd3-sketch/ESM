@@ -617,13 +617,13 @@ function Board({ projects, rollByProject, templates, project, tplPhases, parts, 
       {project && (
         <>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-            {kpi('พาร์ท', parts.length)}
-            {kpi('เอกสารอนุมัติ', `${pr.done}/${pr.total}`, pr.pct >= 100 && pr.total ? 'var(--green)' : undefined)}
-            {kpi('เลยกำหนด', pr.overdue, pr.overdue ? 'var(--red)' : 'var(--green)')}
-            {kpi('PPAP อนุมัติ', `${ppapApproved}/${parts.length}`)}
-            {kpi('ECI เปิดอยู่', openEci, openEci ? 'var(--amber)' : undefined)}
-            {kpi('Tooling ล่าช้า', `${toolDelayed}/${tooling.length}`, toolDelayed ? 'var(--red)' : undefined)}
-            {kpi('โปรเจค active ทั้งระบบ', active.length)}
+            {kpi(tr("พาร์ท"), parts.length)}
+            {kpi(tr("เอกสารอนุมัติ"), `${pr.done}/${pr.total}`, pr.pct >= 100 && pr.total ? 'var(--green)' : undefined)}
+            {kpi(tr("เลยกำหนด"), pr.overdue, pr.overdue ? 'var(--red)' : 'var(--green)')}
+            {kpi(tr("PPAP อนุมัติ"), `${ppapApproved}/${parts.length}`)}
+            {kpi(tr("ECI เปิดอยู่"), openEci, openEci ? 'var(--amber)' : undefined)}
+            {kpi(tr("Tooling ล่าช้า"), `${toolDelayed}/${tooling.length}`, toolDelayed ? 'var(--red)' : undefined)}
+            {kpi(tr("โปรเจค active ทั้งระบบ"), active.length)}
           </div>
 
           <div style={{ ...card }}>

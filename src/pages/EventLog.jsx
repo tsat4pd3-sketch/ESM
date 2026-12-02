@@ -441,7 +441,7 @@ function CreateEventForm({ form, setForm, groupedEvents, lines, matrix, checkIte
           <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8, fontWeight: 700 }}>{tr('จำนวนชิ้นงาน')}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(64px, 1fr))', gap: 8 }}>
             {[
-              { k: 'qty_total',  label: 'ทั้งหมด', color: 'var(--blue)' },
+              { k: 'qty_total',  label: tr("ทั้งหมด"), color: 'var(--blue)' },
               { k: 'qty_ok',     label: 'OK',       color: 'var(--green)' },
               { k: 'qty_ng',     label: 'NG',        color: 'var(--red)' },
               { k: 'qty_rework', label: 'Rework',   color: 'var(--amber)' },
@@ -883,14 +883,14 @@ function EventList({ logs, loading, onSelect, role, eventDefs }) {
              และ "ทั้งหมด" เป็นตัวหาร จึงเป็นใบพระเอกของแถว */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px,1fr))', gap: 12, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
         {[
-          { label: 'ทั้งหมด', value: stats.total, tone: 'none', primary: true,
+          { label: tr("ทั้งหมด"), value: stats.total, tone: 'none', primary: true,
             sub: `${tr("ใบ CQI-15 ในช่วงที่กรองอยู่")}` },
           // คิวรออนุมัติ = เหลือง ไม่ใช่แดง (งานยังเดินอยู่) — ให้ตรงกับการ์ด 4M บนหน้าแรก
-          { label: 'รออนุมัติ', value: stats.pending, tone: toneOf({ value: stats.pending, zeroIsGood: true, over: 'warn' }) },
+          { label: tr("รออนุมัติ"), value: stats.pending, tone: toneOf({ value: stats.pending, zeroIsGood: true, over: 'warn' }) },
           // จำนวนที่อนุมัติแล้ว = ข้อเท็จจริง ไม่มีเป้า ⇒ เทา (ห้ามเขียวตายตัว)
-          { label: 'อนุมัติแล้ว', value: stats.approved, tone: 'none' },
+          { label: tr("อนุมัติแล้ว"), value: stats.approved, tone: 'none' },
           // Cat C = เหตุฉุกเฉิน · 0 = ดีจริง · มีเมื่อไหร่ = แดงจริง
-          { label: 'Cat C (ฉุกเฉิน)', value: stats.catC, tone: toneOf({ value: stats.catC, zeroIsGood: true }) },
+          { label: tr("Cat C (ฉุกเฉิน)"), value: stats.catC, tone: toneOf({ value: stats.catC, zeroIsGood: true }) },
         ].map(k => (
           <div key={k.label} className="card"
             style={{ borderTop: `3px solid ${statusColor(k.tone)}`, padding: '14px 18px',
@@ -1218,7 +1218,7 @@ function EventDetailModal({ log, matrix, checkItems, eventDefs, role: roleProp, 
         {/* Info row */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10, marginBottom: 20 }}>
           {[
-            { label: 'Qty ทั้งหมด', value: log.qty_total, color: 'var(--blue)' },
+            { label: tr("Qty ทั้งหมด"), value: log.qty_total, color: 'var(--blue)' },
             { label: 'OK',          value: log.qty_ok,    color: 'var(--green)' },
             { label: 'NG',          value: log.qty_ng,    color: 'var(--red)' },
             { label: 'Rework',      value: log.qty_rework, color: 'var(--amber)' },

@@ -386,7 +386,7 @@ export default function RackCenter() {
                   code={p.packaging_code} name={p.packaging_name} showImg={false}
                   status={{ label: tr("รอจ่าย"), color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)' }}
                   metric={{ label: tr("จำนวนที่ต้องจ่าย"), value: p.qty, unit: '' }}
-                  aside={p.source_line ? { label: 'ไลน์ที่ขอ', value: p.source_line } : null}
+                  aside={p.source_line ? { label: tr("ไลน์ที่ขอ"), value: p.source_line } : null}
                   rows={[
                     { k: tr("สินค้า"), v: p.product_name || null },
                     { k: tr("ใบ FG"), v: p.source_prod_no || null },
@@ -457,8 +457,8 @@ export default function RackCenter() {
             {tr("นับจากเวลาที่ไลน์กดเรียก — เกินกำหนดแล้วยังไม่ถึงสถานะ บล็อกบนบอร์ดเวลาจะเปลี่ยนเป็น 🟠/🔴 ให้เห็นทันที")}
           </div>
           {[
-            { k: 'prepare_within_min', label: 'ต้องเริ่มเตรียมภายใน (นาที)' },
-            { k: 'deliver_within_min', label: 'ต้องส่งถึงไลน์ภายใน (นาที)' },
+            { k: 'prepare_within_min', label: tr("ต้องเริ่มเตรียมภายใน (นาที)") },
+            { k: 'deliver_within_min', label: tr("ต้องส่งถึงไลน์ภายใน (นาที)") },
           ].map(f => (
             <div key={f.k} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
               <span style={{ fontSize: 13, color: 'var(--text2)', flex: 1 }}>{tr(f.label)}</span>

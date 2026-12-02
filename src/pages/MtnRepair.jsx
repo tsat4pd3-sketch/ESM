@@ -2066,7 +2066,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>{trI18n('งานแม่พิมพ์: เลือกหมายเลขแม่พิมพ์ด้านล่างก่อนได้เลย — ระบบเติมชนิดจากทะเบียนให้เอง')}</div>
           )}
           {wantDie && f.machine_no && dieItemMap && !dieDerived?.itemType && (
-            <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 3 }}>{trI18n('⚠ แม่พิมพ์')} {f.machine_no} {dieDerived ? `(${[dieDerived.opLabel && `OP ${dieDerived.opLabel}`, dieDerived.kindLabel && `ชุดแบบ ${dieDerived.kindLabel}`].filter(Boolean).join(' · ')}) ${trI18n("ยังไม่ได้ตั้ง \"ชนิดอุปกรณ์ในใบแจ้งซ่อม")}"` : trI18n("ยังไม่ผูกชุด/ประเภท OP ในทะเบียน")} {trI18n('— เลือกชนิดเองไปก่อน')}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 3 }}>{trI18n('⚠ แม่พิมพ์')} {f.machine_no} {dieDerived ? `(${[dieDerived.opLabel && `OP ${dieDerived.opLabel}`, dieDerived.kindLabel && `${trI18n("ชุดแบบ")} ${dieDerived.kindLabel}`].filter(Boolean).join(' · ')}) ${trI18n("ยังไม่ได้ตั้ง \"ชนิดอุปกรณ์ในใบแจ้งซ่อม")}"` : trI18n("ยังไม่ผูกชุด/ประเภท OP ในทะเบียน")} {trI18n('— เลือกชนิดเองไปก่อน')}</div>
           )}
         </Field>}
         <Field label={wantDie ? `${trI18n("หมายเลขแม่พิมพ์")} (${lineMachines.length} ${trI18n("ตัว · ทุกไลน์")})` : trI18n("หมายเลขเครื่อง")}>
@@ -3679,7 +3679,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
           <StepBox n={1} done>
             <Row k={trI18n("วันเวลาที่แจ้ง")} v={fmtDateTime(o.report_at)} /><Row k={trI18n("หน่วยงาน")} v={deptNameOf(dept)} />
             {o.occurred_at && <Row k={trI18n("เกิดเหตุจริง")} v={`${fmtDateTime(o.occurred_at)} (${trI18n("แจ้งย้อนหลัง")})`} />}
-            <Row k={trI18n("ขอบเขต / ประเภท")} v={[trI18n(SCOPE_OPTS.find(s => s.v === o.repair_scope)?.t), o.current_step < 2 && o.repair_type ? `${o.repair_type} (ผู้แจ้งระบุ)` : null].filter(Boolean).join(' · ')} />
+            <Row k={trI18n("ขอบเขต / ประเภท")} v={[trI18n(SCOPE_OPTS.find(s => s.v === o.repair_scope)?.t), o.current_step < 2 && o.repair_type ? `${o.repair_type} ${trI18n("(ผู้แจ้งระบุ)")}` : null].filter(Boolean).join(' · ')} />
             <Row k={trI18n("ไลน์ / แผนก")} v={`${o.line_name || '—'}${o.dept_section ? ' · ' + o.dept_section : ''}`} />
             <Row k={trI18n("ส่วนงาน")} v={o.work_area} /><Row k="Cost Center" v={o.cost_center} />
             <Row k={trI18n("อุปกรณ์")} v={`${o.item_type || '—'} ${o.machine_no || ''}`} />
@@ -3708,7 +3708,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
                    เดิมอ่านดิบ ⇒ ใบทีม MTN ที่รอ "รับมอบ" ขึ้นว่า "ต้องผ่าน QA" (เคส O-MTN.2026/10-17 · 21/10) */}
             <Row k={trI18n("ผล")} v={o.check_result} />
             <Row k={trI18n("ต้องให้ QA ตรวจ?")} v={{
-              n_a: mtnForm ? 'ไม่ต้อง — ใบของทีม MTN ไม่มีขั้น QA ในลูป (ขั้นถัดไป = รับมอบ)' : 'ไม่ต้อง — งานสร้าง/ปรับปรุง ไม่ใช่งานซ่อมของที่กำลังผลิต',
+              n_a: mtnForm ? trI18n("ไม่ต้อง — ใบของทีม MTN ไม่มีขั้น QA ในลูป (ขั้นถัดไป = รับมอบ)") : trI18n("ไม่ต้อง — งานสร้าง/ปรับปรุง ไม่ใช่งานซ่อมของที่กำลังผลิต"),
               no: 'ไม่ต้อง — QA ระบุว่าไม่เกี่ยวกับคุณภาพ',
               yes: 'ต้องผ่าน QA',
               unknown: '',
@@ -3875,13 +3875,13 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
           <OverflowMenu drop="up" items={[
             { key: 'hist', icon: '📜', label: trI18n("ประวัติเครื่องนี้"), onClick: () => setShowHist(true), hidden: !o.machine_no,
               title: trI18n("ใบแจ้งซ่อมทุกใบของเครื่องนี้ · ค่าใช้จ่าย · PR · เวลาซ่อม") },
-            { key: 'improve', icon: '💡', label: repeatIssue ? 'เปิดโปรเจคปรับปรุง (ปัญหาซ้ำ)' : 'เปิดโปรเจคปรับปรุง', onClick: () => onOpenImprovement(o),
+            { key: 'improve', icon: '💡', label: repeatIssue ? trI18n("เปิดโปรเจคปรับปรุง (ปัญหาซ้ำ)") : trI18n("เปิดโปรเจคปรับปรุง"), onClick: () => onOpenImprovement(o),
               hidden: !can('improvements', 'manage', role) },
             { key: 'print', icon: '📄', label: trI18n("พิมพ์ / บันทึก PDF"), onClick: doPrint },
             { key: 'skipqa', icon: '✅', label: trI18n("QA ระบุว่าไม่เกี่ยวกับคุณภาพ — ไปขั้น 6"), onClick: () => onStep(5, false, { skipQa: true }),
               hidden: isMobile || !skipQa.ok,
               title: trI18n("QA ตัดสินว่างานนี้ไม่เกี่ยวกับคุณภาพชิ้นงาน — ไม่ต้องตรวจ ส่งไปรับมอบ/ติดตามผลเลย (เฉพาะ QA กดได้)") },
-            { key: 'remove', icon: '🗑', label: removeMode === MO_REMOVE_DELETE ? 'ลบใบนี้' : 'ยกเลิกใบนี้', onClick: del, danger: true,
+            { key: 'remove', icon: '🗑', label: removeMode === MO_REMOVE_DELETE ? trI18n("ลบใบนี้") : trI18n("ยกเลิกใบนี้"), onClick: del, danger: true,
               title: removeWhy, hidden: (!canRemoveAsBoss && !ownCancel) || removeMode === MO_REMOVE_BLOCKED },
           ]} />
           <button type="button" className="pg-btn" onClick={onClose}>{trI18n('ปิด')}</button>
@@ -5396,7 +5396,7 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
   return (
     <div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {[['tech', '👷 ช่าง (ทุกทีม)'], ['labor', '💰 ค่าแรงมาตรฐาน'], ['mo', '🔢 เลขรัน MO'], ['gl', '💳 รหัส GL'], ['prob', '🛑 ลักษณะปัญหา'], ['item', '⚙️ ชนิดอุปกรณ์'], ['repair', '🔧 ประเภทงานซ่อม'], ['audit', '📜 ประวัติการแก้ไข']].map(([k, t]) =>
+        {[['tech', trI18n("👷 ช่าง (ทุกทีม)")], ['labor', trI18n("💰 ค่าแรงมาตรฐาน")], ['mo', trI18n("🔢 เลขรัน MO")], ['gl', trI18n("💳 รหัส GL")], ['prob', trI18n("🛑 ลักษณะปัญหา")], ['item', trI18n("⚙️ ชนิดอุปกรณ์")], ['repair', trI18n("🔧 ประเภทงานซ่อม")], ['audit', trI18n("📜 ประวัติการแก้ไข")]].map(([k, t]) =>
           <button key={k} onClick={() => setSub(k)} style={{ ...(sub === k ? btnPri : btnGhost), padding: '7px 14px', fontSize: 12.5 }}>{t}</button>)}
       </div>
       {sub === 'tech' && TechList()}

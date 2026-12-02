@@ -343,10 +343,10 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         {chip('Rank A', summary.A, RANK_META.A.color)}
         {chip('Rank B', summary.B, RANK_META.B.color)}
         {chip('Rank C', summary.C, RANK_META.C.color)}
-        {!!summary.none && chip('ยังไม่จัด', summary.none, 'var(--muted)')}
-        {chip('หมด', summary.out, summary.out ? '#ef4444' : undefined)}
-        {chip('ต่ำกว่าขั้นต่ำ', summary.low, summary.low ? '#f59e0b' : undefined)}
-        {chip('มูลค่าคงคลัง', `${tr("฿")}${fmtNum(summary.value)}`)}
+        {!!summary.none && chip(tr("ยังไม่จัด"), summary.none, 'var(--muted)')}
+        {chip(tr("หมด"), summary.out, summary.out ? '#ef4444' : undefined)}
+        {chip(tr("ต่ำกว่าขั้นต่ำ"), summary.low, summary.low ? '#f59e0b' : undefined)}
+        {chip(tr("มูลค่าคงคลัง"), `${tr("฿")}${fmtNum(summary.value)}`)}
       </div>
 
       {/* กรองหน่วยงานแล้วซ่อนอะไรไปบ้าง — ห้ามหายเงียบ (กฎเดียวกับตัวกรองทีมใน ⚙️ ข้อมูลตั้งต้น) */}
@@ -1100,7 +1100,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
 
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12, fontSize: 12.5 }}>
           <span style={{ fontWeight: 700, color: 'var(--text2)' }}>{tr('จับคู่ของเดิมด้วย:')}</span>
-          {[['code', 'รหัสภายใน'], ['mat_no', 'เลข MAT']].map(([k, t]) => (
+          {[['code', tr("รหัสภายใน")], ['mat_no', tr("เลข MAT")]].map(([k, t]) => (
             <label key={k} style={{ display: 'flex', gap: 5, alignItems: 'center', cursor: 'pointer' }}>
               <input type="radio" name="keyf" checked={keyField === k} onChange={() => setKeyField(k)} style={{ width: 'auto' }} />{t}
             </label>
@@ -1114,7 +1114,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
         {parsed && (
           <>
             <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 10 }}>
-              {[['เพิ่มใหม่', stat.create, '#22c55e'], ['อัพเดท', stat.update, '#38bdf8'], ['ข้าม', stat.skip, stat.skip ? '#ef4444' : undefined], ['ต้องดู', stat.warn, stat.warn ? '#f59e0b' : undefined]].map(([t, v, c]) => (
+              {[[tr("เพิ่มใหม่"), stat.create, '#22c55e'], [tr("อัพเดท"), stat.update, '#38bdf8'], [tr("ข้าม"), stat.skip, stat.skip ? '#ef4444' : undefined], [tr("ต้องดู"), stat.warn, stat.warn ? '#f59e0b' : undefined]].map(([t, v, c]) => (
                 <div key={t} style={{ background: 'var(--bg3-surf)', border: `1px solid ${c || 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '6px 12px' }}>
                   <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{t}</div>
                   <div style={{ fontSize: 16, fontWeight: 800, color: c || 'var(--text)' }}>{v}</div>

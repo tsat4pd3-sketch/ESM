@@ -299,8 +299,8 @@ export default function FeedbackModal({ onClose }) {
         </div>
 
         <div style={{ padding: '10px 18px 0', display: 'flex', gap: 6 }}>
-          {tabBtn('send', '✍️ ส่งเรื่อง')}
-          {tabBtn('list', canManage ? `📥 ${tr("กล่องขาเข้า")}${openCount ? ` (${openCount})` : ''}` : '📄 เรื่องที่ฉันส่ง')}
+          {tabBtn('send', tr("✍️ ส่งเรื่อง"))}
+          {tabBtn('list', canManage ? `📥 ${tr("กล่องขาเข้า")}${openCount ? ` (${openCount})` : ''}` : tr("📄 เรื่องที่ฉันส่ง"))}
         </div>
 
         <div style={{ padding: 18, overflowY: 'auto', flex: 1 }}>
@@ -323,7 +323,7 @@ export default function FeedbackModal({ onClose }) {
               </div>
 
               <textarea value={msg} onChange={e => setMsg(e.target.value)} rows={6} autoFocus
-                placeholder={'เล่าให้ฟังได้เลยครับ เช่น\n• เลเซอร์ลงดาวน์ไทม์ ไม่มีให้เลือกชิ้นงาน\n• ชื่อสินค้า 2 ตัวเหมือนกัน เลือกผิดใบได้\n• อยากให้เพิ่ม...'}
+                placeholder={tr("เล่าให้ฟังได้เลยครับ เช่น\n• เลเซอร์ลงดาวน์ไทม์ ไม่มีให้เลือกชิ้นงาน\n• ชื่อสินค้า 2 ตัวเหมือนกัน เลือกผิดใบได้\n• อยากให้เพิ่ม...")}
                 style={{ width: '100%', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--ctl-r)', padding: 10, color: 'var(--text)', fontSize: 13, fontFamily: 'inherit', resize: 'vertical' }} />
 
               {/* 📎 แนบรูปหน้าจอ — วางไว้ "ติดใต้ช่องพิมพ์" ให้เห็นตอนกำลังเล่าปัญหา

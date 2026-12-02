@@ -309,7 +309,7 @@ export default function EnergyHistory() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{tr('ประวัติเหตุการณ์')} ({compare ? tr('ทุกตู้') : data.names[0]})</div>
             <div role="radiogroup" aria-label={tr('กรองเหตุการณ์')} style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-              {[['all', 'ทั้งหมด', evCount.all], ['warn', 'เตือน', evCount.warn], ['ok', 'ปกติแล้ว', evCount.ok]].map(([k, l, n]) => (
+              {[['all', tr("ทั้งหมด"), evCount.all], ['warn', tr("เตือน"), evCount.warn], ['ok', tr("ปกติแล้ว"), evCount.ok]].map(([k, l, n]) => (
                 <button key={k} type="button" role="radio" aria-checked={evFilter === k} className={`pg-btn${evFilter === k ? ' primary' : ''}`} onClick={() => setEvFilter(k)}>{tr(l)} {n}</button>
               ))}
             </div>

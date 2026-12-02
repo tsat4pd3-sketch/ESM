@@ -161,10 +161,10 @@ export function OrderDetailCard({ c }) {
     <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${m.color}66`, borderLeft: `4px solid ${m.color}`, borderRadius: 'var(--r-md)', padding: '8px 10px', fontSize: 12, display: 'grid', gap: 3 }}>
       <div style={{ fontWeight: 800, color: 'var(--text)' }}>{c.prod_no || tr("ใบไม่มีเลข")} — <span style={{ color: m.color }}>{tr(m.label)}</span></div>
       <div style={{ color: 'var(--text2)' }}>{c.productLabel} · {c.mat_no}{c.line_name ? ` · ${c.line_name}` : ''}</div>
-      {row('ทำได้ / สั่ง', `${c._made} / ${c.qty ?? '—'}`)}
-      {row('เปิดใบ', c.orderStartMs ? fmtMs(c.orderStartMs) : 'ยังไม่เปิด')}
-      {row('ควรเสร็จ (ตาม CT)', c.ctSec > 0 && c.orderEndMs ? fmtMs(c.orderEndMs) : 'ไม่รู้ CT — ประเมินไม่ได้')}
-      {c.confirmed_at && row('ปิดใบ', fmtMs(new Date(c.confirmed_at).getTime()))}
+      {row(tr("ทำได้ / สั่ง"), `${c._made} / ${c.qty ?? '—'}`)}
+      {row(tr("เปิดใบ"), c.orderStartMs ? fmtMs(c.orderStartMs) : tr("ยังไม่เปิด"))}
+      {row(tr("ควรเสร็จ (ตาม CT)"), c.ctSec > 0 && c.orderEndMs ? fmtMs(c.orderEndMs) : tr("ไม่รู้ CT — ประเมินไม่ได้"))}
+      {c.confirmed_at && row(tr("ปิดใบ"), fmtMs(new Date(c.confirmed_at).getTime()))}
       {c.machine_no && row(tr("เครื่อง"), c.machine_no)}
       {c.is_backfill && <div style={{ color: 'var(--muted)' }}>{tr('ใบเปิดย้อนหลัง — ไม่ตัดสินดีเลย์')}</div>}
     </div>

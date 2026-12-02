@@ -50,7 +50,7 @@ export default function CapacityLoadChart({
           <YAxis width="auto" tick={axisTick()} allowDecimals label={axisUnitLabel(unit, { fontSize: AXIS_FS })}   /* 🔴 ห้ามต่ำกว่า 11px — จอ TV อ่านไม่ออก (ด่าน chartsweep จับได้ 06/10) */ />
           <Tooltip
             {...tooltipProps()}
-            formatter={(v) => [`${Number(v).toFixed(2)} ${unit}`, 'ต้องใช้']}
+            formatter={(v) => [`${Number(v).toFixed(2)} ${unit}`, tr("ต้องใช้")]}
             labelFormatter={(l, p) => p?.[0]?.payload?.note || l}
           />
           {/* เส้นกำลัง — มีค่าจริงเท่านั้นถึงวาด */}
@@ -60,7 +60,7 @@ export default function CapacityLoadChart({
           ) : null}
           {capacityMax !== null && capacity !== null && capacityMax > capacity ? (
             <ReferenceLine y={capacityMax} stroke={C_HARD} strokeDasharray="2 4"
-              label={{ value: `เปิดเต็มที่ ${capacityMax}`, position: 'insideTopRight', fill: C_HARD, fontSize: AXIS_FS, fontWeight: 700 }} />
+              label={{ value: `${tr("เปิดเต็มที่")} ${capacityMax}`, position: 'insideTopRight', fill: C_HARD, fontSize: AXIS_FS, fontWeight: 700 }} />
           ) : null}
           <Bar {...chartAnim()} dataKey="load" fill={CELL_BAR_FILL} radius={[3, 3, 0, 0]}>
             {data.map((d) => <Cell key={d.key} fill={colorOf(d.load)} />)}

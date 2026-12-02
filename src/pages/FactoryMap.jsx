@@ -3255,12 +3255,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   {(() => {
                     const t = sumBox.totals; const pct = t.target > 0 ? Math.round(t.actual / t.target * 100) : null;
                     const stats = [
-                      { label: 'ผลิตได้รวม / เป้า', val: `${fmtNum(t.actual)}/${fmtNum(t.target)}${pct != null ? ` · ${pct}%` : ''}`, color: pctCol(pct) },
-                      { label: 'OEE เฉลี่ย', val: t.oee != null ? `${t.oee}%` : '—', color: oeeCol(t.oee, sumBox.names),
-                        explain: isReview && t.oeeRows?.length ? { title: 'OEE เฉลี่ยทั้งโรงงาน', rows: t.oeeRows } : null },
-                      { label: 'Downtime รวม', val: `${fmtNum(t.dtMin)} ${tr("น.")}`, color: t.dtMin > 0 ? 'var(--amber)' : 'var(--text)' },
-                      { label: 'ของเสียรวม', val: fmtNum(t.ng), color: t.ng > 0 ? 'var(--red)' : 'var(--text)' },
-                      { label: 'คนเข้างาน', val: t.headTotal > 0 ? `${t.present}/${t.headTotal}` : '—', color: 'var(--text)' },
+                      { label: tr("ผลิตได้รวม / เป้า"), val: `${fmtNum(t.actual)}/${fmtNum(t.target)}${pct != null ? ` · ${pct}%` : ''}`, color: pctCol(pct) },
+                      { label: tr("OEE เฉลี่ย"), val: t.oee != null ? `${t.oee}%` : '—', color: oeeCol(t.oee, sumBox.names),
+                        explain: isReview && t.oeeRows?.length ? { title: tr("OEE เฉลี่ยทั้งโรงงาน"), rows: t.oeeRows } : null },
+                      { label: tr("Downtime รวม"), val: `${fmtNum(t.dtMin)} ${tr("น.")}`, color: t.dtMin > 0 ? 'var(--amber)' : 'var(--text)' },
+                      { label: tr("ของเสียรวม"), val: fmtNum(t.ng), color: t.ng > 0 ? 'var(--red)' : 'var(--text)' },
+                      { label: tr("คนเข้างาน"), val: t.headTotal > 0 ? `${t.present}/${t.headTotal}` : '—', color: 'var(--text)' },
                     ];
                     return (
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
@@ -3524,11 +3524,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 {tr("โซนคลังสินค้า")} · {tr(km.label)} — <span style={{ color: zm.color, fontWeight: 700 }}>{zoneHealthText(f)}</span>
               </div>
               <div style={{ display: 'grid', gap: 6 }}>
-                {row('📦 ของในโซน', f.mats.length ? `${f.totQty.toLocaleString()} ${tr("ชิ้น")} · ${f.unknownPkg ? `${f.totPkgs}+?` : f.totPkgs} ${tr("กล่อง")}` : tr("ยังไม่ผูก MAT"), f.mats.length ? undefined : 'var(--muted)')}
-                {row('🧺 ความจุ', z.capacity_pkg ? `${z.capacity_pkg} ${tr("กล่อง")}${f.fillPct != null ? ` · ${tr("ใช้ไป")} ${f.fillPct}%` : ''}` : 'ยังไม่กรอก', z.capacity_pkg ? undefined : 'var(--muted)')}
-                {row('🏷 MAT ที่ผูก', `${f.mats.length} ${tr("รายการ")}`)}
-                {f.shortCount > 0 && row('🟥 ต่ำกว่า Min', `${f.shortCount} ${tr("รายการ")}`, 'var(--red)')}
-                {f.overMaxCount > 0 && row('⚠ เกิน Max', `${f.overMaxCount} ${tr("รายการ")}`, 'var(--amber)')}
+                {row(tr("📦 ของในโซน"), f.mats.length ? `${f.totQty.toLocaleString()} ${tr("ชิ้น")} · ${f.unknownPkg ? `${f.totPkgs}+?` : f.totPkgs} ${tr("กล่อง")}` : tr("ยังไม่ผูก MAT"), f.mats.length ? undefined : 'var(--muted)')}
+                {row(tr("🧺 ความจุ"), z.capacity_pkg ? `${z.capacity_pkg} ${tr("กล่อง")}${f.fillPct != null ? ` · ${tr("ใช้ไป")} ${f.fillPct}%` : ''}` : tr("ยังไม่กรอก"), z.capacity_pkg ? undefined : 'var(--muted)')}
+                {row(tr("🏷 MAT ที่ผูก"), `${f.mats.length} ${tr("รายการ")}`)}
+                {f.shortCount > 0 && row(tr("🟥 ต่ำกว่า Min"), `${f.shortCount} ${tr("รายการ")}`, 'var(--red)')}
+                {f.overMaxCount > 0 && row(tr("⚠ เกิน Max"), `${f.overMaxCount} ${tr("รายการ")}`, 'var(--amber)')}
               </div>
               {topMats.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
@@ -3627,7 +3627,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const sumWX = rows.reduce((a, r) => a + r.oee * r.w, 0);
         const weighted = sumW > 0 ? sumWX / sumW : null;
         const plain = rows.length ? rows.reduce((a, r) => a + r.oee, 0) / rows.length : null;
-        const sh = (v) => v === 'day' ? 'เช้า' : v === 'night' ? 'ดึก' : (v || '—');
+        const sh = (v) => v === 'day' ? tr("เช้า") : v === 'night' ? tr("ดึก") : (v || '—');
         return (
           <div onClick={() => setOeeExplain(null)} style={{ position: 'fixed', inset: 0, zIndex: 2100, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
             <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: '100%', maxWidth: 660, maxHeight: '90vh', overflowY: 'auto', padding: '20px 22px' }}>
@@ -3702,7 +3702,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const s = story;
         const pct = s && s.totTarget > 0 ? Math.round(s.totProduced / s.totTarget * 100) : null;
         const kids = childrenOf[storyLine] || [];
-        const sh = (v) => v === 'day' ? tr("☀️ กะเช้า") : v === 'night' ? '🌙 กะดึก' : (v || '—');
+        const sh = (v) => v === 'day' ? tr("☀️ กะเช้า") : v === 'night' ? tr("🌙 กะดึก") : (v || '—');
         /* 🔎 แท็บที่เลือก = เลนส์ (2026-10-16 · user "คลิกไลน์ ควรโชว์เรื่องที่เกี่ยวกับ tab ที่เลือก + คู่กับผังเลย์เอาต์")
            หัวข้อ/เลนส์ผังตัดสินที่ utils/lineLens.js · ซ่อนแล้วต้องบอกบนหัว + ปุ่มดูทุกเรื่อง (ห้ามหายเงียบ) */
         const sections = storySectionsFor(metric);
@@ -4318,7 +4318,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               <div style={{ marginBottom: 16, display: 'grid', gap: 8 }}>
                 {/* โซนใหม่เป็นอะไร — 'store' = สร้างทะเบียน storage_zones ให้ในขั้นเดียว (setup จบในจอแผนผัง) */}
                 <div style={{ display: 'flex', gap: 6 }}>
-                  {[['fac', '🔧 โซน MTN / Facility'], ['store', '🏬 โซนคลังสินค้า (WMS)']].map(([v, lb]) => (
+                  {[['fac', tr("🔧 โซน MTN / Facility")], ['store', tr("🏬 โซนคลังสินค้า (WMS)")]].map(([v, lb]) => (
                     <button key={v} onClick={() => setNewZoneType(v)}
                       style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${newZoneType === v ? 'var(--accent)' : 'var(--border2)'}`, background: newZoneType === v ? 'var(--green-dim)' : 'var(--bg3)', color: newZoneType === v ? 'var(--accent)' : 'var(--text2)' }}>
                       {lb}

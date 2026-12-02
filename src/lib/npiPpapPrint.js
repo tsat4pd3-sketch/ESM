@@ -5,6 +5,7 @@
 import { docFormSync, withDocFoot, sigAt } from '../utils/docForms';
 import { DELIV_STATUS, PPAP_STATUS, ppapProgress } from '../utils/npi';
 import { fmtDateFull } from '../utils/dateFormat';
+import { tr } from '../utils/i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -27,20 +28,20 @@ export function buildPpapChecklistHtml({ project, part, delivs, phases, today })
   .note { font-size: 10px; color: #444; margin-top: 6px }
 </style></head><body>
 <h1>${esc(df.title || 'PPAP Submission Checklist')}</h1>
-<div class="sub">${esc(project?.name || '')} · ${esc(project?.project_code || '')} · ลูกค้า ${esc(project?.customer || part.customer || '—')}</div>
+<div class="sub">${esc(project?.name || '')} · ${esc(project?.project_code || '')} ${tr("· ลูกค้า")} ${esc(project?.customer || part.customer || '—')}</div>
 <div class="box"><table class="hdr"><tr>
   <td><b>Part No.</b> ${esc(part.part_no)}</td><td><b>Part Name</b> ${esc(part.part_name || '—')}</td><td><b>MAT No.</b> ${esc(part.mat_no || '—')}</td></tr><tr>
-  <td><b>PPAP Level</b> ${esc(part.ppap_level)}</td><td><b>สถานะ PPAP</b> ${esc(PPAP_STATUS[part.ppap_status]?.label || part.ppap_status)}</td><td><b>PSW No.</b> ${esc(part.psw_no || '—')}</td></tr><tr>
-  <td><b>ส่งลูกค้า</b> ${part.psw_submitted_at ? fmtDateFull(part.psw_submitted_at) : '—'}</td><td><b>ลูกค้าอนุมัติ</b> ${part.psw_approved_at ? fmtDateFull(part.psw_approved_at) : '—'}</td><td><b>พิมพ์เมื่อ</b> ${fmtDateFull(today)}</td>
+  <td><b>PPAP Level</b> ${esc(part.ppap_level)}</td><td><b>${tr("สถานะ PPAP")}</b> ${esc(PPAP_STATUS[part.ppap_status]?.label || part.ppap_status)}</td><td><b>PSW No.</b> ${esc(part.psw_no || '—')}</td></tr><tr>
+  <td><b>${tr("ส่งลูกค้า")}</b> ${part.psw_submitted_at ? fmtDateFull(part.psw_submitted_at) : '—'}</td><td><b>${tr("ลูกค้าอนุมัติ")}</b> ${part.psw_approved_at ? fmtDateFull(part.psw_approved_at) : '—'}</td><td><b>${tr("พิมพ์เมื่อ")}</b> ${fmtDateFull(today)}</td>
 </tr></table></div>
-<table><thead><tr><th class="c" style="width:28px">#</th><th>รายการเอกสาร (PPAP element)</th><th style="width:90px">เฟส</th><th class="c" style="width:90px">สถานะ</th><th class="c" style="width:70px">กำหนด</th><th class="c" style="width:70px">เสร็จ</th><th style="width:90px">ผู้อนุมัติ</th><th>หมายเหตุ / อ้างอิง</th></tr></thead>
+<table><thead><tr><th class="c" style="width:28px">#</th><th>${tr("รายการเอกสาร (PPAP element)")}</th><th style="width:90px">${tr("เฟส")}</th><th class="c" style="width:90px">${tr("สถานะ")}</th><th class="c" style="width:70px">${tr("กำหนด")}</th><th class="c" style="width:70px">${tr("เสร็จ")}</th><th style="width:90px">${tr("ผู้อนุมัติ")}</th><th>${tr("หมายเหตุ / อ้างอิง")}</th></tr></thead>
 <tbody>${rows.map((d, i) => `<tr>
   <td class="c">${i + 1}</td><td>${esc(d.label)}${d.required === false ? ' <i>(ไม่บังคับ)</i>' : ''}</td><td>${esc(phaseLabel(d.phase_code))}</td>
   <td class="c">${esc(DELIV_STATUS[d.status]?.label || d.status)}</td><td class="c">${d.due_date ? fmtDateFull(d.due_date) : ''}</td><td class="c">${d.done_at ? fmtDateFull(d.done_at) : ''}</td>
   <td>${esc(d.approved_by || '')}</td><td>${esc(d.note || '')}${d.file_url ? ' 📎' : ''}</td></tr>`).join('')}
 ${!rows.length ? '<tr><td colspan="8" class="c">ไม่มีรายการที่ติ๊กว่าเป็น PPAP element ในแม่แบบของพาร์ทนี้</td></tr>' : ''}
 </tbody></table>
-<div class="note">อนุมัติแล้ว ${prog.done}/${prog.total} รายการ (${prog.pct}%) · รายการที่ตั้งเป็น "ไม่ต้องใช้" ไม่นับ · ข้อมูลจากระบบ ESM /npi</div>
+<div class="note">${tr("อนุมัติแล้ว")} ${prog.done}/${prog.total} ${tr("รายการ (")}${prog.pct}${tr("%) · รายการที่ตั้งเป็น \"ไม่ต้องใช้\" ไม่นับ · ข้อมูลจากระบบ ESM /npi")}</div>
 ${sigs.length ? `<div class="sig">${sigs.map(s => `<div>${esc(s.name || '')}<br>${esc(s.label)}</div>`).join('')}</div>` : ''}
 </body></html>`;
   return withDocFoot(body, 'npi_ppap_checklist');

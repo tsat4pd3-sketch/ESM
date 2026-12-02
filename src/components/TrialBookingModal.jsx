@@ -120,7 +120,7 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
               {reasons.map(r => <option key={r} value={r}>{tr(r)}</option>)}
               <option value="อื่นๆ">{tr('อื่นๆ (พิมพ์เอง)')}</option>
             </select>
-            {reasonState.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{registryFailText('ทะเบียนเหตุผลจองเครื่องทดลอง', reasonState.stale)}</div>}
+            {reasonState.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{registryFailText(tr("ทะเบียนเหตุผลจองเครื่องทดลอง"), reasonState.stale)}</div>}
             {f.reason === 'อื่นๆ' && (
               <input value={f.reason_free} onChange={e => set('reason_free')(e.target.value)}
                 placeholder={tr('ระบุเหตุผล')} style={{ width: '100%', marginTop: 5 }} />

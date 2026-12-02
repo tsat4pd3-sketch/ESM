@@ -276,7 +276,7 @@ function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onCpImage,
         )
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 6 }}>{modeBtn('gte', '≥ ต่ำสุด')}{modeBtn('lte', '≤ สูงสุด')}{modeBtn('between', 'ช่วง min–max')}</div>
+            <div style={{ display: 'flex', gap: 6 }}>{modeBtn('gte', tr("≥ ต่ำสุด"))}{modeBtn('lte', tr("≤ สูงสุด"))}{modeBtn('between', tr("ช่วง min–max"))}</div>
             <div className="mgrid" style={S.inputRow}>
               {mMode !== 'lte' && <div><label style={{ ...S.label, color: 'var(--green)' }}>{mMode === 'between' ? tr('ค่าต่ำสุด (min)') : tr('ค่าต่ำสุด (≥)')}</label><input type="number" value={cp.lsl} onChange={e => onChange({ lsl: e.target.value })} placeholder="0.45" /></div>}
               {mMode !== 'gte' && <div><label style={{ ...S.label, color: 'var(--green)' }}>{mMode === 'between' ? tr('ค่าสูงสุด (max)') : tr('ค่าสูงสุด (≤)')}</label><input type="number" value={cp.usl} onChange={e => onChange({ usl: e.target.value })} placeholder="—" /></div>}
@@ -327,7 +327,7 @@ function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onCpImage,
           <div>
             <label style={S.label}>{tr('เกณฑ์ตัดสิน (Standard) — ขึ้นบรรทัดใหม่ได้')}</label>
             <textarea rows={2} value={cp.description ?? ''} onChange={e => onChange({ description: e.target.value })}
-              placeholder={'เช่น กดชิ้นงานแน่น ไม่หลวมคลอน\nไม่เกิดการรั่วซึมบริเวณซิล, Fitting'} />
+              placeholder={tr("เช่น กดชิ้นงานแน่น ไม่หลวมคลอน\nไม่เกิดการรั่วซึมบริเวณซิล, Fitting")} />
           </div>
         </div>
       )}
@@ -1158,8 +1158,8 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                 {cur && cur.checkpointCount > 0 && (
                   <div style={{ marginTop: 9, paddingTop: 9, borderTop: '1px dashed var(--border2)', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {[
-                      ['equip', `📋 ${tr("คัดลอก")} ${cur.checkpointCount} ${tr("จุดตรวจนี้ ไปเครื่องอื่น")}…`, 'เครื่องชนิดเดียวกัน จุด PM เหมือนกัน — ไม่ต้องพิมพ์ใหม่ทุกเครื่อง'],
-                      ['dept', '↔ ลงผิดแผนก? ย้าย/คัดลอกไปแผนกอื่น…', 'เปลี่ยนเจ้าของรายการตรวจ หรือทำสำเนาให้อีกแผนก'],
+                      ['equip', `📋 ${tr("คัดลอก")} ${cur.checkpointCount} ${tr("จุดตรวจนี้ ไปเครื่องอื่น")}…`, tr("เครื่องชนิดเดียวกัน จุด PM เหมือนกัน — ไม่ต้องพิมพ์ใหม่ทุกเครื่อง")],
+                      ['dept', tr("↔ ลงผิดแผนก? ย้าย/คัดลอกไปแผนกอื่น…"), tr("เปลี่ยนเจ้าของรายการตรวจ หรือทำสำเนาให้อีกแผนก")],
                     ].map(([k, label, tip]) => (
                       <button key={k} type="button" title={tip} aria-expanded={toolOpen === k}
                         onClick={() => { setToolOpen(o => o === k ? null : k); setError('') }}
@@ -1327,7 +1327,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                   แล้วค่อยเห็นปุ่มชนิดข้างล่าง (ซึ่งเดิมไม่ได้กรองอะไรเลย) — feedback หน้างาน 2026-09-16 */}
               <label style={S.label}>{tr('ชนิดอุปกรณ์ที่จะเลือก')}</label>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                {[...Object.entries(EQUIP_TYPE_LABEL), ['all', 'ทั้งหมด']].map(([k, v]) => (
+                {[...Object.entries(EQUIP_TYPE_LABEL), ['all', tr("ทั้งหมด")]].map(([k, v]) => (
                   <button key={k} onClick={() => {
                     setKindFilter(k); if (k !== 'all') setEquipType(k)
                     // เครื่องที่เลือกค้างไว้เป็นคนละชนิด = หลุดจากลิสต์ที่เห็น ⇒ ล้างทิ้ง ไม่ให้บันทึกของที่มองไม่เห็น
@@ -1497,9 +1497,9 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
             <label style={S.label}>{tr('รูปแบบแผน PM')}</label>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {[
-                { v: 'time', label: 'ตามเวลา', hint: 'ครบรอบตามความถี่' },
-                { v: 'usage', label: 'ตามการใช้งาน', hint: 'ครบเมื่อผลิตถึงยอด' },
-                { v: 'hybrid', label: 'ผสม', hint: 'อันไหนถึงก่อนใช้อันนั้น' },
+                { v: 'time', label: tr("ตามเวลา"), hint: tr("ครบรอบตามความถี่") },
+                { v: 'usage', label: tr("ตามการใช้งาน"), hint: tr("ครบเมื่อผลิตถึงยอด") },
+                { v: 'hybrid', label: tr("ผสม"), hint: tr("อันไหนถึงก่อนใช้อันนั้น") },
               ].map(({ v, label, hint }) => (
                 <button key={v} onClick={() => setPlanType(v)} title={hint} style={S.modeBtn(planType === v)}>{label}</button>
               ))}
@@ -1532,7 +1532,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
           <div>
             <label style={S.label}>{tr('รูปแบบ Check Sheet')}</label>
             <div style={{ display: 'flex', gap: 8 }}>
-              {[{ v: 'image_pin', label: 'รูป + จุดตรวจ' }, { v: 'list', label: 'รายการหัวข้อ' }].map(({ v, label }) => (
+              {[{ v: 'image_pin', label: tr("รูป + จุดตรวจ") }, { v: 'list', label: tr("รายการหัวข้อ") }].map(({ v, label }) => (
                 <button key={v} onClick={() => setLayoutType(v)} style={S.modeBtn(layoutType === v)}>{label}</button>
               ))}
             </div>

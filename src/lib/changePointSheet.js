@@ -13,6 +13,7 @@
      ตัดสินด้วย `isWorkingDayFrom()` (`utils/workingDay.js` กฎวันทำงานชุดเดียวของโปรเจค) · สัญลักษณ์ใช้กฎเดียวกับวันทำงาน
    ใบที่นับ = ทุกสถานะ **ยกเว้น `rejected`** (คำสั่ง user 05/11) */
 import { CHECKLIST_ITEMS, CATEGORY_COLOR, matchChecklistItem } from './changePointChecklist.js';
+import { tr } from '../utils/i18n.js';
 
 export const CPC_MARK = { hit: 'X', ok: 'O', no_run: '-', unknown: '?', future: '' };
 
@@ -166,10 +167,10 @@ export function changePointSheetHtml(sheet, meta = {}) {
     </tr>`);
   while (detailRows.length < 10) detailRows.push('<tr>' + '<td>&nbsp;</td>'.repeat(7) + '</tr>');
 
-  const legendLines = String(meta.legend || 'O = ไม่มีการเปลี่ยนแปลงในวันนั้น\nX = กรณีมีการเปลี่ยนแปลงในวันนั้น')
+  const legendLines = String(meta.legend || tr("O = ไม่มีการเปลี่ยนแปลงในวันนั้น\nX = กรณีมีการเปลี่ยนแปลงในวันนั้น"))
     .split('\n').filter(Boolean);
-  legendLines.push('- = ไม่มีการทำงาน (ไม่ได้เปิดกะ)');
-  if (sheet.unknownCells) legendLines.push('? = อ่านข้อมูลการเปิดกะไม่ได้');
+  legendLines.push(tr("- = ไม่มีการทำงาน (ไม่ได้เปิดกะ)"));
+  if (sheet.unknownCells) legendLines.push(tr("? = อ่านข้อมูลการเปิดกะไม่ได้"));
 
   const revs = (meta.revisions && meta.revisions.length ? meta.revisions : [{}]).map(r => `<tr>
       <td style="text-align:center">${esc(r.rev ?? '')}</td>
@@ -179,20 +180,20 @@ export function changePointSheetHtml(sheet, meta = {}) {
     </tr>`).join('');
 
   const warns = [];
-  if (sheet.unmatchedCount) warns.push(`★ ${sheet.unmatchedCount} ใบจัดเข้าหัวข้อในตารางด้านบนไม่ได้ (รายละเอียดไม่ตรงคำของหัวข้อใด) — ไม่ได้กา X แต่แสดงในตาราง detail แล้ว`);
-  if (sheet.pendingCount) warns.push(`มี ${sheet.pendingCount} ใบที่ยังไม่ผ่านการอนุมัติครบ (ช่องผู้อนุมัติยังว่าง)`);
-  if (sheet.unknownCells) warns.push(`? ${sheet.unknownCells} ช่อง อ่านข้อมูลการเปิดกะไม่สำเร็จ — ไม่รู้ว่าวันนั้นทำงานหรือไม่`);
+  if (sheet.unmatchedCount) warns.push(`★ ${sheet.unmatchedCount} ${tr("ใบจัดเข้าหัวข้อในตารางด้านบนไม่ได้ (รายละเอียดไม่ตรงคำของหัวข้อใด) — ไม่ได้กา X แต่แสดงในตาราง detail แล้ว")}`);
+  if (sheet.pendingCount) warns.push(`${tr("มี")} ${sheet.pendingCount} ${tr("ใบที่ยังไม่ผ่านการอนุมัติครบ (ช่องผู้อนุมัติยังว่าง)")}`);
+  if (sheet.unknownCells) warns.push(`? ${sheet.unknownCells} ${tr("ช่อง อ่านข้อมูลการเปิดกะไม่สำเร็จ — ไม่รู้ว่าวันนั้นทำงานหรือไม่")}`);
 
   return `<div class="cpc">
   <table>
     <tr>
       <td style="width:110px;text-align:center;vertical-align:middle">${meta.logoDataUrl ? `<img src="${meta.logoDataUrl}" style="max-width:96px;max-height:64px;object-fit:contain"/>` : ''}</td>
-      <td class="hd-title">ใบบันทึกการเปลี่ยนแปลง<small>Changing Point Control Record</small></td>
+      <td class="hd-title">${tr("ใบบันทึกการเปลี่ยนแปลง")}<small>Changing Point Control Record</small></td>
       <td style="width:360px;padding:0;vertical-align:top">
         <table class="hd-unit">
-          <tr><th colspan="2">หน่วยงาน/หน้างานที่เกี่ยวข้อง</th></tr>
-          <tr><td style="width:60px">แผนก</td><td>${esc(meta.section)}</td></tr>
-          <tr><td>ส่วน</td><td>${esc(meta.section)}</td></tr>
+          <tr><th colspan="2">${tr("หน่วยงาน/หน้างานที่เกี่ยวข้อง")}</th></tr>
+          <tr><td style="width:60px">${tr("แผนก")}</td><td>${esc(meta.section)}</td></tr>
+          <tr><td>${tr("ส่วน")}</td><td>${esc(meta.section)}</td></tr>
           <tr><td>Line</td><td>${esc(meta.line)}</td></tr>
         </table>
       </td>
@@ -200,28 +201,28 @@ export function changePointSheetHtml(sheet, meta = {}) {
   </table>
   <table>
     <tr>
-      <th colspan="3" style="text-align:right;font-weight:400;color:#1f3fbf">Month (เดือน)</th>
-      <th colspan="${sheet.days.length}" style="font-weight:400">เดือน <b style="font-size:1.3em">${esc(sheet.monthLabel)}</b> พ.ศ. <b>${sheet.yearBE}</b></th>
+      <th colspan="3" style="text-align:right;font-weight:400;color:#1f3fbf">${tr("Month (เดือน)")}</th>
+      <th colspan="${sheet.days.length}" style="font-weight:400">เดือน <b style="font-size:1.3em">${esc(sheet.monthLabel)}</b> ${tr("พ.ศ.")} <b>${sheet.yearBE}</b></th>
     </tr>
-    <tr><th colspan="3" style="text-align:left;font-weight:400;color:#1f3fbf">Detail (รายละเอียด)</th>${dayCols}</tr>
+    <tr><th colspan="3" style="text-align:left;font-weight:400;color:#1f3fbf">${tr("Detail (รายละเอียด)")}</th>${dayCols}</tr>
     ${grid}
   </table>
   <table class="dt">
     <tr>
-      <td class="green" style="width:90px">วันที่เปลี่ยน</td>
-      <td class="green" style="width:80px">เปลี่ยนอะไร<br/>ด้าน 4M</td>
-      <td class="green">รายละเอียดการเปลี่ยนแปลง และ แก้ไขอย่างไร / อบรมก่อนเริ่มงานอย่างไร</td>
-      <td class="green" style="width:130px">พื้นที่หน่วยงาน</td>
-      <td class="green" style="width:130px">ผู้เปลี่ยนแปลง</td>
-      <td class="yellow" style="width:110px">ติดตามผลทำงาน<br/>หัวหน้างาน</td>
-      <td class="yellow" style="width:110px">ประกันคุณภาพ<br/>หัวหน้างาน</td>
+      <td class="green" style="width:90px">${tr("วันที่เปลี่ยน")}</td>
+      <td class="green" style="width:80px">${tr("เปลี่ยนอะไร")}<br/>${tr("ด้าน 4M")}</td>
+      <td class="green">${tr("รายละเอียดการเปลี่ยนแปลง และ แก้ไขอย่างไร / อบรมก่อนเริ่มงานอย่างไร")}</td>
+      <td class="green" style="width:130px">${tr("พื้นที่หน่วยงาน")}</td>
+      <td class="green" style="width:130px">${tr("ผู้เปลี่ยนแปลง")}</td>
+      <td class="yellow" style="width:110px">${tr("ติดตามผลทำงาน")}<br/>${tr("หัวหน้างาน")}</td>
+      <td class="yellow" style="width:110px">${tr("ประกันคุณภาพ")}<br/>${tr("หัวหน้างาน")}</td>
     </tr>
     ${detailRows.join('')}
   </table>
   <table>
     <tr>
-      <td class="green" style="width:34%">สัญลักษณ์และการลงบันทึก</td>
-      <td class="green" colspan="4">บันทึกการเปลี่ยนแปลง (Revision Record)</td>
+      <td class="green" style="width:34%">${tr("สัญลักษณ์และการลงบันทึก")}</td>
+      <td class="green" colspan="4">${tr("บันทึกการเปลี่ยนแปลง (Revision Record)")}</td>
       <td class="green" colspan="2">Production Department</td>
     </tr>
     <tr>

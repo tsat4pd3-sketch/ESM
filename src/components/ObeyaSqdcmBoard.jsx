@@ -770,7 +770,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           <YAxis domain={stacked ? undefined : domain} ticks={stacked ? undefined : ticks} allowDataOverflow={!stacked && !!ticks} tick={tickY} width="auto"
             tickFormatter={stacked ? (v => (v >= 1000 ? `${Math.round(v / 1000)}k` : v)) : undefined} />
           <Tooltip {...chartTip} formatter={stacked
-            ? ((v, nm) => [fmtBaht(v), nm === 'dt' ? tr("ค่าเสียโอกาส (เครื่องหยุด · ไม่รวมในยอด)") : nm === 'ot' ? tr('ค่า OT') : nm === 'mo' ? tr('ค่าซ่อม MO') : 'ของเสีย'])
+            ? ((v, nm) => [fmtBaht(v), nm === 'dt' ? tr("ค่าเสียโอกาส (เครื่องหยุด · ไม่รวมในยอด)") : nm === 'ot' ? tr('ค่า OT') : nm === 'mo' ? tr('ค่าซ่อม MO') : tr("ของเสีย")])
             : (v => [fmt(v), name])}
             labelFormatter={(l, pl) => (pl?.[0]?.payload?.summary
               ? `${tr("สรุปปี")} ${year} (${pl[0].payload.kind === 'sum' ? tr('รวมทั้งปี') : tr('เฉลี่ยถ่วงน้ำหนักทั้งปี')})`
@@ -955,13 +955,13 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             stat={statusWhy(kS.value, kS.target, 'up', '%')}
             foot={<WarnNote k={k} text={kS.note} tone="bad" />}
             link={tr("ไปหน้าเช็คชื่อ/PPE")} onLink={() => drill('/daily-checker')}>
-            {isYear ? (yearBars(kS, { name: 'PPE ครบ' }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kS.series.length ? (
+            {isYear ? (yearBars(kS, { name: tr("PPE ครบ") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kS.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daySeries(kS.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="label" tick={axisTick} interval="preserveStartEnd" />
                   <YAxis tickFormatter={fmtAxis} domain={[0, 100]} tick={axisTick} width="auto" />
-                  <Tooltip {...chartTip} formatter={v => [`${v}%`, 'PPE ครบ']} />
+                  <Tooltip {...chartTip} formatter={v => [`${v}%`, tr("PPE ครบ")]} />
                   <ReferenceLine y={kS.target} stroke="var(--red)" strokeDasharray="4 3" />
                   <Bar {...chartAnim()} dataKey="v" fill={CELL_BAR_FILL} radius={[2, 2, 0, 0]}>
                     {daySeries(kS.series).map((p, i) => (
@@ -1007,13 +1007,13 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             foot={kD.note ? <WarnNote k={k} text={kD.note} />
               : `${tr("แผน")} ${kD.plan.toLocaleString()} · ${tr("ทำได้")} ${kD.produced.toLocaleString()} ${tr("ชิ้น")}`}
             link={tr("ดูแผน/ใบงาน")} onLink={() => drill('/production-plan')}>
-            {isYear ? (yearBars(kD, { name: 'ทำได้ตามแผน' }) || <EmptyChart k={k} text={tr("ยังไม่มีใบงานที่มีเป้าในปีนี้")} />) : kD.series.length ? (
+            {isYear ? (yearBars(kD, { name: tr("ทำได้ตามแผน") }) || <EmptyChart k={k} text={tr("ยังไม่มีใบงานที่มีเป้าในปีนี้")} />) : kD.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daySeries(kD.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="label" tick={axisTick} interval="preserveStartEnd" />
                   <YAxis tickFormatter={fmtAxis} tick={axisTick} width="auto" />
-                  <Tooltip {...chartTip} formatter={v => [`${v}%`, 'ทำได้ตามแผน']} />
+                  <Tooltip {...chartTip} formatter={v => [`${v}%`, tr("ทำได้ตามแผน")]} />
                   <ReferenceLine y={100} stroke="var(--red)" strokeDasharray="4 3" />
                   <Bar {...chartAnim()} dataKey="v" fill={CELL_BAR_FILL} radius={[2, 2, 0, 0]}>
                     {daySeries(kD.series).map((p, i) => (
@@ -1053,7 +1053,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="label" tick={axisTick} interval="preserveStartEnd" />
                   <YAxis tick={axisTick} width="auto" tickFormatter={v => (v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
-                  <Tooltip {...chartTip} formatter={(v, n) => [fmtBaht(v), n === 'dt' ? tr("ค่าเสียโอกาส (เครื่องหยุด · ไม่รวมในยอด)") : n === 'ot' ? tr('ค่า OT') : n === 'mo' ? tr('ค่าซ่อม MO') : 'ของเสีย']} />
+                  <Tooltip {...chartTip} formatter={(v, n) => [fmtBaht(v), n === 'dt' ? tr("ค่าเสียโอกาส (เครื่องหยุด · ไม่รวมในยอด)") : n === 'ot' ? tr('ค่า OT') : n === 'mo' ? tr('ค่าซ่อม MO') : tr("ของเสีย")]} />
                   {/* 27/11: เงินจ่ายจริง = stack "c" · ค่าเสียโอกาส (dt) = stack "o" แท่งแยก โปร่ง+เส้นประ */}
                   <Bar {...chartAnim()} dataKey="ng" stackId="c" fill="var(--blue)" />
                   <Bar {...chartAnim()} dataKey="ot" stackId="c" fill="var(--purple)" />
@@ -1074,7 +1074,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             foot={kM.note ? <WarnNote k={k} text={kM.note} />
               : tr("อัตรามาทำงานจากการเช็คชื่อรายวัน (ยังไม่มีข้อมูลขวัญกำลังใจ)")}
             link={tr("ดูกำลังคนย้อนหลัง")} onLink={() => drill('/workforce-insight')}>
-            {isYear ? (yearBars(kM, { name: 'มาทำงาน' }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kM.series.length ? (
+            {isYear ? (yearBars(kM, { name: tr("มาทำงาน") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kM.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={daySeries(kM.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1112,7 +1112,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   <YAxis tickFormatter={fmtAxis} domain={[0, 100]} tick={axisTick} width="auto" />
                   <Tooltip {...chartTip} formatter={v => [`${v}%`, 'OEE']} />
                   <ReferenceLine y={kOee.target} stroke="var(--red)" strokeDasharray="5 3"
-                    label={{ value: `เป้า ${kOee.target}%`, position: 'insideTopRight', fill: 'var(--red)', fontSize: fs(10) }} />
+                    label={{ value: `${tr("เป้า")} ${kOee.target}%`, position: 'insideTopRight', fill: 'var(--red)', fontSize: fs(10) }} />
                   <Bar {...chartAnim()} dataKey="v" fill={CELL_BAR_FILL} radius={[2, 2, 0, 0]}>
                     {daySeries(kOee.series).map((p, i) => (
                       <Cell key={i} fill={statusColor(statusOf(p.v, kOee.target, 'up'))} />
@@ -1142,7 +1142,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   {/* ชื่อสาเหตุยาวกว่าแกน = Recharts ตัดขึ้นบรรทัดใหม่ แถวล่างสุดล้นขอบล่างของ SVG (chartsweep 05/10: "Sensor / Ree…" ยื่น 3px) ⇒ ตัดให้อยู่บรรทัดเดียวด้วย shortTick ตามความกว้างแกน · ชื่อเต็มอยู่ใน tooltip */}
                   <YAxis type="category" dataKey="name" tick={{ ...axisTick, fontSize: fs(9.5) }} width={Math.round(cw * 0.42)}
                     tickFormatter={shortTick(Math.max(8, Math.floor((Math.round(cw * 0.42) - 8) / (fs(9.5) * 0.8))))} />
-                  <Tooltip {...chartTip} formatter={v => [`${v} ${tr("นาที")}`, 'เวลาที่เสีย']} />
+                  <Tooltip {...chartTip} formatter={v => [`${v} ${tr("นาที")}`, tr("เวลาที่เสีย")]} />
                   <Bar {...chartAnim()} dataKey="min" fill="var(--amber)" radius={[0, 3, 3, 0]}>
                     <LabelList dataKey="min" position="right" formatter={v => `${Math.round(v).toLocaleString()} ${tr("น.")}`}
                       style={{ fontSize: fs(10), fill: 'var(--text2)', fontWeight: 700 }} />
@@ -1178,8 +1178,8 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
               ) : (
                 <>
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flexShrink: 0 }}>
-                    {[['เกินกำหนด', health.overdue.length, 'bad'], ['ใกล้ครบ', health.dueSoon.length, 'warn'],
-                      ['กำลังทำ', health.open.length, 'info'], ['ปิดแล้ว', health.done.length, 'good']].map(([l, n, c]) => (
+                    {[[tr("เกินกำหนด"), health.overdue.length, 'bad'], [tr("ใกล้ครบ"), health.dueSoon.length, 'warn'],
+                      [tr("กำลังทำ"), health.open.length, 'info'], [tr("ปิดแล้ว"), health.done.length, 'good']].map(([l, n, c]) => (
                       <span key={l} style={{
                         fontSize: fs(10.5), fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-pill)', color: toneVar(c),
                         background: 'var(--bg3)', backgroundImage: `linear-gradient(${toneDim(c)}, ${toneDim(c)})`, border: `1px solid ${toneLine(c)}`,

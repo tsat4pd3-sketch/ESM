@@ -298,9 +298,9 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8, marginBottom: 10 }}>
             {[
-              { icon: '📥', label: 'สโตร์ส่งเข้าไลน์', now: t.inPeriod,   all: t.received,     tone: 'var(--accent)', note: 'จากบันทึกจริง' },
-              { icon: '🏭', label: 'ตัดไปเป็น FG',     now: t.usedPeriod, all: t.usedCalc,     tone: 'var(--blue)',   note: 'คำนวณจากใบผลิต × BOM' },
-              { icon: '📦', label: 'ค้างที่ไลน์',       now: null,         all: t.shouldRemain, tone: t.shouldRemain < 0 ? TONE.crit : 'var(--accent)', note: 'ส่งเข้า − ตัดเป็น FG' },
+              { icon: '📥', label: tr("สโตร์ส่งเข้าไลน์"), now: t.inPeriod,   all: t.received,     tone: 'var(--accent)', note: tr("จากบันทึกจริง") },
+              { icon: '🏭', label: tr("ตัดไปเป็น FG"),     now: t.usedPeriod, all: t.usedCalc,     tone: 'var(--blue)',   note: tr("คำนวณจากใบผลิต × BOM") },
+              { icon: '📦', label: tr("ค้างที่ไลน์"),       now: null,         all: t.shouldRemain, tone: t.shouldRemain < 0 ? TONE.crit : 'var(--accent)', note: tr("ส่งเข้า − ตัดเป็น FG") },
             ].map(k => (
               <div key={k.label} style={{ ...card, background: 'var(--bg2)', padding: '8px 11px' }}>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{k.icon} {tr(k.label)}</div>

@@ -231,7 +231,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
             ⇒ ขอบซ้าย/ขวาของตารางตรงกับไทล์ใบที่ 4/5 · ตารางสูงเท่ากราฟ 2 อัน (stretch) · จอแคบ = เรียงลงคอลัมน์เดียว */}
         <div style={{ display: 'grid', gridTemplateColumns: wide ? grid5 : 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12, alignContent: 'start' }}>
           {sum.groups.map((g, i) => (
-            <Tile key={g.group} label={`ส${i + 1} ${tr(S_GROUP_LABEL[g.group])} · ${tr('เฉลี่ยทั้งปี')}`} value={f2(g.percent)} unit="%" mark={<Donut percent={g.percent} />} />
+            <Tile key={g.group} label={`${tr("ส")}${i + 1} ${tr(S_GROUP_LABEL[g.group])} · ${tr('เฉลี่ยทั้งปี')}`} value={f2(g.percent)} unit="%" mark={<Donut percent={g.percent} />} />
           ))}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: grid5, gap: 12, alignItems: 'stretch' }}>
@@ -257,10 +257,10 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{kind === 'factory' ? tr('โรงงาน') : tr('สำนักงาน')}</div>
               <SimpleTable fill rows={rank[kind]} rowKey={r => r.id} empty={tr('ยังไม่มีผลตรวจ')}
                 cols={[
-                  { key: 'no', label: 'ลำดับ', width: 56, align: 'right', render: (_r, i) => i + 1 },
-                  { key: 'name', label: 'พื้นที่', render: r => `${r.code} ${r.name}` },
-                  ...S_GROUPS.map((g, i) => ({ key: g, label: `ส${i + 1}`, align: 'right', render: r => f2(r.groups[i]) })),
-                  { key: 'avg', label: 'เฉลี่ย', align: 'right', render: r => <b>{f2(r.average)}</b> },
+                  { key: 'no', label: tr("ลำดับ"), width: 56, align: 'right', render: (_r, i) => i + 1 },
+                  { key: 'name', label: tr("พื้นที่"), render: r => `${r.code} ${r.name}` },
+                  ...S_GROUPS.map((g, i) => ({ key: g, label: `${tr("ส")}${i + 1}`, align: 'right', render: r => f2(r.groups[i]) })),
+                  { key: 'avg', label: tr("เฉลี่ย"), align: 'right', render: r => <b>{f2(r.average)}</b> },
                 ]} />
             </div>
           ))}
@@ -285,14 +285,14 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
         </div>
         <SimpleTable fill rows={rows} rowKey={r => r.code} empty={aud.total ? tr('ไม่พบผู้ตรวจตามตัวกรอง') : tr('ยังไม่มีผู้ตรวจของปีนี้ (ตั้งที่ Setting → ทีม บทบาท "ทีมตรวจ")')} onRow={setPicked}
           cols={[
-            { key: 'code', label: 'รหัส', render: r => <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{r.code}</span> },
-            { key: 'name', label: 'ชื่อ - นามสกุล', render: r => r.name || '-' },
-            { key: 'team', label: 'ทีม', render: r => `${tr('ทีม')} ${r.team}` },
-            { key: 'planned', label: 'แผนรวม', align: 'right' },
-            { key: 'actual', label: 'ตรวจจริง', align: 'right' },
-            { key: 'percent', label: '% การมีส่วนร่วม', align: 'right', render: r => `${f2(r.percent)}%` },
-            { key: 'avg', label: 'คะแนนเฉลี่ย', align: 'right', render: r => f2(r.avgScore) },
-            { key: 'st', label: 'สถานะ', render: r => { const s = auditorState(r, pass.committee); return <Chip tone={stateTone[s]}>{tr(stateLabel[s])}</Chip>; } },
+            { key: 'code', label: tr("รหัส"), render: r => <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{r.code}</span> },
+            { key: 'name', label: tr("ชื่อ - นามสกุล"), render: r => r.name || '-' },
+            { key: 'team', label: tr("ทีม"), render: r => `${tr('ทีม')} ${r.team}` },
+            { key: 'planned', label: tr("แผนรวม"), align: 'right' },
+            { key: 'actual', label: tr("ตรวจจริง"), align: 'right' },
+            { key: 'percent', label: tr("% การมีส่วนร่วม"), align: 'right', render: r => `${f2(r.percent)}%` },
+            { key: 'avg', label: tr("คะแนนเฉลี่ย"), align: 'right', render: r => f2(r.avgScore) },
+            { key: 'st', label: tr("สถานะ"), render: r => { const s = auditorState(r, pass.committee); return <Chip tone={stateTone[s]}>{tr(stateLabel[s])}</Chip>; } },
           ]} />
       </>
     );
@@ -315,7 +315,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
       memberTitle: (m) => (m.role === 'auditor' ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : 'สมาชิก'),
       sub: (m) => (m.role === 'owner' ? (areaName.get(m.act_area) || '') : m.team ? `${tr('ทีม')} ${m.team}` : ''),
     });
-    body = <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ 5ส" />;
+    body = <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle={tr("คณะกรรมการ 5ส")} />;
   }
 
   return (
@@ -332,11 +332,11 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
             </div>
             <SimpleTable rows={picked.audits} rowKey={r => r.act_audit} empty={tr('ยังไม่มีประวัติการเข้าตรวจ')}
               cols={[
-                { key: 'd', label: 'วันที่', render: r => fmtDate(r.audited_at) },
-                { key: 'no', label: 'ใบตรวจ', render: r => r.audit_no },
-                { key: 'area', label: 'พื้นที่', render: r => areaName.get(r.act_area) || '-' },
+                { key: 'd', label: tr("วันที่"), render: r => fmtDate(r.audited_at) },
+                { key: 'no', label: tr("ใบตรวจ"), render: r => r.audit_no },
+                { key: 'area', label: tr("พื้นที่"), render: r => areaName.get(r.act_area) || '-' },
                 { key: 'p', label: '%', align: 'right', render: r => f2(r.percent_score) },
-                { key: 'r', label: 'ผล', render: r => (r.result ? <Chip tone={r.result === 'PASS' ? 'green' : 'red'}>{r.result}</Chip> : '-') },
+                { key: 'r', label: tr("ผล"), render: r => (r.result ? <Chip tone={r.result === 'PASS' ? 'green' : 'red'}>{r.result}</Chip> : '-') },
               ]} />
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
               <button className="pg-btn" onClick={() => setPicked(null)}>{tr('ปิด')}</button>

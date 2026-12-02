@@ -172,7 +172,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
             {seeded === false
               ? <>{tr('หน่วยงาน')} <b>{unit}</b> <b>{tr('ยังไม่ได้ถอดเข้าทะเบียน')}</b> {tr('(ตารางต้นฉบับหน้า 16-18 นับ Fixed/Choice ไม่ตรงกับ PDF จึงตั้งใจยังไม่ใส่) — ใช้ใบกระดาษของกลุ่มไปก่อน')}</>
               : <>{tr('ยังไม่มีทะเบียนมาตรฐานของ')} <b>{unit}</b> {tr('ปี')} {year + 543} {tr('— ทะเบียนที่ seed ไว้คือปี 2569 (2026)')}</>}
-            <div style={{ color: 'var(--muted)', marginTop: 4 }}>นี่คือ &ldquo;ไม่มีข้อมูลในระบบ&rdquo; ไม่ใช่ &ldquo;หน่วยงานนี้ไม่มีข้อบังคับ&rdquo;</div>
+            <div style={{ color: 'var(--muted)', marginTop: 4 }}>{tr("นี่คือ “ไม่มีข้อมูลในระบบ” ไม่ใช่ “หน่วยงานนี้ไม่มีข้อบังคับ”")}</div>
           </div>
         )}
 

@@ -1107,12 +1107,12 @@ export default function Improvements() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
                     {/* 🔍 กดขยายในแอป + เลื่อน ← → เทียบก่อน/หลังได้ (16/11 · ของกลาง ImageLightbox)
                         เดิม `window.open(url, '_blank')` = เด้งออกจากหน้า + ตัวบล็อกป็อปอัปกินได้เงียบๆ */}
-                    {[['image_before_url', 'ก่อนแก้ไข'], ['image_after_url', 'หลังแก้ไข']].map(([f, label], iImg) => (
+                    {[['image_before_url', tr("ก่อนแก้ไข")], ['image_after_url', tr("หลังแก้ไข")]].map(([f, label], iImg) => (
                       <div key={f}>
                         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 3 }}>{label}</div>
                         {imp[f]
                           ? <AttachImage url={imp[f]} alt={label} title={tr(label)} caption={imp.title || null}
-                              items={[[imp.image_before_url, 'ก่อนแก้ไข'], [imp.image_after_url, 'หลังแก้ไข']]
+                              items={[[imp.image_before_url, tr("ก่อนแก้ไข")], [imp.image_after_url, tr("หลังแก้ไข")]]
                                 .filter(([u]) => u).map(([url, t]) => ({ url, title: tr(t), caption: imp.title || null }))}
                               index={iImg && imp.image_before_url ? 1 : 0}
                               style={{ width: '100%' }}
@@ -1152,7 +1152,7 @@ export default function Improvements() {
                       )}
                       {/* ยังไม่ลงมือแก้ = ไม่มีแถบ "หลังแก้" ให้ดู (ช่วงนั้นคือช่วงที่ยังไม่ได้แก้อะไรเลย) */}
                       {[[started ? tr('ก่อนแก้') : tr('ปัจจุบัน'), r.beforePerDay, r.beforeTotal, r.beforeCount, r.beforeDays, 'var(--red)'],
-                        ...(started ? [['หลังแก้', r.afterPerDay, r.afterTotal, r.afterCount, r.afterDays, improved || r.afterPerDay === 0 ? 'var(--green)' : 'var(--amber)']] : [])
+                        ...(started ? [[tr("หลังแก้"), r.afterPerDay, r.afterTotal, r.afterCount, r.afterDays, improved || r.afterPerDay === 0 ? 'var(--green)' : 'var(--amber)']] : [])
                       ].map(([label, perDay, total, count, days, color]) => (
                         <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', width: 46, flexShrink: 0 }}>{label}</span>
@@ -1226,7 +1226,7 @@ export default function Improvements() {
                           {[...RATE_COMPONENTS,
                             // ก้อนที่ 5 — เฉพาะโปรเจค mtn (ค่าซ่อมจริงมีแต่ฝั่งใบ MO)
                             ...(imp.problem_source === 'mtn'
-                              ? [{ key: 'repair', label: 'ค่าซ่อม', full: 'ค่าซ่อมจริงจากใบ MO (labor+parts ที่ช่างกรอก) — คนละแหล่งกับ IDP ของ SAP ซึ่งเป็นค่าเสื่อมทางอ้อม "รวมค่าซ่อม" ที่บัญชีคำนวณ · เปิดทั้งคู่อาจนับทับซ้อนบางส่วน เลือกตามนโยบายบัญชี' }]
+                              ? [{ key: 'repair', label: tr("ค่าซ่อม"), full: tr("ค่าซ่อมจริงจากใบ MO (labor+parts ที่ช่างกรอก) — คนละแหล่งกับ IDP ของ SAP ซึ่งเป็นค่าเสื่อมทางอ้อม \"รวมค่าซ่อม\" ที่บัญชีคำนวณ · เปิดทั้งคู่อาจนับทับซ้อนบางส่วน เลือกตามนโยบายบัญชี") }]
                               : [])].map(c => {
                             const on = costComps.includes(c.key);
                             return (
@@ -1354,7 +1354,7 @@ export default function Improvements() {
                                   {PHASES[m.phase]
                                     ? <span title={tr(PHASES[m.phase].label)} style={{ width: 14, height: 14, borderRadius: 'var(--r-xs)', flexShrink: 0, fontSize: 11, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${tint(PHASES[m.phase].c, 'dim')}`, border: `1px solid ${PHASES[m.phase].c}`, color: PHASES[m.phase].c }}>{PHASES[m.phase].s}</span>
                                     : <span title={tr('ยังไม่ระบุเฟส PDCA')} style={{ width: 14, flexShrink: 0, fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>–</span>}
-                                  <span title={`${m.title}${m.assignee ? ` · ${m.assignee}` : ''}${m.phase === 'check' ? '\n🤖 ขั้นนี้ระบบเทียบผลก่อน/หลังจากข้อมูลจริงให้อัตโนมัติ (แผงผลบนการ์ด)' : ''}`} style={{ fontSize: 11, fontWeight: 700, color: overdue ? 'var(--red)' : 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: m.status === 'done' ? 'line-through' : 'none', opacity: m.status === 'done' ? 0.65 : 1 }}>{m.phase === 'check' ? ' ' : ''}{m.title}</span>
+                                  <span title={`${m.title}${m.assignee ? ` · ${m.assignee}` : ''}${m.phase === 'check' ? tr("\n🤖 ขั้นนี้ระบบเทียบผลก่อน/หลังจากข้อมูลจริงให้อัตโนมัติ (แผงผลบนการ์ด)") : ''}`} style={{ fontSize: 11, fontWeight: 700, color: overdue ? 'var(--red)' : 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: m.status === 'done' ? 'line-through' : 'none', opacity: m.status === 'done' ? 0.65 : 1 }}>{m.phase === 'check' ? ' ' : ''}{m.title}</span>
                                 </button>
                                 {/* แถบ gantt ตามแผน */}
                                 <div style={{ flex: 1, position: 'relative', height: 16, background: 'var(--bg)', borderRadius: 'var(--r-xs)', overflow: 'hidden' }}>
@@ -1491,11 +1491,11 @@ export default function Improvements() {
                     <SearchSelect value={modal.machine_no || ''} placeholder={`${ALL.machine} — ${tr("พิมพ์ค้นหาเครื่อง")}`} style={{ marginTop: 4 }}
                       options={[
                         /* ค่าที่ตั้งไว้แต่ไม่มีในทะเบียน ต้องยังแสดงได้ — ไม่งั้นช่องโชว์ "ทั้งไลน์" ทั้งที่ state กรองรายเครื่องอยู่ */
-                        ...(modal.machine_no && !mcListed(modal.machine_no) ? [{ id: modal.machine_no, label: `⚠ ${modal.machine_no}`, sub: 'ตามที่บันทึกไว้ (ไม่มีในทะเบียนเครื่องของไลน์นี้)' }] : []),
+                        ...(modal.machine_no && !mcListed(modal.machine_no) ? [{ id: modal.machine_no, label: `⚠ ${modal.machine_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนเครื่องของไลน์นี้)") }] : []),
                         /* เครื่องที่ "เคยเกิดปัญหาที่เลือก" ขึ้นก่อน พร้อมตัวเลขจากพาเรโต้ */
                         ...mcHit.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, badge: `${Math.round(mcOfHit(m).value).toLocaleString()} ${hitUnit} · ${mcOfHit(m).count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเกิดปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: m.machine_name || '' })),
                         ...mcUnreg.map(h => ({ id: h.machine_no, label: h.machine_no, badge: `${Math.round(h.value).toLocaleString()} ${hitUnit} · ${h.count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนเครื่อง' })),
-                        ...mcRest.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: mcHit.length ? 'เครื่องอื่นในไลน์' : 'เครื่องจักร/จุดงานในไลน์', keywords: m.machine_name || '' })),
+                        ...mcRest.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: mcHit.length ? tr("เครื่องอื่นในไลน์") : tr("เครื่องจักร/จุดงานในไลน์"), keywords: m.machine_name || '' })),
                         ...mcDie.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: '🔨 แม่พิมพ์', keywords: m.machine_name || '' })),
                       ]}
                       onChange={({ id }) => setModal({ ...modal, machine_no: id })} />
@@ -1503,10 +1503,10 @@ export default function Improvements() {
                   <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('สินค้า')}
                     <SearchSelect value={modal.mat_no || ''} placeholder={`${ALL.product} — ${tr("พิมพ์ค้นหา MAT / ชื่อ")}`} style={{ marginTop: 4 }}
                       options={[
-                        ...(modal.mat_no && !prodAll.some(p => p.mat_no === modal.mat_no) && !prodUnreg.includes(modal.mat_no) ? [{ id: modal.mat_no, label: `⚠ ${modal.mat_no}`, sub: 'ตามที่บันทึกไว้ (ไม่มีในทะเบียนสินค้าของไลน์นี้)' }] : []),
+                        ...(modal.mat_no && !prodAll.some(p => p.mat_no === modal.mat_no) && !prodUnreg.includes(modal.mat_no) ? [{ id: modal.mat_no, label: `⚠ ${modal.mat_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนสินค้าของไลน์นี้)") }] : []),
                         ...prodHit.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, badge: `${Math.round(matOfHit(p).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเสียด้วยปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: p.name || '' })),
                         ...prodUnreg.map(mat => ({ id: mat, label: mat, badge: `${Math.round(hitMat.get(mat).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนสินค้าของไลน์นี้' })),
-                        ...prodRest.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, group: prodHit.length ? 'สินค้าอื่นในไลน์' : 'สินค้าในไลน์', keywords: p.name || '' })),
+                        ...prodRest.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, group: prodHit.length ? tr("สินค้าอื่นในไลน์") : tr("สินค้าในไลน์"), keywords: p.name || '' })),
                       ]}
                       onChange={({ id }) => setModal({ ...modal, mat_no: id })} />
                     {/* ลิสต์ว่าง = ต้องบอกว่าทำไม ห้ามปล่อยให้ดูเหมือน dropdown เสีย */}
@@ -1559,8 +1559,8 @@ export default function Improvements() {
                   <textarea value={modal.action_taken || ''} onChange={e => setModal({ ...modal, action_taken: e.target.value })} rows={2} style={{ marginTop: 4 }} />
                 </label>
                 <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  {[['before', 'รูปก่อนแก้ไข', beforePreview, setBeforeFile, modal.image_before_url],
-                    ['after', 'รูปหลังแก้ไข', afterPreview, setAfterFile, modal.image_after_url]].map(([key, label, preview, setFile, existing]) => (
+                  {[['before', tr("รูปก่อนแก้ไข"), beforePreview, setBeforeFile, modal.image_before_url],
+                    ['after', tr("รูปหลังแก้ไข"), afterPreview, setAfterFile, modal.image_after_url]].map(([key, label, preview, setFile, existing]) => (
                     <div key={key}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
                       {/* 🔍 รูปที่แนบอยู่กดขยายดูได้ก่อนตัดสินใจเปลี่ยน (16/11) */}
@@ -1770,12 +1770,12 @@ export default function Improvements() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
                 <div style={{ gridColumn: '1 / -1' }}>
-                  {field('background', `${secs.find(s => s.key === 'background').no}. ${tr("ความเป็นมา / ทำไมต้องทำเรื่องนี้")}`, 'กระทบใคร · เกี่ยวกับนโยบาย/เป้าฝ่ายอะไร · ที่ผ่านมาเคยแก้อะไรไปแล้วบ้าง')}
+                  {field('background', `${secs.find(s => s.key === 'background').no}. ${tr("ความเป็นมา / ทำไมต้องทำเรื่องนี้")}`, tr("กระทบใคร · เกี่ยวกับนโยบาย/เป้าฝ่ายอะไร · ที่ผ่านมาเคยแก้อะไรไปแล้วบ้าง"))}
                 </div>
-                {field('root_cause', `${secs.find(s => s.key === 'rootCause').no}. ${tr("วิเคราะห์สาเหตุราก (5 Why / ก้างปลา")})`, 'ทำไม → ทำไม → ทำไม … (ระบบไม่เดาสาเหตุให้ — รู้แค่ว่าเกิดอะไร ไม่รู้ว่าทำไม)', 4)}
-                {field('countermeasures', `${secs.find(s => s.key === 'countermeasure').no}. ${tr("รายละเอียดมาตรการแก้ไข (เพิ่มจากช่อง \"การแก้ไข")}")`, 'แก้ที่จุดไหน ด้วยวิธีอะไร ใครทำ ใช้อะไรบ้าง', 4)}
-                {field('standardize', `${secs.find(s => s.key === 'standardize').no}. ${tr("มาตรฐาน & ขยายผล")} (Yokoten)`, 'แก้ WI/OPL ตัวไหน · อบรมใคร · ขยายไปไลน์/เครื่อง/พาร์ทไหนบ้าง (ไม่ทำเป็นมาตรฐาน = มีโอกาสกลับมาเกิดซ้ำ)', 3)}
-                {field('team', 'ทีมงาน (แสดงหัวใบ)', 'ชื่อทีม/สมาชิกที่ร่วมโปรเจค', 2)}
+                {field('root_cause', `${secs.find(s => s.key === 'rootCause').no}. ${tr("วิเคราะห์สาเหตุราก (5 Why / ก้างปลา")})`, tr("ทำไม → ทำไม → ทำไม … (ระบบไม่เดาสาเหตุให้ — รู้แค่ว่าเกิดอะไร ไม่รู้ว่าทำไม)"), 4)}
+                {field('countermeasures', `${secs.find(s => s.key === 'countermeasure').no}. ${tr("รายละเอียดมาตรการแก้ไข (เพิ่มจากช่อง \"การแก้ไข")}")`, tr("แก้ที่จุดไหน ด้วยวิธีอะไร ใครทำ ใช้อะไรบ้าง"), 4)}
+                {field('standardize', `${secs.find(s => s.key === 'standardize').no}. ${tr("มาตรฐาน & ขยายผล")} (Yokoten)`, tr("แก้ WI/OPL ตัวไหน · อบรมใคร · ขยายไปไลน์/เครื่อง/พาร์ทไหนบ้าง (ไม่ทำเป็นมาตรฐาน = มีโอกาสกลับมาเกิดซ้ำ)"), 3)}
+                {field('team', tr("ทีมงาน (แสดงหัวใบ)"), tr("ชื่อทีม/สมาชิกที่ร่วมโปรเจค"), 2)}
               </div>
 
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10 }}>
@@ -1813,7 +1813,7 @@ export default function Improvements() {
             <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('การแก้ไขนี้กระทบเอกสาร PE (PFMEA / Control Plan) ไหม?')}</div>
               <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
-                {[['yes', 'กระทบ — เสนอคำขอแก้เข้ากล่อง PE'], ['no', 'ไม่กระทบ']].map(([v, l]) => (
+                {[['yes', tr("กระทบ — เสนอคำขอแก้เข้ากล่อง PE")], ['no', tr("ไม่กระทบ")]].map(([v, l]) => (
                   <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
                     <input type="radio" name="peImpact" checked={closeModal.peImpact === v} onChange={() => setCloseModal({ ...closeModal, peImpact: v })} />
                     {l}

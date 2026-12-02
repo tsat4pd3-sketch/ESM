@@ -153,7 +153,7 @@ export default function PartLevelCoveragePanel() {
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg2)' }}>
-                        {[['#', 'left'], ['ชิ้นงาน', 'left'], ['คงเหลือหน้าไลน์', 'right'], ['จุดเรียกเติม', 'left']].map(([h, al]) => (
+                        {[['#', 'left'], [tr("ชิ้นงาน"), 'left'], [tr("คงเหลือหน้าไลน์"), 'right'], [tr("จุดเรียกเติม"), 'left']].map(([h, al]) => (
                           <th key={h} style={{ padding: '8px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: al, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{tr(h)}</th>
                         ))}
                       </tr>

@@ -216,10 +216,10 @@ export default function BomDupPanel({ onOpenSheet }) {
         alignContent: 'start', marginBottom: 12 }}>
         {[
           { k: 'เหลือต้องตรวจ', v: prog.open, c: prog.open ? WARN : OK, sub: `${tr("จากทั้งหมด")} ${prog.total} ${tr("คู่")}` },
-          { k: '🔥 ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: 'ขาดของ / ขัดกัน / มีเกิน' },
-          { k: 'MAT ที่หายจากการระเบิด', v: counts.missingMats, c: counts.missingMats ? BAD : OK, sub: 'ความต้องการเป็น 0 ทั้งที่ใช้จริง' },
-          { k: '⚠️ มีใบที่ 3 ด้วย', v: counts.thirdSheet, c: counts.thirdSheet ? BAD : OK, sub: 'เทียบ 2 ใบแล้วตัดสินไม่ได้' },
-          { k: 'ตรวจแล้ว', v: prog.cleared, c: OK, sub: prog.stale ? `⚠️ ${prog.stale} ${tr("คู่ต้องตรวจซ้ำ (BOM เปลี่ยน")})` : 'ข้อมูลยังเหมือนตอนตรวจ' },
+          { k: '🔥 ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: tr("ขาดของ / ขัดกัน / มีเกิน") },
+          { k: 'MAT ที่หายจากการระเบิด', v: counts.missingMats, c: counts.missingMats ? BAD : OK, sub: tr("ความต้องการเป็น 0 ทั้งที่ใช้จริง") },
+          { k: '⚠️ มีใบที่ 3 ด้วย', v: counts.thirdSheet, c: counts.thirdSheet ? BAD : OK, sub: tr("เทียบ 2 ใบแล้วตัดสินไม่ได้") },
+          { k: 'ตรวจแล้ว', v: prog.cleared, c: OK, sub: prog.stale ? `⚠️ ${prog.stale} ${tr("คู่ต้องตรวจซ้ำ (BOM เปลี่ยน")})` : tr("ข้อมูลยังเหมือนตอนตรวจ") },
         ].map(s => (
           <div key={s.k} style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'var(--card-surf)',
             border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>

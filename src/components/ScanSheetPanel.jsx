@@ -124,8 +124,8 @@ export default function ScanSheetPanel({ lines, canPrint }) {
         )}
       </div>
       {line ? (<>
-        {section('⏱ ประเภท Downtime', dt, pickDt, setPickDt)}
-        {section('🔴 ประเภทงานเสีย', ng, pickNg, setPickNg)}
+        {section(tr("⏱ ประเภท Downtime"), dt, pickDt, setPickDt)}
+        {section(tr("🔴 ประเภทงานเสีย"), ng, pickNg, setPickNg)}
       </>) : (
         <div style={{ fontSize: 13, color: 'var(--muted)', padding: 16 }}>{tr('เลือกไลน์เพื่อดูประเภทที่จะลงในแผ่น')}</div>
       )}

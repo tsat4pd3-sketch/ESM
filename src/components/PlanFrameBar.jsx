@@ -68,10 +68,10 @@ export default function PlanFrameBar({ rec, lots = null, size = 12, compact = fa
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
       {chip(C.frame, `🧾 ${tr("กรอบแผน")} ${pcs(rec.planPcs)} ${tr("ชิ้น")} · ${rec.rows.length - trial.length} ${tr("ล็อต")}`,
-        'กรอบที่ทีมวางแผนตีไว้ (Layer 1) — ไม่ใช่ใบผลิต ไม่นับเป็นยอดที่ทำได้')}
+        tr("กรอบที่ทีมวางแผนตีไว้ (Layer 1) — ไม่ใช่ใบผลิต ไม่นับเป็นยอดที่ทำได้"))}
       {chip(pct != null && pct >= 100 ? C.ok : C.none,
         `${tr("เข้าระบบแล้ว")} ${pcs(rec.donePcs)}${pct != null ? ` (${pct}%)` : ''}`,
-        'ยอดที่สแกนคัมบังเข้าระบบจริง รวมทุกใบของพาร์ทนั้น (Layer 2)')}
+        tr("ยอดที่สแกนคัมบังเข้าระบบจริง รวมทุกใบของพาร์ทนั้น (Layer 2)"))}
       {pending.length > 0 && chip(C.gap, `🔲 ${tr("ยังไม่เปิดใบ")} ${pending.length} ${tr("ล็อต")}`,
         `${tr("มีกรอบแต่ยังไม่มีใบคัมบังเลย")}: ${pending.map(r => r.lot.mat_no).join(' · ')}`)}
       {offPcs > 0 && chip(C.off, `⚠ ${tr("นอกแผน")} ${pcs(offPcs)} ${tr("ชิ้น")}`,
@@ -79,7 +79,7 @@ export default function PlanFrameBar({ rec, lots = null, size = 12, compact = fa
       {overPcs > 0 && chip(C.off, `↗ ${tr("เกินกรอบ")} ${pcs(overPcs)} ${tr("ชิ้น")}`,
         `${tr("ทำเกินยอดที่วางแผนไว้")}: ${rec.over.map(x => `${x.mat_no} +${pcs(x.pcs)}`).join(' · ')}`)}
       {trial.length > 0 && chip(C.none, `🧪 ${tr("จองทดลอง")} ${trial.length}`,
-        'ใบจองเครื่องทดลอง — ยังไม่มีเลข MAT ให้จับคู่ ประเมินความคืบหน้าไม่ได้ (ไม่ใช่ 0)')}
+        tr("ใบจองเครื่องทดลอง — ยังไม่มีเลข MAT ให้จับคู่ ประเมินความคืบหน้าไม่ได้ (ไม่ใช่ 0)"))}
     </span>
   );
 }

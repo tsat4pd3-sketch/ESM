@@ -236,7 +236,7 @@ export default function DocFormsRegistry() {
           {/* "ดูอย่างเดียว" = ป้ายกันเข้าใจผิดว่าแก้ได้ ⇒ อยู่บนจอเสมอ · ผลของการแก้ → ⓘ · user 19/11 */}
           {tr('ทะเบียนเลขฟอร์ม / Rev / วันมีผล ของฟอร์มพิมพ์ทุกตัว')}{' '}
           <MoreMark text={tr('แก้ที่นี่ ใบพิมพ์เปลี่ยนตามทันที')} />
-          {!canManage && ' · คุณมีสิทธิ์ดูอย่างเดียว'}
+          {!canManage && tr(" · คุณมีสิทธิ์ดูอย่างเดียว")}
         </>} />
 
       {wfErr && <div style={{ fontSize: 12, color: 'var(--amber)', marginBottom: 8 }}>⚠ {tr('อ่านใบงาน e-Workflow ไม่สำเร็จ — ป้าย "สายเซ็นคุมโดย e-Workflow" อาจไม่ครบ')}: {wfErr}</div>}
@@ -355,7 +355,7 @@ export default function DocFormsRegistry() {
               </div>
               <div>
                 <div style={lb}>{tr("ช่องลายเซ็นหัวเอกสาร (บรรทัดละช่อง — เว้นว่าง = ใช้ default ของฟอร์ม")})</div>
-                <textarea rows={3} value={editing._sigText} onChange={e => setF('_sigText', e.target.value)} placeholder={'ผู้จัดทำ\nระดับจัดการอนุมัติ\nผู้รับทราบ'} style={{ width: '100%', fontSize: 13 }} />
+                <textarea rows={3} value={editing._sigText} onChange={e => setF('_sigText', e.target.value)} placeholder={tr("ผู้จัดทำ\nระดับจัดการอนุมัติ\nผู้รับทราบ")} style={{ width: '100%', fontSize: 13 }} />
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr('⚠️ จำนวนช่องต้องเท่าเดิมตาม layout ฟอร์ม (เปลี่ยนได้เฉพาะข้อความ)')}</div>
               </div>
               <div><div style={lb}>{tr('ข้อความท้ายฟอร์มเพิ่มเติม (footer)')}</div><input type="text" value={editing.footer_note || ''} onChange={e => setF('footer_note', e.target.value)} style={{ width: '100%' }} /></div>

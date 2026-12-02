@@ -332,10 +332,10 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                 </select>
               </div>
               {[
-                ['ct_sec', 'C/T (วินาที)', 'ว่าง = ใช้ CT ของสินค้า'],
-                ['setup_sec', 'C/O ปรับตั้ง (วินาที)', 'ว่าง = คำนวณจาก downtime จริง'],
-                ['lot_size', 'ขนาดล็อต (ชิ้น)', 'ว่าง = ใช้ Kanban Std'],
-                ['operators', 'จำนวนคน', 'ว่าง = ใช้ Standard Manpower'],
+                ['ct_sec', tr("C/T (วินาที)"), tr("ว่าง = ใช้ CT ของสินค้า")],
+                ['setup_sec', tr("C/O ปรับตั้ง (วินาที)"), tr("ว่าง = คำนวณจาก downtime จริง")],
+                ['lot_size', tr("ขนาดล็อต (ชิ้น)"), tr("ว่าง = ใช้ Kanban Std")],
+                ['operators', tr("จำนวนคน"), tr("ว่าง = ใช้ Standard Manpower")],
               ].map(([k, l, ph]) => (
                 <div key={k}>
                   <label style={lbl}>{l}</label>

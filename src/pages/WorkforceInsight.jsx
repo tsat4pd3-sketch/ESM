@@ -275,7 +275,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {stdTotal != null && (
                 <ReferenceLine y={stdTotal} stroke="var(--amber)" strokeDasharray="6 4"
-                  label={{ value: `มาตรฐาน ${stdTotal} คน`, position: 'insideTopRight', fill: 'var(--amber)', fontSize: 11, fontWeight: 800 }} />
+                  label={{ value: `${trI18n("มาตรฐาน")} ${stdTotal} ${trI18n("คน")}`, position: 'insideTopRight', fill: 'var(--amber)', fontSize: 11, fontWeight: 800 }} />
               )}
               <Bar dataKey="present" name={trI18n("มาทำงาน")} fill="var(--accent)" radius={[3, 3, 0, 0]} {...chartAnim()} />
               <Bar dataKey="leave" name={trI18n("ลา")} fill="var(--amber)" radius={[3, 3, 0, 0]} {...chartAnim()} />

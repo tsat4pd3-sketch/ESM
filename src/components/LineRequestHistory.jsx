@@ -182,7 +182,7 @@ export default function LineRequestHistory() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--bg2)' }}>
-                {['ขอเมื่อ', 'ไลน์', 'พาร์ท', 'ที่มา / ผู้ขอ', 'ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'รับ − ขอ', 'รับ − ส่ง', 'ผล', 'ขอ → รับ'].map(h => (
+                {[tr("ขอเมื่อ"), tr("ไลน์"), tr("พาร์ท"), tr("ที่มา / ผู้ขอ"), tr("ขอ"), tr("สโตร์หยิบ"), tr("ไลน์รับ"), tr("รับ − ขอ"), tr("รับ − ส่ง"), tr("ผล"), tr("ขอ → รับ")].map(h => (
                   <th key={h} style={{ ...th, textAlign: ['ขอ', 'สโตร์หยิบ', 'ไลน์รับ', 'รับ − ขอ', 'รับ − ส่ง'].includes(h) ? 'right' : 'left' }}>{tr(h)}</th>
                 ))}
               </tr>

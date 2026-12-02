@@ -204,7 +204,7 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
                           <td style={td}>{r.o.repair_type || '—'}{r.path ? <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(r.path.label)}</div> : null}</td>
                           <td style={td}>
                             <div>{r.problem}</div>
-                            {(r.o.root_cause || r.o.solution) && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{[r.o.root_cause && `สาเหตุ: ${r.o.root_cause}`, r.o.solution && `แก้: ${r.o.solution}`].filter(Boolean).join(' · ')}</div>}
+                            {(r.o.root_cause || r.o.solution) && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{[r.o.root_cause && `${tr("สาเหตุ:")} ${r.o.root_cause}`, r.o.solution && `${tr("แก้:")} ${r.o.solution}`].filter(Boolean).join(' · ')}</div>}
                           </td>
                           <td style={td}>{r.techs.join(', ') || r.o.tech_main || '—'}</td>
                           <td style={{ ...td, fontFamily: 'monospace', fontSize: 11 }}>{r.prNos.join(', ') || ''}</td>

@@ -928,10 +928,10 @@ export default function ProductMaster() {
                      20/11: ชื่อแบบ SAP (คำสั่ง user) — Material Master · BOM · Routing (ยกขึ้นหลัก) · Production · Reference
                             คำที่คนโรงงานรู้จักจาก SAP คือ material / BOM / routing · "Product" กำกวม (คนอ่านเป็น FG ที่ขาย) */
           { key:'parts', label:'Material Master' },
-          { key:'bomgrp', label:'BOM', children: [{ key:'bom', label:'BOM' }, { key:'bomdup', label: 'BOM ซ้ำ 2 ใบ' }, { key:'phantom', label: 'ของลม (phantom)' }] },
+          { key:'bomgrp', label:'BOM', children: [{ key:'bom', label:'BOM' }, { key:'bomdup', label: tr("BOM ซ้ำ 2 ใบ") }, { key:'phantom', label: tr("ของลม (phantom)") }] },
           { key:'routing', label: 'Routing' },
-          { key:'prodgrp', label:'Production', children: [{ key:'products', label:'Production Data' }, { key:'packaging', label: 'Packaging' }, { key:'kanban', label: 'Kanban Std' }, { key:'ct', label: 'ทบทวน CT' }] },
-          { key:'refgrp', label:'Reference', children: [{ key:'customers', label: 'ลูกค้า' }, { key:'suppliers', label: 'Supplier' }, { key:'uom', label: 'หน่วยนับ' }] },
+          { key:'prodgrp', label:'Production', children: [{ key:'products', label:'Production Data' }, { key:'packaging', label: 'Packaging' }, { key:'kanban', label: 'Kanban Std' }, { key:'ct', label: tr("ทบทวน CT") }] },
+          { key:'refgrp', label:'Reference', children: [{ key:'customers', label: tr("ลูกค้า") }, { key:'suppliers', label: 'Supplier' }, { key:'uom', label: tr("หน่วยนับ") }] },
           { key:'export', label: tr("ส่งออก") }]}
         tab={mainTab} onTab={setMainTab} />
 
@@ -1132,7 +1132,7 @@ export default function ProductMaster() {
                       {members.length > 1 && indented && <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }}>{members.length} rev</span>}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {[item.line_name && `📍 ${item.line_name}`, item.cycle_time_sec && `CT ${item.cycle_time_sec}s`, item.target_per_shift && `Target ${item.target_per_shift}/กะ`, !indented && item.effective_from && `ใช้ตั้งแต่ ${item.effective_from}`].filter(Boolean).join(' · ')}
+                      {[item.line_name && `📍 ${item.line_name}`, item.cycle_time_sec && `CT ${item.cycle_time_sec}s`, item.target_per_shift && `Target ${item.target_per_shift}${tr("/กะ")}`, !indented && item.effective_from && `${tr("ใช้ตั้งแต่")} ${item.effective_from}`].filter(Boolean).join(' · ')}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       {/* 3 สถานะ ห้ามยุบ: ผลิตแล้ว N / ยังไม่เคยผลิต / อ่านไม่ได้ (เดิม `totalQty > 0 &&` ซ่อน 2 อันหลัง) */}
@@ -1249,7 +1249,7 @@ export default function ProductMaster() {
                       <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: stds.filter(s => s.is_active).length > 0 ? 'var(--amber-dim)' : 'rgba(107,114,128,0.08)', color: stds.filter(s => s.is_active).length > 0 ? 'var(--amber)' : 'var(--muted)', fontWeight: 700 }}>Kanban: {stds.filter(s => s.is_active).length > 0 ? `${stds.filter(s => s.is_active).length} mat` : tr("ยังไม่มี")}</span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {[repItem.line_name && `📍 ${repItem.line_name}`, repItem.cycle_time_sec && `CT ${repItem.cycle_time_sec}s`, repItem.target_per_shift && `Target ${repItem.target_per_shift}/กะ`].filter(Boolean).join(' · ')}
+                      {[repItem.line_name && `📍 ${repItem.line_name}`, repItem.cycle_time_sec && `CT ${repItem.cycle_time_sec}s`, repItem.target_per_shift && `Target ${repItem.target_per_shift}${tr("/กะ")}`].filter(Boolean).join(' · ')}
                     </div>
                     <RelatedLinks matNo={repItem.mat_no} productId={repItem.id} />
                   </div>
@@ -1467,13 +1467,13 @@ export default function ProductMaster() {
                           const real = items.filter(i => i.mat_no && i.id !== editing && i.is_active && !i.is_operation)
                             .map(i => ({ mat_no: i.mat_no, name: i.name,
                               rank: i.line_name === form.line_name ? 0 : bomMats.has(norm(i.mat_no)) ? 1 : 2,
-                              tag: i.line_name === form.line_name ? '🏭ไลน์นี้' : bomMats.has(norm(i.mat_no)) ? '📦BOMไลน์นี้' : null }));
+                              tag: i.line_name === form.line_name ? tr("🏭ไลน์นี้") : bomMats.has(norm(i.mat_no)) ? tr("📦BOMไลน์นี้") : null }));
                           const seen = new Set(real.map(o => norm(o.mat_no)));
                           const bought = pmParts
                             .filter(p => p.mat_no && !seen.has(norm(p.mat_no)))
-                            .map(p => ({ mat_no: p.mat_no, name: `${p.part_name || ''} · ทะเบียน/ซื้อนอก`,
+                            .map(p => ({ mat_no: p.mat_no, name: `${p.part_name || ''} ${tr("· ทะเบียน/ซื้อนอก")}`,
                               rank: bomMats.has(norm(p.mat_no)) ? 1 : 3,
-                              tag: bomMats.has(norm(p.mat_no)) ? '📦BOMไลน์นี้' : '🗂ทะเบียน' }));
+                              tag: bomMats.has(norm(p.mat_no)) ? tr("📦BOMไลน์นี้") : tr("🗂ทะเบียน") }));
                           return [...real, ...bought];
                         })()}
                         placeholder={tr('พิมพ์เลข MAT หรือชื่อพาร์ทจริง เพื่อค้นหา… (ว่าง = ไม่มีพาร์ทจริงให้ยอดไปซ้ำ)')}
@@ -1637,7 +1637,7 @@ export default function ProductMaster() {
           keyFrom={r => String(r.name || '').trim().toUpperCase().replace(/\s+/g, ' ')}
           fields={[
             { key: 'name', label: tr("ชื่อลูกค้า (สะกดหลัก)"), required: true },
-            { key: 'aliases', label: tr("สะกดอื่นที่เคยใช้"), type: 'tags', placeholder: 'คั่นด้วย , เช่น FVL, F.V.L.' },
+            { key: 'aliases', label: tr("สะกดอื่นที่เคยใช้"), type: 'tags', placeholder: tr("คั่นด้วย , เช่น FVL, F.V.L.") },
             { key: 'note', label: tr("หมายเหตุ") },
           ]} />
       )}
@@ -1668,7 +1668,7 @@ export default function ProductMaster() {
           /* รหัสกรอกเอง (PC/KG…) — DB บังคับตัวพิมพ์ใหญ่ไม่มีช่องว่าง (CHECK uom_units_code_upper) */
           fields={[
             { key: 'name', label: tr("ชื่อหน่วย"), required: true },
-            { key: 'aliases', label: tr("สะกดอื่นที่แม็ปเข้ารหัสนี้"), type: 'tags', placeholder: 'คั่นด้วย , เช่น EA, PCS' },
+            { key: 'aliases', label: tr("สะกดอื่นที่แม็ปเข้ารหัสนี้"), type: 'tags', placeholder: tr("คั่นด้วย , เช่น EA, PCS") },
             { key: 'note', label: tr("หมายเหตุ") },
           ]} />
       )}
@@ -2939,7 +2939,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                     <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.7 }}>
                       {tr("ของที่เห็นด้านล่าง")} <b>{tr('ไม่ใช่ของใบนี้')}</b> {tr('— มาจากใบ')} <b>{sheetLabel(showId)}</b> ·
                       {tr("ระบบ")}<b>{tr('ไม่ย้ายให้เอง')}</b> ({tr("ย้ายผิด = ความต้องการวัตถุดิบเพี้ยน PE/Planning ตัดสิน")})
-                      {canCreate && ' · จะกรอกให้ใบนี้มีของตัวเอง กด "+ เพิ่มพาร์ทย่อย" ด้านบน'}
+                      {canCreate && tr(" · จะกรอกให้ใบนี้มีของตัวเอง กด \"+ เพิ่มพาร์ทย่อย\" ด้านบน")}
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '7px 0' }}>
                       {kidsElsewhere.map(x => (
@@ -2961,7 +2961,7 @@ function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                 );
               })() : (
                 <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px dashed var(--border)' }}>
-                  {tr("ยังไม่มีพาร์ทย่อยใน BOM นี้")}{canCreate && ' — กด "+ เพิ่มพาร์ทย่อย" เพื่อเริ่ม'}
+                  {tr("ยังไม่มีพาร์ทย่อยใน BOM นี้")}{canCreate && tr(" — กด \"+ เพิ่มพาร์ทย่อย\" เพื่อเริ่ม")}
                 </div>
               )
             ) : (
@@ -3999,7 +3999,7 @@ function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadK
                     {/* ลิสต์จากทะเบียน `uom_units` (/products แท็บ 📏 หน่วยนับ) · ค่าเดิมนอกทะเบียนโชว์เป็น "ค่าเดิม" ไม่ขึ้นตัวแรกแทน */}
                     {uomOptions(uomIdx, form.uom).map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
                   </select>
-                  {uomState.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{registryFailText('ทะเบียนหน่วยนับ', uomState.stale)}</div>}
+                  {uomState.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{registryFailText(tr("ทะเบียนหน่วยนับ"), uomState.stale)}</div>}
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Qty / Packaging</label>
@@ -4202,7 +4202,7 @@ function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                 {canCreate && <button onClick={openAddLink} style={{ ...btnPrimary }}>{tr('+ ผูก Packaging')}</button>}
               </div>
               {loading ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด...')}</div>
-                : links.length === 0 ? <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px dashed var(--border)' }}>{tr('ยังไม่ผูก packaging')}{canCreate && ' — กด "+ ผูก Packaging"'}</div>
+                : links.length === 0 ? <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px dashed var(--border)' }}>{tr('ยังไม่ผูก packaging')}{canCreate && tr(" — กด \"+ ผูก Packaging\"")}</div>
                 : (
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr style={{ background: 'var(--bg2)' }}><TH>Code</TH><TH>{tr('ชื่อ')}</TH><TH w={140}>{tr('ชิ้น/บรรจุภัณฑ์')}</TH><TH>{tr('หมายเหตุ')}</TH>{(canEdit || mayDelete) && <TH w={90}> </TH>}</tr></thead>
@@ -4277,7 +4277,7 @@ function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                     {!masterForm.category && <option value="">{tr('— เลือก —')}</option>}
                     {containerCategoryOptions(catState.rows, masterForm.category).map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
                   </select>
-                  {catState.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{registryFailText('ทะเบียนประเภทภาชนะ', catState.stale)}</div>}</div>
+                  {catState.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{registryFailText(tr("ทะเบียนประเภทภาชนะ"), catState.stale)}</div>}</div>
                 <div><label style={{ fontSize: 11, color: 'var(--muted)' }}>Supplier</label>
                   {/* 2026-09-08: ทะเบียน suppliers — ผู้ขายบรรจุภัณฑ์อยู่ชนิด "อื่นๆ"/ชิ้นส่วน · พิมพ์เองได้ */}
                   <SupplierSelect value={masterForm.supplier || ''} kinds={['other', 'parts']}

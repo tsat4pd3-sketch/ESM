@@ -213,7 +213,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
         {[
           { k: 'รอรับ', v: `${fmt(pendingCount)} ${tr("ใบ")}`, sub: `${fmt(pendingQty)} ${tr("ชิ้น")}` },
-          { k: 'ค้างเกินกำหนด', v: `${fmt(staleCount)} ${tr("ใบ")}`, sub: 'ปิดใบนานแล้วยังไม่มีคนรับ', bad: staleCount > 0 },
+          { k: 'ค้างเกินกำหนด', v: `${fmt(staleCount)} ${tr("ใบ")}`, sub: tr("ปิดใบนานแล้วยังไม่มีคนรับ"), bad: staleCount > 0 },
           { k: 'รับแล้ว 24 ชม.', v: `${fmt(recv24.length)} ${tr("ใบ")}` },
           { k: 'รับไม่ครบ 24 ชม.', v: `${fmt(short24)} ${tr("ใบ")}`, link: short24 > 0 },
         ].map(c => (
@@ -329,7 +329,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
                 status={pending
                   ? (stale ? { label: '⏰ ค้าง', color: 'var(--red)' } : { label: 'รอรับ', color: 'var(--amber)' })
                   : { label: '✅ รับแล้ว', color: 'var(--green)' }}
-                metric={{ label: pending ? 'ยอดตามใบผลิต' : 'รับเข้าจริง', value: fmt(pending ? r.qty_expected : r.qty_received), unit: tr("ชิ้น") }}
+                metric={{ label: pending ? tr("ยอดตามใบผลิต") : tr("รับเข้าจริง"), value: fmt(pending ? r.qty_expected : r.qty_received), unit: tr("ชิ้น") }}
                 aside={{ label: tr("เข้าคลัง"), value: r.dest_line_name }}
                 dim={!pending}
                 rows={[

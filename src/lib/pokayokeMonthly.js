@@ -9,6 +9,7 @@
  */
 import { getWorkDate, getCurrentShift } from '../utils/workDate.js';
 import { checkDayState, CHECK_DAY, summarizeCheckDays, ranOn } from '../utils/dailyCheckDay.js';
+import { tr } from '../utils/i18n.js';
 
 /** ผลทดสอบในช่อง "ตรวจแล้ว" — ตัวอักษรลอย (≠ สถานะวันที่เป็น chip มีกรอบ · แบบเดียวกับ AM_RESULT_META) */
 export const PY_RESULT_META = {
@@ -24,11 +25,11 @@ export const PY_RESULT_META = {
 export function pokayokeShiftGate({ date, shift, now = new Date() } = {}) {
   const cur = { date: getWorkDate(now), shift: getCurrentShift(now) };
   if (date === cur.date && shift === cur.shift) return { ok: true, code: 'ok', text: '', cur };
-  const shiftTh = (s) => (s === 'night' ? 'กะดึก' : 'กะเช้า');
+  const shiftTh = (s) => (s === 'night' ? tr("กะดึก") : tr("กะเช้า"));
   const code = date < cur.date ? 'past' : date > cur.date ? 'future' : 'other_shift';
   return {
     ok: false, code, cur,
-    text: `ลงผลได้เฉพาะกะปัจจุบัน (${shiftTh(cur.shift)} · ${cur.date}) — ใบ ${shiftTh(shift)} · ${date} ปิดรับแล้ว (ห้ามลงย้อนหลัง/ล่วงหน้า)`,
+    text: `${tr("ลงผลได้เฉพาะกะปัจจุบัน (")}${shiftTh(cur.shift)} · ${cur.date}${tr(") — ใบ")} ${shiftTh(shift)} · ${date} ${tr("ปิดรับแล้ว (ห้ามลงย้อนหลัง/ล่วงหน้า)")}`,
   };
 }
 
@@ -87,9 +88,9 @@ export function pokayokeCellText(cell, metaOf) {
 
 /** Excel ชีตแรก — แถวแรก = หัวตาราง (เลขฟอร์มอยู่ที่ชื่อไฟล์ ห้ามแทรกแถวบนสุด · CLAUDE.md §doc-forms) */
 export function pokayokeMonthlyAoa(rep, metaOf) {
-  const head = ['รหัส', 'อุปกรณ์', 'จุดงาน', ...rep.days.map(d => Number(d.slice(8))), 'ต้องตรวจ', 'ตรวจแล้ว', 'ขาด', 'ไม่ผ่าน', 'ความครบ %'];
+  const head = [tr("รหัส"), tr("อุปกรณ์"), tr("จุดงาน"), ...rep.days.map(d => Number(d.slice(8))), tr("ต้องตรวจ"), tr("ตรวจแล้ว"), tr("ขาด"), tr("ไม่ผ่าน"), tr("ความครบ %")];
   const body = rep.rows.map(r => [
-    r.device.code || '', `${r.device.name || ''}${r.device.is_active === false ? ' (ปิดใช้งาน)' : ''}`, r.device.station || '',
+    r.device.code || '', `${r.device.name || ''}${r.device.is_active === false ? tr(" (ปิดใช้งาน)") : ''}`, r.device.station || '',
     ...r.cells.map(c => pokayokeCellText(c, metaOf)),
     r.sum.due, r.sum.done, r.sum.missed, r.failN, r.sum.pct ?? '',
   ]);

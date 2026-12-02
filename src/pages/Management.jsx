@@ -1374,7 +1374,7 @@ export default function Management() {
       {/* โชว์/ซ่อนป้ายชื่อทุกจุด — icon 36×36 เท่าปุ่มอื่น (ป้ายเตือน alarm/ต่ำกว่า min โชว์เสมอ) */}
       <button
         onClick={() => setShowPills(v => !v)}
-        title={(showPills ? tr('ซ่อน') : tr('โชว์')) + 'ป้ายชื่อทุกจุดบนผัง (คน/เครื่องจักร)\nป้ายเตือน (เครื่อง Downtime) แสดงเสมอ'}
+        title={(showPills ? tr('ซ่อน') : tr('โชว์')) + tr("ป้ายชื่อทุกจุดบนผัง (คน/เครื่องจักร)\nป้ายเตือน (เครื่อง Downtime) แสดงเสมอ")}
         style={{
           position: 'relative', flexShrink: 0,
           width: 36, height: 36, borderRadius: 'var(--r-md)',
@@ -1782,7 +1782,7 @@ export default function Management() {
           // สาเหตุดีเลย์ของใบกัมบัง — เฉพาะ downtime ของ sub-line เดียวกับใบนั้น
           const dtTooltip = (a, b, lineName) => {
             const hits = dtWindows.filter(w => w.s < b && w.e > a && (!lineName || w.line_name === lineName));
-            return hits.length ? ` · ${tr("สาเหตุที่เป็นไปได้")}: ${hits.map(dtLabel).join(' · ')}` : ' · ไม่มีบันทึก downtime ในช่วงนี้';
+            return hits.length ? ` · ${tr("สาเหตุที่เป็นไปได้")}: ${hits.map(dtLabel).join(' · ')}` : tr(" · ไม่มีบันทึก downtime ในช่วงนี้");
           };
 
           // แยกแถวตาม mat_no/product — ไม่ให้ product ต่างกัน (เช่น RH/LH) ปนแถวเดียวกัน
@@ -2012,12 +2012,12 @@ export default function Management() {
               <div style={{ padding: '6px 14px', borderBottom: '1px solid var(--border2)', display: 'flex', gap: 14, flexWrap: 'wrap', background: 'var(--bg)' }}>
                 {[
                   { c: 'var(--blue)', icon: '▶', label: tr("กำลังผลิต") },
-                  { c: 'var(--green)', icon: '✓', label: 'เสร็จแล้ว' },
-                  { c: 'var(--amber)', icon: '✓!', label: 'เสร็จ (ช้ากว่ากำหนด)' },
-                  { c: 'var(--red)', icon: '!', label: 'ล่าช้า' },
-                  { c: 'var(--amber)', icon: '↷', label: 'ยกยอดข้ามกะ' },
-                  { c: '#6b7280', icon: '⏪', label: 'ยิงย้อนหลัง' },
-                  { c: 'var(--red)', icon: '⛔', label: 'Downtime (แถบบนแถว)' },
+                  { c: 'var(--green)', icon: '✓', label: tr("เสร็จแล้ว") },
+                  { c: 'var(--amber)', icon: '✓!', label: tr("เสร็จ (ช้ากว่ากำหนด)") },
+                  { c: 'var(--red)', icon: '!', label: tr("ล่าช้า") },
+                  { c: 'var(--amber)', icon: '↷', label: tr("ยกยอดข้ามกะ") },
+                  { c: '#6b7280', icon: '⏪', label: tr("ยิงย้อนหลัง") },
+                  { c: 'var(--red)', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
                 ].map(item => (
                   <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.2px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: item.c, flexShrink: 0 }}>{item.icon}</span>
@@ -2621,7 +2621,7 @@ export default function Management() {
                       const ongoing = firstAlarm && !firstAlarm.ended_at && firstAlarm.duration_min == null;
                       const title = alarms
                         ? `🚨 ${p.machine_no} ${mc?.machine_name || ''} — DOWNTIME\n${alarms.map(d => `${d.dr_downtime_types?.name_th || 'Downtime'}${d.description ? ` — ${d.description}` : ''}`).join('\n')}`
-                        : `${isJig ? '🗜️' : '⚙️'} ${p.machine_no} ${mc?.machine_name || ''}${isJig ? '\nJig/Fixture · ทีม JIG MTN' : kindUnknown ? '\n⚠️ ไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด — ตั้งชนิดที่ /equipment' : ''}`;
+                        : `${isJig ? '🗜️' : '⚙️'} ${p.machine_no} ${mc?.machine_name || ''}${isJig ? tr("\nJig/Fixture · ทีม JIG MTN") : kindUnknown ? tr("\n⚠️ ไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด — ตั้งชนิดที่ /equipment") : ''}`;
                       return (
                         <div key={`mc-${p.id}`} title={title}
                           onClick={(e) => { e.stopPropagation(); openMachineDetail(p); }}
@@ -2685,9 +2685,9 @@ export default function Management() {
                       ⇒ ตัวเลขเป็นสีปกติ + บอกหน่วย + บอกสัดส่วนของยอดรวม · emoji ถอดเฉพาะวงกลมสี
                       (emoji ที่ "ตรงกับหัวข้อ" ยังใช้ได้ตามปกติ — อันนี้ไม่ตรง มันคือสีที่วาดเป็นตัวอักษร) */}
                   {[
-                    { label: 'พร้อมทำงาน', count: poolWorkers.length },
-                    { label: 'ประจำสถานี', count: workers.filter(w => w.assigned_line).length },
-                    { label: 'งานนอกไลน์', count: specialWorkers.length },
+                    { label: tr("พร้อมทำงาน"), count: poolWorkers.length },
+                    { label: tr("ประจำสถานี"), count: workers.filter(w => w.assigned_line).length },
+                    { label: tr("งานนอกไลน์"), count: specialWorkers.length },
                   ].map(s => (
                     <div key={s.label} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '14px 18px', textAlign: 'center' }}>
                       <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr(s.label)}</div>
@@ -3179,7 +3179,7 @@ export default function Management() {
                     <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 2 }}>{tr('ลักษณะการย้ายงาน')}</div>
                     {/* move type */}
                     <div style={{ display: 'flex', gap: 8 }}>
-                      {[{ v: 'same', label: 'ไลน์เดิม', desc: 'ย้ายในไลน์/ส่วนงานเดียวกัน' }, { v: 'cross', label: 'ข้ามไลน์', desc: 'ย้ายข้ามไลน์ / ข้ามส่วนงาน' }].map(opt => (
+                      {[{ v: 'same', label: tr("ไลน์เดิม"), desc: tr("ย้ายในไลน์/ส่วนงานเดียวกัน") }, { v: 'cross', label: tr("ข้ามไลน์"), desc: tr("ย้ายข้ามไลน์ / ข้ามส่วนงาน") }].map(opt => (
                         <label key={opt.v} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '7px 6px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                           border: `2px solid ${log4MForm.moveType === opt.v ? 'var(--blue)' : 'var(--border2)'}`,
                           background: log4MForm.moveType === opt.v ? 'var(--blue-dim)' : 'transparent' }}>
@@ -3209,7 +3209,7 @@ export default function Management() {
                 <div style={{ background: 'var(--amber-dim)', borderRadius: 'var(--r-md)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 2 }}>{tr('ลักษณะการเปลี่ยนแปลง')}</div>
                   <div style={{ display: 'flex', gap: 10 }}>
-                    {[{ v: 'replace', label: 'Replace', desc: 'สลับ / ทดแทน' }, { v: 'change', label: 'Change', desc: 'เปลี่ยนแปลง' }].map(opt => (
+                    {[{ v: 'replace', label: 'Replace', desc: tr("สลับ / ทดแทน") }, { v: 'change', label: 'Change', desc: tr("เปลี่ยนแปลง") }].map(opt => (
                       <label key={opt.v} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '8px 6px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                         border: `2px solid ${log4MForm.subtype === opt.v ? (opt.v === 'replace' ? 'var(--green)' : 'var(--red)') : 'var(--border2)'}`,
                         background: log4MForm.subtype === opt.v ? (opt.v === 'replace' ? 'var(--green-dim)' : 'var(--red-dim)') : 'transparent' }}>

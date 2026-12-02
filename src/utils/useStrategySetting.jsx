@@ -111,7 +111,7 @@ function useStrategySetting(code, title, canEdit) {
                   <tr key={r.year} onClick={() => setPick(r.year)} onDoubleClick={download} aria-selected={on}
                     style={{ cursor: 'pointer', background: on ? 'var(--accent-dim)' : undefined, boxShadow: on ? 'inset 3px 0 0 var(--accent)' : undefined }}>
                     <td style={{ ...td, fontWeight: 700 }}>{yearDisplay(r.year)}</td>
-                    <td style={td}>{r.file_name || 'กลยุทธ์.pdf'}</td>
+                    <td style={td}>{r.file_name || tr("กลยุทธ์.pdf")}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{r.pages}</td>
                     <td style={td}>{fmtDateTime(r.updated_at)}</td>
                     <td style={td}>{r.updated_by_name || '-'}</td>

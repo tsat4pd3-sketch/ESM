@@ -1465,7 +1465,7 @@ export default function Checkin() {
         {newGroup && (
           <div className="ck-group">
             {tr(gMeta?.label)} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>· {groupCounts[grp]} {tr("คน")}
-              {grp !== STAFF_SHOPFLOOR && ' — เช็คชื่อได้ แต่ไม่ถูกนับเป็นกำลังคนของไลน์ผลิต'}</span>
+              {grp !== STAFF_SHOPFLOOR && tr(" — เช็คชื่อได้ แต่ไม่ถูกนับเป็นกำลังคนของไลน์ผลิต")}</span>
           </div>
         )}
         <div className="ck-card" style={{ boxShadow: `inset 4px 0 0 ${meta.color}` }}>
@@ -1477,10 +1477,10 @@ export default function Checkin() {
             </div>
           </div>
           <div className="ck-tgs" style={emp._helperOutTo ? { pointerEvents: 'none', opacity: 0.5 } : undefined}>
-            {tg(rec.is_present, rec.is_present ? '✅ มางาน' : '⬜ มางาน', () => toggle(emp.id, 'is_present'), false, 'var(--accent)')}
-            {tg(rec.has_helmet, '⛑️ หมวก', () => toggle(emp.id, 'has_helmet'), !rec.is_present)}
-            {tg(rec.has_boots, '🥾 รองเท้า', () => toggle(emp.id, 'has_boots'), !rec.is_present)}
-            {tg(rec.has_gloves, '🧤 ถุงมือ', () => toggle(emp.id, 'has_gloves'), !rec.is_present)}
+            {tg(rec.is_present, rec.is_present ? tr("✅ มางาน") : tr("⬜ มางาน"), () => toggle(emp.id, 'is_present'), false, 'var(--accent)')}
+            {tg(rec.has_helmet, tr("⛑️ หมวก"), () => toggle(emp.id, 'has_helmet'), !rec.is_present)}
+            {tg(rec.has_boots, tr("🥾 รองเท้า"), () => toggle(emp.id, 'has_boots'), !rec.is_present)}
+            {tg(rec.has_gloves, tr("🧤 ถุงมือ"), () => toggle(emp.id, 'has_gloves'), !rec.is_present)}
             {tg(rec.has_ot, 'OT', () => toggleOt(emp, rec), !rec.is_present, 'var(--amber)')}
             {(emp.assignedShift === 'day' || shiftInfo.shift === 'day') && rec.has_ot
               && tg(rec.has_extended_ot, 'OT+23', () => toggle(emp.id, 'has_extended_ot'), false, 'var(--red)')}
@@ -1752,7 +1752,7 @@ export default function Checkin() {
                   <tr>
                     <td colSpan={99} style={{ background: 'var(--bg3)', padding: '6px 10px', fontSize: 12, fontWeight: 800, color: 'var(--text2)' }}>
                       {tr(gMeta?.label)} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>· {groupCounts[grp]} {tr("คน")}
-                        {grp !== STAFF_SHOPFLOOR && ' — เช็คชื่อได้ แต่ไม่ถูกนับเป็นกำลังคนของไลน์ผลิต'}</span>
+                        {grp !== STAFF_SHOPFLOOR && tr(" — เช็คชื่อได้ แต่ไม่ถูกนับเป็นกำลังคนของไลน์ผลิต")}</span>
                     </td>
                   </tr>
                 )}
@@ -2017,8 +2017,8 @@ export default function Checkin() {
         actions={<>
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [ยืมพนักงาน] [บันทึก] · ที่เหลือ (Preview กะดึก · ส่งออกฟอร์ม · จองรถ OT) อยู่ใน ⋯ */}
           <OverflowMenu items={[
-            { key: 'preview', icon: '🌙', label: previewNight ? 'ออกจาก Preview กะดึก' : 'Preview กะดึก', onClick: () => setPreviewNight(p => !p),
-              hidden: realShiftInfo.shift !== 'day', badge: previewNight ? 'เปิดอยู่' : undefined,
+            { key: 'preview', icon: '🌙', label: previewNight ? tr("ออกจาก Preview กะดึก") : tr("Preview กะดึก"), onClick: () => setPreviewNight(p => !p),
+              hidden: realShiftInfo.shift !== 'day', badge: previewNight ? tr("เปิดอยู่") : undefined,
               title: tr("ดูตัวอย่างหน้าจอกะดึก (รวมคอลัมน์ OT พรุ่งนี้) — ปิดปุ่มบันทึกอัตโนมัติระหว่าง preview") },
             { key: 'borrowsum', icon: '📊', label: `${tr("คนของเราที่ถูกยืมออก")} (${BORROW_WINDOW_DAYS} ${tr("วัน")})`, onClick: openBorrowSummary,
               title: tr("สรุปสะสมว่าคนของไลน์เราถูกยืมไปช่วยไลน์อื่นกี่วัน / ไลน์ไหน ในช่วง 30 วันทำงานล่าสุด (ป้ายบนรายชื่อบอกได้แค่กะนี้)") },
@@ -2444,7 +2444,7 @@ export default function Checkin() {
             <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 14, color: 'var(--text)' }}>{tr('ส่งออกฟอร์มกระดาษ (PDF)')}</div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>
               {tr("สร้างฟอร์ม 2 หน้า ตามฟอร์มกระดาษจริงที่ใช้หน้างาน")}:<br />
-              1) ใบรายงานการปฏิบัติงานชดเชย/ทำ OT &nbsp; 2) บันทึกการมาทำงาน
+              {tr("1) ใบรายงานการปฏิบัติงานชดเชย/ทำ OT   2) บันทึกการมาทำงาน")}
             </div>
             <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text2)', display: 'block', marginBottom: 4 }}>{tr('เดือน')}</label>
             <input type="month" value={exportMonth} onChange={e => setExportMonth(e.target.value)}

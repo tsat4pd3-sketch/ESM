@@ -494,7 +494,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
         setHeaders([]); setRows([]); setFileName('');
         toast[kindGuess.sure ? 'success' : 'info'](
           `📡 ${tr("ตรวจพบ")} EDI ${is862 ? '862 (Shipping Schedule)' : '830 (Forecast)'} — ${records.length} ${tr("รายการจาก")} ${ediFiles.length} ${tr("ไฟล์")}`
-          + (kindGuess.sure ? '' : ' ⚠️ ไม่ชัด โปรดยืนยันชนิดก่อนนำเข้า'));
+          + (kindGuess.sure ? '' : ` ⚠️ ${tr("ไม่ชัด โปรดยืนยันชนิดก่อนนำเข้า")}`));
         return;
       }
       if (!manual) { toast.error(tr("อ่านไฟล์ไม่สำเร็จ")); return; }
@@ -903,7 +903,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
           <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', marginBottom: 8, fontFamily: 'var(--font-display)' }}>{tr('ไฟล์จากลูกค้า')}</div>
           <div style={{ marginBottom: 12 }}><ImportInfo k="edi" /></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            {[{ k: 'forecast', label: 'Forecast ล่วงหน้า' }, { k: 'orders', label: 'Order + รอบส่งงาน' }].map(t => (
+            {[{ k: 'forecast', label: tr("Forecast ล่วงหน้า") }, { k: 'orders', label: tr("Order + รอบส่งงาน") }].map(t => (
               <button key={t.k} onClick={() => { setKind(t.k); setHeaders([]); setRows([]); setFileName(''); }} style={btn(kind === t.k)}>{tr(t.label)}</button>
             ))}
             <ImportButton k="edi" onClick={() => ediFileRef.current?.click()}
@@ -951,7 +951,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
                 <span style={{ color: 'var(--text2)' }}>{edi.kindGuess?.reason}</span>
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span style={{ color: 'var(--muted)' }}>{tr('ไม่ใช่? เลือกเอง:')}</span>
-                  {[['orders', '862 ใบส่ง'], ['forecast', '830 forecast']].map(([k, label]) => (
+                  {[['orders', tr("862 ใบส่ง")], ['forecast', '830 forecast']].map(([k, label]) => (
                     <button key={k} type="button"
                       onClick={() => setEdi(e => ({ ...e, kindForced: k }))}
                       style={{
@@ -1198,10 +1198,10 @@ function PlannerTab({ refreshKey, custLabel }) {
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
           {[
-            { label: 'พาร์ทที่มี demand', value: matRows.length, icon: '🔩' },
-            { label: 'ภาระรวม (ชม.เครื่อง)', value: fmt(totalLoadHours), icon: '⏱' },
+            { label: tr("พาร์ทที่มี demand"), value: matRows.length, icon: '🔩' },
+            { label: tr("ภาระรวม (ชม.เครื่อง)"), value: fmt(totalLoadHours), icon: '⏱' },
             { label: `≈ ${tr("วันผลิต")} (${HOURS_PER_DAY} ${tr("ชม./วัน/ไลน์")})`, value: fmt(totalLoadHours / HOURS_PER_DAY), icon: '📅' },
-            ...(noCtCount ? [{ label: 'พาร์ทไม่มี cycle time', value: noCtCount, icon: '⚠️', warn: true }] : []),
+            ...(noCtCount ? [{ label: tr("พาร์ทไม่มี cycle time"), value: noCtCount, icon: '⚠️', warn: true }] : []),
           ].map(c => (
             <div key={c.label} style={{ flex: '1 1 150px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--amber-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
               <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {tr(c.label)}</div>
@@ -1213,7 +1213,7 @@ function PlannerTab({ refreshKey, custLabel }) {
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
               <thead><tr style={{ background: 'var(--bg2)' }}>
-                {['พาร์ท', 'ลูกค้า', 'Forecast', 'Order จริง', 'Coverage', 'ภาระ (ชม.)'].map(h => (
+                {[tr("พาร์ท"), tr("ลูกค้า"), 'Forecast', tr("Order จริง"), 'Coverage', tr("ภาระ (ชม.)")].map(h => (
                   <th key={h} style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: h === 'พาร์ท' || h === 'ลูกค้า' ? 'left' : 'right' }}>{tr(h)}</th>
                 ))}
               </tr></thead>
@@ -1643,8 +1643,8 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
       {/* เลือกชนิด Kanban — ทำหน้าที่ "แท็บย่อย" (data-subtab · UI-STANDARD §2.1) */}
       <div data-subtab="1" style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
         {[
-          { id: 'withdrawal', label: 'Withdrawal (เบิกถอน FG)' },
-          { id: 'production', label: 'Production (ผลิต press)' },
+          { id: 'withdrawal', label: tr("Withdrawal (เบิกถอน FG)") },
+          { id: 'production', label: tr("Production (ผลิต press)") },
         ].map(t => (
           <button key={t.id} onClick={() => { setCalcType(t.id); setPreview(null); }}
             style={{ ...btn(calcType === t.id), fontSize: 12.5 }}>{tr(t.label)}</button>
@@ -1738,7 +1738,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
                   {[{ t: 'Mat SAP' }, { t: 'Part / ไลน์' }, { t: 'Order/เดือน', u: tr("ชิ้น") }, ...NHEAD,
                     { t: 'Min', u: 'ใบ' }, { t: 'Max', u: 'ใบ' },
                     { t: 'Total', u: 'ใบ', tip: 'Total = Max + Lot' },
-                    { t: 'Min→Max', u: tr("ชิ้น"), tip: 'แปลงเป็นชิ้นแล้ว = ใบ × Pkg' }, { t: 'สถานะ' }].map(h => (
+                    { t: 'Min→Max', u: tr("ชิ้น"), tip: tr("แปลงเป็นชิ้นแล้ว = ใบ × Pkg") }, { t: 'สถานะ' }].map(h => (
                     <th key={h.t} title={h.tip || ''} style={{ padding: '6px 8px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'center', whiteSpace: 'nowrap', textTransform: 'uppercase', cursor: h.tip ? 'help' : undefined }}>
                       <div>{h.t}{h.tip ? ' ⓘ' : ''}</div>
                       {/* หน่วยต้องเห็นตลอด ห้ามซ่อนใน tooltip — คนกรอกไม่มีทางรู้ว่าช่องนี้เป็นใบหรือชิ้น */}
@@ -1842,7 +1842,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
             <div style={{ overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: 'var(--bg2)' }}>
-                  {['เลขพาร์ทลูกค้า', 'Order/เดือน', 'เลข SAP ภายใน'].map(h => <th key={h} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', textAlign: h === 'Order/เดือน' ? 'right' : 'left' }}>{tr(h)}</th>)}
+                  {[tr("เลขพาร์ทลูกค้า"), tr("Order/เดือน"), tr("เลข SAP ภายใน")].map(h => <th key={h} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', textAlign: h === 'Order/เดือน' ? 'right' : 'left' }}>{tr(h)}</th>)}
                 </tr></thead>
                 <tbody>
                   {unmapped.map(u => (
@@ -1899,7 +1899,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
             </div>
             <div style={{ overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                <thead><tr style={{ background: 'var(--bg2)' }}>{['Mat','Total เดิม (ใบ)','→ ใหม่ (ใบ)','Max (ชิ้น)','ขนาดล็อต (ชิ้น)'].map(h => <th key={h} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', textAlign: h === 'Mat' ? 'left' : 'right' }}>{tr(h)}</th>)}</tr></thead>
+                <thead><tr style={{ background: 'var(--bg2)' }}>{['Mat',tr("Total เดิม (ใบ)"),tr("→ ใหม่ (ใบ)"),tr("Max (ชิ้น)"),tr("ขนาดล็อต (ชิ้น)")].map(h => <th key={h} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', textAlign: h === 'Mat' ? 'left' : 'right' }}>{tr(h)}</th>)}</tr></thead>
                 <tbody>
                   {preview.map(row => {
                     // ขนาดล็อตคือค่าที่ทริกเกอร์ระเบิดความต้องการใช้ตรงๆ — เปลี่ยนแล้วกระทบจำนวนใบสั่งทันที ต้องเห็นก่อนกดยืนยัน

@@ -1098,8 +1098,8 @@ export default function Dashboard({ view = 'timeline' }) {
           จอ TV/บอร์ดใช้บัญชีกลาง ⇒ ไม่ทักทายชื่อ · ค่าที่ยังไม่รู้ถูกนับเป็น "ยังไม่มีข้อมูล" ไม่ใช่ 0 (utils/statusLine.js) */}
       {!loading && (() => {
         const sl = buildStatusLine([
-          { label: 'อัตราการมาทำงาน', value: attendRate, unit: '%', tone: attendRate == null ? 'none' : attendTone(attendRate), need: attendRate == null ? null : `${tr("อัตราการมาทำงาน")} ${attendRate}% (${tr("มา")} ${present.length} · ${tr("ขาด")} ${absent.length})` },
-          { label: 'PPE ครบ', value: ppeRate, unit: '%', tone: ppeRate == null ? 'none' : ppeRate >= 90 ? 'good' : ppeRate >= 70 ? 'warn' : 'bad', need: ppeRate == null ? null : `PPE ${tr("ครบแค่")} ${ppeRate}% ${tr("ของคนที่มา")}` },
+          { label: tr("อัตราการมาทำงาน"), value: attendRate, unit: '%', tone: attendRate == null ? 'none' : attendTone(attendRate), need: attendRate == null ? null : `${tr("อัตราการมาทำงาน")} ${attendRate}% (${tr("มา")} ${present.length} · ${tr("ขาด")} ${absent.length})` },
+          { label: tr("PPE ครบ"), value: ppeRate, unit: '%', tone: ppeRate == null ? 'none' : ppeRate >= 90 ? 'good' : ppeRate >= 70 ? 'warn' : 'bad', need: ppeRate == null ? null : `PPE ${tr("ครบแค่")} ${ppeRate}% ${tr("ของคนที่มา")}` },
           { label: 'OT', value: otCount, unit: tr("คน"), tone: 'none' },
           { label: tr("4M รอ"), value: visibleFourMLogs.length, unit: tr("รายการ"), tone: toneOf({ value: visibleFourMLogs.length, zeroIsGood: true, over: 'warn' }), need: `4M ${tr("รออนุมัติ")} ${visibleFourMLogs.length} ${tr("รายการ")}` },
         ], { now });
@@ -1134,38 +1134,38 @@ export default function Dashboard({ view = 'timeline' }) {
                 รู้ว่าเขียวเพราะอะไร · คำว่า "เกณฑ์" ไม่ใช่ "เป้า" เพราะเป็นเกณฑ์ของจอนี้เอง
                 ยังไม่ใช่เป้าทางการจากทะเบียน KPI (ห้ามเขียน "เป้า" จนกว่าจะผูกของจริง) */
           {
-            label: 'พนักงานทั้งหมด', value: totalCapacity, unit: tr("คน"),
+            label: tr("พนักงานทั้งหมด"), value: totalCapacity, unit: tr("คน"),
             sub: `${tr("เช็คชื่อแล้ว")} ${present.length + absent.length} / ${totalCapacity} ${tr("คน")}`,
             tone: 'none',            // ยอดพนักงานในทะเบียน = ข้อเท็จจริง ไม่มีดี/แย่
             icon: '👥',
           },
           {
-            label: 'อัตราการมาทำงาน', value: attendRate, unit: '%', primary: true,
+            label: tr("อัตราการมาทำงาน"), value: attendRate, unit: '%', primary: true,
             sub: attendRate == null ? tr("ยังไม่มีใครเช็คชื่อ — ตัวเลขยังตัดสินไม่ได้")
               : `${tr("มา")} ${present.length} · ${tr("ขาด")} ${absent.length}${totalCapacity - present.length - absent.length > 0 ? ` · ${tr("ยังไม่เช็ค")} ${totalCapacity - present.length - absent.length}` : ''} · ${tr("จาก")} ${totalCapacity} ${tr("คน")}`,
             // เกณฑ์เดิมของหน้านี้ (90 / 75) — คงพฤติกรรมไว้ แต่ให้ "สี" มาจากชุดกลาง + เขียนบนจอ
             tone: attendRate == null ? 'none'
               : attendTone(attendRate),
-            basis: attendRate == null ? null : 'เกณฑ์จอนี้ (ใช้กับการ์ดรายไลน์ด้วย): เขียว ≥ 90% · เหลือง ≥ 75%',
+            basis: attendRate == null ? null : tr("เกณฑ์จอนี้ (ใช้กับการ์ดรายไลน์ด้วย): เขียว ≥ 90% · เหลือง ≥ 75%"),
             icon: '✅',
           },
           {
-            label: 'PPE ครบถ้วน', value: ppeRate, unit: '%',
+            label: tr("PPE ครบถ้วน"), value: ppeRate, unit: '%',
             sub: ppeRate == null ? tr("ยังไม่มีคนมาให้ตรวจ") : `${ppeReady.length} / ${present.length} ${tr("คนที่มา")}`,
             tone: ppeRate == null ? 'none'
               : ppeRate >= 90 ? 'good' : ppeRate >= 70 ? 'warn' : 'bad',
-            basis: ppeRate == null ? null : 'เกณฑ์จอนี้: เขียว ≥ 90% · เหลือง ≥ 70%',
+            basis: ppeRate == null ? null : tr("เกณฑ์จอนี้: เขียว ≥ 90% · เหลือง ≥ 70%"),
             icon: '🦺',
           },
           {
-            label: 'OT วันนี้', value: otCount, unit: tr("คน"),
+            label: tr("OT วันนี้"), value: otCount, unit: tr("คน"),
             sub: present.length > 0 ? `${Math.round(otCount/present.length*100)}% ${tr("ของคนที่มา")}` : tr("ไม่มีข้อมูล"),
             tone: 'none',            // OT เยอะ/น้อยไม่ได้แปลว่าดีหรือแย่ในตัวมันเอง ⇒ ห้ามทาส้มทิ้งไว้
             icon: '⏰',
           },
           {
             label: '4M Alerts', value: visibleFourMLogs.length, unit: tr("รายการ"),
-            sub: visibleFourMLogs.length > 0 ? `${[...new Set(visibleFourMLogs.map(f => f.line_name))].length} ${tr("ไลน์ได้รับผลกระทบ")}` : 'ไม่มีการแจ้งเตือน',
+            sub: visibleFourMLogs.length > 0 ? `${[...new Set(visibleFourMLogs.map(f => f.line_name))].length} ${tr("ไลน์ได้รับผลกระทบ")}` : tr("ไม่มีการแจ้งเตือน"),
             // เหลือง ไม่ใช่แดง — ให้ตรงกับการ์ด "4M รออนุมัติ" บนหน้าแรก (จอ 2 จอต้องพูดตรงกัน)
             tone: toneOf({ value: visibleFourMLogs.length, zeroIsGood: true, over: 'warn' }),
             icon: '🚨',
@@ -1556,12 +1556,12 @@ export default function Dashboard({ view = 'timeline' }) {
               {[
                 /* 🎨 พาเลต 5 สี (05/11): "เสร็จช้า" = เขียวเหมือนเสร็จ แยกด้วยไอคอน ✓! (เดิมส้ม — เฉดที่ 6) */
                 { t: 'info', icon: '▶', label: tr("กำลังผลิต") },
-                { t: 'good', icon: '✓', label: 'เสร็จแล้ว' },
-                { t: 'good', icon: '✓!', label: 'เสร็จ (ปิดช้ากว่ากำหนด)' },
-                { t: 'bad', icon: '!', label: 'ล่าช้า' },
-                { t: 'warn', icon: '↷', label: 'ยกยอดข้ามกะ' },
-                { t: 'none', icon: '⏪', label: 'ยิงย้อนหลัง (backfill)' },
-                { t: 'bad', icon: '⛔', label: 'Downtime (แถบบนแถว)' },
+                { t: 'good', icon: '✓', label: tr("เสร็จแล้ว") },
+                { t: 'good', icon: '✓!', label: tr("เสร็จ (ปิดช้ากว่ากำหนด)") },
+                { t: 'bad', icon: '!', label: tr("ล่าช้า") },
+                { t: 'warn', icon: '↷', label: tr("ยกยอดข้ามกะ") },
+                { t: 'none', icon: '⏪', label: tr("ยิงย้อนหลัง (backfill)") },
+                { t: 'bad', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
               ].map(item => (
                 <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                   <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', background: toneDim(item.t), border: `1.5px solid ${toneVar(item.t)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: T(11, 16), fontWeight: 800, color: toneVar(item.t), flexShrink: 0 }}>{item.icon}</span>
@@ -2514,9 +2514,9 @@ export default function Dashboard({ view = 'timeline' }) {
         const hasPendingFM = fms.some(f => f.status !== 'approved' && f.status !== 'rejected');
         const level = hasOngoingDT ? 'red' : (hasPendingFM || dts.length > 0) ? 'amber' : 'green';
         const LV = {
-          red:   { color: 'var(--red)', tone: 'bad', icon: '🔴', label: 'ANDON — RED',   desc: 'มีเครื่องจักรหยุดค้างอยู่ — ต้องดำเนินการทันที' },
-          amber: { color: 'var(--amber)', tone: 'warn', icon: '🟡', label: 'ANDON — YELLOW', desc: 'มีรายการรอดำเนินการ / รออนุมัติ' },
-          green: { color: 'var(--green)', tone: 'good', icon: '🟢', label: 'ANDON — GREEN', desc: 'รายการทั้งหมดอนุมัติแล้ว · สถานะปกติ' },
+          red:   { color: 'var(--red)', tone: 'bad', icon: '🔴', label: 'ANDON — RED',   desc: tr("มีเครื่องจักรหยุดค้างอยู่ — ต้องดำเนินการทันที") },
+          amber: { color: 'var(--amber)', tone: 'warn', icon: '🟡', label: 'ANDON — YELLOW', desc: tr("มีรายการรอดำเนินการ / รออนุมัติ") },
+          green: { color: 'var(--green)', tone: 'good', icon: '🟢', label: 'ANDON — GREEN', desc: tr("รายการทั้งหมดอนุมัติแล้ว · สถานะปกติ") },
         }[level];
         return (
           <div className="overlay" style={{ zIndex: 2000 }} onClick={() => setAndonLine(null)}>

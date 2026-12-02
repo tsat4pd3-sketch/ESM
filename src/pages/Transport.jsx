@@ -191,7 +191,7 @@ export default function Transport() {
           { key: 'carriers', label: `👷 ${tr(TT.carriers)} (${carriers.filter(c => c.is_active).length})` },
         ]}
         tab={tab} onTab={setTab}
-        tools={[{ key: 'refresh', label: 'รีเฟรช', onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */
+        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */
       />
 
       <ReadOnlyNote show={!canManage} role={role} what={tr("มอบหมายคนขับ/แก้ทะเบียนยานพาหนะ")}

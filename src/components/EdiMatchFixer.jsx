@@ -137,7 +137,7 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
                   {/* 2xx ไม่โชว์เลย (user 01/10) — เลือกเป็นของส่งไม่ได้ โชว์ไว้มีแต่ทำให้สับสน */}
                   {(a.cands || a.mats.map(m => ({ mat_no: m }))).filter(c => isFgMat(c.mat_no)).map(c => (
                     <button key={c.mat_no} type="button" disabled={!!busy} style={btn(false)}
-                      title={[c.name, c.customer && `ลูกค้า ${c.customer}`].filter(Boolean).join(' · ')}
+                      title={[c.name, c.customer && `${tr("ลูกค้า")} ${c.customer}`].filter(Boolean).join(' · ')}
                       onClick={() => save(a.st, a.part, c.mat_no, 'เลือกจาก MAT ที่ใช้ P/N เดียวกัน')}>
                       {matLabel(c)}
                     </button>

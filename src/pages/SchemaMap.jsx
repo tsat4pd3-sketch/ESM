@@ -274,7 +274,7 @@ export default function SchemaMap() {
 
       {!!failed.length && (
         <div style={{ ...card(), marginBottom: 12, borderColor: 'var(--red-line)', background: 'var(--red-dim)', fontSize: 12.5, lineHeight: 1.6 }}>
-          ⚠️ <b>{tr('อ่านโครงสร้างของ')} {failed.map(k => tr(PROJ[k].label)).join(' และ ')} {tr('ไม่ได้')}</b> —
+          ⚠️ <b>{tr('อ่านโครงสร้างของ')} {failed.map(k => tr(PROJ[k].label)).join(tr(" และ "))} {tr('ไม่ได้')}</b> —
           {tr("ส่วนใหญ่แปลว่ายังไม่ได้")} apply migration <code>20260922_schema_catalog_rpc_{failed[0]}.sql</code>
           ({tr("ฟังก์ชัน")} <code>esm_schema_overview()</code>) {tr("หรือสิทธิ์ execute ยังไม่ถูก grant · ตารางฝั่งที่เหลือยังดูได้ตามปกติ")}
         </div>

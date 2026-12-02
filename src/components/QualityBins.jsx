@@ -1296,7 +1296,7 @@ export default function QualityBins({ mode = 'full' }) {
             offNote={trI18n("รายการนี้จะไม่ถูกแนะนำในโมดัลลงวิธีแก้ไขอีก (บันทึกเก่าที่อ้าง WI นี้ไว้แล้วไม่กระทบ)")}
             fields={[
               { key: 'symptom',   label: trI18n("อาการ"), required: true, placeholder: 'Missing nut' },
-              { key: 'wi_no',     label: trI18n("WI ซ่อม"), required: true, mono: true, placeholder: 'WI-PD3-018 (หลายเล่มคั่นด้วย , )' },
+              { key: 'wi_no',     label: trI18n("WI ซ่อม"), required: true, mono: true, placeholder: trI18n("WI-PD3-018 (หลายเล่มคั่นด้วย , )") },
               { key: 'part_name', label: trI18n("ชื่อชิ้นงาน") },
               { key: 'note',      label: trI18n("หมายเหตุ") },
             ]}
@@ -1309,8 +1309,8 @@ export default function QualityBins({ mode = 'full' }) {
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>
           <thead><tr style={{ background: 'var(--bg2)' }}>
             {(isY
-              ? ['วันที่ลงถัง', 'อายุแท็ก', 'ชิ้นงาน', trI18n("ไลน์"), 'จำนวน', 'สาเหตุ', 'ผู้แจ้ง', 'ขั้น / ผล QA', 'ดำเนินการ']
-              : ['วันที่ลงถัง', 'อายุแท็ก', 'ชิ้นงาน', trI18n("ไลน์"), 'จำนวนเสีย', 'สาเหตุ', 'ผู้แจ้ง', 'ผู้กำจัดทำลาย', 'ใบรายงานของเสีย', 'ดำเนินการ']
+              ? [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวน"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ขั้น / ผล QA"), trI18n("ดำเนินการ")]
+              : [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวนเสีย"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ผู้กำจัดทำลาย"), trI18n("ใบรายงานของเสีย"), trI18n("ดำเนินการ")]
             ).map((h, i) => <th key={i} style={th}>{trI18n(h)}</th>)}
           </tr></thead>
           <tbody>
@@ -1345,7 +1345,7 @@ export default function QualityBins({ mode = 'full' }) {
                     {/* 📷 รูปย่อ — แตะ = ซูมในแอป (เดิมเปิดแท็บใหม่) · กันคลิกทะลุไปเปิดโมดัลของแถว */}
                     {(r.found_img || r.repair_img) && (
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 4, flex: '0 0 auto' }}>
-                        {[['found_img', 'รูปตอนพบ'], ['repair_img', 'รูปหลังซ่อม']].map(([k, t]) => r[k] && (
+                        {[['found_img', trI18n("รูปตอนพบ")], ['repair_img', trI18n("รูปหลังซ่อม")]].map(([k, t]) => r[k] && (
                           <PointThumb key={k} url={r[k]} height={36} name={`${trI18n(t)} · ${r.part_name || r.mat_no || ''}`} />
                         ))}
                       </div>

@@ -649,7 +649,7 @@ export default function ProdLotPlanner({
                           <b style={{ fontFamily: 'monospace', fontSize: 12 }}>{lotKeyText(l)}</b>
                           {l.trial_part_name && l.trial_part_no && <span style={{ color: 'var(--text2)', fontSize: 11 }}> · {l.trial_part_name}</span>}
                           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                            {[l.trial_customer, l.trial_reason, l.requested_by && `ขอโดย ${l.requested_by}`].filter(Boolean).join(' · ') || tr("ยังไม่ระบุที่มา")}
+                            {[l.trial_customer, l.trial_reason, l.requested_by && `${tr("ขอโดย")} ${l.requested_by}`].filter(Boolean).join(' · ') || tr("ยังไม่ระบุที่มา")}
                           </div>
                         </>
                       ) : (

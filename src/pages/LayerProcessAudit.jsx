@@ -1121,7 +1121,7 @@ ${issuesHtml}
           { key: 'audit', label: tr("ลงผล") },
           { key: 'report', label: tr("ตารางรายเดือน") },
           { key: 'plan', label: tr("แผนตรวจ") },
-          canManage && { key: 'questions', label: 'คำถาม' },
+          canManage && { key: 'questions', label: tr("คำถาม") },
         ]}
         tab={tab} onTab={setTab} />
 
@@ -1169,7 +1169,7 @@ ${issuesHtml}
             <div style={{ flex: '1 1 340px' }}>
               <div style={lb}>{tr('รายชื่อสถานีตรวจ (Station for audit — บรรทัดละชื่อ หรือคั่นด้วย , · ดึงจากจุดงานในไลน์อัตโนมัติ แก้ไข/เพิ่มเองได้ · ใช้ทั้งไตรมาส)')}</div>
               <textarea rows={3} value={qHeader.stations || ''} onChange={e => setQHeaderF('stations', e.target.value)} disabled={!canManage}
-                placeholder={'ปืนยิงBoat\nSTAMP MARK\nJig-01\nJig-02 ...'} style={{ width: '100%', fontSize: 13 }} />
+                placeholder={tr("ปืนยิงBoat\nSTAMP MARK\nJig-01\nJig-02 ...")} style={{ width: '100%', fontSize: 13 }} />
             </div>
             {canManage && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

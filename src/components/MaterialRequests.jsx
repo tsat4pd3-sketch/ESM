@@ -649,7 +649,7 @@ function Editor({ editor, setReq, setItem, addItem, delItem, canRecord, role, si
                 <td style={tdSt}><SelectOrFree compact value={it.unit || ''} readOnly={ro || !!uomOf(it.mat_no)} disabled={ro || !!uomOf(it.mat_no)}
                   options={uomOptions(uomIdx).map(o => o.value)} onChange={v => setItem(it._key, { unit: v })}
                   style={{ width: 96, ...(uomOf(it.mat_no) ? { opacity: 0.8 } : {}) }} selectStyle={{ ...inpSt, width: '100%' }} inputStyle={inpSt} />
-                  {i === 0 && uomState?.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 2, maxWidth: 160 }}>{registryFailText('ทะเบียนหน่วยนับ', uomState.stale)}</div>}</td>
+                  {i === 0 && uomState?.failed && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 2, maxWidth: 160 }}>{registryFailText(tr("ทะเบียนหน่วยนับ"), uomState.stale)}</div>}</td>
                 <td style={tdSt}><input type="number" min="0" value={it.qty_issued ?? ''} readOnly={ro} onChange={e => setItem(it._key, { qty_issued: e.target.value })} style={{ ...inpSt, width: 84 }} /></td>
                 <td style={tdSt}><input type="date" value={it.produced_date || ''} readOnly={ro} onChange={e => setItem(it._key, { produced_date: e.target.value })} style={{ ...inpSt, width: 130 }} /></td>
                 <td style={tdSt}><input value={it.batch_no || ''} readOnly={ro} onChange={e => setItem(it._key, { batch_no: e.target.value })} style={{ ...inpSt, width: 90 }} /></td>

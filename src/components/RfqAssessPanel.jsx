@@ -291,17 +291,17 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
       {latest?.status === 'submitted' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '0 16px', alignItems: 'start' }} className="mgrid">
           <div>
-            {row('ผล', <Pill label={tr(FEASIBLE[latest.feasible]?.label) || latest.feasible || '—'} color={statusColor(FEASIBLE[latest.feasible]?.tone || 'none')} small />)}
-            {latest.feasible_note && row(latest.feasible === 'no' ? 'เหตุผล' : 'เงื่อนไข', latest.feasible_note)}
-            {row('ชนิดงานในมุม IEC', latest.job_type_view ? <>{JOB_TYPES[latest.job_type_view]}{rfq.job_type && latest.job_type_view !== rfq.job_type && <span style={{ color: statusColor('warn') }}> · {tr("ต่างจากที่ MKT ตั้ง")} ({JOB_TYPES[rfq.job_type]})</span>}</> : '—')}
-            {row('ไลน์อ้างอิง', latest.ref_line_name)}
-            {row('ลงทุนเพิ่ม', latest.new_investment)}
-            {row('ความเสี่ยง', latest.risks)}
-            {row('เวลาเตรียมการ', latest.lead_time_note)}
-            {row('ราคาเป้าหมายลูกค้า', latest.target_price_feasible
+            {row(tr("ผล"), <Pill label={tr(FEASIBLE[latest.feasible]?.label) || latest.feasible || '—'} color={statusColor(FEASIBLE[latest.feasible]?.tone || 'none')} small />)}
+            {latest.feasible_note && row(latest.feasible === 'no' ? tr("เหตุผล") : tr("เงื่อนไข"), latest.feasible_note)}
+            {row(tr("ชนิดงานในมุม IEC"), latest.job_type_view ? <>{JOB_TYPES[latest.job_type_view]}{rfq.job_type && latest.job_type_view !== rfq.job_type && <span style={{ color: statusColor('warn') }}> · {tr("ต่างจากที่ MKT ตั้ง")} ({JOB_TYPES[rfq.job_type]})</span>}</> : '—')}
+            {row(tr("ไลน์อ้างอิง"), latest.ref_line_name)}
+            {row(tr("ลงทุนเพิ่ม"), latest.new_investment)}
+            {row(tr("ความเสี่ยง"), latest.risks)}
+            {row(tr("เวลาเตรียมการ"), latest.lead_time_note)}
+            {row(tr("ราคาเป้าหมายลูกค้า"), latest.target_price_feasible
               ? <><Pill label={tr(TARGET_PRICE_FEASIBLE[latest.target_price_feasible]?.label) || latest.target_price_feasible} color={statusColor(TARGET_PRICE_FEASIBLE[latest.target_price_feasible]?.tone || 'none')} small />{latest.target_price_note ? ` ${latest.target_price_note}` : ''}</>
               : <span style={{ color: 'var(--muted)' }}>{tr("ไม่ได้ตอบ")}{rfq.customer_target_price == null ? tr(" (RFQ ไม่มีราคาเป้าหมาย)") : ''}</span>)}
-            {row('ประเมินโดย', `${latest.assessed_by_name || '—'} · ${latest.submitted_at ? fmtDateTime(latest.submitted_at) : '—'}`)}
+            {row(tr("ประเมินโดย"), `${latest.assessed_by_name || '—'} · ${latest.submitted_at ? fmtDateTime(latest.submitted_at) : '—'}`)}
           </div>
           <div>
             <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 4 }}>{tr("ร่าง")} Process flow</div>

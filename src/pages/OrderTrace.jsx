@@ -1452,11 +1452,11 @@ export default function OrderTrace() {
                                 <td>{p.fit != null ? <b style={{ color: fitColor(p.fit) }}>{p.fit}%</b> : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
                                 <td style={{ whiteSpace: 'nowrap' }}>
                                   {!p.is_present ? '—' : ppeBad(p)
-                                    ? <span style={{ color: 'var(--amber)' }}>⚠️ {[!p.has_helmet && 'หมวก', !p.has_boots && 'รองเท้า', !p.has_gloves && 'ถุงมือ'].filter(Boolean).join('/')}</span>
+                                    ? <span style={{ color: 'var(--amber)' }}>⚠️ {[!p.has_helmet && trI18n("หมวก"), !p.has_boots && trI18n("รองเท้า"), !p.has_gloves && trI18n("ถุงมือ")].filter(Boolean).join('/')}</span>
                                     : <span style={{ color: 'var(--green)' }}>{trI18n('ครบ')}</span>}
                                 </td>
                                 <td style={{ fontSize: 11.5, color: 'var(--text2)' }}>
-                                  {[!p.is_present && (p.leave_type || 'ขาด'), p.has_ot && 'OT', p.man4m && '📋 มี 4M Man', trace.ojtByEmp[p.employee_id] && `🎓 อบรม: ${trace.ojtByEmp[p.employee_id]}`, p.remark].filter(Boolean).join(' · ') || '—'}
+                                  {[!p.is_present && (p.leave_type || trI18n("ขาด")), p.has_ot && 'OT', p.man4m && trI18n("📋 มี 4M Man"), trace.ojtByEmp[p.employee_id] && `${trI18n("🎓 อบรม:")} ${trace.ojtByEmp[p.employee_id]}`, p.remark].filter(Boolean).join(' · ') || '—'}
                                 </td>
                               </tr>
                             ))}

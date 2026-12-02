@@ -270,7 +270,7 @@ function NpiLinkCard({ proj, isMobile }) {
       </div>
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 9, lineHeight: 1.5 }}>
         {tr("ตัวเลขชุดนี้มาจากเอกสารจริงใน")} NPI · <b>{tr('ไม่ได้เอาไปเปลี่ยนสี EVA บนบอร์ด')}</b> — {tr("สีบอร์ดคนตั้งเองตามกติกา")} IEC
-        {sum.docTotal === null && ' · นับเอกสารไม่ครบรอบนี้ จึงยังไม่แสดง %'}
+        {sum.docTotal === null && tr(" · นับเอกสารไม่ครบรอบนี้ จึงยังไม่แสดง %")}
       </div>
     </div>
   );
@@ -791,8 +791,7 @@ function LevelPop({ proj, main, go }) {
           <b style={{ fontSize: 14 }}>{main.no}. {tr(main.label)}</b>
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 5, lineHeight: 1.5 }}>
-          {tr("ไฟของหัวข้อใหญ่")} = <b>{tr('แย่สุดของหัวข้อย่อยชนะ')}</b> — IEC เขียนไว้ว่า
-          &ldquo;ถ้ามี 1 ตัวเป็นสีแดง ต้องโชว์แดงเลย&rdquo;
+          {tr("ไฟของหัวข้อใหญ่")} = <b>{tr('แย่สุดของหัวข้อย่อยชนะ')}</b> {tr("— IEC เขียนไว้ว่า “ถ้ามี 1 ตัวเป็นสีแดง ต้องโชว์แดงเลย”")}
         </div>
         <RuleNote ruleKey="pop" />
       </div>
@@ -1205,10 +1204,10 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
           }}>{proj.title}</div>
           <div style={{ display: 'flex', gap: '0.5vw', flexWrap: 'wrap', marginTop: '0.6vh' }}>
             {[
-              ['ลูกค้า', proj.customer?.toUpperCase()],
-              ['ด่าน', proj.stage],
-              ['ส่งชิ้นงาน', proj.pad],
-              ['ทีม', proj.team],
+              [tr("ลูกค้า"), proj.customer?.toUpperCase()],
+              [tr("ด่าน"), proj.stage],
+              [tr("ส่งชิ้นงาน"), proj.pad],
+              [tr("ทีม"), proj.team],
             ].filter(([, v]) => v).map(([k, v]) => (
               <span key={k} style={{
                 display: 'inline-flex', alignItems: 'baseline', gap: '0.3vw',

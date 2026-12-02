@@ -189,7 +189,7 @@ export default function MonitorBoardGrid({
               ⚠️ <b>{summary.seedMissingCount} {tr('พาร์ทยังไม่ใส่ยอดยกมา')}</b> ({tr("ช่องคอลัมน์แรก")}
               {seed ? ` ${periodHead(seed.date, { today: todayKey }).bot}` : ''}) ⇒ {tr("แถวที่ต้องคำนวณของพาร์ทนั้นขึ้นขีด “–” ทั้งแถว — ระบบไม่เดายอดยกมาให้ เพราะ “ยกมา 0” กับ “ไม่รู้ว่ายกมาเท่าไหร่” ตัดสินใจคนละแบบ")}
               <div style={{ color: 'var(--muted)', marginTop: 2 }}>
-                {summary.seedMissing.slice(0, 12).map((s) => s.mat_no || '(ไม่มีเลข)').join(' · ')}
+                {summary.seedMissing.slice(0, 12).map((s) => s.mat_no || tr("(ไม่มีเลข)")).join(' · ')}
                 {summary.seedMissing.length > 12 ? ` … ${tr("อีก")} ${summary.seedMissing.length - 12}` : ''}
               </div>
             </div>

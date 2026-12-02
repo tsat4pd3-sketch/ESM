@@ -145,10 +145,10 @@ function OnDemandStrip({ wipRequests = [], nowMs, onGo }) {
   );
   return (
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12, alignItems: 'stretch' }}>
-      {tile('🚚', 'โหมดส่งตามคำขอ', 'เบิกตอนไหนส่งตอนนั้น', 'ไม่มีไลน์ไหนใช้รอบ · คิวเรียงตามเวลาแจ้ง')}
-      {tile('🔔', 'รอหยิบ', n('pending'), oldest ? `${tr("รอนานสุด")} ${oldest.min} ${tr("นาที")} · ${oldest.w.mat_no} → ${oldest.w.line_name}` : 'ไม่มีใบรอ', oldest && oldest.min > 60 ? 'var(--red)' : undefined)}
-      {tile('🔧', 'กำลังเตรียม', n('preparing'), 'สแกนพาร์ทแล้ว · ตัดสต็อกแล้ว')}
-      {tile('📍', 'ส่งแล้ว รอไลน์รับ', n('delivered'), 'ไลน์กดรับใน Daily Report → ใบจบ')}
+      {tile('🚚', tr("โหมดส่งตามคำขอ"), tr("เบิกตอนไหนส่งตอนนั้น"), tr("ไม่มีไลน์ไหนใช้รอบ · คิวเรียงตามเวลาแจ้ง"))}
+      {tile('🔔', tr("รอหยิบ"), n('pending'), oldest ? `${tr("รอนานสุด")} ${oldest.min} ${tr("นาที")} · ${oldest.w.mat_no} → ${oldest.w.line_name}` : tr("ไม่มีใบรอ"), oldest && oldest.min > 60 ? 'var(--red)' : undefined)}
+      {tile('🔧', tr("กำลังเตรียม"), n('preparing'), tr("สแกนพาร์ทแล้ว · ตัดสต็อกแล้ว"))}
+      {tile('📍', tr("ส่งแล้ว รอไลน์รับ"), n('delivered'), tr("ไลน์กดรับใน Daily Report → ใบจบ"))}
       <button onClick={onGo} style={{ alignSelf: 'center', padding: '9px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
         {tr('เปิดตู้งานสโตร์')}
       </button>
@@ -177,8 +177,8 @@ function OnDemandLineBlock({ lineName, lineMap, wipRequests = [], onGoChart, onG
           </span>
         : <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ยังไม่มีใบส่งค้าง')}</span>}
       <span style={{ flex: 1 }} />
-      {onGoChart && linkBtn('☑ เลือกพาร์ทไปส่ง → Store Time Chart', onGoChart)}
-      {onGoQueue && linkBtn('🔄 ใบเบิก-ส่งเข้าไลน์', onGoQueue)}
+      {onGoChart && linkBtn(tr("☑ เลือกพาร์ทไปส่ง → Store Time Chart"), onGoChart)}
+      {onGoQueue && linkBtn(tr("🔄 ใบเบิก-ส่งเข้าไลน์"), onGoQueue)}
     </div>
   );
 }
@@ -501,11 +501,11 @@ function DeliveryTimelineBoard({ rounds, deliveries, view, kanbanStd, fmt, lineM
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', padding: '6px 10px', background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)' }}>
         {[
-          { c: 'var(--border2)', icon: '⬜', label: 'รอ' },
-          { c: 'var(--blue)', icon: '⏳', label: 'กำลังเตรียม / ส่งแล้วรอรับ' },
-          { c: 'var(--green)', icon: '✔️', label: 'รับครบแล้ว' },
-          { c: 'var(--amber)', icon: '⚠️', label: 'รับไม่ครบ' },
-          { c: 'var(--red)', icon: '🔴', label: 'ค้างส่ง' },
+          { c: 'var(--border2)', icon: '⬜', label: tr("รอ") },
+          { c: 'var(--blue)', icon: '⏳', label: tr("กำลังเตรียม / ส่งแล้วรอรับ") },
+          { c: 'var(--green)', icon: '✔️', label: tr("รับครบแล้ว") },
+          { c: 'var(--amber)', icon: '⚠️', label: tr("รับไม่ครบ") },
+          { c: 'var(--red)', icon: '🔴', label: tr("ค้างส่ง") },
         ].map(item => (
           <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.5px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}>{item.icon}</span>
@@ -776,11 +776,11 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {tile('⏱', tr("ตัดยอดถัดไป"),
           nextCut ? `${tr("อีก")} ${nextCutMins} ${tr("นาที")}` : isToday ? '—' : '—',
-          nextCut ? `${nextCut.r.line_name} ${tr("รอบ")} ${nextCut.r.round_no} · ${tr("ตัดยอด")} ${nextCut.r.cutoff_time?.slice(0, 5)}` : (isToday ? tr("ไม่มีรอบที่รอตัดยอด") : 'นอกกรอบวันงานที่เลือก'),
+          nextCut ? `${nextCut.r.line_name} ${tr("รอบ")} ${nextCut.r.round_no} · ${tr("ตัดยอด")} ${nextCut.r.cutoff_time?.slice(0, 5)}` : (isToday ? tr("ไม่มีรอบที่รอตัดยอด") : tr("นอกกรอบวันงานที่เลือก")),
           nextCut && nextCutMins <= 15 ? 'var(--amber)' : 'var(--text)')}
         {tile('⏭', tr("รอบส่งถัดไป"),
-          next ? (nextMins > 0 ? `${tr("อีก")} ${nextMins} ${tr("นาที")}` : '🚚 กำลังส่ง') : isToday ? tr("ครบทุกรอบแล้ว") : '—',
-          next ? `${next.r.line_name} ${tr("รอบ")} ${next.r.round_no} · ${tr("ส่ง")} ${next.r.delivery_time?.slice(0, 5)}` : (isToday ? '' : 'นอกกรอบวันงานที่เลือก'),
+          next ? (nextMins > 0 ? `${tr("อีก")} ${nextMins} ${tr("นาที")}` : tr("🚚 กำลังส่ง")) : isToday ? tr("ครบทุกรอบแล้ว") : '—',
+          next ? `${next.r.line_name} ${tr("รอบ")} ${next.r.round_no} · ${tr("ส่ง")} ${next.r.delivery_time?.slice(0, 5)}` : (isToday ? '' : tr("นอกกรอบวันงานที่เลือก")),
           next && nextMins <= 15 ? 'var(--amber)' : 'var(--text)')}
         {tile('🔴', tr("รอบค้างส่ง"), overdue.length,
           overdue.length ? overdue.slice(0, 2).map(r => `${r.line_name} ${tr("รอบ")} ${r.round_no}`).join(' · ') + (overdue.length > 2 ? ` +${overdue.length - 2}` : '') : tr("ไม่มี"),
@@ -812,20 +812,20 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
         const covered = r.netTotal === 0;
         /* 3 สถานะของแถว: สต็อกพอแล้ว · ต้องเบิกและรู้ว่ากี่ใบ · ไม่มี std คิดใบไม่ได้ */
         const tone = covered
-          ? { c: 'var(--green)', bg: 'var(--green-dim)',  bd: 'var(--green-line)',  label: 'สต็อกพอ' }
+          ? { c: 'var(--green)', bg: 'var(--green-dim)',  bd: 'var(--green-line)',  label: tr("สต็อกพอ") }
           : per
-            ? { c: 'var(--amber)', bg: 'var(--amber-dim)', bd: 'var(--amber-line)', label: 'ต้องเบิก' }
-            : { c: 'var(--red)', bg: 'var(--red-dim)',  bd: 'var(--red-line)',  label: 'ไม่มี std' };
+            ? { c: 'var(--amber)', bg: 'var(--amber-dim)', bd: 'var(--amber-line)', label: tr("ต้องเบิก") }
+            : { c: 'var(--red)', bg: 'var(--red-dim)',  bd: 'var(--red-line)',  label: tr("ไม่มี std") };
         return (
           <PartCard key={r.mat_no}
             code={r.mat_no} name={r.part_name} sub={r.supplier} img={imgOf?.(r.mat_no)} matTone={matColor(r.mat_no)}
             status={{ label: tone.label, color: tone.c, bg: tone.bg, border: tone.bd }}
-            metric={{ label: covered ? 'ต้องเบิกเพิ่ม' : 'ต้องเบิก (NET)', value: covered ? '0' : fmt(r.netTotal), unit: r.uom }}
-            aside={!covered && per ? { label: 'คัมบัง', value: `${Math.ceil(r.netTotal / per)} ใบ × ${fmt(per)}` } : null}
+            metric={{ label: covered ? tr("ต้องเบิกเพิ่ม") : tr("ต้องเบิก (NET)"), value: covered ? '0' : fmt(r.netTotal), unit: r.uom }}
+            aside={!covered && per ? { label: tr("คัมบัง"), value: `${Math.ceil(r.netTotal / per)} ${tr("ใบ ×")} ${fmt(per)}` } : null}
             rows={[
               { k: tr("ใช้ทั้งวัน"), v: `${fmt(r.grossTotal)} ${r.uom || ''}`.trim() },
               // 🔴 "ไม่มีข้อมูล" ≠ "0" — พาร์ทที่ยังไม่เคยตั้งยอดที่คลัง ห้ามแสดงเป็นศูนย์
-              { k: tr("มีในสต็อก"), v: r.totalStock > 0 ? fmt(r.totalStock) : 'ยังไม่มีข้อมูล' },
+              { k: tr("มีในสต็อก"), v: r.totalStock > 0 ? fmt(r.totalStock) : tr("ยังไม่มีข้อมูล") },
             ]}
             dim={covered} />
         );
@@ -1430,7 +1430,7 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
                   <button onClick={() => onCancelWip(w)} disabled={busy === w.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้ (ใบผลิตปิดแล้ว)')}</button>
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr(src.label) },
-                     { k: w.source === 'store_forecast' ? 'เปิดใบ' : 'ไลน์แจ้ง',
+                     { k: w.source === 'store_forecast' ? tr("เปิดใบ") : tr("ไลน์แจ้ง"),
                        v: at ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} ${tr("น.")}` : null },
                      /* 👤 20/10 — สโตร์ต้องรู้ว่า "ใครเรียก" ไว้โทรกลับถามเวลาของไม่ตรง/ไลน์เปลี่ยนรุ่น
                         ใบเก่าของไลน์ไม่มีชื่อ (เพิ่ง stamp 20/10 ที่ LinePartCallPanel) ⇒ ไม่มีชื่อ = ไม่โชว์แถว ห้ามเดา */
@@ -1441,7 +1441,7 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
                      { k: tr("ถึงไลน์"), v: gateMeta || null },
                      /* 📭 05/11 ข้อ D — ส่งแล้วไลน์ยังไม่กดรับ (unreceivedAge · replenishGate.js) */
                      { k: tr("📭 รอไลน์รับ"), v: unreceivedAge(w)?.text || null },
-                     { k: tr("⚠️ ใบผลิต"), v: orphanOrderReq(w) ? 'ไลน์ไม่มีใบผลิตเปิดอยู่ที่ใช้พาร์ทนี้แล้ว (ปิด/ยกเลิก) — ถามไลน์ก่อนเตรียม ถ้าไม่ใช้แล้วกดยกเลิกใบ' : null },
+                     { k: tr("⚠️ ใบผลิต"), v: orphanOrderReq(w) ? tr("ไลน์ไม่มีใบผลิตเปิดอยู่ที่ใช้พาร์ทนี้แล้ว (ปิด/ยกเลิก) — ถามไลน์ก่อนเตรียม ถ้าไม่ใช้แล้วกดยกเลิกใบ") : null },
                      /* 🔴 คิวนี้ = "ของที่สโตร์ตัดจ่ายเข้าไลน์" ⇒ ต้องเป็น 2xxx/3xxx/5xxx
                         เลข 1xxx คือ FG ที่ไลน์ "ผลิตออกมา" — สโตร์ไม่มีเลขนี้ให้จ่าย หาในคลังก็ไม่เจอ
                         (user แจ้ง 02/10: "สโตร์จะไม่รู้เลขนี้ จะมองหาเลขที่ต้องตัดจ่ายคือพวก 5xxx 3xxx 2xxx")
@@ -1449,7 +1449,7 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
                         คนสร้างเองหลุดมา **เตือนอย่างเดียว ไม่บล็อก** (ดัดค่าที่คนกรอก = เดาแทนคน) */
                      { k: tr("⚠️ เลข MAT"),
                        v: String(w.mat_no || '').trim().charAt(0) === '1'
-                         ? 'เป็น FG (ของที่ไลน์ผลิตออก) — สโตร์ตัดจ่ายไม่ได้ ให้ถามไลน์ว่าต้องการเลข 2xxx/3xxx/5xxx ตัวไหน'
+                         ? tr("เป็น FG (ของที่ไลน์ผลิตออก) — สโตร์ตัดจ่ายไม่ได้ ให้ถามไลน์ว่าต้องการเลข 2xxx/3xxx/5xxx ตัวไหน")
                          : null }]} />
             );
           }} />
@@ -1605,7 +1605,7 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
           </div> : (<>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
               {tr("รวมยอดตามพาร์ท")} · <b style={{ color: 'var(--text)' }}>{purGroups.length} {tr('พาร์ท')}</b> {tr('จาก')} {fmt(purShown)} {tr("ใบ")}
-              {purGroups.some(g => g.slips > 1) && ' — ใบซ้ำพาร์ทเดียวกันเกิดจากระบบออกใบละล็อต · กดปุ่มบนการ์ดเพื่อเลื่อนสถานะรวมทีเดียว'}
+              {purGroups.some(g => g.slips > 1) && tr(" — ใบซ้ำพาร์ทเดียวกันเกิดจากระบบออกใบละล็อต · กดปุ่มบนการ์ดเพื่อเลื่อนสถานะรวมทีเดียว")}
             </div>
             {hiddenNote}
             <StatusZones layout={zl} rows={purGroups} zones={PUR_ZONES(showDone)} renderCard={g => {
@@ -1676,7 +1676,7 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
               {vRacks.map(r => {
                 const st = RACK_STATUS[r.status] || RACK_STATUS.requested;
                 return (
-                  <QueueCard key={r.id} code={r.container_name || 'ภาชนะ'} name={null}
+                  <QueueCard key={r.id} code={r.container_name || tr("ภาชนะ")} name={null}
                     qty={r.qty} unit={tr("ใบ")} qtyLabel={tr("จำนวนที่เรียก")} destination={r.line_name}
                     statusLabel={st.label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
                     actionLabel={null} busy={busy === r.id}
@@ -3182,7 +3182,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       {/* Header — UI-STANDARD 2026-09-24: คำอธิบาย+ป้ายดูวันย้อนหลังอยู่ใน sub · ตัวกรองรวมเป็นแถบเดียว */}
       <PageHeader title={tr('บอร์ดคัมบัง (ทุกสโตร์) — Heijunka')} icon="🎴"
         tabs={isOps ? undefined : viewTabs} tab={viewMode} onTab={setViewMode}
-        tools={[{ key: 'refresh', label: 'รีเฟรช', onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) — ปุ่ม CSV เดิมในแถบกรองยังอยู่ */
+        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) — ปุ่ม CSV เดิมในแถบกรองยังอยู่ */
         sub={<>
           {tr("ความต้องการพาร์ทย่อย")}{isBackDate ? '' : tr("ตามแผนผลิตวันนี้")} · {tr("แตกจาก BOM ของแต่ละ")} product
           {/* ⚠️ ดูวันย้อนหลัง/ล่วงหน้าต้องเห็นชัด — รอบที่ยังไม่ยืนยันของวันเก่าจะขึ้น 🔴 ค้างส่ง ทั้งกระดาน
@@ -3250,8 +3250,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           กว่าจะถึงคิวงานจริงต้องเลื่อนลงไปเยอะ — ตัวเลขชุดเดิมครบ แค่ไม่กินที่) */}
       <div style={{ ...card, padding: '9px 14px', marginBottom: 10, display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'baseline' }}>
         {[
-          { label: 'ไลน์ที่มีแผนผลิต', value: view.cols.length, icon: '🏭' },
-          { label: 'พาร์ทย่อยที่ต้องใช้', value: view.rowList.length, icon: '🔩' },
+          { label: tr("ไลน์ที่มีแผนผลิต"), value: view.cols.length, icon: '🏭' },
+          { label: tr("พาร์ทย่อยที่ต้องใช้"), value: view.rowList.length, icon: '🔩' },
           { label: 'Kanban NET', value: view.totalKanban, icon: '🎴' },
         ].map(c => (
           <span key={c.label} style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>

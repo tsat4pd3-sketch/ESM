@@ -1,5 +1,6 @@
 import { supabaseDR } from '../supabaseClient'
 import { fitContain, imageSizeFromBytes } from '../utils/imageFit.js'
+import { tr } from '../utils/i18n.js';
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -232,7 +233,7 @@ export async function exportInspectionExcel({
   for (const cat of groupOrder) {
     const allCps = groupMap[cat]
     const meta = useNamed
-      ? { label: cat === '__none__' ? 'อื่นๆ' : `Item ${namedKeys.indexOf(cat) + 1} — ${cat}`, argb: 'FF374151', short: null }
+      ? { label: cat === '__none__' ? tr("อื่นๆ") : `Item ${namedKeys.indexOf(cat) + 1} — ${cat}`, argb: 'FF374151', short: null }
       : (CATEGORY_META[cat] ?? { label: cat === '__none__' ? 'Other' : cat, argb: 'FF6B7280' })
 
     ws.getRow(row).height = 14
@@ -261,7 +262,7 @@ export async function exportInspectionExcel({
         ['D', 'Standard'], ['E', 'Max'], ['F', 'Min'],
         ['G', 'Checking'], ['H', 'Check.1'], ['I', 'Check.2'], ['J', 'Check.3'],
         ['K', 'Avg'], ['L', 'OK/NG'],
-        ['M', 'Action (การปรับปรุงแก้ไข)'], ['N', 'Date/Time'],
+        ['M', tr("Action (การปรับปรุงแก้ไข)")], ['N', 'Date/Time'],
         ['O', 'Results OK/NG'], ['P', 'Approve Results'], ['Q', 'Remark'],
       ]
       vHdrs.forEach(([col, label]) => {
@@ -342,7 +343,7 @@ export async function exportInspectionExcel({
       const aHdrs = [
         ['A', 'Item'], ['B', 'Check Point'], ['G', 'Checking'],
         ['H', 'Picture / Actual'], ['L', 'OK/NG'],
-        ['M', 'Action (การดำเนินการ NG)'], ['N', 'Date/Time'],
+        ['M', tr("Action (การดำเนินการ NG)")], ['N', 'Date/Time'],
         ['O', 'Results OK/NG'], ['P', 'Approve Results'], ['Q', 'Remark'],
       ]
       aHdrs.forEach(([col, label]) => {
@@ -413,7 +414,7 @@ export async function exportInspectionExcel({
     row++
   }
   merge(ws, `A${row}`, `I${row}`)
-  setVal(ws, `A${row}`, 'NG = ผิดปกติ     OK = ปกติ', { size: 7 })
+  setVal(ws, `A${row}`, tr("NG = ผิดปกติ     OK = ปกติ"), { size: 7 })
 
   merge(ws, `J${row}`, `Q${row}`)
   // เลขฟอร์ม/Rev/Effective จาก Document Master กลาง (fallback ค่าเดิม)

@@ -99,7 +99,7 @@ export default function EquipSpcTab() {
             {teams.map(t => <option key={t.key} value={t.key}>{tr(t.label)}</option>)}
           </select>
         )}
-        <SearchInput value={q} onChange={setQ} fields={src === 'shim' ? 'จุดชิม' : 'ข้อ / เครื่อง / ไลน์'} />
+        <SearchInput value={q} onChange={setQ} fields={src === 'shim' ? tr("จุดชิม") : tr("ข้อ / เครื่อง / ไลน์")} />
       </FilterBar>
 
       <div style={{ fontSize: 12, color: 'var(--muted)', margin: '6px 0 10px' }}>

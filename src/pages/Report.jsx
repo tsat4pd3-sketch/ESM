@@ -3272,8 +3272,8 @@ function MultiSkillFormTab() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
               {/* 2026-09-07 ฝ่าย/ส่วน/แผนก = <select> จากผังองค์กร (ค่าที่ auto-fill จากไลน์แต่ไม่อยู่ในผัง ยังโชว์เป็นตัวเลือกไม่หายเงียบ) · หัวหน้าแผนก = <PersonSelect> */}
               {[
-                { label: 'ฝ่าย', val: dept,       set: setDept,       opts: divisions.map(d => d.label), plain: true },
-                { label: 'ส่วน', val: section,    set: setSection,    opts: orgSectionsMS },
+                { label: trI18n("ฝ่าย"), val: dept,       set: setDept,       opts: divisions.map(d => d.label), plain: true },
+                { label: trI18n("ส่วน"), val: section,    set: setSection,    opts: orgSectionsMS },
                 { label: trI18n("แผนก"), val: department, set: setDepartment, opts: deptsOfMS(section) },
               ].map(({ label, val, set, opts, plain }) => (
                 <div key={label}>

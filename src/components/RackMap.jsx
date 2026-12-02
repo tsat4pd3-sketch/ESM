@@ -416,7 +416,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
 
             {/* legend */}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, fontSize: 11.5, color: 'var(--muted)' }}>
-              {[['#22c55e', tr("ปกติ")], ['#f59e0b', 'ต่ำกว่าขั้นต่ำ'], ['#ef4444', 'มีของหมด'], ['#6b7280', 'ว่าง'], ['#facc15', 'ผลการค้นหา']].map(([c, t]) => (
+              {[['#22c55e', tr("ปกติ")], ['#f59e0b', tr("ต่ำกว่าขั้นต่ำ")], ['#ef4444', tr("มีของหมด")], ['#6b7280', tr("ว่าง")], ['#facc15', tr("ผลการค้นหา")]].map(([c, t]) => (
                 <span key={t}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 'var(--r-xs)', marginRight: 4 }} />{t}</span>
               ))}
               <span style={{ marginLeft: 'auto' }}>{cells.length} {tr('ช่อง')}</span>
@@ -555,7 +555,7 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
         </div>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 6 }}>{tr('พื้นที่ตารางบนรูป (% ของรูป)')}</div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, marginBottom: 12 }}>
-          {[['x', 'ซ้าย'], ['y', 'บน'], ['w', 'กว้าง'], ['h', 'สูง']].map(([k, t]) => (
+          {[['x', tr("ซ้าย")], ['y', tr("บน")], ['w', tr("กว้าง")], ['h', tr("สูง")]].map(([k, t]) => (
             <div key={k}><label style={lbl}>{t}</label><input type="number" min="0" max="100" value={area[k]} onChange={e => nf(k, e.target.value)} style={inp} /></div>
           ))}
           <div><label style={lbl}>{tr('ระยะห่าง')}</label><input type="number" min="0" max="10" step="0.5" value={gap} onChange={e => setGap(Number(e.target.value) || 0)} style={inp} /></div>

@@ -400,7 +400,7 @@ export default function DisplayRotation() {
               {canEdit && form.items.length + 4 <= ROT_LIMITS.maxItems && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เติมชุดใบ MO (รอรับงาน · กำลังซ่อม · รอตรวจรับ · รอปิดใบ):')}</span>
-                  {[['maintenance', 'MTN'], ['jig_maintenance', 'JIG'], ['die_maintenance', 'DIE'], ['', 'ทุกทีม']].map(([k, t]) => (
+                  {[['maintenance', 'MTN'], ['jig_maintenance', 'JIG'], ['die_maintenance', 'DIE'], ['', tr("ทุกทีม")]].map(([k, t]) => (
                     <button key={k || 'all'} type="button" style={btnGhost}
                       onClick={() => { setF('items', [...form.items, ...moRotationItems(k)]); setFocusIdx(form.items.length); }}>
                       + {t}
@@ -663,7 +663,7 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
                   <span style={{ display: 'grid', gap: 2 }}>
                     <LineSelect lines={lines} value={params[d.key] || ''} disabled={!canEdit}
                       sections={tvSections} placeholder={ALL.line}
-                      extraGroups={warehouseOpts.length ? [{ label: 'คลัง', options: warehouseOpts.map(n => ({ value: n })) }] : undefined}
+                      extraGroups={warehouseOpts.length ? [{ label: tr("คลัง"), options: warehouseOpts.map(n => ({ value: n })) }] : undefined}
                       onChange={v => setParam(d.key, v)} />
                     {srcState('storeline') && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('คลัง:')} {srcState('storeline')}</span>}
                   </span>
@@ -707,7 +707,7 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
         {skip && (
           <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>
             ⛔ <code>{skip.path}</code> — {SKIP_REASON_LABEL[skip.reason]} · {tr("จอจะข้ามหน้านี้")}
-            {skip.reason === 'no_access' && ' — เอาออกก่อนจึงบันทึกได้ (หรือเปิดสิทธิ์ให้ role นี้ที่ /permissions)'}
+            {skip.reason === 'no_access' && tr(" — เอาออกก่อนจึงบันทึกได้ (หรือเปิดสิทธิ์ให้ role นี้ที่ /permissions)")}
           </div>
         )}
       </div>

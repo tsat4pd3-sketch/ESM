@@ -130,7 +130,7 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
           return (
             <div key={g} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden', flexShrink: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', background: 'var(--bg3)', fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
-                <span>ส{gi + 1} {tr(S_GROUP_LABEL[g])}</span><span style={{ color: 'var(--text2)' }}>{got}/{max}</span>
+                <span>{tr("ส")}{gi + 1} {tr(S_GROUP_LABEL[g])}</span><span style={{ color: 'var(--text2)' }}>{got}/{max}</span>
               </div>
               {items.map(i => (
                 <div key={i.act_checklist} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', borderTop: '1px solid var(--border)' }}>

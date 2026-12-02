@@ -1071,7 +1071,7 @@ export default function LineSetup({ embedded = false } = {}) {
           )}
           <button
             onClick={() => setShowPills(v => !v)}
-            title={'แสดง/ซ่อนป้ายชื่อทุกจุดบนผัง (เหมือนหน้าแสดงผลจริง)\nหมุดที่กำลังเลือก/แก้ไขโชว์ป้ายเสมอ'}
+            title={tr("แสดง/ซ่อนป้ายชื่อทุกจุดบนผัง (เหมือนหน้าแสดงผลจริง)\nหมุดที่กำลังเลือก/แก้ไขโชว์ป้ายเสมอ")}
             style={{
               position: 'relative',
               padding: '8px 16px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
@@ -1817,7 +1817,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     <strong style={{ color: 'var(--text)' }}> {tr('ของทั้งกลุ่ม')}</strong> {tr("ไว้แล้ว")}
                     (☀️ {parentLineObj.std_day_shift || 0} · {parentLineObj.std_night_shift || 0} {tr("คน) — ระบบใช้ตัวเลขนั้นเป็นยอดกลุ่ม ตัวเลขในช่องนี้จะ")}<strong style={{ color: 'var(--text)' }}>{tr('ไม่ถูกนับซ้ำ')}</strong>
                     {((parseInt(stdDay) || 0) > 0 || (parseInt(stdNight) || 0) > 0) &&
-                      ' · ถ้าอยากให้นับแยกรายไลน์จริง ต้องล้างตัวเลขที่ไลน์แม่ให้เป็น 0 แล้วกรอกทุกไลน์ย่อยแทน'}
+                      tr(" · ถ้าอยากให้นับแยกรายไลน์จริง ต้องล้างตัวเลขที่ไลน์แม่ให้เป็น 0 แล้วกรอกทุกไลน์ย่อยแทน")}
                   </>
                 ) : (
                   <>{tr('ไลน์แม่')} <strong style={{ color: 'var(--text)' }}>{parentLineObj.name}</strong> {tr("ไม่ได้ตั้งกำลังคนไว้ — ระบบจะ")}<strong style={{ color: 'var(--text)' }}>{tr('รวมกำลังคนจากไลน์ย่อยแต่ละไลน์')}</strong> {tr('ตัวเลขที่กรอกที่นี่จึงถูกนับจริง')}</>
@@ -1847,7 +1847,7 @@ export default function LineSetup({ embedded = false } = {}) {
                 {lineHeads.rows.length ? (
                   <>
                     <div style={{ display: 'grid', gap: 4 }}>
-                      {[['day', ("🌞 " + tr("กะเช้า"))], ['night', '🌙 กะดึก'], ['unknown', '❔ ยังไม่รู้กะ']].map(([k, label]) => (
+                      {[['day', ("🌞 " + tr("กะเช้า"))], ['night', tr("🌙 กะดึก")], ['unknown', tr("❔ ยังไม่รู้กะ")]].map(([k, label]) => (
                         lineHeads.byShift[k].length ? (
                           <div key={k} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 13 }}>
                             <span style={{ color: 'var(--muted)', minWidth: 78 }}>{label}</span>

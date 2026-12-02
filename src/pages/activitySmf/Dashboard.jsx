@@ -90,7 +90,7 @@ export default function DashboardSmf({ sec, year, yearPick, tick, q, onLoaded })
                 </div>
                 <Bar value={p.progress} />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-                  {[['หัวข้อหลัก', p.heads], ['สำเร็จ', p.done], ['เลยกำหนด', p.overdue], ['ทีมงาน', p.members]].map(([l, v]) => (
+                  {[[tr("หัวข้อหลัก"), p.heads], [tr("สำเร็จ"), p.done], [tr("เลยกำหนด"), p.overdue], [tr("ทีมงาน"), p.members]].map(([l, v]) => (
                     <div key={l} style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(l)}</div>
                       <div style={{ fontSize: 18, fontWeight: 800, color: l === 'เลยกำหนด' && v ? 'var(--red)' : 'var(--text)' }}>{v}</div>
@@ -127,7 +127,7 @@ export default function DashboardSmf({ sec, year, yearPick, tick, q, onLoaded })
   return (
     <>
       {head}
-      <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle="คณะกรรมการ Smart Factory" />
+      <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle={tr("คณะกรรมการ Smart Factory")} />
     </>
   );
 }

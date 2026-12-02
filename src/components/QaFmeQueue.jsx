@@ -241,9 +241,9 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
             <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>{tr('ตรวจระหว่างผลิต (Middle)')}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {[
-                { k: 'lot', label: 'ตามยอดผลิต (lot size)' },
-                { k: 'min', label: 'ตามเวลา (แบบเดิม)' },
-                { k: 'off', label: 'ไม่ตรวจช่วงกลาง' },
+                { k: 'lot', label: tr("ตามยอดผลิต (lot size)") },
+                { k: 'min', label: tr("ตามเวลา (แบบเดิม)") },
+                { k: 'off', label: tr("ไม่ตรวจช่วงกลาง") },
               ].map(m => {
                 const on = String(cfg.mid_mode ?? 'lot') === m.k;
                 return (

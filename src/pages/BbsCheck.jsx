@@ -812,7 +812,7 @@ export default function BbsCheck() {
                         <div style={{ marginTop: 8, padding: 8, borderRadius: 'var(--r-md)', background: 'var(--red-dim)', border: '1px solid var(--red-line)' }}>
                           <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>{tr('ไม่เหมาะสม — ผิดข้อตกลงข้อไหน?')}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                            {(agreements.length ? agreements : [{ seq: 1, text: '(ยังไม่ได้บันทึกข้อตกลง)' }]).map(a => (
+                            {(agreements.length ? agreements : [{ seq: 1, text: tr("(ยังไม่ได้บันทึกข้อตกลง)") }]).map(a => (
                               <button key={a.seq} title={a.text} onClick={() => { setNgPick(null); paint(e, day, 'ng', a.seq); }}
                                 style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--r-md)', fontSize: 15, fontWeight: 800, cursor: 'pointer',
                                   border: `2px solid ${c?.mark === 'ng' && c.agreement_seq === a.seq ? 'var(--red)' : 'var(--border2)'}`,

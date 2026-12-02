@@ -243,9 +243,9 @@ export default function PlanTimeline({
                               + `⏱️ ${tr("เวลานี้คือ \"ที่ขอ\" ไม่ใช่ที่ระบบคำนวณ — พาร์ทใหม่ยังไม่มี")} cycle time\n` : '')
                             + (isUnknown ? tr('ยังไม่มี cycle time — คำนวณความยาวไม่ได้')
                               : `${spansDays ? fmtDayHm(b.startMs) : fmtHm(b.startMs)}–${spansDays ? fmtDayHm(b.endMs) : fmtHm(b.endMs)} (${fmtMin(b.runMin)})`)
-                            + (run.cutLeft || run.cutRight ? '\n🔗 งานใบนี้คร่อมกะ — ทำต่อเนื่องข้ามเส้นแบ่งกะ' : '')
-                            + (b.pairedWithPrev ? '\n👯 คู่ RH/LH กับใบก่อนหน้า — ปั๊มจังหวะเดียวกัน ไม่กินเวลาเพิ่ม' : '')
-                            + (b.afterUnknown && !isUnknown ? '\n⚠️ มีใบที่คำนวณไม่ได้อยู่ก่อนหน้า — เวลาของใบนี้เชื่อไม่ได้' : '')
+                            + (run.cutLeft || run.cutRight ? tr("\n🔗 งานใบนี้คร่อมกะ — ทำต่อเนื่องข้ามเส้นแบ่งกะ") : '')
+                            + (b.pairedWithPrev ? tr("\n👯 คู่ RH/LH กับใบก่อนหน้า — ปั๊มจังหวะเดียวกัน ไม่กินเวลาเพิ่ม") : '')
+                            + (b.afterUnknown && !isUnknown ? tr("\n⚠️ มีใบที่คำนวณไม่ได้อยู่ก่อนหน้า — เวลาของใบนี้เชื่อไม่ได้") : '')
                             + (b.pinnedMin != null ? `\n🧲 ${tr('ตรึงเวลาเริ่มไว้เอง')} (${tr('นาทีที่')} ${b.pinnedMin} ${tr('ของกะนี้')})`
                                 + (editable ? ` · ${tr('ดับเบิลคลิกเพื่อปลดตรึง')}` : '') : '')
                             + (b.pinOverlap ? `\n⚠️ ${tr('เวลาที่ตรึงทับใบก่อนหน้า — แผนชนกัน ต้องสลับลำดับหรือย้ายเวลา')}` : '')

@@ -1052,7 +1052,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
       {focus && <FocusAxisNote k={kk} loText={nf(focus.domain[0], decL)} />}
       {r.hrPerPct && (
         <div style={{ position: 'absolute', top: 0, right: 6, zIndex: 2, display: 'flex', gap: 2 }}>
-          {[['%', false], ['ชม.', true]].map(([lb, on]) => (
+          {[['%', false], [tr("ชม."), true]].map(([lb, on]) => (
             <button key={lb} type="button" onClick={(e) => { e.stopPropagation(); if (hv !== on) toggleHr(r.key); }}
               title={tr('สลับหน่วยที่ดู — ชม. = ชั่วโมงเครื่องหยุด แปลงจาก % ด้วยฐาน 730 ชม. × จำนวนเครื่อง (ตัวเลข KPI ทางการและไฟสถานะยังเป็น %)')}
               style={{ fontSize: fs(10), lineHeight: 1.3, padding: '1px 6px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', cursor: 'pointer', fontWeight: 700,
@@ -1071,7 +1071,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
           <YAxis domain={yDomain} ticks={focus ? focus.ticks : undefined} allowDataOverflow={!!focus} tick={axisTick} width="auto"
             tickFormatter={v => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : v)}
             label={axisUnitLabel(unitL, { fontSize: fs(9.5), lift: fs(6) })} />
-          <Tooltip {...chartTip} formatter={(v, name, item) => [`${nf(v, decL)}${unitL ? ' ' + unitL : ''}${name !== 'plan' && item?.payload?.detail ? ` · ${item.payload.detail}` : ''}`, name === 'plan' ? '📅 แผน' : name === 'man' ? '✍️ กรอกมือ (ทีมคิดเอง)' : name === 'proj' ? `📈 ${tr("คาดการณ์")} (${item?.payload?.projSrc === 'plan' ? tr('ตามแผน') : tr('ถ้าทำได้เท่าที่ผ่านมา')})` : `⚡ ${r.name}`]}
+          <Tooltip {...chartTip} formatter={(v, name, item) => [`${nf(v, decL)}${unitL ? ' ' + unitL : ''}${name !== 'plan' && item?.payload?.detail ? ` · ${item.payload.detail}` : ''}`, name === 'plan' ? tr("📅 แผน") : name === 'man' ? tr("✍️ กรอกมือ (ทีมคิดเอง)") : name === 'proj' ? `📈 ${tr("คาดการณ์")} (${item?.payload?.projSrc === 'plan' ? tr('ตามแผน') : tr('ถ้าทำได้เท่าที่ผ่านมา')})` : `⚡ ${r.name}`]}
             labelFormatter={(l, pl) => (pl?.[0]?.payload?.summary
               ? `${tr("สรุปปี")} ${year} (${r.sumKind === 'sum' ? tr('รวม') : tr('เฉลี่ย')}${r.auto && !r.fromDept ? tr('ถ่วงน้ำหนัก') : ''}${tr("ทั้งปี")})`
               : `${monthLabel(pl?.[0]?.payload?.k || '')} ${year}${pl?.[0]?.payload?.notes?.length ? ` · 📝 ${pl[0].payload.notes.length} ${tr("หมายเหตุ")}` : ''} · ${tr("กดเพื่อดูหมายเหตุของเดือนนี้")}`)} />
@@ -1251,7 +1251,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
                       <XAxis dataKey="label" tick={axisTick} interval={0} />
                       <YAxis tick={axisTick} width="auto" label={axisUnitLabel(pt.unit, { fontSize: fs(9.5), lift: fs(6) })} />
                       <Tooltip {...chartTip} formatter={(v, name, item) => [`${nf(v, dec2)}${pt.unit ? ' ' + pt.unit : ''}${item?.payload?.hot ? tr(' · ▲ สูงกว่าเฉลี่ย (เดือนที่รวมหลุดเป้า)') : ''}`, pt.label]} />
-                      {avg != null && <ReferenceLine y={avg} stroke="var(--muted)" strokeDasharray="4 3" label={{ value: `เฉลี่ย ${nf(avg, dec2)}`, position: 'insideTopRight', fontSize: fs(9), fill: 'var(--muted)' }} />}
+                      {avg != null && <ReferenceLine y={avg} stroke="var(--muted)" strokeDasharray="4 3" label={{ value: `${tr("เฉลี่ย")} ${nf(avg, dec2)}`, position: 'insideTopRight', fontSize: fs(9), fill: 'var(--muted)' }} />}
                       {pBars?.target_value != null && <ReferenceLine y={pBars.target_value} stroke="var(--red)" strokeDasharray="4 3" label={{ value: `T ${nf(pBars.target_value, dec2)}`, position: 'insideTopLeft', fontSize: fs(9), fontWeight: 700, fill: 'var(--red)' }} />}
                       <Bar dataKey="v" fill={CELL_BAR_FILL} radius={[2, 2, 0, 0]} {...chartAnim()}>
                         <LabelList dataKey="vLabel" position="top" style={{ fontSize: fs(9.5), fontWeight: 700, fill: 'var(--text)' }} />
@@ -1456,7 +1456,7 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
                 stat={todo.length
                   ? (overdue ? { status: 'bad', label: `${tr("เกินกำหนด")} ${overdue}`, why: `${tr("มี")} ${overdue} ${tr("รายการเลยวันครบกำหนดแล้วยังไม่ปิด")}` }
                     : { status: 'warn', label: `${tr("ค้าง")} ${todo.length}`, why: tr('ยังมีงานค้างที่ยังไม่ปิด') })
-                  : { status: 'none', label: 'ไม่มีงานค้าง', why: 'ไม่มี action/เหตุความปลอดภัยที่ค้างในส่วนงานนี้ — ถ้าเพิ่งเปิดใช้ ตรวจว่ามีการบันทึกจริงไหม' }}
+                  : { status: 'none', label: tr("ไม่มีงานค้าง"), why: tr("ไม่มี action/เหตุความปลอดภัยที่ค้างในส่วนงานนี้ — ถ้าเพิ่งเปิดใช้ ตรวจว่ามีการบันทึกจริงไหม") }}
                 link={tr("ไปหน้าประชุมเช้า")} onLink={() => goTo('/morning-meeting')}>
                 <div style={{ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3, padding: '0 4px' }}>
                   <ReadOnlyNote show={!canRecord} role={role} compact what={tr("บันทึกเหตุการณ์ความปลอดภัย")} permKey="safety:record" />

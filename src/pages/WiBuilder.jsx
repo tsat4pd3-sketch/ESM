@@ -112,52 +112,52 @@ function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, o
         <StepNo n={no} />
         <input style={{ ...inp, fontWeight: 700 }} value={s.head} disabled={ro} placeholder={tr('หัวข้อขั้นตอน (ข้อความในกล่องภาพ)')} onChange={e => set({ head: e.target.value })} />
         {!ro && <>
-          <button type="button" style={btn} disabled={no === 1} onClick={() => onMove(-1)} title="เลื่อนขึ้น">▲</button>
-          <button type="button" style={btn} disabled={no === total} onClick={() => onMove(1)} title="เลื่อนลง">▼</button>
-          <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={onDelete} title="ลบขั้นตอน">✕</button>
+          <button type="button" style={btn} disabled={no === 1} onClick={() => onMove(-1)} title={tr("เลื่อนขึ้น")}>▲</button>
+          <button type="button" style={btn} disabled={no === total} onClick={() => onMove(1)} title={tr("เลื่อนลง")}>▼</button>
+          <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={onDelete} title={tr("ลบขั้นตอน")}>✕</button>
         </>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) 1fr', gap: 14, alignItems: 'start' }}>
         <div>
-          <div style={lbl}>รูปหน้าจอ {s.image && !ro ? '· ลากบนรูปเพื่อวาดกรอบแดง' : ''}</div>
+          <div style={lbl}>{tr("รูปหน้าจอ")} {s.image && !ro ? tr("· ลากบนรูปเพื่อวาดกรอบแดง") : ''}</div>
           {s.image
             ? <ShotWithMarks step={s} no={no} editable={!ro} height={360} onAddBox={addBox} />
             : <button type="button" style={{ ...btn, width: '100%', height: 160, borderStyle: 'dashed', color: 'var(--muted)' }} disabled={ro || uploading} onClick={onPickImage}>
-                {uploading ? 'กำลังอัปโหลด…' : ro ? 'ไม่มีรูป' : '📷 เพิ่มรูปหน้าจอ'}</button>}
+                {uploading ? tr("กำลังอัปโหลด…") : ro ? tr("ไม่มีรูป") : tr("📷 เพิ่มรูปหน้าจอ")}</button>}
           {s.image && !ro && (
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button type="button" style={btn} disabled={uploading} onClick={onPickImage}>{uploading ? 'กำลังอัปโหลด…' : 'เปลี่ยนรูป'}</button>
-              <button type="button" style={btn} onClick={() => set({ image: null, marks: s.marks.map(m => ({ ...m, box: null })) })}>เอารูปออก</button>
+              <button type="button" style={btn} disabled={uploading} onClick={onPickImage}>{uploading ? tr("กำลังอัปโหลด…") : tr("เปลี่ยนรูป")}</button>
+              <button type="button" style={btn} onClick={() => set({ image: null, marks: s.marks.map(m => ({ ...m, box: null })) })}>{tr("เอารูปออก")}</button>
             </div>
           )}
         </div>
         <div style={{ display: 'grid', gap: 12 }}>
           <div>
-            <div style={lbl}>หัวข้อย่อย (เลขกรอบแดงบนรูป)</div>
+            <div style={lbl}>{tr("หัวข้อย่อย (เลขกรอบแดงบนรูป)")}</div>
             <div style={{ display: 'grid', gap: 6 }}>
               {s.marks.map((m, i) => (
                 <div key={m.key} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span style={{ minWidth: 38, textAlign: 'center', fontWeight: 900, fontSize: 12, padding: '3px 0', borderRadius: 6, border: '2px solid var(--red)', color: 'var(--text)' }}>{no}.{i + 1}</span>
                   <input style={inp} value={m.text} disabled={ro} placeholder={tr('คำอธิบายของกรอบนี้')} onChange={e => setMark(i, { text: e.target.value })} />
-                  {s.image && <span style={{ fontSize: 11, color: m.box ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap' }}>{m.box ? '● มีกรอบ' : '○ ยังไม่วาด'}</span>}
-                  {!ro && m.box && <button type="button" style={btn} onClick={() => setMark(i, { box: null })} title="ลบกรอบ (เก็บข้อความไว้)">ลบกรอบ</button>}
-                  {!ro && <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={() => set({ marks: s.marks.filter((_, k) => k !== i) })} title="ลบหัวข้อย่อย">✕</button>}
+                  {s.image && <span style={{ fontSize: 11, color: m.box ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap' }}>{m.box ? tr("● มีกรอบ") : tr("○ ยังไม่วาด")}</span>}
+                  {!ro && m.box && <button type="button" style={btn} onClick={() => setMark(i, { box: null })} title={tr("ลบกรอบ (เก็บข้อความไว้)")}>{tr("ลบกรอบ")}</button>}
+                  {!ro && <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={() => set({ marks: s.marks.filter((_, k) => k !== i) })} title={tr("ลบหัวข้อย่อย")}>✕</button>}
                 </div>
               ))}
-              {!ro && <button type="button" style={{ ...btn, justifySelf: 'start' }} onClick={() => set({ marks: [...s.marks, { key: newKey(), text: '', box: null }] })}>+ หัวข้อย่อย</button>}
+              {!ro && <button type="button" style={{ ...btn, justifySelf: 'start' }} onClick={() => set({ marks: [...s.marks, { key: newKey(), text: '', box: null }] })}>{tr("+ หัวข้อย่อย")}</button>}
             </div>
           </div>
           <div>
-            <div style={lbl}>แถวในตาราง "ขั้นตอนการปฏิบัติงาน"</div>
+            <div style={lbl}>{tr("แถวในตาราง \"ขั้นตอนการปฏิบัติงาน\"")}</div>
             <textarea style={{ ...inp, minHeight: 54, resize: 'vertical' }} value={s.detail} disabled={ro} onChange={e => set({ detail: e.target.value })} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr auto', gap: 10, alignItems: 'end' }}>
             <div>
-              <div style={lbl}>เวลา (นาที)</div>
+              <div style={lbl}>{tr("เวลา (นาที)")}</div>
               <input style={inp} type="number" step="0.05" min="0" value={s.minutes} disabled={ro} onChange={e => set({ minutes: e.target.value })} />
             </div>
             <div>
-              <div style={lbl}>จุดสำคัญในการปฏิบัติงาน</div>
+              <div style={lbl}>{tr("จุดสำคัญในการปฏิบัติงาน")}</div>
               <input style={inp} value={s.keyPoint} disabled={ro} onChange={e => set({ keyPoint: e.target.value })} />
             </div>
             <div style={{ display: 'flex', gap: 10, paddingBottom: 6, fontSize: 13 }}>
@@ -182,9 +182,9 @@ function WiSheet({ doc, signRows }) {
         <div style={{ ...cell, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><img src={tsLogo} alt="" style={{ height: 44 }} /></div>
         <div style={{ ...cell, textAlign: 'center' }}>
           <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: 2 }}>WORK INSTRUCTION</div>
-          <div style={{ fontSize: 13, marginTop: 2 }}>ชื่อ: {doc.title || '—'}</div>
+          <div style={{ fontSize: 13, marginTop: 2 }}>{tr("ชื่อ:")} {doc.title || '—'}</div>
         </div>
-        <div style={{ ...cell, fontSize: 12, lineHeight: 1.6 }}>หน่วยงาน: {unit}<br />เลขที่: {doc.wi_code || '—'}<br />Rev.{doc.rev}</div>
+        <div style={{ ...cell, fontSize: 12, lineHeight: 1.6 }}>{tr("หน่วยงาน:")} {unit}<br />{tr("เลขที่:")} {doc.wi_code || '—'}<br />Rev.{doc.rev}</div>
         {signRows.map((r) => (
           <div key={r.label} style={{ ...cell, padding: 0, display: 'grid', gridTemplateRows: 'auto 1fr auto' }}>
             <div style={{ textAlign: 'center', fontWeight: 700, borderBottom: '1px solid var(--border2)', padding: 3 }}>{r.label}</div>
@@ -192,7 +192,7 @@ function WiSheet({ doc, signRows }) {
               {r.sigUrl ? <img src={r.sigUrl} alt="" style={{ maxHeight: 30, maxWidth: '90%' }} /> : null}
             </div>
             <div style={{ textAlign: 'center', fontSize: 11, color: r.name ? 'var(--text)' : 'var(--muted)', borderTop: '1px dotted var(--border2)', padding: 2 }}>
-              {r.name || 'ยังไม่เซ็น'}{r.at ? ` · ${fmtTs(r.at)}` : ''}
+              {r.name || tr("ยังไม่เซ็น")}{r.at ? ` · ${fmtTs(r.at)}` : ''}
             </div>
           </div>
         ))}
@@ -205,14 +205,14 @@ function WiSheet({ doc, signRows }) {
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
               {s.image
                 ? <ShotWithMarks step={s} no={i + 1} height={190} />
-                : <div style={{ width: 96, height: 170, flex: '0 0 auto', border: '1px dashed var(--border2)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--muted)' }}>ไม่มีรูป</div>}
+                : <div style={{ width: 96, height: 170, flex: '0 0 auto', border: '1px dashed var(--border2)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--muted)' }}>{tr("ไม่มีรูป")}</div>}
               <div style={{ display: 'grid', gap: 4, fontSize: 11 }}>{s.marks.map((m, k) => <div key={m.key}><b>{i + 1}.{k + 1}</b> {m.text}</div>)}</div>
             </div>
           </div>
         ))}
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', borderTop: '2px solid var(--text)' }}>
-        <thead><tr style={{ background: 'var(--green-dim)' }}>{['ลำดับ', 'ขั้นตอนการปฏิบัติงาน', 'เวลา (นาที)', 'จุดสำคัญในการปฏิบัติงาน', 'S/Q'].map(h => <th key={h} style={{ ...cell, fontWeight: 800 }}>{tr(h)}</th>)}</tr></thead>
+        <thead><tr style={{ background: 'var(--green-dim)' }}>{[tr("ลำดับ"), tr("ขั้นตอนการปฏิบัติงาน"), tr("เวลา (นาที)"), tr("จุดสำคัญในการปฏิบัติงาน"), 'S/Q'].map(h => <th key={h} style={{ ...cell, fontWeight: 800 }}>{tr(h)}</th>)}</tr></thead>
         <tbody>
           {doc.steps.map((s, i) => (
             <tr key={s.key}>
@@ -225,7 +225,7 @@ function WiSheet({ doc, signRows }) {
           ))}
           <tr>
             <td style={{ ...cell, textAlign: 'right', fontWeight: 800 }} colSpan={2}>Actual time</td>
-            <td style={{ ...cell, textAlign: 'center', fontWeight: 800 }}>{fmtMin(totalMinutes(doc.steps))} นาที</td>
+            <td style={{ ...cell, textAlign: 'center', fontWeight: 800 }}>{fmtMin(totalMinutes(doc.steps))} {tr("นาที")}</td>
             <td style={cell} colSpan={2} />
           </tr>
         </tbody>
@@ -417,7 +417,7 @@ export default function WiBuilder() {
   const actions = (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       {tab === 'list' && canEditPerm && <button type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ สร้าง WI ใหม่')}</button>}
-      {needDoc && doc && !ro && <button type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? '💾 บันทึก' : 'บันทึกแล้ว'}</button>}
+      {needDoc && doc && !ro && <button type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? tr("💾 บันทึก") : tr("บันทึกแล้ว")}</button>}
       {needDoc && doc && !ro && <button type="button" style={btnPrimary} disabled={busy} onClick={submit}>{tr('✍️ ส่งเซ็น')}</button>}
       {needDoc && doc && doc.status === 'approved' && canEditPerm && <button type="button" style={btn} disabled={busy} onClick={newRev}>{tr('ออก Rev ใหม่')}</button>}
       {needDoc && doc && <button type="button" style={btn} disabled={busy} onClick={doPrint}>{tr('🖨️ พิมพ์')}</button>}
@@ -427,7 +427,7 @@ export default function WiBuilder() {
 
   return (
     <Page>
-      <PageHeader icon="📘" title="WI การใช้โปรแกรม" sub="ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ผู้ตรวจสอบ/ผู้อนุมัติเซ็นผ่าน e-Workflow"
+      <PageHeader icon="📘" title={tr("WI การใช้โปรแกรม")} sub={tr("ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ผู้ตรวจสอบ/ผู้อนุมัติเซ็นผ่าน e-Workflow")}
         tabs={TABS} tab={tab} onTab={setTab} actions={actions} />
 
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFile} />
@@ -439,12 +439,12 @@ export default function WiBuilder() {
             {list && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} {tr('จาก')} {list.length} {tr('เล่ม')}</span>}
           </div>
           {listErr && <Notice tone="bad">{listErr}</Notice>}
-          {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>กำลังโหลด…</div>
-            : !shown.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{list.length ? 'ไม่มี WI ที่ตรงคำค้น' : 'ยังไม่มี WI — กด "+ สร้าง WI ใหม่"'}</div>
+          {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr("กำลังโหลด…")}</div>
+            : !shown.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{list.length ? tr("ไม่มี WI ที่ตรงคำค้น") : tr("ยังไม่มี WI — กด \"+ สร้าง WI ใหม่\"")}</div>
             : (
               <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead><tr>{['ชื่อเรื่อง', 'เลขที่', 'Rev', 'หน่วยงาน', 'สถานะ', 'ผู้จัดทำ', 'แก้ล่าสุด'].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{tr(h)}</th>)}</tr></thead>
+                  <thead><tr>{[tr("ชื่อเรื่อง"), tr("เลขที่"), 'Rev', tr("หน่วยงาน"), tr("สถานะ"), tr("ผู้จัดทำ"), tr("แก้ล่าสุด")].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{tr(h)}</th>)}</tr></thead>
                   <tbody>
                     {shown.map(r => (
                       <tr key={r.id} onClick={() => openDoc(r.id, wiEditable(r.status) ? 'edit' : 'preview')} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
@@ -464,31 +464,31 @@ export default function WiBuilder() {
         </div>
       )}
 
-      {needDoc && !docId && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>ยังไม่ได้เลือก WI — เลือกจากแท็บ "ทะเบียน WI" หรือสร้างใหม่</div>}
+      {needDoc && !docId && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr("ยังไม่ได้เลือก WI — เลือกจากแท็บ \"ทะเบียน WI\" หรือสร้างใหม่")}</div>}
       {needDoc && docErr && <Notice tone="bad">{docErr}</Notice>}
-      {needDoc && docId && !doc && !docErr && <div style={{ fontSize: 13, color: 'var(--muted)' }}>กำลังโหลด…</div>}
+      {needDoc && docId && !doc && !docErr && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr("กำลังโหลด…")}</div>}
 
       {needDoc && doc && (
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
             <StatusChip status={doc.status} />
-            <span style={{ color: 'var(--muted)' }}>Rev.{doc.rev} · ผู้สร้าง {doc.created_by_name || '—'} · แก้ล่าสุด {fmtTs(doc.updated_at)}{dirty ? ' · ⚠ มีการแก้ที่ยังไม่บันทึก' : ''}</span>
-            {sign.docNo && <Link to="/workflows?tab=mine" style={{ fontSize: 12 }}>ใบงานเซ็น {sign.docNo} ↗</Link>}
+            <span style={{ color: 'var(--muted)' }}>Rev.{doc.rev} {tr("· ผู้สร้าง")} {doc.created_by_name || '—'} {tr("· แก้ล่าสุด")} {fmtTs(doc.updated_at)}{dirty ? tr(" · ⚠ มีการแก้ที่ยังไม่บันทึก") : ''}</span>
+            {sign.docNo && <Link to="/workflows?tab=mine" style={{ fontSize: 12 }}>{tr("ใบงานเซ็น")} {sign.docNo} ↗</Link>}
           </div>
           {roReason && <Notice tone="none">{roReason}</Notice>}
-          {doc.status === 'rejected' && doc.reject_reason && <Notice tone="bad">ตีกลับ: {doc.reject_reason} — แก้แล้วกด "ส่งเซ็น" อีกครั้ง</Notice>}
-          {doc.status === 'in_review' && sign.blocked && <Notice tone="bad">⛔ หาผู้เซ็นขั้นนี้ไม่ได้: {sign.blocked} — ตั้งหัวหน้าที่ /org-setup หรือให้ admin ปรับผู้เซ็นที่ /workflow-designer (ใบงาน "WI การใช้โปรแกรม")</Notice>}
-          {sign.error && <Notice tone="bad">อ่านสายเซ็นไม่สำเร็จ: {sign.error} — ช่องเซ็นที่ว่างไม่ได้แปลว่ายังไม่มีใครเซ็น</Notice>}
+          {doc.status === 'rejected' && doc.reject_reason && <Notice tone="bad">{tr("ตีกลับ:")} {doc.reject_reason} {tr("— แก้แล้วกด \"ส่งเซ็น\" อีกครั้ง")}</Notice>}
+          {doc.status === 'in_review' && sign.blocked && <Notice tone="bad">{tr("⛔ หาผู้เซ็นขั้นนี้ไม่ได้:")} {sign.blocked} {tr("— ตั้งหัวหน้าที่ /org-setup หรือให้ admin ปรับผู้เซ็นที่ /workflow-designer (ใบงาน \"WI การใช้โปรแกรม\")")}</Notice>}
+          {sign.error && <Notice tone="bad">{tr("อ่านสายเซ็นไม่สำเร็จ:")} {sign.error} {tr("— ช่องเซ็นที่ว่างไม่ได้แปลว่ายังไม่มีใครเซ็น")}</Notice>}
 
           {tab === 'edit' && (
             <>
               <div style={{ ...card, display: 'grid', gridTemplateColumns: '1fr 180px 260px', gap: 14 }}>
-                <div><div style={lbl}>ชื่อเรื่อง WI</div><input style={inp} value={doc.title} disabled={ro} onChange={e => patchDoc({ title: e.target.value })} /></div>
-                <div><div style={lbl}>เลขที่ WI (ถ้ามี)</div><input style={inp} value={doc.wi_code || ''} disabled={ro} placeholder={tr('เช่น WI-PD3-070')} onChange={e => patchDoc({ wi_code: e.target.value })} /></div>
+                <div><div style={lbl}>{tr("ชื่อเรื่อง WI")}</div><input style={inp} value={doc.title} disabled={ro} onChange={e => patchDoc({ title: e.target.value })} /></div>
+                <div><div style={lbl}>{tr("เลขที่ WI (ถ้ามี)")}</div><input style={inp} value={doc.wi_code || ''} disabled={ro} placeholder={tr('เช่น WI-PD3-070')} onChange={e => patchDoc({ wi_code: e.target.value })} /></div>
                 <div>
-                  <div style={lbl}>หน่วยงาน</div>
+                  <div style={lbl}>{tr("หน่วยงาน")}</div>
                   <SectionScopeSelect lines={lines} value={doc.section || ''} dept={doc.unit || ''} pickDept width={260} disabled={ro}
-                    allLabel="— เลือกหน่วยงาน —"
+                    allLabel={tr("— เลือกหน่วยงาน —")}
                     onChange={(section, info) => patchDoc({ section: section || null, unit: info?.kind === 'department' ? info.unit : null })} />
                 </div>
               </div>
@@ -498,7 +498,7 @@ export default function WiBuilder() {
                   onDelete={() => patchDoc({ steps: doc.steps.filter(x => x.key !== s.key) })}
                   onPickImage={() => { pickFor.current = s.key; fileRef.current?.click(); }} />
               ))}
-              {!ro && <button type="button" style={{ ...btn, justifySelf: 'start', padding: '8px 16px' }} onClick={() => patchDoc({ steps: [...doc.steps, blankStep()] })}>+ เพิ่มขั้นตอน</button>}
+              {!ro && <button type="button" style={{ ...btn, justifySelf: 'start', padding: '8px 16px' }} onClick={() => patchDoc({ steps: [...doc.steps, blankStep()] })}>{tr("+ เพิ่มขั้นตอน")}</button>}
             </>
           )}
 

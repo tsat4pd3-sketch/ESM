@@ -1092,7 +1092,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
               {/* ประเภทการอบรม */}
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-                {[['for_new', 'สำหรับพนักงานใหม่ / เปลี่ยนงาน'], ['for_review', 'สำหรับการทบทวน / อบรมซ้ำ'], ['for_method_change', 'สำหรับการเปลี่ยนแปลงวิธีทำงาน']].map(([k, label]) => (
+                {[['for_new', tr("สำหรับพนักงานใหม่ / เปลี่ยนงาน")], ['for_review', tr("สำหรับการทบทวน / อบรมซ้ำ")], ['for_method_change', tr("สำหรับการเปลี่ยนแปลงวิธีทำงาน")]].map(([k, label]) => (
                   <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text)', cursor: 'pointer' }}>
                     <input type="checkbox" checked={!!editing[k]} onChange={e => setF(k, e.target.checked)} style={{ width: 'auto', transform: 'scale(1.2)' }} />
                     {label}
@@ -1104,7 +1104,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 <div>
                   <div style={lb}>{tr('หัวข้อและรหัสเอกสารที่สอน (บรรทัดละหัวข้อ)')}</div>
                   <textarea rows={4} value={editing.topic || ''} onChange={e => setF('topic', e.target.value)}
-                    placeholder={'1. ความรู้พื้นฐานของเอกสารในไลน์ผลิต\n2. ขั้นตอนการลงบันทึกข้อมูลของเอกสารในไลน์ผลิต'}
+                    placeholder={tr("1. ความรู้พื้นฐานของเอกสารในไลน์ผลิต\n2. ขั้นตอนการลงบันทึกข้อมูลของเอกสารในไลน์ผลิต")}
                     style={{ width: '100%', fontSize: 13 }} />
                 </div>
                 <div>
@@ -1249,7 +1249,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
               {/* ลายเซ็นหัวเอกสาร */}
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
-                {sigPicker('ผู้จัดทำ', 'maker_name', 'maker_sig_url')}
+                {sigPicker(tr("ผู้จัดทำ"), 'maker_name', 'maker_sig_url')}
                 {selfSignBox('approver')}
                 {selfSignBox('hr')}
               </div>

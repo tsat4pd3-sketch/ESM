@@ -39,12 +39,12 @@ export default function PlanTip({ tip }) {
         </span>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 4, borderTop: '1px dashed var(--border)' }}>
-        <Row k="ผู้รับผิดชอบ">{tip.owner || '-'}</Row>
+        <Row k={tr("ผู้รับผิดชอบ")}>{tip.owner || '-'}</Row>
         {row.start_date && row.end_date && (
-          <Row k="แผน">{fmtDate(row.start_date)} – {fmtDate(row.end_date)} <span style={{ color: 'var(--muted)' }}>({daysOf(row.start_date, row.end_date)} {tr('วัน')})</span></Row>
+          <Row k={tr("แผน")}>{fmtDate(row.start_date)} – {fmtDate(row.end_date)} <span style={{ color: 'var(--muted)' }}>({daysOf(row.start_date, row.end_date)} {tr('วัน')})</span></Row>
         )}
-        {row.done_on && <Row k="เสร็จจริง">{fmtDate(row.done_on)}</Row>}
-        {row.note && <Row k="หมายเหตุ"><span style={{ whiteSpace: 'pre-wrap' }}>{row.note}</span></Row>}
+        {row.done_on && <Row k={tr("เสร็จจริง")}>{fmtDate(row.done_on)}</Row>}
+        {row.note && <Row k={tr("หมายเหตุ")}><span style={{ whiteSpace: 'pre-wrap' }}>{row.note}</span></Row>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'var(--bg3)', overflow: 'hidden' }}>

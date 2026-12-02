@@ -100,7 +100,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
       {!!groups.length && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8, alignItems: 'center' }}>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไฮไลต์กลุ่มธุรกิจ:')}</span>
-          {[{ key: null, icon: '🏢', short: 'ทุกกลุ่ม' }, ...groups].map(g => {
+          {[{ key: null, icon: '🏢', short: tr("ทุกกลุ่ม") }, ...groups].map(g => {
             const on = gFilter === g.key;
             return (
               <button key={g.key || 'all'} onClick={() => setGFilter(g.key)} style={{

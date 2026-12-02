@@ -387,7 +387,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
           return (
             <PartCard key={o.id} code={o.after_mat} name={o.part_name} img={imgOf(o.after_mat) || imgOf(o.before_mat)} alert={zone === 'late'}
               status={isOpen ? (zone === 'late' ? { label: '⏰ เกินกำหนด', color: 'var(--red)' } : { label: 'ที่ร้าน', color: '#06b6d4' }) : { label: '✅ ปิดแล้ว', color: 'var(--green)' }}
-              metric={{ label: isOpen ? 'ค้างที่ร้าน' : 'รับกลับแล้ว', value: fmt(isOpen ? open : o.qty_received), unit: tr("ชิ้น") }}
+              metric={{ label: isOpen ? tr("ค้างที่ร้าน") : tr("รับกลับแล้ว"), value: fmt(isOpen ? open : o.qty_received), unit: tr("ชิ้น") }}
               aside={{ label: tr("ร้าน"), value: o.vendor }}
               dim={!isOpen}
               rows={[
@@ -395,7 +395,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                 { k: tr("ส่ง / รับแล้ว"), v: `${fmt(o.qty_sent)} / ${fmt(o.qty_received)}${Number(o.qty_written_off) > 0 ? ` · ${tr("ตัด")} ${fmt(o.qty_written_off)}` : ''}` },
                 { k: tr("ส่งเมื่อ"), v: `${dmy(o.sent_at)}${age != null ? ` · ${age} ${tr("วันที่แล้ว")}` : ''}${o.sent_by_name ? ` · ${o.sent_by_name}` : ''}` },
                 { k: tr("ใบส่งของ"), v: o.doc_no },
-                { k: tr("รับเข้า"), v: isOpen ? (toLoc || '⚠ ไม่มีกฎรับเข้าคลัง') : null },
+                { k: tr("รับเข้า"), v: isOpen ? (toLoc || tr("⚠ ไม่มีกฎรับเข้าคลัง")) : null },
                 { k: tr("ปิดใบ"), v: !isOpen ? `${dmy(o.closed_at)} · ${o.closed_reason || o.status}` : null },
               ]}
               footer={isOpen && canReceive ? (editing ? (
@@ -448,11 +448,11 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
               const fg = whFg[a.after] || (direct.length === 1 ? direct[0].fg : '');
               return (
                 <PartCard key={a.after} code={a.after} name={a.afterName} img={imgOf(a.after)}
-                  metric={{ label: a.loc ? `${tr("ใน")} ${a.loc}` : 'ไม่มีกฎรับเข้าคลัง', value: a.have == null ? '—' : fmt(a.have), unit: tr("ชิ้น") }}
+                  metric={{ label: a.loc ? `${tr("ใน")} ${a.loc}` : tr("ไม่มีกฎรับเข้าคลัง"), value: a.have == null ? '—' : fmt(a.have), unit: tr("ชิ้น") }}
                   rows={[
                     ...direct.map(t => ({ k: 'แปลงเป็น', v: `${t.fg} ${t.name}${t.qpu !== 1 ? ` (${tr("ใช้")} ${t.qpu} ${tr("ต่อ")} 1)` : ''}` })),
                     ...asm.map(t => ({ k: 'ประกอบที่', v: `${t.line || tr('ไลน์ (ยังไม่ระบุ)')} → ${t.fg}` })),
-                    { k: tr("หมายเหตุ"), v: a.targets.length ? null : 'ยังไม่มี FG ใช้เลขนี้ใน BOM' },
+                    { k: tr("หมายเหตุ"), v: a.targets.length ? null : tr("ยังไม่มี FG ใช้เลขนี้ใน BOM") },
                   ]}
                   footer={direct.length > 0 && canToWh ? (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

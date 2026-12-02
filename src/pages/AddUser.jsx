@@ -1596,10 +1596,10 @@ export default function AddUser() {
                     บัญชีหน่วยงาน/อุปกรณ์ (maintenance/warehouse1/Display) ไม่มีตัวตนใน employees และไม่ควรมี */}
                 <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                   {[
-                    { k: 'person', icon: '👤', label: 'บัญชีของคน', desc: 'ผูกกับพนักงานในฐานข้อมูล' },
+                    { k: 'person', icon: '👤', label: tr("บัญชีของคน"), desc: tr("ผูกกับพนักงานในฐานข้อมูล") },
                     /* ⚠️ 2026-09-21 เปลี่ยนคำจาก "บัญชีหน่วยงาน/อุปกรณ์" — คำเดิมอ่านแล้วเหมือน
                        "บัญชีของหน่วยงานนั้น" เลยถูกเลือกให้คนจริง 32 ใบ (QC/หัวหน้าแผนก/วิศวกร) */
-                    { k: 'shared', icon: '🖥️', label: 'บัญชีกลาง (ไม่ใช่คน)', desc: 'จอ TV · บัญชีประจำกะ/เครื่อง' },
+                    { k: 'shared', icon: '🖥️', label: tr("บัญชีกลาง (ไม่ใช่คน)"), desc: tr("จอ TV · บัญชีประจำกะ/เครื่อง") },
                   ].map(o => (
                     <button key={o.k} type="button"
                       onClick={() => { setF('accountKind', o.k); if (o.k === 'shared') setF('employeeId', ''); }}

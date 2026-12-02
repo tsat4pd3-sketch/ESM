@@ -379,7 +379,7 @@ export default function PEDocs() {
           placeholder={tr('— ค้นเลขพาร์ท / ชื่อพาร์ท เพื่อเลือกชุดเอกสาร —')}
           options={sets.map(s => ({
             id: s.id, label: `${s.part_no} · ${s.part_name || ''}`,
-            lead: s.part_no, title: s.part_name || '(ไม่มีชื่อพาร์ท)',
+            lead: s.part_no, title: s.part_name || tr("(ไม่มีชื่อพาร์ท)"),
             badge: s.status === 'obsolete' ? 'obsolete' : null, badgeColor: 'var(--muted)',
             keywords: `${s.part_no} ${s.part_name || ''}`,
           }))} />
@@ -933,7 +933,7 @@ export default function PEDocs() {
             <div style={lbl}>{tr('ผู้รับผิดชอบ')}<SelectOrFree value={fmeaModal.responsibility || ''} options={orgUnits} placeholder={tr('— เลือกหน่วยงาน —')} freePlaceholder="PD / QA / PE" style={{ marginTop: 4 }} onChange={v => setFmeaModal({ ...fmeaModal, responsibility: v })} /></div>
             <label style={lbl}>{tr('วันเป้าหมาย')}<input type="date" value={fmeaModal.target_date || ''} onChange={e => setFmeaModal({ ...fmeaModal, target_date: e.target.value })} style={{ marginTop: 4, width: 150, display: 'block' }} /></label>
             <label style={{ ...lbl, gridColumn: '1 / -1' }}>{tr('Action Taken (ผลที่ทำจริง)')}<textarea rows={2} value={fmeaModal.action_taken || ''} onChange={e => setFmeaModal({ ...fmeaModal, action_taken: e.target.value })} style={{ marginTop: 4 }} /></label>
-            {[['new_severity', 'S ใหม่'], ['new_occurrence', 'O ใหม่'], ['new_detection', 'D ใหม่']].map(([k, t]) => (
+            {[['new_severity', tr("S ใหม่")], ['new_occurrence', tr("O ใหม่")], ['new_detection', tr("D ใหม่")]].map(([k, t]) => (
               <label key={k} style={lbl}>{t}<input type="number" min="1" max="10" value={fmeaModal[k] ?? ''} onChange={e => setFmeaModal({ ...fmeaModal, [k]: e.target.value })} style={{ marginTop: 4, width: 110, display: 'block' }} /></label>
             ))}
             <div style={{ alignSelf: 'end', fontSize: 13, fontWeight: 800, color: rpnColor((Number(fmeaModal.new_severity) || 0) * (Number(fmeaModal.new_occurrence) || 0) * (Number(fmeaModal.new_detection) || 0) || null) }}>

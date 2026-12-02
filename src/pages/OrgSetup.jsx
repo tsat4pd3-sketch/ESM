@@ -688,7 +688,7 @@ export default function OrgSetup() {
                     {tr("ใช้แยก “สกิลของฝ่ายไหน” — ติดที่ตัวบนสุดพอ ตัวลูกตกทอดเอง")}
                     {/* ส่วนงานมีแม่เป็น Plant แล้ว (20/11) แต่ชั้นบนไม่มีป้ายฝ่ายให้ตกทอด ⇒ ไม่ใช่ "ปล่อยว่างได้" */}
                     {modal.kind !== 'section' && modal.parentId ? tr(" (ตัวนี้มีแม่อยู่แล้ว ปล่อยว่างได้)") : ''}
-                    {!canDivisions && ' · ต้องมีสิทธิ์ org:manage_divisions ถึงแก้ได้'}
+                    {!canDivisions && tr(" · ต้องมีสิทธิ์ org:manage_divisions ถึงแก้ได้")}
                   </div>
                 </div>
               )}

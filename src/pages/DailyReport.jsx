@@ -366,7 +366,7 @@ export default function DailyReport() {
           }] : []),
           { key: 'history', label: tr("ประวัติ") },
           { key: 'export', label: tr("ส่งออก") },
-          ...(canSetup ? [{ key: 'setup', label: 'ตั้งค่า' }] : []),
+          ...(canSetup ? [{ key: 'setup', label: tr("ตั้งค่า") }] : []),
         ]}
         tab={tab} onTab={setTab}
       />
@@ -4024,30 +4024,30 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       const menuItems = [
                         /* เปิดกะใหม่ได้เสมอไม่ว่ากะที่เลือกอยู่จะสถานะไหน — SV ทำงานแค่กะเช้าแต่ไลน์ผลิต 24 ชม.
                            (handleOpenSession เช็คซ้ำเฉพาะไลน์+กะ+วันที่เดียวกันอยู่แล้ว) · ตอน SV กำลังตัดสิน 2 ช่องเต็ม ⇒ อยู่ในเมนู */
-                        { key: 'open', icon: '+', label: 'เปิดกะใหม่', onClick: openNewShift, hidden: !(canOpen && svDecides) },
+                        { key: 'open', icon: '+', label: tr("เปิดกะใหม่"), onClick: openNewShift, hidden: !(canOpen && svDecides) },
                         /* 🔄 ไปจัดกำลังคน "ของไลน์นี้" — พาบริบทไปด้วย (?line=) แล้วมีปุ่มกลับที่ส่ง line กลับมา
                            ⚠️ เช็คสิทธิ์ก่อนเสมอ ไม่มีสิทธิ์ = ไม่โชว์ (ห้ามพาไปแล้วโดนเด้ง) */
-                        { key: 'manpower', icon: '👥', label: 'จัดกำลังคน / ผังไลน์', title: `${tr("จัดกำลังคน / ผังไลน์ ของ")} ${selSession.line_name}`,
+                        { key: 'manpower', icon: '👥', label: tr("จัดกำลังคน / ผังไลน์"), title: `${tr("จัดกำลังคน / ผังไลน์ ของ")} ${selSession.line_name}`,
                           onClick: () => navigate(`/management?line=${encodeURIComponent(selSession.line_name)}&from=daily-report`),
                           hidden: !canAccessPage('/management', role) },
                         /* ใบรายงานปัญหาการผลิต — ดึง downtime/ของเสียของกะนี้มาเติมให้ (feedback 2026-08-19 · 28)
                            badge = รายการที่ยังไม่ลงวิธีแก้ไข (ใบจะออกมาไม่ครบ) · ป้ายนิ่ง ไม่ใช่ alarm */
-                        { key: 'problem', icon: '📝', label: 'ใบรายงานปัญหาการผลิต', badge: pend.total || null,
+                        { key: 'problem', icon: '📝', label: tr("ใบรายงานปัญหาการผลิต"), badge: pend.total || null,
                           title: pend.total
                             ? `${tr("ยังมี")} ${pend.total} ${tr("รายการที่ยังไม่ลงวิธีแก้ไข (ช่องนั้นจะว่างต้องเขียนมือ")})`
-                            : 'พิมพ์ใบรายงานปัญหาการผลิต โดยดึงปัญหาของกะนี้มาเติมให้อัตโนมัติ',
+                            : tr("พิมพ์ใบรายงานปัญหาการผลิต โดยดึงปัญหาของกะนี้มาเติมให้อัตโนมัติ"),
                           onClick: () => {
                             const R = buildProblemReport({ downtimes: dtLogs, defects: defectLogs, minMinutes: PROBLEM_MIN_MINUTES });
                             setProblemSheet({ title: R.headline || '' });
                           },
                           hidden: !hasProblems },
                         /* closed/pending_close — SV+/leader แก้เวลาและคำนวณ OEE ใหม่ */
-                        { key: 'times', icon: '✎', label: 'แก้เวลากะ', onClick: openEditTimes,
+                        { key: 'times', icon: '✎', label: tr("แก้เวลากะ"), onClick: openEditTimes,
                           hidden: !((canManage || canRequestClose) && ['closed', 'pending_close'].includes(selSession.status)) },
                         /* กะเปิดผิด (เปล่า) — โมฆะ แทนลบ (19/10 · กฎ production_sessions.status)
                            🔴 sessLoadErrList: โหลดพลาด = ลิสต์ว่างเหมือนกะเปล่า → "อ่านไม่ได้" ≠ "ไม่มี" ห้ามให้แตะตอนไม่รู้ */
-                        { key: 'void', icon: '⌀', label: 'ทำกะเปล่าเป็นโมฆะ', danger: true, onClick: handleVoidEmptySession,
-                          title: 'กะเปล่าที่เปิดผิด — ทำเป็นโมฆะ (เก็บแถวไว้ ไม่ถูกนับเป็นกะจริง) แทนการลบ', hidden: !canVoid },
+                        { key: 'void', icon: '⌀', label: tr("ทำกะเปล่าเป็นโมฆะ"), danger: true, onClick: handleVoidEmptySession,
+                          title: tr("กะเปล่าที่เปิดผิด — ทำเป็นโมฆะ (เก็บแถวไว้ ไม่ถูกนับเป็นกะจริง) แทนการลบ"), hidden: !canVoid },
                       ];
                       return (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -4291,11 +4291,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       {g.missing.length > 0 && chip('var(--red-dim)', 'var(--red)',
                         `👯 ${tr("ยังไม่มีใบอีกข้าง")} ${g.missing.length}`,
-                        'งานคู่ RH/LH ที่เปิดไว้ข้างเดียว — คอนเฟิร์มยอดแล้วจะได้ข้างเดียว\n' +
+                        tr("งานคู่ RH/LH ที่เปิดไว้ข้างเดียว — คอนเฟิร์มยอดแล้วจะได้ข้างเดียว\n") +
                         g.missing.map(x => `${x.order.mat_no} → ${tr("ขาดคู่")} ${x.pair_mat_no}`).join('\n'))}
                       {g.unlinked.length > 0 && chip('var(--amber-dim)', 'var(--amber)',
                         `👯 ${tr("มีคู่แต่ยังไม่ผูก")} ${g.unlinked.length}`,
-                        'ใบของทั้ง 2 ข้างเปิดอยู่ แต่ยังไม่ผูกต่อกัน — ลงยอดแล้วอีกข้างจะไม่ขยับตาม\n' +
+                        tr("ใบของทั้ง 2 ข้างเปิดอยู่ แต่ยังไม่ผูกต่อกัน — ลงยอดแล้วอีกข้างจะไม่ขยับตาม\n") +
                         g.unlinked.map(x => `${x.order.prod_no} (${x.order.mat_no}) ↔ ${x.candidate.prod_no}`).join('\n'))}
                     </div>
                   );
@@ -5413,14 +5413,14 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(90px,1fr))', gap: 10, marginBottom: 14 }}>
                   {[
-                    { label: 'เวลากะ',   value: fmtMin(selSession.shift_min),            color: 'var(--text)' },
+                    { label: tr("เวลากะ"),   value: fmtMin(selSession.shift_min),            color: 'var(--text)' },
                     /* 🔴 "ยอดผลิต" = ทุกชิ้นที่เครื่องทำออกมา (oee.js §7.2.2) — เดิมช่องนี้โชว์ `actual_qty`
                        ซึ่งเท่ากับ `qty_ok` เป๊ะ ⇒ แผงนี้โชว์เลขเดียวกัน 2 ช่องคนละป้าย (SV อ่านแล้วงง) */
-                    { label: 'ยอดผลิต',  value: `${producedTotalCount(selSession.actual_qty, defectLogs).toLocaleString()} ชิ้น`, color: 'var(--text)' },
-                    { label: 'ดี',       value: `${(selSession.qty_ok ?? 0).toLocaleString()} ชิ้น`,  color: 'var(--green)' },
-                    { label: 'NG',       value: `${selSession.qty_ng ?? 0} ชิ้น`,         color: 'var(--red)' },
-                    { label: 'สงสัย',    value: `${selSession.qty_suspect ?? 0} ชิ้น`,    color: 'var(--amber)' },
-                    { label: 'ซ่อม',     value: `${selSession.qty_repair ?? 0} ชิ้น`,     color: 'var(--blue)' },
+                    { label: tr("ยอดผลิต"),  value: `${producedTotalCount(selSession.actual_qty, defectLogs).toLocaleString()} ${tr("ชิ้น")}`, color: 'var(--text)' },
+                    { label: tr("ดี"),       value: `${(selSession.qty_ok ?? 0).toLocaleString()} ${tr("ชิ้น")}`,  color: 'var(--green)' },
+                    { label: 'NG',       value: `${selSession.qty_ng ?? 0} ${tr("ชิ้น")}`,         color: 'var(--red)' },
+                    { label: tr("สงสัย"),    value: `${selSession.qty_suspect ?? 0} ${tr("ชิ้น")}`,    color: 'var(--amber)' },
+                    { label: tr("ซ่อม"),     value: `${selSession.qty_repair ?? 0} ${tr("ชิ้น")}`,     color: 'var(--blue)' },
                     // %A %P %Q ก่อน OEE — เกณฑ์สีเดียวกับหน้า OEE Analytics
                     { label: '%A', value: selSession.oee_a != null ? `${Number(selSession.oee_a).toFixed(1)}%` : 'N/A',
                       color: selSession.oee_a == null ? 'var(--muted)' : selSession.oee_a >= 90 ? 'var(--green)' : selSession.oee_a >= 75 ? 'var(--amber)' : 'var(--red)' },
@@ -5639,9 +5639,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       </div>
                       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
                         {[
-                          { label: 'วิ่งงาน', color: 'var(--green)' },
-                          { label: 'พักตามนโยบาย', color: 'var(--blue)' },
-                          { label: 'หยุดในแผน', color: 'var(--amber)' },
+                          { label: tr("วิ่งงาน"), color: 'var(--green)' },
+                          { label: tr("พักตามนโยบาย"), color: 'var(--blue)' },
+                          { label: tr("หยุดในแผน"), color: 'var(--amber)' },
                           { label: tr("หยุดนอกแผน"), color: 'var(--red)' },
                         ].map(k => (
                           <div key={k.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--muted)' }}>
@@ -6008,18 +6008,18 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   return (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(90px,1fr))', gap: 10, marginBottom: 16 }}>
                       {[
-                        { label: 'เวลากะ',       value: fmtMin(shiftMin),        color: 'var(--text)' },
-                        { label: 'หยุดนโยบาย',   value: fmtMin(Math.round(policyBreakMin)), color: 'var(--green)' },
-                        { label: 'หยุดในแผน',     value: fmtMin(Math.round(loggedPlannedDT)), color: 'var(--amber)' },
+                        { label: tr("เวลากะ"),       value: fmtMin(shiftMin),        color: 'var(--text)' },
+                        { label: tr("หยุดนโยบาย"),   value: fmtMin(Math.round(policyBreakMin)), color: 'var(--green)' },
+                        { label: tr("หยุดในแผน"),     value: fmtMin(Math.round(loggedPlannedDT)), color: 'var(--amber)' },
                         { label: tr("หยุดนอกแผน"),    value: fmtMin(Math.round(loggedUnplannedDT)), color: 'var(--red)' },
                         { label: 'Run Time',      value: fmtMin(runMin),          color: 'var(--blue)' },
-                        { label: 'Order ที่ปิด', value: `${prodOrders.filter(o => o.status === 'confirmed').length} ใบ`, color: 'var(--green)' },
+                        { label: tr("Order ที่ปิด"), value: `${prodOrders.filter(o => o.status === 'confirmed').length} ${tr("ใบ")}`, color: 'var(--green)' },
                         /* 🔴 ยอดผลิต (ทุกชิ้นที่เครื่องทำออกมา) กับ "ดี" (ยอดสแกน) ต้องเห็นคู่กัน — §7.2.2
                            user: *"ยอดผลิตที่ออกจากกะนี้ก็ยังควรนับว่าผลิตได้ 100 ชิ้น แต่ดี 98 เสีย 2"* */
-                        { label: 'ยอดผลิต',     value: `${producedTotalCount(totalProduced, defectLogs).toLocaleString()} ชิ้น`, color: 'var(--text)' },
-                        { label: 'ดี',           value: `${totalProduced.toLocaleString()} ชิ้น`, color: 'var(--green)' },
-                        { label: 'NG',           value: `${ng} ชิ้น`,        color: 'var(--amber)' },
-                        ...(prevDtBrkOv >= 1 ? [{ label: 'DT ทับพัก (ไม่หักซ้ำ)', value: fmtMin(Math.round(prevDtBrkOv)), color: 'var(--muted)' }] : []),
+                        { label: tr("ยอดผลิต"),     value: `${producedTotalCount(totalProduced, defectLogs).toLocaleString()} ${tr("ชิ้น")}`, color: 'var(--text)' },
+                        { label: tr("ดี"),           value: `${totalProduced.toLocaleString()} ${tr("ชิ้น")}`, color: 'var(--green)' },
+                        { label: 'NG',           value: `${ng} ${tr("ชิ้น")}`,        color: 'var(--amber)' },
+                        ...(prevDtBrkOv >= 1 ? [{ label: tr("DT ทับพัก (ไม่หักซ้ำ)"), value: fmtMin(Math.round(prevDtBrkOv)), color: 'var(--muted)' }] : []),
                       ].map(k => (
                         <div key={k.label} style={{ background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: '8px 10px', textAlign: 'center' }}>
                           <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase' }}>{tr(k.label)}</div>
@@ -6271,9 +6271,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       </div>
                       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
                         {[
-                          { label: 'วิ่งงาน', color: 'var(--green)' },
-                          { label: 'พักตามนโยบาย', color: 'var(--blue)' },
-                          { label: 'หยุดในแผน', color: 'var(--amber)' },
+                          { label: tr("วิ่งงาน"), color: 'var(--green)' },
+                          { label: tr("พักตามนโยบาย"), color: 'var(--blue)' },
+                          { label: tr("หยุดในแผน"), color: 'var(--amber)' },
                           { label: tr("หยุดนอกแผน"), color: 'var(--red)' },
                         ].map(k => (
                           <div key={k.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--muted)' }}>
@@ -6429,7 +6429,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       </div>
                       {!allDecided && (
                         <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 8 }}>
-                          ⚠ {tr("ต้องเลือกทางของทุก Order ก่อนปิดกะ")} {invalidCarry.length > 0 && '(บาง Order ยอดยังไม่เข้าเกณฑ์ที่เลือกไว้ — ดูข้อความสีแดงในการ์ด)'}
+                          ⚠ {tr("ต้องเลือกทางของทุก Order ก่อนปิดกะ")} {invalidCarry.length > 0 && tr("(บาง Order ยอดยังไม่เข้าเกณฑ์ที่เลือกไว้ — ดูข้อความสีแดงในการ์ด)")}
                         </div>
                       )}
                     </div>
@@ -7210,7 +7210,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                 {!!defectForm.mat_no && (() => {
                   const kids = childBom.rows;
                   const failTxt = childBom.failed
-                    ? `${registryFailText('BOM ของพาร์ทนี้')} — ${tr("ลงของเสียที่ชิ้นงานหลักได้ตามปกติ")}`
+                    ? `${registryFailText(tr("BOM ของพาร์ทนี้"))} — ${tr("ลงของเสียที่ชิ้นงานหลักได้ตามปกติ")}`
                     : '';
                   const showPicker = kids.length > 0 || !!defectForm.child_mat_no || childBom.failed;
                   const sel = kids.find(r => String(r.mat_no).toUpperCase() === String(defectForm.child_mat_no).toUpperCase()) || null;
@@ -7295,9 +7295,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
                   {[
-                    { key: 'qty_ng',      label: 'NG / เสีย',    color: 'var(--red)' },
-                    { key: 'qty_suspect', label: 'ต้องสงสัย',    color: 'var(--amber)' },
-                    { key: 'qty_repair',  label: 'ซ่อม/Rework',  color: 'var(--blue)' },
+                    { key: 'qty_ng',      label: tr("NG / เสีย"),    color: 'var(--red)' },
+                    { key: 'qty_suspect', label: tr("ต้องสงสัย"),    color: 'var(--amber)' },
+                    { key: 'qty_repair',  label: tr("ซ่อม/Rework"),  color: 'var(--blue)' },
                   ].map(q => (
                     <div key={q.key}>
                       <div style={{ fontSize: 11, color: q.color, fontWeight: 700, marginBottom: 3 }}>{tr(q.label)}</div>
@@ -7465,7 +7465,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   id: m.machine_no, _r: r, _i: i,
                   group: r === -2 ? tr(DIE_CAND_GROUP.linked) : r === -1 ? tr(DIE_CAND_GROUP.guess) : G[r],
                   label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`,
-                  sub: c ? `${tr("ชุด")} ${c.set.set_code} · ${tr("งาน")} ${c.mats.join(', ')}` : (r === 0 ? '' : (m.line_name || 'ไม่ระบุไลน์')),
+                  sub: c ? `${tr("ชุด")} ${c.set.set_code} · ${tr("งาน")} ${c.mats.join(', ')}` : (r === 0 ? '' : (m.line_name || tr("ไม่ระบุไลน์"))),
                   keywords: `${m.machine_name || ''} ${m.line_name || ''} ${m.machine_type || ''}`,
                 };
               })
@@ -7473,9 +7473,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
               .sort((a, b) => a._r - b._r || a._i - b._i);   // _i = ลำดับจาก DB (line_name, sort_order)
           })();
           const MODES = [
-            { key: 'start_end', label: 'เริ่ม → จบ',   desc: 'กรอกเวลาเริ่มหยุด + เวลากลับมา → คำนวณนาทีอัตโนมัติ' },
-            { key: 'start_dur', label: 'เริ่ม + นาที',  desc: 'กรอกเวลาเริ่มหยุด + จำนวนนาที → คำนวณเวลากลับมา' },
-            { key: 'end_dur',   label: 'จบ + นาที',     desc: 'กรอกเวลากลับมา + จำนวนนาที → คำนวณเวลาเริ่มหยุด' },
+            { key: 'start_end', label: tr("เริ่ม → จบ"),   desc: tr("กรอกเวลาเริ่มหยุด + เวลากลับมา → คำนวณนาทีอัตโนมัติ") },
+            { key: 'start_dur', label: tr("เริ่ม + นาที"),  desc: tr("กรอกเวลาเริ่มหยุด + จำนวนนาที → คำนวณเวลากลับมา") },
+            { key: 'end_dur',   label: tr("จบ + นาที"),     desc: tr("กรอกเวลากลับมา + จำนวนนาที → คำนวณเวลาเริ่มหยุด") },
           ];
           const fmtTimeLocal = (dt) => dt ? fmtTime(dt) : '—';
           const fmtDateLabel = (dt) => { if (!dt) return ''; return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}`; };
@@ -9265,10 +9265,10 @@ function SetupTab({ role }) {
     <div>
       <div style={{ display: 'flex', gap: 4, background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 4, marginBottom: 20, width: 'fit-content', flexWrap: 'wrap' }}>
         {[
-          { key: 'downtime',  label: 'ประเภท Downtime' },
-          { key: 'defects',   label: 'ประเภทงานเสีย' },
-          { key: 'breaks',    label: 'นโยบายหยุดพัก' },
-          { key: 'process',   label: 'กระบวนการ' },
+          { key: 'downtime',  label: tr("ประเภท Downtime") },
+          { key: 'defects',   label: tr("ประเภทงานเสีย") },
+          { key: 'breaks',    label: tr("นโยบายหยุดพัก") },
+          { key: 'process',   label: tr("กระบวนการ") },
         ].map(t => (
           <button key={t.key} onClick={() => setSubTab(t.key)}
             style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600,
@@ -9353,8 +9353,8 @@ function DefectTypeSetup({ role }) {
 
       {[
         ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.icon || ''} ${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
-        { key: 'common',          label: 'Common (ทุกกระบวนการ)', color: 'var(--muted)' },
-        { key: null,              label: 'ยังไม่กำหนดกระบวนการ',   color: 'var(--muted)' },
+        { key: 'common',          label: tr("Common (ทุกกระบวนการ)"), color: 'var(--muted)' },
+        { key: null,              label: tr("ยังไม่กำหนดกระบวนการ"),   color: 'var(--muted)' },
       ].map(pg => {
         const pgItems = items.filter(i => (i.process_type || null) === pg.key);
         if (pgItems.length === 0) return null;

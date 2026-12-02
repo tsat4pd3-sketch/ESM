@@ -444,7 +444,7 @@ export default function StockCountSheet({ role, scope }) {
         {!lineFilter ? (
           <div style={{ fontSize:13, color:'var(--muted)' }}>{tr('เลือกไลน์/คลังก่อน แล้วรายการพาร์ทจะขึ้นให้กรอก')}</div>
         ) : !rows.length ? (
-          <div style={{ fontSize:13, color:'var(--muted)' }}>{tr('ไม่มีพาร์ทในคลังนี้')}{hideZero && ' (ที่ยอดไม่เป็น 0)'}</div>
+          <div style={{ fontSize:13, color:'var(--muted)' }}>{tr('ไม่มีพาร์ทในคลังนี้')}{hideZero && tr(" (ที่ยอดไม่เป็น 0)")}</div>
         ) : (
           <>
             {/* 📱 มือถือ (15/10 · MOBILE-UX-STANDARD §4 ชนิด A): การ์ดต่อพาร์ท — ตารางกว้าง 620px ในกล่องที่ไม่มี minWidth:0
