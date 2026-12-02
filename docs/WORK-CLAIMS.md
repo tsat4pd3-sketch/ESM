@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-02 · Daily Checker มาตรฐาน รอบ 2: **LPA** (Leader ห้ามย้อน · SV/M ย้อนได้ในรอบ · ผู้ตรวจสแกนบัตร) · แตะ: `src/pages/LayerProcessAudit.jsx` `src/lib/lpaGate.js` (ใหม่) · Main `lpa_audits` (+auditor_code · trigger) · `docs/modules/lpa-audit.md`
 - หลัก · เริ่ม 2026-12-01 10:20 · แช่สังกัด (ส่วนงาน/ไลน์/CC) ลงใบเช็คชื่อตอนบันทึก — สรุปย้อนหลังรายหน่วยต้องไม่ขยับเมื่อย้ายคน · แตะ: **MAIN** `daily_production_logs` (+คอลัมน์สังกัด) · `src/lib/checkinSave.js` · จอ/สูตรที่กรุ๊ปเช็คชื่อรายหน่วย (`src/utils/` ที่เกี่ยวกับ attendance) · RPC `obeya_attendance_rollup` · migration `20261201g_checkin_unit_stamp_main.sql`
 
 ## ต้องคุยกัน
