@@ -106,3 +106,38 @@ export function applyTechPending(resultByJig = {}, pendingByJig = {}) {
   }
   return out
 }
+
+/* ── 🔔 เตือนข้อช่างค้าง (02/12 · คำสั่ง user "ให้เตือนข้อช่างค้างด้วย") ─────────────────────────────
+   user เลือก: ทุกกะ/รายวัน = 60 นาทีหลังเริ่มผลิต (กติกาเดียวกับส้มของพนักงาน) · สัปดาห์/เดือน = วันสุดท้ายของรอบ
+   ผู้รับ = ชุดเดียวกับเตือนส้ม AM (แจ้งในแอป · `notification_rules.am_tech_pending`)
+   🔴 ตัวเตือนจริงอยู่ edge `pm-daily-scan` — สำเนาของฟังก์ชันนี้อยู่ `supabase/functions/pm-daily-scan/amRun.js`
+      (ด่าน pmDailyScanParity เทียบผล) แก้ที่หนึ่งต้องแก้อีกที่ */
+
+/** วันนี้เป็นวันสุดท้ายของรอบไหม (สัปดาห์ = อาทิตย์ · เดือน = วันสิ้นเดือน) */
+export function isLastDayOfPeriod(freq, workDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(workDate || ''))
+  if (!m) return false
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]))
+  if (freq === 'weekly') return d.getUTCDay() === 0
+  if (freq === 'monthly') { const n = new Date(d); n.setUTCDate(n.getUTCDate() + 1); return n.getUTCMonth() !== d.getUTCMonth() }
+  return true
+}
+
+/**
+ * ข้อช่างที่ต้อง "เตือน" ตอนนี้ — แยก 2 กอง
+ * @returns {{ inShift: object[], endOfPeriod: object[] } | null}
+ *   inShift      = ข้อทุกกะ/รายวันที่ค้าง (ผู้เรียกเตือนเมื่อเครื่องเดินกะนี้ + เกิน 60 นาทีหลังเริ่มผลิต)
+ *   endOfPeriod  = ข้อรายสัปดาห์/รายเดือนที่ค้าง และวันนี้เป็นวันสุดท้ายของรอบ (เตือนไม่ต้องรอเครื่องเดิน)
+ *   null = อ่านประวัติใบช่างไม่ได้ (ผู้เรียกห้ามเตือนมั่ว — ไม่รู้ ≠ ยังไม่ทำ)
+ */
+export function techAlertSplit(techCps = [], slot = null, techDoneByCp = null) {
+  const pend = techPendingAt(techCps, slot, techDoneByCp)
+  if (pend == null) return null
+  const inShift = [], endOfPeriod = []
+  for (const cp of pend) {
+    const f = amFreqOf(cp)
+    if (f === 'shift' || f === 'daily') inShift.push(cp)
+    else if (isLastDayOfPeriod(f, slot.workDate)) endOfPeriod.push(cp)
+  }
+  return { inShift, endOfPeriod }
+}

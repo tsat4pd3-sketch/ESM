@@ -1,5 +1,12 @@
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
 
+/* 🧲 วันทำงาน "วันนี้" ของ harness — ใช้เฉพาะแถวที่ต้องอยู่ในกรอบที่จอกำลังดูจริงๆ
+   (กฎเดียวกับ `getWorkDate()`: ก่อน 08:00 = วันก่อนหน้า) · แถวอื่นยังตรึงวันที่ไว้เหมือนเดิม */
+const PLAN_WORK_DATE = (() => {
+  const d = new Date(Date.now() - 8 * 3600000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
+
 /* ชื่อประเภทจริงจากระบบ — ยาว/สั้นคละกันเหมือนของจริง (ใช้ทดสอบกราฟจัดอันดับ + ป้ายแกนที่ถูกตัด) */
 /** วันงานย้อนหลัง n วันจากวันนี้ (เวลาไทย) — ให้รายงานย้อนหลังที่ default 30 วันมีข้อมูล */
 const _recentDay = (n) => new Date(Date.now() + 7 * 3600e3 - 8 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
@@ -891,6 +898,19 @@ const TABLE_FIXED = {
       seq: 4, mat_no: '19999999', part_name: 'พาร์ทที่ยังไม่มี cycle time', qty_plan: 120,
       machine_no: null, die_no: null, status: 'planned', prod_order_id: null,
       est_min: null, setup_min_est: null, note: null, planned_by: 'ทีมวางแผน' },
+    /* 🧲 ล็อตที่ "ตรึงเวลาเริ่ม" ไว้เอง (01/12) — เปิดสาขา pinned ของไทม์ไลน์จัดแผน
+       🔴 ตัวนี้ตรึงนาทีที่ 30 ทั้งที่ของก่อนหน้ายังไม่จบ ⇒ เปิดสาขา `pinOverlap` ด้วย
+          (กรอบส้มที่กล่อง + ตัวนับบนบรรทัดความจริง) **ห้ามถอด** */
+    { id: 'pl-5', work_date: PLAN_WORK_DATE, shift: 'day', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 5, mat_no: '10101002', part_name: 'BRKT RAD SUPT UPR LH', qty_plan: 120,
+      machine_no: 'SW10', die_no: 'D-1002', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน', start_offset_min: 30 },
+    /* 🔴 ตรึงไว้กับ "กะที่ไม่อยู่ในกรอบที่ดู" — เปิดสาขา `pinOrphanCount`
+       (ระบบต้องถอยไปคิดตามคิว **แล้วเขียนบนจอ** ห้ามแกล้งว่ายังตรึงอยู่) */
+    { id: 'pl-6', work_date: '2026-07-01', shift: 'night', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 6, mat_no: '10101001', part_name: 'BRKT RAD SUPT UPR RH', qty_plan: 60,
+      machine_no: 'SW10', die_no: 'D-1001', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน', start_offset_min: 90 },
   ],
   break_policies: [
     { id: 'bp-1', name_th: 'ประชุมแถวกะเช้า', name_en: 'Morning Line Meeting', shift: 'day',

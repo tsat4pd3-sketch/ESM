@@ -13537,6 +13537,61 @@ test('🛡️ mo-accept-uid-self-only — ห้าม stamp uid ของคน
     + '   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน\n');
 });
 
+/* ── 🧲 plan-timeline-never-silent (01/12 · user "ขยับจัดแผนแบบ drag&drop ไม่เห็นได้เลย") ──
+   ไทม์ไลน์ลากสลับลำดับใน `/production-plan?tab=lots` เดิมเรนเดอร์ด้วย
+     {rec.rows.length > 0 && frame.startMs && ( …การ์ด… )}
+   ⇒ ไม่เข้าเงื่อนไข = **การ์ดทั้งใบหายไปโดยไม่มีข้อความ**
+   เคสจริง: ล็อตล่าสุดในระบบ 27/11 แต่เปิดหน้าวันที่ 01/12 ⇒ `rec.rows` ว่าง ⇒ จอว่าง
+   ⇒ คนเข้าใจว่า **ระบบไม่มีฟีเจอร์ลาก** ทั้งที่มีมานานแล้ว
+   (กฎความซื่อสัตย์ของจอ: ข้อมูลไม่พอ **ต้องเขียนบนจอ · ห้ามซ่อนแผง**) */
+test('🛡️ plan-timeline-never-silent — วาดไทม์ไลน์จัดแผนไม่ได้ ต้องบอกเหตุผล ห้ามซ่อนเงียบ', () => {
+  const rel = 'src/components/ProdLotPlanner.jsx';
+  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  /* ต้องมีสาขา "วาดไม่ได้" คู่กับสาขาที่วาดได้ */
+  assert.match(code, /!\(rec\.rows\.length > 0 && frame\.startMs\)/,
+    `\n\n❌ ${rel} ไม่มีสาขา "วาดไทม์ไลน์ไม่ได้" — การ์ดจะหายเงียบเมื่อไม่มีล็อต/ไม่มีกรอบกะ\n`
+    + '   (user 01/12 เข้าใจว่าระบบไม่มีฟีเจอร์ลาก ทั้งที่มีอยู่แล้ว)\n');
+  /* และต้องแยกเหตุผล 2 แบบ ไม่ใช่ข้อความเดียวคลุม */
+  assert.match(code, /ยังไม่มีล็อตในขอบเขตนี้/, `\n\n❌ ${rel} ไม่ได้บอกเคส "ไม่มีล็อต"\n`);
+  assert.match(code, /คิดกรอบกะของขอบเขตนี้ไม่ได้/, `\n\n❌ ${rel} ไม่ได้บอกเคส "ไม่มีกรอบกะ"\n`);
+});
+
+/* ── 🧲 plan-pin-base-single-entry (01/12 · user เลือกแบบ ค "ลากตามเวลาจริง + ข้ามกะ/ข้ามวัน") ──
+   `production_plan_lots.start_offset_min` = **นาทีจากต้นกะของล็อตตัวเอง** ไม่ใช่จากต้นกรอบที่ดู
+   กับดัก: หน้าไหนอ่าน `lot.start_offset_min` แล้วบวกกับ `startMs` ของกรอบเอง จะได้เวลาถูก
+   เฉพาะตอนเปิดหน้าวันเดียวกับกะนั้น — เปิดวันอื่น (กรอบเริ่มคนละจุด) กล่องที่ตรึงไว้
+   **เดินหนีไปวางผิดเวลาเงียบๆ** โดยที่หน้าตายังดูปกติทุกอย่าง
+   ⇒ เจ้าของกฎ = `src/utils/planTimeline.js` (`pinnedOffsetMin` · `makePinBase` · `pinLotToSeg`)
+      หน้าอื่นส่ง `pinBase` เข้า `layoutLots` เท่านั้น ห้ามอ่านช่องนี้เอง */
+test('🛡️ plan-pin-base-single-entry — "นาทีที่ตรึงไว้" อ่านผ่านของกลางเท่านั้น', () => {
+  const owner = 'src/utils/planTimeline.js';
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => relative(ROOT, f).split('\\').join('/') !== owner);
+  const bad = [];
+  for (const f of files) {
+    const code = stripComments(readFileSync(f, 'utf8'));
+    /* `.start_offset_min` = อ่านจากอ็อบเจกต์ล็อต · สตริงใน select (`'…start_offset_min'`) ไม่เข้าข่าย */
+    if (/\.start_offset_min\b/.test(code)) bad.push(relative(ROOT, f).split('\\').join('/'));
+  }
+  assert.deepEqual(bad, [],
+    `\n\n❌ อ่าน \`.start_offset_min\` เองใน: ${bad.join(', ')}\n`
+    + `   กฎ: นาทีที่ตรึงไว้นับจาก **ต้นกะของล็อตเอง** ⇒ ต้องผ่าน \`${owner}\`\n`
+    + '   (`pinnedOffsetMin()` อ่านค่า · `makePinBase()` หาต้นกะ · `pinLotToSeg()` ตรึง/ย้ายกะ)\n'
+    + '   บวกกับต้นกรอบที่กำลังดูเอง = เปิดหน้าคนละวันแล้วกล่องที่ตรึงไว้วางผิดเวลาเงียบๆ\n');
+});
+
+/* ตรึงเวลาแล้วชน/หาต้นกะไม่เจอ = แผนที่เป็นไปไม่ได้ ⇒ จอต้องเขียนบอก ห้ามเก็บไว้ใน tooltip */
+test('🛡️ plan-pin-conflict-visible — ล็อตที่ตรึงแล้วชน/กำพร้า ต้องขึ้นบนจอ', () => {
+  const rel = 'src/components/PlanTimeline.jsx';
+  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  for (const k of ['pinOverlapCount', 'pinOrphanCount', 'pinnedCount']) {
+    assert.ok(code.includes(`lay.${k}`),
+      `\n\n❌ ${rel} ไม่ได้เขียน \`lay.${k}\` บนจอ\n`
+      + '   กฎ: ตรึงเวลาแล้วชนใบก่อนหน้า = เครื่องทำพร้อมกันไม่ได้ · ตรึงกับกะนอกกรอบ = ระบบคิดให้แทน\n'
+      + '   ทั้ง 2 อย่างเปลี่ยนความหมายของแผน ⇒ ต้องอยู่บนจอ (กฎความซื่อสัตย์ของจอ)\n');
+  }
+});
+
 /* ── 🛡️ snapshot ที่ 4: ตรึงคำตัดสินของทะเบียนประเภทลงรายแถว (2026-12-01) ────────────────
    ที่มา: ไล่ทั้งระบบตามคำสั่ง user ("ยังมีที่ไหนคิดย้อนหลังไม่ได้อีก") แล้วพบตัวใหญ่สุด —
      `dr_downtime_types` 92 แถว **แก้ 63 แถวใน 90 วัน** · `dr_defect_types` 32 แถว **แก้ 27**
@@ -13629,6 +13684,10 @@ test('🛡️ am-tech-insp-excluded — ตัวตัดสินใบ AM ข
   }
   const board = stripComments(readFileSync(join(ROOT, 'src/lib/dailyAmBoard.js'), 'utf8'));
   assert.match(board, /applyTechPending\(resultByJig/, '\n\n❌ loadDailyAm ไม่ใส่ข้อช่างค้าง — เครื่องขึ้นครบทั้งที่ช่างยังไม่ตรวจ\n');
+  // 🔔 02/12 — ตัวเตือนข้อช่างค้างต้องตัดสินด้วย techAlertSplit (สำเนาใน amRun.js · parity test) และยิงเรื่อง am_tech_pending ในแอปเท่านั้น
+  const scan = stripComments(readFileSync(join(ROOT, 'supabase/functions/pm-daily-scan/index.ts'), 'utf8'));
+  assert.match(scan, /techAlertSplit\(/, '\n\n❌ pm-daily-scan ไม่ได้ใช้ techAlertSplit ตัดสินข้อช่างค้าง — กติกาจะเพี้ยนจากจอ\n');
+  assert.match(scan, /event: 'am_tech_pending'[\s\S]{0,200}send-event-notification|EVENT_URL/, '\n\n❌ เตือนข้อช่างค้างต้องผ่าน send-event-notification (ในแอป)\n');
 });
 
 /* ── 🛡️ snapshot ที่ 5: สังกัด ณ วันที่เช็คชื่อ (2026-12-02) ──────────────────────────────
