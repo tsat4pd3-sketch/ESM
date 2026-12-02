@@ -170,6 +170,23 @@ push เข้า main วันละถึง 31 ครั้ง (หลาย
 · ต้องมี: TLS (ใบรับรอง) · ทางเข้าจากนอกโรงงาน (คนใช้มือถือ 4G/5G จริง — วัดได้ 679 IP เมื่อ 13/10)
 · ⚠️ `vite:preloadError` auto-reload ใน `src/main.jsx` ต้องยังทำงาน (ไฟล์ chunk เก่าหายหลัง deploy)
 
+### 🐳 Docker image สำหรับขั้น 1 — ขึ้น INET (2026-12-02 · คำสั่ง user)
+
+ไฟล์: `Dockerfile` · `.dockerignore` · `deploy/nginx/default.conf` — **ไม่แตะโค้ดแอป ไม่แตะ `render.yaml`**
+(Render ยังเป็นตัวหลักจนกว่าจะสลับ DNS)
+
+- **multi-stage:** `node:22` รัน `npm run build` ตัวเต็ม (ด่านครบ) → `nginx-unprivileged` พอร์ต **8080** (ไม่ใช้ root)
+- **edition:** `--build-arg EDITION=esm` (default · `dist/`) หรือ `nm` (`dist-nm/`) — 1 image ต่อ 1 เว็บ เหมือน Render 2 service
+- **ค่า Supabase = build-arg** (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` บังคับ · DR ว่างได้ = ค่าตั้งต้นใน
+  `supabaseClient.js`) — Vite อบลง JS ⇒ **เปลี่ยนคีย์ = build ใหม่** · 🔴 **ห้ามใส่ `service_role`**
+- **nginx ถอดแบบ `render.yaml`:** `/assets/*` immutable 1 ปี · `/mediapipe/*` 30 วัน · ที่เหลือ `no-cache` · SPA rewrite
+  · 🔴 **`/assets/` ที่ไม่มีไฟล์ = 404 ห้าม fallback เป็น index.html** (ไม่งั้น `vite:preloadError` ไม่ทำงานหลัง deploy)
+  · 🔴 **แก้กติกา cache/rewrite ที่ไฟล์ใดไฟล์หนึ่ง ต้องแก้อีกไฟล์ด้วย** จนกว่าจะเลิก Render
+- `/healthz` = 200 (ให้ LB/HEALTHCHECK ใช้) · TLS **ไม่อยู่ใน image** — ให้ LB/reverse proxy ของ INET ทำ
+- ไม่มี `.git` ใน context ⇒ `gen-changelog` คง `public/changelog.json` ที่ commit ไว้ (จอ `/program-update` = ณ commit ล่าสุดที่ generate)
+- ⚠️ **หน้าต่าง deploy ยังใช้** — สลับ image บน INET = เหมือน deploy Render (แท็บที่เปิดค้างโหลด chunk ใหม่) ⇒ ทำช่วงพัก/นอกกะ
+- ยังไม่มี: pipeline build/push อัตโนมัติ (รอรู้ว่า INET ใช้ registry/บริการตัวไหน) · ยังไม่เคย build จริงบนเครื่องที่มี docker
+
 **ขั้น 2 — self-host Supabase (ความเสี่ยงสูง ห้ามเริ่มจนครบเงื่อนไข)**
 🔴 **เงื่อนไขที่ต้องมีครบก่อน ขาดข้อใดข้อหนึ่ง = ยังไม่ย้าย:**
 1. **มีคนดูแลจริง** (ไม่ใช่ AI session) — patch security · ต่ออายุใบรับรอง · ดู log
