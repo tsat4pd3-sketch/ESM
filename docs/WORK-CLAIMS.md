@@ -23,7 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-02 · OT วันทำงานเชื่อเช็คชื่อจริง (ใบจองไม่นับเป็นวัน OT) · แตะ: `src/utils/otSummary.js` · `src/pages/WorkforceInsight.jsx` · `src/components/ObeyaSqdcmBoard.jsx` (ส่วน OT แกน C) · `docs/modules/workforce-insight.md` · `docs/modules/obeya.md`
+- หลัก · เริ่ม 2026-12-02 · Obeya SQDCM ขอบเขตแถวเช็คชื่อ: จุดงานว่าง → ถอยไปสังกัดที่ตรึง/ทะเบียนคน (S/M/C ทุก CC ขึ้นเลขเดียวกัน) · แตะ: `src/components/ObeyaSqdcmBoard.jsx` · function `obeya_attendance_rollup` (MAIN) · `supabase/migrations/20261202b_obeya_attendance_rollup_emp_line_main.sql` · `audit/mockSupabase.js` (แถว daily_production_logs/OBEYA_ATTEND) · `docs/modules/obeya.md`
 - หลัก · เริ่ม 2026-12-02 · Daily Checker มาตรฐาน รอบ 3: **BBS** (ติ๊กมือวันนี้เท่านั้น · เติม PPE ย้อนได้ในเดือน · สแกนบัตร · ย้าย ส.ค.–พ.ย. เข้า wf_grid) · แตะ: `src/pages/BbsCheck.jsx` `src/components/WfGridSheet.jsx` `src/utils/checkGrid.js` · Main `wf_grid_cells` (+updated_by_code · trigger bbs_grid) `wf_grid_sheets` (เติมใบ ส.ค.–พ.ย.) · `docs/modules/bbs-safety.md`
 
 ## ต้องคุยกัน
@@ -31,6 +31,10 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
 
 ## บันทึก (ใหม่อยู่บนสุด)
+
+- 2026-12-02 · หลัก · workflow build+push Docker image สำหรับ INET container service: `.github/workflows/docker-image.yml` (กดเอง · build → smoke test → push · GHCR ตั้งต้น / INET registry ผ่าน secret · tag sha7) · 📄 `docs/modules/deploy.md` §Docker image · ไม่แตะโค้ดแอป · ไม่มี migration
+- 2026-12-02 · หลัก · Docker image สำหรับขึ้น INET (ขั้น 1 static): `Dockerfile` (node:22 build ตัวเต็ม → nginx-unprivileged :8080 · `EDITION=esm|nm` · Supabase เป็น build-arg) · `deploy/nginx/default.conf` (ถอดแบบ cache/rewrite จาก render.yaml · `/assets` 404 จริง · `/healthz`) · `.dockerignore` · 📄 `docs/modules/deploy.md` §Docker image · ไม่แตะโค้ดแอป · ไม่มี migration · ยังไม่เคย build บนเครื่องที่มี docker
+- 2026-12-02 · หลัก · OT วันทำงานเชื่อเช็คชื่อจริง: `utils/otSummary.js` ใบจองวันทำงานไม่สร้างวัน OT (ให้แค่ชื่องาน) · วันหยุดมาจริง = วัน OT · ไม่มา = ไม่นับ · `/workforce-insight` ป้าย/checkbox เฉพาะวันหยุด · แผ่น C เขียน "จองแต่ไม่ได้ติ๊กมา" · ไม่มี migration
 
 - 2026-12-02 · หลัก · Obeya แผ่น C ค่า OT รอบ 2: วันหยุดนับคนมาจริง (`is_present`) ไม่ดูช่องติ๊ก · ไม่มา = ไม่นับ · ขอบเขตย่อยตัดแถวไม่ระบุจุดงาน + เขียนบนจอ · ไฟล์หลัก `src/utils/otCost.js` `src/components/ObeyaSqdcmBoard.jsx` · migration `20261202_obeya_attendance_rollup_present_main.sql` (MAIN · apply แล้ว) · ด่าน `obeya-ot-cost-scoped-attend`
 - 2026-12-02 · หลัก · **i18n รอบ 14** โหมด EN: codemod JSX ที่เหลือ 147 ไฟล์ 1,100 จุด · ใบพิมพ์/export ที่ไม่ใช่ฟอร์มควบคุม 11 ไฟล์ 405 จุด (ฟอร์ม FM-xxx คงไทยตามคำตัดสิน user) · ด่านใหม่ `i18nRawThai.test.mjs` (babel scan · @babel/parser+traverse เป็น devDependencies) · en.js +829 คีย์ · ไฟล์หลัก `src/i18n/en.js` `src/utils/__tests__/i18nRawThai.test.mjs` `docs/modules/i18n.md` §รอบ 14 `docs/modules/build-gates.md` · ไม่มี migration
