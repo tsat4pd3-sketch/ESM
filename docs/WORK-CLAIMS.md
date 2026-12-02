@@ -23,11 +23,14 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-02 · Obeya แผ่น C ค่า OT: วันหยุดนับคนมาจริง + ขอบเขตย่อยไม่นับแถวไม่ระบุจุดงาน · แตะ: `src/utils/otCost.js` · `src/components/ObeyaSqdcmBoard.jsx` (เฉพาะส่วน OT แกน C) · function `obeya_attendance_rollup` (MAIN) · `supabase/migrations/20261202_obeya_attendance_rollup_present_main.sql` · `docs/modules/obeya.md`
 
 ## ต้องคุยกัน
 
+- หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
+
 ## บันทึก (ใหม่อยู่บนสุด)
+
+- 2026-12-02 · หลัก · Obeya แผ่น C ค่า OT รอบ 2: วันหยุดนับคนมาจริง (`is_present`) ไม่ดูช่องติ๊ก · ไม่มา = ไม่นับ · ขอบเขตย่อยตัดแถวไม่ระบุจุดงาน + เขียนบนจอ · ไฟล์หลัก `src/utils/otCost.js` `src/components/ObeyaSqdcmBoard.jsx` · migration `20261202_obeya_attendance_rollup_present_main.sql` (MAIN · apply แล้ว) · ด่าน `obeya-ot-cost-scoped-attend`
 - 2026-12-02 · หลัก · **i18n รอบ 14** โหมด EN: codemod JSX ที่เหลือ 147 ไฟล์ 1,100 จุด · ใบพิมพ์/export ที่ไม่ใช่ฟอร์มควบคุม 11 ไฟล์ 405 จุด (ฟอร์ม FM-xxx คงไทยตามคำตัดสิน user) · ด่านใหม่ `i18nRawThai.test.mjs` (babel scan · @babel/parser+traverse เป็น devDependencies) · en.js +829 คีย์ · ไฟล์หลัก `src/i18n/en.js` `src/utils/__tests__/i18nRawThai.test.mjs` `docs/modules/i18n.md` §รอบ 14 `docs/modules/build-gates.md` · ไม่มี migration
 - 2026-12-02 · หลัก · **snapshot ที่ 5 — ตรึงสังกัด ณ วันที่เช็คชื่อ** (`daily_production_logs` + `emp_section`/`emp_team`/`emp_line_id`/`emp_org_node_id`) · วัดก่อนทำจาก `audit_log` 90 วัน: ย้ายสังกัด **387 คนจาก 421 · 757 ครั้ง** ⇒ สรุปย้อนหลังรายหน่วยไหลตามคนที่ย้าย · ตัวอ่านจุดเดียว `src/utils/checkinUnit.js` (ค่าที่ตรึงชนะทะเบียนสด · null = ถอยไปสด · ห้าม backfill) · เขียนที่ `checkinLogRow` ทางเดียว · แปลงคิวรีช่วงวัน: Report ×3 · Dashboard · linePeopleMap (ยกเว้นคิวรีวันเดียว: DeptHub/Management/MorningMeeting พร้อมเหตุผลใน ALLOW) · ด่าน `checkin-unit-cols` + 8 เทส · 📄 `docs/modules/checkin-unit-stamp.md` · migration `20261202_checkin_unit_stamp_main.sql` (MAIN · apply แล้ว)
 - 2026-12-02 · หลัก · **เตือนข้อช่าง AM ค้าง** (ในแอป · leader+supervisor ของส่วนงานไลน์ ชุดเดียวกับส้ม AM): ทุกกะ/รายวัน = 60 นาทีหลังเครื่องเริ่มผลิต · สัปดาห์/เดือน = วันสุดท้ายของรอบ · ไลน์ละครั้งต่อกะ · กติกา `techAlertSplit()` (`src/utils/amChecker.js` · สำเนา `amRun.js` · ด่าน parity) · edge `pm-daily-scan` v10 · migration `20261202_am_tech_pending_notify_main.sql` (MAIN · ลงแล้ว) · 📄 `docs/modules/pm-hub-check-setup.md`

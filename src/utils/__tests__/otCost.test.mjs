@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { otHoursOfLog, otCostOf, otCostYearRows, otMultiplierOf, OT_HOURS } from '../otCost.js';
+import { otHoursOfLog, otCostOf, otCostYearRows, otMultiplierOf, otCandidate, OT_HOURS } from '../otCost.js';
 
 test('ชั่วโมง OT ต่อคน-วัน = กติกาเดียวกับใบ OT /checkin (เช้า 2 · เช้าขยาย 5 · ดึก 2 · วันหยุดตามใบจอง/8)', () => {
   assert.equal(otHoursOfLog({ has_ot: false }), 0);
@@ -31,6 +31,7 @@ test('otCostOf: 12 คน × 2 ชม. × 50 × 1.5 = 1,800 · วันหย�
   const r = otCostOf({ logs, rate: 50, dayTypeOf: d => cal[d] || null, bookingHoursOf: (e, d) => (e === 'h1' && d === '2026-11-08' ? 10 : null) });
   assert.equal(r.unknownRate, false);
   assert.equal(r.rows, 14);
+  assert.equal(r.holidayUnticked, 0); assert.equal(r.absentTicked, 0);
   assert.equal(r.byDate['2026-11-03'].baht, 1800);
   assert.equal(r.byDate['2026-11-03'].mult, 1.5);
   assert.equal(r.byDate['2026-11-08'].baht, (10 + 8) * 50 * 2);
@@ -56,4 +57,40 @@ test('โหมดปี: แถว RPC นับคน-วันแยกชน
   assert.deepEqual(y.rows, [{ m: '2026-01', dt: 0, ng: 0, ot: 975 + 1400 }]);
   assert.equal(y.approx, true); assert.equal(y.legacy, true); assert.equal(y.unknownRate, false);
   assert.equal(otCostYearRows(rows, 0).unknownRate, true);
+});
+
+test('⭐ 02/12 วันหยุด = ทุกคนที่มาจริงนับ OT ทั้งกะ (ไม่ดูช่องติ๊ก) · ไม่มา = ไม่นับแม้ติ๊กค้าง · ไม่มีฟิลด์ is_present = ถือว่ามา', () => {
+  // otHoursOfLog
+  assert.equal(otHoursOfLog({ has_ot: false, is_present: true, shift: 'day' }, { holiday: true }), 8);        // มาวันหยุด ไม่ติ๊ก → 8 ชม.
+  assert.equal(otHoursOfLog({ has_ot: false, is_present: true, shift: 'day' }, { holiday: true, bookingHours: 10 }), 10);
+  assert.equal(otHoursOfLog({ has_ot: false, is_present: false, shift: 'day' }, { holiday: true }), 0);       // ไม่มา
+  assert.equal(otHoursOfLog({ has_ot: true, is_present: false, shift: 'day' }, { holiday: true }), 0);        // ติ๊กค้างแต่ไม่มา
+  assert.equal(otHoursOfLog({ has_ot: true, is_present: false, shift: 'day' }), 0);                           // วันทำงานก็ไม่นับ
+  assert.equal(otHoursOfLog({ has_ot: false, shift: 'day' }, { holiday: true }), 0);                          // ไม่รู้ว่ามาไหม + ไม่ติ๊ก = ไม่นับ
+  assert.equal(otHoursOfLog({ has_ot: true, shift: 'day' }, { holiday: true }), 8);                           // ผู้เรียกเก่า (ไม่ส่ง is_present) เดิมเป๊ะ
+  assert.equal(otHoursOfLog({ has_ot: false, is_present: true, shift: 'day' }), 0);                           // วันทำงาน มาแต่ไม่ติ๊ก = ไม่มี OT
+  // otCostOf รวม
+  const cal = { '2026-11-14': 'ot2' };
+  const logs = [
+    { work_date: '2026-11-14', employee_id: 'a', shift: 'day', has_ot: true, is_present: true },    // ติ๊ก+มา → 8×50×2 = 800
+    { work_date: '2026-11-14', employee_id: 'b', shift: 'day', has_ot: false, is_present: true },   // มาไม่ติ๊ก → 800 (holidayUnticked)
+    { work_date: '2026-11-14', employee_id: 'c', shift: 'night', has_ot: true, is_present: false }, // ติ๊กค้าง ไม่มา → 0 (absentTicked)
+    { work_date: '2026-11-14', employee_id: 'd', shift: 'day', has_ot: false, is_present: false },  // ไม่มา ไม่ติ๊ก → 0
+    { work_date: '2026-11-16', employee_id: 'a', shift: 'day', has_ot: true, is_present: false },   // วันทำงาน ติ๊กค้าง ไม่มา → 0
+    { work_date: '2026-11-16', employee_id: 'b', shift: 'day', has_ot: false, is_present: true },   // วันทำงาน มาไม่ติ๊ก → 0
+    { work_date: '2026-11-16', employee_id: 'e', shift: 'night', has_ot: true, is_present: true },  // 2×50×1.5 = 150
+  ];
+  const r = otCostOf({ logs, rate: 50, dayTypeOf: d => cal[d] || null });
+  assert.equal(r.rows, 3);
+  assert.equal(r.byDate['2026-11-14'].baht, 1600);
+  assert.equal(r.byDate['2026-11-16'].baht, 150);
+  assert.equal(r.baht, 1750);
+  assert.equal(r.holidayRows, 2); assert.equal(r.holidayGuess, 2); assert.equal(r.holidayUnticked, 1);
+  assert.equal(r.absentTicked, 2);
+  // otCandidate = ตัวนับแถวที่ถูกตัดด้วยขอบเขต
+  assert.equal(otCandidate({ has_ot: true, is_present: true }), true);
+  assert.equal(otCandidate({ has_ot: false, is_present: true }), true);
+  assert.equal(otCandidate({ has_ot: true, is_present: false }), false);
+  assert.equal(otCandidate({ has_ot: false }), false);
+  assert.equal(otCandidate(null), false);
 });

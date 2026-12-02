@@ -13744,3 +13744,16 @@ test('🛡️ checkin-unit-cols — คิวรีเช็คชื่อท�
     + '            logLineIdOf / logOrgNodeOf (`utils/checkinUnit.js`) — ค่าที่ตรึงชนะทะเบียนสด\n\n'
     + bad.map(b => '   • ' + b).join('\n') + '\n');
 });
+
+/* 🛡️ obeya-ot-cost-scoped-attend (2026-12-02)
+   user ทัก *"OT ที่สรุป บางวันดูเยอะจนตกใจ"* — ขอบเขตย่อย (CC/ส่วนงาน) นับแถวเช็คชื่อที่ไม่ระบุจุดงาน (10–40% ของคน OT/วัน)
+   เข้าทุกหน่วย เพราะ `fAttend` ตั้งใจคงแถวไม่รู้ไลน์ไว้ให้แกน S/M ⇒ แกน C (เงิน) ต้องใช้ชุดที่ตัดแถวไม่รู้ไลน์ (`fAttendC`/`yAttendC`)
+   แล้วเขียนบนจอว่าตัดกี่คน-วัน · ใช้ชุดของ S/M กับเงิน = หน่วยเล็กโชว์ OT ของทั้งโรงงานเงียบๆ (📄 docs/modules/obeya.md §ค่า OT รอบ 2) */
+test('🛡️ obeya-ot-cost-scoped-attend — แกน C ของ SQDCM ต้องคิดค่า OT จากแถวเช็คชื่อที่ตัดแถวไม่รู้ไลน์แล้ว', () => {
+  const code = stripComments(readFileSync(join(ROOT, 'src/components/ObeyaSqdcmBoard.jsx'), 'utf8'));
+  assert.match(code, /otCostOf\(\s*\{\s*logs:\s*fAttendC\b/, 'otCostOf ต้องรับ logs: fAttendC (ไม่ใช่ fAttend)');
+  assert.match(code, /otCostYearRows\(\s*yAttendC\b/, 'otCostYearRows ต้องรับ yAttendC (ไม่ใช่ yAttend)');
+  assert.doesNotMatch(code, /otCostOf\(\s*\{\s*logs:\s*fAttend\b[^C]/, 'ห้ามคิดเงิน OT จาก fAttend ตรงๆ');
+  assert.match(code, /ไม่ระบุจุดงาน[^\n]*ไม่ได้นับ/, 'ต้องเขียนบนจอว่าตัดแถวไม่ระบุจุดงานกี่คน-วัน');
+});
+

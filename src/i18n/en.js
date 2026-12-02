@@ -20454,6 +20454,13 @@ const EN = {
   'ยืนยันเซ็น': 'Confirm signing',
   'เซ็นในนาม': 'Signing as',
   'ผลที่จะเกิด': 'Effect',
+  /* ── Obeya แกน C ค่า OT: วันหยุดนับคนมาจริง · ขอบเขตย่อยตัดแถวไม่ระบุจุดงาน (02/12) ── */
+  'ไม่ระบุจุดงาน': 'no workstation',
+  'ไม่ได้นับ': 'not counted',
+  'วันหยุด = ทุกคนที่มาจริงนับ OT ทั้งกะ (ไม่ดูช่องติ๊ก OT) · ไม่มา = ไม่นับแม้ติ๊กค้าง': 'Holidays: everyone actually present counts as a full-shift OT (the OT tick is ignored) · absent = not counted even if ticked',
+  'มาวันหยุดแต่ไม่ได้ติ๊ก OT': 'present on a holiday without the OT tick',
+  'ติ๊ก OT แต่ไม่มา (ไม่นับ)': 'OT ticked but absent (not counted)',
+  'แถวเช็คชื่อที่ไม่ระบุจุดงาน นับเฉพาะเมื่อดู ทั้งโรงงาน': 'attendance rows with no workstation are counted only in the whole-plant view',
 
   /* ── รอบ 14 (02/12) · JSX text/attribute/ข้อความประกอบใน JSX ที่ยังไทยดิบ (codemod) ── */
   "หน้าก่อนหน้า": "Previous page",
