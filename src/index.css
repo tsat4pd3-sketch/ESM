@@ -1343,10 +1343,11 @@ body.esm-tv-shell .tv-hide { display: none !important; }
   50%  { transform: rotateY(-90deg);  filter: brightness(.8);  opacity: 1; }
   100% { transform: rotateY(-180deg); filter: brightness(.7);  opacity: 0; }
 }
+/* 02/12 user "กดฝั่งซ้าย (ย้อน) เหมือนกระตุก" — เดิมเริ่มที่ -180° + backface hidden ⇒ ครึ่งแรกมองไม่เห็นอะไรเลย (จอนิ่ง 0.45 วิ แล้วโผล่)
+   ⇒ เริ่มที่ขอบสัน (-90°) แล้วพับลงมาทับเต็มเวลา · เห็นการเคลื่อนไหวตั้งแต่เฟรมแรกเหมือนฝั่งไป */
 @keyframes book-turn-prev {
-  0%   { transform: rotateY(-180deg); filter: brightness(.7);  opacity: 0; }
-  50%  { transform: rotateY(-90deg);  filter: brightness(.8);  opacity: 1; }
-  100% { transform: rotateY(0deg);    filter: brightness(1);   opacity: 1; }
+  0%   { transform: rotateY(-90deg);  filter: brightness(.75); }
+  100% { transform: rotateY(0deg);    filter: brightness(1); }
 }
 @media (prefers-reduced-motion: reduce) { .book-turn { animation-duration: 1ms !important; } }
 html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }

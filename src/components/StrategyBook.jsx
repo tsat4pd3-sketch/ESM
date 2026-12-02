@@ -71,11 +71,13 @@ export function Book({ url, title }) {
             {/* พื้น: ไป = หน้าใหม่ (ถูกเปิดเผยใต้แผ่นที่พลิกออก) · กลับ = หน้าเดิม (แผ่นก่อนหน้าพับกลับมาทับ) */}
             <img className="book-page" src={list[turning && dir < 0 ? from : cur]} alt={`${title} ${tr('หน้า')} ${cur + 1}`}
               onClick={(e) => { if (turning) return; const r = e.currentTarget.getBoundingClientRect(); go(e.clientX - r.left > r.width / 2 ? cur + 1 : cur - 1); }}
+              onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const right = e.clientX - r.left > r.width / 2;
+                e.currentTarget.style.cursor = (right ? cur < list.length - 1 : cur > 0) ? 'pointer' : 'default'; }}   /* หน้าแรกฝั่งซ้าย / หน้าสุดท้ายฝั่งขวา = กดไม่ได้ ห้ามโชว์มือ */
               style={{ ...pageStyle, cursor: 'pointer' }} />
             {turning && (
               <img key={`${from}>${cur}`} className="book-page book-turn" src={list[dir > 0 ? from : cur]} alt="" aria-hidden="true" onAnimationEnd={endTurn}
                 style={{ ...pageStyle, position: 'absolute', inset: 0, transformOrigin: 'left center', backfaceVisibility: 'hidden', pointerEvents: 'none',
-                  animation: `${dir > 0 ? 'book-turn-next' : 'book-turn-prev'} .9s cubic-bezier(.45,.05,.35,1) forwards` }} />
+                  animation: dir > 0 ? 'book-turn-next .9s cubic-bezier(.45,.05,.35,1) forwards' : 'book-turn-prev .6s cubic-bezier(.2,.6,.35,1) forwards' }} />
             )}
           </div>
           <div style={{ height: BAR - 6, display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: 'var(--text2)' }}>
