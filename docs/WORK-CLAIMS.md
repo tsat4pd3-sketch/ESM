@@ -23,13 +23,14 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-02 · Obeya SQDCM ขอบเขตแถวเช็คชื่อ: จุดงานว่าง → ถอยไปสังกัดที่ตรึง/ทะเบียนคน (S/M/C ทุก CC ขึ้นเลขเดียวกัน) · แตะ: `src/components/ObeyaSqdcmBoard.jsx` · function `obeya_attendance_rollup` (MAIN) · `supabase/migrations/20261202b_obeya_attendance_rollup_emp_line_main.sql` · `audit/mockSupabase.js` (แถว daily_production_logs/OBEYA_ATTEND) · `docs/modules/obeya.md`
 
 ## ต้องคุยกัน
 
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
 
 ## บันทึก (ใหม่อยู่บนสุด)
+
+- 2026-12-02 · หลัก · Obeya SQDCM ขอบเขตแถวเช็คชื่อ: จุดงานว่าง → ถอยไป `emp_line_id` → `employees.line_id` (`lineOfLog` · utils/checkinUnit.js) ทั้ง S/M/C · RPC `obeya_attendance_rollup` เพิ่ม `emp_line` (MAIN apply แล้ว · `20261202b_…emp_line_main.sql`) · mock เติมสังกัด
 
 - 2026-12-02 · หลัก · workflow build+push Docker image สำหรับ INET container service: `.github/workflows/docker-image.yml` (กดเอง · build → smoke test → push · GHCR ตั้งต้น / INET registry ผ่าน secret · tag sha7) · 📄 `docs/modules/deploy.md` §Docker image · ไม่แตะโค้ดแอป · ไม่มี migration
 - 2026-12-02 · หลัก · Docker image สำหรับขึ้น INET (ขั้น 1 static): `Dockerfile` (node:22 build ตัวเต็ม → nginx-unprivileged :8080 · `EDITION=esm|nm` · Supabase เป็น build-arg) · `deploy/nginx/default.conf` (ถอดแบบ cache/rewrite จาก render.yaml · `/assets` 404 จริง · `/healthz`) · `.dockerignore` · 📄 `docs/modules/deploy.md` §Docker image · ไม่แตะโค้ดแอป · ไม่มี migration · ยังไม่เคย build บนเครื่องที่มี docker
