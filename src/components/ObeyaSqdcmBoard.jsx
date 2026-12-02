@@ -53,7 +53,7 @@ import { toast } from './Toast';
 import { can } from '../utils/permissions';
 import { dtBucketName, buildDtIndex } from '../utils/downtimeCategory';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
-import { otCostOf, otCostYearRows, otRateText } from '../utils/otCost';   // 💸 26/11 ค่า OT = ก้อนที่ 3 ของแกน C
+import { otCostOf, otCostYearRows, otRateText, otCandidate } from '../utils/otCost';   // 💸 26/11 ค่า OT = ก้อนที่ 3 ของแกน C
 import { loadCompanyCalendar, getDayType } from '../utils/companyCalendar';
 import { otPeriodMeta } from '../utils/otPeriods';
 import { moCostOf, moCostYearRows, MO_COST_EXCLUDED_STATUSES } from '../utils/moCost';   // 🔧 27/11 ค่าซ่อม MO = ก้อนที่ 4 ของแกน C
@@ -414,6 +414,13 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     () => attend.filter((a) => { const ln = lineOfStation(a.assigned_line); return !ln || lineOk(ln); }),
     [attend, lineOk, lineOfStation],
   );
+  /* 💸 02/12 แกน C (เงิน) ในขอบเขตย่อย: นับเฉพาะแถวที่รู้ไลน์ — แถว "ไม่ระบุจุดงาน" (10–40% ของคน OT ต่อวัน) เคยถูกบวกเข้าทุกหน่วย
+     ⇒ หน่วยที่มีคน OT 10 คนโชว์เหมือน 30 · แกน S/M ยังคงแถวพวกนี้ไว้ (คนละคำถาม) · ทั้งโรงงาน = ชุดเดียวกับ fAttend · จอเขียนว่าตัดกี่คน-วัน */
+  const fAttendC = useMemo(
+    () => (isPlant(scope) ? fAttend : fAttend.filter((a) => !!lineOfStation(a.assigned_line))),
+    [fAttend, scope, lineOfStation],
+  );
+  const otUnscoped = useMemo(() => (isPlant(scope) ? 0 : fAttend.reduce((n, a) => n + (!lineOfStation(a.assigned_line) && otCandidate(a) ? 1 : 0), 0)), [fAttend, scope, lineOfStation]);
 
   // ── โหมดปี: กรอง scope แถวสรุปแบบเดียวกับแถวดิบ ─────────────────────────────────
   const ySess = useMemo(() => (yr?.sessions || []).filter(r => lineOk(r.line)), [yr, lineOk]);
@@ -424,6 +431,10 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     () => (yr?.attend || []).filter((a) => { const ln = lineOfStation(a.line); return !ln || lineOk(ln); }),
     [yr, lineOk, lineOfStation],
   );
+  const yAttendC = useMemo(() => (isPlant(scope) ? yAttend : yAttend.filter((a) => !!lineOfStation(a.line))), [yAttend, scope, lineOfStation]);
+  /* คน-วันที่ถูกตัด (ปี) — RPC ให้แค่ตัวนับคนติ๊ก OT (`ot`) + วันหยุดมาจริง ⇒ ประมาณจากผลรวมฟิลด์ OT ของแถวไม่รู้ไลน์ */
+  const yOtUnscoped = useMemo(() => (isPlant(scope) ? 0 : yAttend.reduce((n, a) => n + (lineOfStation(a.line) ? 0
+    : ((Number(a.ot_day) || 0) + (Number(a.ot_ext) || 0) + (Number(a.ot_night) || 0) + (Number(a.ot_hol15) || 0) + (Number(a.ot_hol2) || 0))), 0)), [yAttend, scope, lineOfStation]);
 
   // ── เป้า OEE ของขอบเขตที่เลือก (เฉลี่ยรายกรุ๊ป — ไม่เก็บระดับ section ใน DB) ──────
   const target = useMemo(() => {
@@ -492,7 +503,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     /* 💸 ค่า OT (ประมาณการ) — ชม.จากเช็คชื่อในขอบเขต × ค่าแรงมาตรฐาน × ตัวคูณปฏิทิน (utils/otCost.js) */
     const bkHours = {};
     bookings.forEach(b => { const h = otPeriodMeta(b.ot_period)?.hours; if (h) bkHours[`${b.employee_id}|${b.work_date}`] = h; });
-    const ot = otCostOf({ logs: fAttend, rate: otRate, dayTypeOf: calReady ? getDayType : () => null, bookingHoursOf: (e, d) => bkHours[`${e}|${d}`] ?? null });
+    const ot = otCostOf({ logs: fAttendC, rate: otRate, dayTypeOf: calReady ? getDayType : () => null, bookingHoursOf: (e, d) => bkHours[`${e}|${d}`] ?? null });
     Object.entries(ot.byDate).forEach(([wd, b]) => { (byDay[wd] || (byDay[wd] = { k: wd, dt: 0, ng: 0 })).ot = Math.round(b.baht); });
     /* 🔧 ค่าซ่อม MO (ค่าที่ช่างกรอก · นับวันรับมอบ) — ขอบเขตตามไลน์ของใบ (ใบไม่ระบุไลน์ = นับเฉพาะ ทั้งโรงงาน) */
     const mo = moCostOf({ orders: moOrders.filter(o => (o.line_name ? lineOk(o.line_name) : isPlant(scope))), laborByOrder: moLabor, partsByOrder: moParts });
@@ -503,9 +514,12 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
       : (!calReady && ot.rows) ? 'อ่านปฏิทินบริษัทไม่ได้ — OT คิดที่อัตราวันทำงาน 1.5 ทุกวัน' : '';
     const series = Object.values(byDay).sort((a, b) => a.k.localeCompare(b.k))
       .map(b => ({ ...b, ot: b.ot || 0, mo: b.mo || 0, v: Math.round(b.ng + (b.ot || 0) + (b.mo || 0)) }));   // 27/11: v = เงินจ่ายจริง · dt (ค่าเสียโอกาส) วาดแยก stack
-    return { ...axisCost({ dtBaht, ngBaht, otBaht: ot.baht ?? 0, otNote, moBaht: mo.baht, moNote, series, missingRate: noRate.size, missingCost: noCost.size, sessions: fSess.length }),
-      otHours: ot.hours, otRows: ot.rows, otHolidayGuess: ot.holidayGuess, moN: mo.nCost, moNoCost: mo.nNoCost };
-  }, [fDts, fDefs, fSess, fAttend, bookings, otRate, otRateFail, calReady, moOrders, moLabor, moParts, moBad, lineOk, scope, lines, ccRates, partCost]);
+    const c = axisCost({ dtBaht, ngBaht, otBaht: ot.baht ?? 0, otNote, moBaht: mo.baht, moNote, series, missingRate: noRate.size, missingCost: noCost.size, sessions: fSess.length });
+    /* แถวที่ถูกตัดด้วยขอบเขตต้องเห็นบนจอเสมอ — ตอน note (ว่าง/คิดไม่ครบ) แทนท้ายแผ่น ก็ต้องต่อท้าย note (กฎ "กรองแถวออกแล้วต้องเขียนว่าซ่อนกี่รายการ") */
+    const unscopedTxt = otUnscoped ? `ไม่ระบุจุดงาน ${otUnscoped} คน-วัน ไม่ได้นับ` : '';
+    return { ...c, note: c.note && unscopedTxt ? `${c.note} · ${unscopedTxt}` : c.note,
+      otHours: ot.hours, otRows: ot.rows, otHolidayGuess: ot.holidayGuess, otHolidayUnticked: ot.holidayUnticked, otAbsentTicked: ot.absentTicked, otUnscoped, moN: mo.nCost, moNoCost: mo.nNoCost };
+  }, [fDts, fDefs, fSess, fAttendC, otUnscoped, bookings, otRate, otRateFail, calReady, moOrders, moLabor, moParts, moBad, lineOk, scope, lines, ccRates, partCost]);
 
   // ── โหมดปี: KPI จากผลรวมรายเดือน (obeyaYear.js) — โครงผลลัพธ์เดียวกับโหมดเดือน ─────────
   const kOeeY = useMemo(() => axisOeeYear({ rows: ySess, year, target }), [ySess, year, target]);
@@ -529,7 +543,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
       rows.push({ m: d.m, dt: 0, ng: ((Number(d.ng) || 0) - (Number(d.trial_ng) || 0)) * unit });
     });
     /* 💸 OT รายปีจาก RPC (นับคน-วันแยกชนิด · ชม.วันหยุดถือ 8 = ประมาณ) */
-    const oty = otCostYearRows(yAttend, otRate);
+    const oty = otCostYearRows(yAttendC, otRate);
     oty.rows.forEach(r => rows.push(r));
     const otNote = otRateFail ? 'โหลดค่าแรง OT ไม่ได้ — ค่า OT ไม่ถูกนับ'
       : (oty.unknownRate && yAttend.some(a => Number(a.ot) > 0)) ? 'ยังไม่ตั้งค่าแรง OT — ค่า OT ไม่ถูกนับ'
@@ -538,8 +552,10 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     const moy = moCostYearRows((yr?.mo || []).filter(r => (r.line ? lineOk(r.line) : isPlant(scope))));
     moy.rows.forEach(r => rows.push(r));
     const moNote = moBad ? 'โหลดสรุปใบ MO ไม่ได้ — ค่าซ่อมไม่ถูกนับ' : (moy.nNoCost ? `${moy.nNoCost} ใบ MO รับมอบแล้วแต่ยังไม่ลงค่าใช้จ่าย` : '');
-    return { ...axisCostYear({ rows, year, missingRate: noRate.size, missingCost: noCost.size, otNote, moNote, sessions: ySess.length }), otApprox: oty.approx, moN: moy.n - moy.nNoCost, moNoCost: moy.nNoCost };
-  }, [yDts, yDefs, ySess, yAttend, yr, otRate, otRateFail, moBad, lineOk, scope, year, lines, ccRates, partCost]);
+    const c = axisCostYear({ rows, year, missingRate: noRate.size, missingCost: noCost.size, otNote, moNote, sessions: ySess.length });
+    const unscopedTxt = yOtUnscoped ? `ไม่ระบุจุดงาน ${yOtUnscoped} คน-วัน ไม่ได้นับ` : '';
+    return { ...c, note: c.note && unscopedTxt ? `${c.note} · ${unscopedTxt}` : c.note, otApprox: oty.approx, otUnscoped: yOtUnscoped, moN: moy.n - moy.nNoCost, moNoCost: moy.nNoCost };
+  }, [yDts, yDefs, ySess, yAttend, yAttendC, yOtUnscoped, yr, otRate, otRateFail, moBad, lineOk, scope, year, lines, ccRates, partCost]);
   const paretoY = useMemo(() => paretoYear(yDts), [yDts]);
 
   /* จอวาดจากชุดเดียว — โหมดปีกับโหมดวันให้โครงผลลัพธ์เหมือนกัน (value/target/state/note/series) */
@@ -1030,14 +1046,14 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           {has('C') && (
           <Sheet k={k} cw={cw} idx={3} icon={axisSheet('C').icon} title={tr('C เงินที่เสียไปจริง')}
             sub={`${isYear ? tr("รวมทั้งปี · ") : ""}${tr("ของเสีย + ค่า OT + ค่าซ่อม MO")}${otRate != null ? ` (${tr('OT ประมาณ')} ${otRateText(otRate)} × 1.5/2)` : ''} · ${tr('เครื่องหยุด = ค่าเสียโอกาส แยกไว้')}`}
-            subFull={`${tr("ตัวเลขใหญ่ = เงินที่จ่ายจริง: ของเสียที่ทิ้ง + ค่า OT ที่จ่าย + ค่าซ่อม MO")} · ${tr('เครื่องหยุดนอกแผน × อัตราค่าแรง = "ค่าเสียโอกาส" ไม่ใช่เงินที่ออกจากกระเป๋า จึงแสดงแยก (แท่งโปร่งเส้นประ) ไม่รวมในยอด')} — ${tr('ค่าซ่อม MO = ค่าแรง + อะไหล่ที่ช่างกรอกในใบ นับวันที่ผู้แจ้งรับมอบ')} · ${tr('ค่า OT = ชม. OT จากเช็คชื่อ × ค่าแรงมาตรฐาน × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2) · ประมาณการให้เห็นภาพ ไม่ใช่ต้นทุนบัญชี')}${kC.otHolidayGuess ? ` · ${tr('วันหยุดที่ไม่มีใบจอง OT คิด 8 ชม.')} ${kC.otHolidayGuess} ${tr('คน-วัน')}` : ''}${kC.otApprox ? ` · ${tr('วันหยุดในโหมดปีคิด 8 ชม./คน')}` : ''}`}
+            subFull={`${tr("ตัวเลขใหญ่ = เงินที่จ่ายจริง: ของเสียที่ทิ้ง + ค่า OT ที่จ่าย + ค่าซ่อม MO")} · ${tr('เครื่องหยุดนอกแผน × อัตราค่าแรง = "ค่าเสียโอกาส" ไม่ใช่เงินที่ออกจากกระเป๋า จึงแสดงแยก (แท่งโปร่งเส้นประ) ไม่รวมในยอด')} — ${tr('ค่าซ่อม MO = ค่าแรง + อะไหล่ที่ช่างกรอกในใบ นับวันที่ผู้แจ้งรับมอบ')} · ${tr('ค่า OT = ชม. OT จากเช็คชื่อ × ค่าแรงมาตรฐาน × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2) · ประมาณการให้เห็นภาพ ไม่ใช่ต้นทุนบัญชี')} · ${tr('วันหยุด = ทุกคนที่มาจริงนับ OT ทั้งกะ (ไม่ดูช่องติ๊ก OT) · ไม่มา = ไม่นับแม้ติ๊กค้าง')}${kC.otHolidayGuess ? ` · ${tr('วันหยุดที่ไม่มีใบจอง OT คิด 8 ชม.')} ${kC.otHolidayGuess} ${tr('คน-วัน')}` : ''}${kC.otHolidayUnticked ? ` · ${tr('มาวันหยุดแต่ไม่ได้ติ๊ก OT')} ${kC.otHolidayUnticked} ${tr('คน-วัน')}` : ''}${kC.otAbsentTicked ? ` · ${tr('ติ๊ก OT แต่ไม่มา (ไม่นับ)')} ${kC.otAbsentTicked} ${tr('คน-วัน')}` : ''}${kC.otUnscoped ? ` · ${tr('แถวเช็คชื่อที่ไม่ระบุจุดงาน นับเฉพาะเมื่อดู ทั้งโรงงาน')}` : ''}${kC.otApprox ? ` · ${tr('วันหยุดในโหมดปีคิด 8 ชม./คน')}` : ''}`}
             big={kC.value != null ? fmtBaht(kC.value) : '—'}
             bigNote={kC.oppBaht > 0 ? `${tr('ค่าเสียโอกาส')} ${fmtBaht(kC.oppBaht)}` : undefined}
             stat={costStat}
             foot={kC.note ? <WarnNote k={k} text={kC.note} />
               : (
                 <span>
-                  {`${tr("จ่ายจริง")}: ${tr("ของเสีย")} ${fmtBaht(kC.ngBaht)} · OT ${fmtBaht(kC.otBaht)}${!isYear && kC.otHours ? ` (${kC.otHours} ${tr('ชม.')})` : ''} · ${tr('ซ่อม MO')} ${fmtBaht(kC.moBaht)}${kC.moN ? ` (${kC.moN} ${tr('ใบ')})` : ''} ‖ ${tr('ค่าเสียโอกาส')}: ${tr("เครื่องหยุด")} ${fmtBaht(kC.oppBaht)} ${tr('(ไม่รวมในยอด)')}`}
+                  {`${tr("จ่ายจริง")}: ${tr("ของเสีย")} ${fmtBaht(kC.ngBaht)} · OT ${fmtBaht(kC.otBaht)}${!isYear && kC.otHours ? ` (${kC.otHours} ${tr('ชม.')})` : ''}${kC.otUnscoped ? ` · ${tr('ไม่ระบุจุดงาน')} ${kC.otUnscoped} ${tr('คน-วัน')} ${tr('ไม่ได้นับ')}` : ''} · ${tr('ซ่อม MO')} ${fmtBaht(kC.moBaht)}${kC.moN ? ` (${kC.moN} ${tr('ใบ')})` : ''} ‖ ${tr('ค่าเสียโอกาส')}: ${tr("เครื่องหยุด")} ${fmtBaht(kC.oppBaht)} ${tr('(ไม่รวมในยอด)')}`}
                   {canManage && !tv && (
                     <button type="button" onClick={() => setOtRateOpen(true)} title={tr('ตั้งค่าแรงมาตรฐาน OT (บาท/ชม.) — ตัวเดียวทั้งโรงงาน · ประมาณการให้หน้างานเห็นภาพ')}
                       style={{ marginLeft: 6, background: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', color: 'var(--accent)', fontSize: 'inherit', padding: '0 6px', cursor: 'pointer' }}>

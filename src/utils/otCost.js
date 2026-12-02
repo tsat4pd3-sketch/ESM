@@ -7,6 +7,10 @@
      (ตัวนั้นเป็นของ cost saving /improvements · ถ้าใช้ 2 ตัวจะมี "ค่าแรง 2 ชุด")
    · ตัวคูณจาก **ปฏิทินบริษัทเท่านั้น** (วันทำงาน 1.5 · ot15 1.5 · ot2 2) — ห้ามเดาจากวันในสัปดาห์
    · วันหยุด (ot15/ot2) ชั่วโมง = ช่วง OT ที่จอง (`ot_night_bookings.ot_period` 8/10 ชม.) · ไม่มีใบจอง = 8 ชม. + ติดป้ายประมาณ
+   · 🔴 02/12 (คำสั่ง user "ต้องเอาจากเช็คชื่อจริง"): **วันหยุด = ทุกคนที่ `is_present` มาจริง นับเป็น OT ทั้งกะ ไม่ดูช่องติ๊ก OT**
+     (หน้างานติ๊ก OT วันหยุดไม่ครบ — 304 คน-วัน/35 วัน ⇒ แผ่น C ต่ำกว่าจริง ขณะที่ฟอร์ม OT ใน /report นับอยู่แล้ว · 2 จอต้องตอบเท่ากัน)
+     · แถวที่ `is_present === false` ไม่นับแม้ติ๊ก OT (วันทำงานด้วย) · ไม่มีฟิลด์ is_present (undefined) = ถือว่ามา (ไม่ทำผู้เรียกเก่าพัง)
+   · ตัวคูณวันหยุดคิด "เต็ม" 1.5/2 ตามที่ user ยืนยัน 02/12 ("เงินเดือน 3 หมื่น/30 = วันละพัน · มา OT วัน 2 แรง 8 ชม. ได้ +2000 ไม่เกี่ยวกับเงินเดือน")
    · ไม่รู้ค่าแรง = `baht: null` (จอเขียนว่าคิดไม่ได้ · ห้าม 0) · pure · ไม่แตะเวลาปัจจุบัน · เทส `__tests__/otCost.test.mjs` */
 
 export const OT_WAGE_DEFAULT = 50;                 // บาท/ชม. — ค่าเริ่มต้นตามที่ user เคาะ 26/11 (ของจริงอ่านจาก obeya_cost_settings)
@@ -20,11 +24,19 @@ export const otMultiplierOf = (dayType) => OT_MULTIPLIER[dayType] ?? OT_MULTIPLI
  *  @param log   { has_ot, has_extended_ot, shift }
  *  @param opt   { holiday: วันหยุดตามปฏิทิน, bookingHours: ชม.จากใบจอง (วันหยุด) } */
 export function otHoursOfLog(log, { holiday = false, bookingHours = null } = {}) {
-  if (!log || !(log.has_ot || log.has_extended_ot)) return 0;
-  if (holiday) return Number(bookingHours) > 0 ? Number(bookingHours) : OT_HOURS.holidayDefault;
+  if (!log || log.is_present === false) return 0;                       // ไม่มา = ไม่มี OT แม้ติ๊กค้างไว้ (02/12)
+  const flagged = !!(log.has_ot || log.has_extended_ot);
+  if (holiday) {
+    if (!flagged && log.is_present !== true) return 0;                  // วันหยุด: มาจริง (is_present) หรือติ๊ก OT = ทำ OT ทั้งกะ
+    return Number(bookingHours) > 0 ? Number(bookingHours) : OT_HOURS.holidayDefault;
+  }
+  if (!flagged) return 0;
   if (log.shift === 'night') return OT_HOURS.night;
   return log.has_extended_ot ? OT_HOURS.dayExtended : OT_HOURS.day;
 }
+
+/** แถวนี้ "มีสิทธิ์ถูกนับ OT ไหม" ก่อนรู้ชนิดวัน — ใช้นับแถวที่ถูกตัดออกด้วยขอบเขต (บอร์ดเขียนบนจอว่าไม่นับกี่คน-วัน) */
+export const otCandidate = (log) => !!log && log.is_present !== false && (!!(log.has_ot || log.has_extended_ot) || log.is_present === true);
 
 /**
  * ค่า OT ของช่วง (โหมดเดือน/สัปดาห์) จากแถวเช็คชื่อที่กรองขอบเขตแล้ว
@@ -33,20 +45,23 @@ export function otHoursOfLog(log, { holiday = false, bookingHours = null } = {})
  * @param {number} p.rate           ค่าแรง บาท/ชม. (null/0 = ไม่รู้ ⇒ baht null)
  * @param {(d:string)=>string|null} [p.dayTypeOf]      'YYYY-MM-DD' → day_type จากปฏิทิน (null = ไม่ได้มาร์ค = วันทำงาน)
  * @param {(emp:string,d:string)=>number|null} [p.bookingHoursOf]  ชม.จากใบจองวันหยุดของคนนั้นวันนั้น
- * @returns {{ baht:number|null, hours:number, rows:number, holidayRows:number, holidayGuess:number, byDate:Object, unknownRate:boolean }}
+ * @returns {{ baht:number|null, hours:number, rows:number, holidayRows:number, holidayGuess:number, holidayUnticked:number, absentTicked:number, byDate:Object, unknownRate:boolean }}
+ *   holidayUnticked = คน-วันวันหยุดที่มาจริงแต่ไม่ได้ติ๊ก OT (นับแล้ว · จอเขียนบอก) · absentTicked = ติ๊ก OT แต่ไม่มา (ไม่นับ)
  */
 export function otCostOf({ logs = [], rate, dayTypeOf = () => null, bookingHoursOf = () => null } = {}) {
   const r = Number(rate);
-  const out = { baht: null, hours: 0, rows: 0, holidayRows: 0, holidayGuess: 0, byDate: {}, unknownRate: !(r > 0) };
+  const out = { baht: null, hours: 0, rows: 0, holidayRows: 0, holidayGuess: 0, holidayUnticked: 0, absentTicked: 0, byDate: {}, unknownRate: !(r > 0) };
   let baht = 0;
   for (const l of logs || []) {
-    if (!l || !(l.has_ot || l.has_extended_ot)) continue;
+    if (!l) continue;
+    if (l.is_present === false) { if (l.has_ot || l.has_extended_ot) out.absentTicked++; continue; }
     const d = String(l.work_date || '').slice(0, 10);
     const dt = dayTypeOf(d) || 'working';
     const holiday = isOtHolidayDayType(dt);
     const bk = holiday ? bookingHoursOf(l.employee_id, d) : null;
     const hours = otHoursOfLog(l, { holiday, bookingHours: bk });
-    if (holiday) { out.holidayRows++; if (!(Number(bk) > 0)) out.holidayGuess++; }
+    if (!(hours > 0)) continue;
+    if (holiday) { out.holidayRows++; if (!(Number(bk) > 0)) out.holidayGuess++; if (!(l.has_ot || l.has_extended_ot)) out.holidayUnticked++; }
     const mult = otMultiplierOf(dt);
     const v = out.unknownRate ? 0 : hours * r * mult;
     out.rows++; out.hours += hours; baht += v;
@@ -58,6 +73,7 @@ export function otCostOf({ logs = [], rate, dayTypeOf = () => null, bookingHours
 }
 
 /** โหมดปี — จากแถว RPC `obeya_attendance_rollup` { m, ot_day, ot_ext, ot_night, ot_hol15, ot_hol2 } (นับคน-วัน · ชั่วโมงวันหยุดถือ 8 = ประมาณ)
+ *  · 02/12 RPC นับ `ot_hol15/ot_hol2` จาก is_present (คนมาจริงในวันหยุด) และตัดแถวไม่มาออกจาก ot_day/ot_ext/ot_night — กติกาเดียวกับ otHoursOfLog
  *  คืน rows { m, ot } สำหรับ axisCostYear · `approx` = มีวันหยุดที่เดาชั่วโมง · แถว RPC รุ่นเก่าไม่มีฟิลด์ใหม่ = ot ของเดือนนั้น null (จอเขียนว่ายังไม่รองรับ) */
 export function otCostYearRows(rows = [], rate) {
   const r = Number(rate);
