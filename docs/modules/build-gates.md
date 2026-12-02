@@ -402,3 +402,17 @@ regex literal / ข้อความ JSX ที่มี quote เดี่ย�
 `typeFreezePatches` (จัดกลุ่ม · ข้ามแถวที่ตรึงแล้ว · ตอบไม่ได้ = ข้าม) · ชื่อคอลัมน์ตรง migration
 🔴 กับดักที่เทสกันไว้: `trialState` เดิมเช็ค `!== undefined` ⇒ แถวที่ `select('*')` ได้ `null` มา
 (ทุกแถวที่ปิดก่อน 01/12) จะถูกตอบว่า "ไม่ใช่งานทดลอง" เงียบทั้งฐาน → เปลี่ยนเป็น `!= null`
+
+## 📸 ด่าน snapshot ที่ 5 — สังกัด ณ วันที่เช็คชื่อ (2026-12-02)
+
+`checkin-unit-cols` — คิวรี `daily_production_logs` ที่ embed `employees(… section|team|line_id|org_node_id …)`
+**ต้องต่อ `${CHECKIN_UNIT_COLS}` ใน select** (`select('*')` ยกเว้นให้) ไม่งั้นอ่านสังกัด "วันนี้"
+⇒ ย้ายคน 1 คน ยอดคนมา/OT/PPE ของเดือนก่อนย้ายตามไปทั้งก้อน
+(วัดจาก `audit_log` 90 วัน: ย้ายสังกัด **387 คนจาก 421 · 757 ครั้ง**)
+
+- หน้าต่างสแกนตัดที่ `.from('` ตัวถัดไป — ไม่งั้นไหลไปจับ select ของคิวรีข้างล่าง (เจอจริง `Management.jsx:757`)
+- จับเฉพาะรูป **embed** (`employees(` / `employees!inner(`) — ไม่ใช่ `row.employees?.line_id` ในโค้ด
+  (regex เดิมหลวมไปจน match `…has(droppedWorker.employees.line_id)`)
+- `ALLOW` ยกเว้นได้**เฉพาะคิวรีวันเดียว/วันนี้** · คิวรีที่มีช่วงวัน (`gte`/`lte`) ยกเว้นไม่ได้
+- เทส `src/utils/__tests__/checkinUnit.test.mjs` (8 เทส — รวมด่านสแกนซอร์สว่า `checkinLogRow`
+  ยังตรึงครบ 4 ช่อง และ `/checkin` ยังประกอบแถวผ่านของกลางตัวเดียว)

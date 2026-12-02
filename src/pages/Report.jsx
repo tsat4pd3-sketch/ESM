@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'react';
+import { CHECKIN_UNIT_COLS, logSectionOf, logTeamOf, logLineIdOf } from '../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { sortLike } from '../utils/listOrder';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useLocation } from 'react-router-dom';
@@ -1184,7 +1185,7 @@ function StationLogTab() {
     setLoading(true);
     const data = await fetchAllRows(() => supabase
       .from('daily_production_logs')
-      .select('work_date, is_present, has_helmet, has_boots, has_gloves, shift, employees(name, employee_id_code, image_url, team, section)')
+      .select(`work_date, is_present, has_helmet, has_boots, has_gloves, shift, ${CHECKIN_UNIT_COLS}, employees(name, employee_id_code, image_url, team, section)`)
       .eq('assigned_line', selectedStation)
       .gte('work_date', from).lte('work_date', to)
       .order('work_date', { ascending: false }).order('id'));   // .order('id') = ตัวตัดสินให้ลำดับ unique
@@ -1377,14 +1378,15 @@ function RangeTab() {
   const load = async () => {
     setLoading(true);
     const data = await fetchAllRows(() => supabase.from('daily_production_logs')
-      .select('work_date, is_present, employee_id, employees(name, employee_id_code, section, team, line_id)')
+      .select(`work_date, is_present, employee_id, ${CHECKIN_UNIT_COLS}, employees(name, employee_id_code, section, team, line_id)`)
       .gte('work_date', from).lte('work_date', to).order('work_date').order('employee_id').order('id'));
     // mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope
     const scoped = (data || []).filter(l => scope.empOk(l.employees));   // 🔭 ของกลาง (hook ด้านบน)
     const map = {};
     scoped.forEach(l => {
       const key = l.employee_id;
-      if (!map[key]) map[key] = { name: l.employees?.name, code: l.employees?.employee_id_code, section: l.employees?.section, team: l.employees?.team, lineId: l.employees?.line_id, total: 0, present: 0 };
+      /* 📸 สังกัด ณ วันนั้น ชนะทะเบียนวันนี้ (utils/checkinUnit.js) — ไม่งั้นย้ายคนแล้วยอดช่วงเก่าย้ายตาม */
+      if (!map[key]) map[key] = { name: l.employees?.name, code: l.employees?.employee_id_code, section: logSectionOf(l), team: logTeamOf(l), lineId: logLineIdOf(l), total: 0, present: 0 };
       map[key].total++;
       if (l.is_present) map[key].present++;
     });
@@ -3730,7 +3732,7 @@ function SkillAllowanceTab() {
     // logs ที่ qualify — แบ่งหน้าดึงให้ครบ (โดนตัดที่ 1000 = คนหายจากใบค่าฝีมือ = ไม่ได้เงิน)
     const logs = await fetchAllRows(() => supabase
       .from('daily_production_logs')
-      .select('work_date, employee_id, assigned_line, shift, employees(employee_id_code, name, section, team)')
+      .select(`work_date, employee_id, assigned_line, shift, ${CHECKIN_UNIT_COLS}, employees(employee_id_code, name, section, team)`)
       .gte('work_date', startDate)
       .lte('work_date', endDate)
       .eq('is_present', true)
@@ -3746,7 +3748,8 @@ function SkillAllowanceTab() {
       const empId = log.employee_id;
       const day   = parseInt(log.work_date.split('-')[2]);
       const shift = log.shift === 'night' ? 'night' : 'day';
-      if (!empMap[empId]) empMap[empId] = { emp: log.employees, shifts: { day: {}, night: {} } };
+      /* 📸 ทับด้วยสังกัด ณ วันนั้น — ใบย้อนหลังต้องขึ้นส่วนงาน/ทีมของตอนนั้น ไม่ใช่ของวันนี้ */
+      if (!empMap[empId]) empMap[empId] = { emp: { ...log.employees, section: logSectionOf(log), team: logTeamOf(log) }, shifts: { day: {}, night: {} } };
       empMap[empId].shifts[shift][day] = true;
     });
 

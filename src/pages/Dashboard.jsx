@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, Fragment } from 'react';
+import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { MoreMark } from '../components/InfoMore';
 import { orgValues, sortLike } from '../utils/listOrder';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -522,7 +523,7 @@ export default function Dashboard({ view = 'timeline' }) {
       { data: mpData },
     ] = await Promise.all([
       supabase.from('daily_production_logs')
-        .select('id, is_present, has_helmet, has_boots, has_gloves, has_ot, has_extended_ot, shift, assigned_line, employees!inner(id, name, image_url, employee_id_code, line_id, team, department, is_active, employee_skills(skill_name, score))')
+        .select(`id, is_present, has_helmet, has_boots, has_gloves, has_ot, has_extended_ot, shift, assigned_line, ${CHECKIN_UNIT_COLS}, employees!inner(id, name, image_url, employee_id_code, line_id, team, department, is_active, employee_skills(skill_name, score))`)
         .eq('work_date', date)
         .eq('employees.is_active', true),
       supabase.from('four_m_logs').select('*').eq('work_date', date).order('created_at', { ascending: false }),
@@ -877,7 +878,7 @@ export default function Dashboard({ view = 'timeline' }) {
   const shiftLogs = useMemo(
     () => {
       const base = selectedShift === 'all' ? logs : logs.filter(l => l.assignedShift === selectedShift);
-      return passAll ? base : base.filter(l => visibleLineIds.has(l.employees?.line_id));
+      return passAll ? base : base.filter(l => visibleLineIds.has(logLineIdOf(l)));
     },
     [logs, selectedShift, passAll, visibleLineIds],
   );
@@ -888,11 +889,11 @@ export default function Dashboard({ view = 'timeline' }) {
      เคสจริง 2026-08-27: ทุกไลน์ PD4 ตารางกะหมดที่ 23/08 แต่คนเช็คชื่อครบทุกวัน 20-28 คน */
   const noShiftLogs = useMemo(() => {
     const base = logs.filter(l => l.assignedShift == null && l.is_present);
-    return passAll ? base : base.filter(l => visibleLineIds.has(l.employees?.line_id));
+    return passAll ? base : base.filter(l => visibleLineIds.has(logLineIdOf(l)));
   }, [logs, passAll, visibleLineIds]);
   const noShiftLineNames = useMemo(() => {
     const byId = new Map(visibleLines.map(l => [l.id, l.name]));
-    return [...new Set(noShiftLogs.map(l => byId.get(l.employees?.line_id)).filter(Boolean))].sort();
+    return [...new Set(noShiftLogs.map(l => byId.get(logLineIdOf(l))).filter(Boolean))].sort();
   }, [noShiftLogs, visibleLines]);
 
   const present  = useMemo(() => shiftLogs.filter(l =>  l.is_present), [shiftLogs]);
@@ -915,7 +916,7 @@ export default function Dashboard({ view = 'timeline' }) {
   }, [shiftLogs, logs, selectedShift, selectedDate, workDateStr, inExtendedOTWindow]);
 
   const lineStats = useMemo(() => visibleLines.map(line => {
-    const lineLogs    = shiftLogs.filter(l => l.employees?.line_id === line.id);
+    const lineLogs    = shiftLogs.filter(l => logLineIdOf(l) === line.id);
     const linePresent = lineLogs.filter(l => l.is_present).length;
     // กำลังคนมาตรฐาน — ใช้กฎกลาง stdCapacityOf (ไลน์ลูกที่แม่ตั้งตัวเลขไว้แล้ว = 0 ไม่นับซ้ำ)
     // เดิมเป็น heuristic "ไลน์ย่อยที่ไม่มีพนักงาน = 0" ซึ่งพังทันทีถ้าไลน์ย่อยมีคนสักคน
