@@ -31,6 +31,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-03 · smf01 · Detail Bar ป้าย "<รหัส> · <ชื่อ>" (พื้นที่ SAP S401…) โชว์แค่รหัส · ชี้ค้างเห็นชื่อเต็ม — `detailTab()` ใน `src/utils/navSubItems.js` (ใช้ใน `PageHeader.jsx` ทุก Detail Bar) · เทส `detailTab.test.mjs` · UI §6.8.1
 - 2026-12-03 · smf01 · เมนูแผน-สโตร์ (คำสั่ง user): Planner & Sales → **Sale & Marketing** (เหลือแท็บอัพโหลด Sales) · วางแผนการผลิต → **Planning** (`PlanningHub.jsx` ใหม่ · แท็บ Forecast Planner/คำนวณ Kanban/Monitoring ย้ายเข้ามา · โหลดเฉพาะชุดที่เปิด) · `canAccessPage('/production-plan')` piggyback `page:/planner-sales` · ลิงก์เก่า redirect · แตะ App.jsx (label+route) · navSubTabs · permissions.js · PlannerSales/ProductionPlan · ไม่แตะ DB
 
 - 2026-12-03 · หลัก · e-Workflow **ลากวางออกแบบฟอร์ม** (ส่วน ② `/workflow-designer`): กล่องชนิดช่อง → ฟอร์มจริง (ลากสลับ/แทรก · โหมดออกแบบ/ลองกรอก) → แผงตั้งค่า · มือถือแตะเพิ่ม + แผงตั้งค่าใต้ช่อง · ไฟล์หลัก `src/components/WfFormBuilder.jsx` `src/utils/wfSchema.js` (`moveItem`/`insertField`) `docs/UI-CONVENTIONS.md` §6.50 `docs/modules/e-workflow.md` · ไม่มี migration

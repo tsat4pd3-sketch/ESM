@@ -28,3 +28,11 @@ export function useNavSubItems(path, tab, query, items, opts) {
     return () => setNavSubItems(path, tab, query, null);
   }, [path, tab, query, sig, opts?.all]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
+
+/* 📍 03/12 (คำสั่ง user "กรอบเปลี่ยนเป็น S401 เฉย ชื่อมันยาว แต่เอาเมาส์ชี้ขยายความ") — ป้าย Detail Bar รูป "<รหัส> · <ชื่อ>"
+   โชว์แค่รหัส · ชี้ค้าง (title) = ชื่อเต็ม · หน้าส่ง `short`/`hint` เองได้ · ป้ายที่ไม่มีรหัสนำ = เหมือนเดิม */
+export function detailTab(it) {
+  const full = String(it.hint || it.label || '');
+  const m = !it.short && /^([A-Za-z0-9][A-Za-z0-9_-]{0,11})\s+·\s+\S/.exec(String(it.label || ''));
+  return { key: String(it.key), label: it.short || (m ? m[1] : it.label), title: full };
+}
