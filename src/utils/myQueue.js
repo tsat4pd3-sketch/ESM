@@ -565,7 +565,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
         key: `amappr:${g.line}`, icon: '✍️', tier: TIER.UNIT, count: g.n,
         title: `${tr('ใบตรวจ AM รออนุมัติ')} ${g.n} ${unitSheets(g.n)} — ${g.line}`,
         detail: tr('หัวหน้ากลุ่ม/หัวหน้าแผนกรับทราบผลตรวจ'), age: g.oldest, tag: tr('รออนุมัติ'),
-        to: '/daily-checker?tab=amcheck',
+        to: '/daily-checker?tab=am&sub=record',
       });
     }
   }

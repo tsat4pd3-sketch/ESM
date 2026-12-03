@@ -1395,7 +1395,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   /* ── 🏭 AM รายวัน (DR: pm_daily_line_targets + inspections กะนี้ + prod_orders.opened_at) ──
      🔴 08/10 user: "AM ควรทำทุกวัน แต่สเตตัสไม่อัพเดท" — เดิมอ่านจาก pm_plans.next_due_date ซึ่งแผน AM รายวัน
         เป็น run_day (null) ตั้งแต่ migration 02/10 ⇒ "AM ปกติ (N)" ค้างตลอดกาล · ตอนนี้ใช้ data-flow เดียวกับ
-        /daily-checker?tab=pm ผ่าน lib/dailyAmBoard.js · ล้ม = คงค่าเดิม + ชิปเตือน (ห้ามล้างเป็น "ไม่มีจุดตรวจ")
+        /daily-checker?tab=am&sub=status ผ่าน lib/dailyAmBoard.js · ล้ม = คงค่าเดิม + ชิปเตือน (ห้ามล้างเป็น "ไม่มีจุดตรวจ")
      ⏱️ สี pending→orange เปลี่ยนตามเวลาโดยไม่มี event ⇒ คิดใหม่ทุกนาทีจากของที่โหลดไว้ (ไม่ยิง DB) · เปลี่ยนกะ = โหลดใหม่ */
   const [amRaw, setAmRaw] = useState(null);
   const [amErr, setAmErr] = useState('');
@@ -2782,7 +2782,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         )}
         {/* 🏭 AM รายวัน — บอกว่าตัดสินจากกะไหน · โหลดล้ม = เขียนบนจอ (ค่าที่เห็นเป็นของรอบก่อน ไม่ใช่ "ไม่มีจุดตรวจ") */}
         {!editing && metric === 'am' && (amErr || amRaw) && (
-          <span title={amErr ? `${tr("โหลดสถานะ AM ล่าสุดไม่สำเร็จ")}: ${amErr}` : tr("ตัดสินจากทะเบียนจุดตรวจรายวัน (/daily-checker?tab=pm) + ผลตรวจตั้งแต่เริ่มกะนี้ + เวลาเปิดใบผลิตใบแรก")}
+          <span title={amErr ? `${tr("โหลดสถานะ AM ล่าสุดไม่สำเร็จ")}: ${amErr}` : tr("ตัดสินจากทะเบียนจุดตรวจรายวัน (/daily-checker?tab=am&sub=status) + ผลตรวจตั้งแต่เริ่มกะนี้ + เวลาเปิดใบผลิตใบแรก")}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', borderRadius: 'var(--r-md)', padding: '3px 8px',
               color: amErr ? 'var(--red)' : 'var(--muted)', background: amErr ? 'var(--red)1a' : 'transparent', border: `1px solid ${amErr ? 'var(--red)55' : 'var(--border)'}` }}>
             {amErr ? tr("⚠ โหลดสถานะ AM ล่าสุดไม่สำเร็จ — ค่าที่เห็นเป็นของรอบก่อน") : `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ตรวจครบภายใน")} ${DAILY_PM_WINDOW_MIN} ${tr("นาทีหลังเปิดใบผลิตใบแรก")}`}

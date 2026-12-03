@@ -1,7 +1,9 @@
-import { useContext, Suspense, lazy } from 'react';
+import { useContext, useEffect, Suspense, lazy } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { UserContext } from '../App';
 import { canAccessPage } from '../utils/permissions';
 import useTabParam from '../utils/useTabParam';
+import { amLegacyTabRedirect } from '../utils/amHubTabs';
 import PageHeader from '../components/PageHeader';
 import Page, { Hub } from '../components/Page';
 
@@ -14,23 +16,21 @@ import { tr } from '../utils/i18n';
      → ไม่ต้อง seed permission ใหม่ · แท็บโผล่ตามสิทธิ์ย่อยแต่ละหน้า
 */
 
-const DailyPM           = lazy(() => import('./DailyPM'));
 const LayerProcessAudit = lazy(() => import('./LayerProcessAudit'));
 const PokaYokeCheck     = lazy(() => import('./PokaYokeCheck'));
 const BbsCheck          = lazy(() => import('./BbsCheck'));
-const PMCheckData       = lazy(() => import('./PMCheckData'));
-/* ✅ บันทึกผลตรวจ AM (19/11 · คำสั่ง user) — ตัวบันทึกเดียวกับ PM ช่าง แต่ล็อกเฉพาะทีม AM
-   (หน้า /pm?tab=check เหลือเฉพาะทีมช่าง · เปิดด้วยทีม AM จะถูกพามาที่นี่) · สิทธิ์ piggyback page:/pm-check เดิม */
-const AmCheck = () => <PMCheckData mode="am" />;
-/* 🔧 งานช่าง AM (01/12 · คำสั่ง user "ใบตรวจ base on job") — ข้อ AM ที่ต้องให้ช่างตรวจ เลือกได้หลายเครื่องในใบเดียว
-   แยกใบจากพนักงาน (inspections.am_part='tech') · บัตรต้องเป็นช่าง · สิทธิ์ piggyback page:/pm-check เดิม · src/utils/amChecker.js */
-const AmTechCheck = () => <PMCheckData mode="amtech" />;
+/* 🔧 AM = แท็บเดียว แท็บย่อย `?sub=` (03/12 · Daily Checker มาตรฐาน รอบ 4 · user เคาะ "รวมเป็นแท็บ AM เดียว")
+   ลงผลกะนี้ → งานช่าง → สถานะวันนี้ → ตารางรายเดือน → ลงทะเบียนเครื่องตรวจ → สถานี
+   · ลงผล = <PMCheckData mode="am"> (19/11 · ตัวบันทึกเดียวกับ PM ช่าง ล็อกเฉพาะทีม AM) · สิทธิ์ page:/pm-check
+   · งานช่าง = <PMCheckData mode="amtech"> (01/12 · ข้อ AM ที่ช่างตรวจ · inspections.am_part='tech') · สิทธิ์ page:/pm-check
+   · สถานะ/รายเดือน/ทะเบียน/สถานี = <DailyPM view> · สิทธิ์ page:/daily-pm
+   · ลิงก์เก่า `?tab=pm|amcheck|amtech` (แจ้งเตือนที่เก็บในฐาน · edge pm-daily-scan) → `amLegacyTabRedirect()` พามาแท็บย่อยที่ตรงกัน
+   ทะเบียนแท็บย่อย = `src/utils/amHubTabs.js` ที่เดียว */
+const AmHub = lazy(() => import('../components/AmHub'));
 
 // เพิ่มระบบเช็คใหม่ตรงนี้ (key/label/หน้าเดิมที่คุมสิทธิ์/component)
 const TABS = [
-  { key: 'pm',       label: 'Autonomous Maintenance (AM)', page: '/daily-pm', Comp: DailyPM },
-  { key: 'amcheck',  label: 'บันทึกผลตรวจ AM',            page: '/pm-check', Comp: AmCheck },
-  { key: 'amtech',   label: 'งานช่าง AM',                 page: '/pm-check', Comp: AmTechCheck },
+  { key: 'am',       label: 'Autonomous Maintenance (AM)', pages: ['/pm-check', '/daily-pm'], Comp: AmHub },
   { key: 'pokayoke', label: 'Poka-Yoke Check',            page: '/pokayoke', Comp: PokaYokeCheck },
   { key: 'lpa',      label: 'Layer Process Audit (LPA)',   page: '/lpa',      Comp: LayerProcessAudit },
   { key: 'bbs',      label: 'สังเกตพฤติกรรมความปลอดภัย (BBS)', page: '/bbs',  Comp: BbsCheck },
@@ -41,7 +41,11 @@ export default function DailyChecker() {
 
   // แท็บโผล่ตามสิทธิ์ย่อยของแต่ละระบบเช็ค — ลิสต์ที่ส่งให้ useTabParam จึงเป็นเฉพาะที่เข้าได้
   // (URL ที่ชี้แท็บซึ่งไม่มีสิทธิ์ = ตกกลับแท็บแรกที่เข้าได้ ไม่ใช่จอว่าง)
-  const available = TABS.filter(t => canAccessPage(t.page, role));
+  const available = TABS.filter(t => (t.pages || [t.page]).some(p => canAccessPage(p, role)));
+  /* ลิงก์เก่าของ AM (?tab=pm|amcheck|amtech) → ?tab=am&sub=… · replace (ไม่ทิ้งประวัติที่ Back แล้ววนกลับมา) */
+  const [sp, setSp] = useSearchParams();
+  const legacy = amLegacyTabRedirect(sp);
+  useEffect(() => { if (legacy) setSp(new URLSearchParams(legacy), { replace: true }); }, [legacy, setSp]);
   const [active, setActive] = useTabParam(available.map(t => t.key), available[0]?.key);
   const Cur = available.find(t => t.key === active)?.Comp;
 

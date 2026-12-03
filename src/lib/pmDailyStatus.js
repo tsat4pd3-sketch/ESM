@@ -84,7 +84,7 @@ export const DAILY_PM_STATUS_META = {
   none:    { label: 'ไม่มีรายการลงทะเบียน', color: '#6b7280' },
 }
 
-/* ── ส่วนที่ใช้ร่วมกันระหว่าง /daily-checker?tab=pm กับผังรวมโรงงาน (2026-10-08) ── */
+/* ── ส่วนที่ใช้ร่วมกันระหว่าง /daily-checker?tab=am&sub=status กับผังรวมโรงงาน (2026-10-08) ── */
 /** กะปัจจุบัน + เวลาเริ่มกะ (Date) + วันทำงาน — ใช้ตัดสิน "ตรวจแล้วในกะนี้" (รับ `now` เพื่อเทส) */
 export function amShiftInfo(now = new Date()) {
   const shift = getCurrentShift(now)

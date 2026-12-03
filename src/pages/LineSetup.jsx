@@ -469,7 +469,7 @@ export default function LineSetup({ embedded = false } = {}) {
        (กฎ "ทะเบียนที่จับคู่ด้วยข้อความ นับไม่ครบ = ห้ามลบ" · 08/10 audit: เดิมลบไลน์แล้วทะเบียนค้าง บอร์ด AM สร้างการ์ดให้ไลน์ที่ไม่มีแล้ว) */
     const { count: amCount, error: amErr } = await supabaseDR.from('pm_daily_line_targets').select('id', { count: 'exact', head: true }).eq('line_name', line.name).eq('is_active', true);
     if (amErr || amCount == null) { toast.error((tr('ตรวจทะเบียน AM รายวันของไลน์ไม่สำเร็จ — ยังลบไม่ได้ (กันทะเบียนค้าง') + '): ') + (amErr?.message || '')); return; }
-    if (amCount > 0) { toast.error(`${tr("ไลน์นี้มีจุดตรวจ AM รายวันลงทะเบียนอยู่")} ${amCount} ${tr("รายการ — เอาออกที่ /daily-checker?tab=pm (ลงทะเบียนเครื่องตรวจ) ก่อนลบไลน์")}`); return; }
+    if (amCount > 0) { toast.error(`${tr("ไลน์นี้มีจุดตรวจ AM รายวันลงทะเบียนอยู่")} ${amCount} ${tr("รายการ — เอาออกที่ /daily-checker?tab=am&sub=registry (ลงทะเบียนเครื่องตรวจ) ก่อนลบไลน์")}`); return; }
     // Clear parent ref from children first
     if (childCount > 0) {
       /* นับแถว — เข้ามาในนี้เมื่อ childCount > 0 เท่านั้น ⇒ 0 แถว = ลูกยังชี้ไลน์แม่ที่กำลังถูกลบ

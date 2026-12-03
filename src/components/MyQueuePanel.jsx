@@ -372,7 +372,7 @@ export function useMyQueue(open = false) {
           canRfqAssess: canPerm('rfq', 'assess', role),
           // 🔎 ถังเหลืองขั้น QA (ตัดสิน/ตรวจรับ) — คีย์เดียวกับปุ่มในหน้าถัง
           canBinDecide: canSeededPerm('qa', 'bin_decide', role),
-          // ✍️ ใบตรวจ AM รออนุมัติ — คีย์เดียวกับปุ่มอนุมัติใน /daily-checker?tab=amcheck (A5 · 24/11)
+          // ✍️ ใบตรวจ AM รออนุมัติ — คีย์เดียวกับปุ่มอนุมัติใน /daily-checker?tab=am&sub=record (A5 · 24/11)
           canAmApprove: amApproveAllowed({ can: (r, a) => canPerm(r, a, role), isSeeded: isActionSeeded }),
         });
       } catch {

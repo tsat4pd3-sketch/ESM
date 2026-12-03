@@ -317,9 +317,9 @@ function ProductionView({ d, ctx }) {
   const amActions = amLines.flatMap((l) => {
     const names = (arr) => arr.slice(0, 3).map(t => t.machine_no || t.name).join(', ') + (arr.length > 3 ? ` +${arr.length - 3}` : '');
     const out = [];
-    if (l.ngN) out.push({ icon: '🔴', title: `AM ${tr("พบผิดปกติ")} ${l.ngN} ${tr("เครื่อง")} — ${l.line}`, detail: names(l.ng), tag: 'ผิดปกติ', tagColor: 'var(--red)', to: '/daily-checker?tab=pm' });
-    if (l.late) out.push({ icon: '🔍', title: `AM ${tr("ยังไม่ตรวจ")} ${l.late} ${tr("เครื่อง")} — ${l.line}`, detail: `${tr("เลยกรอบ 60 นาทีหลังเริ่มผลิต")} · ${names(l.missing)}`, tag: tr("เลยเวลา"), tagColor: 'var(--red)', to: '/daily-checker?tab=pm' });
-    else if (l.wait) out.push({ icon: '🔍', title: `AM ${tr("รอตรวจ")} ${l.wait} ${tr("เครื่อง")} — ${l.line}`, detail: `${tr("ยังอยู่ในกรอบ 60 นาที")} · ${names(l.missing)}`, tag: 'รอตรวจ', tagColor: 'var(--amber)', to: '/daily-checker?tab=pm' });
+    if (l.ngN) out.push({ icon: '🔴', title: `AM ${tr("พบผิดปกติ")} ${l.ngN} ${tr("เครื่อง")} — ${l.line}`, detail: names(l.ng), tag: 'ผิดปกติ', tagColor: 'var(--red)', to: '/daily-checker?tab=am&sub=status' });
+    if (l.late) out.push({ icon: '🔍', title: `AM ${tr("ยังไม่ตรวจ")} ${l.late} ${tr("เครื่อง")} — ${l.line}`, detail: `${tr("เลยกรอบ 60 นาทีหลังเริ่มผลิต")} · ${names(l.missing)}`, tag: tr("เลยเวลา"), tagColor: 'var(--red)', to: '/daily-checker?tab=am&sub=status' });
+    else if (l.wait) out.push({ icon: '🔍', title: `AM ${tr("รอตรวจ")} ${l.wait} ${tr("เครื่อง")} — ${l.line}`, detail: `${tr("ยังอยู่ในกรอบ 60 นาที")} · ${names(l.missing)}`, tag: 'รอตรวจ', tagColor: 'var(--amber)', to: '/daily-checker?tab=am&sub=status' });
     return out;
   });
   /* กะค้างจากวันก่อน — ยุบเป็นแถวเดียว ไม่แตกรายกะ (57 กะจะกลบคิวงานจริง — บทเรียน 4M [Auto]
@@ -337,7 +337,7 @@ function ProductionView({ d, ctx }) {
     ...openDT.map(x => ({ icon: '🔴', title: `${x.dr_downtime_types?.name_th || 'Downtime'} ${tr("ยังไม่ปิด")}`, detail: x.machine_no || x.description || '', tag: tr("เครื่องหยุด"), tagColor: 'var(--red)', to: '/daily-report' })),
     ...forgottenDT.map(x => ({ icon: '⚠️', title: `${x.dr_downtime_types?.name_th || 'Downtime'} — ${tr("ไม่ได้ปิดรายการ")}`, detail: `${x.machine_no || x.description || ''} · ${tr("กะปิดไปแล้ว นาทีที่หยุดไม่ได้ถูกหักใน")} %A`.trim(), tag: 'ลืมปิดรายการ', tagColor: 'var(--amber)', to: '/daily-report' })),
     ...amActions,
-    ...(d.amErr ? [{ icon: '⚠️', title: 'โหลดสถานะตรวจเครื่อง AM ไม่ได้', detail: 'ยังไม่รู้ว่ากะนี้ตรวจครบไหม — เปิดจอ AM ตรวจสอบ', tag: 'ไม่ทราบ', tagColor: 'var(--amber)', to: '/daily-checker?tab=pm' }] : []),
+    ...(d.amErr ? [{ icon: '⚠️', title: 'โหลดสถานะตรวจเครื่อง AM ไม่ได้', detail: 'ยังไม่รู้ว่ากะนี้ตรวจครบไหม — เปิดจอ AM ตรวจสอบ', tag: 'ไม่ทราบ', tagColor: 'var(--amber)', to: '/daily-checker?tab=am&sub=status' }] : []),
     ...d.fourM.map(f => ({ icon: '📝', title: `4M ${f.category} — ${f.line_name || '-'}`, detail: (f.description || '').slice(0, 40), age: daysSince(`${f.work_date}T08:00:00`), tag: f.status === 'pending_qa' ? 'รอ QA' : tr("รอ SV"), tagColor: 'var(--amber)', to: fourMLink(f) })),
   ];
 

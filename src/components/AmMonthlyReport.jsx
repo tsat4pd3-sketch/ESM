@@ -1,4 +1,4 @@
-/* ── 📅 รายงาน AM รายเดือน — แท็บ `?sub=monthly` ของ /daily-checker?tab=pm (2026-11-03 · ประชุม 02/11 ข้อ C2) ──
+/* ── 📅 รายงาน AM รายเดือน — แท็บ `?sub=monthly` ของ /daily-checker?tab=am (2026-11-03 · ประชุม 02/11 ข้อ C2) ──
    *"รายงาน AM ตอนนี้มีแค่รายวัน ต้องมีรายเดือนแบบ LPA"* — แถว = ไลน์ (กางเป็นรายเครื่องได้) · คอลัมน์ = วัน ·
    ช่อง = ตรวจแล้ว / ขาด / ไม่ได้ผลิต / ไม่มีแผน / ไม่รู้ · % ความครบ (ตัวหาร = ตรวจแล้ว + ขาด) · จำนวน NG
 
@@ -8,24 +8,16 @@
      ผลตรวจในช่อง "ตรวจแล้ว" = `AM_RESULT_META` (OK/NG/!) — ตัวอักษรลอยไม่มีกรอบ ≠ สถานะวันที่เป็น chip มีกรอบ
    · ตาราง/สรุป = อ่านอย่างเดียว · ตัวกรองไลน์ = มุมมอง (ซ่อนแล้วบอกจำนวน)
    · Excel = ทะเบียน `/doc-forms` คีย์ `xlsx_am_monthly` (เลขฟอร์มอยู่ที่ชื่อไฟล์ · ห้ามแทรกแถวบนสุดของชีต)
-   · ✍️ แผง "ลงนามทบทวนรายเดือน" (ขั้น 3 ของสาย AM · 2026-11-03) = **ทางเขียน DB ทางเดียวของจอนี้**
-     ตาราง `am_monthly_signoffs` (Main) ผ่าน `lib/amMonthlySignoff.js` · ด่าน: `canSeeded('am','monthly_signoff')` ②
-     + `canWriteLine()` ③ + ตำแหน่ง/เดือนจบ `amMonthlySignoffVerdict()` — **คิดใหม่ตอนกด** ไม่ใช่แค่ซ่อนปุ่ม
-     + ด่าน stale (`viewKey(month, shift)`) · snapshot ตอนลงนาม ≠ ตัวเลขสด = เขียนบนจอ (`amSignoffDrift`) */
-import { useContext, useEffect, useMemo, useState } from 'react'
-import { UserContext } from '../App'
-import { supabase } from '../supabaseClient'
+   · ✍️ ลงนามทบทวนรายเดือน (ขั้น 3 ของสาย AM) = **e-Workflow ใบ `am_monthly`** (`<WfRoundPanel subject="am">` · 2026-12-03)
+     — ต่อไลน์ × เดือน × กะ · ใครเซ็น/กี่ขั้น ตั้งที่ /workflow-designer · ตารางเดิม `am_monthly_signoffs` เลิกเขียนแล้ว (0 แถว)
+     จอนี้ไม่เขียน DB เอง (เซ็น/ตีกลับ/เพิกถอนผ่าน RPC ใน WfRoundPanel) */
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from './Toast'
-import { canSeeded, isSharedAccount } from '../utils/permissions'
-import { positionRank, positionLabel } from '../utils/positions'
-import { canWriteLine, writeBlockText } from '../utils/writeScope'
-import { viewKey, isStale, staleBlockText } from '../utils/staleView'
-import { amMonthlySignoffVerdict, amMonthlyRevokeVerdict, amMonthlySignoffText, amApprovalAssumptionText, AM_REVOKE_REASON_MIN } from '../utils/amApproval'
-import { amMonthComplete, amSignoffSnapshot, amSignoffDrift, amSignoffDriftText, amSignoffAoa } from '../lib/amMonthly'
-import { loadAmMonthlySignoffs, signoffsByLine, signAmMonthly, revokeAmMonthly } from '../lib/amMonthlySignoff'
 import FilterBar from './FilterBar'
 import Segmented from './Segmented'
 import LineScopeSelect from './LineScopeSelect'
+import LineSelect from './LineSelect'
+import WfRoundPanel from './WfRoundPanel'
 import { loadMonthlyAm } from '../lib/dailyAmBoard'
 import { buildAmMonthly, amMonthlyAoa, amRowsSummary, AM_RESULT_META, amModeDaysNote, amModeDaysShort } from '../lib/amMonthly'
 import { CHECK_DAY, CHECK_DAY_META, CHECK_DAY_LEGEND, checkDaysNote } from '../utils/dailyCheckDay'
@@ -35,7 +27,7 @@ import { getWorkDate } from '../utils/workDate'
 import { loadDocForms } from '../utils/docForms'
 import { xlsxDocName } from '../utils/csvDoc'
 
-import { tr, dateLocale } from '../utils/i18n';
+import { tr } from '../utils/i18n';
 // กะเป็น "ส่วนหนึ่งของคีย์" (AM ตรวจต้นกะ) ⇒ ไม่มีตัวเลือก "ทุกกะ" (filterLabels.js: ห้ามใช้ SHIFT_OPTIONS กับจอแบบนี้)
 const AM_SHIFT_OPTIONS = [
   { value: 'day', label: 'กะเช้า' },
@@ -47,7 +39,6 @@ const VIEW_OPTIONS = [
 ]
 const norm = (v) => String(v ?? '').trim().toLowerCase()
 const HOLIDAY_BG = 'var(--green-dim)'   // สีหัวคอลัมน์วันหยุด — ชุดเดียวกับตาราง LPA
-const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
 
 const cell = { border: '1px solid var(--border)', textAlign: 'center', fontSize: 11, minWidth: 26, padding: '2px 1px', whiteSpace: 'nowrap' }
 const stickyCol = { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, textAlign: 'left', minWidth: 190, maxWidth: 240, padding: '3px 6px' }
@@ -115,78 +106,15 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
 
   const holiday = (d) => (cal ? !isWorkingDayFrom(cal, d) : false)
 
-  /* ── ✍️ ลงนามทบทวนรายเดือน (ขั้น 3) ─────────────────────────────────────────────────────── */
-  const { role, section: homeSection, sections: scopeSecs = [], allUnits, respCostCenters, scopeIdx,
-          fullName, position: myPosition, signatureUrl: mySignature } = useContext(UserContext)
-  const [uid, setUid] = useState(null)
-  const [sign, setSign] = useState({ key: '', ok: false, rows: [], missing: false, error: '' })
-  const [signTick, setSignTick] = useState(0)
-  const [signing, setSigning] = useState(null)    // { line } — โมดัลลงนาม
-  const [revoking, setRevoking] = useState(null)  // แถวลายเซ็นที่จะเพิกถอน
-  const [note, setNote] = useState('')
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const curKey = viewKey(month, shift)
-
-  useEffect(() => {
-    let alive = true
-    supabase.auth.getSession().then(({ data }) => { if (alive) setUid(data?.session?.user?.id || null) }).catch(() => {})
-    return () => { alive = false }
-  }, [])
-  useEffect(() => {
-    let alive = true
-    const key = viewKey(month, shift)
-    loadAmMonthlySignoffs({ month, shift }).then(res => {
-      if (!alive) return
-      setSign({ key, ok: res.ok, rows: res.rows, missing: res.missing, error: res.error || '' })
-    }).catch(e => { if (alive) setSign({ key, ok: false, rows: [], missing: false, error: e?.message || String(e) }) })
-    return () => { alive = false }
-  }, [month, shift, signTick])
-
-  const signFresh = sign.key === curKey
-  const byLine = useMemo(() => (sign.ok ? signoffsByLine(sign.rows) : null), [sign])
-  const mc = amMonthComplete(month)
-  const myRank = positionRank(myPosition)
-  const permitted = canSeeded('am', 'monthly_signoff', role)
-  const wCtx = { role, section: homeSection, sections: scopeSecs, allUnits, respCostCenters, scopeIdx }
-  const lineWrite = (lineName) => canWriteLine(wCtx, lineName === '—' ? '' : lineName, lines, { unknownTarget: 'block' })
-  const signVerdict = (lineName) => amMonthlySignoffVerdict({
-    permitted, sharedAccount: isSharedAccount(), scopeOk: lineWrite(lineName).ok, signerRank: myRank,
-    monthComplete: amMonthComplete(month).complete, alreadySigned: !!byLine?.get(lineName)?.active,
-  })
-  const revokeVerdict = (row, why) => amMonthlyRevokeVerdict({
-    permitted, sharedAccount: isSharedAccount(), scopeOk: lineWrite(row.line_name).ok, revokerRank: myRank,
-    signerRank: row.position_rank ?? null, isSigner: !!uid && row.signed_by === uid, reason: why,
-  })
-
-  const doSign = async () => {
-    if (!signing) return
-    // 🔴 ด่าน stale: ทะเบียนลงนาม/ตารางเดือนต้องเป็นของ เดือน+กะ ที่เลือกอยู่จริง
-    if (isStale(sign.key, curKey) || !rep || raw?.month !== month) { toast.error(staleBlockText({ unitWord: tr('เดือน/กะ') })); return }
-    const row = rep.rows.find(r => r.line_name === signing.line)
-    const v = signVerdict(signing.line)   // คิดใหม่ตอนกด — ไม่ใช้ค่าตอน render
-    setBusy(true)
-    const ok = await signAmMonthly({
-      verdict: v, opensOn: mc.opensOn, month, shift, lineName: signing.line,
-      snapshot: amSignoffSnapshot(row, { month, shift }), userId: uid, fullName,
-      position: myPosition, positionRank: myRank, signatureUrl: mySignature, note,
-    })
-    setBusy(false)
-    if (!ok) return
-    toast.success(`${tr("ลงนามทบทวน")} ${signing.line} ${tr("เดือน")} ${month} ${tr("แล้ว")}`)
-    setSigning(null); setNote(''); setSignTick(t => t + 1)
-  }
-  const doRevoke = async () => {
-    if (!revoking) return
-    if (isStale(sign.key, curKey)) { toast.error(staleBlockText({ unitWord: tr('เดือน/กะ') })); return }
-    const v = revokeVerdict(revoking, reason)
-    setBusy(true)
-    const ok = await revokeAmMonthly({ verdict: v, id: revoking.id, reason, userId: uid, fullName })
-    setBusy(false)
-    if (!ok) return
-    toast.success(tr("เพิกถอนลายเซ็นแล้ว — ลงนามใหม่ได้"))
-    setRevoking(null); setReason(''); setSignTick(t => t + 1)
-  }
+  /* ── ✍️ ลงนามทบทวนรายเดือน (ขั้น 3) = e-Workflow ใบ am_monthly · เลือกทีละไลน์ (ใบละไลน์ × เดือน × กะ) ── */
+  const [signLine, setSignLine] = useState('')
+  const signable = useMemo(() => shown.filter(r => r.line_name !== '—'), [shown])
+  const signLineEff = signable.some(r => r.line_name === signLine) ? signLine : (signable.length === 1 ? signable[0].line_name : '')
+  const signRow = signable.find(r => r.line_name === signLineEff) || null
+  const signLineRows = useMemo(() => {
+    const keep = new Set(signable.map(r => norm(r.line_name)))
+    return lines.filter(l => keep.has(norm(l.name)))
+  }, [lines, signable])
 
   const exportXlsx = async () => {
     if (!rep) return
@@ -215,20 +143,11 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
         ...(raw?.runsError ? [[], ['⚠', `${tr("อ่านตารางเปิดกะไม่สำเร็จ")} (${raw.runsError}) — ${tr("วันที่ไม่ได้ตรวจแสดงเป็น \"?\" ไม่ใช่ \"ขาด")}"`]] : []),
         ...(hiddenN ? [[], ['ตัวกรอง', `${tr("ไฟล์นี้มีเฉพาะไลน์ที่เลือก — ซ่อน")} ${hiddenN} ${tr("ไลน์")}`]] : []),
         [],
-        ['ลงนามทบทวน', signFresh && sign.ok
-          ? 'ชีต "ลงนามทบทวน" — ผู้ลงนาม/วันที่/ลายเซ็น (URL) ต่อไลน์ · ตัวเลข "ณ ตอนลงนาม" มาจากบันทึก ไม่ใช่ของสด'
-          : (sign.missing ? 'ระบบลงนามรายเดือนยังไม่เปิดใช้ (ตารางยังไม่ถูกสร้าง) — ไฟล์นี้ไม่มีข้อมูลการลงนาม'
-            : `${tr("อ่านทะเบียนลงนามไม่ได้")}${sign.error ? ` (${sign.error})` : ''} — ${tr("ไฟล์นี้ไม่ได้บอกว่ามีใครลงนามหรือไม่")}`)],
+        ['ลงนามทบทวน', 'เซ็นผ่าน e-Workflow (ใบ AM รายเดือน ต่อไลน์ × เดือน × กะ) — ดูผู้เซ็นที่จอรายงาน/หน้า e-Workflow'],
       ]
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'AM รายเดือน')
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(notes), 'คำอธิบาย')
-      const signWs = XLSX.utils.aoa_to_sheet(amSignoffAoa(shown, signFresh && sign.ok ? byLine : null, {
-        positionLabel, fmt: fmtWhen,
-        unreadable: sign.missing ? 'ระบบลงนามยังไม่เปิดใช้' : 'อ่านทะเบียนลงนามไม่ได้',
-      }))
-      signWs['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 40 }, { wch: 24 }, { wch: 12 }, { wch: 6 }, { wch: 8 }, { wch: 6 }, { wch: 40 }, { wch: 10 }]
-      XLSX.utils.book_append_sheet(wb, signWs, 'ลงนามทบทวน')
       XLSX.writeFile(wb, xlsxDocName('xlsx_am_monthly', `AM_Monthly_${month}_${shift}`))
     } catch (e) {
       toast.error(`${tr("ส่งออก Excel ไม่สำเร็จ")}: ${e?.message || e}`)
@@ -401,163 +320,27 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
         </div>
       )}
 
-      {/* ✍️ ขั้น 3 ของสาย AM — หัวหน้าแผนก/ส่วนทบทวนรายเดือน (ต่อไลน์ · เดือน+กะที่เลือก) */}
-      {rep && shown.length > 0 && (
+      {/* ✍️ ขั้น 3 ของสาย AM — หัวหน้าแผนก/ส่วนทบทวนรายเดือน = e-Workflow (ต่อไลน์ × เดือน × กะที่เลือก) */}
+      {rep && signable.length > 0 && (
         <div className="card" style={{ padding: 16, marginTop: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{tr('✍️ ลงนามทบทวนรายเดือน — หัวหน้าแผนก/ส่วน')}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, marginBottom: 8 }}>
-            {tr("ขั้นที่ 3 ของสาย AM: พนักงานตรวจทุกต้นกะ → หัวหน้ากลุ่มรับทราบรายวัน → หัวหน้าแผนก/ส่วนทบทวนรายเดือน · ลงนามต่อไลน์ของเดือน")} {month} {shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {tr("ระบบเก็บสรุป ณ ตอนลงนามไว้เทียบภายหลัง")}
+            {tr("ขั้นที่ 3 ของสาย AM: พนักงานตรวจทุกต้นกะ → หัวหน้ากลุ่มรับทราบรายวัน → หัวหน้าแผนก/ส่วนทบทวนรายเดือน · ลงนามต่อไลน์ของเดือน")} {month} {shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {tr("เซ็นได้หลังจบเดือน · เซ็นแล้วล็อกตามสายเซ็น e-Workflow")}
           </div>
-          {!mc.complete && (
-            <div style={{ fontSize: 12, color: 'var(--amber)', fontWeight: 700, marginBottom: 8 }}>
-              ⏳ {tr("เดือนนี้ยังไม่จบ — ลงนามได้ตั้งแต่")} {mc.opensOn || tr("หลังสิ้นเดือน")} ({tr("ก่อนนั้นตัวเลขยังขยับ ลายเซ็นจะไม่ตรงกับเดือนจริง")})
-            </div>
-          )}
-          {!signFresh ? (
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลดทะเบียนลงนาม…')}</div>
-          ) : sign.missing ? (
-            <div style={{ fontSize: 12, color: 'var(--amber)', fontWeight: 700 }}>
-              ⚠ {tr("ระบบลงนามรายเดือนยังไม่เปิดใช้ — ตาราง am_monthly_signoffs ยังไม่ถูกสร้างบน Main (รอ admin apply migration) · ยังลงนามไม่ได้ และจอนี้ยังบอกไม่ได้ว่าเคยมีใครลงนาม")}
-            </div>
-          ) : !sign.ok ? (
-            <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>
-              ⚠ {tr("อ่านทะเบียนลงนามไม่สำเร็จ")}: {sign.error} — {tr("ไม่ได้แปลว่ายังไม่มีใครลงนาม · รีเฟรชแล้วลองใหม่")}
-            </div>
-          ) : (
-            <>
-              <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>
-                {tr("ลงนามแล้ว")} {shown.filter(r => byLine?.get(r.line_name)?.active).length}/{shown.length} {tr("ไลน์")}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {shown.map(r => {
-                  const e = byLine?.get(r.line_name)
-                  const a = e?.active
-                  const lineLabel = r.line_name === '—' ? tr("⚠ ยังไม่ระบุไลน์") : r.line_name
-                  const revN = e?.revoked?.length || 0
-                  const revNote = revN ? (
-                    <span style={{ fontSize: 11, color: 'var(--muted)' }} title={e.revoked.map(x => `${fmtWhen(x.revoked_at)} ${x.revoked_by_name || ''}: ${x.revoke_reason || ''}`).join('\n')}>
-                      · {tr("เคยเพิกถอน")} {revN} {tr("ครั้ง")}
-                    </span>
-                  ) : null
-                  if (a) {
-                    const drift = amSignoffDrift(a.snapshot, r)
-                    const rv = revokeVerdict(a, 'x'.repeat(AM_REVOKE_REASON_MIN))
-                    return (
-                      <div key={r.line_name} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '6px 10px', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                        <b style={{ minWidth: 140, fontSize: 12, color: 'var(--text)' }}>{lineLabel}</b>
-                        <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ลงนามแล้ว')}</span>
-                        <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-                          {a.signed_by_name || tr("ไม่ทราบชื่อ")}{a.position ? ` · ${positionLabel(a.position)}` : tr(" · ไม่ทราบตำแหน่ง")} · {fmtWhen(a.signed_at)}
-                        </span>
-                        {a.signature_url
-                          ? <img src={a.signature_url} alt={tr("ลายเซ็น")} style={{ height: 28, maxWidth: 110, objectFit: 'contain', background: '#fff', borderRadius: 4, padding: 2 }} />
-                          : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('(ไม่มีลายเซ็นในโปรไฟล์)')}</span>}
-                        {a.note && <span style={{ fontSize: 11, color: 'var(--muted)' }}>“{a.note}”</span>}
-                        {revNote}
-                        <span style={{ flex: 1 }} />
-                        {rv.ok && (
-                          <button type="button" onClick={() => { setRevoking(a); setReason('') }}
-                            style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '4px 10px', fontSize: 12 }}>
-                            {tr('↩ เพิกถอน')}
-                          </button>
-                        )}
-                        {drift.length > 0 && (
-                          <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}>
-                            ⚠ {tr("ตัวเลขตอนนี้ต่างจากที่ลงนามไว้")} — {amSignoffDriftText(drift)} · {tr("ลายเซ็นนี้รับรองตัวเลข ณ ตอนลงนาม (ตรวจ")} {a.snapshot?.sum?.done ?? '–'}/{a.snapshot?.sum?.due ?? '–'} {tr('· ขาด')} {a.snapshot?.sum?.missed ?? '–'} · NG {a.snapshot?.ngN ?? '–'})
-                            {rv.ok ? tr(" — ถ้าต้องรับรองตัวเลขใหม่ ให้เพิกถอนแล้วลงนามใหม่") : ''}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  }
-                  const v = signVerdict(r.line_name)
-                  const w = lineWrite(r.line_name)
-                  const why = v.code === 'scope' ? writeBlockText(w, { what: tr("การลงนามของไลน์นี้"), unit: r.line_name }) : amMonthlySignoffText(v, { opensOn: mc.opensOn })
-                  return (
-                    <div key={r.line_name} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '6px 10px', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)' }}>
-                      <b style={{ minWidth: 140, fontSize: 12, color: 'var(--text)' }}>{lineLabel}</b>
-                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่ลงนาม')}</span>
-                      {revNote}
-                      <span style={{ flex: 1 }} />
-                      {v.ok ? (
-                        <button type="button" onClick={() => { setSigning({ line: r.line_name }); setNote('') }}
-                          style={{ background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)', borderRadius: 'var(--r-md)', padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
-                          ✍️ {tr("ลงนามทบทวน")}
-                        </button>
-                      ) : (
-                        /* ปุ่มซ่อนได้ เหตุผลห้ามซ่อน — ยกเว้นคนที่ไม่มีสิทธิ์เลย (ไม่ใช่คนที่ต้องลงนาม) เขียนสั้นๆ */
-                        <span style={{ fontSize: 11, color: v.code === 'no_perm' ? 'var(--muted)' : 'var(--amber)' }}>{v.code === 'no_perm' ? tr('รอหัวหน้าแผนก/ส่วนลงนาม') : why}</span>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-              {permitted && myRank == null && (
-                <div style={{ marginTop: 6, fontSize: 11, color: 'var(--amber)' }}>{amApprovalAssumptionText(['approver'])}</div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-
-      {signing && (() => {
-        const row = rep?.rows.find(r => r.line_name === signing.line)
-        return (
-          <div className="modal-scroll" onClick={() => { if (!busy && !note.trim()) setSigning(null) }}
-            style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', width: 'min(520px, 100%)', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', padding: 16 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('✍️ ลงนามทบทวน AM รายเดือน')}</div>
-              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
-                {tr("ไลน์")} <b>{signing.line}</b> {tr('· เดือน')} {month} · {shift === 'day' ? tr("กะเช้า") : tr("กะดึก")}
-              </div>
-              {row && (
-                <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 8, padding: '8px 10px', background: 'var(--bg3)', borderRadius: 'var(--r-md)' }}>
-                  {checkDaysNote(row.sum)}{row.sum.pct != null ? ` · ${tr("ความครบ")} ${row.sum.pct}%` : ''} · NG {row.ngN} {tr('ครั้ง ·')} {row.machines.length} {tr("เครื่อง")}
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('ตัวเลขชุดนี้จะถูกบันทึกไว้กับลายเซ็น — แก้ใบตรวจย้อนหลังทีหลัง จอจะเตือนว่าต่างจากที่ลงนาม')}</div>
-                </div>
-              )}
-              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 8 }}>
-                {tr("ผู้ลงนาม")}: <b>{fullName || '—'}</b>{myPosition ? ` · ${positionLabel(myPosition)}` : ''}
-              </div>
-              {mySignature
-                ? <img src={mySignature} alt={tr("ลายเซ็นของคุณ")} style={{ height: 40, maxWidth: 180, objectFit: 'contain', background: '#fff', borderRadius: 4, padding: 2, marginTop: 4 }} />
-                : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr('บัญชีนี้ยังไม่มีลายเซ็นในโปรไฟล์ — บันทึกได้ แต่ Excel จะมีแค่ชื่อ (ตั้งลายเซ็นที่เมนูบัญชี)')}</div>}
-              {myRank == null && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{amApprovalAssumptionText(['approver'])}</div>}
-              <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} placeholder={tr('ความเห็น/ข้อสั่งการ (ถ้ามี)')}
-                style={{ width: '100%', marginTop: 10, fontSize: 12, boxSizing: 'border-box' }} />
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-                <button type="button" disabled={busy} onClick={() => setSigning(null)}
-                  style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-                <button type="button" disabled={busy || !row} onClick={doSign}
-                  style={{ background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12, fontWeight: 700 }}>
-                  {busy ? tr('⏳ กำลังบันทึก…') : tr('✍️ ยืนยันลงนาม')}
-                </button>
-              </div>
-            </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+            <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ไลน์ที่จะดู/เซ็น')}</span>
+            <LineSelect lines={signLineRows} value={signLineEff} onChange={setSignLine} placeholder={tr('— เลือกไลน์ —')} includeSupport />
+            {signRow && (
+              <span style={{ fontSize: 12, color: 'var(--text2)' }}>
+                {checkDaysNote(signRow.sum)}{signRow.sum.pct != null ? ` · ${tr("ความครบ")} ${signRow.sum.pct}%` : ''} · NG {signRow.ngN}
+              </span>
+            )}
           </div>
-        )
-      })()}
-
-      {revoking && (
-        <div className="modal-scroll" onClick={() => { if (!busy && !reason.trim()) setRevoking(null) }}
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', width: 'min(480px, 100%)', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', padding: 16 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('↩ เพิกถอนลายเซ็นทบทวนรายเดือน')}</div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
-              {tr("ไลน์")} <b>{revoking.line_name}</b> · {month} {tr('· ลงนามโดย')} {revoking.signed_by_name || '—'} {tr('เมื่อ')} {fmtWhen(revoking.signed_at)}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{tr('ลายเซ็นไม่ถูกลบ — เก็บไว้เป็นประวัติพร้อมเหตุผล แล้วลงนามใหม่ได้')}</div>
-            <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder={`${tr("เหตุผลการเพิกถอน (อย่างน้อย")} ${AM_REVOKE_REASON_MIN} ${tr("ตัวอักษร")})`}
-              style={{ width: '100%', marginTop: 10, fontSize: 12, boxSizing: 'border-box' }} />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-              <button type="button" disabled={busy} onClick={() => setRevoking(null)}
-                style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-              <button type="button" disabled={busy || reason.trim().length < AM_REVOKE_REASON_MIN} onClick={doRevoke}
-                style={{ background: 'var(--red)', border: 'none', color: '#fff', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12, fontWeight: 700 }}>
-                {busy ? tr('⏳ กำลังบันทึก…') : tr('ยืนยันเพิกถอน')}
-              </button>
-            </div>
-          </div>
+          {signLineEff
+            ? <WfRoundPanel subject="am" line={signLineEff} date={`${month}-01`} shift={shift}
+                hasData={signRow ? signRow.sum.done > 0 : null} openOnlyWithData
+                summary={signRow ? `${checkDaysNote(signRow.sum)} · NG ${signRow.ngN}` : ''} />
+            : <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เลือกไลน์เพื่อดูสถานะการเซ็น')}</div>}
         </div>
       )}
     </div>

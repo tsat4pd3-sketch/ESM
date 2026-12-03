@@ -51,13 +51,15 @@ function AmMoChip({ follow }) {
 
 /* ⏱️ กะ/เวลาเริ่มกะ + data-flow ทั้งชุด ย้ายไป `src/lib/dailyAmBoard.js` (2026-10-08) — ผังรวมโรงงานใช้ตัวเดียวกัน
    ห้ามเขียน getShiftInfo/คิวรี inspections ซ้ำในหน้า (สองจอจะตอบคนละสี) */
-export default function DailyPM() {
+export default function DailyPM({ view = null } = {}) {
   const { role, lineId: userLineId, sections: scopeSecs, scopeIdx, fullName } = useContext(UserContext)
   const canManage = can('pm', 'setup', role)
 
   // ⚠️ param `sub` ไม่ใช่ `tab` — หน้านี้ถูกฝังในแท็บ AM ของ /daily-checker ซึ่งจอง ?tab= ไปแล้ว
   // 📅 monthly = รายงานรายเดือนแบบตาราง LPA (ประชุม 02/11 ข้อ C2 · 03/11)
-  const [tab, setTab] = useTabParam(['status', 'monthly', 'registry', 'stations'], 'status', 'sub')
+  /* 🔧 03/12 ฝังใต้แท็บ AM (`components/AmHub.jsx`) — แท็บย่อยเป็นของ hub แล้ว ⇒ `view` มาจากแม่ ไม่วาดแถบแท็บซ้ำ */
+  const [urlTab, setTab] = useTabParam(['status', 'monthly', 'registry', 'stations'], 'status', 'sub')
+  const tab = view || urlTab
   const [userId, setUserId] = useState(null)
   const [jigs, setJigs] = useState([])
   const [prodLines, setProdLines] = useState([]) // รายชื่อไลน์ผลิต — ใช้กำหนดไลน์ให้อุปกรณ์ที่ยังไม่ระบุ
@@ -297,8 +299,7 @@ export default function DailyPM() {
           AM {tr("ตรวจเครื่อง/POKA-YOKE ต้นกะ")} · {shiftInfo.label} · {shiftInfo.workDateStr}
           {' · '}{tr('เตือนเมื่อเกิน')} {DAILY_PM_WINDOW_MIN} {tr("นาทีหลังเปิดใบผลิตใบแรก")}
         </>}
-        tabs={[{ key: 'status', label: tr("สถานะวันนี้") }, { key: 'monthly', label: tr("รายงานรายเดือน") }, { key: 'registry', label: tr("ลงทะเบียนเครื่องตรวจ") }, { key: 'stations', label: tr("สถานี (ใบรวม)") }]}
-        tab={tab} onTab={setTab} />
+        {...(view ? {} : { tabs: [{ key: 'status', label: tr("สถานะวันนี้") }, { key: 'monthly', label: tr("รายงานรายเดือน") }, { key: 'registry', label: tr("ลงทะเบียนเครื่องตรวจ") }, { key: 'stations', label: tr("สถานี (ใบรวม)") }], tab, onTab: setTab })} />
 
       {tab === 'status' && amSt.err && (
         <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านรายการสถานี AM ไม่ได้ — บอร์ดนับรายเครื่องตามปกติ')} ({amSt.err})</div>
@@ -449,7 +450,7 @@ export default function DailyPM() {
                   )}
                   {(row.missing.length > 0 || row.ng.length > 0) && (
                     // ไปหน้าบันทึกผลตรวจ AM ของตัวเอง (19/11) — ล็อกเฉพาะทีม AM ไม่ปนกับทีมช่าง
-                    <Link to={`/daily-checker?tab=amcheck&line=${encodeURIComponent(row.line_name)}`} style={{
+                    <Link to={`/daily-checker?tab=am&sub=record&line=${encodeURIComponent(row.line_name)}`} style={{
                       display: 'inline-block', marginTop: 10, fontSize: 12, fontWeight: 700, textDecoration: 'none',
                       padding: '6px 12px', borderRadius: 8, background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}`,
                     }}>
@@ -482,7 +483,7 @@ export default function DailyPM() {
               {[
                 { n: '1', title: tr("เพิ่มเครื่อง + หัวข้อตรวจ"), desc: <>{tr('ที่หน้า')} <Link to="/pm?tab=setup&dept=production" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('ตั้งค่า PM → แท็บ ฝ่ายผลิต')}</Link> ({tr("กด \"+ เพิ่มอุปกรณ์\" แล้วใส่ชื่อ/ไลน์/หัวข้อที่ต้องตรวจ")})</> },
                 { n: '2', title: tr("ลงทะเบียนที่แท็บนี้"), desc: tr("ติ๊กเครื่องที่ \"ต้องตรวจทุกต้นกะ\" ของแต่ละไลน์ — ตัวเลข N ของไลน์มาจากตรงนี้") },
-                { n: '3', title: tr("พนักงานตรวจต้นกะ"), desc: <>{tr('ที่หน้า')} <Link to="/daily-checker?tab=amcheck" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('แท็บ บันทึกผลตรวจ AM')}</Link> {tr('เลือกเครื่อง ติ๊กผ่าน/NG แล้วบันทึก')}</> },
+                { n: '3', title: tr("พนักงานตรวจต้นกะ"), desc: <>{tr('ที่หน้า')} <Link to="/daily-checker?tab=am&sub=record" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('แท็บ บันทึกผลตรวจ AM')}</Link> {tr('เลือกเครื่อง ติ๊กผ่าน/NG แล้วบันทึก')}</> },
                 { n: '4', title: tr("ระบบเฝ้าเอง"), desc: tr("เปิดใบผลิตใบแรกของไลน์ → เริ่มนับ 60 นาที · ครบ+ผ่าน = 🟢 · พบ NG = 🔴 แจ้งในแอปถึงทีม AM/หัวหน้า · เกินเวลายังไม่ครบ = 🟠 แจ้งในแอปถึงหัวหน้าไลน์+หัวหน้าแผนก") },
               ].map(s => (
                 <div key={s.n} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>

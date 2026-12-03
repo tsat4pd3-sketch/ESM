@@ -14,6 +14,8 @@
 export const BOUND_SUBJECTS = Object.freeze([
   { subject: 'pokayoke', label: 'Poka-Yoke Check', recordPerm: 'pokayoke:record', link: '/daily-checker?tab=pokayoke', docKey: null },
   { subject: 'bbs', label: 'BBS — สังเกตพฤติกรรมความปลอดภัย', recordPerm: 'bbs:record', link: '/daily-checker?tab=bbs', docKey: 'bbs_observation' },
+  // 🔧 03/12 AM ทบทวนรายเดือน (ต่อไลน์ × เดือน × กะ) — ข้อมูลอยู่ DR ⇒ ไม่มีตัวสแกนเปิดใบ/ไม่ล็อกข้าม project (เปิดใบตอนผู้เซ็นเปิดจอ)
+  { subject: 'am', label: 'AM — Autonomous Maintenance', recordPerm: 'am:record', link: '/daily-checker?tab=am&sub=monthly', docKey: null },
   // 🧩 26/11 ใบตรวจแบบตาราง — สิทธิ์บันทึก/ทะเบียนเอกสารอยู่ในช่อง checkgrid ของฟอร์มใบงานเอง (utils/checkGrid.js)
   { subject: 'grid', label: 'ใบตรวจแบบตาราง (ออกแบบในใบงานนี้)', recordPerm: null, link: null, docKey: null },
 ]);

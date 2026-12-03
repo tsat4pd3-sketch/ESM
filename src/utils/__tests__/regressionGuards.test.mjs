@@ -9445,8 +9445,9 @@ test('🛡️ am-monthly-signoff-record — เขียน am_monthly_signoffs 
   assert.equal((lib.match(/if \(!verdict\?\.ok\)/g) || []).length, 2,
     '\n\n❌ signAmMonthly/revokeAmMonthly ต้องเช็ค verdict ก่อนเขียนทั้ง 2 ทาง (ด่านซ้ำตอนเขียน — ซ่อนปุ่มอย่างเดียวไม่พอ)\n');
   const page = stripComments(readFileSync(join(ROOT, 'src/components/AmMonthlyReport.jsx'), 'utf8'));
-  assert.match(page, /const v = signVerdict\(signing\.line\)/, '\n\n❌ AmMonthlyReport ไม่ได้คิด verdict ใหม่ตอนกดลงนาม\n');
-  assert.match(page, /isStale\(sign\.key, curKey\)/, '\n\n❌ AmMonthlyReport ไม่มีด่าน stale (เดือน/กะ) ก่อนลงนาม\n');
+  // 03/12 ย้ายไป e-Workflow (คำสั่ง user) — จอห้ามกลับไปเขียนตารางเดิม · เซ็นผ่าน WfRoundPanel ใบ am_monthly เท่านั้น
+  assert.ok(!/lib\/amMonthlySignoff/.test(page), '\n\n❌ AmMonthlyReport กลับไปใช้ am_monthly_signoffs — การลงนามรายเดือนย้ายไป e-Workflow แล้ว (03/12)\n');
+  assert.match(page, /<WfRoundPanel subject="am"/, '\n\n❌ AmMonthlyReport ไม่มีแผงเซ็น e-Workflow (subject="am")\n');
 });
 
 test('🛡️ am-onsite-badge-verify — ใบ AM ต้องมีบัตรผู้ตรวจ + ผู้ตรวจตัวจริง = คนตามบัตร (B4 · 10/11)', () => {

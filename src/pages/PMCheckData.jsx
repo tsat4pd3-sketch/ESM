@@ -720,7 +720,7 @@ export function inspNotifLink(dept, jigId) {
   if (!dept) return undefined
   const q = new URLSearchParams({ dept: String(dept) })
   if (jigId) q.set('equip', String(jigId))
-  return isAmTeam(dept) ? `/daily-checker?tab=amcheck&${q.toString()}` : `/pm?tab=check&${q.toString()}`
+  return isAmTeam(dept) ? `/daily-checker?tab=am&sub=record&${q.toString()}` : `/pm?tab=check&${q.toString()}`
 }
 
 function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClose, userId, userRole, deptWrite, lineWrite = null, canRecord = false,
@@ -1424,8 +1424,8 @@ function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, d
 }
 
 /* 🧭 mode (19/11 · คำสั่ง user "AM ต้องมีหน้าบันทึกของตัวเอง · ปนกับ PM ของช่าง")
-   'pm' (ค่าเริ่ม · /pm?tab=check) = เฉพาะทีมช่าง — เปิดด้วยทีม AM จะถูกพาไป /daily-checker?tab=amcheck
-   'am' (/daily-checker?tab=amcheck) = เฉพาะทีม AM — ?dept= ที่ไม่ใช่ทีม AM ถูกแทนด้วยทีม AM ตัวแรก
+   'pm' (ค่าเริ่ม · /pm?tab=check) = เฉพาะทีมช่าง — เปิดด้วยทีม AM จะถูกพาไป /daily-checker?tab=am&sub=record
+   'am' (/daily-checker?tab=am&sub=record) = เฉพาะทีม AM — ?dept= ที่ไม่ใช่ทีม AM ถูกแทนด้วยทีม AM ตัวแรก
    แยกด้วย `isAmTeam()` (mtn_teams.kind) เท่านั้น ห้าม hardcode 'production' */
 export default function PMCheckData({ mode = 'pm' }) {
   /* 🔧 'amtech' (01/12 · คำสั่ง user "ใบตรวจ base on job") = ใบงานช่าง AM — รายการเครื่องที่มีข้อช่างตรวจ ·
@@ -2378,7 +2378,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                 <div style={{ fontSize: 11, color: 'var(--text2)', lineHeight: 1.6, maxHeight: 120, overflowY: 'auto' }}>
                   {pendingReg.map(j => <div key={j.id}>· {j.machine_no || j.name}{j.line_name ? ` (${j.line_name})` : ''}</div>)}
                 </div>
-                <Link to="/daily-checker?tab=pm" style={{ display: 'inline-block', marginTop: 6, fontSize: 11.5, color: 'var(--amber)', fontWeight: 800 }}>
+                <Link to="/daily-checker?tab=am&sub=status" style={{ display: 'inline-block', marginTop: 6, fontSize: 11.5, color: 'var(--amber)', fontWeight: 800 }}>
                   {tr("ไปลงทะเบียนที่แท็บ")} AM →
                 </Link>
               </div>
@@ -2400,7 +2400,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>
                 {lineParam ? `${tr("ไลน์")} ${lineParam} ${tr("ยังไม่ได้ลงทะเบียนเครื่องตรวจ")}${amScopeSet && !amScopeSet.has(lineParam) ? tr(' (หรืออยู่นอกขอบเขตของคุณ)') : ''}`
                   : hiddenLines.size ? tr("ไลน์ในขอบเขตของคุณยังไม่มีเครื่องที่ลงทะเบียน AM") : tr("ยังไม่มีเครื่องที่ลงทะเบียน AM")}<br />
-                <Link to="/daily-checker?tab=pm" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('ไปลงทะเบียนที่แท็บ AM →')}</Link>
+                <Link to="/daily-checker?tab=am&sub=status" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('ไปลงทะเบียนที่แท็บ AM →')}</Link>
               </p>
               {pendingBlock}
             </>)

@@ -1,4 +1,4 @@
-// 🏭 AM รายวัน — ตัวสรุปต่อไลน์ที่ผังรวมโรงงานกับ /daily-checker?tab=pm ใช้ร่วมกัน (2026-10-08)
+// 🏭 AM รายวัน — ตัวสรุปต่อไลน์ที่ผังรวมโรงงานกับ /daily-checker?tab=am&sub=status ใช้ร่วมกัน (2026-10-08)
 // ⏱️ ทุกเคสตรึง `now` — ห้ามพึ่งนาฬิกาเครื่อง (รอบเทส +400 วัน)
 import test from 'node:test'
 import assert from 'node:assert/strict'

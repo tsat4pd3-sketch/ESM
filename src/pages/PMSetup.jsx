@@ -1732,7 +1732,7 @@ function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                     </td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, color: st?.color ?? 'var(--muted)' }}>
                       {st ? `${st.icon} ${tr(st.label)}` : tr("✓ พร้อม")}
-                      {r.status === 'am_pending' && <> · <Link to="/daily-checker?tab=pm" onClick={e => e.stopPropagation()} style={{ color: st.color, textDecoration: 'underline' }}>{tr('ลงทะเบียน')}</Link></>}
+                      {r.status === 'am_pending' && <> · <Link to="/daily-checker?tab=am&sub=status" onClick={e => e.stopPropagation()} style={{ color: st.color, textDecoration: 'underline' }}>{tr('ลงทะเบียน')}</Link></>}
                     </td>
                     {canSetup && (
                       <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>

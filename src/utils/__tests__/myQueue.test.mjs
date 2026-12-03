@@ -758,7 +758,7 @@ test('✍️ ใบตรวจ AM รออนุมัติ (A5 · 24/11) —
   const q = buildQueue({ ...base, amPending }, { sections: ['PD3'], canAmApprove: true }, now);
   const rows = q.unit.filter(x => x.key.startsWith('amappr:'));
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].count, 2); assert.equal(rows[0].age, 14); assert.equal(rows[0].to, '/daily-checker?tab=amcheck');
+  assert.equal(rows[0].count, 2); assert.equal(rows[0].age, 14); assert.equal(rows[0].to, '/daily-checker?tab=am&sub=record');
   assert.equal(q.mine.some(x => x.key.startsWith('amappr:')), false);
   assert.equal(buildQueue({ ...base }, { sections: [], canAmApprove: false }, now).missing.includes('amPending'), false);
   assert.ok(buildQueue({ ...base }, { sections: [], canAmApprove: true }, now).missing.includes('amPending'));
