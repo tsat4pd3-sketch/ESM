@@ -15,6 +15,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter as L
+from openpyxl.worksheet.hyperlink import Hyperlink
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "TSAT_ESM_Rollout_Data_Template_2026-12-03.xlsx")
@@ -212,6 +213,7 @@ S = [
    ("เฉพาะไลน์ (ว่าง = ทุกไลน์)", "line_name", "o", "ชีท A04", "")]),
 ]
 
+LIST_REF = {}
 GROUPS = {"A": "A ฐาน (องค์กร · ไลน์ · เวลา)", "B": "B คน", "C": "C เครื่องจักร · ซ่อมบำรุง", "D": "D สินค้า · โลจิสติกส์", "E": "E คุณภาพ"}
 
 
@@ -227,6 +229,15 @@ def cell(ws, r, c, v, bold=False, color="000000", fill=None, sz=10, wrap=True, i
 
 def build():
     wb = Workbook()
+    wl = wb.create_sheet("_lists")
+    LIST_REF.clear()
+    for k, (key, vals) in enumerate(V.items()):
+        col = L(k + 1)
+        wl.cell(1, k + 1, key)
+        for i, v in enumerate(vals):
+            wl.cell(i + 2, k + 1, v)
+        LIST_REF[key] = f"_lists!${col}$2:${col}${len(vals) + 1}"
+    wl.sheet_state = "hidden"
     ws = wb.active; ws.title = "README"
     ws.column_dimensions["A"].width = 120
     lines = [
@@ -271,7 +282,9 @@ def build():
             c = cell(wo, r, j + 1, v, bold=(j == 0), color=(ORANGE if (j == 6 and v == "ต้องมี") else "000000"),
                      fill=(INPUT if j in (8, 9, 11) else (TINT if i % 2 else None)))
             if j == 1:
-                c.hyperlink = f"#'{code}'!A1"; c.font = Font(name=F, size=10, color=GREEN, underline="single")
+                # ลิงก์ภายในไฟล์ (location) — ไม่ใช่ลิงก์ภายนอก
+                c.hyperlink = Hyperlink(ref=c.coordinate, location=f"'{code}'!A1", display=name)
+                c.font = Font(name=F, size=10, color=GREEN, underline="single")
         dv_status.add(f"I{r}")
     for col, w in zip("ABCDEFGHIJKL", (7, 30, 22, 20, 14, 28, 16, 26, 13, 12, 10, 24)):
         wo.column_dimensions[col].width = w
@@ -318,7 +331,8 @@ def build():
             for r in range(9, 9 + INPUT_ROWS):
                 x = w.cell(r, c); x.fill = PatternFill("solid", fgColor=INPUT); x.border = BOX; x.font = Font(name=F, size=10)
             if allow in V:
-                dv = DataValidation(type="list", formula1='"' + ",".join(V[allow]) + '"', allow_blank=True,
+                # อ้างช่วงในชีทซ่อน _lists — ห้ามใส่รายการตรงในสูตร (Excel รับไม่เกิน 255 ตัวอักษร เกิน = ต้อง Repair)
+                dv = DataValidation(type="list", formula1=LIST_REF[allow], allow_blank=True,
                                     showErrorMessage=True, error="เลือกจากรายการเท่านั้น")
                 w.add_data_validation(dv)
                 dv.add(f"{L(c)}9:{L(c)}{8 + INPUT_ROWS}")

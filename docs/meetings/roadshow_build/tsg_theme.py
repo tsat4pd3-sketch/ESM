@@ -83,7 +83,11 @@ def rect(s, x, y, w, h, fill=None, line=None, lw=0.75, shape=MSO_SHAPE.RECTANGLE
     sp.shadow.inherit = False
     if shadow:
         spPr = sp._element.spPr
-        ef = spPr.makeelement(qn('a:effectLst'), {}); spPr.append(ef)
+        # shadow.inherit=False สร้าง <a:effectLst/> ว่างไว้แล้ว — ใช้ตัวเดิม ห้ามเพิ่มตัวที่ 2
+        # (effectLst ซ้ำ = PowerPoint ขึ้น 'found a problem with content' ต้อง Repair · พบ 03/12/2569)
+        ef = spPr.find(qn('a:effectLst'))
+        if ef is None:
+            ef = spPr.makeelement(qn('a:effectLst'), {}); spPr.append(ef)
         sh = ef.makeelement(qn('a:outerShdw'), {'blurRad': '50000', 'dist': '20000', 'dir': '5400000', 'rotWithShape': '0'}); ef.append(sh)
         c = sh.makeelement(qn('a:srgbClr'), {'val': '8A99AD'}); sh.append(c)
         a = c.makeelement(qn('a:alpha'), {'val': '30000'}); c.append(a)

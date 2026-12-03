@@ -59,9 +59,9 @@ def line(s, x1, y1, x2, y2, c=GREEN, both=True, w=2.25):
     ln.line.color.rgb = c; ln.line.width = Pt(w)
     ns = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
     e = ln.line._get_or_add_ln()
-    e.append(e.makeelement(ns + 'tailEnd', {'type': 'triangle'}))
-    if both:
+    if both:  # schema: headEnd ต้องมาก่อน tailEnd (สลับ = PowerPoint ต้อง Repair)
         e.append(e.makeelement(ns + 'headEnd', {'type': 'triangle'}))
+    e.append(e.makeelement(ns + 'tailEnd', {'type': 'triangle'}))
 
 
 def table(s, x, y, cols, rows, rh=0.42, sz=12, hsz=13, colors=None, bold0=True):
