@@ -33,6 +33,6 @@ export function useNavSubItems(path, tab, query, items, opts) {
    โชว์แค่รหัส · ชี้ค้าง (title) = ชื่อเต็ม · หน้าส่ง `short`/`hint` เองได้ · ป้ายที่ไม่มีรหัสนำ = เหมือนเดิม */
 export function detailTab(it) {
   const full = String(it.hint || it.label || '');
-  const m = !it.short && /^([A-Za-z0-9][A-Za-z0-9_-]{0,11})\s+·\s+\S/.exec(String(it.label || ''));
+  const m = !it.short && /^([A-Za-z0-9][A-Za-z0-9_-]{0,11})\s+·\s+\S/.exec(String(it.label || '').replace(/^[^\p{L}\p{N}]+/u, ''));   // ข้ามไอคอนนำหน้า (🏬 S401 · …)
   return { key: String(it.key), label: it.short || (m ? m[1] : it.label), title: full };
 }
