@@ -2797,9 +2797,11 @@ export default function App() {
     //
     // ⚠️ `sections[]` **ไม่ย้าย** — เป็น "ขอบเขตที่ admin ให้" ไม่ใช่ตัวตน และ employees ไม่มีของเทียบเท่า
     let ident = { team: data?.team ?? null, line_id: data?.line_id ?? null, section: data?.section ?? null };
+    let empPhoto = null;   // 📸 03/12 user "รูปโปรไฟล์ทำไมไม่แสดง อัพโหลดในฐานข้อมูลพนักงานแล้ว" — รูปทะเบียนพนักงาน = ตัวสำรองของ avatar (คิวรีเดิม ไม่เพิ่มรอบ)
     if (data?.employee_id) {
       const { data: emp } = await supabase.from('employees')
-        .select('team, line_id, section').eq('id', data.employee_id).maybeSingle();
+        .select('team, line_id, section, image_url').eq('id', data.employee_id).maybeSingle();
+      empPhoto = emp?.image_url || null;
       if (emp) ident = {
         team:    emp.team    ?? ident.team,
         line_id: emp.line_id ?? ident.line_id,
@@ -2911,7 +2913,7 @@ export default function App() {
     // mtn_teams / avatar_url มาพร้อม select หลักแล้ว (ไม่ต้องยิงเพิ่มอีก 2 คิวรี — ดูหมายเหตุ egress ข้างบน)
     // ถ้า fallback 42703 ทำงาน ค่าจะเป็น undefined → ได้ [] / null เหมือนพฤติกรรมเดิมของ catch
     setUserMtnTeams(Array.isArray(data?.mtn_teams) ? data.mtn_teams : []);
-    setUserAvatarUrl(data?.avatar_url ?? null);
+    setUserAvatarUrl(data?.avatar_url || empPhoto || null);   // รูปที่ตั้งเองในโปรไฟล์ชนะ · ไม่มี = รูปทะเบียนพนักงาน
     // is_dept_admin อยู่ใน select หลักแล้ว (migration 20260803 apply แล้ว — ยืนยันคอลัมน์มีจริงใน prod)
     // ตั้ง sync ก่อน render แรก — เดิมแยก query async แล้วมี race: หน้า render ก่อน flag มา ปุ่มแก้ไขไม่โผล่
     {
