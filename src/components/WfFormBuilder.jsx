@@ -5,6 +5,7 @@
    🔴 ช่องตัวอย่างในฟอร์มวาดด้วย `WfFormFields` ตัวเดียวกับที่ผู้เปิดใบเห็น (picker กลาง) — ห้ามวาดช่องเอง
    ✏️/👁 สลับโหมด: ออกแบบ (การ์ดลากได้ · ช่องกดไม่ได้) ↔ ลองกรอก (ช่องใช้ได้จริง · ไม่บันทึก · ลากไม่ได้)
    📱 จอสัมผัสลาก HTML5 ไม่ได้ ⇒ คลิกชนิดช่อง = เพิ่มท้ายฟอร์ม · เลื่อนด้วยปุ่ม ↑ ↓ ในแผงตั้งค่า (ใช้ได้ทุกจอ)
+      · แผงตั้งค่าบนมือถือเปิดใต้ช่องที่แตะ (user 03/12) · จอคอม = คอลัมน์ขวา sticky
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useState } from 'react';
 import Segmented from './Segmented';
@@ -95,6 +96,36 @@ export default function WfFormBuilder({ fields, onChange, readOnly, gridAllowed,
     </div>
   );
 
+  const meta = cur ? FIELD_TYPE_MAP[cur.type] : null;
+  const inspector = (
+    <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>⚙️ {tr('ตั้งค่าช่องที่เลือก')}</div>
+      {!cur ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('คลิกช่องในฟอร์มเพื่อตั้งค่า')}</div> : (<>
+        <div style={{ fontSize: 12 }}><b>{sel + 1}.</b> {tr(meta?.label || cur.type)}</div>
+        <Field label={tr('ชื่อช่อง')}>
+          <input value={cur.label || ''} disabled={readOnly} autoFocus={!isMobile} placeholder={tr('เช่น เหตุผลที่ขอ')} onChange={e => setCur({ label: e.target.value })} style={inp} /></Field>
+        {cur.type !== 'checkgrid' && (
+          <Field label={tr('ชนิด')}>
+            <select value={cur.type} disabled={readOnly} onChange={e => setCur({ type: e.target.value })} style={inp}>
+              {FIELD_TYPES.filter(t => !t.gridOnly).map(t => <option key={t.type} value={t.type}>{tr(t.label)}</option>)}
+            </select></Field>)}
+        {meta?.hasOptions && (
+          <Field label={tr('ตัวเลือก (คั่นด้วย ,)')}>
+            <input value={(cur.options || []).join(',')} disabled={readOnly} onChange={e => setCur({ options: e.target.value.split(',').map(x => x.trim()) })} style={inp} /></Field>)}
+        {!meta?.display && (
+          <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" checked={!!cur.required} disabled={readOnly} onChange={e => setCur({ required: e.target.checked })} /> {tr('บังคับกรอก')}</label>)}
+        {cur.type === 'checkgrid' && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ตั้งค่าตารางตรวจอยู่ใต้ช่องในฟอร์ม')}</div>}
+        {!readOnly && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" style={ghost} disabled={sel === 0} onClick={() => move(sel, sel - 1)} aria-label={tr('เลื่อนขึ้น')}>↑ {tr('ขึ้น')}</button>
+            <button type="button" style={ghost} disabled={sel === fields.length - 1} onClick={() => move(sel, sel + 2)} aria-label={tr('เลื่อนลง')}>↓ {tr('ลง')}</button>
+            <button type="button" style={{ ...ghost, color: 'var(--red)' }} onClick={remove} aria-label={tr('ลบช่อง')}>✕ {tr('ลบช่อง')}</button>
+          </div>)}
+      </>)}
+    </div>
+  );
+
   const canvas = (
     <div onDragOver={(e) => { if (drag && !fields.length) e.preventDefault(); }}
       onDrop={(e) => { if (!fields.length) { e.preventDefault(); drop(0); } }}
@@ -133,6 +164,9 @@ export default function WfFormBuilder({ fields, onChange, readOnly, gridAllowed,
               </div>
               {errs.map(m => <div key={m} style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>⚠ {m}</div>)}
             </div>
+            {/* 📱 มือถือ: แผงตั้งค่าเปิดใต้ช่องที่แตะ (user 03/12) — ไม่ต้องเลื่อนลงไปท้ายฟอร์ม */}
+            {isMobile && on && !readOnly && (
+              <div style={{ marginTop: 6, padding: 10, borderRadius: 8, border: '1px solid var(--accent)', background: 'var(--card)' }}>{inspector}</div>)}
             {f.type === 'checkgrid' && on && (
               <div style={{ marginTop: 8 }}>
                 <WfGridFieldEditor value={f} readOnly={readOnly} perms={perms} onChange={(g) => onChange(fields.map((x, j) => (j === i ? g : x)))} />
@@ -144,37 +178,7 @@ export default function WfFormBuilder({ fields, onChange, readOnly, gridAllowed,
     </div>
   );
 
-  const meta = cur ? FIELD_TYPE_MAP[cur.type] : null;
-  const inspector = (
-    <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>⚙️ {tr('ตั้งค่าช่องที่เลือก')}</div>
-      {!cur ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('คลิกช่องในฟอร์มเพื่อตั้งค่า')}</div> : (<>
-        <div style={{ fontSize: 12 }}><b>{sel + 1}.</b> {tr(meta?.label || cur.type)}</div>
-        <Field label={tr('ชื่อช่อง')}>
-          <input value={cur.label || ''} disabled={readOnly} autoFocus={!isMobile} placeholder={tr('เช่น เหตุผลที่ขอ')} onChange={e => setCur({ label: e.target.value })} style={inp} /></Field>
-        {cur.type !== 'checkgrid' && (
-          <Field label={tr('ชนิด')}>
-            <select value={cur.type} disabled={readOnly} onChange={e => setCur({ type: e.target.value })} style={inp}>
-              {FIELD_TYPES.filter(t => !t.gridOnly).map(t => <option key={t.type} value={t.type}>{tr(t.label)}</option>)}
-            </select></Field>)}
-        {meta?.hasOptions && (
-          <Field label={tr('ตัวเลือก (คั่นด้วย ,)')}>
-            <input value={(cur.options || []).join(',')} disabled={readOnly} onChange={e => setCur({ options: e.target.value.split(',').map(x => x.trim()) })} style={inp} /></Field>)}
-        {!meta?.display && (
-          <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input type="checkbox" checked={!!cur.required} disabled={readOnly} onChange={e => setCur({ required: e.target.checked })} /> {tr('บังคับกรอก')}</label>)}
-        {cur.type === 'checkgrid' && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ตั้งค่าตารางตรวจอยู่ใต้ช่องในฟอร์ม')}</div>}
-        {!readOnly && (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button type="button" style={ghost} disabled={sel === 0} onClick={() => move(sel, sel - 1)} aria-label={tr('เลื่อนขึ้น')}>↑ {tr('ขึ้น')}</button>
-            <button type="button" style={ghost} disabled={sel === fields.length - 1} onClick={() => move(sel, sel + 2)} aria-label={tr('เลื่อนลง')}>↓ {tr('ลง')}</button>
-            <button type="button" style={{ ...ghost, color: 'var(--red)' }} onClick={remove} aria-label={tr('ลบช่อง')}>✕ {tr('ลบช่อง')}</button>
-          </div>)}
-      </>)}
-    </div>
-  );
-
-  if (isMobile) return <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>{paletteBox}{canvas}{inspector}</div>;
+  if (isMobile) return <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>{paletteBox}{canvas}</div>;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '190px minmax(0, 1fr) 260px', gap: 14, alignItems: 'start' }}>
       {paletteBox}{canvas}
