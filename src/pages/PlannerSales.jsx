@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
-import { PLANNER_SALES_TABS } from '../utils/navSubTabs';
+import { PLANNER_SALES_TABS, PLANNER_MOVED_TABS } from '../utils/navSubTabs';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -1931,11 +1932,11 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
   );
 }
 
-export default function PlannerSales() {
+/** เนื้อแท็บของ Planner & Sales — ใช้ 2 ที่ (03/12): หน้า Sale & Marketing (`upload`) · หน้า Planning (`planner`/`kanban`/`monitoring`) */
+export function PlannerSalesBody({ tab }) {
   // ทะเบียนเอกสาร — ชื่อไฟล์ CSV อ่านเลขฟอร์มจาก cache นี้ (lazy chunk ต้องโหลดเอง)
   useEffect(() => { loadDocForms(); }, []);
   const { role, fullName } = useContext(UserContext);
-  const [tab, setTab] = useTabParam(PLANNER_SALES_TABS.map(t => t.key), 'planner');
   const [refreshKey, setRefreshKey] = useState(0);
   // สิทธิ์อัพโหลดจากตาราง role_permissions (ปรับได้ที่หน้า จัดการสิทธิ์ → สิทธิ์การทำงาน)
   const canUpload = can('demand', 'upload', role);
@@ -1956,14 +1957,7 @@ export default function PlannerSales() {
   }, [shipToMap]);
 
   return (
-    <Page top="flush">
-      <PageHeader
-        title={tr('Planner & Sales — Forecast จากลูกค้า')} icon="📈"
-        sub={tr('Sales อัพโหลด Forecast/Order จากลูกค้า → ระบบวางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery')}
-        tabs={PLANNER_SALES_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
-        tab={tab} onTab={setTab}
-      />
-
+    <>
       {tab === 'planner' && <PlannerTab refreshKey={refreshKey} custLabel={custLabel} />}
       {tab === 'kanban' && <KanbanCalcTab canApply={canUpload} fullName={fullName} custLabel={custLabel} />}
       {tab === 'upload' && <UploadTab canUpload={canUpload} fullName={fullName} onImported={() => { setRefreshKey(k => k + 1); loadShipTo(); }} custLabel={custLabel} />}
@@ -1975,6 +1969,25 @@ export default function PlannerSales() {
         <MonitoringUpload canUpload={canUpload} canBoard={canSeeded('monitoring', 'manage', role)}
           fullName={fullName} onImported={() => setRefreshKey(k => k + 1)} />
       )}
+    </>
+  );
+}
+
+/* 📈 Sale & Marketing (03/12 · เดิม "Planner & Sales") — เหลือแท็บอัพโหลดของ Sales · แท็บที่ย้ายไป Planning = พาไปให้เอง (ลิงก์/บุ๊กมาร์กเก่า) */
+export default function PlannerSales() {
+  const [sp] = useSearchParams();
+  const moved = PLANNER_MOVED_TABS[sp.get('tab')];
+  const [tab, setTab] = useTabParam(PLANNER_SALES_TABS.map(t => t.key), 'upload');
+  if (moved) return <Navigate to={`/production-plan?tab=${moved}`} replace />;
+  return (
+    <Page top="flush">
+      <PageHeader
+        title={tr('Sale & Marketing — Forecast จากลูกค้า')} icon="📈"
+        sub={tr('Sales อัพโหลด Forecast/Order จากลูกค้า → หน้า Planning วางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery')}
+        tabs={PLANNER_SALES_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
+        tab={tab} onTab={setTab}
+      />
+      <PlannerSalesBody tab={tab} />
     </Page>
   );
 }

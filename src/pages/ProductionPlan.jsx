@@ -16,7 +16,7 @@ import { dedupeForecastRows } from '../utils/demandSupply';
 import { toast } from '../components/Toast';
 import PageHeader from '../components/PageHeader';
 import ScrollRow from '../components/ScrollRow';
-import Page from '../components/Page';
+import Page, { HubContext } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import InfoMore from '../components/InfoMore';   // ⓘ พับคำอธิบายยาว (UI §6.10)
@@ -103,14 +103,16 @@ const PLAN_META = {
   holiday_work: { label: 'ทำวันหยุด OT', color: 'var(--red)' },
 };
 
-export default function ProductionPlan() {
+/* `tabs` = แท็บที่ผู้ใช้มีสิทธิ์ (หน้า Planning กรองให้ · 03/12) — เปิดตรงไม่ผ่าน hub = ครบทุกแท็บ */
+export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
   const { role, fullName, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
   const isMobile = useIsMobile();
   /* 📊 ยุบ 3 แท็บแรกเป็นแท็บเดียว (user 06/10: *"3 tab แรกเราว่าฟุ่มเฟือย มันคือเรื่องเดียวกัน
      คนละมุมมอง ซึ่งโรงงานชอบแบบกราฟ"*) — รายวัน/รายเดือนคือ**คำถามเดียวกันคนละหน่วยเวลา**
      ⇒ เป็น "ช่วงเวลา" ของแท็บเดียว ไม่ใช่คนละแท็บ · สไลด์โรงงานเป็น**รูปแบบนำเสนอ** ไม่ใช่การวิเคราะห์ใหม่
      ⇒ เป็นปุ่มสลับโหมด · 🔴 แท็บซ้อนแท็บต้องคนละ query param (UI §6.8 ข้อ 2.4) ⇒ `?cap=` / `?mode=` */
-  const [tab, setTab] = useTabParam(PRODUCTION_PLAN_TABS.map(t => t.key), 'plan');
+  const inHub = useContext(HubContext);
+  const [tab, setTab] = useTabParam(tabs.map(t => t.key), 'plan');
   const [cap, setCap] = useTabParam(['day', 'month'], 'day', 'cap');
   const [mode, setMode] = useTabParam(['chart', 'slide'], 'chart', 'mode');
 
@@ -673,8 +675,8 @@ export default function ProductionPlan() {
   return (
     <Page top="flush" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <PageHeader
-        title={tr('วางแผนการผลิต')} icon="🗓️"
-        tabs={PRODUCTION_PLAN_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
+        title={tr('Planning')} icon="🗓️"
+        tabs={inHub ? undefined : tabs /* ทะเบียนกลาง navSubTabs.js (24/11) · ใน PlanningHub แท็บอยู่ที่หัวของ hub (03/12) */}
         tab={tab} onTab={setTab}
       />
       {/* ⚙️ แท็บตั้งค่าไม่มีตัวกรอง/คำเตือนของแผน (05/11) */}

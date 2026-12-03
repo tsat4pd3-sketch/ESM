@@ -1,5 +1,14 @@
 # Logistic — Planner & Sales / Delivery / Rundown Stock (2026-07-10..11)
 
+> ### 🗂️ 03/12/2026 · ย้ายหน้า (คำสั่ง user · loop smf01)
+> - **`/planner-sales` = "Sale & Marketing"** (เดิม "Planner & Sales") — เหลือแท็บ **อัพโหลด (Sales)** อย่างเดียว
+> - **`/production-plan` = "Planning"** (เดิม "วางแผนการผลิต") = `src/pages/PlanningHub.jsx` — แท็บ: กำลังการผลิต · แผนสั่งงาน (ล็อต) ·
+>   **Forecast Planner · คำนวณ Kanban · Monitoring (Planning)** (ย้ายมาจาก Planner & Sales) · ตั้งค่า
+>   · แท็บฝั่ง Forecast วาดจาก `PlannerSalesBody` (export ใน `PlannerSales.jsx` — ไฟล์เดิม ไม่ได้ก๊อป) · โหลดเฉพาะชุดที่เปิด (ProductionPlan ดึงข้อมูลชุดใหญ่ตอนเปิด)
+>   · สิทธิ์: `canAccessPage('/production-plan')` = `page:/production-plan` **หรือ** `page:/planner-sales` · แท็บกรองตาม `perm` รายแท็บใน `PRODUCTION_PLAN_TABS` — ไม่ต้อง seed ใหม่
+>   · ลิงก์เก่า `/planner-sales?tab=planner|kanban|monitoring` พาไป `/production-plan?tab=forecast|kanban|monitoring` (`PLANNER_MOVED_TABS`)
+
+
 > ย้ายมาจาก `CLAUDE.md` (2026-09-03 — แยกไฟล์เพื่อลด context) · โหลด**เฉพาะเมื่อแตะโมดูลนี้** · แก้ไฟล์นี้แทน CLAUDE.md เมื่อกฎของโมดูลเปลี่ยน
 
 

@@ -133,7 +133,7 @@ const DocFormsRegistry = lazy(() => import('./pages/DocFormsRegistry'));
 const MorningMeeting = lazy(() => import('./pages/MorningMeeting'));
 // 🏛️ OBEYA — หน้าเดียว 2 แท็บ: บอร์ด KPI ส่วนงาน (กระดาษผนัง) + จอมอนิเตอร์ SQDCM
 const Obeya = lazy(() => import('./pages/Obeya'));
-const ProductionPlan = lazy(() => import('./pages/ProductionPlan'));
+const PlanningHub    = lazy(() => import('./pages/PlanningHub'));   // 🗓️ /production-plan = Planning (แผนผลิต + Forecast · 03/12)
 const PermissionsManagement = lazy(() => import('./pages/PermissionsManagement'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 // 🗄️ แผนที่ฐานข้อมูล — ตาราง/PK/FK + "หน้าไหนใช้ตารางไหน" (อ่านสดจาก pg_catalog · 2026-09-22)
@@ -222,7 +222,7 @@ export const NAV_ITEMS = [
   // ⇒ **บ้านจริง = ฝ่ายผลิต** (ย้ายไป Logistic = หัวหน้าไลน์หาไม่เจอ) · `alsoIn` = โผล่เป็น
   //    *ทางลัด* ในหมวด Logistic ด้วย (หน้าตาต่างชัด — ดู `isNavGuest`) · สิทธิ์ชุดเดียวเหมือนเดิม
   //    `alsoInSub` = หัวข้อย่อยของแถวทางลัดในหมวด `alsoIn` (`sub` ใช้กับหมวดบ้านเท่านั้น · ดู `navSubOf`)
-  { to: '/production-plan', icon: '🗓️', label: 'วางแผนการผลิต',      group: 'ฝ่ายผลิต', alsoIn: LOGISTIC_GROUPS.inbound, alsoInSub: 'Planning' },
+  { to: '/production-plan', icon: '🗓️', label: 'Planning',      group: 'ฝ่ายผลิต', alsoIn: LOGISTIC_GROUPS.inbound, alsoInSub: 'Planning' },
   { to: '/oee-analytics',  icon: '📈', label: 'OEE',                group: 'วิเคราะห์ & รายงาน' },
   { to: '/product-history', icon: '📜', label: 'ประวัติผลิต (by Product)', group: 'วิเคราะห์ & รายงาน' },
   { to: '/vsm',            icon: '🗺️', label: 'VSM สายธารคุณค่า',   group: 'วิเคราะห์ & รายงาน' },
@@ -243,7 +243,7 @@ export const NAV_ITEMS = [
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
   { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
-  { to: '/planner-sales',   icon: '📈', label: 'Planner & Sales',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
+  { to: '/planner-sales',   icon: '📈', label: 'Sale & Marketing',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
   /* 📘 29/11 (คำสั่ง user "แผน-สโตร์ เพิ่ม กลยุทธ์ ก่อน Sale & Marketing") — PDF e-book แบบกลยุทธ์กิจกรรม (act_strategy รหัส act90) */
   { to: '/logistic-strategy', icon: '📘', label: 'กลยุทธ์ แผน-สโตร์',      group: LOGISTIC_GROUPS.inbound, sub: 'กลยุทธ์' },
 
@@ -2538,7 +2538,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                 <RoleRoute path="/remote" userRole={role}><RemoteControl /></RoleRoute>
               } />
               <Route path="/production-plan" element={
-                <RoleRoute path="/production-plan" userRole={role}><ProductionPlan /></RoleRoute>
+                <RoleRoute path="/production-plan" userRole={role}><PlanningHub /></RoleRoute>
               } />
               <Route path="/event-log" element={
                 <RoleRoute path="/event-log" userRole={role}><EventLog /></RoleRoute>

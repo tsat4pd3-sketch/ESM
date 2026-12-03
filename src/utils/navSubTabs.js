@@ -48,19 +48,28 @@ export const TRANSPORT_TABS = [
   { key: 'carriers', label: 'คนขับ/ยานพาหนะ' },
 ];
 
+/* 📈 /planner-sales = "Sale & Marketing" (03/12 · คำสั่ง user) — เหลือแท็บอัพโหลดของ Sales อย่างเดียว
+   แท็บ Forecast Planner · คำนวณ Kanban · Monitoring ย้ายไปหน้า Planning (`/production-plan` ↓) ·
+   ลิงก์เก่า `/planner-sales?tab=planner|kanban|monitoring` พาไปหน้าใหม่ให้เอง (`PLANNER_MOVED_TABS`) */
 export const PLANNER_SALES_TABS = [
-  { key: 'planner',    label: 'Forecast Planner' },
-  { key: 'kanban',     label: 'คำนวณ Kanban' },
   { key: 'upload',     label: 'อัพโหลด (Sales)' },
-  { key: 'monitoring', label: 'Monitoring (Planning)' },
 ];
+/** แท็บเดิมของ /planner-sales → แท็บใหม่ใน /production-plan · ค่า = key ของ `PlannerSalesBody` */
+export const PLANNER_MOVED_TABS = { planner: 'forecast', kanban: 'kanban', monitoring: 'monitoring' };
+export const PLANNING_PLANNER_TABS = { forecast: 'planner', kanban: 'kanban', monitoring: 'monitoring' };
 
+/* 🗓️ /production-plan = "Planning" (03/12 · คำสั่ง user "วางแผนการผลิต เปลี่ยนชื่อเป็น Planning · Forecast/Kanban/Monitoring ย้ายไป Planning")
+   · `perm` รายแท็บ = สิทธิ์หน้าเดิมของแท็บนั้น (หน้า piggyback 2 คีย์ใน canAccessPage) — คนที่เคยเข้า Planner & Sales ได้ ยังเข้าแท็บเดิมได้ ไม่ต้อง seed ใหม่
+   · แท็บแรกที่มีสิทธิ์ = ค่าตั้งต้น (ฝั่งผลิตยังเปิดมาเจอ "กำลังการผลิต" เหมือนเดิม) */
 export const PRODUCTION_PLAN_TABS = [
-  { key: 'plan',     label: 'กำลังการผลิต' },
-  /* 📋 แท็บเดียวของหน้านี้ที่ **เขียน DB** — แท็บกำลังการผลิตวิเคราะห์อย่างเดียว
+  { key: 'plan',       label: 'กำลังการผลิต',          perm: 'page:/production-plan' },
+  /* 📋 แท็บเดียวของแผนผลิตที่ **เขียน DB** — แท็บกำลังการผลิตวิเคราะห์อย่างเดียว
      (งาน lot size ที่ไม่ได้เดินตามคัมบัง ต้องมีคนวางคิวให้ ไม่ใช่ first come first serve) */
-  { key: 'lots',     label: 'แผนสั่งงาน (ล็อต)' },
-  { key: 'settings', label: 'ตั้งค่า' },
+  { key: 'lots',       label: 'แผนสั่งงาน (ล็อต)',      perm: 'page:/production-plan' },
+  { key: 'forecast',   label: 'Forecast Planner',       perm: 'page:/planner-sales' },
+  { key: 'kanban',     label: 'คำนวณ Kanban',           perm: 'page:/planner-sales' },
+  { key: 'monitoring', label: 'Monitoring (Planning)',  perm: 'page:/planner-sales' },
+  { key: 'settings',   label: 'ตั้งค่า',                perm: 'page:/production-plan' },
 ];
 
 import { ACTIVITIES, ACTIVITY_TABS } from './activityPages.js';

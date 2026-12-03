@@ -36,7 +36,7 @@ import { askConfirm } from '../utils/askConfirm';
 
 /* ─── DELIVERY — Shipping Time Chart + Ship-to Config (Logistic) ──────────
    ติดตามรอบส่งงานลูกค้ารายวัน (walkback 4 activity, FG stock, ranking ดิว)
-   ส่วน Forecast Planner + อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Planner & Sales */
+   ส่วน Forecast Planner + อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Sale & Marketing */
 
 const card = {
   background: 'var(--card)', border: '1px solid var(--border)',
@@ -1439,7 +1439,7 @@ export default function CustomerDemand() {
     <Page>
       <PageHeader
         title={tr('Delivery — ติดตามการส่งงานลูกค้า')} icon="🚚"
-        sub={tr('Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Planner & Sales')}
+        sub={tr('Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Sale & Marketing')}
         tabs={[
           { key: 'shipping', label: 'Shipping Chart' },
           { key: 'log', label: tr("ประวัติ order เข้าระบบ") },

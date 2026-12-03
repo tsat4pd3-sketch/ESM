@@ -46,6 +46,8 @@ const EN = {
   'ข้อกำหนด PPE ของแต่ละหน่วยงาน': 'PPE Requirements by Unit',
   'จัดการไลน์ผลิต': 'Line Management',
   'วางแผนการผลิต': 'Production Planning',
+  'Sales อัพโหลด Forecast/Order จากลูกค้า → หน้า Planning วางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery': 'Sales upload customer Forecast/Orders → the Planning page plans production load ahead · track daily shipments on 🚚 Delivery',
+  'Planning (แผนผลิต + Forecast) · คาบ 2 หมวด': 'Planning (production plan + Forecast) · spans 2 groups',
   'ประวัติผลิต (by Product)': 'Production History (by Product)',
   'VSM สายธารคุณค่า': 'VSM Value Stream Map',
   'สอบกลับ Order (Trace)': 'Order Traceability',
@@ -134,7 +136,7 @@ const EN = {
   'Improvements — โปรเจคปรับปรุง': 'Improvements — Kaizen Projects',
   'Monitoring ติดตามแผน-สต๊อก': 'Monitoring — Plan & Stock',
   'PM ล่วงหน้า (Planner)': 'PM Forecast (Planner)',
-  'Planner & Sales — Forecast จากลูกค้า': 'Planner & Sales — Customer Forecast',
+  'Sale & Marketing — Forecast จากลูกค้า': 'Sale & Marketing — Customer Forecast',
   'RFQ / เสนอราคา — Marketing': 'RFQ / Quotation — Marketing',
   'กระบวนการผลิต (Process Types)': 'Process Types',
   'ของเสีย — ใบรายงาน & ถังเหลือง/แดง': 'Scrap — Report & Yellow/Red Bins',
@@ -173,8 +175,8 @@ const EN = {
   'Dashboard ส่วนงาน': 'Department Dashboard',
 
   /* ── คำอธิบายใต้ชื่อหน้า (PageHeader sub) ── */
-  'Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Planner & Sales':
-    'Logistics tracks daily delivery rounds per standard workflow · Sales forecast / file upload lives in 📈 Planner & Sales',
+  'Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Sale & Marketing':
+    'Logistics tracks daily delivery rounds per standard workflow · Sales forecast / file upload lives in 📈 Sale & Marketing',
   'Sales อัพโหลด Forecast/Order จากลูกค้า → ระบบวางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery':
     'Sales uploads customer forecast / orders → the system plans production load ahead · daily delivery rounds are tracked in 🚚 Delivery',
   'กำหนดว่าแต่ละ role เข้าหน้าไหนได้ (แท็บแรก) และทำอะไรในหน้านั้นได้บ้าง เช่น สร้าง/แก้/ลบ/อนุมัติ (แท็บสอง)':
@@ -327,8 +329,8 @@ const EN = {
   'เช็คชื่อ-PPE · จัดการไลน์ · Daily Report · Daily Checker · Kaizen': 'Attendance-PPE · Line management · Daily Report · Daily Checker · Kaizen',
   'OEE · VSM · สอบกลับ Order · ประวัติผลิต · รายงาน/ใบพิมพ์': 'OEE · VSM · Order traceability · Production history · Reports / printouts',
   'ฐานข้อมูลพนักงาน · สกิล & Level Up · OJT · ตารางกะ': 'Employee database · Skills & Level Up · OJT · Shift schedule',
-  'แผนงาน + Store (3xx ซื้อนอก · 5xx raw · 2xx ผลิตเอง) — Planner & Sales · Stock Management · บอร์ดคัมบัง · ขนส่งเข้าไลน์':
-    'Planning + Store (3xx purchased · 5xx raw · 2xx in-house) — Planner & Sales · Line stock · Kanban board · Transport to lines',
+  'แผนงาน + Store (3xx ซื้อนอก · 5xx raw · 2xx ผลิตเอง) — Sale & Marketing · Stock Management · บอร์ดคัมบัง · ขนส่งเข้าไลน์':
+    'Planning + Store (3xx purchased · 5xx raw · 2xx in-house) — Sale & Marketing · Line stock · Kanban board · Transport to lines',
   'Warehouse (FG 1xx) · Delivery · Rack Center — จัดส่งลูกค้า · คาดการณ์ของจะขาด · ภาชนะ':
     'Warehouse (FG 1xx) · Delivery · Rack Center — Customer delivery · Shortage forecast · Containers',
   'แจ้งซ่อม MO · ศูนย์ PM (ตรวจ·แผน·ล่วงหน้า) · ผังเครื่องจักร · พลังงาน': 'Work orders (MO) · PM center (inspect · plan · forecast) · Machine layout · Energy',
@@ -10242,8 +10244,8 @@ const EN = {
   '📄 ขอใช้': '📄 Request use',
   '📅 ความต้องการรายสัปดาห์': '📅 Weekly demand',
   '📅 ตั้งวันทำงานที่ปฏิทินบริษัท': '📅 Set work dates in the company calendar',
-  '📈 อัพ forecast / จับคู่เลขพาร์ท (p_no) ที่ Planner & Sales': '📈 Upload forecast / match part no. (p_no) at Planner & Sales',
-  '📈 อัพ forecast ที่ Planner & Sales': '📈 Upload forecast at Planner & Sales',
+  '📈 อัพ forecast / จับคู่เลขพาร์ท (p_no) ที่ Sale & Marketing': '📈 Upload forecast / match part no. (p_no) at Sale & Marketing',
+  '📈 อัพ forecast ที่ Sale & Marketing': '📈 Upload forecast at Sale & Marketing',
   '📋 ใบ MO ปิดตามเป้า': '📋 MOs closed on target',
   '📐 ดูว่ามี PFC ของพาร์ทนี้ไหม': '📐 Check whether this part has a PFC',
   '📐 เสนอจาก PFC ที่มีอยู่แล้ว': '📐 Suggest from existing PFC',
@@ -13424,7 +13426,7 @@ const EN = {
   "วันข้างหน้า — อัพโหลด Order (EDI 862) ที่หน้า": "days — upload orders (EDI 862) on page",
   "พร้อมส่งตอนนี้ − ยอด order ที่ยังไม่ส่งสะสมรายวัน · stock เดินเองอัตโนมัติ (สแกนปิดออเดอร์ = รับเข้า · กด \"ส่งแล้ว\" = หักออก) จึงเป็นภาพ ณ ปัจจุบันเสมอ ไม่ต้องรอปิดกะ · นับเฉพาะของใน": "ready now − cumulative unshipped orders per day · stock updates itself (closing an order = receipt · \"Shipped\" = deduction) so it's always current, no need to wait for close · counts only goods in",
   "ของที่ยังอยู่ mini-store ของไลน์ / STORE ก่อนแพ็ค ยังส่งลูกค้าไม่ได้ จึงไม่นับ · แถวที่ขึ้น ❔ คือ": "goods still in the line mini-store / STORE before packing can't ship, so not counted · rows with ❔ are",
-  "ไม่ได้แปลว่าไม่มีของ) — ตั้ง p_no ที่ Product Master หรือกดปุ่ม 🔗 จับคู่เลข SAP ในหน้า 📈 Planner & Sales แล้วจะคำนวณให้ทันที": "doesn't mean no stock) — set p_no in Product Master or press 🔗 Match SAP on 📈 Planner & Sales and it computes immediately",
+  "ไม่ได้แปลว่าไม่มีของ) — ตั้ง p_no ที่ Product Master หรือกดปุ่ม 🔗 จับคู่เลข SAP ในหน้า 📈 Sale & Marketing แล้วจะคำนวณให้ทันที": "doesn't mean no stock) — set p_no in Product Master or press 🔗 Match SAP on 📈 Sale & Marketing and it computes immediately",
   "กะนี้ — ไลน์ที่ยืมเป็นคนเช็คชื่อ": "this shift — the borrowing line does check-in",
   "อ่านข้อมูลเช็คชื่อเดิมไม่สำเร็จ จึงยังไม่บันทึก (กันทับ PPE/การลา ที่กรอกไว้แล้ว) — ลองใหม่อีกครั้ง": "Could not read existing check-in, so not saved (avoids overwriting PPE/leave) — try again",
   "เช็คมางานไว้แล้ว": "already checked in",
@@ -16826,7 +16828,7 @@ const EN = {
   'ไฟล์ EDI 862 / 830 · Forecast / Orders ของลูกค้า': 'EDI 862 / 830 files · customer Forecast / Orders',
   'ลูกค้า (EDI / อีเมล)': 'Customer (EDI / email)',
   'Part Number · Quantity · Date (862 มี Time/Dock เพิ่ม)': 'Part Number · Quantity · Date (862 adds Time/Dock)',
-  'Planner & Sales › อัพโหลด (Sales)': 'Planner & Sales › Upload (Sales)',
+  'Sale & Marketing › อัพโหลด (Sales)': 'Sale & Marketing › Upload (Sales)',
   'นำเข้า e-SMART': 'Import e-SMART',
   'ไฟล์ e-SMART (.csv / .xlsx)': 'e-SMART file (.csv / .xlsx)',
   'พอร์ทัลลูกค้า (AAT)': 'Customer portal (AAT)',
@@ -18132,7 +18134,7 @@ const EN = {
   "ยังไม่มี BOM": "No BOM yet",
   "ยังไม่มีพาร์ทไหนถึง min": "No part has reached min yet",
   "ยังไม่มีใบงาน — กด \"+ ใบงานใหม่\"": "No forms yet — press \"+ New form\"",
-  "ยังไม่ได้ตั้ง `p_no`/SAP ใน Product Master ให้ตรงเลขลูกค้า → ไปตั้ง p_no ที่หน้า Product Master หรือใช้ปุ่ม 🔗 จับคู่เลข SAP ในหน้า Planner & Sales": "`p_no`/SAP not set in Product Master to match the customer number → set p_no on the Product Master page, or use the 🔗 Match SAP number button on the Planner & Sales page",
+  "ยังไม่ได้ตั้ง `p_no`/SAP ใน Product Master ให้ตรงเลขลูกค้า → ไปตั้ง p_no ที่หน้า Product Master หรือใช้ปุ่ม 🔗 จับคู่เลข SAP ในหน้า Sale & Marketing": "`p_no`/SAP not set in Product Master to match the customer number → set p_no on the Product Master page, or use the 🔗 Match SAP number button on the Sale & Marketing page",
   "ยังไม่ได้ระบุแม่พิมพ์ในล็อตไหนเลย (ช่อง \"แม่พิมพ์\" ในตารางด้านล่าง)": "No die specified in any lot yet (\"Die\" field in the table below)",
   "รหัสในทะเบียนกลุ่ม (SAP / Com Code)": "Code in the group register (SAP / Com Code)",
   "รายการยังตัดสินไม่ได้": "Items not yet judgeable",

@@ -107,6 +107,11 @@ export function canAccessPage(path, role) {
         || hasPermission('page:/lpa', role)
         || hasPermission('page:/bbs', role);
   }
+  // 🗓️ Planning (03/12 · user ย้าย Forecast/Kanban/Monitoring จาก Planner & Sales เข้ามา) — เข้าได้ถ้ามีสิทธิ์หน้าเดิมหน้าใดหน้าหนึ่ง
+  //    แท็บโผล่ตาม `perm` รายแท็บใน PRODUCTION_PLAN_TABS (navSubTabs.js) · ไม่ต้อง seed คีย์ใหม่
+  if (path === '/production-plan') {
+    return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
+  }
   // ศูนย์ PM = ศูนย์รวมแท็บงานซ่อมบำรุงตามแผน (ตรวจ/แผน/ล่วงหน้า/ประสานงาน/ตั้งค่า)
   // piggyback สิทธิ์หน้าเดิมทั้ง 5 — ไม่ต้อง seed page:/pm · แท็บใน PmHub.jsx โผล่ตามสิทธิ์ย่อย
   if (path === '/pm') {

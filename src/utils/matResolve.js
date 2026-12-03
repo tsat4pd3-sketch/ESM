@@ -141,7 +141,7 @@ export function matIssueText(matNo, res) {
     case 'placeholder':
       return `เลข ${matNo} จับคู่ไปที่ "${res.candidates[0]}" ซึ่งไม่ใช่เลข SAP — ต้องแก้ p_no ที่ Product Master ก่อน`
     case 'none':
-      return `เลข ${matNo} ยังไม่จับคู่ MAT SAP — ตั้ง p_no ที่ Product Master หรือปุ่ม 🔗 จับคู่เลข SAP ใน Planner & Sales`
+      return `เลข ${matNo} ยังไม่จับคู่ MAT SAP — ตั้ง p_no ที่ Product Master หรือปุ่ม 🔗 จับคู่เลข SAP ใน Sale & Marketing`
     default:
       return null
   }

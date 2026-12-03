@@ -64,7 +64,7 @@ export const IMPORTS = {
   },
   edi: {
     name: 'EDI 862/830', file: 'ไฟล์ EDI 862 / 830 · Forecast / Orders ของลูกค้า', from: 'ลูกค้า (EDI / อีเมล)',
-    cols: 'Part Number · Quantity · Date (862 มี Time/Dock เพิ่ม)', where: 'Planner & Sales › อัพโหลด (Sales)', to: '/planner-sales?tab=upload',
+    cols: 'Part Number · Quantity · Date (862 มี Time/Dock เพิ่ม)', where: 'Sale & Marketing › อัพโหลด (Sales)', to: '/planner-sales?tab=upload',
   },
   esmart: {
     name: 'e-SMART', file: 'ไฟล์ e-SMART (.csv / .xlsx)', from: 'พอร์ทัลลูกค้า (AAT)',
