@@ -23,7 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
-- หลัก · เริ่ม 2026-12-03 · e-Workflow ลากวาง ชิ้น ② ออกแบบฟอร์ม (palette → canvas → inspector · ไม่แตะ DB) · แตะ: `src/pages/WorkflowDesigner.jsx` (ส่วน ② ช่องกรอก) `src/components/WfFormBuilder.jsx` (ใหม่) `src/utils/wfSchema.js` (helper ย้ายช่อง) `docs/modules/e-workflow.md` `docs/UI-CONVENTIONS.md` · ชิ้นถัดไป ① ผังขั้นแตกทาง (แตะ DB `wf_act`/`wf_open_step`) ③ dashboard จากคลังการ์ด
+- หลัก · เริ่ม 2026-12-03 · e-Workflow ลากวาง — ② ฟอร์ม merge แล้ว · **กำลังทำ ① ผังขั้นอนุมัติลากวาง + แตกทางตามเงื่อนไข** · แตะ: `src/pages/WorkflowDesigner.jsx` (ส่วน ③ ผู้อนุมัติ) `src/utils/wfSchema.js` `src/utils/wfFlow.js` · Main `wf_act()` `wf_open_step()` `wf_request_publish()` (ยังไม่ลง · รอ user ดู SQL) · ถัดไป ③ dashboard จากคลังการ์ด
 - หลัก · เริ่ม 2026-12-03 · Daily Checker มาตรฐาน รอบ 4: **AM** (รวม 3 แท็บเป็นแท็บ AM เดียว + แท็บย่อย · กันเวลาตรวจ = now() ที่ DB · เซ็นรายเดือนย้ายไป e-Workflow) · แตะ: `src/pages/DailyChecker.jsx` `src/pages/DailyPM.jsx` `src/components/AmMonthlyReport.jsx` `src/utils/wfBound.js` · DR `inspections` (trigger) · Main `wf_bound_subjects()` `wf_defs` (am_monthly) · `docs/modules/pm-hub-check-setup.md`
 
 ## ต้องคุยกัน
@@ -33,6 +33,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 ## บันทึก (ใหม่อยู่บนสุด)
 - 2026-12-03 · smf01 · เมนูแผน-สโตร์ (คำสั่ง user): Planner & Sales → **Sale & Marketing** (เหลือแท็บอัพโหลด Sales) · วางแผนการผลิต → **Planning** (`PlanningHub.jsx` ใหม่ · แท็บ Forecast Planner/คำนวณ Kanban/Monitoring ย้ายเข้ามา · โหลดเฉพาะชุดที่เปิด) · `canAccessPage('/production-plan')` piggyback `page:/planner-sales` · ลิงก์เก่า redirect · แตะ App.jsx (label+route) · navSubTabs · permissions.js · PlannerSales/ProductionPlan · ไม่แตะ DB
 
+- 2026-12-03 · หลัก · e-Workflow **ลากวางออกแบบฟอร์ม** (ส่วน ② `/workflow-designer`): กล่องชนิดช่อง → ฟอร์มจริง (ลากสลับ/แทรก · โหมดออกแบบ/ลองกรอก) → แผงตั้งค่า · มือถือแตะเพิ่ม + แผงตั้งค่าใต้ช่อง · ไฟล์หลัก `src/components/WfFormBuilder.jsx` `src/utils/wfSchema.js` (`moveItem`/`insertField`) `docs/UI-CONVENTIONS.md` §6.50 `docs/modules/e-workflow.md` · ไม่มี migration
 - 2026-12-02 · หลัก · Obeya SQDCM ขอบเขตแถวเช็คชื่อ: จุดงานว่าง → ถอยไป `emp_line_id` → `employees.line_id` (`lineOfLog` · utils/checkinUnit.js) ทั้ง S/M/C · RPC `obeya_attendance_rollup` เพิ่ม `emp_line` (MAIN apply แล้ว · `20261202b_…emp_line_main.sql`) · mock เติมสังกัด
 
 - 2026-12-02 · หลัก · workflow build+push Docker image สำหรับ INET container service: `.github/workflows/docker-image.yml` (กดเอง · build → smoke test → push · GHCR ตั้งต้น / INET registry ผ่าน secret · tag sha7) · 📄 `docs/modules/deploy.md` §Docker image · ไม่แตะโค้ดแอป · ไม่มี migration
