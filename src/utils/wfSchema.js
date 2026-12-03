@@ -209,6 +209,41 @@ export function nextKey(prefix, list) {
   return `${prefix}${Date.now()}`;
 }
 
+/* 🧲 ลากวางออกแบบฟอร์ม (03/12 · user "อยากให้สร้าง workflow ง่ายๆ แบบ Mendix" → "drag&drop ออกแบบหน้าฟอร์ม")
+   สูตรย้าย/แทรกช่องอยู่ที่นี่ที่เดียว — `WfFormBuilder` เรียกใช้ ห้ามเขียนสลับลำดับเองในคอมโพเนนต์ */
+
+/** ย้ายรายการจากตำแหน่ง `from` ไป "ช่องว่างก่อนตำแหน่ง `to`" (0..length · นับตามลำดับเดิมก่อนย้าย)
+ *  ตำแหน่งนอกช่วง/ไม่เปลี่ยน = คืนอาร์เรย์เดิม (ตัวเดิม) */
+export function moveItem(arr = [], from, to) {
+  const n = arr.length;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= n || to < 0 || to > n) return arr;
+  const dest = to > from ? to - 1 : to;
+  if (dest === from) return arr;
+  const a = [...arr];
+  const [x] = a.splice(from, 1);
+  a.splice(dest, 0, x);
+  return a;
+}
+
+/** ตำแหน่งใหม่ของรายการที่ถูกย้ายด้วย moveItem (ให้กรอบ "ช่องที่เลือกอยู่" ตามไปด้วย) */
+export function movedIndex(n, from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= n || to < 0 || to > n) return from;
+  return to > from ? to - 1 : to;
+}
+
+/** แทรกช่องใหม่ชนิด `type` ที่ตำแหน่ง `at` (ไม่ระบุ/นอกช่วง = ท้ายสุด) · คืน { fields, index }
+ *  `make` = ตัวสร้างช่องพิเศษ (ตารางตรวจใช้ emptyGrid ของ checkGrid.js) · ชนิดไม่รู้จัก = ไม่แทรก */
+export function insertField(fields = [], type, at, make) {
+  if (!FIELD_TYPE_MAP[type]) return { fields, index: -1 };
+  const base = make ? make() : { type, label: '', required: false };
+  const key = base.key && !fields.some(f => f.key === base.key) ? base.key : nextKey(type === 'checkgrid' ? 'grid' : 'f', fields);
+  const f = { ...base, key };
+  const i = Number.isInteger(at) && at >= 0 && at <= fields.length ? at : fields.length;
+  const out = [...fields];
+  out.splice(i, 0, f);
+  return { fields: out, index: i };
+}
+
 /* 🧪 แม่แบบ "4M Change" (13/11 · user "ลองอย่าง flow ของ 4M") — ใบทดลองในตัวสร้าง **ไม่ใช่ใบ 4M จริง**
    (ใบ 4M จริงยังเดินที่ /report แบบเดิม · การเอา flow เดิมเข้าตัวสร้างต้องออกแบบแยก E-WORKFLOW-DESIGN §7.5)
    ขั้นอนุมัติใช้คีย์เดียวกับปุ่มอนุมัติ 4M จริง (four_m:approve_sv / approve_qa) */

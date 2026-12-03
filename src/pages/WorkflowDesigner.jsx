@@ -13,6 +13,7 @@ import PageHeader from '../components/PageHeader';
 import StepFlow from '../components/StepFlow';
 import PersonSelect from '../components/PersonSelect';
 import WfFormFields from '../components/WfFormFields';
+import WfFormBuilder from '../components/WfFormBuilder';   // 🧲 ลากวางออกแบบฟอร์ม · 03/12
 import { WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
@@ -21,12 +22,10 @@ import { checkWrite } from '../utils/dbWrite';
 import { notifyEvent } from '../utils/notifyEvent';
 import { useOrgSections } from '../utils/useOrgSections';
 import { ROLE_OPTIONS, roleLabel } from '../utils/roleMeta';
-import { FIELD_TYPES, STEP_KINDS, ASSIGNEE_RULES, APPROVER_PRESETS, presetOf, stepKindWarning, validateDefDetailed, nextKey, autoDefKey, dedupeFieldKeys, TEMPLATE_4M, isRecordFlow } from '../utils/wfSchema';
+import { STEP_KINDS, ASSIGNEE_RULES, APPROVER_PRESETS, presetOf, stepKindWarning, validateDefDetailed, nextKey, autoDefKey, dedupeFieldKeys, TEMPLATE_4M, isRecordFlow } from '../utils/wfSchema';
 import CollapseCard from '../components/CollapseCard';
 import { wfFlow } from '../utils/wfFlow';
 import { BOUND_SUBJECTS, PERIODS } from '../utils/wfBound';   // 🔗 ใบรอบเอกสาร (โหมดผูกเอกสาร · 25/11)
-import WfGridFieldEditor from '../components/WfGridFieldEditor';   // 🧩 ตารางตรวจ (คน × วัน) · 26/11
-import { emptyGrid } from '../utils/checkGrid';
 import { useSearchParams } from 'react-router-dom';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
@@ -174,7 +173,6 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
   const errsAt = (where, i = null) => detailed.filter(e => e.where === where && (i == null ? e.i == null : e.i === i)).map(e => e.msg);
   const sectionHasErr = (w) => detailed.some(e => e.where === w);
   const up = (patch) => setS(x => ({ ...x, ...patch }));
-  const setField = (i, patch) => up({ fields: s.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const setStep = (i, patch) => up({ steps: s.steps.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const move = (arr, i, d) => { const a = [...arr]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };
   const payload = () => ({
@@ -266,41 +264,10 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         <div style={{ fontWeight: 800, marginBottom: 4 }}>② {tr('ช่องกรอกในฟอร์ม')}{s.binding && <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}> · {tr('ใบรอบเอกสารไม่ต้องมีช่องกรอก (ข้อมูลอยู่ที่ตัวเอกสาร)')}</span>}</div>
         {hint(tr('ช่องละ 1 เรื่องที่ผู้เปิดใบต้องกรอก · เรื่องที่มีในทะเบียน (คน · เครื่องจักร · MAT · ไลน์ · Cost Center) ให้เลือกชนิด "(ทะเบียน)" ผู้กรอกจะได้เลือกจากรายการ ไม่ต้องพิมพ์'))}
         {errList(errsAt('field'))}
-        {s.fields.map((f, i) => {
-          const meta = FIELD_TYPES.find(t => t.type === f.type);
-          return (
-            <div key={i} style={{ padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8, alignItems: 'end' }}>
-                <Field label={`${i + 1}. ${tr('ชื่อช่อง')}`}><input value={f.label || ''} disabled={readOnly} onChange={e => setField(i, { label: e.target.value })} style={inp} /></Field>
-                <Field label={tr('ชนิด')}>
-                  <select value={f.type} disabled={readOnly} onChange={e => (e.target.value === 'checkgrid' ? up({ fields: s.fields.map((x, j) => (j === i ? { ...emptyGrid(), key: x.key || 'grid', label: x.label || 'ตารางตรวจ' } : x)) }) : setField(i, { type: e.target.value }))} style={inp}>
-                    {FIELD_TYPES.filter(t => !t.gridOnly || s.binding?.subject === 'grid' || t.type === f.type).map(t => <option key={t.type} value={t.type}>{tr(t.label)}</option>)}
-                  </select></Field>
-                {meta?.hasOptions && <Field label={tr('ตัวเลือก (คั่นด้วย ,)')}>
-                  <input value={(f.options || []).join(',')} disabled={readOnly} onChange={e => setField(i, { options: e.target.value.split(',').map(x => x.trim()) })} style={inp} /></Field>}
-                {!meta?.display && <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input type="checkbox" checked={!!f.required} disabled={readOnly} onChange={e => setField(i, { required: e.target.checked })} /> {tr('บังคับกรอก')}</label>}
-                {!readOnly && <div style={{ display: 'flex', gap: 4 }}>
-                  <button type="button" style={ghost} onClick={() => up({ fields: move(s.fields, i, -1) })} aria-label={tr('เลื่อนขึ้น')}>↑</button>
-                  <button type="button" style={ghost} onClick={() => up({ fields: move(s.fields, i, 1) })} aria-label={tr('เลื่อนลง')}>↓</button>
-                  <button type="button" style={ghost} onClick={() => up({ fields: s.fields.filter((_, j) => j !== i) })} aria-label={tr('ลบช่อง')}>✕</button>
-                </div>}
-              </div>
-              {f.type === 'checkgrid' && <div style={{ marginTop: 8 }}>
-                <WfGridFieldEditor value={f} readOnly={readOnly} perms={perms} onChange={(g) => up({ fields: s.fields.map((x, j) => (j === i ? g : x)) })} /></div>}
-              {errList(errsAt('field', i))}
-            </div>
-          );
-        })}
-        {!readOnly && <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => up({ fields: [...s.fields, { key: nextKey('f', s.fields), type: 'text', label: '', required: false }] })}>{tr('+ เพิ่มช่อง')}</button>}
-        {!readOnly && s.binding?.subject === 'grid' && !s.fields.some(f => f.type === 'checkgrid') && (
-          <button type="button" style={{ ...ghost, marginTop: 8, marginLeft: 6 }} onClick={() => up({ fields: [...s.fields, emptyGrid()] })}>{tr('+ ตารางตรวจ (คน × วัน)')}</button>)}
-        {!!s.fields.length && (
-          <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--border)' }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 8 }}>👁 {tr('ตัวอย่างที่ผู้เปิดใบจะเห็น (ลองกรอกได้ ไม่บันทึก)')}</div>
-            <WfFormFields form={{ fields: s.fields }} data={preview} onChange={setPreview} />
-          </div>
-        )}
+        {/* 🧲 ลากวางออกแบบฟอร์ม (03/12) — ข้อมูลยังเป็น s.fields ชุดเดิม · ตัวย้าย/แทรกอยู่ utils/wfSchema.js */}
+        <WfFormBuilder fields={s.fields} onChange={(fields) => up({ fields })} readOnly={readOnly}
+          gridAllowed={s.binding?.subject === 'grid'} perms={perms} errsAt={(i) => errsAt('field', i)}
+          preview={preview} onPreview={setPreview} />
       </div>}
 
       <div style={card}>

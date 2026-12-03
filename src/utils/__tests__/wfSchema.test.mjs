@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkData, validateDef, nextKey, TEMPLATE_4M, FIELD_TYPE_MAP } from '../wfSchema.js';
+import { checkData, validateDef, nextKey, TEMPLATE_4M, FIELD_TYPE_MAP, moveItem, movedIndex, insertField } from '../wfSchema.js';
 import { wfFlow } from '../wfFlow.js';
 
 const FORM = { fields: [
@@ -95,4 +95,32 @@ test('checkData — ช่องหลายค่า: array ว่าง = ย�
   assert.equal(checkData(F, { m: [] }), 'กรุณากรอก: เครื่อง');
   assert.equal(checkData(F, { m: ['', ' '] }), 'กรุณากรอก: เครื่อง');
   assert.equal(checkData(F, { m: ['SP-10'] }), null);
+});
+
+test('ลากวาง — moveItem ย้ายไป "ช่องว่างก่อนตำแหน่ง to" · movedIndex ตามไปถูกที่', () => {
+  const a = ['A', 'B', 'C', 'D'];
+  assert.deepEqual(moveItem(a, 0, 4), ['B', 'C', 'D', 'A']);   // ลาก A ไปท้าย
+  assert.deepEqual(moveItem(a, 3, 0), ['D', 'A', 'B', 'C']);   // ลาก D ขึ้นบนสุด
+  assert.deepEqual(moveItem(a, 1, 3), ['A', 'C', 'B', 'D']);   // B ไปก่อน D
+  assert.equal(moveItem(a, 1, 1), a);                            // วางที่เดิม (ก่อนตัวเอง)
+  assert.equal(moveItem(a, 1, 2), a);                            // วางที่เดิม (หลังตัวเอง)
+  assert.equal(moveItem(a, 9, 0), a);                            // นอกช่วง = ไม่ย้าย
+  assert.equal(moveItem(a, 0, 5), a);
+  assert.deepEqual(a, ['A', 'B', 'C', 'D']);                     // ไม่แก้ของเดิม
+  for (const [f, t] of [[0, 4], [3, 0], [1, 3], [2, 0]]) assert.equal(moveItem(a, f, t)[movedIndex(a.length, f, t)], a[f]);
+});
+
+test('ลากวาง — insertField แทรกตามตำแหน่ง · รหัสไม่ซ้ำ · ชนิดไม่รู้จักไม่แทรก', () => {
+  const fs = [{ key: 'f1', type: 'text', label: 'ก' }, { key: 'f2', type: 'number', label: 'ข' }];
+  const r = insertField(fs, 'date', 1);
+  assert.equal(r.index, 1);
+  assert.deepEqual(r.fields.map(f => f.key), ['f1', 'f3', 'f2']);
+  assert.equal(r.fields[1].type, 'date');
+  assert.equal(r.fields[1].required, false);
+  assert.equal(insertField(fs, 'text').index, 2);                // ไม่ระบุ = ท้าย
+  assert.equal(insertField(fs, 'text', 99).index, 2);
+  assert.deepEqual(insertField(fs, 'nope', 0), { fields: fs, index: -1 });
+  const g = insertField([{ key: 'grid', type: 'checkgrid' }], 'checkgrid', 0, () => ({ key: 'grid', type: 'checkgrid', label: 'ตาราง' }));
+  assert.equal(g.fields[0].key, 'grid1');                        // รหัสพิเศษชน = ตั้งใหม่
+  assert.equal(fs.length, 2);                                     // ไม่แก้ของเดิม
 });
