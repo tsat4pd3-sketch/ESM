@@ -41,6 +41,7 @@
 | ตั้งค่าผัง/Floorplan — แยก display ออกจาก setup (2026-07-16) | `docs/modules/floorplan-setup.md` |
 | 4M Approval Workflow — ประวัติเหตุการณ์ `[Auto]` ท่วมคิว | `docs/modules/four-m-workflow.md` |
 | Group Overview — 🏢 ภาพรวมกลุ่มบริษัท TSG (MOCKUP หลายบริษัท · 2026-08-05) | `docs/modules/group-overview.md` |
+| บัญชีตารางสำหรับงานหลายบริษัท (`company_id`) — 395 ตาราง Main+DR จัดหมวด G/M/F/T/S/X (2026-12-03 · ยังไม่แก้ฐาน) | `docs/modules/multi-company-table-inventory.md` |
 | Announcement Mockup — 📢 ประกาศ/ชี้แจงบริษัท Issue → Approve → Publish (MOCKUP · 2026-10-29) | `docs/modules/announcement-mockup.md` |
 | Overseas Travel Mockup — ✈️ เบิกเงินเดินทางต่างประเทศ 7 ขั้น 5 ฝ่าย (MOCKUP · 2026-10-29) | `docs/modules/overseas-travel-mockup.md` |
 | Improvements — โปรเจคปรับปรุง Kaizen (2026-07-12) | `docs/modules/improvements-kaizen.md` |
