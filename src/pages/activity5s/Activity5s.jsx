@@ -20,7 +20,7 @@ import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
 import useLang from '../../utils/useLang';
-import { ACT_CODE, DASH_SECTIONS, PERM, SETTING_SECTIONS, teamKey } from './labels';
+import { ACT_CODE, DASH_SECTIONS, PERM, SETTING_SECTIONS, TEAM_UNITS, teamKey } from './labels';
 import Dashboard5s from './Dashboard';
 import { FormModal, Table5s } from './setting';
 import useStrategySetting from '../../utils/useStrategySetting';
@@ -168,7 +168,9 @@ export default function Activity5s() {
   /* 29/11: Dashboard → แผนงาน = Gantt ที่ เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้เลย (ตารางเดียวกับ Setting) */
   const ganttSec = tab === 'dashboard' && sec === 'schedule';
   const taskSec = (tab === 'setting' && sec === 'task') || ganttSec;
-  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table' });
+  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table',
+    /* 03/12 (คำสั่ง user): แผนงาน 5 ส่วน = Master Plan + แผนรายทีม (มาตรฐาน · วิชาการ · ประชาสัมพันธ์ · ตรวจประเมิน) · ข้อหลักผูกทีมด้วยคอลัมน์ unit */
+    unitOptions: TEAM_UNITS, unitLabel: 'ทีม', planTabs: 'Master Plan' });
 
   /* Tool Bar: ปุ่มที่ใช้ไม่ได้ในส่วนนี้ = จาง (ไม่ส่ง / disabled) · ไม่มีสิทธิ์ = จาง */
   const tableSec = !!cfg;
