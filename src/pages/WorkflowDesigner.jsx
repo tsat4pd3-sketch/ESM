@@ -14,6 +14,7 @@ import StepFlow from '../components/StepFlow';
 import PersonSelect from '../components/PersonSelect';
 import WfFormFields from '../components/WfFormFields';
 import WfFormBuilder from '../components/WfFormBuilder';   // 🧲 ลากวางออกแบบฟอร์ม · 03/12
+import WfFlowBuilder from '../components/WfFlowBuilder';   // 🔀 ผังขั้นลากวาง + แยกทาง · 03/12
 import { WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
@@ -174,7 +175,6 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
   const sectionHasErr = (w) => detailed.some(e => e.where === w);
   const up = (patch) => setS(x => ({ ...x, ...patch }));
   const setStep = (i, patch) => up({ steps: s.steps.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
-  const move = (arr, i, d) => { const a = [...arr]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };
   const payload = () => ({
     def_id: s.defId, key: s.key.trim(), name: s.name, description: s.description, owner_section: s.ownerSection, number_prefix: s.numberPrefix,
     form_schema: { fields: s.fields }, flow_schema: { steps: s.steps, onReturn: s.onReturn, ...(s.binding ? { binding: s.binding } : {}), ...(s.record ? { record: s.record } : {}) }, start_roles: s.startRoles,
@@ -222,6 +222,76 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
   const guide = parts.map((p, i) => ({ n: i + 1, label: p.label, state: p.ok ? 'done' : i === firstOpen ? 'current' : 'todo' }));
   const errList = (list) => list.length ? <div style={{ marginTop: 6 }}>{list.map(m => <div key={m} style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {m}</div>)}</div> : null;
   const hint = (txt) => <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{txt}</div>;
+
+  /* ✎ ตัวแก้ขั้นที่ i (ชื่อ · ใครทำ · อนุมัติ/รับทราบ · พรีวิวผู้รับ) — วาดในแผงตั้งค่าของผังขั้น (WfFlowBuilder · 03/12) */
+  const stepEditor = (i) => {
+    const st = s.steps[i];
+    if (!st) return null;
+    const a = st.assignee || {};
+    const setA = (patch) => setStep(i, { assignee: { ...a, ...patch } });
+    const preset = presetOf(a);
+    const kindMeta = STEP_KINDS.find(k => k.kind === (st.kind || 'approve'));
+    const kw = stepKindWarning(st);
+    return (
+      <div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, alignItems: 'end' }}>
+          <Field label={`${tr('ขั้นที่')} ${i + 1} · ${tr('ชื่อขั้น')}`}><input value={st.label || ''} disabled={readOnly} placeholder={tr('เช่น หัวหน้างานอนุมัติ')} onChange={e => setStep(i, { label: e.target.value })} style={inp} /></Field>
+          <Field label={tr('ใครทำขั้นนี้')}>
+            <select value={preset} disabled={readOnly} onChange={e => {
+              const p = APPROVER_PRESETS.find(x => x.id === e.target.value);
+              if (!p) return setStep(i, { assignee: {} });
+              const byLine = !!s.binding || s.record === 'four_m';
+              if (p.custom) return setStep(i, { assignee: { rule: byLine ? 'perm_in_line' : 'perm_in_unit', unit: byLine ? undefined : 'instance', match: byLine ? (record ? 'scope' : 'line') : undefined } });
+              setStep(i, { assignee: { ...p.assignee }, ...(p.id === 'creator' ? { kind: 'ack' } : {}) });
+            }} style={inp}>
+              <option value="">{tr('— เลือก —')}</option>
+              {APPROVER_PRESETS.filter(p => (record ? p.id !== 'creator' && (!p.recordOnly || s.record === 'four_m') : !p.recordOnly) || p.id === preset).map(p => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
+            </select></Field>
+          <Field label={tr('ผู้รับทำอะไรได้')}>
+            <select value={st.kind || 'approve'} disabled={readOnly || record} onChange={e => setStep(i, { kind: e.target.value })} style={inp}>
+              {STEP_KINDS.map(k => <option key={k.kind} value={k.kind}>{tr(k.label)}</option>)}
+            </select></Field>
+          {preset === 'person' && <Field label={tr('คน')}>
+            <PersonSelect value={a.profile_name || ''} allowFree={false} disabled={readOnly} onChange={(p) => setA({ profile_id: p?.uid || null, profile_name: p?.name || '' })} /></Field>}
+        </div>
+        {preset === 'custom' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, alignItems: 'end', marginTop: 8, padding: 8, borderRadius: 8, background: 'var(--bg2)' }}>
+            <Field label={tr('สิทธิ์ที่ผู้อนุมัติต้องมี')}>
+              <select value={a.perm || ''} disabled={readOnly} onChange={e => setA({ perm: e.target.value })} style={inp}>
+                <option value="">{tr('— เลือก —')}</option>
+                {[...new Set([a.perm, ...perms.map(p => p.key)].filter(Boolean))].map(k => <option key={k} value={k}>{perms.find(p => p.key === k)?.label || k}</option>)}
+              </select></Field>
+            {a.rule === 'perm_in_line' ? (
+              <Field label={tr('จับคนจาก')}>
+                <select value={a.match || 'line'} disabled={readOnly} onChange={e => setA({ match: e.target.value })} style={inp}>
+                  <option value="scope">{tr('คนที่ผูกไลน์นี้/ไลน์แม่ + หัวหน้าระดับส่วนงาน')}</option>
+                  <option value="line">{tr('คนที่ผูกไลน์นี้/ไลน์แม่ (ไม่เจอ = ทั้งส่วนงาน)')}</option>
+                  <option value="section">{tr('ทุกคนในส่วนงานของไลน์')}</option>
+                </select></Field>
+            ) : a.rule === 'perm_in_unit' ? (
+              <Field label={tr('ในส่วนงาน')}>
+                <select value={a.unit || 'instance'} disabled={readOnly} onChange={e => setA({ unit: e.target.value })} style={inp}>
+                  <option value="instance">{tr('ส่วนงานของผู้เปิดใบ')}</option>
+                  {[...new Set([a.unit !== 'instance' ? a.unit : null, ...sections].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
+                </select></Field>
+            ) : a.rule === 'creator_head' ? (
+              <Field label={tr('หัวหน้าชั้นที่')}>
+                <select value={a.levels || 1} disabled={readOnly} onChange={e => setA({ levels: Number(e.target.value) })} style={inp}>
+                  {[1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}
+                </select></Field>
+            ) : null}
+          </div>
+        )}
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+          {tr(kindMeta?.hint || '')}{preset && preset !== 'custom' && APPROVER_PRESETS.find(p => p.id === preset)?.hint ? ` · ${tr(APPROVER_PRESETS.find(p => p.id === preset).hint)}` : ''}
+        </div>
+        {kw && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 4 }}>⚠ {tr(kw)}</div>}
+        {st.skip_if && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>↷ {tr('ข้ามขั้นนี้เมื่อใบไม่ต้องผ่าน QA')}</div>}
+        <StepPreview step={st} section={s.record === 'four_m' ? sampleSec : s.ownerSection} />
+        {errList(errsAt('step', i))}
+      </div>
+    );
+  };
 
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
@@ -271,85 +341,17 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
       </div>}
 
       <div style={card}>
-        <div style={{ fontWeight: 800, marginBottom: 4 }}>{record ? '②' : '③'} {tr('ผู้อนุมัติ (เรียงตามลำดับ)')}</div>
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>{record ? '②' : '③'} {tr('ผู้อนุมัติ (ผังขั้น)')}</div>
         {hint(s.record === 'wi_doc'
           ? tr('ใบ WI การใช้โปรแกรม: 2 ขั้นตายตัว ผู้ตรวจสอบ → ผู้อนุมัติ (ผู้จัดทำ = คนกดส่งเซ็นที่ /wi-builder) · ปรับได้เฉพาะ "ใครทำขั้นนี้" · คนที่เซ็นขั้นแรกแล้วจะไม่ได้งานขั้นถัดไปของใบเดียวกัน')
           : record
           ? tr('ใบ 4M: 2 ขั้นตายตัว SV → QA (ใบที่ไม่ต้องผ่าน QA ระบบข้ามขั้น QA เอง) · ปรับได้เฉพาะ "ใครทำขั้นนี้" · คนที่อนุมัติขั้น SV แล้วจะไม่ได้งานขั้น QA ของใบเดียวกัน')
           : tr('ใบจะเดินทีละขั้นจากบนลงล่าง · ใต้แต่ละขั้นบอกว่าขั้นนั้นจะส่งถึงใคร — ถ้าขึ้น ⛔ แปลว่าเผยแพร่แล้วใบจะค้าง'))}
         {errList(errsAt('step'))}
-        {s.steps.map((st, i) => {
-          const a = st.assignee || {};
-          const setA = (patch) => setStep(i, { assignee: { ...a, ...patch } });
-          const preset = presetOf(a);
-          const kindMeta = STEP_KINDS.find(k => k.kind === (st.kind || 'approve'));
-          const kw = stepKindWarning(st);
-          return (
-            <div key={i} style={{ padding: '10px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, alignItems: 'end' }}>
-                <Field label={`${tr('ขั้นที่')} ${i + 1} · ${tr('ชื่อขั้น')}`}><input value={st.label || ''} disabled={readOnly} placeholder={tr('เช่น หัวหน้างานอนุมัติ')} onChange={e => setStep(i, { label: e.target.value })} style={inp} /></Field>
-                <Field label={tr('ใครทำขั้นนี้')}>
-                  <select value={preset} disabled={readOnly} onChange={e => {
-                    const p = APPROVER_PRESETS.find(x => x.id === e.target.value);
-                    if (!p) return setStep(i, { assignee: {} });
-                    const byLine = !!s.binding || s.record === 'four_m';
-                    if (p.custom) return setStep(i, { assignee: { rule: byLine ? 'perm_in_line' : 'perm_in_unit', unit: byLine ? undefined : 'instance', match: byLine ? (record ? 'scope' : 'line') : undefined } });
-                    setStep(i, { assignee: { ...p.assignee }, ...(p.id === 'creator' ? { kind: 'ack' } : {}) });
-                  }} style={inp}>
-                    <option value="">{tr('— เลือก —')}</option>
-                    {APPROVER_PRESETS.filter(p => (record ? p.id !== 'creator' && (!p.recordOnly || s.record === 'four_m') : !p.recordOnly) || p.id === preset).map(p => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
-                  </select></Field>
-                <Field label={tr('ผู้รับทำอะไรได้')}>
-                  <select value={st.kind || 'approve'} disabled={readOnly || record} onChange={e => setStep(i, { kind: e.target.value })} style={inp}>
-                    {STEP_KINDS.map(k => <option key={k.kind} value={k.kind}>{tr(k.label)}</option>)}
-                  </select></Field>
-                {preset === 'person' && <Field label={tr('คน')}>
-                  <PersonSelect value={a.profile_name || ''} allowFree={false} disabled={readOnly} onChange={(p) => setA({ profile_id: p?.uid || null, profile_name: p?.name || '' })} /></Field>}
-                {!readOnly && !record && <div style={{ display: 'flex', gap: 4 }}>
-                  <button type="button" style={ghost} onClick={() => up({ steps: move(s.steps, i, -1) })} aria-label={tr('เลื่อนขึ้น')}>↑</button>
-                  <button type="button" style={ghost} onClick={() => up({ steps: move(s.steps, i, 1) })} aria-label={tr('เลื่อนลง')}>↓</button>
-                  <button type="button" style={ghost} onClick={() => up({ steps: s.steps.filter((_, j) => j !== i) })} aria-label={tr('ลบขั้น')}>✕</button>
-                </div>}
-              </div>
-              {preset === 'custom' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, alignItems: 'end', marginTop: 8, padding: 8, borderRadius: 8, background: 'var(--bg2)' }}>
-                  <Field label={tr('สิทธิ์ที่ผู้อนุมัติต้องมี')}>
-                    <select value={a.perm || ''} disabled={readOnly} onChange={e => setA({ perm: e.target.value })} style={inp}>
-                      <option value="">{tr('— เลือก —')}</option>
-                      {[...new Set([a.perm, ...perms.map(p => p.key)].filter(Boolean))].map(k => <option key={k} value={k}>{perms.find(p => p.key === k)?.label || k}</option>)}
-                    </select></Field>
-                  {a.rule === 'perm_in_line' ? (
-                    <Field label={tr('จับคนจาก')}>
-                      <select value={a.match || 'line'} disabled={readOnly} onChange={e => setA({ match: e.target.value })} style={inp}>
-                        <option value="scope">{tr('คนที่ผูกไลน์นี้/ไลน์แม่ + หัวหน้าระดับส่วนงาน')}</option>
-                        <option value="line">{tr('คนที่ผูกไลน์นี้/ไลน์แม่ (ไม่เจอ = ทั้งส่วนงาน)')}</option>
-                        <option value="section">{tr('ทุกคนในส่วนงานของไลน์')}</option>
-                      </select></Field>
-                  ) : a.rule === 'perm_in_unit' ? (
-                    <Field label={tr('ในส่วนงาน')}>
-                      <select value={a.unit || 'instance'} disabled={readOnly} onChange={e => setA({ unit: e.target.value })} style={inp}>
-                        <option value="instance">{tr('ส่วนงานของผู้เปิดใบ')}</option>
-                        {[...new Set([a.unit !== 'instance' ? a.unit : null, ...sections].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
-                      </select></Field>
-                  ) : a.rule === 'creator_head' ? (
-                    <Field label={tr('หัวหน้าชั้นที่')}>
-                      <select value={a.levels || 1} disabled={readOnly} onChange={e => setA({ levels: Number(e.target.value) })} style={inp}>
-                        {[1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}
-                      </select></Field>
-                  ) : null}
-                </div>
-              )}
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-                {tr(kindMeta?.hint || '')}{preset && preset !== 'custom' && APPROVER_PRESETS.find(p => p.id === preset)?.hint ? ` · ${tr(APPROVER_PRESETS.find(p => p.id === preset).hint)}` : ''}
-              </div>
-              {kw && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 4 }}>⚠ {tr(kw)}</div>}
-              {st.skip_if && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>↷ {tr('ข้ามขั้นนี้เมื่อใบไม่ต้องผ่าน QA')}</div>}
-              <StepPreview step={st} section={s.record === 'four_m' ? sampleSec : s.ownerSection} />
-              {errList(errsAt('step', i))}
-            </div>
-          );
-        })}
-        {!readOnly && !record && <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => up({ steps: [...s.steps, { key: nextKey('s', s.steps), label: '', kind: 'approve', assignee: {} }] })}>{tr('+ เพิ่มขั้น')}</button>}
+        {/* 🔀 ผังขั้นลากวาง + แยกทางตามเงื่อนไข (03/12) — ข้อมูลยังเป็น s.steps เส้นตรง · ตำแหน่ง/เงื่อนไขตัดสินที่ placeStep (utils/wfSchema.js) */}
+        <WfFlowBuilder steps={s.steps} fields={s.fields} onChange={(steps) => up({ steps })} readOnly={readOnly} fixed={record}
+          allowBranch={!record && !s.binding} errsAt={(i) => errsAt('step', i)} renderEditor={stepEditor}
+          newStep={(kind) => ({ key: nextKey('s', s.steps), label: '', kind, assignee: {} })} />
         {!record && <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
           <Field label={tr('ถ้าถูกส่งกลับให้แก้ เมื่อส่งใหม่เริ่มที่')}>
             <select value={s.onReturn} disabled={readOnly} onChange={e => up({ onReturn: e.target.value })} style={{ ...inp, width: 260 }}>

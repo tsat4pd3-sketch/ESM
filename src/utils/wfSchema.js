@@ -163,7 +163,11 @@ export function validateDefDetailed({ key, name, ownerSection, form, flow, start
     if (a.rule === 'person' && isBlank(a.profile_id)) errs.push(`${at}: ยังไม่ได้เลือกคน`);
     if (a.rule === 'perm_in_line' && isBlank(a.perm)) errs.push(`${at}: ยังไม่ได้เลือกคีย์สิทธิ์`);
     if (a.rule === 'perm_in_line' && !bound && flow?.record !== 'four_m') errs.push(`${at}: กฎ "ตามไลน์" ใช้ได้เฉพาะใบที่ผูกเอกสาร`);
+    const we = whenError(s, fields, flow);
+    if (we) errs.push(`${at}: ${we}`);
   });
+  idx = null;
+  if (steps.some(hasWhen) && !steps.some(st => !hasWhen(st) && !st.skip_if)) errs.push('มีเงื่อนไขแยกทางแล้ว ต้องมีอย่างน้อย 1 ขั้นที่ไม่มีเงื่อนไข (ทุกใบต้องผ่านผู้อนุมัติอย่างน้อย 1 ขั้น)');
   if (record) {
     const want = RECORD_STEP_KEYS[flow.record] || [];
     if (steps.length !== want.length || steps.some((st, i) => st.key !== want[i])) errs.push(`โครงขั้นของใบนี้ตายตัว (${want.join(' → ')}) — ปรับได้เฉพาะผู้อนุมัติ`);
@@ -207,6 +211,99 @@ export function nextKey(prefix, list) {
   const used = new Set((list || []).map(x => x.key));
   for (let i = 1; i < 1000; i += 1) if (!used.has(`${prefix}${i}`)) return `${prefix}${i}`;
   return `${prefix}${Date.now()}`;
+}
+
+/* 🔀 แตกทางตามเงื่อนไข (03/12 · user "A + แตกทางตามเงื่อนไข") — ขั้นมี `when` = ทำเฉพาะเมื่อค่าช่องตรง
+   🔴 ตรรกะต้องตรงกับ DB: `wf_step_applies` / `wf_next_step` / `wf_check_when` (migration 20261203_wf_branch_when_main.sql)
+   ผังที่จอวาดเป็น "แยกทาง" = ขั้นติดกันที่ `when` อ้างช่องเดียวกัน (op eq) — เก็บเป็นขั้นเส้นตรงเดิม ไม่เพิ่มโครงข้อมูล */
+export const WHEN_OPS = [{ op: 'eq', label: 'เท่ากับ' }, { op: 'ne', label: 'ไม่เท่ากับ' }];
+export const WHEN_FIELD_TYPES = ['select', 'yesno'];
+export const hasWhen = (st) => !!st?.when && typeof st.when === 'object';
+
+/** ค่าที่เลือกได้ของช่องเงื่อนไข: [{ value, label }] */
+export function whenValues(field) {
+  if (field?.type === 'yesno') return [{ value: 'yes', label: 'ใช่' }, { value: 'no', label: 'ไม่ใช่' }];
+  if (field?.type === 'select') return (field.options || []).filter(o => !isBlank(o)).map(o => ({ value: o, label: o }));
+  return [];
+}
+
+/** ขั้นนี้ต้องทำไหม ตามข้อมูลใบ (= wf_step_applies) · skip_if เดิมเทียบค่าตรงตัว (ใบ 4M) */
+export function stepApplies(step, data = {}) {
+  if (!step) return false;
+  const d = data || {};
+  if (step.skip_if && Object.prototype.hasOwnProperty.call(d, step.skip_if.field) && d[step.skip_if.field] === step.skip_if.eq) return false;
+  if (!hasWhen(step)) return true;
+  const v = String(d[step.when.field] ?? '').trim();
+  const want = String(step.when.value ?? '');
+  if (step.when.op === 'ne') return v !== want;
+  if (step.when.op === 'eq') return v === want;
+  return false;
+}
+
+/** ตำแหน่งขั้นถัดไปที่ต้องทำ ตั้งแต่ `from` · ไม่เหลือ = null (= wf_next_step) */
+export function nextStep(steps = [], data = {}, from = 0) {
+  for (let k = Math.max(0, from | 0); k < steps.length; k += 1) if (stepApplies(steps[k], data)) return k;
+  return null;
+}
+
+/** ข้อผิดของเงื่อนไขในขั้นเดียว (= ข้อความใน wf_check_when ไม่รวมชื่อขั้น) · ไม่มีเงื่อนไข = null */
+export function whenError(step, fields = [], flow = {}) {
+  if (!hasWhen(step)) return null;
+  if (flow?.binding || flow?.record) return 'ตั้งเงื่อนไขแยกทางได้เฉพาะใบฟอร์มทั่วไป';
+  const f = fields.find(x => x.key === step.when.field);
+  if (!f) return 'เงื่อนไขอ้างช่องที่ไม่มีในฟอร์ม';
+  if (!WHEN_FIELD_TYPES.includes(f.type)) return 'เงื่อนไขใช้ได้กับช่อง "ตัวเลือก" หรือ "ใช่/ไม่ใช่" เท่านั้น';
+  if (!WHEN_OPS.some(o => o.op === step.when.op)) return 'รูปแบบเงื่อนไขไม่ถูกต้อง';
+  if (isBlank(step.when.value)) return 'ยังไม่ได้เลือกค่าของเงื่อนไข';
+  if (!whenValues(f).some(o => o.value === step.when.value)) return `ค่าเงื่อนไข "${step.when.value}" ไม่อยู่ในตัวเลือกของช่อง`;
+  return null;
+}
+
+/** จัดขั้นเส้นตรงเป็น "โหนดผัง": { kind:'step', i } หรือ { kind:'branch', field, start, end, paths:[{ value, items:[i…] }] }
+ *  แยกทาง = ขั้นติดกันที่ when.op = eq อ้างช่องเดียวกัน · ลำดับทาง = ลำดับที่ค่าโผล่ครั้งแรก */
+export function flowNodes(steps = []) {
+  const out = [];
+  for (let i = 0; i < steps.length; i += 1) {
+    const w = steps[i]?.when;
+    if (!hasWhen(steps[i]) || w.op !== 'eq') { out.push({ kind: 'step', i }); continue; }
+    const last = out[out.length - 1];
+    if (last?.kind === 'branch' && last.field === w.field && last.end === i - 1) {
+      last.end = i;
+      const p = last.paths.find(x => x.value === w.value);
+      if (p) p.items.push(i); else last.paths.push({ value: w.value, items: [i] });
+    } else out.push({ kind: 'branch', field: w.field, start: i, end: i, paths: [{ value: w.value, items: [i] }] });
+  }
+  return out;
+}
+
+/** วางขั้นลงผัง (ลากวาง/ปุ่มเพิ่ม) — ตัวเดียวที่ตัดสินตำแหน่ง + เงื่อนไขของขั้นที่ย้าย/เพิ่ม
+ *  `from` = ตำแหน่งขั้นเดิมที่ย้าย (null = ขั้นใหม่ `fresh`) · `target` อ้างผังก่อนย้าย:
+ *    { main: g }                       ช่องว่างที่ g ของเส้นหลัก (0..จำนวนโหนด) → ถอดเงื่อนไข
+ *    { branch: b, value, at }          ทาง `value` ของกล่องแยกทางโหนดที่ b ช่องที่ at → when = { field, eq, value }
+ *  คืน { steps, index } · เป้าไม่ถูกต้อง = คืนของเดิม index -1 */
+export function placeStep(steps = [], from, target, fresh) {
+  const nodes = flowNodes(steps);
+  let flat; let when = null;
+  if (Number.isInteger(target?.main)) {
+    const g = target.main;
+    if (g < 0 || g > nodes.length) return { steps, index: -1 };
+    flat = g < nodes.length ? (nodes[g].kind === 'branch' ? nodes[g].start : nodes[g].i) : steps.length;
+  } else if (Number.isInteger(target?.branch)) {
+    const b = nodes[target.branch];
+    if (b?.kind !== 'branch' || isBlank(target.value)) return { steps, index: -1 };
+    const items = b.paths.find(p => p.value === target.value)?.items || [];
+    const j = Number.isInteger(target.at) ? Math.max(0, target.at) : items.length;
+    flat = j < items.length ? items[j] : items.length ? items[items.length - 1] + 1 : b.end + 1;
+    when = { field: b.field, op: 'eq', value: target.value };
+  } else return { steps, index: -1 };
+  const moving = from == null ? fresh : steps[from];
+  if (!moving || (from != null && (from < 0 || from >= steps.length))) return { steps, index: -1 };
+  const rest = { ...moving }; delete rest.when;
+  const item = when ? { ...rest, when } : rest;
+  const out = from == null ? [...steps] : steps.filter((_, k) => k !== from);
+  const at = from != null && flat > from ? flat - 1 : flat;
+  out.splice(at, 0, item);
+  return { steps: out, index: at };
 }
 
 /* 🧲 ลากวางออกแบบฟอร์ม (03/12 · user "อยากให้สร้าง workflow ง่ายๆ แบบ Mendix" → "drag&drop ออกแบบหน้าฟอร์ม")
