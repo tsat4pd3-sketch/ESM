@@ -25,8 +25,11 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-03 · e-Workflow ลากวาง — ② ฟอร์ม merge แล้ว · **กำลังทำ ① ผังขั้นอนุมัติลากวาง + แตกทางตามเงื่อนไข** · แตะ: `src/pages/WorkflowDesigner.jsx` (ส่วน ③ ผู้อนุมัติ) `src/utils/wfSchema.js` `src/utils/wfFlow.js` · Main `wf_act()` `wf_open_step()` `wf_request_publish()` (ยังไม่ลง · รอ user ดู SQL) · ถัดไป ③ dashboard จากคลังการ์ด
 - หลัก · เริ่ม 2026-12-03 · Daily Checker มาตรฐาน รอบ 4: **AM** (รวม 3 แท็บเป็นแท็บ AM เดียว + แท็บย่อย · กันเวลาตรวจ = now() ที่ DB · เซ็นรายเดือนย้ายไป e-Workflow) · แตะ: `src/pages/DailyChecker.jsx` `src/pages/DailyPM.jsx` `src/components/AmMonthlyReport.jsx` `src/utils/wfBound.js` · DR `inspections` (trigger) · Main `wf_bound_subjects()` `wf_defs` (am_monthly) · `docs/modules/pm-hub-check-setup.md`
+- หลัก · เริ่ม 2026-12-04 · **Store Usage** (วัสดุสิ้นเปลือง + PPE · สโตร์กลาง → ตัดตาม CC) เฟส ① + ใบจองใช้ล่วงหน้า 1 เดือน · แตะ: `src/pages/StoreUsage*.jsx` `src/utils/storeUsage.js` · Main ตารางใหม่ `su_*` + RPC `su_*` · nav 1 บรรทัดใน `src/App.jsx` · ใบจอง/ใบขอเบิกผูก e-Workflow แบบ record — **ไม่แตะ `wf_request_publish()` จนกว่างานลากวางข้างบนเสร็จ**
 
 ## ต้องคุยกัน
+
+- Store Usage → งาน e-Workflow ลากวาง (04/12): Store Usage ต้องเพิ่ม record ชนิดใหม่ (`su_booking` · `su_request`) ใน `wf_request_publish()` ต่อจาก `four_m`/`wi_doc` — ขอทำหลังงานลากวางลง DB แล้ว · แจ้งในนี้เมื่อปลดจอง
 
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
 
