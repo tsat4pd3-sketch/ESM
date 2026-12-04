@@ -160,3 +160,8 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 ย้ายไฟล์ลงโฟลเดอร์ย่อย: `import('../x')` แบบ dynamic (โหลดตอนกดปุ่ม) ต้องปรับ path ด้วย — สแกน import บนหัวไฟล์อย่างเดียวไม่พอ (เจอ 2 จุดใน ExportTab)
 - harness `audit/vite.audit.mjs`: alias `supabaseClient` จับทั้ง path แล้ว — เดิมไฟล์ในโฟลเดอร์ย่อย (`../../supabaseClient`) ได้ path พัง
+
+## 📦 xlsx (SheetJS) มาจาก CDN ทางการ ไม่ใช่ npm (2026-12-04)
+- `package.json` ชี้ `"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"` — SheetJS เลิกออกเวอร์ชันบน npm ตั้งแต่ 0.18.5 (มีช่องโหว่ high 2 ตัว: prototype pollution + ReDoS)
+- 🔴 **ห้าม `npm install xlsx` / `npm i xlsx@latest`** — จะได้ 0.18.5 ตัวมีช่องโหว่กลับมา · อัปเกรดให้เปลี่ยน URL เป็นเวอร์ชันใหม่จาก https://cdn.sheetjs.com
+- ทุกจุดยังโหลดแบบ `await import('xlsx')` (ไม่เข้าบันเดิลหลัก) · API ที่ใช้ (`read`/`writeFile`/`utils.*`) ไม่เปลี่ยนจาก 0.18.5
