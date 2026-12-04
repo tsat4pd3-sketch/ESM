@@ -12,7 +12,7 @@ import { dtBucketName, dtTrashStats, buildDtIndex } from '../utils/downtimeCateg
 import { getLineFamilyNames, getLeafLineNames, getAncestorNames, isLeafLine } from '../utils/lineHierarchy';
 import LineSelect, { lineOptions } from '../components/LineSelect';
 import LineJigCards from '../components/LineJigCards';
-import { getWorkDate } from '../utils/workDate';
+import { getWorkDate, addDaysStr as shiftDate } from '../utils/workDate';
 import { cachedMaster } from '../utils/masterCache';
 import { loadBreakPolicies, loadCtProducts, loadCtKanban } from '../utils/oeeMasters';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -55,7 +55,6 @@ import { tr, dateLocale } from '../utils/i18n';
 const DAYS_TREND = 14;   // เทรนด์ย้อนหลัง
 const DAYS_KPI = 7;      // หน้าต่างตัวเลข Overall/A/P/Q/Pareto (weekly)
 const DEFAULT_TARGET = 90 * 90 * 99 / 1e4; // 80.19 — ค่ามาตรฐานเมื่อกรุ๊ปไม่ตั้ง target (กฎ oee_targets)
-const shiftDate = (s, d) => { const x = new Date(`${s}T00:00:00`); x.setDate(x.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const ddmm = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
 const hrs = (min) => (min / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const nf = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));

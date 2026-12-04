@@ -16,6 +16,7 @@ import { checkWrite } from '../utils/dbWrite';
 import { useOrgSections } from '../utils/useOrgSections';
 
 import { tr } from '../utils/i18n';
+import { getWorkDate } from '../utils/workDate';
 const TT = Object.fromEntries(TRANSPORT_TABS.map(t => [t.key, t.label]));
 /* ─── TRANSPORT — มอบหมายขนส่ง (Teiki-bin phase 1: ก) ─────────────────────────
    ชั้น carrier (คนขับ/ผู้ขน) + สกิลยานพาหนะ + มอบหมาย carrier ให้ "รอบส่ง" ที่มีอยู่
@@ -23,7 +24,6 @@ const TT = Object.fromEntries(TRANSPORT_TABS.map(t => [t.key, t.label]));
    ดู docs/TRANSPORT_AMR_DESIGN.md — เฟสถัดไป: Dispatch Board รวม / empty_return / KPI */
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 16 };
-const getWorkDate = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const SHIFTS = [['day', '☀️ กะเช้า'], ['night', '🌙 กะดึก'], ['both', '🔄 ทั้งสองกะ']];
 
 export default function Transport() {

@@ -58,8 +58,6 @@ export async function loadAffectsLanes(force = false) {
 /** `true` = รอบล่าสุดอ่านทะเบียนไม่ได้ ⇒ นาทีที่โชว์อาจต่ำกว่าจริงสำหรับของกลาง (จอควรเขียนบอก) */
 export const affectsLanesLoadFail = () => !!cache?.loadFail;
 
-/** แมปที่ cache ไว้แบบ sync — ยังไม่โหลด = `{}` (พฤติกรรมเดิม) */
-export const affectsLanesSync = () => cache?.map || {};
 
 /** ล้าง cache — เรียกหลังแก้ทะเบียนเครื่องที่ `/machines` */
 export const invalidateAffectsLanes = () => { cache = null; };

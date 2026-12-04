@@ -5,13 +5,8 @@
  * เปิด NCR จากจุดที่ตรวจไม่ผ่านได้ โดยไม่ต้อง import ข้ามไป-กลับกับหน้า (circular import)
  */
 import { supabase } from '../supabaseClient';
+import { getWorkDate as workDate } from './workDate.js';
 
-// วันงานตามกฎทั้งระบบ: ก่อน 08:00 นับเป็นวันก่อนหน้า (ห้าม toISOString — ดู CLAUDE.md)
-function workDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** เลขถัดไปของเดือนนี้ — นับต่อจากเลขล่าสุดที่มีอยู่ของ prefix+เดือนเดียวกัน
  *  🔴 คิวรีล้ม = คืน `null` (QC 05/10 — เดิมกลืน error แล้วเริ่ม 001 ใหม่ = เลขซ้ำใบที่ออกไปแล้ว)

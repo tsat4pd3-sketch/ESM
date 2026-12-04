@@ -30,7 +30,6 @@ export const SCOPE_DEPTH_META = {
             desc: 'เห็นทุกส่วนงาน — ให้เฉพาะคนที่ต้องดูข้ามฝ่ายจริงๆ' },
 };
 
-export const scopeDepthLabel = (d) => (SCOPE_DEPTH_META[d] || SCOPE_DEPTH_META.unit).label;
 
 /** ลำดับความกว้าง — ใช้เทียบว่าอันไหนกว้างกว่า (ไม่ใช่คะแนน ห้ามเอาไปบวกลบ) */
 export const depthRank = (d) => Math.max(0, SCOPE_DEPTHS.indexOf(d));

@@ -49,6 +49,7 @@ import { acceptImageFile } from '../utils/acceptImageFile';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ส่วนงานที่ใช้ e-Workflow = ไม่ยิง Telegram
+import { getWorkDate, getCurrentShift } from '../utils/workDate';
 
 // บีบรูปก่อนอัปโหลด — ตัวจริงอยู่ src/utils/resizeImage.js (ห้ามก๊อปโค้ดบีบรูปซ้ำอีก)
 // ⚠️ ก๊อปเดิมที่นี่ **ไม่มี img.onerror** → ไฟล์ที่เบราว์เซอร์ decode ไม่ได้ (.heic จากกล้องมือถือ /
@@ -56,17 +57,7 @@ import { notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ส่�
 //    ตัวกลางลอง createImageBitmap ก่อน · revoke object URL ทุกทาง · โยน error ที่บอกวิธีแก้
 const resizeImage = (file, maxPx = 1280, quality = 0.85) => resizeImg(file, maxPx, quality);
 
-function getWorkDate() {
-  const now = new Date();
-  const h = now.getHours();
-  if (h < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
-function getCurrentShift() {
-  const h = new Date().getHours();
-  return (h >= 8 && h < 20) ? 'day' : 'night';
-}
 
 // Period boundaries — เวลาที่ใช้บันทึก started_at ไม่ใช่เวลาที่ลาก
 // กะเช้า: เช้า 08:00 / บ่าย 12:00 / OT 17:30

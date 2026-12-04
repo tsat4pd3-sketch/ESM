@@ -45,7 +45,6 @@ const flow = (v) => num(v) ?? 0;
    recur  : คำนวณจากคอลัมน์ก่อนหน้า + แถวอื่นในคอลัมน์เดียวกัน
    const  : ค่าเดียวไหลไปขวาทั้งแถว (MIN/MAX)
    date   : ช่องวันที่ (PROD. DATE ของ Argen) ไม่ใช่จำนวน                            */
-export const ROW_KIND = ['input', 'system', 'recur', 'const', 'date'];
 
 /* ── สูตร recurrence (ถอดจากสูตรจริงในไฟล์ Excel ของทีมวางแผน) ─────────────────────
    ทุกตัวรับ (prev, cur) → คืนค่า หรือ null ถ้าคิดไม่ได้

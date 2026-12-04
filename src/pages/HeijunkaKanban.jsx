@@ -67,6 +67,7 @@ import { downloadCsvDoc } from '../utils/csvDoc';
 import { tr } from '../utils/i18n';
 import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { getWorkDate } from '../utils/workDate';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -85,12 +86,6 @@ const VIEW_META = HEIJUNKA_VIEW_META;
    ผ่าน BOM (bom_items) → Store เห็นว่าแต่ละไลน์/กะ ต้องใช้พาร์ทอะไร เท่าไหร่
    และคิดเป็นกี่ Kanban (จาก kanban_standards.qty_per_kanban) */
 
-function getWorkDate() {
-  const now = new Date();
-  const h = now.getHours();
-  if (h < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 const card = {
   background: 'var(--card)', border: '1px solid var(--border)',

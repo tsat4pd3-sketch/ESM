@@ -22,6 +22,7 @@ import { ALL } from '../utils/filterLabels';
 import InfoMore from '../components/InfoMore';
 import { tr, dateLocale } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { getWorkDate, addDaysStr as shiftDate } from '../utils/workDate';
 
 /* ══ 🏢 ภาพรวมกลุ่มบริษัท TSG (Group Overview) — MOCKUP หลายโรงงาน · 2026-08-05 ══════════
    โจทย์ผู้บริหาร: "ระบบนี้ตอนนี้คุมโรงงานเราโรงเดียว ถ้าจะดูภาพรวมหลายบริษัทในกลุ่มทำได้มั้ย"
@@ -36,11 +37,6 @@ import TabBar from '../components/TabBar';   // แถบเลือกมุ�
    เป็นจอภาพรวมผู้บริหาร/ห้องประชุม — สิทธิ์เข้าหน้าคุมที่ role_permissions (seed: admin/manager)
    ═════════════════════════════════════════════════════════════════════════════════════════ */
 
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 // วันงานล่าสุดที่ "จบแล้ว" — ตรรกะเดียวกับ MorningMeeting / แผงทบทวนใน FactoryMap
 function reviewDefaultDate() {
   const base = getWorkDate();
@@ -48,7 +44,6 @@ function reviewDefaultDate() {
   const d = new Date(`${base}T00:00:00`); d.setDate(d.getDate() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-const shiftDate = (s, delta) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtThaiDate = (s) => { try { return new Date(`${s}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch { return s; } };
 const fmtNum = (n) => (n == null ? '0' : Math.round(n).toLocaleString('en-US'));
 /* สี OEE เทียบเป้ากลุ่มจริง (oeeTargetForLines + statusOf) — ประกาศใน component · 05/10 เดิม 80/65 ตายตัว */

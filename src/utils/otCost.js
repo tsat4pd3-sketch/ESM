@@ -13,7 +13,6 @@
    · ตัวคูณวันหยุดคิด "เต็ม" 1.5/2 ตามที่ user ยืนยัน 02/12 ("เงินเดือน 3 หมื่น/30 = วันละพัน · มา OT วัน 2 แรง 8 ชม. ได้ +2000 ไม่เกี่ยวกับเงินเดือน")
    · ไม่รู้ค่าแรง = `baht: null` (จอเขียนว่าคิดไม่ได้ · ห้าม 0) · pure · ไม่แตะเวลาปัจจุบัน · เทส `__tests__/otCost.test.mjs` */
 
-export const OT_WAGE_DEFAULT = 50;                 // บาท/ชม. — ค่าเริ่มต้นตามที่ user เคาะ 26/11 (ของจริงอ่านจาก obeya_cost_settings)
 export const OT_HOURS = { day: 2, dayExtended: 5, night: 2, holidayDefault: 8 };
 export const OT_MULTIPLIER = { working: 1.5, ot15: 1.5, ot2: 2 };
 

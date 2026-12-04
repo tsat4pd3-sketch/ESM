@@ -87,8 +87,6 @@ export function dtMinutes(d, now = Date.now()) {
 export const dtNeedsFix = (d, minMinutes = PROBLEM_MIN_MINUTES, now = Date.now()) =>
   dtCategoryOf(d) !== 'planned' && dtMinutes(d, now) >= minMinutes;
 
-/** ของเสียทุกรายการเข้าใบเสมอ (ไม่มีเกณฑ์เวลา) → ต้องลงวิธีแก้ไขทุกแถว */
-export const defectNeedsFix = () => true;
 
 const hasText = v => !!String(v || '').trim();
 

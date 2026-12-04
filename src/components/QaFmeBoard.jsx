@@ -30,6 +30,7 @@ import { useLiveBoard } from '../utils/useLiveBoard';
 import { visibleInterval } from '../utils/usePolling';
 
 import { tr } from '../utils/i18n';
+import { getWorkDate } from '../utils/workDate';
 const STAGE = {
   first:  { label: 'ชิ้นแรก',      icon: '1️⃣' },
   middle: { label: 'ระหว่างผลิต',  icon: '2️⃣' },
@@ -42,11 +43,6 @@ const C = { late: '#ef4444', pending: '#f59e0b', acked: '#4d9fff', ok: '#22c55e'
 /* ⚠️ ต้องคืน '—' เมื่อไม่มีค่า — hhmm(null) จะได้ "00:00" ซึ่งอ่านเหมือนเที่ยงคืนจริง (ข้อมูลเท็จเงียบๆ) */
 const hhmm = (min) => (min == null || !Number.isFinite(min)) ? '—'
   : `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.round(min) % 60).padStart(2, '0')}`;
-const getWorkDate = () => {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 export default function QaFmeBoard({ scopedLineNames, onOpen }) {
   const scopeKey = (scopedLineNames || []).join('|');   // prop เป็น array — พ่อสร้างใบใหม่ทุก render

@@ -17,8 +17,6 @@ let host = null;   // (opts) => Promise<boolean> — ตั้งโดย <Conf
 import { tr } from './i18n.js';
 export function registerConfirmHost(fn) { host = typeof fn === 'function' ? fn : null; return () => { if (host === fn) host = null; }; }
 
-/** มี host ติดตั้งอยู่ไหม (เทส/ตรวจ) */
-export const hasConfirmHost = () => !!host;
 
 /** แปลง argument เป็น options มาตรฐาน — บรรทัดแรกของข้อความ = หัวเรื่อง (ข้อความเดิมของระบบเขียนแบบนี้อยู่แล้ว) */
 export function normalizeConfirm(arg) {

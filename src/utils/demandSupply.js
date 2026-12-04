@@ -12,7 +12,8 @@
       ถ้าสต็อกยกมาพอ · ตัวชี้ขาดคือ **สต็อกจำลองติดลบวันไหน** ไม่ใช่ผลรวมผลิต vs สั่ง
    4. ทุกวันในช่วงต้องมีแถว (แกนวันต่อเนื่อง) — วันไม่ผลิต/ไม่มีส่ง = 0 ไม่ใช่ข้ามวัน */
 
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+import { localDateStr as ymd } from './workDate.js';
+
 export const addDay = (s, n) => { const [y, m, d] = s.split('-').map(Number); const t = new Date(y, m - 1, d); t.setDate(t.getDate() + n); return ymd(t); };
 const norm = (s) => String(s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 

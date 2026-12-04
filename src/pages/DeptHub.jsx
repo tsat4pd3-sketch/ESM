@@ -30,6 +30,7 @@ import { liveChannel } from '../utils/liveChannel';
 import { coalesce, makeIdleGate } from '../utils/liveRefresh';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';   // ✒️ ไอคอนเส้นแทน emoji (UI §6.36)
+import { getWorkDate } from '../utils/workDate';
 
 /* ── DeptHub — landing "Smart Factory / Industry 5.0" (redesign v2 2026-07-13) ──
    คอนเซปต์: Mission Control ของโรงงาน — ไม่ใช่แค่เมนู แต่เป็นแผงควบคุมที่มีชีวิต
@@ -185,12 +186,6 @@ const DEPTS = NAV_GROUP_ORDER.map((group, i) => {
 const CHIP_CAP = 6;   // ชิปต่อการ์ดสูงสุด — ที่เหลือพับหลังปุ่ม "ดูทั้งหมด" (เดิม 15 ชิปใบเดียวจนอ่านไม่ออก)
 
 // ตัวเลขวิ่งขึ้นสู่ค่าจริง (count-up) — เอฟเฟกต์ตอนโหลด/ค่าเปลี่ยน ไม่ใช่ไฟกระพริบ (Andon §2 ไม่เกี่ยว)
-// work date เดียวกับกฎทั้งระบบ: ก่อน 08:00 นับเป็นวันก่อนหน้า (ห้าม toISOString)
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, userRole, userPosition,
   userEmail, userAvatarUrl, onAvatarSaved, userSignatureUrl, onSignatureSaved,

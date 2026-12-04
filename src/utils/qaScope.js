@@ -61,30 +61,6 @@ export function qaCovers(idx, empId, nodeId, ancestorsOf) {
   return chain.some(id => own.has(id)) ? QA_COVER.YES : QA_COVER.NO;
 }
 
-/** ชื่อหน่วยที่ QC คนนี้รับตรวจ (เรียงตามที่ส่งมา) — ใช้โชว์บนจอ/ในรายงาน */
-export function qaScopeNames(rows = [], empId, nodeNameOf) {
-  return (Array.isArray(rows) ? rows : [])
-    .filter(r => r?.employee_id === empId)
-    .map(r => nodeNameOf?.(r.org_node_id) || '')
-    .filter(Boolean);
-}
 
-/** QC ที่รับตรวจหน่วยนี้ (ใช้ตอนอยากรู้ว่า "ไลน์นี้ใครดูแล") — คืน employee_id */
-export function qaInspectorsOf(rows = [], nodeId) {
-  const want = String(nodeId ?? '');
-  if (!want) return [];
-  return [...new Set((Array.isArray(rows) ? rows : [])
-    .filter(r => String(r?.org_node_id) === want)
-    .map(r => r.employee_id).filter(Boolean))];
-}
 
-/** ข้อความบอกสถานะบนจอ — **ห้ามเขียนชุดที่ 2 ในหน้า** */
-export function qaCoverText(state, { who = 'QC คนนี้', unit = 'หน่วยนี้' } = {}) {
-  if (state === QA_COVER.UNSET)
-    return `ยังไม่ได้ตั้งว่า${who}รับตรวจหน่วยไหน — ตั้งที่ มาตรฐานการตรวจ → แท็บ QC ประจำไลน์`;
-  if (state === QA_COVER.YES) return `${who}รับตรวจ${unit}`;
-  return `${unit}ไม่ได้อยู่ในความรับผิดชอบของ${who}`;
-}
 
-/** สำหรับจอที่ต้องการชื่อ QC แบบ normalize เทียบกัน (ไม่ใช้ตัดสินสิทธิ์) */
-export const sameQaPerson = (a, b) => !!a && norm(a) === norm(b);

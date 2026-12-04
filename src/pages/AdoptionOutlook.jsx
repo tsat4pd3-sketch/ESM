@@ -13,6 +13,7 @@ import { rnd, rint, pick } from '../utils/seededRandom';
 import { groupLean, dtCategoryOf } from '../utils/oee';
 import { tr } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { getWorkDate, addDaysStr as dayAdd } from '../utils/workDate';
 
 /* ══ 🔮 ภาพเมื่อทุกแผนกใช้ครบ (Full-Adoption Outlook) · 2026-08-13 ═══════════════════════
    ทำอะไร: ตอบผู้บริหารว่า "ถ้าทุกแผนกใช้ระบบเต็มรูปแบบ จะได้อะไร" ด้วย 2 มุม
@@ -41,12 +42,6 @@ const DEFAULT_RATE = 500;               // บาท/ชม. สมมติฐ�
 const DEFAULT_CUT_PCT = 20;             // % ที่คาดว่าจะลดได้ — ผู้ใช้ปรับเอง (ไม่ใช่ตัวเลขที่ระบบยืนยัน)
 const IN_CHUNK = 120;                   // จำนวน id ต่อ .in() — กัน URL ยาวเกินจนโดน proxy ตัด
 
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-const dayAdd = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtNum = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-US'));
 const pct = (a, b) => (b > 0 ? Math.min(100, (a / b) * 100) : null);
 /* นาทีของ downtime 1 แถว — รองรับทั้งโหมดกรอกนาที และโหมดมีเวลาเริ่ม-จบ (กฎเดียวกับ DeptDashboard) */

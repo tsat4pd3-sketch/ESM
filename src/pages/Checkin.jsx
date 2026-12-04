@@ -56,6 +56,7 @@ import { SCAN_EVENT } from '../utils/scanWedge';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { localDateStr as toLocalDateStr } from '../utils/workDate';
 // fallback เมื่อ master ยังว่าง/ยังไม่ apply migration 20260819 — ตัวจริงอยู่ตาราง leave_types
 // (จัดการที่ /report แผงจองรถ OT · เลิก hardcode ตาม QC audit 2026-08-19)
 const DEFAULT_LEAVE_TYPES = ['ลากิจ', 'ลาป่วย', 'ลาพักร้อน', 'อื่นๆ'];
@@ -69,12 +70,6 @@ const LEAVE_PERIOD_OPTS = [
   { value: 'afternoon', label: 'ลาช่วงบ่าย', sub: 'มาเช้า' },
 ];
 
-function toLocalDateStr(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
 
 function addDaysToDateStr(dateStr, days) {
   const [y, m, d] = dateStr.split('-').map(Number);

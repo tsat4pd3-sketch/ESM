@@ -54,3 +54,15 @@ getShiftInfo()  // object { shift, label } — กะเช้า 08:00-20:00 / 
 
 **กับดัก:** ไฟล์ใน `src/utils` ที่ node test import ตรง ต้องเขียน `from './i18n.js'` (มี `.js`) — `'./i18n'` ผ่าน vite แต่ node test ล้ม 6 ไฟล์
 
+
+## 🧹 กวาดสำเนาสูตรวันที่/กะ (2026-12-04 · refactor รอบ B)
+
+เดิมสูตร "ก่อน 08:00 = วันก่อนหน้า" / "08–20 = กะเช้า" / แปลงวันที่เป็น `YYYY-MM-DD` / บวกวัน ถูกก๊อปนิยามไว้ในหน้า ~40 ไฟล์
+· รอบ B ย้าย **45 จุดใน 36 ไฟล์** ไปเรียก `src/utils/workDate.js` (`import { x as ชื่อเดิม }` — ไม่แตะจุดเรียกใช้)
+· **ก่อนแทน เทียบผลทุกตัวกับของกลาง**: 288 เวลา (ทุกชั่วโมง ขอบเดือน/ปี/29 ก.พ.) × 3 timezone (Bangkok/UTC/LA) ×
+  รูปแบบการเรียกที่ใช้จริงในไฟล์ — ตรง 100% จึงแทน
+· **ต่างเฉพาะค่าผิดรูป** (ไม่เกิดจากจุดเรียกที่มีอยู่): ตัวบวกวันเดิมคืน `"NaN-NaN-NaN"` เมื่อวันที่ว่าง/อ่านไม่ออก → ของกลางคืน `null` ·
+  ตัวแปลง Date เดิมพังเมื่อได้ `null` → ของกลางคืนวันนี้
+· **ไม่แตะ (ตั้งใจ)**: `FactoryMap` (loop อื่นจอง) · `monitoringSheet` `planHorizon` (อ่านไม่ออก = คืนค่าเดิม — ใช้กับหัวคอลัมน์ Excel) ·
+  ตัวที่ `export` ให้ไฟล์อื่นใช้ (`pmUsage.addDays` `obeyaKpi.ymd` `npi.addDays`) · ตัวที่ผลไม่ตรง/ซ้อนในฟังก์ชัน/ชื่อชนตัวแปร (`DailyReport.workDate`)
+· ด่าน `work-date-helper-single-def` (regressionGuards) — ห้ามประกาศ `getWorkDate`/`getCurrentShift`/`localDateStr`/`addDaysStr` นอก `workDate.js`

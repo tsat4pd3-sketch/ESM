@@ -8,6 +8,7 @@ import useTimeRange from '../utils/useTimeRange';
 import { machineKey, machineNoLikePattern } from '../utils/machineNo';
 
 import { tr as trI18n, dateLocale } from '../utils/i18n';
+import { localDateStr as ymd } from '../utils/workDate';
 /* ── 🔎 ค้นด้วย "อาการ" — สอบกลับจากปลายทางเข้าหาต้นเหตุ (2026-08-26 · คำถามหน้างาน) ────
    *"ลูกค้าแจ้ง ปัญหาตัดไม่ขาด — หา downtime/defect ที่เกี่ยวกับอาการนี้ได้มั้ย"*
 
@@ -41,7 +42,6 @@ const DEFAULT_BACK_DAYS = 90;
 const ROW_LIMIT = 500;              // ต่อชนิด — ชนเพดานต้องบอก ห้ามตัดเงียบ
 const MAX_PATTERNS = 8;             // .or() ยาวเกินไป = URL โดน proxy ตัด
 
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const todayWork = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return ymd(d); };
 const backDays = (n) => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); d.setDate(d.getDate() - n); return ymd(d); };
 const fmtDay = (s) => { if (!s) return '—'; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit', year: '2-digit' }); };

@@ -54,6 +54,7 @@ import { dieSetMats, dieSetsForMat, matSlotFor } from '../utils/dieSetMats';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { localDateStr as todayStr } from '../utils/workDate';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
@@ -63,7 +64,6 @@ const fmtDayTime = (ms) => {
   const d = new Date(ms);
   return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
-const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /* 🔗 "ชุดนี้ยังไม่ผูก MAT — ผูกให้เลย" (2026-10-19) ─────────────────────────────────────────
    ปัญหาจริงที่วัดได้: `die_sets.mat_no` ผูกไว้ **1 จาก 92 ชุด** และ 5 วันหลังชุดที่ขาดขึ้นลิสต์

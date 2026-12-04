@@ -252,19 +252,3 @@ export async function prepareQaSheetHtml({ sheet, part = {}, items = [], results
   return buildQaSheetHtml({ df, logo, sheet, part, items, results, pieces, actions, drawings, dwgImgs, inspector, sigImg, stageLabel, colLabels });
 }
 
-/**
- * @returns {Promise<boolean>} false = เปิดหน้าต่างพิมพ์ไม่ได้ (popup ถูกบล็อก)
- */
-export async function printQaSheet(params) {
-  // เปิดหน้าต่างก่อน await — กันเบราว์เซอร์บล็อก pop-up เพราะหลุดจากจังหวะคลิก
-  const w = window.open('', '_blank');
-  if (!w) return false;
-  w.document.write('<p style="font-family:sans-serif">กำลังเตรียมใบ Inspection Data…</p>');
-  const html = await prepareQaSheetHtml(params);
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
-  w.focus();
-  setTimeout(() => w.print(), 500);
-  return true;
-}

@@ -112,7 +112,6 @@ export function slocOfStockRow(slocs, lines, lineName, mat, homeOf) {
   }
   return slocOfLine(slocs, lines, lineName);
 }
-export const slocCodeOfStockRow = (...a) => slocOfStockRow(...a)?.code || null;
 
 /* ═══ 📍 "พื้นที่เดียวกัน" ตามรหัส SAP (2026-11-05 · คำสั่ง user) ═══════════════════════════════
    user: *"เราคุยกันที่พื้นที่ที่ตั้งไว้อ้างอิงจาก SAP ไม่สนว่าอยู่ไลน์แม่หรือลูก — GOR · Assy GOR · Laser GOR คือ P410

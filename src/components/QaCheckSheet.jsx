@@ -50,20 +50,10 @@ import { parseQrPayload, findQaPartByScan } from '../utils/qrCode';
    ใช้ `downloadCsvDoc`/`csvText`/`loadDocForms` ที่ import ไว้ด้านบนร่วมกับใบ Inspection Data */
 import { QA_RESULT_HEADERS, qaResultCsvRows, csvStamp } from '../utils/qaCsvRows';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
-import { addDaysStr } from '../utils/workDate';
+import { addDaysStr, getWorkDate, getCurrentShift } from '../utils/workDate';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
-/* ── helpers เวลา/วันงาน (กฎเดียวกับทั้งระบบ) ───────────────────────────── */
-const getWorkDate = () => {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-const getCurrentShift = () => {
-  const h = new Date().getHours();
-  return (h >= 8 && h < 20) ? 'day' : 'night';
-};
 
 const STAGE = QA_STAGES;
 const RANK = { M: { label: 'M', color: '#f59e0b' }, SC: { label: 'SC', color: '#ef4444' } };

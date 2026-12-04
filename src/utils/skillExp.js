@@ -12,8 +12,6 @@
    ที่มาของสูตร + งานวิจัยอ้างอิง → docs/modules/employee-skills-exp.md §v2
    ══════════════════════════════════════════════════════════════════════ */
 
-/* ขั้น 0-4 ↔ ช่วงคะแนน — ล้อกับ SKILL_LEVELS/SKILL_GATES ใน skillLevels.js */
-export const BAND_ENTRY   = [0, 25, 50, 75, 100];
 export const BAND_CEILING = [24, 49, 74, 99, 100];
 
 export const bandOf = (score) => {
@@ -21,13 +19,6 @@ export const bandOf = (score) => {
   return s < 25 ? 0 : s < 50 ? 1 : s < 75 ? 2 : s < 100 ? 3 : 4;
 };
 
-/* ชื่อ 4 ขาของหลักฐาน — ใช้เป็นหัวตาราง/ป้ายเหมือนกันทุกหน้า */
-export const EVIDENCE_LEGS = [
-  { key: 'volume',    icon: '📈', label: 'ปริมาณสะสม',   hint: 'รอบผลิตที่ผ่านมือ (หารตามจำนวนคนในกะ)' },
-  { key: 'quality',   icon: '🎯', label: 'คุณภาพ',        hint: 'ของเสียช่วงที่อยู่ เทียบค่ากลางของไลน์' },
-  { key: 'variety',   icon: '🔀', label: 'ความหลากหลาย', hint: 'จำนวนรุ่น · การเปลี่ยนรุ่น · วันที่เจอเหตุผิดปกติ' },
-  { key: 'certified', icon: '📜', label: 'การรับรอง',     hint: 'OJT · เคยเป็นผู้สอน · เอกสารอบรม' },
-];
 
 const bandEdges = (cfg) =>
   [0, num(cfg?.band_cum_0), num(cfg?.band_cum_1), num(cfg?.band_cum_2), num(cfg?.band_cum_3)];

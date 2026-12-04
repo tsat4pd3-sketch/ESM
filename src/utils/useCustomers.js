@@ -48,12 +48,6 @@ export async function loadCustomers() {
 export const invalidateCustomers = () => invalidateMaster(KEY);
 export const customerKey = normKey;
 
-/** หา "สะกดหลัก" ของชื่อที่ให้มา (ตรง name หรือ alias) — ไม่เจอ = คืนค่าเดิม */
-export function canonicalCustomer(customers, name) {
-  const k = normKey(name); if (!k) return name;
-  const hit = (customers || []).find(c => normKey(c.name) === k || (c.aliases || []).some(a => normKey(a) === k));
-  return hit ? hit.name : name;
-}
 
 /** สถานะโหลดทะเบียน — `{ rows, failed, stale, message, loading, reload }`
  *  🔴 ช่องเลือกที่ต้องบอกว่า "ลิสต์ว่างเพราะไม่มีของ หรือเพราะโหลดไม่สำเร็จ" ใช้ตัวนี้
