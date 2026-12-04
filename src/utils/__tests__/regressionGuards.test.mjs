@@ -13762,3 +13762,45 @@ test('🛡️ obeya-ot-cost-scoped-attend — แกน C ของ SQDCM ต้
   assert.match(code, /ไม่ระบุจุดงาน[^\n]*ไม่ได้นับ/, 'ต้องเขียนบนจอว่าตัดแถวไม่ระบุจุดงานกี่คน-วัน');
 });
 
+
+/* 🛡️ read-fail-before-write (refactor รอบ A · 2026-12-04)
+   คลาสบั๊ก: "อ่านพลาด/คำตอบเก่ามาช้า ⇒ รายการบนจอว่างหรือเป็นของวัน/กะ/แผนกอื่น ⇒ ปุ่มบันทึกเขียน/ลบตามนั้น"
+   (กฎเหล็กการเขียน DB ข้อ 4 + 12 — การเขียนเช็ค error ครบแล้ว แต่การอ่านที่ตัดสินการเขียนยังเงียบ)
+   6 จุดที่ปิดแล้ว — ด่านนี้ตรึงไว้ไม่ให้ถอยกลับ:
+   1. Checkin จองรถ OT — โหลดไม่ได้ = ไม่ติ๊กใคร ⇒ บันทึก = ยกเลิกจองทุกคนบนจอ
+   2. PMSetup — โหลดจุดตรวจไม่ได้/แผนกก่อนหน้ามาช้า ⇒ บันทึก = ลบจุดตรวจเดิมทั้งชุด (+ ผลตรวจ CASCADE)
+   3. DailyReport ปฏิเสธปิดกะ — เช็ค "กะถัดไปรับยอดยกแล้ว" อ่านพลาดแล้วปล่อยผ่าน ⇒ ยอดยกซ้ำ
+   4. Management — คนของกะก่อนหน้ามาทับผัง ⇒ ลากจัดคน = เขียน assigned_line ผิดกะ
+   5. Report ใบบันทึกการมาทำงาน — batch อ่านพลาด ⇒ วันมา/ลา/OT หายจากใบค่าแรงเงียบๆ
+   6. MtnRepair เปลี่ยนชื่อในทะเบียน — นับใบปลายทางพลาด = 0 ใบ ⇒ ทะเบียนเปลี่ยน ใบเก่าค้างชื่อเดิม */
+test('🛡️ read-fail-before-write — การอ่านที่ตัดสินการเขียน ต้องเช็ค error + กันคำตอบเก่า (6 จุด รอบ A)', () => {
+  const rd = p => stripComments(readFileSync(join(ROOT, p), 'utf8'));
+  const ck = rd('src/pages/Checkin.jsx');
+  assert.match(ck, /const \{ data, error \} = await supabase\.from\('ot_night_bookings'\)\.select\('employee_id, task_type_id, ot_period'\)/, 'Checkin: อ่านการจองเดิมต้องรับ error');
+  assert.match(ck, /reqId !== otBookReqRef\.current/, 'Checkin: ต้องทิ้งคำตอบของวัน/กะก่อนหน้า');
+  assert.match(ck, /if \(otBookLoadErr \|\| !otBookLoadedKey\)/, 'Checkin: โหลดไม่ได้ต้องบล็อกบันทึก');
+  assert.match(ck, /disabled=\{otBookSaving \|\| otBookLoading \|\| !!otBookLoadErr/, 'Checkin: ปุ่มบันทึกต้องปิดระหว่างโหลด/โหลดพลาด');
+
+  const pm = rd('src/pages/PMSetup.jsx');
+  assert.match(pm, /const \{ data: cps, error: cpErr \} = cl/, 'PMSetup: อ่านจุดตรวจต้องรับ error');
+  assert.match(pm, /reqId !== editLoadReqRef\.current/, 'PMSetup: ต้องทิ้งคำตอบของเครื่อง/แผนกก่อนหน้า');
+  assert.match(pm, /if \(editJig\?\.id && cpLoadErr\)/, 'PMSetup: โหลดจุดตรวจไม่ได้ต้องบล็อกบันทึก');
+  assert.match(pm, /editLoadedKey !== viewKey\(editJig\.id, department\)/, 'PMSetup: ชุดที่โหลดต้องตรงเครื่อง/แผนกที่เลือกก่อนบันทึก');
+
+  const dr = rd('src/pages/DailyReport.jsx');
+  assert.match(dr, /const \{ data: alreadyImported, error: impErr \}[\s\S]{0,200}?if \(impErr\)/, 'DailyReport: เช็คยอดยกก่อนปฏิเสธต้องบล็อกเมื่ออ่านพลาด');
+
+  const mg = rd('src/pages/Management.jsx');
+  for (const r of ['dataReqRef', 'setupReqRef', 'prodReqRef'])
+    assert.match(mg, new RegExp(`const reqId = \\+\\+${r}\\.current`), `Management: ${r} ต้องกันคำตอบเก่า`);
+  assert.match(mg, /if \(reqId !== dataReqRef\.current\) return;\s*setPpeAlerts/, 'Management: เช็ค request ก่อน set คน/PPE');
+  assert.match(mg, /Object\.values\(loadErrs\)\.some\(Boolean\)/, 'Management: อ่านพลาดต้องเขียนบนจอ');
+
+  const rp = rd('src/pages/Report.jsx');
+  assert.match(rp, /if \(batchErrs\.length\) \{\s*setEmpRows\(\[\]\)/, 'Report: batch อ่านพลาดต้องไม่ออกใบ');
+  assert.match(rp, /logTrunc/, 'Report: อ่านเกินเพดานต้องนับเป็นพลาด');
+
+  const mt = rd('src/pages/MtnRepair.jsx');
+  assert.match(mt, /targets = await loadRenameTargets\(col, ov\);[\s\S]{0,400}?if \(!await updRow\(table, it\.id/, 'MtnRepair: ต้องนับใบปลายทางก่อนเปลี่ยนชื่อในทะเบียน');
+  assert.match(mt, /if \(r\.error\) return \{ rows: \[\], error: r\.error \}/, 'MtnRepair: นับไม่ได้ = error (fail-closed)');
+});

@@ -10,6 +10,7 @@ import DowntimeSiren from '../components/DowntimeSiren';
 import ToggleDot from '../components/ToggleDot';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import NoticeBar from '../components/NoticeBar';
 import Icon from '../components/Icon';
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
 import { chartAnim } from '../utils/motion';
@@ -245,6 +246,18 @@ export default function Management() {
   const [docImagePreview, setDocImagePreview] = useState(null);
   const [isSavingDoc,     setIsSavingDoc]     = useState(false);
   const [lineProdData,    setLineProdData]    = useState(null); // heijunka data for selected line
+  // 🔴 กันคำตอบของไลน์/วัน/กะก่อนหน้ามาทับจอ + บอกบนจอว่าอ่านอะไรไม่ได้ (refactor รอบ A 04/12)
+  //    เดิมไม่มี guard ⇒ คนของกะที่แล้วมาค้างบนผังแล้วลากจัดคน = เขียน assigned_line ผิดกะ
+  //    และอ่านพลาด = จอว่างเหมือน "ไม่มีคนเช็คชื่อ / ไม่มีการผลิต" (จอโกหก)
+  const [loadErrs,        setLoadErrs]        = useState({}); // { data|setup|prod: 'ป้าย1 · ป้าย2' }
+  const dataReqRef  = useRef(0);
+  const setupReqRef = useRef(0);
+  const prodReqRef  = useRef(0);
+  const noteLoadErr = (slot, labels) => setLoadErrs(prev => {
+    const v = labels.filter(Boolean).join(' · ');
+    if ((prev[slot] || '') === v) return prev;
+    return { ...prev, [slot]: v };
+  });
   const [boardDate,       setBoardDate]       = useState(() => getWorkDate()); // วันที่ mini Heijunka board — เลือกดูย้อนหลังได้
   /* กะที่กำลังดู — เดิมผังคนล็อก getCurrentShift() ตายตัว หัวหน้าจึงเห็นได้แค่กะปัจจุบัน
      และเลือกวันย้อนหลังแล้ว "คน" ก็ไม่ตามไปด้วย (จอบอกว่าย้อนหลังแต่โชว์คนของวันนี้ = จอโกหก)
@@ -432,20 +445,29 @@ export default function Management() {
   }, [allLines, linesWithLayout, layoutLineName]);
 
   const fetchLineProd = useCallback(async (lineNames, boardLine = null) => {
-    if (!lineNames?.length) { setLineProdData(null); return; }
+    const reqId = ++prodReqRef.current;
+    const gone = () => reqId !== prodReqRef.current;   // เปลี่ยนไลน์/วันไปแล้ว — คำตอบเก่าทิ้ง
+    if (!lineNames?.length) { setLineProdData(null); noteLoadErr('prod', []); return; }
     const dateStr = boardDate;
-    const { data: sessions } = await supabaseDR
+    const { data: sessions, error: sessErr } = await supabaseDR
       .from('production_sessions')
       .select('id, line_name, shift, status, work_date, created_at, dr_products(name, target_per_shift, cycle_time_sec)')
       .eq('work_date', dateStr)
       .in('line_name', lineNames);
-    if (!sessions?.length) { setLineProdData(null); return; }
+    if (gone()) return;
+    if (sessErr) { setLineProdData(null); noteLoadErr('prod', [tr('กะผลิต (Heijunka)')]); return; }
+    if (!sessions?.length) { setLineProdData(null); noteLoadErr('prod', []); return; }
+    const prodErrs = [];
     const sessionIds = sessions.map(s => s.id);
     const ordCols = 'session_id, status, qty, qty_ok, qty_actual, qty_target, is_manual, prod_no, mat_no, machine_no, opened_at, confirmed_at';
     let { data: orders, error: ordErr } = await supabaseDR
       .from('prod_orders').select(ordCols).in('session_id', sessionIds);
     // machine_no อาจยังไม่ apply migration (20260723) — retry โดยตัดคอลัมน์ออก
-    if (ordErr) ({ data: orders } = await supabaseDR.from('prod_orders').select(ordCols.replace(', machine_no', '')).in('session_id', sessionIds));
+    if (ordErr) {
+      let ordErr2;
+      ({ data: orders, error: ordErr2 } = await supabaseDR.from('prod_orders').select(ordCols.replace(', machine_no', '')).in('session_id', sessionIds));
+      if (ordErr2) prodErrs.push(tr('ใบผลิต'));
+    }
     // production_sessions.product_id ไม่ได้ตั้งค่าเสมอ (กะนึงมีได้หลาย mat_no)
     // จึง fallback ไปหา cycle_time_sec ตรงจาก mat_no ของออเดอร์เอง
     /* 🧾 กรอบแผนของวัน (Layer 1) — โหลดก่อนหา CT เพราะพาร์ทในกรอบที่ "ยังไม่เปิดใบ"
@@ -455,6 +477,7 @@ export default function Management() {
       .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, est_min, status, source')
       .eq('work_date', dateStr).in('line_name', lineNames);
     const planLots = planRes.error ? null : (planRes.data || []);
+    if (gone()) return;
     const matNos = [...new Set([
       ...(orders || []).map(o => o.mat_no),
       ...(planLots || []).map(l => l.mat_no),
@@ -464,22 +487,27 @@ export default function Management() {
     const imgMap = {};
     const pairMap = {};
     if (matNos.length) {
-      const { data: products } = await supabaseDR
+      const { data: products, error: prodMasterErr } = await supabaseDR
         .from('dr_products')
         .select('mat_no, name, cycle_time_sec, image_url, pair_mat_no')
         .in('mat_no', matNos);
+      if (prodMasterErr) prodErrs.push(tr('ทะเบียนพาร์ท (CT)'));
       (products || []).forEach(p => { ctMap[p.mat_no] = p.cycle_time_sec || 0; nameMap[p.mat_no] = p.name || ''; imgMap[p.mat_no] = p.image_url || ''; if (p.pair_mat_no) pairMap[p.mat_no] = p.pair_mat_no; });
     }
     const ordersBySession = {};
     (orders || []).forEach(o => { (ordersBySession[o.session_id] ||= []).push(o); });
     // downtime ของ session เหล่านี้ — ใช้วาดแถบ ⛔ บนไทม์ไลน์ และบอกสาเหตุใน tooltip ของใบที่ดีเลย์
-    const { data: dtLogs } = await supabaseDR.from('downtime_logs')
+    const { data: dtLogs, error: dtErr } = await supabaseDR.from('downtime_logs')
       .select('session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min, name_th)')
       .in('session_id', sessionIds);
+    if (dtErr) prodErrs.push(tr('Downtime'));
     const dtBySession = {};
     (dtLogs || []).forEach(d => { (dtBySession[d.session_id] ||= []).push(d); });
     const enriched = sessions.map(s => ({ ...s, orders: ordersBySession[s.id] || [], dtLogs: dtBySession[s.id] || [] }));
-    const { data: breakPolicies } = await supabaseDR.from('break_policies').select('*').eq('is_active', true);
+    const { data: breakPolicies, error: brkErr } = await supabaseDR.from('break_policies').select('*').eq('is_active', true);
+    if (brkErr) prodErrs.push(tr('เวลาพัก'));
+    if (gone()) return;
+    noteLoadErr('prod', prodErrs);
     setLineProdData({ boardLine, sessions: enriched, workDate: dateStr, ctByMatNo: ctMap, nameByMatNo: nameMap, imgByMatNo: imgMap, pairMatByMat: pairMap, breakPolicies: breakPolicies || [], planLots });
   }, [boardDate]);
 
@@ -613,7 +641,12 @@ export default function Management() {
     // โหลดผังของ "ทั้งครอบครัว" (ไม่ใช่แค่ตัวเอง+สายบน) เพื่อรู้ว่าไลน์ย่อยไลน์ไหนมีผังเป็นของตัวเอง
     // → ใช้ตัดสินว่าจุดงานของไลน์นั้นควรวาดบนผังที่แสดงอยู่ไหม (กันจุดของไลน์ย่อยที่มีผังของตัวเอง
     //   ไปโผล่ทับบนผังไลน์แม่ที่เป็นคนละรูป · พิกัด pos ผูกกับผังของมันเอง — 2026-07-16)
-    const { data: layoutRows } = await supabase.from('line_layouts').select('line_name, image_url').in('line_name', viewLineNames);
+    const reqId = ++setupReqRef.current;
+    const gone = () => reqId !== setupReqRef.current;   // เปลี่ยนไลน์ไปแล้ว — จุดงานของไลน์เก่าห้ามมาทับ
+    const errs = [];
+    const { data: layoutRows, error: eLayout } = await supabase.from('line_layouts').select('line_name, image_url').in('line_name', viewLineNames);
+    if (gone()) return;
+    if (eLayout) errs.push(tr('ผังไลน์'));
     const layoutByName = Object.fromEntries((layoutRows || []).map(r => [r.line_name, r.image_url]));
     setLinesWithLayout(new Set(Object.keys(layoutByName)));
     const shownLayoutLine = [selectedLine, ...getAncestorNames(allLines, selectedLine)].find(n => layoutByName[n]) || null;
@@ -621,40 +654,53 @@ export default function Management() {
     setLineLayout(shownLayoutLine ? layoutByName[shownLayoutLine] : null);
 
     // จุดงาน/เครื่องจักร: ดึงตามครอบครัวไลน์ (ตัวเอง + สายบน + สายล่าง)
-    const { data: stationData } = await supabase.from('workstations').select('*, station_requirements(*)').in('line_name', viewLineNames);
+    const { data: stationData, error: eSt } = await supabase.from('workstations').select('*, station_requirements(*)').in('line_name', viewLineNames);
+    if (gone()) return;
+    if (eSt) errs.push(tr('จุดงาน'));
     setDynamicStations(stationData || []);
-    const { data: mpData } = await supabase.from('machine_points').select('*').in('line_name', viewLineNames);
+    const { data: mpData, error: eMp } = await supabase.from('machine_points').select('*').in('line_name', viewLineNames);
+    if (gone()) return;
+    if (eMp) errs.push(tr('จุดเครื่องบนผัง'));
     setMachinePoints(mpData || []);
-    const { data: drMc } = await supabaseDR.from('machines').select('id, machine_no, machine_name, process_type, machine_type_id, line_name').in('line_name', viewLineNames).eq('is_active', true);
+    const { data: drMc, error: eMc } = await supabaseDR.from('machines').select('id, machine_no, machine_name, process_type, machine_type_id, line_name').in('line_name', viewLineNames).eq('is_active', true);
+    if (gone()) return;
+    if (eMc) errs.push(tr('เครื่องจักร'));
     setDrMachines(drMc || []);
+    noteLoadErr('setup', errs);
   };
 
   const fetchData = async () => {
     // ⚠️ ยึด "วัน/กะที่กำลังดู" ไม่ใช่ตอนนี้ — ไม่งั้นเลือกย้อนหลังแล้วยังโชว์คนของกะปัจจุบัน
     const today = boardDate;
     const shiftV = viewShift;
-    const { data: workerData } = await supabase
+    const reqId = ++dataReqRef.current;   // เปลี่ยนวัน/กะไปแล้ว — คนของกะเก่าห้ามมาทับผัง (ลากแล้วเขียนผิดกะ)
+    const { data: workerData, error: eWorker } = await supabase
       .from('daily_production_logs')
       .select('id, assigned_line, employee_id, employees(id, employee_id_code, name, image_url, team, section, line_id, employee_skills(skill_name, score))')
       .eq('work_date', today).eq('shift', shiftV).eq('is_present', true).eq('has_helmet', true).eq('has_boots', true).eq('has_gloves', true);
     // คนที่เช็คชื่อแล้วแต่ PPE ไม่ครบ — ไม่เข้า pool (ห้ามจัดลงสถานี) แต่ต้องกระพริบเตือนบนหัวผัง
-    const { data: ppeData } = await supabase
+    const { data: ppeData, error: ePpe } = await supabase
       .from('daily_production_logs')
       .select('id, employee_id, has_helmet, has_boots, has_gloves, employees(id, name, image_url, team, line_id)')
       .eq('work_date', today).eq('shift', shiftV).eq('is_present', true)
       .or('has_helmet.eq.false,has_boots.eq.false,has_gloves.eq.false');
-    setPpeAlerts(ppeData || []);
     // 🤝 ยืมตัวข้ามไลน์กะนี้ (line_helpers) — best-effort: ยังไม่ apply migration = พฤติกรรมเดิม
     const { data: helperData, error: eHelper } = await supabase.from('line_helpers')
       .select('employee_id, to_line_id').eq('work_date', today).eq('shift', shiftV);
+    const { data: mData, error: eFourM } = await supabase.from('four_m_logs').select('*').eq('work_date', today);
+    const { data: homeData, error: eHome } = await supabase.from('employee_home_positions').select('employee_id, station_id');
+    const { data: stData, error: eSpecial } = await supabase.from('operator_special_tasks').select('*').eq('work_date', today);
+    if (reqId !== dataReqRef.current) return;
+    setPpeAlerts(ppeData || []);
     if (!eHelper) {
       const hm = {};
       (helperData || []).forEach(h => { hm[h.employee_id] = h.to_line_id; });
       setHelperMap(hm);
     }
-    const { data: mData } = await supabase.from('four_m_logs').select('*').eq('work_date', today);
-    const { data: homeData } = await supabase.from('employee_home_positions').select('employee_id, station_id');
-    const { data: stData } = await supabase.from('operator_special_tasks').select('*').eq('work_date', today);
+    noteLoadErr('data', [
+      eWorker && tr('คนที่เช็คชื่อ'), ePpe && tr('PPE'), eFourM && tr('4M'),
+      eHome && tr('จุดประจำ'), eSpecial && tr('งานพิเศษ'),
+    ]);
     setWorkers(workerData || []);
     setFourMLogs(mData || []);
     setSpecialTasks(stData || []);
@@ -1680,6 +1726,11 @@ export default function Management() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8, flexShrink: 0, paddingRight: 40 }}>
             {renderFilters('row')}
           </div>
+        )}
+        {Object.values(loadErrs).some(Boolean) && (
+          <NoticeBar tone="bad" style={{ flexShrink: 0, marginBottom: 8 }}>
+            {tr('โหลดข้อมูลบางส่วนไม่สำเร็จ — ส่วนนี้บนจอไม่ครบ')}: {Object.values(loadErrs).filter(Boolean).join(' · ')}
+          </NoticeBar>
         )}
 
 

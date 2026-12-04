@@ -10,6 +10,7 @@ import { invalidateTable } from '../utils/masterInvalidate'
 import { UserContext } from '../App'
 import { can } from '../utils/permissions'
 import { toast } from '../components/Toast'
+import { viewKey, staleBlockText } from '../utils/staleView'
 import CommitInput from '../components/CommitInput';
 import { DEPT_LABEL, EQUIP_TYPE_LABEL, CYCLE_PRESETS, cycleDaysOf, cycleLabel, freqForCycle, ymdBangkok } from '../lib/pmSchedule'
 import { addDays as addDaysYmd } from '../utils/pmUsage'
@@ -387,6 +388,11 @@ function EquipmentModal({ onClose, onSaved, editJig, department, categories, met
   // รูปหลายมุมต่ออุปกรณ์ (1 รูป = ปกติ, ≥2 รูป = ปัดดูรอบเครื่อง — ไม่บังคับจำนวน)
   const [idLock, setIdLock] = useState(null)   // { owner, error } = หัวเครื่องเป็นของทีมอื่น ⇒ ช่องหัวเครื่องล็อก (แบบ ก. 26/11)
   const [framesLoadErr, setFramesLoadErr] = useState('')   // โหลดรูปของแผนกไม่ได้ = ห้ามบันทึก (26/11)
+  // 🔴 โหลดจุดตรวจไม่ได้ / คำตอบของแผนกก่อนหน้ามาช้า = ห้ามบันทึก (refactor รอบ A 04/12)
+  //    บันทึกถือว่า "จุดที่ไม่อยู่บนจอ = ถูกลบ" ⇒ จอว่างเพราะอ่านพลาด = ลบจุดตรวจเดิมทั้งชุด (+ ผลตรวจ CASCADE)
+  const [cpLoadErr, setCpLoadErr] = useState('')
+  const [editLoadedKey, setEditLoadedKey] = useState('')   // viewKey(jig.id, department) ของชุดที่โหลดเสร็จแล้ว
+  const editLoadReqRef = useRef(0)
   const [frames, setFrames] = useState([])   // [{ _key, id?, image_path?, _file?, _preview, title }]
   const initialImagePathsRef = useRef(new Set()) // path รูปตอนเปิดแก้ไข — ใช้เก็บกวาดไฟล์ที่ถูกถอดตอน save
   const [frameIdx, setFrameIdx] = useState(0)
@@ -485,13 +491,19 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
 
   useEffect(() => {
     if (!editJig || !userId) return
+    const reqId = ++editLoadReqRef.current
+    const gone = () => reqId !== editLoadReqRef.current   // เปลี่ยนเครื่อง/แผนกไปแล้ว — คำตอบเก่าทิ้ง
+    const loadKey = viewKey(editJig.id, department)
+    setEditLoadedKey(''); setCpLoadErr('')
     // ⚠️ อ่านอย่างเดียว (findChecklist) — ห้ามสร้างตอนเปิดดู ไม่งั้นได้ checklist เปล่าของแผนกที่บังเอิญเปิดดู
     //    เครื่องนี้อาจยังไม่มี checklist ของแผนกที่เลือก = ฟอร์มเปล่าให้เริ่มลงจุดตรวจใหม่ (สร้างจริงตอน save)
     ;(async () => {
       const cl = await findChecklist(editJig.id, 'mtn', department)
+      if (gone()) return
       // 🔒 แบบ ก. (26/11 · utils/sharedEquipment.js) — หัวเครื่องแก้ได้เฉพาะทีมเจ้าของ · ล็อกช่องให้เห็นตั้งแต่เปิด
       {
         const rCl = await supabaseDR.from('checklists').select('id, department, created_at').eq('equipment_id', editJig.id)
+        if (gone()) return
         const owner = rCl.error ? null : ownerTeamOf(rCl.data)
         setIdLock(canEditIdentity({ owner, department, error: rCl.error }) ? null : { owner, error: rCl.error ? (rCl.error.message || String(rCl.error)) : '' })
       }
@@ -502,14 +514,17 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
       //    เดิมโหลดทุกรูปของเครื่อง ⇒ AM กดบันทึกแล้วลบรูปของ JIG MTN ทิ้ง (จุดตรวจ 1,567 จุดหลุดรูป)
       //    โหลดไม่ได้ = ล็อกปุ่มบันทึก (บันทึกด้วยชุดรูปว่าง = ทับของเดิม)
       const { rows: imgs, error: imgErr } = await loadDeptFrames([editJig.id], department)
+      if (gone()) return
       setFramesLoadErr(imgErr ? (imgErr.message || String(imgErr)) : '')
       let fr = (imgs ?? []).map(im => ({ _key: im.id, id: im.id, image_path: im.image_path, _preview: getPublicUrl(im.image_path), title: im.title }))
       if (!fr.length && editJig.image_path) fr = [{ _key: 'legacy', image_path: editJig.image_path, _preview: getPublicUrl(editJig.image_path), title: null }]
       setFrames(fr); setFrameIdx(0)
       const frameKeyById = Object.fromEntries(fr.filter(f => f.id).map(f => [f.id, f._key]))
-      const { data: cps } = cl
+      const { data: cps, error: cpErr } = cl
         ? await supabaseDR.from('jig_checkpoints').select('*').eq('checklist_id', cl.id).order('sort_order')
-        : { data: [] }
+        : { data: [], error: null }
+      if (gone()) return
+      if (cpErr) setCpLoadErr(cpErr.message || String(cpErr))
       setCheckpoints((cps ?? []).map(c => ({
         ...c, _key: c.id,
         // DB ไม่มีคอลัมน์โหมด → เดาจากค่าที่บันทึกไว้ตอนโหลด (มี usl อย่างเดียว = ≤ · มีทั้งคู่ = ช่วง)
@@ -523,7 +538,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
         ...fr.map(f => f.image_path),
         ...(cps ?? []).map(c => c.image_path),
       ].filter(Boolean))
-      if (!cl) return
+      if (!cl) { setEditLoadedKey(loadKey); return }
       const { data: plan } = await supabaseDR.from('pm_plans').select('plan_type, usage_threshold, usage_source_line, interval_days, next_due_date, last_done_at, cycle_basis').eq('checklist_id', cl.id).maybeSingle()
       setPlanBasis(plan?.cycle_basis === 'run_day' ? 'run_day' : 'calendar')
       { const d = cycleDaysOf(cl.frequency, plan?.interval_days); setCycleDays(d ? String(d) : ''); setOrigCycle(d || null) }
@@ -535,6 +550,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
             .neq('approval_status', 'rejected').order('inspected_at', { ascending: false }).limit(1)
           last = li?.[0]?.inspected_at || null
         }
+        if (gone()) return
         setLastDoneYmd(ymdBangkok(last))
       }
       setNextDue(plan?.next_due_date ? String(plan.next_due_date).slice(0, 10) : '')
@@ -543,8 +559,9 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
         setUsageThreshold(plan.usage_threshold != null ? String(plan.usage_threshold) : '')
         setUsageLine(plan.usage_source_line ?? '')
       }
+      setEditLoadedKey(loadKey)
     })()
-    listChecklistsByDept(editJig.id, 'mtn').then(setDeptSummary).catch(() => setDeptSummary([]))
+    listChecklistsByDept(editJig.id, 'mtn').then(r => { if (!gone()) setDeptSummary(r) }).catch(() => { if (!gone()) setDeptSummary([]) })
   }, [editJig, department, userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const reloadDeptSummary = () => {
@@ -787,6 +804,10 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
     }
     // รูปหลายมุมได้ตั้งแต่ 1 รูปขึ้นไป ไม่บังคับจำนวน — 2 รูปขึ้นไปปัดดูรอบเครื่องได้ ยิ่งเยอะยิ่งลื่น
     if (isAmTeam(department)) { const fIssue = amSheetSetupIssue(checkpoints); if (fIssue) { setError(tr(fIssue)); return } }   // 🔧 ต้องมีข้อพนักงาน + ทุกกะ 1 ข้อ
+    if (editJig?.id && cpLoadErr) { setError(`${tr('โหลดจุดตรวจเดิมไม่สำเร็จ')} (${cpLoadErr}) — ${tr('ยังบันทึกไม่ได้ กันจุดตรวจเดิมถูกลบทั้งชุด · ปิดแล้วเปิดใหม่')}`); return }
+    if (editJig?.id && editLoadedKey !== viewKey(editJig.id, department)) {
+      setError(editLoadedKey ? staleBlockText({ what: tr('จุดตรวจที่แสดงอยู่'), unitWord: tr('เครื่อง/แผนก') }) : tr('กำลังโหลดจุดตรวจเดิม รอสักครู่แล้วกดบันทึกอีกครั้ง')); return
+    }
     if (editJig?.id && framesLoadErr) { setError(`${tr('โหลดรูปเครื่องไม่สำเร็จ')} (${framesLoadErr}) — ${tr('ยังบันทึกไม่ได้ กันรูปของแผนกอื่นถูกทับ · ปิดแล้วเปิดใหม่')}`); return }
     setSaving(true); setError('')
     try {
