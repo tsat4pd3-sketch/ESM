@@ -41,6 +41,7 @@ const readDaily = () => DAILY_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')
    ⇒ ด่านที่ grep หาโค้ดในหน้าแม่ยังเห็นโค้ดที่ย้ายไปไฟล์ลูก (ไม่งั้นผ่านเงียบ/ตกผิดๆ) · แตกหน้าใหม่ = เติมแถวที่นี่ */
 const SPLIT_PAGES = {
   'src/pages/ProductMaster.jsx': 'src/pages/productMaster',
+  'src/pages/HeijunkaKanban.jsx': 'src/pages/heijunkaKanban',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -4135,7 +4136,7 @@ test('🛡️ /mtn-repair: ถังสังเคราะห์ของแ�
 /* ── ใบเบิกวัตถุดิบ: ตัดสต็อกครั้งเดียวต่อใบ ไม่ว่ากด "จ่าย" ก่อนหรือ "ปิดล็อต" ก่อน (06/10) ──
    เดิม "จ่ายวัตถุดิบ" เปลี่ยนแค่สถานะ แล้วปิดล็อตตัดเฉพาะใบ pending ⇒ จ่ายก่อนปิด = วัตถุดิบไม่เคยลด */
 test('🛡️ /heijunka: "จ่ายวัตถุดิบ" ต้องเขียน consume · ปิดล็อตต้อง claim ใบ pending ก่อนตัด', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const code = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   const issue = code.slice(code.indexOf('const issueRaw'), code.indexOf('const issueRaw') + 3000);
   assert.ok(/from\('line_stock_transactions'\)\.insert/.test(issue) && /type: 'consume'/.test(issue),
     '\n\n❌ issueRaw ไม่ตัดสต็อกวัตถุดิบแล้ว — จ่ายก่อนปิดล็อต = สต็อกวัตถุดิบไม่ลด (ปิดล็อตตัดเฉพาะใบ pending)\n');
@@ -6519,7 +6520,7 @@ test('🛡️ lot-dest-from-rules — ปลายทางของล็อต
   if (/lotMats/.test(pr))   // stripComments แล้ว ⇒ เหลือแต่โค้ดจริง
     bad.push('partRefStock.js (ยังมีพารามิเตอร์ lotMats ค้าง — ไม่มีใครใช้ตัดสินคลังแล้ว)');
 
-  const hk = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   if (!/destLoc = inflowDestOf\(/.test(hk))
     bad.push('HeijunkaKanban.advanceLot (ไม่ได้หาคลังปลายทางจาก inflowDestOf)');
   if (/line_name:\s*lot\.source_line/.test(hk))
@@ -7806,7 +7807,7 @@ test('📦 LinePartCallPanel: กิ่ง "ไม่มีอะไรต้อ
    เหตุที่เดิมขึ้นบางรายการ: คิวใบล็อตมาจาก trigger ระเบิด BOM + ต้องสะสมครบ `lot_size`
    วัด 26/10: kanban_standards is_active 458 แถว แต่ **250 แถวไม่ได้ตั้ง lot_size** = ไม่มีวันออกใบ */
 test('📉 PullBoard ต้องมีชั้น "สต็อก ≤ min" และคิดผ่าน utils/kanbanReleaseDue เท่านั้น', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   const bad = [];
   if (!/releaseDueRows\(/.test(src)) bad.push('ไม่ได้เรียก releaseDueRows() — กติกาต้องอยู่ที่ utils ที่เดียว');
   if (!/<ReleaseDueSection/.test(src)) bad.push('ไม่ได้วาดชั้น "ถึงจุดต้องปล่อยคัมบัง"');
@@ -9575,7 +9576,7 @@ test('🛡️ line-request-not-self-made — ไลน์ขอเบิกพ�
          (3) App.jsx ห้ามส่ง mode="ops" ให้ route /heijunka (4) PlatingBoard ต้องรับ readOnly และกันใน rpc() */
 test('🛡️ heijunka-monitor-only — /heijunka ดูอย่างเดียว ยอดไม่วิ่งผ่าน', () => {
   const bad = [];
-  const hk = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   if (!/const canOperate = isOps && can\('heijunka', 'operate'/.test(hk)) bad.push('HeijunkaKanban: canOperate ไม่ผูกกับ isOps');
   if (!/HeijunkaKanban\(\{ mode = 'monitor'/.test(hk)) bad.push("HeijunkaKanban: ค่าเริ่มของ mode ต้องเป็น 'monitor'");
   for (const n of ['advanceLot', 'advancePurchase', 'reorderLot', 'issueRaw', 'createStoreRequests', 'deductStockForPick', 'advanceWip', 'confirmRound', 'submitReceive']) {
@@ -12677,7 +12678,7 @@ test('🤝 checkin-lent-out-lock — คนถูกยืมออก ห้า
    ทั้งหมดต้องหักเต็มแล้วเขียนบนจอว่าติดลบ — ห้ามถอยกลับไป "ไม่มีแถว = ไม่หัก" */
 test('🛡️ ตัด-จ่ายสต็อกต้องหักเต็ม (ติดลบได้) — STORE / ส่งลูกค้า / ตัดวัตถุดิบ', () => {
   const bad = [];
-  const hk = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   if (/else if \(!st\) note/.test(hk)) bad.push('HeijunkaKanban.jsx deductStockForPick — STORE ไม่มีแถวแล้วไม่หัก');
   if (/issueRows\.filter\(x => has\.has\(x\.mat_no\)\)/.test(hk)) bad.push('HeijunkaKanban.jsx confirmRound — หัก STORE เฉพาะตัวที่มีแถว');
   if (!/STORE_NEG_NOTE/.test(hk)) bad.push('HeijunkaKanban.jsx — ไม่เขียนบนจอว่า STORE ติดลบ (STORE_NEG_NOTE)');
@@ -13125,7 +13126,7 @@ test('🏬 store-leg-always-written — ใบขอเติมต้องเ�
      ⇒ กฎ: การย้ายของต้องเขียน **คู่เสมอ** — ปลายทาง +qty และต้นทาง −qty
        ไม่มีของให้หัก = **ติดลบไว้** แล้วเขียนเหตุผลบนใบ ห้ามข้ามแถว
      🔑 ตัวจับ: บรรทัดที่ push แถว STORE ต้องไม่ขึ้นต้นด้วย else/if ในบรรทัดเดียวกัน */
-  const src = readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8');
+  const src = readSrc('src/pages/HeijunkaKanban.jsx');
   const bad = [];
   src.split('\n').forEach((ln, i) => {
     if (!/rows\.push\(\{[^}]*line_name:\s*'STORE'[^}]*type:\s*'consume'/.test(ln)) return;

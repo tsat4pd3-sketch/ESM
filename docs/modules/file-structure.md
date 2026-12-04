@@ -171,6 +171,20 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ด่านอ่านหน้านี้รวมทั้งชุดผ่าน `readSrc('src/pages/ProductMaster.jsx')` (ตาราง `SPLIT_PAGES` ใน `regressionGuards.test.mjs` — **แตกหน้าใหม่ = เติมแถวในตารางนี้**)
 
+### `/heijunka` → `src/pages/HeijunkaKanban.jsx` + `src/pages/heijunkaKanban/` (แตกไฟล์ใหญ่ 04/12)
+
+หน้าหลัก (สลับมุมมอง `?view=` · โหลดข้อมูล · handler ทุกตัว · `PlannerStrip` `OnDemandStrip` `KanbanCardGrid` `ReceiveModal`) ยังอยู่ `HeijunkaKanban.jsx` · บอร์ดย้ายข้อความมาตรงตัว:
+
+| บอร์ด | ไฟล์ |
+|---|---|
+| คลังรวม (`UnifiedStoreBoard`) | `src/pages/heijunkaKanban/UnifiedStoreBoard.jsx` |
+| บอร์ดสโตร์รายไลน์ (`StoreBoardView`) | `src/pages/heijunkaKanban/StoreBoardView.jsx` |
+| ไทม์ไลน์ส่งของ + รอบส่ง (`DeliveryTimelineBoard` `DeliveryRoundsPanel`) | `src/pages/heijunkaKanban/DeliveryBoards.jsx` |
+| ดึงงาน (`PullBoard`) | `src/pages/heijunkaKanban/PullBoard.jsx` |
+| — | `src/pages/heijunkaKanban/shared.jsx` (ของที่ใช้ >1 ไฟล์: `card` `chip` `LineBoardLink` สถานะ/โซน `LOT_STATUS` `WIP_*` `PURCHASE_*` `QueueCard` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/HeijunkaKanban.jsx')` (แถวใน `SPLIT_PAGES`)
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 ย้ายไฟล์ลงโฟลเดอร์ย่อย: `import('../x')` แบบ dynamic (โหลดตอนกดปุ่ม) ต้องปรับ path ด้วย — สแกน import บนหัวไฟล์อย่างเดียวไม่พอ (เจอ 2 จุดใน ExportTab)
