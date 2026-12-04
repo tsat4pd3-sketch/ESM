@@ -220,6 +220,11 @@ QA อนุมัติ + รูป → `approved` · รีเซ็ต → �
 ผลกลับผ่าน trigger `wf_wi_sync` · `wf_request_publish` รู้จัก record 2 ชนิด (`four_m` · `wi_doc` — key ของใบงาน = ชนิดเอกสาร) ·
 หน้าออกแบบ: การ์ดสวิตช์รายส่วนงาน + ตัวเลือก "หัวหน้าของไลน์" เฉพาะ 4M · `RECORD_DEF_KEYS`/`RECORD_STEP_KEYS` ใน `wfSchema.js` · 📄 `wi-builder.md`
 
+## 📦 Store Usage — record ตัวที่ 3-4 (`su_booking` · `su_request` · 2026-12-04)
+ใบจองรายเดือน `su_bookings` (3 ขั้น `head` → `mgr` → `gm` · `creator_head` 1/2/3 ชั้น) · ใบขอเบิกด่วน `su_requests` (ขั้นเดียว `head` · 1 ชั้น) ·
+ส่งผ่าน RPC `su_submit_booking`/`su_submit_request` · ผลกลับผ่าน trigger `wf_su_sync` · `wf_request_publish` รู้จัก record 4 ชนิด
+(migration `20261204_store_usage_main.sql` แทนที่ข้อความบนนิยามตัวจริง — **คงด่าน `wf_check_when`** · ตัวเดิมสำรองใน `archive.bk_fn_20261204_su`) · 📄 `store-usage.md`
+
 ## ⏳ ยังไม่ทำ (ตั้งใจ — ตาม E-WORKFLOW-DESIGN §13)
 - โหมด `bound` ทำแล้วสำหรับ "ใบรอบเอกสาร" (25/11 ↑) · 4M ผูกแล้วแบบ record (30/11 ↓) · ใบเสนอราคายังไม่ผูก
 - `when` ข้ามขั้น · ขั้นขนาน · ช่องตาราง · SLA + escalation (`pg_cron`) · มอบอำนาจ (§9.5) · ทดลองรัน `is_test` · ใบพิมพ์ + `doc_forms`

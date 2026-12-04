@@ -108,6 +108,7 @@ const PAGE_GROUPS = [
       { key: 'page:/transport',    label: 'มอบหมายขนส่ง (Transport)' },
       // ทำงานคาบ 2 ฝั่ง (sidebar โชว์ทั้งหมวด Store และ Warehouse & Delivery ผ่าน alsoIn) แต่สิทธิ์มีชุดเดียว → ติ๊กที่นี่ที่เดียว
       { key: 'page:/store-monitor', label: 'เฝ้าระวังสต๊อก (Abnormal) · คาบ 2 ฝั่ง' },
+      { key: 'page:/store-usage', label: 'Store Usage (วัสดุสิ้นเปลือง/PPE) · ใบจองรายเดือน · นำเข้าไฟล์ Stock Usage' },
       // หมวดแผนงานยุบเข้ามาแล้ว (30/09) — คีย์สิทธิ์เดิมทุกตัว ไม่มีใครเสียสิทธิ์
       { key: 'page:/logistic-strategy', label: 'กลยุทธ์ แผน-สโตร์' },
       { key: 'page:/planner-sales', label: 'Sale & Marketing' },
