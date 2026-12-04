@@ -10,7 +10,9 @@ export default defineConfig({
   root: ROOT,
   plugins: [react(), schemaUsage(ROOT)],
   resolve: { alias: [
-    { find: /(^|\/)\.\.\/supabaseClient$/, replacement: MOCK },
+    /* ⚠️ ต้องจับทั้ง path (`^…$`) — alias แบบ regex แทนที่เฉพาะส่วนที่ match
+       เดิม `(^|\/)\.\.\/supabaseClient$` กับ `../../supabaseClient` ได้ `..` + MOCK = path พัง (ไฟล์ในโฟลเดอร์ย่อย · 04/12) */
+    { find: /^(?:\.\.\/)+supabaseClient$/, replacement: MOCK },
     { find: /^\.\.\/\.\.\/supabaseClient$/, replacement: MOCK },
     { find: /^\.\/supabaseClient$/, replacement: MOCK },
   ]},

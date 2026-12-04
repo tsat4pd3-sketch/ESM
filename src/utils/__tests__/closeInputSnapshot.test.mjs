@@ -96,11 +96,13 @@ test('computeSessionOee คืน closeInputSnapshot ของรอบนี้
    (เป็นกฎ "ต้องมีคู่กัน" จึงเขียนที่นี่ ไม่ใช่ใน regressionGuards ซึ่งเป็นตัวจับ "รูปแบบต้องห้าม")
    เหตุ: ตรึงนโยบายพัก/CT ไว้แล้วแต่ไม่ตรึง input ของคนปิดกะ = ยังคิด %A ย้อนหลังไม่ตรงอยู่ดี */
 test('🛡️ จอปิดกะ: stamp break_snapshot ที่ไหน ต้อง stamp close_input_snapshot ที่นั่น', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync, readdirSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const { dirname, join } = await import('node:path');
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const src = readFileSync(join(root, 'pages', 'DailyReport.jsx'), 'utf8');
+  /* 📂 /daily-report แยกแท็บไป src/pages/dailyReport/ (refactor รอบ D · 04/12) — อ่านรวมทั้งชุด */
+  const src = [join(root, 'pages', 'DailyReport.jsx'), ...readdirSync(join(root, 'pages', 'dailyReport')).filter(f => f.endsWith('.jsx')).sort().map(f => join(root, 'pages', 'dailyReport', f))]
+    .map(f => readFileSync(f, 'utf8')).join('\n');
   const brk = (src.match(/break_snapshot:/g) || []).length;
   const cin = (src.match(/close_input_snapshot:/g) || []).length;
   assert.ok(brk > 0, 'หาไม่เจอว่าจอปิดกะ stamp break_snapshot (เทสนี้ล้าสมัยแล้ว ไปแก้เทส)');
