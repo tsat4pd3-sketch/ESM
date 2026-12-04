@@ -9,7 +9,22 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import EN from '../../i18n/en.js';
-import { tr, setLang, getLang, trMissing, trMissingReset, allLabel } from '../i18n.js';
+import { tr, setLang, getLang, trMissing, trMissingReset, allLabel, loadEn, enReady } from '../i18n.js';
+
+/* 📦 พจนานุกรมโหลดตามต้องการ (04/12) — node ไม่มี localStorage ⇒ เริ่มที่ไทย ยังไม่โหลด
+   ก่อนโหลด: อังกฤษคืนไทยเดิม และ "ไม่นับว่าขาดคำ" (ยังไม่รู้ว่ามีคำไหม) */
+test('ก่อนโหลดพจนานุกรม: อังกฤษคืนไทยเดิม · ไม่จดลง trMissing', () => {
+  assert.equal(enReady(), false, 'ไทย = ต้องไม่โหลดพจนานุกรมตอนเปิด');
+  trMissingReset();
+  assert.equal(tr('ภาพรวม', 'en'), 'ภาพรวม');
+  assert.deepEqual(trMissing(), []);
+});
+test('loadEn(): โหลดครั้งเดียว · เรียกซ้ำได้', async () => {
+  assert.equal(await loadEn(), true);
+  assert.equal(await loadEn(), true);
+  assert.equal(enReady(), true);
+  assert.equal(tr('ภาพรวม', 'en'), 'Overview');
+});
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');

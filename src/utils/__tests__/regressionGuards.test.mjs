@@ -13829,3 +13829,20 @@ test('🛡️ work-date-helper-single-def — ห้ามประกาศ get
     + '   แก้ยังไง: import { getWorkDate, getCurrentShift, localDateStr, addDaysStr } from \'../utils/workDate\'\n\n'
     + bad.map(b => '   • ' + b).join('\n') + '\n');
 });
+
+/* 🛡️ i18n-en-lazy (refactor รอบ C · 2026-12-04)
+   พจนานุกรมอังกฤษ ~2.5 MB เคยถูก import ตรงใน utils/i18n.js ⇒ ทุกเครื่อง (ส่วนใหญ่ใช้ไทย) โหลด ~690 KB gzip
+   ทุกครั้งที่เปิดแอป · ตอนนี้โหลดผ่าน `loadEn()` เฉพาะคนเลือกอังกฤษ — ด่านนี้กัน import แบบ static กลับมา */
+test('🛡️ i18n-en-lazy — โค้ดแอปห้าม import src/i18n/en.js แบบ static (โหลดผ่าน loadEn() เท่านั้น)', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/i18n/en.js') continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    if (/^\s*import\s[^;]*?from\s*['"][^'"]*i18n\/en(?:\.js)?['"]/m.test(code)) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ import พจนานุกรมอังกฤษตรง = ทุกเครื่องโหลด 2.5 MB ทุกครั้ง · ใช้ loadEn() จาก utils/i18n.js\n   ${bad.join('\n   ')}\n`);
+  const i18n = stripComments(readFileSync(join(ROOT, 'src/utils/i18n.js'), 'utf8'));
+  assert.match(i18n, /import\(\s*'\.\.\/i18n\/en\.js'\s*\)/, 'utils/i18n.js ต้องโหลดพจนานุกรมด้วย dynamic import');
+  assert.match(i18n, /if \(cur === 'en'\) await loadEn\(\);/, 'เปิดแอปเป็นอังกฤษต้องรอพจนานุกรมก่อนโมดูลอื่นทำงาน');
+});

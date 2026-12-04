@@ -17,8 +17,15 @@
       คำใน `src/i18n/en.js` (ที่เดียว · มีด่านเทส `i18n.test.mjs` ว่าโครงหลักครบ)
    🔴 คีย์ที่ไม่ใช่ข้อความ (number/element/null) ส่งผ่านตามเดิม — ห้าม throw
    📄 docs/modules/i18n.md · UI-CONVENTIONS §6.34
+
+   📦 พจนานุกรม (`src/i18n/en.js` ~2.5 MB) โหลด "เฉพาะคนที่เลือกอังกฤษ" (2026-12-04 · refactor รอบ C)
+      เดิม import ตรง ⇒ ทุกเครื่อง (ไทย 99%) โหลด ~690 KB gzip ทุกครั้งที่เปิดแอป
+      · เปิดแอปมาเป็นอังกฤษ = top-level await ข้างล่าง ⇒ **ทุกโมดูลที่ import ไฟล์นี้รอจนพจนานุกรมพร้อม**
+        (ค่าที่ `tr()` ตอนโหลดโมดูลจึงได้อังกฤษเหมือนเดิม) · ไทย = ไม่โหลดเลย
+      · สลับเป็นอังกฤษระหว่างใช้งาน = `loadEn()` ก่อน `setLang('en')` (ทำใน `utils/useLang.js`)
+      · 🔴 โหลดไม่สำเร็จ = ไม่ทำแอปล่ม — ป้ายเป็นไทยแทน + `enLoadFailed()` ให้จอบอก (ห้ามเงียบ)
+      · 🔴 ห้ามกลับไป `import EN from '../i18n/en.js'` แบบ static ในโค้ดแอป (มีด่าน `i18n-en-lazy`)
    ════════════════════════════════════════════════════════════════════════════════════════ */
-import EN from '../i18n/en.js';
 
 export const LANG_KEY = 'esm-lang';
 export const LANGS = Object.freeze(['th', 'en']);
@@ -31,6 +38,33 @@ try {
 
 /** ภาษาปัจจุบัน `'th' | 'en'` */
 export const getLang = () => cur;
+
+/* ── พจนานุกรมอังกฤษ (โหลดตามต้องการ) ─────────────────────────────────────────── */
+let EN = null;
+let enPromise = null;
+let enFailed = false;
+
+/** โหลดพจนานุกรมอังกฤษ (ครั้งเดียว · เรียกซ้ำได้) — resolve `true` = พร้อม · `false` = โหลดไม่สำเร็จ (ไม่ throw) */
+export function loadEn() {
+  if (EN) return Promise.resolve(true);
+  if (!enPromise) {
+    enPromise = import('../i18n/en.js')
+      .then((m) => { EN = m.default; enFailed = false; return true; })
+      .catch((err) => {
+        enFailed = true; enPromise = null;   // รอบหน้าลองใหม่ได้
+        if (typeof console !== 'undefined') console.warn('[i18n] โหลดพจนานุกรมอังกฤษไม่สำเร็จ', err);
+        return false;
+      });
+  }
+  return enPromise;
+}
+/** พจนานุกรมพร้อมใช้แล้วหรือยัง */
+export const enReady = () => !!EN;
+/** โหลดพจนานุกรมล้มครั้งล่าสุด (ป้ายอังกฤษจะเป็นไทยแทน) — ให้จอบอกผู้ใช้ */
+export const enLoadFailed = () => enFailed;
+
+// เปิดแอปมาเป็นอังกฤษ = รอพจนานุกรมก่อนโมดูลอื่นทำงาน (ไทย = ไม่รอ ไม่โหลด)
+if (cur === 'en') await loadEn();
 
 /** ตั้งภาษา (บันทึกลงเครื่อง + `<html lang>`) · ค่าที่ไม่รู้จัก = ไม่เปลี่ยน · คืนภาษาหลังตั้ง */
 export function setLang(lang) {
@@ -61,6 +95,7 @@ const missing = new Set();
  */
 export function tr(str, lang = cur) {
   if (lang === 'th' || typeof str !== 'string' || !str) return str;
+  if (!EN) return str;   // พจนานุกรมยังไม่โหลด/โหลดล้ม = ไทยเดิม (ไม่นับว่าขาดคำ)
   const direct = EN[str];
   if (direct) return direct;
   const lead = str.match(LEAD_RE)?.[0] ?? '';
