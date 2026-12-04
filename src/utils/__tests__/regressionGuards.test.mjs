@@ -7102,7 +7102,8 @@ test('🛡️ scope-layer-closed-screens — 4 จอที่ปิดรูช
    ต่างจากด่าน `plant-registry-needs-perm-key` ข้างบน (ทะเบียนของกลางที่ไม่มีคอลัมน์หน่วยงาน
    ⇒ คีย์สิทธิ์เป็นด่านเดียวที่มีได้) — 2 ตารางนี้**บอกเจ้าของได้** จึงต้องเช็คขอบเขตจริง:
      · `dr_products.line_name` — CT คือฐานของ %P ทุกกะ · `is_active=false` = ไลน์เขาเปิดงานไม่ได้
-       เขียนได้จาก 4 ทาง: /products · /daily-report ⚙️ · /die-registry (ตั้งคู่ RH/LH) · /planner-sales (ผูก p_no)
+       เขียนได้จาก 3 ทาง: /products · /die-registry (ตั้งคู่ RH/LH) · /planner-sales (ผูก p_no)
+       (ทาง /daily-report ⚙️ ProductSetup ลบแล้ว 04/12 — ไม่มีทางเปิดจากจอตั้งแต่แยก /products)
        ⇒ ปิดทางเดียวไม่พอ **ต้องปิดทุกทาง** (ฝั่ง DR ไม่มี RLS ⇒ จอคือด่านเดียว)
      · `skill_definitions.scope_section` — "ลบสกิล" ลบคะแนนพนักงานทุกคน + requirement ทุกจุดงาน (กู้ไม่ได้)
    🔴 ทั้ง 2 ตารางต้องเช็ค **2 ฝั่ง** ตอนแก้ (แถวเดิม + ค่าที่กำลังจะเขียน) — กฎ "ย้ายของ" 19/10 */
@@ -7111,7 +7112,6 @@ test('🛡️ row-scope-dr-products-skills — ทุกทางเขียน
   const SCOPE = /pGuard\(|sdGuard\(|pWrite\(|sdWrite\(|canWriteLine\(|canWriteUnit\(/;
   const cases = [
     ['src/pages/ProductMaster.jsx', 'dr_products'],
-    ['src/pages/DailyReport.jsx',   'dr_products'],
     ['src/pages/DieRegistry.jsx',   'dr_products'],
     ['src/pages/PlannerSales.jsx',  'dr_products'],
     ['src/pages/operator.jsx',      'skill_definitions'],
@@ -7139,9 +7139,7 @@ test('🛡️ row-scope-dr-products-skills — ทุกทางเขียน
   const pm = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
   if (!/orig && !pGuard\(orig\.line_name/.test(pm) || !/pGuard\(form\.line_name/.test(pm))
     bad.push('src/pages/ProductMaster.jsx — handleSave ต้องเช็ค 2 ฝั่ง (orig.line_name + form.line_name)');
-  const dr = stripComments(readDaily());
-  if (!/orig && !pGuard\(orig\.line_name/.test(dr) || !/pGuard\(form\.line_name/.test(dr))
-    bad.push('src/pages/DailyReport.jsx — ProductSetup.handleSave ต้องเช็ค 2 ฝั่ง');
+  /* (04/12) ProductSetup ใน /daily-report ถูกลบแล้ว — ไม่มีทางเปิดจากจอตั้งแต่แยก /products (06/2026) · ทางเขียน dr_products ทางเดียว = ProductMaster ข้างบน */
   const op = stripComments(readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8'));
   if (!/sdGuard\(sdOrig\?\.scope_section/.test(op) || !/sdGuard\(editingSkill\.scope_section/.test(op))
     bad.push('src/pages/operator.jsx — handleUpdateSkill ต้องเช็ค 2 ฝั่ง (แถวเดิม + ส่วนงานปลายทาง)');

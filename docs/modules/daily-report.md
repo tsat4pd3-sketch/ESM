@@ -1350,10 +1350,12 @@ MAT ที่ระบบตีคลาสไม่ออก (ไม่ใช�
 
 ## 🔐 ชั้นที่ ③ ของแผงสินค้าใน `/daily-report` ⚙️ (20/10)
 
+> 🗑️ **04/12: ลบ `ProductSetup` แล้ว** (คำสั่ง user) — ไม่มีทางเปิดจากจอตั้งแต่แยกหน้า `/products` (มิ.ย. 2026 · คอมมิท `61b69370`) · ตั้งค่าพาร์ทใช้ `/products` ที่เดียว ⇒ ทางเขียน `dr_products` เหลือ **3 ทาง** · เนื้อหาข้างล่างเป็นประวัติ
+
 `ProductSetup` เขียน `dr_products` ชุดเดียวกับ `/products` (CT · โหมดลงยอด · **ลบจริง**)
 ⇒ ต้องมีด่าน `pGuard()` (`canWriteLine` · `utils/writeScope.js`) เหมือนกัน ไม่งั้นปิดทาง `/products`
 แล้วยังเข้าทางนี้ได้ · `handleSave` เช็ค **2 ฝั่ง** (แถวเดิม/ต้นฉบับ EC + `form.line_name`)
-🔴 **`dr_products` มี 4 ทางเขียนทั้งระบบ** (`/products` · หน้านี้ · ตั้งคู่ RH/LH ใน `/equipment?tab=die`
+🔴 **`dr_products` มี 3 ทางเขียนทั้งระบบ** (`/products` · ~~หน้านี้~~ (ลบแล้ว 04/12) · ตั้งคู่ RH/LH ใน `/equipment?tab=die`
 · ผูก `p_no` ใน `/planner-sales`) — ฝั่ง DR ไม่มี RLS ⇒ **จอคือด่านเดียว ปิดทางเดียวไม่พอ**
 · มีด่าน `row-scope-dr-products-skills` · 📄 `permission-scope-audit.md` §14
 

@@ -153,7 +153,7 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 | `stale` | `src/pages/dailyReport/StaleTab.jsx` |
 | `history` | `src/pages/dailyReport/HistoryTab.jsx` |
 | `export` | `src/pages/dailyReport/ExportTab.jsx` |
-| `setup` | `src/pages/dailyReport/SetupTab.jsx` (+ `DefectTypeSetup` `BreakLineRules` `BreakPolicySetup` `DowntimeTypeSetup` · ⚠️ `ProductSetup` ไม่มีที่เรียกใช้ — ค้างไว้รอ user ตัดสิน) |
+| `setup` | `src/pages/dailyReport/SetupTab.jsx` (+ `DefectTypeSetup` `BreakLineRules` `BreakPolicySetup` `DowntimeTypeSetup` · `ProductSetup` เดิมลบแล้ว 04/12 — ตั้งค่าพาร์ทใช้ `/products`) |
 | — | `src/pages/dailyReport/shared.jsx` (ตัวช่วยที่ Live + แท็บอื่นใช้ร่วม: `workDate` `today` `TimeInput24` `Field` สไตล์ปุ่ม ฯลฯ) |
 
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)

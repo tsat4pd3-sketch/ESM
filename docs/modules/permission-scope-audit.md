@@ -701,7 +701,7 @@ migration `supabase/migrations/20261020_rls_scope_net_fn_main.sql` · **apply �
 | ทาง | ไฟล์ | ด่านที่ใส่ |
 |---|---|---|
 | `/products` ทะเบียนสินค้า | `src/pages/ProductMaster.jsx` | `pCtx`/`pWrite`/`pGuard` → `handleSave` (**2 ฝั่ง**: แถวเดิม + `ecSource` + `form.line_name`) · `handleDelete` · `handleReactivate` · **CSV import** (กรองแถวนอกขอบเขต + เขียนบนจอว่าข้ามกี่แถว · กรองก่อนทำ payload ไม่งั้น `kanban_standards` ยังเขียนตามแถวที่ตัดไปแล้ว) |
-| `/daily-report` ⚙️ แผงสินค้า | `src/pages/DailyReport.jsx` (`ProductSetup`) | ด่านชุดเดียวกัน — `handleSave` (2 ฝั่ง) · `handleDelete` (**ลบจริง** ไม่ใช่ปิดใช้งาน) |
+| ~~`/daily-report` ⚙️ แผงสินค้า~~ | ~~`ProductSetup`~~ | **ลบแล้ว 04/12** — ไม่มีทางเปิดจากจอตั้งแต่แยก `/products` (06/2026) · ทางเขียนนี้ไม่มีแล้ว |
 | `/equipment?tab=die` ตั้งคู่ RH/LH | `src/pages/DieRegistry.jsx` (`SetPairNote`) | หน้าแม่ส่ง `prodLines={lines}` (ทะเบียน **ไลน์ผลิต** — คนละตัวกับ `die_press_lines` ของหน้านี้) → `pGuard` ทั้ง 2 ฝั่งของคู่ + **คู่เดิมที่ต้องปลด** (เป็นพาร์ทของไลน์อื่นได้) |
 | `/planner-sales` ผูกเลขลูกค้า (`p_no`) | `src/pages/PlannerSales.jsx` (`KanbanCalcTab.doMapping`) | กรองคู่ที่ไลน์นอกขอบเขตออก + toast บอกจำนวน · แก้ข้อความ "ไม่เหลือคู่" ให้แยก 3 เหตุ (นอกขอบเขต ≠ ไม่มีในทะเบียน ≠ ยังไม่ได้เลือก) · 🔑 บัญชีที่ทำงานนี้จริง (planner_store · warehouse_delivery · manager · admin) ถือ `scope:all_units` ⇒ ไม่กระทบ |
 
