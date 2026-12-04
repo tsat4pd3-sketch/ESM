@@ -29,5 +29,13 @@ spec:
             - { name: scripts, mountPath: /scripts, readOnly: true }
           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
       volumes:
-        - { name: sql, configMap: { name: esm-db-setup-sql } }
+        - name: sql
+          projected:
+            sources:
+              - { configMap: { name: esm-db-sql-01-roles } }
+              - { configMap: { name: esm-db-sql-02-realtime-main } }
+              - { configMap: { name: esm-db-sql-02-realtime-dr } }
+              - { configMap: { name: esm-db-sql-03-storage-main } }
+              - { configMap: { name: esm-db-sql-03-storage-dr } }
+              - { configMap: { name: esm-db-sql-90-verify } }
         - { name: scripts, configMap: { name: esm-db-setup-script } }
