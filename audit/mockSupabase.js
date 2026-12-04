@@ -1320,11 +1320,41 @@ const WF_GRID_DUTY = typeof location !== 'undefined' && new URLSearchParams(loca
           steps: [{ key: 'prepare', label: 'จัดทำโดย', sig_label: 'จัดทำโดย', kind: 'ack', assignee: { rule: 'perm_in_line', perm: 'lpa:record' } },
                   { key: 'approve', label: 'อนุมัติโดย', sig_label: 'อนุมัติโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'lpa:manage', match: 'section' } }] } } }]
   : null
+/* 📊 ?wfdash=1 (04/12) — แดชบอร์ดใบงาน e-Workflow (ชิ้น ③) ตัวอย่าง ⇒ ถ่ายรูป/สวีปแท็บ /workflows?tab=dash พร้อมข้อมูล
+   ไม่ใส่ = แถวกลาง ROWS (การ์ดชี้ใบงานที่ไม่มี ⇒ สาขา "ไม่พบใบงาน") */
+const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wfdash') === '1'
+  ? (() => {
+      const iso = (dAgo, h = 9) => new Date(Date.now() - dAgo * 864e5 - (Date.now() % 36e5) + (h - 9) * 36e5).toISOString()
+      const steps = [{ key: 'sv', label: 'Supervisor', kind: 'approve' }, { key: 'qa', label: 'QA', kind: 'approve' }]
+      const st = ['in_progress', 'in_progress', 'approved', 'approved', 'returned', 'rejected', 'approved', 'in_progress', 'cancelled', 'approved']
+      const typ = ['เปลี่ยนคน', 'เปลี่ยนเครื่อง', 'เปลี่ยนวิธี', 'เปลี่ยนวัสดุ', '']
+      const inst = Array.from({ length: 24 }, (_, i) => ({ id: `wi-${i}`, def_id: i % 3 ? 'wfd-4m' : 'wfd-pm', version_id: i % 3 ? 'wfv-4m' : 'wfv-pm',
+        doc_no: `WF-6912-${String(i + 1).padStart(3, '0')}`, title: i % 3 ? `4M ไลน์ PD3-0${(i % 5) + 1}` : `ขอ PM เครื่อง ${i}`, status: st[i % st.length],
+        current_step: i % 2, created_at: iso(i % 20), updated_at: iso(Math.max(0, (i % 20) - 2)), closed_at: st[i % st.length] === 'approved' ? iso(Math.max(0, (i % 20) - 1), 15) : null,
+        data: { change_type: typ[i % typ.length] } }))
+      return {
+        wf_dashboards: [{ id: 'wdb-1', name: 'ภาพรวมใบงาน PD3', description: 'ตัวอย่างแดชบอร์ดในฮาร์เนส', share_roles: ['leader'], share_sections: ['PD3'],
+          created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+          cards: [{ id: 'k1', type: 'status_count', def: '', field: '', w: 3, title: '' }, { id: 'k2', type: 'open_by_step', def: '', field: '', w: 1, title: '' },
+            { id: 'k3', type: 'open_by_person', def: '', field: '', w: 1, title: '' }, { id: 'k4', type: 'oldest_open', def: '', field: '', w: 1, title: '' },
+            { id: 'k5', type: 'trend', def: '', field: '', w: 2, title: '' }, { id: 'k6', type: 'lead_time', def: 'four_m_demo', field: '', w: 1, title: 'เวลาอนุมัติ 4M' },
+            { id: 'k7', type: 'by_field', def: 'four_m_demo', field: 'change_type', w: 1, title: 'ใบ 4M ตามประเภท' }] }],
+        wf_defs: [{ id: 'wfd-4m', key: 'four_m_demo', name: 'ใบ 4M (ตัวอย่าง)', current_version_id: 'wfv-4m' }, { id: 'wfd-pm', key: 'pm_req', name: 'ขอ PM', current_version_id: 'wfv-pm' }],
+        wf_versions: [{ id: 'wfv-4m', def_id: 'wfd-4m', flow_schema: { steps }, form_schema: { fields: [{ key: 'change_type', type: 'select', label: 'ประเภทการเปลี่ยน', options: ['เปลี่ยนคน', 'เปลี่ยนเครื่อง', 'เปลี่ยนวิธี', 'เปลี่ยนวัสดุ'] }] } },
+          { id: 'wfv-pm', def_id: 'wfd-pm', flow_schema: { steps: [{ key: 'mt', label: 'หัวหน้าช่าง', kind: 'approve' }] }, form_schema: { fields: [] } }],
+        wf_instances: inst,
+        profiles: [{ id: 'u-a', full_name: 'สมชาย ใจดี' }, { id: 'u-b', full_name: 'สมหญิง รักงาน' }, { id: 'u-c', full_name: 'วิชัย QA' }],
+        wf_tasks: inst.filter(r => r.status === 'in_progress').flatMap((r, i) => [{ id: `wt-${i}`, instance_id: r.id, assignee_id: i % 2 ? 'u-a' : 'u-b', status: 'open' }]
+          .concat(i % 3 ? [] : [{ id: `wt2-${i}`, instance_id: r.id, assignee_id: 'u-c', status: 'open' }])),
+      }
+    })()
+  : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 const rowsFor = (table) => {
   if (table === 'display_rotations' && ROT_PATHS) {
     return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
   }
+  if (WF_DASH && WF_DASH[table]) return WF_DASH[table]
   if (table === 'wf_defs' && WF_GRID_FIXTURE) return WF_GRID_FIXTURE
   if (table === 'wf_defs' && WF_GRID_DUTY) return WF_GRID_DUTY
   if (TABLE_FIXED[table]) return TABLE_FIXED[table]
