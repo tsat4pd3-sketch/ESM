@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// ══ สร้าง YAML ของ Job ตั้งค่าฐาน INET (รัน plainpg/*.sql จากในโปรเจค · 04/12/2026) ══
+// ใช้:  node inet/stack/openshift/db-setup-job/gen.mjs   → เขียน 1-setup.yaml + 2-run.yaml ข้างไฟล์นี้
+// 🔴 แก้ plainpg/*.sql หรือ run-setup.sh แล้วต้องรันตัวนี้ใหม่ — ConfigMap คือสำเนาของไฟล์พวกนั้น
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const plain = join(here, '..', '..', 'plainpg');
+const sqlFiles = ['01_roles.sql', '02_realtime_main.sql', '02_realtime_dr.sql', '03_storage_main.sql', '03_storage_dr.sql', '90_verify.sql'];
+const read = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+const block = (txt) => txt.replace(/\s+$/, '').split('\n').map((l) => (l ? '    ' + l : '')).join('\n');
+const cm = (name, entries) => `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${name}
+data:
+${entries.map(([k, t]) => `  ${k}: |\n${block(t)}`).join('\n')}
+`;
+
+const setup = `# ══ ตั้งค่าฐาน INET ขั้นที่ 1/2: เตรียม (วางที่ ⊕ → Import YAML ได้ทุกเวลา — ยังไม่แตะฐาน) ══
+# สร้างโดย inet/stack/openshift/db-setup-job/gen.mjs — ห้ามแก้มือ
+# หลังวางแล้ว: Workloads → Secrets → esm-db-admin → Actions → Edit Secret → กรอกจากอีเมล INET → Save
+# 🔴 ต้องมี Secret esm-stack ก่อน (รหัสของ role บริการมาจาก POSTGRES_PASSWORD ในนั้น)
+# 🔴 รหัส superuser อยู่ใน Secret นี้ที่เดียว — ห้ามแปะแชท · ลบ Secret นี้ได้เมื่อตั้งค่าเสร็จ (เก็บรหัสไว้ที่อีเมล INET)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: esm-db-admin
+type: Opaque
+stringData:
+  PGHOST: "ใส่ค่า (ที่อยู่ VIP จากอีเมล INET)"
+  PGPORT: "5432"
+  PGUSER: "ใส่ค่า (superuser จากอีเมล INET)"
+  PGPASSWORD: "ใส่ค่า"
+---
+${cm('esm-db-setup-sql', sqlFiles.map((f) => [f, read(join(plain, f))]))}---
+${cm('esm-db-setup-script', [['run-setup.sh', read(join(here, 'run-setup.sh'))]])}`;
+
+const run = `# ══ ตั้งค่าฐาน INET ขั้นที่ 2/2: รัน — วางที่ ⊕ → Import YAML (ทำกลางวันได้ — ไม่แตะ Supabase เดิม) ══
+# สร้างโดย inet/stack/openshift/db-setup-job/gen.mjs — ห้ามแก้มือ
+# STEP: roles (ครั้งแรก) → [deploy esm-stack.yaml รอ storage ขึ้น] → storage · verify = ตรวจอย่างเดียว
+# ดูผล: Workloads → Jobs → esm-db-setup → Pods → (pod) → Logs · ต้องจบด้วย 🎉
+# รันขั้นถัดไป = ลบ Job esm-db-setup → แก้ STEP ข้างล่าง → วางไฟล์นี้ใหม่ (01/02/03 รันซ้ำได้ ไม่พัง)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-setup
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: setup
+          image: docker.io/library/postgres:17
+          command: ["bash", "/scripts/run-setup.sh"]
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: STEP, value: "roles" }          # roles / storage / verify
+            - { name: HOME, value: /tmp }
+            - { name: DB_NAME_MAIN, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN, optional: true } } }
+            - { name: DB_NAME_DR, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR, optional: true } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, configMap: { name: esm-db-setup-sql } }
+        - { name: scripts, configMap: { name: esm-db-setup-script } }
+`;
+writeFileSync(join(here, '1-setup.yaml'), setup);
+writeFileSync(join(here, '2-run.yaml'), run);
+console.log('เขียน 1-setup.yaml + 2-run.yaml แล้ว');

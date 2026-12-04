@@ -1,0 +1,33 @@
+# ══ ตั้งค่าฐาน INET ขั้นที่ 2/2: รัน — วางที่ ⊕ → Import YAML (ทำกลางวันได้ — ไม่แตะ Supabase เดิม) ══
+# สร้างโดย inet/stack/openshift/db-setup-job/gen.mjs — ห้ามแก้มือ
+# STEP: roles (ครั้งแรก) → [deploy esm-stack.yaml รอ storage ขึ้น] → storage · verify = ตรวจอย่างเดียว
+# ดูผล: Workloads → Jobs → esm-db-setup → Pods → (pod) → Logs · ต้องจบด้วย 🎉
+# รันขั้นถัดไป = ลบ Job esm-db-setup → แก้ STEP ข้างล่าง → วางไฟล์นี้ใหม่ (01/02/03 รันซ้ำได้ ไม่พัง)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-setup
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: setup
+          image: docker.io/library/postgres:17
+          command: ["bash", "/scripts/run-setup.sh"]
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: STEP, value: "roles" }          # roles / storage / verify
+            - { name: HOME, value: /tmp }
+            - { name: DB_NAME_MAIN, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN, optional: true } } }
+            - { name: DB_NAME_DR, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR, optional: true } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, configMap: { name: esm-db-setup-sql } }
+        - { name: scripts, configMap: { name: esm-db-setup-script } }

@@ -24,12 +24,12 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
 
 | # | ใคร | ทำอะไร | ผ่านเมื่อ |
 |---|---|---|---|
-| 1 | INET | `wal_level = logical` + ติดตั้ง **wal2json** · (ถ้าได้) **pg_cron** + **pg_net** · pg_hba ให้ช่วง IP container ต่อด้วย role ใน 01 ได้ · restart | `plainpg/90_verify.sql` หมวด "จอสด" ✅ |
+| 1 | INET ✅ 04/12 (wal_level · pg_cron · pg_net เฉพาะ thai_summit_esm · ต่อผ่าน VIP — รหัสส่งทางอีเมล) | `wal_level = logical` + ติดตั้ง **wal2json** · (ถ้าได้) **pg_cron** + **pg_net** · pg_hba ให้ช่วง IP container ต่อด้วย role ใน 01 ได้ · restart | `plainpg/90_verify.sql` หมวด "จอสด" ✅ |
 | 2 | ผู้ดูแล | `node inet/stack/gen-keys.mjs > inet/stack/.env` (ครั้งเดียว · ห้าม commit/แปะแชท) | ได้ไฟล์ .env |
-| 3 | INET | `plainpg/01_roles.sql` (ใส่ POSTGRES_PASSWORD จาก .env) **2 รอบ**: ฐาน `thai_summit_esm` แล้ว `thai_summit_2` · ต่อด้วย `02_realtime_main.sql` ที่ฐาน Main · `02_realtime_dr.sql` ที่ฐาน DR | `90_verify.sql` หมวด "ต้องมี" ✅ ทั้ง 2 ฐาน |
+| 3 | ผู้ดูแล (ผ่านเว็บ INET) | Job `openshift/db-setup-job/`: Import `1-setup.yaml` → กรอก Secret `esm-db-admin` (VIP + superuser จากอีเมล INET) → Import `2-run.yaml` (`STEP=roles` = 01 ทั้ง 2 ฐาน + 02 + 90) · ต้องมี Secret `esm-stack` (ขั้น 4) ก่อน | `90_verify.sql` หมวด "ต้องมี" ✅ ทั้ง 2 ฐาน |
 | 4 | INET/ผู้ดูแล | กรอก `openshift/esm-secret.template.yaml` จาก .env → ⊕ Import YAML | Secret `esm-stack` ครบ 7 ค่า |
 | 5 | INET/ผู้ดูแล | ⊕ Import YAML `openshift/esm-stack.yaml` → ดู host ของ Route `esm-gateway` / `esm-gateway-dr` → แก้ ① ② ใน ConfigMap + ③ buildArgs ของ BuildConfig `esm-web` → Start build `esm-web` | pod ทุกตัว Running |
-| 6 | INET | หลัง `esm-storage` / `esm-dr-storage` ขึ้นครั้งแรก: `03_storage_main.sql` (ฐาน Main) · `03_storage_dr.sql` (ฐาน DR) | bucket 15/6 · policy 55/20 |
+| 6 | ผู้ดูแล (ผ่านเว็บ INET) | หลัง `esm-storage` / `esm-dr-storage` ขึ้นครั้งแรก: ลบ Job `esm-db-setup` → Import `db-setup-job/2-run.yaml` ใหม่โดยแก้ `STEP=storage` | bucket 15/6 · policy 55/20 |
 | 7 | ผู้ดูแล (ทำเองผ่านเว็บ INET) | ย้ายไฟล์ storage (Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB) ด้วย Job `openshift/storage-job/`: Import `1-setup.yaml` → กรอก Secret `esm-storage-source` (secret key ใหม่ของ Supabase ใช้ครั้งเดียว) → **หลัง 17:30** Import `2-run.yaml` → ดู Logs · เสร็จแล้วลบ Secret + revoke key | Logs จบด้วย 🎉 · รันซ้ำได้ (ข้ามไฟล์ที่มีแล้ว) |
 | 8 | ผู้ใช้ | เปิดลิงก์หลัก login ด้วยบัญชีเดิม · ลอง Daily Report (DR) + 4M (Main) | เห็นข้อมูล ณ วันที่ copy |
 
@@ -41,6 +41,10 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
 - ⚠️ **ยังไม่ทำงานในชุดทดลอง**: cron 26 งาน + แจ้งเตือน push/4M (ไม่มี pg_cron/pg_net — การบันทึกไม่พัง เพราะมีตัวดัก error) ·
   ฟังก์ชันฝั่ง DR 3 ตัว (`demand-mail-file` `energy-meter-admin` `integration-admin`) ตรวจ login กับ Supabase จริงแบบเขียนตายตัว ⇒ 401 ·
   Telegram (ไม่ได้ใส่ secret)
+- 🔢 **ลำดับจริงที่ทำผ่านเว็บ:** ขั้น 4 (Secret esm-stack) → ขั้น 3 (db-setup roles) → ขั้น 5 → ขั้น 6 · ถ้า VIP ไม่ใช่ `192.168.200.1` ให้แก้ `DB_HOST` ใน ConfigMap `esm-stack-config` ให้ตรง
+- ⏰ **cron ไม่ได้ติดมากับฐาน** (schema `cron` ไม่ได้ copy) และงานบน cloud เขียน URL `*.supabase.co` ตายตัว (Main 15 งาน · DR 11 งาน · 7 งานของ DR ยิง `net.http_post`)
+  🔴 **ห้ามลอกงาน cron จาก cloud มาตรงๆ** = INET ยิงฟังก์ชันของระบบจริง → แจ้งเตือนซ้ำ · ต้องเขียนใหม่ชี้ `esm-functions`/`esm-dr-functions` ·
+  pg_net มีแค่ `thai_summit_esm` พอ: งานยิง HTTP ของ DR รันจากฐาน Main ได้ · งาน SQL ล้วนของ DR ใช้ `cron.schedule_in_database`
 - 📦 **Job ย้ายไฟล์** `openshift/storage-job/`: ต้นทางอ่านอย่างเดียว (ตัวยิงยอมแค่ list/download) · ไม่ทับไฟล์ปลายทาง · ชื่อซ้ำขนาดต่าง = รายงานให้คนตัดสิน ·
   แก้ `copy-storage.mjs` แล้วต้อง `node selftest.mjs` + `node gen.mjs` ใหม่ (ConfigMap = สำเนา)
 
