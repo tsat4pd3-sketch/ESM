@@ -92,7 +92,8 @@ function reviewDefaultDate() {
 const shiftDate = (s, delta) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtThaiDate = (s) => { try { return new Date(`${s}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch { return s; } };
 const fmtNum = (n) => (n == null ? '0' : Math.round(n).toLocaleString('en-US'));
-const pctCol = (p) => p == null ? 'var(--muted)' : p >= 95 ? '#22c55e' : p >= 80 ? '#f59e0b' : '#ef4444';
+/* % ยอดผลิตในแผงขวา/กล่องรายละเอียด — 04/12: ยังไม่มี KPI ยอดผลิต ⇒ ไม่ระบายสี (เดิม 95/80 เขียว/เหลือง/แดง · ให้ตรงกับผังที่เป็นเทา) */
+const pctCol = (p) => (p == null ? 'var(--muted)' : 'var(--text)');
 /* 🎯 ตัดสินสีตาม KPI (04/12 · คำสั่ง user "ผ่าน Target เขียว · ผ่าน Commitment เหลือง · ตก แดง")
    นิยามของไลน์ = `kpiDefForLine()` (utils/lineKpi.js · นิยามที่ครอบไลน์และแคบที่สุด) · ตัดสิน = `scoreDef()` ที่เดียว
    · ไม่มีนิยาม/ซ้ำกัน/อ่านไม่ได้ = เทา + เขียนเหตุผล (ห้ามเดาสี) · แท็บที่ยังไม่มี KPI = เทาทั้งแท็บ
@@ -2119,6 +2120,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     return d && d !== m.mapText(st) ? d : null;
   };
   // 🎯 บรรทัด "สีนี้เทียบกับอะไร" (เกณฑ์ KPI หรือเหตุที่เป็นเทา) — โซนสนับสนุนที่ใช้สุขภาพแทน = ไม่มี
+  /* ชิป NG ของแผงขวา — ชิ้น + PPM · สีตาม KPI PPM ของไลน์ (ชุดเดียวกับแท็บของเสียบนผัง) · ไม่มี KPI = ไม่ระบายสี */
+  const ngChip = (name, ng, good) => {
+    const ppm = ppmOf(ng, good), c = kpiCatOf(ppm, lineKpi(name, 'ppm'));
+    return { val: `${fmtNum(ng)} · ${fmtPpm(ppm)} PPM`, color: c === 'idle' || c === 'nokpi' ? 'var(--muted)' : CAT[c].color };
+  };
   const kpiNoteFor = (m, st) => ((st.isFac && m.facilityNA) || !m.kpiNote ? null : m.kpiNote(st));
   const regCat = (st) => boxCatOf(M, st);
   const regText = (st) => boxTextOf(M, st);
@@ -3385,8 +3391,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       { label: tr("ผลิตได้รวม / เป้า"), val: `${fmtNum(t.actual)}/${fmtNum(t.target)}${pct != null ? ` · ${pct}%` : ''}`, color: pctCol(pct) },
                       { label: tr("OEE เฉลี่ย"), val: t.oee != null ? `${t.oee}%` : '—', color: oeeCol(t.oee, sumBox.names),
                         explain: isReview && t.oeeRows?.length ? { title: tr("OEE เฉลี่ยทั้งโรงงาน"), rows: t.oeeRows } : null },
-                      { label: tr("Downtime รวม"), val: `${fmtNum(t.dtMin)} ${tr("น.")}`, color: t.dtMin > 0 ? 'var(--amber)' : 'var(--text)' },
-                      { label: tr("ของเสียรวม"), val: fmtNum(t.ng), color: t.ng > 0 ? 'var(--red)' : 'var(--text)' },
+                      // 04/12: ยอดรวมหลายไลน์ (KPI คนละตัว) + DT ยังไม่มี KPI ⇒ ไม่ระบายสี
+                      { label: tr("Downtime รวม"), val: `${fmtNum(t.dtMin)} ${tr("น.")}`, color: 'var(--text)' },
+                      { label: tr("ของเสียรวม"), val: `${fmtNum(t.ng)} ${tr("ชิ้น")}`, color: 'var(--text)' },
                       { label: tr("คนเข้างาน"), val: t.headTotal > 0 ? `${t.present}/${t.headTotal}` : '—', color: 'var(--text)' },
                     ];
                     return (
@@ -3436,8 +3443,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 27 }}>
                           <Chip label="OEE" val={r.oee != null ? `${r.oee}%` : '—'} color={oeeCol(r.oee, [name])} />
-                          <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                          <Chip label="NG" val={fmtNum(r.ng)} color={r.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                          <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                          <Chip label="NG" {...ngChip(name, r.ng, r.ppmGood)} />
                           {r.headTotal > 0 && <Chip label={tr('คน')} val={`${r.present}/${r.headTotal}`} color="var(--text2)" />}
                         </div>
                       </div>
@@ -3945,8 +3952,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                               {x.a != null && <Chip label="A" val={`${Math.round(x.a)}%`} color="var(--text2)" />}
                               {x.p != null && <Chip label="P" val={`${Math.round(x.p)}%`} color="var(--text2)" />}
                               {x.q != null && <Chip label="Q" val={`${Math.round(x.q)}%`} color="var(--text2)" />}
-                              <Chip label="DT" val={`${fmtNum(x.dt)}${tr("น.")}`} color={x.dt > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                              <Chip label="NG" val={fmtNum(x.ng)} color={x.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                              <Chip label="DT" val={`${fmtNum(x.dt)}${tr("น.")}`} color={x.dt > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                              <Chip label="NG" val={fmtNum(x.ng)} color={x.ng > 0 ? 'var(--text2)' : 'var(--muted)'} />
                             </div>
                           </div>
                         );
@@ -4062,7 +4069,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                               <b style={{ fontSize: 12.5, color: 'var(--text)', minWidth: 0 }}>{d.type}</b>
                               <span style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexShrink: 0 }}>
-                                <Chip label="NG" val={fmtNum(d.ng)} color="var(--red)" />
+                                <Chip label="NG" val={fmtNum(d.ng)} color="var(--text2)" />
                                 {d.suspect > 0 && <Chip label={tr('สงสัย')} val={fmtNum(d.suspect)} color="var(--amber)" />}
                                 {d.repair > 0 && <Chip label={tr('ซ่อม')} val={fmtNum(d.repair)} color="var(--text2)" />}
                               </span>
@@ -4274,8 +4281,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       title={tr('ทำไมไม่เท่ากับเฉลี่ยเลขธรรมดา?')}
                       style={{ border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--accent)', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, padding: '2px 8px', cursor: 'pointer' }}>{tr('ⓘ วิธีคิด')}</button>
                   )}
-                  <Chip label="DT" val={`${fmtNum(parent.dtMin)}${tr("น.")}`} color={parent.dtMin > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                  <Chip label="NG" val={fmtNum(parent.ng)} color={parent.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                  <Chip label="DT" val={`${fmtNum(parent.dtMin)}${tr("น.")}`} color={parent.dtMin > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                  <Chip label="NG" {...ngChip(reviewDetail, parent.ng, parent.ppmGood)} />
                   {parent.headTotal > 0 && <Chip label={tr('คน')} val={`${parent.present}/${parent.headTotal}`} color="var(--text2)" />}
                 </div>
               </div>
@@ -4294,8 +4301,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <Chip label="OEE" val={r.oee != null ? `${r.oee}%` : '—'} color={oeeCol(r.oee, [name])} />
-                        <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                        <Chip label="NG" val={fmtNum(r.ng)} color={r.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                        <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                        <Chip label="NG" {...ngChip(name, r.ng, r.ppmGood)} />
                         {r.headTotal > 0 && <Chip label={tr('คน')} val={`${r.present}/${r.headTotal}`} color="var(--text2)" />}
                       </div>
                     </div>
