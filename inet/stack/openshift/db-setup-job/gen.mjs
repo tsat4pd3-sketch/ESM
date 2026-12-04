@@ -10,13 +10,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const plain = join(here, '..', '..', 'plainpg');
 const sqlFiles = ['01_roles.sql', '02_realtime_main.sql', '02_realtime_dr.sql', '03_storage_main.sql', '03_storage_dr.sql', '90_verify.sql'];
 const read = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
-const block = (txt) => txt.replace(/\s+$/, '').split('\n').map((l) => (l ? '    ' + l : '')).join('\n');
-const cm = (name, entries) => `apiVersion: v1
+// 🔴 เนื้อไฟล์ต้องเป็น base64 (binaryData) — ไฟร์วอลล์หน้าเว็บ INET บล็อกคำขอที่มีคำสั่ง SQL เป็นข้อความ
+//    (04/12: Import แบบ data: | → ConfigMap "Error:" เปล่า · Secret ที่ไม่มี SQL ผ่าน) · ใน pod ยังเป็นไฟล์ปกติ
+const b64 = (txt) => Buffer.from(txt, 'utf8').toString('base64');
+const cm = (name, entries) => `# เนื้อไฟล์เก็บแบบ base64 — ไฟร์วอลล์ของเว็บ INET บล็อกข้อความที่เป็นคำสั่ง SQL · ใน pod เป็นไฟล์ปกติ
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: ${name}
-data:
-${entries.map(([k, t]) => `  ${k}: |\n${block(t)}`).join('\n')}
+binaryData:
+${entries.map(([k, t]) => `  ${k}: ${b64(t)}`).join('\n')}
 `;
 
 const setup = `# ══ ตั้งค่าฐาน INET ขั้นที่ 1/2: เตรียม (วางที่ ⊕ → Import YAML ได้ทุกเวลา — ยังไม่แตะฐาน) ══

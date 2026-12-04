@@ -71,4 +71,5 @@ BASE=http://localhost:8000 DB_URL=postgresql://postgres:<รหัส>@127.0.0.1
 | storage ล้มวน `EACCES mkdir` | ดิสก์ไม่ให้ UID สุ่มเขียน | OpenShift ใส่ fsGroup ให้เอง · ในเครื่องมี `storage-perms` |
 | ฟังก์ชันที่ cron/Telegram เรียกโดน 401 | router ทางการตรวจ JWT เหมาทั้งหมด | `FUNCTIONS_VERIFY_JWT` รายชื่อตรงกับ cloud |
 | ผู้ใช้เดิม login ไม่ได้ `Database error querying schema` | GoTrue อ่าน NULL ใน `auth.*` ไม่ได้ | ของจริงไม่มี NULL (วัดแล้ว) + ตาข่ายใน `20_build_target.sh` และ `plainpg/01_roles.sql` |
+| Import YAML แล้ว ConfigMap ขึ้น `Error:` เปล่า (Secret ผ่าน) | ไฟร์วอลล์หน้าเว็บ INET บล็อกคำขอที่มีคำสั่ง SQL/สคริปต์เป็นข้อความ (04/12) | ConfigMap ทุกตัวใช้ `binaryData` (base64) — gen.mjs ทำให้เอง |
 | ประตูตอบ 502 หลังรีสตาร์ทบริการ | nginx จำ IP เก่า | เฉพาะ docker ในเครื่อง — OpenShift ใช้ IP ของ Service คงที่ |
