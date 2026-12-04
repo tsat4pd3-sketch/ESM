@@ -4,9 +4,20 @@
      "จุดวาด" ด้วย `tr()` ซึ่งเป็นฟังก์ชันโมดูล (ไม่ใช่ context) · ของที่ `useMemo` ป้ายไว้จะไม่รู้ว่าภาษาเปลี่ยน
      ⇒ mount ใหม่คือทางเดียวที่รับประกันว่าทุกป้ายสลับพร้อมกัน (สลับภาษาเป็นงานนานๆ ครั้ง รับได้)
    · ไม่มี Provider (harness `audit/*.html` · เทส) = ใช้ค่าจากโมดูล + สลับแล้ว reload หน้า
+   · 📦 สลับเป็นอังกฤษ = โหลดพจนานุกรมก่อน (`loadEn()` · 04/12) แล้วค่อยเปลี่ยนภาษา
+     โหลดไม่สำเร็จ = **ไม่สลับ** + toast บอก (ห้ามสลับแล้วได้จอไทยปนเงียบๆ)
    ═════════════════════════════════════════════════════════════════════════════════════════ */
 import { createContext, createElement, useCallback, useContext, useMemo, useState } from 'react';
-import { getLang, setLang, nextLang, tr } from './i18n.js';
+import { getLang, setLang, nextLang, tr, loadEn } from './i18n.js';
+import { toast } from '../components/Toast';
+
+/** เตรียมภาษาก่อนสลับ — อังกฤษต้องมีพจนานุกรมก่อน · คืน `true` = สลับได้ */
+const prepareLang = async (l) => {
+  if (l !== 'en') return true;
+  const ok = await loadEn();
+  if (!ok) toast.error('โหลดภาษาอังกฤษไม่สำเร็จ — ตรวจการเชื่อมต่อแล้วลองกดอีกครั้ง');
+  return ok;
+};
 
 const fallback = {
   lang: getLang(),
@@ -23,8 +34,13 @@ export function LangProvider({ children }) {
     if (typeof document !== 'undefined') document.documentElement.lang = l;
     return l;
   });
-  const set = useCallback((l) => setState(setLang(l)), []);
-  const toggleLang = useCallback(() => setState(prev => setLang(nextLang(prev))), []);
+  const set = useCallback((l) => {
+    prepareLang(l).then((ok) => { if (ok) setState(setLang(l)); });
+  }, []);
+  const toggleLang = useCallback(() => {
+    const target = nextLang(getLang());
+    prepareLang(target).then((ok) => { if (ok) setState(setLang(target)); });
+  }, []);
   const value = useMemo(() => ({ lang, setLang: set, toggleLang, tr }), [lang, set, toggleLang]);
   return createElement(LangContext.Provider, { value }, children);
 }
