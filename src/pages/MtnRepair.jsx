@@ -38,7 +38,7 @@ import { moFormatHint, moMonthKeyOf, moNoOf, moSeqKeyOf } from '../utils/moNumbe
 /* ⏳ ใบค้างขั้นเดิม — สูตร "ค้างกี่วัน/ขั้นไหน" อยู่ที่นี่ที่เดียว ห้ามนับวันในหน้า (13/10) */
 import { buildMoStaleBoard } from '../utils/mtnStale';
 /* 🏃 แผงไล่งาน — "ใบค้างนี้รอใครลงมือ" (05/11) · กฎการแบ่งฝั่ง/หาเป้าอยู่ util ที่เดียว */
-import { buildMoChaseBoard, PR_CLOSE_STAGES, moCloseGate, moCloseGateText, moPrBlocked, MO_LABEL_WAIT_PR } from '../utils/moChase';
+import { buildMoChaseBoard, PR_CLOSE_STAGES, moCloseGate, moCloseGateText, moPrBlocked, moPrGateApplies, MO_PR_HOLD_NOTE, MO_LABEL_WAIT_PR } from '../utils/moChase';
 import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf } from '../utils/mtnTeams';
@@ -4598,7 +4598,16 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           else if (q.purged) toast.success(q.reason);
         }
         const ev = skipQa ? 'mtn_qa_skipped' : isReject ? 'mtn_returned' : stepEventOf(step, isMtnForm);
-        if (ev) notifyMtn(fresh, ev);
+        /* 🛒 **ขั้นถัดไปติดด่าน PR = ยังแจ้งไม่ได้** (04/12 · คำสั่ง user *"แจ้งเตือนมาให้อนุมัติ
+           แต่อนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*)
+           🔴 กฎอยู่ `moPrBlocked()` — ตัวเดียวกับด่านตอนกดและป้ายสถานะ ห้ามเทียบ PR เองที่นี่
+           🔴 ถาม PR **เฉพาะใบที่ถึงคิวปิด** (`moPrGateApplies`) — ขั้นอื่นไม่ยิงคิวรีเพิ่มเลย
+           🔴 ใบตีกลับไม่เข้าด่านนี้เด็ดขาด (ผู้แจ้งต้องรู้ทุกกรณี) · อ่าน PR ไม่ได้ = ยิงตามเดิม
+           ⏭️ ตัวยิงแทนตอนลูป PR จบ = `mtn_pr_released` (ฝั่ง MtnPurchase.jsx) */
+        const prHold = !isReject && !!ev && moPrGateApplies(fresh)
+          && moPrBlocked(fresh, await fetchOpenPrs());
+        if (prHold) toast.info(trI18n(MO_PR_HOLD_NOTE));
+        else if (ev) notifyMtn(fresh, ev);
       }
       setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว")); onSaved();
     } catch (e) { setSaving(false); toast.error(e.message || trI18n("บันทึกไม่สำเร็จ")); }

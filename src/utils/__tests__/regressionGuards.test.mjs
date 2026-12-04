@@ -13902,3 +13902,82 @@ test('🛡️ mo-approve-closes-drawer — signApproval เสร็จแล้
     + '   กฎ: เซ็น/รับทราบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย (ผลบอกด้วย toast อยู่แล้ว)\n'
     + '   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mo-notify-pr-gate — "ขั้นถัดไปรอคุณปิดใบ" ห้ามยิงตอนใบยังติดลูป PR   04/12
+   ───────────────────────────────────────────────────────────────────────────────
+   ที่มา (คำสั่ง user · ใบจริง O-MTN.2026/11-84 · `repair_path='inhouse_pr'` PR 0 ใบ):
+     *"mo นี้แจ้งเตือนมาหาเราให้อนุมัติ แต่เราอนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*
+   ขั้น 7 เซ็นเสร็จ ⇒ ยิง `mtn_approved` ทันทีโดยไม่ดูด่าน PR ⇒ ผจก.เปิดเข้ามาเจอกล่องแดง
+   "ปิดใบยังไม่ได้" = เสียเที่ยว และคนที่ต้องลงมือจริง (ช่าง/จัดซื้อ) ไม่ถูกตาม
+   (คลาสเดียวกับป้ายสถานะที่แก้ไป 23/11 ด้วย `moPrBlocked` — รอบนั้น "ป้าย" รอบนี้ "กระดิ่ง")
+
+   กฎ 3 ข้อที่ด่านนี้ตรึง:
+     ① กลั้นด้วย `moPrBlocked()` ของกลาง ห้ามเทียบ status ของ PR เองในหน้า
+     ② กลั้นแล้วต้องเขียนบนจอ (`MO_PR_HOLD_NOTE`) — ห้ามเงียบ
+     ③ ใบตีกลับ (`isReject`) ห้ามเข้าด่านนี้ — ผู้แจ้งต้องรู้ทุกกรณี
+   🔴 กลั้นอย่างเดียวไม่พอ — ต้องมีตัวยิงตอนลูป PR จบ (`mtn_pr_released` ฝั่ง MtnPurchase.jsx)
+      ไม่งั้นใบเงียบตลอดกาล = บั๊กที่แย่กว่าเดิม ⇒ ด่าน `mo-pr-release-notify` ข้างล่างคู่กัน
+   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-notify-pr-gate — ใบที่ติดลูป PR ห้ามยิงกระดิ่ง "รอคุณปิดใบ"', () => {
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  /* 🔑 lookbehind กัน `else if (ev) notifyMtn(...)` ของตัวที่กรองแล้ว — จับเฉพาะตัวที่ยิงลอยๆ */
+  if (/(?<!else )if \(ev\) notifyMtn\(/.test(src))
+    bad.push('กลับไปยิง `if (ev) notifyMtn(fresh, ev)` ลอยๆ แล้ว — ด่าน PR หายไป');
+  if (!/moPrBlocked\(fresh,\s*await fetchOpenPrs\(\)\)/.test(src))
+    bad.push('ไม่ได้ถาม moPrBlocked(fresh, await fetchOpenPrs()) ก่อนยิง — กฎถูกเขียนใหม่ในหน้า?');
+  if (!/moPrGateApplies\(fresh\)/.test(src))
+    bad.push('ไม่ได้กรองด้วย moPrGateApplies() — ทุกขั้นจะยิงคิวรี PR เพิ่มโดยไม่จำเป็น (egress)');
+  if (!/toast\.info\(trI18n\(MO_PR_HOLD_NOTE\)\)/.test(src))
+    bad.push('กลั้นแจ้งเตือนแบบเงียบ — ต้องขึ้น MO_PR_HOLD_NOTE บอกว่าทำไม + ระบบจะแจ้งเองเมื่อไหร่');
+  if (!/const prHold = !isReject/.test(src))
+    bad.push('ใบตีกลับไม่ได้ถูกยกเว้น — ผู้แจ้งจะไม่รู้ว่าใบเด้งกลับ');
+  /* เกณฑ์ต้องมาจากของกลาง ไม่ใช่เขียนเองในหน้า */
+  if (/notifyMtn\([^)]*\)[\s\S]{0,200}?status !== 'received'/.test(src))
+    bad.push('เทียบ status ของ PR เองใกล้จุดยิงแจ้งเตือน — ต้องผ่าน moCloseGate/moPrBlocked เท่านั้น');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านกระดิ่ง × ลูป PR พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบที่ "ถึงคิวปิดแต่ปิดไม่ได้" ห้ามไปตาม ผจก. — ตามช่าง/จัดซื้อผ่าน mtn_pr_waiting แทน\n'
+    + '   แล้วค่อยยิง mtn_pr_released ให้ ผจก. ตอนลูป PR จบจริง\n'
+    + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mo-pr-release-notify — ลูป PR จบแล้วต้องมีคนไปบอก "ผู้ปิดใบ"   04/12
+   ───────────────────────────────────────────────────────────────────────────────
+   คู่บังคับของด่านบน: กลั้นกระดิ่งไว้แล้ว **ต้องมีตัวปลด** ไม่งั้นใบเงียบตลอดกาล
+   ทางที่ปลดด่านได้มี 4 ทาง (ทุกทางต้องยิง `notifyPrReleased`):
+     ① รับของทีละรายการ (`mtn_pr_receive`) ② รับของทั้งใบ (bulk) ③ ยกเลิก PR
+     ④ เปลี่ยนเส้นทางเป็นเส้นที่ไม่ต้องเปิด PR (ปลดด่าน `no_pr`)
+   🔴 เกณฑ์ "จบแล้วหรือยัง" ต้องมาจาก `moPrReleased()` (= `moCloseGate` ตัวเดียวกับด่านตอนกดปิดใบ)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-pr-release-notify — ทุกทางที่ปลดด่าน PR ต้องแจ้งผู้ปิดใบ', () => {
+  const src = readFileSync(ROOT + '/src/components/MtnPurchase.jsx', 'utf8');
+  const bad = [];
+
+  if (!/import \{ moPrReleased \} from '\.\.\/utils\/moChase'/.test(src))
+    bad.push('ไม่ได้ใช้ moPrReleased() ของกลาง — เกณฑ์ "ลูปจบ" ห้ามเขียนชุดที่ 2');
+  if (!/event: 'mtn_pr_released'/.test(src))
+    bad.push("ไม่มีการยิงเรื่อง 'mtn_pr_released' — ใบที่ถูกกลั้นกระดิ่งไว้จะเงียบตลอดกาล");
+
+  const calls = (src.match(/notifyPrReleased\(/g) || []).length;
+  /* 1 = ตัวประกาศ · อีก 4 = 4 ทางที่ปลดด่าน */
+  if (calls < 5) bad.push(`เรียก notifyPrReleased() แค่ ${calls - 1} ทาง (ต้องครบ 4: รับของ · รับทั้งใบ · ยกเลิก · เปลี่ยนเส้นทาง)`);
+
+  /* อ่านไม่ได้ = ห้ามยิงมั่ว (ไม่รู้ ≠ จบ) */
+  if (!/if \(o\.error \|\| pr\.error \|\| !o\.data\) return;/.test(src))
+    bad.push('อ่านใบ/PR ไม่สำเร็จแล้วยังยิงต่อ — ไม่รู้ ≠ ลูปจบ');
+  /* ต้องอ่านแถวใบสดจากฐาน ไม่ใช่ใช้ order ที่หน้าถืออยู่ (ขั้นเปลี่ยนไปแล้วก็ได้) */
+  if (!/from\('mtn_orders'\)\.select\(MO_RELEASE_COLS\)/.test(src))
+    bad.push('ไม่ได้อ่านแถวใบสดก่อนตัดสิน — ขั้นของใบอาจถูกเซ็นไปแล้วระหว่างแผงเปิดค้าง');
+  for (const col of ['status', 'mtn_dept', 'purpose', 'dept_manager_at', 'mtn_head_at', 'approve_at', 'repair_path'])
+    if (!new RegExp(`\\b${col}\\b`).test(src.slice(src.indexOf('const MO_RELEASE_COLS'), src.indexOf('async function notifyPrReleased'))))
+      bad.push(`MO_RELEASE_COLS ขาดคอลัมน์ ${col} — moWaitMeta()/moCloseGate() จะตอบผิดเงียบ`);
+
+  assert.deepEqual(bad, [], '\n\n❌ ตัวปลดกระดิ่งหลังลูป PR จบพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: กลั้นแจ้งเตือนได้ แต่ต้องมีจังหวะยิงคืน — ใบเงียบแย่กว่าใบที่แจ้งผิดจังหวะ\n'
+    + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
