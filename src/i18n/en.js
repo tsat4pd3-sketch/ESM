@@ -21342,6 +21342,20 @@ const EN = {
   'สโตร์ (ไฟล์คุม Usage & Stationery)': 'Store (Usage & Stationery control file)',
   'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ)': 'Department · Material · BUN · Val. Price · MAX · MIN · "booking 01 - 07" blocks (Cost Center · ordered · issued · balance)',
   'Store Usage › สโตร์': 'Store Usage › Store',
+  // 📦 Store Usage — หน้าตัวอย่างใบสั่ง (StoreUsageMockup · หัวตาราง)
+  'ใช้งาน/เดือน': 'Usage/month',
+  'จำนวนสั่ง': 'Order qty',
+  'คงเหลือหลังรับ': 'Balance after receipt',
+  'ราคารวม': 'Total price',
+  'จองรวม': 'Total booked',
+  'จาก CC': 'From CC',
+  'ใช้จริงเฉลี่ย': 'Avg. actual usage',
+  'คงคลัง': 'On hand',
+  'PR ค้างรับ': 'PR pending receipt',
+  'ต้องสั่ง': 'To order',
+  'มูลค่า': 'Value',
+  'สั่งภายใน (LT)': 'Order within (LT)',
+  'หมายเหตุ / เหตุผล': 'Remark / reason',
 
 };
 

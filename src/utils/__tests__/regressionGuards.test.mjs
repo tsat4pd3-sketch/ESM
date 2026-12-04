@@ -672,6 +672,7 @@ const RULES = [
       'src/pages/PermissionsManagement.jsx': 'ตาข่ายกันตาย — admin เสมอ true และแก้ไม่ได้ในจอสิทธิ์',
       'src/pages/MtnRepair.jsx': 'isBoss = admin || allUnits = แกนขอบเขต (ใบผ่านรายคน) ไม่ใช่สิทธิ์',
       'src/components/TaxonomyManagerModal.jsx': 'isBoss = admin || allUnits (แกนขอบเขต เหมือน MtnRepair)',
+      'src/pages/StoreUsage.jsx': 'ccRes: admin || allUnits ⇒ all_units = แกนขอบเขต CC (ใบผ่านรายคน · ด่านจริง RLS su_can_write_cc) ไม่ใช่สิทธิ์ปุ่ม — เหมือน MtnRepair',
     },
   },
   {
