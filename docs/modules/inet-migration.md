@@ -21,7 +21,7 @@
    ห้าม `apply_migration`/`execute_sql` ที่เขียนกับ project `ewhdfqwfwofivojtsizn` / `eyhclzkifitbhbljgoav`
 2. **สคริปต์ที่เขียนต้องปฏิเสธเป้าหมายที่เป็นของเดิม** — ปลายทางมี `supabase.co` หรือ project id เดิม = หยุดทันที
 3. **ดึงข้อมูลจากฐานเดิมนอกเวลากะ** (หลัง 17:30 / วันหยุด) — Micro instance โหลดหนักแล้วหน้างานช้า
-4. งานอยู่ branch แยก · **ไม่ merge เข้า `main`** จนกว่า user สั่ง (เว็บ Render deploy จาก `main` เท่านั้น)
+4. ~~ไม่ merge เข้า `main` จนกว่า user สั่ง~~ → **user สั่ง merge 04/12/2026** (ไม่กระทบเว็บ Render — ไฟล์อยู่ `inet/` `docs/` `deploy/` ที่ build เว็บไม่อ่าน) · BuildConfig ของ INET ดึงจาก `main`
 5. ห้ามย้าย Node-RED / เมล demand / Telegram webhook / GitHub Action มาชี้ INET จนกว่าวันสลับ
 
 ## 3. ของที่ต้องยก (วัดจากฐานจริง 18/11)

@@ -44,7 +44,7 @@ apiVersion: build.openshift.io/v1
 kind: BuildConfig
 metadata: { name: esm-gateway }
 spec:
-  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: claude/inet-2db }, contextDir: inet/stack/gateway }
+  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main }, contextDir: inet/stack/gateway }
   strategy: { type: Docker, dockerStrategy: { dockerfilePath: Dockerfile } }
   output: { to: { kind: ImageStreamTag, name: "esm-gateway:latest" } }
   triggers: [ { type: ConfigChange } ]
@@ -53,7 +53,7 @@ apiVersion: build.openshift.io/v1
 kind: BuildConfig
 metadata: { name: esm-functions }
 spec:
-  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: claude/inet-2db } }
+  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main } }
   strategy: { type: Docker, dockerStrategy: { dockerfilePath: inet/stack/functions/Dockerfile } }
   output: { to: { kind: ImageStreamTag, name: "esm-functions:latest" } }
   triggers: [ { type: ConfigChange } ]
