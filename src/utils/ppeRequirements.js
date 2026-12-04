@@ -19,7 +19,6 @@
    ══════════════════════════════════════════════════════════════════════════════════ */
 import { lineChainIds } from './lineHierarchy.js';   // .js — ให้ node:test resolve ได้ (bundler ไม่สน)
 
-export const PPE_SCOPE_KINDS = ['plant', 'section', 'line', 'station'];
 export const PPE_SCOPE_LABEL = {
   plant:   'ทั้งโรงงาน',
   section: 'ส่วนงาน',

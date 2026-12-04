@@ -153,8 +153,6 @@ export const positionOptionsWith = (current) => {
   return cur && !opts.some(o => o.value === cur) ? [{ value: cur, label: cur, level: null }, ...opts] : opts
 }
 
-// ── legacy: ลิสต์ชื่อไทยล้วน (โค้ดเก่าที่ยังไม่ย้ายมาใช้ key) ──
-export const POSITION_OPTIONS = DEFAULT_POSITIONS.map(p => p.label_th)
 
 /* ══ 🧭 ตำแหน่ง 2 ชั้น — "ตามบริษัท" vs "ที่ปฏิบัติงานจริง" ════════════  2026-10-14 · คำสั่ง user
    > *"ตำแหน่งจริงที่เค้าเป็นอยู่กับบริษัทคือตามฐานพนักงาน

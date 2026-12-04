@@ -78,6 +78,7 @@ import {
 } from '../utils/qaCsvRows';
 import { askConfirm } from '../utils/askConfirm';
 import { computeSPC, mean } from '../utils/spcCalc';   // สูตร SPC กลาง (26/11)
+import { localDateStr, getWorkDate, getCurrentShift } from '../utils/workDate';
 
 /* ตัวกรองสถานะใบ NCR / CAPA (UI-STANDARD 2026-09-24) — ค่า state เดิม 'all'/'active'/'closed' */
 const STATUS_SEG = [
@@ -89,19 +90,6 @@ const STATUS_SEG = [
 const NCR_STATUS_SEG = [...STATUS_SEG, { value: 'cancelled', label: 'ยกเลิก' }];
 
 /* ── Date helpers (ห้ามใช้ toISOString() หา work date — ดู CLAUDE.md) ─────── */
-function localDateStr(d = new Date()) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
-}
-function getWorkDate() {
-  const now = new Date();
-  if (now.getHours() < 8) { const y = new Date(now); y.setDate(y.getDate() - 1); return localDateStr(y); }
-  return localDateStr(now);
-}
-function getCurrentShift() {
-  const h = new Date().getHours();
-  return (h >= 8 && h < 20) ? 'day' : 'night';
-}
 const fmtD = (s) => s ? new Date(s + (s.length === 10 ? 'T00:00:00' : '')).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: '2-digit' }) : '—';
 
 /* ── SPC — สูตรย้ายไป src/utils/spcCalc.js (26/11 · ใช้ร่วมกับ SPC อุปกรณ์ AM/PM · ห้ามก๊อปสูตรกลับมา) ── */

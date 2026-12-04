@@ -13,8 +13,6 @@
    ════════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { normBadgeCode } from './badgeCheckin.js';
 
-/** สถานะของผู้เซ็น 1 คน — จอ/ใบพิมพ์อ่าน `SIGNER_NOTE[state]` ไปเขียนบอก */
-export const SIGNER_STATES = ['ok', 'no_signature', 'not_found', 'ambiguous', 'no_code', 'unknown'];
 export const SIGNER_NOTE = {
   ok: '',
   no_signature: 'พนักงานคนนี้ยังไม่มีลายเซ็นในระบบ — เว้นช่องให้เซ็นมือ (ตั้งลายเซ็นได้ที่หน้าฐานพนักงาน)',

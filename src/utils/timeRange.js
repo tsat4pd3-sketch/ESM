@@ -146,7 +146,6 @@ export function nextBucket({ curBucket, prevFrom, prevTo, from, to, period = nul
   const wasAuto = !curBucket || curBucket === cap(autoBucket(prevFrom, prevTo));
   return wasAuto ? cap(autoBucket(from, to)) : cap(curBucket);
 }
-export const scaleLabel = (key) => scaleOf(key)?.label || '';
 
 /** ปุ่มลัด "ย้อนหลัง N วัน" — ชุดมาตรฐานตามคำสั่ง user 23/09 */
 export const LOOKBACK_DAYS = [30, 60, 90, 120];

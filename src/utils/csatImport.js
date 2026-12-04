@@ -9,7 +9,6 @@
    ⚠️ ไฟล์นี้ไม่ยิง DB · ไม่ import react — ใช้ร่วมกันทั้งเว็บ (KpiCsatImportModal) และ CLI (scripts/acct-import/import_csat.mjs) ห้ามมีตัวแกะชุดที่ 2 */
 import { monthOfHeader } from './kpiBaseImport.js';
 
-export const CSAT_KINDS = ['delivery', 'quality'];
 export const CSAT_KIND_LABEL = { delivery: 'ส่งมอบ (D)', quality: 'คุณภาพ (Q)' };
 
 const low = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();

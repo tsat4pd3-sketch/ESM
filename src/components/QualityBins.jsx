@@ -64,6 +64,7 @@ import { PointThumb } from './inspect/PointZoom';
 
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { localDateStr as ymd } from '../utils/workDate';
 const BINS = [
   { key: 'yellow', label: '🟡 ถังเหลือง — ชิ้นงานต้องสงสัย', short: 'ถังเหลือง', color: '#f5b942' },
   { key: 'red',    label: '🔴 ถังแดง — ชิ้นงานเสีย',        short: 'ถังแดง',   color: '#e05252' },
@@ -83,7 +84,6 @@ const causeView = (r) => {
   return c;
 };
 
-const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /* ⚠️ work date ต้องตัด 08:00 เหมือนทั้งระบบ — คอลัมน์ `quality_bin_records.work_date` นี้
    ถูกเขียนจาก 2 ทาง: ที่นี่ (QA คีย์เอง) กับ QualityBinLinkModal ที่ใช้ `session.work_date`
    (วันงานของกะ) · เดิมที่นี่ใช้วันปฏิทินดิบ → กะดึกลงถังตอน 01:00-07:59 ได้ "วันถัดไป"

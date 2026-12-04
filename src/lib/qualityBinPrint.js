@@ -201,4 +201,4 @@ ${PHOTO_APPENDIX_CSS}
   return true;
 }
 
-export { SPEC as QBIN_SPEC, ROWS_PER_PAGE };
+export { ROWS_PER_PAGE };

@@ -175,7 +175,3 @@ export function closestPointOnSeg(p, a, b) {
   return { x: a.x + t * vx, y: a.y + t * vy, t, dist: Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy)) }
 }
 
-// ประเมินเวลา (นาที) จากระยะทางผัง — carrier ความเร็ว unitPerMin (หน่วยผัง/นาที)
-//   default = null (ไม่ประเมิน) เพราะยังไม่ได้ calibrate scale
-export const estMinutes = (distance, unitPerMin) =>
-  (unitPerMin && unitPerMin > 0 && distance < Infinity) ? distance / unitPerMin : null

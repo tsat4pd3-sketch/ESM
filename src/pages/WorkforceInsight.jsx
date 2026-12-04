@@ -37,6 +37,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import useOrgScope from '../utils/useOrgScope';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
+import { localDateStr as toLocalDateStr, getWorkDate } from '../utils/workDate';
 /* ═══════════════════════════════════════════════════════════════════════════════════════
    📈 กำลังคน & Turnover — /workforce-insight (2026-09-02 · คำขอ user)
 
@@ -66,14 +67,6 @@ import { monthsShort, yearDisplay } from '../utils/dateFormat';
    - โหลดครั้งเดียวตอนกด "โหลด" หรือเปลี่ยนตัวกรอง ไม่ poll (กฎ egress — นี่คือรายงานย้อนหลัง ไม่ใช่จอสด)
    ═══════════════════════════════════════════════════════════════════════════════════════ */
 
-function toLocalDateStr(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-function getWorkDate() {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return toLocalDateStr(now); // ห้าม toISOString() — UTC จะลบวันซ้ำอีกชั้นช่วง 00:00-06:59
-}
 function monthsAgoStr(n) {
   const d = new Date();
   d.setMonth(d.getMonth() - n);

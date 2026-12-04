@@ -15,7 +15,6 @@ export const LINE_TYPES = [
   { value: 'outsource',        label: '🧪 จ้างนอก (ชุบ/ทำสี)' },
 ];
 
-export const lineTypeLabel = (v) => LINE_TYPES.find(t => t.value === v)?.label || null;
 
 /* โหมดการไหลงาน (production_lines.flow_mode · Main project · migration 20260723_line_flow_mode.sql)
    คนละมิติกับ line_type — บอกว่าไลน์นี้ "ไหลงานยังไง" ใช้กับบอร์ด Heijunka จัดเลนคิว
@@ -27,7 +26,6 @@ export const FLOW_MODES = [
 ];
 export const flowModeOf = (v) => v === 'parallel_machine' ? 'parallel_machine' : 'one_piece_flow';
 export const isParallelLine = (v) => flowModeOf(v) === 'parallel_machine';
-export const flowModeShort = (v) => FLOW_MODES.find(t => t.value === flowModeOf(v))?.short || null;
 
 /* จำนวน "เครื่องหลักวิ่งขนาน" ของไลน์ (N) — ใช้หัก Downtime ที่ผูกเครื่อง 1/N ในสูตร OEE
    ⚠️ คนละเรื่องกับ flow_mode (การจัดเลนคิวบนบอร์ด/เลือกเครื่องตอนเปิด Order):

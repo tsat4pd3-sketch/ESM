@@ -53,6 +53,7 @@ import { urlPick, urlBool, urlParam } from '../utils/urlInit';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { getWorkDate as getWorkDateStr } from '../utils/workDate';
 
 /* เกณฑ์ "อัตราการมาทำงาน" ของจอนี้ — การ์ดบนสุดกับการ์ดรายไลน์ต้องใช้ชุดเดียวกัน (2026-10-19)
    เดิมการ์ดไลน์ตัดที่ 80% และเอา 4M มาปนสีมาทำงาน ⇒ ไลน์มา 91% ขึ้น "⚠ Risk" · มา 82% ขึ้น "✓ Normal" */
@@ -181,15 +182,6 @@ const getCatMeta = (cat = '') => {
   return key ? CAT_META[key] : { color: 'var(--muted)', icon: '🔔', bg: 'var(--bg3)' };
 };
 
-function getWorkDateStr(date) {
-  const h = date.getHours();
-  const d = new Date(date);
-  if (h < 8) d.setDate(d.getDate() - 1);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 /* 📺 2026-10-19 (user "ไทม์ไลน์ที่ไม่เห็นไทม์ไลน์" · "จอภาพรวมเปิดโชว์ไม่ควรต้อง scroll" · "แยก heijunka ออกมาเลย")
    หน้าเดียวเดิมแยกเป็น 2 จอ — คอมโพเนนต์เดียว (โหลดข้อมูลชุดเดียว ไม่ก๊อปโค้ด) สลับด้วย `view`:

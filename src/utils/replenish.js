@@ -40,11 +40,6 @@ import { tr } from './i18n.js';
  *  (Assy GOR วัดจริง 21/10: ใบเคลื่อนไหวล่าสุด 12/10 = ค้าง 9 วันทั้งที่ไลน์ยังเดิน) */
 export const STALE_DAYS = 3;
 
-export const REFILL_STATE = {
-  need:    { key: 'need',    label: 'ต้องเติม',        color: '#f59e0b' },
-  full:    { key: 'full',    label: 'เต็มแล้ว',         color: '#22c55e' },
-  unknown: { key: 'unknown', label: 'ตอบไม่ได้',        color: '#8aa0b4' },
-};
 
 /* 🔴 `Number(null)` = 0 และ `Number('')` = 0 — **ทั้งคู่ finite** ⇒ เช็คแค่ isFinite ไม่พอ
    "ไม่มีบัญชี" จะกลายเป็น "มี 0 ชิ้น" แล้วสั่งผลิตเต็ม Max ทันที (กับดักหลักของไฟล์นี้เลย) */

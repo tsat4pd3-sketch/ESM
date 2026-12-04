@@ -13804,3 +13804,28 @@ test('🛡️ read-fail-before-write — การอ่านที่ตัด
   assert.match(mt, /targets = await loadRenameTargets\(col, ov\);[\s\S]{0,400}?if \(!await updRow\(table, it\.id/, 'MtnRepair: ต้องนับใบปลายทางก่อนเปลี่ยนชื่อในทะเบียน');
   assert.match(mt, /if \(r\.error\) return \{ rows: \[\], error: r\.error \}/, 'MtnRepair: นับไม่ได้ = error (fail-closed)');
 });
+
+/* 🛡️ work-date-helper-single-def (refactor รอบ B · 2026-12-04)
+   สูตรวันที่งาน/กะ/วันที่ถูกก๊อปนิยามซ้ำในหน้า ~40 ไฟล์ (คอมเมนต์ในไฟล์หนึ่งเขียนไว้ว่า
+   "ยังไม่มี util กลางของ getWorkDate — ทุกหน้าประกาศเองเหมือนกันหมด" ทั้งที่มีแล้ว) ⇒ แก้กฎ 08:00 ที่เดียวไม่ได้
+   รอบ B ย้าย 45 จุดไปเรียก `utils/workDate.js` (เทียบผลทุกตัวกับของกลางบน 288 เวลา × 3 timezone ก่อนแทน)
+   ด่านนี้กันการ "ประกาศชื่อเดียวกับของกลางซ้ำ" ในไฟล์อื่น — ชื่ออื่น (todayStr/ymd/dayAdd …) ยังไม่ครอบ */
+test('🛡️ work-date-helper-single-def — ห้ามประกาศ getWorkDate/getCurrentShift/localDateStr/addDaysStr ซ้ำนอก utils/workDate.js', () => {
+  const ALLOW = {
+    'src/pages/FactoryMap.jsx': 'loop อื่นจองไฟล์อยู่ตอนกวาดรอบ B (04/12) — ยกเลิกยกเว้นเมื่อกวาดไฟล์นี้',
+    'src/utils/monitoringSheet.js': 'ตั้งใจต่าง: อ่านไม่ออก = คืนค่าเดิม (หัวคอลัมน์ Excel ที่ไม่ใช่วันที่) ไม่ใช่ null',
+  };
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel === 'src/utils/workDate.js' || ALLOW[rel]) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    const m = code.match(/\b(?:function|const|let|var)\s+(getWorkDate|getCurrentShift|localDateStr|addDaysStr)\b(?!\s*,)/);
+    if (m) bad.push(`${rel} → ${m[1]}`);
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์ด้านล่างประกาศฟังก์ชันวันที่/กะเอง ชื่อเดียวกับของกลาง\n'
+    + '   ทำไมห้าม: สูตร 08:00/20:00 กระจายหลายสำเนา = แก้กฎวันทำงานที่เดียวไม่ได้ (เคยก๊อปไว้ ~40 ไฟล์)\n'
+    + '   แก้ยังไง: import { getWorkDate, getCurrentShift, localDateStr, addDaysStr } from \'../utils/workDate\'\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});

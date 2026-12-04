@@ -112,4 +112,3 @@ export async function loadPmTeams() {
 // ค่าที่โหลดไว้ (sync) — ถ้ายังไม่โหลดคืน DEFAULT_TEAMS
 export function pmTeamsSync() { return _cache || DEFAULT_TEAMS }
 export function teamLabel(key) { return (pmTeamsSync().find(t => t.key === key) || {}).label || key }
-export function teamEquipType(key) { return (pmTeamsSync().find(t => t.key === key) || {}).equip_type || null }

@@ -46,7 +46,7 @@ import {fmtTime, monthsShort, yearDisplay } from '../utils/dateFormat';
 import { visibleInterval } from '../utils/usePolling';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { spanDays } from '../utils/borrowDays';
-import { addDaysStr } from '../utils/workDate';
+import { addDaysStr, getWorkDate as getWorkDateStr } from '../utils/workDate';
 import LineScopeSelect, { deptLines } from '../components/LineScopeSelect';
 import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import useOrgScope from '../utils/useOrgScope';
@@ -232,15 +232,6 @@ const policyBreakMin = (row, policies) => policyBreakForShift({
    — ของเดิมในหน้านี้ถูกลบทิ้ง **ห้ามเขียนกลับมาในหน้า** (จะกลายเป็นสูตรคนละชุดกับหน้าอื่นอีก) */
 const fmtThaiDate   = d => { if (!d) return '—'; const [y,m,dd] = d.split('-').map(Number); return `${dd} ${monthsShort()[m-1]} ${yearDisplay(y)}`; };
 
-function getWorkDateStr(date = new Date()) {
-  const h = date.getHours();
-  const d = new Date(date);
-  if (h < 8) d.setDate(d.getDate() - 1);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 function dateStrAdd(dateStr, deltaDays) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(y, m - 1, d);

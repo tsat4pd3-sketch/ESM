@@ -73,8 +73,6 @@ export function matchScore(query, text) {
   };
 }
 
-/** เข้ากันได้กับของเดิม — คืนเฉพาะคะแนน */
-export const symptomScore = (a, b) => matchScore(a, b).score;
 
 export const STRONG = 0.6;          // มั่นใจ — ชี้บรรทัดได้เลย
 export const WEAK = 0.45;           // พอเป็นเบาะแส — ต้องให้คนดู

@@ -19,7 +19,6 @@ let loadingPromise = null;
 //   เก็บเป็น module-level กัน thread ผ่าน can() หลายร้อยจุด · ปรับสิทธิ์ bucket ที่ /permissions
 let _deptAdmin = false;
 export function setDeptAdmin(v) { _deptAdmin = !!v; }
-export function isDeptAdminActive() { return _deptAdmin; }
 
 /* 🖥️ บัญชีกลาง (`profiles.account_kind = 'shared'` — จอ TV / บัญชีประจำเครื่อง-กะ เช่น `maintenance`)
    **ห้ามลบอะไรทั้งนั้น** (2026-10-13 · คำสั่ง user + คำขอหน้างานทีม MTN "ไม่กดลบกันมั่ว")
@@ -232,13 +231,3 @@ export function canDelete(resource, fallbackAction, role) {
     : can(resource, fallbackAction, role);
 }
 
-/** อ่าน permission ทั้งหมดของ role หนึ่ง ๆ เป็น object { [permission_key]: boolean } — ใช้ในหน้าจัดการสิทธิ์ */
-export function getAllForRole(role) {
-  if (!cache) return {};
-  const out = {};
-  for (const [k, v] of cache.entries()) {
-    const [r, ...rest] = k.split(':');
-    if (r === role) out[rest.join(':')] = v;
-  }
-  return out;
-}
