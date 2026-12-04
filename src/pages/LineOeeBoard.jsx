@@ -59,6 +59,19 @@ const ddmm = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
 const hrs = (min) => (min / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const nf = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
 
+/* นาฬิกาหัวบอร์ด — local ไม่ยิง DB · แยกเป็นคอมโพเนนต์ (refactor รอบ C · 04/12)
+   tick ทุกวินาทีแล้ว re-render แค่ป้ายนี้ ไม่ใช่ทั้งบอร์ด (เดิมคิดตาราง/กราฟใหม่ทุกวินาที) */
+function BoardClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  return (
+    <span style={{ marginLeft: 'auto', fontSize: 20, fontWeight: 900, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+      {now.toLocaleTimeString(dateLocale(), { hour12: false })}
+      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginLeft: 8 }}>{now.toLocaleDateString(dateLocale())}</span>
+    </span>
+  );
+}
+
 export default function LineOeeBoard() {
   const { role, lineId, sections, scopeIdx } = useContext(UserContext);
   /* 📺 โหมดจอประชุม (20/10 · TV 43–50" ยืนดู 2–3 ม.) — ทุกอย่างผูกกับ `tv` · จอคอมเหมือนเดิมเป๊ะ
@@ -71,8 +84,6 @@ export default function LineOeeBoard() {
   const linesKey = useMemo(() => lines.map(l => l.name).join('|'), [lines]);
   const [data, setData] = useState(null);   // ก้อนข้อมูลดิบต่อรอบโหลด
   const [partial, setPartial] = useState(false); // query ลูกพลาดบางส่วน — ต้องบอก ห้ามเงียบ
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []); // นาฬิกา local ไม่ยิง DB
 
   /* ── ไลน์ + scope (pattern มาตรฐาน: leader = family ตัวเอง · อื่นตาม sections) ── */
   useEffect(() => {
@@ -436,10 +447,7 @@ export default function LineOeeBoard() {
           role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx}
           style={{ width: 250, padding: '6px 10px', fontSize: 14, fontWeight: 700, borderRadius: 8, background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)' }} />
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('หน้าต่าง')} {DAYS_KPI} {tr('วันล่าสุด')}{C?.liveInWindow ? tr(" · รวมกะที่กำลังเปิด (สด)") : ''}</span>
-        <span style={{ marginLeft: 'auto', fontSize: 20, fontWeight: 900, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
-          {now.toLocaleTimeString(dateLocale(), { hour12: false })}
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginLeft: 8 }}>{now.toLocaleDateString(dateLocale())}</span>
-        </span>
+        <BoardClock />
       </div>
 
       {partial && (
