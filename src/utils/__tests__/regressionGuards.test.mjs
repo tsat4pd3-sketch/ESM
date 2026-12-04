@@ -17,7 +17,23 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync as readFileSyncRaw, statSync } from 'node:fs';
+
+/* ⚡ 04/12 (smf01 · ตรวจความเร็ว) — กฎ ~420 ข้อ ต่างคนต่าง walk + อ่านไฟล์ + ตัดคอมเมนต์ทีละตัวอักษรใหม่ทุกรอบ
+   (walk 127 จุด · readFileSync 676 จุด · ไม่มี cache) ⇒ ด่านนี้กินเวลาส่วนใหญ่ของ `npm test`
+   ⇒ เก็บผลไว้ใช้ซ้ำในรอบเดียวกัน · **กฎไม่เปลี่ยนแม้แต่ข้อเดียว** (ไฟล์ไม่เปลี่ยนระหว่างรันเทส)
+   · readFileSync: cache ตาม (path, encoding) — คืนสตริงตัวเดิม (immutable) · Buffer ไม่ cache (แก้ได้)
+   · walk: cache ตาม (dir, exts) แล้วคืนสำเนาอาร์เรย์ (ผู้เรียกบางคน push/sort ต่อ)
+   · stripComments: cache ตามเนื้อไฟล์ */
+const fileCache = new Map();
+function readFileSync(path, opts) {
+  const enc = typeof opts === 'string' ? opts : opts?.encoding;
+  if (!enc) return readFileSyncRaw(path, opts);
+  const key = `${enc}|${path}`;
+  let v = fileCache.get(key);
+  if (v === undefined) { v = readFileSyncRaw(path, opts); fileCache.set(key, v); }
+  return v;
+}
 import { BACKUP_RE } from '../schemaAudit.js';   // ตัวตัดสิน "ชื่อตารางสำรอง" จุดเดียวทั้งระบบ
 import { REALTIME_TABLES } from '../realtimeTables.js';   // ทะเบียนตารางที่ subscribe realtime
 import { join, relative } from 'node:path';
@@ -39,13 +55,21 @@ const DAILY_FILES = [DAILY_PAGE, ...readdirSync(join(ROOT, 'src/pages/dailyRepor
 const readDaily = () => DAILY_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
 const readSrc = (f) => (f === REPORT_PAGE ? readReport() : f === DAILY_PAGE ? readDaily() : readFileSync(join(ROOT, f), 'utf8'));
 
+const walkCache = new Map();
 function walk(dir, exts, out = []) {
+  const key = `${dir}|${(exts || []).join(',')}`;
+  let hit = walkCache.get(key);
+  if (!hit) { hit = walkRaw(dir, exts, []); walkCache.set(key, hit); }
+  for (const f of hit) out.push(f);
+  return out;
+}
+function walkRaw(dir, exts, out = []) {
   // `scan` ระบุ "ไฟล์เดี่ยว" ได้ด้วย (กฎบางข้อคุมเฉพาะไฟล์ของชั้นนั้นๆ ไม่ใช่ทั้งโฟลเดอร์)
   if (!statSync(dir).isDirectory()) { out.push(dir); return out; }
   for (const e of readdirSync(dir)) {
     if (e === 'node_modules' || e === '__tests__' || e === 'dist' || e.startsWith('.')) continue;
     const full = join(dir, e);
-    if (statSync(full).isDirectory()) walk(full, exts, out);
+    if (statSync(full).isDirectory()) walkRaw(full, exts, out);
     else if (exts.some(x => e.endsWith(x))) out.push(full);
   }
   return out;
@@ -53,7 +77,14 @@ function walk(dir, exts, out = []) {
 
 /** ตัดคอมเมนต์ออกก่อนตรวจ — ไม่งั้นคำเตือนที่เขียนไว้ในโค้ดจะกลายเป็น "ผู้ต้องหา" เสียเอง
  *  (แทนที่ด้วยช่องว่างความยาวเท่าเดิม เพื่อให้เลขบรรทัด/คอลัมน์ยังตรง) */
+const stripCache = new Map();
 function stripComments(src) {
+  if (typeof src !== 'string') return stripCommentsRaw(src);
+  let v = stripCache.get(src);
+  if (v === undefined) { v = stripCommentsRaw(src); stripCache.set(src, v); }
+  return v;
+}
+function stripCommentsRaw(src) {
   let out = '', i = 0, n = src.length;
   let inLine = false, inBlock = false, inStr = null;
   while (i < n) {
