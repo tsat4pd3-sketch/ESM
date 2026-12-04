@@ -145,6 +145,18 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 | 9 | จองรถ OT (+ master รถ/จุดรับส่ง) | `src/pages/report/OtTransportBookingTab.jsx` |
 | — | ตัวช่วยที่ใช้ ≥ 2 แท็บ (CSV · scope · Loader · โลโก้ใบพิมพ์ ฯลฯ) | `src/pages/report/shared.jsx` |
 
-- 🔴 ด่านที่เคยอ่าน `Report.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
+**`/daily-report` — `src/pages/DailyReport.jsx`** (หัวหน้า + สลับแท็บ + **แท็บ Live ยังอยู่ไฟล์นี้** — เป็นฟังก์ชันเดียว ~7,400 บรรทัด แยกต่อต้องแก้โครง ไม่ใช่แค่ย้าย)
+
+| `?tab=` | ไฟล์ |
+|---|---|
+| `live` | `src/pages/DailyReport.jsx` (`LiveTab`) |
+| `stale` | `src/pages/dailyReport/StaleTab.jsx` |
+| `history` | `src/pages/dailyReport/HistoryTab.jsx` |
+| `export` | `src/pages/dailyReport/ExportTab.jsx` |
+| `setup` | `src/pages/dailyReport/SetupTab.jsx` (+ `DefectTypeSetup` `BreakLineRules` `BreakPolicySetup` `DowntimeTypeSetup` · ⚠️ `ProductSetup` ไม่มีที่เรียกใช้ — ค้างไว้รอ user ตัดสิน) |
+| — | `src/pages/dailyReport/shared.jsx` (ตัวช่วยที่ Live + แท็บอื่นใช้ร่วม: `workDate` `today` `TimeInput24` `Field` สไตล์ปุ่ม ฯลฯ) |
+
+- 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
+- 🔴 ย้ายไฟล์ลงโฟลเดอร์ย่อย: `import('../x')` แบบ dynamic (โหลดตอนกดปุ่ม) ต้องปรับ path ด้วย — สแกน import บนหัวไฟล์อย่างเดียวไม่พอ (เจอ 2 จุดใน ExportTab)
 - harness `audit/vite.audit.mjs`: alias `supabaseClient` จับทั้ง path แล้ว — เดิมไฟล์ในโฟลเดอร์ย่อย (`../../supabaseClient`) ได้ path พัง

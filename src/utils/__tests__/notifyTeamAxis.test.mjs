@@ -8,7 +8,7 @@
         (เก็บเป็น key ตั้งแต่ migration 20260806_unify_team_encoding) = ทั้งทีมเงียบ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { teamForMachine } from '../mtnTeamGuess.js';
 
 const MTN_TEAMS = ['jig_maintenance', 'die_maintenance', 'maintenance', 'production'];
@@ -45,7 +45,9 @@ test('teamForMachine: ห้ามคืนค่าว่าง — ค่า�
 });
 
 test('ตัวส่งเรียกช่างต้องส่ง key ผ่าน teamKeyOf ไม่ใช่ชื่อทีม', () => {
-  const src = readFileSync(new URL('../../pages/DailyReport.jsx', import.meta.url), 'utf8');
+  /* 📂 /daily-report แยกแท็บไป src/pages/dailyReport/ (refactor รอบ D · 04/12) — อ่านรวมทั้งชุด */
+  const src = ['DailyReport.jsx', ...readdirSync(new URL('../../pages/dailyReport/', import.meta.url)).filter(f => f.endsWith('.jsx')).sort().map(f => `dailyReport/${f}`)]
+    .map(f => readFileSync(new URL(`../../pages/${f}`, import.meta.url), 'utf8')).join('\n');
   const body = src.slice(src.indexOf('const handleCallMtn'), src.indexOf('const openMoPicker'));
   assert.ok(body.includes('teamKeyOf(team)'), 'handleCallMtn ต้อง normalize เป็น key ก่อนใช้');
   assert.ok(/team:\s*teamKey/.test(body), 'notifyEvent ต้องส่งฟิลด์ team เป็น key');
