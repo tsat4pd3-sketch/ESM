@@ -37,6 +37,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 - 2026-12-04 · หลัก · Refactor รอบ A: ปิด fail-open read + stale guard 6 จุด (จองรถ OT `Checkin` · จุดตรวจ `PMSetup` · ปฏิเสธปิดกะ `DailyReport` · `Management` 3 loader · ใบบันทึกการมาทำงาน `Report` · เปลี่ยนชื่อทะเบียน `MtnRepair`) · ด่าน `read-fail-before-write` · `docs/modules/db-write-rules.md` · ไม่มี migration
+- 2026-12-04 · smf01 · รับของเข้าคลัง › จัดซื้อ: ปุ่ม **✏️ ยอดไม่ตรง** บนการ์ดรอของเข้า (ของซื้อมาไม่ครบ) — `PurchaseBulkModal` โหมด `count` · `allocatePurchaseCount()` ใน `src/utils/stockReceipt.js` (+เทส) · ส่วนที่ขาด = ใบใหม่รอของเข้า · 📄 `docs/modules/store-board-workflow.md`
+- 2026-12-03 · smf01 · 5S แผนงาน = **Master Plan + แผนรายทีม** (มาตรฐาน · วิชาการ · ประชาสัมพันธ์ · ตรวจประเมิน) — ของกลาง `src/utils/usePlanSetting.jsx` (`planTabs` · `?plan=`) · ข้อมูล: ตั้ง `act02_task.unit` ของข้อหลักปี 2569 4 ข้อ (pr/academic/standard/audit · ด้านการดำเนินงาน = คณะกรรมการ คง null) · ย้อน = `update act02_task set unit=null where parent_id is null and year=2026`
 - 2026-12-03 · smf01 · Detail Bar ป้าย "<รหัส> · <ชื่อ>" (พื้นที่ SAP S401…) โชว์แค่รหัส · ชี้ค้างเห็นชื่อเต็ม — `detailTab()` ใน `src/utils/navSubItems.js` (ใช้ใน `PageHeader.jsx` ทุก Detail Bar) · เทส `detailTab.test.mjs` · UI §6.8.1
 - 2026-12-03 · smf01 · เมนูแผน-สโตร์ (คำสั่ง user): Planner & Sales → **Sale & Marketing** (เหลือแท็บอัพโหลด Sales) · วางแผนการผลิต → **Planning** (`PlanningHub.jsx` ใหม่ · แท็บ Forecast Planner/คำนวณ Kanban/Monitoring ย้ายเข้ามา · โหลดเฉพาะชุดที่เปิด) · `canAccessPage('/production-plan')` piggyback `page:/planner-sales` · ลิงก์เก่า redirect · แตะ App.jsx (label+route) · navSubTabs · permissions.js · PlannerSales/ProductionPlan · ไม่แตะ DB
 
