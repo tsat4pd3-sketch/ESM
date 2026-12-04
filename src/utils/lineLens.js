@@ -34,6 +34,7 @@ const SECTIONS_BY_METRIC = {
   am: ['pm'],
   energy: ['energy'],
   supply: ['supply'],
+  fourm: ['fourm'],   // 🔁 แท็บ 4M (04/12)
 };
 
 /** ชุดหัวข้อที่กล่องรายละเอียดแสดงสำหรับแท็บนี้ · health/ไม่รู้จัก = ทุกหัวข้อ */
