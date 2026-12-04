@@ -1,0 +1,109 @@
+/* ══ 📦 Store Usage — วัสดุสิ้นเปลือง + PPE (สโตร์กลาง → ตัดตาม Cost Center) · สูตรกลางที่เดียว (2026-12-04) ══
+   pure ทั้งไฟล์ (ไม่แตะ DB) · หน้าจอ/ใบพิมพ์/RPC ฝั่งจอเรียกจากที่นี่ **ห้ามคิดซ้ำในหน้า**
+   📄 docs/modules/store-usage.md
+
+   ใบจองล่วงหน้า 1 เดือน (คำสั่ง user 04/12): หน่วยงานจองยอดที่จะใช้เดือนหน้า ⇒ สโตร์รวมยอดทุก CC
+   ไปสั่งของเข้ามาเติมให้พอดีกับความต้องการ
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+
+/** วันปิดรับจองตั้งต้น (ของเดือนปัจจุบัน) — ค่าจริงจะอ่านจากตั้งค่าของโมดูลเมื่อมีตาราง · ส่งค่าเองได้เสมอ */
+export const DEFAULT_CUTOFF_DAY = 20;
+
+const pad2 = (n) => String(n).padStart(2, '0');
+/** 'YYYY-MM' + n เดือน · แกะไม่ออก = null */
+export function addMonthsKey(monthKey, n) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
+  if (!m) return null;
+  const idx = Number(m[1]) * 12 + (Number(m[2]) - 1) + Number(n || 0);
+  return `${Math.floor(idx / 12)}-${pad2((idx % 12) + 1)}`;
+}
+
+/**
+ * รอบจองที่ "เปิดรับอยู่" ณ วันทำงาน `workDate` ('YYYY-MM-DD' · ส่ง getWorkDate() เข้ามา — ไม่อ่านนาฬิกาเอง)
+ * กติกา: จองของ "เดือนหน้า" ได้ถึงวันที่ `cutoffDay` ของเดือนนี้ · เลยวันปิดรับ = รอบที่เปิดคือเดือนถัดไปอีก 1
+ *   (เดือนหน้าที่ปิดไปแล้ว ยังจองเพิ่มได้แบบ "จองช้า" ต้องใส่เหตุผล — ตัดสินที่ `isLateBooking`)
+ * คืน { month, deadline, daysLeft } · แกะวันไม่ออก = null
+ */
+export function bookingWindow(workDate, cutoffDay = DEFAULT_CUTOFF_DAY) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(workDate || ''));
+  if (!m) return null;
+  const cut = Math.min(28, Math.max(1, Number(cutoffDay) || DEFAULT_CUTOFF_DAY));
+  const thisMonth = `${m[1]}-${m[2]}`;
+  const afterCut = Number(m[3]) > cut;
+  const deadlineMonth = afterCut ? addMonthsKey(thisMonth, 1) : thisMonth;
+  const deadline = `${deadlineMonth}-${pad2(cut)}`;
+  const daysLeft = Math.round((Date.parse(`${deadline}T00:00:00Z`) - Date.parse(`${workDate}T00:00:00Z`)) / 86400000);
+  return { month: addMonthsKey(deadlineMonth, 1), deadline, daysLeft };
+}
+
+/** จองของเดือน `month` ณ วัน `workDate` เป็น "จองช้า" ไหม (เลยวันปิดรับของเดือนนั้นแล้ว) */
+export function isLateBooking(month, workDate, cutoffDay = DEFAULT_CUTOFF_DAY) {
+  const prev = addMonthsKey(month, -1);
+  if (!prev || !/^\d{4}-\d{2}-\d{2}$/.test(String(workDate || ''))) return false;
+  return String(workDate) > `${prev}-${pad2(Math.min(28, Math.max(1, Number(cutoffDay) || DEFAULT_CUTOFF_DAY)))}`;
+}
+
+/** เกณฑ์เตือน "จองต่างจากที่ใช้จริงมาก" — เตือนให้ใส่เหตุผล ไม่บล็อก */
+export const BOOK_VS_USE = { high: 1.5, low: 0.5 };
+
+/**
+ * เทียบยอดจองกับยอดใช้จริงเฉลี่ย
+ * คืน 'no_history' (ไม่มีประวัติ — ห้ามตีเป็น 0) · 'high' · 'low' · 'ok' · null (ยังไม่กรอก)
+ */
+export function bookingFlag(booked, avgUse) {
+  if (booked === '' || booked == null || !Number.isFinite(Number(booked))) return null;
+  if (avgUse == null || !Number.isFinite(Number(avgUse))) return 'no_history';
+  const b = Number(booked); const a = Number(avgUse);
+  if (a <= 0) return b > 0 ? 'high' : 'ok';
+  if (b > a * BOOK_VS_USE.high) return 'high';
+  if (b < a * BOOK_VS_USE.low) return 'low';
+  return 'ok';
+}
+
+/**
+ * จำนวนที่ควรสั่ง = ยอดจองรวม + Safety (Min) − คงคลัง − PR ค้างรับ · ปัดขึ้นตามขนาดแพ็ค
+ * ไม่รู้คงคลัง (null) = null (ห้ามเดา 0 — สั่งเกินทั้งก้อน)
+ */
+export function suggestOrderQty({ booked, minQty, stock, onOrder, packQty } = {}) {
+  if (stock == null || !Number.isFinite(Number(stock))) return null;
+  const need = (Number(booked) || 0) + (Number(minQty) || 0) - Number(stock) - (Number(onOrder) || 0);
+  if (need <= 0) return 0;
+  const pack = Number(packQty) > 1 ? Number(packQty) : 1;
+  return Math.ceil(need / pack) * pack;
+}
+
+/**
+ * ใบ "รายการสั่งซื้อ Asset Usage" รายแผนก (ถอดจากใบจริง JIG Maintenance ธ.ค. 2569 · 04/12)
+ * แผนกถือของเองตาม MAX/MIN ⇒ จำนวนที่เสนอ = เติมให้ถึง MAX (MAX − คงเหลือ) · ไม่ติดลบ
+ * ไม่รู้คงเหลือ/MAX = null (ให้คนกรอกเอง ห้ามเดา)
+ */
+export function topUpQty({ max, onHand } = {}) {
+  if (max == null || onHand == null || !Number.isFinite(Number(max)) || !Number.isFinite(Number(onHand))) return null;
+  return Math.max(0, Number(max) - Number(onHand));
+}
+
+/**
+ * สถานะรายบรรทัดของใบสั่ง Asset Usage — คงเหลือหลังรับ = คงเหลือ + จำนวนสั่ง (ตามคอลัมน์ใบจริง)
+ * คืน { after, flag } · flag: 'over_max' (ต้องใส่เหตุผล) · 'under_min' (สั่งแล้วยังต่ำกว่า MIN) · 'ok' · null
+ */
+export function usageLineState({ max, min, onHand, qty } = {}) {
+  if (qty === '' || qty == null || !Number.isFinite(Number(qty))) return { after: null, flag: null };
+  if (onHand == null || !Number.isFinite(Number(onHand))) return { after: null, flag: null };
+  const after = Number(onHand) + Number(qty);
+  if (max != null && Number(max) > 0 && after > Number(max)) return { after, flag: 'over_max' };
+  if (min != null && after < Number(min)) return { after, flag: 'under_min' };
+  return { after, flag: 'ok' };
+}
+
+/** เทียบยอดรวมกับงบเดือน · ไม่มีงบ = 'no_budget' (ห้ามตีเป็นงบ 0) · คืน { pct, state: ok|near|over|no_budget } */
+export function budgetState(total, budget) {
+  if (budget == null || !Number.isFinite(Number(budget)) || Number(budget) <= 0) return { pct: null, state: 'no_budget' };
+  const pct = (Number(total) || 0) / Number(budget);
+  return { pct, state: pct > 1 ? 'over' : pct >= 0.9 ? 'near' : 'ok' };
+}
+
+/** มูลค่า = จำนวน × ราคา · ไม่มีราคา = null (จอต้องเขียน "ยังไม่มีราคา" ห้ามโชว์ 0 บาท) */
+export function lineValue(qty, unitPrice) {
+  if (unitPrice == null || !Number.isFinite(Number(unitPrice))) return null;
+  return (Number(qty) || 0) * Number(unitPrice);
+}

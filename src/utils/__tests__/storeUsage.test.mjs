@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addMonthsKey, bookingWindow, isLateBooking, bookingFlag, suggestOrderQty, lineValue } from '../storeUsage.js';
+
+test('addMonthsKey ข้ามปี + แกะไม่ออก = null', () => {
+  assert.equal(addMonthsKey('2026-12', 1), '2027-01');
+  assert.equal(addMonthsKey('2027-01', -1), '2026-12');
+  assert.equal(addMonthsKey('x', 1), null);
+});
+
+test('bookingWindow — ก่อน/ตรง/หลังวันปิดรับ', () => {
+  assert.deepEqual(bookingWindow('2026-12-04', 20), { month: '2027-01', deadline: '2026-12-20', daysLeft: 16 });
+  assert.deepEqual(bookingWindow('2026-12-20', 20), { month: '2027-01', deadline: '2026-12-20', daysLeft: 0 });
+  assert.deepEqual(bookingWindow('2026-12-21', 20), { month: '2027-02', deadline: '2027-01-20', daysLeft: 30 });
+  assert.equal(bookingWindow('bad'), null);
+});
+
+test('isLateBooking', () => {
+  assert.equal(isLateBooking('2027-01', '2026-12-20', 20), false);
+  assert.equal(isLateBooking('2027-01', '2026-12-21', 20), true);
+  assert.equal(isLateBooking('2027-02', '2026-12-21', 20), false);
+});
+
+test('bookingFlag — ไม่มีประวัติ ≠ ใช้ 0', () => {
+  assert.equal(bookingFlag('', 10), null);
+  assert.equal(bookingFlag(5, null), 'no_history');
+  assert.equal(bookingFlag(20, 10), 'high');
+  assert.equal(bookingFlag(4, 10), 'low');
+  assert.equal(bookingFlag(10, 10), 'ok');
+  assert.equal(bookingFlag(3, 0), 'high');
+});
+
+test('suggestOrderQty — หักคงคลัง/ค้างรับ · ปัดแพ็ค · ไม่รู้คงคลัง = null', () => {
+  assert.equal(suggestOrderQty({ booked: 100, minQty: 20, stock: 30, onOrder: 10 }), 80);
+  assert.equal(suggestOrderQty({ booked: 100, minQty: 20, stock: 30, onOrder: 10, packQty: 12 }), 84);
+  assert.equal(suggestOrderQty({ booked: 10, minQty: 0, stock: 50 }), 0);
+  assert.equal(suggestOrderQty({ booked: 10, stock: null }), null);
+});
+
+test('lineValue — ไม่มีราคา = null', () => {
+  assert.equal(lineValue(3, 25), 75);
+  assert.equal(lineValue(3, null), null);
+});
+
+import { topUpQty, usageLineState, budgetState } from '../storeUsage.js';
+
+test('topUpQty — เติมถึง MAX · ไม่รู้คงเหลือ = null', () => {
+  assert.equal(topUpQty({ max: 3, onHand: 1 }), 2);
+  assert.equal(topUpQty({ max: 8, onHand: 2 }), 6);
+  assert.equal(topUpQty({ max: 3, onHand: 5 }), 0);
+  assert.equal(topUpQty({ max: 3, onHand: null }), null);
+});
+
+test('usageLineState — ตัวเลขจากใบจริง JIG ธ.ค. 69', () => {
+  assert.deepEqual(usageLineState({ max: 8, min: 2, onHand: 2, qty: 4 }), { after: 6, flag: 'ok' });
+  assert.deepEqual(usageLineState({ max: 3, min: 1, onHand: 4, qty: 6 }), { after: 10, flag: 'over_max' });
+  assert.deepEqual(usageLineState({ max: 300, min: 100, onHand: -300, qty: 400 }), { after: 100, flag: 'ok' });
+  assert.deepEqual(usageLineState({ max: 10, min: 5, onHand: 1, qty: 2 }), { after: 3, flag: 'under_min' });
+  assert.deepEqual(usageLineState({ max: 3, min: 1, onHand: 1, qty: '' }), { after: null, flag: null });
+});
+
+test('budgetState — ไม่มีงบ ≠ งบ 0', () => {
+  assert.equal(budgetState(2676, 10000).state, 'ok');
+  assert.equal(budgetState(9500, 10000).state, 'near');
+  assert.equal(budgetState(12000, 10000).state, 'over');
+  assert.equal(budgetState(100, null).state, 'no_budget');
+});
