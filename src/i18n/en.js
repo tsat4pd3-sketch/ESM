@@ -7834,6 +7834,7 @@ const EN = {
   'ไม่พบไลน์ที่ค้นหา': 'Searched line not found',
   'ไม่พอส่ง': 'Not enough to ship',
   'ไม่มี': 'None',
+  'ทั้งวัน': 'Full day',
   'ไม่มี BOM': 'No BOM',
   'ไม่มี CT ของ': 'No CT for',
   'ไม่มี Cycle Time ใน Product Master ของ MAT.NO ที่ผลิตในกะนี้เลย — P/OEE คำนวณไม่ได้ (จะถูกบันทึกเป็น N/A ไม่ใช่ 100%)': 'No Cycle Time in Product Master for any MAT.NO produced this shift — P/OEE cannot be computed (saved as N/A, not 100%)',
