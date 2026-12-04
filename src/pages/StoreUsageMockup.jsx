@@ -127,13 +127,13 @@ function BookingTab({ win }) {
               <th style={th}>Itm</th><th style={th}>Material</th><th style={th}>Material Description</th>
               <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={{ ...th, textAlign: 'right' }}>MIN</th>
               <th style={{ ...th, textAlign: 'right' }}>คงเหลือ {monthsShort()[Number(win.month.slice(5)) === 1 ? 11 : Number(win.month.slice(5)) - 2]}</th>
-              <th style={{ ...th, textAlign: 'right' }}>ใช้งาน/เดือน</th>
-              <th style={{ ...th, textAlign: 'right' }}>จำนวนสั่ง</th>
-              <th style={{ ...th, textAlign: 'right' }}>คงเหลือหลังรับ</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('ใช้งาน/เดือน')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('จำนวนสั่ง')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือหลังรับ')}</th>
               <th style={th}>EUn</th>
-              <th style={{ ...th, textAlign: 'right' }}>ราคา/หน่วย</th>
-              <th style={{ ...th, textAlign: 'right' }}>ราคารวม</th>
-              <th style={th}>หมายเหตุ</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('ราคา/หน่วย')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('ราคารวม')}</th>
+              <th style={th}>{tr('หมายเหตุ')}</th>
             </tr></thead>
             <tbody>{rows.map((r, i) => {
               const f = r.flag && LINE_FLAG[r.flag];
@@ -160,7 +160,7 @@ function BookingTab({ win }) {
                   <td style={{ ...td, minWidth: 220 }}>
                     {f && <div style={{ ...chip(f.c), marginBottom: r.flag === 'over_max' ? 4 : 0 }}>{f.t(r)}</div>}
                     {(r.flag === 'over_max' || note[r.mat]) && (
-                      <input value={note[r.mat] || ''} disabled={locked} placeholder="หมายเหตุ / เหตุผล"
+                      <input value={note[r.mat] || ''} disabled={locked} placeholder={tr('หมายเหตุ / เหตุผล')}
                         onChange={e => setNote(n => ({ ...n, [r.mat]: e.target.value }))}
                         style={{ width: '100%', padding: '5px 8px', borderRadius: 8, fontSize: 12, border: '1px solid var(--border2)', background: 'var(--bg2)', color: 'var(--text)' }} />
                     )}
@@ -257,16 +257,16 @@ function SummaryTab({ win }) {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
-              <th style={th}>รายการ</th>
-              <th style={{ ...th, textAlign: 'right' }}>จองรวม</th>
-              <th style={{ ...th, textAlign: 'right' }}>จาก CC</th>
-              <th style={{ ...th, textAlign: 'right' }}>ใช้จริงเฉลี่ย</th>
-              <th style={{ ...th, textAlign: 'right' }}>คงคลัง</th>
-              <th style={{ ...th, textAlign: 'right' }}>PR ค้างรับ</th>
+              <th style={th}>{tr('รายการ')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('จองรวม')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('จาก CC')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('ใช้จริงเฉลี่ย')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('คงคลัง')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('PR ค้างรับ')}</th>
               <th style={{ ...th, textAlign: 'right' }}>Min</th>
-              <th style={{ ...th, textAlign: 'right' }}>ต้องสั่ง</th>
-              <th style={{ ...th, textAlign: 'right' }}>มูลค่า</th>
-              <th style={th}>สั่งภายใน (LT)</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('ต้องสั่ง')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('มูลค่า')}</th>
+              <th style={th}>{tr('สั่งภายใน (LT)')}</th>
             </tr></thead>
             <tbody>{rows.map(r => (
               <tr key={r.code} style={{ opacity: r.order > 0 ? 1 : 0.6 }}>

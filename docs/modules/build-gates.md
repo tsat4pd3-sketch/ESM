@@ -433,3 +433,13 @@ regex literal / ข้อความ JSX ที่มี quote เดี่ย�
 `src/utils/__tests__/i18nRawThai.test.mjs` · สแกนด้วย babel (`@babel/parser` devDependency) ไม่ใช่ regex ⇒ จับ JSXText/attribute/argument ของ toast-confirm ทุกรูปแบบ ไม่ใช่แค่บรรทัดเดียวแบบ `i18n-chrome-literal`
 **ที่มา:** รอบ 12-13 วัดโหมด EN เจอไทยดิบจากหน้าใหม่ของทีมทุกรอบ (WiBuilder · กิจกรรม · toast 1,748 จุด) เพราะด่านเดิมปล่อยผ่าน · user: "ปีหน้าต้อง rollout"
 **แก้เมื่อล่ม:** ห่อ `tr("…")` / `${tr("ท่อน")}` · ห้ามเพิ่ม ALLOW (มีไว้สำหรับหน้า mockup เท่านั้น) · 📄 `docs/modules/i18n.md` §รอบ 14
+
+## 🚦 ด่านบน Linux ทุก push เข้า main + เทสบน Windows ตรงกับ server (2026-12-04 · คำสั่ง user)
+- **ที่มา:** 04/12 ด่าน 3 ตัวแดงจาก `StoreUsageMockup.jsx` แต่บนเครื่อง Windows ด่านแดงปลอม ~70 ตัวอยู่แล้ว
+  (allow-list ใช้ `/` แต่ `path.relative` คืน `\` · `URL.pathname` = `/C:/…` · CRLF ทำ regex หาฟังก์ชันไม่เจอ)
+  ⇒ ของจริงจมกองแดง → merge → Render build ล้มเงียบ (scheduled-deploy ขึ้น success เพราะแค่ยิง hook) → **deploy ค้าง 64 คอมมิท 7 ชม.**
+- **`.github/workflows/main-gates.yml`** รัน `npm run build` บน ubuntu ทุก push เข้า main / PR → แดง = กากบาทที่คอมมิทภายในไม่กี่นาที
+  · **เป็นสัญญาณเตือน ไม่ได้บล็อก push** · 🔴 **ห้ามแก้ให้เขียวด้วยการข้ามขั้น** (แดงที่นี่ = Render ล้มแน่)
+- **`scripts/win-test-paths.mjs`** — `run-tests.mjs` + `check:context` ใส่ `--import` ให้เองเมื่อ `win32` (Linux = ไม่ทำอะไร)
+  ทำให้ path เป็น `/` · แก้ `C:\C:\` · อ่านไฟล์เป็น LF ⇒ **บน Windows ต้องได้ fail 0 เหมือน Linux** (วัด 04/12: 5,285 ผ่าน / 0 ตก)
+  · 🔴 **เทสแดงบน Windows = ของจริง ห้ามเหมาว่า "เป็นเรื่องเครื่อง"** · `check-claude-md-size.mjs` วัดขนาดแบบ LF (ที่ git เก็บ)
