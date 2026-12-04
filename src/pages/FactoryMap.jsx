@@ -42,7 +42,7 @@ import { planDueBucket } from '../lib/pmSchedule';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { monthKeyOf, shiftMonth, monthLabel, monthRange, fmtKwh, fmtBaht, deltaPct, efFor, co2eKg, fmtTco2e, energyRollup, buildLiveBoard, liveForNames, dayForNames, meterLinesFrom, bucketByMeter, sparkForNames } from '../utils/energy';
 import { fetchReadingsSince } from '../lib/energyReadings';
-import { bkkDateStr } from '../utils/workDate';
+import { bkkDateStr, getWorkDate } from '../utils/workDate';
 import { OPEN_MO_STATUSES } from '../utils/dieStatus';
 import { fmtDtElapsed } from '../utils/downtimeRules';
 import { zoneFill, zoneHealth, zoneHealthText, zoneKindMeta, ZONE_KINDS, WAREHOUSE_LOCATIONS } from '../utils/storageZones';
@@ -76,11 +76,6 @@ import { askConfirm } from '../utils/askConfirm';
    - points = [[x,y],...] เป็น % ของรูปจริง (0-100) · SVG polygon preserveAspectRatio=none + non-scaling stroke
 */
 
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 // วันงานล่าสุดที่ "จบแล้ว" (default ของแผงสรุปทบทวน) — ตรรกะเดียวกับ MorningMeeting
 //   ก่อน 08:00 = work date ปัจจุบัน (ยังเป็นเมื่อวาน) · หลัง 08:00 = ถอย 1 วัน
 function reviewDefaultDate() {
