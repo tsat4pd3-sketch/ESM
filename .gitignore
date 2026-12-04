@@ -16,3 +16,8 @@ audit/handheld-report.json
 docs/meetings/roadshow_build/_video_build/
 audit/.zoomshot.tmp.mjs
 scratchpad/
+
+# ระบบบน INET — กุญแจ/รหัสผ่านจริง ห้าม commit
+inet/stack/.env
+inet/stack/**/.env
+inet/work/

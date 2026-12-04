@@ -6,7 +6,7 @@ import { LangProvider } from './utils/useLang.js'   // 🌐 ปุ่มสล�
 import { onMasterLoadFail } from './utils/masterCache.js'
 import { hasPendingInput } from './utils/pendingInput.js'
 import { toast } from './components/Toast'
-import { tr } from './utils/i18n';
+import { tr, getLang, enLoadFailed } from './utils/i18n';
 
 /* 🔴 โหลดทะเบียน (master) ไม่สำเร็จ = ต้องเห็นบนจอ ห้ามเงียบ (2026-10-04)
    เคส 30/09: คิวรีล้มเงียบ → ลิสต์ว่างถูก cache ทับ 4 ชม. → หน้างานนึกว่าข้อมูลหาย
@@ -252,4 +252,9 @@ createRoot(document.getElementById('root')).render(
 /* 🔴 บอกตาข่ายใน index.html ว่า "โปรแกรมขึ้นแล้ว" — ไม่ตั้งธงนี้ = ขึ้นจอ "เปิดโปรแกรมไม่สำเร็จ"
    ทับของจริงหลัง 15 วินาที · ตั้งหลัง render() เสมอ (ถึงตรงนี้ = โมดูลโหลดครบและ React เริ่มแล้ว) */
 window.__ESM_MOUNTED = true;
+
+/* 📦 เลือกอังกฤษไว้แต่โหลดพจนานุกรมไม่สำเร็จ (utils/i18n.js) = แอปขึ้นเป็นป้ายไทย — ต้องบอก ห้ามเงียบ */
+if (getLang() === 'en' && enLoadFailed()) {
+  setTimeout(() => toast.error('โหลดภาษาอังกฤษไม่สำเร็จ — แสดงเป็นภาษาไทยชั่วคราว (กดรีเฟรชเพื่อลองใหม่)'), 0);
+}
 try { document.getElementById('boot-fallback')?.remove(); } catch { /* ไม่มีตาข่าย (dev) */ }

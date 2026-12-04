@@ -33,6 +33,7 @@
 | Deploy | `docs/modules/deploy.md` |
 | 🖥️ สเปค server บริษัทที่ต้องขอ (รองรับ 10 ปี · ใบขอสำหรับยื่น IT · 2026-11-23) | `docs/modules/onprem-server-sizing.md` |
 | 🏷️ แยก frontend ของ New Model (2 เว็บจากโค้ดชุดเดียว · edition) | `docs/modules/nm-frontend-split.md` |
+| 🏢 ระบบ ESM ชุดที่ 2 บน INET (2 ฐาน Main/DR · ของเดิมห้ามแตะ · 18/11 · 2 ฐาน 04/12) | `docs/modules/inet-migration.md` |
 | 💼 RFQ / เสนอราคา — Marketing (Q-neX เฟส 1 · `/rfq` · 2026-10-30) | `docs/modules/mkt-rfq.md` |
 | 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` · `/workflow-designer` · เฟส 1 2026-11-13) | `docs/modules/e-workflow.md` |
 | 🚨 ระบบล่ม 21/10 (ช่องต่อฐานข้อมูลเต็ม) + กฎ "ถอยเมื่อ 503" | `docs/modules/conn-outage-2026-10-21.md` |
@@ -98,6 +99,7 @@
 | 🖥️ ออดิท "บัญชีกลาง (shared account) ต้องได้แค่ view" — 2026-10-13 | `docs/modules/shared-account-audit.md` |
 | 📋 รายการจุดที่ "บัญชีกลาง" ยังลบ/แก้ได้ — ให้ user ไล่ติ๊กว่าจะปิดอันไหน (2026-10-13) | `docs/modules/shared-account-risk-list.md` |
 | Shift Logic / OT — เวลากะ · OT วันหยุด · มาตรา 75 (ย้ายจาก CLAUDE.md 2026-09-23) | `docs/modules/shift-ot.md` |
+| 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ตัดตาม CC · ใบจองล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage (`/store-usage` · 2026-12-04) | `docs/modules/store-usage.md` |
 | คลังอะไหล่ (Spare Part Master) — FM-JIG-009 + Rank ตาม WI-JIG-010 (2026-08-05) | `docs/modules/spare-part-master.md` |
 | 🔍 Audit ก่อน deploy — แยกช่าง/สายสนับสนุน (`staff_kind` 3 กลุ่ม · 14/10) | `docs/modules/staff-kind-audit-14-10.md` |
 | Storage & รูปภาพ (กติกาสำคัญ — 2026-07-09) | `docs/modules/storage-images.md` |

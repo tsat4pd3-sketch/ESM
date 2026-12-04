@@ -85,6 +85,7 @@ const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
 const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
+const StoreUsage     = lazy(() => import('./pages/StoreUsage'));   // 📦 วัสดุสิ้นเปลือง + PPE ราย CC · ใบจองล่วงหน้า 1 เดือน (04/12)
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
 const WorkforceInsight = lazy(() => import('./pages/WorkforceInsight'));
@@ -241,6 +242,8 @@ export const NAV_ITEMS = [
   { to: '/transport',       icon: '🚚', label: 'มอบหมายขนส่ง (Transport)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   // เฝ้าระวังสต๊อกจับทั้ง 2 ฝั่ง (A/B เทียบ min-max ของทุกเลข · E ใบสั่งซื้อค้าง) → โผล่ทั้งสองหมวด
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
+  /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์ */
+  { to: '/store-usage',     icon: '🧰', label: 'Store Usage (วัสดุสิ้นเปลือง/PPE)', group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
   { to: '/planner-sales',   icon: '📈', label: 'Sale & Marketing',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
@@ -2604,6 +2607,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/monitoring" element={<LegacyTabRedirect to="/line-stock" tab="monitoring" subParam="mon" />} />
               <Route path="/store-monitor" element={
                 <RoleRoute path="/store-monitor" userRole={role}><StoreMonitor /></RoleRoute>
+              } />
+              <Route path="/store-usage" element={
+                <RoleRoute path="/store-usage" userRole={role}><StoreUsage /></RoleRoute>
               } />
               <Route path="/transport" element={
                 <RoleRoute path="/transport" userRole={role}><Transport /></RoleRoute>

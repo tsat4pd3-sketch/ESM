@@ -1,0 +1,545 @@
+# ══ ตั้งค่าฐาน INET ขั้นที่ 1/2: เตรียม (วางที่ ⊕ → Import YAML ได้ทุกเวลา — ยังไม่แตะฐาน) ══
+# สร้างโดย inet/stack/openshift/db-setup-job/gen.mjs — ห้ามแก้มือ
+# หลังวางแล้ว: Workloads → Secrets → esm-db-admin → Actions → Edit Secret → กรอกจากอีเมล INET → Save
+# 🔴 ต้องมี Secret esm-stack ก่อน (รหัสของ role บริการมาจาก POSTGRES_PASSWORD ในนั้น)
+# 🔴 รหัส superuser อยู่ใน Secret นี้ที่เดียว — ห้ามแปะแชท · ลบ Secret นี้ได้เมื่อตั้งค่าเสร็จ (เก็บรหัสไว้ที่อีเมล INET)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: esm-db-admin
+type: Opaque
+stringData:
+  PGHOST: "ใส่ค่า (ที่อยู่ VIP จากอีเมล INET)"
+  PGPORT: "5432"
+  PGUSER: "ใส่ค่า (superuser จากอีเมล INET)"
+  PGPASSWORD: "ใส่ค่า"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: esm-db-setup-sql
+data:
+  01_roles.sql: |
+    -- ══ ① ตั้ง role/schema ของชั้นบริการ บน PostgreSQL ธรรมดาของ INET (2 ฐาน · 2026-12-04) ══════════
+    -- ใครรัน: INET (ต้องเป็น superuser) · รัน **2 รอบ** — รอบแรกต่อฐาน thai_summit_esm · รอบสองต่อ thai_summit_2
+    --          ไฟล์เดียวกันทั้ง 2 รอบ (role เป็นของทั้งเครื่อง สร้างครั้งเดียว · ส่วนที่เป็นของฐานทำซ้ำได้ไม่พัง)
+    -- ก่อนรัน: แก้บรรทัด v_pass ข้างล่าง 1 จุด = ค่า POSTGRES_PASSWORD ใน .env จาก `node inet/stack/gen-keys.mjs`
+    --          (ห้าม commit ไฟล์ที่กรอกรหัสแล้ว · ห้ามแปะแชท)
+    --
+    -- 🔴 ไฟล์นี้ "ไม่ปิด RLS" และ "ไม่ให้แอปต่อด้วย superuser" — ทำแบบเดียวกับ Supabase จริงทุกตัวที่วัดมา 04/12:
+    --    แอป → PostgREST ต่อด้วย authenticator (NOINHERIT · ไม่มีสิทธิ์อะไรเอง) → SET ROLE เป็น anon/authenticated
+    --    ตาม JWT ของคนที่ยิงมา ⇒ policy 447+230 ตัวที่ใช้ auth.uid() ทำงานเหมือนเดิมเป๊ะ
+    --    ข้อยกเว้นเดียว: supabase_admin (superuser) ใช้กับ "จอสด realtime" ตัวเดียว เหมือน Supabase self-host ทางการ
+    --    — realtime ต้องอ่าน WAL (replication slot) · ตัวมันเองกรองแถวตาม RLS ของผู้ subscribe ทุกครั้ง
+    --    INET ไม่ยอมให้ superuser = ข้ามส่วน supabase_admin ได้ ระบบยังใช้ได้ แค่จอสดไม่อัปเดตเอง
+    -- ══════════════════════════════════════════════════════════════════════════════════════════════════
+
+    do $$
+    declare
+      v_pass text := 'ใส่ POSTGRES_PASSWORD จาก .env';   -- ← แก้ตรงนี้จุดเดียว
+      r text;
+    begin
+      if not (select rolsuper from pg_roles where rolname = current_user) then
+        raise exception 'ต้องรันด้วย superuser (ตอนนี้เป็น %)', current_user;
+      end if;
+      if v_pass like 'ใส่%' or length(v_pass) < 24 then
+        raise exception 'ยังไม่ได้ใส่รหัส v_pass (ต้องยาว ≥ 24 ตัว · ค่า POSTGRES_PASSWORD จาก gen-keys.mjs)';
+      end if;
+
+      -- role ที่ policy อ้างถึง (INET สร้างไว้แล้วตอน restore — ตรงนี้กันพลาดเฉยๆ)
+      foreach r in array array['anon','authenticated','service_role'] loop
+        if not exists (select 1 from pg_roles where rolname = r) then
+          execute format('create role %I nologin noinherit', r);
+        end if;
+      end loop;
+
+      -- role ที่บริการใช้ login (ค่าลอกจาก Supabase MAIN จริง 04/12)
+      if not exists (select 1 from pg_roles where rolname = 'authenticator') then
+        create role authenticator login noinherit;
+      end if;
+      if not exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
+        create role supabase_auth_admin login noinherit createrole;
+      end if;
+      if not exists (select 1 from pg_roles where rolname = 'supabase_storage_admin') then
+        create role supabase_storage_admin login noinherit createrole;
+      end if;
+      if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then
+        create role supabase_admin login superuser replication createrole createdb bypassrls;  -- realtime เท่านั้น
+      end if;
+
+      execute format('alter role authenticator          with login password %L', v_pass);
+      execute format('alter role supabase_auth_admin    with login password %L', v_pass);
+      execute format('alter role supabase_storage_admin with login password %L', v_pass);
+      execute format('alter role supabase_admin         with login password %L', v_pass);
+    end $$;
+
+    -- คุณสมบัติ role ให้ตรงกับ Supabase จริง (วัด 04/12 ทั้ง MAIN และ Product DB ค่าเดียวกัน)
+    alter role anon            nologin nobypassrls;
+    alter role authenticated   nologin nobypassrls;
+    alter role service_role    nologin bypassrls;        -- edge function ฝั่ง admin (สร้างผู้ใช้ ฯลฯ) — เหมือน cloud
+    alter role authenticator   noinherit;
+    alter role anon            set statement_timeout = '3s';
+    alter role authenticated   set statement_timeout = '8s';
+    alter role authenticator   set statement_timeout = '8s';
+    alter role authenticator   set lock_timeout = '8s';
+    alter role supabase_auth_admin    set search_path = auth;
+    alter role supabase_auth_admin    set idle_in_transaction_session_timeout = 60000;
+    alter role supabase_storage_admin set search_path = storage;
+
+    grant anon, authenticated, service_role to authenticator;   -- PostgREST สลับ role ตาม JWT
+    grant authenticator to supabase_storage_admin;               -- storage-api สลับ role ตาม JWT (cloud ทำแบบนี้)
+
+    -- ─────────── ส่วนของ "ฐานนี้" (ทำซ้ำได้) ───────────
+
+    -- schema ที่ policy/บริการต้องมองเห็น
+    grant usage on schema public     to anon, authenticated, service_role;
+    grant usage on schema extensions to anon, authenticated, service_role;
+    grant usage on schema auth       to anon, authenticated, service_role, supabase_storage_admin;
+
+    -- auth.* เป็นของ GoTrue (มันต้อง alter ตารางตอน migrate) — ย้ายเจ้าของทั้ง schema
+    alter schema auth owner to supabase_auth_admin;
+    do $$
+    declare o record;
+    begin
+      for o in select c.oid::regclass as obj, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'auth' and c.relkind in ('r','p','v','m','S') loop
+        execute format('alter %s %s owner to supabase_auth_admin',
+                       case o.relkind when 'S' then 'sequence' when 'v' then 'view' when 'm' then 'materialized view' else 'table' end, o.obj);
+      end loop;
+      for o in select p.oid::regprocedure as fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname = 'auth' loop
+        execute format('alter function %s owner to supabase_auth_admin', o.fn);
+      end loop;
+      for o in select t.oid::regtype as typ from pg_type t join pg_namespace n on n.oid = t.typnamespace
+               where n.nspname = 'auth' and t.typtype in ('e','d','c') and not exists (select 1 from pg_class c where c.reltype = t.oid) loop
+        execute format('alter type %s owner to supabase_auth_admin', o.typ);
+      end loop;
+    end $$;
+    grant execute on all functions in schema auth to anon, authenticated, service_role;   -- auth.uid()/role()/jwt()
+
+    -- GoTrue อ่านคอลัมน์ token เป็น string — NULL = login ไม่ได้ ("Database error querying schema")
+    -- ตาข่ายจากตอนซ้อม 20/11 · ของจริงเป็น '' อยู่แล้ว ⇒ ไม่เปลี่ยนค่าที่มี
+    update auth.users set
+      confirmation_token = coalesce(confirmation_token,''), recovery_token = coalesce(recovery_token,''),
+      email_change = coalesce(email_change,''), email_change_token_new = coalesce(email_change_token_new,''),
+      email_change_token_current = coalesce(email_change_token_current,''), phone_change = coalesce(phone_change,''),
+      phone_change_token = coalesce(phone_change_token,''), reauthentication_token = coalesce(reauthentication_token,''),
+      updated_at = coalesce(updated_at, created_at, now())
+    where updated_at is null or confirmation_token is null or recovery_token is null or email_change is null
+       or email_change_token_new is null or email_change_token_current is null or phone_change is null
+       or phone_change_token is null or reauthentication_token is null;
+
+    -- storage: INET ไม่ได้ย้าย schema นี้มา ⇒ สร้างว่างให้ storage-api สร้างตารางเองตอนเปิดครั้งแรก
+    -- (bucket + policy ใส่ทีหลังด้วย 03_storage_*.sql)
+    create schema if not exists storage authorization supabase_storage_admin;
+    grant usage on schema storage to anon, authenticated, service_role;
+    alter default privileges for role supabase_storage_admin in schema storage
+      grant all on tables to anon, authenticated, service_role;
+    alter default privileges for role supabase_storage_admin in schema storage
+      grant all on sequences to anon, authenticated, service_role;
+
+    -- realtime: ที่เก็บค่าของตัว realtime เอง (schema `realtime` ของมันสร้างเองตอนเปิดครั้งแรก)
+    create schema if not exists _realtime authorization supabase_admin;
+
+    -- ชื่อฐานนี้ (ไว้เช็คใน log ว่ารันครบ 2 ฐาน)
+    select current_database() as "ตั้งเสร็จที่ฐาน", now();
+  02_realtime_main.sql: |
+    -- ══ ② จอสด (realtime) — publication ของฐาน thai_summit_esm (Main · MAIN) · 2026-12-04 ══════════════════════════════
+    -- ใครรัน: INET (superuser) · ต่อฐาน **thai_summit_esm** เท่านั้น · หลัง 01_roles.sql
+    -- ต้องมีก่อน: wal_level = logical + ติดตั้ง wal2json (realtime อ่านความเปลี่ยนแปลงผ่าน plugin นี้)
+    -- รายชื่อตารางลอกจาก Supabase จริง (pg_publication_tables 04/12) — ต้องตรงกับ src/utils/realtimeTables.js
+    -- ══════════════════════════════════════════════════════════════════════════════════════════════
+    do $$
+    begin
+      if current_database() <> 'thai_summit_esm' then
+        raise exception 'ไฟล์นี้สำหรับฐาน thai_summit_esm — ตอนนี้ต่ออยู่ที่ %', current_database();
+      end if;
+      if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        create publication supabase_realtime;
+      end if;
+    end $$;
+
+    do $$
+    declare t text;
+    begin
+      foreach t in array array[
+        'public.daily_production_logs',
+        'public.four_m_logs',
+        'public.line_helpers',
+        'public.lpa_audits',
+        'public.meeting_action_items',
+        'public.notifications',
+        'public.npi_change_requests',
+        'public.npi_parts',
+        'public.npi_tasks',
+        'public.ojt_trainings',
+        'public.pe_change_requests',
+        'public.qa_capa',
+        'public.qa_customer_claims',
+        'public.qa_fme_obligations',
+        'public.qa_inspection_sheets',
+        'public.qa_ncr',
+        'public.role_permissions',
+        'public.user_feedback',
+        'public.wip_replenish_requests'
+      ] loop
+        if to_regclass(t) is null then
+          raise warning 'ไม่มีตาราง % ในฐานนี้ — ข้าม', t;
+        elsif not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+                          and format('%I.%I', schemaname, tablename) = t) then
+          execute format('alter publication supabase_realtime add table %s', t);
+        end if;
+      end loop;
+    end $$;
+
+    select count(*) as "ตารางในจอสด" from pg_publication_tables where pubname = 'supabase_realtime';
+  02_realtime_dr.sql: |
+    -- ══ ② จอสด (realtime) — publication ของฐาน thai_summit_2 (DR · Product DB) · 2026-12-04 ══════════════════════════════
+    -- ใครรัน: INET (superuser) · ต่อฐาน **thai_summit_2** เท่านั้น · หลัง 01_roles.sql
+    -- ต้องมีก่อน: wal_level = logical + ติดตั้ง wal2json (realtime อ่านความเปลี่ยนแปลงผ่าน plugin นี้)
+    -- รายชื่อตารางลอกจาก Supabase จริง (pg_publication_tables 04/12) — ต้องตรงกับ src/utils/realtimeTables.js
+    -- ══════════════════════════════════════════════════════════════════════════════════════════════
+    do $$
+    begin
+      if current_database() <> 'thai_summit_2' then
+        raise exception 'ไฟล์นี้สำหรับฐาน thai_summit_2 — ตอนนี้ต่ออยู่ที่ %', current_database();
+      end if;
+      if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        create publication supabase_realtime;
+      end if;
+    end $$;
+
+    do $$
+    declare t text;
+    begin
+      foreach t in array array[
+        'public.child_lot_requests',
+        'public.defect_logs',
+        'public.downtime_logs',
+        'public.improvements',
+        'public.inspections',
+        'public.kanban_scans',
+        'public.kanban_standards',
+        'public.kanban_targets',
+        'public.line_stock_transactions',
+        'public.material_requests',
+        'public.monitor_board_parts',
+        'public.monitor_boards',
+        'public.monitor_cells',
+        'public.mtn_orders',
+        'public.plating_orders',
+        'public.prod_orders',
+        'public.production_sessions',
+        'public.quality_bin_records',
+        'public.rack_requests',
+        'public.scrap_reports',
+        'public.stock_receipts'
+      ] loop
+        if to_regclass(t) is null then
+          raise warning 'ไม่มีตาราง % ในฐานนี้ — ข้าม', t;
+        elsif not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+                          and format('%I.%I', schemaname, tablename) = t) then
+          execute format('alter publication supabase_realtime add table %s', t);
+        end if;
+      end loop;
+    end $$;
+
+    select count(*) as "ตารางในจอสด" from pg_publication_tables where pubname = 'supabase_realtime';
+  03_storage_main.sql: |
+    -- ══ ③ ที่เก็บไฟล์ (storage) — bucket + policy ของฐาน thai_summit_esm (Main · MAIN) · 2026-12-04 ════════════════════
+    -- ใครรัน: INET (superuser) · ต่อฐาน **thai_summit_esm** เท่านั้น
+    -- ⏱️ รัน "หลัง" เปิด container storage ของฐานนี้ครั้งแรก (ตัวนั้นสร้างตาราง storage.* เอง) — ก่อนหน้านั้นจะ error
+    -- bucket + policy ลอกจาก Supabase จริง 04/12 (storage.buckets · pg_policies) — ทำซ้ำได้ไม่พัง
+    -- ไฟล์จริง (1,048 ไฟล์) ย้ายแยก — ไฟล์นี้แค่เตรียมที่ + กฎสิทธิ์ให้ตรงของเดิม
+    -- ══════════════════════════════════════════════════════════════════════════════════════════════
+    do $$
+    begin
+      if current_database() <> 'thai_summit_esm' then
+        raise exception 'ไฟล์นี้สำหรับฐาน thai_summit_esm — ตอนนี้ต่ออยู่ที่ %', current_database();
+      end if;
+      if to_regclass('storage.objects') is null then
+        raise exception 'ยังไม่มี storage.objects — เปิด container storage ของฐานนี้ให้ขึ้นก่อน 1 ครั้ง แล้วรันใหม่';
+      end if;
+    end $$;
+
+    -- policy อ้าง has_perm() / profiles แบบไม่ระบุ schema ⇒ ต้องให้หาเจอใน public ตอนสร้าง
+    set search_path = public, storage, extensions;
+    alter table storage.objects enable row level security;
+    alter table storage.buckets enable row level security;
+
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+      ('part-images','part-images',true,5242880,array['image/jpeg','image/png','image/webp','image/gif']),
+      ('employee-photos','employee-photos',true,5242880,null),
+      ('signatures','signatures',true,null,null),
+      ('four-m-images','four-m-images',true,5242880,array['image/jpeg','image/png','image/webp','image/heic']),
+      ('pm-images','pm-images',false,5242880,array['image/jpeg','image/png','image/webp']),
+      ('qa-drawings','qa-drawings',true,null,null),
+      ('avatars','avatars',true,2097152,array['image/jpeg','image/png','image/webp']),
+      ('pe-images','pe-images',true,5242880,array['image/jpeg','image/png','image/webp','image/gif']),
+      ('npi-files','npi-files',true,20971520,array['application/pdf','image/jpeg','image/png','image/webp','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.presentationml.presentation']),
+      ('feedback-images','feedback-images',true,5242880,array['image/jpeg','image/png','image/webp']),
+      ('action-images','action-images',true,5242880,array['image/jpeg','image/png','image/webp','image/gif']),
+      ('ojt-files','ojt-files',true,20971520,array['application/pdf','image/jpeg','image/png','image/webp','image/gif','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.presentationml.presentation']),
+      ('mkt-files','mkt-files',true,52428800,null),
+      ('act-public','act-public',true,20971520,array['application/pdf']),
+      ('wi-images','wi-images',true,null,null)
+    on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+    -- policy 55 ตัว (ทำซ้ำได้: ลบชื่อเดิมก่อนสร้าง)
+    do $$ declare p text; begin
+      for p in select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' loop
+        execute format('drop policy %I on storage.objects', p);
+      end loop;
+    end $$;
+    create policy "Allow authenticated uploads" on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'employee-photos'::text));
+    create policy "Allow public viewing" on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'employee-photos'::text));
+    create policy "Public Access" on storage.objects as PERMISSIVE for ALL to authenticated using ((bucket_id = 'employee-photos'::text));
+    create policy "Signatures publicly readable" on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'signatures'::text));
+    create policy "Users can manage own signature" on storage.objects as PERMISSIVE for ALL to public using (((bucket_id = 'signatures'::text) AND ((auth.uid())::text = (storage.foldername(name))[1]))) with check (((bucket_id = 'signatures'::text) AND ((auth.uid())::text = (storage.foldername(name))[1])));
+    create policy act_public_delete on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'act-public'::text) AND ( SELECT has_perm('act_5s:manage'::text) AS has_perm)));
+    create policy act_public_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'act-public'::text));
+    create policy act_public_update on storage.objects as PERMISSIVE for UPDATE to authenticated using (((bucket_id = 'act-public'::text) AND ( SELECT has_perm('act_5s:manage'::text) AS has_perm)));
+    create policy act_public_write on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'act-public'::text) AND ( SELECT has_perm('act_5s:manage'::text) AS has_perm)));
+    create policy action_images_delete on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'action-images'::text));
+    create policy action_images_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'action-images'::text));
+    create policy action_images_update on storage.objects as PERMISSIVE for UPDATE to authenticated using ((bucket_id = 'action-images'::text)) with check ((bucket_id = 'action-images'::text));
+    create policy action_images_write on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'action-images'::text));
+    create policy "auth delete part-images" on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'part-images'::text));
+    create policy "auth upload part-images" on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'part-images'::text));
+    create policy avatars_own_delete on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+    create policy avatars_own_insert on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+    create policy avatars_own_update on storage.objects as PERMISSIVE for UPDATE to authenticated using (((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))) with check (((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+    create policy avatars_public_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'avatars'::text));
+    create policy emp_signature_delete on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'signatures'::text) AND ((storage.foldername(name))[1] = 'emp'::text) AND ( SELECT has_perm('employees:edit'::text) AS has_perm)));
+    create policy emp_signature_insert on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'signatures'::text) AND ((storage.foldername(name))[1] = 'emp'::text) AND ( SELECT has_perm('employees:edit'::text) AS has_perm)));
+    create policy emp_signature_update on storage.objects as PERMISSIVE for UPDATE to authenticated using (((bucket_id = 'signatures'::text) AND ((storage.foldername(name))[1] = 'emp'::text) AND ( SELECT has_perm('employees:edit'::text) AS has_perm)));
+    create policy feedback_images_delete on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'feedback-images'::text) AND (((storage.foldername(name))[1] = (auth.uid())::text) OR (EXISTS ( SELECT 1
+       FROM profiles p
+      WHERE ((p.id = auth.uid()) AND (p.role = ANY (ARRAY['admin'::user_role, 'manager'::user_role]))))))));
+    create policy feedback_images_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'feedback-images'::text));
+    create policy feedback_images_write on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'feedback-images'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+    create policy four_m_images_insert on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'four-m-images'::text));
+    create policy four_m_images_select on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'four-m-images'::text));
+    create policy mkt_files_delete on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'mkt-files'::text));
+    create policy mkt_files_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'mkt-files'::text));
+    create policy mkt_files_update on storage.objects as PERMISSIVE for UPDATE to authenticated using ((bucket_id = 'mkt-files'::text));
+    create policy mkt_files_write on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'mkt-files'::text));
+    create policy npi_files_delete on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'npi-files'::text));
+    create policy npi_files_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'npi-files'::text));
+    create policy npi_files_update on storage.objects as PERMISSIVE for UPDATE to authenticated using ((bucket_id = 'npi-files'::text));
+    create policy npi_files_write on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'npi-files'::text));
+    create policy ojt_files_delete on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'ojt-files'::text));
+    create policy ojt_files_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'ojt-files'::text));
+    create policy ojt_files_update on storage.objects as PERMISSIVE for UPDATE to authenticated using ((bucket_id = 'ojt-files'::text));
+    create policy ojt_files_write on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'ojt-files'::text));
+    create policy pe_images_delete on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'pe-images'::text));
+    create policy pe_images_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'pe-images'::text));
+    create policy pe_images_update on storage.objects as PERMISSIVE for UPDATE to authenticated using ((bucket_id = 'pe-images'::text));
+    create policy pe_images_write on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'pe-images'::text));
+    create policy pm_images_authenticated_delete on storage.objects as PERMISSIVE for DELETE to authenticated using ((bucket_id = 'pm-images'::text));
+    create policy pm_images_authenticated_insert on storage.objects as PERMISSIVE for INSERT to authenticated with check ((bucket_id = 'pm-images'::text));
+    create policy pm_images_authenticated_select on storage.objects as PERMISSIVE for SELECT to authenticated using ((bucket_id = 'pm-images'::text));
+    create policy pm_images_authenticated_update on storage.objects as PERMISSIVE for UPDATE to authenticated using ((bucket_id = 'pm-images'::text));
+    create policy "public read storage" on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'part-images'::text));
+    create policy qa_drawings_delete on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'qa-drawings'::text) AND ( SELECT has_perm('qa:manage'::text) AS has_perm)));
+    create policy qa_drawings_insert on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'qa-drawings'::text) AND ( SELECT has_perm('qa:manage'::text) AS has_perm)));
+    create policy qa_drawings_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'qa-drawings'::text));
+    create policy qa_drawings_update on storage.objects as PERMISSIVE for UPDATE to authenticated using (((bucket_id = 'qa-drawings'::text) AND ( SELECT has_perm('qa:manage'::text) AS has_perm)));
+    create policy wi_images_read on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'wi-images'::text));
+    create policy wi_images_update on storage.objects as PERMISSIVE for UPDATE to authenticated using (((bucket_id = 'wi-images'::text) AND has_perm('wi:edit'::text)));
+    create policy wi_images_write on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'wi-images'::text) AND has_perm('wi:edit'::text)));
+
+    reset search_path;
+    select (select count(*) from storage.buckets) as "bucket (ต้อง 15)",
+           (select count(*) from pg_policies where schemaname = 'storage') as "policy (ต้อง 55)";
+  03_storage_dr.sql: |
+    -- ══ ③ ที่เก็บไฟล์ (storage) — bucket + policy ของฐาน thai_summit_2 (DR · Product DB) · 2026-12-04 ════════════════════
+    -- ใครรัน: INET (superuser) · ต่อฐาน **thai_summit_2** เท่านั้น
+    -- ⏱️ รัน "หลัง" เปิด container storage ของฐานนี้ครั้งแรก (ตัวนั้นสร้างตาราง storage.* เอง) — ก่อนหน้านั้นจะ error
+    -- bucket + policy ลอกจาก Supabase จริง 04/12 (storage.buckets · pg_policies) — ทำซ้ำได้ไม่พัง
+    -- ไฟล์จริง (10,951 ไฟล์) ย้ายแยก — ไฟล์นี้แค่เตรียมที่ + กฎสิทธิ์ให้ตรงของเดิม
+    -- ══════════════════════════════════════════════════════════════════════════════════════════════
+    do $$
+    begin
+      if current_database() <> 'thai_summit_2' then
+        raise exception 'ไฟล์นี้สำหรับฐาน thai_summit_2 — ตอนนี้ต่ออยู่ที่ %', current_database();
+      end if;
+      if to_regclass('storage.objects') is null then
+        raise exception 'ยังไม่มี storage.objects — เปิด container storage ของฐานนี้ให้ขึ้นก่อน 1 ครั้ง แล้วรันใหม่';
+      end if;
+    end $$;
+
+    -- policy อ้าง has_perm() / profiles แบบไม่ระบุ schema ⇒ ต้องให้หาเจอใน public ตอนสร้าง
+    set search_path = public, storage, extensions;
+    alter table storage.objects enable row level security;
+    alter table storage.buckets enable row level security;
+
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+      ('product-images','product-images',true,null,null),
+      ('jig-images','jig-images',true,41943040,array['image/jpeg','image/png','image/webp','image/gif','model/gltf-binary','application/octet-stream']),
+      ('improvement-images','improvement-images',true,5242880,null),
+      ('mtn-images','mtn-images',true,5242880,null),
+      ('demand-mail','demand-mail',false,20971520,null),
+      ('quality-images','quality-images',true,5242880,null)
+    on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+    -- policy 20 ตัว (ทำซ้ำได้: ลบชื่อเดิมก่อนสร้าง) · DR = anon เสมอ (กฎเหล็ก supabaseDR) ⇒ policy เปิดให้ anon ตามของเดิม
+    do $$ declare p text; begin
+      for p in select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' loop
+        execute format('drop policy %I on storage.objects', p);
+      end loop;
+    end $$;
+    create policy anon_delete_improvement_images on storage.objects as PERMISSIVE for DELETE to public using ((bucket_id = 'improvement-images'::text));
+    create policy anon_delete_jig_images on storage.objects as PERMISSIVE for DELETE to anon, authenticated using ((bucket_id = 'jig-images'::text));
+    create policy anon_delete_product_images on storage.objects as PERMISSIVE for DELETE to anon, authenticated using ((bucket_id = 'product-images'::text));
+    create policy anon_update_improvement_images on storage.objects as PERMISSIVE for UPDATE to public using ((bucket_id = 'improvement-images'::text));
+    create policy anon_update_jig_images on storage.objects as PERMISSIVE for UPDATE to anon, authenticated using ((bucket_id = 'jig-images'::text)) with check ((bucket_id = 'jig-images'::text));
+    create policy anon_upload_improvement_images on storage.objects as PERMISSIVE for INSERT to public with check ((bucket_id = 'improvement-images'::text));
+    create policy anon_upload_jig_images on storage.objects as PERMISSIVE for INSERT to anon, authenticated with check ((bucket_id = 'jig-images'::text));
+    create policy anon_upload_product_images on storage.objects as PERMISSIVE for INSERT to anon, authenticated with check ((bucket_id = 'product-images'::text));
+    create policy demand_mail_read on storage.objects as PERMISSIVE for SELECT to anon, authenticated using (false);
+    create policy mtn_images_delete on storage.objects as PERMISSIVE for DELETE to anon, authenticated using ((bucket_id = 'mtn-images'::text));
+    create policy mtn_images_insert on storage.objects as PERMISSIVE for INSERT to anon, authenticated with check ((bucket_id = 'mtn-images'::text));
+    create policy mtn_images_read on storage.objects as PERMISSIVE for SELECT to anon, authenticated using ((bucket_id = 'mtn-images'::text));
+    create policy mtn_images_update on storage.objects as PERMISSIVE for UPDATE to anon, authenticated using ((bucket_id = 'mtn-images'::text)) with check ((bucket_id = 'mtn-images'::text));
+    create policy public_read_improvement_images on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'improvement-images'::text));
+    create policy public_read_jig_images on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'jig-images'::text));
+    create policy public_read_product_images on storage.objects as PERMISSIVE for SELECT to public using ((bucket_id = 'product-images'::text));
+    create policy quality_images_delete on storage.objects as PERMISSIVE for DELETE to anon, authenticated using ((bucket_id = 'quality-images'::text));
+    create policy quality_images_insert on storage.objects as PERMISSIVE for INSERT to anon, authenticated with check ((bucket_id = 'quality-images'::text));
+    create policy quality_images_read on storage.objects as PERMISSIVE for SELECT to anon, authenticated using ((bucket_id = 'quality-images'::text));
+    create policy quality_images_update on storage.objects as PERMISSIVE for UPDATE to anon, authenticated using ((bucket_id = 'quality-images'::text)) with check ((bucket_id = 'quality-images'::text));
+
+    reset search_path;
+    select (select count(*) from storage.buckets) as "bucket (ต้อง 6)",
+           (select count(*) from pg_policies where schemaname = 'storage') as "policy (ต้อง 20)";
+  90_verify.sql: |
+    -- ══ ตรวจผล — รันได้ทุกเมื่อ (อ่านอย่างเดียว · ยกเว้นสร้าง slot ชั่วคราวที่หายเองเมื่อจบ session) ══
+    -- รันทีละฐาน: thai_summit_esm แล้ว thai_summit_2 · ทุกแถวต้องขึ้น ✅ (⚠️ = ยังไม่บล็อก แต่ฟีเจอร์นั้นไม่ทำงาน)
+
+    with chk(lv, item, ok, note) as (
+      select 'ต้องมี', 'role authenticator login + noinherit',
+             exists (select 1 from pg_roles where rolname = 'authenticator' and rolcanlogin and not rolinherit), 'API ต่อฐานด้วยตัวนี้'
+      union all select 'ต้องมี', 'authenticator เป็นสมาชิก anon/authenticated/service_role',
+             (select count(*) = 3 from pg_auth_members m join pg_roles a on a.oid = m.roleid join pg_roles b on b.oid = m.member
+               where b.rolname = 'authenticator' and a.rolname in ('anon','authenticated','service_role')), 'สลับ role ตาม JWT'
+      union all select 'ต้องมี', 'anon/authenticated ไม่ bypass RLS',
+             not exists (select 1 from pg_roles where rolname in ('anon','authenticated','authenticator') and (rolbypassrls or rolsuper)), '🔴 ห้าม bypass'
+      union all select 'ต้องมี', 'service_role bypassrls (เหมือน cloud)',
+             exists (select 1 from pg_roles where rolname = 'service_role' and rolbypassrls and not rolcanlogin), 'edge function ฝั่ง admin'
+      union all select 'ต้องมี', 'role supabase_auth_admin / supabase_storage_admin login ได้',
+             (select count(*) = 2 from pg_roles where rolname in ('supabase_auth_admin','supabase_storage_admin') and rolcanlogin), 'login · ไฟล์'
+      union all select 'ต้องมี', 'schema auth เป็นของ supabase_auth_admin',
+             (select pg_get_userbyid(nspowner) = 'supabase_auth_admin' from pg_namespace where nspname = 'auth'), 'GoTrue migrate ได้'
+      union all select 'ต้องมี', 'auth.users มีข้อมูล',
+             (select count(*) > 0 from auth.users), 'ผู้ใช้เดิม login ด้วยรหัสเดิม (ฐาน DR อาจเป็น 0 ได้ ไม่เป็นไร)'
+      union all select 'ต้องมี', 'schema storage + _realtime มีแล้ว',
+             (select count(*) = 2 from pg_namespace where nspname in ('storage','_realtime')), '01_roles.sql'
+      union all select 'ต้องมี', 'RLS ยังเปิดอยู่ (ตาราง public ที่เปิด RLS)',
+             (select count(*) > 150 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity), '🔴 ห้ามปิด RLS'
+      union all select 'จอสด', 'wal_level = logical', current_setting('wal_level') = 'logical', 'ตั้งใน postgresql.conf + restart'
+      union all select 'จอสด', 'role supabase_admin (superuser) สำหรับ realtime',
+             exists (select 1 from pg_roles where rolname = 'supabase_admin' and rolcanlogin and rolsuper), 'ใช้กับ realtime ตัวเดียว'
+      union all select 'จอสด', 'publication supabase_realtime มีตาราง',
+             (select count(*) > 0 from pg_publication_tables where pubname = 'supabase_realtime'), '02_realtime_*.sql'
+      union all select 'ไฟล์', 'bucket ครบ (Main 15 · DR 6)',
+             case when to_regclass('storage.buckets') is null then false
+                  else (xpath('/row/c/text()', query_to_xml('select count(*) as c from storage.buckets', false, false, '')))[1]::text::int
+                       = case current_database() when 'thai_summit_esm' then 15 when 'thai_summit_2' then 6 else -1 end end,
+             '03_storage_*.sql (หลังเปิด storage ครั้งแรก)'
+      union all select 'งานตั้งเวลา', 'มี pg_cron ให้ติดตั้ง',
+             exists (select 1 from pg_available_extensions where name = 'pg_cron'), 'ไม่มี = cron 26 งานไม่ทำงาน'
+      union all select 'แจ้งเตือน', 'มี pg_net ให้ติดตั้ง',
+             exists (select 1 from pg_available_extensions where name = 'pg_net'), 'ไม่มี = แจ้งเตือน push/4M ไม่ออก (การบันทึกไม่พัง)'
+    )
+    select case when ok then '✅' when lv in ('ต้องมี') then '❌' else '⚠️' end as ผล,
+           current_database() as ฐาน, lv as หมวด, item as รายการ, note as หมายเหตุ
+    from chk;
+
+    -- wal2json (ตัวที่ realtime ใช้อ่านความเปลี่ยนแปลง) — ลองสร้าง slot ชั่วคราว (หายเองเมื่อจบ session)
+    do $$
+    begin
+      if current_setting('wal_level') <> 'logical' then
+        raise notice '⚠️ wal_level ยังไม่ใช่ logical — ข้ามการลอง wal2json';
+        return;
+      end if;
+      perform pg_create_logical_replication_slot('esm_probe_' || pg_backend_pid(), 'wal2json', true);
+      raise notice '✅ wal2json ใช้ได้';
+    exception when others then
+      raise notice '❌ wal2json ใช้ไม่ได้: % — ต้องติดตั้งแพ็กเกจ wal2json ของ PostgreSQL รุ่นนี้', sqlerrm;
+    end $$;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: esm-db-setup-script
+data:
+  run-setup.sh: |
+    #!/usr/bin/env bash
+    # ══ ตัวรัน SQL ตั้งค่าฐาน INET จากในโปรเจค (แทนให้ INET รันเอง · 04/12/2026) ══
+    # STEP=roles   → 01_roles.sql (ทั้ง 2 ฐาน) + 02_realtime_* + 90_verify     (ครั้งแรก)
+    # STEP=storage → 03_storage_main/dr.sql + 90_verify   (หลัง esm-storage / esm-dr-storage ขึ้นแล้ว)
+    # STEP=verify  → 90_verify.sql ทั้ง 2 ฐาน (อ่านอย่างเดียว · รันกี่ครั้งก็ได้)
+    # 🔴 ห้ามพิมพ์รหัสผ่านลง log — ไม่ใช้ psql -a/-e · ขั้น roles ใช้ VERBOSITY=terse (ไม่โชว์บรรทัด SQL ที่มีรหัส)
+    # 🔴 ปลายทางห้ามเป็น Supabase เดิม
+    set -euo pipefail
+    die() { echo "❌ $*"; exit 1; }
+
+    STEP="${STEP:-verify}"
+    MAIN_DB="${DB_NAME_MAIN:-thai_summit_esm}"
+    DR_DB="${DB_NAME_DR:-thai_summit_2}"
+
+    for v in PGHOST PGUSER PGPASSWORD; do
+      val="${!v:-}"
+      case "$val" in ""|*ใส่ค่า*) die "ยังไม่ได้กรอก $v ใน Secret esm-db-admin (Workloads → Secrets)";; esac
+    done
+    case "$PGHOST" in *supabase.co*|*supabase.com*|*ewhdfqwfwofivojtsizn*|*eyhclzkifitbhbljgoav*)
+      die "PGHOST ชี้ Supabase เดิม — หยุด ไม่ทำอะไรทั้งสิ้น";; esac
+    export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-db-setup
+
+    # ── 1. ทดสอบเชื่อมต่อทั้ง 2 ฐาน ──
+    for db in "$MAIN_DB" "$DR_DB"; do
+      if out=$(psql -X -At -d "$db" -c "select current_setting('server_version') || ' · user ' || current_user || ' · superuser=' || (select rolsuper from pg_roles where rolname = current_user) || ' · wal_level=' || current_setting('wal_level')" 2>&1); then
+        echo "✅ ต่อฐาน $db ได้ — PostgreSQL $out"
+      else
+        echo "❌ ต่อฐาน $db ไม่ได้: $(echo "$out" | head -3)"
+        echo "   timeout/refused = container ยังต่อถึง $PGHOST:$PGPORT ไม่ได้ (แจ้ง INET เปิด pg_hba/firewall)"
+        echo "   password authentication failed = รหัสใน Secret esm-db-admin ผิด"
+        exit 1
+      fi
+    done
+
+    run() { # run <ฐาน> <ไฟล์> [ป้าย]
+      echo; echo "════ ${3:-$2} @ $1 ════"
+      psql -X -v ON_ERROR_STOP=1 -v VERBOSITY=terse -d "$1" -f "$2"
+    }
+    verify() {
+      run "$MAIN_DB" /sql/90_verify.sql "90_verify (Main)"
+      run "$DR_DB" /sql/90_verify.sql "90_verify (DR)"
+    }
+
+    case "$STEP" in
+      roles)
+        su=$(psql -X -At -d "$MAIN_DB" -c "select rolsuper from pg_roles where rolname = current_user")
+        [ "$su" = "t" ] || die "$PGUSER ไม่ใช่ superuser — 01_roles.sql ต้องใช้ superuser (ตั้ง BYPASSRLS/ย้ายเจ้าของ schema auth)"
+        pw="${POSTGRES_PASSWORD:-}"
+        [[ "$pw" =~ ^[A-Za-z0-9_-]{24,}$ ]] || die "POSTGRES_PASSWORD ใน Secret esm-stack ไม่ถูกแบบ (ต้องมาจาก gen-keys.mjs · ยาว ≥ 24)"
+        sed "s/'ใส่ POSTGRES_PASSWORD จาก .env'/'${pw}'/" /sql/01_roles.sql > /tmp/01_roles.sql
+        grep -q "ใส่ POSTGRES_PASSWORD" /tmp/01_roles.sql && die "แทนรหัสใน 01_roles.sql ไม่สำเร็จ"
+        run "$MAIN_DB" /tmp/01_roles.sql "01_roles"
+        run "$DR_DB" /tmp/01_roles.sql "01_roles"
+        rm -f /tmp/01_roles.sql
+        run "$MAIN_DB" /sql/02_realtime_main.sql "02_realtime_main"
+        run "$DR_DB" /sql/02_realtime_dr.sql "02_realtime_dr"
+        verify ;;
+      storage)
+        run "$MAIN_DB" /sql/03_storage_main.sql "03_storage_main"
+        run "$DR_DB" /sql/03_storage_dr.sql "03_storage_dr"
+        verify ;;
+      verify) verify ;;
+      *) die "STEP ต้องเป็น roles / storage / verify (ได้ \"$STEP\")" ;;
+    esac
+    echo; echo "🎉 STEP=$STEP เสร็จ — ไล่ดูผล 90_verify ข้างบน: ต้องไม่มี ❌ ในหมวด \"ต้องมี\""
