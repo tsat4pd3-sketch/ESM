@@ -41,3 +41,11 @@
 
 ## สถานะ
 - 04/12: โค้ด + migration อยู่ branch `claude/store-usage` · migration apply ที่ MAIN แล้ว 04/12 (user รันใน SQL Editor · เช็ค 9 ตาราง · RLS ครบ · `wf_check_when` คงอยู่) · หน้า `StoreUsageMockup.jsx` = ภาพตัวอย่างจากใบจริง
+
+## หน้าตา (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น" → แก้ตาม UI-CONVENTIONS §6.35 / UI-STANDARD)
+- การ์ดตัวเลขทุกแท็บ = `<KpiTile>` · แถบแจ้ง = `<NoticeBar>` · ปุ่ม = `.pg-btn` ไม่มี emoji · แท็บไม่มี emoji
+- ชิปสถานะ = พื้น `toneDim` + ตัวสี (แบบ `/line-stock`) · **ป้ายไทย** หมด / ต่ำกว่า MIN / ถึง MIN รอ PR / เกิน MAX / ปกติ
+  (คำในไฟล์สโตร์ Short/Risk/Wait PR/Over/Normal อยู่ใน tooltip + บรรทัดคำอธิบาย — สูตร `stockStatus` เดิม)
+- **ไม่เลือก CC = ภาพรวมทุก CC** (`StockOverview` / `DocOverview`) กดแถว = ลงไปที่ CC นั้น · ห้ามกลับไปเป็นจอว่าง "เลือก CC ก่อน"
+- แถบกรองเดียว: CC · เดือน (แท็บใบจอง/สโตร์) · สถานะ + ค้นหา (แท็บสต็อก) — state อยู่ที่หน้าแม่
+- รายการ = **ชื่อก่อน · `MAT xxx` ตามหลัง** (`ItemLabel`) · เรียงตามชื่อ
