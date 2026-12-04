@@ -3431,8 +3431,13 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     if (!selSession || selSession.status !== 'pending_close') return;
     // ยอดยกของกะนี้เปิดให้กะถัดไปรับได้ทันทีที่ขอปิดกะ (ไม่รอ SV) — ถ้ากะถัดไปรับไปแล้ว (status: 'imported')
     // ห้ามปฏิเสธ เพราะข้อมูลถูกใช้ไปแล้ว ย้อนกลับเป็น open เฉยๆจะทำให้ของซ้ำซ้อน/ขัดแย้งกับกะถัดไป
-    const { data: alreadyImported } = await supabaseDR.from('prod_orders')
+    // 🔴 อ่านไม่ได้ = ห้ามปฏิเสธ (refactor รอบ A 04/12) — เดิมอ่านพลาดแล้วปล่อยผ่าน = ยอดยกซ้ำกับกะถัดไป
+    const { data: alreadyImported, error: impErr } = await supabaseDR.from('prod_orders')
       .select('id').eq('session_id', selSession.id).eq('status', 'imported').limit(1);
+    if (impErr) {
+      toast.error(`${tr("ตรวจยอดยกของกะนี้ไม่สำเร็จ — ยังปฏิเสธไม่ได้ ลองใหม่อีกครั้ง")} (${impErr.message})`);
+      return;
+    }
     if (alreadyImported?.length) {
       toast.error(tr("ไม่สามารถปฏิเสธได้ — มียอดยกของกะนี้ถูกกะถัดไปรับไปแล้ว กรุณาแก้ไขร่วมกับหัวหน้ากะถัดไปก่อน"));
       return;
