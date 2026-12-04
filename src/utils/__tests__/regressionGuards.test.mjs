@@ -37,7 +37,16 @@ const DAILY_PAGE = 'src/pages/DailyReport.jsx';
 const DAILY_FILES = [DAILY_PAGE, ...readdirSync(join(ROOT, 'src/pages/dailyReport'))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `src/pages/dailyReport/${f}`)];
 const readDaily = () => DAILY_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
-const readSrc = (f) => (f === REPORT_PAGE ? readReport() : f === DAILY_PAGE ? readDaily() : readFileSync(join(ROOT, f), 'utf8'));
+/* 📦 หน้าใหญ่ที่แตกไฟล์แล้ว (refactor 04/12) — หน้าแม่ + ทุกไฟล์ในโฟลเดอร์ลูก อ่านรวมเป็นก้อนเดียว
+   ⇒ ด่านที่ grep หาโค้ดในหน้าแม่ยังเห็นโค้ดที่ย้ายไปไฟล์ลูก (ไม่งั้นผ่านเงียบ/ตกผิดๆ) · แตกหน้าใหม่ = เติมแถวที่นี่ */
+const SPLIT_PAGES = {
+  'src/pages/ProductMaster.jsx': 'src/pages/productMaster',
+};
+const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
+  .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
+const readSplit = (page) => splitFiles(page).map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
+const readSrc = (f) => (f === REPORT_PAGE ? readReport() : f === DAILY_PAGE ? readDaily()
+  : SPLIT_PAGES[f] ? readSplit(f) : readFileSync(join(ROOT, f), 'utf8'));
 
 function walk(dir, exts, out = []) {
   // `scan` ระบุ "ไฟล์เดี่ยว" ได้ด้วย (กฎบางข้อคุมเฉพาะไฟล์ของชั้นนั้นๆ ไม่ใช่ทั้งโฟลเดอร์)
@@ -4163,7 +4172,7 @@ test('🛡️ BOM: ปุ่มเปิดใบลูกต้องตัด�
    เงียบสนิท: ไม่มี error ไม่มี toast ไม่มีอะไรบนจอบอกว่ากดไปเจอใบผิด
    ⇒ `selProduct` ต้องมาจาก `products` (= dr_products) เท่านั้น                        */
 test('🛡️ /products BOM: openSheetOfMat ต้องค้นจาก products (dr_products) ไม่ใช่ items (bom_items)', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const code = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   const i = code.indexOf('const openSheetOfMat');
   assert.ok(i > 0, '\n\n❌ หา openSheetOfMat ใน ProductMaster.jsx ไม่เจอ — เปลี่ยนชื่อแล้วต้องอัปเดตด่านนี้\n');
   const fn = code.slice(i, i + 900);
@@ -4181,7 +4190,7 @@ test('🛡️ /products BOM: openSheetOfMat ต้องค้นจาก produ
    ใบพาร์ท ตอบ "พาร์ทนี้ประกอบจากอะไร" (คอยล์ 50027969) — **ถูกทั้งคู่ ไม่ใช่ขัดกัน**
    เทียบรวม = เตือนผิด 5 คู่จาก 19 (26%) · สัญญาณหลอกทำให้คนเลิกเชื่อคำเตือนทั้งจอ        */
 test('🛡️ /products BOM: ต้องส่ง isOpSheet ให้ BomTreeView (ไม่งั้นเตือนผิดที่ใบขั้นงาน)', () => {
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   assert.ok(/isOpSheet=\{/.test(page),
     '\n\n❌ ProductMaster ไม่ส่ง `isOpSheet` ให้ BomTreeView\n'
     + '   ผล: ใบขั้นงานจะขึ้น "⚠️ ต่างกัน N รายการ" ทั้งที่ 2 ใบตอบคนละคำถาม (เตือนผิด 5 คู่จาก 19)\n');
@@ -5601,7 +5610,7 @@ test('🛡️ no-shadow-candelete — ห้ามประกาศตัวแ
    เคสจริง: ใบ 20058495 ว่าง · ใบ FG 10086024 กรอก 20058498 ไว้ใต้มันแล้ว
    ⇒ ต้องถามด้วย `sheetsWithKidsOf()` (buildBomIndex) ก่อนจะประกาศว่าไม่มีลูก          */
 test('🛡️ /products BOM: ใบว่างต้องเช็ค sheetsWithKidsOf ก่อนขึ้น "ยังไม่มีพาร์ทย่อย"', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const code = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   assert.ok(/sheetsWithKidsOf/.test(code),
     '\n\n❌ ProductMaster ไม่ได้ถาม `sheetsWithKidsOf` แล้ว\n'
     + '   ทำไมผิด: `items.length === 0` = ใบนี้ว่าง ไม่ได้แปลว่าพาร์ทนี้ไม่มีลูก\n'
@@ -5664,7 +5673,7 @@ test('🛡️ manpower-flex-reference-only — จอบอร์ดกำลั
    ตั้ง pair_mat_no ก่อนชุบ↔หลังชุบ (คนละไลน์) ⇒ Daily Report เด้ง MAT คู่ให้ใบถัดไป → 12 ใบลงเป็นเลขหลังชุบทั้งกะ
    ด่าน: จุดตั้งคู่ (Product Master) + จุดผูกคู่ตอนเปิดใบ (Daily Report) ต้องผ่าน pairBlockReason() */
 test('🛡️ pair-same-line — ตั้งคู่/ผูกคู่ RH/LH ต้องผ่าน pairBlockReason()', () => {
-  const pm = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const pm = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   const dr = stripComments(readDaily());
   assert.match(pm, /pairBlockReason\(/, 'ProductMaster ต้องเช็ค pairBlockReason ก่อนบันทึก pair_mat_no');
   assert.match(dr, /pairBlockReason\(/, 'DailyReport ต้องเช็ค pairBlockReason ก่อนผูกคู่/เด้ง MAT คู่');
@@ -7136,7 +7145,7 @@ test('🛡️ row-scope-dr-products-skills — ทุกทางเขียน
     }
   }
   /* 🔴 ด่าน "2 ฝั่ง": ตอนแก้ต้องเทียบทั้งแถวเดิมและไลน์/ส่วนงานปลายทาง */
-  const pm = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const pm = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   if (!/orig && !pGuard\(orig\.line_name/.test(pm) || !/pGuard\(form\.line_name/.test(pm))
     bad.push('src/pages/ProductMaster.jsx — handleSave ต้องเช็ค 2 ฝั่ง (orig.line_name + form.line_name)');
   /* (04/12) ProductSetup ใน /daily-report ถูกลบแล้ว — ไม่มีทางเปิดจากจอตั้งแต่แยก /products (06/2026) · ทางเขียน dr_products ทางเดียว = ProductMaster ข้างบน */
@@ -9587,7 +9596,7 @@ test('🛡️ heijunka-monitor-only — /heijunka ดูอย่างเดี
    (วัดวันนั้น 31 พาร์ทโดนแบบเดียวกัน) — กฎเดียวกับ `sheetsWithKidsOf()` ใน bomTree.js    */
 test('🛡️ ความครบของสินค้า: BOM ต้องนับลูกที่ใบอื่นกรอกไว้ให้ (parent_mat) ด้วย', () => {
   const rule = stripComments(readFileSync(join(ROOT, 'src/utils/productReadiness.js'), 'utf8'));
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ProductMaster.jsx'));
 
   assert.ok(/bomElsewhere/.test(rule),
     '\n\n❌ `productReadiness` ไม่รับ `bomElsewhere` แล้ว\n'
@@ -9611,7 +9620,7 @@ test('🛡️ ความครบของสินค้า: BOM ต้อง
    ② แถวที่อยู่ในใบที่จอไม่ได้โหลด (ใบปิดใช้งาน) ตกไปอยู่ `orphans` แล้วหายจากแถบเงียบๆ
       (ของจริง: มีแม่ 7 ที่ จอขึ้น 4)                                                        */
 test('🛡️ แถบแม่ใน /products: ต้องเปิดตาม "ใบ" + ต้องนับของที่ชี้ชื่อไม่ได้', () => {
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   const bar = page.slice(page.indexOf('const parentsBar'), page.indexOf('const kidsElsewhere'));
   assert.ok(bar.length > 100, 'หา parentsBar ไม่เจอ — เปลี่ยนชื่อแล้วต้องอัปเดตด่านนี้');
 
@@ -12123,7 +12132,8 @@ const UPLOAD_SITES = {
   'src/pages/PEDocs.jsx':       { n: 1, via: 'resizeImage 2560px/q0.9 (รูปในเอกสาร PE)',   tokens: ['resizeImage'] },
   'src/pages/operator.jsx':     { n: 2, via: 'resizeImage (เอกสารอบรม · PDF ส่งดิบ ≤20MB) + ImageCropModal (รูปพนักงาน)', tokens: ['resizeImage', 'ImageCropModal'] },
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
-  'src/pages/ProductMaster.jsx':        { n: 2, via: 'ImageCropModal 480px (รูปสินค้า/พาร์ท)', tokens: ['ImageCropModal'] },
+  'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
+  'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
   'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
   'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
 
