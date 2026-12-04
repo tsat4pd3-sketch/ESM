@@ -124,3 +124,67 @@ test('ลากวาง — insertField แทรกตามตำแหน่
   assert.equal(g.fields[0].key, 'grid1');                        // รหัสพิเศษชน = ตั้งใหม่
   assert.equal(fs.length, 2);                                     // ไม่แก้ของเดิม
 });
+
+/* 🔀 แตกทางตามเงื่อนไข — ตัวอย่างเดียวกับที่จำลองบนฐานจริง 03/12 (wf_next_step / wf_check_when) */
+import { stepApplies, nextStep, whenError, flowNodes } from '../wfSchema.js';
+const BR_FORM = { fields: [
+  { key: 'typ', type: 'select', label: 'ประเภทงาน', required: true, options: ['ซ่อม', 'เปลี่ยนใหม่'] },
+  { key: 'q', type: 'yesno', label: 'ด่วน' }, { key: 't', type: 'text', label: 'เรื่อง' } ] };
+const BR_STEPS = [
+  { key: 'sv', label: 'SV', assignee: { rule: 'creator_head', levels: 1 } },
+  { key: 'mtn', label: 'ช่าง', when: { field: 'typ', op: 'eq', value: 'ซ่อม' }, assignee: { rule: 'creator_head', levels: 1 } },
+  { key: 'qa', label: 'QA', when: { field: 'typ', op: 'eq', value: 'เปลี่ยนใหม่' }, assignee: { rule: 'creator_head', levels: 1 } },
+  { key: 'mgr', label: 'ผจก', kind: 'ack', assignee: { rule: 'creator_head', levels: 2 } } ];
+
+test('แตกทาง — nextStep ตรงกับ wf_next_step (ซ่อม 0→1→3 · เปลี่ยนใหม่ 0→2→3)', () => {
+  const r = { typ: 'ซ่อม' }; const n = { typ: 'เปลี่ยนใหม่' };
+  assert.deepEqual([nextStep(BR_STEPS, r, 0), nextStep(BR_STEPS, r, 1), nextStep(BR_STEPS, r, 2), nextStep(BR_STEPS, r, 4)], [0, 1, 3, null]);
+  assert.deepEqual([nextStep(BR_STEPS, n, 1), nextStep(BR_STEPS, n, 3)], [2, 3]);
+  const ne = { when: { field: 'q', op: 'ne', value: 'yes' } };
+  assert.equal(stepApplies(ne, { q: 'no' }), true); assert.equal(stepApplies(ne, { q: 'yes' }), false); assert.equal(stepApplies(ne, {}), true);
+  // skip_if เดิม (4M ไม่ต้อง QA) — เทียบค่าตรงตัว
+  const qa = { skip_if: { field: 'requires_qa', eq: false } };
+  assert.equal(stepApplies(qa, { requires_qa: false }), false); assert.equal(stepApplies(qa, { requires_qa: true }), true); assert.equal(stepApplies(qa, {}), true);
+});
+
+test('แตกทาง — ด่านเงื่อนไขตรงกับ wf_check_when', () => {
+  assert.equal(whenError(BR_STEPS[1], BR_FORM.fields, {}), null);
+  assert.match(whenError({ when: { field: 'zz', op: 'eq', value: 'a' } }, BR_FORM.fields, {}), /ไม่มีในฟอร์ม/);
+  assert.match(whenError({ when: { field: 't', op: 'eq', value: 'a' } }, BR_FORM.fields, {}), /ใช้ได้กับช่อง/);
+  assert.match(whenError({ when: { field: 'typ', op: 'eq', value: 'x' } }, BR_FORM.fields, {}), /ไม่อยู่ในตัวเลือก/);
+  assert.match(whenError({ when: { field: 'q', op: 'eq', value: '' } }, BR_FORM.fields, {}), /ยังไม่ได้เลือกค่า/);
+  assert.match(whenError(BR_STEPS[1], BR_FORM.fields, { binding: { subject: 'grid' } }), /ใบฟอร์มทั่วไป/);
+  const base = { key: 'wf_x1', name: 'x', ownerSection: 'PD1', form: BR_FORM, startRoles: ['admin'] };
+  assert.equal(validateDefDetailed({ ...base, flow: { steps: BR_STEPS } }).filter(e => e.where === 'step').length, 0);
+  const allCond = validateDefDetailed({ ...base, flow: { steps: [BR_STEPS[1]] } }).map(e => e.msg);
+  assert.ok(allCond.some(m => /อย่างน้อย 1 ขั้นที่ไม่มีเงื่อนไข/.test(m)));
+});
+
+test('แตกทาง — flowNodes จัดขั้นติดกันที่อ้างช่องเดียวกันเป็นกล่องแยกทาง', () => {
+  assert.deepEqual(flowNodes(BR_STEPS), [
+    { kind: 'step', i: 0 },
+    { kind: 'branch', field: 'typ', start: 1, end: 2, paths: [{ value: 'ซ่อม', items: [1] }, { value: 'เปลี่ยนใหม่', items: [2] }] },
+    { kind: 'step', i: 3 },
+  ]);
+  assert.deepEqual(flowNodes([{ key: 'a' }]), [{ kind: 'step', i: 0 }]);
+  assert.equal(flowNodes([{ when: { field: 'q', op: 'ne', value: 'yes' } }])[0].kind, 'step');   // ne = ขั้นเดี่ยวมีเงื่อนไข
+});
+
+import { placeStep } from '../wfSchema.js';
+test('แตกทาง — placeStep: ย้าย/เพิ่มลงเส้นหลักหรือทางแยก + ตั้ง/ถอดเงื่อนไขให้เอง', () => {
+  const keys = (r) => r.steps.map(s => `${s.key}${s.when ? `[${s.when.value}]` : ''}`).join(' ');
+  // ผจก (3) ย้ายเข้าทาง "ซ่อม" ต่อท้ายช่าง
+  assert.equal(keys(placeStep(BR_STEPS, 3, { branch: 1, value: 'ซ่อม' })), 'sv mtn[ซ่อม] mgr[ซ่อม] qa[เปลี่ยนใหม่]');
+  // ช่าง (1) ย้ายออกมาเส้นหลักท้ายสุด → ถอดเงื่อนไข
+  const r = placeStep(BR_STEPS, 1, { main: 3 });
+  assert.equal(keys(r), 'sv qa[เปลี่ยนใหม่] mgr mtn'); assert.equal(r.index, 3);
+  // ช่างย้ายไปทาง "เปลี่ยนใหม่" ก่อน QA
+  assert.equal(keys(placeStep(BR_STEPS, 1, { branch: 1, value: 'เปลี่ยนใหม่', at: 0 })), 'sv mtn[เปลี่ยนใหม่] qa[เปลี่ยนใหม่] mgr');
+  // ขั้นใหม่ลงเส้นหลักหน้าแรก
+  const n = placeStep(BR_STEPS, null, { main: 0 }, { key: 's9', label: '' });
+  assert.equal(keys(n), 's9 sv mtn[ซ่อม] qa[เปลี่ยนใหม่] mgr'); assert.equal(n.index, 0);
+  // เป้าผิด = ของเดิม
+  assert.equal(placeStep(BR_STEPS, 1, { branch: 0, value: 'ซ่อม' }).index, -1);
+  assert.equal(placeStep(BR_STEPS, 1, { main: 9 }).index, -1);
+  assert.equal(BR_STEPS[1].when.value, 'ซ่อม');   // ไม่แก้ของเดิม
+});

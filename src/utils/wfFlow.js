@@ -3,7 +3,7 @@
    🔴 สถานะไม่รู้จัก = unknown (ห้ามเดา) · ตีกลับ = แดง · ยกเลิก = เทา · ส่งกลับแก้ = กลับมาที่ผู้เปิด
    ═══════════════════════════════════════════════════════════════════════════════════ */
 import { linearFlow } from './stepFlow.js';
-import { assigneeLabel } from './wfSchema.js';
+import { assigneeLabel, stepApplies } from './wfSchema.js';
 import { tr } from './i18n.js';
 
 export const WF_STATUS = {
@@ -33,6 +33,10 @@ export function wfFlow(inst, flow) {
       cancelled: { tone: 'none', label: 'ยกเลิก', at: stopAt },
     },
   });
+  /* 🔀 ขั้นที่เงื่อนไขไม่ผ่าน (when / skip_if) = ⏭ ข้าม — ห้ามวาด ✓ (03/12) · ไม่มีข้อมูลใบในมือ (หน้ารายการ) = ไม่ตัดสิน */
+  if (inst?.data && typeof inst.data === 'object') {
+    defSteps.forEach((s, k) => { if (!stepApplies(s, inst.data) && f.steps[k + 1]) f.steps[k + 1] = { ...f.steps[k + 1], state: 'skipped' }; });
+  }
   if (inst?.status === 'in_progress' && inst?.blocked_reason) f.waiting = `⛔ หาผู้อนุมัติไม่ได้ — ${inst.blocked_reason}`;
   return f;
 }
