@@ -17,7 +17,8 @@ kind: ConfigMap
 metadata:
   name: esm-stack-config
 data:
-  DB_HOST: "192.168.200.1"                     # VM ฐานข้อมูลของ INET (วงใน · ห้ามเปิดออกเน็ต)
+  DB_HOST: "192.168.200.10"                    # VIP ฐานข้อมูลของ INET (วงใน · ห้ามเปิดออกเน็ต · อีเมล INET 04/12)
+  DB_PORT: "5000"                              # 5000 = อ่าน/เขียน (ตัวหลัก) · 5001 = อ่านอย่างเดียว — ระบบนี้ต้องใช้ 5000 เท่านั้น
   DB_NAME_MAIN: "thai_summit_esm"              # = Supabase "MAIN" (ewhdfqwfwofivojtsizn)
   DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav)
   PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.example"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
@@ -108,6 +109,7 @@ spec:
           ports: [ { containerPort: 9999 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -116,7 +118,7 @@ spec:
             - { name: GOTRUE_API_PORT, value: "9999" }
             - { name: API_EXTERNAL_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DB_DRIVER, value: postgres }
-            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)" }
+            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
             - { name: GOTRUE_SITE_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DISABLE_SIGNUP, value: "true" }
             - { name: GOTRUE_JWT_ADMIN_ROLES, value: service_role }
@@ -146,12 +148,13 @@ spec:
           ports: [ { containerPort: 3000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
             - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             - { name: PGRST_APP_SETTINGS_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             # 🔴 ต่อด้วย authenticator (ไม่มีสิทธิ์เอง · สลับเป็น anon/authenticated ตาม JWT) — ห้ามเปลี่ยนเป็น postgres/superuser
-            - { name: PGRST_DB_URI, value: "postgres://authenticator:$(POSTGRES_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)" }
+            - { name: PGRST_DB_URI, value: "postgres://authenticator:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
             - { name: PGRST_DB_SCHEMAS, value: "public" }               # เท่า cloud (archive/storage/auth ไม่เปิดผ่าน API)
             - { name: PGRST_DB_MAX_ROWS, value: "1000" }
             - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
@@ -176,11 +179,12 @@ spec:
           ports: [ { containerPort: 3000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
             - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             - { name: PGRST_APP_SETTINGS_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
-            - { name: PGRST_DB_URI, value: "postgres://authenticator:$(POSTGRES_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)" }
+            - { name: PGRST_DB_URI, value: "postgres://authenticator:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
             - { name: PGRST_DB_SCHEMAS, value: "public" }               # เท่า cloud (archive/storage/auth ไม่เปิดผ่าน API)
             - { name: PGRST_DB_MAX_ROWS, value: "1000" }
             - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
@@ -208,6 +212,7 @@ spec:
           ports: [ { containerPort: 4000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             # 🔴 ชื่อ replication slot เป็นของทั้งเครื่อง Postgres (ไม่ใช่รายฐาน) ⇒ realtime 2 ตัวต้องคนละชื่อ
             - { name: SLOT_NAME_SUFFIX, value: main }
@@ -218,7 +223,6 @@ spec:
             - { name: RELEASE_COOKIE, valueFrom: { secretKeyRef: { name: esm-stack, key: RELEASE_COOKIE } } }
             - { name: DB_ENC_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: REALTIME_DB_ENC_KEY } } }
             - { name: PORT, value: "4000" }
-            - { name: DB_PORT, value: "5432" }
             - { name: DB_USER, value: supabase_admin }
             - { name: DB_AFTER_CONNECT_QUERY, value: "SET search_path TO _realtime" }
             - { name: ERL_AFLAGS, value: "-proto_dist inet_tcp" }
@@ -250,6 +254,7 @@ spec:
           ports: [ { containerPort: 4000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: SLOT_NAME_SUFFIX, value: dr }
             - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -259,7 +264,6 @@ spec:
             - { name: RELEASE_COOKIE, valueFrom: { secretKeyRef: { name: esm-stack, key: RELEASE_COOKIE } } }
             - { name: DB_ENC_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: REALTIME_DB_ENC_KEY } } }
             - { name: PORT, value: "4000" }
-            - { name: DB_PORT, value: "5432" }
             - { name: DB_USER, value: supabase_admin }
             - { name: DB_AFTER_CONNECT_QUERY, value: "SET search_path TO _realtime" }
             - { name: ERL_AFLAGS, value: "-proto_dist inet_tcp" }
@@ -290,6 +294,7 @@ spec:
           ports: [ { containerPort: 5000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -297,7 +302,7 @@ spec:
             - { name: SERVICE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
             - { name: AUTH_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
-            - { name: DATABASE_URL, value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)" }
+            - { name: DATABASE_URL, value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
             - { name: POSTGREST_URL, value: "http://esm-rest:3000" }
             - { name: STORAGE_PUBLIC_URL, value: "$(PUBLIC_URL)" }
             - { name: REQUEST_ALLOW_X_FORWARDED_PATH, value: "true" }
@@ -329,6 +334,7 @@ spec:
           ports: [ { containerPort: 5000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: DR_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DR_PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -336,7 +342,7 @@ spec:
             - { name: SERVICE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
             - { name: AUTH_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
-            - { name: DATABASE_URL, value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)" }
+            - { name: DATABASE_URL, value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
             - { name: POSTGREST_URL, value: "http://esm-dr-rest:3000" }
             - { name: STORAGE_PUBLIC_URL, value: "$(DR_PUBLIC_URL)" }
             - { name: REQUEST_ALLOW_X_FORWARDED_PATH, value: "true" }

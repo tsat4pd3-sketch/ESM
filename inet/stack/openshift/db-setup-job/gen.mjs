@@ -30,10 +30,10 @@ metadata:
   name: esm-db-admin
 type: Opaque
 stringData:
-  PGHOST: "ใส่ค่า (ที่อยู่ VIP จากอีเมล INET)"
-  PGPORT: "5432"
-  PGUSER: "ใส่ค่า (superuser จากอีเมล INET)"
-  PGPASSWORD: "ใส่ค่า"
+  PGHOST: "192.168.200.10"        # VIP จากอีเมล INET 04/12
+  PGPORT: "5000"                  # 5000 = อ่าน/เขียน · ห้ามใช้ 5001 (อ่านอย่างเดียว)
+  PGUSER: "thaisummit_admin"      # account Database Administration (ไม่ใช่ thaisummit_app)
+  PGPASSWORD: "ใส่ค่า (รหัสของ thaisummit_admin จากอีเมล INET)"
 ---
 ${cm('esm-db-setup-sql', sqlFiles.map((f) => [f, read(join(plain, f))]))}---
 ${cm('esm-db-setup-script', [['run-setup.sh', read(join(here, 'run-setup.sh'))]])}`;
