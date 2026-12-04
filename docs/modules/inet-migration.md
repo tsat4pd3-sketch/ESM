@@ -1,0 +1,246 @@
+# 🏢 ย้ายทั้งระบบขึ้น INET — ระบบชุดที่ 2 (one stop service) · เริ่ม 18/11/2026
+
+> โหลด**เฉพาะเมื่อแตะงานย้ายขึ้น INET** · ของเดิม (Render + Supabase 2 project) **ยังเป็นระบบจริง** จนกว่า user สั่งสลับ
+
+## 1. โจทย์ + สิ่งที่ user ตัดสินแล้ว (18/11)
+
+| คำถาม | คำตอบ user |
+|---|---|
+| ย้ายอะไร | **ทั้งระบบ** — หน้าเว็บ + ฐานข้อมูล + login + ไฟล์ + realtime + edge function ไปอยู่ INET ที่เดียว ("one stop service") |
+| วิธี | **ยกชุดเดิมไปรันบน INET** (โปรแกรม open source ชุดเดียวกับ Supabase) — **ไม่เขียนหลังบ้านใหม่** |
+| ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · 🔁 **04/12: ชุดทดลองใช้ 2 ฐานแยกตามที่ INET copy ไว้** (§12) |
+| ของเดิม | **ห้ามแตะ** — รันต่อเหมือนเดิม · ชุด INET มีไว้ลองใช้ + ให้ผู้บริหารเห็นก่อนขออนุมัติย้าย |
+| ข้อมูล | ยกของเก่าไป**ครบ ไม่ตกหล่น** |
+
+🔴 **กฎ "ห้ามยุบ 2 project เป็น 1" ใน CLAUDE.md ยังใช้กับระบบเดิม** — การรวมเกิดเฉพาะ**ฐานใหม่บน INET**
+เมื่อ user สั่งสลับจริงค่อยแก้กฎใน CLAUDE.md ในคอมมิทเดียวกับการสลับ
+
+## 2. 🔴 กติกาความปลอดภัยของงานนี้ (ห้ามละเมิด)
+
+1. **ต่อฐานเดิมได้แค่ "อ่าน"** — สคริปต์ทุกตัวที่แตะฐานเดิมตั้ง `default_transaction_read_only=on` ·
+   ห้าม `apply_migration`/`execute_sql` ที่เขียนกับ project `ewhdfqwfwofivojtsizn` / `eyhclzkifitbhbljgoav`
+2. **สคริปต์ที่เขียนต้องปฏิเสธเป้าหมายที่เป็นของเดิม** — ปลายทางมี `supabase.co` หรือ project id เดิม = หยุดทันที
+3. **ดึงข้อมูลจากฐานเดิมนอกเวลากะ** (หลัง 17:30 / วันหยุด) — Micro instance โหลดหนักแล้วหน้างานช้า
+4. ~~ไม่ merge เข้า `main` จนกว่า user สั่ง~~ → **user สั่ง merge 04/12/2026** (ไม่กระทบเว็บ Render — ไฟล์อยู่ `inet/` `docs/` `deploy/` ที่ build เว็บไม่อ่าน) · BuildConfig ของ INET ดึงจาก `main`
+5. ห้ามย้าย Node-RED / เมล demand / Telegram webhook / GitHub Action มาชี้ INET จนกว่าวันสลับ
+
+## 3. ของที่ต้องยก (วัดจากฐานจริง 18/11)
+
+| | Main (`ewhdfqwfwofivojtsizn`) | DR (`eyhclzkifitbhbljgoav`) |
+|---|---|---|
+| PostgreSQL | 17.6 | 17.6 |
+| ขนาดฐาน | 296 MB | 353 MB |
+| ตาราง public | 157 | 197 |
+| ผู้ใช้ login (`auth.users`) | **132** | 3 (ของเก่าไม่ใช้ — ไม่ยก) |
+| bucket ไฟล์ | 13 | 6 (ชื่อไม่ชนกัน) |
+| cron | 10 งาน | 10 งาน |
+| publication realtime | `supabase_realtime` 19 ตาราง | `supabase_realtime` 21 ตาราง |
+| extension เพิ่ม | — | `pg_trgm` · `pgstattuple` |
+| vault secrets | 0 | 0 |
+
+ร่วมกัน: `plpgsql` `pg_stat_statements` `uuid-ossp` `pgcrypto` `supabase_vault` `pg_cron` `pg_net` · edge function 25 ตัวใน `supabase/functions/`
+
+## 4. ของที่ชื่อชนกัน — ตรวจครบทุกชนิดแล้ว (18/11 · อ่านอย่างเดียว)
+
+ตรวจ: ตาราง · view · sequence · index · type · ฟังก์ชัน (ชื่อ+อาร์กิวเมนต์) · policy ของ storage · schema `archive`
+**ชนจริงแค่ข้างล่างนี้ — นอกนั้นไม่มีชื่อซ้ำ**
+
+| ของที่ชน | Main | DR | วิธีจัดการ |
+|---|---|---|---|
+| ตาราง `audit_log` (+ seq/pkey/2 index) | 108,452 แถว · id สูงสุด 109,327 · identity | 97,691 แถว · id สูงสุด 154,731 · identity | **รวมเป็นตารางเดียว** — เลื่อน id ฝั่ง DR (+ค่าชดเชย) + เพิ่มคอลัมน์ `src` (`main`/`dr`) ดู §5 |
+| ตาราง `notifications` | 19,906 แถว | **0 แถว** | ทิ้งของ DR |
+| ตาราง `profiles` | 132 แถว (ตัวจริง) | 3 แถว คนละโครง | ทิ้งของ DR + ฟังก์ชัน `current_user_is_admin`/`current_user_has_department` (ใช้แค่ใน policy ของ `profiles` DR เอง) + trigger `on_auth_user_created`→`handle_new_user` บน `auth.users` ของ DR |
+| `fn_audit()` | อ่านชื่อคนจาก `auth.uid()`→`profiles` · trigger 96 ตัว | อ่านชื่อจากคอลัมน์แถว (`updated_by_name`…) + สวิตช์ `app.audit='off'` · trigger 137 ตัว | **เนื้อต่างกัน — เก็บทั้งคู่** เปลี่ยนชื่อของ DR เป็น `fn_audit_dr` (trigger ตามไปเองเพราะผูกด้วย oid) |
+| `esm_schema_overview` `esm_schema_table` `fn_set_updated_at` `norm_person_name` | ✅ | ✅ | **md5 เนื้อตรงกันเป๊ะ** → ใช้ตัวเดียว (ข้ามตอน restore ฝั่ง DR) |
+| cron `purge-audit-log` | มี | มี | เนื้อเหมือนกัน → เหลือตัวเดียว |
+| schema `archive` | 49 ชิ้น | 160 ชิ้น | ชื่อไม่ชนกัน (ตรวจแล้ว) → ยกทั้งคู่ |
+
+## 5. 🔴 กับดักที่เจอระหว่างวิเคราะห์ — ต้องจัดการ ไม่งั้นจอพัง/ข้อมูลรั่ว
+
+### 5.1 สิทธิ์อ่าน `audit_log` ไม่เท่ากัน
+- Main: policy `audit_log_read` = **`authenticated` เท่านั้น**
+- DR: policy `audit_log_read` = **`anon,authenticated`** — `src/pages/OrderTrace.jsx` + `ProductHistory.jsx`
+  อ่านผ่าน `supabaseDR` (= anon เสมอ)
+- รวมตรงๆ แล้วใช้ policy ของ Main ⇒ **2 จอนั้นว่างเปล่า** · ใช้ของ DR ⇒ **anon อ่าน audit ของ Main ได้ (พนักงาน/สิทธิ์/4M) = รั่ว**
+- ✅ ทางที่เลือก (ทดสอบผ่าน 18/11): **ตัดสินด้วยชื่อตาราง ไม่เพิ่มคอลัมน์ ไม่แก้เนื้อฟังก์ชัน DR**
+  · ตาราง `public.audit_anon_tables` = รายชื่อตาราง DR ตอนรวม (ตัด `profiles`/`notifications`/`audit_log` ออก — ชื่อชน Main)
+  · policy: `authenticated` อ่านทุกแถว · **`anon` อ่านเฉพาะ `table_name in audit_anon_tables`** = สิทธิ์เท่าเดิมทุกประการ
+  · ไม่ใช้คอลัมน์ `src` เพราะ DR มีอีก 2 ฟังก์ชันเขียน audit เอง (`fn_monitoring_orders_replace` ·
+    `fn_prod_order_cross_close_audit`) — ต้องไล่แก้เนื้อ = เสี่ยงกว่า
+  · 🔴 ตาราง DR ใหม่หลังรวม ที่จออ่าน audit ผ่าน `supabaseDR` → ต้องเติมชื่อใน `audit_anon_tables`
+
+### 5.1b FK ไป `auth.users` ของ DR
+`user_signatures.user_id` · `production_shots.created_by` ชี้ `auth.users` — ฐานรวมใช้ผู้ใช้ของ Main
+· วัด 18/11 ทั้งคู่ **0 แถว** ⇒ ไม่มีปัญหา · ถ้ามีแถวชี้ผู้ใช้ DR 3 คนเดิม → restore ล้มดังๆ (ไม่หายเงียบ)
+
+### 5.2 งานล้าง audit ฝั่ง DR
+`fn_audit_log_sweep()` (cron `audit-log-sweep`) ย้ายแถวเก่าของตารางใน `audit_log_retention` ไป `archive.audit_log_aged`
+— ตารางในทะเบียนเป็นของ DR ล้วน (customer_shipping_orders · monitor_cells · stock_receipts · jig_checkpoints)
+⇒ ทำงานบนตารางรวมได้เหมือนเดิม · `archive.audit_log_aged` ของ DR ต้องเลื่อน id ด้วยค่าชดเชยเดียวกัน
+
+### 5.3 ที่อยู่เดิมเขียนตายตัว
+- cron Main 4 งาน + DR 6 งาน เรียก `net.http_post('https://<ref>.supabase.co/functions/v1/…')` — DR มี header `Authorization` แนบ JWT เดิมด้วย
+- `supabase/migrations/` มี URL ตายตัว 28 จุด (18 Main · 10 DR) — ไม่ต้องแก้ไฟล์เก่า แต่ cron ในฐานใหม่ต้องสร้างใหม่ด้วยที่อยู่ INET
+
+### 5.4 หน้าเว็บ — ไม่ต้องแก้โค้ด
+> 🔁 04/12 แบบ 2 ฐาน (§12): DR ชี้**ลิงก์ของตัวเอง (คนละ hostname)** ไม่ใช่ที่อยู่เดียวกับ Main — ยังไม่ต้องแก้โค้ดเหมือนเดิม
+`src/supabaseClient.js` อ่าน `VITE_SUPABASE_DR_URL`/`VITE_SUPABASE_DR_KEY` อยู่แล้ว ⇒ build ชุด INET ตั้งให้ชี้ที่อยู่เดียวกับ Main
+· client DR ยังเป็น anon เหมือนเดิม (กฎเหล็ก supabaseDR ยังจริง) · ตาราง DR ยังเปิด anon เหมือนเดิม — ไม่แย่ลง ไม่ดีขึ้น
+
+## 6. ขั้นตอน (ข้ามขั้นไม่ได้)
+
+| # | งาน | สถานะ |
+|---|---|---|
+| 1 | หน้าเว็บ ESM บน INET (ต่อ Supabase เดิม) | ✅ 18/11 |
+| 2 | วิเคราะห์ของชน + ออกแบบการรวม (ไฟล์นี้) | ✅ 18/11 |
+| 3 | สคริปต์ dump (อ่านอย่างเดียว) · รวม · นับเทียบ — `inet/` | ✅ 18/11 ซ้อมผ่านบนฐานจำลอง (`inet/test/run-local-test.sh`) |
+| 4 | ซ้อมรวมด้วย**ข้อมูลจริง** (รันบน INET เป็น Job · รหัสฐานเดิมเก็บใน Secret ห้ามแปะแชท) | ⬜ |
+| 5 | ตั้ง Supabase stack บน INET (ในรั้ว vFW · §6.1) | 🟡 ชุดติดตั้งพร้อม + ซ้อมในเครื่องผ่าน (20/11 · §9) — รอ INET ส่ง VM + โซน container |
+| 6 | ยกข้อมูลรอบซ้อม + นับเทียบ 100% + ไฟล์ทุก bucket | ⬜ |
+| 7 | build หน้าเว็บชุด INET ชี้ฐาน INET · ลองใช้ · ให้ผู้บริหารดู | ⬜ |
+| 8 | วันสลับ (ถ้าอนุมัติ): หยุดบันทึก → ยกรอบสุดท้าย → นับเทียบ → ย้ายตัวส่งข้อมูลภายนอก | ⬜ |
+
+## 6.1 ✅ โครงเครือข่ายบน INET — ตกลงทาง 2 (20/11 · user + INET เห็นตรงกัน)
+
+INET เสนอ 2 ทาง (19/11) เพราะลูกค้าต้องการให้ **ฐานข้อมูลอยู่ VM แยกจากเว็บ**:
+1. ~~VM ฐานข้อมูลในรั้วส่วนตัว (vFW Dedicate) + ต่อสายข้ามมาโซน container รวม (D2D)~~
+2. ✅ **ย้าย container ของเราเข้า vFW Dedicate เดียวกับ VM ฐานข้อมูล** — ทุกอย่างอยู่ในรั้วส่วนตัวเดียว
+
+```
+             อินเทอร์เน็ต (มือถือ/คอมหน้างาน)
+                        │  HTTPS เท่านั้น
+               ┌────────▼──────── vFW Dedicate (รั้วส่วนตัว) ────────────┐
+               │  container: หน้าเว็บ ESM · API · Login · ไฟล์ · Realtime  │
+               │           │ เครือข่ายภายในรั้ว                         │
+               │  VM: PostgreSQL 17 (ฐานรวม Main + DR) — ไม่เปิดออกนอกรั้ว │
+               └──────────────────────────────────────────────────────────┘
+```
+🔴 **ฐานข้อมูลห้ามเปิดพอร์ตออกอินเทอร์เน็ต** — เบราว์เซอร์คุยกับ API เท่านั้น API คุยกับฐานข้างในรั้ว
+· หน้าเว็บที่ตั้งไว้ 18/11 (โซน container รวม) ต้องตั้งใหม่ในรั้ว — ใช้ `deploy/inet-esm.yaml` เดิม
+· VM = ติดตั้ง PostgreSQL + extension เองได้ (ยืนยันกับ INET อีกครั้ง — §7 ข้อ 1)
+
+## 7. คำถามที่ต้องให้ INET ตอบ (ก่อนขั้น 5)
+
+1. **PostgreSQL** — ใช้บริการของ INET หรือรันเป็น container เอง · เวอร์ชัน (ต้อง **17** ตรงกับของเดิม) ·
+   ติดตั้ง extension ได้ไหม: `pg_cron` `pg_net` `pg_trgm` `pgstattuple` `pgcrypto` `uuid-ossp` `supabase_vault` ·
+   ได้สิทธิ์สร้าง role/schema เองไหม (ต้องสร้าง `anon` `authenticated` `service_role` + schema `auth` `storage`)
+2. **รัน container ที่ต้องการ root ได้ไหม** (image Postgres ของ Supabase บางตัวต้องใช้ — ถ้า INET ให้ Postgres มาเองไม่ต้อง)
+3. **ดิสก์ถาวร (Persistent Volume)** ได้กี่ GB · ข้อมูลวันนี้ ~650 MB + ไฟล์ ~400 MB · โตเดือนละ ~300 MB (ขอ ≥100 GB)
+4. **ที่เก็บไฟล์แบบ S3** มีไหม (รูป/ไฟล์แนบ 19 bucket)
+5. **backup อัตโนมัติ + ซ้อมกู้คืน** ใครทำ ทำบ่อยแค่ไหน
+6. CPU/RAM ของ project · **ระบบล่มนอกเวลาทำการ ใครดูแล**
+7. ออกอินเทอร์เน็ตได้ไหม (edge function ต้องเรียก Telegram API · Web Push)
+
+## 8. สคริปต์ (`inet/`)
+
+| ไฟล์ | ทำอะไร | แตะฐานเดิม? |
+|---|---|---|
+| `lib.sh` | ด่านกลาง: ปลายทางห้ามเป็นของเดิม · session ต้นทางบังคับ read-only | — |
+| `10_dump_source.sh` | pg_dump 2 ฐาน + นับแถว/checksum **ใน snapshot เดียวกัน** + เก็บ publication/bucket/policy/cron/fn_audit | **อ่านอย่างเดียว** |
+| `20_build_target.sh` | สร้างฐานรวมจากไฟล์ (ไม่ต่อฐานเดิม) — ตัดของชน · `fn_audit_dr` · รวม audit · publication · storage policy | ไม่แตะ |
+| `sql/merge_audit.sql` | รวม `audit_log` (+1e9) · `archive.audit_log_aged` · policy anon | ไม่แตะ |
+| `30_verify.sh` | เทียบจำนวนแถว + checksum ทุกตาราง · audit แยกส่วน Main/DR · auth.users | ไม่แตะ |
+| `test/run-local-test.sh` | ซ้อมทั้งท่อบนฐานจำลอง + พิสูจน์ตัวตรวจจับของหายได้ + ด่านปฏิเสธฐานเดิม | ไม่แตะ |
+
+**ผลซ้อม 18/11 (ฐานจำลอง ไม่ใช่ข้อมูลจริง):** ตรวจ 13 ตาราง ผ่านหมด · trigger DR→`fn_audit_dr` · id audit ไม่ชน ·
+anon เห็น audit DR แต่ไม่เห็นของ Main · แอบลบ 1 แถวแล้วตัวตรวจจับได้ · ปลายทาง `….supabase.co` ถูกปฏิเสธ
+· แก้ 3 จุดที่ซ้อมเจอ: `\copy` ใช้ตัวแปรไม่ได้ · boolean ของ bucket ออกเป็น `t` · ตัวตรวจนับ archive ซ้ำ
+
+**ยังไม่ทำ:** ย้ายตัวไฟล์ storage (ต้องใช้ service key ของเดิม — ใส่เป็น Secret บน INET) ·
+cron 20 งานใหม่ด้วยที่อยู่ INET · deploy edge function 25 ตัว · ตั้ง Supabase stack บน INET (รอ §7)
+
+## 9. ชุดติดตั้งระบบบน INET (`inet/stack/` · 20/11/2026)
+
+คู่มือติดตั้ง → `inet/stack/README.md` · เวอร์ชันโปรแกรมตามชุดทางการของ Supabase self-host ณ 20/11
+(Postgres **17.6.1.136** = รุ่นเดียวกับของเดิม · GoTrue v2.197.0 · PostgREST v14.18 · Realtime v2.148.3 ·
+Storage v1.89.12 · Edge runtime v1.77.9) · ประตูใช้ nginx แทน Envoy (ไม่ใช้ root บน OpenShift)
+
+**ผลซ้อมในเครื่อง 20/11** (ทุก container ของแอปรันด้วย UID สุ่มเหมือน OpenShift):
+- smoke test **15/15**: login · REST + RLS · ภาษาไทย · realtime · storage · functions (JWT รายฟังก์ชัน) · หน้าเว็บ + F5
+- ยกข้อมูล (ฐานจำลอง) ลง Supabase Postgres จริง → `30_verify.sh` ผ่าน → **ผู้ใช้เดิม login ด้วยรหัสเดิมได้** ·
+  สิทธิ์ authenticated/anon เหมือนเดิม · trigger audit ฝั่ง DR ทำงาน → smoke ซ้ำหลังย้ายผ่านหมด
+
+**ข้อมูลจริงที่วัดเพื่อยืนยันว่าการย้าย login ใช้ได้ (อ่านอย่างเดียว 20/11):** `auth.users` 133 คน
+ทุกคน `instance_id=0000…` · ยืนยันอีเมลแล้ว · รหัส bcrypt · คอลัมน์ token/เวลา **NULL = 0** · `auth.identities` 133 แถวครบ
+
+**edge functions — `verify_jwt` บน cloud (ใช้เป็นต้นฉบับของ `FUNCTIONS_VERIFY_JWT`):**
+ตรวจ JWT = `create-user` `delete-user` `reset-user-password` `integration-admin` `demand-mail-file` · ที่เหลือไม่ตรวจ
+· `telegram-webhook` มีในรีโปแต่**ไม่เคย deploy** · `send-notification-router-probe` อยู่บน cloud แต่**ไม่มีในรีโป** (ตัวทดสอบ — ไม่ยก)
+· ⚠️ ยังไม่ได้เทียบว่าโค้ดในรีโป = ตัวที่ deploy อยู่บน cloud ทุกตัว (ทำก่อนวันสลับ)
+· ฟังก์ชันโหลด library จาก esm.sh/jsr/npm ตอนรัน ⇒ **container ต้องออกอินเทอร์เน็ตได้** (ถาม INET)
+
+**ยังไม่ได้ทำ:** รันบน OpenShift จริง (`openshift/esm-stack.yaml` ตรวจแค่รูปแบบ) · ย้ายตัวไฟล์ storage ·
+cron 20 งานด้วยที่อยู่ใหม่ · ความลับของ functions (Telegram ฯลฯ) · Studio/SQL Editor สำหรับแอดมิน
+
+## 10. คำตอบจาก INET (24/11/2026) + ผลต่อแผน
+
+แผนผังจริง = "Project 23 VM" (ทั้งบริษัท) · ESM วาง: **container = VLAN 2 (Kubernetes/Rancher)** ·
+**ฐานข้อมูล 3 เครื่อง = VLAN 1 (Cloud AHV)** · **รูป/ไฟล์ = S3 ใน VLAN 4** (INET ยืนยัน)
+
+| คำถาม | INET ตอบ | ผลต่อแผน |
+|---|---|---|
+| ทางเข้าจากนอก/มือถือ | เข้า IP Public ได้ · ลูกค้า map domain เองได้ | ต้องขอ IT บริษัททำ DNS + ใบรับรอง HTTPS · ❓ยังไม่ได้คำตอบว่าโรงงานอยู่บน MPLS ไหม |
+| timeout websocket (จอสด) | ทดสอบแล้วปรับค่าได้ | ทดสอบจอสดค้าง > 1 ชม. ตอน POC |
+| PostgreSQL 17 + extension | ได้ · INET ติดตั้ง extension ให้ | ต้องส่งรายการ extension + ข้อกำหนด §10.1 · ใช้ image ของ Supabase บน VM ไม่ได้แล้ว ⇒ ต้องมีสคริปต์สร้าง role/schema ของ Supabase บน Postgres ทั่วไป |
+| backup | snapshot ระดับ VM มีให้ · backup รายตาราง = addon เพิ่ม | เสนอ: snapshot + `pg_dump` รายคืนลง S3 ของเราเอง (ไม่ต้องซื้อ addon) + ซ้อมกู้คืน |
+
+### 10.1 ข้อกำหนดฐานข้อมูลที่ต้องส่ง INET
+- extension: `pg_cron` `pg_net` `pg_trgm` `pgstattuple` `pgcrypto` `uuid-ossp` (`supabase_vault` ใช้อยู่แต่ไม่มีความลับเก็บ — 0 แถวทั้ง 2 ฐาน วัด 18/11)
+- 🔴 **`wal_level = logical`** + replication slot ว่าง ≥ 5 — จอสด (realtime) อ่านการเปลี่ยนแปลงผ่าน logical replication
+- 🔴 **ฐาน 3 เครื่องเป็น HA** ⇒ ถามว่าสลับเครื่องอัตโนมัติด้วยอะไร · แอปต่อผ่านที่อยู่เดียว (VIP) · logical slot ตามไปเครื่องใหม่ไหม
+  (PG17 มี failover slot — ถ้าไม่ตั้ง หลังสลับเครื่องจอสดเงียบ) · `pg_cron` รันเฉพาะเครื่องหลัก
+- role ระดับ superuser หรือสิทธิ์สร้าง role/schema 1 ครั้งตอนตั้ง (role ของ Supabase: `anon` `authenticated` `service_role` `authenticator` `supabase_auth_admin` `supabase_storage_admin` `supabase_admin` ฯลฯ)
+
+## 11. ทาง B — dump จากหน้า INET เอง ไม่ต้องรอวิศวกร (30/11/2026)
+
+`inet/stack/openshift/dump-job/` · ไม่เสียค่า Supabase (ไม่ใช้ Restore to new project — $14.83/เดือน)
+- `1-setup.yaml` (วางได้ทุกเวลา): Secret `esm-dump-source` (ผู้ใช้กรอก connection string เองในหน้า INET) ·
+  ดิสก์ `esm-dump-work` 5Gi · ConfigMap สคริปต์ · `2-run.yaml` (วางหลัง 17:30) = Job `esm-dump`
+- 🔴 ConfigMap = สำเนาของ `inet/lib.sh` + `10_dump_source.sh` + `run-dump.sh` — **แก้สคริปต์แล้วต้องรัน `gen.mjs` ใหม่**
+- ด่านใน `run-dump.sh`: เวลา 08:00–17:30 จ–ส = หยุด · ยังไม่กรอก Secret · พอร์ต 6543 · ต่อไม่ได้แยก firewall/รหัสผิด ·
+  ไม่พิมพ์ connection string ลง log · `backoffLimit: 0` (ล้มแล้วไม่ยิงฐานจริงซ้ำ)
+- ซ้อม 30/11 (UID สุ่ม · สคริปต์ read-only · ฐานจำลอง): ด่าน 4 แบบหยุดถูกต้อง · รันจริงผ่าน
+- ⚠️ ยังไม่รู้ว่าโซนนี้ (`cust-tsm-atp-01` = โซนรวม) ต่อออก Supabase พอร์ต 5432 ได้ไหม — Job บอกเองตอนรัน
+- ⚠️ Backups ของ Supabase เป็นแบบ PHYSICAL ⇒ **ไม่มีปุ่ม Download** · ปุ่ม Restore ในแท็บ Scheduled = ทับฐานจริง ห้ามกด
+
+## 12. 🔁 เปลี่ยนเป็น "2 ฐาน" สำหรับชุดทดลอง (04/12/2026 · คำสั่ง user "2 ฐานไปก่อน")
+
+**ที่มา:** INET copy เสร็จ 03/12 แบบ**แยก 2 ฐาน** บน PostgreSQL **ธรรมดา** (ไม่ใช่ image supabase/postgres) ที่ `192.168.200.1`:
+Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigger/FK/policy ตรง) · DR → `thai_summit_2` (328 ตาราง · ~647k แถว · ตรง)
+ย้ายมาแค่ schema `public` `archive` `auth` · **ไม่มี** `storage` `realtime` `cron` `net` · role ที่ INET สร้าง = `anon` `authenticated` `service_role` (NOLOGIN) เท่านั้น
+
+**ตัดสิน:** ใช้ 2 ฐานตามที่ copy ไว้ — **ไม่รวมฐาน** (§4–5 ยังจริง แต่พักไว้จนกว่าจะตัดสินวันย้ายจริง)
+- ข้ามขั้นที่เสี่ยงที่สุด (รวมฐาน · ของชน 8 จุด · audit_log) · โครงเหมือน Supabase วันนี้ 1:1 · โค้ดหน้าเว็บไม่ต้องแก้
+- ราคา: บริการฝั่ง DR อีกชุด (rest · realtime · storage · functions) — ตัวเล็ก อยู่ INET ที่เดียวเหมือนกัน
+
+**ชุดติดตั้ง:** `inet/stack/plainpg/` (SQL ให้ INET รัน) + `inet/stack/openshift/esm-stack.yaml` (แก้เป็น 2 ฐานแล้ว) · คู่มือ `inet/stack/README.md`
+
+### 12.1 🔴 กับดักที่เจอตอนออกแบบ 2 ฐาน (ห้ามรื้อ)
+1. **DR ต้องคนละ hostname — ห้ามเป็น path ใต้ลิงก์หลัก** — supabase-js (2.105) ตั้งชื่อที่เก็บ session = `sb-<hostname ส่วนแรก>-auth-token`
+   ⇒ host เดียวกัน = client DR หยิบ session ของ Main แล้ว refresh token เองที่ `/auth/v1` ของ DR → ล้ม → ลบ session ที่ใช้ร่วม = **ผู้ใช้หลุด login**
+   ⇒ ประตูมี 2 พอร์ต (`:8080` Main · `:8081` DR) + 2 Route · ลิงก์ DR ตอบ CORS เอง (บน cloud = Kong)
+2. **ฟังก์ชันอ่าน `SUPABASE_URL` = "โปรเจคของตัวเอง"** (cloud deploy แยก 2 โปรเจค) ⇒ container functions **2 ตัว** image เดียวกัน
+   (`esm-functions` ชี้ Main · `esm-dr-functions` ชี้ DR) — ตัวเดียว = `ingest-energy` ฯลฯ เขียนลงฐาน Main ผิดที่
+3. **replication slot ชื่อซ้ำข้ามฐานไม่ได้** (ชื่อเป็นของทั้งเครื่อง) ⇒ realtime 2 ตัว `SLOT_NAME_SUFFIX` = `main` / `dr`
+4. **RLS ไม่ใช่ปัญหา** (INET รายงานว่า "user ที่ไม่ใช่ superuser เห็นข้อมูลว่าง") — แก้ด้วยชั้นบริการ: PostgREST ต่อด้วย
+   `authenticator` (NOINHERIT) แล้ว `SET ROLE` ตาม JWT · `01_roles.sql` ลอกคุณสมบัติ role จาก cloud จริง (timeout 3s/8s · service_role bypassrls)
+   🔴 **ห้ามปิด RLS · ห้ามให้ API ต่อด้วย superuser** · superuser ตัวเดียว = `supabase_admin` ของ realtime (เหมือน self-host ทางการ)
+5. **schema `auth` ต้องเป็นของ `supabase_auth_admin`** (GoTrue alter ตารางตอน migrate) — `01_roles.sql` ย้ายเจ้าของทั้ง schema
+6. **storage ไม่ได้ย้ายมา** ⇒ `01` สร้าง schema ว่าง · storage-api สร้างตารางเองตอนเปิดครั้งแรก · แล้ว `03_storage_*.sql`
+   ใส่ bucket (Main 15 · DR 6) + policy (55 · 20) ที่ลอกจาก cloud 04/12 · policy อ้าง `has_perm()`/`profiles` ไม่ระบุ schema ⇒ ต้อง `search_path = public` ตอนสร้าง
+7. **realtime ต้องมี wal2json** (plugin ของ Postgres ไม่ใช่ extension) — PostgreSQL ธรรมดาไม่มีมาให้ · `90_verify.sql` ลองสร้าง slot ชั่วคราวให้รู้
+
+### 12.2 สิ่งที่ยังไม่ทำงานในชุดทดลอง (รู้แล้ว · ไม่บล็อกการลองใช้)
+- **cron 26 งาน + แจ้งเตือน** — VM ไม่มี `pg_cron`/`pg_net` · trigger ที่เรียก `net.http_post` (`fn_notify_push` · `four_m_wf_notify`/`four_m_wf_on_status`)
+  มี `exception when others` ครอบ ⇒ **การบันทึกไม่พัง** แค่แจ้งเตือนไม่ออก (ตรวจจาก migration 04/12)
+- **ฟังก์ชันฝั่ง DR 3 ตัว** `demand-mail-file` `energy-meter-admin` `integration-admin` เขียนที่อยู่ Main ของ cloud ตายตัว
+  (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401 · แก้ = อ่านจาก env (แตะโค้ดที่ใช้จริง — ยังไม่ทำ)
+- **ไฟล์ storage** (1,048 + 10,951) ยังไม่ย้าย — รูปเก่าไม่ขึ้นจนกว่ามีสคริปต์
+- Telegram / Web Push — ไม่ได้ใส่ secret
+
+### 12.3 ที่ต้องได้จาก INET
+1. รัน SQL ใน `plainpg/` ด้วย superuser (หรือให้สิทธิ์เรารันเอง)
+2. `wal_level = logical` + ติดตั้ง wal2json (ไม่ได้ = จอสดไม่อัปเดตเอง แต่ใช้งานได้)
+3. ติดตั้ง `pg_cron` + `pg_net` (รับปากไว้ 24/11 §10)
+4. container ใน project `cust-tsm-atp-01` ต่อถึง `192.168.200.1:5432` ได้ไหม (pg_hba + firewall) — หรือต้องย้ายไป project ในรั้ว (§6.1)
+5. ใครเข้าเครื่อง `192.168.200.1` ได้บ้าง (มีข้อมูลทั้งโรงงาน + รหัสผ่านผู้ใช้แบบเข้ารหัส)
