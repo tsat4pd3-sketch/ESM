@@ -160,7 +160,9 @@ const prodHealthSignals = (s) => {
   else if (s.amDueSoon) sig.push({ cat: 'ok', txt: `${tr("แผน AM ใกล้ครบ")} ${s.amDueSoon}` });
   if (s.hasOpen && s.headTotal > 0) {
     const pp = s.present / s.headTotal * 100;    // เกณฑ์ "แย่" ของแท็บคน (<80)
-    if (pp < 80) sig.push({ cat: 'ok', txt: `${tr("คนมา")} ${s.present}/${s.headTotal}` });
+    /* 04/12: เดิม push 'ok' (เหลือง) ทั้งที่แท็บคนตัดสิน <80% = แดง ⇒ ไลน์เดียวกัน 2 แท็บตอบคนละสี
+       — สีต้องเท่ากับแท็บเจ้าของเรื่องตามกฎหัว section นี้ */
+    if (pp < 80) sig.push({ cat: 'bad', txt: `${tr("คนมา")} ${s.present}/${s.headTotal}` });
   }
   return sig.sort((a, b) => HEALTH_RANK[b.cat] - HEALTH_RANK[a.cat]);
 };
@@ -2002,8 +2004,20 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   // ตัวจริงย้ายไประดับ module (facHealthOf/facHealthTextOf — METRICS.health ใช้ร่วม) · alias คงชื่อเดิมให้ call site ทั้งไฟล์
   const facHealth = facHealthOf;
   const facHealthText = facHealthTextOf;
-  const regCat = (st) => (st.isFac && M.facilityNA) ? facHealth(st) : (M.mapCat || M.cat)(st);
-  const regText = (st) => (st.isFac && M.facilityNA) ? facHealthText(st) : (M.mapText || M.text)(st);
+  /* 🎨 สี/ข้อความ "ของกรอบบนผัง" ต่อ metric — จุดเดียว (04/12 · user "การ์ดใช้สีเดียวกับกรอบ")
+     เดิมการ์ด hover/popup เรียก m.cat (Downtime = ทั้งวัน <30 น.) แต่กรอบใช้ mapCat (ชั่วโมงนี้ ≤5/≤15 น.)
+     ⇒ กรอบเขียวแต่การ์ดแดงได้ · ที่ใดวาดสีของไลน์ตาม metric ต้องผ่าน 2 ตัวนี้ ห้ามเรียก m.cat เอง */
+  const boxCatOf = (m, st) => (st.isFac && m.facilityNA) ? facHealth(st) : (m.mapCat || m.cat)(st);
+  const boxTextOf = (m, st) => (st.isFac && m.facilityNA) ? facHealthText(st) : (m.mapText || m.text)(st);
+  /* ยอด "ทั้งวัน" ของ metric ที่กรอบใช้ฐานอื่น (Downtime = ชั่วโมงนี้) — โชว์เป็นบรรทัดจางใต้ค่า ห้ามหายเงียบ
+     (ทบทวน = ฐานเดียวกันอยู่แล้ว ⇒ null) */
+  const dayTextOf = (m, st) => {
+    if (!m.mapText || st.reviewMode || (st.isFac && m.facilityNA)) return null;
+    const d = m.text(st);
+    return d && d !== m.mapText(st) ? d : null;
+  };
+  const regCat = (st) => boxCatOf(M, st);
+  const regText = (st) => boxTextOf(M, st);
   /* 🫥 "กรอบขึ้นตามสิ่งที่กด" (2026-08-25 · คำสั่ง user — เข้มขึ้นรอบ 2 หลัง user ทัก "OEE ผังจะโชว์คลังสินค้าทำไม"):
      metric ที่โซนสนับสนุนไม่มีข้อมูล (facilityNA เช่น คน/ยอดผลิต/OEE/DT/ของเสีย)
      → ซ่อนกรอบโซน MTN/utility/คลัง/แม่พิมพ์ **ทั้งหมด ไม่ว่าสถานะอะไร** (รอบแรกเว้นโซนผิดปกติไว้
@@ -3488,7 +3502,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
 
       {/* ── การ์ดพรีวิวลอยตามเม้าส์ (hover) — สรุปทุกมุมมองแบบย่อ, เฉพาะ mouse ── */}
       {hoverLine && !editing && !detailLine && (() => {
-        const st = stOf(hoverLine); const kids = childrenOf[hoverLine] || []; const meta = CAT[M.cat(st)];
+        const st = stOf(hoverLine); const kids = childrenOf[hoverLine] || []; const meta = CAT[regCat(st)];
         const W = 264, OFF = 18;
         const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
         const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
@@ -3568,7 +3582,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               {/* 🎯 การ์ด hover ตอบเฉพาะเรื่องของแท็บที่เลือก (2026-10-16 · user "hover ควรโชว์เรื่องที่เกี่ยวกับ tab
                   ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ") — แท็บ health = รวมทุกเรื่อง */}
               {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && (metric === 'health' || k === metric)).map(([k, m]) => {
-                const c = CAT[m.cat(st)]; const t = m.text(st); const isCur = k === metric;
+                const c = CAT[boxCatOf(m, st)]; const t = boxTextOf(m, st); const dayT = dayTextOf(m, st); const isCur = k === metric;
                 return (
                   <div key={k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
                     background: isCur ? `${tint(c.color, 'dim')}` : 'var(--bg3)', border: isCur ? `1px solid ${tint(c.color, 'line')}` : '1px solid var(--border2)',
@@ -3576,6 +3590,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                     <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: isCur ? 800 : 600, whiteSpace: 'nowrap', flexShrink: 0 }}>{tr(m.label)}</span>
                     <span style={{ fontSize: 12.5, fontWeight: 800, color: t ? c.color : 'var(--muted)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
                       {t || '—'}
+                      {dayT && (
+                        <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 1 }}>{tr('ทั้งวัน')} {dayT}</span>
+                      )}
                       {/* ไลน์เครื่องขนาน: บอกว่า "ควรได้" คิดจากเครื่องที่เดินได้จริงกี่เครื่อง
                           ไม่งั้นคนอ่านไม่ออกว่าทำไมตัวเลขเปลี่ยนไปตามวัน (คนมาไม่เท่ากัน) */}
                       {k === 'energy' && st.kwh != null && (
@@ -4196,11 +4213,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 {/* 🎯 การ์ด hover ตอบเฉพาะเรื่องของแท็บที่เลือก (2026-10-16 · user "hover ควรโชว์เรื่องที่เกี่ยวกับ tab
                   ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ") — แท็บ health = รวมทุกเรื่อง */}
               {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && (metric === 'health' || k === metric)).map(([k, m]) => {
-                  const cat = m.cat(st); const meta = CAT[cat]; const txt = m.text(st);
+                  const cat = boxCatOf(m, st); const meta = CAT[cat]; const txt = boxTextOf(m, st); const dayT = dayTextOf(m, st);
                   return (
                     <div key={k} style={{ background: 'var(--bg3-surf)', border: `1px solid ${tint(meta.color, 'line')}`, borderLeft: `3px solid ${meta.color}`, borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                       <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 3 }}>{tr(m.label)}</div>
                       <div style={{ fontSize: 15, fontWeight: 800, color: meta.color }}>{txt || '—'}</div>
+                      {dayT && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 2 }}>{tr('ทั้งวัน')} {dayT}</div>}
                     </div>
                   );
                 })}
