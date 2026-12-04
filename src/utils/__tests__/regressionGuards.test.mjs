@@ -24,6 +24,15 @@ import { join, relative } from 'node:path';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 
+/* 📂 หน้า /report แยกเป็น `src/pages/report/*.jsx` แล้ว (refactor รอบ D · 2026-12-04)
+   ด่านที่เคยอ่าน `Report.jsx` ไฟล์เดียว "ทั้งหน้า" ⇒ อ่านรวมทั้งชุด (Report.jsx + ทุกไฟล์ใน report/)
+   ไม่งั้นด่านแบบ "ต้องไม่มี X" จะผ่านเปล่าๆ เพราะโค้ดย้ายออกไปแล้ว */
+const REPORT_PAGE = 'src/pages/Report.jsx';
+const REPORT_FILES = [REPORT_PAGE, ...readdirSync(join(ROOT, 'src/pages/report'))
+  .filter(f => /\.jsx?$/.test(f)).sort().map(f => `src/pages/report/${f}`)];
+const readReport = () => REPORT_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
+const readSrc = (f) => (f === REPORT_PAGE ? readReport() : readFileSync(join(ROOT, f), 'utf8'));
+
 function walk(dir, exts, out = []) {
   // `scan` ระบุ "ไฟล์เดี่ยว" ได้ด้วย (กฎบางข้อคุมเฉพาะไฟล์ของชั้นนั้นๆ ไม่ใช่ทั้งโฟลเดอร์)
   if (!statSync(dir).isDirectory()) { out.push(dir); return out; }
@@ -59,7 +68,7 @@ function stripComments(src) {
 const RULES = [
   {
     id: 'page-scope-single-entry',
-    scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/LineStock.jsx',
+    scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/report', 'src/pages/LineStock.jsx',
       'src/pages/QualityControl.jsx', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
     ext: ['.jsx'],
     /* จับการประกาศ state ตัวกรองไลน์/ขอบเขตด้วย useState ในหน้าที่ย้ายไปใช้ `usePageScope` แล้ว */
@@ -69,7 +78,10 @@ const RULES = [
        + 'และ /report แท็บ unmount = กลับมาแท็บเดิมก็ยังต้องเลือกใหม่',
     fix: 'อ่าน/เขียนขอบเขตผ่าน `usePageScope()` (src/utils/usePageScope.js · เก็บที่ URL) — ดู docs/UI-CONVENTIONS.md §6.48',
     allow: {
-      'src/pages/Report.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/DailyTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/RangeTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/SkillMatrixTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/MultiSkillFormTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
       'src/pages/LineStock.jsx': 'แท็บสต๊อกยังมี lineFilter ภายใน — seed จาก usePageScope + เขียนกลับตอนเลือก',
     },
   },
@@ -561,7 +573,7 @@ const RULES = [
        + 'ทั้งที่โครงหลักแปลแล้ว ⇒ ห่อ tr() ให้ครบทั้งระบบ (2,890 จุด) แล้วห้ามเขียนดิบกลับมา',
     fix: "{tr('ข้อความ')} (import { tr } from '<path>/utils/i18n' · ไฟล์ที่มี const tr = useTimeRange() ใช้ `tr as trI18n`) "
        + "+ เติมคำใน src/i18n/en.js หมวดรอบ 2 · UI-CONVENTIONS §6.34 ข้อ 7",
-    allow: { 'src/pages/Report.jsx': 'ใบพิมพ์ OT เป็น HTML string ใน template literal (กระดาษไทย ไม่แปล · {tr()} ในสตริงพิมพ์ออกมาตรงตัว — บั๊กรอบ 2 แก้ 13/11)' },
+    allow: { 'src/pages/report/AttendanceFormTab.jsx': 'ใบพิมพ์ OT เป็น HTML string ใน template literal (กระดาษไทย ไม่แปล · {tr()} ในสตริงพิมพ์ออกมาตรงตัว — บั๊กรอบ 2 แก้ 13/11)' },
   },
   {
     id: 'motion-shared-stagger',
@@ -1110,7 +1122,7 @@ const RULES = [
        + '(ต่อท้ายแล้วได้คอลัมน์ซ้ำใน querystring ด้วย) · ลำดับต่างจาก order by name → เรียงเองฝั่งจอ',
     allow: {
       'src/utils/useProductionLines.js': 'ตัว loader เอง',
-      'src/pages/Report.jsx': 'จุดเดียวที่ต้องการ head_name ซึ่งไม่อยู่ใน LINE_COLUMNS (ไม่มี dropdown ไหนใช้)',
+      'src/pages/report/SkillAllowanceTab.jsx': 'จุดเดียวที่ต้องการ head_name ซึ่งไม่อยู่ใน LINE_COLUMNS (ไม่มี dropdown ไหนใช้)',
       'src/pages/LineSetup.jsx': 'หน้าแก้ทะเบียนไลน์เอง — ต้องเห็นของสดหลังบันทึกทันที + probe ว่าคอลัมน์มีจริงไหม',
     },
   },
@@ -4986,7 +4998,7 @@ test('🛡️ ojt-approver-self-sign-only — ช่องลายเซ็น�
 
 
 test('🛡️ approve-needs-confirm-4m — ปุ่มอนุมัติ 4M (SV) ต้องถามยืนยันก่อนเขียน DB', () => {
-  const src = readFileSync(join(ROOT, 'src/pages/Report.jsx'), 'utf8');
+  const src = readReport();
   const i = src.indexOf('const handleApprove = async');
   assert.ok(i > 0, '\n\n❌ หา `handleApprove` ใน Report.jsx ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้ด้วย\n');
   const body = src.slice(i, i + 3000);
@@ -5002,7 +5014,7 @@ test('🛡️ approve-needs-confirm-4m — ปุ่มอนุมัติ 4M 
     + '   ⚠️ ขั้น QA ไม่ต้องถามซ้ำ (มี modal แนบรูป) · ตีกลับไม่ต้อง (ต้องพิมพ์เหตุผล)\n');
 
   /* ของกลางต้องเป็นตัวเดียวกับที่ใบ MO ใช้ — ห้ามเขียนข้อความยืนยันเองในหน้า */
-  assert.ok(/from '\.\.\/utils\/signConfirm'/.test(src),
+  assert.ok(/from '(?:\.\.\/)+utils\/signConfirm'/.test(src),
     '\n\n❌ `Report.jsx` ไม่ได้ใช้ของกลาง `utils/signConfirm.js`\n'
     + '   ข้อความยืนยันต้องบอกครบ 3 อย่างเสมอ (อนุมัติอะไร · ใบไหน · ในนามใคร) — ห้ามเขียนเองในหน้า\n');
 });
@@ -7599,7 +7611,7 @@ test('🧹 ปุ่มล้างตัวกรองอยู่ในแถ
   const LEGACY_OWN_BTN = [
     'src/pages/AddUser.jsx', 'src/pages/DailyPM.jsx', 'src/pages/Dashboard.jsx',
     'src/pages/PMSchedule.jsx', 'src/pages/PMSetup.jsx', 'src/pages/PmForecast.jsx',
-    'src/pages/ProductMaster.jsx', 'src/pages/Report.jsx',
+    'src/pages/ProductMaster.jsx', 'src/pages/report/FourMTab.jsx',
   ];
   const bad = [];
   for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
@@ -8268,7 +8280,7 @@ test('🧭 identity-line-wider — ตัวตนจากฐานพนัก
    ⇒ **"ยังไม่รู้ขอบเขต" ถูกแปลเป็น "ไม่มีสิทธิ์เห็นอะไรเลย" แล้วประกาศผลทันที**
    ⇒ 3 ค่าต้องแยกกัน: `undefined` ยังไม่รู้ · `[]` รู้แล้วว่าว่าง · `null` ไม่จำกัด */
 test('🔗 deep-link-scope-race — FourMTab ต้องรอทะเบียนไลน์ก่อนประกาศว่า "ไม่พบใบ"', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/Report.jsx'), 'utf8'));
+  const src = stripComments(readReport());
   assert.match(src, /const \[linesLoaded, setLinesLoaded\] = useState\(false\)/,
     'ต้องมีธงว่าทะเบียนไลน์ settle แล้วหรือยัง');
   assert.match(src, /if \(needsLines && !linesLoaded\) return undefined;/,
@@ -8461,7 +8473,7 @@ test('🔭 scope-copies-swept — จอที่กวาดแล้ว ห้
   ];
   const bad = [];
   for (const f of SWEPT) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     if (/role === 'leader' && (lineId|userLineId)/.test(src))
       bad.push(`${f}: กลับไปเขียนสูตรขอบเขตเองในหน้า — ต้องเรียก lineScope()/scopedLines() ของกลาง`);
     if (!/lineScope\(|scopedLinesOf\(|scopedLines\(\{/.test(src))
@@ -8921,7 +8933,7 @@ test('🛡️ line-registry-load-visible — ลิสต์ไลน์ว่�
 test('👨‍🔧 line-heads-single-source — จอตั้งค่าไลน์ + ใบค่าฝีมือ ต้องอ่านหัวหน้างานผ่าน lineHeadsOf()', () => {
   const bad = [];
   for (const f of ['src/pages/LineSetup.jsx', 'src/pages/Report.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     if (!/lineHeadsOf\s*\(/.test(code)) bad.push(`${f} (ไม่ได้เรียก lineHeadsOf)`);
     /* auto-fill ชื่อหัวหน้าจาก head_name ตรงๆ = กลับไปเดาคนเดียวต่อไลน์
        (ยังอ่าน head_name ได้ แต่ต้องส่งเข้า lineHeadsOf เป็น `legacyName` เท่านั้น) */
@@ -8950,7 +8962,7 @@ test('👨‍🔧 line-heads-single-source — จอตั้งค่าไล
      เคยพลาด: "ณัฐพล  คำผาง" เว้น 2 เคาะ จับไม่ติด = หัวหน้าหายทั้งไลน์ */
   if (!/employee_id/.test(util)) bad.push('lineHeads.js (ไม่ได้ใช้ profiles.employee_id — จับคู่ด้วยชื่อล้วน)');
   for (const f of ['src/pages/LineSetup.jsx', 'src/pages/Report.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     /* เจาะเฉพาะคิวรี "บัญชีหัวหน้า" (กรอง role leader/supervisor) — หน้าเดียวกันมีคิวรี profiles อื่นด้วย */
     for (const q of code.match(/from\(\s*['"]profiles['"]\s*\)[\s\S]{0,200}?\['leader',\s*'supervisor'\]/g) || []) {
       if (!/employee_id/.test(q))
@@ -8958,7 +8970,7 @@ test('👨‍🔧 line-heads-single-source — จอตั้งค่าไล
     }
   }
   for (const f of ['src/pages/LineSetup.jsx', 'src/pages/Report.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     if (!/lineHeads\.conflicts/.test(code)) bad.push(`${f} (ไม่ได้เขียน conflicts บนจอ)`);
     if (!/headScopeLineIds\s*\(/.test(code))
       bad.push(`${f} (คิวรีพนักงานไม่ได้ใช้ headScopeLineIds — ไลน์ลูกไม่ถูกดึง หัวหน้าหาย)`);
@@ -11218,7 +11230,7 @@ test('🛡️ bom-direct-demand-batch — ฝั่งจอห้ามเร�
 /* ═══ 🚫 4M ห้ามอนุมัติใบตัวเอง / ห้ามคนเดียวเซ็นทั้ง SV+QA (2026-11-13 · คำสั่ง user) ═════════
    คู่กับ trigger `protect_four_m_status()` (20261113_four_m_no_self_approve_main.sql) */
 test('🛡️ 4M: ปุ่มอนุมัติต้องผ่าน fourMSelfBlock ทั้งขั้น SV และ QA', () => {
-  const rp = stripComments(readFileSync(join(ROOT, 'src/pages/Report.jsx'), 'utf8'))
+  const rp = stripComments(readReport())
   assert.match(rp, /const selfBlock = fourMSelfBlock\(log, myUid\);\s*if \(selfBlock\)/,
     '\n\n❌ handleApprove ต้องเช็ค fourMSelfBlock ก่อนอนุมัติ/เปิด modal QA\n')
   assert.match(rp, /const selfBlock = fourMSelfBlock\(qaApproveModal, user\.id\);/,
@@ -11261,7 +11273,7 @@ test('🛡️ ฟอร์มที่มีช่องเลือกผู้
   assert.doesNotMatch(mr, /_sig_url`\]:\s*p\?\.signature_url/, '\n\n❌ FM-STO-003: ห้ามแปะลายเซ็นของคนที่เลือก\n')
   const ojt = read('src/pages/OjtTraining.jsx')
   assert.doesNotMatch(ojt, /\[sigKey\]:\s*p\.signature_url/, '\n\n❌ OJT: ช่องผู้จัดทำห้ามแปะลายเซ็นของคนที่เลือก\n')
-  const rp = read('src/pages/Report.jsx')
+  const rp = stripComments(readReport())
   assert.doesNotMatch(rp, /setMakerSig\(ldr\.signature_url|setCheckerSig\(sv\.signature_url|setApproverSig\(mgr\.signature_url/,
     '\n\n❌ Multi-Skill: ห้ามดึงลายเซ็นหัวหน้าประจำไลน์มาพิมพ์อัตโนมัติ\n')
 })
@@ -11758,8 +11770,8 @@ test('🔐 role-not-scope — ตัวตัดสินขอบเขตห�
     if (/role\s*===?\s*'manager'/.test(rd(f))) bad.push(`${f}: มี role === 'manager' ในตัวตัดสินขอบเขต`);
   }
   if (/isBoss\s*=\s*role === 'admin' \|\| role === 'manager'/.test(rd('src/pages/MtnRepair.jsx'))) bad.push('MtnRepair.jsx: isBoss ยังผูกกับ role manager');
-  if (/if \(role === 'manager'\) return true/.test(rd('src/pages/Report.jsx'))) bad.push('Report.jsx: อนุมัติ 4M ยังมีทางลัด manager');
-  if (!/canWriteLine\(wCtx, log\.line_name, lines, \{ unknownTarget: 'block' \}\)/.test(rd('src/pages/Report.jsx'))) bad.push('Report.jsx: อนุมัติ 4M ขั้น SV ต้องผ่าน canWriteLine');
+  if (/if \(role === 'manager'\) return true/.test(stripComments(readReport()))) bad.push('Report.jsx: อนุมัติ 4M ยังมีทางลัด manager');
+  if (!/canWriteLine\(wCtx, log\.line_name, lines, \{ unknownTarget: 'block' \}\)/.test(stripComments(readReport()))) bad.push('Report.jsx: อนุมัติ 4M ขั้น SV ต้องผ่าน canWriteLine');
   // ใบผ่านข้ามหน่วย = รายคน — ห้ามมีใครอ่านจากคีย์ role อีก
   for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
     if (/__tests__/.test(f)) continue;
@@ -12102,7 +12114,7 @@ const UPLOAD_SITES = {
 
   /* ── สายรูปหลักฐาน/รูปงาน — resizeImage หรือ ImageCropModal ─────────────── */
   'src/pages/Management.jsx':   { n: 2, via: 'resizeImage 1280px (รูปหลักฐาน 4M / OJT)',   tokens: ['resizeImage'] },
-  'src/pages/Report.jsx':       { n: 1, via: 'resizeImage 1280px (รูปยืนยันคุณภาพ QA)',    tokens: ['resizeImage'] },
+  'src/pages/report/FourMTab.jsx': { n: 1, via: 'resizeImage 1280px (รูปยืนยันคุณภาพ QA)',    tokens: ['resizeImage'] },
   'src/pages/Improvements.jsx': { n: 1, via: 'resizeImage 1280px (รูปก่อน/หลังไคเซ็น)',    tokens: ['resizeImage'] },
   'src/pages/PEDocs.jsx':       { n: 1, via: 'resizeImage 2560px/q0.9 (รูปในเอกสาร PE)',   tokens: ['resizeImage'] },
   'src/pages/operator.jsx':     { n: 2, via: 'resizeImage (เอกสารอบรม · PDF ส่งดิบ ≤20MB) + ImageCropModal (รูปพนักงาน)', tokens: ['resizeImage', 'ImageCropModal'] },
@@ -12198,7 +12210,7 @@ const ATTACH_IMG_PAGES = {
   'src/components/ObeyaSqdcmBoard.jsx':   'รูปหลักฐานตอนปิด action บนบอร์ด Obeya',
   'src/pages/QAInspectionSetup.jsx':      'รูปชิ้นงานจาก Product Master ในหน้าตั้งค่าจุดตรวจ',
   'src/pages/Improvements.jsx':           'รูปก่อน/หลังของโปรเจคไคเซ็น',
-  'src/pages/Report.jsx':                 'รูปจากผู้แจ้งในโมดัล QA Approve',
+  'src/pages/report/FourMTab.jsx':        'รูปจากผู้แจ้งในโมดัล QA Approve',
   'src/components/inspect/PointZoom.jsx': 'รูปโคลสอัพของจุดตรวจ (PM/QA) — เปลือกบางบน ImageLightbox',
 };
 
@@ -13796,7 +13808,7 @@ test('🛡️ read-fail-before-write — การอ่านที่ตัด
   assert.match(mg, /if \(reqId !== dataReqRef\.current\) return;\s*setPpeAlerts/, 'Management: เช็ค request ก่อน set คน/PPE');
   assert.match(mg, /Object\.values\(loadErrs\)\.some\(Boolean\)/, 'Management: อ่านพลาดต้องเขียนบนจอ');
 
-  const rp = rd('src/pages/Report.jsx');
+  const rp = stripComments(readReport());
   assert.match(rp, /if \(batchErrs\.length\) \{\s*setEmpRows\(\[\]\)/, 'Report: batch อ่านพลาดต้องไม่ออกใบ');
   assert.match(rp, /logTrunc/, 'Report: อ่านเกินเพดานต้องนับเป็นพลาด');
 

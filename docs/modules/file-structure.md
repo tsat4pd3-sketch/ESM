@@ -123,3 +123,28 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
   · hook ทะเบียนทุกตัวคง default export เดิม (คืนแถวล้วน) + เพิ่ม `use<X>State()` ให้ช่องเลือก
   · อ่านผลล้มต่อคีย์จาก `masterLoadState(key)` ใน `masterCache.js` — **`cachedMaster` ไม่ throw ⇒ รอ `catch` ไม่มีวันรู้**
   · ส่งเข้า prop `loadFail` ของ `<SearchSelect>` (UI-CONVENTIONS §6.26)
+
+## 📂 หน้าที่แยกแท็บเป็นไฟล์ในโฟลเดอร์ย่อย (refactor รอบ D · 2026-12-04)
+
+ย้ายข้อความโค้ดมาตรงตัว **ไม่ได้แก้ตรรกะ** (เทียบ DOM ทุกแท็บก่อน/หลังใน harness = เหมือนเดิมทุกตัวอักษร)
+· เอกสารเก่าที่เขียน "`Report.jsx` บรรทัด …" ให้หาในไฟล์แท็บตามตารางนี้
+
+**`/report` + `/skills-report` — `src/pages/Report.jsx`** (เหลือหัวหน้า + สลับแท็บ · ลำดับ `TABS` = เลข `?tab=` เดิม)
+
+| `?tab=` | แท็บ | ไฟล์ |
+|---|---|---|
+| 0 | รายวัน | `src/pages/report/DailyTab.jsx` |
+| 1 | รายพนักงาน | `src/pages/report/PerEmployeeTab.jsx` |
+| 2 | Log จุดงาน | `src/pages/report/StationLogTab.jsx` |
+| 3 | สรุปช่วงเวลา | `src/pages/report/RangeTab.jsx` |
+| 4 | 4M Changes (+ แผงทะเบียนเอกสาร · อนุมัติ SV/QA) | `src/pages/report/FourMTab.jsx` |
+| 5 | Skill Matrix | `src/pages/report/SkillMatrixTab.jsx` |
+| 6 | ค่าฝีมือ | `src/pages/report/SkillAllowanceTab.jsx` |
+| 7 | ใบบันทึกการมาทำงาน | `src/pages/report/AttendanceFormTab.jsx` |
+| 8 | Multi-Skill Form | `src/pages/report/MultiSkillFormTab.jsx` |
+| 9 | จองรถ OT (+ master รถ/จุดรับส่ง) | `src/pages/report/OtTransportBookingTab.jsx` |
+| — | ตัวช่วยที่ใช้ ≥ 2 แท็บ (CSV · scope · Loader · โลโก้ใบพิมพ์ ฯลฯ) | `src/pages/report/shared.jsx` |
+
+- 🔴 ด่านที่เคยอ่าน `Report.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
+- ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
+- harness `audit/vite.audit.mjs`: alias `supabaseClient` จับทั้ง path แล้ว — เดิมไฟล์ในโฟลเดอร์ย่อย (`../../supabaseClient`) ได้ path พัง
