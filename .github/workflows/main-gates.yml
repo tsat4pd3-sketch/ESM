@@ -1,0 +1,40 @@
+# 🚦 ด่าน build บน Linux ทุกครั้งที่ push เข้า main (04/12/2026 · คำสั่ง user)
+#
+# ที่มา: Render รัน `npm run build` (= check:context → lint:critical → npm test → vite build)
+#   ถ้าแดง Render ล้มเงียบ — scheduled-deploy ยังขึ้น "success" เพราะแค่ยิง hook แล้วจบ
+#   04/12 ด่าน 3 ตัวแดงจากหน้า StoreUsageMockup ⇒ เว็บไม่อัปเดต 64 คอมมิท / 7 ชม. ไม่มีใครรู้
+# ⇒ workflow นี้รันชุดเดียวกับ Render บน Linux · แดง = กากบาทแดงที่คอมมิทนั้นภายในไม่กี่นาที
+#   (ไม่ได้บล็อกการ push — main ไม่มี branch protection · ทำหน้าที่ "สัญญาณเตือน")
+# 🔴 ห้ามแก้ให้เขียวด้วยการข้ามขั้น — ด่านแดงที่นี่ = Render จะล้มแน่นอน
+name: Main gates (Linux)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:            # ตรงกับ buildFilter ของ render.yaml — ไฟล์พวกนี้ไม่ทำให้ Render build
+      - '**/*.md'
+      - '.claude/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: npm run build (ชุดเดียวกับ Render)
+        run: npm run build

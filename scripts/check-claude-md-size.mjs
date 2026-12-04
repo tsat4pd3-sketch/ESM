@@ -26,7 +26,8 @@ const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.claude']);
 const fail = [];
 
 // ── 1. ขนาด ──────────────────────────────────────────────────────────────
-const kb = statSync(join(ROOT, 'CLAUDE.md')).size / 1024;
+// 🪟 วัดแบบที่ git เก็บ (LF) — เช็คเอาต์บน Windows เป็น CRLF จะบวมเกินจริงจนด่านแดงปลอม (04/12)
+const kb = Buffer.byteLength(readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n')) / 1024;
 console.log(`CLAUDE.md = ${kb.toFixed(1)} KB (เพดาน ${LIMIT_KB} KB)`);
 if (kb > LIMIT_KB) {
   fail.push(
@@ -38,7 +39,7 @@ if (kb > LIMIT_KB) {
 // ── 2. @ import ──────────────────────────────────────────────────────────
 // `@path` ทำให้ Claude Code โหลดไฟล์นั้นเป็น memory ทุก session — ต่อให้ CLAUDE.md เล็ก
 // context ก็บวมตามไฟล์ที่ถูก import (อ้างด้วย path ธรรมดาแทน แล้วให้เปิดอ่านเฉพาะตอนต้องใช้)
-const md = readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8');
+const md = readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n');
 const imports = md
   .split('\n')
   .map((line, i) => [i + 1, line])

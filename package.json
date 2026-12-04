@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "lint:critical": "eslint -c eslint.critical.config.js src",
     "test": "node scripts/run-tests.mjs",
-    "check:context": "node scripts/check-claude-md-size.mjs",
+    "check:context": "node --import ./scripts/win-test-paths.mjs scripts/check-claude-md-size.mjs",
     "changelog": "node scripts/gen-changelog.mjs"
   },
   "dependencies": {
