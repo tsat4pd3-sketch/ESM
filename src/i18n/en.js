@@ -21308,6 +21308,16 @@ const EN = {
   'วันหยุดมาจากใบจอง (ไม่มีเช็คชื่อ)': 'holiday(s) from bookings (no check-in)',
   'จอง OT วันทำงานแต่ไม่ได้ติ๊กมา OT (ใบจองไม่คิดเงิน)': 'booked OT on a working day but not ticked as OT (bookings are not costed)',
 
+  // 📦 Store Usage (04/12)
+  'Store Usage — วัสดุสิ้นเปลือง + PPE': 'Store Usage — consumables + PPE',
+  'Asset Usage — วัสดุสิ้นเปลือง + PPE': 'Asset Usage — consumables + PPE',
+  'Store Usage (วัสดุสิ้นเปลือง/PPE)': 'Store Usage (consumables/PPE)',
+  'นำเข้า Stock Usage': 'Import Stock Usage',
+  "Stock Usage <เดือน>'<ปี>.xlsx": "Stock Usage <month>'<year>.xlsx",
+  'สโตร์ (ไฟล์คุม Usage & Stationery)': 'Store (Usage & Stationery control file)',
+  'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ)': 'Department · Material · BUN · Val. Price · MAX · MIN · "booking 01 - 07" blocks (Cost Center · ordered · issued · balance)',
+  'Store Usage › สโตร์': 'Store Usage › Store',
+
 };
 
 export default EN;

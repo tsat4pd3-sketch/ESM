@@ -7,7 +7,8 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
 /** วันปิดรับจองตั้งต้น (ของเดือนปัจจุบัน) — ค่าจริงจะอ่านจากตั้งค่าของโมดูลเมื่อมีตาราง · ส่งค่าเองได้เสมอ */
-export const DEFAULT_CUTOFF_DAY = 20;
+// 04/12: ตามไฟล์จริงของสโตร์ "จองผ่านระบบ 01 - 07 <M> ( Usage รับเข้าเดือน <M+1> )" ⇒ จองวันที่ 1–7 ของเดือน M = ของเข้าเดือน M+1
+export const DEFAULT_CUTOFF_DAY = 7;
 
 const pad2 = (n) => String(n).padStart(2, '0');
 /** 'YYYY-MM' + n เดือน · แกะไม่ออก = null */
@@ -100,6 +101,23 @@ export function budgetState(total, budget) {
   if (budget == null || !Number.isFinite(Number(budget)) || Number(budget) <= 0) return { pct: null, state: 'no_budget' };
   const pct = (Number(total) || 0) / Number(budget);
   return { pct, state: pct > 1 ? 'over' : pct >= 0.9 ? 'near' : 'ok' };
+}
+
+/**
+ * สถานะสต็อกแผนก — ถอดจากสูตรคอลัมน์ Status ของไฟล์ "Stock Usage" ที่สโตร์ใช้จริง (04/12) **ลำดับเช็คตรงสูตรเป๊ะ**:
+ *   IF(ยอด="", "", IF(ยอด>MAX,"Over", IF(ยอด=0,"Short", IF(ยอด<MIN,"Risk", IF(ยอด=MIN,"Wait PR","Normal")))))
+ * ยอด = คงเหลือต้นเดือนถัดไป (= สั่งซื้อเดือนนี้ + คงเหลือหลังเบิก) · ไม่รู้ยอด = null (ห้ามตีเป็น Short)
+ */
+export const STOCK_STATUS = Object.freeze(['over', 'short', 'risk', 'wait_pr', 'normal']);
+export function stockStatus({ onHand, max, min } = {}) {
+  if (onHand === '' || onHand == null || !Number.isFinite(Number(onHand))) return null;
+  const q = Number(onHand);
+  if (max != null && max !== '' && q > Number(max)) return 'over';
+  if (q === 0) return 'short';
+  const mn = (min == null || min === '') ? null : Number(min);
+  if (mn != null && q < mn) return 'risk';
+  if (mn != null && q === mn) return 'wait_pr';
+  return 'normal';
 }
 
 /** มูลค่า = จำนวน × ราคา · ไม่มีราคา = null (จอต้องเขียน "ยังไม่มีราคา" ห้ามโชว์ 0 บาท) */

@@ -98,6 +98,7 @@
 | 🖥️ ออดิท "บัญชีกลาง (shared account) ต้องได้แค่ view" — 2026-10-13 | `docs/modules/shared-account-audit.md` |
 | 📋 รายการจุดที่ "บัญชีกลาง" ยังลบ/แก้ได้ — ให้ user ไล่ติ๊กว่าจะปิดอันไหน (2026-10-13) | `docs/modules/shared-account-risk-list.md` |
 | Shift Logic / OT — เวลากะ · OT วันหยุด · มาตรา 75 (ย้ายจาก CLAUDE.md 2026-09-23) | `docs/modules/shift-ot.md` |
+| 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ตัดตาม CC · ใบจองล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage (`/store-usage` · 2026-12-04) | `docs/modules/store-usage.md` |
 | คลังอะไหล่ (Spare Part Master) — FM-JIG-009 + Rank ตาม WI-JIG-010 (2026-08-05) | `docs/modules/spare-part-master.md` |
 | 🔍 Audit ก่อน deploy — แยกช่าง/สายสนับสนุน (`staff_kind` 3 กลุ่ม · 14/10) | `docs/modules/staff-kind-audit-14-10.md` |
 | Storage & รูปภาพ (กติกาสำคัญ — 2026-07-09) | `docs/modules/storage-images.md` |

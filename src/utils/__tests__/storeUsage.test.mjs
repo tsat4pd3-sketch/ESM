@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addMonthsKey, bookingWindow, isLateBooking, bookingFlag, suggestOrderQty, lineValue } from '../storeUsage.js';
+import { stockStatus } from '../storeUsage.js';
 
 test('addMonthsKey ข้ามปี + แกะไม่ออก = null', () => {
   assert.equal(addMonthsKey('2026-12', 1), '2027-01');
@@ -13,6 +14,9 @@ test('bookingWindow — ก่อน/ตรง/หลังวันปิดร
   assert.deepEqual(bookingWindow('2026-12-20', 20), { month: '2027-01', deadline: '2026-12-20', daysLeft: 0 });
   assert.deepEqual(bookingWindow('2026-12-21', 20), { month: '2027-02', deadline: '2027-01-20', daysLeft: 30 });
   assert.equal(bookingWindow('bad'), null);
+  // ค่าตั้งต้น = รอบจองจริงของสโตร์ (1–7 ของเดือน → รับเดือนหน้า)
+  assert.deepEqual(bookingWindow('2026-12-04'), { month: '2027-01', deadline: '2026-12-07', daysLeft: 3 });
+  assert.deepEqual(bookingWindow('2026-12-08'), { month: '2027-02', deadline: '2027-01-07', daysLeft: 30 });
 });
 
 test('isLateBooking', () => {
@@ -64,4 +68,14 @@ test('budgetState — ไม่มีงบ ≠ งบ 0', () => {
   assert.equal(budgetState(9500, 10000).state, 'near');
   assert.equal(budgetState(12000, 10000).state, 'over');
   assert.equal(budgetState(100, null).state, 'no_budget');
+});
+
+test('stockStatus — ตรงสูตร Status ในไฟล์ Stock Usage ของสโตร์ (ลำดับเช็คเดียวกัน)', () => {
+  assert.equal(stockStatus({ onHand: 2, max: 5, min: 1 }), 'normal');
+  assert.equal(stockStatus({ onHand: 20, max: 10, min: 2 }), 'over');
+  assert.equal(stockStatus({ onHand: 0, max: 5, min: 1 }), 'short');
+  assert.equal(stockStatus({ onHand: -100, max: 100, min: 20 }), 'risk');   // ติดลบ ≠ Short (สูตรเดิมเช็ค =0 เท่านั้น)
+  assert.equal(stockStatus({ onHand: 20, max: 100, min: 20 }), 'wait_pr');
+  assert.equal(stockStatus({ onHand: 0, max: 0, min: 0 }), 'short');        // =0 มาก่อน =MIN
+  assert.equal(stockStatus({ onHand: '', max: 5, min: 1 }), null);
 });

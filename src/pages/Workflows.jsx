@@ -303,6 +303,13 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
           <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📘 {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
         </div>
       )}
+      {/* 📦 ใบจอง/ใบขอเบิก Store Usage (04/12) — ตัวใบอยู่ที่ /store-usage */}
+      {(inst.subject_kind === 'su_booking' || inst.subject_kind === 'su_request') && (
+        <div style={{ marginBottom: 10 }}>
+          <Link to={`/store-usage?tab=${inst.subject_kind === 'su_booking' ? 'booking' : 'request'}`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📦 {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
+          {inst.data?.cost_center && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>CC {inst.data.cost_center}{inst.data.month ? ` · ${inst.data.month}` : ''}</span>}
+        </div>
+      )}
       <StepFlow steps={flow.steps} waiting={flow.waiting} unknown={!flow.known} style={{ marginBottom: 12 }} />
       {inst.status === 'in_progress' && !inst.blocked_reason && openCount > 1 && (
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('ขั้นนี้มีผู้มีสิทธิ์อนุมัติ')} {openCount} {tr('คน — ใครกดก่อนก็ได้')}</div>
