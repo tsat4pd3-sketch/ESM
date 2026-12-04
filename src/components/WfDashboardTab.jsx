@@ -387,7 +387,8 @@ export default function WfDashboardTab({ me }) {
   const viewCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
   const data = useDashData(viewCards, range.from, range.to, reload);
   const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0 };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
-  const canEditCur = !!cur && (role === 'admin' || (canDesign && cur.created_by === me));
+  /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
+  const canEditCur = !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
 
   const save = async () => {
