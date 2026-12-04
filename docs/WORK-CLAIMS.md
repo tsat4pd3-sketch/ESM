@@ -28,7 +28,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## ต้องคุยกัน
 
-- Store Usage → งาน e-Workflow ลากวาง (04/12): Store Usage ต้องเพิ่ม record ชนิดใหม่ (`su_booking` · `su_request`) ใน `wf_request_publish()` ต่อจาก `four_m`/`wi_doc` — ขอทำหลังงานลากวางลง DB แล้ว · แจ้งในนี้เมื่อปลดจอง
+- Store Usage → งาน e-Workflow ลากวาง (04/12): Store Usage ต้องเพิ่ม record ชนิดใหม่ (`su_booking` · `su_request`) ใน `wf_request_publish()` ต่อจาก `four_m`/`wi_doc` — ขอทำหลังงานลากวางลง DB แล้ว · แจ้งในนี้เมื่อปลดจอง · ✅ **04/12 ปลดแล้ว** (งานลากวางลง DB แล้ว · `wf_request_publish()` ตัวปัจจุบันมีด่าน `wf_check_when` — สร้างทับต้องคงบรรทัดนั้นไว้)
 
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
 
