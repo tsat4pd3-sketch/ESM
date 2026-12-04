@@ -28,6 +28,7 @@ import { buildViewScope, empScopeOrFilter, scopeLineIds } from '../utils/viewSco
 import LineSelect from '../components/LineSelect';
 import LineScopeSelect from '../components/LineScopeSelect';
 import { loadLinesRes } from '../utils/useProductionLines';
+import { viewKey, isStale, staleBlockText } from '../utils/staleView';
 import { useOrgTeams } from '../utils/useOrgSections';
 import { inSectionScope, scopeAnchorless, lineScope, defaultLineFilter } from '../utils/sectionScope';
 import { buildScheduleMaps, resolveAssignedShift, teamsVisibleToLeader } from '../utils/shiftAssign';
@@ -215,6 +216,11 @@ export default function Checkin() {
   const [otBookPeriods,    setOtBookPeriods]    = useState({}); // { empId: ot_period } — เมื่อวันที่จองเป็นวันหยุด
   const [otBookLoading,    setOtBookLoading]    = useState(false);
   const [otBookSaving,     setOtBookSaving]     = useState(false);
+  // 🔴 อ่านการจองเดิมไม่ได้/ยังไม่มา = ห้ามบันทึก (refactor รอบ A 04/12) — บันทึกคิดว่า "ไม่ติ๊ก = ยกเลิกจอง"
+  //    ⇒ รายการว่างเพราะอ่านพลาด = ลบการจองรถ OT ของทุกคนบนจอ · คีย์กันคำตอบของวัน/กะก่อนหน้ามาช้า
+  const [otBookLoadErr,    setOtBookLoadErr]    = useState('');
+  const [otBookLoadedKey,  setOtBookLoadedKey]  = useState('');
+  const otBookReqRef = useRef(0);
 
   /* 🔴 กะถูก "ตรึง" ตอนโหลดหน้า (QC 05/10) — เดิมคำนวณใหม่ทุก render
      ⇒ หัวหน้ากะเช้าเปิดหน้าค้าง แล้วกดบันทึกหลัง 20:00 = save ทำงานเป็น "กะดึก" ทั้งที่ข้อมูลบนจอเป็นของกะเช้า
@@ -1018,8 +1024,18 @@ export default function Checkin() {
 
   const loadOtBookExisting = async (date, shift) => {
     if (!date || !shift) return;
+    const reqId = ++otBookReqRef.current;
     setOtBookLoading(true);
-    const { data } = await supabase.from('ot_night_bookings').select('employee_id, task_type_id, ot_period').eq('work_date', date).eq('shift', shift);
+    setOtBookLoadErr('');
+    setOtBookLoadedKey('');
+    const { data, error } = await supabase.from('ot_night_bookings').select('employee_id, task_type_id, ot_period').eq('work_date', date).eq('shift', shift);
+    if (reqId !== otBookReqRef.current) return;   // เปลี่ยนวัน/กะไปแล้ว — คำตอบเก่าทิ้ง
+    if (error) {
+      setOtBookSelections({}); setOtBookTasks({}); setOtBookPeriods({});
+      setOtBookLoadErr(error.message || String(error));
+      setOtBookLoading(false);
+      return;
+    }
     const sel = {}; const tasks = {}; const periods = {};
     (data || []).forEach(r => {
       sel[r.employee_id] = true;
@@ -1029,6 +1045,7 @@ export default function Checkin() {
     setOtBookSelections(sel);
     setOtBookTasks(tasks);
     setOtBookPeriods(periods);
+    setOtBookLoadedKey(viewKey(date, shift));
     setOtBookLoading(false);
   };
 
@@ -1043,6 +1060,9 @@ export default function Checkin() {
 
   const handleSaveOtBookModal = async () => {
     if (!otBookDate || !otBookShift) { toast.error(tr("เลือกวันที่และกะก่อน")); return; }
+    if (otBookLoading) { toast.error(tr("กำลังโหลดการจองเดิม รอสักครู่แล้วกดบันทึกอีกครั้ง")); return; }
+    if (otBookLoadErr || !otBookLoadedKey) { toast.error(tr("โหลดการจองเดิมไม่สำเร็จ — บันทึกไม่ได้ (กันการลบการจองของคนอื่น) · เลือกวันที่/กะอีกครั้งให้โหลดใหม่")); return; }
+    if (isStale(otBookLoadedKey, viewKey(otBookDate, otBookShift))) { toast.error(staleBlockText({ what: tr('รายการจองที่แสดงอยู่'), unitWord: tr('วันที่/กะ') })); return; }
     setOtBookSaving(true);
     try {
       const { data: userData } = await supabase.auth.getUser();
@@ -2385,6 +2405,10 @@ export default function Checkin() {
             <div style={{ flex: 1, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', marginBottom: 14 }}>
               {otBookLoading ? (
                 <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด...')}</div>
+              ) : otBookLoadErr ? (
+                <div style={{ padding: 20, textAlign: 'center', color: 'var(--red)', fontSize: 13 }}>
+                  {tr('โหลดการจองเดิมไม่สำเร็จ — บันทึกไม่ได้ · เลือกวันที่/กะอีกครั้งให้โหลดใหม่')} ({otBookLoadErr})
+                </div>
               ) : !otBookLineId ? (
                 <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('เลือกไลน์ก่อน')}</div>
               ) : otBookEmpOptions.length === 0 ? (
@@ -2428,8 +2452,8 @@ export default function Checkin() {
 
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button onClick={() => setShowOtBookModal(false)} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSaveOtBookModal} disabled={otBookSaving || !otBookLineId || !canRecord}
-                style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: otBookSaving || !otBookLineId ? 'not-allowed' : 'pointer', opacity: otBookSaving || !otBookLineId ? 0.6 : 1 }}>
+              <button onClick={handleSaveOtBookModal} disabled={otBookSaving || otBookLoading || !!otBookLoadErr || !otBookLineId || !canRecord}
+                style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: otBookSaving || otBookLoading || otBookLoadErr || !otBookLineId ? 'not-allowed' : 'pointer', opacity: otBookSaving || otBookLoading || otBookLoadErr || !otBookLineId ? 0.6 : 1 }}>
                 {otBookSaving ? tr('กำลังบันทึก...') : tr('บันทึกการจอง')}
               </button>
             </div>
