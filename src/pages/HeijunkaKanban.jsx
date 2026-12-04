@@ -1631,6 +1631,11 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
                     busy={busy === g.first_id}
                     onAction={() => (many ? setBulkBuy({ g, next: st.next, label: st.nextLabel })
                                           : onAdvancePurchase(g, st.next))}
+                    /* 📥 04/12 (คำสั่ง user "งานเข้ามาไม่เต็มจำนวน แต่แก้ยอดไม่ได้"): รอของเข้า = มีปุ่มยอดไม่ตรงเหมือนแท็บรอรับเข้า */
+                    footerExtra={canOperate && g.status === 'ordered' ? (
+                      <button type="button" disabled={busy === g.first_id} style={storeBtn('secondary', { width: '100%' })}
+                        onClick={() => setBulkBuy({ g, next: 'received', label: st.nextLabel, count: true })}>✏️ {tr('ยอดไม่ตรง')}</button>
+                    ) : null}
                     rows={[
                       { k: tr("แตกเป็นใบ"), v: many ? lot : null },
                       { k: tr("ซัพพลายเออร์"), v: g.supplier ? `${g.supplier}${multiSup ? ` +${tr("อีก")} ${g.supplier_count - 1}` : ''}` : null },
@@ -3501,7 +3506,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       {/* 🛒 เลื่อนสถานะรวมทั้งพาร์ท — คิวจัดซื้อออกใบละล็อต (384 ใบ/พาร์ท กดทีละใบไม่ไหว) */}
       {bulkBuy && (
         <PurchaseBulkModal
-          group={bulkBuy.g} next={bulkBuy.next} nextLabel={bulkBuy.label}
+          group={bulkBuy.g} next={bulkBuy.next} nextLabel={bulkBuy.label} count={!!bulkBuy.count}
           fullName={fullName} workDate={workDate}
           onClose={() => setBulkBuy(null)}
           onDone={async () => { await loadPull(); await load(); }}
