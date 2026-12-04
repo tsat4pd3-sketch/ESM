@@ -1,0 +1,26 @@
+# ══ ทาง B ขั้นที่ 2/2: เริ่ม dump — วางที่ ⊕ → Import YAML **หลัง 17:30 เท่านั้น** (ก่อนนั้นจะหยุดเอง) ══
+# สร้างโดย inet/stack/openshift/dump-job/gen.mjs — ห้ามแก้มือ
+# ดูผล: Workloads → Jobs → esm-dump → Pods → (pod) → Logs · รันซ้ำ = ลบ Job esm-dump แล้ววางไฟล์นี้ใหม่
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-dump
+spec:
+  backoffLimit: 0                 # ล้มแล้วไม่ลองซ้ำเอง — ไม่ยิงฐานจริงวนๆ
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: dump
+          image: docker.io/library/postgres:17
+          command: ["bash", "/scripts/run-dump.sh"]
+          envFrom: [ { secretRef: { name: esm-dump-source } } ]
+          env: [ { name: HOME, value: /tmp } ]
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: work, mountPath: /work }
+          resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { memory: 1Gi } }
+      volumes:
+        - { name: scripts, configMap: { name: esm-dump-scripts } }
+        - { name: work, persistentVolumeClaim: { claimName: esm-dump-work } }

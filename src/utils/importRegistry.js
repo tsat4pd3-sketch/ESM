@@ -15,6 +15,7 @@ import { detectMonitoringKind } from './monitoringSheet.js';
 import { isEdiHeaderRow, normHdr } from './ediDetect.js';
 import { TEMPLATE_HEADERS as SPARE_TEMPLATE } from './spareImport.js';
 import { isCsatSheet } from './csatImport.js';
+import { isStockUsageSheet } from './storeUsageImport.js';
 
 const low = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const firstRows = (rows, n) => (rows || []).slice(0, n).map(r => (Array.isArray(r) ? r : []));
@@ -41,6 +42,7 @@ const DETECT = {
     return SPARE_TEMPLATE.filter(t => hs.has(normHdr(t))).length >= 6;
   }),
   kpi_csat: (rows) => isCsatSheet(rows),
+  store_usage: (rows) => isStockUsageSheet(rows),
 };
 
 /**
@@ -99,6 +101,12 @@ export const IMPORTS = {
     name: 'Customer Satisfaction (V5)', file: 'TSAT 4 V5 %Customer Satisfaction FY<ปี> <เดือน> - Rev.xx.xlsx', from: 'QSM (อีเมล Update KPI Customer Satisfaction รายเดือน)',
     cols: 'ชีท STD FAC. (<ปี>) · แถว Customer · Type (Delivery/Quality) · คู่ Result/Score รายเดือน · Total Delivery/Quality · Overall', where: 'OBEYA › ตาราง KPI › ตัวเลขฐาน (ขอบเขต ทั้งโรงงาน)', to: '/obeya?tab=table',
   },
+  /* 📦 04/12 — ไฟล์ Stock Usage ของสโตร์ (สต็อกวัสดุสิ้นเปลือง/PPE ราย CC + รอบจองรายเดือน) · ตัวแกะ src/utils/storeUsageImport.js */
+  store_usage: {
+    name: 'Stock Usage', file: "Stock Usage <เดือน>'<ปี>.xlsx", from: 'สโตร์ (ไฟล์คุม Usage & Stationery)',
+    cols: 'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ)',
+    where: 'Store Usage › สโตร์', to: '/store-usage?tab=store',
+  },
 };
 export const IMPORT_KEYS = Object.keys(IMPORTS);
 
@@ -108,7 +116,7 @@ export const importLabel = (k) => `นำเข้า ${IMPORTS[k]?.name || ''}`
 /** ไฟล์นี้เป็นของจุดนำเข้าไหน — ดูทุกชีท · ไม่มั่นใจ = null (ห้ามเดา)
  *  @param sheets [{ name, rows }] · @param except คีย์ของจุดที่กำลังนำเข้า (ไม่ตอบตัวเอง) */
 export function whichImport(sheets = [], except = '') {
-  const order = ['store_stock', 'sap_mb52', 'esmart', 'edi', 'sap_bom', 'product_csv', 'parts_csv', 'spare', 'planner_monitoring', 'kpi_csat'];
+  const order = ['store_usage', 'store_stock', 'sap_mb52', 'esmart', 'edi', 'sap_bom', 'product_csv', 'parts_csv', 'spare', 'planner_monitoring', 'kpi_csat'];
   for (const k of order) {
     if (k === except) continue;
     if ((sheets || []).some(s => { try { return DETECT[k](s?.rows || []); } catch { return false; } })) return k;

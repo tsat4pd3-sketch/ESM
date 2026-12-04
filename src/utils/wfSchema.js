@@ -89,8 +89,8 @@ export function presetOf(a) {
 
 /* 🔗 ใบงานระบบที่ผูก "ตัวเอกสาร" ทีละใบ (record · 30/11) — ระบบเปิดใบงานเองเมื่อเอกสารเข้าคิว
    ปรับได้เฉพาะ "ใครอนุมัติ" · โครงขั้นตายตัว (สถานะของเอกสารผูกกับลำดับขั้น) · ตรงกับด่านใน `wf_request_publish` */
-export const RECORD_DEF_KEYS = Object.freeze(['four_m', 'wi_doc']);   // wi_doc = WI การใช้โปรแกรม (/wi-builder · 01/12)
-export const RECORD_STEP_KEYS = Object.freeze({ four_m: ['sv', 'qa'], wi_doc: ['check', 'approve'] });
+export const RECORD_DEF_KEYS = Object.freeze(['four_m', 'wi_doc', 'su_booking', 'su_request']);   // wi_doc = WI (/wi-builder · 01/12) · su_* = Store Usage (/store-usage · 04/12)
+export const RECORD_STEP_KEYS = Object.freeze({ four_m: ['sv', 'qa'], wi_doc: ['check', 'approve'], su_booking: ['head', 'mgr', 'gm'], su_request: ['head'] });
 export const isRecordFlow = (flow) => !!flow?.record;
 
 const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
