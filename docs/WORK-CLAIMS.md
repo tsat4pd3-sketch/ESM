@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-04 · ผังรวมโรงงาน: สีกรอบ ≠ สีการ์ด hover/popup (แท็บ Downtime) + คนมา <80% แท็บรวมต้องแดงตามแท็บคน · แตะ: `src/pages/FactoryMap.jsx` (METRICS · การ์ด hover · popup) `docs/modules/factory-master-map.md`
 - หลัก · เริ่ม 2026-12-03 · Daily Checker มาตรฐาน รอบ 4: **AM** (รวม 3 แท็บเป็นแท็บ AM เดียว + แท็บย่อย · กันเวลาตรวจ = now() ที่ DB · เซ็นรายเดือนย้ายไป e-Workflow) · แตะ: `src/pages/DailyChecker.jsx` `src/pages/DailyPM.jsx` `src/components/AmMonthlyReport.jsx` `src/utils/wfBound.js` · DR `inspections` (trigger) · Main `wf_bound_subjects()` `wf_defs` (am_monthly) · `docs/modules/pm-hub-check-setup.md`
 - หลัก · เริ่ม 2026-12-04 · **Store Usage** (วัสดุสิ้นเปลือง + PPE · สโตร์กลาง → ตัดตาม CC) เฟส ① + ใบจองใช้ล่วงหน้า 1 เดือน · แตะ: `src/pages/StoreUsage*.jsx` `src/utils/storeUsage.js` · Main ตารางใหม่ `su_*` + RPC `su_*` · nav 1 บรรทัดใน `src/App.jsx` · ใบจอง/ใบขอเบิกผูก e-Workflow แบบ record — **ไม่แตะ `wf_request_publish()` จนกว่างานลากวางข้างบนเสร็จ**
 
