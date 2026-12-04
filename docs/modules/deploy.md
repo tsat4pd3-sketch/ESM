@@ -194,6 +194,9 @@ push เข้า main วันละถึง 31 ครั้ง (หลาย
   · GHCR ของรีโป private = package private ⇒ INET ต้องมี credential ดึง (PAT `read:packages`)
   · ✅ **04/12 รันครั้งแรกผ่านทั้ง esm + nm** (ด่าน build ครบ + smoke test บน Linux) · secret 2 ตัวตั้งแล้ว · ใช้ GHCR (ยังไม่ตั้ง `INET_REGISTRY*`)
   · ขั้นต่อไป: user ตั้ง service บน INET (port 8080 · health `/healthz` · ผูก tag sha) → ทดสอบคู่ขนานกับ Render → ค่อยสลับ domain นอกกะ
+  · **INET = Container Platform บน OpenShift** · ทดลองใช้ได้ถึงปี 2027 (user 04/12) · uid สุ่ม + pod security `baseline` ⇒ image ต้องไม่ใช้ root (nginx-unprivileged ผ่าน)
+  · ชุดที่ใช้: Deployment/Service/Route ชื่อ **`esm-web`** (Route = TLS edge + redirect http) · ดึง image ด้วย pull secret **`ghcr-pull`**
+  · ⚠️ Deployment **`esm`** (18/11) = POC เก่าที่ user ลองเอง build ใน OpenShift (ImageStream `esm:latest` + trigger) — **ไม่ผ่านด่าน build** · ห้ามแก้ image ของตัวนั้น (trigger ทับกลับ) · ลบทั้งชุด (Deployment/Service/Route/BuildConfig/ImageStream) หลัง `esm-web` ใช้ได้
 
 **ขั้น 2 — self-host Supabase (ความเสี่ยงสูง ห้ามเริ่มจนครบเงื่อนไข)**
 🔴 **เงื่อนไขที่ต้องมีครบก่อน ขาดข้อใดข้อหนึ่ง = ยังไม่ย้าย:**
