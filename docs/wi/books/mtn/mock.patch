@@ -1,6 +1,6 @@
 --- a/mock.js
 +++ b/mock.js
-@@ -55,6 +55,8 @@
+@@ -62,6 +62,8 @@
      + '<circle cx="400" cy="300" r="120" fill="none" stroke="#ef4444" stroke-width="14"/></svg>');
  
  /* แถวปลอม 1 ชุด ครอบคอลัมน์ที่ใช้บ่อยที่สุดในโปรเจค — ให้ตาราง/ลิสต์ render ของจริงออกมาวัดได้ */
@@ -9,7 +9,15 @@
  const ROW = (i) => ({
    id: `id-${i}`, name: LINE_NAME(i), code: `CODE-${i}`,
    line_name: 'LINE APRON ASSY / HYDROFORM',
-@@ -522,7 +524,7 @@
+@@ -91,6 +93,7 @@
+      is_metered สลับ 1 ใน 3 โดยตั้งใจ → ได้เคส "ไลน์ลูกมีมิเตอร์ แต่ไลน์แม่อยู่คนละตาราง"
+      ซึ่งเป็นเคสที่หน้างานเจอจริง (HDF1/HDF2 มีมิเตอร์ · HYDROFORM ไม่มี) */
+   scope_kind: 'line', scope_name: LINE_NAME(i), is_metered: i % 3 === 0, month_key: '2026-08',
++  am_checker: i % 3 === 0 ? 'tech' : 'operator',   // WI mtn: ข้อช่างตรวจ (งานช่าง AM · 01/12)
+   qty: 120+i, qty_ng: i, qty_ok: 118+i, qty_suspect: 0, qty_actual: 118+i, qty_target: 130,
+   qty_per_kanban: 60,   // kanban_standards — ไม่มีแล้วโมดัล Scan ขึ้น "undefined ชิ้น/ใบ" (พบ 15/09)
+   duration_min: 12+i, cycle_time_sec: 58, oee: 82.5, oee_a: 91, oee_p: 93, oee_q: 98,
+@@ -537,7 +540,7 @@
       🔴 ต้องมีทั้ง 2 ฟอร์ม: `mtn_dept` = ทีมที่ใช้ฟอร์ม MTN (8 ขั้น ไม่มี QA) และทีมอื่น (7 ขั้น มี QA)
          เพราะ **เลขขั้นเดียวกันคนละความหมาย** (ขั้น 7 = ปิดใบ ของ JIG/DIE แต่ = ผจก.ช่างอนุมัติ ของ MTN)
          ⇒ ถอดทีมใดทีมหนึ่งออก = สาขา `stageOf` ฝั่งนั้นหลุดด่าน */
@@ -18,7 +26,7 @@
      ...r,
      mo_no: `MO-2610-${String(i).padStart(3, '0')}`,
      /* 🔧 27/11 ค่าซ่อม MO บนแกน C: ใบที่รับมอบแล้ว (ho_at ด้านล่าง = วันล่าสุด) บางใบมีค่าใช้จ่าย บางใบยังไม่ลง (null ทั้งคู่ = สาขา nNoCost) · ห้ามถอด */
-@@ -554,6 +556,16 @@
+@@ -569,6 +572,16 @@
            "กำลังซ่อม แต่ใบไม่มีชื่อช่าง" (`kind: 'no_target'`) ถูกเรนเดอร์จริงในด่าน
            ถ้าทุกแถวมีชื่อ = เส้นทางนั้นหลุดด่าน แล้วใบที่ชี้เป้าไม่ได้จะหายจากแผงโดยไม่มีใครรู้ */
      assigned_to: isNullish(r) || i % 7 === 0 ? null : 'ช่างเอก',
@@ -35,7 +43,7 @@
    }),
    line_layouts: (r, i) => ({ ...r, line_id: i, line_name: LINE_NAME(i), image_url: FACTORY_MAP_IMG }),   // 🔑 line_id เป็นเลข
    /* คิวรับเข้าคลัง (2026-10-02) — คละ รอรับ/ค้างเกินกำหนด/รับแล้ว(ยอดไม่ตรง) ให้ทุกโซนของ StockReceiptQueue ถูกรัน */
-@@ -573,6 +585,8 @@
+@@ -588,6 +601,8 @@
      requested_at: new Date(Date.now() - [5, 20, 45, 12, 33][i % 5] * 60e3).toISOString(),
      delivered_at: i % 4 === 3 ? new Date(Date.now() - 8 * 60e3).toISOString() : null, source: 'line_adhoc', store_ack_at: null,
    }),
@@ -44,8 +52,8 @@
    child_lot_requests: (r, i) => ({
      ...r, source_line: FAM_LINE, child_mat_no: `1010${1001 + (i % 3)}`, seq_no: i,
      lot_qty: isNullish(r) ? null : 14,
-@@ -1279,7 +1293,28 @@
-                   { key: 'check', label: 'Supervisor', sig_label: 'ตรวจสอบโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'bbs:check' } }] } } }]
+@@ -1321,7 +1336,37 @@
+                   { key: 'approve', label: 'อนุมัติโดย', sig_label: 'อนุมัติโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'lpa:manage', match: 'section' } }] } } }]
    : null
  const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 +/* WI-MTN patch: ใบขอซื้อของ MO เหลือ 2 แถว ให้ปุ่มเส้นทางงานซ่อมอยู่ในจอ */
@@ -62,8 +70,17 @@
 +  org_assignments: [{ id: 'oa-1', org_node_id: 'id-6', kind: 'head', starts_on: '2026-01-01', ends_on: null }, { id: 'oa-2', org_node_id: 'id-1', kind: 'head', starts_on: '2026-01-01', ends_on: null }],
 +  pm_monthly_signoffs: [{ id: 'so-1', month: _wiMon, kind: 'team_approve', scope_key: 'jig_maintenance', status: 'signed', signed_by_name: 'ผจก.ช่าง ทดสอบ', position: 'manager', signed_at: `${_wiMon}-06T09:00:00+07:00`, snapshot: { total: 2, confirmed: 2, ng: 0, machines: 2, sections: 1 } }],
 +}
++/* WI-MTN patch: แท็บ งานช่าง AM (/daily-checker?tab=amtech) — ใบ AM ผลิต 1 ใบ + ข้อ "ช่างตรวจ" บนเครื่อง id-1..4 (ลงทะเบียน AM แล้วใน pm_daily_line_targets) */
++const _wiAmTech = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tab') === 'amtech'
++const _wiAmTechRows = {
++  checklists: [{ id: 'cl-am', department: 'production', module: 'mtn' }],
++  jig_checkpoints: [[1, 'ตรวจแรงดันลมเข้าเครื่อง'], [1, 'ตรวจเซนเซอร์นิรภัย'], [2, 'ตรวจน้ำมันไฮดรอลิก'], [3, 'ตรวจสภาพสายไฟ/ข้อต่อ'], [4, 'ตรวจระบบเบรกฉุกเฉิน']]
++    .map(([j, n], k) => ({ id: `cp-t${k}`, name: n, checklist_id: 'cl-am', jig_id: `id-${j}`, am_check_freq: 'daily', am_checker: 'tech', am_checker_since: '2026-12-01', sort_order: k })),
++  inspection_results: [],
++}
  const rowsFor = (table) => {
 +  if (_wiMonthly && _wiMonthlyRows[table]) return _wiMonthlyRows[table]
++  if (_wiAmTech && _wiAmTechRows[table]) return _wiAmTechRows[table]
 +  if (_wiMonthly && table === 'mtn_teams') return TABLE_FIXED.mtn_teams.map(t => (t.kind === 'pm' ? { ...t, org_node_id: 'id-6' } : t))
 +  if (table === 'mtn_purchase_requests') return _wiPr()
 +  if (table === 'mtn_order_handoffs') return []   // WI-MTN patch: ไม่ให้แถบส่งต่อขึ้นทุกใบ (mock ไม่สนตัวกรอง)
@@ -73,7 +90,7 @@
    if (table === 'display_rotations' && ROT_PATHS) {
      return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
    }
-@@ -1287,7 +1322,9 @@
+@@ -1330,7 +1375,9 @@
    if (TABLE_FIXED[table]) return TABLE_FIXED[table]
    const fn = TABLE_ROWS[table]
    const base = fn ? ROWS.map((r, idx) => fn(r, idx + 1)) : ROWS

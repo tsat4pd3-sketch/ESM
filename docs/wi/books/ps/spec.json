@@ -13,7 +13,7 @@
  },
  {
   "id": "ps_monup",
-  "p": "PlannerSales",
+  "p": "PlanningHub",
   "q": "tab=monitoring",
   "marks": [
    "Monitoring (Planning)"
@@ -21,15 +21,15 @@
  },
  {
   "id": "ps_planner",
-  "p": "PlannerSales",
-  "q": "tab=planner",
+  "p": "PlanningHub",
+  "q": "tab=forecast",
   "marks": [
    "Forecast Planner"
   ]
  },
  {
   "id": "ps_kanban",
-  "p": "PlannerSales",
+  "p": "PlanningHub",
   "q": "tab=kanban",
   "marks": [
    "คำนวณ Kanban",
@@ -42,7 +42,7 @@
  },
  {
   "id": "pp_plan",
-  "p": "ProductionPlan",
+  "p": "PlanningHub",
   "q": "tab=plan",
   "marks": [
    "กำลังการผลิต",
@@ -57,7 +57,7 @@
  },
  {
   "id": "pp_lots",
-  "p": "ProductionPlan",
+  "p": "PlanningHub",
   "q": "tab=lots",
   "marks": [
    "แผนสั่งงาน (ล็อต)",
@@ -292,7 +292,8 @@
    "Child ซื้อ (3xxxxxxx)",
    "Raw Mat (5xxxxxxx)",
    "สั่งซื้อแล้ว",
-   "รับเข้าสโตร์"
+   "รับเข้าสโตร์",
+   "ยอดไม่ตรง"
   ],
   "scrollTo": "Child ซื้อ (3xxxxxxx)",
   "scrollOff": 70
@@ -453,7 +454,9 @@
    "css=select[data-lookback]",
    "เฉพาะที่ต่าง",
    "=แบบ SAP",
-   "=ESM ตัดจริง",
+   "=ESM ตัดตอนปิดใบ",
+   "=ESM ตัดตอนจ่ายล็อต",
+   "=ESM รวม",
    "=ต่าง (ESM − SAP)"
   ],
   "click": "ทั้งหมด"
