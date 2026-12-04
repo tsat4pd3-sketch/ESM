@@ -110,7 +110,19 @@ export default function Workflows() {
 
   const defById = useMemo(() => Object.fromEntries(defs.map(d => [d.id, d])), [defs]);
   /* ใบงานระบบที่ผูกตัวเอกสาร (4M · 30/11) เปิดเองจากเอกสาร — ไม่ขึ้นในรายการเปิดใบใหม่ (DB `wf_start` ก็ปฏิเสธ) */
-  const startable = useMemo(() => defs.filter(d => d.status === 'active' && d.current_version_id && !RECORD_DEF_KEYS.includes(d.key) && hasPermission(`wf:start:${d.key}`, role)), [defs, role]);
+  /* 🔴 04/12 (user: "หน้าในภาพรวมไม่เข้าใจว่าใช้งานยังไง") — แท็บนี้ = ใบที่ "คนเปิดเอง" เท่านั้น
+     ใบรอบเอกสาร (binding: Poka-Yoke/BBS/ใบตรวจแบบตาราง) + ใบผูกตัวเอกสาร (record: 4M/WI) ระบบเปิดเอง ⇒ ไม่ขึ้นที่นี่
+     (admin ถือทุกคีย์ ⇒ เดิมเห็นหมด กดแล้วได้ใบลอย · DB `wf_start` ก็ปฏิเสธแล้ว) · ยังไม่รู้นิยามเวอร์ชัน = ไม่โชว์ (fail-closed) */
+  const startable = useMemo(() => defs.filter(d => {
+    if (d.status !== 'active' || !d.current_version_id || RECORD_DEF_KEYS.includes(d.key)) return false;
+    const flow = versions[d.current_version_id]?.flow_schema;
+    if (!flow || flow.binding || flow.record) return false;
+    return hasPermission(`wf:start:${d.key}`, role);
+  }), [defs, versions, role]);
+  const autoOpened = useMemo(() => defs.filter(d => {
+    const flow = versions[d.current_version_id]?.flow_schema;
+    return d.status === 'active' && !!flow && (!!flow.binding || !!flow.record);
+  }), [defs, versions]);
   const refresh = useCallback(() => setReload(x => x + 1), []);
 
   const header = (
@@ -136,6 +148,9 @@ export default function Workflows() {
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           {!startable.length && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>
             {tr('ยังไม่มีใบงานที่คุณเปิดได้')} — {tr('ใบงานต้องเผยแพร่แล้ว และ role ของคุณต้องถูกเลือกให้เปิดใบได้')}
+          </div>}
+          {autoOpened.length > 0 && <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
+            ℹ️ {tr('ใบที่ระบบเปิดให้เอง ไม่ต้องเปิดที่นี่')} ({autoOpened.map(d => d.name).join(' · ')}) — {tr('งานที่ต้องเซ็นจะขึ้นที่แท็บ "รอฉัน" · ใบตรวจแบบตารางกรอกที่แท็บ "ใบตรวจแบบตาราง"')}
           </div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, alignContent: 'start' }}>
             {startable.map(d => (
