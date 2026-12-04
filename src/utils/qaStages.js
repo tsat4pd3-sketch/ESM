@@ -20,7 +20,6 @@ export const QA_STAGES = {
 };
 
 export const stageLabel = (k) => QA_STAGES[k]?.label || k || '';
-export const stageColor = (k) => QA_STAGES[k]?.color || '#6b7280';
 
 /* สเตจคิวเรียกตรวจ FME → stage ของใบตรวจ */
 export const FME_SHEET_STAGE = { first: 'setup_first', middle: 'inprocess', end: 'final' };

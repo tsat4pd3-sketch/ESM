@@ -327,4 +327,3 @@ export function extractPlanSeries(grid, { labelRe, monthRow = null } = {}) {
 export const IMPORT_MULTIPLIERS = [
   { value: 1, label: 'บาท (×1)' }, { value: 1000, label: 'พันบาท (×1,000)' }, { value: 1_000_000, label: 'ล้านบาท (×1,000,000)' },
 ];
-export const importableVars = () => KPI_BASE_VARS.map(v => v.key);

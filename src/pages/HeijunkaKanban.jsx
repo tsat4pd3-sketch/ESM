@@ -67,6 +67,7 @@ import { downloadCsvDoc } from '../utils/csvDoc';
 import { tr } from '../utils/i18n';
 import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { getWorkDate } from '../utils/workDate';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -85,12 +86,6 @@ const VIEW_META = HEIJUNKA_VIEW_META;
    ผ่าน BOM (bom_items) → Store เห็นว่าแต่ละไลน์/กะ ต้องใช้พาร์ทอะไร เท่าไหร่
    และคิดเป็นกี่ Kanban (จาก kanban_standards.qty_per_kanban) */
 
-function getWorkDate() {
-  const now = new Date();
-  const h = now.getHours();
-  if (h < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 const card = {
   background: 'var(--card)', border: '1px solid var(--border)',
@@ -1631,6 +1626,11 @@ function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false
                     busy={busy === g.first_id}
                     onAction={() => (many ? setBulkBuy({ g, next: st.next, label: st.nextLabel })
                                           : onAdvancePurchase(g, st.next))}
+                    /* 📥 04/12 (คำสั่ง user "งานเข้ามาไม่เต็มจำนวน แต่แก้ยอดไม่ได้"): รอของเข้า = มีปุ่มยอดไม่ตรงเหมือนแท็บรอรับเข้า */
+                    footerExtra={canOperate && g.status === 'ordered' ? (
+                      <button type="button" disabled={busy === g.first_id} style={storeBtn('secondary', { width: '100%' })}
+                        onClick={() => setBulkBuy({ g, next: 'received', label: st.nextLabel, count: true })}>✏️ {tr('ยอดไม่ตรง')}</button>
+                    ) : null}
                     rows={[
                       { k: tr("แตกเป็นใบ"), v: many ? lot : null },
                       { k: tr("ซัพพลายเออร์"), v: g.supplier ? `${g.supplier}${multiSup ? ` +${tr("อีก")} ${g.supplier_count - 1}` : ''}` : null },
@@ -3501,7 +3501,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       {/* 🛒 เลื่อนสถานะรวมทั้งพาร์ท — คิวจัดซื้อออกใบละล็อต (384 ใบ/พาร์ท กดทีละใบไม่ไหว) */}
       {bulkBuy && (
         <PurchaseBulkModal
-          group={bulkBuy.g} next={bulkBuy.next} nextLabel={bulkBuy.label}
+          group={bulkBuy.g} next={bulkBuy.next} nextLabel={bulkBuy.label} count={!!bulkBuy.count}
           fullName={fullName} workDate={workDate}
           onClose={() => setBulkBuy(null)}
           onDone={async () => { await loadPull(); await load(); }}

@@ -44,11 +44,6 @@ import { askConfirm } from '../utils/askConfirm';
    แก้ชื่อ/สีฝ่ายที่ `/org-setup` แล้วหน้านี้ตามทันที */
 
 const fmt = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-US'));
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /* สถานะข้อต่อ — ห้ามยุบ 3 อย่างนี้เป็นอย่างเดียว (ดูหัวไฟล์) */
 const ST = {

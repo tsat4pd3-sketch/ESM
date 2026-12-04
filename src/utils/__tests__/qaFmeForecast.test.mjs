@@ -25,7 +25,7 @@ before(async () => {
   const { rolldown } = await import('rolldown');
   const bundle = await rolldown({ input: 'src/utils/qaFmeForecast.js' });
   const out = join(tmpdir(), `qaFmeForecast-under-test-${process.pid}.mjs`);
-  await bundle.write({ format: 'esm', file: out });
+  await bundle.write({ format: 'esm', file: out, codeSplitting: false });   // utils/i18n.js โหลดพจนานุกรมด้วย dynamic import (04/12) = ต้องรวมเป็นไฟล์เดียว
   mod = await import(pathToFileURL(out).href);
   ({ addWorkMinutes, modelRuns, forecastEnd } = mod);
 });

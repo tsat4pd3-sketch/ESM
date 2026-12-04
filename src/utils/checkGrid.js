@@ -117,11 +117,6 @@ export function itemAutoCells(cfg, evidence, cells, { sheetId, maxDay = 31, by =
   }));
   return { rows: out, skipManual };
 }
-/** หัวข้อที่ระบบเติมได้ (ใช้บอกบนจอ/ใบพิมพ์ว่าเติมได้กี่ข้อจากทั้งหมด) */
-export const itemAutoRows = (cfg) => itemRows(cfg).filter(r => {
-  const g = r.group; const row = (g.rows || []).find(x => itemRowKey(g, x) === r.id);
-  return !!itemAutoOf(row?.auto);
-});
 
 /** ระดับของฉัน = ระดับสูงสุดของกลุ่มที่ตำแหน่งฉันอยู่ · ไม่อยู่กลุ่มไหน = null */
 export function myGridTier(cfg, positionKey) {

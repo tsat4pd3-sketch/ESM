@@ -28,7 +28,6 @@ export const DEFAULT_DIVISIONS = [
 
 let _cache = null
 let _inflight = null
-export function clearDivisionsCache() { _cache = null; _inflight = null }
 
 export async function loadDivisions() {
   if (_cache) return _cache

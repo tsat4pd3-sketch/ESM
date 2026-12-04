@@ -32,7 +32,6 @@ export const SCOPE_KIND_META = {
   line:        { label: 'ไลน์',       short: 'ไลน์',   icon: '➖', depth: 5 },
   cost_center: { label: 'Cost Center', short: 'CC',    icon: '💰', depth: null },
 };
-export const SCOPE_KINDS = Object.keys(SCOPE_KIND_META);
 
 export const PLANT = Object.freeze({ kind: 'plant', value: '' });
 

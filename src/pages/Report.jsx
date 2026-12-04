@@ -69,6 +69,7 @@ import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
+import { localDateStr as toLocalDateStr, getWorkDate } from '../utils/workDate';
 
 /* โลโก้สำหรับฝังในใบพิมพ์ — cache ต่อ "url" ไม่ใช่ตัวเดียวตายตัว (QC audit 08/10)
    🔴 ต้องรับ url ได้ เพราะ doc_control อัปโลโก้ทับรายฟอร์มได้ (`doc_forms.logo_url`)
@@ -140,15 +141,7 @@ function useWidth() {
 // **โยน error พร้อมวิธีแก้** แทนการคืน null เฉยๆ → ผู้เรียกต้อง try/catch
 const resizeImage = (file, maxPx = 1280, quality = 0.85) => resizeImg(file, maxPx, quality);
 
-function toLocalDateStr(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
-function getWorkDate() {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return toLocalDateStr(now); // ห้าม toISOString() — UTC จะลบวันซ้ำอีกชั้นช่วง 00:00-06:59
-}
 
 /* ── Signature URL to DataURL helper ── */
 async function urlToDataUrl(url) {
@@ -4205,6 +4198,9 @@ function AttendanceFormTab() {
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   const [empRows, setEmpRows] = useState([]); // [{emp, byDay:{d:{present,ot,leave}}}]
   const [loading, setLoading] = useState(false);
+  // 🔴 อ่านไม่ครบ = ห้ามออกใบ (refactor รอบ A 04/12) — ใบนี้ใช้คิดค่าแรง/OT · batch ไหนอ่านพลาด
+  //    เดิมวันมา/ลา/OT ของคนกลุ่มนั้นหายจากใบเงียบๆ ⇒ ตอนนี้ล้างตารางแล้วเขียนบอกบนจอแทน
+  const [attLoadErr, setAttLoadErr] = useState('');
   const [calLoaded, setCalLoaded] = useState(false);
 
   useEffect(() => {
@@ -4280,7 +4276,9 @@ function AttendanceFormTab() {
     if (empDept)        empQ = empQ.eq('department', empDept);
     if (team)           empQ = empQ.eq('team', team);
     /* 🔴 จำกัดขอบเขตแต่ตัดไม่ได้ = fail-closed ห้ามคิวรีทั้งโรงงาน (จอเขียนบอก) */
-    const { data: filteredEmps } = scope.blocked ? { data: [] } : await empQ;
+    setAttLoadErr('');
+    const { data: filteredEmps, error: empErr } = scope.blocked ? { data: [], error: null } : await empQ;
+    if (empErr) { setEmpRows([]); setAttLoadErr(`${trI18n('รายชื่อพนักงาน')}: ${empErr.message}`); setLoading(false); return; }
     if (!filteredEmps?.length) { setEmpRows([]); setLoading(false); return; }
 
     const empMetaById = Object.fromEntries((filteredEmps || []).map(e => [e.id, e]));
@@ -4291,22 +4289,32 @@ function AttendanceFormTab() {
     const BATCH = 50;
     const allLogs = [];
     const allBookings = [];
+    const batchErrs = [];
     for (let i = 0; i < empIds.length; i += BATCH) {
       const ids = empIds.slice(i, i + BATCH);
-      const [{ data: batchLogs }, { data: batchBookings }] = await Promise.all([
+      const [{ data: batchLogs, error: logErr, truncated: logTrunc }, { data: batchBookings, error: bookErr }] = await Promise.all([
         /* 🔴 เพดาน 1,000 แถว — batch 50 คน × 1 เดือน ≈ 1,500 แถว (วัดจริง 11/11/26:
            daily_production_logs 4,338 แถว/เดือน) ⇒ ชนได้ · ขาดแล้ว "วันลา/OT" หายจากสรุป */
         fetchAllPages(() => supabase.from('daily_production_logs')
           .select('work_date, employee_id, is_present, has_ot, has_extended_ot, shift, leave_type, leave_duration, leave_period, leave_hours')
           .gte('work_date', startDate).lte('work_date', endDate).in('employee_id', ids),
-          { orderBy: ['work_date', 'employee_id'] }).then(r => ({ data: r.rows, error: r.error })),
+          { orderBy: ['work_date', 'employee_id'] }).then(r => ({ data: r.rows, error: r.error, truncated: r.truncated })),
         supabase.from('ot_night_bookings')
           .select('work_date, employee_id, shift, ot_period')
           .gte('work_date', startDate).lte('work_date', endDate).in('employee_id', ids)
           .not('ot_period', 'is', null),
       ]);
+      if (logErr)   batchErrs.push(`${trI18n('บันทึกเช็คชื่อ')}: ${logErr}`);
+      if (logTrunc) batchErrs.push(trI18n('บันทึกเช็คชื่อเกินเพดานการอ่าน'));
+      if (bookErr)  batchErrs.push(`${trI18n('การจอง OT')}: ${bookErr.message}`);
       allLogs.push(...(batchLogs || []));
       allBookings.push(...(batchBookings || []));
+    }
+    if (batchErrs.length) {
+      setEmpRows([]);
+      setAttLoadErr([...new Set(batchErrs)].join(' · '));
+      setLoading(false);
+      return;
     }
     // ot_period ต่อ (พนักงาน, วัน, กะ) — fallback แบบไม่ระบุกะเผื่อ shift ใน log กับ booking ไม่ตรงกัน
     const periodByKey = {};
@@ -4728,7 +4736,12 @@ function AttendanceFormTab() {
           </table>
         </div>
       )}
-      {!loading && empRows.length === 0 && (
+      {!loading && attLoadErr && (
+        <NoticeBar tone="bad" style={{ marginBottom: 8 }}>
+          {trI18n('โหลดข้อมูลไม่ครบ — ยังออกใบไม่ได้ (ใบนี้ใช้คิดค่าแรง/OT) · กด "ดึงข้อมูล" อีกครั้ง')}: {attLoadErr}
+        </NoticeBar>
+      )}
+      {!loading && !attLoadErr && empRows.length === 0 && (
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>
           {trI18n("เลือกเงื่อนไขและกด \"ดึงข้อมูล\" เพื่อแสดงใบบันทึกการมาทำงาน")}
         </div>

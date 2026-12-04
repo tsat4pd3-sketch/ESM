@@ -42,6 +42,7 @@ import { machineLaneCount } from '../utils/machineAssets';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
+import { getWorkDate, addDaysStr as dayAdd } from '../utils/workDate';
 loadDocForms(); // ทะเบียนเอกสาร — แถบเลขฟอร์มท้ายใบพิมพ์ (ตั้งที่ /doc-forms · 2026-07-30)
 
 // Gesture Mode (MediaPipe) — lazy ทั้ง component และโค้ด MediaPipe ข้างใน: โหลดเฉพาะตอนผู้ใช้กด 📷
@@ -54,17 +55,6 @@ const GestureCam = lazy(() => import('../components/GestureCam'));
    ตารางใหม่ตารางเดียว: meeting_action_items (Main) — migration 20260713_morning_meeting.sql
    ══════════════════════════════════════════════════════════════════════════ */
 
-// work date เดียวกับกฎทั้งระบบ: ก่อน 08:00 นับเป็นวันก่อนหน้า (กะดึกข้ามวัน)
-const getWorkDate = () => {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
-const dayAdd = (str, n) => {
-  const d = new Date(`${str}T12:00:00`);
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 // วันที่ประชุมทบทวน = วันงานล่าสุดที่จบไปแล้ว: ช่วงประชุม 07:30-08:00 getWorkDate() ยังเป็นเมื่อวานอยู่แล้ว
 // เปิดหลัง 08:00 (work date ขยับเป็นวันนี้แล้ว) ค่อยถอยหนึ่งวัน
 const defaultMeetingDate = () => (new Date().getHours() < 8 ? getWorkDate() : dayAdd(getWorkDate(), -1));

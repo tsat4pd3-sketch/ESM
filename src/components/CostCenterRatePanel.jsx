@@ -14,16 +14,13 @@ import { DeleteButton } from './IconButton';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { localDateStr as todayStr } from '../utils/workDate';
 /* ═══ 💰 Activity Rate ต่อ Cost Center — แผงใน /org-setup (2026-08-11) ═══
    rate ที่บัญชีคำนวณ ต่อ cost center (ก้อนตาม RATE_COMPONENTS) — ใช้แปลงผล Improvement เป็น cost saving
    ลิสต์ cost center = union จากผังองค์กร (org_nodes.cost_center) + ไลน์ผลิต (production_lines.cost_center)
    → เห็นทันทีว่ารหัสไหนไลน์ใช้อยู่แต่ยังไม่มี rate (⚠) และรหัสฝั่งผัง/ฝั่งไลน์ไม่ตรงกัน (data drift)
    เก็บแบบ effective_from (บช. ปรับรายปี) — เพิ่ม rate ปีใหม่เป็นแถวใหม่ ไม่ทับประวัติ */
 
-const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 /* timestamp ที่ระบบ stamp เอง (created_at/updated_at) — แสดงผลอย่างเดียว ห้ามให้กรอก */
 const fmtStamp = (v) => (v ? new Date(v).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 

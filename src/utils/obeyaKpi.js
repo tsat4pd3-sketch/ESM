@@ -21,7 +21,6 @@ export const OBEYA_AXES = [
   { key: 'C', icon: '💰', label: 'ต้นทุน',      en: 'COST',     color: '#f59e0b' },
   { key: 'M', icon: '🧑‍🏭', label: 'กำลังคน',    en: 'MANPOWER', color: '#22c55e' },
 ];
-export const axisMeta = (key) => OBEYA_AXES.find(a => a.key === key) || null;
 
 /* ── สถานะเทียบเป้า ────────────────────────────────────────────────────────────────
    🔴 **นิยามจริงย้ายไป `src/utils/statusTone.js` แล้ว (23/09)** — ไฟล์นี้ re-export ต่อเฉยๆ

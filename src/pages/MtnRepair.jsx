@@ -72,7 +72,7 @@ import fetchAllRows from '../utils/fetchAllRows';
 import { fetchAllPages } from '../utils/fetchByIds';
 import useIsMobile from '../utils/useIsMobile';
 /* วันทำงาน/กะ ของ "เวลาที่แจ้ง" — ของกลาง ห้ามเขียนกฎ 08:00/20:00 เองในหน้า */
-import { shiftOfTime, workDateOfTime } from '../utils/workDate';
+import { shiftOfTime, workDateOfTime, getWorkDate } from '../utils/workDate';
 import { ALL, SHIFT_OPTIONS, allOf } from '../utils/filterLabels';
 import { blameEmpty, ladderSteps } from '../utils/emptyFilterBlame';
 /* ป้ายถังขยะของ taxonomy — ของกลาง ห้ามเขียนสตริง "อื่นๆ" เองในหน้า (ดู unclassified.js) */
@@ -156,11 +156,6 @@ async function logoDataUrl(overrideUrl) {
 }
 
 // บีบรูป/อัปโหลดรูป MO ย้ายไป `src/utils/mtnImage.js` แล้ว (ของกลาง — จุดแนบรูปใหม่ต้องใช้ตัวนั้น)
-const getWorkDate = () => {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
 // ค่า max ของ input datetime-local (เวลาเครื่อง ไม่ใช่ UTC — ห้ามใช้ toISOString ตัด)
 /** ISO → ค่าที่ <input type="datetime-local"> ใช้ได้ (เวลาท้องถิ่น) · ว่าง = '' */
 const localDt = (v) => { if (!v) return ''; const d = new Date(v); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -4986,14 +4981,22 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
   };
   const updRow = async (table, id, payload) => {
     if (!deptRowGuard(table, id)) return;
-    const { error } = await supabaseDR.from(table).update(payload).eq('id', id); if (error) return toast.error(error.message); reload(); };
+    const { error } = await supabaseDR.from(table).update(payload).eq('id', id); if (error) { toast.error(error.message); return false; } reload(); return true; };
+  /* ใบซ่อมที่ยังเก็บชื่อเดิม (ข้อความ ไม่ผูก FK) — 🔴 นับ "ก่อน" เปลี่ยนชื่อในทะเบียน (refactor รอบ A 04/12)
+     เดิมเปลี่ยนชื่อก่อนแล้วค่อยนับ + อ่านพลาด = ถือว่า 0 ใบ ⇒ ทะเบียนเปลี่ยน ใบเก่าค้างชื่อเดิม พาเรโตแตกเงียบ
+     · แบ่งหน้าครบ (เดิมเพดาน 1,000 แถว) · อ่านไม่ได้/ไม่ครบ = `error` ⇒ ผู้เรียกต้องไม่เปลี่ยนชื่อ (fail-closed) */
+  const loadRenameTargets = async (col, oldV) => {
+    if (!oldV) return { rows: [], error: null };
+    const r = await fetchAllPages(() => supabaseDR.from('mtn_orders').select('id, mtn_dept').eq(col, oldV), { orderBy: 'id' });
+    if (r.error) return { rows: [], error: r.error };
+    if (r.truncated) return { rows: [], error: trI18n('ใบซ่อมที่ใช้ชื่อเดิมมีมากเกินเพดานการอ่าน') };
+    return { rows: r.rows, error: null };
+  };
   // เปลี่ยนชื่อใน master → ถามว่าจะให้ใบซ่อมที่บันทึกชื่อเดิมไว้ตามไปด้วยไหม
-  const cascadeRename = async (col, oldV, newV) => {
+  const cascadeRename = async (col, oldV, newV, rows) => {
     if (!oldV || !newV || oldV === newV) return;
     // ดึงทีมของใบที่จะโดนด้วย — เขียนทับประวัติข้ามทีมเป็นความเสี่ยงที่แรงที่สุดของหน้านี้
     // ต้องบอกให้เห็นว่าไปแตะใบของทีมไหนบ้าง ห้ามถามลอยๆ แค่จำนวนใบ
-    const { data } = await supabaseDR.from('mtn_orders').select('mtn_dept').eq(col, oldV);
-    const rows = data || [];
     const count = rows.length;
     if (!count) return;
     const byTeam = {};
@@ -5006,8 +5009,11 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
       `[${trI18n("ตกลง] = แก้ใบเหล่านั้นเป็น")} "${newV}" ${trI18n("ด้วย → KPI/พาเรโต้รวมเป็นกลุ่มเดียว")}\n` +
       `[${trI18n("ยกเลิก] = เก็บใบเดิมไว้ตามที่บันทึกวันนั้น → พาเรโต้จะแยกเป็น 2 กลุ่ม")}`);
     if (!okGo) return;
-    const { error } = await supabaseDR.from('mtn_orders').update({ [col]: newV }).eq(col, oldV);
-    if (error) toast.error(error.message); else toast.success(`${trI18n("อัปเดตใบซ่อม")} ${count} ${trI18n("ใบตามชื่อใหม่แล้ว")}`);
+    const { data: upd, error } = await supabaseDR.from('mtn_orders').update({ [col]: newV }).eq(col, oldV).select('id');
+    if (error) { toast.error(error.message); return; }
+    const done = (upd || []).length;   // RLS ปฏิเสธ UPDATE = สำเร็จ 0 แถวไม่มี error ⇒ ต้องนับเอง
+    if (done < count) toast.error(`${trI18n("อัปเดตใบซ่อมได้")} ${done}/${count} ${trI18n("ใบ — ที่เหลือยังเป็นชื่อเดิม (ไม่มีสิทธิ์แก้ใบของทีมนั้น)")}`);
+    else toast.success(`${trI18n("อัปเดตใบซ่อม")} ${done} ${trI18n("ใบตามชื่อใหม่แล้ว")}`);
   };
 
   /* 🔴 ลบ = `is_active=false` (update) ⇒ ด่าน `%:delete` ฝั่ง DB มองไม่เห็น
@@ -5252,11 +5258,19 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
           <div key={it.id} title={ok ? undefined : lockNote(it)}
             style={{ ...rowGrid, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px', opacity: ok ? 1 : 0.72 }}>
             {fields.map(fl => <input key={fl.k} defaultValue={it[fl.k] || ''} readOnly={!ok} onBlur={ok ? async e => {
-              const nv = e.target.value, ov = it[fl.k] || '';
+              const el = e.target, nv = el.value, ov = it[fl.k] || '';
               if (nv === ov) return;
-              await updRow(table, it.id, { [fl.k]: nv });
               const col = NAME_CASCADE[table]?.[fl.k];   // ชื่อนี้ถูกคัดลอกไปเก็บในใบซ่อมด้วยไหม
-              if (col) await cascadeRename(col, ov, nv);
+              let targets = { rows: [] };
+              if (col && ov && nv) {
+                targets = await loadRenameTargets(col, ov);
+                if (targets.error) {   // นับปลายทางไม่ได้ = ห้ามเปลี่ยนชื่อ (fail-closed) · คืนค่าเดิมในช่อง
+                  toast.error(`${trI18n("ตรวจใบซ่อมที่ใช้ชื่อเดิมไม่สำเร็จ — ยังไม่เปลี่ยนชื่อ ลองใหม่อีกครั้ง")} (${targets.error})`);
+                  el.value = ov; return;
+                }
+              }
+              if (!await updRow(table, it.id, { [fl.k]: nv })) return;
+              if (col) await cascadeRename(col, ov, nv, targets.rows);
             } : undefined} style={{ ...inp, ...(ok ? null : ro), width: '100%', minWidth: 0 }} />)}
             {teamed && (
               <select value={it.team || ''} disabled={!ok} onChange={async e => await changeTeam(it, e.target.value)}

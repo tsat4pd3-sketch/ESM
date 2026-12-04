@@ -70,8 +70,6 @@ export function staffGroupOf(emp) {
   return STAFF_SHOPFLOOR;   // ว่าง/ไม่รู้จัก = หน้างาน (ตาม default ของคอลัมน์)
 }
 
-export const staffKindLabel = (k) =>
-  (STAFF_KINDS.find(x => x.key === staffGroupOf({ staff_kind: k })) || STAFF_KINDS[0]).label;
 
 /**
  * 🧮 **แกนที่ 1 — "นับเป็นกำลังคนของไลน์ผลิตไหม"** (สกิล · กำลังคน · turnover · OEE manpower)
@@ -119,10 +117,4 @@ export const onlyShopfloorStaff = (q) => q.not('staff_kind', 'in', `(${NON_LINE_
    ⇒ เหลือผู้ใช้ 0 ราย · บทเรียน: **"จอนับกำลังคน" กับ "จอผังองค์กร" คนละชนิด**
    จอผังไม่ต้องมีตัวกรองรุ่นพิเศษ — มันไม่ต้องกรองเลย */
 
-/* ── ชื่อเดิม (ก่อน 23/09) — คงไว้ให้โค้ดที่ยังไม่ได้ไล่แก้เรียกได้ ไม่ให้พังกลางทาง ──────
-   ห้ามใช้ในโค้ดใหม่ · มีด่านเทสจับว่าจอที่นับคนต้องเรียกตัวใดตัวหนึ่งของไฟล์นี้ */
-export const STAFF_DIRECT    = STAFF_SHOPFLOOR;
-export const STAFF_INDIRECT  = STAFF_SUPPORT;
-export const isDirectStaff   = isShopfloorStaff;
-export const directOnly      = shopfloorOnly;
 export const onlyDirectStaff = onlyShopfloorStaff;

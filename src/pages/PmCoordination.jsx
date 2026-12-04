@@ -17,7 +17,7 @@ import { toast } from '../components/Toast';
 import tsLogoUrl from '../assets/TS logo.png';
 import { loadDocForms, withDocFoot, docFormSync } from '../utils/docForms';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
-import { getWorkDate } from '../utils/workDate';
+import { getWorkDate, localDateStr as todayStr } from '../utils/workDate';
 import SearchSelect from '../components/SearchSelect';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -54,10 +54,6 @@ const STATUS_META = {
   cancelled: { label: 'ยกเลิก', color: 'var(--red)' },
 };
 
-function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 const beDate = (s) => { if (!s) return '-'; const [y, m, d] = String(s).slice(0, 10).split('-'); return `${+d}/${+m}/${+y + 543}`; };
 // คอลัมน์ที่จอใช้จริง (กฎ egress ข้อ 11 — เดิม select('*'))
 const PLAN_COLS = 'id, title, machine_id, machine_no, machine_name, line_name, remark, pm_plan_id, status, created_by, created_at, updated_at'

@@ -108,7 +108,7 @@ import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays, ballSideText } fr
 import { carryDowntimesTo, prevSessionOfLine, nextOpenSessionOfLine } from '../lib/downtimeCarry';
 import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
 import { decidedDtLogs } from '../utils/downtimeCarryRules';
-import { openShiftDefaults, shiftStartTime, addDaysStr } from '../utils/workDate';
+import { openShiftDefaults, shiftStartTime, addDaysStr, localDateStr } from '../utils/workDate';
 import { liveChannel } from '../utils/liveChannel';
 import { LIVE } from '../utils/refreshRates';
 import { coalesce } from '../utils/liveRefresh';
@@ -234,7 +234,6 @@ function TimeInput24({ value = '', onChange, style = {} }) {
 
 /* ─── Helpers ────────────────────────────────────────────────── */
 // ✅ local Thai date — never toISOString() which returns UTC
-const localDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => localDateStr(new Date());
 // work date ตามกฎ CLAUDE.md: ก่อน 08:00 = วันก่อนหน้า (กะดึกข้ามวัน) — ใช้กับทุกจุดที่เป็น work_date semantics
 // ส่ง Date เข้าไปได้เพื่อหา work date ของเวลานั้นๆ (default = ตอนนี้)
@@ -3431,8 +3430,13 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     if (!selSession || selSession.status !== 'pending_close') return;
     // ยอดยกของกะนี้เปิดให้กะถัดไปรับได้ทันทีที่ขอปิดกะ (ไม่รอ SV) — ถ้ากะถัดไปรับไปแล้ว (status: 'imported')
     // ห้ามปฏิเสธ เพราะข้อมูลถูกใช้ไปแล้ว ย้อนกลับเป็น open เฉยๆจะทำให้ของซ้ำซ้อน/ขัดแย้งกับกะถัดไป
-    const { data: alreadyImported } = await supabaseDR.from('prod_orders')
+    // 🔴 อ่านไม่ได้ = ห้ามปฏิเสธ (refactor รอบ A 04/12) — เดิมอ่านพลาดแล้วปล่อยผ่าน = ยอดยกซ้ำกับกะถัดไป
+    const { data: alreadyImported, error: impErr } = await supabaseDR.from('prod_orders')
       .select('id').eq('session_id', selSession.id).eq('status', 'imported').limit(1);
+    if (impErr) {
+      toast.error(`${tr("ตรวจยอดยกของกะนี้ไม่สำเร็จ — ยังปฏิเสธไม่ได้ ลองใหม่อีกครั้ง")} (${impErr.message})`);
+      return;
+    }
     if (alreadyImported?.length) {
       toast.error(tr("ไม่สามารถปฏิเสธได้ — มียอดยกของกะนี้ถูกกะถัดไปรับไปแล้ว กรุณาแก้ไขร่วมกับหัวหน้ากะถัดไปก่อน"));
       return;

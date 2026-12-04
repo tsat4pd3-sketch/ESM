@@ -51,7 +51,7 @@ before(async () => {
     }],
   });
   const out = join(tmpdir(), `permissions-under-test-${process.pid}.mjs`);
-  await bundle.write({ format: 'esm', file: out });
+  await bundle.write({ format: 'esm', file: out, codeSplitting: false });   // utils/i18n.js โหลดพจนานุกรมด้วย dynamic import (04/12) = ต้องรวมเป็นไฟล์เดียว
 
   // matrix จำลอง: สภาพหลัง apply 20260819_shift_organize_mtn_page_main
   const rows = [

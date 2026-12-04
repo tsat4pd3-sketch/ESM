@@ -33,6 +33,7 @@
 | Deploy | `docs/modules/deploy.md` |
 | 🖥️ สเปค server บริษัทที่ต้องขอ (รองรับ 10 ปี · ใบขอสำหรับยื่น IT · 2026-11-23) | `docs/modules/onprem-server-sizing.md` |
 | 🏷️ แยก frontend ของ New Model (2 เว็บจากโค้ดชุดเดียว · edition) | `docs/modules/nm-frontend-split.md` |
+| 🏢 ระบบ ESM ชุดที่ 2 บน INET (2 ฐาน Main/DR · ของเดิมห้ามแตะ · 18/11 · 2 ฐาน 04/12) | `docs/modules/inet-migration.md` |
 | 💼 RFQ / เสนอราคา — Marketing (Q-neX เฟส 1 · `/rfq` · 2026-10-30) | `docs/modules/mkt-rfq.md` |
 | 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` · `/workflow-designer` · เฟส 1 2026-11-13) | `docs/modules/e-workflow.md` |
 | 🚨 ระบบล่ม 21/10 (ช่องต่อฐานข้อมูลเต็ม) + กฎ "ถอยเมื่อ 503" | `docs/modules/conn-outage-2026-10-21.md` |

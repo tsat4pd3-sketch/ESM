@@ -1,0 +1,68 @@
+# ระบบ ESM ทั้งชุดบน INET — คู่มือติดตั้ง (ทาง 2: ทุกอย่างในรั้ว vFW Dedicate)
+
+📄 เหตุผล/การตัดสินใจ/ผลซ้อม → `docs/modules/inet-migration.md` §12 · สคริปต์ยกข้อมูล → `inet/README.md`
+🔴 **ของเดิม (Render + Supabase cloud) ไม่ถูกแตะ** — ระบบนี้เป็นชุดที่ 2 ไว้ลองใช้/ขออนุมัติ
+
+## 🔁 แบบที่ใช้จริง (04/12/2026): **2 ฐาน** บน PostgreSQL ธรรมดาของ INET — ไม่รวมฐาน
+
+INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_esm` · DR → `thai_summit_2` (ตรวจนับผ่าน 04/12)
+
+```
+มือถือ/คอม ─HTTPS─▶ Route esm-gateway    ─▶ esm-gateway :8080 ─┬─ /             ─▶ esm-web          (หน้าเว็บ)
+                                                               ├─ /auth/v1      ─▶ esm-auth         (login)
+                                                               ├─ /rest/v1      ─▶ esm-rest         ─┐
+                                                               ├─ /realtime/v1  ─▶ esm-realtime     ─┤ thai_summit_esm
+                                                               ├─ /storage/v1   ─▶ esm-storage      ─┤ (Main)
+                                                               └─ /functions/v1 ─▶ esm-functions    ─┘
+              ─HTTPS─▶ Route esm-gateway-dr ─▶ esm-gateway :8081 ─┬─ /rest/v1      ─▶ esm-dr-rest      ─┐
+                       (คนละ hostname · CORS)                     ├─ /realtime/v1  ─▶ esm-dr-realtime  ─┤ thai_summit_2
+                                                               ├─ /storage/v1   ─▶ esm-dr-storage   ─┤ (DR)
+                                                               └─ /functions/v1 ─▶ esm-dr-functions ─┘
+```
+
+### ขั้นตอน (ลำดับนี้เท่านั้น · ไม่มีขั้นไหนแตะ Supabase จริง)
+
+| # | ใคร | ทำอะไร | ผ่านเมื่อ |
+|---|---|---|---|
+| 1 | INET | `wal_level = logical` + ติดตั้ง **wal2json** · (ถ้าได้) **pg_cron** + **pg_net** · pg_hba ให้ช่วง IP container ต่อด้วย role ใน 01 ได้ · restart | `plainpg/90_verify.sql` หมวด "จอสด" ✅ |
+| 2 | ผู้ดูแล | `node inet/stack/gen-keys.mjs > inet/stack/.env` (ครั้งเดียว · ห้าม commit/แปะแชท) | ได้ไฟล์ .env |
+| 3 | INET | `plainpg/01_roles.sql` (ใส่ POSTGRES_PASSWORD จาก .env) **2 รอบ**: ฐาน `thai_summit_esm` แล้ว `thai_summit_2` · ต่อด้วย `02_realtime_main.sql` ที่ฐาน Main · `02_realtime_dr.sql` ที่ฐาน DR | `90_verify.sql` หมวด "ต้องมี" ✅ ทั้ง 2 ฐาน |
+| 4 | INET/ผู้ดูแล | กรอก `openshift/esm-secret.template.yaml` จาก .env → ⊕ Import YAML | Secret `esm-stack` ครบ 7 ค่า |
+| 5 | INET/ผู้ดูแล | ⊕ Import YAML `openshift/esm-stack.yaml` → ดู host ของ Route `esm-gateway` / `esm-gateway-dr` → แก้ ① ② ใน ConfigMap + ③ buildArgs ของ BuildConfig `esm-web` → Start build `esm-web` | pod ทุกตัว Running |
+| 6 | INET | หลัง `esm-storage` / `esm-dr-storage` ขึ้นครั้งแรก: `03_storage_main.sql` (ฐาน Main) · `03_storage_dr.sql` (ฐาน DR) | bucket 15/6 · policy 55/20 |
+| 7 | ผู้ดูแล (ทำเองผ่านเว็บ INET) | ย้ายไฟล์ storage (Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB) ด้วย Job `openshift/storage-job/`: Import `1-setup.yaml` → กรอก Secret `esm-storage-source` (secret key ใหม่ของ Supabase ใช้ครั้งเดียว) → **หลัง 17:30** Import `2-run.yaml` → ดู Logs · เสร็จแล้วลบ Secret + revoke key | Logs จบด้วย 🎉 · รันซ้ำได้ (ข้ามไฟล์ที่มีแล้ว) |
+| 8 | ผู้ใช้ | เปิดลิงก์หลัก login ด้วยบัญชีเดิม · ลอง Daily Report (DR) + 4M (Main) | เห็นข้อมูล ณ วันที่ copy |
+
+- 🔴 **ห้ามปิด RLS · ห้ามให้ API ต่อฐานด้วย superuser** — API ต่อด้วย `authenticator` แล้วสลับ role ตาม JWT (`01_roles.sql`)
+  · superuser ตัวเดียวคือ `supabase_admin` ของ realtime (แบบเดียวกับ Supabase self-host ทางการ)
+- 🔴 **DR ต้องเป็นคนละ hostname** — ห้ามทำเป็น path ใต้ลิงก์หลัก (supabase-js ผูก session กับ hostname ⇒ ผู้ใช้หลุด login)
+- 🔴 **ชื่อ replication slot เป็นของทั้งเครื่อง** — realtime 2 ตัวตั้ง `SLOT_NAME_SUFFIX` คนละค่า (`main`/`dr`)
+  ตรวจหลังเปิด: `select slot_name, database from pg_replication_slots;` ต้องเห็นคนละชื่อ คนละฐาน
+- ⚠️ **ยังไม่ทำงานในชุดทดลอง**: cron 26 งาน + แจ้งเตือน push/4M (ไม่มี pg_cron/pg_net — การบันทึกไม่พัง เพราะมีตัวดัก error) ·
+  ฟังก์ชันฝั่ง DR 3 ตัว (`demand-mail-file` `energy-meter-admin` `integration-admin`) ตรวจ login กับ Supabase จริงแบบเขียนตายตัว ⇒ 401 ·
+  Telegram (ไม่ได้ใส่ secret)
+- 📦 **Job ย้ายไฟล์** `openshift/storage-job/`: ต้นทางอ่านอย่างเดียว (ตัวยิงยอมแค่ list/download) · ไม่ทับไฟล์ปลายทาง · ชื่อซ้ำขนาดต่าง = รายงานให้คนตัดสิน ·
+  แก้ `copy-storage.mjs` แล้วต้อง `node selftest.mjs` + `node gen.mjs` ใหม่ (ConfigMap = สำเนา)
+
+## แบบเดิม (20/11 · ฐานรวมบน image supabase/postgres) — เก็บไว้อ้างอิง ไม่ได้ใช้
+
+1. **สร้างกุญแจชุดใหม่** (เครื่องที่ไว้ใจได้ · ครั้งเดียว): `node inet/stack/gen-keys.mjs > .env`
+2. **VM ฐานข้อมูล**: ลง Docker · copy โฟลเดอร์ `inet/stack/vm/` + `.env` · `docker compose up -d`
+3. **ยกข้อมูล**: `inet/10_dump_source.sh` → `inet/20_build_target.sh` (รวมฐาน) → `inet/30_verify.sh` ต้อง ✅
+4. **ทดสอบ**: `BASE=<ลิงก์> ANON_KEY=… SERVICE_ROLE_KEY=… DB_URL=… node inet/stack/local/smoke-test.mjs` ต้อง 🎉
+
+## ซ้อมในเครื่อง (ไม่ต่อของจริง · ยังเป็นแบบฐานรวม — ลิงก์ DR :8081 ชี้บริการชุดเดียวกับ Main)
+```
+cd inet/stack/local && node ../gen-keys.mjs > .env && docker compose up -d --build
+BASE=http://localhost:8000 DB_URL=postgresql://postgres:<รหัส>@127.0.0.1:54322/postgres node smoke-test.mjs
+```
+เครือข่ายที่ออกเน็ตผ่าน proxy: เพิ่ม `-f docker-compose.proxy.yml` (ดูหัวไฟล์)
+
+## กับดักที่เจอตอนซ้อม (แก้แล้วทั้งหมด)
+| อาการ | สาเหตุ | แก้ที่ |
+|---|---|---|
+| realtime ล้มวน `channel name cannot exceed 63 bytes` | `RELEASE_COOKIE` ยาวเกิน | gen-keys สร้างแยก 56 ตัว |
+| storage ล้มวน `EACCES mkdir` | ดิสก์ไม่ให้ UID สุ่มเขียน | OpenShift ใส่ fsGroup ให้เอง · ในเครื่องมี `storage-perms` |
+| ฟังก์ชันที่ cron/Telegram เรียกโดน 401 | router ทางการตรวจ JWT เหมาทั้งหมด | `FUNCTIONS_VERIFY_JWT` รายชื่อตรงกับ cloud |
+| ผู้ใช้เดิม login ไม่ได้ `Database error querying schema` | GoTrue อ่าน NULL ใน `auth.*` ไม่ได้ | ของจริงไม่มี NULL (วัดแล้ว) + ตาข่ายใน `20_build_target.sh` และ `plainpg/01_roles.sql` |
+| ประตูตอบ 502 หลังรีสตาร์ทบริการ | nginx จำ IP เก่า | เฉพาะ docker ในเครื่อง — OpenShift ใช้ IP ของ Service คงที่ |

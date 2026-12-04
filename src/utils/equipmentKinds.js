@@ -110,9 +110,3 @@ export function buildDieItemTypeMap(links, kinds, opTypes = []) {
 export const dieItemTypeOf = (map, machineNo) =>
   map?.get(String(machineNo ?? '').trim().toUpperCase()) || null
 
-/** ป้าย OP ของแม่พิมพ์ในชุด เช่น "2/4" — ไม่รู้ลำดับ/ไม่ใช่ tandem = null */
-export const opBadge = (opSeq, opTotal) => {
-  if (opSeq == null) return null
-  // op_seq ในข้อมูลจริงเป็นเลข OP (10/20/30/40) ไม่ใช่ลำดับ — แปลงเป็นลำดับตอนแสดง
-  return opTotal ? `${Math.max(1, Math.round(opSeq / 10))}/${opTotal}` : `OP${opSeq}`
-}

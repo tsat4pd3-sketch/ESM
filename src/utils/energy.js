@@ -55,7 +55,6 @@ export const SOURCE_META = {
   meter:     { label: 'จากมิเตอร์', icon: '🔌', color: '#22c55e' },
   estimated: { label: 'ประมาณการ',  icon: '≈',  color: '#9b8de8' },
 }
-export const sourceMeta = (s) => SOURCE_META[s] || SOURCE_META.manual
 
 /** เกณฑ์สีบนผัง — เทียบเดือนก่อน (ลดลง = ดี) · ไม่มีฐานเทียบ = เทา ไม่ใช่เขียว
  *  ⚠️ "ยังไม่มีข้อมูลให้เทียบ" ≠ "ปกติ" (หลักเดียวกับ OEE null ห้ามแปลงเป็น 0) */

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadProductionLines } from './useProductionLines';
 import { inSectionScope, lineScope } from './sectionScope';
+import { localDateStr } from './workDate.js';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    กะค้างไม่ปิด — กติกา + ตัวโหลดร่วม (แยกออกจาก DailyReport 2026-08-26)
@@ -14,7 +15,6 @@ import { inSectionScope, lineScope } from './sectionScope';
    ═══════════════════════════════════════════════════════════════════════════ */
 export const STALE_SESSION_DAYS = 7;
 
-const localDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // work date ตามกฎ CLAUDE.md: ก่อน 08:00 = วันก่อนหน้า (กะดึกข้ามวัน)
 export const workDateOf = (at = new Date()) => {
   const d = new Date(at);

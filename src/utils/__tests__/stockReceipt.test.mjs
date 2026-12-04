@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RECEIPT_LINE, destSummary, buildReceiptRows } from '../stockReceipt.js';
+import { RECEIPT_LINE, destSummary, buildReceiptRows, allocatePurchaseCount } from '../stockReceipt.js';
 
 const slip = (qty, dest, extra = {}) => ({ qty, dest_line: dest, ...extra });
 
@@ -67,4 +67,25 @@ test('destSummary รวมยอดต่อปลายทาง และไ�
   assert.equal(destSummary([]), '');
   assert.equal(destSummary([slip('abc', 'L')]), 'L 0');
   assert.equal(destSummary([slip(1000, 'L')]), 'L 1,000');
+});
+
+test('📥 ยอดไม่ตรง (ของซื้อมาไม่ครบ) — ปัน FIFO: ใบเก่าได้ก่อน · ใบที่ตัดผ่านกลาง = แตก · ที่เหลือไม่แตะ', () => {
+  const slips = [{ id: 'a', qty: 100 }, { id: 'b', qty: 100 }, { id: 'c', qty: 100 }];
+  const r = allocatePurchaseCount(slips, 150);
+  assert.deepEqual(r.full.map(s => s.id), ['a']);
+  assert.equal(r.split.slip.id, 'b'); assert.equal(r.split.take, 50); assert.equal(r.split.rest, 50);
+  assert.deepEqual(r.untouched.map(s => s.id), ['c']);
+  const e = allocatePurchaseCount(slips, 200);
+  assert.deepEqual(e.full.map(s => s.id), ['a', 'b']); assert.equal(e.split, null);
+  assert.deepEqual(e.untouched.map(s => s.id), ['c']);
+  const one = allocatePurchaseCount([{ id: 'x', qty: 160 }], 120);
+  assert.equal(one.full.length, 0); assert.equal(one.split.take, 120); assert.equal(one.split.rest, 40);
+});
+
+test('📥 ยอดไม่ตรง — หมายเหตุ ledger ต้องบอกใบสั่ง/นับได้/เหตุผล', () => {
+  const [r] = buildReceiptRows({ matNo: '50031601', slips: [{ qty: 150, dest_line: 'Line 60' }], workDate: '2026-12-04',
+    diff: { expected: 200, counted: 150, reason: 'ซัพพลายเออร์ส่งไม่ครบ' } });
+  assert.equal(r.qty, 150);
+  assert.match(r.note, /ใบสั่ง 200 นับได้ 150/);
+  assert.match(r.note, /ซัพพลายเออร์ส่งไม่ครบ/);
 });

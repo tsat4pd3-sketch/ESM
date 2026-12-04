@@ -68,9 +68,6 @@ const ROLE_META = {
   ME:  { label: 'Manufacturing Eng.',    color: 'var(--green)', bg: 'var(--green-dim)'   },
 };
 
-function toLocalDateStr(d = new Date()) {
-  return fmtDate(d);
-}
 
 // Compute duration from event start (work_date + event_time) to approved_at
 function calcDuration(workDate, eventTime, approvedAt) {

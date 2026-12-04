@@ -13762,3 +13762,87 @@ test('🛡️ obeya-ot-cost-scoped-attend — แกน C ของ SQDCM ต้
   assert.match(code, /ไม่ระบุจุดงาน[^\n]*ไม่ได้นับ/, 'ต้องเขียนบนจอว่าตัดแถวไม่ระบุจุดงานกี่คน-วัน');
 });
 
+
+/* 🛡️ read-fail-before-write (refactor รอบ A · 2026-12-04)
+   คลาสบั๊ก: "อ่านพลาด/คำตอบเก่ามาช้า ⇒ รายการบนจอว่างหรือเป็นของวัน/กะ/แผนกอื่น ⇒ ปุ่มบันทึกเขียน/ลบตามนั้น"
+   (กฎเหล็กการเขียน DB ข้อ 4 + 12 — การเขียนเช็ค error ครบแล้ว แต่การอ่านที่ตัดสินการเขียนยังเงียบ)
+   6 จุดที่ปิดแล้ว — ด่านนี้ตรึงไว้ไม่ให้ถอยกลับ:
+   1. Checkin จองรถ OT — โหลดไม่ได้ = ไม่ติ๊กใคร ⇒ บันทึก = ยกเลิกจองทุกคนบนจอ
+   2. PMSetup — โหลดจุดตรวจไม่ได้/แผนกก่อนหน้ามาช้า ⇒ บันทึก = ลบจุดตรวจเดิมทั้งชุด (+ ผลตรวจ CASCADE)
+   3. DailyReport ปฏิเสธปิดกะ — เช็ค "กะถัดไปรับยอดยกแล้ว" อ่านพลาดแล้วปล่อยผ่าน ⇒ ยอดยกซ้ำ
+   4. Management — คนของกะก่อนหน้ามาทับผัง ⇒ ลากจัดคน = เขียน assigned_line ผิดกะ
+   5. Report ใบบันทึกการมาทำงาน — batch อ่านพลาด ⇒ วันมา/ลา/OT หายจากใบค่าแรงเงียบๆ
+   6. MtnRepair เปลี่ยนชื่อในทะเบียน — นับใบปลายทางพลาด = 0 ใบ ⇒ ทะเบียนเปลี่ยน ใบเก่าค้างชื่อเดิม */
+test('🛡️ read-fail-before-write — การอ่านที่ตัดสินการเขียน ต้องเช็ค error + กันคำตอบเก่า (6 จุด รอบ A)', () => {
+  const rd = p => stripComments(readFileSync(join(ROOT, p), 'utf8'));
+  const ck = rd('src/pages/Checkin.jsx');
+  assert.match(ck, /const \{ data, error \} = await supabase\.from\('ot_night_bookings'\)\.select\('employee_id, task_type_id, ot_period'\)/, 'Checkin: อ่านการจองเดิมต้องรับ error');
+  assert.match(ck, /reqId !== otBookReqRef\.current/, 'Checkin: ต้องทิ้งคำตอบของวัน/กะก่อนหน้า');
+  assert.match(ck, /if \(otBookLoadErr \|\| !otBookLoadedKey\)/, 'Checkin: โหลดไม่ได้ต้องบล็อกบันทึก');
+  assert.match(ck, /disabled=\{otBookSaving \|\| otBookLoading \|\| !!otBookLoadErr/, 'Checkin: ปุ่มบันทึกต้องปิดระหว่างโหลด/โหลดพลาด');
+
+  const pm = rd('src/pages/PMSetup.jsx');
+  assert.match(pm, /const \{ data: cps, error: cpErr \} = cl/, 'PMSetup: อ่านจุดตรวจต้องรับ error');
+  assert.match(pm, /reqId !== editLoadReqRef\.current/, 'PMSetup: ต้องทิ้งคำตอบของเครื่อง/แผนกก่อนหน้า');
+  assert.match(pm, /if \(editJig\?\.id && cpLoadErr\)/, 'PMSetup: โหลดจุดตรวจไม่ได้ต้องบล็อกบันทึก');
+  assert.match(pm, /editLoadedKey !== viewKey\(editJig\.id, department\)/, 'PMSetup: ชุดที่โหลดต้องตรงเครื่อง/แผนกที่เลือกก่อนบันทึก');
+
+  const dr = rd('src/pages/DailyReport.jsx');
+  assert.match(dr, /const \{ data: alreadyImported, error: impErr \}[\s\S]{0,200}?if \(impErr\)/, 'DailyReport: เช็คยอดยกก่อนปฏิเสธต้องบล็อกเมื่ออ่านพลาด');
+
+  const mg = rd('src/pages/Management.jsx');
+  for (const r of ['dataReqRef', 'setupReqRef', 'prodReqRef'])
+    assert.match(mg, new RegExp(`const reqId = \\+\\+${r}\\.current`), `Management: ${r} ต้องกันคำตอบเก่า`);
+  assert.match(mg, /if \(reqId !== dataReqRef\.current\) return;\s*setPpeAlerts/, 'Management: เช็ค request ก่อน set คน/PPE');
+  assert.match(mg, /Object\.values\(loadErrs\)\.some\(Boolean\)/, 'Management: อ่านพลาดต้องเขียนบนจอ');
+
+  const rp = rd('src/pages/Report.jsx');
+  assert.match(rp, /if \(batchErrs\.length\) \{\s*setEmpRows\(\[\]\)/, 'Report: batch อ่านพลาดต้องไม่ออกใบ');
+  assert.match(rp, /logTrunc/, 'Report: อ่านเกินเพดานต้องนับเป็นพลาด');
+
+  const mt = rd('src/pages/MtnRepair.jsx');
+  assert.match(mt, /targets = await loadRenameTargets\(col, ov\);[\s\S]{0,400}?if \(!await updRow\(table, it\.id/, 'MtnRepair: ต้องนับใบปลายทางก่อนเปลี่ยนชื่อในทะเบียน');
+  assert.match(mt, /if \(r\.error\) return \{ rows: \[\], error: r\.error \}/, 'MtnRepair: นับไม่ได้ = error (fail-closed)');
+});
+
+/* 🛡️ work-date-helper-single-def (refactor รอบ B · 2026-12-04)
+   สูตรวันที่งาน/กะ/วันที่ถูกก๊อปนิยามซ้ำในหน้า ~40 ไฟล์ (คอมเมนต์ในไฟล์หนึ่งเขียนไว้ว่า
+   "ยังไม่มี util กลางของ getWorkDate — ทุกหน้าประกาศเองเหมือนกันหมด" ทั้งที่มีแล้ว) ⇒ แก้กฎ 08:00 ที่เดียวไม่ได้
+   รอบ B ย้าย 45 จุดไปเรียก `utils/workDate.js` (เทียบผลทุกตัวกับของกลางบน 288 เวลา × 3 timezone ก่อนแทน)
+   ด่านนี้กันการ "ประกาศชื่อเดียวกับของกลางซ้ำ" ในไฟล์อื่น — ชื่ออื่น (todayStr/ymd/dayAdd …) ยังไม่ครอบ */
+test('🛡️ work-date-helper-single-def — ห้ามประกาศ getWorkDate/getCurrentShift/localDateStr/addDaysStr ซ้ำนอก utils/workDate.js', () => {
+  const ALLOW = {
+    'src/pages/FactoryMap.jsx': 'loop อื่นจองไฟล์อยู่ตอนกวาดรอบ B (04/12) — ยกเลิกยกเว้นเมื่อกวาดไฟล์นี้',
+    'src/utils/monitoringSheet.js': 'ตั้งใจต่าง: อ่านไม่ออก = คืนค่าเดิม (หัวคอลัมน์ Excel ที่ไม่ใช่วันที่) ไม่ใช่ null',
+  };
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel === 'src/utils/workDate.js' || ALLOW[rel]) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    const m = code.match(/\b(?:function|const|let|var)\s+(getWorkDate|getCurrentShift|localDateStr|addDaysStr)\b(?!\s*,)/);
+    if (m) bad.push(`${rel} → ${m[1]}`);
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์ด้านล่างประกาศฟังก์ชันวันที่/กะเอง ชื่อเดียวกับของกลาง\n'
+    + '   ทำไมห้าม: สูตร 08:00/20:00 กระจายหลายสำเนา = แก้กฎวันทำงานที่เดียวไม่ได้ (เคยก๊อปไว้ ~40 ไฟล์)\n'
+    + '   แก้ยังไง: import { getWorkDate, getCurrentShift, localDateStr, addDaysStr } from \'../utils/workDate\'\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* 🛡️ i18n-en-lazy (refactor รอบ C · 2026-12-04)
+   พจนานุกรมอังกฤษ ~2.5 MB เคยถูก import ตรงใน utils/i18n.js ⇒ ทุกเครื่อง (ส่วนใหญ่ใช้ไทย) โหลด ~690 KB gzip
+   ทุกครั้งที่เปิดแอป · ตอนนี้โหลดผ่าน `loadEn()` เฉพาะคนเลือกอังกฤษ — ด่านนี้กัน import แบบ static กลับมา */
+test('🛡️ i18n-en-lazy — โค้ดแอปห้าม import src/i18n/en.js แบบ static (โหลดผ่าน loadEn() เท่านั้น)', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/i18n/en.js') continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    if (/^\s*import\s[^;]*?from\s*['"][^'"]*i18n\/en(?:\.js)?['"]/m.test(code)) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ import พจนานุกรมอังกฤษตรง = ทุกเครื่องโหลด 2.5 MB ทุกครั้ง · ใช้ loadEn() จาก utils/i18n.js\n   ${bad.join('\n   ')}\n`);
+  const i18n = stripComments(readFileSync(join(ROOT, 'src/utils/i18n.js'), 'utf8'));
+  assert.match(i18n, /import\(\s*'\.\.\/i18n\/en\.js'\s*\)/, 'utils/i18n.js ต้องโหลดพจนานุกรมด้วย dynamic import');
+  assert.match(i18n, /if \(cur === 'en'\) await loadEn\(\);/, 'เปิดแอปเป็นอังกฤษต้องรอพจนานุกรมก่อนโมดูลอื่นทำงาน');
+});

@@ -30,6 +30,7 @@ import { liveChannel } from '../utils/liveChannel';
 import { coalesce, makeIdleGate } from '../utils/liveRefresh';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';   // ✒️ ไอคอนเส้นแทน emoji (UI §6.36)
+import { getWorkDate } from '../utils/workDate';
 
 /* ── DeptHub — landing "Smart Factory / Industry 5.0" (redesign v2 2026-07-13) ──
    คอนเซปต์: Mission Control ของโรงงาน — ไม่ใช่แค่เมนู แต่เป็นแผงควบคุมที่มีชีวิต
@@ -184,13 +185,33 @@ const DEPTS = NAV_GROUP_ORDER.map((group, i) => {
 
 const CHIP_CAP = 6;   // ชิปต่อการ์ดสูงสุด — ที่เหลือพับหลังปุ่ม "ดูทั้งหมด" (เดิม 15 ชิปใบเดียวจนอ่านไม่ออก)
 
-// ตัวเลขวิ่งขึ้นสู่ค่าจริง (count-up) — เอฟเฟกต์ตอนโหลด/ค่าเปลี่ยน ไม่ใช่ไฟกระพริบ (Andon §2 ไม่เกี่ยว)
-// work date เดียวกับกฎทั้งระบบ: ก่อน 08:00 นับเป็นวันก่อนหน้า (ห้าม toISOString)
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/* นาฬิกา/กะสด — display เท่านั้น (ขอบกะตรง getCurrentShift: day 08:00–19:59)
+   แยกเป็นคอมโพเนนต์ (refactor รอบ C · 04/12): tick ทุกวินาทีแล้ว re-render แค่ 3 ป้ายนี้ ไม่ใช่ทั้งหน้า hub */
+function HubClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const isDayShift = now.getHours() >= 8 && now.getHours() < 20;
+  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+  const thaiDate = now.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return (
+    <>
+      <span className="hub-clock" style={{ fontFamily: MONO, fontSize: 14, fontWeight: 700, color: 'var(--text)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '4px 12px', fontVariantNumeric: 'tabular-nums' }}>
+        ⏱ {clock}
+      </span>
+      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, color: isDayShift ? 'var(--amber)' : 'var(--blue)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 12px' }}>
+        {tr(isDayShift ? '☀️ กะเช้า 08:00–20:00' : '🌙 กะดึก 20:00–08:00')}
+      </span>
+      <span className="hub-date" style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 600, color: 'var(--text2)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 12px' }}>
+        {thaiDate}
+      </span>
+    </>
+  );
 }
+
+// ตัวเลขวิ่งขึ้นสู่ค่าจริง (count-up) — เอฟเฟกต์ตอนโหลด/ค่าเปลี่ยน ไม่ใช่ไฟกระพริบ (Andon §2 ไม่เกี่ยว)
 
 export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, userRole, userPosition,
   userEmail, userAvatarUrl, onAvatarSaved, userSignatureUrl, onSignatureSaved,
@@ -238,16 +259,6 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
       logout:       onLogout,
     },
   });
-
-  // นาฬิกา/กะสด — display เท่านั้น (ขอบกะตรง getCurrentShift: day 08:00–19:59)
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const isDayShift = now.getHours() >= 8 && now.getHours() < 20;
-  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-  const thaiDate = now.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   // ── LIVE TELEMETRY — นับจากตารางจริง (head:true count = เบา) refresh ทุก 60 วิ ──
   // เป็นของเสริมของหน้า hub: query พลาด = คงค่าเดิม/แสดง "–" ห้ามทำหน้าพัง
@@ -561,15 +572,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
 
         {/* นาฬิกา + กะ — readout สด (ชิดขวาบนจอกว้าง) */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="hub-clock" style={{ fontFamily: MONO, fontSize: 14, fontWeight: 700, color: 'var(--text)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '4px 12px', fontVariantNumeric: 'tabular-nums' }}>
-            ⏱ {clock}
-          </span>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, color: isDayShift ? 'var(--amber)' : 'var(--blue)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 12px' }}>
-            {tr(isDayShift ? '☀️ กะเช้า 08:00–20:00' : '🌙 กะดึก 20:00–08:00')}
-          </span>
-          <span className="hub-date" style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 600, color: 'var(--text2)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 12px' }}>
-            {thaiDate}
-          </span>
+          <HubClock />
         </div>
       </div>
 

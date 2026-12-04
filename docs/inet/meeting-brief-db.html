@@ -1,0 +1,133 @@
+<title>ประชุม INET ย้ายฐานข้อมูล</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@600;800&family=Noto+Sans+Thai:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — เอกสารเตรียมประชุม 1 หน้า ให้คนเปิดบนจอระหว่างคุยกับ INET
+   IDEA วาระประชุมของโรงงาน: ต้องได้คำตอบอะไร ใครตัดสิน ก่อนเลิกประชุม
+   PICTURE เส้นทางข้อมูล Supabase → dump → รั้ว INET → ฐานรวม พร้อมจุดที่ต้องตัดสิน
+   COLOUR ชมพูอ่อน/หมึก/teal/claret (ชุดเดียวกับ WI)
+   TYPE Libre Franklin 800 + Noto Sans Thai
+   LAYOUT หัว+ข้อสรุปซ้าย ตัวเลขขวา → ภาพเส้นทาง → 5 เรื่องต้องตัดสิน → ข้อมูลให้ INET → คำถาม */
+:root{color-scheme:light dark;--bg:light-dark(#fff4f0,#1c1512);--card:light-dark(#fff,#271e1a);--ink:light-dark(#1a1817,#f3ece8);--mute:light-dark(#5b524d,#b9aea8);--line:light-dark(#e8cfc6,#3d302a);--teal:light-dark(#0d7680,#4fb3bc);--claret:light-dark(#990f3d,#e0567f);--warn:light-dark(#b25d00,#ffb057)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai","Libre Franklin",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:800 clamp(28px,4vw,44px)/1.12 "Libre Franklin","Noto Sans Thai",sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h2{font:800 clamp(20px,2.4vw,26px)/1.25 "Libre Franklin","Noto Sans Thai",sans-serif;margin:0 0 10px}
+p{margin:0 0 10px;max-width:74ch}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:26px;align-items:start}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.fact b{display:block;font:800 26px/1.15 "Libre Franklin",sans-serif;color:var(--teal);white-space:nowrap}
+.fact span{font-size:14px;color:var(--mute)}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;align-items:stretch}
+.node{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative;margin-right:22px}
+.node:last-child{margin-right:0}
+.node:not(:last-child)::after{content:"";position:absolute;right:-20px;top:50%;width:16px;height:3px;background:var(--teal)}
+.node:not(:last-child)::before{content:"";position:absolute;right:-22px;top:calc(50% - 5px);border-left:8px solid var(--teal);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.node h3{font-size:16px;margin:0 0 4px}
+.node p{font-size:14px;color:var(--mute);margin:0}
+.q{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:#fff;background:var(--claret);border-radius:999px;padding:1px 9px}
+.dec{counter-reset:d;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.d{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--claret);border-radius:10px;padding:12px 14px}
+.d h3{font-size:17px;margin:0 0 6px}
+.d h3::before{counter-increment:d;content:counter(d) ". ";color:var(--claret)}
+.d p{font-size:15px;margin:0 0 6px}
+.rec{font-size:14px;color:var(--teal);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+ul{margin:4px 0;padding-left:20px}li{margin:4px 0}
+.warn{border-left:4px solid var(--warn);background:var(--card);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0}
+code{font-family:ui-monospace,monospace;font-size:.9em;background:light-dark(#f6e6e0,#33261f);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.top,.two{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.node{margin:0 0 22px}.node:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-18px;width:3px;height:14px}.node:not(:last-child)::before{right:auto;left:calc(50% - 5px);top:auto;bottom:-22px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--teal);border-bottom:0}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}}
+</style>
+
+<div class="band"><div class="wrap top">
+  <div>
+    <h1>ประชุม INET: ย้ายฐานข้อมูล ESM — ต้องตัดสิน 5 เรื่องก่อนเลิกประชุม</h1>
+    <p><b>ข้อความหลักที่ต้องบอก INET:</b> dump ของ Supabase <b>ลง PostgreSQL ธรรมดาตรงๆ ไม่ได้</b> และเรามี 2 ฐาน (Main + DR) ที่ต้องรวมเป็นฐานเดียว
+    — ทางเราเตรียม <b>สคริปต์ dump · รวมฐาน · นับเทียบ</b> ไว้แล้ว ซ้อมผ่าน สิ่งที่ต้องการจาก INET คือ <b>เครื่อง + เส้นทางเครือข่าย + คนรันในรั้ว</b></p>
+    <div class="warn">ของเดิม (Supabase + Render) ใช้งานต่อตามปกติ ไม่มีการหยุดระบบ — รอบนี้คือ <b>ซ้อม/POC</b> ไม่ใช่วันย้ายจริง</div>
+  </div>
+  <div class="facts">
+    <div class="fact"><b>2 → 1</b><span>ฐาน Main + DR รวมเป็นฐานเดียว</span></div>
+    <div class="fact"><b>PG 17.6</b><span>เวอร์ชันของเดิม</span></div>
+    <div class="fact"><b>~650 MB</b><span>ฐานข้อมูล · โต ~300 MB/เดือน</span></div>
+    <div class="fact"><b>~400 MB</b><span>รูป/ไฟล์แนบ 19 bucket (แยกจาก dump)</span></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>เส้นทางข้อมูล — จุดสีแดงคือเรื่องที่ต้องได้คำตอบ</h2>
+  <div class="flow">
+    <div class="node"><h3>Supabase เดิม</h3><p>MAIN 157 ตาราง · 133 ผู้ใช้<br>Product DB 197 ตาราง</p></div>
+    <div class="node"><h3>dump (อ่านอย่างเดียว)</h3><p>สคริปต์ <code>10_dump_source.sh</code> · หลัง 17:30 · นับแถว+checksum ในจังหวะเดียวกัน</p><span class="q">ใครรัน · ต่อออกพอร์ต 5432 ได้ไหม</span></div>
+    <div class="node"><h3>ไฟล์ dump</h3><p>ข้อมูลทั้งโรงงาน + รหัสผ่านผู้ใช้แบบเข้ารหัส</p><span class="q">เก็บที่ไหนในรั้ว</span></div>
+    <div class="node"><h3>รวมฐาน</h3><p><code>20_build_target.sh</code> แก้จุดชน 4 จุด · <code>30_verify.sh</code> ต้องผ่าน 100%</p><span class="q">Postgres แบบไหน</span></div>
+    <div class="node"><h3>ฐานใหม่ VLAN 1</h3><p>3 เครื่อง (HA) · container VLAN 2 ต่อเข้ามา · รูปไป S3</p><span class="q">HA ทำงานอย่างไร</span></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>5 เรื่องที่ต้องตัดสินในวงประชุม</h2>
+  <div class="dec">
+    <div class="d"><h3>Postgres บนเครื่อง INET เป็นแบบไหน</h3>
+      <p>(ก) รัน image <code>supabase/postgres:17.6.1.136</code> บน VM — ตรงของเดิมเป๊ะ มี role/schema/extension ครบ · ซ้อมผ่านแล้ว</p>
+      <p>(ข) PostgreSQL 17 ธรรมดา — ต้องติดตั้ง <code>pg_cron</code> <code>pg_net</code> <code>wal2json</code> <code>pg_trgm</code> <code>pgstattuple</code> <code>pgcrypto</code> <code>uuid-ossp</code> + สคริปต์สร้าง role ของ Supabase (ทางเรายังทำไม่เสร็จ)</p>
+      <div class="rec">แนะนำ (ก) — เร็วกว่าและเสี่ยงน้อยกว่า</div></div>
+    <div class="d"><h3>ใครรัน dump และเมื่อไหร่</h3>
+      <p>วิศวกร INET รันสคริปต์ของเราจากเครื่องในรั้ว หลัง 17:30 · เราให้ connection string ทางช่องทางที่มีรหัส · เสร็จแล้วเราเปลี่ยนรหัสฐานเดิม</p>
+      <p>ทางหน้า console เองติด: สร้าง ConfigMap สคริปต์ไม่สำเร็จ (Error ว่าง / ปุ่มค้าง) — ขอ INET ตรวจ log</p>
+      <div class="rec">แนะนำ INET รันในรั้ว</div></div>
+    <div class="d"><h3>เครื่องในรั้วต่อออก Supabase ได้ไหม</h3>
+      <p>ต้องต่อ TCP ขาออกไป <code>*.pooler.supabase.com</code> พอร์ต <b>5432</b> (ไม่ใช่ HTTPS) ชั่วคราวช่วง dump</p>
+      <div class="rec">ปิดหลัง dump เสร็จ</div></div>
+    <div class="d"><h3>ฐาน 3 เครื่อง (HA) ทำงานอย่างไร</h3>
+      <p>แอปต่อผ่าน VIP เดียวไหม · ต้อง <code>wal_level=logical</code> · logical slot ตามไปเครื่องใหม่ไหมตอนสลับ (ไม่ตาม = จอสดเงียบ) · <code>pg_cron</code> รันเฉพาะเครื่องหลัก</p>
+      <div class="rec">ถ้ายังไม่พร้อม POC ใช้เครื่องเดียวก่อนได้</div></div>
+    <div class="d"><h3>กำหนดการ</h3>
+      <p>① INET ส่งเครื่อง + IP ภายใน ② ซ้อม dump/รวม/ตรวจ ③ ตั้ง container ④ ผู้ใช้ลองใช้ + ขออนุมัติ ⑤ วันย้ายจริง (หยุดบันทึกนอกกะ ยกรอบสุดท้าย นับเทียบ)</p>
+      <div class="rec">ขอวันที่ของ ① และ ②</div></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap two">
+  <div>
+    <h2>ข้อมูลที่ให้ INET ได้เลย</h2>
+    <div class="scroll"><table><thead><tr><th>เรื่อง</th><th>ค่า</th></tr></thead><tbody>
+      <tr><td>เวอร์ชัน / encoding</td><td>PostgreSQL 17.6 · UTF8 (ไทย) · timezone เซิร์ฟเวอร์ UTC</td></tr>
+      <tr><td>ขนาดฐาน</td><td class="n">Main 296 MB · DR 353 MB</td></tr>
+      <tr><td>ดิสก์ที่ขอ</td><td>≥ 100 GB (ฐาน) · ไฟล์ไป S3</td></tr>
+      <tr><td>ค่าตั้ง</td><td><code>wal_level=logical</code> · slot/wal sender ≥ 10 · <code>max_connections</code> ≥ 200 · <code>shared_preload_libraries</code>: pg_cron, pg_net</td></tr>
+      <tr><td>การเชื่อมต่อ</td><td>VLAN 2 → VLAN 1 :5432 เท่านั้น · ฐานไม่เปิดออกอินเทอร์เน็ต</td></tr>
+      <tr><td>งานตั้งเวลา</td><td>cron 20 งาน (สร้างใหม่ด้วยที่อยู่ INET)</td></tr>
+      <tr><td>backup</td><td>snapshot VM + pg_dump รายคืนลง S3 (เราทำเอง) · ขอนัดซ้อมกู้คืน</td></tr>
+    </tbody></table></div>
+  </div>
+  <div>
+    <h2>กติกาความปลอดภัยที่ต้องตกลง</h2>
+    <ul>
+      <li>ไฟล์ dump / connection string <b>ห้ามส่งทาง LINE · อีเมล · แชท</b> — ใช้ช่องทางที่ INET กำหนดที่มีรหัส</li>
+      <li>dump เก็บในรั้วเท่านั้น · <b>ลบทิ้ง</b>เมื่อซ้อมเสร็จ และแจ้งยืนยัน</li>
+      <li>สคริปต์ต่อฐานเดิมแบบ <b>อ่านอย่างเดียว</b> และ<b>ปฏิเสธ</b>ถ้าชี้ปลายทางผิดไปฐานเดิม</li>
+      <li>ห้ามกด <b>Restore</b> ในหน้า Backups ของ Supabase (ทับฐานจริง) · backup ของเราเป็น PHYSICAL ดาวน์โหลดไม่ได้</li>
+      <li>หลัง dump เปลี่ยนรหัสฐานเดิมทั้ง 2 โปรเจค</li>
+    </ul>
+    <h2 style="margin-top:16px">สิ่งที่ทางเรามีพร้อมแล้ว</h2>
+    <ul>
+      <li>สคริปต์ dump · รวมฐาน · นับเทียบ — ซ้อมผ่าน (ตัวตรวจจับของหายได้)</li>
+      <li>ระบบทั้งชุดซ้อมในเครื่อง 15/15 · ผู้ใช้เดิม login รหัสเดิมได้</li>
+      <li>หน้าเว็บ ESM บน container INET ขึ้นแล้ว (18/11)</li>
+    </ul>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap"><footer>เตรียมเมื่อ 1/12/2026 · รายละเอียดเทคนิค <code>docs/modules/inet-migration.md</code> · ขั้นตอนเต็ม: WI ย้ายระบบ ESM ขึ้น INET · สคริปต์ในรีโป <code>inet/</code></footer></div></div>
