@@ -13829,3 +13829,42 @@ test('🛡️ work-date-helper-single-def — ห้ามประกาศ get
     + '   แก้ยังไง: import { getWorkDate, getCurrentShift, localDateStr, addDaysStr } from \'../utils/workDate\'\n\n'
     + bad.map(b => '   • ' + b).join('\n') + '\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🚪 mo-approve-closes-drawer — เซ็นอนุมัติ MO เสร็จ ต้องปิดใบให้เอง (2026-12-04 · คำสั่ง user)
+
+   *"พอกดยืนยันเสร็จ ให้ปิด modal ที่เปิดอยู่เลย ตอนนี้ต้องมากดปิดเองอีก"*
+   เดิม `signApproval()` จบด้วย `onReload()` เฉยๆ ⇒ ใบค้างเปิดทั้งที่ไม่มีอะไรให้ทำต่อ
+   คนที่เซ็นหลายใบติดกัน (ผจก.ต้นสังกัด/ผจก.โรงงาน) ต้องกดปิดเองทุกใบ
+   🔴 ยกเว้นเดียว: ยังมีช่องที่ "คนเดียวกันนี้" เซ็นต่อได้บนใบเดิม (ถือ 2 ตำแหน่ง)
+      ⇒ คาใบไว้ — ปิดแล้วต้องเปิดใหม่คือแย่กว่าเดิม
+   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-approve-closes-drawer — signApproval เสร็จแล้วต้องปิดใบ ไม่ใช่แค่ reload', () => {
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  const i = src.indexOf('const signApproval = async (kind) => {');
+  if (i < 0) bad.push('หา signApproval() ไม่เจอ — ปุ่มอนุมัติ MO ถูกเปลี่ยนชื่อ/ย้ายแล้ว');
+  else {
+    /* ตัดตัวฟังก์ชันด้วยการนับวงเล็บปีกกา — regex กินยาวเกินทุกครั้ง */
+    let d = 0, end = -1;
+    for (let k = src.indexOf('{', i); k < src.length; k++) {
+      if (src[k] === '{') d++;
+      else if (src[k] === '}') { d--; if (d === 0) { end = k; break; } }
+    }
+    const body = src.slice(i, end < 0 ? src.length : end);
+    /* ทุกทางที่ "สำเร็จ" ต้องจบด้วยการปิดใบ — นับคู่กับจำนวน onReload() ในตัวฟังก์ชัน */
+    const reloads = (body.match(/onReload && onReload\(\)/g) || []).length;
+    const closes = (body.match(/closeAfterSign\(/g) || []).length;
+    if (!closes) bad.push('signApproval ไม่เรียก closeAfterSign() เลย — เซ็นเสร็จแล้วใบยังค้างเปิด');
+    else if (closes < reloads) bad.push(`signApproval: reload ${reloads} ทาง แต่ปิดใบแค่ ${closes} ทาง — มีทางที่เซ็นเสร็จแล้วใบค้าง`);
+  }
+
+  if (!/const closeAfterSign = \(keepOpen = false\) =>/.test(src))
+    bad.push('ไม่มี closeAfterSign(keepOpen) — กฎ "ปิดใบหลังเซ็น + ข้อยกเว้นคนถือ 2 ตำแหน่ง" หายไป');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านปิดใบหลังเซ็นพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: เซ็น/รับทราบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย (ผลบอกด้วย toast อยู่แล้ว)\n'
+    + '   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น\n');
+});
