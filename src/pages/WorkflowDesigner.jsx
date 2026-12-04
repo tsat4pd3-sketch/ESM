@@ -31,6 +31,7 @@ import { useSearchParams } from 'react-router-dom';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import useProductionLines from '../utils/useProductionLines';
+import useIsMobile from '../utils/useIsMobile';
 import { productionUnits } from '../utils/unitKind';
 
 const TABS = [
@@ -54,6 +55,7 @@ export default function WorkflowDesigner() {
   const canDesign = hasPermission('wf:design', role);
   const canPublish = hasPermission('wf:publish', role);
   const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'list');
+  const isMobile = useIsMobile();   // 📱 แท็บออกแบบ (ลากวาง) ใช้บนคอมเท่านั้น · 04/12 คำสั่ง user
   const [params] = useSearchParams();
   const merge = useMergeParams();
   const defParam = params.get('def') || '';
@@ -116,7 +118,15 @@ export default function WorkflowDesigner() {
         </div>
       )}
 
-      {tab === 'edit' && <Editor key={`${defParam || 'new'}:${latestOf[defParam]?.id || (defs.length ? "x" : "")}`} def={defs.find(d => d.id === defParam) || null} latest={latestOf[defParam] || null}
+      {tab === 'edit' && isMobile && (
+        <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
+          <div style={{ fontSize: 32 }}>🖥️</div>
+          <div style={{ fontSize: 15, fontWeight: 800, marginTop: 8 }}>{tr('ฟีเจอร์นี้ไม่รองรับมือถือ')}</div>
+          <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>{tr('กรุณาเปิดใช้งานบนคอมพิวเตอร์')}</div>
+        </div>
+      )}
+
+      {tab === 'edit' && !isMobile && <Editor key={`${defParam || 'new'}:${latestOf[defParam]?.id || (defs.length ? "x" : "")}`} def={defs.find(d => d.id === defParam) || null} latest={latestOf[defParam] || null}
         canDesign={canDesign} canPublish={canPublish} mySection={section} onSaved={(id) => { refresh(); if (id && id !== defParam) merge({ def: id }); }} />}
 
       {tab === 'review' && canPublish && (
