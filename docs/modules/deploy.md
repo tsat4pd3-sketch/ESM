@@ -192,6 +192,8 @@ push เข้า main วันละถึง 31 ครั้ง (หลาย
   · registry ตั้งต้น = GHCR (`ghcr.io/<owner>` · GITHUB_TOKEN) · ตั้ง `INET_REGISTRY`/`_USER`/`_PASSWORD` ครบ = ใช้ของ INET แทน
   · secret บังคับ `ESM_VITE_SUPABASE_URL` + `ESM_VITE_SUPABASE_ANON_KEY` · workflow **ปฏิเสธ key ที่เป็น service_role / `sb_secret_`**
   · GHCR ของรีโป private = package private ⇒ INET ต้องมี credential ดึง (PAT `read:packages`)
+  · ✅ **04/12 รันครั้งแรกผ่านทั้ง esm + nm** (ด่าน build ครบ + smoke test บน Linux) · secret 2 ตัวตั้งแล้ว · ใช้ GHCR (ยังไม่ตั้ง `INET_REGISTRY*`)
+  · ขั้นต่อไป: user ตั้ง service บน INET (port 8080 · health `/healthz` · ผูก tag sha) → ทดสอบคู่ขนานกับ Render → ค่อยสลับ domain นอกกะ
 
 **ขั้น 2 — self-host Supabase (ความเสี่ยงสูง ห้ามเริ่มจนครบเงื่อนไข)**
 🔴 **เงื่อนไขที่ต้องมีครบก่อน ขาดข้อใดข้อหนึ่ง = ยังไม่ย้าย:**
