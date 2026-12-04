@@ -21333,6 +21333,19 @@ const EN = {
   'วันหยุดมาจากใบจอง (ไม่มีเช็คชื่อ)': 'holiday(s) from bookings (no check-in)',
   'จอง OT วันทำงานแต่ไม่ได้ติ๊กมา OT (ใบจองไม่คิดเงิน)': 'booked OT on a working day but not ticked as OT (bookings are not costed)',
 
+  // 🎯 ผังรวมโรงงาน ตัดสินสีตาม KPI + แท็บ 4M (04/12)
+  'ยังไม่ตั้ง KPI': 'No KPI set',
+  'KPI ซ้ำ (เป้าไม่ตรงกัน)': 'Duplicate KPI (targets differ)',
+  'ไลน์ไม่อยู่ในผังองค์กร': 'Line not in org chart',
+  'โหลด KPI ไม่ได้': 'KPI could not be loaded',
+  'ยังไม่ตัดสินสี': 'not color-judged',
+  'ยังไม่ตัดสิน (ไม่มี KPI)': 'Not judged (no KPI)',
+  'โหลด 4M ไม่ได้': '4M could not be loaded',
+  'ไม่มีการเปลี่ยน 4M': 'No 4M change',
+  'ปิดครบ': 'all closed',
+  'โหลดใบ 4M ไม่สำเร็จ — แท็บ 4M เป็นเทา (ไม่ใช่ "ไม่มีการเปลี่ยน")': 'Failed to load 4M records — the 4M tab is gray (not "no change")',
+  'โหลด KPI/ผังองค์กรไม่สำเร็จ — สี OEE และของเสียบนผังเป็นเทา (ตัดสินไม่ได้)': 'Failed to load KPI/org chart — OEE and defect colors on the map are gray (cannot judge)',
+
 };
 
 export default EN;
