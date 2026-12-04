@@ -40,4 +40,4 @@
 - ส่งออก = หัวคอลัมน์เดิมของไฟล์สโตร์ (`stockUsageAoa`) · ไม่รู้ราคา = ช่องว่าง
 
 ## สถานะ
-- 04/12: โค้ด + migration อยู่ branch `claude/store-usage` · **migration ยังไม่ apply** (รอ user) · หน้า `StoreUsageMockup.jsx` = ภาพตัวอย่างจากใบจริง
+- 04/12: โค้ด + migration อยู่ branch `claude/store-usage` · migration apply ที่ MAIN แล้ว 04/12 (user รันใน SQL Editor · เช็ค 9 ตาราง · RLS ครบ · `wf_check_when` คงอยู่) · หน้า `StoreUsageMockup.jsx` = ภาพตัวอย่างจากใบจริง
