@@ -20,7 +20,7 @@ const traverse = traverseMod.default || traverseMod;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const TH = /[฀-๿]/;
 const ALLOW = new Set([
-  'src/pages/AnnouncementMockup.jsx', 'src/pages/OverseasTravelMockup.jsx',   // หน้า mockup — เนื้อหาตัวอย่าง (ข้อมูล)
+  'src/pages/AnnouncementMockup.jsx', 'src/pages/OverseasTravelMockup.jsx', 'src/pages/StoreUsageMockup.jsx',   // หน้า mockup — เนื้อหาตัวอย่าง (ข้อมูล)
   'src/pages/NewModelBoard.jsx',                                               // บอร์ด New Model — อ่าน data/nmBoard737D.js (ข้อมูล)
 ]);
 const WRAP = new Set(['tr', 'trI18n', 'allOf', 'allLabel', 'unitDays', 'unitSheets', 'personWithHonorific']);

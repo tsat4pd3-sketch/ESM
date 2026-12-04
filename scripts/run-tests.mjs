@@ -46,7 +46,9 @@ if (!files.length) {
   process.exit(1);
 }
 console.log(`▶ เทส ${files.length} ไฟล์`);
-const r = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
+// 🪟 Windows: ให้ path หน้าตาเหมือน Linux (allow-list ของด่านใช้ "/") — ดู scripts/win-test-paths.mjs · Linux = ว่าง
+const WIN = process.platform === 'win32' ? ['--import', new URL('win-test-paths.mjs', import.meta.url).href] : [];
+const r = spawnSync(process.execPath, [...WIN, '--test', ...files], { stdio: 'inherit' });
 if (r.status !== 0) process.exit(r.status ?? 1);
 
 /* ── รอบที่ 2: นาฬิกา +400 วัน (ดูหัวไฟล์) ─────────────────────────────────────── */
@@ -54,7 +56,7 @@ const AHEAD_DAYS = 400;
 console.log(`\n▶ รอบตรวจเทสระเบิดเวลา — รันซ้ำด้วยนาฬิกา +${AHEAD_DAYS} วัน`);
 const r2 = spawnSync(
   process.execPath,
-  ['--import', new URL('clock-shift.mjs', import.meta.url).href, '--test', ...files],
+  [...WIN, '--import', new URL('clock-shift.mjs', import.meta.url).href, '--test', ...files],
   { stdio: 'inherit', env: { ...process.env, FAKE_DAYS: String(AHEAD_DAYS) } },
 );
 if (r2.status !== 0) {

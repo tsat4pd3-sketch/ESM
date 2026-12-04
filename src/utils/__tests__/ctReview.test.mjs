@@ -2,7 +2,7 @@
    เทสนี้คุมสิ่งที่วิศวกรจะถูกขอให้อนุมัติ ⇒ พลาดตรงนี้ = CT มาตรฐานทั้งโรงงานเพี้ยน */
 import test from 'node:test';
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { median, percentile, observedCtOfOrder, summarizeObservedCt, SAMPLE_RULES } from '../ctReview.js';
 
 const SESSION = { work_date: '2026-09-15', shift: 'day', start_time: '08:00:00', end_time: '20:00:00' };
@@ -115,7 +115,9 @@ test('ต่างจากมาตรฐานนิดเดียว ⇒ ไ
 
 test('🛡️ ct_observed ต้องไม่ถูกนำไปใช้ในสูตร OEE ที่ไหนเลย', () => {
   const oee = readFileSync(new URL('../oee.js', import.meta.url), 'utf8');
-  const dr  = readFileSync(new URL('../../pages/DailyReport.jsx', import.meta.url), 'utf8');
+  /* 📂 /daily-report แยกแท็บไป src/pages/dailyReport/ (refactor รอบ D · 04/12) — อ่านรวมทั้งชุด */
+  const dr  = ['DailyReport.jsx', ...readdirSync(new URL('../../pages/dailyReport/', import.meta.url)).filter(f => f.endsWith('.jsx')).sort().map(f => `dailyReport/${f}`)]
+    .map(f => readFileSync(new URL(`../../pages/${f}`, import.meta.url), 'utf8')).join('\n');
   for (const [name, src] of [['oee.js', oee], ['DailyReport.jsx', dr]]) {
     assert.ok(!/ctReview|ct_observed|observedCtOfOrder/.test(src),
       `\n\n❌ ${name} อ้างถึง CT ที่สังเกตได้\n`

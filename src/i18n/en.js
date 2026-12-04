@@ -21333,6 +21333,41 @@ const EN = {
   'วันหยุดมาจากใบจอง (ไม่มีเช็คชื่อ)': 'holiday(s) from bookings (no check-in)',
   'จอง OT วันทำงานแต่ไม่ได้ติ๊กมา OT (ใบจองไม่คิดเงิน)': 'booked OT on a working day but not ticked as OT (bookings are not costed)',
 
+  // 📦 Store Usage (04/12)
+  'Store Usage — วัสดุสิ้นเปลือง + PPE': 'Store Usage — consumables + PPE',
+  'Asset Usage — วัสดุสิ้นเปลือง + PPE': 'Asset Usage — consumables + PPE',
+  'Store Usage (วัสดุสิ้นเปลือง/PPE)': 'Store Usage (consumables/PPE)',
+  'นำเข้า Stock Usage': 'Import Stock Usage',
+  'ใช้งาน/เดือน': 'Usage/month',
+  'จำนวนสั่ง': 'Order qty',
+  'คงเหลือหลังรับ': 'On hand after receipt',
+  'ราคารวม': 'Total price',
+  'หมายเหตุ / เหตุผล': 'Note / reason',
+  'จองรวม': 'Total booked',
+  'จาก CC': 'From CCs',
+  'ใช้จริงเฉลี่ย': 'Avg actual use',
+  'คงคลัง': 'In stock',
+  'PR ค้างรับ': 'PR pending',
+  'ต้องสั่ง': 'To order',
+  'มูลค่า': 'Value',
+  'สั่งภายใน (LT)': 'Order within (LT)',
+  "Stock Usage <เดือน>'<ปี>.xlsx": "Stock Usage <month>'<year>.xlsx",
+  'สโตร์ (ไฟล์คุม Usage & Stationery)': 'Store (Usage & Stationery control file)',
+  'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ)': 'Department · Material · BUN · Val. Price · MAX · MIN · "booking 01 - 07" blocks (Cost Center · ordered · issued · balance)',
+  'Store Usage › สโตร์': 'Store Usage › Store',
+  // 🎯 ผังรวมโรงงาน ตัดสินสีตาม KPI + แท็บ 4M (04/12)
+  'ยังไม่ตั้ง KPI': 'No KPI set',
+  'KPI ซ้ำ (เป้าไม่ตรงกัน)': 'Duplicate KPI (targets differ)',
+  'ไลน์ไม่อยู่ในผังองค์กร': 'Line not in org chart',
+  'โหลด KPI ไม่ได้': 'KPI could not be loaded',
+  'ยังไม่ตัดสินสี': 'not color-judged',
+  'ยังไม่ตัดสิน (ไม่มี KPI)': 'Not judged (no KPI)',
+  'โหลด 4M ไม่ได้': '4M could not be loaded',
+  'ไม่มีการเปลี่ยน 4M': 'No 4M change',
+  'ปิดครบ': 'all closed',
+  'โหลดใบ 4M ไม่สำเร็จ — แท็บ 4M เป็นเทา (ไม่ใช่ "ไม่มีการเปลี่ยน")': 'Failed to load 4M records — the 4M tab is gray (not "no change")',
+  'โหลด KPI/ผังองค์กรไม่สำเร็จ — สี OEE และของเสียบนผังเป็นเทา (ตัดสินไม่ได้)': 'Failed to load KPI/org chart — OEE and defect colors on the map are gray (cannot judge)',
+
 };
 
 export default EN;

@@ -1,0 +1,185 @@
+/* 📋 แท็บ `RangeTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
+   ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
+import { useContext, useState, useEffect, useMemo } from 'react';
+import { CHECKIN_UNIT_COLS, logSectionOf, logTeamOf, logLineIdOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
+import { sortLike } from '../../utils/listOrder';
+import { supabase } from '../../supabaseClient';
+import { UserContext } from '../../App';
+import { toast } from '../../components/Toast';
+import { withDocFoot } from '../../utils/docForms';
+import { can } from '../../utils/permissions';
+import LineScopeSelect from '../../components/LineScopeSelect';
+import { useOrgTeams, useOrgSections } from '../../utils/useOrgSections';
+import { loadLinesRes } from '../../utils/useProductionLines';
+import TimeRangeBar from '../../components/TimeRangeBar';
+import { ALL } from '../../utils/filterLabels';
+import useTimeRange from '../../utils/useTimeRange';
+import { dateLocale, tr as trI18n } from '../../utils/i18n';
+import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
+import { getWorkDate } from '../../utils/workDate';
+import { CsvBtn, EmptyRow, Loader, downloadCSV, fetchAllRows, fillUnitLines, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
+
+export function RangeTab() {
+  const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
+  const orgSectionList = useOrgSections();   // ลำดับส่วนงานตามผัง เหมือนแท็บอื่น (2026-10-01)
+  const { role, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
+  const canExport = can('report', 'export', role);
+  const today = getWorkDate();
+  /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · เดิม default 7 วัน (นับหัวนับท้าย) ⇒ `defaultDays: 7`
+     แผงนี้เป็นรายงานรายวัน ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
+  const tr = useTimeRange({ defaultDays: 7 });
+  const { from, to } = tr;
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [lines, setLines] = useState([]);
+  const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
+  /* ?scope= — แผนก: ตั้งชื่อไว้ก่อน แล้ว <LineScopeSelect onUnitLines> เติมชุดไลน์ให้เมื่อผังโหลดเสร็จ (20/10) */
+  const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
+  const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
+  const [rangeSection, setRangeSection] = useState(scopeSeed?.section ?? '');
+  const [rangeUnit, setRangeUnit] = useState({ name: scopeSeed?.dept || '', lines: [] });   // แผนก (org) → ชุดไลน์ (02/10)
+  const [rangeLine, setRangeLine] = useState('');
+  const [rangeTeam, setRangeTeam] = useState(urlTeam);
+
+  useEffect(() => {
+    loadLinesRes().then(({ data }) => {
+      setLines(data || []); // 2026-09-07 ครบคอลัมน์ให้ <LineSelect>
+      const sid = seedLineId(scopeSeed, data); if (sid) setRangeLine(sid);
+    });
+  }, []);
+
+  useEffect(() => { load(); }, [from, to]);
+
+  const load = async () => {
+    setLoading(true);
+    const data = await fetchAllRows(() => supabase.from('daily_production_logs')
+      .select(`work_date, is_present, employee_id, ${CHECKIN_UNIT_COLS}, employees(name, employee_id_code, section, team, line_id)`)
+      .gte('work_date', from).lte('work_date', to).order('work_date').order('employee_id').order('id'));
+    // mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope
+    const scoped = (data || []).filter(l => scope.empOk(l.employees));   // 🔭 ของกลาง (hook ด้านบน)
+    const map = {};
+    scoped.forEach(l => {
+      const key = l.employee_id;
+      /* 📸 สังกัด ณ วันนั้น ชนะทะเบียนวันนี้ (utils/checkinUnit.js) — ไม่งั้นย้ายคนแล้วยอดช่วงเก่าย้ายตาม */
+      if (!map[key]) map[key] = { name: l.employees?.name, code: l.employees?.employee_id_code, section: logSectionOf(l), team: logTeamOf(l), lineId: logLineIdOf(l), total: 0, present: 0 };
+      map[key].total++;
+      if (l.is_present) map[key].present++;
+    });
+    setRows(Object.values(map).sort((a, b) => (a.name || '').localeCompare(b.name || '')));
+    setLoading(false);
+  };
+
+  // dropdown ไลน์/ส่วนงาน เหลือเฉพาะใน scope เท่านั้น
+  const rangeLinesInScope = scope.linesIn;
+  const rangeSections = useMemo(() => sortLike(rangeLinesInScope.map(l => l.section), orgSectionList), [rangeLinesInScope, orgSectionList]);
+
+  const rangeUnitIds = useMemo(() => new Set(lines.filter(l => rangeUnit.lines.includes(l.name)).map(l => String(l.id))), [lines, rangeUnit]);
+  const filteredRows = useMemo(() => rows.filter(r => {
+    if (rangeSection && r.section !== rangeSection) return false;
+    if (rangeUnit.name && !rangeUnitIds.has(String(r.lineId))) return false;
+    if (rangeLine) {
+      const lineObj = lines.find(ln => String(ln.id) === String(rangeLine));
+      if (lineObj && String(r.lineId) !== String(lineObj.id)) return false;
+    }
+    if (rangeTeam && r.team !== rangeTeam) return false;
+    return true;
+  }), [rows, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines]);
+
+  const handlePrintRange = () => {
+    const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
+    const rowsHtml = filteredRows.map((r, i) => `<tr>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${i+1}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px">${r.code || ''}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px">${r.name || ''}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.section || ''}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.team || ''}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.present}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.total}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.total ? Math.round(r.present / r.total * 100) : 0}%</td>
+    </tr>`).join('');
+    const html = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"/><title>สรุปช่วงเวลา ${from} — ${to}</title>
+<style>@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
+body{font-family:'Sarabun',sans-serif;font-size:11px;color:#000;background:#fff}
+table{border-collapse:collapse;width:100%}
+@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact}}</style>
+</head><body style="padding:10mm">
+<h2 style="margin:0 0 4px;font-size:16px">${trI18n('สรุปการมาทำงานช่วงเวลา')}</h2>
+<p style="color:#666;margin:0 0 12px;font-size:10px">${from} — ${to} · พิมพ์วันที่: ${todayStr} · รวม ${filteredRows.length} ${trI18n('คน')}</p>
+<table><thead><tr style="background:#f3f4f6">
+<th style="border:1px solid #ccc;padding:4px">#</th>
+<th style="border:1px solid #ccc;padding:4px">${trI18n('รหัส')}</th>
+<th style="border:1px solid #ccc;padding:4px">${trI18n('ชื่อ')}</th>
+<th style="border:1px solid #ccc;padding:4px">${trI18n('ส่วนงาน')}</th>
+<th style="border:1px solid #ccc;padding:4px">Team</th>
+<th style="border:1px solid #ccc;padding:4px">${trI18n('มาทำงาน')}</th>
+<th style="border:1px solid #ccc;padding:4px">${trI18n('วันทั้งหมด')}</th>
+<th style="border:1px solid #ccc;padding:4px">${trI18n('%การมาทำงาน')}</th>
+</tr></thead><tbody>${rowsHtml}</tbody></table>
+<script>window.onload = () => window.print();</script></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
+    w.document.write(withDocFoot(html, 'report_period_summary')); w.document.close();
+  };
+
+  return (
+    <div>
+      <TimeRangeBar
+        scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
+        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+      >
+        {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
+        {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
+        <LineScopeSelect lines={rangeLinesInScope} sections={rangeSections} section={rangeSection} line={rangeLine} unit={rangeUnit.name} pickDept valueKey="id" onUnitLines={ul => setRangeUnit(u => fillUnitLines(u, ul))}
+          onChange={(sec, ln, info) => { const { unit, lines: ul } = info; setRangeSection(ln || unit ? '' : sec); setRangeLine(ln); setRangeUnit({ name: unit || '', lines: unit ? ul : [] });
+            pageScope.set(sec, lineNameOf(rangeLinesInScope, ln), info); }} />
+        <select value={rangeTeam} onChange={e => setRangeTeam(e.target.value)}>
+          <option value="">{trI18n(ALL.team)}</option>
+          {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
+        </select>
+        <span className="spacer" />
+        <span className="filter-count">{filteredRows.length} {trI18n('คน')}</span>
+        {canExport && (
+          <button onClick={handlePrintRange} disabled={filteredRows.length === 0} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5, opacity: filteredRows.length === 0 ? 0.5 : 1 }}>
+            PDF
+          </button>
+        )}
+        <CsvBtn onClick={() => downloadCSV(
+          'csv_attendance_summary',
+          `summary_${from}_${to}.csv`,
+          ['รหัสพนักงาน', 'ชื่อ', 'วันที่มา', 'วันทั้งหมด', '%การมาทำงาน'],
+          filteredRows.map(r => [r.code, r.name, r.present, r.total, r.total ? Math.round(r.present / r.total * 100) + '%' : '0%'])
+        )} />
+      </TimeRangeBar>
+      {loading ? <Loader /> : (
+        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+          <table style={{ minWidth: 420 }}>
+            <thead><tr><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('มาทำงาน')}</th><th>%</th></tr></thead>
+            <tbody>
+              {filteredRows.length === 0 ? <EmptyRow cols={4} /> : filteredRows.map((r, i) => (
+                <tr key={i}>
+                  <td style={{ color: 'var(--blue)', fontWeight: 700 }}>{r.code}</td>
+                  <td style={{ fontWeight: 600 }}>{r.name}</td>
+                  <td><KpiSmall value={r.present} label={`/ ${r.total} ${trI18n("วัน")}`} /></td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ flex: 1, height: 6, background: 'var(--bg3)', borderRadius: 'var(--r-xs)', minWidth: 60 }}>
+                        <div style={{ width: `${r.total ? (r.present / r.total * 100) : 0}%`, height: '100%', background: 'var(--green)', borderRadius: 'var(--r-xs)', transition: 'width 0.5s' }} />
+                      </div>
+                      <span style={{ fontSize: 11, color: 'var(--text2)', minWidth: 30 }}>{r.total ? Math.round(r.present / r.total * 100) : 0}%</span>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const KpiSmall = ({ value, label }) => (
+  <span style={{ fontWeight: 700, color: 'var(--green)' }}>
+    {value}<span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}> {label}</span>
+  </span>
+);
