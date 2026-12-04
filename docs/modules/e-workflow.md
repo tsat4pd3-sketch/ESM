@@ -177,7 +177,7 @@ IO-GL (ตั้งรหัสใบ `rev00` เพราะเข้าใจ�
 
 ## 📊 แดชบอร์ดใบงานลากวาง (ชิ้น ③ · 2026-12-04 · user "ออกแบบ dashboard เอง แบบ drag&drop low code nocode")
 เคาะ: การ์ดใบงาน e-Workflow ก่อน · สร้างแล้วแชร์ให้ role/ส่วนงาน · **จัดหน้าบนคอม ดูบนมือถือได้** · แท็บใหม่ `/workflows?tab=dash` (`?dash=<id>`)
-- ตาราง **`wf_dashboards`** (Main · migration `20261204b_wf_dashboards_main.sql`) เก็บ **ผังการ์ดเท่านั้น** `cards=[{id,type,def,field,w,title}]` · `share_roles[]` · `share_sections[]`
+- ตาราง **`wf_dashboards`** (Main · migration `20261204b_wf_dashboards_main.sql` **apply แล้ว 04/12** · GRANT เฉพาะ 4 cmd ให้ authenticated · anon ไม่มี) เก็บ **ผังการ์ดเท่านั้น** `cards=[{id,type,def,field,w,title}]` · `share_roles[]` · `share_sections[]`
   · เห็น = `wf_dash_can_see()` (ผู้สร้าง · admin · มีสิทธิ์ `wf:dash_design` · role อยู่ใน share_roles · `profiles.section` อยู่ใน share_sections)
   · สร้าง = ต้องมี `wf:dash_design` (seed admin/dept_admin) · แก้/ลบ = ผู้สร้างที่ยังมีสิทธิ์ หรือ admin · เปลี่ยนผู้สร้างไม่ได้ (trigger) · audit + updated_at
 - 🔴 **แชร์ผัง ≠ แชร์ใบ** — ตัวเลขคิดสดจาก `wf_instances` ที่ผู้ดูเห็นตาม RLS `wf_can_see` เดิม ⇒ คนละคนเห็นเลขต่างกันได้ **จอเขียนบอกเสมอ**

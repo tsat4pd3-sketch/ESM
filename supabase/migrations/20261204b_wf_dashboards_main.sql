@@ -57,7 +57,11 @@ create policy wf_dashboards_delete on public.wf_dashboards for delete to authent
   using ((created_by = (select auth.uid()) and (select has_perm('wf:dash_design')))
          or exists (select 1 from profiles p where p.id = (select auth.uid()) and p.role = 'admin'::user_role));
 
+-- default privileges ของ schema public แจก TRUNCATE/TRIGGER/REFERENCES ให้ anon/authenticated ด้วย (TRUNCATE ข้าม RLS)
+-- ⇒ ถอนทั้งหมดก่อนแล้วให้แค่ 4 cmd ที่ client ใช้ (ลงจริง 04/12 เจอตอนตรวจกลับ · migration ชื่อ wf_dashboards_tighten_grants)
+revoke all on public.wf_dashboards from anon, authenticated;
 grant select, insert, update, delete on public.wf_dashboards to authenticated;
+revoke all on function public.wf_dash_can_see(text[], text[], uuid) from public, anon;
 grant execute on function public.wf_dash_can_see(text[], text[], uuid) to authenticated;
 
 -- 🔒 ผู้สร้างเปลี่ยนไม่ได้ (กันโอนผังไปเป็นของคนอื่น/หลุดจากการตรวจสิทธิ์แก้)
@@ -94,5 +98,5 @@ where not exists (select 1 from public.role_permissions rp where rp.role = r.rol
 
 -- ตรวจหลังลง:
 -- select count(*) from pg_policies where tablename = 'wf_dashboards';                                   -- 4
--- select privilege_type from information_schema.role_table_grants where table_name = 'wf_dashboards' and grantee = 'authenticated';  -- SELECT INSERT UPDATE DELETE
+-- select grantee, privilege_type from information_schema.role_table_grants where table_name = 'wf_dashboards' and grantee in ('anon','authenticated');  -- authenticated: SELECT INSERT UPDATE DELETE เท่านั้น · anon ไม่มี
 -- select role, allowed from role_permissions where permission_key = 'wf:dash_design';                   -- admin, dept_admin
