@@ -22,6 +22,17 @@ binaryData:
 ${entries.map(([k, t]) => `  ${k}: ${b64(t)}`).join('\n')}
 `;
 
+// 🔴 ConfigMap ละ 1 ไฟล์ — ก้อนเดียว 54 KB ถูกเว็บ INET ปฏิเสธ (04/12 · ก้อน 6 KB ผ่าน) ⇒ ทุกก้อน < 20 KB
+//    Job รวมกลับเป็นโฟลเดอร์ /sql เดียวด้วย projected volume
+const cmName = (f) => 'esm-db-sql-' + f.replace(/\.sql$/, '').replace(/_/g, '-');
+const configMaps = [
+  ...sqlFiles.map((f) => cm(cmName(f), [[f, read(join(plain, f))]])),
+  cm('esm-db-setup-script', [['run-setup.sh', read(join(here, 'run-setup.sh'))]]),
+].join('---\n');
+for (const doc of configMaps.split('---\n')) {
+  if (Buffer.byteLength(doc) > 20000) throw new Error(`ConfigMap ใหญ่เกิน 20 KB: ${doc.match(/name: (\S+)/)[1]}`);
+}
+
 const setup = `# ══ ตั้งค่าฐาน INET ขั้นที่ 1/2: เตรียม (วางที่ ⊕ → Import YAML ได้ทุกเวลา — ยังไม่แตะฐาน) ══
 # สร้างโดย inet/stack/openshift/db-setup-job/gen.mjs — ห้ามแก้มือ
 # หลังวางแล้ว: Workloads → Secrets → esm-db-admin → Actions → Edit Secret → กรอกจากอีเมล INET → Save
@@ -38,8 +49,7 @@ stringData:
   PGUSER: "thaisummit_admin"      # account Database Administration (ไม่ใช่ thaisummit_app)
   PGPASSWORD: "ใส่ค่า (รหัสของ thaisummit_admin จากอีเมล INET)"
 ---
-${cm('esm-db-setup-sql', sqlFiles.map((f) => [f, read(join(plain, f))]))}---
-${cm('esm-db-setup-script', [['run-setup.sh', read(join(here, 'run-setup.sh'))]])}`;
+${configMaps}`;
 
 const run = `# ══ ตั้งค่าฐาน INET ขั้นที่ 2/2: รัน — วางที่ ⊕ → Import YAML (ทำกลางวันได้ — ไม่แตะ Supabase เดิม) ══
 # สร้างโดย inet/stack/openshift/db-setup-job/gen.mjs — ห้ามแก้มือ
@@ -72,9 +82,15 @@ spec:
             - { name: scripts, mountPath: /scripts, readOnly: true }
           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
       volumes:
-        - { name: sql, configMap: { name: esm-db-setup-sql } }
+        - name: sql
+          projected:
+            sources:
+${sqlFiles.map((f) => `              - { configMap: { name: ${cmName(f)} } }`).join('\n')}
         - { name: scripts, configMap: { name: esm-db-setup-script } }
 `;
+const cmOnly = `# ══ เฉพาะ ConfigMap ของ db-setup-job (ใช้ตอน Secret esm-db-admin สร้างไปแล้ว) — สร้างโดย gen.mjs ห้ามแก้มือ ══
+${configMaps}`;
 writeFileSync(join(here, '1-setup.yaml'), setup);
+writeFileSync(join(here, '1b-configmaps-only.yaml'), cmOnly);
 writeFileSync(join(here, '2-run.yaml'), run);
 console.log('เขียน 1-setup.yaml + 2-run.yaml แล้ว');
