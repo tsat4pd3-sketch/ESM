@@ -1,6 +1,8 @@
 /* ══ ♻️ 5S → Edit Data → ใบตรวจ (29/11 · loop smf01) — คืน { tools, body } ให้หน้าวาง ═══════════════════════════════
    · รายการใบตรวจของปี (กรอง ประเภท · พื้นที่ · เดือน) · คลิกแถว = เลือก · ดับเบิลคลิก/แก้ไข = ฟอร์ม (`auditForm.jsx`)
    · เพิ่ม = ใบใหม่ · ลบ = ลบคะแนนก่อนแล้วลบหัวใบ (นับแถวจริง — RLS ปฏิเสธ = 0 แถว) · เขียน = สิทธิ์ act_5s:manage
+   · 05/12 รอบ 2: แยกเป็น 2 ส่วน "ตรวจประเมิน: Self" / "ตรวจประเมิน: Committee" (`kind`) — ใบใหม่ได้ประเภทของส่วนนั้น
+     · ช่วงวันที่ตามแผน: Self ก่อนวันเริ่มรอบ · Committee อยู่ในช่วง (`auditWindow` ใน dash.js · ตรวจในฟอร์ม)
    · Dashboard อ่านใบตรวจชุดเดียวกัน (act02_audit / act02_audit_score) ⇒ บันทึกแล้วภาพรวม/อันดับ/ผู้ตรวจ อัปเดตทันที */
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../supabaseClient';
@@ -28,7 +30,7 @@ function useAuditData(year, tick, active) {
         fetchAllPages(() => supabase.from('act02_audit').select('act_audit, audit_no, audit_type, act_area, team, auditors, receivers, audited_at, total_score, percent_score, result, status').eq('year', year), { orderBy: 'act_audit' }),
         supabase.from('act02_checklist').select('act_checklist, item_no, s_group, act_checklist_name, score_max, status').eq('year', year).eq('status', 'Active').order('item_no'),
         fetchAllPages(() => supabase.from('act02_team').select('act_team, employee_code, employee_name, role, team, act_area, status').eq('year', year).eq('status', 'Active'), { orderBy: 'act_team' }),
-        supabase.from('act02_audit_plan').select('act_audit_plan, act_area, month, team, year, week').in('year', [year, year + 1]),   // ปีหน้าด้วย = กำหนดเสร็จ Issue ข้ามปี
+        supabase.from('act02_audit_plan').select('act_audit_plan, act_area, month, team, year, week, round, start_date, end_date').in('year', [year, year + 1]),   // ปีหน้าด้วย = กำหนดเสร็จ Issue ข้ามปี
         supabase.from('act02_setting').select('setting_key, setting_value'),
       ]);
       if (!alive) return;
@@ -40,12 +42,13 @@ function useAuditData(year, tick, active) {
   return got.key === key ? got : null;
 }
 
-/** @param {{ tab: string, year: number, yearPick: any, areas: any[], canEdit: boolean, tick: number, q: string, reload: () => void, onLoaded?: (e:string)=>void }} p */
-export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q, reload, onLoaded }) {
+/** @param {{ tab: string, kind?: 'SELF'|'COMMITTEE'|null, rights?: any, year: number, yearPick: any, areas: any[], canEdit: boolean, tick: number, q: string, reload: () => void, onLoaded?: (e:string)=>void }} p */
+export default function useEdit5s({ tab, kind = null, rights = null, year, yearPick, areas, canEdit, tick, q, reload, onLoaded }) {
   const active = tab === 'edit';
   const data = useAuditData(year, tick, active);
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
-  const [typeF, setTypeF] = useState('');
+  const [typePick, setTypeF] = useState('');
+  const typeF = kind || typePick;
   const [areaF, setAreaF] = useState('');
   const [monthF, setMonthF] = useState(0);
   const [pick, setPick] = useState(null);
@@ -64,9 +67,9 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
     columns: [
       { key: 'audit_no', label: 'เลขที่', mono: true, width: 150 },
       { key: 'audited_at', label: 'วันที่ตรวจ', width: 100, render: (r) => fmtAt(r.audited_at) },
-      { key: 'audit_type', label: 'ประเภท', width: 100, render: (r) => (r.audit_type === 'COMMITTEE' ? 'Committee' : 'Self') },
+      ...(kind ? [] : [{ key: 'audit_type', label: 'ประเภท', width: 100, render: (r) => (r.audit_type === 'COMMITTEE' ? 'Committee' : 'Self') }]),
       { key: 'act_area', label: 'พื้นที่', render: (r) => { const a = areaOf.get(r.act_area); return a ? `${a.area_code} ${a.act_area_name}` : '-'; } },
-      { key: 'team', label: 'ทีม', width: 56, render: (r) => r.team || '-' },
+      ...(kind === 'SELF' ? [] : [{ key: 'team', label: 'ทีม', width: 56, render: (r) => r.team || '-' }]),
       { key: 'auditors', label: 'ผู้ตรวจ', render: (r) => (r.auditors || []).map(c => nameOf.get(c) || c).join(', ') || '-' },
       { key: 'total_score', label: 'คะแนน', align: 'right', width: 70, render: (r) => Number(r.total_score).toFixed(2) },
       { key: 'percent_score', label: '%', align: 'right', width: 70, render: (r) => Number(r.percent_score).toFixed(2) },
@@ -109,9 +112,11 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
     <>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {yearPick}
-        <select style={sel} value={typeF} onChange={e => setTypeF(e.target.value)} aria-label={tr('ประเภทการตรวจ')}>
-          <option value="">{tr('ทุกประเภทการตรวจ')}</option><option value="SELF">Self Audit</option><option value="COMMITTEE">Committee Audit</option>
-        </select>
+        {!kind && (
+          <select style={sel} value={typeF} onChange={e => setTypeF(e.target.value)} aria-label={tr('ประเภทการตรวจ')}>
+            <option value="">{tr('ทุกประเภทการตรวจ')}</option><option value="SELF">Self Audit</option><option value="COMMITTEE">Committee Audit</option>
+          </select>
+        )}
         <select style={sel} value={areaF} onChange={e => setAreaF(e.target.value)} aria-label={tr('พื้นที่')}>
           <option value="">{tr('ทุกพื้นที่')}</option>
           {areas.map(a => <option key={a.act_area} value={a.act_area}>{a.area_code} {a.act_area_name}</option>)}
@@ -127,7 +132,7 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
       <Table5s cfg={cfg} rows={rows} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)}
         empty={data ? tr(canEdit ? 'ยังไม่มีใบตรวจตามตัวกรอง — กด ➕ เพิ่ม' : 'ยังไม่มีใบตรวจตามตัวกรอง') : tr('กำลังโหลด…')} />
       {form && data && (
-        <AuditForm year={year} edit={form.edit}
+        <AuditForm year={year} edit={form.edit} kind={kind} rights={rights}
           ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
           onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}
