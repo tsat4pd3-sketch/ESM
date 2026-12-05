@@ -1,6 +1,7 @@
 /* ══ 📘 กลยุทธ์ของกิจกรรม — ตัวช่วย PDF + อ่านแถว act_strategy (2026-11-28 · ดูคำอธิบายเต็มที่ `src/components/StrategyBook.jsx`) ══ */
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { uploadOpts } from './storageUpload';
 
 export const STRATEGY_BUCKET = 'act-public';
 export const STRATEGY_MAX_PAGES = 5;
@@ -27,11 +28,57 @@ export async function assertStrategyPdf(file) {
   return { pages: pdf.numPages };
 }
 
-/* ทุกหน้าเป็นรูป (≤ 5 หน้า) จำต่อ url — กลับมาแท็บเดิมไม่ต้องวาดใหม่ */
+/* ══ 📺 รูปหน้าสำเร็จ (05/12 · loop smf01 · ตอบเรื่อง "หน้า 5S บน webOS" ใน WORK-CLAIMS) ══════════════════════════
+   pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) · `structuredClone` (Cr98) ฯลฯ ⇒ จอ TV Chromium 94 เปิด PDF ไม่ได้
+   (`color-mix()` ในชังก์ pdf เป็นแค่ style ของ popup คำอธิบายประกอบ — ไม่ได้ใช้ ไม่ใช่ตัวปัญหา)
+   ⇒ ตอนอัปโหลด (คอมผู้ดูแล) เรนเดอร์ทุกหน้าเป็น JPEG 1600px เก็บข้าง PDF: `<file_path ไม่มี .pdf>-p<n>.jpg`
+     จอดูโหลดรูปก่อน (ไม่ต้องโหลด pdfjs เลย) · ไม่มีรูป (ไฟล์เก่า) = ถอยไป pdfjs แล้ว "ซ่อม" (อัปรูปให้) ถ้าผู้ดูมีสิทธิ์เขียน
+     · เบราว์เซอร์เก่า + ยังไม่มีรูป = เขียนบอกตรงๆ ว่าต้องให้ผู้ดูแลเปิดบนคอม 1 ครั้ง (ห้ามบอกว่า "ไฟล์เสีย") */
+const IMG_W = 1600;
+export const pageImagePath = (filePath, n) => `${String(filePath).replace(/\.pdf$/i, '')}-p${n}.jpg`;
+export const pageImagePaths = (row) => (row?.file_path && row.pages > 0 ? Array.from({ length: row.pages }, (_, i) => pageImagePath(row.file_path, i + 1)) : []);
+/** เบราว์เซอร์นี้รัน pdfjs ได้ไหม (จอ TV webOS = ไม่ได้) */
+export const canRunPdfjs = () => typeof Promise.withResolvers === 'function' && typeof globalThis.structuredClone === 'function';
+
+async function renderPages(pdf, as) {
+  const out = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: IMG_W / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+    await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+    out.push(as === 'blob' ? await new Promise((ok, bad) => canvas.toBlob(b => (b ? ok(b) : bad(new Error('toBlob'))), 'image/jpeg', 0.85)) : canvas.toDataURL('image/jpeg', 0.85));
+  }
+  return out;
+}
+
+/** เรนเดอร์ PDF → JPEG ทุกหน้า แล้วอัปข้าง PDF · คืน { ok, err } (ไม่ toast เอง) */
+export async function uploadStrategyPages(filePath, src) {
+  try {
+    const pdf = src?.numPages ? src : await openPdf(src);
+    const blobs = await renderPages(pdf, 'blob');
+    for (let i = 0; i < blobs.length; i++) {
+      const up = await supabase.storage.from(STRATEGY_BUCKET).upload(pageImagePath(filePath, i + 1), blobs[i], uploadOpts({ contentType: 'image/jpeg', mutable: true, upsert: true }));
+      if (up.error) return { ok: false, err: up.error.message };
+    }
+    return { ok: true, err: '' };
+  } catch (e) { return { ok: false, err: String(e?.message || e) }; }
+}
+
+const imgLoads = (url) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(true); im.onerror = () => ok(false); im.src = url; });
+
+/* ทุกหน้าเป็นรูป (≤ 5 หน้า) จำต่อ url — กลับมาแท็บเดิมไม่ต้องวาดใหม่
+   @param row แถว act_strategy (url · file_path · pages) · @param heal ผู้ดูมีสิทธิ์เขียน = อัปรูปให้ถ้ายังไม่มี */
 const pageCache = new Map();
-export function pagesOf(url) {
+export function pagesOf(row, { heal = false } = {}) {
+  const url = row.url;
   if (!pageCache.has(url)) {
     pageCache.set(url, (async () => {
+      const imgs = pageImagePaths(row).map(p => supabase.storage.from(STRATEGY_BUCKET).getPublicUrl(p).data.publicUrl);
+      if (imgs.length && await imgLoads(imgs[0])) return imgs;
+      if (!canRunPdfjs()) throw new Error('old');
       /* 02/12 user จอ "เปิดเอกสาร PDF ไม่ได้" — โหลดทั้งไฟล์เองก่อน (ไม่ให้ pdfjs ยิง Range request ไปที่ storage)
          + แยกสาเหตุให้จอบอกได้: ไม่พบไฟล์ / โหลดไม่ได้ / ไฟล์เปิดไม่ได้ (ห้ามล้มเงียบ) */
       let res;
@@ -39,15 +86,9 @@ export function pagesOf(url) {
       if (!res.ok) throw new Error(res.status === 404 || res.status === 400 ? 'missing' : `http ${res.status}`);
       let pdf;
       try { pdf = await openPdf(new Uint8Array(await res.arrayBuffer())); } catch (e) { console.error('[strategyPdf]', e); throw new Error('parse'); }
-      const out = [];
-      for (let n = 1; n <= pdf.numPages; n++) {
-        const page = await pdf.getPage(n);
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: 1600 / base.width });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
-        await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
-        out.push(canvas.toDataURL('image/jpeg', 0.9));
+      const out = await renderPages(pdf, 'url');
+      if (heal && row.file_path) {
+        uploadStrategyPages(row.file_path, pdf).then(r => { if (!r.ok) console.warn('[strategyPdf] เตรียมรูปสำหรับจอ TV ไม่สำเร็จ', r.err); });
       }
       return out;
     })().catch((e) => { pageCache.delete(url); throw e; }));
@@ -59,6 +100,7 @@ export function pagesOf(url) {
 export function strategyErrText(e) {
   const m = String(e?.message || '');
   if (m === 'missing') return 'ไม่พบไฟล์ PDF ในคลังเอกสาร · อัปโหลดใหม่ที่ Setting → กลยุทธ์';
+  if (m === 'old') return 'จอนี้เป็นเบราว์เซอร์รุ่นเก่า (เช่น TV) เปิด PDF เองไม่ได้ และยังไม่มีรูปที่เตรียมไว้ · ให้ผู้ดูแลกิจกรรมเปิดหน้ากลยุทธ์นี้บนคอม 1 ครั้ง ระบบจะเตรียมรูปให้จอนี้อัตโนมัติ';
   if (m === 'net') return 'โหลดไฟล์ PDF ไม่ได้ · ตรวจการเชื่อมต่อแล้วกด รีเฟรช';
   if (m.startsWith('http ')) return `โหลดไฟล์ PDF ไม่ได้ (HTTP ${m.slice(5)})`;
   return 'ไฟล์ PDF นี้เปิดไม่ได้ · อัปโหลดไฟล์ใหม่ที่ Setting → กลยุทธ์';

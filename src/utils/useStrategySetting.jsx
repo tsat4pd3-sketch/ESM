@@ -14,7 +14,7 @@ import { checkWrite, checkWriteRows } from './dbWrite';
 import { askConfirm } from './askConfirm';
 import { actorFields } from './actorStamp';
 import { fmtDateTime, yearDisplay } from './dateFormat';
-import { STRATEGY_BUCKET as BUCKET, assertStrategyPdf, defaultStrategyYear, downloadStrategy, useStrategies } from './strategyPdf';
+import { STRATEGY_BUCKET as BUCKET, assertStrategyPdf, defaultStrategyYear, downloadStrategy, pageImagePaths, uploadStrategyPages, useStrategies } from './strategyPdf';
 
 const th = { padding: '6px 10px', fontSize: 12, textAlign: 'left', borderBottom: '1px solid var(--border)' };
 const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)' };
@@ -36,7 +36,7 @@ function useStrategySetting(code, title, canEdit) {
     if (!row || !await askConfirm(`${tr('ลบเอกสารกลยุทธ์')} ${title} ${tr('ปี')} ${yearDisplay(row.year)} "${row.file_name || 'PDF'}" ?`)) return;
     const res = await supabase.from('act_strategy').delete().eq('activity', code).eq('year', row.year).select('activity');
     if (!checkWriteRows(res, tr('ลบกลยุทธ์'))) return;
-    if (row.file_path) { const rm = await supabase.storage.from(BUCKET).remove([row.file_path]); checkWrite(rm, tr('ลบไฟล์ PDF')); }
+    if (row.file_path) { const rm = await supabase.storage.from(BUCKET).remove([row.file_path, ...pageImagePaths(row)]); checkWrite(rm, tr('ลบไฟล์ PDF')); }
     toast.success(`${tr('ลบเอกสารกลยุทธ์ปี')} ${yearDisplay(row.year)} ${tr('แล้ว')}`);
     setPick(null); s.reload();
   };
@@ -58,7 +58,10 @@ function useStrategySetting(code, title, canEdit) {
       }], { onConflict: 'activity,year' }).select('activity');
       if (!checkWriteRows(res, tr('บันทึกกลยุทธ์'))) { await supabase.storage.from(BUCKET).remove([path]); return; }
       /* ไฟล์เก่าของปีเดียวกัน: ลบหลังแถวใหม่บันทึกสำเร็จแล้วเท่านั้น (ลบพลาด = ไฟล์ค้าง ไม่กระทบจอ) */
-      if (old?.file_path && old.file_path !== path) await supabase.storage.from(BUCKET).remove([old.file_path]);
+      if (old?.file_path && old.file_path !== path) await supabase.storage.from(BUCKET).remove([old.file_path, ...pageImagePaths(old)]);
+      /* 📺 รูปหน้าสำเร็จสำหรับจอ TV (Cr94 รัน pdfjs ไม่ได้) — ล้ม = จอคอมยังเปิดได้ · ผู้ดูแลเปิดดูครั้งถัดไประบบอัปให้อีกรอบ */
+      const img = await uploadStrategyPages(path, await f.arrayBuffer());
+      if (!img.ok) toast.error(`${tr('เตรียมรูปสำหรับจอ TV ไม่สำเร็จ (จอคอมเปิดได้ปกติ)')}: ${img.err}`);
       toast.success(`${tr('บันทึกกลยุทธ์ปี')} ${yearDisplay(y)} · ${ok.pages} ${tr('หน้า')}`);
       setPick(y); s.reload();
     } finally { setBusy(false); }
@@ -121,7 +124,7 @@ function useStrategySetting(code, title, canEdit) {
           </tbody>
         </table>
       </div>
-      {row && <Book key={row.url} url={row.url} title={`${title} ${yearDisplay(row.year)}`} />}
+      {row && <Book key={row.url} row={row} title={`${title} ${yearDisplay(row.year)}`} />}
       {ask && (
         <div className="overlay">
           <div className="modal" role="dialog" aria-label={tr(ask.label)} style={{ maxWidth: 380 }}>
