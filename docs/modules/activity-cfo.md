@@ -48,3 +48,7 @@ migration `supabase/migrations/20261205c_act08_elec_bill_main.sql` (MAIN · roll
   อ่าน = คนล็อกอิน · เขียน = act_cfo:manage · แทนรูป/ลบบิล = ลบไฟล์เก่า **หลังนับแถวที่เขียนได้ > 0**
 - **Export/Import Excel**: คอลัมน์ชุดเดียว `BILL_COLS` ⇒ ไฟล์ที่ส่งออกนำเข้ากลับได้ตรงกัน (มีเทส round-trip) · หัวคอลัมน์จับด้วยชื่อ · วันที่จาก Excel = เลข serial แปลงด้วย UTC ล้วน ·
   มิเตอร์+เดือนที่มีแล้ว = ทับ (ถามยืนยันพร้อมจำนวน) · ทะเบียนเอกสาร `xlsx_cfo_elec_bill` / `xlsx_cfo_elec_bill_template` · ทะเบียนนำเข้า `cfo_elec_bill` (importRegistry)
+
+## 🧹 แก้ข้อมูลทะเบียน 05/12 (loop smf01 · migration `20261205e_act08_data_fix_main.sql` · ลงแล้ว)
+- ชื่อกิจกรรม "ีUsage" (สระ ี ลอย) 4 แถว id 148–151 → "Usage" · หน่วย EF kg/Kg/KG 8 แถว → "kg" (หน่วยใช้แสดงผลอย่างเดียว · ตัวนำเข้า SAP ต้องเทียบหน่วยแบบไม่สนตัวพิมพ์ — ทะเบียน `act08_usage_ef` ของ SAP ยังเป็น KG ตามต้นทาง)
+- ตรวจแล้วไม่ใช่ข้อผิด: R-22 (EF 11) tCO₂e = 0 ในยอดรวมโดยตั้งใจ (`separate` = รายงานแยก ตามแนว GHG — HCFC อยู่นอกยอด Kyoto · GWP 1760 อยู่ช่อง other) · ชื่อ "HYDROFRORM" มาจากชื่อ cost center ในทะเบียนต้นทาง (แก้ที่ต้นทาง)
