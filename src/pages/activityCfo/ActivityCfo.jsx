@@ -3,6 +3,7 @@
    · รอบ 1: Dashboard = กลยุทธ์ · ภาพรวม (tCO₂e ต่อ Scope เทียบปีฐาน) · ความครบรายกิจกรรม · แผนงาน (Gantt แก้ได้) · ทีม
             Setting = กลยุทธ์ · ทีม · แผนงาน · กิจกรรม · ค่าตั้งต้น
    · รอบถัดไป: Edit Data (บันทึกรายเดือน + ยืนยันเดือน + Import SAP) · Emission Factor (ตารางอ้างอิง TGO/CFP) · ฟอร์ม TGO Fr-01…Fr-04.2
+   · 05/12: Setting → มิเตอร์ไฟฟ้า (act08_meter) · Edit Data → บิลค่าไฟ Scope 2 (elecBillUi.jsx · OCR edge cfo-bill-ocr · Import/Export Excel)
    · ข้อมูล: ตาราง act08_* + view act08_v_entry (MAIN · migration 20261129_act08_cfo_main.sql) · เขียน = สิทธิ์ `act_cfo:manage`
    · ตาราง/ฟอร์มใช้ของ 5S (`Table5s` · `FormModal`) · แผนงาน = `usePlanSetting` (act_task · activity act08) — ห้ามก๊อปแยก */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -24,15 +25,15 @@ import { yearDisplay } from '../../utils/dateFormat';
 import useLang from '../../utils/useLang';
 import { FormModal, Table5s } from '../activity5s/setting';
 import { missingField, stamp } from '../activity5s/sections';
-import { ACT_CODE, DASH_SECTIONS, PERM, SETTING_SECTIONS, teamKey } from './labels.js';
+import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, teamKey } from './labels.js';
 import { sectionsFor } from './sections.js';
 import DashboardCfo from './Dashboard';
 import useEditCfo from './useEditCfo';
+import useElecBill from './elecBillUi';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
-const EDIT_SECTIONS = [{ key: 'entry', label: 'บันทึกรายเดือน' }];
 
 export default function ActivityCfo() {
   const { tr } = useLang();
@@ -64,9 +65,9 @@ export default function ActivityCfo() {
   }, [tr]);
 
   /* ตัวเลือกในฟอร์ม (Setting): EF ที่มี · EF SAP · ค่าตั้งต้น */
-  const [opts, setOpts] = useState({ key: null, efs: [], usageEfs: [], settings: {}, err: '' });
+  const [opts, setOpts] = useState({ key: null, efs: [], usageEfs: [], settings: {}, activities: [], err: '' });
   const optKey = `${tick}`;
-  const needOpts = tab === 'setting' && (sec === 'activity' || sec === 'config');
+  const needOpts = tab === 'setting' && (sec === 'activity' || sec === 'config' || sec === 'meter');
   useEffect(() => {
     let alive = true;
     if (!needOpts) return undefined;
@@ -74,12 +75,13 @@ export default function ActivityCfo() {
       supabase.from('act08_ef').select('id, scope_code, name, unit, kgco2e, status').order('scope_code').order('id'),
       supabase.from('act08_usage_ef').select('id, name, unit, status').order('id'),
       supabase.from('act08_setting').select('key, value'),
-    ]).then(([e, u, s]) => {
-      if (alive) setOpts({ key: optKey, efs: e.data || [], usageEfs: u.data || [], settings: Object.fromEntries((s.data || []).map(r => [r.key, r.value])), err: e.error?.message || u.error?.message || s.error?.message || '' });
+      supabase.from('act08_activity').select('id, department, name, ef_id, calc, status').order('department').order('id'),
+    ]).then(([e, u, s, a]) => {
+      if (alive) setOpts({ key: optKey, efs: e.data || [], usageEfs: u.data || [], settings: Object.fromEntries((s.data || []).map(r => [r.key, r.value])), activities: a.data || [], err: e.error?.message || u.error?.message || s.error?.message || a.error?.message || '' });
     });
     return () => { alive = false; };
   }, [optKey, needOpts]);
-  const SECTIONS = useMemo(() => sectionsFor({ efs: opts.efs, usageEfs: opts.usageEfs, settings: opts.settings }), [opts.efs, opts.usageEfs, opts.settings]);
+  const SECTIONS = useMemo(() => sectionsFor({ efs: opts.efs, usageEfs: opts.usageEfs, settings: opts.settings, activities: opts.activities }), [opts.efs, opts.usageEfs, opts.settings, opts.activities]);
   const planSec = sec === 'plan' && (tab === 'setting' || tab === 'dashboard');
   const cfg = tab === 'setting' && sec && !planSec ? SECTIONS[sec] || null : null;
 
@@ -120,7 +122,8 @@ export default function ActivityCfo() {
 
   const save = async () => {
     const v = form.value;
-    const miss = missingField(cfg, v) || (cfg.check(v) ? tr(cfg.check(v)) : null);
+    const bad = cfg.check(v, rows);
+    const miss = missingField(cfg, v) || (bad ? tr(bad) : null);
     if (miss) { toast.error(miss); return; }
     const row = cfg.toRow(v);
     setBusy(true);
@@ -170,6 +173,11 @@ export default function ActivityCfo() {
       if (used.error) { toast.error(`${tr('ตรวจข้อมูลรายเดือนไม่ได้')}: ${used.error.message}`); return; }
       if (used.count) { toast.error(`${tr('กิจกรรมนี้มีข้อมูลรายเดือนแล้ว')} ${used.count} ${tr('เดือน — ลบไม่ได้ ให้แก้สถานะเป็น "ปิด" แทน')}`); return; }
     }
+    if (cfg.dbTable === 'act08_meter') {
+      const used = await supabase.from('act08_elec_bill').select('id', { count: 'exact', head: true }).eq('meter_id', current.id);
+      if (used.error) { toast.error(`${tr('ตรวจบิลของมิเตอร์ไม่ได้')}: ${used.error.message}`); return; }
+      if (used.count) { toast.error(`${tr('มิเตอร์นี้มีบิลแล้ว')} ${used.count} ${tr('ใบ — ลบไม่ได้ ให้แก้สถานะเป็น "ปิด" แทน')}`); return; }
+    }
     if (!await askConfirm(`${tr('ลบ')} "${cfg.name(current)}" ?`)) return;
     const res = await supabase.from(cfg.dbTable).delete().eq(cfg.key, current[cfg.key]).select(cfg.key);
     if (!checkWriteRows(res, tr('ลบ'))) return;
@@ -189,13 +197,15 @@ export default function ActivityCfo() {
     onLoaded: planSec ? doneRefresh : undefined, active: planSec, noPermText: 'ไม่มีสิทธิ์แก้แผนงาน', view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   /* Edit Data → บันทึกรายเดือน (29/11) */
-  const ed = useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q, reload, onLoaded: tab === 'edit' ? doneRefresh : undefined });
+  const ed = useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q, reload, onLoaded: tab === 'edit' && sec === 'entry' ? doneRefresh : undefined });
+  /* Edit Data → บิลค่าไฟ Scope 2 (05/12) */
+  const eb = useElecBill({ sec, tab, year, yearPick, canEdit, tick, q, reload, onLoaded: tab === 'edit' && sec === 'bill' ? doneRefresh : undefined });
 
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
   const why = !canEdit ? 'ไม่มีสิทธิ์แก้ CFO' : 'คลิกเลือกแถวในตารางก่อน';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด · ปุ่มจาง = บอกเหตุผลที่ title */
-  const tools = tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools]
+  const tools = tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools, ...eb.tools]
     : planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools]
     : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools]
     : [
@@ -214,6 +224,7 @@ export default function ActivityCfo() {
         {tab === 'dashboard' && sec && !planSec && <DashboardCfo sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
 
         {tab === 'edit' && ed.body}
+        {tab === 'edit' && eb.body}
 
         {strategySec && st.body}
         {planSec && plan.body}
