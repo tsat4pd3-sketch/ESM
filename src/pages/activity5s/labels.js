@@ -47,6 +47,11 @@ export const DASH_SECTIONS = [
 ];
 /* 28/11 (คำสั่ง user "เกณฑ์ผ่าน เปลี่ยนเป็น กลยุทธ์"): กลยุทธ์ = อัปโหลด PDF 16:9 ≤ 5 หน้า (ของกลาง useStrategySetting) · อยู่หน้าแรกแบบ Dashboard
    · เกณฑ์ผ่าน (act02_setting pass_self/pass_committee) ยังอยู่ในฐาน — Dashboard อ่านค่าเดิม แต่ไม่มีหน้าแก้แล้ว */
+/* 05/12 Edit Data แยก 2 ส่วน: ใบตรวจ (บันทึกผลตรวจ) · Issue (ติดตามแก้ไข — เจ้าของพื้นที่ส่งผล · ผู้ตรวจยืนยัน) */
+export const EDIT_SECTIONS = [
+  { key: 'audit', label: 'ใบตรวจ' },
+  { key: 'issue', label: 'Issue' },
+];
 export const SETTING_SECTIONS = [
   { key: 'strategy',  label: 'กลยุทธ์' },
   { key: 'area',      label: 'พื้นที่' },

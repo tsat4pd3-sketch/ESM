@@ -28,11 +28,11 @@ function useAuditData(year, tick, active) {
         fetchAllPages(() => supabase.from('act02_audit').select('act_audit, audit_no, audit_type, act_area, team, auditors, receivers, audited_at, total_score, percent_score, result, status').eq('year', year), { orderBy: 'act_audit' }),
         supabase.from('act02_checklist').select('act_checklist, item_no, s_group, act_checklist_name, score_max, status').eq('year', year).eq('status', 'Active').order('item_no'),
         fetchAllPages(() => supabase.from('act02_team').select('act_team, employee_code, employee_name, role, team, act_area, status').eq('year', year).eq('status', 'Active'), { orderBy: 'act_team' }),
-        supabase.from('act02_audit_plan').select('act_audit_plan, act_area, month, team').eq('year', year),
+        supabase.from('act02_audit_plan').select('act_audit_plan, act_area, month, team, year, week').in('year', [year, year + 1]),   // ปีหน้าด้วย = กำหนดเสร็จ Issue ข้ามปี
         supabase.from('act02_setting').select('setting_key, setting_value'),
       ]);
       if (!alive) return;
-      setGot({ key, audits: aud.rows, checklist: chk.data || [], team: team.rows, plans: plans.data || [], pass: passOf(st.data || [], year),
+      setGot({ key, audits: aud.rows, checklist: chk.data || [], team: team.rows, plans: (plans.data || []).filter(p => p.year === year), duePlans: plans.data || [], pass: passOf(st.data || [], year),
         err: aud.error || chk.error?.message || team.error || plans.error?.message || st.error?.message || '' });
     })();
     return () => { alive = false; };
@@ -128,7 +128,7 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
         empty={data ? tr(canEdit ? 'ยังไม่มีใบตรวจตามตัวกรอง — กด ➕ เพิ่ม' : 'ยังไม่มีใบตรวจตามตัวกรอง') : tr('กำลังโหลด…')} />
       {form && data && (
         <AuditForm year={year} edit={form.edit}
-          ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
+          ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
           onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}
     </>

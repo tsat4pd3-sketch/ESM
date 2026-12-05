@@ -20,12 +20,13 @@ import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
 import useLang from '../../utils/useLang';
-import { ACT_CODE, DASH_SECTIONS, PERM, SETTING_SECTIONS, TEAM_UNITS, teamKey } from './labels';
+import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, TEAM_UNITS, teamKey } from './labels';
 import Dashboard5s from './Dashboard';
 import { FormModal, Table5s } from './setting';
 import useStrategySetting from '../../utils/useStrategySetting';
 import usePlanSetting from '../../utils/usePlanSetting';
 import useEdit5s from './useEdit5s';
+import useIssues5s from './issues5s';
 import { SECTIONS, missingField, stamp } from './sections';
 
 const THIS_YEAR = new Date().getFullYear();
@@ -42,7 +43,7 @@ export default function Activity5s() {
   const [sp] = useSearchParams();
 
   const sections = useMemo(() => {
-    const list = tab === 'setting' ? SETTING_SECTIONS : tab === 'dashboard' ? DASH_SECTIONS : [];
+    const list = tab === 'setting' ? SETTING_SECTIONS : tab === 'dashboard' ? DASH_SECTIONS : tab === 'edit' ? EDIT_SECTIONS : [];
     return list.map(s => ({ key: s.key, label: tr(s.label) }));
   }, [tab, tr]);
   useNavSubItems(pathname, tab, 'sec', sections, { all: false });
@@ -192,8 +193,11 @@ export default function Activity5s() {
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาดเอง (กฎ i18n-map-label-at-declaration: ห้าม label: tr('…') ที่จุดประกาศ) */
   const strategySec = tab === 'setting' && sec === 'strategy';
   /* Edit Data → ใบตรวจ (29/11) — `useEdit5s.jsx` + ฟอร์ม `auditForm.jsx` */
-  const ed = useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q, reload, onLoaded: tab === 'edit' ? doneRefresh : undefined });
-  const tools = tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
+  const issueSec = tab === 'edit' && sec === 'issue';
+  const ed = useEdit5s({ tab: issueSec ? '' : tab, year, yearPick, areas, canEdit, tick, q, reload, onLoaded: tab === 'edit' && !issueSec ? doneRefresh : undefined });
+  /* 05/12 Edit Data → Issue ติดตามแก้ไข (`issues5s.jsx`) — เปิดได้ทุกคนที่เข้าหน้า · ปุ่มส่ง/ยืนยันตามสิทธิ์ใน RPC */
+  const iss = useIssues5s({ active: issueSec, year, yearPick, areas, tick, q, onLoaded: issueSec ? doneRefresh : undefined });
+  const tools = issueSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...iss.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     /* ปุ่มจาง = บอกเหตุผลที่ title เสมอ (28/11: user กดแล้วไม่รู้ว่าทำไมแก้ไม่ได้ — ที่จริงคือไม่มีสิทธิ์) */
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ 5S' },
@@ -213,7 +217,8 @@ export default function Activity5s() {
           <Dashboard5s sec={sec} year={year} yearPick={yearPick} areas={areas} tick={tick} q={q} onLoaded={doneRefresh} />
         )}
 
-        {tab === 'edit' && ed.body}
+        {tab === 'edit' && !issueSec && ed.body}
+        {issueSec && iss.body}
 
         {tab === 'setting' && sec === 'strategy' && st.body}
         {taskSec && plan.body}

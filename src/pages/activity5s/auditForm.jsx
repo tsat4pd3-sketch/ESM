@@ -18,7 +18,9 @@ import { acceptImageFile } from '../../utils/acceptImageFile';
 import { uploadOpts } from '../../utils/storageUpload';
 import { AUDIT_TEAMS, S_GROUPS, S_GROUP_LABEL } from './labels';
 import { stamp } from './sections';
-import { auditPrefix, nextAuditNo, scoreSummary } from './dash.js';
+import { auditPrefix, dueByNextPlan, issueState, nextAuditNo, scoreSummary } from './dash.js';
+import { ISSUE_COLS, IssueModal, StateChip, useIssueRights } from './issues5s';
+import { getWorkDate } from '../../utils/workDate';
 
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
@@ -49,6 +51,11 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const fileRef = useRef(null);
   const pickFor = useRef(null);
   const bodyRef = useRef(null);   // กล่องเนื้อหาที่เลื่อนได้ (ปุ่ม "ไปข้อ N ↓")
+  /* 05/12 Issue ค้างของพื้นที่นี้ (จากใบตรวจก่อนหน้า) — ผู้ตรวจรอบนี้ยืนยัน/ตีกลับได้ระหว่างทำใบ (`IssueModal`) */
+  const rights = useIssueRights(year);
+  const [pend, setPend] = useState({ key: null, rows: [], err: '' });
+  const [pendTick, setPendTick] = useState(0);
+  const [pendOpen, setPendOpen] = useState(null);
   /* คืน object URL ของรูปตัวอย่างตอนปิดฟอร์ม */
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
@@ -70,6 +77,18 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const lowItems = ctx.checklist.filter(i => isLow(scores[i.act_checklist]));
   /* ข้อ ≤ 3 ที่ยังขาดรูป/คำอธิบาย */
   const missing = lowItems.filter(i => { const x = issues[i.act_checklist]; return !photoOf(x) || !String(x?.description || '').trim(); });
+  const pendKey = `${area}|${edit?.act_audit || ''}|${pendTick}`;
+  useEffect(() => {
+    let alive = true;
+    if (!area) return undefined;
+    let qy = supabase.from('act02_issue').select(ISSUE_COLS).eq('act_area', area).in('status', ['OPEN', 'ON_PLAN', 'OVERDUE', 'WAIT_VERIFY']);
+    if (edit?.act_audit) qy = qy.neq('act_audit', edit.act_audit);   // Issue ของใบนี้เองอยู่ในรายการข้อแล้ว
+    qy.order('issue_no').limit(200).then(({ data, error }) => { if (alive) setPend({ key: pendKey, rows: data || [], err: error?.message || '' }); });
+    return () => { alive = false; };
+  }, [pendKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const pendRows = pend.key === pendKey ? pend.rows : [];
+  const pendWait = pendRows.filter(r => r.status === 'WAIT_VERIFY').length;
+  const today = getWorkDate();
   /* ยังบันทึกไม่ได้เพราะอะไร — ปุ่มบันทึกปิดจนรายการนี้ว่าง (05/12 user "ต้องประเมินครบก่อนค่อยบันทึกได้") */
   const unscored = ctx.checklist.filter(i => !scores[i.act_checklist]);
   const blockers = [
@@ -126,6 +145,9 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
         const r = await supabase.from('act02_issue').insert([{
           ...row, act_audit: auditId, act_checklist: i.act_checklist, issue_no: `${auditNo}-${pad(i.item_no)}`,
           issue_date: day, status: 'OPEN',
+          /* 05/12 ติดตามแก้ไข: กำหนดเสร็จ = วันก่อนสัปดาห์ตรวจรอบถัดไปตามแผน (ไม่มีแผน = null) · ผู้รับผิดชอบ = เจ้าของพื้นที่ปีนี้ */
+          due_date: dueByNextPlan(ctx.duePlans || ctx.plans, area, day),
+          responsible_code: owners.map(o => o.employee_code).filter(Boolean).join(',') || null,
         }]).select('act_issue');
         if (!checkWrite(r, `${tr('บันทึก Issue')} ${tr('ข้อ')} ${i.item_no}`)) return false;
       }
@@ -235,6 +257,25 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
           {tr('เกณฑ์ให้คะแนน 1–5 ต่อข้อ · รวมทุกข้อคิดเป็น 100%')} · <span style={{ color: 'var(--amber)' }}>{tr('ข้อที่ได้ ≤ 3 ต้องแนบรูปปัญหา 16:9 และพิมพ์อธิบาย')}</span>
         </div>
 
+        {pendRows.length > 0 && (
+          <div style={{ border: '1px solid var(--amber)', borderRadius: 'var(--r-md)', padding: '8px 10px', background: 'var(--amber-dim)', display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+              {tr('Issue ค้างของพื้นที่นี้')} {pendRows.length} {tr('ข้อ')}{pendWait ? <> · <span style={{ color: 'var(--blue)' }}>{tr('รอผู้ตรวจยืนยัน')} {pendWait}</span></> : null}
+            </span>
+            {pendRows.map(r => (
+              <div key={r.act_issue} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, flexWrap: 'wrap' }}>
+                <StateChip st={issueState(r, today)} />
+                <span style={{ fontFamily: 'monospace', color: 'var(--text2)' }}>{r.issue_no}</span>
+                <span style={{ flex: 1, minWidth: 140, color: 'var(--text)' }}>{r.act02_checklist?.item_no} {r.act02_checklist?.act_checklist_name}</span>
+                <button type="button" className="pg-btn" style={{ padding: '2px 10px', fontSize: 12 }} onClick={() => setPendOpen(r)}>
+                  {tr(r.status === 'WAIT_VERIFY' && (rights.admin || rights.committee || rights.auditor) ? 'ตรวจยืนยัน' : 'เปิดดู')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {pend.key === pendKey && pend.err && <div style={{ fontSize: 12, color: 'var(--red)' }}>{tr('อ่าน Issue ค้างของพื้นที่ไม่ได้')}: {pend.err}</div>}
+
         {S_GROUPS.map((g, gi) => {
           const items = ctx.checklist.filter(i => i.s_group === g);
           if (!items.length) return null;
@@ -304,6 +345,11 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
             const f = await acceptImageFile(p);
             if (f && pickFor.current) setCropFor({ id: pickFor.current, file: f });
           }} />
+        {pendOpen && (
+          <IssueModal issue={pendOpen} rights={rights} auditNo={edit?.audit_no || null}
+            areaName={(id) => { const a = ctx.areas.find(x => x.act_area === id); return a ? `${a.area_code} ${a.act_area_name}` : '-'; }}
+            onClose={() => setPendOpen(null)} onDone={() => { setPendOpen(null); setPendTick(t => t + 1); }} />
+        )}
         {cropFor && (
           <ImageCropModal file={cropFor.file} aspect={16 / 9} outputSize={1280} webp allowGif={false}
             title={tr('จัดรูปปัญหาให้อยู่ในกรอบ 16:9')} onCancel={() => setCropFor(null)} onConfirm={onCropped} />

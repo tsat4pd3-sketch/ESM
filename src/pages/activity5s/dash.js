@@ -161,3 +161,43 @@ export function scoreSummary(items, scores, passPct) {
   const percent = max ? Math.round((total / max) * 10000) / 100 : 0;
   return { total, max, done, count: items.length, percent, result: done === items.length && items.length ? (percent >= passPct ? 'PASS' : 'NEED_IMPROVE') : null };
 }
+
+/* ══ 🛠 Issue ติดตามแก้ไข (05/12 · คำสั่ง user) ══
+   กำหนดเสร็จ = "วันก่อนสัปดาห์ที่ตรวจรอบถัดไป" ตามแผนตรวจ (act02_audit_plan: ปี · เดือน · สัปดาห์ที่ 1–4)
+   สัปดาห์ที่ n ของเดือน = เริ่มวันที่ 1 + 7(n−1) (1 · 8 · 15 · 22) · รอบถัดไป = แผนของพื้นที่นั้นที่เริ่ม "หลัง" วันที่ตรวจ
+   ไม่มีแผนถัดไป = null (จอเขียนว่า "ยังไม่มีแผนตรวจครั้งถัดไป" — ห้ามเดาวัน) · คิดด้วย UTC ล้วน (สตริงวันที่ ไม่พึ่ง timezone เครื่อง) */
+const pad2 = (n) => String(n).padStart(2, '0');
+export function planWeekStart(year, month, week) {
+  const w = Math.min(4, Math.max(1, Number(week) || 1));
+  return `${year}-${pad2(month)}-${pad2(1 + 7 * (w - 1))}`;
+}
+/** @param {{ year:number, month:number, week:number, act_area:string }[]} plans  @param {string} fromDate YYYY-MM-DD (วันที่ตรวจ) */
+export function nextPlanOf(plans, area, fromDate) {
+  const from = String(fromDate || '').slice(0, 10);
+  const next = (plans || []).filter(p => p.act_area === area && p.year && p.month)
+    .map(p => ({ ...p, start: planWeekStart(p.year, p.month, p.week) }))
+    .filter(p => p.start > from)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  return next[0] || null;
+}
+export function dueByNextPlan(plans, area, fromDate) {
+  const p = nextPlanOf(plans, area, fromDate);
+  if (!p) return null;
+  const d = new Date(`${p.start}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+/* สถานะที่จอโชว์ — OVERDUE ไม่เก็บในฐาน (ไม่มีงานตั้งเวลา) คิดสดจาก due_date: ยังไม่ส่งผลแก้ + เลยกำหนด */
+export const ISSUE_STATE = {
+  OPEN: { label: 'รอแก้ไข', tone: 'amber' },
+  OVERDUE: { label: 'เกินกำหนด', tone: 'red' },
+  WAIT_VERIFY: { label: 'รอยืนยัน', tone: 'blue' },
+  ON_PLAN: { label: 'กำลังแก้', tone: 'amber' },
+  CLOSED: { label: 'ปิดแล้ว', tone: 'green' },
+};
+/** @param {string} today YYYY-MM-DD (ส่งเข้ามา — เทสตรึงค่าได้) */
+export function issueState(iss, today) {
+  const st = iss?.status || 'OPEN';
+  if ((st === 'OPEN' || st === 'ON_PLAN' || st === 'OVERDUE') && iss?.due_date && String(iss.due_date) < String(today)) return 'OVERDUE';
+  return st === 'OVERDUE' ? 'OPEN' : st;
+}
