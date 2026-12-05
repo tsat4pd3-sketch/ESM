@@ -14013,3 +14013,41 @@ test('🛡️ mo-pr-release-notify — ทุกทางที่ปลดด�
     + '   กฎ: กลั้นแจ้งเตือนได้ แต่ต้องมีจังหวะยิงคืน — ใบเงียบแย่กว่าใบที่แจ้งผิดจังหวะ\n'
     + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
 });
+
+test('🛡️ tick-1s-in-page — นาฬิกา/ตัวนับทุก 1 วิ ต้องอยู่ในคอมโพเนนต์เล็กของมันเอง ห้ามอยู่ในตัวหน้า', () => {
+  /* 05/12 (audit ข้อ 10): `setInterval(() => setNow(…), 1000)` ในคอมโพเนนต์หลักของหน้า
+     ⇒ ทั้งหน้า (Dashboard ~3,000 บรรทัด) วาดใหม่ทุกวินาที — วัดใน harness 6 วิ: DOM เปลี่ยน 60 → 6 ครั้ง
+     · long task 105-153 ms → 0 (บนจอ TV Cr94 หนักกว่านี้หลายเท่า) · เคยแก้ DeptHub/LineOeeBoard แล้ว Dashboard หลุด
+     ⇒ timer 1 วิ (เลข 1000 ตรงๆ) ต้องอยู่ในฟังก์ชันที่ชื่อลงท้ายด้วย `Clock` (เช่น `HubClock` `BoardClock`)
+       หรือในทะเบียน ALLOW พร้อมเหตุผล — หน้าหลักใช้ค่าระดับนาที (`useNow(60_000)` ใน Dashboard) */
+  const ALLOW = {
+    'src/components/ConnBanner.jsx': 'แถบเน็ตหลุดเล็กๆ นับวินาทีถอยหลังของตัวเอง ไม่ได้ครอบหน้า',
+    'src/components/DisplayRotator.jsx': 'กรอบจอวนอยู่คนละกิ่งกับหน้า (พี่น้อง ไม่ได้รับ children) · นับวินาทีของรอบวน',
+    'src/components/StoreTvBoard.jsx': 'แถบเวลาพลิกหน้าต้องเดินทุกวินาที · บอร์ดเล็ก (~160 บรรทัด) · ข้อมูล memo ระดับนาทีอยู่แล้ว',
+  };
+  const bad = [];
+  for (const dir of ['src/pages', 'src/components']) {
+    for (const file of walk(join(ROOT, dir), ['.js', '.jsx'])) {
+      const rel = relative(ROOT, file).split('\\').join('/');
+      if (rel.includes('__tests__') || ALLOW[rel]) continue;
+      const code = stripComments(readFileSync(file, 'utf8'));
+      const re = /setInterval\(/g;
+      let m;
+      while ((m = re.exec(code))) {
+        const seg = code.slice(m.index, m.index + 600);
+        const close = seg.search(/\)\s*;/);
+        if (close < 0 || !/,\s*(1000|1_000)\s*\)$/.test(seg.slice(0, close + 1))) continue;
+        const head = code.slice(0, m.index);
+        const fns = [...head.matchAll(new RegExp('^(?:export default |export )?(?:async )?function ([A-Za-z0-9_]+)|^(?:export )?const ([A-Za-z0-9_]+) = ', 'gm'))];
+        const name = fns.length ? (fns[fns.length - 1][1] || fns[fns.length - 1][2]) : '?';
+        if (/Clock$/.test(name)) continue;
+        bad.push(`${rel}:${head.split('\n').length}  (อยู่ใน ${name})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ timer ทุก 1 วิ อยู่ในคอมโพเนนต์ที่ไม่ใช่นาฬิกาเล็กๆ ⇒ ทั้งคอมโพเนนต์วาดใหม่ทุกวินาที\n'
+    + '   แก้ยังไง: แยกเป็น `function XxxClock()` ที่ tick เอง (ต้นแบบ `HubClock` ใน DeptHub.jsx · `LiveClock` ใน Dashboard.jsx)\n'
+    + '            ตัวหน้าใช้ค่าระดับนาที · จำเป็นจริงให้เติม ALLOW พร้อมเหตุผล\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
