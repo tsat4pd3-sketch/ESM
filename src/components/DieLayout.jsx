@@ -28,6 +28,7 @@ import { uploadOpts } from '../utils/storageUpload';
 import { tr, dateLocale } from '../utils/i18n';
 import { dieSetMats } from '../utils/dieSetMats'; // 🔨 ชุดแม่พิมพ์ทำได้ 2 MAT (งานคู่ RH/LH)
 import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
@@ -166,11 +167,12 @@ export default function DieLayout({
           || String(e.pos_x ?? '') !== String(s.pos_x ?? '')
           || String(e.pos_y ?? '') !== String(s.pos_y ?? '');
       });
-      for (const s of changed) {
+      // แต่ละแม่พิมพ์คนละแถว (machine_id) ไม่ขึ้นต่อกัน ⇒ ขนานแบบจำกัด (mapPool · 05/12)
+      await mapPool(changed, async (s) => {
         const { error } = await supabaseDR.from('equipment_die').upsert(s, { onConflict: 'machine_id' });
         if (error) throw error;
         patchDieExt(s.machine_id, { area_id: s.area_id, pos_x: s.pos_x, pos_y: s.pos_y });
-      }
+      });
       return true;
     } catch (e) {
       toast.error((tr('ย้อนกลับไม่สำเร็จ') + ': ') + (e.message || ''));

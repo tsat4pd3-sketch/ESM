@@ -56,8 +56,9 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
       .eq('status', 'active');
     if (dRes.error) return { err: dRes.error.message };
     const defs = (dRes.data || []).filter(d => d.wf_versions?.flow_schema?.binding?.subject === subject && (!defKey || d.key === defKey));
-    const out = [];
-    for (const d of defs) {
+    /* ใบรอบแต่ละ workflow ไม่ขึ้นต่อกัน ⇒ ถามพร้อมกัน (เดิมทีละตัวต่อกัน · 05/12) — ลำดับผล = ลำดับ defs เดิม
+       · error ตัวแรกตามลำดับ = ผลรวมเหมือนเดิม */
+    const results = await Promise.all(defs.map(async (d) => {
       const flow = d.wf_versions.flow_schema;
       const b = flow.binding;
       const [from, to] = wfPeriodRange(b.period, date) || [];
@@ -74,9 +75,11 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
       if (iRes.error) return { err: iRes.error.message };
       const inst = (iRes.data || []).find(x => ACTIVE.includes(x.status)) || null;
       const lastClosed = !inst ? (iRes.data || [])[0] : null;
-      out.push({ def: d, flow, b, from, to, inst, lastClosed, me, ensureStatus });
-    }
-    return { rows: out };
+      return { row: { def: d, flow, b, from, to, inst, lastClosed, me, ensureStatus } };
+    }));
+    const firstErr = results.find(r => r.err);
+    if (firstErr) return { err: firstErr.err };
+    return { rows: results.map(r => r.row) };
   }, [subject, defKey, line, date, shift, hasData, ctxUid, openOnlyWithData]);
 
   useEffect(() => {

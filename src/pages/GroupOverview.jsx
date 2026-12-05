@@ -209,13 +209,19 @@ export default function GroupOverview() {
       const ltypeOfTop = (top) => selfType[top] ||
         Object.entries(childVotes[top] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 
-      let d = date, sessions = null;
-      for (let i = 0; i < 8; i++) {
-        // work_date + start_time = กรอบกะ ⇒ dtMinBySession ตัด downtime ที่ทับพักก่อนคิดน้ำหนัก wLoad
-        const data = need(await supabaseDR.from('production_sessions')
-          .select('id, line_name, shift, status, oee, shift_min, work_date, start_time').eq('work_date', d), 'ข้อมูลกะ');
-        if (data?.length) { sessions = data; break; }
-        d = shiftDate(d, -1);
+      /* วันที่เลือกไม่มีกะ (วันหยุด) ⇒ ถอยไปวันล่าสุดที่มีกะ ภายใน 7 วัน — เดิมถามทีละวันสูงสุด 8 รอบ
+         ตอนนี้ถามวันที่เลือกก่อน (เคสปกติ = 1 คิวรีเท่าเดิม) ไม่มีค่อยหา "วันล่าสุดที่มีกะ" ในคิวรีเดียว (05/12) */
+      // work_date + start_time = กรอบกะ ⇒ dtMinBySession ตัด downtime ที่ทับพักก่อนคิดน้ำหนัก wLoad
+      const SESS_COLS = 'id, line_name, shift, status, oee, shift_min, work_date, start_time';
+      let d = date;
+      let sessions = need(await supabaseDR.from('production_sessions').select(SESS_COLS).eq('work_date', d), 'ข้อมูลกะ');
+      if (!sessions?.length) {
+        const prev = need(await supabaseDR.from('production_sessions').select('work_date')
+          .gte('work_date', shiftDate(date, -7)).lt('work_date', date)
+          .order('work_date', { ascending: false }).limit(1), 'ข้อมูลกะ');
+        d = prev?.[0]?.work_date || null;
+        sessions = d ? need(await supabaseDR.from('production_sessions').select(SESS_COLS).eq('work_date', d), 'ข้อมูลกะ') : null;
+        if (!sessions?.length) sessions = null;
       }
       if (!live()) return;
       if (!sessions) { setBaseLines([]); setUsedDate(null); setLoading(false); return; }

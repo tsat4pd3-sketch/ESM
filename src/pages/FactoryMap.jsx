@@ -69,6 +69,7 @@ import TabBar from '../components/TabBar';
 import NoticeBar from '../components/NoticeBar';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 /* ── ผังรวมโรงงาน (Factory Master Map) — polygon อิสระ + เลือก metric, 2026-07-16 ──────
    รูปผังใหญ่ทั้งโรงงาน 1 รูป + วาด polygon ล้อมแต่ละไลน์ (L/U ได้) ระบายสีตาม metric ที่เลือก
    metric: ยอดผลิต / OEE / Downtime / ของเสีย — เลือกดูได้ · มี side panel จัดอันดับไลน์ (ใช้พื้นที่ข้าง)
@@ -773,7 +774,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     try {
       if (del.length) { const { error } = await supabase.from('factory_line_regions').delete().in('id', del); if (error) throw error; }
       if (ins.length) { const { error } = await supabase.from('factory_line_regions').insert(ins); if (error) throw error; }
-      for (const r of upd) { const { error } = await supabase.from('factory_line_regions').update({ line_name: r.line_name, points: r.points }).eq('id', r.id); if (error) throw error; }
+      await mapPool(upd, async r => { const { error } = await supabase.from('factory_line_regions').update({ line_name: r.line_name, points: r.points }).eq('id', r.id); if (error) throw error; });   // ขนานแบบจำกัด (05/12)
     } catch (err) { toast.error((tr('ย้อนไม่สำเร็จ') + ': ') + err.message); return false; }
     regionsRef.current = snap;
     setRegions(snap);
