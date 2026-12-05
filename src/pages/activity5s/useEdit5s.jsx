@@ -75,10 +75,16 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
   };
 
   const openEdit = async (r) => {
-    const sc = await supabase.from('act02_audit_score').select('act_checklist, score').eq('act_audit', r.act_audit);
+    const [sc, is] = await Promise.all([
+      supabase.from('act02_audit_score').select('act_checklist, score').eq('act_audit', r.act_audit),
+      // 05/12 ข้อ ≤ 3 = Issue (รูปปัญหา 16:9 + คำอธิบาย) — อ่านไม่ได้ = ห้ามเปิดฟอร์ม (บันทึกทับจะสร้าง Issue ซ้ำ)
+      supabase.from('act02_issue').select('act_issue, act_checklist, description, photo_before, status').eq('act_audit', r.act_audit),
+    ]);
     if (sc.error) { toast.error(`${tr('อ่านคะแนนเดิมไม่ได้')}: ${sc.error.message}`); return; }
+    if (is.error) { toast.error(`${tr('อ่าน Issue เดิมไม่ได้')}: ${is.error.message}`); return; }
     const map = Object.fromEntries((sc.data || []).map(s => [s.act_checklist, Number(s.score)]));
-    setForm({ edit: r, scores: map });
+    const issues = Object.fromEntries((is.data || []).map(i => [i.act_checklist, i]));
+    setForm({ edit: r, scores: map, issues });
   };
   const remove = async () => {
     if (!current) return;
@@ -93,7 +99,7 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
 
   const why = !canEdit ? 'ไม่มีสิทธิ์แก้ 5S' : 'คลิกเลือกใบตรวจในตารางก่อน';
   const tools = active ? [
-    { key: 'add', label: 'เพิ่ม', onClick: () => setForm({ edit: null, scores: {} }), disabled: !canEdit || !data, why },
+    { key: 'add', label: 'เพิ่ม', onClick: () => setForm({ edit: null, scores: {}, issues: {} }), disabled: !canEdit || !data, why },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(canEdit && current), why },
     { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(canEdit && current), why },
   ] : [];
@@ -122,7 +128,7 @@ export default function useEdit5s({ tab, year, yearPick, areas, canEdit, tick, q
         empty={data ? tr(canEdit ? 'ยังไม่มีใบตรวจตามตัวกรอง — กด ➕ เพิ่ม' : 'ยังไม่มีใบตรวจตามตัวกรอง') : tr('กำลังโหลด…')} />
       {form && data && (
         <AuditForm year={year} edit={form.edit}
-          ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, pass: data.pass, scoresOf: () => form.scores }}
+          ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
           onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}
     </>

@@ -12,6 +12,7 @@ import useProductionLines from '../utils/useProductionLines'
 import { WAREHOUSE_LOCATIONS } from '../utils/storageZones'
 
 import { tr } from '../utils/i18n';
+import { mapPool } from '../utils/mapPool';
 /* ─── TransportMapEditor — วาดกราฟถนน/ทางเดินรถบนผังใหญ่ (Store/AMR) ──────────
    ใช้รูปผังตัวเดียวกับ /factory-map (factory_map ฝั่ง Main) เป็นฉากหลัง
    node/edge เก็บฝั่ง DR (transport_nodes/transport_edges) พิกัด % 0-100
@@ -91,8 +92,9 @@ export default function TransportMapEditor() {
       if (delN.length) { const { error } = await supabaseDR.from('transport_nodes').delete().in('id', delN); if (error) throw error }
       if (insN.length) { const { error } = await supabaseDR.from('transport_nodes').insert(insN); if (error) throw error }
       if (insE.length) { const { error } = await supabaseDR.from('transport_edges').insert(insE); if (error) throw error }
-      for (const n of updN) { const { error } = await supabaseDR.from('transport_nodes').update({ ...pick(n, NODE_FIELDS), updated_by_name: fullName }).eq('id', n.id); if (error) throw error }
-      for (const e of updE) { const { error } = await supabaseDR.from('transport_edges').update({ ...pick(e, EDGE_FIELDS), updated_by_name: fullName }).eq('id', e.id); if (error) throw error }
+      // ย้อนทีละแถวไม่ขึ้นต่อกัน ⇒ ขนานแบบจำกัด (mapPool · 05/12)
+      await mapPool(updN, async n => { const { error } = await supabaseDR.from('transport_nodes').update({ ...pick(n, NODE_FIELDS), updated_by_name: fullName }).eq('id', n.id); if (error) throw error })
+      await mapPool(updE, async e => { const { error } = await supabaseDR.from('transport_edges').update({ ...pick(e, EDGE_FIELDS), updated_by_name: fullName }).eq('id', e.id); if (error) throw error })
     } catch (err) { toast.error((tr('ย้อนไม่สำเร็จ') + ': ') + err.message); await load(); return false }
     nodesRef.current = snap.nodes; edgesRef.current = snap.edges
     setNodes(snap.nodes); setEdges(snap.edges)

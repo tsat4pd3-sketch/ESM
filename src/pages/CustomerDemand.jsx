@@ -33,6 +33,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi'; // วันงาน + รอบ → due_date ตามปฏิทิน (16/10)
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import { localDateStr } from '../utils/workDate';
 
 /* ─── DELIVERY — Shipping Time Chart + Ship-to Config (Logistic) ──────────
    ติดตามรอบส่งงานลูกค้ารายวัน (walkback 4 activity, FG stock, ranking ดิว)
@@ -52,7 +53,7 @@ const inputSt = {
   border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'var(--font-body)',
 };
 
-const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateStr = (d) => localDateStr(d);   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const workDateStr = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return dateStr(d); };
 

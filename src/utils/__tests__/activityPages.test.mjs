@@ -23,3 +23,11 @@ test('หมวดกิจกรรมอยู่ต่อจากคุณ�
   assert.match(app, /export const FULL_STICKY_GROUPS = \['กิจกรรม'\]/);
   assert.match(app, /export const STICKY_TAB_GROUPS = \[[^\]]*'กิจกรรม'/);
 });
+
+test('แท็บย้ายไปเมนู (tabsViaMenu) แล้ว Tool Bar ยังมีแถวให้อยู่ — ปุ่ม เพิ่ม/แก้ไข/ลบ ไม่หาย (05/12)', () => {
+  /* เดิม emptyDetailRow เช็คแค่ !topTabs.length ⇒ หน้ากิจกรรมแท็บ Edit Data/Setting (ไม่มีรายการพื้นที่) ไม่มีแถวไหนวาด Tool Bar */
+  const ph = readFileSync(new URL('../../components/PageHeader.jsx', import.meta.url), 'utf8');
+  const m = ph.match(/const emptyDetailRow = ([^;]+);/);
+  assert.ok(m, 'หา emptyDetailRow ใน PageHeader.jsx ไม่เจอ');
+  assert.match(m[1], /tabsViaMenu/, 'id tools-not-orphaned-when-tabs-via-menu: emptyDetailRow ต้องนับ tabsViaMenu เป็น "ไม่มีแท็บในหน้า"');
+});

@@ -61,6 +61,7 @@ import { fetchByIds } from '../utils/fetchByIds';
 import { fitOneLine, layoutTable, textHeightIn, lineHeightIn } from './pptxFit';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import { tr } from '../utils/i18n.js';
+import { localDateStr } from '../utils/workDate';
 
 /* ── TSG R01 palette (hex ไม่มี # — ตาม pptxgenjs) ── */
 const C = {
@@ -639,7 +640,7 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
   });
 
   /* ── ข้อมูลที่ user ลงในระบบนอกเหนือ downtime/defect — ดึงมาตอบ Issue & Action (best-effort ทุกก้อน) ── */
-  const todayStr = (() => { const dd = new Date(); return `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}`; })();
+  const todayStr = localDateStr();
   let moOpenAll = [], actAll = [], fourMAll = [], impsAll = [];
   try { // ใบซ่อม MO ที่ยังค้าง ณ ตอนสร้างรายงาน (คิวงาน MTN ที่ผู้แจ้ง/ช่างลงไว้)
     /* cap-ok: เฉพาะใบที่ยังไม่ปิด — วัด 11/11/26 ทั้งโรงงาน 219 ใบ (ทั้งตาราง 1,857) */

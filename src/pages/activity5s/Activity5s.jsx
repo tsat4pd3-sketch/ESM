@@ -130,22 +130,37 @@ export default function Activity5s() {
     setForm(null); setPicked(res.data?.[0]?.[cfg.key] ?? null); reload();
   };
 
-  /* 👥 ตั้งทีมปีใหม่ (28/11 คำสั่ง user "แต่ละปีมีการจัดตั้งทีม"): คัดลอกคนที่ "ใช้งาน" ของปีก่อนมาปีนี้ · คนที่มีอยู่แล้ว (team_key ซ้ำ) ข้าม
-     · ถามยืนยันพร้อมจำนวนก่อนเขียน · แก้/ลบรายคนต่อได้ตามปกติ */
-  const copyPrevTeam = async () => {
+  /* 📋 ตั้งปีใหม่ — คัดลอกจากปีก่อน: ทีม (28/11 "แต่ละปีมีการจัดตั้งทีม") · หัวข้อตรวจ + แผนตรวจ (05/12 คำสั่ง user)
+     · ทีม/หัวข้อตรวจ = เฉพาะที่ "ใช้งาน" · ของที่ปีนี้มีแล้ว (คีย์เดียวกับ unique ของตาราง) ข้าม — ไม่ทับของที่แก้ไว้
+     · ถามยืนยันพร้อมจำนวนก่อนเขียน · ตารางปีนี้อ่านไม่ได้ = ไม่คัดลอก (ไม่รู้ว่ามีอะไรแล้ว) · แก้/ลบรายแถวต่อได้ตามปกติ */
+  const COPY_PREV = {
+    team: { name: 'ทีม', unit: 'คน', cols: 'employee_code, employee_name, role, team, act_area, unit, status', activeOnly: true,
+      key: (r) => r.team_key, prep: (r) => ({ ...r, team_key: teamKey(r) }) },
+    checklist: { name: 'หัวข้อตรวจ', unit: 'ข้อ', cols: 'item_no, s_group, act_checklist_name, score_max, status', activeOnly: true,
+      key: (r) => String(r.item_no) },   // unique (year, item_no)
+    plan: { name: 'แผนตรวจ', unit: 'รายการ', cols: 'act_area, month, week, round, team',
+      key: (r) => `${r.act_area}|${r.month}|${r.week}` },   // unique (year, act_area, month, week)
+  };
+  const copyDef = COPY_PREV[sec] || null;
+  const copyPrev = async () => {
+    if (!copyDef || !cfg) return;
+    if (err) { toast.error(`${tr('อ่านข้อมูลปีนี้ไม่ได้ — ยังคัดลอกไม่ได้')}: ${err}`); return; }
     const prev = year - 1;
-    const { data, error } = await supabase.from('act02_team').select('employee_code, employee_name, role, team, act_area, unit, status').eq('year', prev).eq('status', 'Active');
-    if (error) { toast.error(`${tr('อ่านทีมปีก่อนไม่ได้')}: ${error.message}`); return; }
-    const have = new Set(rows.map(r => r.team_key));
-    const add = (data || []).map(r => ({ ...r, year })).map(r => ({ ...r, team_key: teamKey(r), ...stamp() })).filter(r => !have.has(r.team_key));
-    if (!data?.length) { toast.info(`${tr('ปี')} ${yearDisplay(prev)} ${tr('ยังไม่มีทีม')}`); return; }
-    if (!add.length) { toast.info(tr('ทุกคนของปีก่อนอยู่ในปีนี้แล้ว')); return; }
-    if (!await askConfirm(`${tr('คัดลอกทีมจากปี')} ${yearDisplay(prev)} ${tr('มาปี')} ${yearDisplay(year)} ${add.length} ${tr('คน')} ?`)) return;
+    let qy = supabase.from(cfg.dbTable).select(copyDef.cols).eq('year', prev);
+    if (copyDef.activeOnly) qy = qy.eq('status', 'Active');
+    const { data, error } = await qy;
+    if (error) { toast.error(`${tr('อ่าน')}${tr(copyDef.name)}${tr('ปีก่อนไม่ได้')}: ${error.message}`); return; }
+    if (!data?.length) { toast.info(`${tr('ปี')} ${yearDisplay(prev)} ${tr('ยังไม่มี')}${tr(copyDef.name)}`); return; }
+    const have = new Set(rows.map(copyDef.key));
+    const add = data.map(r => (copyDef.prep ? copyDef.prep({ ...r, year }) : { ...r, year })).filter(r => !have.has(copyDef.key(r))).map(r => ({ ...r, ...stamp() }));
+    if (!add.length) { toast.info(`${tr('ทุกรายการของปีก่อนอยู่ในปีนี้แล้ว')}`); return; }
+    const skip = data.length - add.length;
+    if (!await askConfirm(`${tr('คัดลอก')}${tr(copyDef.name)}${tr('จากปี')} ${yearDisplay(prev)} ${tr('มาปี')} ${yearDisplay(year)} ${add.length} ${tr(copyDef.unit)}${skip ? ` (${tr('มีแล้ว ข้าม')} ${skip})` : ''} ?`)) return;
     setBusy(true);
-    const res = await supabase.from('act02_team').insert(add).select('act_team');
+    const res = await supabase.from(cfg.dbTable).insert(add).select(cfg.key);
     setBusy(false);
-    if (!checkWrite(res, tr('คัดลอกทีม'))) return;
-    toast.success(`${tr('คัดลอกทีมแล้ว')} ${res.data?.length ?? add.length} ${tr('คน')}`);
+    if (!checkWrite(res, `${tr('คัดลอก')}${tr(copyDef.name)}`)) return;
+    toast.success(`${tr('คัดลอก')}${tr(copyDef.name)}${tr('แล้ว')} ${res.data?.length ?? add.length} ${tr(copyDef.unit)}`);
     reload();
   };
 
@@ -207,8 +222,9 @@ export default function Activity5s() {
           <>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {cfg.yearly && yearPick}
-              {sec === 'team' && canEdit && (
-                <button className="pg-btn" onClick={copyPrevTeam} disabled={busy || loading} title={tr('คัดลอกคนที่ใช้งานของปีก่อนมาปีนี้ (คนที่มีแล้วข้าม)')}>
+              {copyDef && canEdit && (
+                <button className="pg-btn" onClick={copyPrev} disabled={busy || loading || !!err}
+                  title={`${tr('คัดลอก')}${tr(copyDef.name)}${tr('ของปีก่อนมาปีนี้ (ที่มีแล้วข้าม)')}`}>
                   📋 {tr('คัดลอกจากปีที่แล้ว')}
                 </button>
               )}

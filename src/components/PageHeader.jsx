@@ -258,7 +258,9 @@ export default function PageHeader({
   const fullSticky = compactSticky && inNavGroup(navItem, FULL_STICKY_GROUPS);
   /* 📍 25/11 ("บางหน้าไม่มี") — หน้าที่ไม่มีแท็บและไม่มีรายการ Detail Bar ก็ยังมีแถวค้างบนที่มีแค่ 🔍/Tool Bar ชิดขวา
      (ห้ามเดารายการให้หน้า) ⇒ ปุ่มค้นหาอยู่ใกล้มือเสมอตอนเลื่อนจอ */
-  const emptyDetailRow = compactSticky && !topTabs.length && !detailItems && inNavGroup(navItem, STICKY_TAB_GROUPS);   // เฉพาะหมวดที่ user สั่ง
+  /* 🐞 05/12 แท็บย้ายไปเมนู (`tabsViaMenu`) = ในหน้าไม่มีแถบแท็บ ⇒ นับเป็น "ไม่มีแท็บ" ด้วย — เดิมเช็คแค่ `!topTabs.length`
+     ⇒ 5S/CFO แท็บ Edit Data (ไม่มีรายการพื้นที่) ไม่มีแถวไหนถือ Tool Bar เลย ปุ่ม เพิ่ม/แก้ไข/ลบ หายทั้งแถว (ด่าน `tools-not-orphaned-when-tabs-via-menu`) */
+  const emptyDetailRow = compactSticky && (!topTabs.length || tabsViaMenu) && !detailItems && inNavGroup(navItem, STICKY_TAB_GROUPS);   // เฉพาะหมวดที่ user สั่ง
   const sticky = compactSticky && (!!topTabs.length || !!detailItems || fullSticky || emptyDetailRow);
   /* 🧰 Tool Bar (25/11) — ปุ่มคำสั่งชุดมาตรฐาน ตำแหน่งตายตัวขวาสุดของแถว Detail Bar (ลำดับ ค้นหา · เพิ่ม · แก้ไข · ลบ)
      · หน้าส่ง `tools=[{ key:'search'|'add'|'edit'|'delete', label, onClick, disabled }]` · ไม่ส่ง = ไม่มี (ปุ่ม 🔍 แบบเดิม)

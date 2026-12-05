@@ -17,7 +17,23 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync as readFileSyncRaw, statSync } from 'node:fs';
+
+/* ⚡ 04/12 (smf01 · ตรวจความเร็ว) — กฎ ~420 ข้อ ต่างคนต่าง walk + อ่านไฟล์ + ตัดคอมเมนต์ทีละตัวอักษรใหม่ทุกรอบ
+   (walk 127 จุด · readFileSync 676 จุด · ไม่มี cache) ⇒ ด่านนี้กินเวลาส่วนใหญ่ของ `npm test`
+   ⇒ เก็บผลไว้ใช้ซ้ำในรอบเดียวกัน · **กฎไม่เปลี่ยนแม้แต่ข้อเดียว** (ไฟล์ไม่เปลี่ยนระหว่างรันเทส)
+   · readFileSync: cache ตาม (path, encoding) — คืนสตริงตัวเดิม (immutable) · Buffer ไม่ cache (แก้ได้)
+   · walk: cache ตาม (dir, exts) แล้วคืนสำเนาอาร์เรย์ (ผู้เรียกบางคน push/sort ต่อ)
+   · stripComments: cache ตามเนื้อไฟล์ */
+const fileCache = new Map();
+function readFileSync(path, opts) {
+  const enc = typeof opts === 'string' ? opts : opts?.encoding;
+  if (!enc) return readFileSyncRaw(path, opts);
+  const key = `${enc}|${path}`;
+  let v = fileCache.get(key);
+  if (v === undefined) { v = readFileSyncRaw(path, opts); fileCache.set(key, v); }
+  return v;
+}
 import { BACKUP_RE } from '../schemaAudit.js';   // ตัวตัดสิน "ชื่อตารางสำรอง" จุดเดียวทั้งระบบ
 import { REALTIME_TABLES } from '../realtimeTables.js';   // ทะเบียนตารางที่ subscribe realtime
 import { join, relative } from 'node:path';
@@ -39,13 +55,21 @@ const DAILY_FILES = [DAILY_PAGE, ...readdirSync(join(ROOT, 'src/pages/dailyRepor
 const readDaily = () => DAILY_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
 const readSrc = (f) => (f === REPORT_PAGE ? readReport() : f === DAILY_PAGE ? readDaily() : readFileSync(join(ROOT, f), 'utf8'));
 
+const walkCache = new Map();
 function walk(dir, exts, out = []) {
+  const key = `${dir}|${(exts || []).join(',')}`;
+  let hit = walkCache.get(key);
+  if (!hit) { hit = walkRaw(dir, exts, []); walkCache.set(key, hit); }
+  for (const f of hit) out.push(f);
+  return out;
+}
+function walkRaw(dir, exts, out = []) {
   // `scan` ระบุ "ไฟล์เดี่ยว" ได้ด้วย (กฎบางข้อคุมเฉพาะไฟล์ของชั้นนั้นๆ ไม่ใช่ทั้งโฟลเดอร์)
   if (!statSync(dir).isDirectory()) { out.push(dir); return out; }
   for (const e of readdirSync(dir)) {
     if (e === 'node_modules' || e === '__tests__' || e === 'dist' || e.startsWith('.')) continue;
     const full = join(dir, e);
-    if (statSync(full).isDirectory()) walk(full, exts, out);
+    if (statSync(full).isDirectory()) walkRaw(full, exts, out);
     else if (exts.some(x => e.endsWith(x))) out.push(full);
   }
   return out;
@@ -53,7 +77,14 @@ function walk(dir, exts, out = []) {
 
 /** ตัดคอมเมนต์ออกก่อนตรวจ — ไม่งั้นคำเตือนที่เขียนไว้ในโค้ดจะกลายเป็น "ผู้ต้องหา" เสียเอง
  *  (แทนที่ด้วยช่องว่างความยาวเท่าเดิม เพื่อให้เลขบรรทัด/คอลัมน์ยังตรง) */
+const stripCache = new Map();
 function stripComments(src) {
+  if (typeof src !== 'string') return stripCommentsRaw(src);
+  let v = stripCache.get(src);
+  if (v === undefined) { v = stripCommentsRaw(src); stripCache.set(src, v); }
+  return v;
+}
+function stripCommentsRaw(src) {
   let out = '', i = 0, n = src.length;
   let inLine = false, inBlock = false, inStr = null;
   while (i < n) {
@@ -12127,6 +12158,7 @@ const UPLOAD_SITES = {
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
   'src/pages/ProductMaster.jsx':        { n: 2, via: 'ImageCropModal 480px (รูปสินค้า/พาร์ท)', tokens: ['ImageCropModal'] },
   'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
+  'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
 
   /* ── helper กลางของแต่ละสายงาน (รับ File แล้วบีบเองในไฟล์) ───────────────── */
@@ -13981,4 +14013,42 @@ test('🛡️ mo-pr-release-notify — ทุกทางที่ปลดด�
   assert.deepEqual(bad, [], '\n\n❌ ตัวปลดกระดิ่งหลังลูป PR จบพัง:\n   ' + bad.join('\n   ') + '\n'
     + '   กฎ: กลั้นแจ้งเตือนได้ แต่ต้องมีจังหวะยิงคืน — ใบเงียบแย่กว่าใบที่แจ้งผิดจังหวะ\n'
     + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
+
+test('🛡️ tick-1s-in-page — นาฬิกา/ตัวนับทุก 1 วิ ต้องอยู่ในคอมโพเนนต์เล็กของมันเอง ห้ามอยู่ในตัวหน้า', () => {
+  /* 05/12 (audit ข้อ 10): `setInterval(() => setNow(…), 1000)` ในคอมโพเนนต์หลักของหน้า
+     ⇒ ทั้งหน้า (Dashboard ~3,000 บรรทัด) วาดใหม่ทุกวินาที — วัดใน harness 6 วิ: DOM เปลี่ยน 60 → 6 ครั้ง
+     · long task 105-153 ms → 0 (บนจอ TV Cr94 หนักกว่านี้หลายเท่า) · เคยแก้ DeptHub/LineOeeBoard แล้ว Dashboard หลุด
+     ⇒ timer 1 วิ (เลข 1000 ตรงๆ) ต้องอยู่ในฟังก์ชันที่ชื่อลงท้ายด้วย `Clock` (เช่น `HubClock` `BoardClock`)
+       หรือในทะเบียน ALLOW พร้อมเหตุผล — หน้าหลักใช้ค่าระดับนาที (`useNow(60_000)` ใน Dashboard) */
+  const ALLOW = {
+    'src/components/ConnBanner.jsx': 'แถบเน็ตหลุดเล็กๆ นับวินาทีถอยหลังของตัวเอง ไม่ได้ครอบหน้า',
+    'src/components/DisplayRotator.jsx': 'กรอบจอวนอยู่คนละกิ่งกับหน้า (พี่น้อง ไม่ได้รับ children) · นับวินาทีของรอบวน',
+    'src/components/StoreTvBoard.jsx': 'แถบเวลาพลิกหน้าต้องเดินทุกวินาที · บอร์ดเล็ก (~160 บรรทัด) · ข้อมูล memo ระดับนาทีอยู่แล้ว',
+  };
+  const bad = [];
+  for (const dir of ['src/pages', 'src/components']) {
+    for (const file of walk(join(ROOT, dir), ['.js', '.jsx'])) {
+      const rel = relative(ROOT, file).split('\\').join('/');
+      if (rel.includes('__tests__') || ALLOW[rel]) continue;
+      const code = stripComments(readFileSync(file, 'utf8'));
+      const re = /setInterval\(/g;
+      let m;
+      while ((m = re.exec(code))) {
+        const seg = code.slice(m.index, m.index + 600);
+        const close = seg.search(/\)\s*;/);
+        if (close < 0 || !/,\s*(1000|1_000)\s*\)$/.test(seg.slice(0, close + 1))) continue;
+        const head = code.slice(0, m.index);
+        const fns = [...head.matchAll(new RegExp('^(?:export default |export )?(?:async )?function ([A-Za-z0-9_]+)|^(?:export )?const ([A-Za-z0-9_]+) = ', 'gm'))];
+        const name = fns.length ? (fns[fns.length - 1][1] || fns[fns.length - 1][2]) : '?';
+        if (/Clock$/.test(name)) continue;
+        bad.push(`${rel}:${head.split('\n').length}  (อยู่ใน ${name})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ timer ทุก 1 วิ อยู่ในคอมโพเนนต์ที่ไม่ใช่นาฬิกาเล็กๆ ⇒ ทั้งคอมโพเนนต์วาดใหม่ทุกวินาที\n'
+    + '   แก้ยังไง: แยกเป็น `function XxxClock()` ที่ tick เอง (ต้นแบบ `HubClock` ใน DeptHub.jsx · `LiveClock` ใน Dashboard.jsx)\n'
+    + '            ตัวหน้าใช้ค่าระดับนาที · จำเป็นจริงให้เติม ALLOW พร้อมเหตุผล\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
 });
