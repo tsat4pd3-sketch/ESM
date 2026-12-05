@@ -223,7 +223,7 @@ export default function Activity5s() {
   /* 05/12 Edit Data → Issue ติดตามแก้ไข (`issues5s.jsx`) — เปิดได้ทุกคนที่เข้าหน้า · ปุ่มส่ง/ยืนยันตามสิทธิ์ใน RPC */
   const iss = useIssues5s({ active: issueSec, year, yearPick, areas, tick, q, onLoaded: issueSec ? doneRefresh : undefined });
   /* 05/12 Edit Data → แจ้งปัญหามาตรฐาน (`std5s.jsx`) · อบรมพนักงานใหม่ (`training5s.jsx`) — เขียนผ่าน RPC ตามสิทธิ์ทีม 5S */
-  const std = useStd5s({ active: stdSec, year, yearPick, areas, rights: rights5, tick, q, onLoaded: stdSec ? doneRefresh : undefined });
+  const std = useStd5s({ active: stdSec, year, yearPick, areas, rights: rights5, seeReporter: canSeeded('act_5s', 'reporter_view', role), tick, q, onLoaded: stdSec ? doneRefresh : undefined });
   const trn = useTraining5s({ active: trainSec, rights: rights5, canEdit, tick, q, onLoaded: trainSec ? doneRefresh : undefined });
   const editHook = issueSec ? iss : stdSec ? std : trainSec ? trn : auditKind ? ed : null;
   const tools = editHook ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...editHook.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [

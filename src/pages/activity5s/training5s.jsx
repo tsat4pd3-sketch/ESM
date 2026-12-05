@@ -16,11 +16,17 @@ import { getWorkDate } from '../../utils/workDate';
 import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
 import { stamp } from './sections';
+import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
 const fmtD = (d) => { if (!d) return '-'; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${Number(y) + 543}`; };
+function DueCell({ start, done, year, today }) {
+  const j = judgeDue({ start, done, year, today });
+  const m = DUE_STATE[j.state] || DUE_STATE.unknown;
+  return <span style={{ color: `var(--${m.tone})`, fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(m.label)}{j.daysLeft != null && j.daysLeft >= 0 ? ` · ${tr('เหลือ')} ${j.daysLeft} ${tr('วัน')}` : ''}</span>;
+}
 export const SINCE_KEY = 'training_since';
 /** วันเริ่มนับ: ค่าที่ตั้ง (YYYY-MM-DD) · ไม่มี/ผิดรูป = 1 ม.ค. ของปีวันทำงาน */
 export const sinceOf = (settings, today) => {
@@ -143,6 +149,7 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
       { key: '_t', label: 'อบรม 5ส', width: 160, render: (r) => (r._t
         ? <span style={{ color: 'var(--green)' }}>✓ {fmtD(r._t.trained_on)}{r._t.note ? ` · ${r._t.note}` : ''}</span>
         : <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('รออบรม')}</span>) },
+      { key: '_due', label: 'กำหนด KPI (10 ธ.ค.)', width: 170, render: (r) => <DueCell start={r.start_date} done={bkkDay(r._t?.trained_on)} year={Number(String(r.start_date).slice(0, 4))} today={today} /> },
     ],
   };
   const noRight = 'บันทึกได้เฉพาะทีมวิชาการ 5ส (ตั้งที่ Setting → ทีม)';
