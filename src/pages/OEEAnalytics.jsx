@@ -579,7 +579,7 @@ export default function OEEAnalytics() {
         fetchByIds(sessionIds, c => supabaseDR.from('downtime_logs')
           .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
         fetchByIds(sessionIds, c => supabaseDR.from('defect_logs')
-          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, child_mat_no, child_part_name, child_qty_per_fg, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
+          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
         /* 🔴 30/11 — ต้องมีเวลาเปิด/ปิดใบด้วย: แท็บนี้มีช่องกรอง "ชิ้นงาน" แล้ว และ %A/%P รายชิ้นงาน
            คิดจากช่วงเวลาที่ใบของพาร์ทนั้นเปิดอยู่ (`matRunMinMap` · oee.js §OEE รายพาร์ท) */
         fetchByIds(sessionIds, c => supabaseDR.from('prod_orders')
@@ -1214,7 +1214,7 @@ export default function OEEAnalytics() {
         fetchByIds(sessionIds, c => supabaseDR.from('downtime_logs')
           .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
         fetchByIds(sessionIds, c => supabaseDR.from('defect_logs')
-          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, child_mat_no, child_part_name, child_qty_per_fg, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
+          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
         supabaseDR.from('dr_downtime_types').select('*').eq('is_active', true).order('sort_order'),
         supabaseDR.from('dr_defect_types').select('*').eq('is_active', true).order('sort_order'),
         // ⚠️ ตัวนี้อ่าน "กะปิดแล้วทั้งตาราง" เพื่อทำ dropdown ไลน์ → ไม่แบ่งหน้า = ได้แค่ 1000 แถวแรก
@@ -1320,7 +1320,7 @@ export default function OEEAnalytics() {
         fetchByIds(ids, c => supabaseDR.from('downtime_logs')
           .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('defect_logs')
-          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, child_mat_no, child_part_name, child_qty_per_fg, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
+          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
         /* 🔴 30/11 — ต้องมี `id` + **เวลาเปิด/ปิดใบ** ด้วย (`opened_at`/`confirmed_at`/`stopped_at`)
            %A/%P รายพาร์ทคิดจาก "ช่วงเวลาที่พาร์ทนั้นเปิดใบอยู่" (`matRunMinMap` · oee.js §OEE รายพาร์ท)
            ⇒ ไม่ดึงเวลามา = ทุก MAT ถูกข้าม ⇒ เดิน 0 น. · %A/%P/OEE เป็น "—" ทั้งตาราง (user ทัก 30/11

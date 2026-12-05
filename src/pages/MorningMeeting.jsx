@@ -255,7 +255,7 @@ export default function MorningMeeting() {
           supabaseDR.from('downtime_logs')
             .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, color, category, planned_cap_min)').in('session_id', ids),
           supabaseDR.from('defect_logs')
-            .select('id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, child_mat_no, child_part_name, child_qty_per_fg, excl_from_q, dr_defect_types(name_th, color), prod_orders(prod_no, part_name, mat_no)').in('session_id', ids),
+            .select('id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, excl_from_q, dr_defect_types(name_th, color), prod_orders(prod_no, part_name, mat_no)').in('session_id', ids),
           supabaseDR.from('prod_orders').select('*').in('session_id', ids).order('opened_at'),
         ]);
         const pm = await loadPairMap();   // คู่ RH/LH จาก cache ทะเบียนสินค้ากลาง (25/09) — แหล่งเดียวกับทุกจอ
