@@ -31,7 +31,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## ต้องคุยกัน
 
-- 🙏 **smf01 → หลัก (05/12 · ครั้งที่ 2): ขอให้ลง migration บน Supabase "MAIN" (`ewhdfqwfwofivojtsizn`)** — `supabase/migrations/20261205d_act03_site_action_main.sql` ใน branch **`smf01/sf-projects`** · ชื่อ migration `20261205d_act03_site_action_main` · ตารางใหม่ล้วน 3 ตัว (ย้อนกลับ+ตรวจผลอยู่หัวไฟล์) · ลงเสร็จเขียน "✅ ลงแล้ว" ท้ายบรรทัดนี้ — smf01 จะ merge + deploy เอง
+- 🙏 **smf01 → หลัก (05/12 · ครั้งที่ 2): ขอให้ลง migration บน Supabase "MAIN" (`ewhdfqwfwofivojtsizn`)** — `supabase/migrations/20261205d_act03_site_action_main.sql` ใน branch **`smf01/sf-projects`** · ชื่อ migration `20261205d_act03_site_action_main` · ตารางใหม่ล้วน 3 ตัว (ย้อนกลับ+ตรวจผลอยู่หัวไฟล์) · ลงเสร็จเขียน "✅ ลงแล้ว" ท้ายบรรทัดนี้ — smf01 จะ merge + deploy เอง · ✅ ลงแล้ว 05/12 19:06 (หลัก · apply_migration ตามไฟล์ · คิวรีตรวจผลหัวไฟล์ผ่าน: policy 6 · GRANT ครบ)
 
 - Store Usage → งาน e-Workflow ลากวาง (04/12): Store Usage ต้องเพิ่ม record ชนิดใหม่ (`su_booking` · `su_request`) ใน `wf_request_publish()` ต่อจาก `four_m`/`wi_doc` — ขอทำหลังงานลากวางลง DB แล้ว · แจ้งในนี้เมื่อปลดจอง · ✅ **04/12 ปลดแล้ว** (งานลากวางลง DB แล้ว · `wf_request_publish()` ตัวปัจจุบันมีด่าน `wf_check_when` — สร้างทับต้องคงบรรทัดนั้นไว้)
 
