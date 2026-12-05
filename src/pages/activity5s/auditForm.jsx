@@ -48,6 +48,7 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
   const pickFor = useRef(null);
+  const bodyRef = useRef(null);   // กล่องเนื้อหาที่เลื่อนได้ (ปุ่ม "ไปข้อ N ↓")
   /* คืน object URL ของรูปตัวอย่างตอนปิดฟอร์ม */
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
@@ -69,6 +70,18 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const lowItems = ctx.checklist.filter(i => isLow(scores[i.act_checklist]));
   /* ข้อ ≤ 3 ที่ยังขาดรูป/คำอธิบาย */
   const missing = lowItems.filter(i => { const x = issues[i.act_checklist]; return !photoOf(x) || !String(x?.description || '').trim(); });
+  /* ยังบันทึกไม่ได้เพราะอะไร — ปุ่มบันทึกปิดจนรายการนี้ว่าง (05/12 user "ต้องประเมินครบก่อนค่อยบันทึกได้") */
+  const unscored = ctx.checklist.filter(i => !scores[i.act_checklist]);
+  const blockers = [
+    !area && tr('เลือกพื้นที่'),
+    !auditors.size && tr('เลือกผู้ตรวจอย่างน้อย 1 คน'),
+    unscored.length > 0 && `${tr('ยังไม่ได้ประเมิน')} ${unscored.length} ${tr('ข้อ')}`,
+    missing.length > 0 && `${tr('ยังขาดรูป/คำอธิบาย')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`,
+  ].filter(Boolean);
+  /* ข้อถัดไปที่ต้องทำ (เรียงตามเลขข้อ) — ปุ่ม "ไปข้อ N ↓" เลื่อนไปหา */
+  const todoIds = new Set([...unscored, ...missing].map(i => i.act_checklist));
+  const nextTodo = ctx.checklist.find(i => todoIds.has(i.act_checklist)) || null;
+  const jumpTo = (id) => bodyRef.current?.querySelector(`[data-item="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const toggle = (code) => setAuditors(s => { const n = new Set(s); if (n.has(code)) n.delete(code); else n.add(code); return n; });
   const patchIssue = (id, patch) => setIssues(s => ({ ...s, [id]: { ...(s[id] || {}), ...patch } }));
   const choosePhoto = (id) => { pickFor.current = id; fileRef.current?.click(); };
@@ -177,8 +190,11 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
 
   return (
     <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>{/* ลูกทุกตัว flexShrink 0 — กล่องหมวดห้ามถูกบีบ (ข้อซ้อนกัน) */}
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr(edit ? 'แก้ไขใบตรวจ' : 'บันทึกใบตรวจ 5ส')} {edit ? <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted)' }}>{edit.audit_no}</span> : null}</div>
+      {/* 05/12 (user "เลื่อนแล้วฉากหลังทะลุ"): หัว · เนื้อหา (เลื่อนได้ส่วนเดียว) · แถบล่าง — เดิมทั้ง modal เลื่อน + แถบล่าง sticky
+          ค้างในขอบ padding 28px ⇒ รายการข้อโผล่ใต้/ข้างแถบ · ตอนนี้แถบล่างอยู่นอกกล่องที่เลื่อน ไม่มีอะไรวิ่งผ่าน */}
+      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}>
+        <div style={{ flexShrink: 0, padding: '18px 24px 12px', borderBottom: '1px solid var(--border)', fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr(edit ? 'แก้ไขใบตรวจ' : 'บันทึกใบตรวจ 5ส')} {edit ? <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted)' }}>{edit.audit_no}</span> : null}</div>
+        <div ref={bodyRef} className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>{/* ลูกทุกตัว flexShrink 0 — กล่องหมวดห้ามถูกบีบ (ข้อซ้อนกัน) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 10 }}>
           <label><span style={lab}>{tr('ประเภทการตรวจ')}</span>
             <select style={inp} value={type} onChange={e => { setType(e.target.value); setAuditors(new Set()); }} disabled={!!edit}>
@@ -235,9 +251,10 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
                 const photo = photoOf(iss);
                 const descOk = !!String(iss.description || '').trim();
                 return (
-                  <div key={i.act_checklist} style={{ borderTop: '1px solid var(--border)' }}>
+                  <div key={i.act_checklist} data-item={i.act_checklist} style={{ borderTop: '1px solid var(--border)', scrollMarginTop: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px' }}>
-                      <span style={{ width: 26, fontSize: 12, color: 'var(--muted)', fontVariantNumeric: 'tabular-nums' }}>{i.item_no}</span>
+                      <span style={{ width: 26, fontSize: 12, fontVariantNumeric: 'tabular-nums', color: scores[i.act_checklist] ? 'var(--muted)' : 'var(--amber)', fontWeight: scores[i.act_checklist] ? 400 : 700 }}
+                        title={scores[i.act_checklist] ? undefined : tr('ยังไม่ได้ประเมิน')}>{i.item_no}</span>
                       <span style={{ flex: 1, fontSize: 13, color: 'var(--text)' }}>{i.act_checklist_name}</span>
                       <span style={{ display: 'flex', gap: 4 }}>
                         {Array.from({ length: Number(i.score_max || 5) }, (_, k) => k + 1).map(v => {
@@ -292,21 +309,38 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
             title={tr('จัดรูปปัญหาให้อยู่ในกรอบ 16:9')} onCancel={() => setCropFor(null)} onConfirm={onCropped} />
         )}
 
-        <div style={{ position: 'sticky', bottom: -1, background: 'var(--card)', borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, color: 'var(--text2)' }}>
-            {tr('ให้คะแนนแล้ว')} {sum.done}/{sum.count} · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{sum.total}/{sum.max}</b> · <b style={{ color: 'var(--text)' }}>{sum.percent.toFixed(2)}%</b>
-            {sum.result && <> · <b style={{ color: sum.result === 'PASS' ? 'var(--green)' : 'var(--red)' }}>{tr(sum.result === 'PASS' ? 'ผ่าน' : 'ต้องปรับปรุง')}</b></>}
-            <span style={{ color: 'var(--muted)' }}> ({tr('เกณฑ์')} {Number(passPct).toFixed(2)}%)</span>
-            {lowItems.length > 0 && (
-              <span style={{ color: missing.length ? 'var(--red)' : 'var(--amber)' }}>
-                {' · '}Issue {lowItems.length} {tr('ข้อ')}{missing.length ? ` — ${tr('ยังขาดรูป/คำอธิบาย')} ${missing.length} ${tr('ข้อ')}` : ''}
+        </div>
+
+        {/* แถบล่าง (นอกกล่องที่เลื่อน · `m-scroll-host`/`m-stickfoot` = ตัวชี้ให้ชิป "เลื่อนลงดูต่อ" ของมือถือจับกล่องนี้และยกตัวพ้นแถบ — ไม่มี CSS ผูก) — ความคืบหน้า · ผลรวม · เหตุที่ยังบันทึกไม่ได้ · 05/12 user: "ต้องประเมินครบก่อนค่อยบันทึกได้" */}
+        <div className="m-stickfoot" style={{ flexShrink: 0, borderTop: '1px solid var(--border)', padding: '10px 24px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ height: 6, borderRadius: 999, background: 'var(--border)', overflow: 'hidden' }} aria-hidden="true">
+            <div style={{ width: `${sum.count ? (sum.done / sum.count) * 100 : 0}%`, height: '100%', background: sum.done === sum.count && sum.count ? 'var(--green)' : 'var(--amber)', transition: 'width .2s' }} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+              <span style={{ fontSize: 13, color: 'var(--text2)' }}>
+                {tr('ประเมินแล้ว')} <b style={{ color: 'var(--text)' }}>{sum.done}/{sum.count}</b> {tr('ข้อ')} · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{sum.total}/{sum.max}</b> · <b style={{ color: 'var(--text)' }}>{sum.percent.toFixed(2)}%</b>
+                {sum.result && sum.done === sum.count && <> · <b style={{ color: sum.result === 'PASS' ? 'var(--green)' : 'var(--red)' }}>{tr(sum.result === 'PASS' ? 'ผ่าน' : 'ต้องปรับปรุง')}</b></>}
+                <span style={{ color: 'var(--muted)' }}> ({tr('เกณฑ์')} {Number(passPct).toFixed(2)}%)</span>
+                {lowItems.length > 0 && <span style={{ color: 'var(--amber)' }}> · Issue {lowItems.length} {tr('ข้อ')}</span>}
               </span>
-            )}
-          </span>
-          <span style={{ display: 'flex', gap: 8 }}>
-            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-            <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลตรวจ')}</button>
-          </span>
+              {blockers.length > 0 && (
+                <span style={{ fontSize: 12, color: 'var(--red)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span>⚠ {blockers.join(' · ')}</span>
+                  {nextTodo && (
+                    <button type="button" className="pg-btn" style={{ padding: '2px 10px', fontSize: 12 }} onClick={() => jumpTo(nextTodo.act_checklist)}>
+                      {tr('ไปข้อ')} {nextTodo.item_no} ↓
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+            <span style={{ display: 'flex', gap: 8 }}>
+              <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+              <button className="pg-btn primary" onClick={save} disabled={busy || blockers.length > 0}
+                title={blockers.length ? blockers.join(' · ') : undefined}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลตรวจ')}</button>
+            </span>
+          </div>
         </div>
       </div>
     </div>
