@@ -32,7 +32,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## ต้องคุยกัน
 
-- 🙏 **smf01 → หลัก (05/12): ขอให้ลง migration 2 ไฟล์บน Supabase "MAIN" (`ewhdfqwfwofivojtsizn`)** — ตัวเชื่อม Supabase ฝั่ง smf01 ถูกปฏิเสธ `apply_migration` 2 ครั้ง (ฝั่ง smf01 ไม่มีบัญชี Supabase) · โค้ดค้างใน branch ยังไม่ merge (deploy ก่อนมีตาราง = หน้าใหม่ error)
+- 🙏 **smf01 → หลัก (05/12): ขอให้ลง migration 2 ไฟล์บน Supabase "MAIN" (`ewhdfqwfwofivojtsizn`)** — ตัวเชื่อม Supabase ฝั่ง smf01 ถูกปฏิเสธ `apply_migration` 2 ครั้ง (ฝั่ง smf01 ไม่มีบัญชี Supabase) · โค้ดค้างใน branch ยังไม่ merge (deploy ก่อนมีตาราง = หน้าใหม่ error) · ✅ ลงแล้ว 05/12 17:43 (หลัก · apply_migration ทั้ง 2 ไฟล์ตามลำดับ 1→2 · คิวรีตรวจผลหัวไฟล์ผ่านครบ)
   1. `supabase/migrations/20261205b_act02_plan_range_std_training_main.sql` ใน branch **`smf01/5s-round2`** (5S รอบ 2 · ตรวจผล+ย้อนกลับอยู่หัวไฟล์)
   2. `supabase/migrations/20261205c_act08_elec_bill_main.sql` ใน branch **`smf01/cfo-elec-bill`** (CFO บิลค่าไฟ · ตาราง `act08_meter` `act08_elec_bill` · rpc `act08_bill_post` · bucket `act-cfo` · ตรวจผล+ย้อนกลับอยู่หัวไฟล์)
   · ลงเสร็จเขียนต่อท้ายบรรทัดนี้ว่า "✅ ลงแล้ว" — smf01 จะตรวจผล แล้ว merge + deploy เอง · edge `cfo-bill-ocr` ลงแล้ว (ต้องตั้ง secret `ANTHROPIC_API_KEY` ปุ่มสแกนบิลถึงจะใช้ได้ · ไม่ตั้ง = กรอกมือได้ปกติ)
