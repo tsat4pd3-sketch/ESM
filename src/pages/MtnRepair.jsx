@@ -924,7 +924,8 @@ const HANDOFF_CAP = 2000;
   const ackMe = useMemo(() => ({
     name: fullName, sections: scopeSecs || [], isShared: isSharedAccount(),
     can: (a) => can('mtn_repair', a, role),
-  }), [fullName, scopeSecs, role]);
+    posRank: positionRank(myPosition),   // 05/12 ackWaitsOnMe ต้องรู้ตำแหน่ง (ไม่รู้ = ไม่นับ)
+  }), [fullName, scopeSecs, role, myPosition]);
   /* ✍️ ตัวตนสำหรับกฎ "ใบนี้รอ *เรา* เซ็น" (`signWaitsOnMe`) — ชุดเดียวกับที่คิวงานส่งให้
      🔴 ต้องมี `actorSide` + `posRank` ด้วย ไม่งั้น `soleSignerFor()` คืน false ทุกแถว
         (ไม่รู้ฝั่ง/ตำแหน่ง = ไม่นับ โดยตั้งใจ) ⇒ ตัวกรองจะว่างเปล่าโดยไม่มีอะไรบอก */
