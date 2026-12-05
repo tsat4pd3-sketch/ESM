@@ -20,13 +20,16 @@ import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
 import useLang from '../../utils/useLang';
-import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, TEAM_UNITS, teamKey } from './labels';
+import { ACT_CODE, AUDIT_SEC_TYPE, AUDIT_TEAMS, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, TEAM_UNITS, teamKey } from './labels';
 import Dashboard5s from './Dashboard';
 import { FormModal, Table5s } from './setting';
 import useStrategySetting from '../../utils/useStrategySetting';
 import usePlanSetting from '../../utils/usePlanSetting';
 import useEdit5s from './useEdit5s';
-import useIssues5s from './issues5s';
+import useIssues5s, { useIssueRights } from './issues5s';
+import useStd5s from './std5s';
+import useTraining5s from './training5s';
+import { shiftYear, weekOfDate } from './dash.js';
 import { SECTIONS, missingField, stamp } from './sections';
 
 const THIS_YEAR = new Date().getFullYear();
@@ -112,12 +115,26 @@ export default function Activity5s() {
   }, [rows, q, cfg, ctx]);
   const current = rows.find(r => cfg && r[cfg.key] === picked) || null;
 
-  const openAdd = () => setForm({ mode: 'add', value: cfg.blank(year, rows) });
-  const openEdit = (r) => setForm({ mode: 'edit', value: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? '' : String(v)])), id: r[cfg.key] });
+  /* 05/12 รอบ 2: แผนตรวจ — หัวหน้า/รองหัวหน้าทีมตรวจ A–I แก้ได้เฉพาะทีมตัวเอง · ประธาน/รอง/ผู้ประสานงาน/หัวหน้าทีมตรวจประเมิน = ทุกทีม
+     (สิทธิ์จาก `act02_issue_rights` · ด่านจริง = policy `act02_audit_plan_team_write` · อ่านสิทธิ์ไม่ได้ = เหลือแค่ act_5s:manage) */
+  const rights5 = useIssueRights(year);
+  const planSec = sec === 'plan' && tab === 'setting';
+  const planTeams = canEdit || rights5.plan_all ? AUDIT_TEAMS : (rights5.plan_teams || []);
+  const limitTeams = !canEdit && !rights5.plan_all ? planTeams : null;   // null = ไม่จำกัดทีม
+  const secEdit = canEdit || (planSec && planTeams.length > 0);
+  const rowEdit = (r) => !!r && (canEdit || (planSec && planTeams.includes(r.team)));
+  const noRight = planSec && planTeams.length ? `${tr('วางแผนได้เฉพาะทีม')} ${planTeams.join(', ')}` : 'ไม่มีสิทธิ์แก้ 5S';
+  const withTeams = (v) => (planSec && limitTeams ? { ...v, _teams: limitTeams, team: limitTeams.includes(v.team) ? v.team : limitTeams[0] } : v);
+  const openAdd = () => setForm({ mode: 'add', value: withTeams(cfg.blank(year, rows)) });
+  const openEdit = (r) => {
+    const v = Object.fromEntries(Object.entries(r).map(([k, x]) => [k, x == null ? '' : String(x)]));
+    setForm({ mode: 'edit', value: withTeams(cfg.toForm ? cfg.toForm(v) : v), id: r[cfg.key] });
+  };
 
   const save = async () => {
     const v = form.value;
-    const miss = missingField(cfg, v) || (cfg.check(v) ? tr(cfg.check(v)) : null);
+    const bad = cfg.check(v, rows);
+    const miss = missingField(cfg, v) || (bad ? tr(bad) : null);
     if (miss) { toast.error(miss); return; }
     const row = { ...cfg.toRow(v), ...stamp() };
     setBusy(true);
@@ -139,8 +156,13 @@ export default function Activity5s() {
       key: (r) => r.team_key, prep: (r) => ({ ...r, team_key: teamKey(r) }) },
     checklist: { name: 'หัวข้อตรวจ', unit: 'ข้อ', cols: 'item_no, s_group, act_checklist_name, score_max, status', activeOnly: true,
       key: (r) => String(r.item_no) },   // unique (year, item_no)
-    plan: { name: 'แผนตรวจ', unit: 'รายการ', cols: 'act_area, month, week, round, team',
-      key: (r) => `${r.act_area}|${r.month}|${r.week}` },   // unique (year, act_area, month, week)
+    /* แผนตรวจ: เลื่อนช่วงวันที่ไป 1 ปี (วันเดียวกัน · 29 ก.พ. → 28) แล้วคิดเดือน/สัปดาห์ใหม่ */
+    plan: { name: 'แผนตรวจ', unit: 'รายการ', cols: 'act_area, month, week, round, team, start_date, end_date',
+      key: (r) => `${r.act_area}|${r.month}|${r.week}`,   // unique (year, act_area, month, week)
+      prep: (r) => {
+        const start_date = shiftYear(r.start_date, 1);
+        return { ...r, start_date, end_date: shiftYear(r.end_date, 1), month: Number(start_date.slice(5, 7)), week: weekOfDate(start_date) };
+      } },
   };
   const copyDef = COPY_PREV[sec] || null;
   const copyPrev = async () => {
@@ -192,17 +214,24 @@ export default function Activity5s() {
   const tableSec = !!cfg;
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาดเอง (กฎ i18n-map-label-at-declaration: ห้าม label: tr('…') ที่จุดประกาศ) */
   const strategySec = tab === 'setting' && sec === 'strategy';
-  /* Edit Data → ใบตรวจ (29/11) — `useEdit5s.jsx` + ฟอร์ม `auditForm.jsx` */
+  /* Edit Data → ตรวจประเมิน Self | Committee (29/11 · แยกส่วน 05/12) — `useEdit5s.jsx` + ฟอร์ม `auditForm.jsx` */
+  const auditKind = tab === 'edit' ? AUDIT_SEC_TYPE[sec] || null : null;
   const issueSec = tab === 'edit' && sec === 'issue';
-  const ed = useEdit5s({ tab: issueSec ? '' : tab, year, yearPick, areas, canEdit, tick, q, reload, onLoaded: tab === 'edit' && !issueSec ? doneRefresh : undefined });
+  const stdSec = tab === 'edit' && sec === 'std';
+  const trainSec = tab === 'edit' && sec === 'training';
+  const ed = useEdit5s({ tab: auditKind ? 'edit' : '', kind: auditKind, rights: rights5, year, yearPick, areas, canEdit, tick, q, reload, onLoaded: auditKind ? doneRefresh : undefined });
   /* 05/12 Edit Data → Issue ติดตามแก้ไข (`issues5s.jsx`) — เปิดได้ทุกคนที่เข้าหน้า · ปุ่มส่ง/ยืนยันตามสิทธิ์ใน RPC */
   const iss = useIssues5s({ active: issueSec, year, yearPick, areas, tick, q, onLoaded: issueSec ? doneRefresh : undefined });
-  const tools = issueSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...iss.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
+  /* 05/12 Edit Data → แจ้งปัญหามาตรฐาน (`std5s.jsx`) · อบรมพนักงานใหม่ (`training5s.jsx`) — เขียนผ่าน RPC ตามสิทธิ์ทีม 5S */
+  const std = useStd5s({ active: stdSec, year, yearPick, areas, rights: rights5, tick, q, onLoaded: stdSec ? doneRefresh : undefined });
+  const trn = useTraining5s({ active: trainSec, rights: rights5, canEdit, tick, q, onLoaded: trainSec ? doneRefresh : undefined });
+  const editHook = issueSec ? iss : stdSec ? std : trainSec ? trn : auditKind ? ed : null;
+  const tools = editHook ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...editHook.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     /* ปุ่มจาง = บอกเหตุผลที่ title เสมอ (28/11: user กดแล้วไม่รู้ว่าทำไมแก้ไม่ได้ — ที่จริงคือไม่มีสิทธิ์) */
-    { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ 5S' },
-    { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && canEdit && current), why: !canEdit ? 'ไม่มีสิทธิ์แก้ 5S' : 'คลิกเลือกแถวในตารางก่อน' },
-    { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(tableSec && canEdit && current), why: !canEdit ? 'ไม่มีสิทธิ์แก้ 5S' : 'คลิกเลือกแถวในตารางก่อน' },
+    { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && secEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : noRight },
+    { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && rowEdit(current)), why: !current ? 'คลิกเลือกแถวในตารางก่อน' : noRight },
+    { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(tableSec && rowEdit(current)), why: !current ? 'คลิกเลือกแถวในตารางก่อน' : noRight },
   ];
 
 
@@ -217,8 +246,7 @@ export default function Activity5s() {
           <Dashboard5s sec={sec} year={year} yearPick={yearPick} areas={areas} tick={tick} q={q} onLoaded={doneRefresh} />
         )}
 
-        {tab === 'edit' && !issueSec && ed.body}
-        {issueSec && iss.body}
+        {editHook?.body}
 
         {tab === 'setting' && sec === 'strategy' && st.body}
         {taskSec && plan.body}
@@ -235,14 +263,18 @@ export default function Activity5s() {
               )}
               <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
             </div>
-            {!canEdit && (
+            {!canEdit && (secEdit ? (
+              <div style={{ fontSize: 12, color: 'var(--text2)' }}>
+                {`${tr('วางแผนตรวจได้เฉพาะทีม')} ${planTeams.join(', ')} (${tr('หัวหน้า/รองหัวหน้าทีมตรวจ')})`}
+              </div>
+            ) : (
               <div style={{ fontSize: 12, color: 'var(--amber)' }}>
                 {tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล 5S (สิทธิ์ "act_5s:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}
               </div>
-            )}
+            ))}
             {err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div>}
             <Table5s cfg={cfg} rows={shown} ctx={ctx} selected={picked} onSelect={setPicked}
-              onOpen={(r) => canEdit && openEdit(r)} empty={loading ? tr('กำลังโหลด…') : tr('ยังไม่มีรายการ')} />
+              onOpen={(r) => rowEdit(r) && openEdit(r)} empty={loading ? tr('กำลังโหลด…') : tr('ยังไม่มีรายการ')} />
           </>
         )}
       </div>

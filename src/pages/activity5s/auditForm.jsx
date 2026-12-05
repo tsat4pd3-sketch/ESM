@@ -6,8 +6,12 @@
    · 📸 05/12 (คำสั่ง user) ข้อที่ได้ ≤ 3 = **ต้องแนบรูปปัญหา 16:9 + พิมพ์อธิบาย** ไม่ครบ = บันทึกไม่ได้
      → เก็บเป็น Issue ใน `act02_issue` (1 แถวต่อ ใบ × ข้อ · `issue_no` = เลขใบ-เลขข้อ · status OPEN)
      · รูปครอป 16:9 ผ่าน `ImageCropModal` (1280px webp) → bucket `act-public` — **อัปรูปก่อนเขียน DB ใดๆ** (อัปล้ม = ไม่มีอะไรถูกบันทึก)
-     · แก้ใบแล้วข้อกลับมา > 3 = ลบ Issue ที่ยัง OPEN ของข้อนั้น (Issue ที่เดินต่อแล้วเก็บไว้) */
-import { useEffect, useMemo, useRef, useState } from 'react';
+     · แก้ใบแล้วข้อกลับมา > 3 = ลบ Issue ที่ยัง OPEN ของข้อนั้น (Issue ที่เดินต่อแล้วเก็บไว้)
+   · 📅 05/12 รอบ 2 (คำสั่ง user): ตรวจตามช่วงวันที่ในแผน — Self ต้องก่อนวันเริ่มรอบ · Committee ต้องอยู่ในช่วง + ทีมตรงแผน (`auditWindow`)
+     นอกช่วง = บันทึกไม่ได้ + บอกช่วงที่ถูกต้อง · ผู้ประสานงาน 5S (role admin ในทีมปีนั้น) / ผู้ดูแลระบบ ติ๊ก "บันทึกนอกช่วงแผน" ได้ (ลงย้อนหลัง)
+     · ใบเดิมที่ไม่ได้เปลี่ยนวันที่ ไม่ตรวจซ้ำ (ข้อมูลนำเข้าก่อนมีช่วงวันที่) */
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { UserContext } from '../../App';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
@@ -16,9 +20,9 @@ import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { acceptImageFile } from '../../utils/acceptImageFile';
 import { uploadOpts } from '../../utils/storageUpload';
-import { AUDIT_TEAMS, S_GROUPS, S_GROUP_LABEL } from './labels';
+import { AUDIT_TEAMS, S_GROUPS, S_GROUP_LABEL, isAuditorRole } from './labels';
 import { stamp } from './sections';
-import { auditPrefix, dueByNextPlan, issueState, nextAuditNo, scoreSummary } from './dash.js';
+import { auditPrefix, auditWindow, dueByNextPlan, issueState, nextAuditNo, planEnd, planRangeText, planStart, scoreSummary } from './dash.js';
 import { ISSUE_COLS, IssueModal, StateChip, useIssueRights } from './issues5s';
 import { getWorkDate } from '../../utils/workDate';
 
@@ -37,11 +41,18 @@ const photoOf = (iss) => iss?.preview || iss?.photo_before?.[0] || null;
 /**
  * @param {{ year: number, edit: any|null, ctx: { areas: any[], checklist: any[], team: any[], plans: any[], pass: any, scoresOf: (id:string)=>Record<string,number>, issuesOf?: ()=>Record<string,any> }, onClose: ()=>void, onSaved: ()=>void }} p
  */
-export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
-  const [type, setType] = useState(edit?.audit_type || 'SELF');
+export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ctx, onClose, onSaved }) {
+  const { role: appRole } = useContext(UserContext) || {};
+  const [type, setType] = useState(edit?.audit_type || kind || 'SELF');
   const [area, setArea] = useState(edit?.act_area || ctx.areas[0]?.act_area || '');
   const [at, setAt] = useState(edit ? toLocal(edit.audited_at) : nowLocal());
-  const [team, setTeam] = useState(edit?.team || 'A');
+  const [team, setTeam] = useState(() => {
+    if (edit?.team) return edit.team;
+    const d = (edit ? toLocal(edit.audited_at) : nowLocal()).slice(0, 10);
+    const a = edit?.act_area || ctx.areas[0]?.act_area || '';
+    const p = (ctx.plans || []).find(x => x.act_area === a && planStart(x) <= d && d <= planEnd(x));
+    return p?.team || 'A';
+  });
   const [auditors, setAuditors] = useState(() => new Set(edit?.auditors || []));
   const [scores, setScores] = useState(() => (edit ? ctx.scoresOf(edit.act_audit) : {}));
   /* { [act_checklist]: { act_issue?, status?, description, photo_before?: string[], file?: File, preview?: string } } */
@@ -52,7 +63,22 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const pickFor = useRef(null);
   const bodyRef = useRef(null);   // กล่องเนื้อหาที่เลื่อนได้ (ปุ่ม "ไปข้อ N ↓")
   /* 05/12 Issue ค้างของพื้นที่นี้ (จากใบตรวจก่อนหน้า) — ผู้ตรวจรอบนี้ยืนยัน/ตีกลับได้ระหว่างทำใบ (`IssueModal`) */
-  const rights = useIssueRights(year);
+  const rightsOwn = useIssueRights(year);
+  const rights = rightsIn || rightsOwn;
+  /* 📅 ช่วงวันที่ตามแผน — ใบเดิมที่วันที่ไม่เปลี่ยน ไม่ตรวจ · ผู้ประสานงาน 5S / admin ข้ามได้ (ติ๊กเอง) */
+  const day = at.slice(0, 10);
+  const checkWin = !edit || day !== toLocal(edit.audited_at).slice(0, 10);
+  const win = auditWindow({ type, plans: ctx.plans, area, team: type === 'COMMITTEE' ? team : undefined, day });
+  const canOverride = !!rights.coordinator || appRole === 'admin';
+  const [override, setOverride] = useState(false);
+  const winBlock = checkWin && !win.ok && !override ? `${tr(win.msg)} — ${tr('ช่วงตามแผน')}: ${win.ranges || tr('ไม่มี')}` : '';
+  /* Committee ใบใหม่: เปลี่ยนพื้นที่/วันที่/ประเภท แล้วตรงช่วงแผนของทีมเดียว = สลับทีมให้ตามแผน (เลือกเองได้อีก) */
+  const syncTeam = (nType, nArea, nAt) => {
+    if (edit || nType !== 'COMMITTEE') return;
+    const d = String(nAt).slice(0, 10);
+    const ts = [...new Set((ctx.plans || []).filter(p => p.act_area === nArea && planStart(p) <= d && d <= planEnd(p)).map(p => p.team))];
+    if (ts.length === 1 && ts[0] !== team) { setTeam(ts[0]); setAuditors(new Set()); }
+  };
   const [pend, setPend] = useState({ key: null, rows: [], err: '' });
   const [pendTick, setPendTick] = useState(0);
   const [pendOpen, setPendOpen] = useState(null);
@@ -65,7 +91,7 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const owners = ctx.team.filter(m => m.role === 'owner' && m.act_area === area);
   /* ผู้ตรวจที่เลือกได้: Self = เจ้าของพื้นที่ · Committee = ผู้ตรวจของทีมนั้น (+ คนที่เลือกไว้เดิม) */
   const candidates = useMemo(() => {
-    const base = type === 'COMMITTEE' ? ctx.team.filter(m => m.role === 'auditor' && m.team === team) : owners;
+    const base = type === 'COMMITTEE' ? ctx.team.filter(m => isAuditorRole(m.role) && m.team === team) : owners;
     const seen = new Map(base.map(m => [m.employee_code, m.employee_name || '']));
     for (const c of auditors) if (!seen.has(c)) seen.set(c, ctx.team.find(m => m.employee_code === c)?.employee_name || '');
     return [...seen.entries()].map(([code, name]) => ({ code, name }));
@@ -93,6 +119,7 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
   const unscored = ctx.checklist.filter(i => !scores[i.act_checklist]);
   const blockers = [
     !area && tr('เลือกพื้นที่'),
+    winBlock,
     !auditors.size && tr('เลือกผู้ตรวจอย่างน้อย 1 คน'),
     unscored.length > 0 && `${tr('ยังไม่ได้ประเมิน')} ${unscored.length} ${tr('ข้อ')}`,
     missing.length > 0 && `${tr('ยังขาดรูป/คำอธิบาย')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`,
@@ -169,12 +196,15 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
       toast.error(`${tr('ข้อที่ได้ ≤ 3 ต้องแนบรูปปัญหา 16:9 และพิมพ์อธิบาย')} — ${tr('ยังขาด')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`);
       return;
     }
+    if (winBlock) { toast.error(winBlock); return; }
     setBusy(true);
     const urls = await uploadPhotos();
     if (!urls) { setBusy(false); return; }
     const iso = new Date(at).toISOString();
     const month = Number(at.slice(5, 7));
-    const plan = type === 'COMMITTEE' ? ctx.plans.find(p => p.act_area === area && p.team === team && p.month === month) : null;
+    const plan = type === 'COMMITTEE'
+      ? (win.ok && win.plan ? win.plan : ctx.plans.find(p => p.act_area === area && p.team === team && p.month === month))
+      : null;
     const head = {
       year, audit_type: type, act_area: area, act_audit_plan: plan?.act_audit_plan || null, team: type === 'COMMITTEE' ? team : null,
       auditors: [...auditors], receivers: owners.map(o => o.employee_code), audited_at: iso,
@@ -219,17 +249,17 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
         <div ref={bodyRef} className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>{/* ลูกทุกตัว flexShrink 0 — กล่องหมวดห้ามถูกบีบ (ข้อซ้อนกัน) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 10 }}>
           <label><span style={lab}>{tr('ประเภทการตรวจ')}</span>
-            <select style={inp} value={type} onChange={e => { setType(e.target.value); setAuditors(new Set()); }} disabled={!!edit}>
+            <select style={inp} value={type} onChange={e => { setType(e.target.value); setAuditors(new Set()); syncTeam(e.target.value, area, at); }} disabled={!!edit || !!kind}>
               <option value="SELF">Self Audit</option><option value="COMMITTEE">Committee Audit</option>
             </select>
           </label>
           <label><span style={lab}>{tr('พื้นที่')}</span>
-            <select style={inp} value={area} onChange={e => { setArea(e.target.value); if (type === 'SELF') setAuditors(new Set()); }} disabled={!!edit}>
+            <select style={inp} value={area} onChange={e => { setArea(e.target.value); if (type === 'SELF') setAuditors(new Set()); syncTeam(type, e.target.value, at); }} disabled={!!edit}>
               {ctx.areas.map(a => <option key={a.act_area} value={a.act_area}>{a.area_code} {a.act_area_name}</option>)}
             </select>
           </label>
           <label><span style={lab}>{tr('วันที่ตรวจ')}</span>
-            <input style={inp} type="datetime-local" value={at} onChange={e => setAt(e.target.value)} />
+            <input style={inp} type="datetime-local" value={at} onChange={e => { setAt(e.target.value); syncTeam(type, area, e.target.value); }} />
           </label>
           {type === 'COMMITTEE' && (
             <label><span style={lab}>{tr('ทีมตรวจ')}</span>
@@ -239,6 +269,20 @@ export function AuditForm({ year, edit, ctx, onClose, onSaved }) {
             </label>
           )}
         </div>
+        {area && (
+          <div style={{ fontSize: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', flexShrink: 0, color: !checkWin || win.ok ? 'var(--text2)' : 'var(--red)' }}>
+            <span>📅 {!checkWin ? tr('ใบเดิม — ไม่ได้เปลี่ยนวันที่ (ไม่ตรวจช่วงแผนซ้ำ)')
+              : win.ok ? (type === 'COMMITTEE'
+                ? `${tr('ตรงแผนรอบ')} ${win.plan?.round ?? '-'} · ${planRangeText(win.plan)} · ${tr('ทีม')} ${win.plan?.team || '-'}`
+                : win.plan ? `${tr('ก่อนรอบ')} ${win.plan.round ?? ''} ${tr('เริ่ม')} ${planRangeText(win.plan).split('–')[0]} ✓` : tr('ไม่มีรอบตรวจถัดไปในแผน'))
+              : `${tr(win.msg)} — ${tr('ช่วงตามแผน')}: ${win.ranges || tr('ไม่มี')}`}</span>
+            {checkWin && !win.ok && canOverride && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--amber)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} /> {tr('บันทึกนอกช่วงแผน (ผู้ประสานงาน 5S)')}
+              </label>
+            )}
+          </div>
+        )}
         <div>
           <span style={lab}>{tr('ผู้ตรวจ')} <span style={{ color: 'var(--muted)' }}>· {tr('ผู้รับตรวจ')}: {owners.map(o => o.employee_name || o.employee_code).join(', ') || tr('ยังไม่มีเจ้าของพื้นที่ (ตั้งที่ Setting → ทีม)')}</span></span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

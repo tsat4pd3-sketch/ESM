@@ -27,7 +27,9 @@ const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'bl
 const box = { border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 };
 const fmtD = (d) => { if (!d) return '-'; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${Number(y) + 543}`; };
 export const ISSUE_COLS = 'act_issue, issue_no, act_audit, act_area, act_checklist, score, description, photo_before, photo_after, issue_date, due_date, responsible_code, action_description, action_date, status, verify_note, verified_at, verified_by_name, verify_audit_no, act02_audit!inner(audit_no, year, audit_type, audited_at), act02_checklist(item_no, act_checklist_name)';
-const NO_RIGHTS = { admin: false, committee: false, auditor: false, owner_areas: [] };
+const NO_RIGHTS = { admin: false, committee: false, auditor: false, owner_areas: [],
+  /* 05/12 รอบ 2 (migration 20261205b): ผู้ประสานงาน · วางแผนทุกทีม/ทีมตัวเอง · ทีมมาตรฐาน · ทีมวิชาการ · สมาชิกทีม 5ส */
+  roles: [], coordinator: false, plan_all: false, plan_teams: [], std: false, academic: false, member: false };
 
 /** สิทธิ์ของผู้ใช้ในปีหนึ่ง — ใช้ซ่อน/โชว์ปุ่ม (ด่านจริงอยู่ใน RPC) · อ่านไม่ได้ = ไม่มีปุ่ม (fail-closed) */
 export function useIssueRights(year) {

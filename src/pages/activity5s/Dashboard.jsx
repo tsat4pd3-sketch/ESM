@@ -15,7 +15,8 @@ import { StrategyBook } from '../../components/StrategyBook';
 import PlanGantt from '../../components/PlanGantt';
 import TeamOrgChart from '../../components/TeamOrgChart';
 import { buildTeamChart } from '../../utils/teamChart';
-import { ACT_CODE, S_GROUPS, S_GROUP_LABEL } from './labels.js';
+import { ACT_CODE, S_GROUPS, S_GROUP_LABEL, isAuditorRole } from './labels.js';
+import Follow5s from './follow5s';
 import { auditorState, auditorStats, marksOf, passOf, ranking, summarize } from './dash.js';
 
 const sel = { width: 'auto', maxWidth: 240, padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -222,6 +223,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
 
   let body = null;
   if (sec === 'strategy') body = <StrategyBook key={tick} code={ACT_CODE} title="5S" />;   // ของกลาง (PDF e-book) · ไม่ต้องรอข้อมูลใบตรวจ
+  if (sec === 'follow') return <Follow5s year={year} yearPick={yearPick} tick={tick} onLoaded={onLoaded} />;   // 05/12 โหลดชุดของตัวเอง
 
   if (data && sec === 'summary') {
     body = (
@@ -310,9 +312,10 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
       teams: [{ key: 'standard', label: 'ทีมมาตรฐาน' }, { key: 'academic', label: 'ทีมวิชาการ' }, { key: 'pr', label: 'ทีมประชาสัมพันธ์' },
         { key: 'audit', label: 'ทีมตรวจประเมิน' }],
       /* 29/11 user: ทีมตรวจประเมิน แบ่งสมาชิก 2 กลุ่ม = สมาชิกตรวจประเมิน (ผู้ตรวจ A–I) + สมาชิกรับผิดชอบพื้นที่ */
-      memberGroup: (m) => (m.role === 'auditor' ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : ''),
+      /* 05/12: หัวหน้า/รองหัวหน้าทีมตรวจ A–I อยู่กลุ่มผู้ตรวจ (ป้ายบอกตำแหน่ง) */
+      memberGroup: (m) => (isAuditorRole(m.role) ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : ''),
       groupOrder: ['สมาชิกตรวจประเมิน', 'สมาชิกรับผิดชอบพื้นที่'],
-      memberTitle: (m) => (m.role === 'auditor' ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : 'สมาชิก'),
+      memberTitle: (m) => (m.role === 'audit_lead' ? 'หัวหน้าทีมตรวจ' : m.role === 'audit_deputy' ? 'รองหัวหน้าทีมตรวจ' : m.role === 'auditor' ? 'สมาชิกตรวจประเมิน' : m.role === 'owner' ? 'สมาชิกรับผิดชอบพื้นที่' : 'สมาชิก'),
       sub: (m) => (m.role === 'owner' ? (areaName.get(m.act_area) || '') : m.team ? `${tr('ทีม')} ${m.team}` : ''),
     });
     body = <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle={tr("คณะกรรมการ 5ส")} />;
