@@ -3,7 +3,9 @@
    · เปิด (สมาชิกทีม 5ส ปีนั้น) → ทีมมาตรฐาน "รับเรื่อง" (กำลังแก้) → ปิด: รูปหลังแก้ 16:9 + รายละเอียด · ผู้แจ้งเห็นผลในหน้านี้ ("เฉพาะที่ฉันแจ้ง")
    · ตาราง `act02_std_issue` · เขียนผ่าน RPC `act02_std_open` / `act02_std_progress` / `act02_std_close` เท่านั้น (ตรวจสิทธิ์ทีมในฟังก์ชัน)
      จอซ่อน/โชว์ปุ่มตาม `act02_issue_rights(ปี)` (member · std) เพื่อความสะดวก ไม่ใช่ด่าน
-   · รูป → `act-public/5s/std/<ปี>/` (policy `act_public_std_write` = สมาชิกทีม 5ส) · อัปก่อนเรียก RPC (อัปล้ม = ไม่มีอะไรถูกบันทึก) */
+   · รูป → `act-public/5s/std/<ปี>/` (policy `act_public_std_write` = สมาชิกทีม 5ส) · อัปก่อนเรียก RPC (อัปล้ม = ไม่มีอะไรถูกบันทึก)
+   · 🔒 05/12 (คำสั่ง user) ไม่เปิดเผยผู้แจ้งต่อทีม — ฐานถอดสิทธิ์อ่านคอลัมน์ reported_* / updated_by (`20261205g_act02_std_anonymous_main.sql`)
+     ⇒ COLS ห้ามมีคอลัมน์ผู้แจ้ง (ขอ = 42501 ทั้งคิวรี) · "เฉพาะที่ฉันแจ้ง" = rpc `act02_std_mine` · ผู้พัฒนา (`act_5s:reporter_view`) = rpc `act02_std_reporters` */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
@@ -16,6 +18,8 @@ import { uploadOpts } from '../../utils/storageUpload';
 import { fetchAllPages } from '../../utils/fetchByIds';
 import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
+import { getWorkDate } from '../../utils/workDate';
+import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
 
 const BUCKET = 'act-public';
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -24,7 +28,13 @@ const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'bl
 const box = { border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 };
 const img16 = { width: 256, height: 144, objectFit: 'cover', borderRadius: 'var(--r-sm)' };
 const fmtAt = (iso) => { if (!iso) return '-'; const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear() + 543}`; };
-const COLS = 'act_std_issue, issue_no, year, title, description, photo, act_area, status, reported_code, reported_name, reported_at, progress_note, progress_at, fix_note, fix_photo, closed_at, handled_name';
+const COLS = 'act_std_issue, issue_no, year, title, description, photo, act_area, status, reported_at, progress_note, progress_at, fix_note, fix_photo, closed_at, handled_name';   // 🔒 ห้ามเติม reported_* / updated_by
+
+function DueCell({ start, done, year, today }) {
+  const j = judgeDue({ start, done, year, today });
+  const m = DUE_STATE[j.state] || DUE_STATE.unknown;
+  return <span style={{ color: `var(--${m.tone})`, fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(m.label)}{j.daysLeft != null && j.daysLeft >= 0 ? ` · ${tr('เหลือ')} ${j.daysLeft} ${tr('วัน')}` : ''}</span>;
+}
 
 export const STD_STATE = {
   OPEN: { label: 'เปิด', tone: 'amber' },
@@ -49,8 +59,8 @@ async function uploadStd(file, year, tag) {
 }
 
 /** หน้าต่าง: ใหม่ (item = null) = ฟอร์มแจ้ง · มีแล้ว = ดู + รับเรื่อง/ปิด (ทีมมาตรฐาน)
- * @param {{ item: any|null, year: number, areas: any[], areaName: (id:string)=>string, rights: any, onClose: ()=>void, onDone: ()=>void }} p */
-function StdModal({ item, year, areas, areaName, rights, onClose, onDone }) {
+ * @param {{ item: any|null, year: number, areas: any[], areaName: (id:string)=>string, rights: any, reporter: string|null, onClose: ()=>void, onDone: ()=>void }} p */
+function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDone }) {
   const isNew = !item;
   const canHandle = !isNew && !!rights.std && item.status !== 'CLOSED';
   const [title, setTitle] = useState('');
@@ -117,6 +127,7 @@ function StdModal({ item, year, areas, areaName, rights, onClose, onDone }) {
           {isNew ? (
             <>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('พบเอกสาร/จุดที่ยังไม่มีมาตรฐาน หรือมาตรฐานไม่ถูกต้อง — ถ่ายรูป 16:9 + พิมพ์รายละเอียด ส่งให้ทีมมาตรฐานอัปเดตหรือแก้ไข')}</div>
+              <div style={{ fontSize: 12, color: 'var(--green)' }}>🔒 {tr('ไม่เปิดเผยชื่อผู้แจ้ง — ทีม 5ส และทีมมาตรฐานไม่เห็นว่าใครแจ้ง (ระบบเก็บไว้ให้ผู้ดูแลระบบเท่านั้น)')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
                 <label><span style={{ ...lab, color: title.trim() ? 'var(--muted)' : 'var(--red)' }}>{tr('เรื่อง / รายการเอกสาร')} *</span>
                   <input style={inp} value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('เช่น เอกสาร A ไม่มีมาตรฐาน')} />
@@ -141,7 +152,7 @@ function StdModal({ item, year, areas, areaName, rights, onClose, onDone }) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
                 <span>{tr('เรื่อง')}: <b style={{ color: 'var(--text)' }}>{item.title}</b></span>
                 <span>{tr('พื้นที่')}: <b style={{ color: 'var(--text)' }}>{item.act_area ? areaName(item.act_area) : '-'}</b></span>
-                <span>{tr('ผู้แจ้ง')}: {item.reported_name || item.reported_code || '-'} · {fmtAt(item.reported_at)}</span>
+                <span>{tr('ผู้แจ้ง')}: {reporter ? <b style={{ color: 'var(--text)' }}>🔓 {reporter}</b> : <span style={{ color: 'var(--muted)' }}>🔒 {tr('ไม่เปิดเผย')}</span>} · {fmtAt(item.reported_at)}</span>
               </div>
               <div style={box}>
                 <b style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ปัญหาที่แจ้ง')}</b>
@@ -207,17 +218,29 @@ const STATE_FILTERS = [
 
 /** Edit Data → แจ้งปัญหามาตรฐาน — คืน { tools, body }
  * @param {{ active: boolean, year: number, yearPick: any, areas: any[], rights: any, tick: number, q: string, onLoaded?: (e:string)=>void }} p */
-export default function useStd5s({ active, year, yearPick, areas, rights, tick, q, onLoaded }) {
+export default function useStd5s({ active, year, yearPick, areas, rights, seeReporter, tick, q, onLoaded }) {
   const [got, setGot] = useState({ key: null, rows: [], err: '' });
   const [bump, setBump] = useState(0);
-  const key = `${year}|${tick}|${bump}`;
+  const key = `${year}|${tick}|${bump}|${seeReporter ? 1 : 0}`;
   useEffect(() => {
     let alive = true;
     if (!active) return undefined;
-    fetchAllPages(() => supabase.from('act02_std_issue').select(COLS).eq('year', year), { orderBy: 'act_std_issue' })
-      .then(({ rows, error }) => { if (alive) setGot({ key, rows: rows || [], err: error ? (error.message || String(error)) : '' }); });
+    (async () => {
+      const [list, mine, who] = await Promise.all([
+        fetchAllPages(() => supabase.from('act02_std_issue').select(COLS).eq('year', year), { orderBy: 'act_std_issue' }),
+        rights.code ? supabase.rpc('act02_std_mine', { p_year: year }) : Promise.resolve({ data: [], error: null }),
+        seeReporter ? supabase.rpc('act02_std_reporters', { p_year: year }) : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (!alive) return;
+      /* rpc คืน setof uuid → [uuid] หรือ [{act02_std_mine: uuid}] แล้วแต่เวอร์ชัน PostgREST — รับทั้ง 2 แบบ */
+      const mineIds = new Set((mine.data || []).map(x => (typeof x === 'string' ? x : x?.act02_std_mine)).filter(Boolean));
+      const whoMap = new Map((who.data || []).map(r => [r.act_std_issue, [r.reported_code, r.reported_name].filter(Boolean).join(' ') || '-']));
+      setGot({ key, rows: list.rows || [], err: list.error ? (list.error.message || String(list.error)) : '',
+        mine: mine.error ? null : mineIds, mineErr: mine.error?.message || '',
+        who: who.data ? whoMap : null, whoErr: who.error?.message || '' });
+    })();
     return () => { alive = false; };
-  }, [key, year, active]);
+  }, [key, year, active, rights.code, seeReporter]);
   const data = got.key === key ? got : null;
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
 
@@ -228,10 +251,12 @@ export default function useStd5s({ active, year, yearPick, areas, rights, tick, 
   const areaOf = useMemo(() => new Map(areas.map(a => [a.act_area, a])), [areas]);
   const areaName = (id) => { const a = areaOf.get(id); return a ? `${a.area_code} ${a.act_area_name}` : '-'; };
   const needle = q.trim().toLowerCase();
+  const today = getWorkDate();
+  const whoOf = (r) => data?.who?.get(r.act_std_issue) || null;   // ผู้พัฒนาเท่านั้น · คนอื่น = null เสมอ
   const all = data?.rows || [];
   const rows = all
-    .filter(r => (!stF || (stF === 'todo' ? r.status !== 'CLOSED' : r.status === stF)) && (!mineOnly || (rights.code && r.reported_code === rights.code))
-      && (!needle || `${r.issue_no} ${r.title} ${r.description} ${r.reported_name || ''}`.toLowerCase().includes(needle)))
+    .filter(r => (!stF || (stF === 'todo' ? r.status !== 'CLOSED' : r.status === stF)) && (!mineOnly || !!data?.mine?.has(r.act_std_issue))
+      && (!needle || `${r.issue_no} ${r.title} ${r.description} ${whoOf(r) || ''}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at)));
   const count = (st) => all.filter(r => r.status === st).length;
   const current = rows.find(r => r.act_std_issue === pick) || null;
@@ -243,9 +268,11 @@ export default function useStd5s({ active, year, yearPick, areas, rights, tick, 
       { key: 'reported_at', label: 'วันที่แจ้ง', width: 100, render: (r) => fmtAt(r.reported_at) },
       { key: 'title', label: 'เรื่อง / รายการเอกสาร' },
       { key: 'act_area', label: 'พื้นที่', render: (r) => (r.act_area ? areaName(r.act_area) : '-') },
-      { key: 'reported_name', label: 'ผู้แจ้ง', render: (r) => r.reported_name || r.reported_code || '-' },
+      ...(data?.who ? [{ key: '_who', label: '🔓 ผู้แจ้ง (เฉพาะผู้พัฒนา)', render: (r) => whoOf(r) || '-' }] : []),
+      ...(data?.mine ? [{ key: '_mine', label: 'ของฉัน', width: 70, render: (r) => (data.mine.has(r.act_std_issue) ? '✓' : '') }] : []),
       { key: 'status', label: 'สถานะ', width: 100, render: (r) => <Chip st={r.status} /> },
       { key: 'closed_at', label: 'ปิดเมื่อ', width: 100, render: (r) => fmtAt(r.closed_at) },
+      { key: '_due', label: 'กำหนด KPI (10 ธ.ค.)', width: 170, render: (r) => <DueCell start={bkkDay(r.reported_at)} done={r.status === 'CLOSED' ? bkkDay(r.closed_at) : null} year={r.year} today={today} /> },
     ],
   };
 
@@ -260,7 +287,7 @@ export default function useStd5s({ active, year, yearPick, areas, rights, tick, 
         <select style={sel} value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
           {STATE_FILTERS.map(s => <option key={s.value} value={s.value}>{tr(s.label)}</option>)}
         </select>
-        {rights.code && (
+        {rights.code && data?.mine && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
             <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} /> {tr('เฉพาะที่ฉันแจ้ง')}
           </label>
@@ -269,12 +296,17 @@ export default function useStd5s({ active, year, yearPick, areas, rights, tick, 
           {data ? <>{rows.length} {tr('รายการ')} · {tr('เปิด')} {count('OPEN')} · {tr('กำลังแก้')} {count('IN_PROGRESS')} · {tr('ปิดแล้ว')} {count('CLOSED')}</> : tr('กำลังโหลด…')}
         </span>
       </div>
+      <div style={{ fontSize: 12, color: data?.who ? 'var(--amber)' : 'var(--muted)' }}>
+        {data?.who ? `🔓 ${tr('คุณเห็นชื่อผู้แจ้งเพราะมีสิทธิ์ผู้พัฒนา — ห้ามเปิดเผยให้ทีม')}` : `🔒 ${tr('ไม่เปิดเผยชื่อผู้แจ้ง — ผู้แจ้งเห็นเฉพาะเรื่องของตัวเอง (คอลัมน์ "ของฉัน")')}`}
+      </div>
+      {data?.mineErr && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านรายการ "ของฉัน" ไม่ได้')}: {data.mineErr}</div>}
+      {data?.whoErr && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านชื่อผู้แจ้งไม่ได้')}: {data.whoErr}</div>}
       {!rights.member && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — แจ้งปัญหาได้เฉพาะสมาชิกทีม 5ส ของปีนี้ (บัญชีต้องผูกรหัสพนักงานที่อยู่ใน Setting → ทีม)')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('อ่านรายการไม่ได้')}: {data.err}</div>}
       <Table5s cfg={cfg} rows={rows} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => setOpen(r)}
         empty={data ? tr(all.length ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีการแจ้งปัญหามาตรฐานของปีนี้') : tr('กำลังโหลด…')} />
       {open !== undefined && (
-        <StdModal item={open} year={year} areas={areas} areaName={areaName} rights={rights} onClose={() => setOpen(undefined)}
+        <StdModal item={open} year={year} areas={areas} areaName={areaName} rights={rights} reporter={open ? whoOf(open) : null} onClose={() => setOpen(undefined)}
           onDone={() => { setOpen(undefined); setBump(b => b + 1); }} />
       )}
     </>
