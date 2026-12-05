@@ -3,15 +3,21 @@
    · กิจกรรม: เลือก EF จากสำเนาที่มีอยู่ (act08_ef) — สร้างสำเนา EF ใหม่จากตารางอ้างอิง (EF TGO / CFP) = รอบหน้า (หน้า Emission Factor)
    · EF ที่ถูกใช้แล้ว "ห้ามแก้ค่า" (กติกาเว็บเดิม) ⇒ หน้านี้ไม่มีช่องแก้ค่า EF เลย */
 import { tr } from '../../utils/i18n';
-import { CALCS, SETTING_KEYS, STATUS, TEAM_ROLES, labelOf, teamKey } from './labels.js';
+import { CALCS, PROVIDERS, SETTING_KEYS, STATUS, TEAM_ROLES, labelOf, teamKey } from './labels.js';
+import { normCa } from './elecBill.js';
 
 const txt = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
 const statusCell = (r) => tr(labelOf(STATUS, r.status));
 const fmtEf = (v) => (v == null ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 }));   // CFO = ทศนิยม 4 ตำแหน่ง
 
-/** @param {{ efs: any[], usageEfs: any[], settings: Record<string,string> }} ctx */
+/** @param {{ efs: any[], usageEfs: any[], settings: Record<string,string>, activities?: any[] }} ctx */
 export function sectionsFor(ctx) {
   const efOf = new Map(ctx.efs.map(e => [e.id, e]));
+  /* มิเตอร์ผูกได้เฉพาะกิจกรรม Scope 2 ที่ไม่มีสูตร (ปริมาณ = kWh ตรงๆ) — ตรงกับ act08_bill_post() */
+  const acts = ctx.activities || [];
+  const actOf = new Map(acts.map(a => [a.id, a]));
+  const s2Opts = acts.filter(a => !a.calc && String(efOf.get(a.ef_id)?.scope_code || '').startsWith('2'))
+    .map(a => ({ value: String(a.id), label: `${a.department} · ${a.name}${a.status === 'Active' ? '' : ' (ปิด)'}` }));
   const efLabel = (e) => (e ? `${e.scope_code} · ${e.name} (${fmtEf(e.kgco2e)} kgCO₂e/${e.unit})` : '-');
   const efOpts = ctx.efs.filter(e => e.status === 'Active' && e.kgco2e != null && e.scope_code !== '3-3')
     .map(e => ({ value: String(e.id), label: efLabel(e) }));
@@ -88,6 +94,47 @@ export function sectionsFor(ctx) {
       },
       name: (r) => `${r.department} · ${r.name}`,
       search: (r) => `${r.id} ${r.code || ''} ${r.department} ${r.name} ${r.detail || ''} ${efOf.get(r.ef_id)?.name || ''} ${efOf.get(r.ef_id)?.scope_code || ''}`,
+    },
+
+    /* ⚡ ทะเบียนมิเตอร์ / บัญชีผู้ใช้ไฟฟ้า (05/12) — บิลรายเดือนจับด้วยเลข CA · kWh ไปลงกิจกรรม Scope 2 ที่ผูกไว้ */
+    meter: {
+      dbTable: 'act08_meter', key: 'id', yearly: false,
+      select: '*', order: [['status', true], ['ca_no', true]],
+      columns: [
+        { key: 'ca_no', label: 'เลขผู้ใช้ไฟ (CA)', mono: true },
+        { key: 'meter_no', label: 'เลขมิเตอร์', mono: true, render: (r) => r.meter_no || '-' },
+        { key: 'name', label: 'ชื่อเรียก' },
+        { key: 'location', label: 'ที่ตั้ง', render: (r) => r.location || '-' },
+        { key: 'provider', label: 'การไฟฟ้า', width: 70, render: (r) => tr(labelOf(PROVIDERS, r.provider)) },
+        { key: 'rate_type', label: 'อัตรา', render: (r) => r.rate_type || '-' },
+        { key: 'activity_id', label: 'ลงกิจกรรม', render: (r) => { const a = actOf.get(r.activity_id); return a ? `${a.department} · ${a.name}` : '-'; } },
+        { key: 'status', label: 'สถานะ', render: statusCell },
+      ],
+      fields: [
+        { key: 'ca_no', label: 'เลขผู้ใช้ไฟฟ้า (CA)', required: true, placeholder: 'ตัวเลขบนบิล' },
+        { key: 'meter_no', label: 'เลขมิเตอร์' },
+        { key: 'name', label: 'ชื่อเรียก', required: true, placeholder: 'เช่น หม้อแปลง 1 · อาคาร A' },
+        { key: 'location', label: 'ที่ตั้ง' },
+        { key: 'department', label: 'หน่วยงาน' },
+        { key: 'provider', label: 'การไฟฟ้า', type: 'select', required: true, options: PROVIDERS },
+        { key: 'rate_type', label: 'อัตรา', placeholder: 'เช่น 3.2.2 TOU' },
+        { key: 'activity_id', label: 'ลง kWh เข้ากิจกรรม (Scope 2)', type: 'select', allowEmpty: true, wide: true, options: s2Opts },
+        { key: 'remark', label: 'หมายเหตุ', wide: true },
+        { key: 'status', label: 'สถานะ', type: 'select', options: STATUS, required: true },
+      ],
+      blank: () => ({ ca_no: '', meter_no: '', name: '', location: '', department: '', provider: 'PEA', rate_type: '', activity_id: s2Opts.length === 1 ? s2Opts[0].value : '', remark: '', status: 'Active' }),
+      toRow: (f) => ({
+        ca_no: normCa(f.ca_no), meter_no: txt(f.meter_no), name: f.name.trim(), location: txt(f.location), department: txt(f.department),
+        provider: f.provider, rate_type: txt(f.rate_type), activity_id: f.activity_id ? Number(f.activity_id) : null, remark: txt(f.remark), status: f.status,
+      }),
+      check: (f, rows = []) => {
+        const ca = normCa(f.ca_no);
+        if (!ca) return 'ใส่เลขผู้ใช้ไฟฟ้า (CA)';
+        if (rows.some(r => r.ca_no === ca && String(r.id) !== String(f.id ?? ''))) return 'เลขผู้ใช้ไฟฟ้านี้มีในทะเบียนแล้ว';
+        return null;
+      },
+      name: (r) => `${r.ca_no} ${r.name}`,
+      search: (r) => `${r.ca_no} ${r.meter_no || ''} ${r.name} ${r.location || ''} ${r.department || ''} ${r.rate_type || ''}`,
     },
 
     /* ค่าตั้งต้น: 1 แถว = 1 คีย์ใน act08_setting · ว่าง = ลบคีย์ (ใช้ค่าเดิมของระบบ) */
