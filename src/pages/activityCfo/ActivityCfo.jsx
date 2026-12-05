@@ -3,7 +3,7 @@
    · รอบ 1: Dashboard = กลยุทธ์ · ภาพรวม (tCO₂e ต่อ Scope เทียบปีฐาน) · ความครบรายกิจกรรม · แผนงาน (Gantt แก้ได้) · ทีม
             Setting = กลยุทธ์ · ทีม · แผนงาน · กิจกรรม · ค่าตั้งต้น
    · รอบถัดไป: Edit Data (บันทึกรายเดือน + ยืนยันเดือน + Import SAP) · Emission Factor (ตารางอ้างอิง TGO/CFP) · ฟอร์ม TGO Fr-01…Fr-04.2
-   · 05/12: Setting → มิเตอร์ไฟฟ้า (act08_meter) · Edit Data → บิลค่าไฟ Scope 2 (elecBillUi.jsx · OCR edge cfo-bill-ocr · Import/Export Excel)
+   · 05/12: Setting → มิเตอร์ไฟฟ้า (act08_meter) · Edit Data → บิลค่าไฟ Scope 2 (elecBillUi.jsx · คีย์มือ + แนบรูปบิล · Import/Export Excel)
    · ข้อมูล: ตาราง act08_* + view act08_v_entry (MAIN · migration 20261129_act08_cfo_main.sql) · เขียน = สิทธิ์ `act_cfo:manage`
    · ตาราง/ฟอร์มใช้ของ 5S (`Table5s` · `FormModal`) · แผนงาน = `usePlanSetting` (act_task · activity act08) — ห้ามก๊อปแยก */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';

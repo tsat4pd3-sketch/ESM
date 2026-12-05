@@ -1,45 +1,29 @@
-/* ══ ⚡ CFO → Edit Data → บิลค่าไฟ — ชิ้นส่วนจอ (ฟอร์มบิล + สแกน OCR · นำเข้า Excel) · hook อยู่ elecBillUi.jsx (05/12) ══ */
+/* ══ ⚡ CFO → Edit Data → บิลค่าไฟ — ชิ้นส่วนจอ (ฟอร์มบิล คีย์มือ + แนบรูปบิล · นำเข้า Excel) · hook อยู่ elecBillUi.jsx (05/12) ══
+   🔴 05/12 คำสั่ง user "ไม่เอา (AI สแกน) เปลี่ยนคีย์ข้อมูล และแนบไฟล์เอาไว้ · ไฟล์ที่แนบคือสัดส่วนขนาดเท่าบิลค่าไฟ"
+   ⇒ ถอดปุ่มสแกน/edge `cfo-bill-ocr` ออกจากจอ · รูปบิลแนบทั้งใบ **ไม่ครอป** (สัดส่วนเดิมของบิล)
+      บีบด้วย `compressScreenshotImage` (1920px · WebP q0.85 · ตัวเลขยังอ่านออก) */
 import { useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
-import ImageCropModal from '../../components/ImageCropModal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { acceptImageFile } from '../../utils/acceptImageFile';
 import { uploadOpts } from '../../utils/storageUpload';
+import { compressScreenshotImage } from '../../utils/layoutImage';
 import { xlsxDocName } from '../../utils/csvDoc';
 import { whichImport } from '../../utils/importRegistry';
 import { ImportButton, ImportInfo, WrongFileNote } from '../../components/ImportKit';
 import { stamp } from '../activity5s/sections';
-import { BILL_COLS, checkBill, ocrToForm, parseImport } from './elecBill.js';
+import { BILL_COLS, checkBill, parseImport } from './elecBill.js';
 import { inp, lab } from './editUtil.js';
 
 export const BUCKET = 'act-cfo';
-/* path รูปบิล: bill/<ปี>/<มิเตอร์>-<YYYY-MM>-<เวลา>.<นามสกุล> (ไม่ทับไฟล์เดิม — แทนรูป = ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) */
-const billPath = (meterId, month, type) =>
-  `bill/${month.slice(0, 4)}/${meterId}-${month.slice(0, 7)}-${Date.now()}.${type === 'image/jpeg' ? 'jpg' : type === 'image/png' ? 'png' : 'webp'}`;
+/* path รูปบิล: bill/<ปี>/<มิเตอร์>-<YYYY-MM>-<เวลา>.<นามสกุลจากชนิดที่ได้จริง> (ไม่ทับไฟล์เดิม — แทนรูป = ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) */
+const billPath = (meterId, month, ext) => `bill/${month.slice(0, 4)}/${meterId}-${month.slice(0, 7)}-${Date.now()}.${ext}`;
 
-const toB64 = (blob) => new Promise((res, rej) => {
-  const r = new FileReader();
-  r.onload = () => res(String(r.result).split(',')[1] || '');
-  r.onerror = () => rej(r.error);
-  r.readAsDataURL(blob);
-});
-
-async function ocrBill(file) {
-  const { data, error } = await supabase.functions.invoke('cfo-bill-ocr', { body: { image: await toB64(file), media_type: file.type || 'image/webp' } });
-  if (error) {
-    let msg = error.message;
-    try { msg = (await error.context.json()).error || msg; } catch { /* ไม่ใช่ JSON */ }
-    throw new Error(msg);
-  }
-  if (!data?.ok) throw new Error(data?.error || 'อ่านบิลไม่สำเร็จ');
-  return data.fields;
-}
-
-/* ── ฟอร์มบิล 1 ใบ (เพิ่ม/แก้ไข · สแกน) ── */
+/* ── ฟอร์มบิล 1 ใบ (เพิ่ม/แก้ไข · แนบรูปบิล) ── */
 export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
   const edit = !!init?.id;
   const meterOf = (id) => meters.find(m => m.id === Number(id));
@@ -51,29 +35,23 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
       ...Object.fromEntries(BILL_COLS.filter(c => !['ca_no', 'month'].includes(c.key)).map(c => [c.key, s(init?.[c.key])])),
     };
   });
-  const [photo, setPhoto] = useState(null);          // File ใหม่ (ครอปแล้ว)
+  const [photo, setPhoto] = useState(null);          // { blob, ext } รูปใหม่ (บีบแล้ว · สัดส่วนเดิม)
   const [preview, setPreview] = useState(init?.photoUrl || null);
-  const [ocr, setOcr] = useState(null);              // { raw, notes }
-  const [crop, setCrop] = useState(null);
   const [busy, setBusy] = useState('');
   const fileRef = useRef(null);
   const set = (k) => (e) => setV(x => ({ ...x, [k]: e.target.value }));
   const meter = meterOf(v.meter_id);
   const chk = checkBill({ ...v, ca_no: meter?.ca_no || '' });
 
-  const onCropped = async (f) => {
-    setCrop(null); setPhoto(f);
-    setPreview(URL.createObjectURL(f));
-    setBusy('ocr');
+  /* แนบรูปบิลทั้งใบ — ไม่ครอป · ย่อแค่ด้านยาวเกิน 1920px */
+  const onPick = async (file) => {
+    setBusy('photo');
     try {
-      const fields = await ocrBill(f);
-      const r = ocrToForm(fields, { meters, fallbackMonth: `${v.month || defMonth.slice(0, 7)}-01` });
-      if (!r.value) { setOcr({ raw: fields, notes: r.notes }); toast.error(tr(r.notes[0])); return; }
-      setV(x => ({ ...x, ...Object.fromEntries(Object.entries(r.value).filter(([k]) => k !== 'ca_no')), meter_id: r.meter ? String(r.meter.id) : x.meter_id }));
-      setOcr({ raw: fields, notes: r.notes });
-      toast.success(tr('อ่านบิลแล้ว — ตรวจตัวเลขก่อนกดบันทึก'));
+      const out = await compressScreenshotImage(file);
+      setPhoto(out);
+      setPreview(URL.createObjectURL(out.blob));
     } catch (e) {
-      toast.error(`${tr('อ่านบิลอัตโนมัติไม่ได้')}: ${e.message} — ${tr('รูปยังแนบอยู่ กรอกเองได้')}`);
+      toast.error(`${tr('เตรียมรูปบิลไม่ได้')}: ${e?.message || e}`);
     } finally { setBusy(''); }
   };
 
@@ -91,12 +69,12 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
     }
     let path = init?.photo || null;
     if (photo) {
-      path = billPath(meter.id, row.month, photo.type);
-      const up = await supabase.storage.from(BUCKET).upload(path, photo, uploadOpts({ contentType: photo.type }));
+      path = billPath(meter.id, row.month, photo.ext);
+      const up = await supabase.storage.from(BUCKET).upload(path, photo.blob, uploadOpts({ contentType: photo.blob.type || 'image/webp' }));
       if (up.error) { setBusy(''); toast.error(`${tr('อัปรูปบิลไม่สำเร็จ')}: ${up.error.message}`); return; }
     }
     const full = { ...row, meter_id: meter.id, photo: path, ...stamp(),
-      ...(ocr ? { source: 'OCR', ocr: ocr.raw } : edit ? {} : { source: 'MANUAL' }) };
+      ...(edit ? {} : { source: 'MANUAL' }) };
     const res = edit
       ? await supabase.from('act08_elec_bill').update(full).eq('id', init.id).select('id')
       : await supabase.from('act08_elec_bill').insert([full]).select('id');
@@ -121,11 +99,11 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
       <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', flex: 1 }}>{tr(edit ? 'แก้ไขบิลค่าไฟ' : 'เพิ่มบิลค่าไฟ')}</div>
-          <button className="pg-btn" disabled={!!busy} onClick={() => fileRef.current?.click()} title={tr('ถ่าย/เลือกรูปบิล → AI อ่านตัวเลขให้ แล้วตรวจก่อนบันทึก')}>
-            📷 {tr(busy === 'ocr' ? 'กำลังอ่านบิล…' : 'สแกนรูปบิล')}
+          <button className="pg-btn" disabled={!!busy} onClick={() => fileRef.current?.click()} title={tr('ถ่าย/เลือกรูปบิลทั้งใบ — เก็บสัดส่วนเท่าบิลจริง ไม่ตัดขอบ')}>
+            📎 {tr(busy === 'photo' ? 'กำลังเตรียมรูป…' : preview ? 'เปลี่ยนรูปบิล' : 'แนบรูปบิล')}
           </button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: preview ? 'minmax(0, 1fr) 200px' : '1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: preview ? 'minmax(0, 1fr) 240px' : '1fr', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, alignContent: 'start' }}>
             <label style={{ gridColumn: '1 / -1' }}><span style={lab}>{tr('มิเตอร์ / บัญชีผู้ใช้ไฟ')}</span>
               <select style={inp} value={v.meter_id} onChange={set('meter_id')}>
@@ -145,17 +123,12 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
           </div>
           {preview && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <AttachImage url={preview} title={tr('รูปบิล')} alt={tr('รูปบิล')} maxHeight={260} lazy={false} />
+              <AttachImage url={preview} title={tr('รูปบิล')} alt={tr('รูปบิล')} maxHeight={340} lazy={false} />
               {photo && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('รูปใหม่ — อัปตอนกดบันทึก')}</span>}
             </div>
           )}
         </div>
         {!meters.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทะเบียนมิเตอร์ — เพิ่มที่ Setting → มิเตอร์ไฟฟ้า ก่อน')}</div>}
-        {ocr?.notes?.length > 0 && (
-          <div style={{ fontSize: 12, color: 'var(--amber)', background: 'var(--amber-dim)', borderRadius: 'var(--r-md)', padding: '6px 10px' }}>
-            {ocr.notes.map(n => <div key={n}>⚠ {n.startsWith('AI: ') ? `AI: ${n.slice(4)}` : tr(n)}</div>)}
-          </div>
-        )}
         {meter && !chk.error && chk.warn && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⚠ {tr(chk.warn)}</div>}
         {meter && !meter.activity_id && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('มิเตอร์นี้ยังไม่ผูกกิจกรรม Scope 2 — kWh จะยังไม่ถูกลงบันทึกรายเดือน (ตั้งที่ Setting → มิเตอร์ไฟฟ้า)')}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -165,11 +138,7 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
           </button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
-          onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p, { allowGif: false }); if (f) setCrop(f); }} />
-        {crop && (
-          <ImageCropModal file={crop} aspect={3 / 4} outputSize={1200} webp allowGif={false}
-            title={tr('จัดบิลให้เต็มกรอบ (แนวตั้ง 3:4) — ตัวเลขต้องอ่านออก')} onCancel={() => setCrop(null)} onConfirm={onCropped} />
-        )}
+          onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p, { allowGif: false }); if (f) onPick(f); }} />
       </div>
     </div>
   );

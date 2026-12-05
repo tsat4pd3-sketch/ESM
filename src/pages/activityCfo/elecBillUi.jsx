@@ -1,6 +1,6 @@
 /* ══ ⚡ CFO → Edit Data → บิลค่าไฟ (Scope 2) — คืน { tools, body } (05/12 · loop smf01 · คำสั่ง user "สแกนรูปบิลค่าไฟ และ OCR · import, export") ══
    · ตาราง = มิเตอร์ × เดือนที่เลือก (บิลใบเดียวต่อเดือน) · กฎล้วนอยู่ elecBill.js (มีเทส) · ฟอร์ม/นำเข้า อยู่ elecBillParts.jsx
-   · เพิ่ม/แก้ไข = ฟอร์มบิล · ปุ่ม 📷 สแกนรูปบิล = ครอป 3:4 → edge `cfo-bill-ocr` (Claude Vision) เติมช่องให้ "ตรวจแล้วค่อยบันทึก"
+   · เพิ่ม/แก้ไข = ฟอร์มบิล คีย์มือ · ปุ่ม 📎 แนบรูปบิล = รูปทั้งใบสัดส่วนเดิม (ไม่ครอป · 05/12 user ไม่เอา AI สแกน)
      รูปบิล = bucket ส่วนตัว `act-cfo` (มีเลขผู้ใช้ไฟ/ที่อยู่) → โชว์ด้วย signed URL
    · ลง kWh = rpc act08_bill_post (รวมบิลทุกมิเตอร์ที่ผูกกิจกรรมเดียวกัน → act08_entry · เดือนที่ยืนยันแล้วไม่แตะ)
    · Export = บิลทั้งปี · Import = แม่แบบคอลัมน์เดียวกัน (ส่งออกแล้วนำเข้ากลับได้) — ทะเบียนเอกสาร xlsx_cfo_elec_bill(_template) */
@@ -213,7 +213,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
         </table>
       )}</FillBox>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · 📷 สแกนรูปบิล ในฟอร์ม = AI อ่านตัวเลขให้ (ตรวจก่อนบันทึกเสมอ) · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}
+        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · 📎 แนบรูปบิล ในฟอร์ม = เก็บรูปบิลทั้งใบไว้อ้างอิง · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}
       </div>
       {form && data && (
         <BillForm key={form.id || `new-${form.meter_id}`} init={form.id ? form : form.meter_id ? { meter_id: form.meter_id, month: mk } : null}

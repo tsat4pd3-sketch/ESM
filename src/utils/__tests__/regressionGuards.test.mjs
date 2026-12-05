@@ -12161,7 +12161,7 @@ const UPLOAD_SITES = {
   'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
   'src/pages/activity5s/std5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (แจ้งปัญหามาตรฐาน 5ส · รูปปัญหา/รูปหลังแก้ · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/activity5s/issues5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปหลังแก้ Issue 5ส · เจ้าของพื้นที่ · 05/12)', tokens: ['ImageCropModal'] },
-  'src/pages/activityCfo/elecBillParts.jsx': { n: 1, via: 'ImageCropModal 3:4 1200px webp (รูปบิลค่าไฟ CFO Scope 2 · bucket ส่วนตัว act-cfo · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityCfo/elecBillParts.jsx': { n: 1, via: 'compressScreenshotImage 1920px webp สัดส่วนเดิม (รูปบิลค่าไฟ CFO Scope 2 · ไม่ครอป · bucket ส่วนตัว act-cfo · 05/12)', tokens: ['compressScreenshotImage'] },
   'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
 
