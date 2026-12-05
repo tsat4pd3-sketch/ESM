@@ -32,6 +32,11 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## ต้องคุยกัน
 
+- 🙏 **smf01 → หลัก (05/12): ขอให้ลง migration 2 ไฟล์บน Supabase "MAIN" (`ewhdfqwfwofivojtsizn`)** — ตัวเชื่อม Supabase ฝั่ง smf01 ถูกปฏิเสธ `apply_migration` 2 ครั้ง (ฝั่ง smf01 ไม่มีบัญชี Supabase) · โค้ดค้างใน branch ยังไม่ merge (deploy ก่อนมีตาราง = หน้าใหม่ error)
+  1. `supabase/migrations/20261205b_act02_plan_range_std_training_main.sql` ใน branch **`smf01/5s-round2`** (5S รอบ 2 · ตรวจผล+ย้อนกลับอยู่หัวไฟล์)
+  2. `supabase/migrations/20261205c_act08_elec_bill_main.sql` ใน branch **`smf01/cfo-elec-bill`** (CFO บิลค่าไฟ · ตาราง `act08_meter` `act08_elec_bill` · rpc `act08_bill_post` · bucket `act-cfo` · ตรวจผล+ย้อนกลับอยู่หัวไฟล์)
+  · ลงเสร็จเขียนต่อท้ายบรรทัดนี้ว่า "✅ ลงแล้ว" — smf01 จะตรวจผล แล้ว merge + deploy เอง · edge `cfo-bill-ocr` ลงแล้ว (ต้องตั้ง secret `ANTHROPIC_API_KEY` ปุ่มสแกนบิลถึงจะใช้ได้ · ไม่ตั้ง = กรอกมือได้ปกติ)
+
 - Store Usage → งาน e-Workflow ลากวาง (04/12): Store Usage ต้องเพิ่ม record ชนิดใหม่ (`su_booking` · `su_request`) ใน `wf_request_publish()` ต่อจาก `four_m`/`wi_doc` — ขอทำหลังงานลากวางลง DB แล้ว · แจ้งในนี้เมื่อปลดจอง · ✅ **04/12 ปลดแล้ว** (งานลากวางลง DB แล้ว · `wf_request_publish()` ตัวปัจจุบันมีด่าน `wf_check_when` — สร้างทับต้องคงบรรทัดนั้นไว้)
 
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น
