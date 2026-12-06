@@ -35,13 +35,20 @@ const thumb = { width: 44, height: 44, borderRadius: 8, objectFit: 'cover', bord
 const NoImg = () => <div style={{ ...thumb, display: 'grid', placeItems: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--bg2)' }}>{tr('ไม่มีรูป')}</div>;
 const MAX_SHOWN = 300;
 const ST_LABEL = { over: 'เกิน MAX', short: 'หมด', risk: 'ต่ำกว่า MIN', wait_pr: 'ถึง MIN รอ PR', normal: 'ปกติ' };
+const ST_FILE = { over: 'Over', short: 'Short', risk: 'Risk', wait_pr: 'Wait PR', normal: 'Normal' };   // คำในชีตสโตร์ (สูตรเดียวกัน stockStatus)
 const Note = ({ tone = 'info', children }) => <NoticeBar tone={tone} style={{ marginBottom: 0 }}>{children}</NoticeBar>;
 
-/* ═════════════ วัสดุ + รูป ═════════════ */
+/* ═════════════ วัสดุ + รูป ═════════════
+   รูป 1:1 (ครอปสี่เหลี่ยม 640px webp) · รูปผูกกับ "รายการวัสดุ" (MAT) ⇒ ทุก CC ที่ใช้ MAT เดียวกันเห็นรูปเดียวกันเอง
+   06/12 (user "มีแบบเลือกหลายรายการ แล้วอัปรูปได้ไหม เช่น ถุงมือ"): ติ๊กหลายแถว / "เลือกทั้งหมดที่ค้นเจอ" → อัปรูปเดียวใช้ร่วมกัน
+   · ไฟล์เดียวหลายแถวชี้ path เดียวกัน ⇒ ลบไฟล์เก่าได้เฉพาะที่ไม่มีแถวอื่นชี้อยู่แล้ว และหลังอัปเดตแถวครบ */
+const IMG_CHUNK = 100;
 export function ItemsSetting({ isStore, tick, q, onLoaded }) {
   const [state, setState] = useState({ rows: null, err: '' });
   const [my, setMy] = useState(0);
   const [sel, setSel] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());
+  const [target, setTarget] = useState([]);      // id ที่จะได้รูปจากไฟล์ที่กำลังครอป
   const [crop, setCrop] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
@@ -61,31 +68,64 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
   const shown = hit.slice(0, MAX_SHOWN);
   const withImg = rows.filter(r => r.image_path).length;
   const cur = sel ? rows.find(r => r.id === sel) : null;
+  const pickedRows = rows.filter(r => picked.has(r.id));
+  const togglePick = (id) => setPicked(s => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
+  const allShownPicked = shown.length > 0 && shown.every(r => picked.has(r.id));
 
+  /** ลบไฟล์เก่าที่ไม่มีแถวไหนชี้แล้ว (หลังอัปเดตแถวสำเร็จเท่านั้น) */
+  const dropOrphans = async (ids, oldPaths) => {
+    const idSet = new Set(ids);
+    const still = new Set(rows.filter(r => !idSet.has(r.id) && r.image_path).map(r => r.image_path));
+    const orphan = [...new Set(oldPaths)].filter(p => p && !still.has(p));
+    if (orphan.length) await supabase.storage.from(SU_BUCKET).remove(orphan);
+  };
+  /** เขียน image_path ให้หลายแถว (ทีละก้อน) · คืนจำนวนแถวที่อัปเดตได้จริง */
+  const setPathFor = async (ids, path, label) => {
+    let done = 0;
+    for (let i = 0; i < ids.length; i += IMG_CHUNK) {
+      const part = ids.slice(i, i + IMG_CHUNK);
+      const res = await supabase.from('su_items').update({ image_path: path }).in('id', part).select('id');
+      if (!checkWriteRows(res, label)) return done;
+      done += (res.data || []).length;
+    }
+    return done;
+  };
+
+  const startUpload = (ids) => { setTarget(ids); fileRef.current?.click(); };
   const upload = async (file) => {
-    if (!cur || !file) return;
+    const ids = target.filter(id => rows.some(r => r.id === id));
+    if (!ids.length || !file) return;
+    const first = rows.find(r => r.id === ids[0]);
     setBusy(true);
-    const path = `items/${cur.mat_no}-${Date.now()}.webp`;
+    const path = `items/${first.mat_no}-${Date.now()}.webp`;
     const up = await supabase.storage.from(SU_BUCKET).upload(path, file, uploadOpts({ contentType: file.type }));
     if (up.error) { setBusy(false); toast.error(`${tr('อัปโหลดรูปไม่สำเร็จ')}: ${up.error.message}`); return; }
-    const old = cur.image_path;
-    const res = await supabase.from('su_items').update({ image_path: path }).eq('id', cur.id).select('id');
+    const oldPaths = rows.filter(r => ids.includes(r.id)).map(r => r.image_path);
+    const done = await setPathFor(ids, path, tr('บันทึกรูปวัสดุ'));
     setBusy(false);
-    if (!checkWriteRows(res, tr('บันทึกรูปวัสดุ'))) return;
-    if (old) await supabase.storage.from(SU_BUCKET).remove([old]);
-    toast.success(`${tr('บันทึกรูป')} ${cur.name} ${tr('แล้ว')}`);
+    if (done === ids.length) {
+      await dropOrphans(ids, oldPaths);
+      toast.success(ids.length === 1 ? `${tr('บันทึกรูป')} ${first.name} ${tr('แล้ว')}` : `${tr('บันทึกรูปให้')} ${ids.length} ${tr('รายการแล้ว')}`);
+      setPicked(new Set());
+    } else if (done > 0) {
+      toast.error(`${tr('บันทึกรูปได้')} ${done} ${tr('จาก')} ${ids.length} ${tr('รายการ — ที่เหลือลองใหม่')}`);
+    }
+    setTarget([]);
     setMy(x => x + 1);
   };
-  const removeImg = async () => {
-    if (!cur?.image_path) return;
-    if (!await askConfirm({ title: tr('ลบรูปวัสดุ'), message: `${cur.name} (MAT ${cur.mat_no})`, okLabel: tr('ลบรูป'), danger: true })) return;
+  const removeImg = async (ids) => {
+    const list = rows.filter(r => ids.includes(r.id) && r.image_path);
+    if (!list.length) return;
+    if (!await askConfirm({ title: tr('ลบรูปวัสดุ'), message: list.length === 1 ? `${list[0].name} (MAT ${list[0].mat_no})` : `${list.length} ${tr('รายการ')}`, okLabel: tr('ลบรูป'), danger: true })) return;
     setBusy(true);
-    const old = cur.image_path;
-    const res = await supabase.from('su_items').update({ image_path: null }).eq('id', cur.id).select('id');
+    const lid = list.map(r => r.id);
+    const done = await setPathFor(lid, null, tr('ลบรูปวัสดุ'));
     setBusy(false);
-    if (!checkWriteRows(res, tr('ลบรูปวัสดุ'))) return;
-    await supabase.storage.from(SU_BUCKET).remove([old]);
-    toast.success(tr('ลบรูปแล้ว'));
+    if (done === lid.length) {
+      await dropOrphans(lid, list.map(r => r.image_path));
+      toast.success(`${tr('ลบรูปแล้ว')} ${lid.length} ${tr('รายการ')}`);
+      setPicked(new Set());
+    }
     setMy(x => x + 1);
   };
 
@@ -94,41 +134,63 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {state.err && <Note tone="bad">{tr('โหลดทะเบียนวัสดุไม่สำเร็จ:')} {state.err}</Note>}
       {!isStore && <Note>{tr('ดูอย่างเดียว — อัป/ลบรูปวัสดุได้เฉพาะสโตร์ (สิทธิ์ su:store)')}</Note>}
+      <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
+        onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setCrop(f); else setTarget([]); }} />
+      {crop && (
+        <ImageCropModal file={crop} aspect={1} outputSize={640} webp allowGif={false}
+          title={target.length > 1 ? `${tr('จัดรูปให้อยู่ในกรอบ 1:1 — ใช้กับ')} ${target.length} ${tr('รายการ')}` : tr('จัดรูปวัสดุให้อยู่ในกรอบ 1:1')}
+          onCancel={() => { setCrop(null); setTarget([]); }} onConfirm={(f) => { setCrop(null); if (f) upload(f); else setTarget([]); }} />
+      )}
+      {isStore && (
+        <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <b style={{ fontSize: 13 }}>{tr('เลือกแล้ว')} {picked.size} {tr('รายการ')}</b>
+          <button className="pg-btn primary" disabled={busy || !picked.size} onClick={() => startUpload([...picked])}>{tr('อัปรูปให้ที่เลือก (1:1)')}</button>
+          <button className="pg-btn" disabled={busy || !pickedRows.some(r => r.image_path)} onClick={() => removeImg([...picked])}>{tr('ลบรูปที่เลือก')}</button>
+          <button className="pg-btn" disabled={busy || !hit.length} onClick={() => setPicked(s => new Set([...s, ...hit.map(r => r.id)]))}>
+            {n ? `${tr('เลือกทั้งหมดที่ค้นเจอ')} (${hit.length})` : tr('เลือกทั้งหมด')}
+          </button>
+          {picked.size > 0 && <button className="pg-btn" disabled={busy} onClick={() => setPicked(new Set())}>{tr('ล้างที่เลือก')}</button>}
+          <span style={muted}>{tr('เช่น ค้นคำว่า "ถุงมือ" ด้วยปุ่ม 🔍 → เลือกทั้งหมดที่ค้นเจอ → อัปรูปครั้งเดียว · รูปผูกกับรายการวัสดุ ทุก CC ที่ใช้รายการนั้นเห็นรูปเดียวกัน')}</span>
+        </div>
+      )}
       {cur && (
         <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
           {cur.image_path ? <AttachImage url={suImageUrl(cur.image_path)} title={cur.name} alt={cur.name} maxHeight={140} lazy={false} /> : <div style={{ ...thumb, width: 140, height: 140, display: 'grid', placeItems: 'center', ...muted }}>{tr('ไม่มีรูป')}</div>}
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={{ fontWeight: 800 }}>{cur.name}</div>
             <div style={muted}><span style={{ fontFamily: 'var(--font-mono, monospace)' }}>MAT {cur.mat_no}</span> · {cur.uom} · {tr('ราคา')} {fmt(cur.unit_price)}</div>
-            {isStore && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button className="pg-btn primary" disabled={busy} onClick={() => fileRef.current?.click()}>{cur.image_path ? tr('เปลี่ยนรูป') : tr('เพิ่มรูป')}</button>
-                {cur.image_path && <button className="pg-btn" disabled={busy} onClick={removeImg}>{tr('ลบรูป')}</button>}
-                <button className="pg-btn" onClick={() => setSel(null)}>{tr('ปิด')}</button>
-              </div>
-            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {isStore && <button className="pg-btn primary" disabled={busy} onClick={() => startUpload([cur.id])}>{cur.image_path ? tr('เปลี่ยนรูป') : tr('เพิ่มรูป')}</button>}
+              {isStore && cur.image_path && <button className="pg-btn" disabled={busy} onClick={() => removeImg([cur.id])}>{tr('ลบรูป')}</button>}
+              <button className="pg-btn" onClick={() => setSel(null)}>{tr('ปิด')}</button>
+            </div>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
-            onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setCrop(f); }} />
-          {crop && (
-            <ImageCropModal file={crop} aspect={1} outputSize={640} webp allowGif={false} title={tr('จัดรูปวัสดุให้อยู่ในกรอบสี่เหลี่ยม')}
-              onCancel={() => setCrop(null)} onConfirm={(f) => { setCrop(null); if (f) upload(f); }} />
-          )}
         </div>
       )}
       <div style={muted}>
         {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการ')} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา 🔍 เพื่อหาที่เหลือ')}` : ''}`}
-        {isStore ? ` · ${tr('กดแถวเพื่อเพิ่ม/เปลี่ยนรูป')}` : ''}
+        {isStore ? ` · ${tr('ติ๊กช่องหน้าแถวเพื่อเลือกหลายรายการ · กดแถวเพื่อดู/เปลี่ยนรูปทีละรายการ')}` : ''}
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
+            {isStore && (
+              <th style={{ ...th, width: 36 }}>
+                <input type="checkbox" checked={allShownPicked} aria-label={tr('เลือกทุกแถวที่แสดง')}
+                  onChange={() => setPicked(s => { const x = new Set(s); shown.forEach(r => (allShownPicked ? x.delete(r.id) : x.add(r.id))); return x; })} />
+              </th>
+            )}
             <th style={th}>{tr('รูป')}</th><th style={th}>{tr('วัสดุ')}</th><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('หน่วย')}</th>
             <th style={{ ...th, textAlign: 'right' }}>{tr('ราคา/หน่วย')}</th><th style={th}>{tr('ที่เก็บ')}</th>
           </tr></thead>
           <tbody>{shown.map(r => (
             <tr key={r.id} onClick={() => setSel(r.id)} aria-selected={sel === r.id}
-              style={{ cursor: 'pointer', background: sel === r.id ? 'var(--accent-dim)' : undefined }}>
+              style={{ cursor: 'pointer', background: sel === r.id ? 'var(--accent-dim)' : picked.has(r.id) ? 'var(--bg2)' : undefined }}>
+              {isStore && (
+                <td style={td} onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`${tr('เลือก')} ${r.name}`} />
+                </td>
+              )}
               <td style={td}>{r.image_path ? <img src={suImageUrl(r.image_path)} alt={r.name} loading="lazy" style={thumb} /> : <NoImg />}</td>
               <td style={td}><div style={{ fontWeight: 600 }}>{r.name}</div><div style={{ ...muted, fontSize: 11, fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.mat_no}</div></td>
               <td style={td}>{r.kind === 'ppe' ? 'PPE' : tr('วัสดุสิ้นเปลือง')}</td>
@@ -142,8 +204,9 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
   );
 }
 
-/* ═════════════ MAX/MIN ตามรายการ (06/12 รอบ 2 · user "Costcenter ค่า Max Min ต้อง Set ตามค่ารายการ") ═════════════
-   ไม่ต้องเลือก CC ก่อน — ตาราง "รายการ × CC" ทั้งโรงงาน เรียงตามรายการ (CC ที่ใช้รายการเดียวกันอยู่ติดกัน) · เลือก CC ด้านบน = กรองเหลือ CC นั้น
+/* ═════════════ MAX/MIN (06/12 รอบ 3 · user ส่งรูปชีต ms_usage "ตารางต้องจัดแบบนี้ จัดแบบ costcenter ไม่ได้งง") ═════════════
+   ไม่ต้องเลือก CC ก่อน — 1 แถว = CC × รายการ เรียงตาม Cost Center แล้วชื่อรายการ · คอลัมน์ตามชีต: section · costcenter · material ·
+   รายละเอียด · หน่วย · ราคา · MIN · คงเหลือ · MAX · สถานะ · เลือก CC ด้านบน = กรองเหลือ CC นั้น
    สิทธิ์ตัดสินรายแถว (CC ของแถว) — `canRow(cc)` จากหน้าแม่ ตรรกะเดียวกับ su_can_minmax() */
 const MM_SHOWN = 300;
 export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
@@ -155,7 +218,7 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
   useEffect(() => {
     let alive = true;
     fetchAllPages(() => {
-      let qy = supabase.from('su_cc_items').select('id, cost_center, dept_label, item_id, max_qty, min_qty, on_hand, su_items(mat_no, name, uom)');
+      let qy = supabase.from('su_cc_items').select('id, cost_center, dept_label, item_id, max_qty, min_qty, on_hand, su_items(mat_no, name, uom, unit_price)');
       if (cc) qy = qy.eq('cost_center', cc);
       return qy;
     }).then(res => {
@@ -170,7 +233,7 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
   const n = q.trim().toLowerCase();
   const all = useMemo(() => (loading ? [] : state.rows)
     .filter(r => !n || `${r.su_items?.name} ${r.su_items?.mat_no} ${r.cost_center} ${r.dept_label || ''}`.toLowerCase().includes(n))
-    .sort((a, b) => String(a.su_items?.name || '').localeCompare(String(b.su_items?.name || ''), 'th') || String(a.cost_center).localeCompare(String(b.cost_center))),
+    .sort((a, b) => String(a.cost_center).localeCompare(String(b.cost_center)) || String(a.su_items?.name || '').localeCompare(String(b.su_items?.name || ''), 'th')),
   [state.rows, loading, n]);
   const rows = all.slice(0, MM_SHOWN);
   const dirty = Object.keys(edit);
@@ -207,7 +270,7 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
       {!loading && !anyEdit && rows.length > 0 && <Note>{tr('ดูอย่างเดียว — แก้ MAX/MIN ได้: สโตร์ · Admin ของ CC (Setting › ผู้เบิก) · CC ที่ยังไม่แต่งตั้ง Admin = ผู้มีสิทธิ์ su:book ที่ CC อยู่ในขอบเขต')}</Note>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={muted}>
-          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('รายการ × CC')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย 🔍 (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
+          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย 🔍 (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
           {dirty.length ? ` · ${tr('แก้ค้าง')} ${dirty.length}` : ''}
         </span>
         {anyEdit && <button className="pg-btn primary" disabled={busy || !dirty.length} onClick={save}>{tr('บันทึก MAX/MIN')}</button>}
@@ -216,24 +279,29 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
-            <th style={th}>{tr('วัสดุ')}</th><th style={th}>Cost Center</th><th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th>
-            <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={{ ...th, textAlign: 'right' }}>MIN</th><th style={th}>{tr('สถานะ (ตามค่าที่แก้)')}</th>
+            <th style={th}>Section</th><th style={th}>Cost Center</th><th style={th}>Material</th><th style={th}>{tr('รายละเอียด')}</th>
+            <th style={th}>{tr('หน่วย')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ราคา')}</th>
+            <th style={{ ...th, textAlign: 'right' }}>MIN</th><th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th>
+            <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={th}>{tr('สถานะ')}</th>
           </tr></thead>
           <tbody>{rows.map((r, i) => {
-            const same = i > 0 && rows[i - 1].item_id === r.item_id;
+            const newCc = i === 0 || rows[i - 1].cost_center !== r.cost_center;
             const can = canRow(r.cost_center);
             const mx = val(r, 'max'), mn = val(r, 'min');
             const st = stockStatus({ onHand: r.on_hand, max: mx === '' ? null : Number(mx), min: mn === '' ? null : Number(mn) });
+            const cell = newCc ? { ...td, borderTop: '2px solid var(--border2)' } : td;
             return (
               <tr key={r.id} style={{ background: edit[r.id] ? 'var(--amber-dim)' : undefined }}>
-                <td style={{ ...td, borderTop: same ? 'none' : undefined }}>
-                  {!same && <><div style={{ fontWeight: 600 }}>{r.su_items?.name || '—'}</div><div style={{ ...muted, fontSize: 11, fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.su_items?.mat_no} · {r.su_items?.uom}</div></>}
-                </td>
-                <td style={td}><div style={{ fontWeight: 600 }}>{r.cost_center}</div>{r.dept_label && <div style={{ ...muted, fontSize: 11 }}>{r.dept_label}</div>}</td>
-                <td style={num}>{fmt(r.on_hand)}</td>
-                <td style={num}>{can ? <input style={{ ...inp, width: 80, textAlign: 'right' }} type="number" min="0" value={mx} onChange={e => setVal(r, 'max', e.target.value)} aria-label="MAX" /> : fmt(r.max_qty)}</td>
-                <td style={num}>{can ? <input style={{ ...inp, width: 80, textAlign: 'right' }} type="number" min="0" value={mn} onChange={e => setVal(r, 'min', e.target.value)} aria-label="MIN" /> : fmt(r.min_qty)}</td>
-                <td style={{ ...td, ...muted }}>{st ? tr(ST_LABEL[st] || st) : '—'}</td>
+                <td style={{ ...cell, ...muted }}>{r.dept_label || '—'}</td>
+                <td style={{ ...cell, fontWeight: 600, fontFamily: 'var(--font-mono, monospace)' }}>{r.cost_center}</td>
+                <td style={{ ...cell, fontFamily: 'var(--font-mono, monospace)' }}>{r.su_items?.mat_no || '—'}</td>
+                <td style={cell}>{r.su_items?.name || '—'}</td>
+                <td style={cell}>{r.su_items?.uom || '—'}</td>
+                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{r.su_items?.unit_price == null ? '—' : fmt(r.su_items.unit_price)}</td>
+                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{can ? <input style={{ ...inp, width: 72, textAlign: 'right' }} type="number" min="0" value={mn} onChange={e => setVal(r, 'min', e.target.value)} aria-label="MIN" /> : fmt(r.min_qty)}</td>
+                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{fmt(r.on_hand)}</td>
+                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{can ? <input style={{ ...inp, width: 72, textAlign: 'right' }} type="number" min="0" value={mx} onChange={e => setVal(r, 'max', e.target.value)} aria-label="MAX" /> : fmt(r.max_qty)}</td>
+                <td style={{ ...cell, ...muted }}>{st ? `${ST_FILE[st] || st} · ${tr(ST_LABEL[st] || st)}` : '—'}</td>
               </tr>
             );
           })}</tbody>
