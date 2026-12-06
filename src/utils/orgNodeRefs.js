@@ -60,12 +60,13 @@ const CC = { tbl: 'cost_centers', col: 'section', label: 'รหัสศูน�
 const KYT = (col) => ({ tbl: 'act04_group', col, label: 'ทีม KYT' });
 /* 💡 06/12 ใบ Kaizen (act05_kaizen) ตรึงส่วนงาน/แผนกผู้เสนอ ณ วันส่ง (orgKey แบบ employees) — loop smf01 */
 const KAIZEN = (col) => ({ tbl: 'act05_kaizen', col, label: 'ใบ Kaizen' });
+const QCC = (col) => ({ tbl: 'act06_qcc', col, label: 'โครงการ QCC' });
 export const ORG_TEXT_REF = {
   section:    { employees: ['section'],    profiles: ['section'], profileArrays: ['sections'],
-                extra: [CC, KPI('section'), KYT('section'), KAIZEN('section')] },
+                extra: [CC, KPI('section'), KYT('section'), KAIZEN('section'), QCC('section')] },
   department: { employees: ['department'],  profiles: [],          profileArrays: [],
                 extra: [{ tbl: 'shift_schedules', col: 'dept_name', label: 'ตารางกะ' },
-                        CC, KPI('department'), KYT('department'), KAIZEN('department')] },
+                        CC, KPI('department'), KYT('department'), KAIZEN('department'), QCC('department')] },
   line:       { employees: ['group_name'], profiles: [],           profileArrays: [], extra: [] },
   team:       { employees: ['team'],        profiles: ['team'],    profileArrays: [], extra: [] },
 };

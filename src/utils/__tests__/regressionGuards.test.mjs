@@ -12165,6 +12165,7 @@ const UPLOAD_SITES = {
   'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/activityKyt/useEditKyt.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปแสดงการทำงาน KYT) + วิดีโอ KYT บีบไม่ได้ ⇒ assertKytVideo ตรวจชนิด + ≤ 10 MB ก่อนอัป (bucket ส่วนตัว act-kyt ตั้งเพดานเดียวกัน · user เคาะ 06/12 · smf01)', tokens: ['ImageCropModal', 'assertKytVideo'] },
   'src/pages/activityKaizen/KaizenModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปก่อน/หลังปรับปรุง Kaizen · bucket ส่วนตัว act-kaizen · 06/12 · smf01)', tokens: ['ImageCropModal'] },
+  'src/pages/activityQcc/QccModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูป 4 ช่องของโครงการ QCC · bucket ส่วนตัว act-qcc · 06/12 · smf01)', tokens: ['ImageCropModal'] },
   'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
 
   /* ── helper กลางของแต่ละสายงาน (รับ File แล้วบีบเองในไฟล์) ───────────────── */
