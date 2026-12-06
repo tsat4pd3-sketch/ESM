@@ -21347,7 +21347,6 @@ const EN = {
   'Store Usage — วัสดุสิ้นเปลือง + PPE': 'Store Usage — consumables + PPE',
   'Asset Usage — วัสดุสิ้นเปลือง + PPE': 'Asset Usage — consumables + PPE',
   'Store Usage (วัสดุสิ้นเปลือง/PPE)': 'Store Usage (consumables/PPE)',
-  'Store Usage เบิก-จ่าย (วัสดุสิ้นเปลือง/PPE)': 'Store Usage issue/withdraw (consumables/PPE)',
   'นำเข้า Stock Usage': 'Import Stock Usage',
   'ในไฟล์สโตร์:': 'In store file:',
   'ทุก Cost Center — พิมพ์รหัส/ชื่อเพื่อเลือก': 'All cost centers — type code/name to pick',
