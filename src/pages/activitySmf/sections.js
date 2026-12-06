@@ -4,6 +4,7 @@ import { tr } from '../../utils/i18n';
 import { fmtDate } from '../../utils/dateFormat';
 import { stamp } from '../activity5s/sections';
 import { KPI_BETTER, SITE_STATUS } from './sites.js';
+import { isPinProject } from './stdOee.js';
 import { COMMITTEE_ROLES, STATUS, SUB_ROLES, TARGET_TYPES, TEAM_TYPES, labelOf, roleLabel, teamKey } from './labels.js';
 
 const num = (v) => (v === '' || v == null ? null : Number(v));
@@ -15,6 +16,8 @@ const nextSort = (rows, pick = () => true) => Math.max(0, ...rows.filter(pick).m
 export function sectionsFor(ctx) {
   const projName = (code) => (code ? (ctx.projects.find(p => p.code === code)?.name || code) : '');
   const projectOpts = ctx.projects.map(p => ({ value: p.code, label: p.name }));
+  /* จุดบนผัง = เฉพาะโครงการที่มีหมุด (OEE · Energy · Vision · user 06/12) */
+  const pinOpts = projectOpts.filter(o => isPinProject(o.value));
   return {
     project: {
       dbTable: 'act03_project', key: 'act_project', yearly: true,
@@ -63,7 +66,7 @@ export function sectionsFor(ctx) {
         { key: 'x', label: 'บนผัง', width: 90, render: (r) => (r.x != null ? tr('วางแล้ว') : tr('ยังไม่วาง')) },
       ],
       fields: [
-        { key: 'project_code', label: 'โครงการ', type: 'select', options: projectOpts, required: true },
+        { key: 'project_code', label: 'โครงการ', type: 'select', options: pinOpts, required: true },
         { key: 'name', label: 'ชื่อจุด', required: true, placeholder: 'เช่น Vision ตรวจรอยเชื่อม SW-10' },
         { key: 'line_name', label: 'ไลน์', type: 'line' },
         { key: 'status', label: 'สถานะ', type: 'select', options: SITE_STATUS, required: true },
@@ -71,17 +74,19 @@ export function sectionsFor(ctx) {
         { key: 'kpi_unit', label: 'หน่วย', placeholder: 'เช่น %' },
         { key: 'kpi_target', label: 'เป้า', type: 'number' },
         { key: 'kpi_better', label: 'ทิศทาง', type: 'select', options: KPI_BETTER, required: true },
+        { key: 'smed_target_min', label: 'เป้าเปลี่ยนแม่พิมพ์ (นาที/ครั้ง)', type: 'number', placeholder: 'จอ Std OEE · ว่าง = ไม่มีเป้า' },
         { key: 'owner_code', label: 'ผู้รับผิดชอบ', type: 'person', codeKey: 'owner_code', nameKey: 'owner_name', wide: true },
         { key: 'sort_no', label: 'ลำดับ', type: 'number' },
         { key: 'note', label: 'หมายเหตุ', wide: true },
       ],
-      blank: (year, rows) => ({ year, project_code: ctx.projects[0]?.code || '', name: '', line_name: '', status: 'Plan', kpi_name: '', kpi_unit: '', kpi_target: '', kpi_better: 'up', owner_code: '', owner_name: '', sort_no: String(nextSort(rows)), note: '' }),
+      blank: (year, rows) => ({ year, project_code: pinOpts[0]?.value || '', name: '', line_name: '', status: 'Plan', kpi_name: '', kpi_unit: '', kpi_target: '', kpi_better: 'up', smed_target_min: '', owner_code: '', owner_name: '', sort_no: String(nextSort(rows)), note: '' }),
       toRow: (f) => ({
         year: Number(f.year), project_code: f.project_code, name: f.name.trim(), line_name: txt(f.line_name), status: f.status,
-        kpi_name: txt(f.kpi_name), kpi_unit: txt(f.kpi_unit), kpi_target: num(f.kpi_target), kpi_better: f.kpi_better || 'up',
+        kpi_name: txt(f.kpi_name), kpi_unit: txt(f.kpi_unit), kpi_target: num(f.kpi_target), kpi_better: f.kpi_better || 'up', smed_target_min: num(f.smed_target_min),
         owner_code: txt(f.owner_code), owner_name: txt(f.owner_name), sort_no: num(f.sort_no) ?? 1, note: txt(f.note),
       }),
-      check: (f) => (f.kpi_target !== '' && f.kpi_target != null && !Number.isFinite(Number(f.kpi_target)) ? 'เป้าต้องเป็นตัวเลข' : null),
+      check: (f) => (f.kpi_target !== '' && f.kpi_target != null && !Number.isFinite(Number(f.kpi_target)) ? 'เป้าต้องเป็นตัวเลข'
+        : f.smed_target_min !== '' && f.smed_target_min != null && !(Number(f.smed_target_min) > 0 && Number(f.smed_target_min) <= 1440) ? 'เป้าเปลี่ยนแม่พิมพ์ต้องเป็นนาที 1–1440' : null),
       name: (r) => r.name,
       search: (r) => `${r.name} ${projName(r.project_code)} ${r.line_name || ''} ${r.kpi_name || ''} ${r.owner_name || ''}`,
     },

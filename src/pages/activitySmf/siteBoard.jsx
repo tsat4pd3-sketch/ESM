@@ -15,6 +15,7 @@ import { FormModal, Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { labelOf } from './labels.js';
 import OeeLinePanel from './oeeLinePanel';
+import StdOeePanel from './stdOeePanel';
 import { ACTION_STATUS, SITE_STATUS, actionSummary, checkAction, isOverdue, kpiJudge, latestKpi, pinState, projectIcon, toneOf } from './sites.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
@@ -53,7 +54,10 @@ const KPI_CFG = {
 
 export default function SiteBoard({ site, projectName, actions, kpis, canEdit, today, year, reload, onBack }) {
   const [sp, setSp] = useSearchParams();
-  const view = sp.get('view') === 'action' ? 'action' : 'monitor';
+  /* 06/12 จุด OEE: กดหมุดแล้วเปิดจอ Std OEE ก่อน (user "คลิกเข้าไปจะเป็น OEE") · Monitor = ตัวชี้วัดรายเดือน/ปี · Action เหมือนเดิม */
+  const isOee = site.project_code === 'oee';
+  const views = [...(isOee ? [{ value: 'oee', label: 'Std OEE' }] : []), { value: 'monitor', label: 'Monitor' }, { value: 'action', label: 'Action' }];
+  const view = views.some(v => v.value === sp.get('view')) ? sp.get('view') : views[0].value;
   const setView = (v) => { const n = new URLSearchParams(sp); n.set('view', v); setSp(n, { replace: true }); };
   const [picked, setPicked] = useState(null);
   const [form, setForm] = useState(null);     // { kind: 'action'|'kpi', mode, value, id }
@@ -130,8 +134,10 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
         <Chip tone={toneOf(SITE_STATUS, site.status)}>{tr(labelOf(SITE_STATUS, site.status))}</Chip>
         {pin.reason && <Chip tone={pin.tone}>⚠ {tr(pin.reason)}</Chip>}
         <div style={{ flex: 1 }} />
-        <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={[{ value: 'monitor', label: tr('Monitor') }, { value: 'action', label: tr('Action') }]} />
+        <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={views.map(v => ({ ...v, label: tr(v.label) }))} />
       </div>
+
+      {view === 'oee' && <StdOeePanel site={site} />}
 
       {/* 📈 06/12 จุดโปรเจค OEE ที่ผูกไลน์ = แผง 5 ตัวชี้วัดบริษัทจากข้อมูลผลิตจริง (Man Power · SPH · Downtime · Quality · SMED) */}
       {view === 'monitor' && site.project_code === 'oee' && site.line_name && <OeeLinePanel lineName={site.line_name} year={year} />}

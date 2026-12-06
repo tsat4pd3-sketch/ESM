@@ -47,7 +47,8 @@ export const DASH_SECTIONS = [
 export const SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'project',  label: 'โครงการ' },
-  { key: 'site',     label: 'จุดโปรเจค' },       // 05/12 · ทะเบียนจุดบนผัง (act03_site) · วางหมุดที่ Dashboard → Layout โรงงาน
+  { key: 'site',     label: 'จุดโปรเจค' },       // 05/12 · ทะเบียนจุดบนผัง (act03_site)
+  { key: 'layout',   label: 'Layout' },          // 06/12 · วางหมุด OEE/Energy/Vision บนผัง + รูปไลน์ + จุดเครื่อง (layoutSetting.jsx · ย้ายมาจาก Dashboard)
   { key: 'plan',     label: 'แผนงาน' },
   { key: 'team',     label: 'ทีม' },
 ];

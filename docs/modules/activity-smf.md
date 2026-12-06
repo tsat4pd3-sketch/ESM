@@ -14,9 +14,9 @@
   · `act03_site` จุดติดตั้ง รายปี · `project_code` = `act03_project.code` ของปีนั้น (จับคู่ด้วยข้อความ) · `x`/`y` = % ของรูปผัง (ว่างทั้งคู่ = ยังไม่วาง · CHECK คู่กัน) · สถานะ Plan/Install/Running/Hold · KPI ชื่อ/หน่วย/เป้า/ทิศทาง
   · `act03_site_kpi` ค่า KPI รายเดือน (PK จุด+เดือน · `upsert onConflict act_site,month`)
   · `act03_action` Action ของจุด · Done ต้องมี `done_on` (CHECK) · FK `on delete restrict` ⇒ ลบจุดที่มี Action ไม่ได้ (ลบ Action ก่อน)
-- **หมุด** = วงกลม + ป้ายใต้ · **ไอคอน = โครงการ** (📈 oee · 🔧 tpm · 📷 vision) · **สี = สถานะ** ตัดสินที่ `pinState()` (`sites.js`) ที่เดียว:
+- **หมุด** = วงกลม + ป้ายใต้ · **ไอคอน = โครงการ** (📈 oee · ⚡ energy · 📷 vision · 🔧 tpm/🔁 workflow ไม่มีหมุด) · **สี = สถานะ** ตัดสินที่ `pinState()` (`sites.js`) ที่เดียว:
   หยุด/KPI ล่าสุดไม่ถึงเป้า = แดง · Action เกินกำหนด = เหลือง · ใช้งานจริง = เขียว · ที่เหลือ = ฟ้า · ผิดปกติต้องมีเหตุผลเป็นข้อความเสมอ
-- **วางหมุด** (`act_smf:manage`): เลือกจุดในช่อง "📍 วางหมุด" → คลิกบนผัง · เอาออกได้ · จุดที่ยังไม่วาง = กล่อง "ยังไม่วางบนผัง" (ห้ามหายเงียบ) · ทะเบียนจุดเพิ่ม/แก้ที่ **Setting → จุดโปรเจค** (ไลน์ใช้ `LineSelect` ผ่านช่องชนิด `line` ของ `FormModal`)
+- **วางหมุด** (`act_smf:manage`) — ⚠️ 06/12 ย้ายไป **Setting → Layout** แล้ว (Dashboard = ดู + คลิกเข้าอย่างเดียว · ดูหัวข้อ Std OEE ข้างล่าง) · จุดที่ยังไม่วาง = กล่อง "ยังไม่วางบนผัง" (ห้ามหายเงียบ) · ทะเบียนจุดเพิ่ม/แก้ที่ **Setting → จุดโปรเจค** (ไลน์ใช้ `LineSelect` ผ่านช่องชนิด `line` ของ `FormModal`)
 - **กดหมุด = Dashboard ย่อย** (`?site=<id>` · `siteBoard.jsx`) สลับ `?view=monitor|action`:
   · Monitor = ข้อมูลจุด · KPI 12 เดือนเทียบเป้า (`kpiJudge` · ไม่มีเป้า/ค่า = เทา ห้ามเดาเขียว) · สรุป Action (`actionSummary` · ไม่มีงาน = "–" ไม่ใช่ 0%) · ทางลัด OEE สดของไลน์ (`/line-oee?line=`)
   · Action = เพิ่ม/แก้ไข/ลบ (checkWrite/checkWriteRows · ลบถามยืนยัน) · "เกินกำหนด" คิดสดจาก `getWorkDate()`
@@ -36,3 +36,21 @@
 - ข้อสังเกตข้อมูล (`dataNotes`) ขึ้นบนจอ: %P ชน 100 ≥20% ของกะ · ปีนี้ไม่มีของเสียเลย · เช็คชื่อไม่ครบ · ไม่มีกลุ่ม setup
 - หมุดแรก: `OEE LINE A (800 Ton) · PD1` (act03_site 9a5ea5a4… · ตั้งโดย smf01 06/12 · พิกัด = กลางกรอบไลน์บนผัง)
 - ⚠️ กลุ่ม setup ของทะเบียนรวม "ปรับแม่พิมพ์ / ปรับ Clearance" ด้วย (Setup **& Adjustment** ตาม 6 Big Losses) ⇒ SMED เฉลี่ยรวมการปรับ · อยากได้เฉพาะเปลี่ยนแม่พิมพ์ = ย้ายประเภทนั้นออกจากกลุ่ม setup ที่ทะเบียน (กระทบกราฟ 6 Big Losses ด้วย)
+
+## 📈 จอ Std OEE + Setting › Layout + โครงการ Energy (2026-12-06 · คำสั่ง user · loop smf01)
+user: "Dashboard จะเป็น Layout โรงงาน คลิกเข้าไปจะเป็น OEE · Smart : OEE, Energy, Vision · Setting : Layout เพิ่มจุดสัญลักษณ์ · เชื่อม PLC ผ่าน Node-RED, HTTP · สร้างหน้า Std OEE ก่อน (ใกล้เคียง OEE 800Ton เดิม)"
+user เคาะ 4 ข้อ: ① ข้อมูลจากรายงานผลิตก่อน (PLC เติมทีหลัง จอไม่เปลี่ยน) ② อัปรูปไลน์ + ปักจุดเครื่อง (ไฟ = downtime เปิดค้างตอนนี้) ③ เพิ่มโครงการ Energy 2026 ④ วางหมุดย้ายไป Setting › Layout
+- **หมุดมีเฉพาะ OEE · Energy · Vision** — `PIN_PROJECTS` / `isPinProject()` (`stdOee.js`) ที่เดียว · ทะเบียนจุด (Setting → จุดโปรเจค) เลือกได้เฉพาะ 3 โครงการนี้
+- **กดหมุด OEE → `?view=oee` (ค่าเริ่ม) = จอ Std OEE** (`stdOeePanel.jsx`) · Monitor (ตัวชี้วัดรายปี) / Action ยังอยู่
+  · ซ้ายบน OEE วง + A/P/Q เทียบเป้า (`oee_targets` ไลน์→สายบน · ไม่มี = 90×90×99 + เขียนบอก) · SPH เป้า/จริง · Break Down นาที
+  · ขวาบน Live machine status = รูปไลน์ + ไฟจุดเครื่อง (`machineStates`) · ใบหยุดที่ชี้เครื่องไม่ตรงจุดไหน (เช่นลงที่แม่พิมพ์) = เขียน "หยุดอยู่ที่ …"
+  · ล่าง PART DATA + 4 กราฟ `StdBarChart` (Production Planning % ของแผน · Production Time นาทีต่อชนิด · Die Change นาที/ครั้ง + เป้า `smed_target_min` · Production Speed SPH ต่อพาร์ท) + ไทม์ไลน์กะเช้า 08–20 / ดึก 20–08
+- **สูตร** `stdOee.js` (เทส `__tests__/stdOee.test.mjs`) · ตัวโหลด `useStdOee.js` (useLiveBoard · topic `smf-std-oee`)
+  · 🔴 OEE/A/P/Q = `computeLiveOee` (กะเปิด · อาร์กิวเมนต์ชุดเดียวกับ /line-oee) / ค่า stamp (กะปิด) — **ไฟล์นี้ไม่คิด OEE**
+  · ยอดผลิต `producedTotalCount` · แผน `orderPlanQty` · ชิ้น→จังหวะ `collapsePairShots` · หมวด DT `dtCategoryOf` · ช่วงพัก `breakIntervalsIn` (กะที่ไม่รู้เวลาเลิก = ไม่วางพักแบบ `shift_end`)
+  · ชนิดบนไทม์ไลน์ (`dtKind`): six_big_loss `setup` = DIES CHANGE · หมวด planned = BREAK ON PLAN · `breakdown` = BREAKDOWN (แดง · กระพริบที่จุดเครื่อง) · ที่เหลือ = OTHER STOP
+  · SPH จริง = จังหวะ ÷ ชม.เดิน (runMin ของสูตร OEE) · เป้า = จังหวะ ÷ Σ(จังหวะ×CT) · พาร์ทไม่มี CT ตัดออกจากเป้า + เขียนชื่อ
+  · ยังไม่มี: MAINTENANCE / PRODUCTION PREPARE / NETWORK DISCONNECT (มาพร้อม PLC) · ปุ่ม Maintenance/Edit Part/NG ของจอเดิม → ใช้ลิงก์ไป /daily-report
+- **Setting → Layout** (`layoutSetting.jsx`): ① หมุดบนผังโรงงาน (ย้ายมาจาก Dashboard) ② รูปไลน์ของจุด → `act03_site.line_image` (บีบ `compressLayoutImage` · `act-public/smf/line/<act_site>/…` · ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) ③ จุดเครื่อง = เลือกจากทะเบียน DR `machines` ของไลน์ (equipment_kind machine · active) → คลิกบนรูป → `act03_site_point` (upsert `act_site,machine_no`)
+- **ตาราง/คอลัมน์ (MAIN · migration `20261206g_act03_std_oee_main.sql`):** `act03_site.line_image` · `act03_site.smed_target_min` · `act03_site_point` (RLS แบบ act03 · `act_smf:manage`) · โครงการ `energy` "Smart Energy" ปี 2026 · storage policy `act_public_smf_*` (เขียนใต้ `smf/` ด้วย `act_smf:manage`)
+- 🔌 **PLC (Node-RED → HTTP) รอบถัดไป** ตาม `docs/SCADA_REALTIME_DESIGN.md` — เติมสถานะ/จังหวะที่ `useStdOee.js` · จอไม่เปลี่ยน · ห้ามให้ PLC คิด OEE
