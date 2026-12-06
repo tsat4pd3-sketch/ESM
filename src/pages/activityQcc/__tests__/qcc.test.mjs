@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkHeader, checkReview, checkSubmit, costTotal, monthsBetween, normalizeForms, paretoRows, paybackMonths, progressPct, targetMet, topicScore } from '../qcc.js';
+import { checkHeader, checkReview, checkSubmit, costTotal, daySum, monthsBetween, normalizeForms, paretoRows, paybackMonths, progressPct, targetMet, topicScore } from '../qcc.js';
 
 test('monthsBetween — รวมทั้ง 2 ปลาย · ข้ามปี', () => {
   assert.equal(monthsBetween('2026-03-01', '2026-08-01'), 6);
@@ -59,4 +59,20 @@ test('ด่านหัวโครงการ / ส่ง / พิจาร�
   assert.equal(checkSubmit({ ...p, forms }), '');
   assert.equal(checkReview({ status: 'approved' }), '');
   assert.match(checkReview({ status: 'rejected', note: ' ' }), /ความเห็น/);
+});
+
+test('024 รายวัน — ผลรวม = บวกรายวัน · ช่องว่างไม่ใช่ 0 · ปิดรายวัน = ใช้ผลรวมที่กรอก', () => {
+  assert.equal(daySum([]), null);
+  assert.equal(daySum(['', null, '']), null);
+  assert.equal(daySum([5, '', '2.5', -1]), 7.5);
+  const on = normalizeForms({ '024': { daily: true, items: [{ name: 'a', value: 999, days: [10, '', 5] }, { name: 'b', days: [] }] } });
+  assert.equal(on['024'].items[0].value, 15);
+  assert.equal(on['024'].items[0].days.length, 30);
+  assert.equal(on['024'].items[0].days[1], null);
+  assert.equal(on['024'].items[1].value, 0);
+  const off = normalizeForms({ '024': { daily: false, items: [{ name: 'a', value: 12, days: [10, 5] }] } });
+  assert.equal(off['024'].items[0].value, 12);
+  assert.equal(off['024'].items[0].days, undefined);
+  const p = paretoRows({ '024': { daily: true, items: [{ name: 'x', value: 1, days: [3, 4] }, { name: 'y', days: [1] }] } });
+  assert.deepEqual(p.map(r => [r.name, r.value]), [['x', 7], ['y', 1]]);
 });

@@ -8,7 +8,7 @@ import ParetoChart from '../../components/ParetoChart';
 import { classifyAbc } from '../../utils/pareto';
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
-import { CRITERIA, FISH, STEPS, costTotal, monthsBetween, paretoRows, paybackMonths, targetMet, topicScore } from './qcc.js';
+import { CRITERIA, FISH, STEPS, SURVEY_DAYS, costTotal, daySum, monthsBetween, paretoRows, paybackMonths, targetMet, topicScore } from './qcc.js';
 
 const inp = { width: '100%', padding: '6px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const area = { ...inp, minHeight: 64, resize: 'vertical' };
@@ -175,6 +175,8 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
 
   if (code === '024') {
     const items = rowsOf(['024', 'items']);
+    const daily = Boolean(g(['024', 'daily']));
+    const dayIn = { ...inp, width: 46, padding: '4px 3px', textAlign: 'right', fontSize: 12 };
     return (
       <>
         <div style={grid(220)}>
@@ -182,19 +184,38 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
           <Field label="หน่วย">{I(['024', 'unit'], 'เช่น นาที/เดือน')}</Field>
           <Field label="อ้างอิงแหล่งที่มาของข้อมูล">{I(['024', 'source'], 'เช่น ใบรายงานการผลิตประจำวัน')}</Field>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('( ก่อนการแก้ไข เพื่อนำไปเปรียบเทียบกับผลหลังการแก้ไข · ฟอร์ม 025 พาเรโต้คำนวณจากตารางนี้ให้เอง )')}</div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text)', cursor: ro ? 'default' : 'pointer', width: 'fit-content' }}>
+          <input type="checkbox" checked={daily} disabled={ro} onChange={e => onSet(['024', 'daily'], e.target.checked)} />
+          {tr('กรอกรายวัน 1–30 (ผลรวมคิดให้เอง)')}
+        </label>
+        <div style={{ fontSize: 12, color: 'var(--text2)' }}>
+          {tr('( ก่อนการแก้ไข เพื่อนำไปเปรียบเทียบกับผลหลังการแก้ไข · ฟอร์ม 025 พาเรโต้คำนวณจากตารางนี้ให้เอง )')}
+          {daily && <> · {tr('ช่องว่าง = ไม่ได้บันทึก (ไม่นับเป็น 0)')}</>}
+        </div>
         <div style={wrap}>
           <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-            <thead><tr><th style={{ ...th, textAlign: 'left' }}>{tr('รายละเอียดปัญหาที่พบ')}</th><th style={{ ...th, width: 160 }}>{tr('ผลรวม')}</th><th style={{ ...th, width: 36 }} /></tr></thead>
+            <thead><tr>
+              <th style={{ ...th, textAlign: 'left', ...(daily ? { position: 'sticky', left: 0, zIndex: 1, minWidth: 200 } : {}) }}>{tr('รายละเอียดปัญหาที่พบ')}</th>
+              {daily && Array.from({ length: SURVEY_DAYS }, (_, d) => <th key={d} style={{ ...th, padding: '6px 2px', fontWeight: 400, fontSize: 11 }}>{d + 1}</th>)}
+              <th style={{ ...th, width: daily ? 90 : 160, ...(daily ? { position: 'sticky', right: 0, zIndex: 1 } : {}) }}>{tr('ผลรวม')}</th>{!daily && <th style={{ ...th, width: 36 }} />}
+            </tr></thead>
             <tbody>
-              {items.map((_, k) => (
+              {items.map((r, k) => (
                 <tr key={k}>
-                  <td style={td}>{I(['024', 'items', k, 'name'], '', { maxLength: 200 })}</td>
-                  <td style={td}>{N(['024', 'items', k, 'value'])}</td>
-                  <td style={tdc}><Del path={['024', 'items']} i={k} /></td>
+                  <td style={daily ? { ...td, position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 } : td}>
+                    {daily ? <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>{I(['024', 'items', k, 'name'], '', { maxLength: 200 })}<Del path={['024', 'items']} i={k} /></div> : I(['024', 'items', k, 'name'], '', { maxLength: 200 })}
+                  </td>
+                  {daily && Array.from({ length: SURVEY_DAYS }, (_, d) => (
+                    <td key={d} style={{ ...td, padding: '4px 1px' }}>
+                      <input style={dayIn} type="number" min="0" step="any" value={r?.days?.[d] ?? ''} disabled={ro} aria-label={`${r?.name || tr('รายการ')} ${tr('วันที่')} ${d + 1}`}
+                        onChange={e => { const days = Array.from({ length: SURVEY_DAYS }, (_, i) => r?.days?.[i] ?? ''); days[d] = e.target.value; onSet(['024', 'items', k, 'days'], days); }} />
+                    </td>
+                  ))}
+                  <td style={daily ? { ...tdn, fontWeight: 700, position: 'sticky', right: 0, background: 'var(--card)', zIndex: 1, boxShadow: 'inset 1px 0 0 var(--border)' } : td}>{daily ? (daySum(r?.days) == null ? '-' : money(daySum(r?.days))) : N(['024', 'items', k, 'value'])}</td>
+                  {!daily && <td style={tdc}><Del path={['024', 'items']} i={k} /></td>}
                 </tr>
               ))}
-              {!items.length && empty(3, 'ยังไม่มีรายการ')}
+              {!items.length && empty(daily ? SURVEY_DAYS + 2 : 3, 'ยังไม่มีรายการ')}
             </tbody>
           </table>
         </div>

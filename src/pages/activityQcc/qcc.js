@@ -41,6 +41,18 @@ const pick13 = (v) => (Number(v) >= 1 && Number(v) <= 3 ? Math.floor(Number(v)) 
 const list = (v, max, each) => (Array.isArray(v) ? v.slice(0, max).map(each) : []);
 const weeks = (v, max) => [...new Set(list(v, max, Number).filter(i => Number.isInteger(i) && i >= 0 && i < max))].sort((a, b) => a - b);
 
+/* 024 กรอกรายวัน 1–30 (06/12 · ตามชีตเดิม FM-QMR-024 "สำรวจปัญหาเดือน … 1…30 · ผลรวม") — ติ๊ก `daily` แล้ว ผลรวม = บวกรายวัน (ห้ามกรอกทับ)
+   ไม่ติ๊ก = กรอกผลรวมเองแบบเดิม · ช่องว่าง = ไม่ได้บันทึก (ไม่ใช่ 0) */
+export const SURVEY_DAYS = 30;
+const dayCell = (v) => (v === '' || v == null ? null : num(v));
+/** ผลรวมรายวัน · ไม่มีช่องที่กรอกเลย = null */
+export function daySum(days) {
+  const vals = (Array.isArray(days) ? days : []).slice(0, SURVEY_DAYS).map(dayCell).filter(v => v != null);
+  return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) * 100) / 100 : null;
+}
+/** ค่าของรายการ 024 ที่เข้าพาเรโต — โหมดรายวัน = ผลรวมรายวัน · ไม่งั้น = ผลรวมที่กรอก */
+export const surveyValue = (item, daily) => (daily ? (daySum(item?.days) ?? 0) : num(item?.value));
+
 /** จำนวนเดือนจาก 'YYYY-MM-01' ถึง 'YYYY-MM-01' (รวมทั้ง 2 ปลาย) · ไม่ครบ = 12 */
 export function monthsBetween(start, end) {
   const a = /^(\d{4})-(\d{2})/.exec(String(start || '')); const b = /^(\d{4})-(\d{2})/.exec(String(end || ''));
@@ -69,7 +81,12 @@ export function normalizeForms(f0, monthsCount = 12, final = true) {
     },
     '024': {
       month: t(f['024']?.month, 60), unit: t(f['024']?.unit, 30), source: t(f['024']?.source, 300),
-      items: keep(list(f['024']?.items, 15, r => ({ name: t(r?.name, 200), value: final ? num(r?.value) : (r?.value ?? '') })), r => r.name),
+      daily: Boolean(f['024']?.daily),
+      items: keep(list(f['024']?.items, 15, r => {
+        if (!f['024']?.daily) return { name: t(r?.name, 200), value: final ? num(r?.value) : (r?.value ?? '') };
+        const days = Array.from({ length: SURVEY_DAYS }, (_, i) => (final ? dayCell(r?.days?.[i]) : (r?.days?.[i] ?? '')));
+        return { name: t(r?.name, 200), days, value: final ? (daySum(days) ?? 0) : (r?.value ?? '') };
+      }), r => r.name),
     },
     '026': {
       problem: t(f['026']?.problem, 300),
@@ -111,7 +128,8 @@ export function paybackMonths(forms) {
 export const progressPct = (forms) => Math.round(((forms?.['022']?.steps || []).filter(s => s?.actual?.length).length / STEPS.length) * 100);
 /** 025 จาก 024 — เรียงมาก→น้อย + สะสม (เข้ารูป classifyAbc ของ ParetoChart ได้เลย) */
 export function paretoRows(forms) {
-  const items = (forms?.['024']?.items || []).map(r => ({ name: String(r?.name || '').trim(), value: num(r?.value) })).filter(r => r.name && r.value > 0);
+  const daily = Boolean(forms?.['024']?.daily);
+  const items = (forms?.['024']?.items || []).map(r => ({ name: String(r?.name || '').trim(), value: surveyValue(r, daily) })).filter(r => r.name && r.value > 0);
   const total = items.reduce((s, r) => s + r.value, 0);
   let cum = 0;
   return items.sort((a, b) => b.value - a.value).map(r => {
