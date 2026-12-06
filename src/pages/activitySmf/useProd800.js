@@ -3,7 +3,7 @@
    · OEE รายพาร์ท = `computeSessionOee().byProduct` ทีละกะ (ตัวเดียวกับ /oee-analytics — อาร์กิวเมนต์ชุดเดียวกับ `aggregateByProduct`)
    · มาตรฐานเปลี่ยนแม่พิมพ์ = `press_setup_rules` + `die_sets` → `setupMinutes()` (prod800.js)
    · ช่วงยาวเกิน 31 วัน = ตัดเหลือ 31 วันล่าสุด + เขียนบอก (ต้องคิดทีละกะ · กฎจอซื่อสัตย์ ห้ามตัดเงียบ)
-   · กะที่ยังเปิด = ไม่อยู่ในรายงานนี้ (ดูที่ Line Monitor OEE) + เขียนบอกจำนวน */
+   · กะที่ยังเปิด = ไม่อยู่ในรายงาน Production-Summary / Summary Overall (ดูที่ Line Monitor OEE) + เขียนบอกจำนวน · BREAKDOWN รวมกะเปิดด้วย */
 import { useCallback, useState } from 'react';
 import { supabaseDR } from '../../supabaseClient';
 import { SESSION_STATUSES_REAL } from '../../utils/sessionStatus';
@@ -16,7 +16,7 @@ import { computeSessionOee, QBIN_EMBED } from '../../utils/oee';
 import { resolveSetupRule } from '../../utils/pressSetup';
 import { useLiveBoard } from '../../utils/useLiveBoard';
 import { useLatestRequest } from '../../utils/useLatestRequest';
-import { clampRange, dieChangeRows, MAX_DAYS, summaryRows } from './prod800.js';
+import { breakdownRows, clampRange, dieChangeRows, MAX_DAYS, summaryRows, timeSummary } from './prod800.js';
 
 export { MAX_DAYS };
 
@@ -101,7 +101,11 @@ export default function useProd800({ lineName, from, to }) {
 
     const rule = resolveSetupRule(ruleR.data || [], { lineName });
     const dies = dieChangeRows({ downtimes: dtR.rows, orders: ordR.rows, dieSets: dieR.data || [], rule, products, nowMs });
-    setGot({ key: k, range: rg, rows: summaryRows(results, products), unknownQty, dies, rule, notes, sessionsN: sessions.length, nowMs });
+    const sessById = new Map(all.map(s => [s.id, s]));
+    const closedIds = new Set(sessions.map(s => s.id));
+    const breakdown = breakdownRows({ downtimes: dtR.rows, sessById, products, nowMs });
+    setGot({ key: k, range: rg, rows: summaryRows(results, products), unknownQty, dies, rule, notes, sessionsN: sessions.length, openN, nowMs,
+      breakdown, breakdownClosed: breakdown.filter(r => closedIds.has(r.sessionId)), time: timeSummary(results) });
   }, [lineName, from, to, begin]);
 
   useLiveBoard(load, { tables: ['production_sessions', 'prod_orders', 'downtime_logs', 'defect_logs'], topic: 'smf-prod800' });

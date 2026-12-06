@@ -1,7 +1,7 @@
 /* 📑 Smart Factory → จุด OEE → Production-Summary / Dies Change Time Standard — กฎล้วน (06/12) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampRange, dieChangeRows, dieChangeSummary, dieOfMat, filterRows, stdNote, summaryRows, summaryTotals } from '../prod800.js';
+import { breakdownRows, clampRange, dieChangeRows, lossTabCounts, lossTables, timeSummary, typeChips, dieChangeSummary, dieOfMat, filterRows, stdNote, summaryRows, summaryTotals } from '../prod800.js';
 
 const T = (hm, d = '2026-12-05') => new Date(`${d}T${hm}:00`).getTime();
 const iso = (ms) => new Date(ms).toISOString();
@@ -88,4 +88,41 @@ test('dieChangeSummary: เทียบเฉพาะครั้งที่�
 test('clampRange: เกิน 31 วัน = ตัดเหลือ 31 วันล่าสุด · กลับด้านได้', () => {
   assert.deepEqual(clampRange('2026-10-01', '2026-12-05'), { from: '2026-11-05', to: '2026-12-05', cut: true });
   assert.deepEqual(clampRange('2026-12-05', '2026-12-01'), { from: '2026-12-01', to: '2026-12-05', cut: false });
+});
+
+const dt = (id, at, min, name, loss, cat = 'unplanned', extra = {}) => ({ id, session_id: 1, started_at: at ? iso(T(at)) : null, duration_min: min,
+  dr_downtime_types: { name_th: name, six_big_loss: loss, category: cat }, ...extra });
+
+test('breakdownRows: ใหม่→เก่า · ไม่จัดหมวด = none · ในแผนอ่านผ่าน dtCategoryOf (ค่าที่ตรึงชนะ)', () => {
+  const rows = breakdownRows({ downtimes: [
+    dt(1, '09:00', 10, 'แม่พิมพ์ชำรุด', 'breakdown', 'unplanned', { mat_no: 'A', description: 'แตก' }),
+    dt(2, '10:00', 30, 'Set up Machine', 'setup', 'unplanned', { dt_category: 'planned' }),
+    dt(3, '11:00', 5, 'อื่นๆ (นอกแผน)', null),
+  ], sessById: new Map([[1, { work_date: '2026-12-05', shift: 'day' }]]), products });
+  assert.deepEqual(rows.map(r => r.key), [3, 2, 1]);
+  assert.equal(rows[0].loss, 'none');
+  assert.equal(rows[1].planned, true);
+  assert.equal(rows[2].name, 'Part A');
+  assert.equal(rows[2].detail, 'แตก');
+  assert.deepEqual(lossTabCounts(rows), { none: 1, setup: 1, breakdown: 1 });
+});
+
+test('typeChips / lossTables: อื่นๆ ไม่ขึ้นอันดับ 1 แม้นาทีมากสุด · MTTR = นาที ÷ ครั้ง · แยกในแผน/นอกแผน', () => {
+  const rows = breakdownRows({ downtimes: [
+    dt(1, '08:00', 100, 'อื่นๆ (นอกแผน)', null), dt(2, '09:00', 20, 'แม่พิมพ์ชำรุด', 'breakdown'), dt(3, '10:00', 10, 'แม่พิมพ์ชำรุด', 'breakdown'),
+    dt(4, '11:00', 60, 'Set up Machine', 'setup', 'planned'),
+  ] });
+  assert.equal(typeChips(rows)[0].type, 'แม่พิมพ์ชำรุด');
+  const lt = lossTables(rows);
+  assert.equal(lt.unplanned.rows[0].name, 'แม่พิมพ์ชำรุด');
+  assert.equal(lt.unplanned.rows[0].mttr, 15);
+  assert.equal(lt.unplanned.rows.at(-1).vague, true);
+  assert.equal(lt.unplanned.vaguePct, 77);
+  assert.equal(lt.planned.total, 60);
+});
+
+test('timeSummary: รวมฐานเวลาจาก computeSessionOee รายกะ · ไม่มีผล = 0 กะ', () => {
+  const t = timeSummary([{ R: { shiftMin: 600, plannedDT: 80, policyBreakMin: 60, loggedUnplannedDT: 40, runMin: 480 } }, { R: null }]);
+  assert.deepEqual(t, { availMin: 600, planLossMin: 80, breakMin: 60, lossMin: 40, runMin: 480, shifts: 2 });
+  assert.equal(timeSummary([]).shifts, 0);
 });
