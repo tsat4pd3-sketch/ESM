@@ -883,7 +883,7 @@ function ImportExport({ fullName, onDone }) {
       const r = buildStoreUsageImport(sheets);
       const other = r.ok ? null : whichImport(Object.entries(sheets).map(([name, rows]) => ({ name, rows })), 'store_usage');
       if (other) setWrong(other);
-      else if (!r.ok) toast.error(`${tr('อ่านไฟล์ไม่ได้')}: ${r.reason === 'no_stock_sheet' ? tr('ไม่พบชีต "Stock Usage …"') : r.reason === 'no_month_blocks' ? tr('ไม่พบป้ายรอบ "จองผ่านระบบ …"') : tr('ไม่พบแถวหัวคอลัมน์ Material/MAX/MIN')}`);
+      else if (!r.ok) toast.error(`${tr('อ่านไฟล์ไม่ได้')}: ${r.reason === 'no_stock_sheet' ? tr('ไม่พบชีต "Stock Usage …" หรือ "ms_usage"') : r.reason === 'no_month_blocks' ? tr('ไม่พบป้ายรอบ "จองผ่านระบบ …"') : tr('ไม่พบแถวหัวคอลัมน์ Material/MAX/MIN')}`);
       else setPv(r);
     } catch (err) {
       toast.error(`${tr('อ่านไฟล์ไม่สำเร็จ')}: ${err?.message || err}`);
@@ -894,7 +894,7 @@ function ImportExport({ fullName, onDone }) {
   const run = async () => {
     if (!pv) return;
     if (!await askConfirm({ title: `${tr('นำเข้า')} ${fileName}`,
-      message: `${tr('ทะเบียน')} ${pv.items.length} · ${tr('สต็อกแผนก')} ${pv.cc.length} · ${tr('ประวัติ')} ${pv.hist.length} · Store Hub ${pv.store.length}\n${setOnHand
+      message: `${tr('ทะเบียน')} ${pv.items.length} · ${tr('สต็อกแผนก')} ${pv.cc.length} · ${tr('ประวัติ')} ${pv.hist.length} · Store Hub ${pv.store.length}\n${setOnHand && (pv.kind !== 'master' || pv.hasOnHand)
         ? tr('⚠ ยอดคงเหลือในระบบจะถูกตั้งตามไฟล์ (ลง ledger เป็น "ตรวจนับ")') : tr('ไม่แตะยอดคงเหลือ — อัพเดทเฉพาะทะเบียน/MAX/MIN/ประวัติ')}`, okLabel: tr('นำเข้า') })) return;
     const strip = (rows) => rows.map(r => { const { on_hand, ...rest } = r; return setOnHand ? r : rest; });
     const jobs = [
@@ -971,9 +971,11 @@ function ImportExport({ fullName, onDone }) {
       {pv && (
         <div style={{ display: 'grid', gap: 6 }}>
           <div style={{ fontSize: 13 }}>
-            <b>{fileName}</b> · {tr('ชีต')} "{pv.sheetName}" · {tr('รอบ')} {pv.months[0]} → {pv.latestMonth}
-            <br />{tr('ทะเบียน')} {pv.items.length} · {tr('สต็อกแผนก')} {pv.cc.length} {tr('แถว')} ({new Set(pv.cc.map(c => c.cc)).size} CC) · {tr('ประวัติรายเดือน')} {pv.hist.length} · Store Hub {pv.store.length}
-            <br /><span style={{ color: 'var(--muted)' }}>{tr('ยอดคงเหลือตั้งต้น = "คงเหลือ" ต้นเดือนถัดจากรอบล่าสุด')} ({addMonthsKey(pv.latestMonth, 1)}) · {tr('ไม่นำเข้าชีต:')} {pv.skippedSheets.join(', ') || '—'}</span>
+            <b>{fileName}</b> · {tr('ชีต')} "{pv.sheetName}" · {pv.kind === 'master' ? tr('ไฟล์ทะเบียน MAX/MIN') : <>{tr('รอบ')} {pv.months[0]} → {pv.latestMonth}</>}
+            <br />{tr('ทะเบียน')} {pv.items.length} · {tr('สต็อกแผนก')} {pv.cc.length} {tr('แถว')} ({new Set(pv.cc.map(c => c.cc)).size} CC){pv.kind !== 'master' && <> · {tr('ประวัติรายเดือน')} {pv.hist.length} · Store Hub {pv.store.length}</>}
+            <br /><span style={{ color: 'var(--muted)' }}>{pv.kind === 'master'
+              ? `${pv.hasOnHand ? tr('มียอดคงเหลือ (current) ในไฟล์') : tr('ไฟล์ไม่มียอดคงเหลือ (current ว่าง) — ไม่แตะยอดคงเหลือในระบบ')} · ${tr('รายการที่อยู่ในระบบแต่ไม่อยู่ในไฟล์ = คงไว้ ไม่ลบ')}`
+              : `${tr('ยอดคงเหลือตั้งต้น = "คงเหลือ" ต้นเดือนถัดจากรอบล่าสุด')} (${addMonthsKey(pv.latestMonth, 1)})`} · {tr('ไม่นำเข้าชีต:')} {pv.skippedSheets.join(', ') || '—'}</span>
           </div>
           <List title={tr('คงเหลือติดลบในไฟล์ → ลงเป็น 0 (ต้องตรวจนับ)')} rows={iss.negative} render={r => `CC ${r.cc} · ${r.mat_no} ${r.name || ''} · ${tr('ไฟล์')} ${fmt(r.value)}`} tone="bad" />
           <List title={tr('CC + Material ซ้ำหลายแถว → รวมเป็นแถวเดียว (คงเหลือบวกกัน · MAX/MIN ใช้ค่าสูงกว่า)')} rows={iss.merged} render={r => `CC ${r.cc} · ${r.mat_no} · ${tr('แถว')} ${r.lines.join(', ')} · ${r.depts.join(' / ')}`} />
@@ -981,10 +983,12 @@ function ImportExport({ fullName, onDone }) {
           <List title={tr('Store Hub นับเป็นแพ็ค → แปลงเป็นชิ้น')} rows={iss.hubConverted} render={r => `${r.mat_no} ${r.name} · ${fmt(r.packs)} × ${fmt(r.factor)} = ${fmt(r.qty)} ${r.uom}`} tone="none" />
           <List title={tr('Store Hub ไม่มียอด → ข้าม (ไม่เดา 0)')} rows={iss.hubNoQty} render={r => `${r.mat_no} ${r.name}`} />
           <List title={tr('ไม่มี Cost Center → ข้าม')} rows={iss.noCc} render={r => `${tr('แถว')} ${r.line} · ${r.mat_no} · ${r.dept}`} tone="bad" />
-          <label style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input type="checkbox" checked={setOnHand} onChange={e => setSetOnHand(e.target.checked)} />
-            {tr('ตั้งยอดคงเหลือ (แผนก + Store Hub) ตามไฟล์ — ใช้ตอนเริ่มระบบ/เทียบกับไฟล์ · หลังเริ่มใช้ระบบจริงให้เอาติ๊กออก')}
-          </label>
+          <List title={tr('MIN มากกว่า MAX → นำเข้าตามไฟล์ (ควรแก้ในไฟล์)')} rows={iss.minOverMax} render={r => `CC ${r.cc} · ${r.mat_no} ${r.name || ''} · MIN ${fmt(r.min)} / MAX ${fmt(r.max)}`} />
+          {(pv.kind !== 'master' || pv.hasOnHand) && (
+            <label style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={setOnHand} onChange={e => setSetOnHand(e.target.checked)} />
+              {tr('ตั้งยอดคงเหลือ (แผนก + Store Hub) ตามไฟล์ — ใช้ตอนเริ่มระบบ/เทียบกับไฟล์ · หลังเริ่มใช้ระบบจริงให้เอาติ๊กออก')}
+            </label>)}
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="pg-btn primary" disabled={busy} onClick={run}>{tr('ยืนยันนำเข้า')}</button>
             <button className="pg-btn" disabled={busy} onClick={() => setPv(null)}>{tr('ยกเลิก')}</button>

@@ -39,8 +39,23 @@
 - ไฟล์จริง Nov'26 (ทดสอบตัวแกะ 04/12): ทะเบียน 1,424 · CC-รายการ 5,839 · ประวัติ 15,289 · Store Hub 55 · ติดลบ 135 · ซ้ำ 27 กลุ่ม
 - ส่งออก = หัวคอลัมน์เดิมของไฟล์สโตร์ (`stockUsageAoa`) · ไม่รู้ราคา = ช่องว่าง
 
+### ไฟล์ทะเบียน MAX/MIN แบบใหม่ (06/12 · Drive "Store_usage" · คำสั่ง user)
+ช่องนำเข้าเดิม (แท็บ สโตร์) รับได้ทั้ง 2 แบบ — ไม่มีชีต "Stock Usage …" ⇒ `buildMasterImport()` (ไฟล์เดียวกัน · มีเทส)
+- ชีต `ms_usage`: section · objectname · costcenter · material · material_description · bun · price · **min** · current · **max** · status (หัวมีช่องว่างนำหน้าได้)
+- ชีต `ms_ordermin`: material · order_min → `pack_qty` · remark → `order_rule` (ของที่ไม่อยู่ใน ms_usage ไม่สร้างใหม่)
+- `dept_label` = `section` (ACC · PD1 · DIE MTN …) · `status` ในไฟล์ **ไม่นำเข้า** (ระบบคิดเองด้วย `stockStatus`)
+- 🔴 **`current` ว่าง = ไม่ส่ง `on_hand` ⇒ `su_import` ไม่แตะยอดคงเหลือ** (ห้ามตีเป็น 0) · มีตัวเลข = ตั้งยอดผ่าน ledger `count_cc` เหมือนเดิม (ติดลบ → 0 + ลิสต์)
+- CC+MAT ซ้ำ = รวมแถว MAX/MIN สูงกว่า (กฎเดิม) · ราคาไม่ตรง = แถวแรก · MIN > MAX = ขึ้นลิสต์ (นำเข้าตามไฟล์)
+- 🔴 **นำเข้า = upsert ไม่ลบ** — คู่ CC×MAT ที่อยู่ในระบบแต่ไม่อยู่ในไฟล์ คงไว้ (จอเขียนบอก)
+- ไฟล์จริง 06/12: ms_usage 5,439 แถว → ทะเบียน 1,348 · CC-รายการ 5,427 (72 CC) · ซ้ำ 12 กลุ่ม · ราคาไม่ตรง 86 · กติกาสั่งซื้อ 141 ·
+  เทียบของในระบบ (จากไฟล์ Nov'26): ตรงคู่ 5,227 · ใหม่ 200 · ไม่อยู่ในไฟล์ 612 · MIN/MAX เปลี่ยน 799 · current ว่างทั้งไฟล์
+
+## เมนู (06/12 · คำสั่ง user "แผน-สโตร์ : Usage ต่อจากหมวด Store")
+แผน-สโตร์ › หัวข้อย่อย **Usage** (ต่อจาก Store · `NAV_SUB_ORDER` ใน `src/App.jsx`) › "Store Usage เบิก-จ่าย (วัสดุสิ้นเปลือง/PPE)"
+
 ## สถานะ
 - 04/12: โค้ด + migration อยู่ branch `claude/store-usage` · migration apply ที่ MAIN แล้ว 04/12 (user รันใน SQL Editor · เช็ค 9 ตาราง · RLS ครบ · `wf_check_when` คงอยู่) · หน้า `StoreUsageMockup.jsx` = ภาพตัวอย่างจากใบจริง
+- 06/12: ข้อมูลใน MAIN = จากไฟล์ Nov'26 (ทะเบียน 1,424 · CC-รายการ 5,839) · ตัวแกะรับไฟล์ `ms_usage` แล้ว · **ค้าง: นำเข้าไฟล์ Store_usage ผ่านจอ (แท็บ สโตร์ · คน `su:store`)** — ไม่ได้เขียนตรงจาก AI
 
 ## หน้าตา (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น" → แก้ตาม UI-CONVENTIONS §6.35 / UI-STANDARD)
 - การ์ดตัวเลขทุกแท็บ = `<KpiTile>` · แถบแจ้ง = `<NoticeBar>` · ปุ่ม = `.pg-btn` ไม่มี emoji · แท็บไม่มี emoji

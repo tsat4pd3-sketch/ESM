@@ -108,8 +108,8 @@ export const IMPORTS = {
   },
   /* 📦 04/12 — ไฟล์ Stock Usage ของสโตร์ (สต็อกวัสดุสิ้นเปลือง/PPE ราย CC + รอบจองรายเดือน) · ตัวแกะ src/utils/storeUsageImport.js */
   store_usage: {
-    name: 'Stock Usage', file: "Stock Usage <เดือน>'<ปี>.xlsx", from: 'สโตร์ (ไฟล์คุม Usage & Stationery)',
-    cols: 'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ)',
+    name: 'Stock Usage', file: "Stock Usage <เดือน>'<ปี>.xlsx หรือไฟล์ทะเบียน Store_usage (ชีต ms_usage)", from: 'สโตร์ (ไฟล์คุม Usage & Stationery)',
+    cols: 'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ) · หรือ ms_usage: section · costcenter · material · min · max (+ ms_ordermin)',
     where: 'Store Usage › สโตร์', to: '/store-usage?tab=store',
   },
   /* ⚡ 05/12 — บิลค่าไฟรายเดือน CFO Scope 2 · ตัวแกะ parseImport (src/pages/activityCfo/elecBill.js) · คอลัมน์เดียวกับไฟล์ Export ของหน้านั้น */

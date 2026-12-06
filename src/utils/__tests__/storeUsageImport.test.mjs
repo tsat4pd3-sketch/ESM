@@ -95,3 +95,49 @@ test('stockUsageAoa — หัวคอลัมน์ตามไฟล์ส�
   assert.deepEqual(aoa[1].slice(4, 8), [1.2, 'THB', 540, 'Over']);
   assert.equal(aoa[2][6], '');
 });
+
+/* 📋 06/12 ไฟล์ทะเบียน MAX/MIN แบบใหม่ (Drive "Store_usage" · ชีต ms_usage + ms_ordermin) */
+const MS_USAGE = [
+  ['usage_id', 'section', 'objectname', ' costcenter', 'material', 'material_description', ' bun', ' crcy', ' price', ' total_price', 'min', 'current', 'max', 'last_receive', ' last_issue', 'last_update', ' status'],
+  ['ACC-0001', 'ACC', 'Acct Div Plant 4', 2100413600, 70059369, 'POST IT # 683-5', 'PC', 'THB', 49.5, '', 1, '', 2, '', '', '', 'Short'],
+  ['ACC-0002', 'ACC', 'Acct Div Plant 4', 2100413600, 70028895, 'กระดาษ A3', 'REA', 'THB', 195, '', 1, '', 5, '', '', '', 'Normal'],
+  ['DEL-0001', 'DEL', 'Billing Sec', 2140527100, 70005173, 'แฟ้ม', 'PC', 'THB', 30, '', 1, '', 3, '', '', '', 'Short'],
+  ['DEL-0002', 'DEL', 'Billing Sec', 2140527100, 70005173, 'แฟ้ม', 'PC', 'THB', 32, '', 2, '', 2, '', '', '', 'Short'],
+  ['X-1', 'X', 'x', '', 70000001, 'ไม่มี CC', 'PC', 'THB', 1, '', 1, '', 2, '', '', '', ''],
+];
+const MS_ORDERMIN = [
+  ['item', 'material', 'material_description', 'bun', 'order_min', 'current', 'remark'],
+  ['ordm-001', 70028895, 'กระดาษ A3', 'REA', 5, '', 'สั่งซื้อห้ามมีเศษ'],
+  ['ordm-002', 99999999, 'ไม่อยู่ในทะเบียน', 'PC', 10, '', 'x'],
+];
+
+test('buildStoreUsageImport — ไฟล์ทะเบียน ms_usage: CC×MAT · ซ้ำรวม MAX/MIN สูงกว่า · current ว่าง = ไม่ส่ง on_hand · status ไม่นำเข้า', () => {
+  const r = buildStoreUsageImport({ ms_usage: MS_USAGE, ms_ordermin: MS_ORDERMIN });
+  assert.equal(r.ok, true);
+  assert.equal(r.kind, 'master');
+  assert.equal(r.hasOnHand, false);
+  assert.deepEqual(r.hist, []);
+  assert.deepEqual(r.store, []);
+  assert.equal(r.items.length, 4);
+  assert.equal(r.cc.length, 3);                                   // แถวไม่มี CC ข้าม · คู่ซ้ำรวมเหลือ 1
+  const dup = r.cc.find(c => c.mat_no === '70005173');
+  assert.deepEqual(dup, { cc: '2140527100', mat_no: '70005173', max: 3, min: 2, dept_label: 'DEL' });
+  assert.ok(!('on_hand' in dup));                                 // 🔴 ไม่ส่ง = RPC ไม่แตะยอดคงเหลือ (ห้ามเดา 0)
+  assert.equal(r.issues.merged.length, 1);
+  assert.equal(r.issues.priceConflict[0].kept, 30);
+  assert.equal(r.issues.noCc.length, 1);
+  const a3 = r.items.find(i => i.mat_no === '70028895');
+  assert.equal(a3.pack_qty, 5);
+  assert.equal(a3.order_rule, 'สั่งซื้อห้ามมีเศษ');
+  assert.equal(a3.uom, 'REA');
+  assert.ok(!r.items.some(i => i.mat_no === '99999999'));        // ชีตกติกาไม่สร้างของใหม่
+});
+
+test('buildStoreUsageImport — ms_usage มี current: ส่ง on_hand · ติดลบ = 0 + ขึ้นลิสต์', () => {
+  const rows = MS_USAGE.slice(0, 3).map((r, i) => (i === 1 ? [...r.slice(0, 11), 4, ...r.slice(12)] : i === 2 ? [...r.slice(0, 11), -2, ...r.slice(12)] : r));
+  const r = buildStoreUsageImport({ ms_usage: rows });
+  assert.equal(r.hasOnHand, true);
+  assert.equal(r.cc.find(c => c.mat_no === '70059369').on_hand, 4);
+  assert.equal(r.cc.find(c => c.mat_no === '70028895').on_hand, 0);
+  assert.equal(r.issues.negative.length, 1);
+});
