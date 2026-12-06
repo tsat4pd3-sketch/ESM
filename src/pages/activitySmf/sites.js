@@ -20,7 +20,7 @@ export const KPI_BETTER = [
 ];
 
 /* โครงการแยกด้วย "ไอคอน" ไม่ใช่สี — สีหมุดสงวนไว้บอกสถานะ (พาเลต ≤5 สี · UI-CONVENTIONS) */
-export const projectIcon = (code) => ({ oee: '📈', tpm: '🔧', vision: '📷', workflow: '🔁' }[code] || '🏭');
+export const projectIcon = (code) => ({ oee: '📈', energy: '⚡', tpm: '🔧', vision: '📷', workflow: '🔁' }[code] || '🏭');
 
 export const toneOf = (list, v) => list.find(x => x.value === v)?.tone || 'muted';
 
