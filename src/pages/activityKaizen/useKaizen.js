@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { fetchAllPages } from '../../utils/fetchByIds';
 
-export const KAIZEN_COLS = 'id, year, reg_no, status, employee_code, employee_name, phone, section, department, title, kaizen_date, kind, members, '
+export const KAIZEN_COLS = 'id, year, reg_no, ref_code, status, employee_code, employee_name, phone, section, department, title, kaizen_date, kind, members, '
   + 'before_path, after_path, before_text, after_text, categories, category_other, cost_baht, return_baht, payback_months, non_money_result, '
   + 'eligible, ineligible_reasons, implemented_on, eval_method, hours_saved, baht_saved, scores, score_total, grade, reward_baht, review_note, '
   + 'reviewed_by_name, reviewed_at, check_ok, check_note, checked_by_name, checked_at, created_by, updated_at, updated_by_name';

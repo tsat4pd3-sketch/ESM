@@ -65,7 +65,7 @@ export default function useEditQcc({ sec, tab, year, yearPick, canManage, canSub
     const n = q.trim().toLowerCase();
     return (data?.rows || [])
       .filter(r => !status || (status === 'mine' ? r.status === 'submitted' && gate.reviewable(r) : r.status === status))
-      .filter(r => !n || `${r.reg_no || ''} ${r.group_name} ${r.topic} ${r.leader_name} ${r.leader_code} ${unitLabel(r)}`.toLowerCase().includes(n))
+      .filter(r => !n || `${r.reg_no || ''} ${r.ref_code || ''} ${r.group_name} ${r.topic} ${r.leader_name} ${r.leader_code} ${unitLabel(r)}`.toLowerCase().includes(n))
       .sort((a, b) => b.id - a.id);
   }, [data, status, q, gate]);
   const current = rows.find(r => r.id === pick) || null;

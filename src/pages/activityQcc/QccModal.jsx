@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import PersonSelect from '../../components/PersonSelect';
+import ActivityRefField from '../../components/ActivityRefField';
 import ImageCropModal from '../../components/ImageCropModal';
 import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -113,7 +114,7 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
       const row = {
         year, reg_no: p.reg_no?.trim() || null, group_name: p.group_name.trim(), section: p.section, department: p.department || null,
         topic: p.topic.trim(), leader_code: p.leader_code, leader_name: p.leader_name, manager_code: p.manager_code || null, manager_name: p.manager_name || null,
-        members: p.members || [], start_month: p.start_month, end_month: p.end_month, forms, photos: nextPhotos,
+        members: p.members || [], start_month: p.start_month, end_month: p.end_month, forms, photos: nextPhotos, ref_code: p.ref_code?.trim() || null,
         cost_total: costTotal(forms), return_month: forms['030'].perMonth || 0, progress_pct: progressPct(forms), ...stamp(),
         ...(submit ? { status: 'submitted' } : {}),
       };
@@ -170,6 +171,7 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
           <div><label style={lab}>{tr('ระยะเวลา ตั้งแต่')} *</label><input style={inp} type="month" value={toMonthInput(p.start_month)} disabled={ro} onChange={e => set('start_month', fromMonthInput(e.target.value))} /></div>
           <div><label style={lab}>{tr('ถึง')} * <span style={{ fontWeight: 400, color: 'var(--muted)' }}>({tr('ไม่เกิน 12 เดือน')})</span></label><input style={inp} type="month" value={toMonthInput(p.end_month)} disabled={ro} onChange={e => set('end_month', fromMonthInput(e.target.value))} /></div>
           <div style={full}><label style={lab}>{tr('จดทะเบียนกิจกรรมเรื่อง')} *</label><input style={inp} value={p.topic || ''} maxLength={300} disabled={ro} onChange={e => set('topic', e.target.value)} /></div>
+          <div style={full}><ActivityRefField value={p.ref_code || ''} onChange={v => set('ref_code', v)} ro={ro} selfReg={init.reg_no} self={{ tbl: 'act06_qcc', id: init.id }} inputStyle={inp} labelStyle={lab} /></div>
           <div>
             <label style={lab}>{tr('หัวหน้ากลุ่ม (พนักงานประจำ)')} *</label>
             {ro ? <input style={inp} disabled value={`${p.leader_name} (${p.leader_code})`} />

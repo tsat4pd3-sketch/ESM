@@ -85,7 +85,7 @@ export default function useEditKaizen({ sec, tab, year, yearPick, canManage, can
     return (data?.kaizens || [])
       .filter(k => !status || (status === 'mine_check' ? gate.checkable(k) && !gate.canEvalSec(k.section)
         : status === 'mine' ? (k.status === 'checked' || k.status === 'submitted') && gate.evaluable(k) : k.status === status))
-      .filter(k => !n || `${k.reg_no || ''} ${k.employee_name} ${k.employee_code} ${unitLabel(k)} ${k.title} ${k.before_text} ${k.after_text}`.toLowerCase().includes(n))
+      .filter(k => !n || `${k.reg_no || ''} ${k.ref_code || ''} ${k.employee_name} ${k.employee_code} ${unitLabel(k)} ${k.title} ${k.before_text} ${k.after_text}`.toLowerCase().includes(n))
       .sort((a, b) => String(b.kaizen_date).localeCompare(String(a.kaizen_date)) || b.id - a.id);
   }, [data, status, q, gate]);
   const current = rows.find(r => r.id === pick) || null;
