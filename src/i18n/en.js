@@ -21347,6 +21347,7 @@ const EN = {
   'Store Usage — วัสดุสิ้นเปลือง + PPE': 'Store Usage — consumables + PPE',
   'Asset Usage — วัสดุสิ้นเปลือง + PPE': 'Asset Usage — consumables + PPE',
   'Store Usage (วัสดุสิ้นเปลือง/PPE)': 'Store Usage (consumables/PPE)',
+  'Store Usage เบิก-จ่าย (วัสดุสิ้นเปลือง/PPE)': 'Store Usage issue/withdraw (consumables/PPE)',
   'นำเข้า Stock Usage': 'Import Stock Usage',
   'ในไฟล์สโตร์:': 'In store file:',
   'ทุก Cost Center — พิมพ์รหัส/ชื่อเพื่อเลือก': 'All cost centers — type code/name to pick',
@@ -21408,8 +21409,10 @@ const EN = {
   'มูลค่า': 'Value',
   'สั่งภายใน (LT)': 'Order within (LT)',
   "Stock Usage <เดือน>'<ปี>.xlsx": "Stock Usage <month>'<year>.xlsx",
+  "Stock Usage <เดือน>'<ปี>.xlsx หรือไฟล์ทะเบียน Store_usage (ชีต ms_usage)": "Stock Usage <month>'<year>.xlsx or the Store_usage master file (sheet ms_usage)",
   'สโตร์ (ไฟล์คุม Usage & Stationery)': 'Store (Usage & Stationery control file)',
   'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ)': 'Department · Material · BUN · Val. Price · MAX · MIN · "booking 01 - 07" blocks (Cost Center · ordered · issued · balance)',
+  'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ) · หรือ ms_usage: section · costcenter · material · min · max (+ ms_ordermin)': 'Department · Material · BUN · Val. Price · MAX · MIN · "booking 01 - 07" blocks (Cost Center · ordered · issued · balance) · or ms_usage: section · costcenter · material · min · max (+ ms_ordermin)',
   'Store Usage › สโตร์': 'Store Usage › Store',
   // 🎯 ผังรวมโรงงาน ตัดสินสีตาม KPI + แท็บ 4M (04/12)
   'ยังไม่ตั้ง KPI': 'No KPI set',

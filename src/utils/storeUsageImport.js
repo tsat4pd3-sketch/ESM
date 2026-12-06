@@ -100,8 +100,116 @@ export function parseStockSheet(rows = []) {
 export function isStockUsageSheet(rows) {
   try {
     const r = parseStockSheet(rows || []);
-    return !!(r.ok && r.months.length);
+    return !!(r.ok && r.months.length) || masterHeaderOf(rows || []) >= 0;
   } catch { return false; }
+}
+
+/* ── 📋 ไฟล์ทะเบียน MAX/MIN แบบใหม่ (06/12 · Drive "Store_usage") ──
+   ชีต `ms_usage`: usage_id · section · objectname · costcenter · material · material_description · bun · crcy · price ·
+     total_price · min · current · max · last_receive · last_issue · last_update · status  (หัวมีช่องว่างนำหน้าได้)
+   ชีต `ms_ordermin`: item · material · material_description · bun · order_min · current · remark
+   = ทะเบียน CC × Material พร้อม MAX/MIN · ไม่มีประวัติรายเดือน · `current` ว่าง = ไม่แตะยอดคงเหลือ (ไม่เดา 0)
+   · `status` ในไฟล์ไม่นำเข้า (ระบบคิดเองจาก `stockStatus`) */
+function masterHeaderOf(rows) { return findHeader(rows, ['costcenter', 'material', 'min', 'max']); }
+function parseMasterSheet(rows = []) {
+  const h = masterHeaderOf(rows);
+  if (h < 0) return null;
+  const hdr = rows[h];
+  const c = {
+    sec: colOf(hdr, 'section'), obj: colOf(hdr, 'objectname'), cc: colOf(hdr, 'costcenter'), mat: colOf(hdr, 'material'),
+    desc: colOf(hdr, 'material_description'), bun: colOf(hdr, 'bun'), price: colOf(hdr, 'price'),
+    min: colOf(hdr, 'min'), max: colOf(hdr, 'max'), cur: colOf(hdr, 'current'),
+  };
+  const out = [];
+  for (let r = h + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const mat = clean(row[c.mat]);
+    if (!mat) continue;
+    out.push({
+      line: r + 1, mat_no: mat, name: clean(row[c.desc]), uom: clean(row[c.bun]) || null, price: cellNum(row[c.price]),
+      cc: clean(row[c.cc]) || null, section: clean(row[c.sec]) || null, obj: clean(row[c.obj]) || null,
+      min: cellNum(row[c.min]), max: cellNum(row[c.max]), current: c.cur >= 0 ? cellNum(row[c.cur]) : null,
+    });
+  }
+  return out;
+}
+function parseOrderMin(rows = []) {
+  const h = findHeader(rows, ['material', 'order_min']);
+  if (h < 0) return [];
+  const hdr = rows[h];
+  const c = { mat: colOf(hdr, 'material'), qty: colOf(hdr, 'order_min'), note: colOf(hdr, 'remark') };
+  const out = [];
+  for (let r = h + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const mat = clean(row[c.mat]);
+    if (!mat) continue;
+    const q = cellNum(row[c.qty]);
+    out.push({ mat_no: mat, pack_qty: q != null && q > 0 ? q : null, order_rule: clean(row[c.note]) || null });
+  }
+  return out;
+}
+
+/** ไฟล์ทะเบียน MAX/MIN → ชุดนำเข้ารูปเดียวกับ `buildStoreUsageImport` (`kind: 'master'` · ไม่มีรอบเดือน/ประวัติ/Store Hub) */
+export function buildMasterImport(sheets = {}) {
+  const names = Object.keys(sheets);
+  const mainName = names.find(n => /^ms_usage$/i.test(n.trim())) || names.find(n => masterHeaderOf(sheets[n] || []) >= 0);
+  if (!mainName) return { ok: false, reason: 'no_stock_sheet' };
+  const rows = parseMasterSheet(sheets[mainName]);
+  if (!rows) return { ok: false, reason: 'no_header', sheetName: mainName };
+  const issues = { negative: [], merged: [], priceConflict: [], noCc: [], hubConverted: [], hubNoQty: [], minOverMax: [] };
+
+  const items = new Map();
+  for (const r of rows) {
+    const it = items.get(r.mat_no);
+    if (!it) { items.set(r.mat_no, { mat_no: r.mat_no, name: r.name || r.mat_no, uom: r.uom, unit_price: r.price }); continue; }
+    if (r.price != null && it.unit_price != null && Math.abs(r.price - it.unit_price) > 0.0001) {
+      if (!issues.priceConflict.some(x => x.mat_no === r.mat_no)) issues.priceConflict.push({ mat_no: r.mat_no, name: it.name, kept: it.unit_price, other: r.price });
+    }
+    if (it.unit_price == null && r.price != null) it.unit_price = r.price;
+  }
+
+  const cc = new Map();
+  for (const r of rows) {
+    if (!r.cc) { issues.noCc.push({ line: r.line, mat_no: r.mat_no, dept: r.section || r.obj || '' }); continue; }
+    const k = `${r.cc}|${r.mat_no}`;
+    const p = cc.get(k);
+    if (!p) cc.set(k, { cc: r.cc, mat_no: r.mat_no, max: r.max, min: r.min, on_hand: r.current, depts: [r.section].filter(Boolean), lines: [r.line] });
+    else {
+      p.max = nmax(p.max, r.max); p.min = nmax(p.min, r.min); p.on_hand = nsum(p.on_hand, r.current);
+      if (r.section && !p.depts.includes(r.section)) p.depts.push(r.section);
+      p.lines.push(r.line);
+    }
+  }
+  const ccRows = [];
+  let hasOnHand = false;
+  for (const v of cc.values()) {
+    if (v.lines.length > 1) issues.merged.push({ cc: v.cc, mat_no: v.mat_no, lines: v.lines, depts: v.depts });
+    if (v.min != null && v.max != null && v.min > v.max) issues.minOverMax.push({ cc: v.cc, mat_no: v.mat_no, name: items.get(v.mat_no)?.name, min: v.min, max: v.max });
+    const row = { cc: v.cc, mat_no: v.mat_no, max: v.max, min: v.min, dept_label: v.depts.join(' / ') || null };
+    if (v.on_hand != null) {
+      hasOnHand = true;
+      let oh = v.on_hand;
+      if (oh < 0) { issues.negative.push({ cc: v.cc, mat_no: v.mat_no, name: items.get(v.mat_no)?.name, value: oh }); oh = 0; }
+      row.on_hand = oh;                        // ไม่มียอดในไฟล์ = ไม่ส่งช่องนี้ ⇒ RPC ไม่แตะยอดคงเหลือ
+    }
+    ccRows.push(row);
+  }
+
+  const rulesName = names.find(n => /^ms_ordermin$/i.test(n.trim())) || names.find(n => n !== mainName && findHeader(sheets[n] || [], ['material', 'order_min']) >= 0);
+  if (rulesName) {
+    for (const r of parseOrderMin(sheets[rulesName])) {
+      const it = items.get(r.mat_no);
+      if (!it) continue;
+      if (r.pack_qty != null) it.pack_qty = r.pack_qty;
+      if (r.order_rule) it.order_rule = r.order_rule;
+    }
+  }
+
+  return {
+    ok: true, kind: 'master', sheetName: mainName, months: [], latestMonth: null, hasOnHand,
+    items: [...items.values()], cc: ccRows, hist: [], store: [], issues,
+    skippedSheets: names.filter(n => n !== mainName && n !== rulesName),
+  };
 }
 
 /** "PACK (100 PC)" → { factor: 100, base: 'PC' } · ไม่ใช่แพ็ค = factor 1 */
@@ -159,7 +267,7 @@ const nsum = (a, b) => (a == null && b == null ? null : (a || 0) + (b || 0));
 export function buildStoreUsageImport(sheets = {}) {
   const names = Object.keys(sheets);
   const stockName = names.filter(SHEET.stock).sort().pop();
-  if (!stockName) return { ok: false, reason: 'no_stock_sheet' };
+  if (!stockName) return buildMasterImport(sheets);     // ไม่มีชีต "Stock Usage …" = ลองแบบไฟล์ทะเบียน MAX/MIN
   const main = parseStockSheet(sheets[stockName]);
   if (!main.ok) return { ok: false, reason: main.reason, sheetName: stockName };
   if (!main.months.length) return { ok: false, reason: 'no_month_blocks', sheetName: stockName };
