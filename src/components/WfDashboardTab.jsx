@@ -1,0 +1,486 @@
+/* ══ 📊 แดชบอร์ดใบงาน e-Workflow — /workflows?tab=dash (ชิ้น ③ · 2026-12-04) ═══════════════════════
+   user: "ออกแบบหรือสร้าง dashboard เองได้ แบบ drag&drop low code nocode" → เคาะ: การ์ดใบงาน e-Workflow ก่อน ·
+         สร้างแล้วแชร์ให้ role/ส่วนงาน · จัดหน้าบนคอม ดูบนมือถือได้ · แท็บใหม่ใน /workflows
+   · ผัง = ตาราง `wf_dashboards` (Main) เก็บ "ผังการ์ด" เท่านั้น · ใครเห็น/แก้ = RLS (migration 20261204b)
+   · 🔴 ตัวเลขทุกการ์ดออกจาก `utils/wfDash.js` ที่เดียว — ไฟล์นี้ห้ามนับ/หารเอง
+   · 🔴 นับเฉพาะใบที่ผู้ดูมีสิทธิ์เห็น (RLS wf_can_see) ⇒ จอต้องเขียนบอก · โหลดไม่ได้ = เขียนบนจอ ห้ามโชว์ "ไม่มี"
+   · 🧲 ตัวจัดหน้า = แบบ §6.50 (กล่องการ์ด → ผืนงานจริง → ตั้งค่าตัวที่เลือก) · 🖥️ มือถือจัดหน้าไม่ได้ (§6.50 ข้อ 8)
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { supabase } from '../supabaseClient';
+import { UserContext } from '../App';
+import TimeRangeBar from './TimeRangeBar';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Segmented from './Segmented';
+import { btn, ghost, card, inp } from './NpiUi';
+import { toast } from './Toast';
+import useTimeRange from '../utils/useTimeRange';
+import { useMergeParams } from '../utils/useTabParam';
+import useIsMobile from '../utils/useIsMobile';
+import { useOrgSections } from '../utils/useOrgSections';
+import { hasPermission } from '../utils/permissions';
+import { checkWrite, checkWriteRows } from '../utils/dbWrite';
+import { askConfirm } from '../utils/askConfirm';
+import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
+import { addDaysStr } from '../utils/workDate';
+import { ROLE_OPTIONS, roleLabel } from '../utils/roleMeta';
+import { moveItem, movedIndex } from '../utils/wfSchema';
+import { WF_STATUS } from '../utils/wfFlow';
+import { statusColor } from '../utils/statusTone';
+import { axisTick, tooltipProps, CHART_MARGIN } from '../utils/chartAxis';
+import { chartAnim } from '../utils/motion';
+import { scaleOf } from '../utils/timeRange';
+import {
+  DASH_CARDS, cardMeta, CARD_WIDTHS, OPEN_STATUSES, newCard, dashFieldsOf, cardError, defKeysNeeded, needsData, needsTasks,
+  rowsForCard, statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField,
+} from '../utils/wfDash';
+import { tr } from '../utils/i18n';
+
+const DT = 'application/x-wf-dash-card';   // ชนิดข้อมูลที่ลาก — กันของจากที่อื่นตกลงผืนงาน
+const DASH_COLS = 'id, name, description, cards, share_roles, share_sections, created_by, created_by_name, updated_at';
+const INST_COLS = 'id, def_id, version_id, doc_no, title, status, current_step, created_at, updated_at, closed_at';
+const EMPTY_DRAFT = { id: null, name: '', description: '', cards: [], share_roles: [], share_sections: [] };
+const bkkStart = (d) => `${d}T00:00:00+07:00`;
+
+/* ── ข้อมูลของการ์ด (ใบงาน + ใบ + งานค้าง) ─────────────────────────────────────────────────── */
+function useDashData(cards, from, to, reload) {
+  const [st, setSt] = useState({ loading: true, err: '', defs: [], versions: {}, rows: [], tasks: [], names: {}, at: 0, truncated: false });
+  const keys = defKeysNeeded(cards);
+  const keySig = keys ? keys.join(',') : '*';
+  const withData = needsData(cards);
+  const withTasks = needsTasks(cards);
+  useEffect(() => {
+    let alive = true;
+    setSt(s => ({ ...s, loading: true }));
+    (async () => {
+      const d = await supabase.from('wf_defs').select('id, key, name, current_version_id');
+      if (!alive) return;
+      if (d.error) { setSt(s => ({ ...s, loading: false, err: d.error.message })); return; }
+      const defs = d.data || [];
+      const want = keySig === '*' ? null : defs.filter(x => keySig.split(',').includes(x.key)).map(x => x.id);
+      const cols = withData ? `${INST_COLS}, data` : INST_COLS;
+      const scope = (q) => (want ? q.in('def_id', want.length ? want : ['00000000-0000-0000-0000-000000000000']) : q);
+      const toEx = bkkStart(addDaysStr(to, 1));
+      /* ใบที่เปิดในช่วง ∪ ใบค้างตอนนี้ ∪ ใบที่อนุมัติครบในช่วง (เวลาอนุมัติ) — รวมด้วย id */
+      const [a, b, c] = await Promise.all([
+        fetchAllPages(() => scope(supabase.from('wf_instances').select(cols)).gte('created_at', bkkStart(from)).lt('created_at', toEx)),
+        fetchAllPages(() => scope(supabase.from('wf_instances').select(cols)).in('status', OPEN_STATUSES)),
+        fetchAllPages(() => scope(supabase.from('wf_instances').select(cols)).eq('status', 'approved').gte('closed_at', bkkStart(from)).lt('closed_at', toEx)),
+      ]);
+      if (!alive) return;
+      const err = a.error || b.error || c.error;
+      if (err) { setSt(s => ({ ...s, loading: false, err })); return; }
+      const byId = new Map();
+      [...a.rows, ...b.rows, ...c.rows].forEach(r => byId.set(r.id, r));
+      const rows = [...byId.values()];
+      /* เวอร์ชัน: ของใบ (ชื่อขั้นตามเวอร์ชันที่ใบเดินอยู่) + เวอร์ชันปัจจุบันของใบงาน (ช่องในฟอร์ม) */
+      const vIds = [...new Set([...rows.map(r => r.version_id), ...defs.map(x => x.current_version_id)].filter(Boolean))];
+      const v = await fetchByIds(vIds, (ids) => supabase.from('wf_versions').select('id, def_id, form_schema, flow_schema').in('id', ids));
+      if (!alive) return;
+      if (v.error) { setSt(s => ({ ...s, loading: false, err: v.error })); return; }
+      let tasks = [], names = {};
+      if (withTasks) {
+        const openIds = rows.filter(r => OPEN_STATUSES.includes(r.status)).map(r => r.id);
+        const t = await fetchByIds(openIds, (ids) => supabase.from('wf_tasks').select('id, instance_id, assignee_id, status').in('instance_id', ids).eq('status', 'open'));
+        if (!alive) return;
+        if (t.error) { setSt(s => ({ ...s, loading: false, err: t.error })); return; }
+        tasks = t.rows;
+        const p = await fetchByIds(tasks.map(x => x.assignee_id), (ids) => supabase.from('profiles').select('id, full_name').in('id', ids));
+        if (!alive) return;
+        names = Object.fromEntries(p.rows.map(x => [x.id, x.full_name]));   // ชื่อหาไม่เจอ = "ไม่ทราบชื่อ" (สูตรเขียนบนจอเอง)
+      }
+      setSt({ loading: false, err: '', defs, versions: Object.fromEntries(v.rows.map(x => [x.id, x])), rows, tasks, names, at: Date.now(), truncated: a.truncated || b.truncated || c.truncated || v.truncated });
+    })();
+    return () => { alive = false; };
+  }, [keySig, withData, withTasks, from, to, reload]);
+  return st;
+}
+
+/* ── การ์ด 1 ใบ ─────────────────────────────────────────────────────────────────────────── */
+const row = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, padding: '5px 0', borderTop: '1px solid var(--border)' };
+const big = { fontSize: 26, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1 };
+const muted = { fontSize: 11.5, color: 'var(--muted)' };
+
+function ListRows({ items, empty, unit = 'ใบ' }) {
+  if (!items.length) return <div style={{ ...muted, padding: '8px 0' }}>{tr(empty)}</div>;
+  return items.map((x, i) => (
+    <div key={i} style={row}>
+      <span style={{ color: x.stale ? 'var(--muted)' : 'var(--text2)', minWidth: 0, overflowWrap: 'anywhere' }}>
+        {x.label}{x.stale && <span style={muted}> · {tr('ไม่อยู่ในตัวเลือกแล้ว')}</span>}
+      </span>
+      <b style={{ whiteSpace: 'nowrap' }}>{x.n} {tr(unit)}</b>
+    </div>
+  ));
+}
+
+function CardBody({ c, ctx }) {
+  const { rows, defs, versions, from, to, scale, tasks, names, now } = ctx;
+  const defIdOf = (k) => defs.find(d => d.key === k)?.id || null;
+  const mine = rowsForCard(c, rows, defIdOf);
+  const range = { from, to };
+  switch (c.type) {
+    case 'status_count': {
+      const s = statusCounts(mine, range);
+      return (
+        <div>
+          <div style={big}>{s.total} <span style={muted}>{tr('ใบ')}</span></div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {s.items.map(x => {
+              const col = statusColor(WF_STATUS[x.status]?.tone || 'none');
+              return <span key={x.status} style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, color: col, border: `1px solid ${col}` }}>{tr(WF_STATUS[x.status]?.label || x.status)} {x.n}</span>;
+            })}
+            {!s.items.length && <span style={muted}>{tr('ไม่มีใบที่เปิดในช่วงนี้')}</span>}
+          </div>
+        </div>
+      );
+    }
+    case 'open_by_step': {
+      const stepLabel = (r) => versions[r.version_id]?.flow_schema?.steps?.[r.current_step]?.label || null;
+      const s = openByStep(mine, stepLabel, { withDef: !c.def, defName: (id) => defs.find(d => d.id === id)?.name });
+      return <div><div style={big}>{s.total} <span style={muted}>{tr('ใบค้าง')}</span></div><ListRows items={s.items} empty="ไม่มีใบค้าง" /></div>;
+    }
+    case 'open_by_person': {
+      const openIds = new Set(mine.filter(r => OPEN_STATUSES.includes(r.status)).map(r => r.id));
+      const s = openByPerson(tasks, openIds, (id) => names[id]);
+      return (
+        <div>
+          <div style={big}>{s.forms} <span style={muted}>{tr('ใบรอคนกด')}</span></div>
+          <div style={muted}>{tr('1 ใบอาจรอหลายคน (ใครกดก่อนก็ได้) — ผลรวมรายคนจึงเกินจำนวนใบได้')}</div>
+          <ListRows items={s.items} empty="ไม่มีงานค้าง" unit="งาน" />
+        </div>
+      );
+    }
+    case 'oldest_open': {
+      const s = oldestOpen(mine, now, 5);
+      return (
+        <div>
+          <div style={muted}>{tr('นับวันตั้งแต่ใบขยับขั้นล่าสุด')} · {tr('ค้างทั้งหมด')} {s.total} {tr('ใบ')}</div>
+          <ListRows items={s.items.map(x => ({ label: `${x.row.doc_no || ''} ${x.row.title || ''}`.trim() || '—', n: x.days.toFixed(1) }))} empty="ไม่มีใบค้าง" unit="วัน" />
+        </div>
+      );
+    }
+    case 'lead_time': {
+      const l = leadTime(mine, range);
+      if (!l) return <div style={{ ...muted, padding: '8px 0' }}>{tr('ยังไม่มีใบที่อนุมัติครบในช่วงนี้ — คำนวณไม่ได้')}</div>;
+      return (
+        <div>
+          <div style={muted}>{tr('มัธยฐาน')}</div>
+          <div style={big}>{fmtHours(l.median)}</div>
+          <div style={{ ...muted, marginTop: 6 }}>{tr('เฉลี่ย')} {fmtHours(l.avg)} · {tr('นานสุด')} {fmtHours(l.max)} · {tr('จาก')} {l.n} {tr('ใบ')}</div>
+        </div>
+      );
+    }
+    case 'trend': {
+      const t = trendBuckets(mine, { from, to, scale });
+      if (!t) return <div style={muted}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
+      /* แกน X เว้นป้ายเองเมื่อแน่น (ช่วงยาว 30+ แท่ง) — ชื่อเต็มอยู่ใน tooltip · จอต้องเขียน "แท่งละ …" */
+      return (
+        <div>
+          <div style={muted}>{tr('แท่งละ')} 1 {tr(scaleOf(scale)?.short || scale)} · {tr('รวม')} {t.reduce((a, x) => a + x.n, 0)} {tr('ใบ')}</div>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={t} margin={CHART_MARGIN}>
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="label" tick={axisTick()} interval="preserveStartEnd" minTickGap={8} tickLine={false} axisLine={{ stroke: 'var(--border2)' }} />
+              <YAxis width="auto" allowDecimals={false} tick={axisTick()} tickLine={false} axisLine={false} />
+              <Tooltip {...tooltipProps()} formatter={(v) => [`${v} ${tr('ใบ')}`, tr('ใบเปิดใหม่')]} />
+              <Bar {...chartAnim()} dataKey="n" fill="var(--accent)" fillOpacity={0.35} stroke="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={40} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      );
+    }
+    case 'by_field': {
+      const ver = versions[defs.find(d => d.key === c.def)?.current_version_id];
+      const f = dashFieldsOf(ver).find(x => x.key === c.field);
+      const s = byField(mine, f, range);
+      if (!s) return null;
+      return (
+        <div>
+          <div style={muted}>{f.label || f.key} · {tr('ใบที่เปิดในช่วง')} {s.total} {tr('ใบ')}</div>
+          <ListRows items={s.items} empty="ไม่มีตัวเลือก" />
+          {s.blank > 0 && <div style={{ ...row, color: 'var(--amber)' }}><span>{tr('ไม่ได้กรอก')}</span><b>{s.blank} {tr('ใบ')}</b></div>}
+        </div>
+      );
+    }
+    default: return null;
+  }
+}
+
+function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
+  const m = cardMeta(c.type);
+  const defName = c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
+  return (
+    <div {...dragProps} onClick={onClick}
+      style={{ ...card, gridColumn: `span ${c.w || 1}`, minWidth: 0, cursor: onClick ? 'pointer' : 'default',
+        border: `1px solid ${err ? 'var(--red)' : selected ? 'var(--accent)' : 'var(--border)'}`, boxShadow: selected ? '0 0 0 1px var(--accent)' : undefined }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 800, fontSize: 14 }}>{m?.icon} {c.title || tr(m?.label || '?')}</div>
+          <div style={muted}>{defName}</div>
+        </div>
+        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', color: 'var(--muted)', border: '1px solid var(--border2)' }}>
+          {m?.range ? tr('ตามช่วงที่เลือก') : tr('ณ ตอนนี้')}
+        </span>
+      </div>
+      {err ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr(err)}</div> : <CardBody c={c} ctx={ctx} />}
+    </div>
+  );
+}
+
+/* ── ตัวจัดหน้า (คอมเท่านั้น) ───────────────────────────────────────────────────────────── */
+function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, saving }) {
+  const [sel, setSel] = useState(draft.cards.length ? 0 : -1);
+  const [drag, setDrag] = useState(null);   // { kind:'new', type } | { kind:'move', from }
+  const [over, setOver] = useState(null);
+  const cards = draft.cards;
+  const setCards = (next) => setDraft(d => ({ ...d, cards: next }));
+  const versionOf = (k) => ctx.versions[ctx.defs.find(d => d.key === k)?.current_version_id] || null;
+  const add = (type, at = cards.length) => { const c = newCard(type); if (!c) return; const a = [...cards]; a.splice(at, 0, c); setCards(a); setSel(at); };
+  const move = (from, to) => { setCards(moveItem(cards, from, to)); setSel(movedIndex(cards.length, from, to)); };
+  const endDrag = () => { setDrag(null); setOver(null); };
+  const drop = (at) => { if (drag?.kind === 'new') add(drag.type, at); else if (drag?.kind === 'move') move(drag.from, at); endDrag(); };
+  const startDrag = (e, d) => { e.dataTransfer.setData(DT, '1'); e.dataTransfer.effectAllowed = d.kind === 'new' ? 'copy' : 'move'; setDrag(d); };
+  const cur = cards[sel] || null;
+  const upCard = (patch) => setCards(cards.map((c, i) => (i === sel ? { ...c, ...patch } : c)));
+  const remove = () => { setCards(cards.filter((_, i) => i !== sel)); setSel(Math.min(sel, cards.length - 2)); };
+  const toggle = (key, v) => setDraft(d => ({ ...d, [key]: d[key].includes(v) ? d[key].filter(x => x !== v) : [...d[key], v] }));
+  const label = { fontSize: 12, fontWeight: 700, color: 'var(--text2)', margin: '8px 0 4px' };
+
+  return (
+    <div>
+      <div style={{ ...card, marginBottom: 12, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
+        <div>
+          <div style={label}>{tr('ชื่อแดชบอร์ด')} *</div>
+          <input value={draft.name} onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} style={inp} placeholder={tr('เช่น ภาพรวมใบ 4M ส่วนงาน PD3')} />
+          <div style={label}>{tr('คำอธิบาย')}</div>
+          <input value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))} style={inp} />
+        </div>
+        <div>
+          <div style={label}>{tr('แชร์ให้กลุ่มผู้ใช้ (role)')}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {ROLE_OPTIONS.filter(r => r.value !== 'display').map(r => (
+              <label key={r.value} style={{ fontSize: 12, display: 'flex', gap: 5, alignItems: 'center' }}>
+                <input type="checkbox" checked={draft.share_roles.includes(r.value)} onChange={() => toggle('share_roles', r.value)} />{roleLabel(r.value)}
+              </label>
+            ))}
+          </div>
+          <div style={label}>{tr('แชร์ให้ส่วนงาน (ตามส่วนงานบ้านของบัญชี)')}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {[...new Set([...sections, ...draft.share_sections])].map(s => (
+              <label key={s} style={{ fontSize: 12, display: 'flex', gap: 5, alignItems: 'center' }}>
+                <input type="checkbox" checked={draft.share_sections.includes(s)} onChange={() => toggle('share_sections', s)} />{s}
+              </label>
+            ))}
+          </div>
+          <div style={{ ...muted, marginTop: 6 }}>{tr('แชร์ = ให้เห็นผังการ์ด · ตัวเลขในการ์ดยังนับเฉพาะใบที่คนดูมีสิทธิ์เห็นเอง')}</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '210px minmax(0, 1fr) 270px', gap: 12, alignItems: 'start' }}>
+        {/* ซ้าย = กล่องการ์ด */}
+        <div style={{ ...card, position: 'sticky', top: 8 }}>
+          <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>{tr('🧰 คลังการ์ด')}</div>
+          <div style={{ ...muted, marginBottom: 8 }}>{tr('ลากไปวาง หรือคลิกเพื่อเพิ่มท้าย')}</div>
+          {DASH_CARDS.map(m => (
+            <div key={m.type} draggable onDragStart={(e) => startDrag(e, { kind: 'new', type: m.type })} onDragEnd={endDrag}
+              onClick={() => add(m.type)} title={tr(m.hint)}
+              style={{ padding: '7px 9px', marginBottom: 6, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', cursor: 'grab', fontSize: 12.5, fontWeight: 700 }}>
+              {m.icon} {tr(m.label)}
+              <div style={{ ...muted, fontWeight: 400 }}>{tr(m.hint)}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* กลาง = ผืนงานจริง (ข้อมูลจริง) */}
+        <div onDragOver={(e) => { if (drag) { e.preventDefault(); if (over == null) setOver(cards.length); } }} onDrop={(e) => { e.preventDefault(); drop(over ?? cards.length); }}
+          style={{ minHeight: 260, padding: 8, borderRadius: 10, border: `1px dashed ${drag ? 'var(--accent)' : 'var(--border2)'}` }}>
+          {!cards.length && <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{tr('ลากการ์ดจากคลังมาวางที่นี่')}</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, alignContent: 'start' }}>
+            {cards.map((c, i) => (
+              <div key={c.id} style={{ gridColumn: `span ${c.w || 1}`, minWidth: 0, display: 'flex', gap: 4 }}>
+                <div style={{ width: 4, borderRadius: 2, background: drag && over === i ? 'var(--accent)' : 'transparent', flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+                  <DashCard c={{ ...c, w: 1 }} ctx={ctx} err={cardError(c, ctx.defs, versionOf)} selected={i === sel} onClick={() => setSel(i)}
+                    dragProps={{
+                      draggable: true, onDragStart: (e) => startDrag(e, { kind: 'move', from: i }), onDragEnd: endDrag,
+                      onDragOver: (e) => { if (!drag) return; e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); const at = e.clientX < r.left + r.width / 2 ? i : i + 1; if (over !== at) setOver(at); },
+                      onDrop: (e) => { e.preventDefault(); e.stopPropagation(); drop(over ?? i); },
+                    }} />
+                </div>
+                {i === cards.length - 1 && <div style={{ width: 4, borderRadius: 2, background: drag && over === cards.length ? 'var(--accent)' : 'transparent', flexShrink: 0 }} />}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ขวา = ตั้งค่าการ์ดที่เลือก */}
+        <div style={{ ...card, position: 'sticky', top: 8 }}>
+          {!cur ? <div style={muted}>{tr('เลือกการ์ดบนผืนงานเพื่อตั้งค่า')}</div> : (
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 13 }}>{cardMeta(cur.type)?.icon} {tr(cardMeta(cur.type)?.label || '')}</div>
+              <div style={label}>{tr('หัวการ์ด (เว้นว่าง = ใช้ชื่อชนิด)')}</div>
+              <input value={cur.title || ''} onChange={e => upCard({ title: e.target.value })} style={inp} />
+              <div style={label}>{tr('ใบงาน')}</div>
+              <select value={cur.def || ''} onChange={e => upCard({ def: e.target.value, field: '' })} style={inp}>
+                {!cardMeta(cur.type)?.field && <option value="">{tr('ทุกใบงานที่เห็น')}</option>}
+                {cardMeta(cur.type)?.field && <option value="">{tr('— เลือกใบงาน —')}</option>}
+                {ctx.defs.map(d => <option key={d.key} value={d.key}>{d.name}</option>)}
+              </select>
+              {cardMeta(cur.type)?.field && (
+                <>
+                  <div style={label}>{tr('ช่องที่ใช้นับ (ตัวเลือก / ใช่-ไม่ใช่)')}</div>
+                  <select value={cur.field || ''} onChange={e => upCard({ field: e.target.value })} style={inp} disabled={!cur.def}>
+                    <option value="">{tr('— เลือกช่อง —')}</option>
+                    {dashFieldsOf(versionOf(cur.def)).map(f => <option key={f.key} value={f.key}>{f.label || f.key}</option>)}
+                  </select>
+                </>
+              )}
+              <div style={label}>{tr('ความกว้าง (ช่อง)')}</div>
+              <Segmented value={String(cur.w || 1)} onChange={(v) => upCard({ w: Number(v) })} options={CARD_WIDTHS.map(w => ({ value: String(w), label: `${w}/3` }))} label={tr('ความกว้าง')} />
+              <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
+                <button type="button" style={ghost} disabled={sel <= 0} onClick={() => move(sel, sel - 1)}>{tr('↑ ก่อนหน้า')}</button>
+                <button type="button" style={ghost} disabled={sel >= cards.length - 1} onClick={() => move(sel, sel + 2)}>{tr('↓ ถัดไป')}</button>
+                <button type="button" style={{ ...ghost, color: 'var(--red)' }} onClick={remove}>{tr('✕ ลบ')}</button>
+              </div>
+              <div style={{ ...muted, marginTop: 10 }}>{tr(cardMeta(cur.type)?.range ? 'การ์ดนี้นับตามช่วงเวลาที่เลือกด้านบน' : 'การ์ดนี้แสดงสถานะ ณ ตอนนี้ (ไม่ขึ้นกับช่วงเวลา)')}</div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
+        {draft.id && <button type="button" style={{ ...ghost, color: 'var(--red)', marginRight: 'auto' }} onClick={onDelete} disabled={saving}>{tr('🗑️ ลบแดชบอร์ดนี้')}</button>}
+        <button type="button" style={ghost} onClick={onCancel} disabled={saving}>{tr('ยกเลิก')}</button>
+        <button type="button" style={btn()} onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก...') : tr('💾 บันทึก')}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ── แท็บหลัก ───────────────────────────────────────────────────────────────────────────── */
+export default function WfDashboardTab({ me }) {
+  const { role, fullName } = useContext(UserContext);
+  const isMobile = useIsMobile();
+  const sections = useOrgSections();
+  const range = useTimeRange({ defaultDays: 30, finest: 'day' });
+  const [sp] = useSearchParams();
+  const merge = useMergeParams();
+  const dashId = sp.get('dash') || '';
+  const [list, setList] = useState({ loading: true, err: '', rows: [] });
+  const [listReload, setListReload] = useState(0);
+  const [reload, setReload] = useState(0);
+  const [draft, setDraft] = useState(null);   // null = โหมดดู
+  const [saving, setSaving] = useState(false);
+  const canDesign = hasPermission('wf:dash_design', role);
+
+  useEffect(() => {
+    let alive = true;
+    supabase.from('wf_dashboards').select(DASH_COLS).order('name').then(({ data, error }) => {
+      if (!alive) return;
+      setList({ loading: false, err: error?.message || '', rows: data || [] });
+    });
+    return () => { alive = false; };
+  }, [listReload]);
+
+  const cur = list.rows.find(d => d.id === dashId) || (dashId ? null : list.rows[0]) || null;
+  const viewCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
+  const data = useDashData(viewCards, range.from, range.to, reload);
+  const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0 };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
+  /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
+  const canEditCur = !!cur && canDesign && cur.created_by === me;
+  const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
+
+  const save = async () => {
+    const name = draft.name.trim();
+    if (!name) { toast.error(tr('ใส่ชื่อแดชบอร์ดก่อน')); return; }
+    const payload = { name, description: draft.description.trim() || null, cards: draft.cards, share_roles: draft.share_roles, share_sections: draft.share_sections };
+    setSaving(true);
+    let ok, id = draft.id;
+    if (draft.id) {
+      ok = checkWriteRows(await supabase.from('wf_dashboards').update(payload).eq('id', draft.id).select('id'), tr('บันทึกแดชบอร์ด'));
+    } else {
+      const res = await supabase.from('wf_dashboards').insert({ ...payload, created_by_name: fullName || null }).select('id').single();
+      ok = checkWrite(res, tr('สร้างแดชบอร์ด'));
+      id = res.data?.id;
+    }
+    setSaving(false);
+    if (!ok) return;
+    toast.success(tr('บันทึกแล้ว'));
+    setDraft(null);
+    setListReload(x => x + 1);
+    if (id) merge({ dash: id });
+  };
+  const del = async () => {
+    if (!await askConfirm({ title: tr('ลบแดชบอร์ดนี้?'), message: `${draft.name} — ${tr('ลบแล้วคนที่ถูกแชร์จะไม่เห็นอีก (ใบงานไม่ถูกลบ)')}`, okLabel: tr('ลบ') })) return;
+    setSaving(true);
+    const ok = checkWriteRows(await supabase.from('wf_dashboards').delete().eq('id', draft.id).select('id'), tr('ลบแดชบอร์ด'));
+    setSaving(false);
+    if (!ok) return;
+    setDraft(null);
+    merge({ dash: null });
+    setListReload(x => x + 1);
+  };
+
+  const editing = !!draft;
+  return (
+    <div>
+      <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
+        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onPreset={range.setPreset} onView={range.setView}
+        onReload={() => setReload(x => x + 1)} loading={data.loading} style={{ marginBottom: 12 }}>
+        {!editing && (
+          <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>
+            {!list.rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
+            {list.rows.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        )}
+      </TimeRangeBar>
+
+      {list.err && <div style={{ ...card, color: 'var(--red)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('โหลดรายการแดชบอร์ดไม่ได้')}: {list.err}</div>}
+
+      {!editing && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            {cur && <div style={{ fontWeight: 800, fontSize: 15 }}>{cur.name}</div>}
+            {cur?.description && <div style={muted}>{cur.description}</div>}
+            {cur && <div style={muted}>{tr('สร้างโดย')} {cur.created_by_name || '—'}{cur.share_roles?.length ? ` · ${tr('แชร์ role')}: ${cur.share_roles.map(roleLabel).join(', ')}` : ''}{cur.share_sections?.length ? ` · ${tr('แชร์ส่วนงาน')}: ${cur.share_sections.join(', ')}` : ''}</div>}
+          </div>
+          {canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
+          {canEditCur && <button type="button" style={btn()} onClick={() => setDraft({ id: cur.id, name: cur.name, description: cur.description || '', cards: Array.isArray(cur.cards) ? cur.cards : [], share_roles: cur.share_roles || [], share_sections: cur.share_sections || [] })}>{tr('✎ จัดหน้า')}</button>}
+        </div>
+      )}
+
+      {data.err && <div style={{ ...card, color: 'var(--red)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('โหลดข้อมูลใบงานไม่ได้ — ตัวเลขในการ์ดยังเชื่อไม่ได้')}: {data.err}</div>}
+      {data.truncated && <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ข้อมูลเยอะเกินเพดาน — โหลดได้ไม่ครบ ลองย่อช่วงเวลา')}</div>}
+
+      {editing && isMobile && (
+        <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
+          <div style={{ fontSize: 28 }}>🖥️</div>
+          <div style={{ fontWeight: 800, marginTop: 6 }}>{tr('ฟีเจอร์นี้ไม่รองรับมือถือ')}</div>
+          <div style={muted}>{tr('กรุณาเปิดใช้งานบนคอมพิวเตอร์')}</div>
+          <button type="button" style={{ ...ghost, marginTop: 10 }} onClick={() => setDraft(null)}>{tr('กลับไปดูแดชบอร์ด')}</button>
+        </div>
+      )}
+      {editing && !isMobile && (
+        <Designer draft={draft} setDraft={setDraft} ctx={ctx} sections={sections} saving={saving}
+          onSave={save} onCancel={() => setDraft(null)} onDelete={del} />
+      )}
+
+      {!editing && !list.loading && !list.err && !cur && (
+        <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
+          <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
+          <div style={muted}>{canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
+        </div>
+      )}
+      {!editing && cur && (
+        <>
+          {!viewCards.length && <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('แดชบอร์ดนี้ยังไม่มีการ์ด')}</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading ? 0.6 : 1 }}>
+            {viewCards.map(c => <DashCard key={c.id} c={isMobile ? { ...c, w: 1 } : c} ctx={ctx} err={data.loading ? null : cardError(c, data.defs, versionOf)} />)}
+          </div>
+        </>
+      )}
+      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}</div>}
+    </div>
+  );
+}

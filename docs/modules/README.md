@@ -13,7 +13,13 @@
 | 🪜 แถบขั้นตอน StepFlow (ใบไหนใส่แล้ว/ไม่ใส่ + กฎ) | `step-flow.md` |
 | Adoption Outlook — 🔮 ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร (`/adoption-outlook` · 2026-08-13) | `docs/modules/adoption-outlook.md` |
 | Live Benefits — 📈 ประโยชน์จาก ESM นับสด: กระดาษที่ทดแทน (จากทะเบียน `doc_forms` · รายกะ/รายเดือน/รายเรื่อง) + เวลาที่ลด (`/live-benefits` · 2026-11-26) | `docs/modules/live-benefits.md` |
+| ♻️ กิจกรรม 5S (`/activity-5s` · act02) — แผนตรวจช่วงวันที่ · Issue · ปัญหามาตรฐาน · อบรมพนักงานใหม่ · สิทธิ์ตามทีม | `docs/modules/activity-5s.md` |
+| 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
 | 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08 · ยกจากเว็บ TSAT4 Activity 2026-11-29) | `docs/modules/activity-cfo.md` |
+| 💰 กิจกรรม 100P & CR (`/activity-100p` · act01 · 2026-12-06) — โปรเจค TSAT-P4 / CR ภายใน · ยอดลดรายเดือน · Import/Export ไฟล์สรุป 3 ชีท · Dashboard สรุป | `docs/modules/activity-100p.md` |
+| 🛡️ กิจกรรม KYT (`/activity-kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
+| 💡 กิจกรรม Kaizen (`/activity-kaizen` · act05 · 2026-12-06) — ฟอร์ม FM-QSM-039 (รูปก่อน/หลัง 16:9) · พนักงานประจำ 1 เรื่อง/คน/ปี · ผจก.ต้นสังกัดประเมิน (เกรด ก1/ก2/ข + รางวัล · เลขทะเบียนอัตโนมัติ) · Dashboard % ร่วมรายแผนก | `docs/modules/activity-kaizen.md` |
+| 👥 กิจกรรม QCC (`/activity-qcc` · act06 · 2026-12-06) — โครงการกลุ่ม 1 กลุ่ม 1 เรื่อง · ฟอร์ม FM-QMR-022…031 (แผน PDCA 11 ขั้น · หัวข้อปัญหา · สำรวจ+พาเรโต · ก้างปลา · 5W1H · ก่อน/หลัง · มาตรฐาน · ค่าใช้จ่าย/คืนทุน · สรุปผล) · ร่าง → ส่ง → คณะกรรมการ QCC พิจารณา | `docs/modules/activity-qcc.md` |
 | 💬 AskBot — แชทถามข้อมูลในระบบ (ปุ่มลอยขวาล่าง · ขั้นที่ 1 ยังไม่มี AI · 2026-11-19) | `docs/modules/askbot.md` |
 | 🔗 Audit AM↔PM ทั้งโปรเจค — 2 ระบบ AM ไม่ sync · null due = "ปกติ" · ลำดับแก้ 3 รอบ (2026-10-08 · ยังไม่แก้) | `docs/modules/am-pm-linkage-audit.md` |
 | 📘 WI การใช้โปรแกรม — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ช่องเซ็นผ่าน e-Workflow `wi_doc` (`/wi-builder` · 2026-12-01) | `docs/modules/wi-builder.md` |
@@ -99,6 +105,7 @@
 | 🖥️ ออดิท "บัญชีกลาง (shared account) ต้องได้แค่ view" — 2026-10-13 | `docs/modules/shared-account-audit.md` |
 | 📋 รายการจุดที่ "บัญชีกลาง" ยังลบ/แก้ได้ — ให้ user ไล่ติ๊กว่าจะปิดอันไหน (2026-10-13) | `docs/modules/shared-account-risk-list.md` |
 | Shift Logic / OT — เวลากะ · OT วันหยุด · มาตรา 75 (ย้ายจาก CLAUDE.md 2026-09-23) | `docs/modules/shift-ot.md` |
+| 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ตัดตาม CC · ใบจองล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage (`/store-usage` · 2026-12-04) | `docs/modules/store-usage.md` |
 | คลังอะไหล่ (Spare Part Master) — FM-JIG-009 + Rank ตาม WI-JIG-010 (2026-08-05) | `docs/modules/spare-part-master.md` |
 | 🔍 Audit ก่อน deploy — แยกช่าง/สายสนับสนุน (`staff_kind` 3 กลุ่ม · 14/10) | `docs/modules/staff-kind-audit-14-10.md` |
 | Storage & รูปภาพ (กติกาสำคัญ — 2026-07-09) | `docs/modules/storage-images.md` |

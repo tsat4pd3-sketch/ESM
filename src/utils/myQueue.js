@@ -180,8 +180,13 @@ export function ackWaitsOnMe(o, me = {}) {
   if (!o || !isMtnFormRow(o) || o.dept_manager_at) return false;
   if (isApprovalBlocked(o)) return false;          // ใบที่ลายเซ็นนี้บล็อกงานจริง = ขึ้นเป็นรายการของตัวเองแล้ว
   if (scopeStateOf(o, me) !== 'in') return false;  // ผจก.เห็นเฉพาะใบของส่วนงานตัวเอง
+  /* 🔴 05/12 (user — admin/ผู้พัฒนา ตำแหน่งวิศวกร ขึ้นว่า "รอคุณเซ็นรับทราบ — ผู้จัดการต้นสังกัด"):
+     เดิมไม่ส่ง posRank ⇒ ด่านตำแหน่งใน canSignMtnApproval ถูกข้าม แล้ว role admin (ถือ `approve`) ผ่านทุกใบ
+     ⇒ ต้องรู้ตำแหน่งจริง และถึงระดับผู้จัดการ · **ไม่รู้ตำแหน่ง = ไม่นับ** (กติกาเดียวกับ `soleSignerFor`)
+     ผู้เรียกทุกตัว (คิวงาน · ตัวกรอง ?ack=pending ใน /mtn-repair) ต้องส่ง `posRank` */
+  if (me.posRank == null) return false;
   return canSignMtnApproval('dept', {
-    order: o, fullName: me.name || '', can: me.can || (() => false), isShared: !!me.isShared,
+    order: o, fullName: me.name || '', can: me.can || (() => false), isShared: !!me.isShared, posRank: me.posRank,
   }).ok;
 }
 

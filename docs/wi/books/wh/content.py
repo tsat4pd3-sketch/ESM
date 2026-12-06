@@ -69,7 +69,7 @@ dict(part="A", id="cd_log", title="A6 · ประวัติ order เข้�
         (1,"เลือกช่วงวัน (ช่อง ย้อนหลัง… 30/60/90/120 วัน หรือกรอบวันที่) + ลูกค้า + ค้นหา ชื่อไฟล์ / MAT / คนทำ"),
         ([2,3,4],"กรองชนิด: 📥 e-SMART (ลูกค้ายืนยัน) · ➕ คีย์มือ (order ด่วน) · 📄 EDI (แผนจากลูกค้า)"),
         (None,"แต่ละแถว: ใครอัพ เมื่อไหร่ ช่วงเวลา → รอบส่ง · อัพเดท/สร้าง/🔒 ไม่แตะ กี่ใบ")],
- next="EDI 862/830 อัพที่ Planner & Sales (B5) · e-SMART / คีย์มือ อัพที่แท็บ Shipping Chart (A4/A5)",
+ next="EDI 862/830 อัพที่ Sale & Marketing (B5) · e-SMART / คีย์มือ อัพที่แท็บ Shipping Chart (A4/A5)",
  warn="ขึ้นแถบแดง \"โหลดไม่ครบ\" = บางแหล่งอ่านไม่ได้ ไม่ได้แปลว่าไม่มีใครอัพ"),
 dict(part="A", id="cd_shipto", title="A7 · Ship-to Config — ทะเบียนลูกค้าปลายทาง",
  route="จัดส่งลูกค้า › แท็บ Ship-to Config   ·   /customer-demand?tab=shipto",
@@ -141,8 +141,8 @@ dict(part="B", id="sm", title="B4 · เฝ้าระวังสต๊อก 
         (None,"🟥 จะขาด (ต่ำกว่า Min) → เช็ค B1 ว่ามีของค้างรับไหม / แจ้ง Planner · แหล่งข้อมูลอยู่หลัง ⓘ แหล่งข้อมูลและขอบเขต")],
  next="หน้านี้ใช้ร่วมกับฝั่ง Planning & Store (คู่มือ Planning & Store บท A9)",
  warn="ขึ้น \"โหลดไม่ได้\" ≠ ไม่มีเรื่องผิดปกติ · แดงกระพริบ = รุนแรง เหลืองนิ่ง = เตือน"),
-dict(part="B", id="ps_upload", title="B5 · ต้นทาง order — EDI 862 จาก Planner & Sales",
- route="Planning & Store › Planner & Sales › แท็บ อัพโหลด (Sales)   ·   /planner-sales?tab=upload",
+dict(part="B", id="ps_upload", title="B5 · ต้นทาง order — EDI 862 จาก Sale & Marketing",
+ route="Planning & Store › Sale & Marketing › แท็บ อัพโหลด (Sales)   ·   /planner-sales?tab=upload",
  who="Sales / Planner (demand:upload) — Delivery แค่ต้องรู้ว่ายอดมาจากไหน", why="ใบรอบส่งบน Shipping Chart ส่วนใหญ่สร้างจากไฟล์ EDI 862 ที่ฝั่ง Sales อัพเข้าระบบ",
  steps=[(0,"แท็บ อัพโหลด (Sales)"),
         (1,"ชนิด Order + รอบส่งงาน (862)"),
@@ -270,7 +270,7 @@ MATRIX = [
  ("Stock Management › รับของเข้าคลัง", "/line-stock?tab=in", "", "●", "", "", ""),
  ("Stock Management › ตรวจนับ/เฟิร์มยอด", "?tab=count", "", "●", "", "", ""),
  ("Stock Management › Monitoring › FG ทุกตัว", "?tab=monitoring&mon=fg", "○", "○", "○", "", ""),
- ("Planner & Sales › อัพโหลด", "/planner-sales", "", "", "○", "", ""),
+ ("Sale & Marketing › อัพโหลด", "/planner-sales", "", "", "○", "", ""),
  ("Product Master › Production › Packaging", "/products", "", "", "", "○", ""),
 ]
 ROUTINE = [

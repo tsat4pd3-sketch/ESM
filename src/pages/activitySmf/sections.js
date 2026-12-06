@@ -3,6 +3,7 @@
 import { tr } from '../../utils/i18n';
 import { fmtDate } from '../../utils/dateFormat';
 import { stamp } from '../activity5s/sections';
+import { KPI_BETTER, SITE_STATUS } from './sites.js';
 import { COMMITTEE_ROLES, STATUS, SUB_ROLES, TARGET_TYPES, TEAM_TYPES, labelOf, roleLabel, teamKey } from './labels.js';
 
 const num = (v) => (v === '' || v == null ? null : Number(v));
@@ -47,6 +48,42 @@ export function sectionsFor(ctx) {
       check: (f) => (/^[a-z0-9_-]{1,20}$/.test(f.code.trim().toLowerCase()) ? null : 'รหัสโครงการใช้ a-z 0-9 _ - ไม่เกิน 20 ตัว'),
       name: (r) => r.name,
       search: (r) => `${r.code} ${r.name} ${r.target_name || ''}`,
+    },
+
+    /* 📍 จุดโปรเจคบนผัง (05/12) — ตำแหน่ง x/y ไม่อยู่ในฟอร์ม (วางด้วยการคลิกบนผังที่ Dashboard → Layout โรงงาน) */
+    site: {
+      dbTable: 'act03_site', key: 'act_site', yearly: true,
+      select: '*', order: [['project_code', true], ['sort_no', true], ['name', true]],
+      columns: [
+        { key: 'project_code', label: 'โครงการ', width: 150, render: (r) => projName(r.project_code) },
+        { key: 'name', label: 'ชื่อจุด' },
+        { key: 'line_name', label: 'ไลน์', render: (r) => r.line_name || '-' },
+        { key: 'status', label: 'สถานะ', width: 110, render: (r) => tr(labelOf(SITE_STATUS, r.status)) },
+        { key: 'kpi_name', label: 'KPI / เป้า', render: (r) => (r.kpi_name ? `${r.kpi_name}${r.kpi_target != null ? ` ${r.kpi_target}${r.kpi_unit ? ` ${r.kpi_unit}` : ''}` : ''}` : '-') },
+        { key: 'x', label: 'บนผัง', width: 90, render: (r) => (r.x != null ? tr('วางแล้ว') : tr('ยังไม่วาง')) },
+      ],
+      fields: [
+        { key: 'project_code', label: 'โครงการ', type: 'select', options: projectOpts, required: true },
+        { key: 'name', label: 'ชื่อจุด', required: true, placeholder: 'เช่น Vision ตรวจรอยเชื่อม SW-10' },
+        { key: 'line_name', label: 'ไลน์', type: 'line' },
+        { key: 'status', label: 'สถานะ', type: 'select', options: SITE_STATUS, required: true },
+        { key: 'kpi_name', label: 'ตัวชี้วัด (KPI)', placeholder: 'เช่น OEE / NG ที่จับได้' },
+        { key: 'kpi_unit', label: 'หน่วย', placeholder: 'เช่น %' },
+        { key: 'kpi_target', label: 'เป้า', type: 'number' },
+        { key: 'kpi_better', label: 'ทิศทาง', type: 'select', options: KPI_BETTER, required: true },
+        { key: 'owner_code', label: 'ผู้รับผิดชอบ', type: 'person', codeKey: 'owner_code', nameKey: 'owner_name', wide: true },
+        { key: 'sort_no', label: 'ลำดับ', type: 'number' },
+        { key: 'note', label: 'หมายเหตุ', wide: true },
+      ],
+      blank: (year, rows) => ({ year, project_code: ctx.projects[0]?.code || '', name: '', line_name: '', status: 'Plan', kpi_name: '', kpi_unit: '', kpi_target: '', kpi_better: 'up', owner_code: '', owner_name: '', sort_no: String(nextSort(rows)), note: '' }),
+      toRow: (f) => ({
+        year: Number(f.year), project_code: f.project_code, name: f.name.trim(), line_name: txt(f.line_name), status: f.status,
+        kpi_name: txt(f.kpi_name), kpi_unit: txt(f.kpi_unit), kpi_target: num(f.kpi_target), kpi_better: f.kpi_better || 'up',
+        owner_code: txt(f.owner_code), owner_name: txt(f.owner_name), sort_no: num(f.sort_no) ?? 1, note: txt(f.note),
+      }),
+      check: (f) => (f.kpi_target !== '' && f.kpi_target != null && !Number.isFinite(Number(f.kpi_target)) ? 'เป้าต้องเป็นตัวเลข' : null),
+      name: (r) => r.name,
+      search: (r) => `${r.name} ${projName(r.project_code)} ${r.line_name || ''} ${r.kpi_name || ''} ${r.owner_name || ''}`,
     },
 
     team: {

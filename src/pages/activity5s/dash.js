@@ -3,7 +3,7 @@
    · เดือนของใบตรวจ = เวลาไทย (Asia/Bangkok) ไม่ใช่ UTC
    · ไม่มีใบในเดือนนั้น = `audits: 0` + `percent: null` (จอเขียน "-" ห้ามโชว์ 0)
    · ฟังก์ชันที่ต้องรู้ "วันนี้" รับ `today` เป็นพารามิเตอร์ (เทสตรึงค่าได้ · ด่านนาฬิกา +400 วัน) */
-import { S_GROUPS } from './labels.js';
+import { AUDITOR_ROLES, S_GROUPS } from './labels.js';
 
 const bkk = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Bangkok', month: 'numeric', day: 'numeric' });
 
@@ -101,7 +101,7 @@ export function ranking({ areas, audits, groups, upTo = 12 }) {
 export function auditorStats({ team, plans, audits, passTarget }) {
   const committee = audits.filter(a => a.status === 'COMPLETED' && a.audit_type === 'COMMITTEE');
   const seen = new Set();
-  const people = team.filter(m => m.role === 'auditor' && m.team && m.status === 'Active' && !seen.has(m.employee_code) && seen.add(m.employee_code));
+  const people = team.filter(m => AUDITOR_ROLES.includes(m.role) && m.team && m.status === 'Active' && !seen.has(m.employee_code) && seen.add(m.employee_code));
   const rows = people.map(m => {
     const mine = committee.filter(a => (a.auditors || []).includes(m.employee_code));
     const planned = plans.filter(p => p.team === m.team).length;
@@ -138,7 +138,7 @@ export { planStatus, derive, taskTree } from '../../utils/planTasks.js';
 /** กลุ่มในแท็บทีม (กติกาเดิมของ Core): ทีมมาตรฐาน / วิชาการ / ประชาสัมพันธ์ / ตรวจประเมิน (auditor + owner) / คณะกรรมการ (ที่เหลือ) */
 export function teamBucket(role) {
   if (['standard', 'academic', 'pr'].includes(role)) return role;
-  if (['auditor', 'owner'].includes(role)) return 'audit';
+  if ([...AUDITOR_ROLES, 'owner'].includes(role)) return 'audit';
   return 'board';
 }
 
@@ -160,4 +160,119 @@ export function scoreSummary(items, scores, passPct) {
   const total = items.reduce((s, i) => s + (Number(scores[i.act_checklist]) || 0), 0);
   const percent = max ? Math.round((total / max) * 10000) / 100 : 0;
   return { total, max, done, count: items.length, percent, result: done === items.length && items.length ? (percent >= passPct ? 'PASS' : 'NEED_IMPROVE') : null };
+}
+
+/* ══ 🛠 Issue ติดตามแก้ไข (05/12 · คำสั่ง user) ══
+   กำหนดเสร็จ = "วันก่อนสัปดาห์ที่ตรวจรอบถัดไป" ตามแผนตรวจ (act02_audit_plan: ปี · เดือน · สัปดาห์ที่ 1–4)
+   สัปดาห์ที่ n ของเดือน = เริ่มวันที่ 1 + 7(n−1) (1 · 8 · 15 · 22) · รอบถัดไป = แผนของพื้นที่นั้นที่เริ่ม "หลัง" วันที่ตรวจ
+   ไม่มีแผนถัดไป = null (จอเขียนว่า "ยังไม่มีแผนตรวจครั้งถัดไป" — ห้ามเดาวัน) · คิดด้วย UTC ล้วน (สตริงวันที่ ไม่พึ่ง timezone เครื่อง) */
+const pad2 = (n) => String(n).padStart(2, '0');
+export function planWeekStart(year, month, week) {
+  const w = Math.min(4, Math.max(1, Number(week) || 1));
+  return `${year}-${pad2(month)}-${pad2(1 + 7 * (w - 1))}`;
+}
+/** @param {{ year:number, month:number, week:number, act_area:string }[]} plans  @param {string} fromDate YYYY-MM-DD (วันที่ตรวจ) */
+/* 05/12 รอบ 2: แผนมีช่วงวันที่จริง (start_date–end_date) — ไม่มี (แถวก่อน migration) = ถอยไปคิดจากเดือน/สัปดาห์ (สัปดาห์ละ 7 วัน) */
+export const planStart = (p) => (p?.start_date ? String(p.start_date).slice(0, 10) : p?.year && p?.month ? planWeekStart(p.year, p.month, p.week) : null);
+export function planEnd(p) {
+  if (p?.end_date) return String(p.end_date).slice(0, 10);
+  const s = planStart(p);
+  if (!s) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 6);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+export function nextPlanOf(plans, area, fromDate) {
+  const from = String(fromDate || '').slice(0, 10);
+  const next = (plans || []).filter(p => p.act_area === area && planStart(p))
+    .map(p => ({ ...p, start: planStart(p) }))
+    .filter(p => p.start > from)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  return next[0] || null;
+}
+export function dueByNextPlan(plans, area, fromDate) {
+  const p = nextPlanOf(plans, area, fromDate);
+  if (!p) return null;
+  const d = new Date(`${p.start}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+/* สถานะที่จอโชว์ — OVERDUE ไม่เก็บในฐาน (ไม่มีงานตั้งเวลา) คิดสดจาก due_date: ยังไม่ส่งผลแก้ + เลยกำหนด */
+export const ISSUE_STATE = {
+  OPEN: { label: 'รอแก้ไข', tone: 'amber' },
+  OVERDUE: { label: 'เกินกำหนด', tone: 'red' },
+  WAIT_VERIFY: { label: 'รอยืนยัน', tone: 'blue' },
+  ON_PLAN: { label: 'กำลังแก้', tone: 'amber' },
+  CLOSED: { label: 'ปิดแล้ว', tone: 'green' },
+};
+/** @param {string} today YYYY-MM-DD (ส่งเข้ามา — เทสตรึงค่าได้) */
+export function issueState(iss, today) {
+  const st = iss?.status || 'OPEN';
+  if ((st === 'OPEN' || st === 'ON_PLAN' || st === 'OVERDUE') && iss?.due_date && String(iss.due_date) < String(today)) return 'OVERDUE';
+  return st === 'OVERDUE' ? 'OPEN' : st;
+}
+
+/* ══ 📅 ช่วงวันที่ตรวจตามแผน (05/12 รอบ 2 · คำสั่ง user) ══
+   · Committee = วันที่ตรวจต้องอยู่ในช่วง start–end ของแผนพื้นที่นั้น (ทีมต้องตรงแผน)
+   · Self = ต้องเสร็จ "ก่อนวันเริ่มรอบ" ⇒ วันที่ตรงกับช่วงตรวจ Committee ของพื้นที่นั้น = ช้าไปแล้ว (นอกช่วง = ทำได้ · ผูกกับรอบถัดไป)
+   · คืน { ok, plan, msg, ranges } — msg = ภาษาไทยให้จอแปล · ranges = ช่วงของพื้นที่นั้นทั้งปี (บอกช่วงที่ถูกต้อง) */
+const fmtDM = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '-');
+export const planRangeText = (p) => `${fmtDM(planStart(p))}–${fmtDM(planEnd(p))}`;
+/** @param {{ type:'SELF'|'COMMITTEE', plans:any[], area:string, team?:string, day:string }} a */
+export function auditWindow({ type, plans, area, team, day }) {
+  const d = String(day || '').slice(0, 10);
+  const mine = (plans || []).filter(p => p.act_area === area && planStart(p)).sort((a, b) => planStart(a).localeCompare(planStart(b)));
+  const ranges = mine.map(p => `${p.round ? `R${p.round} ` : ''}${planRangeText(p)}${p.team ? ` (${p.team})` : ''}`).join(' · ');
+  const inside = mine.filter(p => planStart(p) <= d && d <= planEnd(p));
+  if (type === 'COMMITTEE') {
+    if (!mine.length) return { ok: false, plan: null, ranges, msg: 'พื้นที่นี้ยังไม่มีแผนตรวจ Committee ปีนี้' };
+    if (!inside.length) return { ok: false, plan: null, ranges, msg: 'วันที่ตรวจไม่อยู่ในช่วงแผนตรวจ' };
+    const p = inside.find(x => !team || x.team === team) || inside[0];
+    if (team && p.team && p.team !== team) return { ok: false, plan: p, ranges, msg: `แผนช่วงนี้เป็นของทีม ${p.team}` };
+    return { ok: true, plan: p, ranges, msg: '' };
+  }
+  if (inside.length) return { ok: false, plan: inside[0], ranges, msg: `Self ต้องตรวจก่อนวันเริ่มรอบ (${fmtDM(planStart(inside[0]))})` };
+  return { ok: true, plan: nextPlanOf(mine, area, d), ranges, msg: '' };
+}
+/** 'YYYY-MM-DD' → สัปดาห์ที่ 1–4 ของเดือน (วันที่ 1–7 = 1 · 22 ขึ้นไป = 4) — ตรงกับ trigger act02_audit_plan_dates */
+export const weekOfDate = (s) => Math.min(4, Math.floor((Number(String(s).slice(8, 10)) - 1) / 7) + 1);
+/** เลื่อนสตริงวันที่ไป n ปี (29 ก.พ. → 28 ก.พ.) */
+export function shiftYear(s, n) {
+  const y = Number(String(s).slice(0, 4)) + n;
+  const m = String(s).slice(5, 7);
+  let dd = Number(String(s).slice(8, 10));
+  const last = new Date(Date.UTC(y, Number(m), 0)).getUTCDate();
+  if (dd > last) dd = last;
+  return `${y}-${m}-${pad2(dd)}`;
+}
+
+/* ══ 📊 Dashboard → สถานะติดตาม (05/12 · user "dashboard แสดงสถานะที่ทำมาด้วย") ══
+   ต่อรอบตามแผน: พื้นที่ที่วางแผน · Committee ตรวจแล้ว (ใบผูกแผน หรือ ใบของพื้นที่นั้นที่วันที่อยู่ในช่วง) ·
+   Self ก่อนรอบ (ใบ Self ของพื้นที่ หลังรอบก่อนจบ ถึงก่อนวันเริ่มรอบนี้) · สถานะรอบ = ยังไม่ถึง / กำลังตรวจ / ผ่านช่วงแล้ว
+   @param {{ plans:any[], audits:any[], today:string }} a */
+export function roundStats({ plans, audits, today }) {
+  const done = (audits || []).filter(a => a.status === 'COMPLETED');
+  const dayOf = (a) => String(a.audited_at || '').slice(0, 10);   // UTC ISO → วันที่ (ช่วงเวลาทำงานไทยกลางวัน ไม่ข้ามวัน)
+  const byArea = new Map();
+  for (const p of plans || []) { if (planStart(p)) { if (!byArea.has(p.act_area)) byArea.set(p.act_area, []); byArea.get(p.act_area).push(p); } }
+  for (const l of byArea.values()) l.sort((a, b) => planStart(a).localeCompare(planStart(b)));
+  const rounds = new Map();
+  for (const [area, list] of byArea) {
+    list.forEach((p, i) => {
+      const st = planStart(p);
+      const en = planEnd(p);
+      const prevEnd = i > 0 ? planEnd(list[i - 1]) : `${st.slice(0, 4)}-01-01`;
+      const com = done.some(a => a.audit_type === 'COMMITTEE' && (a.act_audit_plan === p.act_audit_plan || (a.act_area === area && st <= dayOf(a) && dayOf(a) <= en)));
+      const self = done.some(a => a.audit_type === 'SELF' && a.act_area === area && (i === 0 ? dayOf(a) >= prevEnd : dayOf(a) > prevEnd) && dayOf(a) < st);
+      const k = Number(p.round) || 0;
+      if (!rounds.has(k)) rounds.set(k, { round: k, start: st, end: en, planned: 0, committee: 0, self: 0, lateCommittee: 0 });
+      const r = rounds.get(k);
+      r.planned += 1; if (com) r.committee += 1; if (self) r.self += 1;
+      if (!com && en < today) r.lateCommittee += 1;
+      if (st < r.start) r.start = st;
+      if (en > r.end) r.end = en;
+    });
+  }
+  return [...rounds.values()].sort((a, b) => a.round - b.round)
+    .map(r => ({ ...r, state: today < r.start ? 'upcoming' : today <= r.end ? 'running' : 'past' }));
 }

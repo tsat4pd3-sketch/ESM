@@ -560,6 +560,14 @@ test('✍️ เซ็นแล้ว / ใบฟอร์ม JIG / นอกข
   assert.equal(none([ackRow('f', { dept_section: 'PD1' })]), undefined, 'ส่วนงานอื่น — แบบ ก เห็นเฉพาะของตัวเอง');
 });
 
+test('🔴 05/12 ป้าย "รับทราบ" ต้องรู้ตำแหน่งจริง — admin/วิศวกรที่ถือ approve ไม่นับ · ไม่รู้ตำแหน่ง = ไม่นับ', () => {
+  const ack = (me) => buildQueue({ mo: [ackRow('h'), ackRow('i')], sessions: [], fourM: [], actions: [], bins: [], summaries: [] }, me, NOW)
+    .mine.find(x => x.key === 'sign:ack_dept');
+  assert.equal(ack({ ...ACK_MGR, posRank: 30 }), undefined, 'วิศวกร (rank 30) ต่ำกว่าผู้จัดการ');
+  assert.equal(ack({ ...ACK_MGR, posRank: null }), undefined, 'ไม่รู้ตำแหน่ง');
+  assert.ok(ack(ACK_MGR), 'ผู้จัดการจริงยังเห็นเหมือนเดิม');
+});
+
 test('🔴 ใบที่ลายเซ็นนี้บล็อกงานจริง (งานปรับปรุง/สร้าง) ไม่เข้าป้าย "รับทราบ" — กันนับซ้ำ', () => {
   /* ใบแบบนั้นขึ้นเป็นรายการของตัวเองอยู่แล้ว (moWaitMeta → approve_first)
      ถ้านับซ้ำ badge จะเกินจริง และป้ายที่เขียนว่า "ไม่บล็อกงาน" จะกลายเป็นคำโกหก */

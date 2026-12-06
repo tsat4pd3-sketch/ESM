@@ -38,7 +38,7 @@ import { moFormatHint, moMonthKeyOf, moNoOf, moSeqKeyOf } from '../utils/moNumbe
 /* ⏳ ใบค้างขั้นเดิม — สูตร "ค้างกี่วัน/ขั้นไหน" อยู่ที่นี่ที่เดียว ห้ามนับวันในหน้า (13/10) */
 import { buildMoStaleBoard } from '../utils/mtnStale';
 /* 🏃 แผงไล่งาน — "ใบค้างนี้รอใครลงมือ" (05/11) · กฎการแบ่งฝั่ง/หาเป้าอยู่ util ที่เดียว */
-import { buildMoChaseBoard, PR_CLOSE_STAGES, moCloseGate, moCloseGateText, moPrBlocked, MO_LABEL_WAIT_PR } from '../utils/moChase';
+import { buildMoChaseBoard, PR_CLOSE_STAGES, moCloseGate, moCloseGateText, moPrBlocked, moPrGateApplies, MO_PR_HOLD_NOTE, MO_LABEL_WAIT_PR } from '../utils/moChase';
 import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf } from '../utils/mtnTeams';
@@ -924,7 +924,8 @@ const HANDOFF_CAP = 2000;
   const ackMe = useMemo(() => ({
     name: fullName, sections: scopeSecs || [], isShared: isSharedAccount(),
     can: (a) => can('mtn_repair', a, role),
-  }), [fullName, scopeSecs, role]);
+    posRank: positionRank(myPosition),   // 05/12 ackWaitsOnMe ต้องรู้ตำแหน่ง (ไม่รู้ = ไม่นับ)
+  }), [fullName, scopeSecs, role, myPosition]);
   /* ✍️ ตัวตนสำหรับกฎ "ใบนี้รอ *เรา* เซ็น" (`signWaitsOnMe`) — ชุดเดียวกับที่คิวงานส่งให้
      🔴 ต้องมี `actorSide` + `posRank` ด้วย ไม่งั้น `soleSignerFor()` คืน false ทุกแถว
         (ไม่รู้ฝั่ง/ตำแหน่ง = ไม่นับ โดยตั้งใจ) ⇒ ตัวกรองจะว่างเปล่าโดยไม่มีอะไรบอก */
@@ -2899,6 +2900,14 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
      งานซ่อม/บริการ    = ลายเซ็นนี้คือ "รับทราบ" ตามหลังได้ ไม่บล็อกงาน (คำสั่ง user)
      ⚠️ เขียนชื่อผู้กดจริงทับชื่อที่ผู้แจ้งระบุไว้ — ลายเซ็นต้องบอกว่า *ใครเซ็น* ไม่ใช่ใครถูกวางตัว */
   const [signBusy, setSignBusy] = useState('');
+  /* 🚪 เซ็น/รับทราบเสร็จ = งานของคนนี้บนใบนี้จบแล้ว ⇒ **ปิดใบให้เลย** (04/12 · คำสั่ง user
+     *"พอกดยืนยันเสร็จ ให้ปิด modal ที่เปิดอยู่เลย ตอนนี้ต้องมากดปิดเองอีก"*)
+     เดิมเหลือแต่ `onReload()` ⇒ ใบค้างเปิดอยู่ทั้งที่ไม่มีอะไรให้ทำต่อ · คนเซ็นหลายใบติดกัน
+     ต้องกดปิดเองทุกใบ · ผลลัพธ์บอกด้วย toast อยู่แล้ว ไม่ต้องให้อ่านจากใบซ้ำ
+     🔴 ปิดใบ = แผงลูกที่เปิดค้างในใบ (ประวัติเครื่อง/รูปขยาย) unmount ตามไปเอง
+     🔴 `keepOpen` = ยังมีช่องที่คนเดิมเซ็นต่อได้ — ปิดแล้วต้องเปิดใหม่ = แย่กว่าเดิม */
+  const closeAfterSign = (keepOpen = false) => { if (!keepOpen) onClose(); };
+
   const signApproval = async (kind) => {
     const v = canSignMtnApproval(kind, stepCtx);
     if (!v.ok) {
@@ -2933,6 +2942,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
       if (!res.data?.length) return toast.error(trI18n("บันทึกไม่สำเร็จ — ใบนี้อาจถูกรับทราบไปแล้วจากอีกเครื่อง (ปิดแล้วเปิดใหม่)"));
       toast.success(trI18n("รับทราบใบ MO แล้ว"));
       onReload && onReload();
+      closeAfterSign();
       return;
     }
     /* 🔴 ถามยืนยันก่อนเสมอ — ลายเซ็นเป็น one-way เซ็นแล้วเจ้าตัวแก้เองไม่ได้
@@ -2959,6 +2969,8 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     if (!res.data?.length) return toast.error(trI18n("เซ็นไม่สำเร็จ — ใบนี้อาจถูกเซ็นไปแล้วจากอีกเครื่อง (ปิดแล้วเปิดใหม่)"));
     toast.success(kind === 'dept' ? trI18n("เซ็นอนุมัติ (ผู้จัดการต้นสังกัด) แล้ว") : trI18n("เซ็นอนุมัติ (ผู้จัดการโรงงาน) แล้ว"));
     onReload && onReload();
+    /* ยังเหลือช่องที่ "คนเดียวกันนี้" เซ็นต่อได้บนใบเดิม (ถือ 2 ตำแหน่ง) = คาใบไว้ให้เซ็นต่อ */
+    closeAfterSign(kind === 'dept' && appr?.needPlant && canSignMtnApproval('plant', stepCtx).ok);
   };
 
   // ── ตีกลับ (returned) → ผู้แจ้งแก้แผนกแล้วส่งใหม่ ──
@@ -4587,7 +4599,16 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           else if (q.purged) toast.success(q.reason);
         }
         const ev = skipQa ? 'mtn_qa_skipped' : isReject ? 'mtn_returned' : stepEventOf(step, isMtnForm);
-        if (ev) notifyMtn(fresh, ev);
+        /* 🛒 **ขั้นถัดไปติดด่าน PR = ยังแจ้งไม่ได้** (04/12 · คำสั่ง user *"แจ้งเตือนมาให้อนุมัติ
+           แต่อนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*)
+           🔴 กฎอยู่ `moPrBlocked()` — ตัวเดียวกับด่านตอนกดและป้ายสถานะ ห้ามเทียบ PR เองที่นี่
+           🔴 ถาม PR **เฉพาะใบที่ถึงคิวปิด** (`moPrGateApplies`) — ขั้นอื่นไม่ยิงคิวรีเพิ่มเลย
+           🔴 ใบตีกลับไม่เข้าด่านนี้เด็ดขาด (ผู้แจ้งต้องรู้ทุกกรณี) · อ่าน PR ไม่ได้ = ยิงตามเดิม
+           ⏭️ ตัวยิงแทนตอนลูป PR จบ = `mtn_pr_released` (ฝั่ง MtnPurchase.jsx) */
+        const prHold = !isReject && !!ev && moPrGateApplies(fresh)
+          && moPrBlocked(fresh, await fetchOpenPrs());
+        if (prHold) toast.info(trI18n(MO_PR_HOLD_NOTE));
+        else if (ev) notifyMtn(fresh, ev);
       }
       setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว")); onSaved();
     } catch (e) { setSaving(false); toast.error(e.message || trI18n("บันทึกไม่สำเร็จ")); }

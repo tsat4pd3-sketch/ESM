@@ -1,6 +1,7 @@
 /* ══ 🧩 ใบงาน e-Workflow — /workflows (2026-11-13 · เฟส 1) ══════════════════════════════════
    📄 docs/E-WORKFLOW-DESIGN.md · docs/modules/e-workflow.md
    แท็บ: รอฉัน (inbox) · ใบของฉัน (mine) · เปิดใบใหม่ (new) · ใบตรวจแบบตาราง (grid · 01/12 → components/WfGridPicker.jsx)
+         · แดชบอร์ด (dash · 04/12 → components/WfDashboardTab.jsx)
    🔴 ทุกการเปลี่ยนสถานะผ่าน RPC (wf_start / wf_act / wf_resubmit / wf_cancel) — ตารางเขียนตรงไม่ได้
    🔴 ปุ่มอนุมัติ/รับทราบถามยืนยันผ่าน `confirmSign` · ตีกลับ/ส่งกลับมีช่องเหตุผลแล้ว ไม่ถามซ้ำ
    🔴 กดซ้อน/ใบเปลี่ยนระหว่างเปิด = RPC ปฏิเสธ (step_rev) แล้วจอโหลดใหม่
@@ -23,6 +24,7 @@ import { notifyEvent } from '../utils/notifyEvent';
 import { checkData, RECORD_DEF_KEYS } from '../utils/wfSchema';
 import { wfFlow, WF_STATUS } from '../utils/wfFlow';
 import WfGridPicker from '../components/WfGridPicker';
+import WfDashboardTab from '../components/WfDashboardTab';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
 
@@ -31,6 +33,7 @@ const TABS = [
   { key: 'mine', label: '📄 ใบของฉัน' },
   { key: 'new', label: '➕ เปิดใบใหม่' },
   { key: 'grid', label: '📋 ใบตรวจแบบตาราง' },   // 01/12 ใบตารางที่ออกแบบเอง (เดิมมีจอเฉพาะ BBS)
+  { key: 'dash', label: '📊 แดชบอร์ด' },          // 04/12 ชิ้น ③ dashboard ลากวาง → components/WfDashboardTab.jsx
 ];
 const fmt = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const ACTION_LABEL = { submit: 'ยื่นใบ', approve: 'อนุมัติ', reject: 'ตีกลับ', return: 'ส่งกลับให้แก้', resubmit: 'ส่งใหม่', cancel: 'ยกเลิก' };
@@ -144,6 +147,7 @@ export default function Workflows() {
         <ListTable empty={tr('คุณยังไม่เคยเปิดใบ')} rows={mine.map(x => ({ ...x, defName: defById[x.def_id]?.name, flow: versions[x.version_id]?.flow_schema }))} onOpen={setOpenId} />
       )}
       {tab === 'grid' && <WfGridPicker />}
+      {tab === 'dash' && <WfDashboardTab me={me} />}
       {!loading && tab === 'new' && (
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           {!startable.length && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>
@@ -316,6 +320,13 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
       {inst.subject_kind === 'wi_doc' && inst.subject_key && (
         <div style={{ marginBottom: 10 }}>
           <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📘 {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
+        </div>
+      )}
+      {/* 📦 ใบจอง/ใบขอเบิก Store Usage (04/12) — ตัวใบอยู่ที่ /store-usage */}
+      {(inst.subject_kind === 'su_booking' || inst.subject_kind === 'su_request') && (
+        <div style={{ marginBottom: 10 }}>
+          <Link to={`/store-usage?tab=${inst.subject_kind === 'su_booking' ? 'booking' : 'request'}`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📦 {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
+          {inst.data?.cost_center && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>CC {inst.data.cost_center}{inst.data.month ? ` · ${inst.data.month}` : ''}</span>}
         </div>
       )}
       <StepFlow steps={flow.steps} waiting={flow.waiting} unknown={!flow.known} style={{ marginBottom: 12 }} />

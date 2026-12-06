@@ -16,7 +16,10 @@ import { toast } from '../components/Toast';
 import ToggleDot from '../components/ToggleDot';
 import useUndoHistory, { undoBtnStyle } from '../utils/useUndoHistory';
 import { SESSION_STATUSES_LIVE } from '../utils/sessionStatus';
-import { computeLiveOee, shiftStartDate, wavg, wLoad, wRun, wProd, buildCtMap, isTrialDefect, defectQty, ngByMatFrom, breakIntervalsIn, overlapMinutesWith, dtMinOutsideBreaks, laneWeightFn, dtMinBySession, orderPlanQty, oeeTargetForLines, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
+import { computeLiveOee, shiftStartDate, wavg, wLoad, wRun, wProd, buildCtMap, isTrialDefect, defectQty, ngByMatFrom, breakIntervalsIn, overlapMinutesWith, dtMinOutsideBreaks, laneWeightFn, dtMinBySession, orderPlanQty, QBIN_EMBED, dtCategoryOf, ppmOf, fmtPpm, sessionProducedQty } from '../utils/oee';
+import { scoreDef, defBars, boardSlotOf } from '../utils/kpiSetup';
+import { kpiDefForLine, LINE_KPI_STATE_TEXT } from '../utils/lineKpi';   // 🎯 สีตาม KPI Target/Commitment (04/12)
+import useOrgScope from '../utils/useOrgScope';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { usePolling } from '../utils/usePolling';
 import { RATE, LIVE } from '../utils/refreshRates';
@@ -24,8 +27,7 @@ import { coalesce, makeIdleGate } from '../utils/liveRefresh';
 import { machineUsability, usabilityMeta } from '../utils/machineUsability';   // 🔌 "เครื่องนี้ใช้งานได้ไหม" ตอบที่เดียว (19/11)
 import { cachedMaster, mrows } from '../utils/masterCache';
 import { fetchAllRows } from '../utils/fetchAllRows';
-import { loadBreakPolicies, loadCtProducts, loadCtKanban, fetchOeeTargets } from '../utils/oeeMasters';
-import { valueInk, statusOf } from '../utils/statusTone';
+import { loadBreakPolicies, loadCtProducts, loadCtKanban } from '../utils/oeeMasters';
 import { useLatestRequest } from '../utils/useLatestRequest';
 import { polyArea, centroid, labelAnchor, bboxOf } from '../utils/regionGeom';
 import MapPillars3D, { map3dTransform } from '../components/MapPillars3D';
@@ -38,9 +40,9 @@ import { loadDailyAm, dailyAmLineStatus, amShiftInfo } from '../lib/dailyAmBoard
 import { DAILY_PM_WINDOW_MIN } from '../lib/pmDailyStatus';
 import { planDueBucket } from '../lib/pmSchedule';
 import { useLiveBoard } from '../utils/useLiveBoard';
-import { monthKeyOf, shiftMonth, monthLabel, monthRange, fmtKwh, fmtBaht, deltaPct, energyCat, efFor, co2eKg, fmtTco2e, energyRollup, buildLiveBoard, liveForNames, dayForNames, meterLinesFrom, bucketByMeter, sparkForNames } from '../utils/energy';
+import { monthKeyOf, shiftMonth, monthLabel, monthRange, fmtKwh, fmtBaht, deltaPct, efFor, co2eKg, fmtTco2e, energyRollup, buildLiveBoard, liveForNames, dayForNames, meterLinesFrom, bucketByMeter, sparkForNames } from '../utils/energy';
 import { fetchReadingsSince } from '../lib/energyReadings';
-import { bkkDateStr } from '../utils/workDate';
+import { bkkDateStr, getWorkDate } from '../utils/workDate';
 import { OPEN_MO_STATUSES } from '../utils/dieStatus';
 import { fmtDtElapsed } from '../utils/downtimeRules';
 import { zoneFill, zoneHealth, zoneHealthText, zoneKindMeta, ZONE_KINDS, WAREHOUSE_LOCATIONS } from '../utils/storageZones';
@@ -67,6 +69,7 @@ import TabBar from '../components/TabBar';
 import NoticeBar from '../components/NoticeBar';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 /* ── ผังรวมโรงงาน (Factory Master Map) — polygon อิสระ + เลือก metric, 2026-07-16 ──────
    รูปผังใหญ่ทั้งโรงงาน 1 รูป + วาด polygon ล้อมแต่ละไลน์ (L/U ได้) ระบายสีตาม metric ที่เลือก
    metric: ยอดผลิต / OEE / Downtime / ของเสีย — เลือกดูได้ · มี side panel จัดอันดับไลน์ (ใช้พื้นที่ข้าง)
@@ -74,11 +77,6 @@ import { askConfirm } from '../utils/askConfirm';
    - points = [[x,y],...] เป็น % ของรูปจริง (0-100) · SVG polygon preserveAspectRatio=none + non-scaling stroke
 */
 
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 // วันงานล่าสุดที่ "จบแล้ว" (default ของแผงสรุปทบทวน) — ตรรกะเดียวกับ MorningMeeting
 //   ก่อน 08:00 = work date ปัจจุบัน (ยังเป็นเมื่อวาน) · หลัง 08:00 = ถอย 1 วัน
 function reviewDefaultDate() {
@@ -90,9 +88,40 @@ function reviewDefaultDate() {
 const shiftDate = (s, delta) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtThaiDate = (s) => { try { return new Date(`${s}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch { return s; } };
 const fmtNum = (n) => (n == null ? '0' : Math.round(n).toLocaleString('en-US'));
-const pctCol = (p) => p == null ? 'var(--muted)' : p >= 95 ? '#22c55e' : p >= 80 ? '#f59e0b' : '#ef4444';
-/* สี OEE = เทียบเป้ากลุ่ม (oee_targets) ผ่าน oeeTargetForLines + statusOf — ประกาศใน component (ต้องรู้ lines/เป้า)
-   05/10: เดิมเลขตายตัว 80/65 ⇒ ไลน์เดียวกันจอนี้เขียว ห้อง OBEYA เหลือง/แดง */
+/* % ยอดผลิตในแผงขวา/กล่องรายละเอียด — 04/12: ยังไม่มี KPI ยอดผลิต ⇒ ไม่ระบายสี (เดิม 95/80 เขียว/เหลือง/แดง · ให้ตรงกับผังที่เป็นเทา) */
+const pctCol = (p) => (p == null ? 'var(--muted)' : 'var(--text)');
+/* 🎯 ตัดสินสีตาม KPI (04/12 · คำสั่ง user "ผ่าน Target เขียว · ผ่าน Commitment เหลือง · ตก แดง")
+   นิยามของไลน์ = `kpiDefForLine()` (utils/lineKpi.js · นิยามที่ครอบไลน์และแคบที่สุด) · ตัดสิน = `scoreDef()` ที่เดียว
+   · ไม่มีนิยาม/ซ้ำกัน/อ่านไม่ได้ = เทา + เขียนเหตุผล (ห้ามเดาสี) · แท็บที่ยังไม่มี KPI = เทาทั้งแท็บ
+   (เดิม OEE เทียบ oee_targets · ของเสียตัดที่ 20 ชิ้น · ยอดผลิต 95/80 · คน 95/80 · DT 30 น. — เกณฑ์ที่จอคิดเอง) */
+const KPI_TONE = { good: 'good', warn: 'ok', bad: 'bad' };
+const kpiCatOf = (v, k) => (v == null ? 'idle' : !k?.def ? 'nokpi' : (KPI_TONE[scoreDef(v, k.def).status] || 'nokpi'));
+const barNum = (v) => (Number.isInteger(Number(v)) ? String(Number(v)) : String(Math.round(Number(v) * 100) / 100));
+/** บรรทัดเกณฑ์ใต้ค่าในการ์ด — บอกว่าสีนี้เทียบกับอะไร (หรือทำไมเป็นเทา) */
+const kpiNoteOf = (k) => {
+  if (!k) return null;
+  if (!k.def) return `${tr(LINE_KPI_STATE_TEXT[k.state] || 'ยังไม่ตั้ง KPI')} — ${tr('ยังไม่ตัดสินสี')}`;
+  const b = defBars(k.def), p = [];
+  if (b.target_value != null) p.push(`Target ${b.target_compare || ''} ${barNum(b.target_value)}`);
+  if (b.commit_value != null) p.push(`Commit ${b.commit_compare || ''} ${barNum(b.commit_value)}`);
+  return `KPI ${p.join(' · ')}`;
+};
+/* 🔁 4M — สีตามสถานะใบ (ไม่ใช่ KPI · คำสั่ง user 04/12 ข้อ ค):
+   แดง = มีใบที่ยังไม่อนุมัติ (รอแนบ OJT/รอ SV/รอ QA หรือสถานะที่ไม่รู้จัก) · เหลือง = มีการเปลี่ยนวันนี้และปิดหมดแล้ว
+   (อนุมัติ/ตีกลับ) · เขียว = ไม่มีการเปลี่ยนวันนี้ · อ่านไม่ได้ = เทา ห้ามเป็นเขียว */
+const FOUR_M_CATS = ['Man', 'Machine', 'Method', 'Material'];
+const fourMOpen = (st) => st !== 'approved' && st !== 'rejected';
+const fourMSum = (f) => Object.values(f || {}).reduce((a, c) => ({ n: a.n + c.n, open: a.open + c.open }), { n: 0, open: 0 });
+const fourMCat = (s) => { if (s.fourM == null) return 'idle'; const t = fourMSum(s.fourM); return t.open ? 'bad' : t.n ? 'ok' : 'good'; };
+const fourMText = (s) => {
+  if (s.fourM == null) return tr('โหลด 4M ไม่ได้');
+  const t = fourMSum(s.fourM);
+  if (!t.n) return tr('ไม่มีการเปลี่ยน 4M');
+  const parts = [...FOUR_M_CATS, 'other'].filter(k => s.fourM[k]?.n).map(k => `${k === 'other' ? tr('อื่นๆ') : k} ${s.fourM[k].n}`);
+  return `${parts.join(' · ')}${t.open ? ` · ⚠ ${tr('รออนุมัติ')} ${t.open}` : ` · ✓ ${tr('ปิดครบ')}`}`;
+};
+const NO_KPI_NOTE = () => `${tr('ยังไม่ตั้ง KPI')} — ${tr('ยังไม่ตัดสินสี')}`;
+const ngText = (s) => `NG ${fmtNum(s.ng)} ${tr('ชิ้น')} · ${fmtPpm(s.ppm)} PPM`;
 
 // สีตามหมวดสถานะ (คำนวณต่อ metric) — down = แดงกระพริบ (Andon), อื่นๆ นิ่ง
 const CAT = {
@@ -104,6 +133,9 @@ const CAT = {
   waiting: { color: 'var(--blue)', label: 'เปิดกะ · ยังไม่มี order' },
   busy: { color: 'var(--blue)', label: 'กำลังทำ PM' },   // งานตามแผนที่กำลังทำอยู่ — ไม่ใช่ alarm ห้ามกระพริบ
 };
+/* 🎯 มีค่าแต่ "ยังไม่ตัดสิน" — ไม่มีนิยาม KPI/KPI ซ้ำ/อ่านไม่ได้ (04/12) · เทาเดียวกับ idle แต่ป้ายนับแยก
+   ห้ามรวมกับ "ไม่มีแผน/ปิดกะ" — ไลน์ที่ผลิตอยู่จะถูกนับว่าไม่ได้เปิดกะ */
+CAT.nokpi = { color: CAT.idle.color, label: 'ยังไม่ตัดสิน (ไม่มี KPI)' };
 
 // นิยาม metric แต่ละตัว — value(ค่าเรียงอันดับ) · text(บนกรอบ) · cat(หมวดสี) · worstFirst(เรียง side panel)
 /** % เปลี่ยนแปลงพลังงานเทียบเดือนก่อน — ต้องมีฐานจริงถึงจะเทียบ (0 = ไม่มีข้อมูล ไม่ใช่ "ไม่เปลี่ยน") */
@@ -113,7 +145,7 @@ const energyDelta = (s) => (s.kwhPrev ? deltaPct(s.kwh, s.kwhPrev) : null)
    ส่วนแท็บอื่นดูเรื่องของตัวเองพอ") — pure functions ระดับ module ให้ METRICS เรียกได้
    ⚠️ เกณฑ์ทุกตัว "ยืม" จาก metric เจ้าของเรื่อง (pace 95/80 · NG 20 · PM overdue/dueSoon · คน 80)
       ห้ามตั้งเกณฑ์ชุดใหม่ — ไม่งั้นแท็บรวมกับแท็บเจาะตอบไม่ตรงกัน */
-const HEALTH_RANK = { down: 4, bad: 3, ok: 2, good: 1, waiting: 1, idle: 0 };
+const HEALTH_RANK = { down: 4, bad: 3, ok: 2, good: 1, waiting: 1, idle: 0, nokpi: 0 };
 // โซนสนับสนุน (MTN/utility/คลัง/แม่พิมพ์) — ย้ายขึ้นมาจาก component (ใช้แค่ field บน st · pure)
 const facHealthOf = (st) => {
   if (st.storeZone) return st.storeZone.cat;   // 🏬 โซนคลัง: แดง "นิ่ง" = ต่ำกว่า Min/ล้นความจุ (งานคลังไม่ใช่ alarm เครื่องหยุด — ห้ามกระพริบ)
@@ -137,13 +169,9 @@ const prodHealthSignals = (s) => {
   if (s.dtActive) sig.push({ cat: 'down', txt: `🔴 ${tr("หยุด")} ${fmtDtElapsed(s.dtOpenMin)}` });
   if (s.supAtRisk) sig.push({ cat: 'down', txt: tr('⚠ utility ที่จ่ายไลน์กำลังซ่อม') });
   else if (s.supTemp) sig.push({ cat: 'ok', txt: tr('🟡 utility ที่จ่ายไลน์ใช้ได้ชั่วคราว (รอของมาเปลี่ยน)') });
-  if (s.target > 0 && s.onTimeTarget >= 1) {
-    const p = s.actual / s.onTimeTarget * 100;   // เกณฑ์เดียวกับแท็บยอดผลิต (≥95 เขียว / ≥80 เหลือง)
-    if (p < 80) sig.push({ cat: 'bad', txt: `${tr("ตามหลังจังหวะ")} ${Math.round(p)}%` });
-    else if (p < 95) sig.push({ cat: 'ok', txt: `${tr("หลุดจังหวะ")} ${Math.round(p)}%` });
-  }
-  if (s.ng >= 20) sig.push({ cat: 'bad', txt: `NG ${s.ng}` });        // เกณฑ์เดียวกับแท็บของเสีย
-  else if (s.ng > 0) sig.push({ cat: 'ok', txt: `NG ${s.ng}` });
+  /* 04/12: ยอดผลิต(จังหวะ)/คน ยังไม่มี KPI ⇒ แท็บเจ้าของเรื่องเป็นเทา ⇒ ห้ามทำให้ไลน์เป็นแดง/เหลืองที่นี่ (คำสั่ง user ข้อ ข)
+     ของเสีย = สีเดียวกับแท็บของเสีย (KPI PPM) · ไม่มี KPI = ไม่ส่งสัญญาณ */
+  { const nc = kpiCatOf(s.ppm, s.ppmKpi); if (nc === 'bad' || nc === 'ok') sig.push({ cat: nc, txt: ngText(s) }); }
   /* ⚠️ PM (ช่าง) กับ AM (ผลิตตรวจเอง) แยกกันเสมอ — คนละคนรับผิดชอบ รวมเป็นก้อนเดียวแล้วตอบไม่ได้ว่าใครต้องไปทำ
      "กำลังทำ PM อยู่" ไม่ใช่ปัญหา แต่ต้องเห็นบนป้าย (ไม่งั้นคนอ่านคิดว่าไลน์หยุดเพราะเสีย) */
   if (s.pmBusy) sig.push({ cat: 'good', txt: tr('🔧 กำลังทำ PM') });
@@ -158,12 +186,6 @@ const prodHealthSignals = (s) => {
   else if (s.amDWait) sig.push({ cat: 'ok', txt: `AM ${tr("รอตรวจ")} ${s.amDWait}` });
   if (s.amOverdue) sig.push({ cat: 'bad', txt: `${tr("แผน AM เกิน")} ${s.amOverdue}` });
   else if (s.amDueSoon) sig.push({ cat: 'ok', txt: `${tr("แผน AM ใกล้ครบ")} ${s.amDueSoon}` });
-  if (s.hasOpen && s.headTotal > 0) {
-    const pp = s.present / s.headTotal * 100;    // เกณฑ์ "แย่" ของแท็บคน (<80)
-    /* 04/12: เดิม push 'ok' (เหลือง) ทั้งที่แท็บคนตัดสิน <80% = แดง ⇒ ไลน์เดียวกัน 2 แท็บตอบคนละสี
-       — สีต้องเท่ากับแท็บเจ้าของเรื่องตามกฎหัว section นี้ */
-    if (pp < 80) sig.push({ cat: 'bad', txt: `${tr("คนมา")} ${s.present}/${s.headTotal}` });
-  }
   return sig.sort((a, b) => HEALTH_RANK[b.cat] - HEALTH_RANK[a.cat]);
 };
 const prodHealthCat = (s) => {
@@ -259,7 +281,8 @@ const METRICS = {
       return `${lv ? `${lv} · ${tr("เดือนนี้")} ` : ''}${fmtKwh(s.kwh)} kWh${d != null ? ` · ${d > 0 ? '+' : ''}${d}%` : ''}`;
     },
     short: s => (s.day ? `📅${fmtKwh(s.day.kwh)}` : s.live?.kw != null ? `⚡${Math.round(s.live.kw)} kW` : s.kwh == null ? '' : `${fmtKwh(s.kwh)}`),
-    cat: s => (s.kwh == null ? 'idle' : energyCat(energyDelta(s))),
+    cat: s => (s.kwh != null || s.live || s.day ? 'nokpi' : 'idle'),   // 04/12: ยังไม่มี KPI พลังงานรายไลน์ ⇒ เทา (เดิมเทียบเดือนก่อน — เกณฑ์ที่จอคิดเอง)
+    kpiNote: s => (s.kwh != null || s.live || s.day ? NO_KPI_NOTE() : null),
   },
   productivity: {
     // เทียบ "เป้า ณ เวลาปัจจุบัน (on-time)" ไม่ใช่เป้าเต็มกะ — % จึงบอกว่า "ทันจังหวะมั้ย" แบบ real-time
@@ -273,7 +296,9 @@ const METRICS = {
     text: s => s.reviewMode
       ? (s.target > 0 ? `${s.actual}/${s.target} · ${Math.round(s.actual / s.target * 100)}%` : (s.hasOpen ? 'ไม่มี order' : 'ไม่มีกะ'))   // ทบทวน = ทั้งวัน ไม่มี "ควรได้ ณ ตอนนี้"
       : s.target > 0 ? `${s.actual}/${Math.round(s.onTimeTarget)}/${s.target}` : (s.hasOpen ? '🔵 เปิดกะ · ยังไม่มี order' : '⏸ ยังไม่เปิดกะ'),
-    cat: s => s.target > 0 ? (s.onTimeTarget < 1 ? 'ok' : (() => { const p = s.actual / s.onTimeTarget * 100; return p >= 95 ? 'good' : p >= 80 ? 'ok' : 'bad'; })()) : (s.hasOpen ? 'waiting' : 'idle'),
+    // 04/12: ยังไม่มี KPI ยอดผลิตรายไลน์ ⇒ เทา (เดิม 95/80 ของจังหวะ) · 🔵 "เปิดกะ ยังไม่มี order" = สถานะ ไม่ใช่การตัดสิน คงไว้
+    cat: s => (s.target > 0 ? 'nokpi' : (s.hasOpen ? 'waiting' : 'idle')),
+    kpiNote: s => (s.target > 0 ? NO_KPI_NOTE() : null),
     short: s => s.target > 0 ? (s.onTimeTarget >= 1 ? `${Math.round(s.actual / s.onTimeTarget * 100)}%` : `${s.actual}`) : '',
   },
   oee: {
@@ -288,29 +313,35 @@ const METRICS = {
          5.5-8 ชม. จากกะ 12 ชม. คนดูจอ TV เข้าใจว่าระบบค้าง แทนที่จะรู้ว่าต้องไปปิดการ์ด */
       : (s.oeeNoCt ? '⚠ ยังไม่ตั้ง CT' : s.hasOpen ? 'กำลังรอการคอนเฟิร์มยอดงาน' : ''),
     short: s => s.oee != null ? `${Math.round(s.oee)}%${s.oeePOver ? '⚠' : ''}` : (s.oeeNoCt ? '⚠CT' : ''),
-    /* 05/10: เทียบเป้ากลุ่ม (s.oeeTarget จาก oeeTargetForLines) ผ่าน statusOf — เดิม 80/65 ตายตัว
-       ไม่รู้เป้า (โหลดไม่ได้) = 'idle' (เทา "ตัดสินไม่ได้") ห้ามเดาสี */
-    cat: s => { if (s.oee == null) return 'idle'; const t = statusOf(s.oee, s.oeeTarget); return t === 'good' ? 'good' : t === 'warn' ? 'ok' : t === 'bad' ? 'bad' : 'idle'; },
+    /* 04/12: เทียบ KPI OEE ของไลน์ (Target เขียว · Commitment เหลือง · ตก แดง) — เดิม oee_targets
+       ไม่มีนิยาม/โหลดไม่ได้ = 'idle' (เทา "ตัดสินไม่ได้") + บรรทัดเหตุผลในการ์ด · ห้ามเดาสี */
+    cat: s => kpiCatOf(s.oee, s.oeeKpi),
+    kpiNote: s => (s.oee != null ? kpiNoteOf(s.oeeKpi) : null),
   },
   breakdown: {
     label: 'Downtime', worstFirst: true, desc: true, facilityNA: true,
     // sidebar อันดับ = สะสมทั้งวันงาน (นอกแผน + รวมเวลาที่กำลังหยุด)
     value: s => s.dtMin,
     text: s => s.dtActive ? `🔴 ${tr("หยุด")} ${fmtDtElapsed(s.dtOpenMin)}` : s.dtMin > 0 ? `${s.dtMin} ${tr("นาที")}` : (s.hasOpen ? tr("ไม่มี") : ''),
-    cat: s => s.dtActive ? 'down' : !s.hasOpen && s.dtMin === 0 ? 'idle' : s.dtMin === 0 ? 'good' : s.dtMin < 30 ? 'ok' : 'bad',
+    // 04/12: นาที DT ยังไม่มี KPI ⇒ เทา (เดิม <30 น.) · 🔴 "กำลังหยุดอยู่" = Andon คงแดงกระพริบ (สถานะ ไม่ใช่เกณฑ์)
+    cat: s => (s.dtActive ? 'down' : (s.hasOpen || s.dtMin > 0) ? 'nokpi' : 'idle'),
+    kpiNote: s => (!s.dtActive && (s.hasOpen || s.dtMin > 0) ? NO_KPI_NOTE() : null),
     // สีบนแผนที่ = downtime "สะสมเฉพาะชั่วโมงปัจจุบัน" (รีเซ็ตทุกต้นชั่วโมง) — ≤5น.เขียว · ≤15น.เหลือง · >15น.แดง
     //   กำลังหยุดอยู่ (ยังไม่กลับมารัน) = แดงต่อเนื่อง · เพิ่งกลับมารัน = คิดตามนาทีที่หยุดในชั่วโมงนี้
     //   📅 โหมดทบทวน = ทั้งวัน ⇒ ใช้เกณฑ์ cat/text ของทั้งวัน (เกณฑ์รายชั่วโมงใช้กับยอดทั้งวันไม่ได้)
-    mapCat: s => s.reviewMode ? METRICS.breakdown.cat(s) : s.dtActive ? 'down' : !s.hasOpen && s.dtMinHour === 0 ? 'idle' : s.dtMinHour <= 5 ? 'good' : s.dtMinHour <= 15 ? 'ok' : 'bad',
+    mapCat: s => METRICS.breakdown.cat(s),   // 04/12: เดิมรายชั่วโมง ≤5/≤15 น. — ยังไม่มี KPI ⇒ ชุดเดียวกับ cat
     mapText: s => s.reviewMode ? METRICS.breakdown.text(s) : s.dtActive ? `🔴 ${tr("หยุด")} ${fmtDtElapsed(s.dtOpenMin)}` : s.dtMinHour > 0 ? `${s.dtMinHour} ${tr("น./ชม.นี้")}` : (s.hasOpen ? ("✓ " + tr("ปกติ")) : ''),
     short: s => s.dtActive ? `🔴 ${fmtDtElapsed(s.dtOpenMin)}` : s.dtMinHour > 0 ? `${s.dtMinHour}${tr("น.")}` : '',
   },
   ng: {
     label: 'ของเสีย', worstFirst: true, desc: true, facilityNA: true,
     value: s => s.ng,
-    text: s => s.ng > 0 ? `NG ${s.ng}` : (s.hasOpen ? 'NG 0' : ''),
-    cat: s => !s.hasOpen && s.ng === 0 ? 'idle' : s.ng === 0 ? 'good' : s.ng < 20 ? 'ok' : 'bad',
-    short: s => s.ng > 0 ? `NG ${s.ng}` : '',
+    /* 04/12: ตัดสินด้วย KPI PPM (คำสั่ง user) แต่ป้ายต้องเห็นทั้ง "ชิ้น" และ "PPM"
+       PPM = ppmOf(ของเสีย, ยอดสแกนดีเป็นชิ้น) — ตัวหารไม่ยุบคู่ (oee.js §7.3) · ยังไม่มียอด = "—" ห้าม 0 */
+    text: s => (s.ng > 0 || s.ppmGood > 0 ? ngText(s) : (s.hasOpen ? 'NG 0' : '')),
+    cat: s => kpiCatOf(s.ppm, s.ppmKpi),
+    kpiNote: s => (s.ng > 0 || s.ppmGood > 0 ? kpiNoteOf(s.ppmKpi) : null),
+    short: s => (s.ng > 0 ? `${fmtPpm(s.ppm)} PPM` : ''),
   },
   people: {
     // 👷 รวม "คน/เข้างาน" + "จุดงานเข้าประจำ" เป็นแท็บเดียว (2026-08-04 คำสั่ง user) —
@@ -319,17 +350,14 @@ const METRICS = {
     value: s => s.headTotal > 0 ? Math.round(s.present / s.headTotal * 100) : (s.stationTotal > 0 ? Math.round(s.stationFilled / s.stationTotal * 100) : null),
     text: s => {
       const parts = [];
-      if (s.headTotal > 0) parts.push(`${s.present}/${s.headTotal} ${tr("คน")}`);
+      if (s.headTotal > 0) parts.push(`${s.present}/${s.headTotal} ${tr("คน")} (${Math.round(s.present / s.headTotal * 100)}%)`);   // อัตรามาทำงาน (04/12)
       if (s.stationTotal > 0) parts.push(`${s.stationFilled}/${s.stationTotal} ${tr("จุด")}`);
       if (s.ppeBad) parts.push(`⚠PPE ${s.ppeBad}`);
       return parts.join(' · ');
     },
-    cat: s => {
-      const rank = { idle: 0, good: 1, ok: 2, bad: 3 };
-      const cM = s.headTotal === 0 ? 'idle' : (() => { const p = s.present / s.headTotal * 100; return p >= 95 ? 'good' : p >= 80 ? 'ok' : 'bad'; })();
-      const cS = !s.stationTotal ? 'idle' : (() => { const p = s.stationFilled / s.stationTotal * 100; return p >= 90 ? 'good' : p >= 70 ? 'ok' : 'bad'; })();
-      return rank[cS] > rank[cM] ? cS : cM;  // เอาด้านที่แย่กว่า
-    },
+    // 04/12: แท็บคน = อัตรามาทำงาน (คำสั่ง user) · ยังไม่มี KPI ⇒ เทา (เดิม คน 95/80 + จุด 90/70)
+    cat: s => (s.headTotal > 0 ? 'nokpi' : 'idle'),
+    kpiNote: s => (s.headTotal > 0 ? NO_KPI_NOTE() : null),
     short: s => {
       if (s.headTotal > 0) return `${s.present}/${s.headTotal}${s.ppeBad ? ` ⚠${s.ppeBad}` : ''}`;
       return s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal}` : '';
@@ -359,6 +387,12 @@ const METRICS = {
     label: 'AM (ผลิตตรวจเอง)', worstFirst: true, desc: true,
     value: s => (s.amDTotal || s.amTotal) ? amDailyRank(s) : null,
     text: amDailyText, cat: amDailyCat, short: amDailyShort,
+  },
+  fourm: {
+    label: '4M', worstFirst: true, desc: true, facilityNA: true,
+    value: s => { if (s.fourM == null) return null; const t = fourMSum(s.fourM); return t.open * 1000 + t.n; },
+    text: fourMText, cat: fourMCat,
+    short: s => { if (s.fourM == null) return ''; const t = fourMSum(s.fourM); return t.open ? `⚠ ${t.open}/${t.n}` : t.n ? `${t.n}` : ''; },
   },
   supply: {
     // 🔗 Supply route — ไลน์ผลิต: utility จ่ายไลน์นี้ กำลังซ่อม = กระทบ · โซน facility: เครื่องในโซน down = กระทบไลน์ที่จ่าย
@@ -497,7 +531,7 @@ const placeBox = (cands, w, h, placed, maxY, bb, obstacles, allowDrop, search, o
 // ผังแคบกว่านี้ = ย่อข้อความบนป้าย (มือถือ/แท็บเล็ตแนวตั้ง) — PC/จอ TV กว้างกว่านี้เสมอ จึงได้ข้อมูลครบ
 const COMPACT_W = 820;
 // polyArea/centroid/labelAnchor ย้ายไป utils/regionGeom.js (05/10 — ใช้ร่วมกับ <FactoryMiniMap> จอ TV)
-const EMPTY_ST = { actual: 0, target: 0, onTimeTarget: 0, runN: 0, capN: 0, hasOpen: false, oee: null, oeeLive: false, oeeNoCt: false, oeeCtPartial: false, oeePOver: false, oeePRaw: 0, dtMin: 0, dtMinHour: 0, dtOpenMin: null, dtOpenUnknown: false, dtActive: false, ng: 0,
+const EMPTY_ST = { actual: 0, target: 0, onTimeTarget: 0, runN: 0, capN: 0, hasOpen: false, oee: null, oeeLive: false, oeeNoCt: false, oeeCtPartial: false, oeePOver: false, oeePRaw: 0, dtMin: 0, dtMinHour: 0, dtOpenMin: null, dtOpenUnknown: false, dtActive: false, ng: 0, ppmGood: 0, ppm: null, oeeKpi: null, ppmKpi: null,
   headTotal: 0, present: 0, ppeBad: 0, stationTotal: 0, stationFilled: 0, pmTotal: 0, pmOverdue: 0, pmDueSoon: 0,
   amTotal: 0, amOverdue: 0, amDueSoon: 0, pmBusy: 0, pmBusyText: '',
   amDTotal: 0, amDChecked: 0, amDNg: 0, amDLate: 0, amDWait: 0, amDIdle: 0, amDHasSession: false,
@@ -567,14 +601,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   }, [allRegions, allLines, scopeNames]);
   const scopeHidden = scopeNames ? allLines.length - lines.length : 0;
   const scopeLabel = scopeNames ? ((scopeSecs || []).join(' · ') || tr("ไลน์ของคุณ")) : (viewScope?.unsure ? tr("ทั้งโรงงาน (ตัดขอบเขตไม่ได้)") : tr("ทั้งโรงงาน"));
-  // เป้า OEE รายกลุ่ม — null = ยังไม่รู้/โหลดไม่ได้ ⇒ สี OEE เป็น "ตัดสินไม่ได้" (ห้ามถอยไป 80/65)
-  const [oeeTargets, setOeeTargets] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    fetchOeeTargets().then(r => { if (alive) setOeeTargets(r.byGroup); });
-    return () => { alive = false; };
-  }, []);
-  const oeeCol = useCallback((o, names = []) => valueInk(o, oeeTargetForLines(names, lines, oeeTargets)?.oee), [lines, oeeTargets]);
+  /* 🎯 นิยาม KPI ของปีที่ดู (OEE/PPM) — สีของไลน์ตัดสินด้วย Target/Commitment (04/12 · แทน oee_targets)
+     null = ยังโหลด/อ่านไม่ได้ ⇒ ทุกไลน์เทา "โหลด KPI ไม่ได้" + ชิปเตือน (ห้ามถอยไปเกณฑ์ที่จอคิดเอง)
+     ขอบเขต: ผังองค์กร (useOrgScope) จากทะเบียนไลน์ทั้งโรงงาน ไม่ใช่ชุดที่ตัดตามบัญชี (นิยามระดับแม่ต้องหาเจอ) */
+  const { index: orgIdx, ready: orgReady, failed: orgFailed } = useOrgScope(allLines);
+  const [kpiDefs, setKpiDefs] = useState(null);
+  const [kpiErr, setKpiErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(canEdit); // setup mode + มีสิทธิ์ → เข้าโหมดแก้เลย
   const [uploading, setUploading] = useState(false);
@@ -593,6 +625,30 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   // 🏛️ หัวข้อที่กดเจาะอยู่บนบอร์ด OBEYA (null = ยังไม่กด) — ดู obeyaBoard
   const [obeyaAxis, setObeyaAxis] = useState(null);
   const [reviewDate, setReviewDate] = useState(reviewDefaultDate);
+  const kpiYear = Number((isReview ? reviewDate : getWorkDate()).slice(0, 4));
+  useEffect(() => {
+    let alive = true;
+    setKpiDefs(null); setKpiErr('');
+    supabase.from('kpi_definitions')
+      .select('id, year, scope_kind, scope_value, section, line_group, target, commitment, target_value, target_compare, commit_value, commit_compare, direction, score_by_plan, is_active, kpi_catalog(board_slot)')
+      .eq('year', kpiYear).eq('is_active', true)
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) { console.error('[FactoryMap] โหลด KPI ไม่สำเร็จ:', error); setKpiErr(error.message || String(error)); return; }
+        setKpiDefs((data || []).filter(d => ['oee', 'ppm'].includes(boardSlotOf(d))));
+      });
+    return () => { alive = false; };
+  }, [kpiYear]);
+  // นิยามที่ใช้ได้จริง — ผังยังโหลด/ล้ม = ถือว่าอ่านไม่ได้ (kpiDefForLine → 'unreadable')
+  const kpiReady = orgReady && !orgFailed && Array.isArray(kpiDefs);
+  const lineKpi = useCallback((name, slot) => kpiDefForLine({ defs: kpiReady ? kpiDefs : null, index: kpiReady ? orgIdx : null, lineName: name, slot }), [kpiReady, kpiDefs, orgIdx]);
+  /* สีค่า OEE ในแผงข้าง/ตาราง — ชุดชื่อ = ใช้นิยามเดียวกันทุกชื่อเท่านั้น (ต่างกัน = ไม่ระบายสี ห้ามเดาว่าใช้ของใคร) */
+  const oeeCol = useCallback((o, names = []) => {
+    if (o == null || !names.length) return 'var(--muted)';
+    const ks = names.map(n => lineKpi(n, 'oee'));
+    if (ks.some(k => !k.def) || new Set(ks.map(k => k.def.id)).size > 1) return 'var(--muted)';
+    return CAT[kpiCatOf(o, ks[0])].color;
+  }, [lineKpi]);
   const [reviewStatus, setReviewStatus] = useState({}); // line_name → full-day aggregate ของ reviewDate
   const [reviewOpenN, setReviewOpenN] = useState(0);    // กะของ reviewDate ที่ยังไม่ปิด (ไม่มี OEE stamp) — ต้องเขียนบนแถบ ห้ามกลืนเงียบ
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -718,7 +774,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     try {
       if (del.length) { const { error } = await supabase.from('factory_line_regions').delete().in('id', del); if (error) throw error; }
       if (ins.length) { const { error } = await supabase.from('factory_line_regions').insert(ins); if (error) throw error; }
-      for (const r of upd) { const { error } = await supabase.from('factory_line_regions').update({ line_name: r.line_name, points: r.points }).eq('id', r.id); if (error) throw error; }
+      await mapPool(upd, async r => { const { error } = await supabase.from('factory_line_regions').update({ line_name: r.line_name, points: r.points }).eq('id', r.id); if (error) throw error; });   // ขนานแบบจำกัด (05/12)
     } catch (err) { toast.error((tr('ย้อนไม่สำเร็จ') + ': ') + err.message); return false; }
     regionsRef.current = snap;
     setRegions(snap);
@@ -1036,6 +1092,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         dtOpenUnknown: acc.dtOpenUnknown || dtOpenUnknown,
         // NG ยึด defect_logs (คอลัมน์ session ไม่น่าเชื่อถือ — กะเก่า column=0 ทั้งที่มี NG จริง · CLAUDE.md)
         ng: acc.ng + (ngBySess[s.id] ?? s.qty_ng ?? s.ng_qty ?? 0),
+        // 🎯 ตัวหาร PPM = ยอดสแกนดีเป็น "ชิ้น" ไม่ยุบคู่ (oee.js §7.3) — คนละตัวกับ actual ที่ยุบคู่ RH/LH
+        ppmGood: (acc.ppmGood || 0) + sessionProducedQty(os),
         // เฉลี่ย OEE ของไลน์ (กะเช้า+ดึก) ต้องถ่วงด้วยเวลารับภาระ ห้าม mean ธรรมดา (util กลาง oeeAvg.js)
         // เดิม oeeSum/oeeN ทำให้ผังสด กับแผงขวาโหมดทบทวน (ซึ่งถ่วงถูก) โชว์คนละเลขของไลน์เดียวกัน
         /* ⚠️ shift_min ถูกเขียนตอน "ปิดกะ" เท่านั้น → กะที่ยังเปิดเป็น null → wLoad = 0
@@ -1292,6 +1350,31 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     setManpower(out);
   }, []);
   usePolling(loadManpower, RATE.BOARD);
+
+  /* ── 🔁 4M รายไลน์ของวันงาน (Main four_m_logs · 04/12 คำสั่ง user "มี tab 4M เพิ่ม") ──
+     ใบ 4M Man ที่ระบบออกเองตอนย้ายคนสกิลไม่ถึงเกณฑ์ก็อยู่ตารางนี้ ⇒ แท็บนี้เห็นทั้งการย้ายคนและการเปลี่ยน 4M อื่น
+     วันที่ = วันงานปัจจุบัน (สด) / วันที่ทบทวน · อ่านไม่ได้ = null + ชิปเตือน (ห้ามโชว์ "ไม่มีการเปลี่ยน") */
+  const [fourM, setFourM] = useState(null);      // line_name → { Man:{n,open}, Machine:…, Method:…, Material:…, other:{n,open} }
+  const [fourMErr, setFourMErr] = useState('');
+  const fourMSeq = useRef(0);
+  const fourMDate = isReview ? reviewDate : null;   // null = วันงานปัจจุบัน (คิดตอนยิง — ข้าม 08:00 แล้วเปลี่ยนเอง)
+  const loadFourM = useCallback(async () => {
+    const seq = ++fourMSeq.current;
+    const { data, error } = await supabase.from('four_m_logs').select('line_name, category, status').eq('work_date', fourMDate || getWorkDate());
+    if (seq !== fourMSeq.current) return;
+    if (error) { console.error('[FactoryMap] โหลด 4M ไม่สำเร็จ:', error); setFourMErr(error.message || String(error)); setFourM(null); return; }
+    setFourMErr('');
+    const out = {};
+    (data || []).forEach(r => {
+      if (!r.line_name) return;
+      const o = out[r.line_name] || (out[r.line_name] = {});
+      const k = FOUR_M_CATS.includes(r.category) ? r.category : 'other';
+      const c = o[k] || (o[k] = { n: 0, open: 0 });
+      c.n++; if (fourMOpen(r.status)) c.open++;
+    });
+    setFourM(out);
+  }, [fourMDate]);
+  usePolling(loadFourM, RATE.BOARD);
 
   /* ── PM เครื่องจักรรายไลน์ (DR: checklists → **jigs** → pm_plans) — refresh 30 นาที ──
      🔴 บั๊กที่แก้ 2026-08-26 (user: "PM ยังไม่ขึ้นหน้าแดชบอร์ดผังโรงงาน"):
@@ -1609,7 +1692,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       need(empRes, 'รายชื่อพนักงาน'); need(logRes, 'บันทึกเช็คชื่อ');
       const out = {};
       // oeeWSum/oeeWLoad = ถ่วงน้ำหนักด้วยเวลารับภาระ (กฎ OEE: ห้าม mean-of-percentages) · oeeSum/oeeN = fallback เมื่อไม่มีน้ำหนัก
-      const ensure = (ln) => (out[ln] || (out[ln] = { actual: 0, target: 0, oeeWSum: 0, oeeWLoad: 0, oeeSum: 0, oeeN: 0, dtMin: 0, ng: 0, present: 0, headTotal: 0, oeeRows: [] }));
+      const ensure = (ln) => (out[ln] || (out[ln] = { actual: 0, target: 0, oeeWSum: 0, oeeWLoad: 0, oeeSum: 0, oeeN: 0, dtMin: 0, ng: 0, ppmGood: 0, present: 0, headTotal: 0, oeeRows: [] }));
       // คนเข้างานของวันนั้น (map พนักงาน→ไลน์ ปัจจุบัน — ยอมรับได้สำหรับทบทวนย้อนหลัง)
       const lineOfId = {}; (plRes.data || []).forEach(l => { lineOfId[l.id] = l.name; });
       const presentSet = new Set((logRes.data || []).filter(l => l.is_present).map(l => l.employee_id));
@@ -1624,14 +1707,17 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const [ordRes, dtRes, defRes, pairMap, rvBreaks] = await Promise.all([
           supabaseDR.from('prod_orders').select('session_id, status, qty, qty_ok, qty_actual, qty_target, mat_no').in('session_id', sessIds),
           supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', sessIds),
-          supabaseDR.from('defect_logs').select('session_id, qty_ng, qty_suspect').in('session_id', sessIds),
+          // 04/12: คอลัมน์ชุดเดียวกับโหมดสด — ของเสียนับกฎเดียวกัน (ไม่นับงานทดลอง · ของสงสัยตามผล QA) ไม่งั้น PPM 2 โหมดคนละฐาน
+          supabaseDR.from('defect_logs').select(`session_id, qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`).in('session_id', sessIds),
           loadPairMap(),   // cache ทะเบียนสินค้ากลาง (25/09)
           loadBreakPolicies(),   // ล้ม = โยน ⇒ แผงบอกโหลดไม่สำเร็จ (ห้ามถือว่า "ไม่มีพัก" แล้วหักซ้ำ)
         ]);
         const orders = need(ordRes, 'ใบผลิต'), dts = need(dtRes, tr("เครื่องหยุด")), rvDefs = need(defRes, 'ของเสีย');
         // น้ำหนัก wLoad = shift_min − planned ที่ "หักได้จริง" (ตัดส่วนที่ทับพักออก · กฎเหล็ก OEE downtime ทับพัก)
         const effBySess = dtMinBySession(sessions, dts || [], rvBreaks || [], { lines: flowByLineRef.current, affectsBy: affectsLnRef.current });   // หารเลนไลน์เครื่องขนาน (oee.js §3.2)
-        const rvNgBySess = {}; (rvDefs || []).forEach(d => { rvNgBySess[d.session_id] = (rvNgBySess[d.session_id] || 0) + (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0); });
+        /* 04/12: เดิมบวก qty_ng + qty_suspect ทุกแถว (รวมงานทดลอง · ของสงสัยที่ QA ยังไม่ตัดสิน) ⇒ ทบทวนกับสด นับคนละกฎ
+           ⇒ ใช้กฎเดียวกับโหมดสด: ข้ามงานทดลอง (isTrialDefect) · จำนวน = defectQty (§7.1) */
+        const rvNgBySess = {}; (rvDefs || []).forEach(d => { if (isTrialDefect(d)) return; rvNgBySess[d.session_id] = (rvNgBySess[d.session_id] || 0) + defectQty(d); });
         const pairOf = (m) => pairMap?.[m] ?? null;   // pairMap null = ยังไม่รู้คู่ ⇒ ไม่ยุบ (ห้ามแปลงเป็น {} และห้าม index ตรงๆ)
         const ordBySess = {}; (orders || []).forEach(o => { (ordBySess[o.session_id] ||= []).push(o); });
         const dtBySess = {}; (dts || []).forEach(d => { (dtBySess[d.session_id] ||= []).push(d); });
@@ -1659,6 +1745,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           });
           const plannedMin = effBySess[s.id]?.planned || 0;
           o.ng += rvNgBySess[s.id] ?? s.qty_ng ?? s.ng_qty ?? 0;   // NG ยึด defect_logs (คอลัมน์ session ไม่น่าเชื่อถือ)
+          o.ppmGood += sessionProducedQty(os);   // ตัวหาร PPM = ชิ้นดี ไม่ยุบคู่
           // OEE ถ่วงด้วย "เวลารับภาระ" (shift_min − plannedMin) ตามกฎถ่วงน้ำหนัก OEE
           if (s.oee != null) {
             const wLoad = Math.max(0, (s.shift_min || 570) - plannedMin);
@@ -1920,12 +2007,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   // ทะเบียนไลน์ยังว่าง (อ่านไม่ได้/ยังโหลด) = แยกไม่ออกว่ากรอบไหนเป็นไลน์ ⇒ ถือว่าเป็นไลน์ไว้ก่อน (ห้ามซ่อนทั้งผัง)
   const isFac = (name) => allLines.length > 0 && !allProdNames.has(name);
   const reviewOf = (name) => {
-    const agg = { actual: 0, target: 0, oee: null, oeeWSum: 0, oeeWLoad: 0, oeeSum: 0, oeeN: 0, dtMin: 0, ng: 0, present: 0, headTotal: 0, oeeRows: [] };
+    const agg = { actual: 0, target: 0, oee: null, oeeWSum: 0, oeeWLoad: 0, oeeSum: 0, oeeN: 0, dtMin: 0, ng: 0, ppmGood: 0, present: 0, headTotal: 0, oeeRows: [] };
     familyNames(name).forEach(n => {
       const r = reviewStatus[n]; if (!r) return;
       agg.actual += r.actual || 0; agg.target += r.target || 0;
       agg.oeeWSum += r.oeeWSum || 0; agg.oeeWLoad += r.oeeWLoad || 0; agg.oeeSum += r.oeeSum || 0; agg.oeeN += r.oeeN || 0;
-      agg.dtMin += r.dtMin || 0; agg.ng += r.ng || 0; agg.present += r.present || 0; agg.headTotal += r.headTotal || 0;
+      agg.dtMin += r.dtMin || 0; agg.ng += r.ng || 0; agg.ppmGood += r.ppmGood || 0; agg.present += r.present || 0; agg.headTotal += r.headTotal || 0;
       if (r.oeeRows?.length) agg.oeeRows.push(...r.oeeRows);
     });
     agg.oee = agg.oeeWLoad > 0 ? Math.round(agg.oeeWSum / agg.oeeWLoad) : (agg.oeeN ? Math.round(agg.oeeSum / agg.oeeN) : null);
@@ -1937,7 +2024,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       const sp = supplyStatus[n];
       if (sp) { agg.supList.push(...sp.suppliers); agg.supAtRisk = agg.supAtRisk || sp.atRisk; agg.supTemp = agg.supTemp || sp.temp; }
       const p = lineStatus[n];
-      if (p) { agg.actual += p.actual || 0; agg.target += p.target || 0; agg.onTimeTarget += p.onTimeTarget || 0; agg.runN = Math.max(agg.runN || 0, p.runN || 0); agg.capN = Math.max(agg.capN || 0, p.capN || 0); agg.hasOpen = agg.hasOpen || p.hasOpen; agg.dtMin += p.dtMin || 0; agg.dtMinHour += p.dtMinHour || 0; if (p.dtOpenMin != null) agg.dtOpenMin = Math.max(agg.dtOpenMin ?? 0, p.dtOpenMin); agg.dtOpenUnknown = agg.dtOpenUnknown || p.dtOpenUnknown; agg.dtActive = agg.dtActive || p.dtActive; agg.ng += p.ng || 0; agg.oeeRows.push(...(p.oeeRows || [])); agg.oeeLive = agg.oeeLive || p.oeeLive; agg.oeeNoCt = agg.oeeNoCt || p.oeeNoCt; agg.oeeCtPartial = agg.oeeCtPartial || p.oeeCtPartial; agg.oeePOver = agg.oeePOver || p.oeePOver; agg.oeePRaw = Math.max(agg.oeePRaw || 0, p.oeePRaw || 0); }
+      if (p) { agg.actual += p.actual || 0; agg.target += p.target || 0; agg.onTimeTarget += p.onTimeTarget || 0; agg.runN = Math.max(agg.runN || 0, p.runN || 0); agg.capN = Math.max(agg.capN || 0, p.capN || 0); agg.hasOpen = agg.hasOpen || p.hasOpen; agg.dtMin += p.dtMin || 0; agg.dtMinHour += p.dtMinHour || 0; if (p.dtOpenMin != null) agg.dtOpenMin = Math.max(agg.dtOpenMin ?? 0, p.dtOpenMin); agg.dtOpenUnknown = agg.dtOpenUnknown || p.dtOpenUnknown; agg.dtActive = agg.dtActive || p.dtActive; agg.ng += p.ng || 0; agg.ppmGood += p.ppmGood || 0; agg.oeeRows.push(...(p.oeeRows || [])); agg.oeeLive = agg.oeeLive || p.oeeLive; agg.oeeNoCt = agg.oeeNoCt || p.oeeNoCt; agg.oeeCtPartial = agg.oeeCtPartial || p.oeeCtPartial; agg.oeePOver = agg.oeePOver || p.oeePOver; agg.oeePRaw = Math.max(agg.oeePRaw || 0, p.oeePRaw || 0); }
       const m = manpower[n];
       if (m) { agg.headTotal += m.headTotal || 0; agg.present += m.present || 0; agg.ppeBad += m.ppeBad || 0; agg.stationTotal += m.stationTotal || 0; agg.stationFilled += m.stationFilled || 0; }
       const pm = pmStatus[n];
@@ -1975,8 +2062,19 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     agg.oeeA = wavg(agg.oeeRows, r => r.a, wLoad);
     agg.oeeP = wavg(agg.oeeRows, r => r.p, wRun);
     agg.oeeQ = wavg(agg.oeeRows, r => r.q, wProd);
-    // เป้า OEE ของครอบครัวนี้ (กติกาเดียวกับ OBEYA) — METRICS.oee.cat ตัดสีจากตัวนี้ ไม่ใช่ 80/65 ตายตัว
-    agg.oeeTarget = oeeTargetForLines(familyNames(name), lines, oeeTargets)?.oee ?? null;
+    // 🔁 4M — บวกทั้งครอบครัว · null = อ่านไม่ได้ (ไม่ใช่ "ไม่มีการเปลี่ยน")
+    if (!agg.isFac) {
+      if (fourM == null) agg.fourM = null;
+      else {
+        const f = {};
+        familyNames(name).forEach(n => Object.entries(fourM[n] || {}).forEach(([k, v]) => {
+          const c = f[k] || (f[k] = { n: 0, open: 0 }); c.n += v.n; c.open += v.open;
+        }));
+        agg.fourM = f;
+      }
+    }
+    // 🎯 KPI ของกรอบนี้ (ชื่อกรอบ = ไลน์บนสุดของครอบครัว) — METRICS.oee/ng ตัดสีจากตัวนี้ (04/12)
+    if (!agg.isFac) { agg.oeeKpi = lineKpi(name, 'oee'); agg.ppmKpi = lineKpi(name, 'ppm'); }
     // ⚡ ค่าไฟสดของกรอบนี้ (ตู้ที่จ่ายให้ไลน์ในครอบครัว · ตู้ละครั้ง ไม่นับซ้ำ) — null = ไม่มีมิเตอร์สด
     agg.live = !isReview && energyLive ? liveForNames(familyNames(name), energyLive.meters, energyLive.meterLines) : null;
     if (agg.live) agg.live = { ...agg.live, spark: sparkForNames(familyNames(name), energyBuckets, energyLive.meterLines) };
@@ -1992,11 +2090,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       Object.assign(agg, {
         reviewMode: true, actual: r.actual, target: r.target, onTimeTarget: r.target, runN: 0, capN: 0,
         hasOpen: r.target > 0 || r.actual > 0 || r.oeeN > 0 || r.dtMin > 0 || r.ng > 0,
-        dtMin: r.dtMin, dtMinHour: r.dtMin, dtActive: false, dtOpenMin: null, dtOpenUnknown: false, ng: r.ng,
+        dtMin: r.dtMin, dtMinHour: r.dtMin, dtActive: false, dtOpenMin: null, dtOpenUnknown: false, ng: r.ng, ppmGood: r.ppmGood,
         oee: r.oee, oeeRows: [], oeeLive: false, oeeNoCt: false, oeeCtPartial: false, oeePOver: false, oeeA: null, oeeP: null, oeeQ: null,
         present: r.present, headTotal: r.headTotal, stationTotal: 0, stationFilled: 0, ppeBad: 0,
       });
     }
+    agg.ppm = ppmOf(agg.ng, agg.ppmGood);   // หลัง override ทบทวน — ของเสีย/ยอดเป็นของวันเดียวกัน
     return agg;
   };
   const catColor = (name) => CAT[M.cat(stOf(name))];
@@ -2016,6 +2115,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     const d = m.text(st);
     return d && d !== m.mapText(st) ? d : null;
   };
+  // 🎯 บรรทัด "สีนี้เทียบกับอะไร" (เกณฑ์ KPI หรือเหตุที่เป็นเทา) — โซนสนับสนุนที่ใช้สุขภาพแทน = ไม่มี
+  /* ชิป NG ของแผงขวา — ชิ้น + PPM · สีตาม KPI PPM ของไลน์ (ชุดเดียวกับแท็บของเสียบนผัง) · ไม่มี KPI = ไม่ระบายสี */
+  const ngChip = (name, ng, good) => {
+    const ppm = ppmOf(ng, good), c = kpiCatOf(ppm, lineKpi(name, 'ppm'));
+    return { val: `${fmtNum(ng)} · ${fmtPpm(ppm)} PPM`, color: c === 'idle' || c === 'nokpi' ? 'var(--muted)' : CAT[c].color };
+  };
+  const kpiNoteFor = (m, st) => ((st.isFac && m.facilityNA) || !m.kpiNote ? null : m.kpiNote(st));
   const regCat = (st) => boxCatOf(M, st);
   const regText = (st) => boxTextOf(M, st);
   /* 🫥 "กรอบขึ้นตามสิ่งที่กด" (2026-08-25 · คำสั่ง user — เข้มขึ้นรอบ 2 หลัง user ทัก "OEE ผังจะโชว์คลังสินค้าทำไม"):
@@ -2628,14 +2734,14 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                      สูง × BLOCK_K — กล่องกินพื้นที่มากกว่าเสา สูงเต็มจะบังผังข้างหลังหมด */
                   const [x, y] = centroid(r.points);
                   return { key: r.id, name: r.line_name, x, y, pts: r.points, color: meta.color, blink: !!meta.blink,
-                    h: pillarHeight(metric, cat, st.oee).h * BLOCK_K, text: shortText(st), dim: cat === 'idle' };
+                    h: pillarHeight(metric, cat, st.oee).h * BLOCK_K, text: shortText(st), dim: cat === 'idle' || cat === 'nokpi' };
                 }).concat(autoHulls.map(h => {
                   /* ▣ เสากลุ่ม = ยอดรวมทั้งครอบครัว (stOf รวมลูกให้แล้ว) · ตั้งที่ "ขอบล่างกลาง" ของกรอบแม่
                      เสาลูกตั้งที่ขอบบน (labelAnchor) ⇒ 2 ชั้นไม่ชนกันในจุดเดียว */
                   const st = stOf(h.name); const cat = regCat(st); const meta = CAT[cat];
                   const bb = bboxOf(h.hull);
                   return { key: `hull-${h.name}`, name: h.name, x: (bb.x0 + bb.x1) / 2, y: bb.y1, color: meta.color, blink: !!meta.blink,
-                    h: pillarHeight(metric, cat, st.oee).h, text: shortText(st), dim: cat === 'idle',
+                    h: pillarHeight(metric, cat, st.oee).h, text: shortText(st), dim: cat === 'idle' || cat === 'nokpi',
                     group: true, kids: (childrenOf[h.name] || []).length };
                 }));
   // ป้ายเสา 3D: จอประชุมขยาย 1.8× (ป้ายลอยบนผังที่ถูกย่อ+เอียง ⇒ 12px เหลือ ~8px บนจอ) · ตัวกันชนต้องคูณตัวเดียวกัน
@@ -2652,10 +2758,23 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     <Page width="full">
       <PageHeader title={tr('ผังรวมโรงงาน')} icon="🗺️"
         sub={<>{tr('ทุกไลน์บนผังเดียว — เลือกดูได้หลายมุมมอง ·')} <b>{tr('วางเม้าส์ดูสรุป · คลิกเปิดผังไลน์พร้อมพนักงาน')}</b> {tr('· อัปเดตสดอัตโนมัติ ·')} <b>{tr('สวิตช์ ⚡ Live / 📅 ทบทวนรายวัน คุมทั้งผัง แผงขวา และรายละเอียดที่คลิก')}</b> · hover/{tr("คลิก = เฉพาะเรื่องของแท็บที่เลือก")}</>}
-        actions={canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>} />
+        actions={<>
+          {/* 🏭 ผังเดียวกันในกิจกรรม Smart Factory — หมุดจุดโปรเจค OEE · TPM · VISION → Dashboard ย่อย (05/12 · loop smf01) */}
+          {!editing && <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}>🏭 {tr('โปรเจค Smart Factory')}</button>}
+          {canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>}
+        </>} />
       {partial && (
         <NoticeBar tone="bad" style={{ marginBottom: 10 }}>
           {partial}
+        </NoticeBar>
+      )}
+      {!editing && metric === 'fourm' && fourMErr && (
+        <NoticeBar tone="bad" style={{ marginBottom: 10 }}>⚠️ {tr('โหลดใบ 4M ไม่สำเร็จ — แท็บ 4M เป็นเทา (ไม่ใช่ "ไม่มีการเปลี่ยน")')}: {fourMErr}</NoticeBar>
+      )}
+      {/* 🎯 KPI อ่านไม่ได้ = OEE/ของเสียเป็นเทาทุกไลน์ — ต้องบอกว่าเพราะอะไร ห้ามให้ดูเหมือน "ทุกไลน์ยังไม่ตั้ง KPI" */}
+      {!editing && (kpiErr || orgFailed) && (
+        <NoticeBar tone="bad" style={{ marginBottom: 10 }}>
+          ⚠️ {tr('โหลด KPI/ผังองค์กรไม่สำเร็จ — สี OEE และของเสียบนผังเป็นเทา (ตัดสินไม่ได้)')}: {kpiErr || orgFailed}
         </NoticeBar>
       )}
 
@@ -2697,8 +2816,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       {tv && !editing && (() => {
         const cnt = {};
         regions.filter(r => !facHidden(r.line_name)).forEach((r) => { const k = regCat(stOf(r.line_name)); cnt[k] = (cnt[k] || 0) + 1; });
-        const worst = cnt.down || cnt.bad ? '#ef4444' : cnt.ok ? '#f59e0b' : '#22c55e';
-        const order = ['down', 'bad', 'ok', 'good', 'waiting', 'busy', 'idle'].filter(k => cnt[k]);
+        const worst = cnt.down || cnt.bad ? '#ef4444' : cnt.ok ? '#f59e0b' : cnt.good ? '#22c55e' : CAT.idle.color;   // เทาล้วน (ไม่มี KPI) ≠ เขียว (04/12)
+        const order = ['down', 'bad', 'ok', 'good', 'waiting', 'busy', 'nokpi', 'idle'].filter(k => cnt[k]);
         return (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between', marginBottom: 10,
             background: 'var(--card)', backgroundImage: `linear-gradient(${worst}14, ${worst}14)`, border: `1px solid ${worst}`, borderRadius: 'var(--r-lg)', padding: '10px 18px' }}>
@@ -3272,8 +3391,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       { label: tr("ผลิตได้รวม / เป้า"), val: `${fmtNum(t.actual)}/${fmtNum(t.target)}${pct != null ? ` · ${pct}%` : ''}`, color: pctCol(pct) },
                       { label: tr("OEE เฉลี่ย"), val: t.oee != null ? `${t.oee}%` : '—', color: oeeCol(t.oee, sumBox.names),
                         explain: isReview && t.oeeRows?.length ? { title: tr("OEE เฉลี่ยทั้งโรงงาน"), rows: t.oeeRows } : null },
-                      { label: tr("Downtime รวม"), val: `${fmtNum(t.dtMin)} ${tr("น.")}`, color: t.dtMin > 0 ? 'var(--amber)' : 'var(--text)' },
-                      { label: tr("ของเสียรวม"), val: fmtNum(t.ng), color: t.ng > 0 ? 'var(--red)' : 'var(--text)' },
+                      // 04/12: ยอดรวมหลายไลน์ (KPI คนละตัว) + DT ยังไม่มี KPI ⇒ ไม่ระบายสี
+                      { label: tr("Downtime รวม"), val: `${fmtNum(t.dtMin)} ${tr("น.")}`, color: 'var(--text)' },
+                      { label: tr("ของเสียรวม"), val: `${fmtNum(t.ng)} ${tr("ชิ้น")}`, color: 'var(--text)' },
                       { label: tr("คนเข้างาน"), val: t.headTotal > 0 ? `${t.present}/${t.headTotal}` : '—', color: 'var(--text)' },
                     ];
                     return (
@@ -3323,8 +3443,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 27 }}>
                           <Chip label="OEE" val={r.oee != null ? `${r.oee}%` : '—'} color={oeeCol(r.oee, [name])} />
-                          <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                          <Chip label="NG" val={fmtNum(r.ng)} color={r.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                          <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                          <Chip label="NG" {...ngChip(name, r.ng, r.ppmGood)} />
                           {r.headTotal > 0 && <Chip label={tr('คน')} val={`${r.present}/${r.headTotal}`} color="var(--text2)" />}
                         </div>
                       </div>
@@ -3452,7 +3572,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                     <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr(M.label)} {tr('— จัดอันดับ (สด)')}</div>
                     {/* สรุปจำนวนไลน์ตามสถานะ */}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                      {['bad', 'down', 'ok', 'good', 'waiting', 'idle'].filter(c => counts[c]).map(c => (
+                      {['bad', 'down', 'ok', 'good', 'waiting', 'nokpi', 'idle'].filter(c => counts[c]).map(c => (
                         <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: CAT[c].color, background: `${tint(CAT[c].color, 'dim')}`, border: `1px solid ${tint(CAT[c].color, 'line')}`, padding: '3px 9px', borderRadius: 'var(--r-pill)' }}>
                           <span style={{ width: 8, height: 8, borderRadius: '50%', background: CAT[c].color }} />{counts[c]} {tr(CAT[c].label)}
                         </span>
@@ -3582,7 +3702,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               {/* 🎯 การ์ด hover ตอบเฉพาะเรื่องของแท็บที่เลือก (2026-10-16 · user "hover ควรโชว์เรื่องที่เกี่ยวกับ tab
                   ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ") — แท็บ health = รวมทุกเรื่อง */}
               {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && (metric === 'health' || k === metric)).map(([k, m]) => {
-                const c = CAT[boxCatOf(m, st)]; const t = boxTextOf(m, st); const dayT = dayTextOf(m, st); const isCur = k === metric;
+                const c = CAT[boxCatOf(m, st)]; const t = boxTextOf(m, st); const dayT = dayTextOf(m, st); const kN = kpiNoteFor(m, st); const isCur = k === metric;
                 return (
                   <div key={k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
                     background: isCur ? `${tint(c.color, 'dim')}` : 'var(--bg3)', border: isCur ? `1px solid ${tint(c.color, 'line')}` : '1px solid var(--border2)',
@@ -3593,6 +3713,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       {dayT && (
                         <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 1 }}>{tr('ทั้งวัน')} {dayT}</span>
                       )}
+                      {kN && <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 1 }}>{kN}</span>}
                       {/* ไลน์เครื่องขนาน: บอกว่า "ควรได้" คิดจากเครื่องที่เดินได้จริงกี่เครื่อง
                           ไม่งั้นคนอ่านไม่ออกว่าทำไมตัวเลขเปลี่ยนไปตามวัน (คนมาไม่เท่ากัน) */}
                       {k === 'energy' && st.kwh != null && (
@@ -3831,8 +3952,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                               {x.a != null && <Chip label="A" val={`${Math.round(x.a)}%`} color="var(--text2)" />}
                               {x.p != null && <Chip label="P" val={`${Math.round(x.p)}%`} color="var(--text2)" />}
                               {x.q != null && <Chip label="Q" val={`${Math.round(x.q)}%`} color="var(--text2)" />}
-                              <Chip label="DT" val={`${fmtNum(x.dt)}${tr("น.")}`} color={x.dt > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                              <Chip label="NG" val={fmtNum(x.ng)} color={x.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                              <Chip label="DT" val={`${fmtNum(x.dt)}${tr("น.")}`} color={x.dt > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                              <Chip label="NG" val={fmtNum(x.ng)} color={x.ng > 0 ? 'var(--text2)' : 'var(--muted)'} />
                             </div>
                           </div>
                         );
@@ -3948,7 +4069,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                               <b style={{ fontSize: 12.5, color: 'var(--text)', minWidth: 0 }}>{d.type}</b>
                               <span style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexShrink: 0 }}>
-                                <Chip label="NG" val={fmtNum(d.ng)} color="var(--red)" />
+                                <Chip label="NG" val={fmtNum(d.ng)} color="var(--text2)" />
                                 {d.suspect > 0 && <Chip label={tr('สงสัย')} val={fmtNum(d.suspect)} color="var(--amber)" />}
                                 {d.repair > 0 && <Chip label={tr('ซ่อม')} val={fmtNum(d.repair)} color="var(--text2)" />}
                               </span>
@@ -4160,8 +4281,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       title={tr('ทำไมไม่เท่ากับเฉลี่ยเลขธรรมดา?')}
                       style={{ border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--accent)', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, padding: '2px 8px', cursor: 'pointer' }}>{tr('ⓘ วิธีคิด')}</button>
                   )}
-                  <Chip label="DT" val={`${fmtNum(parent.dtMin)}${tr("น.")}`} color={parent.dtMin > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                  <Chip label="NG" val={fmtNum(parent.ng)} color={parent.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                  <Chip label="DT" val={`${fmtNum(parent.dtMin)}${tr("น.")}`} color={parent.dtMin > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                  <Chip label="NG" {...ngChip(reviewDetail, parent.ng, parent.ppmGood)} />
                   {parent.headTotal > 0 && <Chip label={tr('คน')} val={`${parent.present}/${parent.headTotal}`} color="var(--text2)" />}
                 </div>
               </div>
@@ -4180,8 +4301,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <Chip label="OEE" val={r.oee != null ? `${r.oee}%` : '—'} color={oeeCol(r.oee, [name])} />
-                        <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--amber)' : 'var(--muted)'} />
-                        <Chip label="NG" val={fmtNum(r.ng)} color={r.ng > 0 ? 'var(--red)' : 'var(--muted)'} />
+                        <Chip label="DT" val={`${fmtNum(r.dtMin)}${tr("น.")}`} color={r.dtMin > 0 ? 'var(--text2)' : 'var(--muted)'} />
+                        <Chip label="NG" {...ngChip(name, r.ng, r.ppmGood)} />
                         {r.headTotal > 0 && <Chip label={tr('คน')} val={`${r.present}/${r.headTotal}`} color="var(--text2)" />}
                       </div>
                     </div>
@@ -4213,12 +4334,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 {/* 🎯 การ์ด hover ตอบเฉพาะเรื่องของแท็บที่เลือก (2026-10-16 · user "hover ควรโชว์เรื่องที่เกี่ยวกับ tab
                   ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ") — แท็บ health = รวมทุกเรื่อง */}
               {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && (metric === 'health' || k === metric)).map(([k, m]) => {
-                  const cat = boxCatOf(m, st); const meta = CAT[cat]; const txt = boxTextOf(m, st); const dayT = dayTextOf(m, st);
+                  const cat = boxCatOf(m, st); const meta = CAT[cat]; const txt = boxTextOf(m, st); const dayT = dayTextOf(m, st); const kN = kpiNoteFor(m, st);
                   return (
                     <div key={k} style={{ background: 'var(--bg3-surf)', border: `1px solid ${tint(meta.color, 'line')}`, borderLeft: `3px solid ${meta.color}`, borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                       <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 3 }}>{tr(m.label)}</div>
                       <div style={{ fontSize: 15, fontWeight: 800, color: meta.color }}>{txt || '—'}</div>
                       {dayT && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 2 }}>{tr('ทั้งวัน')} {dayT}</div>}
+                      {kN && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 2 }}>{kN}</div>}
                     </div>
                   );
                 })}

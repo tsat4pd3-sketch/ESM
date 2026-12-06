@@ -29,7 +29,7 @@ import { OPEN_MO_STATUSES, actorSideOf } from '../utils/mtnStepPerm';
 import { isAmTeam } from '../utils/pmTeams';
 import { amApproveAllowed } from '../utils/amApproval';
 import { positionRank } from '../utils/positions';
-import { can as canPerm, isActionSeeded, canSeeded as canSeededPerm, isSharedAccount } from '../utils/permissions';
+import { can as canPerm, isActionSeeded, grantedToRole, isSharedAccount } from '../utils/permissions';
 import { teamKeyOf } from '../utils/mtnTeams';
 import { pendingYellow } from '../utils/qualityBin';
 import {
@@ -371,7 +371,9 @@ export function useMyQueue(open = false) {
           // 📐 RFQ รอ IEC ประเมิน — คีย์เดียวกับปุ่มในการ์ดประเมินของ /rfq
           canRfqAssess: canPerm('rfq', 'assess', role),
           // 🔎 ถังเหลืองขั้น QA (ตัดสิน/ตรวจรับ) — คีย์เดียวกับปุ่มในหน้าถัง
-          canBinDecide: canSeededPerm('qa', 'bin_decide', role),
+          /* 🔴 05/12 ใช้ "ได้รับสิทธิ์จริง" ไม่ใช่ canSeeded — canSeeded ให้ admin ผ่านเสมอ ⇒ admin/ผู้พัฒนาขึ้นว่า "ถังเหลืองรอ QA" เป็นงานของตัวเอง
+             (ปุ่มตัดสินในหน้าถังยังใช้ canSeeded ตามเดิม — admin ยังกดได้ แค่ไม่ถูกนับว่าเป็นคิวของเขา) */
+          canBinDecide: grantedToRole('qa', 'bin_decide', role),
           // ✍️ ใบตรวจ AM รออนุมัติ — คีย์เดียวกับปุ่มอนุมัติใน /daily-checker?tab=amcheck (A5 · 24/11)
           canAmApprove: amApproveAllowed({ can: (r, a) => canPerm(r, a, role), isSeeded: isActionSeeded }),
         });

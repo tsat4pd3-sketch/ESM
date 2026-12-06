@@ -235,10 +235,13 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   มี `exception when others` ครอบ ⇒ **การบันทึกไม่พัง** แค่แจ้งเตือนไม่ออก (ตรวจจาก migration 04/12)
 - **ฟังก์ชันฝั่ง DR 3 ตัว** `demand-mail-file` `energy-meter-admin` `integration-admin` เขียนที่อยู่ Main ของ cloud ตายตัว
   (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401 · แก้ = อ่านจาก env (แตะโค้ดที่ใช้จริง — ยังไม่ทำ)
-- **ไฟล์ storage** (1,048 + 10,951) ยังไม่ย้าย — รูปเก่าไม่ขึ้นจนกว่ามีสคริปต์
+- **ไฟล์ storage** — มี Job แล้ว (04/12) `inet/stack/openshift/storage-job/` · วัด 04/12: Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB (egress ~0.75 GB ครั้งเดียว) ·
+  ต้นทางอ่านอย่างเดียว · ไม่ทับ · รันซ้ำข้ามที่มีแล้ว · ไม่ย้าย owner (policy storage ไม่มีตัวไหนอ้าง owner) · ทดสอบด้วยเซิร์ฟเวอร์จำลอง `selftest.mjs`
 - Telegram / Web Push — ไม่ได้ใส่ secret
 
 ### 12.3 ที่ต้องได้จาก INET
+> **ผล 04/12:** ✅ wal_level · ✅ pg_cron (03/12) · ✅ pg_net (เฉพาะ `thai_summit_esm` — พอ ดู README) · ✅ ส่ง credential superuser + ที่อยู่ VIP ทางอีเมล ·
+> ⏳ wal2json ยังไม่ยืนยัน (`90_verify` จะบอก) · ⏳ ใครเข้าเครื่องได้ · **ข้อ 1 ไม่ต้องให้ INET รันแล้ว** — เรารันเองด้วย Job `inet/stack/openshift/db-setup-job/`
 1. รัน SQL ใน `plainpg/` ด้วย superuser (หรือให้สิทธิ์เรารันเอง)
 2. `wal_level = logical` + ติดตั้ง wal2json (ไม่ได้ = จอสดไม่อัปเดตเอง แต่ใช้งานได้)
 3. ติดตั้ง `pg_cron` + `pg_net` (รับปากไว้ 24/11 §10)
