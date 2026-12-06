@@ -162,7 +162,9 @@ function HeaderSearch({ rootRef, tabKey }) {
 
 /* ══ 🧰 Tool Bar — (2026-11-25 · คำสั่ง user "ต้องอยู่ตำแหน่งดังภาพตลอด") ══
    27/11 มาตรฐาน 7 ปุ่ม: รีเฟรช · ค้นหา · Export · Import · เพิ่ม · แก้ไข · ลบ — `layout="std"` วาดครบ 7 ปุ่มเสมอ
-   ปุ่มที่หน้าไม่ส่งมา = จางกดไม่ได้ (ตำแหน่งปุ่มไม่ขยับระหว่างหน้า/แท็บ) */
+   ปุ่มที่หน้าไม่ส่งมา = จางกดไม่ได้ (ตำแหน่งปุ่มไม่ขยับระหว่างหน้า/แท็บ)
+   06/12 (คำสั่ง user "ถ้าต้องใช้มากกว่า Std ก็เพิ่มเรียงต่อกันตรงขวาบน"): ปุ่มที่ key ไม่อยู่ใน 7 ปุ่ม = ต่อท้ายขวาสุด
+   ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน** */
 const TOOL_ORDER = ['refresh', 'search', 'export', 'import', 'add', 'edit', 'delete'];
 const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--red)' };
@@ -174,9 +176,10 @@ function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
   /* 🔄 28/11 (คำสั่ง user "กดรีเฟรชแล้วไม่รู้ว่ากด"): ปุ่มรีเฟรชหมุน 1 รอบทุกครั้งที่กด (ทุกหน้า) */
   const [spinAt, setSpinAt] = useState(0);
   const byKey = Object.fromEntries(tools.map(t => [t.key, t]));
+  const extra = tools.filter(t => !TOOL_ORDER.includes(t.key));
   const list = full
-    ? TOOL_ORDER.map(k => byKey[k] || { key: k, label: TOOL_LABEL[k], disabled: true, why: tr('หน้านี้ไม่ใช้ปุ่มนี้') })
-    : [...tools].sort((a, b) => TOOL_ORDER.indexOf(a.key) - TOOL_ORDER.indexOf(b.key));
+    ? [...TOOL_ORDER.map(k => byKey[k] || { key: k, label: TOOL_LABEL[k], disabled: true, why: tr('หน้านี้ไม่ใช้ปุ่มนี้') }), ...extra]
+    : [...tools.filter(t => TOOL_ORDER.includes(t.key)).sort((a, b) => TOOL_ORDER.indexOf(a.key) - TOOL_ORDER.indexOf(b.key)), ...extra];
   return (
     <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 8 }}>
       {list.map(t => (t.key === 'search' && !byKey.search && searchSlot) ? <span key="search" data-tool="search" style={{ display: 'inline-flex' }}>{searchSlot}</span> : (
@@ -186,7 +189,7 @@ function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
             border: `1px solid ${TOOL_TONE[t.key] || 'var(--border2)'}`, background: TOOL_DIM[t.key] || 'var(--card)',
             color: TOOL_TONE[t.key] || 'var(--text)', opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
           {iconOnly
-            ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key]} size={16} /></span>
+            ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key] || t.glyph || '📄'} size={16} /></span>
             : tr(t.label || TOOL_LABEL[t.key])}</button>
       ))}
     </span>

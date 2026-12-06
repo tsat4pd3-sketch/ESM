@@ -4,9 +4,7 @@
    · projects = รวมตามหมวด (100P) · โปรเจคยอดลดสูงสุด · CR ภายใน เป้า vs จริง
    · ผ่าน/ไม่ผ่าน ตัดสินด้วย scoreDef() (io.js judge) · เดือนไม่มียอดขาย = "ยังไม่กรอกยอดขาย" (ห้ามโชว์ 0%) */
 import { useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { axisTick, fmtAxis, tooltipProps } from '../../utils/chartAxis';
-import { chartAnim } from '../../utils/motion';
+import StdBarChart from '../../components/StdBarChart';
 import { tr } from '../../utils/i18n';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { GROUPS_100P, projectTotals, summarize, targetDef } from './p100.js';
@@ -37,24 +35,15 @@ function Tile({ title, value, sub, st }) {
   );
 }
 
-function MonthChart({ title, rows, k, pct }) {
+/* 📊 กราฟแท่งมาตรฐาน (UI §6.9.0 · 06/12 user "กราฟแท่งเคยบอกไว้แล้ว เรื่อง Std") — แท่ง = % ของยอดขายรายเดือน
+   · เส้นเป้า = ประแดง "Target x.xx%" · ตัวเลขกลางแท่ง = ยอดลด (MB) · เดือนไม่มียอดขาย = null ไม่วาดแท่ง */
+function MonthChart({ title, rows, k, pctKey, pct, color }) {
   const mS = monthsShort();
-  const d = rows.map((r, i) => ({ name: mS[i], actual: r[k], target: r.sales == null || pct == null ? null : (r.sales * pct) / 100 }));
+  const d = rows.map((r, i) => ({ name: mS[i], value: r.sales > 0 ? r[pctKey] : null, inner: r.sales > 0 && r[k] ? mb(r[k]) : undefined }));
   return (
-    <div style={card}>
-      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{title}</div>
-      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('แท่งละ 1 เดือน · บาท')} · <span style={{ color: 'var(--accent)' }}>■</span> {tr('จริง')} · <span style={{ color: 'var(--muted)' }}>■</span> {tr('เป้า')} {pctTxt(pct)} {tr('ของยอดขาย')}</div>
-      <ResponsiveContainer width="100%" height={230}>
-        <BarChart data={d} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="name" tick={axisTick()} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
-          <YAxis width="auto" tick={axisTick()} tickFormatter={fmtAxis} axisLine={false} tickLine={false} />
-          <Tooltip {...tooltipProps()} formatter={(v, n) => [baht(v), n === 'actual' ? tr('จริง') : tr('เป้า')]} />
-          <Bar dataKey="target" name="target" fill="var(--muted)" fillOpacity={0.35} {...chartAnim()} />
-          <Bar dataKey="actual" name="actual" fill="var(--accent)" {...chartAnim()} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
+    <StdBarChart title={title} data={d} color={color} seriesLabel={tr('% ของยอดขาย')} unit="%" digits={2}
+      yTitle={tr('% ของยอดขาย (แท่งละ 1 เดือน)')} tooltipName={tr('จริง')}
+      targets={pct == null ? [] : [{ value: pct, label: `Target ${pctTxt(pct)}`, legend: `${tr('เป้า')} ${pctTxt(pct)}` }]} />
   );
 }
 
@@ -210,8 +199,8 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
         {tr('% = ยอดลด ÷ ยอดขาย × 100 · Total % = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) · ☺ ถึงเป้า · ☹ ไม่ถึงเป้า (สัญลักษณ์ J / L ในไฟล์เดิม) · 100P / CR ภายใน = รวมจากรายโปรเจค')}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
-        <MonthChart title={`100P ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="p100" pct={t100} />
-        <MonthChart title={`SUM CR ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="crSum" pct={tCr} />
+        <MonthChart title={`100P ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="p100" pctKey="pct100" pct={t100} color="var(--accent)" />
+        <MonthChart title={`SUM CR ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="crSum" pctKey="pctCr" pct={tCr} color="var(--blue)" />
       </div>
     </>
   );

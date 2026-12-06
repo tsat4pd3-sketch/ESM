@@ -252,6 +252,9 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
     { key: 'import', label: 'Import', onClick: () => setModal({ type: 'import' }), disabled: !(canEdit && data), why: 'ไม่มีสิทธิ์แก้ 100P & CR' },
     { key: 'edit', label: 'แก้ไข', onClick: () => (current ? setModal({ type: 'saving', project: current }) : curMonth && setModal({ type: 'month', month: curMonth })),
       disabled: !(canEdit && (current || curMonth)), why },
+    /* ปุ่มเกินมาตรฐาน 7 ปุ่ม = ต่อท้ายขวาบน (06/12 คำสั่ง user · ห้ามวางปุ่มในเนื้อหน้า) */
+    { key: 'csv', label: 'Export CSV (ชีทที่ดูอยู่ · นำเข้ากลับได้)', glyph: '📄', disabled: !data,
+      onClick: () => data && exportCsv(data, year, sec === 'month' ? '100P&CR' : kind === 'CR' ? 'CR ภายใน' : 'TSAT-P4') },
   ];
 
   const tbl = (head, rows) => (
@@ -334,10 +337,6 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>
           {!data ? tr('กำลังโหลด…') : sec === 'saving' ? `${list.length} ${tr('โปรเจค')} · ${tr('ดับเบิลคลิกแถว = กรอกยอดลด 12 เดือน')}` : tr('ดับเบิลคลิกเดือน = กรอกยอดขาย / CR PUR')}
         </span>
-        {data && (
-          <button className="pg-btn" onClick={() => exportCsv(data, year, sec === 'month' ? '100P&CR' : kind === 'CR' ? 'CR ภายใน' : 'TSAT-P4')}
-            title={tr('ส่งออกชีทที่ดูอยู่เป็น CSV (นำเข้ากลับได้)')}>⬇️ CSV</button>
-        )}
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ 100P & CR (สิทธิ์ "act_100p:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
