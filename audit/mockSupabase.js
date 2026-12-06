@@ -276,6 +276,13 @@ const TABLE_ROWS = {
     name: `จุดทดสอบ ${i}`, line_name: FAM_LINE, status: i % 3 ? 'Running' : 'Plan', x: i <= 3 ? 20 + i * 15 : null, y: i <= 3 ? 30 + i * 10 : null,
     line_image: i === 1 ? FACTORY_MAP_IMG : null, smed_target_min: i === 1 ? 30 : null, kpi_better: 'up',
   }),
+  /* 🔧 เปลี่ยนแม่พิมพ์ (06/12 smf01 · ห้ามถอด) — เดิม `dr_downtime_types` ไม่มี `six_big_loss` ทุกแถว
+     ⇒ หน้า Dies Change Time Standard (จุด OEE) + กราฟ DIE CHANGE ของ Std OEE เดินแต่สาขา "ไม่มีการเปลี่ยนแม่พิมพ์"
+     แถว 3, 7 = Set up (ผูก MAT) · แถวอื่นเหมือนเดิม */
+  downtime_logs: (r, i) => (isNullish(r) || ![3, 7].includes(i)) ? r : ({
+    ...r, mat_no: `1010${1000 + i}`, duration_min: i === 3 ? 18 : 42,
+    dr_downtime_types: { ...(r.dr_downtime_types || {}), name_th: 'Set up Machine', six_big_loss: 'setup' },
+  }),
   act03_site_point: (r, i) => isNullish(r) ? r : ({
     ...r, act_point: `pt-${i}`, act_site: 'site-1', machine_no: r.machine_no || `M-${i}`, label: null, kind: i % 2 ? 'press' : 'robot', x: (i * 6) % 100, y: 40 + (i % 3) * 10, sort_no: i,
   }),

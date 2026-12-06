@@ -54,3 +54,18 @@ user เคาะ 4 ข้อ: ① ข้อมูลจากรายงาน
 - **Setting → Layout** (`layoutSetting.jsx`): ① หมุดบนผังโรงงาน (ย้ายมาจาก Dashboard) ② รูปไลน์ของจุด → `act03_site.line_image` (บีบ `compressLayoutImage` · `act-public/smf/line/<act_site>/…` · ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) ③ จุดเครื่อง = เลือกจากทะเบียน DR `machines` ของไลน์ (equipment_kind machine · active) → คลิกบนรูป → `act03_site_point` (upsert `act_site,machine_no`)
 - **ตาราง/คอลัมน์ (MAIN · migration `20261206g_act03_std_oee_main.sql`):** `act03_site.line_image` · `act03_site.smed_target_min` · `act03_site_point` (RLS แบบ act03 · `act_smf:manage`) · โครงการ `energy` "Smart Energy" ปี 2026 · storage policy `act_public_smf_*` (เขียนใต้ `smf/` ด้วย `act_smf:manage`)
 - 🔌 **PLC (Node-RED → HTTP) รอบถัดไป** ตาม `docs/SCADA_REALTIME_DESIGN.md` — เติมสถานะ/จังหวะที่ `useStdOee.js` · จอไม่เปลี่ยน · ห้ามให้ PLC คิด OEE
+
+## 📑 เมนูหน้าตาม PowerPoint "Production - 800Ton - Menu" (2026-12-06 · คำสั่ง user · loop smf01)
+user 06/12: *"พอกดแล้ว OEE 800Ton ก็จะมีหน้าตาม Power point มีหน้าตามหัวข้อ power point"* (Smart Factory 07.07.22.pptx)
+- จุด OEE กดหมุดแล้วมุมมอง = **Line Monitor OEE** (จอ Std OEE เดิม) · **Production-Summary** · **Dies Change Time Standard** · Monitor · Action (`?view=oee|summary|dies|monitor|action`)
+- ช่วงวันที่ผูก URL `?from=&to=` ใช้ร่วม 2 หน้า · **สูงสุด 31 วัน** (ต้องคิดทีละกะ · ตัดแล้วเขียนบอก) · กะที่ยังเปิดไม่อยู่ในรายงาน (เขียนบอกจำนวน)
+- **Production-Summary** ("รายงานการบันทึกข้อมูลรายวัน") = 1 แถวต่อ กะ × พาร์ท จาก **`computeSessionOee().byProduct`** (ตัวเดียวกับ /oee-analytics · ไม่มีสูตรใหม่)
+  · เวลาทั้งหมด = ช่วงที่พาร์ทวิ่ง · เวลารับภาระงาน = `netAvailMin` · สูญเสียในแผน = ช่วง − รับภาระ (พักนโยบาย + หยุดในแผน) · นอกแผน = รับภาระ − เดินจริง
+  · แถวรวม = ตัวตั้งรวม ÷ ตัวหารรวม (`summaryTotals`) · พาร์ทเดินพร้อมกัน (`overlap`) = ⧉ + เขียนว่าแถวรวมบวกเป็นภาพรวมไลน์ไม่ได้ · ไม่รู้ CT = ไม่อยู่ในตาราง + เขียนจำนวนชิ้น
+  · ค้น SAP No/Part No/ชื่อ · **Export CSV** = `downloadCsvDoc('csv_smf_prod_summary', …)` (ลงทะเบียน doc_forms ด้วย `20261206h_smf_prod_summary_csv_main.sql`)
+  · ⚠️ `dr_products` **ไม่มีช่อง Model** ⇒ ไม่มีคอลัมน์ Model (เขียนบอกบนจอ · ห้ามเติมขีดหลอก) — จะมีต้องเพิ่มช่องในทะเบียนพาร์ทก่อน
+- **Dies Change Time Standard** = 1 แถวต่อการเปลี่ยนแม่พิมพ์ (downtime `six_big_loss = setup`) · Actual = นาทีของใบ ·
+  **standard = `setupMinutes()` (`utils/pressSetup.js`)** จากกฎ `press_setup_rules` (`resolveSetupRule` ไลน์) + ความสูงแม่พิมพ์ `die_sets`→`equipment_die` (เฉพาะชุดที่ผูก MAT แล้ว)
+  · เปลี่ยน "จาก" = ใบผลิตก่อนหน้าที่เป็นพาร์ทอื่น · ไม่มีกฎ / ไม่รู้ต้นทาง = standard ว่าง + หมายเหตุ (**ห้าม 0**) · ไม่รู้ความสูง = เวลาฐาน + หมายเหตุ "ต่ำกว่าจริง"
+- ไฟล์: `prod800.js` (กฎล้วน + เทส `__tests__/prod800.test.mjs`) · `useProd800.js` (ตัวโหลด) · `prod800Panel.jsx` (2 หน้า) · mock `downtime_logs` แถว 3, 7 = Set up (ห้ามถอด)
+- ยังไม่ทำ (ปุ่มหน้าหลักใน PowerPoint): Maintenance Start/Stop · Edit Part · Production Planning · NG record — ของเดิมอยู่ที่ /daily-report · /products · /production-plan
