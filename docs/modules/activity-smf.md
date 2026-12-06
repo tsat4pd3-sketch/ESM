@@ -57,7 +57,9 @@ user เคาะ 4 ข้อ: ① ข้อมูลจากรายงาน
 
 ## 📑 เมนูหน้าตาม PowerPoint "Production - 800Ton - Menu" (2026-12-06 · คำสั่ง user · loop smf01)
 user 06/12: *"พอกดแล้ว OEE 800Ton ก็จะมีหน้าตาม Power point มีหน้าตามหัวข้อ power point"* (Smart Factory 07.07.22.pptx)
-- จุด OEE กดหมุดแล้วมุมมอง = **Line Monitor OEE** (จอ Std OEE เดิม) · **Production-Summary** · **Dies Change Time Standard** · Monitor · Action (`?view=oee|summary|dies|monitor|action`)
+- PowerPoint มี 84 สไลด์ = **5 หน้า** (ตรวจภาพครบ 06/12): LineMonitorOEE · Production-Summary · DiesChange-Time-Standard · Edit-Downtime (BREAKDOWN) · Summary-Overall
+- จุด OEE กดหมุดแล้วมุมมอง = **Line Monitor OEE** (จอ Std OEE เดิม) · **Production-Summary** · **Dies Change Time Standard** · **Breakdown** · **Summary Overall** · Monitor · Action (`?view=oee|summary|dies|breakdown|overall|monitor|action`)
+- 🏭 800Ton = ไลน์ต้นแบบ (user 06/12) → ขยายไป 600Ton/ไลน์อื่น = เพิ่มจุด OEE ผูกไลน์ใน Setting · **ห้ามฝังชื่อไลน์ในโค้ด** (ทุกหน้าอ่าน `site.line_name`)
 - ช่วงวันที่ผูก URL `?from=&to=` ใช้ร่วม 2 หน้า · **สูงสุด 31 วัน** (ต้องคิดทีละกะ · ตัดแล้วเขียนบอก) · กะที่ยังเปิดไม่อยู่ในรายงาน (เขียนบอกจำนวน)
 - **Production-Summary** ("รายงานการบันทึกข้อมูลรายวัน") = 1 แถวต่อ กะ × พาร์ท จาก **`computeSessionOee().byProduct`** (ตัวเดียวกับ /oee-analytics · ไม่มีสูตรใหม่)
   · เวลาทั้งหมด = ช่วงที่พาร์ทวิ่ง · เวลารับภาระงาน = `netAvailMin` · สูญเสียในแผน = ช่วง − รับภาระ (พักนโยบาย + หยุดในแผน) · นอกแผน = รับภาระ − เดินจริง
@@ -67,5 +69,10 @@ user 06/12: *"พอกดแล้ว OEE 800Ton ก็จะมีหน้า
 - **Dies Change Time Standard** = 1 แถวต่อการเปลี่ยนแม่พิมพ์ (downtime `six_big_loss = setup`) · Actual = นาทีของใบ ·
   **standard = `setupMinutes()` (`utils/pressSetup.js`)** จากกฎ `press_setup_rules` (`resolveSetupRule` ไลน์) + ความสูงแม่พิมพ์ `die_sets`→`equipment_die` (เฉพาะชุดที่ผูก MAT แล้ว)
   · เปลี่ยน "จาก" = ใบผลิตก่อนหน้าที่เป็นพาร์ทอื่น · ไม่มีกฎ / ไม่รู้ต้นทาง = standard ว่าง + หมายเหตุ (**ห้าม 0**) · ไม่รู้ความสูง = เวลาฐาน + หมายเหตุ "ต่ำกว่าจริง"
+- **Breakdown** (Edit-Downtime เดิม) = รายการ downtime ของไลน์ (รวมกะที่ยังเปิด) · แท็บ = **6 Big Loss** จาก `dr_downtime_types.six_big_loss` (+ ยังไม่จัดหมวด) · ปุ่มย่อย = ชื่อประเภท downtime (อื่นๆ ไว้ท้าย `isVague`)
+  · กลุ่มเก่า 8 กลุ่ม (Machine breakdown/Robot tool/Vaccum/Dies repair/Quality/Support/Dies change/Other) **ไม่มีในทะเบียน ESM ⇒ ไม่เดาจับคู่**
+  · 🔴 **ดูอย่างเดียว** — บันทึก/แก้ downtime ที่ Daily Report ที่เดียว (ปุ่มลิงก์ไป) · Export = `csv_smf_breakdown` (`20261206i_smf_breakdown_csv_main.sql`)
+- **Summary Overall** "รายงานสรุปเวลาที่มีทั้งหมด" = แถบ Operation/Plan Loss/Loss + ตารางสูญเสียนอกแผน/ในแผน ราย**ประเภท downtime** (นาทีเต็ม · ครั้ง · MTTR = นาที÷ครั้ง · `lossTables`) + ตารางเวลาในการทำงาน (`timeSummary` = ผลรวม `computeSessionOee` รายกะที่ปิดแล้ว)
+  · 🔴 2 ชุดตัวเลขคนละคำถาม (นาทีเต็ม vs ฐานเวลา OEE ที่หักพักไม่ซ้ำ) — **ห้ามเอามาลบกัน** · ค้น SAP No กรองเฉพาะตารางสาเหตุ
 - ไฟล์: `prod800.js` (กฎล้วน + เทส `__tests__/prod800.test.mjs`) · `useProd800.js` (ตัวโหลด) · `prod800Panel.jsx` (2 หน้า) · mock `downtime_logs` แถว 3, 7 = Set up (ห้ามถอด)
-- ยังไม่ทำ (ปุ่มหน้าหลักใน PowerPoint): Maintenance Start/Stop · Edit Part · Production Planning · NG record — ของเดิมอยู่ที่ /daily-report · /products · /production-plan
+- ยังไม่ทำ (ปุ่มบนหน้า Line Monitor ใน PowerPoint — ไม่มีภาพหน้าปลายทางในสไลด์): Maintenance Start/Stop · Edit Part · Production Planning · NG record — ของเดิมอยู่ที่ /daily-report · /products · /production-plan
