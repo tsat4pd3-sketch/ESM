@@ -6,6 +6,7 @@
    · อ่านไม่ได้ = `err` (ห้ามตีเป็น "ยังไม่ตั้ง" เงียบ ๆ — จอเขียนบอก แล้วปล่อยให้ DB ตัดสิน) */
 import { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
+import { fetchAllPages } from '../../utils/fetchByIds';
 
 export const MEMBER_COLS = 'id, cost_center, user_id, role, note, created_at, profiles(full_name, section, role)';
 
@@ -34,4 +35,19 @@ export default function useSuMembers(cc, tick) {
   }, [cc, tick]);
   const loading = !!cc && state.cc !== cc;
   return { rows: loading ? [] : state.rows, err: loading ? '' : state.err, loading };
+}
+
+/** su_members ทุก CC (ตารางเล็ก · ใช้ที่ Setting › ผู้เบิก และตัดสินสิทธิ์ MAX/MIN รายแถว) — active=false = ไม่โหลด */
+export function useAllSuMembers(tick, active = true) {
+  const [state, setState] = useState({ rows: [], err: '', loading: true });
+  useEffect(() => {
+    let alive = true;
+    if (!active) return () => { alive = false; };
+    setState(s => ({ ...s, loading: true }));
+    fetchAllPages(() => supabase.from('su_members').select(MEMBER_COLS)).then(res => {
+      if (alive) setState({ rows: res.error ? [] : res.rows, err: res.error || '', loading: false });
+    });
+    return () => { alive = false; };
+  }, [tick, active]);
+  return state;
 }

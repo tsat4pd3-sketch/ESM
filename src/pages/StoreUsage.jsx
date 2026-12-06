@@ -40,7 +40,7 @@ import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit
 import { whichImport } from '../utils/importRegistry';
 import { useNavSubItems } from '../utils/navSubItems';
 import { STORE_USAGE_TABS } from '../utils/navSubTabs';
-import useSuMembers, { canEditMinMax, memberRights, useMyUid } from './storeUsage/useSuMembers';
+import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUsage/useSuMembers';
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
 import { DocHistory, TxnHistory } from './storeUsage/history';
 
@@ -165,10 +165,18 @@ export default function StoreUsage() {
   const reqBlock = !rights.canRequest ? `${tr('คุณไม่อยู่ในรายชื่อผู้เบิกของ CC')} ${cc} — ${tr('ให้ Admin ของ CC เพิ่มชื่อที่ Setting › ผู้เบิก')}` : '';
   const canReq = canBook && ccRes.ok && rights.canRequest;
   const reqBlockText = (what) => (!canBook ? `${tr('คุณไม่มีสิทธิ์')}${what} (su:book)` : ccBlock || reqBlock);
-  const canMm = !!cc && canEditMinMax({ isStore, rights, legacyOk: canBook && ccRes.ok });
-  const mmBlock = rights.hasAdmins
-    ? `${tr('MAX/MIN ของ CC')} ${cc} ${tr('แก้ได้เฉพาะ Admin ที่แต่งตั้งไว้ (Setting › ผู้เบิก) และสโตร์')}`
-    : !canBook ? tr('คุณไม่มีสิทธิ์แก้ MAX/MIN (su:book · หรือให้แต่งตั้งเป็น Admin ของ CC)') : (ccBlock || '');
+  /* MAX/MIN ตัดสินรายแถว (CC ของแถว) — ตรรกะเดียวกับ su_can_minmax(): สโตร์ · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC */
+  const allMembers = useAllSuMembers(`${tick}|${memTick}`, tab === 'setting' && (sec === 'minmax' || sec === 'members'));
+  const canRow = useCallback((c) => {
+    if (isStore) return true;
+    const ms = allMembers.rows.filter(r => r.cost_center === c && r.role === 'admin');
+    if (uid && ms.some(r => r.user_id === uid)) return true;
+    if (ms.length) return false;
+    if (!canBook) return false;
+    if (role === 'admin' || allUnits === true) return true;
+    if (!scopeIdx || scopeIdx.failed) return false;
+    return !!canWriteScope(scopeIdx, ctx, { kind: 'cost_center', value: c }).ok;
+  }, [isStore, allMembers.rows, uid, canBook, role, allUnits, scopeIdx, ctx]);
 
   /* รีเฟรชจาก Tool Bar = บอกเมื่อโหลดเสร็จจริง (แบบหน้ากิจกรรม) · ส่วนเดิมที่ไม่รายงาน = remount แล้วบอกทันที */
   const askedRefresh = useRef(false);
@@ -191,7 +199,7 @@ export default function StoreUsage() {
   const [hMonth, setHMonth] = useState(() => getWorkDate().slice(0, 7));
 
   const needCc = tab === 'edit' ? sec !== 'store' : tab === 'history' || (tab === 'setting' && sec !== 'items');
-  const ccRequired = tab === 'setting' && sec !== 'items';
+  const ccRequired = tab === 'setting' && sec === 'budget';
   const showMonth = (tab === 'edit' && (sec === 'booking' || sec === 'store')) || (tab === 'dashboard' && sec === 'booking');
   const showStatus = (tab === 'edit' || tab === 'dashboard') && sec === 'stock';
   const controls = (needCc || showMonth || showStatus || tab === 'history') && (
@@ -252,8 +260,8 @@ export default function StoreUsage() {
           {tab === 'history' && sec === 'docs' && <DocHistory cc={cc} month={hMonth} tick={tick} q={q} onLoaded={doneRefresh} />}
 
           {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
-          {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canMm={canMm} block={mmBlock} tick={tick} q={q} onLoaded={doneRefresh} />}
-          {tab === 'setting' && sec === 'members' && <MembersSetting cc={cc} members={members} canSetting={canSetting} rights={rights} onChanged={() => setMemTick(x => x + 1)} />}
+          {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'setting' && sec === 'members' && <MembersSetting cc={cc} all={allMembers} canSetting={canSetting} uid={uid} onChanged={() => setMemTick(x => x + 1)} />}
           {tab === 'setting' && sec === 'budget' && <BudgetSetting cc={cc} canBudget={canBudget && ccRes.ok} block={canBudget ? ccBlock : tr('คุณไม่มีสิทธิ์ตั้งงบ (su:budget)')} tick={tick} onLoaded={doneRefresh} />}
         </div>
       </div>
