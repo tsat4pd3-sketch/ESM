@@ -28,6 +28,63 @@ export async function assertStrategyPdf(file) {
   return { pages: pdf.numPages };
 }
 
+/* ══ ✂️ เลือกหน้า (06/12 · loop smf01 · user "อัพโหลด PDF อ่านหน้าแล้วแสดง เพื่อให้เลือกอัพได้แค่ 5 หน้า") ══
+   ไฟล์ต้นทางเกิน 5 หน้า / มีหน้าที่ไม่ใช่ 16:9 ⇒ จอโชว์ภาพย่อทุกหน้า (`PdfPagePicker`) ให้เลือก ≤ 5 หน้า
+   แล้วประกอบ PDF ใหม่จากหน้าที่เลือก (jspdf · หน้าละรูป 1920px — ไม่ได้เพิ่ม lib ใหม่ ⇒ ข้อความใน PDF ใหม่เลือก/ค้นไม่ได้ จอแสดงผลเหมือนเดิม)
+   · ต้นทางรับได้ถึง 100 MB (ตรวจ 20 MB ที่ไฟล์ที่ประกอบแล้วผ่าน `assertStrategyPdf` เหมือนเดิม) */
+const SRC_MAX_BYTES = 100 * 1024 * 1024;
+const OUT_W = 1920;
+const isWide = (v) => Math.abs(v.width / v.height - RATIO) <= RATIO * 0.02;
+
+/** เปิดไฟล์ต้นทาง → { pdf, pages: [{ n, wide }] } หรือ { error } · ผู้เรียกต้อง `closePdf(pdf)` เมื่อเลิกใช้ */
+export async function inspectPdf(file) {
+  if (file.type && file.type !== 'application/pdf') return { error: 'เลือกไฟล์ PDF' };
+  if (file.size > SRC_MAX_BYTES) return { error: 'ไฟล์ใหญ่เกิน 100 MB' };
+  let pdf;
+  try { pdf = await openPdf(await file.arrayBuffer()); } catch { return { error: 'เปิดไฟล์ PDF นี้ไม่ได้' }; }
+  const pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) pages.push({ n, wide: isWide((await pdf.getPage(n)).getViewport({ scale: 1 })) });
+  return { pdf, pages };
+}
+
+/** ปิดไฟล์ที่เปิดด้วย `inspectPdf` (คืนหน่วยความจำ · pdfjs 6 ปิดที่ loadingTask) */
+export const closePdf = (pdf) => { try { pdf?.loadingTask?.destroy?.(); } catch { /* ปิดไม่ได้ = ปล่อยให้ GC */ } };
+
+/** ต้องให้เลือกหน้าไหม (เกิน 5 หน้า หรือมีหน้าที่ไม่ใช่ 16:9) */
+export const needsPagePick = (pages) => pages.length > STRATEGY_MAX_PAGES || pages.some(p => !p.wide);
+
+/** ภาพย่อ 1 หน้า (data URL) */
+export async function renderThumb(pdf, n, width = 320) {
+  const page = await pdf.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: width / base.width });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+  await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/** ประกอบ PDF ใหม่จากหน้าที่เลือก (เรียงตามเลขหน้าเดิม) → File */
+export async function buildPdfFromPages(pdf, nums, fileName) {
+  const { default: JsPDF } = await import('jspdf');
+  const sorted = [...nums].sort((a, b) => a - b);
+  let doc = null;
+  for (const n of sorted) {
+    const page = await pdf.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: OUT_W / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+    await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+    const fmt = [base.width, base.height];
+    if (!doc) doc = new JsPDF({ orientation: 'landscape', unit: 'pt', format: fmt, compress: true });
+    else doc.addPage(fmt, 'landscape');
+    doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, base.width, base.height);
+  }
+  const stem = String(fileName || 'กลยุทธ์.pdf').replace(/\.pdf$/i, '').slice(0, 150);
+  return new File([doc.output('blob')], `${stem} (หน้า ${sorted.join(',')}).pdf`, { type: 'application/pdf' });
+}
+
 /* ══ 📺 รูปหน้าสำเร็จ (05/12 · loop smf01 · ตอบเรื่อง "หน้า 5S บน webOS" ใน WORK-CLAIMS) ══════════════════════════
    pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) · `structuredClone` (Cr98) ฯลฯ ⇒ จอ TV Chromium 94 เปิด PDF ไม่ได้
    (`color-mix()` ในชังก์ pdf เป็นแค่ style ของ popup คำอธิบายประกอบ — ไม่ได้ใช้ ไม่ใช่ตัวปัญหา)
