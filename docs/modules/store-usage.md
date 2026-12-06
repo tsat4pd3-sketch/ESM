@@ -63,6 +63,10 @@
 | History | เบิก-จ่าย (ledger `su_txns` ตามเดือนไทย · ชนเพดาน 1000 แถว = เขียนบอกบนจอ) · ใบที่จบแล้ว (จ่ายแล้ว/ตีกลับ) | `src/pages/storeUsage/history.jsx` |
 | Setting | วัสดุ + รูป · MAX/MIN · ผู้เบิก (ผู้เบิก + Admin ราย CC) · งบ CC | `src/pages/storeUsage/setting.jsx` |
 
+- 06/12 รอบ 2 (user ส่งรูป "กรอบสีเทาตัดออก · Costcenter ค่า Max Min ต้อง Set ตามค่ารายการ · ผู้เบิก เลือก Costcenter สิทธิ์ผู้เบิก"):
+  วัสดุ + รูป ตัดการ์ดตัวเลขออก (เหลือบรรทัดนับ) · **MAX/MIN = ตาราง "รายการ × CC" ทั้งโรงงาน เรียงตามรายการ ไม่ต้องเลือก CC ก่อน** (เลือก CC = กรอง · แสดง 300 แถวแรก ค้นด้วย 🔍) สิทธิ์ตัดสินรายแถวตาม CC ของแถว (`canRow` ใน `StoreUsage.jsx` = ตรรกะ `su_can_minmax`) ·
+  **ผู้เบิก = ฟอร์ม เลือก Cost Center · ชื่อ · สิทธิ์ (ผู้เบิก / Admin งาน)** + ตารางรายชื่อทุก CC · เพิ่มผู้เบิกคนแรกของ CC = ถามยืนยัน (เริ่มจำกัดทันที)
+
 - ลิงก์เดิม `?tab=stock|booking|request|store` เด้งเข้า Edit Data ส่วนเดิม (replace) · **แก้ MAX/MIN ย้ายจากแท็บสต็อกไป Setting › MAX/MIN แล้ว**
 
 ## ผู้เบิก + Admin ราย CC · รูปวัสดุ (06/12 · migration `20261206k_su_members_setting_main.sql` · ✅ ลง MAIN แล้ว 06/12 ผ่าน claude.ai/code · เช็ค policy 4 · fn 3 · su_submit_* มีด่านแล้ว · bucket 1)
