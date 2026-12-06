@@ -21424,6 +21424,20 @@ const EN = {
   'โหลดใบ 4M ไม่สำเร็จ — แท็บ 4M เป็นเทา (ไม่ใช่ "ไม่มีการเปลี่ยน")': 'Failed to load 4M records — the 4M tab is gray (not "no change")',
   'โหลด KPI/ผังองค์กรไม่สำเร็จ — สี OEE และของเสียบนผังเป็นเทา (ตัดสินไม่ได้)': 'Failed to load KPI/org chart — OEE and defect colors on the map are gray (cannot judge)',
 
+  'ไม่เกี่ยว QA': 'No QA involvement',
+  'แจ้ง QA อย่างเดียว': 'Notify QA only',
+  'แจ้ง QA': 'Notify QA',
+  'แจ้ง QA + รอ QA ปล่อยก่อนผลิตต่อ': 'Notify QA + wait for QA release',
+  'รอ QA ปล่อย': 'Wait for QA release',
+  'QA ยังไม่ระบุ': 'QA not set',
+  'ลงดาวไทม์ประเภทนี้แล้วไม่แจ้ง QA': 'Logging this downtime type does not notify QA',
+  'แจ้ง QA ให้รับรู้ · ไลน์ผลิตต่อได้ทันทีไม่ต้องรอ': 'QA is notified · the line may continue right away',
+  'แจ้ง QA และปิดดาวไทม์ไม่ได้จนกว่า QA จะกดปล่อยพร้อมหมายเหตุ': 'QA is notified and the downtime cannot be closed until QA releases it with a note',
+  'ยังไม่มีใครตั้ง — ระบบทำเหมือนเดิม (ไม่แจ้ง QA ไม่ล็อก)': 'Not set yet — the system behaves as before (no QA notice, no lock)',
+  'ยังไม่ระบุ = ระบบทำเหมือนเดิม (ไม่แจ้ง QA ไม่ล็อก)': 'Not set = behaves as before (no QA notice, no lock)',
+  'ประเภทที่ยังไม่ระบุนโยบาย QA': 'types without a QA policy',
+  'นโยบาย QA เมื่อลงดาวไทม์ประเภทนี้': 'QA policy when this downtime type is logged',
+  'ตอนนี้เป็นการตั้งค่าล่วงหน้า — การแจ้ง QA และการล็อกปิดดาวไทม์ยังไม่เปิดใช้': 'Setting ahead for now — QA notification and the close lock are not active yet',
 };
 
 export default EN;
