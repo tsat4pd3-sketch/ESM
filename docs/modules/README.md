@@ -16,6 +16,7 @@
 | ♻️ กิจกรรม 5S (`/activity-5s` · act02) — แผนตรวจช่วงวันที่ · Issue · ปัญหามาตรฐาน · อบรมพนักงานใหม่ · สิทธิ์ตามทีม | `docs/modules/activity-5s.md` |
 | 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
 | 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08 · ยกจากเว็บ TSAT4 Activity 2026-11-29) | `docs/modules/activity-cfo.md` |
+| 💰 กิจกรรม 100P & CR (`/activity-100p` · act01 · 2026-12-06) — โปรเจค TSAT-P4 / CR ภายใน · ยอดลดรายเดือน · Import/Export ไฟล์สรุป 3 ชีท · Dashboard สรุป | `docs/modules/activity-100p.md` |
 | 💬 AskBot — แชทถามข้อมูลในระบบ (ปุ่มลอยขวาล่าง · ขั้นที่ 1 ยังไม่มี AI · 2026-11-19) | `docs/modules/askbot.md` |
 | 🔗 Audit AM↔PM ทั้งโปรเจค — 2 ระบบ AM ไม่ sync · null due = "ปกติ" · ลำดับแก้ 3 รอบ (2026-10-08 · ยังไม่แก้) | `docs/modules/am-pm-linkage-audit.md` |
 | 📘 WI การใช้โปรแกรม — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ช่องเซ็นผ่าน e-Workflow `wi_doc` (`/wi-builder` · 2026-12-01) | `docs/modules/wi-builder.md` |

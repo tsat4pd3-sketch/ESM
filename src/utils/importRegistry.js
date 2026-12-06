@@ -16,6 +16,7 @@ import { isEdiHeaderRow, normHdr } from './ediDetect.js';
 import { TEMPLATE_HEADERS as SPARE_TEMPLATE } from './spareImport.js';
 import { isCsatSheet } from './csatImport.js';
 import { isStockUsageSheet } from './storeUsageImport.js';
+import { sheetKind as p100SheetKind } from '../pages/activity100p/p100.js';
 
 const low = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const firstRows = (rows, n) => (rows || []).slice(0, n).map(r => (Array.isArray(r) ? r : []));
@@ -45,6 +46,8 @@ const DETECT = {
   store_usage: (rows) => isStockUsageSheet(rows),
   /* ⚡ 05/12 แม่แบบบิลค่าไฟ CFO — หัวคอลัมน์ชุดเดียวกับ BILL_COLS (src/pages/activityCfo/elecBill.js) */
   cfo_elec_bill: (rows) => firstRows(rows, 10).some(r => r.some(c => String(c).trim() === 'เลขผู้ใช้ไฟ (CA)') && r.some(c => String(c).trim() === 'หน่วยรวม (kWh)')),
+  /* 💰 06/12 ไฟล์สรุป 100P & CR (ชีท TSAT-P4 / CR ภายใน / 100P&CR) — ตัวแกะ src/pages/activity100p/p100.js */
+  p100_cr: (rows) => !!p100SheetKind(rows),
 };
 
 /**
@@ -114,6 +117,12 @@ export const IMPORTS = {
     name: 'บิลค่าไฟ CFO', file: 'cfo_elec_bill_<ปี>.xlsx (ไฟล์ Export หรือแม่แบบ)', from: 'บิลค่าไฟ กฟภ./กฟน. (กรอกตามแม่แบบ)',
     cols: 'เลขผู้ใช้ไฟ (CA) · เดือน (YYYY-MM) · หน่วยรวม (kWh) · Ft · ยอดเงิน …', where: 'CFO › Edit Data › บิลค่าไฟ (Scope 2)', to: '/activity-cfo?tab=edit&sec=bill',
   },
+  /* 💰 06/12 — ไฟล์สรุปกิจกรรม 100P & CR (3 ชีท) · ตัวแกะ parseWorkbook (src/pages/activity100p/p100.js) · ไฟล์ Export ของหน้านั้นนำเข้ากลับได้ */
+  p100_cr: {
+    name: 'สรุป 100P & CR', file: 'สรุปกิจกรรม 100P _ CR TSAT P.4 FY<ปี> <เดือน>.xlsx หรือ CSV ทีละชีท', from: 'ทีม 100P & CR (ไฟล์สรุปรายเดือน)',
+    cols: 'ชีท TSAT-P4 (Item · Project Name · Material · JAN..DEC) · ชีท CR ภายใน (Item · Project Name · Target · JAN..DEC) · ชีท 100P&CR (Sales from Product · CR PUR)',
+    where: '100P › Edit Data', to: '/activity-100p?tab=edit',
+  },
 };
 export const IMPORT_KEYS = Object.keys(IMPORTS);
 
@@ -123,7 +132,7 @@ export const importLabel = (k) => `นำเข้า ${IMPORTS[k]?.name || ''}`
 /** ไฟล์นี้เป็นของจุดนำเข้าไหน — ดูทุกชีท · ไม่มั่นใจ = null (ห้ามเดา)
  *  @param sheets [{ name, rows }] · @param except คีย์ของจุดที่กำลังนำเข้า (ไม่ตอบตัวเอง) */
 export function whichImport(sheets = [], except = '') {
-  const order = ['store_usage', 'store_stock', 'sap_mb52', 'esmart', 'edi', 'sap_bom', 'product_csv', 'parts_csv', 'spare', 'planner_monitoring', 'kpi_csat', 'cfo_elec_bill'];
+  const order = ['store_usage', 'store_stock', 'sap_mb52', 'esmart', 'edi', 'sap_bom', 'product_csv', 'parts_csv', 'spare', 'planner_monitoring', 'kpi_csat', 'cfo_elec_bill', 'p100_cr'];
   for (const k of order) {
     if (k === except) continue;
     if ((sheets || []).some(s => { try { return DETECT[k](s?.rows || []); } catch { return false; } })) return k;
