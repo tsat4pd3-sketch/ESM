@@ -1,15 +1,15 @@
 /* ══ 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ราย Cost Center (`/store-usage` · เฟส ① · 2026-12-04 คำสั่ง user) ══
    แผนกถือของเองตาม MAX/MIN · ยอดคงเหลือ = ระบบคิด (รับจากสโตร์ − บันทึกใช้ ± ตรวจนับ) · ตัดค่าใช้จ่ายตาม CC
-   แท็บ ?tab=
-     stock    สต็อกแผนก — สถานะ Over/Short/Risk/Wait PR/Normal (สูตรเดียวกับไฟล์สโตร์ `stockStatus`) · บันทึกใช้ · ตรวจนับ · MAX/MIN
+   ส่วน Edit Data (?tab=edit&sec=) — โครงแบบหน้ากิจกรรม Dashboard · Edit Data · History · Setting (06/12 · ดูหัวคอมเมนต์ของ StoreUsage())
+     stock    สต็อกแผนก — สถานะ Over/Short/Risk/Wait PR/Normal (สูตรเดียวกับไฟล์สโตร์ `stockStatus`) · บันทึกใช้ · ตรวจนับ (MAX/MIN ย้ายไป Setting 06/12)
      booking  ใบจอง Asset Usage รายเดือน (จอง 1–7 ของเดือน → ของเข้าเดือนหน้า) → เซ็น 3 ขั้นผ่าน e-Workflow `su_booking`
      request  ใบขอเบิกรายครั้ง (นอกใบจอง) → หัวหน้าอนุมัติ (`su_request`) → สโตร์จ่าย
      store    ฝั่งสโตร์ — 📥 นำเข้าไฟล์ "Stock Usage" · 📤 ส่งออก · เลข SAP Reserv. · จ่ายของตามใบ · รวมยอดจองทั้งเดือน
    🔒 ด่านจริงอยู่ฝั่ง DB (RLS `su_can_write_cc` + RPC `su_move`/`su_submit_*`/`su_issue_*`/`su_import`) — จอแค่ซ่อนปุ่ม + บอกเหตุผล
    สูตร: src/utils/storeUsage.js · ตัวแกะไฟล์: src/utils/storeUsageImport.js · 📄 docs/modules/store-usage.md
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════ */
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import Page from '../components/Page';
@@ -38,16 +38,15 @@ import {
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
 import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
 import { whichImport } from '../utils/importRegistry';
+import { useNavSubItems } from '../utils/navSubItems';
+import { STORE_USAGE_TABS } from '../utils/navSubTabs';
+import useSuMembers, { canEditMinMax, memberRights, useMyUid } from './storeUsage/useSuMembers';
+import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
+import { DocHistory, TxnHistory } from './storeUsage/history';
 
 /* 🎨 หน้าตาตาม UI-CONVENTIONS §6.35 / UI-STANDARD (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น"):
    การ์ดตัวเลข = <KpiTile> · แถบแจ้ง = <NoticeBar> · ปุ่ม = .pg-btn (ไม่มี emoji) · ชิปสถานะ = พื้น -dim แบบ /line-stock ·
    ชื่อรายการมาก่อนเลข MAT · ไม่เลือก CC = เห็นภาพรวมทุก CC ก่อน (กดแถวเพื่อลงไปที่ CC) */
-const TABS = [
-  { key: 'stock', label: 'สต็อกแผนก' },
-  { key: 'booking', label: 'ใบจองรายเดือน' },
-  { key: 'request', label: 'ใบขอเบิก' },
-  { key: 'store', label: 'สโตร์' },
-];
 /* ป้ายไทย · ชื่อในวงเล็บ = คำในไฟล์ Stock Usage ของสโตร์ (สูตรเดียวกัน `stockStatus`) */
 const ST_META = {
   over: { label: 'เกิน MAX', file: 'Over', tone: 'warn' }, short: { label: 'หมด', file: 'Short', tone: 'bad' },
@@ -96,17 +95,52 @@ function fireNotify(data) {
   }
 }
 
-/* ═════════════ หน้า ═════════════ */
+/* ═════════════ หน้า ═════════════
+   06/12 (คำสั่ง user "มันจะต้องคล้ายกิจกรรม"): ส่วน Dashboard · Edit Data · History · Setting สลับที่ Sub Bar (`?tab=` · ทะเบียน
+   `STORE_USAGE_TABS` ใน utils/navSubTabs.js) · Detail Bar = ส่วนย่อย (`?sec=`) · Tool Bar = รีเฟรช · ค้นหา (🔍 พิมพ์ลงช่องซ่อน data-tool-search)
+   · ลิงก์เดิม `?tab=stock|booking|request|store` = เด้งเข้า Edit Data ส่วนนั้น (replace) */
+const SECTIONS = {
+  dashboard: [{ key: 'stock', label: 'สถานะสต็อก' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }],
+  edit: [{ key: 'stock', label: 'สต็อกแผนก' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
+  history: [{ key: 'txns', label: 'เบิก-จ่าย' }, { key: 'docs', label: 'ใบที่จบแล้ว' }],
+  setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
+};
+const OLD_TABS = ['stock', 'booking', 'request', 'store'];
+const pageCard = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
+
 export default function StoreUsage() {
+  const { pathname } = useLocation();
+  const [sp, setSp] = useSearchParams();
   const { role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx, writeUnits, fullName } = useContext(UserContext);
   const ctx = useMemo(() => ({ role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx, writeUnits }),
     [role, homeSection, mySections, allUnits, respCostCenters, scopeIdx, writeUnits]);
-  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'stock');
+  const [tab, setTab] = useTabParam(STORE_USAGE_TABS.map(t => t.key), STORE_USAGE_TABS[0].key);
   const isStore = can('su', 'store', role);
   const canBook = can('su', 'book', role);
   const canBudget = can('su', 'budget', role);
+  const canSetting = can('su', 'setting', role);
   const respKey = (respCostCenters || []).join(',');
   const [cc, setCc] = useState(() => (respCostCenters || [])[0] || '');
+
+  /* ลิงก์เดิม (?tab=stock …) → Edit Data ส่วนเดิม */
+  const rawTab = sp.get('tab');
+  useEffect(() => {
+    if (!OLD_TABS.includes(rawTab)) return;
+    const next = new URLSearchParams(sp);
+    next.set('tab', 'edit'); next.set('sec', rawTab);
+    setSp(next, { replace: true });
+  }, [rawTab, sp, setSp]);
+
+  const sections = useMemo(() => (SECTIONS[tab] || []).filter(s => !s.store || isStore).map(s => ({ key: s.key, label: tr(s.label) })), [tab, isStore]);
+  useNavSubItems(pathname, tab, 'sec', sections, { all: false });
+  const sec = sections.find(s => s.key === sp.get('sec'))?.key || sections[0]?.key || null;
+  const goSec = (t, s, nextCc) => {
+    const next = new URLSearchParams(sp);
+    next.set('tab', t); next.set('sec', s);
+    setSp(next);
+    if (nextCc !== undefined) setCc(nextCc);
+  };
+
   useEffect(() => { if (!cc && respKey) setCc(respKey.split(',')[0]); }, [respKey, cc]);
   useEffect(() => { loadDocForms(); }, []);
 
@@ -122,58 +156,107 @@ export default function StoreUsage() {
     : ccRes.code === 'scope_unreadable' ? tr('อ่านผังองค์กรไม่สำเร็จ — ยังไม่ให้แก้ (โหลดหน้าใหม่)')
     : ccBlockText(ccRes, { what: tr('สต็อกของ CC นี้'), unitText: cc });
 
-  // ตัวกรองของแท็บสต็อก (สถานะ · ค้นหา) อยู่แถบกรองเดียวกับ CC — UI-STANDARD §2.1 / §3
+  /* 👥 รายชื่อราย CC (ผู้เบิก/Admin) — ตรรกะเดียวกับ su_can_request / su_can_minmax ฝั่ง DB */
+  const [tick, setTick] = useState(0);
+  const [memTick, setMemTick] = useState(0);
+  const uid = useMyUid();
+  const members = useSuMembers(cc, `${tick}|${memTick}`);
+  const rights = useMemo(() => memberRights(members.rows, uid), [members.rows, uid]);
+  const reqBlock = !rights.canRequest ? `${tr('คุณไม่อยู่ในรายชื่อผู้เบิกของ CC')} ${cc} — ${tr('ให้ Admin ของ CC เพิ่มชื่อที่ Setting › ผู้เบิก')}` : '';
+  const canReq = canBook && ccRes.ok && rights.canRequest;
+  const reqBlockText = (what) => (!canBook ? `${tr('คุณไม่มีสิทธิ์')}${what} (su:book)` : ccBlock || reqBlock);
+  const canMm = !!cc && canEditMinMax({ isStore, rights, legacyOk: canBook && ccRes.ok });
+  const mmBlock = rights.hasAdmins
+    ? `${tr('MAX/MIN ของ CC')} ${cc} ${tr('แก้ได้เฉพาะ Admin ที่แต่งตั้งไว้ (Setting › ผู้เบิก) และสโตร์')}`
+    : !canBook ? tr('คุณไม่มีสิทธิ์แก้ MAX/MIN (su:book · หรือให้แต่งตั้งเป็น Admin ของ CC)') : (ccBlock || '');
+
+  /* รีเฟรชจาก Tool Bar = บอกเมื่อโหลดเสร็จจริง (แบบหน้ากิจกรรม) · ส่วนเดิมที่ไม่รายงาน = remount แล้วบอกทันที */
+  const askedRefresh = useRef(false);
+  const doneRefresh = useCallback((err) => {
+    if (!askedRefresh.current) return;
+    askedRefresh.current = false;
+    if (err) toast.error(`${tr('รีเฟรชไม่สำเร็จ')}: ${err}`); else toast.success(tr('รีเฟรชข้อมูลแล้ว'));
+  }, []);
+  const reports = tab === 'history' || (tab === 'setting' && sec !== 'members');
+  const refresh = () => {
+    askedRefresh.current = reports;
+    setTick(t => t + 1);
+    if (!reports) toast.success(tr('รีเฟรชข้อมูลแล้ว'));
+  };
+  const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }];
+
   const [q, setQ] = useState('');
   const [stF, setStF] = useState('');
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
-  const ccFilter = (
-    <>
-      <span className="filter-label">{tr('Cost Center')}</span>
-      <div style={{ minWidth: 280 }}><CostCenterSelect value={cc} onChange={({ code }) => setCc(code || '')} placeholder={tr('ทุก Cost Center — พิมพ์รหัส/ชื่อเพื่อเลือก')} /></div>
-      {cc && <button type="button" className="pg-btn" onClick={() => setCc('')}>{tr('ดูทุก Cost Center')}</button>}
-      {(tab === 'booking' || tab === 'store') && (
+  const [hMonth, setHMonth] = useState(() => getWorkDate().slice(0, 7));
+
+  const needCc = tab === 'edit' ? sec !== 'store' : tab === 'history' || (tab === 'setting' && sec !== 'items');
+  const ccRequired = tab === 'setting' && sec !== 'items';
+  const showMonth = (tab === 'edit' && (sec === 'booking' || sec === 'store')) || (tab === 'dashboard' && sec === 'booking');
+  const showStatus = (tab === 'edit' || tab === 'dashboard') && sec === 'stock';
+  const controls = (needCc || showMonth || showStatus || tab === 'history') && (
+    <div className="filter-bar" style={{ marginBottom: 0 }}>
+      {needCc && (
         <>
-          <span className="filter-label">{tab === 'store' ? tr('ใบจองของเดือน') : tr('จองของเดือน')}</span>
+          <span className="filter-label">{tr('Cost Center')}</span>
+          <div style={{ minWidth: 280 }}><CostCenterSelect value={cc} onChange={({ code }) => setCc(code || '')} placeholder={ccRequired ? tr('เลือก Cost Center') : tr('ทุก Cost Center — พิมพ์รหัส/ชื่อเพื่อเลือก')} /></div>
+          {cc && !ccRequired && <button type="button" className="pg-btn" onClick={() => setCc('')}>{tr('ดูทุก Cost Center')}</button>}
+        </>
+      )}
+      {showMonth && (
+        <>
+          <span className="filter-label">{sec === 'store' ? tr('ใบจองของเดือน') : tr('จองของเดือน')}</span>
           <input type="month" value={month} onChange={e => setMonth(e.target.value)} aria-label={tr('เดือน')} />
         </>
       )}
-      {tab === 'stock' && (
+      {tab === 'history' && (
         <>
-          <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
-            <option value="">{ALL.status}</option>
-            {Object.keys(ST_META).map(k => <option key={k} value={k}>{tr(ST_META[k].label)}</option>)}
-          </select>
-          {cc && <SearchInput value={q} onChange={setQ} fields={tr('ชื่อ / MAT')} />}
+          <span className="filter-label">{tr('เดือน')}</span>
+          <input type="month" value={hMonth} onChange={e => setHMonth(e.target.value)} aria-label={tr('เดือน')} />
         </>
       )}
-    </>
-  );
-
-  const ccFilterMonth = (
-    <>
-      <span className="filter-label">{tr('ใบจองของเดือน')}</span>
-      <input type="month" value={month} onChange={e => setMonth(e.target.value)} aria-label={tr('เดือน')} />
-    </>
+      {showStatus && (
+        <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
+          <option value="">{ALL.status}</option>
+          {Object.keys(ST_META).map(k => <option key={k} value={k}>{tr(ST_META[k].label)}</option>)}
+        </select>
+      )}
+      {cc && needCc && members.err && <span style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านรายชื่อผู้เบิกไม่ได้ — ระบบฝั่งฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</span>}
+    </div>
   );
 
   return (
-    <Page>
-      <PageHeader icon="📦" title={tr('Store Usage — วัสดุสิ้นเปลือง + PPE')}
-        sub={tr('สต็อกแผนกราย Cost Center · ใบจองล่วงหน้า 1 เดือน · ใบขอเบิก · สโตร์จ่ายของ')}
-        tabs={TABS.filter(t => t.key !== 'store' || isStore)} tab={tab} onTab={setTab}
-        filters={tab === 'store' ? <>{ccFilterMonth}</> : ccFilter} />
-      {tab === 'stock' && (cc
-        ? <StockTab cc={cc} q={q} stF={stF} setStF={setStF} canWrite={canBook && ccRes.ok} block={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')} />
-        : <StockOverview stF={stF} onPick={setCc} />)}
-      {tab === 'booking' && (cc
-        ? <BookingTab cc={cc} month={month} canWrite={canBook && ccRes.ok} canBudget={canBudget && ccRes.ok}
-          block={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์จอง (su:book)')} homeSection={homeSection} fullName={fullName} />
-        : <DocOverview kind="booking" month={month} onPick={setCc} />)}
-      {tab === 'request' && (cc
-        ? <RequestTab cc={cc} canWrite={canBook && ccRes.ok} block={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์ขอเบิก (su:book)')}
-          homeSection={homeSection} fullName={fullName} />
-        : <DocOverview kind="request" onPick={setCc} />)}
-      {tab === 'store' && (isStore ? <StoreTab fullName={fullName} month={month} /> : <Notice tone="bad">{tr('แท็บนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
+    <Page top="flush">
+      <PageHeader layout="std" icon="📦" title="Store Usage" tabs={STORE_USAGE_TABS} tab={tab} onTab={setTab} tools={tools} />
+      <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
+      <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : pageCard}>
+        {controls}
+        <div key={tick} style={{ display: 'contents' }}>
+          {tab === 'dashboard' && sec === 'stock' && <StockOverview stF={stF} onPick={(c) => goSec('edit', 'stock', c)} />}
+          {tab === 'dashboard' && sec === 'booking' && <DocOverview kind="booking" month={month} onPick={(c) => goSec('edit', 'booking', c)} />}
+          {tab === 'dashboard' && sec === 'request' && <DocOverview kind="request" onPick={(c) => goSec('edit', 'request', c)} />}
+
+          {tab === 'edit' && sec === 'stock' && (cc
+            ? <StockTab cc={cc} q={q} stF={stF} setStF={setStF} canWrite={canBook && ccRes.ok} block={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')} />
+            : <StockOverview stF={stF} onPick={setCc} />)}
+          {tab === 'edit' && sec === 'booking' && (cc
+            ? <BookingTab cc={cc} month={month} canWrite={canReq} canBudget={canBudget && ccRes.ok}
+              block={reqBlockText(tr('จอง'))} homeSection={homeSection} fullName={fullName} />
+            : <DocOverview kind="booking" month={month} onPick={setCc} />)}
+          {tab === 'edit' && sec === 'request' && (cc
+            ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} homeSection={homeSection} fullName={fullName} />
+            : <DocOverview kind="request" onPick={setCc} />)}
+          {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab fullName={fullName} month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
+
+          {tab === 'history' && sec === 'txns' && <TxnHistory cc={cc} month={hMonth} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'history' && sec === 'docs' && <DocHistory cc={cc} month={hMonth} tick={tick} q={q} onLoaded={doneRefresh} />}
+
+          {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canMm={canMm} block={mmBlock} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'setting' && sec === 'members' && <MembersSetting cc={cc} members={members} canSetting={canSetting} rights={rights} onChanged={() => setMemTick(x => x + 1)} />}
+          {tab === 'setting' && sec === 'budget' && <BudgetSetting cc={cc} canBudget={canBudget && ccRes.ok} block={canBudget ? ccBlock : tr('คุณไม่มีสิทธิ์ตั้งงบ (su:budget)')} tick={tick} onLoaded={doneRefresh} />}
+        </div>
+      </div>
     </Page>
   );
 }
@@ -322,7 +405,6 @@ function StockTab({ cc, q, stF, setStF, canWrite, block }) {
   const { rows, err, avg, histErr, hasHist } = useCcStock(cc, tick);
   const [sel, setSel] = useState(null);
   const [qty, setQty] = useState('');
-  const [mm, setMm] = useState({ max: '', min: '' });
   const [busy, setBusy] = useState(false);
 
   const enriched = useMemo(() => (rows || []).map(r => ({ ...r, it: r.su_items || {}, status: stockStatus({ onHand: r.on_hand, max: r.max_qty, min: r.min_qty }) })), [rows]);
@@ -334,7 +416,7 @@ function StockTab({ cc, q, stF, setStF, canWrite, block }) {
   }, [enriched, q, stF]);
   const totalVal = enriched.reduce((s, r) => s + (r.it.unit_price != null ? r.it.unit_price * r.on_hand : 0), 0);
   const noPrice = enriched.filter(r => r.it.unit_price == null).length;
-  const pick = (r) => { setSel(r); setQty(''); setMm({ max: r.max_qty ?? '', min: r.min_qty ?? '' }); };
+  const pick = (r) => { setSel(r); setQty(''); };
 
   const move = async (kind) => {
     const n = Number(qty);
@@ -346,17 +428,6 @@ function StockTab({ cc, q, stF, setStF, canWrite, block }) {
     setBusy(false);
     if (!checkWrite(res, kind === 'use' ? tr('บันทึกใช้') : tr('ตรวจนับ'))) return;
     toast.success(`${tr('บันทึกแล้ว — คงเหลือ')} ${fmt(res.data?.cc_bal)} ${sel.it.uom || ''}`);
-    setSel(null); setTick(x => x + 1);
-  };
-  const saveMm = async () => {
-    const mx = mm.max === '' ? null : Number(mm.max), mn = mm.min === '' ? null : Number(mm.min);
-    if ((mx != null && (!Number.isFinite(mx) || mx < 0)) || (mn != null && (!Number.isFinite(mn) || mn < 0))) { toast.error(tr('MAX/MIN ต้องเป็นตัวเลขไม่ติดลบ')); return; }
-    if (mx != null && mn != null && mn > mx) { toast.error(tr('MIN ต้องไม่เกิน MAX')); return; }
-    setBusy(true);
-    const res = await supabase.from('su_cc_items').update({ max_qty: mx, min_qty: mn }).eq('id', sel.id).select('id');
-    setBusy(false);
-    if (!checkWriteRows(res, tr('บันทึก MAX/MIN'))) return;
-    toast.success(tr('บันทึก MAX/MIN แล้ว'));
     setSel(null); setTick(x => x + 1);
   };
 
@@ -384,12 +455,7 @@ function StockTab({ cc, q, stF, setStF, canWrite, block }) {
               <input style={{ ...inp, width: 110 }} type="number" min="0" value={qty} onChange={e => setQty(e.target.value)} placeholder={tr('จำนวน')} />
               <button className="pg-btn primary" disabled={busy} onClick={() => move('use')}>{tr('บันทึกใช้')}</button>
               <button className="pg-btn" disabled={busy} onClick={() => move('count_cc')}>{tr('ตั้งยอดนับจริง')}</button>
-              <span style={{ width: 16 }} />
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>MAX</span>
-              <input style={{ ...inp, width: 80 }} type="number" min="0" value={mm.max} onChange={e => setMm(v => ({ ...v, max: e.target.value }))} />
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>MIN</span>
-              <input style={{ ...inp, width: 80 }} type="number" min="0" value={mm.min} onChange={e => setMm(v => ({ ...v, min: e.target.value }))} />
-              <button className="pg-btn" disabled={busy} onClick={saveMm}>{tr('บันทึก MAX/MIN')}</button>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แก้ MAX/MIN ที่ Setting › MAX/MIN')}</span>
               <button className="pg-btn" onClick={() => setSel(null)}>{tr('ปิด')}</button>
             </div>
           ) : <div style={{ fontSize: 13, color: 'var(--muted)' }}>{block}</div>}

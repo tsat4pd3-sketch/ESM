@@ -125,3 +125,26 @@ export function lineValue(qty, unitPrice) {
   if (unitPrice == null || !Number.isFinite(Number(unitPrice))) return null;
   return (Number(qty) || 0) * Number(unitPrice);
 }
+
+/* ══ 👥 สิทธิ์ราย CC จาก su_members (06/12) — ตรรกะต้องตรงกับ su_can_request()/su_can_minmax() ฝั่ง DB (migration 20261206k) ══ */
+/** สรุปสิทธิ์ของ "ฉัน" ใน CC จากแถว su_members (ฟังก์ชันล้วน — เทสได้) */
+export function memberRights(rows, uid) {
+  const list = Array.isArray(rows) ? rows : [];
+  const hasRequesters = list.some(r => r.role === 'requester');
+  const hasAdmins = list.some(r => r.role === 'admin');
+  const meAdmin = !!uid && list.some(r => r.role === 'admin' && r.user_id === uid);
+  const meListed = !!uid && list.some(r => r.user_id === uid);
+  return {
+    hasRequesters, hasAdmins, meAdmin,
+    /* ตรงกับ su_can_request(): ยังไม่ตั้งรายชื่อ = ผ่าน · ตั้งแล้ว = ต้องมีชื่อ (ผู้เบิก หรือ Admin ของ CC) */
+    canRequest: !hasRequesters || meListed,
+  };
+}
+
+/** ตรงกับ su_can_minmax(): สโตร์ · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC */
+export function canEditMinMax({ isStore, rights, legacyOk }) {
+  if (isStore) return true;
+  if (rights?.meAdmin) return true;
+  if (rights?.hasAdmins) return false;
+  return !!legacyOk;
+}

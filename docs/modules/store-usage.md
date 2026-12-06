@@ -51,7 +51,27 @@
   เทียบของในระบบ (จากไฟล์ Nov'26): ตรงคู่ 5,227 · ใหม่ 200 · ไม่อยู่ในไฟล์ 612 · MIN/MAX เปลี่ยน 799 · current ว่างทั้งไฟล์
 
 ## เมนู (06/12 · คำสั่ง user "แผน-สโตร์ : Usage ต่อจากหมวด Store")
-แผน-สโตร์ › หัวข้อย่อย **Usage** (ต่อจาก Store · `NAV_SUB_ORDER` ใน `src/App.jsx`) › "Store Usage เบิก-จ่าย (วัสดุสิ้นเปลือง/PPE)"
+แผน-สโตร์ › หัวข้อย่อย **Usage** (ต่อจาก Store · `NAV_SUB_ORDER` ใน `src/App.jsx`) › **Store Usage** (ชื่อเมนู + หัวเพจ · 06/12 คำสั่ง user "ตั้งชื่อเป็น Store Usage")
+
+## โครงหน้าแบบกิจกรรม (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม")
+ส่วน `?tab=` สลับที่ Sub Bar (ทะเบียน `STORE_USAGE_TABS` ใน `src/utils/navSubTabs.js`) · ส่วนย่อย `?sec=` = Detail Bar (`SECTIONS` ใน `src/pages/StoreUsage.jsx`) · Tool Bar = รีเฟรช + 🔍
+
+| ส่วน | ส่วนย่อย | ไฟล์ |
+|---|---|---|
+| Dashboard | สถานะสต็อก (ทุก CC · มูลค่า) · ใบจอง · ใบขอเบิก (รอเซ็น/รอจ่าย/ตีกลับ) — กดแถว = ไป Edit Data ของ CC นั้น | `StoreUsage.jsx` (`StockOverview`/`DocOverview`) |
+| Edit Data | สต็อกแผนก · ใบจอง · ใบขอเบิก · สโตร์ (su:store) | `StoreUsage.jsx` |
+| History | เบิก-จ่าย (ledger `su_txns` ตามเดือนไทย · ชนเพดาน 1000 แถว = เขียนบอกบนจอ) · ใบที่จบแล้ว (จ่ายแล้ว/ตีกลับ) | `src/pages/storeUsage/history.jsx` |
+| Setting | วัสดุ + รูป · MAX/MIN · ผู้เบิก (ผู้เบิก + Admin ราย CC) · งบ CC | `src/pages/storeUsage/setting.jsx` |
+
+- ลิงก์เดิม `?tab=stock|booking|request|store` เด้งเข้า Edit Data ส่วนเดิม (replace) · **แก้ MAX/MIN ย้ายจากแท็บสต็อกไป Setting › MAX/MIN แล้ว**
+
+## ผู้เบิก + Admin ราย CC · รูปวัสดุ (06/12 · migration `20261206k_su_members_setting_main.sql`)
+- ตาราง `su_members (cost_center, user_id → profiles, role requester|admin)` · RLS ครบ 4 cmd + GRANT + audit
+- **ผู้เบิก** (user เลือก "ตั้งรายชื่อต่อ CC"): CC ที่มีผู้เบิก ≥1 คน ⇒ ต้องมีชื่อ (ผู้เบิก หรือ Admin ของ CC) จึงเปิดใบจอง/ใบขอเบิกได้ แม้ role มี su:book — ด่าน `su_can_request()` ที่ policy insert ของ `su_bookings`/`su_requests` + แทรกใน `su_submit_booking`/`su_submit_request` (แพตช์ต่อจากด่าน `su_can_write_cc` · ของเดิมสำรองที่ `archive.bk_fn_20261206k_su`)
+  🔴 **CC ที่ยังไม่ตั้งรายชื่อ = พฤติกรรมเดิม** (จอเขียนบอกที่ Setting › ผู้เบิก) — กันทั้งโรงงานเบิกไม่ได้ทันทีที่ลง migration
+- **Admin งาน** (user: "ทีมจะแต่งตั้ง Admin งานนั่นๆ"): แก้ MAX/MIN + ตั้งผู้เบิกของ CC ตัวเอง · ด่าน `su_can_minmax()` ที่ policy insert/update ของ `su_cc_items` = สโตร์ (su:store) · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC (เดิม) · แต่งตั้ง Admin = คีย์ใหม่ **`su:setting`** (seed admin + planner_store)
+- ฝั่งจอ: `src/pages/storeUsage/useSuMembers.js` (`memberRights`/`canEditMinMax` ตรรกะเดียวกับ DB) · อ่านรายชื่อไม่ได้ = เขียนบอก แล้วให้ DB ตัดสิน
+- **รูปวัสดุ** = `su_items.image_path` · bucket `su-public` (อ่านสาธารณะ · เขียน su:store · ≤2 MB webp/jpeg/png) · อัปผ่าน `ImageCropModal` 1:1 640px webp (ขึ้นทะเบียน `UPLOAD_SITES`) · เปลี่ยนรูป = ลบไฟล์เก่าหลังอัปเดตแถวสำเร็จ
 
 ## สถานะ
 - 04/12: โค้ด + migration อยู่ branch `claude/store-usage` · migration apply ที่ MAIN แล้ว 04/12 (user รันใน SQL Editor · เช็ค 9 ตาราง · RLS ครบ · `wf_check_when` คงอยู่) · หน้า `StoreUsageMockup.jsx` = ภาพตัวอย่างจากใบจริง
