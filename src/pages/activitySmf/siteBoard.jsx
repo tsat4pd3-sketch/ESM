@@ -16,6 +16,7 @@ import { stamp } from '../activity5s/sections';
 import { labelOf } from './labels.js';
 import OeeLinePanel from './oeeLinePanel';
 import StdOeePanel from './stdOeePanel';
+import { DieChangePanel, ProdSummaryPanel } from './prod800Panel';
 import { ACTION_STATUS, SITE_STATUS, actionSummary, checkAction, isOverdue, kpiJudge, latestKpi, pinState, projectIcon, toneOf } from './sites.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
@@ -56,7 +57,9 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
   const [sp, setSp] = useSearchParams();
   /* 06/12 จุด OEE: กดหมุดแล้วเปิดจอ Std OEE ก่อน (user "คลิกเข้าไปจะเป็น OEE") · Monitor = ตัวชี้วัดรายเดือน/ปี · Action เหมือนเดิม */
   const isOee = site.project_code === 'oee';
-  const views = [...(isOee ? [{ value: 'oee', label: 'Std OEE' }] : []), { value: 'monitor', label: 'Monitor' }, { value: 'action', label: 'Action' }];
+  /* 06/12 user "มีหน้าตามหัวข้อ power point" — เมนู Production - 800Ton: Line Monitor OEE · Production-Summary · Dies Change Time Standard */
+  const views = [...(isOee ? [{ value: 'oee', label: 'Line Monitor OEE' }, { value: 'summary', label: 'Production-Summary' }, { value: 'dies', label: 'Dies Change Time Standard' }] : []),
+    { value: 'monitor', label: 'Monitor' }, { value: 'action', label: 'Action' }];
   const view = views.some(v => v.value === sp.get('view')) ? sp.get('view') : views[0].value;
   const setView = (v) => { const n = new URLSearchParams(sp); n.set('view', v); setSp(n, { replace: true }); };
   const [picked, setPicked] = useState(null);
@@ -138,6 +141,8 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
       </div>
 
       {view === 'oee' && <StdOeePanel site={site} />}
+      {view === 'summary' && <ProdSummaryPanel site={site} />}
+      {view === 'dies' && <DieChangePanel site={site} />}
 
       {/* 📈 06/12 จุดโปรเจค OEE ที่ผูกไลน์ = แผง 5 ตัวชี้วัดบริษัทจากข้อมูลผลิตจริง (Man Power · SPH · Downtime · Quality · SMED) */}
       {view === 'monitor' && site.project_code === 'oee' && site.line_name && <OeeLinePanel lineName={site.line_name} year={year} />}
