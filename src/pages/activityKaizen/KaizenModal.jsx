@@ -3,6 +3,7 @@
    · รูปก่อน/หลัง = ครอป 16:9 + บีบ 1280px webp (`ImageCropModal` · user 06/12 "แนบรูป Std เลยกำหนด 16:9")
      bucket ส่วนตัว act-kaizen · ไฟล์ใหม่ = path ใหม่เสมอ · ไฟล์เก่าลบหลังบันทึกแถวสำเร็จ (นับแถวแล้ว) · บันทึกล้ม = ลบไฟล์ที่เพิ่งอัป
    · ใบที่ถูก "ส่งกลับแก้ไข" ⇒ บันทึก = ส่งใหม่ (status → submitted) · ชั้น ③ เช็คที่ส่วนงานของผู้เสนอ (DB เช็คซ้ำ) */
+import ActivityRefField from '../../components/ActivityRefField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
@@ -95,7 +96,7 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
         before_path, after_path, before_text: f.before_text.trim(), after_text: f.after_text.trim(),
         categories: f.categories, category_other: (f.categories || []).includes('O') ? (f.category_other?.trim() || null) : null,
         cost_baht: numOrNull(f.cost_baht), return_baht: numOrNull(f.return_baht), payback_months: numOrNull(f.payback_months),
-        non_money_result: f.non_money_result?.trim() || null, ...stamp(),
+        non_money_result: f.non_money_result?.trim() || null, ref_code: f.ref_code?.trim() || null, ...stamp(),
         ...(mode === 'edit' && init.status === 'returned' ? { status: 'submitted' } : {}),
       };
       const res = mode === 'add'
@@ -156,6 +157,9 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
                 </label>
               ))}
             </div>
+          </div>
+          <div style={full}>
+            <ActivityRefField value={f.ref_code || ''} onChange={v => set('ref_code', v)} selfReg={init.reg_no} self={{ tbl: 'act05_kaizen', id: init.id }} inputStyle={inp} labelStyle={lab} />
           </div>
           {f.kind !== 'individual' && (
             <div style={full}>

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { fetchAllPages } from '../../utils/fetchByIds';
 
-export const QCC_LIST_COLS = 'id, year, reg_no, status, group_name, section, department, topic, leader_code, leader_name, manager_code, manager_name, '
+export const QCC_LIST_COLS = 'id, year, reg_no, ref_code, status, group_name, section, department, topic, leader_code, leader_name, manager_code, manager_name, '
   + 'members, start_month, end_month, cost_total, return_month, progress_pct, submitted_at, review_note, reviewed_by_name, reviewed_at, created_by, updated_at, updated_by_name';
 
 export async function loadQccFull(id) {
