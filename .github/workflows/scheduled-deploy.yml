@@ -82,7 +82,7 @@ jobs:
           deploy_window() {   # echo เหตุผล · return 0 = deploy ได้ · 1 = พักไว้ · 2 = อ่านไม่ได้
             local today now_min
             today=$(TZ=Asia/Bangkok date +%F)
-            now_min=$(( $(TZ=Asia/Bangkok date +%H) * 60 + $(TZ=Asia/Bangkok date +%-M) ))
+            now_min=$(( $(TZ=Asia/Bangkok date +%-H) * 60 + $(TZ=Asia/Bangkok date +%-M) ))
 
             # (ก) วันไม่ทำงาน — ต้องมี secret ของ Main เท่านั้น
             if [ -n "${MAIN_URL:-}" ] && [ -n "${MAIN_KEY:-}" ]; then
