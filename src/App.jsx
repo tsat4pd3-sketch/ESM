@@ -151,6 +151,7 @@ const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   // 💰 100P & CR ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน (Key User → admin เผยแพร่)
@@ -2568,7 +2569,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>
