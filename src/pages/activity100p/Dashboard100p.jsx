@@ -172,6 +172,11 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
       {total.monthsWithSales === 0 && (
         <div style={{ ...card, color: 'var(--amber)', fontSize: 13 }}>{tr('ยังไม่มียอดขายของปีนี้ — % และสถานะคิดไม่ได้ · กรอกที่ Edit Data → ยอดขาย + CR PUR หรือ Import ไฟล์สรุป')}</div>
       )}
+      {/* 06/12 user "กราฟอยู่ด้านบน" — กราฟก่อนตาราง */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
+        <MonthChart title={`100P ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="p100" pctKey="pct100" pct={t100} color="var(--accent)" />
+        <MonthChart title={`SUM CR ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="crSum" pctKey="pctCr" pct={tCr} color="var(--blue)" />
+      </div>
       {tbl('100P', <>
         {line('Sales from Product', rows.map(r => (r.sales == null ? <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่กรอก')}</span> : baht(r.sales))), baht(total.sales))}
         {line(`Target ${pctTxt(t100)} for Sales`, rows.map(r => noSales(r, baht(t100 == null ? null : (r.sales * t100) / 100))), baht(total.sales == null || t100 == null ? null : (total.sales * t100) / 100))}
@@ -197,10 +202,6 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
       )}
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
         {tr('% = ยอดลด ÷ ยอดขาย × 100 · Total % = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) · ☺ ถึงเป้า · ☹ ไม่ถึงเป้า (สัญลักษณ์ J / L ในไฟล์เดิม) · 100P / CR ภายใน = รวมจากรายโปรเจค')}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
-        <MonthChart title={`100P ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="p100" pctKey="pct100" pct={t100} color="var(--accent)" />
-        <MonthChart title={`SUM CR ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="crSum" pctKey="pctCr" pct={tCr} color="var(--blue)" />
       </div>
     </>
   );
