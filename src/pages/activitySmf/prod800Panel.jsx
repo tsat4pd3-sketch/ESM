@@ -428,8 +428,8 @@ export function SummaryOverallPanel({ site }) {
           </div>
 
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <LossTable title="เวลาสูญเสียนอกแผน" data={lt.unplanned} />
-            <LossTable title="เวลาสูญเสียในแผน" data={lt.planned} />
+            <LossTable title={tr("เวลาสูญเสียนอกแผน")} data={lt.unplanned} />
+            <LossTable title={tr("เวลาสูญเสียในแผน")} data={lt.planned} />
           </div>
 
           {t && (
