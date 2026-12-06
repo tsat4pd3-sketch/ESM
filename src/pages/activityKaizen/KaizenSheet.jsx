@@ -66,7 +66,18 @@ export default function KaizenSheet({ k, urls, compact = false }) {
           </div>
         </div>
       )}
-      {(k.status === 'approved' || k.status === 'rejected' || k.status === 'returned') && (
+      {k.checked_at && (
+        <div style={{ ...box, borderLeft: `4px solid ${k.check_ok ? 'var(--green)' : 'var(--border2)'}` }}>
+          <span style={cap}>{tr('ผลตรวจหัวหน้างาน')} · {k.checked_by_name || '-'} · {fmtDate(k.checked_at)}</span>
+          <span style={txt}>{k.check_ok ? tr('เข้าหลักเกณฑ์') : k.check_ok === false ? tr('ไม่เข้าหลักเกณฑ์') : tr('ส่งกลับแก้ไข')}
+            {k.check_ok && ` · ${k.implemented_on ? `${tr('ปฏิบัติแล้วเมื่อ')} ${fmtDate(k.implemented_on)}` : tr('ยังไม่ปฏิบัติ')}`}</span>
+          {k.check_ok === false && (k.ineligible_reasons || []).length > 0 && (
+            <span style={txt}>{tr('ไม่เข้าข่าย')}: {(k.ineligible_reasons || []).map(n => `${n}. ${tr(labelOf(INELIGIBLE, n))}`).join(' · ')}</span>
+          )}
+          {k.check_note && <span style={txt}>{k.check_note}</span>}
+        </div>
+      )}
+      {(k.status === 'approved' || k.status === 'rejected' || k.status === 'returned') && (k.reviewed_at !== k.checked_at) && (
         <div style={{ ...box, borderLeft: `4px solid ${STATUS[k.status]?.color || 'var(--border2)'}` }}>
           <span style={cap}>{tr('ผลพิจารณา ผจก.ต้นสังกัด')} · {k.reviewed_by_name || '-'} {k.reviewed_at ? `· ${fmtDate(k.reviewed_at)}` : ''}</span>
           {k.status === 'approved' && (

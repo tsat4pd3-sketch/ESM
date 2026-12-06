@@ -2,11 +2,11 @@
    "kaizen คือ ทุกๆปี พนักงานประจำจะต้องร่วมกิจกรรม 1 เรื่องต่อคน … จะทำใส่ ฟอร์ม แนบรูป Std เลยกำหนด 16:9 พิมพ์รายละเอียด
     และผ่านการตรวจประเมินจาก ผจก ต้นสังกัด" (แทนฟอร์มกระดาษ FM-QSM-039 Rev.01 · ตัวอย่าง Kaizen-2026.xlsx)
    · Setting   = กลยุทธ์ · เกณฑ์ประเมิน (ตารางเกรด อ่านอย่างเดียว) · แผนงาน · ทีม (ของกลาง)
-   · Edit Data = ใบ Kaizen (ส่ง/แก้ + ปุ่ม "ประเมิน" ของ ผจก.ต้นสังกัด · useEditKaizen)
+   · Edit Data = ใบ Kaizen (ส่ง/แก้ · 🔎 ตรวจ (หัวหน้างาน) · ✅ ประเมิน (ผจก.ต้นสังกัด) · 🖨️ พิมพ์ FM-QSM-039 · useEditKaizen)
    · Dashboard = กลยุทธ์ · ภาพรวม (% คนประจำที่ร่วม · รายแผนก) · ผลงาน Kaizen · แผนงาน · ทีม
    · ข้อมูล: act05_kaizen + bucket act-kaizen (MAIN · migration 20261206c_act05_kaizen_main.sql)
    · คนละเรื่องกับ /improvements (โครงการ Kaizen ผูกปัญหาไลน์ DR · PDCA) — หน้านี้ = กิจกรรมรายคนรายปี
-   · สิทธิ์: act_kaizen:submit · act_kaizen:approve (ผจก.ต้นสังกัด) · act_kaizen:manage · กลยุทธ์/แผนงาน/ทีม = act_5s:manage */
+   · สิทธิ์: act_kaizen:submit · act_kaizen:check (หัวหน้างาน) · act_kaizen:approve (ผจก.ต้นสังกัด) · act_kaizen:manage · กลยุทธ์/แผนงาน/ทีม = act_5s:manage */
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import Page from '../../components/Page';
@@ -22,7 +22,7 @@ import { ACTIVITY_TABS } from '../../utils/activityPages';
 import { canSeeded } from '../../utils/permissions';
 import { yearDisplay } from '../../utils/dateFormat';
 import useLang from '../../utils/useLang';
-import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM_APPROVE, PERM_MANAGE, PERM_SUBMIT, SETTING_SECTIONS } from './labels.js';
+import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM_APPROVE, PERM_CHECK, PERM_MANAGE, PERM_SUBMIT, SETTING_SECTIONS } from './labels.js';
 import useKaizen from './useKaizen.js';
 import useEditKaizen from './useEditKaizen';
 import DashboardKaizen, { KaizenCriteria } from './DashboardKaizen';
@@ -40,6 +40,7 @@ export default function ActivityKaizen() {
   const canManage = canSeeded(PERM_MANAGE[0], PERM_MANAGE[1], role);
   const canSubmit = canSeeded(PERM_SUBMIT[0], PERM_SUBMIT[1], role);
   const canApprove = canSeeded(PERM_APPROVE[0], PERM_APPROVE[1], role);
+  const canCheck = canSeeded(PERM_CHECK[0], PERM_CHECK[1], role);
   const canShared = canSeeded('act_5s', 'manage', role);
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
@@ -71,7 +72,7 @@ export default function ActivityKaizen() {
     view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${TITLE}` });
 
   const data = useKaizen(year, tick, !sharedSec && sec !== 'criteria');
-  const ed = useEditKaizen({ sec, tab, year, yearPick, canManage, canSubmit, canApprove, data, q, reload });
+  const ed = useEditKaizen({ sec, tab, year, yearPick, canManage, canSubmit, canApprove, canCheck, data, q, reload });
 
   const refresh = { key: 'refresh', label: 'รีเฟรช', onClick: reload };
   const tools = tab === 'edit' ? [refresh, ...ed.tools]

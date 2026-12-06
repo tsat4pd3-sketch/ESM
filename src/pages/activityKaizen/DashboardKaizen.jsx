@@ -58,7 +58,9 @@ function Summary({ data, year }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
         <Tile title={`${tr('พนักงานประจำร่วมแล้ว')} ${yearDisplay(year)}`} value={pctTxt(p.total.pct)} sub={`${p.total.done} / ${p.total.headcount} ${tr('คน (มีใบอนุมัติแล้ว)')}`} color={tone(p.total.pct)} />
         <Tile title={tr('ยังไม่ร่วม')} value={Math.max(0, p.total.headcount - p.total.done)} sub={`${tr('ในนี้ส่งแล้วรอประเมิน/แก้ไข')} ${p.total.pending} ${tr('คน')}`} color={p.total.headcount - p.total.done > 0 ? 'var(--amber)' : 'var(--green)'} />
-        <Tile title={tr('ใบรอ ผจก.ประเมิน')} value={count('submitted')} sub={`${tr('ส่งกลับแก้ไข')} ${count('returned')} · ${tr('ไม่เข้าหลักเกณฑ์')} ${count('rejected')}`} color={count('submitted') ? 'var(--amber)' : undefined} />
+        <Tile title={tr('ใบรอตรวจ / รอประเมิน')} value={`${count('submitted')} / ${count('checked')}`}
+          sub={`${tr('รอหัวหน้างาน')} ${count('submitted')} · ${tr('รอ ผจก.')} ${count('checked')} · ${tr('ส่งกลับ')} ${count('returned')} · ${tr('ไม่เข้าเกณฑ์')} ${count('rejected')}`}
+          color={count('submitted') + count('checked') ? 'var(--amber)' : undefined} />
         <Tile title={tr('ใบอนุมัติแล้ว')} value={count('approved')} sub={`${tr('รางวัลรวม')} ${reward.toLocaleString()} ${tr('บาท')} · ${tr('ทั้งหมด')} ${data.kaizens.length} ${tr('ใบ')}`} />
       </div>
       <StdBarChart title={`${tr('% พนักงานประจำที่ร่วม Kaizen รายส่วนงาน')} ${yearDisplay(year)}`} color="var(--accent)" seriesLabel={tr('% ร่วมแล้ว')} unit="%" digits={0}

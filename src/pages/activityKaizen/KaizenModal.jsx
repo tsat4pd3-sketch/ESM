@@ -17,6 +17,7 @@ import { stamp } from '../activity5s/sections';
 import { useSignedUrls } from '../activityKyt/useKyt.js';
 import { BUCKET } from './labels.js';
 import { CATEGORIES, KINDS, checkKaizen, isPermanentCode, unitLabel } from './kaizen.js';
+import { notifyKaizenSubmitted } from './kaizenNotify.js';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -105,7 +106,9 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
       const old = [files.before && init.before_path, files.after && init.after_path].filter(Boolean);
       if (old.length) await supabase.storage.from(BUCKET).remove(old);          // แถวบันทึกแล้ว (นับแถว) ⇒ ลบไฟล์ที่ถูกแทน
       setBusy(false);
-      toast.success(`${label} "${row.title}" ${tr('แล้ว')}${row.status === 'submitted' ? ` · ${tr('ส่งให้ ผจก.ประเมินใหม่')}` : ''}`);
+      /* 🔔 ใบใหม่ / ส่งใหม่หลังแก้ → หัวหน้างานของส่วนงาน (kaizen_check) */
+      if (mode === 'add' || row.status === 'submitted') notifyKaizenSubmitted({ ...row, id: res.data[0].id }, row.updated_by_name, mode !== 'add');
+      toast.success(`${label} "${row.title}" ${tr('แล้ว')}${mode === 'add' || row.status === 'submitted' ? ` · ${tr('ส่งให้หัวหน้างานตรวจ')}` : ''}`);
       onSaved(res.data[0].id);
     } catch (e) {
       if (uploaded.length) await supabase.storage.from(BUCKET).remove(uploaded);   // บันทึกไม่ผ่าน = ไม่ทิ้งไฟล์กำพร้า
@@ -120,10 +123,10 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
     <div className="overlay">
       <div className="modal" style={{ width: 'min(96vw, 860px)', maxWidth: 860, maxHeight: '94vh', overflowY: 'auto' }}>
         <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 17, color: 'var(--text)' }}>💡 {mode === 'add' ? tr('ส่ง Kaizen') : tr('แก้ไข Kaizen')}</h3>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('แบบฟอร์ม Kaizen (FM-QSM-039) · พนักงานประจำ 1 เรื่อง/คน/ปี · ส่งแล้ว ผจก.ต้นสังกัดประเมิน · ช่อง * ต้องกรอก')}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('แบบฟอร์ม Kaizen · พนักงานประจำ 1 เรื่อง/คน/ปี · ส่ง → หัวหน้างานตรวจ → ผจก.ต้นสังกัดประเมิน · ช่อง * ต้องกรอก')}</div>
         {init.status === 'returned' && init.review_note && (
           <div style={{ fontSize: 13, padding: '8px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--blue)', color: 'var(--text)', marginBottom: 10 }}>
-            ↩️ {tr('ผจก.ส่งกลับให้แก้')}: {init.review_note}
+            ↩️ {tr('ส่งกลับให้แก้')}: {init.review_note}
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
@@ -212,7 +215,7 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
           <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
-            {busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่งให้ ผจก.ประเมิน' : init.status === 'returned' ? 'บันทึก + ส่งใหม่' : 'บันทึก')}
+            {busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่งให้หัวหน้างานตรวจ' : init.status === 'returned' ? 'บันทึก + ส่งใหม่' : 'บันทึก')}
           </button>
         </div>
         {crop && (

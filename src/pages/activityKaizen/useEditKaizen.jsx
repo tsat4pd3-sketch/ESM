@@ -24,20 +24,23 @@ const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', b
 const OPEN = new Set(['submitted', 'returned']);
 
 /** สิทธิ์รายส่วนงาน — ใช้ทั้งปุ่มและในฟอร์ม (ห้ามถือแค่การซ่อนปุ่มเป็นด่าน · DB เช็คซ้ำ) */
-export function useKaizenGate(canManage, canSubmit, canApprove) {
+export function useKaizenGate(canManage, canSubmit, canApprove, canCheck = false) {
   const { role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits } = useContext(UserContext) || {};
   return useMemo(() => {
     const wctx = { role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits };
     const inScope = (s) => !!s && canWriteUnit(wctx, s, { unknownTarget: 'block' }).ok;
-    const canWriteSec = (s) => canManage || ((canSubmit || canApprove) && inScope(s));
+    const canWriteSec = (s) => canManage || ((canSubmit || canCheck || canApprove) && inScope(s));
     const canEvalSec = (s) => canManage || (canApprove && inScope(s));
+    const canCheckSec = (s) => canEvalSec(s) || (canCheck && inScope(s));
     return {
-      canWriteSec, canEvalSec,
+      canWriteSec, canEvalSec, canCheckSec,
+      /* หัวหน้างานตรวจได้เฉพาะใบ "รอตรวจ" · ผจก.ประเมินได้ทุกสถานะ (หน่วยที่ไม่มีหัวหน้างาน ห้ามค้าง) */
+      checkable: (k) => !!k && k.status === 'submitted' && canCheckSec(k.section),
       editable: (k) => !!k && canWriteSec(k.section) && (OPEN.has(k.status) || canEvalSec(k.section)),
       deletable: (k) => !!k && canWriteSec(k.section) && (OPEN.has(k.status) || canManage),
       evaluable: (k) => !!k && canEvalSec(k.section),
     };
-  }, [canManage, canSubmit, canApprove, role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits]);
+  }, [canManage, canSubmit, canApprove, canCheck, role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits]);
 }
 
 function ViewModal({ k, onClose }) {
@@ -71,21 +74,23 @@ const CFG = {
 };
 
 /** @param {{ sec: string, tab: string, year: number, yearPick: any, canManage: boolean, canSubmit: boolean, canApprove: boolean, data: any, q: string, reload: () => void }} p */
-export default function useEditKaizen({ sec, tab, year, yearPick, canManage, canSubmit, canApprove, data, q, reload }) {
+export default function useEditKaizen({ sec, tab, year, yearPick, canManage, canSubmit, canApprove, canCheck, data, q, reload }) {
   const active = tab === 'edit' && sec === 'kaizen';
-  const gate = useKaizenGate(canManage, canSubmit, canApprove);
+  const gate = useKaizenGate(canManage, canSubmit, canApprove, canCheck);
   const [status, setStatus] = useState('');
   const [pick, setPick] = useState(null);
   const [modal, setModal] = useState(null);
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
     return (data?.kaizens || [])
-      .filter(k => !status || (status === 'mine' ? k.status === 'submitted' && gate.evaluable(k) : k.status === status))
+      .filter(k => !status || (status === 'mine_check' ? gate.checkable(k) && !gate.canEvalSec(k.section)
+        : status === 'mine' ? (k.status === 'checked' || k.status === 'submitted') && gate.evaluable(k) : k.status === status))
       .filter(k => !n || `${k.reg_no || ''} ${k.employee_name} ${k.employee_code} ${unitLabel(k)} ${k.title} ${k.before_text} ${k.after_text}`.toLowerCase().includes(n))
       .sort((a, b) => String(b.kaizen_date).localeCompare(String(a.kaizen_date)) || b.id - a.id);
   }, [data, status, q, gate]);
   const current = rows.find(r => r.id === pick) || null;
-  const pendingMine = (data?.kaizens || []).filter(k => k.status === 'submitted' && gate.evaluable(k)).length;
+  const pendingMine = (data?.kaizens || []).filter(k => (k.status === 'checked' || k.status === 'submitted') && gate.evaluable(k)).length;
+  const checkMine = (data?.kaizens || []).filter(k => gate.checkable(k) && !gate.canEvalSec(k.section)).length;
 
   const openAdd = () => {
     const today = getWorkDate();
@@ -97,7 +102,16 @@ export default function useEditKaizen({ sec, tab, year, yearPick, canManage, can
   };
   const openEdit = (k) => setModal({ kind: 'form', mode: 'edit', init: { ...k, members: k.members || [], categories: k.categories || [],
     cost_baht: k.cost_baht ?? '', return_baht: k.return_baht ?? '', payback_months: k.payback_months ?? '' } });
-  const openReview = (k) => setModal({ kind: 'review', k });
+  const openReview = (k) => setModal({ kind: 'review', k, stage: 'eval' });
+  const openCheck = (k) => setModal({ kind: 'review', k, stage: 'check' });
+  const print = async () => {
+    if (!current) return;
+    const paths = [current.before_path, current.after_path].filter(Boolean);
+    const { data: su } = paths.length ? await supabase.storage.from(BUCKET).createSignedUrls(paths, 600) : { data: [] };
+    const urls = Object.fromEntries((su || []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl]));
+    const { printKaizen } = await import('../../lib/kaizenPrint.js');
+    if (!await printKaizen({ k: current, urls, today: getWorkDate() })) toast.error(tr('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up ให้เว็บนี้ก่อน'));
+  };
 
   const remove = async () => {
     if (!current) return;
@@ -116,8 +130,11 @@ export default function useEditKaizen({ sec, tab, year, yearPick, canManage, can
     { key: 'add', label: 'ส่ง Kaizen', onClick: openAdd, disabled: !data || noPerm, why: 'ไม่มีสิทธิ์ส่ง Kaizen (act_kaizen:submit)' },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !gate.editable(current), why: whyRow },
     { key: 'delete', label: 'ลบ', onClick: remove, disabled: !gate.deletable(current), why: !current ? whyRow : 'ใบที่ประเมินแล้วลบได้เฉพาะผู้ดูแล (act_kaizen:manage) · หรือใบอยู่นอกส่วนงาน' },
+    { key: 'check', glyph: '🔎', label: `ตรวจ (หัวหน้างาน)${checkMine ? ` · รอ ${checkMine}` : ''}`, onClick: () => current && openCheck(current),
+      disabled: !gate.checkable(current), why: !current ? 'คลิกเลือกใบที่จะตรวจก่อน' : 'ตรวจได้เฉพาะใบ "รอหัวหน้างานตรวจ" ของส่วนงานตัวเอง (act_kaizen:check)' },
     { key: 'review', glyph: '✅', label: `ประเมิน (ผจก.ต้นสังกัด)${pendingMine ? ` · รอ ${pendingMine}` : ''}`, onClick: () => current && openReview(current),
       disabled: !gate.evaluable(current), why: !current ? 'คลิกเลือกใบที่จะประเมินก่อน' : 'ประเมินได้เฉพาะ ผจก.ต้นสังกัดของส่วนงานนี้ (act_kaizen:approve)' },
+    { key: 'print', glyph: '🖨️', label: 'พิมพ์ใบ Kaizen', onClick: print, disabled: !current, why: 'คลิกเลือกใบที่จะพิมพ์ก่อน' },
   ];
 
   const body = !active ? null : (
@@ -126,23 +143,26 @@ export default function useEditKaizen({ sec, tab, year, yearPick, canManage, can
         {yearPick}
         <select style={sel} value={status} onChange={e => { setStatus(e.target.value); setPick(null); }} aria-label={tr('สถานะ')}>
           <option value="">{tr('ทุกสถานะ')}</option>
+          {canCheck && !canApprove && !canManage && <option value="mine_check">{tr('รอฉันตรวจ')} ({checkMine})</option>}
           {(canApprove || canManage) && <option value="mine">{tr('รอฉันประเมิน')} ({pendingMine})</option>}
           {Object.entries(STATUS).map(([v, s]) => <option key={v} value={v}>{tr(s.label)}</option>)}
         </select>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${rows.length} ${tr('ใบ')} · ${tr('ดับเบิลคลิกแถว = เปิดใบ')}`}</span>
       </div>
       {data && noPerm && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง Kaizen (สิทธิ์ "act_kaizen:submit")')}</div>}
+      {data && checkMine > 0 && status !== 'mine_check' && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⏳ {tr('มีใบรอคุณตรวจ')} {checkMine} {tr('ใบ — เลือกสถานะ "รอฉันตรวจ"')}</div>}
       {data && pendingMine > 0 && status !== 'mine' && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⏳ {tr('มีใบรอคุณประเมิน')} {pendingMine} {tr('ใบ — เลือกสถานะ "รอฉันประเมิน"')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={rows} ctx={{}} selected={pick} onSelect={setPick}
-        onOpen={(k) => (k.status === 'submitted' && gate.evaluable(k) ? openReview(k) : gate.editable(k) ? openEdit(k) : gate.evaluable(k) ? openReview(k) : setModal({ kind: 'view', k }))}
+        onOpen={(k) => ((k.status === 'submitted' || k.status === 'checked') && gate.evaluable(k) ? openReview(k)
+          : gate.checkable(k) ? openCheck(k) : gate.editable(k) ? openEdit(k) : gate.evaluable(k) ? openReview(k) : setModal({ kind: 'view', k }))}
         empty={!data ? tr('กำลังโหลด…') : tr('ยังไม่มีใบ Kaizen ในช่วงนี้')} />
     </>
   );
   const done = (id) => { setModal(null); setPick(id); reload(); };
   const modalEl = !modal ? null
     : modal.kind === 'form' ? <KaizenModal mode={modal.mode} init={modal.init} employees={data?.employees || []} canWriteSec={gate.canWriteSec} onClose={() => setModal(null)} onSaved={done} />
-    : modal.kind === 'review' ? <ReviewModal k={modal.k} onClose={() => setModal(null)} onSaved={done} />
+    : modal.kind === 'review' ? <ReviewModal k={modal.k} stage={modal.stage} onClose={() => setModal(null)} onSaved={done} />
     : <ViewModal k={modal.k} onClose={() => setModal(null)} />;
   return { tools, body, modal: modalEl };
 }

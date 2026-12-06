@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkKaizen, checkReview, gradeOf, gradeRanges, isPermanentCode, participantsOf, participation, scoreTotal } from '../kaizen.js';
+import { checkCheck, checkKaizen, checkReview, gradeOf, gradeRanges, isPermanentCode, participantsOf, participation, scoreTotal } from '../kaizen.js';
 
 test('gradeOf — ก1 ชั่วโมง ตามตาราง FM-QSM-039', () => {
   assert.deepEqual(gradeOf('hours', { hours_saved: 8001 }), { grade: 'A', reward: 500, value: 8001 });
@@ -56,6 +56,7 @@ test('participation — % = คนประจำที่อนุมัติ�
     { status: 'approved', employee_code: '2100001', kind: 'team', members: [{ code: '2100002' }] },
     { status: 'submitted', employee_code: '2100003', kind: 'individual' },
     { status: 'rejected', employee_code: '2100004', kind: 'individual' },
+    { status: 'checked', employee_code: '2100009', kind: 'individual' },   // ไม่อยู่ทะเบียน — ไม่นับ
   ];
   const p = participation({ kaizens, employees });
   const big = p.units.find(u => u.department === 'BIG');
@@ -81,4 +82,7 @@ test('checkKaizen / checkReview', () => {
   assert.match(checkReview({ decision: 'approved', eval_method: 'hours', hours_saved: 5 }), /10 ชม/);
   assert.match(checkReview({ decision: 'returned' }), /แก้อะไร/);
   assert.equal(checkReview({ decision: 'rejected', ineligible_reasons: [2] }), null);
+  assert.equal(checkCheck({ decision: 'checked' }), null);
+  assert.match(checkCheck({ decision: 'approved' }), /เลือก/);           // หัวหน้างานอนุมัติไม่ได้
+  assert.match(checkCheck({ decision: 'returned' }), /แก้อะไร/);
 });

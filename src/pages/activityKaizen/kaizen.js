@@ -65,7 +65,8 @@ export const INELIGIBLE = [
   { value: 5, label: 'เสนอ Kaizen ในเรื่องที่ซ้ำกับบุคคลอื่น' },
 ];
 export const STATUS = {
-  submitted: { label: 'รอ ผจก.ประเมิน', color: 'var(--amber)' },
+  submitted: { label: 'รอหัวหน้างานตรวจ', color: 'var(--amber)' },
+  checked:   { label: 'รอ ผจก.ประเมิน', color: 'var(--purple)' },
   returned:  { label: 'ส่งกลับแก้ไข', color: 'var(--blue)' },
   approved:  { label: 'อนุมัติแล้ว', color: 'var(--green)' },
   rejected:  { label: 'ไม่เข้าหลักเกณฑ์', color: 'var(--red)' },
@@ -122,7 +123,7 @@ export function participation({ kaizens, employees }) {
   for (const k of kaizens || []) {
     const ps = participantsOf(k);
     if (k.status === 'approved') ps.forEach(c => doneCodes.add(c));
-    else if (k.status === 'submitted' || k.status === 'returned') ps.forEach(c => pendingCodes.add(c));
+    else if (k.status === 'submitted' || k.status === 'checked' || k.status === 'returned') ps.forEach(c => pendingCodes.add(c));
   }
   const map = new Map();
   let H = 0, D = 0, P = 0;
@@ -160,6 +161,13 @@ export function checkKaizen(f) {
     if (v != null && (!Number.isFinite(v) || v < 0)) return 'ตัวเลขเงินลงทุน / ผลตอบแทน / คืนทุน ต้องเป็นค่าบวก';
   }
   return null;
+}
+
+/** ตรวจผลตรวจของหัวหน้างาน — decision: checked | rejected | returned */
+export function checkCheck(rv) {
+  if (rv.decision === 'checked') return null;
+  if (rv.decision === 'returned' || rv.decision === 'rejected') return checkReview(rv);
+  return 'เลือกผลพิจารณา';
 }
 
 /** ตรวจผลประเมิน (ผจก.) — decision: approved | rejected | returned */
