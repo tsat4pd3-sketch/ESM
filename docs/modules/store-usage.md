@@ -65,7 +65,7 @@
 
 - ลิงก์เดิม `?tab=stock|booking|request|store` เด้งเข้า Edit Data ส่วนเดิม (replace) · **แก้ MAX/MIN ย้ายจากแท็บสต็อกไป Setting › MAX/MIN แล้ว**
 
-## ผู้เบิก + Admin ราย CC · รูปวัสดุ (06/12 · migration `20261206k_su_members_setting_main.sql`)
+## ผู้เบิก + Admin ราย CC · รูปวัสดุ (06/12 · migration `20261206k_su_members_setting_main.sql` · ✅ ลง MAIN แล้ว 06/12 ผ่าน claude.ai/code · เช็ค policy 4 · fn 3 · su_submit_* มีด่านแล้ว · bucket 1)
 - ตาราง `su_members (cost_center, user_id → profiles, role requester|admin)` · RLS ครบ 4 cmd + GRANT + audit
 - **ผู้เบิก** (user เลือก "ตั้งรายชื่อต่อ CC"): CC ที่มีผู้เบิก ≥1 คน ⇒ ต้องมีชื่อ (ผู้เบิก หรือ Admin ของ CC) จึงเปิดใบจอง/ใบขอเบิกได้ แม้ role มี su:book — ด่าน `su_can_request()` ที่ policy insert ของ `su_bookings`/`su_requests` + แทรกใน `su_submit_booking`/`su_submit_request` (แพตช์ต่อจากด่าน `su_can_write_cc` · ของเดิมสำรองที่ `archive.bk_fn_20261206k_su`)
   🔴 **CC ที่ยังไม่ตั้งรายชื่อ = พฤติกรรมเดิม** (จอเขียนบอกที่ Setting › ผู้เบิก) — กันทั้งโรงงานเบิกไม่ได้ทันทีที่ลง migration
