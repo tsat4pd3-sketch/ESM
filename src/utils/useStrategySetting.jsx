@@ -134,7 +134,7 @@ function useStrategySetting(code, title, canEdit) {
           </tr></thead>
           <tbody>
             {s.loading ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</td></tr>
-              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด ➕ เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · เกิน 5 หน้าเลือกหน้าได้ · ไม่เกิน 20 MB)')}</td></tr>
+              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด ➕ เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
               : s.rows.map(r => {
                 const on = r.year === year;
                 return (
@@ -162,7 +162,7 @@ function useStrategySetting(code, title, canEdit) {
                 {years.map(y => <option key={y} value={y}>{yearDisplay(y)}{s.rows.some(r => r.year === y) ? ` · ${tr('มีเอกสารแล้ว')}` : ''}</option>)}
               </select>
             </label>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('PDF สัดส่วน 16:9 · เกิน 5 หน้า = เลือกหน้าที่จะใช้ได้ (ไม่เกิน 5 หน้า)')}</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('PDF สัดส่วน 16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้า = เลือกหน้าที่จะใช้ (ไม่เกิน 5 หน้า)')}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
               <button type="button" className="pg-btn" onClick={() => setAsk(null)}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }} onClick={() => { const y = ask.year; setAsk(null); chooseFile(y, true); }}>{tr('เลือกไฟล์ PDF')}</button>

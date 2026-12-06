@@ -31,24 +31,28 @@ export async function assertStrategyPdf(file) {
 /* ══ ✂️ เลือกหน้า (06/12 · loop smf01 · user "อัพโหลด PDF อ่านหน้าแล้วแสดง เพื่อให้เลือกอัพได้แค่ 5 หน้า") ══
    ไฟล์ต้นทางเกิน 5 หน้า / มีหน้าที่ไม่ใช่ 16:9 ⇒ จอโชว์ภาพย่อทุกหน้า (`PdfPagePicker`) ให้เลือก ≤ 5 หน้า
    แล้วประกอบ PDF ใหม่จากหน้าที่เลือก (jspdf · หน้าละรูป 1920px — ไม่ได้เพิ่ม lib ใหม่ ⇒ ข้อความใน PDF ใหม่เลือก/ค้นไม่ได้ จอแสดงผลเหมือนเดิม)
-   · ต้นทางรับได้ถึง 100 MB (ตรวจ 20 MB ที่ไฟล์ที่ประกอบแล้วผ่าน `assertStrategyPdf` เหมือนเดิม) */
-const SRC_MAX_BYTES = 100 * 1024 * 1024;
+   · ต้นทาง ≤ 20 MB · ≤ 10 หน้า (06/12 user "ไฟล์ไม่ต้องใหญ่ขนาดนั้น บางที 10 หน้า ถ้าเกินก็ไม่ได้") — เกิน = ไม่รับ */
+export const STRATEGY_SRC_MAX_PAGES = 10;
 const OUT_W = 1920;
 const isWide = (v) => Math.abs(v.width / v.height - RATIO) <= RATIO * 0.02;
+
+/** ปิดไฟล์ที่เปิดด้วย `inspectPdf` (คืนหน่วยความจำ · pdfjs 6 ปิดที่ loadingTask) */
+export const closePdf = (pdf) => { try { pdf?.loadingTask?.destroy?.(); } catch { /* ปิดไม่ได้ = ปล่อยให้ GC */ } };
 
 /** เปิดไฟล์ต้นทาง → { pdf, pages: [{ n, wide }] } หรือ { error } · ผู้เรียกต้อง `closePdf(pdf)` เมื่อเลิกใช้ */
 export async function inspectPdf(file) {
   if (file.type && file.type !== 'application/pdf') return { error: 'เลือกไฟล์ PDF' };
-  if (file.size > SRC_MAX_BYTES) return { error: 'ไฟล์ใหญ่เกิน 100 MB' };
+  if (file.size > MAX_BYTES) return { error: 'ไฟล์ใหญ่เกิน 20 MB' };
   let pdf;
   try { pdf = await openPdf(await file.arrayBuffer()); } catch { return { error: 'เปิดไฟล์ PDF นี้ไม่ได้' }; }
+  if (pdf.numPages > STRATEGY_SRC_MAX_PAGES) {
+    const n = pdf.numPages; closePdf(pdf);
+    return { error: `PDF มี ${n} หน้า · รับไฟล์ไม่เกิน ${STRATEGY_SRC_MAX_PAGES} หน้า (แล้วเลือกใช้ได้ ${STRATEGY_MAX_PAGES} หน้า)` };
+  }
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) pages.push({ n, wide: isWide((await pdf.getPage(n)).getViewport({ scale: 1 })) });
   return { pdf, pages };
 }
-
-/** ปิดไฟล์ที่เปิดด้วย `inspectPdf` (คืนหน่วยความจำ · pdfjs 6 ปิดที่ loadingTask) */
-export const closePdf = (pdf) => { try { pdf?.loadingTask?.destroy?.(); } catch { /* ปิดไม่ได้ = ปล่อยให้ GC */ } };
 
 /** ต้องให้เลือกหน้าไหม (เกิน 5 หน้า หรือมีหน้าที่ไม่ใช่ 16:9) */
 export const needsPagePick = (pages) => pages.length > STRATEGY_MAX_PAGES || pages.some(p => !p.wide);

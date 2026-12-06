@@ -1537,7 +1537,7 @@ const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'list');   // src/utils/
     · **เส้นใต้ Detail Bar ลากเฉพาะช่วงแท็บ (◀ … ▶) ไม่ลากใต้ Tool Bar** (28/11 คำสั่ง user · `stdLine` ใน PageHeader — Tool Bar อยู่นอก TabBar)
     · 📘 **กลยุทธ์ของทุกกิจกรรม (28/11)** — Dashboard → กลยุทธ์ = `<StrategyBook>` (PDF แบบ e-book) · Setting → กลยุทธ์ = `useStrategySetting()` (Tool Bar: เพิ่ม = อัปโหลด · แก้ไข = เปลี่ยนไฟล์ · ลบ)
       PDF 16:9 แนวนอน ≤ 5 หน้า ≤ 20 MB ตรวจก่อนอัป (`assertStrategyPdf` · `src/utils/strategyPdf.js`) · ตาราง `act_strategy` + bucket `act-public` · กิจกรรมใหม่ห้ามเขียนตัวอัปโหลด PDF เอง
-      · ✂️ **06/12 ไฟล์เกิน 5 หน้า / มีหน้าไม่ใช่ 16:9 = เปิด `<PdfPagePicker>` ให้เลือก ≤ 5 หน้า** (ภาพย่อทุกหน้า · หน้าไม่ใช่ 16:9 เลือกไม่ได้) แล้วอัป PDF ที่ประกอบใหม่ (`buildPdfFromPages` · jspdf หน้าละรูป 1920px — ข้อความใน PDF ใหม่เลือกไม่ได้) · ต้นทาง ≤ 100 MB
+      · ✂️ **06/12 ไฟล์เกิน 5 หน้า / มีหน้าไม่ใช่ 16:9 = เปิด `<PdfPagePicker>` ให้เลือก ≤ 5 หน้า** (ภาพย่อทุกหน้า · หน้าไม่ใช่ 16:9 เลือกไม่ได้) แล้วอัป PDF ที่ประกอบใหม่ (`buildPdfFromPages` · jspdf หน้าละรูป 1920px — ข้อความใน PDF ใหม่เลือกไม่ได้) · ต้นทาง ≤ 10 หน้า ≤ 20 MB (เกิน = ไม่รับ)
     · ความหมาย 3 ส่วน: **Dashboard = แสดงผลอย่างเดียว** · **Edit Data = transaction (เบิก/จ่าย/กรอก)** · **Setting = ผู้ดูแลกิจกรรมสร้างกลยุทธ์/แผนงาน**
   · 📐 **กวาดรอบ 1 (27/11 · คำสั่ง user "แผน สโตร์ และ กิจกรรม") = ตามหมวด `STD_LAYOUT_GROUPS` (App.jsx)** — PageHeader ตัดสินเอง หน้าไม่ต้องส่ง `layout`
     · **แท็บเดิมของหน้า = Detail Bar** (ยังวาดในหน้า · แถวเดียว ◀ ▶ มีเสมอ · Tool Bar ท้ายแถวแท็บ) — ต่างจาก `layout="std"` ที่หน้าส่งเอง (กิจกรรม) ที่แท็บอยู่ Sub bar
