@@ -21,3 +21,18 @@
   · Monitor = ข้อมูลจุด · KPI 12 เดือนเทียบเป้า (`kpiJudge` · ไม่มีเป้า/ค่า = เทา ห้ามเดาเขียว) · สรุป Action (`actionSummary` · ไม่มีงาน = "–" ไม่ใช่ 0%) · ทางลัด OEE สดของไลน์ (`/line-oee?line=`)
   · Action = เพิ่ม/แก้ไข/ลบ (checkWrite/checkWriteRows · ลบถามยืนยัน) · "เกินกำหนด" คิดสดจาก `getWorkDate()`
 - เทส `src/pages/activitySmf/__tests__/sites.test.mjs`
+
+## 📈 จุดโปรเจค OEE รายไลน์ — 5 ตัวชี้วัดของบริษัท (2026-12-06 · คำสั่ง user · loop smf01)
+"oee ที่สร้างหน้า คือ เอา PD1 ก่อน · 1 ไลน์ Stamping 800Ton เครื่องจักร 5 โรบอท 7 รองรับงาน 99 รายการ · ในบริษัทวัดค่าคือ Man Power, SPH, Downtime, Quality, SMED"
+- หมุด OEE ที่ผูกไลน์ (`project_code='oee'` + `line_name`) → มุมมอง Monitor ขึ้นแผง `oeeLinePanel.jsx` ก่อนแผงเดิม · **อ่านอย่างเดียว ไม่มีช่องกรอกชุดที่ 2**
+- สูตร `oeeLine.js` (+เทส 6 ข้อ) · ตัวโหลด `useOeeLine.js` (DR กะ/downtime/ใบผลิต ผ่าน fetchByIds · Main เช็คชื่อ)
+- นิยามที่ user เคาะ (06/12):
+  - **OEE** = ถ่วง shift_min (A·P·Q ถ่วงแบบ obeya_year_rollup — ห้ามเฉลี่ย % ตรงๆ)
+  - **SPH = Stroke/ชม.** = Σ qty_actual ต่อ MAT ยุบคู่ RH/LH (`collapsePairShots` + `loadPairMap`) ÷ เวลาเดิน (เวลากะ × %A)
+  - **Man Power** = คนที่เช็คชื่อ "มา" ที่จุดงานของไลน์ (`assigned_line` ∈ `workstations.line_id`) ต่อกะที่เปิดผลิต เทียบ `stdOwnOf` + ชิ้น/คน-ชม. · กะไม่มีเช็คชื่อ = ไม่นับ (จอเขียนบอก x/y กะ)
+  - **Downtime** = นาทีเต็ม `duration_min` + ตารางตามประเภท
+  - **Quality** = PPM (`ppmOf`) + %Q · **SMED** = นาที/ครั้ง ของ downtime ที่ทะเบียนจัดกลุ่ม `six_big_loss='setup'` (ห้ามจับชื่อประเภท)
+- สีตัดสิน: OEE · PPM เทียบ `kpi_definitions` ของส่วนงานไลน์ผ่าน `scoreDef` · ตัวอื่น "ยังไม่ตั้งเป้า" (เทา) จนกว่าจะใส่ที่ Obeya
+- ข้อสังเกตข้อมูล (`dataNotes`) ขึ้นบนจอ: %P ชน 100 ≥20% ของกะ · ปีนี้ไม่มีของเสียเลย · เช็คชื่อไม่ครบ · ไม่มีกลุ่ม setup
+- หมุดแรก: `OEE LINE A (800 Ton) · PD1` (act03_site 9a5ea5a4… · ตั้งโดย smf01 06/12 · พิกัด = กลางกรอบไลน์บนผัง)
+- ⚠️ กลุ่ม setup ของทะเบียนรวม "ปรับแม่พิมพ์ / ปรับ Clearance" ด้วย (Setup **& Adjustment** ตาม 6 Big Losses) ⇒ SMED เฉลี่ยรวมการปรับ · อยากได้เฉพาะเปลี่ยนแม่พิมพ์ = ย้ายประเภทนั้นออกจากกลุ่ม setup ที่ทะเบียน (กระทบกราฟ 6 Big Losses ด้วย)

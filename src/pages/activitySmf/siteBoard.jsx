@@ -14,6 +14,7 @@ import { fmtDate, monthsShort } from '../../utils/dateFormat';
 import { FormModal, Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { labelOf } from './labels.js';
+import OeeLinePanel from './oeeLinePanel';
 import { ACTION_STATUS, SITE_STATUS, actionSummary, checkAction, isOverdue, kpiJudge, latestKpi, pinState, projectIcon, toneOf } from './sites.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
@@ -131,6 +132,9 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
         <div style={{ flex: 1 }} />
         <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={[{ value: 'monitor', label: tr('Monitor') }, { value: 'action', label: tr('Action') }]} />
       </div>
+
+      {/* 📈 06/12 จุดโปรเจค OEE ที่ผูกไลน์ = แผง 5 ตัวชี้วัดบริษัทจากข้อมูลผลิตจริง (Man Power · SPH · Downtime · Quality · SMED) */}
+      {view === 'monitor' && site.project_code === 'oee' && site.line_name && <OeeLinePanel lineName={site.line_name} year={year} />}
 
       {view === 'monitor' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
