@@ -201,6 +201,24 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/PMCheckData.jsx')` (แถวใน `SPLIT_PAGES`) · `am-station-no-shim` อ่าน `AmStationSheet.jsx` ทั้งไฟล์
 
+### `/manpower-board` → `src/pages/ManpowerBoard.jsx` + `src/pages/manpowerBoard/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `ManpowerBoard` (โหลดข้อมูล · `buildManpowerBoard` · สลับแท็บ · แผงตั้งค่า) ยังอยู่ไฟล์เดิม · แท็บ/มุมมองย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ผังกำลังคน (`OrgTab` `TeamColumn` `SkillCard` `PersonChip` `ActingTag` `FlexTag`) | `src/pages/manpowerBoard/OrgTab.jsx` |
+| ผังกำลังคนโหมด TV (`OrgTv` `TvCard` `MiniPerson`) | `src/pages/manpowerBoard/OrgTv.jsx` |
+| ผัง LAYOUT สลับมุมมอง (`LayoutTab`) | `src/pages/manpowerBoard/LayoutTab.jsx` |
+| ภาพรวมโรงงาน (`FactoryStaffView`) | `src/pages/manpowerBoard/FactoryStaffView.jsx` |
+| ผังรายไลน์ (`LineLayoutView` `LayoutMap` `LineSidePanel` `StationModal` `SkillGapTable`) | `src/pages/manpowerBoard/LineLayoutView.jsx` |
+| ป้ายสถานะ 4M (`FourMTab` `FourMTv` `FourMCard`) | `src/pages/manpowerBoard/FourMTab.jsx` |
+| แท็บจัดคน (`StaffingTab`) | `src/pages/manpowerBoard/StaffingTab.jsx` |
+| แท็บประวัติ (`HistoryTab`) | `src/pages/manpowerBoard/HistoryTab.jsx` |
+| — | `src/pages/manpowerBoard/shared.jsx` (ของที่ใช้ >1 ไฟล์: `Photo` `RoleTag` `Counter` `AttendDot` `HelperTag` `topSkills` `slotText` `EmptySlot` `STAFF_TONE` `useShiftOfEmp` `useWidth` `useAutoPage` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/ManpowerBoard.jsx')` · 3 ด่าน `manpower-layout-*` สแกนโฟลเดอร์ย่อยด้วย · `staffKindGuard` ตรวจทุกไฟล์ในโฟลเดอร์ย่อย
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน
