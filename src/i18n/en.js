@@ -21473,6 +21473,8 @@ const EN = {
   "ปิดไปแล้วโดยไม่มี QA ปล่อย — รอตรวจย้อนหลัง": "Closed without QA release — awaiting retro review",
   "ปล่อยให้ผลิตต่อ": "Release to continue production",
   "รับทราบย้อนหลัง": "Acknowledge (retro)",
+  'ส่งของสงสัยเข้าถังเหลือง': 'Send suspect parts to yellow bin',
+  'เปิดฟอร์มลงงานเสีย เติมรายละเอียดจากดาวไทม์นี้ — กรอกจำนวนของสงสัย แล้วระบบตั้งแท็กถังเหลืองให้': 'Opens the defect form pre-filled from this downtime — enter the suspect quantity and the system tags the yellow bin',
 };
 
 export default EN;

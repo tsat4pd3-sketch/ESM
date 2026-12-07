@@ -137,3 +137,46 @@ export const qaRetroOnInsert = ({ newType, closed }) => !!closed && requiresQaRe
 
 /** คอลัมน์ที่คิวของ QA ต้องอ่าน (ห้าม select('*') บนตาราง downtime ที่โต — กฎเหล็กข้อ 11) */
 export const DT_QA_COLS = 'qa_policy_snap, qa_release_at, qa_release_by, qa_release_note, qa_release_kind';
+
+/* ══ 🟡 เฟส 4 (07/12) — ส่งของสงสัยเข้าถังเหลืองจากดาวไทม์เกี่ยวคุณภาพ ═══════════════
+   คำตัดสิน user 07/12: **เปิดฟอร์มลงงานเสียเดิม เติม "สงสัย" ให้** — ไม่สร้างใบถังตรงๆ
+   ⇒ ไหลผ่านทางเดิมทั้งหมด (แท็กเหลืองอัตโนมัติ · %Q/OEE ตามกฎของสงสัย) · ระบบแค่เติมฟอร์ม
+   🔴 จำนวนสงสัย **ห้ามเดา** — เว้นว่างให้คนกรอก · MAT เติมเฉพาะที่ชี้ได้แน่ (ตรงใบที่เปิดอยู่ / มีใบเดียว) */
+
+/** แถวนี้ "เกี่ยว QA" ไหม (แจ้ง/รอปล่อย) — อ่านจาก snapshot ของแถว · แถวก่อน 07/12 = ไม่ */
+export const dtIsQaRelated = (d) => d?.qa_policy_snap === 'notify' || d?.qa_policy_snap === 'hold';
+
+/**
+ * ค่าเริ่มของฟอร์มงานเสียเมื่อกด "ส่งของสงสัยเข้าถังเหลือง" จากแถวดาวไทม์
+ * @param {object} d        แถว downtime (มี `dr_downtime_types.name_th`)
+ * @param {string[]} openMatNos MAT ของใบผลิตที่ยังเปิดในกะนี้
+ */
+export function suspectDefectPrefill(d, openMatNos = []) {
+  const mats = (openMatNos || []).filter(Boolean);
+  const mat = d?.mat_no && mats.includes(d.mat_no) ? d.mat_no : (mats.length === 1 ? mats[0] : '');
+  const typeName = d?.dr_downtime_types?.name_th || '';
+  const desc = [`ของสงสัยจากดาวไทม์${typeName ? ` ${typeName}` : ''}`, d?.machine_no ? `เครื่อง ${d.machine_no}` : '', d?.description || '']
+    .filter(Boolean).join(' · ');
+  return {
+    id: null, mat_no: mat, defect_type_id: '', qty_ng: '0', qty_suspect: '', qty_repair: '0',
+    description: desc, is_trial: false, defect_img: '', child_mat_no: '', child_part_name: '', child_qty_per_fg: null,
+  };
+}
+
+/* ══ ⏰ เฟส 4 (07/12) — แจ้ง QA ซ้ำเมื่อรอปล่อยนาน ══════════════════════════════════
+   คำตัดสิน user 07/12: **ทุก 30 นาที สูงสุด 3 ครั้ง** (30/60/90 นาทีนับจาก started_at)
+   ตัวส่งจริง = edge `downtime-qa-hold-scan` (DR · cron ทุก 5 นาที) — ค่าคงที่ชุดเดียวกับไฟล์นี้ (มีเทสคุม) */
+export const QA_RENOTIFY_EVERY_MIN = 30;
+export const QA_RENOTIFY_MAX = 3;
+
+/** ครบรอบแจ้งซ้ำครั้งถัดไปหรือยัง — `count` = แจ้งซ้ำไปแล้วกี่ครั้ง · `nowMs` ต้องส่ง (เทสตรึงเวลา) */
+export function qaRenotifyDue(d, nowMs) {
+  if (qaHoldState(d) !== 'waiting') return false;
+  const n = Number(d?.qa_renotify_count) || 0;
+  if (n >= QA_RENOTIFY_MAX) return false;
+  const st = d?.started_at ? Date.parse(d.started_at) : NaN;
+  if (!Number.isFinite(st) || !Number.isFinite(nowMs)) return false;
+  if (nowMs - st < (n + 1) * QA_RENOTIFY_EVERY_MIN * 60000) return false;
+  const last = d?.qa_renotified_at ? Date.parse(d.qa_renotified_at) : NaN;   // ห่างจากครั้งก่อน ≥ 30 นาที
+  return !(Number.isFinite(last) && nowMs - last < QA_RENOTIFY_EVERY_MIN * 60000);
+}
