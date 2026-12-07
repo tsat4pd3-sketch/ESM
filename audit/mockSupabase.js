@@ -1368,7 +1368,25 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
           /* 🏭 07/12 การ์ดข้อมูลผลิต (OEE รายไลน์ · Downtime พาเรโต) — `?dash=wdb-2` */
           { id: 'wdb-2', name: 'OEE + Downtime', description: 'การ์ดข้อมูลผลิต', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
             cards: [{ id: 'p1', type: 'oee_line', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [] },
-              { id: 'p2', type: 'dt_pareto', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [], dtCat: 'unplanned' }] }],
+              { id: 'p2', type: 'dt_pareto', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [], dtCat: 'unplanned' }] },
+          /* 🌡️ 07/12 การ์ด Machine Parameter — `?dash=wdb-3` (จุดหนึ่งเงียบไป 10 นาที = ป้าย "ไม่มีค่าใหม่") */
+          { id: 'wdb-3', name: 'Machine Parameter HDF01', description: 'ค่าเซนเซอร์เครื่องจักร', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h' },
+              { id: 's2', type: 'sensor_trend', def: '', field: '', w: 2, title: '', kind: 'vibration', points: ['HDF01-MD1-TXTA221'], win: '1h' },
+              { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] }],
+        sensor_readings: (() => {
+          const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
+          for (let m = 0; m < 240; m++) {
+            const b = new Date(t0 - m * 6e4).toISOString()
+            out.push({ kind_key: 'temp', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(38 + 4 * Math.sin(m / 25) + (m % 7) * 0.2).toFixed(2) })
+            if (m >= 10) out.push({ kind_key: 'temp', point: 'HDF01-MD3-TXTA221', bucket_at: b, value: +(36 + 3 * Math.cos(m / 30)).toFixed(2) })
+            if (m < 60) out.push({ kind_key: 'vibration', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(1.2 + 0.4 * Math.sin(m / 6)).toFixed(3) })
+          }
+          return out
+        })(),
+        sensor_daily: [0, 1, 2, 3].flatMap(d => ['HDF01-MD1-TXTA221', 'HDF01-MD3-TXTA221'].map((p, j) => ({ source_id: 'src-1', kind_key: 'temp', point: p, day: iso(d).slice(0, 10), n: 1440, v_sum: 1440 * (37 + d + j), v_min: 33 + d, v_max: 44 + d }))),
+        integration_kinds: [{ key: 'temp', label: 'อุณหภูมิ', icon: '🌡️', unit: '°C', help: '', is_builtin: false, sort_order: 20 },
+          { key: 'vibration', label: 'Vibration', icon: '📳', unit: null, help: '', is_builtin: false, sort_order: 21 }],
         production_sessions: Array.from({ length: 18 }, (_, i) => ({ id: `ps-${i}`, work_date: iso(i % 9).slice(0, 10), line_name: ['PD3-01', 'PD3-02', 'PD3-03'][i % 3], shift: i % 2 ? 'night' : 'day',
           status: i === 17 ? 'open' : 'closed', shift_min: 480, oee: i === 17 ? null : 55 + (i % 5) * 6, oee_a: i === 17 ? null : 82 + (i % 4), oee_p: i === 17 ? null : 80 + (i % 6), oee_q: i === 17 ? null : 95 + (i % 3),
           actual_qty: 400 + i * 10, qty_ng: i % 4 })),

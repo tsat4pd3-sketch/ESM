@@ -7,13 +7,15 @@
    · 🧲 ตัวจัดหน้า = แบบ §6.50 (กล่องการ์ด → ผืนงานจริง → ตั้งค่าตัวที่เลือก) · 🖥️ มือถือจัดหน้าไม่ได้ (§6.50 ข้อ 8)
    · 🏭 07/12 การ์ดข้อมูลผลิต (OEE รายไลน์ · Downtime พาเรโต) อ่าน DR `production_sessions`/`downtime_logs` · สูตร `utils/wfDashProd.js`
      (ไม่ใช่ใบงาน ⇒ ไม่กรองตามสิทธิ์ใบ — ข้อมูลผลิตเห็นทั้งโรงงานเหมือนหน้า OEE · ขอบเขตไลน์ตั้งรายการ์ด)
+   · 🌡️ 07/12 การ์ด Machine Parameter อ่าน DR `sensor_readings` (รายนาที 7 วัน) / `sensor_daily` · สูตร `utils/wfDashSensor.js`
+     โหลดเต็มครั้งแรก แล้วดึง "เฉพาะแถวใหม่" ทุก RATE.METER (กัน egress — ห้ามโหลดทั้งหน้าต่างซ้ำทุกนาที)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import TimeRangeBar from './TimeRangeBar';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Segmented from './Segmented';
 import { btn, ghost, card, inp } from './NpiUi';
 import { toast } from './Toast';
@@ -25,25 +27,29 @@ import { hasPermission } from '../utils/permissions';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { askConfirm } from '../utils/askConfirm';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
-import { addDaysStr } from '../utils/workDate';
+import { addDaysStr, getWorkDate } from '../utils/workDate';
 import { ROLE_OPTIONS, roleLabel } from '../utils/roleMeta';
 import { moveItem, movedIndex } from '../utils/wfSchema';
 import { WF_STATUS } from '../utils/wfFlow';
 import { statusColor } from '../utils/statusTone';
-import { axisTick, tooltipProps, CHART_MARGIN } from '../utils/chartAxis';
+import { axisTick, tooltipProps, CHART_MARGIN, fmtAxis } from '../utils/chartAxis';
 import { chartAnim } from '../utils/motion';
 import { scaleOf } from '../utils/timeRange';
 import {
   DASH_CARDS, cardMeta, CARD_WIDTHS, OPEN_STATUSES, newCard, dashFieldsOf, cardError, defKeysNeeded, needsData, needsTasks,
   rowsForCard, statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField,
-  needsProd, needsDowntime, isProdCard,
+  needsProd, needsDowntime, isProdCard, isSensorCard,
 } from '../utils/wfDash';
-import { tr } from '../utils/i18n';
+import { tr, dateLocale } from '../utils/i18n';
 import ParetoChart from './ParetoChart';
 import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS } from '../utils/wfDashProd';
+import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin } from '../utils/wfDashSensor';
+import { mergeKinds, kindOf, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
+import { usePolling } from '../utils/usePolling';
+import { RATE } from '../utils/refreshRates';
 
 const DT = 'application/x-wf-dash-card';   // ชนิดข้อมูลที่ลาก — กันของจากที่อื่นตกลงผืนงาน
 const DASH_COLS = 'id, name, description, cards, share_roles, share_sections, created_by, created_by_name, updated_at';
@@ -135,6 +141,85 @@ function useProdData(cards, from, to, reload) {
     })();
     return () => { alive = false; };
   }, [want, withDt, from, to, reload]);
+  return st;
+}
+
+/* ── ค่าเซนเซอร์ (DR) ของการ์ด Machine Parameter — โหลดเฉพาะเมื่อมีการ์ดชนิดนั้น ─────────────────────────── */
+const SR_COLS = 'kind_key, point, bucket_at, value';
+const SD_COLS = 'source_id, kind_key, point, day, n, v_sum, v_min, v_max';
+const srKey = (r) => `${r.kind_key}|${r.point}|${r.bucket_at}`;
+function useSensorData(cards, from, to, reload) {
+  const EMPTY = { loading: false, err: '', kinds: null, catalog: [], minuteRows: [], dailyRows: [], at: 0, truncated: false };
+  const [st, setSt] = useState(EMPTY);
+  const [tick, setTick] = useState(0);
+  const want = cards.some(isSensorCard);
+  const plan = sensorPlan(cards);
+  const kindSig = plan.kinds.join(',');
+  const minuteMin = plan.minuteMin;
+  const daily = plan.daily;
+  /* ทะเบียนชนิด + จุดที่มีข้อมูล 8 วันล่าสุด (ตัวเลือกในแผงตั้งค่า) */
+  useEffect(() => {
+    if (!want) { setSt(EMPTY); return undefined; }
+    let alive = true;
+    setSt(s => ({ ...s, loading: true }));
+    (async () => {
+      const since = addDaysStr(getWorkDate(), -(SENSOR_KEEP_DAYS + 1));
+      const [k, c] = await Promise.all([
+        supabaseDR.from('integration_kinds').select('key, label, icon, unit, help, is_builtin, sort_order'),
+        fetchAllPages(() => supabaseDR.from('sensor_daily').select('kind_key, point').gte('day', since), { orderBy: ['day', 'kind_key', 'point', 'source_id'] }),
+      ]);
+      if (!alive) return;
+      const kinds = k.error ? null : mergeKinds(k.data || []).filter(x => x.custom);
+      setSt(s => ({ ...s, kinds, catalog: c.rows, err: k.error?.message || c.error || '' }));
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, reload]);
+  /* ข้อมูลของการ์ด — โหลดเต็มเมื่อชุดการ์ด/ช่วงเปลี่ยน */
+  useEffect(() => {
+    if (!want || !kindSig) { setSt(s => ({ ...s, loading: false, minuteRows: [], dailyRows: [], at: 0 })); return undefined; }
+    let alive = true;
+    (async () => {
+      const kinds = kindSig.split(',');
+      const nowMs = Date.now();
+      const [m, d] = await Promise.all([
+        minuteMin != null
+          ? fetchAllPages(() => supabaseDR.from('sensor_readings').select(SR_COLS).in('kind_key', kinds).gte('bucket_at', new Date(nowMs - minuteMin * 60_000).toISOString()),
+            { orderBy: ['bucket_at', 'kind_key', 'point'] })
+          : Promise.resolve({ rows: [], error: null, truncated: false }),
+        daily
+          ? fetchAllPages(() => supabaseDR.from('sensor_daily').select(SD_COLS).in('kind_key', kinds).gte('day', from).lte('day', to),
+            { orderBy: ['day', 'kind_key', 'point', 'source_id'] })
+          : Promise.resolve({ rows: [], error: null, truncated: false }),
+      ]);
+      if (!alive) return;
+      const err = m.error || d.error || '';
+      setSt(s => ({ ...s, loading: false, err: err || s.err, minuteRows: m.rows, dailyRows: d.rows, at: nowMs, truncated: !!m.truncated || !!d.truncated }));
+    })();
+    return () => { alive = false; };
+  }, [want, kindSig, minuteMin, daily, from, to, reload]);
+  /* 🔁 ทุก RATE.METER ดึงเฉพาะแถวใหม่ (ย้อน 2 นาทีเผื่อนาทีล่าสุดถูกเขียนทับ) แล้วรวม + ตัดของที่หลุดหน้าต่าง */
+  usePolling(() => setTick(t => t + 1), RATE.METER, { enabled: want && !!kindSig && minuteMin != null, immediate: false });
+  useEffect(() => {
+    if (!tick || !st.at || minuteMin == null || !kindSig) return undefined;
+    let alive = true;
+    (async () => {
+      const nowMs = Date.now();
+      const last = st.minuteRows.reduce((mx, r) => Math.max(mx, Date.parse(r.bucket_at) || 0), 0);
+      const sinceMs = Math.max(nowMs - minuteMin * 60_000, last ? last - 2 * 60_000 : 0);
+      const m = await fetchAllPages(() => supabaseDR.from('sensor_readings').select(SR_COLS).in('kind_key', kindSig.split(',')).gte('bucket_at', new Date(sinceMs).toISOString()),
+        { orderBy: ['bucket_at', 'kind_key', 'point'] });
+      if (!alive || m.error) return;   // รอบนี้ล้ม = คงของเดิม รอบหน้าลองใหม่ (เวลาโหลดล่าสุดบนการ์ดไม่ขยับ = เห็นว่าค้าง)
+      setSt(s => {
+        const by = new Map(s.minuteRows.map(r => [srKey(r), r]));
+        for (const r of m.rows) by.set(srKey(r), r);
+        const cut = nowMs - minuteMin * 60_000;
+        return { ...s, minuteRows: [...by.values()].filter(r => Date.parse(r.bucket_at) >= cut), at: nowMs };
+      });
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
   return st;
 }
 
@@ -294,14 +379,76 @@ function CardBody({ c, ctx }) {
         </div>
       );
     }
+    case 'sensor_trend': {
+      if (!c.kind) return null;
+      return <SensorBody c={c} ctx={ctx} />;
+    }
     default: return null;
   }
+}
+
+/* 🌡️ Machine Parameter — ค่าล่าสุดต่อจุด + เส้นแนวโน้ม (สีต่อจุดคงที่ตามลำดับชื่อ) */
+const SENSOR_SERIES = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
+const hhmm = (ms) => new Date(ms).toLocaleTimeString(dateLocale(), { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
+const dayLbl = (ms) => new Date(ms).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' });
+function SensorBody({ c, ctx }) {
+  const k = kindOf(c.kind, ctx.sensorKinds || []);
+  const unit = k?.unit || '';
+  const s = sensorSeries(c, { minuteRows: ctx.sensorMinute, dailyRows: ctx.sensorDaily, nowMs: ctx.sensorAt || Date.now() });
+  const missing = (c.points || []).filter(p => !s.points.includes(p));
+  const colorOf = (p) => SENSOR_SERIES[Math.max(0, s.points.indexOf(p)) % SENSOR_SERIES.length];
+  const tick = s.mode === 'minute' ? hhmm : dayLbl;
+  const winLbl = SENSOR_WINDOWS.find(w => w.key === (c.win || DEFAULT_SENSOR_WIN))?.label || '';
+  return (
+    <div>
+      {s.mode === 'minute' && s.latest.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
+          {s.latest.map(x => (
+            <div key={x.point} style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${colorOf(x.point)}`, borderRadius: 8, padding: '6px 10px', minWidth: 0 }}>
+              <div style={{ ...muted, overflowWrap: 'anywhere' }}>{x.point}</div>
+              <div style={{ ...big, color: x.stale ? 'var(--muted)' : 'var(--text)' }}>{fmtSensor(x.value)} <span style={muted}>{unit}</span></div>
+              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : 'var(--muted)' }}>
+                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${tr('ล่าสุด')} ${hhmm(x.at)}`}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {s.mode === 'daily' && s.stat && (
+        <div style={big}>{fmtSensor(s.stat.avg)} <span style={muted}>{unit} {tr('เฉลี่ยทั้งช่วง')}</span></div>
+      )}
+      {s.chart.length > 0 ? (
+        <ResponsiveContainer width="100%" height={220}>
+          <LineChart data={s.chart} margin={CHART_MARGIN}>
+            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={tick} tick={axisTick()} minTickGap={50} />
+            <YAxis width="auto" tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']} />
+            <Tooltip {...tooltipProps()} labelFormatter={(v) => (s.mode === 'minute' ? `${dayLbl(v)} ${hhmm(v)}` : dayLbl(v))} formatter={(v) => `${fmtSensor(v)} ${unit}`} />
+            {s.points.length > 1 && <Legend wrapperStyle={{ fontSize: 11.5 }} />}
+            {s.points.map(p => <Line key={p} type="monotone" dataKey={p} name={p} stroke={colorOf(p)} dot={s.chart.length < 3} strokeWidth={1.6} connectNulls={false} {...chartAnim()} />)}
+          </LineChart>
+        </ResponsiveContainer>
+      ) : <div style={{ ...muted, padding: '8px 0' }}>{tr('ยังไม่มีข้อมูลในช่วงนี้')}</div>}
+      <div style={{ ...muted, marginTop: 4 }}>
+        {s.mode === 'minute' ? `${tr('รายนาที ย้อนหลัง')} ${tr(winLbl)} · ${tr('อัปเดตทุก 1 นาที')}` : tr('ค่าเฉลี่ยรายวัน (รวมทุกนาทีของวัน ÷ จำนวนนาที)')}
+        {s.stat ? ` · ${tr('ต่ำสุด')} ${fmtSensor(s.stat.min)} · ${tr('สูงสุด')} ${fmtSensor(s.stat.max)}${unit ? ` ${unit}` : ''}` : ''}
+        {!unit && k ? ` · ${tr('ชนิดนี้ยังไม่ได้ตั้งหน่วย')}` : ''}
+        {!k && ctx.sensorKinds ? ` · ${tr('ไม่พบชนิดนี้ในทะเบียน')}` : ''}
+        {missing.length > 0 ? ` · ${tr('ไม่มีข้อมูลในช่วงนี้')}: ${missing.join(', ')}` : ''}
+      </div>
+    </div>
+  );
 }
 
 function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
   const m = cardMeta(c.type);
   const prod = isProdCard(c);
-  const defName = prod ? lineScopeLabel(c) : c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
+  const sensor = isSensorCard(c);
+  const sKind = sensor ? kindOf(c.kind, ctx.sensorKinds || []) : null;
+  const defName = sensor ? `${sKind ? tr(sKind.label) : (c.kind || '—')} · ${c.points?.length ? c.points.join(', ') : tr('ทุกจุด')}`
+    : prod ? lineScopeLabel(c) : c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
+  const badge = sensor ? (isMinuteWin(c) ? `${tr('ล่าสุด')} ${tr(SENSOR_WINDOWS.find(w => w.key === (c.win || DEFAULT_SENSOR_WIN))?.label || '')}` : tr('ตามช่วงที่เลือก'))
+    : m?.range ? tr('ตามช่วงที่เลือก') : tr('ณ ตอนนี้');
   return (
     <div {...dragProps} onClick={onClick}
       style={{ ...card, gridColumn: `span ${c.w || 1}`, minWidth: 0, cursor: onClick ? 'pointer' : 'default',
@@ -312,10 +459,11 @@ function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
           <div style={muted}>{defName}</div>
         </div>
         <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', color: 'var(--muted)', border: '1px solid var(--border2)' }}>
-          {m?.range ? tr('ตามช่วงที่เลือก') : tr('ณ ตอนนี้')}
+          {badge}
         </span>
       </div>
       {err ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr(err)}</div>
+        : sensor && ctx.sensorErr ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr('โหลดค่าเซนเซอร์ไม่ได้ — ตัวเลขยังเชื่อไม่ได้')}: {String(ctx.sensorErr)}</div>
         : prod && ctx.prodErr ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr('โหลดข้อมูลผลิตไม่ได้ — ตัวเลขยังเชื่อไม่ได้')}: {String(ctx.prodErr)}</div>
         : <CardBody c={c} ctx={ctx} />}
     </div>
@@ -415,7 +563,34 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
               <div style={{ fontWeight: 800, fontSize: 13 }}>{cardMeta(cur.type)?.icon} {tr(cardMeta(cur.type)?.label || '')}</div>
               <div style={label}>{tr('หัวการ์ด (เว้นว่าง = ใช้ชื่อชนิด)')}</div>
               <input value={cur.title || ''} onChange={e => upCard({ title: e.target.value })} style={inp} />
-              {isProdCard(cur) ? (
+              {isSensorCard(cur) ? (
+                <>
+                  <div style={label}>{tr('ชนิดข้อมูล')}</div>
+                  <select value={cur.kind || ''} onChange={e => upCard({ kind: e.target.value, points: [] })} style={inp}>
+                    <option value="">{tr('— เลือกชนิด —')}</option>
+                    {(ctx.sensorKinds || []).map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}{k.unit ? ` (${k.unit})` : ''}</option>)}
+                  </select>
+                  {ctx.sensorKinds === null && !ctx.sensorLoading && <div style={{ ...muted, color: 'var(--red)' }}>{tr('อ่านทะเบียนชนิดข้อมูลไม่ได้')}</div>}
+                  {cur.kind && (
+                    <>
+                      <div style={label}>{tr('จุด/อุปกรณ์ (ไม่ติ๊ก = ทุกจุด)')}</div>
+                      {(() => {
+                        const pts = [...new Set([...pointsOfKind(ctx.sensorCatalog || [], cur.kind), ...(cur.points || [])])];
+                        if (!pts.length) return <div style={muted}>{tr('ยังไม่มีจุดที่ส่งข้อมูลชนิดนี้ใน 8 วันล่าสุด')}</div>;
+                        return pts.map(p => (
+                          <label key={p} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, padding: '2px 0', overflowWrap: 'anywhere' }}>
+                            <input type="checkbox" checked={(cur.points || []).includes(p)}
+                              onChange={() => upCard({ points: (cur.points || []).includes(p) ? cur.points.filter(x => x !== p) : [...(cur.points || []), p] })} />
+                            {p}
+                          </label>
+                        ));
+                      })()}
+                    </>
+                  )}
+                  <div style={label}>{tr('ช่วงที่แสดง')}</div>
+                  <Segmented value={cur.win || DEFAULT_SENSOR_WIN} onChange={(v) => upCard({ win: v })} options={SENSOR_WINDOWS.map(w => ({ value: w.key, label: tr(w.key === 'range' ? 'รายวัน' : w.label) }))} label={tr('ช่วงที่แสดง')} />
+                </>
+              ) : isProdCard(cur) ? (
                 <>
                   <div style={label}>{tr('ไลน์ (เว้นว่าง = ทุกไลน์ผลิต)')}</div>
                   <LineScopeSelect lines={ctx.lines} section={cur.sec || ''} line={cur.line || ''} width="100%"
@@ -453,7 +628,9 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                 <button type="button" style={ghost} disabled={sel >= cards.length - 1} onClick={() => move(sel, sel + 2)}>{tr('↓ ถัดไป')}</button>
                 <button type="button" style={{ ...ghost, color: 'var(--red)' }} onClick={remove}>{tr('✕ ลบ')}</button>
               </div>
-              <div style={{ ...muted, marginTop: 10 }}>{tr(cardMeta(cur.type)?.range ? 'การ์ดนี้นับตามช่วงเวลาที่เลือกด้านบน' : 'การ์ดนี้แสดงสถานะ ณ ตอนนี้ (ไม่ขึ้นกับช่วงเวลา)')}</div>
+              <div style={{ ...muted, marginTop: 10 }}>{tr(isSensorCard(cur)
+                ? (isMinuteWin(cur) ? 'การ์ดนี้แสดงค่ารายนาทีล่าสุด (ไม่ขึ้นกับช่วงเวลาด้านบน · เก็บรายนาที 7 วัน)' : 'การ์ดนี้แสดงค่าเฉลี่ยรายวันตามช่วงเวลาที่เลือกด้านบน')
+                : cardMeta(cur.type)?.range ? 'การ์ดนี้นับตามช่วงเวลาที่เลือกด้านบน' : 'การ์ดนี้แสดงสถานะ ณ ตอนนี้ (ไม่ขึ้นกับช่วงเวลา)')}</div>
             </div>
           )}
         </div>
@@ -497,9 +674,12 @@ export default function WfDashboardTab({ me }) {
   const viewCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
   const data = useDashData(viewCards, range.from, range.to, reload);
   const prod = useProdData(viewCards, range.from, range.to, reload);
+  const sensor = useSensorData(viewCards, range.from, range.to, reload);
   const { rows: lineRows } = useProductionLinesState();
   const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0,   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
-    sessions: prod.sessions, downtimes: prod.downtimes, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [] };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
+    sessions: prod.sessions, downtimes: prod.downtimes, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
+    sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
+    sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
   const canEditCur = !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
@@ -564,6 +744,7 @@ export default function WfDashboardTab({ me }) {
       )}
 
       {data.err && <div style={{ ...card, color: 'var(--red)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('โหลดข้อมูลใบงานไม่ได้ — ตัวเลขในการ์ดยังเชื่อไม่ได้')}: {data.err}</div>}
+      {sensor.truncated && <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ค่าเซนเซอร์เยอะเกินเพดาน — การ์ด Machine Parameter โหลดได้ไม่ครบ ลองย่อช่วง/เลือกจุดน้อยลง')}</div>}
       {prod.truncated && <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ข้อมูลผลิตเยอะเกินเพดาน — การ์ด OEE/Downtime โหลดได้ไม่ครบ ลองย่อช่วงเวลา')}</div>}
       {data.truncated && <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ข้อมูลเยอะเกินเพดาน — โหลดได้ไม่ครบ ลองย่อช่วงเวลา')}</div>}
 
@@ -594,7 +775,7 @@ export default function WfDashboardTab({ me }) {
           </div>
         </>
       )}
-      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}</div>}
+      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
     </div>
   );
 }
