@@ -119,7 +119,7 @@ spec:
             - { name: GOTRUE_API_PORT, value: "9999" }
             - { name: API_EXTERNAL_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DB_DRIVER, value: postgres }
-            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)?default_query_exec_mode=simple_protocol" }   # พอร์ต 5000 = pooler โหมด transaction (07/12) ⇒ ห้าม prepared statement
+            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }   # 🔴 GoTrue ใช้ผ่าน pooler โหมด transaction ไม่ได้ (prepared statement · 07/12) — ต้องได้พอร์ตตรง/session จาก INET · ห้ามต่อ ?default_query_exec_mode (pgx รุ่นนี้ส่งต่อให้ pooler แล้วล้ม)
             - { name: GOTRUE_SITE_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DISABLE_SIGNUP, value: "true" }
             - { name: GOTRUE_JWT_ADMIN_ROLES, value: service_role }
