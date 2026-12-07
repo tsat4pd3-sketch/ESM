@@ -38,7 +38,8 @@ import { acceptImageFile } from '../utils/acceptImageFile';        // ด่า�
    import ผิดตัว = build ผ่าน แต่รูปไม่ขึ้นบนจอเงียบๆ (พลาดจริงรอบนี้) */
 import { AttachImage } from './ImageLightbox';                     // รูปแนบต้องกดขยายได้ (UI §6.39)
 import StepFlow from './StepFlow';
-import { isMoOpen, MO_DONE_STATUSES } from '../utils/mtnStepPerm';
+import { isMoOpen, MO_DONE_STATUSES, moWaitMeta } from '../utils/mtnStepPerm';
+import { moPrReleased } from '../utils/moChase';          // 🔔 ลูป PR จบ = จังหวะแจ้งผู้ปิดใบ (04/12)
 import { isMttrHeld, mttrHoldMin } from '../utils/mtnVendor';
 import { notifyEvent } from '../utils/notifyEvent';
 import { teamKeyOf, teamRowOwner, teamRowLockNote } from '../utils/mtnTeams';
@@ -130,6 +131,44 @@ function notifyPrWaiting({ order, team, why, fullName }) {
   });
 }
 
+/* ── 🔔 ลูป PR จบแล้ว ⇒ แจ้ง "คนที่ต้องปิดใบ" (เรื่อง `mtn_pr_released`) ──  04/12 · คำสั่ง user
+   ที่มา: *"mo นี้แจ้งเตือนมาหาเราให้อนุมัติ แต่เราอนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*
+   ⇒ `MtnRepair` **กลั้น**แจ้งเตือนขั้นถัดไปไว้ตอนใบยังติด PR (`moPrBlocked`) แล้วมายิงที่นี่
+     ตอนลูปจบจริง — ไม่งั้นใบเงียบตลอดกาล (กลั้นแล้วไม่มีใครมาปลด = บั๊กที่แย่กว่าเดิม)
+   🔴 เกณฑ์ "จบแล้วหรือยัง" อยู่ `moPrReleased()` (= `moCloseGate` ตัวเดียวกับด่านตอนกดปิดใบ)
+      **ห้ามเทียบ status ของ PR เองที่นี่** · อ่านไม่ได้ = ไม่ยิง (ไม่รู้ ≠ จบ — ใบยังอยู่ในคิวงาน/
+      แผงไล่ MO/สรุปเช้าเหมือนเดิม จึงไม่หาย)
+   🔴 ต้องอ่านแถวใบ **สดจากฐาน** ไม่ใช่ `order` ที่หน้าถืออยู่ — ขั้นของใบเปลี่ยนไปแล้วก็ได้
+      (คนอื่นเซ็นขั้น 7 ระหว่างที่แผงนี้เปิดค้าง) · คอลัมน์ที่ `moWaitMeta` ต้องใช้ขาดตัวใดตัวหนึ่ง
+      = `nextStepOf`/`isApprovalBlocked` ตอบผิดเงียบ ⇒ ลิสต์คอลัมน์ไว้ที่เดียวข้างล่าง
+   🔕 fire-and-forget — แจ้งเตือนล้มห้ามทำให้การรับของ/ยกเลิก PR พัง */
+const MO_RELEASE_COLS = 'id, mo_no, status, mtn_dept, item_type, purpose, dept_manager_at, '
+  + 'plant_manager_at, mtn_head_at, approve_at, qa_skipped_at, repair_path, line_name, machine_no, dept_section';
+async function notifyPrReleased(orderId, fullName) {
+  try { await prReleasedNotify(orderId, fullName); } catch { /* แจ้งเตือนล้ม ห้ามลากงานหลักล้ม */ }
+}
+async function prReleasedNotify(orderId, fullName) {
+  if (!orderId) return;
+  const [o, pr] = await Promise.all([
+    supabaseDR.from('mtn_orders').select(MO_RELEASE_COLS).eq('id', orderId).maybeSingle(),
+    supabaseDR.from('mtn_purchase_requests').select('id, pr_no, status').eq('order_id', orderId),
+  ]);
+  if (o.error || pr.error || !o.data) return;      // อ่านไม่ได้ = ไม่เดา (ห้ามยิงมั่ว)
+  if (!moPrReleased(o.data, pr.data || [])) return;
+  /* "ใครต้องลงมือ" เอาจากทะเบียนขั้น — ห้ามพิมพ์ชื่อตำแหน่งเองที่นี่ (2 ฟอร์มคนละตำแหน่ง) */
+  const who = moWaitMeta(o.data).meta?.who || tr('ผู้ปิดใบ');
+  notifyEvent({
+    event: 'mtn_pr_released', actor: fullName || undefined,
+    section: o.data.dept_section || undefined, line_name: o.data.line_name || undefined,
+    ref_table: 'mtn_orders', ref_id: o.data.id,
+    lines: [
+      `🔧 ${tr("ใบ")} ${o.data.mo_no || tr('(ยังไม่ออกเลข)')} · ${o.data.line_name || '-'}${o.data.machine_no ? ` · ${o.data.machine_no}` : ''}`,
+      `🛒 ${tr("ลูปจัดซื้อ (PR) ของใบนี้จบแล้ว — ปิดใบได้แล้ว")}`,
+      `👉 ${who}`,
+    ],
+  });
+}
+
 function GlPicker({ category, value, glCodes, onChange }) {
   const rows = (glCodes || []).filter(g => !category || g.category === category);
   const others = (glCodes || []).filter(g => category && g.category !== category);
@@ -181,6 +220,7 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
     if (error) return toast.error(`${tr("รับของไม่สำเร็จ")}: ${error.message}`);
     toast.success(pr.part_id ? `${tr("รับของแล้ว — สต็อกคงเหลือ")} ${data}` : tr("รับของแล้ว (ไม่ผูกอะไหล่ในทะเบียน — ไม่มีสต็อกให้เข้า)"));
     await endHoldIfPartsIn(pr.order_id);
+    notifyPrReleased(pr.order_id, fullName);
     setMode(null); setInv(''); onChanged?.();
   });
   const doCancel = () => run(async () => {
@@ -190,7 +230,7 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
       .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: fullName || null, cancel_reason: val.trim(), updated_at: new Date().toISOString() })
       .eq('id', pr.id).in('status', ['requested', 'ordered']).select('id'), tr("ยกเลิก PR"),
       { zeroMsg: tr("ใบนี้รับของ/ยกเลิกไปแล้ว — โหลดใหม่") });
-    if (ok) { toast.success(tr("ยกเลิก PR แล้ว")); setMode(null); onChanged?.(); }
+    if (ok) { notifyPrReleased(pr.order_id, fullName); toast.success(tr("ยกเลิก PR แล้ว")); setMode(null); onChanged?.(); }
   });
 
   return (
@@ -422,6 +462,7 @@ function PrGroupCard({ g, canEdit, mayAdd, fullName, parts, glCodes, orderId, te
         if (error) fails.push(`${pr.item_name}: ${error.message}`); else ok++;
       }
       await endHoldIfPartsIn(orderId);
+      notifyPrReleased(orderId, fullName);
     } finally { setBusy(false); }
     /* 🔴 ล้มบางรายการ = บอกตามจริง ห้ามเขียนว่าสำเร็จทั้งใบ */
     if (fails.length) toast.error(`${tr("รับของสำเร็จ")} ${ok} ${tr("จาก")} ${recvables.length} ${tr("รายการ — ที่เหลือ")}: ${fails.join(' · ')}`);
@@ -528,6 +569,9 @@ export function MtnPrPanel({ order, parts = [], fullName, canEdit = false, canAd
     if (!ok) { setPath(prev); return; }
     if (needs && !prs.some(p => p.status !== 'cancelled'))
       notifyPrWaiting({ order, team: teamKey, fullName, why: `🛒 MTN ${tr("ตัดสิน")}: ${repairPathMeta(k)?.label} — ${tr("รอเปิด")} PR` });
+    /* 🔓 เปลี่ยนไปเส้นทางที่ไม่ต้องเปิด PR = ปลดด่านปิดใบได้เหมือนกัน ⇒ ต้องแจ้งผู้ปิดใบด้วย
+       (ไม่ใช่แค่ทางรับของ/ยกเลิก — ด่าน `no_pr` ของ `moCloseGate` ปลดด้วยเส้นทางเช่นกัน) */
+    notifyPrReleased(orderId, fullName);
     onOrderChanged?.();
   };
   const resumeRepair = async () => {

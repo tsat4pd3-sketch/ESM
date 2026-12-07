@@ -29,6 +29,7 @@ import { urlParam } from '../utils/urlInit';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 
 function publicUrl(path) {
   if (!path) return null
@@ -183,7 +184,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
     try {
       if (del.length) { const { error } = await supabaseDR.from('pm_facility_points').delete().in('id', del); if (error) throw error }
       if (ins.length) { const { error } = await supabaseDR.from('pm_facility_points').insert(ins); if (error) throw error }
-      for (const p of upd) { const { error } = await supabaseDR.from('pm_facility_points').update({ pos_top: p.pos_top, pos_left: p.pos_left }).eq('id', p.id); if (error) throw error }
+      await mapPool(upd, async p => { const { error } = await supabaseDR.from('pm_facility_points').update({ pos_top: p.pos_top, pos_left: p.pos_left }).eq('id', p.id); if (error) throw error })   // ขนานแบบจำกัด (05/12)
     } catch (err) { toast.error((tr('ย้อนไม่สำเร็จ') + ': ') + err.message); return false }
     facPointsRef.current = snap.points
     setFacPoints(snap.points)

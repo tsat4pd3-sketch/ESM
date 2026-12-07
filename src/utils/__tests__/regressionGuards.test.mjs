@@ -17,7 +17,23 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync as readFileSyncRaw, statSync } from 'node:fs';
+
+/* ⚡ 04/12 (smf01 · ตรวจความเร็ว) — กฎ ~420 ข้อ ต่างคนต่าง walk + อ่านไฟล์ + ตัดคอมเมนต์ทีละตัวอักษรใหม่ทุกรอบ
+   (walk 127 จุด · readFileSync 676 จุด · ไม่มี cache) ⇒ ด่านนี้กินเวลาส่วนใหญ่ของ `npm test`
+   ⇒ เก็บผลไว้ใช้ซ้ำในรอบเดียวกัน · **กฎไม่เปลี่ยนแม้แต่ข้อเดียว** (ไฟล์ไม่เปลี่ยนระหว่างรันเทส)
+   · readFileSync: cache ตาม (path, encoding) — คืนสตริงตัวเดิม (immutable) · Buffer ไม่ cache (แก้ได้)
+   · walk: cache ตาม (dir, exts) แล้วคืนสำเนาอาร์เรย์ (ผู้เรียกบางคน push/sort ต่อ)
+   · stripComments: cache ตามเนื้อไฟล์ */
+const fileCache = new Map();
+function readFileSync(path, opts) {
+  const enc = typeof opts === 'string' ? opts : opts?.encoding;
+  if (!enc) return readFileSyncRaw(path, opts);
+  const key = `${enc}|${path}`;
+  let v = fileCache.get(key);
+  if (v === undefined) { v = readFileSyncRaw(path, opts); fileCache.set(key, v); }
+  return v;
+}
 import { BACKUP_RE } from '../schemaAudit.js';   // ตัวตัดสิน "ชื่อตารางสำรอง" จุดเดียวทั้งระบบ
 import { REALTIME_TABLES } from '../realtimeTables.js';   // ทะเบียนตารางที่ subscribe realtime
 import { join, relative } from 'node:path';
@@ -49,13 +65,21 @@ const readSplit = (page) => splitFiles(page).map(f => readFileSync(join(ROOT, f)
 const readSrc = (f) => (f === REPORT_PAGE ? readReport() : f === DAILY_PAGE ? readDaily()
   : SPLIT_PAGES[f] ? readSplit(f) : readFileSync(join(ROOT, f), 'utf8'));
 
+const walkCache = new Map();
 function walk(dir, exts, out = []) {
+  const key = `${dir}|${(exts || []).join(',')}`;
+  let hit = walkCache.get(key);
+  if (!hit) { hit = walkRaw(dir, exts, []); walkCache.set(key, hit); }
+  for (const f of hit) out.push(f);
+  return out;
+}
+function walkRaw(dir, exts, out = []) {
   // `scan` ระบุ "ไฟล์เดี่ยว" ได้ด้วย (กฎบางข้อคุมเฉพาะไฟล์ของชั้นนั้นๆ ไม่ใช่ทั้งโฟลเดอร์)
   if (!statSync(dir).isDirectory()) { out.push(dir); return out; }
   for (const e of readdirSync(dir)) {
     if (e === 'node_modules' || e === '__tests__' || e === 'dist' || e.startsWith('.')) continue;
     const full = join(dir, e);
-    if (statSync(full).isDirectory()) walk(full, exts, out);
+    if (statSync(full).isDirectory()) walkRaw(full, exts, out);
     else if (exts.some(x => e.endsWith(x))) out.push(full);
   }
   return out;
@@ -63,7 +87,14 @@ function walk(dir, exts, out = []) {
 
 /** ตัดคอมเมนต์ออกก่อนตรวจ — ไม่งั้นคำเตือนที่เขียนไว้ในโค้ดจะกลายเป็น "ผู้ต้องหา" เสียเอง
  *  (แทนที่ด้วยช่องว่างความยาวเท่าเดิม เพื่อให้เลขบรรทัด/คอลัมน์ยังตรง) */
+const stripCache = new Map();
 function stripComments(src) {
+  if (typeof src !== 'string') return stripCommentsRaw(src);
+  let v = stripCache.get(src);
+  if (v === undefined) { v = stripCommentsRaw(src); stripCache.set(src, v); }
+  return v;
+}
+function stripCommentsRaw(src) {
   let out = '', i = 0, n = src.length;
   let inLine = false, inBlock = false, inStr = null;
   while (i < n) {
@@ -12119,11 +12150,13 @@ const UPLOAD_SITES = {
   'src/pages/MtnMachineLayout.jsx': { n: 1, via: 'compressLayoutImage (ผังโซน facility)', tokens: ['compressLayoutImage'] },
   'src/components/DieLayout.jsx':   { n: 1, via: 'compressLayoutImage (ผังแม่พิมพ์)',      tokens: ['compressLayoutImage'] },
   'src/components/RackMap.jsx':     { n: 1, via: 'compressLayoutImage (ผังชั้นวาง)',       tokens: ['compressLayoutImage'] },
+  'src/pages/activitySmf/layoutSetting.jsx': { n: 1, via: 'compressLayoutImage (รูปไลน์ของจุด Smart Factory · act-public/smf/line/ · 06/12 smf01)', tokens: ['compressLayoutImage'] },
   'src/utils/recompressLayouts.js': { n: 1, via: 'ตัวบีบย้อนหลังเอง (ปุ่ม 🗜️ /storage-maintenance)', tokens: ['compressLayoutImage'] },
 
   /* ── สายรูปจุดตรวจ/เฟรมหมุน — WebP 2000px/0.35MB ───────────────────────── */
   'src/pages/PMSetup.jsx':             { n: 2, via: 'compressPhotoImage (เฟรมหมุน + รูปจุดตรวจ)', tokens: ['compressPhotoImage'] },
   'src/utils/useStrategySetting.jsx': { n: 1, via: 'PDF กลยุทธ์กิจกรรม (ไม่ใช่รูป ⇒ ไม่บีบ) · ตรวจก่อนอัป ≤ 20 MB · ≤ 5 หน้า · 16:9 (assertStrategyPdf) · 28/11 smf01', tokens: ['assertStrategyPdf'] },
+  'src/utils/strategyPdf.js':        { n: 1, via: 'รูปหน้าสำเร็จของ PDF กลยุทธ์ (สำหรับจอ TV Cr94) · เรนเดอร์ JPEG กว้าง 1600px q0.85 · ≤ 5 หน้า · 05/12 smf01', tokens: ["'image/jpeg', 0.85", 'IMG_W = 1600'] },
   'src/components/QaPointsEditor.jsx': { n: 2, via: 'imageCompression 2560px (แผ่น Drawing) + compressPhotoImage (รูปโคลสอัพจุดตรวจ)', tokens: ['imageCompression', 'compressPhotoImage'] },
 
   /* ── สายรูปหลักฐาน/รูปงาน — resizeImage หรือ ImageCropModal ─────────────── */
@@ -12136,6 +12169,14 @@ const UPLOAD_SITES = {
   'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
   'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
   'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
+  'src/pages/activity5s/std5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (แจ้งปัญหามาตรฐาน 5ส · รูปปัญหา/รูปหลังแก้ · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activity5s/issues5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปหลังแก้ Issue 5ส · เจ้าของพื้นที่ · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/storeUsage/setting.jsx': { n: 1, via: 'ImageCropModal 1:1 640px webp (รูปวัสดุ Store Usage › Setting · bucket su-public · 06/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityCfo/elecBillParts.jsx': { n: 1, via: 'compressScreenshotImage 1920px webp สัดส่วนเดิม (รูปบิลค่าไฟ CFO Scope 2 · ไม่ครอป · bucket ส่วนตัว act-cfo · 05/12)', tokens: ['compressScreenshotImage'] },
+  'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityKyt/useEditKyt.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปแสดงการทำงาน KYT) + วิดีโอ KYT บีบไม่ได้ ⇒ assertKytVideo ตรวจชนิด + ≤ 10 MB ก่อนอัป (bucket ส่วนตัว act-kyt ตั้งเพดานเดียวกัน · user เคาะ 06/12 · smf01)', tokens: ['ImageCropModal', 'assertKytVideo'] },
+  'src/pages/activityKaizen/KaizenModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปก่อน/หลังปรับปรุง Kaizen · bucket ส่วนตัว act-kaizen · 06/12 · smf01)', tokens: ['ImageCropModal'] },
+  'src/pages/activityQcc/QccModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูป 4 ช่องของโครงการ QCC · bucket ส่วนตัว act-qcc · 06/12 · smf01)', tokens: ['ImageCropModal'] },
   'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
 
   /* ── helper กลางของแต่ละสายงาน (รับ File แล้วบีบเองในไฟล์) ───────────────── */
@@ -13911,4 +13952,121 @@ test('🛡️ mo-approve-closes-drawer — signApproval เสร็จแล้
   assert.deepEqual(bad, [], '\n\n❌ ด่านปิดใบหลังเซ็นพัง:\n   ' + bad.join('\n   ') + '\n'
     + '   กฎ: เซ็น/รับทราบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย (ผลบอกด้วย toast อยู่แล้ว)\n'
     + '   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mo-notify-pr-gate — "ขั้นถัดไปรอคุณปิดใบ" ห้ามยิงตอนใบยังติดลูป PR   04/12
+   ───────────────────────────────────────────────────────────────────────────────
+   ที่มา (คำสั่ง user · ใบจริง O-MTN.2026/11-84 · `repair_path='inhouse_pr'` PR 0 ใบ):
+     *"mo นี้แจ้งเตือนมาหาเราให้อนุมัติ แต่เราอนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*
+   ขั้น 7 เซ็นเสร็จ ⇒ ยิง `mtn_approved` ทันทีโดยไม่ดูด่าน PR ⇒ ผจก.เปิดเข้ามาเจอกล่องแดง
+   "ปิดใบยังไม่ได้" = เสียเที่ยว และคนที่ต้องลงมือจริง (ช่าง/จัดซื้อ) ไม่ถูกตาม
+   (คลาสเดียวกับป้ายสถานะที่แก้ไป 23/11 ด้วย `moPrBlocked` — รอบนั้น "ป้าย" รอบนี้ "กระดิ่ง")
+
+   กฎ 3 ข้อที่ด่านนี้ตรึง:
+     ① กลั้นด้วย `moPrBlocked()` ของกลาง ห้ามเทียบ status ของ PR เองในหน้า
+     ② กลั้นแล้วต้องเขียนบนจอ (`MO_PR_HOLD_NOTE`) — ห้ามเงียบ
+     ③ ใบตีกลับ (`isReject`) ห้ามเข้าด่านนี้ — ผู้แจ้งต้องรู้ทุกกรณี
+   🔴 กลั้นอย่างเดียวไม่พอ — ต้องมีตัวยิงตอนลูป PR จบ (`mtn_pr_released` ฝั่ง MtnPurchase.jsx)
+      ไม่งั้นใบเงียบตลอดกาล = บั๊กที่แย่กว่าเดิม ⇒ ด่าน `mo-pr-release-notify` ข้างล่างคู่กัน
+   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-notify-pr-gate — ใบที่ติดลูป PR ห้ามยิงกระดิ่ง "รอคุณปิดใบ"', () => {
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  /* 🔑 lookbehind กัน `else if (ev) notifyMtn(...)` ของตัวที่กรองแล้ว — จับเฉพาะตัวที่ยิงลอยๆ */
+  if (/(?<!else )if \(ev\) notifyMtn\(/.test(src))
+    bad.push('กลับไปยิง `if (ev) notifyMtn(fresh, ev)` ลอยๆ แล้ว — ด่าน PR หายไป');
+  if (!/moPrBlocked\(fresh,\s*await fetchOpenPrs\(\)\)/.test(src))
+    bad.push('ไม่ได้ถาม moPrBlocked(fresh, await fetchOpenPrs()) ก่อนยิง — กฎถูกเขียนใหม่ในหน้า?');
+  if (!/moPrGateApplies\(fresh\)/.test(src))
+    bad.push('ไม่ได้กรองด้วย moPrGateApplies() — ทุกขั้นจะยิงคิวรี PR เพิ่มโดยไม่จำเป็น (egress)');
+  if (!/toast\.info\(trI18n\(MO_PR_HOLD_NOTE\)\)/.test(src))
+    bad.push('กลั้นแจ้งเตือนแบบเงียบ — ต้องขึ้น MO_PR_HOLD_NOTE บอกว่าทำไม + ระบบจะแจ้งเองเมื่อไหร่');
+  if (!/const prHold = !isReject/.test(src))
+    bad.push('ใบตีกลับไม่ได้ถูกยกเว้น — ผู้แจ้งจะไม่รู้ว่าใบเด้งกลับ');
+  /* เกณฑ์ต้องมาจากของกลาง ไม่ใช่เขียนเองในหน้า */
+  if (/notifyMtn\([^)]*\)[\s\S]{0,200}?status !== 'received'/.test(src))
+    bad.push('เทียบ status ของ PR เองใกล้จุดยิงแจ้งเตือน — ต้องผ่าน moCloseGate/moPrBlocked เท่านั้น');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านกระดิ่ง × ลูป PR พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบที่ "ถึงคิวปิดแต่ปิดไม่ได้" ห้ามไปตาม ผจก. — ตามช่าง/จัดซื้อผ่าน mtn_pr_waiting แทน\n'
+    + '   แล้วค่อยยิง mtn_pr_released ให้ ผจก. ตอนลูป PR จบจริง\n'
+    + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mo-pr-release-notify — ลูป PR จบแล้วต้องมีคนไปบอก "ผู้ปิดใบ"   04/12
+   ───────────────────────────────────────────────────────────────────────────────
+   คู่บังคับของด่านบน: กลั้นกระดิ่งไว้แล้ว **ต้องมีตัวปลด** ไม่งั้นใบเงียบตลอดกาล
+   ทางที่ปลดด่านได้มี 4 ทาง (ทุกทางต้องยิง `notifyPrReleased`):
+     ① รับของทีละรายการ (`mtn_pr_receive`) ② รับของทั้งใบ (bulk) ③ ยกเลิก PR
+     ④ เปลี่ยนเส้นทางเป็นเส้นที่ไม่ต้องเปิด PR (ปลดด่าน `no_pr`)
+   🔴 เกณฑ์ "จบแล้วหรือยัง" ต้องมาจาก `moPrReleased()` (= `moCloseGate` ตัวเดียวกับด่านตอนกดปิดใบ)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-pr-release-notify — ทุกทางที่ปลดด่าน PR ต้องแจ้งผู้ปิดใบ', () => {
+  const src = readFileSync(ROOT + '/src/components/MtnPurchase.jsx', 'utf8');
+  const bad = [];
+
+  if (!/import \{ moPrReleased \} from '\.\.\/utils\/moChase'/.test(src))
+    bad.push('ไม่ได้ใช้ moPrReleased() ของกลาง — เกณฑ์ "ลูปจบ" ห้ามเขียนชุดที่ 2');
+  if (!/event: 'mtn_pr_released'/.test(src))
+    bad.push("ไม่มีการยิงเรื่อง 'mtn_pr_released' — ใบที่ถูกกลั้นกระดิ่งไว้จะเงียบตลอดกาล");
+
+  const calls = (src.match(/notifyPrReleased\(/g) || []).length;
+  /* 1 = ตัวประกาศ · อีก 4 = 4 ทางที่ปลดด่าน */
+  if (calls < 5) bad.push(`เรียก notifyPrReleased() แค่ ${calls - 1} ทาง (ต้องครบ 4: รับของ · รับทั้งใบ · ยกเลิก · เปลี่ยนเส้นทาง)`);
+
+  /* อ่านไม่ได้ = ห้ามยิงมั่ว (ไม่รู้ ≠ จบ) */
+  if (!/if \(o\.error \|\| pr\.error \|\| !o\.data\) return;/.test(src))
+    bad.push('อ่านใบ/PR ไม่สำเร็จแล้วยังยิงต่อ — ไม่รู้ ≠ ลูปจบ');
+  /* ต้องอ่านแถวใบสดจากฐาน ไม่ใช่ใช้ order ที่หน้าถืออยู่ (ขั้นเปลี่ยนไปแล้วก็ได้) */
+  if (!/from\('mtn_orders'\)\.select\(MO_RELEASE_COLS\)/.test(src))
+    bad.push('ไม่ได้อ่านแถวใบสดก่อนตัดสิน — ขั้นของใบอาจถูกเซ็นไปแล้วระหว่างแผงเปิดค้าง');
+  for (const col of ['status', 'mtn_dept', 'purpose', 'dept_manager_at', 'mtn_head_at', 'approve_at', 'repair_path'])
+    if (!new RegExp(`\\b${col}\\b`).test(src.slice(src.indexOf('const MO_RELEASE_COLS'), src.indexOf('async function notifyPrReleased'))))
+      bad.push(`MO_RELEASE_COLS ขาดคอลัมน์ ${col} — moWaitMeta()/moCloseGate() จะตอบผิดเงียบ`);
+
+  assert.deepEqual(bad, [], '\n\n❌ ตัวปลดกระดิ่งหลังลูป PR จบพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: กลั้นแจ้งเตือนได้ แต่ต้องมีจังหวะยิงคืน — ใบเงียบแย่กว่าใบที่แจ้งผิดจังหวะ\n'
+    + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
+
+test('🛡️ tick-1s-in-page — นาฬิกา/ตัวนับทุก 1 วิ ต้องอยู่ในคอมโพเนนต์เล็กของมันเอง ห้ามอยู่ในตัวหน้า', () => {
+  /* 05/12 (audit ข้อ 10): `setInterval(() => setNow(…), 1000)` ในคอมโพเนนต์หลักของหน้า
+     ⇒ ทั้งหน้า (Dashboard ~3,000 บรรทัด) วาดใหม่ทุกวินาที — วัดใน harness 6 วิ: DOM เปลี่ยน 60 → 6 ครั้ง
+     · long task 105-153 ms → 0 (บนจอ TV Cr94 หนักกว่านี้หลายเท่า) · เคยแก้ DeptHub/LineOeeBoard แล้ว Dashboard หลุด
+     ⇒ timer 1 วิ (เลข 1000 ตรงๆ) ต้องอยู่ในฟังก์ชันที่ชื่อลงท้ายด้วย `Clock` (เช่น `HubClock` `BoardClock`)
+       หรือในทะเบียน ALLOW พร้อมเหตุผล — หน้าหลักใช้ค่าระดับนาที (`useNow(60_000)` ใน Dashboard) */
+  const ALLOW = {
+    'src/components/ConnBanner.jsx': 'แถบเน็ตหลุดเล็กๆ นับวินาทีถอยหลังของตัวเอง ไม่ได้ครอบหน้า',
+    'src/components/DisplayRotator.jsx': 'กรอบจอวนอยู่คนละกิ่งกับหน้า (พี่น้อง ไม่ได้รับ children) · นับวินาทีของรอบวน',
+    'src/components/StoreTvBoard.jsx': 'แถบเวลาพลิกหน้าต้องเดินทุกวินาที · บอร์ดเล็ก (~160 บรรทัด) · ข้อมูล memo ระดับนาทีอยู่แล้ว',
+  };
+  const bad = [];
+  for (const dir of ['src/pages', 'src/components']) {
+    for (const file of walk(join(ROOT, dir), ['.js', '.jsx'])) {
+      const rel = relative(ROOT, file).split('\\').join('/');
+      if (rel.includes('__tests__') || ALLOW[rel]) continue;
+      const code = stripComments(readFileSync(file, 'utf8'));
+      const re = /setInterval\(/g;
+      let m;
+      while ((m = re.exec(code))) {
+        const seg = code.slice(m.index, m.index + 600);
+        const close = seg.search(/\)\s*;/);
+        if (close < 0 || !/,\s*(1000|1_000)\s*\)$/.test(seg.slice(0, close + 1))) continue;
+        const head = code.slice(0, m.index);
+        const fns = [...head.matchAll(new RegExp('^(?:export default |export )?(?:async )?function ([A-Za-z0-9_]+)|^(?:export )?const ([A-Za-z0-9_]+) = ', 'gm'))];
+        const name = fns.length ? (fns[fns.length - 1][1] || fns[fns.length - 1][2]) : '?';
+        if (/Clock$/.test(name)) continue;
+        bad.push(`${rel}:${head.split('\n').length}  (อยู่ใน ${name})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ timer ทุก 1 วิ อยู่ในคอมโพเนนต์ที่ไม่ใช่นาฬิกาเล็กๆ ⇒ ทั้งคอมโพเนนต์วาดใหม่ทุกวินาที\n'
+    + '   แก้ยังไง: แยกเป็น `function XxxClock()` ที่ tick เอง (ต้นแบบ `HubClock` ใน DeptHub.jsx · `LiveClock` ใน Dashboard.jsx)\n'
+    + '            ตัวหน้าใช้ค่าระดับนาที · จำเป็นจริงให้เติม ALLOW พร้อมเหตุผล\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
 });

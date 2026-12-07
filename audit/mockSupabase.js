@@ -269,6 +269,23 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* 🏭 Smart Factory จุดโปรเจค (06/12 smf01 · ห้ามถอด) — เดิม project_code ว่างทุกแถว ⇒ หมุด/จอ Std OEE/Setting › Layout
+     เดินแต่สาขา "ยังไม่มีจุด" · แถว 1-3 = OEE (ผูกไลน์ + รูปไลน์) · Energy · Vision วางบนผังแล้ว · ที่เหลือยังไม่วาง */
+  act03_site: (r, i) => isNullish(r) ? r : ({
+    ...r, act_site: `site-${i}`, year: new Date().getFullYear(), project_code: ['oee', 'energy', 'vision', 'workflow'][(i - 1) % 4],
+    name: `จุดทดสอบ ${i}`, line_name: FAM_LINE, status: i % 3 ? 'Running' : 'Plan', x: i <= 3 ? 20 + i * 15 : null, y: i <= 3 ? 30 + i * 10 : null,
+    line_image: i === 1 ? FACTORY_MAP_IMG : null, smed_target_min: i === 1 ? 30 : null, kpi_better: 'up',
+  }),
+  /* 🔧 เปลี่ยนแม่พิมพ์ (06/12 smf01 · ห้ามถอด) — เดิม `dr_downtime_types` ไม่มี `six_big_loss` ทุกแถว
+     ⇒ หน้า Dies Change Time Standard (จุด OEE) + กราฟ DIE CHANGE ของ Std OEE เดินแต่สาขา "ไม่มีการเปลี่ยนแม่พิมพ์"
+     แถว 3, 7 = Set up (ผูก MAT) · แถวอื่นเหมือนเดิม */
+  downtime_logs: (r, i) => (isNullish(r) || ![3, 7].includes(i)) ? r : ({
+    ...r, mat_no: `1010${1000 + i}`, duration_min: i === 3 ? 18 : 42,
+    dr_downtime_types: { ...(r.dr_downtime_types || {}), name_th: 'Set up Machine', six_big_loss: 'setup' },
+  }),
+  act03_site_point: (r, i) => isNullish(r) ? r : ({
+    ...r, act_point: `pt-${i}`, act_site: 'site-1', machine_no: r.machine_no || `M-${i}`, label: null, kind: i % 2 ? 'press' : 'robot', x: (i * 6) % 100, y: 40 + (i % 3) * 10, sort_no: i,
+  }),
   /* 📈 SPC จากใบตรวจ (13/11 · ห้ามถอด) — เดิมแถวกลางไม่มี `qa_parts` embed / `values_json`
      ⇒ แท็บ SPC "จากใบตรวจ" เดินแต่สาขา "ชิ้นงานนี้ยังไม่มีจุดวัดค่า" · ตารางสรุปจุด/กราฟ I-MR ไม่เคยถูกรัน
      รูปทรง = ของจริง: จุด variable ผูกพาร์ท · ผล 1 แถว = 1 รอบ × 1 จุด · มีค่าหลุด spec 1 ค่า + จุดที่กด "ข้าม" */

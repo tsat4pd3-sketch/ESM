@@ -443,3 +443,8 @@ regex literal / ข้อความ JSX ที่มี quote เดี่ย�
 - **`scripts/win-test-paths.mjs`** — `run-tests.mjs` + `check:context` ใส่ `--import` ให้เองเมื่อ `win32` (Linux = ไม่ทำอะไร)
   ทำให้ path เป็น `/` · แก้ `C:\C:\` · อ่านไฟล์เป็น LF ⇒ **บน Windows ต้องได้ fail 0 เหมือน Linux** (วัด 04/12: 5,285 ผ่าน / 0 ตก)
   · 🔴 **เทสแดงบน Windows = ของจริง ห้ามเหมาว่า "เป็นเรื่องเครื่อง"** · `check-claude-md-size.mjs` วัดขนาดแบบ LF (ที่ git เก็บ)
+
+## ⏱️ tick-1s-in-page — timer ทุก 1 วิ ห้ามอยู่ในตัวหน้า (2026-12-05 · audit ข้อ 10)
+- `setInterval(…, 1000)` ใน `src/pages`/`src/components` ต้องอยู่ในฟังก์ชันชื่อลงท้าย `Clock` (ต้นแบบ `HubClock` DeptHub · `BoardClock` LineOeeBoard · `LiveClock` Dashboard) หรือใน ALLOW พร้อมเหตุผล
+- เคสจริง: Dashboard (~3,000 บรรทัด) มี `useNow()` เดินทุก 1 วิในคอมโพเนนต์หลัก ⇒ วาดใหม่ทั้งหน้าทุกวินาที · วัดใน harness 6 วิ: DOM เปลี่ยน 60 → 6 · long task 105–153 ms → 0 หลังแยกนาฬิกา (หน้าหลักเดินทีละนาทีตรงขอบนาที)
+- ข้อจำกัด: จับเฉพาะเลข `1000` ตรงๆ — hook ที่รับ ms เป็นตัวแปร (`useNow(1000)`) ไม่ถูกจับ ⇒ เรียกด้วย 1000 ได้เฉพาะในคอมโพเนนต์ `*Clock`

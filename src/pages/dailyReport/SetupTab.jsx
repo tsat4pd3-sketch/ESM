@@ -9,6 +9,7 @@ import ProcessTypeSetup from '../../components/ProcessTypeSetup';
 import { SIX_BIG_LOSSES, EIGHT_WASTES } from '../../utils/oee';
 import { idsForDb } from '../../utils/dtMachineFilter';
 import { mbFlagOf, mbValueForDb, mbFlagMeta, MB_FLAGS } from '../../utils/dtBreakdownOwner';   // 🔧 ธง "เครื่องเสียของช่างไหม" (13/11)
+import { QA_POLICIES, qaPolicyOf, qaPolicyValueForDb, qaPolicyMeta, countQaPolicyUnset } from '../../utils/dtQaPolicy';   // 🔔 นโยบาย QA ของประเภท downtime (04/12)
 import { EQUIPMENT_KINDS } from '../../utils/equipmentKinds';
 import { pickUnusedColor } from '../../utils/colorPick';
 import CollapseCard from '../../components/CollapseCard';
@@ -623,9 +624,9 @@ function DowntimeTypeSetup({ role }) {
   const openEdit = (item = null) => {
     setEditing(item?.id || 'new');
     setForm(item
-      ? { name_th: item.name_th, name_en: item.name_en || '', category: item.category, planned_cap_min: item.planned_cap_min ?? '', process_type: item.process_type || 'welding_assembly', color: item.color, sort_order: item.sort_order, is_active: item.is_active, six_big_loss: item.six_big_loss || '', waste_type: item.waste_type || '', machine_type_ids: item.machine_type_ids || [], equipment_kinds: item.equipment_kinds || [], mb_flag: mbFlagOf(item) }
+      ? { name_th: item.name_th, name_en: item.name_en || '', category: item.category, planned_cap_min: item.planned_cap_min ?? '', process_type: item.process_type || 'welding_assembly', color: item.color, sort_order: item.sort_order, is_active: item.is_active, six_big_loss: item.six_big_loss || '', waste_type: item.waste_type || '', machine_type_ids: item.machine_type_ids || [], equipment_kinds: item.equipment_kinds || [], mb_flag: mbFlagOf(item), qa_flag: qaPolicyOf(item) }
       // สร้างใหม่ default สีที่ยังไม่ซ้ำกับประเภทที่มี (ผู้ใช้เปลี่ยนทับได้)
-      : { name_th: '', name_en: '', category: 'unplanned', planned_cap_min: '', process_type: 'welding_assembly', color: pickUnusedColor(items.map(i => i.color)), sort_order: items.length + 1, is_active: true, six_big_loss: '', waste_type: '', machine_type_ids: [], equipment_kinds: [], mb_flag: 'unset' });
+      : { name_th: '', name_en: '', category: 'unplanned', planned_cap_min: '', process_type: 'welding_assembly', color: pickUnusedColor(items.map(i => i.color)), sort_order: items.length + 1, is_active: true, six_big_loss: '', waste_type: '', machine_type_ids: [], equipment_kinds: [], mb_flag: 'unset', qa_flag: 'unset' });
   };
 
   const handleSave = async () => {
@@ -634,12 +635,12 @@ function DowntimeTypeSetup({ role }) {
     // ค่าว่าง = ยังไม่จัดหมวด Lean → เก็บเป็น null (ห้ามเก็บ '' — จะกลายเป็นถังใหม่ในหน้าวิเคราะห์)
     /* 🔧 ธง "ของช่างไหม" — `mb_flag` เป็นคีย์บนจอ ต้องแปลงเป็น boolean/null ก่อนลงฐาน
          🔴 ยังไม่ระบุ = null ห้ามเก็บ false (false = ตัดสินแล้วว่าไม่ใช่ของช่าง คนละเรื่อง) */
-    const { mb_flag, ...rest } = form;
+    const { mb_flag, qa_flag, ...rest } = form;
     /* 🧾 เพดานหยุดตามแผน — ว่าง = null (ไม่มีเพดาน) · หมวดนอกแผนไม่เก็บเพดานไว้ให้สับสน
        🔴 ห้ามเก็บ '' (จะกลายเป็น 0 = "ทั้งใบเป็นนอกแผน" ซึ่งคนละความหมายกับ "ไม่ได้ตั้ง") */
     const capNum = parseInt(form.planned_cap_min, 10);
     const planned_cap_min = form.category === 'planned' && Number.isFinite(capNum) && capNum >= 0 ? capNum : null;
-    const payload = { ...rest, planned_cap_min, six_big_loss: form.six_big_loss || null, waste_type: form.waste_type || null, machine_type_ids: idsForDb(form.machine_type_ids), equipment_kinds: idsForDb(form.equipment_kinds), is_machine_breakdown: mbValueForDb(mb_flag) };
+    const payload = { ...rest, planned_cap_min, six_big_loss: form.six_big_loss || null, waste_type: form.waste_type || null, machine_type_ids: idsForDb(form.machine_type_ids), equipment_kinds: idsForDb(form.equipment_kinds), is_machine_breakdown: mbValueForDb(mb_flag), qa_policy: qaPolicyValueForDb(qa_flag) };
     const { error } = editing === 'new'
       ? await supabaseDR.from('dr_downtime_types').insert(payload)
       : await supabaseDR.from('dr_downtime_types').update(payload).eq('id', editing);
@@ -693,6 +694,18 @@ function DowntimeTypeSetup({ role }) {
             </div>
           );
         })()}
+        {/* 🔔 นโยบาย QA (04/12) — โชว์เฉพาะประเภทที่แจ้ง QA · "ยังไม่ระบุ" นับรวมที่หัวรายการ (ไม่ติดชิปทุกแถว) */}
+        {(() => {
+          const qp = qaPolicyOf(item);
+          if (qp !== 'notify' && qp !== 'hold') return null;
+          return (
+            <div title={tr(qaPolicyMeta(qp).hint)}
+              style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', background: 'var(--blue-dim)',
+                       borderRadius: 'var(--r-xs)', padding: '2px 6px', whiteSpace: 'nowrap' }}>
+              {qaPolicyMeta(qp).icon} {tr(qaPolicyMeta(qp).short)}
+            </div>
+          );
+        })()}
         <div style={{ fontSize: 11, color: 'var(--muted)' }}>#{item.sort_order}</div>
         {canEdit && (
           <div style={{ display: 'flex', gap: 6 }}>
@@ -720,6 +733,18 @@ function DowntimeTypeSetup({ role }) {
                 style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: 'var(--amber)',
                          background: 'var(--amber-dim)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>
                 ❓ {todo} {tr('ประเภทที่ยังไม่ติ๊กธง "ของช่างไหม"')}
+              </span>
+            );
+          })()}
+          {/* 🔔 นโยบาย QA ยังไม่ระบุกี่ประเภท (04/12) — 0 = ไม่โชว์ป้าย · นับเฉพาะประเภทที่ยังใช้งาน */}
+          {(() => {
+            const qaTodo = countQaPolicyUnset(items);
+            if (!qaTodo) return null;
+            return (
+              <span title={tr('ยังไม่ระบุ = ระบบทำเหมือนเดิม (ไม่แจ้ง QA ไม่ล็อก)')}
+                style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: 'var(--amber)',
+                         background: 'var(--amber-dim)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>
+                ❓ {qaTodo} {tr('ประเภทที่ยังไม่ระบุนโยบาย QA')}
               </span>
             );
           })()}
@@ -867,6 +892,29 @@ function DowntimeTypeSetup({ role }) {
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>
                   {tr(mbFlagMeta(form.mb_flag || 'unset').hint)}
                   <div>{tr('ใช้แยกมุมมองใน KPI ช่างเท่านั้น — ไม่กระทบ Machine Break Down / MTBF / MTTR ที่ส่งกลุ่ม')}</div>
+                </div>
+              </Field>
+              {/* 🔔 นโยบาย QA (04/12 · คำสั่ง user) — 4 สถานะห้ามยุบ · "ยังไม่ระบุ" ≠ "ไม่เกี่ยว QA"
+                  เจ้าของกฎ src/utils/dtQaPolicy.js · เฟส 1 = แค่ตั้งค่า (แจ้งเตือน/ล็อกปิด ยังไม่ทำงาน) */}
+              <Field label={tr('นโยบาย QA เมื่อลงดาวไทม์ประเภทนี้')}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {QA_POLICIES.map(qp => {
+                    const on = (form.qa_flag || 'unset') === qp.key;
+                    return (
+                      <button key={qp.key} type="button" onClick={() => setForm(f => ({ ...f, qa_flag: qp.key }))}
+                        title={tr(qp.hint)}
+                        style={{ fontSize: 12, fontWeight: 700, padding: '5px 11px', cursor: 'pointer',
+                                 borderRadius: 'var(--ctl-r)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
+                                 background: on ? 'var(--accent-dim)' : 'var(--card)',
+                                 color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
+                        {qp.icon} {tr(qp.label)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>
+                  {tr(qaPolicyMeta(form.qa_flag || 'unset').hint)}
+                  <div>{tr('ตอนนี้เป็นการตั้งค่าล่วงหน้า — การแจ้ง QA และการล็อกปิดดาวไทม์ยังไม่เปิดใช้')}</div>
                 </div>
               </Field>
               <Field label={tr('สี')}>

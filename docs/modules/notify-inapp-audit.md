@@ -268,6 +268,8 @@ seed 17 เรื่อง: `mtn_pr_waiting` · `mtn_accept_pending` · `mtn_pic
 `four_m_daily_summary` · `skill_levelup_request` · `scrap_report_submitted` · `pe_change_request` ·
 `meeting_action_assigned` · `qa_fme_call` · `qa_fme_overdue` · `qa_seq_action` · `downtime_call_mtn` ·
 `wip_request_placed` · `wip_replenish` · `rack_request` · `material_request`
+· ➕ **04/12 `mtn_pr_released`** (เรื่องที่ 18 · "ลูปจัดซื้อ (PR) ของใบ MO จบแล้ว — ปิดใบได้แล้ว")
+  คิวงานที่รอ ผจก.ปิดใบ ⇒ `can_mute=false` ตามนิยามเดียวกัน · 📄 `mtn-work-order.md` §กระดิ่งขั้นถัดไปกับด่าน PR
 · **ไม่รวม `safety_event` โดยตั้งใจ** — ไม่ใช่ "งานที่รอเรา" ตามนิยามที่ user ให้มา (ติ๊กเองได้ถ้าอยากล็อก)
 · 🔴 **เรื่องที่ล็อกยังต้องโชว์บนจอ พร้อมเหตุผล ห้ามซ่อน** — ซ่อนแล้วคนคิดว่าปิดหมดแล้วยังมีเด้ง = งงกว่าเดิม
 · 🔴 **ทะเบียนชนะค่าที่ user เคยตั้ง** — admin ติ๊กล็อกทีหลัง แถว `muted` ที่ค้างอยู่ไม่มีผล (ทั้งฝั่ง DB และ `muteSummary`)
@@ -452,6 +454,10 @@ trigger `trg_notification_rollup` (เปิดอยู่) จะยุบใ�
 | `store_abnormal` | 135 | 9 | 1% | ปริมาณน้อย · ต้องดูก่อนว่าซ้ำเรื่องเดิมหรือต่างเรื่อง |
 | `edi_import` | 90 | 9 | 0% | ปริมาณน้อย · 0% อาจหมายถึง "ไม่มีใครต้องการเรื่องนี้" (ควรปิด rule ไม่ใช่ยุบ) |
 | `mtn_pr_waiting` | 81 | 4 | 5% | ผู้รับ 4 คน = แคบแล้ว |
+
+🆕 **04/12 · เรื่องใหม่ `mtn_pr_released`** — ไม่ได้เพิ่มปริมาณแจ้งเตือนสุทธิ: เป็นการ **ย้ายจังหวะ**
+ของ `mtn_approved` ที่ถูกกลั้นไว้ตอนใบยังติดลูป PR (ผู้รับชุดเดิม supervisor+manager)
+⇒ จำนวนกระดิ่งต่อใบเท่าเดิม แต่ยิงตอนที่ **กดปิดใบได้จริง** · ที่มา: คำสั่ง user จากใบ O-MTN.2026/11-84
 
 🔴 **`mtn_pickup_pending` (สรุปเช้า 46–54 คน · อ่าน 3%) ไม่ใช่การส่งผิด** — ตรวจแล้วว่า edge
 จัดกลุ่มใบตามส่วนงานแล้วเรียก `notify_recipients(p_section)` **ถูกต้องตามออกแบบ**

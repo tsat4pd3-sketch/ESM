@@ -18,6 +18,7 @@
       ใบมักถูกปิดหลังมาตรการมีผลไปแล้วหลายสัปดาห์ — ใช้วันปิดจะวัดคร่อมช่วงผิด
    3. **ระบบไม่ตัดสินแทนคน** — คืน verdict + ตัวเลขให้คนอ่าน ไม่ auto-reopen ใบ
    ═══════════════════════════════════════════════════════════════════════════ */
+import { localDateStr } from './workDate.js';
 
 /** วันผลิตขั้นต่ำต่อฝั่ง ที่ยอมให้ตัดสิน — น้อยกว่านี้ = ยังวัดไม่ได้
  *  (ต่ำกว่านี้ 1-2 วันที่บังเอิญดี/บังเอิญแย่ จะพลิกคำตอบได้ทั้งใบ) */
@@ -42,10 +43,7 @@ export const VERDICTS = {
 };
 
 /* ── date helpers (local time — ห้าม toISOString ตามกฎโปรเจค) ───────────── */
-export const ymd = (d) => {
-  const x = d instanceof Date ? d : new Date(d);
-  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-};
+export const ymd = (d) => localDateStr(d instanceof Date ? d : new Date(d));   // ของกลาง workDate.js (04/12 รวมสำเนา)
 export const todayStr = () => ymd(new Date());
 export const addDays = (dateStr, n) => {
   const d = new Date(`${dateStr}T00:00:00`);

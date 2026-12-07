@@ -74,6 +74,9 @@ export const PRODUCTION_PLAN_TABS = [
 
 import { ACTIVITIES, ACTIVITY_TABS } from './activityPages.js';
 
+/* 🧰 /store-usage (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม") — ส่วนเดียวกับกิจกรรม + History · ส่วนย่อย ?sec= อยู่ในหน้า (pages/StoreUsage.jsx SECTIONS) */
+export const STORE_USAGE_TABS = [...ACTIVITY_TABS.slice(0, 2), { key: 'history', label: 'History' }, ACTIVITY_TABS[2]];
+
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */
 export const NAV_SUB_TABS = {
   '/line-stock':      { param: 'tab',  tabs: LINE_STOCK_TABS },
@@ -83,4 +86,5 @@ export const NAV_SUB_TABS = {
   '/production-plan': { param: 'tab',  tabs: PRODUCTION_PLAN_TABS },
   /* 🎯 หมวดกิจกรรม (25/11) — 9 กิจกรรม × Dashboard · Edit Data · Setting (`src/utils/activityPages.js`) */
   ...Object.fromEntries(ACTIVITIES.map(a => [a.path, { param: 'tab', tabs: ACTIVITY_TABS }])),
+  '/store-usage':    { param: 'tab',  tabs: STORE_USAGE_TABS },
 };

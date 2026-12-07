@@ -44,6 +44,7 @@ import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit
 import { whichImport } from '../utils/importRegistry';
 import { askConfirm } from '../utils/askConfirm';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
+import { localDateStr } from '../utils/workDate';
 
 /* ─── PLANNER & SALES — Forecast Planner + อัพโหลดไฟล์จากลูกค้า ──────────────
    Sales อัพโหลด Excel 2 แบบ: (1) Forecast ล่วงหน้าจากลูกค้า (2) Order + รอบเวลาส่งงาน
@@ -65,7 +66,7 @@ const inputSt = {
   border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'var(--font-body)',
 };
 
-const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateStr = (d) => localDateStr(d);   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 /* วันงานปัจจุบัน (ตัด 08:00 ตามกฎโปรเจค — ห้ามใช้ toISOString) */
 const workDateStr = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return dateStr(d); };
 const monthFirst = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;

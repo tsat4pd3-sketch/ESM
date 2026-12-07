@@ -3,7 +3,9 @@
    · รอบ 1: Setting = กลยุทธ์ · โครงการ · ทีม · แผนงาน · Dashboard = กลยุทธ์ · ภาพรวม · แผนงาน · ทีม
    · รอบ 2 (28/11): Edit Data = ผลงานรายเดือน (act03_project_month) + Work Flow Automation (act03_idea …) — `useEditSmf.jsx` · ข้อมูลจริงย้ายจาก activity01 แล้ว
    · ข้อมูล: ตาราง act03_* (MAIN · migration 20261128b_act03_smf_main.sql) · เขียน = สิทธิ์ `act_smf:manage` (RLS has_perm คีย์เดียวกัน)
-   · ตาราง/ฟอร์มใช้ของ 5S (`Table5s` · `FormModal`) — ห้ามก๊อปแยก */
+   · ตาราง/ฟอร์มใช้ของ 5S (`Table5s` · `FormModal`) — ห้ามก๊อปแยก
+   · รอบ 3 (05/12): Dashboard → Layout โรงงาน (ผังรวมโรงงาน + หมุดจุดโปรเจค → Dashboard ย่อย Monitor | Action · `layout.jsx`) · Setting → จุดโปรเจค (act03_site)
+   · รอบ 4 (06/12): หมุด OEE → จอ Std OEE (`stdOeePanel.jsx` แบบ OEE 800Ton) · Setting → Layout (`layoutSetting.jsx` วางหมุด + รูปไลน์ + จุดเครื่อง · ย้ายมาจาก Dashboard) */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import Page from '../../components/Page';
@@ -25,6 +27,8 @@ import { missingField } from '../activity5s/sections';
 import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, teamKey } from './labels.js';
 import { sectionsFor, stamp } from './sections.js';
 import DashboardSmf from './Dashboard';
+import SmfLayout from './layout';
+import LayoutSetting from './layoutSetting';
 import useEditSmf from './useEditSmf';
 import usePlanSetting from '../../utils/usePlanSetting';
 
@@ -77,7 +81,8 @@ export default function ActivitySmf() {
   const SECTIONS = useMemo(() => sectionsFor({ projects: opts.projects, heads: opts.heads }), [opts.projects, opts.heads]);
   /* แผนงาน (29/11) = ของกลาง usePlanSetting ทั้ง Setting (ตาราง) และ Dashboard (Gantt) — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน */
   const planSec = sec === 'plan' && (tab === 'setting' || tab === 'dashboard');
-  const cfg = tab === 'setting' && sec && !planSec ? SECTIONS[sec] || null : null;
+  const layoutSetSec = tab === 'setting' && sec === 'layout';   // 06/12 Setting › Layout (ไม่ใช่ตาราง)
+  const cfg = tab === 'setting' && sec && !planSec && !layoutSetSec ? SECTIONS[sec] || null : null;
 
   const scope = cfg ? `${sec}|${year}` : '';
   const [got, setGot] = useState({ scope: null, rows: [], err: '' });
@@ -184,7 +189,7 @@ export default function ActivitySmf() {
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด · ปุ่มจาง = บอกเหตุผลที่ title */
-  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
+  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : (tab === 'dashboard' && sec === 'layout') || layoutSetSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: reload }] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ Smart Factory' },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && canEdit && current), why: !canEdit ? 'ไม่มีสิทธิ์แก้ Smart Factory' : 'คลิกเลือกแถวในตารางก่อน' },
@@ -197,8 +202,11 @@ export default function ActivitySmf() {
       <PageHeader layout="std" icon="🏭" title="Smart Factory" tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
       {/* 🔍 ช่องค้นหาซ่อน — ปุ่ม 🔍 บน Tool Bar พิมพ์ลงช่องนี้ (data-tool-search · แบบเดียวกับ 5S) */}
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
-      <div data-activity-card="1" style={tab === 'dashboard' || planSec ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
-        {tab === 'dashboard' && sec && !planSec && <DashboardSmf sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
+      <div data-activity-card="1" style={tab === 'dashboard' || planSec || layoutSetSec ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
+        {tab === 'dashboard' && sec === 'layout' && <SmfLayout year={year} yearPick={yearPick} tick={tick} projects={opts.projects} canEdit={canEdit} reload={reload} />}
+        {tab === 'dashboard' && sec && sec !== 'layout' && !planSec && <DashboardSmf sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
+
+        {layoutSetSec && <LayoutSetting year={year} yearPick={yearPick} tick={tick} projects={opts.projects} canEdit={canEdit} reload={reload} />}
 
         {tab === 'edit' && ed.body}
 

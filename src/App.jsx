@@ -150,6 +150,10 @@ const Activity = lazy(() => import('./pages/Activity'));   // 🎯 หมวด�
 const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻️ 5S ต่อฐานข้อมูลแล้ว (27/11 · ยกจากระบบ Core · loop smf01)
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
+const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   // 💰 100P & CR ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน (Key User → admin เผยแพร่)
@@ -242,8 +246,9 @@ export const NAV_ITEMS = [
   { to: '/transport',       icon: '🚚', label: 'มอบหมายขนส่ง (Transport)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   // เฝ้าระวังสต๊อกจับทั้ง 2 ฝั่ง (A/B เทียบ min-max ของทุกเลข · E ใบสั่งซื้อค้าง) → โผล่ทั้งสองหมวด
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
-  /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์ */
-  { to: '/store-usage',     icon: '🧰', label: 'Store Usage (วัสดุสิ้นเปลือง/PPE)', group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์
+     06/12 (คำสั่ง user "แผน-สโตร์ : Usage ต่อจากหมวด Store") — ย้ายเป็นหัวข้อย่อย Usage ของตัวเอง */
+  { to: '/store-usage',     icon: '🧰', label: 'Store Usage', group: LOGISTIC_GROUPS.inbound, sub: 'Usage' },
   { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
   { to: '/planner-sales',   icon: '📈', label: 'Sale & Marketing',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
@@ -408,7 +413,7 @@ export const navSubOf = (item, group) => (isNavGuest(item, group) ? item.alsoInS
 /* ลำดับหัวข้อย่อยต่อหมวด — หมวดที่ไม่อยู่ในนี้ = ลำดับตาม NAV_ITEMS เดิมเป๊ะ
    แถวที่ไม่มีหัวข้อในหมวดที่มีลำดับ = ไปท้ายสุด (ไม่หาย) · 24/11 คำสั่ง user */
 export const NAV_SUB_ORDER = {
-  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store'],   // 29/11 กลยุทธ์มาก่อน (คำสั่ง user)
+  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store', 'Usage'],   // 29/11 กลยุทธ์มาก่อน · 06/12 Usage ต่อจาก Store (คำสั่ง user)
 };
 export function orderNavItems(items, group) {
   const order = NAV_SUB_ORDER[group];
@@ -2567,7 +2572,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>

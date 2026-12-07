@@ -61,13 +61,25 @@ const attendTone = (rate) => (rate == null ? 'none' : rate >= 90 ? 'good' : rate
 
 /* 18/11: FADE_UP/stagger ย้ายไป utils/motion.js (ของกลาง · นิ่งเองบนจอ TV / reduced-motion) */
 
-function useNow() {
-  const [now, setNow] = useState(new Date());
+/* ⏱️ 05/12 — เดิมเดินทุก 1 วิ ⇒ คอมโพเนนต์หลัก ~3,000 บรรทัดวาดใหม่ทั้งหน้าทุกวินาที (หนักบนจอ TV Cr94)
+   ทั้งที่ทุกจุดคิดระดับ "นาที" (กะ · วันงาน · นาทีที่เครื่องหยุด · เส้นเวลาปัจจุบัน)
+   ⇒ หน้าหลักเดินทีละนาที (ตรงขอบนาที) · วินาทีบนนาฬิกาแยกไป `<LiveClock>` ที่วาดใหม่แค่ตัวเอง */
+function useNow(stepMs = 60_000) {
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    let iv = null;
+    const first = setTimeout(() => {
+      setNow(new Date());
+      iv = setInterval(() => setNow(new Date()), stepMs);
+    }, stepMs - (Date.now() % stepMs) + 50);
+    return () => { clearTimeout(first); if (iv) clearInterval(iv); };
+  }, [stepMs]);
   return now;
+}
+
+function LiveClock() {
+  const now = useNow(1000);
+  return now.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 function useWidth() {
@@ -1021,7 +1033,7 @@ export default function Dashboard({ view = 'timeline' }) {
             )}
             <span style={{ fontSize: 14, color: 'var(--muted)', fontFamily: 'var(--font-display)' }}>
               {isToday
-                ? now.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                ? <LiveClock />
                 : selectedDate}
             </span>
           </div>

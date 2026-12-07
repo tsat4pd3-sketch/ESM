@@ -5,12 +5,15 @@
    · ตรวจก่อนอัป: เป็น PDF · ≤ 20 MB (เพดาน bucket) · 1–5 หน้า · ทุกหน้า 16:9 แนวนอน (±2%) — ไม่ผ่าน = ไม่อัป + บอกเหตุผล
    · PDF ไม่บีบ (ไม่ใช่รูป) — เพดานขนาด/หน้าคือตัวคุม egress (ทะเบียน UPLOAD_SITES ใน regressionGuards)
    · สิทธิ์เขียน = RLS `has_perm('act_5s:manage')` ของ act_strategy + storage (ชั่วคราวทุกกิจกรรม จนกว่ากิจกรรมนั้นมีคีย์ของตัวเอง)
-   · pdfjs โหลดเฉพาะตอนเปิดกลยุทธ์ (import แบบ lazy) — หน้าอื่น/จอ TV ไม่โหลด */
-import { useCallback, useEffect, useRef, useState } from 'react';
+   · pdfjs โหลดเฉพาะตอนเปิดกลยุทธ์ (import แบบ lazy) — หน้าอื่น/จอ TV ไม่โหลด
+   · 📺 05/12 แสดง "รูปหน้าสำเร็จ" ที่เตรียมตอนอัปก่อน (จอ TV Cr94 รัน pdfjs ไม่ได้) · ไม่มีรูป = pdfjs + ผู้มีสิทธิ์เขียนเปิดดู = อัปรูปให้ (`pagesOf` ใน strategyPdf.js) */
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { tr } from '../utils/i18n';
 import { defaultStrategyYear, pagesOf, strategyErrText, useStrategies } from '../utils/strategyPdf';
 import { yearDisplay } from '../utils/dateFormat';
 import useFitHeight from '../utils/useFitHeight';
+import { UserContext } from '../App';
+import { canSeeded } from '../utils/permissions';
 
 const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 20, lineHeight: 1, display: 'grid', placeItems: 'center' };
 
@@ -20,7 +23,10 @@ const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none'
       ไป = หน้าเดิมยกขอบขวาแล้วพับไปทางซ้ายรอบสัน (เปิดเผยหน้าถัดไปที่อยู่ข้างใต้) · กลับ = หน้าก่อนพับกลับมาจากซ้ายทับหน้าเดิม
       ใช้ 2 ชั้น: พื้น (หน้าที่อยู่นิ่ง) + แผ่นที่กำลังพลิก · 0.9 วิ · keyframes `book-turn-*` ใน index.css · ปิดเมื่อ reduced-motion
     · ลูกศรคีย์บอร์ด ← → พลิกได้ */
-export function Book({ url, title }) {
+export function Book({ row, title }) {
+  const url = row.url;
+  const { role } = useContext(UserContext) || {};
+  const heal = canSeeded('act_5s', 'manage', role);   // ตรงกับ RLS storage act-public (เขียน = act_5s:manage)
   const [got, setGot] = useState({ url: null, list: [], err: '' });
   const [at, setAt] = useState({ url: null, n: 0, dir: 0, from: 0, turning: false });
   const [isFull, setFull] = useState(false);
@@ -28,9 +34,9 @@ export function Book({ url, title }) {
   const [fitRef, fitH] = useFitHeight(0, 260);
   useEffect(() => {
     let alive = true;
-    pagesOf(url).then(list => alive && setGot({ url, list, err: '' }), (e) => alive && setGot({ url, list: [], err: strategyErrText(e) }));
+    pagesOf(row, { heal }).then(list => alive && setGot({ url, list, err: '' }), (e) => alive && setGot({ url, list: [], err: strategyErrText(e) }));
     return () => { alive = false; };
-  }, [url]);
+  }, [url]);   // eslint-disable-line react-hooks/exhaustive-deps -- row/heal ผูกกับ url (key ของ Book = url)
   useEffect(() => {
     const on = () => setFull(document.fullscreenElement === box.current);
     document.addEventListener('fullscreenchange', on);
@@ -123,7 +129,7 @@ export function StrategyBook({ code, title }) {
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>{s.rows.length} {tr('ปีในประวัติ')}</span>
         </div>
       )}
-      <Book key={row.url} url={row.url} title={`${title} ${yearDisplay(row.year)}`} />
+      <Book key={row.url} row={row} title={`${title} ${yearDisplay(row.year)}`} />
     </div>
   );
 }

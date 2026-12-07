@@ -39,5 +39,55 @@
 - ไฟล์จริง Nov'26 (ทดสอบตัวแกะ 04/12): ทะเบียน 1,424 · CC-รายการ 5,839 · ประวัติ 15,289 · Store Hub 55 · ติดลบ 135 · ซ้ำ 27 กลุ่ม
 - ส่งออก = หัวคอลัมน์เดิมของไฟล์สโตร์ (`stockUsageAoa`) · ไม่รู้ราคา = ช่องว่าง
 
+### ไฟล์ทะเบียน MAX/MIN แบบใหม่ (06/12 · Drive "Store_usage" · คำสั่ง user)
+ช่องนำเข้าเดิม (แท็บ สโตร์) รับได้ทั้ง 2 แบบ — ไม่มีชีต "Stock Usage …" ⇒ `buildMasterImport()` (ไฟล์เดียวกัน · มีเทส)
+- ชีต `ms_usage`: section · objectname · costcenter · material · material_description · bun · price · **min** · current · **max** · status (หัวมีช่องว่างนำหน้าได้)
+- ชีต `ms_ordermin`: material · order_min → `pack_qty` · remark → `order_rule` (ของที่ไม่อยู่ใน ms_usage ไม่สร้างใหม่)
+- `dept_label` = `section` (ACC · PD1 · DIE MTN …) · `status` ในไฟล์ **ไม่นำเข้า** (ระบบคิดเองด้วย `stockStatus`)
+- 🔴 **`current` ว่าง = ไม่ส่ง `on_hand` ⇒ `su_import` ไม่แตะยอดคงเหลือ** (ห้ามตีเป็น 0) · มีตัวเลข = ตั้งยอดผ่าน ledger `count_cc` เหมือนเดิม (ติดลบ → 0 + ลิสต์)
+- CC+MAT ซ้ำ = รวมแถว MAX/MIN สูงกว่า (กฎเดิม) · ราคาไม่ตรง = แถวแรก · MIN > MAX = ขึ้นลิสต์ (นำเข้าตามไฟล์)
+- 🔴 **นำเข้า = upsert ไม่ลบ** — คู่ CC×MAT ที่อยู่ในระบบแต่ไม่อยู่ในไฟล์ คงไว้ (จอเขียนบอก)
+- ไฟล์จริง 06/12: ms_usage 5,439 แถว → ทะเบียน 1,348 · CC-รายการ 5,427 (72 CC) · ซ้ำ 12 กลุ่ม · ราคาไม่ตรง 86 · กติกาสั่งซื้อ 141 ·
+  เทียบของในระบบ (จากไฟล์ Nov'26): ตรงคู่ 5,227 · ใหม่ 200 · ไม่อยู่ในไฟล์ 612 · MIN/MAX เปลี่ยน 799 · current ว่างทั้งไฟล์
+
+## เมนู (06/12 · คำสั่ง user "แผน-สโตร์ : Usage ต่อจากหมวด Store")
+แผน-สโตร์ › หัวข้อย่อย **Usage** (ต่อจาก Store · `NAV_SUB_ORDER` ใน `src/App.jsx`) › **Store Usage** (ชื่อเมนู + หัวเพจ · 06/12 คำสั่ง user "ตั้งชื่อเป็น Store Usage")
+
+## โครงหน้าแบบกิจกรรม (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม")
+ส่วน `?tab=` สลับที่ Sub Bar (ทะเบียน `STORE_USAGE_TABS` ใน `src/utils/navSubTabs.js`) · ส่วนย่อย `?sec=` = Detail Bar (`SECTIONS` ใน `src/pages/StoreUsage.jsx`) · Tool Bar = รีเฟรช + 🔍
+
+| ส่วน | ส่วนย่อย | ไฟล์ |
+|---|---|---|
+| Dashboard | สถานะสต็อก (ทุก CC · มูลค่า) · ใบจอง · ใบขอเบิก (รอเซ็น/รอจ่าย/ตีกลับ) — กดแถว = ไป Edit Data ของ CC นั้น | `StoreUsage.jsx` (`StockOverview`/`DocOverview`) |
+| Edit Data | สต็อกแผนก · ใบจอง · ใบขอเบิก · สโตร์ (su:store) | `StoreUsage.jsx` |
+| History | เบิก-จ่าย (ledger `su_txns` ตามเดือนไทย · ชนเพดาน 1000 แถว = เขียนบอกบนจอ) · ใบที่จบแล้ว (จ่ายแล้ว/ตีกลับ) | `src/pages/storeUsage/history.jsx` |
+| Setting | วัสดุ + รูป · MAX/MIN · ผู้เบิก (ผู้เบิก + Admin ราย CC) · งบ CC | `src/pages/storeUsage/setting.jsx` |
+
+- 06/12 รอบ 2 (user ส่งรูป "กรอบสีเทาตัดออก · Costcenter ค่า Max Min ต้อง Set ตามค่ารายการ · ผู้เบิก เลือก Costcenter สิทธิ์ผู้เบิก"):
+  วัสดุ + รูป ตัดการ์ดตัวเลขออก (เหลือบรรทัดนับ) · **MAX/MIN = ตาราง "รายการ × CC" ทั้งโรงงาน เรียงตามรายการ ไม่ต้องเลือก CC ก่อน** (เลือก CC = กรอง · แสดง 300 แถวแรก ค้นด้วย 🔍) สิทธิ์ตัดสินรายแถวตาม CC ของแถว (`canRow` ใน `StoreUsage.jsx` = ตรรกะ `su_can_minmax`) ·
+  **ผู้เบิก = ฟอร์ม เลือก Cost Center · ชื่อ · สิทธิ์ (ผู้เบิก / Admin งาน)** + ตารางรายชื่อทุก CC · เพิ่มผู้เบิกคนแรกของ CC = ถามยืนยัน (เริ่มจำกัดทันที)
+- 06/12 รอบ 3:
+  · **MAX/MIN เรียงตาม Cost Center แล้วชื่อรายการ** (user ส่งรูปชีต `ms_usage` "ตารางต้องจัดแบบนี้ จัดแบบ costcenter ไม่ได้งง" — **ห้ามกลับไปเรียงตามรายการ**) · คอลัมน์ตามชีต Section · Cost Center · Material · รายละเอียด · หน่วย · ราคา · MIN · คงเหลือ · MAX · สถานะ (คำในชีต Short/Normal… + ไทย) · เส้นคั่นหนาเมื่อขึ้น CC ใหม่
+  · **วัสดุ + รูป เลือกหลายรายการได้** (user "มีแบบเลือกหลายรายการ แล้วอัปรูปได้ไหม เช่น ถุงมือ"): ติ๊กแถว / "เลือกทั้งหมดที่ค้นเจอ" → อัปรูปเดียว (ครอป 1:1) ให้ทุกแถวที่เลือก = ไฟล์เดียว หลายแถวชี้ path เดียวกัน ⇒ ลบไฟล์เก่าเฉพาะที่ไม่มีแถวอื่นชี้แล้ว และหลังอัปเดตแถวครบเท่านั้น · รูปผูกกับรายการวัสดุ (MAT) ทุก CC เห็นรูปเดียวกัน
+
+- ลิงก์เดิม `?tab=stock|booking|request|store` เด้งเข้า Edit Data ส่วนเดิม (replace) · **แก้ MAX/MIN ย้ายจากแท็บสต็อกไป Setting › MAX/MIN แล้ว**
+
+## ผู้เบิก + Admin ราย CC · รูปวัสดุ (06/12 · migration `20261206k_su_members_setting_main.sql` · ✅ ลง MAIN แล้ว 06/12 ผ่าน claude.ai/code · เช็ค policy 4 · fn 3 · su_submit_* มีด่านแล้ว · bucket 1)
+- ตาราง `su_members (cost_center, user_id → profiles, role requester|admin)` · RLS ครบ 4 cmd + GRANT + audit
+- **ผู้เบิก** (user เลือก "ตั้งรายชื่อต่อ CC"): CC ที่มีผู้เบิก ≥1 คน ⇒ ต้องมีชื่อ (ผู้เบิก หรือ Admin ของ CC) จึงเปิดใบจอง/ใบขอเบิกได้ แม้ role มี su:book — ด่าน `su_can_request()` ที่ policy insert ของ `su_bookings`/`su_requests` + แทรกใน `su_submit_booking`/`su_submit_request` (แพตช์ต่อจากด่าน `su_can_write_cc` · ของเดิมสำรองที่ `archive.bk_fn_20261206k_su`)
+  🔴 **CC ที่ยังไม่ตั้งรายชื่อ = พฤติกรรมเดิม** (จอเขียนบอกที่ Setting › ผู้เบิก) — กันทั้งโรงงานเบิกไม่ได้ทันทีที่ลง migration
+- **Admin งาน** (user: "ทีมจะแต่งตั้ง Admin งานนั่นๆ"): แก้ MAX/MIN + ตั้งผู้เบิกของ CC ตัวเอง · ด่าน `su_can_minmax()` ที่ policy insert/update ของ `su_cc_items` = สโตร์ (su:store) · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC (เดิม) · แต่งตั้ง Admin = คีย์ใหม่ **`su:setting`** (seed admin + planner_store)
+- ฝั่งจอ: `src/pages/storeUsage/useSuMembers.js` (`memberRights`/`canEditMinMax` ตรรกะเดียวกับ DB) · อ่านรายชื่อไม่ได้ = เขียนบอก แล้วให้ DB ตัดสิน
+- **รูปวัสดุ** = `su_items.image_path` · bucket `su-public` (อ่านสาธารณะ · เขียน su:store · ≤2 MB webp/jpeg/png) · อัปผ่าน `ImageCropModal` 1:1 640px webp (ขึ้นทะเบียน `UPLOAD_SITES`) · เปลี่ยนรูป = ลบไฟล์เก่าหลังอัปเดตแถวสำเร็จ
+
 ## สถานะ
 - 04/12: โค้ด + migration อยู่ branch `claude/store-usage` · migration apply ที่ MAIN แล้ว 04/12 (user รันใน SQL Editor · เช็ค 9 ตาราง · RLS ครบ · `wf_check_when` คงอยู่) · หน้า `StoreUsageMockup.jsx` = ภาพตัวอย่างจากใบจริง
+- 06/12: ข้อมูลใน MAIN = จากไฟล์ Nov'26 (ทะเบียน 1,424 · CC-รายการ 5,839) · ตัวแกะรับไฟล์ `ms_usage` แล้ว · 06/12 ลงเฉพาะแถวที่ยังไม่มีแล้ว (migration `20261206j_su_master_new_rows_main.sql` · user สั่ง "เพิ่มแถวที่ยังไม่มี" · 200 คู่ + วัสดุ 1 ตัว · เช็ค 6039/1425) · **MIN/MAX ที่ต่างจากไฟล์ 799 คู่ยังเป็นค่าเดิม (ไม่ทับ)** — จะทับให้นำเข้าไฟล์ผ่านจอ (แท็บ สโตร์)
+
+## หน้าตา (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น" → แก้ตาม UI-CONVENTIONS §6.35 / UI-STANDARD)
+- การ์ดตัวเลขทุกแท็บ = `<KpiTile>` · แถบแจ้ง = `<NoticeBar>` · ปุ่ม = `.pg-btn` ไม่มี emoji · แท็บไม่มี emoji
+- ชิปสถานะ = พื้น `toneDim` + ตัวสี (แบบ `/line-stock`) · **ป้ายไทย** หมด / ต่ำกว่า MIN / ถึง MIN รอ PR / เกิน MAX / ปกติ
+  (คำในไฟล์สโตร์ Short/Risk/Wait PR/Over/Normal อยู่ใน tooltip + บรรทัดคำอธิบาย — สูตร `stockStatus` เดิม)
+- **ไม่เลือก CC = ภาพรวมทุก CC** (`StockOverview` / `DocOverview`) กดแถว = ลงไปที่ CC นั้น · ห้ามกลับไปเป็นจอว่าง "เลือก CC ก่อน"
+- แถบกรองเดียว: CC · เดือน (แท็บใบจอง/สโตร์) · สถานะ + ค้นหา (แท็บสต็อก) — state อยู่ที่หน้าแม่
+- รายการ = **ชื่อก่อน · `MAT xxx` ตามหลัง** (`ItemLabel`) · เรียงตามชื่อ

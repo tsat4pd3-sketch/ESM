@@ -123,6 +123,7 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
   · hook ทะเบียนทุกตัวคง default export เดิม (คืนแถวล้วน) + เพิ่ม `use<X>State()` ให้ช่องเลือก
   · อ่านผลล้มต่อคีย์จาก `masterLoadState(key)` ใน `masterCache.js` — **`cachedMaster` ไม่ throw ⇒ รอ `catch` ไม่มีวันรู้**
   · ส่งเข้า prop `loadFail` ของ `<SearchSelect>` (UI-CONVENTIONS §6.26)
+- **`src/utils/mapPool.js`** (05/12) — `await mapPool(list, async (x, i) => …, limit = 6)` แทน `for … await db(x)` เมื่อแต่ละรอบ**ไม่ขึ้นต่อกัน** (update ตำแหน่งบนผังทีละ id ฯลฯ) · ผลเรียงตามลำดับเดิม · error แรก = หยุดหยิบตัวใหม่แล้วโยนออก · 🔴 ห้ามใช้กับงานที่ลำดับมีผล (เลขรันนิ่ง · CAS ต่อเนื่อง · รอบถัดไปอ่านค่ารอบก่อน) และลูปที่ต้องจับ error รายแถว (เช่น 23505 ซ้ำ) · ใช้แล้วที่ย้อน (undo) ของ TransportMapEditor · FactoryMap · MtnMachineLayout · DieLayout · RackMap
 
 ## 📂 หน้าที่แยกแท็บเป็นไฟล์ในโฟลเดอร์ย่อย (refactor รอบ D · 2026-12-04)
 
@@ -189,3 +190,8 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 ย้ายไฟล์ลงโฟลเดอร์ย่อย: `import('../x')` แบบ dynamic (โหลดตอนกดปุ่ม) ต้องปรับ path ด้วย — สแกน import บนหัวไฟล์อย่างเดียวไม่พอ (เจอ 2 จุดใน ExportTab)
 - harness `audit/vite.audit.mjs`: alias `supabaseClient` จับทั้ง path แล้ว — เดิมไฟล์ในโฟลเดอร์ย่อย (`../../supabaseClient`) ได้ path พัง
+
+## 📦 xlsx (SheetJS) มาจาก CDN ทางการ ไม่ใช่ npm (2026-12-04)
+- `package.json` ชี้ `"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"` — SheetJS เลิกออกเวอร์ชันบน npm ตั้งแต่ 0.18.5 (มีช่องโหว่ high 2 ตัว: prototype pollution + ReDoS)
+- 🔴 **ห้าม `npm install xlsx` / `npm i xlsx@latest`** — จะได้ 0.18.5 ตัวมีช่องโหว่กลับมา · อัปเกรดให้เปลี่ยน URL เป็นเวอร์ชันใหม่จาก https://cdn.sheetjs.com
+- ทุกจุดยังโหลดแบบ `await import('xlsx')` (ไม่เข้าบันเดิลหลัก) · API ที่ใช้ (`read`/`writeFile`/`utils.*`) ไม่เปลี่ยนจาก 0.18.5

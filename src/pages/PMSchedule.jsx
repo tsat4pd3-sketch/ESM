@@ -35,6 +35,7 @@ import { filterPlanRows } from '../utils/pmPlanFilter'
 import { resolveJig } from '../utils/qrCode'
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import { localDateStr } from '../utils/workDate';
 // role ที่ควรขึ้นก่อนตอนเลือก "ผู้ที่ตกลงเลื่อนด้วย" (prefer ไม่ restrict — ตกลงทางโทรศัพท์กับใครก็พิมพ์ได้)
 const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 
@@ -70,7 +71,7 @@ function atMidnight(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x
 function daysBetween(from, to) { return Math.round((atMidnight(to).getTime() - atMidnight(from).getTime()) / 86400000) }
 function dayKey(d) { const x = atMidnight(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}` }
 // 'YYYY-MM-DD' จากเวลา local — ห้ามใช้ toISOString() (คืน UTC → เที่ยงคืนไทยกลายเป็นวันก่อนหน้าเสมอ · ดู CLAUDE.md "Date/Time Utilities")
-function ymd(d) { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
+function ymd(d) { return localDateStr(new Date(d)) }   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 const fmtDay = (d) => new Date(d).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' })
 
 const S = {

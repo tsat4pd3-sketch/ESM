@@ -1,0 +1,78 @@
+# 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03)
+
+> โหลดเฉพาะเมื่อแตะโมดูลนี้ · ยกจากเว็บ TSAT4 Activity "SMF" 2026-11-28 (loop smf01) · ข้อมูล MAIN ตาราง `act03_*` · เขียน = `act_smf:manage`
+
+## โครงหน้า
+- Sub Bar `?tab=` Dashboard / Edit Data / Setting · Detail Bar `?sec=` (ป้ายใน `src/pages/activitySmf/labels.js`)
+- ตาราง/ฟอร์ม = ของกลาง 5S (`Table5s` · `FormModal` ใน `src/pages/activity5s/setting.jsx`) — ห้ามก๊อปแยก
+- รอบ 1 (28/11): Setting กลยุทธ์ · โครงการ · ทีม · แผนงาน · รอบ 2: Edit Data ผลงานรายเดือน + Work Flow Automation
+
+## 🗺️ Layout โรงงาน — หมุดจุดโปรเจคบนผัง (2026-12-05 · คำสั่ง user · user เลือก "ต่อยอดผังโรงงานเดิม")
+- **Dashboard → Layout โรงงาน** (ส่วนแรก · `layout.jsx`): รูปผังรวมโรงงาน + กรอบไลน์ **ชุดเดียวกับ `/factory-map`** (`factory_map` / `factory_line_regions` · อ่านอย่างเดียว · ระบบพิกัด % เดียวกัน) + หมุดจุดโปรเจค
+  · `/factory-map` มีปุ่ม "🏭 โปรเจค Smart Factory" พามาหน้านี้ (ไม่ได้วาดหมุดบนผังรวม — แท็บของผังรวมเป็นการระบายสีกรอบไลน์ หมุดไม่เข้าโครงนั้น)
+- **ตาราง (MAIN · migration `20261205d_act03_site_action_main.sql`):**
+  · `act03_site` จุดติดตั้ง รายปี · `project_code` = `act03_project.code` ของปีนั้น (จับคู่ด้วยข้อความ) · `x`/`y` = % ของรูปผัง (ว่างทั้งคู่ = ยังไม่วาง · CHECK คู่กัน) · สถานะ Plan/Install/Running/Hold · KPI ชื่อ/หน่วย/เป้า/ทิศทาง
+  · `act03_site_kpi` ค่า KPI รายเดือน (PK จุด+เดือน · `upsert onConflict act_site,month`)
+  · `act03_action` Action ของจุด · Done ต้องมี `done_on` (CHECK) · FK `on delete restrict` ⇒ ลบจุดที่มี Action ไม่ได้ (ลบ Action ก่อน)
+- **หมุด** = วงกลม + ป้ายใต้ · **ไอคอน = โครงการ** (📈 oee · ⚡ energy · 📷 vision · 🔧 tpm/🔁 workflow ไม่มีหมุด) · **สี = สถานะ** ตัดสินที่ `pinState()` (`sites.js`) ที่เดียว:
+  หยุด/KPI ล่าสุดไม่ถึงเป้า = แดง · Action เกินกำหนด = เหลือง · ใช้งานจริง = เขียว · ที่เหลือ = ฟ้า · ผิดปกติต้องมีเหตุผลเป็นข้อความเสมอ
+- **วางหมุด** (`act_smf:manage`) — ⚠️ 06/12 ย้ายไป **Setting → Layout** แล้ว (Dashboard = ดู + คลิกเข้าอย่างเดียว · ดูหัวข้อ Std OEE ข้างล่าง) · จุดที่ยังไม่วาง = กล่อง "ยังไม่วางบนผัง" (ห้ามหายเงียบ) · ทะเบียนจุดเพิ่ม/แก้ที่ **Setting → จุดโปรเจค** (ไลน์ใช้ `LineSelect` ผ่านช่องชนิด `line` ของ `FormModal`)
+- **กดหมุด = Dashboard ย่อย** (`?site=<id>` · `siteBoard.jsx`) สลับ `?view=monitor|action`:
+  · Monitor = ข้อมูลจุด · KPI 12 เดือนเทียบเป้า (`kpiJudge` · ไม่มีเป้า/ค่า = เทา ห้ามเดาเขียว) · สรุป Action (`actionSummary` · ไม่มีงาน = "–" ไม่ใช่ 0%) · ทางลัด OEE สดของไลน์ (`/line-oee?line=`)
+  · Action = เพิ่ม/แก้ไข/ลบ (checkWrite/checkWriteRows · ลบถามยืนยัน) · "เกินกำหนด" คิดสดจาก `getWorkDate()`
+- เทส `src/pages/activitySmf/__tests__/sites.test.mjs`
+
+## 📈 จุดโปรเจค OEE รายไลน์ — 5 ตัวชี้วัดของบริษัท (2026-12-06 · คำสั่ง user · loop smf01)
+"oee ที่สร้างหน้า คือ เอา PD1 ก่อน · 1 ไลน์ Stamping 800Ton เครื่องจักร 5 โรบอท 7 รองรับงาน 99 รายการ · ในบริษัทวัดค่าคือ Man Power, SPH, Downtime, Quality, SMED"
+- หมุด OEE ที่ผูกไลน์ (`project_code='oee'` + `line_name`) → มุมมอง Monitor ขึ้นแผง `oeeLinePanel.jsx` ก่อนแผงเดิม · **อ่านอย่างเดียว ไม่มีช่องกรอกชุดที่ 2**
+- สูตร `oeeLine.js` (+เทส 6 ข้อ) · ตัวโหลด `useOeeLine.js` (DR กะ/downtime/ใบผลิต ผ่าน fetchByIds · Main เช็คชื่อ)
+- นิยามที่ user เคาะ (06/12):
+  - **OEE** = ถ่วง shift_min (A·P·Q ถ่วงแบบ obeya_year_rollup — ห้ามเฉลี่ย % ตรงๆ)
+  - **SPH = Stroke/ชม.** = Σ qty_actual ต่อ MAT ยุบคู่ RH/LH (`collapsePairShots` + `loadPairMap`) ÷ เวลาเดิน (เวลากะ × %A)
+  - **Man Power** = คนที่เช็คชื่อ "มา" ที่จุดงานของไลน์ (`assigned_line` ∈ `workstations.line_id`) ต่อกะที่เปิดผลิต เทียบ `stdOwnOf` + ชิ้น/คน-ชม. · กะไม่มีเช็คชื่อ = ไม่นับ (จอเขียนบอก x/y กะ)
+  - **Downtime** = นาทีเต็ม `duration_min` + ตารางตามประเภท
+  - **Quality** = PPM (`ppmOf`) + %Q · **SMED** = นาที/ครั้ง ของ downtime ที่ทะเบียนจัดกลุ่ม `six_big_loss='setup'` (ห้ามจับชื่อประเภท)
+- สีตัดสิน: OEE · PPM เทียบ `kpi_definitions` ของส่วนงานไลน์ผ่าน `scoreDef` · ตัวอื่น "ยังไม่ตั้งเป้า" (เทา) จนกว่าจะใส่ที่ Obeya
+- ข้อสังเกตข้อมูล (`dataNotes`) ขึ้นบนจอ: %P ชน 100 ≥20% ของกะ · ปีนี้ไม่มีของเสียเลย · เช็คชื่อไม่ครบ · ไม่มีกลุ่ม setup
+- หมุดแรก: `OEE LINE A (800 Ton) · PD1` (act03_site 9a5ea5a4… · ตั้งโดย smf01 06/12 · พิกัด = กลางกรอบไลน์บนผัง)
+- ⚠️ กลุ่ม setup ของทะเบียนรวม "ปรับแม่พิมพ์ / ปรับ Clearance" ด้วย (Setup **& Adjustment** ตาม 6 Big Losses) ⇒ SMED เฉลี่ยรวมการปรับ · อยากได้เฉพาะเปลี่ยนแม่พิมพ์ = ย้ายประเภทนั้นออกจากกลุ่ม setup ที่ทะเบียน (กระทบกราฟ 6 Big Losses ด้วย)
+
+## 📈 จอ Std OEE + Setting › Layout + โครงการ Energy (2026-12-06 · คำสั่ง user · loop smf01)
+user: "Dashboard จะเป็น Layout โรงงาน คลิกเข้าไปจะเป็น OEE · Smart : OEE, Energy, Vision · Setting : Layout เพิ่มจุดสัญลักษณ์ · เชื่อม PLC ผ่าน Node-RED, HTTP · สร้างหน้า Std OEE ก่อน (ใกล้เคียง OEE 800Ton เดิม)"
+user เคาะ 4 ข้อ: ① ข้อมูลจากรายงานผลิตก่อน (PLC เติมทีหลัง จอไม่เปลี่ยน) ② อัปรูปไลน์ + ปักจุดเครื่อง (ไฟ = downtime เปิดค้างตอนนี้) ③ เพิ่มโครงการ Energy 2026 ④ วางหมุดย้ายไป Setting › Layout
+- **หมุดมีเฉพาะ OEE · Energy · Vision** — `PIN_PROJECTS` / `isPinProject()` (`stdOee.js`) ที่เดียว · ทะเบียนจุด (Setting → จุดโปรเจค) เลือกได้เฉพาะ 3 โครงการนี้
+- **กดหมุด OEE → `?view=oee` (ค่าเริ่ม) = จอ Std OEE** (`stdOeePanel.jsx`) · Monitor (ตัวชี้วัดรายปี) / Action ยังอยู่
+  · ซ้ายบน OEE วง + A/P/Q เทียบเป้า (`oee_targets` ไลน์→สายบน · ไม่มี = 90×90×99 + เขียนบอก) · SPH เป้า/จริง · Break Down นาที
+  · ขวาบน Live machine status = รูปไลน์ + ไฟจุดเครื่อง (`machineStates`) · ใบหยุดที่ชี้เครื่องไม่ตรงจุดไหน (เช่นลงที่แม่พิมพ์) = เขียน "หยุดอยู่ที่ …"
+  · ล่าง PART DATA + 4 กราฟ `StdBarChart` (Production Planning % ของแผน · Production Time นาทีต่อชนิด · Die Change นาที/ครั้ง + เป้า `smed_target_min` · Production Speed SPH ต่อพาร์ท) + ไทม์ไลน์กะเช้า 08–20 / ดึก 20–08
+- **สูตร** `stdOee.js` (เทส `__tests__/stdOee.test.mjs`) · ตัวโหลด `useStdOee.js` (useLiveBoard · topic `smf-std-oee`)
+  · 🔴 OEE/A/P/Q = `computeLiveOee` (กะเปิด · อาร์กิวเมนต์ชุดเดียวกับ /line-oee) / ค่า stamp (กะปิด) — **ไฟล์นี้ไม่คิด OEE**
+  · ยอดผลิต `producedTotalCount` · แผน `orderPlanQty` · ชิ้น→จังหวะ `collapsePairShots` · หมวด DT `dtCategoryOf` · ช่วงพัก `breakIntervalsIn` (กะที่ไม่รู้เวลาเลิก = ไม่วางพักแบบ `shift_end`)
+  · ชนิดบนไทม์ไลน์ (`dtKind`): six_big_loss `setup` = DIES CHANGE · หมวด planned = BREAK ON PLAN · `breakdown` = BREAKDOWN (แดง · กระพริบที่จุดเครื่อง) · ที่เหลือ = OTHER STOP
+  · SPH จริง = จังหวะ ÷ ชม.เดิน (runMin ของสูตร OEE) · เป้า = จังหวะ ÷ Σ(จังหวะ×CT) · พาร์ทไม่มี CT ตัดออกจากเป้า + เขียนชื่อ
+  · ยังไม่มี: MAINTENANCE / PRODUCTION PREPARE / NETWORK DISCONNECT (มาพร้อม PLC) · ปุ่ม Maintenance/Edit Part/NG ของจอเดิม → ใช้ลิงก์ไป /daily-report
+- **Setting → Layout** (`layoutSetting.jsx`): ① หมุดบนผังโรงงาน (ย้ายมาจาก Dashboard) ② รูปไลน์ของจุด → `act03_site.line_image` (บีบ `compressLayoutImage` · `act-public/smf/line/<act_site>/…` · ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) ③ จุดเครื่อง = เลือกจากทะเบียน DR `machines` ของไลน์ (equipment_kind machine · active) → คลิกบนรูป → `act03_site_point` (upsert `act_site,machine_no`)
+- **ตาราง/คอลัมน์ (MAIN · migration `20261206g_act03_std_oee_main.sql`):** `act03_site.line_image` · `act03_site.smed_target_min` · `act03_site_point` (RLS แบบ act03 · `act_smf:manage`) · โครงการ `energy` "Smart Energy" ปี 2026 · storage policy `act_public_smf_*` (เขียนใต้ `smf/` ด้วย `act_smf:manage`)
+- 🔌 **PLC (Node-RED → HTTP) รอบถัดไป** ตาม `docs/SCADA_REALTIME_DESIGN.md` — เติมสถานะ/จังหวะที่ `useStdOee.js` · จอไม่เปลี่ยน · ห้ามให้ PLC คิด OEE
+
+## 📑 เมนูหน้าตาม PowerPoint "Production - 800Ton - Menu" (2026-12-06 · คำสั่ง user · loop smf01)
+user 06/12: *"พอกดแล้ว OEE 800Ton ก็จะมีหน้าตาม Power point มีหน้าตามหัวข้อ power point"* (Smart Factory 07.07.22.pptx)
+- PowerPoint มี 84 สไลด์ = **5 หน้า** (ตรวจภาพครบ 06/12): LineMonitorOEE · Production-Summary · DiesChange-Time-Standard · Edit-Downtime (BREAKDOWN) · Summary-Overall
+- จุด OEE กดหมุดแล้วมุมมอง = **Line Monitor OEE** (จอ Std OEE เดิม) · **Production-Summary** · **Dies Change Time Standard** · **Breakdown** · **Summary Overall** · Monitor · Action (`?view=oee|summary|dies|breakdown|overall|monitor|action`)
+- 🏭 800Ton = ไลน์ต้นแบบ (user 06/12) → ขยายไป 600Ton/ไลน์อื่น = เพิ่มจุด OEE ผูกไลน์ใน Setting · **ห้ามฝังชื่อไลน์ในโค้ด** (ทุกหน้าอ่าน `site.line_name`)
+- ช่วงวันที่ผูก URL `?from=&to=` ใช้ร่วม 2 หน้า · **สูงสุด 31 วัน** (ต้องคิดทีละกะ · ตัดแล้วเขียนบอก) · กะที่ยังเปิดไม่อยู่ในรายงาน (เขียนบอกจำนวน)
+- **Production-Summary** ("รายงานการบันทึกข้อมูลรายวัน") = 1 แถวต่อ กะ × พาร์ท จาก **`computeSessionOee().byProduct`** (ตัวเดียวกับ /oee-analytics · ไม่มีสูตรใหม่)
+  · เวลาทั้งหมด = ช่วงที่พาร์ทวิ่ง · เวลารับภาระงาน = `netAvailMin` · สูญเสียในแผน = ช่วง − รับภาระ (พักนโยบาย + หยุดในแผน) · นอกแผน = รับภาระ − เดินจริง
+  · แถวรวม = ตัวตั้งรวม ÷ ตัวหารรวม (`summaryTotals`) · พาร์ทเดินพร้อมกัน (`overlap`) = ⧉ + เขียนว่าแถวรวมบวกเป็นภาพรวมไลน์ไม่ได้ · ไม่รู้ CT = ไม่อยู่ในตาราง + เขียนจำนวนชิ้น
+  · ค้น SAP No/Part No/ชื่อ · **Export CSV** = `downloadCsvDoc('csv_smf_prod_summary', …)` (ลงทะเบียน doc_forms ด้วย `20261206h_smf_prod_summary_csv_main.sql`)
+  · ⚠️ `dr_products` **ไม่มีช่อง Model** ⇒ ไม่มีคอลัมน์ Model (เขียนบอกบนจอ · ห้ามเติมขีดหลอก) — จะมีต้องเพิ่มช่องในทะเบียนพาร์ทก่อน
+- **Dies Change Time Standard** = 1 แถวต่อการเปลี่ยนแม่พิมพ์ (downtime `six_big_loss = setup`) · Actual = นาทีของใบ ·
+  **standard = `setupMinutes()` (`utils/pressSetup.js`)** จากกฎ `press_setup_rules` (`resolveSetupRule` ไลน์) + ความสูงแม่พิมพ์ `die_sets`→`equipment_die` (เฉพาะชุดที่ผูก MAT แล้ว)
+  · เปลี่ยน "จาก" = ใบผลิตก่อนหน้าที่เป็นพาร์ทอื่น · ไม่มีกฎ / ไม่รู้ต้นทาง = standard ว่าง + หมายเหตุ (**ห้าม 0**) · ไม่รู้ความสูง = เวลาฐาน + หมายเหตุ "ต่ำกว่าจริง"
+- **Breakdown** (Edit-Downtime เดิม) = รายการ downtime ของไลน์ (รวมกะที่ยังเปิด) · แท็บ = **6 Big Loss** จาก `dr_downtime_types.six_big_loss` (+ ยังไม่จัดหมวด) · ปุ่มย่อย = ชื่อประเภท downtime (อื่นๆ ไว้ท้าย `isVague`)
+  · กลุ่มเก่า 8 กลุ่ม (Machine breakdown/Robot tool/Vaccum/Dies repair/Quality/Support/Dies change/Other) **ไม่มีในทะเบียน ESM ⇒ ไม่เดาจับคู่**
+  · 🔴 **ดูอย่างเดียว** — บันทึก/แก้ downtime ที่ Daily Report ที่เดียว (ปุ่มลิงก์ไป) · Export = `csv_smf_breakdown` (`20261206i_smf_breakdown_csv_main.sql`)
+- **Summary Overall** "รายงานสรุปเวลาที่มีทั้งหมด" = แถบ Operation/Plan Loss/Loss + ตารางสูญเสียนอกแผน/ในแผน ราย**ประเภท downtime** (นาทีเต็ม · ครั้ง · MTTR = นาที÷ครั้ง · `lossTables`) + ตารางเวลาในการทำงาน (`timeSummary` = ผลรวม `computeSessionOee` รายกะที่ปิดแล้ว)
+  · 🔴 2 ชุดตัวเลขคนละคำถาม (นาทีเต็ม vs ฐานเวลา OEE ที่หักพักไม่ซ้ำ) — **ห้ามเอามาลบกัน** · ค้น SAP No กรองเฉพาะตารางสาเหตุ
+- ไฟล์: `prod800.js` (กฎล้วน + เทส `__tests__/prod800.test.mjs`) · `useProd800.js` (ตัวโหลด) · `prod800Panel.jsx` (2 หน้า) · mock `downtime_logs` แถว 3, 7 = Set up (ห้ามถอด)
+- ยังไม่ทำ (ปุ่มบนหน้า Line Monitor ใน PowerPoint — ไม่มีภาพหน้าปลายทางในสไลด์): Maintenance Start/Stop · Edit Part · Production Planning · NG record — ของเดิมอยู่ที่ /daily-report · /products · /production-plan

@@ -16,6 +16,8 @@ export const ROLES = [
   { value: 'standard', label: 'ทีมมาตรฐาน' },
   { value: 'academic', label: 'ทีมวิชาการ' },
   { value: 'auditor',  label: 'ทีมตรวจ' },
+  { value: 'audit_lead',   label: 'หัวหน้าทีมตรวจ' },
+  { value: 'audit_deputy', label: 'รองหัวหน้าทีมตรวจ' },
   { value: 'pr',       label: 'ประชาสัมพันธ์' },
   { value: 'owner',    label: 'ผู้รับผิดชอบพื้นที่' },
 ];
@@ -35,11 +37,15 @@ export const STATUS = [
 export const S_GROUPS = ['1S', '2S', '3S', '4S', '5S'];
 export const S_GROUP_LABEL = { '1S': 'สะสาง', '2S': 'สะดวก', '3S': 'สะอาด', '4S': 'สร้างมาตรฐาน', '5S': 'สร้างวินัย' };
 export const AUDIT_TEAMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+/* 05/12 รอบ 2: หัวหน้า/รองหัวหน้าทีมตรวจ A–I = ผู้ตรวจของทีมนั้นด้วย + วางแผนตรวจของทีมตัวเอง (policy `act02_audit_plan_team_write`) */
+export const AUDITOR_ROLES = ['auditor', 'audit_lead', 'audit_deputy'];
+export const isAuditorRole = (role) => AUDITOR_ROLES.includes(role);
 
 /* Detail Bar ของแต่ละส่วน (Sub Bar ?tab=) — Setting รอบ 1 · Dashboard รอบ 2 (27/11) · Edit Data รอบถัดไป */
 export const DASH_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'summary',  label: 'ภาพรวม' },
+  { key: 'follow',   label: 'สถานะติดตาม' },   // 05/12 รอบตรวจ · Issue · ปัญหามาตรฐาน · อบรม (`follow5s.jsx`)
   { key: 'ranking',  label: 'อันดับ' },
   { key: 'auditor',  label: 'ผู้ตรวจ' },
   { key: 'schedule', label: 'แผนงาน' },
@@ -47,6 +53,15 @@ export const DASH_SECTIONS = [
 ];
 /* 28/11 (คำสั่ง user "เกณฑ์ผ่าน เปลี่ยนเป็น กลยุทธ์"): กลยุทธ์ = อัปโหลด PDF 16:9 ≤ 5 หน้า (ของกลาง useStrategySetting) · อยู่หน้าแรกแบบ Dashboard
    · เกณฑ์ผ่าน (act02_setting pass_self/pass_committee) ยังอยู่ในฐาน — Dashboard อ่านค่าเดิม แต่ไม่มีหน้าแก้แล้ว */
+/* 05/12 Edit Data: ตรวจประเมิน Self | Committee (ใบตรวจแยกประเภท) · Issue (ติดตามแก้ไข) · แจ้งปัญหามาตรฐาน (ทีมมาตรฐาน) · อบรมพนักงานใหม่ (ทีมวิชาการ) */
+export const EDIT_SECTIONS = [
+  { key: 'self',      label: 'ตรวจประเมิน: Self' },
+  { key: 'committee', label: 'ตรวจประเมิน: Committee' },
+  { key: 'issue',     label: 'Issue' },
+  { key: 'std',       label: 'แจ้งปัญหามาตรฐาน' },
+  { key: 'training',  label: 'อบรมพนักงานใหม่' },
+];
+export const AUDIT_SEC_TYPE = { self: 'SELF', committee: 'COMMITTEE' };
 export const SETTING_SECTIONS = [
   { key: 'strategy',  label: 'กลยุทธ์' },
   { key: 'area',      label: 'พื้นที่' },
@@ -63,7 +78,7 @@ export const teamKey = (r) => ['act02', r.year, r.employee_code, r.role, r.team 
 
 /* หน่วยงานย่อยตามบทบาท (กติกาเดิมของ Core) · ประธาน/รอง/ผู้ดูแล เลือกเอง */
 export const unitOfRole = (role, picked) =>
-  ['standard', 'academic', 'pr'].includes(role) ? role : ['auditor', 'owner'].includes(role) ? 'audit' : (picked || null);
+  ['standard', 'academic', 'pr'].includes(role) ? role : [...AUDITOR_ROLES, 'owner'].includes(role) ? 'audit' : (picked || null);
 
 /* 👥 โครงทีม 5ส (29/11 คำสั่ง user): ส่วน 1 คณะกรรมการ (unit ว่าง) = ประธาน · รองประธาน · ผู้ประสานงาน · ที่ปรึกษา
    ส่วน 2 ทีมย่อย 4 ทีม = หัวหน้าทีม (chairman) · รองหัวหน้าทีม (vice) · สมาชิก (บทบาทประจำทีม)
@@ -81,7 +96,8 @@ export const rolesForUnit = (unit) => (!unit
   ? [{ value: 'chairman', label: 'ประธาน' }, { value: 'vice', label: 'รองประธาน' }, { value: 'admin', label: 'ผู้ประสานงาน' }, { value: 'advisor', label: 'ที่ปรึกษา' }]
   : [{ value: 'chairman', label: 'หัวหน้าทีม' }, { value: 'vice', label: 'รองหัวหน้าทีม' },
     ...(unit === 'audit'
-      ? [{ value: 'auditor', label: 'สมาชิกตรวจประเมิน' }, { value: 'owner', label: 'สมาชิกรับผิดชอบพื้นที่' }]
+      ? [{ value: 'auditor', label: 'สมาชิกตรวจประเมิน' }, { value: 'audit_lead', label: 'หัวหน้าทีมตรวจ (A–I)' }, { value: 'audit_deputy', label: 'รองหัวหน้าทีมตรวจ (A–I)' },
+        { value: 'owner', label: 'สมาชิกรับผิดชอบพื้นที่' }]
       : [{ value: MEMBER_ROLE[unit] || 'standard', label: 'สมาชิก' }])]);
 /** ป้ายบทบาทในตาราง (ตามทีม) */
 export const roleLabel5 = (role, unit) => rolesForUnit(unit || '').find(r => r.value === role)?.label

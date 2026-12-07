@@ -3,18 +3,20 @@
    · 1 แถว / กิจกรรม / ปี (act_strategy คีย์ activity+year) · ตารางประวัติทุกปี + พรีวิว e-book ของปีที่เลือก
    · Tool Bar: ➕ เพิ่ม = ปีใหม่ (เลือกปี → เลือก PDF) · ✏️ แก้ไข = เปลี่ยนไฟล์ของปีที่เลือก · 🗑 ลบ = ลบปีที่เลือก
      · 📤 ดาวน์โหลด (ปุ่ม export) = PDF ของปีที่เลือก · 📥 อัปโหลด (ปุ่ม import) = เลือกปี → PDF (ปีที่มีแล้ว = ถามก่อนทับ)
-   · ตรวจไฟล์เดิม: PDF · ≤ 20 MB · 1–5 หน้า · 16:9 · ไฟล์เก่าของปีเดียวกันลบหลังแถวใหม่บันทึกสำเร็จเท่านั้น */
+   · ตรวจไฟล์เดิม: PDF · ≤ 20 MB · 1–5 หน้า · 16:9 · ไฟล์เก่าของปีเดียวกันลบหลังแถวใหม่บันทึกสำเร็จเท่านั้น
+   · ✂️ 06/12 ไฟล์เกิน 5 หน้า / มีหน้าไม่ใช่ 16:9 ⇒ เปิด `PdfPagePicker` ให้เลือก ≤ 5 หน้า แล้วอัป PDF ที่ประกอบใหม่ (`buildPdfFromPages`) */
 import { useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { Book } from '../components/StrategyBook';
+import PdfPagePicker from '../components/PdfPagePicker';
 import { tr } from './i18n';
 import { uploadOpts } from './storageUpload';
 import { checkWrite, checkWriteRows } from './dbWrite';
 import { askConfirm } from './askConfirm';
 import { actorFields } from './actorStamp';
 import { fmtDateTime, yearDisplay } from './dateFormat';
-import { STRATEGY_BUCKET as BUCKET, assertStrategyPdf, defaultStrategyYear, downloadStrategy, useStrategies } from './strategyPdf';
+import { STRATEGY_BUCKET as BUCKET, STRATEGY_MAX_PAGES, assertStrategyPdf, buildPdfFromPages, closePdf, inspectPdf, needsPagePick, defaultStrategyYear, downloadStrategy, pageImagePaths, uploadStrategyPages, useStrategies } from './strategyPdf';
 
 const th = { padding: '6px 10px', fontSize: 12, textAlign: 'left', borderBottom: '1px solid var(--border)' };
 const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)' };
@@ -28,6 +30,7 @@ function useStrategySetting(code, title, canEdit) {
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState(null);
   const [ask, setAsk] = useState(null);   // { year, label } = หน้าต่างเลือกปีก่อนอัปโหลด
+  const [picker, setPicker] = useState(null);   // { file, year, pdf, pages } = หน้าต่างเลือกหน้า
   const thisYear = new Date().getFullYear();
   const year = s.rows.some(r => r.year === pick) ? pick : defaultStrategyYear(s.rows);
   const row = s.rows.find(r => r.year === year) || null;
@@ -36,7 +39,7 @@ function useStrategySetting(code, title, canEdit) {
     if (!row || !await askConfirm(`${tr('ลบเอกสารกลยุทธ์')} ${title} ${tr('ปี')} ${yearDisplay(row.year)} "${row.file_name || 'PDF'}" ?`)) return;
     const res = await supabase.from('act_strategy').delete().eq('activity', code).eq('year', row.year).select('activity');
     if (!checkWriteRows(res, tr('ลบกลยุทธ์'))) return;
-    if (row.file_path) { const rm = await supabase.storage.from(BUCKET).remove([row.file_path]); checkWrite(rm, tr('ลบไฟล์ PDF')); }
+    if (row.file_path) { const rm = await supabase.storage.from(BUCKET).remove([row.file_path, ...pageImagePaths(row)]); checkWrite(rm, tr('ลบไฟล์ PDF')); }
     toast.success(`${tr('ลบเอกสารกลยุทธ์ปี')} ${yearDisplay(row.year)} ${tr('แล้ว')}`);
     setPick(null); s.reload();
   };
@@ -58,10 +61,36 @@ function useStrategySetting(code, title, canEdit) {
       }], { onConflict: 'activity,year' }).select('activity');
       if (!checkWriteRows(res, tr('บันทึกกลยุทธ์'))) { await supabase.storage.from(BUCKET).remove([path]); return; }
       /* ไฟล์เก่าของปีเดียวกัน: ลบหลังแถวใหม่บันทึกสำเร็จแล้วเท่านั้น (ลบพลาด = ไฟล์ค้าง ไม่กระทบจอ) */
-      if (old?.file_path && old.file_path !== path) await supabase.storage.from(BUCKET).remove([old.file_path]);
+      if (old?.file_path && old.file_path !== path) await supabase.storage.from(BUCKET).remove([old.file_path, ...pageImagePaths(old)]);
+      /* 📺 รูปหน้าสำเร็จสำหรับจอ TV (Cr94 รัน pdfjs ไม่ได้) — ล้ม = จอคอมยังเปิดได้ · ผู้ดูแลเปิดดูครั้งถัดไประบบอัปให้อีกรอบ */
+      const img = await uploadStrategyPages(path, await f.arrayBuffer());
+      if (!img.ok) toast.error(`${tr('เตรียมรูปสำหรับจอ TV ไม่สำเร็จ (จอคอมเปิดได้ปกติ)')}: ${img.err}`);
       toast.success(`${tr('บันทึกกลยุทธ์ปี')} ${yearDisplay(y)} · ${ok.pages} ${tr('หน้า')}`);
       setPick(y); s.reload();
     } finally { setBusy(false); }
+  };
+
+  /* ไฟล์ที่เลือกมา: ≤ 5 หน้าและ 16:9 ทุกหน้า = อัปเลย · ไม่งั้นเปิดหน้าต่างเลือกหน้า */
+  const prepare = async (f, y) => {
+    setBusy(true);
+    let r;
+    try { r = await inspectPdf(f); } finally { setBusy(false); }
+    if (r.error) { toast.error(tr(r.error)); return; }
+    if (!needsPagePick(r.pages)) { closePdf(r.pdf); upload(f, y); return; }
+    if (!r.pages.some(p => p.wide)) { closePdf(r.pdf); toast.error(tr('PDF นี้ไม่มีหน้าสัดส่วน 16:9 (แนวนอน) เลย')); return; }
+    setPicker({ file: f, year: y, pdf: r.pdf, pages: r.pages });
+  };
+  const closePicker = () => { closePdf(picker?.pdf); setPicker(null); };
+  const confirmPick = async (nums) => {
+    if (!picker) return;
+    setBusy(true);
+    let out;
+    try { out = await buildPdfFromPages(picker.pdf, nums, picker.file.name); }
+    catch (e) { toast.error(`${tr('สร้าง PDF จากหน้าที่เลือกไม่สำเร็จ')}: ${e?.message || e}`); setBusy(false); return; }
+    const y = picker.year;
+    closePicker();
+    setBusy(false);
+    upload(out, y);
   };
 
   /* เลือกไฟล์ให้ปี y · ปีที่มีเอกสารแล้วจากปุ่มเพิ่ม/อัปโหลด = ถามก่อนทับ */
@@ -91,9 +120,10 @@ function useStrategySetting(code, title, canEdit) {
   const body = (
     <>
       <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-label={tr('ไฟล์ PDF กลยุทธ์')}
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && target.current) upload(f, target.current); }} />
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && target.current) prepare(f, target.current); }} />
       {s.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{s.err}</div>}
       {busy && <div style={{ fontSize: 13, color: 'var(--blue)' }}>{tr('กำลังตรวจและอัปโหลด PDF…')}</div>}
+      {picker && <PdfPagePicker pdf={picker.pdf} pages={picker.pages} fileName={picker.file.name} max={STRATEGY_MAX_PAGES} busy={busy} onCancel={closePicker} onConfirm={confirmPick} />}
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้กลยุทธ์')}</div>}
       {/* ประวัติรายปี (คลิกแถว = เลือกปี · ดับเบิลคลิก = ดาวน์โหลด) */}
       <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden', flexShrink: 0 }}>
@@ -104,7 +134,7 @@ function useStrategySetting(code, title, canEdit) {
           </tr></thead>
           <tbody>
             {s.loading ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</td></tr>
-              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด ➕ เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 ไม่เกิน 5 หน้า · ไม่เกิน 20 MB)')}</td></tr>
+              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด ➕ เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
               : s.rows.map(r => {
                 const on = r.year === year;
                 return (
@@ -121,7 +151,7 @@ function useStrategySetting(code, title, canEdit) {
           </tbody>
         </table>
       </div>
-      {row && <Book key={row.url} url={row.url} title={`${title} ${yearDisplay(row.year)}`} />}
+      {row && <Book key={row.url} row={row} title={`${title} ${yearDisplay(row.year)}`} />}
       {ask && (
         <div className="overlay">
           <div className="modal" role="dialog" aria-label={tr(ask.label)} style={{ maxWidth: 380 }}>
@@ -132,7 +162,7 @@ function useStrategySetting(code, title, canEdit) {
                 {years.map(y => <option key={y} value={y}>{yearDisplay(y)}{s.rows.some(r => r.year === y) ? ` · ${tr('มีเอกสารแล้ว')}` : ''}</option>)}
               </select>
             </label>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('PDF สัดส่วน 16:9 ไม่เกิน 5 หน้า · ไม่เกิน 20 MB')}</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('PDF สัดส่วน 16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้า = เลือกหน้าที่จะใช้ (ไม่เกิน 5 หน้า)')}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
               <button type="button" className="pg-btn" onClick={() => setAsk(null)}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }} onClick={() => { const y = ask.year; setAsk(null); chooseFile(y, true); }}>{tr('เลือกไฟล์ PDF')}</button>

@@ -195,6 +195,18 @@ export function can(resource, action, role) {
  * เช็คว่า permission key นี้ถูก seed ในระบบแล้วหรือยัง (มีอย่างน้อย 1 role ในตาราง)
  * ใช้เพื่อทำ feature ใหม่แบบ backward-compatible: ถ้ายังไม่ seed → ยังไม่เปิดใช้ (fallback ของเดิม)
  */
+/**
+ * role นี้ "ได้รับสิทธิ์นี้จริง" ในทะเบียน /permissions ไหม — **ไม่นับทางลัด admin**
+ * (05/12 · user "ผมเป็น admin ผมคือผู้พัฒนา") ใช้ตอบคำถาม "งานนี้รอตำแหน่งเราไหม" (คิวงานของฉัน)
+ * ไม่ใช่ "กดปุ่มได้ไหม" — กดได้ยังใช้ `can()`/`canSeeded()` ตามเดิม · admin ที่ถูกติ๊กให้ใน /permissions = ได้
+ */
+export function grantedToRole(resource, action, role) {
+  const key = `${resource}:${action}`;
+  if (!cache) return false;
+  if (cache.get(`${role}:${key}`) === true) return true;
+  return !!(_deptAdmin && cache.get(`dept_admin:${key}`) === true);
+}
+
 export function isActionSeeded(resource, action) {
   if (!cache) return false;
   const suffix = `:${resource}:${action}`;   // cache key = `${role}:${resource}:${action}`

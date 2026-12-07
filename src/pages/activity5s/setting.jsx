@@ -3,6 +3,8 @@
    · หน้า (Activity5s.jsx) ถือ state: แถวที่เลือก · ป๊อปอัป · ปี · คำค้น — ไฟล์นี้บอกว่าแต่ละส่วนมีคอลัมน์/ช่องอะไร
    · คนในทีม = เลือกจากทะเบียน employees (<PersonSelect> · 28/11) เก็บรหัส + ชื่อ snapshot (ไม่ผูก FK — แถวเก่าที่คนไม่อยู่ในทะเบียนยังอยู่ได้) */
 import PersonSelect from '../../components/PersonSelect';
+import LineSelect from '../../components/LineSelect';
+import useProductionLines from '../../utils/useProductionLines';
 import useFitHeight from '../../utils/useFitHeight';
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
@@ -47,6 +49,11 @@ export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 
+function LineField({ value, onChange }) {
+  const lines = useProductionLines();
+  return <LineSelect lines={lines} value={value} onChange={onChange} includeSupport placeholder={tr('— ไม่ระบุไลน์ —')} style={inp} />;
+}
+
 export function FormModal({ cfg, mode, value, onChange, onSave, onClose, busy, areas = [] }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
   const shown = cfg.fields.filter(f => !f.showIf || f.showIf(value));
@@ -73,6 +80,9 @@ export function FormModal({ cfg, mode, value, onChange, onSave, onClose, busy, a
                   </div>
                   <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 13, color: value[f.codeKey || 'employee_code'] ? 'var(--text)' : 'var(--muted)', minWidth: 64 }}>{value[f.codeKey || 'employee_code'] || '-'}</span>
                 </div>
+              ) : f.type === 'line' ? (
+                /* 🏭 ไลน์ = picker กลาง (UI §5.1.2) · เก็บชื่อไลน์ · รวมหน่วยสนับสนุน (จุดติดตั้งอยู่ได้ทั้งไลน์ผลิต/โซนช่าง) */
+                <LineField value={value[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
               ) : f.type === 'area' ? (
                 <select style={inp} value={value[f.key] ?? ''} onChange={e => set(f.key, e.target.value)}>
                   <option value="">-</option>

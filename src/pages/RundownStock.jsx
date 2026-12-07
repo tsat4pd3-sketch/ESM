@@ -12,6 +12,7 @@ import NoticeBar from '../components/NoticeBar';
 import { tr } from '../utils/i18n';
 import { periodHead, periodTone } from '../utils/periodHead';   // 🗓️ หัวคอลัมน์ชุดเดียวกับบอร์ด Monitoring (08/10)
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
+import { localDateStr } from '../utils/workDate';
 
 /* ─── RUNDOWN STOCK — Balance FG รายวัน (แบบไฟล์ rundown stock ของหน้างาน) ────
    หน้าคู่กับ 📈 Sale & Marketing: sale อัพโหลด order (EDI 862) → หน้านี้จำลองว่า
@@ -20,7 +21,7 @@ import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบาย
    ติดลบ = ถ้าไม่ผลิตเพิ่มของจะขาดวันนั้น → ใช้ตัดสินใจเปิด OT/เพิ่มแผนผลิต */
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 16 };
-const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateStr = (d) => localDateStr(d);   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const workDateStr = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return dateStr(d); };
 

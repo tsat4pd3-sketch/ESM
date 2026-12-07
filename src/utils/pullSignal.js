@@ -20,6 +20,7 @@
  *   แต่ .xlsx ของรายงานเดียวกันเขียน `CDSID`/`GSDB` ⇒ ทุก field ต้องเทียบได้ "หลายชื่อ"
  *   ลูกค้าเจ้าใหม่/ฟอร์แมตใหม่ = เพิ่ม 1 แถวในตาราง ไม่ต้อง deploy
  */
+import { localDateStr } from './workDate.js';
 
 /** ตัดช่องว่าง/ทำตัวพิมพ์เล็ก สำหรับเทียบชื่อหัวคอลัมน์ (ไฟล์จริงมีเว้นวรรคเกิน/ตัวพิมพ์ไม่นิ่ง) */
 const normHead = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -228,7 +229,7 @@ export function parseTs(v, fmt = 'MDY') {
 
 const pad2 = (n) => String(n).padStart(2, '0');
 /** 'YYYY-MM-DD' จาก Date แบบ local (ห้าม toISOString — คืน UTC วันเพี้ยน) */
-export const dateStr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const dateStr = (d) => localDateStr(d);   // ของกลาง workDate.js (04/12 รวมสำเนา)
 /** 'HH:MM' จาก Date แบบ local */
 export const timeStr = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 

@@ -23,7 +23,11 @@ import { ToastContainer } from '../src/components/Toast'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
 import '../src/index.css'
 
-const mods = import.meta.glob('../src/pages/*.jsx')
+/* 🎯 06/12 (smf01): หน้ากิจกรรมที่แยกโฟลเดอร์ (`pages/activityXxx/ActivityXxx.jsx` — 5S · CFO · Smart Factory · 100P · KYT)
+   เดิมสวีปไม่เห็นเลย (glob แค่ชั้นบน) ⇒ เอาเข้าลิสต์ด้วยคีย์ชื่อไฟล์ เหมือนหน้าชั้นบน (`?p=ActivityKyt&tab=edit`) */
+const subMods = Object.fromEntries(Object.entries(import.meta.glob('../src/pages/activity*/Activity*.jsx'))
+  .map(([p, load]) => [`../src/pages/${p.split('/').pop()}`, load]))
+const mods = { ...import.meta.glob('../src/pages/*.jsx'), ...subMods }
 const NAMES = Object.keys(mods).map(p => p.split('/').pop().replace('.jsx',''))
 /* หน้าที่เป็น "คอมโพเนนต์เดียว หลาย route" (prop ต่างกัน) — `ไฟล์@ค่า` = เปิดไฟล์นั้นด้วย view=ค่า (19/10)
    /people-board = Dashboard view="people" · ไม่ใส่ไว้ = สวีปทุกตัวไม่เคยเห็นจอคนเลย */

@@ -23,6 +23,7 @@ import { uploadOpts } from '../utils/storageUpload';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
@@ -113,16 +114,17 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
         const { error } = await supabaseDR.from('mtn_rack_cells').delete().in('id', toDel);
         if (error) throw error;
       }
-      for (const s of snap) {
+      // ช่องละแถว ไม่ขึ้นต่อกัน ⇒ ขนานแบบจำกัด (mapPool · 05/12)
+      await mapPool(snap, async (s) => {
         const c = curById.get(s.id);
-        if (!c) continue;
+        if (!c) return;
         const patch = {};
         for (const k of ['shelf_code', 'x', 'y', 'w', 'h']) if (String(c[k]) !== String(s[k])) patch[k] = s[k];
         if (Object.keys(patch).length) {
           const { error } = await supabaseDR.from('mtn_rack_cells').update(patch).eq('id', s.id);
           if (error) throw error;
         }
-      }
+      });
       const toIns = snap.filter(s => !curById.has(s.id)).map(s => ({
         id: s.id, rack_id: s.rack_id || rid, shelf_code: s.shelf_code, x: s.x, y: s.y, w: s.w, h: s.h,
       }));
