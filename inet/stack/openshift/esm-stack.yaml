@@ -74,6 +74,7 @@ spec:
         - { name: VITE_SUPABASE_ANON_KEY, value: "ใส่ ANON_KEY ชุดใหม่" }
         - { name: VITE_SUPABASE_DR_URL,   value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
         - { name: VITE_SUPABASE_DR_KEY,   value: "ใส่ ANON_KEY ชุดใหม่" }
+        - { name: VITE_ESM_PLATFORM,      value: "group" }   # ระบบกรุ๊ป (src/appPlatform.js) · Render ไม่ส่งค่านี้ = ระบบเดิม
   resources: { limits: { memory: 4Gi } }       # build รันเทสครบชุดด้วย — แรมน้อย = build ล้มกลางทาง
   output: { to: { kind: ImageStreamTag, name: "esm-web:latest" } }
   triggers: [ { type: ConfigChange } ]
@@ -118,7 +119,7 @@ spec:
             - { name: GOTRUE_API_PORT, value: "9999" }
             - { name: API_EXTERNAL_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DB_DRIVER, value: postgres }
-            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
+            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)?default_query_exec_mode=simple_protocol" }   # พอร์ต 5000 = pooler โหมด transaction (07/12) ⇒ ห้าม prepared statement
             - { name: GOTRUE_SITE_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DISABLE_SIGNUP, value: "true" }
             - { name: GOTRUE_JWT_ADMIN_ROLES, value: service_role }
@@ -160,6 +161,7 @@ spec:
             - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
             - { name: PGRST_DB_ANON_ROLE, value: anon }
             - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
+            - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
             - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
 ---
@@ -190,6 +192,7 @@ spec:
             - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
             - { name: PGRST_DB_ANON_ROLE, value: anon }
             - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
+            - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
             - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
 ---
