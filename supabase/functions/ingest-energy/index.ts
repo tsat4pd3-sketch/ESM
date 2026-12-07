@@ -7,6 +7,8 @@
       secrets: INGEST_SECRET (ต้องตรงกับฝั่ง bridge) · SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY
 
    สายงาน: MQTT → bridge (สรุป 15 นาที) → ที่นี่ → energy_live / energy_topic_unmapped
+   v13 (2026-12-07 · คำสั่ง user "ทำให้เลือกได้ในหน้า topic"): topic ที่ผูก field='sensor' (energy_meter_topics.sensor_kind/sensor_point)
+     → sensor_readings ทางเดียวกับ body.sensors (writeSensors) · ไม่เข้า energy_live/energy_readings · ไม่เป็น "พี่น้อง" ของค่ารายเฟส
    v12 (2026-11-27 · คำสั่ง user "เพิ่มชนิดไม่ควร hardcode"): + body.sensors [{ kind, point, value, at }] → sensor_readings
      ชนิดที่เพิ่มเองในหน้า /integrations (integration_kinds · is_builtin=false) · เก็บรายนาที 7 วัน (สรุปรายวัน sensor_daily = trigger)
      ชนิดไม่รู้จัก/เป็นชนิดในตัว = ข้าม + นับบอกผู้ส่ง (sensors_skipped) ห้ามทิ้งเงียบ · ค่าอ่านไม่ออก = ข้าม ห้ามบีบเป็น 0
@@ -122,6 +124,32 @@ const FACTS_KEEP_DAYS = 90;
 /** v12: ค่าเซนเซอร์รายนาที (ชนิดที่เพิ่มเอง) เก็บกี่วัน — สรุปรายวันอยู่ sensor_daily ยาว (คำสั่ง user 27/11) */
 const SENSOR_KEEP_DAYS = 7;
 
+/** v13: เขียนค่าเซนเซอร์ (ชนิดที่เพิ่มเอง) ลง sensor_readings — ใช้ร่วม body.sensors กับ topic ที่ผูกชนิดเซนเซอร์
+    ชนิดไม่รู้จัก/เป็นชนิดในตัว · จุดวัดว่าง · ค่า/เวลาอ่านไม่ออก = ข้าม + นับ (ห้ามบีบเป็น 0) · นาทีเดิมซ้ำ = ข้าม */
+async function writeSensors(sb: any, sourceId: string, items: { kind: string; point: string; value: number | null; at: string | null }[],
+  fallbackAt: string): Promise<{ saved: number; skipped: number; error?: string }> {
+  const { data: kinds, error: kErr } = await sb.from('integration_kinds').select('key').eq('is_builtin', false);
+  if (kErr) return { saved: 0, skipped: 0, error: `sensors: อ่านทะเบียนชนิดไม่ได้ ${kErr.message}` };
+  const ok = new Set((kinds || []).map((k: any) => k.key));
+  const now0 = new Date().toISOString();
+  const by = new Map<string, any>();
+  let skipped = 0;
+  for (const x of items) {
+    const kind = String(x.kind ?? '').trim(), point = String(x.point ?? '').trim().slice(0, 80);
+    const t = Date.parse(x.at || fallbackAt || now0);
+    if (!ok.has(kind) || !point || x.value == null || !Number.isFinite(x.value) || !Number.isFinite(t)) { skipped++; continue; }
+    const at = new Date(t); at.setUTCSeconds(0, 0);
+    const row = { source_id: sourceId, kind_key: kind, point, bucket_at: at.toISOString(), value: x.value, received_at: now0 };
+    by.set(`${kind}|${point}|${row.bucket_at}`, row);   // นาทีเดียวกันในก้อนเดียว = ตัวหลังชนะ
+  }
+  if (!by.size) return { saved: 0, skipped };
+  // ซ้ำนาทีเดิม = ข้าม (สรุปรายวันไม่บวกซ้ำ เมื่อต้นทางยิงซ้ำ)
+  const { error } = await sb.from('sensor_readings').upsert([...by.values()], { onConflict: 'source_id,kind_key,point,bucket_at', ignoreDuplicates: true });
+  if (error) return { saved: 0, skipped, error: `sensors: ${error.message}` };
+  await sb.from('sensor_readings').delete().lt('bucket_at', new Date(Date.now() - SENSOR_KEEP_DAYS * 86400000).toISOString());
+  return { saved: by.size, skipped };
+}
+
 async function handle(sb: any, req: Request, sourceId: string | null): Promise<Response> {
   let body: any;
   try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
@@ -139,27 +167,10 @@ async function handle(sb: any, req: Request, sourceId: string | null): Promise<R
   let snSaved = 0, snSkipped = 0;
   if (sensorsIn.length) {
     if (!sourceId) return json({ ok: false, error: 'sensors ต้องส่งจากต้นทางที่ลงทะเบียน (x-source-key หรือ x-source)' }, 400);
-    const { data: kinds, error: kErr } = await sb.from('integration_kinds').select('key').eq('is_builtin', false);
-    if (kErr) return json({ ok: false, error: `sensors: อ่านทะเบียนชนิดไม่ได้ ${kErr.message}` }, 500);
-    const ok = new Set((kinds || []).map((k: any) => k.key));
-    const now0 = new Date().toISOString();
-    const by = new Map<string, any>();
-    for (const x of sensorsIn) {
-      const kind = String(x?.kind ?? '').trim(), point = String(x?.point ?? '').trim().slice(0, 80);
-      const v = num(x?.value);
-      const t = Date.parse(bkk(x?.at) || body.bucket_at || now0);
-      if (!ok.has(kind) || !point || v == null || !Number.isFinite(t)) { snSkipped++; continue; }
-      const at = new Date(t); at.setUTCSeconds(0, 0);
-      const row = { source_id: sourceId, kind_key: kind, point, bucket_at: at.toISOString(), value: v, received_at: now0 };
-      by.set(`${kind}|${point}|${row.bucket_at}`, row);   // นาทีเดียวกันในก้อนเดียว = ตัวหลังชนะ
-    }
-    if (by.size) {
-      // ซ้ำนาทีเดิม = ข้าม (สรุปรายวันไม่บวกซ้ำ เมื่อต้นทางยิงซ้ำ)
-      const { error } = await sb.from('sensor_readings').upsert([...by.values()], { onConflict: 'source_id,kind_key,point,bucket_at', ignoreDuplicates: true });
-      if (error) return json({ ok: false, error: `sensors: ${error.message}` }, 500);
-      snSaved = by.size;
-      await sb.from('sensor_readings').delete().lt('bucket_at', new Date(Date.now() - SENSOR_KEEP_DAYS * 86400000).toISOString());
-    }
+    const w = await writeSensors(sb, sourceId,
+      sensorsIn.map((x: any) => ({ kind: x?.kind, point: x?.point, value: num(x?.value), at: bkk(x?.at) })), body.bucket_at);
+    if (w.error) return json({ ok: false, error: w.error }, 500);
+    snSaved = w.saved; snSkipped = w.skipped;
   }
   if (!readings.length && !events.length && !daily.length && !limits.length && !states.length && !pieces.length && !liveIn.length) {
     return json({ ok: true, saved: 0, sensors: snSaved, sensors_skipped: snSkipped });
@@ -238,9 +249,12 @@ async function handle(sb: any, req: Request, sourceId: string | null): Promise<R
   const unknown: any[] = [];
   /** v10: ค่าสูงสุดของรอบ ต่อ ตู้×ค่า (kw/a) → energy_readings.kw_max / a_max */
   const maxOf = new Map<string, number>();
+  /** v13: ค่าจาก topic ที่ผูกชนิดเซนเซอร์ → writeSensors (ไม่เข้า energy_live) */
+  const sensorItems: { kind: string; point: string; value: number | null; at: string | null }[] = [];
   // 🔌 ตู้ของ prefix `<src>/<ตู้>` จาก topic ที่ผูกแล้ว (ใช้กับค่ารายเฟส v9)
   const prefixScope = new Map<string, { scope_kind: string; scope_name: string }>();
   for (const c of cfg || []) {
+    if (c.field === 'sensor') continue;   // v13: topic เซนเซอร์ไม่ใช่ตู้ไฟ ห้ามเป็นพี่น้องให้ค่ารายเฟส
     const i = String(c.topic || '').lastIndexOf('/');
     if (i > 0) prefixScope.set(c.topic.slice(0, i), { scope_kind: c.scope_kind, scope_name: c.scope_name });
   }
@@ -262,6 +276,14 @@ async function handle(sb: any, req: Request, sourceId: string | null): Promise<R
       continue;
     }
     for (const s of specs) {
+      if (s.field === 'sensor') {
+        let sv: unknown = r?.last;
+        if (s.json_path && r.json) { try { sv = pick(JSON.parse(r.json), s.json_path); } catch { sv = null; } }
+        // ห้ามเรียก num() ตรงนี้ — บล็อกนี้มี `const num` ข้างล่าง (TDZ)
+        const n0 = sv == null || sv === '' || !Number.isFinite(Number(sv)) ? null : Number(sv);
+        sensorItems.push({ kind: s.sensor_kind, point: s.sensor_point, value: n0 == null ? null : n0 * Number(s.scale ?? 1), at: bkk(r?.at) });
+        continue;
+      }
       // payload ตัวเลขล้วน → ใช้ค่าที่ bridge สรุปมา · payload JSON → แกะตาม json_path
       let v: unknown = null;
       if (s.json_path && r.json) {
@@ -317,6 +339,16 @@ async function handle(sb: any, req: Request, sourceId: string | null): Promise<R
     histSaved = hist.size;
     const cutoff = new Date(Date.now() - READINGS_KEEP_DAYS * 86400000).toISOString();
     await sb.from('energy_readings').delete().lt('bucket_at', cutoff);   // ล้มไม่เป็นไร รอบหน้าลบใหม่
+  }
+
+  if (sensorItems.length) {
+    // ต้องรู้ต้นทาง (sensor_readings.source_id) — ไม่รู้ = นับข้ามทั้งหมด บอกผู้ส่ง ไม่ทิ้งเงียบ
+    if (!sourceId) snSkipped += sensorItems.length;
+    else {
+      const w = await writeSensors(sb, sourceId, sensorItems, body.bucket_at || now);
+      if (w.error) return json({ ok: false, saved: live.length, error: w.error }, 500);
+      snSaved += w.saved; snSkipped += w.skipped;
+    }
   }
 
   if (unknown.length) {
