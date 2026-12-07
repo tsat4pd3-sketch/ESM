@@ -19,7 +19,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "c392c3644e5aeb985f04c2b24d30d05e4617b515" }
+            - { name: REF, value: "7607471064c7d98fcc2476a180ac50f9ce01c882" }
           command:
             - sh
             - -c
@@ -32,7 +32,7 @@ spec:
               curl -fsSL "$base/openshift/db-setup-job/run-setup.sh" -o /sql/run-setup.sh
               cd /sql
               cat > /tmp/sums <<'EOF'
-              89b2b4ad10c9aecb1ada76594e5e787ccd71545e3ee2faeb3eb61cbb72e7de69  01_roles.sql
+              e0da19675603c48a6de23a5c75658c0b775f28f78fc4916be5933a670dd07535  01_roles.sql
               5ddea289ce1787991854fbd15d915ad98a24559c90a24666c19db18e53f45938  02_realtime_main.sql
               60c7c7a8de8e74f25886cd87cfa9b5a8d8aa860b5e9bfca18393a29c4f93f55c  02_realtime_dr.sql
               3575ee7a987876eea5e298462fa9eca9c82911c88c29668f6a1f9412547618c2  90_verify.sql
