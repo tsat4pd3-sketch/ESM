@@ -3,7 +3,9 @@
    ขวาบน Live machine status (รูปไลน์ + ไฟจุดเครื่อง Press/Robot — วาง/อัปรูปที่ Setting › Layout)
    ล่าง  OEE รายพาร์ท + 4 กราฟเท่ากัน (Production Planning · Production Time · Die Change · Production Speed) + Production time line กะเช้า/ดึก
    07/12 user จัดหน้าใหม่: มุมมอง = dropdown · วัน/กะย้ายขึ้นหัว (`StdOeeControls` ใน siteBoard · ผูก URL ?d=&sh=)
-     · กรอบ OEE = ทั้งวัน (ปั๊ม 1 วันผลิตหลายพาร์ท ต่างจาก Assy) `dayKpi` · OEE รายพาร์ท = `computeSessionOee().byProduct` ผ่าน useProd800 (กะที่ปิดแล้ว)
+     · กรอบ OEE = ทั้งวัน (ปั๊ม 1 วันผลิตหลายพาร์ท ต่างจาก Assy) `dayKpi`
+     · รอบ 3 (user "ขอบเขตนั่นคือวัดผลงานรายการปัจจุบันที่ผลิตอยู่ ไม่ใช่งานอดีต และอนาคต"): แผงรายพาร์ท = เฉพาะพาร์ทที่กำลังผลิต
+       (ตัดรายการพาร์ทกะที่ปิดแล้วออก) · ตัวเลขจาก `partRows` ชุดเดียวกับกราฟ — %A/%P รายพาร์ทคิดได้หลังปิดกะเท่านั้น จึงไม่โชว์ที่นี่
      · รูปไลน์ = สัดส่วนคงที่ `LINE_IMG_RATIO` (ครอปตอนอัปที่ Setting › Layout)
    · ข้อมูล = รายงานผลิตจริง (useStdOee) · สูตร = oee.js (ไม่คิด OEE ในหน้านี้) · ไม่รู้ = "–" + เขียนเหตุผล (ห้ามโชว์ 0)
    · PLC (Node-RED → HTTP) มาทีหลังเติมที่ตัวโหลด — จอนี้ไม่ต้องเปลี่ยน */
@@ -16,9 +18,7 @@ import { fmtDate } from '../../utils/dateFormat';
 import { getCurrentShift, getWorkDate } from '../../utils/workDate';
 import useIsMobile from '../../utils/useIsMobile';
 import useStdOee from './useStdOee';
-import useProd800 from './useProd800';
 import useLineDays from './useLineDays';
-import { oeeByPart } from './prodTrend.js';
 import { LINE_IMG_RATIO, TL_KINDS, dayKpi, dtKind, mergeParts, pctTone, sphOf, timelineMinutes, tlKind } from './stdOee.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -142,7 +142,6 @@ export default function StdOeePanel({ site }) {
   const { date, shift } = useStdOeeParams();
   const isMobile = useIsMobile();
   const d = useStdOee({ lineName: site.line_name, workDate: date, siteId: site.act_site });
-  const p8 = useProd800({ lineName: site.line_name, from: date, to: date });
   const ld = useLineDays(site.line_name, date, date);   // 07/12 ปฏิทินไลน์ — วันนี้ไลน์หยุดไหม
   const [imgRatio, setImgRatio] = useState(null);
   const [oeeRef, oeeW] = useBoxWidth();
@@ -171,23 +170,17 @@ export default function StdOeePanel({ site }) {
       dies: picked.flatMap(x => x.dies || []), tl, hasTl: picked.some(x => x.timeline?.length),
     };
   }, [picked]);
-  const byPart = useMemo(() => {
-    if (!p8 || p8.error) return null;
-    const rows = shift === 'all' ? p8.rows : p8.rows.filter(r => (r.shift === 'night' ? 'night' : 'day') === shift);
-    return { rows: oeeByPart(rows), overlap: rows.some(r => r.overlap) };
-  }, [p8, shift]);
 
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
 
   const k = view?.kpi || null;
   const tgt = d?.target;
   const parts = view?.parts || [];
-  const now = parts.find(p => p.live) || null;
+  const nowList = parts.filter(p => p.live);   // พาร์ทที่กำลังผลิต (ใบเปิดอยู่) — เครื่องขนานเดินได้มากกว่า 1
   const lineSt = ms?.line?.state || 'idle';
   const stMeta = lineSt === 'stop' ? { ...STATE_META.stop, label: tlKind(ms.line.kind).en, th: tlKind(ms.line.kind).th } : STATE_META[lineSt];
   const stColor = lineSt === 'stop' ? tlKind(ms.line.kind).color : `var(--${stMeta.tone})`;
   const scopeLabel = shift === 'all' ? tr('ทั้งวัน (กะเช้า + กะดึก)') : tr(SHIFTS.find(x => x.value === shift).label);
-  const openShift = (d?.shifts && ['day', 'night'].find(x => d.shifts[x]?.session?.status === 'open' && (shift === 'all' || shift === x))) || null;
   const offRatio = site.line_image && imgRatio != null && Math.abs(imgRatio - LINE_IMG_RATIO) / LINE_IMG_RATIO > 0.03;
 
   const charts = [
@@ -244,13 +237,14 @@ export default function StdOeePanel({ site }) {
                   </div>
                 </div>
               )}
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
-                {tgt?.isDefault ? tr('ยังไม่ตั้งเป้า OEE ของไลน์/กรุ๊ป — ใช้เป้ามาตรฐาน 90×90×99') : `${tr('เป้าจาก')} ${tgt?.from}`}
-                {picked.length > 1 && ` · ${tr('รวมทั้งวัน = ถ่วงน้ำหนักค่าของแต่ละกะ (A·OEE ตามเวลากะ · P ตามเวลาเดิน · Q ตามยอดผลิต)')}`}
-                {view?.noLoad > 0 && ` · ${tr('กะที่ไม่รู้เวลากะ ไม่เข้ายอดรวม')} ${view.noLoad} ${tr('กะ')}`}
-                {view?.sph?.noCt?.length > 0 && ` · ${tr('SPH เป้าไม่รวมพาร์ทที่ไม่มี CT')}: ${view.sph.noCt.join(', ')}`}
-                {k?.q != null && k.q >= 100 && ` · ${tr('%Q 100 = ยังไม่มีของเสียบันทึก')}`}
-              </div>
+              {/* รอบ 3 user ตัดบรรทัดอธิบายใต้การ์ด — เหลือเฉพาะคำเตือนเมื่อข้อมูลไม่พอจริง (ห้ามเงียบ) */}
+              {(tgt?.isDefault || view?.noLoad > 0 || view?.sph?.noCt?.length > 0) && (
+                <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 8 }}>
+                  {[tgt?.isDefault && tr('ยังไม่ตั้งเป้า OEE ของไลน์/กรุ๊ป — ใช้เป้ามาตรฐาน 90×90×99'),
+                    view?.noLoad > 0 && `${tr('กะที่ไม่รู้เวลากะ ไม่เข้ายอดรวม')} ${view.noLoad} ${tr('กะ')}`,
+                    view?.sph?.noCt?.length > 0 && `${tr('SPH เป้าไม่รวมพาร์ทที่ไม่มี CT')}: ${view.sph.noCt.join(', ')}`].filter(Boolean).join(' · ')}
+                </div>
+              )}
             </div>
 
             <div style={panel}>
@@ -299,53 +293,43 @@ export default function StdOeePanel({ site }) {
             </div>
 
             <div style={panel}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                <span style={{ ...head, marginBottom: 0 }}>{tr('OEE รายพาร์ท')}</span>
-                <span style={{ fontSize: 12, color: 'var(--text2)' }}>{scopeLabel}</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <span style={{ ...head, marginBottom: 0 }}>{tr('รายการที่กำลังผลิต')}</span>
+                {nowList.length > 0 && <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 700 }}>● {tr('ตอนนี้')}</span>}
               </div>
-              {/* 07/12 รอบ 2 (user "ทำมักง่าย แสดงโดนัท รายละเอียดรายการปัจจุบัน"): บนสุด = พาร์ทที่กำลังผลิต (โดนัทยอด/แผน + SPH)
-                  ล่าง = รายพาร์ทเป็นโดนัท A·P·Q·OEE (ตัวเลขชุดเดิม oeeByPart — ไม่คิดสูตรใหม่) */}
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 10, marginBottom: 10, borderRadius: 'var(--r-md)', border: `1px solid ${now ? 'var(--green-line)' : 'var(--border)'}`, background: now ? 'var(--green-dim)' : 'var(--bg2)' }}>
-                {now ? (
-                  <>
-                    <Ring value={now.pct} size={86} stroke={9} digits={0} tone={now.pct >= 100 ? 'green' : 'blue'} label={tr('ยอด/แผน')} />
-                    <Ring value={now.sph} max={Math.max(now.sphTarget || 0, now.sph || 0) || 1} size={86} stroke={9} unit="" digits={0}
-                      tone={now.sphTarget ? (now.sph >= now.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${now.sphTarget ? ` / ${fmt(now.sphTarget, 0)}` : ''}`} />
-                    <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3, fontSize: 12.5 }}>
-                      <b style={{ color: 'var(--green)', fontSize: 12 }}>● {tr('กำลังผลิต')}</b>
-                      <b style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={now.pNo || now.mat}>{now.pNo || now.mat}</b>
-                      {now.name && <span style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={now.name}>{now.name}</span>}
-                      <span>{tr('ผลิต')} <b>{fmt(now.produced, 0)}</b> / {fmt(now.plan, 0)} {tr('ชิ้น')} · CT {now.ct ? `${now.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')}</span>
-                    </div>
-                  </>
-                ) : <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ตอนนี้ไม่มีพาร์ทที่กำลังผลิต')}</span>}
-              </div>
-              {!p8 ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('กำลังโหลด…')}</div>
-                : p8.error ? <div style={{ color: 'var(--red)', fontSize: 12 }}>⚠️ {tr(p8.error)}</div>
-                : !byPart.rows.length ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีกะที่ปิดแล้วในวัน/กะที่เลือก')}</div>
-                : (
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    {byPart.rows.map(r => (
-                      <div key={r.key} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
-                        <div style={{ flex: '1 1 140px', minWidth: 0 }} title={r.mats.join(' / ')}>
-                          <b style={{ fontSize: 13 }}>{r.pNo || r.mats.join('/')}</b>
-                          {r.name && <div style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>}
-                          <div style={{ fontSize: 11, color: 'var(--text2)' }}>{fmt(r.pcs, 0)} {tr('ชิ้น')}</div>
+              {/* รอบ 3: วัดผลงานรายการปัจจุบันเท่านั้น — ไม่โชว์พาร์ทที่ผลิตจบไปแล้ว / แผนถัดไป */}
+              {!nowList.length ? (
+                <div style={{ padding: 14, borderRadius: 'var(--r-md)', background: 'var(--bg2)', color: 'var(--muted)', fontSize: 13 }}>
+                  {tr('ตอนนี้ไม่มีพาร์ทที่กำลังผลิต')}{date !== getWorkDate() ? ` — ${tr('วันที่เลือกเป็นวันย้อนหลัง')}` : ''}
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {nowList.map(n => {
+                    const left = n.plan > 0 ? Math.max(0, n.plan - (Number(n.produced) || 0)) : null;
+                    const info = [
+                      [tr('ผลิตแล้ว'), `${fmt(n.produced, 0)} ${tr('ชิ้น')}`], [tr('แผน'), n.plan > 0 ? `${fmt(n.plan, 0)} ${tr('ชิ้น')}` : '–'],
+                      [tr('คงเหลือ'), left == null ? '–' : `${fmt(left, 0)} ${tr('ชิ้น')}`], ['CT', n.ct ? `${n.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')],
+                      [tr('เริ่ม'), n.openedMs ? hm(n.openedMs) : '–'], [tr('เวลาเดิน'), n.runMin != null ? `${fmt(n.runMin, 0)} ${tr('นาที')}` : '–'],
+                    ];
+                    return (
+                      <div key={n.mat} style={{ padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--green-line)', background: 'var(--green-dim)', display: 'grid', gap: 10 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <b style={{ fontSize: 15, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={n.pNo || n.mat}>{n.pNo || n.mat}</b>
+                          {n.name && <div style={{ fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={n.name}>{n.name}</div>}
                         </div>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          {[['A', 'a', '%A'], ['P', 'p', '%P'], ['Q', 'q', '%Q'], ['oee', 'oee', '%OEE']].map(([x, t, l]) => (
-                            <Ring key={x} value={r[x]} size={62} stroke={6} tone={pctTone(r[x], tgt?.[t])} label={l} />
-                          ))}
+                        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <Ring value={n.pct} size={96} stroke={10} digits={0} tone={n.pct >= 100 ? 'green' : 'blue'} label={tr('ยอด / แผน')} />
+                          <Ring value={n.sph} max={Math.max(n.sphTarget || 0, n.sph || 0) || 1} size={96} stroke={10} unit="" digits={0}
+                            tone={n.sphTarget ? (n.sph >= n.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${n.sphTarget ? ` / ${tr('เป้า')} ${fmt(n.sphTarget, 0)}` : ''}`} />
+                          <div style={{ flex: '1 1 170px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 10px', fontSize: 12.5 }}>
+                            {info.map(([l, v]) => [<span key={`l${l}`} style={{ color: 'var(--text2)' }}>{l}</span>, <b key={`v${l}`}>{v}</b>])}
+                          </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
-                {tr('เรียงจาก OEE ต่ำสุด · คิดจากกะที่ปิดแล้ว (สูตรเดียวกับ Production-Summary)')}
-                {openShift && ` · ${tr(openShift === 'night' ? 'กะดึก' : 'กะเช้า')} ${tr('ยังเปิดอยู่ — OEE รายพาร์ทของกะนี้ขึ้นหลังปิดกะ')}`}
-                {byPart?.overlap && ` · ${tr('มีช่วงที่เดินหลายพาร์ทพร้อมกัน — นาทีถูกนับให้ทุกพาร์ทที่คาบกัน')}`}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignContent: 'start' }}>
