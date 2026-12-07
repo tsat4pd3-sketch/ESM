@@ -136,6 +136,10 @@ const CAT = {
 /* 🎯 มีค่าแต่ "ยังไม่ตัดสิน" — ไม่มีนิยาม KPI/KPI ซ้ำ/อ่านไม่ได้ (04/12) · เทาเดียวกับ idle แต่ป้ายนับแยก
    ห้ามรวมกับ "ไม่มีแผน/ปิดกะ" — ไลน์ที่ผลิตอยู่จะถูกนับว่าไม่ได้เปิดกะ */
 CAT.nokpi = { color: CAT.idle.color, label: 'ยังไม่ตัดสิน (ไม่มี KPI)' };
+/* 🗓️ แผนที่ "ไม่ตั้งรอบ / ไม่เคยตรวจ" (07/12 · คำสั่ง user) — ไม่มีรอบให้ตัดสินว่าช้าหรือยัง ⇒ เทา ห้ามเหลือง/แดง
+   แดง = มีรอบแต่เลยกำหนดไม่ตรวจ · เหลือง = ใกล้ถึงรอบ · เขียว = ตรวจแล้วอยู่ในรอบ
+   ⚠️ ยังต้อง "เขียนบนจอ" ว่ากี่แผน (ข้อความ/ลิสต์เดิม) — เปลี่ยนแค่สี ห้ามซ่อน */
+CAT.unset = { color: CAT.idle.color, label: 'ไม่ตั้งรอบ/ไม่เคยตรวจ' };
 
 // นิยาม metric แต่ละตัว — value(ค่าเรียงอันดับ) · text(บนกรอบ) · cat(หมวดสี) · worstFirst(เรียง side panel)
 /** % เปลี่ยนแปลงพลังงานเทียบเดือนก่อน — ต้องมีฐานจริงถึงจะเทียบ (0 = ไม่มีข้อมูล ไม่ใช่ "ไม่เปลี่ยน") */
@@ -145,7 +149,7 @@ const energyDelta = (s) => (s.kwhPrev ? deltaPct(s.kwh, s.kwhPrev) : null)
    ส่วนแท็บอื่นดูเรื่องของตัวเองพอ") — pure functions ระดับ module ให้ METRICS เรียกได้
    ⚠️ เกณฑ์ทุกตัว "ยืม" จาก metric เจ้าของเรื่อง (pace 95/80 · NG 20 · PM overdue/dueSoon · คน 80)
       ห้ามตั้งเกณฑ์ชุดใหม่ — ไม่งั้นแท็บรวมกับแท็บเจาะตอบไม่ตรงกัน */
-const HEALTH_RANK = { down: 4, bad: 3, ok: 2, good: 1, waiting: 1, idle: 0, nokpi: 0 };
+const HEALTH_RANK = { down: 4, bad: 3, ok: 2, good: 1, waiting: 1, idle: 0, nokpi: 0, unset: 0 };
 // โซนสนับสนุน (MTN/utility/คลัง/แม่พิมพ์) — ย้ายขึ้นมาจาก component (ใช้แค่ field บน st · pure)
 const facHealthOf = (st) => {
   if (st.storeZone) return st.storeZone.cat;   // 🏬 โซนคลัง: แดง "นิ่ง" = ต่ำกว่า Min/ล้นความจุ (งานคลังไม่ใช่ alarm เครื่องหยุด — ห้ามกระพริบ)
@@ -178,8 +182,9 @@ const prodHealthSignals = (s) => {
   if (s.pmOverdue) sig.push({ cat: 'bad', txt: `PM ${tr("เกิน")} ${s.pmOverdue}` });
   else if (s.pmDueSoon) sig.push({ cat: 'ok', txt: `PM ${tr("ใกล้ครบ")} ${s.pmDueSoon}` });
   // 🔴 แผนที่ไม่เคยตรวจ/ไม่รู้รอบ ≠ ปกติ (08/10 — JIG MTN 106 แผนเคยถูกนับเป็น "PM ปกติ" ทั้งที่ไม่เคยตรวจสักใบ)
-  if (s.pmNever) sig.push({ cat: 'ok', txt: `PM ${tr("ไม่เคยตรวจ")} ${s.pmNever}` });
-  if (s.pmNoCycle) sig.push({ cat: 'ok', txt: `PM ${tr("ไม่ตั้งรอบ")} ${s.pmNoCycle}` });
+  //    07/12: ยังเขียนบนป้าย แต่ "ไม่มีรอบ = ตัดสินไม่ได้" ⇒ cat 'unset' ไม่ทำให้กรอบเหลือง (prodHealthCat ข้าม)
+  if (s.pmNever) sig.push({ cat: 'unset', txt: `PM ${tr("ไม่เคยตรวจ")} ${s.pmNever}` });
+  if (s.pmNoCycle) sig.push({ cat: 'unset', txt: `PM ${tr("ไม่ตั้งรอบ")} ${s.pmNoCycle}` });
   /* 🏭 AM รายวัน — จาก "กะนี้ตรวจแล้วหรือยัง" (lib/dailyAmBoard.js) ไม่ใช่วันครบกำหนดของแผน (08/10) */
   if (s.amDNg) sig.push({ cat: 'bad', txt: `AM ${tr("พบผิดปกติ")} ${s.amDNg}` });
   else if (s.amDLate) sig.push({ cat: 'bad', txt: `AM ${tr("ยังไม่ตรวจ")} ${s.amDLate} (${tr("เกินเวลา")})` });
@@ -189,9 +194,9 @@ const prodHealthSignals = (s) => {
   return sig.sort((a, b) => HEALTH_RANK[b.cat] - HEALTH_RANK[a.cat]);
 };
 const prodHealthCat = (s) => {
-  const sig = prodHealthSignals(s);
-  if (!sig.length) return s.hasOpen ? 'good' : 'idle';
-  return sig[0].cat;
+  const top = prodHealthSignals(s).find(x => x.cat !== 'unset');   // ไม่ตั้งรอบ/ไม่เคยตรวจ ไม่ตัดสินสี (07/12)
+  if (!top) return s.hasOpen ? 'good' : 'idle';
+  return top.cat;
 };
 const prodHealthText = (s) => {
   const sig = prodHealthSignals(s);
@@ -220,7 +225,7 @@ const amDailyCat = (s) => {
   if (s.amDNg || s.amDLate || s.amOverdue) return 'bad';
   if (s.amDWait || s.amDueSoon) return 'ok';
   if (s.amDTotal) return s.amDChecked >= s.amDTotal ? 'good' : 'idle';
-  return s.amTotal ? 'ok' : 'idle';   // มีแผน AM แต่ยังไม่ลงทะเบียนจุดตรวจรายวัน = ต้องเห็น
+  return s.amTotal ? 'unset' : 'idle';   // มีแผน AM แต่ยังไม่ลงทะเบียนจุดตรวจรายวัน = ไม่มีรอบให้ตัดสิน ⇒ เทา (ข้อความยังเขียน · 07/12)
 };
 const amDailyText = (s) => {
   const parts = [];
@@ -372,9 +377,18 @@ const METRICS = {
         (สิ่งที่เกิดอยู่ตอนนี้สำคัญกว่าสิ่งที่ค้าง) และเป็นสีฟ้า **ไม่ใช่ alarm ห้ามกระพริบ** */
   pm: {
     label: 'PM ช่าง (Preventive)', worstFirst: true, desc: true,
-    value: s => s.pmBusy ? 2000 + s.pmBusy : (s.pmTotal ? s.pmOverdue * 1000 + s.pmNever * 50 + s.pmNoCycle * 20 + s.pmDueSoon : null),
+    /* 07/12 (คำสั่ง user): แดง = มีรอบแต่เลยกำหนด · เหลือง = ใกล้ถึงรอบ · เขียว = ตรวจแล้วอยู่ในรอบ ·
+       ไม่ตั้งรอบ/ไม่เคยตรวจล้วน = เทา (`unset`) — อันดับเรียงก็ตามนี้ (ใกล้ครบ ด่วนกว่า ไม่มีรอบ) */
+    value: s => s.pmBusy ? 2000 + s.pmBusy : (s.pmTotal ? s.pmOverdue * 1000 + s.pmDueSoon * 50 + s.pmNever * 2 + s.pmNoCycle : null),
     text: s => s.pmBusy ? `🔧 ${tr("กำลังทำ PM วันนี้")}${s.pmBusyText ? ` · ${s.pmBusyText}` : ''}` : pmPlanText(s),
-    cat: s => s.pmBusy ? 'busy' : !s.pmTotal ? 'idle' : s.pmOverdue ? 'bad' : (s.pmDueSoon || s.pmNever || s.pmNoCycle) ? 'ok' : 'good',
+    cat: s => {
+      if (s.pmBusy) return 'busy';
+      if (!s.pmTotal) return 'idle';
+      if (s.pmOverdue) return 'bad';
+      if (s.pmDueSoon) return 'ok';
+      const okN = s.pmTotal - s.pmNever - s.pmNoCycle - (s.pmRunDay || 0);
+      return okN > 0 ? 'good' : 'unset';
+    },
     short: s => s.pmBusy ? '🔧 PM' : !s.pmTotal ? '' : s.pmOverdue ? `⚠ ${s.pmOverdue}` : s.pmDueSoon ? `~${s.pmDueSoon}` : s.pmNever ? `? ${s.pmNever}` : s.pmNoCycle ? `? ${s.pmNoCycle}` : '',
   },
   /* 🏭 AM — ผลิตตรวจเครื่องเองทุกต้นกะ · ตัดสินจาก "กะนี้ตรวจแล้วหรือยัง" (`amDaily*` จาก lib/dailyAmBoard.js)
@@ -2734,14 +2748,14 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                      สูง × BLOCK_K — กล่องกินพื้นที่มากกว่าเสา สูงเต็มจะบังผังข้างหลังหมด */
                   const [x, y] = centroid(r.points);
                   return { key: r.id, name: r.line_name, x, y, pts: r.points, color: meta.color, blink: !!meta.blink,
-                    h: pillarHeight(metric, cat, st.oee).h * BLOCK_K, text: shortText(st), dim: cat === 'idle' || cat === 'nokpi' };
+                    h: pillarHeight(metric, cat, st.oee).h * BLOCK_K, text: shortText(st), dim: cat === 'idle' || cat === 'nokpi' || cat === 'unset' };
                 }).concat(autoHulls.map(h => {
                   /* ▣ เสากลุ่ม = ยอดรวมทั้งครอบครัว (stOf รวมลูกให้แล้ว) · ตั้งที่ "ขอบล่างกลาง" ของกรอบแม่
                      เสาลูกตั้งที่ขอบบน (labelAnchor) ⇒ 2 ชั้นไม่ชนกันในจุดเดียว */
                   const st = stOf(h.name); const cat = regCat(st); const meta = CAT[cat];
                   const bb = bboxOf(h.hull);
                   return { key: `hull-${h.name}`, name: h.name, x: (bb.x0 + bb.x1) / 2, y: bb.y1, color: meta.color, blink: !!meta.blink,
-                    h: pillarHeight(metric, cat, st.oee).h, text: shortText(st), dim: cat === 'idle' || cat === 'nokpi',
+                    h: pillarHeight(metric, cat, st.oee).h, text: shortText(st), dim: cat === 'idle' || cat === 'nokpi' || cat === 'unset',
                     group: true, kids: (childrenOf[h.name] || []).length };
                 }));
   // ป้ายเสา 3D: จอประชุมขยาย 1.8× (ป้ายลอยบนผังที่ถูกย่อ+เอียง ⇒ 12px เหลือ ~8px บนจอ) · ตัวกันชนต้องคูณตัวเดียวกัน
@@ -2817,7 +2831,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const cnt = {};
         regions.filter(r => !facHidden(r.line_name)).forEach((r) => { const k = regCat(stOf(r.line_name)); cnt[k] = (cnt[k] || 0) + 1; });
         const worst = cnt.down || cnt.bad ? '#ef4444' : cnt.ok ? '#f59e0b' : cnt.good ? '#22c55e' : CAT.idle.color;   // เทาล้วน (ไม่มี KPI) ≠ เขียว (04/12)
-        const order = ['down', 'bad', 'ok', 'good', 'waiting', 'busy', 'nokpi', 'idle'].filter(k => cnt[k]);
+        const order = ['down', 'bad', 'ok', 'good', 'waiting', 'busy', 'unset', 'nokpi', 'idle'].filter(k => cnt[k]);
         return (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between', marginBottom: 10,
             background: 'var(--card)', backgroundImage: `linear-gradient(${worst}14, ${worst}14)`, border: `1px solid ${worst}`, borderRadius: 'var(--r-lg)', padding: '10px 18px' }}>
@@ -3572,7 +3586,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                     <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr(M.label)} {tr('— จัดอันดับ (สด)')}</div>
                     {/* สรุปจำนวนไลน์ตามสถานะ */}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                      {['bad', 'down', 'ok', 'good', 'waiting', 'nokpi', 'idle'].filter(c => counts[c]).map(c => (
+                      {['bad', 'down', 'ok', 'good', 'waiting', 'busy', 'unset', 'nokpi', 'idle'].filter(c => counts[c]).map(c => (
                         <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: CAT[c].color, background: `${tint(CAT[c].color, 'dim')}`, border: `1px solid ${tint(CAT[c].color, 'line')}`, padding: '3px 9px', borderRadius: 'var(--r-pill)' }}>
                           <span style={{ width: 8, height: 8, borderRadius: '50%', background: CAT[c].color }} />{counts[c]} {tr(CAT[c].label)}
                         </span>
@@ -4126,8 +4140,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 4, fontSize: 12, fontWeight: 800 }}>
                                 <span style={{ color: st.pmOverdue ? 'var(--red)' : 'var(--muted)' }}>{tr('เกินกำหนด')} {st.pmOverdue || 0}</span>
                                 <span style={{ color: st.pmDueSoon ? 'var(--amber)' : 'var(--muted)' }}>{tr('ใกล้ครบ')} {st.pmDueSoon || 0}</span>
-                                <span style={{ color: st.pmNever ? 'var(--amber)' : 'var(--muted)' }}>{tr('ไม่เคยตรวจ')} {st.pmNever || 0}</span>
-                                {st.pmNoCycle > 0 && <span style={{ color: 'var(--amber)' }}>{tr('ไม่ตั้งรอบ')} {st.pmNoCycle}</span>}
+                                <span style={{ color: 'var(--muted)' }}>{tr('ไม่เคยตรวจ')} {st.pmNever || 0}</span>
+                                {st.pmNoCycle > 0 && <span style={{ color: 'var(--muted)' }}>{tr('ไม่ตั้งรอบ')} {st.pmNoCycle}</span>}
                                 <span style={{ color: 'var(--muted)' }}>{tr('ทั้งหมด')} {st.pmTotal || 0}</span>
                               </div>
                               {pmDue.length > 0 && (
