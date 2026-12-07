@@ -186,8 +186,24 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/HeijunkaKanban.jsx')` (แถวใน `SPLIT_PAGES`)
 
+### `/pm-check` (+ แท็บ AM ของ `/daily-checker`) → `src/pages/PMCheckData.jsx` + `src/pages/pmCheckData/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `PMCheckData` (โหลดเครื่อง/จุดตรวจ · `handleSave` · ส่งออก · ทุกแท็บ) ยังอยู่ไฟล์เดิม · คอมโพเนนต์ย่อยย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ใบรวมสถานี AM (`AmStationSheet`) | `src/pages/pmCheckData/AmStationSheet.jsx` |
+| ประวัติ + อนุมัติ/ตีกลับ + ตรวจซ้ำ NG (`HistoryModal` `NgRecheckPanel`) | `src/pages/pmCheckData/HistoryModal.jsx` |
+| รูปเครื่อง + หมุดจุดตรวจ (`JigSpinCheck` `CpZoom` `cpCheckStatus` `PIN_*`) | `src/pages/pmCheckData/JigSpinCheck.jsx` |
+| แถวกรอกผล (`VariableRow` `AttrRow` `MeasureRow` `CpImage`) | `src/pages/pmCheckData/CheckRows.jsx` |
+| แถวกรอกค่าชิม (`ShimRecordSection`) | `src/pages/pmCheckData/ShimRecordSection.jsx` |
+| — | `src/pages/pmCheckData/shared.jsx` (ของที่ใช้ >1 ไฟล์: `S` `computeAvg` `measureStatus` `overallOf` `buildResultRows` `ngTopicsOf` `inspNotifLink` `stampPlansAfterCheck` `AmNotDueBar` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/PMCheckData.jsx')` (แถวใน `SPLIT_PAGES`) · `am-station-no-shim` อ่าน `AmStationSheet.jsx` ทั้งไฟล์
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
+- 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน
 - 🔴 ย้ายไฟล์ลงโฟลเดอร์ย่อย: `import('../x')` แบบ dynamic (โหลดตอนกดปุ่ม) ต้องปรับ path ด้วย — สแกน import บนหัวไฟล์อย่างเดียวไม่พอ (เจอ 2 จุดใน ExportTab)
 - harness `audit/vite.audit.mjs`: alias `supabaseClient` จับทั้ง path แล้ว — เดิมไฟล์ในโฟลเดอร์ย่อย (`../../supabaseClient`) ได้ path พัง
 
