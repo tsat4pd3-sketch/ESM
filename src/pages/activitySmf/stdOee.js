@@ -230,3 +230,50 @@ export function pctTone(v, target) {
   if (v >= target) return 'green';
   return v >= target * 0.9 ? 'amber' : 'red';
 }
+
+/**
+ * 07/12 user "OEE รวมต่อวัน เพราะ 1 วันผลิตหลายรายการ ต่างจาก Assy" — รวม %OEE/A/P/Q ของหลายกะเป็น 1 วัน
+ * 🔴 ไม่คิด OEE ใหม่ — ถ่วงน้ำหนักค่าของแต่ละกะ แบบเดียวกับ `oeeLine.js` / obeya_year_rollup (ห้ามเฉลี่ย % ตรงๆ):
+ *    OEE·A ถ่วงเวลารับภาระของกะ (`loadMin`) · P ถ่วงเวลาเดิน (load × A) · Q ถ่วงยอดผลิต (`produced`)
+ * @param {{ kpi:{oee,a,p,q}|null, loadMin:number|null, produced:number }[]} list  กะที่มีใบ (กะไม่มีกะ = ไม่ส่ง)
+ * @returns {{ oee, a, p, q, n:number, noLoad:number }}  ค่าไหนไม่มีกะที่รู้ = null · `noLoad` = กะที่ไม่รู้เวลารับภาระ (ไม่เข้าสูตร ต้องเขียนบอก)
+ */
+export function dayKpi(list = []) {
+  let wl = 0, oeeW = 0, aL = 0, aW = 0, wr = 0, pW = 0, wp = 0, qW = 0, noLoad = 0;
+  for (const x of list) {
+    const k = x?.kpi;
+    if (!k) continue;
+    const load = Number(x.loadMin) > 0 ? Number(x.loadMin) : null;
+    if (load == null) { noLoad += 1; continue; }
+    if (k.oee != null) { wl += load; oeeW += Number(k.oee) * load; }
+    if (k.a != null) { aL += load; aW += Number(k.a) * load; }
+    if (k.p != null) { const run = (load * (k.a != null ? Number(k.a) : 100)) / 100; wr += run; pW += Number(k.p) * run; }
+    if (k.q != null && num(x.produced) > 0) { wp += num(x.produced); qW += Number(k.q) * num(x.produced); }
+  }
+  const d = (a, b) => (b > 0 ? r1(a / b) : null);
+  return { oee: d(oeeW, wl), a: d(aW, aL), p: d(pW, wr), q: d(qW, wp), n: list.filter(x => x?.kpi).length, noLoad };
+}
+
+/** รวมแถวพาร์ทของหลายกะ (มุมมองทั้งวัน) ด้วย MAT — บวกยอด/จังหวะ/นาทีเดิน แล้วคิด SPH · % แผน ใหม่จากผลรวม */
+export function mergeParts(lists = []) {
+  const by = new Map();
+  for (const r of lists.flat()) {
+    if (!r?.mat) continue;
+    const g = by.get(r.mat);
+    if (!g) { by.set(r.mat, { ...r }); continue; }
+    g.plan += num(r.plan); g.scanned += num(r.scanned); g.produced += num(r.produced); g.strokes += num(r.strokes);
+    g.runMin = g.runMin == null && r.runMin == null ? null : num(g.runMin) + num(r.runMin);
+    g.live = g.live || r.live;
+    g.openedMs = Math.max(g.openedMs ?? 0, r.openedMs ?? 0) || null;
+  }
+  const rows = [...by.values()];
+  for (const r of rows) {
+    r.sph = r.runMin > 0 ? r1(r.strokes / (r.runMin / 60)) : null;
+    r.pct = r.plan > 0 ? r1((r.produced / r.plan) * 100) : null;
+  }
+  return rows.sort((a, b) => (b.openedMs ?? 0) - (a.openedMs ?? 0));
+}
+
+/** 07/12 รูปไลน์ (Live machine status) = สัดส่วนคงที่ กว้าง:สูง — ครอปตอนอัปที่ Setting › Layout · จุดเครื่องวางเป็น % ของรูป */
+export const LINE_IMG_RATIO = 4;
+export const LINE_IMG_W = 2400;

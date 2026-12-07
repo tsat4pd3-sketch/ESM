@@ -137,15 +137,16 @@ export default function useStdOee({ lineName, workDate, siteId }) {
           breakPolicies: breaks || [], processType: orders.map(o => procByMat[o.mat_no]).find(Boolean) || null,
           pairMap, affectsLanes: affects,
         });
-        k = { oee: lv?.oee ?? null, a: lv?.A ?? null, p: lv?.P ?? null, q: lv?.Q ?? null, runMin: lv?.runMin ?? null, live: true, matsNoCt: lv?.matsNoCt || [] };
+        k = { oee: lv?.oee ?? null, a: lv?.A ?? null, p: lv?.P ?? null, q: lv?.Q ?? null, runMin: lv?.runMin ?? null, loadMin: lv?.elapsedMin ?? null, live: true, matsNoCt: lv?.matsNoCt || [] };
       } else {
         const a = s.oee_a != null ? Number(s.oee_a) : null;
         k = { oee: s.oee != null ? Number(s.oee) : null, a, p: s.oee_p != null ? Number(s.oee_p) : null, q: s.oee_q != null ? Number(s.oee_q) : null,
-          runMin: a != null && Number(s.shift_min) > 0 ? Math.round((Number(s.shift_min) * a) / 100) : null, live: false, matsNoCt: [] };
+          runMin: a != null && Number(s.shift_min) > 0 ? Math.round((Number(s.shift_min) * a) / 100) : null, loadMin: Number(s.shift_min) > 0 ? Number(s.shift_min) : null, live: false, matsNoCt: [] };
       }
       const parts = partRows({ orders, defects, ctMap, pairOf, products, downtimes: sdts, nowMs, frame });
       shifts[sh] = {
         frame, session: s, sessions: list, kpi: k, parts, sph: sphOf(parts, k.runMin),
+        loadMin: k.loadMin, produced: parts.reduce((t, r) => t + (Number(r.produced) || 0), 0),
         breakdownMin: breakdownMin(sdts, nowMs), dies: dieChanges(sdts, nowMs),
         openDts: s.status === 'open' ? sdts.filter(dtIsOpen) : [], timeline: tl.segs, noTime: tl.noTime,
       };
