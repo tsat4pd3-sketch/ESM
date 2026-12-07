@@ -242,14 +242,19 @@ test('🛡️ onlyShopfloorStaff (server) ต้องตัดชุดเด�
 test('🗂️ /manpower-board (ผังองค์กร) ห้ามกรอง staff_kind — ต้องเห็นครบทุกชั้น', () => {
   /* คอมเมนต์ในไฟล์อธิบายกฎนี้เอง (มีคำว่า staff_kind) ⇒ ต้องลอกคอมเมนต์ออกก่อนสแกน
      แทนที่ด้วยบรรทัดว่างเพื่อให้เลขบรรทัดที่รายงานยังตรงกับไฟล์จริง */
-  const raw = readFileSync(join(ROOT, 'src/pages/ManpowerBoard.jsx'), 'utf8');
-  const src = raw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-                 .replace(/^\s*\/\/.*$/gm, '');
+  /* 07/12 แตกไฟล์แล้ว ⇒ ตรวจหน้าแม่ + ทุกไฟล์ใน src/pages/manpowerBoard/ */
+  const files = ['src/pages/ManpowerBoard.jsx', ...readdirSync(join(ROOT, 'src/pages/manpowerBoard'))
+    .filter(f => /\.jsx?$/.test(f)).sort().map(f => `src/pages/manpowerBoard/${f}`)];
   const bad = [];
-  src.split('\n').forEach((l, i) => {
-    if (/onlyShopfloorStaff\(|onlyDirectStaff\(|withoutSupportStaff\(|staff_kind/.test(l)
-        && !/EMP_COLS\s*=/.test(l)) bad.push(`ManpowerBoard.jsx:${i + 1} — ${l.trim().slice(0, 90)}`);
-  });
+  for (const f of files) {
+    const raw = readFileSync(join(ROOT, f), 'utf8');
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+                   .replace(/^\s*\/\/.*$/gm, '');
+    src.split('\n').forEach((l, i) => {
+      if (/onlyShopfloorStaff\(|onlyDirectStaff\(|withoutSupportStaff\(|staff_kind/.test(l)
+          && !/EMP_COLS\s*=/.test(l)) bad.push(`${f.replace('src/pages/', '')}:${i + 1} — ${l.trim().slice(0, 90)}`);
+    });
+  }
   assert.deepEqual(bad, [], '\n\n❌ บอร์ดผังองค์กรกลับมามีตัวกรอง staff_kind\n'
     + '   แถวหัวผัง (ผจก./หัวหน้าส่วน/วิศวกร/ธุรการ) เป็น `support` ทั้งหมดตั้งแต่ backfill 14/10\n'
     + '   ⇒ กรองเมื่อไหร่ = หัวผังว่างทั้งจอ ทั้งที่คนอยู่ครบในทะเบียน\n'
