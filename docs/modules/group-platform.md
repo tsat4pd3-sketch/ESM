@@ -29,31 +29,41 @@
 | ข. branch `group` แยกให้ INET build | ❌ | Render เสี่ยงศูนย์ แต่ `main` เปลี่ยนวันละหลายสิบ commit ⇒ ชนตลอด · รวมทีหลังเป็นก้อนใหญ่เสี่ยงสูง |
 | ค. แยกฐาน/เว็บต่อโรงงาน + ETL รวมยอด | ❌ | ขัดเป้า (director เจาะลงไม่ได้ · หลายบัญชี · สูตรเพี้ยน) — ใช้ได้แค่เป็น sandbox ชั่วคราว |
 
-## 4. แผน 5 ขั้น (แต่ละขั้นย้อนกลับได้ · ลงเฉพาะ INET)
+## 4. แผน (แต่ละขั้นย้อนกลับได้ · ลงเฉพาะ INET) — ลำดับใหม่ A→B→C→D (user 07/12 "เอาลำดับใหม่ ลุยเลย")
+
+> 🔴 **การเห็นโรงงาน มาจาก "โหนดในผังที่คนนั้นถูกผูก" เท่านั้น — ไม่ใช่ role** (user 07/12 แก้ตัวอย่างที่ผิด:
+> *"qa manager เห็นทุกโรงงาน ไม่ถูก"*) · ค่าเริ่มต้น = **โรงงานบ้านโรงงานเดียว** ·
+> เห็นหลายโรงงานได้เฉพาะคนที่ถูกผูกไว้ที่โหนดบริษัท/SPG ชัดๆ (เช่น director AMF ผูกที่โหนด SPG ⇒ เห็น 7 บริษัทใต้กิ่ง)
+> · role ยังเป็น "ชุดสิทธิ์ใช้ระบบ" ตามเดิม (กดปุ่มอะไรได้) **ไม่ขยายกิ่งที่เห็น**
 
 ### ขั้น 0 — สวิตช์ + ที่วาง migration + ด่าน ✅ 07/12
 - `src/appPlatform.js` (`PLATFORM`/`IS_GROUP`) · Dockerfile `ARG VITE_ESM_PLATFORM` · BuildConfig `esm-web` ส่ง `group`
 - ด่าน `src/utils/__tests__/appPlatformGate.test.mjs`: Render ไม่ส่งค่า · อ่านค่าที่ไฟล์เดียว · migration กรุ๊ปห้ามอยู่ `supabase/migrations`
 
-### ขั้น 1 — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC
-- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
-- ทาง: เพิ่มคอลัมน์ id คู่กับ text เดิม (ฐาน INET) · ตัวอ่านขอบเขตกลาง (`sectionScope`/`writeScope`/`ccScope`/`orgScope`) อ่าน id ก่อน ถอย text
-- แกน CC (`resp_cost_centers` · `ccScope.js`) เป็นรหัสที่ unique ทั้งเครืออยู่แล้ว ⇒ เป็นแกนหลัก
-- ด่านเดิม `scopeRegistryGate` ต้องผ่าน (ห้ามใครแคบลง)
+### ขั้น A — ปิด DR anon (บน INET) · โค้ด+ไฟล์ ✅ 07/12 · รอรันบน INET
+- **ทางลัดเฉพาะ INET:** Main/DR ใช้ `JWT_SECRET` เดียวกัน ⇒ ใน `IS_GROUP` `supabaseDR` ส่ง access token ของผู้ใช้ที่ login ฝั่ง Main
+  (`accessToken` ใน `src/supabaseClient.js` · กิ่งเท็จ = `{}` ตัวเลือกเดิมเป๊ะ · มีด่านใน `appPlatformGate`)
+- **ไม่ต้องแก้ policy สักตัว** (วัด Supabase DR 07/12: RLS ครบ 197/197 · authenticated มีสิทธิ์ตารางเท่า anon ·
+  policy `TO public` 152 + `TO anon,authenticated` 74) ⇒ แค่ถอนสิทธิ์ anon:
+  `inet/migrations/group/20261207_dr_close_anon_dr.sql` (สำรองสิทธิ์ลง `archive.grp_dr_anon_grants_backup` ก่อน · รันซ้ำได้ ·
+  ด่าน `current_database()='thai_summit_2'`) · ย้อน = `…rollback.sql`
+- 🔴 **ลำดับบน INET:** build `esm-web` แบบ `group` ให้เสร็จ **ก่อน** รันไฟล์ปิด anon — build เก่าส่ง anon = เว็บ INET อ่าน DR ไม่ได้ทันที
+- ยังเหลือ: storage ฝั่ง DR (bucket policy ของ anon) · เครื่องภายนอก (Node-RED/edge ingest) ที่ใช้ anon key ต้องมี key ของตัวเอง
+- ⚠️ ใช้ไม่ได้กับ Supabase เดิม (คนละ secret ต่อ project) — สอดคล้องกับเงื่อนไข "ไม่แตะของเดิม"
 
-### ขั้น 2 — ปิด DR anon (บน INET)
-- **ทางลัดเฉพาะ INET:** Main/DR ใช้ `JWT_SECRET` เดียวกัน ⇒ ใน group mode `supabaseDR` ส่ง access token ของผู้ใช้ที่ login ฝั่ง Main ได้เลย
-- policy ฝั่ง DR ของ INET เปลี่ยน `anon` → `authenticated` (ไฟล์ใน `inet/migrations/group/`) · หน้าจอเครื่องภายนอก (Node-RED/edge ingest) ต้องมี key ของตัวเอง
-- ตามด้วย claim ใน JWT (GoTrue custom access token hook บนฐาน Main) — โรงงาน/กิ่งที่ผู้ใช้เห็นได้ ⇒ DR ตรวจได้โดยไม่ต้องข้ามฐาน
-- ⚠️ ทางนี้ใช้ไม่ได้กับ Supabase เดิม (คนละ secret ต่อ project) — สอดคล้องกับเงื่อนไข "ไม่แตะของเดิม"
-
-### ขั้น 3 — คอลัมน์โรงงาน + RLS ตามกิ่งผัง
+### ขั้น B — คอลัมน์โรงงาน + RLS ตามกิ่งผัง (+ claim ใน JWT)
+- claim ใน JWT (GoTrue custom access token hook บนฐาน Main) = โหนดที่ผู้ใช้ถูกผูก ⇒ DR ตรวจได้โดยไม่ต้องข้ามฐาน
 - `plant_node_id uuid` ในตารางธุรกรรม (Main + DR) · default = โหนด plant ของ TSAT P4 (ข้อมูลเดิมทั้งหมด)
 - insert: trigger เติมจาก claim โรงงานบ้านของผู้ใช้ (จอไม่ต้องส่ง)
 - RLS: `plant_node_id = any(<โรงงานใน claim>)` + `has_perm` เดิม · ไต่กิ่งเร็วด้วย closure table `org_node_paths`
 - ทบทวน unique index ที่หมายถึง "ไม่ซ้ำในโรงงาน" ให้เติม `plant_node_id` (deploy.md: 483 ตัว — ทำเฉพาะตารางที่นำร่องใช้ก่อน)
 
-### ขั้น 4 — นำร่องโรงงานที่ 2
+### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
+- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
+- ทาง: เพิ่มคอลัมน์ id คู่กับ text เดิม (ฐาน INET) · ตัวอ่านขอบเขตกลาง (`sectionScope`/`writeScope`/`ccScope`/`orgScope`) อ่าน id ก่อน ถอย text
+- แกน CC (`resp_cost_centers` · `ccScope.js`) เป็นรหัสที่ unique ทั้งเครืออยู่แล้ว ⇒ เป็นแกนหลัก · ด่าน `scopeRegistryGate` ต้องผ่าน
+
+### ขั้น D — นำร่องโรงงานที่ 2
 - สร้างโหนด plant ใหม่ใต้บริษัท/SPG ในผัง INET · ไลน์ · พนักงาน · บัญชี
 - ทดสอบการแยกด้วย 3 บัญชี: คนโรงงาน 1 · คนโรงงาน 2 · director ที่โหนด SPG ⇒ ต้องเห็นตรงตามกิ่งทุกจอ + เรียก API ตรงก็ต้องโดน RLS ตัด
 
