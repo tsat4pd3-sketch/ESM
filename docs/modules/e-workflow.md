@@ -179,7 +179,7 @@ IO-GL (ตั้งรหัสใบ `rev00` เพราะเข้าใจ�
 เคาะ: การ์ดใบงาน e-Workflow ก่อน · สร้างแล้วแชร์ให้ role/ส่วนงาน · **จัดหน้าบนคอม ดูบนมือถือได้** · แท็บใหม่ `/workflows?tab=dash` (`?dash=<id>`)
 - ตาราง **`wf_dashboards`** (Main · migration `20261204b_wf_dashboards_main.sql` **apply แล้ว 04/12** · GRANT เฉพาะ 4 cmd ให้ authenticated · anon ไม่มี) เก็บ **ผังการ์ดเท่านั้น** `cards=[{id,type,def,field,w,title}]` · `share_roles[]` · `share_sections[]`
   · เห็น = `wf_dash_can_see()` (ผู้สร้าง · admin · มีสิทธิ์ `wf:dash_design` · role อยู่ใน share_roles · `profiles.section` อยู่ใน share_sections)
-  · สร้าง = ต้องมี `wf:dash_design` (seed admin/dept_admin · **+supervisor 07/12** migration `20261207_wf_dash_design_supervisor_main.sql` ลงแล้ว) · แก้/ลบ = ผู้สร้างที่ยังมีสิทธิ์ หรือ admin · เปลี่ยนผู้สร้างไม่ได้ (trigger) · audit + updated_at
+  · สร้าง = ต้องมี `wf:dash_design` (seed admin/dept_admin · **+supervisor · +manager 07/12** migration `20261207_wf_dash_design_supervisor_main.sql` · `20261207b_wf_dash_design_manager_main.sql` ลงแล้ว) · แก้/ลบ = ผู้สร้างที่ยังมีสิทธิ์ หรือ admin · เปลี่ยนผู้สร้างไม่ได้ (trigger) · audit + updated_at
 - 🔴 **แชร์ผัง ≠ แชร์ใบ** — ตัวเลขคิดสดจาก `wf_instances` ที่ผู้ดูเห็นตาม RLS `wf_can_see` เดิม ⇒ คนละคนเห็นเลขต่างกันได้ **จอเขียนบอกเสมอ**
 - 🔴 **สูตรทุกการ์ด = `src/utils/wfDash.js` ที่เดียว** (เทส `wfDash.test.mjs`) · การ์ด 7 ชนิด: จำนวนตามสถานะ · ค้างที่ขั้นไหน · ค้างที่ใคร · ใบค้างนานสุด · เวลาอนุมัติ (มัธยฐาน) · ใบเปิดใหม่ตามช่วง · นับตามค่าในช่อง (select/yesno)
   · การ์ดติดป้าย **"ตามช่วงที่เลือก" vs "ณ ตอนนี้"** · ไม่มีข้อมูล = เขียนเหตุผล ห้าม 0 · ค่าไม่กรอก/ตัวเลือกที่ถูกถอด นับแยกให้เห็น

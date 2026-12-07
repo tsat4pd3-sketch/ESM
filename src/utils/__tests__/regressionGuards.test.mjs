@@ -59,6 +59,7 @@ const SPLIT_PAGES = {
   'src/pages/ProductMaster.jsx': 'src/pages/productMaster',
   'src/pages/HeijunkaKanban.jsx': 'src/pages/heijunkaKanban',
   'src/pages/PMCheckData.jsx': 'src/pages/pmCheckData',
+  'src/pages/ManpowerBoard.jsx': 'src/pages/manpowerBoard',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -150,7 +151,7 @@ const RULES = [
   },
   {
     id: 'manpower-layout-stations-via-family',
-    scan: ['src/pages/ManpowerBoard.jsx'], ext: ['.jsx'],
+    scan: ['src/pages/ManpowerBoard.jsx', 'src/pages/manpowerBoard'], ext: ['.jsx'],   // + ไฟล์ที่แตกออก (07/12)
     /* จับการกรองไลน์ฝั่ง DB ทุกแบบในไฟล์นี้: `line_id.eq.` ใน .or() · .eq/.in('line_name'|'line_id')
        (ไฟล์นี้ไม่มีคิวรีตารางอื่นที่กรองไลน์ · คิวรีมักแตกบรรทัด `const q = …; q.or(…)` ⇒ ห้ามผูกกับ from('workstations')) */
     re: /line_(id|name)\.eq\.|\.(eq|in)\(\s*['"`]line_(name|id)['"`]/g,
@@ -162,7 +163,7 @@ const RULES = [
   },
   {
     id: 'manpower-layout-no-auto-lline',
-    scan: ['src/pages/ManpowerBoard.jsx'], ext: ['.jsx'],
+    scan: ['src/pages/ManpowerBoard.jsx', 'src/pages/manpowerBoard'], ext: ['.jsx'],   // + ไฟล์ที่แตกออก (07/12)
     /* จับการเขียน ?lline= ให้เองใน effect (ตั้งผังแรกอัตโนมัติ) */
     re: /merge\(\s*\{\s*lline\s*:\s*firstLayout/g,
     why: '🎛️ user 25/11 "ช่องเด้งข้ามไปไลน์ลูก ตอนเลือกไลน์แม่" — ตัวตั้งผังแรกอัตโนมัติเขียน ?lline= ทุกครั้งที่ว่าง '
@@ -172,7 +173,7 @@ const RULES = [
   },
   {
     id: 'manpower-layout-single-line-picker',
-    scan: ['src/pages/ManpowerBoard.jsx'], ext: ['.jsx'],
+    scan: ['src/pages/ManpowerBoard.jsx', 'src/pages/manpowerBoard'], ext: ['.jsx'],   // + ไฟล์ที่แตกออก (07/12)
     /* จับช่อง <select> ที่ตั้ง ?lline= เอง (ช่องเลือกผังซ้อน) */
     re: /<select\b[^\n]*merge\(\s*\{\s*lline\s*:/g,
     why: '🎛️ user 24/11 "dropdown กับ select ทับซ้อนกันรึป่าว" — เคยมีช่องเลือกผังข้างปุ่ม "ผังรายไลน์" ซ้อนกับช่อง ส่วนงาน/ไลน์ บนหัวเพจ '
@@ -5681,7 +5682,7 @@ test('🛡️ manpower-flex-reference-only — จอบอร์ดกำลั
     '\n\n❌ buildManpowerBoard ไม่ได้ตั้ง flexUnits เป็น optional default [] — ไม่ส่งแล้วต้องได้พฤติกรรมเดิมเป๊ะ\n');
   assert.ok(/flexFrom/.test(util),
     '\n\n❌ การ์ดคนวิ่งข้ามแผนกไม่ติดธง flexFrom — จอจะแยกไม่ออกว่าใครเป็นคนของแผนกจริง\n');
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ManpowerBoard.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ManpowerBoard.jsx'));   // รวมไฟล์ที่แตกออก (07/12)
   assert.ok(/buildManpowerBoard\(\{[^}]*flexUnits/.test(page),
     '\n\n❌ หน้าบอร์ดไม่ส่ง flexUnits เข้า buildManpowerBoard — ทะเบียนมีข้อมูลแต่จอไม่โชว์ (ตายเงียบ)\n');
 
