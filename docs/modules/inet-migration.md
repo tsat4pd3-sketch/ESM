@@ -239,6 +239,10 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   ต้นทางอ่านอย่างเดียว · ไม่ทับ · รันซ้ำข้ามที่มีแล้ว · ไม่ย้าย owner (policy storage ไม่มีตัวไหนอ้าง owner) · ทดสอบด้วยเซิร์ฟเวอร์จำลอง `selftest.mjs`
 - Telegram / Web Push — ไม่ได้ใส่ secret
 
+- **07/12 ทางเข้าฐานจาก container ใช้ได้แล้ว** — INET เปิดพอร์ต 5000/5001 · Job ทดสอบต่อทั้ง 2 ฐานผ่าน · `thaisummit_admin` = Superuser (เช็คด้วย `\du`)
+- **07/12 ตั้ง role ผ่าน `db-setup-job/3-run-from-git.yaml`** — เว็บ INET บล็อก ConfigMap ที่มี `01_roles.sql` (แม้ base64) ⇒ pod ดาวน์โหลดไฟล์จาก GitHub เอง (ตรึง commit + sha256 · รีโป public) ·
+  🔴 **ห้ามบีบ/เข้ารหัสเนื้อไฟล์เพื่อให้ผ่านไฟร์วอลล์ INET** — ถ้าทางดึงจากรีโปใช้ไม่ได้ ให้ INET รัน `01_roles.sql` เอง
+
 ### 12.3 ที่ต้องได้จาก INET
 > **ผล 04/12:** ✅ wal_level · ✅ pg_cron (03/12) · ✅ pg_net (เฉพาะ `thai_summit_esm` — พอ ดู README) · ✅ ส่ง credential superuser + ที่อยู่ VIP ทางอีเมล ·
 > ⏳ wal2json ยังไม่ยืนยัน (`90_verify` จะบอก) · ⏳ ใครเข้าเครื่องได้ · **ข้อ 1 ไม่ต้องให้ INET รันแล้ว** — เรารันเองด้วย Job `inet/stack/openshift/db-setup-job/`

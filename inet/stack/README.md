@@ -26,7 +26,7 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
 |---|---|---|---|
 | 1 | INET ✅ 04/12 (wal_level · pg_cron · pg_net เฉพาะ thai_summit_esm · ต่อผ่าน VIP — รหัสส่งทางอีเมล) | `wal_level = logical` + ติดตั้ง **wal2json** · (ถ้าได้) **pg_cron** + **pg_net** · pg_hba ให้ช่วง IP container ต่อด้วย role ใน 01 ได้ · restart | `plainpg/90_verify.sql` หมวด "จอสด" ✅ |
 | 2 | ผู้ดูแล | `node inet/stack/gen-keys.mjs > inet/stack/.env` (ครั้งเดียว · ห้าม commit/แปะแชท) | ได้ไฟล์ .env |
-| 3 | ผู้ดูแล (ผ่านเว็บ INET) | Job `openshift/db-setup-job/`: Import `1-setup.yaml` → กรอก Secret `esm-db-admin` (VIP + superuser จากอีเมล INET) → Import `2-run.yaml` (`STEP=roles` = 01 ทั้ง 2 ฐาน + 02 + 90) · ต้องมี Secret `esm-stack` (ขั้น 4) ก่อน | `90_verify.sql` หมวด "ต้องมี" ✅ ทั้ง 2 ฐาน |
+| 3 | ผู้ดูแล (ผ่านเว็บ INET) | **ทางที่ใช้จริง (07/12): Import `db-setup-job/3-run-from-git.yaml` ไฟล์เดียว** — pod ดึง 01/02/90 + run-setup.sh จาก GitHub (ตรึง commit + sha256) ไม่ต้องมี ConfigMap · ต้องมี Secret `esm-db-admin` + `esm-stack` · ทางเดิม: Job `openshift/db-setup-job/`: Import `1-setup.yaml` → กรอก Secret `esm-db-admin` (VIP + superuser จากอีเมล INET) → Import `2-run.yaml` (`STEP=roles` = 01 ทั้ง 2 ฐาน + 02 + 90) · ต้องมี Secret `esm-stack` (ขั้น 4) ก่อน | `90_verify.sql` หมวด "ต้องมี" ✅ ทั้ง 2 ฐาน |
 | 4 | INET/ผู้ดูแล | กรอก `openshift/esm-secret.template.yaml` จาก .env → ⊕ Import YAML | Secret `esm-stack` ครบ 7 ค่า |
 | 5 | INET/ผู้ดูแล | ⊕ Import YAML `openshift/esm-stack.yaml` → ดู host ของ Route `esm-gateway` / `esm-gateway-dr` → แก้ ① ② ใน ConfigMap + ③ buildArgs ของ BuildConfig `esm-web` → Start build `esm-web` | pod ทุกตัว Running |
 | 6 | ผู้ดูแล (ผ่านเว็บ INET) | หลัง `esm-storage` / `esm-dr-storage` ขึ้นครั้งแรก: ลบ Job `esm-db-setup` → Import `db-setup-job/2-run.yaml` ใหม่โดยแก้ `STEP=storage` | bucket 15/6 · policy 55/20 |
@@ -71,5 +71,5 @@ BASE=http://localhost:8000 DB_URL=postgresql://postgres:<รหัส>@127.0.0.1
 | storage ล้มวน `EACCES mkdir` | ดิสก์ไม่ให้ UID สุ่มเขียน | OpenShift ใส่ fsGroup ให้เอง · ในเครื่องมี `storage-perms` |
 | ฟังก์ชันที่ cron/Telegram เรียกโดน 401 | router ทางการตรวจ JWT เหมาทั้งหมด | `FUNCTIONS_VERIFY_JWT` รายชื่อตรงกับ cloud |
 | ผู้ใช้เดิม login ไม่ได้ `Database error querying schema` | GoTrue อ่าน NULL ใน `auth.*` ไม่ได้ | ของจริงไม่มี NULL (วัดแล้ว) + ตาข่ายใน `20_build_target.sh` และ `plainpg/01_roles.sql` |
-| Import YAML แล้ว ConfigMap ขึ้น `Error:` เปล่า (Secret ผ่าน) | ไฟร์วอลล์หน้าเว็บ INET บล็อกคำขอที่มีคำสั่ง SQL/สคริปต์เป็นข้อความ (04/12) | ConfigMap ทุกตัวใช้ `binaryData` (base64) — gen.mjs ทำให้เอง |
+| Import YAML แล้ว ConfigMap ขึ้น `Error:` เปล่า (Secret ผ่าน) | ไฟร์วอลล์หน้าเว็บ INET บล็อกคำขอที่มีคำสั่ง SQL/สคริปต์เป็นข้อความ (04/12) | ConfigMap ทุกตัวใช้ `binaryData` (base64) — gen.mjs ทำให้เอง · 🔴 `01_roles.sql` ถูกบล็อกแม้เป็น base64 ⇒ **ห้ามบีบ/เข้ารหัสเนื้อไฟล์ให้ไฟร์วอลล์อ่านไม่ออก = หลบระบบความปลอดภัยของ INET** · ใช้ `3-run-from-git.yaml` (pod ดึงจากรีโป) หรือให้ INET รันเอง |
 | ประตูตอบ 502 หลังรีสตาร์ทบริการ | nginx จำ IP เก่า | เฉพาะ docker ในเครื่อง — OpenShift ใช้ IP ของ Service คงที่ |

@@ -1,0 +1,60 @@
+# ══ ตั้งค่าฐาน INET แบบ "ดึงไฟล์จาก GitHub" — ไม่ต้องสร้าง ConfigMap ใดๆ (07/12/2026) ══
+# วางที่ ⊕ → Import YAML · ทำกลางวันได้ (ไม่แตะ Supabase เดิม) · ต้องมี Secret esm-db-admin + esm-stack ก่อน
+# ทำไม: เว็บ INET ปฏิเสธ ConfigMap ที่มี 01_roles.sql ⇒ ให้ pod ดาวน์โหลดเองจากรีโป (ทางเดียวกับ BuildConfig)
+#   · ตรึง commit (ไม่ใช่ main) + เช็ค sha256 ทุกไฟล์ — ไฟล์ไม่ตรง = หยุดก่อนแตะฐาน
+#   · แก้ plainpg/*.sql หรือ run-setup.sh แล้ว ต้องเปลี่ยน REF + sha256 ข้างล่างให้ตรง commit ใหม่
+# ดูผล: Workloads → Jobs → esm-db-roles → Pods → (pod) → Logs · ต้องจบด้วย 🎉
+# STEP: roles (01+02+verify · ครั้งแรก) · verify (ตรวจอย่างเดียว) · รันซ้ำ = ลบ Job แล้ววางใหม่ (01/02 รันซ้ำได้ ไม่พัง)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-roles
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "7607471064c7d98fcc2476a180ac50f9ce01c882" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack"
+              for f in 01_roles.sql 02_realtime_main.sql 02_realtime_dr.sql 90_verify.sql; do
+                curl -fsSL "$base/plainpg/$f" -o "/sql/$f"
+              done
+              curl -fsSL "$base/openshift/db-setup-job/run-setup.sh" -o /sql/run-setup.sh
+              cd /sql
+              cat > /tmp/sums <<'EOF'
+              e0da19675603c48a6de23a5c75658c0b775f28f78fc4916be5933a670dd07535  01_roles.sql
+              5ddea289ce1787991854fbd15d915ad98a24559c90a24666c19db18e53f45938  02_realtime_main.sql
+              60c7c7a8de8e74f25886cd87cfa9b5a8d8aa860b5e9bfca18393a29c4f93f55c  02_realtime_dr.sql
+              3575ee7a987876eea5e298462fa9eca9c82911c88c29668f6a1f9412547618c2  90_verify.sql
+              b1a2600259feaf39fce8fe36835ce16d72282fd0b48864494bc14f0f83c6a824  run-setup.sh
+              EOF
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: setup
+          image: docker.io/library/postgres:17
+          command: ["bash", "/sql/run-setup.sh"]
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: STEP, value: "roles" }          # roles / verify
+            - { name: HOME, value: /tmp }
+            - { name: DB_NAME_MAIN, value: "thai_summit_esm" }
+            - { name: DB_NAME_DR, value: "thai_summit_2" }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }
