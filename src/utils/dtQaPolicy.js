@@ -147,20 +147,18 @@ export const DT_QA_COLS = 'qa_policy_snap, qa_release_at, qa_release_by, qa_rele
 export const dtIsQaRelated = (d) => d?.qa_policy_snap === 'notify' || d?.qa_policy_snap === 'hold';
 
 /**
- * ค่าเริ่มของฟอร์มงานเสียเมื่อกด "ส่งของสงสัยเข้าถังเหลือง" จากแถวดาวไทม์
- * @param {object} d        แถว downtime (มี `dr_downtime_types.name_th`)
+ * ช่องที่เติมให้ในฟอร์มงานเสียเมื่อกด "ส่งของสงสัยเข้าถังเหลือง" จากแถวดาวไทม์
+ * คืนเฉพาะ 3 ช่องที่เติม — ผู้เรียกเอาไปทับฟอร์มว่างของตัวเอง (ช่องพาร์ทลูกยังเป็นของ `defectPart.js`)
+ * @param {object} d          แถว downtime
  * @param {string[]} openMatNos MAT ของใบผลิตที่ยังเปิดในกะนี้
+ * @param {string} [typeLabel]  ชื่อประเภทดาวไทม์ที่จะเขียนในรายละเอียด (ผู้เรียกส่ง `dtBucketName(d)`)
  */
-export function suspectDefectPrefill(d, openMatNos = []) {
+export function suspectDefectPrefill(d, openMatNos = [], typeLabel = '') {
   const mats = (openMatNos || []).filter(Boolean);
   const mat = d?.mat_no && mats.includes(d.mat_no) ? d.mat_no : (mats.length === 1 ? mats[0] : '');
-  const typeName = d?.dr_downtime_types?.name_th || '';
-  const desc = [`ของสงสัยจากดาวไทม์${typeName ? ` ${typeName}` : ''}`, d?.machine_no ? `เครื่อง ${d.machine_no}` : '', d?.description || '']
+  const desc = [`ของสงสัยจากดาวไทม์${typeLabel ? ` ${typeLabel}` : ''}`, d?.machine_no ? `เครื่อง ${d.machine_no}` : '', d?.description || '']
     .filter(Boolean).join(' · ');
-  return {
-    id: null, mat_no: mat, defect_type_id: '', qty_ng: '0', qty_suspect: '', qty_repair: '0',
-    description: desc, is_trial: false, defect_img: '', child_mat_no: '', child_part_name: '', child_qty_per_fg: null,
-  };
+  return { mat_no: mat, qty_suspect: '', description: desc };
 }
 
 /* ══ ⏰ เฟส 4 (07/12) — แจ้ง QA ซ้ำเมื่อรอปล่อยนาน ══════════════════════════════════

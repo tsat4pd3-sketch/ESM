@@ -5065,7 +5065,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       {canScan && dtIsQaRelated(d) && (
                         <button onClick={() => {
                           const openMats = Array.from(new Set(prodOrders.filter(o => o.status === 'open').map(o => o.mat_no))).filter(Boolean);
-                          setDefectForm(suspectDefectPrefill(d, openMats)); setDefectFile(null); setShowDefect(true);
+                          setDefectForm({ id: null, mat_no: '', defect_type_id: '', qty_ng: '0', qty_suspect: '0', qty_repair: '0', description: '', is_trial: false, defect_img: '', ...suspectDefectPrefill(d, openMats, dtBucketName(d)) });
+                          setDefectFile(null); setShowDefect(true);
                         }}
                           title={tr('เปิดฟอร์มลงงานเสีย เติมรายละเอียดจากดาวไทม์นี้ — กรอกจำนวนของสงสัย แล้วระบบตั้งแท็กถังเหลืองให้')}
                           style={{ fontSize: 11, fontWeight: 800, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '4px 11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>

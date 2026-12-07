@@ -120,11 +120,11 @@ import { dtIsQaRelated, suspectDefectPrefill, qaRenotifyDue, QA_RENOTIFY_EVERY_M
 import { readFileSync } from 'node:fs';
 
 test('เฟส 4 — ฟอร์มของสงสัย: จำนวนห้ามเดา · MAT เติมเฉพาะที่ชี้ได้แน่', () => {
-  const d = { mat_no: 'M1', machine_no: 'SP-1', description: 'ครีบ', dr_downtime_types: { name_th: 'ปัญหาคุณภาพ' } };
-  const f = suspectDefectPrefill(d, ['M1', 'M2']);
+  const d = { mat_no: 'M1', machine_no: 'SP-1', description: 'ครีบ' };
+  const f = suspectDefectPrefill(d, ['M1', 'M2'], 'ปัญหาคุณภาพ');
   assert.equal(f.qty_suspect, '', 'จำนวนให้คนกรอก');
   assert.equal(f.mat_no, 'M1');
-  assert.equal(f.defect_type_id, '');
+  assert.deepEqual(Object.keys(f).sort(), ['description', 'mat_no', 'qty_suspect'], 'เติมแค่ 3 ช่อง');
   assert.match(f.description, /ของสงสัยจากดาวไทม์ ปัญหาคุณภาพ · เครื่อง SP-1 · ครีบ/);
   assert.equal(suspectDefectPrefill({ mat_no: 'X' }, ['M1', 'M2']).mat_no, '', 'MAT ไม่ตรงใบที่เปิด + หลายใบ = ว่าง');
   assert.equal(suspectDefectPrefill({}, ['M1']).mat_no, 'M1', 'ใบเดียว = ใบนั้น');
