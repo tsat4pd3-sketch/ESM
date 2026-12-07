@@ -52,3 +52,12 @@ test('platform: build ของ INET ส่ง group · Dockerfile รับ ARG
   if (existsSync(join(root, stack))) assert.match(read(stack), /VITE_ESM_PLATFORM,\s*value: "group"/);
   assert.match(read('Dockerfile'), /ARG VITE_ESM_PLATFORM/);
 });
+
+test('platform: DR ส่ง JWT ผู้ใช้ (accessToken) เฉพาะ IS_GROUP — ระบบเดิม DR ยัง anon เสมอ', () => {
+  const s = read('src/supabaseClient.js');
+  assert.match(s, /import \{ IS_GROUP \} from '\.\/appPlatform'/);
+  // accessToken ต้องอยู่ในกิ่งของ IS_GROUP เท่านั้น — กิ่งเท็จต้องเป็น {} (ตัวเลือกเดิมเป๊ะ)
+  assert.match(s, /const drGroupAuth = IS_GROUP\s*\?\s*\{ accessToken:[\s\S]*?\}\s*:\s*\{\}/);
+  assert.equal((s.match(/accessToken/g) || []).length, 1 + (s.match(/\/\*[\s\S]*?\*\//g) || []).join('').split('accessToken').length - 1,
+    'accessToken ใน supabaseClient.js ต้องมีที่ drGroupAuth ที่เดียว');
+});

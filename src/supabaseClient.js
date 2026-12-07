@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { setActor, getActor, actorFields, applyStepActors } from './utils/actorStamp'
 import { makeDedupeFetch } from './utils/dedupeFetch'
 import { connFetch } from './utils/connGuard'
+import { IS_GROUP } from './appPlatform'
 
 /* 🔴 ยุบคำขอ GET ที่เหมือนกันและกำลังวิ่งพร้อมกัน (2026-10-13 · งานลด egress)
    วัดจริง 13/10: คำขอซ้ำบนตารางหลักห่างกัน **median 3-77 ms** = หลายแผงบนหน้าเดียวกัน
@@ -32,7 +33,18 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, { global: { f
 const supabaseDrUrl  = import.meta.env.VITE_SUPABASE_DR_URL  || 'https://eyhclzkifitbhbljgoav.supabase.co'
 const supabaseDrKey  = import.meta.env.VITE_SUPABASE_DR_KEY  || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5aGNsemtpZml0YmhibGpnb2F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODExMDQsImV4cCI6MjA5MjQ1NzEwNH0.fHTA70fQ8yAvQuwAeM9HQ_UQjMdR3FUkxu_klvXs-h4'
 
-export const supabaseDR = createClient(supabaseDrUrl, supabaseDrKey, { global: { fetch: guardedFetch } })
+/* 🏭 ระบบกรุ๊ปบน INET (`IS_GROUP` · 2026-12-07): ฐาน DR **ไม่รับ anon แล้ว** (inet/migrations/group/20261207_dr_close_anon_dr.sql)
+   ⇒ ส่ง JWT ของคนที่ login ฝั่ง Main ไปทุกคำขอ (บน INET ทั้ง 2 ฐานใช้ JWT_SECRET เดียวกัน = DR ตรวจได้ว่าใคร)
+   ยังไม่ login = ส่ง anon key ตามเดิม (ฐานจะไม่ให้อะไรเลย ซึ่งถูกแล้ว)
+   ระบบเดิม (Render + Supabase): `IS_GROUP` เป็นเท็จ ⇒ ตัวเลือกเหมือนเดิมเป๊ะ — DR ยังเป็น anon เสมอ (กฎเหล็กใน CLAUDE.md)
+   ⚠️ โหมดนี้ห้ามเรียก `supabaseDR.auth.*` (supabase-js ปิดให้เมื่อใช้ accessToken) — วันนี้ไม่มีใครเรียก */
+const drGroupAuth = IS_GROUP
+  ? { accessToken: async () => {
+      const { data } = await supabase.auth.getSession()
+      return data?.session?.access_token || supabaseDrKey
+    } }
+  : {}
+export const supabaseDR = createClient(supabaseDrUrl, supabaseDrKey, { global: { fetch: guardedFetch }, ...drGroupAuth })
 /** URL ฐานของ DR — ใช้ประกอบ URL ของ edge ที่ "เครื่องภายนอก" ยิงเข้ามา (ศูนย์เชื่อมต่อ gen flow Node-RED) */
 export const DR_BASE_URL = supabaseDrUrl
 

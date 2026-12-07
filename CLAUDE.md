@@ -60,7 +60,7 @@ Realtime + Edge Functions/Deno) · Telegram Bot API · deploy = Render.com (Stat
 > ⚠️ **ชื่อในจอ Supabase ไม่ตรงกับที่เอกสารเรียก** — dropdown SQL Editor เขียน "MAIN" / "Product DB" ⇒ บอก user ให้รัน SQL ต้องระบุ**ทั้งชื่อในจอและ project id ทุกครั้ง** (รันผิดฝั่ง = `42P01` ทั้งที่ migration ลงถูกฝั่งแล้ว)
 >
 > ⚠️🔴 **กฎเหล็ก — `supabaseDR` ไม่เคย authenticate · ทุก query วิ่งด้วย role `anon` เสมอ**
-> (ไม่มี `auth` config ผูก session — ต่อให้ user login เข้าแอปแล้วก็ยังเป็น `anon`)
+> (ไม่ผูก session — login แล้วก็ยัง `anon` · ยกเว้นระบบกรุ๊ปบน INET `IS_GROUP` ที่ส่ง JWT ผู้ใช้ · `group-platform.md`)
 > **ห้ามเปลี่ยน RLS ของตารางฝั่ง DR จาก `public`/`anon` เป็น `TO authenticated`** — client ไม่มี JWT ให้เช็ค
 > = พังทั้งระบบทันที (📄 `docs/modules/db-schema.md` §RLS ฝั่ง DR)
 > · จะ secure ฝั่ง DR จริงต้องผ่าน Edge Function ที่ validate ฝั่ง server — **ยังไม่ได้ทำ เป็น known gap**
