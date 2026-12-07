@@ -78,7 +78,7 @@ import MatLabel from '../components/MatLabel';
 import PlannedLotQueue from '../components/PlannedLotQueue';
 import { scopeMatRows } from '../utils/matScope';
 import { notifyEvent } from '../utils/notifyEvent';
-import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
+import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
 import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays } from '../utils/staleSessions';
 import { prevSessionOfLine, carryDowntimesTo, nextOpenSessionOfLine } from '../lib/downtimeCarry';
 import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
@@ -1524,6 +1524,17 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     /* 🔒 ด่านชั้น 2 ตอนเขียนจริง (18/11 · user ลอง "จำลอง role" แล้วลง DT ได้) — เดิมปุ่ม "+ บันทึก Downtime"
        ไม่ได้เช็ค `canScan` เลย (ปุ่มแก้/ปิดรายการเช็ค แต่ปุ่มเพิ่มไม่เช็ค) · ฝั่ง DR เป็น anon ไม่มี RLS คอยกัน
        ⇒ ต้องกันในฟังก์ชันที่เขียน DB ด้วย ห้ามพึ่งการซ่อนปุ่มอย่างเดียว (กฎ "ช่องเลือก/ปุ่ม = ตัวกรอง ไม่ใช่ด่าน") */
+    /* 🔒 ดาวไทม์ "รอ QA ปล่อย" (07/12 · เฟส 3) — ปิดไม่ได้จนกว่า QA ปล่อย · ตัดสินที่ `qaCloseBlocked()`
+       ตรงกับ trigger `trg_dt_qa_hold` ฝั่ง DR (ด่านจริง) — ที่นี่แค่บอกเหตุผลก่อนยิง */
+    if (dtForm.id && qaCloseBlocked({
+      orig: dtLogs.find(x => x.id === dtForm.id) || null,
+      newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+      closing: endedAt != null || durMin != null,
+    })) {
+      toast.error(tr("ดาวไทม์ประเภทนี้ต้องรอ QA ปล่อยก่อนปิด — แจ้ง QA ให้กดปล่อยที่หน้า Quality Control (แท็บดาวไทม์รอ QA ปล่อย) หรือส่งต่อกะถัดไปตอนปิดกะ"));
+      return;
+    }
+
     if (!canScan) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime (ต้องมี daily_report:record)")); return; }
 
     setSavingDT(true);
@@ -1608,7 +1619,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           line_name: selSession.line_name,
           type: qaEvent === 'downtime_qa_hold' ? 'error' : 'info',
           actor: fullName,
-          ref_table: 'downtime_logs', ref_id: dtForm.id || savedRow?.id || null, link: '/daily-report',
+          ref_table: 'downtime_logs', ref_id: dtForm.id || savedRow?.id || null,
+          /* 🔒 รอ QA ปล่อย → พา QA ไปคิวปล่อยที่ /qa (เฟส 3 · 07/12) · แจ้งเฉยๆ → หน้าไลน์ */
+          link: qaEvent === 'downtime_qa_hold' ? '/qa?tab=dtrelease' : '/daily-report',
           lines: [
             `🛑 ${tr("ประเภท")}: ${dtType?.name_th || '-'}`,
             `🏭 ${tr("ไลน์")}: ${selSession.line_name} · ${shiftLabel} · 📅 ${selSession.work_date}`,
@@ -1630,6 +1643,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     }
 
     toast.success(dtForm.id ? tr("แก้ไข Downtime แล้ว") : tr("บันทึก Downtime แล้ว"));
+    /* 🔒 ลงย้อนหลังแบบปิดแล้วได้ (คำสั่ง user 07/12) — แต่ต้องบอกว่าเข้าคิว QA ตรวจย้อนหลัง */
+    if (!dtForm.id && qaRetroOnInsert({ newType: dtType, closed: endedAt != null || durMin != null })) {
+      toast.info(tr("ประเภทนี้ต้องรอ QA ปล่อย — รายการที่ลงแบบปิดแล้วจะเข้าคิว QA ตรวจย้อนหลังจนกว่า QA รับทราบ"));
+    }
     setShowDT(false);
     setDtForm({ id: null, downtime_type_id: '', mode: 'start_end', start_time: '', end_time: '', duration_min: '', machine_no: '', mat_no: '', description: '' });
     loadDT(selSession.id);
@@ -2947,6 +2964,12 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     // ไม่งั้นช่วงเวลานั้นจะไม่ถูกหักออกจาก Availability ตอนคำนวณ OEE (duration_min เป็น null = นับเป็น 0 นาที)
     const openDT = dtLogs.filter(d => d.duration_min == null);
     const dtUndecided = openDT.filter(d => !dtCarryDecisions[d.id] || (dtCarryDecisions[d.id] === 'close' && !dtCloseTimes[d.id]));
+    /* 🔒 แถว "รอ QA ปล่อย" ที่ยังไม่ปล่อย เลือกได้แค่ส่งต่อกะถัดไป (คำสั่ง user 07/12) — ด่านจริง = trigger ฝั่ง DR */
+    const dtHeldClose = openDT.filter(d => dtCarryDecisions[d.id] === 'close' && qaHoldState(d) === 'waiting');
+    if (dtHeldClose.length > 0) {
+      toast.error(`${tr("มี Downtime ที่รอ QA ปล่อย")} ${dtHeldClose.length} ${tr("รายการ — ยังปิดไม่ได้ เลือก \"ยังซ่อมอยู่ — ตัดยอดข้ามกะ\" ให้ส่งต่อกะถัดไป")}`);
+      return;
+    }
     if (dtUndecided.length > 0) {
       toast.error(`${tr("มี Downtime เปิดค้าง")} ${dtUndecided.length} ${tr("รายการ — เลือก \"เครื่องกลับมาแล้ว\" (พร้อมเวลาจบ) หรือ \"ยังซ่อมอยู่ ตัดยอดข้ามกะ\" ในหัวข้อ Downtime เปิดค้างก่อน")}`);
       return;
@@ -5011,6 +5034,19 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                           {d.machine_no && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· {d.machine_no}</span>}
                           {d.mat_no && <span style={CHIP_N}>{d.mat_no}</span>}
                           {d.carry_over && <span title={tr('เครื่องยังซ่อมไม่เสร็จตอนปิดกะ — เปิดต่อในกะถัดไปอัตโนมัติ')} style={{ fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: 'var(--red-dim)', color: 'var(--red)' }}>{tr('ยกข้ามกะ')}</span>}
+                          {(() => {
+                            /* 🔒 สถานะ "รอ QA ปล่อย" (07/12 · เฟส 3) — อ่านจาก snapshot ของแถวผ่าน qaHoldState() */
+                            const qs = qaHoldState(d);
+                            if (qs === 'none' || qs === 'carried') return null;
+                            const m = {
+                              waiting:   { t: tr('🔒 รอ QA ปล่อย'), c: 'var(--red)', bg: 'var(--red-dim)' },
+                              released:  { t: tr('✅ QA ปล่อยแล้ว'), c: 'var(--green)', bg: 'var(--green-dim)' },
+                              retro:     { t: tr('⚠️ ปิดโดยไม่มี QA ปล่อย — รอ QA ตรวจย้อนหลัง'), c: 'var(--amber)', bg: 'var(--amber-dim)' },
+                              retro_ack: { t: tr('✅ QA รับทราบย้อนหลังแล้ว'), c: 'var(--green)', bg: 'var(--green-dim)' },
+                            }[qs];
+                            const tip = d.qa_release_at ? `${d.qa_release_by || ''} · ${d.qa_release_note || ''}` : undefined;
+                            return <span title={tip} style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-pill)', background: m.bg, color: m.c }}>{m.t}</span>;
+                          })()}
                           {d.carried_from_id && <span title={tr('รายการต่อเนื่องจาก Downtime ที่ตัดยอดมาจากกะก่อน')} style={CHIP_N}>{tr('ต่อจากกะก่อน')}</span>}
                         </div>
                         {d.description && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{d.description}</div>}
@@ -5910,6 +5946,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     </div>
                     {modalOpenDT.map(d => {
                       const decision = dtCarryDecisions[d.id];
+                      const qaHeld = qaHoldState(d) === 'waiting';   // 🔒 รอ QA ปล่อย = ส่งต่อได้อย่างเดียว (07/12)
                       return (
                         <div key={d.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '8px 10px', background: 'var(--bg2)', borderRadius: 'var(--r-md)', marginBottom: 6 }}>
                           <div style={{ minWidth: 160, flex: 1 }}>
@@ -5918,8 +5955,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                           </div>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                             <button onClick={() => setDtCarryDecisions(p => ({ ...p, [d.id]: 'close' }))}
+                              disabled={qaHeld}
+                              title={qaHeld ? tr('รอ QA ปล่อย — ปิดไม่ได้จนกว่า QA จะกดปล่อย') : undefined}
                               style={{
-                                fontSize: 11, fontWeight: 700, padding: '6px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
+                                fontSize: 11, fontWeight: 700, padding: '6px 10px', borderRadius: 'var(--r-md)', cursor: qaHeld ? 'not-allowed' : 'pointer',
+                                opacity: qaHeld ? 0.45 : 1,
                                 border: decision === 'close' ? '1px solid var(--green)' : '1px solid var(--border)',
                                 background: decision === 'close' ? 'var(--green-dim)' : 'var(--bg)',
                                 color: decision === 'close' ? 'var(--green)' : 'var(--text2)',
@@ -5942,6 +5982,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                           {decision === 'carry' && (
                             <div style={{ width: '100%', fontSize: 11, color: 'var(--amber)' }}>
                               {tr("ปิดรายการของกะนี้ด้วยเวลาปิดกะ")} ({closeEndTime || '-'}) → {tr("เปิดต่อในกะถัดไปอัตโนมัติ · ไม่แจ้ง \"เครื่องกลับมารันได้\" จนกว่าจะปิดจริง")}
+                            </div>
+                          )}
+                          {qaHeld && (
+                            <div style={{ width: '100%', fontSize: 11, color: 'var(--amber)' }}>
+                              🔒 {tr("รอ QA ปล่อย — เลือกได้แค่ \"ตัดยอดข้ามกะ\" · รายการในกะถัดไปยังรอ QA ปล่อยต่อ")}
                             </div>
                           )}
                           {decision === 'close' && !dtCloseTimes[d.id] && (

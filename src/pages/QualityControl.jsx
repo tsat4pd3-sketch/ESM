@@ -52,7 +52,8 @@ import QaFmeQueue from '../components/QaFmeQueue';
 import PeChangeRequests from '../components/PeChangeRequests';
 import QaClaims from '../components/QaClaims';
 import QualityBins from '../components/QualityBins';
-import QaMoPending from '../components/QaMoPending';   // 🔧 ใบซ่อมรอ QA ตรวจหลังซ่อม — 2026-10-22
+import QaMoPending from '../components/QaMoPending';
+import QaDtRelease from '../components/QaDtRelease';   // 🔒 ดาวไทม์รอ QA ปล่อย — 2026-12-07   // 🔧 ใบซ่อมรอ QA ตรวจหลังซ่อม — 2026-10-22
 import CapaEffectiveness from '../components/CapaEffectiveness';
 import { VERDICTS as EFF_V } from '../utils/capaEffect';
 import { notifyEvent } from '../utils/notifyEvent';
@@ -2053,6 +2054,8 @@ const TABS = [
      วัด 22/10: มีจริง 92 ใบ เก่าสุด 36 วัน แต่หน้านี้ไม่เคยมีที่ไหนพูดถึงใบซ่อมเลย
      วางถัดจากใบตรวจเพราะเป็น "งานตรวจที่มีคนรออยู่" เหมือนกัน (ใบตรวจ = ตามแผน · อันนี้ = ตามเหตุ) */
   { key: 'morepair',    icon: '🔧', label: 'ใบซ่อมรอตรวจ' },
+  /* 🔒 ดาวไทม์ประเภท "รอ QA ปล่อย" + รายการที่ลงย้อนหลังรอ QA รับทราบ (07/12 · เฟส 3) */
+  { key: 'dtrelease',   icon: '🔒', label: 'ดาวไทม์รอ QA ปล่อย' },
   { key: 'bins',        icon: '🟡', label: 'ถังเหลืองรอตัดสิน' },
   { key: 'claims',      icon: '📮', label: 'เคลมลูกค้า' },
   // ใบเบิกชิ้นงานไปทดสอบ (FM-STO-003) — ของที่ทดสอบแล้วถูกดึงเข้าใบรายงานของเสีย (2026-08-24)
@@ -2066,7 +2069,7 @@ const TABS = [
 const qcTab = (k) => { const t = TABS.find(x => x.key === k); return { key: t.key, label: `${t.icon} ${t.label}` }; };
 const QC_TAB_GROUPS = [
   qcTab('dashboard'), qcTab('fme'), qcTab('sheet'),
-  { key: 'queue',   label: '🔔 งานรอตรวจ',     children: ['morepair', 'bins', 'matreq'].map(qcTab) },
+  { key: 'queue',   label: '🔔 งานรอตรวจ',     children: ['morepair', 'dtrelease', 'bins', 'matreq'].map(qcTab) },
   { key: 'problem', label: '🚨 ของเสีย / ปัญหา', children: ['ncr', 'claims', 'capa'].map(qcTab) },
   qcTab('spc'), qcTab('instruments'),
 ];
@@ -2123,6 +2126,7 @@ export default function QualityControl() {
 
       {tab === 'dashboard' && <QualityDashboard />}
       {tab === 'morepair' && <QaMoPending />}
+      {tab === 'dtrelease' && <QaDtRelease />}
       {tab === 'fme' && <QaFmeQueue scopedLineNames={fmeLineNames} onOpen={(ob) => setParams({ tab: 'sheet', fme: ob.id })} />}
       {tab === 'sheet' && <QaCheckSheet canRecord={canRecord} />}
       {tab === 'spc' && <SPCTab lineObjs={lineObjs} canRecord={canRecord} canManage={canManage} canExport={canExport} partOpts={partOpts} instruments={instruments} />}

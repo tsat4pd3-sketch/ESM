@@ -279,10 +279,19 @@ const TABLE_ROWS = {
   /* 🔧 เปลี่ยนแม่พิมพ์ (06/12 smf01 · ห้ามถอด) — เดิม `dr_downtime_types` ไม่มี `six_big_loss` ทุกแถว
      ⇒ หน้า Dies Change Time Standard (จุด OEE) + กราฟ DIE CHANGE ของ Std OEE เดินแต่สาขา "ไม่มีการเปลี่ยนแม่พิมพ์"
      แถว 3, 7 = Set up (ผูก MAT) · แถวอื่นเหมือนเดิม */
-  downtime_logs: (r, i) => (isNullish(r) || ![3, 7].includes(i)) ? r : ({
-    ...r, mat_no: `1010${1000 + i}`, duration_min: i === 3 ? 18 : 42,
-    dr_downtime_types: { ...(r.dr_downtime_types || {}), name_th: 'Set up Machine', six_big_loss: 'setup' },
-  }),
+  downtime_logs: (r, i) => {
+    if (isNullish(r)) return r;
+    /* 🔒 ดาวไทม์รอ QA ปล่อย (07/12 · ห้ามถอด) — แถว 1 = เปิดค้างรอปล่อย · แถว 2 = ปิดโดยไม่มีการปล่อย (คิวย้อนหลัง)
+       แถว 5 = QA ปล่อยแล้ว ⇒ แท็บ /qa?tab=dtrelease + ชิปในรายการ Daily Report เดินครบ 3 สาขา */
+    if (i === 1) return { ...r, qa_policy_snap: 'hold', ended_at: null, duration_min: null, carry_over: false, qa_release_at: null };
+    if (i === 2) return { ...r, qa_policy_snap: 'hold', carry_over: false, qa_release_at: null, duration_min: r.duration_min ?? 25 };
+    if (i === 5) return { ...r, qa_policy_snap: 'hold', qa_release_at: new Date().toISOString(), qa_release_by: 'QA ทดสอบ', qa_release_note: 'ตรวจชิ้นงานแล้วปกติ', qa_release_kind: 'release' };
+    if (![3, 7].includes(i)) return r;
+    return {
+      ...r, mat_no: `1010${1000 + i}`, duration_min: i === 3 ? 18 : 42,
+      dr_downtime_types: { ...(r.dr_downtime_types || {}), name_th: 'Set up Machine', six_big_loss: 'setup' },
+    };
+  },
   act03_site_point: (r, i) => isNullish(r) ? r : ({
     ...r, act_point: `pt-${i}`, act_site: 'site-1', machine_no: r.machine_no || `M-${i}`, label: null, kind: i % 2 ? 'press' : 'robot', x: (i * 6) % 100, y: 40 + (i % 3) * 10, sort_no: i,
   }),
