@@ -33,7 +33,9 @@ test('cardError: ใบงานหาย / by_field ต้องเลือก
 });
 
 test('defKeysNeeded / needsData / needsTasks — จำกัดคิวรีให้แคบที่สุด', () => {
-  assert.equal(defKeysNeeded([]), null);
+  assert.deepEqual(defKeysNeeded([]), []);   // 07/12 ไม่มีการ์ดใบงาน = ไม่โหลดใบ
+  assert.deepEqual(defKeysNeeded([{ type: 'oee_line', def: '' }]), []);   // การ์ดผลิตไม่ลากใบทุกใบมา
+  assert.equal(defKeysNeeded([{ type: 'oee_line', def: '' }, { type: 'trend', def: '' }]), null);
   assert.equal(defKeysNeeded([{ def: 'a' }, { def: '' }]), null);
   assert.deepEqual(defKeysNeeded([{ def: 'a' }, { def: 'b' }, { def: 'a' }]), ['a', 'b']);
   assert.equal(needsData([{ type: 'trend' }]), false);
