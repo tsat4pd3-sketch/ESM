@@ -45,7 +45,7 @@
 
   --text:   #e6e9ef;
   --text2:  #a3abb8;
-  --muted:  #6b7483;
+  --muted:  #808a9b;   /* 4.99:1 บน --card · เดิม #6b7483 = 3.68:1 ไม่ผ่าน WCAG AA (impeccable audit 07/12) */
   --muted2: #454c5a;
 
   --pd3:        #4dcc6a;
@@ -153,7 +153,7 @@
 
   --text:   #111827;
   --text2:  #4b5563;
-  --muted:  #8a94a3;
+  --muted:  #646d7b;   /* 5.23:1 บนขาว · เดิม #8a94a3 = 3.07:1 ไม่ผ่าน WCAG AA (07/12) */
   --muted2: #b4bcc8;
 
   --pd3:        #1a6d2e;
