@@ -1,7 +1,8 @@
 /* ══ 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ราย Cost Center (`/store-usage` · เฟส ① · 2026-12-04 คำสั่ง user) ══
    แผนกถือของเองตาม MAX/MIN · ยอดคงเหลือ = ระบบคิด (รับจากสโตร์ − บันทึกใช้ ± ตรวจนับ) · ตัดค่าใช้จ่ายตาม CC
    ส่วน Edit Data (?tab=edit&sec=) — โครงแบบหน้ากิจกรรม Dashboard · Edit Data · History · Setting (06/12 · ดูหัวคอมเมนต์ของ StoreUsage())
-     stock    สต็อกแผนก — สถานะ Over/Short/Risk/Wait PR/Normal (สูตรเดียวกับไฟล์สโตร์ `stockStatus`) · บันทึกใช้ · ตรวจนับ (MAX/MIN ย้ายไป Setting 06/12)
+     stock    เบิกสินค้า 🛒 (07/12) — ตารางสินค้าของ CC แบบชีต ms_usage → หยิบใส่ตะกร้า → ยืนยัน = ใบขอเบิก (`storeUsage/shop.jsx`)
+              · กดชื่อรายการ = บันทึกใช้ · ตรวจนับ (ของเดิม) · ไม่มีการ์ดตัวเลข (user: หน้าเบิกจ่าย ไม่ใช่ Dashboard)
      booking  ใบจอง Asset Usage รายเดือน (จอง 1–7 ของเดือน → ของเข้าเดือนหน้า) → เซ็น 3 ขั้นผ่าน e-Workflow `su_booking`
      request  ใบขอเบิกรายครั้ง (นอกใบจอง) → หัวหน้าอนุมัติ (`su_request`) → สโตร์จ่าย
      store    ฝั่งสโตร์ — 📥 นำเข้าไฟล์ "Stock Usage" · 📤 ส่งออก · เลข SAP Reserv. · จ่ายของตามใบ · รวมยอดจองทั้งเดือน
@@ -14,7 +15,6 @@ import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
-import SearchInput from '../components/SearchInput';
 import CostCenterSelect from '../components/CostCenterSelect';
 import KpiTile from '../components/KpiTile';
 import NoticeBar from '../components/NoticeBar';
@@ -43,6 +43,7 @@ import { STORE_USAGE_TABS } from '../utils/navSubTabs';
 import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUsage/useSuMembers';
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
 import { DocHistory, TxnHistory } from './storeUsage/history';
+import ShopTab from './storeUsage/shop';
 
 /* 🎨 หน้าตาตาม UI-CONVENTIONS §6.35 / UI-STANDARD (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น"):
    การ์ดตัวเลข = <KpiTile> · แถบแจ้ง = <NoticeBar> · ปุ่ม = .pg-btn (ไม่มี emoji) · ชิปสถานะ = พื้น -dim แบบ /line-stock ·
@@ -101,7 +102,7 @@ function fireNotify(data) {
    · ลิงก์เดิม `?tab=stock|booking|request|store` = เด้งเข้า Edit Data ส่วนนั้น (replace) */
 const SECTIONS = {
   dashboard: [{ key: 'stock', label: 'สถานะสต็อก' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }],
-  edit: [{ key: 'stock', label: 'สต็อกแผนก' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
+  edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
   history: [{ key: 'txns', label: 'เบิก-จ่าย' }, { key: 'docs', label: 'ใบที่จบแล้ว' }],
   setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
 };
@@ -120,7 +121,7 @@ export default function StoreUsage() {
   const canBudget = can('su', 'budget', role);
   const canSetting = can('su', 'setting', role);
   const respKey = (respCostCenters || []).join(',');
-  const [cc, setCc] = useState(() => (respCostCenters || [])[0] || '');
+  const [cc, setCc] = useState(() => sp.get('cc') || (respCostCenters || [])[0] || '');   // ?cc= = ลิงก์ตรงไป CC (07/12)
 
   /* ลิงก์เดิม (?tab=stock …) → Edit Data ส่วนเดิม */
   const rawTab = sp.get('tab');
@@ -245,14 +246,16 @@ export default function StoreUsage() {
           {tab === 'dashboard' && sec === 'request' && <DocOverview kind="request" onPick={(c) => goSec('edit', 'request', c)} />}
 
           {tab === 'edit' && sec === 'stock' && (cc
-            ? <StockTab cc={cc} q={q} stF={stF} setStF={setStF} canWrite={canBook && ccRes.ok} block={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')} />
-            : <StockOverview stF={stF} onPick={setCc} />)}
+            ? <ShopTab key={cc} cc={cc} q={q} stF={stF} canReq={canReq} reqBlock={reqBlockText(tr('เบิก'))}
+              canMove={canBook && ccRes.ok} moveBlock={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')}
+              homeSection={homeSection} fullName={fullName} onNotify={fireNotify} onSent={() => setTick(t => t + 1)} />
+            : <Notice tone="none">{tr('เลือก Cost Center ที่จะเบิกจากช่องด้านบนก่อน — แล้วหยิบสินค้าใส่ตะกร้า')}</Notice>)}
           {tab === 'edit' && sec === 'booking' && (cc
             ? <BookingTab cc={cc} month={month} canWrite={canReq} canBudget={canBudget && ccRes.ok}
               block={reqBlockText(tr('จอง'))} homeSection={homeSection} fullName={fullName} />
             : <DocOverview kind="booking" month={month} onPick={setCc} />)}
           {tab === 'edit' && sec === 'request' && (cc
-            ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} homeSection={homeSection} fullName={fullName} />
+            ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} onShop={() => goSec('edit', 'stock')} />
             : <DocOverview kind="request" onPick={setCc} />)}
           {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab fullName={fullName} month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
 
@@ -408,106 +411,6 @@ function DocOverview({ kind, month, onPick }) {
 }
 
 /* ═════════════ 📦 สต็อกแผนก ═════════════ */
-function StockTab({ cc, q, stF, setStF, canWrite, block }) {
-  const [tick, setTick] = useState(0);
-  const { rows, err, avg, histErr, hasHist } = useCcStock(cc, tick);
-  const [sel, setSel] = useState(null);
-  const [qty, setQty] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const enriched = useMemo(() => (rows || []).map(r => ({ ...r, it: r.su_items || {}, status: stockStatus({ onHand: r.on_hand, max: r.max_qty, min: r.min_qty }) })), [rows]);
-  const counts = useMemo(() => enriched.reduce((m, r) => { m[r.status] = (m[r.status] || 0) + 1; return m; }, {}), [enriched]);
-  const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return enriched.filter(r => (!stF || r.status === stF) && (!s || `${r.it.mat_no} ${r.it.name}`.toLowerCase().includes(s)))
-      .sort((a, b) => String(a.it.name).localeCompare(String(b.it.name), 'th'));
-  }, [enriched, q, stF]);
-  const totalVal = enriched.reduce((s, r) => s + (r.it.unit_price != null ? r.it.unit_price * r.on_hand : 0), 0);
-  const noPrice = enriched.filter(r => r.it.unit_price == null).length;
-  const pick = (r) => { setSel(r); setQty(''); };
-
-  const move = async (kind) => {
-    const n = Number(qty);
-    if (qty === '' || !Number.isFinite(n) || n < 0 || (kind === 'use' && n === 0)) { toast.error(tr('ใส่จำนวนให้ถูกต้องก่อน')); return; }
-    if (kind === 'count_cc' && !await askConfirm({ title: `${tr('ตั้งยอดนับจริง')} ${sel.it.mat_no}`,
-      message: `${tr('คงเหลือในระบบ')} ${fmt(sel.on_hand)} → ${tr('นับได้')} ${fmt(n)} ${sel.it.uom || ''} (CC ${cc})`, okLabel: tr('บันทึกยอดนับ') })) return;
-    setBusy(true);
-    const res = await supabase.rpc('su_move', { p_kind: kind, p_item: sel.item_id, p_qty: n, p_cc: cc, p_note: kind === 'use' ? tr('บันทึกใช้') : tr('ตรวจนับแผนก') });
-    setBusy(false);
-    if (!checkWrite(res, kind === 'use' ? tr('บันทึกใช้') : tr('ตรวจนับ'))) return;
-    toast.success(`${tr('บันทึกแล้ว — คงเหลือ')} ${fmt(res.data?.cc_bal)} ${sel.it.uom || ''}`);
-    setSel(null); setTick(x => x + 1);
-  };
-
-  return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {!canWrite && block && <Notice tone="none">{block}</Notice>}
-      {err && <Notice tone="bad">{tr('โหลดสต็อกไม่สำเร็จ:')} {err}</Notice>}
-      {histErr && <Notice tone="warn">{tr('โหลดประวัติการใช้ไม่สำเร็จ — คอลัมน์ "ใช้เฉลี่ย" ว่าง:')} {histErr}</Notice>}
-      <KpiRow>
-        <KpiTile label={tr('รายการในสต็อก')} value={rows === null ? null : enriched.length} unit={tr('รายการ')} note={`CC ${cc}`} />
-        <KpiTile label={tr('หมด')} value={rows === null ? null : (counts.short || 0)} unit={tr('รายการ')} note={tr('คงเหลือ = 0')} tone={counts.short ? 'bad' : undefined}
-          onClick={() => setStF(stF === 'short' ? '' : 'short')} title={tr('กดเพื่อกรอง')} />
-        <KpiTile label={tr('ต่ำกว่า MIN')} value={rows === null ? null : (counts.risk || 0)} unit={tr('รายการ')} note={`${tr('ถึง MIN รอ PR')} ${counts.wait_pr || 0}`} tone={counts.risk ? 'bad' : undefined}
-          onClick={() => setStF(stF === 'risk' ? '' : 'risk')} title={tr('กดเพื่อกรอง')} />
-        <KpiTile label={tr('เกิน MAX')} value={rows === null ? null : (counts.over || 0)} unit={tr('รายการ')} note={tr('ของล้นแผนก')} tone={counts.over ? 'warn' : undefined}
-          onClick={() => setStF(stF === 'over' ? '' : 'over')} title={tr('กดเพื่อกรอง')} />
-        <KpiTile label={tr('มูลค่าคงเหลือ')} value={rows === null ? null : fmt(totalVal, 0)} unit={tr('บาท')} note={noPrice ? `${noPrice} ${tr('รายการยังไม่มีราคา (ไม่นับ)')}` : ' '} tone={noPrice ? 'warn' : undefined} />
-      </KpiRow>
-
-      {sel && (
-        <div style={{ ...card, display: 'grid', gap: 10 }}>
-          <div style={{ fontWeight: 800 }}>{sel.it.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}>MAT {sel.it.mat_no}</span> <span style={{ color: 'var(--muted)', fontWeight: 600 }}>({tr('คงเหลือ')} {fmt(sel.on_hand)} {sel.it.uom})</span></div>
-          {canWrite ? (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <input style={{ ...inp, width: 110 }} type="number" min="0" value={qty} onChange={e => setQty(e.target.value)} placeholder={tr('จำนวน')} />
-              <button className="pg-btn primary" disabled={busy} onClick={() => move('use')}>{tr('บันทึกใช้')}</button>
-              <button className="pg-btn" disabled={busy} onClick={() => move('count_cc')}>{tr('ตั้งยอดนับจริง')}</button>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แก้ MAX/MIN ที่ Setting › MAX/MIN')}</span>
-              <button className="pg-btn" onClick={() => setSel(null)}>{tr('ปิด')}</button>
-            </div>
-          ) : <div style={{ fontSize: 13, color: 'var(--muted)' }}>{block}</div>}
-        </div>
-      )}
-
-      {rows === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-        : !enriched.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('CC นี้ยังไม่มีรายการในสต็อก — สโตร์นำเข้าไฟล์ "Stock Usage" ที่แท็บ สโตร์ หรือรับของตามใบจอง')}</div>
-        : (
-          <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            {shown.length < enriched.length && <div style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}>{tr('แสดง')} {shown.length} {tr('จาก')} {enriched.length} {tr('รายการ (ตัวกรอง/คำค้นซ่อนที่เหลือ)')}</div>}
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>
-                <th style={th}>{tr('รายการ')}</th><th style={th}>BUN</th>
-                <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={{ ...th, textAlign: 'right' }}>MIN</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th><th style={th}>{tr('สถานะ')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ใช้เฉลี่ย/เดือน')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ราคา')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('มูลค่า')}</th>
-              </tr></thead>
-              <tbody>
-                {shown.map(r => (
-                  <tr key={r.id} onClick={() => pick(r)} style={{ cursor: 'pointer', background: sel?.id === r.id ? 'var(--accent-dim)' : undefined }}>
-                    <td style={td}><ItemLabel it={r.it} sub={r.it.order_rule} /></td>
-                    <td style={td}>{r.it.uom}</td>
-                    <td style={num}>{fmt(r.max_qty)}</td><td style={num}>{fmt(r.min_qty)}</td>
-                    <td style={{ ...num, fontWeight: 800 }}>{fmt(r.on_hand)}</td>
-                    <td style={td}><StatusChip st={r.status} /></td>
-                    <td style={num}>{hasHist ? fmt(avg[r.item_id] || 0, 1) : '—'}</td>
-                    <td style={num}>{r.it.unit_price == null ? tr('ยังไม่มีราคา') : fmt(r.it.unit_price)}</td>
-                    <td style={num}>{fmt(lineValue(r.on_hand, r.it.unit_price))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('สถานะใช้สูตรเดียวกับไฟล์ของสโตร์: เกิน MAX (Over) · คงเหลือ 0 = หมด (Short) · ต่ำกว่า MIN (Risk) · เท่ากับ MIN = ถึง MIN รอ PR (Wait PR) · นอกนั้น ปกติ (Normal)')}
-        {' · '}{tr('ใช้เฉลี่ย = ยอดเบิกใช้')} {AVG_MONTHS} {tr('เดือนล่าสุด ÷')} {AVG_MONTHS}{!hasHist && rows?.length ? ` (${tr('ยังไม่มีประวัติ')})` : ''}
-      </div>
-    </div>
-  );
-}
-
 /* ═════════════ 📝 ใบจองรายเดือน (ถอดแบบใบ "รายการสั่งซื้อ Asset Usage") ═════════════ */
 function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullName }) {
   const workDate = getWorkDate();
@@ -718,15 +621,9 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
 }
 
 /* ═════════════ 🧾 ใบขอเบิกรายครั้ง ═════════════ */
-function RequestTab({ cc, canWrite, block, homeSection, fullName }) {
-  const [tick, setTick] = useState(0);
-  const { rows: stock } = useCcStock(cc, 0);
+function RequestTab({ cc, canWrite, block, onShop }) {
   const [list, setList] = useState(null);
   const [err, setErr] = useState('');
-  const [reason, setReason] = useState('');
-  const [picks, setPicks] = useState({});      // item_id → qty
-  const [busy, setBusy] = useState(false);
-  const [q, setQ] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -736,31 +633,7 @@ function RequestTab({ cc, canWrite, block, homeSection, fullName }) {
       .eq('cost_center', cc).order('created_at', { ascending: false }).limit(50)
       .then(({ data, error }) => { if (!alive) return; setErr(error ? error.message : ''); setList(data || []); });
     return () => { alive = false; };
-  }, [cc, tick]);
-
-  const opts = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return (stock || []).filter(r => !s || `${r.su_items?.mat_no} ${r.su_items?.name}`.toLowerCase().includes(s)).slice(0, 30);
-  }, [stock, q]);
-
-  const send = async () => {
-    const lines = Object.entries(picks).filter(([, v]) => Number(v) > 0);
-    if (!lines.length) { toast.error(tr('เลือกรายการและจำนวนก่อน')); return; }
-    if (!reason.trim()) { toast.error(tr('ใส่เหตุผลการขอเบิก (นอกใบจองรายเดือน)')); return; }
-    if (!await askConfirm({ title: `${tr('ส่งใบขอเบิก')} CC ${cc}`, message: `${lines.length} ${tr('รายการ · ในนามผู้ขอ: คุณ · หัวหน้าอนุมัติแล้วสโตร์จ่าย')}`, okLabel: tr('ส่งใบขอเบิก') })) return;
-    setBusy(true);
-    const { data: u } = await supabase.auth.getUser();
-    const h = await supabase.from('su_requests').insert({ cost_center: cc, reason: reason.trim(), section: homeSection || null, created_by: u?.user?.id, created_by_name: fullName || null }).select('id, updated_at').single();
-    if (!checkWrite(h, tr('สร้างใบขอเบิก'))) { setBusy(false); return; }
-    const l = await supabase.from('su_request_lines').insert(lines.map(([item_id, qty]) => ({ request_id: h.data.id, item_id, qty: Number(qty) })));
-    if (!checkWrite(l, tr('เพิ่มรายการขอเบิก'))) { setBusy(false); setTick(x => x + 1); return; }
-    const res = await supabase.rpc('su_submit_request', { p_id: h.data.id, p_expected_updated: null });
-    setBusy(false);
-    if (!checkWrite(res, tr('ส่งใบขอเบิก'))) { setTick(x => x + 1); return; }
-    fireNotify(res.data);
-    toast.success(`${tr('ส่งใบขอเบิกแล้ว —')} ${res.data?.doc_no}`);
-    setPicks({}); setReason(''); setTick(x => x + 1);
-  };
+  }, [cc]);
 
   const rc = (st) => (list || []).filter(r => r.status === st).length;
   return (
@@ -772,22 +645,11 @@ function RequestTab({ cc, canWrite, block, homeSection, fullName }) {
         <KpiTile label={tr('ตีกลับ')} value={list === null ? null : rc('rejected')} unit={tr('ใบ')} note=" " tone={rc('rejected') ? 'bad' : undefined} />
       </KpiRow>
       {!canWrite && block && <Notice tone="none">{block}</Notice>}
-      {canWrite && (
-        <div style={{ ...card, display: 'grid', gap: 8 }}>
-          <b>{tr('ขอเบิกใหม่ (นอกใบจองรายเดือน)')}</b>
-          <input style={{ ...inp, width: '100%' }} value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เหตุผล เช่น ของหมดก่อนรอบจอง / งานด่วน')} />
-          <SearchInput value={q} onChange={setQ} fields={tr('ชื่อ / MAT ในสต็อกของ CC นี้')} />
-          <div style={{ display: 'grid', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
-            {opts.map(r => (
-              <div key={r.item_id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
-                <input style={{ ...inp, width: 70 }} type="number" min="0" value={picks[r.item_id] || ''} onChange={e => setPicks(p => ({ ...p, [r.item_id]: e.target.value }))} />
-                <span>{r.su_items?.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.su_items?.mat_no}</span> <span style={{ color: 'var(--muted)' }}>({tr('คงเหลือ')} {fmt(r.on_hand)} {r.su_items?.uom})</span></span>
-              </div>
-            ))}
-          </div>
-          <div><button className="pg-btn primary" disabled={busy} onClick={send}>{tr('ส่งให้หัวหน้าอนุมัติ')}</button></div>
-        </div>
-      )}
+      {/* 07/12 ขอเบิกใหม่ย้ายไปหน้า "เบิกสินค้า" (ตะกร้า) — ทางเดียว ไม่มีฟอร์มซ้ำ */}
+      <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13 }}>{tr('ขอเบิกใหม่ = หยิบสินค้าใส่ตะกร้าที่หน้า เบิกสินค้า')}</span>
+        <button type="button" className="pg-btn primary" onClick={onShop} disabled={!canWrite} title={canWrite ? '' : block}>🛒 {tr('ไปหน้าเบิกสินค้า')}</button>
+      </div>
       {err && <Notice tone="bad">{tr('โหลดใบขอเบิกไม่สำเร็จ:')} {err}</Notice>}
       {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
         : !list.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบขอเบิกของ CC นี้')}</div>
