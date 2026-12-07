@@ -33,7 +33,7 @@ import { can as canPerm, isActionSeeded, grantedToRole, isSharedAccount } from '
 import { teamKeyOf } from '../utils/mtnTeams';
 import { pendingYellow } from '../utils/qualityBin';
 import {
-  TIER, TIER_TITLE, EMPTY_TEXT, OLD_DAYS, buildQueue, badgeCount, capped,
+  TIER, TIER_TITLE, EMPTY_TEXT, OLD_DAYS, buildQueue, badgeCount, capped, groupUnitItems,
 } from '../utils/myQueue';
 
 import { tr } from '../utils/i18n';
@@ -285,19 +285,40 @@ function Row({ it, onGo }) {
     : <div style={style}>{body}</div>;
 }
 
-function Group({ tier, items, onGo }) {
-  const { shown, hidden } = capped(items, tier);
+/* 🗂 07/12 (user: "ขึ้นเลข 3 แต่เปิดเข้าไปเยอะจนดูไม่ออก" · เลือก "เน้นรอคุณ · ที่เหลือพับ")
+   · `mine` กางเสมอ · `unit`/`floor` **พับเป็นค่าเริ่ม** — หัวข้อบอกจำนวน กดเพื่อกาง (จำต่อเครื่อง)
+   · เลขบนหัวข้อ = `q.counts[tier]` ตัวเดียวกับ badge (ห้ามใช้ `items.length` — นับแถวสรุปผิด)
+   · ชั้น `unit` ยุบเป็นบรรทัดต่อเรื่องด้วย `groupUnitItems()` (pure ใน myQueue.js) — กดแล้วพาไปหน้าที่กรองมาให้ */
+const FOLD_KEY = 'esm_myqueue_open';
+function readOpen() {
+  try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch { return {}; }
+}
+function Group({ tier, items, total, onGo, foldable = false, noCap = false }) {
+  const [open, setOpen] = useState(() => !foldable || !!readOpen()[tier]);
+  const toggle = () => {
+    const v = !open; setOpen(v);
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify({ ...readOpen(), [tier]: v })); } catch { /* เก็บไม่ได้ = ไม่จำ */ }
+  };
+  const { shown, hidden } = noCap ? { shown: items, hidden: 0 } : capped(items, tier);
   const empty = tr(EMPTY_TEXT[tier]);
   if (!shown.length && !empty) return null;        // ชั้นโรงงานไม่มีของ = ไม่ต้องมีหัวข้อเปล่า
+  const n = Number.isFinite(total) ? total : items.length;
+  const head = <TierTitle text={tr(TIER_TITLE[tier])} suffix={shown.length ? ` · ${n.toLocaleString()}` : ''} />;
   return (
     <div style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', padding: '4px 8px 2px', letterSpacing: 0.2 }}>
-        <TierTitle text={tr(TIER_TITLE[tier])} suffix={shown.length ? ` · ${items.length}` : ''} />
-      </div>
+      {foldable && shown.length ? (
+        <button type="button" onClick={toggle} aria-expanded={open}
+          style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', background: 'transparent', border: 'none', cursor: 'pointer',
+            fontSize: 11, fontWeight: 800, color: 'var(--muted)', padding: '4px 8px 2px', letterSpacing: 0.2, textAlign: 'left' }}>
+          <span style={{ width: 10 }}>{open ? '▾' : '▸'}</span>{head}
+        </button>
+      ) : (
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', padding: '4px 8px 2px', letterSpacing: 0.2 }}>{head}</div>
+      )}
       {shown.length === 0
         ? <div style={{ fontSize: 11.5, color: 'var(--muted)', padding: '2px 8px 6px' }}>{empty}</div>
-        : shown.map(it => <Row key={it.key} it={it} onGo={onGo} />)}
-      {hidden > 0 && (
+        : open && shown.map(it => <Row key={it.key} it={it} onGo={onGo} />)}
+      {open && hidden > 0 && (
         <div style={{ fontSize: 11, color: 'var(--muted)', padding: '2px 8px 0' }}>
           …{tr("อีก")} {hidden} {tr("รายการ")}
         </div>
@@ -417,9 +438,9 @@ export default function MyQueuePanel({ q, busy, onGo }) {
       )}
       {!q && busy && <div style={{ fontSize: 11.5, color: 'var(--muted)', padding: '6px 8px' }}>{tr('กำลังดูคิวงาน…')}</div>}
       {q && (<>
-        <Group tier={TIER.MINE} items={q.mine} onGo={onGo} />
-        <Group tier={TIER.UNIT} items={q.unit} onGo={onGo} />
-        <Group tier={TIER.FLOOR} items={q.floor} onGo={onGo} />
+        <Group tier={TIER.MINE} items={q.mine} total={q.counts?.mine} onGo={onGo} />
+        <Group tier={TIER.UNIT} items={groupUnitItems(q.unit)} total={q.counts?.unit} onGo={onGo} foldable noCap />
+        <Group tier={TIER.FLOOR} items={q.floor} total={q.counts?.floor} onGo={onGo} foldable />
       </>)}
     </div>
   );

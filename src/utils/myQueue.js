@@ -263,6 +263,11 @@ function moItem(o, w, tier) {
     age, tier,
     tag: tier === TIER.MINE ? null : (w.meta?.whoShort ? tr(w.meta.whoShort) : null),
     to: `/mtn-repair?mo=${encodeURIComponent(o.id)}`,   // MtnRepair อ่าน `?mo=` แล้วเปิด drawer ของใบนั้นให้
+    /* 🗂 กลุ่มของชั้น `unit` (07/12 · `groupUnitItems`) — ใบรอขั้นเดียวกัน = บรรทัดเดียว พาไป `?wait=<stage>` */
+    grp: w.meta?.stage && !w.meta?.offLoop
+      ? { key: `mo:${w.meta.stage}`, icon: w.meta.icon || '🔧', label: `${tr('ใบซ่อมรอ')}${tr(w.meta.title)}`,
+        to: `/mtn-repair?tab=list&wait=${encodeURIComponent(w.meta.stage)}`, fromParam: true }
+      : null,
   };
 }
 
@@ -371,9 +376,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     /* 🔴 ใช้ `signWaitsOnMe()` ตัวเดียวกับตัวกรอง `?sign=` ในหน้า MO — ห้ามเขียนเงื่อนไขซ้ำที่นี่
        (27/11: ป้ายกับลิสต์ที่ป้ายพาไปเคยใช้คนละกฎ ⇒ ป้ายบอก 4 กดเข้าไปเจอ 14) */
     if (signWaitsOnMe(o, me, src.prOf ? src.prOf(o) : null)) {
-      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: tr('✍️ รอคุณเซ็น') });
-      /* สะสมไว้ทำ "ป้ายคาไว้" บรรทัดเดียวต่อขั้น (คำสั่ง user 22/10) — ดู signRollup ข้างล่าง */
       const sk = w.meta.stage || `step${w.step}`;
+      mine.push({ ...moItem(o, w, TIER.MINE), grp: null, sign: true, signStage: sk, tag: tr('✍️ รอคุณเซ็น') });
+      /* สะสมไว้ทำ "ป้ายคาไว้" บรรทัดเดียวต่อขั้น (คำสั่ง user 22/10) — ดู signRollup ข้างล่าง */
       const cur = signByStage.get(sk) || { stage: sk, meta: w.meta, count: 0, oldest: null };
       cur.count += 1;
       const sAge = ageDays(o.work_date, now);
@@ -394,6 +399,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       detail: s.shift === 'night' ? tr('กะดึก') : tr("กะเช้า"),
       age: ageDays(s.work_date, now), tag: tr('รอหัวหน้าอนุมัติ'),
       to: `/daily-report?date=${s.work_date || ''}`,
+      grp: { key: 'ses', icon: '📋', label: 'คำขอปิดกะรออนุมัติ', to: '/daily-report' },
     });
   }
 
@@ -408,6 +414,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       tag: f.status === 'pending_qa' ? tr('รอ QA') : tr('รอหัวหน้า'),
       /* ลิงก์เดียวกับคิวงานค้างใน DeptDashboard — ใบค้างมักเก่ากว่าช่วง default 7 วัน จึงต้องส่ง from= ไปด้วย */
       to: `/report?tab=4&status=${encodeURIComponent(f.status || '')}&from=${f.work_date || ''}&focus=${f.id}`,
+      grp: { key: '4m', icon: '📝', label: '4M รออนุมัติ', to: '/report?tab=4', fromParam: true },
     });
   }
 
@@ -524,7 +531,8 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       tier: TIER.MINE,
     };
     if (isMe({ uid: a.assignee_uid, name: a.assignee }, me)) mine.push(it);
-    else if (keep(a)) unit.push({ ...it, tier: TIER.UNIT, tag: a.assignee || tr('ยังไม่มีผู้รับผิดชอบ') });
+    else if (keep(a)) unit.push({ ...it, tier: TIER.UNIT, tag: a.assignee || tr('ยังไม่มีผู้รับผิดชอบ'),
+      grp: { key: 'act', icon: '🎯', label: 'งานติดตามจากประชุมเช้า', to: '/morning-meeting' } });
   }
 
   // ── ⬆️ คำขอขึ้นขั้นทักษะรออนุมัติ (2026-10-13 · คำสั่ง user) ───────────────────────
@@ -545,6 +553,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
         age: ageDays(r.requested_at, now),
         tag: r.priority === 'urgent' ? tr('🔴 ด่วน') : tr('รอ IEC'),
         to: `/rfq?rfq=${r.rfq_id}`,
+        grp: { key: 'rfqassess', icon: '📐', label: 'RFQ รอ IEC ประเมิน', to: '/rfq' },
       });
     }
   }
@@ -571,6 +580,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
         title: `${tr('ใบตรวจ AM รออนุมัติ')} ${g.n} ${unitSheets(g.n)} — ${g.line}`,
         detail: tr('หัวหน้ากลุ่ม/หัวหน้าแผนกรับทราบผลตรวจ'), age: g.oldest, tag: tr('รออนุมัติ'),
         to: '/daily-checker?tab=amcheck',
+        grp: { key: 'amappr', icon: '✍️', label: 'ใบตรวจ AM รออนุมัติ', to: '/daily-checker?tab=amcheck' },
       });
     }
   }
@@ -651,6 +661,13 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
      🔴 `rollup: true` = **ไม่นับเข้า badge** (badge ต้องเท่าจำนวนใบจริง ไม่ใช่บวกบรรทัดสรุปเข้าไปอีก)
      🔴 มีใบเดียวไม่ต้องสรุป — แถวของใบนั้นพาไปถึงใบได้ตรงกว่า (สรุป 1 ใบ = บรรทัดซ้ำเปล่าๆ)
      🔴 `from=` ถอยขอบล่างให้ครอบใบเก่าสุด ไม่งั้นตัวกรองวันที่ default ซ่อนใบค้างหมด (กับดักเดิมของชั้น floor) */
+  /* 🧹 07/12 (user: "ขึ้นเลข 3 แต่เปิดเข้าไปเยอะจนดูไม่ออก") — ขั้นที่มีป้ายสรุปแล้ว **ไม่ต้องโชว์รายใบซ้ำ**
+     ใบเหล่านั้นยังถูกนับใน badge ผ่าน `count` ของป้าย (ดู `counts.mine`) · กดป้าย = ลิสต์ที่กรองมาให้ */
+  const rolledStages = new Set([...signByStage.values()].filter(g => g.count >= 2).map(g => g.stage));
+  for (let i = mine.length - 1; i >= 0; i--) {
+    const it = mine[i];
+    if (it.sign && !it.rollup && it.signStage && rolledStages.has(it.signStage)) mine.splice(i, 1);
+  }
   [...signByStage.values()].filter(g => g.count >= 2).forEach(g => {
     mine.push({
       key: `sign:${g.stage}`, icon: '✍️', tier: TIER.MINE, sign: true, rollup: true,
@@ -669,7 +686,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
      ไม่งั้นหน้างานอ่านว่าใบค้างรออนุมัติแล้วหยุดรอ ทั้งที่ช่างทำงานต่อได้เลย */
   if (ackCount > 0) {
     mine.push({
-      key: 'sign:ack_dept', icon: '✍️', tier: TIER.MINE, sign: true, rollup: true,
+      key: 'sign:ack_dept', icon: '✍️', tier: TIER.MINE, sign: true, rollup: true, rollupOnly: true,
       title: `${tr('รอคุณเซ็นรับทราบ')} ${ackCount.toLocaleString()} ${unitSheets(ackCount)} — ${tr('ผู้จัดการต้นสังกัด')}`,
       detail: [tr('ไม่บล็อกงาน — เซ็นตอนว่างได้'), tr('กดเพื่อเปิดรายการ'),
         ackOldest != null ? `${tr('เก่าสุด')} ${ackOldest.toLocaleString()} ${unitDays(ackOldest)}` : null].filter(Boolean).join(' · '),
@@ -689,7 +706,10 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     /* 🔴 แถวสรุป (คิวถังเหลือง · คำขอขึ้นขั้นทักษะ) ถือ `count` ของกองไว้ — นับเป็น 1 แถว
        จะได้ตัวเลขชั้นหน่วยงาน **ต่ำกว่างานจริง** (QC audit 09/11) ⇒ นับด้วย `count` ถ้ามี */
     counts: {
-      mine: mine.filter(x => !x.rollup).length,
+      /* 🔴 07/12 — เลขบนรูป = เลขหัวข้อ = จำนวน "ใบ" ที่รอคุณจริง: แถวรายใบนับ 1 · ป้ายสรุปนับ `count`
+         (รายใบของขั้นนั้นถูกซ่อนไปแล้วข้างบน ⇒ ไม่นับซ้ำ) · แถวสรุปกอง (เช่น ถังเหลืองรอ QA) นับ `count`
+         เดิมไม่นับป้ายเลย ⇒ รอเซ็นรับทราบ 3 ใบหายจากเลข */
+      mine: mine.reduce((n, x) => n + (x.rollup ? (Number(x.count) || 0) : (Number(x.count) || 1)), 0),
       unit: unit.reduce((n, u) => n + (Number(u.count) || 1), 0),
       floor: floor.reduce((n, f) => n + (f.count || 0), 0),
     },
@@ -710,6 +730,32 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
 export function badgeCount(q) {
   if (!q || q.partial) return 0;
   return q.counts?.mine || 0;
+}
+
+/**
+ * 🗂 ยุบชั้น `unit` เป็นบรรทัดสรุปต่อเรื่อง (07/12 · คำสั่ง user "เน้นรอคุณ · ที่เหลือพับ")
+ * แถวที่มี `grp` = รวมเป็นบรรทัดเดียวต่อ `grp.key` (นับด้วย `count` ถ้ามี ไม่งั้น 1) · แถวที่ไม่มี `grp` = คงเดิม
+ * ลิงก์ = `grp.to` (+ `from=` ถอยให้ครอบใบเก่าสุด ถ้า `fromParam`) — ห้ามพาไปหน้าที่ตัวกรองวันที่ซ่อนใบค้าง
+ * เรียงจากเรื่องที่ค้างนานสุด · pure
+ */
+export function groupUnitItems(items = [], now = new Date()) {
+  const groups = new Map();
+  const rest = [];
+  for (const it of items) {
+    if (!it?.grp) { rest.push(it); continue; }
+    const g = groups.get(it.grp.key) || { ...it.grp, n: 0, oldest: null, rows: 0 };
+    g.n += Number(it.count) || 1;
+    g.rows += 1;
+    if (it.age != null && (g.oldest == null || it.age > g.oldest)) g.oldest = it.age;
+    groups.set(it.grp.key, g);
+  }
+  const out = [...groups.values()].map(g => ({
+    key: `grp:${g.key}`, icon: g.icon, tier: TIER.UNIT, count: g.n, age: g.oldest, group: true,
+    title: `${tr(g.label)} ${g.n.toLocaleString()} ${tr('รายการ')}`,   // แปลตอนวาด (กฎ i18n-map-label-at-declaration)
+    detail: g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : '',
+    to: g.to + (g.fromParam && g.oldest != null ? `${g.to.includes('?') ? '&' : '?'}from=${dayKeyBack(g.oldest, now)}` : ''),
+  }));
+  return [...out, ...rest].sort((a, b) => (b.age ?? -1) - (a.age ?? -1));
 }
 
 /** ตัดรายการตาม CAP แล้วบอกว่าซ่อนไปกี่อัน — ห้ามตัดเงียบ */

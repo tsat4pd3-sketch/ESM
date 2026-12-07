@@ -1,6 +1,7 @@
 import React, { Suspense, useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import MyQueuePanel from '../src/components/MyQueuePanel'
 import { UserContext, Sidebar, NAV_ITEMS, NAV_GROUP_ORDER, NAV_GROUP_META, NotificationBell } from '../src/App'
 import { motion } from 'framer-motion'
 import { railPill } from '../src/utils/motion'
@@ -262,7 +263,46 @@ function BellLab(){
   )
 }
 
+
+/* ?p=__queue — แผง "คิวงานของฉัน" ด้วยข้อมูลจำลองหน้าตาเหมือนบัญชีผู้จัดการจริง (07/12 · ใช้ถ่าย before/after)
+   รายการ/ตัวเลขทั้งหมดเป็นของปลอม — ทดสอบ "หน้าตา" ไม่ใช่กฎการแบ่งชั้น (กฎอยู่ที่ myQueue.test.mjs) */
+function QueueLab(){
+  const g = (key, icon, label, to, fromParam) => ({ key, icon, label, to, fromParam })
+  const mo = (i, age, stage, t) => ({ key:`mo:u${i}`, icon:'🔧', tier:'unit', title:`O-MTN.2026/10-${i} — ${t}`, detail:'LINE APRON ASSY', tag:'ช่างที่รับงาน', age,
+    to:'/mtn-repair', grp: g(`mo:${stage}`, '🔧', `ใบซ่อมรอ${t}`, `/mtn-repair?tab=list&wait=${stage}`, true) })
+  const unit = [
+    ...Array.from({ length: 40 }, (_, i) => ({ key:`4m:${i}`, icon:'📝', tier:'unit', title:`4M Machine — LWR BAR`, detail:'ปรับจิ๊ก', tag:'รอหัวหน้า', age: 147 - i, to:'/report', grp: g('4m','📝','4M รออนุมัติ','/report?tab=4',true) })),
+    ...Array.from({ length: 10 }, (_, i) => ({ key:`am:${i}`, icon:'✍️', tier:'unit', count: 15, title:`ใบตรวจ AM รออนุมัติ 15 ใบ — L${i}`, detail:'', tag:'รออนุมัติ', age: 119 - i, to:'/daily-checker?tab=amcheck', grp: g('amappr','✍️','ใบตรวจ AM รออนุมัติ','/daily-checker?tab=amcheck') })),
+    ...Array.from({ length: 30 }, (_, i) => mo(i, 61 - i, 'service', 'ลงมือซ่อม')),
+    ...Array.from({ length: 12 }, (_, i) => mo(100 + i, 30 - i, 'qa', 'ตรวจคุณภาพ')),
+    { key:'binred_unit', icon:'🔴', tier:'unit', count: 3, title:'ถังแดงยังไม่ออกใบรายงานของเสีย 3 รายการ', detail:'หน่วยงานของคุณ', age: 114, to:'/scrap-report?tab=bins' },
+    { key:'levelup', icon:'⬆️', tier:'unit', count: 198, title:'คำขอขึ้นขั้นทักษะรออนุมัติ 198 รายการ', detail:'ขั้น 100: 11 · ขั้น 75: 2', age: 84, to:'/operator?tab=levelup' },
+  ]
+  const q = {
+    mine: [
+      { key:'sign:ack_dept', icon:'✍️', tier:'mine', sign:true, rollup:true, rollupOnly:true, count:3, title:'รอคุณเซ็นรับทราบ 3 ใบ — ผู้จัดการต้นสังกัด', detail:'ไม่บล็อกงาน — เซ็นตอนว่างได้', age:null, to:'/mtn-repair' },
+      { key:'mo:m1', icon:'🏁', tier:'mine', title:'O-MTN.2026/11-84 — ผจก.ฝ่ายที่แจ้ง อนุมัติปิดใบ', detail:'Assy LWR · RB-105', tag:'✍️ รอคุณเซ็น', age:11, to:'/mtn-repair' },
+      { key:'mo:m2', icon:'✅', tier:'mine', title:'JIG-BM-021226-0170 — อนุมัติปิดใบ MO', detail:'LASER E50 · JHYD14-02', tag:'✍️ รอคุณเซ็น', age:5, to:'/mtn-repair' },
+      { key:'binqa', icon:'🟡', tier:'mine', count:3, title:'ถังเหลืองรอ QA 3 รายการ', detail:'ตัดสิน 3 · ตรวจรับงานซ่อม 0', age:3, to:'/scrap-report?tab=bins' },
+    ],
+    unit,
+    floor: [
+      { key:'sum:qbin', icon:'🟡', tier:'floor', count:12, title:'ถังเหลืองรอพิจารณา 12 รายการ', detail:'ทั้งโรงงาน', age:null, to:'/scrap-report' },
+      { key:'mowait:qa', icon:'🧪', tier:'floor', count:58, title:'ใบซ่อมรอตรวจคุณภาพหลังซ่อม 58 ใบ', detail:'ทั้งโรงงาน · QA', age:null, to:'/mtn-repair' },
+    ],
+    partial:false, unattributed:58,
+  }
+  q.counts = { mine: 3 + 1 + 1 + 1, unit: unit.reduce((n,u)=>n+(Number(u.count)||1),0), floor: 70 }
+  return (
+    <MemoryRouter initialEntries={[ENTRY]}><ViewMarker />
+      <UserContext.Provider value={{ ...CTX, role:'manager', sections:['PD3'], mtnTeams:[] }}>
+        <div style={{ width: 300, background:'var(--bg2)', padding: 8 }}><EB><MyQueuePanel q={q} busy={false} onGo={()=>{}} /></EB></div>
+      </UserContext.Provider>
+    </MemoryRouter>
+  )
+}
+
 window.__PAGES = NAMES
 const only = new URLSearchParams(location.search).get('p')
 createRoot(document.getElementById('root')).render(
-  only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : <App/>)
+  only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : only === '__queue' ? <QueueLab/> : <App/>)

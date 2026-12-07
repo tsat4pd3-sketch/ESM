@@ -544,7 +544,8 @@ test('✍️ ใบ MTN ที่ ผจก.ยังไม่เซ็นรั
   assert.match(ack.title, /รอคุณเซ็นรับทราบ 2 ใบ/);
   assert.match(ack.detail, /ไม่บล็อกงาน/, 'ต้องเขียนว่าไม่บล็อกงาน ไม่งั้นหน้างานหยุดรอ');
   assert.match(ack.to, /ack=pending/);
-  assert.equal(q.counts.mine, 0, 'ป้ายสรุปไม่นับเข้า badge (ยังไม่มีใบที่รอเราเซ็นรายขั้น)');
+  // 07/12 (คำสั่ง user): เลขบนรูป = จำนวนใบจริงที่รอคุณ — ใบในป้ายรับทราบนับด้วย (ไม่มีแถวรายใบซ้ำ)
+  assert.equal(q.counts.mine, 2, 'ใบที่รอเซ็นรับทราบ 2 ใบ ต้องนับเข้า badge');
 });
 
 test('✍️ ใบที่ปิดแล้วแต่ยังไม่เซ็นรับทราบ ก็ต้องนับ (ย้อนเซ็นได้)', () => {
@@ -786,4 +787,24 @@ test('✍️ งาน e-Workflow ที่รอฉัน (25/11) — บรร
   assert.equal(q.mine.some(x => x.key.startsWith('wf:')), false);
   assert.equal(buildQueue({ ...base }, { uid: 'u1', sections: [] }, now).missing.includes('wfTasks'), false);
   assert.ok(buildQueue({ ...base, wfTasks: null }, { uid: 'u1', sections: [] }, now).missing.includes('wfTasks'));
+});
+
+/* ── 07/12 (user: "ขึ้นเลข 3 แต่เปิดเข้าไปเยอะจนดูไม่ออก") ───────────────────────────── */
+import { groupUnitItems } from '../myQueue.js';
+test('🗂 groupUnitItems: แถวที่มี grp ยุบเป็นบรรทัดเดียวต่อเรื่อง · นับ count · from= ครอบใบเก่าสุด', () => {
+  const items = [
+    { key: '4m:1', age: 3, grp: { key: '4m', icon: '📝', label: '4M รออนุมัติ', to: '/report?tab=4', fromParam: true } },
+    { key: '4m:2', age: 10, grp: { key: '4m', icon: '📝', label: '4M รออนุมัติ', to: '/report?tab=4', fromParam: true } },
+    { key: 'amappr:L1', age: 5, count: 7, grp: { key: 'amappr', icon: '✍️', label: 'ใบตรวจ AM รออนุมัติ', to: '/daily-checker?tab=amcheck' } },
+    { key: 'levelup', age: 1, count: 4, title: 'x' },
+  ];
+  const out = groupUnitItems(items, NOW);
+  assert.equal(out.length, 3);
+  const fm = out.find(x => x.key === 'grp:4m');
+  assert.equal(fm.count, 2); assert.equal(fm.age, 10);
+  assert.match(fm.to, /^\/report\?tab=4&from=\d{4}-\d{2}-\d{2}$/);
+  assert.equal(out.find(x => x.key === 'grp:amappr').count, 7);
+  assert.equal(out.find(x => x.key === 'grp:amappr').to, '/daily-checker?tab=amcheck');
+  assert.ok(out.find(x => x.key === 'levelup'), 'แถวที่ไม่มี grp คงเดิม');
+  assert.equal(out[0].key, 'grp:4m', 'เรียงเรื่องที่ค้างนานสุดก่อน');
 });
