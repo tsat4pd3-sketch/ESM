@@ -682,17 +682,14 @@ Platform:    Render.com (Static Site)
 
 ---
 
-## 🏷️ 2 เว็บจากโค้ดชุดเดียว — edition (2026-10-29 · คำสั่ง user "แยก frontend ของ New Model")
+## 🏷️ 2 เว็บจากโค้ดชุดเดียว — edition (2026-10-29) + platform กรุ๊ป (2026-12-07)
 
-`npm run build` → `dist/` = ESM เต็ม · `npm run build:nm` → `dist-nm/` = **เว็บ New Model (IEC)**
-— โปรแกรมตัวเดียวกัน · Supabase Main เดิม · บัญชีเดิม · ต่างแค่ "เว็บนี้มีหน้าอะไร"
-เจ้าของกฎ **`src/appEdition.js` / `src/appEdition.nm.js`** (สลับด้วย alias ใน `vite.nm.config.js`)
-- 🔴 **โมดูลใหม่ที่ "เห็นกับ NM" (Marketing ฯลฯ) = เติม `EDITION_PAGES` ของไฟล์เดิม ห้ามแตก edition ที่ 3**
-- 🔴 **`edition` ≠ สิทธิ์ ต้องผ่านทั้งคู่** — edition = "เว็บนี้มีหน้านี้ไหม" (ตายตัวตอน build · **admin ข้ามไม่ได้**
-  · ด่าน = บรรทัดแรกของ `canAccessPage()`) · **เอาหน้าเข้า `EDITION_PAGES` ไม่ได้แจกสิทธิ์ให้ใครเพิ่ม**
-  · ห้ามใช้แทนสิทธิ์ (client ล้วน ไม่มีผลกับ RLS)
-- 🔴 **import เขียน `'<path>/appEdition'` เท่านั้น** (ไม่มี `.js` ไม่มี `.nm`) · **แก้ `vite.config.js`/`index.html`
-  ต้องตามไปแก้ `vite.nm.config.js`/`nm.html`** · **ลิงก์ในหน้า NM ต้องชี้หน้าที่อยู่ใน `EDITION_PAGES`** (3 ด่าน)
+`npm run build` → `dist/` = ESM เต็ม · `npm run build:nm` → `dist-nm/` = **เว็บ New Model (IEC)** — ต่างแค่ "เว็บนี้มีหน้าอะไร"
+เจ้าของกฎ **`src/appEdition.js` / `.nm.js`** (alias ใน `vite.nm.config.js`) · โมดูลที่ NM เห็น = เติม `EDITION_PAGES` **ห้ามแตก edition ที่ 3**
+- 🔴 **edition ≠ สิทธิ์ ต้องผ่านทั้งคู่** (ตายตัวตอน build · admin ข้ามไม่ได้ · ด่าน = บรรทัดแรก `canAccessPage()` · ไม่แจกสิทธิ์ · ไม่มีผลกับ RLS)
+- 🔴 **import `'<path>/appEdition'` เท่านั้น** · แก้ `vite.config.js`/`index.html` ต้องแก้ `vite.nm.config.js`/`nm.html` · ลิงก์ในหน้า NM ชี้หน้าใน `EDITION_PAGES` (3 ด่าน)
+- 🏭 **ระบบกรุ๊ปบน INET = `IS_GROUP` (`src/appPlatform.js` ที่เดียว)** — Render ไม่ส่ง `VITE_ESM_PLATFORM` ⇒ ระบบเดิมต้องไม่เปลี่ยน ·
+  โค้ดกรุ๊ปอยู่หลัง `IS_GROUP` + อ่านของใหม่ก่อนถอยของเดิม · 🔴 **migration กรุ๊ปอยู่ `inet/migrations/group/` ห้ามลง Supabase** (ด่าน `appPlatformGate` · 📄 `docs/modules/group-platform.md`)
 > 📄 `docs/modules/nm-frontend-split.md`
 
 ---

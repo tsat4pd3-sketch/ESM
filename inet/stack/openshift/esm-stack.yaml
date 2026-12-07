@@ -19,6 +19,7 @@ metadata:
 data:
   DB_HOST: "192.168.200.10"                    # VIP ฐานข้อมูลของ INET (วงใน · ห้ามเปิดออกเน็ต · อีเมล INET 04/12)
   DB_PORT: "5000"                              # 5000 = อ่าน/เขียน (ตัวหลัก) · 5001 = อ่านอย่างเดียว — ระบบนี้ต้องใช้ 5000 เท่านั้น
+  DB_PORT_DIRECT: "5002"                      # HAProxy → primary :5432 ตรง (ไม่ผ่าน PgBouncer · INET 07/12) — auth · storage · realtime ใช้ตัวนี้ (prepared statement · startup options · replication)
   DB_NAME_MAIN: "thai_summit_esm"              # = Supabase "MAIN" (ewhdfqwfwofivojtsizn)
   DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav)
   PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
@@ -74,6 +75,7 @@ spec:
         - { name: VITE_SUPABASE_ANON_KEY, value: "ใส่ ANON_KEY ชุดใหม่" }
         - { name: VITE_SUPABASE_DR_URL,   value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
         - { name: VITE_SUPABASE_DR_KEY,   value: "ใส่ ANON_KEY ชุดใหม่" }
+        - { name: VITE_ESM_PLATFORM,      value: "group" }   # ระบบกรุ๊ป (src/appPlatform.js) · Render ไม่ส่งค่านี้ = ระบบเดิม
   resources: { limits: { memory: 4Gi } }       # build รันเทสครบชุดด้วย — แรมน้อย = build ล้มกลางทาง
   output: { to: { kind: ImageStreamTag, name: "esm-web:latest" } }
   triggers: [ { type: ConfigChange } ]
@@ -109,7 +111,7 @@ spec:
           ports: [ { containerPort: 9999 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -160,6 +162,7 @@ spec:
             - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
             - { name: PGRST_DB_ANON_ROLE, value: anon }
             - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
+            - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
             - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
 ---
@@ -190,6 +193,7 @@ spec:
             - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
             - { name: PGRST_DB_ANON_ROLE, value: anon }
             - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
+            - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
             - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
 ---
@@ -212,7 +216,7 @@ spec:
           ports: [ { containerPort: 4000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             # 🔴 ชื่อ replication slot เป็นของทั้งเครื่อง Postgres (ไม่ใช่รายฐาน) ⇒ realtime 2 ตัวต้องคนละชื่อ
             - { name: SLOT_NAME_SUFFIX, value: main }
@@ -254,7 +258,7 @@ spec:
           ports: [ { containerPort: 4000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: SLOT_NAME_SUFFIX, value: dr }
             - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -294,7 +298,7 @@ spec:
           ports: [ { containerPort: 5000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -334,7 +338,7 @@ spec:
           ports: [ { containerPort: 5000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: DR_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DR_PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }

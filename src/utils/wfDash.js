@@ -21,7 +21,12 @@ export const DASH_CARDS = [
   { type: 'lead_time', icon: '⏱️', label: 'เวลาอนุมัติ', hint: 'เปิดใบ → อนุมัติครบ (ใบที่อนุมัติครบในช่วง)', range: true, w: 1 },
   { type: 'trend', icon: '📈', label: 'ใบเปิดใหม่ตามช่วงเวลา', hint: 'จำนวนใบที่เปิดต่อแท่ง', range: true, w: 2 },
   { type: 'by_field', icon: '🔢', label: 'นับใบตามค่าในช่อง', hint: 'เช่น นับตามประเภท / ใช่-ไม่ใช่', range: true, w: 1, field: true },
+  /* 🏭 07/12 user "เพิ่มการ์ด OEE รายไลน์ กับ downtime" — ข้อมูลผลิต (DR) ไม่ใช่ใบงาน · สูตร `utils/wfDashProd.js` */
+  { type: 'oee_line', icon: '🏭', label: 'OEE รายไลน์', hint: 'OEE · A · P · Q ของกะที่ปิดแล้วในช่วง', range: true, w: 2, prod: true },
+  { type: 'dt_pareto', icon: '⏸️', label: 'Downtime พาเรโต', hint: 'นาทีที่เครื่องหยุด เรียงมาก→น้อย', range: true, w: 2, prod: true },
 ];
+/** การ์ดข้อมูลผลิต (ไม่ใช้ใบงาน e-Workflow) */
+export const isProdCard = (c) => !!cardMeta(c?.type)?.prod;
 export const cardMeta = (type) => DASH_CARDS.find(c => c.type === type) || null;
 export const DASH_FIELD_TYPES = ['select', 'yesno'];
 export const CARD_WIDTHS = [1, 2, 3];
@@ -32,7 +37,10 @@ export function newCard(type, { def = '', field = '' } = {}) {
   const m = cardMeta(type);
   if (!m) return null;
   seq += 1;
-  return { id: `c${Date.now().toString(36)}${seq}`, type, def, field: m.field ? field : '', w: m.w, title: '' };
+  const base = { id: `c${Date.now().toString(36)}${seq}`, type, def: m.prod ? '' : def, field: m.field ? field : '', w: m.w, title: '' };
+  if (m.prod) Object.assign(base, { sec: '', line: '', lines: [] });   // ขอบเขตไลน์ ('' / [] = ทุกไลน์ผลิต)
+  if (type === 'dt_pareto') base.dtCat = 'all';
+  return base;
 }
 
 /* ── ข้อมูลเข้า ─────────────────────────────────────────────────────────────────────────── */
@@ -51,6 +59,7 @@ export function fieldValues(field) {
 export function cardError(card, defs = [], versionOf = () => null) {
   const m = cardMeta(card?.type);
   if (!m) return 'การ์ดชนิดนี้ไม่รู้จัก';
+  if (m.prod) return null;
   if (card.def && !defs.some(d => d.key === card.def)) return 'ไม่พบใบงานที่เลือก (อาจถูกลบ/เลิกใช้)';
   if (m.field) {
     if (!card.def) return 'ต้องเลือกใบงานก่อน (ช่องในฟอร์มแต่ละใบไม่เหมือนกัน)';
@@ -63,9 +72,13 @@ export function cardError(card, defs = [], versionOf = () => null) {
 
 /** การ์ดชุดนี้ต้องใช้ใบงานไหน (null = ทุกใบที่เห็น) · ใช้จำกัดคิวรี */
 export function defKeysNeeded(cards = []) {
-  if (!cards.length || cards.some(c => !c.def)) return null;
-  return [...new Set(cards.map(c => c.def))];
+  const wf = cards.filter(c => !isProdCard(c));
+  if (!wf.length) return [];                               // ไม่มีการ์ดใบงาน = ไม่ต้องโหลดใบเลย
+  if (wf.some(c => !c.def)) return null;
+  return [...new Set(wf.map(c => c.def))];
 }
+export const needsProd = (cards = []) => cards.some(isProdCard);
+export const needsDowntime = (cards = []) => cards.some(c => c.type === 'dt_pareto');
 export const needsData = (cards = []) => cards.some(c => c.type === 'by_field');
 export const needsTasks = (cards = []) => cards.some(c => c.type === 'open_by_person');
 

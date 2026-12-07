@@ -27,6 +27,8 @@ ARG VITE_SUPABASE_ANON_KEY
 # ว่าง = ใช้ค่าตั้งต้นใน src/supabaseClient.js (DR "Product DB")
 ARG VITE_SUPABASE_DR_URL
 ARG VITE_SUPABASE_DR_KEY
+# ว่าง = supabase (ระบบเดิม) · group = ระบบกรุ๊ปบน INET — ดู src/appPlatform.js
+ARG VITE_ESM_PLATFORM
 
 RUN test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_ANON_KEY" \
  || (echo "❌ ต้องส่ง --build-arg VITE_SUPABASE_URL และ VITE_SUPABASE_ANON_KEY" && exit 1)
@@ -41,7 +43,8 @@ COPY . .
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
     VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY \
     VITE_SUPABASE_DR_URL=$VITE_SUPABASE_DR_URL \
-    VITE_SUPABASE_DR_KEY=$VITE_SUPABASE_DR_KEY
+    VITE_SUPABASE_DR_KEY=$VITE_SUPABASE_DR_KEY \
+    VITE_ESM_PLATFORM=$VITE_ESM_PLATFORM
 RUN if [ "$EDITION" = "nm" ]; then npm run build:nm && mv dist-nm /out; \
     else npm run build && mv dist /out; fi \
  && test -f /out/index.html && test -f /out/version.json

@@ -228,7 +228,7 @@ user: *"หน้า QA พวกการตรวจสอบและทุ�
 | doc_key | ไฟล์คืออะไร | ปุ่มอยู่ไหน |
 |---|---|---|
 | `csv_qa_inspection_results` | ผลตรวจรายจุด ทุกรอบ ของพาร์ทที่เลือก (ย้อนหลัง 7/30/60/90/180 วัน) | `/qa?tab=sheet` · `components/QaCheckSheet.jsx` |
-| `csv_qa_spc_values` | ค่าวัด SPC รายค่า (1 แถว = 1 ค่า + LSL/Nominal/USL + ธง "หลุด") | `/qa?tab=spc` · `pages/QualityControl.jsx` (`SPCTab`) |
+| `csv_qa_spc_values` | ค่าวัด SPC รายค่า (1 แถว = 1 ค่า + LSL/Nominal/USL + ธง "หลุด") | `/qa?tab=spc` · `pages/qualityControl/SPCTab.jsx` (`SPCTab`) |
 | `csv_qa_spc_summary` | สรุป n/Mean/σ/Cp/Cpk/Pp/Ppk/ค่าหลุด spec รายจุดวัด | `/qa?tab=spc` (โหมดใบตรวจ) |
 
 · แถวประกอบที่ **`src/utils/qaCsvRows.js`** (pure · เทส `src/utils/__tests__/qaCsvRows.test.mjs` 12 เคส) —

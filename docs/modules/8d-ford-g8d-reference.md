@@ -138,7 +138,7 @@
 |---|---|
 | ตาราง 8D | `qa_capa` (Main) — `supabase/migrations/20260709_qa_quality_module.sql` L84–106: `capa_no, ncr_id, title, owner_name, due_date, d1_team … d8_closure` (**text อิสระทุกช่อง**), `effectiveness`, `status open/in_progress/verify/closed`, `closed_at` |
 | คอลัมน์เพิ่ม | `part_no, line_name, pe_review_status(pending/done/na), pe_review_note` (`20260817_pe_change_requests.sql` L57–62) · `d6_effective_from, eff_window_days, eff_defect_type_id/label, eff_verdict, eff_measured_at, eff_snapshot` (`20260818_capa_effectiveness.sql`) · audit + `created_by_uid` (`20261020_qa_inspection_audit_main.sql`) |
-| UI 8D | `src/pages/QualityControl.jsx` L1589–1950 `CAPATab` + `D_FIELDS` (textarea 8 ช่อง) · ขั้นใบ `capaFlow()` ใน `src/utils/qaDocStatus.js` L37 |
+| UI 8D | `src/pages/qualityControl/CAPATab.jsx` `CAPATab` + `D_FIELDS` (แตกไฟล์ 07/12) (textarea 8 ช่อง) · ขั้นใบ `capaFlow()` ใน `src/utils/qaDocStatus.js` L37 |
 | NCR | `qa_ncr` (Main) — source incoming/inprocess/final/customer, severity, `defect_desc`, `qty_found/qty_ng`, `containment` (text), `disposition`, `root_cause`, status — เปิดได้จาก `/qa` แท็บ NCR และจาก `QaCheckSheet.jsx` L617 |
 | เคลมลูกค้า | `qa_customer_claims` (`20260817_qa_customer_claims.sql`) — customer, `customer_ref`, part, `lot_ref`, qty_claim/returned, `due_reply_date` (default วันนี้ +3 ใน `QaClaims.jsx` L65), `replied_at`, `cost_impact`, `ncr_id`, `capa_id` · ปิดเคลมไม่ได้ถ้าไม่มี 8D (hard gate) · ตรวจเคลมซ้ำ 2 ระดับ (`findRepeats` ใน `src/utils/peLink.js`) |
 | ลูป D7 → PE | `pe_change_requests` (leg = occurrence/detection/systemic, applied ต้องผูก revision) · `src/components/PeChangeRequests.jsx` · `src/utils/peLink.js` · ด่านปิดแบบ soft: ต้องตอบ `pe_review_status` |
@@ -176,7 +176,7 @@
 | D4c | **3-legged 5 Why** (p30–32) | ไม่มี | — | ไม่มีตาราง Why |
 | D4d | Five strategies / physics sketch / y=f(x) (p12, p22, p27) | ไม่มี | — | ไม่มีช่อง strategy · ไม่มีรูป sketch |
 | D4e | **Verification ของ root cause** (เปิด/ปิดอาการได้) (p6) | ไม่มี | — | — |
-| D4f | ป้ายบนจอ "5-Why / Fishbone" | **ขัดกับ deck** | `QualityControl.jsx` L1601 | deck บอก "Don't ask for a Fish Bone" → ควรเป็น "3x5 Why (Specific/Detection/Systemic)" |
+| D4f | ป้ายบนจอ "5-Why / Fishbone" | **ขัดกับ deck** | `qualityControl/CAPATab.jsx` (`D_FIELDS`) | deck บอก "Don't ask for a Fish Bone" → ควรเป็น "3x5 Why (Specific/Detection/Systemic)" |
 | D4g | ห้าม "TBD" / ห้ามคัดลอกอาการ (p43) | ไม่มี | — | ไม่มีด่านตรวจข้อความ (เช่น d4 = d2 หรือ "TBD") |
 | D5a | PCA **โยงกับ root cause ทีละข้อ** (p13, p44, p56) | ไม่มี | `d5_corrective` text | ไม่มีความสัมพันธ์ RC↔PCA |
 | D5b | **Verification แยกจาก validation** + วันที่ (p13, p44) | ไม่มี | — | รวมอยู่ใน text |

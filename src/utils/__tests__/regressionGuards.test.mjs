@@ -60,6 +60,8 @@ const SPLIT_PAGES = {
   'src/pages/HeijunkaKanban.jsx': 'src/pages/heijunkaKanban',
   'src/pages/PMCheckData.jsx': 'src/pages/pmCheckData',
   'src/pages/ManpowerBoard.jsx': 'src/pages/manpowerBoard',
+  'src/pages/PMSetup.jsx': 'src/pages/pmSetup',
+  'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -118,7 +120,7 @@ const RULES = [
   {
     id: 'page-scope-single-entry',
     scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/report', 'src/pages/LineStock.jsx',
-      'src/pages/QualityControl.jsx', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
+      'src/pages/QualityControl.jsx', 'src/pages/qualityControl', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
     ext: ['.jsx'],
     /* จับการประกาศ state ตัวกรองไลน์/ขอบเขตด้วย useState ในหน้าที่ย้ายไปใช้ `usePageScope` แล้ว */
     re: /const \[\s*(lineFilter|selLine|partLine|filterLine|dailyLine|rangeLine)\s*,\s*set\w+\s*\]\s*=\s*useState/g,
@@ -144,6 +146,7 @@ const RULES = [
     allow: {
       'src/utils/jigFrames.js': 'เจ้าของกฎ',
       'src/pages/PMSetup.jsx': 'ตัวบันทึก — ใส่ department ตอน insert + แก้/ลบผ่าน ownsFrame เท่านั้น',
+      'src/pages/pmSetup/EquipmentModal.jsx': 'ตัวบันทึก — ใส่ department ตอน insert + แก้/ลบผ่าน ownsFrame เท่านั้น (ย้ายจาก PMSetup.jsx 07/12)',
       'src/pages/FixtureRegistry.jsx': 'ทะเบียนจุดชิม: แค่รู้ว่าเครื่องไหนมีรูป + วาดหมุดชิมบนทุกเฟรมของเครื่อง (อ่านอย่างเดียว · ไม่ผูกแผนก)',
       'src/utils/jigImageRefs.js': 'นับผู้อ้าง path ก่อนลบไฟล์ — ต้องนับทุกแผนก',
       'src/utils/recompressLayouts.js': 'ย้ายไฟล์รูปทั้ง bucket — ระดับ path ไม่ใช่ระดับแผนก',
@@ -3421,7 +3424,7 @@ test('🛡️ ถอนยอด auto ของใบผลิต ต้อง�
    ไม่ได้ ⇒ ผิดกติกาข้อ 1 ของไฟล์นี้ (กฎที่ false positive บ่อย = คนอยากปิดด่าน)
    📌 audit ทั้งรีโป 02/10 แล้ว: **มีที่เดียวคือ PMSetup** · เจอที่ใหม่ให้เพิ่มไฟล์ในลิสต์นี้ */
 test('🛡️ pm-setup-group-field-commit-input — ช่อง "กลุ่ม/หัวข้อ (Item)" ต้องเป็น <CommitInput>', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/PMSetup.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/PMSetup.jsx'));
   const bad = [];
   // ห้ามกลับไปเป็น input/textarea ดิบที่ยิง group_name ออกทุก keystroke
   if (/<(?:input|textarea)[^]{0,300}?group_name:\s*e\.target\.value/.test(src)) {
@@ -3772,7 +3775,7 @@ test('🛡️ PM/แผนประสาน: ทางเขียนต้อ�
     '\n\n❌ PmCoordination PlanModal.save ไม่ได้เช็ค "ไลน์ปลายทาง" (f.line_name) ก่อนเขียน\n'
     + '   ผลที่เกิด: แก้แผนของไลน์เรา แล้วเปลี่ยนไลน์เป็นของส่วนงานอื่น = ย้ายแผนข้ามส่วนงานเงียบๆ\n');
 
-  const setup = stripComments(readFileSync(join(ROOT, 'src/pages/PMSetup.jsx'), 'utf8'));
+  const setup = stripComments(readSrc('src/pages/PMSetup.jsx'));
   const tr = setup.slice(setup.indexOf('const handleTransfer'));
   const dstT = tr.indexOf('teamWriteOf');
   const run = tr.search(/moveChecklistDept|copyChecklistToDept/);
@@ -6642,7 +6645,7 @@ test('🛡️ qa-doc-cancelled-not-open — ตัวนับ NCR/เคลม�
     if (/\.status\s*!==\s*'closed'/.test(src) && f.endsWith('QaClaims.jsx')) bad.push(`${f}: status !== 'closed'`);
     if (/claims\.filter\(\s*c\s*=>\s*c\.status\s*!==\s*'closed'/.test(src)) bad.push(`${f}: claims.filter(status !== 'closed')`);
   }
-  const qc = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc = stripComments(readSrc('src/pages/QualityControl.jsx'));
   if (/from\('qa_ncr'\)[^;]*\.neq\('status',\s*'closed'\)/.test(qc)) bad.push("QualityControl.jsx: qa_ncr .neq('status','closed')");
   assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n   ') + '\n   ใช้ isOpenQaDoc() / QA_DONE_IN จาก utils/qaDocStatus.js\n');
 });
@@ -6650,7 +6653,7 @@ test('🛡️ qa-doc-cancelled-not-open — ตัวนับ NCR/เคลม�
 /* ── 👁 หน้า /qa ห้ามเขียนกฎขอบเขตที่เห็นเอง (2026-10-19) — ใช้ qaViewScope() (ห่อ scopedLineNames) ──
    เดิมเขียนเอง 3 ชุด ⇒ ส่วนงานที่ไม่มีไลน์ผลิต (QA) ได้ 0 ไลน์ = ทุกแท็บว่าง */
 test('🛡️ qa-view-scope-shared — QualityControl ใช้ qaViewScope ไม่กรอง inSectionScope เอง', () => {
-  const qc = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc = stripComments(readSrc('src/pages/QualityControl.jsx'));
   assert.ok(!/inSectionScope\(/.test(qc), 'QualityControl.jsx กรองขอบเขตเองด้วย inSectionScope — ใช้ qaViewScope()');
   assert.ok(/qaViewScope\(/.test(qc), 'QualityControl.jsx ต้องใช้ qaViewScope()');
 });
@@ -6755,7 +6758,7 @@ test('📲 MobilePushPrompt — ต้องถูก mount ใน layout · ม
    ด่านนี้กัน: ถอดแท็บออก · กลับไปนับกองจากชุดที่ถูกตัด · เทียบ `status === 'qa'` ดิบแทน moWaitMeta */
 test('🔧 ใบซ่อมรอ QA — ต้องมีแท็บใน /qa · นับกองจากชุดเต็ม · ตัดสินขั้นด้วย moWaitMeta', () => {
   const bad = [];
-  const qc    = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc    = stripComments(readSrc('src/pages/QualityControl.jsx'));
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/QaMoPending.jsx'), 'utf8'));
   const queue = stripComments(readFileSync(join(ROOT, 'src/utils/myQueue.js'), 'utf8'));
   const mq    = stripComments(readFileSync(join(ROOT, 'src/components/MyQueuePanel.jsx'), 'utf8'));
@@ -10765,14 +10768,17 @@ test('📋 sheet-quality-is-hint-not-gate — แถบความครบข�
        ② hardcode ชื่อเครื่องตัวอย่างในโค้ด — ใบต้นแบบเปลี่ยนได้ ต้องมาจาก
           RPC `fn_inspect_sheet_examples` (DR · migration 20261110)
      📄 src/utils/inspectSheetQuality.js · docs/modules/inspection-point-setup.md */
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/PMSetup.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/PMSetup.jsx'));
 
   /* ตัวบอก: ต้องมีจริง ไม่งั้นด่านนี้วัดอะไรไม่ได้ */
   assert.ok(/sheetCompleteness\(/.test(src) && /cpInFrameFilter\(/.test(src),
     '\n\n❌ จอตั้งค่าไม่ได้ใช้ sheetCompleteness/cpInFrameFilter แล้ว — แถบความครบ/ตัวกรองรายมุมหายไป\n');
 
   /* ① ความครบห้ามไปอยู่ในเส้นทางบันทึก */
-  const saveFn = src.slice(src.indexOf('const handleSave'), src.indexOf('const handleSave') + 3000);
+  /* 07/12 แตกไฟล์แล้ว: หน้าหลักมี `const handleSaved` อยู่ก่อนโมดัล ⇒ หาด้วย `handleSave =` ตรงตัว (ไม่งั้นตัดผิดที่ หลวมเงียบ) */
+  const saveAt = src.search(/const handleSave\s*=/);
+  const saveFn = src.slice(saveAt, saveAt + 3000);
+  assert.ok(saveAt > -1, 'หา handleSave ไม่เจอ');
   assert.ok(!/\bcomp\.(done|missing|pinned|unpinned|noPhoto)\b/.test(saveFn),
     '\n\n❌ handleSave อ่านค่าความครบของใบ — กำลังจะกลายเป็นด่านบล็อกการบันทึก\n'
     + '   ใบที่ยังปักหมุด/ใส่รูปไม่ครบ ต้องบันทึกได้ตามปกติ (เป็นตัวบอก ไม่ใช่ด่าน)\n');
@@ -12157,7 +12163,7 @@ const UPLOAD_SITES = {
   'src/utils/recompressLayouts.js': { n: 1, via: 'ตัวบีบย้อนหลังเอง (ปุ่ม 🗜️ /storage-maintenance)', tokens: ['compressLayoutImage'] },
 
   /* ── สายรูปจุดตรวจ/เฟรมหมุน — WebP 2000px/0.35MB ───────────────────────── */
-  'src/pages/PMSetup.jsx':             { n: 2, via: 'compressPhotoImage (เฟรมหมุน + รูปจุดตรวจ)', tokens: ['compressPhotoImage'] },
+  'src/pages/pmSetup/EquipmentModal.jsx': { n: 2, via: 'compressPhotoImage (เฟรมหมุน + รูปจุดตรวจ)', tokens: ['compressPhotoImage'] },
   'src/utils/useStrategySetting.jsx': { n: 1, via: 'PDF กลยุทธ์กิจกรรม (ไม่ใช่รูป ⇒ ไม่บีบ) · ตรวจก่อนอัป ≤ 20 MB · ≤ 5 หน้า · 16:9 (assertStrategyPdf) · 28/11 smf01', tokens: ['assertStrategyPdf'] },
   'src/utils/strategyPdf.js':        { n: 1, via: 'รูปหน้าสำเร็จของ PDF กลยุทธ์ (สำหรับจอ TV Cr94) · เรนเดอร์ JPEG กว้าง 1600px q0.85 · ≤ 5 หน้า · 05/12 smf01', tokens: ["'image/jpeg', 0.85", 'IMG_W = 1600'] },
   'src/components/QaPointsEditor.jsx': { n: 2, via: 'imageCompression 2560px (แผ่น Drawing) + compressPhotoImage (รูปโคลสอัพจุดตรวจ)', tokens: ['imageCompression', 'compressPhotoImage'] },
