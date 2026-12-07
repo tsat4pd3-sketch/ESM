@@ -220,7 +220,7 @@ export default function QaDtRelease() {
 
       {target && (
         <div role="dialog" aria-modal="true"
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
           onClick={() => !saving && setTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ ...card, marginBottom: 0, width: 'min(460px, 100%)', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>{KIND[target.kind].icon} {tr(KIND[target.kind].btn)}</div>
