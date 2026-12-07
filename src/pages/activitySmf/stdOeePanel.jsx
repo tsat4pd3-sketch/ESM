@@ -17,6 +17,7 @@ import { getCurrentShift, getWorkDate } from '../../utils/workDate';
 import useIsMobile from '../../utils/useIsMobile';
 import useStdOee from './useStdOee';
 import useProd800 from './useProd800';
+import useLineDays from './useLineDays';
 import { oeeByPart } from './prodTrend.js';
 import { LINE_IMG_RATIO, TL_KINDS, dayKpi, dtKind, mergeParts, pctTone, sphOf, timelineMinutes, tlKind } from './stdOee.js';
 
@@ -130,6 +131,7 @@ export default function StdOeePanel({ site }) {
   const isMobile = useIsMobile();
   const d = useStdOee({ lineName: site.line_name, workDate: date, siteId: site.act_site });
   const p8 = useProd800({ lineName: site.line_name, from: date, to: date });
+  const ld = useLineDays(site.line_name, date, date);   // 07/12 ปฏิทินไลน์ — วันนี้ไลน์หยุดไหม
   const [imgRatio, setImgRatio] = useState(null);
 
   /* กะที่ไฟเครื่องอ้างถึง: กะที่เปิดอยู่ก่อน · ไม่มี = กะตอนนี้ (วันนี้) / กะสุดท้ายที่มี */
@@ -204,6 +206,7 @@ export default function StdOeePanel({ site }) {
                 <span style={{ ...head, marginBottom: 0 }}>OVERALL EQUIPMENT EFFECTIVENESS</span>
                 <span style={{ fontSize: 12, color: 'var(--text2)' }}>{scopeLabel} · {fmtDate(date)}</span>
                 {view && <span style={{ fontSize: 12, color: view.live ? 'var(--green)' : 'var(--muted)', fontWeight: 700 }}>{view.live ? `● ${tr('สด')}` : tr('ปิดกะแล้ว')}</span>}
+                {ld.off.has(date) && <span style={{ fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 'var(--r-sm, 6px)', background: 'var(--amber-dim)', color: 'var(--amber)' }}>🗓️ {tr('วันหยุดของไลน์')}</span>}
               </div>
               {!view ? (
                 <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr('ไม่มีกะของไลน์นี้ในวัน/กะที่เลือก')}</div>

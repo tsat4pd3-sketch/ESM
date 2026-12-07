@@ -29,6 +29,8 @@ import { sectionsFor, stamp } from './sections.js';
 import DashboardSmf from './Dashboard';
 import SmfLayout from './layout';
 import LayoutSetting from './layoutSetting';
+import LineCalendarSetting from './lineCalendarSetting';
+import { SmfBreakdownSetting, SmfDefectSetting } from './smfMasters';
 import useEditSmf from './useEditSmf';
 import usePlanSetting from '../../utils/usePlanSetting';
 
@@ -82,7 +84,9 @@ export default function ActivitySmf() {
   /* แผนงาน (29/11) = ของกลาง usePlanSetting ทั้ง Setting (ตาราง) และ Dashboard (Gantt) — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน */
   const planSec = sec === 'plan' && (tab === 'setting' || tab === 'dashboard');
   const layoutSetSec = tab === 'setting' && sec === 'layout';   // 06/12 Setting › Layout (ไม่ใช่ตาราง)
-  const cfg = tab === 'setting' && sec && !planSec && !layoutSetSec ? SECTIONS[sec] || null : null;
+  /* 07/12 Setting ที่เป็นแผงเอง (ไม่ใช่ตาราง Table5s): ประเภทงานเสีย · ประเภท Breakdown · ปฏิทินไลน์ */
+  const panelSec = tab === 'setting' && ['defect', 'breakdown', 'calendar'].includes(sec) ? sec : null;
+  const cfg = tab === 'setting' && sec && !planSec && !layoutSetSec && !panelSec ? SECTIONS[sec] || null : null;
 
   const scope = cfg ? `${sec}|${year}` : '';
   const [got, setGot] = useState({ scope: null, rows: [], err: '' });
@@ -189,7 +193,7 @@ export default function ActivitySmf() {
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด · ปุ่มจาง = บอกเหตุผลที่ title */
-  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : (tab === 'dashboard' && sec === 'layout') || layoutSetSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: reload }] : [
+  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : (tab === 'dashboard' && sec === 'layout') || layoutSetSec || panelSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: reload }] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ Smart Factory' },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && canEdit && current), why: !canEdit ? 'ไม่มีสิทธิ์แก้ Smart Factory' : 'คลิกเลือกแถวในตารางก่อน' },
@@ -206,6 +210,9 @@ export default function ActivitySmf() {
         {tab === 'dashboard' && sec === 'layout' && <SmfLayout year={year} yearPick={yearPick} tick={tick} projects={opts.projects} canEdit={canEdit} reload={reload} />}
         {tab === 'dashboard' && sec && sec !== 'layout' && !planSec && <DashboardSmf sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
 
+        {panelSec === 'defect' && <SmfDefectSetting key={tick} />}
+        {panelSec === 'breakdown' && <SmfBreakdownSetting key={tick} />}
+        {panelSec === 'calendar' && <LineCalendarSetting key={tick} canEdit={canEdit} />}
         {layoutSetSec && <LayoutSetting year={year} yearPick={yearPick} tick={tick} projects={opts.projects} canEdit={canEdit} reload={reload} />}
 
         {tab === 'edit' && ed.body}
