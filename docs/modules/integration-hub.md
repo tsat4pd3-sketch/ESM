@@ -213,3 +213,14 @@ user เลือก: ① รับข้อมูลได้ทันที �
   หน้าต้นทาง ✏️ แก้ชนิดข้อมูลของต้นทางได้แล้ว (ชนิดใหม่ต้องติ๊กที่ต้นทาง flow ถึงจะมี) · flow ของชนิดเพิ่มเอง = แม่แบบ
   inject → function (ต้นทางเติมค่าเอง — ESM ไม่รู้ว่าเซนเซอร์ต่อที่ไหน) → http
 - ยังไม่มี: จอกราฟ/เกณฑ์เตือนของเซนเซอร์ (รอ user บอกว่าจะดูแบบไหน)
+
+## 🌡️ ผูก topic → ชนิดเซนเซอร์ (07/12 · คำสั่ง user "เอาทาง ข. ทำให้เลือกได้ในหน้า topic")
+ทีมส่งค่าเซนเซอร์ supplier เป็น topic ละค่า (`hdf/<อุปกรณ์>/vib_overall`) ไม่ได้ใช้ `body.sensors` ⇒ ผูกจากหน้า topic เดิม
+- DR migration `20261207_energy_topic_sensor_kinds`: `energy_meter_topics` + `sensor_kind` (FK `integration_kinds.key`) / `sensor_point`
+  · `field` รับ `'sensor'` · `scope_*` ว่างได้เฉพาะแถวเซนเซอร์ (CHECK `energy_meter_topics_sensor_shape` — ห้ามปนกับแถวค่าไฟ)
+- edge `ingest-energy` v13: แถว `field='sensor'` → `sensor_readings` ผ่าน `writeSensors()` ตัวเดียวกับ `body.sensors`
+  (ค่า = `last` หรือ json_path × scale · เวลา = `at`) · 🔴 **ไม่เข้า `energy_live`/`energy_readings` และไม่เป็น "พี่น้อง" ให้ค่ารายเฟส**
+  · ต้นทางไม่รู้ตัวตน (ไม่มี source id) = นับ `sensors_skipped` ไม่ทิ้งเงียบ
+- จอ `EnergyMqttTopics`: ช่อง "ค่าที่อ่าน" มีกลุ่ม "เซนเซอร์" (`sensor:<key>` · ชนิด is_builtin=false) → ช่องจุดวัดเป็นข้อความ
+  (เติมจากช่วงกลางของ topic · คนแก้ได้) · ค่าล่าสุดของแถวเซนเซอร์อ่าน `sensor_readings` 60 นาทีล่าสุด · อ่านทะเบียนชนิดไม่ได้ = เขียนบอก
+- ย้อน: revert โค้ด → `delete from energy_meter_topics where field='sensor'` → คำสั่งย้อนในหัวไฟล์ migration
