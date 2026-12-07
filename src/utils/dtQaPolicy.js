@@ -90,3 +90,50 @@ export function qaNotifyOnSave({ isNew, oldType = null, newType = null } = {}) {
   const rank = { none: 0, unset: 0, notify: 1, hold: 2 };
   return rank[qaPolicyOf(newType)] > rank[qaPolicyOf(oldType)] ? ev : null;
 }
+
+/* ══ 🔒 เฟส 3 (07/12) — สถานะ "รอ QA ปล่อย" รายแถว ═══════════════════════════════
+   ฝั่ง DB: `downtime_logs.qa_policy_snap` (trigger `trg_dt_qa_hold` stamp ตอนลง/เปลี่ยนประเภท
+   — client เขียนทับไม่ได้) + `qa_release_*` · trigger บล็อกการปิดแถว hold ที่ยังไม่ปล่อยด้วย
+   ⇒ ฟังก์ชันชุดนี้คือ "ด่านชั้นจอ" ที่ต้องตอบตรงกับ trigger
+   🔴 อ่านจาก snapshot ของแถว ไม่ใช่ทะเบียนวันนี้ (กฎ snapshot) · แถวก่อน 07/12 = null = ไม่ล็อก
+   คำสั่ง user 07/12: ลงย้อนหลังแบบปิดแล้วได้ แต่เข้าคิว QA ตรวจย้อนหลัง · ปิดกะ = ส่งต่อได้อย่างเดียว */
+
+const isOpenRow = (d) => !d?.ended_at && d?.duration_min == null;
+
+/**
+ * สถานะ QA ของแถว downtime
+ * @returns {'none'|'waiting'|'released'|'carried'|'retro'|'retro_ack'}
+ *   none      = ไม่ใช่แถว "รอ QA ปล่อย"
+ *   waiting   = ยังเปิดอยู่ รอ QA ปล่อย (ปิดไม่ได้)
+ *   released  = QA ปล่อยแล้ว (ก่อนปิด)
+ *   carried   = ส่งต่อกะถัดไปโดยยังไม่ปล่อย — แถวต่อเนื่องในกะใหม่รอแทน (ไม่เข้าคิว)
+ *   retro     = ปิดไปแล้วโดยไม่มีการปล่อย (ลงย้อนหลัง) — รอ QA รับทราบ
+ *   retro_ack = QA รับทราบย้อนหลังแล้ว
+ */
+export function qaHoldState(d) {
+  if (d?.qa_policy_snap !== 'hold') return 'none';
+  if (d.qa_release_at) return d.qa_release_kind === 'retro' ? 'retro_ack' : 'released';
+  if (isOpenRow(d)) return 'waiting';
+  return d.carry_over ? 'carried' : 'retro';
+}
+
+/** แถวนี้อยู่ในคิวของ QA ไหม (รอปล่อย หรือ รอรับทราบย้อนหลัง) */
+export const inQaQueue = (d) => ['waiting', 'retro'].includes(qaHoldState(d));
+
+/**
+ * บันทึกครั้งนี้ (แก้แถวเดิม) จะ "ปิดแถว hold ที่ยังไม่ปล่อย" ไหม — ตรงกับเงื่อนไขของ trigger
+ * · เปลี่ยนประเภท = นโยบายตามประเภทใหม่ (trigger อ่านทะเบียนใหม่) · ไม่เปลี่ยน = snapshot เดิมของแถว
+ * @param {{ orig:object|null, newType?:object|null, closing:boolean, carry?:boolean }} p
+ */
+export function qaCloseBlocked({ orig, newType = null, closing, carry = false } = {}) {
+  if (!orig || !closing || carry || !isOpenRow(orig) || orig.qa_release_at) return false;
+  const typeChanged = newType && newType.id !== orig.downtime_type_id;
+  const snap = typeChanged ? qaPolicyOf(newType) : orig.qa_policy_snap;
+  return snap === 'hold';
+}
+
+/** รายการใหม่ที่ลงแบบ "ปิดแล้ว" ของประเภท hold = เข้าคิว QA ตรวจย้อนหลัง (บอกคนลงหลังบันทึก) */
+export const qaRetroOnInsert = ({ newType, closed }) => !!closed && requiresQaRelease(newType);
+
+/** คอลัมน์ที่คิวของ QA ต้องอ่าน (ห้าม select('*') บนตาราง downtime ที่โต — กฎเหล็กข้อ 11) */
+export const DT_QA_COLS = 'qa_policy_snap, qa_release_at, qa_release_by, qa_release_note, qa_release_kind';

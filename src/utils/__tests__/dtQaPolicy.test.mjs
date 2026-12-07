@@ -83,3 +83,35 @@ test('เฟส 2 — รายการใหม่แจ้ง · แก้เ
   assert.equal(qaNotifyOnSave({ isNew: false, oldType: null, newType: N }), null, 'ไม่รู้ประเภทเดิม = ไม่แจ้ง (กันยิงซ้ำ)');
   assert.equal(qaNotifyOnSave(), null);
 });
+
+import { qaHoldState, inQaQueue, qaCloseBlocked, qaRetroOnInsert } from '../dtQaPolicy.js';
+
+test('เฟส 3 — สถานะรายแถวอ่านจาก snapshot ของแถว', () => {
+  const H = { qa_policy_snap: 'hold' };
+  assert.equal(qaHoldState({ qa_policy_snap: null }), 'none', 'แถวก่อน 07/12 = ไม่ล็อก');
+  assert.equal(qaHoldState({ qa_policy_snap: 'notify' }), 'none');
+  assert.equal(qaHoldState({ ...H }), 'waiting');
+  assert.equal(qaHoldState({ ...H, qa_release_at: 't', qa_release_kind: 'release' }), 'released');
+  assert.equal(qaHoldState({ ...H, duration_min: 5, ended_at: 't', carry_over: true }), 'carried');
+  assert.equal(qaHoldState({ ...H, duration_min: 5, ended_at: 't' }), 'retro');
+  assert.equal(qaHoldState({ ...H, duration_min: 5, qa_release_at: 't', qa_release_kind: 'retro' }), 'retro_ack');
+  assert.equal(inQaQueue({ ...H }), true);
+  assert.equal(inQaQueue({ ...H, duration_min: 5 }), true);
+  assert.equal(inQaQueue({ ...H, duration_min: 5, carry_over: true }), false, 'ส่งต่อ = แถวกะใหม่รอแทน');
+});
+
+test('เฟส 3 — ด่านปิดแถว ตรงกับ trigger trg_dt_qa_hold', () => {
+  const orig = { id: 1, downtime_type_id: 'h', qa_policy_snap: 'hold' };
+  assert.equal(qaCloseBlocked({ orig, closing: true }), true);
+  assert.equal(qaCloseBlocked({ orig, closing: false }), false, 'แก้รายละเอียดเฉยๆ ได้');
+  assert.equal(qaCloseBlocked({ orig, closing: true, carry: true }), false, 'ส่งต่อกะได้');
+  assert.equal(qaCloseBlocked({ orig: { ...orig, qa_release_at: 't' }, closing: true }), false);
+  assert.equal(qaCloseBlocked({ orig: { ...orig, duration_min: 3 }, closing: true }), false, 'ปิดไปแล้ว = ไม่ใช่การปิด');
+  assert.equal(qaCloseBlocked({ orig, newType: { id: 'n', qa_policy: 'none' }, closing: true }), false, 'เปลี่ยนเป็นประเภทไม่เกี่ยว');
+  const none = { id: 2, downtime_type_id: 'n', qa_policy_snap: 'none' };
+  assert.equal(qaCloseBlocked({ orig: none, newType: { id: 'h', qa_policy: 'hold' }, closing: true }), true, 'เปลี่ยนเป็น hold แล้วปิดในครั้งเดียว');
+  assert.equal(qaCloseBlocked({ orig: none, newType: { id: 'n', qa_policy: 'hold' }, closing: true }), false, 'ประเภทเดิม = ใช้ snapshot ไม่ใช่ทะเบียนวันนี้');
+  assert.equal(qaCloseBlocked({ orig: null, closing: true }), false);
+  assert.equal(qaRetroOnInsert({ newType: { qa_policy: 'hold' }, closed: true }), true);
+  assert.equal(qaRetroOnInsert({ newType: { qa_policy: 'hold' }, closed: false }), false);
+});

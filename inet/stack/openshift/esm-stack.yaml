@@ -21,8 +21,8 @@ data:
   DB_PORT: "5000"                              # 5000 = อ่าน/เขียน (ตัวหลัก) · 5001 = อ่านอย่างเดียว — ระบบนี้ต้องใช้ 5000 เท่านั้น
   DB_NAME_MAIN: "thai_summit_esm"              # = Supabase "MAIN" (ewhdfqwfwofivojtsizn)
   DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav)
-  PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.example"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
-  DR_PUBLIC_URL: "https://esm-gateway-dr-cust-tsm-atp-01.example" # ← แก้ตรงนี้ ②: ลิงก์ DR = host ของ Route esm-gateway-dr
+  PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
+  DR_PUBLIC_URL: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" # ← แก้ตรงนี้ ②: ลิงก์ DR = host ของ Route esm-gateway-dr
   FUNCTIONS_VERIFY_JWT: "create-user,delete-user,reset-user-password,integration-admin,demand-mail-file"
 ---
 # ───────────── build: ประตู · functions · หน้าเว็บ (ดึงจาก GitHub branch main) ─────────────
@@ -70,9 +70,9 @@ spec:
       dockerfilePath: Dockerfile               # Dockerfile ที่รากรีโป (npm run build ตัวเต็ม · nginx :8080)
       # ← แก้ตรงนี้ ③: 2 ลิงก์ให้ตรงกับ ① ② + ANON_KEY ชุดใหม่ (ค่าเดียวทั้ง 2 ช่อง) · 🔴 ห้ามใส่ SERVICE_ROLE_KEY
       buildArgs:
-        - { name: VITE_SUPABASE_URL,      value: "https://esm-gateway-cust-tsm-atp-01.example" }
+        - { name: VITE_SUPABASE_URL,      value: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
         - { name: VITE_SUPABASE_ANON_KEY, value: "ใส่ ANON_KEY ชุดใหม่" }
-        - { name: VITE_SUPABASE_DR_URL,   value: "https://esm-gateway-dr-cust-tsm-atp-01.example" }
+        - { name: VITE_SUPABASE_DR_URL,   value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
         - { name: VITE_SUPABASE_DR_KEY,   value: "ใส่ ANON_KEY ชุดใหม่" }
   resources: { limits: { memory: 4Gi } }       # build รันเทสครบชุดด้วย — แรมน้อย = build ล้มกลางทาง
   output: { to: { kind: ImageStreamTag, name: "esm-web:latest" } }
