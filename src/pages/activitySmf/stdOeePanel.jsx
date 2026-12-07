@@ -171,12 +171,27 @@ export default function StdOeePanel({ site }) {
     };
   }, [picked]);
 
+  /* พาร์ทที่กำลังผลิต — อ่านจาก "กะที่เปิดอยู่" เท่านั้น (รอบ 4: ทั้งวัน = mergeParts บวกนาทีกะเช้าของ MAT เดียวกันเข้ามา ⇒ เวลาเดินเพี้ยน)
+     · คู่ RH/LH (die เดียวกัน 1 จังหวะได้ 2 ชิ้น) = การ์ดเดียว · เครื่องขนานคนละพาร์ท = คนละการ์ด */
+  const nowList = useMemo(() => {
+    const open = ['night', 'day'].map(x => d?.shifts?.[x]).find(x => x?.session?.status === 'open');
+    const live = (open?.parts || []).filter(p => p.live);
+    const used = new Set(), out = [];
+    for (const r of live) {
+      if (used.has(r.mat)) continue;
+      used.add(r.mat);
+      const mate = r.pair ? live.find(o => o.mat === r.pair && !used.has(o.mat)) : null;
+      if (mate) used.add(mate.mat);
+      out.push(mate ? [r, mate] : [r]);
+    }
+    return out;
+  }, [d]);
+
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
 
   const k = view?.kpi || null;
   const tgt = d?.target;
   const parts = view?.parts || [];
-  const nowList = parts.filter(p => p.live);   // พาร์ทที่กำลังผลิต (ใบเปิดอยู่) — เครื่องขนานเดินได้มากกว่า 1
   const lineSt = ms?.line?.state || 'idle';
   const stMeta = lineSt === 'stop' ? { ...STATE_META.stop, label: tlKind(ms.line.kind).en, th: tlKind(ms.line.kind).th } : STATE_META[lineSt];
   const stColor = lineSt === 'stop' ? tlKind(ms.line.kind).color : `var(--${stMeta.tone})`;
@@ -304,24 +319,34 @@ export default function StdOeePanel({ site }) {
                 </div>
               ) : (
                 <div style={{ display: 'grid', gap: 10 }}>
-                  {nowList.map(n => {
-                    const left = n.plan > 0 ? Math.max(0, n.plan - (Number(n.produced) || 0)) : null;
+                  {nowList.map(g => {
+                    const n = g[0];
+                    const sum = (k) => g.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+                    const plan = sum('plan'), produced = sum('produced');
+                    const pct = plan > 0 ? Math.round((produced / plan) * 1000) / 10 : null;
+                    const sph = g.some(r => r.sph != null) ? sum('sph') : null;   // คู่ = จังหวะแบ่งตามสัดส่วนแล้ว ⇒ รวมกลับ = จังหวะของ die
+                    const left = plan > 0 ? Math.max(0, plan - produced) : null;
                     const info = [
-                      [tr('ผลิตแล้ว'), `${fmt(n.produced, 0)} ${tr('ชิ้น')}`], [tr('แผน'), n.plan > 0 ? `${fmt(n.plan, 0)} ${tr('ชิ้น')}` : '–'],
-                      [tr('คงเหลือ'), left == null ? '–' : `${fmt(left, 0)} ${tr('ชิ้น')}`], ['CT', n.ct ? `${n.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')],
-                      [tr('เริ่ม'), n.openedMs ? hm(n.openedMs) : '–'], [tr('เวลาเดิน'), n.runMin != null ? `${fmt(n.runMin, 0)} ${tr('นาที')}` : '–'],
+                      [tr('ผลิตแล้ว'), `${fmt(produced, 0)} / ${plan > 0 ? fmt(plan, 0) : '–'} ${tr('ชิ้น')}`], [tr('คงเหลือ'), left == null ? '–' : `${fmt(left, 0)} ${tr('ชิ้น')}`],
+                      ['CT', n.ct ? `${n.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')], [tr('เริ่ม'), n.openedMs ? hm(Math.min(...g.map(r => r.openedMs || Infinity))) : '–'],
+                      [tr('เวลาเดิน'), n.runMin != null ? `${fmt(Math.max(...g.map(r => r.runMin || 0)), 0)} ${tr('นาที')}` : '–'],
                     ];
                     return (
-                      <div key={n.mat} style={{ padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--green-line)', background: 'var(--green-dim)', display: 'grid', gap: 10 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <b style={{ fontSize: 15, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={n.pNo || n.mat}>{n.pNo || n.mat}</b>
-                          {n.name && <div style={{ fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={n.name}>{n.name}</div>}
+                      <div key={n.mat} style={{ padding: 10, borderRadius: 'var(--r-md)', border: '1px solid var(--green-line)', background: 'var(--green-dim)', display: 'grid', gap: 8 }}>
+                        <div style={{ minWidth: 0, display: 'grid', gap: 2 }}>
+                          {g.length > 1 && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text2)' }}>{tr('คู่ RH/LH · die เดียวกัน')}</span>}
+                          {g.map(r => (
+                            <div key={r.mat} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12.5 }} title={`${r.pNo || r.mat} · ${r.name}`}>
+                              <b style={{ fontSize: 14 }}>{r.pNo || r.mat}</b>{r.name && <span style={{ color: 'var(--text2)' }}> · {r.name}</span>}
+                              {g.length > 1 && <span style={{ color: 'var(--text2)' }}> · {fmt(r.produced, 0)}/{fmt(r.plan, 0)}</span>}
+                            </div>
+                          ))}
                         </div>
-                        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <Ring value={n.pct} size={96} stroke={10} digits={0} tone={n.pct >= 100 ? 'green' : 'blue'} label={tr('ยอด / แผน')} />
-                          <Ring value={n.sph} max={Math.max(n.sphTarget || 0, n.sph || 0) || 1} size={96} stroke={10} unit="" digits={0}
-                            tone={n.sphTarget ? (n.sph >= n.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${n.sphTarget ? ` / ${tr('เป้า')} ${fmt(n.sphTarget, 0)}` : ''}`} />
-                          <div style={{ flex: '1 1 170px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 10px', fontSize: 12.5 }}>
+                        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <Ring value={pct} size={84} stroke={9} digits={0} tone={pct >= 100 ? 'green' : 'blue'} label={tr('ยอด / แผน')} />
+                          <Ring value={sph} max={Math.max(n.sphTarget || 0, sph || 0) || 1} size={84} stroke={9} unit="" digits={0}
+                            tone={n.sphTarget ? (sph >= n.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${n.sphTarget ? ` / ${tr('เป้า')} ${fmt(n.sphTarget, 0)}` : ''}`} />
+                          <div style={{ flex: '1 1 160px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', fontSize: 12.5 }}>
                             {info.map(([l, v]) => [<span key={`l${l}`} style={{ color: 'var(--text2)' }}>{l}</span>, <b key={`v${l}`}>{v}</b>])}
                           </div>
                         </div>
