@@ -13,7 +13,7 @@
    · SMED = แถว downtime ที่ประเภทอยู่กลุ่ม `six_big_loss = 'setup'` (ทะเบียนประเภท downtime · ห้ามจับชื่อ)
    · Man Power = คนที่เช็คชื่อ "มา" ที่จุดงานของไลน์ (assigned_line ∈ workstations ของไลน์) ต่อกะที่เปิดผลิต */
 import { collapsePairShots } from '../../utils/pairTotals.js';
-import { ppmOf, sessionTotalCount } from '../../utils/oee.js';
+import { defectQtyAll, ppmOf, sessionTotalCount } from '../../utils/oee.js';
 
 export const SMED_LOSS = 'setup';
 const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
@@ -25,7 +25,7 @@ export const shiftKey = (date, shift) => `${String(date).slice(0, 10)}|${shift =
 const seed = () => ({
   shifts: 0, wload: 0, oeeW: 0, aLoad: 0, aW: 0, wrun: 0, pW: 0, wprod: 0, qW: 0,
   runMin: 0, strokes: 0, good: 0, ng: 0, produced: 0,
-  dtMin: 0, dtN: 0, smedMin: 0, smedN: 0, smedMax: null,
+  dtMin: 0, dtN: 0, dtLoss: {}, smedMin: 0, smedN: 0, smedMax: null,
   mpShifts: 0, mpPeople: 0, mpStd: 0, manMin: 0, mpGood: 0,
 });
 
@@ -55,8 +55,9 @@ function finish(acc) {
     shifts: acc.shifts,
     oee: r1(div(acc.oeeW, acc.wload)), a: r1(div(acc.aW, acc.aLoad)), p: r1(div(acc.pW, acc.wrun)), q: r1(div(acc.qW, acc.wprod)),
     strokes: acc.strokes, runHr: r1(acc.runMin / 60), sph: r1(div(acc.strokes, acc.runMin / 60)),
+    loadHr: r1(acc.aLoad / 60), sphGross: r1(div(acc.strokes, acc.aLoad / 60)),   // Gross = จังหวะ ÷ ชม.เวลากะ · Net (sph) = ÷ ชม.เดินจริง
     good: acc.good, ng: acc.ng, produced: acc.produced, ppm: ppmOf(acc.ng, acc.good),
-    dtMin: Math.round(acc.dtMin), dtN: acc.dtN, dtPerShift: r1(div(acc.dtMin, acc.shifts)),
+    dtMin: Math.round(acc.dtMin), dtN: acc.dtN, dtLoss: Object.fromEntries(Object.entries(acc.dtLoss).map(([k, v]) => [k, Math.round(v)])), dtPerShift: r1(div(acc.dtMin, acc.shifts)),
     smedN: acc.smedN, smedMin: Math.round(acc.smedMin), smedAvg: r1(div(acc.smedMin, acc.smedN)), smedMax: acc.smedMax,
     mpShifts: acc.mpShifts, mpAvg: r1(div(acc.mpPeople, acc.mpShifts)), mpStd: r1(div(acc.mpStd, acc.mpShifts)),
     pcsPerManHr: r1(div(acc.mpGood, acc.manMin / 60)),
@@ -84,20 +85,34 @@ export function strokesOf(orders, pairOf = () => null) {
  * @param {(mat:string)=>string|null} [a.pairOf]
  * @param {(shift:string)=>number} [a.stdOf]  กำลังคนมาตรฐานต่อกะ (stdOwnOf)
  */
-export function lineMonthly({ year, sessions = [], downtimes = [], orders = [], presence = null, pairOf = () => null, stdOf = () => 0 }) {
+export function lineMonthly({ year, sessions = [], ...rest }) {
+  const keys = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const inYear = sessions.filter(s => monthOf(s.work_date).startsWith(String(year)));
+  const r = lineBuckets({ ...rest, sessions: inYear, keyOf: (s) => monthOf(s.work_date), keys });
+  return { months: r.buckets, total: r.total, dtTypes: r.dtTypes, smedTypes: r.smedTypes, presenceKnown: r.presenceKnown };
+}
+
+/**
+ * แกนกลางของ lineMonthly — แบ่งถังตาม `keyOf(session)` (วัน / เดือน / กะ ฯลฯ · 07/12 Scope Smart OEE: Daily · Monthly · Summary Type)
+ * · `keys` = ลำดับถังที่จะคืน (ถังไม่มีกะ = v:null · ห้าม 0) · ไม่ส่ง = ถังที่เจอ เรียงตามคีย์
+ * · ถังละ: ตัวเลขชุดเดียวกับ finish() + sphGross (จังหวะ ÷ ชม.เวลากะ) + dtLoss (นาทีหยุดเต็มแยก 6 Big Loss)
+ * · defects (ถ้าส่ง) → ngTypes / ngParts = ชุดพาเรโต (`defectQtyAll` — ของเสีย+สงสัย · ห้ามสลับกับตัว %Q)
+ */
+export function lineBuckets({ keyOf, keys = null, sessions = [], downtimes = [], orders = [], defects = [], presence = null, pairOf = () => null, stdOf = () => 0, partName = () => null }) {
   const ordBySess = new Map();
   for (const o of orders) { const k = o.session_id; if (!ordBySess.has(k)) ordBySess.set(k, []); ordBySess.get(k).push(o); }
   const people = new Map();
   if (presence) for (const p of presence) { const k = shiftKey(p.work_date, p.shift); people.set(k, (people.get(k) || 0) + 1); }
-  const sessMonth = new Map();
+  const sessKey = new Map();
 
-  const months = new Map();
+  const buckets = new Map();
   const total = seed();
-  const get = (m) => { if (!months.has(m)) months.set(m, seed()); return months.get(m); };
+  const get = (m) => { if (!buckets.has(m)) buckets.set(m, seed()); return buckets.get(m); };
+  const allowed = keys ? new Set(keys) : null;     // ส่ง keys = กะนอกถังไม่นับในยอดรวมด้วย (ยอดรวมต้องเท่าผลรวมของถัง)
   for (const s of sessions) {
-    const m = monthOf(s.work_date);
-    if (!m.startsWith(String(year))) continue;
-    sessMonth.set(s.id, m);
+    const m = keyOf(s);
+    if (m == null || (allowed && !allowed.has(m))) continue;
+    sessKey.set(s.id, m);
     const strokes = strokesOf(ordBySess.get(s.id), pairOf);
     const k = shiftKey(s.work_date, s.shift);
     const ppl = presence ? (people.get(k) ?? null) : null;
@@ -106,28 +121,40 @@ export function lineMonthly({ year, sessions = [], downtimes = [], orders = [], 
     addSession(total, s, strokes, ppl, std);
   }
 
-  const dtType = new Map(), smedType = new Map();
+  const dtType = new Map(), smedType = new Map(), ngType = new Map(), ngPart = new Map();
   const bump = (map, key, min) => { const x = map.get(key) || { type: key, n: 0, min: 0 }; x.n += 1; x.min += min; map.set(key, x); };
   for (const d of downtimes) {
-    const m = sessMonth.get(d.session_id);
-    if (!m) continue;
+    const m = sessKey.get(d.session_id);
+    if (m == null) continue;
     const min = num(d.duration_min);
     const name = d.type?.name_th || 'ไม่ระบุประเภท';
-    for (const acc of [get(m), total]) { acc.dtMin += min; acc.dtN += 1; }
+    const loss = d.type?.six_big_loss || 'none';
+    for (const acc of [get(m), total]) { acc.dtMin += min; acc.dtN += 1; acc.dtLoss[loss] = (acc.dtLoss[loss] || 0) + min; }
     bump(dtType, name, min);
     if (d.type?.six_big_loss === SMED_LOSS) {
       for (const acc of [get(m), total]) { acc.smedMin += min; acc.smedN += 1; acc.smedMax = acc.smedMax == null ? min : Math.max(acc.smedMax, min); }
       bump(smedType, name, min);
     }
   }
+  for (const f of defects) {
+    if (!sessKey.has(f.session_id)) continue;
+    const q = defectQtyAll(f);
+    if (!(q > 0)) continue;
+    bump(ngType, f.dr_defect_types?.name_th || f.type?.name_th || 'ไม่ระบุอาการ', q);
+    const mat = f.prod_orders?.mat_no || null;
+    bump(ngPart, mat || 'ไม่รู้พาร์ท', q);
+  }
 
-  const keys = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const order = keys || [...buckets.keys()].sort();
   const sortMin = (map) => [...map.values()].map(x => ({ ...x, min: Math.round(x.min), avg: r1(x.min / x.n) })).sort((a, b) => b.min - a.min);
+  const sortQty = (map, named) => [...map.values()].map(x => ({ name: x.type, label: named ? (partName(x.type) || null) : null, n: x.n, qty: Math.round(x.min) })).sort((a, b) => b.qty - a.qty);
   return {
-    months: keys.map(k => ({ k, v: months.has(k) ? finish(months.get(k)) : null })),
+    buckets: order.map(k => ({ k, v: buckets.has(k) ? finish(buckets.get(k)) : null })),
     total: finish(total),
     dtTypes: sortMin(dtType),
     smedTypes: sortMin(smedType),
+    ngTypes: sortQty(ngType, false),
+    ngParts: sortQty(ngPart, true),
     presenceKnown: !!presence,
   };
 }

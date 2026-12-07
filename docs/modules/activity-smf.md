@@ -76,3 +76,17 @@ user 06/12: *"พอกดแล้ว OEE 800Ton ก็จะมีหน้า
   · 🔴 2 ชุดตัวเลขคนละคำถาม (นาทีเต็ม vs ฐานเวลา OEE ที่หักพักไม่ซ้ำ) — **ห้ามเอามาลบกัน** · ค้น SAP No กรองเฉพาะตารางสาเหตุ
 - ไฟล์: `prod800.js` (กฎล้วน + เทส `__tests__/prod800.test.mjs`) · `useProd800.js` (ตัวโหลด) · `prod800Panel.jsx` (2 หน้า) · mock `downtime_logs` แถว 3, 7 = Set up (ห้ามถอด)
 - ยังไม่ทำ (ปุ่มบนหน้า Line Monitor ใน PowerPoint — ไม่มีภาพหน้าปลายทางในสไลด์): Maintenance Start/Stop · Edit Part · Production Planning · NG record — ของเดิมอยู่ที่ /daily-report · /products · /production-plan
+
+## 📊 Summary Daily / Monthly / Summary Type ตาม Scope of work "Smart OEE Stamping" (2026-12-07 · คำสั่ง user · loop smf01)
+user 07/12: *"Scope of work Smart OEE Stamping … อ่านรายละเอียดเพิ่มเติม เพิ่มสร้างหน้า"* (Drive · PDF `Scope of work Smart OEE Stamping.pdf`)
+- จุด OEE มุมมองใหม่ **Summary Daily/Monthly** (`?view=trend`) · หัวข้อ `?m=dt|ng|sph|die|oee` × มุมมอง `?per=day|month|type` · ช่วง `?from=&to=` (Daily/Type สูงสุด 62 วัน ตัดแล้วเขียนบอก) · `?y=` (Monthly)
+- ตัวเลขรายถัง = **`lineBuckets()`** (`oeeLine.js` · แกนเดียวกับ `lineMonthly` ที่แผง 5 ตัวชี้วัดใช้ — `lineMonthly` เรียกตัวนี้) จากค่า OEE ที่ตรึงตอนปิดกะ ถ่วงน้ำหนักแบบ obeya · **ส่ง `keys` = กะนอกถังไม่นับในยอดรวม**
+- Downtime = นาทีเต็มแยก **6 Big Loss** (แท่งซ้อน) · Type = พาเรโตตามประเภท + ตาราง · หมวด 7 กลุ่มใน Scope (Machine/Robot&Tool/Vacuum/Die Repair/Quality/Support/Others) **ไม่มีในทะเบียน ESM ⇒ ไม่เดาจับคู่**
+- NG = ชิ้น (stamp `qty_ng`) + PPM **คนละกราฟ** (ห้ามแกน Y 2 ข้าง) · Type = พาเรโตตามอาการ + ตารางตามพาร์ท (`defectQtyAll` — ชุดพาเรโต)
+- SPH **Gross = จังหวะ ÷ ชม.เวลากะ · Net = จังหวะ ÷ ชม.เดินจริง** (ยุบคู่ RH/LH) · Type = แยกกะเช้า/ดึก
+- Die change = downtime `six_big_loss = setup` ครั้ง/นาที/เฉลี่ย/นานสุด · Std vs Actual รายครั้งอยู่หน้า Dies Change Time Standard เดิม
+- OEE = A/P/Q/OEE รายวัน/รายเดือน · **Type = OEE รายพาร์ท** (`oeeByPart` ยุบแถว Production-Summary · ตัวตั้งรวม ÷ ตัวหารรวม · สูงสุด 31 วัน)
+- อื่นๆ/ไม่ระบุ ไม่เข้าพาเรโต (เขียน % ที่ชี้เป้าไม่ได้) และอยู่ท้ายตาราง · ถังไม่มีกะ = – (ห้าม 0) · กะที่ยังเปิดไม่อยู่ในสรุป (เขียนจำนวน)
+- เมนูอื่นใน Scope ที่มีของเดิมแล้ว = ลิงก์ท้ายหน้า: Production Planning (`/production-plan`) · Edit Downtime/NG (`/daily-report`) · Edit Part/CT (`/products`) · Vacation Schedule (`/company-calendar`)
+- ยังไม่ทำ: Setting 1.20 เป้า SPM/SPH รายพาร์ท (ต้องเพิ่มช่องในทะเบียน = migration) · Production Planning Maintenance (Start/Stop)
+- ไฟล์: `prodTrend.js` (+เทส `__tests__/prodTrend.test.mjs`) · `useProdTrend.js` · `prodTrendPanel.jsx`
