@@ -21440,6 +21440,8 @@ const EN = {
   'ประเภทที่ยังไม่ระบุนโยบาย QA': 'types without a QA policy',
   'นโยบาย QA เมื่อลงดาวไทม์ประเภทนี้': 'QA policy when this downtime type is logged',
   'ตอนนี้เป็นการตั้งค่าล่วงหน้า — การแจ้ง QA และการล็อกปิดดาวไทม์ยังไม่เปิดใช้': 'Setting ahead for now — QA notification and the close lock are not active yet',
+  'ดาวไทม์เกี่ยวคุณภาพ': 'Quality-related downtime',
+  'ผู้ลง': 'Logged by',
 };
 
 export default EN;

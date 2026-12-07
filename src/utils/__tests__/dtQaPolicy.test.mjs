@@ -57,3 +57,29 @@ test('นับประเภทที่ยังไม่ตั้ง — ข
   assert.equal(countQaPolicyUnset(rows), 2);
   assert.equal(countQaPolicyUnset(null), 0);
 });
+
+import { qaNotifyEventOf, qaNotifyOnSave, QA_NOTIFY_EVENTS } from '../dtQaPolicy.js';
+
+test('เฟส 2 — คีย์เรื่องแจ้งเตือนตามนโยบาย', () => {
+  assert.equal(qaNotifyEventOf({ qa_policy: 'notify' }), 'downtime_qa_notify');
+  assert.equal(qaNotifyEventOf({ qa_policy: 'hold' }), 'downtime_qa_hold');
+  assert.equal(qaNotifyEventOf({ qa_policy: 'none' }), null);
+  assert.equal(qaNotifyEventOf({ qa_policy: null }), null, 'ยังไม่ระบุ = ไม่แจ้ง (พฤติกรรมเดิม)');
+  assert.equal(qaNotifyEventOf(undefined), null);
+  assert.deepEqual(Object.values(QA_NOTIFY_EVENTS).sort(), ['downtime_qa_hold', 'downtime_qa_notify']);
+});
+
+test('เฟส 2 — รายการใหม่แจ้ง · แก้เฉยๆ ไม่แจ้งซ้ำ · เปลี่ยนประเภทให้หนักขึ้นค่อยแจ้ง', () => {
+  const A = { id: 'a', qa_policy: null }, N = { id: 'n', qa_policy: 'notify' }, H = { id: 'h', qa_policy: 'hold' }, X = { id: 'x', qa_policy: 'none' };
+  assert.equal(qaNotifyOnSave({ isNew: true, newType: N }), 'downtime_qa_notify');
+  assert.equal(qaNotifyOnSave({ isNew: true, newType: H }), 'downtime_qa_hold');
+  assert.equal(qaNotifyOnSave({ isNew: true, newType: A }), null);
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: N, newType: N }), null, 'ประเภทเดิม = แก้เวลา/รายละเอียด ไม่แจ้งซ้ำ');
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: H, newType: H }), null);
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: A, newType: N }), 'downtime_qa_notify');
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: X, newType: H }), 'downtime_qa_hold');
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: N, newType: H }), 'downtime_qa_hold', 'แจ้ง → รอปล่อย = หนักขึ้น');
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: H, newType: { id: 'n2', qa_policy: 'notify' } }), null, 'เบาลงไม่แจ้ง');
+  assert.equal(qaNotifyOnSave({ isNew: false, oldType: null, newType: N }), null, 'ไม่รู้ประเภทเดิม = ไม่แจ้ง (กันยิงซ้ำ)');
+  assert.equal(qaNotifyOnSave(), null);
+});

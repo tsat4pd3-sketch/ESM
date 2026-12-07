@@ -78,6 +78,7 @@ import MatLabel from '../components/MatLabel';
 import PlannedLotQueue from '../components/PlannedLotQueue';
 import { scopeMatRows } from '../utils/matScope';
 import { notifyEvent } from '../utils/notifyEvent';
+import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
 import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays } from '../utils/staleSessions';
 import { prevSessionOfLine, carryDowntimesTo, nextOpenSessionOfLine } from '../lib/downtimeCarry';
 import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
@@ -1537,14 +1538,15 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       mat_no:           dtForm.mat_no || null,
       description:      dtForm.description || null,
     };
-    const { error } = dtForm.id
+    /* 🔔 ขอ id กลับมาด้วยตอนเพิ่มใหม่ — ให้กระดิ่งของ QA ลิงก์กลับแถวนี้ได้ (07/12) */
+    const { data: savedRow, error } = dtForm.id
       ? await supabaseDR.from('downtime_logs').update(payload).eq('id', dtForm.id)
       : await supabaseDR.from('downtime_logs').insert({
           ...payload,
           session_id:       selSession.id,
           reported_by_name: fullName,
           reported_by_uid:  user?.id,
-        });
+        }).select('id').single();
     setSavingDT(false);
     if (error) { toast.error(error.message); return; }
 
@@ -1583,6 +1585,47 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           ...notifyBase,
           description: [dtForm.description, orig.carried_from_id ? '(ต่อเนื่องจากกะก่อน)' : ''].filter(Boolean).join(' ') || null,
         }, 'downtime_recovered');
+      }
+    }
+
+    /* 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA ในแอป (07/12 · คำสั่ง user · เฟส 2)
+       นโยบายมาจากทะเบียนประเภท (`dr_downtime_types.qa_policy`) · ตัดสินที่ `qaNotifyOnSave()` ที่เดียว
+       · ใหม่ = แจ้ง · แก้เวลา/รายละเอียด = ไม่แจ้งซ้ำ · เปลี่ยนประเภทให้หนักขึ้น = แจ้ง
+       · ผู้รับ = ทะเบียน `/notification-config` (QA ที่ดูแลส่วนงานของไลน์) · fire-and-forget ไม่ลากการบันทึกล้ม */
+    {
+      const origRow = dtForm.id ? dtLogs.find(x => x.id === dtForm.id) : null;
+      const qaEvent = qaNotifyOnSave({
+        isNew: !dtForm.id,
+        oldType: origRow ? dtTypes.find(t => t.id === origRow.downtime_type_id) || null : null,
+        newType: dtType || null,
+      });
+      if (qaEvent) {
+        const shiftLabel = selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก");
+        const pol = qaPolicyMeta(qaPolicyOf(dtType));
+        notifyEvent({
+          event: qaEvent,
+          title: `${pol.icon} ${tr("ดาวไทม์เกี่ยวคุณภาพ")} — ${selSession.line_name}`,
+          line_name: selSession.line_name,
+          type: qaEvent === 'downtime_qa_hold' ? 'error' : 'info',
+          actor: fullName,
+          ref_table: 'downtime_logs', ref_id: dtForm.id || savedRow?.id || null, link: '/daily-report',
+          lines: [
+            `🛑 ${tr("ประเภท")}: ${dtType?.name_th || '-'}`,
+            `🏭 ${tr("ไลน์")}: ${selSession.line_name} · ${shiftLabel} · 📅 ${selSession.work_date}`,
+            dtForm.machine_no ? `⚙️ ${tr("เครื่องจักร")}: ${dtForm.machine_no}${mcName ? ` (${mcName})` : ''}` : '',
+            dtForm.mat_no ? `🔩 ${tr("ชิ้นงาน")}: ${dtForm.mat_no}` : '',
+            startedAt ? `🕐 ${tr("เริ่มหยุด")}: ${fmtHM(startedAt)}` : '',
+            dtForm.description ? `📝 ${tr("รายละเอียด")}: ${dtForm.description}` : '',
+            `📋 ${tr("นโยบาย")}: ${tr(pol.label)}`,
+            `🙋 ${tr("ผู้ลง")}: ${fullName}`,
+          ],
+          vars: {
+            line_name: selSession.line_name, shift_label: shiftLabel, work_date: selSession.work_date,
+            type_name: dtType?.name_th || '-', machine_no: dtForm.machine_no || '', machine_name: mcName,
+            mat_no: dtForm.mat_no || '', description: dtForm.description || '', reported_by: fullName,
+            start_time: fmtHM(startedAt) || '',
+          },
+        });
       }
     }
 

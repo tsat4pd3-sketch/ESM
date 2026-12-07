@@ -62,3 +62,31 @@ export function countQaPolicyUnset(types = []) {
   return (Array.isArray(types) ? types : [])
     .filter(t => t && t.is_active !== false && qaPolicyOf(t) === 'unset').length;
 }
+
+/* ══ 🔔 เฟส 2 (07/12) — แจ้ง QA ในแอปตอนลงดาวไทม์ ═══════════════════════════════
+   2 เรื่องใน `notification_rules` (Main) แยกกันเพราะ "ปิดเองได้ไหม" ต่างกัน:
+     `downtime_qa_notify` = แจ้งให้รู้ (ผู้รับปิดเองได้)
+     `downtime_qa_hold`   = รอ QA ปล่อย = คิวงานที่ต้องลงมือ (`can_mute=false`)
+   ผู้รับตั้งที่ `/notification-config` — ห้ามฮาร์ดโค้ดผู้รับในหน้า                         */
+export const QA_NOTIFY_EVENTS = Object.freeze({ notify: 'downtime_qa_notify', hold: 'downtime_qa_hold' });
+
+/** คีย์เรื่องแจ้งเตือนของประเภทนี้ — `null` = ไม่แจ้ง (none/unset) */
+export function qaNotifyEventOf(dtType) {
+  return QA_NOTIFY_EVENTS[qaPolicyOf(dtType)] || null;
+}
+
+/**
+ * บันทึกครั้งนี้ต้องแจ้ง QA ไหม — คืนคีย์เรื่อง หรือ `null`
+ * · รายการใหม่ของประเภทที่แจ้ง QA = แจ้ง
+ * · แก้รายการเดิม = แจ้งเฉพาะตอน **เปลี่ยนประเภท** แล้วนโยบายใหม่ "หนักขึ้น"
+ *   (ไม่แจ้ง → แจ้ง · แจ้ง → รอปล่อย) — แก้เวลา/รายละเอียดเฉยๆ ไม่แจ้งซ้ำ
+ * @param {{ isNew:boolean, oldType?:object|null, newType?:object|null }} p
+ */
+export function qaNotifyOnSave({ isNew, oldType = null, newType = null } = {}) {
+  const ev = qaNotifyEventOf(newType);
+  if (!ev) return null;
+  if (isNew) return ev;
+  if (!oldType || oldType.id === newType?.id) return null;
+  const rank = { none: 0, unset: 0, notify: 1, hold: 2 };
+  return rank[qaPolicyOf(newType)] > rank[qaPolicyOf(oldType)] ? ev : null;
+}
