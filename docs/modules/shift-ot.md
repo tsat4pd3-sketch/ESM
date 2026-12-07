@@ -324,3 +324,6 @@ select id, work_date, line_id, day_team, note, created_by, created_at, is_manual
 -- d) หน่วยสนับสนุน (cascade ลบแถวกะของหน่วยนั้นด้วย — ทำ b ก่อนให้ชัดเจน)
 delete from production_lines where id between 75 and 88 and unit_kind = 'support';
 ```
+
+## 🗓️ ปฏิทินวันหยุดรายไลน์ (2026-12-07 · smf01)
+ตาราง `line_calendar` (Main) ทับปฏิทินบริษัท **เฉพาะคำถาม "ไลน์นี้เดินไหม" ของจอผลิต/Smart OEE** — ตัดสินที่ `src/utils/lineCalendar.js` (`lineDayState`) · **ไม่มีผลกับ OT/ค่าแรง/เช็คชื่อ** (ยังใช้ `company_calendar` ตามกติกาข้างบน) · 📄 `activity-smf.md` §Setting

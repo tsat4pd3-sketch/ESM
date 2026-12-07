@@ -101,3 +101,10 @@ user 07/12: *"Scope of work Smart OEE Stamping … อ่านรายละ�
   · **OEE รายพาร์ท = โดนัท** (user "ทำมักง่าย แสดงโดนัท รายละเอียดรายการปัจจุบัน"): บนสุด = พาร์ทที่กำลังผลิต (โดนัทยอด/แผน + SPH จริง/เป้า + P No · ชื่อ · ชิ้น · CT) · ล่าง = ทุกพาร์ทเป็นโดนัท %A·%P·%Q·%OEE (ตัวเลขชุดเดิม `oeeByPart` ไม่คิดสูตรใหม่)
   · **การ์ด OEE สเกลตามความกว้างจริง** (ResizeObserver `useBoxWidth` · ฐาน 600px · 0.72–1.15) — จอ laptop 1366–1536 วง/กล่อง A·P·Q ไม่เบียดกัน · แคบ <380px (มือถือ) = วงขึ้นบน กล่องลงล่าง
   · ป้ายแกน X ของ 4 กราฟที่ยาว (P No) = ตัด "…" + hover เห็นชื่อเต็ม — แก้ที่ของกลาง `StdBarChart` (UI §6.9.0)
+
+## ⚙️ Setting: ประเภทงานเสีย · ประเภท Breakdown · ปฏิทินไลน์ (2026-12-07 · คำสั่ง user · loop smf01)
+- **ประเภทงานเสีย / ประเภท Breakdown** = แผงตัวเดียวกับ Daily Report › ตั้งค่า (`DefectTypeSetup` / `DowntimeTypeSetup` export จาก `dailyReport/SetupTab.jsx` · ห่อใน `smfMasters.jsx`) — 🔴 **ทะเบียนชุดเดียว (`dr_defect_types` / `dr_downtime_types` ฝั่ง Product DB) ห้ามสร้างชุดที่ 2** · สิทธิ์แก้ = `daily_report:setup` ของเจ้าของทะเบียน (ไม่ใช่ act_smf:manage)
+- Breakdown 3 กลุ่ม (จอเดิม): **Break on plan** = หมวด `planned` · **Break unplan** = `unplanned` · **Break line Alarm** = รอสัญญาณ PLC (user เคาะ 07/12 "รอ PLC" — ยังไม่มีแกนในทะเบียน · ห้ามเดาจากชื่อประเภท)
+- **ปฏิทินไลน์** (`lineCalendarSetting.jsx` · ตาราง Main `line_calendar` · migration `20261207_line_calendar_main.sql`) — 1 แถว = "ไลน์นี้ วันนี้ ต่างจากบริษัท" (`off`/`working`) · 🔴 ตัดสินที่ **`lineDayState()` (`src/utils/lineCalendar.js`) ที่เดียว**: ไลน์ตัวเอง → ไลน์แม่ → ปฏิทินบริษัท (`isWorkingDayFrom`) · ไม่รู้ = `null` ห้ามเดา
+  · user เคาะ: **ใช้กับผลิต/OEE ก่อน** — ตอนนี้ติดป้าย "หยุด" ที่ Summary Daily + ชิปวันหยุดใน Line Monitor (`useLineDays.js`) · **ไม่เปลี่ยนสูตร OEE/หักพัก/ค่าแรง OT/เช็คชื่อ** (ยังใช้ `company_calendar`) · ต่อไปแผนผลิตค่อยอ่าน `lineDayState()` ตัวเดียวกัน
+  · เขียน = `act_smf:manage` (RLS คีย์เดียวกัน) · ยังไม่ตัดสินชั้น ③ รายไลน์ (ทีม Smart Factory ตั้งข้ามไลน์ได้ตามหน้าที่)
