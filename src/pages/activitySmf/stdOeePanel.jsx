@@ -7,7 +7,7 @@
      · รูปไลน์ = สัดส่วนคงที่ `LINE_IMG_RATIO` (ครอปตอนอัปที่ Setting › Layout)
    · ข้อมูล = รายงานผลิตจริง (useStdOee) · สูตร = oee.js (ไม่คิด OEE ในหน้านี้) · ไม่รู้ = "–" + เขียนเหตุผล (ห้ามโชว์ 0)
    · PLC (Node-RED → HTTP) มาทีหลังเติมที่ตัวโหลด — จอนี้ไม่ต้องเปลี่ยน */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Segmented from '../../components/Segmented';
 import StdBarChart from '../../components/StdBarChart';
@@ -56,24 +56,24 @@ function Ring({ value, max = 100, size = 120, stroke = 12, tone = 'text', label,
   );
 }
 
-function Apq({ name, value, target }) {
+function Apq({ name, value, target, sc = 1 }) {
   const tone = pctTone(value, target);
   const c = tone === 'muted' || tone === 'text' ? 'var(--text2)' : `var(--${tone})`;
   return (
-    <div style={{ flex: 1, minWidth: 96, borderRadius: 'var(--r-md)', border: `2px solid ${c}`, background: 'var(--bg2)', padding: '8px 10px', textAlign: 'center' }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{name}</div>
-      <div style={{ fontSize: 26, fontWeight: 800, color: c, lineHeight: 1.15 }}>{fmt(value)}<span style={{ fontSize: 13 }}>{value != null ? '%' : ''}</span></div>
+    <div style={{ flex: 1, minWidth: 0, borderRadius: 'var(--r-md)', border: `2px solid ${c}`, background: 'var(--bg2)', padding: `${Math.round(8 * sc)}px 6px`, textAlign: 'center' }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
+      <div style={{ fontSize: Math.max(18, Math.round(26 * sc)), fontWeight: 800, color: c, lineHeight: 1.15 }}>{fmt(value)}<span style={{ fontSize: 13 }}>{value != null ? '%' : ''}</span></div>
       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เป้า')} {fmt(target)}%</div>
     </div>
   );
 }
 
+/** แถบเวลา 1 กะ เต็มความกว้าง (07/12 รอบ 2 user ตัดคอลัมน์ชื่อกะ — ขีดเวลาใต้แถบบอกกะเอง 08→20 / 20→08) */
 function TimelineBar({ title, frame, segs, noTime }) {
   const span = frame.en - frame.st;
   const ticks = Array.from({ length: 13 }, (_, i) => frame.st + i * 3600000);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: 8, alignItems: 'center' }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{title}</div>
+    <div role="group" aria-label={title}>
       <div>
         <div style={{ position: 'relative', height: 26, borderRadius: 'var(--r-sm, 6px)', background: 'var(--bg2)', border: '1px solid var(--border)', overflow: 'hidden' }}>
           {segs.map((s, i) => (
@@ -94,7 +94,6 @@ function TimelineBar({ title, frame, segs, noTime }) {
 }
 
 const SHIFTS = [{ value: 'all', label: 'ทั้งวัน' }, { value: 'day', label: 'กะเช้า' }, { value: 'night', label: 'กะดึก' }];
-const toneVar = (v, t) => `var(--${pctTone(v, t)})`;
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 
 /** วัน/กะของจอ Line Monitor — ผูก URL (`?d=` `?sh=`) ให้หัวการ์ด (siteBoard) กับตัวจอใช้ค่าเดียวกัน */
@@ -120,6 +119,19 @@ export function StdOeeControls() {
   );
 }
 
+/** ความกว้างจริงของกล่อง — ใช้สเกลการ์ด OEE ตามจอ (laptop 1366–1536 ไม่ให้วง/กล่อง A·P·Q เบียดกัน) */
+function useBoxWidth() {
+  const [el, setEl] = useState(null);   // callback ref — การ์ดขึ้นหลังโหลดเสร็จ (ref ปกติจะพลาดตอน mount)
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, w];
+}
+
 /** กราฟของการ์ด — ไม่มีข้อมูล = กล่องเปล่าเขียนบอก (ห้ามวาดแท่ง 0) */
 const ChartBox = ({ c }) => (c.data.length ? <StdBarChart {...c} height={210} /> : (
   <div style={{ ...panel, height: '100%' }}><div style={head}>{c.title}</div><div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ไม่มีข้อมูล')}</div></div>
@@ -133,6 +145,7 @@ export default function StdOeePanel({ site }) {
   const p8 = useProd800({ lineName: site.line_name, from: date, to: date });
   const ld = useLineDays(site.line_name, date, date);   // 07/12 ปฏิทินไลน์ — วันนี้ไลน์หยุดไหม
   const [imgRatio, setImgRatio] = useState(null);
+  const [oeeRef, oeeW] = useBoxWidth();
 
   /* กะที่ไฟเครื่องอ้างถึง: กะที่เปิดอยู่ก่อน · ไม่มี = กะตอนนี้ (วันนี้) / กะสุดท้ายที่มี */
   const liveShift = useMemo(() => {
@@ -189,7 +202,9 @@ export default function StdOeePanel({ site }) {
     { title: 'PRODUCTION SPEED', seriesLabel: 'SPH', unit: '', digits: 0, color: 'var(--accent)', yTitle: tr('จังหวะ/ชม.'),
       data: parts.map(p => ({ name: p.pNo || p.mat, value: p.sph, inner: p.sphTarget ? `${tr('เป้า')} ${fmt(p.sphTarget, 0)}` : '' })) },
   ];
-  const cell = { padding: '5px 6px', borderBottom: '1px solid var(--border)', fontSize: 12.5, textAlign: 'right', whiteSpace: 'nowrap' };
+  // สเกลการ์ด OEE ตามความกว้างจริง (ฐาน 600px = จอ 1920) · แคบมาก (<380 · มือถือ) = วงใหญ่ขึ้นบน กล่อง A/P/Q ลงล่าง
+  const sc = oeeW ? Math.max(0.72, Math.min(1.15, oeeW / 600)) : 1;
+  const stack = oeeW > 0 && oeeW < 380;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -201,7 +216,7 @@ export default function StdOeePanel({ site }) {
         <>
           {/* 07/12 ผัง 2 คอลัมน์ล็อกแนวเดียวกัน: ซ้าย = OEE ทั้งวัน / OEE รายพาร์ท · ขวา = รูปไลน์ / 4 กราฟเท่ากัน */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(360px, 1fr) minmax(0, 1.8fr)', gap: 12, alignItems: 'stretch' }}>
-            <div style={panel}>
+            <div style={panel} ref={oeeRef}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                 <span style={{ ...head, marginBottom: 0 }}>OVERALL EQUIPMENT EFFECTIVENESS</span>
                 <span style={{ fontSize: 12, color: 'var(--text2)' }}>{scopeLabel} · {fmtDate(date)}</span>
@@ -211,19 +226,19 @@ export default function StdOeePanel({ site }) {
               {!view ? (
                 <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr('ไม่มีกะของไลน์นี้ในวัน/กะที่เลือก')}</div>
               ) : (
-                <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Ring value={k?.oee} size={140} stroke={15} tone={pctTone(k?.oee, tgt?.oee)} label={`%OEE · ${tr('เป้า')} ${fmt(tgt?.oee)}%`} />
-                  <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: stack ? 'column' : 'row', gap: Math.round(14 * sc), alignItems: 'center' }}>
+                  <Ring value={k?.oee} size={Math.round(140 * sc)} stroke={Math.round(15 * sc)} tone={pctTone(k?.oee, tgt?.oee)} label={`%OEE · ${tr('เป้า')} ${fmt(tgt?.oee)}%`} />
+                  <div style={{ flex: 1, minWidth: 0, width: stack ? '100%' : undefined, display: 'flex', flexDirection: 'column', gap: Math.round(10 * sc) }}>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      <Apq name="Availability" value={k?.a} target={tgt?.a} />
-                      <Apq name="Performance" value={k?.p} target={tgt?.p} />
-                      <Apq name="Quality" value={k?.q} target={tgt?.q} />
+                      <Apq name="Availability" value={k?.a} target={tgt?.a} sc={sc} />
+                      <Apq name="Performance" value={k?.p} target={tgt?.p} sc={sc} />
+                      <Apq name="Quality" value={k?.q} target={tgt?.q} sc={sc} />
                     </div>
-                    <div style={{ display: 'flex', gap: 10, justifyContent: 'space-around', flexWrap: 'wrap' }}>
-                      <Ring value={view.sph?.target} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={78} stroke={8} unit="" digits={0} label="SPH Target" />
-                      <Ring value={view.sph?.actual} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={78} stroke={8} unit="" digits={0}
+                    <div style={{ display: 'flex', gap: 6, justifyContent: 'space-around' }}>
+                      <Ring value={view.sph?.target} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(78 * sc)} stroke={8} unit="" digits={0} label="SPH Target" />
+                      <Ring value={view.sph?.actual} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(78 * sc)} stroke={8} unit="" digits={0}
                         tone={view.sph?.target ? (view.sph.actual >= view.sph.target ? 'green' : 'amber') : 'text'} label="SPH Actual" />
-                      <Ring value={view.breakdownMin} max={Math.max(60, view.breakdownMin || 0)} size={78} stroke={8} unit="" digits={0}
+                      <Ring value={view.breakdownMin} max={Math.max(60, view.breakdownMin || 0)} size={Math.round(78 * sc)} stroke={8} unit="" digits={0}
                         tone={view.breakdownMin > 0 ? 'red' : 'green'} label={`Break Down (${tr('นาที')})`} />
                     </div>
                   </div>
@@ -288,34 +303,42 @@ export default function StdOeePanel({ site }) {
                 <span style={{ ...head, marginBottom: 0 }}>{tr('OEE รายพาร์ท')}</span>
                 <span style={{ fontSize: 12, color: 'var(--text2)' }}>{scopeLabel}</span>
               </div>
-              {now && (
-                <div style={{ fontSize: 12, padding: '6px 8px', marginBottom: 8, borderRadius: 'var(--r-sm, 6px)', background: 'var(--green-dim)', color: 'var(--text)' }}>
-                  <b style={{ color: 'var(--green)' }}>● {tr('กำลังผลิต')}</b> {now.pNo || now.mat}{now.name ? ` · ${now.name}` : ''} · {fmt(now.produced, 0)}/{fmt(now.plan, 0)} {tr('ชิ้น')}
-                  {' · '}SPH {fmt(now.sph, 0)}{now.sphTarget ? `/${fmt(now.sphTarget, 0)}` : ''} · CT {now.ct ? `${now.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')}
-                </div>
-              )}
+              {/* 07/12 รอบ 2 (user "ทำมักง่าย แสดงโดนัท รายละเอียดรายการปัจจุบัน"): บนสุด = พาร์ทที่กำลังผลิต (โดนัทยอด/แผน + SPH)
+                  ล่าง = รายพาร์ทเป็นโดนัท A·P·Q·OEE (ตัวเลขชุดเดิม oeeByPart — ไม่คิดสูตรใหม่) */}
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 10, marginBottom: 10, borderRadius: 'var(--r-md)', border: `1px solid ${now ? 'var(--green-line)' : 'var(--border)'}`, background: now ? 'var(--green-dim)' : 'var(--bg2)' }}>
+                {now ? (
+                  <>
+                    <Ring value={now.pct} size={86} stroke={9} digits={0} tone={now.pct >= 100 ? 'green' : 'blue'} label={tr('ยอด/แผน')} />
+                    <Ring value={now.sph} max={Math.max(now.sphTarget || 0, now.sph || 0) || 1} size={86} stroke={9} unit="" digits={0}
+                      tone={now.sphTarget ? (now.sph >= now.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${now.sphTarget ? ` / ${fmt(now.sphTarget, 0)}` : ''}`} />
+                    <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3, fontSize: 12.5 }}>
+                      <b style={{ color: 'var(--green)', fontSize: 12 }}>● {tr('กำลังผลิต')}</b>
+                      <b style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={now.pNo || now.mat}>{now.pNo || now.mat}</b>
+                      {now.name && <span style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={now.name}>{now.name}</span>}
+                      <span>{tr('ผลิต')} <b>{fmt(now.produced, 0)}</b> / {fmt(now.plan, 0)} {tr('ชิ้น')} · CT {now.ct ? `${now.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')}</span>
+                    </div>
+                  </>
+                ) : <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ตอนนี้ไม่มีพาร์ทที่กำลังผลิต')}</span>}
+              </div>
               {!p8 ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('กำลังโหลด…')}</div>
                 : p8.error ? <div style={{ color: 'var(--red)', fontSize: 12 }}>⚠️ {tr(p8.error)}</div>
                 : !byPart.rows.length ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีกะที่ปิดแล้วในวัน/กะที่เลือก')}</div>
                 : (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead><tr style={{ color: 'var(--muted)' }}>
-                        <th style={{ ...cell, textAlign: 'left' }}>{tr('พาร์ท')}</th><th style={cell}>{tr('ชิ้น')}</th><th style={cell}>%A</th><th style={cell}>%P</th><th style={cell}>%Q</th><th style={cell}>%OEE</th>
-                      </tr></thead>
-                      <tbody>
-                        {byPart.rows.map(r => (
-                          <tr key={r.key}>
-                            <td style={{ ...cell, textAlign: 'left', whiteSpace: 'normal' }} title={r.mats.join(' / ')}>
-                              <b>{r.pNo || r.mats.join('/')}</b>{r.name && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.name}</div>}
-                            </td>
-                            <td style={cell}>{fmt(r.pcs, 0)}</td>
-                            {[['A', 'a'], ['P', 'p'], ['Q', 'q']].map(([x, t]) => <td key={x} style={{ ...cell, color: toneVar(r[x], tgt?.[t]) }}>{fmt(r[x])}</td>)}
-                            <td style={{ ...cell, fontWeight: 800, color: toneVar(r.oee, tgt?.oee) }}>{fmt(r.oee)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {byPart.rows.map(r => (
+                      <div key={r.key} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
+                        <div style={{ flex: '1 1 140px', minWidth: 0 }} title={r.mats.join(' / ')}>
+                          <b style={{ fontSize: 13 }}>{r.pNo || r.mats.join('/')}</b>
+                          {r.name && <div style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>}
+                          <div style={{ fontSize: 11, color: 'var(--text2)' }}>{fmt(r.pcs, 0)} {tr('ชิ้น')}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {[['A', 'a', '%A'], ['P', 'p', '%P'], ['Q', 'q', '%Q'], ['oee', 'oee', '%OEE']].map(([x, t, l]) => (
+                            <Ring key={x} value={r[x]} size={62} stroke={6} tone={pctTone(r[x], tgt?.[t])} label={l} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
@@ -331,19 +354,20 @@ export default function StdOeePanel({ site }) {
           </div>
 
           <div style={panel}>
-            <div style={head}>Production time line</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
+              <span style={{ ...head, marginBottom: 0 }}>Production time line</span>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text2)' }}>
+                {TL_KINDS.map(x => (
+                  <span key={x.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <span style={{ width: 14, height: 11, borderRadius: 2, background: x.color, border: '1px solid var(--border)' }} />{x.en} · {tr(x.th)}
+                  </span>
+                ))}
+              </div>
+            </div>
             <div style={{ display: 'grid', gap: 6 }}>
               <TimelineBar title={`${tr('กะเช้า')} 08–20`} frame={d.shifts.day.frame} segs={d.shifts.day.timeline} noTime={d.shifts.day.noTime} />
               <TimelineBar title={`${tr('กะดึก')} 20–08`} frame={d.shifts.night.frame} segs={d.shifts.night.timeline} noTime={d.shifts.night.noTime} />
             </div>
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8, fontSize: 11.5, color: 'var(--text2)' }}>
-              {TL_KINDS.map(x => (
-                <span key={x.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 14, height: 11, borderRadius: 2, background: x.color, border: '1px solid var(--border)' }} />{x.en} · {tr(x.th)}
-                </span>
-              ))}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{tr('ข้อมูลจากรายงานผลิต · MAINTENANCE / PRODUCTION PREPARE / NETWORK DISCONNECT จะแสดงเมื่อเชื่อม PLC ผ่าน Node-RED')}</div>
           </div>
         </>
       )}
