@@ -4,6 +4,8 @@
    ขั้นตอน: Key User (flag แอดมินหน่วยงาน · คีย์ wf:design) ร่าง → "ส่งขอเผยแพร่" → admin (wf:publish) กดเผยแพร่/ส่งกลับ
    🔴 แก้ได้เฉพาะใบของส่วนงานบ้านตัวเอง (ตัดสินฝั่ง DB `wf_can_own`) · เวอร์ชันที่เผยแพร่แล้วแก้ไม่ได้ (แก้ = เวอร์ชันใหม่)
    🔴 บันทึกทุกอย่างผ่าน RPC (wf_save_draft / wf_request_publish / wf_review_publish / wf_set_def_status)
+   🔀 07/12 (คำสั่ง user "รวมเป็นหน้าเดียว") — จอนี้ฝังเป็นแท็บใน /workflows (`embedded` · แท็บ list/edit/review ใช้ `?tab=` เดียวกับหน้าแม่
+      เพราะ key ไม่ชนกัน) · route /workflow-designer เด้งเข้าแท็บ · เปิดตรงๆ แบบเดิมยังได้ (ไม่มี embedded = หน้าเต็มเหมือนเดิม)
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
@@ -34,7 +36,7 @@ import useProductionLines from '../utils/useProductionLines';
 import useIsMobile from '../utils/useIsMobile';
 import { productionUnits } from '../utils/unitKind';
 
-const TABS = [
+export const DESIGN_TABS = [
   { key: 'list', label: '📋 ใบงานทั้งหมด' },
   { key: 'edit', label: '✎ ออกแบบ' },
   { key: 'review', label: '🛂 รอเผยแพร่' },
@@ -50,7 +52,10 @@ function fire(res) {
   }
 }
 
-export default function WorkflowDesigner() {
+const TABS = DESIGN_TABS;
+
+/** `embedded` = ฝังเป็นแท็บใน /workflows (หน้าแม่วาดหัวเพจ/แถบแท็บ/ปุ่ม "+ ใบงานใหม่") · `onPending(n)` = จำนวนรอเผยแพร่ให้หน้าแม่ติดป้ายแท็บ */
+export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
   const { role, section } = useContext(UserContext);
   const canDesign = hasPermission('wf:design', role);
   const canPublish = hasPermission('wf:publish', role);
@@ -87,13 +92,11 @@ export default function WorkflowDesigner() {
   const tabs = TABS.filter(t => t.key !== 'review' || canPublish).map(t => (t.key === 'review' && pending.length ? { ...t, label: `${tr(t.label)} (${pending.length})` } : t));
   const openDef = (id) => { merge({ tab: 'edit', def: id || null }); };
   const refresh = () => setReload(x => x + 1);
+  const pendingN = canPublish ? pending.length : 0;
+  useEffect(() => { onPending?.(pendingN); }, [onPending, pendingN]);
 
-  return (
-    <Page>
-      <PageHeader title={tr('ออกแบบใบงาน (e-Workflow)')} icon="🗂️"
-        sub={tr('สร้างแบบฟอร์ม + สายอนุมัติเองได้ · Key User ส่งขอเผยแพร่ → admin กดเผยแพร่')}
-        tabs={tabs} tab={tab} onTab={(k) => merge({ tab: k, def: k === 'edit' ? defParam || null : null })}
-        actions={canDesign ? <button type="button" className="pg-btn" onClick={() => openDef(null)}>{tr('+ ใบงานใหม่')}</button> : null} />
+  const body = (
+    <>
       {loadErr && <WarnBar>{loadErr}</WarnBar>}
       {!canDesign && <WarnBar color="var(--amber)">{tr('คุณดูได้อย่างเดียว — การออกแบบใบงานต้องมีสิทธิ์ wf:design (admin หรือ Key User = แอดมินหน่วยงาน)')}</WarnBar>}
 
@@ -135,6 +138,17 @@ export default function WorkflowDesigner() {
           {pending.map(v => <ReviewCard key={v.id} v={v} def={defs.find(d => d.id === v.def_id)} onDone={refresh} />)}
         </div>
       )}
+    </>
+  );
+  if (embedded) return body;
+
+  return (
+    <Page>
+      <PageHeader title={tr('ออกแบบใบงาน (e-Workflow)')} icon="🗂️"
+        sub={tr('สร้างแบบฟอร์ม + สายอนุมัติเองได้ · Key User ส่งขอเผยแพร่ → admin กดเผยแพร่')}
+        tabs={tabs} tab={tab} onTab={(k) => merge({ tab: k, def: k === 'edit' ? defParam || null : null })}
+        actions={canDesign ? <button type="button" className="pg-btn" onClick={() => openDef(null)}>{tr('+ ใบงานใหม่')}</button> : null} />
+      {body}
     </Page>
   );
 }

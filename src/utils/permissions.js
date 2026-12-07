@@ -170,6 +170,10 @@ export function canAccessPage(path, role) {
   if (path === '/workflow-designer') {
     return hasPermission('page:/workflow-designer', role) || hasPermission('wf:design', role) || hasPermission('wf:publish', role);
   }
+  /* 🔀 07/12 ออกแบบใบงานเป็นแท็บใน /workflows แล้ว ⇒ คนที่เข้าหน้าออกแบบได้ต้องเข้า /workflows ได้ด้วย (ไม่มีใครเสียทางเข้า) */
+  if (path === '/workflows') {
+    return hasPermission('page:/workflows', role) || canAccessPage('/workflow-designer', role);
+  }
   /* 📦 Stock Management (16/11 · คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว")
      piggyback สิทธิ์ 2 หน้าเดิม — ไม่ seed คีย์ใหม่ ไม่มีใครได้/เสียสิทธิ์ (ทะเบียน 16/11: warehouse_delivery มีแค่ Monitoring ·
      document_control มีแค่สต๊อก) · แท็บใน LineStock.jsx กรองด้วย hasPermission ซ้ำอีกชั้น */

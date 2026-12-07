@@ -1,4 +1,4 @@
-# 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` · `/workflow-designer`)
+# 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` · ออกแบบ = แท็บในหน้าเดียวกัน ตั้งแต่ 07/12)
 
 > เฟส 1 ลงแล้ว 2026-11-13 (คำสั่ง user "เอ้าทำสิ จะได้ลองใช้" · "ลองอย่าง flow ของ 4M")
 > ออกแบบ + เหตุผล → `docs/E-WORKFLOW-DESIGN.md` · ขอบเขต role/scope ที่ยังค้าง → `docs/ROLE-SCOPE-AUDIT-2026-11-13.md`
@@ -11,8 +11,16 @@
 | แถบขั้น (StepFlow) ของใบ | `src/utils/wfFlow.js` |
 | วาดช่องกรอกตามฟอร์ม (picker กลาง) | `src/components/WfFormFields.jsx` |
 | หน้าใช้งาน (รอฉัน · ใบของฉัน · เปิดใบใหม่) | `src/pages/Workflows.jsx` |
-| หน้าออกแบบ (ใบทั้งหมด · ออกแบบ · รอเผยแพร่) | `src/pages/WorkflowDesigner.jsx` |
+| หน้าออกแบบ (ใบทั้งหมด · ออกแบบ · รอเผยแพร่) | `src/pages/WorkflowDesigner.jsx` — **07/12 ฝังเป็นแท็บใน `/workflows`** (`embedded`) ดู §รวม 2 เมนู |
 | เทส | `src/utils/__tests__/wfSchema.test.mjs` · ด่าน `wf-tables-write-via-rpc` ใน `regressionGuards` |
+
+## 🔀 รวม 2 เมนูเป็นหน้าเดียว (2026-12-07 · คำสั่ง user "ยังไม่แก้เรื่องที่มีทางเข้าสองทางหรอ" → เลือก "รวมเป็นหน้าเดียว")
+- เมนูเหลือ **"ใบงานออนไลน์ (e-Workflow)" `/workflows`** เมนูเดียว · ถอดเมนู "ออกแบบใบงาน" ออกจากหมวดตั้งค่า
+- แท็บ `ใบงานทั้งหมด` (`list`) · `ออกแบบ` (`edit`) · `รอเผยแพร่` (`review`) ต่อท้ายแท็บใช้งาน — **ใช้ `?tab=` เดียวกับหน้าแม่ได้เพราะ key ไม่ชนกัน**
+  · โชว์เฉพาะคนที่ `canAccessPage('/workflow-designer')` (คีย์เดิม `page:/workflow-designer` · `wf:design` · `wf:publish`) · รอเผยแพร่เฉพาะ `wf:publish`
+  · ปุ่ม "+ ใบงานใหม่" โผล่เฉพาะแท็บออกแบบ + มี `wf:design` · ป้าย "(n)" ของรอเผยแพร่นับเมื่ออยู่ในแท็บออกแบบ (ไม่โหลดนิยามใบทุกครั้งที่เปิดหน้า)
+- `/workflow-designer` = `LegacyTabRedirect keepTab="list"` ⇒ ลิงก์เก่า `?tab=edit&def=…` เด้งไปแท็บเดิม (ไม่มี tab = แท็บ list)
+- 🔴 `canAccessPage('/workflows')` piggyback สิทธิ์หน้าออกแบบ — คนที่เคยเข้าหน้าออกแบบได้อย่างเดียว ยังเข้าได้ (ไม่มีใครเสียทางเข้า)
 
 ## ตาราง (Main)
 `wf_defs` (นิยาม · `owner_section` = ส่วนงานเจ้าของ) → `wf_versions` (ฟอร์ม+ขั้น · แช่แข็งเมื่อ `published` ด้วย trigger) →

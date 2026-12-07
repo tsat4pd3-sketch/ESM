@@ -156,7 +156,6 @@ const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
-const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน (Key User → admin เผยแพร่)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
 const Integrations = lazy(() => import('./pages/Integrations'));
@@ -347,8 +346,7 @@ export const NAV_ITEMS = [
   { to: '/add-user',    icon: '🔑', label: 'จัดการผู้ใช้งาน',     group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 📺 ตั้งว่าบัญชีจอไหนเปิดหน้าอะไรวนบ้าง (2026-10-09) · ตัววนอยู่ที่ components/DisplayRotator.jsx
   { to: '/display-rotation', icon: '🔁', label: 'ตั้งค่าจอวนหน้า', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
-  // 🧩 e-Workflow (13/11) — Key User ออกแบบใบ → admin เผยแพร่ · 📄 docs/modules/e-workflow.md
-  { to: '/workflow-designer', icon: '🗂️', label: 'ออกแบบใบงาน (e-Workflow)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
+  // 🧩 e-Workflow ออกแบบใบงาน — 07/12 ยุบเป็นแท็บ "ออกแบบ" ใน /workflows (คำสั่ง user "รวมเป็นหน้าเดียว") · 📄 docs/modules/e-workflow.md
   { to: '/notification-config', icon: '🔔', label: 'ตั้งค่าการแจ้งเตือน', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร (2026-11-11) · 📄 docs/modules/integration-hub.md
   { to: '/integrations', icon: '🔌', label: 'การเชื่อมต่อ Node-RED / เครื่องจักร', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
@@ -466,12 +464,13 @@ function RoleRoute({ children, path, userRole }) {
    ตัวนี้จึง **ย้าย `?tab=` เก่าไปเป็น param ของลูก** แล้วค่อยเด้ง · param อื่น (เช่น `?area=`)
    ถูกส่งต่อครบ · `replace` เสมอ ไม่ให้ปุ่ม Back เด้งกลับมาวนลูป
    ⚠️ ยุบหน้าอีกครั้งเมื่อไหร่ ให้ใช้ตัวนี้ซ้ำ **ห้ามเขียน `<Navigate to="...">` ลอยๆ** */
-function LegacyTabRedirect({ to, tab, subParam }) {
+function LegacyTabRedirect({ to, tab, subParam, keepTab }) {
   const [sp] = useSearchParams();
   const next = new URLSearchParams(sp);
   const oldTab = next.get('tab');
   next.delete('tab');
   if (tab) next.set('tab', tab);
+  else if (keepTab) next.set('tab', oldTab || keepTab);   // `keepTab` = แท็บเก่าใช้ key เดิมในหน้าใหม่ได้เลย (ไม่ชนกัน) · ไม่มีแท็บ = ค่านี้
   if (subParam && oldTab) next.set(subParam, oldTab);
   return <Navigate to={`${to}?${next.toString()}`} replace />;
 }
@@ -2583,9 +2582,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/wi-builder" element={
                 <RoleRoute path="/wi-builder" userRole={role}><WiBuilder /></RoleRoute>
               } />
-              <Route path="/workflow-designer" element={
-                <RoleRoute path="/workflow-designer" userRole={role}><WorkflowDesigner /></RoleRoute>
-              } />
+              {/* 🔀 07/12 ออกแบบใบงานยุบเป็นแท็บใน /workflows — ลิงก์เก่า `?tab=edit&def=` ใช้ต่อได้ (key แท็บไม่ชนกัน) · ไม่มี tab = แท็บ list */}
+              <Route path="/workflow-designer" element={<LegacyTabRedirect to="/workflows" keepTab="list" />} />
               <Route path="/products"   element={
                 <RoleRoute path="/products" userRole={role}><ProductMaster /></RoleRoute>
               } />
