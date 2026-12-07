@@ -33,6 +33,8 @@ const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Number(n)) 
 const muted = { fontSize: 12, color: 'var(--muted)' };
 const thumb = { width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border)' };
 const NoImg = () => <div style={{ ...thumb, display: 'grid', placeItems: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--bg2)' }}>{tr('ไม่มีรูป')}</div>;
+const imgCell = { ...td, width: 64, textAlign: 'center' };
+const imgBox = { display: 'flex', justifyContent: 'center' };
 const MAX_SHOWN = 300;
 const ST_LABEL = { over: 'เกิน MAX', short: 'หมด', risk: 'ต่ำกว่า MIN', wait_pr: 'ถึง MIN รอ PR', normal: 'ปกติ' };
 const ST_FILE = { over: 'Over', short: 'Short', risk: 'Risk', wait_pr: 'Wait PR', normal: 'Normal' };   // คำในชีตสโตร์ (สูตรเดียวกัน stockStatus)
@@ -45,6 +47,7 @@ const Note = ({ tone = 'info', children }) => <NoticeBar tone={tone} style={{ ma
 const IMG_CHUNK = 100;
 export function ItemsSetting({ isStore, tick, q, onLoaded }) {
   const [state, setState] = useState({ rows: null, err: '' });
+  const [use, setUse] = useState({ map: null, err: '' });   // item_id → { ccs, onHand } จาก su_cc_items
   const [my, setMy] = useState(0);
   const [sel, setSel] = useState(null);
   const [picked, setPicked] = useState(() => new Set());
@@ -54,19 +57,38 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
   const fileRef = useRef(null);
   useEffect(() => {
     let alive = true;
-    fetchAllPages(() => supabase.from('su_items').select('id, mat_no, name, kind, uom, unit_price, location, image_path, is_active')).then(res => {
+    fetchAllPages(() => supabase.from('su_items').select('id, mat_no, name, uom, unit_price, location, image_path, is_active')).then(res => {
       if (!alive) return;
       setState({ rows: res.error ? [] : res.rows, err: res.error || '' });
       onLoaded?.(res.error);
     });
     return () => { alive = false; };
   }, [tick, my, onLoaded]);
+  // 07/12 (user "ชนิด" ซ้ำทุกแถว — เอาคอลัมน์ที่มีประโยชน์มาแทน): ทะเบียน = รายการวัสดุไม่ซ้ำ (1 แถว = 1 MAT) · การใช้ราย CC อยู่ su_cc_items
+  useEffect(() => {
+    let alive = true;
+    fetchAllPages(() => supabase.from('su_cc_items').select('id, item_id, cost_center, on_hand')).then(res => {
+      if (!alive) return;
+      if (res.error) { setUse({ map: null, err: String(res.error) }); return; }
+      const m = new Map();
+      for (const r of res.rows || []) {
+        const u = m.get(r.item_id) || { ccs: [], onHand: null };
+        u.ccs.push(r.cost_center);
+        if (r.on_hand != null && Number.isFinite(Number(r.on_hand))) u.onHand = (u.onHand || 0) + Number(r.on_hand);
+        m.set(r.item_id, u);
+      }
+      setUse({ map: m, err: '' });
+    });
+    return () => { alive = false; };
+  }, [tick]);
   const rows = state.rows || [];
   const n = q.trim().toLowerCase();
   const hit = useMemo(() => (n ? rows.filter(r => `${r.name} ${r.mat_no} ${r.location || ''}`.toLowerCase().includes(n)) : rows)
     .slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')), [rows, n]);
   const shown = hit.slice(0, MAX_SHOWN);
   const withImg = rows.filter(r => r.image_path).length;
+  const ccCount = use.map ? new Set([...use.map.values()].flatMap(u => u.ccs)).size : null;
+  const noCc = use.map ? rows.filter(r => !use.map.has(r.id)).length : null;
   const cur = sel ? rows.find(r => r.id === sel) : null;
   const pickedRows = rows.filter(r => picked.has(r.id));
   const togglePick = (id) => setPicked(s => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
@@ -133,6 +155,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {state.err && <Note tone="bad">{tr('โหลดทะเบียนวัสดุไม่สำเร็จ:')} {state.err}</Note>}
+      {use.err && <Note tone="bad">{tr('โหลดการใช้ราย CC ไม่สำเร็จ — คอลัมน์ "ใช้ใน CC / คงเหลือรวม" ขึ้น ?:')} {use.err}</Note>}
       {!isStore && <Note>{tr('ดูอย่างเดียว — อัป/ลบรูปวัสดุได้เฉพาะสโตร์ (สิทธิ์ su:store)')}</Note>}
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setCrop(f); else setTarget([]); }} />
@@ -168,7 +191,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
         </div>
       )}
       <div style={muted}>
-        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการ')} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา 🔍 เพื่อหาที่เหลือ')}` : ''}`}
+        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการวัสดุ (ไม่ซ้ำ · 1 แถว = 1 MAT)')}${ccCount != null ? ` · ${tr('ใช้อยู่ใน')} ${ccCount} Cost Center${noCc ? ` · ${tr('ยังไม่ผูก CC')} ${noCc}` : ''}` : ''} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา 🔍 เพื่อหาที่เหลือ')}` : ''}`}
         {isStore ? ` · ${tr('ติ๊กช่องหน้าแถวเพื่อเลือกหลายรายการ · กดแถวเพื่อดู/เปลี่ยนรูปทีละรายการ')}` : ''}
       </div>
       <div style={{ overflowX: 'auto' }}>
@@ -180,8 +203,10 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
                   onChange={() => setPicked(s => { const x = new Set(s); shown.forEach(r => (allShownPicked ? x.delete(r.id) : x.add(r.id))); return x; })} />
               </th>
             )}
-            <th style={th}>{tr('รูป')}</th><th style={th}>{tr('วัสดุ')}</th><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('หน่วย')}</th>
-            <th style={{ ...th, textAlign: 'right' }}>{tr('ราคา/หน่วย')}</th><th style={th}>{tr('ที่เก็บ')}</th>
+            <th style={{ ...th, textAlign: 'center' }}>{tr('รูป')}</th><th style={th}>{tr('วัสดุ')}</th><th style={th}>{tr('หน่วย')}</th>
+            <th style={{ ...th, textAlign: 'right' }}>{tr('ราคา/หน่วย')}</th>
+            <th style={{ ...th, textAlign: 'right' }} title={tr('จำนวน Cost Center ที่มีรายการนี้ในทะเบียน MAX/MIN')}>{tr('ใช้ใน CC')}</th>
+            <th style={{ ...th, textAlign: 'right' }} title={tr('ยอดคงเหลือรวมทุก CC (ตามทะเบียน MAX/MIN)')}>{tr('คงเหลือรวม')}</th>
           </tr></thead>
           <tbody>{shown.map(r => (
             <tr key={r.id} onClick={() => setSel(r.id)} aria-selected={sel === r.id}
@@ -191,12 +216,18 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
                   <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`${tr('เลือก')} ${r.name}`} />
                 </td>
               )}
-              <td style={td}>{r.image_path ? <img src={suImageUrl(r.image_path)} alt={r.name} loading="lazy" style={thumb} /> : <NoImg />}</td>
-              <td style={td}><div style={{ fontWeight: 600 }}>{r.name}</div><div style={{ ...muted, fontSize: 11, fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.mat_no}</div></td>
-              <td style={td}>{r.kind === 'ppe' ? 'PPE' : tr('วัสดุสิ้นเปลือง')}</td>
+              <td style={imgCell}><div style={imgBox}>{r.image_path ? <img src={suImageUrl(r.image_path)} alt={r.name} loading="lazy" style={thumb} /> : <NoImg />}</div></td>
+              <td style={td}><div style={{ fontWeight: 600 }}>{r.name}</div><div style={{ ...muted, fontSize: 11, fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.mat_no}{r.location ? ` · ${tr('ที่เก็บ')} ${r.location}` : ''}</div></td>
               <td style={td}>{r.uom}</td>
               <td style={num}>{r.unit_price == null ? <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่มีราคา')}</span> : fmt(r.unit_price)}</td>
-              <td style={td}>{r.location || '—'}</td>
+              {(() => {
+                if (!use.map) return <><td style={{ ...num, color: 'var(--muted)' }}>{use.err ? '?' : '…'}</td><td style={{ ...num, color: 'var(--muted)' }}>{use.err ? '?' : '…'}</td></>;
+                const u = use.map.get(r.id);
+                return <>
+                  <td style={num} title={u ? u.ccs.join(', ') : ''}>{u ? u.ccs.length : <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่ผูก')}</span>}</td>
+                  <td style={num}>{u?.onHand == null ? '—' : `${fmt(u.onHand)} ${r.uom || ''}`}</td>
+                </>;
+              })()}
             </tr>))}</tbody>
         </table>
       </div>
