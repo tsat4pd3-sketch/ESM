@@ -80,7 +80,12 @@ do $$
 declare o record;
 begin
   for o in select c.oid::regclass as obj, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace
-           where n.nspname = 'auth' and c.relkind in ('r','p','v','m','S') loop
+           where n.nspname = 'auth' and c.relkind in ('r','p','v','m','S')
+             -- sequence ที่คอลัมน์เป็นเจ้าของ (serial/identity) ย้ายเจ้าของตรงๆ ไม่ได้ — ย้ายตามตารางเอง (INET 07/12)
+             and not (c.relkind = 'S' and exists (select 1 from pg_depend d
+                       where d.classid = 'pg_class'::regclass and d.objid = c.oid
+                         and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')))
+           order by (c.relkind = 'S') loop
     execute format('alter %s %s owner to supabase_auth_admin',
                    case o.relkind when 'S' then 'sequence' when 'v' then 'view' when 'm' then 'materialized view' else 'table' end, o.obj);
   end loop;
