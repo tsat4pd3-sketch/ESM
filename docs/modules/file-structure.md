@@ -219,6 +219,20 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/ManpowerBoard.jsx')` · 3 ด่าน `manpower-layout-*` สแกนโฟลเดอร์ย่อยด้วย · `staffKindGuard` ตรวจทุกไฟล์ในโฟลเดอร์ย่อย
 
+### `/pm-setup` (+ แท็บตั้งค่าของ `/pm`) → `src/pages/PMSetup.jsx` + `src/pages/pmSetup/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `PMSetup` (โหลดรายการเครื่อง · กรอง · ถอดออกจากแผนก) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| โมดัลตั้งค่าเครื่อง + จุดตรวจ (`EquipmentModal` · `handleSave` · `handleTransfer` · อัปโหลดรูป · `newCheckpoint` `groupCheckpoints` `equipTypeOfMachine` `DEPT_COLORS` `CATEGORY_TYPE_META`) | `src/pages/pmSetup/EquipmentModal.jsx` |
+| การ์ดจุดตรวจ (`CheckpointCard`) | `src/pages/pmSetup/CheckpointCard.jsx` |
+| ตารางรายการเครื่อง (`EquipmentTable`) | `src/pages/pmSetup/EquipmentTable.jsx` |
+| — | `src/pages/pmSetup/shared.jsx` (`S` `tintOf` `getPublicUrl`) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/PMSetup.jsx')` · allow `jig-images-via-dept` มีทั้งหน้าหลัก (ถอดออกจากแผนก) และ `EquipmentModal.jsx` · ทะเบียน `UPLOAD_SITES` ชี้ `EquipmentModal.jsx`
+- 🔴 หน้าหลักมี `const handleSaved` — ด่านที่หา `handleSave` ของโมดัลต้องหา `handleSave =` ตรงตัว (ชุดไฟล์อ่านหน้าหลักก่อน ⇒ `indexOf('const handleSave')` เจอ `handleSaved` ตัดผิดที่ หลวมเงียบ · เจอ 07/12)
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน

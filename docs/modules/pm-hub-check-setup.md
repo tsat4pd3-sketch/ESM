@@ -6,7 +6,7 @@
 > สิทธิ์ piggyback บน `page:/pm-check‖/pm-schedule‖/pm-forecast‖/pm-coordination‖/pm-setup`
 > **ไม่ต้อง seed `page:/pm`**
 >
-> ไฟล์: `src/pages/PMCheckData.jsx` (ใบตรวจ) · `src/pages/PMSetup.jsx` (ตั้งค่าจุดตรวจ) ·
+> ไฟล์: `src/pages/PMCheckData.jsx` (ใบตรวจ) · `src/pages/PMSetup.jsx` + `src/pages/pmSetup/` (ตั้งค่าจุดตรวจ · โมดัล = `EquipmentModal.jsx` · แตกไฟล์ 07/12) ·
 > กฎการคัดลอกจุดตรวจ = **`src/lib/pmChecklists.js` ที่เดียว**
 
 > 🎯 **2026-10-15 — จอตั้งค่าจุดตรวจ PM กับ QA ใช้ชิ้นส่วนกลางชุดเดียวกันแล้ว** (โมดัล · ผังรูป+การ์ด · ซูม · ปักหมุด · รูปโคลสอัพ · ไปที่จุด)
