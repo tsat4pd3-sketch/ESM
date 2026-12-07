@@ -248,6 +248,20 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/QualityControl.jsx')` (`qa-view-scope-shared` · `qa_ncr` neq · `morepair` · `QualityBins mode="queue"` · handler เช็คสิทธิ์ NCR) · `page-scope-single-entry` สแกนโฟลเดอร์ย่อยด้วย
 
+### `/event-log` (CQI-15) → `src/pages/EventLog.jsx` + `src/pages/eventLog/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `EventLog` (โหลดข้อมูล · ขอบเขตไลน์ `lineScope` · บันทึกใบ · `loadDocForms()` ตอนโหลดโมดูล) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ฟอร์มบันทึกเหตุการณ์ (`CreateEventForm` · `TimeInput24`) | `src/pages/eventLog/CreateEventForm.jsx` |
+| รายการเหตุการณ์ (`EventList`) | `src/pages/eventLog/EventList.jsx` |
+| โมดัลรายละเอียด + อนุมัติรายฝ่าย + ผลตรวจ (`EventDetailModal` · `canActForCqiRole`) | `src/pages/eventLog/EventDetailModal.jsx` |
+| ส่งออก Excel / PDF (`exportExcel` `exportPDF` · `ROLE_TO_DEPT` `DEPT_ORDER` · xlsx lazy) | `src/pages/eventLog/exportEventLog.jsx` |
+| — | `src/pages/eventLog/shared.jsx` (`CAT_META` `STATUS_META` `ROLE_META` `calcDuration` `getApprovedAt` `fmtTime`) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/EventLog.jsx')` (`scope-copies-swept`)
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน

@@ -1041,7 +1041,7 @@ migration `20261013b_rls_round9_ot_specialtask_logs_main.sql` (**apply แล้
 
 · 🔴 **CQI-15: INSERT กับ UPDATE คนละความหมาย ห้ามใช้คีย์เดียว** — แถวอนุมัติ/จุดตรวจถูกสร้าง
   *พร้อมใบ* (ตอน `event_log:create`) แต่การ **อนุมัติจริง** คือ UPDATE ⇒ ต้องใช้คีย์ `approve_*`
-  (จอเรียกแบบ dynamic `can('event_log', \`approve_${role}\`)` ที่ EventLog.jsx:1028 ⇒ policy OR ทั้ง 4 ตัว)
+  (จอเรียกแบบ dynamic `can('event_log', \`approve_${role}\`)` ที่ `pages/eventLog/EventDetailModal.jsx` (`canActForCqiRole` · แตกไฟล์ 07/12) ⇒ policy OR ทั้ง 4 ตัว)
 · `pokayoke`: แยก **record (ลงผลตรวจ) vs manage (แก้ทะเบียน)** — เทสยืนยัน `leader` ลงผลตรวจได้แต่แก้ทะเบียนไม่ได้
 
 ### 🔎 กับดักรอบนี้ — **ชื่อตารางไปตรงกับชื่อคีย์ cache**

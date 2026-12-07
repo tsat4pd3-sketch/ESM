@@ -62,6 +62,7 @@ const SPLIT_PAGES = {
   'src/pages/ManpowerBoard.jsx': 'src/pages/manpowerBoard',
   'src/pages/PMSetup.jsx': 'src/pages/pmSetup',
   'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
+  'src/pages/EventLog.jsx': 'src/pages/eventLog',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
