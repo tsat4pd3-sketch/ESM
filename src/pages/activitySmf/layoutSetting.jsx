@@ -2,7 +2,7 @@
    user: "หน้า Setting : Layout ซึ่งจะเพิ่มจุดสัญลักษณ์ OEE, Energy, Vision" · เคาะ "ย้ายการวางหมุดไป Setting › Layout"
          + "อัปรูปไลน์ + ปักจุดเครื่อง" (สถานะไฟ = downtime ที่เปิดอยู่ตอนนี้ · PLC ทีหลัง)
    ① หมุดบนผังรวมโรงงาน: เลือกจุด (เฉพาะ OEE · Energy · Vision) → คลิกบนผัง · เอาออกได้ (ย้ายมาจาก Dashboard › Layout โรงงาน)
-   ② รูปไลน์ของจุด: อัปรูป (บีบ WebP 2560px ผ่าน compressLayoutImage · bucket act-public/smf/line/) → act03_site.line_image
+   ② รูปไลน์ของจุด: อัปรูป (07/12 ครอปสัดส่วน LINE_IMG_RATIO:1 · บีบ WebP 2560px ผ่าน compressLayoutImage · bucket act-public/smf/line/) → act03_site.line_image
    ③ จุดเครื่องบนรูปไลน์: เลือกเครื่องจากทะเบียน DR machines ของไลน์นั้น → คลิกบนรูป → act03_site_point (upsert คีย์ act_site+machine_no)
    · เขียน = act_smf:manage (RLS คีย์เดียวกัน) · ทุกการเขียนผ่าน checkWrite/checkWriteRows · ลบถามยืนยัน · ลบไฟล์เก่าหลังเขียนแถวสำเร็จเท่านั้น */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +17,8 @@ import { uploadOpts } from '../../utils/storageUpload';
 import { stamp } from '../activity5s/sections';
 import { useFactoryMapImage, useLayoutData } from './layoutData.js';
 import { pctFromClick, projectIcon } from './sites.js';
-import { isPinProject } from './stdOee.js';
+import { LINE_IMG_RATIO, LINE_IMG_W, isPinProject } from './stdOee.js';
+import ImageCropModal from '../../components/ImageCropModal';
 import SiteMap from './siteMap';
 
 const BUCKET = 'act-public';
@@ -80,9 +81,15 @@ export default function LayoutSetting({ year, yearPick, tick, projects, canEdit,
   const imgRef = useRef(null);
   const fileRef = useRef(null);
 
-  const upload = async (e) => {
+  /* 07/12 รูปไลน์สัดส่วนคงที่ LINE_IMG_RATIO:1 (กรอบ Live machine status) — เลือกไฟล์ → ครอป → บีบ WebP → อัป */
+  const [cropFile, setCropFile] = useState(null);
+  const pickFile = async (e) => {
     const f = await acceptImageFile(e.target.files?.[0], { allowGif: false });
     e.target.value = '';
+    if (f && lineSite) setCropFile(f);
+  };
+  const upload = async (f) => {
+    setCropFile(null);
     if (!f || !lineSite) return;
     setBusy(true);
     try {
@@ -160,8 +167,11 @@ export default function LayoutSetting({ year, yearPick, tick, projects, canEdit,
           </select>
           {lineSite && (
             <>
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={upload} />
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
               <button className="pg-btn" onClick={() => fileRef.current?.click()} disabled={!canEdit || busy} title={why}>🖼️ {lineSite.line_image ? tr('เปลี่ยนรูปไลน์') : tr('อัปรูปไลน์')}</button>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('สัดส่วน')} {LINE_IMG_RATIO}:1 · {LINE_IMG_W}×{LINE_IMG_W / LINE_IMG_RATIO} px ({tr('ระบบครอปให้ตอนอัป')})</span>
+              {cropFile && <ImageCropModal file={cropFile} aspect={LINE_IMG_RATIO} outputSize={LINE_IMG_W} quality={0.92} allowGif={false}
+                title={tr('จัดรูปไลน์ให้ตรงกรอบ')} onConfirm={upload} onCancel={() => setCropFile(null)} />}
             </>
           )}
         </div>
@@ -196,7 +206,7 @@ export default function LayoutSetting({ year, yearPick, tick, projects, canEdit,
                 ))}
               </div>
             ) : (
-              <div style={{ color: 'var(--amber)', fontSize: 12 }}>{tr('ยังไม่มีรูปไลน์ — กด "อัปรูปไลน์" (รูปวาด/รูปถ่ายไลน์ แนวนอน) แล้วค่อยปักจุดเครื่อง')}</div>
+              <div style={{ color: 'var(--amber)', fontSize: 12 }}>{tr('ยังไม่มีรูปไลน์ — กด "อัปรูปไลน์" (รูปวาด/รูปถ่ายไลน์ แนวนอน) แล้วค่อยปักจุดเครื่อง')} · {tr('สัดส่วน')} {LINE_IMG_RATIO}:1</div>
             )}
             {points.length > 0 && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

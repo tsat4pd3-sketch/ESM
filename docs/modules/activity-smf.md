@@ -90,3 +90,10 @@ user 07/12: *"Scope of work Smart OEE Stamping … อ่านรายละ�
 - เมนูอื่นใน Scope ที่มีของเดิมแล้ว = ลิงก์ท้ายหน้า: Production Planning (`/production-plan`) · Edit Downtime/NG (`/daily-report`) · Edit Part/CT (`/products`) · Vacation Schedule (`/company-calendar`)
 - ยังไม่ทำ: Setting 1.20 เป้า SPM/SPH รายพาร์ท (ต้องเพิ่มช่องในทะเบียน = migration) · Production Planning Maintenance (Start/Stop)
 - ไฟล์: `prodTrend.js` (+เทส `__tests__/prodTrend.test.mjs`) · `useProdTrend.js` · `prodTrendPanel.jsx`
+
+## 🧭 Line Monitor OEE จัดหน้าใหม่ (2026-12-07 · คำสั่ง user ส่งรูปวงกรอบสี · loop smf01)
+- **มุมมองของจุด = dropdown** (`siteBoard.jsx` — เดิมปุ่มเรียง 8 ปุ่ม) · **วัน + กะ ขึ้นไปอยู่หัวการ์ดข้าง dropdown** (`StdOeeControls` ใน `stdOeePanel.jsx`) ผูก URL `?d=` (ว่าง = วันงานวันนี้) `?sh=` (`all` ดีฟอลต์ / `day` / `night`)
+- ผัง 2 คอลัมน์ล็อกแนว: ซ้าย = **OEE ทั้งวัน** / **OEE รายพาร์ท** · ขวา = **รูปไลน์ (Live machine status)** / **4 กราฟเท่ากัน** (Plan · Time · Die change · Speed) · ล่าง = Production time line กะเช้า 08–20 / กะดึก 20–08 · มือถือ = คอลัมน์เดียว
+- **OEE ทั้งวัน** (user: "ปั๊ม 1 วันผลิตหลายรายการ ต่างจาก Assy") = `dayKpi()` (`stdOee.js`) — **ไม่คิด OEE ใหม่** ถ่วงค่าของแต่ละกะแบบเดียวกับ `oeeLine.js`: OEE·A ตามเวลากะ (`shift_min` / กะเปิด = `elapsedMin`) · P ตามเวลาเดิน · Q ตามยอดผลิต · กะไม่รู้เวลา = ไม่เข้า + จอเขียนบอก · พาร์ทข้ามกะรวมด้วย `mergeParts()`
+- **OEE รายพาร์ท** = `useProd800` วันเดียว → `oeeByPart` (`computeSessionOee().byProduct` ตัวเดียวกับ Production-Summary) · **เฉพาะกะที่ปิดแล้ว** — กะเปิดอยู่เขียนบอกว่า OEE รายพาร์ทขึ้นหลังปิดกะ · พาร์ทที่กำลังผลิตโชว์แถบบนการ์ด (ยอด/แผน · SPH · CT)
+- **รูปไลน์ = สัดส่วนคงที่ `LINE_IMG_RATIO` 4:1** (`LINE_IMG_W` 2400×600) — Setting › Layout อัปแล้วเข้า `ImageCropModal` ครอปตามสัดส่วนก่อน `compressLayoutImage` · รูปเก่าที่ไม่ใช่ 4:1 ยังโชว์ตามเดิม (จุดเครื่องไม่เพี้ยน) + เตือนให้อัปใหม่แล้วปักจุดใหม่ · 4:1 เลือกจากความสูงการ์ด OEE ที่จอ ~1440–1536px
