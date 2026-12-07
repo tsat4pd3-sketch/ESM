@@ -1,0 +1,67 @@
+# ══ ระบบกรุ๊ป ขั้น A — ปิด DR anon บนฐาน INET (thai_summit_2) · ดึงไฟล์จาก GitHub (07/12/2026) ══
+# 🔴 รันหลัง build esm-web แบบ VITE_ESM_PLATFORM=group เสร็จแล้วเท่านั้น (build เก่าส่ง anon = อ่าน DR ไม่ได้ทันที)
+# วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin · ตัวไฟล์ SQL ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
+# ACTION: apply (ปิด anon · รันซ้ำได้) · rollback (คืนสิทธิ์ anon จากตารางสำรอง) · รันซ้ำ = ลบ Job แล้ววางใหม่
+# ผล: Jobs → esm-dr-close-anon → Pods → Logs · apply ต้องเห็น "anon เหลือสิทธิ์ตาราง = 0" และอีก 2 ช่อง = 0
+# 📄 docs/modules/group-platform.md §ขั้น A
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-dr-close-anon
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "91bb86e657cefe5851bbb57ccd898f1a04d7b3fd" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/migrations/group"
+              for f in 20261207_dr_close_anon_dr.sql 20261207_dr_close_anon_dr.rollback.sql; do
+                curl -fsSL "$base/$f" -o "/sql/$f"
+              done
+              cd /sql
+              cat > /tmp/sums <<'EOF'
+              d1b3190f9916af4a9e942abf9b245b9ac125bb60c3d47e5e1fef1265e5edb852  20261207_dr_close_anon_dr.sql
+              c73bd3306172d5fb6bde1705c7b1ec25747d581b0dbf91781b7473ffa8e0763d  20261207_dr_close_anon_dr.rollback.sql
+              EOF
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: ACTION, value: "apply" }          # apply / rollback
+            - { name: HOME, value: /tmp }
+            - { name: PGDATABASE, value: "thai_summit_2" }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-dr-close-anon
+              case "$ACTION" in
+                apply)    f=/sql/20261207_dr_close_anon_dr.sql ;;
+                rollback) f=/sql/20261207_dr_close_anon_dr.rollback.sql ;;
+                *) echo "❌ ACTION ต้องเป็น apply หรือ rollback"; exit 1 ;;
+              esac
+              echo "════ $ACTION @ $PGDATABASE ════"
+              psql -X -v ON_ERROR_STOP=1 -x -f "$f"
+              echo "🎉 เสร็จ ($ACTION)"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }
