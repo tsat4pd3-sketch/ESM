@@ -42,7 +42,7 @@ import { useNavSubItems } from '../utils/navSubItems';
 import { STORE_USAGE_TABS } from '../utils/navSubTabs';
 import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUsage/useSuMembers';
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
-import { DocHistory, TxnHistory } from './storeUsage/history';
+import StoreDashboard from './storeUsage/dashboard';
 import ShopTab from './storeUsage/shop';
 
 /* 🎨 หน้าตาตาม UI-CONVENTIONS §6.35 / UI-STANDARD (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น"):
@@ -101,9 +101,8 @@ function fireNotify(data) {
    `STORE_USAGE_TABS` ใน utils/navSubTabs.js) · Detail Bar = ส่วนย่อย (`?sec=`) · Tool Bar = รีเฟรช · ค้นหา (🔍 พิมพ์ลงช่องซ่อน data-tool-search)
    · ลิงก์เดิม `?tab=stock|booking|request|store` = เด้งเข้า Edit Data ส่วนนั้น (replace) */
 const SECTIONS = {
-  dashboard: [{ key: 'stock', label: 'สถานะสต็อก' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }],
+  dashboard: [],   // 07/12 หน้าเดียว (storeUsage/dashboard.jsx) — รวม History เดิมเข้ามาแล้ว
   edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
-  history: [{ key: 'txns', label: 'เบิก-จ่าย' }, { key: 'docs', label: 'ใบที่จบแล้ว' }],
   setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
 };
 const OLD_TABS = ['stock', 'booking', 'request', 'store'];
@@ -126,9 +125,10 @@ export default function StoreUsage() {
   /* ลิงก์เดิม (?tab=stock …) → Edit Data ส่วนเดิม */
   const rawTab = sp.get('tab');
   useEffect(() => {
-    if (!OLD_TABS.includes(rawTab)) return;
+    if (!OLD_TABS.includes(rawTab) && rawTab !== 'history') return;
     const next = new URLSearchParams(sp);
-    next.set('tab', 'edit'); next.set('sec', rawTab);
+    if (rawTab === 'history') { next.set('tab', 'dashboard'); next.delete('sec'); }   // แท็บ History ยุบเข้า Dashboard (07/12)
+    else { next.set('tab', 'edit'); next.set('sec', rawTab); }
     setSp(next, { replace: true });
   }, [rawTab, sp, setSp]);
 
@@ -142,7 +142,8 @@ export default function StoreUsage() {
     if (nextCc !== undefined) setCc(nextCc);
   };
 
-  useEffect(() => { if (!cc && respKey) setCc(respKey.split(',')[0]); }, [respKey, cc]);
+  /* ตั้ง CC เริ่มต้นเมื่อรายการ CC ที่ดูแลโหลดเสร็จ — ไม่ผูก cc ใน deps (ผูกแล้วกด "ดูทุก CC" จะเด้งกลับเอง) */
+  useEffect(() => { if (respKey) setCc(c => c || respKey.split(',')[0]); }, [respKey]);
   useEffect(() => { loadDocForms(); }, []);
 
   /** แก้ของ CC นี้ได้ไหม — ชั้น ③ แกน Cost Center (ด่านจริง = RLS su_can_write_cc) */
@@ -186,7 +187,7 @@ export default function StoreUsage() {
     askedRefresh.current = false;
     if (err) toast.error(`${tr('รีเฟรชไม่สำเร็จ')}: ${err}`); else toast.success(tr('รีเฟรชข้อมูลแล้ว'));
   }, []);
-  const reports = tab === 'history' || (tab === 'setting' && sec !== 'members');
+  const reports = tab === 'setting' && sec !== 'members';
   const refresh = () => {
     askedRefresh.current = reports;
     setTick(t => t + 1);
@@ -197,13 +198,12 @@ export default function StoreUsage() {
   const [q, setQ] = useState('');
   const [stF, setStF] = useState('');
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
-  const [hMonth, setHMonth] = useState(() => getWorkDate().slice(0, 7));
 
-  const needCc = tab === 'edit' ? sec !== 'store' : tab === 'history' || (tab === 'setting' && sec !== 'items');
+  const needCc = tab === 'edit' ? sec !== 'store' : tab === 'dashboard' || (tab === 'setting' && sec !== 'items');
   const ccRequired = tab === 'setting' && sec === 'budget';
-  const showMonth = (tab === 'edit' && (sec === 'booking' || sec === 'store')) || (tab === 'dashboard' && sec === 'booking');
-  const showStatus = (tab === 'edit' || tab === 'dashboard') && sec === 'stock';
-  const controls = (needCc || showMonth || showStatus || tab === 'history') && (
+  const showMonth = tab === 'edit' && (sec === 'booking' || sec === 'store');
+  const showStatus = tab === 'edit' && sec === 'stock';
+  const controls = (needCc || showMonth || showStatus) && (
     <div className="filter-bar" style={{ marginBottom: 0 }}>
       {needCc && (
         <>
@@ -216,12 +216,6 @@ export default function StoreUsage() {
         <>
           <span className="filter-label">{sec === 'store' ? tr('ใบจองของเดือน') : tr('จองของเดือน')}</span>
           <input type="month" value={month} onChange={e => setMonth(e.target.value)} aria-label={tr('เดือน')} />
-        </>
-      )}
-      {tab === 'history' && (
-        <>
-          <span className="filter-label">{tr('เดือน')}</span>
-          <input type="month" value={hMonth} onChange={e => setHMonth(e.target.value)} aria-label={tr('เดือน')} />
         </>
       )}
       {showStatus && (
@@ -241,9 +235,7 @@ export default function StoreUsage() {
       <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : pageCard}>
         {controls}
         <div key={tick} style={{ display: 'contents' }}>
-          {tab === 'dashboard' && sec === 'stock' && <StockOverview stF={stF} onPick={(c) => goSec('edit', 'stock', c)} />}
-          {tab === 'dashboard' && sec === 'booking' && <DocOverview kind="booking" month={month} onPick={(c) => goSec('edit', 'booking', c)} />}
-          {tab === 'dashboard' && sec === 'request' && <DocOverview kind="request" onPick={(c) => goSec('edit', 'request', c)} />}
+          {tab === 'dashboard' && <StoreDashboard cc={cc} setCc={setCc} tick={tick} q={q} />}
 
           {tab === 'edit' && sec === 'stock' && (cc
             ? <ShopTab key={cc} cc={cc} q={q} stF={stF} canReq={canReq} reqBlock={reqBlockText(tr('เบิก'))}
@@ -258,9 +250,6 @@ export default function StoreUsage() {
             ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} onShop={() => goSec('edit', 'stock')} />
             : <DocOverview kind="request" onPick={setCc} />)}
           {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab fullName={fullName} month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
-
-          {tab === 'history' && sec === 'txns' && <TxnHistory cc={cc} month={hMonth} tick={tick} q={q} onLoaded={doneRefresh} />}
-          {tab === 'history' && sec === 'docs' && <DocHistory cc={cc} month={hMonth} tick={tick} q={q} onLoaded={doneRefresh} />}
 
           {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
@@ -294,72 +283,6 @@ function useCcStock(cc, tick) {
     return () => { alive = false; };
   }, [cc, tick]);
   return state;
-}
-
-/* ═════════════ 🏭 ภาพรวมทุก CC (ยังไม่เลือก CC) — เห็นทั้งโรงงานก่อน แล้วกดแถวลงไปที่ CC ═════════════ */
-function StockOverview({ stF, onPick }) {
-  const [state, setState] = useState({ rows: null, err: '' });
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const res = await fetchAllPages(() => supabase.from('su_cc_items').select('cost_center, dept_label, on_hand, max_qty, min_qty, su_items(unit_price)'));
-      if (!alive) return;
-      setState({ rows: res.error ? [] : (res.rows || res.data || []), err: res.error ? String(res.error) : '' });
-    })();
-    return () => { alive = false; };
-  }, []);
-  const byCc = useMemo(() => {
-    const m = {};
-    for (const r of state.rows || []) {
-      const a = m[r.cost_center] || (m[r.cost_center] = { cc: r.cost_center, dept: r.dept_label || '', items: 0, st: {}, value: 0, noPrice: 0 });
-      const st = stockStatus({ onHand: r.on_hand, max: r.max_qty, min: r.min_qty });
-      a.items += 1; if (st) a.st[st] = (a.st[st] || 0) + 1;
-      const p = r.su_items?.unit_price;
-      if (p == null) a.noPrice += 1; else a.value += p * (Number(r.on_hand) || 0);
-    }
-    return Object.values(m).sort((x, y) => ((y.st.short || 0) + (y.st.risk || 0)) - ((x.st.short || 0) + (x.st.risk || 0)) || String(x.cc).localeCompare(String(y.cc)));
-  }, [state.rows]);
-  const tot = byCc.reduce((t, a) => ({ items: t.items + a.items, short: t.short + (a.st.short || 0), risk: t.risk + (a.st.risk || 0), over: t.over + (a.st.over || 0), value: t.value + a.value, noPrice: t.noPrice + a.noPrice }),
-    { items: 0, short: 0, risk: 0, over: 0, value: 0, noPrice: 0 });
-  const shown = stF ? byCc.filter(a => a.st[stF]) : byCc;
-  const loading = state.rows === null;
-  return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {state.err && <Notice tone="bad">{tr('โหลดสต็อกไม่สำเร็จ:')} {state.err}</Notice>}
-      <KpiRow>
-        <KpiTile label={tr('Cost Center ที่มีสต็อก')} value={loading ? null : byCc.length} unit="CC" note={loading ? tr('กำลังโหลด…') : `${fmt(tot.items, 0)} ${tr('รายการ')}`} />
-        <KpiTile label={tr('หมด')} value={loading ? null : tot.short} unit={tr('รายการ')} note={tr('คงเหลือ = 0')} tone={tot.short ? 'bad' : undefined} />
-        <KpiTile label={tr('ต่ำกว่า MIN')} value={loading ? null : tot.risk} unit={tr('รายการ')} note={tr('ควรจอง/ขอเบิก')} tone={tot.risk ? 'bad' : undefined} />
-        <KpiTile label={tr('เกิน MAX')} value={loading ? null : tot.over} unit={tr('รายการ')} note={tr('ของล้นแผนก')} tone={tot.over ? 'warn' : undefined} />
-        <KpiTile label={tr('มูลค่าคงเหลือ')} value={loading ? null : fmt(tot.value, 0)} unit={tr('บาท')} note={tot.noPrice ? `${fmt(tot.noPrice, 0)} ${tr('รายการยังไม่มีราคา (ไม่นับ)')}` : ' '} tone={tot.noPrice ? 'warn' : undefined} />
-      </KpiRow>
-      {loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-        : !byCc.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีสต็อกของ CC ไหนเลย — สโตร์นำเข้าไฟล์ "Stock Usage" ที่แท็บ สโตร์')}</div>
-        : (
-          <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--muted)' }}>
-              {tr('กดแถวเพื่อดู/บันทึกของ CC นั้น')}{shown.length < byCc.length ? ` · ${tr('แสดง')} ${shown.length} ${tr('จาก')} ${byCc.length} CC (${tr('ตัวกรองสถานะซ่อนที่เหลือ')})` : ''}
-            </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>
-                <th style={th}>Cost Center</th><th style={{ ...th, textAlign: 'right' }}>{tr('รายการ')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('หมด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ต่ำกว่า MIN')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('เกิน MAX')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('มูลค่าคงเหลือ')}</th>
-              </tr></thead>
-              <tbody>{shown.map(a => (
-                <tr key={a.cc} onClick={() => onPick(a.cc)} style={{ cursor: 'pointer' }}>
-                  <td style={td}><div style={{ fontWeight: 600 }}>{a.cc}</div>{a.dept && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{a.dept}</div>}</td>
-                  <td style={num}>{fmt(a.items, 0)}</td>
-                  <td style={num}>{a.st.short ? <Chip tone="bad">{a.st.short}</Chip> : '—'}</td>
-                  <td style={num}>{a.st.risk ? <Chip tone="bad">{a.st.risk}</Chip> : '—'}</td>
-                  <td style={num}>{a.st.over ? <Chip tone="warn">{a.st.over}</Chip> : '—'}</td>
-                  <td style={num}>{fmt(a.value, 0)}</td>
-                </tr>))}</tbody>
-            </table>
-          </div>
-        )}
-    </div>
-  );
 }
 
 /* ใบจอง/ใบขอเบิก ของทุก CC — เดือนนี้ (ใบจอง) / 50 ใบล่าสุด (ใบขอเบิก) */
