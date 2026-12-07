@@ -5,10 +5,12 @@
    · 🔴 ตัวเลขทุกการ์ดออกจาก `utils/wfDash.js` ที่เดียว — ไฟล์นี้ห้ามนับ/หารเอง
    · 🔴 นับเฉพาะใบที่ผู้ดูมีสิทธิ์เห็น (RLS wf_can_see) ⇒ จอต้องเขียนบอก · โหลดไม่ได้ = เขียนบนจอ ห้ามโชว์ "ไม่มี"
    · 🧲 ตัวจัดหน้า = แบบ §6.50 (กล่องการ์ด → ผืนงานจริง → ตั้งค่าตัวที่เลือก) · 🖥️ มือถือจัดหน้าไม่ได้ (§6.50 ข้อ 8)
+   · 🏭 07/12 การ์ดข้อมูลผลิต (OEE รายไลน์ · Downtime พาเรโต) อ่าน DR `production_sessions`/`downtime_logs` · สูตร `utils/wfDashProd.js`
+     (ไม่ใช่ใบงาน ⇒ ไม่กรองตามสิทธิ์ใบ — ข้อมูลผลิตเห็นทั้งโรงงานเหมือนหน้า OEE · ขอบเขตไลน์ตั้งรายการ์ด)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { supabase } from '../supabaseClient';
+import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import TimeRangeBar from './TimeRangeBar';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -34,8 +36,14 @@ import { scaleOf } from '../utils/timeRange';
 import {
   DASH_CARDS, cardMeta, CARD_WIDTHS, OPEN_STATUSES, newCard, dashFieldsOf, cardError, defKeysNeeded, needsData, needsTasks,
   rowsForCard, statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField,
+  needsProd, needsDowntime, isProdCard,
 } from '../utils/wfDash';
 import { tr } from '../utils/i18n';
+import ParetoChart from './ParetoChart';
+import LineScopeSelect from './LineScopeSelect';
+import { useProductionLinesState } from '../utils/useProductionLines';
+import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
+import { oeeByLine, dtPareto, fmtMin, DT_CATS } from '../utils/wfDashProd';
 
 const DT = 'application/x-wf-dash-card';   // ชนิดข้อมูลที่ลาก — กันของจากที่อื่นตกลงผืนงาน
 const DASH_COLS = 'id, name, description, cards, share_roles, share_sections, created_by, created_by_name, updated_at';
@@ -54,10 +62,12 @@ function useDashData(cards, from, to, reload) {
     let alive = true;
     setSt(s => ({ ...s, loading: true }));
     (async () => {
+      /* wf_defs โหลดเสมอ (ตัวเลือกใบงานในแผงตั้งค่า) · ไม่มีการ์ดใบงาน (keySig '') = ไม่ดึงใบ */
       const d = await supabase.from('wf_defs').select('id, key, name, current_version_id');
       if (!alive) return;
       if (d.error) { setSt(s => ({ ...s, loading: false, err: d.error.message })); return; }
       const defs = d.data || [];
+      if (keySig === '') { setSt({ loading: false, err: '', defs, versions: {}, rows: [], tasks: [], names: {}, at: Date.now(), truncated: false }); return; }
       const want = keySig === '*' ? null : defs.filter(x => keySig.split(',').includes(x.key)).map(x => x.id);
       const cols = withData ? `${INST_COLS}, data` : INST_COLS;
       const scope = (q) => (want ? q.in('def_id', want.length ? want : ['00000000-0000-0000-0000-000000000000']) : q);
@@ -96,6 +106,41 @@ function useDashData(cards, from, to, reload) {
   }, [keySig, withData, withTasks, from, to, reload]);
   return st;
 }
+
+/* ── ข้อมูลผลิต (DR) ของการ์ด OEE/Downtime — โหลดเฉพาะเมื่อมีการ์ดชนิดนั้น ─────────────────────────── */
+const SESS_COLS = 'id, work_date, line_name, shift, status, shift_min, oee, oee_a, oee_p, oee_q, actual_qty, qty_ng';
+const DT_COLS = `id, session_id, started_at, ended_at, duration_min, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)`;
+function useProdData(cards, from, to, reload) {
+  const [st, setSt] = useState({ loading: false, err: '', sessions: [], downtimes: [], at: 0, truncated: false });
+  const want = needsProd(cards);
+  const withDt = needsDowntime(cards);
+  useEffect(() => {
+    if (!want) { setSt({ loading: false, err: '', sessions: [], downtimes: [], at: 0, truncated: false }); return undefined; }
+    let alive = true;
+    setSt(s => ({ ...s, loading: true }));
+    (async () => {
+      /* กะจริงในช่วง (ไม่เอาใบโมฆะ · ชุดสถานะจาก sessionStatus.js) — กะที่ยังไม่ปิดดึงมาเพื่อ "นับแยกให้เห็น" + downtime ที่เกิดในกะนั้น */
+      const a = await fetchAllPages(() => supabaseDR.from('production_sessions').select(SESS_COLS)
+        .gte('work_date', from).lte('work_date', to).in('status', SESSION_STATUSES_REAL));
+      if (!alive) return;
+      if (a.error) { setSt(s => ({ ...s, loading: false, err: a.error })); return; }
+      let downtimes = [], dtTrunc = false;
+      if (withDt) {
+        const b = await fetchByIds(a.rows.map(x => x.id), (ids) => supabaseDR.from('downtime_logs').select(DT_COLS).in('session_id', ids));
+        if (!alive) return;
+        if (b.error) { setSt(s => ({ ...s, loading: false, err: b.error })); return; }
+        downtimes = b.rows; dtTrunc = !!b.truncated;
+      }
+      setSt({ loading: false, err: '', sessions: a.rows, downtimes, at: Date.now(), truncated: !!a.truncated || dtTrunc });
+    })();
+    return () => { alive = false; };
+  }, [want, withDt, from, to, reload]);
+  return st;
+}
+
+/** ป้ายขอบเขตไลน์ของการ์ด */
+const lineScopeLabel = (c) => (c.line || c.sec ? `${c.line || c.sec}${c.lines?.length ? ` · ${c.lines.length} ${tr('ไลน์')}` : ''}` : tr('ทุกไลน์ผลิต'));
+const pct = (v) => (v == null ? '—' : `${v}%`);
 
 /* ── การ์ด 1 ใบ ─────────────────────────────────────────────────────────────────────────── */
 const row = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, padding: '5px 0', borderTop: '1px solid var(--border)' };
@@ -203,13 +248,60 @@ function CardBody({ c, ctx }) {
         </div>
       );
     }
+    case 'oee_line': {
+      if (ctx.prodErr) return null;
+      const r = oeeByLine(ctx.sessions, c, ctx.lines);
+      const th = { textAlign: 'right', padding: '4px 6px', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 };
+      const td = { textAlign: 'right', padding: '4px 6px', fontSize: 12.5, borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' };
+      return (
+        <div>
+          {r.total
+            ? <div><div style={big}>{pct(r.total.value)} <span style={muted}>OEE · A {pct(r.total.a)} · P {pct(r.total.p)} · Q {pct(r.total.q)} · {r.total.shifts} {tr('กะ')}</span></div></div>
+            : <div style={{ ...muted, padding: '8px 0' }}>{tr('ยังไม่มีกะที่ปิดแล้วในช่วงนี้ — คำนวณ OEE ไม่ได้')}</div>}
+          {r.rows.length > 0 && (
+            <div style={{ overflowX: 'auto', marginTop: 8 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead><tr><th style={{ ...th, textAlign: 'left' }}>{tr('ไลน์')}</th><th style={th}>OEE</th><th style={th}>A</th><th style={th}>P</th><th style={th}>Q</th><th style={th}>{tr('กะ')}</th></tr></thead>
+                <tbody>{r.rows.map(x => (
+                  <tr key={x.line}>
+                    <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{x.line}</td>
+                    <td style={{ ...td, fontWeight: 800 }}>{pct(x.value)}</td><td style={td}>{pct(x.a)}</td><td style={td}>{pct(x.p)}</td><td style={td}>{pct(x.q)}</td><td style={td}>{x.shifts}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          <div style={{ ...muted, marginTop: 6 }}>{tr('ค่าที่บันทึกตอนปิดกะ ถ่วงน้ำหนักตามเวลา/จำนวนผลิต')}{r.notClosed > 0 ? ` · ${tr('กะที่ยังไม่ปิด')} ${r.notClosed} ${tr('กะ ยังไม่นับ')}` : ''}</div>
+        </div>
+      );
+    }
+    case 'dt_pareto': {
+      if (ctx.prodErr) return null;
+      const sessionLine = new Map(ctx.sessions.map(x => [x.id, x.line_name]));
+      const r = dtPareto(ctx.downtimes, sessionLine, c, ctx.prodAt || null);
+      return (
+        <div>
+          <div style={big}>{fmtMin(r.totalMin)} <span style={muted}>{tr('จาก')} {r.count} {tr('ใบ')} · {tr(DT_CATS.find(x => x.key === (c.dtCat || 'all'))?.label || '')}</span></div>
+          {r.items.length
+            ? <ParetoChart rows={r.items} unit={tr('นาที')} height={280} maxBars={10} showTailToggle={false} />
+            : <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มี downtime ในช่วงนี้')}</div>}
+          <div style={{ ...muted, marginTop: 4 }}>
+            {tr('นาทีที่เครื่องหยุดเต็ม (ไม่หักเวลาพัก)')}
+            {r.open > 0 ? ` · ${tr('ใบที่ยังไม่ปิด')} ${r.open} ${tr('ใบ นับถึงตอนโหลด')}` : ''}
+            {r.unknownCat > 0 ? ` · ${tr('ไม่ทราบหมวด')} ${r.unknownCat} ${tr('ใบ ไม่ถูกนับ')}` : ''}
+            {r.stats.noMachine > 0 ? ` · ${tr('ชี้เป้าไม่ได้ (ไม่ระบุประเภทและเครื่อง)')} ${r.stats.noMachine} ${tr('ใบ')}` : ''}
+          </div>
+        </div>
+      );
+    }
     default: return null;
   }
 }
 
 function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
   const m = cardMeta(c.type);
-  const defName = c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
+  const prod = isProdCard(c);
+  const defName = prod ? lineScopeLabel(c) : c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
   return (
     <div {...dragProps} onClick={onClick}
       style={{ ...card, gridColumn: `span ${c.w || 1}`, minWidth: 0, cursor: onClick ? 'pointer' : 'default',
@@ -223,7 +315,9 @@ function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
           {m?.range ? tr('ตามช่วงที่เลือก') : tr('ณ ตอนนี้')}
         </span>
       </div>
-      {err ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr(err)}</div> : <CardBody c={c} ctx={ctx} />}
+      {err ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr(err)}</div>
+        : prod && ctx.prodErr ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr('โหลดข้อมูลผลิตไม่ได้ — ตัวเลขยังเชื่อไม่ได้')}: {String(ctx.prodErr)}</div>
+        : <CardBody c={c} ctx={ctx} />}
     </div>
   );
 }
@@ -321,12 +415,28 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
               <div style={{ fontWeight: 800, fontSize: 13 }}>{cardMeta(cur.type)?.icon} {tr(cardMeta(cur.type)?.label || '')}</div>
               <div style={label}>{tr('หัวการ์ด (เว้นว่าง = ใช้ชื่อชนิด)')}</div>
               <input value={cur.title || ''} onChange={e => upCard({ title: e.target.value })} style={inp} />
-              <div style={label}>{tr('ใบงาน')}</div>
-              <select value={cur.def || ''} onChange={e => upCard({ def: e.target.value, field: '' })} style={inp}>
-                {!cardMeta(cur.type)?.field && <option value="">{tr('ทุกใบงานที่เห็น')}</option>}
-                {cardMeta(cur.type)?.field && <option value="">{tr('— เลือกใบงาน —')}</option>}
-                {ctx.defs.map(d => <option key={d.key} value={d.key}>{d.name}</option>)}
-              </select>
+              {isProdCard(cur) ? (
+                <>
+                  <div style={label}>{tr('ไลน์ (เว้นว่าง = ทุกไลน์ผลิต)')}</div>
+                  <LineScopeSelect lines={ctx.lines} section={cur.sec || ''} line={cur.line || ''} width="100%"
+                    onChange={(sec, line, info) => upCard({ sec: sec || '', line: line || '', lines: (sec || line) ? (info?.lines || []) : [] })} />
+                  {cur.type === 'dt_pareto' && (
+                    <>
+                      <div style={label}>{tr('หมวด downtime')}</div>
+                      <Segmented value={cur.dtCat || 'all'} onChange={(v) => upCard({ dtCat: v })} options={DT_CATS.map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('หมวด downtime')} />
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div style={label}>{tr('ใบงาน')}</div>
+                  <select value={cur.def || ''} onChange={e => upCard({ def: e.target.value, field: '' })} style={inp}>
+                    {!cardMeta(cur.type)?.field && <option value="">{tr('ทุกใบงานที่เห็น')}</option>}
+                    {cardMeta(cur.type)?.field && <option value="">{tr('— เลือกใบงาน —')}</option>}
+                    {ctx.defs.map(d => <option key={d.key} value={d.key}>{d.name}</option>)}
+                  </select>
+                </>
+              )}
               {cardMeta(cur.type)?.field && (
                 <>
                   <div style={label}>{tr('ช่องที่ใช้นับ (ตัวเลือก / ใช่-ไม่ใช่)')}</div>
@@ -386,7 +496,10 @@ export default function WfDashboardTab({ me }) {
   const cur = list.rows.find(d => d.id === dashId) || (dashId ? null : list.rows[0]) || null;
   const viewCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
   const data = useDashData(viewCards, range.from, range.to, reload);
-  const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0 };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
+  const prod = useProdData(viewCards, range.from, range.to, reload);
+  const { rows: lineRows } = useProductionLinesState();
+  const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0,   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
+    sessions: prod.sessions, downtimes: prod.downtimes, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [] };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
   const canEditCur = !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
@@ -427,7 +540,7 @@ export default function WfDashboardTab({ me }) {
     <div>
       <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
         onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onPreset={range.setPreset} onView={range.setView}
-        onReload={() => setReload(x => x + 1)} loading={data.loading} style={{ marginBottom: 12 }}>
+        onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading} style={{ marginBottom: 12 }}>
         {!editing && (
           <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>
             {!list.rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
@@ -451,6 +564,7 @@ export default function WfDashboardTab({ me }) {
       )}
 
       {data.err && <div style={{ ...card, color: 'var(--red)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('โหลดข้อมูลใบงานไม่ได้ — ตัวเลขในการ์ดยังเชื่อไม่ได้')}: {data.err}</div>}
+      {prod.truncated && <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ข้อมูลผลิตเยอะเกินเพดาน — การ์ด OEE/Downtime โหลดได้ไม่ครบ ลองย่อช่วงเวลา')}</div>}
       {data.truncated && <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ข้อมูลเยอะเกินเพดาน — โหลดได้ไม่ครบ ลองย่อช่วงเวลา')}</div>}
 
       {editing && isMobile && (
@@ -475,12 +589,12 @@ export default function WfDashboardTab({ me }) {
       {!editing && cur && (
         <>
           {!viewCards.length && <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('แดชบอร์ดนี้ยังไม่มีการ์ด')}</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading ? 0.6 : 1 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading || prod.loading ? 0.6 : 1 }}>
             {viewCards.map(c => <DashCard key={c.id} c={isMobile ? { ...c, w: 1 } : c} ctx={ctx} err={data.loading ? null : cardError(c, data.defs, versionOf)} />)}
           </div>
         </>
       )}
-      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}</div>}
+      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}</div>}
     </div>
   );
 }
