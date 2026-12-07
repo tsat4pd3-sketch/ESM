@@ -50,6 +50,8 @@ test('ด่าน: ปุ่ม/ป้ายนำเข้าไฟล์ข�
     'src/components/SapStockCompare.jsx': ["tr('อัปโหลด MB52')"],
     'src/pages/CustomerDemand.jsx': ["tr('อัพโหลด e-SMART')"],
     'src/pages/ProductMaster.jsx': ["tr('นำเข้า CSV')", "tr('นำเข้า BOM จาก SAP')"],
+    'src/pages/productMaster/BomPanel.jsx': ["tr('นำเข้า CSV')", "tr('นำเข้า BOM จาก SAP')"],          // แยกจาก ProductMaster 04/12
+    'src/pages/productMaster/PartsMasterPanel.jsx': ["tr('นำเข้า CSV')", "tr('นำเข้า BOM จาก SAP')"],  // แยกจาก ProductMaster 04/12
     'src/components/SparePartMaster.jsx': ["tr('นำเข้า/อัพเดท')"],
     'src/pages/PEDocs.jsx': ["tr('นำเข้า Excel')"],
     'src/components/KpiBaseInputsPanel.jsx': ["tr('นำเข้าจาก Excel บัญชี')"],

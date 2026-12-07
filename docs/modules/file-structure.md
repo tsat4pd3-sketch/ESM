@@ -154,8 +154,37 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 | `stale` | `src/pages/dailyReport/StaleTab.jsx` |
 | `history` | `src/pages/dailyReport/HistoryTab.jsx` |
 | `export` | `src/pages/dailyReport/ExportTab.jsx` |
-| `setup` | `src/pages/dailyReport/SetupTab.jsx` (+ `DefectTypeSetup` `BreakLineRules` `BreakPolicySetup` `DowntimeTypeSetup` · ⚠️ `ProductSetup` ไม่มีที่เรียกใช้ — ค้างไว้รอ user ตัดสิน) |
+| `setup` | `src/pages/dailyReport/SetupTab.jsx` (+ `DefectTypeSetup` `BreakLineRules` `BreakPolicySetup` `DowntimeTypeSetup` · `ProductSetup` เดิมลบแล้ว 04/12 — ตั้งค่าพาร์ทใช้ `/products`) |
 | — | `src/pages/dailyReport/shared.jsx` (ตัวช่วยที่ Live + แท็บอื่นใช้ร่วม: `workDate` `today` `TimeInput24` `Field` สไตล์ปุ่ม ฯลฯ) |
+
+### `/products` → `src/pages/ProductMaster.jsx` + `src/pages/productMaster/` (แตกไฟล์ใหญ่ 04/12)
+
+แท็บสินค้า + สลับแท็บ + modal แก้สินค้า ยังอยู่ `ProductMaster.jsx` · แผงอื่นย้ายข้อความมาตรงตัว:
+
+| แผง | ไฟล์ |
+|---|---|
+| BOM (`BOMPanel` + `OpStepsPanel`) | `src/pages/productMaster/BomPanel.jsx` |
+| Material Master (`PartsMasterPanel`) | `src/pages/productMaster/PartsMasterPanel.jsx` |
+| Packaging | `src/pages/productMaster/PackagingPanel.jsx` |
+| Kanban Std | `src/pages/productMaster/KanbanStdPanel.jsx` |
+| Export | `src/pages/productMaster/ExportPanel.jsx` |
+| — | `src/pages/productMaster/shared.jsx` (สไตล์ `inputSt`/`btnPrimary`/`btnSecondary` · `TH`/`TD` · `PartsPickModal`) |
+
+- ด่านอ่านหน้านี้รวมทั้งชุดผ่าน `readSrc('src/pages/ProductMaster.jsx')` (ตาราง `SPLIT_PAGES` ใน `regressionGuards.test.mjs` — **แตกหน้าใหม่ = เติมแถวในตารางนี้**)
+
+### `/heijunka` → `src/pages/HeijunkaKanban.jsx` + `src/pages/heijunkaKanban/` (แตกไฟล์ใหญ่ 04/12)
+
+หน้าหลัก (สลับมุมมอง `?view=` · โหลดข้อมูล · handler ทุกตัว · `PlannerStrip` `OnDemandStrip` `KanbanCardGrid` `ReceiveModal`) ยังอยู่ `HeijunkaKanban.jsx` · บอร์ดย้ายข้อความมาตรงตัว:
+
+| บอร์ด | ไฟล์ |
+|---|---|
+| คลังรวม (`UnifiedStoreBoard`) | `src/pages/heijunkaKanban/UnifiedStoreBoard.jsx` |
+| บอร์ดสโตร์รายไลน์ (`StoreBoardView`) | `src/pages/heijunkaKanban/StoreBoardView.jsx` |
+| ไทม์ไลน์ส่งของ + รอบส่ง (`DeliveryTimelineBoard` `DeliveryRoundsPanel`) | `src/pages/heijunkaKanban/DeliveryBoards.jsx` |
+| ดึงงาน (`PullBoard`) | `src/pages/heijunkaKanban/PullBoard.jsx` |
+| — | `src/pages/heijunkaKanban/shared.jsx` (ของที่ใช้ >1 ไฟล์: `card` `chip` `LineBoardLink` สถานะ/โซน `LOT_STATUS` `WIP_*` `PURCHASE_*` `QueueCard` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/HeijunkaKanban.jsx')` (แถวใน `SPLIT_PAGES`)
 
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
