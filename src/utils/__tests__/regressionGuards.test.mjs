@@ -61,6 +61,7 @@ const SPLIT_PAGES = {
   'src/pages/PMCheckData.jsx': 'src/pages/pmCheckData',
   'src/pages/ManpowerBoard.jsx': 'src/pages/manpowerBoard',
   'src/pages/PMSetup.jsx': 'src/pages/pmSetup',
+  'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -119,7 +120,7 @@ const RULES = [
   {
     id: 'page-scope-single-entry',
     scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/report', 'src/pages/LineStock.jsx',
-      'src/pages/QualityControl.jsx', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
+      'src/pages/QualityControl.jsx', 'src/pages/qualityControl', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
     ext: ['.jsx'],
     /* จับการประกาศ state ตัวกรองไลน์/ขอบเขตด้วย useState ในหน้าที่ย้ายไปใช้ `usePageScope` แล้ว */
     re: /const \[\s*(lineFilter|selLine|partLine|filterLine|dailyLine|rangeLine)\s*,\s*set\w+\s*\]\s*=\s*useState/g,
@@ -6644,7 +6645,7 @@ test('🛡️ qa-doc-cancelled-not-open — ตัวนับ NCR/เคลม�
     if (/\.status\s*!==\s*'closed'/.test(src) && f.endsWith('QaClaims.jsx')) bad.push(`${f}: status !== 'closed'`);
     if (/claims\.filter\(\s*c\s*=>\s*c\.status\s*!==\s*'closed'/.test(src)) bad.push(`${f}: claims.filter(status !== 'closed')`);
   }
-  const qc = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc = stripComments(readSrc('src/pages/QualityControl.jsx'));
   if (/from\('qa_ncr'\)[^;]*\.neq\('status',\s*'closed'\)/.test(qc)) bad.push("QualityControl.jsx: qa_ncr .neq('status','closed')");
   assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n   ') + '\n   ใช้ isOpenQaDoc() / QA_DONE_IN จาก utils/qaDocStatus.js\n');
 });
@@ -6652,7 +6653,7 @@ test('🛡️ qa-doc-cancelled-not-open — ตัวนับ NCR/เคลม�
 /* ── 👁 หน้า /qa ห้ามเขียนกฎขอบเขตที่เห็นเอง (2026-10-19) — ใช้ qaViewScope() (ห่อ scopedLineNames) ──
    เดิมเขียนเอง 3 ชุด ⇒ ส่วนงานที่ไม่มีไลน์ผลิต (QA) ได้ 0 ไลน์ = ทุกแท็บว่าง */
 test('🛡️ qa-view-scope-shared — QualityControl ใช้ qaViewScope ไม่กรอง inSectionScope เอง', () => {
-  const qc = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc = stripComments(readSrc('src/pages/QualityControl.jsx'));
   assert.ok(!/inSectionScope\(/.test(qc), 'QualityControl.jsx กรองขอบเขตเองด้วย inSectionScope — ใช้ qaViewScope()');
   assert.ok(/qaViewScope\(/.test(qc), 'QualityControl.jsx ต้องใช้ qaViewScope()');
 });
@@ -6757,7 +6758,7 @@ test('📲 MobilePushPrompt — ต้องถูก mount ใน layout · ม
    ด่านนี้กัน: ถอดแท็บออก · กลับไปนับกองจากชุดที่ถูกตัด · เทียบ `status === 'qa'` ดิบแทน moWaitMeta */
 test('🔧 ใบซ่อมรอ QA — ต้องมีแท็บใน /qa · นับกองจากชุดเต็ม · ตัดสินขั้นด้วย moWaitMeta', () => {
   const bad = [];
-  const qc    = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc    = stripComments(readSrc('src/pages/QualityControl.jsx'));
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/QaMoPending.jsx'), 'utf8'));
   const queue = stripComments(readFileSync(join(ROOT, 'src/utils/myQueue.js'), 'utf8'));
   const mq    = stripComments(readFileSync(join(ROOT, 'src/components/MyQueuePanel.jsx'), 'utf8'));

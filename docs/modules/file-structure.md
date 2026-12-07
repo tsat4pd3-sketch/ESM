@@ -233,6 +233,21 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 - ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/PMSetup.jsx')` · allow `jig-images-via-dept` มีทั้งหน้าหลัก (ถอดออกจากแผนก) และ `EquipmentModal.jsx` · ทะเบียน `UPLOAD_SITES` ชี้ `EquipmentModal.jsx`
 - 🔴 หน้าหลักมี `const handleSaved` — ด่านที่หา `handleSave` ของโมดัลต้องหา `handleSave =` ตรงตัว (ชุดไฟล์อ่านหน้าหลักก่อน ⇒ `indexOf('const handleSave')` เจอ `handleSaved` ตัดผิดที่ หลวมเงียบ · เจอ 07/12)
 
+### `/qa` → `src/pages/QualityControl.jsx` + `src/pages/qualityControl/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `QualityControl` (แท็บ `TABS` · กลุ่มแท็บ `QC_TAB_GROUPS` · ขอบเขต `qaViewScope` · แท็บที่เป็น component กลาง เช่น `QaMoPending`/`QualityBins mode="queue"`) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| Dashboard คุณภาพ (`QualityDashboard` · `prodQty`) | `src/pages/qualityControl/QualityDashboard.jsx` |
+| SPC / Cp-Cpk (`SPCTab` · `cpkColor` `cpkVerdict` `fmtNum` `SPC_SRC_SEG` · CSV ค่าวัด) | `src/pages/qualityControl/SPCTab.jsx` |
+| NCR (`NCRTab` · `createNCR` `updateNCR` `cancelNCR` · `NCR_STATUS` `DISPO` `NCR_STATUS_SEG`) | `src/pages/qualityControl/NCRTab.jsx` |
+| CAPA / 8D (`CAPATab` · `D_FIELDS` `CAPA_STATUS`) | `src/pages/qualityControl/CAPATab.jsx` |
+| เครื่องมือวัด (`InstrumentTab` · `nextDue` `calState`) | `src/pages/qualityControl/InstrumentTab.jsx` |
+| — | `src/pages/qualityControl/shared.jsx` (`STATUS_SEG` `fmtD` `Chip` `KpiCard` `Modal` `Field` สไตล์ `inputSt` `btnSt` `cardSt` `thSt` `tdSt`) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/QualityControl.jsx')` (`qa-view-scope-shared` · `qa_ncr` neq · `morepair` · `QualityBins mode="queue"` · handler เช็คสิทธิ์ NCR) · `page-scope-single-entry` สแกนโฟลเดอร์ย่อยด้วย
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน

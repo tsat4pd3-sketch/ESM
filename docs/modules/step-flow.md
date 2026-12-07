@@ -21,8 +21,8 @@
 | ใบขอซื้อ (PR) ในใบ MO | `prFlow()` `utils/mtnPurchase.js` | `components/MtnPurchase.jsx` PrRow | ย่อ |
 | 4M (ยื่น → SV → QA → มีผล) | `fourMFlow()` `utils/fourMFlow.js` | `pages/Report.jsx` แท็บ 4M ช่องสถานะ | ย่อ |
 | ถังเหลือง/ถังแดง (5 ขั้น · branching ผ่าน `ncStep`) | `ncFlow()` `utils/qualityBin.js` | `components/QualityBins.jsx` (QC queue + /scrap-report?tab=bins) | ย่อ |
-| NCR | `ncrFlow()` `utils/qaDocStatus.js` | `pages/QualityControl.jsx` โมดัล NCR | เต็ม |
-| CAPA / 8D | `capaFlow()` `utils/qaDocStatus.js` | `pages/QualityControl.jsx` โมดัล 8D | เต็ม |
+| NCR | `ncrFlow()` `utils/qaDocStatus.js` | `pages/qualityControl/NCRTab.jsx` โมดัล NCR | เต็ม |
+| CAPA / 8D | `capaFlow()` `utils/qaDocStatus.js` | `pages/qualityControl/CAPATab.jsx` โมดัล 8D | เต็ม |
 | เคลมลูกค้า | `claimFlow()` `utils/qaDocStatus.js` | `components/QaClaims.jsx` ClaimModal | เต็ม |
 | ใบขอเบิก/คืน FM-STO-003 | `matReqFlow()` `utils/materialRequest.js` | `components/MaterialRequests.jsx` Editor | เต็ม |
 | ใบรายงานของเสีย FM-PD2-002 | `scrapReportFlow()` `utils/stepFlow.js` | `pages/ScrapReport.jsx` Editor | เต็ม |
