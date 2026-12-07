@@ -75,7 +75,8 @@ export const PRODUCTION_PLAN_TABS = [
 import { ACTIVITIES, ACTIVITY_TABS } from './activityPages.js';
 
 /* 🧰 /store-usage (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม") — ส่วนเดียวกับกิจกรรม + History · ส่วนย่อย ?sec= อยู่ในหน้า (pages/StoreUsage.jsx SECTIONS) */
-export const STORE_USAGE_TABS = [...ACTIVITY_TABS.slice(0, 2), { key: 'history', label: 'History' }, ACTIVITY_TABS[2]];
+/* 07/12 แท็บ History ยุบเข้า Dashboard (คำสั่ง user "History ก็ต้องไปอยู่ Dashboard · อย่ากระจายหลายหน้า") — ?tab=history เด้งเข้า Dashboard */
+export const STORE_USAGE_TABS = ACTIVITY_TABS;
 
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */
 export const NAV_SUB_TABS = {
