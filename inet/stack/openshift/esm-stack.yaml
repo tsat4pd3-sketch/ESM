@@ -19,6 +19,7 @@ metadata:
 data:
   DB_HOST: "192.168.200.10"                    # VIP ฐานข้อมูลของ INET (วงใน · ห้ามเปิดออกเน็ต · อีเมล INET 04/12)
   DB_PORT: "5000"                              # 5000 = อ่าน/เขียน (ตัวหลัก) · 5001 = อ่านอย่างเดียว — ระบบนี้ต้องใช้ 5000 เท่านั้น
+  DB_PORT_DIRECT: "5002"                      # HAProxy → primary :5432 ตรง (ไม่ผ่าน PgBouncer · INET 07/12) — auth · storage · realtime ใช้ตัวนี้ (prepared statement · startup options · replication)
   DB_NAME_MAIN: "thai_summit_esm"              # = Supabase "MAIN" (ewhdfqwfwofivojtsizn)
   DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav)
   PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
@@ -110,7 +111,7 @@ spec:
           ports: [ { containerPort: 9999 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -119,7 +120,7 @@ spec:
             - { name: GOTRUE_API_PORT, value: "9999" }
             - { name: API_EXTERNAL_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DB_DRIVER, value: postgres }
-            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }   # 🔴 GoTrue ใช้ผ่าน pooler โหมด transaction ไม่ได้ (prepared statement · 07/12) — ต้องได้พอร์ตตรง/session จาก INET · ห้ามต่อ ?default_query_exec_mode (pgx รุ่นนี้ส่งต่อให้ pooler แล้วล้ม)
+            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
             - { name: GOTRUE_SITE_URL, value: "$(PUBLIC_URL)" }
             - { name: GOTRUE_DISABLE_SIGNUP, value: "true" }
             - { name: GOTRUE_JWT_ADMIN_ROLES, value: service_role }
@@ -215,7 +216,7 @@ spec:
           ports: [ { containerPort: 4000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             # 🔴 ชื่อ replication slot เป็นของทั้งเครื่อง Postgres (ไม่ใช่รายฐาน) ⇒ realtime 2 ตัวต้องคนละชื่อ
             - { name: SLOT_NAME_SUFFIX, value: main }
@@ -257,7 +258,7 @@ spec:
           ports: [ { containerPort: 4000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: SLOT_NAME_SUFFIX, value: dr }
             - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -297,7 +298,7 @@ spec:
           ports: [ { containerPort: 5000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
             - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
@@ -337,7 +338,7 @@ spec:
           ports: [ { containerPort: 5000 } ]
           env:
             - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
-            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
             - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
             - { name: DR_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DR_PUBLIC_URL } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
