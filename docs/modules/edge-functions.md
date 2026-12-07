@@ -296,6 +296,7 @@ mtn-daily-summary · daily-4m-summary · qa-fme-scan) ซึ่ง **ไม่�
     - **บันทึก Downtime ใหม่ = ไม่แจ้ง Telegram ทันทีอีกต่อไป** (ทั้งปิดแล้วและเปิดค้าง) — ตัด `notifyDowntime` ตอน insert ใน `DailyReport.jsx handleAddDT`
     - **ปิดรายการย้อนหลัง (ลงแล้วปิดเลย)** → เงียบ ไปสรุปตอนปิดกะแทน (`prod_close` มี downtimes[]/dt_total_min ครบอยู่แล้ว)
     - **เปิดค้าง (ไม่ปิดรายการ)** → `downtime-open-scan` (DR pg_cron ทุก 5 นาที) แจ้ง `downtime_open_15min` เมื่อ `started_at` เกิน `dt_alert_config.open_alert_min` นาที (config ได้จากหน้า `/notification-config`, default 15) แล้ว stamp `open_alerted_at` กันซ้ำ → เตือน**เสียงหน้า Production** (Dashboard/Management)
+    - **⏰ รอ QA ปล่อยนาน (07/12)** → `downtime-qa-hold-scan` (DR pg_cron ทุก 5 นาที · verify_jwt=true) แจ้งซ้ำเรื่อง `downtime_qa_hold` ผ่าน Main `send-event-notification` (ในแอปเท่านั้น) ทุก 30 นาที สูงสุด 3 ครั้ง · กันซ้ำด้วย CAS บน `downtime_logs.qa_renotify_count` · ค่าคงที่ต้องตรง `dtQaPolicy.js` (มีเทส) · 📄 `daily-report.md` §นโยบาย QA
     - **ปุ่ม "📞 เรียกช่าง" ในแถว Downtime (DailyReport)** → `downtime_call_mtn` แจ้งทันที (set `call_mtn=true, call_mtn_at, call_mtn_by`) → เตือน**เสียงหน้า Maintenance** (MtnMachineLayout)
     - **เสียงบนเว็บ:** `src/components/DowntimeSiren.jsx` (mode `call_mtn` / `open_15min`) — Web Audio วนจนกด "รับทราบ" (set `call_mtn_ack_at` / `open_ack_at`) · scope เสียงแยกหน้าตามคำสั่ง user (เรียกช่างดังหน้า MTN, เปิดค้างดังหน้า Production)
 > ### 🔕 ลดกระดิ่งที่ edge ยิง (2026-10-13 · user "ลดจำนวนแจ้งเตือนที่ edge ยิงออกด้วย" · send-notification **v48**)

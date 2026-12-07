@@ -4,7 +4,6 @@
    · เขียน = act_smf:manage (RLS คีย์เดียวกัน) · ทุกการเขียนผ่าน checkWrite/checkWriteRows · ลบถามยืนยันก่อน */
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import Segmented from '../../components/Segmented';
 import { toast } from '../../components/Toast';
 import { supabase } from '../../supabaseClient';
 import { tr } from '../../utils/i18n';
@@ -15,7 +14,7 @@ import { FormModal, Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { labelOf } from './labels.js';
 import OeeLinePanel from './oeeLinePanel';
-import StdOeePanel from './stdOeePanel';
+import StdOeePanel, { StdOeeControls } from './stdOeePanel';
 import { BreakdownPanel, DieChangePanel, ProdSummaryPanel, SummaryOverallPanel } from './prod800Panel';
 import ProdTrendPanel from './prodTrendPanel';
 import { ACTION_STATUS, SITE_STATUS, actionSummary, checkAction, isOverdue, kpiJudge, latestKpi, pinState, projectIcon, toneOf } from './sites.js';
@@ -141,7 +140,12 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
         <Chip tone={toneOf(SITE_STATUS, site.status)}>{tr(labelOf(SITE_STATUS, site.status))}</Chip>
         {pin.reason && <Chip tone={pin.tone}>⚠ {tr(pin.reason)}</Chip>}
         <div style={{ flex: 1 }} />
-        <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={views.map(v => ({ ...v, label: tr(v.label) }))} />
+        {/* 07/12 user: วัน/กะของ Line Monitor ขึ้นมาอยู่ข้าง dropdown (ประหยัดพื้นที่) · มุมมอง = dropdown (เดิมปุ่มเรียง 8 ปุ่ม) */}
+        {view === 'oee' && <StdOeeControls />}
+        <select value={view} onChange={e => setView(e.target.value)} aria-label={tr('มุมมอง')}
+          style={{ width: 'auto', minWidth: 220, padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--accent)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 14, fontWeight: 700 }}>
+          {views.map(v => <option key={v.value} value={v.value}>{tr(v.label)}</option>)}
+        </select>
       </div>
 
       {view === 'oee' && <StdOeePanel site={site} />}

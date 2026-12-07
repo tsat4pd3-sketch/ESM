@@ -115,3 +115,39 @@ test('เฟส 3 — ด่านปิดแถว ตรงกับ trigger 
   assert.equal(qaRetroOnInsert({ newType: { qa_policy: 'hold' }, closed: true }), true);
   assert.equal(qaRetroOnInsert({ newType: { qa_policy: 'hold' }, closed: false }), false);
 });
+
+import { dtIsQaRelated, suspectDefectPrefill, qaRenotifyDue, QA_RENOTIFY_EVERY_MIN, QA_RENOTIFY_MAX } from '../dtQaPolicy.js';
+import { readFileSync } from 'node:fs';
+
+test('เฟส 4 — ฟอร์มของสงสัย: จำนวนห้ามเดา · MAT เติมเฉพาะที่ชี้ได้แน่', () => {
+  const d = { mat_no: 'M1', machine_no: 'SP-1', description: 'ครีบ' };
+  const f = suspectDefectPrefill(d, ['M1', 'M2'], 'ปัญหาคุณภาพ');
+  assert.equal(f.qty_suspect, '', 'จำนวนให้คนกรอก');
+  assert.equal(f.mat_no, 'M1');
+  assert.deepEqual(Object.keys(f).sort(), ['description', 'mat_no', 'qty_suspect'], 'เติมแค่ 3 ช่อง');
+  assert.match(f.description, /ของสงสัยจากดาวไทม์ ปัญหาคุณภาพ · เครื่อง SP-1 · ครีบ/);
+  assert.equal(suspectDefectPrefill({ mat_no: 'X' }, ['M1', 'M2']).mat_no, '', 'MAT ไม่ตรงใบที่เปิด + หลายใบ = ว่าง');
+  assert.equal(suspectDefectPrefill({}, ['M1']).mat_no, 'M1', 'ใบเดียว = ใบนั้น');
+  assert.equal(dtIsQaRelated({ qa_policy_snap: 'notify' }), true);
+  assert.equal(dtIsQaRelated({ qa_policy_snap: 'none' }), false);
+  assert.equal(dtIsQaRelated({ qa_policy_snap: null }), false);
+});
+
+test('เฟส 4 — แจ้งซ้ำทุก 30 นาที สูงสุด 3 ครั้ง (คำตัดสิน user 07/12)', () => {
+  const t0 = Date.parse('2026-12-07T01:00:00Z');
+  const w = (min, n = 0, extra = {}) => qaRenotifyDue({ qa_policy_snap: 'hold', started_at: '2026-12-07T01:00:00Z', qa_renotify_count: n, ...extra }, t0 + min * 60000);
+  assert.equal(w(29), false);
+  assert.equal(w(30), true);
+  assert.equal(w(45, 1), false);
+  assert.equal(w(60, 1), true);
+  assert.equal(w(90, 2), true);
+  assert.equal(w(500, 3), false, 'ครบ 3 ครั้งแล้วหยุด');
+  assert.equal(w(100, 1, { qa_renotified_at: new Date(t0 + 95 * 60000).toISOString() }), false, 'ห่างครั้งก่อนไม่ถึง 30 นาที = รอ');
+  assert.equal(w(130, 1, { qa_renotified_at: new Date(t0 + 95 * 60000).toISOString() }), true);
+  assert.equal(w(100, 0, { qa_release_at: 't', qa_release_kind: 'release' }), false, 'ปล่อยแล้วไม่แจ้ง');
+  assert.equal(w(100, 0, { duration_min: 5, carry_over: true }), false, 'ส่งต่อกะแล้วไม่แจ้งแถวเดิม');
+  assert.equal(QA_RENOTIFY_EVERY_MIN, 30); assert.equal(QA_RENOTIFY_MAX, 3);
+  // edge ต้องใช้ค่าชุดเดียวกัน
+  const edge = readFileSync(new URL('../../../supabase/functions/downtime-qa-hold-scan/index.ts', import.meta.url), 'utf8');
+  assert.match(edge, /EVERY_MIN\s*=\s*30\b/); assert.match(edge, /MAX_RENOTIFY\s*=\s*3\b/);
+});

@@ -78,7 +78,7 @@ import MatLabel from '../components/MatLabel';
 import PlannedLotQueue from '../components/PlannedLotQueue';
 import { scopeMatRows } from '../utils/matScope';
 import { notifyEvent } from '../utils/notifyEvent';
-import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
+import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert, dtIsQaRelated, suspectDefectPrefill } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
 import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays } from '../utils/staleSessions';
 import { prevSessionOfLine, carryDowntimesTo, nextOpenSessionOfLine } from '../lib/downtimeCarry';
 import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
@@ -5059,6 +5059,20 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       <div style={{ fontSize: 15, fontWeight: 800, color: d.dr_downtime_types?.color || 'var(--muted)', minWidth: 64, textAlign: 'right' }}>
                         {fmtMin(d.duration_min)}
                       </div>
+                      {/* 🟡 ส่งของสงสัยเข้าถังเหลือง (07/12 · เฟส 4 · คำตัดสิน user "เปิดฟอร์มลงงานเสียเดิม เติมสงสัยให้")
+                          เฉพาะแถวที่ประเภทตั้งแจ้ง/รอ QA (snapshot ของแถว) · เติมฟอร์มผ่าน suspectDefectPrefill() — จำนวนให้คนกรอก
+                          ⇒ บันทึกแล้วไหลทางเดิม: แท็กเหลืองอัตโนมัติ + %Q ตามกฎของสงสัย */}
+                      {canScan && dtIsQaRelated(d) && (
+                        <button onClick={() => {
+                          const openMats = Array.from(new Set(prodOrders.filter(o => o.status === 'open').map(o => o.mat_no))).filter(Boolean);
+                          setDefectForm({ id: null, mat_no: '', defect_type_id: '', qty_ng: '0', qty_suspect: '0', qty_repair: '0', description: '', is_trial: false, defect_img: '', ...suspectDefectPrefill(d, openMats, dtBucketName(d)) });
+                          setDefectFile(null); setShowDefect(true);
+                        }}
+                          title={tr('เปิดฟอร์มลงงานเสีย เติมรายละเอียดจากดาวไทม์นี้ — กรอกจำนวนของสงสัย แล้วระบบตั้งแท็กถังเหลืองให้')}
+                          style={{ fontSize: 11, fontWeight: 800, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '4px 11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                          🟡 {tr('ส่งของสงสัยเข้าถังเหลือง')}
+                        </button>
+                      )}
                       {/* เรียกช่าง MTN — เฉพาะรายการที่ยังเปิดค้าง (เครื่องยังหยุดอยู่) และไม่ใช่ DT ในแผน */}
                       {canScan && d.duration_min == null && !d.ended_at && dtCategoryOf(d) !== 'planned' && (
                         d.call_mtn
