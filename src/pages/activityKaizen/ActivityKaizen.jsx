@@ -5,7 +5,9 @@
    · Edit Data = ใบ Kaizen (ส่ง/แก้ · 🔎 ตรวจ (หัวหน้างาน) · ✅ ประเมิน (ผจก.ต้นสังกัด) · 🖨️ พิมพ์ FM-QSM-039 · useEditKaizen)
    · Dashboard = กลยุทธ์ · ภาพรวม (% คนประจำที่ร่วม · รายแผนก) · ผลงาน Kaizen · แผนงาน · ทีม
    · ข้อมูล: act05_kaizen + bucket act-kaizen (MAIN · migration 20261206c_act05_kaizen_main.sql)
-   · คนละเรื่องกับ /improvements (โครงการ Kaizen ผูกปัญหาไลน์ DR · PDCA) — หน้านี้ = กิจกรรมรายคนรายปี
+   · 🚀 Kaizen 2.0 เฟส 1 (08/12 · คำสั่ง user): ส่วน "โปรเจคปรับปรุง" = หน้า /improvements ฝังทั้งดุ้น (ข้อมูลยังอยู่ DR)
+     Dashboard = mode view (ดูอย่างเดียว) · Edit Data = mode edit (➕ จาก toolbar std) · เลขโปรเจค UNIT-YY-NNN (utils/kaizenProjectNo.js)
+     หน้า /improvements เดิมยังอยู่ — user ลองใช้แล้วโอเคจะลบของเก่า
    · สิทธิ์: act_kaizen:submit · act_kaizen:check (หัวหน้างาน) · act_kaizen:approve (ผจก.ต้นสังกัด) · act_kaizen:manage · กลยุทธ์/แผนงาน/ทีม = act_5s:manage */
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -26,6 +28,7 @@ import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM_APPROVE, PERM_CHECK, PERM_
 import useKaizen from './useKaizen.js';
 import useEditKaizen from './useEditKaizen';
 import DashboardKaizen, { KaizenCriteria } from './DashboardKaizen';
+import Improvements from '../Improvements';
 
 const THIS_YEAR = new Date().getFullYear();
 const TITLE = 'Kaizen';
@@ -55,6 +58,7 @@ export default function ActivityKaizen() {
   const [year, setYear] = useState(THIS_YEAR);
   const [q, setQ] = useState('');
   const [tick, setTick] = useState(0);
+  const [projTools, setProjTools] = useState(null);
   const reload = useCallback(() => setTick(t => t + 1), []);
   const yearPick = (
     <select style={sel} value={year} onChange={e => setYear(Number(e.target.value))} aria-label={tr('ปี')}>
@@ -71,24 +75,27 @@ export default function ActivityKaizen() {
   const team = useTeamSetting({ activity: ACT_CODE, year, yearPick, canEdit: canShared, tick, q: '', reload, active: teamSec,
     view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${TITLE}` });
 
-  const data = useKaizen(year, tick, !sharedSec && sec !== 'criteria');
+  const projSec = sec === 'project' && tab !== 'setting';
+  const data = useKaizen(year, tick, !sharedSec && sec !== 'criteria' && sec !== 'project');
   const ed = useEditKaizen({ sec, tab, year, yearPick, canManage, canSubmit, canApprove, canCheck, data, q, reload });
 
   const refresh = { key: 'refresh', label: 'รีเฟรช', onClick: reload };
-  const tools = tab === 'edit' ? [refresh, ...ed.tools]
+  const tools = projSec && tab === 'edit' ? [refresh, { key: 'add', label: 'เพิ่ม', onClick: () => projTools?.add?.(), disabled: !projTools?.canAdd, why: 'ไม่มีสิทธิ์เปิดโปรเจค (improvements:manage)' }]
+    : tab === 'edit' ? [refresh, ...ed.tools]
     : planSec ? [refresh, ...plan.tools]
     : teamSec ? [refresh, ...team.tools]
     : sec === 'strategy' && tab === 'setting' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools]
     : [refresh];
 
-  const plain = tab === 'dashboard' || planSec || teamSec;
+  const plain = tab === 'dashboard' || planSec || teamSec || projSec;
   return (
     <Page top="flush">
       <PageHeader layout="std" icon="💡" title={TITLE} tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       <div data-activity-card="1" style={plain ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
         {tab === 'dashboard' && sec === 'strategy' && <StrategyBook key={tick} code={ACT_CODE} title={TITLE} />}
-        {tab === 'dashboard' && !sharedSec && <DashboardKaizen sec={sec} year={year} yearPick={yearPick} data={data} q={q} />}
+        {projSec && <Improvements key={`${tab}-${tick}`} embed mode={tab === 'edit' ? 'edit' : 'view'} q={q} onTools={tab === 'edit' ? setProjTools : null} />}
+        {tab === 'dashboard' && !sharedSec && !projSec && <DashboardKaizen sec={sec} year={year} yearPick={yearPick} data={data} q={q} />}
         {tab === 'setting' && sec === 'strategy' && st.body}
         {tab === 'setting' && sec === 'criteria' && <KaizenCriteria />}
         {planSec && plan.body}

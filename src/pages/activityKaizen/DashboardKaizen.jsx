@@ -4,7 +4,9 @@
      ฐานคน = ทะเบียนพนักงานที่ยังทำงาน ณ วันนี้ · อ่านทะเบียนไม่ได้ = เขียนบอก ห้ามโชว์ 0%
    · works = การ์ดผลงาน (รูปก่อน/หลัง 16:9 คู่กัน) เฉพาะใบที่อนุมัติแล้ว
    · criteria = ตารางเกรด/รางวัลตามฟอร์ม FM-QSM-039 (อ่านอย่างเดียว · ค่าอยู่ `kaizen.js` ที่เดียว) */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { supabaseDR } from '../../supabaseClient';
+import { bkkDateStr } from '../../utils/workDate.js';
 import StdBarChart from '../../components/StdBarChart';
 import { tr } from '../../utils/i18n';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
@@ -26,6 +28,38 @@ function Tile({ title, value, sub, color }) {
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{title}</div>
       <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
       <div style={{ fontSize: 12, color: 'var(--text2)' }}>{sub}</div>
+    </div>
+  );
+}
+
+/* 🚀 Kaizen 2.0 เฟส 1 (08/12) — สรุปโปรเจคปรับปรุง (ตาราง improvements · DR) ต่อท้ายภาพรวม
+   นับเฉพาะโปรเจคที่เปิดในปีที่เลือก · ยอด Cost Saving ไม่ทำซ้ำที่นี่ (เจ้าของ = ส่วน "โปรเจคปรับปรุง")
+   อ่านไม่ได้ = เขียนบอก ห้ามโชว์ 0 */
+function ProjectSummary({ year }) {
+  const [st, setSt] = useState({ rows: null, err: null });
+  useEffect(() => {
+    let alive = true;
+    setSt({ rows: null, err: null });
+    supabaseDR.from('improvements').select('id,status,do_started_at,created_at')
+      .gte('created_at', `${year - 1}-12-31T17:00:00Z`).lt('created_at', `${year}-12-31T17:00:00Z`).limit(1000)
+      .then(({ data, error }) => { if (alive) setSt(error ? { rows: null, err: error.message } : { rows: (data || []).filter(r => bkkDateStr(Date.parse(r.created_at)).startsWith(String(year))), err: null }); });
+    return () => { alive = false; };
+  }, [year]);
+  const head = <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🚀 {tr('โปรเจคปรับปรุง')} {yearDisplay(year)}</div>;
+  if (st.err) return <div style={{ ...card, color: 'var(--red)', fontSize: 13 }}>{head}{tr('อ่านโปรเจคปรับปรุงไม่ได้')} — {st.err}</div>;
+  if (!st.rows) return <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{head}{tr('กำลังโหลด…')}</div>;
+  const r = st.rows;
+  const n = (f) => r.filter(f).length;
+  const mon = r.filter(x => x.status === 'monitoring');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {head}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
+        <Tile title={tr('เปิดโปรเจค')} value={r.length} sub={tr('ทุกสถานะ (รวมยกเลิก)')} color="var(--accent)" />
+        <Tile title={tr('กำลังติดตามผล')} value={mon.length} sub={`${tr('ลงมือแก้แล้ว')} ${mon.filter(x => x.do_started_at).length} · ${tr('ยังวางแผน')} ${mon.filter(x => !x.do_started_at).length}`} color="var(--amber)" />
+        <Tile title={tr('สำเร็จ')} value={n(x => x.status === 'done')} sub={tr('ปิดโปรเจคแล้ว')} color="var(--green)" />
+        <Tile title={tr('ยกเลิก')} value={n(x => x.status === 'cancelled')} sub={tr('ไม่นับเป็นผลงาน')} color="var(--border2)" />
+      </div>
     </div>
   );
 }
@@ -181,6 +215,7 @@ export default function DashboardKaizen({ sec, year, yearPick, data, q }) {
       </div>
       {data.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {sec === 'summary' && <Summary data={data} year={year} />}
+      {sec === 'summary' && <ProjectSummary year={year} />}
       {sec === 'works' && <Works data={data} year={year} q={q} />}
     </>
   );

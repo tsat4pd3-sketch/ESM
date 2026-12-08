@@ -1,4 +1,5 @@
-import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
+import { projectNoMap } from '../utils/kaizenProjectNo';
 import { useObjectUrl } from '../utils/useObjectUrl';
 import resizeImg from '../utils/resizeImage';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -113,9 +114,17 @@ const EMPTY_FORM = {
   invest_cost: '',
 };
 
-export default function Improvements() {
+/* 💡 Kaizen 2.0 เฟส 1 (08/12 · คำสั่ง user "รวมใน Kaizen ยกระดับขึ้น · หน้าคีย์คือ Edit · dashboard แสดงเหมือนเดิม")
+   หน้านี้ถูกฝังใน /activity-kaizen ด้วย `embed` (ไม่วาด PageHeader ของตัวเอง · Page ซ้อน Page ไม่เพิ่มขอบ):
+   · `mode='view'` = Dashboard › โปรเจคปรับปรุง — ดูอย่างเดียว (ปิดทุกปุ่มคีย์ แม้มีสิทธิ์)
+   · `mode='edit'` = Edit Data › โปรเจคปรับปรุง — คีย์ได้ตามสิทธิ์ improvements:manage · ปุ่ม ➕ ส่งขึ้นแถบปุ่มมาตรฐานผ่าน `onTools`
+   · `q` = คำค้นจากปุ่ม 🔍 หัวเพจ Kaizen · /improvements เดิมยังเปิดได้ตามปกติ (user: ลองใช้แล้วโอเคจะลบของเก่า) */
+export default function Improvements({ embed = false, mode = 'full', onTools = null, q = '' } = {}) {
   const { role, lineId, sections: scopeSecs, fullName, scopeIdx } = useContext(UserContext);
-  const canManage = can('improvements', 'manage', role);
+  const canManage = can('improvements', 'manage', role) && mode !== 'view';
+  const openCreateRef = useRef(null);
+  useEffect(() => { if (onTools) onTools({ canAdd: canManage, add: () => openCreateRef.current?.() }); }, [onTools, canManage]);
+  useEffect(() => () => { if (onTools) onTools(null); }, [onTools]);
   const canDel    = canDelete('improvements', 'manage', role);  // สิทธิ์ลบโปรเจค แยกจากจัดการ
   // 📜 ผู้รับผิดชอบ milestone ที่เคยบันทึก (DR improvement_milestones) — คนนอกทะเบียนยังเลือกซ้ำได้ ไม่หายเงียบ (2026-09-07)
   const assigneeHist = useColumnHistory(supabaseDR, 'improvement_milestones', 'assignee');
@@ -354,11 +363,16 @@ export default function Improvements() {
     return r.unlimited ? null : new Set(r.names);   // null = ไม่จำกัด
   }, [lines, role, lineId, scopeSecs, scopeIdx]);
 
+  /* 🆔 เลขโปรเจค ชื่อย่อหน่วยงาน-ปี-ลำดับ (Kaizen 2.0 · คิดฝั่งจอ — ดู utils/kaizenProjectNo.js) */
+  const projNo = useMemo(() => projectNoMap(items, name => lines.find(l => l.name === name)?.section), [items, lines]);
+  const qs = String(q || '').trim().toLowerCase();
   const visibleItems = useMemo(() => {
     let list = visibleLineNames ? items.filter(i => visibleLineNames.has(i.line_name)) : items;
     if (statusFilter !== 'all') list = list.filter(i => i.status === statusFilter);
+    if (qs) list = list.filter(i => [projNo.get(i.id), i.title, i.problem_label, i.line_name, i.machine_no, i.mat_no, i.description, i.action_taken]
+      .some(v => String(v ?? '').toLowerCase().includes(qs)));
     return list;
-  }, [items, visibleLineNames, statusFilter]);
+  }, [items, visibleLineNames, statusFilter, qs, projNo]);
 
   /* 🔴 ลิสต์ของ picker ต้อง "ไม่ตาย" — ส่วนงานที่ไม่มีไลน์ผลิตสังกัด (QA · Planning&Store · ฝั่งช่าง)
      กรองแล้วเหลือ 0 ⇒ dropdown ว่าง = ใช้ฟีเจอร์ไม่ได้ทั้งหน้า (เคสจริง 26/10 · ด่าน line-picker-never-dead)
@@ -726,6 +740,7 @@ export default function Improvements() {
 
   /* ── save / delete / status ── */
   const openCreate = () => { setBeforeFile(null); setAfterFile(null); setModal({ ...EMPTY_FORM, line_name: lineOptions[0]?.name || '' }); };
+  openCreateRef.current = openCreate;
   // ⚠️ target_value null → input ต้องได้ '' ไม่ใช่ null (React controlled input จะเด้ง uncontrolled warning
   //    แล้วพิมพ์ไม่ติด) · target_mode null = ยังไม่ตั้งเป้า → default 'pct'
   const openEdit = (imp) => {
@@ -955,16 +970,17 @@ export default function Improvements() {
 
   return (
     <Page>
-      <ReadOnlyNote show={!canManage} role={role} what={tr("เปิด/แก้โปรเจคปรับปรุง")}
+      <ReadOnlyNote show={!canManage && mode !== 'view'} role={role} what={tr("เปิด/แก้โปรเจคปรับปรุง")}
         permKey="improvements:manage" hint={tr('ยังดูโปรเจค พาเรโต้ และผลก่อน/หลังได้ตามปกติ')} />
-      {/* header — UI-STANDARD 2026-09-24: ปุ่มหลักอยู่ใน actions · ตัวกรองสถานะ (4 ตัวเลือก) = Segmented */}
-      <PageHeader title={tr('Improvements — โปรเจคปรับปรุง')} icon="💡"
+      {/* header — UI-STANDARD 2026-09-24: ปุ่มหลักอยู่ใน actions · ตัวกรองสถานะ (4 ตัวเลือก) = Segmented
+          ฝังใน Kaizen (embed) = ไม่วาดหัวเพจ (Kaizen มีหัวเพจมาตรฐาน + ➕ บนแถบปุ่มแล้ว) */}
+      {!embed && <PageHeader title={tr('Improvements — โปรเจคปรับปรุง')} icon="💡"
         sub={tr('เลือกปัญหาจากพาเรโต้ → บันทึกการแก้ไข → ระบบเทียบผลก่อน/หลังให้อัตโนมัติ')}
         actions={canManage && (
           <button type="button" className="pg-btn primary" onClick={openCreate} style={{ cursor: 'pointer' }}>
             {tr('เพิ่มโปรเจคปรับปรุง')}
           </button>
-        )} />
+        )} />}
       <FilterBar style={{ marginBottom: 8 }}>
         <Segmented value={statusFilter} onChange={setStatusFilter} label={tr('สถานะ')} options={[
           { value: 'all', label: ALL.status },
@@ -1065,7 +1081,10 @@ export default function Improvements() {
               <div key={imp.id} style={{ display: 'flex', flexDirection: 'column', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 16, height: '100%' }}>
                 {/* title + status */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', lineHeight: 1.3 }}>{imp.title}</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', lineHeight: 1.3, minWidth: 0 }}>
+                    {projNo.get(imp.id) && <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent)', letterSpacing: 0.3 }} title={tr('เลขโปรเจค ชื่อย่อหน่วยงาน-ปี-ลำดับ')}>🆔 {projNo.get(imp.id)}</div>}
+                    {imp.title}
+                  </div>
                   <span style={{ fontSize: 11, fontWeight: 800, color: st.color, background: st.bg, border: `1px solid ${tint(st.color, 'line')}`, borderRadius: 'var(--r-md)', padding: '2px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}>{tr(st.label)}</span>
                 </div>
                 {/* problem chips */}
@@ -1090,7 +1109,7 @@ export default function Improvements() {
                     (หรือติ๊กเริ่มขั้น D ในแผนงาน ระบบจะเด้งฟอร์มเดียวกันให้) ห้ามซ่อนเงียบ */}
                 {!started && imp.status === 'monitoring' && canManage && (
                   <button type="button" className="pg-btn sm" onClick={() => setDoModal({ imp, action: imp.action_taken || '', date: todayStr() })}
-                    style={{ marginTop: 6, textAlign: 'left', width: '100%' }}>
+                    style={{ marginTop: 6, textAlign: 'left', width: '100%', whiteSpace: 'normal', height: 'auto', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
                     {tr('ยังไม่ได้ลงมือแก้จริง (อยู่ช่วงวิเคราะห์/วางแผน) — เริ่มลงมือเมื่อไหร่กดที่นี่ เพื่อยืนยันการแก้ไข + ตั้ง "วันเริ่มแก้" เป็นจุดตัดเทียบก่อน/หลัง แล้วผลจริงจะเริ่มคำนวณ')}
                   </button>
                 )}
@@ -1830,3 +1849,4 @@ export default function Improvements() {
     </Page>
   );
 }
+

@@ -3,6 +3,8 @@
 > ย้ายมาจาก `CLAUDE.md` (2026-09-03 — แยกไฟล์เพื่อลด context) · โหลด**เฉพาะเมื่อแตะโมดูลนี้** · แก้ไฟล์นี้แทน CLAUDE.md เมื่อกฎของโมดูลเปลี่ยน
 
 
+> 🚀 **2026-12-08 — ฝังใน `/activity-kaizen` ส่วน "โปรเจคปรับปรุง" แล้ว** (`Improvements({ embed, mode:'view'|'edit', onTools, q })` · เลขโปรเจค `UNIT-YY-NNN` จาก `utils/kaizenProjectNo.js`) · หน้านี้ยังอยู่ระหว่างทดลอง · 📄 `activity-kaizen.md` §Kaizen 2.0
+
 หน้า `/improvements` (กลุ่มฝ่ายผลิต) — บันทึกโปรเจคปรับปรุงผูกกับปัญหาจริง แล้ว**เทียบผลก่อน/หลังจากข้อมูลที่เกิดจริงอัตโนมัติ** ไม่ต้องกรอกผลเอง
 
 - ตาราง `improvements` อยู่ **DR project** (anon-open ตาม convention) + bucket `improvement-images` (cap 5MB, รูปบีบ 1280px q0.85 ก่อนอัปโหลด, เปลี่ยน/ลบแล้วลบไฟล์เก่าเสมอ) — migration: `20260712_improvements_module.sql` (DR) + `20260712_improvements_page_permissions.sql` (Main)
