@@ -1110,6 +1110,8 @@ const TABLE_FIXED = {
      · `summary_mode` ต้องมีทั้ง `average`/`sum`/`rate` ให้ครบ — แต่ละตัวเปิดสาขาคนละเส้นใน `summaryOf()`
        (`rate` = สาขาที่ต้องถอยมาเฉลี่ยแล้วติดป้าย ≈) · `decimals: 0` = สาขาที่ `||` จะตกค่า default */
   kpi_definitions: [
+    /* 💰 08/12 นิยาม KPI ทั้งโรงงาน 100P + CR (สูตร p100_pct) = เป้าของหน้า 100P & CR (ห้ามถอด) */
+    { id: 'kd-p100', year: new Date().getFullYear(), section: null, scope_kind: 'plant', scope_value: null, line_group: null, category: 'financial', seq: 9, name: '100P + Cost Reduction', source: 'manual', provider: 'formula', provider_config: { formula: 'p100_pct' }, unit: '%', target_value: 1, commit_value: 0.8, direction: 'up', weight: null, is_active: true, catalog_id: null, std_unit: null, std_item_id: null, kpi_catalog: null },
     { id: 'kd-1', year: 2026, section: null, scope_kind: 'plant', scope_value: null, line_group: null, category: 'financial', seq: 1, name: 'Raw Material Control', source: 'manual', target_value: 95, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-1', std_unit: 'Production', std_item_id: 'std-1', kpi_catalog: { id: 'kc-1', name: 'Raw Material Control', unit: '%', category: 'financial', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'plant', board_slot: 'rm' } },
     /* 🏭 30/09 ห้ามถอด: KPI แบบ "ค่าโรงงาน" ที่หน่วยงาน (PD1 = ส่วนงานของ user ใน harness) ถือด้วย — เปิดสาย sharedValueDef/แถวอ่านอย่างเดียวในแท็บ ⚙️ + note บนบอร์ด */
     { id: 'kd-7', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'financial', seq: 1, name: 'Raw Material Control', source: 'manual', target_value: 96, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-1', std_unit: 'Production', std_item_id: 'std-1', kpi_catalog: { id: 'kc-1', name: 'Raw Material Control', unit: '%', category: 'financial', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'plant', board_slot: 'rm' } },
@@ -1167,6 +1169,8 @@ const TABLE_FIXED = {
   /* 📝 หมายเหตุรายเดือน (30/09) — แผ่น %RM (slot rm) ที่ทั้งโรงงาน เดือน 3 มีโน้ต ⇒ เปิดสายเครื่องหมาย 📝 บนแท่ง + โมดัล (ห้ามถอด) */
   /* 🤝 Customer Satisfaction (Q&D) รางสูตร (24/11) — นิยามโรงงาน provider formula csat_qd_pct + นิยาม PD1 (ค่าโรงงาน value_scope plant) ⇒ แผ่น csat ของ PD1 คิดจาก kpi_base_inputs csat_* (ห้ามถอด) */
   kpi_base_inputs: [
+    /* 💰 08/12 ยอดขายทั้งโรงงาน (sale_product) = แหล่งเดียวของหน้า 100P & CR (ห้ามถอด · ม.ค.–พ.ย. เหมือน act01_month เดิม) */
+    ...Array.from({ length: 11 }, (_, i) => ({ id: `kb-sale-${i + 1}`, year: new Date().getFullYear(), month: i + 1, scope_kind: 'plant', scope_value: '', var_key: 'sale_product', value: 52e6 + i * 1.3e6, created_by_name: 'mock' })),
     ...[[1, 3, 3, 3, 3], [2, 4, 4, 3.5, 4], [3, 3, 4, 4, 4]].flatMap(([m, qa, qt, da, dt]) => [
       { id: `kb-csat-q-a-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_q_actual', value: qa, created_by_name: 'csat-rollup' },
       { id: `kb-csat-q-t-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_q_total', value: qt, created_by_name: 'csat-rollup' },

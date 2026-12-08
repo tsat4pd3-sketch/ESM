@@ -1,5 +1,7 @@
 /* ══ 💰 100P & CR → Dashboard (06/12 · loop smf01 · คำสั่ง user "Dashboard ก็ สรุปผล 100P&CR") ══
-   · summary  = แบบชีท "100P&CR" ของไฟล์เดิม: ยอดขาย · เป้า % · 100P · % · สถานะ / CR PUR · CR ภายใน · SUM CR · % · สถานะ
+   · summary  = แบบชีท "100P&CR" ของไฟล์เดิม: ยอดขาย · 100P · % / CR PUR · CR ภายใน · SUM CR · % / 100P + CR · เป้า · % · สถานะ
+   · 🔗 08/12 (user "ปกติ เป้าหมาย จะเป็น 100P+CR ระดับโรงงาน"): ตัดสินที่ยอดรวม 100P + CR เท่านั้น ด้วยนิยาม KPI ทั้งโรงงาน (data.kpiDef)
+     · 100P / SUM CR แยก = โชว์ยอดและ % ไม่ตัดสิน (ไม่มีเป้าแยก) · ยอดขาย = KPI ตัวเลขฐาน
                + การ์ดผลทั้งปี + กราฟรายเดือนเทียบเป้า (แกนเดียว บาท)
    · projects = รวมตามหมวด (100P) · โปรเจคยอดลดสูงสุด · CR ภายใน เป้า vs จริง
    · ผ่าน/ไม่ผ่าน ตัดสินด้วย scoreDef() (io.js judge) · เดือนไม่มียอดขาย = "ยังไม่กรอกยอดขาย" (ห้ามโชว์ 0%) */
@@ -9,14 +11,14 @@ import PassFace from '../../components/PassFace';
 import ProgressBar from '../../components/ProgressBar';
 import { tr } from '../../utils/i18n';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
-import { GROUPS_100P, projectTotals, summarize, targetDef } from './p100.js';
+import { GROUPS_100P, projectTotals, summarize } from './p100.js';
 import { baht } from './sections.js';
 import { judge } from './io.js';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 9px', textAlign: 'right', whiteSpace: 'nowrap' };
 const td = { padding: '6px 9px', fontSize: 13, color: 'var(--text)', borderTop: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
-const TONE = { good: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)', unknown: 'var(--muted)' };
+const TONE = { good: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)', unknown: 'var(--muted)', none: 'var(--border2)' };
 const pctTxt = (v) => (v == null ? '-' : `${v.toFixed(2)}%`);
 const mb = (v) => (v == null ? '-' : `${(v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 })} MB`);
 
@@ -28,7 +30,7 @@ function Tile({ title, value, sub, st }) {
     <div style={{ ...card, borderLeft: `5px solid ${TONE[st]}`, gap: 4 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{title}</div>
-        {st !== 'unknown' && <PassFace level={st} />}
+        {st !== 'unknown' && st !== 'none' && <PassFace level={st} />}
       </div>
       <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
       <div style={{ fontSize: 12, color: 'var(--text2)' }}>{sub}</div>
@@ -52,17 +54,20 @@ function MonthChart({ title, rows, k, pctKey, pct, color }) {
 export default function Dashboard100p({ sec, year, yearPick, data, q }) {
   const mS = monthsShort();
   const sum = useMemo(() => (data ? summarize(data) : null), [data]);
-  const j100 = useMemo(() => judge(data?.settings || {}, '100P'), [data]);
-  const jCr = useMemo(() => judge(data?.settings || {}, 'CR'), [data]);
+  const j = useMemo(() => judge(data?.kpiDef), [data]);
   const totals = useMemo(() => projectTotals(data?.savings || []), [data]);
 
   if (!data) return <div style={card}>{yearPick}<div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div></div>;
-  const t100 = targetDef(data.settings, '100P').target_value, tCr = targetDef(data.settings, 'CR').target_value;
+  const def = data.kpiDef;
+  const t = def?.target_value == null || def.target_value === '' ? null : Number(def.target_value);
   const head = (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       {yearPick}
       <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-        FY{year} · {tr('มียอดขาย')} {sum.total.monthsWithSales}/12 {tr('เดือน')} · {tr('เป้า 100P')} {pctTxt(t100)} · {tr('เป้า CR')} {pctTxt(tCr)} {tr('ของยอดขาย')}
+        FY{year} · {tr('มียอดขาย')} {sum.total.monthsWithSales}/12 {tr('เดือน')} · {t == null
+          ? <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่ตั้งเป้า 100P + CR ใน KPI ทั้งโรงงาน (สูตร 100P %) — สถานะเป็นเทาจนกว่าจะตั้ง')}</span>
+          : <>{tr('เป้า 100P + CR')} {pctTxt(t)} {tr('ของยอดขาย')} ({tr('KPI ทั้งโรงงาน')})</>}
+        {def?.score_by_plan && <span style={{ color: 'var(--amber)' }}> · {tr('KPI นี้ตัดสินแบบสะสมตามแผน — ดูผ่าน/ไม่ผ่านที่ KPI')}</span>}
       </span>
     </div>
   );
@@ -139,7 +144,8 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
 
   /* ── summary ── */
   const { rows, total, ahead } = sum;
-  const st100 = rows.map(r => j100(r.pct100)), stCr = rows.map(r => jCr(r.pctCr));
+  const stAll = rows.map(r => j(r.pctAll));
+  const tgt = (v) => (v == null || t == null ? null : (v * t) / 100);
   const line = (label, vals, tot, opt = {}) => (
     <tr>
       <td style={{ ...td, textAlign: 'left', fontWeight: opt.bold ? 700 : 500, position: 'sticky', left: 0, background: 'var(--card)' }}>{label}</td>
@@ -163,46 +169,47 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
     <>
       {head}{err}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
-        <Tile title={`100P (TSAT-P4) ${yearDisplay(year)}`} value={mb(total.p100)} st={j100(total.pct100)}
-          sub={<>{pctTxt(total.pct100)} {tr('ของยอดขาย')} · {tr('เป้า')} {pctTxt(t100)} = {mb(total.sales == null || t100 == null ? null : (total.sales * t100) / 100)}</>} />
-        <Tile title={`SUM CR ${yearDisplay(year)}`} value={mb(total.crSum)} st={jCr(total.pctCr)}
-          sub={<>{pctTxt(total.pctCr)} {tr('ของยอดขาย')} · {tr('เป้า')} {pctTxt(tCr)} = {mb(total.sales == null || tCr == null ? null : (total.sales * tCr) / 100)}</>} />
-        <Tile title={tr('CR ภายใน')} value={mb(total.crIn)} st="unknown" sub={<>CR PUR {mb(total.crPur)}</>} />
-        <Tile title="Sales from Product" value={mb(total.sales)} st="unknown" sub={<>{total.monthsWithSales} {tr('เดือนที่มียอดขาย')}</>} />
+        <Tile title={`100P + CR ${yearDisplay(year)}`} value={mb(total.all)} st={j(total.pctAll)}
+          sub={<>{pctTxt(total.pctAll)} {tr('ของยอดขาย')} · {tr('เป้า')} {t == null ? tr('ยังไม่ตั้ง') : <>{pctTxt(t)} = {mb(tgt(total.sales))}</>}</>} />
+        <Tile title={`100P (TSAT-P4) ${yearDisplay(year)}`} value={mb(total.p100)} st="none" sub={<>{pctTxt(total.pct100)} {tr('ของยอดขาย')}</>} />
+        <Tile title={`SUM CR ${yearDisplay(year)}`} value={mb(total.crSum)} st="none" sub={<>{pctTxt(total.pctCr)} · {tr('CR ภายใน')} {mb(total.crIn)} · CR PUR {mb(total.crPur)}</>} />
+        <Tile title="Sales from Product" value={mb(total.sales)} st="none" sub={<>{total.monthsWithSales} {tr('เดือนที่มียอดขาย')} · {tr('จาก KPI ตัวเลขฐาน')}</>} />
       </div>
       {total.monthsWithSales === 0 && (
-        <div style={{ ...card, color: 'var(--amber)', fontSize: 13 }}>{tr('ยังไม่มียอดขายของปีนี้ — % และสถานะคิดไม่ได้ · กรอกที่ Edit Data → ยอดขาย + CR PUR หรือ Import ไฟล์สรุป')}</div>
+        <div style={{ ...card, color: 'var(--amber)', fontSize: 13 }}>{tr('ยังไม่มียอดขายของปีนี้ — % และสถานะคิดไม่ได้ · ยอดขายกรอกที่ KPI → ตัวเลขฐาน (ทั้งโรงงาน) ที่เดียว')}</div>
       )}
       {/* 06/12 user "กราฟอยู่ด้านบน" — กราฟก่อนตาราง */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
-        <MonthChart title={`100P ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="p100" pctKey="pct100" pct={t100} color="var(--accent)" />
-        <MonthChart title={`SUM CR ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="crSum" pctKey="pctCr" pct={tCr} color="var(--blue)" />
+        <MonthChart title={`100P + CR ${tr('รายเดือน เทียบเป้า')}`} rows={rows} k="all" pctKey="pctAll" pct={t} color="var(--accent)" />
+        <MonthChart title={`100P ${tr('รายเดือน')}`} rows={rows} k="p100" pctKey="pct100" pct={null} color="var(--blue)" />
+        <MonthChart title={`SUM CR ${tr('รายเดือน')}`} rows={rows} k="crSum" pctKey="pctCr" pct={null} color="var(--blue)" />
       </div>
-      {tbl('100P', <>
+      {tbl(`100P + CR (${tr('เป้า KPI ทั้งโรงงาน')})`, <>
         {line('Sales from Product', rows.map(r => (r.sales == null ? <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่กรอก')}</span> : baht(r.sales))), baht(total.sales))}
-        {line(`Target ${pctTxt(t100)} for Sales`, rows.map(r => noSales(r, baht(t100 == null ? null : (r.sales * t100) / 100))), baht(total.sales == null || t100 == null ? null : (total.sales * t100) / 100))}
+        {line(t == null ? tr('Target (ยังไม่ตั้งใน KPI)') : `Target ${pctTxt(t)} for Sales`, rows.map(r => noSales(r, baht(tgt(r.sales)))), baht(tgt(total.sales)))}
+        {line('100P + CR', rows.map(r => baht(r.all)), baht(total.all), { bold: true })}
+        {line('%', rows.map(r => noSales(r, pctTxt(r.pctAll))), pctTxt(total.pctAll))}
+        {line('Status', stAll.map((st, i) => <Chip key={i} st={st} />), <Chip st={j(total.pctAll)} />)}
+      </>)}
+      {tbl('100P', <>
         {line('100P', rows.map(r => baht(r.p100)), baht(total.p100), { bold: true })}
         {line('%', rows.map(r => noSales(r, pctTxt(r.pct100))), pctTxt(total.pct100))}
-        {line('Status', st100.map((s, i) => <Chip key={i} st={s} />), <Chip st={j100(total.pct100)} />)}
       </>)}
       {tbl('Cost Reduction', <>
-        {line('Sales from Product', rows.map(r => (r.sales == null ? <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่กรอก')}</span> : baht(r.sales))), baht(total.sales))}
-        {line(`Target ${pctTxt(tCr)} for Sales`, rows.map(r => noSales(r, baht(tCr == null ? null : (r.sales * tCr) / 100))), baht(total.sales == null || tCr == null ? null : (total.sales * tCr) / 100))}
         {line('CR PUR', rows.map(r => baht(r.crPur)), baht(total.crPur))}
         {line(tr('CR ภายใน'), rows.map(r => baht(r.crIn)), baht(total.crIn))}
         {line('SUM CR', rows.map(r => baht(r.crSum)), baht(total.crSum), { bold: true })}
         {line('%', rows.map(r => noSales(r, pctTxt(r.pctCr))), pctTxt(total.pctCr))}
-        {line('Status', stCr.map((s, i) => <Chip key={i} st={s} />), <Chip st={jCr(total.pctCr)} />)}
       </>)}
       {ahead.months.length > 0 && (
         <div style={{ fontSize: 12, color: 'var(--text2)' }}>
           ※ {tr('ยอดที่ลงล่วงหน้าในเดือนที่ยังไม่มียอดขาย')} ({ahead.months.map(m => mS[m - 1]).join(' · ')}):
           {ahead.p100 != null ? ` 100P ${baht(ahead.p100)}` : ''}{ahead.crIn != null ? ` · ${tr('CR ภายใน')} ${baht(ahead.crIn)}` : ''}{ahead.crPur != null ? ` · CR PUR ${baht(ahead.crPur)}` : ''}
-          {' '}— {tr('ยังไม่นับใน Total / % จนกว่าจะกรอกยอดขายเดือนนั้น')}
+          {' '}— {tr('ยังไม่นับใน Total / % จนกว่าจะมียอดขายเดือนนั้นใน KPI')}
         </div>
       )}
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('% = ยอดลด ÷ ยอดขาย × 100 · Total % = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) · หน้ายิ้ม = ตามเป้า · หน้าเฉย = ถึง Commitment แต่ไม่ถึงเป้า · หน้าบึ้ง = หลุดเป้า (สัญลักษณ์ J / K / L ในไฟล์เดิม) · 100P / CR ภายใน = รวมจากรายโปรเจค')}
+        {tr('% = ยอดลด ÷ ยอดขาย × 100 · Total % = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) · เป้าอยู่ที่ยอดรวม 100P + CR (KPI ทั้งโรงงาน) · หน้ายิ้ม = ตามเป้า · หน้าเฉย = ถึง Commitment แต่ไม่ถึงเป้า · หน้าบึ้ง = หลุดเป้า (สัญลักษณ์ J / K / L ในไฟล์เดิม) · 100P / CR ภายใน = รวมจากรายโปรเจค · ยอดขาย = KPI ตัวเลขฐาน')}
       </div>
     </>
   );

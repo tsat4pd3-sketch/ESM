@@ -352,7 +352,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
           </select>
         )}
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {!data ? tr('กำลังโหลด…') : sec === 'saving' ? `${list.length} ${tr('โปรเจค')} · ${tr('ดับเบิลคลิกแถว = กรอกยอดลด 12 เดือน')}` : tr('ดับเบิลคลิกเดือน = กรอกยอดขาย / CR PUR')}
+          {!data ? tr('กำลังโหลด…') : sec === 'saving' ? `${list.length} ${tr('โปรเจค')} · ${tr('ดับเบิลคลิกแถว = กรอกยอดลด 12 เดือน')}` : tr('ดับเบิลคลิกเดือน = กรอก CR PUR · ยอดขายแก้ที่ KPI → ตัวเลขฐาน (ทั้งโรงงาน)')}
         </span>
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ 100P & CR (สิทธิ์ "act_100p:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}</div>}
