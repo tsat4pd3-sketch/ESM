@@ -175,7 +175,7 @@ for q in range(4):
 for m, lab in enumerate(["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]):
     T.text(s, X0 + m * MW, Y0 + 0.32, MW, 0.26, [[(lab, {"sz": 11, "c": GREY})]], align=C, anchor=MID)
 rows = [("Dev", "ตั้งทีม + onboarding Dev 5 คน", [(0, 2, ORANGE)]),
-        ("ร่วม", "ข้อตกลง OT (tag list · จุดส่งมอบ) + กติกา Holding ↔ SPG", [(0, 3, GREY)]),
+        ("ร่วม", "ข้อตกลง OT (tag list · จุดส่งมอบ) + กติกา Holding ↔ SPG", [(0, 3, BORDER)]),
         ("Dev", "ฐานราก: แยกบริษัท · ปิด anon · SSO · private cloud · staging", [(1, 6, GREEN_D)]),
         ("Dev", "ตัวนำเข้าเทมเพลตข้อมูล", [(3, 8, GREEN_D)]),
         ("Dev", "backlog จากนำร่อง + ปรับโมดูล", [(6, 12, GREEN)]),
@@ -183,7 +183,7 @@ rows = [("Dev", "ตั้งทีม + onboarding Dev 5 คน", [(0, 2, ORANG
         ("SU", "นำร่อง: เตรียม + เก็บข้อมูล (P0–P1)", [(3, 6, GREEN)]),
         ("SU", "นำร่อง: ตั้งค่า → go-live → ขยาย (P2–P5)", [(6, 12, ORANGE)]),
         ("SU", "รอบ 2028: หลักสูตรรุ่น 2 + เก็บข้อมูล", [(9, 12, GREEN)]),
-        ("ร่วม", "E-workflow · HCM: ตัดสิน Build vs Buy", [(1, 6, GREY)])]
+        ("ร่วม", "E-workflow · HCM: ตัดสิน Build vs Buy", [(1, 6, BORDER)])]
 RH = 0.4
 ry0 = Y0 + 0.66
 for i, (who, lab, bars) in enumerate(rows):

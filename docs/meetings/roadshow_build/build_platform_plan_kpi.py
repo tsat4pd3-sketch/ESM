@@ -130,9 +130,9 @@ def build_deck():
             ("ชุดขึ้นระบบ: แม่แบบ master data · หลักสูตร Special User", [(1, 3, GREEN), (3, 16, BORDER)]),
             ("นำร่อง 3 บริษัท (ต่างกลุ่มธุรกิจ)", [(2, 4, ORANGE)]),
             ("ขยายผล ~1 บริษัท/เดือน", [(4, 16, GREEN)]),
-            ("OT: มาตรฐานข้อมูลเครื่องจักร + นิยาม Interlock", [(4, 6, GREY)]),
-            ("OT: นำร่อง raw data เครื่องจักร", [(6, 10, GREY)]),
-            ("ML / Interlock (หลังนิยามชัด + ข้อมูลพอ)", [(10, 16, GREY)])]
+            ("OT: มาตรฐานข้อมูลเครื่องจักร + นิยาม Interlock", [(4, 6, BORDER)]),
+            ("OT: นำร่อง raw data เครื่องจักร", [(6, 10, BORDER)]),
+            ("ML / Interlock (หลังนิยามชัด + ข้อมูลพอ)", [(10, 16, BORDER)])]
     RH = 0.46
     ry0 = Y0 + 0.7
     for i, (lab, bars) in enumerate(rows):

@@ -90,3 +90,27 @@
 เด็คเดิมทุกไฟล์ในโฟลเดอร์นี้ซ่อมด้วย `roadshow_build/pptx_fix.py` (แก้เฉพาะ XML จุดนั้น เนื้อหา/จำนวนสไลด์/เงาเท่าเดิม)
 🔴 **สร้างเด็คใหม่แล้วต้องรัน `python3 roadshow_build/pptx_check.py <ไฟล์>.pptx` ให้ขึ้น OK ก่อนส่ง** —
 ภาพจาก LibreOffice ไม่พอ เพราะ LibreOffice ไม่ฟ้อง XML ผิด schema แบบที่ PowerPoint ฟ้อง
+
+---
+
+## 📐 ตรวจเทียบ template จริง (`Presentation_template_VX_R01.pptx`) — 08/12/2569
+
+**พบ (ทุกเด็คเป็นแบบเดียวกัน เพราะใช้ `tsg_theme.py` ตัวเดียว):** สร้างจาก template เปล่าของ python-pptx ⇒ theme Calibri ·
+footer วาดเอง ("THAI SUMMIT GROUP" เป็น Tahoma แต่ template = **Arial Rounded** · x 0.62 แต่ template 0.505) ·
+เลขหน้าเป็นข้อความตาย (template = field slidenum) · ปก: แถบรูปเลื่อนขวา 2.5" + บรรทัด/ขนาดไม่ตรง · divider ใช้รูปทรงคนละแบบ ·
+เงา + มุมมน (template ไม่มี) · ข้อความรองสี 555555 / กรอบ D9D9D9 อยู่นอก palette · รูปเป็นสำเนาบีบใหม่ (`photo_robots.png` ไม่ได้มาจาก template)
+
+**แก้แล้ว (ต้นเหตุ):** `build_base_template.py` ตัดฐานจาก template จริง → `tsg_assets/tsg_template_r01_base.pptx` (243 KB ·
+master/layout/theme/ฟอนต์ฝัง/footer เดิมเป๊ะ) + รูปต้นฉบับ `tsg_assets/tpl_*` · `tsg_theme.py` เปิดจากฐานนี้ · ปก/divider/ปิด/
+หัวเรื่อง/เลขหน้า ตำแหน่งตามตัวเลขที่ถอดจาก template · ไม่มีเงา/มุมมน · กรอบการ์ด = 0D3D14 1pt (แบบกล่อง Explanations ของ template) ·
+ข้อความรอง 0D0D0D · เส้น/แท่งอ่อน 80BF9B · ด่าน `pptx-built-on-template` ใน `regressionGuards`
+**สร้างใหม่แล้ว 9 เด็ค (พ.ย.–ธ.ค.):** ECM EVP · ECM Team · SPG PMO Prep · Platform Team · Platform Plan KPI + One-pager ·
+Workflow Rollout · TSIA Plan 2027 · TSIA OT↔Digitalization — **ผ่าน `pptx_check.py` + คำทุกคำในสไลด์เหมือนเดิม (ตรวจแบบนับคำ)**
+
+**ยังไม่ได้ทำ (รอตัดสิน):**
+- เด็ค ก.ย.–ต.ค. (Roadshow · Overview EN/TH · Prep · IT Migration · Cost Summary · Pull Loop · Store Coordination) + แผน 2027 ฉบับ 04/12
+  ยังเป็นธีมเดิม — เป็นฉบับที่นำเสนอไปแล้ว ยังไม่สร้างใหม่ · Store Coordination ไม่มีสคริปต์
+- **ขนาดฟอนต์:** template ใช้ เนื้อหา 16 · คำอธิบาย 14 · กราฟ 10–11 — เด็คเรายังมีข้อความ < 14pt ราว 60–85% ของข้อความ (ต่ำสุด 11)
+  แก้ได้ด้วยการลดเนื้อหาต่อหน้า/แตกหน้า ไม่ใช่ขยายฟอนต์ตรงๆ (จะล้นกล่อง)
+- **กติกาในหน้า Check list ของ template:** "ต้องเป็นภาษาอังกฤษ" · "ข้อความ ≤30–40% ของพื้นที่" — เด็คเราเป็นไทยเป็นหลัก (60–87%) และข้อความแน่น
+- palette ในหน้า Check list เขียนเขียว `#038C3E` แต่ข้อความทุกหน้าตัวอย่างใช้ `068734` — คงใช้ `068734` ตามของจริงในสไลด์
