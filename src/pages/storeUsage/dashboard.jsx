@@ -34,7 +34,7 @@ const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Number(n)) 
 const fmtTs = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const Chip = ({ tone, children }) => <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: toneDim(tone), color: toneVar(tone), whiteSpace: 'nowrap' }}>{children}</span>;
 const Sec = ({ title, right, children }) => (
-  <div style={{ ...card, display: 'grid', gap: 10, alignContent: 'start', minWidth: 0 }}>
+  <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', minWidth: 0 }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span style={head}>{title}</span><span style={{ flex: 1 }} />{right}</div>
     {children}
   </div>
@@ -69,7 +69,8 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
       let x = supabase.from('su_monthly').select('cost_center, item_id, month, used, closing').gte('month', `${year}-01`).lte('month', `${year}-12`);
       if (cc) x = x.eq('cost_center', cc);
       return x;
-    }).then(r => { if (alive) setHist({ key: hKey, rows: r.error ? [] : r.rows, err: r.error ? String(r.error) : '' }); });
+    }, { orderBy: ['cost_center', 'item_id', 'month'] })   // 🔴 08/12 su_monthly ไม่มีคอลัมน์ id (PK = cost_center+item_id+month) — ค่าเริ่มต้น orderBy 'id' ล้ม
+      .then(r => { if (alive) setHist({ key: hKey, rows: r.error ? [] : r.rows, err: r.error ? String(r.error) : '' }); });
     return () => { alive = false; };
   }, [year, cc, tick, hKey]);
   useEffect(() => {
@@ -158,7 +159,10 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {/* แถบช่วงเวลา + หน่วยงานที่เลือก */}
       <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px' }}>
+        {/* 08/12 user ตัดแถบเลือก CC (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · ✕ = กลับทั้งโรงงาน */}
         <b style={{ fontSize: 14 }}>{cc ? `CC ${cc}${ccName ? ` · ${ccName}` : ''}` : tr('ทั้งโรงงาน')}</b>
+        {cc ? <button type="button" className="pg-btn" style={{ height: 28 }} onClick={() => setCc('')}>✕ {tr('ดูทั้งโรงงาน')}</button>
+          : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · 🔍 ค้นหาบนหัวเพจ')}</span>}
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ช่วง')}</span>
         <select style={sel} value={year} onChange={e => setYear(e.target.value)} aria-label={tr('ปี')}>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
@@ -203,12 +207,12 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
 
         {/* ③ Top list */}
         <Sec title={`Top 10 · ${mon ? `${mShort[Number(mon) - 1]} ${year}` : year}`}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10, minWidth: 0 }}>
             {TOPS.map(t => {
               const list = tops[t.key];
               const price = t.key === 'dear' || t.key === 'cheap';
               return (
-                <div key={t.key} style={{ display: 'grid', gap: 3, alignContent: 'start' }}>
+                <div key={t.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 3, alignContent: 'start', minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 800 }}>{tr(t.title)} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{tr(t.note)}</span></div>
                   {(price ? loadingItems : loadingHist) ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>
                     : !list.length ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีข้อมูลในช่วงนี้')}</span>
@@ -216,7 +220,7 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
                       <div key={x.id} style={{ display: 'flex', gap: 6, fontSize: 12.5, alignItems: 'baseline' }} title={`MAT ${x.it.mat_no}`}>
                         <span style={{ width: 16, color: 'var(--muted)', textAlign: 'right' }}>{i + 1}</span>
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.it.name || x.it.mat_no}</span>
-                        <b style={{ fontVariantNumeric: 'tabular-nums' }}>{price ? `${fmt(x.it.unit_price)} ฿` : `${fmt(x.val, 0)} ฿`}</b>
+                        <b style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flexShrink: 0 }}>{price ? `${fmt(x.it.unit_price)} ฿` : `${fmt(x.val, 0)} ฿`}</b>
                       </div>
                     ))}
                 </div>
@@ -273,7 +277,7 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
                 <th style={{ ...th, textAlign: 'right' }}>{tr('หมด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ต่ำกว่า MIN')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('เกิน MAX')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('มูลค่าคงเหลือ')}</th>
               </tr></thead>
-              <tbody>{byCc.map(a => (
+              <tbody>{(qs ? byCc.filter(a => `${a.cc} ${a.dept}`.toLowerCase().includes(qs) || a.cc === cc) : byCc).map(a => (
                 <tr key={a.cc} onClick={() => setCc(a.cc === cc ? '' : a.cc)} aria-selected={a.cc === cc}
                   style={{ cursor: 'pointer', background: a.cc === cc ? 'var(--accent-dim)' : undefined }}>
                   <td style={td}><div style={{ fontWeight: 600 }}>{a.cc}</div>{a.dept && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{a.dept}</div>}</td>
