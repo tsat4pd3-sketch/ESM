@@ -47,11 +47,11 @@ async function getBotToken(): Promise<string | undefined> {
 }
 
 type Rule = {
-  enabled: boolean; chats: string[]; template?: string | null; label?: string; cast?: string;
+  enabled: boolean; chats: string[]; template?: string | null; label?: string; cast?: string; qaLine?: boolean;
 };
 async function loadRule(event: string): Promise<Rule | null> {
   const { data: r } = await supabase.from('notification_rules')
-    .select('is_enabled, channel_ids, channel_id, template, label, inapp_cast')
+    .select('is_enabled, channel_ids, channel_id, template, label, inapp_cast, inapp_qa_line')
     .eq('event_key', event).maybeSingle();
   if (!r) return null;                                  // ไม่มีในทะเบียน = ไม่รู้จัก
   const ids: string[] = Array.isArray(r.channel_ids) ? r.channel_ids as string[]
@@ -62,7 +62,8 @@ async function loadRule(event: string): Promise<Rule | null> {
     chats = [...new Set((chans ?? []).filter((c) => c.is_active && c.chat_id).map((c) => String(c.chat_id).trim()))];
   }
   return { enabled: r.is_enabled as boolean, chats, template: r.template as string | null, label: r.label as string,
-    cast: (r as { inapp_cast?: string }).inapp_cast || 'always' };
+    cast: (r as { inapp_cast?: string }).inapp_cast || 'always',
+    qaLine: (r as { inapp_qa_line?: boolean }).inapp_qa_line === true };
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -166,10 +167,25 @@ Deno.serve(async (req) => {
       const castAlways = (rule.cast || 'always') !== 'fallback';
       let ids: unknown[] = [];
       if (castAlways || !owners.length) {
-        const res = await supabase.rpc('notify_recipients',
-          { p_event: event, p_section: section, p_team: team, p_line: line });
-        if (res.error) throw res.error;
-        ids = res.data ?? [];
+        /* 🔬 QC ประจำไลน์ (`inapp_qa_line` · migration 20261207e_dt_qa_line_recipients_main)
+           เรื่องที่ทะเบียนเปิดไว้ = ผู้รับจำกัดที่ QC ที่ดูแลไลน์นั้น (`qa_inspector_scopes`) — ตัดสินใน DB ที่เดียว
+           ไลน์ที่ยังไม่ตั้ง QC = ผู้รับเดิม · RPC ล้ม = ถอยไป notify_recipients (ห้ามเงียบ) */
+        let done = false;
+        if (rule.qaLine && line) {
+          const q = await supabase.rpc('qa_line_recipients', { p_event: event, p_section: section, p_line: line });
+          if (q.error) console.error('qa_line_recipients', q.error.message);
+          else {
+            ids = (q.data ?? []).map((r: unknown) =>
+              typeof r === 'string' ? r : (r as { qa_line_recipients?: string })?.qa_line_recipients);
+            done = true;
+          }
+        }
+        if (!done) {
+          const res = await supabase.rpc('notify_recipients',
+            { p_event: event, p_section: section, p_team: team, p_line: line });
+          if (res.error) throw res.error;
+          ids = res.data ?? [];
+        }
       }
       /* 🔕 **คนที่กดเอง ไม่ต้องได้ alarm ของตัวเอง** (09/11 · feedback หน้างาน:
             "เรียกช่างแผนกอื่น แต่ตัวเองก็เห็น alarm")
