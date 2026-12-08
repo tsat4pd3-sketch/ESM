@@ -1,5 +1,18 @@
 # 🏬 บอร์ดสโตร์ (`/heijunka` → UnifiedStoreBoard) — ใครทำอะไร ตอนไหน ส่งให้ใคร (audit 2026-10-05)
 
+
+## 🏬 `/line-stock` จัดตามหน่วย (2026-12-08 · คำสั่ง user)
+
+user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → Raw · Semi · Pur · EDP → in · location · out* —
+*"เริ่มจาก Costcenter ส่วนงาน แผนก หน่วยงาน จากใหญ่ไปเล็ก"* · *"ส่วนที่ยังไม่เข้าข่าย นายเพิ่มอื่นๆ มาก่อน"*
+
+- แท็บ `?tab=` = **หน่วย** `raw · semi · pur · edp · other(อื่นๆ)` + ระดับแผนก `reqlog · sap · settings` · ขั้น `?fn=in|loc|out`
+- **ทะเบียนเดียว `src/utils/storeUnits.js`** — หน่วยไหนโชว์ตู้ไหน (`UNIT_BOARD`) · Location กรองพาร์ทด้วย `storeOfMat` (`STORE_UNITS[].mat`) ·
+  "อื่นๆ" (`OTHER_SECTIONS`: Stock ทั้งหมด · ตรวจนับ · คลังพัก · WIP ค้าง · ภาชนะ · ไลน์ใช้แล้วยังไม่ลงจ่าย · ใบไม่เข้ากลุ่ม · Monitoring)
+- 🔴 **ตู้ใหม่ในบอร์ด ops ต้องมีบ้านใน `UNIT_BOARD` หรือ `OTHER_BOARD`** (เทส `storeUnits.test.mjs` — ไม่มีบ้าน = ตู้หายจากจอ)
+- ตู้ 🛒 จัดซื้อ เป็นตู้เดียวทั้ง 3xx/5xx ⇒ โผล่ทั้ง Raw›In และ Pur›In (ใบเดียวกัน) · EDP ยังไม่มีทะเบียนสต๊อก ⇒ มีแค่ Out/In (ของที่อยู่ข้างนอก = โซนรอรับกลับในงานชุบ)
+- ลิงก์เก่า `?tab=out|in|stock|count|diff|wip|monitoring|sapview|sapstock` (&store=) → `legacyLineStockTarget()` · รันทุกครั้งที่ `?tab=` เปลี่ยน
+- บอร์ด/กฎ/ปุ่ม/ด่านเดิมทุกตัวไม่เปลี่ยน (ฝัง `HeijunkaKanban mode="ops"` เหมือนเดิม แค่แบ่งตู้ตามหน่วย)
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 

@@ -7,19 +7,17 @@
    · ไฟล์นี้ต้องเป็นข้อมูลล้วน (App.jsx import ตอนโหลดแอป — ห้าม import หน้า/ของหนัก)                                   */
 
 /* 📦 /line-stock — 16/11: Stock ขึ้นแท็บแรก · `perm` = สิทธิ์หน้าเดิมของแท็บนั้น (หน้ารวม piggyback 2 คีย์ใน canAccessPage) */
+/* 🏬 08/12 (คำสั่ง user "เริ่มจาก Costcenter ส่วนงาน แผนก หน่วยงาน จากใหญ่ไปเล็ก") — แท็บ = **หน่วยของแผนก Store**
+   แต่ละหน่วยแตก In / Location / Out (`?fn=` · ทะเบียน `utils/storeUnits.js`) · ของที่ไม่เข้าหน่วยไหน = "อื่นๆ"
+   · ลิงก์เก่า `?tab=out|in|stock|count|sap…` พาไปที่ใหม่ (`legacyLineStockTarget`) */
 export const LINE_STOCK_TABS = [
-  { key:'stock',      label: 'Stock',                  perm: 'page:/line-stock' },
-  /* 16/11 (คำสั่ง user) เลิกคำ ขาออก/ขาเข้า — คน W/H อ่านกลับด้าน · key out/in คงเดิม */
-  { key:'out',        label: 'ส่งของเข้าไลน์',          perm: 'page:/line-stock' },
-  { key:'in',         label: 'รับของเข้าคลัง',          perm: 'page:/line-stock' },
+  { key:'raw',        label: 'Raw',                     perm: 'page:/line-stock' },
+  { key:'semi',       label: 'Semi',                    perm: 'page:/line-stock' },
+  { key:'pur',        label: 'Pur',                     perm: 'page:/line-stock' },
+  { key:'edp',        label: 'EDP',                     perm: 'page:/line-stock' },
+  { key:'other',      label: 'อื่นๆ' },   // ไม่ใส่ perm = สิทธิ์หน้า (line-stock หรือ monitoring) · กรองรายส่วนข้างใน — คนที่มีแค่ Monitoring ยังเข้าได้เหมือนเดิม
   { key:'reqlog',     label: 'ประวัติเบิก-ส่ง',          perm: 'page:/line-stock' },   // ไลน์ขออะไร · สโตร์ส่งอะไร ย้อนหลังตามช่วงวัน (27/11)
-  { key:'monitoring', label: 'Monitoring แผน-สต๊อก',    perm: 'page:/monitoring' },
-  { key:'count',      label: 'ตรวจนับ/เฟิร์มยอด',       perm: 'page:/line-stock' },   // กระทบยอดขาออกที่หลุด + ตรวจนับทั้งคลัง (2026-09-23)
-  { key:'sap',        label: 'ค้างตัด SAP',             perm: 'page:/line-stock' },   // ใบที่ส่งถึงไลน์แล้วแต่ตัดจ่ายใน SAP ไม่ได้ (04/11)
-  { key:'diff',       label: 'คลังพัก/ผลต่าง',          perm: 'page:/line-stock' },   // รับไม่ครบ = ส่วนที่ขาดพักไว้ (05/11)
-  { key:'wip',        label: 'WIP ค้างระหว่างขั้น',      perm: 'page:/line-stock' },   // คนละเรื่องกับ 'คิวเติม WIP' ในบอร์ดคัมบัง
-  { key:'sapview',    label: 'เทียบตัดแบบ SAP',         perm: 'page:/line-stock' },   // FG×BOM แบบ SAP เทียบที่ ESM ตัดจริง (20/11)
-  { key:'sapstock',   label: 'เทียบยอด SAP (MB52)',     perm: 'page:/line-stock' },   // อัปโหลด MB52 เทียบยอดคงคลังรายสัปดาห์ (20/11)
+  { key:'sap',        label: 'SAP',                     perm: 'page:/line-stock' },   // ค้างตัด · เทียบตัด · MB52 (`?fn=`)
   { key:'settings',   label: 'ตั้งค่า',                 perm: 'page:/line-stock' },
 ];
 
