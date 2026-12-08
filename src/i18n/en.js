@@ -21624,6 +21624,16 @@ const EN = {
   'BOM เยอะเกินเพดาน — โหลดได้ไม่ครบ': 'BOM exceeds limit — loaded incompletely',
   'ใบล็อต': 'Lot slip',
   'ไม่อยู่ในรายการที่โหลด (ใบปิดไปนานแล้ว)': 'Not in loaded list (closed long ago)',
+  // 🗂️ /factory-map แท็บหลัก 8 หมวด (08/12)
+  'ยังไม่ต่อข้อมูล': 'not connected yet',
+  'แท็บย่อย': 'sub-tab',
+  'ของเสีย External': 'External defects',
+  'ใบ BBS รายเดือนต่อไลน์ (/daily-checker แท็บ BBS)': 'monthly BBS sheet per line (/daily-checker BBS tab)',
+  'ธง safety device รายหัวข้อตรวจ AM/PM (กำลังทำ)': 'safety-device flag per AM/PM check item (in progress)',
+  'เคลมลูกค้า (QA Claims)': 'customer claims (QA Claims)',
+  'ผลตรวจ AM ที่ไม่ผ่าน': 'failed AM check results',
+  'ผลตรวจ PM ที่ไม่ผ่าน': 'failed PM check results',
+  'แหล่งจ่ายน้ำ/ลม/ไฟ (utility)': 'water/air/power supply (utility)',
 };
 
 export default EN;

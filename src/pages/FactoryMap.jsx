@@ -149,7 +149,6 @@ const energyDelta = (s) => (s.kwhPrev ? deltaPct(s.kwh, s.kwhPrev) : null)
    ส่วนแท็บอื่นดูเรื่องของตัวเองพอ") — pure functions ระดับ module ให้ METRICS เรียกได้
    ⚠️ เกณฑ์ทุกตัว "ยืม" จาก metric เจ้าของเรื่อง (pace 95/80 · NG 20 · PM overdue/dueSoon · คน 80)
       ห้ามตั้งเกณฑ์ชุดใหม่ — ไม่งั้นแท็บรวมกับแท็บเจาะตอบไม่ตรงกัน */
-const HEALTH_RANK = { down: 4, bad: 3, ok: 2, good: 1, waiting: 1, idle: 0, nokpi: 0, unset: 0 };
 // โซนสนับสนุน (MTN/utility/คลัง/แม่พิมพ์) — ย้ายขึ้นมาจาก component (ใช้แค่ field บน st · pure)
 const facHealthOf = (st) => {
   if (st.storeZone) return st.storeZone.cat;   // 🏬 โซนคลัง: แดง "นิ่ง" = ต่ำกว่า Min/ล้นความจุ (งานคลังไม่ใช่ alarm เครื่องหยุด — ห้ามกระพริบ)
@@ -167,44 +166,6 @@ const facHealthTextOf = (st) => {
   if (st.pmDueSoon) return `PM ${tr("ใกล้ครบ")} ${st.pmDueSoon}`;
   return tr("🔧 ปกติ");
 };
-// ไลน์ผลิต — รวมทุกสัญญาณ เอาตัวแย่สุดตัดสินสี · ข้อความต้องบอก "เหตุผล" เสมอ ห้ามให้เดาจากสี
-const prodHealthSignals = (s) => {
-  const sig = [];
-  if (s.dtActive) sig.push({ cat: 'down', txt: `🔴 ${tr("หยุด")} ${fmtDtElapsed(s.dtOpenMin)}` });
-  if (s.supAtRisk) sig.push({ cat: 'down', txt: tr('⚠ utility ที่จ่ายไลน์กำลังซ่อม') });
-  else if (s.supTemp) sig.push({ cat: 'ok', txt: tr('🟡 utility ที่จ่ายไลน์ใช้ได้ชั่วคราว (รอของมาเปลี่ยน)') });
-  /* 04/12: ยอดผลิต(จังหวะ)/คน ยังไม่มี KPI ⇒ แท็บเจ้าของเรื่องเป็นเทา ⇒ ห้ามทำให้ไลน์เป็นแดง/เหลืองที่นี่ (คำสั่ง user ข้อ ข)
-     ของเสีย = สีเดียวกับแท็บของเสีย (KPI PPM) · ไม่มี KPI = ไม่ส่งสัญญาณ */
-  { const nc = kpiCatOf(s.ppm, s.ppmKpi); if (nc === 'bad' || nc === 'ok') sig.push({ cat: nc, txt: ngText(s) }); }
-  /* ⚠️ PM (ช่าง) กับ AM (ผลิตตรวจเอง) แยกกันเสมอ — คนละคนรับผิดชอบ รวมเป็นก้อนเดียวแล้วตอบไม่ได้ว่าใครต้องไปทำ
-     "กำลังทำ PM อยู่" ไม่ใช่ปัญหา แต่ต้องเห็นบนป้าย (ไม่งั้นคนอ่านคิดว่าไลน์หยุดเพราะเสีย) */
-  if (s.pmBusy) sig.push({ cat: 'good', txt: tr('🔧 กำลังทำ PM') });
-  if (s.pmOverdue) sig.push({ cat: 'bad', txt: `PM ${tr("เกิน")} ${s.pmOverdue}` });
-  else if (s.pmDueSoon) sig.push({ cat: 'ok', txt: `PM ${tr("ใกล้ครบ")} ${s.pmDueSoon}` });
-  // 🔴 แผนที่ไม่เคยตรวจ/ไม่รู้รอบ ≠ ปกติ (08/10 — JIG MTN 106 แผนเคยถูกนับเป็น "PM ปกติ" ทั้งที่ไม่เคยตรวจสักใบ)
-  //    07/12: ยังเขียนบนป้าย แต่ "ไม่มีรอบ = ตัดสินไม่ได้" ⇒ cat 'unset' ไม่ทำให้กรอบเหลือง (prodHealthCat ข้าม)
-  if (s.pmNever) sig.push({ cat: 'unset', txt: `PM ${tr("ไม่เคยตรวจ")} ${s.pmNever}` });
-  if (s.pmNoCycle) sig.push({ cat: 'unset', txt: `PM ${tr("ไม่ตั้งรอบ")} ${s.pmNoCycle}` });
-  /* 🏭 AM รายวัน — จาก "กะนี้ตรวจแล้วหรือยัง" (lib/dailyAmBoard.js) ไม่ใช่วันครบกำหนดของแผน (08/10) */
-  if (s.amDNg) sig.push({ cat: 'bad', txt: `AM ${tr("พบผิดปกติ")} ${s.amDNg}` });
-  else if (s.amDLate) sig.push({ cat: 'bad', txt: `AM ${tr("ยังไม่ตรวจ")} ${s.amDLate} (${tr("เกินเวลา")})` });
-  else if (s.amDWait) sig.push({ cat: 'ok', txt: `AM ${tr("รอตรวจ")} ${s.amDWait}` });
-  if (s.amOverdue) sig.push({ cat: 'bad', txt: `${tr("แผน AM เกิน")} ${s.amOverdue}` });
-  else if (s.amDueSoon) sig.push({ cat: 'ok', txt: `${tr("แผน AM ใกล้ครบ")} ${s.amDueSoon}` });
-  return sig.sort((a, b) => HEALTH_RANK[b.cat] - HEALTH_RANK[a.cat]);
-};
-const prodHealthCat = (s) => {
-  const top = prodHealthSignals(s).find(x => x.cat !== 'unset');   // ไม่ตั้งรอบ/ไม่เคยตรวจ ไม่ตัดสินสี (07/12)
-  if (!top) return s.hasOpen ? 'good' : 'idle';
-  return top.cat;
-};
-const prodHealthText = (s) => {
-  const sig = prodHealthSignals(s);
-  if (!sig.length) return s.hasOpen ? ("✓ " + tr("ปกติ")) : '⏸ ยังไม่เปิดกะ';
-  const t = sig.slice(0, 2).map(x => x.txt).join(' · ');
-  return sig.length > 2 ? `${t} +${sig.length - 2}` : t;   // เกิน 2 เหตุ = นับบอก ห้ามตัดเงียบ
-};
-
 /* 🛠️ PM ช่าง — ข้อความจากถังของ planDueBucket (lib/pmSchedule.js)
    🔴 "ปกติ" เขียนได้ต่อเมื่อทุกแผน **มีวันครบกำหนดและยังไม่ถึง** เท่านั้น · ไม่เคยตรวจ/ไม่ตั้งรอบ = ต้องเห็น ไม่ใช่เขียว (08/10) */
 const pmPlanText = (s) => {
@@ -255,20 +216,13 @@ const amDailyShort = (s) => {
 // อันดับ "แย่ก่อน" ของแผงจัดอันดับ — น้ำหนักเรียงตามความเร่งด่วนเดียวกับสี
 const amDailyRank = (s) => s.amDNg * 1e6 + s.amDLate * 1e4 + s.amOverdue * 1e3 + s.amDWait * 100 + s.amDueSoon * 10 + (!s.amDTotal && s.amTotal ? 1 : 0);
 
+const pendingMetric = (label, what, facilityNA = true) => ({
+  label, pending: true, worstFirst: true, facilityNA,
+  value: () => null, text: () => tr('ยังไม่ต่อข้อมูล'), short: () => '', cat: () => 'idle',
+  kpiNote: () => `${tr('ยังไม่ต่อข้อมูล')}: ${tr(what)}`,
+});
+
 const METRICS = {
-  /* 🚦 แท็บ default — ตอบ "ทั้งโรงงานปกติไหม" ในแวบเดียว: เขียวหมด = จบ · ผิดปกติ = สีตามเรื่องของมัน
-     + ข้อความบอกเหตุผล · โซนสนับสนุนโชว์ด้วย (นี่คือบ้านของภาพรวม) · แท็บอื่น = มุมเจาะรายเรื่อง */
-  health: {
-    label: 'ปกติ/ผิดปกติ', desc: true,
-    value: s => HEALTH_RANK[s.isFac ? facHealthOf(s) : prodHealthCat(s)] || 0,
-    cat: s => (s.isFac ? facHealthOf(s) : prodHealthCat(s)),
-    text: s => (s.isFac ? facHealthTextOf(s) : prodHealthText(s)),
-    short: s => {
-      if (s.isFac) return facHealthOf(s) === 'good' ? '' : facHealthTextOf(s);
-      const sig = prodHealthSignals(s);
-      return sig.length ? sig[0].txt : (s.hasOpen ? '✓' : '');
-    },
-  },
   /* ⚡ พลังงานไฟฟ้า — ทีมขอ "show ค่า kWh บริเวณ Line บนผัง อยากดูละเอียดค่อยกดเข้าไป"
      เฟส 1 ตัวเลขมาจากการกรอกมือรายเดือนที่ /energy → ป้ายต้องบอกที่มา ห้ามดูเหมือนค่าที่วัดสด
      สี = เทียบเดือนก่อน (ลดลง=เขียว) · ไม่มีฐานเทียบ = เทา ไม่ใช่เขียว
@@ -325,6 +279,7 @@ const METRICS = {
   },
   breakdown: {
     label: 'Downtime', worstFirst: true, desc: true, facilityNA: true,
+    facShow: true,   // 08/12: แท็บ ปกติ/ผิดปกติ ถูกถอด ⇒ โซนสนับสนุน (ใบซ่อม MO แม่พิมพ์ · สต็อกคลัง) ขึ้นที่ M/C status แทน
     // sidebar อันดับ = สะสมทั้งวันงาน (นอกแผน + รวมเวลาที่กำลังหยุด)
     value: s => s.dtMin,
     text: s => s.dtActive ? `🔴 ${tr("หยุด")} ${fmtDtElapsed(s.dtOpenMin)}` : s.dtMin > 0 ? `${s.dtMin} ${tr("นาที")}` : (s.hasOpen ? tr("ไม่มี") : ''),
@@ -351,12 +306,12 @@ const METRICS = {
   people: {
     // 👷 รวม "คน/เข้างาน" + "จุดงานเข้าประจำ" เป็นแท็บเดียว (2026-08-04 คำสั่ง user) —
     // ป้าย: คนมา/ทั้งหมด · จุดที่มีคนเข้าประจำ/จุดทั้งหมด · ⚠PPE — สี = ด้านที่แย่กว่า
-    label: 'คน & จุดงาน', worstFirst: false, facilityNA: true,
-    value: s => s.headTotal > 0 ? Math.round(s.present / s.headTotal * 100) : (s.stationTotal > 0 ? Math.round(s.stationFilled / s.stationTotal * 100) : null),
+    // 08/12 (คำสั่ง user): แท็บนี้ = อัตรามาทำงาน · "จุดงานเข้าประจำ" ย้ายไปแท็บย่อยของ 4M (METRICS.station)
+    label: 'อัตรามาทำงาน', worstFirst: false, facilityNA: true,
+    value: s => s.headTotal > 0 ? Math.round(s.present / s.headTotal * 100) : null,
     text: s => {
       const parts = [];
       if (s.headTotal > 0) parts.push(`${s.present}/${s.headTotal} ${tr("คน")} (${Math.round(s.present / s.headTotal * 100)}%)`);   // อัตรามาทำงาน (04/12)
-      if (s.stationTotal > 0) parts.push(`${s.stationFilled}/${s.stationTotal} ${tr("จุด")}`);
       if (s.ppeBad) parts.push(`⚠PPE ${s.ppeBad}`);
       return parts.join(' · ');
     },
@@ -364,8 +319,7 @@ const METRICS = {
     cat: s => (s.headTotal > 0 ? 'nokpi' : 'idle'),
     kpiNote: s => (s.headTotal > 0 ? NO_KPI_NOTE() : null),
     short: s => {
-      if (s.headTotal > 0) return `${s.present}/${s.headTotal}${s.ppeBad ? ` ⚠${s.ppeBad}` : ''}`;
-      return s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal}` : '';
+      return s.headTotal > 0 ? `${s.present}/${s.headTotal}${s.ppeBad ? ` ⚠${s.ppeBad}` : ''}` : '';
     },
   },
   /* 🛠️ PM ของ "ช่าง" เท่านั้น — AM (ผลิตตรวจเอง) ถูกแยกออกโดยตั้งใจ (คำสั่ง user 2026-08-26)
@@ -408,6 +362,23 @@ const METRICS = {
     text: fourMText, cat: fourMCat,
     short: s => { if (s.fourM == null) return ''; const t = fourMSum(s.fourM); return t.open ? `⚠ ${t.open}/${t.n}` : t.n ? `${t.n}` : ''; },
   },
+  /* 📍 จุดงานเข้าประจำ — แยกจากแท็บคน (08/12 · คำสั่ง user "จุดงาน ไว้ 4M") · ยังไม่มี KPI ⇒ เทา */
+  station: {
+    label: 'จุดงาน', worstFirst: false, facilityNA: true,
+    value: s => (s.stationTotal > 0 ? Math.round(s.stationFilled / s.stationTotal * 100) : null),
+    text: s => (s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal} ${tr("จุด")}` : ''),
+    cat: s => (s.stationTotal > 0 ? 'nokpi' : 'idle'),
+    kpiNote: s => (s.stationTotal > 0 ? NO_KPI_NOTE() : null),
+    short: s => (s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal}` : ''),
+  },
+  /* ⏳ แท็บย่อยที่ยังไม่ต่อข้อมูล (08/12 · user เลือก "จัดโครงก่อน ของใหม่เทา") — ทุกกรอบเทา + บอกว่ายังไม่ต่อ
+     ห้ามเดาสี · ต่อข้อมูลทีละตัวพร้อมเกณฑ์ที่ user เคาะ (📄 docs/modules/factory-master-map.md §08/12) */
+  bbs: pendingMetric('BBS', 'ใบ BBS รายเดือนต่อไลน์ (/daily-checker แท็บ BBS)'),
+  safetydev: pendingMetric('Safety device', 'ธง safety device รายหัวข้อตรวจ AM/PM (กำลังทำ)'),
+  ngext: pendingMetric('ของเสีย External', 'เคลมลูกค้า (QA Claims)'),
+  amfail: pendingMetric('AM fails', 'ผลตรวจ AM ที่ไม่ผ่าน'),
+  pmfail: pendingMetric('PM fails', 'ผลตรวจ PM ที่ไม่ผ่าน'),
+  mne: pendingMetric('M&E', 'แหล่งจ่ายน้ำ/ลม/ไฟ (utility)', false),
   supply: {
     // 🔗 Supply route — ไลน์ผลิต: utility จ่ายไลน์นี้ กำลังซ่อม = กระทบ · โซน facility: เครื่องในโซน down = กระทบไลน์ที่จ่าย
     label: 'Supply Route', worstFirst: true, desc: true,
@@ -425,6 +396,21 @@ const METRICS = {
     short: s => !s.supList.length ? '' : s.supAtRisk ? '⚠ ซ่อมอยู่' : s.supTemp ? '🟡 ชั่วคราว' : '',
   },
 };
+/* 🗂️ แท็บหลัก 8 หมวด + แท็บย่อย (08/12 · คำสั่ง user "ให้พอดีกับ obeya asakai")
+   แท็บย่อย = คีย์ METRICS (?metric= เดิม ⇒ ลิงก์จอวนหน้า/TV เดิมใช้ต่อได้) · หมวด = คำนวณจาก metric
+   ⚠️ ถอดแท็บ "ปกติ/ผิดปกติ" แล้ว (user: "แดงทั้งโรงงานแต่มันคนละเรื่อง") · ห้ามเติมกลับโดยไม่ถาม */
+const MAP_GROUPS = [
+  { key: 'safety', label: 'Safety', subs: [['bbs', 'BBS'], ['safetydev', 'Safety device']] },
+  { key: 'defects', label: 'Defects', subs: [['ng', 'Internal'], ['ngext', 'External']] },
+  { key: 'mc', label: 'M/C status', subs: [['breakdown', 'Breakdown'], ['amfail', 'AM fails'], ['pmfail', 'PM fails']] },
+  { key: 'oee', label: 'OEE', subs: [['oee', 'OEE'], ['productivity', 'Productivity']] },
+  { key: 'attend', label: 'Attendance', subs: [['people', 'อัตรามาทำงาน']] },
+  { key: 'fourm', label: '4M change', subs: [['fourm', 'Man · Machine · Material · Method'], ['station', 'จุดงาน']] },
+  { key: 'plan', label: 'Plan AM/PM', subs: [['pm', 'PM'], ['am', 'AM']] },
+  { key: 'others', label: 'Others', subs: [['mne', 'M&E'], ['supply', 'Supply Route'], ['energy', 'พลังงาน']] },
+];
+const groupOfMetric = (k) => MAP_GROUPS.find(g => g.subs.some(([sk]) => sk === k)) || MAP_GROUPS[2];
+const DEFAULT_METRIC = 'breakdown';   // 08/12 user: เปิดมาที่ M/C status
 
 const round = (v) => Math.round(v * 100) / 100;
 // convex hull (Andrew monotone chain) — ใช้วาด "กรอบแม่อัตโนมัติ" ล้อมกรอบไลน์ลูกทั้งหมด
@@ -625,7 +611,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   const [editing, setEditing] = useState(canEdit); // setup mode + มีสิทธิ์ → เข้าโหมดแก้เลย
   const [uploading, setUploading] = useState(false);
   const [aspect, setAspect] = useState(null);
-  const [metric, setMetric] = useState(() => { const c = urlParam('cycle'); const first = c && c !== '1' ? c.split(',')[0].trim() : null; return urlPick('metric', Object.keys(METRICS), Object.keys(METRICS).includes(first) ? first : 'health'); }); // ?metric= (จอวนหน้า · 15/10) // 🚦 default = ปกติ/ผิดปกติ (2026-08-26 คำสั่ง user) — เปิดมาตอบก่อนว่าทั้งโรงงานโอเคไหม
+  const [metric, setMetric] = useState(() => { const c = urlParam('cycle'); const first = c && c !== '1' ? c.split(',')[0].trim() : null; return urlPick('metric', Object.keys(METRICS), Object.keys(METRICS).includes(first) ? first : DEFAULT_METRIC); }); // ?metric= (จอวนหน้า · 15/10) // 🚦 default = ปกติ/ผิดปกติ (2026-08-26 คำสั่ง user) — เปิดมาตอบก่อนว่าทั้งโรงงานโอเคไหม
   const [showFac, setShowFac] = useState(() => urlBool('support', false)); // 🫥 เปิดดูโซนสนับสนุนชั่วคราวบน metric ผลิต (กดจากชิป)
   // แผงขวา: 'review' = สรุปทบทวนทั้งวัน (default · ประชุมผู้จัดการ) · 'live' = จัดอันดับสดตาม metric (เดิม)
   const [panelMode, setPanelMode] = useState(() => urlPick('panel', ['review', 'obeya', 'live'], 'review'));
@@ -726,13 +712,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   const wrapRef = useRef(null);
   const orbit = useMapOrbit(view3d && !editing, wrapRef);
   /* 🔁 วนมุมมองเอง (จอวนหน้า · 15/10 · user: "อยากโชว์แบบนี้ และวน tab ไปทีละเรื่อง")
-     ?cycle=health,oee,breakdown (หรือ ?cycle=1 = ทุกมุมมอง) · ?csec= วินาทีต่อมุมมอง (ค่าตั้งต้น 15)
+     ?cycle=breakdown,oee,ng (หรือ ?cycle=1 = ทุกมุมมอง) · ?csec= วินาทีต่อมุมมอง (ค่าตั้งต้น 15)
      มีคนกด/แตะจอ = หยุดวน (คนกำลังดูมุมนั้นอยู่) · โหมดแก้ผังไม่วน */
   const cycleList = useMemo(() => {
     const raw = urlParam('cycle');
     if (!raw) return [];
     const all = Object.keys(METRICS);
-    return raw === '1' ? all : raw.split(',').map(x => x.trim()).filter(k => all.includes(k));
+    return raw === '1' ? all.filter(k => !METRICS[k].pending) : raw.split(',').map(x => x.trim()).filter(k => all.includes(k));
   }, []);
   const cycleMs = urlNum('csec', 5, 600, 15) * 1000;
   const [cycleOn, setCycleOn] = useState(true);
@@ -2114,7 +2100,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   };
   const catColor = (name) => CAT[M.cat(stOf(name))];
   // โซน MTN/facility (metric ผลิต): default เขียว "ปกติ" ถ้าไม่มีเหตุผิดปกติ — แดง/ส้มเฉพาะเมื่อมีเครื่องซ่อม/PM ค้าง (คำสั่ง user)
-  // ตัวจริงย้ายไประดับ module (facHealthOf/facHealthTextOf — METRICS.health ใช้ร่วม) · alias คงชื่อเดิมให้ call site ทั้งไฟล์
+  // ตัวจริงย้ายไประดับ module (facHealthOf/facHealthTextOf — แท็บ M/C status ใช้กับโซนสนับสนุน) · alias คงชื่อเดิมให้ call site ทั้งไฟล์
   const facHealth = facHealthOf;
   const facHealthText = facHealthTextOf;
   /* 🎨 สี/ข้อความ "ของกรอบบนผัง" ต่อ metric — จุดเดียว (04/12 · user "การ์ดใช้สีเดียวกับกรอบ")
@@ -2144,9 +2130,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
        แล้วกล่องคลัง "เกิน Max" ไปโผล่บนแท็บ OEE — แท็บไหนต้องพูดแต่เรื่องของแท็บนั้น)
      ⚠️ สัญญาณผิดปกติไม่หายเงียบ — ยุบเป็นตัวนับ ⚠ บนชิป (title = รายชื่อ+อาการ) + กดชิปเปิดดูชั่วคราวได้
      · โหมดแก้ผังเห็นครบทุกกรอบ (ต้องแก้ได้) · metric ของโซนเอง (พลังงาน/PM/Supply Route) โชว์ปกติ */
-  const facHidden = (name) => !editing && !showFac && M.facilityNA && isFac(name);
+  const facHidden = (name) => !editing && !showFac && M.facilityNA && !M.facShow && isFac(name);
   const facZones = useMemo(() => {
-    if (editing || !M.facilityNA) return { all: [], warn: [] };
+    if (editing || !M.facilityNA || M.facShow) return { all: [], warn: [] };
     const all = regions.map(r => r.line_name).filter(n => isFac(n));
     const warn = all.filter(n => { const h = facHealth(stOf(n)); return h !== 'good' && h !== 'idle'; });
     return { all, warn };
@@ -2836,7 +2822,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between', marginBottom: 10,
             background: 'var(--card)', backgroundImage: `linear-gradient(${worst}14, ${worst}14)`, border: `1px solid ${worst}`, borderRadius: 'var(--r-lg)', padding: '10px 18px' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 30, fontWeight: 900, color: 'var(--text)', lineHeight: 1.15 }}>{tr(METRICS[metric]?.label)}</span>
+              <span style={{ fontSize: 30, fontWeight: 900, color: 'var(--text)', lineHeight: 1.15 }}>{tr(groupOfMetric(metric).label)} · {tr(METRICS[metric]?.label)}</span>
               <span style={{ fontSize: 22, fontWeight: 800, color: isReview ? 'var(--accent)' : 'var(--green)' }}>
                 {isReview ? `📅 ${tr("ยอดทั้งวัน")} ${fmtThaiDate(reviewDate)}` : tr("⚡ สดวันนี้")}
               </span>
@@ -2853,14 +2839,21 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         );
       })()}
       {/* แถวมุมมอง = แท็บเส้นใต้มาตรฐาน (TabBar · 06/11) — เดิมแคปซูลทาสี */}
-      <TabBar className="tv-hide" size="sm" style={{ marginBottom: 8 }} value={metric} onChange={setMetric}
-        tabs={Object.entries(METRICS).map(([k, m]) => ({ key: k, label: m.label }))}
+      <TabBar className="tv-hide" size="sm" style={{ marginBottom: 8 }} value={groupOfMetric(metric).key}
+        onChange={g => { const grp = MAP_GROUPS.find(x => x.key === g); if (grp) setMetric(grp.subs[0][0]); }}
+        tabs={MAP_GROUPS.map(g => ({ key: g.key, label: g.label }))}
         right={cycleList.length > 1 && (
           <button type="button" className="pg-btn" onPointerDown={e => e.stopPropagation()} onClick={() => setCycleOn(v => !v)} title={tr('วนมุมมองอัตโนมัติ (ตั้งจากจอวนหน้า)')}
             style={{ height: 28, fontSize: 12, position: 'relative', color: cycleOn ? 'var(--accent)' : undefined }}>
             {cycleOn ? `${tr("วนมุมมอง")} · ${cycleList.indexOf(metric) + 1}/${cycleList.length}` : tr("วนมุมมอง (หยุด)")}<ToggleDot on={cycleOn} />
           </button>
         )} />
+      {groupOfMetric(metric).subs.length > 1 && (
+        <div className="tv-hide" style={{ marginBottom: 8 }}>
+          <Segmented size="sm" label={tr('แท็บย่อย')} value={metric} onChange={setMetric}
+            options={groupOfMetric(metric).subs.map(([k, l]) => ({ value: k, label: METRICS[k].pending ? `${l} (${tr('ยังไม่ต่อข้อมูล')})` : l }))} />
+        </div>
+      )}
       {/* จอคอม/TV = บรรทัดเดียวเสมอ (ชิปยาวหดเป็น … · เต็มอยู่ใน title) ⇒ ความสูงไม่เปลี่ยนตามแท็บ · มือถือ wrap ตามเดิม (index.css .fm-chips) */}
       <div className={isMobile ? undefined : 'fm-chips'} style={{ display: 'flex', gap: 8, flexWrap: isMobile ? 'wrap' : 'nowrap', alignItems: 'center', minHeight: 30, marginBottom: 12, ...(tv ? { zoom: 1.6 } : {}) }}>
         {/* ⚡ พลังงานเป็นข้อมูล "รายเดือน" ไม่ใช่ live เหมือน metric อื่นบนจอนี้ — ต้องประกาศเดือนเสมอ
@@ -3715,7 +3708,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   → ตัดแถวที่ N/A ออก แล้ว **บอกด้วยบรรทัดเดียวว่าตัดอะไรไป** (ห้ามหายเงียบ) */}
               {/* 🎯 การ์ด hover ตอบเฉพาะเรื่องของแท็บที่เลือก (2026-10-16 · user "hover ควรโชว์เรื่องที่เกี่ยวกับ tab
                   ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ") — แท็บ health = รวมทุกเรื่อง */}
-              {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && (metric === 'health' || k === metric)).map(([k, m]) => {
+              {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && k === metric).map(([k, m]) => {
                 const c = CAT[boxCatOf(m, st)]; const t = boxTextOf(m, st); const dayT = dayTextOf(m, st); const kN = kpiNoteFor(m, st); const isCur = k === metric;
                 return (
                   <div key={k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
@@ -3749,23 +3742,21 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 );
               })}
             </div>
-            {metric !== 'health' && st.isFac && M.facilityNA && (
+            {st.isFac && M.facilityNA && M.facShow && (
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: CAT[facHealth(st)].color }}>
+                {st.die ? tr("🔨 โซนคลังแม่พิมพ์") : tr("🔧 โซนระบบสนับสนุน")} · {facHealthText(st) || '—'}
+              </div>
+            )}
+            {st.isFac && M.facilityNA && !M.facShow && (
               <div style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>
                 {st.die ? tr("🔨 โซนคลังแม่พิมพ์") : tr("🔧 โซนระบบสนับสนุน")} {tr('— ไม่ใช่ไลน์ผลิต จึงไม่มีเรื่อง')} {tr(M.label)}
               </div>
             )}
-            {metric !== 'health' && (
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.4 }}>
-                {tr("แสดงเฉพาะเรื่อง")} {tr(M.label)} {tr('· ดูทุกเรื่องที่แท็บ')} {tr(METRICS.health.label)}
-              </div>
-            )}
-            {st.isFac && metric === 'health' && (
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.4 }}>
-                {st.die ? tr("🔨 โซนคลังแม่พิมพ์") : tr("🔧 โซนระบบสนับสนุน (utility)")} — {tr("ไม่ใช่ไลน์ผลิต จึงไม่มี")} {Object.values(METRICS).filter(m => m.facilityNA).map(m => m.label.replace(/^\S+\s/, '')).join(' / ')}
-              </div>
-            )}
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.4 }}>
+              {tr("แสดงเฉพาะเรื่อง")} {tr(M.label)}
+            </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 9, textAlign: 'center', fontWeight: 700 }}>
-              {tr("คลิกเพื่อดูรายละเอียด")}{tr(M?.label) && metric !== 'health' ? ` ${tr("เรื่อง")} ${tr(M.label)}` : ''} + {tr("ผังของไลน์")}
+              {tr("คลิกเพื่อดูรายละเอียด")}{tr(M?.label) ? ` ${tr("เรื่อง")} ${tr(M.label)}` : ''} + {tr("ผังของไลน์")}
             </div>
           </div>
         );
@@ -3873,7 +3864,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       ? <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('⚡ วันนี้ (สด)')}</span>
                       : tr("สรุปทั้งวัน")} · {fmtThaiDate(storyDate)}{kids.length ? ` · ${tr("รวม")} ${kids.length} ${tr("ไลน์ย่อย")}` : ''}{s?.sessionCount ? ` · ${s.sessionCount} ${tr("กะ")}` : ''}
                   </div>
-                  {metric !== 'health' && (
+                  {(
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6, fontSize: 12 }}>
                       <span style={{ color: 'var(--text2)', fontWeight: 700 }}>{storyAll ? tr("แสดงทุกเรื่อง") : `${tr("แสดงเฉพาะเรื่อง")} ${tr(M.label)}`}</span>
                       <button onClick={() => setStoryAll(v => !v)} style={{ ...miniTab(storyAll), fontSize: 11.5, padding: '3px 10px' }}>
@@ -4347,7 +4338,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 {/* โซน utility ตัด metric ผลิตออกเหมือนการ์ด hover — ไม่โชว์ช่อง "Facility" เปล่าๆ 5 ใบ */}
                 {/* 🎯 การ์ด hover ตอบเฉพาะเรื่องของแท็บที่เลือก (2026-10-16 · user "hover ควรโชว์เรื่องที่เกี่ยวกับ tab
                   ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ") — แท็บ health = รวมทุกเรื่อง */}
-              {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && (metric === 'health' || k === metric)).map(([k, m]) => {
+              {Object.entries(METRICS).filter(([k, m]) => !(st.isFac && m.facilityNA) && k === metric).map(([k, m]) => {
                   const cat = boxCatOf(m, st); const meta = CAT[cat]; const txt = boxTextOf(m, st); const dayT = dayTextOf(m, st); const kN = kpiNoteFor(m, st);
                   return (
                     <div key={k} style={{ background: 'var(--bg3-surf)', border: `1px solid ${tint(meta.color, 'line')}`, borderLeft: `3px solid ${meta.color}`, borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
