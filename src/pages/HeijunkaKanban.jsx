@@ -617,9 +617,21 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   /* หมายเหตุ ledger บอกไลน์ที่ใช้เสมอเมื่อคลังที่ตัดเป็นคนละที่ — สอบกลับได้ว่าของไปใช้ที่ไหน */
   const usedAtNote = (loc, line) => (line && loc !== line ? ` · ${tr("ใช้ที่")} ${line}` : '');
 
-  const advanceLot = async (lot, next) => {
+  /* 📥 08/12 (คำสั่ง user "มีปุ่ม ยอดไม่ตรง เพื่อปรับยอด เหมือน รอรับเข้า, จัดซื้อ"):
+     `adj = { qty, reason }` = ยอดที่นับได้จริงตอนรับเข้าสโตร์ (ไม่ส่ง = ขนาดล็อตเต็ม เหมือนเดิม)
+     · เปลี่ยนเฉพาะแถว `issue` เข้าคลัง · ตัดวัตถุดิบตามใบเบิกเหมือนเดิม (ใช้ไปแล้วจริงไม่ว่าได้ของกี่ชิ้น)
+     · เหตุผลบังคับเมื่อยอดต่างจากล็อต · เก็บไว้ใน note ของ ledger (ไม่มีคอลัมน์ใหม่) */
+  const advanceLot = async (lot, next, adj = null) => {
     if (!opsGuard()) return;   // 🔴 /heijunka = monitor · เขียนได้เฉพาะโหมด ops (/line-stock)
     if (lot.status === next) return;
+    const lotQty = Number(lot.lot_qty) || 0;
+    const recvQty = adj ? Number(adj.qty) : lotQty;
+    if (adj) {
+      if (next !== 'done') return;
+      if (adj.qty === '' || !Number.isFinite(recvQty) || recvQty < 0 || !Number.isInteger(recvQty)) { toast.error(tr('กรอกยอดที่นับได้เป็นจำนวนเต็ม 0 ขึ้นไป')); return; }
+      if (recvQty !== lotQty && !String(adj.reason || '').trim()) { toast.error(tr('ยอดไม่ตรงกับขนาดล็อต — ต้องใส่เหตุผล')); return; }
+    }
+    const diffNote = adj && recvQty !== lotQty ? ` · ${tr("ยอดไม่ตรง")}: ${tr("ล็อต")} ${lotQty} ${tr("นับได้")} ${recvQty} — ${String(adj.reason).trim()}` : '';
     if (!okToOperate(lot?.line_name, 'ใบล็อตของไลน์นี้')) return;
     setPullBusy(lot.id);
     try {
@@ -669,8 +681,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               if (!destLoc) {
                 throw new Error(`ยังไม่ได้ตั้งคลังปลายทางของ ${lot.child_mat_no} — ไปตั้งที่ Stock Management › ตั้งค่า › กฎรับเข้า แล้วกดรับใหม่`);
               }
-              txns.push({ line_name: destLoc, mat_no: lot.child_mat_no, part_name: lot.part_name, qty: lot.lot_qty,
-                type: 'issue', work_date: wd, note: `auto: ${tr("รับ child เข้า")} ${destLoc} (${tr("ล็อต")} ${lot.lot_qty} · ${tr("ผลิตที่")} ${lot.source_line})`, created_by: fullName || 'สโตร์' });
+              if (recvQty > 0) txns.push({ line_name: destLoc, mat_no: lot.child_mat_no, part_name: lot.part_name, qty: recvQty,
+                type: 'issue', work_date: wd, note: `auto: ${tr("รับ child เข้า")} ${destLoc} (${tr("ล็อต")} ${lot.lot_qty} · ${tr("ผลิตที่")} ${lot.source_line})${diffNote}`, created_by: fullName || 'สโตร์' });
             }
             // (2) ตัดสต็อกวัตถุดิบตามใบเบิก **ที่ยังไม่ถูกจ่าย** — query สดจาก DB ห้ามใช้ state
             //    (state เคยโหลดแค่ 400 แถวล่าสุด: ใบเบิกของล็อตเก่าหลุดหน้าต่าง = ถูกมาร์ค issued
@@ -719,7 +731,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       // toast ตามจริง: เติมสต็อกเฉพาะเมื่อมี source_line (ผลิตเองแล้วของกลับเข้าสโตร์)
       /* ข้อความต้องตรงกับสิ่งที่เกิดขึ้นจริง — ปิดล็อตโดยไม่ลงสต็อก ห้ามขึ้นว่า "สต็อก +N" */
       toast.success(next === 'done'
-        ? (destLoc ? `📥 ${tr("รับเข้า")} ${destLoc} · ${lot.child_mat_no} ${tr("สต็อก")} +${lot.lot_qty}`
+        ? (destLoc ? `📥 ${tr("รับเข้า")} ${destLoc} · ${lot.child_mat_no} ${tr("สต็อก")} +${recvQty}${recvQty !== lotQty ? ` (${tr("ล็อต")} ${lotQty})` : ''}`
           : `✅ ${tr("ปิดใบล็อต")} ${lot.child_mat_no} — ${tr("ของเข้าคลังทางคิว \"รอรับเข้า\" ไม่ลงสต็อกซ้ำที่นี่")}`)
         : (next === 'producing' ? `📤 ${tr("ปล่อย")} ${lot.child_mat_no} ${tr("เข้าไลน์")} ${lot.source_line || ''} ${tr("แล้ว")}` : `${tr("อัปเดตล็อต")} ${lot.child_mat_no} → ${next}`));
       await loadPull();
