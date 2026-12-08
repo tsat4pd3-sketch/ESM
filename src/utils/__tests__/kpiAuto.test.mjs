@@ -14,6 +14,11 @@ const roll = {
     { m: '2026-09', team: 'maintenance', closed: 17, on_target: 1, no_target: 1 },
     { m: '2026-07', team: 'maintenance', closed: 1, on_target: 1, no_target: 0 },
   ],
+  sat: [
+    { m: '2026-09', team: 'jig_maintenance', n: 4, score_sum: 54, full_sum: 60 },     // 4 ใบ × 5 ด้าน × 3 = 60 → 90%
+    { m: '2026-09', team: 'maintenance', n: 10, score_sum: 120, full_sum: 150 },
+    { m: '2026-08', team: 'jig_maintenance', n: 1, score_sum: 12, full_sum: 12 },     // ให้ 4 ด้าน (เว้น 1) เต็ม 12 → 100%
+  ],
   dt: [
     { m: '2026-09', kind: 'jig', events: 421, breakdown_min: 5025 },
     { m: '2026-09', kind: 'machine', events: 50, breakdown_min: 600 },
@@ -270,3 +275,21 @@ test('🔴 ธงไม่แตะเลขทางการ — mbd/mtbf/mttr
   assert.equal(withFlag.mtbf, noFlag.mtbf);
   assert.equal(withFlag.breakdown_hr, noFlag.breakdown_hr);
 });
+
+test('⭐ 08/12 Internal Satisfaction = Σ คะแนน ÷ Σ เต็ม × 100 ต่อทีม · เดือนไม่มีใบให้คะแนน = null · ไม่ระบุทีม = รวมทุกทีม', () => {
+  const { months } = mtnAutoSeries(roll, 2026, JIG);
+  const s9 = months.find(x => x.k === '2026-09');
+  assert.equal(Math.round(s9.internal_sat * 10) / 10, 90);
+  assert.equal(s9.sat_n, 4);
+  assert.equal(months.find(x => x.k === '2026-08').internal_sat, 100);
+  assert.equal(months.find(x => x.k === '2026-07').internal_sat, null);
+  assert.equal(months.find(x => x.k === '2026-08').hasData, true);    // มีคะแนน = มีข้อมูล แม้ไม่มี downtime
+  const all = mtnAutoSeries(roll, 2026, null).months.find(x => x.k === '2026-09');
+  assert.equal(Math.round(all.internal_sat * 10) / 10, Math.round((174 / 210) * 1000) / 10);
+  assert.equal(autoKpiOfName('Internal Satisfaction')?.key, 'internal_sat');
+  assert.equal(autoKpiOfName('Internal  satisfaction %')?.key, 'internal_sat');
+  assert.equal(autoUnitMismatch('Internal Satisfaction', '%'), null);
+  assert.match(autoDetailText(s9, 'internal_sat'), /ประเมิน 4 ใบ · 54\/60 คะแนน/);
+  assert.equal(toRowUnit(90, 'internal_sat', '%'), 90);
+});
+
