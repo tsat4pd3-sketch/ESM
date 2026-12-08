@@ -210,6 +210,64 @@ T.text(s, LX, gy, 12.35, 0.62, [[("G1 (สิ้น มิ.ย.) = ซ้อม�
                                 [("G2 (สิ้น ธ.ค.) = นำร่องผ่าน UAT + ใช้จริงต่อเนื่อง → จึงเริ่มรอบ 2028", {"sz": 11, "c": GREY})]], sa=1)
 notes(s, "แผนรายเดือนแยกสามสาย เพิ่มแถวสีเทาที่ทำร่วมกับทีมอื่น คือข้อตกลงกับทีม OT กติกาจัดลำดับงาน Holding กับ SPG และการตัดสิน Build vs Buy ของ E-workflow กับ HCM สาย Dev สีเขียวเข้มทำฐานรากครึ่งปีแรกจนผ่าน G1 สาย SPG Support เริ่มคู่ขนานได้เลย เพราะเทมเพลตข้อมูลพร้อมแล้ว โรงงานนำร่องเก็บข้อมูลไปพร้อมกับที่ Dev ทำฐานราก พอผ่าน G1 ค่อยนำข้อมูลเข้าระบบจริงและ go-live ไตรมาสสุดท้ายเริ่มฝึก SU รุ่นสองและเก็บข้อมูลของรอบ 2028 เพื่อให้ปีถัดไปเริ่มได้ทันที")
 
+# ── 5b Roadmap 2027–2029 (08/12 · user: นับเป็นบริษัท · ~40 บริษัท ต้องจบภายใน 2029 ไม่ถึง 2030) ──
+# ตัวเลขคิดจาก playbook ~6 เดือน/บริษัท: 37 บริษัทหลังนำร่อง เริ่ม P0 ต.ค. 2027 → มิ.ย. 2029 (21 เดือน)
+# = เริ่มเฉลี่ย ~1.8 บริษัท/เดือน · จบปี 2028 ≈ เริ่ม ต.ค.27–มิ.ย.28 (9 เดือน) ≈ 16 · จบปี 2029 ≈ 21 · ระหว่างทำพร้อมกัน ≈ 1.8×6 ≈ 10
+s = content("Rollout Roadmap 2027–2029: All ~40 Companies by End of 2029",
+            "Counted by company · derived from the 6-phase playbook (~6 months per company) · to be confirmed after the pilot")
+LX, LW = 0.5, 3.4
+QW = (12.85 - LX - LW) / 12
+X0 = LX + LW
+Y0 = 1.5
+for yi, yr in enumerate(["2027", "2028", "2029"]):
+    x = X0 + yi * 4 * QW
+    T.rect(s, x, Y0, 4 * QW - 0.03, 0.32, fill=GREEN_D)
+    T.text(s, x, Y0, 4 * QW, 0.32, [[(yr, {"sz": 12, "b": True, "c": WHITE})]], align=C, anchor=MID)
+    for q in range(4):
+        T.text(s, x + q * QW, Y0 + 0.32, QW, 0.26, [[(f"Q{q + 1}", {"sz": 11, "c": GREY})]], align=C, anchor=MID)
+# (ผู้ทำ, งาน, [(เริ่มไตรมาส, จบไตรมาส, สี)])  — ไตรมาส 0 = 2027 Q1
+rows = [("Dev", "ฐานราก + แยกข้อมูลรายบริษัท", [(0, 2, GREEN_D)]),
+        ("SU", "นำร่อง 3 บริษัท (ต่าง SPG)", [(2, 4, ORANGE)]),
+        ("SU", "รอบ 2028: ~16 บริษัท", [(3, 8, GREEN)]),
+        ("SU", "รอบ 2029: ~21 บริษัท", [(6, 12, GREEN)]),
+        ("SU", "หลักสูตร SU รุ่น 1 · 2 · 3", [(0, 1, ORANGE), (3, 4, ORANGE), (5, 6, ORANGE)]),
+        ("Dev", "backlog · ปรับโมดูล · ซัพพอร์ตด่านสอง", [(2, 12, BORDER)])]
+RH = 0.42
+ry0 = Y0 + 0.66
+for i, (who, lab, bars) in enumerate(rows):
+    y = ry0 + i * RH
+    if i % 2 == 0:
+        T.rect(s, LX, y, 12.35, RH, fill=GREEN_TINT)
+    T.text(s, LX + 0.05, y, 0.5, RH, [[(who, {"sz": 11, "b": True, "c": ORANGE if who == "SU" else GREEN})]], anchor=MID)
+    T.text(s, LX + 0.55, y, LW - 0.6, RH, [[(lab, {"sz": 11, "b": True, "c": GREEN_D})]], anchor=MID)
+    for a, b, c in bars:
+        T.rect(s, X0 + a * QW + 0.03, y + 0.11, (b - a) * QW - 0.06, RH - 0.22, fill=c, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+for yi in range(1, 3):
+    T.rect(s, X0 + yi * 4 * QW - 0.01, Y0 + 0.32, 0.02, 0.34 + len(rows) * RH, fill=BORDER)
+# ด่าน: G1 กลางปี 27 (แถวฐานราก) · G2 สิ้นปี 27 (แถวนำร่อง) · G3 สิ้นปี 28 · G4 สิ้นปี 29
+# ป้ายวางขวาของ ◆ (ช่องว่าง) · G4 ชิดขอบสไลด์ = ป้ายขาวในแท่ง
+for qx, lab, row in [(2, "G1", 0), (4, "G2", 1), (8, "G3", 2), (12, "G4", 3)]:
+    x = X0 + qx * QW
+    yy = ry0 + row * RH
+    T.rect(s, x - 0.12, yy + 0.09, 0.24, 0.24, fill=ORANGE, shape=MSO_SHAPE.DIAMOND)
+    if qx < 12:
+        T.text(s, x + 0.14, yy + 0.03, 0.5, 0.36, [[(lab, {"sz": 11, "b": True, "c": ORANGE})]], anchor=MID)
+    else:
+        T.text(s, x - 0.7, yy + 0.03, 0.5, 0.36, [[(lab, {"sz": 11, "b": True, "c": WHITE})]], align=PP_ALIGN.RIGHT, anchor=MID)
+# จำนวนบริษัทที่ใช้งานจริง (สะสม) ต่อปี
+cy = ry0 + len(rows) * RH + 0.12
+for yi, (yr, add, cum) in enumerate([("2027", "3", "3"), ("2028", "+~16", "~19"), ("2029", "+~21", "~40")]):
+    x = X0 + yi * 4 * QW + 0.05
+    T.rect(s, x, cy, 4 * QW - 0.13, 0.78, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+    T.text(s, x, cy + 0.02, 4 * QW - 0.13, 0.45, [[(add, {"sz": 22, "b": True, "c": ORANGE}), ("  companies live", {"sz": 12, "b": True, "c": GREEN_D})]], align=C, anchor=MID)
+    T.text(s, x, cy + 0.45, 4 * QW - 0.13, 0.3, [[(f"สะสม {cum} บริษัท ณ สิ้นปี {yr}", {"sz": 11, "c": GREY})]], align=C, anchor=MID)
+T.text(s, LX, cy, LW - 0.1, 0.78, [[("Live companies", {"sz": 13, "b": True, "c": GREEN_D})], [("(cumulative)", {"sz": 11, "c": GREY})]], anchor=MID, sa=0)
+ky = cy + 0.9
+T.text(s, LX, ky, 12.35, 1.0, [[("What it takes to finish in 2029:  ", {"sz": 12, "b": True, "c": GREEN_D}),
+                                ("เริ่ม P0 เฉลี่ย ~2 บริษัท/เดือน ตั้งแต่ ต.ค. 2027 · บริษัทสุดท้ายเริ่ม P0 ไม่เกิน มิ.ย. 2029 · ระหว่างขึ้นระบบพร้อมกัน ~10 แห่ง (go-live/ขยาย ~4–5)", {"sz": 11, "c": GREY})],
+                               [("SU ครบทุก SPG ภายในปี 2027 · ถ้านำร่องพบว่าเกิน 6 เดือน/บริษัท = เพิ่ม SU ไม่ใช่เลื่อนปี · ด่าน G3 สิ้นปี 2028: ถ้าใช้จริงไม่ถึง ~19 บริษัท ต้องปรับแผนรอบ 2029", {"sz": 11, "c": GREY})]], sa=3)
+notes(s, "ภาพรวมสามปี นับเป็นบริษัท ประมาณสี่สิบบริษัท ปีแรกนำร่องสามบริษัท จากนั้นอีกสามสิบเจ็ดบริษัทต้องเริ่มขั้นเตรียมตั้งแต่ตุลาคม 2027 ไปจนบริษัทสุดท้ายเริ่มไม่เกินมิถุนายน 2029 เพราะแต่ละบริษัทใช้ราวหกเดือน เท่ากับต้องเริ่มเดือนละประมาณสองบริษัท และจะมีราวสิบบริษัทที่อยู่ระหว่างทางพร้อมกัน ภาระหลักจึงอยู่ที่ SPG Support Team ซึ่งต้องครบทุก SPG ภายในปี 2027 ตัวเลขทั้งหมดคำนวณจากระยะเวลาประมาณการใน playbook ต้องยืนยันหลังนำร่อง และมีด่านปลายปี 2028 ไว้ตรวจว่ายังอยู่ในเส้นทางหรือไม่")
+
 # ── 6 playbook phase ──
 PH = [("P0", "Prepare", "~2 weeks", ["ประเมินความพร้อม (คน · เน็ต · อุปกรณ์)", "แต่งตั้ง SU + % เวลา", "kick-off กับผู้บริหารโรงงาน"]),
       ("P1", "Collect baseline data", "~4 weeks", ["กรอกเทมเพลต 30 ชีท A → E", "รูปพนักงาน · ผังไลน์", "วัด baseline ก่อนใช้ระบบ"]),
