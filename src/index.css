@@ -283,6 +283,11 @@ body.esm-tv-shell .filter-bar { display: none !important; }
 }
 /* แถวหัวที่พับข้อย่อยได้ (Sub bar 27/11) = <button class="nav-link"> — ล้างหน้าตาปุ่มของเบราว์เซอร์ · hover ยังชนะ (.nav-link:hover เจาะจงกว่า) */
 button.nav-link { width: 100%; border: none; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+/* 🖱️ แผงหมวด desktop (08/12): พื้น hover ย้ายไปที่แถบไหล `.nav-hov-slide` (App.jsx) — ปิดพื้นรายแถวไม่ให้ซ้อน 2 ชั้น
+   · อุปกรณ์ไม่มีเมาส์ = ไม่มีแถบไหล (ซ่อน) */
+.nav-hov-box .nav-link:hover { background: transparent; }
+.nav-hov-box .nav-sub:hover { color: var(--accent); }
+@media (hover: none) { .nav-hov-slide { display: none; } }
 
 /* ─── Card ─────────────────────────────────────────────────────── */
 .card {

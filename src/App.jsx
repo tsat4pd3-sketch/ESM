@@ -3,7 +3,7 @@ import { fmtDateTime } from './utils/dateFormat';
 import { motion } from 'framer-motion';
 import TabBody from './components/TabBody';   // 24/11: เปลี่ยนหน้าแบบมีจังหวะ (รีล CRM V10)
 import Skeleton from './components/Skeleton';
-import { railPill, markView } from './utils/motion';   // 18/11: pill เมนู "ไหล" ไปตำแหน่งใหม่ (นิ่งเองบน TV / reduced-motion)
+import { railPill, markView, motionOff } from './utils/motion';   // 18/11: pill เมนู "ไหล" ไปตำแหน่งใหม่ (นิ่งเองบน TV / reduced-motion)
 import tsLogo from './assets/TS logo transparent.png';   // splash: พื้นโปร่งใส (06/11)
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from './supabaseClient';
@@ -605,6 +605,19 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   const [panel, setPanel] = useState(null);
   /* 🗂️ ข้อย่อยในแผง (24/11 · คำสั่ง user): กาง/ซ่อนรายเมนู · ไม่เคยกด = กางเฉพาะเมนู/แท็บของหน้าที่เปิดอยู่ */
   const [subOpen, setSubOpen] = useState({});
+  /* 🖱️ 08/12 (user: "เมาส์ชี้ แถบเงาไม่วิ่งตามหัวข้อที่ชี้"): แถบไฮไลต์ "ไหล" ตามแถวที่เมาส์ชี้ในแผงหมวด
+     ชิ้นเดียวทั้งแผง (เดิม hover = พื้นกะพริบติด/ดับรายแถว) · เฉพาะเมาส์ (`hover:hover`) · นิ่งบน TV/reduced-motion
+     แถวที่ไหลถึงได้ = `.nav-link` และข้อย่อย `.nav-sub` ภายใน `[data-hov-row]` */
+  const [hov, setHov] = useState(null);
+  const onHovMove = (e) => {
+    const box = e.currentTarget;
+    const row = e.target.closest?.('.nav-link, .nav-sub');
+    if (!row || !box.contains(row) || !row.closest('[data-hov-row]')) { if (hov) setHov(null); return; }
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const top = r.top - b.top + box.scrollTop, left = r.left - b.left;
+    if (hov && hov.top === top && hov.left === left && hov.h === r.height && hov.w === r.width) return;
+    setHov({ top, left, h: r.height, w: r.width });
+  };
   /* คิวงานของฉัน — โหลดที่นี่เพราะ **badge ต้องมีเลขแม้แผงปิดอยู่** (กฎอยู่ MyQueuePanel.jsx) */
   const myQueue = useMyQueue(panel === '__me');
   const pinnedRef = useRef(pinned);
@@ -930,7 +943,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               const label = tr(t.label);
               return (
                 <Link key={t.key} to={`${item.to}?${reg.param}=${encodeURIComponent(t.key)}`} onClick={onPick} title={label}
-                  aria-current={on ? 'page' : undefined} style={subLinkStyle(on)}>{label}</Link>
+                  aria-current={on ? 'page' : undefined} className="nav-sub" style={subLinkStyle(on)}>{label}</Link>
               );
             })}
           </div>
@@ -1125,9 +1138,16 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               <span title={panelMeta.title} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{panelMeta.title}</span>
             </div>
 
-            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={() => setHov(null)}
+              style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative' }}>
+              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย */}
+              <span aria-hidden="true" className="nav-hov-slide" style={{
+                position: 'absolute', zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
+                top: hov?.top ?? 0, left: hov?.left ?? 0, width: hov?.w ?? 0, height: hov?.h ?? 0, opacity: hov ? 1 : 0,
+                transition: motionOff() ? 'none' : 'top .2s cubic-bezier(.2,.8,.2,1), height .2s cubic-bezier(.2,.8,.2,1), left .2s, width .2s, opacity .15s',
+              }} />
               {panelItems && panelItems.map((item, i) => (
-                <div key={item.to}>
+                <div key={item.to} data-hov-row style={{ position: 'relative', zIndex: 1 }}>
                   {/* หัวข้อย่อยในหมวด (`sub`) — คั่นเฉพาะตอนเปลี่ยนกลุ่ม ไม่เพิ่มหมวดบนแถบไอคอน */}
                   {navSubOf(item, panel) && navSubOf(item, panel) !== (i ? navSubOf(panelItems[i - 1], panel) : null) && (
                     <div style={{
