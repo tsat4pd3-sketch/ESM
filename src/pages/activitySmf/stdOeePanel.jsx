@@ -3,11 +3,13 @@
    ขวาบน Live machine status (รูปไลน์ + ไฟจุดเครื่อง Press/Robot — วาง/อัปรูปที่ Setting › Layout)
    ล่าง  OEE รายพาร์ท + 4 กราฟเท่ากัน (Production Planning · Production Time · Die Change · Production Speed) + Production time line กะเช้า/ดึก
    07/12 user จัดหน้าใหม่: มุมมอง = dropdown · วัน/กะย้ายขึ้นหัว (`StdOeeControls` ใน siteBoard · ผูก URL ?d=&sh=)
-     · กรอบ OEE = ทั้งวัน (ปั๊ม 1 วันผลิตหลายพาร์ท ต่างจาก Assy) `dayKpi` · OEE รายพาร์ท = `computeSessionOee().byProduct` ผ่าน useProd800 (กะที่ปิดแล้ว)
+     · กรอบ OEE = ทั้งวัน (ปั๊ม 1 วันผลิตหลายพาร์ท ต่างจาก Assy) `dayKpi`
+     · รอบ 3 (user "ขอบเขตนั่นคือวัดผลงานรายการปัจจุบันที่ผลิตอยู่ ไม่ใช่งานอดีต และอนาคต"): แผงรายพาร์ท = เฉพาะพาร์ทที่กำลังผลิต
+       (ตัดรายการพาร์ทกะที่ปิดแล้วออก) · ตัวเลขจาก `partRows` ชุดเดียวกับกราฟ — %A/%P รายพาร์ทคิดได้หลังปิดกะเท่านั้น จึงไม่โชว์ที่นี่
      · รูปไลน์ = สัดส่วนคงที่ `LINE_IMG_RATIO` (ครอปตอนอัปที่ Setting › Layout)
    · ข้อมูล = รายงานผลิตจริง (useStdOee) · สูตร = oee.js (ไม่คิด OEE ในหน้านี้) · ไม่รู้ = "–" + เขียนเหตุผล (ห้ามโชว์ 0)
    · PLC (Node-RED → HTTP) มาทีหลังเติมที่ตัวโหลด — จอนี้ไม่ต้องเปลี่ยน */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Segmented from '../../components/Segmented';
 import StdBarChart from '../../components/StdBarChart';
@@ -16,8 +18,7 @@ import { fmtDate } from '../../utils/dateFormat';
 import { getCurrentShift, getWorkDate } from '../../utils/workDate';
 import useIsMobile from '../../utils/useIsMobile';
 import useStdOee from './useStdOee';
-import useProd800 from './useProd800';
-import { oeeByPart } from './prodTrend.js';
+import useLineDays from './useLineDays';
 import { LINE_IMG_RATIO, TL_KINDS, dayKpi, dtKind, mergeParts, pctTone, sphOf, timelineMinutes, tlKind } from './stdOee.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -55,24 +56,52 @@ function Ring({ value, max = 100, size = 120, stroke = 12, tone = 'text', label,
   );
 }
 
-function Apq({ name, value, target }) {
+/* รอบ 7 (08/12 · รูปต้นแบบ user — OEE 800Ton เดิม): A / P / Q = แถวเรียงแนวตั้ง "กล่องค่า + ป้ายชื่อ" · วงเล็ก = "วง + ป้ายชื่อ" */
+const pill = { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '4px 8px',
+  border: '1px solid var(--border)', borderRadius: 'var(--r-sm, 6px)', background: 'var(--bg3)', fontSize: 12.5, fontWeight: 700, color: 'var(--text)' };
+function ApqRow({ name, value, target }) {
   const tone = pctTone(value, target);
   const c = tone === 'muted' || tone === 'text' ? 'var(--text2)' : `var(--${tone})`;
   return (
-    <div style={{ flex: 1, minWidth: 96, borderRadius: 'var(--r-md)', border: `2px solid ${c}`, background: 'var(--bg2)', padding: '8px 10px', textAlign: 'center' }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{name}</div>
-      <div style={{ fontSize: 26, fontWeight: 800, color: c, lineHeight: 1.15 }}>{fmt(value)}<span style={{ fontSize: 13 }}>{value != null ? '%' : ''}</span></div>
-      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เป้า')} {fmt(target)}%</div>
+    <div style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
+      <div style={{ width: 66, flexShrink: 0, textAlign: 'center', border: `2px solid ${c}`, borderRadius: 'var(--r-sm, 6px)', background: 'var(--bg2)', fontSize: 17, fontWeight: 800, color: c, lineHeight: '28px' }}>
+        {fmt(value)}{value != null && <span style={{ fontSize: 11 }}>%</span>}
+      </div>
+      <div style={pill}>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+        <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400, whiteSpace: 'nowrap' }}>{tr('เป้า')} {fmt(target)}%</span>
+      </div>
+    </div>
+  );
+}
+function RingRow({ label, ...ring }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Ring {...ring} />
+      <div style={pill}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span></div>
+    </div>
+  );
+}
+/** ก้อนซ้ายของการ์ด OEE (ใช้ทั้งการ์ดรวมและการ์ดงานปัจจุบัน): วง OEE บน + A / P / Q เรียงแนวตั้ง */
+function OeeStack({ oee, a, p, q, tgt, size }) {
+  return (
+    <div style={{ display: 'grid', gap: 6, alignContent: 'center', minWidth: 0 }}>
+      <div style={{ justifySelf: 'center', marginBottom: 4 }}>
+        <Ring value={oee} size={size} stroke={Math.max(9, Math.round(size / 9))} tone={pctTone(oee, tgt?.oee)} label={`%OEE · ${tr('เป้า')} ${fmt(tgt?.oee)}%`} />
+      </div>
+      <ApqRow name="Availability" value={a} target={tgt?.a} />
+      <ApqRow name="Performance" value={p} target={tgt?.p} />
+      <ApqRow name="Quality" value={q} target={tgt?.q} />
     </div>
   );
 }
 
+/** แถบเวลา 1 กะ เต็มความกว้าง (07/12 รอบ 2 user ตัดคอลัมน์ชื่อกะ — ขีดเวลาใต้แถบบอกกะเอง 08→20 / 20→08) */
 function TimelineBar({ title, frame, segs, noTime }) {
   const span = frame.en - frame.st;
   const ticks = Array.from({ length: 13 }, (_, i) => frame.st + i * 3600000);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: 8, alignItems: 'center' }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{title}</div>
+    <div role="group" aria-label={title}>
       <div>
         <div style={{ position: 'relative', height: 26, borderRadius: 'var(--r-sm, 6px)', background: 'var(--bg2)', border: '1px solid var(--border)', overflow: 'hidden' }}>
           {segs.map((s, i) => (
@@ -93,7 +122,6 @@ function TimelineBar({ title, frame, segs, noTime }) {
 }
 
 const SHIFTS = [{ value: 'all', label: 'ทั้งวัน' }, { value: 'day', label: 'กะเช้า' }, { value: 'night', label: 'กะดึก' }];
-const toneVar = (v, t) => `var(--${pctTone(v, t)})`;
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 
 /** วัน/กะของจอ Line Monitor — ผูก URL (`?d=` `?sh=`) ให้หัวการ์ด (siteBoard) กับตัวจอใช้ค่าเดียวกัน */
@@ -119,8 +147,22 @@ export function StdOeeControls() {
   );
 }
 
+/** ความกว้างจริงของกล่อง — ใช้สเกลการ์ด OEE ตามจอ (laptop 1366–1536 ไม่ให้วง/กล่อง A·P·Q เบียดกัน) */
+function useBoxWidth() {
+  const [el, setEl] = useState(null);   // callback ref — การ์ดขึ้นหลังโหลดเสร็จ (ref ปกติจะพลาดตอน mount)
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, w];
+}
+
 /** กราฟของการ์ด — ไม่มีข้อมูล = กล่องเปล่าเขียนบอก (ห้ามวาดแท่ง 0) */
-const ChartBox = ({ c }) => (c.data.length ? <StdBarChart {...c} height={210} /> : (
+/* รอบ 6 (user "ฐานกราฟจัดแถวตำแหน่งเดียวกันสิ"): หัวกราฟ 3 บรรทัดตายตัว (ชื่อ · legend · หน่วย) ⇒ ฐานแกน X ทั้ง 4 ตรงกัน */
+const ChartBox = ({ c }) => (c.data.length ? <StdBarChart {...c} height={210} stackLegend /> : (
   <div style={{ ...panel, height: '100%' }}><div style={head}>{c.title}</div><div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ไม่มีข้อมูล')}</div></div>
 ));
 
@@ -129,8 +171,9 @@ export default function StdOeePanel({ site }) {
   const { date, shift } = useStdOeeParams();
   const isMobile = useIsMobile();
   const d = useStdOee({ lineName: site.line_name, workDate: date, siteId: site.act_site });
-  const p8 = useProd800({ lineName: site.line_name, from: date, to: date });
+  const ld = useLineDays(site.line_name, date, date);   // 07/12 ปฏิทินไลน์ — วันนี้ไลน์หยุดไหม
   const [imgRatio, setImgRatio] = useState(null);
+  const [oeeRef, oeeW] = useBoxWidth();
 
   /* กะที่ไฟเครื่องอ้างถึง: กะที่เปิดอยู่ก่อน · ไม่มี = กะตอนนี้ (วันนี้) / กะสุดท้ายที่มี */
   const liveShift = useMemo(() => {
@@ -156,23 +199,35 @@ export default function StdOeePanel({ site }) {
       dies: picked.flatMap(x => x.dies || []), tl, hasTl: picked.some(x => x.timeline?.length),
     };
   }, [picked]);
-  const byPart = useMemo(() => {
-    if (!p8 || p8.error) return null;
-    const rows = shift === 'all' ? p8.rows : p8.rows.filter(r => (r.shift === 'night' ? 'night' : 'day') === shift);
-    return { rows: oeeByPart(rows), overlap: rows.some(r => r.overlap) };
-  }, [p8, shift]);
+
+  /* พาร์ทที่กำลังผลิต — อ่านจาก "กะที่เปิดอยู่" เท่านั้น (รอบ 4: ทั้งวัน = mergeParts บวกนาทีกะเช้าของ MAT เดียวกันเข้ามา ⇒ เวลาเดินเพี้ยน)
+     · คู่ RH/LH (die เดียวกัน 1 จังหวะได้ 2 ชิ้น) = การ์ดเดียว · เครื่องขนานคนละพาร์ท = คนละการ์ด */
+  const openShift = useMemo(() => ['night', 'day'].map(x => d?.shifts?.[x]).find(x => x?.session?.status === 'open') || null, [d]);
+  const nowList = useMemo(() => {
+    const open = openShift;
+    const live = (open?.parts || []).filter(p => p.live);
+    const used = new Set(), out = [];
+    for (const r of live) {
+      if (used.has(r.mat)) continue;
+      used.add(r.mat);
+      const mate = r.pair ? live.find(o => o.mat === r.pair && !used.has(o.mat)) : null;
+      if (mate) used.add(mate.mat);
+      out.push(mate ? [r, mate] : [r]);
+    }
+    return out;
+  }, [openShift]);
+  /* OEE เฉพาะงาน (รอบ 6) — byProduct ของกะที่เปิดอยู่ (useStdOee คิดแบบ "ถ้าปิดตอนนี้") · คู่ RH/LH ยุบเป็นสินค้าเดียวแล้วในสูตร */
+  const jobOee = (g) => (openShift?.kpi?.byProduct || []).find(b => g.some(r => (b.matNos || []).includes(r.mat))) || null;
 
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
 
   const k = view?.kpi || null;
   const tgt = d?.target;
   const parts = view?.parts || [];
-  const now = parts.find(p => p.live) || null;
   const lineSt = ms?.line?.state || 'idle';
   const stMeta = lineSt === 'stop' ? { ...STATE_META.stop, label: tlKind(ms.line.kind).en, th: tlKind(ms.line.kind).th } : STATE_META[lineSt];
   const stColor = lineSt === 'stop' ? tlKind(ms.line.kind).color : `var(--${stMeta.tone})`;
   const scopeLabel = shift === 'all' ? tr('ทั้งวัน (กะเช้า + กะดึก)') : tr(SHIFTS.find(x => x.value === shift).label);
-  const openShift = (d?.shifts && ['day', 'night'].find(x => d.shifts[x]?.session?.status === 'open' && (shift === 'all' || shift === x))) || null;
   const offRatio = site.line_image && imgRatio != null && Math.abs(imgRatio - LINE_IMG_RATIO) / LINE_IMG_RATIO > 0.03;
 
   const charts = [
@@ -187,7 +242,9 @@ export default function StdOeePanel({ site }) {
     { title: 'PRODUCTION SPEED', seriesLabel: 'SPH', unit: '', digits: 0, color: 'var(--accent)', yTitle: tr('จังหวะ/ชม.'),
       data: parts.map(p => ({ name: p.pNo || p.mat, value: p.sph, inner: p.sphTarget ? `${tr('เป้า')} ${fmt(p.sphTarget, 0)}` : '' })) },
   ];
-  const cell = { padding: '5px 6px', borderBottom: '1px solid var(--border)', fontSize: 12.5, textAlign: 'right', whiteSpace: 'nowrap' };
+  // สเกลการ์ด OEE ตามความกว้างจริง (ฐาน 600px = จอ 1920) · แคบมาก (<380 · มือถือ) = วงใหญ่ขึ้นบน กล่อง A/P/Q ลงล่าง
+  const sc = oeeW ? Math.max(0.72, Math.min(1.15, oeeW / 600)) : 1;
+  const stack = oeeW > 0 && oeeW < 380;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -197,42 +254,39 @@ export default function StdOeePanel({ site }) {
 
       {d && !d.error && (
         <>
-          {/* 07/12 ผัง 2 คอลัมน์ล็อกแนวเดียวกัน: ซ้าย = OEE ทั้งวัน / OEE รายพาร์ท · ขวา = รูปไลน์ / 4 กราฟเท่ากัน */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(360px, 1fr) minmax(0, 1.8fr)', gap: 12, alignItems: 'stretch' }}>
-            <div style={panel}>
+          {/* 07/12 ผัง 2 คอลัมน์ล็อกแนวเดียวกัน: ซ้าย = OEE ทั้งวัน / รายการที่กำลังผลิต · ขวา = รูปไลน์ / 4 กราฟเท่ากัน
+              รอบ 5 (รูป user): คอลัมน์ซ้ายแคบลง (การ์ด OEE ทรงสูง) ⇒ Live status + 4 กราฟได้พื้นที่เพิ่ม */}
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(340px, 1fr) minmax(0, 2.6fr)', gap: 12, alignItems: 'stretch' }}>
+            <div style={{ ...panel, display: 'flex', flexDirection: 'column' }} ref={oeeRef}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                 <span style={{ ...head, marginBottom: 0 }}>OVERALL EQUIPMENT EFFECTIVENESS</span>
                 <span style={{ fontSize: 12, color: 'var(--text2)' }}>{scopeLabel} · {fmtDate(date)}</span>
                 {view && <span style={{ fontSize: 12, color: view.live ? 'var(--green)' : 'var(--muted)', fontWeight: 700 }}>{view.live ? `● ${tr('สด')}` : tr('ปิดกะแล้ว')}</span>}
+                {ld.off.has(date) && <span style={{ fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 'var(--r-sm, 6px)', background: 'var(--amber-dim)', color: 'var(--amber)' }}>🗓️ {tr('วันหยุดของไลน์')}</span>}
               </div>
               {!view ? (
                 <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr('ไม่มีกะของไลน์นี้ในวัน/กะที่เลือก')}</div>
               ) : (
-                <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Ring value={k?.oee} size={140} stroke={15} tone={pctTone(k?.oee, tgt?.oee)} label={`%OEE · ${tr('เป้า')} ${fmt(tgt?.oee)}%`} />
-                  <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <Apq name="Availability" value={k?.a} target={tgt?.a} />
-                      <Apq name="Performance" value={k?.p} target={tgt?.p} />
-                      <Apq name="Quality" value={k?.q} target={tgt?.q} />
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, justifyContent: 'space-around', flexWrap: 'wrap' }}>
-                      <Ring value={view.sph?.target} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={78} stroke={8} unit="" digits={0} label="SPH Target" />
-                      <Ring value={view.sph?.actual} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={78} stroke={8} unit="" digits={0}
-                        tone={view.sph?.target ? (view.sph.actual >= view.sph.target ? 'green' : 'amber') : 'text'} label="SPH Actual" />
-                      <Ring value={view.breakdownMin} max={Math.max(60, view.breakdownMin || 0)} size={78} stroke={8} unit="" digits={0}
-                        tone={view.breakdownMin > 0 ? 'red' : 'green'} label={`Break Down (${tr('นาที')})`} />
-                    </div>
+                /* รอบ 7 (รูปต้นแบบ user): ซ้าย = วง OEE + A / P / Q แนวตั้ง · ขวา = วง SPH Target / SPH Actual / Break Down แนวตั้ง */
+                <div style={{ flex: 1, display: 'grid', gridTemplateColumns: stack ? 'minmax(0, 1fr)' : 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: Math.round(16 * sc), alignItems: 'center' }}>
+                  <OeeStack oee={k?.oee} a={k?.a} p={k?.p} q={k?.q} tgt={tgt} size={Math.round(130 * sc)} />
+                  <div style={{ display: 'grid', gap: Math.round(12 * sc), alignContent: 'center' }}>
+                    <RingRow value={view.sph?.target} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(70 * sc)} stroke={8} unit="" digits={0} label="SPH Target" />
+                    <RingRow value={view.sph?.actual} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(70 * sc)} stroke={8} unit="" digits={0}
+                      tone={view.sph?.target ? (view.sph.actual >= view.sph.target ? 'green' : 'amber') : 'text'} label="SPH Actual" />
+                    <RingRow value={view.breakdownMin} max={Math.max(60, view.breakdownMin || 0)} size={Math.round(70 * sc)} stroke={8} unit="" digits={0}
+                      tone={view.breakdownMin > 0 ? 'red' : 'green'} label={`Break Down (${tr('นาที')})`} />
                   </div>
                 </div>
               )}
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
-                {tgt?.isDefault ? tr('ยังไม่ตั้งเป้า OEE ของไลน์/กรุ๊ป — ใช้เป้ามาตรฐาน 90×90×99') : `${tr('เป้าจาก')} ${tgt?.from}`}
-                {picked.length > 1 && ` · ${tr('รวมทั้งวัน = ถ่วงน้ำหนักค่าของแต่ละกะ (A·OEE ตามเวลากะ · P ตามเวลาเดิน · Q ตามยอดผลิต)')}`}
-                {view?.noLoad > 0 && ` · ${tr('กะที่ไม่รู้เวลากะ ไม่เข้ายอดรวม')} ${view.noLoad} ${tr('กะ')}`}
-                {view?.sph?.noCt?.length > 0 && ` · ${tr('SPH เป้าไม่รวมพาร์ทที่ไม่มี CT')}: ${view.sph.noCt.join(', ')}`}
-                {k?.q != null && k.q >= 100 && ` · ${tr('%Q 100 = ยังไม่มีของเสียบันทึก')}`}
-              </div>
+              {/* รอบ 3 user ตัดบรรทัดอธิบายใต้การ์ด — เหลือเฉพาะคำเตือนเมื่อข้อมูลไม่พอจริง (ห้ามเงียบ) */}
+              {(tgt?.isDefault || view?.noLoad > 0 || view?.sph?.noCt?.length > 0) && (
+                <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 8 }}>
+                  {[tgt?.isDefault && tr('ยังไม่ตั้งเป้า OEE ของไลน์/กรุ๊ป — ใช้เป้ามาตรฐาน 90×90×99'),
+                    view?.noLoad > 0 && `${tr('กะที่ไม่รู้เวลากะ ไม่เข้ายอดรวม')} ${view.noLoad} ${tr('กะ')}`,
+                    view?.sph?.noCt?.length > 0 && `${tr('SPH เป้าไม่รวมพาร์ทที่ไม่มี CT')}: ${view.sph.noCt.join(', ')}`].filter(Boolean).join(' · ')}
+                </div>
+              )}
             </div>
 
             <div style={panel}>
@@ -241,6 +295,13 @@ export default function StdOeePanel({ site }) {
                 <span style={{ fontSize: 13, fontWeight: 800, padding: '3px 12px', borderRadius: 'var(--r-sm, 6px)', color: stColor, border: `2px solid ${stColor}`, background: 'var(--bg2)' }}>{stMeta.label}</span>
                 <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr(stMeta.th)}</span>
                 <div style={{ flex: 1 }} />
+                {/* รอบ 5: legend ไฟเครื่องขึ้นมาแถวหัว (ใต้รูปเดิมกินที่) */}
+                <div style={{ display: 'flex', gap: '4px 12px', flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text2)' }}>
+                  {[['var(--green)', 'Running', 'เดินเครื่อง'], ['var(--red)', 'Breakdown', 'เครื่องเสีย'], ['var(--purple)', 'Die change', 'เปลี่ยนแม่พิมพ์'],
+                    ['var(--blue)', 'Stop', 'หยุดอื่น'], ['var(--amber)', 'Plan stop', 'หยุดตามแผน'], ['var(--muted)', 'Not running', 'ไม่มีกะเปิด']].map(([c, l, th]) => (
+                    <span key={l} title={tr(th)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}><span style={{ width: 11, height: 11, borderRadius: '50%', background: c }} />{l}</span>
+                  ))}
+                </div>
                 <Link to="/daily-report" className="pg-btn" style={{ fontSize: 12 }}>{tr('บันทึกผลิต / NG / Downtime')} ↗</Link>
               </div>
               {site.line_image ? (
@@ -272,75 +333,86 @@ export default function StdOeePanel({ site }) {
                   {tr('หยุดอยู่ที่')}: {ms.unmatched.map(x => `${x.machine_no || tr('ไม่ระบุเครื่อง')} (${tlKind(dtKind(x)).en})`).join(' · ')}
                 </div>
               )}
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, fontSize: 11.5, color: 'var(--text2)' }}>
-                {[['var(--green)', 'Running · ' + tr('เดินเครื่อง')], ['var(--red)', 'Breakdown · ' + tr('เครื่องเสีย')], ['var(--purple)', 'Die change · ' + tr('แม่พิมพ์')],
-                  ['var(--blue)', 'Stop · ' + tr('หยุดอื่น')], ['var(--amber)', 'Plan stop · ' + tr('หยุดตามแผน')], ['var(--muted)', 'Not running · ' + tr('ไม่มีกะเปิด')]].map(([c, l]) => (
-                  <span key={l} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 11, height: 11, borderRadius: '50%', background: c }} />{l}</span>
-                ))}
-              </div>
             </div>
 
-            <div style={panel}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                <span style={{ ...head, marginBottom: 0 }}>{tr('OEE รายพาร์ท')}</span>
-                <span style={{ fontSize: 12, color: 'var(--text2)' }}>{scopeLabel}</span>
+            {/* รอบ 5: สูงเท่าแถวกราฟข้างๆ (contain:size = ไม่ดันความสูงแถว) · รายการเกินกรอบเลื่อนในกล่อง */}
+            <div style={{ ...panel, display: 'flex', flexDirection: 'column', minHeight: 0, ...(isMobile ? {} : { contain: 'size', minHeight: 220 }) }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <span style={{ ...head, marginBottom: 0 }}>{tr('รายการที่กำลังผลิต')}</span>
+                {nowList.length > 0 && <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 700 }}>● {tr('ตอนนี้')}</span>}
               </div>
-              {now && (
-                <div style={{ fontSize: 12, padding: '6px 8px', marginBottom: 8, borderRadius: 'var(--r-sm, 6px)', background: 'var(--green-dim)', color: 'var(--text)' }}>
-                  <b style={{ color: 'var(--green)' }}>● {tr('กำลังผลิต')}</b> {now.pNo || now.mat}{now.name ? ` · ${now.name}` : ''} · {fmt(now.produced, 0)}/{fmt(now.plan, 0)} {tr('ชิ้น')}
-                  {' · '}SPH {fmt(now.sph, 0)}{now.sphTarget ? `/${fmt(now.sphTarget, 0)}` : ''} · CT {now.ct ? `${now.ct} ${tr('วินาที')}` : tr('ไม่มีในทะเบียน')}
+              {/* รอบ 3: วัดผลงานรายการปัจจุบันเท่านั้น — ไม่โชว์พาร์ทที่ผลิตจบไปแล้ว / แผนถัดไป */}
+              {!nowList.length ? (
+                <div style={{ padding: 14, borderRadius: 'var(--r-md)', background: 'var(--bg2)', color: 'var(--muted)', fontSize: 13 }}>
+                  {tr('ตอนนี้ไม่มีพาร์ทที่กำลังผลิต')}{date !== getWorkDate() ? ` — ${tr('วันที่เลือกเป็นวันย้อนหลัง')}` : ''}
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 10, alignContent: 'start', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                  {nowList.map(g => {
+                    const n = g[0];
+                    const sum = (k) => g.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+                    const plan = sum('plan'), produced = sum('produced');
+                    const pct = plan > 0 ? Math.round((produced / plan) * 1000) / 10 : null;
+                    const sph = g.some(r => r.sph != null) ? sum('sph') : null;   // คู่ = จังหวะแบ่งตามสัดส่วนแล้ว ⇒ รวมกลับ = จังหวะของ die
+                    const left = plan > 0 ? Math.max(0, plan - produced) : null;
+                    const jo = jobOee(g);
+                    const info = [
+                      [tr('ผลิตแล้ว'), `${fmt(produced, 0)}/${plan > 0 ? fmt(plan, 0) : '–'}`], [tr('คงเหลือ'), left == null ? '–' : fmt(left, 0)],
+                      ['CT', n.ct ? `${n.ct} ${tr('วิ')}` : tr('ไม่มี')], [tr('เริ่ม'), n.openedMs ? hm(Math.min(...g.map(r => r.openedMs || Infinity))) : '–'],
+                      [tr('เดิน'), n.runMin != null ? `${fmt(Math.max(...g.map(r => r.runMin || 0)), 0)} ${tr('นาที')}` : '–'],
+                    ];
+                    return (
+                      <div key={n.mat} style={{ padding: 10, borderRadius: 'var(--r-md)', border: '1px solid var(--green-line)', background: 'var(--green-dim)', display: 'grid', gap: 8 }}>
+                        <div style={{ minWidth: 0, display: 'grid', gap: 2 }}>
+                          {g.length > 1 && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text2)' }}>{tr('คู่ RH/LH · die เดียวกัน')}</span>}
+                          {g.map(r => (
+                            <div key={r.mat} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12.5 }} title={`${r.pNo || r.mat} · ${r.name}`}>
+                              <b style={{ fontSize: 14 }}>{r.pNo || r.mat}</b>{r.name && <span style={{ color: 'var(--text2)' }}> · {r.name}</span>}
+                              {g.length > 1 && <span style={{ color: 'var(--text2)' }}> · {fmt(r.produced, 0)}/{fmt(r.plan, 0)}</span>}
+                            </div>
+                          ))}
+                        </div>
+                        {/* รอบ 7: รูปแบบเดียวกับการ์ด OEE (วง OEE + A / P / Q แนวตั้ง) · ขวา = ข้อมูลงาน (ยอด/แผน · SPH · รายละเอียด) */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: 14, alignItems: 'center' }}>
+                          <OeeStack oee={jo?.oee != null ? jo.oee * 100 : null} a={jo?.A != null ? jo.A * 100 : null} p={jo?.P != null ? jo.P * 100 : null}
+                            q={jo?.Q != null ? jo.Q * 100 : null} tgt={tgt} size={96} />
+                          <div style={{ display: 'grid', gap: 8, alignContent: 'center', minWidth: 0 }}>
+                            <RingRow value={pct} size={58} stroke={7} digits={0} tone={pct >= 100 ? 'green' : 'blue'} label={tr('ยอด / แผน')} />
+                            <RingRow value={sph} max={Math.max(n.sphTarget || 0, sph || 0) || 1} size={58} stroke={7} unit="" digits={0}
+                              tone={n.sphTarget ? (sph >= n.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${n.sphTarget ? ` / ${tr('เป้า')} ${fmt(n.sphTarget, 0)}` : ''}`} />
+                            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '1px 8px', fontSize: 12, minWidth: 0 }}>
+                              {info.map(([l, v]) => [<span key={`l${l}`} style={{ color: 'var(--text2)', whiteSpace: 'nowrap' }}>{l}</span>, <b key={`v${l}`} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</b>])}
+                            </div>
+                          </div>
+                        </div>
+                        {openShift?.kpi?.byProduct === null && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('คิด OEE ของงานนี้ไม่ได้ — ดูหมายเหตุด้านบน')}</div>}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
-              {!p8 ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('กำลังโหลด…')}</div>
-                : p8.error ? <div style={{ color: 'var(--red)', fontSize: 12 }}>⚠️ {tr(p8.error)}</div>
-                : !byPart.rows.length ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีกะที่ปิดแล้วในวัน/กะที่เลือก')}</div>
-                : (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead><tr style={{ color: 'var(--muted)' }}>
-                        <th style={{ ...cell, textAlign: 'left' }}>{tr('พาร์ท')}</th><th style={cell}>{tr('ชิ้น')}</th><th style={cell}>%A</th><th style={cell}>%P</th><th style={cell}>%Q</th><th style={cell}>%OEE</th>
-                      </tr></thead>
-                      <tbody>
-                        {byPart.rows.map(r => (
-                          <tr key={r.key}>
-                            <td style={{ ...cell, textAlign: 'left', whiteSpace: 'normal' }} title={r.mats.join(' / ')}>
-                              <b>{r.pNo || r.mats.join('/')}</b>{r.name && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.name}</div>}
-                            </td>
-                            <td style={cell}>{fmt(r.pcs, 0)}</td>
-                            {[['A', 'a'], ['P', 'p'], ['Q', 'q']].map(([x, t]) => <td key={x} style={{ ...cell, color: toneVar(r[x], tgt?.[t]) }}>{fmt(r[x])}</td>)}
-                            <td style={{ ...cell, fontWeight: 800, color: toneVar(r.oee, tgt?.oee) }}>{fmt(r.oee)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
-                {tr('เรียงจาก OEE ต่ำสุด · คิดจากกะที่ปิดแล้ว (สูตรเดียวกับ Production-Summary)')}
-                {openShift && ` · ${tr(openShift === 'night' ? 'กะดึก' : 'กะเช้า')} ${tr('ยังเปิดอยู่ — OEE รายพาร์ทของกะนี้ขึ้นหลังปิดกะ')}`}
-                {byPart?.overlap && ` · ${tr('มีช่วงที่เดินหลายพาร์ทพร้อมกัน — นาทีถูกนับให้ทุกพาร์ทที่คาบกัน')}`}
-              </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignContent: 'start' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(4, minmax(0, 1fr))', gap: 12, alignContent: 'start' }}>
               {charts.map(c => <ChartBox key={c.title} c={c} />)}
             </div>
           </div>
 
           <div style={panel}>
-            <div style={head}>Production time line</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
+              <span style={{ ...head, marginBottom: 0 }}>Production time line</span>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text2)' }}>
+                {TL_KINDS.map(x => (
+                  <span key={x.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <span style={{ width: 14, height: 11, borderRadius: 2, background: x.color, border: '1px solid var(--border)' }} />{x.en} · {tr(x.th)}
+                  </span>
+                ))}
+              </div>
+            </div>
             <div style={{ display: 'grid', gap: 6 }}>
               <TimelineBar title={`${tr('กะเช้า')} 08–20`} frame={d.shifts.day.frame} segs={d.shifts.day.timeline} noTime={d.shifts.day.noTime} />
               <TimelineBar title={`${tr('กะดึก')} 20–08`} frame={d.shifts.night.frame} segs={d.shifts.night.timeline} noTime={d.shifts.night.noTime} />
             </div>
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8, fontSize: 11.5, color: 'var(--text2)' }}>
-              {TL_KINDS.map(x => (
-                <span key={x.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 14, height: 11, borderRadius: 2, background: x.color, border: '1px solid var(--border)' }} />{x.en} · {tr(x.th)}
-                </span>
-              ))}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{tr('ข้อมูลจากรายงานผลิต · MAINTENANCE / PRODUCTION PREPARE / NETWORK DISCONNECT จะแสดงเมื่อเชื่อม PLC ผ่าน Node-RED')}</div>
           </div>
         </>
       )}

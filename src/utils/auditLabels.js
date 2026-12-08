@@ -36,6 +36,7 @@ export const AUDIT_TABLE_LABELS = {
   workstations:            '📍 จุดงาน',
   cost_center_rates:       '💰 Activity Rate',
   company_calendar:        '🗓️ ปฏิทินบริษัท',
+  line_calendar:           '🗓️ ปฏิทินวันหยุดรายไลน์',
   oee_targets:             '🎯 เป้า OEE',
   // ── เอกสาร & แจ้งเตือน (Main) ──
   doc_forms:               '📄 ทะเบียนเอกสาร',

@@ -20,6 +20,7 @@ import useProdTrend from './useProdTrend';
 import useProd800 from './useProd800';
 import { lineBuckets } from './oeeLine.js';
 import { LOSS_TABS } from './prod800.js';
+import useLineDays from './useLineDays';
 import { DAY_MAX, dayKeys, keyFn, lossStack, METRICS, monthKeys, oeeByPart, PERIODS } from './prodTrend.js';
 import { pctTone } from './stdOee.js';
 
@@ -100,6 +101,8 @@ export default function ProdTrendPanel({ site }) {
   const per = p.per;
   const rg = per === 'month' ? { from: `${p.y}-01-01`, to: `${p.y}-12-31`, keys: monthKeys(p.y), cut: false } : dayKeys(p.from, p.to);
   const d = useProdTrend(site.line_name, rg.from, rg.to);
+  /* 07/12 ปฏิทินไลน์: วันหยุดของไลน์ (ทับปฏิทินบริษัท) — ติดป้าย "หยุด" ที่ถังรายวัน */
+  const ld = useLineDays(site.line_name, per === 'month' ? null : rg.from, per === 'month' ? null : rg.to);
 
   const res = useMemo(() => {
     if (!d || d.error) return null;
@@ -115,7 +118,7 @@ export default function ProdTrendPanel({ site }) {
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
   const years = Array.from({ length: 4 }, (_, i) => Number(String(p.today).slice(0, 4)) - i);
   const perLabel = per === 'type' ? 'shift' : per;
-  const chartRows = (res?.buckets || []).map(b => ({ name: bucketLabel(b.k, perLabel), ...(b.v || {}) }));
+  const chartRows = (res?.buckets || []).map(b => ({ name: `${bucketLabel(b.k, perLabel)}${per === 'day' && ld.off.has(b.k) ? ` ${tr('(หยุด)')}` : ''}`, ...(b.v || {}) }));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -138,6 +141,8 @@ export default function ProdTrendPanel({ site }) {
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{site.line_name}{per !== 'month' && ` · ${tr('สูงสุด')} ${DAY_MAX} ${tr('วัน')}`}</span>
       </div>
       {rg.cut && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {tr('ช่วงยาวเกิน')} {DAY_MAX} {tr('วัน — แสดง')} {fmtDate(rg.from)} – {fmtDate(rg.to)}</div>}
+      {per === 'day' && ld.err && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {tr('อ่านปฏิทินวันหยุดไม่ได้ — ยังไม่ติดป้ายวันหยุด')}: {tr(ld.err)}</div>}
+      {per === 'day' && ld.off.size > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>🗓️ {tr('วันหยุดของไลน์ในช่วงนี้')} {ld.off.size} {tr('วัน (ปฏิทินบริษัท + ปฏิทินไลน์ · ตั้งที่ Setting › ปฏิทินไลน์)')}</div>}
       <Notes d={d} />
       {res && !res.total && <div style={{ ...panel }}><Empty text="ไม่มีกะที่ปิดแล้วของไลน์นี้ในช่วงที่เลือก" /></div>}
       {res?.total && (

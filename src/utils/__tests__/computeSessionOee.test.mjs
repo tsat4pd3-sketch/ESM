@@ -76,3 +76,20 @@ test('🔴 `endTime` ไม่ส่ง = นับถึง "ตอนนี้
   const r = computeSessionOee({ session: sess({ end_time: '17:30:00' }), orders: [], products: P, ngQty: 0 });
   assert.notEqual(r.shiftMin, 570);
 });
+
+/* 🔁 08/12 เคสจริง LINE A (800 Ton) 07/12 กะเช้า — พาร์ทที่ทำไม่ออกแล้วถูกยกยอด (imported 0 ชิ้น) ต้องมีช่วงเวลาของตัวเอง
+   เดิมช่วงพาร์ทนับแค่ใบ confirmed ⇒ เครื่องเสียระหว่างทำพาร์ทนั้นตกเป็น "นอกช่วงทำงาน" ถูกหักจากเวลาเดินฝั่งเดียว ⇒ A = 0 */
+test('🔴 ใบยกยอด/imported นับช่วงถึง stopped_at — เครื่องเสียช่วงนั้นไม่ดัน A เป็น 0', () => {
+  const orders = [
+    ord({ id: 'a', opened_at: `${WD}T08:00:00`, confirmed_at: `${WD}T10:00:00`, qty: 80 }),
+    ord({ id: 'b', mat_no: 'M2', status: 'imported', qty: 2000, qty_actual: 0, confirmed_at: null,
+      opened_at: `${WD}T10:30:00`, stopped_at: `${WD}T17:00:00` }),
+  ];
+  const downtimes = [{ started_at: `${WD}T11:00:00`, ended_at: `${WD}T15:00:00`, duration_min: 240, dt_category: 'unplanned' }];
+  const r = computeSessionOee({ session: sess(), orders, downtimes, products: P, ngQty: 0, endTime: '17:30:00' });
+  assert.ok(r.A > 0.3 && r.A < 0.8, `A = ${r.A}`);   // ทั้งช่วงทำงาน ~510 นาที เสีย 240 ⇒ ราว 0.5 (ไม่ใช่ 0)
+  /* ใบยกเลิก (เปิดผิด) ยังไม่นับเป็นช่วงทำงาน */
+  const c = computeSessionOee({ session: sess(), orders: [orders[0], { ...orders[1], status: 'cancelled' }], downtimes: [], products: P, ngQty: 0, endTime: '17:30:00' });
+  const onlyA = computeSessionOee({ session: sess(), orders: [orders[0]], downtimes: [], products: P, ngQty: 0, endTime: '17:30:00' });
+  assert.equal(c.A, onlyA.A);
+});

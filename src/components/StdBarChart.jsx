@@ -11,17 +11,37 @@ import { chartAnim } from '../utils/motion';
 
 const fmt = (v, digits) => (v == null ? '' : Number(v).toFixed(digits));
 
+/** ป้ายแกน X ยาวเกินช่องแท่ง = ตัดท้าย "…" + ชี้เมาส์เห็นชื่อเต็ม (07/12 · user "XXX.... เมื่อเอาเม้าส์ชี้แสดงรายการ")
+ *  ความกว้างต่อช่อง = ความกว้างแกน ÷ จำนวนแท่ง · ป้ายที่พอดีช่องอยู่แล้ว = เหมือนเดิมเป๊ะ */
+export function fitTickLabel(text, slotPx, fontSize) {
+  const s = String(text ?? '');
+  const max = Math.max(3, Math.floor((slotPx - 2) / (fontSize * 0.55)));
+  return s.length <= max ? s : `${s.slice(0, max - 1)}…`;
+}
+function FitTick({ x, y, payload, width, visibleTicksCount }) {
+  const t = axisTick();
+  const full = String(payload?.value ?? '');
+  const label = fitTickLabel(full, (width || 0) / Math.max(1, visibleTicksCount || 1), t.fontSize);
+  return (
+    <text x={x} y={y + 12} textAnchor="middle" fill={t.fill} fontSize={t.fontSize}>
+      {label !== full && <title>{full}</title>}{label}
+    </text>
+  );
+}
+
 /**
  * @param {{ title: string, data: {name:string, value:number|null, inner?:string}[], color: string,
  *   seriesLabel: string, unit?: string, digits?: number, yMax?: number, yTicks?: number[], yTitle?: string,
  *   targets?: {value:number, label?:string, legend?:string}[], height?: number, tooltipName?: string }} p
  */
-export default function StdBarChart({ title, data, color, seriesLabel, unit = '', digits = 2, yMax, yTicks, yTitle, targets = [], height = 240, tooltipName }) {
+/** `stackLegend` (08/12): หัวกราฟ 3 บรรทัดตายตัว — ชื่อ / legend (บรรทัดเดียว ตัด …) / หน่วยแกน Y (ว่างก็จองที่)
+ *  ใช้เมื่อวางหลายกราฟเรียงกันแล้วต้องให้ "ฐานแกน X ตรงกัน" (legend ที่ห่อบรรทัดไม่เท่ากันจะดันพื้นที่กราฟลงคนละระดับ) */
+export default function StdBarChart({ title, data, color, seriesLabel, unit = '', digits = 2, yMax, yTicks, yTitle, targets = [], height = 240, tooltipName, stackLegend = false }) {
   return (
     <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: '14px 16px 8px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{title}</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)' }}>
+      <div style={stackLegend ? { display: 'grid', gap: 6 } : { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', ...(stackLegend ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : null) }}>{title}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: stackLegend ? 'nowrap' : 'wrap', overflow: stackLegend ? 'hidden' : undefined, minHeight: stackLegend ? 16 : undefined, fontSize: 12, color: 'var(--text2)' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {/* กล่องสีเหมือนแท่ง: ขอบทึบ + พื้นสีเดียวกันโปร่ง (ไม่ใช้ color-mix — จอ TV Chromium 94) */}
             <span aria-hidden="true" style={{ position: 'relative', width: 12, height: 12, borderRadius: 3, border: `1.5px solid ${color}`, flexShrink: 0, overflow: 'hidden' }}>
@@ -37,11 +57,11 @@ export default function StdBarChart({ title, data, color, seriesLabel, unit = ''
           ))}
         </span>
       </div>
-      {yTitle && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>{yTitle}</div>}
+      {(yTitle || stackLegend) && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, minHeight: 15 }}>{yTitle || ''}</div>}
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="name" tick={axisTick()} interval={0} tickLine={false} axisLine={{ stroke: 'var(--border2)' }} />
+          <XAxis dataKey="name" tick={<FitTick />} interval={0} tickLine={false} axisLine={{ stroke: 'var(--border2)' }} />
           <YAxis width="auto" domain={[0, yMax ?? 'auto']} ticks={yTicks} tick={axisTick()} tickLine={false} axisLine={false} />
           <Tooltip {...tooltipProps()} cursor={{ fill: 'var(--accent-dim)' }}
             formatter={(v, _k, it) => [v == null ? '-' : `${fmt(v, digits)}${unit}${it.payload.inner ? ` · ${it.payload.inner}` : ''}`, tooltipName || seriesLabel]} />

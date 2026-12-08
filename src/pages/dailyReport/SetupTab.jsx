@@ -61,7 +61,8 @@ export function SetupTab({ role }) {
    เพิ่มกระบวนการใหม่ (เช่น Laser, Bending) → ไป tag เครื่อง/สินค้า → dropdown ทุกจุดเห็นเอง */
 // ProcessTypeSetup ย้ายไป src/components/ProcessTypeSetup.jsx (ใช้ร่วม Daily Report ⚙️ + /process-setup)
 
-function DefectTypeSetup({ role }) {
+/* 07/12 export ให้ Smart Factory › Setting วางแผงเดียวกัน (ทะเบียนชุดเดียว · สิทธิ์ daily_report:setup เหมือนเดิม) */
+export function DefectTypeSetup({ role }) {
   const canEdit = can('daily_report', 'setup', role);
   const [items, setItems]     = useState([]);
   const [editing, setEditing] = useState(null);
@@ -599,7 +600,8 @@ function BreakPolicySetup({ role }) {
 }
 
 /* ── Downtime Type Setup ── */
-function DowntimeTypeSetup({ role }) {
+/* 07/12 export ให้ Smart Factory › Setting (ประเภท Breakdown) — `catLabels` = ป้ายหัวกลุ่มนอกแผน/ในแผนแบบจอ Smart OEE (ไม่ส่ง = ป้ายเดิม) */
+export function DowntimeTypeSetup({ role, catLabels = null }) {
   const [items, setItems]   = useState([]);
   const [editing, setEditing] = useState(null);
   const [form, setForm]     = useState({ name_th: '', name_en: '', category: 'unplanned', process_type: 'welding_assembly', color: 'var(--red)', sort_order: 0, is_active: true, six_big_loss: '', waste_type: '' });
@@ -769,13 +771,13 @@ function DowntimeTypeSetup({ role }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {upItems.length > 0 && (
                 <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--red)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr('⚠ นอกแผน (')}{upItems.length})</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--red)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{catLabels ? `${catLabels.unplanned} (` : tr('⚠ นอกแผน (')}{upItems.length})</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{upItems.map(i => <DowntimeRow key={i.id} item={i} />)}</div>
                 </div>
               )}
               {plItems.length > 0 && (
                 <div style={{ marginTop: upItems.length > 0 ? 10 : 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr('ในแผน (')}{plItems.length})</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{catLabels ? `${catLabels.planned} (` : tr('ในแผน (')}{plItems.length})</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{plItems.map(i => <DowntimeRow key={i.id} item={i} />)}</div>
                 </div>
               )}

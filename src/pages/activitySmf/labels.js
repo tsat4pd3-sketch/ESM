@@ -41,6 +41,9 @@ export const DASH_SECTIONS = [
   { key: 'layout',   label: 'Layout โรงงาน' },   // 05/12 · ผังรวมโรงงาน + หมุดจุดโปรเจค → Dashboard ย่อย (layout.jsx)
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'summary',  label: 'ภาพรวม' },
+  { key: 'defect',   label: 'ประเภทงานเสีย' },    // 07/12 · ทะเบียน dr_defect_types (แผงเดียวกับ Daily Report › Setup · smfMasters.jsx)
+  { key: 'breakdown', label: 'ประเภท Breakdown' }, // 07/12 · Break on plan / unplan / line Alarm(รอ PLC) · dr_downtime_types
+  { key: 'calendar', label: 'ปฏิทินไลน์' },        // 07/12 · วันหยุดรายไลน์ทับปฏิทินบริษัท (line_calendar · lineCalendarSetting.jsx)
   { key: 'plan',     label: 'แผนงาน' },
   { key: 'team',     label: 'ทีม' },
 ];
@@ -48,7 +51,10 @@ export const SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'project',  label: 'โครงการ' },
   { key: 'site',     label: 'จุดโปรเจค' },       // 05/12 · ทะเบียนจุดบนผัง (act03_site)
-  { key: 'layout',   label: 'Layout' },          // 06/12 · วางหมุด OEE/Energy/Vision บนผัง + รูปไลน์ + จุดเครื่อง (layoutSetting.jsx · ย้ายมาจาก Dashboard)
+  { key: 'layout',   label: 'Layout · รูปไลน์' },  // 06/12 · วางหมุด OEE/Energy/Vision บนผัง + รูปไลน์ + จุดเครื่อง (layoutSetting.jsx · ย้ายมาจาก Dashboard)
+  { key: 'defect',   label: 'ประเภทงานเสีย' },    // 07/12 · ทะเบียน dr_defect_types (แผงเดียวกับ Daily Report › Setup · smfMasters.jsx)
+  { key: 'breakdown', label: 'ประเภท Breakdown' }, // 07/12 · Break on plan / unplan / line Alarm(รอ PLC) · dr_downtime_types
+  { key: 'calendar', label: 'ปฏิทินไลน์' },        // 07/12 · วันหยุดรายไลน์ทับปฏิทินบริษัท (line_calendar · lineCalendarSetting.jsx)
   { key: 'plan',     label: 'แผนงาน' },
   { key: 'team',     label: 'ทีม' },
 ];
