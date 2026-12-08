@@ -131,6 +131,8 @@ const ROW = (i) => ({
      เพื่อให้พฤติกรรม harness เท่าเดิมเป๊ะ แต่ยังพาโค้ดไปเดินทาง `dtCategoryOf` ที่อ่านค่าที่ตรึง
      ⚠️ แถว NULLISH ไม่มีคีย์นี้ (= null) = เคส "กะเก่าที่ยังไม่ตรึง" ต้องถอยไปทะเบียนสดได้ */
   dt_category: 'unplanned', dt_planned_cap_min: null,
+  /* 🛡️ ธง Safety device ของหัวข้อตรวจ AM/PM (08/12 · utils/safetyDevice.js) — ทุก 3 แถวเปิด ⇒ สวีปเดินสาขาป้าย/ช่องติ๊กจริง */
+  is_safety_device: i % 3 === 0,
   dr_defect_types: { name_th: DEF_NAMES[i % DEF_NAMES.length] },
   /* ⚠️ ต้องมี line_name ในตัว embed ด้วย (2026-09-15) — เดิมไม่มี ⇒ ทุกโค้ดที่ถามว่า
      "พาร์ทใบนี้ผูกกับไลน์ไหน" ผ่าน kanban_standards.dr_products.line_name ได้ undefined
