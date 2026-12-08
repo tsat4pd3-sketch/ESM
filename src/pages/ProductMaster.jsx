@@ -12,6 +12,7 @@ import { invalidateTable } from '../utils/masterInvalidate';
 import { toast } from '../components/Toast';
 import { loadProcessTypes, procColor, procDisplay, activeProcessTypes } from '../utils/processTypes';
 import ImageCropModal from '../components/ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { can, canDelete as canDeleteUtil } from '../utils/permissions';
 import RoutingPanel from '../components/RoutingPanel';
 import useTabParam from '../utils/useTabParam';
@@ -1462,7 +1463,7 @@ export default function ProductMaster() {
                 </div>
               </Field>
               {cropFile && (
-                <ImageCropModal file={cropFile} aspect={1} shape="rect" outputSize={480}
+                <ImageCropModal file={cropFile} {...cropStd('item')}
                   title={tr('จัดตำแหน่งรูป Product ให้ตรงกรอบ')}
                   onCancel={() => setCropFile(null)}
                   onConfirm={f => { setImageFile(f); setCropFile(null); }} />

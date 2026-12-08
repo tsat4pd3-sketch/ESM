@@ -17,6 +17,7 @@ import { STAFF_KINDS, STAFF_SHOPFLOOR, SUPPORT_VALUES } from '../utils/staffKind
 import { checkWrite } from '../utils/dbWrite';
 import { positionOptionsWith } from '../utils/positions';
 import ImageCropModal from '../components/ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { toast } from '../components/Toast';
 import { filterLinesByDept } from '../utils/lineHierarchy';
 import { lineOptions, lineOptionLabel, groupLineOptions } from '../components/LineSelect';
@@ -362,7 +363,7 @@ export default function Register({ embedded = false, onSaved }) {
             </div>
           </div>
           {cropFile && (
-            <ImageCropModal file={cropFile} aspect={1} shape="circle" outputSize={480}
+            <ImageCropModal file={cropFile} {...cropStd('person')}
               title={tr('จัดตำแหน่งรูปพนักงานให้ตรงกรอบ')} allowGif={false} webp
               onCancel={() => setCropFile(null)}
               onConfirm={f => { setPhoto(f); setCropFile(null); }} />
