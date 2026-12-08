@@ -258,4 +258,4 @@ user: *"หน้า QA พวกการตรวจสอบและทุ�
 | `xlsx_5s_committee_summary` | ฟอร์มสรุป % Committee รายพื้นที่ × ครั้งที่ (สำนักงาน/โรงงาน) + ช่องลงนาม 2 ช่องพร้อมรูปลายเซ็น | `/activity-5s` › Dashboard › Tool Bar **Export** |
 
 · วาด `src/lib/fiveSCommitteeExcel.js` (exceljs) · ชื่อเอกสาร/เลขฟอร์ม/โลโก้ อ่านจากทะเบียน (ไม่มีแถว = ค่าในโค้ด) · ชื่อไฟล์ `xlsxDocName()`
-· migration `20261208_doc_forms_xlsx_5s_committee_main.sql` (MAIN · additive · `form_code` ว่าง)
+· migration `20261208_doc_forms_xlsx_5s_committee_main.sql` (MAIN · additive · `form_code` ว่าง) · **apply แล้ว 08/12** (ตรวจผล 1 แถว)
