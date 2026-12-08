@@ -48,6 +48,7 @@ metadata: { name: esm-gateway }
 spec:
   source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main }, contextDir: inet/stack/gateway }
   strategy: { type: Docker, dockerStrategy: { dockerfilePath: Dockerfile } }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }   # build จิ๋ว (แค่ก๊อป nginx.conf) · ไม่ตั้ง = ได้ค่าเริ่ม 500m/1Gi ⇒ โควต้า project เต็ม ค้าง New (08/12)
   output: { to: { kind: ImageStreamTag, name: "esm-gateway:latest" } }
   triggers: [ { type: ConfigChange } ]
 ---
@@ -57,6 +58,7 @@ metadata: { name: esm-functions }
 spec:
   source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main } }
   strategy: { type: Docker, dockerStrategy: { dockerfilePath: inet/stack/functions/Dockerfile } }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 1Gi } }     # ไม่ตั้ง = 500m/1Gi เกินโควต้า (08/12)
   output: { to: { kind: ImageStreamTag, name: "esm-functions:latest" } }
   triggers: [ { type: ConfigChange } ]
 ---
@@ -76,7 +78,7 @@ spec:
         - { name: VITE_SUPABASE_DR_URL,   value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
         - { name: VITE_SUPABASE_DR_KEY,   value: "ใส่ ANON_KEY ชุดใหม่" }
         - { name: VITE_ESM_PLATFORM,      value: "group" }   # ระบบกรุ๊ป (src/appPlatform.js) · Render ไม่ส่งค่านี้ = ระบบเดิม
-  resources: { limits: { memory: 4Gi } }       # build รันเทสครบชุดด้วย — แรมน้อย = build ล้มกลางทาง
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 4Gi } }   # build รันเทสครบชุด — limit ต้องสูง · request ต่ำไว้ให้ลงโควต้าได้ (โควต้านับแค่ requests · 08/12)
   output: { to: { kind: ImageStreamTag, name: "esm-web:latest" } }
   triggers: [ { type: ConfigChange } ]
 ---
