@@ -1031,6 +1031,14 @@ audit ทุกไฟล์ที่แตะ A/P/Q/OEE/OOE/TEEP แล้วพ
 
 ### 📽️ Monthly Performance Review (.pptx) — กฎ layout + progression หลายเดือน (2026-09-08 · feedback user)
 
+> **🧩 08/12/2569 — ตรงกับ template R01 จริง + หัวข้อเป็นอังกฤษ** (user: *"ทำรายงาน OEE ของ ESM ให้ได้แบบเด็คประชุม ตอนนี้ export ออกมาไม่ได้แบบนี้"*)
+> - **footer + เลขหน้าอยู่ใน slide master** (`defineSlideMaster`): `TSG_R01_CONTENT` = โลโก้ + "THAI SUMMIT GROUP" (Arial Rounded 20B · 0.505,6.948) + เลขหน้า **field slidenum** (10.282,7.148 · Tahoma 12 ขวา) ·
+>   `TSG_R01_CLOSING` = footer ไม่มีเลขหน้า (หน้าปิด) · `TSG_R01_PLAIN` = ปก/divider · 🔴 **ห้ามกลับไปวาด footer/เลขหน้าเป็น text ลอยรายสไลด์** (เลขตาย แทรก/ลบสไลด์แล้วไม่วิ่ง · ด่าน `monthly-review-pptx-master`)
+> - กล่องข้อความใช้ inset ของ template `TPL_M = [7.2,7.2,3.6,3.6]` pt · หัวเรื่อง 11.54" กว้างตาม template · palette `border 80BF9B` · `grey 0D0D0D` (ตาม `tsg_theme.py`)
+> - ปก: หัวเรื่อง (1.646,1.723 · 10.04) · แถบรูป 4 ใบตำแหน่ง template เป๊ะ (ใบ 3 ครอปขวา 30.36%) — `photos.strip` **ส่งเรียงตามช่อง ห้าม filter** ·
+>   divider: รูปของ template (`src/assets/tsg/divider.jpg` = `tpl_divider_1.jpg`) ครอปล่าง 5.569% + ระนาบขาว `flowChartManualInput` หมุน 90° flipH
+> - 🔴 **หัวเรื่อง/subtitle/หัวกล่อง/หัวตาราง/ป้ายการ์ดตัวเลข = อังกฤษตายตัว (ไม่ผ่าน `tr()`)** — ไทยเหลือเฉพาะเนื้อหาย่อย (แถวตาราง/บูลเล็ต/หมายเหตุ) + ข้อมูลที่คนกรอก (ชื่อไลน์/ผู้นำเสนอ) + คำปฏิญญาภาษาไทยบนปก (มีใน template)
+
 > ที่มา: user ส่งเด็ค `Monthly_Performance_Review_AUGUST_2026.pptx` กลับมาว่า **"ภาพตก · ตัวหนังสือใหญ่ล้นตกมาอีกบรรทัด · รายละเอียดยังขาด progression เพราะเลือกได้เดือนเดียว"**
 > วัดจาก XML ของไฟล์จริง (4 ส่วนงาน PD1-PD4 · 26 ไลน์) เจอ **32 จุดล้น/ทับ + 4 กล่องข้อความล้นบรรทัด** ตอนนี้เหลือ 0 ทั้งคู่
 

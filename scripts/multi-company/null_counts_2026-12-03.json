@@ -1,0 +1,131 @@
+{
+"_measured": "2026-12-03 นับจากฐานจริง (read-only)",
+"dr:inspection_results.inspection_id": {
+"total": 19360,
+"null": 0
+},
+"dr:production_sessions.product_id": {
+"total": 3218,
+"null": 3218
+},
+"dr:downtime_logs.session_id": {
+"total": 21614,
+"null": 0
+},
+"dr:defect_logs.session_id": {
+"total": 432,
+"null": 0
+},
+"dr:defect_logs.prod_order_id": {
+"total": 432,
+"null": 30
+},
+"dr:quality_bin_records.defect_log_id": {
+"total": 320,
+"null": 36
+},
+"dr:line_stock_transactions.ref_session_id": {
+"total": 86478,
+"null": 10833
+},
+"dr:lot_post_events.prod_order_id": {
+"total": 0,
+"null": 0
+},
+"dr:raw_withdrawal_requests.lot_request_id": {
+"total": 1599,
+"null": 0
+},
+"dr:customer_forecasts.batch_id": {
+"total": 3612,
+"null": 363
+},
+"dr:customer_shipping_orders.batch_id": {
+"total": 4775,
+"null": 1797
+},
+"dr:mtn_purchase_requests.order_id": {
+"total": 49,
+"null": 0
+},
+"dr:mtn_stock_txns.part_id": {
+"total": 1456,
+"null": 0
+},
+"dr:mtn_orders.source_inspection_id": {
+"total": 2588,
+"null": 2585
+},
+"dr:pm_org_nodes.area_id": {
+"total": 0,
+"null": 0
+},
+"dr:line_delivery_points.transport_node_id": {
+"total": 20,
+"null": 20
+},
+"dr:prod_problem_reports.session_id": {
+"total": 25,
+"null": 0
+},
+"dr:customer_pull_signals.batch_id": {
+"total": 2877,
+"null": 0
+},
+"dr:tpm_ftags.machine_id": {
+"total": 0,
+"null": 0
+},
+"main:shift_schedules.line_id": {
+"total": 12271,
+"null": 1575
+},
+"main:daily_production_logs.employee_id": {
+"total": 23876,
+"null": 0
+},
+"main:shift_merge_events.line_id": {
+"total": 0,
+"null": 0
+},
+"main:station_assignment_logs.employee_id": {
+"total": 15241,
+"null": 0
+},
+"main:workstations.line_id": {
+"total": 135,
+"null": 105
+},
+"main:line_layouts.line_id": {
+"total": 24,
+"null": 12
+},
+"main:four_m_logs.line_id": {
+"total": 2978,
+"null": 2464
+},
+"main:line_replenish_scan_blocks.request_id": {
+"total": 611,
+"null": 0
+},
+"main:qa_capa.ncr_id": {
+"total": 2,
+"null": 2
+},
+"main:qa_fme_obligations.part_id": {
+"total": 513,
+"null": 0
+},
+"main:act02_team.act_area": {
+"total": 86,
+"null": 52
+},
+"main:qa_customer_claims.ncr_id": {
+"total": 5,
+"null": 5
+},
+"main:wip_replenish_requests.wip_point_id": {
+"total": 979,
+"null": 979
+}
+}

@@ -1,0 +1,1388 @@
+[
+{
+"t": "act02_area",
+"n": 0,
+"cols": "act_area,area_code,area_type,act_area_name,section,status,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act02_audit",
+"n": 476,
+"cols": "act_audit,audit_no,year,audit_type,act_area,act_audit_plan,team,auditors,receivers,audited_at,total_score,percent_score,result,status,updated_at,updated_by,updated_by_name",
+"fks": "act_area>act02_area,act_audit_plan>act02_audit_plan",
+"cmt": ""
+},
+{
+"t": "act02_audit_plan",
+"n": 102,
+"cols": "act_audit_plan,year,act_area,month,week,round,team,updated_at,updated_by,updated_by_name",
+"fks": "act_area>act02_area",
+"cmt": ""
+},
+{
+"t": "act02_audit_score",
+"n": 11900,
+"cols": "act_audit,act_checklist,score",
+"fks": "act_audit>act02_audit,act_checklist>act02_checklist",
+"cmt": ""
+},
+{
+"t": "act02_checklist",
+"n": 0,
+"cols": "act_checklist,year,item_no,s_group,act_checklist_name,score_max,status,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act02_issue",
+"n": 0,
+"cols": "act_issue,issue_no,act_audit,act_area,act_checklist,score,description,photo_before,photo_after,issue_date,responsible_code,due_date,action_description,action_date,status,verify_audit_no,final_score,updated_at,updated_by,updated_by_name",
+"fks": "act_area>act02_area,act_audit>act02_audit,act_checklist>act02_checklist",
+"cmt": ""
+},
+{
+"t": "act02_setting",
+"n": 0,
+"cols": "setting_key,setting_value,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act02_task",
+"n": 0,
+"cols": "act_task,year,parent_id,sort_no,title,start_date,end_date,progress,owner_code,note,done_on,unit,updated_at,updated_by,updated_by_name,owner_name",
+"fks": "parent_id>act02_task",
+"cmt": ""
+},
+{
+"t": "act02_team",
+"n": 86,
+"cols": "act_team,year,employee_code,employee_name,role,team,act_area,unit,status,team_key,updated_at,updated_by,updated_by_name",
+"fks": "act_area>act02_area",
+"cmt": ""
+},
+{
+"t": "act03_idea",
+"n": 0,
+"cols": "act_idea,year,project_code,team_name,employee_code,full_name,department,members,process_name,current_description,current_problem,frequency,project_name,improvement_description,proposed_technology,improvement_benefits,time_before,time_after,paper_before,paper_after,steps_before,steps_after,difficulty,budget,project_status,admin_note,created_at,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act03_idea_eval",
+"n": 0,
+"cols": "act_eval,act_idea,evaluator_code,evaluator_name,evaluation_note,evaluation_status,created_at",
+"fks": "act_idea>act03_idea",
+"cmt": ""
+},
+{
+"t": "act03_idea_image",
+"n": 0,
+"cols": "act_image,act_idea,image_type,image_url,image_description,created_at",
+"fks": "act_idea>act03_idea",
+"cmt": ""
+},
+{
+"t": "act03_project",
+"n": 0,
+"cols": "act_project,year,code,name,sort_no,target_name,unit,team_type,target_type,target_count,status,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act03_project_month",
+"n": 0,
+"cols": "act_project,month,target,actual,note,updated_at,updated_by,updated_by_name",
+"fks": "act_project>act03_project",
+"cmt": ""
+},
+{
+"t": "act03_task",
+"n": 0,
+"cols": "act_task,year,parent_id,sort_no,title,start_date,end_date,progress,owner_code,owner_name,unit,color,note,done_on,updated_at,updated_by,updated_by_name",
+"fks": "parent_id>act03_task",
+"cmt": ""
+},
+{
+"t": "act03_team",
+"n": 0,
+"cols": "act_team,year,employee_code,employee_name,role,unit,department,status,team_key,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_activity",
+"n": 117,
+"cols": "id,code,ef_id,gwp_code,department,name,detail,calc,ef3_id,ef3_off,costcenter,usage_id,mat_group_id,status",
+"fks": "ef3_id>act08_ef,ef_id>act08_ef,gwp_code>act08_gwp,usage_id>act08_usage_ef",
+"cmt": ""
+},
+{
+"t": "act08_ef",
+"n": 55,
+"cols": "id,code,scope_code,kind,name,detail,unit,kgco2e,co2,ch4_fossil,ch4,n2o,hfc,pfc,sf6,nf3,hfc_gwp,pfc_gwp,other,other_gwp,co2_bio,separate,source_type,substitute,reference,year,ref_id,status",
+"fks": "ref_id>act08_ef_ref,scope_code>act08_scope",
+"cmt": ""
+},
+{
+"t": "act08_ef_ref",
+"n": 0,
+"cols": "id,sheet,grp,name,formula,unit,co2,ch4_fossil,ch4,n2o,total,ratio,reference,remark,sort_no,status,code,item_no",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_entry",
+"n": 938,
+"cols": "id,activity_id,month,qty,ef_id,ef3_id,gwp_code,inputs,doc,status,remark,created_by,created_at,updated_at,updated_by,updated_by_name",
+"fks": "activity_id>act08_activity,ef3_id>act08_ef,ef_id>act08_ef,gwp_code>act08_gwp",
+"cmt": ""
+},
+{
+"t": "act08_gwp",
+"n": 0,
+"cols": "code,co2,ch4_fossil,ch4,n2o,sf6,nf3,reference,status",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_revision",
+"n": 74,
+"cols": "id,at,area,ref,detail,by",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_s3_assess",
+"n": 0,
+"cols": "year,scope_code,has_source,magnitude,influence,risk,opportunity,sector,remark,updated_at,updated_by,updated_by_name",
+"fks": "scope_code>act08_scope",
+"cmt": ""
+},
+{
+"t": "act08_scope",
+"n": 0,
+"cols": "code,scope,name,name_th",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_setting",
+"n": 0,
+"cols": "key,value",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_team",
+"n": 0,
+"cols": "act_team,year,employee_code,employee_name,role,department,status,team_key,updated_at,updated_by,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act08_usage_ef",
+"n": 138,
+"cols": "id,material,ref_id,grp,name,unit,usage_ef,kind,status",
+"fks": "ref_id>act08_ef_ref",
+"cmt": ""
+},
+{
+"t": "act_activity",
+"n": 0,
+"cols": "code,menu_key,name,sort_order,is_active",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "act_strategy",
+"n": 2,
+"cols": "activity,url,file_path,file_name,pages,updated_at,updated_by,updated_by_name,year",
+"fks": "activity>act_activity",
+"cmt": ""
+},
+{
+"t": "act_task",
+"n": 0,
+"cols": "act_task,activity,year,parent_id,sort_no,title,start_date,end_date,progress,owner_code,owner_name,note,done_on,updated_at,updated_by,updated_by_name",
+"fks": "activity>act_activity,parent_id>act_task",
+"cmt": ""
+},
+{
+"t": "act_team",
+"n": 0,
+"cols": "act_team,activity,year,employee_code,employee_name,role,unit,department,status,team_key,updated_at,updated_by,updated_by_name",
+"fks": "activity>act_activity",
+"cmt": ""
+},
+{
+"t": "am_monthly_signoffs",
+"n": 0,
+"cols": "id,month,line_name,shift,snapshot,signed_by,signed_by_name,position,position_rank,signature_url,signed_at,note,status,revoked_by,revoked_by_name,revoked_at,revoke_reason,created_at,updated_at",
+"fks": null,
+"cmt": "ลงนามทบทวน AM รายเดือน (ขั้น 3: หัวหน้าแผนก/ส่วน) ต่อ เดือน×ไลน์×กะ — snapshot = สรุปตอนลงนาม · ห้ามลบ เพิกถอน = status revoked + เหตุผล · คีย์ am:monthly_signoff · โค้ด src/lib/amMonthlySignoff.js"
+},
+{
+"t": "askbot_unanswered",
+"n": 0,
+"cols": "id,created_at,user_id,role,question,reason",
+"fks": "user_id>profiles",
+"cmt": ""
+},
+{
+"t": "audit_log",
+"n": 179529,
+"cols": "id,table_name,row_pk,action,actor,actor_uid,changed_fields,old_data,new_data,changed_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "bbs_agreements",
+"n": 0,
+"cols": "id,seq,text,auto_source,is_active,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "bbs_observations",
+"n": 17203,
+"cols": "id,sheet_id,employee_id,day,mark,agreement_seq,note,source,updated_by_name,created_at,updated_at,updated_by_uid",
+"fks": "employee_id>employees,sheet_id>bbs_sheets",
+"cmt": ""
+},
+{
+"t": "bbs_row_notes",
+"n": 0,
+"cols": "id,sheet_id,employee_id,note,updated_by_name,created_at,updated_at,updated_by_uid",
+"fks": "employee_id>employees,sheet_id>bbs_sheets",
+"cmt": ""
+},
+{
+"t": "bbs_sheets",
+"n": 52,
+"cols": "id,month_key,line_name,section,dept,shift,inspector_name,inspector_code,inspector_sig_url,note,status,updated_by_name,created_at,updated_at,inspector_uid,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "bus_routes",
+"n": 0,
+"cols": "id,code,name,is_active,sort_order,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "companies",
+"n": 0,
+"cols": "code,name,spg_no,spg_name,sap_code,sap_b1_code,com_code,is_active,sort_order,note,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "company_calendar",
+"n": 273,
+"cols": "work_date,day_type,note,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "cost_center_rates",
+"n": 52,
+"cols": "id,cost_center,effective_from,dl_rate,oh_rate,dp_rate,note,created_at,updated_at,idp_rate",
+"fks": null,
+"cmt": "Activity rate ต่อ cost center (บาท/ชม.) — เขียนได้เฉพาะผู้ถือ cost_rate:manage (audit 2026-09-03)"
+},
+{
+"t": "cost_centers",
+"n": 746,
+"cols": "code,name,section,note,sort_order,is_active,created_at,updated_at,company,plant_code,level",
+"fks": null,
+"cmt": "ทะเบียน Cost Center — production_lines / org_nodes / cost_center_rates เก็บ code (text) เหมือนเดิม · แก้ที่ /org-setup แผง Cost Center"
+},
+{
+"t": "cqi15_check_completions",
+"n": 14,
+"cols": "id,event_log_id,check_no,completed_by,completed_at,result",
+"fks": "check_no>cqi15_check_items,completed_by>profiles,event_log_id>cqi15_event_logs",
+"cmt": ""
+},
+{
+"t": "cqi15_check_items",
+"n": 0,
+"cols": "check_no,name_en,name_th",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "cqi15_event_approvals",
+"n": 0,
+"cols": "id,event_log_id,role_key,approved_by,approved_at,status,notes",
+"fks": "approved_by>profiles,event_log_id>cqi15_event_logs",
+"cmt": ""
+},
+{
+"t": "cqi15_event_check_matrix",
+"n": 423,
+"cols": "id,event_no,check_no,responsible,is_critical",
+"fks": "check_no>cqi15_check_items,event_no>cqi15_event_definitions",
+"cmt": ""
+},
+{
+"t": "cqi15_event_definitions",
+"n": 0,
+"cols": "event_no,category,category_name,name_en,name_th",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "cqi15_event_logs",
+"n": 0,
+"cols": "id,work_date,event_time,line_name,station_number,weld_cell_operator,reported_by,event_no,issue_description,qty_total,qty_ok,qty_ng,qty_rework,qty_scrap,overall_status,remark,created_at,created_by,approved_at",
+"fks": "created_by>profiles,event_no>cqi15_event_definitions,reported_by>profiles",
+"cmt": ""
+},
+{
+"t": "daily_production_logs",
+"n": 23265,
+"cols": "id,work_date,employee_id,is_present,has_helmet,has_boots,has_gloves,assigned_line,checked_by,updated_at,remark,has_ot,leave_type,leave_duration,leave_hours,leave_period,shift,has_extended_ot,emp_section,emp_team,emp_line_id,emp_org_node_id",
+"fks": "checked_by>profiles,employee_id>employees",
+"cmt": ""
+},
+{
+"t": "display_rotations",
+"n": 0,
+"cols": "user_id,enabled,items,default_sec,pause_sec,reload_min,note,updated_by,updated_by_name,created_at,updated_at",
+"fks": "user_id>profiles",
+"cmt": ""
+},
+{
+"t": "doc_form_revisions",
+"n": 0,
+"cols": "id,doc_key,seq,record_date,rev,issued_date,description,responsible,approved_name,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "doc_form_scopes",
+"n": 0,
+"cols": "id,doc_key,section,sig_blocks,sig_names,footer_note,legend,issued_by,is_active,created_at,updated_at",
+"fks": "doc_key>doc_forms",
+"cmt": ""
+},
+{
+"t": "doc_forms",
+"n": 87,
+"cols": "id,doc_key,form_code,title,rev,effective_date,paper,used_route,sig_blocks,footer_note,logo_url,notes,is_active,updated_at,legend,issued_by,paper_size,orientation,layout_locked,paper_basis,paper_unit",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "document_control_revisions",
+"n": 0,
+"cols": "id,doc_key,seq,record_date,rev,issued_date,description,responsible,approved_name,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "document_controls",
+"n": 0,
+"cols": "id,doc_key,title,doc_no,revision,effective_date,legend,issued_by,approved_by,updated_at,updated_by",
+"fks": "approved_by>profiles,issued_by>profiles,updated_by>profiles",
+"cmt": ""
+},
+{
+"t": "employee_flex_units",
+"n": 0,
+"cols": "id,employee_id,org_node_id,note,created_at,updated_at,kind",
+"fks": "employee_id>employees,org_node_id>org_nodes",
+"cmt": "คนที่วิ่งไปช่วยหน่วยอื่นเป็นประจำ (flexible staff) — อ้างอิงเท่านั้น: บ้านจริงยังอยู่ที่ employees.org_node_id และ cost center ไม่เปลี่ยน · ไม่นับเป็นกำลังคนของหน่วยที่ไปช่วย (กฎใน src/utils/manpowerBoard.js)"
+},
+{
+"t": "employee_home_positions",
+"n": 143,
+"cols": "employee_id,station_id,line_name,updated_at,updated_by,line_id",
+"fks": "employee_id>employees,line_id>production_lines",
+"cmt": ""
+},
+{
+"t": "employee_photo_purge_log",
+"n": 0,
+"cols": "id,employee_id,emp_code,emp_name,section,is_active,old_image_url,file_name,size_bytes,reason,purged_at",
+"fks": null,
+"cmt": "บันทึก rollback ของ migration ล้างรูปพนักงานใหญ่เกิน (20260911) — ไม่มีโค้ดแอปอ่าน · RLS เปิดแบบไม่มี policy โดยตั้งใจ (อ่านผ่าน SQL Editor เท่านั้น)"
+},
+{
+"t": "employee_skill_evidence",
+"n": 1065,
+"cols": "employee_id,skill_name,cum_cycles,days_worked,parts_seen,n_changeover,n_abnormal,ng_ratio,quality_ok,has_ojt,ojt_post_score,is_trainer,shadow_score,certified_level,verified,gate_missing,last_worked_date,updated_at,next_level,cur_band,cum_ratio",
+"fks": "employee_id>employees",
+"cmt": ""
+},
+{
+"t": "employee_skills",
+"n": 4319,
+"cols": "id,employee_id,skill_name,score,updated_at,pending_level,last_daily_farm_date",
+"fks": "employee_id>employees",
+"cmt": ""
+},
+{
+"t": "employees",
+"n": 419,
+"cols": "id,employee_id_code,name,department,image_url,is_active,created_at,created_by,skill_welding,skill_spot_nut,skill_quality_check,skill_refill_part,skill_management,position,line_id,section,group_name,team,start_date,bus_route_id,updated_at,mtn_team,staff_kind,org_node_id,org_node_src,grade,signature_url",
+"fks": "bus_route_id>bus_routes,created_by>profiles,grade>grades,line_id>production_lines,org_node_id>org_nodes",
+"cmt": ""
+},
+{
+"t": "factory_line_regions",
+"n": 25,
+"cols": "id,line_name,points,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "factory_map",
+"n": 0,
+"cols": "id,image_url,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "four_m_logs",
+"n": 2726,
+"cols": "id,work_date,line_name,category,description,created_at,status,approved_by,approved_at,reject_reason,requires_qa,change_subtype,created_by,sv_approved_by,sv_approved_at,request_image_url,qa_image_url,line_id,doc_ref_log_id",
+"fks": "approved_by>auth.users,created_by>auth.users,doc_ref_log_id>four_m_logs,line_id>production_lines,sv_approved_by>auth.users",
+"cmt": ""
+},
+{
+"t": "grades",
+"n": 0,
+"cols": "code,band,rank,label_th,is_active,sort_order",
+"fks": null,
+"cmt": "เกรดพนักงานตามผังองค์กรทางการ TSAT4 (FM-HRM-1-00102 Rev.03) — 🔴 เรียงด้วย rank เท่านั้น (เลขในโค้ดน้อย = สูงกว่า เช่น S1 > S3) · อ่านผ่าน src/utils/grades.js"
+},
+{
+"t": "home_position_alerts",
+"n": 0,
+"cols": "scope_key,week_key,detail,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "image_squeeze_marks",
+"n": 0,
+"cols": "bucket,path,verdict,bytes,checked_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kpi_base_inputs",
+"n": 385,
+"cols": "id,year,month,scope_kind,scope_value,var_key,value,note,created_by,created_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kpi_board_layouts",
+"n": 10,
+"cols": "id,year,scope_kind,scope_value,row_keys,updated_by,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kpi_catalog",
+"n": 36,
+"cols": "id,name,category,unit,formula_text,scope_text,direction,decimals,sort_order,is_active,created_at,updated_at,summary_mode,value_scope,board_slot,amount_var,value_min,value_max,rollup_mode",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kpi_csat_scores",
+"n": 80,
+"cols": "id,year,month,customer,kind,result,score,evaluated,grade_a,grade_b,grade_c,remark,source,source_file,created_by,created_by_name,created_at,updated_at",
+"fks": null,
+"cmt": "Customer Satisfaction รายลูกค้า × ชนิด (delivery/quality) × เดือน จากไฟล์ V5 ของ QSM · trigger รวมเป็น kpi_base_inputs csat_* (plant)"
+},
+{
+"t": "kpi_definitions",
+"n": 192,
+"cols": "id,year,section,category,seq,name,formula_text,scope_text,commitment,target,target_value,direction,weight,source,action_plan,action_owner,is_active,created_at,updated_at,catalog_id,line_group,scope_kind,scope_value,commit_compare,commit_value,target_compare,unit,provider,provider_config,champion,seq_label,parent_id,std_unit,std_item_id,decimals,score_by_plan",
+"fks": "catalog_id>kpi_catalog,parent_id>kpi_definitions,std_item_id>kpi_standard_items",
+"cmt": ""
+},
+{
+"t": "kpi_items",
+"n": 28,
+"cols": "id,category,name_en,name_th,unit,source,order_index,is_active,created_at,section,lower_better,champion,commitment,kpi_no,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kpi_manual_entries",
+"n": 985,
+"cols": "id,kpi_id,month,value,note,created_at,updated_at",
+"fks": "kpi_id>kpi_definitions",
+"cmt": ""
+},
+{
+"t": "kpi_month_notes",
+"n": 203,
+"cols": "id,year,month,scope_kind,scope_value,row_key,kind,text,created_by,created_by_name,is_active,created_at,updated_at,image_url",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kpi_month_plans",
+"n": 363,
+"cols": "id,kpi_id,month,plan_value,note,created_at,updated_at",
+"fks": "kpi_id>kpi_definitions",
+"cmt": ""
+},
+{
+"t": "kpi_standard_items",
+"n": 261,
+"cols": "id,year,std_unit,seq,sort_order,perspective,topic,formula_text,requirement,catalog_id,note,created_at,updated_at",
+"fks": "catalog_id>kpi_catalog",
+"cmt": ""
+},
+{
+"t": "leave_types",
+"n": 0,
+"cols": "id,name,is_active,sort_order,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "line_helpers",
+"n": 150,
+"cols": "id,work_date,shift,employee_id,to_line_id,note,created_by_name,created_at,emp_name,to_line_name,updated_at,created_by_uid",
+"fks": "employee_id>employees,to_line_id>production_lines",
+"cmt": ""
+},
+{
+"t": "line_layouts",
+"n": 21,
+"cols": "id,line_name,image_url,line_id",
+"fks": "line_id>production_lines",
+"cmt": ""
+},
+{
+"t": "line_replenish_scan_blocks",
+"n": 526,
+"cols": "id,request_id,line_name,mat_no,step,check_kind,outcome,status_code,scanned_raw,expected,actual,reason,actor_name,created_at",
+"fks": "request_id>wip_replenish_requests",
+"cmt": "ด่านสแกนของลูปสโตร์ — เก็บเฉพาะครั้งที่บล็อก/override (ไม่เก็บครั้งที่ผ่าน) → ตอบ \"ด่านนี้กันอะไรไว้ได้บ้าง\" + worklist แก้ master"
+},
+{
+"t": "line_technicians",
+"n": 0,
+"cols": "id,employee_id,line_id,note,created_at,updated_at",
+"fks": "employee_id>employees,line_id>production_lines",
+"cmt": ""
+},
+{
+"t": "lpa_audit_answers",
+"n": 35646,
+"cols": "id,audit_id,question_id,question_text,answer,note",
+"fks": "audit_id>lpa_audits",
+"cmt": ""
+},
+{
+"t": "lpa_audits",
+"n": 1449,
+"cols": "id,line_name,shift,audit_date,layer,station,auditor_name,auditor_sig_url,note,created_by,created_by_name,created_at,updated_at,auditor_uid,auditor_code",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "lpa_plan_days",
+"n": 2244,
+"cols": "id,plan_id,day,station,plan_leader,plan_supervisor,plan_manager,plan_gm",
+"fks": "plan_id>lpa_plans",
+"cmt": ""
+},
+{
+"t": "lpa_plans",
+"n": 72,
+"cols": "id,line_name,shift,month_key,leader_name,supervisor_name,manager_name,gm_name,stations,created_by,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "lpa_questions",
+"n": 65,
+"cols": "id,category,seq,question,line_name,issue_start,issue_end,is_active,created_at,hidden_for_lines,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "machine_flow_links",
+"n": 84,
+"cols": "id,line_name,from_machine_point_id,to_machine_point_id,created_at",
+"fks": "from_machine_point_id>machine_points,to_machine_point_id>machine_points",
+"cmt": "เส้นเชื่อมลำดับเครื่องจักรแบบ sequential บนผังไลน์ — เครื่องที่ไม่เชื่อมกันถือเป็น parallel/อิสระ"
+},
+{
+"t": "machine_points",
+"n": 283,
+"cols": "id,line_name,machine_no,pos_top,pos_left,created_at,redundancy_group",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "manpower_slot_plans",
+"n": 0,
+"cols": "id,org_node_id,team,slots,note,created_at,updated_at",
+"fks": "org_node_id>org_nodes",
+"cmt": ""
+},
+{
+"t": "meeting_action_items",
+"n": 0,
+"cols": "id,meeting_date,section,line_name,problem,root_cause,ref_kind,ref_id,assignee,due_date,status,created_by,created_by_name,created_at,updated_at,done_at,source,kpi_key,target_value,result_value,result_img",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mkt_awards",
+"n": 0,
+"cols": "id,rfq_id,outcome,decided_at,loss_reason,unit_price,tooling_price,annual_volume,annual_sales,po_no,to_no,production_order_no,production_order_snapshot,production_order_issued_at,production_order_issued_by,reprint_count,decided_by_name,created_at,updated_at",
+"fks": "rfq_id>mkt_rfqs",
+"cmt": ""
+},
+{
+"t": "mkt_rfq_assessments",
+"n": 0,
+"cols": "id,rfq_id,round,status,requested_by_name,requested_at,feasible,feasible_note,job_type_view,process_flow,ref_line_name,new_investment,risks,lead_time_note,target_price_feasible,target_price_note,assessed_by_name,submitted_at,created_at,updated_at",
+"fks": "rfq_id>mkt_rfqs",
+"cmt": ""
+},
+{
+"t": "mkt_rfq_files",
+"n": 0,
+"cols": "id,rfq_id,kind,file_url,file_name,size_bytes,note,uploaded_by_name,created_at",
+"fks": "rfq_id>mkt_rfqs",
+"cmt": ""
+},
+{
+"t": "mkt_rfq_parts",
+"n": 0,
+"cols": "id,rfq_id,part_no,part_name,parent_part_id,material_spec,thickness_mm,qty_per,coating,cad_revision,sort,remark,created_at,updated_at",
+"fks": "parent_part_id>mkt_rfq_parts,rfq_id>mkt_rfqs",
+"cmt": ""
+},
+{
+"t": "mkt_rfqs",
+"n": 0,
+"cols": "id,rfq_no,customer,model,title,process_type,priority,received_date,due_date,sop_date_customer,status,customer_target_price,annual_volume,volume_source,apw,mpw,crd_no,crd_sent_at,npi_project_id,owner_name,remark,created_by_name,created_at,updated_at,model_life_years,job_type,assess_requested_at",
+"fks": "npi_project_id>npi_projects",
+"cmt": ""
+},
+{
+"t": "nav_groups",
+"n": 0,
+"cols": "name,seq,sort_lo,sort_hi,updated_at",
+"fks": null,
+"cmt": "ทะเบียนหมวดเมนู sidebar — mirror NAV_GROUP_ORDER (src/App.jsx) · permission_catalog.group_name FK มาที่นี่ · เปลี่ยนหมวด = migration *_nav_groups_* ใหม่ (2026-09-07)"
+},
+{
+"t": "notification_rules",
+"n": 70,
+"cols": "event_key,label,category,channel_id,is_enabled,sort_order,updated_at,channel_ids,template,inapp_roles,inapp_sections,inapp_depts,inapp_match_section,link,title_match,inapp_scope_strict,inapp_match_line,inapp_cast,inapp_rollup_min,can_mute",
+"fks": "channel_id>telegram_channels",
+"cmt": ""
+},
+{
+"t": "notification_settings",
+"n": 0,
+"cols": "id,bot_token,updated_at,vapid_public_key,vapid_private_key,vapid_subject",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "notification_user_prefs",
+"n": 0,
+"cols": "user_id,event_key,muted,updated_at",
+"fks": "user_id>profiles",
+"cmt": ""
+},
+{
+"t": "notifications",
+"n": 21222,
+"cols": "id,user_id,title,body,type,ref_table,ref_id,is_read,created_at,link,event_key,rollup_count",
+"fks": "user_id>auth.users",
+"cmt": ""
+},
+{
+"t": "npi_change_requests",
+"n": 0,
+"cols": "id,eci_no,project_id,part_id,source,title,description,requested_by,requested_date,target_date,effective_date,status,affects_drawing,affects_pe,affects_process,affects_tooling,impact_note,drawing_revision_id,pe_change_request_id,four_m_log_id,tooling_plan_id,decided_by,decided_at,reject_reason,implemented_at,created_by_name,created_at,updated_at,requested_by_uid,decided_by_uid",
+"fks": "drawing_revision_id>npi_drawing_revisions,four_m_log_id>four_m_logs,part_id>npi_parts,pe_change_request_id>pe_change_requests,project_id>npi_projects,tooling_plan_id>npi_tooling_plans",
+"cmt": ""
+},
+{
+"t": "npi_deliverables",
+"n": 133,
+"cols": "id,part_id,template_deliverable_id,phase_code,seq,code,label,doc_kind,required,ppap_element,status,due_date,done_at,approved_by,approved_at,owner_name,owner_role,ref_kind,ref_id,file_url,note,created_at,updated_at,approved_by_uid",
+"fks": "part_id>npi_parts,template_deliverable_id>npi_template_deliverables",
+"cmt": ""
+},
+{
+"t": "npi_drawing_revisions",
+"n": 0,
+"cols": "id,part_id,kind,rev,rev_date,eci_no,description,file_url,file_name,external_url,status,is_current,released_by,released_at,created_by_name,created_at,updated_at,released_by_uid",
+"fks": "part_id>npi_parts",
+"cmt": ""
+},
+{
+"t": "npi_part_phases",
+"n": 0,
+"cols": "id,part_id,phase_code,label,seq,plan_start,plan_end,actual_start,actual_end,status,owner_name,note,updated_at",
+"fks": "part_id>npi_parts",
+"cmt": ""
+},
+{
+"t": "npi_parts",
+"n": 0,
+"cols": "id,project_id,part_no,part_name,mat_no,line_name,pe_set_id,qa_part_id,die_set_code,ppap_level,ppap_status,psw_no,psw_submitted_at,psw_approved_at,status,owner_name,remark,created_at,updated_at",
+"fks": "pe_set_id>pe_doc_sets,project_id>npi_projects,qa_part_id>qa_parts",
+"cmt": ""
+},
+{
+"t": "npi_projects",
+"n": 3,
+"cols": "id,project_code,name,customer,model,template_id,kickoff_date,sop_date,status,leader_name,description,created_by_name,created_at,updated_at,created_by_uid,nm_board_id",
+"fks": "template_id>npi_templates",
+"cmt": ""
+},
+{
+"t": "npi_tasks",
+"n": 0,
+"cols": "id,project_id,part_id,deliverable_id,phase_code,title,detail,assignee_name,assignee_uid,due_date,status,done_at,created_by_name,created_at,updated_at,created_by_uid",
+"fks": "deliverable_id>npi_deliverables,part_id>npi_parts,project_id>npi_projects",
+"cmt": ""
+},
+{
+"t": "npi_template_deliverables",
+"n": 63,
+"cols": "id,template_id,phase_code,seq,code,label,doc_kind,required,ppap_element,owner_role,is_active",
+"fks": "template_id>npi_templates",
+"cmt": ""
+},
+{
+"t": "npi_template_phases",
+"n": 0,
+"cols": "id,template_id,code,label,seq,color,description",
+"fks": "template_id>npi_templates",
+"cmt": ""
+},
+{
+"t": "npi_templates",
+"n": 0,
+"cols": "id,code,label,customer,description,is_active,sort,created_at,updated_at",
+"fks": null,
+"cmt": "แม่แบบเฟสพัฒนาพาร์ทใหม่ต่อลูกค้า (APQP/SPTT) — เพิ่มลูกค้าใหม่ = เพิ่มแถว ไม่แก้โค้ด"
+},
+{
+"t": "npi_tooling_plans",
+"n": 0,
+"cols": "id,part_id,tool_name,tool_kind,maker_name,maker_kind,po_no,die_set_code,plan_start,plan_end,actual_start,actual_end,status,owner_name,note,created_at,updated_at,maker_uid",
+"fks": "part_id>npi_parts",
+"cmt": ""
+},
+{
+"t": "npi_tooling_step_templates",
+"n": 0,
+"cols": "id,tool_kind,seq,name,default_days,is_active",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "npi_tooling_steps",
+"n": 49,
+"cols": "id,tooling_id,seq,name,plan_start,plan_end,actual_start,actual_end,progress_pct,responsible_name,status,note,updated_at",
+"fks": "tooling_id>npi_tooling_plans",
+"cmt": ""
+},
+{
+"t": "obeya_cost_settings",
+"n": 0,
+"cols": "id,ot_wage_per_hour,note,updated_by,updated_by_name,updated_at",
+"fks": null,
+"cmt": "ตั้งค่าต้นทุนบนบอร์ด Obeya — ot_wage_per_hour = ค่าแรงมาตรฐาน OT บาท/ชม. ตัวเดียวทั้งโรงงาน (ประมาณการให้หน้างานเห็นภาพ ไม่ใช่ตัวเลขบัญชี · user 26/11)"
+},
+{
+"t": "oee_targets",
+"n": 0,
+"cols": "id,group_name,target_oee,target_a,target_p,target_q,updated_by,updated_by_name,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "ojt_training_attendees",
+"n": 658,
+"cols": "id,training_id,employee_id,emp_code,emp_name,pre_score,post_score,sign_url,eval_agree,evaluator_name,sort_order,created_at,evaluator_uid",
+"fks": "training_id>ojt_trainings",
+"cmt": ""
+},
+{
+"t": "ojt_training_files",
+"n": 0,
+"cols": "id,training_id,file_url,file_name,mime_type,size_bytes,uploaded_by,uploaded_name,sort_order,created_at",
+"fks": "training_id>ojt_trainings",
+"cmt": ""
+},
+{
+"t": "ojt_trainings",
+"n": 88,
+"cols": "id,train_date,time_from,time_to,location,dept,section,department,for_new,for_review,for_method_change,topic,scope,trainer_name,duration_min,maker_name,maker_sig_url,approver_name,approver_sig_url,hr_name,hr_sig_url,status,created_by,created_by_name,created_at,updated_at,trainer_uid,maker_uid,approver_uid,hr_uid,approved_at,hr_ack_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "operator_special_tasks",
+"n": 902,
+"cols": "id,employee_id,task_type,note,assigned_by,work_date,created_at",
+"fks": "assigned_by>auth.users,employee_id>employees",
+"cmt": ""
+},
+{
+"t": "org_assignments",
+"n": 0,
+"cols": "id,profile_id,org_node_id,kind,scope_depth,starts_on,ends_on,note,source,confirmed_at,confirmed_by,created_at,created_by",
+"fks": "confirmed_by>profiles,created_by>profiles,org_node_id>org_nodes,profile_id>profiles",
+"cmt": "ใครคุมหน่วยไหนในผังองค์กร (head/acting) — ตอบ \"คุมอะไร\" ซึ่งคนละคำถามกับ employees.org_node_id ที่ตอบ \"สังกัดที่ไหน\" · หมดอายุคิดตอนอ่าน ไม่มี cron · อ่านผ่าน src/utils/orgAssignments.js"
+},
+{
+"t": "org_divisions",
+"n": 0,
+"cols": "code,label,icon,color,sort_order,is_active,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "org_nodes",
+"n": 79,
+"cols": "id,kind,name,code,parent_id,ref_line_id,sort_order,is_active,created_at,cost_center,labor_type,updated_at,division,inherit_scope",
+"fks": "division>org_divisions,parent_id>org_nodes,ref_line_id>production_lines",
+"cmt": ""
+},
+{
+"t": "ot_night_bookings",
+"n": 6438,
+"cols": "id,work_date,employee_id,booked_by,booked_by_name,created_at,shift,task_type_id,ot_period",
+"fks": "employee_id>employees,task_type_id>ot_task_types",
+"cmt": ""
+},
+{
+"t": "ot_task_types",
+"n": 0,
+"cols": "id,name,is_active,sort_order,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pe_change_requests",
+"n": 0,
+"cols": "id,ref_kind,ref_id,ref_label,set_id,doc_type,process_id,fmea_item_id,cp_item_id,leg,origin,confidence,match_note,proposal,status,reject_reason,revision_id,created_by,created_at,decided_by,decided_at,updated_at,created_by_uid,decided_by_uid",
+"fks": "cp_item_id>pe_cp_items,fmea_item_id>pe_fmea_items,process_id>pe_processes,revision_id>pe_doc_revisions,set_id>pe_doc_sets",
+"cmt": ""
+},
+{
+"t": "pe_cp_items",
+"n": 862,
+"cols": "id,process_id,char_no,seq,product_char,process_char,special_class,person,spec,method,sample_size,frequency,control_method,reaction_plan,created_at,updated_at,sub_op",
+"fks": "process_id>pe_processes",
+"cmt": ""
+},
+{
+"t": "pe_doc_revisions",
+"n": 217,
+"cols": "id,set_id,doc_type,rev_no,rev_date,suffix,ecn_no,content,ref_kind,ref_id,issued_by,checked_by,approved_by,created_at,issued_by_uid,checked_by_uid,approved_by_uid",
+"fks": "set_id>pe_doc_sets",
+"cmt": ""
+},
+{
+"t": "pe_doc_sets",
+"n": 0,
+"cols": "id,part_no,mat_no,part_name,model,customer,line_name,doc_no_pfc,doc_no_fmea,doc_no_cp,status,remark,created_by_name,created_at,updated_at,image_url,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pe_fmea_items",
+"n": 1136,
+"cols": "id,process_id,seq,requirement,failure_mode,effects,severity,classification,causes,prevention,occurrence,detection_ctrl,detection,recommended_action,responsibility,target_date,action_taken,new_severity,new_occurrence,new_detection,created_at,updated_at,item_function,master_item_id,master_version",
+"fks": "master_item_id>pe_master_items,process_id>pe_processes",
+"cmt": ""
+},
+{
+"t": "pe_master_items",
+"n": 541,
+"cols": "id,master_process_id,seq,requirement,failure_mode,effects,severity,classification,causes,prevention,occurrence,detection_ctrl,detection,best_practice,version,origin_set_id,origin_item_id,is_active,created_by_name,created_at,updated_at",
+"fks": "master_process_id>pe_master_processes,origin_item_id>pe_fmea_items,origin_set_id>pe_doc_sets",
+"cmt": ""
+},
+{
+"t": "pe_master_processes",
+"n": 0,
+"cols": "id,key,name,kind,process_type,family_tags,description,is_active,confirmed_by,confirmed_at,version,created_by_name,created_at,updated_at",
+"fks": null,
+"cmt": "กระบวนการมาตรฐาน (Foundation PFMEA) — คลังความรู้เหนือพาร์ท · พาร์ทดึงสำเนาไปใช้"
+},
+{
+"t": "pe_master_proposals",
+"n": 0,
+"cols": "id,master_process_id,master_item_id,kind,source_set_id,source_item_id,revision_id,before,after,rpn_before,rpn_after,note,status,reject_reason,decided_by,decided_at,created_by_name,created_at,updated_at",
+"fks": "master_item_id>pe_master_items,master_process_id>pe_master_processes,revision_id>pe_doc_revisions,source_item_id>pe_fmea_items,source_set_id>pe_doc_sets",
+"cmt": ""
+},
+{
+"t": "pe_processes",
+"n": 126,
+"cols": "id,set_id,op_no,seq,name,kind,machine_no,line_name,child_parts,connector,special_class,sccaf_no,remark,created_at,updated_at,image_url,master_process_id",
+"fks": "master_process_id>pe_master_processes,set_id>pe_doc_sets",
+"cmt": ""
+},
+{
+"t": "permission_catalog",
+"n": 108,
+"cols": "resource,action,label,group_name,sort,updated_at",
+"fks": "group_name>nav_groups",
+"cmt": ""
+},
+{
+"t": "pm_monthly_signoffs",
+"n": 0,
+"cols": "id,month,kind,scope_key,snapshot,signed_by,signed_by_name,position,position_rank,signature_url,signed_at,note,status,revoked_by,revoked_by_name,revoked_at,revoke_reason,created_at,updated_at",
+"fks": null,
+"cmt": "ใบ PM ช่าง ลงนามรายเดือน: team_approve = ③ ผจก.ส่วนของผู้ตรวจอนุมัติ (scope=ทีม) · section_ack = ④ ผจก.ส่วนที่ถูกตรวจรับทราบ (scope=ส่วนงาน) · ห้ามลบ เพิกถอน = revoked + เหตุผล · โค้ด src/lib/pmMonthlySignoff.js"
+},
+{
+"t": "pokayoke_checks",
+"n": 2265,
+"cols": "id,device_id,check_date,shift,result,detected,note,checker_name,checker_sig_url,created_by,created_at,checker_uid,checker_code",
+"fks": "device_id>pokayoke_devices",
+"cmt": ""
+},
+{
+"t": "pokayoke_devices",
+"n": 39,
+"cols": "id,line_name,code,name,station,test_method,master_ref,is_active,sort,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "positions",
+"n": 0,
+"cols": "key,label_th,label_en,level,sort_order,is_active,created_at,grade_codes",
+"fks": null,
+"cmt": "master ตำแหน่งงาน — employees.position / profiles.position เก็บ \"key\" ของตารางนี้ (แสดงผลผ่าน positionLabel())"
+},
+{
+"t": "ppe_check_items",
+"n": 0,
+"cols": "id,work_date,employee_id,item_id,ok,checked_by,checked_at",
+"fks": "employee_id>employees,item_id>ppe_items",
+"cmt": ""
+},
+{
+"t": "ppe_items",
+"n": 0,
+"cols": "id,code,name_th,icon,legacy_col,sort_order,is_active,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "ppe_requirements",
+"n": 0,
+"cols": "id,scope_kind,scope_key,item_id,required,note,updated_at,updated_by",
+"fks": "item_id>ppe_items",
+"cmt": ""
+},
+{
+"t": "production_lines",
+"n": 35,
+"cols": "id,name,description,capacity,created_at,section,std_day_shift,std_night_shift,cost_center,head_name,parent_line_name,flow_mode,parallel_stations,updated_at,line_type,is_active,unit_kind",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "profiles",
+"n": 138,
+"cols": "id,full_name,role,line_id,section,team,signature_url,notify_email,sections,position,avatar_url,mtn_teams,updated_at,is_dept_admin,employee_id,account_kind,org_node_id,scope_depth,scope_depth_src,resp_cost_centers,all_units",
+"fks": "employee_id>employees,id>auth.users,line_id>production_lines,org_node_id>org_nodes",
+"cmt": ""
+},
+{
+"t": "push_subscriptions",
+"n": 55,
+"cols": "id,user_id,endpoint,p256dh,auth,user_agent,created_at",
+"fks": "user_id>auth.users",
+"cmt": ""
+},
+{
+"t": "qa_capa",
+"n": 0,
+"cols": "id,capa_no,ncr_id,title,owner_name,due_date,d1_team,d2_problem,d3_containment,d4_root_cause,d5_corrective,d6_implement,d7_prevent,d8_closure,effectiveness,status,created_by,created_at,closed_at,part_no,line_name,pe_review_status,pe_review_note,d6_effective_from,eff_window_days,eff_defect_type_id,eff_defect_type_label,eff_verdict,eff_measured_at,eff_snapshot,created_by_uid",
+"fks": "ncr_id>qa_ncr",
+"cmt": ""
+},
+{
+"t": "qa_characteristics",
+"n": 0,
+"cols": "id,part_no,part_name,line_name,characteristic,unit,nominal,usl,lsl,subgroup_size,gauge,control_method,is_active,created_by,created_at,updated_at,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "qa_customer_claims",
+"n": 0,
+"cols": "id,claim_no,claim_date,customer,customer_ref,part_no,part_name,line_name,category,severity,defect_desc,qty_claim,qty_returned,lot_ref,due_reply_date,replied_at,reply_note,ncr_id,capa_id,cost_impact,status,remark,created_by,created_at,updated_at,closed_at,closed_by,created_by_uid,closed_by_uid,cancel_reason,cancelled_by,cancelled_at",
+"fks": "capa_id>qa_capa,ncr_id>qa_ncr",
+"cmt": ""
+},
+{
+"t": "qa_fme_config",
+"n": 0,
+"cols": "id,is_enabled,first_due_min,end_due_min,mid_after_min,escalate_min,max_alerts,skip_older_min,updated_at,updated_by,mid_mode,mid_lot_ratio,mid_max_per_run,mid_min_pcs,linked_only",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "qa_fme_obligations",
+"n": 511,
+"cols": "id,work_date,shift,line_name,mat_no,mat_group,product_name,stage,trigger_reason,part_id,session_id,triggered_at,due_at,status,sheet_id,acked_at,done_at,alert_count,last_alerted_at,cancel_reason,created_at,seq,at_qty",
+"fks": "part_id>qa_parts,sheet_id>qa_inspection_sheets",
+"cmt": ""
+},
+{
+"t": "qa_fme_part_rules",
+"n": 0,
+"cols": "mat_no,mid_every_pcs,is_active,note,updated_at,updated_by,mid_mode,mid_every_min,sample_n",
+"fks": null,
+"cmt": "ตั้งคาบตรวจ Middle รายพาร์ท — ไม่มีแถว = คำนวณจาก kanban_standards.lot_size × mid_lot_ratio"
+},
+{
+"t": "qa_inspection_actions",
+"n": 0,
+"cols": "id,sheet_id,round_no,action_text,action_by,four_m_log_id,recorded_by,recorded_at,action_by_uid,recorded_by_uid",
+"fks": "four_m_log_id>four_m_logs,sheet_id>qa_inspection_sheets",
+"cmt": ""
+},
+{
+"t": "qa_inspection_items",
+"n": 2084,
+"cols": "id,part_id,balloon_no,pos_x,pos_y,item_type,characteristic,spec_text,nominal,usl,lsl,unit,method,stage,frequency,sample_size,control_item,is_active,remark,created_at,rank,drawing_id,label_dx,label_dy,image_path,calc",
+"fks": "drawing_id>qa_part_drawings,part_id>qa_parts",
+"cmt": ""
+},
+{
+"t": "qa_inspection_pieces",
+"n": 1275,
+"cols": "id,sheet_id,round_no,piece_no,result,failed_items,disposition,remark,red_bin_id,recorded_by,recorded_at,recorded_by_uid",
+"fks": "sheet_id>qa_inspection_sheets",
+"cmt": ""
+},
+{
+"t": "qa_inspection_results",
+"n": 137639,
+"cols": "id,sheet_id,item_id,balloon_no,characteristic,item_type,spec_text,judgement,values_json,qty_checked,qty_ng,note,ncr_id,recorded_by,recorded_at,recorded_by_uid",
+"fks": "item_id>qa_inspection_items,ncr_id>qa_ncr,sheet_id>qa_inspection_sheets",
+"cmt": ""
+},
+{
+"t": "qa_inspection_sheets",
+"n": 1242,
+"cols": "id,part_id,part_no,part_name,line_name,work_date,shift,round_no,stage,lot_no,machine_no,inspector_name,status,result,note,created_by,created_at,closed_by,closed_at,seq_round,seq_state,alarm_count,inspector_uid,created_by_uid,closed_by_uid,inspector_code,approval_status,approved_by_uid,approved_by_name,approved_at,reject_reason",
+"fks": "part_id>qa_parts",
+"cmt": ""
+},
+{
+"t": "qa_inspector_scopes",
+"n": 22,
+"cols": "id,employee_id,org_node_id,note,created_at,updated_at",
+"fks": "employee_id>employees,org_node_id>org_nodes",
+"cmt": "QC หน้างานคนนี้ตรวจคุณภาพให้หน่วยไหน (ส่วนงาน/แผนก/กลุ่ม) — อ้างอิงเท่านั้น: สังกัดจริงยังอยู่ที่ employees.section = QA และไม่นับเป็นกำลังคนของไลน์ · ไม่ใช่ด่านสิทธิ์ (role qa ถือ scope:all_units) · ตั้งที่ /qa-setup?tab=inspectors · กฎใน src/utils/qaScope.js"
+},
+{
+"t": "qa_instruments",
+"n": 0,
+"cols": "id,code,name,inst_type,brand,serial_no,range_spec,resolution,location,line_name,cal_freq_months,last_calibrated,cal_by,cert_no,status,remark,created_at,updated_at,cal_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "qa_measurements",
+"n": 0,
+"cols": "id,characteristic_id,work_date,shift,readings,operator_name,note,created_by,created_at,created_by_uid",
+"fks": "characteristic_id>qa_characteristics",
+"cmt": ""
+},
+{
+"t": "qa_ncr",
+"n": 0,
+"cols": "id,ncr_no,report_date,line_name,part_no,part_name,source,severity,defect_desc,qty_found,qty_ng,containment,disposition,disposition_note,disposition_by,root_cause,status,created_by,created_at,closed_at,closed_by,pe_set_id,disposition_by_uid,created_by_uid,closed_by_uid,cancel_reason,cancelled_by,cancelled_at",
+"fks": "pe_set_id>pe_doc_sets",
+"cmt": ""
+},
+{
+"t": "qa_part_drawings",
+"n": 72,
+"cols": "id,part_id,title,drawing_url,drawing_rev,sort,created_at",
+"fks": "part_id>qa_parts",
+"cmt": ""
+},
+{
+"t": "qa_parts",
+"n": 19,
+"cols": "id,part_no,part_name,customer,model,line_name,drawing_url,drawing_rev,drawing_updated_at,is_active,created_by,created_at,dwg_no,concern_no,part_rank,part_kind,updated_at,mat_no,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "role_permissions",
+"n": 1896,
+"cols": "id,role,permission_key,allowed,updated_at,updated_by",
+"fks": "updated_by>auth.users",
+"cmt": ""
+},
+{
+"t": "safety_events",
+"n": 0,
+"cols": "id,event_date,occurred_at,shift,section,line_name,kind,lost_days,employee_name,employee_code,description,body_part,cause,countermeasure,status,closed_at,reported_by_name,is_active,created_at,updated_at,reported_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "section_signers",
+"n": 0,
+"cols": "section,manager_name,ta_name,hrm_name,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "shift_merge_events",
+"n": 0,
+"cols": "id,section,line_id,start_date,end_date,target_shift,reason,created_by,created_at",
+"fks": "created_by>profiles,line_id>production_lines",
+"cmt": "เหตุการณ์ยุบกะ: override shift สำหรับ section/ไลน์ในช่วงวันที่กำหนด"
+},
+{
+"t": "shift_overrides",
+"n": 0,
+"cols": "id,work_date,employee_id,shift,reason,created_by,created_at",
+"fks": "created_by>auth.users,employee_id>employees",
+"cmt": ""
+},
+{
+"t": "shift_schedule_alerts",
+"n": 12,
+"cols": "scope_key,week_key,notified_at,detail",
+"fks": null,
+"cmt": "กันเตือน \"ตารางกะจะหมด\" ซ้ำ — 1 ส่วนงาน/สัปดาห์ (เตือนซ้ำทุกสัปดาห์จนกว่าจะตั้งกะต่อ)"
+},
+{
+"t": "shift_schedules",
+"n": 13354,
+"cols": "id,work_date,line_id,day_team,note,created_by,created_at,is_manual,dept_name",
+"fks": "created_by>auth.users,line_id>production_lines",
+"cmt": ""
+},
+{
+"t": "skill_definitions",
+"n": 97,
+"cols": "id,name,label,color,sort_order,created_at,category,scope_section,allowance_type,updated_at,scope_division",
+"fks": "scope_division>org_divisions",
+"cmt": ""
+},
+{
+"t": "skill_exp_config",
+"n": 0,
+"cols": "id,algo_version,is_enabled,n_ref_default,grace_days,decay_per_week,gate_50_parts,gate_50_changeover,gate_75_abnormal,gate_75_needs_quality,gate_100_needs_trainer,gate_100_needs_doc,quality_window_days,quality_max_ratio,updated_at,updated_by,band_cum_0,band_cum_1,band_cum_2,band_cum_3,gate_25_needs_ojt,cap_by_min_score,ref_hours",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "skill_level_up_requests",
+"n": 791,
+"cols": "id,employee_id,skill_name,from_score,to_level,status,requested_at,reviewed_by,reviewed_at,doc_url,reject_reason",
+"fks": "employee_id>employees,reviewed_by>profiles",
+"cmt": ""
+},
+{
+"t": "skill_sub_items",
+"n": 0,
+"cols": "id,skill_name,seq,label,wi_ref,created_at,created_by,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "skill_update_runs",
+"n": 214,
+"cols": "run_kind,period_start,ran_at,result",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "special_task_types",
+"n": 0,
+"cols": "id,name,is_active,sort_order,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "station_assignment_logs",
+"n": 14439,
+"cols": "id,employee_id,station_id,station_name,line_name,work_date,shift,period,period_start,started_at,ended_at,assigned_by_uid,assigned_by_name,created_at",
+"fks": "employee_id>employees,station_id>workstations",
+"cmt": ""
+},
+{
+"t": "station_output_rollup",
+"n": 3082,
+"cols": "work_date,line_name,shift,qty_ok,qty_ng,n_parts,n_changeover,n_downtime,n_defect_ev,parts_seen,synced_at,shots,ct_sec",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "station_requirements",
+"n": 646,
+"cols": "id,station_id,skill_name,min_score,updated_at,n_ref,parallel_staff",
+"fks": "station_id>workstations",
+"cmt": ""
+},
+{
+"t": "station_slot_plans",
+"n": 0,
+"cols": "station_id,per_shift,note,created_at,updated_at",
+"fks": "station_id>workstations",
+"cmt": ""
+},
+{
+"t": "telegram_channels",
+"n": 0,
+"cols": "id,name,chat_id,is_active,sort_order,created_at,team,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "telegram_messages",
+"n": 0,
+"cols": "id,update_id,chat_id,chat_title,message_id,from_id,from_name,text,reply_to_message_id,kind,msg_at,raw,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "telegram_pending_actions",
+"n": 0,
+"cols": "id,chat_id,message_id,requested_by,action,payload,status,created_at,decided_at,decided_by",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "telegram_sent_messages",
+"n": 29155,
+"cols": "chat_id,message_id,ref_kind,ref_id,event,sent_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "user_feedback",
+"n": 19,
+"cols": "id,created_at,user_id,user_name,user_role,kind,page_path,message,status,admin_note,handled_by,handled_at,handled_by_uid,images",
+"fks": "user_id>auth.users",
+"cmt": "feedback จากผู้ใช้หน้างาน (บั๊ก/ข้อเสนอแนะ/คำถาม) — ส่งจากปุ่ม 💬 ท้าย sidebar · คนแจ้งเห็นเฉพาะเรื่องตัวเอง+คำตอบของตัวเอง · ผู้ถือคีย์ feedback:manage เห็นทั้งกล่องและตอบกลับได้"
+},
+{
+"t": "wf_actions",
+"n": 116,
+"cols": "id,instance_id,step_index,step_key,action,comment,actor_id,actor_name,acted_at",
+"fks": "actor_id>profiles,instance_id>wf_instances",
+"cmt": ""
+},
+{
+"t": "wf_defs",
+"n": 0,
+"cols": "id,key,name,description,owner_section,number_prefix,status,current_version_id,created_by,created_at,updated_at",
+"fks": "created_by>profiles,current_version_id>wf_versions",
+"cmt": ""
+},
+{
+"t": "wf_engine_rollout",
+"n": 0,
+"cols": "subject,section,enabled_by,enabled_by_name,enabled_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "wf_grid_cells",
+"n": 18070,
+"cols": "id,sheet_id,row_key,col,mark,item_seq,note,source,updated_by_uid,updated_by_name,created_at,updated_at,updated_by_code",
+"fks": "sheet_id>wf_grid_sheets",
+"cmt": ""
+},
+{
+"t": "wf_grid_row_notes",
+"n": 0,
+"cols": "id,sheet_id,row_key,note,updated_by_uid,updated_by_name,created_at,updated_at",
+"fks": "sheet_id>wf_grid_sheets",
+"cmt": ""
+},
+{
+"t": "wf_grid_sheets",
+"n": 45,
+"cols": "id,def_key,line_name,section,period_from,period_to,header,updated_by_uid,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "wf_instances",
+"n": 87,
+"cols": "id,def_id,version_id,doc_no,title,data,status,current_step,step_rev,blocked_reason,section,created_by,created_by_name,created_at,closed_at,updated_at,subject_kind,subject_key,line_name,period_from,period_to,shift",
+"fks": "created_by>profiles,def_id>wf_defs,version_id>wf_versions",
+"cmt": ""
+},
+{
+"t": "wf_tasks",
+"n": 405,
+"cols": "id,instance_id,step_index,step_key,assignee_id,via,status,created_at,done_at",
+"fks": "assignee_id>profiles,instance_id>wf_instances",
+"cmt": ""
+},
+{
+"t": "wf_versions",
+"n": 0,
+"cols": "id,def_id,version_no,form_schema,flow_schema,start_roles,status,review_note,submitted_by,submitted_at,published_by,published_at,created_by,created_at,updated_at",
+"fks": "created_by>profiles,def_id>wf_defs,published_by>profiles,submitted_by>profiles",
+"cmt": ""
+},
+{
+"t": "wi_documents",
+"n": 0,
+"cols": "id,title,wi_code,rev,prev_id,section,unit,steps,status,reject_reason,wf_instance_id,created_by,created_by_name,created_at,updated_at,updated_by,approved_at",
+"fks": "created_by>profiles,prev_id>wi_documents",
+"cmt": ""
+},
+{
+"t": "wip_buffer_points",
+"n": 0,
+"cols": "id,line_name,point_name,mat_no,pos_top,pos_left,min_qty,max_qty,current_qty,updated_at,updated_by,created_at,point_type,material_category,packaging_no,packaging_type",
+"fks": "updated_by>profiles",
+"cmt": ""
+},
+{
+"t": "wip_replenish_requests",
+"n": 963,
+"cols": "id,wip_point_id,line_name,point_name,point_type,mat_no,material_category,packaging_type,packaging_no,request_qty,status,requested_by,requested_at,delivered_by,delivered_at,picked_at,picked_by_name,received_at,received_by_name,received_qty,received_note,decided_by_name,hold_at,hold_by_name,hold_reason,on_hand_at_req,min_at_req,part_name,delivered_gate,delivered_point_id,delivered_point_name,delivered_override_reason,delivered_override_by_name,source,picked_qty,picked_gate,picked_scan_raw,picked_override_reason,picked_override_by_name,stock_txn_ids,stock_txn_note,storage_location,requested_by_uid,delivered_by_uid,picked_by_uid,received_by_uid,decided_by_uid,hold_by_uid,store_ack_at,store_ack_by_name,store_ack_by_uid,cancel_reason,cancelled_at,cancelled_by_name,sap_pending_qty,sap_pending_note,sap_pending_at,sap_pending_by_name,sap_cleared_at,sap_cleared_by_name,uom",
+"fks": "wip_point_id>wip_buffer_points",
+"cmt": ""
+},
+{
+"t": "workstations",
+"n": 134,
+"cols": "id,line_name,station_name,pos_top,pos_left,skill_allowance,skill_allowance_type,line_id,updated_at",
+"fks": "line_id>production_lines",
+"cmt": ""
+}
+]
