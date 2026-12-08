@@ -1,4 +1,4 @@
-/* ══ 📊 แดชบอร์ดใบงาน e-Workflow — /workflows?tab=dash (ชิ้น ③ · 2026-12-04) ═══════════════════════
+/* ══ 📊 แดชบอร์ดใบงาน e-Workflow — ดู /workflows?tab=dash · ออกแบบ /workflow-designer?tab=dash (ชิ้น ③ · 2026-12-04 · แยก 08/12) ═══════════════════════
    user: "ออกแบบหรือสร้าง dashboard เองได้ แบบ drag&drop low code nocode" → เคาะ: การ์ดใบงาน e-Workflow ก่อน ·
          สร้างแล้วแชร์ให้ role/ส่วนงาน · จัดหน้าบนคอม ดูบนมือถือได้ · แท็บใหม่ใน /workflows
    · ผัง = ตาราง `wf_dashboards` (Main) เก็บ "ผังการ์ด" เท่านั้น · ใครเห็น/แก้ = RLS (migration 20261204b)
@@ -707,10 +707,15 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
 }
 
 /* ── แท็บหลัก ───────────────────────────────────────────────────────────────────────────── */
-/* `onlySensor` (08/12 user "ทำแท็บสภาพเครื่องใน PM") = โหมดฝังใน /pm?tab=condition — อ่านอย่างเดียว
+/* `mode` (08/12 · e-Workflow แยกกลับ 2 เมนู — user เลือกข้อ 2):
+     'view'   = /workflows แท็บแดชบอร์ด — ดูอย่างเดียว · คนมีสิทธิ์ออกแบบเห็นปุ่มพาไป /workflow-designer?tab=dash
+     'design' = /workflow-designer แท็บออกแบบแดชบอร์ด — สร้าง/จัดหน้า/แชร์ (ตัวจัดหน้ามีที่นี่ที่เดียว)
+     'sensor' = /pm?tab=condition (user "ทำแท็บสภาพเครื่องใน PM") — อ่านอย่างเดียว
    รายการ = เฉพาะแดชบอร์ดที่มีการ์ด Machine Parameter · โชว์เฉพาะการ์ดเซนเซอร์ (เขียนบอกว่าซ่อนกี่ใบ)
    · จัดหน้า/สร้าง ทำที่ e-Workflow ที่เดียว (ห้ามมีตัวจัดหน้า 2 ที่) */
-export default function WfDashboardTab({ me, onlySensor = false }) {
+export default function WfDashboardTab({ me, mode = 'view' }) {
+  const onlySensor = mode === 'sensor';
+  const designMode = mode === 'design';
   const { role, fullName } = useContext(UserContext);
   const isMobile = useIsMobile();
   const sections = useOrgSections();
@@ -748,7 +753,7 @@ export default function WfDashboardTab({ me, onlySensor = false }) {
     sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
-  const canEditCur = !onlySensor && !!cur && canDesign && cur.created_by === me;
+  const canEditCur = designMode && !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
 
   const save = async () => {
@@ -805,10 +810,10 @@ export default function WfDashboardTab({ me, onlySensor = false }) {
             {cur?.description && <div style={muted}>{cur.description}</div>}
             {cur && <div style={muted}>{tr('สร้างโดย')} {cur.created_by_name || '—'}{cur.share_roles?.length ? ` · ${tr('แชร์ role')}: ${cur.share_roles.map(roleLabel).join(', ')}` : ''}{cur.share_sections?.length ? ` · ${tr('แชร์ส่วนงาน')}: ${cur.share_sections.join(', ')}` : ''}</div>}
           </div>
-          {onlySensor && canDesign && canAccessPage('/workflows', role) && (
-            <Link to={`/workflows?tab=dash${cur ? `&dash=${encodeURIComponent(cur.id)}` : ''}`} style={{ ...ghost, textDecoration: 'none' }}>{tr('✎ จัดหน้า/สร้างที่ e-Workflow ↗')}</Link>
+          {!designMode && canDesign && canAccessPage('/workflow-designer', role) && (
+            <Link to={`/workflow-designer?tab=dash${cur ? `&dash=${encodeURIComponent(cur.id)}` : ''}`} style={{ ...ghost, textDecoration: 'none' }}>{tr('✎ จัดหน้า/สร้างที่ ออกแบบ e-Workflow ↗')}</Link>
           )}
-          {!onlySensor && canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
+          {designMode && canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
           {canEditCur && <button type="button" style={btn()} onClick={() => setDraft({ id: cur.id, name: cur.name, description: cur.description || '', cards: Array.isArray(cur.cards) ? cur.cards : [], share_roles: cur.share_roles || [], share_sections: cur.share_sections || [] })}>{tr('✎ จัดหน้า')}</button>}
         </div>
       )}
@@ -834,13 +839,13 @@ export default function WfDashboardTab({ me, onlySensor = false }) {
       {!editing && !list.loading && !list.err && !cur && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
           <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : onlySensor ? tr('ยังไม่มีแดชบอร์ดค่าเซนเซอร์ (การ์ด Machine Parameter) ที่แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
-          <div style={muted}>{onlySensor ? tr('สร้างที่ e-Workflow → แดชบอร์ด แล้วใส่การ์ด Machine Parameter + แชร์ให้ role/ส่วนงาน — จะขึ้นที่แท็บนี้เอง') : canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
+          <div style={muted}>{onlySensor ? tr('สร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วใส่การ์ด Machine Parameter + แชร์ให้ role/ส่วนงาน — จะขึ้นที่แท็บนี้เอง') : !designMode ? tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วแชร์ให้ role หรือส่วนงานของคุณ') : canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
         </div>
       )}
       {!editing && cur && (
         <>
           {!viewCards.length && <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('แดชบอร์ดนี้ยังไม่มีการ์ด')}</div>}
-          {hiddenCards > 0 && <div style={{ ...muted, marginBottom: 8 }}>{tr('ซ่อนการ์ดที่ไม่ใช่ค่าเซนเซอร์')} {hiddenCards} {tr('ใบ — ดูครบที่ e-Workflow → แดชบอร์ด')}</div>}
+          {hiddenCards > 0 && <div style={{ ...muted, marginBottom: 8 }}>{tr('ซ่อนการ์ดที่ไม่ใช่ค่าเซนเซอร์')} {hiddenCards} {tr('ใบ — ดูครบที่ ใบงานออนไลน์ → แดชบอร์ด')}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading || prod.loading ? 0.6 : 1 }}>
             {viewCards.map(c => <DashCard key={c.id} c={isMobile ? { ...c, w: 1 } : c} ctx={ctx} err={data.loading ? null : cardError(c, data.defs, versionOf)} />)}
           </div>

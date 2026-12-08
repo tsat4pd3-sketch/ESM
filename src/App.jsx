@@ -155,6 +155,7 @@ const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      
 const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
+const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน + แดชบอร์ด (08/12 แยกกลับเป็นเมนูตั้งค่า)
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
@@ -346,7 +347,8 @@ export const NAV_ITEMS = [
   { to: '/add-user',    icon: '🔑', label: 'จัดการผู้ใช้งาน',     group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 📺 ตั้งว่าบัญชีจอไหนเปิดหน้าอะไรวนบ้าง (2026-10-09) · ตัววนอยู่ที่ components/DisplayRotator.jsx
   { to: '/display-rotation', icon: '🔁', label: 'ตั้งค่าจอวนหน้า', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
-  // 🧩 e-Workflow ออกแบบใบงาน — 07/12 ยุบเป็นแท็บ "ออกแบบ" ใน /workflows (คำสั่ง user "รวมเป็นหน้าเดียว") · 📄 docs/modules/e-workflow.md
+  // 🧩 e-Workflow ฝั่งออกแบบ — 08/12 แยกกลับจาก /workflows (คำสั่ง user เลือกข้อ 2): ออกแบบใบงาน · รอเผยแพร่ · ออกแบบแดชบอร์ด · 📄 docs/modules/e-workflow.md
+  { to: '/workflow-designer', icon: '🗂️', label: 'ออกแบบ e-Workflow (ใบงาน · แดชบอร์ด)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/notification-config', icon: '🔔', label: 'ตั้งค่าการแจ้งเตือน', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร (2026-11-11) · 📄 docs/modules/integration-hub.md
   { to: '/integrations', icon: '🔌', label: 'การเชื่อมต่อ Node-RED / เครื่องจักร', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
@@ -2604,8 +2606,10 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/wi-builder" element={
                 <RoleRoute path="/wi-builder" userRole={role}><WiBuilder /></RoleRoute>
               } />
-              {/* 🔀 07/12 ออกแบบใบงานยุบเป็นแท็บใน /workflows — ลิงก์เก่า `?tab=edit&def=` ใช้ต่อได้ (key แท็บไม่ชนกัน) · ไม่มี tab = แท็บ list */}
-              <Route path="/workflow-designer" element={<LegacyTabRedirect to="/workflows" keepTab="list" />} />
+              {/* 🔀 08/12 แยกกลับเป็นหน้าของตัวเอง (ออกแบบใบงาน + แดชบอร์ด) · /workflows?tab=list|edit|review เด้งมาที่นี่ (Workflows.jsx) */}
+              <Route path="/workflow-designer" element={
+                <RoleRoute path="/workflow-designer" userRole={role}><WorkflowDesigner /></RoleRoute>
+              } />
               <Route path="/products"   element={
                 <RoleRoute path="/products" userRole={role}><ProductMaster /></RoleRoute>
               } />

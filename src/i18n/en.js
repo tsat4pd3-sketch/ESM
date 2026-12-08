@@ -81,6 +81,8 @@ const EN = {
   'ค้นหาชื่อเรื่อง / เลขที่ / หน่วยงาน / ผู้จัดทำ': 'Search title / number / unit / author',
   'เช่น WI-PD3-070': 'e.g. WI-PD3-070',
   'ออกแบบใบงาน (e-Workflow)': 'Form designer (e-Workflow)',
+  'ออกแบบ e-Workflow (ใบงาน · แดชบอร์ด)': 'e-Workflow designer (forms · dashboards)',
+  'ออกแบบ e-Workflow': 'e-Workflow designer',
   'เพิ่มพนักงาน': 'Add Employee',
   'คนในไลน์อื่น': 'in other lines',
   'อยู่ในขอบเขตที่คุณดูได้ แต่เป็นไลน์อื่น — เปลี่ยนช่อง “ขอบเขต” เพื่อดู หรือยืมคนเข้าไลน์ตัวเอง': 'Within your visible scope but on another line — change the Scope filter to view them, or borrow them into your line',

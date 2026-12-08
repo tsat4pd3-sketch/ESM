@@ -1,4 +1,4 @@
-# 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` · ออกแบบ = แท็บในหน้าเดียวกัน ตั้งแต่ 07/12)
+# 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` ใช้งาน · `/workflow-designer` ออกแบบใบงาน + แดชบอร์ด · แยก 2 เมนู 08/12)
 
 > เฟส 1 ลงแล้ว 2026-11-13 (คำสั่ง user "เอ้าทำสิ จะได้ลองใช้" · "ลองอย่าง flow ของ 4M")
 > ออกแบบ + เหตุผล → `docs/E-WORKFLOW-DESIGN.md` · ขอบเขต role/scope ที่ยังค้าง → `docs/ROLE-SCOPE-AUDIT-2026-11-13.md`
@@ -10,11 +10,18 @@
 | ชนิดช่อง/ขั้น/กฎหาผู้อนุมัติ + ตัวตรวจ + แม่แบบ 4M | `src/utils/wfSchema.js` |
 | แถบขั้น (StepFlow) ของใบ | `src/utils/wfFlow.js` |
 | วาดช่องกรอกตามฟอร์ม (picker กลาง) | `src/components/WfFormFields.jsx` |
-| หน้าใช้งาน (รอฉัน · ใบของฉัน · เปิดใบใหม่) | `src/pages/Workflows.jsx` |
-| หน้าออกแบบ (ใบทั้งหมด · ออกแบบ · รอเผยแพร่) | `src/pages/WorkflowDesigner.jsx` — **07/12 ฝังเป็นแท็บใน `/workflows`** (`embedded`) ดู §รวม 2 เมนู |
+| หน้าใช้งาน (รอฉัน · ใบของฉัน · เปิดใบใหม่ · ใบตรวจแบบตาราง · แดชบอร์ด *ดูอย่างเดียว*) | `src/pages/Workflows.jsx` |
+| หน้าออกแบบ (ใบทั้งหมด · ออกแบบ · รอเผยแพร่ · **ออกแบบแดชบอร์ด**) | `src/pages/WorkflowDesigner.jsx` — หมวดตั้งค่า · ดู §แยก 2 เมนู (08/12) |
 | เทส | `src/utils/__tests__/wfSchema.test.mjs` · ด่าน `wf-tables-write-via-rpc` ใน `regressionGuards` |
 
-## 🔀 รวม 2 เมนูเป็นหน้าเดียว (2026-12-07 · คำสั่ง user "ยังไม่แก้เรื่องที่มีทางเข้าสองทางหรอ" → เลือก "รวมเป็นหน้าเดียว")
+## 🔀 แยกกลับเป็น 2 เมนู — ใช้งาน / ออกแบบ (2026-12-08 · user งง "ตอนแรกแยกสองที่ ตอนนี้รวม" → เลือกข้อ 2 + "ออกแบบแดชบอร์ดไปด้วย")
+- **`/workflows` "ใบงานออนไลน์"** (หมวดภาพรวม) = รอฉัน · ใบของฉัน · เปิดใบใหม่ · ใบตรวจแบบตาราง · แดชบอร์ด (`WfDashboardTab mode="view"` **ดูอย่างเดียว** — คนมี `wf:dash_design` เห็นปุ่ม "✎ จัดหน้า/สร้างที่ ออกแบบ e-Workflow ↗")
+- **`/workflow-designer` "ออกแบบ e-Workflow (ใบงาน · แดชบอร์ด)"** (หมวดตั้งค่า › ตั้งค่าระบบ) = ใบงานทั้งหมด · ออกแบบ · รอเผยแพร่ · **ออกแบบแดชบอร์ด** (`?tab=dash` · `mode="design"` = ตัวจัดหน้า/แชร์มีที่นี่ที่เดียว)
+  · แท็บใบงานโผล่ตาม `page:/workflow-designer`/`wf:design`/`wf:publish` · แท็บแดชบอร์ดโผล่ตาม `wf:dash_design` (คนละสิทธิ์ — supervisor/manager มีแค่แดชบอร์ด)
+- 🔴 `canAccessPage('/workflow-designer')` เพิ่ม `wf:dash_design` (คนสร้างแดชบอร์ดไม่เสียทาง) · `canAccessPage('/workflows')` ยัง piggyback **เฉพาะคีย์ฝั่งใบงาน** — ห้ามเปลี่ยนเป็น `canAccessPage('/workflow-designer')` (จะลาก `wf:dash_design` ขยายสิทธิ์ /workflows ให้ dept_admin เงียบๆ)
+- ลิงก์เก่าสมัยรวม `/workflows?tab=list|edit|review&def=` → `<Navigate>` ไป `/workflow-designer` พา param ครบ (Workflows.jsx) · `WfDashboardTab` 3 โหมด: `view` · `design` · `sensor` (`/pm?tab=condition`)
+
+## ~~🔀 รวม 2 เมนูเป็นหน้าเดียว~~ (2026-12-07 · ⛔ ยกเลิก 08/12 ด้วยหัวข้อบน · เก็บไว้เป็นประวัติ · คำสั่ง user "ยังไม่แก้เรื่องที่มีทางเข้าสองทางหรอ" → เลือก "รวมเป็นหน้าเดียว")
 - เมนูเหลือ **"ใบงานออนไลน์ (e-Workflow)" `/workflows`** เมนูเดียว · ถอดเมนู "ออกแบบใบงาน" ออกจากหมวดตั้งค่า
 - แท็บ `ใบงานทั้งหมด` (`list`) · `ออกแบบ` (`edit`) · `รอเผยแพร่` (`review`) ต่อท้ายแท็บใช้งาน — **ใช้ `?tab=` เดียวกับหน้าแม่ได้เพราะ key ไม่ชนกัน**
   · โชว์เฉพาะคนที่ `canAccessPage('/workflow-designer')` (คีย์เดิม `page:/workflow-designer` · `wf:design` · `wf:publish`) · รอเผยแพร่เฉพาะ `wf:publish`

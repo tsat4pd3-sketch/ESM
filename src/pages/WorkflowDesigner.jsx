@@ -4,10 +4,13 @@
    ขั้นตอน: Key User (flag แอดมินหน่วยงาน · คีย์ wf:design) ร่าง → "ส่งขอเผยแพร่" → admin (wf:publish) กดเผยแพร่/ส่งกลับ
    🔴 แก้ได้เฉพาะใบของส่วนงานบ้านตัวเอง (ตัดสินฝั่ง DB `wf_can_own`) · เวอร์ชันที่เผยแพร่แล้วแก้ไม่ได้ (แก้ = เวอร์ชันใหม่)
    🔴 บันทึกทุกอย่างผ่าน RPC (wf_save_draft / wf_request_publish / wf_review_publish / wf_set_def_status)
-   🔀 07/12 (คำสั่ง user "รวมเป็นหน้าเดียว") — จอนี้ฝังเป็นแท็บใน /workflows (`embedded` · แท็บ list/edit/review ใช้ `?tab=` เดียวกับหน้าแม่
-      เพราะ key ไม่ชนกัน) · route /workflow-designer เด้งเข้าแท็บ · เปิดตรงๆ แบบเดิมยังได้ (ไม่มี embedded = หน้าเต็มเหมือนเดิม)
+   🔀 07/12 เคยฝังเป็นแท็บใน /workflows → 08/12 (user เลือกข้อ 2 "แยก 2 เมนู") กลับเป็นหน้าของตัวเองในหมวดตั้งค่า
+      + แท็บ "ออกแบบแดชบอร์ด" (`dash` · WfDashboardTab mode="design" · คีย์ wf:dash_design) — ตัวจัดหน้าแดชบอร์ดมีที่นี่ที่เดียว
+      แท็บใบงาน (list/edit/review) โผล่ตามสิทธิ์ออกแบบใบงาน · แท็บแดชบอร์ดโผล่ตาม wf:dash_design (คนละสิทธิ์กัน)
+      · `embedded` ไม่มีผู้เรียกแล้ว (คงไว้ไม่ให้พังลิงก์/ของเก่า)
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
+import WfDashboardTab from '../components/WfDashboardTab';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import Page from '../components/Page';
@@ -53,13 +56,24 @@ function fire(res) {
 }
 
 const TABS = DESIGN_TABS;
+const DASH_TAB = { key: 'dash', label: '📊 ออกแบบแดชบอร์ด' };
 
 /** `embedded` = ฝังเป็นแท็บใน /workflows (หน้าแม่วาดหัวเพจ/แถบแท็บ/ปุ่ม "+ ใบงานใหม่") · `onPending(n)` = จำนวนรอเผยแพร่ให้หน้าแม่ติดป้ายแท็บ */
 export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
   const { role, section } = useContext(UserContext);
   const canDesign = hasPermission('wf:design', role);
   const canPublish = hasPermission('wf:publish', role);
-  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'list');
+  /* แท็บใบงาน = สิทธิ์ฝั่งใบงาน (ตรงกับ canAccessPage เดิมก่อน 08/12) · แท็บแดชบอร์ด = wf:dash_design */
+  const canWfTabs = hasPermission('page:/workflow-designer', role) || canDesign || canPublish;
+  const canDash = hasPermission('wf:dash_design', role);
+  const tabKeys = [...(canWfTabs ? TABS.filter(t => t.key !== 'review' || canPublish).map(t => t.key) : []), ...(canDash ? [DASH_TAB.key] : [])];
+  const [tab, setTab] = useTabParam(tabKeys, tabKeys[0] || 'list');
+  const [me, setMe] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => { if (alive) setMe(data?.session?.user?.id || null); });
+    return () => { alive = false; };
+  }, []);
   const isMobile = useIsMobile();   // 📱 แท็บออกแบบ (ลากวาง) ใช้บนคอมเท่านั้น · 04/12 คำสั่ง user
   const [params] = useSearchParams();
   const merge = useMergeParams();
@@ -89,7 +103,7 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
     return m;
   }, [vers]);
   const pending = vers.filter(v => v.status === 'pending_publish');
-  const tabs = TABS.filter(t => t.key !== 'review' || canPublish).map(t => (t.key === 'review' && pending.length ? { ...t, label: `${tr(t.label)} (${pending.length})` } : t));
+  const tabs = [...TABS, DASH_TAB].filter(t => tabKeys.includes(t.key)).map(t => (t.key === 'review' && pending.length ? { ...t, label: `${tr(t.label)} (${pending.length})` } : t));
   const openDef = (id) => { merge({ tab: 'edit', def: id || null }); };
   const refresh = () => setReload(x => x + 1);
   const pendingN = canPublish ? pending.length : 0;
@@ -98,7 +112,7 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
   const body = (
     <>
       {loadErr && <WarnBar>{loadErr}</WarnBar>}
-      {!canDesign && <WarnBar color="var(--amber)">{tr('คุณดูได้อย่างเดียว — การออกแบบใบงานต้องมีสิทธิ์ wf:design (admin หรือ Key User = แอดมินหน่วยงาน)')}</WarnBar>}
+      {!canDesign && tab !== 'dash' && <WarnBar color="var(--amber)">{tr('คุณดูได้อย่างเดียว — การออกแบบใบงานต้องมีสิทธิ์ wf:design (admin หรือ Key User = แอดมินหน่วยงาน)')}</WarnBar>}
 
       {tab === 'list' && (
         <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
@@ -132,6 +146,8 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
       {tab === 'edit' && !isMobile && <Editor key={`${defParam || 'new'}:${latestOf[defParam]?.id || (defs.length ? "x" : "")}`} def={defs.find(d => d.id === defParam) || null} latest={latestOf[defParam] || null}
         canDesign={canDesign} canPublish={canPublish} mySection={section} onSaved={(id) => { refresh(); if (id && id !== defParam) merge({ def: id }); }} />}
 
+      {tab === 'dash' && canDash && <WfDashboardTab me={me} mode="design" />}
+
       {tab === 'review' && canPublish && (
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           {!pending.length && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('ไม่มีใบงานรอเผยแพร่')}</div>}
@@ -144,10 +160,10 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
 
   return (
     <Page>
-      <PageHeader title={tr('ออกแบบใบงาน (e-Workflow)')} icon="🗂️"
-        sub={tr('สร้างแบบฟอร์ม + สายอนุมัติเองได้ · Key User ส่งขอเผยแพร่ → admin กดเผยแพร่')}
+      <PageHeader title={tr('ออกแบบ e-Workflow')} icon="🗂️"
+        sub={tab === 'dash' ? tr('สร้าง/จัดหน้าแดชบอร์ด แล้วแชร์ให้ role/ส่วนงาน — คนที่ถูกแชร์ดูได้ที่ ใบงานออนไลน์ → แดชบอร์ด') : tr('สร้างแบบฟอร์ม + สายอนุมัติเองได้ · Key User ส่งขอเผยแพร่ → admin กดเผยแพร่')}
         tabs={tabs} tab={tab} onTab={(k) => merge({ tab: k, def: k === 'edit' ? defParam || null : null })}
-        actions={canDesign ? <button type="button" className="pg-btn" onClick={() => openDef(null)}>{tr('+ ใบงานใหม่')}</button> : null} />
+        actions={canDesign && tab !== 'dash' ? <button type="button" className="pg-btn" onClick={() => openDef(null)}>{tr('+ ใบงานใหม่')}</button> : null} />
       {body}
     </Page>
   );
