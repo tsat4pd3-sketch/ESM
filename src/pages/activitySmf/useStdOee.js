@@ -16,7 +16,7 @@ import { loadLinesRes } from '../../utils/useProductionLines';
 import { loadProductsMaster } from '../../utils/useProducts';
 import { getAncestorNames } from '../../utils/lineHierarchy';
 import { flowModeOf, parallelUnitsOf } from '../../utils/lineTypes';
-import { buildCtMap, breakIntervalsIn, computeLiveOee, ngByMatFrom, isTrialDefect, defectQty, QBIN_EMBED, shiftStartDate } from '../../utils/oee';
+import { buildCtMap, breakIntervalsIn, computeLiveOee, computeSessionOee, ngByMatFrom, isTrialDefect, defectQty, QBIN_EMBED, shiftStartDate } from '../../utils/oee';
 import { useLiveBoard } from '../../utils/useLiveBoard';
 import { useLatestRequest } from '../../utils/useLatestRequest';
 import { breakdownMin, dieChanges, dtIsOpen, machineStates, partRows, shiftFrame, sphOf, timelineSegments } from './stdOee.js';
@@ -102,6 +102,11 @@ export default function useStdOee({ lineName, workDate, siteId }) {
     const procByMat = {};
     (prods || []).forEach(p => { procByMat[p.mat_no] = p.process_type; if (p.pair_mat_no) pairMap[p.mat_no] = p.pair_mat_no; });
     const pairOf = (m) => pairMap?.[m] || null;
+    /* ทะเบียนสินค้าของ computeSessionOee = ชื่อ/P/No/คู่ (master) + CT ต่อด้วย MAT — ชุดเดียวกับ useProd800 */
+    const ctProdBy = new Map((prods || []).map(p => [p.mat_no, p]));
+    const sessProducts = (master || []).map(p => ({ ...p, cycle_time_sec: ctProdBy.get(p.mat_no)?.cycle_time_sec ?? null, pair_mat_no: ctProdBy.get(p.mat_no)?.pair_mat_no ?? p.pair_mat_no ?? null }));
+    for (const p of prods || []) if (!sessProducts.some(x => x.mat_no === p.mat_no)) sessProducts.push(p);
+    const nowHm = new Date(nowMs).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false });
     const products = new Map((master || []).map(p => [p.mat_no, p]));
     const lineCfg = lines.find(l => l.name === lineName) || null;
     const by = (rows) => { const m = new Map(); for (const r of rows) { if (!m.has(r.session_id)) m.set(r.session_id, []); m.get(r.session_id).push(r); } return m; };
@@ -138,6 +143,21 @@ export default function useStdOee({ lineName, workDate, siteId }) {
           pairMap, affectsLanes: affects,
         });
         k = { oee: lv?.oee ?? null, a: lv?.A ?? null, p: lv?.P ?? null, q: lv?.Q ?? null, runMin: lv?.runMin ?? null, loadMin: lv?.elapsedMin ?? null, live: true, matsNoCt: lv?.matsNoCt || [] };
+        /* 08/12 OEE "เฉพาะงานที่กำลังผลิต" (คำสั่ง user) = สูตรปิดกะตัวเดิม `computeSessionOee().byProduct` คิดแบบ "ถ้าปิดตอนนี้"
+           (ใบที่เปิดอยู่ถือว่าหยุด ณ ตอนนี้ — กลไกเดียวกับฟอร์มปิดกะ) · ไม่มีสูตรใหม่ · คิดไม่ได้ = เขียนบอก ห้ามเงียบ */
+        try {
+          const openIds = orders.filter(o => o.status === 'open').map(o => o.id);
+          const so = computeSessionOee({
+            session: s, orders, downtimes: sdts, defects, products: sessProducts, kanbanStds: kstds || [], breakPolicies: breaks || [],
+            processType: orders.map(o => procByMat[o.mat_no]).find(Boolean) || null, lineFlow: lineCfg || {}, affectsLanes: affects,
+            endTime: nowHm, carryQtyActual: {}, matTimeOverride: {},
+            carryOverDecisions: Object.fromEntries(openIds.map(id => [id, true])), carryStopTime: Object.fromEntries(openIds.map(id => [id, nowHm])),
+          });
+          k.byProduct = so?.byProduct || [];
+        } catch (e) {
+          k.byProduct = null;
+          notes.push(`คิด OEE รายงานปัจจุบันไม่ได้: ${e?.message || e}`);
+        }
       } else {
         const a = s.oee_a != null ? Number(s.oee_a) : null;
         k = { oee: s.oee != null ? Number(s.oee) : null, a, p: s.oee_p != null ? Number(s.oee_p) : null, q: s.oee_q != null ? Number(s.oee_q) : null,

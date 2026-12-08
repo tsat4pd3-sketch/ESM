@@ -133,9 +133,9 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
       <div style={{ ...panel, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="pg-btn" onClick={onBack}>← {tr('กลับผัง')}</button>
         <span style={{ fontSize: 26 }} aria-hidden>{projectIcon(site.project_code)}</span>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{projectName}</div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{site.name}</div>
+        {/* 08/12 user "ข้อมูลมีแถวเดียว Smart OEE : PD1 Line A" — โครงการ : ชื่อจุด บรรทัดเดียว */}
+        <div style={{ minWidth: 0, fontSize: 18, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {projectName && <span style={{ color: 'var(--text2)' }}>{projectName} : </span>}{site.name}
         </div>
         <Chip tone={toneOf(SITE_STATUS, site.status)}>{tr(labelOf(SITE_STATUS, site.status))}</Chip>
         {pin.reason && <Chip tone={pin.tone}>⚠ {tr(pin.reason)}</Chip>}
