@@ -123,6 +123,27 @@
 - ⚠️ allow-list ของด่าน `oee-suspect-needs-qbin-embed` คีย์ด้วย **เลขบรรทัด** ของไฟล์นี้ — แก้บรรทัดเหนือ ~1280 แล้วต้องขยับคีย์ตาม
 
 
+## 🗂️ แท็บหลัก 8 หมวด + แท็บย่อย (2026-12-08 · คำสั่ง user "tab ย่อยเยอะไป เอาให้พอดีกับ obeya asakai")
+
+ทะเบียนอยู่ `MAP_GROUPS` ใน `FactoryMap.jsx` ที่เดียว · **แท็บย่อย = คีย์ `METRICS` (`?metric=` เดิม)** ⇒ ลิงก์จอ TV/จอวนหน้า (`?metric=` `?cycle=`) ใช้ต่อได้ · หมวดคำนวณจาก metric (`groupOfMetric`) · แถบหลัก = `TabBar` · แท็บย่อย (≥2 ตัว) = `<Segmented>` ใต้แถบหลัก
+
+| แท็บหลัก | แท็บย่อย (คีย์ metric) |
+|---|---|
+| Safety | BBS (`bbs`) ⏳ · Safety device (`safetydev`) ⏳ |
+| Defects | Internal (`ng`) · External (`ngext`) ⏳ |
+| M/C status (**ค่าตั้งต้น**) | Breakdown (`breakdown`) · AM fails (`amfail`) ⏳ · PM fails (`pmfail`) ⏳ |
+| OEE | OEE (`oee`) · Productivity (`productivity`) |
+| Attendance | อัตรามาทำงาน (`people`) |
+| 4M change | Man·Machine·Material·Method (`fourm`) · จุดงาน (`station`) |
+| Plan AM/PM | PM (`pm`) · AM (`am`) |
+| Others | M&E (`mne`) ⏳ · Supply Route (`supply`) · พลังงาน (`energy`) |
+
+- ⏳ = **ยังไม่ต่อข้อมูล** (`pendingMetric()`) — ทุกกรอบเทา ป้าย "ยังไม่ต่อข้อมูล" + hover บอกว่ารอข้อมูลอะไร · **ห้ามเดาสี** ต่อทีละตัวพร้อมเกณฑ์ที่ user เคาะ · `?cycle=1` ข้ามแท็บ ⏳
+  · Safety device รอธง safety device รายหัวข้อตรวจ AM/PM (งานแยกอีก session · 08/12)
+- **ถอดแท็บ "ปกติ/ผิดปกติ" (`health`) แล้ว** (user: "แดงทั้งโรงงานแต่มันคนละเรื่อง") — `?metric=health` เดิมเปิดเป็น M/C status · ห้ามเติมกลับโดยไม่ถาม
+- **โซนสนับสนุน (คลังแม่พิมพ์ = ใบซ่อม MO · คลังสินค้า = สต็อก · utility)** เดิมมีสีเฉพาะแท็บ health ⇒ ย้ายมาขึ้นที่ M/C status (flag `facShow` บน `breakdown` · สีจาก `facHealthOf` เดิม) · แท็บอื่นยังซ่อนตามกฎ 25/08
+- "คน & จุดงาน" แยก: Attendance = อัตรามาทำงาน (+⚠PPE) · จุดงานเข้าประจำ = `station` ใต้ 4M (ยังไม่มี KPI ⇒ เทา) · `lineLens.js` เลนส์ผังจุดงานเดิม
+
 ## 🔎 แท็บที่เลือก = เลนส์ · ⚡/📅 สวิตช์เดียวคุมทั้งหน้า (2026-10-16 · คอมเมนต์ผู้ใช้หน้างาน)
 
 **ที่มา (user 16/10):** *"hover ควรโชว์เรื่องที่เกี่ยวกับ tab ที่เอาเม้าส์ไปวาง ไม่ใช่โชว์ทั้งหมด จะโชว์ทั้งหมดก็คือ tab ปกติ/ผิดปกติ"* ·
