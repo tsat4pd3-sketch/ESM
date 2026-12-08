@@ -42,3 +42,49 @@ supervisor ฝั่ง AM ตั้งค่า AM ให้เครื่อ�
 ## แก้ข้อมูลรายตัว (26/11)
 - JHYD06-13 (JIG MARKING): AM ย้ายไป SUB APRON ผิด (20/11) ⇒ คืน LASER-345 ทั้ง `jigs` · `machines` · `pm_daily_line_targets` (user ยืนยัน) · backup `archive.bk_20261126_jhyd0613_line`
 - JHYD06-17: user ยืนยันว่า SUB APRON เป็นการอัปเดตจริง — คงไว้
+
+---
+
+## 🔒 ใคร **เพิ่ม** เครื่องจักรได้ + ทะเบียนประเภทเครื่องจักร (2026-12-08 · คำสั่ง user)
+
+> *"ประเภทเครื่องจักร ตอนนี้ใครก็เพิ่มได้และกลายเป็นเพิ่มมั่ว · แยก equip ออกจาก machine
+> เฉพาะ admin กับทีมซ่อมบำรุงเท่านั้นที่จะเพิ่มเครื่องจักรของตัวเองได้
+> แต่พวก equipment ที่แผนกอื่นเพิ่ม จะไม่สามารถลงไปเครื่องจักรได้"*
+
+กติกาด้านบน (§ด่านที่ลงแล้ว) คุม **"ใครแก้หัวเครื่องที่มีอยู่แล้ว"** — ส่วนนี้คุม **"ใครสร้างแถวใหม่"** คนละคำถาม
+
+### วัดของจริงก่อนแก้ (08/12)
+- `machines:create` / `machines:edit` แจกถึง **admin · dept_admin · manager · mtn · supervisor**
+  ⇒ หัวหน้า/ผู้จัดการ **ทุกแผนก** เพิ่มเครื่องจักรและแก้ทะเบียนประเภทได้
+- ทะเบียน `machine_types` (DR) **41 แถว** มีของที่ไม่ใช่ประเภทเครื่องจักรปนอยู่:
+  `QA ตรวจชิ้นงาน` · `Die Change` · `ทั่วไป` · `Tools` · `Gripper` · `PAN` ·
+  พิมพ์ผิด `Tranformer` / `Tranfer` · ทับแกนอื่น `Jig fixture` (= ชนิด `jig`) · `sort_order` ซ้ำ **3 คู่**
+  (คนเพิ่มมาจากหลายแผนก — เห็นได้จาก `updated_by_name` ของแต่ละแถว)
+
+### กฎที่ลง
+| เรื่อง | ใครทำได้ | เจ้าของกฎ |
+|---|---|---|
+| เพิ่ม/แก้แถว `machines` ที่ `equipment_kind='machine'` | admin + **ทีมซ่อมบำรุง** (`maintenance`) | `src/utils/equipWriteGate.js` `mayWriteMachineKind()` |
+| แก้ทะเบียน `machine_types` | เหมือนกัน (ทะเบียนนี้เป็นของเครื่องจักร) | `mayManageMachineTypes()` |
+| ชนิด `die` · `jig` · `facility` | **เหมือนเดิมเป๊ะ** (`machines:create`/`edit`) | ไม่แตะ |
+
+- คีย์สิทธิ์ **ตัวเดียว** `machines:kind_machine` (seed: `admin` + `mtn`) · migration
+  `20261208f_machines_kind_machine_perm_main.sql` (Main · apply แล้ว) · ไม่แตะคีย์เดิม 3 ตัว
+  🔴 **ห้ามแตกเป็น 2 คีย์** (ถือคีย์เพิ่มเครื่องแต่แก้ทะเบียนประเภทไม่ได้ = ตั้งประเภทให้เครื่องที่เพิ่งเพิ่มไม่ได้)
+- **deploy-safe**: คีย์ยังไม่ seed ⇒ ถอยไปใช้สิทธิ์เดิม (`seeded=false` → `fallback`)
+  **ห้ามสลับเป็น fail-closed ตอนยังไม่ seed** — จะล็อกทีมช่างออกจากทะเบียนเครื่องจักรทั้งโรงงาน
+- จอ: ปุ่มชนิด `machine` ใน `/equipment?tab=machine` **ยังอยู่ (จาง + 🔒 + บอกเหตุผล) ห้ามซ่อนทิ้ง**
+  — ซ่อนแล้วหน้างานจะไม่รู้ว่ามีชนิดนี้ แล้วไปยัดเครื่องจักรลงชนิดอื่นแทน
+- `handleSave` เช็คซ้ำด้วย `kindNeedsMachinePerm()` **ก่อน** คำสั่งเขียน DB (ปิดปุ่มไม่ใช่ด่าน · กฎสิทธิ์ 3 ชั้น)
+- ด่าน `machine-kind-perm-single-entry` (`regressionGuards`) + เทส 8 เคส `src/utils/__tests__/equipWriteGate.test.mjs`
+
+### 🔴🔴 known gap — ด่านนี้อยู่ฝั่งจอเท่านั้น
+`machines` / `machine_types` อยู่ **DR** ซึ่งทุกคำสั่งวิ่งด้วย role `anon` (ไม่มี JWT) ⇒ RLS เช็คสิทธิ์ไม่ได้
+policy จริงวันนี้คือ `using(true) / check(true)` ต่อ `public` **ทั้ง 2 ตาราง**
+⇒ ใครยิง PostgREST ตรงก็ยังเขียนได้ · **ห้ามเขียนที่ไหนว่า "คุมที่ DB แล้ว"**
+จะคุมฝั่ง server จริงต้องผ่าน Edge Function ที่ validate เอง — ยังไม่ได้ทำ (กฎเดียวกับ §RLS ฝั่ง DR ใน `db-schema.md`)
+
+### ค้าง — รอทีมซ่อมเคาะ
+41 แถวเดิม **ไม่แตะ** (user เลือก "คุมสิทธิ์ + ส่งลิสต์ให้ทีมซ่อมเคาะ" 08/12)
+ลบ/ยุบแถวทะเบียนที่จับคู่ด้วย **ข้อความ** ต้องไล่นับปลายทางก่อน (`machines.machine_type_id` เป็น FK แต่
+`mo_item_type` เป็น text) — นับไม่ครบ = ห้ามลบ (fail-closed · กฎเดียวกับ `utils/masterRefs.js`)
