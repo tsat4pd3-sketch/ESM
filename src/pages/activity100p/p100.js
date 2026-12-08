@@ -232,6 +232,21 @@ export function summarize({ months = [], projects = [], savings = [] }) {
   return { rows, total, ahead };
 }
 
+/** 🔗 ยอดขายรายเดือน = KPI ตัวเลขฐาน `sale_product` ระดับ ทั้งโรงงาน (แหล่งเดียว · 08/12) ประกบ CR PUR/หมายเหตุ ของ `act01_month`
+ *  `kpiRows` = แถว { month, value } ของ kpi_base_inputs · null = อ่านไม่ได้ ⇒ ยอดขาย null ทุกเดือน (จอเขียนบอกจาก err · ห้ามถอยไปค่าเก่าใน act01_month)
+ *  คืนเฉพาะเดือนที่มีอย่างใดอย่างหนึ่ง — รูปเดียวกับ `months` ที่ summarize()/buildExport() รับ */
+export function salesByMonth(actRows = [], kpiRows = []) {
+  const act = new Map((actRows || []).map(r => [Number(r.month), r]));
+  const kpi = new Map((kpiRows || []).map(r => [Number(r.month), numOrNull(r.value)]));
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const a = act.get(m), sales = kpi.get(m) ?? null;
+    if (!a && sales == null) continue;
+    out.push({ ...(a || { month: m, cr_pur: null, remark: null }), month: m, sales });
+  }
+  return out;
+}
+
 /** ยอดรวมรายโปรเจค (ทั้งปี) */
 export function projectTotals(savings = []) {
   const m = new Map();
