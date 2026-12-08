@@ -1387,8 +1387,10 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {
             const b = new Date(t0 - m * 6e4).toISOString()
-            out.push({ kind_key: 'temp', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(38 + 4 * Math.sin(m / 25) + (m % 7) * 0.2).toFixed(2) })
-            if (m >= 10) out.push({ kind_key: 'temp', point: 'HDF01-MD3-TXTA221', bucket_at: b, value: +(36 + 3 * Math.cos(m / 30)).toFixed(2) })
+            /* ข้อมูลจริง HDF01 (08/12): ส่ง ~ทุก 6-7 นาที และแต่ละเครื่องคนละนาที ⇒ ห้ามทำ mock ทุกนาที (บังบั๊กเส้นขาด) · MD2 เงียบช่วง 90-120 นาที = ต้องเห็นเส้นขาด */
+            if (m % 7 === 0) out.push({ kind_key: 'temp', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(38 + 4 * Math.sin(m / 25) + (m % 3) * 0.2).toFixed(2) })
+            if (m % 6 === 2 && (m < 90 || m > 120)) out.push({ kind_key: 'temp', point: 'HDF01-MD2-TXTA221', bucket_at: b, value: +(40 + 1.5 * Math.sin(m / 18)).toFixed(2) })
+            if (m >= 10 && m % 6 === 4) out.push({ kind_key: 'temp', point: 'HDF01-MD3-TXTA221', bucket_at: b, value: +(36 + 3 * Math.cos(m / 30)).toFixed(2) })
             if (m < 60) out.push({ kind_key: 'vibration', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(1.2 + 0.4 * Math.sin(m / 6)).toFixed(3) })
           }
           return out

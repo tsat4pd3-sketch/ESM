@@ -30,6 +30,8 @@ export function sensorPlan(cards = []) {
   return { kinds, minuteMin: mins.length ? Math.min(Math.max(...mins), SENSOR_KEEP_DAYS * 1440) : null, daily };
 }
 
+/** ช่องว่างระหว่างค่าที่ยาวกว่านี้ (นาที) = เครื่องเงียบจริง ⇒ ตัดเส้น · สั้นกว่า = ต่อเส้น (เซนเซอร์ส่งไม่ตรงนาทีกัน/ไม่ทุกนาที) */
+export const SENSOR_GAP_MIN = 15;
 const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
 const inPoints = (card, point) => !card?.points?.length || card.points.includes(point);
 const num = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
@@ -57,6 +59,7 @@ export function sensorSeries(card = {}, { minuteRows = [], dailyRows = [], nowMs
       byT.get(r.t)[r.point] = r.v;
     }
     const chart = [...byT.values()].sort((a, b) => a.t - b.t);
+    const lines = linesOf(points, mine, SENSOR_GAP_MIN * 60_000);
     const latest = points.map(p => {
       let best = null;
       for (const r of mine) if (r.point === p && r.v != null && (!best || r.t > best.t)) best = r;
@@ -64,7 +67,7 @@ export function sensorSeries(card = {}, { minuteRows = [], dailyRows = [], nowMs
       return { point: p, value: best ? best.v : null, at: best ? best.t : null, staleMin, stale: staleMin == null || staleMin > SOURCE_STALE_MIN };
     });
     const vals = mine.map(r => r.v).filter(v => v != null);
-    return { mode: 'minute', points, chart, latest, stat: statOf(vals), n: vals.length };
+    return { mode: 'minute', points, chart, lines, latest, stat: statOf(vals), n: vals.length };
   }
   /* รายวัน — ค่าเฉลี่ยวันละจุด = v_sum ÷ n · ต่ำสุด/สูงสุดของช่วง = min/max ของวัน */
   const mine = dailyRows.filter(r => r.kind_key === card.kind && inPoints(card, r.point));
@@ -86,7 +89,25 @@ export function sensorSeries(card = {}, { minuteRows = [], dailyRows = [], nowMs
     }
   }
   const chart = [...byT.values()].sort((a, b) => a.t - b.t);
-  return { mode: 'daily', points, chart, latest: [], stat: n > 0 ? { min: lo, max: hi, avg: sum / n } : null, n };
+  const dayRows = chart.flatMap(r => points.filter(p => p in r).map(p => ({ point: p, t: r.t, v: r[p] })));
+  const lines = linesOf(points, dayRows, 36 * 3600_000);   // ขาดเกิน 1 วัน = ตัดเส้น
+  return { mode: 'daily', points, chart, lines, latest: [], stat: n > 0 ? { min: lo, max: hi, avg: sum / n } : null, n };
+}
+
+/** เส้นของแต่ละจุดแยกกัน (จุดต่างกันส่งคนละนาที — ห้ามรวมเป็นแถวเดียวแล้วปล่อยช่องว่าง = เส้นขาดเป็นจุดๆ)
+ *  ช่องว่างเกิน gapMs ⇒ แทรก null ให้เส้นขาด (ไม่ลากเส้นทับช่วงที่เครื่องเงียบ) */
+function linesOf(points, rows, gapMs) {
+  return points.map(p => {
+    const pts = rows.filter(r => r.point === p).sort((a, b) => a.t - b.t);
+    const data = [];
+    let prev = null;
+    for (const r of pts) {
+      if (prev != null && r.t - prev > gapMs) data.push({ t: prev + 1, v: null });
+      data.push({ t: r.t, v: r.v });
+      prev = r.t;
+    }
+    return { point: p, data };
+  });
 }
 
 function statOf(vals) {

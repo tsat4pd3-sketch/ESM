@@ -419,13 +419,14 @@ function SensorBody({ c, ctx }) {
       )}
       {s.chart.length > 0 ? (
         <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={s.chart} margin={CHART_MARGIN}>
+          <LineChart margin={CHART_MARGIN}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={tick} tick={axisTick()} minTickGap={50} />
-            <YAxis width="auto" tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']} />
+            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={tick} tick={axisTick()} minTickGap={50} allowDuplicatedCategory={false} />
+            <YAxis dataKey="v" width="auto" tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']} />
             <Tooltip {...tooltipProps()} labelFormatter={(v) => (s.mode === 'minute' ? `${dayLbl(v)} ${hhmm(v)}` : dayLbl(v))} formatter={(v) => `${fmtSensor(v)} ${unit}`} />
             {s.points.length > 1 && <Legend wrapperStyle={{ fontSize: 11.5 }} />}
-            {s.points.map(p => <Line key={p} type="monotone" dataKey={p} name={p} stroke={colorOf(p)} dot={s.chart.length < 3} strokeWidth={1.6} connectNulls={false} {...chartAnim()} />)}
+            {/* เส้นละชุดข้อมูล — จุดต่างกันส่งคนละนาที รวมแถวเดียวกัน = เส้นขาดเป็นจุดๆ (07/12 ข้อมูลจริง HDF01) · null = ช่วงเงียบจริง */}
+            {s.lines.map(l => <Line key={l.point} data={l.data} type="monotone" dataKey="v" name={l.point} stroke={colorOf(l.point)} dot={l.data.length < 3} strokeWidth={1.6} connectNulls={false} {...chartAnim()} />)}
           </LineChart>
         </ResponsiveContainer>
       ) : <div style={{ ...muted, padding: '8px 0' }}>{tr('ยังไม่มีข้อมูลในช่วงนี้')}</div>}
