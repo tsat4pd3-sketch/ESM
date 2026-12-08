@@ -20,6 +20,7 @@ import { normalizeBrand, suggestBrand, brandProposals } from '../utils/machineBr
 import LineSelect from '../components/LineSelect';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import Modal from '../components/Modal';
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ ปุ่มตายตัว ≤2 (UI §6.35)
 import FilterBar from '../components/FilterBar';
 import SearchInput from '../components/SearchInput';
@@ -501,252 +502,247 @@ export default function MachineDatabase() {
 
       {/* Add/Edit machine modal */}
       {editing && (
-        <div className="overlay" style={{ zIndex: 2000 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,420px)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)' }}>
-              {editing.id ? `${tr("แก้ไข")}${kindLabel(editing.equipment_kind)}` : tr("+ เพิ่มอุปกรณ์")}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {/* ชนิดอุปกรณ์ — แกนคนละแกนกับ "หมวด" (ผลิต/facility) · แม่พิมพ์ไม่ใช่เครื่องจักร */}
-              <Field label={tr('ชนิดอุปกรณ์')}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {EQUIPMENT_KINDS.map(k => {
-                    const on = kindOf(editing.equipment_kind) === k.key;
-                    return <button key={k.key} type="button" title={tr(k.desc)}
-                      onClick={() => setEditing(f => ({ ...f, equipment_kind: k.key }))}
-                      style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
-                        border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
-                      {k.icon} {tr(k.label)}</button>;
-                  })}
-                </div>
-                {kindOf(editing.equipment_kind) === 'die' && (
-                  <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 5, lineHeight: 1.5 }}>
-                    {tr("แม่พิมพ์มีรายละเอียดเพิ่ม (ชุด · ลำดับ OP · นับ shot · ลับคม) — ตั้งที่หน้า")} <b>{tr('ทะเบียนแม่พิมพ์')}</b>
-                  </div>
-                )}
-              </Field>
-              <Field label={tr('หมวดอุปกรณ์')}>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {EQUIP_CATS.map(c => {
-                    const on = (editing.equipment_category || 'production') === c.v;
-                    return <button key={c.v} type="button" onClick={() => setEditing(f => ({ ...f, equipment_category: c.v, line_name: '' }))}
-                      style={{ flex: 1, padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
-                        border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>{tr(c.t)}</button>;
-                  })}
-                </div>
-              </Field>
-              {(editing.equipment_category || 'production') === 'production' ? (
-                <Field label={tr('ไลน์การผลิต *')}>
-                  {/* 2026-09-07: <LineSelect> (ลำดับชั้น + scope) — ไลน์แม่ยังเลือกได้ (บางโรงงานวางเครื่องบนผังไลน์ใหญ่ เช่น HYDROFORM)
-                      ไลน์ปลดระวางไม่โผล่ แต่ค่าที่ตั้งไว้แล้วยังเห็นพร้อมป้าย ⏸ */}
-                  <LineSelect lines={lines} value={editing.line_name} onChange={v => setEditing(f => ({ ...f, line_name: v }))}
-                    role={role} lineId={userLineId} sections={scopeSecs} style={inputStyle} />
-                </Field>
-              ) : (
-                <Field label={tr('ระบบ / พื้นที่ facility *')}>
-                  {/* 2026-09-07: เลือกจากทะเบียนโซน pm_facility_areas (DR) — MtnMachineLayout/Energy จับคู่โซนด้วย "ชื่อ"
-                      พิมพ์เองสะกดต่างตัวเดียว = โซนซ้ำ · โซนใหม่ต้อง insert เข้าทะเบียนก่อน (ปุ่ม + เพิ่มโซนใหม่) */}
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <select value={editing.line_name} onChange={e => setEditing(f => ({ ...f, line_name: e.target.value }))} style={inputStyle}>
-                      <option value="">{tr('— เลือกโซน / ระบบ —')}</option>
-                      {/* ค่าเก่าที่ไม่มีในทะเบียน ต้องยังโชว์ (ห้ามหายเงียบ) พร้อมป้ายให้ไปจัดข้อมูล */}
-                      {editing.line_name && !facilityAreas.includes(editing.line_name) && (
-                        <option value={editing.line_name}>{editing.line_name} {tr('⚠ ไม่มีในทะเบียนโซน')}</option>
-                      )}
-                      {facilityAreas.map(n => <option key={n} value={n}>{tr(n)}</option>)}
-                    </select>
-                    <button type="button" onClick={() => setNewArea(v => (v == null ? '' : null))}
-                      style={{ ...cancelBtnStyle, padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                      {tr('+ เพิ่มโซนใหม่')}
-                    </button>
-                  </div>
-                  {newArea != null && (
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                      <input autoFocus value={newArea} onChange={e => setNewArea(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addFacilityArea(); } }}
-                        placeholder={tr('ชื่อโซน/ระบบใหม่ เช่น ระบบน้ำ 1, High Pressure')} style={inputStyle} />
-                      <button type="button" onClick={addFacilityArea} disabled={areaSaving}
-                        style={{ ...saveBtnStyle, padding: '8px 12px', whiteSpace: 'nowrap', opacity: areaSaving ? 0.6 : 1 }}>
-                        {areaSaving ? '...' : tr('บันทึกโซน')}
-                      </button>
-                    </div>
-                  )}
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('ไม่ต้องผูกไลน์ผลิต · โซนชุดเดียวกับผัง facility ของ MTN และจอพลังงาน — ไม่มีในลิสต์ให้กด “+ เพิ่มโซนใหม่”')}</div>
-                </Field>
-              )}
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={tr('หมายเลขเครื่อง *')}>
-                  <input autoFocus value={editing.machine_no} onChange={e => setEditing(f => ({ ...f, machine_no: e.target.value.toUpperCase() }))} placeholder={tr('เช่น HDF-01')} style={{ ...inputStyle, fontFamily: 'monospace', fontWeight: 700 }} />
-                </Field>
-                <Field label={tr('ชื่อเครื่อง / รุ่น')}>
-                  <input value={editing.machine_name} onChange={e => setEditing(f => ({ ...f, machine_name: e.target.value }))} placeholder={tr('เช่น CO2 Welder')} style={inputStyle} />
-                </Field>
+        <Modal title={editing.id ? `${tr("แก้ไข")}${kindLabel(editing.equipment_kind)}` : tr("+ เพิ่มอุปกรณ์")} onClose={() => setEditing(null)} width={420} busy={saving}
+          footer={<>
+            <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+          </>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* ชนิดอุปกรณ์ — แกนคนละแกนกับ "หมวด" (ผลิต/facility) · แม่พิมพ์ไม่ใช่เครื่องจักร */}
+            <Field label={tr('ชนิดอุปกรณ์')}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {EQUIPMENT_KINDS.map(k => {
+                  const on = kindOf(editing.equipment_kind) === k.key;
+                  return <button key={k.key} type="button" title={tr(k.desc)}
+                    onClick={() => setEditing(f => ({ ...f, equipment_kind: k.key }))}
+                    style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                      border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
+                    {k.icon} {tr(k.label)}</button>;
+                })}
               </div>
-              {kindOf(editing.equipment_kind) !== 'die' && (() => {
-                const sug = !normalizeBrand(editing.brand) ? suggestBrand(editing.machine_name, knownBrands) : null;
-                return (
-                  <Field label={tr('ยี่ห้อ (Brand)')} hint={hasBrandCol ? tr('ยี่ห้อเป็นของเครื่อง ไม่ต้องใส่ในชื่อชนิดอุปกรณ์ของใบ MO') : tr('⚠ รอรัน migration "machine_brand" ก่อน — ช่องนี้ยังบันทึกไม่ได้')}>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <input value={editing.brand || ''} disabled={!hasBrandCol} list="machine-brand-list"
-                        onChange={e => setEditing(f => ({ ...f, brand: e.target.value.toUpperCase() }))} placeholder={tr('เช่น ABB / YASKAWA')} style={{ ...inputStyle, flex: 1 }} />
-                      {hasBrandCol && sug && <button type="button" onClick={() => setEditing(f => ({ ...f, brand: sug }))} style={{ ...cancelBtnStyle, padding: '6px 10px', fontSize: 12, whiteSpace: 'nowrap' }} title={tr('จากคำขึ้นต้นของชื่อเครื่อง')}>{tr('ใช้')} {sug}</button>}
-                    </div>
-                    <datalist id="machine-brand-list">{knownBrands.map(b => <option key={b} value={b} />)}</datalist>
-                  </Field>
-                );
-              })()}
-              <Field label={tr('เลข I/O (Internal Order) — ใบแจ้งซ่อม MO เติมให้อัตโนมัติ')}>
-                <input value={editing.io_no} onChange={e => setEditing(f => ({ ...f, io_no: e.target.value.toUpperCase() }))} maxLength={20} placeholder={tr('เช่น 11A1234567')} style={{ ...inputStyle, fontFamily: 'monospace' }} />
-              </Field>
               {kindOf(editing.equipment_kind) === 'die' && (
-                <Field label={tr('ความสูงแม่พิมพ์ — Die height (มม.)')} hint={tr('ว่าง = ยังไม่รู้ · ใช้คิดเวลาเปลี่ยนรุ่น + เช็คว่าขึ้นเครื่องปั๊มไหนได้')}>
-                  <input type="number" step="0.1" min={0} value={editing.die_height_mm ?? ''}
-                    onChange={e => setEditing(f => ({ ...f, die_height_mm: e.target.value }))} placeholder={tr('เช่น 350')} style={inputStyle} />
-                </Field>
+                <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 5, lineHeight: 1.5 }}>
+                  {tr("แม่พิมพ์มีรายละเอียดเพิ่ม (ชุด · ลำดับ OP · นับ shot · ลับคม) — ตั้งที่หน้า")} <b>{tr('ทะเบียนแม่พิมพ์')}</b>
+                </div>
               )}
-              {/* แม่พิมพ์ไม่มีประเภทเครื่องจักร — ประเภท/ชุด/ลำดับ OP ของแม่พิมพ์อยู่ที่ทะเบียนแม่พิมพ์ (user 2026-09-14) */}
-              {kindOf(editing.equipment_kind) !== 'die' && (
-              <Field label={tr('ประเภทเครื่องจักร')}>
+            </Field>
+            <Field label={tr('หมวดอุปกรณ์')}>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {EQUIP_CATS.map(c => {
+                  const on = (editing.equipment_category || 'production') === c.v;
+                  return <button key={c.v} type="button" onClick={() => setEditing(f => ({ ...f, equipment_category: c.v, line_name: '' }))}
+                    style={{ flex: 1, padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                      border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>{tr(c.t)}</button>;
+                })}
+              </div>
+            </Field>
+            {(editing.equipment_category || 'production') === 'production' ? (
+              <Field label={tr('ไลน์การผลิต *')}>
+                {/* 2026-09-07: <LineSelect> (ลำดับชั้น + scope) — ไลน์แม่ยังเลือกได้ (บางโรงงานวางเครื่องบนผังไลน์ใหญ่ เช่น HYDROFORM)
+                    ไลน์ปลดระวางไม่โผล่ แต่ค่าที่ตั้งไว้แล้วยังเห็นพร้อมป้าย ⏸ */}
+                <LineSelect lines={lines} value={editing.line_name} onChange={v => setEditing(f => ({ ...f, line_name: v }))}
+                  role={role} lineId={userLineId} sections={scopeSecs} style={inputStyle} />
+              </Field>
+            ) : (
+              <Field label={tr('ระบบ / พื้นที่ facility *')}>
+                {/* 2026-09-07: เลือกจากทะเบียนโซน pm_facility_areas (DR) — MtnMachineLayout/Energy จับคู่โซนด้วย "ชื่อ"
+                    พิมพ์เองสะกดต่างตัวเดียว = โซนซ้ำ · โซนใหม่ต้อง insert เข้าทะเบียนก่อน (ปุ่ม + เพิ่มโซนใหม่) */}
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <select value={editing.machine_type_id} onChange={e => setEditing(f => ({ ...f, machine_type_id: e.target.value }))} style={inputStyle}>
-                    <option value="">{tr('— ไม่ระบุ —')}</option>
-                    {types.map(t => <option key={t.id} value={t.id}>{t.icon || ''} {tr(t.label)}</option>)}
+                  <select value={editing.line_name} onChange={e => setEditing(f => ({ ...f, line_name: e.target.value }))} style={inputStyle}>
+                    <option value="">{tr('— เลือกโซน / ระบบ —')}</option>
+                    {/* ค่าเก่าที่ไม่มีในทะเบียน ต้องยังโชว์ (ห้ามหายเงียบ) พร้อมป้ายให้ไปจัดข้อมูล */}
+                    {editing.line_name && !facilityAreas.includes(editing.line_name) && (
+                      <option value={editing.line_name}>{editing.line_name} {tr('⚠ ไม่มีในทะเบียนโซน')}</option>
+                    )}
+                    {facilityAreas.map(n => <option key={n} value={n}>{tr(n)}</option>)}
                   </select>
-                  <button type="button" onClick={() => setShowTypeManager(true)}
+                  <button type="button" onClick={() => setNewArea(v => (v == null ? '' : null))}
                     style={{ ...cancelBtnStyle, padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                    {tr('+ ประเภทใหม่')}
+                    {tr('+ เพิ่มโซนใหม่')}
                   </button>
                 </div>
+                {newArea != null && (
+                  <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                    <input autoFocus value={newArea} onChange={e => setNewArea(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addFacilityArea(); } }}
+                      placeholder={tr('ชื่อโซน/ระบบใหม่ เช่น ระบบน้ำ 1, High Pressure')} style={inputStyle} />
+                    <button type="button" onClick={addFacilityArea} disabled={areaSaving}
+                      style={{ ...saveBtnStyle, padding: '8px 12px', whiteSpace: 'nowrap', opacity: areaSaving ? 0.6 : 1 }}>
+                      {areaSaving ? '...' : tr('บันทึกโซน')}
+                    </button>
+                  </div>
+                )}
+                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('ไม่ต้องผูกไลน์ผลิต · โซนชุดเดียวกับผัง facility ของ MTN และจอพลังงาน — ไม่มีในลิสต์ให้กด “+ เพิ่มโซนใหม่”')}</div>
               </Field>
-              )}
-              {/* ลักษณะเครื่องจักร (data-driven · คนละแกนกับประเภท/กระบวนการ)
-                  — เฉพาะ **เครื่องจักรที่เดินเอง** ในไลน์ผลิต · แม่พิมพ์/จิ๊กไม่มีแกนนี้ (2026-09-14) */}
-              {kindOf(editing.equipment_kind) === 'machine' && (editing.equipment_category || 'production') === 'production' && (() => {
-                void traitsVer; // อ้างถึงเพื่อ re-render เมื่อ traits โหลดเสร็จ
-                return (
-                  <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <Field label="Automation level">
-                      <select value={editing.automation_level} onChange={e => setEditing(f => ({ ...f, automation_level: e.target.value }))} style={inputStyle}>
-                        <option value="">— not set —</option>
-                        {activeAutomationLevels().map(a => <option key={a.key} value={a.key}>{a.icon || ''} {tr(a.label)}</option>)}
-                      </select>
+            )}
+            <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label={tr('หมายเลขเครื่อง *')}>
+                <input autoFocus value={editing.machine_no} onChange={e => setEditing(f => ({ ...f, machine_no: e.target.value.toUpperCase() }))} placeholder={tr('เช่น HDF-01')} style={{ ...inputStyle, fontFamily: 'monospace', fontWeight: 700 }} />
+              </Field>
+              <Field label={tr('ชื่อเครื่อง / รุ่น')}>
+                <input value={editing.machine_name} onChange={e => setEditing(f => ({ ...f, machine_name: e.target.value }))} placeholder={tr('เช่น CO2 Welder')} style={inputStyle} />
+              </Field>
+            </div>
+            {kindOf(editing.equipment_kind) !== 'die' && (() => {
+              const sug = !normalizeBrand(editing.brand) ? suggestBrand(editing.machine_name, knownBrands) : null;
+              return (
+                <Field label={tr('ยี่ห้อ (Brand)')} hint={hasBrandCol ? tr('ยี่ห้อเป็นของเครื่อง ไม่ต้องใส่ในชื่อชนิดอุปกรณ์ของใบ MO') : tr('⚠ รอรัน migration "machine_brand" ก่อน — ช่องนี้ยังบันทึกไม่ได้')}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input value={editing.brand || ''} disabled={!hasBrandCol} list="machine-brand-list"
+                      onChange={e => setEditing(f => ({ ...f, brand: e.target.value.toUpperCase() }))} placeholder={tr('เช่น ABB / YASKAWA')} style={{ ...inputStyle, flex: 1 }} />
+                    {hasBrandCol && sug && <button type="button" onClick={() => setEditing(f => ({ ...f, brand: sug }))} style={{ ...cancelBtnStyle, padding: '6px 10px', fontSize: 12, whiteSpace: 'nowrap' }} title={tr('จากคำขึ้นต้นของชื่อเครื่อง')}>{tr('ใช้')} {sug}</button>}
+                  </div>
+                  <datalist id="machine-brand-list">{knownBrands.map(b => <option key={b} value={b} />)}</datalist>
+                </Field>
+              );
+            })()}
+            <Field label={tr('เลข I/O (Internal Order) — ใบแจ้งซ่อม MO เติมให้อัตโนมัติ')}>
+              <input value={editing.io_no} onChange={e => setEditing(f => ({ ...f, io_no: e.target.value.toUpperCase() }))} maxLength={20} placeholder={tr('เช่น 11A1234567')} style={{ ...inputStyle, fontFamily: 'monospace' }} />
+            </Field>
+            {kindOf(editing.equipment_kind) === 'die' && (
+              <Field label={tr('ความสูงแม่พิมพ์ — Die height (มม.)')} hint={tr('ว่าง = ยังไม่รู้ · ใช้คิดเวลาเปลี่ยนรุ่น + เช็คว่าขึ้นเครื่องปั๊มไหนได้')}>
+                <input type="number" step="0.1" min={0} value={editing.die_height_mm ?? ''}
+                  onChange={e => setEditing(f => ({ ...f, die_height_mm: e.target.value }))} placeholder={tr('เช่น 350')} style={inputStyle} />
+              </Field>
+            )}
+            {/* แม่พิมพ์ไม่มีประเภทเครื่องจักร — ประเภท/ชุด/ลำดับ OP ของแม่พิมพ์อยู่ที่ทะเบียนแม่พิมพ์ (user 2026-09-14) */}
+            {kindOf(editing.equipment_kind) !== 'die' && (
+            <Field label={tr('ประเภทเครื่องจักร')}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <select value={editing.machine_type_id} onChange={e => setEditing(f => ({ ...f, machine_type_id: e.target.value }))} style={inputStyle}>
+                  <option value="">{tr('— ไม่ระบุ —')}</option>
+                  {types.map(t => <option key={t.id} value={t.id}>{t.icon || ''} {tr(t.label)}</option>)}
+                </select>
+                <button type="button" onClick={() => setShowTypeManager(true)}
+                  style={{ ...cancelBtnStyle, padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                  {tr('+ ประเภทใหม่')}
+                </button>
+              </div>
+            </Field>
+            )}
+            {/* ลักษณะเครื่องจักร (data-driven · คนละแกนกับประเภท/กระบวนการ)
+                — เฉพาะ **เครื่องจักรที่เดินเอง** ในไลน์ผลิต · แม่พิมพ์/จิ๊กไม่มีแกนนี้ (2026-09-14) */}
+            {kindOf(editing.equipment_kind) === 'machine' && (editing.equipment_category || 'production') === 'production' && (() => {
+              void traitsVer; // อ้างถึงเพื่อ re-render เมื่อ traits โหลดเสร็จ
+              return (
+                <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <Field label="Automation level">
+                    <select value={editing.automation_level} onChange={e => setEditing(f => ({ ...f, automation_level: e.target.value }))} style={inputStyle}>
+                      <option value="">— not set —</option>
+                      {activeAutomationLevels().map(a => <option key={a.key} value={a.key}>{a.icon || ''} {tr(a.label)}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Operation mode">
+                    <select value={editing.operation_mode} onChange={e => setEditing(f => ({ ...f, operation_mode: e.target.value, gang_count: e.target.value === 'gang' ? f.gang_count : '' }))} style={inputStyle}>
+                      <option value="">— not set —</option>
+                      {activeOperationModes().map(o => <option key={o.key} value={o.key}>{o.icon || ''} {tr(o.label)}</option>)}
+                    </select>
+                  </Field>
+                  {/* ⏱️ ช่วง shut height — ตัวแปรเวลาเปลี่ยนรุ่นงานปั๊ม (user 2026-09-24)
+                      ว่างไว้ได้ = "ยังไม่รู้" ระบบจะไม่สรุปว่าแม่พิมพ์ขึ้นเครื่องนี้ไม่ได้
+                      🔨 19/10: โชว์เฉพาะเครื่องปั๊ม (showsShutHeight — utils/pressMachine.js) · หุ่นยนต์/เชื่อมไม่มีค่านี้
+                         มีค่ากรอกไว้แล้วโชว์เสมอ · ประเภทชื่ออื่นกดปุ่มเปิดเองได้ */}
+                  {!(editing._show_shut || showsShutHeight({ typeLabel: types.find(t => t.id === editing.machine_type_id)?.label, min: editing.shut_height_min_mm, max: editing.shut_height_max_mm })) ? (
+                    <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--muted)' }}>
+                      Shut height {tr("ใช้เฉพาะเครื่องปั๊ม (ประเภท")} Metal Forming / Press) ·{' '}
+                      <button type="button" onClick={() => setEditing(f => ({ ...f, _show_shut: true }))}
+                        style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 11.5, padding: 0, textDecoration: 'underline' }}>
+                        {tr('เครื่องนี้เป็นเครื่องปั๊ม — กรอก shut height')}</button>
+                    </div>
+                  ) : (<>
+                  <Field label={tr('Shut height ต่ำสุด (มม.)')} hint={tr('ว่าง = ยังไม่รู้')}>
+                    <input type="number" step="0.1" min={0} value={editing.shut_height_min_mm ?? ''}
+                      onChange={e => setEditing(f => ({ ...f, shut_height_min_mm: e.target.value }))} placeholder={tr('เช่น 200')} style={inputStyle} />
+                  </Field>
+                  <Field label={tr('Shut height สูงสุด (มม.)')} hint={tr('ใช้เช็คว่าแม่พิมพ์ขึ้นเครื่องนี้ได้ไหม')}>
+                    <input type="number" step="0.1" min={0} value={editing.shut_height_max_mm ?? ''}
+                      onChange={e => setEditing(f => ({ ...f, shut_height_max_mm: e.target.value }))} placeholder={tr('เช่น 450')} style={inputStyle} />
+                  </Field>
+                  </>)}
+                  {editing.operation_mode === 'gang' && (
+                    <Field label="Gang count (pieces / stroke)">
+                      <input type="number" min={1} value={editing.gang_count} onChange={e => setEditing(f => ({ ...f, gang_count: e.target.value }))} placeholder="e.g. 4" style={inputStyle} />
                     </Field>
-                    <Field label="Operation mode">
-                      <select value={editing.operation_mode} onChange={e => setEditing(f => ({ ...f, operation_mode: e.target.value, gang_count: e.target.value === 'gang' ? f.gang_count : '' }))} style={inputStyle}>
-                        <option value="">— not set —</option>
-                        {activeOperationModes().map(o => <option key={o.key} value={o.key}>{o.icon || ''} {tr(o.label)}</option>)}
-                      </select>
-                    </Field>
-                    {/* ⏱️ ช่วง shut height — ตัวแปรเวลาเปลี่ยนรุ่นงานปั๊ม (user 2026-09-24)
-                        ว่างไว้ได้ = "ยังไม่รู้" ระบบจะไม่สรุปว่าแม่พิมพ์ขึ้นเครื่องนี้ไม่ได้
-                        🔨 19/10: โชว์เฉพาะเครื่องปั๊ม (showsShutHeight — utils/pressMachine.js) · หุ่นยนต์/เชื่อมไม่มีค่านี้
-                           มีค่ากรอกไว้แล้วโชว์เสมอ · ประเภทชื่ออื่นกดปุ่มเปิดเองได้ */}
-                    {!(editing._show_shut || showsShutHeight({ typeLabel: types.find(t => t.id === editing.machine_type_id)?.label, min: editing.shut_height_min_mm, max: editing.shut_height_max_mm })) ? (
-                      <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--muted)' }}>
-                        Shut height {tr("ใช้เฉพาะเครื่องปั๊ม (ประเภท")} Metal Forming / Press) ·{' '}
-                        <button type="button" onClick={() => setEditing(f => ({ ...f, _show_shut: true }))}
-                          style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 11.5, padding: 0, textDecoration: 'underline' }}>
-                          {tr('เครื่องนี้เป็นเครื่องปั๊ม — กรอก shut height')}</button>
-                      </div>
-                    ) : (<>
-                    <Field label={tr('Shut height ต่ำสุด (มม.)')} hint={tr('ว่าง = ยังไม่รู้')}>
-                      <input type="number" step="0.1" min={0} value={editing.shut_height_min_mm ?? ''}
-                        onChange={e => setEditing(f => ({ ...f, shut_height_min_mm: e.target.value }))} placeholder={tr('เช่น 200')} style={inputStyle} />
-                    </Field>
-                    <Field label={tr('Shut height สูงสุด (มม.)')} hint={tr('ใช้เช็คว่าแม่พิมพ์ขึ้นเครื่องนี้ได้ไหม')}>
-                      <input type="number" step="0.1" min={0} value={editing.shut_height_max_mm ?? ''}
-                        onChange={e => setEditing(f => ({ ...f, shut_height_max_mm: e.target.value }))} placeholder={tr('เช่น 450')} style={inputStyle} />
-                    </Field>
-                    </>)}
-                    {editing.operation_mode === 'gang' && (
-                      <Field label="Gang count (pieces / stroke)">
-                        <input type="number" min={1} value={editing.gang_count} onChange={e => setEditing(f => ({ ...f, gang_count: e.target.value }))} placeholder="e.g. 4" style={inputStyle} />
-                      </Field>
-                    )}
-                    {/* 🔀 ไลน์เครื่องขนาน — "ตัวนี้หยุดแล้วกระทบกี่เลน" (2026-10-28 · คำสั่ง user)
-                        🏭 โชว์ 2 กรณี: (ก) เครื่องอยู่บนไลน์ที่ตั้งเลนไว้ > 1 → กรอกเลขได้
-                           (ข) อุปกรณ์อยู่ที่ **ไลน์แม่** ของไลน์ขนาน → ติ๊ก "ของกลางของสาย" ได้อย่างเดียว
-                        user 28/10: *"conveyor อยู่ไลน์แม่ เป็นเหมือนส่วนกลางที่ใช้ทั้ง hdf1,hdf2,laser345,laser789"*
-                        ⇒ ของกลางที่ใช้หลายไลน์ซึ่งเลนไม่เท่ากัน "กระทบกี่เลน" ไม่มีคำตอบเป็นเลขเดียว
-                        🔴 กรอกเฉพาะ "ตัวยกเว้น" — ว่าง = 1 เลน = พฤติกรรมเดิมเป๊ะ (ทยอยกรอกได้ ไม่ต้อง cut-over) */}
-                    {(() => {
-                      const lineRow = lines.find(l => l.name === editing.line_name);
-                      /* เกตเดียวกับที่สูตรใช้จริง (parallelNBySession → parallelUnitsOf ไม่มี fallback) */
-                      const laneN = parallelUnitsOf(lineRow);
-                      /* ไลน์นี้เป็น "แม่" ของไลน์ขนานตัวไหนบ้าง — ของกลางของสายลงทะเบียนไว้ที่ไลน์แม่ */
-                      const kids = editing.line_name
-                        ? lines.filter(l => parallelUnitsOf(l) > 1
-                            && getAncestorNames(lines, l.name).includes(editing.line_name)).map(l => l.name)
-                        : [];
-                      if (!(laneN > 1) && !kids.length) {
-                        if (!isParallelLine(lineRow?.flow_mode)) return null;
-                        return (
-                          <Field label={tr('หยุดแล้วกระทบกี่เลน')}>
-                            <div style={{ fontSize: 11, color: 'var(--amber)', lineHeight: 1.6 }}>
-                              {tr("ไลน์นี้เป็น")} <b>{tr('เครื่องขนาน')}</b> {tr('แต่ยังไม่ได้ตั้ง')} <b>{tr('จำนวนเลน')}</b> {tr("ที่ทะเบียนไลน์ ⇒ สูตร OEE ยังไม่หารเลน · กรอกช่องนี้จะไม่มีผล")}
-                              <div style={{ marginTop: 2 }}>{tr("ไปตั้ง \"เครื่องขนานกี่เลน\" ที่")} <b>{tr('ทะเบียนไลน์ผลิต')}</b> {tr('ก่อน แล้วกลับมากรอก')}</div>
-                            </div>
-                          </Field>
-                        );
-                      }
+                  )}
+                  {/* 🔀 ไลน์เครื่องขนาน — "ตัวนี้หยุดแล้วกระทบกี่เลน" (2026-10-28 · คำสั่ง user)
+                      🏭 โชว์ 2 กรณี: (ก) เครื่องอยู่บนไลน์ที่ตั้งเลนไว้ > 1 → กรอกเลขได้
+                         (ข) อุปกรณ์อยู่ที่ **ไลน์แม่** ของไลน์ขนาน → ติ๊ก "ของกลางของสาย" ได้อย่างเดียว
+                      user 28/10: *"conveyor อยู่ไลน์แม่ เป็นเหมือนส่วนกลางที่ใช้ทั้ง hdf1,hdf2,laser345,laser789"*
+                      ⇒ ของกลางที่ใช้หลายไลน์ซึ่งเลนไม่เท่ากัน "กระทบกี่เลน" ไม่มีคำตอบเป็นเลขเดียว
+                      🔴 กรอกเฉพาะ "ตัวยกเว้น" — ว่าง = 1 เลน = พฤติกรรมเดิมเป๊ะ (ทยอยกรอกได้ ไม่ต้อง cut-over) */}
+                  {(() => {
+                    const lineRow = lines.find(l => l.name === editing.line_name);
+                    /* เกตเดียวกับที่สูตรใช้จริง (parallelNBySession → parallelUnitsOf ไม่มี fallback) */
+                    const laneN = parallelUnitsOf(lineRow);
+                    /* ไลน์นี้เป็น "แม่" ของไลน์ขนานตัวไหนบ้าง — ของกลางของสายลงทะเบียนไว้ที่ไลน์แม่ */
+                    const kids = editing.line_name
+                      ? lines.filter(l => parallelUnitsOf(l) > 1
+                          && getAncestorNames(lines, l.name).includes(editing.line_name)).map(l => l.name)
+                      : [];
+                    if (!(laneN > 1) && !kids.length) {
+                      if (!isParallelLine(lineRow?.flow_mode)) return null;
                       return (
-                        <Field label={laneN > 1 ? `🔀 ${tr("หยุดแล้วกระทบกี่เลน (ไลน์นี้มี")} ${laneN} ${tr("เลน")})` : tr("🏭 ของกลางของสาย")}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', marginBottom: laneN > 1 ? 6 : 0 }}>
-                            <input type="checkbox" checked={editing.stops_whole_line === true}
-                              onChange={e => setEditing(f => ({ ...f, stops_whole_line: e.target.checked }))} />
-                            {tr('ของกลางของสาย — หยุดแล้ว')}<b>{tr('หยุดทั้งไลน์')}</b>{tr('ที่ใช้มัน')}
-                          </label>
-                          {laneN > 1 && !editing.stops_whole_line && (
-                            <input type="number" min={1} max={laneN} value={editing.affects_lanes ?? ''}
-                              onChange={e => setEditing(f => ({ ...f, affects_lanes: e.target.value }))}
-                              placeholder={`${tr("ว่าง = 1 เลน  ·  สูงสุด")} ${laneN}`} style={inputStyle} />
-                          )}
-                          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.6 }}>
-                            {kids.length > 0 ? (
-                              <>{tr('อุปกรณ์ที่อยู่ที่')} <b>{tr('ไลน์แม่')}</b> {tr("และใช้ร่วมกันหลายไลน์ (คอนเวเยอร์ · ระบบลม · ตู้ไฟ) — ติ๊กช่องนี้แล้วจะไม่ถูกหารเลนในทุกไลน์ที่ใช้มัน")}
-                                <div style={{ marginTop: 2 }}>{tr('ไลน์ขนานที่อยู่ใต้ไลน์นี้:')} <b>{kids.join(' · ')}</b></div></>
-                            ) : (
-                              <>{tr('กรอกเฉพาะ')}<b>{tr('ตัวยกเว้น')}</b> — {tr("คอนเวเยอร์/ระบบที่เลี้ยงทั้งไลน์ = ติ๊กช่องบน · โรบอทที่ป้อน 2 เครื่อง = ใส่")} <b>2</b> · {tr("เครื่องที่เดินเองไม่เกี่ยวกับตัวอื่น")} = <b>{tr('เว้นว่างทั้งคู่')}</b></>
-                            )}
-                            <div style={{ marginTop: 2 }}>{tr('ใช้แปลงนาที downtime เป็น')} <b>{tr("\"นาทีที่ไลน์หยุด\"")}</b> {tr('— ฐานเวลาของ %A และตัวหารของ %P')}</div>
+                        <Field label={tr('หยุดแล้วกระทบกี่เลน')}>
+                          <div style={{ fontSize: 11, color: 'var(--amber)', lineHeight: 1.6 }}>
+                            {tr("ไลน์นี้เป็น")} <b>{tr('เครื่องขนาน')}</b> {tr('แต่ยังไม่ได้ตั้ง')} <b>{tr('จำนวนเลน')}</b> {tr("ที่ทะเบียนไลน์ ⇒ สูตร OEE ยังไม่หารเลน · กรอกช่องนี้จะไม่มีผล")}
+                            <div style={{ marginTop: 2 }}>{tr("ไปตั้ง \"เครื่องขนานกี่เลน\" ที่")} <b>{tr('ทะเบียนไลน์ผลิต')}</b> {tr('ก่อน แล้วกลับมากรอก')}</div>
                           </div>
                         </Field>
                       );
-                    })()}
-                  </div>
-                );
-              })()}
-              {(editing.equipment_category || 'production') !== 'production' && (
-                <Field label={tr('จ่ายให้ไลน์ (Supply Route)')}>
-                  {!editing.id ? (
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('บันทึกเครื่องก่อน แล้วเปิดแก้ไขอีกครั้งเพื่อตั้งไลน์ที่จ่าย')}</div>
-                  ) : (
-                    <div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{tr('อุปกรณ์นี้จ่ายให้ไลน์ไหนบ้าง — ถ้าตัดไฟ/มีปัญหาจะรู้ว่ากระทบไลน์ไหน')}</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 130, overflowY: 'auto', padding: 4, border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                        {scopedLines.filter(l => !parentChildrenMap[l.name]).map(l => {
-                          const on = supplyLines.includes(l.name);
-                          return <button key={l.id} type="button" onClick={() => setSupplyLines(p => on ? p.filter(x => x !== l.name) : [...p, l.name])}
-                            style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-                              border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>{on ? ' ' : ''}{l.name}</button>;
-                        })}
-                      </div>
-                      {supplyLines.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--accent2)', marginTop: 4 }}>{tr('กระทบ')} {supplyLines.length} {tr('ไลน์เมื่ออุปกรณ์นี้หยุด')}</div>}
+                    }
+                    return (
+                      <Field label={laneN > 1 ? `🔀 ${tr("หยุดแล้วกระทบกี่เลน (ไลน์นี้มี")} ${laneN} ${tr("เลน")})` : tr("🏭 ของกลางของสาย")}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', marginBottom: laneN > 1 ? 6 : 0 }}>
+                          <input type="checkbox" checked={editing.stops_whole_line === true}
+                            onChange={e => setEditing(f => ({ ...f, stops_whole_line: e.target.checked }))} />
+                          {tr('ของกลางของสาย — หยุดแล้ว')}<b>{tr('หยุดทั้งไลน์')}</b>{tr('ที่ใช้มัน')}
+                        </label>
+                        {laneN > 1 && !editing.stops_whole_line && (
+                          <input type="number" min={1} max={laneN} value={editing.affects_lanes ?? ''}
+                            onChange={e => setEditing(f => ({ ...f, affects_lanes: e.target.value }))}
+                            placeholder={`${tr("ว่าง = 1 เลน  ·  สูงสุด")} ${laneN}`} style={inputStyle} />
+                        )}
+                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.6 }}>
+                          {kids.length > 0 ? (
+                            <>{tr('อุปกรณ์ที่อยู่ที่')} <b>{tr('ไลน์แม่')}</b> {tr("และใช้ร่วมกันหลายไลน์ (คอนเวเยอร์ · ระบบลม · ตู้ไฟ) — ติ๊กช่องนี้แล้วจะไม่ถูกหารเลนในทุกไลน์ที่ใช้มัน")}
+                              <div style={{ marginTop: 2 }}>{tr('ไลน์ขนานที่อยู่ใต้ไลน์นี้:')} <b>{kids.join(' · ')}</b></div></>
+                          ) : (
+                            <>{tr('กรอกเฉพาะ')}<b>{tr('ตัวยกเว้น')}</b> — {tr("คอนเวเยอร์/ระบบที่เลี้ยงทั้งไลน์ = ติ๊กช่องบน · โรบอทที่ป้อน 2 เครื่อง = ใส่")} <b>2</b> · {tr("เครื่องที่เดินเองไม่เกี่ยวกับตัวอื่น")} = <b>{tr('เว้นว่างทั้งคู่')}</b></>
+                          )}
+                          <div style={{ marginTop: 2 }}>{tr('ใช้แปลงนาที downtime เป็น')} <b>{tr("\"นาทีที่ไลน์หยุด\"")}</b> {tr('— ฐานเวลาของ %A และตัวหารของ %P')}</div>
+                        </div>
+                      </Field>
+                    );
+                  })()}
+                </div>
+              );
+            })()}
+            {(editing.equipment_category || 'production') !== 'production' && (
+              <Field label={tr('จ่ายให้ไลน์ (Supply Route)')}>
+                {!editing.id ? (
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('บันทึกเครื่องก่อน แล้วเปิดแก้ไขอีกครั้งเพื่อตั้งไลน์ที่จ่าย')}</div>
+                ) : (
+                  <div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{tr('อุปกรณ์นี้จ่ายให้ไลน์ไหนบ้าง — ถ้าตัดไฟ/มีปัญหาจะรู้ว่ากระทบไลน์ไหน')}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 130, overflowY: 'auto', padding: 4, border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+                      {scopedLines.filter(l => !parentChildrenMap[l.name]).map(l => {
+                        const on = supplyLines.includes(l.name);
+                        return <button key={l.id} type="button" onClick={() => setSupplyLines(p => on ? p.filter(x => x !== l.name) : [...p, l.name])}
+                          style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                            border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>{on ? ' ' : ''}{l.name}</button>;
+                      })}
                     </div>
-                  )}
-                </Field>
-              )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                <input type="checkbox" checked={editing.is_active} onChange={e => setEditing(f => ({ ...f, is_active: e.target.checked }))} />
-                <span style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ใช้งานอยู่')}</span>
-              </label>
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-            </div>
+                    {supplyLines.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--accent2)', marginTop: 4 }}>{tr('กระทบ')} {supplyLines.length} {tr('ไลน์เมื่ออุปกรณ์นี้หยุด')}</div>}
+                  </div>
+                )}
+              </Field>
+            )}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={editing.is_active} onChange={e => setEditing(f => ({ ...f, is_active: e.target.checked }))} />
+              <span style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ใช้งานอยู่')}</span>
+            </label>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Machine type manager modal */}
@@ -788,31 +784,23 @@ function BrandReviewModal({ proposals, onClose, onDone }) {
     onDone();
   };
   return (
-    <div className="overlay" style={{ zIndex: 2100 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(95vw,640px)', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr('แยกยี่ห้อจากชื่อเครื่อง')}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.6 }}>
-          {tr("ระบบอ่านจาก")} <b>{tr('คำแรกของชื่อเครื่อง')}</b> {tr("เท่านั้น (ไม่เดาจากชื่อรุ่น) · ตรวจแล้วติ๊กออก/แก้ยี่ห้อได้ก่อนบันทึก · เครื่องที่ระบบอ่านไม่ออกไม่อยู่ในลิสต์นี้ — กรอกเองในฟอร์มเครื่อง")}
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', marginBottom: 10 }}>
-          {rows.map((r, i) => (
-            <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12.5, color: 'var(--text)' }}>
-              <input type="checkbox" checked={r.on} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, on: e.target.checked } : y))} />
-              <b style={{ fontFamily: 'monospace', minWidth: 90 }}>{r.no}</b>
-              <span style={{ flex: 1, minWidth: 0, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} · {r.line}</span>
-              <input value={r.brand} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, brand: e.target.value.toUpperCase() } : y))} style={{ ...inputStyle, width: 130, fontWeight: 700 }} />
-            </label>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={busy || !picked.length} style={{ ...saveBtnStyle, opacity: busy || !picked.length ? 0.6 : 1 }}>{busy ? tr("กำลังบันทึก…") : `${tr("บันทึกยี่ห้อ")} ${picked.length} ${tr("เครื่อง")}`}</button>
-        </div>
+    <Modal title={tr('แยกยี่ห้อจากชื่อเครื่อง')} onClose={onClose} width={640} z={2100} busy={busy}
+      sub={<>{tr("ระบบอ่านจาก")} <b>{tr('คำแรกของชื่อเครื่อง')}</b> {tr("เท่านั้น (ไม่เดาจากชื่อรุ่น) · ตรวจแล้วติ๊กออก/แก้ยี่ห้อได้ก่อนบันทึก · เครื่องที่ระบบอ่านไม่ออกไม่อยู่ในลิสต์นี้ — กรอกเองในฟอร์มเครื่อง")}</>}
+      footer={<>
+        <button onClick={onClose} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+        <button onClick={save} disabled={busy || !picked.length} style={{ ...saveBtnStyle, opacity: busy || !picked.length ? 0.6 : 1 }}>{busy ? tr("กำลังบันทึก…") : `${tr("บันทึกยี่ห้อ")} ${picked.length} ${tr("เครื่อง")}`}</button>
+      </>}>
+      <div style={{ flex: 1, overflowY: 'auto', marginBottom: 10 }}>
+        {rows.map((r, i) => (
+          <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12.5, color: 'var(--text)' }}>
+            <input type="checkbox" checked={r.on} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, on: e.target.checked } : y))} />
+            <b style={{ fontFamily: 'monospace', minWidth: 90 }}>{r.no}</b>
+            <span style={{ flex: 1, minWidth: 0, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} · {r.line}</span>
+            <input value={r.brand} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, brand: e.target.value.toUpperCase() } : y))} style={{ ...inputStyle, width: 130, fontWeight: 700 }} />
+          </label>
+        ))}
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -867,69 +855,60 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   };
 
   return (
-    <div className="overlay" style={{ zIndex: 2100 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,460px)', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr('ประเภทเครื่องจักร')}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 12 }}>
-          {tr("สร้างประเภทเองได้ไม่จำกัด เช่น แยก \"Robot\" ออกเป็น")} "Robot - Arc Welding" / "Robot - Handling"
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', marginBottom: 12 }}>
-          {types.map(t => (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: t.color, flexShrink: 0 }} />
-              <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}>{t.icon || ''} {tr(t.label)}
-                {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}</span>
-              {canEdit && (
-                <>
-                  <button type="button" className="pg-btn sm" onClick={() => startEdit(t)}>{tr('แก้ไข')}</button>
-                  <DeleteButton onClick={() => handleDelete(t)} title={tr('ลบรายการนี้')} />
-                </>
-              )}
-            </div>
-          ))}
-          {types.length === 0 && <div style={{ textAlign: 'center', padding: '12px 0', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีประเภทเครื่องจักร')}</div>}
-        </div>
-
-        {canEdit && (
-          editingId ? (
-            <div style={{ background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input autoFocus placeholder={tr('ชื่อประเภท เช่น Robot - Arc Welding')} value={form.label}
-                onChange={e => setForm(f => ({ ...f, label: e.target.value }))} style={inputStyle} />
-              {hasMoCol && (
-                <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชนิดอุปกรณ์ในใบแจ้งซ่อม (เลือก MC No. แล้วระบบเติมให้)')}
-                  <select value={form.mo_item_type || ''} onChange={e => setForm(f => ({ ...f, mo_item_type: e.target.value }))} style={{ ...inputStyle, marginTop: 3 }}>
-                    <option value="">{tr('— ไม่ผูก (ให้ผู้แจ้งเลือกเอง) —')}</option>
-                    {form.mo_item_type && !itemNames.includes(form.mo_item_type) && <option value={form.mo_item_type}>{form.mo_item_type} {tr('(ปิดใช้แล้ว)')}</option>}
-                    {itemNames.map(n => <option key={n} value={n}>{tr(n)}</option>)}
-                  </select>
-                </label>
-              )}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <div style={{ width: 150 }}>
-                  <EmojiPicker value={form.icon} onChange={v => setForm(f => ({ ...f, icon: v }))} style={inputStyle} />
-                </div>
-                <div style={{ display: 'flex', gap: 5 }}>
-                  {/* สีที่สุ่มมาอาจอยู่นอก swatch ตายตัว — prepend ให้เห็น/เลือกกลับได้เสมอ */}
-                  {[...new Set([form.color, ...TYPE_COLORS])].map(c => (
-                    <button key={c} type="button" onClick={() => setForm(f => ({ ...f, color: c }))}
-                      style={{ width: 20, height: 20, borderRadius: 'var(--r-md)', background: c, border: form.color === c ? '2px solid var(--text)' : '2px solid transparent', cursor: 'pointer' }} />
-                  ))}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, flex: 1, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-                <button onClick={cancelEdit} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={startAdd} style={{ ...saveBtnStyle, width: '100%' }}>{tr('+ เพิ่มประเภทใหม่')}</button>
-          )
-        )}
+    <Modal title={tr('ประเภทเครื่องจักร')} onClose={onClose} width={460} z={2100} busy={saving}
+      sub={<>{tr("สร้างประเภทเองได้ไม่จำกัด เช่น แยก \"Robot\" ออกเป็น")} "Robot - Arc Welding" / "Robot - Handling"</>}>
+      <div style={{ flex: 1, overflowY: 'auto', marginBottom: 12 }}>
+        {types.map(t => (
+          <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: t.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}>{t.icon || ''} {tr(t.label)}
+              {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}</span>
+            {canEdit && (
+              <>
+                <button type="button" className="pg-btn sm" onClick={() => startEdit(t)}>{tr('แก้ไข')}</button>
+                <DeleteButton onClick={() => handleDelete(t)} title={tr('ลบรายการนี้')} />
+              </>
+            )}
+          </div>
+        ))}
+        {types.length === 0 && <div style={{ textAlign: 'center', padding: '12px 0', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีประเภทเครื่องจักร')}</div>}
       </div>
-    </div>
+
+      {canEdit && (
+        editingId ? (
+          <div style={{ background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <input autoFocus placeholder={tr('ชื่อประเภท เช่น Robot - Arc Welding')} value={form.label}
+              onChange={e => setForm(f => ({ ...f, label: e.target.value }))} style={inputStyle} />
+            {hasMoCol && (
+              <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชนิดอุปกรณ์ในใบแจ้งซ่อม (เลือก MC No. แล้วระบบเติมให้)')}
+                <select value={form.mo_item_type || ''} onChange={e => setForm(f => ({ ...f, mo_item_type: e.target.value }))} style={{ ...inputStyle, marginTop: 3 }}>
+                  <option value="">{tr('— ไม่ผูก (ให้ผู้แจ้งเลือกเอง) —')}</option>
+                  {form.mo_item_type && !itemNames.includes(form.mo_item_type) && <option value={form.mo_item_type}>{form.mo_item_type} {tr('(ปิดใช้แล้ว)')}</option>}
+                  {itemNames.map(n => <option key={n} value={n}>{tr(n)}</option>)}
+                </select>
+              </label>
+            )}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ width: 150 }}>
+                <EmojiPicker value={form.icon} onChange={v => setForm(f => ({ ...f, icon: v }))} style={inputStyle} />
+              </div>
+              <div style={{ display: 'flex', gap: 5 }}>
+                {/* สีที่สุ่มมาอาจอยู่นอก swatch ตายตัว — prepend ให้เห็น/เลือกกลับได้เสมอ */}
+                {[...new Set([form.color, ...TYPE_COLORS])].map(c => (
+                  <button key={c} type="button" onClick={() => setForm(f => ({ ...f, color: c }))}
+                    style={{ width: 20, height: 20, borderRadius: 'var(--r-md)', background: c, border: form.color === c ? '2px solid var(--text)' : '2px solid transparent', cursor: 'pointer' }} />
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, flex: 1, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+              <button onClick={cancelEdit} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={startAdd} style={{ ...saveBtnStyle, width: '100%' }}>{tr('+ เพิ่มประเภทใหม่')}</button>
+        )
+      )}
+    </Modal>
   );
 }

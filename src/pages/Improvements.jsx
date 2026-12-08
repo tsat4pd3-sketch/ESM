@@ -29,6 +29,7 @@ import { classifyAbc } from '../utils/pareto';
 import { MIN_AFTER_DAYS, A3_FRAMEWORKS, a3Data, a3Sections, normFramework, resultMode } from '../utils/improvementA3';
 import { printImprovementA3 } from '../lib/improvementA3Print';
 import PageHeader from '../components/PageHeader';
+import Modal from '../components/Modal';
 import InfoMore, { Why } from '../components/InfoMore';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
@@ -1453,271 +1454,254 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
 
       {/* ── modal สร้าง/แก้ไข (ฟอร์ม — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) ── */}
       {modal && (
-        <div className="overlay">
-          <div className="modal" style={{ width: 'min(1150px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{modal.id ? tr('✏️ แก้ไขโปรเจคปรับปรุง') : tr('➕ เพิ่มโปรเจคปรับปรุง')}</h3>
-              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-            </div>
-            {/* data-align-ok: ฟอร์มกรอก — ช่องกว้างตาม "ชนิดข้อมูล" โดยตั้งใจ (วันที่ 150 · จำนวน 110 · หน่วย 130)
-                ไม่ใช่ลิสต์ทะเบียนที่ต้องอ่านลงมาเป็นคอลัมน์ ⇒ บอก audit/alignsweep.mjs ให้ข้าม (UI §6.28) */}
-            <div data-align-ok="ฟอร์มกรอก — ช่องกว้างตามชนิดข้อมูล ไม่ใช่ลิสต์ทะเบียน"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 16 }}>
-              {/* ซ้าย: ข้อมูลโปรเจค */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ชื่อโปรเจค *')}
-                  <input value={modal.title} onChange={e => setModal({ ...modal, title: e.target.value })} placeholder={tr('เช่น ลดดาวไทม์แม่พิมพ์ติดขัด HDF1')} style={{ marginTop: 4 }} />
+        <Modal title={modal.id ? tr('✏️ แก้ไขโปรเจคปรับปรุง') : tr('➕ เพิ่มโปรเจคปรับปรุง')} onClose={() => setModal(null)} width={1150} busy={saving}
+          footer={<>
+            <button type="button" className="pg-btn sm" onClick={() => setModal(null)}>{tr('ยกเลิก')}</button>
+            <button type="button" className="pg-btn sm primary" disabled={saving} onClick={handleSave} style={{ opacity: saving ? 0.6 : 1 }}>
+              {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
+            </button>
+          </>}>
+          {/* data-align-ok: ฟอร์มกรอก — ช่องกว้างตาม "ชนิดข้อมูล" โดยตั้งใจ (วันที่ 150 · จำนวน 110 · หน่วย 130)
+              ไม่ใช่ลิสต์ทะเบียนที่ต้องอ่านลงมาเป็นคอลัมน์ ⇒ บอก audit/alignsweep.mjs ให้ข้าม (UI §6.28) */}
+          <div data-align-ok="ฟอร์มกรอก — ช่องกว้างตามชนิดข้อมูล ไม่ใช่ลิสต์ทะเบียน"
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 16 }}>
+            {/* ซ้าย: ข้อมูลโปรเจค */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ชื่อโปรเจค *')}
+                <input value={modal.title} onChange={e => setModal({ ...modal, title: e.target.value })} placeholder={tr('เช่น ลดดาวไทม์แม่พิมพ์ติดขัด HDF1')} style={{ marginTop: 4 }} />
+              </label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('ไลน์ *')}
+                  {/* 2026-09-07 อ่านทะเบียนไลน์ผ่าน <LineSelect> — คง pre-filter "ไลน์ลูก + scope" (lineOptions) เดิม */}
+                  <LineSelect lines={lineOptions} value={modal.line_name} placeholder={tr('— เลือกไลน์ —')} style={{ marginTop: 4 }}
+                    onChange={v => setModal({ ...modal, line_name: v, machine_no: '', mat_no: '' })} />
                 </label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('ไลน์ *')}
-                    {/* 2026-09-07 อ่านทะเบียนไลน์ผ่าน <LineSelect> — คง pre-filter "ไลน์ลูก + scope" (lineOptions) เดิม */}
-                    <LineSelect lines={lineOptions} value={modal.line_name} placeholder={tr('— เลือกไลน์ —')} style={{ marginTop: 4 }}
-                      onChange={v => setModal({ ...modal, line_name: v, machine_no: '', mat_no: '' })} />
-                  </label>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('ประเภทปัญหา *')}
-                    <select value={modal.problem_source} onChange={e => setModal({ ...modal, problem_source: e.target.value, problem_type_id: '', problem_label: '' })} style={{ marginTop: 4 }}>
-                      <option value="downtime">Downtime</option>
-                      <option value="defect">{tr('ของเสีย/คุณภาพ')}</option>
-                      <option value="mtn">{tr('ใบซ่อม MTN')}</option>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('ประเภทปัญหา *')}
+                  <select value={modal.problem_source} onChange={e => setModal({ ...modal, problem_source: e.target.value, problem_type_id: '', problem_label: '' })} style={{ marginTop: 4 }}>
+                    <option value="downtime">Downtime</option>
+                    <option value="defect">{tr('ของเสีย/คุณภาพ')}</option>
+                    <option value="mtn">{tr('ใบซ่อม MTN')}</option>
+                  </select>
+                </label>
+              </div>
+              {modal.problem_source === 'mtn' ? (
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ลักษณะปัญหา (จากใบซ่อม MTN)')}
+                  <select value={modal.problem_label || ''} onChange={e => setModal({ ...modal, problem_label: e.target.value, problem_type_id: '' })} style={{ marginTop: 4 }}>
+                    <option value="">{tr(ALL.symptom)}</option>
+                    {mtnProblemTypes.map(c => <option key={c} value={c}>{tr(c)}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ปัญหาที่แก้ (จาก master')} {modal.problem_source === 'defect' ? tr("ของเสีย") : 'Downtime'})
+                  <select value={modal.problem_type_id} onChange={e => setModal({ ...modal, problem_type_id: e.target.value })} style={{ marginTop: 4 }}>
+                    <option value="">{tr(ALL.type)}</option>
+                    {typeOpts.map(t => <option key={t.id} value={t.id}>{tr(t.name_th)}</option>)}
+                  </select>
+                </label>
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('เครื่องจักร/จุดงาน')}
+                  <SearchSelect value={modal.machine_no || ''} placeholder={`${ALL.machine} — ${tr("พิมพ์ค้นหาเครื่อง")}`} style={{ marginTop: 4 }}
+                    options={[
+                      /* ค่าที่ตั้งไว้แต่ไม่มีในทะเบียน ต้องยังแสดงได้ — ไม่งั้นช่องโชว์ "ทั้งไลน์" ทั้งที่ state กรองรายเครื่องอยู่ */
+                      ...(modal.machine_no && !mcListed(modal.machine_no) ? [{ id: modal.machine_no, label: `⚠ ${modal.machine_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนเครื่องของไลน์นี้)") }] : []),
+                      /* เครื่องที่ "เคยเกิดปัญหาที่เลือก" ขึ้นก่อน พร้อมตัวเลขจากพาเรโต้ */
+                      ...mcHit.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, badge: `${Math.round(mcOfHit(m).value).toLocaleString()} ${hitUnit} · ${mcOfHit(m).count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเกิดปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: m.machine_name || '' })),
+                      ...mcUnreg.map(h => ({ id: h.machine_no, label: h.machine_no, badge: `${Math.round(h.value).toLocaleString()} ${hitUnit} · ${h.count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนเครื่อง' })),
+                      ...mcRest.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: mcHit.length ? tr("เครื่องอื่นในไลน์") : tr("เครื่องจักร/จุดงานในไลน์"), keywords: m.machine_name || '' })),
+                      ...mcDie.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: '🔨 แม่พิมพ์', keywords: m.machine_name || '' })),
+                    ]}
+                    onChange={({ id }) => setModal({ ...modal, machine_no: id })} />
+                </label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('สินค้า')}
+                  <SearchSelect value={modal.mat_no || ''} placeholder={`${ALL.product} — ${tr("พิมพ์ค้นหา MAT / ชื่อ")}`} style={{ marginTop: 4 }}
+                    options={[
+                      ...(modal.mat_no && !prodAll.some(p => p.mat_no === modal.mat_no) && !prodUnreg.includes(modal.mat_no) ? [{ id: modal.mat_no, label: `⚠ ${modal.mat_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนสินค้าของไลน์นี้)") }] : []),
+                      ...prodHit.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, badge: `${Math.round(matOfHit(p).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเสียด้วยปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: p.name || '' })),
+                      ...prodUnreg.map(mat => ({ id: mat, label: mat, badge: `${Math.round(hitMat.get(mat).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนสินค้าของไลน์นี้' })),
+                      ...prodRest.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, group: prodHit.length ? tr("สินค้าอื่นในไลน์") : tr("สินค้าในไลน์"), keywords: p.name || '' })),
+                    ]}
+                    onChange={({ id }) => setModal({ ...modal, mat_no: id })} />
+                  {/* ลิสต์ว่าง = ต้องบอกว่าทำไม ห้ามปล่อยให้ดูเหมือน dropdown เสีย */}
+                  {prodAll.length === 0 && prodUnreg.length === 0 && (
+                    <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 600, marginTop: 3, lineHeight: 1.5 }}>
+                      {tr('ยังไม่มีสินค้าผูกกับไลน์')} {modal.line_name} {tr('(หรือไลน์แม่/ลูก) ใน Product Master — ตั้ง “ไลน์” ของสินค้าที่ /products ก่อน')}
+                    </div>
+                  )}
+                </label>
+              </div>
+              {/* 🎯 เป้าหมาย (Plan) — ผลจริงจะคำนวณหลังกดยืนยัน "เริ่มลงมือแก้จริง" เท่านั้น */}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }} title={tr('ตั้งเป้าตอนเปิดโปรเจค (ขั้น Plan) — ระบบคำนวณเงินที่คาดว่าจะประหยัดให้')}>
+                  {tr('เป้าหมาย')} <span style={{ fontWeight: 600, fontSize: 11 }}>{tr('(ตั้งใจ “ลดลง” เท่าไหร่)')}</span>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                    <input type="number" min="0" step="any" placeholder={tr('เช่น 50')} value={modal.target_value}
+                      onChange={e => setModal({ ...modal, target_value: e.target.value })} style={{ width: 110 }} />
+                    <select value={modal.target_mode || 'pct'} onChange={e => setModal({ ...modal, target_mode: e.target.value })} style={{ width: 160 }}>
+                      <option value="pct">{tr('% ลดลง')}</option>
+                      <option value="per_day">{modal.problem_source === 'defect' ? tr('ชิ้น/วัน ที่ลดลง') : modal.problem_source === 'mtn' ? tr('ใบ/วัน ที่ลดลง') : tr('นาที/วัน ที่ลดลง')}</option>
                     </select>
-                  </label>
+                  </div>
+                </label>
+                <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6, flex: 1, minWidth: 200, paddingBottom: 4 }}>
+                  {tr("เว้นว่างได้ แต่ไม่ตั้งเป้า = ระบบตอบไม่ได้ว่าโปรเจคนี้ควรได้เงินกลับมาเท่าไหร่")}<br />
+                  {tr("ผลจริงเริ่มนับหลังกดยืนยัน")} <b>{tr('“เริ่มลงมือแก้จริง”')}</b> ({tr("ขั้น Do) — ก่อนหน้านั้นการ์ดโชว์เป้าหมาย ไม่ใช่ผลลัพธ์")}
                 </div>
-                {modal.problem_source === 'mtn' ? (
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ลักษณะปัญหา (จากใบซ่อม MTN)')}
-                    <select value={modal.problem_label || ''} onChange={e => setModal({ ...modal, problem_label: e.target.value, problem_type_id: '' })} style={{ marginTop: 4 }}>
-                      <option value="">{tr(ALL.symptom)}</option>
-                      {mtnProblemTypes.map(c => <option key={c} value={c}>{tr(c)}</option>)}
-                    </select>
-                  </label>
-                ) : (
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ปัญหาที่แก้ (จาก master')} {modal.problem_source === 'defect' ? tr("ของเสีย") : 'Downtime'})
-                    <select value={modal.problem_type_id} onChange={e => setModal({ ...modal, problem_type_id: e.target.value })} style={{ marginTop: 4 }}>
-                      <option value="">{tr(ALL.type)}</option>
-                      {typeOpts.map(t => <option key={t.id} value={t.id}>{tr(t.name_th)}</option>)}
-                    </select>
-                  </label>
-                )}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('เครื่องจักร/จุดงาน')}
-                    <SearchSelect value={modal.machine_no || ''} placeholder={`${ALL.machine} — ${tr("พิมพ์ค้นหาเครื่อง")}`} style={{ marginTop: 4 }}
-                      options={[
-                        /* ค่าที่ตั้งไว้แต่ไม่มีในทะเบียน ต้องยังแสดงได้ — ไม่งั้นช่องโชว์ "ทั้งไลน์" ทั้งที่ state กรองรายเครื่องอยู่ */
-                        ...(modal.machine_no && !mcListed(modal.machine_no) ? [{ id: modal.machine_no, label: `⚠ ${modal.machine_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนเครื่องของไลน์นี้)") }] : []),
-                        /* เครื่องที่ "เคยเกิดปัญหาที่เลือก" ขึ้นก่อน พร้อมตัวเลขจากพาเรโต้ */
-                        ...mcHit.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, badge: `${Math.round(mcOfHit(m).value).toLocaleString()} ${hitUnit} · ${mcOfHit(m).count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเกิดปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: m.machine_name || '' })),
-                        ...mcUnreg.map(h => ({ id: h.machine_no, label: h.machine_no, badge: `${Math.round(h.value).toLocaleString()} ${hitUnit} · ${h.count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนเครื่อง' })),
-                        ...mcRest.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: mcHit.length ? tr("เครื่องอื่นในไลน์") : tr("เครื่องจักร/จุดงานในไลน์"), keywords: m.machine_name || '' })),
-                        ...mcDie.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: '🔨 แม่พิมพ์', keywords: m.machine_name || '' })),
-                      ]}
-                      onChange={({ id }) => setModal({ ...modal, machine_no: id })} />
-                  </label>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>{tr('สินค้า')}
-                    <SearchSelect value={modal.mat_no || ''} placeholder={`${ALL.product} — ${tr("พิมพ์ค้นหา MAT / ชื่อ")}`} style={{ marginTop: 4 }}
-                      options={[
-                        ...(modal.mat_no && !prodAll.some(p => p.mat_no === modal.mat_no) && !prodUnreg.includes(modal.mat_no) ? [{ id: modal.mat_no, label: `⚠ ${modal.mat_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนสินค้าของไลน์นี้)") }] : []),
-                        ...prodHit.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, badge: `${Math.round(matOfHit(p).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเสียด้วยปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: p.name || '' })),
-                        ...prodUnreg.map(mat => ({ id: mat, label: mat, badge: `${Math.round(hitMat.get(mat).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนสินค้าของไลน์นี้' })),
-                        ...prodRest.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, group: prodHit.length ? tr("สินค้าอื่นในไลน์") : tr("สินค้าในไลน์"), keywords: p.name || '' })),
-                      ]}
-                      onChange={({ id }) => setModal({ ...modal, mat_no: id })} />
-                    {/* ลิสต์ว่าง = ต้องบอกว่าทำไม ห้ามปล่อยให้ดูเหมือน dropdown เสีย */}
-                    {prodAll.length === 0 && prodUnreg.length === 0 && (
-                      <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 600, marginTop: 3, lineHeight: 1.5 }}>
-                        {tr('ยังไม่มีสินค้าผูกกับไลน์')} {modal.line_name} {tr('(หรือไลน์แม่/ลูก) ใน Product Master — ตั้ง “ไลน์” ของสินค้าที่ /products ก่อน')}
-                      </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }} title={tr('จุดตัดเทียบก่อน/หลัง — ถ้ายังไม่ได้ลงมือจริง ระบบจะเลื่อนให้ตอนกดเริ่มขั้น Do')}>{tr('วันเริ่มแก้ไข *')} <span style={{ fontWeight: 600, fontSize: 11 }}>(= {tr("จุดตัดเทียบก่อน/หลัง")})</span>
+                  {/* width กัน index.css input{width:100%} (กับดัก CSS ใน CLAUDE.md) */}
+                  <input type="date" value={modal.start_date} onChange={e => setModal({ ...modal, start_date: e.target.value })} style={{ marginTop: 4, width: 150, display: 'block' }} />
+                </label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('หน้าต่างเทียบผล')}
+                  <select value={modal.baseline_days} onChange={e => setModal({ ...modal, baseline_days: e.target.value })} style={{ marginTop: 4, width: 130, display: 'block' }}>
+                    {[14, 30, 60, 90].map(d => <option key={d} value={d}>{d} {tr('วัน')}</option>)}
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('เงินลงทุน (บาท)')}
+                  {/* ใช้คิดระยะคืนทุนเทียบ cost saving/เดือน — ไม่บังคับ */}
+                  <input type="number" min="0" step="any" value={modal.invest_cost ?? ''} onChange={e => setModal({ ...modal, invest_cost: e.target.value })}
+                    placeholder={tr('ค่าอะไหล่/จิ๊ก/ปรับปรุง')} style={{ marginTop: 4, width: 150, display: 'block' }} />
+                </label>
+              </div>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('สภาพปัญหา/สาเหตุ')}
+                <textarea value={modal.description || ''} onChange={e => setModal({ ...modal, description: e.target.value })} rows={2} style={{ marginTop: 4 }} />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('การแก้ไข (Action)')}
+                <span style={{ fontWeight: 600, color: 'var(--muted)', fontSize: 11 }}> {tr('— ยังวิเคราะห์อยู่ก็เว้นได้ การ์ดจะชวนกรอกตอนกดเริ่มขั้น Do (แยกจังหวะ Plan/Do ตามหลัก PDCA)')}</span>
+                <textarea value={modal.action_taken || ''} onChange={e => setModal({ ...modal, action_taken: e.target.value })} rows={2} style={{ marginTop: 4 }} />
+              </label>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {[['before', tr("รูปก่อนแก้ไข"), beforePreview, setBeforeFile, modal.image_before_url],
+                  ['after', tr("รูปหลังแก้ไข"), afterPreview, setAfterFile, modal.image_after_url]].map(([key, label, preview, setFile, existing]) => (
+                  <div key={key}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
+                    {/* 🔍 รูปที่แนบอยู่กดขยายดูได้ก่อนตัดสินใจเปลี่ยน (16/11) */}
+                    {(preview || existing) && (
+                      <AttachImage url={preview || existing} alt={label} title={tr(label)} lazy={false}
+                        style={{ width: '100%', marginBottom: 4 }}
+                        imgStyle={{ width: '100%', height: 100, maxHeight: 100, objectFit: 'cover', borderRadius: 8 }} />
                     )}
-                  </label>
-                </div>
-                {/* 🎯 เป้าหมาย (Plan) — ผลจริงจะคำนวณหลังกดยืนยัน "เริ่มลงมือแก้จริง" เท่านั้น */}
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }} title={tr('ตั้งเป้าตอนเปิดโปรเจค (ขั้น Plan) — ระบบคำนวณเงินที่คาดว่าจะประหยัดให้')}>
-                    {tr('เป้าหมาย')} <span style={{ fontWeight: 600, fontSize: 11 }}>{tr('(ตั้งใจ “ลดลง” เท่าไหร่)')}</span>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                      <input type="number" min="0" step="any" placeholder={tr('เช่น 50')} value={modal.target_value}
-                        onChange={e => setModal({ ...modal, target_value: e.target.value })} style={{ width: 110 }} />
-                      <select value={modal.target_mode || 'pct'} onChange={e => setModal({ ...modal, target_mode: e.target.value })} style={{ width: 160 }}>
-                        <option value="pct">{tr('% ลดลง')}</option>
-                        <option value="per_day">{modal.problem_source === 'defect' ? tr('ชิ้น/วัน ที่ลดลง') : modal.problem_source === 'mtn' ? tr('ใบ/วัน ที่ลดลง') : tr('นาที/วัน ที่ลดลง')}</option>
-                      </select>
-                    </div>
-                  </label>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6, flex: 1, minWidth: 200, paddingBottom: 4 }}>
-                    {tr("เว้นว่างได้ แต่ไม่ตั้งเป้า = ระบบตอบไม่ได้ว่าโปรเจคนี้ควรได้เงินกลับมาเท่าไหร่")}<br />
-                    {tr("ผลจริงเริ่มนับหลังกดยืนยัน")} <b>{tr('“เริ่มลงมือแก้จริง”')}</b> ({tr("ขั้น Do) — ก่อนหน้านั้นการ์ดโชว์เป้าหมาย ไม่ใช่ผลลัพธ์")}
+                    {/* reset value เสมอ — เลือกไฟล์เดิมซ้ำแล้ว change ไม่ยิง (เคสหน้างาน: ลองแนบรูปเดิมหลังล้มแล้วเงียบ) */}
+                    <input type="file" accept="image/*" onChange={async e => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setFile(f); }} style={{ fontSize: 11 }} />
                   </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }} title={tr('จุดตัดเทียบก่อน/หลัง — ถ้ายังไม่ได้ลงมือจริง ระบบจะเลื่อนให้ตอนกดเริ่มขั้น Do')}>{tr('วันเริ่มแก้ไข *')} <span style={{ fontWeight: 600, fontSize: 11 }}>(= {tr("จุดตัดเทียบก่อน/หลัง")})</span>
-                    {/* width กัน index.css input{width:100%} (กับดัก CSS ใน CLAUDE.md) */}
-                    <input type="date" value={modal.start_date} onChange={e => setModal({ ...modal, start_date: e.target.value })} style={{ marginTop: 4, width: 150, display: 'block' }} />
-                  </label>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('หน้าต่างเทียบผล')}
-                    <select value={modal.baseline_days} onChange={e => setModal({ ...modal, baseline_days: e.target.value })} style={{ marginTop: 4, width: 130, display: 'block' }}>
-                      {[14, 30, 60, 90].map(d => <option key={d} value={d}>{d} {tr('วัน')}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('เงินลงทุน (บาท)')}
-                    {/* ใช้คิดระยะคืนทุนเทียบ cost saving/เดือน — ไม่บังคับ */}
-                    <input type="number" min="0" step="any" value={modal.invest_cost ?? ''} onChange={e => setModal({ ...modal, invest_cost: e.target.value })}
-                      placeholder={tr('ค่าอะไหล่/จิ๊ก/ปรับปรุง')} style={{ marginTop: 4, width: 150, display: 'block' }} />
-                  </label>
-                </div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('สภาพปัญหา/สาเหตุ')}
-                  <textarea value={modal.description || ''} onChange={e => setModal({ ...modal, description: e.target.value })} rows={2} style={{ marginTop: 4 }} />
-                </label>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('การแก้ไข (Action)')}
-                  <span style={{ fontWeight: 600, color: 'var(--muted)', fontSize: 11 }}> {tr('— ยังวิเคราะห์อยู่ก็เว้นได้ การ์ดจะชวนกรอกตอนกดเริ่มขั้น Do (แยกจังหวะ Plan/Do ตามหลัก PDCA)')}</span>
-                  <textarea value={modal.action_taken || ''} onChange={e => setModal({ ...modal, action_taken: e.target.value })} rows={2} style={{ marginTop: 4 }} />
-                </label>
-                <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  {[['before', tr("รูปก่อนแก้ไข"), beforePreview, setBeforeFile, modal.image_before_url],
-                    ['after', tr("รูปหลังแก้ไข"), afterPreview, setAfterFile, modal.image_after_url]].map(([key, label, preview, setFile, existing]) => (
-                    <div key={key}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
-                      {/* 🔍 รูปที่แนบอยู่กดขยายดูได้ก่อนตัดสินใจเปลี่ยน (16/11) */}
-                      {(preview || existing) && (
-                        <AttachImage url={preview || existing} alt={label} title={tr(label)} lazy={false}
-                          style={{ width: '100%', marginBottom: 4 }}
-                          imgStyle={{ width: '100%', height: 100, maxHeight: 100, objectFit: 'cover', borderRadius: 8 }} />
-                      )}
-                      {/* reset value เสมอ — เลือกไฟล์เดิมซ้ำแล้ว change ไม่ยิง (เคสหน้างาน: ลองแนบรูปเดิมหลังล้มแล้วเงียบ) */}
-                      <input type="file" accept="image/*" onChange={async e => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setFile(f); }} style={{ fontSize: 11 }} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {/* ขวา: Pareto ปัญหา Top — คลิกเลือกเป็นเป้า */}
-              <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, alignSelf: 'start' }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>
-                  {tr("ปัญหาที่กระทบมากสุด")} · {modal.problem_source === 'defect' ? tr("ของเสีย") : modal.problem_source === 'mtn' ? tr("ใบซ่อม MTN") : 'Downtime'} · {modal.line_name || tr("เลือกไลน์ก่อน")}
-                </div>
-                {/* ⚠️ เดิมหัวข้อเขียนว่า "พาเรโต้" แต่ของจริงเป็น **ลิสต์ตัวเลือก** (กดเพื่อตั้งเป็นเป้าโปรเจค)
-                    ไม่มีเส้นสะสม/เส้น 80% จึงไม่ใช่ Pareto chart — เรียกให้ตรงกับสิ่งที่มันเป็น แล้วเติม
-                    "แก้ N อันแรก = กี่ %" ซึ่งเป็นสิ่งที่คนอยากได้จาก Pareto จริงๆ ตอนเลือกเป้า (2026-09-15)
-                    กราฟพาเรโตเต็มรูปแบบอยู่ที่ /oee-analytics · /dept-dashboard · /mtn-analysis (ParetoAbcChart) */}
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
-                  {tr("ย้อนหลัง")} {modal.baseline_days} {tr("วัน — คลิกปัญหาเพื่อตั้งเป็นเป้าโปรเจค")}
-                  {paretoLead && <> · <b style={{ color: 'var(--accent)' }}>{paretoLead}</b></>}
-                </div>
-                {pareto.loading ? (
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
-                ) : pareto.rows.length === 0 ? (
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่พบข้อมูลในช่วงนี้')}</div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    {pareto.rows.map((row, i) => {
-                      const max = Math.max(...pareto.rows.map(r => r.value)) || 1;
-                      const isMtn = modal.problem_source === 'mtn';
-                      const tn = isMtn ? row.label : (typeOpts.find(t => t.id === row.type_id)?.name_th || tr("ไม่ระบุประเภท"));
-                      const selected = isMtn
-                        ? (modal.problem_label || '') === (row.label === 'ทุกอาการ' ? '' : row.label) && sameMc(modal.machine_no, row.machine_no)
-                        : modal.problem_type_id === (row.type_id || '') && (modal.problem_source === 'downtime' ? sameMc(modal.machine_no, row.machine_no) : (modal.mat_no || '') === row.mat_no);
-                      // งานในแผน (5ส./นับสต็อก ฯลฯ) = priority รอง: จางลง แถบเทา + ป้ายกำกับ — ไม่ใช่เป้าหลักของ Kaizen
-                      const barColor = row.planned ? '#94a3b8' : isMtn ? '#f59e0b' : '#ef4444';
-                      return (
-                        <button key={i} onClick={() => {
-                          // เติมหมายเลขเครื่องเป็นชื่อตามทะเบียน (จับคู่แบบ normCode) — ให้ dropdown แสดงได้
-                          const mc = canonMc(row.machine_no);
-                          setModal({
-                            ...modal,
-                            ...(isMtn
-                              ? { problem_label: row.label === 'ทุกอาการ' ? '' : row.label, problem_type_id: '', machine_no: mc }
-                              : { problem_type_id: row.type_id || '', problem_label: tn, ...(modal.problem_source === 'downtime' ? { machine_no: mc } : { mat_no: row.mat_no || '' }) }),
-                            title: modal.title || (isMtn ? `${tr("ลดใบซ่อม")} ${tn} ${mc}`.trim() : `${tr("ลด")}${modal.problem_source === 'defect' ? tr('ของเสีย') : tr('ดาวไทม์')} ${tn} ${(modal.problem_source === 'downtime' ? mc : row.mat_no) || ''}`.trim()),
-                          });
-                        }} style={{
-                          textAlign: 'left', padding: '6px 8px', borderRadius: 7, cursor: 'pointer',
-                          border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
-                          background: selected ? 'var(--accent-dim)' : 'var(--bg)',
-                          opacity: row.planned ? 0.62 : 1,
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {i + 1}. {tn}{row.machine_no ? ` · ⚙️${row.machine_no}` : ''}{row.mat_no ? ` · 📦${row.mat_no}` : ''}
-                              {row.planned && <span style={{ marginLeft: 5, fontSize: 11, fontWeight: 700, color: 'var(--muted)', background: 'rgba(148,163,184,0.15)', borderRadius: 'var(--r-xs)', padding: '0 5px' }}>{tr('ในแผน')}</span>}
-                            </span>
-                            <span style={{ color: barColor, flexShrink: 0 }}>{modal.problem_source === 'mtn' ? `${row.value} ${tr("ใบ")} · ${row.mins} ${tr("นาที")}` : `${row.value.toFixed(0)} ${modal.problem_source === 'defect' ? tr('ชิ้น') : tr('นาที')} · ${row.count} ${tr("ครั้ง")}`}</span>
-                          </div>
-                          <div style={{ height: 6, background: 'var(--bg2)', borderRadius: 'var(--r-xs)', marginTop: 3, overflow: 'hidden' }}>
-                            <div style={{ width: `${(row.value / max) * 100}%`, height: '100%', background: barColor, borderRadius: 'var(--r-xs)' }} />
-                          </div>
-                          {/* note ของพนักงาน — ตัวบอกปัญหาจริงโดยเฉพาะประเภท "อื่นๆ" ที่ชื่อประเภทบอกอะไรไม่ได้ */}
-                          {row.topDescs?.length > 0 && (
-                            <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 1 }}
-                              title={row.topDescs.map(([d, n]) => `${d} (×${n})`).join('\n')}>
-                              {row.topDescs.map(([d, n], di) => (
-                                <div key={di} style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {d}{n > 1 ? ` (×${n})` : ''}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                ))}
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-              <button type="button" className="pg-btn sm" onClick={() => setModal(null)}>{tr('ยกเลิก')}</button>
-              <button type="button" className="pg-btn sm primary" disabled={saving} onClick={handleSave} style={{ opacity: saving ? 0.6 : 1 }}>
-                {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-              </button>
+            {/* ขวา: Pareto ปัญหา Top — คลิกเลือกเป็นเป้า */}
+            <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, alignSelf: 'start' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>
+                {tr("ปัญหาที่กระทบมากสุด")} · {modal.problem_source === 'defect' ? tr("ของเสีย") : modal.problem_source === 'mtn' ? tr("ใบซ่อม MTN") : 'Downtime'} · {modal.line_name || tr("เลือกไลน์ก่อน")}
+              </div>
+              {/* ⚠️ เดิมหัวข้อเขียนว่า "พาเรโต้" แต่ของจริงเป็น **ลิสต์ตัวเลือก** (กดเพื่อตั้งเป็นเป้าโปรเจค)
+                  ไม่มีเส้นสะสม/เส้น 80% จึงไม่ใช่ Pareto chart — เรียกให้ตรงกับสิ่งที่มันเป็น แล้วเติม
+                  "แก้ N อันแรก = กี่ %" ซึ่งเป็นสิ่งที่คนอยากได้จาก Pareto จริงๆ ตอนเลือกเป้า (2026-09-15)
+                  กราฟพาเรโตเต็มรูปแบบอยู่ที่ /oee-analytics · /dept-dashboard · /mtn-analysis (ParetoAbcChart) */}
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
+                {tr("ย้อนหลัง")} {modal.baseline_days} {tr("วัน — คลิกปัญหาเพื่อตั้งเป็นเป้าโปรเจค")}
+                {paretoLead && <> · <b style={{ color: 'var(--accent)' }}>{paretoLead}</b></>}
+              </div>
+              {pareto.loading ? (
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
+              ) : pareto.rows.length === 0 ? (
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่พบข้อมูลในช่วงนี้')}</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {pareto.rows.map((row, i) => {
+                    const max = Math.max(...pareto.rows.map(r => r.value)) || 1;
+                    const isMtn = modal.problem_source === 'mtn';
+                    const tn = isMtn ? row.label : (typeOpts.find(t => t.id === row.type_id)?.name_th || tr("ไม่ระบุประเภท"));
+                    const selected = isMtn
+                      ? (modal.problem_label || '') === (row.label === 'ทุกอาการ' ? '' : row.label) && sameMc(modal.machine_no, row.machine_no)
+                      : modal.problem_type_id === (row.type_id || '') && (modal.problem_source === 'downtime' ? sameMc(modal.machine_no, row.machine_no) : (modal.mat_no || '') === row.mat_no);
+                    // งานในแผน (5ส./นับสต็อก ฯลฯ) = priority รอง: จางลง แถบเทา + ป้ายกำกับ — ไม่ใช่เป้าหลักของ Kaizen
+                    const barColor = row.planned ? '#94a3b8' : isMtn ? '#f59e0b' : '#ef4444';
+                    return (
+                      <button key={i} onClick={() => {
+                        // เติมหมายเลขเครื่องเป็นชื่อตามทะเบียน (จับคู่แบบ normCode) — ให้ dropdown แสดงได้
+                        const mc = canonMc(row.machine_no);
+                        setModal({
+                          ...modal,
+                          ...(isMtn
+                            ? { problem_label: row.label === 'ทุกอาการ' ? '' : row.label, problem_type_id: '', machine_no: mc }
+                            : { problem_type_id: row.type_id || '', problem_label: tn, ...(modal.problem_source === 'downtime' ? { machine_no: mc } : { mat_no: row.mat_no || '' }) }),
+                          title: modal.title || (isMtn ? `${tr("ลดใบซ่อม")} ${tn} ${mc}`.trim() : `${tr("ลด")}${modal.problem_source === 'defect' ? tr('ของเสีย') : tr('ดาวไทม์')} ${tn} ${(modal.problem_source === 'downtime' ? mc : row.mat_no) || ''}`.trim()),
+                        });
+                      }} style={{
+                        textAlign: 'left', padding: '6px 8px', borderRadius: 7, cursor: 'pointer',
+                        border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
+                        background: selected ? 'var(--accent-dim)' : 'var(--bg)',
+                        opacity: row.planned ? 0.62 : 1,
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {i + 1}. {tn}{row.machine_no ? ` · ⚙️${row.machine_no}` : ''}{row.mat_no ? ` · 📦${row.mat_no}` : ''}
+                            {row.planned && <span style={{ marginLeft: 5, fontSize: 11, fontWeight: 700, color: 'var(--muted)', background: 'rgba(148,163,184,0.15)', borderRadius: 'var(--r-xs)', padding: '0 5px' }}>{tr('ในแผน')}</span>}
+                          </span>
+                          <span style={{ color: barColor, flexShrink: 0 }}>{modal.problem_source === 'mtn' ? `${row.value} ${tr("ใบ")} · ${row.mins} ${tr("นาที")}` : `${row.value.toFixed(0)} ${modal.problem_source === 'defect' ? tr('ชิ้น') : tr('นาที')} · ${row.count} ${tr("ครั้ง")}`}</span>
+                        </div>
+                        <div style={{ height: 6, background: 'var(--bg2)', borderRadius: 'var(--r-xs)', marginTop: 3, overflow: 'hidden' }}>
+                          <div style={{ width: `${(row.value / max) * 100}%`, height: '100%', background: barColor, borderRadius: 'var(--r-xs)' }} />
+                        </div>
+                        {/* note ของพนักงาน — ตัวบอกปัญหาจริงโดยเฉพาะประเภท "อื่นๆ" ที่ชื่อประเภทบอกอะไรไม่ได้ */}
+                        {row.topDescs?.length > 0 && (
+                          <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 1 }}
+                            title={row.topDescs.map(([d, n]) => `${d} (×${n})`).join('\n')}>
+                            {row.topDescs.map(([d, n], di) => (
+                              <div key={di} style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {d}{n > 1 ? ` (×${n})` : ''}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* ── modal "เริ่มลงมือแก้จริง" (จังหวะ 2 — เข้าจากแถบ 🚀 บนการ์ด หรือติ๊กเริ่มขั้น Do ในแผน) ── */}
       {doModal && (
-        <div className="overlay">
-          <div className="modal">
-            <h3 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr("เริ่มลงมือแก้")} — "{doModal.imp.title}"</h3>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.55 }}>
-              {tr("วันเริ่มแก้คือ")}<b>{tr('จุดตัดเทียบก่อน/หลัง')}</b> — {tr("ตั้งเป็นวันที่ลงมือจริง ตัวเลข % ลด/Cost Saving ถึงจะแม่น (ปล่อยเป็นวันเปิดโปรเจคทั้งที่ยังวิเคราะห์อยู่ = ช่วง \"หลังแก้\" ปนวันที่ยังไม่ได้แก้")})
-            </div>
-            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('การแก้ไขที่ลงมือทำ (Action) *')}
-              <textarea value={doModal.action} onChange={e => setDoModal({ ...doModal, action: e.target.value })} rows={3}
-                placeholder={tr('เช่น แก้ JOB ROBOT จุดเชื่อม 12 · เปลี่ยน Reed sensor + ย้ายตำแหน่ง bracket')} style={{ marginTop: 4 }} />
-            </label>
-            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', display: 'block', marginTop: 8 }}>{tr('วันเริ่มแก้จริง *')}
-              {/* width กัน index.css input{width:100%} */}
-              <input type="date" value={doModal.date} onChange={e => setDoModal({ ...doModal, date: e.target.value })} style={{ marginTop: 4, width: 150, display: 'block' }} />
-            </label>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button type="button" className="pg-btn sm" onClick={() => setDoModal(null)}>{tr('ไว้ก่อน')}</button>
-              <button type="button" className="pg-btn sm" onClick={saveDoStart}>{tr('บันทึกเริ่มลงมือ')}</button>
-            </div>
-          </div>
-        </div>
+        <Modal title={<>{tr("เริ่มลงมือแก้")} — "{doModal.imp.title}"</>} onClose={() => setDoModal(null)} width={480}
+          sub={<>{tr("วันเริ่มแก้คือ")}<b>{tr('จุดตัดเทียบก่อน/หลัง')}</b> — {tr("ตั้งเป็นวันที่ลงมือจริง ตัวเลข % ลด/Cost Saving ถึงจะแม่น (ปล่อยเป็นวันเปิดโปรเจคทั้งที่ยังวิเคราะห์อยู่ = ช่วง \"หลังแก้\" ปนวันที่ยังไม่ได้แก้")})</>}
+          footer={<>
+            <button type="button" className="pg-btn sm" onClick={() => setDoModal(null)}>{tr('ไว้ก่อน')}</button>
+            <button type="button" className="pg-btn sm" onClick={saveDoStart}>{tr('บันทึกเริ่มลงมือ')}</button>
+          </>}>
+          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('การแก้ไขที่ลงมือทำ (Action) *')}
+            <textarea value={doModal.action} onChange={e => setDoModal({ ...doModal, action: e.target.value })} rows={3}
+              placeholder={tr('เช่น แก้ JOB ROBOT จุดเชื่อม 12 · เปลี่ยน Reed sensor + ย้ายตำแหน่ง bracket')} style={{ marginTop: 4 }} />
+          </label>
+          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', display: 'block', marginTop: 8 }}>{tr('วันเริ่มแก้จริง *')}
+            {/* width กัน index.css input{width:100%} */}
+            <input type="date" value={doModal.date} onChange={e => setDoModal({ ...doModal, date: e.target.value })} style={{ marginTop: 4, width: 150, display: 'block' }} />
+          </label>
+        </Modal>
       )}
 
       {/* ── modal คำขอแก้เอกสาร PE (ลูปปิด Improvement → PFMEA/CP — ขั้น Act) ──
           reuse PeChangeRequests mode="source" ตัวเดียวกับโมดัล 8D · ref_kind='improvement'
           (vocabulary ขยายแล้ว — migration 20260819_pe_ref_kind_improvement_main) */}
       {peModal && (
-        <div className="overlay" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 720, maxHeight: '86vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr("เอกสาร")} PE — "{peModal.title}"</h3>
-              <button onClick={() => setPeModal(null)} style={{ border: 'none', background: 'transparent', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-            </div>
-            <PeChangeRequests
-              mode="source"
-              canPropose={canManage}
-              canDecide={false}
-              source={{
-                kind: 'improvement', id: peModal.id, label: peModal.title,
-                partNo: peModal.mat_no || null, lineName: peModal.line_name,
-                symptom: [peModal.problem_label, peModal.description].filter(Boolean).join(' — '),
-                rootCause: peModal.description || '',
-                corrective: peModal.action_taken || '',
-                isCustomer: false,
-              }}
-            />
-          </div>
-        </div>
+        <Modal title={<>{tr("เอกสาร")} PE — "{peModal.title}"</>} onClose={() => setPeModal(null)} width={720}>
+          <PeChangeRequests
+            mode="source"
+            canPropose={canManage}
+            canDecide={false}
+            source={{
+              kind: 'improvement', id: peModal.id, label: peModal.title,
+              partNo: peModal.mat_no || null, lineName: peModal.line_name,
+              symptom: [peModal.problem_label, peModal.description].filter(Boolean).join(' — '),
+              rootCause: peModal.description || '',
+              corrective: peModal.action_taken || '',
+              isCustomer: false,
+            }}
+          />
+        </Modal>
       )}
 
       {/* ── 📋 modal ใบ A3 Report (PDCA / DMAIC) ──────────────────────────────
@@ -1743,108 +1727,99 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
           </label>
         );
         return (
-          <div className="overlay">
-            <div className="modal" onClick={e => e.stopPropagation()} style={{ width: 'min(900px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr("ใบ")} A3 Report — "{a3Modal.imp.title}"</h3>
-                <button onClick={() => setA3Modal(null)} style={{ border: 'none', background: 'transparent', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-              </div>
-              <ReadOnlyNote show={!canManage} role={role} what={tr("แก้เนื้อหาใบ A3")} permKey="improvements:manage" compact
-                hint={tr('ดูและพิมพ์ใบได้ตามปกติ')} />
+          <Modal title={<>{tr("ใบ")} A3 Report — "{a3Modal.imp.title}"</>} onClose={() => setA3Modal(null)} width={900} busy={a3Modal.saving}
+            footer={<>
+              <button type="button" className="pg-btn sm" onClick={() => setA3Modal(null)}>{tr('ปิด')}</button>
+              <button type="button" className="pg-btn sm" onClick={printA3}>{tr('พิมพ์อย่างเดียว')}</button>
+              {canManage && (
+                <button type="button" className="pg-btn sm primary" onClick={async () => { await saveA3(); await printA3(); }} disabled={a3Modal.saving}
+                  style={{ opacity: a3Modal.saving ? 0.6 : 1 }}>
+                  {a3Modal.saving ? tr('กำลังบันทึก…') : tr('บันทึก & พิมพ์ A3')}
+                </button>
+              )}
+            </>}>
+            <ReadOnlyNote show={!canManage} role={role} what={tr("แก้เนื้อหาใบ A3")} permKey="improvements:manage" compact
+              hint={tr('ดูและพิมพ์ใบได้ตามปกติ')} />
 
 
-              {/* กรอบการเล่าเรื่อง — ข้อมูลชุดเดียวกัน เปลี่ยนแค่ป้ายขั้น (ไม่ใช่ใบคนละชุด) */}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('กรอบการเล่าเรื่อง:')}</span>
-                {Object.values(A3_FRAMEWORKS).map(f => (
-                  <button key={f.key} onClick={() => canManage && setD({ framework: f.key })} disabled={!canManage}
-                    style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 800, cursor: canManage ? 'pointer' : 'default',
-                      border: `1px solid ${fw === f.key ? 'var(--accent)' : 'var(--border)'}`,
-                      background: fw === f.key ? 'var(--accent-dim)' : 'var(--bg3)',
-                      color: fw === f.key ? 'var(--accent)' : 'var(--muted)' }}>{tr(f.label)}</button>
-                ))}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 10 }}>
-                {tr("ใบพิมพ์ 8 ช่อง (A3 แนวนอน จบใน 1 หน้า")}): {secs.map(s => (
-                  <span key={s.key} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
-                    <b style={{ color: s.meta.color }}>{s.no}. {s.title}</b> <span style={{ opacity: 0.7 }}>({s.meta.label})</span>
-                  </span>
-                ))}
-                <br />{tr('ช่อง')} {secs.find(s => s.key === 'current').no} · {secs.find(s => s.key === 'target').no} · {secs.find(s => s.key === 'plan').no} · {secs.find(s => s.key === 'result').no} {tr("ระบบเติมจากข้อมูลจริงให้เอง — ด้านล่างกรอกเฉพาะส่วนที่ระบบไม่รู้")}
-                {' '}· {tr("แผนงานเก็บเป็น PDCA เสมอ โหมด DMAIC เป็นการแสดงเทียบ (ขั้น")} Plan = Define–Measure–Analyze)
-              </div>
-
-              {/* ใบนี้จะพูดได้แค่ไหน — บอกก่อนพิมพ์ ไม่ใช่ให้ไปเซอร์ไพรส์บนกระดาษ */}
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: MODE_NOTE.c, background: 'var(--bg3-surf)', border: `1px solid ${tint(MODE_NOTE.c, 'line')}`, borderRadius: 'var(--r-md)', padding: '7px 10px', marginBottom: 12, lineHeight: 1.55 }}>
-                {r ? `${tr("สถานะข้อมูลของใบนี้")}: ${MODE_NOTE.t}` : tr("กำลังคำนวณผลก่อน/หลังของโปรเจคนี้ — รอสักครู่ก่อนกดพิมพ์")}
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  {field('background', `${secs.find(s => s.key === 'background').no}. ${tr("ความเป็นมา / ทำไมต้องทำเรื่องนี้")}`, tr("กระทบใคร · เกี่ยวกับนโยบาย/เป้าฝ่ายอะไร · ที่ผ่านมาเคยแก้อะไรไปแล้วบ้าง"))}
-                </div>
-                {field('root_cause', `${secs.find(s => s.key === 'rootCause').no}. ${tr("วิเคราะห์สาเหตุราก (5 Why / ก้างปลา")})`, tr("ทำไม → ทำไม → ทำไม … (ระบบไม่เดาสาเหตุให้ — รู้แค่ว่าเกิดอะไร ไม่รู้ว่าทำไม)"), 4)}
-                {field('countermeasures', `${secs.find(s => s.key === 'countermeasure').no}. ${tr("รายละเอียดมาตรการแก้ไข (เพิ่มจากช่อง \"การแก้ไข")}")`, tr("แก้ที่จุดไหน ด้วยวิธีอะไร ใครทำ ใช้อะไรบ้าง"), 4)}
-                {field('standardize', `${secs.find(s => s.key === 'standardize').no}. ${tr("มาตรฐาน & ขยายผล")} (Yokoten)`, tr("แก้ WI/OPL ตัวไหน · อบรมใคร · ขยายไปไลน์/เครื่อง/พาร์ทไหนบ้าง (ไม่ทำเป็นมาตรฐาน = มีโอกาสกลับมาเกิดซ้ำ)"), 3)}
-                {field('team', tr("ทีมงาน (แสดงหัวใบ)"), tr("ชื่อทีม/สมาชิกที่ร่วมโปรเจค"), 2)}
-              </div>
-
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10 }}>
-                {a3Modal.loadingPe ? tr("กำลังดึงคำขอแก้เอกสาร PE ของโปรเจคนี้…")
-                  : a3Modal.peErr ? `⚠ ${tr("ดึงคำขอแก้เอกสาร PE ไม่ได้")} (${a3Modal.peErr}) — ${tr("ใบจะพิมพ์ได้แต่ช่องมาตรฐานจะไม่มีรายการ")} PE`
-                  : `📐 ${tr("คำขอแก้เอกสาร PE ที่จะพิมพ์ลงใบ")}: ${a3Modal.peReqs.length} ${tr("รายการ")}`}
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap' }}>
-                <button type="button" className="pg-btn sm" onClick={() => setA3Modal(null)}>{tr('ปิด')}</button>
-                <button type="button" className="pg-btn sm" onClick={printA3}>{tr('พิมพ์อย่างเดียว')}</button>
-                {canManage && (
-                  <button type="button" className="pg-btn sm primary" onClick={async () => { await saveA3(); await printA3(); }} disabled={a3Modal.saving}
-                    style={{ opacity: a3Modal.saving ? 0.6 : 1 }}>
-                    {a3Modal.saving ? tr('กำลังบันทึก…') : tr('บันทึก & พิมพ์ A3')}
-                  </button>
-                )}
-              </div>
+            {/* กรอบการเล่าเรื่อง — ข้อมูลชุดเดียวกัน เปลี่ยนแค่ป้ายขั้น (ไม่ใช่ใบคนละชุด) */}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('กรอบการเล่าเรื่อง:')}</span>
+              {Object.values(A3_FRAMEWORKS).map(f => (
+                <button key={f.key} onClick={() => canManage && setD({ framework: f.key })} disabled={!canManage}
+                  style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 800, cursor: canManage ? 'pointer' : 'default',
+                    border: `1px solid ${fw === f.key ? 'var(--accent)' : 'var(--border)'}`,
+                    background: fw === f.key ? 'var(--accent-dim)' : 'var(--bg3)',
+                    color: fw === f.key ? 'var(--accent)' : 'var(--muted)' }}>{tr(f.label)}</button>
+              ))}
             </div>
-          </div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 10 }}>
+              {tr("ใบพิมพ์ 8 ช่อง (A3 แนวนอน จบใน 1 หน้า")}): {secs.map(s => (
+                <span key={s.key} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
+                  <b style={{ color: s.meta.color }}>{s.no}. {s.title}</b> <span style={{ opacity: 0.7 }}>({s.meta.label})</span>
+                </span>
+              ))}
+              <br />{tr('ช่อง')} {secs.find(s => s.key === 'current').no} · {secs.find(s => s.key === 'target').no} · {secs.find(s => s.key === 'plan').no} · {secs.find(s => s.key === 'result').no} {tr("ระบบเติมจากข้อมูลจริงให้เอง — ด้านล่างกรอกเฉพาะส่วนที่ระบบไม่รู้")}
+              {' '}· {tr("แผนงานเก็บเป็น PDCA เสมอ โหมด DMAIC เป็นการแสดงเทียบ (ขั้น")} Plan = Define–Measure–Analyze)
+            </div>
+
+            {/* ใบนี้จะพูดได้แค่ไหน — บอกก่อนพิมพ์ ไม่ใช่ให้ไปเซอร์ไพรส์บนกระดาษ */}
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: MODE_NOTE.c, background: 'var(--bg3-surf)', border: `1px solid ${tint(MODE_NOTE.c, 'line')}`, borderRadius: 'var(--r-md)', padding: '7px 10px', marginBottom: 12, lineHeight: 1.55 }}>
+              {r ? `${tr("สถานะข้อมูลของใบนี้")}: ${MODE_NOTE.t}` : tr("กำลังคำนวณผลก่อน/หลังของโปรเจคนี้ — รอสักครู่ก่อนกดพิมพ์")}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                {field('background', `${secs.find(s => s.key === 'background').no}. ${tr("ความเป็นมา / ทำไมต้องทำเรื่องนี้")}`, tr("กระทบใคร · เกี่ยวกับนโยบาย/เป้าฝ่ายอะไร · ที่ผ่านมาเคยแก้อะไรไปแล้วบ้าง"))}
+              </div>
+              {field('root_cause', `${secs.find(s => s.key === 'rootCause').no}. ${tr("วิเคราะห์สาเหตุราก (5 Why / ก้างปลา")})`, tr("ทำไม → ทำไม → ทำไม … (ระบบไม่เดาสาเหตุให้ — รู้แค่ว่าเกิดอะไร ไม่รู้ว่าทำไม)"), 4)}
+              {field('countermeasures', `${secs.find(s => s.key === 'countermeasure').no}. ${tr("รายละเอียดมาตรการแก้ไข (เพิ่มจากช่อง \"การแก้ไข")}")`, tr("แก้ที่จุดไหน ด้วยวิธีอะไร ใครทำ ใช้อะไรบ้าง"), 4)}
+              {field('standardize', `${secs.find(s => s.key === 'standardize').no}. ${tr("มาตรฐาน & ขยายผล")} (Yokoten)`, tr("แก้ WI/OPL ตัวไหน · อบรมใคร · ขยายไปไลน์/เครื่อง/พาร์ทไหนบ้าง (ไม่ทำเป็นมาตรฐาน = มีโอกาสกลับมาเกิดซ้ำ)"), 3)}
+              {field('team', tr("ทีมงาน (แสดงหัวใบ)"), tr("ชื่อทีม/สมาชิกที่ร่วมโปรเจค"), 2)}
+            </div>
+
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10 }}>
+              {a3Modal.loadingPe ? tr("กำลังดึงคำขอแก้เอกสาร PE ของโปรเจคนี้…")
+                : a3Modal.peErr ? `⚠ ${tr("ดึงคำขอแก้เอกสาร PE ไม่ได้")} (${a3Modal.peErr}) — ${tr("ใบจะพิมพ์ได้แต่ช่องมาตรฐานจะไม่มีรายการ")} PE`
+                : `📐 ${tr("คำขอแก้เอกสาร PE ที่จะพิมพ์ลงใบ")}: ${a3Modal.peReqs.length} ${tr("รายการ")}`}
+            </div>
+
+          </Modal>
         );
       })()}
 
       {/* ── modal ปิดจ๊อบ + สรุปผล ── */}
       {closeModal && (
-        <div className="overlay">
-          <div className="modal">
-            <h3 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>✅ {tr("ปิดโปรเจค")} "{closeModal.imp.title}"</h3>
-            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('สรุปผลการปรับปรุง')}
-              <textarea value={closeModal.note} onChange={e => setCloseModal({ ...closeModal, note: e.target.value })} rows={3} placeholder={tr('เช่น ดาวไทม์ลดลง 70% หลังเปลี่ยน jig ใหม่')} style={{ marginTop: 4 }} />
-            </label>
-            {/* ── soft gate ขั้น Act (2026-08-19): การแก้วิธีการ/จิ๊ก/พารามิเตอร์ = process change ที่ IATF
-                ต้องทบทวน PFMEA/Control Plan — บังคับให้ "ตอบ" ก่อนปิด แต่ไม่บังคับให้แก้เอกสารเสร็จ
-                (หลักเดียวกับด่านปิด D8 — แข็งเกินไปคนจะเลี่ยงด้วยการไม่เปิดโปรเจคเลย ซึ่งแย่กว่า) ── */}
-            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('การแก้ไขนี้กระทบเอกสาร PE (PFMEA / Control Plan) ไหม?')}</div>
-              <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
-                {[['yes', tr("กระทบ — เสนอคำขอแก้เข้ากล่อง PE")], ['no', tr("ไม่กระทบ")]].map(([v, l]) => (
-                  <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
-                    <input type="radio" name="peImpact" checked={closeModal.peImpact === v} onChange={() => setCloseModal({ ...closeModal, peImpact: v })} />
-                    {l}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button type="button" className="pg-btn sm" onClick={() => setCloseModal(null)}>{tr('ยกเลิก')}</button>
-              <button disabled={!closeModal.peImpact}
-                title={closeModal.peImpact ? '' : tr('ตอบก่อนว่ากระทบเอกสาร PE ไหม (ขั้น Act ของ PDCA)')}
-                onClick={() => {
-                  setStatus(closeModal.imp, 'done', closeModal.note.trim() || null);
-                  if (closeModal.peImpact === 'yes') setPeModal(closeModal.imp);
-                  setCloseModal(null);
-                }}
-                style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: closeModal.peImpact ? 'var(--green)' : 'var(--bg3)', color: closeModal.peImpact ? '#08130a' : 'var(--muted)', fontWeight: 800, fontSize: 12, cursor: closeModal.peImpact ? 'pointer' : 'not-allowed' }}>{tr('ปิดจ๊อบ')}</button>
+        <Modal title={<>✅ {tr("ปิดโปรเจค")} "{closeModal.imp.title}"</>} onClose={() => setCloseModal(null)} width={480}
+          footer={<>
+            <button type="button" className="pg-btn sm" onClick={() => setCloseModal(null)}>{tr('ยกเลิก')}</button>
+            <button disabled={!closeModal.peImpact}
+              title={closeModal.peImpact ? '' : tr('ตอบก่อนว่ากระทบเอกสาร PE ไหม (ขั้น Act ของ PDCA)')}
+              onClick={() => {
+                setStatus(closeModal.imp, 'done', closeModal.note.trim() || null);
+                if (closeModal.peImpact === 'yes') setPeModal(closeModal.imp);
+                setCloseModal(null);
+              }}
+              style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: closeModal.peImpact ? 'var(--green)' : 'var(--bg3)', color: closeModal.peImpact ? '#08130a' : 'var(--muted)', fontWeight: 800, fontSize: 12, cursor: closeModal.peImpact ? 'pointer' : 'not-allowed' }}>{tr('ปิดจ๊อบ')}</button>
+          </>}>
+          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('สรุปผลการปรับปรุง')}
+            <textarea value={closeModal.note} onChange={e => setCloseModal({ ...closeModal, note: e.target.value })} rows={3} placeholder={tr('เช่น ดาวไทม์ลดลง 70% หลังเปลี่ยน jig ใหม่')} style={{ marginTop: 4 }} />
+          </label>
+          {/* ── soft gate ขั้น Act (2026-08-19): การแก้วิธีการ/จิ๊ก/พารามิเตอร์ = process change ที่ IATF
+              ต้องทบทวน PFMEA/Control Plan — บังคับให้ "ตอบ" ก่อนปิด แต่ไม่บังคับให้แก้เอกสารเสร็จ
+              (หลักเดียวกับด่านปิด D8 — แข็งเกินไปคนจะเลี่ยงด้วยการไม่เปิดโปรเจคเลย ซึ่งแย่กว่า) ── */}
+          <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('การแก้ไขนี้กระทบเอกสาร PE (PFMEA / Control Plan) ไหม?')}</div>
+            <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
+              {[['yes', tr("กระทบ — เสนอคำขอแก้เข้ากล่อง PE")], ['no', tr("ไม่กระทบ")]].map(([v, l]) => (
+                <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
+                  <input type="radio" name="peImpact" checked={closeModal.peImpact === v} onChange={() => setCloseModal({ ...closeModal, peImpact: v })} />
+                  {l}
+                </label>
+              ))}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </Page>
   );
