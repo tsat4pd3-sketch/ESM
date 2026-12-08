@@ -9,7 +9,13 @@ import { dateLocale } from './i18n.js';
      MTBF                = [(730 × Number of machines) − Total breakdown times] / Number of machines
      MTTR                = Total hours of breakdown / Total frequency times
 
+   ⭐ 08/12 (user: "internal sat ไม่ขึ้นใน kpi และไม่ถูกแยกตาม cc") — ตัวที่ 5:
+     Internal Satisfaction = Σ คะแนนที่ผู้แจ้งให้ ÷ Σ คะแนนเต็ม × 100  (ใบ MO ตอนรับมอบ · 5 ด้าน × 3 · ด้านที่เว้นว่างไม่นับ
+                             = กติกา `satScore()` ใน utils/mtnMoForm.js + แผง /mtn-analysis) · แยกทีมด้วย mtn_dept เหมือน MO Closed
+                             · นิยาม "Actual Score ÷ Total Score × 100" ตาม docs/KPI-RAW-INPUT-DESIGN.md · เดิมเป็นช่องกรอกมือ
+
    ที่มาตัวเลข = RPC `kpi_mtn_rollup` (DR · Σ ต่อเดือน ไม่หาร) — migration `20260924_kpi_mtn_rollup_dr.sql`
+     sat[]      {m, team, n, score_sum, full_sum}         ← mtn_orders.satisfaction ตามทีมช่าง · เดือนของ ho_at (08/12 · `20261208_kpi_mtn_rollup_satisfaction_dr.sql`)
      mo[]       {m, team, closed, on_target, no_target, closed_all}   ← mtn_orders ตามทีมช่าง (mtn_dept)
                 🔴 closed/on_target/no_target = **เฉพาะ Breakdown (prefix BM)** ตั้งแต่ 14/10 · closed_all = ทุกประเภท (ไว้บอกบนจอว่าตัดไปเท่าไหร่)
      dt[]       {m, kind, events, breakdown_min}          ← downtime_logs นอกแผนที่ปิดแล้ว ตามชนิดอุปกรณ์ (machines.equipment_kind)
@@ -40,6 +46,9 @@ export const MTN_AUTO_KPIS = [
     note: `${HOURS_PER_MONTH} = ชั่วโมง/เดือนคงที่ตามเอกสาร · ค่านี้คือ "ชั่วโมงเดินเฉลี่ยต่อเครื่อง" (ตัวหาร = จำนวนเครื่อง ไม่ใช่จำนวนครั้งที่เสีย)` },
   { key: 'mttr',         label: 'MTTR',                unit: 'ชม.', match: /mttr|time\s*to\s*repair/i,
     formula: 'ชม.เสียรวม ÷ จำนวนครั้งที่เสีย', note: 'เฉพาะ downtime นอกแผนที่ปิดแล้ว (ยังไม่ปิด = ยังไม่รู้ว่านานเท่าไหร่)' },
+  { key: 'internal_sat', label: 'Internal Satisfaction', unit: '%', match: /internal\s*sat/i,
+    formula: 'Σ คะแนนที่ผู้แจ้งให้ ÷ Σ คะแนนเต็ม × 100 (ใบ MO ที่รับมอบในเดือนนั้น · 5 ด้าน × 3)',
+    note: 'คะแนนจากช่อง "ความพึงพอใจ" ที่ผู้แจ้งให้ตอนรับมอบในใบ MO (quality/response/problem/politeness/readiness · 1–3) · ด้านที่เว้นว่างไม่นับเป็นคะแนนเต็ม · ใบที่ไม่ได้ให้คะแนนไม่เข้า' },
 ];
 
 /** จับคู่แถวนิยาม KPI (ชื่อจากทะเบียน/ที่พิมพ์) → KPI อัตโนมัติ · ไม่เข้าคู่ = null (แถวกรอกมือปกติ) */
@@ -74,12 +83,18 @@ export function mtnAutoSeries(roll, year, team) {
     const noT = mo.reduce((s, x) => s + num(x.no_target), 0);
     // RPC รุ่นก่อน 14/10 ไม่มี closed_all ⇒ null (ไม่รู้) ห้ามเดาเท่ากับ closed
     const allC = mo.some(x => x.closed_all != null) ? mo.reduce((s, x) => s + num(x.closed_all), 0) : null;
+    const sat = (roll?.sat || []).filter(x => x.m === k && (!teamKey || x.team === teamKey));
+    const satN = sat.reduce((s, x) => s + num(x.n), 0);
+    const satScoreSum = sat.reduce((s, x) => s + num(x.score_sum), 0);
+    const satFullSum = sat.reduce((s, x) => s + num(x.full_sum), 0);
     const events = dt.reduce((s, x) => s + num(x.events), 0);
     const bdHr = dt.reduce((s, x) => s + num(x.breakdown_min), 0) / 60;
     const hasDt = withData.has(k);
     const avail = HOURS_PER_MONTH * machines;
     const r = {
-      k, machines, closed, closed_all: allC, on_target: onT, no_target: noT, events, breakdown_hr: bdHr, hasData: hasDt || closed > 0,
+      k, machines, closed, closed_all: allC, on_target: onT, no_target: noT, events, breakdown_hr: bdHr, hasData: hasDt || closed > 0 || satN > 0,
+      sat_n: satN, sat_score: satScoreSum, sat_full: satFullSum,
+      internal_sat: satFullSum > 0 ? (satScoreSum / satFullSum) * 100 : null,   // ไม่มีใบที่ให้คะแนนในเดือนนั้น = null (ไม่ใช่ 0)
       mo_on_target: closed > 0 ? (onT / closed) * 100 : null,
       // เดือนที่มีข้อมูล downtime แต่ชนิดนี้ไม่เสียเลย = 0% / MTBF เต็ม 730 (ถูกต้อง ไม่ใช่ "ไม่มีข้อมูล")
       mbd: hasDt && avail > 0 ? (bdHr / avail) * 100 : null,
@@ -226,6 +241,7 @@ export function autoDetailText(m, autoKey) {
   if (autoKey === 'mo_on_target') return `ตรงเป้า ${m.on_target ?? 0}/${m.closed ?? 0} ใบ BM${m.no_target ? ` · ไม่ตั้งกำหนด ${m.no_target}` : ''}${m.closed_all != null && m.closed_all > (m.closed ?? 0) ? ` · ไม่นับงานประเภทอื่น ${m.closed_all - (m.closed ?? 0)} ใบ` : ''}`;
   if (autoKey === 'mbd' || autoKey === 'mtbf') return `หยุด ${hr(m.breakdown_hr)} ชม. · ${m.events ?? 0} ครั้ง · ${m.machines ?? 0} เครื่อง`;
   if (autoKey === 'mttr') return `หยุด ${hr(m.breakdown_hr)} ชม. ÷ ${m.events ?? 0} ครั้ง`;
+  if (autoKey === 'internal_sat') return `ประเมิน ${m.sat_n ?? 0} ใบ · ${hr(m.sat_score)}/${hr(m.sat_full)} คะแนน`;
   return '';
 }
 

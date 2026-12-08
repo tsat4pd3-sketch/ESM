@@ -5330,6 +5330,29 @@ test('🛡️ pptx-theme-r01 — ตัวสร้างเด็คห้า�
     + '            เด็ค .pptx เก่าที่ไม่มีสคริปต์ → python3 docs/meetings/roadshow_build/retheme_r01.py <file>\n');
 });
 
+/* ── 🔴 เด็คต้องสร้างบนฐาน template จริง (08/12/2569 · user: "ยังไม่เหมือน template 100%") ──
+   เดิม tsg_theme.new_pres() = Presentation() เปล่าของ python-pptx ⇒ theme Calibri · footer วาดเอง
+   (Tahoma แทน Arial Rounded · เลื่อน x) · เลขหน้าเป็นข้อความตาย · ปกเลื่อนรูปไปขวา 2.5" — ตรวจพบด้วยการ dump template */
+test('🛡️ pptx-built-on-template — tsg_theme ต้องเปิดจากฐาน template และไม่วาด footer เอง', () => {
+  const theme = readFileSync(join(ROOT, 'docs/meetings/roadshow_build/tsg_theme.py'), 'utf8');
+  assert.match(theme, /return Presentation\(BASE\)/,
+    '\n\n❌ tsg_theme.new_pres() ไม่ได้เปิดจาก tsg_assets/tsg_template_r01_base.pptx — theme/master/footer จะไม่ตรง template\n'
+    + '   แก้: python3 docs/meetings/roadshow_build/build_base_template.py <Presentation_template_VX_R01.pptx> แล้วใช้ Presentation(BASE)\n');
+  assert.ok(!/"THAI SUMMIT GROUP", \{"sz"/.test(theme),
+    '\n\n❌ tsg_theme วาด "THAI SUMMIT GROUP" เอง — footer ต้องมาจาก layout ของ template (ฟอนต์ Arial Rounded)\n');
+});
+
+/* ── 🔴 Monthly Review .pptx ต้องใช้ slide master + field เลขหน้าแบบ template (08/12/2569 · user "export ออกมาไม่ได้แบบนี้") ──
+   เดิมวาด footer + เลขหน้าเป็น text ลอยทุกสไลด์ (เลข pageNo ตาย · ฟอนต์ Tahoma แทน Arial Rounded) ⇒ ไม่เหมือน template R01 */
+test('🛡️ monthly-review-pptx-master — footer/เลขหน้าของรายงานเดือนต้องมาจาก slide master', () => {
+  const code = stripComments(readFileSync(join(ROOT, 'src/lib/monthlyReviewPptx.js'), 'utf8'));
+  assert.match(code, /defineSlideMaster\(\{\s*title:\s*'TSG_R01_CONTENT'[\s\S]*?slideNumber:/,
+    '\n\n❌ monthlyReviewPptx ไม่มี master TSG_R01_CONTENT ที่มี slideNumber — เลขหน้าต้องเป็น field ใน master แบบ template\n');
+  assert.ok(!/\bpageNo\b/.test(code) && !/addText\('THAI SUMMIT GROUP'/.test(code),
+    '\n\n❌ monthlyReviewPptx กลับไปวาด footer/เลขหน้าเป็น text ลอยรายสไลด์ — ใช้ newSlide(kind) → masterName แทน\n'
+    + '   ทำไม: เลขหน้าที่เป็นข้อความตายไม่วิ่งเมื่อแทรก/ลบสไลด์ และไม่ตรง template R01 (📄 docs/modules/oee.md §Monthly Performance Review)\n');
+});
+
 /* ── 🔴 LOT size ≠ Packing — ห้ามยุบ 2 เรื่องเป็นรายการเดียว (12/10 · คำสั่ง user "แยกกันนะ") ──
    `kanban_standards.lot_size` = ขนาดล็อตผลิต (คุมจังหวะออกใบสั่ง · `pullAccumulator`/`kanbanCalc`)
    `kanban_standards.qty_per_kanban` = Packing (ชิ้นต่อกล่อง/ต่อบัตร · คุมการบรรจุ-การส่ง)

@@ -122,7 +122,10 @@ export default function MonitorBoardGrid({
     return list;
   }, [parts, q, onlyProblem, grid, balKey, breaches]);
 
-  useEffect(() => { if (edit && inputRef.current) inputRef.current.select(); }, [edit]);
+  /* 🔴 08/12 (user: "พิมพ์ 1 แล้วพิมพ์ 2 ได้ 2 ไม่ใช่ 12"): เลือกข้อความเฉพาะตอน "เปิดช่องใหม่" เท่านั้น
+     เดิมผูกกับ `edit` ทั้งก้อน ⇒ ทุกครั้งที่พิมพ์ (value เปลี่ยน) ระบบเลือกทั้งช่องใหม่ ตัวถัดไปเลยพิมพ์ทับ = ได้ทีละหลัก */
+  const editCellKey = edit ? `${edit.partId}|${edit.rowKey}|${edit.periodKey}` : '';
+  useEffect(() => { if (editCellKey && inputRef.current) inputRef.current.select(); }, [editCellKey]);
 
   const startEdit = useCallback((partId, rowKey, periodKey, cur) => {
     if (!editable) return;
@@ -267,7 +270,9 @@ export default function MonitorBoardGrid({
               <th style={{ ...thSticky, width: HEAD_W, minWidth: HEAD_W, textAlign: 'left' }}>
                 {tr('พาร์ท')} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>({shown.length}/{parts.length})</span>
               </th>
-              <th style={{ ...thBase, minWidth: 108, textAlign: 'left' }}>{tr('แถว')}</th>
+              {/* 08/12 (user "ตารางแถวใช้พื้นที่เปลืองมาก"): ช่อง "แถว" กว้างเท่าข้อความ (`width:1%` + nowrap) ·
+                  ที่ว่างที่เหลือ (ตารางยืดเต็มจอเมื่อ ≥ 6 คอลัมน์) ไปอยู่ที่คอลัมน์วันแทน */}
+              <th style={{ ...thBase, minWidth: 108, width: '1%', whiteSpace: 'nowrap', textAlign: 'left' }}>{tr('แถว')}</th>
               {win.map((p) => {
                 /* 🗓️ ป้าย + สี มาจาก utils/periodHead.js — ตัวเดียวกับตาราง Balance FG (RundownStock) */
                 const isSeed = p.key === seed?.key;
@@ -275,7 +280,7 @@ export default function MonitorBoardGrid({
                 const tone = periodTone({ isToday: h.isToday, seed: isSeed && !h.isToday, weekend: h.weekend });
                 return (
                   <th key={p.key} style={{
-                    ...thBase, minWidth: COL_W, width: COL_W,
+                    ...thBase, minWidth: COL_W,
                     background: tone.bg || 'var(--bg2)',
                     borderLeft: tone.edge || thBase.borderLeft,
                     borderRight: h.isToday ? tone.edge : undefined,
@@ -383,7 +388,7 @@ export default function MonitorBoardGrid({
                           : c?.src === 'ledger' ? tr("🔗 ยอดคงเหลือจริงในคลัง (ledger) ณ ตอนนี้ — ไม่ใช่สูตร · ยอดไม่ตรงของจริงให้ตรวจนับที่ /line-stock?tab=count") : undefined)}
                         style={{
                           ...tdBase, textAlign: 'right', cursor: (c?.editable && editable) ? 'cell' : (c?.src === 'locked' && onLockedCell ? 'pointer' : 'default'),
-                          minWidth: COL_W, width: COL_W, padding: editing ? 0 : tdBase.padding,
+                          minWidth: COL_W, padding: editing ? 0 : tdBase.padding,
                           borderLeft: isToday ? '2px solid var(--accent)'
                             : (isSeed || ci === 1 ? '2px solid var(--border2)' : tdBase.borderLeft),
                           borderRight: isToday ? '2px solid var(--accent)' : undefined,

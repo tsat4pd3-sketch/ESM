@@ -149,7 +149,8 @@ export const KPI_FORMULAS = [
         กับค่ารวม) จอ 🔍 วาดแยกคนละกราฟ พร้อมสูตรของตัวเอง ไม่ได้ซ้อนทับให้บวกกัน
      🔴 `scope:'plant'` = ทุกตัวแปรอ่านจากขอบเขต ทั้งโรงงาน ไม่ว่านิยามจะอยู่หน่วยไหน (QA · PD1-4 ·
         Die MTN เห็นเลขเดียวกับโรงงาน) — นี่คือ "ค่าเดียว ดึงไปใช้" ที่ user สั่ง 16/11
-     ℹ️ `Internal Satisfaction` ของหน่วยสนับสนุน = **แบบสอบถามคนละใบ รายหน่วย** ยังกรอกมือที่หน่วยนั้น
+     ℹ️ `Internal Satisfaction` ของหน่วยสนับสนุน = **คะแนนในใบ MO ของทีมนั้น** (08/12: ระบบคำนวณผ่าน `kpiAuto` key `internal_sat` ·
+        RPC kpi_mtn_rollup.sat · เดิมกรอกมือ · ค่ากรอกมือยังเติมเดือนที่ไม่มีใบได้ตามกติกา auto)
         ห้ามเอามารวมสูตรนี้ (Tooling MTN มีค่าจริงของตัวเอง 7 เดือน) */
   { key: 'csat_q_pct',    label: 'ความพึงพอใจ — คุณภาพ (Q) %',   expr: 'csat_q_actual ÷ csat_q_total × 100', vars: ['csat_q_actual', 'csat_q_total'], unit: '%', scope: 'plant' },
   { key: 'csat_d_pct',    label: 'ความพึงพอใจ — ส่งมอบ (D) %',   expr: 'csat_d_actual ÷ csat_d_total × 100', vars: ['csat_d_actual', 'csat_d_total'], unit: '%', scope: 'plant' },

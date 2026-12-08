@@ -186,8 +186,10 @@ export default function MonthlyReviewExport({ onClose }) {
       const fname = await generateMonthlyReviewPptx(data, {
         logoDataUrl,
         photos: {
-          strip: [pA, pB, pC, pD].filter(Boolean),
+          // ⚠️ ห้าม filter — ช่องรูปตายตัวตาม template (ใบที่ 3 ครอปเฉพาะ) · ช่องที่โหลดไม่ได้ = null ข้ามช่องนั้น
+          strip: [pA, pB, pC, pD],
           dividers: [pDiv, pA, pB, pC].filter(Boolean), // สลับรูปต่อส่วนงาน
+          dividerIsTemplate: !!pDiv, // ใบแรก = รูป divider ของ template จริง → ครอปล่างแบบต้นฉบับ
         },
         presenter,
         position: presPosition,
