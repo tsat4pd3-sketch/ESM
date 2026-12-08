@@ -563,6 +563,13 @@ const TABLE_ROWS = {
      🔴 ต้องมีทั้ง 2 ฟอร์ม: `mtn_dept` = ทีมที่ใช้ฟอร์ม MTN (8 ขั้น ไม่มี QA) และทีมอื่น (7 ขั้น มี QA)
         เพราะ **เลขขั้นเดียวกันคนละความหมาย** (ขั้น 7 = ปิดใบ ของ JIG/DIE แต่ = ผจก.ช่างอนุมัติ ของ MTN)
         ⇒ ถอดทีมใดทีมหนึ่งออก = สาขา `stageOf` ฝั่งนั้นหลุดด่าน */
+  /* 💡 08/12 การ์ด KAIZEN / Improvement บนบอร์ด SQDCM — โปรเจคปรับปรุง (DR) ผูกไลน์ · บางใบเสร็จ/ยกเลิก/กำลังทำ · บางใบไม่มีไลน์ (สาขา isPlant) */
+  improvements: (r, i) => ({ ...r, title: `ลดเวลาเครื่องหยุด Robot ครั้งที่ ${i}`, line_name: isNullish(r) || i % 5 === 0 ? null : LINE_NAME(i % 3),
+    status: i % 4 === 0 ? 'done' : i % 7 === 0 ? 'cancelled' : 'monitoring', start_date: _recentDay(i % 20), do_started_at: i % 2 ? _recentDay(i % 10) : null,
+    created_at: `${_recentDay(i % 20)}T08:00:00+07:00`, updated_at: `${_recentDay(i % 6)}T08:00:00+07:00`, problem_label: 'Robot (Alarm/Error)' }),
+  /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
+  act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
+    status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
   mtn_orders: (r, i) => ({
     ...r,
     mo_no: `MO-2610-${String(i).padStart(3, '0')}`,

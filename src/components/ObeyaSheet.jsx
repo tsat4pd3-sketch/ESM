@@ -16,6 +16,7 @@ import { stagger, liftHover } from '../utils/motion';
 import useCountUp from '../utils/useCountUp';
 
 import { tr } from '../utils/i18n';
+import { MoreMark } from './InfoMore';   // ⓘ 08/12 คำอธิบายยาวใน popup = ⓘ ต่อจากชื่อแผ่น (user: "ตัวหนังสือใต้ header ให้ทำเป็น tooltips ต่อจาก header เพื่อไม่ให้มันรก")
 /* คณิตของผัง (A4 · GAP · ตัวเลือกผัง) ย้ายไป `src/utils/sheetGrid.js` แล้ว (pure + มีเทส)
    re-export ไว้เพื่อไม่ต้องไล่แก้ import ของหน้าที่ใช้อยู่ */
 export { A4, GAP, MIN_SHEET_W, chooseSheetGrid } from '../utils/sheetGrid';
@@ -169,7 +170,7 @@ const SheetIconBtn = ({ fs, title, onClick, children, className }) => (
 /* `footAside` (16/11 · user: "insight เยอะจนกราฟหาย") = ท้ายแผ่นของใบใน popup ไปอยู่รางขวา (คนละคอลัมน์กับกราฟ)
    ⇒ ใช้กับแผ่นที่ท้ายแผ่นยาวได้จริง (insight) เท่านั้น · ไม่ส่ง = ชั้นล่างเพดาน 30% เหมือนเดิม */
 /* 📐 มาตรฐาน layout แผ่นในกริด (25/11 · user: "คำอธิบายทำเป็น hover/tooltip · ความสูงกราฟ + ตำแหน่งตัวเลขเน้น ต้องเท่ากันทุกการ์ด")
-   · บรรทัดรอง (`sub`) = **1 บรรทัดเสมอ** ตัดท้าย … · ข้อความเต็มอยู่ใน tooltip (`subFull` ถ้าส่ง ไม่งั้น = sub) · ใน popup 🔍 วาดเต็ม
+   · บรรทัดรอง (`sub`) = **1 บรรทัดเสมอ** ตัดท้าย … · ข้อความเต็มอยู่ใน tooltip (`subFull` ถ้าส่ง ไม่งั้น = sub) · ใน popup 🔍 = `sub` + ⓘ `<MoreMark>` ต่อจากชื่อแผ่น (08/12 · เดิมวาด subFull เต็มเป็นย่อหน้า user ว่ารก)
    · ท้ายแผ่น = **แถวเดียวความสูงคงที่** (คาดปลายปี 1 บรรทัดซ้าย + ปุ่มลิงก์ขวา) และ **มีเสมอ** แม้ว่าง ⇒ หัว/ท้ายสูงเท่ากันทุกแผ่น → กราฟสูงเท่ากัน · ตัวเลขใหญ่อยู่ตำแหน่งเดียวกัน
    · ใน popup (`onClose`) ท้ายแผ่นยังเป็นชั้น/รางของ insight เหมือนเดิม */
 /* 🎞 `enter` (25/11 · user: "เปลี่ยนไลน์แล้ว animation ดูพังๆ เด้งไปมา") — fade-up ทีละใบ (`stagger`) เล่นเฉพาะ **ครั้งแรกที่บอร์ดโผล่**
@@ -246,15 +247,18 @@ export function Sheet({ k, cw = 0, span = 1, icon, title, sub, subFull = null, b
             จนชื่อ "S ความปลอดภัย" ถูก clip เหลือ 72px (แผ่นไม่รู้ว่าตัวเองเป็นแกนอะไร)
             ⇒ วางไว้ท้ายแถวตัวเลขใหญ่แทน — แถวนั้นที่ว่างเยอะ และไฟอยู่ติดกับเลขที่มันตัดสินพอดี */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ flex: 1, minWidth: 0, fontSize: fs(13), fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'clip' }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: fs(13), fontWeight: 800, color: 'var(--text)', whiteSpace: onClose ? 'normal' : 'nowrap', overflow: 'clip' }}>
             {icon} {title}
+            {/* ⓘ (08/12): ใน popup คำอธิบายเต็ม (`subFull`) ไม่วางเป็นย่อหน้าใต้หัวข้ออีก — เป็น ⓘ ต่อจากชื่อ (hover = tooltip · กด = กางอ่าน จอสัมผัส/TV) */}
+            {onClose && subFull && subFull !== sub && typeof subFull === 'string' && <> <MoreMark text={subFull} size={fs(12)} /></>}
           </div>
           {onClose
             ? <SheetIconBtn fs={fs} title={tr('ปิด (Esc)')} onClick={onClose}>✕</SheetIconBtn>
             : (zoom && <SheetIconBtn className="tv-hide" fs={fs} title={tr('ขยายดูใหญ่')} onClick={() => setZoomed(true)}>🔍</SheetIconBtn>)}
         </div>
         {onClose
-          ? ((subFull || sub) && <div style={{ fontSize: fs(10.5), color: 'var(--muted)', marginTop: 1 }}>{subFull || sub}</div>)
+          /* popup: บรรทัดรองสั้น (`sub`) ขึ้นบรรทัดใหม่ได้ · ข้อความยาวอยู่ใน ⓘ ข้างชื่อแล้ว · subFull ที่ไม่ใช่สตริงยังวาดเต็ม */
+          ? ((subFull || sub) && <div style={{ fontSize: fs(10.5), color: 'var(--muted)', marginTop: 1 }}>{typeof subFull === 'string' ? (sub || subFull) : (subFull || sub)}</div>)
           : <div title={typeof (subFull || sub) === 'string' ? (subFull || sub) : undefined}
               style={{ fontSize: fs(10.5), color: 'var(--muted)', marginTop: 1, minHeight: Math.round(fs(10.5) * 1.35), whiteSpace: 'nowrap', overflow: 'clip', textOverflow: 'ellipsis' }}>{sub || ''}</div>}
         {/* 📱 มือถือ: ขึ้นบรรทัดใหม่ได้ — "14.1 พันบาท เดือน มี.ค. (ล่าสุด) ▲ 35.9 ตามเป้า" กว้าง 371px ในแผ่น 346px (mobilesweep 15/10) */}
