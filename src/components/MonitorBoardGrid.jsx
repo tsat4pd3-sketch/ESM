@@ -332,9 +332,12 @@ export default function MonitorBoardGrid({
                 <tr key={`${part.id}|${row.key}`} style={{ background: rowBg }}>
                   {ri === 0 ? (
                     <td rowSpan={rows.length} style={{ ...tdSticky, width: HEAD_W, verticalAlign: 'top', background: pi % 2 ? 'var(--bg2)' : 'var(--card)' }}>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                        <PartThumb url={partImageOf(imgMap, part.mat_no)} alt={part.part_name || part.mat_no || ''} size={44} />
+                      {/* 08/12 (user ชี้จอจริง): ข้อความหัวพาร์ทตัวใหญ่ขึ้น · รูปย้ายไปกลางใต้ข้อความ ขยายใหญ่ (ใช้ที่ว่างใต้หัวที่สูงเท่า 7 แถว) */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         <PartHead part={part} board={board} shortAt={shortAt} racks={racks} raw={raw} level={levelOf ? levelOf(part) : null} />
+                        <div style={{ display: 'flex', justifyContent: 'center' }}>
+                          <PartThumb url={partImageOf(imgMap, part.mat_no)} alt={part.part_name || part.mat_no || ''} size={112} radius={10} />
+                        </div>
                       </div>
                     </td>
                   ) : null}
@@ -469,22 +472,22 @@ function PartHead({ part, board, shortAt, racks = null, raw = null, level = null
        ไปทับช่องตัวเลขช่องแรก (วัดจริง 13/10 @390px: กล่อง 222 เนื้อหา 242 · mobilesweep "ล้นปัดไม่ได้")
        `anywhere` เพราะเลข MAT/ชื่อพาร์ทเป็นคำยาวไม่มีช่องว่างให้เบรก */
     <div style={{
-      display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, maxWidth: HEAD_W - 16 - 52,
+      display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, maxWidth: HEAD_W - 16,
       whiteSpace: 'normal', overflowWrap: 'anywhere',
     }}>
       {/* 🔴 `matText(mat, index, row)` — อาร์กิวเมนต์แรกคือ "เลข MAT" ไม่ใช่ทั้งแถว
           เดิมส่ง `matText(part)` ⇒ หัวพาร์ททุกแถวขึ้น `MAT [object Object]` แทนเลขจริง (แก้ 05/10)
           ชื่อพาร์ทวาดเป็นบรรทัดของตัวเองข้างล่าง (clamp 2 บรรทัด) จึงไม่ส่ง `name` เข้ามาซ้ำ */}
-      <div style={{ fontWeight: 700, fontSize: FS + 0.5 }}>
+      <div style={{ fontWeight: 700, fontSize: FS + 3 }}>
         {matText(part.mat_no, null, { pNo: part.part_no }) || part.mat_no || tr("(ไม่มีเลข)")}
       </div>
       {part.part_name ? (
         <div style={{
           color: 'var(--text2)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-          overflow: 'hidden', fontSize: FS - 0.5,
+          overflow: 'hidden', fontSize: FS + 1.5,
         }} title={part.part_name}>{part.part_name}</div>
       ) : null}
-      {sub.length ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }}>{sub.join(' · ')}</div> : null}
+      {sub.length ? <div style={{ color: 'var(--muted)', fontSize: FS + 0.5 }}>{sub.join(' · ')}</div> : null}
       {part.spec ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }} title={part.spec}>{String(part.spec).slice(0, 40)}</div> : null}
       {part.mat_after ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }}>{tr('หลังชุบ:')} {part.mat_after}</div> : null}
       {racks !== null ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }}>≈ {fmtN(racks, 1)} {tr('แร็ค')}</div> : null}
