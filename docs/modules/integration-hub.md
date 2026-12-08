@@ -224,3 +224,11 @@ user เลือก: ① รับข้อมูลได้ทันที �
 - จอ `EnergyMqttTopics`: ช่อง "ค่าที่อ่าน" มีกลุ่ม "เซนเซอร์" (`sensor:<key>` · ชนิด is_builtin=false) → ช่องจุดวัดเป็นข้อความ
   (เติมจากช่วงกลางของ topic · คนแก้ได้) · ค่าล่าสุดของแถวเซนเซอร์อ่าน `sensor_readings` 60 นาทีล่าสุด · อ่านทะเบียนชนิดไม่ได้ = เขียนบอก
 - ย้อน: revert โค้ด → `delete from energy_meter_topics where field='sensor'` → คำสั่งย้อนในหัวไฟล์ migration
+
+## 🙈 ปุ่มไม่ใช้ topic (08/12 · คำสั่ง user "ทำปุ่ม ไม่ใช้ ในหน้า topic ด้วย")
+topic ที่ต้นทางยังส่งแต่ไม่ต้องการ (battery · probe ที่ไม่รู้ความหมาย) ลบจาก `energy_topic_unmapped` แล้วกลับมาในนาทีถัดไป ⇒ ติดธงแทนการลบ
+- DR migration `20261208_energy_topic_unmapped_ignore`: + `ignored_at` / `ignored_reason` / `ignored_by` (nullable · ว่าง = ยังใช้ = เดิม)
+  · `ingest-energy` upsert เฉพาะ `topic/sample/last_seen` ⇒ **ธงไม่ถูกทับ** (จำลองแล้ว 08/12) · ผูก topic แล้ว trigger เดิมลบแถวทิ้งเหมือนเดิม
+- จอ `EnergyMqttTopics`: ปุ่ม "🙈 ไม่ใช้" ข้าง "+ ผูก" (ถามยืนยัน · นับแถวที่แก้) · กล่อง "ยังไม่ได้ผูก" นับเฉพาะตัวที่ยังใช้
+  · 🔴 **ซ่อนแล้วต้องเขียน "ซ่อน N topic"** + ดูรายการ/↩ เอากลับได้ · `ignored_reason` ยังไม่มีช่องกรอก (สำรองไว้)
+- ย้อน: revert โค้ด → คำสั่งย้อนในหัวไฟล์ migration

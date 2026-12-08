@@ -42,6 +42,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น · ✅ **smf01 ตอบ 05/12:** `color-mix()` จุดนั้น = style ของ popup คำอธิบายประกอบใน pdfjs (เราไม่ได้ใช้ · ค่าผิดแค่ถูกข้าม ไม่พัง) **ไม่ใช่ตัวปัญหา** — ตัวจริงคือ pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) / `structuredClone` (Cr98) ⇒ TV เปิด PDF ไม่ได้ (เดิมขึ้นว่า "ไฟล์เปิดไม่ได้") · แก้แล้ว: อัปโหลด = เรนเดอร์ทุกหน้าเป็น JPEG เก็บข้าง PDF · จอดูโหลดรูปก่อน (TV ไม่โหลด pdfjs เลย) · ไฟล์เก่าไม่มีรูป = ผู้มีสิทธิ์ `act_5s:manage` เปิดบนคอม 1 ครั้ง ระบบอัปรูปให้ · `src/utils/strategyPdf.js` (ลบเรื่องนี้ได้เมื่ออ่านแล้ว)
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-08 · หลัก · ปุ่ม "🙈 ไม่ใช้" topic ที่ยังไม่ผูก (`EnergyMqttTopics.jsx`) · migration `20261208_energy_topic_unmapped_ignore.sql` (DR · apply แล้ว)
 - 2026-12-08 · smf01 · บอร์ด Monitoring สโตร์: รับของซื้อลง work_date = วันรับจริง (`buildReceiptRows`) · ช่องกรอกพิมพ์หลายหลักได้ · คอลัมน์ "แถว" แคบลง · merge 2ecd9b3f · ไม่มี migration
 
 - 2026-12-08 · หลัก · KPI Internal Satisfaction = ⚡ ระบบคำนวณจากคะแนนในใบ MO แยกตามทีม/CC (`kpiAuto` key `internal_sat` · RPC `kpi_mtn_rollup` เพิ่ม `sat[]` · migration `20261208_kpi_mtn_rollup_satisfaction_dr.sql` DR apply แล้ว)
