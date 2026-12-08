@@ -57,3 +57,13 @@ drop table if exists public.qa_inspector_scopes;
 
 - backfill ได้แค่ระดับ **ส่วนงาน** (PD3/PD4) — ให้ QA ไล่ปรับเป็น **กลุ่ม/ไลน์** จริงที่จอเอง
 - ยังไม่มีจอไหนเอา `qaCovers()` ไปใช้กรอง/มอบหมายงาน — ใส่เมื่อมีคนขอ (ตารางว่าง = พฤติกรรมเดิมเป๊ะ)
+
+## ผู้ใช้ตารางนี้ฝั่ง DB (แจ้งเตือน)
+
+🔴 **"QC ที่ดูแลไลน์นี้" ฝั่ง SQL = `qa_line_inspectors(line)` ที่เดียว** (08/12 · migration `20261207e_dt_qa_line_recipients_main.sql`)
+— ไลน์ (ครอบครัวแม่-ลูก) → โหนดผัง → บรรพบุรุษ → `qa_inspector_scopes` → `profiles.id` · ห้ามเขียนก้อนนี้ชุดที่ 2
+
+| ฟังก์ชัน | ใช้กับ | ไลน์ที่ยังไม่ตั้ง QC |
+|---|---|---|
+| `qa_fme_recipients(event, line)` | edge `qa-fme-scan` (FME 30/11) | QA ทุกคนตามทะเบียน (ผลเดิม — เทียบก่อน/หลังแล้ว 53 ไลน์ตรง) |
+| `qa_line_recipients(event, section, line)` | edge `send-event-notification` เมื่อทะเบียนตั้ง `inapp_qa_line=true` (ดาวไทม์เกี่ยวคุณภาพ) | ผู้รับเดิมตามส่วนงาน (`notify_recipients(event, section, null, line)`) |
