@@ -61,3 +61,14 @@ test('platform: DR ส่ง JWT ผู้ใช้ (accessToken) เฉพา�
   assert.equal((s.match(/accessToken/g) || []).length, 1 + (s.match(/\/\*[\s\S]*?\*\//g) || []).join('').split('accessToken').length - 1,
     'accessToken ใน supabaseClient.js ต้องมีที่ drGroupAuth ที่เดียว');
 });
+
+test('platform: SQL ของกรุ๊ปทุกไฟล์ต้องมีด่านชื่อฐาน INET — รันผิดฐาน (เช่น Supabase) ต้องหยุดเอง', () => {
+  const dir = join(root, 'inet', 'migrations', 'group');
+  if (!existsSync(dir)) return;
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql'));
+  assert.ok(files.length > 0);
+  for (const f of files) {
+    const s = readFileSync(join(dir, f), 'utf8');
+    assert.match(s, /current_database\(\)[\s\S]{0,120}thai_summit_(esm|2)/, `${f}: ต้องตรวจ current_database() เป็นฐาน INET ก่อนทำอะไร`);
+  }
+});
