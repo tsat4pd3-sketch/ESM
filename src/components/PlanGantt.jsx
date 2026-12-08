@@ -14,7 +14,8 @@ import { taskTree } from '../utils/planTasks.js';
 import { STATUS_LEGEND, axisCols, axisMonths, barsOf, todayCol } from '../utils/planGantt.js';
 import PlanTip from './PlanTip';
 
-const GROUP = ['blue', 'green', 'amber', 'purple', 'accent'];   // สีของแต่ละข้อหลัก (ข้อย่อยใช้สีเดียวกับข้อหลัก)
+/* 08/12 user เคาะ "สีแถบเป็นสีกลาง" — แท่งแผน/ทำจริง = สีกลางสีเดียว (เดิมสลับสีตามข้อหลัก ⇒ อ่านเป็นสถานะได้) · สีมีความหมายเหลือแค่ แดง = เลยกำหนด (UI §6.17) */
+const BAR = 'text2';
 const LEFT = 470;      // กว้างฝั่งรายการ (px)
 const ROW_H = 40;
 const HEAD_H = 52;
@@ -149,8 +150,8 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
             )}
           </div>
           {/* แถว */}
-          {flat.map(({ r, head, no, gi, kids }) => {
-            const color = GROUP[gi % GROUP.length];
+          {flat.map(({ r, head, no, kids }) => {
+            const color = BAR;
             const st = barsOf(r, axis, today);
             const own = statusOf ? statusOf(r) : null;
             const tone = own ? own.tone : st.tone, stText = own ? own.text : st.status.text;
