@@ -66,20 +66,20 @@ def banner(s, t, c=ORANGE, y=6.35):
 
 
 # ── 1 ปก ──
-s = T.title_slide(p, "TSIA: แผนงานปี 2027 — ทีม Digitalization",
-                  "Thai Summit Intelligent Applications · ทีม · งานรายเดือน · วิธีขึ้นระบบโรงงานใหม่",
-                  "Digitalization · ร่าง 7 ธันวาคม 2569",
+s = T.title_slide(p, "TSIA: 2027 Plan — Digitalization Team",
+                  "Thai Summit Intelligent Applications · team · monthly plan · new plant rollout",
+                  "Digitalization · Draft · 7 Dec 2026",
                   "Thai Summit Group",
-                  decl_label="คำประกาศคุณภาพของฉัน")
+                  decl_label="My Quality Declaration")
 page[0] += 1
 notes(s, "แผนงานปี 2027 ของทีม Digitalization ภายใต้โครงการ TSIA ตามผังองค์กรใหม่ ตอบสามคำถาม: ทีมมีใครทำอะไร ปีหน้าทำอะไรรายเดือน และโรงงานใหม่ที่ต้องเริ่มจากศูนย์ขึ้นระบบอย่างไร")
 
 # ── 2 สรุป 1 หน้า ──
-s = content("ปี 2027 ทำอะไร — สรุป 1 หน้า", "เป้าสิ้นปี: platform พร้อมรับหลายบริษัท + นำร่อง 3 โรงงาน (ต่าง SPG) ใช้งานจริง")
-blocks = [("1", "ตั้งทีม + ข้อตกลง", "Dev 5 คน · SPG Support Team · ข้อตกลงกับทีม OT · กติกาจัดลำดับ Holding ↔ SPG", "Q1"),
-          ("2", "ฐานราก platform", "แยกข้อมูลต่อบริษัท · ปิด anon ฐาน DR · SSO · private cloud · staging", "Q1–Q2"),
-          ("3", "ชุดขึ้นระบบ", "เทมเพลตข้อมูล + ตัวนำเข้า · หลักสูตร SPG Support · playbook", "Q2–Q3"),
-          ("4", "นำร่อง 3 โรงงาน", "ขึ้นระบบตาม playbook 6 phase · วัดผลก่อน-หลัง · เตรียมรอบ 2028", "Q3–Q4")]
+s = content("2027 at a Glance — One-page Summary", "Year-end target: multi-company-ready platform + 3 pilot plants (different SPGs) live")
+blocks = [("1", "Team + agreements", "Dev 5 คน · SPG Support Team · ข้อตกลงกับทีม OT · กติกาจัดลำดับ Holding ↔ SPG", "Q1"),
+          ("2", "Platform foundation", "แยกข้อมูลต่อบริษัท · ปิด anon ฐาน DR · SSO · private cloud · staging", "Q1–Q2"),
+          ("3", "Rollout kit", "เทมเพลตข้อมูล + ตัวนำเข้า · หลักสูตร SPG Support · playbook", "Q2–Q3"),
+          ("4", "Pilot 3 plants", "ขึ้นระบบตาม playbook 6 phase · วัดผลก่อน-หลัง · เตรียมรอบ 2028", "Q3–Q4")]
 for i, (n, h, d, q) in enumerate(blocks):
     y = 1.6 + i * 1.12
     T.rect(s, 0.5, y, 0.8, 0.8, fill=ORANGE if i == 3 else GREEN, shape=MSO_SHAPE.OVAL)
@@ -87,7 +87,7 @@ for i, (n, h, d, q) in enumerate(blocks):
     T.text(s, 1.5, y - 0.02, 6.3, 0.85, [[(h + "  ", {"sz": 18, "b": True, "c": GREEN_D}), (q, {"sz": 13, "b": True, "c": ORANGE})],
                                          [(d, {"sz": 12, "c": GREY})]], anchor=MID, sa=2)
 T.rect(s, 8.1, 1.55, 4.75, 4.55, fill=GREEN_TINT, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-T.text(s, 8.35, 1.65, 4.3, 4.4, [[("วัดว่าปีนี้สำเร็จ", {"sz": 16, "b": True, "c": GREEN_D})]] + [
+T.text(s, 8.35, 1.65, 4.3, 4.4, [[("How we measure success", {"sz": 16, "b": True, "c": GREEN_D})]] + [
     [("•  " + t, {"sz": 13, "c": GREEN_D})] for t in [
         "ผ่านด่าน G1: ซ้อมกู้คืนสำเร็จ + พิสูจน์ว่าบริษัทหนึ่งไม่เห็นข้อมูลอีกบริษัท",
         "นำร่อง 3 โรงงาน ใช้งานจริงครบกะ ผ่าน UAT (ด่าน G2)",
@@ -97,8 +97,8 @@ T.text(s, 8.35, 1.65, 4.3, 4.4, [[("วัดว่าปีนี้สำเ�
 notes(s, "สี่งานหลักของปีหน้า งานแรกเพิ่มเรื่องข้อตกลงกับทีม OT และกติกาจัดลำดับงานระหว่าง Holding กับ SPG เพราะในผัง TSIA ผู้ให้โจทย์สองรายใช้ทีมเดียวกัน ขวาคือเกณฑ์วัดว่าปีนี้สำเร็จ")
 
 # ── 2b ขอบเขต Digitalization ──
-s = content("ขอบเขตทีม Digitalization ตามผัง TSIA — ปี 2027 ทำแค่ไหน", "6 เรื่องในผัง · ESM มีแล้วบางส่วน · ที่เหลือต้องตัดสินว่าทำเองหรือซื้อ (ข้อเสนอ)")
-table(s, 0.5, 1.5, [("ขอบเขตในผัง", 3.1), ("ESM มีแล้ว", 3.55), ("ปี 2027 (เสนอ)", 5.7)], [
+s = content("Digitalization Scope per TSIA — What We Do in 2027", "6 scope areas · ESM already covers some · the rest need a build-or-buy decision (proposal)")
+table(s, 0.5, 1.5, [("Scope in chart", 3.1), ("Already in ESM", 3.55), ("2027 (proposed)", 5.7)], [
     ["Enterprise shopfloor management", "ผลิต · คน · ซ่อม · คุณภาพ · Logistic", "งานหลัก: ฐานราก + นำร่อง 3 โรงงาน"],
     ["New model", "NPI/APQP/PPAP · BOM · RFQ · PFMEA", "อยู่ในชุดโมดูล · เปิดหลังโมดูลหลักใน P4"],
     ["Executive Management Dashboard", "OBEYA / KPI (โรงงานเดียว)", "รวมระดับกลุ่มได้หลังแยกบริษัทเสร็จ (หลัง G1)"],
@@ -110,7 +110,7 @@ banner(s, "Dev 5 คนทำพร้อมกันทุกเรื่อง
 notes(s, "ผัง TSIA ให้ทีม Digitalization รับหกเรื่อง สามเรื่องแรก ESM มีอยู่แล้ว ปีหน้าทุ่มที่ shopfloor ซึ่งเป็นฐานของเรื่องอื่น Industry 4.0 ทำร่วมกับทีม OT ตามสไลด์แบ่งหน้าที่ E-workflow กับ HCM ไม่ใช่งานหน้างาน เสนอให้ปีหน้าเป็นปีตัดสินว่าทำเองหรือซื้อ ไม่ให้ดึง Dev ห้าคนไปทุกทิศ")
 
 # ── 3 ทีม ──
-s = content("ทีมตามผัง TSIA", "ผู้ให้โจทย์ 2 ราย · ทีมเดียวทำทั้ง 2 ฝั่ง · ชื่อตามผัง ณ ธ.ค. 2569")
+s = content("Team per TSIA Chart", "2 sponsors · one team serves both · names per chart as of Dec 2026")
 def obox(x, y, w, h, head, sub, c, solid=False):
     T.rect(s, x, y, w, h, fill=c if solid else WHITE, line=c, lw=1.5, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
     T.text(s, x, y, w, h, [[(head, {"sz": 13, "b": True, "c": WHITE if solid else c})], [(sub, {"sz": 11, "c": WHITE if solid else GREY})]], align=C, anchor=MID, sa=0)
@@ -143,15 +143,15 @@ T.text(s, 6.65, 4.68, 3.85, 1.6, [[("OT Engineer", {"sz": 12, "b": True, "c": GR
 notes(s, "ผัง TSIA Steering อยู่บนสุด ผู้ให้โจทย์สองรายคือ Holding Project ของคุณ Saranya และ SPG Project ทั้งสองส่งงานลงมาที่ Digitalization and OT ของคุณ Theerayut ซึ่งแบ่งเป็นทีม Digitalization มี Dev ห้าคนกับ SPG Support Team และทีม OT ของคุณ Nikorn ขวาคือหน่วยสนับสนุน Infrastructure และ Security ซึ่งผู้จัดการยังว่าง และเพิ่มทีม ERP เพราะต้องจับคู่ข้อมูลกับ SAP และ Syteline")
 
 # ── 4 บทบาท ──
-s = content("แบ่งบทบาท Dev 5 คน + SPG Support (ข้อเสนอ)", "จับคู่ชื่อกับบทบาทตามทักษะจริง — ยังไม่ได้ตัดสิน")
-table(s, 0.5, 1.55, [("บทบาท Dev (เสนอ)", 2.6), ("งานหลักปี 2027", 3.55)], [
+s = content("Roles: 5 Devs + SPG Support (Proposal)", "Match names to roles by actual skills — not yet decided")
+table(s, 0.5, 1.55, [("Dev role (proposed)", 2.6), ("2027 focus", 3.55)], [
     ["1 · Tech Lead", "รีวิวทุก PR · สถาปัตยกรรม · ด่าน build"],
     ["2 · Platform & Security", "company_id · ปิด anon DR · SSO (ร่วม Security)"],
     ["3 · Data & Import", "ตัวนำเข้าเทมเพลต 30 ชีท · จับคู่ข้อมูล ERP"],
     ["4 · Module: ผลิต · คน", "ปรับโมดูลแรกที่ทุกโรงงานใช้"],
     ["5 · Module: ซ่อม · คุณภาพ · Logistic", "โมดูลรอบถัดไป + รับข้อมูลจากทีม OT"],
 ], rh=0.6, sz=12)
-table(s, 6.85, 1.55, [("SPG Support Team", 2.4), ("งานหลักปี 2027", 3.6)], [
+table(s, 6.85, 1.55, [("SPG Support Team", 2.4), ("2027 focus", 3.6)], [
     ["หัวหน้าต่อ SPG", "คัดกรอง requirement ของ SPG · ประสานทีม"],
     ["คนของโรงงานนำร่อง", "เตรียมข้อมูล · UAT · อบรม · ซัพพอร์ตด่านแรก"],
     ["คนของรอบ 2028", "ผ่านหลักสูตร · เริ่มเก็บข้อมูลตั้งต้น"],
@@ -163,7 +163,7 @@ T.text(s, 0.5, 5.55, 12.35, 0.9, [[("ชื่อ Dev ตามผัง: ", {"s
 notes(s, "ข้อเสนอแบ่งงาน Dev ห้าคน ยังไม่ได้จับคู่ชื่อกับบทบาท เพราะต้องดูทักษะจริงก่อน คนที่สามรับงานนำเข้าข้อมูลและจับคู่กับ ERP ซึ่งสำคัญมาก ขวาคือบทบาทของ SPG Support Team กติกาสำคัญคือทุกเรื่องส่งผ่านช่องทางเดียว")
 
 # ── 5 แผนรายเดือน 2027 ──
-s = content("แผนปี 2027 รายเดือน", "◆ = ด่านผ่าน · SU = SPG Support Team · ร่วม = Digitalization + ทีมอื่น")
+s = content("2027 Monthly Plan", "◆ = gate · SU = SPG Support Team · Joint = Digitalization + other teams")
 LX, LW = 0.5, 3.6
 MW = (12.85 - LX - LW) / 12
 X0 = LX + LW
@@ -172,10 +172,10 @@ for q in range(4):
     x = X0 + q * 3 * MW
     T.rect(s, x, Y0, 3 * MW - 0.02, 0.32, fill=GREEN_D)
     T.text(s, x, Y0, 3 * MW, 0.32, [[(f"Q{q + 1}", {"sz": 12, "b": True, "c": WHITE})]], align=C, anchor=MID)
-for m, lab in enumerate(["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]):
+for m, lab in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]):
     T.text(s, X0 + m * MW, Y0 + 0.32, MW, 0.26, [[(lab, {"sz": 11, "c": GREY})]], align=C, anchor=MID)
 rows = [("Dev", "ตั้งทีม + onboarding Dev 5 คน", [(0, 2, ORANGE)]),
-        ("ร่วม", "ข้อตกลง OT (tag list · จุดส่งมอบ) + กติกา Holding ↔ SPG", [(0, 3, BORDER)]),
+        ("Joint", "ข้อตกลง OT (tag list · จุดส่งมอบ) + กติกา Holding ↔ SPG", [(0, 3, BORDER)]),
         ("Dev", "ฐานราก: แยกบริษัท · ปิด anon · SSO · private cloud · staging", [(1, 6, GREEN_D)]),
         ("Dev", "ตัวนำเข้าเทมเพลตข้อมูล", [(3, 8, GREEN_D)]),
         ("Dev", "backlog จากนำร่อง + ปรับโมดูล", [(6, 12, GREEN)]),
@@ -183,14 +183,14 @@ rows = [("Dev", "ตั้งทีม + onboarding Dev 5 คน", [(0, 2, ORANG
         ("SU", "นำร่อง: เตรียม + เก็บข้อมูล (P0–P1)", [(3, 6, GREEN)]),
         ("SU", "นำร่อง: ตั้งค่า → go-live → ขยาย (P2–P5)", [(6, 12, ORANGE)]),
         ("SU", "รอบ 2028: หลักสูตรรุ่น 2 + เก็บข้อมูล", [(9, 12, GREEN)]),
-        ("ร่วม", "E-workflow · HCM: ตัดสิน Build vs Buy", [(1, 6, BORDER)])]
+        ("Joint", "E-workflow · HCM: ตัดสิน Build vs Buy", [(1, 6, BORDER)])]
 RH = 0.4
 ry0 = Y0 + 0.66
 for i, (who, lab, bars) in enumerate(rows):
     y = ry0 + i * RH
     if i % 2 == 0:
         T.rect(s, LX, y, 12.35, RH, fill=GREEN_TINT)
-    T.text(s, LX + 0.05, y, 0.5, RH, [[(who, {"sz": 11, "b": True, "c": ORANGE if who == "SU" else (GREY if who == "ร่วม" else GREEN)})]], anchor=MID)
+    T.text(s, LX + 0.05, y, 0.5, RH, [[(who, {"sz": 11, "b": True, "c": ORANGE if who == "SU" else (GREY if who == "Joint" else GREEN)})]], anchor=MID)
     T.text(s, LX + 0.55, y, LW - 0.6, RH, [[(lab, {"sz": 11, "b": True, "c": GREEN_D})]], anchor=MID)
     for a, b, c in bars:
         T.rect(s, X0 + a * MW + 0.03, y + 0.11, (b - a) * MW - 0.06, RH - 0.22, fill=c, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
@@ -211,13 +211,13 @@ T.text(s, LX, gy, 12.35, 0.62, [[("G1 (สิ้น มิ.ย.) = ซ้อม�
 notes(s, "แผนรายเดือนแยกสามสาย เพิ่มแถวสีเทาที่ทำร่วมกับทีมอื่น คือข้อตกลงกับทีม OT กติกาจัดลำดับงาน Holding กับ SPG และการตัดสิน Build vs Buy ของ E-workflow กับ HCM สาย Dev สีเขียวเข้มทำฐานรากครึ่งปีแรกจนผ่าน G1 สาย SPG Support เริ่มคู่ขนานได้เลย เพราะเทมเพลตข้อมูลพร้อมแล้ว โรงงานนำร่องเก็บข้อมูลไปพร้อมกับที่ Dev ทำฐานราก พอผ่าน G1 ค่อยนำข้อมูลเข้าระบบจริงและ go-live ไตรมาสสุดท้ายเริ่มฝึก SU รุ่นสองและเก็บข้อมูลของรอบ 2028 เพื่อให้ปีถัดไปเริ่มได้ทันที")
 
 # ── 6 playbook phase ──
-PH = [("P0", "เตรียม", "~2 สัปดาห์", ["ประเมินความพร้อม (คน · เน็ต · อุปกรณ์)", "แต่งตั้ง SU + % เวลา", "kick-off กับผู้บริหารโรงงาน"]),
-      ("P1", "เก็บข้อมูลตั้งต้น", "~4 สัปดาห์", ["กรอกเทมเพลต 30 ชีท A → E", "รูปพนักงาน · ผังไลน์", "วัด baseline ก่อนใช้ระบบ"]),
-      ("P2", "ตั้งค่า + ทดสอบ", "~3 สัปดาห์", ["Dev นำเข้าข้อมูล", "UAT บน staging", "อบรมหัวหน้า + ผู้ใช้"]),
-      ("P3", "Go-live นำร่อง", "~4 สัปดาห์", ["1–2 ไลน์ · โมดูล คน + ผลิต", "ทีมอยู่หน้างานช่วงแรก", "เก็บปัญหาเข้า backlog"]),
-      ("P4", "ขยายทั้งโรงงาน", "~4–8 สัปดาห์", ["ทุกไลน์", "เพิ่มโมดูล ซ่อม → คุณภาพ → Logistic", "ทีละโมดูล ไม่เปิดพร้อมกัน"]),
-      ("P5", "ส่งมอบ + วัดผล", "~4 สัปดาห์", ["SU ซัพพอร์ตเองได้", "วัดผลเทียบ baseline", "ปิดโครงการโรงงาน"])]
-s = content("ขึ้นระบบโรงงานใหม่ (เริ่มนับ 1): 6 phase", "ระยะเวลา = ประมาณการตั้งต้น ยืนยันจริงหลังนำร่อง · แต่ละ phase มีด่านผ่านก่อนไปต่อ")
+PH = [("P0", "Prepare", "~2 weeks", ["ประเมินความพร้อม (คน · เน็ต · อุปกรณ์)", "แต่งตั้ง SU + % เวลา", "kick-off กับผู้บริหารโรงงาน"]),
+      ("P1", "Collect baseline data", "~4 weeks", ["กรอกเทมเพลต 30 ชีท A → E", "รูปพนักงาน · ผังไลน์", "วัด baseline ก่อนใช้ระบบ"]),
+      ("P2", "Configure + test", "~3 weeks", ["Dev นำเข้าข้อมูล", "UAT บน staging", "อบรมหัวหน้า + ผู้ใช้"]),
+      ("P3", "Pilot go-live", "~4 weeks", ["1–2 ไลน์ · โมดูล คน + ผลิต", "ทีมอยู่หน้างานช่วงแรก", "เก็บปัญหาเข้า backlog"]),
+      ("P4", "Plant-wide rollout", "~4–8 weeks", ["ทุกไลน์", "เพิ่มโมดูล ซ่อม → คุณภาพ → Logistic", "ทีละโมดูล ไม่เปิดพร้อมกัน"]),
+      ("P5", "Handover + measure", "~4 weeks", ["SU ซัพพอร์ตเองได้", "วัดผลเทียบ baseline", "ปิดโครงการโรงงาน"])]
+s = content("New Plant Rollout (From Zero): 6 Phases", "Durations are initial estimates, confirmed after the pilot · each phase has an exit gate")
 for i, (k, h, d, ls) in enumerate(PH):
     x = 0.5 + i * 2.07
     T.rect(s, x, 1.6, 1.98, 0.85, fill=ORANGE if k == "P3" else GREEN_D, shape=MSO_SHAPE.CHEVRON if i else MSO_SHAPE.PENTAGON)
@@ -229,18 +229,18 @@ banner(s, "รวมประมาณ 5–6 เดือนต่อโรง�
 notes(s, "หกขั้นสำหรับโรงงานที่เริ่มจากศูนย์ P0 เตรียมคนและอุปกรณ์ P1 เก็บข้อมูลตั้งต้นตามเทมเพลตและวัดค่าก่อนใช้ระบบ P2 Dev นำเข้าและทดสอบบน staging P3 เปิดใช้จริงหนึ่งถึงสองไลน์ด้วยโมดูลคนและผลิตก่อน P4 ขยายทุกไลน์และเพิ่มโมดูลทีละตัว P5 ส่งมอบให้ SU ดูแลเองและวัดผล ระยะเวลาเป็นค่าประมาณตั้งต้น ต้องยืนยันจากนำร่อง ข้อดีคือ P0 และ P1 เป็นงานของ SU จึงทำหลายโรงงานซ้อนกันได้โดยไม่รอ Dev")
 
 # ── 7 ลำดับโมดูล ──
-s = content("โรงงานใหม่ เปิดโมดูลอะไรก่อน", "เรียงตามการพึ่งข้อมูลกัน — โมดูลหลังใช้ข้อมูลที่โมดูลก่อนบันทึก")
-mods = [("1", "คน + ผลิต", ["เช็คชื่อ · กะ · จัดคนลงจุด", "ใบผลิต · เครื่องหยุด · ของเสีย · OEE"], "ข้อมูลเกิดที่นี่มากที่สุด · ทุกโมดูลพึ่ง"),
-        ("2", "ซ่อมบำรุง", ["ใบแจ้งซ่อม MO · PM/AM", "อะไหล่"], "ต้องมีรายการเครื่องหยุดจากข้อ 1"),
-        ("3", "คุณภาพ", ["ถังเหลือง/แดง · 4M · LPA", "Inspection · 8D"], "ต้องมีของเสียจากข้อ 1"),
+s = content("New Plant: Module Go-live Order", "Ordered by data dependency — later modules use data recorded by earlier ones")
+mods = [("1", "People + Production", ["เช็คชื่อ · กะ · จัดคนลงจุด", "ใบผลิต · เครื่องหยุด · ของเสีย · OEE"], "ข้อมูลเกิดที่นี่มากที่สุด · ทุกโมดูลพึ่ง"),
+        ("2", "Maintenance", ["ใบแจ้งซ่อม MO · PM/AM", "อะไหล่"], "ต้องมีรายการเครื่องหยุดจากข้อ 1"),
+        ("3", "Quality", ["ถังเหลือง/แดง · 4M · LPA", "Inspection · 8D"], "ต้องมีของเสียจากข้อ 1"),
         ("4", "Logistic", ["EDI · คัมบัง · แผนผลิต", "สโตร์ · ส่งของ"], "ต้องมี BOM + ปิดใบผลิตจากข้อ 1"),
-        ("5", "ขั้นสูง", ["OBEYA · KPI", "Skills EXP · OT/SCADA"], "ต้องมีข้อมูลสะสมพอ")]
+        ("5", "Advanced", ["OBEYA · KPI", "Skills EXP · OT/SCADA"], "ต้องมีข้อมูลสะสมพอ")]
 for i, (n, h, ls, why) in enumerate(mods):
     x = 0.5 + i * 2.5
     T.rect(s, x, 1.6, 2.35, 3.6, fill=WHITE, line=ORANGE if i == 0 else BORDER, lw=1.5 if i == 0 else 0.75, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=True)
     T.rect(s, x + 0.85, 1.75, 0.65, 0.65, fill=ORANGE if i == 0 else GREEN, shape=MSO_SHAPE.OVAL)
     T.text(s, x + 0.85, 1.75, 0.65, 0.65, [[(n, {"sz": 20, "b": True, "c": WHITE})]], align=C, anchor=MID)
-    T.text(s, x + 0.1, 2.5, 2.15, 0.45, [[(h, {"sz": 16, "b": True, "c": GREEN_D})]], align=C)
+    T.text(s, x + 0.1, 2.5, 2.15, 0.45, [[(h, {"sz": 16 if len(h) < 14 else 13, "b": True, "c": GREEN_D})]], align=C)
     T.text(s, x + 0.15, 3.0, 2.05, 1.2, [[("•  " + l, {"sz": 11, "c": GREY})] for l in ls], sa=4)
     T.text(s, x + 0.15, 4.35, 2.05, 0.8, [[(why, {"sz": 11, "b": True, "c": ORANGE})]], sa=0)
     if i < 4:
@@ -250,8 +250,8 @@ T.text(s, 0.5, 5.45, 12.35, 0.85, [[("ข้อ 1 คือขั้นต่ำ
 notes(s, "ลำดับมาจากการพึ่งข้อมูลกัน ตามแผนที่จุดตัดสิบสี่จุดที่เคยนำเสนอ คนกับผลิตต้องมาก่อนเพราะข้อมูลเกิดที่นี่และทุกโมดูลพึ่ง ซ่อมบำรุงต้องมีรายการเครื่องหยุด คุณภาพต้องมีของเสีย Logistic ต้องมี BOM และการปิดใบผลิต ส่วนขั้นสูงอย่าง OBEYA ต้องมีข้อมูลสะสมพอก่อน")
 
 # ── 8 ด่านผ่าน ──
-s = content("ด่านผ่านแต่ละ phase", "ผ่านด่านแล้วจึงไปต่อ — ไม่ผ่าน = ค้าง phase เดิม · ผู้รับรอง = ข้อเสนอ")
-table(s, 0.5, 1.5, [("Phase", 2.3), ("ผ่านเมื่อ", 6.6), ("ใครรับรอง", 3.45)], [
+s = content("Phase Gates", "Pass the gate to move on — fail = stay in phase · approvers are proposed")
+table(s, 0.5, 1.5, [("Phase", 2.3), ("Exit criteria", 6.6), ("Approver", 3.45)], [
     ["P0 เตรียม", "มี SU + % เวลาที่เซ็นแล้ว · เน็ต/อุปกรณ์ผ่านการตรวจ · ผู้บริหารโรงงานรับทราบ", "หัวหน้า Digitalization + ผู้บริหารโรงงาน"],
     ["P1 เก็บข้อมูล", "ชีทที่ 'ต้องมีก่อน go-live' ครบ · ชื่อที่อ้างข้ามชีทตรงกัน · มี baseline", "หัวหน้า SPG Support ของ SPG นั้น"],
     ["P2 ตั้งค่า + ทดสอบ", "นำเข้าไม่มี error · UAT ผ่าน · ผู้ใช้หลักอบรมแล้ว", "Dev Tech Lead + SU"],
@@ -262,8 +262,8 @@ table(s, 0.5, 1.5, [("Phase", 2.3), ("ผ่านเมื่อ", 6.6), ("ใ�
 notes(s, "ทุก phase มีเกณฑ์ผ่านและคนรับรองชัดเจน ไม่ผ่านไม่ข้าม จำนวนกะที่ต้องปิดครบติดต่อกันใน P3 ยังไม่ได้กำหนด ให้ตกลงร่วมกันจากผลนำร่อง")
 
 # ── 9 RACI ──
-s = content("RACI ระหว่างขึ้นระบบ 1 โรงงาน (ข้อเสนอ)", "R ลงมือ · A รับผิดชอบสุดท้าย · C ให้ความเห็น · I รับทราบ · Dig = หัวหน้า Digitalization")
-cols = [("กิจกรรม", 3.35), ("Dig", 0.9), ("Dev 5", 1.15), ("SU", 1.15), ("ผบห. โรงงาน", 1.35), ("Infra", 0.95), ("Security", 1.1), ("OT", 1.15), ("ERP", 1.0)]
+s = content("RACI for One Plant Rollout (Proposal)", "R Responsible · A Accountable · C Consulted · I Informed · Dig = Digitalization lead")
+cols = [("Activity", 3.35), ("Dig", 0.9), ("Dev 5", 1.15), ("SU", 1.15), ("Plant mgmt", 1.35), ("Infra", 0.95), ("Security", 1.1), ("OT", 1.15), ("ERP", 1.0)]
 rows = [["แต่งตั้ง SU + % เวลา", "A", "I", "I", "R", "I", "I", "I", "I"],
         ["เน็ต · อุปกรณ์หน้างาน", "A", "I", "C", "I", "R", "I", "I", "I"],
         ["บัญชีผู้ใช้ (SSO) · สิทธิ์", "C", "R", "C", "I", "R", "A", "I", "I"],
@@ -279,13 +279,13 @@ table(s, 0.5, 1.5, cols, rows, rh=0.43, sz=12, colors=colors)
 notes(s, "เพิ่มคอลัมน์ตามผัง TSIA: Infra Security OT และ ERP สีส้มคือผู้รับผิดชอบสุดท้าย บัญชีผู้ใช้และสิทธิ์ให้ Security เป็นเจ้าของ ต่อเครื่องจักรให้ทีม OT เป็นเจ้าของตามสไลด์แบ่งหน้าที่ จับคู่ข้อมูลกับ ERP ต้องมีทีม ERP ลงมือด้วย ทั้งหมดเป็นข้อเสนอ ให้ทีมตกลงร่วมกัน")
 
 # ── 10 เริ่มนับ 1 ต่างจาก TSAT4 ──
-s = content("โรงงานที่เริ่มนับ 1 ต่างจาก TSAT4 ตรงไหน", "สิ่งที่ TSAT4 มีแล้ว แต่โรงงานใหม่ไม่มี — ต้องวางแผนรับ")
-items = [("ไม่มีประวัติ", "OEE · พาเรโต · ค่าเฉลี่ย เริ่มนับวัน go-live · ต้องวัด baseline ด้วยมือใน P1 ไม่งั้นพิสูจน์ผลไม่ได้"),
-         ("ไม่มีคนที่คุ้นระบบ", "TSAT4 ใช้มาครึ่งปี · โรงงานใหม่พึ่ง SU + ทีมอยู่หน้างานช่วง P3"),
-         ("งานไม่เหมือน TSAT4", "7 กลุ่มธุรกิจ บางแห่งไม่ใช่ปั๊ม/เชื่อม · ทะเบียนประเภทไลน์/downtime/ของเสียต้องขยาย"),
-         ("ขอแก้ระบบให้ตรงโรงงาน", "แยก 'ต่างจริง' กับ 'ต่างเพราะเคยชิน' ก่อน · ต่างจริง = ตั้งค่า ไม่ใช่แตกโค้ด"),
-         ("ข้อมูลทะเบียนยังไม่สะอาด", "ชื่อไลน์ · เลขเครื่อง · MAT ต้องสะกดแบบเดียว · ตรวจก่อนนำเข้า ไม่ใช่หลัง"),
-         ("ต้องอยู่ร่วมกับบริษัทอื่น", "ข้อมูลต้องแยกบริษัทได้จริงก่อน (ด่าน G1) · บัญชีตาราง 395 ตัวทำไว้แล้ว")]
+s = content("How a From-Zero Plant Differs from TSAT4", "What TSAT4 has but a new plant does not — plan for it")
+items = [("No history", "OEE · พาเรโต · ค่าเฉลี่ย เริ่มนับวัน go-live · ต้องวัด baseline ด้วยมือใน P1 ไม่งั้นพิสูจน์ผลไม่ได้"),
+         ("No one familiar with the system", "TSAT4 ใช้มาครึ่งปี · โรงงานใหม่พึ่ง SU + ทีมอยู่หน้างานช่วง P3"),
+         ("Different work from TSAT4", "7 กลุ่มธุรกิจ บางแห่งไม่ใช่ปั๊ม/เชื่อม · ทะเบียนประเภทไลน์/downtime/ของเสียต้องขยาย"),
+         ("Requests to customise per plant", "แยก 'ต่างจริง' กับ 'ต่างเพราะเคยชิน' ก่อน · ต่างจริง = ตั้งค่า ไม่ใช่แตกโค้ด"),
+         ("Master data not yet clean", "ชื่อไลน์ · เลขเครื่อง · MAT ต้องสะกดแบบเดียว · ตรวจก่อนนำเข้า ไม่ใช่หลัง"),
+         ("Must share the platform with other companies", "ข้อมูลต้องแยกบริษัทได้จริงก่อน (ด่าน G1) · บัญชีตาราง 395 ตัวทำไว้แล้ว")]
 for i, (h, d) in enumerate(items):
     x = 0.5 + (i % 2) * 6.2
     y = 1.55 + (i // 2) * 1.55
@@ -295,15 +295,15 @@ for i, (h, d) in enumerate(items):
 notes(s, "หกเรื่องที่โรงงานเริ่มจากศูนย์ต่างจาก TSAT4 ข้อแรกสำคัญที่สุด ไม่มีประวัติ ตัวเลขทุกตัวเริ่มนับวันเปิดใช้ ต้องวัดค่าก่อนใช้ระบบด้วยมือตั้งแต่ P1 ไม่งั้นพิสูจน์ไม่ได้ว่าระบบช่วยอะไร ข้อสี่คือกติกาเรื่องขอแก้ระบบ ต้องแยกให้ออกก่อนว่าต่างจริงหรือแค่เคยชิน")
 
 # ── 11 ความเสี่ยง + ต้องตัดสิน ──
-s = content("ความเสี่ยงและเรื่องที่ต้องตัดสินก่อนเริ่ม", "")
-table(s, 0.5, 1.4, [("ความเสี่ยง", 4.1), ("ถ้าเกิด", 4.0), ("กันไว้ด้วย", 4.25)], [
+s = content("Risks and Decisions Needed Before Start", "")
+table(s, 0.5, 1.4, [("Risk", 4.1), ("If it happens", 4.0), ("Mitigation", 4.25)], [
     ["Security ยังไม่มีผู้จัดการ", "SSO · ปิด anon DR ไม่ทัน → ด่าน G1 เลื่อน", "ได้คน/ผู้รับผิดชอบแทนก่อน ม.ค."],
     ["Holding กับ SPG แย่ง Dev 5 คน", "งานสลับไปมา · ไม่มีอะไรเสร็จ", "Steering ตั้งกติกาจัดลำดับใน Q1"],
     ["Dev ไม่ได้ทำเต็มเวลา", "ฐานราก + ตัวนำเข้าไม่ทันนำร่อง", "ยืนยันสัดส่วนเวลาก่อนเริ่ม"],
     ["SPG Support ไม่ได้เวลาจริง", "P1 ข้อมูลไม่ครบ · โรงงานค้าง", "% เวลาเซ็นใน P0 + ผูก KPI"],
     ["ทุกโรงงานขอแก้ระบบ", "backlog ล้น · โค้ดแตก", "SU คัดกรอง · หัวหน้า Digitalization จัดลำดับ"],
 ], rh=0.5, sz=12, colors={(i, 0): ORANGE for i in range(5)})
-T.text(s, 0.5, 4.5, 12.35, 0.4, [[("ต้องตัดสินก่อนเริ่ม", {"sz": 16, "b": True, "c": GREEN_D})]])
+T.text(s, 0.5, 4.5, 12.35, 0.4, [[("Decisions Needed Before Start", {"sz": 16, "b": True, "c": GREEN_D})]])
 qs = ["ผัง \"Solution #1\" เป็นฉบับที่ตัดสินแล้วไหม · บทบาท PMO อยู่ที่ใคร",
       "SPG Support Team: 5 SPG ตามผัง หรือ 7 กลุ่มธุรกิจ · รวมกี่คน",
       "โรงงานนำร่อง 3 แห่ง (ต่าง SPG) = " + TBD,

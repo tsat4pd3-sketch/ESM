@@ -11,17 +11,17 @@ import tsg_theme as T
 from tsg_theme import GREEN, GREEN_D, GREEN_TINT, BORDER, ORANGE, GREY, WHITE
 
 C, MID = PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE
-TITLE = "ทีมงานโครงการ ECM (ร่าง)"
-SUB = "PMO กำกับ 3 ทีม · ชื่อคนที่ยังไม่ได้ตกลง = [รอระบุ]"
+TITLE = "ECM Project Team (Draft)"
+SUB = "PMO leads 3 teams · names not yet agreed = [TBD]"
 TBD = "[รอระบุ]"
 
 TEAMS = [
-    ("ทีม IT", ["หัวหน้าทีม: " + TBD, "สมาชิก: " + TBD],
+    ("IT team", ["หัวหน้าทีม: " + TBD, "สมาชิก: " + TBD],
      ["Infrastructure · Security", "Integration · Technical Architecture", "SSO / บัญชีผู้ใช้ · backup · DR"]),
-    ("ทีม OT · Operation Technology", ["หัวหน้าทีม: " + TBD, "สมาชิก: " + TBD],
+    ("OT team · Operation Technology", ["หัวหน้าทีม: " + TBD, "สมาชิก: " + TBD],
      ["ข้อมูลเครื่องจักร (PLC · SCADA · เซ็นเซอร์)", "ส่ง raw data เข้าระบบอัตโนมัติ", "เชื่อมต่อ OT ↔ ระบบงาน"]),
 ]
-DEPTS = ["การตลาด (Qnex)", "IEC", "Maintenance", "HR", "Finance & Accounting", "QSM", "ฝ่ายผลิต", "อื่นๆ " + TBD]
+DEPTS = ["Marketing (Qnex)", "IEC", "Maintenance", "HR", "Finance & Accounting", "QSM", "Production", "Others [TBD]"]
 NOTE = "ตัวแทนหน่วยงาน: ร่วมกำหนด Business Requirements + ร่วมทดสอบ UAT (ตามบันทึกเชิญ)"
 
 
@@ -52,13 +52,13 @@ def draw_team(s):
         T.rect(s, x, 3.15, 4.0, 0.5, fill=GREEN_D)
         T.text(s, x, 3.15, 4.0, 0.5, [[(h, {"sz": 14, "b": True, "c": WHITE})]], align=C, anchor=MID)
         T.text(s, x + 0.2, 3.72, 3.6, 0.7, [[(w, {"sz": 12, "b": True, "c": ORANGE})] for w in who], sa=2)
-        T.text(s, x + 0.2, 4.45, 3.6, 0.35, [[("หน้าที่", {"sz": 12, "b": True, "c": GREEN_D})]])
+        T.text(s, x + 0.2, 4.45, 3.6, 0.35, [[("Duties", {"sz": 12, "b": True, "c": GREEN_D})]])
         T.text(s, x + 0.2, 4.8, 3.6, 1.35, [[("•  " + d, {"sz": 12, "c": GREY})] for d in duty], sa=4)
     # ตัวแทนหน่วยงาน
     x = 8.9
     T.rect(s, x, 3.15, 3.95, 3.05, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=True)
     T.rect(s, x, 3.15, 3.95, 0.5, fill=GREEN_D)
-    T.text(s, x, 3.15, 3.95, 0.5, [[("ตัวแทนหน่วยงาน (Business Users)", {"sz": 13, "b": True, "c": WHITE})]], align=C, anchor=MID)
+    T.text(s, x, 3.15, 3.95, 0.5, [[("Unit representatives (Business Users)", {"sz": 13, "b": True, "c": WHITE})]], align=C, anchor=MID)
     for k, d in enumerate(DEPTS):
         cx = x + 0.15 + (k % 2) * 1.85
         cy = 3.75 + (k // 2) * 0.6

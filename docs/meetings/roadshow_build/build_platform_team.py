@@ -68,16 +68,16 @@ def banner(s, t, c=ORANGE, y=6.3):
 
 
 # ── 1 ปก ──
-s = T.title_slide(p, "ทีม ESM Platform ทั้งกลุ่ม",
-                  "ผังทีม · หน้าที่ · Special User · ข้อตกลงกับ IT/OT",
-                  "PMO · ร่าง 1 ธันวาคม 2569",
+s = T.title_slide(p, "Group-wide ESM Platform Team",
+                  "Team structure · roles · Special Users · IT/OT agreements",
+                  "PMO · Draft · 1 Dec 2026",
                   "Thai Summit Group",
-                  decl_label="คำประกาศคุณภาพของฉัน")
+                  decl_label="My Quality Declaration")
 page[0] += 1
 notes(s, "ร่างโครงสร้างทีมสำหรับยก ESM ขึ้นเป็น platform เดียวของทั้งกลุ่ม ช่องที่ยังไม่มีข้อมูลเขียนว่ารอระบุ")
 
 # ── 2 โจทย์ ──
-s = content("โจทย์: จาก 1 โรงงาน เป็น platform เดียวของทั้งกลุ่ม", "ข้อมูล ณ 1 ธ.ค. 2569")
+s = content("The Brief: From One Plant to One Group Platform", "Data as of 1 Dec 2026")
 tiles = [("~40", "บริษัท · 7 กลุ่มธุรกิจ"), ("1", "platform บน private cloud"), ("2030", "กรอบเวลา"), ("4–5 + AI 5", "คนในทีมแกน + Claude seat")]
 for i, (big, lab) in enumerate(tiles):
     x = 0.5 + i * 3.1
@@ -86,14 +86,14 @@ for i, (big, lab) in enumerate(tiles):
     T.text(s, x + 0.25, 1.65, 2.6, 0.75, [[(big, {"sz": 28, "b": True, "c": ORANGE if i == 3 else GREEN})]], anchor=MID)
     T.text(s, x + 0.25, 2.4, 2.6, 0.45, [[(lab, {"sz": 12, "c": GREY})]])
 T.rect(s, 0.5, 3.2, 6.05, 2.85, fill=GREEN_TINT, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-T.text(s, 0.75, 3.3, 5.6, 2.7, [[("คนที่มีให้", {"sz": 16, "b": True, "c": GREEN_D})]] + [
+T.text(s, 0.75, 3.3, 5.6, 2.7, [[("People available", {"sz": 16, "b": True, "c": GREEN_D})]] + [
     [("•  " + t, {"sz": 13, "c": GREEN_D})] for t in [
         "ทีมแกน Platform 4–5 คน + Claude 5 seat",
         "IT และ OT ซัพพอร์ต (ไม่ได้ประจำทีม)",
         "Special User บริษัทละ 1 คน (~40 คน) แยกจากทีมแกน",
     ]], sa=8)
 T.rect(s, 6.8, 3.2, 6.05, 2.85, fill=WHITE, line=ORANGE, lw=1.5, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-T.text(s, 7.05, 3.3, 5.6, 2.7, [[("คอขวดจริงไม่ใช่การเขียนโค้ด", {"sz": 16, "b": True, "c": ORANGE})]] + [
+T.text(s, 7.05, 3.3, 5.6, 2.7, [[("The real bottleneck is not coding", {"sz": 16, "b": True, "c": ORANGE})]] + [
     [("•  " + t, {"sz": 13, "c": GREEN_D})] for t in [
         "ขึ้นระบบทีละบริษัท: master data · อบรม · อยู่หน้างาน",
         "ซัพพอร์ตผู้ใช้ที่โตตามจำนวนคน",
@@ -103,34 +103,34 @@ banner(s, "ทีมแกนทำเองไม่ไหว — Special User 
 notes(s, "สี่ตัวเลขบนคือโจทย์ ซ้ายคือคนที่มี ขวาคือเหตุผลว่าทำไมโครงสร้างทีมต้องพึ่ง Special User ด้วย AI ทีมเล็กเขียนโค้ดได้เร็วพอ แต่การขึ้นระบบ 40 บริษัทภายในราวสามถึงสี่ปีเท่ากับเดือนละหนึ่งบริษัท ทีมแกนทำคนเดียวไม่ได้")
 
 # ── 3 ผังทีม ──
-s = content("ผังทีม", "ทีมแกน 4–5 คน · IT/OT ซัพพอร์ต · Special User บริษัทละ 1 คน")
+s = content("Team Structure", "Core team 4–5 · IT/OT support · one Special User per company")
 box(s, 4.9, 1.5, 3.5, 0.62, "Steering Committee", "EVP · SVP", GREEN_D, solid=True)
 vl(s, 6.65, 2.12, 2.3)
 box(s, 4.9, 2.3, 3.5, 0.72, "PMO / Platform Owner", "คุณ Dulyatrust", ORANGE)
 vl(s, 6.65, 3.02, 3.25)
 T.rect(s, 2.9, 3.25, 7.5, 1.4, fill=GREEN_TINT, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-T.text(s, 3.0, 3.27, 7.3, 0.32, [[("ทีมแกน Platform · 4–5 คน (รวม PMO หรือไม่ = " + TBD + ") · Claude 5 seat", {"sz": 12, "b": True, "c": GREEN_D})]], align=C)
+T.text(s, 3.0, 3.27, 7.3, 0.32, [[("Platform core team · 4–5 (PMO included? = [TBD]) · 5 Claude seats", {"sz": 12, "b": True, "c": GREEN_D})]], align=C)
 for i, (h, d) in enumerate([("Tech Lead", "รีวิว · สถาปัตยกรรม"), ("Developer ×1–2", "เจ้าของโมดูล"), ("Rollout Lead", "คุมเครือข่าย Special User")]):
     box(s, 3.1 + i * 2.43, 3.65, 2.3, 0.85, h, d, GREEN)
 # IT / OT side
-box(s, 0.5, 3.4, 2.1, 0.75, "IT (ซัพพอร์ต)", "server · SSO · security", GREY)
-box(s, 0.5, 4.3, 2.1, 0.75, "OT (ซัพพอร์ต)", "PLC · SCADA", GREY)
+box(s, 0.5, 3.4, 2.1, 0.75, "IT (support)", "server · SSO · security", GREY)
+box(s, 0.5, 4.3, 2.1, 0.75, "OT (support)", "PLC · SCADA", GREY)
 hl(s, 2.6, 2.9, 3.78, GREY); hl(s, 2.6, 2.9, 4.4, GREY)
-T.text(s, 10.6, 3.55, 2.25, 0.9, [[("AI ช่วยเขียน", {"sz": 12, "b": True, "c": GREEN_D})], [("คนเป็นเจ้าของ + รีวิวทุกงาน", {"sz": 11, "c": GREY})]], sa=1)
+T.text(s, 10.6, 3.55, 2.25, 0.9, [[("AI-assisted coding", {"sz": 12, "b": True, "c": GREEN_D})], [("คนเป็นเจ้าของ + รีวิวทุกงาน", {"sz": 11, "c": GREY})]], sa=1)
 vl(s, 8.95, 4.5, 4.95)
 hl(s, 0.75, 12.6, 4.95)
-T.text(s, 0.5, 5.0, 12.35, 0.35, [[("Special User ประจำบริษัท · ~40 คน · แยกจากทีมแกน", {"sz": 13, "b": True, "c": ORANGE})]], align=C)
+T.text(s, 0.5, 5.0, 12.35, 0.35, [[("Special Users per company · ~40 · separate from the core team", {"sz": 13, "b": True, "c": ORANGE})]], align=C)
 for k in range(10):
     x = 0.55 + k * 1.24
-    lab = "บริษัท " + str(k + 1) if k < 9 else "… ~40"
+    lab = "Company " + str(k + 1) if k < 9 else "… ~40"
     T.rect(s, x, 5.4, 1.12, 0.62, fill=WHITE, line=ORANGE, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
     T.text(s, x, 5.4, 1.12, 0.62, [[(lab, {"sz": 11, "b": True, "c": ORANGE})], [("SU", {"sz": 11, "c": GREY})]], align=C, anchor=MID, sa=0)
 T.text(s, 0.5, 6.15, 12.35, 0.5, [[("ตั้งค่า master data · อบรมคนในบริษัท · ซัพพอร์ตด่านแรก · ส่ง requirement ที่คัดกรองแล้ว · UAT", {"sz": 12, "c": GREY})]], align=C)
 notes(s, "บนสุดคือ Steering ต่อด้วย PMO ซึ่งเป็นเจ้าของ platform ด้วย ทีมแกนสี่ถึงห้าคน ยังไม่ได้ตกลงว่านับรวม PMO หรือไม่ มี Tech Lead, Developer หนึ่งถึงสองคน และ Rollout Lead ทุกคนใช้ Claude แต่คนเป็นเจ้าของโค้ดและรีวิวทุกงาน ด้านซ้าย IT กับ OT เป็นผู้ซัพพอร์ต ไม่ได้ประจำทีม ล่างสุดคือ Special User บริษัทละหนึ่งคน ราวสี่สิบคน แยกจากทีมแกน")
 
 # ── 4 JD ทีมแกน ──
-s = content("หน้าที่ทีมแกน (JD ย่อ)", "AI เขียน · คนเป็นเจ้าของ — ทุกส่วนต้องมีคนอธิบายได้ แม้วันหนึ่งไม่มี AI")
-table(s, 0.5, 1.6, [("บทบาท", 2.4), ("รับผิดชอบ", 4.8), ("ใช้ AI ทำอะไร", 2.9), ("คน", 2.25)], [
+s = content("Core Team Duties (Short JD)", "AI writes · people own — every part must be explainable by a person, even without AI")
+table(s, 0.5, 1.6, [("Role", 2.4), ("Responsibilities", 4.8), ("AI used for", 2.9), ("People", 2.25)], [
     ["PMO / Platform Owner", "จัดลำดับงานข้ามบริษัท · governance · Steering · ตัดสินขอบเขต · ไม่เป็นคนเขียนโค้ดหลัก", "ร่างเอกสาร · วิเคราะห์พอร์ต", "คุณ Dulyatrust"],
     ["Tech Lead", "สถาปัตยกรรม · multi-tenant · ความปลอดภัย · รีวิวทุก PR ก่อนขึ้นจริง · รักษาด่านทดสอบ", "เขียนโค้ด · เทส · ตรวจโค้ด", TBD],
     ["Developer ×1–2", "เป็นเจ้าของโมดูล (ผลิต · คุณภาพ · ซ่อม · คน) · ทำงานตาม requirement ที่คัดกรองแล้ว", "เขียนโค้ด · เทส · เอกสารโมดูล", TBD],
@@ -140,11 +140,11 @@ banner(s, "แจก Claude 5 seat ให้ใคร = " + TBD, ORANGE, 6.4)
 notes(s, "PMO ต้องเลิกเป็นคนเขียนโค้ดหลัก เพราะงานจัดลำดับและ governance ข้ามสี่สิบบริษัทกินเวลาเต็ม Tech Lead คือด่านสุดท้ายก่อนขึ้นจริง เพราะผิดครั้งเดียวกระทบทั้งกลุ่ม Rollout Lead ไม่ได้ลงทุกบริษัทเอง แต่ฝึก Special User การแจก Claude ห้า seat ยังไม่ได้ตกลง")
 
 # ── 5 Special User ──
-s = content("Special User — บริษัทละ 1 คน (~40 คน)", "คนรู้หน้างานของบริษัท · ตัวชี้ขาดว่าขึ้นครบ 40 บริษัทได้หรือไม่")
-cards = [("หน้าที่", ["ตั้งค่า master data ของบริษัท", "อบรมคนในบริษัท", "ซัพพอร์ตด่านแรก", "คัดกรอง requirement ส่งทีมแกน", "UAT ก่อนขึ้นจริง"]),
-         ("คุณสมบัติ", ["รู้หน้างานจริง", "คนในบริษัทยอมรับ", "ไม่กลัวระบบ", "ไม่จำเป็นต้องเป็นคน IT"]),
-         ("ฝึก + รับรอง", ["หลักสูตรมาตรฐานจาก Rollout Lead", "ผ่านแล้วได้สิทธิ์ตั้งค่าบริษัทตัวเอง", "ฝึกเป็นรุ่นตามรอบขึ้นระบบ"]),
-         ("เงื่อนไขจากบริษัท", ["% เวลาที่หัวหน้าเซ็นปล่อย: " + TBD, "ผูกกับ KPI / การประเมิน", "ไม่ใช่ \"ช่วยตอนว่าง\""])]
+s = content("Special Users — One per Company (~40)", "They know their plant · they decide whether all 40 companies can go live")
+cards = [("Duties", ["ตั้งค่า master data ของบริษัท", "อบรมคนในบริษัท", "ซัพพอร์ตด่านแรก", "คัดกรอง requirement ส่งทีมแกน", "UAT ก่อนขึ้นจริง"]),
+         ("Qualifications", ["รู้หน้างานจริง", "คนในบริษัทยอมรับ", "ไม่กลัวระบบ", "ไม่จำเป็นต้องเป็นคน IT"]),
+         ("Training + certification", ["หลักสูตรมาตรฐานจาก Rollout Lead", "ผ่านแล้วได้สิทธิ์ตั้งค่าบริษัทตัวเอง", "ฝึกเป็นรุ่นตามรอบขึ้นระบบ"]),
+         ("Company commitments", ["% เวลาที่หัวหน้าเซ็นปล่อย: " + TBD, "ผูกกับ KPI / การประเมิน", "ไม่ใช่ \"ช่วยตอนว่าง\""])]
 for i, (h, ls) in enumerate(cards):
     x = 0.5 + i * 3.1
     T.rect(s, x, 1.6, 2.95, 3.6, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE, shadow=True)
@@ -157,7 +157,7 @@ T.text(s, 0.75, 5.4, 11.9, 0.85, [[("ได้เพิ่ม: ", {"sz": 13, "b"
 notes(s, "สี่การ์ดคือหน้าที่ คุณสมบัติ การฝึก และเงื่อนไขที่บริษัทต้องให้ การ์ดส้มสำคัญที่สุด ถ้าหัวหน้าไม่เซ็นปล่อยเวลาให้ และไม่ผูกกับการประเมิน งานนี้จะเป็นงานฟรีที่ไม่มีใครเห็น การขึ้นระบบจะล้ม สัดส่วนเวลาที่ต้องได้ยังไม่ได้ตกลง")
 
 # ── 6 ข้อตกลง IT/OT ──
-s = content("แบ่งงานกับ IT / OT", "\"ซัพพอร์ตบ้าง\" ไม่พอสำหรับระบบที่ทั้งกลุ่มพึ่ง — ต้องมีข้อตกลงที่ระบุชื่อคนและเวลาตอบกลับ")
+s = content("Work Split with IT / OT", "\"Occasional support\" is not enough — agreements must name people and response times")
 rows = [["เครื่อง private cloud · network · firewall", "ทำ", "—", "แจ้งความต้องการ"],
         ["SSO · เปิด/ปิดบัญชีพนักงาน", "ทำ", "—", "ผูก SSO เข้าระบบ"],
         ["backup + ซ้อมกู้คืน", "ทำ", "—", "ตรวจว่ากู้แล้วข้อมูลครบ"],
@@ -173,17 +173,17 @@ for i, r in enumerate(rows):
             colors[(i, j)] = GREEN
         if v == TBD:
             colors[(i, j)] = ORANGE
-table(s, 0.5, 1.6, [("เรื่อง", 5.2), ("IT", 2.2), ("OT", 2.0), ("ทีม Platform", 2.95)], rows, rh=0.5, sz=12, colors=colors)
+table(s, 0.5, 1.6, [("Topic", 5.2), ("IT", 2.2), ("OT", 2.0), ("Platform team", 2.95)], rows, rh=0.5, sz=12, colors=colors)
 banner(s, "ต้องได้: ชื่อผู้ติดต่อ IT/OT · ชั่วโมงต่อเดือน · เวลาตอบกลับ = " + TBD, ORANGE, 6.3)
 notes(s, "แบ่งงานตามแถว แถวสุดท้ายสำคัญที่สุด ระบบล่มตอนตีสองใครรับสาย ยังไม่ได้ตกลง ส่วนสูตรคำนวณ ทีม Platform เป็นเจ้าของ OT ส่งข้อมูลดิบ ตามหลักที่ออกแบบไว้แล้วใน SCADA design")
 
 # ── 7 ต้องตกลง ──
-s = content("ที่ยังต้องตกลง", "")
-qs = [("ทีมแกน 4–5 คน นับรวม PMO หรือไม่", "กำหนดว่าได้ Developer 1 หรือ 2 คน"),
-      ("% เวลาของ Special User", "หัวหน้าแต่ละบริษัทเซ็นปล่อยเท่าไหร่ · ช่วงขึ้นระบบ vs ช่วงปกติ"),
+s = content("Still to Agree", "")
+qs = [("Does the 4–5 core team include the PMO?", "กำหนดว่าได้ Developer 1 หรือ 2 คน"),
+      ("Special User time allocation (%)", "หัวหน้าแต่ละบริษัทเซ็นปล่อยเท่าไหร่ · ช่วงขึ้นระบบ vs ช่วงปกติ"),
       ("IT / OT", "ชื่อผู้ติดต่อ · ชั่วโมงต่อเดือน · เวลาตอบกลับ · ใครรับเหตุนอกเวลา"),
       ("Claude 5 seat", "แจกให้ใคร"),
-      ("ชื่อคนในทีมแกน", "Tech Lead · Developer · Rollout Lead")]
+      ("Core team names", "Tech Lead · Developer · Rollout Lead")]
 for i, (h, d) in enumerate(qs):
     y = 1.35 + i * 0.98
     T.rect(s, 0.8, y + 0.05, 0.7, 0.7, fill=ORANGE, shape=MSO_SHAPE.OVAL)

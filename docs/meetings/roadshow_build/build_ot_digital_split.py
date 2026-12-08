@@ -19,8 +19,8 @@ C, MID = PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE
 
 p = T.new_pres()
 s = T.blank(p)
-T.head(s, "แบ่งหน้าที่: ทีม OT ↔ ทีม Digitalization",
-       "OT เชื่อมเครื่องจักรส่งค่าขึ้น server · Digitalization นำค่าไปทำงานต่อ")
+T.head(s, "Responsibility Split: OT ↔ Digitalization",
+       "OT connects machines and sends data to the server · Digitalization puts the data to work")
 T.footer(s, 1)
 
 
@@ -40,9 +40,9 @@ def box(x, y, w, h, head, sub, lines, fill, hc=WHITE):
 
 # ── แถวบน: เส้นทางข้อมูล ──
 Y, H = 1.6, 2.45
-box(0.5, Y, 1.9, H, "เครื่องจักร", "อุปกรณ์หน้างาน", ["PLC", "เซ็นเซอร์", "มิเตอร์ ไฟ/ลม/น้ำ"], GREY)
+box(0.5, Y, 1.9, H, "Machines", "Shop-floor devices", ["PLC", "เซ็นเซอร์", "มิเตอร์ ไฟ/ลม/น้ำ"], GREY)
 arrow(2.42, Y + 1.2, 2.75, Y + 1.2)
-box(2.8, Y, 3.55, H, "ทีม OT", "Machine Connectivity · คุณ Nikorn",
+box(2.8, Y, 3.55, H, "OT team", "Machine Connectivity · คุณ Nikorn",
     ["ต่อเครื่องด้วยอุปกรณ์ทุกรูปแบบ (PLC · gateway · edge)",
      "ส่งค่าขึ้น server ตาม tag list ที่ตกลง",
      "ดูแลอุปกรณ์ + เครือข่ายฝั่งเครื่อง (OT security)"], GREEN_D)
@@ -51,14 +51,14 @@ hx = 6.62
 ln = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(hx), Inches(Y - 0.05), Inches(hx), Inches(Y + H + 0.05))
 ln.line.color.rgb = ORANGE; ln.line.width = Pt(2.5); ln.line.dash_style = MSO_LINE_DASH_STYLE.DASH
 arrow(6.37, Y + 1.2, 6.87, Y + 1.2, ORANGE)
-T.text(s, hx - 0.9, Y + H + 0.06, 1.8, 0.5, [[("จุดส่งมอบ", {"sz": 12, "b": True, "c": ORANGE})],
+T.text(s, hx - 0.9, Y + H + 0.06, 1.8, 0.5, [[("Handover point", {"sz": 12, "b": True, "c": ORANGE})],
                                             [("ค่าลงฐานข้อมูลบน server", {"sz": 11, "c": ORANGE})]], align=C, sa=0)
-box(6.9, Y, 3.75, H, "ทีม Digitalization", "ใช้ข้อมูล · คุณ Dulyatrust",
+box(6.9, Y, 3.75, H, "Digitalization team", "ใช้ข้อมูล · คุณ Dulyatrust",
     ["คำนวณ OEE · TPM · Utility / Energy",
      "จอหน้างาน · แจ้งเตือน · รายงาน",
      "สูตรอยู่ที่เดียว (src/utils/oee.js)"], ORANGE)
 arrow(10.67, Y + 1.2, 11.0, Y + 1.2)
-box(11.05, Y, 1.8, H, "ผู้ใช้", "หน้างาน · ผู้บริหาร", ["ตัดสินใจจากตัวเลขชุดเดียว"], GREEN)
+box(11.05, Y, 1.8, H, "Users", "หน้างาน · ผู้บริหาร", ["ตัดสินใจจากตัวเลขชุดเดียว"], GREEN)
 # คนบันทึก → Digitalization
 T.rect(s, 6.9, 4.62, 3.75, 0.55, fill=GREEN_TINT, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
 T.text(s, 6.9, 4.62, 3.75, 0.55, [[("คนบันทึก: ", {"sz": 12, "b": True, "c": GREEN_D}),
@@ -66,11 +66,11 @@ T.text(s, 6.9, 4.62, 3.75, 0.55, [[("คนบันทึก: ", {"sz": 12, "b"
 arrow(8.77, 4.62, 8.77, Y + H + 0.02)
 
 # ── แถวล่าง: ข้อตกลง ──
-T.text(s, 0.5, 4.62, 6.0, 0.4, [[("ต้องตกลงร่วมกัน", {"sz": 15, "b": True, "c": GREEN_D})]])
-agree = [("1. ข้อตกลงรูปแบบข้อมูล", "tag list + ความหมาย · หน่วย · ความถี่ · เวลาไทยตรงกันทุกเครื่อง"),
-         ("2. ข้อมูลหาย", "Digitalization ตรวจเจอ + ขึ้นจอว่าไม่ส่งมากี่นาที · OT ไปแก้ที่อุปกรณ์"),
-         ("3. สูตรที่เดียว", "OT / vendor SCADA ไม่คำนวณ OEE เอง — กัน OEE 2 ชุด"),
-         ("4. เครื่องบอกไม่ได้", "สาเหตุหยุด + ของเสีย ยังมาจากคน · OT ช่วยลดการกรอกเวลาและจำนวน")]
+T.text(s, 0.5, 4.62, 6.0, 0.4, [[("Agreements needed", {"sz": 15, "b": True, "c": GREEN_D})]])
+agree = [("1. Data format agreement", "tag list + ความหมาย · หน่วย · ความถี่ · เวลาไทยตรงกันทุกเครื่อง"),
+         ("2. Missing data", "Digitalization ตรวจเจอ + ขึ้นจอว่าไม่ส่งมากี่นาที · OT ไปแก้ที่อุปกรณ์"),
+         ("3. One place for formulas", "OT / vendor SCADA ไม่คำนวณ OEE เอง — กัน OEE 2 ชุด"),
+         ("4. What machines cannot tell", "สาเหตุหยุด + ของเสีย ยังมาจากคน · OT ช่วยลดการกรอกเวลาและจำนวน")]
 for i, (h, d) in enumerate(agree):
     x = 0.5 + (i % 2) * 3.1
     y = 5.05 + (i // 2) * 0.82
