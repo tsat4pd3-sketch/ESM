@@ -40,9 +40,11 @@ test('ไม่มีของ (0 ใบ / qty รวม 0) = ไม่สร้
   assert.deepEqual(buildReceiptRows({ matNo: 'M1', slips: [slip(0, 'L')], workDate: '2026-10-01' }), []);
 });
 
-test('วันงานยึดของใบจริงก่อน · ไม่มีค่อยใช้ fallback', () => {
+test('วันงาน = วันที่รับของจริง (workDate) ไม่ใช่วันออกใบซื้อ · ไม่ส่ง workDate ค่อยใช้วันของใบ', () => {
   const [a] = buildReceiptRows({ matNo: 'M1', slips: [slip(5, 'L', { work_date: '2026-09-20' })], workDate: '2026-10-01' });
-  assert.equal(a.work_date, '2026-09-20');
+  assert.equal(a.work_date, '2026-10-01');
+  const [c] = buildReceiptRows({ matNo: 'M1', slips: [slip(5, 'L', { work_date: '2026-09-20' })] });
+  assert.equal(c.work_date, '2026-09-20');
   const [b] = buildReceiptRows({ matNo: 'M1', slips: [slip(5, 'L')], workDate: '2026-10-01' });
   assert.equal(b.work_date, '2026-10-01');
 });
