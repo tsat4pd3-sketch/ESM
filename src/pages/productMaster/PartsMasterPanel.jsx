@@ -7,6 +7,7 @@ import { useObjectUrl } from '../../utils/useObjectUrl';
 import { supabaseDR } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
+import { cropStd } from '../../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { MAT_CLASSES, matMatches, matColor, matClassOf, matLabel, isSapMat } from '../../utils/matPrefix';
 import SupplierSelect from '../../components/SupplierSelect';
 import { useUomUnitsState } from '../../utils/useUomUnits';
@@ -427,7 +428,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
                 </div>
               </div>
               {cropFile && (
-                <ImageCropModal file={cropFile} aspect={1} shape="rect" outputSize={480}
+                <ImageCropModal file={cropFile} {...cropStd('item')}
                   title={tr('จัดตำแหน่งรูปพาร์ทให้ตรงกรอบ')}
                   onCancel={() => setCropFile(null)}
                   onConfirm={f => { setImageFile(f); setCropFile(null); }} />

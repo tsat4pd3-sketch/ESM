@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo, lazy, Suspense, useCallback } from 'react';
+import { cropStd } from './utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { fmtDateTime } from './utils/dateFormat';
 import { motion } from 'framer-motion';
 import TabBody from './components/TabBody';   // 24/11: เปลี่ยนหน้าแบบมีจังหวะ (รีล CRM V10)
@@ -816,7 +817,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         {/* 🚫 รูปคนไม่รับ GIF (กฎเดียวกับรูปพนักงานที่ /operator · /register) — เดิมไม่ส่ง allowGif
             ⇒ GIF ถึง 2MB ถูกอัปเป็น `avatar_*.jpg` + contentType image/jpeg (นามสกุลโกหกเนื้อไฟล์)
             และโผล่บน sidebar ทุกหน้าทุกเครื่อง (QC audit 20/10) */}
-        <ImageCropModal file={avatarFile} aspect={1} shape="circle" outputSize={480} allowGif={false} webp
+        <ImageCropModal file={avatarFile} {...cropStd('person')} allowGif={false} webp
           title={tr("จัดตำแหน่งรูปโปรไฟล์")} onCancel={() => setAvatarFile(null)}
           onConfirm={async (blob) => {
             setAvatarFile(null);

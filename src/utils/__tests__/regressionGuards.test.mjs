@@ -12280,6 +12280,26 @@ test('🛡️ upload-needs-compress — ทุกจุด storage.upload() ต�
     + '     ถอดการบีบออกจริง = ห้าม (ทุกไบต์ที่ขึ้น Storage ถูกจ่าย egress ซ้ำทุกคนที่เปิดดู)\n');
 });
 
+/* 🖼️ image-std-single-source — มาตรฐานขนาดรูปกลาง (08/12 · user เคาะ "รูปคน/ของ 640px 1:1 · กิจกรรม 16:9 · หลักฐาน 16:9")
+   รูปคน/รูปของ (กรอบ 1:1) ต้องอ่านขนาดจาก `cropStd()` (src/utils/imageStd.js) — เดิมฝังเลขเองในหน้า ⇒ 480 บ้าง 640 บ้าง */
+const IMAGE_STD_ALLOW = {
+  'src/components/SparePartMaster.jsx': "loop หลักจองไฟล์อยู่ (MTN 3 เรื่อง 08/12) — ย้ายเข้า cropStd('item') เมื่อปลดจอง",
+};
+test('🛡️ image-std-single-source — <ImageCropModal> กรอบ 1:1 ต้องใช้ cropStd()', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    if (file.includes('__tests__')) continue;
+    const rel = relative(ROOT, file).split(String.fromCharCode(92)).join('/');
+    if (IMAGE_STD_ALLOW[rel] || rel === 'src/components/ImageCropModal.jsx') continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    const re = /<ImageCropModal\b[\s\S]*?\/?>/g;
+    let m;
+    while ((m = re.exec(code))) if (/aspect=\{1\}/.test(m[0])) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], "\n\n❌ รูปคน/รูปของ ฝังขนาดเองในหน้า:\n   • " + bad.join('\n   • ')
+    + "\n   แก้: <ImageCropModal {...cropStd('person'|'item')} …> (src/utils/imageStd.js)\n");
+});
+
 /* ═══════════════════════════════════════════════════════════════════════════════
    🔍 attach-image-zoomable — "รูปที่แนบไว้ ต้องกดขยายดูได้" (16/11 · คำสั่ง user)
 

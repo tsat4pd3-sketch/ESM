@@ -11,6 +11,7 @@ import { toast } from '../../components/Toast';
 import PersonSelect from '../../components/PersonSelect';
 import CostCenterSelect from '../../components/CostCenterSelect';
 import ImageCropModal from '../../components/ImageCropModal';
+import { cropStd } from '../../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { AttachImage } from '../../components/ImageLightbox';
 import { acceptImageFile } from '../../utils/acceptImageFile';
 import { uploadOpts } from '../../utils/storageUpload';
@@ -153,7 +154,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setCrop(f); else setTarget([]); }} />
       {crop && (
-        <ImageCropModal file={crop} aspect={1} outputSize={640} webp allowGif={false}
+        <ImageCropModal file={crop} {...cropStd('item')} webp allowGif={false}
           title={target.length > 1 ? `${tr('จัดรูปให้อยู่ในกรอบ 1:1 — ใช้กับ')} ${target.length} ${tr('รายการ')}` : tr('จัดรูปวัสดุให้อยู่ในกรอบ 1:1')}
           onCancel={() => { setCrop(null); setTarget([]); }} onConfirm={(f) => { setCrop(null); if (f) upload(f); else setTarget([]); }} />
       )}
