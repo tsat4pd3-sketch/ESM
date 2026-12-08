@@ -1546,6 +1546,12 @@ const KPI_MTN_ROLL = () => ({
     { m: '2026-08', team: 'jig_maintenance', closed: 3, on_target: 3, no_target: 0 },
     { m: '2026-09', team: 'maintenance', closed: 17, on_target: 1, no_target: 1 },
   ],
+  /* ⭐ 08/12 Internal Satisfaction จากใบ MO (sat[] · ห้ามถอด — สาย auto ตัวที่ 5 ต้องถูกรันใน harness) */
+  sat: [
+    { m: '2026-09', team: 'jig_maintenance', n: 4, score_sum: 54, full_sum: 60 },
+    { m: '2026-08', team: 'jig_maintenance', n: 2, score_sum: 27, full_sum: 30 },
+    { m: '2026-09', team: 'maintenance', n: 10, score_sum: 120, full_sum: 150 },
+  ],
   dt: [
     { m: '2026-09', kind: 'jig', events: 42, breakdown_min: 502 },
     { m: '2026-08', kind: 'jig', events: 25, breakdown_min: 270 },
