@@ -21,6 +21,18 @@
   → ใช้ทั้ง `/pm` ข้อมูลการตรวจ · Daily Checker (ฝังหน้าเดิม) · ใบสถานี AM) และประวัติ (`HistoryModal.jsx`)
 - คัดลอกจุดตรวจข้ามเครื่อง (`checkpointCopyRow` ใน `utils/pmCheckpointCopy.js`) ยกธงไปเอง (copy `...rest`)
 
+## สถานะรายไลน์ (ของกลางให้แท็บ Safety ของ `/factory-map` · 2026-12-08)
+- ตัวตัดสิน (pure) **`src/utils/safetyDeviceLine.js`** — `safetyDeviceByLine()` · `safetyLineState(summary, line)` · `SAFETY_LINE_META`
+- ตัวโหลด (DR) **`src/lib/safetyDeviceLoad.js`** — `loadSafetyDeviceByLine()` คืน `{ summary, error, truncated }`
+- กติกาสี (user เลือก 08/12 "ผลตรวจล่าสุดต่อข้อ"):
+  🔴 ข้อใดผลล่าสุด NG · 🟡 ยังไม่เคยตรวจ / ตรวจแต่ไม่ได้ตอบ / แผนของใบเลยรอบ (`planDueBucket` = overdue) ·
+  🟢 ทุกข้อล่าสุด OK · ⚪ ไลน์ไม่มีข้อที่ติ๊ก (**ห้ามตีเป็นปกติ**)
+- 🔴 "ผลล่าสุด" ข้ามใบที่ถูกตีกลับ · `final_status` (ผลตรวจซ้ำ) ชนะผลแรก · ข้อที่ไม่รู้ไลน์ → `orphan` (จอต้องเขียนบอก ห้ามทิ้งเงียบ)
+- 🔴 โหลดไม่ได้ = `error` ไม่ใช่ผลว่าง ⇒ ผู้เรียกคงค่าเดิม + เขียนบนจอ (ผลว่าง = ทุกไลน์เทา = คำตอบผิด)
+- ไลน์ของใบตรวจตัดสินแบบเดียวกับ `loadPM` ใน `FactoryMap.jsx` (`jigs.line_name` ก่อน → ไลน์ของเครื่องที่ผูก)
+- ⚠️ ข้อ AM แผนแบบ run_day ไม่มี "วันครบกำหนด" ⇒ ไม่เคยขึ้นเหลืองเพราะเลยรอบ — ดูจากผลล่าสุดอย่างเดียว
+  (ยังไม่ผูกกับ `am_check_freq` รายข้อ — ถ้าจะให้ "ไม่ได้ตรวจตามรอบ AM" ขึ้นเหลือง ต้องถาม user ก่อน)
+- **ยังไม่ต่อเข้า `FactoryMap.jsx`** — ไฟล์นั้น session factory-map จองอยู่ (ฝากไว้ใน `docs/WORK-CLAIMS.md` §ต้องคุยกัน)
+
 ## ยังไม่ทำ (รอ user สั่ง)
-- นับ/สรุป safety device ต่อไลน์ในแท็บ Safety ของ `/factory-map`
 - ใบพิมพ์ PDF/Excel (FM-JIG-003) ยังไม่มีป้าย
