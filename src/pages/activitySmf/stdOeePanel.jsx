@@ -56,14 +56,42 @@ function Ring({ value, max = 100, size = 120, stroke = 12, tone = 'text', label,
   );
 }
 
-function Apq({ name, value, target, sc = 1 }) {
+/* รอบ 7 (08/12 · รูปต้นแบบ user — OEE 800Ton เดิม): A / P / Q = แถวเรียงแนวตั้ง "กล่องค่า + ป้ายชื่อ" · วงเล็ก = "วง + ป้ายชื่อ" */
+const pill = { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '4px 8px',
+  border: '1px solid var(--border)', borderRadius: 'var(--r-sm, 6px)', background: 'var(--bg3)', fontSize: 12.5, fontWeight: 700, color: 'var(--text)' };
+function ApqRow({ name, value, target }) {
   const tone = pctTone(value, target);
   const c = tone === 'muted' || tone === 'text' ? 'var(--text2)' : `var(--${tone})`;
   return (
-    <div title={name} style={{ flex: 1, minWidth: 0, borderRadius: 'var(--r-md)', border: `2px solid ${c}`, background: 'var(--bg2)', padding: `${Math.round(8 * sc)}px 3px`, textAlign: 'center' }}>
-      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
-      <div style={{ fontSize: Math.max(18, Math.round(26 * sc)), fontWeight: 800, color: c, lineHeight: 1.15 }}>{fmt(value)}<span style={{ fontSize: 13 }}>{value != null ? '%' : ''}</span></div>
-      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เป้า')} {fmt(target)}%</div>
+    <div style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
+      <div style={{ width: 66, flexShrink: 0, textAlign: 'center', border: `2px solid ${c}`, borderRadius: 'var(--r-sm, 6px)', background: 'var(--bg2)', fontSize: 17, fontWeight: 800, color: c, lineHeight: '28px' }}>
+        {fmt(value)}{value != null && <span style={{ fontSize: 11 }}>%</span>}
+      </div>
+      <div style={pill}>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+        <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400, whiteSpace: 'nowrap' }}>{tr('เป้า')} {fmt(target)}%</span>
+      </div>
+    </div>
+  );
+}
+function RingRow({ label, ...ring }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Ring {...ring} />
+      <div style={pill}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span></div>
+    </div>
+  );
+}
+/** ก้อนซ้ายของการ์ด OEE (ใช้ทั้งการ์ดรวมและการ์ดงานปัจจุบัน): วง OEE บน + A / P / Q เรียงแนวตั้ง */
+function OeeStack({ oee, a, p, q, tgt, size }) {
+  return (
+    <div style={{ display: 'grid', gap: 6, alignContent: 'center', minWidth: 0 }}>
+      <div style={{ justifySelf: 'center', marginBottom: 4 }}>
+        <Ring value={oee} size={size} stroke={Math.max(9, Math.round(size / 9))} tone={pctTone(oee, tgt?.oee)} label={`%OEE · ${tr('เป้า')} ${fmt(tgt?.oee)}%`} />
+      </div>
+      <ApqRow name="Availability" value={a} target={tgt?.a} />
+      <ApqRow name="Performance" value={p} target={tgt?.p} />
+      <ApqRow name="Quality" value={q} target={tgt?.q} />
     </div>
   );
 }
@@ -239,17 +267,14 @@ export default function StdOeePanel({ site }) {
               {!view ? (
                 <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr('ไม่มีกะของไลน์นี้ในวัน/กะที่เลือก')}</div>
               ) : (
-                /* รอบ 6 (user "A P Q ก็เรียงกันสิ จัดกลุ่มหน่อย"): วง OEE ซ้าย · ขวา 3 คอลัมน์ = แถว A · P · Q / แถว SPH Target · SPH Actual · Break Down */
-                <div style={{ flex: 1, display: 'flex', flexDirection: stack ? 'column' : 'row', gap: Math.round(14 * sc), alignItems: 'center' }}>
-                  <Ring value={k?.oee} size={Math.round(140 * sc)} stroke={Math.round(15 * sc)} tone={pctTone(k?.oee, tgt?.oee)} label={`%OEE · ${tr('เป้า')} ${fmt(tgt?.oee)}%`} />
-                  <div style={{ flex: 1, minWidth: 0, width: stack ? '100%' : undefined, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: Math.round(10 * sc), alignItems: 'center', alignContent: 'center', justifyItems: 'stretch' }}>
-                    <Apq name="Availability" value={k?.a} target={tgt?.a} sc={sc} />
-                    <Apq name="Performance" value={k?.p} target={tgt?.p} sc={sc} />
-                    <Apq name="Quality" value={k?.q} target={tgt?.q} sc={sc} />
-                    <Ring value={view.sph?.target} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(78 * sc)} stroke={8} unit="" digits={0} label="SPH Target" />
-                    <Ring value={view.sph?.actual} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(78 * sc)} stroke={8} unit="" digits={0}
+                /* รอบ 7 (รูปต้นแบบ user): ซ้าย = วง OEE + A / P / Q แนวตั้ง · ขวา = วง SPH Target / SPH Actual / Break Down แนวตั้ง */
+                <div style={{ flex: 1, display: 'grid', gridTemplateColumns: stack ? 'minmax(0, 1fr)' : 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: Math.round(16 * sc), alignItems: 'center' }}>
+                  <OeeStack oee={k?.oee} a={k?.a} p={k?.p} q={k?.q} tgt={tgt} size={Math.round(130 * sc)} />
+                  <div style={{ display: 'grid', gap: Math.round(12 * sc), alignContent: 'center' }}>
+                    <RingRow value={view.sph?.target} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(70 * sc)} stroke={8} unit="" digits={0} label="SPH Target" />
+                    <RingRow value={view.sph?.actual} max={Math.max(view.sph?.target || 0, view.sph?.actual || 0) || 1} size={Math.round(70 * sc)} stroke={8} unit="" digits={0}
                       tone={view.sph?.target ? (view.sph.actual >= view.sph.target ? 'green' : 'amber') : 'text'} label="SPH Actual" />
-                    <Ring value={view.breakdownMin} max={Math.max(60, view.breakdownMin || 0)} size={Math.round(78 * sc)} stroke={8} unit="" digits={0}
+                    <RingRow value={view.breakdownMin} max={Math.max(60, view.breakdownMin || 0)} size={Math.round(70 * sc)} stroke={8} unit="" digits={0}
                       tone={view.breakdownMin > 0 ? 'red' : 'green'} label={`Break Down (${tr('นาที')})`} />
                   </div>
                 </div>
@@ -347,17 +372,15 @@ export default function StdOeePanel({ site }) {
                             </div>
                           ))}
                         </div>
-                        {/* รอบ 6 (user "OEE เฉพาะงาน · รูปแบบเหมือนการ์ด OEE แต่เพิ่มข้อมูลงาน"): วง OEE ซ้าย · ขวา A · P · Q / ยอด-แผน · SPH · ข้อมูลงาน */}
-                        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                          <Ring value={jo?.oee != null ? jo.oee * 100 : null} size={96} stroke={11} tone={pctTone(jo?.oee != null ? jo.oee * 100 : null, tgt?.oee)} label="%OEE" />
-                          <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, alignItems: 'center' }}>
-                            <Apq name="Availability" value={jo?.A != null ? jo.A * 100 : null} target={tgt?.a} sc={0.8} />
-                            <Apq name="Performance" value={jo?.P != null ? jo.P * 100 : null} target={tgt?.p} sc={0.8} />
-                            <Apq name="Quality" value={jo?.Q != null ? jo.Q * 100 : null} target={tgt?.q} sc={0.8} />
-                            <Ring value={pct} size={70} stroke={8} digits={0} tone={pct >= 100 ? 'green' : 'blue'} label={tr('ยอด / แผน')} />
-                            <Ring value={sph} max={Math.max(n.sphTarget || 0, sph || 0) || 1} size={70} stroke={8} unit="" digits={0}
+                        {/* รอบ 7: รูปแบบเดียวกับการ์ด OEE (วง OEE + A / P / Q แนวตั้ง) · ขวา = ข้อมูลงาน (ยอด/แผน · SPH · รายละเอียด) */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: 14, alignItems: 'center' }}>
+                          <OeeStack oee={jo?.oee != null ? jo.oee * 100 : null} a={jo?.A != null ? jo.A * 100 : null} p={jo?.P != null ? jo.P * 100 : null}
+                            q={jo?.Q != null ? jo.Q * 100 : null} tgt={tgt} size={96} />
+                          <div style={{ display: 'grid', gap: 8, alignContent: 'center', minWidth: 0 }}>
+                            <RingRow value={pct} size={58} stroke={7} digits={0} tone={pct >= 100 ? 'green' : 'blue'} label={tr('ยอด / แผน')} />
+                            <RingRow value={sph} max={Math.max(n.sphTarget || 0, sph || 0) || 1} size={58} stroke={7} unit="" digits={0}
                               tone={n.sphTarget ? (sph >= n.sphTarget ? 'green' : 'amber') : 'text'} label={`SPH${n.sphTarget ? ` / ${tr('เป้า')} ${fmt(n.sphTarget, 0)}` : ''}`} />
-                            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '1px 6px', fontSize: 11.5, minWidth: 0 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '1px 8px', fontSize: 12, minWidth: 0 }}>
                               {info.map(([l, v]) => [<span key={`l${l}`} style={{ color: 'var(--text2)', whiteSpace: 'nowrap' }}>{l}</span>, <b key={`v${l}`} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</b>])}
                             </div>
                           </div>
