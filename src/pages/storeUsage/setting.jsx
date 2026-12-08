@@ -8,7 +8,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
-import NoticeBar from '../../components/NoticeBar';
 import PersonSelect from '../../components/PersonSelect';
 import CostCenterSelect from '../../components/CostCenterSelect';
 import ImageCropModal from '../../components/ImageCropModal';
@@ -18,27 +17,21 @@ import { uploadOpts } from '../../utils/storageUpload';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { fetchAllPages } from '../../utils/fetchByIds';
-import { stockStatus } from '../../utils/storeUsage';
+import { stockStatus, STOCK_STATUS_META } from '../../utils/storeUsage';
+import { toneVar } from '../../utils/statusTone';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
+import { card, inp, th, td, num, fmt, muted, mono, Notice as Note } from './suUi';
 
 export const SU_BUCKET = 'su-public';
 export const suImageUrl = (path) => (path ? supabase.storage.from(SU_BUCKET).getPublicUrl(path).data.publicUrl : null);
 
-const inp = { padding: '6px 9px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 };
-const th = { textAlign: 'left', padding: '7px 8px', fontSize: 12, color: 'var(--muted)', fontWeight: 800, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
-const td = { padding: '6px 8px', fontSize: 13, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
-const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d }));
-const muted = { fontSize: 12, color: 'var(--muted)' };
-const thumb = { width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border)' };
+/* สไตล์/ตัวจัดรูป/แถบแจ้ง = ./suUi.jsx · ป้ายสถานะ = STOCK_STATUS_META (08/12 · ห้ามประกาศซ้ำ) */
+const thumb = { width: 44, height: 44, borderRadius: 'var(--r-md)', objectFit: 'cover', border: '1px solid var(--border)' };
 const NoImg = () => <div style={{ ...thumb, display: 'grid', placeItems: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--bg2)' }}>{tr('ไม่มีรูป')}</div>;
 const imgCell = { ...td, width: 64, textAlign: 'center' };
 const imgBox = { display: 'flex', justifyContent: 'center' };
 const MAX_SHOWN = 300;
-const ST_LABEL = { over: 'เกิน MAX', short: 'หมด', risk: 'ต่ำกว่า MIN', wait_pr: 'ถึง MIN รอ PR', normal: 'ปกติ' };
-const ST_FILE = { over: 'Over', short: 'Short', risk: 'Risk', wait_pr: 'Wait PR', normal: 'Normal' };   // คำในชีตสโตร์ (สูตรเดียวกัน stockStatus)
-const Note = ({ tone = 'info', children }) => <NoticeBar tone={tone} style={{ marginBottom: 0 }}>{children}</NoticeBar>;
 
 /* ═════════════ วัสดุ + รูป ═════════════
    รูป 1:1 (ครอปสี่เหลี่ยม 640px webp) · รูปผูกกับ "รายการวัสดุ" (MAT) ⇒ ทุก CC ที่ใช้ MAT เดียวกันเห็นรูปเดียวกันเอง
@@ -165,7 +158,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
           onCancel={() => { setCrop(null); setTarget([]); }} onConfirm={(f) => { setCrop(null); if (f) upload(f); else setTarget([]); }} />
       )}
       {isStore && (
-        <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ ...card, padding: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <b style={{ fontSize: 13 }}>{tr('เลือกแล้ว')} {picked.size} {tr('รายการ')}</b>
           <button className="pg-btn primary" disabled={busy || !picked.size} onClick={() => startUpload([...picked])}>{tr('อัปรูปให้ที่เลือก (1:1)')}</button>
           <button className="pg-btn" disabled={busy || !pickedRows.some(r => r.image_path)} onClick={() => removeImg([...picked])}>{tr('ลบรูปที่เลือก')}</button>
@@ -177,11 +170,11 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
         </div>
       )}
       {cur && (
-        <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ ...card, padding: 12, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
           {cur.image_path ? <AttachImage url={suImageUrl(cur.image_path)} title={cur.name} alt={cur.name} maxHeight={140} lazy={false} /> : <div style={{ ...thumb, width: 140, height: 140, display: 'grid', placeItems: 'center', ...muted }}>{tr('ไม่มีรูป')}</div>}
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={{ fontWeight: 800 }}>{cur.name}</div>
-            <div style={muted}><span style={{ fontFamily: 'var(--font-mono, monospace)' }}>MAT {cur.mat_no}</span> · {cur.uom} · {tr('ราคา')} {fmt(cur.unit_price)}</div>
+            <div style={muted}><span style={{ ...mono }}>MAT {cur.mat_no}</span> · {cur.uom} · {tr('ราคา')} {fmt(cur.unit_price)}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {isStore && <button className="pg-btn primary" disabled={busy} onClick={() => startUpload([cur.id])}>{cur.image_path ? tr('เปลี่ยนรูป') : tr('เพิ่มรูป')}</button>}
               {isStore && cur.image_path && <button className="pg-btn" disabled={busy} onClick={() => removeImg([cur.id])}>{tr('ลบรูป')}</button>}
@@ -217,14 +210,14 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
                 </td>
               )}
               <td style={imgCell}><div style={imgBox}>{r.image_path ? <img src={suImageUrl(r.image_path)} alt={r.name} loading="lazy" style={thumb} /> : <NoImg />}</div></td>
-              <td style={td}><div style={{ fontWeight: 600 }}>{r.name}</div><div style={{ ...muted, fontSize: 11, fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.mat_no}{r.location ? ` · ${tr('ที่เก็บ')} ${r.location}` : ''}</div></td>
+              <td style={td}><div style={{ fontWeight: 600 }}>{r.name}</div><div style={{ ...muted, fontSize: 11, ...mono }}>MAT {r.mat_no}{r.location ? ` · ${tr('ที่เก็บ')} ${r.location}` : ''}</div></td>
               <td style={td}>{r.uom}</td>
-              <td style={num}>{r.unit_price == null ? <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่มีราคา')}</span> : fmt(r.unit_price)}</td>
+              <td style={num}>{r.unit_price == null ? <span style={{ color: toneVar('warn') }}>{tr('ยังไม่มีราคา')}</span> : fmt(r.unit_price)}</td>
               {(() => {
                 if (!use.map) return <><td style={{ ...num, color: 'var(--muted)' }}>{use.err ? '?' : '…'}</td><td style={{ ...num, color: 'var(--muted)' }}>{use.err ? '?' : '…'}</td></>;
                 const u = use.map.get(r.id);
                 return <>
-                  <td style={num} title={u ? u.ccs.join(', ') : ''}>{u ? u.ccs.length : <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่ผูก')}</span>}</td>
+                  <td style={num} title={u ? u.ccs.join(', ') : ''}>{u ? u.ccs.length : <span style={{ color: toneVar('warn') }}>{tr('ยังไม่ผูก')}</span>}</td>
                   <td style={num}>{u?.onHand == null ? '—' : `${fmt(u.onHand)} ${r.uom || ''}`}</td>
                 </>;
               })()}
@@ -324,15 +317,15 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
             return (
               <tr key={r.id} style={{ background: edit[r.id] ? 'var(--amber-dim)' : undefined }}>
                 <td style={{ ...cell, ...muted }}>{r.dept_label || '—'}</td>
-                <td style={{ ...cell, fontWeight: 600, fontFamily: 'var(--font-mono, monospace)' }}>{r.cost_center}</td>
-                <td style={{ ...cell, fontFamily: 'var(--font-mono, monospace)' }}>{r.su_items?.mat_no || '—'}</td>
+                <td style={{ ...cell, fontWeight: 600, ...mono }}>{r.cost_center}</td>
+                <td style={{ ...cell, ...mono }}>{r.su_items?.mat_no || '—'}</td>
                 <td style={cell}>{r.su_items?.name || '—'}</td>
                 <td style={cell}>{r.su_items?.uom || '—'}</td>
                 <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{r.su_items?.unit_price == null ? '—' : fmt(r.su_items.unit_price)}</td>
                 <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{can ? <input style={{ ...inp, width: 72, textAlign: 'right' }} type="number" min="0" value={mn} onChange={e => setVal(r, 'min', e.target.value)} aria-label="MIN" /> : fmt(r.min_qty)}</td>
                 <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{fmt(r.on_hand)}</td>
                 <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{can ? <input style={{ ...inp, width: 72, textAlign: 'right' }} type="number" min="0" value={mx} onChange={e => setVal(r, 'max', e.target.value)} aria-label="MAX" /> : fmt(r.max_qty)}</td>
-                <td style={{ ...cell, ...muted }}>{st ? `${ST_FILE[st] || st} · ${tr(ST_LABEL[st] || st)}` : '—'}</td>
+                <td style={{ ...cell, ...muted }}>{st ? `${STOCK_STATUS_META[st].file} · ${tr(STOCK_STATUS_META[st].label)}` : '—'}</td>
               </tr>
             );
           })}</tbody>
@@ -399,7 +392,7 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
       {all.err && <Note tone="bad">{tr('อ่านรายชื่อไม่สำเร็จ:')} {all.err}</Note>}
       <Note tone="info">{tr('CC ที่ยังไม่มีผู้เบิกในรายชื่อ = ทุกคนที่มีสิทธิ์ su:book และ CC อยู่ในขอบเขต เบิกได้ (ตามเดิม) · เพิ่มผู้เบิกคนแรกเมื่อไหร่ CC นั้นเริ่มจำกัดทันที · CC ที่ยังไม่แต่งตั้ง Admin = MAX/MIN แก้ได้ตามเดิม')}</Note>
       {canAddAny ? (
-        <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ ...card, padding: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span className="filter-label">{tr('Cost Center')}</span>
           <div style={{ minWidth: 220 }}><CostCenterSelect value={form.cc} onChange={({ code }) => setForm(f => ({ ...f, cc: code || '' }))} placeholder={tr('เลือก Cost Center')} /></div>
           <span className="filter-label">{tr('ชื่อ')}</span>

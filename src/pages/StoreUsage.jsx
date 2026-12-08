@@ -17,7 +17,6 @@ import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import CostCenterSelect from '../components/CostCenterSelect';
 import KpiTile from '../components/KpiTile';
-import NoticeBar from '../components/NoticeBar';
 import { ALL } from '../utils/filterLabels';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
@@ -26,14 +25,14 @@ import { canWriteScope, ccBlockText } from '../utils/ccScope';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { askConfirm } from '../utils/askConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
-import { toneVar, toneDim } from '../utils/statusTone';
+import { toneVar } from '../utils/statusTone';
 import { fetchAllPages } from '../utils/fetchByIds';
 import { loadDocForms } from '../utils/docForms';
 import { xlsxDocName } from '../utils/csvDoc';
 import { getWorkDate } from '../utils/workDate';
-import { dateLocale, tr } from '../utils/i18n';
+import { tr } from '../utils/i18n';
 import {
-  bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus,
+  STOCK_STATUS_META, DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus,
 } from '../utils/storeUsage';
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
 import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
@@ -44,47 +43,17 @@ import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUs
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
 import StoreDashboard from './storeUsage/dashboard';
 import ShopTab from './storeUsage/shop';
+import { card, inp, th, td as suTd, fmt, fmtTs, linkStyle, Chip, DocChip, Notice, ItemLabel } from './storeUsage/suUi';
+import FilterBar from '../components/FilterBar';
 
 /* 🎨 หน้าตาตาม UI-CONVENTIONS §6.35 / UI-STANDARD (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น"):
    การ์ดตัวเลข = <KpiTile> · แถบแจ้ง = <NoticeBar> · ปุ่ม = .pg-btn (ไม่มี emoji) · ชิปสถานะ = พื้น -dim แบบ /line-stock ·
    ชื่อรายการมาก่อนเลข MAT · ไม่เลือก CC = เห็นภาพรวมทุก CC ก่อน (กดแถวเพื่อลงไปที่ CC) */
-/* ป้ายไทย · ชื่อในวงเล็บ = คำในไฟล์ Stock Usage ของสโตร์ (สูตรเดียวกัน `stockStatus`) */
-const ST_META = {
-  over: { label: 'เกิน MAX', file: 'Over', tone: 'warn' }, short: { label: 'หมด', file: 'Short', tone: 'bad' },
-  risk: { label: 'ต่ำกว่า MIN', file: 'Risk', tone: 'bad' }, wait_pr: { label: 'ถึง MIN รอ PR', file: 'Wait PR', tone: 'warn' },
-  normal: { label: 'ปกติ', file: 'Normal', tone: 'good' },
-};
-const DOC_ST = {
-  draft: { label: 'ร่าง', tone: 'none' }, in_review: { label: 'รอเซ็น', tone: 'warn' }, approved: { label: 'อนุมัติแล้ว', tone: 'good' },
-  rejected: { label: 'ตีกลับ', tone: 'bad' }, issued: { label: 'จ่ายของแล้ว', tone: 'good' },
-};
 const CC_ITEM_COLS = 'id, cost_center, item_id, max_qty, min_qty, on_hand, dept_label, su_items(mat_no, name, uom, unit_price, kind, pack_qty, order_rule)';
 const AVG_MONTHS = 6;
-
-const inp = { padding: '6px 9px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 };
-const card = { border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', padding: 14 };
-const th = { textAlign: 'left', padding: '7px 8px', fontSize: 12, color: 'var(--muted)', fontWeight: 800, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
-const td = { padding: '6px 8px', fontSize: 13, borderBottom: '1px solid var(--border)', verticalAlign: 'top' };
+/* ชิป/ป้ายสถานะ/สไตล์ตาราง/ตัวจัดรูป = ของร่วมของโมดูล `./storeUsage/suUi.jsx` (08/12 · ห้ามประกาศซ้ำในหน้า) · ตารางในหน้านี้จัดชิดบน */
+const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d }));
-const fmtTs = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
-
-/* ชิปสถานะ = พื้น -dim + ตัวสี (หน้าตาเดียวกับชิปสถานะใน /line-stock) */
-function Chip({ tone = 'none', children, title }) {
-  return <span title={title} style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: toneDim(tone), color: toneVar(tone), whiteSpace: 'nowrap' }}>{children}</span>;
-}
-/* แถบแจ้ง = ของกลาง NoticeBar · 'none'/'good' ของหน้านี้ → info/ok */
-const NB_TONE = { none: 'info', good: 'ok', warn: 'warn', bad: 'bad' };
-const Notice = ({ tone = 'warn', children }) => <NoticeBar tone={NB_TONE[tone] || tone} style={{ marginBottom: 0 }}>{children}</NoticeBar>;
-const StatusChip = ({ st }) => (st ? <Chip tone={ST_META[st].tone} title={`${tr('ในไฟล์สโตร์:')} ${ST_META[st].file}`}>{tr(ST_META[st].label)}</Chip> : <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>);
-const DocChip = ({ st }) => <Chip tone={DOC_ST[st]?.tone}>{tr(DOC_ST[st]?.label || st)}</Chip>;
-/* ชื่อรายการมาก่อน · เลข MAT ตามหลัง (mono · มีคำว่า MAT นำ) — ลำดับเดียวกับ <MatLabel> ทั้งระบบ */
-const ItemLabel = ({ it, sub }) => (
-  <div>
-    <div style={{ fontWeight: 600 }}>{it?.name || '—'}</div>
-    <div style={{ fontSize: 11, color: 'var(--muted)' }}><span style={{ fontFamily: 'var(--font-mono, monospace)' }}>MAT {it?.mat_no || '—'}</span>{sub ? <> · {sub}</> : null}</div>
-  </div>
-);
 const KpiRow = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>{children}</div>;
 const byName = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'th');
 
@@ -205,7 +174,7 @@ export default function StoreUsage() {
   const showMonth = tab === 'edit' && (sec === 'booking' || sec === 'store');
   const showStatus = tab === 'edit' && sec === 'stock';
   const controls = (needCc || showMonth || showStatus) && (
-    <div className="filter-bar" style={{ marginBottom: 0 }}>
+    <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc']} onClear={stF ? () => setStF('') : undefined}>
       {needCc && (
         <>
           <span className="filter-label">{tr('Cost Center')}</span>
@@ -222,11 +191,11 @@ export default function StoreUsage() {
       {showStatus && (
         <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
           <option value="">{ALL.status}</option>
-          {Object.keys(ST_META).map(k => <option key={k} value={k}>{tr(ST_META[k].label)}</option>)}
+          {Object.keys(STOCK_STATUS_META).map(k => <option key={k} value={k}>{tr(STOCK_STATUS_META[k].label)}</option>)}
         </select>
       )}
-      {cc && needCc && members.err && <span style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านรายชื่อผู้เบิกไม่ได้ — ระบบฝั่งฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</span>}
-    </div>
+      {cc && needCc && members.err && <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('อ่านรายชื่อผู้เบิกไม่ได้ — ระบบฝั่งฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</span>}
+    </FilterBar>
   );
 
   return (
@@ -455,8 +424,8 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
         {bk?.sap_reserv_no && <span style={{ fontSize: 12 }}>SAP Reserv.No. <b>{bk.sap_reserv_no}</b></span>}
       </div>
       <KpiRow>
-        <KpiTile label={tr('สถานะใบ')} value={bk === undefined ? null : bk ? tr(DOC_ST[bk.status]?.label || bk.status) : tr('ยังไม่มีใบ')}
-          note={bk?.updated_at ? `${tr('แก้ล่าสุด')} ${fmtTs(bk.updated_at)}` : ' '} tone={bk ? (DOC_ST[bk.status]?.tone === 'none' ? undefined : DOC_ST[bk.status]?.tone) : undefined} />
+        <KpiTile label={tr('สถานะใบ')} value={bk === undefined ? null : bk ? tr(DOC_STATUS_META[bk.status]?.label || 'สถานะไม่รู้จัก') : tr('ยังไม่มีใบ')}
+          note={bk?.updated_at ? `${tr('แก้ล่าสุด')} ${fmtTs(bk.updated_at)}` : ' '} tone={bk ? (DOC_STATUS_META[bk.status]?.tone === 'none' ? undefined : DOC_STATUS_META[bk.status]?.tone) : undefined} />
         <KpiTile label={tr('ยอดรวมใบนี้')} value={bk ? fmt(total, 0) : null} unit={tr('บาท')} note={noPrice ? `${noPrice} ${tr('รายการยังไม่มีราคา (ไม่นับ)')}` : `${view.filter(v => Number(v.qty) > 0).length} ${tr('รายการที่สั่ง')}`} tone={noPrice ? 'warn' : undefined} />
         <KpiTile label={tr('งบเดือน')} value={budget === undefined || budget == null ? null : fmt(budget, 0)} unit={tr('บาท')}
           note={budget === undefined ? tr('อ่านงบไม่สำเร็จ') : bs.state === 'no_budget' ? tr('ยังไม่ได้ตั้งงบเดือนนี้') : `${tr('ใช้')} ${Math.round(bs.pct * 100)}%`}
@@ -467,7 +436,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
       {(err || stockErr) && <Notice tone="bad">{tr('โหลดใบจองไม่สำเร็จ:')} {err || stockErr}</Notice>}
       {late && <Notice tone="warn">{tr('เลยรอบจองของเดือนนี้แล้ว (จองวันที่ 1–7 ของเดือนก่อนหน้า) — ยังส่งได้ แต่สโตร์อาจสั่งของไม่ทัน')}</Notice>}
       {bk?.status === 'rejected' && <Notice tone="bad">{tr('ใบถูกตีกลับ:')} {bk.reject_reason || '—'} — {tr('แก้แล้วส่งใหม่ได้')}</Notice>}
-      {bk?.wf_instance_id && <div style={{ fontSize: 12 }}><Link to="/workflows">{tr('ดูสายเซ็นที่หน้าใบงาน (e-Workflow) →')}</Link></div>}
+      {bk?.wf_instance_id && <div style={{ fontSize: 12 }}><Link to="/workflows" style={linkStyle}>{tr('ดูสายเซ็นที่หน้าใบงาน (e-Workflow) →')}</Link></div>}
 
       {bk === undefined ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
         : bk === null ? (
@@ -496,7 +465,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                 {editable && <button className="pg-btn primary" disabled={busy} onClick={submit}>{tr('ส่งเข้าสายเซ็น')}</button>}
               </div>
               {bs.state !== 'no_budget' && (
-                <div style={{ height: 8, borderRadius: 99, background: 'var(--bg3)', overflow: 'hidden' }}>
+                <div style={{ height: 8, borderRadius: 'var(--r-pill)', background: 'var(--bg3)', overflow: 'hidden' }}>
                   <div style={{ width: `${Math.min(100, bs.pct * 100)}%`, height: '100%', background: toneVar(bs.state === 'over' ? 'bad' : bs.state === 'near' ? 'warn' : 'good') }} />
                 </div>
               )}
@@ -572,7 +541,7 @@ function RequestTab({ cc, canWrite, block, onShop }) {
       {/* 07/12 ขอเบิกใหม่ย้ายไปหน้า "เบิกสินค้า" (ตะกร้า) — ทางเดียว ไม่มีฟอร์มซ้ำ */}
       <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13 }}>{tr('ขอเบิกใหม่ = หยิบสินค้าใส่ตะกร้าที่หน้า เบิกสินค้า')}</span>
-        <button type="button" className="pg-btn primary" onClick={onShop} disabled={!canWrite} title={canWrite ? '' : block}>🛒 {tr('ไปหน้าเบิกสินค้า')}</button>
+        <button type="button" className="pg-btn primary" onClick={onShop} disabled={!canWrite} title={canWrite ? '' : block}>{tr('ไปหน้าเบิกสินค้า')}</button>
       </div>
       {err && <Notice tone="bad">{tr('โหลดใบขอเบิกไม่สำเร็จ:')} {err}</Notice>}
       {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
@@ -675,7 +644,7 @@ function StoreTab({ fullName, month }) {
                       <input style={{ ...inp, width: 130 }} value={reserv[b.id] ?? b.sap_reserv_no ?? ''} onChange={e => setReserv(x => ({ ...x, [b.id]: e.target.value }))} />
                       <button className="pg-btn" onClick={() => setNo(b)}>{tr('บันทึก')}</button>
                     </span>) : '—'}</td>
-                  <td style={td}>{b.status === 'approved' && <button className="pg-btn primary" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</button>}
+                  <td style={td}>{b.status === 'approved' && <button className="pg-btn sm" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</button>}
                     {b.status === 'issued' && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtTs(b.issued_at)}</span>}</td>
                 </tr>))}</tbody>
             </table>
@@ -691,7 +660,7 @@ function StoreTab({ fullName, month }) {
                 <td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>
                 <td style={td}>{(r.su_request_lines || []).map((l, i) => <div key={i}>{l.su_items?.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)', color: 'var(--muted)' }}>MAT {l.su_items?.mat_no}</span> × {fmt(l.qty)} {l.su_items?.uom}</div>)}</td>
                 <td style={td}>{r.reason}</td>
-                <td style={td}><button className="pg-btn primary" disabled={busy} onClick={() => issue('request', r)}>{tr('จ่ายของ')}</button></td>
+                <td style={td}><button className="pg-btn sm" disabled={busy} onClick={() => issue('request', r)}>{tr('จ่ายของ')}</button></td>
               </tr>))}</tbody>
           </table>
         </div>
@@ -794,7 +763,7 @@ function ImportExport({ fullName, onDone }) {
       ws['!cols'] = [18, 12, 44, 8, 10, 6, 12, 9, 7, 7, 13, 10].map(wch => ({ wch }));
       XLSX.utils.book_append_sheet(wb, ws, 'Stock Usage');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-        ['Stock Usage', `${tr('ส่งออก')} ${new Date().toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' })} ${tr('โดย')} ${fullName || '-'}`],
+        ['Stock Usage', `${tr('ส่งออก')} ${fmtTs(new Date())} ${tr('โดย')} ${fullName || '-'}`],
         ['คงเหลือ', 'ยอดที่ระบบคิด (รับจากสโตร์ − บันทึกใช้ ± ตรวจนับ)'],
         ['Status', 'เกิน MAX = Over · 0 = Short · ต่ำกว่า MIN = Risk · เท่ากับ MIN = Wait PR · นอกนั้น Normal'],
         ['ช่องว่าง', 'ยังไม่มีข้อมูล (ไม่ใช่ 0)'],

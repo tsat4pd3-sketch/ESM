@@ -6,24 +6,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import KpiTile from '../../components/KpiTile';
-import NoticeBar from '../../components/NoticeBar';
+import FilterBar from '../../components/FilterBar';
+import { ALL } from '../../utils/filterLabels';
 import { addMonthsKey } from '../../utils/storeUsage';
-import { dateLocale, tr } from '../../utils/i18n';
+import { tr } from '../../utils/i18n';
+import { th, td as suTd, muted, mono, fmt, fmtTs, Notice as Note, DocChip } from './suUi';
 
 const LIMIT = 1000;
-const th = { textAlign: 'left', padding: '7px 8px', fontSize: 12, color: 'var(--muted)', fontWeight: 800, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
-const td = { padding: '6px 8px', fontSize: 13, borderBottom: '1px solid var(--border)', verticalAlign: 'top' };
+/* สไตล์/ตัวจัดรูป/ชิป = ./suUi.jsx (08/12 · ห้ามประกาศซ้ำ) · ตารางประวัติจัดชิดบน */
+const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const muted = { fontSize: 12, color: 'var(--muted)' };
-const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d }));
-const fmtTs = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const signed = (n) => (Number(n) > 0 ? `+${fmt(n)}` : fmt(n));
-const Note = ({ tone = 'info', children }) => <NoticeBar tone={tone} style={{ marginBottom: 0 }}>{children}</NoticeBar>;
 
 export const TXN_KIND = {
   receive: 'สโตร์รับเข้า', issue: 'สโตร์จ่ายเข้าแผนก', use: 'แผนกบันทึกใช้', count_store: 'ตรวจนับสโตร์', count_cc: 'ตรวจนับแผนก',
 };
-const DOC_LABEL = { issued: 'จ่ายของแล้ว', rejected: 'ตีกลับ' };
 /** ช่วงเวลาของเดือน (ไทย) เป็น timestamptz — ขอบเขตเดือนตามเวลาไทย ไม่ใช่ UTC */
 const monthRange = (m) => [`${m}-01T00:00:00+07:00`, `${addMonthsKey(m, 1)}-01T00:00:00+07:00`];
 
@@ -63,13 +60,14 @@ export function TxnHistory({ cc, month, tick, q, onLoaded }) {
         <KpiTile label={tr('มูลค่าที่จ่าย (ตัดเข้า CC)')} value={loading ? null : fmt(issueValue, 0)} unit={tr('บาท')} note={noPrice ? `${noPrice} ${tr('ครั้งไม่มีราคา (ไม่นับ)')}` : ' '} tone={noPrice ? 'warn' : undefined} />
         <KpiTile label={tr('บันทึกใช้')} value={loading ? null : all.filter(r => r.kind === 'use').length} unit={tr('ครั้ง')} note=" " />
       </div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      {/* ตัวกรองชนิด = <FilterBar bare> (08/12 · เดิม select ใน div เปล่ายืดเต็มแถว 1514px) */}
+      <FilterBar bare style={{ marginBottom: 0 }} onClear={kind ? () => setKind('') : undefined}>
         <select value={kind} onChange={e => setKind(e.target.value)} aria-label={tr('ชนิด')}>
-          <option value="">{tr('ทุกชนิด')}</option>
+          <option value="">{ALL.kind}</option>
           {Object.entries(TXN_KIND).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}
         </select>
         <span style={muted}>{loading ? tr('กำลังโหลด…') : `${rows.length} ${tr('รายการ')}${rows.length < all.length ? ` (${tr('ตัวกรองซ่อน')} ${all.length - rows.length})` : ''}`}</span>
-      </div>
+      </FilterBar>
       {!loading && !rows.length ? <div style={muted}>{tr('ไม่มีความเคลื่อนไหวในเดือนนี้')}</div> : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -82,7 +80,7 @@ export function TxnHistory({ cc, month, tick, q, onLoaded }) {
               <tr key={r.id}>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtTs(r.created_at)}</td>
                 <td style={td}>{tr(TXN_KIND[r.kind] || r.kind)}{r.ref_kind ? <div style={{ ...muted, fontSize: 11 }}>{r.ref_kind === 'booking' ? tr('ตามใบจอง') : tr('ตามใบขอเบิก')}</div> : null}</td>
-                <td style={td}><div style={{ fontWeight: 600 }}>{r.su_items?.name || '—'}</div><div style={{ ...muted, fontSize: 11, fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.su_items?.mat_no} · {r.su_items?.uom}</div></td>
+                <td style={td}><div style={{ fontWeight: 600 }}>{r.su_items?.name || '—'}</div><div style={{ ...muted, ...mono, fontSize: 11 }}>MAT {r.su_items?.mat_no} · {r.su_items?.uom}</div></td>
                 <td style={td}>{r.cost_center || '—'}</td>
                 <td style={num}>{Number(r.store_delta) ? signed(r.store_delta) : '—'}</td>
                 <td style={num}>{Number(r.cc_delta) ? signed(r.cc_delta) : '—'}</td>
@@ -139,7 +137,7 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
                 <td style={td}>{r.doc === 'booking' ? `${tr('ใบจอง')} ${r.month}` : tr('ใบขอเบิก')}</td>
                 <td style={{ ...td, fontWeight: 600 }}>{r.cost_center}</td>
                 <td style={td}>{r.created_by_name || '—'}</td>
-                <td style={{ ...td, color: r.status === 'rejected' ? 'var(--red)' : 'var(--green)', fontWeight: 700 }}>{tr(DOC_LABEL[r.status] || r.status)}</td>
+                <td style={td}><DocChip st={r.status} /></td>
                 <td style={{ ...td, ...muted }}>{r.status === 'rejected' ? (r.reject_reason || '—') : (r.reason || '—')}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtTs(r.updated_at)}</td>
               </tr>))}</tbody>

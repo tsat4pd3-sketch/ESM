@@ -109,6 +109,24 @@ export function budgetState(total, budget) {
  * ยอด = คงเหลือต้นเดือนถัดไป (= สั่งซื้อเดือนนี้ + คงเหลือหลังเบิก) · ไม่รู้ยอด = null (ห้ามตีเป็น Short)
  */
 export const STOCK_STATUS = Object.freeze(['over', 'short', 'risk', 'wait_pr', 'normal']);
+/** 🏷️ ป้าย + โทนของสถานะสต็อก — **ที่เดียวของโมดูล** (08/12 · เดิมประกาศซ้ำ 4 ไฟล์ในหน้า)
+ *  `label` = ป้ายไทย (แปลด้วย tr() ตอนวาด) · `file` = คำในไฟล์ Stock Usage ของสโตร์ · `tone` = statusTone */
+export const STOCK_STATUS_META = Object.freeze({
+  over: { label: 'เกิน MAX', file: 'Over', tone: 'warn' },
+  short: { label: 'หมด', file: 'Short', tone: 'bad' },
+  risk: { label: 'ต่ำกว่า MIN', file: 'Risk', tone: 'bad' },
+  wait_pr: { label: 'ถึง MIN รอ PR', file: 'Wait PR', tone: 'warn' },
+  normal: { label: 'ปกติ', file: 'Normal', tone: 'good' },
+});
+/** 🏷️ ป้าย + โทนของสถานะใบ (ใบจอง `su_bookings` · ใบขอเบิก `su_requests`) — ที่เดียวของโมดูล
+ *  🔴 `approved` = ยังไม่ได้ของ ⇒ เหลือง "อนุมัติแล้ว รอจ่าย" (เดิมหน้า Edit เขียว · Dashboard เหลือง — ยุบเป็นชุดเดียว 08/12) */
+export const DOC_STATUS_META = Object.freeze({
+  draft: { label: 'ร่าง', tone: 'none' },
+  in_review: { label: 'รอเซ็น', tone: 'warn' },
+  approved: { label: 'อนุมัติแล้ว รอจ่าย', tone: 'warn' },
+  issued: { label: 'จ่ายของแล้ว', tone: 'good' },
+  rejected: { label: 'ตีกลับ', tone: 'bad' },
+});
 export function stockStatus({ onHand, max, min } = {}) {
   if (onHand === '' || onHand == null || !Number.isFinite(Number(onHand))) return null;
   const q = Number(onHand);

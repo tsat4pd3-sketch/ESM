@@ -16,24 +16,16 @@ import { checkWrite } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { fetchAllPages } from '../../utils/fetchByIds';
 import { lineValue, stockStatus } from '../../utils/storeUsage';
-import { toneDim, toneVar } from '../../utils/statusTone';
+import { toneVar } from '../../utils/statusTone';
 import useIsMobile from '../../utils/useIsMobile';
 import { tr } from '../../utils/i18n';
 import { suImageUrl } from './setting';
+import { card, inp, th as suTh, td, num, fmt, mono, linkBtn, linkStyle, StockChip } from './suUi';
 
 const COLS = 'id, cost_center, item_id, max_qty, min_qty, on_hand, dept_label, su_items(mat_no, name, uom, unit_price, order_rule, image_path)';
-const ST = {
-  over: { label: 'เกิน MAX', tone: 'warn' }, short: { label: 'หมด', tone: 'bad' }, risk: { label: 'ต่ำกว่า MIN', tone: 'bad' },
-  wait_pr: { label: 'ถึง MIN รอ PR', tone: 'warn' }, normal: { label: 'ปกติ', tone: 'good' },
-};
-const inp = { padding: '6px 9px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 };
-const card = { border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', padding: 14 };
-const th = { textAlign: 'left', padding: '7px 8px', fontSize: 12, color: 'var(--muted)', fontWeight: 800, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', background: 'var(--bg2)' };
-const td = { padding: '6px 8px', fontSize: 13, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
-const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d }));
-const thumb = { width: 40, height: 40, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border)', display: 'block' };
-const Chip = ({ st }) => (st ? <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: toneDim(ST[st].tone), color: toneVar(ST[st].tone), whiteSpace: 'nowrap' }}>{tr(ST[st].label)}</span> : <span style={{ color: 'var(--muted)' }}>—</span>);
+/* ป้ายสถานะ/สไตล์/ตัวจัดรูป = ./suUi.jsx (08/12 · ห้ามประกาศซ้ำ) · หัวตารางสินค้าทึบ (เลื่อนแล้วไม่โปร่ง) */
+const th = { ...suTh, background: 'var(--bg2)' };
+const thumb = { width: 40, height: 40, borderRadius: 'var(--r-md)', objectFit: 'cover', border: '1px solid var(--border)', display: 'block' };
 const cartKey = (cc) => `su_cart:${cc}`;
 const readCart = (cc) => { try { const v = JSON.parse(sessionStorage.getItem(cartKey(cc)) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 
@@ -130,7 +122,7 @@ export default function ShopTab({ cc, q, stF, canReq, reqBlock, canMove, moveBlo
         <b style={{ fontSize: 15 }}>🛒 {tr('ตะกร้าเบิก')}</b>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>CC {cc}</span>
         <span style={{ flex: 1 }} />
-        {lines.length > 0 && <button type="button" className="pg-btn" style={{ height: 26, fontSize: 12 }} onClick={() => setCart({})}>{tr('ล้าง')}</button>}
+        {lines.length > 0 && <button type="button" className="pg-btn sm" onClick={() => setCart({})}>{tr('ล้าง')}</button>}
       </div>
       {!lines.length ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีของในตะกร้า — กด "หยิบ" ที่รายการในตาราง')}</div> : (
         <div style={{ display: 'grid', gap: 8, maxHeight: isMobile ? 'none' : 360, overflowY: 'auto' }}>
@@ -142,7 +134,7 @@ export default function ShopTab({ cc, q, stF, canReq, reqBlock, canMove, moveBlo
                 <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 600 }}>{r.it.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono, monospace)' }}>MAT {r.it.mat_no}</div>
+                    <div style={{ ...mono, fontSize: 11, color: 'var(--muted)' }}>MAT {r.it.mat_no}</div>
                   </div>
                   <button type="button" className="pg-btn" style={{ height: 24, width: 24, padding: 0 }} onClick={() => drop(id)} aria-label={`${tr('เอาออก')} ${r.it.name}`}>✕</button>
                 </div>
@@ -164,9 +156,9 @@ export default function ShopTab({ cc, q, stF, canReq, reqBlock, canMove, moveBlo
       </div>
       {noPrice > 0 && <span style={{ fontSize: 11, color: toneVar('warn') }}>{noPrice} {tr('รายการยังไม่มีราคา (ไม่นับในยอด)')}</span>}
       <input style={{ ...inp, width: '100%' }} value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เหตุผลการเบิก เช่น ของหมด / งานด่วน (บังคับ)')} disabled={!canReq} />
-      <button type="button" className="pg-btn primary" style={{ height: 38, fontSize: 14 }} disabled={busy || !canReq || !picked.length} onClick={confirm}>{tr('ยืนยันเบิก')}</button>
+      <button type="button" className="pg-btn primary" disabled={busy || !canReq || !picked.length} onClick={confirm}>{tr('ยืนยันเบิก')}</button>
       {!canReq && reqBlock && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{reqBlock}</span>}
-      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยืนยันแล้ว = ใบขอเบิก → หัวหน้าอนุมัติ → สโตร์จ่าย')} · <Link to="?tab=edit&sec=request">{tr('ดูใบขอเบิก')}</Link></span>
+      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยืนยันแล้ว = ใบขอเบิก → หัวหน้าอนุมัติ → สโตร์จ่าย')} · <Link to="?tab=edit&sec=request" style={linkStyle}>{tr('ดูใบขอเบิก')}</Link></span>
     </div>
   );
 
@@ -179,7 +171,7 @@ export default function ShopTab({ cc, q, stF, canReq, reqBlock, canMove, moveBlo
           <div style={{ ...card, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
             {sel.it.image_path ? <AttachImage url={suImageUrl(sel.it.image_path)} title={sel.it.name} alt={sel.it.name} maxHeight={120} lazy={false} /> : null}
             <div style={{ display: 'grid', gap: 6, flex: 1, minWidth: 220 }}>
-              <div style={{ fontWeight: 800 }}>{sel.it.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}>MAT {sel.it.mat_no}</span>
+              <div style={{ fontWeight: 800 }}>{sel.it.name} · <span style={{ ...mono, fontWeight: 600 }}>MAT {sel.it.mat_no}</span>
                 <span style={{ color: 'var(--muted)', fontWeight: 600 }}> ({tr('คงเหลือ')} {fmt(sel.on_hand)} {sel.it.uom})</span></div>
               {canMove ? (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -215,9 +207,9 @@ export default function ShopTab({ cc, q, stF, canReq, reqBlock, canMove, moveBlo
                         {r.it.image_path ? <img src={suImageUrl(r.it.image_path)} alt={r.it.name} loading="lazy" style={thumb} />
                           : <div style={{ ...thumb, display: 'grid', placeItems: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--bg2)' }}>{tr('ไม่มีรูป')}</div>}
                       </div></td>
-                      <td style={{ ...td, fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'nowrap' }}>{r.it.mat_no}</td>
+                      <td style={{ ...td, ...mono, whiteSpace: 'nowrap' }}>{r.it.mat_no}</td>
                       <td style={td}>
-                        <button type="button" onClick={() => { setSel(r); setMvQty(''); }} style={{ all: 'unset', cursor: 'pointer', fontWeight: 600 }}>{r.it.name || '—'}</button>
+                        <button type="button" onClick={() => { setSel(r); setMvQty(''); }} style={{ ...linkBtn, color: 'var(--text)', fontWeight: 600 }}>{r.it.name || '—'}</button>
                         {r.it.order_rule && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.it.order_rule}</div>}
                       </td>
                       <td style={td}>{r.it.uom}</td>
@@ -225,10 +217,10 @@ export default function ShopTab({ cc, q, stF, canReq, reqBlock, canMove, moveBlo
                       <td style={num}>{fmt(r.min_qty)}</td>
                       <td style={{ ...num, fontWeight: 800 }}>{fmt(r.on_hand)}</td>
                       <td style={num}>{fmt(r.max_qty)}</td>
-                      <td style={td}><Chip st={r.st} /></td>
+                      <td style={td}><StockChip st={r.st} /></td>
                       <td style={{ ...td, textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {inCart ? <Stepper value={cart[r.item_id]} onChange={v => setQty(r.item_id, v)} disabled={busy} />
-                          : <button type="button" className="pg-btn primary" style={{ height: 28 }} disabled={!canReq} title={canReq ? '' : reqBlock}
+                          : <button type="button" className="pg-btn sm" disabled={!canReq} title={canReq ? '' : reqBlock}
                             onClick={() => setQty(r.item_id, 1)}>{tr('หยิบ')} +</button>}
                       </td>
                     </tr>
