@@ -30,7 +30,6 @@ export function isWorkingDayFrom(dayTypeMap, workDate) {
 /* ── ทะเบียนกลางระดับโมดูล (ambient) — `companyCalendar.loadCompanyCalendar()` เป็นคนป้อน ── */
 let ambient = null;
 export function setDayTypeMap(map) { ambient = map || null; }
-export function dayTypeMapSync() { return ambient; }
 
 /** ใช้ทะเบียนกลาง · ปฏิทินยังไม่โหลด = `null` (ไม่รู้) */
 export function isWorkingDay(workDate) { return isWorkingDayFrom(ambient, workDate); }

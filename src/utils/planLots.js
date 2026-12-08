@@ -22,7 +22,6 @@ import { pairLoadTotal } from './pairTotals.js';
 import { sequenceSetup, orderByDieHeight } from './pressSetup.js';
 import { orderInQty } from './monitorSystem.js';
 
-export const LOT_STATUSES = ['planned', 'started', 'done', 'cancelled'];
 
 /* 🔴 ตัวเลขที่อ่านไม่ได้ต้องขึ้น "—" **ห้ามพ่น `NaN` ออกจอ** (เจอจริงในจอทดสอบ 30/09 · 8 จุด)
    `Number(undefined).toLocaleString()` = "NaN" ซึ่งดูเหมือนระบบพัง ทั้งที่ความจริงคือข้อมูลไม่ครบ */

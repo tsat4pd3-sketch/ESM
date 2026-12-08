@@ -7,6 +7,7 @@ import { supabase } from '../supabaseClient';
    ซึ่งเป็นบั๊กคลาสเดียวกับที่เพิ่งแก้ไป 13/10 (ไลน์ลูกไม่ตกทอดกะจากไลน์แม่) */
 import { staffGroupOf, STAFF_KINDS, STAFF_SHOPFLOOR } from '../utils/staffKind';
 import { UserContext } from '../App';
+import { canWriteLine } from '../utils/writeScope';   // 🔐 ชั้น ③ ตอนบันทึกกะ (13/11)
 import { can, canDelete } from '../utils/permissions';
 import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyIds } from '../utils/lineHierarchy';
@@ -23,6 +24,8 @@ import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
 import Page from '../components/Page';
 import { DeleteButton } from '../components/IconButton';
+import { tr, dateLocale } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
 function getWeekDates(refDate) {
   const d = new Date(refDate);
   const day = d.getDay();
@@ -42,7 +45,7 @@ function toDateStr(d) {
 }
 
 export default function ShiftOrganize() {
-  const { role, lineId: userLineId, sections: scopeSecs = [], section: mySection, scopeIdx } = useContext(UserContext);
+  const { role, lineId: userLineId, sections: scopeSecs = [], section: mySection, scopeIdx, allUnits, respCostCenters, writeUnits } = useContext(UserContext);
   const canEdit = can('shift_schedule', 'edit', role);
   // 🏢 แก้ตารางกะ "หน่วยงานสนับสนุน" แยกคีย์ได้ — หัวหน้าทีมช่างตั้งกะแผนกตัวเองได้
   // โดยไม่ได้สิทธิ์แตะกะไลน์ผลิต/override รายคน/ยุบกะ (migration 20260820_shift_schedule_edit_dept)
@@ -295,6 +298,17 @@ export default function ShiftOrganize() {
       const pid = parentIdOf(l.id);
       if (pid != null && !manualOf(l.id) && pending[pid] !== undefined) affected.add(l.id);
     });
+    /* 🔐 ชั้น ③ (13/11 · audit P1-5): "เห็นไลน์" ≠ "ตั้งกะไลน์นั้นได้" — เขียนเฉพาะไลน์ในขอบเขตรายคน
+       (บ้าน · CC · มอบหมาย · ใบผ่าน) · ไลน์ที่ถูกตัดต้องเขียนบนจอ ห้ามเงียบ (ฝั่ง DB ยังเป็น has_perm อย่างเดียว = known gap) */
+    const wCtx = { role, section: mySection, sections: scopeSecs, allUnits, respCostCenters, scopeIdx, writeUnits };
+    const blockedLines = [];
+    [...affected].forEach(id => {
+      const l = lines.find(x => Number(x.id) === Number(id));
+      if (!canWriteLine(wCtx, l?.name, lines).ok) { affected.delete(id); blockedLines.push(l?.name || `#${id}`); }
+    });
+    if (blockedLines.length) {
+      toast.error(`${tr("ไม่บันทึกกะของ")} ${blockedLines.length} ${tr("ไลน์ที่อยู่นอกส่วนงานที่คุณดูแล")}: ${blockedLines.slice(0, 4).join(' · ')}${blockedLines.length > 4 ? ' …' : ''} (${tr("ดูได้ แต่ตั้งกะไม่ได้")})`);
+    }
     // Apply the same team to every day of the selected week
     const rows = [];
     affected.forEach(id => {
@@ -324,7 +338,7 @@ export default function ShiftOrganize() {
     let failed = false;
     if (rows.length) {
       const { error } = await supabase.from('shift_schedules').upsert(rows, { onConflict: 'work_date,line_id' });
-      if (error) { failed = true; toast.error('บันทึกกะไลน์ผลิตไม่สำเร็จ: ' + error.message); }
+      if (error) { failed = true; toast.error((tr('บันทึกกะไลน์ผลิตไม่สำเร็จ') + ': ') + error.message); }
     }
     if (deptRowsToSave.length) {
       const { error } = await supabase.from('shift_schedules').upsert(deptRowsToSave, { onConflict: 'work_date,dept_name' });
@@ -332,8 +346,8 @@ export default function ShiftOrganize() {
         failed = true;
         // 42703 = ยังไม่ได้ apply migration 20260811_shift_schedule_department — ต้องบอกให้ชัด ห้ามเงียบ
         toast.error(error.code === '42703'
-          ? 'ยังตั้งกะระดับหน่วยงานไม่ได้ — ยังไม่ได้ apply migration 20260811_shift_schedule_department (แจ้ง admin)'
-          : 'บันทึกกะหน่วยงานไม่สำเร็จ: ' + error.message);
+          ? tr("ยังตั้งกะระดับหน่วยงานไม่ได้ — ยังไม่ได้ apply migration 20260811_shift_schedule_department (แจ้ง admin)")
+          : (tr('บันทึกกะหน่วยงานไม่สำเร็จ') + ': ') + error.message);
       }
     }
     if (!failed) fetchSchedules();
@@ -350,18 +364,18 @@ export default function ShiftOrganize() {
       reason:      ovrReason || null,
       created_by:  userData?.user?.id,
     }], { onConflict: 'work_date,employee_id' });
-    if (error) toast.error('เกิดข้อผิดพลาด: ' + error.message);
+    if (error) toast.error((tr('เกิดข้อผิดพลาด') + ': ') + error.message);
     else { setShowOvrModal(false); setOvrEmpId(''); setOvrReason(''); fetchOverrides(); }
   };
 
   const handleDeleteOverride = async (id) => {
     /* ด่านชั้นที่ 2 — "ปุ่มถูกซ่อนอยู่แล้ว" ไม่ใช่ด่าน (กฎเหล็กข้อ 10: สมมติฐานเรื่องสิทธิ์มีอายุ) */
-    if (!canDel) return toast.error('บัญชีนี้ไม่มีสิทธิ์ลบรายการเปลี่ยนกะ');
-    if (!confirm('ยืนยันลบรายการเปลี่ยนกะรายบุคคลนี้?')) return;
+    if (!canDel) return toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ลบรายการเปลี่ยนกะ"));
+    if (!await askConfirm(tr("ยืนยันลบรายการเปลี่ยนกะรายบุคคลนี้?"))) return;
     /* 🔴 เดิมใช้ checkWrite = RLS ปฏิเสธ DELETE แล้วเงียบ (0 แถว ไม่มี error) ⇒ แถวยังอยู่
        แต่ไม่มีใครรู้ · ตัวลบ "เหตุการณ์ยุบกะ" ข้างล่างนับแถวถูกอยู่แล้ว — 2 ตัวในไฟล์เดียวกัน
        ทำไม่เหมือนกัน (QC 06/10) */
-    checkWriteRows(await supabase.from('shift_overrides').delete().eq('id', id).select('id'), 'ลบ override กะ');
+    checkWriteRows(await supabase.from('shift_overrides').delete().eq('id', id).select('id'), tr("ลบ override กะ"));
     fetchOverrides();
   };
 
@@ -390,7 +404,7 @@ export default function ShiftOrganize() {
       created_by:   userData?.user?.id,
     };
     const { error } = await supabase.from('shift_merge_events').insert([payload]);
-    if (error) toast.error('เกิดข้อผิดพลาด: ' + error.message);
+    if (error) toast.error((tr('เกิดข้อผิดพลาด') + ': ') + error.message);
     else {
       setShowMergeModal(false);
       setMrgSection(''); setMrgLineId(''); setMrgReason('');
@@ -399,10 +413,10 @@ export default function ShiftOrganize() {
   };
 
   const handleDeleteMergeEvent = async (id) => {
-    if (!canDel) return toast.error('บัญชีนี้ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ');
-    if (!confirm('ยืนยันลบเหตุการณ์ยุบกะนี้?')) return;
+    if (!canDel) return toast.error(tr("บัญชีนี้ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ"));
+    if (!await askConfirm(tr("ยืนยันลบเหตุการณ์ยุบกะนี้?"))) return;
     checkWriteRows(await supabase.from('shift_merge_events').delete().eq('id', id).select('id'),
-      'ลบเหตุการณ์ยุบกะ', { zeroMsg: 'ลบไม่ติด (0 แถว) — ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ หรือถูกลบไปแล้ว' });
+      tr("ลบเหตุการณ์ยุบกะ"), { zeroMsg: tr("ลบไม่ติด (0 แถว) — ไม่มีสิทธิ์ลบเหตุการณ์ยุบกะ หรือถูกลบไปแล้ว") });
     fetchMergeEvents();
   };
 
@@ -463,17 +477,17 @@ export default function ShiftOrganize() {
   const nextWeek = () => { const d = new Date(weekRef); d.setDate(d.getDate() + 7); setWeekRef(d); };
   const goToday  = () => setWeekRef(new Date());
 
-  const fmtDate = (d) => d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+  const fmtDate = (d) => d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 
   return (
     <Page>
       {/* Header — PageHeader เว้นที่ให้ 🔔 (fixed top-right) เอง ไม่ทับปุ่ม 💾 บันทึก */}
-      <PageHeader title="ตารางกะการทำงาน" icon="🗓"
+      <PageHeader title={tr('ตารางกะการทำงาน')} icon="🗓"
         actions={(canEdit || canEditDept) && pendingCount > 0 ? (
           <button type="button" className="pg-btn primary"
             onClick={handleSave}
             disabled={isSaving}>
-            {isSaving ? 'กำลังบันทึก...' : `บันทึก (${pendingCount} รายการ)`}
+            {isSaving ? tr("กำลังบันทึก...") : `${tr("บันทึก")} (${pendingCount} ${tr("รายการ")})`}
           </button>
         ) : null} />
 
@@ -483,37 +497,36 @@ export default function ShiftOrganize() {
            คนเลยเข้าใจว่าระบบพัง/ทำไม่เสร็จ = ความล้มเหลวแบบเงียบ) */}
       {!canEdit && canEditDept && (
         <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 14, fontSize: 12.5, lineHeight: 1.65 }}>
-          🏢 <b>บัญชีนี้แก้ได้เฉพาะตาราง “หน่วยงานสนับสนุน”</b>{myUnit ? <> — เฉพาะหน่วยงาน <b>{mySection}</b></> : ''} (ตารางล่าง) — ตารางกะไลน์ผลิตด้านบนดูได้อย่างเดียว
+          🏢 <b>{tr('บัญชีนี้แก้ได้เฉพาะตาราง “หน่วยงานสนับสนุน”')}</b>{myUnit ? <> {tr('— เฉพาะหน่วยงาน')} <b>{mySection}</b></> : ''} ({tr("ตารางล่าง) — ตารางกะไลน์ผลิตด้านบนดูได้อย่างเดียว")}
           <div style={{ color: 'var(--text2)', marginTop: 3 }}>
-            {!myUnit && <>ยังไม่ได้ตั้ง “หน่วยงาน” ให้บัญชีนี้ → แก้ได้ทุกหน่วยงานที่เห็น ·
-              ถ้าต้องการจำกัดเฉพาะหน่วยงานตัวเอง ให้ admin ตั้งช่องส่วนงานที่ <b>/add-user</b><br /></>}
-            ถ้าต้องแก้กะไลน์ผลิต/override รายคน/ยุบกะด้วย ให้ admin เปิดสิทธิ์{' '}
-            <code>shift_schedule:edit</code> ให้ role <b>{roleLabel(role)}</b> เพิ่ม
+            {!myUnit && <>{tr("ยังไม่ได้ตั้ง “หน่วยงาน” ให้บัญชีนี้ → แก้ได้ทุกหน่วยงานที่เห็น · ถ้าต้องการจำกัดเฉพาะหน่วยงานตัวเอง ให้ admin ตั้งช่องส่วนงานที่")} <b>/add-user</b><br /></>}
+            {tr("ถ้าต้องแก้กะไลน์ผลิต/override รายคน/ยุบกะด้วย ให้ admin เปิดสิทธิ์")}{' '}
+            <code>shift_schedule:edit</code> {tr('ให้ role')} <b>{roleLabel(role)}</b> {tr("เพิ่ม")}
           </div>
         </div>
       )}
-      <ReadOnlyNote show={!canEditDept} role={role} what="แก้ตารางกะ"
+      <ReadOnlyNote show={!canEditDept} role={role} what={tr("แก้ตารางกะ")}
         permKey="shift_schedule:edit, shift_schedule:edit_dept"
-        hint="ค่าตั้งต้นของระบบให้เฉพาะ ผู้ดูแลระบบ / สิทธิ์ทั้งฝ่าย / สิทธิ์ระดับส่วน — role ที่เพิ่มเข้าระบบทีหลัง (เช่น ซ่อมบำรุง) จะยังไม่มีสิทธิ์นี้จนกว่าจะติ๊กเปิดเอง · edit_dept = แก้ได้เฉพาะตารางหน่วยงานสนับสนุน ไม่แตะกะไลน์ผลิต" />
+        hint={tr('ค่าตั้งต้นของระบบให้เฉพาะ ผู้ดูแลระบบ / สิทธิ์ทั้งฝ่าย / สิทธิ์ระดับส่วน — role ที่เพิ่มเข้าระบบทีหลัง (เช่น ซ่อมบำรุง) จะยังไม่มีสิทธิ์นี้จนกว่าจะติ๊กเปิดเอง · edit_dept = แก้ได้เฉพาะตารางหน่วยงานสนับสนุน ไม่แตะกะไลน์ผลิต')} />
       {/* ── ตารางกะไลน์ผลิต ── */}
 
       {/* Week Navigator */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
         <button type="button" className="pg-btn sm pg-btn-icon" onClick={prevWeek}>‹</button>
-        <button type="button" className="pg-btn sm" onClick={goToday} >วันนี้</button>
+        <button type="button" className="pg-btn sm" onClick={goToday} >{tr('วันนี้')}</button>
         <button type="button" className="pg-btn sm pg-btn-icon" onClick={nextWeek}>›</button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', border: '1px solid var(--border2)' }}>
-          <span style={{ fontSize: 11, color: 'var(--muted)' }}>สัปดาห์</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border2)' }}>
+          <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('สัปดาห์')}</span>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>
-            จ. {fmtDate(weekDates[0])} — อา. {fmtDate(weekDates[6])}
+            {tr("จ.")} {fmtDate(weekDates[0])} {tr('— อา.')} {fmtDate(weekDates[6])}
           </span>
         </div>
         {/* เติมกะล่วงหน้าจากรอบสลับที่ตั้งไว้จริง — ระบบเสนอ คนกดยืนยัน (ดู ShiftAutoFillModal) */}
         {canEditDept && (
           <button type="button" className="pg-btn sm" onClick={() => setShowAutoFill(true)}
-            title="ต่อรอบสลับกะที่ตั้งไว้แล้วไปข้างหน้า — ไม่ทับสัปดาห์ที่ตั้งไว้ และต้องดู preview ก่อนยืนยัน"
+            title={tr('ต่อรอบสลับกะที่ตั้งไว้แล้วไปข้างหน้า — ไม่ทับสัปดาห์ที่ตั้งไว้ และต้องดู preview ก่อนยืนยัน')}
            >
-            เติมกะล่วงหน้า
+            {tr('เติมกะล่วงหน้า')}
           </button>
         )}
       </div>
@@ -537,20 +550,20 @@ export default function ShiftOrganize() {
           border: `1px solid ${noShiftPeople ? 'var(--red-line)' : 'var(--amber-line)'}`,
           fontSize: 12.5, color: noShiftPeople ? 'var(--red)' : 'var(--amber)',
         }}>
-          ⚠️ <strong>{noShiftLines.length} ไลน์ยังไม่มีกะในสัปดาห์นี้</strong>
-          {noShiftPeople > 0 && <> — กระทบ <strong>{noShiftPeople} คน</strong> (กะไม่ขึ้นในใบเช็คชื่อ · กำลังคนนับเป็น 0)</>}
+          ⚠️ <strong>{noShiftLines.length} {tr('ไลน์ยังไม่มีกะในสัปดาห์นี้')}</strong>
+          {noShiftPeople > 0 && <> {tr('— กระทบ')} <strong>{noShiftPeople} {tr('คน')}</strong> {tr('(กะไม่ขึ้นในใบเช็คชื่อ · กำลังคนนับเป็น 0)')}</>}
           <div style={{ marginTop: 5, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {noShiftLines.map(l => (
               <span key={l.id} style={{
                 padding: '2px 8px', borderRadius: 'var(--r-pill)', fontSize: 11.5, fontWeight: 700,
-                background: 'var(--bg3)', border: '1px solid var(--border)',
+                background: 'var(--bg3-surf)', border: '1px solid var(--border)',
                 color: l.n ? 'var(--red)' : 'var(--muted)',
-              }}>{l.name}{l.n ? ` · ${l.n} คน` : ' · ไม่มีพนักงาน'}</span>
+              }}>{l.name}{l.n ? ` · ${l.n} ${tr("คน")}` : tr(" · ไม่มีพนักงาน")}</span>
             ))}
           </div>
           <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--muted)' }}>
-            กด <b>+ กำหนด</b> ที่แถวนั้น หรือ <b>เติมกะล่วงหน้า</b> — ไลน์ที่สร้างใหม่หลังเติมตารางไปแล้ว จะไม่มีแถวของตัวเอง
-            {' '}· ไลน์ลูกที่ขึ้น <b>↳ ตามไลน์แม่</b> ถือว่ามีกะแล้ว ไม่อยู่ในลิสต์นี้
+            {tr("กด")} <b>{tr('+ กำหนด')}</b> {tr('ที่แถวนั้น หรือ')} <b>{tr('เติมกะล่วงหน้า')}</b> — {tr("ไลน์ที่สร้างใหม่หลังเติมตารางไปแล้ว จะไม่มีแถวของตัวเอง")}
+            {' '}{tr('· ไลน์ลูกที่ขึ้น')} <b>{tr('↳ ตามไลน์แม่')}</b> {tr("ถือว่ามีกะแล้ว ไม่อยู่ในลิสต์นี้")}
           </div>
         </div>
       )}
@@ -560,11 +573,11 @@ export default function ShiftOrganize() {
         <table>
           <thead>
             <tr>
-              <th style={{ minWidth: 180 }}>ไลน์ผลิต</th>
+              <th style={{ minWidth: 180 }}>{tr('ไลน์ผลิต')}</th>
               <th style={{ minWidth: 80 }}>Section</th>
-              <th style={{ textAlign: 'center', minWidth: 130 }}>กะเช้า</th>
-              <th style={{ textAlign: 'center', minWidth: 130 }}>กะดึก</th>
-              {canEdit && <th style={{ textAlign: 'center', minWidth: 90 }}>จัดการ</th>}
+              <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะเช้า')}</th>
+              <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะดึก')}</th>
+              {canEdit && <th style={{ textAlign: 'center', minWidth: 90 }}>{tr('จัดการ')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -579,13 +592,13 @@ export default function ShiftOrganize() {
                 <tr key={line.id}>
                   <td style={{ fontWeight: 600, fontSize: 14 }}>
                     {line.name}
-                    {following && team && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} title={`ตามไลน์แม่ (${parentName})`}>↳ ตามไลน์แม่</span>}
-                    {isChild && !following && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }} title="ตั้งกะเอง ไม่ตามไลน์แม่">✎ แก้เอง</span>}
+                    {following && team && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} title={`${tr("ตามไลน์แม่")} (${parentName})`}>{tr('↳ ตามไลน์แม่')}</span>}
+                    {isChild && !following && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }} title={tr('ตั้งกะเอง ไม่ตามไลน์แม่')}>{tr('✎ แก้เอง')}</span>}
                     {/* 🔴 ไม่มีกะ + มีคนอยู่ = คนกลุ่มนั้นกะไม่ขึ้นทั้งใบเช็คชื่อ/กำลังคน — ต้องเห็นที่แถว ไม่ใช่แค่ขีด — */}
                     {!team && (empCountByLine[line.id] || 0) > 0 && (
                       <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: 'var(--red)' }}
-                        title="ไลน์นี้ยังไม่มีกะในสัปดาห์นี้ และไม่มีไลน์แม่ให้ตกทอด ⇒ พนักงานกลุ่มนี้จะไม่มีกะ">
-                        ⚠️ ไม่มีกะ · {empCountByLine[line.id]} คน
+                        title={tr('ไลน์นี้ยังไม่มีกะในสัปดาห์นี้ และไม่มีไลน์แม่ให้ตกทอด ⇒ พนักงานกลุ่มนี้จะไม่มีกะ')}>
+                        ⚠️ {tr("ไม่มีกะ")} · {empCountByLine[line.id]} {tr("คน")}
                       </span>
                     )}
                   </td>
@@ -604,7 +617,7 @@ export default function ShiftOrganize() {
                         Team {team}
                       </span>
                     ) : (
-                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>ยังไม่กำหนด</span>
+                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่กำหนด')}</span>
                     )}
                   </td>
                   <td style={{ textAlign: 'center' }}>
@@ -634,12 +647,12 @@ export default function ShiftOrganize() {
                           cursor: 'pointer',
                         }}
                       >
-                        {team ? 'สลับ' : '+ กำหนด'}
+                        {team ? tr('สลับ') : tr('+ กำหนด')}
                       </button>
                       {isChild && !following && (
-                        <button type="button" className="pg-btn sm" onClick={() => resetToParent(line.id)} title="กลับไปใช้กะตามไลน์แม่"
+                        <button type="button" className="pg-btn sm" onClick={() => resetToParent(line.id)} title={tr('กลับไปใช้กะตามไลน์แม่')}
                           style={{ marginLeft: 6 }}>
-                          ตามแม่
+                          {tr('ตามแม่')}
                         </button>
                       )}
                     </td>
@@ -653,9 +666,9 @@ export default function ShiftOrganize() {
 
       {canEdit && (
         <InfoMore size={11} style={{ marginBottom: 24, padding: '0 4px' }} id="so_help"
-          lead={<>กด ⇄ สลับ แล้วกด 💾 บันทึก — มีผลทุกวันในสัปดาห์ (จันทร์–อาทิตย์)</>}>
-          <b>ตั้งกะที่ไลน์แม่แล้วไลน์ลูกวิ่งตามอัตโนมัติ</b> (↳ ตามไลน์แม่)
-          <br />สลับกะที่ไลน์ลูกเอง = ✎ แก้เอง (ไม่ตามแม่แล้ว) · กด "↳ ตามแม่" เพื่อกลับไปตามไลน์แม่
+          lead={<>{tr('กด ⇄ สลับ แล้วกด 💾 บันทึก — มีผลทุกวันในสัปดาห์ (จันทร์–อาทิตย์)')}</>}>
+          <b>{tr('ตั้งกะที่ไลน์แม่แล้วไลน์ลูกวิ่งตามอัตโนมัติ')}</b> (↳ {tr("ตามไลน์แม่")})
+          <br />{tr("สลับกะที่ไลน์ลูกเอง = ✎ แก้เอง (ไม่ตามแม่แล้ว) · กด \"↳ ตามแม่\" เพื่อกลับไปตามไลน์แม่")}
         </InfoMore>
       )}
 
@@ -663,23 +676,23 @@ export default function ShiftOrganize() {
       {deptRows.length > 0 && (
         <>
           <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text2)' }}>
-            หน่วยงานสนับสนุน (ตั้งกะทั้งแผนก)
+            {tr('หน่วยงานสนับสนุน (ตั้งกะทั้งแผนก)')}
           </h3>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 12, padding: '0 2px' }}>
-            พนักงานที่ไม่ได้ผูกกับไลน์ผลิต (ช่างซ่อมบำรุง · QA · คลัง) หมุน A/B พร้อมกันทั้งแผนก
-            {deptNoLineTotal > 0 && <> · ตอนนี้มี <b style={{ color: 'var(--amber)' }}>{deptNoLineTotal} คน</b> ที่ยังไม่มีกะเพราะไม่ได้ผูกไลน์</>}
-            {' '}· คนที่ไม่หมุนกะให้ตั้งเป็น <b>Team C</b> (เข้ากะเช้าตลอด)
-            {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>บัญชีนี้แก้ได้เฉพาะ 🏠 {mySection}</b> หน่วยงานอื่นดูได้อย่างเดียว</>}
+            {tr("พนักงานที่ไม่ได้ผูกกับไลน์ผลิต (ช่างซ่อมบำรุง · QA · คลัง) หมุน A/B พร้อมกันทั้งแผนก")}
+            {deptNoLineTotal > 0 && <> {tr('· ตอนนี้มี')} <b style={{ color: 'var(--amber)' }}>{deptNoLineTotal} {tr('คน')}</b> {tr('ที่ยังไม่มีกะเพราะไม่ได้ผูกไลน์')}</>}
+            {' '}{tr('· คนที่ไม่หมุนกะให้ตั้งเป็น')} <b>Team C</b> ({tr("เข้ากะเช้าตลอด")})
+            {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>{tr('บัญชีนี้แก้ได้เฉพาะ 🏠')} {mySection}</b> {tr('หน่วยงานอื่นดูได้อย่างเดียว')}</>}
           </div>
           <div className="card table-sticky" style={{ marginBottom: 24, overflowX: 'auto' }}>
             <table>
               <thead>
                 <tr>
-                  <th style={{ minWidth: 180 }}>หน่วยงาน</th>
-                  <th style={{ minWidth: 120 }}>พนักงาน</th>
-                  <th style={{ textAlign: 'center', minWidth: 130 }}>กะเช้า</th>
-                  <th style={{ textAlign: 'center', minWidth: 130 }}>กะดึก</th>
-                  {canEditDept && <th style={{ textAlign: 'center', minWidth: 90 }}>จัดการ</th>}
+                  <th style={{ minWidth: 180 }}>{tr('หน่วยงาน')}</th>
+                  <th style={{ minWidth: 120 }}>{tr('พนักงาน')}</th>
+                  <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะเช้า')}</th>
+                  <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะดึก')}</th>
+                  {canEditDept && <th style={{ textAlign: 'center', minWidth: 90 }}>{tr('จัดการ')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -693,16 +706,16 @@ export default function ShiftOrganize() {
                         {d.name}
                         {d.inOrg === undefined && (
                           <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }}
-                            title="ชื่อแผนกนี้ไม่มีในผังองค์กร — พนักงานกรอกไว้เอง (ตั้งกะได้ปกติ แต่ควรจัดให้ตรงผังที่ /org-setup)">
-                            ⚠ นอกผัง
+                            title={tr('ชื่อแผนกนี้ไม่มีในผังองค์กร — พนักงานกรอกไว้เอง (ตั้งกะได้ปกติ แต่ควรจัดให้ตรงผังที่ /org-setup)')}>
+                            ⚠ {tr("นอกผัง")}
                           </span>
                         )}
-                        {d.orphan && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--muted)' }} title="แผนกขึ้นตรงฝ่าย ไม่สังกัดส่วนงานผลิต">ขึ้นตรงฝ่าย</span>}
-                        {isMyUnit(d) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--green)' }} title="หน่วยงานที่บัญชีนี้ดูแล">หน่วยงานของฉัน</span>}
+                        {d.orphan && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--muted)' }} title={tr('แผนกขึ้นตรงฝ่าย ไม่สังกัดส่วนงานผลิต')}>{tr('ขึ้นตรงฝ่าย')}</span>}
+                        {isMyUnit(d) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--green)' }} title={tr('หน่วยงานที่บัญชีนี้ดูแล')}>{tr('หน่วยงานของฉัน')}</span>}
                       </td>
                       <td style={{ fontSize: 12, color: 'var(--muted)' }}>
-                        {d.total} คน
-                        {d.noLine > 0 && <span style={{ color: 'var(--amber)', fontWeight: 600 }}> · ไม่ผูกไลน์ {d.noLine}</span>}
+                        {d.total} {tr("คน")}
+                        {d.noLine > 0 && <span style={{ color: 'var(--amber)', fontWeight: 600 }}> {tr('· ไม่ผูกไลน์')} {d.noLine}</span>}
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         {team ? (
@@ -712,7 +725,7 @@ export default function ShiftOrganize() {
                             color:      team === 'A' ? 'var(--green)'              : 'var(--amber)',
                             border: isPending ? `2px solid ${team === 'A' ? 'var(--green)' : 'var(--amber)'}` : '1px solid transparent',
                           }}>Team {team}</span>
-                        ) : <span style={{ fontSize: 12, color: 'var(--muted)' }}>ยังไม่กำหนด</span>}
+                        ) : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่กำหนด')}</span>}
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         {night ? (
@@ -728,8 +741,8 @@ export default function ShiftOrganize() {
                         <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                           {!canEditDeptRow(d) ? (
                             <span style={{ fontSize: 11, color: 'var(--muted)' }}
-                              title={`หน่วยงานนี้ไม่ใช่ของคุณ — บัญชีนี้ตั้งหน่วยงานไว้เป็น "${mySection}"`}>
-                              ของหน่วยงานอื่น
+                              title={`${tr("หน่วยงานนี้ไม่ใช่ของคุณ — บัญชีนี้ตั้งหน่วยงานไว้เป็น")} "${mySection}"`}>
+                              {tr("ของหน่วยงานอื่น")}
                             </span>
                           ) : (
                           <button onClick={() => toggleDept(d.name)}
@@ -739,7 +752,7 @@ export default function ShiftOrganize() {
                               background: isPending ? 'var(--amber-dim)' : 'var(--bg3)',
                               color: isPending ? 'var(--amber)' : 'var(--text2)', cursor: 'pointer',
                             }}>
-                            {team ? 'สลับ' : '+ กำหนด'}
+                            {team ? tr('สลับ') : tr('+ กำหนด')}
                           </button>
                           )}
                         </td>
@@ -756,30 +769,29 @@ export default function ShiftOrganize() {
       {/* ⚠️ มีสิทธิ์แก้หน่วยงาน แต่ไม่มีแถวให้แก้ = ต้องอธิบายว่าทำไม ห้ามให้จอหายเฉยๆ
           เหตุที่พบจริง: ถูกตั้ง profiles.sections ไว้ → แผนกขึ้นตรงฝ่าย (MTN/JIG/DIE) หลุด scope */}
       {deptRows.length === 0 && canEditDept && role !== 'leader' && (
-        <NoticeBar tone="warn" style={{ marginBottom: 24 }}><b>ยังไม่มีหน่วยงานให้ตั้งกะ</b>
-          <InfoMore label="ทำไม">ตารางหน่วยงานลิสต์เฉพาะแผนกที่มีพนักงานอยู่จริง
+        <NoticeBar tone="warn" style={{ marginBottom: 24 }}><b>{tr('ยังไม่มีหน่วยงานให้ตั้งกะ')}</b>
+          <InfoMore label={tr('ทำไม')}>{tr("ตารางหน่วยงานลิสต์เฉพาะแผนกที่มีพนักงานอยู่จริง")}
           {scopeSecs.length > 0
-            ? <> · บัญชีนี้ถูกจำกัดส่วนงาน (<b>{scopeSecs.join(', ')}</b>) จึงเห็นเฉพาะแผนกใต้ส่วนงานนั้น —
-                <b> แผนกที่ขึ้นตรงฝ่าย (MTN / JIG MTN / DIE MTN / QA) จะไม่โผล่</b>
+            ? <> {tr('· บัญชีนี้ถูกจำกัดส่วนงาน (')}<b>{scopeSecs.join(', ')}</b>) {tr("จึงเห็นเฉพาะแผนกใต้ส่วนงานนั้น")} —
+                <b> {tr('แผนกที่ขึ้นตรงฝ่าย (MTN / JIG MTN / DIE MTN / QA) จะไม่โผล่')}</b>
                 {myUnit
-                  ? <> · ตั้งหน่วยงานไว้เป็น <b>{mySection}</b> แต่ยังไม่มีพนักงานคนไหนกรอกแผนกนี้ไว้ —
-                      ตรวจที่ <b>ฐานข้อมูลพนักงาน (/operator)</b></>
-                  : <> ให้ admin ตั้งช่อง “ส่วนงาน” ของบัญชีนี้เป็นหน่วยงานที่ดูแล (เช่น MTN / QA) ที่หน้า <b>/add-user</b></>}</>
-            : <> · ตรวจว่าพนักงานในแผนกกรอกช่อง “แผนก” ไว้แล้วหรือยัง ที่หน้า <b>ฐานข้อมูลพนักงาน (/operator)</b></>}</InfoMore>
+                  ? <> {tr('· ตั้งหน่วยงานไว้เป็น')} <b>{mySection}</b> {tr("แต่ยังไม่มีพนักงานคนไหนกรอกแผนกนี้ไว้ — ตรวจที่")} <b>{tr('ฐานข้อมูลพนักงาน (/operator)')}</b></>
+                  : <> {tr('ให้ admin ตั้งช่อง “ส่วนงาน” ของบัญชีนี้เป็นหน่วยงานที่ดูแล (เช่น MTN / QA) ที่หน้า')} <b>/add-user</b></>}</>
+            : <> {tr('· ตรวจว่าพนักงานในแผนกกรอกช่อง “แผนก” ไว้แล้วหรือยัง ที่หน้า')} <b>{tr('ฐานข้อมูลพนักงาน (/operator)')}</b></>}</InfoMore>
         </NoticeBar>
       )}
 
       {/* Individual Overrides */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text2)' }}>
-          รายการพิเศษรายบุคคล (สัปดาห์นี้)
+          {tr('รายการพิเศษรายบุคคล (สัปดาห์นี้)')}
         </h3>
         {canEdit && (
           <button type="button" className="pg-btn sm"
             onClick={() => { setOvrDate(weekStart); setShowOvrModal(true); }}
            
           >
-            เพิ่มรายการ
+            {tr('เพิ่มรายการ')}
           </button>
         )}
       </div>
@@ -788,19 +800,19 @@ export default function ShiftOrganize() {
         <table style={{ minWidth: 500 }}>
           <thead>
             <tr>
-              <th>วันที่</th>
-              <th>รหัส</th>
-              <th>พนักงาน</th>
-              <th style={{ textAlign: 'center' }}>กะ</th>
-              <th>เหตุผล</th>
-              {canEdit && <th style={{ textAlign: 'center' }}>ลบ</th>}
+              <th>{tr('วันที่')}</th>
+              <th>{tr('รหัส')}</th>
+              <th>{tr('พนักงาน')}</th>
+              <th style={{ textAlign: 'center' }}>{tr('กะ')}</th>
+              <th>{tr('เหตุผล')}</th>
+              {canEdit && <th style={{ textAlign: 'center' }}>{tr('ลบ')}</th>}
             </tr>
           </thead>
           <tbody>
             {overrides.length === 0 && (
               <tr>
                 <td colSpan={canEdit ? 6 : 5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24, fontSize: 13 }}>
-                  ไม่มีรายการพิเศษในสัปดาห์นี้
+                  {tr("ไม่มีรายการพิเศษในสัปดาห์นี้")}
                 </td>
               </tr>
             )}
@@ -815,13 +827,13 @@ export default function ShiftOrganize() {
                     background: o.shift === 'day' ? 'var(--amber-dim)' : 'var(--blue-dim)',
                     color: o.shift === 'day' ? 'var(--amber)' : 'var(--blue)',
                   }}>
-                    {o.shift === 'day' ? '☀️ เช้า' : '🌙 ดึก'}
+                    {o.shift === 'day' ? tr("☀️ เช้า") : tr("🌙 ดึก")}
                   </span>
                 </td>
                 <td style={{ fontSize: 12, color: 'var(--muted)' }}>{o.reason || '—'}</td>
                 {canEdit && (
                   <td style={{ textAlign: 'center' }}>
-                    {canDel && <DeleteButton onClick={() => handleDeleteOverride(o.id)} title="ลบการสลับกะรายคนนี้" />}
+                    {canDel && <DeleteButton onClick={() => handleDeleteOverride(o.id)} title={tr('ลบการสลับกะรายคนนี้')} />}
                   </td>
                 )}
               </tr>
@@ -833,14 +845,14 @@ export default function ShiftOrganize() {
       {/* Shift Merge Events */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 28 }}>
         <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text2)' }}>
-          ⚡ เหตุการณ์ยุบกะ (Shift Merge)
+          {tr('⚡ เหตุการณ์ยุบกะ (Shift Merge)')}
         </h3>
         {canEdit && (
           <button type="button" className="pg-btn sm danger"
             onClick={() => { setMrgStart(weekStart); setMrgEnd(toDateStr(weekDates[6])); setShowMergeModal(true); }}
            
           >
-            สร้างเหตุการณ์ยุบกะ
+            {tr('สร้างเหตุการณ์ยุบกะ')}
           </button>
         )}
       </div>
@@ -848,34 +860,34 @@ export default function ShiftOrganize() {
         <table style={{ minWidth: 560 }}>
           <thead>
             <tr>
-              <th>ขอบเขต</th>
-              <th style={{ textAlign: 'center' }}>วันที่เริ่ม</th>
-              <th style={{ textAlign: 'center' }}>วันที่สิ้นสุด</th>
-              <th style={{ textAlign: 'center' }}>เปลี่ยนเป็น</th>
-              <th>สาเหตุ</th>
-              {canEdit && <th style={{ textAlign: 'center' }}>ลบ</th>}
+              <th>{tr('ขอบเขต')}</th>
+              <th style={{ textAlign: 'center' }}>{tr('วันที่เริ่ม')}</th>
+              <th style={{ textAlign: 'center' }}>{tr('วันที่สิ้นสุด')}</th>
+              <th style={{ textAlign: 'center' }}>{tr('เปลี่ยนเป็น')}</th>
+              <th>{tr('สาเหตุ')}</th>
+              {canEdit && <th style={{ textAlign: 'center' }}>{tr('ลบ')}</th>}
             </tr>
           </thead>
           <tbody>
             {visibleMergeEvents.length === 0 && (
               <tr>
                 <td colSpan={canEdit ? 6 : 5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24, fontSize: 13 }}>
-                  ไม่มีเหตุการณ์ยุบกะที่ใช้งานอยู่
+                  {tr("ไม่มีเหตุการณ์ยุบกะที่ใช้งานอยู่")}
                 </td>
               </tr>
             )}
             {visibleMergeEvents.map(evt => {
               const cnt = affectedCount(evt);
               const scopeLabel = evt.line_id
-                ? `ไลน์ ${lines.find(l => l.id === evt.line_id)?.name || evt.line_id}`
+                ? `${tr("ไลน์")} ${lines.find(l => l.id === evt.line_id)?.name || evt.line_id}`
                 : `Section ${evt.section}`;
               const isActive = evt.start_date <= toDateStr(new Date()) && evt.end_date >= toDateStr(new Date());
               return (
                 <tr key={evt.id}>
                   <td>
                     <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text)' }}>{scopeLabel}</span>
-                    {cnt !== null && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}>({cnt} คน)</span>}
-                    {isActive && <span style={{ marginLeft: 6, fontSize: 11, padding: '2px 6px', borderRadius: 'var(--r-xs)', background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700 }}>กำลังใช้งาน</span>}
+                    {cnt !== null && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}>({cnt} {tr("คน")})</span>}
+                    {isActive && <span style={{ marginLeft: 6, fontSize: 11, padding: '2px 6px', borderRadius: 'var(--r-xs)', background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700 }}>{tr('กำลังใช้งาน')}</span>}
                   </td>
                   <td style={{ textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{evt.start_date}</td>
                   <td style={{ textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{evt.end_date}</td>
@@ -885,13 +897,13 @@ export default function ShiftOrganize() {
                       background: evt.target_shift === 'day' ? 'var(--amber-dim)' : 'var(--blue-dim)',
                       color: evt.target_shift === 'day' ? 'var(--amber)' : 'var(--blue)',
                     }}>
-                      {evt.target_shift === 'day' ? '☀️ กะเช้า' : '🌙 กะดึก'}
+                      {evt.target_shift === 'day' ? tr("☀️ กะเช้า") : tr("🌙 กะดึก")}
                     </span>
                   </td>
                   <td style={{ fontSize: 12, color: 'var(--muted)' }}>{evt.reason || '—'}</td>
                   {canEdit && (
                     <td style={{ textAlign: 'center' }}>
-                      {canDel && <DeleteButton onClick={() => handleDeleteMergeEvent(evt.id)} title="ลบการรวมกะนี้" />}
+                      {canDel && <DeleteButton onClick={() => handleDeleteMergeEvent(evt.id)} title={tr('ลบการรวมกะนี้')} />}
                     </td>
                   )}
                 </tr>
@@ -901,7 +913,7 @@ export default function ShiftOrganize() {
         </table>
       </div>
       <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 24, padding: '0 4px' }}>
-        เหตุการณ์ยุบกะจะ override ตาราง A/B ปกติ แต่ shift override รายบุคคลจะยังมีสิทธิ์สูงสุด
+        {tr("เหตุการณ์ยุบกะจะ override ตาราง A/B ปกติ แต่ shift override รายบุคคลจะยังมีสิทธิ์สูงสุด")}
       </div>
 
       {/* Merge Event Modal */}
@@ -909,11 +921,11 @@ export default function ShiftOrganize() {
         <div className="overlay">
           <div className="modal">
             <h3 style={{ marginTop: 0, marginBottom: 18, fontFamily: 'var(--font-display)', color: 'var(--text)', fontSize: 16 }}>
-              ⚡ สร้างเหตุการณ์ยุบกะ
+              {tr('⚡ สร้างเหตุการณ์ยุบกะ')}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <label style={labelSt}>ขอบเขต</label>
+                <label style={labelSt}>{tr('ขอบเขต')}</label>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {['section', 'line'].map(s => (
                     <button key={s} onClick={() => setMrgScope(s)}
@@ -923,7 +935,7 @@ export default function ShiftOrganize() {
                         background: mrgScope === s ? 'var(--accent-dim)' : 'var(--bg3)',
                         color: mrgScope === s ? 'var(--accent)' : 'var(--text2)',
                       }}>
-                      {s === 'section' ? 'Section' : 'ไลน์เดียว'}
+                      {s === 'section' ? 'Section' : tr('ไลน์เดียว')}
                     </button>
                   ))}
                 </div>
@@ -932,33 +944,33 @@ export default function ShiftOrganize() {
                 <div>
                   <label style={labelSt}>Section</label>
                   <select value={mrgSection} onChange={e => setMrgSection(e.target.value)}>
-                    <option value="">— เลือก Section —</option>
+                    <option value="">{tr('— เลือก Section —')}</option>
                     {scopedSections.map(sec => (
-                      <option key={sec} value={sec}>{sec}</option>
+                      <option key={sec} value={sec}>{tr(sec)}</option>
                     ))}
                   </select>
                 </div>
               ) : (
                 <div>
-                  <label style={labelSt}>ไลน์ผลิต</label>
+                  <label style={labelSt}>{tr('ไลน์ผลิต')}</label>
                   {/* 2026-09-07 อ่านทะเบียนไลน์ผ่าน <LineSelect> (ลำดับชั้น/ปลดระวาง) — คง scope เดิม (scopedLines) */}
-                  <LineSelect lines={scopedLines} value={mrgLineId} valueKey="id" placeholder="— เลือกไลน์ —" onChange={setMrgLineId} includeSupport />
+                  <LineSelect lines={scopedLines} value={mrgLineId} valueKey="id" placeholder={tr('— เลือกไลน์ —')} onChange={setMrgLineId} includeSupport />
                 </div>
               )}
               <div style={{ display: 'flex', gap: 10 }}>
                 <div style={{ flex: 1 }}>
-                  <label style={labelSt}>วันที่เริ่ม</label>
+                  <label style={labelSt}>{tr('วันที่เริ่ม')}</label>
                   <input type="date" value={mrgStart} onChange={e => setMrgStart(e.target.value)} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={labelSt}>วันที่สิ้นสุด</label>
+                  <label style={labelSt}>{tr('วันที่สิ้นสุด')}</label>
                   <input type="date" value={mrgEnd} min={mrgStart} onChange={e => setMrgEnd(e.target.value)} />
                 </div>
               </div>
               <div>
-                <label style={labelSt}>เปลี่ยนทุกคนใน scope นี้เป็น</label>
+                <label style={labelSt}>{tr('เปลี่ยนทุกคนใน scope นี้เป็น')}</label>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  {[['day', '☀️ กะเช้า'], ['night', '🌙 กะดึก']].map(([val, label]) => (
+                  {[['day', tr("☀️ กะเช้า")], ['night', tr("🌙 กะดึก")]].map(([val, label]) => (
                     <button key={val} onClick={() => setMrgShift(val)}
                       style={{
                         flex: 1, padding: '10px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
@@ -970,19 +982,19 @@ export default function ShiftOrganize() {
                 </div>
               </div>
               <div>
-                <label style={labelSt}>สาเหตุ / หมายเหตุ</label>
-                <input type="text" placeholder="เช่น ลดแผนผลิต Q2, ลูกค้าลด order" value={mrgReason} onChange={e => setMrgReason(e.target.value)} />
+                <label style={labelSt}>{tr('สาเหตุ / หมายเหตุ')}</label>
+                <input type="text" placeholder={tr('เช่น ลดแผนผลิต Q2, ลูกค้าลด order')} value={mrgReason} onChange={e => setMrgReason(e.target.value)} />
               </div>
 
               {/* Preview */}
               {(mrgScope === 'section' ? mrgSection : mrgLineId) && (
                 <div style={{ padding: '10px 14px', borderRadius: 'var(--r-md)', background: 'var(--red-dim)', border: '1px solid var(--red-dim)', fontSize: 12 }}>
-                  <strong>ผลกระทบ:</strong>{' '}
+                  <strong>{tr('ผลกระทบ:')}</strong>{' '}
                   {mrgScope === 'section'
-                    ? `พนักงานทุกคนใน ${mrgSection} (${employees.filter(e => e.production_lines?.section === mrgSection).length} คน)`
-                    : `พนักงานใน ${lines.find(l => String(l.id) === String(mrgLineId))?.name} (${employees.filter(e => String(e.line_id) === String(mrgLineId)).length} คน)`
+                    ? `${tr("พนักงานทุกคนใน")} ${mrgSection} (${employees.filter(e => e.production_lines?.section === mrgSection).length} ${tr("คน")})`
+                    : `${tr("พนักงานใน")} ${lines.find(l => String(l.id) === String(mrgLineId))?.name} (${employees.filter(e => String(e.line_id) === String(mrgLineId)).length} ${tr("คน")})`
                   }{' '}
-                  จะถูกย้ายเป็น{mrgShift === 'day' ? 'กะเช้า' : 'กะดึก'} ตั้งแต่ {mrgStart} ถึง {mrgEnd}
+                  {tr("จะถูกย้ายเป็น")}{mrgShift === 'day' ? tr("กะเช้า") : tr("กะดึก")} {tr('ตั้งแต่')} {mrgStart} {tr('ถึง')} {mrgEnd}
                 </div>
               )}
 
@@ -991,11 +1003,11 @@ export default function ShiftOrganize() {
                   onClick={handleAddMergeEvent}
                   disabled={!(mrgScope === 'section' ? mrgSection : mrgLineId) || !mrgStart || !mrgEnd}
                   style={{ flex: 2, opacity: !(mrgScope === 'section' ? mrgSection : mrgLineId) ? 0.5 : 1 }}>
-                  ยืนยันยุบกะ
+                  {tr('ยืนยันยุบกะ')}
                 </button>
                 <button type="button" className="pg-btn sm" onClick={() => setShowMergeModal(false)}
                   style={{ flex: 1 }}>
-                  ยกเลิก
+                  {tr('ยกเลิก')}
                 </button>
               </div>
             </div>
@@ -1008,43 +1020,43 @@ export default function ShiftOrganize() {
         <div className="overlay">
           <div className="modal">
             <h3 style={{ marginTop: 0, marginBottom: 18, fontFamily: 'var(--font-display)', color: 'var(--text)', fontSize: 16 }}>
-              เพิ่มรายการพิเศษรายบุคคล
+              {tr('เพิ่มรายการพิเศษรายบุคคล')}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <label style={labelSt}>วันที่</label>
+                <label style={labelSt}>{tr('วันที่')}</label>
                 <input type="date" value={ovrDate} onChange={e => setOvrDate(e.target.value)} />
               </div>
               <div>
-                <label style={labelSt}>พนักงาน</label>
-                <SearchSelect value={String(ovrEmpId ?? '')} placeholder="ค้นหาพนักงาน (รหัส/ชื่อ)…"
+                <label style={labelSt}>{tr('พนักงาน')}</label>
+                <SearchSelect value={String(ovrEmpId ?? '')} placeholder={tr('ค้นหาพนักงาน (รหัส/ชื่อ)…')}
                   options={employees.map(emp => {
                     /* 🔧🗂️ ติดป้ายกลุ่มให้คนที่ไม่ใช่หน้างาน — จอนี้เห็นครบทุกกลุ่มแล้ว (ไม่กรอง) ⇒ ต้องแยกออกด้วยตา */
                     const g = staffGroupOf(emp);
-                    const tag = g === STAFF_SHOPFLOOR ? '' : ` · ${STAFF_KINDS.find(k => k.key === g)?.label || ''}`;
+                    const tag = g === STAFF_SHOPFLOOR ? '' : ` · ${tr(STAFF_KINDS.find(k => k.key === g)?.label) || ''}`;
                     return { id: String(emp.id), label: `${emp.employee_id_code} — ${emp.name}${tag}`, keywords: emp.employee_id_code };
                   })}
                   onChange={({ id }) => setOvrEmpId(id)} />
               </div>
               <div>
-                <label style={labelSt}>กะ</label>
+                <label style={labelSt}>{tr('กะ')}</label>
                 <select value={ovrShift} onChange={e => setOvrShift(e.target.value)}>
-                  <option value="day">กะเช้า (08:00–19:59)</option>
-                  <option value="night">กะดึก (20:00–07:59)</option>
+                  <option value="day">{tr('กะเช้า (08:00–19:59)')}</option>
+                  <option value="night">{tr('กะดึก (20:00–07:59)')}</option>
                 </select>
               </div>
               <div>
-                <label style={labelSt}>เหตุผล (ถ้ามี)</label>
-                <input type="text" placeholder="เช่น ขอเปลี่ยนกะ" value={ovrReason} onChange={e => setOvrReason(e.target.value)} />
+                <label style={labelSt}>{tr('เหตุผล (ถ้ามี)')}</label>
+                <input type="text" placeholder={tr('เช่น ขอเปลี่ยนกะ')} value={ovrReason} onChange={e => setOvrReason(e.target.value)} />
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                 <button type="button" className="pg-btn sm primary" onClick={handleAddOverride} disabled={!ovrEmpId}
                   style={{ flex: 2 }}>
-                  บันทึก
+                  {tr('บันทึก')}
                 </button>
                 <button type="button" className="pg-btn sm" onClick={() => setShowOvrModal(false)}
                   style={{ flex: 1 }}>
-                  ยกเลิก
+                  {tr('ยกเลิก')}
                 </button>
               </div>
             </div>

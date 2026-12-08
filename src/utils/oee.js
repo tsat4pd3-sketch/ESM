@@ -32,12 +32,13 @@
 
 // งานคู่ gang die / RH-LH — ยุบเป็น "1 shot" ก่อนคิดเวลามาตรฐานของ %P (ดูกติกา ชิ้น≠shot ในไฟล์นั้น)
 import { collapsePairShots } from './pairTotals.js';
+import { tr } from './i18n.js';
 // §8 computeSessionOee ต้องรู้โหมดไลน์/จำนวนสถานีขนาน (source of truth = lineTypes.js · ไม่มี import วนกลับ)
 import { parallelUnitsOf, flowModeOf } from './lineTypes.js';
 /* 🏷️ คีย์เลขเครื่อง — `machine_no` เป็นข้อความอิสระ (SW10 vs SW-10 = เครื่องเดียวกัน)
    ทะเบียน "ครอบกี่เลน" ต้อง join ด้วยคีย์เดียวกับทั้งระบบ ห้ามเทียบสตริงดิบ (utils/machineNo.js) */
 import { machineKey } from './machineNo.js';
-import { applyBreakLineRules, breakLineRuleIndexSync, breakBandName, breakBandTitle } from './breakLineRules.js';   // ข้อยกเว้นเวลาพัก "รายไลน์" (เจ้าของกฎไล่สายแม่-ลูก)
+import { applyBreakLineRules, breakLineRuleIndexSync, breakLineRuleIndexOf, breakRulesForLine, breakBandName, breakBandTitle } from './breakLineRules.js';   // ข้อยกเว้นเวลาพัก "รายไลน์" (เจ้าของกฎไล่สายแม่-ลูก)
 import { applyHolidayBreaks } from './workingDay.js';
 /* 🏭 ป้ายบนแถบเงาเวลาพัก — เจ้าของข้อความอยู่ `breakLineRules.js` ส่งต่อที่นี่เพื่อให้จอ
    **import จาก `utils/oee` ที่เดียว** คู่กับ `halfDayBreakBands` ที่ผลิต band ให้
@@ -322,6 +323,214 @@ export function breakBandsIn({ policies = [], startMs, endMs, workDate, shift, p
   return mergeBands(bands);
 }
 
+/* ═══ 📸 snapshot "ของที่ใช้คิด OEE ตอนปิดกะ" (2026-11-11 · คำสั่ง user) ══════════════════
+   ปัญหาที่แก้: %A/%P/%Q ที่ stamp ไว้ คิดจาก **ทะเบียนที่แก้ได้ภายหลัง** — CT (`kanban_standards`
+   /`dr_products`) · นโยบายพัก (`break_policies`) · ข้อยกเว้นพักรายไลน์ (`break_line_rules`) ·
+   ปฏิทินวันหยุด · `process_type` ของไลน์ ⇒ กดคำนวณใหม่คนละวัน **ได้เลขไม่เท่าเดิม**
+   (เคสจริง 10/11: restamp 5 กะ มิ.ย.–ก.ย. ไม่มีกะไหนได้ค่าเดิม เพราะนโยบายพักถูกแก้ 20/10 + 05/11
+    ⇒ ออดิทเทียบ "เลขที่เก็บ" กับ "เลขที่คำนวณได้" ไม่ตรง = ระบบเสียความน่าเชื่อถือ)
+
+   🔴 กฎ: เก็บ **input ไม่ใช่ผลลัพธ์** — เก็บช่วงพักสำเร็จรูปไว้จะแก้เวลาเริ่ม/เลิกกะแล้วคิดใหม่ไม่ได้
+   🔴 กฎ: **ไม่มี snapshot = ถอยไปอ่านทะเบียนสดเหมือนเดิมเป๊ะ** (กะที่ปิดก่อนวันนี้ทั้งหมด)
+          ห้ามบล็อก ห้ามเดา ห้ามเขียน snapshot ย้อนหลังให้กะเก่า (เดาทะเบียนของวันนั้นไม่ได้)
+   🔴 กฎ: กะที่ **มี** snapshot แล้ว คำนวณใหม่ต้องใช้ snapshot เดิมต่อ ห้ามทับด้วยทะเบียนวันนี้
+          (`computeSessionOee` คืน `breakSnapshot` = ตัวที่ใช้คิดรอบนี้ ให้จอ stamp กลับได้ตรงๆ)
+   ⚠️ นาทีพัก "ของวันหยุด" (`duration_min_holiday`) ถูก resolve ลง `duration_min` ตอนทำ snapshot แล้ว
+      (ปฏิทินบริษัทแก้ย้อนหลังได้) · แต่ **กฎรายไลน์เก็บแบบยังไม่ทับ** เพราะ `isOt` ต้องตัดสินจาก
+      ค่ากลางก่อนทับ (ดูหัวข้อ `breakBandsIn`) — ทับไปแล้วจะปลุกนโยบาย `no_ot` กลับมาเงียบๆ */
+export const BREAK_SNAPSHOT_V = 1;
+
+/** สร้าง snapshot นโยบายพักของกะนี้ → เก็บลง `production_sessions.break_snapshot`
+ *  @returns {{v:number,process_type:string|null,policies:Array,line_rules:object}|null}
+ *           `null` = ยังไม่รู้ (ทะเบียนพักยังไม่โหลด) ⇒ อย่าเขียนทับของเดิม */
+export function makeBreakSnapshot({ breakPolicies = [], session = null, processType = null, lineRules = null } = {}) {
+  const pol = (breakPolicies || []).filter(Boolean);
+  if (!pol.length) return null;
+  const shift = session?.shift || 'day';
+  const keep = applyHolidayBreaks(pol.filter(p => {
+    if (!(p.shift === 'both' || p.shift === shift)) return false;
+    const proc = p.process_type;
+    return !(proc && proc !== 'common' && proc !== processType);
+  }), session?.work_date);
+  const rules = breakRulesForLine(lineRules ?? breakLineRuleIndexSync(), session?.line_name ?? null);
+  const line_rules = {};
+  if (rules) for (const [pid, min] of rules) line_rules[String(pid)] = Number(min);
+  return {
+    v: BREAK_SNAPSHOT_V,
+    process_type: processType ?? null,
+    policies: keep.map(p => ({
+      id: p.id ?? null, name: p.name ?? null,
+      shift: p.shift ?? null, process_type: p.process_type ?? null, ot_scope: p.ot_scope ?? null,
+      anchor: p.anchor ?? null, start_time: p.start_time ?? null, offset_min: p.offset_min ?? null,
+      duration_min: Number(p.duration_min) || 0,
+      ...(p.holiday_min != null ? { holiday_min: p.holiday_min, holiday_central_min: p.holiday_central_min } : {}),
+    })),
+    line_rules,
+  };
+}
+
+/** อ่าน snapshot กลับมาเป็น input ของ `breakIntervalsIn` — เวอร์ชันที่ไม่รู้จัก = `null` (ถอยไปทะเบียนสด)
+ *  ⚠️ `policies: []` **ไม่ใช่ null** — แปลว่า "กะนั้นไม่มีพักที่เข้าเงื่อนไขจริงๆ" ต้องเคารพ */
+export function readBreakSnapshot(session) {
+  const s = session?.break_snapshot;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  if (Number(s.v) !== BREAK_SNAPSHOT_V || !Array.isArray(s.policies)) return null;
+  return {
+    policies: s.policies.filter(Boolean),
+    processType: s.process_type ?? null,
+    lineRules: breakLineRuleIndexOf(session?.line_name ?? null, s.line_rules || {}),
+  };
+}
+
+/* ── 📸 snapshot ที่ 3: "input ตอนปิดกะ" (`close_input_snapshot` · 2026-12-01 · คำสั่ง user) ──────
+   ที่มา: 01/12 ต้องแก้ %P ของ 7 กะที่ปิดก่อน deploy (ชิ้นซ่อม/ชิ้นสงสัยไม่เข้าตัวเศษ %P) แล้วพบว่า
+     **คิด %A ย้อนหลังให้ตรงของเดิมไม่ได้เลย** — `A สูตร ≠ A ที่ประทับ` ทั้ง 6 ใบ เพราะ input ที่หัวหน้า
+     กรอกบนฟอร์มปิดกะไม่ได้ถูกเก็บ ⇒ แก้ได้แค่ "ตัวเศษ" โดยคูณสัดส่วนกับค่าที่ประทับไว้
+
+   🔴 แยก 2 ชนิดให้ขาด (ห้ามปน):
+     (ก) **ทะเบียนที่เปลี่ยนทีหลังได้** — เลนของไลน์ (`machineCount`) · `flow_mode` · เครื่องที่ครอบหลายเลน
+         ⇒ **snapshot ชนะเสมอ** เหมือน `ct_snapshot`/`break_snapshot` (เพิ่มเครื่องปีหน้า เลขกะเก่าต้องไม่ขยับ)
+     (ข) **สิ่งที่คนกรอกตอนปิด** — ช่วงเวลา MAT ที่แก้มือ · คำตัดสิน/เวลาหยุดของใบที่ยกยอด · ยอดของใบที่ยกยอด
+         ⇒ **ผู้เรียกที่ส่งค่ามาชนะ** (จอปิดกะส่งของรอบนี้เสมอ) · ไม่ส่ง = อ่านจาก snapshot
+         เพราะกะที่ถูกตีกลับแล้วปิดใหม่ ต้องใช้คำตัดสิน "รอบใหม่" ไม่ใช่รอบที่ถูกตีกลับไปแล้ว
+   🔴 กฎร่วมกับ snapshot ตัวอื่น: **ไม่มี = ถอยไปทะเบียนสด/ค่าที่ส่งมาเหมือนเดิมเป๊ะ** ห้ามบล็อก ห้าม backfill กะเก่า */
+export const CLOSE_INPUT_SNAPSHOT_V = 1;
+
+/** สร้าง snapshot ของ input ตอนปิดกะ → เก็บลง `production_sessions.close_input_snapshot`
+ *  @returns object | `null` (= ยังไม่รู้อะไรเลย อย่าเขียนทับของเดิม) */
+export function makeCloseInputSnapshot({
+  machineCount = 0, affectsLanes = null, lineFlow = null,
+  matTimeOverride = null, carryQtyActual = null, carryOverDecisions = null, carryStopTime = null,
+} = {}) {
+  const n = Number(machineCount) || 0;
+  const flow = lineFlow && typeof lineFlow === 'object'
+    ? { flow_mode: lineFlow.flow_mode ?? null, parallel_stations: lineFlow.parallel_stations ?? null }
+    : null;
+  const keep = (o) => (o && typeof o === 'object' && Object.keys(o).length ? o : undefined);
+  /* ไม่รู้แม้แต่จำนวนเลน + ไม่มี input จากฟอร์มเลย = ไม่มีอะไรให้ตรึง (อย่าเขียนออบเจกต์ว่างให้รก) */
+  if (!n && !flow && !keep(affectsLanes) && !keep(matTimeOverride)
+      && !keep(carryQtyActual) && !keep(carryOverDecisions) && !keep(carryStopTime)) return null;
+  return {
+    v: CLOSE_INPUT_SNAPSHOT_V,
+    machine_count: n,
+    line_flow: flow,
+    affects_lanes: keep(affectsLanes) ?? null,
+    mat_time_override: keep(matTimeOverride) ?? null,
+    carry_qty_actual: keep(carryQtyActual) ?? null,
+    carry_over_decisions: keep(carryOverDecisions) ?? null,
+    carry_stop_time: keep(carryStopTime) ?? null,
+  };
+}
+
+/** อ่าน snapshot กลับมาเป็น input ของ `computeSessionOee` — เวอร์ชันที่ไม่รู้จัก = `null` (ถอยไปของสด) */
+export function readCloseInputs(session) {
+  const s = session?.close_input_snapshot;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  if (Number(s.v) !== CLOSE_INPUT_SNAPSHOT_V) return null;
+  return s;
+}
+
+/** CT ที่ถูกใช้คิด %P ตอนปิดกะ (`production_sessions.ct_snapshot` = `{ MAT: วินาที }`)
+ *  🔴 เก็บเฉพาะตัวที่ **รู้ค่า (> 0)** — MAT ที่ตอนนั้นไม่รู้ CT ไม่ตรึงไว้ ให้ถอยไปทะเบียนสด
+ *     (เติม CT ทีหลังแล้วคำนวณใหม่ได้เลขที่ "ดีกว่า" = ตั้งใจ · ตัวที่ขาดดูได้จาก snapshot เอง) */
+export function readCtSnapshot(session) {
+  const s = session?.ct_snapshot;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  const out = {};
+  for (const [mat, v] of Object.entries(s)) { const n = Number(v); if (mat && n > 0) out[mat] = n; }
+  return Object.keys(out).length ? out : null;
+}
+
+/* ── 📸 snapshot ที่ 4: "คำตัดสินของทะเบียนประเภท" ตรึงลงรายแถว (2026-12-01 · คำสั่ง user) ──────
+   ที่มา: ไล่ทั้งระบบว่า "ยังมีที่ไหนคิดย้อนหลังไม่ได้อีก" → ตัวใหญ่สุดคือทะเบียนประเภท
+     · `dr_downtime_types` 92 แถว **แก้ 63 แถวใน 90 วัน** → หมวด planned/unplanned + เพดานนาที
+     · `dr_defect_types`  32 แถว **แก้ 27 แถว**          → ธง `excl_from_q` (ทั้งประเภทเป็นงานทดลอง)
+     เคสจริงที่วัดได้: แก้ 15 ชนิดช่วง 16-18/11 กระทบ downtime ของกะเก่า **3,604 แถว**
+     ⇒ %A/%Q ของกะที่ปิดไปแล้วขยับเงียบๆ ทุกครั้งที่มีคนจัดหมวดทะเบียนใหม่
+
+   🔴 ตรึงที่ **รายแถว** ไม่ใช่ที่กะ — เพราะทุกจอที่รวมหลายกะ (เทรนด์/พาเรโต/KPI) ถือแถว
+      downtime/defect อยู่ในมือแล้ว แต่ไม่ได้ถือกะของแถวนั้นเสมอ ⇒ ตรึงที่แถวจึงใช้ได้ทุกจอเอง
+      โดยไม่ต้องส่ง snapshot ไล่ลงไปทุก call chain (= คลาส "ลืมส่งแล้วเงียบ")
+   🔴 กฎเดียวกับ snapshot 3 ตัวแรก: **มีค่า = ชนะทะเบียนสดเสมอ · ไม่มี (null) = ถอยไปทะเบียนสดเป๊ะ**
+      ห้ามบล็อก · ห้าม backfill แถวเก่า (เดาทะเบียนของวันนั้นไม่ได้)
+   🔴 ค่าที่ตรึง = "ค่าที่ใช้คิดตอนปิดกะจริง" ⇒ สร้างจากแถวที่จอปิดกะถืออยู่ (`typeFreezePatches`)
+      ไม่ใช่ไปอ่านทะเบียนใหม่ตอนเขียน · ตัวเขียนลง DB อยู่ `src/lib/typeFreeze.js` (ไฟล์นี้ต้อง pure)
+   ⚠️ **คิวรีที่ embed `category`/`planned_cap_min`/`excl_from_q` ต้อง select คอลัมน์ที่ตรึงมาด้วย**
+      (ต่อ `DT_FREEZE_COLS` / `DFT_FREEZE_COLS` ในรายการ select) ไม่ต่อ = เห็นแต่ทะเบียนสด
+      = เลขย้อนหลังขยับเหมือนเดิมแบบเงียบ — มีด่าน `dt-freeze-cols` / `defect-freeze-cols`
+      (`select('*')` ได้คอลัมน์พวกนี้มาเองอยู่แล้ว ไม่ต้องต่อ) */
+
+/** คอลัมน์ที่ตรึงคำตัดสินของประเภท downtime — ต่อในทุกคิวรีที่ embed `dr_downtime_types(category…)` */
+export const DT_FREEZE_COLS = 'dt_category, dt_planned_cap_min';
+/** คอลัมน์ที่ตรึงธงงานทดลองของประเภทของเสีย — ต่อในทุกคิวรีที่ embed `dr_defect_types(excl_from_q)` */
+export const DFT_FREEZE_COLS = 'excl_from_q';
+
+/** หมวดของใบ downtime (`'planned'` / อย่างอื่น / `null` = ตอบไม่ได้) — **จุดเดียวที่ตัดสินหมวด**
+ *  🔴 ค่าที่ตรึงไว้ชนะทะเบียนสดเสมอ · ห้ามอ่าน `d.dr_downtime_types?.category` เองในหน้า (มีด่าน) */
+export function dtCategoryOf(d) {
+  const frozen = d?.dt_category;
+  if (frozen != null && frozen !== '') return frozen;
+  const live = d?.dr_downtime_types?.category;
+  return live != null && live !== '' ? live : null;
+}
+
+/** เพดานนาที "หยุดตามแผน" ของใบนี้ — `null` = ไม่ได้ตั้งเพดาน (ห้ามเดา · §เพดาน) */
+export function dtPlannedCapOf(d) {
+  const frozen = d?.dt_planned_cap_min;
+  if (frozen != null && frozen !== '') return frozen;
+  const live = d?.dr_downtime_types?.planned_cap_min;
+  return live != null && live !== '' ? live : null;
+}
+
+/** ธง "ทั้งประเภทเป็นงานทดลอง" ของแถวของเสีย — `true` / `false` / `null` (= ตอบไม่ได้)
+ *  🔴 ค่าที่ตรึงชนะทะเบียนสด · คอลัมน์ที่ตรึงเป็น `null` = **ยังไม่ตรึง** ต้องไปดูทะเบียนต่อ
+ *     (`select('*')` คืน null มาทุกแถวที่ปิดก่อน 01/12 — เคยเช็ค `!== undefined` แล้วแปลว่า
+ *      "ไม่ใช่งานทดลอง" เงียบๆ ทั้งฐาน) · ไม่มีประเภทผูกไว้ (`null`) = ตอบได้ว่าไม่ใช่ */
+export function exclFromQOf(d) {
+  if (d?.excl_from_q != null) return d.excl_from_q === true;
+  const t = d?.dr_defect_types;
+  if (t === null) return false;
+  if (t && typeof t === 'object' && 'excl_from_q' in t) return t.excl_from_q === true;
+  return null;
+}
+
+/** แพตช์ที่ต้องเขียนกลับเพื่อ "ตรึง" คำตัดสินของทะเบียนลงแถวที่ยังไม่ตรึง (pure — ไม่แตะ DB)
+ *  🔴 ตรึงเฉพาะแถวที่ **ยังว่าง** — มีค่าแล้วห้ามทับ (กะที่ถูกตีกลับแล้วปิดใหม่ ต้องได้เลขเดิม)
+ *  🔴 ตอบจากทะเบียนสดไม่ได้ (ไม่ได้ embed มา) = **ข้ามแถวนั้น** ห้ามเขียน null ทับ ห้ามเดา
+ *  @param {{downtimes?:Array, defects?:Array}} rows แถวที่จอปิดกะถืออยู่ (embed ทะเบียนมาแล้ว)
+ *  @returns {{dt:Array<{ids:string[], patch:object}>, dft:Array<{ids:string[], patch:object}>}}
+ *           จัดกลุ่มแถวที่ค่าตรึงเหมือนกันเข้าด้วยกัน ⇒ 1 คิวรีต่อกลุ่ม (ปกติกะละไม่กี่กลุ่ม) */
+export function typeFreezePatches({ downtimes = [], defects = [] } = {}) {
+  const dtBy = new Map(), dftBy = new Map();
+  for (const d of downtimes) {
+    if (!d?.id) continue;
+    if (d.dt_category != null && d.dt_category !== '') continue;        // ตรึงแล้ว — ห้ามทับ
+    const t = d.dr_downtime_types;
+    if (!t || typeof t !== 'object' || !('category' in t)) continue;    // ไม่รู้ = ข้าม
+    const cat = t.category ?? null;
+    if (cat == null || cat === '') continue;                            // ทะเบียนไม่ได้ตั้งหมวด = ไม่มีอะไรให้ตรึง
+    const capN = Number(t.planned_cap_min);
+    const cap = (t.planned_cap_min == null || !Number.isFinite(capN) || capN < 0) ? null : capN;
+    const key = `${cat}|${cap}`;
+    if (!dtBy.has(key)) dtBy.set(key, { ids: [], patch: { dt_category: cat, dt_planned_cap_min: cap } });
+    dtBy.get(key).ids.push(d.id);
+  }
+  for (const d of defects) {
+    if (!d?.id) continue;
+    if (d.excl_from_q != null) continue;                                // ตรึงแล้ว — ห้ามทับ
+    const t = d.dr_defect_types;
+    if (t === undefined) continue;                                      // ไม่ได้ขอทะเบียนมา = ตอบไม่ได้
+    /* ไม่มีประเภทผูกไว้ (null) = ตอบได้ว่า "ไม่ใช่งานทดลองจากประเภท" ⇒ ตรึง false ได้
+       (ตรงกับ `trialState`: `dr_defect_types === null` → 'line') */
+    if (t !== null && !('excl_from_q' in t)) continue;
+    const val = t !== null && t.excl_from_q === true;
+    const key = String(val);
+    if (!dftBy.has(key)) dftBy.set(key, { ids: [], patch: { excl_from_q: val } });
+    dftBy.get(key).ids.push(d.id);
+  }
+  return { dt: [...dtBy.values()], dft: [...dftBy.values()] };
+}
+
 /** นาทีของช่วง [sMs, eMs] ที่ทับกับ intervals (ผลลัพธ์จาก breakIntervalsIn — merged แล้ว) */
 export function overlapMinutesWith(sMs, eMs, intervals = []) {
   if (!(eMs > sMs) || !intervals.length) return 0;
@@ -531,20 +740,58 @@ export function sessionDowntimeMin({
     ? breakIntervalsIn({ policies: breakPolicies, startMs: win.startMs, endMs: win.endMs, workDate: win.workDate, shift: win.shift, processType, lineName: session?.line_name ?? null, lineRules })
     : [];
   const w = weightFn || (() => 1);
-  let planned = 0, unplanned = 0, plannedRaw = 0, unplannedRaw = 0, breakOverlapMin = 0;
+  let planned = 0, unplanned = 0, plannedRaw = 0, unplannedRaw = 0, breakOverlapMin = 0, plannedOverMin = 0;
   for (const d of downtimes) {
     const raw = dtRawMin(d, nowMs);
     const eff = dtMinOutsideBreaks(d, brkIv, nowMs);
     breakOverlapMin += Math.max(0, raw - eff);
-    const isPlanned = (d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned';
-    if (isPlanned) { planned += eff * w(d); plannedRaw += raw; }
-    else { unplanned += eff * w(d); unplannedRaw += raw; }
+    /* เพดานของ "หยุดตามแผน" — เกินเพดานไหลไปเป็น unplanned (§เพดาน · ห้ามแยกเองที่นี่) */
+    const sp = dtPlannedSplit(d, eff, w(d));
+    planned += sp.planned; unplanned += sp.unplanned; plannedOverMin += sp.overMin;
+    if (dtCategoryOf(d) === 'planned') plannedRaw += raw;
+    else unplannedRaw += raw;
   }
   return {
-    planned, unplanned, plannedRaw, unplannedRaw, breakOverlapMin,
+    planned, unplanned, plannedRaw, unplannedRaw, breakOverlapMin, plannedOverMin,
     breakIv: brkIv, breakMin: brkIv.reduce((a, [x, y]) => a + (y - x) / 60000, 0),
     noBreakPolicy: !breakPolicies.length,
   };
+}
+
+/* ═══ 🧾 เพดานของ "หยุดตามแผน" — เกินมาตรฐาน = ความสูญเสีย (2026-11-16 · คำสั่ง user) ════
+   ที่มา (วัดจริง ก.ย.–พ.ย. 69): นาทีที่ตีเป็น "หยุดตามแผน" ส่วนใหญ่ **ไม่ใช่งานตามแผนจริง**
+   ⇒ ถูกตัดออกจากฐานเวลาทั้ง %A และ %P ⇒ **ยิ่งลงหยุดตามแผนเยอะ OEE ยิ่งสูง** (incentive กลับทาง)
+   · `Set up Machine` 733 ใบ — p50 = p75 = p90 = **30 นาทีเป๊ะ** (หน้างานลงเลขมาตรฐาน) แต่ max 345
+   · `เปลี่ยน Cap Tip` p50 6 · max 32 · `เปลี่ยนตะกร้า` เกิน 10 นาทีถึง 59-73% ของนาทีทั้งหมด
+
+   🔴 กติกา: ประเภทที่เป็น `planned` และ **ตั้งเพดานไว้** (`dr_downtime_types.planned_cap_min`)
+      ⇒ นาทีที่เกินเพดาน **ของใบนั้น** ไหลไปเป็น `unplanned` (= หักจาก %A ตามจริง)
+   🔴 **เพดานอยู่ในทะเบียน ห้าม hardcode ในโค้ด** (กฎเดียวกับเวลา setup ใน `pressSetup.js`)
+   🔴 **ไม่ได้ตั้งเพดาน (null) = พฤติกรรมเดิมเป๊ะ** — ห้ามเดาเพดานให้ใคร
+   🔴 เพดานเทียบกับ "นาทีของใบหลังหักช่วงพัก **ก่อน**หารเลน" — เปลี่ยนรุ่น 1 ครั้งบนไลน์ 6 เลน
+      ก็ยังเป็นการเปลี่ยนรุ่น 1 ครั้ง (ถ้าหารเลนก่อน เพดานจะไม่มีวันทำงานบนไลน์ขนาน)
+   ⚠️ **คิวรีที่ join `dr_downtime_types(category)` ต้องดึง `planned_cap_min` มาด้วยทุกที่**
+      ไม่ดึง = ไม่มีเพดาน = เงียบสนิท (คลาสเดียวกับลืม `select('pair_mat_no')`) — มีด่าน      */
+
+/** แยกนาทีของใบ downtime 1 ใบเป็น planned/unplanned ตามเพดานของประเภท
+ *  @param {object} d        แถว downtime (ต้อง join `dr_downtime_types(category, planned_cap_min)`)
+ *  @param {number} effMin   นาทีของใบหลังหักช่วงพักแล้ว **ก่อน**หารเลน
+ *  @param {number} weight   น้ำหนักเลน (`laneWeightFn`) — คูณท้ายสุดกับทั้ง 2 ขา
+ *  @returns {{planned:number, unplanned:number, overMin:number}}
+ */
+export function dtPlannedSplit(d, effMin, weight = 1) {
+  const eff = Math.max(0, Number(effMin) || 0);
+  const w = Number(weight);
+  const wt = Number.isFinite(w) ? w : 1;
+  const cat = dtCategoryOf(d);
+  if (cat !== 'planned') return { planned: 0, unplanned: eff * wt, overMin: 0 };
+  const capRaw = dtPlannedCapOf(d);
+  const cap = Number(capRaw);
+  // ไม่ได้ตั้งเพดาน / ตั้งค่าอ่านไม่ออก = ไม่มีเพดาน (ห้ามเดา)
+  if (capRaw == null || !Number.isFinite(cap) || cap < 0) return { planned: eff * wt, unplanned: 0, overMin: 0 };
+  const inPlan = Math.min(eff, cap);
+  const over = eff - inPlan;
+  return { planned: inPlan * wt, unplanned: over * wt, overMin: over * wt };
 }
 
 /** นาที downtime ต่อกะ สำหรับใช้เป็น **น้ำหนัก/ฐานเวลา** (wLoad, OOE/TEEP, strictOee)
@@ -570,9 +817,9 @@ export function dtMinBySession(sessions = [], downtimes = [], breakPolicies = []
     const sid = d.session_id;
     const o = (out[sid] ||= { planned: 0, unplanned: 0, breakMin: 0 });
     // กะที่ไม่ได้ส่งมาใน sessions (ไม่รู้ไลน์) = น้ำหนัก 1 — ห้ามเดาว่าเป็นไลน์ขนาน
-    const eff = dtMinOutsideBreaks(d, ivBy[sid] || []) * (wBy[sid] ? wBy[sid](d) : 1);
-    if ((d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned') o.planned += eff;
-    else o.unplanned += eff;
+    const effRaw = dtMinOutsideBreaks(d, ivBy[sid] || []);
+    const sp = dtPlannedSplit(d, effRaw, wBy[sid] ? wBy[sid](d) : 1);
+    o.planned += sp.planned; o.unplanned += sp.unplanned; o.plannedOverMin = (o.plannedOverMin || 0) + sp.overMin;
   }
   for (const s of sessions) {
     const o = (out[s.id] ||= { planned: 0, unplanned: 0, breakMin: 0 });
@@ -648,7 +895,7 @@ export function busyMinutes(orders = [], startMs, endMs) {
      ไม่ส่ง = ไม่หักพัก → กลับไปต่างจากค่าที่ stamp อีก (util คืน `noBreakPolicy: true` ให้จอรู้ตัว)
    ⚠️ netAvail ≤ 0 (เพิ่งเปิดกะแล้วยังอยู่ในประชุมแถว/พัก) = **ประเมินไม่ได้ → คืน null**
      ห้ามคืน A = 0 (กฎเดียวกับ noOutput/noCt — 0 แปลว่า "แย่มาก" ไม่ใช่ "ยังไม่รู้") */
-export function computeLiveOee({ session, orders = [], downtimes = [], ctMap = {}, ngQty = null, workDate, nowMs = Date.now(), parallelN = 1, parallelCap = 1, breakPolicies = [], processType = null, pairMap = null, ngForP = null, lineRules = null, affectsLanes = null }) {
+export function computeLiveOee({ session, orders = [], downtimes = [], ctMap = {}, ngQty = null, workDate, nowMs = Date.now(), parallelN = 1, parallelCap = 1, breakPolicies = [], processType = null, pairMap = null, ngForP = null, qRows = null, lineRules = null, affectsLanes = null }) {
   if (!session?.start_time) return null;
   const wd = workDate || session.work_date;
   if (!wd) return null;
@@ -709,11 +956,11 @@ export function computeLiveOee({ session, orders = [], downtimes = [], ctMap = {
   const dtOne = (d) => dtMinOutsideBreaks(d, brkIv, nowMs) * dtW(d);
   /* แยกหยุดตามแผน (PM/เปลี่ยนรุ่น) ออกจากหยุดนอกแผน — ต้อง join dr_downtime_types(category) มา
      ไม่ได้ join = ทุกแถวถูกนับเป็นนอกแผน (fail-safe ฝั่งเข้มงวด ไม่ใช่ปล่อยผ่าน) */
-  let plannedDtMin = 0, unplannedDtMin = 0;
+  let plannedDtMin = 0, unplannedDtMin = 0, plannedOverMin = 0;
   downtimes.forEach(d => {
-    const m = dtOne(d);
-    if ((d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned') plannedDtMin += m;
-    else unplannedDtMin += m;
+    // เพดาน "หยุดตามแผน" คิดก่อนหารเลน แล้วค่อยถ่วงน้ำหนัก (§เพดาน)
+    const sp = dtPlannedSplit(d, dtMinOutsideBreaks(d, brkIv, nowMs), dtW(d));
+    plannedDtMin += sp.planned; unplannedDtMin += sp.unplanned; plannedOverMin += sp.overMin;
   });
   const netAvail = elapsed - plannedDtMin - breakMin;
   if (!(netAvail > 0)) return null;                    // ยังอยู่ในพัก/หยุดตามแผนทั้งช่วง = ยังประเมินไม่ได้
@@ -766,7 +1013,7 @@ export function computeLiveOee({ session, orders = [], downtimes = [], ctMap = {
   const baseInfo = {
     netAvailMin: Math.round(netAvail), breakMin: Math.round(breakMin),
     plannedDtMin: Math.round(plannedDtMin), unplannedDtMin: Math.round(unplannedDtMin),
-    noBreakPolicy: !breakPolicies.length, startTimeOutOfFrame,
+    noBreakPolicy: !breakPolicies.length, startTimeOutOfFrame, plannedOverMin: Math.round(plannedOverMin),
     /* ยังไม่รู้เวลาเลิกกะ ⇒ พักท้ายกะ (5ส.) ยังไม่ถูกหัก — จอต้องเขียนบอก ห้ามเงียบ */
     noShiftEndBreak: !hardEndMs && anchoredPolicies.length > 0,
   };
@@ -778,7 +1025,15 @@ export function computeLiveOee({ session, orders = [], downtimes = [], ctMap = {
       stdMin: 0, denomMin: Math.round(runMin), produced: 0, ngQty: ng, noOutput: true, ...baseInfo };
   }
 
-  const Q = produced / (produced + ng);
+  /* %Q = งานดี ÷ **ยอดผลิต** (§7.2.2 · สูตรกลาง `qRatio`) — ไม่ใช่ ยอดสแกน ÷ (ยอดสแกน + ของเสีย)
+     🔴 ฐานของ %Q ต้องมาจาก **แถว `defect_logs`** (`qRows`) ไม่ใช่ `ngForP`:
+        `ngForP` เป็นขา %P ที่ **นับงานทดลองด้วย** ⇒ เอามาเป็นฐาน %Q = งานทดลองดันค่า Q ขึ้นลอยๆ
+        (เคสจริงในเทส vsmLive: ทดลอง 99 ชิ้น ดัน Q จาก 95.2 → 97.3) · กฎ "งานทดลองออกทั้งคู่"
+     🔴 `Math.max` คือด่าน back-compat: ไม่ส่ง `qRows` = ฐานถอยไปเป็น `produced + ng`
+        ⇒ `qRatio` คืนค่า **เท่าสูตรเดิมเป๊ะ** · และฐานไม่ต่ำกว่าสูตรเดิมได้เลย (ของเสียที่หัก
+        ต้องอยู่ในฐานเสมอ ไม่งั้น %Q ติดลบ) */
+  const qBase = Math.max(qTotalCount(produced, qRows || []), produced + ng);
+  const Q = qRatio(qBase, ng);
 
   /* ผลิตแล้วแต่ "ไม่มีชิ้นงานไหนตั้ง CT ไว้เลย" → stdMin = 0 → P = 0 → OEE = 0%
      ⚠️ นั่นคือคำกล่าวอ้างเท็จว่า "ไลน์เดินได้แย่มาก" ทั้งที่ความจริงคือ **ไม่รู้มาตรฐาน**
@@ -962,7 +1217,7 @@ export function groupLean({ axis = 'six_big_loss', downtimes = [], defects = [],
   downtimes.forEach(d => {
     const ty = d.dr_downtime_types || {};
     if (!includePlanned && ty.category === 'planned') return;
-    put(ty[axis], ty.name_th || 'ไม่ระบุประเภท', { min: Number(d.duration_min) || 0, count: 1 });
+    put(ty[axis], ty.name_th || tr("ไม่ระบุประเภท"), { min: Number(d.duration_min) || 0, count: 1 });
   });
   defects.forEach(d => {
     const ty = d.dr_defect_types || {};
@@ -996,8 +1251,7 @@ export function groupLean({ axis = 'six_big_loss', downtimes = [], defects = [],
    ⚠️ จุดที่ "แสดงรายการ" ของเสีย ห้ามกรองทิ้ง — งานทดลองเป็นของเสียจริง ต้องเห็นในลิสต์/พาเรโต */
 
 /** รายการนี้เป็นงานทดลองมั้ย (ไม่นับเข้า %Q) */
-export const isTrialDefect = (d) =>
-  d?.is_trial === true || d?.dr_defect_types?.excl_from_q === true;
+export const isTrialDefect = (d) => d?.is_trial === true || exclFromQOf(d) === true;
 
 /* ═══ 7.1) 🔴🔴 กฎเหล็กข้าม session — "ของสงสัย" ยังไม่ใช่ของเสีย จนกว่า QA จะตัดสิน (2026-09-30 · คำสั่ง user) ═══
 
@@ -1085,7 +1339,8 @@ export const isSuspectPending = (d) => suspectState(d) === 'pending';
    🔴 ใช้เฉพาะแถวที่ "ใบเหลืองครอบ NG" — ผลรวม `qty` ของใบเหลือง ≥ NG + สงสัย **และ** ไม่มีใบแดงตรง
       (`from_yellow_id` ว่าง = NG ถูกส่งลงแดงตรงจากโมดัลลงถังแบบเก่า) ไม่ครอบ = **พฤติกรรมเดิมเป๊ะ**
       (NG นับเสมอ + ของสงสัยตาม §7.1) ⇒ แถวก่อน 05/11 / ตั้งแท็กไม่สำเร็จ / ไม่ได้ถาม embed — เลขเท่าเดิม
-   ⚠️ %P ไม่ขยับ (ใช้ `defectQtyAll`) · ชิ้นที่ซ่อมกลับมาดี "ไม่ถูกหัก" แต่ยังไม่ถูกบวกเข้ายอดผลิต */
+   ⚠️ %P ไม่ขยับตอน QA ตัดสิน (ตัวเศษ %P ใช้ `defectQtyForP` = นับทุกชิ้นที่เครื่องทำออกมาตั้งแต่แรก §7.2.1)
+      · ชิ้นที่ซ่อมกลับมาดี "ไม่ถูกหัก %Q" แต่**ยังไม่ถูกบวกเข้ายอดสแกน** (การ์ดถูกสแกนไปแล้วตอนผลิต) */
 const binRows = (d) => {
   const b = d?.quality_bin_records;
   if (b === undefined || b === null) return null;
@@ -1099,12 +1354,24 @@ const binRows = (d) => {
 export function binCoveredSplit(d) {
   const ng = Number(d?.qty_ng) || 0;
   const sus = Number(d?.qty_suspect) || 0;
-  if (!(ng > 0)) return null;                          // ไม่มี NG = §7.1 เดิมตอบครบแล้ว
+  /* 🔧 25/11 (คำสั่ง user) — ชิ้นที่ "ส่งซ่อม" เข้าถังเหลืองแล้ว (`binPiecesOf` ใน qualityBin.js)
+     ⇒ ต้องอยู่ในการแบ่งก้อนนี้ด้วย ไม่งั้นผลซ่อมไม่มีทางไหลกลับมาแก้ %Q ของกะต้นทาง
+     · ซ่อมแล้วดี (`return_date`/`good`/`use_as_is`) → `cleared` = ไม่หัก %Q (เหมือนเดิม)
+     · ซ่อมแล้วเสีย (`scrap`/ลงถังแดง)             → `scrap`   = หัก %Q ของ**กะที่ทำมันออกมา**
+     · ยังไม่ตัดสิน                                  → `pending` = จอเขียน "รอพิจารณา" (ไม่หัก) */
+  const rep = Number(d?.qty_repair) || 0;
+  /* 🔴 25/11 (คำสั่ง user) — เดิมด่านนี้ตัดแถว "สงสัยล้วน" ออก (ให้ §7.1 `suspectState()` ตอบ)
+     แต่ `suspectState()` ตอบได้แค่ **ทั้งแถว** (scrap/cleared/pending) ⇒ เคสที่ user ยกมา
+     *"สงสัย 5 ซ่อมได้ 3 ไม่ได้ 2 ต้องทิ้ง"* **เขียนลงระบบไม่ได้เลย** (ใบแดง 2 ชิ้น = เสียทั้ง 5)
+     ⇒ ให้ตัวแบ่งตามสัดส่วนนี้รับแถวสงสัยล้วนด้วย · ตรวจฐานจริง 25/11: ใบเหลือง 80 ใบ
+       สงสัยล้วน 6 ใบ และ **ไม่มีใบไหนที่ใบแดงครอบไม่เต็ม** ⇒ ผลลัพธ์ของข้อมูลเดิมเท่าเดิมทุกใบ
+       (คำตัดสินแบบ "ทั้งใบ" ให้ผลเดียวกันทั้ง 2 ราง — มีเทสตรึงความเท่ากันไว้) */
+  if (!(ng > 0) && !(rep > 0) && !(sus > 0)) return null;   // แถวเปล่า = ไม่มีอะไรให้แบ่ง
   const rows = binRows(d);
   if (!rows) return null;                              // ไม่ได้ถาม = พฤติกรรมเดิม
   if (rows.some(r => r.bin === 'red' && r.from_yellow_id == null)) return null;   // NG ลงแดงตรง
   const yellows = rows.filter(r => r.bin === 'yellow');
-  const total = ng + sus;
+  const total = ng + sus + rep;
   const yQty = yellows.reduce((a, y) => a + (Number(y.qty) || 0), 0);
   if (!yellows.length || yQty < total) return null;    // ใบเหลืองไม่ครอบ NG
   let scrap = 0, cleared = 0, pending = 0;
@@ -1151,6 +1418,117 @@ export const defectQty = (d) => {
  */
 export const defectQtyAll = (d) => (Number(d?.qty_ng) || 0) + (Number(d?.qty_suspect) || 0);
 
+/* ═══ 7.2.1) 🔴 งานซ่อม (`qty_repair`) — เครื่องทำออกมาแล้ว แต่ "ยังไม่ใช่ของดี" (2026-11-25 · คำสั่ง user) ═══
+
+   user: *"ผลิตออกมา 210 ชิ้น มีต้องสงสัย 7 ชิ้นรอ rework … ปิดกะส่งยอด ระบบจะมองเหลือ 203
+           แล้วไปคิด %P ทำให้ OEE ตก"* — ถูกต้องตามที่ทัก **และเป็นบั๊ก**
+
+   กติกาที่มีอยู่แล้ว (`handleCloseSession` · 2026-08-02): **"การ์ดที่สแกน = ของดีล้วน ·
+   NG/สงสัย/ซ่อม คือของที่ผลิตเพิ่มต่างหาก ไม่หักซ้ำ"** ⇒ ชิ้นที่รอซ่อม **ไม่เคยอยู่ในยอดสแกน**
+   แต่ `defectQtyAll` (ตัวเติมตัวเศษ %P) นับแค่ `qty_ng + qty_suspect` ⇒ **ชิ้นที่รอซ่อมหายจาก %P**
+   ทั้งที่เครื่องเดินทำมันออกมาจริง (วัดจริง Assy GOR 24/11 กะเช้า: ตัวเศษ 203 แทนที่จะเป็น 210
+   ⇒ %P 83.05 แทน 85.91 · OEE 39.88 แทน 41.25 = **หาย 1.4 จุด**)
+
+   🔴 %P ถามว่า *"เครื่องเดินไปกี่รอบ"* ไม่ใช่ *"ของดีกี่ชิ้น"* ⇒ **ซ่อมต้องอยู่ในตัวเศษ %P**
+      (หลักเดียวกับของเสีย/ของสงสัย/งานทดลอง §7 — ไม่งั้นถูกหัก 2 ครั้งทั้ง %P และ %Q)
+   🔴 **%Q ไม่เปลี่ยน** — `defectQty` ไม่นับซ่อมเหมือนเดิม ⇒ ชิ้นรอซ่อมอยู่นอกทั้งตัวเศษและตัวหารของ %Q
+      = ท่า "รอพิจารณา" เดียวกับของสงสัย (§7.1) ⇒ **จอต้องเขียนว่ารอซ่อมกี่ชิ้น** (`reworkPendingQty`)
+      ห้ามปล่อยให้ %Q โชว์ 100% เฉยๆ เหมือนไม่มีอะไรค้าง (กฎจอซื่อสัตย์)
+   🔴 **ห้ามเอา `qty_repair` ไปใส่ `defectQtyAll`** — ตัวนั้นเป็นชุดของ **พาเรโต/มูลค่าของเสีย**
+      (ชิ้นที่ซ่อมได้ไม่ใช่ของเสียที่ต้องคิดมูลค่าทิ้ง) · 2 ตัวนี้คนละคำถาม ห้ามยุบรวม          */
+
+/** ชิ้นที่ **เครื่องทำออกมา** ของแถวนี้ — NG + สงสัย + ซ่อม ⇒ ตัวเติม "ตัวเศษ %P" (ค่า default ของ `ngByMatFrom`) */
+export const defectQtyForP = (d) => defectQtyAll(d) + (Number(d?.qty_repair) || 0);
+
+/** ชิ้นที่รอซ่อม/รอยืนยันหลังซ่อมของแถวนี้ — ไม่ใช่ของดี ไม่ใช่ของเสีย ⇒ **จอต้องเขียนบอก** */
+export const reworkPendingQty = (d) => {
+  /* 🔧 มีใบถังครอบแล้ว = `suspectPendingQty()` รายงาน "รอพิจารณา" ให้ครบอยู่แล้ว (รวมชิ้นรอซ่อม)
+     ⇒ ที่นี่คืน 0 ไม่งั้นจอนับซ้ำ 2 ที่ · ไม่มีใบถัง (แถวเก่า/ตั้งแท็กไม่สำเร็จ) = ยังต้องเขียนบอก */
+  if (binCoveredSplit(d)) return 0;
+  return Number(d?.qty_repair) || 0;
+};
+
+/** รวมชิ้นรอซ่อมทั้งชุด — จอเอาไปเขียน "รอซ่อม N ชิ้น · ยังไม่นับเป็นของดี" */
+export const sumReworkPending = (rows) =>
+  (rows || []).reduce((s, d) => s + reworkPendingQty(d), 0);
+
+/* ═══ 7.2.2) 🔴🔴 "ยอดผลิต" = ทุกชิ้นที่เครื่องทำออกมา · %Q = งานดี ÷ ยอดผลิต (2026-11-25 · คำสั่ง user) ═══
+
+   user: *"ยอดผลิตไม่ใช่ `qty_ok` นะ ยอดผลิต = งานดี + งานต้องสงสัย"* และขยายด้วยตัวอย่าง:
+     *"ผลิตได้งาน 100 มีต้องสงสัย 5 งานดีเหลือ 95 · หลังจากนั้นงานต้องสงสัยถูกซ่อมได้ 3 ไม่ได้ 2
+       ต้องทิ้ง · งานดีที่จะได้จากกะนี้จริงๆ ก็จะเป็น 98 งานเสีย 2 **แต่ยอดผลิตที่ออกจากกะนี้ก็ยัง
+       ควรนับว่าผลิตได้ 100 ชิ้น** แต่ดี 98 เสีย 2"*
+
+   ⇒ กติกา 3 ข้อที่ได้ (ตรงกับสูตรสากล Nakajima/SEMI E79 เป๊ะ — ดูหัวไฟล์ §1):
+     ① **ยอดผลิต = ยอดสแกน + NG + สงสัย + ซ่อม** = `Total Count` ตัวเดียวกับตัวเศษ %P
+        (ของเสียที่ตัดสินแล้ว **ยังอยู่ใน** ยอดผลิต — ทิ้งแล้วก็ยังนับว่าเครื่องทำมันออกมา)
+     ② **%Q = งานดี ÷ ยอดผลิต** (98 ÷ 100) **ไม่ใช่** ยอดสแกน ÷ (ยอดสแกน + ของเสีย) (95 ÷ 97)
+     ③ **ยอดผลิตนิ่ง · งานดี/งานเสียขยับ** เมื่อ QA ตัดสินของสงสัย/ผลซ่อม
+
+   🔴 ข้อ ② คือตัวที่ทำให้ *"ยอดดีของชิ้นที่ซ่อมเสร็จกลับไปที่กะต้นทาง"* เป็นจริง —
+      ชิ้นที่ซ่อมได้อยู่ใน "ยอดผลิต" มาตั้งแต่ต้น ตอน QA เคลียร์ มันจึงเลื่อนไปเป็น **งานดี**
+      ของกะต้นทางเองโดยไม่ต้องมีใบงานซ่อม/ยอดเด้งกลับ (สูตรเดิมไม่มีมันในตัวหาร = ไม่มีทางได้คืน)
+
+   🔴 **งานทดลองออกทั้งคู่** — ฐานของ %Q ตัดงานทดลองออก (`qTotalCount`) ให้เข้าคู่กับ
+      `sumDefectQty(…, 'line')` ที่ตัดงานทดลองอยู่แล้ว · ส่วน "ยอดผลิต" ที่โชว์บนจอ
+      (`producedTotalCount`) **นับงานทดลองด้วย** เพราะเครื่องทำมันออกมาจริง
+      ⇒ 2 ตัวนี้คนละคำถาม **ห้ามสลับ** (หลักเดียวกับ `defectQty`/`defectQtyAll`/`defectQtyForP`)   */
+
+/** ชิ้นที่เครื่องทำออกมาแต่ไม่ใช่ของดี — รวมจาก "แถว defect_logs" */
+export const sumDefectForP = (rows) => (rows || []).reduce((s, d) => s + defectQtyForP(d), 0);
+
+/** …หรือจากผลของ `ngByMatFrom()` (จอสดส่ง `ngForP` มาแล้ว ไม่มีแถวดิบในมือ)
+ *  🔴 ต้องบวก `noMat` ด้วย — ของเสียที่ชี้ MAT ไม่ได้ก็เป็นชิ้นที่เครื่องทำออกมา
+ *     (เข้า %P ไม่ได้เพราะไม่รู้ CT แต่ "ยอดผลิต" ไม่ต้องใช้ CT) */
+export const sumNgForP = (ngForP) =>
+  Object.values(ngForP?.byMat || {}).reduce((s, v) => s + (Number(v) || 0), 0)
+  + (Number(ngForP?.noMat) || 0);
+
+/**
+ * 🔴 **"ยอดผลิต" ของกะ/ใบ — ทุกชิ้นที่เครื่องทำออกมา** (§7.2.2 ข้อ ①)
+ * @param {number} scannedOk  ยอดสแกน (`sessionProducedQty()` / `orderProducedQty()`)
+ * @param {Array|Object} extra แถว `defect_logs` (array) **หรือ** ผลของ `ngByMatFrom()` (`{byMat,noMat}`)
+ * @returns {number} เป็น **"ชิ้น"** — 🔴 ห้ามส่ง `scannedOk` ที่ยุบคู่ RH/LH มาปนกับของเสียรายชิ้น
+ *          (จอที่โชว์หน่วย "คู่/shot" ต้องยุบของเสียด้วย `collapsePairShots` ให้เข้าหน่วยกันก่อน)
+ */
+export const producedTotalCount = (scannedOk, extra) =>
+  (Number(scannedOk) || 0) + (Array.isArray(extra) ? sumDefectForP(extra) : sumNgForP(extra));
+
+/** ฐาน (ตัวหาร) ของ **%Q** — เหมือน `producedTotalCount` แต่ **ตัดงานทดลองออก**
+ *  ให้เข้าคู่กับ `sumDefectQty(rows,'line')` ที่เป็นตัวหักของ %Q (§7.2.2 ย่อหน้าสุดท้าย) */
+export const defectQtyForQBase = (d) => (isTrialDefect(d) ? 0 : defectQtyForP(d));
+
+export const qTotalCount = (scannedOk, rows = []) =>
+  (Number(scannedOk) || 0) + (rows || []).reduce((s, d) => s + defectQtyForQBase(d), 0);
+
+/**
+ * 🔴🔴 **%Q = งานดี ÷ ยอดผลิต — สูตรเดียวทั้งระบบ**
+ * ห้ามเขียน `produced / (produced + ng)` ที่ไหนอีก (เคยมี 3 สำเนา: `computeLiveOee` ·
+ * `computeSessionOee` · `restampQPatch` ⇒ QA ตัดสินแล้วบางจอขยับบางจอไม่ขยับ · ด่าน `q-ratio-single-entry`)
+ * @param {number} totalCount ยอดผลิต (`qTotalCount()`)
+ * @param {number} scrapQty   ของเสียที่ตัดสินแล้ว (`sumDefectQty(rows,'line')`) — ของสงสัยที่รอ QA **ไม่เข้า**
+ * @returns {number|null} 0..1 · `null` = ยอดผลิต 0 ⇒ **ตอบไม่ได้ ห้ามคืน 0** (กฎจอซื่อสัตย์)
+ */
+/**
+ * 🔴 "ยอดผลิต" ของกะ **จากคอลัมน์ rollup ที่ stamp ไว้ตอนปิดกะ** — ใช้เมื่อ**ไม่มีแถว `defect_logs` ในมือ**
+ * (รายงาน/ไฟล์ export ที่วนหลายร้อยกะ — ดึงแถวของเสียมาด้วยทุกกะ = egress บาน §11)
+ *
+ * ✅ ใช้ได้กับ "ยอดผลิต" เพราะ **ยอดผลิตไม่ขยับตอน QA ตัดสิน** (§7.2.2 ข้อ ③) ⇒ ค่าที่ stamp
+ *    ตอนปิดกะยังจริงเสมอ · 🔴 **ห้ามเอาไปคิด %Q** — ตัวหักของ %Q ขยับตามผลพิจารณา
+ *    ต้องยึด `defect_logs` เหมือนเดิม (กฎเดิม §7.1/§7.2)
+ * 🔴 มีแถว `defect_logs` อยู่แล้ว = ใช้ `producedTotalCount(scanned, rows)` แม่นกว่า (rollup อาจ
+ *    ไม่ได้ stamp ในกะที่ยังไม่ปิด)
+ */
+export const sessionTotalCount = (s) =>
+  (Number(s?.actual_qty) || 0) + (Number(s?.qty_ng) || 0)
+  + (Number(s?.qty_suspect) || 0) + (Number(s?.qty_repair) || 0);
+
+export function qRatio(totalCount, scrapQty) {
+  const tc = Number(totalCount) || 0;
+  if (!(tc > 0)) return null;
+  return Math.max(0, Math.min(1, (tc - (Number(scrapQty) || 0)) / tc));
+}
+
 /**
  * 🔴 **จำนวนชิ้นที่เครื่องทำออกมาจริง แยกตาม MAT — ไว้บวกเข้า "ตัวเศษ" ของ %P**
  * (2026-10-04 · คำสั่ง user: *"ต้องเข้าหมดเพราะใช้เครื่องลองผลิต"*)
@@ -1159,23 +1537,26 @@ export const defectQtyAll = (d) => (Number(d?.qty_ng) || 0) + (Number(d?.qty_sus
  * ⇒ ต้องอยู่ในตัวเศษ ไม่งั้นของเสีย 1 ชิ้นถูกหัก 2 ครั้ง (ทั้ง %P และ %Q) = OEE ต่ำกว่าจริง
  * — ตรงกับสูตรสากล (Nakajima/SEMI E79): `P = CT × Total Count ÷ Run Time` · `Q = Good ÷ Total Count`
  *
- * ใช้ `defectQtyAll` (NG + ของสงสัยทุกใบ **ไม่สน** `is_trial`/`excl_from_q`/ผล QA) เพราะคำถามของ %P คือ
+ * ใช้ `defectQtyForP` (NG + สงสัย + ซ่อม ทุกใบ **ไม่สน** `is_trial`/`excl_from_q`/ผล QA) เพราะคำถามของ %P คือ
  * *"เครื่องเดินไปกี่รอบ"* ไม่ใช่ *"ใครผิด"* — ผลพลอยได้: **%P นิ่ง ไม่ขยับตอน QA ตัดสินของสงสัย**
  * (ต่างจาก %Q ที่ต้องขยับ — นั่นคือ `defectQty` · 🔴 ห้ามสลับ 2 ตัวนี้)
  *
  * @param {Array} defects  แถว defect_logs (ต้องมี `prod_order_id` หรือ embed `prod_orders(mat_no)`)
  * @param {Array} orders   ใบในกะ (ใช้ map `id → mat_no`)
+ * @param {function} [qtyOf] วิธีนับต่อแถว — default `defectQtyForP` = NG + สงสัย + **ซ่อม** (ขา %P · §7.2.1)
+ *                   ส่ง `defectQty` เมื่อต้องการขา **%Q** (ของสงสัยที่ QA ยังไม่ตัดสินไม่นับ)
+ *                   🔴 มีตัวแยกราย MAT **ชุดเดียว** — ห้ามเขียนลูปแยกของเสียราย MAT ที่อื่นอีก
  * @returns {{ byMat: Object<string,number>, noMat: number }}
  *          `noMat` = ของเสียที่**ชี้ MAT ไม่ได้** (ไม่ผูกใบ) ⇒ ไม่รู้ CT ⇒ บวกเข้า %P ไม่ได้
  *          🔴 ห้ามเกลี่ยมั่วลง MAT อื่น — คืนตัวเลขออกไปให้จอเขียนบอกแทน
  */
-export function ngByMatFrom(defects = [], orders = []) {
+export function ngByMatFrom(defects = [], orders = [], qtyOf = defectQtyForP) {
   const matOf = new Map();
   (orders || []).forEach(o => { if (o?.id != null) matOf.set(o.id, o.mat_no ?? null); });
   const byMat = {};
   let noMat = 0;
   (defects || []).forEach(d => {
-    const q = defectQtyAll(d);
+    const q = qtyOf(d);
     if (!(q > 0)) return;
     const mat = d?.prod_orders?.mat_no ?? (d?.prod_order_id != null ? matOf.get(d.prod_order_id) : null);
     if (mat == null) { noMat += q; return; }          // ชี้ MAT ไม่ได้ = ไม่รู้ CT (ห้ามเดา)
@@ -1219,6 +1600,90 @@ export function splitDefectQty(rows) {
 /** ของสงสัยที่ยังรอ QA รวมทั้งชุด — จอเอาไปเขียน "รอพิจารณา N ชิ้น · %Q ยังไม่สรุป" */
 export const sumSuspectPending = (rows) =>
   (rows || []).reduce((s, d) => s + suspectPendingQty(d), 0);
+
+/* ═══ 7.3) 🔴🔴 กฎเหล็กข้าม session — PPM ของเสียภายใน มีสูตรที่นี่ที่เดียว (2026-11-16) ═══
+   ที่มา: feedback ประชุม 16/11 (นาย ณัฐวุฒิ ทรงดอน) *"แก้ PPM ไลน์ปั๊มที่มีการเทส
+   แล้วทำให้ PPM กระโดดไปเกิน 100 สูงผิดปกติ"* (เป้า PPM ในทะเบียน = 50 / 75 / 300)
+
+   เดิมสูตรนี้ถูกเขียนมือ **5 ที่** (QualityControl · DeptDashboard · KpiMonthly ·
+   obeyaYear · monthlyReviewPptx) แล้ว drift กันจริง 2 คลาส — ทั้งคู่ดัน PPM **ขึ้น**:
+
+     (1) **ตัวเศษกับตัวหารคนละฐาน (งานทดลอง)** — `/dept-dashboard` แท็บ QA บวก
+         `qty_ng + qty_suspect` ดิบ (ไม่ดู `is_trial`/`excl_from_q`/ผลพิจารณาถัง)
+         แล้วหารด้วยยอดผลิตของไลน์ ⇒ ของเสียจากการลองแม่พิมพ์ไปโทษไลน์ผลิต
+         วัดฐานจริง 16/11: Laser GOR 145 → 1,432 PPM (9.9×) · Laser LWR 347 → 2,358 (6.8×) ·
+         LINE A (800 Ton) 0 → 22 (ของเสียทุกชิ้นของไลน์นี้เป็นงานทดลอง) ·
+         รายกะ LINE A 03/10 (ผลิต 1,800 · ทดลองเสีย 3) = 1,664 PPM ทั้งที่ของจริง 0
+
+     (2) **ตัวหารเป็น "shot" แต่ตัวเศษเป็น "ชิ้น"** — เด็ค Monthly Review เอา `output`
+         ที่ผ่าน `pairAwareTotal`/`collapseOps` (ยุบงานคู่ RH/LH เป็น 1 stroke) มาเป็นตัวหาร
+         ⇒ ไลน์แม่พิมพ์คู่ (ปั๊ม/เลเซอร์) ตัวหารหายไปเกือบครึ่ง · วัดฐานจริง 16/11:
+         HDF1 1,941 → 3,503 · LASER-345 1,900 → 3,410 · HDF2 1,043 → 1,858 ·
+         LASER-789 1,126 → 1,856 · LINE B (600 Ton) 21 → 32  (1.5–1.8 เท่า)
+
+   🔴 กติกาที่ห้ามพลาด (ต่อจากกฎ "ชิ้น ≠ shot" ใน CLAUDE.md §OEE):
+     · PPM = **1 − %Q** ⇒ ตัวเศษ/ตัวหาร**ต้องฐานเดียวกันเสมอ** (งานทดลองออกทั้งคู่ · นับ "ชิ้น" ทั้งคู่)
+     · ตัวหาร = **ยอดผลิตจริงเป็นชิ้น** (สแกนดี + ของเสีย) — **ห้ามใช้ยอดที่ยุบคู่/ยุบขั้น (OP)**
+     · ยอดผลิตยังไม่ถูกบันทึก (`goodQty <= 0`) = **ตอบไม่ได้ ⇒ `null`** ห้ามคืน 0 และห้ามคืน 1,000,000
+     · PPM = ชิ้นต่อล้าน ⇒ **จำนวนเต็มเสมอ** (ทศนิยมไม่มีความหมาย · feedback 16/11)
+   🔴 **ห้ามเขียน `… / … * 1e6` เองในหน้าอีก** (มีด่าน `ppm-single-entry` + `ppm-base-not-pair-collapsed`) */
+
+/** ตอบได้ไหมว่าแถวนี้เป็น "งานทดลอง" — `'trial'` | `'line'` | `'unknown'`
+ *  `'unknown'` = คิวรีไม่ได้ embed `dr_defect_types(excl_from_q)` มา ⇒ **ตอบไม่ได้ ห้ามเดา**
+ *  (คงพฤติกรรมเดิมไว้: นับเข้าตัวเศษ แต่ `ppmFromDefects` คืน `unsureQty` ให้จอเขียนบอก) */
+export function trialState(d) {
+  if (!d || typeof d !== 'object') return 'unknown';
+  if (d.is_trial === true) return 'trial';
+  /* ธงของประเภท: ค่าที่ตรึงตอนปิดกะชนะทะเบียนสด (§snapshot ที่ 4 · `exclFromQOf`)
+     `null` = ตอบไม่ได้ (ไม่ได้ขอทะเบียนมา) ⇒ คงพฤติกรรมเดิม: นับเข้าตัวเศษ แต่จอต้องเขียนว่าไม่ชัวร์ */
+  const x = exclFromQOf(d);
+  if (x === null) return 'unknown';
+  return x ? 'trial' : 'line';
+}
+
+/**
+ * PPM จาก "ตัวเลขสองตัวที่ฐานเดียวกันแล้ว" — จุดเดียวที่คูณ 1e6 ได้ในระบบ
+ * @param {number} ngQty    ของเสีย line-mode เป็น **ชิ้น** (ไม่รวมงานทดลอง)
+ * @param {number} goodQty  ยอดสแกน (ของดีล้วน) เป็น **ชิ้น** — ห้ามส่งยอดที่ยุบคู่/ยุบขั้น
+ * @returns {number|null} จำนวนเต็ม · `null` เมื่อยังไม่มียอดผลิต (ตอบไม่ได้ — ห้ามเป็น 0)
+ */
+export function ppmOf(ngQty, goodQty) {
+  const ng = Number(ngQty) || 0;
+  const good = Number(goodQty) || 0;
+  if (!(good > 0)) return null;        // ผลิต 0 แต่มีของเสีย ≠ "เสียล้านชิ้นในล้าน" (UX audit 05/10)
+  return Math.round((ng / (good + ng)) * 1e6);
+}
+
+/**
+ * PPM จากแถว `defect_logs` ดิบ — กรองงานทดลอง/ของสงสัยให้ตามกฎ §7.1/§7.2 ในตัว
+ * @param {Array}  rows     แถว defect_logs (ควร embed `dr_defect_types(excl_from_q)` + `QBIN_EMBED`)
+ * @param {number} goodQty  ยอดสแกน (ของดีล้วน) เป็นชิ้น
+ * @returns {{ppm:number|null, ngQty:number, goodQty:number, baseQty:number, trialQty:number, pendingQty:number, unsureQty:number}}
+ *   `trialQty`  = ของเสียงานทดลอง (กันออกจาก PPM แล้ว — จอควรเขียนแยกว่ามีกี่ชิ้น ห้ามหายเงียบ)
+ *   `pendingQty`= ของสงสัย/NG ในถังเหลืองที่ QA ยังไม่ตัดสิน (ยังไม่เข้า PPM ⇒ PPM เป็นค่าชั่วคราว)
+ *   `unsureQty` = ของเสียที่ **แยกไม่ออกว่าเป็นงานทดลองหรืองานผลิต** (คิวรีไม่ได้ embed ทะเบียนประเภท)
+ *                 🔴 นับเข้าตัวเศษไว้ตามพฤติกรรมเดิม แต่ **จอต้องเขียนบอกว่ามีกี่ชิ้น**
+ */
+export function ppmFromDefects(rows, goodQty) {
+  let ng = 0, trial = 0, pending = 0, unsure = 0;
+  (rows || []).forEach((d) => {
+    const q = defectQty(d);
+    pending += suspectPendingQty(d);
+    const st = trialState(d);
+    if (st === 'trial') { trial += q; return; }
+    if (st === 'unknown') unsure += q;    // ตอบไม่ได้ = คงพฤติกรรมเดิม (เข้าตัวเศษ) + ชูธง
+    ng += q;
+  });
+  const good = Number(goodQty) || 0;
+  return {
+    ppm: ppmOf(ng, good), ngQty: ng, goodQty: good,
+    baseQty: good > 0 ? good + ng : 0, trialQty: trial, pendingQty: pending, unsureQty: unsure,
+  };
+}
+
+/** ข้อความ PPM บนจอ — จำนวนเต็มเสมอ · `null` = ขีด (ห้ามเป็น 0) */
+export const fmtPpm = (v, dash = '—') =>
+  (v == null || !Number.isFinite(Number(v)) ? dash : Math.round(Number(v)).toLocaleString());
 
 /* ═══ เป้า A/P/Q และค่าเฉลี่ยข้ามเดือน/ไตรมาส (2026-09-08 · เด็ค Monthly Review โหมด full data) ═══
    อยู่ในไฟล์นี้เพราะเป็น "สูตร OEE" — กฎโปรเจค: util OEE มีไฟล์เดียว ห้ามแตกเพิ่ม */
@@ -1474,12 +1939,27 @@ export function computeSessionOee({
   affectsLanes = null,
   startTime = null,
   endTime = null,
-  carryQtyActual = {},
-  carryOverDecisions = {},
-  carryStopTime = {},
-  matTimeOverride = {},
+  /* 🔴 ค่าพวกนี้ default เป็น `undefined` โดยตั้งใจ (ไม่ใช่ `{}`) — "ผู้เรียกส่งมาไหม" คือตัวตัดสิน
+     ว่าจะใช้ของที่ส่งมา หรือของที่ตรึงไว้ใน `close_input_snapshot` (§snapshot ชนิด (ข)) */
+  carryQtyActual,
+  carryOverDecisions,
+  carryStopTime,
+  matTimeOverride,
 }) {
   const dtl = downtimes;
+  /* 📸 input ตอนปิดกะที่ตรึงไว้ (§snapshot ชนิด (ก)+(ข)) — ไม่มี = ใช้ของสด/ของที่ส่งมาเหมือนเดิมเป๊ะ */
+  const inSnap = readCloseInputs(session);
+  /* (ก) ทะเบียนที่เปลี่ยนทีหลังได้ ⇒ **snapshot ชนะเสมอ** (เพิ่มเครื่องปีหน้า เลขกะเก่าต้องไม่ขยับ) */
+  if (inSnap) {
+    if (Number(inSnap.machine_count) > 0) machineCount = Number(inSnap.machine_count);
+    if (inSnap.line_flow) lineFlow = inSnap.line_flow;
+    if (inSnap.affects_lanes) affectsLanes = inSnap.affects_lanes;
+  }
+  /* (ข) ของที่คนกรอกตอนปิด ⇒ **ผู้เรียกที่ส่งมาชนะ** (ปิดใหม่หลังถูกตีกลับต้องใช้คำตัดสินรอบใหม่) */
+  carryQtyActual     = carryQtyActual     !== undefined ? carryQtyActual     : (inSnap?.carry_qty_actual || {});
+  carryOverDecisions = carryOverDecisions !== undefined ? carryOverDecisions : (inSnap?.carry_over_decisions || {});
+  carryStopTime      = carryStopTime      !== undefined ? carryStopTime      : (inSnap?.carry_stop_time || {});
+  matTimeOverride    = matTimeOverride    !== undefined ? matTimeOverride    : (inSnap?.mat_time_override || {});
   const workDate = session?.work_date;
   // ยอดผลิตของกะ = สูตรกลาง §6.0.1 (ห้ามวน reduce เอง — เคยเป็นสำเนาที่ 2 ของกฎเดียวกัน)
   const totalProduced = sessionProducedQty(orders, carryQtyActual);
@@ -1507,15 +1987,25 @@ export function computeSessionOee({
   const parallelN = parallelUnitsOf(lineFlow, machineCount);
   const dtW = laneWeightFn(parallelN, affectsLanes);   // §3.2 — สูตรเดียวกับที่ dtMinBySession ใช้ ห้ามเขียนซ้ำ
   const sessionShift = session?.shift || 'day';
-  const ctForMatNo = (matNo) => ctForMat(matNo, { kanbanStds, products });
+  /* 📸 snapshot ชนะทะเบียนสด — กะที่ปิดพร้อม snapshot ต้องคำนวณซ้ำได้ค่าเดิมเป๊ะ (§snapshot)
+     ไม่มี snapshot (กะเก่า) = ถอยไปทะเบียนสดเหมือนเดิมทุกบรรทัด */
+  const ctSnap = readCtSnapshot(session);
+  const brkSnap = readBreakSnapshot(session);
+  const brkPolicies = brkSnap ? brkSnap.policies  : breakPolicies;
+  const brkLineRules = brkSnap ? brkSnap.lineRules : lineRules;
+  const brkProcessType = brkSnap ? brkSnap.processType : processType;
+  const ctForMatNo = (matNo) => {
+    const snap = ctSnap?.[matNo];
+    return snap > 0 ? snap : ctForMat(matNo, { kanbanStds, products });
+  };
   const pairOf = (mat) => products.find(p => p.mat_no === mat)?.pair_mat_no || null;
 
   /* 🔚 กรอบที่ส่งเข้ามาคือ "ช่วงที่ MAT ตัวนี้วิ่ง" ไม่ใช่ทั้งกะ ⇒ ต้องบอก **ปลายกะจริง** ด้วย
      ไม่งั้นพักที่ผูกปลายกะ (5ส.) จะไปเกาะปลายช่วงของแต่ละ MAT = หักพักซ้ำทุกใบ */
   const brkIvIn = (a, b) => breakIntervalsIn({
-    policies: breakPolicies, startMs: a ? a.getTime() : 0, endMs: b ? b.getTime() : 0,
-    workDate, shift: sessionShift, processType, shiftEndMs: shiftFrame?.endMs ?? null,
-    lineName: session?.line_name ?? null, lineRules,
+    policies: brkPolicies, startMs: a ? a.getTime() : 0, endMs: b ? b.getTime() : 0,
+    workDate, shift: sessionShift, processType: brkProcessType, shiftEndMs: shiftFrame?.endMs ?? null,
+    lineName: session?.line_name ?? null, lineRules: brkLineRules,
   });
   const ivMin = (iv) => iv.reduce((sum, [a, b]) => sum + (b - a) / 60000, 0);
   const dtOverlapMin = (startMs, endMs, pred, logs, weightFn, breakIv = []) => {
@@ -1530,13 +2020,27 @@ export function computeSessionOee({
       return min > 0 ? sum + min * weightFn(d) : sum;
     }, 0);
   };
-  const isPlanned = d => (d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned';
-
   const breakIv = brkIvIn(openedAt, closedAt);
   const policyBreakMin = ivMin(breakIv);
   const dtEff = d => dtMinOutsideBreaks(d, breakIv) * dtW(d);
-  const loggedPlannedDT = dtl.filter(isPlanned).reduce((s, d) => s + dtEff(d), 0);
-  const loggedUnplannedDT = dtl.filter(d => !isPlanned(d)).reduce((s, d) => s + dtEff(d), 0);
+  /* 🧾 สัดส่วนของใบที่ยังนับเป็น "ตามแผน" หลังชนเพดาน (§เพดาน)
+     ชั้น %P คิดเป็น **ช่วงเวลาต่อ MAT** ⇒ เพดานซึ่งเป็น "ต่อใบ" ต้องเฉลี่ยลงตามสัดส่วนของใบ
+     (ไม่มีเพดาน = 1 หรือ 0 ตามหมวด = พฤติกรรมเดิมเป๊ะ) */
+  const plannedShare = (d) => {
+    const full = dtMinOutsideBreaks(d, breakIv);
+    const sp = dtPlannedSplit(d, full, 1);
+    const tot = sp.planned + sp.unplanned;
+    return tot > 0 ? sp.planned / tot : 0;
+  };
+  const wPlanned = d => dtW(d) * plannedShare(d);
+  const wUnplanned = d => dtW(d) * (1 - plannedShare(d));
+  const anyRow = () => true;
+  /* เพดานของ "หยุดตามแผน" — เกินเพดานไหลไปเป็น unplanned (§เพดาน · ของกลาง `dtPlannedSplit`) */
+  let loggedPlannedDT = 0, loggedUnplannedDT = 0, plannedOverMin = 0;
+  dtl.forEach(d => {
+    const sp = dtPlannedSplit(d, dtMinOutsideBreaks(d, breakIv), dtW(d));
+    loggedPlannedDT += sp.planned; loggedUnplannedDT += sp.unplanned; plannedOverMin += sp.overMin;
+  });
   const dtBreakOverlapMin = dtl.reduce((s, d) =>
     s + Math.max(0, ((Number(d.duration_min) || 0) - dtMinOutsideBreaks(d, breakIv)) * dtW(d)), 0);
   const plannedDT = loggedPlannedDT + policyBreakMin;
@@ -1557,13 +2061,16 @@ export function computeSessionOee({
     return { startMs: s, endMs: e };
   };
   let totalNetAvailByMat = 0, totalRunMinByMat = 0;
-  const matRunMinMap = {};
+  const matRunMinMap = {}, matNetAvailMap = {};
   const matWins = [];
   Array.from(new Set(orders.map(o => o.mat_no))).forEach(matNo => {
     const ords = orders.filter(o => o.mat_no === matNo);
     const hasOpenOrders = ords.some(o => o.status === 'open');
     const openedTimes = ords.map(o => o.opened_at).filter(Boolean).map(t => new Date(t).getTime());
-    const closedTimes = ords.filter(o => o.status === 'confirmed' && o.confirmed_at).map(o => new Date(o.confirmed_at).getTime());
+    /* 🔁 08/12 (คำสั่ง user · เคส LINE A 800 Ton 07/12 กะเช้า): ช่วงของพาร์ทจบที่ "เวลาปิดของใบ" ตามกติกากลาง `orderCloseMs()`
+       — ใบยกยอด/imported จบที่ `stopped_at` · เดิมนับแค่ใบ confirmed ⇒ พาร์ทที่ทำไม่ออก (ยกยอด 0 ชิ้น) ไม่มีช่วงเวลา
+       แต่เครื่องเสียระหว่างนั้นยังถูกหักจากเวลาเดิน (outside*) ฝั่งเดียว ⇒ A ติดลบแล้วปัดเป็น 0 · ใบยกเลิกไม่นับ (เปิดผิด) */
+    const closedTimes = ords.filter(o => o.status !== 'open' && o.status !== 'cancelled').map(orderCloseMs).filter(ms => ms != null);
     const openStopTimes = ords.filter(o => o.status === 'open' && carryOverDecisions[o.id]).map(o => {
       const stopStr = carryStopTime[o.id] ?? endTime;
       if (!stopStr || !workDate) return null;
@@ -1579,20 +2086,22 @@ export function computeSessionOee({
     const windowMin = (matEndMs - matStartMs) / 60000;
     const matBreakIv = brkIvIn(new Date(matStartMs), new Date(matEndMs));
     const matPolicyBreakMin = ivMin(matBreakIv);
-    const matLoggedPlanned = dtOverlapMin(matStartMs, matEndMs, isPlanned, dtl, dtW, matBreakIv);
-    const matLoggedUnplanned = dtOverlapMin(matStartMs, matEndMs, d => !isPlanned(d), dtl, dtW, matBreakIv);
+    const matLoggedPlanned = dtOverlapMin(matStartMs, matEndMs, anyRow, dtl, wPlanned, matBreakIv);
+    const matLoggedUnplanned = dtOverlapMin(matStartMs, matEndMs, anyRow, dtl, wUnplanned, matBreakIv);
     const matNetAvail = Math.max(0, windowMin - matPolicyBreakMin - matLoggedPlanned);
     const matRunMin = Math.max(0, matNetAvail - matLoggedUnplanned);
     totalNetAvailByMat += matNetAvail;
     totalRunMinByMat += matRunMin;
     matRunMinMap[matNo] = matRunMin;
+    matNetAvailMap[matNo] = matNetAvail;           // 👈 ใช้ต่อใน §OEE รายพาร์ท
     matWins.push([matStartMs, matEndMs]);
   });
-  const untimedPlanned = dtl.filter(d => !d.started_at && isPlanned(d)).reduce((s, d) => s + (d.duration_min || 0) * dtW(d), 0);
-  const untimedUnplanned = dtl.filter(d => !d.started_at && !isPlanned(d)).reduce((s, d) => s + (d.duration_min || 0) * dtW(d), 0);
+  const untimed = dtl.filter(d => !d.started_at);
+  const untimedPlanned = untimed.reduce((s, d) => s + (d.duration_min || 0) * wPlanned(d), 0);
+  const untimedUnplanned = untimed.reduce((s, d) => s + (d.duration_min || 0) * wUnplanned(d), 0);
   const coveredIv = unionIv([...matWins, ...breakIv]);
-  const outsidePlanned = dtl.filter(isPlanned).reduce((s, d) => s + dtMinOutsideWork(d, coveredIv, shiftFrame) * dtW(d), 0);
-  const outsideUnplanned = dtl.filter(d => !isPlanned(d)).reduce((s, d) => s + dtMinOutsideWork(d, coveredIv, shiftFrame) * dtW(d), 0);
+  const outsidePlanned = dtl.reduce((s, d) => s + dtMinOutsideWork(d, coveredIv, shiftFrame) * wPlanned(d), 0);
+  const outsideUnplanned = dtl.reduce((s, d) => s + dtMinOutsideWork(d, coveredIv, shiftFrame) * wUnplanned(d), 0);
   if (totalNetAvailByMat > 0 && (untimedPlanned || untimedUnplanned || outsidePlanned || outsideUnplanned)) {
     totalNetAvailByMat = Math.max(0, totalNetAvailByMat - untimedPlanned - outsidePlanned);
     totalRunMinByMat = Math.max(0, totalRunMinByMat - untimedPlanned - untimedUnplanned - outsidePlanned - outsideUnplanned);
@@ -1650,7 +2159,14 @@ export function computeSessionOee({
   const prodGroupMap = {};
   matPData.forEach(d => {
     const k = groupKeyByMat[d.matNo] || `MAT:${d.matNo}`;
-    const g = (prodGroupMap[k] ||= { stdSec: 0, runMin: 0, ws: null, we: null });
+    const g = (prodGroupMap[k] ||= { key: k, stdSec: 0, runMin: 0, ws: null, we: null,
+      netAvailMin: 0, qtyAll: 0, matNos: [], name: null, pNo: null });
+    const info = prodInfoOf(d.matNo);
+    if (!g.matNos.includes(d.matNo)) g.matNos.push(d.matNo);
+    if (!g.name && info?.name) g.name = info.name;
+    if (!g.pNo && info?.p_no) g.pNo = info.p_no;
+    g.netAvailMin += matNetAvailMap[d.matNo] ?? 0;
+    g.qtyAll += d.qty;
     g.stdSec += d.qty * d.ctSec;
     g.runMin += matRunMinMap[d.matNo] ?? 0;
     if (d.winStart != null) g.ws = g.ws == null ? d.winStart : Math.min(g.ws, d.winStart);
@@ -1685,15 +2201,82 @@ export function computeSessionOee({
     }
   }
 
-  const Q = totalProduced > 0 ? totalProduced / (totalProduced + ngQty)
-    : (ngQty > 0 ? 0 : null);
+  /* %Q = งานดี ÷ **ยอดผลิต** (§7.2.2 · สูตรกลาง `qRatio`) — ฐานตัดงานทดลองออกให้เข้าคู่กับ
+     `ngQty` ที่มาจาก `sumDefectQty(…, 'line')` · ชิ้นที่ซ่อมเสร็จ/ของสงสัยที่ QA เคลียร์
+     กลับมาเป็น "งานดี" ของกะนี้เองโดยไม่ต้องเด้งยอด (นั่นคือเหตุผลที่ต้องเปลี่ยนตัวหาร) */
+  /* 🔴 `Math.max` = ด่าน back-compat — ผู้เรียกที่ส่ง `ngQty` มาเองโดยไม่ส่งแถว `defects`
+     (เทส/จอเก่า) จะได้ฐานเดิม `totalProduced + ngQty` = ผลลัพธ์เท่าสูตรก่อน 25/11 เป๊ะ
+     · กรณีปกติ (มีแถว) `qTotalCount` ใหญ่กว่าเสมอ เพราะ `defectQtyForP ≥ defectQty` ทุกแถว */
+  const qBaseQty = Math.max(qTotalCount(totalProduced, defects), totalProduced + ngQty);
+  const Q = qRatio(qBaseQty, ngQty);
   const oee = (A != null && P != null && Q != null) ? A * P * Q : null;
+
+  /* ── 📦 OEE รายพาร์ท (2026-11-20 · คำสั่ง user "oee by part/product ต้องการให้มีนะ") ──────
+     🔴 **ไม่มีสูตรใหม่** — ใช้ของที่คิดไปแล้วข้างบนทั้งหมด:
+        %A = `matRunMinMap` ÷ `matNetAvailMap` (ช่วงเวลาที่พาร์ทนั้นเปิดใบอยู่)
+        %P = `stdSec` ÷ `runMin` ของกลุ่ม (จับกลุ่มด้วย `groupSameProductKeys` ตัวเดิม)
+        %Q = ยอดดี ÷ (ยอดดี + ของเสีย) ราย MAT ผ่าน `ngByMatFrom(..., defectQty)` ตัวเดิม
+     🔴 **ชิ้น ≠ shot** — %A/%P อยู่บน shot (ยุบคู่ RH/LH แล้ว) · %Q อยู่บน **ชิ้น** ⇒ ใช้ยอดดิบ
+        ก่อนยุบคู่ (`matPDataRaw`) เป็นตัวหาร ห้ามใช้ `qtyAll` ที่ยุบแล้ว
+     🔴 **`overlap: true` = ห้ามเอาไปบวกเป็นภาพรวมไลน์** — ไลน์เดินหลายพาร์ทพร้อมกัน
+        นาทีที่เครื่องหยุด 1 นาทีถูกคิดให้ทุกพาร์ทที่ช่วงเวลาคาบกัน ⇒ ผลรวมจะเกินความจริง
+        จอที่โชว์ต้องเขียนบอก (UI §6.43) — เทียบพาร์ทต่อพาร์ทได้ บวกรวมไม่ได้
+     🔴 พาร์ทที่ **ไม่รู้ CT** ไม่อยู่ในลิสต์นี้เลย (ไม่เข้า `matPData` ตั้งแต่ต้น)
+        ⇒ จอต้องเขียนว่าชี้ไม่ได้กี่ชิ้นจาก `unknownQty` (กฎจอซื่อสัตย์) */
+  const rawQtyByMat = {};
+  matPDataRaw.forEach(d => { rawQtyByMat[d.matNo] = (rawQtyByMat[d.matNo] || 0) + d.qty; });
+  const { byMat: ngQByMat } = ngByMatFrom(defects, orders, defectQty);
+  /* ฐานของ %Q รายพาร์ท = ยอดสแกน + ชิ้นที่ไม่ใช่ของดี (ตัดงานทดลอง) — §7.2.2 เหมือนระดับกะ
+     🔴 ใช้ `ngByMatFrom` ตัวเดิมแค่เปลี่ยนวิธีนับต่อแถว ห้ามเขียนลูปราย MAT ชุดใหม่ */
+  const { byMat: ngQBaseByMat } = ngByMatFrom(defects, orders, defectQtyForQBase);
+  const groupList = Object.values(prodGroupMap);
+  const byProduct = groupList.map(g => {
+    /* คู่ RH/LH ถูกยุบไปแล้วในขา %P ⇒ ขา %Q ต้องตามไปเก็บ MAT ฝั่งคู่ด้วย ไม่งั้นของเสียหาย */
+    const mats = new Set(g.matNos);
+    g.matNos.forEach(m => { const pm = pairOf(m); if (pm) mats.add(pm); });
+    let pcsAll = 0, ngAll = 0, ngForQ = 0, ngQBase = 0;
+    mats.forEach(m => {
+      pcsAll  += Number(rawQtyByMat[m]) || 0;
+      ngAll   += Number(ngPByMat[m]) || 0;
+      ngForQ  += Number(ngQByMat[m]) || 0;
+      ngQBase += Number(ngQBaseByMat[m]) || 0;
+    });
+    const good = Math.max(0, pcsAll - ngAll);        // ยอดสแกนของกลุ่มนี้ (pcsAll นับของเสียไว้แล้ว)
+    /* ฐาน %Q = ยอดสแกน + ชิ้นที่ไม่ใช่ของดีที่ไม่ใช่งานทดลอง · `Math.max` = ด่านเดียวกับระดับกะ */
+    const qBasePcs = Math.max(good + ngQBase, good + ngForQ);
+    const gA = g.netAvailMin > 0 ? Math.min(1, g.runMin / g.netAvailMin) : null;
+    const gP = g.runMin > 0 ? Math.min(1, (g.stdSec / 60) / g.runMin) : null;
+    const gQ = qRatio(qBasePcs, ngForQ);
+    const overlap = g.ws != null && g.we != null && groupList.some(o =>
+      o !== g && o.ws != null && o.we != null && overlapOf(g, o) > 15);
+    return {
+      key: g.key, matNos: g.matNos.slice(), name: g.name, pNo: g.pNo,
+      netAvailMin: Math.round(g.netAvailMin), runMin: Math.round(g.runMin),
+      stdMin: Math.round(g.stdSec / 60), shots: g.qtyAll,
+      pcs: pcsAll, good, ngQty: ngForQ, qBasePcs,
+      winStart: g.ws, winEnd: g.we, overlap,
+      A: gA, P: gP, Q: gQ,
+      oee: (gA != null && gP != null && gQ != null) ? gA * gP * gQ : null,
+    };
+  }).sort((a, b) => (b.runMin - a.runMin) || (b.pcs - a.pcs));
   const ctUsed = {};
   matPData.forEach(d => { ctUsed[d.matNo] = d.ctSec; });
+  /* 📸 "คิดรอบนี้ด้วยอะไร" — ให้จอ stamp กลับลงกะได้ตรงๆ (§snapshot)
+     มี snapshot อยู่แล้ว = คืนตัวเดิม **ห้ามทับด้วยทะเบียนวันนี้** · ไม่มี = ตรึงทะเบียนที่ใช้รอบนี้ */
+  const breakSnapshot = brkSnap
+    ? session.break_snapshot
+    : makeBreakSnapshot({ breakPolicies, session, processType, lineRules });
+  /* 📸 "คิดรอบนี้ด้วย input อะไร" — จอปิดกะ stamp กลับลงใบได้ตรงๆ (§snapshot)
+     🔴 ชนิด (ข) เก็บ **ของรอบนี้** เสมอ (ไม่ใช่ของเดิมในใบ) — ปิดใหม่หลังถูกตีกลับต้องทับด้วยคำตัดสินใหม่ */
+  const closeInputSnapshot = makeCloseInputSnapshot({
+    machineCount, affectsLanes, lineFlow,
+    matTimeOverride, carryQtyActual, carryOverDecisions, carryStopTime,
+  });
   return {
-    A, P, Q, oee, shiftMin, netAvail, runMin, policyBreakMin, plannedDT,
+    A, P, Q, oee, shiftMin, netAvail, runMin, policyBreakMin, plannedDT, breakSnapshot,
     totalProduced, ngQty, knownQty, unknownQty, ctUsed, ngInP, ngNoMatP, stdMin,
-    loggedPlannedDT, loggedUnplannedDT, dtBreakOverlapMin,
+    loggedPlannedDT, loggedUnplannedDT, dtBreakOverlapMin, plannedOverMin,
+    byProduct, byProductOverlap: byProduct.some(g => g.overlap), closeInputSnapshot,
     pOver: pRawRatio != null && pRawRatio > 1.001,
     pRawPct: pRawRatio == null ? null : Math.round(pRawRatio * 1000) / 10,
     dtOverstateMin, loggedDtMin: Math.round(loggedPlannedDT + loggedUnplannedDT),

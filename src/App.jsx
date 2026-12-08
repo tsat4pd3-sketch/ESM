@@ -1,5 +1,9 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo, lazy, Suspense, useCallback } from 'react';
 import { fmtDateTime } from './utils/dateFormat';
+import { motion } from 'framer-motion';
+import TabBody from './components/TabBody';   // 24/11: เปลี่ยนหน้าแบบมีจังหวะ (รีล CRM V10)
+import Skeleton from './components/Skeleton';
+import { railPill, markView, motionOff } from './utils/motion';   // 18/11: pill เมนู "ไหล" ไปตำแหน่งใหม่ (นิ่งเองบน TV / reduced-motion)
 import tsLogo from './assets/TS logo transparent.png';   // splash: พื้นโปร่งใส (06/11)
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from './supabaseClient';
@@ -8,15 +12,18 @@ import { loadProfilesPeople } from './utils/usePeople';
 import MyQueuePanel, { useMyQueue } from './components/MyQueuePanel';
 import { OLD_DAYS } from './utils/myQueue';
 import { ToastContainer, toast } from './components/Toast';
+import ConfirmHost from './components/ConfirmHost';
 import ConnBanner from './components/ConnBanner';
 import Login from './pages/Login';
 import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, can } from './utils/permissions';
+import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, can, canSeeded, hasPermission } from './utils/permissions';
+import { NAV_SUB_TABS } from './utils/navSubTabs';
+import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
-import { EDITION_LABEL, EDITION_HOME } from './appEdition';
+import { EDITION, EDITION_LABEL, EDITION_HOME } from './appEdition';
 import { LOGISTIC_GROUPS } from './utils/logisticSide';
 import { trackVisit, topPaths } from './utils/navRecent';
 import { effectiveSections } from './utils/sectionScope';
@@ -41,6 +48,8 @@ import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
 import LineRegistryAlert from './components/LineRegistryAlert';
+import KeepScreenAwake from './components/KeepScreenAwake';
+import { shouldKeepAwake } from './utils/keepAwake';
 import ScanWedgeGuard from './components/ScanWedgeGuard';
 import { purgeOldDrafts } from './utils/formDraft';   // 📝 ล้างร่างฟอร์มที่หมดอายุ (ร่างค้างห้ามกินที่ในเครื่อง)   // 🔫 ปุ่มสแกนข้างเครื่อง handheld — มือถือเท่านั้น
 import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResubscribeRequest, handlePushResubscribe } from './utils/webpush';
@@ -62,7 +71,6 @@ import { ROT_NAV_STATE, skipSplash, isTvShell } from './utils/displayRotation'; 
 const ImageCropModal = lazy(() => import('./components/ImageCropModal'));
 const ViewAsModal = lazy(() => import('./components/ViewAsModal')); // 🎭 admin จำลองมุมมอง role อื่น
 
-const Register     = lazy(() => import('./pages/Register'));
 const Checkin      = lazy(() => import('./pages/Checkin'));
 const Management   = lazy(() => import('./pages/Management'));
 const Dashboard    = lazy(() => import('./pages/Dashboard'));
@@ -75,8 +83,9 @@ const ScanLanding   = lazy(() => import('./pages/ScanLanding'));
 const AddUser      = lazy(() => import('./pages/AddUser'));
 const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
-const Monitoring     = lazy(() => import('./pages/Monitoring'));
+const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
+const StoreUsage     = lazy(() => import('./pages/StoreUsage'));   // 📦 วัสดุสิ้นเปลือง + PPE ราย CC · ใบจองล่วงหน้า 1 เดือน (04/12)
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
 const WorkforceInsight = lazy(() => import('./pages/WorkforceInsight'));
@@ -97,10 +106,13 @@ const GroupOverview = lazy(() => import('./pages/GroupOverview'));
 const AnnouncementMockup = lazy(() => import('./pages/AnnouncementMockup'));
 const OverseasTravelMockup = lazy(() => import('./pages/OverseasTravelMockup'));
 const AdoptionOutlook = lazy(() => import('./pages/AdoptionOutlook'));
+const LiveBenefits = lazy(() => import('./pages/LiveBenefits'));
 const ProgramUpdate = lazy(() => import('./pages/ProgramUpdate'));
 /* 🧭 ไม่ lazy โดยตั้งใจ — หน้านี้ต้องทำงานตอนบันเดิลเก่า/โหลด chunk ไม่ได้ (ดูหัวไฟล์) */
 import NotFound from './pages/NotFound';
-import Icon from './components/Icon';   // ✒️ emoji ในทะเบียนเมนู → ไอคอนเส้นที่จุดวาด (UI §6.36)
+import Icon, { stripIcon } from './components/Icon';   // ✒️ emoji ในทะเบียนเมนู → ไอคอนเส้นที่จุดวาด (UI §6.36)
+import { ACTIVITIES } from './utils/activityPages';   // 🎯 หมวดกิจกรรม (25/11) — route 9 หน้า
+import { tr } from './utils/i18n';
 const HeijunkaKanban = lazy(() => import('./pages/HeijunkaKanban'));
 const ProductMaster  = lazy(() => import('./pages/ProductMaster'));
 const LineStock      = lazy(() => import('./pages/LineStock'));
@@ -116,11 +128,13 @@ const Improvements = lazy(() => import('./pages/Improvements'));
 const OjtTraining = lazy(() => import('./pages/OjtTraining'));
 const DailyChecker = lazy(() => import('./pages/DailyChecker'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
+/* 💬 แชทถามข้อมูล (19/11 · ขั้นที่ 1 ยังไม่มี AI) — lazy: ไม่เพิ่มบันเดิลหลัก · 📄 docs/modules/askbot.md */
+const AskBot = lazy(() => import('./components/AskBot'));
 const DocFormsRegistry = lazy(() => import('./pages/DocFormsRegistry'));
 const MorningMeeting = lazy(() => import('./pages/MorningMeeting'));
 // 🏛️ OBEYA — หน้าเดียว 2 แท็บ: บอร์ด KPI ส่วนงาน (กระดาษผนัง) + จอมอนิเตอร์ SQDCM
 const Obeya = lazy(() => import('./pages/Obeya'));
-const ProductionPlan = lazy(() => import('./pages/ProductionPlan'));
+const PlanningHub    = lazy(() => import('./pages/PlanningHub'));   // 🗓️ /production-plan = Planning (แผนผลิต + Forecast · 03/12)
 const PermissionsManagement = lazy(() => import('./pages/PermissionsManagement'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 // 🗄️ แผนที่ฐานข้อมูล — ตาราง/PK/FK + "หน้าไหนใช้ตารางไหน" (อ่านสดจาก pg_catalog · 2026-09-22)
@@ -132,8 +146,20 @@ const PEDocs = lazy(() => import('./pages/PEDocs'));
 const NPI = lazy(() => import('./pages/NPI'));
 const NewModelBoard = lazy(() => import('./pages/NewModelBoard'));
 const Rfq = lazy(() => import('./pages/Rfq'));
+const Activity = lazy(() => import('./pages/Activity'));   // 🎯 หมวดกิจกรรม 9 หน้า (25/11)
+const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻️ 5S ต่อฐานข้อมูลแล้ว (27/11 · ยกจากระบบ Core · loop smf01)
+const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
+const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
+const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   // 💰 100P & CR ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const Workflows = lazy(() => import('./pages/Workflows'));
+const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน + แดชบอร์ด (08/12 แยกกลับเป็นเมนูตั้งค่า)
+const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
+const Integrations = lazy(() => import('./pages/Integrations'));
 const MtnRepair = lazy(() => import('./pages/MtnRepair'));
 const FactoryMap = lazy(() => import('./pages/FactoryMap'));
 const LineOeeBoard = lazy(() => import('./pages/LineOeeBoard'));
@@ -171,6 +197,10 @@ export const NAV_ITEMS = [
      "งานค้างส่วนงาน ควรย้ายเป็น tab ใน หมวด OBEYA ไปเลย") — route เดิม redirect (LegacyTabRedirect) พา ?dept= มาด้วย
      · สิทธิ์ยังใช้คีย์ `page:/dept-dashboard` เดิม (แท็บโผล่ตามสิทธิ์ · /permissions ยังตั้งได้) ห้ามลบคีย์ */
   { to: '/obeya',       icon: '🏛️', label: 'OBEYA (KPI · SQDCM · งานค้าง)', group: 'ภาพรวม' },
+  /* 🧩 ใบงานออนไลน์ (e-Workflow · 13/11) — ใบที่ Key User ออกแบบเอง · เปิดใบ/อนุมัติของทุกฝ่าย = ของทุกคน */
+  { to: '/workflows',   icon: '✍️', label: 'ใบงานออนไลน์ (e-Workflow)', group: 'ภาพรวม' },
+  /* 📘 WI การใช้โปรแกรม (01/12 · คำสั่ง user) — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ผู้ตรวจสอบ/ผู้อนุมัติเซ็นผ่าน e-Workflow ใบงานระบบ `wi_doc` */
+  { to: '/wi-builder',  icon: '📘', label: 'WI การใช้โปรแกรม', group: 'ภาพรวม' },
   /* 📦 อัพเดทโปรแกรม — รายการสิ่งที่เพิ่ม/แก้ไปในระบบ อ่านจากประวัติการแก้จริง (git) ไม่ใช่ลิสต์ที่พิมพ์มือ
        อยู่หมวดภาพรวมเพราะเป็นของทุกคน (ทีมงานอยากรู้ว่าของที่แจ้งไปแก้แล้วยัง · ผู้มาเยี่ยมชมอยากรู้ว่าระบบยังมีคนดูแล) */
   { to: '/program-update', icon: '📦', label: 'อัพเดทโปรแกรม',    group: 'ภาพรวม' },
@@ -189,7 +219,6 @@ export const NAV_ITEMS = [
   { to: '/line-oee', icon: '📟', label: 'OEE รายไลน์ (จอหน้าไลน์)', group: 'จอแสดงผล' },
   { to: '/morning-meeting', icon: '🌅', label: 'ประชุมแถวเช้า',   group: 'ฝ่ายผลิต' },
   { to: '/checkin',     icon: '📝', label: 'เช็คชื่อ & PPE',     group: 'ฝ่ายผลิต' },
-  { to: '/ppe-setup',   icon: '🦺', label: 'ข้อกำหนด PPE',      group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', alsoIn: 'ฝ่ายผลิต' },
   { to: '/management',  icon: '🔄', label: 'จัดการไลน์ผลิต',     group: 'ฝ่ายผลิต' },
   // 🧑‍🤝‍🧑 แทนบอร์ดกระดาษหน้าไลน์ (ผังคน + ผัง LAYOUT + ป้าย 4M) — อ่านอย่างเดียว (2026-10-06)
   { to: '/manpower-board', icon: '🧑‍🤝‍🧑', label: 'Manpower Control Board', group: 'ฝ่ายผลิต' },
@@ -197,7 +226,8 @@ export const NAV_ITEMS = [
   // วางแผนการผลิต ใช้ 2 ฝ่าย: ผลิตตัดสินเปิดกะ/OT · planner เอายอดลูกค้ามาเทียบกำลังผลิต
   // ⇒ **บ้านจริง = ฝ่ายผลิต** (ย้ายไป Logistic = หัวหน้าไลน์หาไม่เจอ) · `alsoIn` = โผล่เป็น
   //    *ทางลัด* ในหมวด Logistic ด้วย (หน้าตาต่างชัด — ดู `isNavGuest`) · สิทธิ์ชุดเดียวเหมือนเดิม
-  { to: '/production-plan', icon: '🗓️', label: 'วางแผนการผลิต',      group: 'ฝ่ายผลิต', alsoIn: LOGISTIC_GROUPS.inbound },
+  //    `alsoInSub` = หัวข้อย่อยของแถวทางลัดในหมวด `alsoIn` (`sub` ใช้กับหมวดบ้านเท่านั้น · ดู `navSubOf`)
+  { to: '/production-plan', icon: '🗓️', label: 'Planning',      group: 'ฝ่ายผลิต', alsoIn: LOGISTIC_GROUPS.inbound, alsoInSub: 'Planning' },
   { to: '/oee-analytics',  icon: '📈', label: 'OEE',                group: 'วิเคราะห์ & รายงาน' },
   { to: '/product-history', icon: '📜', label: 'ประวัติผลิต (by Product)', group: 'วิเคราะห์ & รายงาน' },
   { to: '/vsm',            icon: '🗺️', label: 'VSM สายธารคุณค่า',   group: 'วิเคราะห์ & รายงาน' },
@@ -209,18 +239,24 @@ export const NAV_ITEMS = [
   /* Logistic & Sales แบ่ง 3 ฝั่งตามความรับผิดชอบจริงของแผนกย่อย (2026-09-03 · คำสั่ง user)
      ⚠️ Warehouse (เก็บ FG 1xx → ขาออก) ≠ Store (คุม 2xx/3xx/5xx → ขาเข้า) — ห้ามสลับ
      นิยามฝั่ง + การจัดฝั่งจากเลข MAT อยู่ที่ src/utils/logisticSide.js จุดเดียว */
-  { to: '/line-stock',      icon: '📦', label: 'สต๊อกในไลน์',              group: LOGISTIC_GROUPS.inbound },
-  { to: '/heijunka',       icon: '🎴', label: 'บอร์ดคัมบัง (ทุกสโตร์)',   group: LOGISTIC_GROUPS.inbound },
-  { to: '/transport',       icon: '🚚', label: 'มอบหมายขนส่ง (Transport)',   group: LOGISTIC_GROUPS.inbound },
+  /* 📦 16/11 (คำสั่ง user) รวม "สต๊อกในไลน์" + "Monitoring แผน-สต๊อก" เป็นหน้าเดียว — /monitoring พาไปแท็บ ?tab=monitoring */
+  /* 🗂️ 24/11 (คำสั่ง user): Sub Bar หมวดนี้แบ่ง 3 หัวข้อ Sale & Marketing → Planning → Store (ลำดับ = `NAV_SUB_ORDER`) */
+  { to: '/line-stock',      icon: '📦', label: 'Stock Management',         group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/heijunka',       icon: '🎴', label: 'บอร์ดคัมบัง (ทุกสโตร์)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/transport',       icon: '🚚', label: 'มอบหมายขนส่ง (Transport)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   // เฝ้าระวังสต๊อกจับทั้ง 2 ฝั่ง (A/B เทียบ min-max ของทุกเลข · E ใบสั่งซื้อค้าง) → โผล่ทั้งสองหมวด
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
-  { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound },
+  /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์
+     06/12 (คำสั่ง user "แผน-สโตร์ : Usage ต่อจากหมวด Store") — ย้ายเป็นหัวข้อย่อย Usage ของตัวเอง */
+  { to: '/store-usage',     icon: '🧰', label: 'Store Usage', group: LOGISTIC_GROUPS.inbound, sub: 'Usage' },
+  { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
-  { to: '/planner-sales',   icon: '📈', label: 'Planner & Sales',           group: LOGISTIC_GROUPS.inbound },
+  { to: '/planner-sales',   icon: '📈', label: 'Sale & Marketing',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
+  /* 📘 29/11 (คำสั่ง user "แผน-สโตร์ เพิ่ม กลยุทธ์ ก่อน Sale & Marketing") — PDF e-book แบบกลยุทธ์กิจกรรม (act_strategy รหัส act90) */
+  { to: '/logistic-strategy', icon: '📘', label: 'กลยุทธ์ แผน-สโตร์',      group: LOGISTIC_GROUPS.inbound, sub: 'กลยุทธ์' },
 
-  /* 📉 บอร์ด Monitoring = ไฟล์ Excel ที่ทีมวางแผนทำมือทุกวัน ยกเข้าระบบ (01/10 · คำสั่ง user)
-     บ้านจริง = แผนงาน (ทีมวางแผนเป็นเจ้าของตัวเลข) · `alsoIn` = ทางลัดให้ฝ่ายผลิตที่ต้องดูของจะขาด */
-  { to: '/monitoring',      icon: '📉', label: 'Monitoring แผน-สต๊อก',    group: LOGISTIC_GROUPS.inbound, alsoIn: 'ฝ่ายผลิต' },
+  /* 📉 บอร์ด Monitoring (01/10) = แท็บ `?tab=monitoring` ของ Stock Management แล้ว (16/11 · คำสั่ง user)
+     🔴 ถอด `alsoIn: 'ฝ่ายผลิต'` ไปแล้ว 11/11 · **อย่าเอาเมนูแยกหรือทางลัดกลับโดยไม่ถาม user** */
   { to: '/customer-demand', icon: '🚚', label: 'จัดส่งลูกค้า',             group: LOGISTIC_GROUPS.outbound },
   { to: '/rack-center',    icon: '🗃️', label: 'ภาชนะ & Packaging',       group: LOGISTIC_GROUPS.outbound },
 
@@ -252,10 +288,25 @@ export const NAV_ITEMS = [
   { to: '/npi',            icon: '🚀', label: 'พาร์ทใหม่ APQP / PPAP',       group: 'คุณภาพ & วิศวกรรม' },
   { to: '/nm-board',       icon: '🧭', label: 'บอร์ด New Model (IEC)',      group: 'คุณภาพ & วิศวกรรม' },
   { to: '/rfq',            icon: '💼', label: 'RFQ / เสนอราคา (Marketing)', group: 'คุณภาพ & วิศวกรรม' },
+  /* 🎯 หมวดกิจกรรม (25/11 · คำสั่ง user) — 9 หน้าโครงเดียวกัน วาดด้วย pages/Activity.jsx · ทะเบียน `utils/activityPages.js`
+     (path ต้องตรงกัน — ด่าน activityPages.test.mjs) · ยังไม่มีฐานข้อมูล · สิทธิ์ยังไม่ seed = admin เห็นก่อน */
+  { to: '/activity-100p',   icon: '🏅', label: '100P',          group: 'กิจกรรม' },
+  { to: '/activity-5s',     icon: '♻️', label: '5S',            group: 'กิจกรรม' },
+  { to: '/activity-smart',  icon: '🏭', label: 'Smart Factory', group: 'กิจกรรม' },
+  { to: '/activity-kyt',    icon: '🛡️', label: 'KYT',           group: 'กิจกรรม' },
+  { to: '/activity-kaizen', icon: '💡', label: 'Kaizen',        group: 'กิจกรรม' },
+  { to: '/activity-qcc',    icon: '👥', label: 'QCC',           group: 'กิจกรรม' },
+  { to: '/activity-lean',   icon: '📉', label: 'Lean',          group: 'กิจกรรม' },
+  { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
+  { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
+  { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
-  { to: '/register',   icon: '➕', label: 'เพิ่มพนักงาน',      group: 'พนักงาน & ทักษะ' },
+  /* ➕ "เพิ่มพนักงาน" ยุบเข้าเป็นแท็บใน /operator แล้ว (13/11 · คำสั่ง user "ยุบละย้ายเพิ่มพนักงาน
+     เข้าไปในหน้าฐานข้อมูล") — /operator ไม่มีทางเพิ่มคนเลย ส่วน /register เป็นฟอร์มเดียว
+     ⇒ "เพิ่มพนักงาน" คือปุ่มของ "ฐานข้อมูลพนักงาน" ไม่ใช่เมนูพี่น้อง · route เดิม redirect เข้าแท็บ
+     🔴 ห้ามเติมเมนูนี้กลับโดยไม่ถาม user */
   { to: '/operator',   icon: '👥', label: 'ฐานข้อมูลพนักงาน',  group: 'พนักงาน & ทักษะ' },
   { to: '/ojt-training', icon: '📖', label: 'อบรมสอนงาน OJT',   group: 'พนักงาน & ทักษะ' },
   { to: '/skills-report', icon: '🏅', label: 'Skill Matrix & ค่าฝีมือ', group: 'พนักงาน & ทักษะ' },
@@ -269,6 +320,8 @@ export const NAV_ITEMS = [
   { to: '/group-overview', icon: '🏢', label: 'ภาพรวมกลุ่มโรงงาน (Mockup)', group: 'ผู้บริหาร & เดโม' },
   // "ข้อมูลเชื่อมกันทั้งองค์กรแล้วตอบคำถามอะไรได้" — สอบกลับ/คุมคุณภาพ/predictive/prescriptive
   // ฝั่งวันนี้นับสดจากฐานจริง ฝั่งอนาคตติดป้ายคาดการณ์ (seed: admin/manager)
+  // 📈 ประโยชน์ที่ได้แล้ว นับสด — กระดาษที่ทดแทน (จากทะเบียน /doc-forms) + เวลาที่ลด (seed: admin/manager · 26/11)
+  { to: '/live-benefits', icon: '📈', label: 'ประโยชน์จาก ESM (Live)', group: 'ผู้บริหาร & เดโม' },
   { to: '/adoption-outlook', icon: '🔮', label: 'ภาพเมื่อข้อมูลเชื่อมกัน', group: 'ผู้บริหาร & เดโม' },
   // 🧪 mockup workflow ประกาศบริษัท Issue → EVP Approve → Publish ตามวันมีผล (ไม่เขียน DB · seed: admin/manager)
   { to: '/announcements', icon: '📢', label: 'ประกาศบริษัท (Mockup)', group: 'ผู้บริหาร & เดโม' },
@@ -282,6 +335,10 @@ export const NAV_ITEMS = [
   { to: '/process-setup', icon: '🏭', label: 'กระบวนการผลิต', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ฐานข้อมูลหลัก' },
   { to: '/org-setup',  icon: '🏢', label: 'แผนผังองค์กร',     group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ฐานข้อมูลหลัก' },
   { to: '/layout-setup', icon: '🗺️', label: 'ตั้งค่าผัง/Floorplan', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ฐานข้อมูลหลัก' },
+  /* 🦺 ทะเบียนที่ตั้งครั้งเดียว — **ไม่ใส่ `alsoIn`** (11/11 · คำสั่ง user "พยายามไม่ให้มี shortcut แบบนี้")
+     เคยใส่ทางลัดในหมวดฝ่ายผลิตไว้ 10/11 แล้วถอดออก: `ppe:manage` ให้แค่ admin/manager ⇒ supervisor
+     กดเข้าไปก็แก้ไม่ได้ · leader ไม่มีสิทธิ์เปิดหน้าเลย = ทางลัดพาคนไปหน้าที่กดอะไรไม่ได้ */
+  { to: '/ppe-setup',    icon: '🦺', label: 'ข้อกำหนด PPE',       group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ฐานข้อมูลหลัก' },
   // /linesetup ย้ายมาฝังในแท็บ "ผลิต (ผังไลน์)" ของ /layout-setup แล้ว — คง route ไว้สำหรับลิงก์เก่า (deep-link) ไม่โชว์ใน sidebar
   { to: '/company-calendar', icon: '📅', label: 'ปฏิทินบริษัท',    group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ฐานข้อมูลหลัก' },
 
@@ -290,7 +347,11 @@ export const NAV_ITEMS = [
   { to: '/add-user',    icon: '🔑', label: 'จัดการผู้ใช้งาน',     group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 📺 ตั้งว่าบัญชีจอไหนเปิดหน้าอะไรวนบ้าง (2026-10-09) · ตัววนอยู่ที่ components/DisplayRotator.jsx
   { to: '/display-rotation', icon: '🔁', label: 'ตั้งค่าจอวนหน้า', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
+  // 🧩 e-Workflow ฝั่งออกแบบ — 08/12 แยกกลับจาก /workflows (คำสั่ง user เลือกข้อ 2): ออกแบบใบงาน · รอเผยแพร่ · ออกแบบแดชบอร์ด · 📄 docs/modules/e-workflow.md
+  { to: '/workflow-designer', icon: '🗂️', label: 'ออกแบบ e-Workflow (ใบงาน · แดชบอร์ด)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/notification-config', icon: '🔔', label: 'ตั้งค่าการแจ้งเตือน', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
+  // 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร (2026-11-11) · 📄 docs/modules/integration-hub.md
+  { to: '/integrations', icon: '🔌', label: 'การเชื่อมต่อ Node-RED / เครื่องจักร', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/doc-forms',   icon: '📄', label: 'ทะเบียนเอกสาร & ฟอร์ม', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/qr-labels', icon: '🏷️', label: 'พิมพ์ป้าย QR', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/audit-log',   icon: '📜', label: 'ประวัติการแก้ไขข้อมูล', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
@@ -299,7 +360,7 @@ export const NAV_ITEMS = [
   { to: '/storage-maintenance', icon: '🗜️', label: 'ดูแลพื้นที่จัดเก็บ / ค่าเน็ต', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
 ];
 
-export const NAV_GROUP_ORDER = ['ภาพรวม', 'จอแสดงผล', 'ฝ่ายผลิต', 'วิเคราะห์ & รายงาน', 'พนักงาน & ทักษะ', LOGISTIC_GROUPS.inbound, LOGISTIC_GROUPS.outbound, 'การตรวจสอบและซ่อมบำรุง', 'คุณภาพ & วิศวกรรม', 'ตั้งค่าโปรแกรม,ฐานข้อมูล', 'ผู้บริหาร & เดโม'];
+export const NAV_GROUP_ORDER = ['ภาพรวม', 'จอแสดงผล', 'ฝ่ายผลิต', 'วิเคราะห์ & รายงาน', 'พนักงาน & ทักษะ', LOGISTIC_GROUPS.inbound, LOGISTIC_GROUPS.outbound, 'การตรวจสอบและซ่อมบำรุง', 'คุณภาพ & วิศวกรรม', 'กิจกรรม', 'ตั้งค่าโปรแกรม,ฐานข้อมูล', 'ผู้บริหาร & เดโม'];
 
 // ไอคอน + ชื่อย่อของหมวด — ใช้บนแถบไอคอน (rail) ของ sidebar แบบใหม่ (2026-08-18 · คำสั่ง user "เอา D เลย")
 // ชื่อย่อ ≤ ~9 ตัวอักษรให้พอดีความกว้าง rail 64px ที่ฟอนต์ 11px (กฎฟอนต์ขั้นต่ำ UI-CONVENTIONS)
@@ -313,6 +374,7 @@ export const NAV_GROUP_META = {
   [LOGISTIC_GROUPS.outbound]:  { icon: '🚚', short: 'จัดส่ง' },
   'การตรวจสอบและซ่อมบำรุง':    { icon: '🛠️', short: 'ซ่อมบำรุง' },
   'คุณภาพ & วิศวกรรม':         { icon: '✅', short: 'คุณภาพ' },
+  'กิจกรรม':                   { icon: '🎯', short: 'กิจกรรม' },   // 25/11 คำสั่ง user — ต่อจากคุณภาพ
   'ตั้งค่าโปรแกรม,ฐานข้อมูล':  { icon: '⚙️', short: 'ตั้งค่า' },
   'ผู้บริหาร & เดโม':          { icon: '🔮', short: 'ผู้บริหาร' },
 };
@@ -343,6 +405,34 @@ export const inNavGroup = (item, groups) =>
        บอกแค่ "ตัวอักษร accent" ไม่ใส่พื้น/แถบซ้าย — ไม่งั้นมันจะดูเป็นบ้านที่สอง */
 export const isNavGuest = (item, group) =>
   !!item.alsoIn && item.alsoIn === group && item.group !== group;
+
+/* 🗂️ หัวข้อย่อยของแถวเมนูในหมวดที่กำลังวาด — บ้านจริงใช้ `sub` · แถวทางลัด (`alsoIn`) ใช้ `alsoInSub`
+   (ไม่งั้นหัวข้อของหมวดหนึ่งไปโผล่ในอีกหมวด) · ไม่มี = ไม่คั่นหัวข้อ (พฤติกรรมเดิม) */
+export const navSubOf = (item, group) => (isNavGuest(item, group) ? item.alsoInSub : item.sub) || null;
+
+/* ลำดับหัวข้อย่อยต่อหมวด — หมวดที่ไม่อยู่ในนี้ = ลำดับตาม NAV_ITEMS เดิมเป๊ะ
+   แถวที่ไม่มีหัวข้อในหมวดที่มีลำดับ = ไปท้ายสุด (ไม่หาย) · 24/11 คำสั่ง user */
+export const NAV_SUB_ORDER = {
+  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store', 'Usage'],   // 29/11 กลยุทธ์มาก่อน · 06/12 Usage ต่อจาก Store (คำสั่ง user)
+};
+export function orderNavItems(items, group) {
+  const order = NAV_SUB_ORDER[group];
+  if (!order) return items;
+  const rank = (i) => { const k = order.indexOf(navSubOf(i, group)); return k < 0 ? order.length : k; };
+  return items.map((it, idx) => ({ it, idx })).sort((a, b) => rank(a.it) - rank(b.it) || a.idx - b.idx).map(x => x.it);
+}
+
+/* 📌 หมวดที่ "แถบแท็บหัวเพจ" (Detail bar) ตรึงติดบนตอนเลื่อนจอ — PageHeader อ่านจากที่นี่ (24/11 คำสั่ง user · จอคอมเท่านั้น) */
+/* 26/11: เลิกใช้เป็นเงื่อนไข — หัวเพจกะทัดรัด/แถบแท็บตรึงบน = ทุกหน้าเดี่ยวบนจอคอม (PageHeader ตัดสินเอง · คำสั่ง user "ให้เหมือนกันทุกหน้า")
+   คงไว้ให้ FULL_STICKY_GROUPS อ้างได้ · ห้ามเอากลับมาเป็นเงื่อนไขรายหมวด */
+export const STICKY_TAB_GROUPS = [LOGISTIC_GROUPS.inbound, 'กิจกรรม'];
+/* 📌 หมวดที่หัวเพจ "ค้างทั้งก้อน" (Header + Detail Bar + Tool Bar) ตอนเลื่อน Card Dashboard (25/11 · คำสั่ง user หมวดกิจกรรม)
+   ต่างจาก STICKY_TAB_GROUPS ที่ค้างเฉพาะแถบ (ชื่อหน้าเลื่อนหาย) · ต้องอยู่ใน STICKY_TAB_GROUPS ด้วย (โหมดกะทัดรัด) */
+export const FULL_STICKY_GROUPS = ['กิจกรรม'];
+/* 📐 หมวดที่ใช้หัวเพจมาตรฐาน `std` (27/11 · คำสั่ง user "แผน สโตร์ และ กิจกรรม" — กวาดทีละหมวด)
+   Detail Bar แถวเดียว ◀ ▶ มีเสมอ + Tool Bar 7 ปุ่มขวา (ไม่ใช้ = จาง) · แท็บเดิมของหน้า = Detail Bar (ยังอยู่ในหน้า)
+   · PageHeader ตัดสินเอง · หมวดถัดไปเพิ่มที่นี่หลัง user เคาะรูป (UI §0.1) */
+export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, 'กิจกรรม'];
 
 // สรุปสิทธิ์เข้าหน้าของ role จากตารางสิทธิ์จริง (role_permissions) — ใช้โชว์ในหน้า จัดการผู้ใช้งาน
 // เพื่อไม่ต้อง hardcode รายชื่อโมดูลต่อ role (เคย hardcode แล้ว drift ตามโมดูลที่เพิ่มไม่ทัน)
@@ -376,12 +466,13 @@ function RoleRoute({ children, path, userRole }) {
    ตัวนี้จึง **ย้าย `?tab=` เก่าไปเป็น param ของลูก** แล้วค่อยเด้ง · param อื่น (เช่น `?area=`)
    ถูกส่งต่อครบ · `replace` เสมอ ไม่ให้ปุ่ม Back เด้งกลับมาวนลูป
    ⚠️ ยุบหน้าอีกครั้งเมื่อไหร่ ให้ใช้ตัวนี้ซ้ำ **ห้ามเขียน `<Navigate to="...">` ลอยๆ** */
-function LegacyTabRedirect({ to, tab, subParam }) {
+function LegacyTabRedirect({ to, tab, subParam, keepTab }) {
   const [sp] = useSearchParams();
   const next = new URLSearchParams(sp);
   const oldTab = next.get('tab');
   next.delete('tab');
   if (tab) next.set('tab', tab);
+  else if (keepTab) next.set('tab', oldTab || keepTab);   // `keepTab` = แท็บเก่าใช้ key เดิมในหน้าใหม่ได้เลย (ไม่ชนกัน) · ไม่มีแท็บ = ค่านี้
   if (subParam && oldTab) next.set(subParam, oldTab);
   return <Navigate to={`${to}?${next.toString()}`} replace />;
 }
@@ -453,11 +544,40 @@ function SplashScreen({ onDone }) {
 
 /* ─── Sidebar ──────────────────────────────────────────────── */
 // export ไว้ให้ audit harness (audit/main.jsx ?p=__sidebar) mount ตรงๆ เพื่อวัด layout — แอปจริงใช้ผ่าน ProtectedLayout เท่านั้น
+/* 👤 ยังไม่มีรูปโปรไฟล์ = เงาคนครึ่งตัว (20/11 · คำสั่ง user "เงาคนดีกว่าตัวย่อชื่อ") — จอคอมเท่านั้น (มือถือคงตัวย่อ · ตกลง 20/11)
+   วาดเต็มวงกลม (ไหล่ตกขอบล่าง) · สี = currentColor ของกล่องแม่ · กล่องแม่ต้องเป็นวงกลม overflow:hidden */
+function AvatarSilhouette() {
+  return (
+    <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false" style={{ display: 'block' }}>
+      <circle cx="12" cy="9.6" r="4.6" fill="currentColor" />
+      <path d="M2.6 25c0-5.6 4.2-9.6 9.4-9.6s9.4 4 9.4 9.6z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/* 🏷️ ชื่อระบบบนหัวแผงเมนู — ตาม edition (20/11 · กันเว็บ New Model ขึ้น "ESM") · ESM เต็ม = ESM / Shopfloor Management */
+const BRAND = EDITION === 'full'
+  ? { title: 'ESM', sub: 'Shopfloor Management' }
+  : { title: String(EDITION_LABEL).split(' · ')[0], sub: String(EDITION_LABEL).split(' · ')[1] || '' };
+/** หัวแผงเมนู: โลโก้ + ชื่อระบบ (ใช้ทั้งแผง desktop และ drawer มือถือ — หน้าตาเดียวกัน) */
+function SidebarBrand({ onGo }) {
+  return (<>
+    <Link to={EDITION_HOME} title={tr("หน้าหลัก (เลือกโมดูล)")} style={{ lineHeight: 0, flexShrink: 0 }} onClick={onGo}>
+      <img src={tsLogo} alt="Thai Summit Group" width={30} height={30} style={{ borderRadius: 6 }} />
+    </Link>
+    <div style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>
+      <div style={{ fontSize: 15, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text)', letterSpacing: '0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{BRAND.title}</div>
+      {BRAND.sub && <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{BRAND.sub}</div>}
+    </div>
+  </>);
+}
+
 export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userRole, userLineId, userEmail, userFullName, userSignatureUrl, userPosition, userAvatarUrl, remoteCode, onToggleRemote, onOpenPalette, pinned, onTogglePin, realRole, onOpenViewAs, onAvatarSaved }) {
   const { lang, toggleLang, tr } = useLang();   // 🌐 ป้ายเมนู/หมวดแปลที่จุดวาด — ข้อมูล NAV_ITEMS ยังเป็นไทย (คีย์)
   // 🔄 ผลการทับขอบเขตด้วย org_assignments — มาจาก UserContext (ProtectedLayout) ไม่เพิ่ม prop
   const { assignOverlay } = useContext(UserContext);
   const location = useLocation();
+  const navTabsLive = useNavTabsLive();   // 🗂️ 27/11
   const isMobile = useIsMobile();
   const [sigModalOpen,  setSigModalOpen]  = useState(false);
   const [fbOpen, setFbOpen] = useState(false);   // 💬 กล่องรับ feedback หน้างาน
@@ -485,6 +605,21 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   // panel = ชื่อหมวด | '__star' (ใช้บ่อย) | '__me' (โปรไฟล์) | null = ปิด
   // ปกติแผง "ลอยทับ" เนื้อหา (เนื้อหาไม่ถูกบีบ — คำสั่ง user) · ปักหมุด 📌 = ค้างไว้และดันเนื้อหา
   const [panel, setPanel] = useState(null);
+  /* 🗂️ ข้อย่อยในแผง (24/11 · คำสั่ง user): กาง/ซ่อนรายเมนู · ไม่เคยกด = กางเฉพาะเมนู/แท็บของหน้าที่เปิดอยู่ */
+  const [subOpen, setSubOpen] = useState({});
+  /* 🖱️ 08/12 (user: "เมาส์ชี้ แถบเงาไม่วิ่งตามหัวข้อที่ชี้"): แถบไฮไลต์ "ไหล" ตามแถวที่เมาส์ชี้ในแผงหมวด
+     ชิ้นเดียวทั้งแผง (เดิม hover = พื้นกะพริบติด/ดับรายแถว) · เฉพาะเมาส์ (`hover:hover`) · นิ่งบน TV/reduced-motion
+     แถวที่ไหลถึงได้ = `.nav-link` และข้อย่อย `.nav-sub` ภายใน `[data-hov-row]` */
+  const [hov, setHov] = useState(null);
+  const onHovMove = (e) => {
+    const box = e.currentTarget;
+    const row = e.target.closest?.('.nav-link, .nav-sub');
+    if (!row || !box.contains(row) || !row.closest('[data-hov-row]')) { if (hov) setHov(null); return; }
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const top = r.top - b.top + box.scrollTop, left = r.left - b.left;
+    if (hov && hov.top === top && hov.left === left && hov.h === r.height && hov.w === r.width) return;
+    setHov({ top, left, h: r.height, w: r.width });
+  };
   /* คิวงานของฉัน — โหลดที่นี่เพราะ **badge ต้องมีเลขแม้แผงปิดอยู่** (กฎอยู่ MyQueuePanel.jsx) */
   const myQueue = useMyQueue(panel === '__me');
   const pinnedRef = useRef(pinned);
@@ -515,12 +650,9 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
     ? visibleItems.filter(i => (i.label + ' ' + i.group + ' ' + i.to).toLowerCase().includes(q))
     : null;
   const groupedItems = NAV_GROUP_ORDER
-    .map(g => ({ group: g, items: visibleItems.filter(i => inNavGroup(i, [g])) }))
+    .map(g => ({ group: g, items: orderNavItems(visibleItems.filter(i => inNavGroup(i, [g])), g) }))
     .filter(g => g.items.length > 0);
   const displayName = userFullName || userEmail || '';
-  const initials = displayName
-    ? displayName.split(/[\s@]/)[0].slice(0, 2).toUpperCase()
-    : '?';
 
   /* `isHomeHere` = "หน้าที่เปิดอยู่ **มีบ้านจริง** อยู่หมวดนี้ไหม" — ตัวตัดสินไฮไลต์ "อยู่ตรงนี้"
      ทุกชั้น (ราง · แผงลอย · accordion มือถือ) · หน้าที่มาเป็น *ทางลัด* (`alsoIn`) ไม่นับ
@@ -540,7 +672,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   // การ์ดข้อมูล user (ใช้ทั้ง drawer มือถือ + แผงโปรไฟล์บน desktop)
   const userCard = (clickable) => (
     <div onClick={clickable ? toggleFooter : undefined}
-      title={clickable ? (footerOpen ? 'พับเมนูโปรไฟล์' : 'กางเมนูโปรไฟล์ (ลายเซ็น/รหัสผ่าน/ธีม/ออกจากระบบ)') : undefined}
+      title={clickable ? (footerOpen ? tr('พับเมนูโปรไฟล์') : tr('กางเมนูโปรไฟล์ (ลายเซ็น/รหัสผ่าน/ธีม/ออกจากระบบ)')) : undefined}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         padding: '8px 10px', borderRadius: 8,
@@ -550,15 +682,15 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       {userAvatarUrl ? (
         <img loading="lazy" src={userAvatarUrl} alt="" style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, objectFit: 'cover', border: '1.5px solid var(--accent)' }} />
       ) : (
-        /* 🚦 อักษรย่อแทนรูปโปรไฟล์ — **พื้นเรียบ ห้ามไล่เฉด** (23/09)
+        /* 🚦 อักษรย่อแทนรูปโปรไฟล์ — **ห้ามไล่ข้ามสีสถานะ** (23/09) · ไล่เฉดในสีเดียวได้ (20/11 user: "ไล่สีไม่ได้แปลว่าหลายสี")
            เดิมเป็น `linear-gradient(135deg, var(--accent), #ff6b6b)` = เอาสี Andon เขียว→แดง
            มาทำของตกแต่ง ทั้งที่ 2 สีนี้ถูกจองไว้แปลว่า "ปกติ/มีปัญหา" ทั้งระบบ (utils/statusTone.js) */
         <div style={{
           width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-          background: 'var(--bg2)', border: '1px solid var(--border2)',
+          /* 20/11: ไล่เฉดเขียวสีเดียว + เงาคน ทั้งจอคอมและมือถือ (ชุดเดียวกับการ์ดท้ายแผง · token --avatar-*) */
+          background: 'linear-gradient(135deg, var(--avatar-from) 0%, var(--avatar-to) 100%)', color: 'var(--accent-ink)', overflow: 'hidden',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 12, fontWeight: 800, color: 'var(--text2)',
-        }}>{initials}</div>
+        }}><AvatarSilhouette /></div>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -571,12 +703,12 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             · อ่านทะเบียน/ผังไม่ได้ = ขอบเขตที่ใช้อยู่มาจาก profiles ล้วน ⇒ บอกคนใช้ ไม่ใช่ปล่อยให้งงว่าทำไมไม่เห็นหน่วยที่รักษาการ */}
         {assignOverlay?.failed ? (
           <div style={{ fontSize: 11, color: 'var(--amber)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            title="อ่านทะเบียนมอบหมาย/ผังองค์กรไม่ได้ — ขอบเขตตอนนี้มาจากที่ตั้งไว้ในบัญชีเท่านั้น (รีเฟรชแล้วลองใหม่)">
-            ⚠️ รักษาการ: อ่านไม่ได้ — ใช้ขอบเขตบัญชีอย่างเดียว
+            title={tr("อ่านทะเบียนมอบหมาย/ผังองค์กรไม่ได้ — ขอบเขตตอนนี้มาจากที่ตั้งไว้ในบัญชีเท่านั้น (รีเฟรชแล้วลองใหม่)")}>
+            {tr("⚠️ รักษาการ: อ่านไม่ได้ — ใช้ขอบเขตบัญชีอย่างเดียว")}
           </div>
         ) : (assignOverlay?.applied?.filter(a => !a.skipped).length ? (
           <div style={{ fontSize: 11, color: 'var(--accent2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            title={assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}${a.ends_on ? ` (ถึง ${a.ends_on})` : ''}`).join(' · ')}>
+            title={assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}${a.ends_on ? ` ${tr("(ถึง")} ${a.ends_on})` : ''}`).join(' · ')}>
             🔄 {assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}`).join(' · ')}
           </div>
         ) : null)}
@@ -601,7 +733,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       }}>
         {userRole?.toUpperCase() ?? 'ADMIN'}
       </div>
-      {clickable && !footerOpen && remoteCode && <span style={{ fontSize: 12, flexShrink: 0 }} title={`รับรีโมทอยู่ · ${remoteCode}`}>📺</span>}
+      {clickable && !footerOpen && remoteCode && <span style={{ fontSize: 12, flexShrink: 0 }} title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`}>📺</span>}
       {clickable && <span style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0 }}>{footerOpen ? '▾' : '▸'}</span>}
     </div>
   );
@@ -634,7 +766,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           <Link key={it.key} to={it.to} onClick={closeNav} className="nav-link"
             style={{ color: location.pathname === it.to ? 'var(--accent)' : (it.color || 'var(--text2)') }}>
             <Icon glyph={it.icon} size={15} />
-            <span style={{ whiteSpace: 'nowrap' }}>{it.label}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>{tr(it.label)}</span>
           </Link>
         );
       }
@@ -644,7 +776,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             style={{ ...style, justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon glyph={it.icon} size={15} />
-              <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{it.label}</span>
+              <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{tr(it.label)}</span>
             </div>
             <div style={{
               width: 36, height: 20, borderRadius: 10, flexShrink: 0,
@@ -664,7 +796,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         <button key={it.key} onClick={() => { it.onClick?.(); if (it.key !== 'logout') closeNav?.(); }}
           className="nav-link" style={style}>
           <Icon glyph={it.icon} size={15} />
-          <span style={{ whiteSpace: 'nowrap' }}>{it.label}</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{tr(it.label)}</span>
         </button>
       );
     })}
@@ -685,13 +817,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             ⇒ GIF ถึง 2MB ถูกอัปเป็น `avatar_*.jpg` + contentType image/jpeg (นามสกุลโกหกเนื้อไฟล์)
             และโผล่บน sidebar ทุกหน้าทุกเครื่อง (QC audit 20/10) */}
         <ImageCropModal file={avatarFile} aspect={1} shape="circle" outputSize={480} allowGif={false} webp
-          title="จัดตำแหน่งรูปโปรไฟล์" onCancel={() => setAvatarFile(null)}
+          title={tr("จัดตำแหน่งรูปโปรไฟล์")} onCancel={() => setAvatarFile(null)}
           onConfirm={async (blob) => {
             setAvatarFile(null);
             const res = await uploadMyAvatar(blob, userAvatarUrl);   // helper กลาง (ใช้ร่วมกับหน้า Home)
             if (!res.ok) { toast.error(res.message); return; }
             onAvatarSaved?.(res.url);
-            toast.success('เปลี่ยนรูปโปรไฟล์แล้ว');
+            toast.success(tr("เปลี่ยนรูปโปรไฟล์แล้ว"));
           }} />
       </Suspense>
     )}
@@ -717,31 +849,49 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
 
   /* แถวเมนู 1 แถว — **ตัวเดียวใช้ทั้งแผงลอยและ drawer** ห้ามก๊อปแยก (เคยแยกแล้วหน้าตาเพี้ยนกัน)
      `group` = หมวดที่กำลังวาดอยู่ ⇒ รู้ว่าแถวนี้เป็น "บ้านจริง" หรือ "ทางลัด" (ดู `isNavGuest`) */
-  const navRow = (item, group, onClick) => {
+  /* `fold` = แถวหัวของเมนูที่มีข้อย่อย (27/11 · คำสั่ง user "ลูกศรซ่อนขยายอยู่หน้าข้อความ · กดชื่อ = ซ่อน/ขยาย ไม่ใช่เด้งหน้า")
+     ⇒ วาดเป็นปุ่มพับ (ลูกศรแทนที่ไอคอน) · เข้าหน้าได้จากข้อย่อย · "อยู่ตรงนี้" หน้าตาเดิม */
+  const navRow = (item, group, onClick, fold) => {
     const cur = location.pathname === item.to;
     const guest = isNavGuest(item, group);
     const homeShort = NAV_GROUP_META[item.group]?.short || item.group;
+    const Row = fold ? 'button' : Link;
     return (
-      <Link
-        to={item.to} className="nav-link"
+      <Row
+        {...(fold
+          ? { type: 'button', 'aria-expanded': fold.open, onClick: fold.onToggle }
+          : { to: item.to, onClick })}
+        className="nav-link"
         aria-current={cur ? 'page' : undefined}
-        title={guest ? `${tr(item.label)} — ทางลัด · เมนูนี้อยู่หมวด "${tr(item.group)}"` : tr(item.label)}
+        title={guest ? `${tr(item.label)} ${tr("— ทางลัด · เมนูนี้อยู่หมวด \"")}${tr(item.group)}"` : tr(item.label)}
         style={{
           ...(cur
             ? (guest
               /* ทางลัดที่เป็นหน้าปัจจุบัน: บอกแค่ "หน้านี้เปิดอยู่" ด้วยสีตัวอักษร
                  **ไม่ใส่พื้น/แถบซ้าย** — 2 อย่างนั้นสงวนให้ "บ้านจริง" ของหน้า */
               ? { color: 'var(--accent)' }
-              : { background: 'var(--accent-dim)', color: 'var(--accent)', borderLeft: '2px solid var(--accent)' })
+              : { color: 'var(--accent)', position: 'relative' })   // พื้น+แถบซ้ายย้ายไป pill (motion.span) ให้ไหลได้
             : (guest ? { color: 'var(--text2)' } : null)),
           /* บีบช่องไฟคืนให้ชื่อเมนู — แผงกว้างแค่ 210px ป้ายบ้านจริงเลยเบียดชื่อยาวๆ จนตัดคำ
              🔴 คืนที่ด้วยการลด gap/padding เท่านั้น **ห้ามลดฟอนต์ต่ำกว่า 11px** (UI-STANDARD §5) */
           ...(guest ? { gap: 8, paddingLeft: 10, paddingRight: 10 } : null),
         }}
-        onClick={onClick}
       >
-        <Icon glyph={item.icon} size={17} style={{ opacity: guest ? 0.7 : 1 }} />
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(item.label)}</span>
+        {cur && !guest && (
+          <motion.span layoutId="nav-active" transition={railPill()} aria-hidden="true" className="neon-row" style={{
+            /* 24/11 ทดลอง (รีล Sidebar v2): พื้นไล่จาก accent-dim → โปร่ง + แท่งซ้าย 3px เรืองแสง (.neon-bar · index.css) */
+            position: 'absolute', inset: 0, borderRadius: 'inherit', background: 'var(--accent-dim)', pointerEvents: 'none',
+          }}>
+            <span className="neon-bar" style={{ position: 'absolute', left: 0, top: 7, bottom: 7, width: 3, borderRadius: '0 3px 3px 0', background: 'var(--accent)' }} />
+          </motion.span>
+        )}
+        {/* 08/12 (user ทัก "icon หน้าข้อความหายไปกลายเป็น >"): ไอคอนของหน้าอยู่เสมอ — ลูกศรกาง/พับของข้อย่อยไปอยู่ขวาสุดแทน */}
+        <Icon glyph={item.icon} size={17} style={{ opacity: guest ? 0.7 : 1, position: 'relative', zIndex: 1 }} />
+        <span style={{ position: 'relative', zIndex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(item.label)}</span>
+        {fold && (
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+            style={{ flexShrink: 0, marginLeft: 'auto', opacity: 0.7, position: 'relative', zIndex: 1, transition: 'transform .15s', transform: fold.open ? 'rotate(90deg)' : 'none' }}><path d="M9 6l6 6-6 6" /></svg>
+        )}
         {/* ป้าย "บ้านจริง" — บีบ gap/ฟอนต์ให้แคบที่สุดเท่าที่ยังอ่านออก เพราะเมนูชื่อยาวจะโดนเบียดจนตัดคำ
             (`title` มีชื่อเต็ม + บอกหมวดบ้านเสมอ จึงไม่มีข้อมูลหาย) */}
         {guest && (
@@ -749,7 +899,58 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             ↗{tr(homeShort)}
           </span>
         )}
-      </Link>
+      </Row>
+    );
+  };
+
+  /* ══ 🗂️ แถวเมนู + ข้อย่อย (แท็บของหน้า) — 24/11 คำสั่ง user "ย้าย Detail bar ไป Sub bar เป็นข้อย่อย"
+     · 26/11 (คำสั่ง user "แท็บอยู่ในหน้า · เมนูเป็นทางเข้า"): ข้อย่อยเป็น **ทางลัด** เข้าแท็บ — แถบแท็บยังวาดในหน้าเสมอ (PageHeader · ด่าน `tabs-stay-in-page`)
+     · ข้อย่อย = ทะเบียน `NAV_SUB_TABS` (utils/navSubTabs.js) — เห็นทุกเมนูตลอดแม้ยังไม่เปิดหน้านั้น · กรองสิทธิ์รายแท็บด้วย `perm`
+     · รายการชั้นถัดไป (พื้นที่ SAP ฯลฯ) **ไม่อยู่ในแผงนี้** — อยู่ "Detail Bar" ใต้ breadcrumb ในหน้า (PageHeader · 24/11 รอบ 4)
+     · "อยู่ตรงนี้" หน้าตาเดียวกับทุกชั้น (พื้น accent-dim + แถบซ้าย + aria-current) · ชื่อยาวตัด … + `title` ชื่อเต็ม
+     · กดข้อย่อย = ปิดแผงเหมือนเมนูอื่น (ปักหมุด = ค้าง) — user เลือก 24/11 ══ */
+  const subTabsOf = (item) => {
+    const reg = NAV_SUB_TABS[item.to];
+    if (reg) {
+      const tabs = reg.tabs.filter(t => !t.perm || hasPermission(t.perm, userRole));
+      return tabs.length ? { ...reg, tabs } : null;
+    }
+    /* 27/11: หน้าที่ไม่อยู่ในทะเบียนตายตัว = ใช้แท็บที่ PageHeader ประกาศตอนเปิดหน้า (จำใน localStorage · กรองสิทธิ์โดยหน้าแล้ว) */
+    const live = navTabsLive[item.to];
+    return live && live.tabs.length ? { param: live.param, tabs: live.tabs.map(t => ({ ...t, label: stripIcon(t.label) })) } : null;
+  };
+  const subLinkStyle = (on) => ({
+    display: 'block', position: 'relative', textDecoration: 'none', borderRadius: 'var(--radius)',
+    padding: '5px 8px 5px 10px', fontSize: 12.5,
+    fontWeight: on ? 700 : 500, color: on ? 'var(--accent)' : 'var(--text2)',
+    background: on ? 'var(--accent-dim)' : 'transparent', borderLeft: `2px solid ${on ? 'var(--accent)' : 'transparent'}`,
+    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+  });
+  const subNav = (item, group, onPick) => {
+    const reg = subTabsOf(item);
+    if (!reg) return navRow(item, group, onPick);
+    const onPage = location.pathname === item.to;
+    const sp = new URLSearchParams(location.search);
+    const curTab = onPage ? (sp.get(reg.param) || String(reg.tabs[0].key)) : null;
+    const k2 = item.to;
+    const open2 = subOpen[k2] ?? onPage;
+    const toggle = (k, cur) => setSubOpen(o => ({ ...o, [k]: !cur }));
+    return (
+      <>
+        {navRow(item, group, onPick, { open: open2, onToggle: () => toggle(k2, open2) })}
+        {open2 && (
+          <div role="group" aria-label={tr(item.label)} style={{ margin: '1px 0 4px 18px', paddingLeft: 6, borderLeft: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 1 }}>
+            {reg.tabs.map(t => {
+              const on = curTab === String(t.key);
+              const label = tr(t.label);
+              return (
+                <Link key={t.key} to={`${item.to}?${reg.param}=${encodeURIComponent(t.key)}`} onClick={onPick} title={label}
+                  aria-current={on ? 'page' : undefined} className="nav-sub" style={subLinkStyle(on)}>{label}</Link>
+              );
+            })}
+          </div>
+        )}
+      </>
     );
   };
 
@@ -780,27 +981,32 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           (แถวเต็มความกว้างใน drawer/แผงไม่มีปัญหานี้ จึงใช้ `borderLeft` ได้) */
     const railBtn = ({ key, icon, label, title, onClick, isOpenPanel, isCurrent }) => (
       <button key={key} onClick={onClick}
-        title={isCurrent ? `${title} — หน้าที่เปิดอยู่ตอนนี้อยู่ในหมวดนี้` : title}
+        title={isCurrent ? `${title} ${tr("— หน้าที่เปิดอยู่ตอนนี้อยู่ในหมวดนี้")}` : title}
         aria-current={isCurrent ? 'true' : undefined}
         style={{
           position: 'relative',
           width: 56, flexShrink: 0, borderRadius: 10, cursor: 'pointer', outline: 'none',
           border: `1px solid ${isOpenPanel ? 'var(--border2)' : 'transparent'}`,
-          background: isCurrent ? 'var(--accent-dim)' : 'transparent',
+          background: 'transparent',   // พื้นไฮไลต์ย้ายไปอยู่ที่ pill (motion.span ข้างล่าง) เพื่อให้ "ไหล" ได้
           color: isCurrent ? 'var(--accent)' : 'var(--text2)',
           fontWeight: isCurrent ? 800 : 400,
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
           padding: '6px 2px 4px',
         }}>
+        {/* 🎞 18/11 (ก๊อป ERP): pill ไฮไลต์เป็น element เดียวที่ใช้ `layoutId` ร่วมกันทุกปุ่มบนราง ⇒ เปลี่ยนหน้าแล้ว
+            pill ไหลจากปุ่มเก่าไปปุ่มใหม่ (framer layout animation) · หน้าตาเหมือนเดิมเป๊ะ: พื้น --accent-dim + แถบซ้าย 3px
+            · นิ่งเมื่อ reduced-motion / จอ TV (`railPill()` คืน duration 0) · ตัวตรวจ "คุณอยู่ตรงนี้" ดู aria-current ไม่ใช่สี */}
         {isCurrent && (
-          <span aria-hidden="true" style={{
-            position: 'absolute', left: 0, top: 6, bottom: 6, width: 3,
-            borderRadius: '0 3px 3px 0', background: 'var(--accent)',
-          }} />
+          <motion.span layoutId="rail-active" transition={railPill()} aria-hidden="true" style={{
+            /* 24/11: pill สีเดียวกับแผ่นเนื้อหา (.app-sheet) และยื่นขวาจนชนแผ่น ⇒ "แท็บที่ติดกับหน้า" (รีล CRM V10) · แถบ accent ซ้าย + ตัวอักษร accent คงเดิม (UI-STANDARD §4.5) */
+            position: 'absolute', top: 0, bottom: 0, left: 0, right: -4, borderRadius: '10px 0 0 10px', background: 'var(--bg)', pointerEvents: 'none',
+          }}>
+            <span className="neon-bar" style={{ position: 'absolute', left: 0, top: 6, bottom: 6, width: 3, borderRadius: '0 3px 3px 0', background: 'var(--accent)' }} />
+          </motion.span>
         )}
-        <Icon glyph={icon} size={19} />
+        <Icon glyph={icon} size={19} style={{ position: 'relative', zIndex: 1 }} />
         {/* 11px = ฟอนต์ขั้นต่ำตาม UI-CONVENTIONS — ชื่อย่อจาก NAV_GROUP_META ถูกเลือกให้พอดี 56px */}
-        <span style={{ fontSize: 11, lineHeight: 1.2, maxWidth: 56, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+        <span style={{ position: 'relative', zIndex: 1, fontSize: 11, lineHeight: 1.2, maxWidth: 56, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       </button>
     );
 
@@ -809,17 +1015,21 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         <nav style={{
           position: 'fixed', top: 0, left: 0, height: '100vh',
           width: isOpen ? 'var(--rail-w)' : '0px',
-          background: 'var(--bg2)', borderRight: isOpen ? '1px solid var(--border)' : 'none',
+          background: 'linear-gradient(180deg, var(--rail-top) 0%, var(--rail-bot) 100%)',   // 🪪 20/11 ไล่เฉดสีเดียว (token)
+          borderRight: 'none',   // 24/11: ไม่มีเส้นคั่นราง-แผ่น (pill ของหมวดที่เปิดอยู่ต้องไหลเข้าแผ่นได้)
           display: 'flex', flexDirection: 'column', alignItems: 'center',
           padding: isOpen ? '10px 0 8px' : '10px 0',
           gap: 4, zIndex: 1000, overflow: 'hidden',
           transition: 'width 0.25s cubic-bezier(0.4,0,0.2,1)',
         }}>
-            <Link to="/" title="หน้าหลัก (เลือกโมดูล)" style={{ flexShrink: 0, lineHeight: 0, marginBottom: 2 }}>
+            {/* 🪪 20/11 (คำสั่ง user · sidebar ทาง ข): แผงเปิด = โลโก้ย้ายไปหัวแผง ⇒ ซ่อนบนรางแต่ "คงที่ว่าง" (visibility)
+                ไม่งั้นไอคอนทั้งรางกระโดดขึ้นทุกครั้งที่เปิด/ปิดแผง · แผงหุบ = กลับมาเหมือนเดิม */}
+            <Link to="/" title={tr("หน้าหลัก (เลือกโมดูล)")} aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
+              style={{ flexShrink: 0, lineHeight: 0, marginBottom: 2, visibility: panelOpen ? 'hidden' : 'visible' }}>
               <img src={tsLogo} alt="Thai Summit Group" width={30} height={30} style={{ borderRadius: 4 }} />
             </Link>
             {railBtn({
-              key: '__search', icon: '🔎', label: 'ค้นหา', title: 'ค้นหาเมนู (Ctrl+K)',
+              key: '__search', icon: '🔎', label: tr('ค้นหา'), title: tr('ค้นหาเมนู (Ctrl+K)'),
               onClick: onOpenPalette, isOpenPanel: false, isCurrent: false,
             })}
             <div style={{ width: 40, borderTop: '1px solid var(--border)', margin: '2px 0', flexShrink: 0 }} />
@@ -851,8 +1061,10 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* โปรไฟล์ user — รายละเอียด/ลายเซ็น/รหัสผ่าน/รีโมท/ธีม/ออกจากระบบ อยู่ในแผงนี้ (ไม่หายไปไหน) */}
             <button
               onClick={() => setPanel(p => (p === '__me' && !pinned) ? null : '__me')}
-              title={`${displayName} · โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ`}
+              title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`}
+              aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
               style={{
+                visibility: panelOpen ? 'hidden' : 'visible',   // 🪪 20/11: แผงเปิด = การ์ดผู้ใช้อยู่ท้ายแผงแทน (คงที่ว่างกันรางกระโดด)
                 width: 44, height: 44, borderRadius: '50%', flexShrink: 0, cursor: 'pointer', outline: 'none',
                 border: `2px solid ${panel === '__me' ? 'var(--accent)' : 'var(--border2)'}`,
                 background: 'var(--bg3)', padding: 0, position: 'relative',
@@ -861,15 +1073,16 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               {userAvatarUrl ? (
                 <img src={userAvatarUrl} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
               ) : (
-                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{initials}</span>
+                /* 👤 20/11: ยังไม่มีรูป = เงาคน (ราง = จอคอมเสมอ) · กล่องในแยก overflow:hidden — badge ข้างนอกยังล้นขอบได้ */
+                <span style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', color: 'var(--text2)', display: 'block' }}><AvatarSilhouette /></span>
               )}
               {remoteCode && (
-                <span title={`รับรีโมทอยู่ · ${remoteCode}`} style={{ position: 'absolute', right: -3, top: -3, fontSize: 12 }}>📺</span>
+                <span title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`} style={{ position: 'absolute', right: -3, top: -3, fontSize: 12 }}>📺</span>
               )}
               {/* เลข "รอคุณโดยตรง" — **นับเฉพาะชั้นนั้น** (badgeCount ใน myQueue.js)
                   0 = ไม่วาดเลย · โหลดไม่ครบก็ไม่วาด (เลขที่อาจผิดแย่กว่าไม่มีเลข) */}
               {myQueue.badge > 0 && (
-                <span title={`มีงานรอคุณโดยตรง ${myQueue.badge} รายการ`} style={{
+                <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
                   position: 'absolute', right: -4, bottom: -2, minWidth: 17, height: 17, padding: '0 4px',
                   borderRadius: 999, background: '#ef4444', color: '#fff',
                   fontSize: 11, fontWeight: 800, lineHeight: '17px', textAlign: 'center',
@@ -877,7 +1090,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
               )}
             </button>
-            <button onClick={onClose} title="ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)" style={{
+            <button onClick={onClose} title={tr("ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)")} style={{
               width: 32, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 4,
               background: 'var(--bg3)', border: '1px solid var(--border2)',
               color: 'var(--text2)', fontSize: 12, cursor: 'pointer', outline: 'none',
@@ -892,51 +1105,68 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           )}
           <div style={{
             position: 'fixed', top: 0, bottom: 0, left: 'var(--rail-w)', width: 'var(--sidebar-w)',
-            background: 'var(--bg2)', borderRight: '1px solid var(--border)',
-            display: 'flex', flexDirection: 'column', padding: '0 10px 14px',
+            /* 🎨 20/11 (sidebar ทาง ข): พื้นไล่เข้มลงล่าง + เงา — ไล่จาก token ล้วน ⇒ ธีมสว่างก็ไล่ขาว→เทาอ่อนเอง
+               ปักหมุดเดิมไม่มีเงาเลย ⇒ ใช้ --shadow-float (ของที่ลอย · UI §6.20) ให้แยกจากเนื้อหา */
+            background: 'linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%)', borderRight: '1px solid var(--border)',
+            display: 'flex', flexDirection: 'column', padding: '0 10px 12px',
             zIndex: 998,
-            boxShadow: pinned ? 'none' : '18px 0 40px rgba(0,0,0,0.45)',
+            boxShadow: pinned ? 'var(--shadow-float)' : '18px 0 40px rgba(0,0,0,0.45)',
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 2px 10px', borderBottom: '1px solid var(--border)', marginBottom: 8, flexShrink: 0 }}>
-              <Icon glyph={panelMeta.icon} size={17} />
-              <span style={{ fontSize: 13.5, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{panelMeta.title}</span>
-              {onTogglePin && <button onClick={onTogglePin} title={pinned ? 'เลิกปักหมุด — แผงจะปิดเองหลังเลือกเมนู' : 'ปักหมุดแผงค้างไว้ (เนื้อหาหลักจะแคบลง)'} style={{
-                width: 26, height: 26, borderRadius: 6, flexShrink: 0, cursor: 'pointer', outline: 'none',
+            {/* 🪪 20/11 (คำสั่ง user · sidebar ทาง ข + หัวแผงโลโก้): หัวแผง = โลโก้ + ชื่อระบบ · ปุ่มเดิม 📌/✕ คงไว้
+                (ไม่เพิ่มปุ่มหุบแผงชุดที่ 2 — ◀ ท้ายราง = ซ่อนเมนูทั้งหมด · ✕ = ปิดแผง · user ทักเรื่องซ้ำ 20/11)
+                ชื่อหมวดลงไปเป็นป้ายเล็กใต้หัว */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '12px 0 10px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+              <SidebarBrand onGo={() => { if (!pinned) setPanel(null); }} />
+              {/* 20/11: ไอคอนเส้นชุดเดียวกับเมนู แทน emoji 📌/✕ (emoji สีแดงชนพาเลต · UI §6.36) — หน้าที่ปุ่มเดิมทุกอย่าง */}
+              {onTogglePin && <button onClick={onTogglePin} aria-pressed={pinned} title={pinned ? tr("เลิกปักหมุด — แผงจะปิดเองหลังเลือกเมนู") : tr("ปักหมุดแผงค้างไว้ (เนื้อหาหลักจะแคบลง)")} style={{
+                width: 28, height: 28, borderRadius: 8, flexShrink: 0, cursor: 'pointer', outline: 'none',
                 border: `1px solid ${pinned ? 'var(--accent)' : 'var(--border2)'}`,
                 background: pinned ? 'var(--accent-dim)' : 'transparent',
                 color: pinned ? 'var(--accent)' : 'var(--muted)', fontSize: 12,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>📌</button>}
+              }}><Icon name="Pin" size={15} /></button>}
               {!pinned && (
-                <button onClick={() => setPanel(null)} title="ปิดแผง (Esc)" style={{
-                  width: 26, height: 26, borderRadius: 6, flexShrink: 0, cursor: 'pointer', outline: 'none',
+                <button onClick={() => setPanel(null)} title={tr("ปิดแผง (Esc)")} aria-label={tr("ปิดแผง")} style={{
+                  width: 28, height: 28, borderRadius: 8, flexShrink: 0, cursor: 'pointer', outline: 'none',
                   border: '1px solid var(--border2)', background: 'transparent',
                   color: 'var(--muted)', fontSize: 12,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>✕</button>
+                }}><Icon name="PanelLeftClose" size={15} /></button>
               )}
             </div>
+            {/* ชื่อหมวดของแผงที่เปิด (ย้ายจากหัวแผง · 20/11) */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '12px 8px 6px', fontSize: 12, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.02em', flexShrink: 0, minWidth: 0 }}>
+              {/* 24/11: ชื่อหมวดยาวถูกตัด … ⇒ ชี้เมาส์ดูชื่อเต็ม (คำสั่ง user) */}
+              <span title={panelMeta.title} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{panelMeta.title}</span>
+            </div>
 
-            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={() => setHov(null)}
+              style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative' }}>
+              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย */}
+              <span aria-hidden="true" className="nav-hov-slide" style={{
+                position: 'absolute', zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
+                top: hov?.top ?? 0, left: hov?.left ?? 0, width: hov?.w ?? 0, height: hov?.h ?? 0, opacity: hov ? 1 : 0,
+                transition: motionOff() ? 'none' : 'top .2s cubic-bezier(.2,.8,.2,1), height .2s cubic-bezier(.2,.8,.2,1), left .2s, width .2s, opacity .15s',
+              }} />
               {panelItems && panelItems.map((item, i) => (
-                <div key={item.to}>
+                <div key={item.to} data-hov-row style={{ position: 'relative', zIndex: 1 }}>
                   {/* หัวข้อย่อยในหมวด (`sub`) — คั่นเฉพาะตอนเปลี่ยนกลุ่ม ไม่เพิ่มหมวดบนแถบไอคอน */}
-                  {item.sub && item.sub !== panelItems[i - 1]?.sub && (
+                  {navSubOf(item, panel) && navSubOf(item, panel) !== (i ? navSubOf(panelItems[i - 1], panel) : null) && (
                     <div style={{
                       fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.04em',
                       padding: '9px 9px 3px', marginTop: i === 0 ? 0 : 5,
                       borderTop: i === 0 ? 'none' : '1px solid var(--border)',
-                    }}>{tr(item.sub)}</div>
+                    }}>{tr(navSubOf(item, panel))}</div>
                   )}
-                  {navRow(item, panel, () => { if (!pinned) setPanel(null); })}
+                  {subNav(item, panel, () => { if (!pinned) setPanel(null); })}
                 </div>
               ))}
 
               {panel === '__star' && (
                 starItems.length === 0 ? (
                   <div style={{ padding: '18px 10px', color: 'var(--muted)', fontSize: 12, textAlign: 'center' }}>
-                    ยังไม่มีสถิติการใช้งานบนเครื่องนี้
-                    <div style={{ marginTop: 4, fontSize: 11 }}>เข้าหน้าต่างๆ แล้วหน้าที่ใช้บ่อยจะมาอยู่ที่นี่เอง</div>
+                    {tr("ยังไม่มีสถิติการใช้งานบนเครื่องนี้")}
+                    <div style={{ marginTop: 4, fontSize: 11 }}>{tr("เข้าหน้าต่างๆ แล้วหน้าที่ใช้บ่อยจะมาอยู่ที่นี่เอง")}</div>
                   </div>
                 ) : starItems.map(item => (
                   <Link
@@ -961,6 +1191,38 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 {profileActions(() => { if (!pinned) setPanel(null); })}
               </>)}
             </div>
+            {/* 🪪 การ์ดผู้ใช้ท้ายแผง (20/11 · sidebar ทาง ข) — แทนวงกลมบนรางตอนแผงเปิด · กด = แผงโปรไฟล์ (ที่เดิม)
+                แผงโปรไฟล์มีการ์ดของมันเองอยู่แล้ว ⇒ ไม่วาดซ้ำ · อักษรย่อไล่เฉดเขียวสีเดียว (20/11 user) — ห้ามไล่ข้ามสีสถานะ (กฎ 23/09) */}
+            {panel !== '__me' && (
+              <button onClick={() => setPanel('__me')} title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`} style={{
+                marginTop: 8, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
+                padding: '9px 10px', borderRadius: 10, cursor: 'pointer', outline: 'none',
+                background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)',
+              }}>
+                <span style={{ position: 'relative', flexShrink: 0, lineHeight: 0 }}>
+                  {userAvatarUrl ? (
+                    <img loading="lazy" src={userAvatarUrl} alt="" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--border2)' }} />
+                  ) : (
+                    <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg, var(--avatar-from) 0%, var(--avatar-to) 100%)',
+                      display: 'block', overflow: 'hidden', color: 'var(--accent-ink)' }}><AvatarSilhouette /></span>
+                  )}
+                  {myQueue.badge > 0 && (
+                    <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
+                      position: 'absolute', right: -5, top: -4, minWidth: 17, height: 17, padding: '0 4px',
+                      borderRadius: 999, background: 'var(--red)', color: '#fff',
+                      fontSize: 11, fontWeight: 800, lineHeight: '13px', textAlign: 'center', border: '2px solid var(--bg3)',
+                    }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
+                  )}
+                </span>
+                <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName || 'Unknown'}</span>
+                  <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {positionLabel(userPosition) || tr('โปรไฟล์ & อุปกรณ์')}{remoteCode ? ' · 📺' : ''}
+                  </span>
+                </span>
+                <span aria-hidden="true" style={{ color: 'var(--muted)', fontSize: 15, flexShrink: 0 }}>⋯</span>
+              </button>
+            )}
           </div>
         </>)}
         {modals}
@@ -977,7 +1239,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       <nav style={{
         position: 'fixed', top: 0, left: 0, height: '100vh',
         width: isOpen ? 'var(--sidebar-w)' : '0px',
-        background: 'var(--bg2)',
+        background: 'linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%)',   // 🪪 20/11 ชุดเดียวกับแผง desktop
         borderRight: isOpen ? '1px solid var(--border)' : 'none',
         display: 'flex', flexDirection: 'column',
         padding: isOpen ? '0 10px 20px' : '0',
@@ -986,26 +1248,19 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         zIndex: 1000,
         boxShadow: isOpen ? '4px 0 30px rgba(0,0,0,0.3)' : 'none',
       }}>
-        {/* Logo + ปุ่มพับ sidebar (อยู่ในหัวแถบ ไม่ลอยทับเนื้อหา) */}
-        <div style={{ padding: '18px 6px 16px', borderBottom: '1px solid var(--border)', marginBottom: 10, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <img src={tsLogo} alt="Thai Summit Group" width={28} height={28} style={{ borderRadius: 3, flexShrink: 0 }} />
-            <div>
-              <div style={{ fontSize: 11, letterSpacing: '2px', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 700, fontFamily: 'var(--font-display)' }}>Thai Summit</div>
-              <div style={{ fontSize: 11, letterSpacing: '1.5px', color: 'var(--muted)', textTransform: 'uppercase', fontFamily: 'var(--font-display)' }}>{EDITION_LABEL}</div>
-            </div>
-          </div>
+        {/* หัวแถบ = โลโก้ + ชื่อระบบ (หน้าตาเดียวกับแผง desktop · 20/11) + ปุ่มพับ (ไอคอนเส้น) */}
+        <div style={{ padding: '14px 4px 12px', borderBottom: '1px solid var(--border)', marginBottom: 10, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 9 }}>
+          <SidebarBrand onGo={onClose} />
           <button
             onClick={onClose}
-            title="พับเมนู"
+            title={tr("พับเมนู")} aria-label={tr("พับเมนู")}
             style={{
-              // สัญลักษณ์ show/hide เหมือนกันทั้งระบบ: 32×32 radius8 bg3 border2 · ◀ = พับ
               width: 32, height: 32, borderRadius: 8, flexShrink: 0,
               background: 'var(--bg3)', border: '1px solid var(--border2)',
-              color: 'var(--text2)', fontSize: 14, cursor: 'pointer', outline: 'none',
+              color: 'var(--text2)', cursor: 'pointer', outline: 'none',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}
-          >◀</button>
+          ><Icon name="PanelLeftClose" size={16} /></button>
         </div>
 
         {/* ค้นหาเมนู — 51 รายการ 8 หมวด ถ้าไม่มีช่องค้นต้องจำว่าอยู่หมวดไหน (NAVIGATION-REVIEW §2.5) */}
@@ -1020,7 +1275,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             }}
           />
           {navQ && (
-            <button onClick={() => setNavQ('')} title="ล้างคำค้น" style={{
+            <button onClick={() => setNavQ('')} title={tr("ล้างคำค้น")} style={{
               position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)',
               width: 20, height: 20, borderRadius: 5, border: 'none', background: 'transparent',
               color: 'var(--muted)', cursor: 'pointer', fontSize: 13, lineHeight: 1,
@@ -1033,8 +1288,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           {searchHits ? (
             searchHits.length === 0 ? (
               <div style={{ padding: '18px 10px', color: 'var(--muted)', fontSize: 12, textAlign: 'center' }}>
-                ไม่พบเมนูที่ตรงกับ “{navQ}”
-                <div style={{ marginTop: 4, fontSize: 11 }}>เมนูที่ไม่มีสิทธิ์เข้าจะไม่แสดง</div>
+                {tr("ไม่พบเมนูที่ตรงกับ “")}{navQ}”
+                <div style={{ marginTop: 4, fontSize: 11 }}>{tr("เมนูที่ไม่มีสิทธิ์เข้าจะไม่แสดง")}</div>
               </div>
             ) : searchHits.map(item => (
               <Link
@@ -1053,7 +1308,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* ⭐ ใช้บ่อย — คนหน้างานวนอยู่ 3-5 หน้าเดิมทั้งวัน ยกขึ้นบนสุดไม่ต้องไล่หาในหมวด
                 (แนวคิดเดียวกับปุ่ม ⭐ บน rail ของ desktop · ไม่มีสถิติ = ไม่โชว์บล็อกเปล่า) */}
             {starItems.length > 0 && (<>
-              <div style={{ padding: '4px 9px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.03em' }}>⭐ ใช้บ่อย</div>
+              <div style={{ padding: '4px 9px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.03em' }}>{tr("⭐ ใช้บ่อย")}</div>
               {starItems.slice(0, 5).map(item => (
                 <Link
                   key={`star-${item.to}`} to={item.to} className="nav-link"
@@ -1099,14 +1354,14 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                   {open && items.map((item, i) => (
                     <div key={item.to}>
                       {/* หัวข้อย่อย (`sub`) — เหมือนแผงบน desktop ให้ 2 โหมดเห็นโครงเดียวกัน */}
-                      {item.sub && item.sub !== items[i - 1]?.sub && (
+                      {navSubOf(item, group) && navSubOf(item, group) !== (i ? navSubOf(items[i - 1], group) : null) && (
                         <div style={{
                           fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.04em',
                           padding: '9px 9px 3px', marginTop: i === 0 ? 0 : 5,
                           borderTop: i === 0 ? 'none' : '1px solid var(--border)',
-                        }}>{tr(item.sub)}</div>
+                        }}>{tr(navSubOf(item, group))}</div>
                       )}
-                      {navRow(item, group, onClose)}
+                      {subNav(item, group, onClose) /* 25/11 มือถือ: ข้อย่อย (แท็บของหน้า) เหมือนแผงจอคอม */}
                     </div>
                   ))}
                 </div>
@@ -1197,6 +1452,7 @@ const NOTIF_ROUTE = {
   rack_requests: '/rack-center',
   wip_replenish_requests: '/heijunka',
   qa_ncr:        '/qa?tab=ncr',
+  qa_inspection_sheets: '/qa?tab=sheet',   // ✍️ อนุมัติ/ตีกลับใบตรวจ QA + alarm ตกซ้ำ (19/11)
   qa_capa:       '/qa?tab=capa',
   qa_customer_claims: '/qa?tab=claims',
   quality_bin_records: '/qa?tab=bins',
@@ -1285,8 +1541,8 @@ export function NotificationBell({ userId, role }) {
     if (!userId) return undefined;
     return onPushResubscribeRequest(async (msg) => {
       const r = await handlePushResubscribe(userId, msg);
-      if (r === 'rebound') toast.info('ระบบต่ออายุการแจ้งเตือนเข้ามือถือให้แล้ว 📲');
-      else if (r === 'error') toast.error('ต่ออายุการแจ้งเตือนเข้ามือถือไม่สำเร็จ — เปิดกระดิ่งแล้วกด "เปิด" ใหม่');
+      if (r === 'rebound') toast.info(tr("ระบบต่ออายุการแจ้งเตือนเข้ามือถือให้แล้ว 📲"));
+      else if (r === 'error') toast.error(tr("ต่ออายุการแจ้งเตือนเข้ามือถือไม่สำเร็จ — เปิดกระดิ่งแล้วกด \"เปิด\" ใหม่"));
       refreshPush();
     });
   }, [userId, refreshPush]);
@@ -1295,19 +1551,19 @@ export function NotificationBell({ userId, role }) {
     setPushBusy(true);
     try {
       const ok = await subscribePush(userId);
-      if (!ok && Notification.permission === 'denied') toast.error('เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์');
-      else if (!ok) toast.info('ยังไม่ได้อนุญาตการแจ้งเตือน — กด "อนุญาต" ในกล่องที่เบราว์เซอร์ถาม');
-      else toast.success('เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กด "ทดสอบส่ง" เพื่อเช็คว่าเด้งถึงเครื่องนี้');
-    } catch (e) { toast.error(e.message || 'เปิดไม่สำเร็จ'); }
+      if (!ok && Notification.permission === 'denied') toast.error(tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์"));
+      else if (!ok) toast.info(tr("ยังไม่ได้อนุญาตการแจ้งเตือน — กด \"อนุญาต\" ในกล่องที่เบราว์เซอร์ถาม"));
+      else toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
+    } catch (e) { toast.error(e.message || tr("เปิดไม่สำเร็จ")); }
     finally { setPushBusy(false); refreshPush(); }
   };
   const disablePush = async () => {
     setPushBusy(true);
     const r = await unsubscribePush();
     setPushBusy(false); refreshPush();
-    if (!r.ok) toast.error(`ปิดแจ้งเตือนเข้ามือถือไม่สำเร็จ: ${r.error || 'ไม่ทราบสาเหตุ'}`);
-    else if (r.dbRows === 0) toast.info('ยกเลิกในเครื่องนี้แล้ว (ไม่พบการลงทะเบียนของคุณในระบบ — อาจเป็นของผู้ใช้อื่นบนเครื่องเดียวกัน)');
-    else toast.info('ปิดแจ้งเตือนเข้ามือถือแล้ว');
+    if (!r.ok) toast.error(`${tr("ปิดแจ้งเตือนเข้ามือถือไม่สำเร็จ:")} ${r.error || tr("ไม่ทราบสาเหตุ")}`);
+    else if (r.dbRows === 0) toast.info(tr("ยกเลิกในเครื่องนี้แล้ว (ไม่พบการลงทะเบียนของคุณในระบบ — อาจเป็นของผู้ใช้อื่นบนเครื่องเดียวกัน)"));
+    else toast.info(tr("ปิดแจ้งเตือนเข้ามือถือแล้ว"));
   };
   // ทดสอบส่ง: insert notifications ของตัวเอง (policy notifications_insert_authenticated) → trigger trg_notify_push ยิง send-push
   // ให้หน้างานพิสูจน์ได้ทันทีว่า push ถึงเครื่องนี้ ไม่ต้องรอมี MO จริง
@@ -1316,11 +1572,11 @@ export function NotificationBell({ userId, role }) {
     const now = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const ok = checkWrite(await supabase.from('notifications').insert({
       user_id: userId, type: 'info',
-      title: '🔔 ทดสอบแจ้งเตือน',
-      body:  `ส่งเมื่อ ${now} — ถ้าเห็นข้อความนี้เด้งบนมือถือ แปลว่าระบบส่งถึงเครื่องนี้ได้`,
-    }), 'ส่งทดสอบ');
+      title: tr("🔔 ทดสอบแจ้งเตือน"),
+      body:  `${tr("ส่งเมื่อ")} ${now} ${tr("— ถ้าเห็นข้อความนี้เด้งบนมือถือ แปลว่าระบบส่งถึงเครื่องนี้ได้")}`,
+    }), tr("ส่งทดสอบ"));
     setPushBusy(false);
-    if (ok) toast.success('ส่งทดสอบแล้ว — ปิดจอ/ย่อแอปแล้วรอเด้งภายในไม่กี่วินาที (ถ้าไม่เด้ง: เช็คสิทธิ์แจ้งเตือนของ Chrome + แบตเตอรี่ "ไม่จำกัด")');
+    if (ok) toast.success(tr("ส่งทดสอบแล้ว — ปิดจอ/ย่อแอปแล้วรอเด้งภายในไม่กี่วินาที (ถ้าไม่เด้ง: เช็คสิทธิ์แจ้งเตือนของ Chrome + แบตเตอรี่ \"ไม่จำกัด\")"));
   };
 
   // Close dropdown on outside click
@@ -1336,12 +1592,12 @@ export function NotificationBell({ userId, role }) {
   const markAllRead = async () => {
     const unread = notifs.filter(n => !n.is_read).map(n => n.id);
     if (!unread.length) return;
-    checkWrite(await supabase.from('notifications').update({ is_read: true }).in('id', unread), 'ทำเครื่องหมายอ่านแล้ว');
+    checkWrite(await supabase.from('notifications').update({ is_read: true }).in('id', unread), tr("ทำเครื่องหมายอ่านแล้ว"));
     setNotifs(n => n.map(x => ({ ...x, is_read: true })));
   };
 
   const markOne = async (id) => {
-    checkWrite(await supabase.from('notifications').update({ is_read: true }).eq('id', id), 'ทำเครื่องหมายอ่านแล้ว');
+    checkWrite(await supabase.from('notifications').update({ is_read: true }).eq('id', id), tr("ทำเครื่องหมายอ่านแล้ว"));
     setNotifs(n => n.map(x => x.id === id ? { ...x, is_read: true } : x));
   };
 
@@ -1370,7 +1626,7 @@ export function NotificationBell({ userId, role }) {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           cursor: 'pointer', position: 'relative', boxShadow: 'var(--shadow-sm)',
         }}
-        title={mineN > 0 ? `มีงานรอคุณ ${mineN} รายการ` : unread > 0 ? `แจ้งเตือนทั่วไปยังไม่อ่าน ${unread}` : 'แจ้งเตือน'}
+        title={mineN > 0 ? `${tr("มีงานรอคุณ")} ${mineN} ${tr("รายการ")}` : unread > 0 ? `${tr("แจ้งเตือนทั่วไปยังไม่อ่าน")} ${unread}` : tr("แจ้งเตือน")}
       >
         🔔
         {/* เลขแดง = งานที่รอคุณโดยตรงเท่านั้น · แจ้งเตือนทั่วไปที่ยังไม่อ่าน = จุดเล็กสีเทา (ไม่แย่งความสนใจ) */}
@@ -1402,15 +1658,15 @@ export function NotificationBell({ userId, role }) {
           maxHeight: '70vh', display: 'flex', flexDirection: 'column',
         }}>
           <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 700, fontSize: 13 }}>🔔 แจ้งเตือน</span>
+            <span style={{ fontWeight: 700, fontSize: 13 }}>{tr("🔔 แจ้งเตือน")}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button onClick={toggleMute} title={muted ? 'เปิดเสียงแจ้งเตือน' : 'ปิดเสียงแจ้งเตือน'}
+              <button onClick={toggleMute} title={muted ? tr("เปิดเสียงแจ้งเตือน") : tr("ปิดเสียงแจ้งเตือน")}
                 style={{ fontSize: 14, background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1, opacity: muted ? 0.5 : 1 }}>
                 {muted ? '🔕' : '🔔'}
               </button>
               {curTab === 'feed' && unread > 0 && (
                 <button onClick={markAllRead} style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                  อ่านทั้งหมด
+                  {tr("อ่านทั้งหมด")}
                 </button>
               )}
             </div>
@@ -1421,40 +1677,40 @@ export function NotificationBell({ userId, role }) {
             <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border)', fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: 'var(--bg2)' }}>
               {pushState === 'subscribed' ? (
                 <>
-                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>📲 เปิดแจ้งเตือนเข้ามือถือแล้ว</span>
+                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{tr("📲 เปิดแจ้งเตือนเข้ามือถือแล้ว")}</span>
                   <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button onClick={testPush} disabled={pushBusy} title="ส่งแจ้งเตือนทดสอบถึงตัวเอง เพื่อเช็คว่าเด้งถึงเครื่องนี้"
+                    <button onClick={testPush} disabled={pushBusy} title={tr("ส่งแจ้งเตือนทดสอบถึงตัวเอง เพื่อเช็คว่าเด้งถึงเครื่องนี้")}
                       style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'none', border: '1px solid var(--accent)', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>
-                      {pushBusy ? '…' : 'ทดสอบส่ง'}
+                      {pushBusy ? '…' : tr("ทดสอบส่ง")}
                     </button>
                     <button onClick={disablePush} disabled={pushBusy}
-                      style={{ fontSize: 11, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>ปิด</button>
+                      style={{ fontSize: 11, color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>{tr("ปิด")}</button>
                   </div>
                 </>
               ) : pushState === 'stale' ? (
                 <>
-                  <span style={{ color: 'var(--accent2)', fontWeight: 600 }}>⚠️ การลงทะเบียนหลุด — กดเปิดใหม่</span>
+                  <span style={{ color: 'var(--accent2)', fontWeight: 600 }}>{tr("⚠️ การลงทะเบียนหลุด — กดเปิดใหม่")}</span>
                   <button onClick={enablePush} disabled={pushBusy}
                     style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>
-                    {pushBusy ? 'กำลังเปิด…' : 'เปิด'}
+                    {pushBusy ? tr("กำลังเปิด…") : tr("เปิด")}
                   </button>
                 </>
               ) : pushState === 'check-failed' ? (
                 <>
-                  <span style={{ color: 'var(--accent2)' }}>⚠️ ตรวจสถานะแจ้งเตือนเข้ามือถือไม่ได้ (เครือข่าย/ฐานข้อมูล)</span>
+                  <span style={{ color: 'var(--accent2)' }}>{tr("⚠️ ตรวจสถานะแจ้งเตือนเข้ามือถือไม่ได้ (เครือข่าย/ฐานข้อมูล)")}</span>
                   <button onClick={refreshPush} disabled={pushBusy}
-                    style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>ลองใหม่</button>
+                    style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>{tr("ลองใหม่")}</button>
                 </>
               ) : pushState === 'denied' ? (
-                <span style={{ color: 'var(--accent2)' }}>🔕 เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์ก่อน</span>
+                <span style={{ color: 'var(--accent2)' }}>{tr("🔕 เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์ก่อน")}</span>
               ) : pushState === 'ios-need-install' ? (
-                <span style={{ color: 'var(--muted)' }}>📲 iPhone: กด “แชร์ → เพิ่มไปยังหน้าจอโฮม” แล้วเปิดจากไอคอนก่อน จึงเปิดแจ้งเตือนได้</span>
+                <span style={{ color: 'var(--muted)' }}>{tr("📲 iPhone: กด “แชร์ → เพิ่มไปยังหน้าจอโฮม” แล้วเปิดจากไอคอนก่อน จึงเปิดแจ้งเตือนได้")}</span>
               ) : (
                 <>
-                  <span style={{ color: 'var(--text2)' }}>📲 เด้งแจ้งเตือนเข้ามือถือแม้ปิดแอป</span>
+                  <span style={{ color: 'var(--text2)' }}>{tr("📲 เด้งแจ้งเตือนเข้ามือถือแม้ปิดแอป")}</span>
                   <button onClick={enablePush} disabled={pushBusy}
                     style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>
-                    {pushBusy ? 'กำลังเปิด…' : 'เปิด'}
+                    {pushBusy ? tr("กำลังเปิด…") : tr("เปิด")}
                   </button>
                 </>
               )}
@@ -1464,8 +1720,8 @@ export function NotificationBell({ userId, role }) {
           {/* แท็บ: 🎯 รอคุณ (สถานะงานจริงตอนนี้) · 📢 แจ้งเตือนทั่วไป (ฟีดเหตุการณ์ของส่วนงาน) */}
           <div role="tablist" style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
             {[
-              { k: 'mine', label: '🎯 รอคุณ', n: mineN, hot: mineN > 0 },
-              { k: 'feed', label: '📢 แจ้งเตือนทั่วไป', n: unread, hot: false },
+              { k: 'mine', label: tr("🎯 รอคุณ"), n: mineN, hot: mineN > 0 },
+              { k: 'feed', label: tr("📢 แจ้งเตือนทั่วไป"), n: unread, hot: false },
             ].map(t => (
               <button key={t.k} role="tab" aria-selected={curTab === t.k} onClick={() => setTab(t.k)}
                 style={{
@@ -1483,11 +1739,11 @@ export function NotificationBell({ userId, role }) {
           {curTab === 'mine' && (
             <div style={{ overflowY: 'auto', flex: 1 }}>
               {myQueue.q?.partial && (
-                <div style={{ padding: '6px 14px', fontSize: 11, color: '#f59e0b' }}>⚠️ โหลดคิวงานไม่ครบ — รายการด้านล่างไม่ใช่ทั้งหมด</div>
+                <div style={{ padding: '6px 14px', fontSize: 11, color: '#f59e0b' }}>{tr("⚠️ โหลดคิวงานไม่ครบ — รายการด้านล่างไม่ใช่ทั้งหมด")}</div>
               )}
-              {!myQueue.q && <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>กำลังดูงานที่รอคุณ…</div>}
+              {!myQueue.q && <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr("กำลังดูงานที่รอคุณ…")}</div>}
               {myQueue.q && !myQueue.q.mine.length && (
-                <div style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>✅ ไม่มีงานที่รอคุณอยู่</div>
+                <div style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr("✅ ไม่มีงานที่รอคุณอยู่")}</div>
               )}
               {myQueue.q?.mine.map(it => (
                 <div key={it.key} onClick={() => { setOpen(false); if (it.to) navigate(it.to); }}
@@ -1499,7 +1755,7 @@ export function NotificationBell({ userId, role }) {
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{it.title}</div>
                       {it.detail && <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.detail}</div>}
                       <div style={{ fontSize: 11, color: it.age != null && it.age >= OLD_DAYS ? '#ef4444' : 'var(--muted)', marginTop: 2 }}>
-                        {it.sign ? '✍️ ช่องนี้รอคุณเซ็น · ' : ''}{it.age != null ? `ค้าง ${it.age} วัน` : ''}
+                        {it.sign ? tr("✍️ ช่องนี้รอคุณเซ็น · ") : ''}{it.age != null ? `${tr("ค้าง")} ${it.age} ${tr("วัน")}` : ''}
                       </div>
                     </div>
                     {it.to && <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 14, color: 'var(--muted)' }}>›</span>}
@@ -1508,7 +1764,7 @@ export function NotificationBell({ userId, role }) {
               ))}
               {myQueue.q && myQueue.q.counts.unit > 0 && (
                 <div style={{ padding: '8px 14px', fontSize: 11, color: 'var(--muted)' }}>
-                  🏭 คิวของหน่วยงานคุณอีก {myQueue.q.counts.unit} รายการ (ไม่ได้รอคุณโดยตรง) — ดูที่เมนูบัญชี › คิวงานของฉัน
+                  {tr("🏭 คิวของหน่วยงานคุณอีก")} {myQueue.q.counts.unit} {tr("รายการ (ไม่ได้รอคุณโดยตรง) — ดูที่เมนูบัญชี › คิวงานของฉัน")}
                 </div>
               )}
             </div>
@@ -1517,7 +1773,7 @@ export function NotificationBell({ userId, role }) {
           {curTab === 'feed' && (
           <div style={{ overflowY: 'auto', flex: 1 }}>
             {notifs.length === 0 ? (
-              <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>ไม่มีแจ้งเตือน</div>
+              <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr("ไม่มีแจ้งเตือน")}</div>
             ) : notifs.map(n => (
               <div
                 key={n.id}
@@ -1527,7 +1783,7 @@ export function NotificationBell({ userId, role }) {
                   const target = notifTarget(n);
                   if (target) { setOpen(false); navigate(target); }
                 }}
-                title={notifTarget(n) ? 'กดเพื่อเปิดหน้าที่เกี่ยวข้อง' : undefined}
+                title={notifTarget(n) ? tr("กดเพื่อเปิดหน้าที่เกี่ยวข้อง") : undefined}
                 style={{
                   padding: '9px 14px', borderBottom: '1px solid var(--border)',
                   background: n.is_read ? 'transparent' : 'var(--accent-dim)',
@@ -1565,7 +1821,7 @@ function ToggleBtn({ isOpen, onClick }) {
   return (
     <button
       onClick={onClick}
-      title="เปิดเมนู"
+      title={tr("เปิดเมนู")}
       style={{
         // เครื่องหมายเหมือนปุ่มมุมขวาบน (🔔/filter): 36×36 radius8 bg3 border2
         // top:10 คงที่ (ฝั่งซ้ายไม่มีช่องว่างสำรองแบบขวา — ถ้าเลื่อนลงจะทับ pool/board)
@@ -1744,8 +2000,8 @@ function ShiftEndBanner({ minLeft }) {
     <div role="alert" onClick={() => setHiddenAbove(minLeft > 5 ? 5 : 0)}
       style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 2300, padding: '8px 14px', cursor: 'pointer',
         background: '#b45309', color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.45, textAlign: 'center' }}>
-      ⏰ อีก {minLeft} นาที ระบบจะออกจากระบบเอง (หมดกะ) — กดบันทึกงานที่กรอกค้างก่อน
-      <span style={{ fontWeight: 500, opacity: 0.9 }}> · แตะเพื่อซ่อน</span>
+      {tr("⏰ อีก")} {minLeft} {tr("นาที ระบบจะออกจากระบบเอง (หมดกะ) — กดบันทึกงานที่กรอกค้างก่อน")}
+      <span style={{ fontWeight: 500, opacity: 0.9 }}> {tr("· แตะเพื่อซ่อน")}</span>
     </div>
   );
 }
@@ -1767,28 +2023,28 @@ function AutoLogoutWarning({ secsLeft, onStay, onLogout }) {
       }}>
         <div style={{ fontSize: 40, marginBottom: 12 }}>⏱️</div>
         <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>
-          คุณไม่ได้ใช้งานระบบ
+          {tr("คุณไม่ได้ใช้งานระบบ")}
         </div>
         <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 20, lineHeight: 1.6 }}>
-          ระบบจะออกจากระบบอัตโนมัติใน
+          {tr("ระบบจะออกจากระบบอัตโนมัติใน")}
           <span style={{ fontWeight: 800, color: '#ef4444', fontSize: 20, display: 'block', margin: '6px 0' }}>
             {timeStr}
           </span>
-          เพื่อความปลอดภัยของข้อมูล
+          {tr("เพื่อความปลอดภัยของข้อมูล")}
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
           <button onClick={onStay} style={{
             padding: '10px 24px', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer',
             background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none',
           }}>
-            ยังอยู่ที่นี่
+            {tr("ยังอยู่ที่นี่")}
           </button>
           <button onClick={onLogout} style={{
             padding: '10px 24px', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer',
             background: 'rgba(239,68,68,0.12)', color: '#ef4444',
             border: '1px solid rgba(239,68,68,0.35)',
           }}>
-            ออกจากระบบ
+            {tr("ออกจากระบบ")}
           </button>
         </div>
       </div>
@@ -1799,7 +2055,7 @@ function AutoLogoutWarning({ secsLeft, onStay, onLogout }) {
 /* ─── Protected Layout ─────────────────────────────────────────────── */
 // permsVersion — ทำให้ layout re-render เมื่อสิทธิ์เปลี่ยน · และเป็น dep ของ `allUnits` ใน userCtx
 // (RoleRoute/Sidebar อ่าน permission cache แบบ sync ผ่าน canAccessPage ระหว่าง render)
-function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, viewAs, onApplyViewAs, userLineId, userTeam, userSection, userSections, userRespCcs, userScopeIdx, userAssignOverlay, userMtnTeams, userIsDeptAdmin, userAccountKind, userPosition, userEmail, userFullName, userNotifyEmail, userSignatureUrl, userAvatarUrl, onAvatarSaved, onSignatureSaved, permsVersion }) {
+function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, viewAs, onApplyViewAs, userLineId, userTeam, userSection, userSections, userRespCcs, userAllUnits, userWriteUnits, userScopeIdx, userAssignOverlay, userMtnTeams, userIsDeptAdmin, userAccountKind, userPosition, userEmail, userFullName, userNotifyEmail, userSignatureUrl, userAvatarUrl, onAvatarSaved, onSignatureSaved, permsVersion }) {
   const isMobile = useIsMobile();
   const isTV     = !useIsMobile(1919);   // จอ ≥1920 (TV) — reactive แทน innerWidth ครั้งเดียว
   useEffect(() => { purgeOldDrafts(); }, []);   // 📝 ร่างฟอร์มหมดอายุ (utils/formDraft.js)
@@ -1810,6 +2066,14 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => { setTvNavOpen(false); }, [location.pathname]);
+  /* 📈 อนิเมชันกราฟเล่นครั้งเดียวต่อ "สิ่งที่ดู" (utils/motion.js chartAnim) — URL เปลี่ยน = เปิดหน้าต่างใหม่ · รีเฟรชข้อมูล = ไม่เล่นซ้ำ
+     ทำระหว่าง render (ไม่ใช่ useEffect) เพื่อให้กราฟที่วาดในรอบเดียวกันเห็นหน้าต่างใหม่ทันที · idempotent ต่อ URL */
+  const viewKeyRef = useRef(null);
+  const viewKey = `${location.pathname}?${location.search}`;
+  /* 🎨 29/11 ธีม Core (หัว/ท้ายตาราง · ปุ่ม) เฉพาะหมวด กิจกรรม + แผน-สโตร์ (STICKY_TAB_GROUPS) — CSS อยู่ท้าย index.css */
+  const zoneNav = NAV_ITEMS.find(n => n.to === location.pathname);
+  const zoneCore = !!zoneNav && inNavGroup(zoneNav, STICKY_TAB_GROUPS);
+  if (viewKeyRef.current !== viewKey) { viewKeyRef.current = viewKey; markView(); }
   /* 📺 กรอบจอ TV ชุดเดียวทุกหน้า (16/10) — ตัดสินที่ isTvShell() (utils/displayRotation.js) ที่เดียว
      ⇒ ไม่มี sidebar/rail/กระดิ่ง/ปุ่มเมนู · แถบบนวาดโดย DisplayRotator · หัวเพจทุกหน้าซ่อนด้วย body.esm-tv-shell .ph-chrome */
   const tvShell = isTvShell(userRole, location.search);
@@ -1843,6 +2107,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
        ตอนนี้ **"ออกจากระบบแล้วเข้าใหม่" = ทางแก้จริง** — ประโยคเดียวที่หน้างานทำตามได้ */
     setMasterAuthUser(null);   // 🔐 ปิดประตูก่อนล้าง — หน้าที่ re-render ระหว่างนี้ห้ามจดลิสต์ว่างลง cache (masterCache.js)
     clearAllMasterCache();
+    clearNavTabsLive();   // 27/11 แท็บสดเป็นของบัญชีนี้ (กรองสิทธิ์แล้ว) — สลับคนต้องเริ่มใหม่
     await supabase.auth.signOut({ scope: 'local' });
     navigate('/login');
   };
@@ -1871,11 +2136,11 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
       fontSize: 12.5, fontWeight: 700, backdropFilter: 'blur(6px)', boxShadow: 'var(--shadow-float)',
       maxWidth: '92vw', flexWrap: 'wrap', justifyContent: 'center',
     }}>
-      <span>🎭 กำลังดูในมุมมอง: {roleLabel(viewAs.role)}{viewAs.deptAdmin ? ' + 🛡️ แอดมินหน่วยงาน' : ''}{viewAs.mtnTeams?.length ? ` + 🔧 ${viewAs.mtnTeams.length} ทีมช่าง` : ''}</span>
-      <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}>การบันทึกยังเป็นสิทธิ์จริงของ admin</span>
+      <span>{tr("🎭 กำลังดูในมุมมอง:")} {roleLabel(viewAs.role)}{viewAs.deptAdmin ? tr(" + 🛡️ แอดมินหน่วยงาน") : ''}{viewAs.mtnTeams?.length ? ` + 🔧 ${viewAs.mtnTeams.length} ${tr("ทีมช่าง")}` : ''}</span>
+      <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}>{tr("การบันทึกยังเป็นสิทธิ์จริงของ admin")}</span>
       <button onClick={() => onApplyViewAs(null)}
         style={{ padding: '4px 12px', borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: 'pointer', background: '#a855f7', color: '#fff', border: 'none', whiteSpace: 'nowrap' }}>
-        ✕ ออกจากโหมด
+        {tr("✕ ออกจากโหมด")}
       </button>
     </div>
   ) : null;
@@ -1933,7 +2198,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     /* 🔐 ชั้นที่ 3 ของสิทธิ์ — "แก้ข้ามหน่วยงานได้ไหม" (15/10 · คำสั่ง user)
        🔴 คนละแกนกับ `sections` (= ขอบเขตที่ **เห็น**) — ตัวตัดสินอยู่ที่ `utils/writeScope.js`
        ⚠️ ต้องมี `permsVersion` ใน deps ไม่งั้นแก้สิทธิ์ที่ /permissions แล้วค่านี้ค้างทั้ง session */
-    allUnits: can('scope', 'all_units', userRole),
+    allUnits: userRole === 'admin' || userAllUnits === true,
+    /* หน่วยที่แก้ได้ (บ้าน ∪ มอบหมาย) — `writeScope.writeUnitsOf()` อ่านช่องนี้ · ว่าง = ถอยไป `section` */
+    writeUnits: userWriteUnits || EMPTY_ARR,
     /* 💰 แกน Cost Center ของชั้นที่ 3 (16/10 · คำสั่ง user "response กับ cost center ไหน ตามลำดับชั้น")
        ตัวตัดสิน = `canWriteScope()` (`utils/ccScope.js`) · ตั้งค่าที่ /add-user ช่อง ④
        🔴 ว่าง = ถอยไปใช้ `section` เหมือนเดิม **ไม่ใช่** "แก้อะไรไม่ได้" */
@@ -1943,7 +2210,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     /* 🔄 ผลการทับด้วยมอบหมาย (`org_assignments`) — จอที่โชว์ "ขอบเขตของฉัน" ต้องเขียนบอกว่ามาจากรักษาการ
        และถ้า `failed` ต้องเขียนว่าอ่านทะเบียน/ผังไม่ได้ (ขอบเขตที่เห็นอยู่ = จาก profiles ล้วน) */
     assignOverlay: userAssignOverlay,
-  }), [userRole, userLineId, userTeam, userSection, userSections, userRespCcs, userScopeIdx, userAssignOverlay, userMtnTeams, userPosition,
+  }), [userRole, userLineId, userTeam, userSection, userSections, userRespCcs, userAllUnits, userWriteUnits, userScopeIdx, userAssignOverlay, userMtnTeams, userPosition,
        userNotifyEmail, userSignatureUrl, userAvatarUrl, userFullName, userIsDeptAdmin, realRole,
        userAccountKind, permsVersion]);
   /* layout ปกติต้องรู้ว่า sidebar เปิดอยู่ไหมด้วย — แยก memo เพื่อไม่ให้ `isOpen` ไปสั่น context ของจอ /tv */
@@ -1968,10 +2235,16 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   /* 📺 จอวนหน้า — บัญชีที่มีแผนใน `display_rotations` จะวนหน้าเอง (ตั้งที่ /display-rotation)
      ต้องอยู่ทุก branch (/tv · Home · หน้าปกติ) ไม่งั้นวนเข้า /tv แล้วตัววนหายไปพร้อม layout
      ปิดตอน admin จำลองมุมมอง (viewAs) — ไม่งั้นจอ admin วนตามแผนของตัวเอง */
+  /* 💡 กันทีวีดับจอเอง (27/11 · ทีวี LG ขึ้น "To turn the screen back on…" ทั้งที่ปิดประหยัดพลังงานแล้ว)
+     อยู่ใน `rotator` เพราะตัวนี้ถูกวาดทุก branch (/tv · Home · หน้าปกติ) — ตัดสินที่ utils/keepAwake.js */
+  const keepAwake = !IN_FRAME && shouldKeepAwake({
+    tvShell, kiosk: isKiosk, ua: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  });
   const rotator = (
     <Suspense fallback={null}>
       <DisplayRotator userId={userId} role={userRole} disabled={!!viewAs || IN_FRAME} shell={tvShell}
         onLogout={handleLogout} theme={theme} onToggleTheme={onToggleTheme} />
+      {keepAwake && <KeepScreenAwake />}
     </Suspense>
   );
   const role       = userRole; // ไม่ fallback เป็น 'admin' อีกต่อไป — profileLoaded gate ด้านบนรับประกันว่า role ถูก resolve แล้วก่อนถึงจุดนี้
@@ -1983,7 +2256,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     if (!canAccessPage('/tv', role)) return <Navigate to="/" replace />;
     return (
       <UserContext.Provider value={userCtx}>
-        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>กำลังโหลด...</div>}>
+        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
           {/* บัญชีจอแขวน (role display) = ไม่มีคนกด ⇒ ไม่มีปุ่มเมนู (คงหน้าโล่งตามเดิม) */}
           <TvBoard onOpenMenu={tvShell ? null : () => setTvNavOpen(true)} />
         </Suspense>
@@ -2025,7 +2298,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     if (EDITION_HOME !== '/') return <Navigate to={EDITION_HOME} replace />;
     return (
       <UserContext.Provider value={userCtx}>
-        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>กำลังโหลด...</div>}>
+        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
           <DeptHub onLogout={handleLogout} theme={theme} onToggleTheme={onToggleTheme} userFullName={userFullName} userRole={role} userPosition={userPosition}
             userEmail={userEmail} userAvatarUrl={userAvatarUrl} onAvatarSaved={onAvatarSaved}
             userSignatureUrl={userSignatureUrl} onSignatureSaved={onSignatureSaved}
@@ -2060,7 +2333,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         <AutoLogoutWarning secsLeft={warnSecsLeft} onStay={dismissWarning} onLogout={handleLogout} />
       )}
       {isMobile && <ShiftEndBanner minLeft={shiftLeftMin} />}
-      <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg)' }}>
+      <div className="app-frame" style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg)' }}>
         {/* มือถือ: ☰ ย้ายไปแถบล่าง (นิ้วโป้งถึง · ไม่ลอยทับเนื้อหา) — จอคอมเหมือนเดิม (docs/MOBILE-UX-STANDARD.md §3) */}
         {!isMobile && !tvShell && <ToggleBtn isOpen={isOpen} onClick={() => setIsOpen(true)} />}
         {!tvShell && <NotificationBell userId={userId} role={role} />}
@@ -2071,6 +2344,10 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         <Suspense fallback={null}>
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} role={role} />
         </Suspense>
+        {/* 💬 แชทถามข้อมูล — ไม่ขึ้นบนจอ TV (ไม่มีคนพิมพ์) · คีย์ askbot:use ยังไม่ seed = admin เท่านั้น (เปิดวงแคบก่อน) */}
+        {!tvShell && canSeeded('askbot', 'use', role) && (
+          <Suspense fallback={null}><AskBot /></Suspense>
+        )}
         {/* 📺 จอตาม: รับคำสั่งรีโมท (pointer/คลิก/เลื่อน/เปลี่ยนหน้า) — ทำงานได้ทุกหน้า */}
         {remoteCode && (
           <Suspense fallback={null}>
@@ -2105,7 +2382,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         {viewAsBanner}
         {viewAsModal}
 
-        <main style={{
+        <main className="app-sheet" data-zone={zoneCore ? 'core' : undefined} style={{   /* 24/11: แผ่นเนื้อหาต่อกับราง (index.css .app-sheet) · 29/11 data-zone = ธีม Core (กิจกรรม + แผน-สโตร์) */
           flex: 1,
           marginLeft,
           minHeight: 'calc(100vh - var(--tvbar-h, 0px))',   // กรอบจอ TV: แถบบนกินที่ไปแล้ว (body padding-top)
@@ -2130,7 +2407,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
           {/* 🏭 ทะเบียนไลน์โหลดไม่สำเร็จ = dropdown ไลน์ว่างทั้งแอป — ต้องบอก ห้ามปล่อยให้เดาเอง
               (82 จาก 89 จุดที่เรียก loadLinesRes() ทิ้ง error ทิ้ง ⇒ ตาข่ายต้องอยู่ที่เดียวตรงนี้) */}
           <LineRegistryAlert />
-          <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'var(--muted)', fontSize: 14 }}>กำลังโหลด...</div>}>
+          <Suspense fallback={<Skeleton cards={6} style={{ padding: '24px 24px 0' }} />}>   {/* 24/11: โครงเทาวิบแทน "กำลังโหลด..." */}
+          <TabBody tab={location.pathname}>   {/* 24/11: เปลี่ยนหน้า = เก่าจาง ใหม่ขึ้น (utils/motion tabSwitch · นิ่งบน TV) */}
             {/* 🔁 key จากจอวนหน้า — หน้าเดิมที่เปลี่ยนแค่ ?query (เช่น ผังโรงงาน metric=oee → metric=ng) ต้อง remount
                 ไม่งั้นค่าตั้งต้นจากลิงก์ (utils/urlInit) ไม่ถูกอ่านใหม่ · ค่าว่าง = นำทางปกติ ไม่ remount */}
             <Routes key={location.state?.[ROT_NAV_STATE] || 'r'}>
@@ -2151,6 +2429,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/dept-dashboard" element={<LegacyTabRedirect to="/obeya" tab="todo" />} />
               <Route path="/flow-tower" element={
                 <RoleRoute path="/flow-tower" userRole={role}><FlowTower /></RoleRoute>
+              } />
+              <Route path="/live-benefits" element={
+                <RoleRoute path="/live-benefits" userRole={role}><LiveBenefits /></RoleRoute>
               } />
               <Route path="/adoption-outlook" element={
                 <RoleRoute path="/adoption-outlook" userRole={role}><AdoptionOutlook /></RoleRoute>
@@ -2188,9 +2469,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/workforce-insight" element={
                 <RoleRoute path="/workforce-insight" userRole={role}><WorkforceInsight /></RoleRoute>
               } />
-              <Route path="/register"   element={
-                <RoleRoute path="/register" userRole={role}><Register /></RoleRoute>
-              } />
+              <Route path="/register"   element={<LegacyTabRedirect to="/operator" tab="add" />} />
               <Route path="/operator"   element={
                 <RoleRoute path="/operator" userRole={role}><Operator /></RoleRoute>
               } />
@@ -2243,6 +2522,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/notification-config" element={
                 <RoleRoute path="/notification-config" userRole={role}><NotificationConfig /></RoleRoute>
               } />
+              <Route path="/integrations" element={
+                <RoleRoute path="/integrations" userRole={role}><Integrations /></RoleRoute>
+              } />
               <Route path="/daily-report"  element={
                 <RoleRoute path="/daily-report" userRole={role}><DailyReport /></RoleRoute>
               } />
@@ -2287,7 +2569,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                 <RoleRoute path="/remote" userRole={role}><RemoteControl /></RoleRoute>
               } />
               <Route path="/production-plan" element={
-                <RoleRoute path="/production-plan" userRole={role}><ProductionPlan /></RoleRoute>
+                <RoleRoute path="/production-plan" userRole={role}><PlanningHub /></RoleRoute>
               } />
               <Route path="/event-log" element={
                 <RoleRoute path="/event-log" userRole={role}><EventLog /></RoleRoute>
@@ -2310,8 +2592,23 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/nm-board" element={
                 <RoleRoute path="/nm-board" userRole={role}><NewModelBoard /></RoleRoute>
               } />
+              {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
+              {ACTIVITIES.map(a => (
+                <Route key={a.path} path={a.path} element={
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+              ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>
+              } />
+              <Route path="/workflows" element={
+                <RoleRoute path="/workflows" userRole={role}><Workflows /></RoleRoute>
+              } />
+              <Route path="/wi-builder" element={
+                <RoleRoute path="/wi-builder" userRole={role}><WiBuilder /></RoleRoute>
+              } />
+              {/* 🔀 08/12 แยกกลับเป็นหน้าของตัวเอง (ออกแบบใบงาน + แดชบอร์ด) · /workflows?tab=list|edit|review เด้งมาที่นี่ (Workflows.jsx) */}
+              <Route path="/workflow-designer" element={
+                <RoleRoute path="/workflow-designer" userRole={role}><WorkflowDesigner /></RoleRoute>
               } />
               <Route path="/products"   element={
                 <RoleRoute path="/products" userRole={role}><ProductMaster /></RoleRoute>
@@ -2325,6 +2622,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/customer-demand" element={
                 <RoleRoute path="/customer-demand" userRole={role}><CustomerDemand /></RoleRoute>
               } />
+              <Route path="/logistic-strategy" element={
+                <RoleRoute path="/logistic-strategy" userRole={role}><LogisticStrategy /></RoleRoute>
+              } />
               <Route path="/planner-sales" element={
                 <RoleRoute path="/planner-sales" userRole={role}><PlannerSales /></RoleRoute>
               } />
@@ -2332,11 +2632,13 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                   user: *"เรื่องเดียวกันปะ สองเรื่องนี้"*) — จอเดิมยังอยู่ครบ แค่ย้ายที่อยู่
                   ⚠️ หน้าเดิมไม่เคยมี `?tab=` ของตัวเอง จึงไม่ต้องส่ง subParam */}
               <Route path="/rundown-stock" element={<LegacyTabRedirect to="/monitoring" tab="fg" />} />
-              <Route path="/monitoring" element={
-                <RoleRoute path="/monitoring" userRole={role}><Monitoring /></RoleRoute>
-              } />
+              {/* 📦 16/11 — Monitoring เป็นแท็บของ Stock Management แล้ว · `?tab=<บอร์ด>` เดิม → `?mon=` (param ของลูก) */}
+              <Route path="/monitoring" element={<LegacyTabRedirect to="/line-stock" tab="monitoring" subParam="mon" />} />
               <Route path="/store-monitor" element={
                 <RoleRoute path="/store-monitor" userRole={role}><StoreMonitor /></RoleRoute>
+              } />
+              <Route path="/store-usage" element={
+                <RoleRoute path="/store-usage" userRole={role}><StoreUsage /></RoleRoute>
               } />
               <Route path="/transport" element={
                 <RoleRoute path="/transport" userRole={role}><Transport /></RoleRoute>
@@ -2380,6 +2682,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                   **ห้ามย้ายขึ้นก่อน route อื่น** (จะกินทุกที่อยู่) */}
               <Route path="*" element={<NotFound />} />
             </Routes>
+          </TabBody>
           </Suspense>
         </main>
       </div>
@@ -2401,6 +2704,11 @@ export default function App() {
      🔴 ต้องเป็น array ตัวเดิมตราบใดที่ค่าไม่เปลี่ยน — ไม่งั้น UserContext เป็นตัวใหม่ทุก render
         แล้วทุกหน้าที่มี effect ผูกกับ context ยิง DB ซ้ำ (กฎเหล็กการเขียน DB ข้อ 9) */
   const [userRespCcs, setUserRespCcs] = useState(EMPTY_ARR);
+  /* 🌐 ใบผ่านข้ามหน่วย **รายคน** (`profiles.all_units` ∪ มอบหมาย scope_depth='all' · 13/11 คำสั่ง user)
+     — เดิมอ่านจากคีย์ `scope:all_units` ของ role ⇒ "manager = แก้ได้ทั้งโรงงาน" ซึ่งขัดกฎ role ≠ ขอบเขต
+     🔴 `writeUnits` = หน่วยที่ **แก้ได้** (บ้าน ∪ ส่วนงานที่ได้รับมอบ) คนละแกนกับ `sections` (เห็น) · array ตัวเดิมถ้าค่าไม่เปลี่ยน (กฎข้อ 9) */
+  const [userAllUnits, setUserAllUnits] = useState(false);
+  const [userWriteUnits, setUserWriteUnits] = useState(EMPTY_ARR);
   /* 💰 ดัชนีผังของแกน CC — `null` = ไม่ได้ใช้แกนนี้ · `{ failed:true }` = ตั้ง CC ไว้แต่อ่านผังไม่ได้
      🔴 `failed` ต้องแยกจาก `null` ให้ได้ — "อ่านไม่ได้" ต้อง fail-closed ไม่ใช่ถอยไปใช้ส่วนงาน
         (ถอย = คนที่ขอบเขต `sections` เคยกว้างกว่า CC จะได้สิทธิ์คืนมาเงียบๆ) */
@@ -2484,7 +2792,7 @@ export default function App() {
 
   const fetchProfile = async (user) => {
     setUserEmail(user.email ?? null);
-    const COLS = 'role, line_id, full_name, team, section, sections, resp_cost_centers, position, notify_email, signature_url, is_dept_admin, scope_depth';
+    const COLS = 'role, line_id, full_name, team, section, sections, resp_cost_centers, all_units, position, notify_email, signature_url, is_dept_admin, scope_depth';
     // ⚠️ egress: **คิวรีเดียวต่อการโหลดโปรไฟล์** — เดิมยิง 3 ครั้งไปที่แถวเดียวกัน (ชุดหลัก +
     //    mtn_teams + avatar_url แยกกันคนละ round trip) วัดจาก log จริง 11 ก.ย. 2026 = 6,760 req/วัน
     //    บนตาราง profiles ทั้งที่เป็นข้อมูลของ user คนเดียว ~188 ครั้ง/วัน/คน (ทุกครั้งที่เปิด/รีเฟรชแอป)
@@ -2524,9 +2832,11 @@ export default function App() {
     //
     // ⚠️ `sections[]` **ไม่ย้าย** — เป็น "ขอบเขตที่ admin ให้" ไม่ใช่ตัวตน และ employees ไม่มีของเทียบเท่า
     let ident = { team: data?.team ?? null, line_id: data?.line_id ?? null, section: data?.section ?? null };
+    let empPhoto = null;   // 📸 03/12 user "รูปโปรไฟล์ทำไมไม่แสดง อัพโหลดในฐานข้อมูลพนักงานแล้ว" — รูปทะเบียนพนักงาน = ตัวสำรองของ avatar (คิวรีเดิม ไม่เพิ่มรอบ)
     if (data?.employee_id) {
       const { data: emp } = await supabase.from('employees')
-        .select('team, line_id, section').eq('id', data.employee_id).maybeSingle();
+        .select('team, line_id, section, image_url').eq('id', data.employee_id).maybeSingle();
+      empPhoto = emp?.image_url || null;
       if (emp) ident = {
         team:    emp.team    ?? ident.team,
         line_id: emp.line_id ?? ident.line_id,
@@ -2608,14 +2918,22 @@ export default function App() {
     }
 
     /* ทับขอบเขต — pure · ผังอ่านไม่ได้ = คืนค่าเดิม + failed (ไม่เดา) */
+    const baseAll = data?.all_units === true;
     const overlay = liveAssign.length
-      ? applyAssignments({ sections: baseSections, respCostCenters: baseCcs }, liveAssign,
+      ? applyAssignments({ section: ident.section, sections: baseSections, respCostCenters: baseCcs, allUnits: baseAll }, liveAssign,
           { nodes: nodes || [], ccIdx: nodes ? buildCcIndex(nodes) : null, today })
       : null;
     setUserAssignOverlay(assignErr ? { failed: true, reason: 'registry_unreadable', applied: [] }
       : (overlay && overlay.reason !== 'none' ? { failed: overlay.failed, reason: overlay.reason, applied: overlay.applied } : null));
     const finalSections = overlay ? overlay.sections : baseSections;
     const ccList = overlay ? overlay.respCostCenters : baseCcs;
+    const homeUnit = String(ident.section ?? '').trim();
+    const writeList = overlay ? overlay.writeUnits : (homeUnit ? [homeUnit] : []);
+    setUserAllUnits(overlay ? overlay.allUnits : baseAll);
+    setUserWriteUnits(prev => {
+      if (!writeList.length) return EMPTY_ARR;
+      return prev.length === writeList.length && prev.every((v, i) => v === writeList[i]) ? prev : writeList;
+    });
 
     setUserSections(finalSections);
     setUserRespCcs(prev => {
@@ -2630,7 +2948,7 @@ export default function App() {
     // mtn_teams / avatar_url มาพร้อม select หลักแล้ว (ไม่ต้องยิงเพิ่มอีก 2 คิวรี — ดูหมายเหตุ egress ข้างบน)
     // ถ้า fallback 42703 ทำงาน ค่าจะเป็น undefined → ได้ [] / null เหมือนพฤติกรรมเดิมของ catch
     setUserMtnTeams(Array.isArray(data?.mtn_teams) ? data.mtn_teams : []);
-    setUserAvatarUrl(data?.avatar_url ?? null);
+    setUserAvatarUrl(data?.avatar_url || empPhoto || null);   // รูปที่ตั้งเองในโปรไฟล์ชนะ · ไม่มี = รูปทะเบียนพนักงาน
     // is_dept_admin อยู่ใน select หลักแล้ว (migration 20260803 apply แล้ว — ยืนยันคอลัมน์มีจริงใน prod)
     // ตั้ง sync ก่อน render แรก — เดิมแยก query async แล้วมี race: หน้า render ก่อน flag มา ปุ่มแก้ไขไม่โผล่
     {
@@ -2673,7 +2991,7 @@ export default function App() {
         loadPermissions().then(() => setPermsLoaded(true));
       } else {
         try { localStorage.removeItem(SESSION_START_KEY); } catch { /* private mode */ }
-        setUserRole(null); setUserLineId(null); setUserTeam(null); setUserSection(null); setUserSections([]); setUserRespCcs(EMPTY_ARR); setUserScopeIdx(null); setUserAssignOverlay(null); setUserPosition(null); setUserEmail(null); setUserFullName(null); setUserNotifyEmail(null); setUserSignatureUrl(null); setUserAvatarUrl(null);
+        setUserRole(null); setUserLineId(null); setUserTeam(null); setUserSection(null); setUserSections([]); setUserRespCcs(EMPTY_ARR); setUserAllUnits(false); setUserWriteUnits(EMPTY_ARR); setUserScopeIdx(null); setUserAssignOverlay(null); setUserPosition(null); setUserEmail(null); setUserFullName(null); setUserNotifyEmail(null); setUserSignatureUrl(null); setUserAvatarUrl(null);
         setProfileLoaded(false); setPermsLoaded(false);
       }
     });
@@ -2698,7 +3016,7 @@ export default function App() {
       setPermsVersion(v => v + 1);
       // updated_at ขยับจากการแก้ของตัวเองได้ (รูป/ลายเซ็น) — บอกผู้ใช้เฉพาะตอนสิทธิ์/ขอบเขตเปลี่ยนจริง
       if (before != null && scopeKeyRef.current != null && before !== scopeKeyRef.current) {
-        toast.info('ผู้ดูแลปรับสิทธิ์/ขอบเขตของบัญชีคุณแล้ว — อัปเดตเมนูให้แล้ว (หน้าที่เปิดค้างอยู่ กดรีเฟรชเพื่อโหลดข้อมูลตามขอบเขตใหม่)');
+        toast.info(tr("ผู้ดูแลปรับสิทธิ์/ขอบเขตของบัญชีคุณแล้ว — อัปเดตเมนูให้แล้ว (หน้าที่เปิดค้างอยู่ กดรีเฟรชเพื่อโหลดข้อมูลตามขอบเขตใหม่)"));
       }
     },
   });
@@ -2734,7 +3052,7 @@ export default function App() {
 
       {session === undefined || (session && (!profileLoaded || !permsLoaded)) ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--muted)', fontFamily: 'var(--font-display)', fontSize: 14 }}>
-          กำลังโหลด...
+          {tr("กำลังโหลด...")}
         </div>
       ) : (
         <Router key={lang}>
@@ -2755,6 +3073,8 @@ export default function App() {
                 userSection={effSection}
                 userSections={effSections}
                 userRespCcs={userRespCcs}
+                userAllUnits={impersonating ? false : userAllUnits}
+                userWriteUnits={impersonating ? EMPTY_ARR : userWriteUnits}
                 userScopeIdx={userScopeIdx}
                 userAssignOverlay={impersonating ? null : userAssignOverlay}
                 userMtnTeams={effMtnTeams}
@@ -2774,6 +3094,7 @@ export default function App() {
         </Router>
       )}
       <ToastContainer />
+      <ConfirmHost />   {/* ❓ กล่องยืนยันกลาง (แทน window.confirm ทั้งระบบ · 18/11) */}
       {/* ⚠️ ต่อฐานข้อมูลไม่ได้ต้องเขียนบนจอ ห้ามปล่อยให้หมุนค้างเงียบ (21/10 · utils/connGuard.js) */}
       <ConnBanner />
     </>

@@ -26,6 +26,8 @@ import usePointJump from './inspect/usePointJump';
 import { QA_STAGES } from '../utils/qaStages';
 import { specLabel } from '../utils/qaSpec';
 import { uploadOpts } from '../utils/storageUpload';
+/* 🗜️ รูปโคลสอัพต่อจุดตรวจ — บีบด้วยสเปคเดียวกับรูปจุดตรวจ PM (ของกลาง ห้ามตั้งเลขเองในหน้า) */
+import { compressPhotoImage } from '../utils/layoutImage';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { QA_RANK, balloonSort, nextBalloonOf } from '../utils/qaPoints';
 import { writeBlockText } from '../utils/writeScope';
@@ -33,6 +35,8 @@ import { QA_BUCKET, qaFileUrl, qaPathOfUrl } from '../lib/qaImages';
 import CalcFormulaField from './inspect/CalcFormulaField';
 import { calcOf, calcProblems } from '../utils/inspectCalc';
 
+import { tr } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
 const BUCKET = QA_BUCKET;
 const PIN_DEFAULT = '#4d9fff';
 /* ชื่อ view มาตรฐานของแบบ 2D orthographic — ให้ทุกคนตั้งชื่อแผ่นสม่ำเสมอ */
@@ -72,17 +76,19 @@ const S = {
 function QaPointCard({ p, onChange, onDelete, isPinning, onPinToggle, onUnpin, hasImage, methodHist, calcOptions, calcIssues }) {
   const isVar = p.item_type === 'variable';
   return (
-    <PointCardShell label={p.balloon_no || '?'} caption="จุดตรวจชิ้นงาน" pinned={p.pos_x != null}
+    <PointCardShell label={p.balloon_no || '?'} caption={tr("จุดตรวจชิ้นงาน")} pinned={p.pos_x != null}
       isPinning={isPinning} canPin={hasImage} onPinToggle={onPinToggle} onUnpin={onUnpin} onDelete={onDelete}
       inactive={!p.is_active}
-      closeup={{ preview: p._imgPreview, onPick: f => onChange({ _imgFile: f }), onClear: () => onChange({ _imgFile: null, _imgPreview: null, image_path: null }) }}>
+      /* 🔴 แนบรูปแล้วต้องเห็นพรีวิวทันที — เดิมเก็บแต่ `_imgFile` ⇒ จอยังเขียน "แนบรูปจุดนี้"
+         เหมือนไม่มีอะไรเกิดขึ้น แล้วคนแนบซ้ำหลายรอบ (audit รูปภาพ 16/11) */
+      closeup={{ preview: p._imgPreview, onPick: f => onChange({ _imgFile: f, _imgPreview: URL.createObjectURL(f) }), onClear: () => onChange({ _imgFile: null, _imgPreview: null, image_path: null }) }}>
       <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '90px 1fr', gap: 8, marginBottom: 8 }}>
-        <input value={p.balloon_no} onChange={e => onChange({ balloon_no: e.target.value })} placeholder="No." aria-label="เลข balloon" title="เลข balloon ตามแบบ เช่น H35, A1, 7" />
-        <input value={p.characteristic} onChange={e => onChange({ characteristic: e.target.value })} placeholder="ชื่อจุดตรวจ เช่น ความกว้างร่อง A" />
+        <input value={p.balloon_no} onChange={e => onChange({ balloon_no: e.target.value })} placeholder="No." aria-label={tr('เลข balloon')} title={tr('เลข balloon ตามแบบ เช่น H35, A1, 7')} />
+        <input value={p.characteristic} onChange={e => onChange({ characteristic: e.target.value })} placeholder={tr('ชื่อจุดตรวจ เช่น ความกว้างร่อง A')} />
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-        <button type="button" onClick={() => onChange({ item_type: 'variable' })} style={S.typeBtn(isVar, '#4d9fff')}>Variable (ค่าตัวเลข)</button>
+        <button type="button" onClick={() => onChange({ item_type: 'variable' })} style={S.typeBtn(isVar, '#4d9fff')}>{tr('Variable (ค่าตัวเลข)')}</button>
         <button type="button" onClick={() => onChange({ item_type: 'attribute', calc: null })} style={S.typeBtn(!isVar, '#9b8de8')}>✅ Attribute (OK/NG)</button>
       </div>
 
@@ -94,30 +100,30 @@ function QaPointCard({ p, onChange, onDelete, isPinning, onPinToggle, onUnpin, h
             <div><label style={{ ...S.label, color: '#e05c4a' }}>LSL</label><input type="number" step="any" value={p.lsl} onChange={e => onChange({ lsl: e.target.value })} placeholder="—" /></div>
             <div><label style={S.label}>Nominal</label><input type="number" step="any" value={p.nominal} onChange={e => onChange({ nominal: e.target.value })} placeholder="—" /></div>
             <div><label style={{ ...S.label, color: '#e05c4a' }}>USL</label><input type="number" step="any" value={p.usl} onChange={e => onChange({ usl: e.target.value })} placeholder="—" /></div>
-            <div><label style={S.label}>หน่วย</label><input value={p.unit} onChange={e => onChange({ unit: e.target.value })} placeholder="mm" /></div>
+            <div><label style={S.label}>{tr('หน่วย')}</label><input value={p.unit} onChange={e => onChange({ unit: e.target.value })} placeholder="mm" /></div>
           </div>
           {/* พรีวิวจากค่าชุดเดียวกับที่ตัดสินอัตโนมัติ (utils/qaSpec — ห้ามประกอบข้อความสเปคเอง) */}
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
-            จอตรวจจะแสดงสเปคว่า <b style={{ color: 'var(--text)' }}>{specLabel(p)}</b>
-            {p.lsl === '' && p.usl === '' && <span style={{ color: '#f59e0b' }}> · ยังไม่ตั้ง LSL/USL — ระบบไม่ตัดสินอัตโนมัติ</span>}
+            {tr("จอตรวจจะแสดงสเปคว่า")} <b style={{ color: 'var(--text)' }}>{specLabel(p)}</b>
+            {p.lsl === '' && p.usl === '' && <span style={{ color: '#f59e0b' }}> {tr('· ยังไม่ตั้ง LSL/USL — ระบบไม่ตัดสินอัตโนมัติ')}</span>}
           </div>
         </>
       )}
       <div style={{ marginBottom: 8 }}>
-        <label style={S.label}>{isVar ? 'ข้อความตามแบบ (แสดงเมื่อไม่ได้ตั้ง LSL/USL)' : 'เกณฑ์ตัดสิน (Quality standard)'}</label>
-        <input value={p.spec_text} onChange={e => onChange({ spec_text: e.target.value })} placeholder={isVar ? 'เช่น "5 ± 1.5"' : 'เช่น ไม่มีครีบ / GO-NOGO ผ่าน'} />
+        <label style={S.label}>{isVar ? tr('ข้อความตามแบบ (แสดงเมื่อไม่ได้ตั้ง LSL/USL)') : tr('เกณฑ์ตัดสิน (Quality standard)')}</label>
+        <input value={p.spec_text} onChange={e => onChange({ spec_text: e.target.value })} placeholder={isVar ? tr('เช่น "5 ± 1.5"') : tr('เช่น ไม่มีครีบ / GO-NOGO ผ่าน')} />
       </div>
 
       <div className="mgrid" style={S.row2}>
         <div>
-          <label style={S.label}>วิธี / เครื่องมือตรวจ</label>
+          <label style={S.label}>{tr('วิธี / เครื่องมือตรวจ')}</label>
           {/* ทะเบียนเครื่องมือวัด (Main qa_instruments) โหลด+cache ใน <InstrumentSelect> เอง */}
           <InstrumentSelect value={p.method} history={methodHist} onChange={v => onChange({ method: v })} placeholder="Vernier / CF / Visual…" />
         </div>
         <div>
           <label style={S.label}>Rank (◆ M / SC)</label>
           <select value={p.rank} onChange={e => onChange({ rank: e.target.value })}>
-            <option value="">— ไม่ระบุ —</option>
+            <option value="">{tr('— ไม่ระบุ —')}</option>
             <option value="M">M</option>
             <option value="SC">SC (Significant Characteristic)</option>
           </select>
@@ -127,17 +133,17 @@ function QaPointCard({ p, onChange, onDelete, isPinning, onPinToggle, onUnpin, h
         <div>
           <label style={S.label}>Stage</label>
           <select value={p.stage} onChange={e => onChange({ stage: e.target.value })}>
-            {Object.entries(QA_STAGES).map(([v, s]) => <option key={v} value={v}>{s.label}</option>)}
+            {Object.entries(QA_STAGES).map(([v, s]) => <option key={v} value={v}>{tr(s.label)}</option>)}
           </select>
         </div>
-        <div><label style={S.label}>ความถี่</label><input value={p.frequency} onChange={e => onChange({ frequency: e.target.value })} placeholder="5 ชิ้น/กะ" /></div>
+        <div><label style={S.label}>{tr('ความถี่')}</label><input value={p.frequency} onChange={e => onChange({ frequency: e.target.value })} placeholder={tr('5 ชิ้น/กะ')} /></div>
         <div><label style={S.label}>n</label><input type="number" min="1" value={p.sample_size} onChange={e => onChange({ sample_size: e.target.value })} /></div>
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input value={p.remark} onChange={e => onChange({ remark: e.target.value })} placeholder="หมายเหตุ" style={{ flex: 1 }} />
+        <input value={p.remark} onChange={e => onChange({ remark: e.target.value })} placeholder={tr('หมายเหตุ')} style={{ flex: 1 }} />
         {p.id && (
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
-            <input type="checkbox" checked={!!p.is_active} onChange={e => onChange({ is_active: e.target.checked })} /> ใช้งาน
+            <input type="checkbox" checked={!!p.is_active} onChange={e => onChange({ is_active: e.target.checked })} /> {tr('ใช้งาน')}
           </label>
         )}
       </div>
@@ -149,14 +155,14 @@ function QaPointCard({ p, onChange, onDelete, isPinning, onPinToggle, onUnpin, h
 function TitlePicker({ current, used, onPick, onClose }) {
   const [custom, setCustom] = useState(current || '');
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 2100, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(460px, 96vw)', padding: 18, boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10 }}>ตั้งชื่อแผ่น/มุมมอง</div>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 2100, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(460px, 96vw)', padding: 18, boxShadow: 'var(--shadow-lg)' }}>
+        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10 }}>{tr('ตั้งชื่อแผ่น/มุมมอง')}</div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
           {STANDARD_VIEWS.map(v => {
             const taken = used.includes(v) && v !== current;
             return (
-              <button key={v} type="button" disabled={taken} onClick={() => onPick(v)} title={taken ? 'มีแผ่นชื่อนี้อยู่แล้ว' : ''}
+              <button key={v} type="button" disabled={taken} onClick={() => onPick(v)} title={taken ? tr('มีแผ่นชื่อนี้อยู่แล้ว') : ''}
                 style={{ padding: '8px 10px', borderRadius: 'var(--r-md)', fontSize: 12.5, cursor: taken ? 'not-allowed' : 'pointer', opacity: taken ? 0.4 : 1,
                   border: '1px solid var(--border2)', background: v === current ? 'var(--accent-dim)' : 'var(--bg3)', color: 'var(--text)' }}>
                 {v}{taken ? ' ✓' : ''}
@@ -165,13 +171,13 @@ function TitlePicker({ current, used, onPick, onClose }) {
           })}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input value={custom} onChange={e => setCustom(e.target.value)} placeholder="หรือพิมพ์ชื่อเอง เช่น Section C-C" style={{ flex: 1 }}
+          <input value={custom} onChange={e => setCustom(e.target.value)} placeholder={tr('หรือพิมพ์ชื่อเอง เช่น Section C-C')} style={{ flex: 1 }}
             onKeyDown={e => { if (e.key === 'Enter' && custom.trim()) onPick(custom.trim()); }} />
           <button type="button" disabled={!custom.trim()} onClick={() => onPick(custom.trim())}
-            style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer' }}>ตกลง</button>
+            style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer' }}>{tr('ตกลง')}</button>
         </div>
         <div style={{ textAlign: 'right', marginTop: 10 }}>
-          <button type="button" onClick={onClose} style={{ padding: '6px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text2)', cursor: 'pointer' }}>ข้าม</button>
+          <button type="button" onClick={onClose} style={{ padding: '6px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ข้าม')}</button>
         </div>
       </div>
     </div>
@@ -266,7 +272,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
     try {
       const c = await imageCompression(file, { maxSizeMB: 0.3, maxWidthOrHeight: 1280 });
       update(key, { _imgFile: c, _imgPreview: URL.createObjectURL(c) });
-    } catch (e) { toast.error(`ย่อรูปไม่สำเร็จ: ${e?.message || ''}`); }
+    } catch (e) { toast.error(`${tr("ย่อรูปไม่สำเร็จ")}: ${e?.message || ''}`); }
   };
 
   /* ── แผ่นรูป/Drawing ── */
@@ -274,7 +280,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
     setBusy(true);
     const added = [];
     for (const file of files) {
-      if (file.size > 20 * 1024 * 1024) { toast.error(`${file.name} ใหญ่เกิน 20MB`); continue; }
+      if (file.size > 20 * 1024 * 1024) { toast.error(`${file.name} ${tr("ใหญ่เกิน")} 20MB`); continue; }
       let f = file;
       const isPdf = file.type === 'application/pdf';
       // drawing ต้องซูมอ่าน dimension ได้ ⇒ ไม่ครอป · บีบแบบเดียวกับผัง (2560px/2.5MB/q0.9) · PDF ส่งดิบ
@@ -293,10 +299,10 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
     setFrameIdx(frames.length);
     setTitleFor(added[0]._key);
   };
-  const removeFrame = (key) => {
+  const removeFrame = async (key) => {
     const f = frames.find(x => x._key === key);
     const cnt = points.filter(p => p._frameKey === key && p.pos_x != null).length;
-    if (!window.confirm(`เอาแผ่น "${f?.title || ''}" ออก?${cnt ? `\nหมุด ${cnt} จุดบนแผ่นนี้จะถูกถอด (ตัวจุดตรวจไม่หาย)` : ''}\n(มีผลเมื่อกดบันทึก)`)) return;
+    if (!await askConfirm(`${tr("เอาแผ่น")} "${f?.title || ''}" ${tr("ออก")}?${cnt ? `\n${tr("หมุด")} ${cnt} ${tr("จุดบนแผ่นนี้จะถูกถอด (ตัวจุดตรวจไม่หาย")})` : ''}\n(${tr("มีผลเมื่อกดบันทึก")})`)) return;
     setFrames(prev => prev.filter(x => x._key !== key));
     setPoints(prev => prev.map(p => (p._frameKey === key ? { ...p, pos_x: null, pos_y: null, _frameKey: null, label_dx: null, label_dy: null } : p)));
     setFrameIdx(0);
@@ -312,6 +318,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
   };
 
   /* ── บันทึกทั้งหมดครั้งเดียว ── */
+  /* แผ่น Drawing — บีบไปแล้วตอนเลือกไฟล์ (2560px/2.5MB/q0.9 · tier เดียวกับผัง) · PDF ส่งดิบ ≤20MB */
   const upload = async (file, prefix) => {
     const ext = file.type === 'application/pdf' ? 'pdf' : 'jpg';
     const path = `parts/${part.id}/${prefix}${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
@@ -320,16 +327,29 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
     return path;
   };
 
+  /* 📷 รูปโคลสอัพต่อจุดตรวจ — 🔴 **ต้องบีบก่อนอัปเสมอ** (audit รูปภาพ 16/11)
+     บั๊กที่แก้: เดิมส่ง `p._imgFile` (ไฟล์ดิบจากกล้องมือถือ ผ่านแค่ `acceptImageFile`) เข้า `upload()`
+     ตรงๆ ⇒ รูป 3-8 MB ขึ้น `qa-drawings` ทั้งใบ แล้วใบตรวจที่โชว์หมุด 🔍 ต้องโหลดทั้งก้อน
+     (ฝั่ง PM จุดเดียวกันบีบอยู่แล้ว — จุดนี้คือจุดที่ "ลืมบีบ" เพราะใช้ `upload()` ร่วมกับแผ่น Drawing)
+     🔴 นามสกุลต้องมาจาก `ext` ที่ตัวบีบคืนมา ห้าม hardcode '.jpg' (Safari เก่าคืน JPEG/PNG เอง) */
+  const uploadCloseup = async (file) => {
+    const { blob, ext } = await compressPhotoImage(file);
+    const path = `parts/${part.id}/cp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const { error: e } = await supabase.storage.from(BUCKET).upload(path, blob, uploadOpts());
+    if (e) throw new Error(`อัปโหลดรูปจุดตรวจไม่สำเร็จ: ${e.message}`);
+    return path;
+  };
+
   const handleSave = async () => {
     setError('');
     /* 🔐 ด่านซ้ำตอนกดจริง (audit สิทธิ์ 15/10) — หน้าแม่ซ่อนปุ่มแล้ว แต่ห้ามพึ่งการซ่อนปุ่มอย่างเดียว */
     if (writeCheck && !writeCheck.ok) { setError(writeBlockText(writeCheck, { what: 'พาร์ทของไลน์นี้' })); return; }
     const blank = points.find(p => !p.characteristic.trim());
-    if (blank) { jumpTo(blank._key); setError(`ใส่ชื่อจุดตรวจให้ครบ — ยังว่าง ${points.filter(p => !p.characteristic.trim()).length} จุด`); return; }
+    if (blank) { jumpTo(blank._key); setError(`${tr("ใส่ชื่อจุดตรวจให้ครบ — ยังว่าง")} ${points.filter(p => !p.characteristic.trim()).length} ${tr("จุด")}`); return; }
     const badSpec = points.find(p => p.item_type === 'variable' && p.usl !== '' && p.lsl !== '' && Number(p.usl) <= Number(p.lsl));
-    if (badSpec) { jumpTo(badSpec._key); setError(`จุด ${badSpec.balloon_no || '?'}: USL ต้องมากกว่า LSL`); return; }
+    if (badSpec) { jumpTo(badSpec._key); setError(`${tr("จุด")} ${badSpec.balloon_no || '?'}: USL ${tr("ต้องมากกว่า")} LSL`); return; }
     const calcBad = calcIssueList[0];
-    if (calcBad) { jumpTo(calcBad.key); setError(`จุด ${labels[calcBad.key] || '?'} (คำนวณ): ${calcBad.msg}`); return; }
+    if (calcBad) { jumpTo(calcBad.key); setError(`${tr("จุด")} ${labels[calcBad.key] || '?'} (${tr("คำนวณ")}): ${calcBad.msg}`); return; }
 
     setSaving(true);
     let fr = frames, pts = points;
@@ -346,11 +366,11 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
         const row = { title: f.title || `Drawing ${i + 1}`, sort: i, drawing_url: url };
         let id = f.id;
         if (id) {
-          if (!checkWriteRows(await supabase.from('qa_part_drawings').update(row).eq('id', id).select('id'), 'บันทึกแผ่นรูป')) throw new Error('บันทึกแผ่นรูปไม่สำเร็จ');
+          if (!checkWriteRows(await supabase.from('qa_part_drawings').update(row).eq('id', id).select('id'), tr("บันทึกแผ่นรูป"))) throw new Error('บันทึกแผ่นรูปไม่สำเร็จ');
           if (f._file && initial.frameUrls[id] && initial.frameUrls[id] !== url) stale.push(pathOfUrl(initial.frameUrls[id]));
         } else {
           const res = await supabase.from('qa_part_drawings').insert({ part_id: part.id, ...row }).select('id').single();
-          if (!checkWrite(res, 'เพิ่มแผ่นรูป')) throw new Error('เพิ่มแผ่นรูปไม่สำเร็จ');
+          if (!checkWrite(res, tr("เพิ่มแผ่นรูป"))) throw new Error('เพิ่มแผ่นรูปไม่สำเร็จ');
           id = res.data.id;
           sheetsChanged = true;
         }
@@ -364,7 +384,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
         const p = pts[i];
         let imagePath = p.image_path;
         if (p._imgFile) {
-          imagePath = await upload(p._imgFile, 'cp-');
+          imagePath = await uploadCloseup(p._imgFile);
           if (p.id && initial.itemImgs[p.id]) stale.push(initial.itemImgs[p.id]);
         } else if (!imagePath && p.id && initial.itemImgs[p.id]) {
           stale.push(initial.itemImgs[p.id]);   // กด "ลบรูป"
@@ -395,11 +415,11 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
           calc: isVar ? calcOf(p) : null,
         };
         if (p.id) {
-          if (!checkWriteRows(await supabase.from('qa_inspection_items').update(payload).eq('id', p.id).select('id'), `บันทึกจุด ${payload.balloon_no}`)) throw new Error(`บันทึกจุด ${payload.balloon_no} ไม่สำเร็จ`);
+          if (!checkWriteRows(await supabase.from('qa_inspection_items').update(payload).eq('id', p.id).select('id'), `${tr("บันทึกจุด")} ${payload.balloon_no}`)) throw new Error(`บันทึกจุด ${payload.balloon_no} ไม่สำเร็จ`);
           pts[i] = { ...p, image_path: imagePath, _imgFile: null };
         } else {
           const res = await supabase.from('qa_inspection_items').insert({ ...payload, id: p._key }).select('id').single();
-          if (!checkWrite(res, `เพิ่มจุด ${payload.balloon_no}`)) throw new Error(`เพิ่มจุด ${payload.balloon_no} ไม่สำเร็จ`);
+          if (!checkWrite(res, `${tr("เพิ่มจุด")} ${payload.balloon_no}`)) throw new Error(`เพิ่มจุด ${payload.balloon_no} ไม่สำเร็จ`);
           pts[i] = { ...p, id: res.data.id, image_path: imagePath, _imgFile: null };
         }
       }
@@ -408,27 +428,27 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
       const keepItems = new Set(pts.map(p => p.id));
       const delItems = initial.itemIds.filter(id => !keepItems.has(id));
       if (delItems.length) {
-        if (!checkWriteRows(await supabase.from('qa_inspection_items').delete().in('id', delItems).select('id'), 'ลบจุดตรวจ', { min: delItems.length })) throw new Error('ลบจุดตรวจไม่ครบ');
+        if (!checkWriteRows(await supabase.from('qa_inspection_items').delete().in('id', delItems).select('id'), tr("ลบจุดตรวจ"), { min: delItems.length })) throw new Error('ลบจุดตรวจไม่ครบ');
         delItems.forEach(id => { if (initial.itemImgs[id]) stale.push(initial.itemImgs[id]); });
       }
       // 4) ลบแผ่นที่เอาออก — หลังจุดตรวจถูกถอดหมุดออกจากแผ่นนั้นแล้ว (ข้อ 2)
       const keepFrames = new Set(fr.map(f => f.id));
       const delFrames = initial.frameIds.filter(id => !keepFrames.has(id));
       if (delFrames.length) {
-        if (!checkWriteRows(await supabase.from('qa_part_drawings').delete().in('id', delFrames).select('id'), 'ลบแผ่นรูป', { min: delFrames.length })) throw new Error('ลบแผ่นรูปไม่ครบ');
+        if (!checkWriteRows(await supabase.from('qa_part_drawings').delete().in('id', delFrames).select('id'), tr("ลบแผ่นรูป"), { min: delFrames.length })) throw new Error('ลบแผ่นรูปไม่ครบ');
         delFrames.forEach(id => stale.push(pathOfUrl(initial.frameUrls[id])));
         sheetsChanged = true;
       }
       if (sheetsChanged) {
-        checkWrite(await supabase.from('qa_parts').update({ drawing_updated_at: new Date().toISOString() }).eq('id', part.id), 'ประทับเวลาแก้ drawing ');
+        checkWrite(await supabase.from('qa_parts').update({ drawing_updated_at: new Date().toISOString() }).eq('id', part.id), tr("ประทับเวลาแก้ drawing "));
       }
       // 5) เก็บกวาดไฟล์เก่า — แถวในฐานเลิกอ้างแล้วจริง (นับแถวผ่านด้านบน) · best-effort
       const paths = stale.filter(Boolean);
       if (paths.length) supabase.storage.from(BUCKET).remove(paths).catch(() => {});
-      toast.success(`บันทึกแล้ว ✓ ${pts.length} จุด · ${fr.length} แผ่น`);
+      toast.success(`${tr("บันทึกแล้ว")} ✓ ${pts.length} ${tr("จุด")} · ${fr.length} ${tr("แผ่น")}`);
       onSaved?.();
     } catch (e) {
-      setError(`${e.message} — ส่วนที่บันทึกไปแล้วยังอยู่ แก้แล้วกดบันทึกอีกครั้งได้`);
+      setError(`${e.message} — ${tr("ส่วนที่บันทึกไปแล้วยังอยู่ แก้แล้วกดบันทึกอีกครั้งได้")}`);
       // ให้ state รู้ id ของแถวที่เพิ่งเกิด — กดบันทึกซ้ำจะ update ไม่ insert ซ้ำ
       setFrames(fr); setPoints(pts);
       setInitial(prev => ({ ...prev, frameIds: [...new Set([...prev.frameIds, ...fr.map(f => f.id).filter(Boolean)])], itemIds: [...new Set([...prev.itemIds, ...pts.map(p => p.id).filter(Boolean)])] }));
@@ -442,15 +462,15 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
 
   return (
     <InspectEditorModal wide={wide} bodyRef={bodyRef} onClose={onClose} onSave={handleSave} saving={saving}
-      title={`ตั้งค่าจุดตรวจ — ${part.part_no || part.part_name || 'ชิ้นงาน'}`} subtitle={[part.part_name, part.customer].filter(Boolean).join(' · ') || 'ชิ้นงาน'}>
+      title={`${tr("ตั้งค่าจุดตรวจ")} — ${part.part_no || part.part_name || tr('ชิ้นงาน')}`} subtitle={[part.part_name, part.customer].filter(Boolean).join(' · ') || tr("ชิ้นงาน")}>
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>กำลังโหลด…</div>
+        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
       ) : loadErr ? (
-        <div style={{ padding: 16, color: 'var(--red)', fontWeight: 700 }}>⚠️ โหลดข้อมูลไม่สำเร็จ ({loadErr}) — ปิดแล้วเปิดใหม่ · ยังไม่ได้แก้อะไร</div>
+        <div style={{ padding: 16, color: 'var(--red)', fontWeight: 700 }}>{tr('⚠️ โหลดข้อมูลไม่สำเร็จ (')}{loadErr}) — {tr("ปิดแล้วเปิดใหม่ · ยังไม่ได้แก้อะไร")}</div>
       ) : (
         <PinWorkspace twoCol={wide} stickyRef={stickyRef}
-          boardTitle="Drawing / รูปชิ้นงาน (หลายแผ่น) + จุดตรวจ"
-          boardBadge={pinnedCount > 0 ? `📍 ${pinnedCount}/${points.length} จุดวางแล้ว` : null}
+          boardTitle={tr("Drawing / รูปชิ้นงาน (หลายแผ่น) + จุดตรวจ")}
+          boardBadge={pinnedCount > 0 ? `📍 ${pinnedCount}/${points.length} ${tr("จุดวางแล้ว")}` : null}
           board={(
             <SpinAnnotator subject="part" spinnable={false} acceptPdf
               frames={frames} frameIdx={frameIdx} setFrameIdx={setFrameIdx}
@@ -469,8 +489,8 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
               onRenameFrame={key => setTitleFor(key)} onReplaceFrame={replaceFrame}
               pinHasDetail={Object.fromEntries(points.map(p => [p._key, !!(p._imgPreview || p.image_path)]))} />
           )}
-          boardFooter={activePinKey && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 0' }}>✦ เลือกแผ่นที่เห็นจุดชัด แล้วแตะวางตำแหน่ง</p>}
-          listTitle={`จุดตรวจชิ้นงาน (${points.length})`} onAdd={addPoint}
+          boardFooter={activePinKey && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 0' }}>{tr('✦ เลือกแผ่นที่เห็นจุดชัด แล้วแตะวางตำแหน่ง')}</p>}
+          listTitle={`${tr("จุดตรวจชิ้นงาน")} (${points.length})`} onAdd={addPoint}
           jump={{ points: points.map(p => ({ _key: p._key, name: p.characteristic, group_name: '' })), labels, onJump: jumpTo, flashKey, onTop: scrollTop }}>
           {points.map(p => (
             <div key={p._key} ref={cardRef(p._key)} style={{ borderRadius: 'var(--r-md)', transition: 'box-shadow .3s',
@@ -486,7 +506,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
           ))}
           {points.length === 0 && (
             <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: 13, border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
-              ยังไม่มีจุดตรวจ — กด “+ เพิ่มจุดตรวจ” แล้วกด 🔘 วางตำแหน่ง → แตะบนรูป
+              {tr("ยังไม่มีจุดตรวจ — กด “+ เพิ่มจุดตรวจ” แล้วกด 🔘 วางตำแหน่ง → แตะบนรูป")}
             </div>
           )}
         </PinWorkspace>

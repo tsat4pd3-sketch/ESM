@@ -57,6 +57,9 @@ docs/                  # บังคับอ่าน: ENGINEERING-PRINCIPLES.
                        #       PERMISSIONS-DESIGN.md ห้ามแก้ข้ามไฟล์) · FINANCIAL-GAP-ANALYSIS
                        #       (⚠️ ห้ามใส่ราคาขายเป็นคอลัมน์ใน parts_master ฝั่ง DR — anon อ่านได้ทั้งตาราง) ·
                        #     LOCAL-SERVER-MIGRATION-SPEC (มี 8 จุด hardcode URL Supabase ที่ต้องแก้ก่อนย้าย)
+                       #     KPI-RAW-INPUT-DESIGN (26/11 · กรอกตัวเลขดิบให้ระบบคิด KPI — รอ user เคาะคำถาม §5 ก่อน)
+                       #     E-WORKFLOW-DESIGN — **เฟส 1 ลงแล้ว 13/11** (docs/modules/e-workflow.md) · เฟส 2+ (bound/SLA/ขนาน/
+                       #       มอบอำนาจ/เอา flow เดิมเข้า) ยังห้ามหยิบเองจนกว่า user สั่ง · ตาราง wf_* ต้องอยู่ Main
                        #     MARKETING-QNEX-DESIGN (ต้นน้ำ Marketing → NM → โรงงาน · ตาราง mkt_* ต้องอยู่ Main ·
                        #       ชุดตัวอย่าง FORD มีราคา/PO — อยู่นอก git · flowchart ของ Marketing อยู่ docs/marketing/)
                        #   ⚠️ ไฟล์ *-DESIGN.md ที่ "ทำแล้ว" = เหตุผลเบื้องหลัง · ของจริงอยู่ docs/modules/
@@ -120,3 +123,152 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
   · hook ทะเบียนทุกตัวคง default export เดิม (คืนแถวล้วน) + เพิ่ม `use<X>State()` ให้ช่องเลือก
   · อ่านผลล้มต่อคีย์จาก `masterLoadState(key)` ใน `masterCache.js` — **`cachedMaster` ไม่ throw ⇒ รอ `catch` ไม่มีวันรู้**
   · ส่งเข้า prop `loadFail` ของ `<SearchSelect>` (UI-CONVENTIONS §6.26)
+- **`src/utils/mapPool.js`** (05/12) — `await mapPool(list, async (x, i) => …, limit = 6)` แทน `for … await db(x)` เมื่อแต่ละรอบ**ไม่ขึ้นต่อกัน** (update ตำแหน่งบนผังทีละ id ฯลฯ) · ผลเรียงตามลำดับเดิม · error แรก = หยุดหยิบตัวใหม่แล้วโยนออก · 🔴 ห้ามใช้กับงานที่ลำดับมีผล (เลขรันนิ่ง · CAS ต่อเนื่อง · รอบถัดไปอ่านค่ารอบก่อน) และลูปที่ต้องจับ error รายแถว (เช่น 23505 ซ้ำ) · ใช้แล้วที่ย้อน (undo) ของ TransportMapEditor · FactoryMap · MtnMachineLayout · DieLayout · RackMap
+
+## 📂 หน้าที่แยกแท็บเป็นไฟล์ในโฟลเดอร์ย่อย (refactor รอบ D · 2026-12-04)
+
+ย้ายข้อความโค้ดมาตรงตัว **ไม่ได้แก้ตรรกะ** (เทียบ DOM ทุกแท็บก่อน/หลังใน harness = เหมือนเดิมทุกตัวอักษร)
+· เอกสารเก่าที่เขียน "`Report.jsx` บรรทัด …" ให้หาในไฟล์แท็บตามตารางนี้
+
+**`/report` + `/skills-report` — `src/pages/Report.jsx`** (เหลือหัวหน้า + สลับแท็บ · ลำดับ `TABS` = เลข `?tab=` เดิม)
+
+| `?tab=` | แท็บ | ไฟล์ |
+|---|---|---|
+| 0 | รายวัน | `src/pages/report/DailyTab.jsx` |
+| 1 | รายพนักงาน | `src/pages/report/PerEmployeeTab.jsx` |
+| 2 | Log จุดงาน | `src/pages/report/StationLogTab.jsx` |
+| 3 | สรุปช่วงเวลา | `src/pages/report/RangeTab.jsx` |
+| 4 | 4M Changes (+ แผงทะเบียนเอกสาร · อนุมัติ SV/QA) | `src/pages/report/FourMTab.jsx` |
+| 5 | Skill Matrix | `src/pages/report/SkillMatrixTab.jsx` |
+| 6 | ค่าฝีมือ | `src/pages/report/SkillAllowanceTab.jsx` |
+| 7 | ใบบันทึกการมาทำงาน | `src/pages/report/AttendanceFormTab.jsx` |
+| 8 | Multi-Skill Form | `src/pages/report/MultiSkillFormTab.jsx` |
+| 9 | จองรถ OT (+ master รถ/จุดรับส่ง) | `src/pages/report/OtTransportBookingTab.jsx` |
+| — | ตัวช่วยที่ใช้ ≥ 2 แท็บ (CSV · scope · Loader · โลโก้ใบพิมพ์ ฯลฯ) | `src/pages/report/shared.jsx` |
+
+**`/daily-report` — `src/pages/DailyReport.jsx`** (หัวหน้า + สลับแท็บ + **แท็บ Live ยังอยู่ไฟล์นี้** — เป็นฟังก์ชันเดียว ~7,400 บรรทัด แยกต่อต้องแก้โครง ไม่ใช่แค่ย้าย)
+
+| `?tab=` | ไฟล์ |
+|---|---|
+| `live` | `src/pages/DailyReport.jsx` (`LiveTab`) |
+| `stale` | `src/pages/dailyReport/StaleTab.jsx` |
+| `history` | `src/pages/dailyReport/HistoryTab.jsx` |
+| `export` | `src/pages/dailyReport/ExportTab.jsx` |
+| `setup` | `src/pages/dailyReport/SetupTab.jsx` (+ `DefectTypeSetup` `BreakLineRules` `BreakPolicySetup` `DowntimeTypeSetup` · `ProductSetup` เดิมลบแล้ว 04/12 — ตั้งค่าพาร์ทใช้ `/products`) |
+| — | `src/pages/dailyReport/shared.jsx` (ตัวช่วยที่ Live + แท็บอื่นใช้ร่วม: `workDate` `today` `TimeInput24` `Field` สไตล์ปุ่ม ฯลฯ) |
+
+### `/products` → `src/pages/ProductMaster.jsx` + `src/pages/productMaster/` (แตกไฟล์ใหญ่ 04/12)
+
+แท็บสินค้า + สลับแท็บ + modal แก้สินค้า ยังอยู่ `ProductMaster.jsx` · แผงอื่นย้ายข้อความมาตรงตัว:
+
+| แผง | ไฟล์ |
+|---|---|
+| BOM (`BOMPanel` + `OpStepsPanel`) | `src/pages/productMaster/BomPanel.jsx` |
+| Material Master (`PartsMasterPanel`) | `src/pages/productMaster/PartsMasterPanel.jsx` |
+| Packaging | `src/pages/productMaster/PackagingPanel.jsx` |
+| Kanban Std | `src/pages/productMaster/KanbanStdPanel.jsx` |
+| Export | `src/pages/productMaster/ExportPanel.jsx` |
+| — | `src/pages/productMaster/shared.jsx` (สไตล์ `inputSt`/`btnPrimary`/`btnSecondary` · `TH`/`TD` · `PartsPickModal`) |
+
+- ด่านอ่านหน้านี้รวมทั้งชุดผ่าน `readSrc('src/pages/ProductMaster.jsx')` (ตาราง `SPLIT_PAGES` ใน `regressionGuards.test.mjs` — **แตกหน้าใหม่ = เติมแถวในตารางนี้**)
+
+### `/heijunka` → `src/pages/HeijunkaKanban.jsx` + `src/pages/heijunkaKanban/` (แตกไฟล์ใหญ่ 04/12)
+
+หน้าหลัก (สลับมุมมอง `?view=` · โหลดข้อมูล · handler ทุกตัว · `PlannerStrip` `OnDemandStrip` `KanbanCardGrid` `ReceiveModal`) ยังอยู่ `HeijunkaKanban.jsx` · บอร์ดย้ายข้อความมาตรงตัว:
+
+| บอร์ด | ไฟล์ |
+|---|---|
+| คลังรวม (`UnifiedStoreBoard`) | `src/pages/heijunkaKanban/UnifiedStoreBoard.jsx` |
+| บอร์ดสโตร์รายไลน์ (`StoreBoardView`) | `src/pages/heijunkaKanban/StoreBoardView.jsx` |
+| ไทม์ไลน์ส่งของ + รอบส่ง (`DeliveryTimelineBoard` `DeliveryRoundsPanel`) | `src/pages/heijunkaKanban/DeliveryBoards.jsx` |
+| ดึงงาน (`PullBoard`) | `src/pages/heijunkaKanban/PullBoard.jsx` |
+| — | `src/pages/heijunkaKanban/shared.jsx` (ของที่ใช้ >1 ไฟล์: `card` `chip` `LineBoardLink` สถานะ/โซน `LOT_STATUS` `WIP_*` `PURCHASE_*` `QueueCard` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/HeijunkaKanban.jsx')` (แถวใน `SPLIT_PAGES`)
+
+### `/pm-check` (+ แท็บ AM ของ `/daily-checker`) → `src/pages/PMCheckData.jsx` + `src/pages/pmCheckData/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `PMCheckData` (โหลดเครื่อง/จุดตรวจ · `handleSave` · ส่งออก · ทุกแท็บ) ยังอยู่ไฟล์เดิม · คอมโพเนนต์ย่อยย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ใบรวมสถานี AM (`AmStationSheet`) | `src/pages/pmCheckData/AmStationSheet.jsx` |
+| ประวัติ + อนุมัติ/ตีกลับ + ตรวจซ้ำ NG (`HistoryModal` `NgRecheckPanel`) | `src/pages/pmCheckData/HistoryModal.jsx` |
+| รูปเครื่อง + หมุดจุดตรวจ (`JigSpinCheck` `CpZoom` `cpCheckStatus` `PIN_*`) | `src/pages/pmCheckData/JigSpinCheck.jsx` |
+| แถวกรอกผล (`VariableRow` `AttrRow` `MeasureRow` `CpImage`) | `src/pages/pmCheckData/CheckRows.jsx` |
+| แถวกรอกค่าชิม (`ShimRecordSection`) | `src/pages/pmCheckData/ShimRecordSection.jsx` |
+| — | `src/pages/pmCheckData/shared.jsx` (ของที่ใช้ >1 ไฟล์: `S` `computeAvg` `measureStatus` `overallOf` `buildResultRows` `ngTopicsOf` `inspNotifLink` `stampPlansAfterCheck` `AmNotDueBar` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/PMCheckData.jsx')` (แถวใน `SPLIT_PAGES`) · `am-station-no-shim` อ่าน `AmStationSheet.jsx` ทั้งไฟล์
+
+### `/manpower-board` → `src/pages/ManpowerBoard.jsx` + `src/pages/manpowerBoard/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `ManpowerBoard` (โหลดข้อมูล · `buildManpowerBoard` · สลับแท็บ · แผงตั้งค่า) ยังอยู่ไฟล์เดิม · แท็บ/มุมมองย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ผังกำลังคน (`OrgTab` `TeamColumn` `SkillCard` `PersonChip` `ActingTag` `FlexTag`) | `src/pages/manpowerBoard/OrgTab.jsx` |
+| ผังกำลังคนโหมด TV (`OrgTv` `TvCard` `MiniPerson`) | `src/pages/manpowerBoard/OrgTv.jsx` |
+| ผัง LAYOUT สลับมุมมอง (`LayoutTab`) | `src/pages/manpowerBoard/LayoutTab.jsx` |
+| ภาพรวมโรงงาน (`FactoryStaffView`) | `src/pages/manpowerBoard/FactoryStaffView.jsx` |
+| ผังรายไลน์ (`LineLayoutView` `LayoutMap` `LineSidePanel` `StationModal` `SkillGapTable`) | `src/pages/manpowerBoard/LineLayoutView.jsx` |
+| ป้ายสถานะ 4M (`FourMTab` `FourMTv` `FourMCard`) | `src/pages/manpowerBoard/FourMTab.jsx` |
+| แท็บจัดคน (`StaffingTab`) | `src/pages/manpowerBoard/StaffingTab.jsx` |
+| แท็บประวัติ (`HistoryTab`) | `src/pages/manpowerBoard/HistoryTab.jsx` |
+| — | `src/pages/manpowerBoard/shared.jsx` (ของที่ใช้ >1 ไฟล์: `Photo` `RoleTag` `Counter` `AttendDot` `HelperTag` `topSkills` `slotText` `EmptySlot` `STAFF_TONE` `useShiftOfEmp` `useWidth` `useAutoPage` ฯลฯ) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/ManpowerBoard.jsx')` · 3 ด่าน `manpower-layout-*` สแกนโฟลเดอร์ย่อยด้วย · `staffKindGuard` ตรวจทุกไฟล์ในโฟลเดอร์ย่อย
+
+### `/pm-setup` (+ แท็บตั้งค่าของ `/pm`) → `src/pages/PMSetup.jsx` + `src/pages/pmSetup/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `PMSetup` (โหลดรายการเครื่อง · กรอง · ถอดออกจากแผนก) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| โมดัลตั้งค่าเครื่อง + จุดตรวจ (`EquipmentModal` · `handleSave` · `handleTransfer` · อัปโหลดรูป · `newCheckpoint` `groupCheckpoints` `equipTypeOfMachine` `DEPT_COLORS` `CATEGORY_TYPE_META`) | `src/pages/pmSetup/EquipmentModal.jsx` |
+| การ์ดจุดตรวจ (`CheckpointCard`) | `src/pages/pmSetup/CheckpointCard.jsx` |
+| ตารางรายการเครื่อง (`EquipmentTable`) | `src/pages/pmSetup/EquipmentTable.jsx` |
+| — | `src/pages/pmSetup/shared.jsx` (`S` `tintOf` `getPublicUrl`) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/PMSetup.jsx')` · allow `jig-images-via-dept` มีทั้งหน้าหลัก (ถอดออกจากแผนก) และ `EquipmentModal.jsx` · ทะเบียน `UPLOAD_SITES` ชี้ `EquipmentModal.jsx`
+- 🔴 หน้าหลักมี `const handleSaved` — ด่านที่หา `handleSave` ของโมดัลต้องหา `handleSave =` ตรงตัว (ชุดไฟล์อ่านหน้าหลักก่อน ⇒ `indexOf('const handleSave')` เจอ `handleSaved` ตัดผิดที่ หลวมเงียบ · เจอ 07/12)
+
+### `/qa` → `src/pages/QualityControl.jsx` + `src/pages/qualityControl/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `QualityControl` (แท็บ `TABS` · กลุ่มแท็บ `QC_TAB_GROUPS` · ขอบเขต `qaViewScope` · แท็บที่เป็น component กลาง เช่น `QaMoPending`/`QualityBins mode="queue"`) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| Dashboard คุณภาพ (`QualityDashboard` · `prodQty`) | `src/pages/qualityControl/QualityDashboard.jsx` |
+| SPC / Cp-Cpk (`SPCTab` · `cpkColor` `cpkVerdict` `fmtNum` `SPC_SRC_SEG` · CSV ค่าวัด) | `src/pages/qualityControl/SPCTab.jsx` |
+| NCR (`NCRTab` · `createNCR` `updateNCR` `cancelNCR` · `NCR_STATUS` `DISPO` `NCR_STATUS_SEG`) | `src/pages/qualityControl/NCRTab.jsx` |
+| CAPA / 8D (`CAPATab` · `D_FIELDS` `CAPA_STATUS`) | `src/pages/qualityControl/CAPATab.jsx` |
+| เครื่องมือวัด (`InstrumentTab` · `nextDue` `calState`) | `src/pages/qualityControl/InstrumentTab.jsx` |
+| — | `src/pages/qualityControl/shared.jsx` (`STATUS_SEG` `fmtD` `Chip` `KpiCard` `Modal` `Field` สไตล์ `inputSt` `btnSt` `cardSt` `thSt` `tdSt`) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/QualityControl.jsx')` (`qa-view-scope-shared` · `qa_ncr` neq · `morepair` · `QualityBins mode="queue"` · handler เช็คสิทธิ์ NCR) · `page-scope-single-entry` สแกนโฟลเดอร์ย่อยด้วย
+
+### `/event-log` (CQI-15) → `src/pages/EventLog.jsx` + `src/pages/eventLog/` (แตกไฟล์ใหญ่ 07/12)
+
+หน้าหลัก `EventLog` (โหลดข้อมูล · ขอบเขตไลน์ `lineScope` · บันทึกใบ · `loadDocForms()` ตอนโหลดโมดูล) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ฟอร์มบันทึกเหตุการณ์ (`CreateEventForm` · `TimeInput24`) | `src/pages/eventLog/CreateEventForm.jsx` |
+| รายการเหตุการณ์ (`EventList`) | `src/pages/eventLog/EventList.jsx` |
+| โมดัลรายละเอียด + อนุมัติรายฝ่าย + ผลตรวจ (`EventDetailModal` · `canActForCqiRole`) | `src/pages/eventLog/EventDetailModal.jsx` |
+| ส่งออก Excel / PDF (`exportExcel` `exportPDF` · `ROLE_TO_DEPT` `DEPT_ORDER` · xlsx lazy) | `src/pages/eventLog/exportEventLog.jsx` |
+| — | `src/pages/eventLog/shared.jsx` (`CAT_META` `STATUS_META` `ROLE_META` `calcDuration` `getApprovedAt` `fmtTime`) |
+
+- ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/EventLog.jsx')` (`scope-copies-swept`)
+
+- 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
+- ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
+- 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน
+- 🔴 ย้ายไฟล์ลงโฟลเดอร์ย่อย: `import('../x')` แบบ dynamic (โหลดตอนกดปุ่ม) ต้องปรับ path ด้วย — สแกน import บนหัวไฟล์อย่างเดียวไม่พอ (เจอ 2 จุดใน ExportTab)
+- harness `audit/vite.audit.mjs`: alias `supabaseClient` จับทั้ง path แล้ว — เดิมไฟล์ในโฟลเดอร์ย่อย (`../../supabaseClient`) ได้ path พัง
+
+## 📦 xlsx (SheetJS) มาจาก CDN ทางการ ไม่ใช่ npm (2026-12-04)
+- `package.json` ชี้ `"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"` — SheetJS เลิกออกเวอร์ชันบน npm ตั้งแต่ 0.18.5 (มีช่องโหว่ high 2 ตัว: prototype pollution + ReDoS)
+- 🔴 **ห้าม `npm install xlsx` / `npm i xlsx@latest`** — จะได้ 0.18.5 ตัวมีช่องโหว่กลับมา · อัปเกรดให้เปลี่ยน URL เป็นเวอร์ชันใหม่จาก https://cdn.sheetjs.com
+- ทุกจุดยังโหลดแบบ `await import('xlsx')` (ไม่เข้าบันเดิลหลัก) · API ที่ใช้ (`read`/`writeFile`/`utils.*`) ไม่เปลี่ยนจาก 0.18.5

@@ -11,6 +11,7 @@
 //   POSITION_LEVELS (ไฟล์นี้)   = "ระดับงาน" — แนวคิด TPM ที่นิ่ง ใช้ตัดสินว่าใครทำ AM ใครทำ PM
 //   เพิ่มตำแหน่งใหม่ = เพิ่มแถวใน `positions` ชี้ไป level เดิม · ไม่ต้องแตะโค้ด
 import { supabase } from '../supabaseClient'
+import { getLang } from './i18n.js';
 
 /** ระดับงาน — `maintenance` บอกว่าระดับนี้ควรทำงานบำรุงรักษาแบบไหน
  *    'am'   = พนักงานหน้างานตรวจเองทุกต้นกะ
@@ -23,7 +24,9 @@ import { supabase } from '../supabaseClient'
  *     ล็อกการกดจริง — คำสั่ง user 2026-10-02 เพราะใบ MO ฉบับกระดาษมีช่องเซ็นแยกตามตำแหน่ง
  *     (ผู้ตรวจสอบ=หัวหน้าแผนก · รับรองโดย=ผจก.ส่วน · ผู้จัดการ) แล้วระบบเปิดให้คนเดียวกันกดได้หมด
  *  🔴 **ข้อยกเว้นที่ 2 (2026-11-02 · ประชุมหน้างาน B2): สายอนุมัติผลตรวจ AM** — `utils/amApproval.js`
- *     (พนักงาน → หัวหน้ากลุ่ม → หัวหน้าแผนก/ส่วน ห้ามข้ามไปผู้จัดการ) · `null` ยังเป็น "ไม่รู้ = ไม่บล็อก" เหมือนกัน */
+ *     (พนักงาน → หัวหน้ากลุ่ม → หัวหน้าแผนก/ส่วน ห้ามข้ามไปผู้จัดการ) · `null` ยังเป็น "ไม่รู้ = ไม่บล็อก" เหมือนกัน
+ *  🔴 **ข้อยกเว้นที่ 3 (2026-12-01 · คำสั่ง user): ใบตรวจแบบตาราง แถว = หัวข้อหน้าที่** — กลุ่มระบุตำแหน่งที่ติ๊กได้
+ *     (`canWriteGroup()` ใน utils/checkGrid.js ↔ DB `wf_grid_can_write_row`) · ที่นี่ไม่มีตำแหน่ง = **ติ๊กไม่ได้** (จอเขียนเหตุผล) */
 export const POSITION_LEVELS = [
   { key: 'operator',   label: 'ปฏิบัติการ (หน้างาน)', rank: 10, maintenance: 'am' },
   { key: 'staff',      label: 'ธุรการ / สนับสนุน',    rank: 10, maintenance: null },
@@ -95,7 +98,9 @@ export function positionLabel(v) {
     String(p.key || '').toLowerCase() === low ||
     String(p.label_th || '').toLowerCase() === low ||
     String(p.label_en || '').toLowerCase() === low)
-  return hit ? (hit.label_th || hit.key) : s
+  if (!hit) return s
+  // 🌐 โหมดอังกฤษใช้ label_en ของทะเบียนถ้ามี (ไม่แปลข้อมูลด้วย tr) — ไม่มี = ไทยตามเดิม
+  return (getLang() === 'en' && hit.label_en) ? hit.label_en : (hit.label_th || hit.key)
 }
 /** ค่าใดๆ → ระดับงาน (key ของ POSITION_LEVELS) · ไม่รู้จัก = null */
 export function levelOfPosition(v) {
@@ -148,8 +153,6 @@ export const positionOptionsWith = (current) => {
   return cur && !opts.some(o => o.value === cur) ? [{ value: cur, label: cur, level: null }, ...opts] : opts
 }
 
-// ── legacy: ลิสต์ชื่อไทยล้วน (โค้ดเก่าที่ยังไม่ย้ายมาใช้ key) ──
-export const POSITION_OPTIONS = DEFAULT_POSITIONS.map(p => p.label_th)
 
 /* ══ 🧭 ตำแหน่ง 2 ชั้น — "ตามบริษัท" vs "ที่ปฏิบัติงานจริง" ════════════  2026-10-14 · คำสั่ง user
    > *"ตำแหน่งจริงที่เค้าเป็นอยู่กับบริษัทคือตามฐานพนักงาน

@@ -21,6 +21,9 @@ import { stockState, computeSpareRank, RANK_META, RANK_RULE, monthKeysBack } fro
 import { checkWriteRows } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
 
+import { tr } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
@@ -40,11 +43,11 @@ const removeRackImg = (url) => { const p = rackImgPath(url); if (p) supabaseDR.s
 /* สีของช่อง: ว่าง=เทา · ปกติ=เขียว · มีของต่ำกว่าขั้นต่ำ=เหลือง · มีของหมด=แดง
    (ตาม Andon: ไม่กระพริบ — นี่เป็นสถานะคลัง ไม่ใช่เหตุฉุกเฉินเครื่องหยุด) */
 function cellStatus(parts) {
-  if (!parts.length) return { key: 'empty', color: '#6b7280', bg: 'rgba(107,114,128,0.18)', label: 'ว่าง' };
+  if (!parts.length) return { key: 'empty', color: 'var(--muted)', bg: 'rgba(107,114,128,0.18)', label: 'ว่าง' };
   const st = parts.map(p => stockState(p).key);
-  if (st.includes('out')) return { key: 'out', color: '#ef4444', bg: 'rgba(239,68,68,0.3)', label: 'มีของหมด' };
-  if (st.includes('low')) return { key: 'low', color: '#f59e0b', bg: 'rgba(245,158,11,0.28)', label: 'ต่ำกว่าขั้นต่ำ' };
-  return { key: 'ok', color: '#22c55e', bg: 'rgba(34,197,94,0.24)', label: 'ปกติ' };
+  if (st.includes('out')) return { key: 'out', color: 'var(--red)', bg: 'rgba(239,68,68,0.3)', label: 'มีของหมด' };
+  if (st.includes('low')) return { key: 'low', color: 'var(--amber)', bg: 'rgba(245,158,11,0.28)', label: 'ต่ำกว่าขั้นต่ำ' };
+  return { key: 'ok', color: 'var(--green)', bg: 'rgba(34,197,94,0.24)', label: tr("ปกติ") };
 }
 
 export default function RackMap({ parts = [], canEdit, myTeams = [], mySection = '' }) {
@@ -111,16 +114,17 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
         const { error } = await supabaseDR.from('mtn_rack_cells').delete().in('id', toDel);
         if (error) throw error;
       }
-      for (const s of snap) {
+      // ช่องละแถว ไม่ขึ้นต่อกัน ⇒ ขนานแบบจำกัด (mapPool · 05/12)
+      await mapPool(snap, async (s) => {
         const c = curById.get(s.id);
-        if (!c) continue;
+        if (!c) return;
         const patch = {};
         for (const k of ['shelf_code', 'x', 'y', 'w', 'h']) if (String(c[k]) !== String(s[k])) patch[k] = s[k];
         if (Object.keys(patch).length) {
           const { error } = await supabaseDR.from('mtn_rack_cells').update(patch).eq('id', s.id);
           if (error) throw error;
         }
-      }
+      });
       const toIns = snap.filter(s => !curById.has(s.id)).map(s => ({
         id: s.id, rack_id: s.rack_id || rid, shelf_code: s.shelf_code, x: s.x, y: s.y, w: s.w, h: s.h,
       }));
@@ -132,7 +136,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
       setSelCell(null);
       return true;
     } catch (e) {
-      toast.error('ย้อนกลับไม่สำเร็จ: ' + (e.message || ''));
+      toast.error((tr('ย้อนกลับไม่สำเร็จ') + ': ') + (e.message || ''));
       await loadCells(rid);          // ให้จอตรงกับ DB จริงเสมอ แม้ย้อนไม่สำเร็จ
       return false;
     }
@@ -256,13 +260,13 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
       rack_id: rackId, shelf_code,
       x: +rect.x.toFixed(2), y: +rect.y.toFixed(2), w: +rect.w.toFixed(2), h: +rect.h.toFixed(2),
     });
-    if (error) return toast.error(error.code === '23505' ? `รหัส "${shelf_code}" มีช่องอยู่แล้วในผังนี้` : error.message);
+    if (error) return toast.error(error.code === '23505' ? `${tr("รหัส")} "${shelf_code}" ${tr("มีช่องอยู่แล้วในผังนี้")}` : error.message);
     loadCells(rackId);
   };
   const delCell = async (c) => {
-    if (!confirm(`ลบช่อง "${c.shelf_code}" ออกจากผัง?\n(ตัวอะไหล่ไม่ถูกลบ · กด Undo คืนได้)`)) return;
+    if (!await askConfirm(`${tr("ลบช่อง")} "${c.shelf_code}" ${tr("ออกจากผัง?\\n(ตัวอะไหล่ไม่ถูกลบ · กด Undo คืนได้")})`)) return;
     hist.pushHistory();
-    checkWriteRows(await supabaseDR.from('mtn_rack_cells').delete().eq('id', c.id).select('id'), 'ลบช่องชั้นวาง');
+    checkWriteRows(await supabaseDR.from('mtn_rack_cells').delete().eq('id', c.id).select('id'), tr("ลบช่องชั้นวาง"));
     setSelCell(null); loadCells(rackId);
   };
   const renameCell = async (c) => {
@@ -270,7 +274,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
     if (!v?.trim() || v.trim() === c.shelf_code) return;
     hist.pushHistory();
     const { error } = await supabaseDR.from('mtn_rack_cells').update({ shelf_code: v.trim() }).eq('id', c.id);
-    if (error) return toast.error(error.code === '23505' ? 'รหัสนี้มีช่องอยู่แล้ว' : error.message);
+    if (error) return toast.error(error.code === '23505' ? tr("รหัสนี้มีช่องอยู่แล้ว") : error.message);
     loadCells(rackId);
   };
 
@@ -294,72 +298,72 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
       const { error: e2 } = await supabaseDR.from('mtn_rack_maps').update({ image_url: url }).eq('id', rack.id);
       if (e2) throw e2;
       if (old) removeRackImg(old);              // ลบไฟล์เก่าหลัง DB สำเร็จเท่านั้น (best-effort)
-      toast.success('อัปโหลดรูปชั้นวางแล้ว'); loadRacks();
-    } catch (err) { toast.error(err.message || 'อัปโหลดไม่สำเร็จ'); }
+      toast.success(tr("อัปโหลดรูปชั้นวางแล้ว")); loadRacks();
+    } catch (err) { toast.error(err.message || tr("อัปโหลดไม่สำเร็จ")); }
   };
 
-  if (loading) return <div style={{ color: 'var(--muted)', padding: 20 }}>กำลังโหลด…</div>;
+  if (loading) return <div style={{ color: 'var(--muted)', padding: 20 }}>{tr('กำลังโหลด…')}</div>;
 
   return (
     <div>
       {/* ── แถบเครื่องมือ ── */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
         <select value={rackId} onChange={e => setRackId(e.target.value)} style={{ ...inp, width: 250 }}>
-          {!racks.length && <option value="">— ยังไม่มีผังชั้นวาง —</option>}
+          {!racks.length && <option value="">{tr('— ยังไม่มีผังชั้นวาง —')}</option>}
           {racks.map(r => <option key={r.id} value={r.id}>{r.section ? `[${sectionKeyOf(r.section)}] ` : ''}{r.name}</option>)}
         </select>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="หาของ — พิมพ์ชื่อ/รหัส/MAT แล้วดูว่าอยู่ช่องไหน"
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder={tr('หาของ — พิมพ์ชื่อ/รหัส/MAT แล้วดูว่าอยู่ช่องไหน')}
           style={{ ...inp, width: 340, flex: '1 1 240px' }} />
         {canEdit && <>
           <button onClick={() => { setEdit(v => !v); setSelCell(null); }} style={{ ...(edit ? btnPri : btnGhost), padding: '8px 14px', fontSize: 12.5 }}>
-            {edit ? '✓ เสร็จแล้ว' : '✏️ แก้ผัง'}
+            {edit ? tr('✓ เสร็จแล้ว') : tr('✏️ แก้ผัง')}
           </button>
-          <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}>➕ ผังใหม่</button>
+          <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}>{tr('➕ ผังใหม่')}</button>
           {rack && <button onClick={() => setShowRackForm({ mode: 'edit', rack })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}>⚙️</button>}
         </>}
       </div>
 
       {!!q && (
-        <div style={{ background: 'var(--bg3)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
+        <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
           {searchHits.length
-            ? <>พบ <b>{searchHits.length}</b> รายการ · {searchHits.slice(0, 8).map(p => (
+            ? <>{tr('พบ')} <b>{searchHits.length}</b> {tr('รายการ ·')} {searchHits.slice(0, 8).map(p => (
               <span key={p.id} style={{ marginRight: 10 }}>
-                {p.name} → <b style={{ color: p.shelf ? 'var(--accent)' : '#f59e0b' }}>{p.shelf || 'ยังไม่ระบุชั้นวาง'}</b>
-              </span>))}{searchHits.length > 8 && <span style={{ color: 'var(--muted)' }}>…อีก {searchHits.length - 8}</span>}</>
-            : <span style={{ color: 'var(--muted)' }}>ไม่พบอะไหล่ตามคำค้น</span>}
+                {p.name} → <b style={{ color: p.shelf ? 'var(--accent)' : '#f59e0b' }}>{p.shelf || tr('ยังไม่ระบุชั้นวาง')}</b>
+              </span>))}{searchHits.length > 8 && <span style={{ color: 'var(--muted)' }}>{tr('…อีก')} {searchHits.length - 8}</span>}</>
+            : <span style={{ color: 'var(--muted)' }}>{tr('ไม่พบอะไหล่ตามคำค้น')}</span>}
         </div>
       )}
 
       {edit && (
         <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
-          ✏️ <b>โหมดแก้ผัง</b> — ลากบน<b>พื้นที่ว่าง</b>เพื่อสร้างช่องใหม่ · ลาก<b>ตัวช่อง</b>เพื่อย้าย · ลาก<b>มุมขวาล่าง</b>เพื่อปรับขนาด · กดช่องแล้วเปลี่ยนรหัส/ลบได้ที่แผงขวา
+          ✏️ <b>{tr('โหมดแก้ผัง')}</b> {tr('— ลากบน')}<b>{tr('พื้นที่ว่าง')}</b>{tr('เพื่อสร้างช่องใหม่ · ลาก')}<b>{tr('ตัวช่อง')}</b>{tr('เพื่อย้าย · ลาก')}<b>{tr('มุมขวาล่าง')}</b>{tr("เพื่อปรับขนาด · กดช่องแล้วเปลี่ยนรหัส/ลบได้ที่แผงขวา")}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-            <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title="Ctrl+Z">↩️ Undo</button>
-            <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title="Ctrl+Y">↪️ Redo</button>
-            {rack && <button onClick={() => setShowGrid(true)} style={{ ...btnGhost, padding: '6px 11px', fontSize: 12 }}>⊞ สร้างตารางอัตโนมัติ</button>}
+            <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title="Ctrl+Z">↩️ {tr('เลิกทำ')}</button>
+            <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title="Ctrl+Y">↪️ {tr('ทำซ้ำ')}</button>
+            {rack && <button onClick={() => setShowGrid(true)} style={{ ...btnGhost, padding: '6px 11px', fontSize: 12 }}>{tr('⊞ สร้างตารางอัตโนมัติ')}</button>}
           </div>
         </div>
       )}
 
       {!racks.length ? (
-        <div style={{ background: 'var(--card)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)', padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+        <div style={{ background: 'var(--card-surf)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)', padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
           <div style={{ fontSize: 34, marginBottom: 8 }}>🗺️</div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>ยังไม่มีผังชั้นวาง</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{tr('ยังไม่มีผังชั้นวาง')}</div>
           <div style={{ fontSize: 12.5, lineHeight: 1.8 }}>
-            ถ่ายรูป<b>ด้านหน้า</b>ของชั้นวางอะไหล่ → สร้างผังใหม่ → อัปโหลดรูป → ตีช่องแต่ละชั้น แล้วใส่รหัสชั้นวางให้ตรงกับที่กรอกในอะไหล่<br />
-            จากนั้นค้นชื่ออะไหล่แล้วระบบจะบอกว่าอยู่ช่องไหนบนผัง
+            {tr("ถ่ายรูป")}<b>{tr('ด้านหน้า')}</b>{tr('ของชั้นวางอะไหล่ → สร้างผังใหม่ → อัปโหลดรูป → ตีช่องแต่ละชั้น แล้วใส่รหัสชั้นวางให้ตรงกับที่กรอกในอะไหล่')}<br />
+            {tr("จากนั้นค้นชื่ออะไหล่แล้วระบบจะบอกว่าอยู่ช่องไหนบนผัง")}
           </div>
-          {canEdit && <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnPri, marginTop: 14 }}>➕ สร้างผังชั้นวาง</button>}
+          {canEdit && <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnPri, marginTop: 14 }}>{tr('➕ สร้างผังชั้นวาง')}</button>}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 12, alignItems: 'start' }} className="mgrid">
           {/* ── ผัง ── */}
-          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10 }}>
+          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10 }}>
             {!rack?.image_url ? (
               <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)' }}>
-                <div style={{ fontSize: 13, marginBottom: 10 }}>ยังไม่มีรูปชั้นวาง — อัปโหลดรูปด้านหน้าของชั้น</div>
+                <div style={{ fontSize: 13, marginBottom: 10 }}>{tr('ยังไม่มีรูปชั้นวาง — อัปโหลดรูปด้านหน้าของชั้น')}</div>
                 {canEdit && <label style={{ ...btnPri, display: 'inline-block', cursor: 'pointer' }}>
-                  อัปโหลดรูป<input type="file" accept="image/*" onChange={uploadImg} style={{ display: 'none' }} />
+                  {tr('อัปโหลดรูป')}<input type="file" accept="image/*" onChange={uploadImg} style={{ display: 'none' }} />
                 </label>}
               </div>
             ) : (
@@ -379,7 +383,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                   return (
                     <div key={c.id} data-cell={c.id}
                       onClick={(e) => { e.stopPropagation(); setSelCell(c0); }}
-                      title={edit ? `${c.shelf_code} — ลากเพื่อย้าย · ลากมุมขวาล่างเพื่อปรับขนาด` : `${c.shelf_code} · ${ps.length} รายการ · ${st.label}`}
+                      title={edit ? `${c.shelf_code} — ${tr("ลากเพื่อย้าย · ลากมุมขวาล่างเพื่อปรับขนาด")}` : `${c.shelf_code} · ${ps.length} ${tr("รายการ")} · ${st.label}`}
                       style={{
                         position: 'absolute', left: `${c.x}%`, top: `${c.y}%`, width: `${c.w}%`, height: `${c.h}%`,
                         border: `2px solid ${isHit ? '#facc15' : sel ? 'var(--accent)' : st.color}`,
@@ -390,12 +394,12 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                         transition: live?.id === c.id ? 'none' : 'opacity .15s',
                       }}>
                       <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 3px rgba(0,0,0,0.9)', textAlign: 'center', lineHeight: 1.25, padding: 2, overflow: 'hidden' }}>
-                        {c.label || c.shelf_code}
-                        {!!ps.length && <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.95 }}>{ps.length} รายการ</div>}
+                        {tr(c.label) || c.shelf_code}
+                        {!!ps.length && <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.95 }}>{ps.length} {tr('รายการ')}</div>}
                       </div>
                       {/* มือจับปรับขนาด (มุมขวาล่าง) — โผล่เฉพาะโหมดแก้ผัง */}
                       {edit && (
-                        <div data-handle="1" title="ลากเพื่อปรับขนาด"
+                        <div data-handle="1" title={tr('ลากเพื่อปรับขนาด')}
                           style={{
                             position: 'absolute', right: -5, bottom: -5, width: 12, height: 12,
                             background: 'var(--accent)', border: '2px solid #fff', borderRadius: 'var(--r-xs)',
@@ -414,38 +418,38 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
 
             {/* legend */}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, fontSize: 11.5, color: 'var(--muted)' }}>
-              {[['#22c55e', 'ปกติ'], ['#f59e0b', 'ต่ำกว่าขั้นต่ำ'], ['#ef4444', 'มีของหมด'], ['#6b7280', 'ว่าง'], ['#facc15', 'ผลการค้นหา']].map(([c, t]) => (
+              {[['#22c55e', tr("ปกติ")], ['#f59e0b', tr("ต่ำกว่าขั้นต่ำ")], ['#ef4444', tr("มีของหมด")], ['#6b7280', tr("ว่าง")], ['#facc15', tr("ผลการค้นหา")]].map(([c, t]) => (
                 <span key={t}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 'var(--r-xs)', marginRight: 4 }} />{t}</span>
               ))}
-              <span style={{ marginLeft: 'auto' }}>{cells.length} ช่อง</span>
+              <span style={{ marginLeft: 'auto' }}>{cells.length} {tr('ช่อง')}</span>
             </div>
           </div>
 
           {/* ── แผงขวา ── */}
           <div style={{ display: 'grid', gap: 10 }}>
             {selCell ? (
-              <div style={{ background: 'var(--card)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: 12 }}>
+              <div style={{ background: 'var(--card-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <div style={{ fontSize: 15, fontWeight: 800 }}>{selCell.shelf_code}</div>
                   <button onClick={() => setSelCell(null)} className="tbtn" style={{ ...btnGhost, marginLeft: 'auto', padding: '3px 8px', fontSize: 12 }}>✕</button>
                 </div>
                 {edit && (
                   <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                    <button onClick={() => renameCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12 }}>✏️ เปลี่ยนรหัส</button>
-                    <button onClick={() => delCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: '#ef4444' }}>ลบช่อง</button>
+                    <button onClick={() => renameCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12 }}>{tr('✏️ เปลี่ยนรหัส')}</button>
+                    <button onClick={() => delCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: 'var(--red)' }}>{tr('ลบช่อง')}</button>
                   </div>
                 )}
                 {(() => {
                   const ps = partsOf(selCell.shelf_code);
                   if (!ps.length) return <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                    ช่องนี้ยังไม่มีอะไหล่ — ไปตั้ง "ตำแหน่งชั้นวาง" = <b>{selCell.shelf_code}</b> ที่แท็บคลังอะไหล่
+                    {tr("ช่องนี้ยังไม่มีอะไหล่ — ไปตั้ง \"ตำแหน่งชั้นวาง")}" = <b>{selCell.shelf_code}</b> {tr("ที่แท็บคลังอะไหล่")}
                   </div>;
                   return <div style={{ display: 'grid', gap: 6 }}>
                     {ps.map(p => {
                       const st = stockState(p);
                       const rk = computeSpareRank(p, usage[p.id] || []);
                       return (
-                        <div key={p.id} style={{ background: 'var(--bg3)', border: `1px solid ${st.color}`, borderRadius: 'var(--r-md)', padding: '7px 9px' }}>
+                        <div key={p.id} style={{ background: 'var(--bg3-surf)', border: `1px solid ${st.color}`, borderRadius: 'var(--r-md)', padding: '7px 9px' }}>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                             <span style={{ fontSize: 12.5, fontWeight: 700, flex: 1 }}>{p.name}</span>
                             {rk.rank && <span style={{ fontSize: 11, fontWeight: 800, color: RANK_META[rk.rank].color, border: `1px solid ${RANK_META[rk.rank].color}`, borderRadius: 'var(--r-xs)', padding: '0 5px' }}>{rk.rank}</span>}
@@ -454,7 +458,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                             {p.code ? `${p.code} · ` : ''}{p.mat_no || ''}
                           </div>
                           <div style={{ fontSize: 12, fontWeight: 800, color: st.color, marginTop: 3 }}>
-                            คงเหลือ {fmtNum(p.stock_qty)} {p.unit || ''} {st.key !== 'ok' && `· ${st.label}`}
+                            {tr("คงเหลือ")} {fmtNum(p.stock_qty)} {p.unit || ''} {st.key !== 'ok' && `· ${st.label}`}
                           </div>
                         </div>
                       );
@@ -463,26 +467,26 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                 })()}
               </div>
             ) : (
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, fontSize: 12.5, color: 'var(--muted)' }}>
-                แตะช่องบนผังเพื่อดูว่ามีอะไหล่อะไรอยู่ · หรือพิมพ์ชื่อของในช่องค้นหาด้านบน แล้วช่องที่มีของจะไฮไลต์สีเหลือง
+              <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, fontSize: 12.5, color: 'var(--muted)' }}>
+                {tr("แตะช่องบนผังเพื่อดูว่ามีอะไหล่อะไรอยู่ · หรือพิมพ์ชื่อของในช่องค้นหาด้านบน แล้วช่องที่มีของจะไฮไลต์สีเหลือง")}
               </div>
             )}
 
             {/* ของที่ยังไม่มีตำแหน่งบนผัง — ห้ามปล่อยหายเงียบ */}
             {(!!unplaced.withShelf.length || !!unplaced.noShelf.length) && (
-              <div style={{ background: 'var(--card)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: 12 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>⚠️ ยังหาบนผังไม่เจอ</div>
+              <div style={{ background: 'var(--card-surf)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: 12 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--amber)', marginBottom: 6 }}>{tr('⚠️ ยังหาบนผังไม่เจอ')}</div>
                 {!!unplaced.noShelf.length && (
                   <div style={{ fontSize: 12, marginBottom: 6 }}>
-                    <b>{unplaced.noShelf.length}</b> รายการ <span style={{ color: 'var(--muted)' }}>ยังไม่ได้กรอกตำแหน่งชั้นวาง</span>
+                    <b>{unplaced.noShelf.length}</b> {tr('รายการ')} <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ได้กรอกตำแหน่งชั้นวาง')}</span>
                   </div>
                 )}
                 {!!unplaced.withShelf.length && (
                   <div style={{ fontSize: 12 }}>
-                    <b>{unplaced.withShelf.length}</b> รายการ <span style={{ color: 'var(--muted)' }}>มีรหัสชั้นวางแต่ยังไม่ได้ตีช่องบนผังไหนเลย:</span>
+                    <b>{unplaced.withShelf.length}</b> {tr('รายการ')} <span style={{ color: 'var(--muted)' }}>{tr('มีรหัสชั้นวางแต่ยังไม่ได้ตีช่องบนผังไหนเลย:')}</span>
                     <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {[...new Set(unplaced.withShelf.map(p => p.shelf))].slice(0, 12).map(s => (
-                        <span key={s} style={{ fontSize: 11, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r-xs)', padding: '1px 6px' }}>{s}</span>
+                        <span key={s} style={{ fontSize: 11, background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-xs)', padding: '1px 6px' }}>{s}</span>
                       ))}
                     </div>
                   </div>
@@ -532,36 +536,36 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
     setSaving(true);
     const have = new Set(existing.map(c => String(c.shelf_code).trim().toUpperCase()));
     const rowsToAdd = preview.filter(p => !have.has(p.shelf_code.toUpperCase())).map(p => ({ ...p, rack_id: rackId }));
-    if (!rowsToAdd.length) { setSaving(false); return toast.error('ทุกรหัสมีช่องอยู่แล้ว'); }
+    if (!rowsToAdd.length) { setSaving(false); return toast.error(tr("ทุกรหัสมีช่องอยู่แล้ว")); }
     onBeforeSave?.();        // สร้างทีเดียวหลายสิบช่อง — ต้องกด Undo ล้างทั้งชุดได้
     const { error } = await supabaseDR.from('mtn_rack_cells').insert(rowsToAdd);
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success(`สร้าง ${rowsToAdd.length} ช่องแล้ว`); onDone();
+    toast.success(`${tr("สร้าง")} ${rowsToAdd.length} ${tr("ช่องแล้ว")}`); onDone();
   };
 
   const nf = (k, v, o = area, set = setArea) => set({ ...o, [k]: Number(v) || 0 });
   return (
-    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(560px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 2 }}>⊞ สร้างตารางช่องอัตโนมัติ</div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>ชั้นวางส่วนใหญ่เป็นตาราง — กำหนดจำนวนแถว/คอลัมน์แล้วปรับตำแหน่งทีหลังได้</div>
+    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(560px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
+        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 2 }}>{tr('⊞ สร้างตารางช่องอัตโนมัติ')}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('ชั้นวางส่วนใหญ่เป็นตาราง — กำหนดจำนวนแถว/คอลัมน์แล้วปรับตำแหน่งทีหลังได้')}</div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
-          <div><label style={lbl}>จำนวนชั้น (แถว)</label><input type="number" min="1" max="20" value={rows} onChange={e => setRows(Math.max(1, Number(e.target.value) || 1))} style={inp} /></div>
-          <div><label style={lbl}>ช่องต่อชั้น (คอลัมน์)</label><input type="number" min="1" max="20" value={cols} onChange={e => setCols(Math.max(1, Number(e.target.value) || 1))} style={inp} /></div>
-          <div><label style={lbl}>ขึ้นต้นรหัส</label><input value={prefix} onChange={e => setPrefix(e.target.value)} style={inp} /></div>
+          <div><label style={lbl}>{tr('จำนวนชั้น (แถว)')}</label><input type="number" min="1" max="20" value={rows} onChange={e => setRows(Math.max(1, Number(e.target.value) || 1))} style={inp} /></div>
+          <div><label style={lbl}>{tr('ช่องต่อชั้น (คอลัมน์)')}</label><input type="number" min="1" max="20" value={cols} onChange={e => setCols(Math.max(1, Number(e.target.value) || 1))} style={inp} /></div>
+          <div><label style={lbl}>{tr('ขึ้นต้นรหัส')}</label><input value={prefix} onChange={e => setPrefix(e.target.value)} style={inp} /></div>
         </div>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 6 }}>พื้นที่ตารางบนรูป (% ของรูป)</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 6 }}>{tr('พื้นที่ตารางบนรูป (% ของรูป)')}</div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, marginBottom: 12 }}>
-          {[['x', 'ซ้าย'], ['y', 'บน'], ['w', 'กว้าง'], ['h', 'สูง']].map(([k, t]) => (
+          {[['x', tr("ซ้าย")], ['y', tr("บน")], ['w', tr("กว้าง")], ['h', tr("สูง")]].map(([k, t]) => (
             <div key={k}><label style={lbl}>{t}</label><input type="number" min="0" max="100" value={area[k]} onChange={e => nf(k, e.target.value)} style={inp} /></div>
           ))}
-          <div><label style={lbl}>ระยะห่าง</label><input type="number" min="0" max="10" step="0.5" value={gap} onChange={e => setGap(Number(e.target.value) || 0)} style={inp} /></div>
+          <div><label style={lbl}>{tr('ระยะห่าง')}</label><input type="number" min="0" max="10" step="0.5" value={gap} onChange={e => setGap(Number(e.target.value) || 0)} style={inp} /></div>
         </div>
-        <div style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 12 }}>
+        <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 12 }}>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
-            จะสร้าง <b style={{ color: 'var(--text)' }}>{preview.length}</b> ช่อง — ตัวอย่างรหัส: <b style={{ color: 'var(--accent)' }}>{preview[0]?.shelf_code}</b> … <b style={{ color: 'var(--accent)' }}>{preview[preview.length - 1]?.shelf_code}</b>
-            {!!dup && <span style={{ color: '#f59e0b' }}> · ข้าม {dup} ช่องที่รหัสซ้ำของเดิม</span>}
+            {tr("จะสร้าง")} <b style={{ color: 'var(--text)' }}>{preview.length}</b> {tr('ช่อง — ตัวอย่างรหัส:')} <b style={{ color: 'var(--accent)' }}>{preview[0]?.shelf_code}</b> … <b style={{ color: 'var(--accent)' }}>{preview[preview.length - 1]?.shelf_code}</b>
+            {!!dup && <span style={{ color: 'var(--amber)' }}> {tr('· ข้าม')} {dup} {tr('ช่องที่รหัสซ้ำของเดิม')}</span>}
           </div>
           {/* พรีวิวสัดส่วนจริง */}
           <div style={{ position: 'relative', width: '100%', paddingTop: '56%', background: 'var(--bg)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
@@ -571,8 +575,8 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={btnGhost}>ยกเลิก</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? 'กำลังสร้าง…' : `สร้าง ${preview.length - dup} ช่อง`}</button>
+          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr("กำลังสร้าง…") : `${tr("สร้าง")} ${preview.length - dup} ${tr("ช่อง")}`}</button>
         </div>
       </div>
     </div>
@@ -588,55 +592,55 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!name.trim()) return toast.error('ตั้งชื่อผัง');
+    if (!name.trim()) return toast.error(tr("ตั้งชื่อผัง"));
     setSaving(true);
     if (mode === 'new') {
       const { data, error } = await supabaseDR.from('mtn_rack_maps')
         .insert({ name: name.trim(), team, section: sectionKeyOf(section) || null, note: note.trim() || null }).select('id').single();
       setSaving(false);
       if (error) return toast.error(error.message);
-      toast.success('สร้างผังแล้ว — อัปโหลดรูปชั้นวางต่อได้เลย'); onSaved(data.id);
+      toast.success(tr("สร้างผังแล้ว — อัปโหลดรูปชั้นวางต่อได้เลย")); onSaved(data.id);
     } else {
       const { error } = await supabaseDR.from('mtn_rack_maps')
         .update({ name: name.trim(), team, section: sectionKeyOf(section) || null, note: note.trim() || null }).eq('id', rack.id);
       setSaving(false);
       if (error) return toast.error(error.message);
-      toast.success('บันทึกแล้ว'); onSaved(rack.id);
+      toast.success(tr("บันทึกแล้ว")); onSaved(rack.id);
     }
   };
   const del = async () => {
-    if (!confirm(`ลบผัง "${rack.name}"?\nช่องทั้งหมดบนผังนี้จะถูกลบด้วย (ตัวอะไหล่ไม่ถูกลบ)`)) return;
+    if (!await askConfirm(`${tr("ลบผัง")} "${rack.name}"?\n${tr("ช่องทั้งหมดบนผังนี้จะถูกลบด้วย (ตัวอะไหล่ไม่ถูกลบ")})`)) return;
     const { error } = await supabaseDR.from('mtn_rack_maps').update({ is_active: false }).eq('id', rack.id);
     if (error) return toast.error(error.message);
-    toast.success('ลบผังแล้ว'); onSaved(null);
+    toast.success(tr("ลบผังแล้ว")); onSaved(null);
   };
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? '➕ สร้างผังชั้นวาง' : '⚙️ แก้ไขผังชั้นวาง'}</div>
+    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
+        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? tr('➕ สร้างผังชั้นวาง') : tr('⚙️ แก้ไขผังชั้นวาง')}</div>
         <div style={{ display: 'grid', gap: 10 }}>
-          <div><label style={lbl}>ชื่อผัง <span style={{ color: '#ef4444' }}>*</span></label>
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="เช่น ชั้นวาง A (ห้องอะไหล่ JIG)" style={inp} /></div>
-          <div><label style={lbl}>ทีมที่ดูแล</label>
+          <div><label style={lbl}>{tr('ชื่อผัง')} <span style={{ color: 'var(--red)' }}>*</span></label>
+            <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น ชั้นวาง A (ห้องอะไหล่ JIG)')} style={inp} /></div>
+          <div><label style={lbl}>{tr('ทีมที่ดูแล')}</label>
             <select value={team} onChange={e => setTeam(e.target.value)} style={inp}>
-              {teams.map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || t.label}</option>)}
+              {teams.map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
             </select></div>
-          <div><label style={lbl}>หน่วยงานเจ้าของ</label>
+          <div><label style={lbl}>{tr('หน่วยงานเจ้าของ')}</label>
             <select value={sectionKeyOf(section)} onChange={e => setSection(e.target.value)} style={inp}>
-              <option value="">{COMMON_SECTION_LABEL}</option>
-              {secOpts.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+              <option value="">{tr(COMMON_SECTION_LABEL)}</option>
+              {secOpts.map(o => <option key={o.code} value={o.code}>{tr(o.label)}</option>)}
               {/* ค่าเดิมนอกลิสต์ต้องยังเลือกได้ ไม่งั้นเปิดแก้ไขแล้วหน่วยงานหายเงียบ */}
               {section && !secOpts.some(o => o.code === sectionKeyOf(section)) &&
-                <option value={section}>⚠ {section} (ไม่มีในผัง)</option>}
+                <option value={section}>⚠ {section} {tr('(ไม่มีในผัง)')}</option>}
             </select>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>แต่ละหน่วยงานเก็บของคนละพื้นที่ — ระบุไว้จะได้รู้ว่าผังนี้ของใคร</div></div>
-          <div><label style={lbl}>หมายเหตุ</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('แต่ละหน่วยงานเก็บของคนละพื้นที่ — ระบุไว้จะได้รู้ว่าผังนี้ของใคร')}</div></div>
+          <div><label style={lbl}>{tr('หมายเหตุ')}</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: '#ef4444', marginRight: 'auto' }}>ลบผัง</button>}
-          <button onClick={onClose} style={btnGhost}>ยกเลิก</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>บันทึก</button>
+          {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</button>}
+          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</button>
         </div>
       </div>
     </div>

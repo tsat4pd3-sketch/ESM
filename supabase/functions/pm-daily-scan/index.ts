@@ -15,11 +15,13 @@
 //   แก้ที่นี่แล้วต้องแก้ฝั่งบอร์ดด้วย (และกลับกัน) — ไม่งั้นส้มยิงทั้งที่บอร์ดเขียว
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // ⚙️ B1 (05/11) — ตัดสินรายเครื่องจากใบผลิตที่สแกน · สำเนากติกาของจอ (ด่าน pmDailyScanParity)
-import { runOfOrders, amTargetsByRun } from './amRun.js';
+import { runOfOrders, amTargetsByRun, stationMateKeysFn, techAlertSplit, lookbackStart, amSlotOf } from './amRun.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 const NOTIFY_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification';
+// 🔔 ข้อช่าง AM ค้าง (02/12) — ตัวส่งทั่วไป (ในแอปอย่างเดียว · ผู้รับ/เปิดปิดอยู่ notification_rules.am_tech_pending)
+const EVENT_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-event-notification';
 const NOTIFY_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3aGRmcXdmd29maXZvanRzaXpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODA5NjYsImV4cCI6MjA5MjQ1Njk2Nn0.mGrLjRFmtNtpyAu3aBduKqixyb3AjQDCid06qpBzrxw';
 const WINDOW_MIN = 60;
 
@@ -98,12 +100,14 @@ Deno.serve(async () => {
     const prodIds = new Set((rProdCls.data ?? []).filter(c => amKeys.has(c.department)).map(c => c.id));
     const alerted = new Set((rAlerts.data ?? []).map(a => a.line_name));
 
-    const { data: insp, error: eInsp } = await db.from('inspections').select('jig_id, checklist_id, status, inspected_at').in('jig_id', allJigIds).gte('inspected_at', startISO).order('inspected_at', { ascending: false });
+    const { data: insp, error: eInsp } = await db.from('inspections').select('jig_id, checklist_id, status, inspected_at, am_part').in('jig_id', allJigIds).gte('inspected_at', startISO).order('inspected_at', { ascending: false });
     // อ่านประวัติการตรวจไม่ได้ = ไม่รู้ว่าใครตรวจแล้ว → เตือนไปก็ผิด (กฎ "ไม่รู้ ≠ ยังไม่ทำ")
     if (eInsp) throw new Error('อ่านประวัติการตรวจ AM ไม่สำเร็จ — หยุดไว้ก่อนกันเตือนคนที่ตรวจแล้ว: ' + eInsp.message);
     // ล่าสุดชนะ (เรียง desc) · 'pending' = ตรวจไม่ครบ ยังไม่นับ — กติกาเดียวกับ computeDailyPmStatus
     const latest: Record<string, string> = {};
-    for (const i of insp ?? []) { if (!prodIds.has(i.checklist_id)) continue; if (!(i.jig_id in latest)) latest[i.jig_id] = i.status; }
+    // 🔧 ใบช่าง (am_part='tech' · 01/12 · src/utils/amChecker.js) ≠ "พนักงานตรวจเครื่องแล้ว" — ตัวเตือนนี้เตือนเฉพาะใบพนักงาน
+    //    (ข้อช่างค้าง = บอร์ด/รายงานรายเดือนขึ้น "รอช่าง" · ไม่ยิงเตือนพนักงาน)
+    for (const i of insp ?? []) { if (!prodIds.has(i.checklist_id) || i.am_part === 'tech') continue; if (!(i.jig_id in latest)) latest[i.jig_id] = i.status; }
     const checked = new Set<string>(Object.entries(latest).filter(([, st]) => st && st !== 'pending').map(([id]) => id));
 
     const lines = Object.keys(byLine);
@@ -186,6 +190,28 @@ Deno.serve(async () => {
     // ใบผลิตทั้งครอบครัวไลน์ (ชุดเดียวกับ runningMachinesByLine ฝั่งจอ)
     const familyOrders = (line: string) => (famOf[line] ?? [line]).flatMap(n => ordersByLine[n] ?? []);
 
+    /* 🧩 สถานี AM (23/11) — เพื่อนร่วมสถานีมีใบผลิต = ต้องตรวจด้วย (ตรงกับจอ `stationMateKeysFn`)
+       อ่านไม่ได้ = ไม่มีกฎสถานี (พฤติกรรมเดิม: เครื่องที่ไม่อยู่บนใบผลิต = ไม่เดิน) + log */
+    let mateKeysOf: ((id: string) => string[]) | null = null;
+    {
+      const [st, mb] = await Promise.all([
+        db.from('am_stations').select('id, is_active').eq('is_active', true),
+        db.from('am_station_members').select('station_id, jig_id'),
+      ]);
+      if (st.error || mb.error) console.error('am_stations read failed', (st.error || mb.error)?.message);
+      else {
+        const ids = [...new Set((mb.data ?? []).map(m => m.jig_id))].filter(id => !jigById[id]);
+        const extra: Record<string, string | null> = {};
+        if (ids.length) {
+          const { data: ej, error: eJ } = await db.from('jigs').select('id, machine_no').in('id', ids);
+          if (eJ) console.error('am_station jigs read failed', eJ.message);
+          (ej ?? []).forEach(j => { extra[j.id] = j.machine_no; });
+        }
+        mateKeysOf = stationMateKeysFn({ stations: st.data ?? [], members: mb.data ?? [] },
+          (id: string) => jigById[id]?.machine_no ?? extra[id] ?? null);
+      }
+    }
+
     const now = Date.now();
     let sent = 0, failed = 0, skippedNotRunning = 0;
     for (const line of lines) {
@@ -195,7 +221,7 @@ Deno.serve(async () => {
       if (now - new Date(fo).getTime() <= WINDOW_MIN * 60000) continue;  // still in the grace window
       /* ⚙️ B1 — เครื่องที่ไม่มีใบผลิตสแกนกะนี้ = ไม่ต้องตรวจ (ไม่ใช่ขาดตรวจ) · นาฬิกาของแต่ละเครื่อง = ใบแรกของเครื่องนั้น */
       const tgAll = byLine[line].map(id => ({ jig_id: id, machine_no: jigById[id]?.machine_no ?? null }));
-      const split = amTargetsByRun(tgAll, runOfOrders(familyOrders(line)));
+      const split = amTargetsByRun(tgAll, runOfOrders(familyOrders(line)), { mateKeysOf });
       const required = split.required as { jig_id: string; startAt?: string }[];
       if (!required.length) { skippedNotRunning++; continue; }       // ไม่มีเครื่องในทะเบียนเดินกะนี้
       const missing = required.filter(t => !checked.has(t.jig_id));
@@ -214,10 +240,92 @@ Deno.serve(async () => {
       if (eMark) console.error('pm_daily mark failed', line, eMark.message);
       sent++;
     }
+    /* 🔔 ข้อช่าง AM ค้าง (02/12 · คำสั่ง user · กติกา src/utils/amChecker.js `techAlertSplit` · สำเนาใน amRun.js)
+       · ทุกกะ/รายวัน = เครื่องที่ต้องตรวจกะนี้ + เกิน 60 นาทีหลังเครื่องเริ่มผลิต (นาฬิกาเดียวกับส้มของพนักงาน)
+       · รายสัปดาห์/รายเดือน = วันสุดท้ายของรอบ (อาทิตย์ / สิ้นเดือน) ไม่ต้องรอเครื่องเดิน
+       · ไลน์ละ 1 ครั้งต่อกะ (pm_daily_alerts color 'tech') · ส่งไม่สำเร็จ = ไม่ mark (รอบหน้าลองใหม่)
+       · อ่านข้อช่าง/ประวัติใบช่างไม่ได้ = ไม่เตือน + log (ไม่รู้ ≠ ยังไม่ทำ) · ไม่ทำให้ส้มของพนักงานล้ม */
+    let techSent = 0, techFailed = 0, techError: string | null = null;
+    try {
+      const slot = { workDate: si.workDateStr, shift: si.shift };
+      const jigSet = new Set(allJigIds);
+      const clIds = [...prodIds];
+      const techCps: { id: string; name: string; jig_id: string; am_check_freq: string; am_checker: string; am_checker_since: string | null }[] = [];
+      for (let i = 0; i < clIds.length; i += 150) {
+        const { data, error } = await db.from('jig_checkpoints')
+          .select('id, name, jig_id, am_check_freq, am_checker, am_checker_since, sort_order')
+          .in('checklist_id', clIds.slice(i, i + 150)).eq('am_checker', 'tech');
+        if (error) throw new Error('อ่านข้อช่างไม่สำเร็จ: ' + error.message);
+        for (const c of data ?? []) if (jigSet.has(c.jig_id)) techCps.push(c);
+      }
+      if (techCps.length) {
+        const from = lookbackStart(slot.workDate);
+        if (!from) throw new Error('คำนวณช่วงรอบไม่ได้');
+        const doneByCp = new Map<string, { workDate: string; shift: string }[]>();
+        const ids = techCps.map(c => c.id);
+        for (let i = 0; i < ids.length; i += 150) {
+          const { data, error } = await db.from('inspection_results')
+            .select('checkpoint_id, inspections!inner(inspected_at, am_part)')
+            .in('checkpoint_id', ids.slice(i, i + 150)).eq('inspections.am_part', 'tech')
+            .gte('inspections.inspected_at', `${from}T08:00:00+07:00`);
+          if (error) throw new Error('อ่านประวัติใบช่างไม่สำเร็จ: ' + error.message);
+          for (const r of data ?? []) {
+            const at = (r as { inspections?: { inspected_at?: string } }).inspections?.inspected_at;
+            const sl = at ? amSlotOf(at) : null;
+            if (!sl) continue;
+            if (!doneByCp.has(r.checkpoint_id)) doneByCp.set(r.checkpoint_id, []);
+            doneByCp.get(r.checkpoint_id)!.push(sl);
+          }
+        }
+        const cpsByJig: Record<string, typeof techCps> = {};
+        for (const c of techCps) (cpsByJig[c.jig_id] ||= []).push(c);
+        for (const k of Object.keys(cpsByJig)) cpsByJig[k].sort((a, b) => ((a as { sort_order?: number }).sort_order ?? 0) - ((b as { sort_order?: number }).sort_order ?? 0));
+        const { data: tAl, error: eTAl } = await db.from('pm_daily_alerts').select('line_name')
+          .eq('work_date', si.workDateStr).eq('shift', si.shift).eq('color', 'tech');
+        if (eTAl) throw new Error('อ่านประวัติการเตือนข้อช่างไม่สำเร็จ: ' + eTAl.message);
+        const techAlerted = new Set((tAl ?? []).map(a => a.line_name));
+        for (const line of lines) {
+          if (techAlerted.has(line)) continue;
+          const fo = startedFor(line);
+          const tgAll = byLine[line].map(id => ({ jig_id: id, machine_no: jigById[id]?.machine_no ?? null }));
+          const split = fo ? amTargetsByRun(tgAll, runOfOrders(familyOrders(line)), { mateKeysOf }) : null;
+          const lateIds = new Set((split?.required as { jig_id: string; startAt?: string }[] ?? [])
+            .filter(t => now - new Date(t.startAt ?? fo!).getTime() > WINDOW_MIN * 60000).map(t => t.jig_id));
+          const out: string[] = [];
+          for (const jid of new Set(byLine[line])) {
+            const cps = cpsByJig[jid];
+            if (!cps?.length) continue;
+            const sp = techAlertSplit(cps, slot, doneByCp);
+            if (!sp) continue;
+            const items = [...(lateIds.has(jid) ? sp.inShift : []), ...sp.endOfPeriod];
+            if (!items.length) continue;
+            const j = jigById[jid];
+            out.push(`${j?.machine_no ? `${j.machine_no} · ` : ''}${j?.name ?? jid}: ${items.map(c => c.name).join(', ')}`);
+          }
+          if (!out.length) continue;
+          let ok = false;
+          try {
+            const res = await fetch(EVENT_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${NOTIFY_KEY}`, 'apikey': NOTIFY_KEY },
+              body: JSON.stringify({ event: 'am_tech_pending', line_name: line, type: 'info', link: '/daily-checker?tab=amtech',
+                lines: [`ไลน์ ${line} · ${si.label} · ${si.workDateStr}`, ...out] }),
+            });
+            ok = res.ok;
+            if (!ok) console.error('am_tech_pending notify failed', res.status, await res.text().catch(() => ''));
+          } catch (e) { console.error('am_tech_pending notify threw', String(e)); }
+          if (!ok) { techFailed++; continue; }
+          const { error: eM } = await db.from('pm_daily_alerts').insert({ line_name: line, work_date: si.workDateStr, shift: si.shift, color: 'tech' });
+          if (eM) console.error('am_tech_pending mark failed', line, eM.message);
+          techSent++;
+        }
+      }
+    } catch (e) { techError = String((e as Error)?.message || e); console.error('am_tech_pending', techError); }
+
     // hierarchy = 'unavailable' → ไลน์แม่ที่กะเปิดอยู่ที่ไลน์ลูก จะไม่ถูกเตือน (ต้องเห็น ห้ามเงียบ)
     // ส่งพลาดต้องดังพอให้เห็น — cron ขึ้น succeeded ทุกรอบอยู่แล้ว ถ้าไม่บอกก็ไม่มีใครรู้
-    return new Response(JSON.stringify({ ok: failed === 0, lines: lines.length, sent, failed, skippedNotRunning, hierarchy, shift: si.shift, work_date: si.workDateStr }), {
-      status: failed ? 502 : 200, headers: { 'Content-Type': 'application/json' },
+    return new Response(JSON.stringify({ ok: failed === 0 && techFailed === 0, lines: lines.length, sent, failed, skippedNotRunning, hierarchy, shift: si.shift, work_date: si.workDateStr, techSent, techFailed, techError }), {
+      status: failed || techFailed ? 502 : 200, headers: { 'Content-Type': 'application/json' },
     });
   } catch (err) {
     return new Response(JSON.stringify({ error: String(err) }), { status: 500, headers: { 'Content-Type': 'application/json' } });

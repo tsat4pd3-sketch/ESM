@@ -10,6 +10,7 @@
 import { docFormSync, fullCode } from '../utils/docForms';
 import { skillGaugeSvgStr, scoreToLevel } from '../utils/skillLevels';
 import { positionLabel, loadPositions } from '../utils/positions';   // ตำแหน่งเก็บเป็น key — ใบพิมพ์ต้องแปลงเป็นชื่อ
+import { tr } from '../utils/i18n.js';
 
 const IND_SIG_DEFAULTS = ['พนักงานผู้ถูกประเมิน', 'ผู้ประเมิน', 'ผู้รับรอง'];
 const sigLabelsOf = (key, defaults) => docFormSync(key, { sig_blocks: defaults }).sig_blocks || defaults;
@@ -161,10 +162,10 @@ export function buildIndividualSkillHtml({ emp, skillDefs, subItemsByskill, dept
 
   // ── legend 4 ระดับ (มุมล่างขวา) ──
   const legendPies = [
-    { p: '100%', t: 'สามารถสอนงานผู้อื่นได้', lv: 4 },
-    { p: '75%',  t: 'สามารถแก้ปัญหาและตัดสินใจในการทำงานได้', lv: 3 },
-    { p: '50%',  t: 'ปฏิบัติงานได้โดยไม่ต้องมีผู้แนะนำ', lv: 2 },
-    { p: '25%',  t: 'ผ่านการอบรม(OJT)และปฏิบัติงานได้โดยมีผู้แนะนำ', lv: 1 },
+    { p: '100%', t: tr("สามารถสอนงานผู้อื่นได้"), lv: 4 },
+    { p: '75%',  t: tr("สามารถแก้ปัญหาและตัดสินใจในการทำงานได้"), lv: 3 },
+    { p: '50%',  t: tr("ปฏิบัติงานได้โดยไม่ต้องมีผู้แนะนำ"), lv: 2 },
+    { p: '25%',  t: tr("ผ่านการอบรม(OJT)และปฏิบัติงานได้โดยมีผู้แนะนำ"), lv: 1 },
   ].map(x => `<div style="display:flex;align-items:center;gap:5px;margin-bottom:2px">
       <span style="flex-shrink:0">${skillGaugeSvgStr(x.lv)}</span>
       <span style="font-size:8px"><b>${x.p}</b> ${esc(x.t)}</span>
@@ -179,15 +180,15 @@ export function buildIndividualSkillHtml({ emp, skillDefs, subItemsByskill, dept
   const signBox = (title, name, pos, sig, showPhoto) => `
     <td style="border:1px solid #666;padding:5px 6px;vertical-align:top;width:${showPhoto ? '34%' : '33%'}">
       <div style="font-size:9px;font-weight:700;text-align:center;margin-bottom:3px">${esc(title)}</div>
-      ${showPhoto ? `<div style="text-align:center;margin-bottom:3px">${imgUrl ? `<img src="${imgUrl}" style="width:52px;height:64px;object-fit:cover;border:1px solid #ccc"/>` : `<div style="width:52px;height:64px;border:1px solid #ccc;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:7px;color:#aaa">รูปพนักงาน</div>`}</div>` : ''}
+      ${showPhoto ? `<div style="text-align:center;margin-bottom:3px">${imgUrl ? `<img src="${imgUrl}" style="width:52px;height:64px;object-fit:cover;border:1px solid #ccc"/>` : `<div style="width:52px;height:64px;border:1px solid #ccc;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:7px;color:#aaa">${tr("รูปพนักงาน")}</div>`}</div>` : ''}
       <div style="height:26px;text-align:center">${sig ? `<img src="${sig}" style="max-height:26px;max-width:90px;object-fit:contain"/>` : ''}</div>
       <div style="text-align:center;font-size:8.5px;border-top:1px dotted #999;padding-top:1px">(${esc(name || '.....................')})</div>
-      <div style="text-align:center;font-size:7.5px;color:#555">ตำแหน่ง : ${esc(pos || '-')}</div>
-      <div style="text-align:center;font-size:7.5px;color:#555">วันที่ : ${today}</div>
+      <div style="text-align:center;font-size:7.5px;color:#555">${tr("ตำแหน่ง :")} ${esc(pos || '-')}</div>
+      <div style="text-align:center;font-size:7.5px;color:#555">${tr("วันที่ :")} ${today}</div>
     </td>`;
 
   return `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"/>
-<title>ใบประเมินทักษะ - ${esc(emp.name || '')}</title>
+<title>${tr("ใบประเมินทักษะ -")} ${esc(emp.name || '')}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700;800&display=swap');
   *{box-sizing:border-box;margin:0;padding:0}
@@ -200,7 +201,7 @@ export function buildIndividualSkillHtml({ emp, skillDefs, subItemsByskill, dept
   <table style="width:100%;margin-bottom:4px"><tr>
     <td style="width:24%;vertical-align:middle">${tsLogoHtml(logoUrl)}</td>
     <td style="text-align:center;vertical-align:middle">
-      <div style="font-size:13px;font-weight:800">ใบประเมินทักษะความสามารถของพนักงานแผนก ${esc(dept || '-')}</div>
+      <div style="font-size:13px;font-weight:800">${tr("ใบประเมินทักษะความสามารถของพนักงานแผนก")} ${esc(dept || '-')}</div>
     </td>
     <td style="width:16%;text-align:right;vertical-align:middle"><div style="font-size:11px;font-weight:800;color:#1d4ed8">Multi Skill</div></td>
   </tr></table>
@@ -213,7 +214,7 @@ export function buildIndividualSkillHtml({ emp, skillDefs, subItemsByskill, dept
         ${signBox(sigLabelsOf('individual_skill', IND_SIG_DEFAULTS)[1], assessorName, assessorPos, assessorSig, false)}
         ${signBox(sigLabelsOf('individual_skill', IND_SIG_DEFAULTS)[2], certifierName, certifierPos, certifierSig, false)}
       </tr></table>
-      <div style="font-size:8px;color:#555;margin-top:3px">เลขที่บัตร : <b>${esc(emp.employee_id_code || '-')}</b> &nbsp;·&nbsp; ตำแหน่ง : <b>${esc(positionLabel(emp.position) || '-')}</b></div>
+      <div style="font-size:8px;color:#555;margin-top:3px">${tr("เลขที่บัตร :")} <b>${esc(emp.employee_id_code || '-')}</b> ${tr("&nbsp;·&nbsp; ตำแหน่ง :")} <b>${esc(positionLabel(emp.position) || '-')}</b></div>
     </td>
     <td style="width:38%;vertical-align:top;text-align:center;border:1px solid #ccc;padding:2px">
       <div style="font-size:8px;font-weight:700;color:#1d4ed8">Multi Skill</div>
@@ -224,36 +225,36 @@ export function buildIndividualSkillHtml({ emp, skillDefs, subItemsByskill, dept
   <!-- main assessment table -->
   <table style="width:100%"><thead>
     <tr style="background:#e5e7eb">
-      <th style="border:1px solid #666;padding:2px;font-size:9px;width:14%">หัวข้อ</th>
-      <th style="border:1px solid #666;padding:2px;font-size:9px;width:22px">ลำดับ</th>
-      <th style="border:1px solid #666;padding:2px;font-size:9px">หัวข้อการพิจารณา</th>
+      <th style="border:1px solid #666;padding:2px;font-size:9px;width:14%">${tr("หัวข้อ")}</th>
+      <th style="border:1px solid #666;padding:2px;font-size:9px;width:22px">${tr("ลำดับ")}</th>
+      <th style="border:1px solid #666;padding:2px;font-size:9px">${tr("หัวข้อการพิจารณา")}</th>
       ${critHeaderCells}
-      <th style="border:1px solid #666;padding:2px;font-size:8px;width:38px">สรุปผลการประเมิน</th>
-      <th style="border:1px solid #666;padding:2px;font-size:8px;width:18%">ความคิดเห็นเพิ่มเติม</th>
+      <th style="border:1px solid #666;padding:2px;font-size:8px;width:38px">${tr("สรุปผลการประเมิน")}</th>
+      <th style="border:1px solid #666;padding:2px;font-size:8px;width:18%">${tr("ความคิดเห็นเพิ่มเติม")}</th>
     </tr>
   </thead><tbody>${bodyRows}</tbody></table>
 
   <!-- summary + legend -->
   <table style="width:100%;margin-top:6px"><tr>
     <td style="width:38%;vertical-align:top;padding-right:8px">
-      <div style="font-size:9px;font-weight:700;margin-bottom:2px">สรุปผลการประเมิน</div>
+      <div style="font-size:9px;font-weight:700;margin-bottom:2px">${tr("สรุปผลการประเมิน")}</div>
       <table style="width:100%">
         ${summaryRows}
         <tr style="background:#dbeafe;font-weight:800">
-          <td style="border:1px solid #666;padding:2px 5px;font-size:8.5px">ทักษะการทำงานโดยรวม</td>
+          <td style="border:1px solid #666;padding:2px 5px;font-size:8.5px">${tr("ทักษะการทำงานโดยรวม")}</td>
           <td style="border:1px solid #666;text-align:center;padding:1px">${skillGaugeSvgStr(scoreToLevel(overall >= 100 ? 100 : overall))}</td>
           <td style="border:1px solid #666;text-align:center;font-size:9px">${overall}%</td>
         </tr>
       </table>
     </td>
     <td style="vertical-align:top">
-      <div style="font-size:8.5px;font-weight:700;margin-bottom:2px">คำอธิบาย : ระดับทักษะความสามารถการปฏิบัติงานของพนักงาน</div>
+      <div style="font-size:8.5px;font-weight:700;margin-bottom:2px">${tr("คำอธิบาย : ระดับทักษะความสามารถการปฏิบัติงานของพนักงาน")}</div>
       ${legendPies}
-      <div style="font-size:8px;font-weight:700;margin:4px 0 2px">เกณฑ์การให้คะแนนของผู้ประเมิน</div>
+      <div style="font-size:8px;font-weight:700;margin:4px 0 2px">${tr("เกณฑ์การให้คะแนนของผู้ประเมิน")}</div>
       ${criteriaExplain}
       <div style="font-size:7.5px;color:#444;margin-top:4px">
-        <div>หมายเหตุ : 1) พนักงานใหม่ ต้องมีประสบการณ์งานประกอบอย่างน้อย 3 เดือนขึ้นไป ถึงจะขอทดสอบทักษะได้</div>
-        <div style="padding-left:44px">2) พนักงานเก่า ต้องผ่านการฝึกเข้าปฏิบัติงานในหน้างานอย่างน้อย 1 เดือน ถึงจะขอทดสอบปรับระดับทักษะได้</div>
+        <div>${tr("หมายเหตุ : 1) พนักงานใหม่ ต้องมีประสบการณ์งานประกอบอย่างน้อย 3 เดือนขึ้นไป ถึงจะขอทดสอบทักษะได้")}</div>
+        <div style="padding-left:44px">${tr("2) พนักงานเก่า ต้องผ่านการฝึกเข้าปฏิบัติงานในหน้างานอย่างน้อย 1 เดือน ถึงจะขอทดสอบปรับระดับทักษะได้")}</div>
       </div>
     </td>
   </tr></table>

@@ -13,7 +13,6 @@
    ───────────────────────────────────────────────────────────────────────────── */
 import { machineKey } from './machineNo.js';
 
-export const MAP_LAYERS = ['machine', 'jig'];
 
 /** machines rows → Map(key → equipment_kind | null(กำกวม)) */
 export function buildKindMap(machines = []) {

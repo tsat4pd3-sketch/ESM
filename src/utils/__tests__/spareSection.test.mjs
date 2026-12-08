@@ -40,7 +40,7 @@ before(async () => {
     }],
   });
   const out = join(tmpdir(), `spare-section-under-test-${process.pid}.mjs`);
-  await bundle.write({ format: 'esm', file: out });
+  await bundle.write({ format: 'esm', file: out, codeSplitting: false });   // utils/i18n.js โหลดพจนานุกรมด้วย dynamic import (04/12) = ต้องรวมเป็นไฟล์เดียว
 
   // เทสกติกา fallback `code || name` — แถวนี้จงใจตั้ง code=null เพื่อบังคับให้ตกไปใช้ name
   // ⚠️ ไม่ใช่สภาพจริงของฐาน: ของจริง Planning&Store มี code ตรงกับ name แล้ว (normalize 05/10)

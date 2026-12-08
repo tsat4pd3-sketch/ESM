@@ -1,5 +1,6 @@
 import { supabaseDR } from '../supabaseClient';
 import { isOpenDT, isPlannedDT } from './downtimeRules';
+import { getWorkDate } from './workDate.js';
 
 // ─── Downtime Alarm ──────────────────────────────────────────────
 // เครื่องจักรถือว่า "กำลัง Alarm" เมื่อมี downtime ที่ยังไม่ปิดรายการ
@@ -21,7 +22,6 @@ export { isOpenDT, isPlannedDT, isAlarmingDT, dtElapsedMin, fmtDtElapsed, isOver
    cache ระดับ module: จอที่ใช้ค่านี้เป็นจอเปิดค้างทั้งวัน ไม่ต้องยิงซ้ำ (กฎ egress)
    โหลดไม่ได้ = ค่า default 15 — **ห้ามคืน null แล้วให้จอเงียบ** (เกณฑ์หายไม่ใช่เหตุให้ไม่เตือน) */
 let _dtAlertMin = null, _dtAlertPromise = null;
-export function dtAlertMinSync() { return _dtAlertMin ?? DT_OPEN_ALERT_MIN_DEFAULT_LOCAL; }
 const DT_OPEN_ALERT_MIN_DEFAULT_LOCAL = 15;
 export function loadDtAlertMin() {
   if (_dtAlertMin != null) return Promise.resolve(_dtAlertMin);
@@ -33,12 +33,6 @@ export function loadDtAlertMin() {
   return _dtAlertPromise;
 }
 
-// work date เดียวกับกฎทั้งระบบ: ก่อน 08:00 นับเป็นวันก่อนหน้า (กะดึกข้ามวัน)
-function getWorkDate() {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 // ดึง downtime ที่กำลัง alarm ของวันนี้ จากกะที่ยังไม่ปิด (open / pending_close)
 // lineNames = จำกัดเฉพาะไลน์ที่สนใจ (ไม่ส่ง = ทุกไลน์)
@@ -59,7 +53,7 @@ export async function fetchActiveDowntimes(lineNames = null) {
 
   const sessById = Object.fromEntries(sessions.map(s => [s.id, s]));
   const { data: dts, error: dErr } = await supabaseDR.from('downtime_logs')
-    .select('id, session_id, machine_no, mat_no, description, started_at, ended_at, duration_min, created_at, dr_downtime_types(name_th, category, color)')
+    .select('id, session_id, machine_no, mat_no, description, started_at, ended_at, duration_min, created_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, color)')
     .in('session_id', sessions.map(s => s.id));
   if (dErr) return { ...empty, error: dErr.message };
 

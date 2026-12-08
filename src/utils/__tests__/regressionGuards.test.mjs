@@ -17,20 +17,74 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync as readFileSyncRaw, statSync } from 'node:fs';
+
+/* ⚡ 04/12 (smf01 · ตรวจความเร็ว) — กฎ ~420 ข้อ ต่างคนต่าง walk + อ่านไฟล์ + ตัดคอมเมนต์ทีละตัวอักษรใหม่ทุกรอบ
+   (walk 127 จุด · readFileSync 676 จุด · ไม่มี cache) ⇒ ด่านนี้กินเวลาส่วนใหญ่ของ `npm test`
+   ⇒ เก็บผลไว้ใช้ซ้ำในรอบเดียวกัน · **กฎไม่เปลี่ยนแม้แต่ข้อเดียว** (ไฟล์ไม่เปลี่ยนระหว่างรันเทส)
+   · readFileSync: cache ตาม (path, encoding) — คืนสตริงตัวเดิม (immutable) · Buffer ไม่ cache (แก้ได้)
+   · walk: cache ตาม (dir, exts) แล้วคืนสำเนาอาร์เรย์ (ผู้เรียกบางคน push/sort ต่อ)
+   · stripComments: cache ตามเนื้อไฟล์ */
+const fileCache = new Map();
+function readFileSync(path, opts) {
+  const enc = typeof opts === 'string' ? opts : opts?.encoding;
+  if (!enc) return readFileSyncRaw(path, opts);
+  const key = `${enc}|${path}`;
+  let v = fileCache.get(key);
+  if (v === undefined) { v = readFileSyncRaw(path, opts); fileCache.set(key, v); }
+  return v;
+}
 import { BACKUP_RE } from '../schemaAudit.js';   // ตัวตัดสิน "ชื่อตารางสำรอง" จุดเดียวทั้งระบบ
 import { REALTIME_TABLES } from '../realtimeTables.js';   // ทะเบียนตารางที่ subscribe realtime
 import { join, relative } from 'node:path';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 
+/* 📂 หน้า /report แยกเป็น `src/pages/report/*.jsx` แล้ว (refactor รอบ D · 2026-12-04)
+   ด่านที่เคยอ่าน `Report.jsx` ไฟล์เดียว "ทั้งหน้า" ⇒ อ่านรวมทั้งชุด (Report.jsx + ทุกไฟล์ใน report/)
+   ไม่งั้นด่านแบบ "ต้องไม่มี X" จะผ่านเปล่าๆ เพราะโค้ดย้ายออกไปแล้ว */
+const REPORT_PAGE = 'src/pages/Report.jsx';
+const REPORT_FILES = [REPORT_PAGE, ...readdirSync(join(ROOT, 'src/pages/report'))
+  .filter(f => /\.jsx?$/.test(f)).sort().map(f => `src/pages/report/${f}`)];
+const readReport = () => REPORT_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
+/* 📂 หน้า /daily-report ก็แยกแท็บ ค้างปิด/ประวัติ/ส่งออก/ตั้งค่า ไป `src/pages/dailyReport/*.jsx` (รอบ D เดียวกัน)
+   แท็บ Live ยังอยู่ DailyReport.jsx · ด่านที่อ่าน "ทั้งหน้า" ใช้ readDaily() / readSrc() */
+const DAILY_PAGE = 'src/pages/DailyReport.jsx';
+const DAILY_FILES = [DAILY_PAGE, ...readdirSync(join(ROOT, 'src/pages/dailyReport'))
+  .filter(f => /\.jsx?$/.test(f)).sort().map(f => `src/pages/dailyReport/${f}`)];
+const readDaily = () => DAILY_FILES.map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
+/* 📦 หน้าใหญ่ที่แตกไฟล์แล้ว (refactor 04/12) — หน้าแม่ + ทุกไฟล์ในโฟลเดอร์ลูก อ่านรวมเป็นก้อนเดียว
+   ⇒ ด่านที่ grep หาโค้ดในหน้าแม่ยังเห็นโค้ดที่ย้ายไปไฟล์ลูก (ไม่งั้นผ่านเงียบ/ตกผิดๆ) · แตกหน้าใหม่ = เติมแถวที่นี่ */
+const SPLIT_PAGES = {
+  'src/pages/ProductMaster.jsx': 'src/pages/productMaster',
+  'src/pages/HeijunkaKanban.jsx': 'src/pages/heijunkaKanban',
+  'src/pages/PMCheckData.jsx': 'src/pages/pmCheckData',
+  'src/pages/ManpowerBoard.jsx': 'src/pages/manpowerBoard',
+  'src/pages/PMSetup.jsx': 'src/pages/pmSetup',
+  'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
+  'src/pages/EventLog.jsx': 'src/pages/eventLog',
+};
+const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
+  .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
+const readSplit = (page) => splitFiles(page).map(f => readFileSync(join(ROOT, f), 'utf8')).join('\n');
+const readSrc = (f) => (f === REPORT_PAGE ? readReport() : f === DAILY_PAGE ? readDaily()
+  : SPLIT_PAGES[f] ? readSplit(f) : readFileSync(join(ROOT, f), 'utf8'));
+
+const walkCache = new Map();
 function walk(dir, exts, out = []) {
+  const key = `${dir}|${(exts || []).join(',')}`;
+  let hit = walkCache.get(key);
+  if (!hit) { hit = walkRaw(dir, exts, []); walkCache.set(key, hit); }
+  for (const f of hit) out.push(f);
+  return out;
+}
+function walkRaw(dir, exts, out = []) {
   // `scan` ระบุ "ไฟล์เดี่ยว" ได้ด้วย (กฎบางข้อคุมเฉพาะไฟล์ของชั้นนั้นๆ ไม่ใช่ทั้งโฟลเดอร์)
   if (!statSync(dir).isDirectory()) { out.push(dir); return out; }
   for (const e of readdirSync(dir)) {
     if (e === 'node_modules' || e === '__tests__' || e === 'dist' || e.startsWith('.')) continue;
     const full = join(dir, e);
-    if (statSync(full).isDirectory()) walk(full, exts, out);
+    if (statSync(full).isDirectory()) walkRaw(full, exts, out);
     else if (exts.some(x => e.endsWith(x))) out.push(full);
   }
   return out;
@@ -38,7 +92,14 @@ function walk(dir, exts, out = []) {
 
 /** ตัดคอมเมนต์ออกก่อนตรวจ — ไม่งั้นคำเตือนที่เขียนไว้ในโค้ดจะกลายเป็น "ผู้ต้องหา" เสียเอง
  *  (แทนที่ด้วยช่องว่างความยาวเท่าเดิม เพื่อให้เลขบรรทัด/คอลัมน์ยังตรง) */
+const stripCache = new Map();
 function stripComments(src) {
+  if (typeof src !== 'string') return stripCommentsRaw(src);
+  let v = stripCache.get(src);
+  if (v === undefined) { v = stripCommentsRaw(src); stripCache.set(src, v); }
+  return v;
+}
+function stripCommentsRaw(src) {
   let out = '', i = 0, n = src.length;
   let inLine = false, inBlock = false, inStr = null;
   while (i < n) {
@@ -57,6 +118,94 @@ function stripComments(src) {
 /* ── ทะเบียนกฎ ─────────────────────────────────────────────────────────────
    scan: โฟลเดอร์ที่ตรวจ · ext: นามสกุล · re: regex (global) · allow: ไฟล์ที่ยกเว้น + เหตุผล */
 const RULES = [
+  {
+    id: 'page-scope-single-entry',
+    scan: ['src/pages/OEEAnalytics.jsx', 'src/pages/Report.jsx', 'src/pages/report', 'src/pages/LineStock.jsx',
+      'src/pages/QualityControl.jsx', 'src/pages/qualityControl', 'src/components/QualityBins.jsx', 'src/components/LineRequestHistory.jsx'],
+    ext: ['.jsx'],
+    /* จับการประกาศ state ตัวกรองไลน์/ขอบเขตด้วย useState ในหน้าที่ย้ายไปใช้ `usePageScope` แล้ว */
+    re: /const \[\s*(lineFilter|selLine|partLine|filterLine|dailyLine|rangeLine)\s*,\s*set\w+\s*\]\s*=\s*useState/g,
+    why: '🔗 30/11 user: "dropdown มันควรจะลิ้งกันไม่ต้องมาเลือกทั้งสองที่สิ" → "แก้ให้ลิ้งกันทั้งหมดเลย" — '
+       + 'แต่ละแท็บเคยถือตัวกรองขอบเขตของตัวเอง (OEE 3 ชุด · Report 6 ชุด · LineStock 3 · QC 3) ⇒ สลับแท็บแล้วตัวกรองหาย '
+       + 'และ /report แท็บ unmount = กลับมาแท็บเดิมก็ยังต้องเลือกใหม่',
+    fix: 'อ่าน/เขียนขอบเขตผ่าน `usePageScope()` (src/utils/usePageScope.js · เก็บที่ URL) — ดู docs/UI-CONVENTIONS.md §6.48',
+    allow: {
+      'src/pages/report/DailyTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/RangeTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/SkillMatrixTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/report/MultiSkillFormTab.jsx': 'แท็บยังเก็บ state ของตัวเองอยู่ (ไฟล์ใหญ่) แต่ seed จาก usePageScope + เขียนกลับทุก onChange แล้ว',
+      'src/pages/LineStock.jsx': 'แท็บสต๊อกยังมี lineFilter ภายใน — seed จาก usePageScope + เขียนกลับตอนเลือก',
+    },
+  },
+  {
+    id: 'jig-images-via-dept',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    re: /from\(\s*['"`]jig_images['"`]\s*\)/g,
+    why: '🖼️ 26/11 "ข้อมูล PM ของ JIG MTN โดนไลน์ผลิตแก้ทับเละ" — รูปเครื่องเคยใช้ชุดเดียวกันทุกแผนก ⇒ AM (ผลิต) เปลี่ยนรูปที่ PM Setup '
+       + 'แล้วกดบันทึก = ลบรูปของ JIG MTN 140 รูป · FK ON DELETE SET NULL ล้างจุดตรวจ JIG MTN 1,567 จุดให้ไปวางบนรูป AM',
+    fix: 'อ่านเฟรมผ่าน `loadDeptFrames(jigIds, department)` · แก้/ลบได้เฉพาะ `ownsFrame(row, department)` (src/utils/jigFrames.js) · insert ต้องใส่ department',
+    allow: {
+      'src/utils/jigFrames.js': 'เจ้าของกฎ',
+      'src/pages/PMSetup.jsx': 'ตัวบันทึก — ใส่ department ตอน insert + แก้/ลบผ่าน ownsFrame เท่านั้น',
+      'src/pages/pmSetup/EquipmentModal.jsx': 'ตัวบันทึก — ใส่ department ตอน insert + แก้/ลบผ่าน ownsFrame เท่านั้น (ย้ายจาก PMSetup.jsx 07/12)',
+      'src/pages/FixtureRegistry.jsx': 'ทะเบียนจุดชิม: แค่รู้ว่าเครื่องไหนมีรูป + วาดหมุดชิมบนทุกเฟรมของเครื่อง (อ่านอย่างเดียว · ไม่ผูกแผนก)',
+      'src/utils/jigImageRefs.js': 'นับผู้อ้าง path ก่อนลบไฟล์ — ต้องนับทุกแผนก',
+      'src/utils/recompressLayouts.js': 'ย้ายไฟล์รูปทั้ง bucket — ระดับ path ไม่ใช่ระดับแผนก',
+    },
+  },
+  {
+    id: 'manpower-layout-stations-via-family',
+    scan: ['src/pages/ManpowerBoard.jsx', 'src/pages/manpowerBoard'], ext: ['.jsx'],   // + ไฟล์ที่แตกออก (07/12)
+    /* จับการกรองไลน์ฝั่ง DB ทุกแบบในไฟล์นี้: `line_id.eq.` ใน .or() · .eq/.in('line_name'|'line_id')
+       (ไฟล์นี้ไม่มีคิวรีตารางอื่นที่กรองไลน์ · คิวรีมักแตกบรรทัด `const q = …; q.or(…)` ⇒ ห้ามผูกกับ from('workstations')) */
+    re: /line_(id|name)\.eq\.|\.(eq|in)\(\s*['"`]line_(name|id)['"`]/g,
+    why: '🗺️ user 24/11 "จุดงานก็ไม่ขึ้น" — ผัง LINE APRON ASSY ขึ้นแค่ Supervisor 1 จุด เพราะคิวรีกรอง line_id/line_name ของไลน์แม่ '
+       + 'แต่จุดของไลน์ลูก (Line 60/61/SUB APRON 18 จุด) วางบนผังแม่และผูกด้วย line_name ของลูก (line_id = null) · '
+       + '⚠️ harness mock ไม่กรอง query ⇒ รูป audit ขึ้นครบ จับไม่ได้',
+    fix: 'โหลดจุดงานทั้งหมดแล้วกรองด้วย `stationsOfLineFamily(lines, ชื่อไลน์, rows)` (src/utils/manpowerBoard.js — ไลน์นั้น + ลูกทั้งหมด · จับ id ก่อน ถอยไปชื่อ)',
+    allow: {},
+  },
+  {
+    id: 'manpower-layout-no-auto-lline',
+    scan: ['src/pages/ManpowerBoard.jsx', 'src/pages/manpowerBoard'], ext: ['.jsx'],   // + ไฟล์ที่แตกออก (07/12)
+    /* จับการเขียน ?lline= ให้เองใน effect (ตั้งผังแรกอัตโนมัติ) */
+    re: /merge\(\s*\{\s*lline\s*:\s*firstLayout/g,
+    why: '🎛️ user 25/11 "ช่องเด้งข้ามไปไลน์ลูก ตอนเลือกไลน์แม่" — ตัวตั้งผังแรกอัตโนมัติเขียน ?lline= ทุกครั้งที่ว่าง '
+       + '⇒ เลือกแผนก GOR (ล้าง lline) แล้วช่องเด้งไป Laser GOR ทันที',
+    fix: 'ยังไม่ระบุไลน์ = แสดงผังแรก + เขียนบอกบนจอ (autoLayout) · ห้ามเขียน URL แทนคน',
+    allow: {},
+  },
+  {
+    id: 'manpower-layout-single-line-picker',
+    scan: ['src/pages/ManpowerBoard.jsx', 'src/pages/manpowerBoard'], ext: ['.jsx'],   // + ไฟล์ที่แตกออก (07/12)
+    /* จับช่อง <select> ที่ตั้ง ?lline= เอง (ช่องเลือกผังซ้อน) */
+    re: /<select\b[^\n]*merge\(\s*\{\s*lline\s*:/g,
+    why: '🎛️ user 24/11 "dropdown กับ select ทับซ้อนกันรึป่าว" — เคยมีช่องเลือกผังข้างปุ่ม "ผังรายไลน์" ซ้อนกับช่อง ส่วนงาน/ไลน์ บนหัวเพจ '
+       + 'แล้ว 2 ช่องไม่ตามกัน (บน = PD3 · ล่าง = LINE APRON ASSY) · user เลือก "เหลือช่องบนช่องเดียว"',
+    fix: 'เลือกไลน์/ผังผ่าน `SectionScopeSelect pickLine` บนหัวเพจเท่านั้น (ตั้ง ?lline=) — 📄 docs/modules/manpower-board.md §24/11',
+    allow: {},
+  },
+  {
+    id: 'wf-tables-write-via-rpc',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับการเขียนตาราง e-Workflow ตรงจาก client: from('wf_…').insert/update/upsert/delete */
+    re: /from\(\s*['"`]wf_(defs|versions|instances|tasks|actions)['"`]\s*\)\s*\.\s*(insert|update|upsert|delete)\b/g,
+    why: '🧩 e-Workflow (13/11): ตาราง wf_* ไม่มี policy เขียนเลย (ตั้งใจ) — การเปลี่ยนขั้น/สถานะต้องผ่าน RPC ที่ตรวจผู้กด + '
+       + 'compare-and-swap (step_rev) + ขอบเขตส่วนงานฝั่ง DB · เขียนตรง = ได้ 42501 หรือถ้ามีคนไปเปิด policy = ข้ามขั้นได้',
+    fix: 'เรียก supabase.rpc(\'wf_save_draft\' | \'wf_request_publish\' | \'wf_review_publish\' | \'wf_start\' | \'wf_act\' | \'wf_resubmit\' | \'wf_cancel\') — 📄 docs/modules/e-workflow.md',
+    allow: {},
+  },
+  {
+    id: 'four-m-new-telegram-via-gate',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับการยิง Telegram "ใบ 4M ใหม่" ตรงๆ — ต้องผ่าน notifyFourMTelegram() */
+    re: /invoke\(\s*['"`]send-notification['"`]\s*,\s*\{\s*body:\s*\{\s*event:\s*['"`]new_4m['"`]/g,
+    why: '🔗 4M เข้า e-Workflow (30/11 · user เคาะ "แจ้งเตือนในแอปอย่างเดียว"): ส่วนงานที่เปิดสวิตช์ `wf_engine_rollout` '
+       + 'DB แจ้งผู้อนุมัติในแอปเอง · ยิง send-notification ตรง = Telegram + แจ้งทั้ง role ซ้อนอีกชุด '
+       + '(ไฟล์ edge 62 KB ห้าม deploy ผ่าน MCP ⇒ กันที่ตัวเรียก)',
+    fix: "notifyFourMTelegram({ event: 'new_4m', log }) จาก src/utils/fourMEngine.js — 📄 docs/modules/four-m-workflow.md",
+    allow: {},
+  },
   {
     id: 'uom-write-via-normuom',
     scan: ['src'], ext: ['.jsx', '.js'],
@@ -360,6 +509,9 @@ const RULES = [
       'src/pages/RackCenter.jsx': 1,           // จอสแกน QR — กล้องอย่างเดียว
       'src/components/ObeyaSheet.jsx': 1,      // ขยายแผ่น A4 ของบอร์ด KPI/SQDCM — ดูอย่างเดียว
       'src/components/inspect/PointZoom.jsx': 1,   // ขยายรูปโคลสอัพจุดตรวจ PM+QA (lightbox · ย้ายมาจาก PMCheckData 15/10) — ดูอย่างเดียว
+      /* ฉากดูรูปแนบของกลาง (16/11) — ไม่มีช่องกรอกเลย เผลอแตะพื้นหลังก็ไม่เสียอะไร
+         (ตัวนี้คือฉากที่ PointZoom ด้านบนเรียกใช้ต่อ — ของกลางตัวเดียวทั้งแอป) */
+      'src/components/ImageLightbox.jsx': 1,
     },
   },
   {
@@ -462,6 +614,122 @@ const RULES = [
     why: 'แท็บที่ถูกพับเข้า "⋯ เพิ่มเติม" = คนไม่รู้ว่ามี — user ทัก 01/10/2026 *"ถ้าเป็นดรอปดาว จะทำให้ user ไม่รู้ป่าว"* '
        + '(ProductMaster ลูกค้า/Supplier/ทบทวน CT/Export หายจากสายตา · เดิมอ้าง Miller 7±2 ผิดบริบท)',
     fix: 'แท็บโชว์ครบเสมอ (เดสก์ท็อป wrap · มือถือเลื่อนแนวนอน) · แท็บเยอะเกิน = ยุบของซ้ำ/แยกเป็นหน้า (NAVIGATION-REVIEW §2.3) ไม่ใช่ซ่อน',
+    allow: {},
+  },
+  {
+    id: 'i18n-chrome-literal',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* ปุ่ม/หัวตาราง/option/placeholder ที่เขียนข้อความไทยดิบบรรทัดเดียว — ต้องผ่าน tr() (รอบ 2 ของชั้นภาษา 12/11)
+       จับเฉพาะรูปที่ codemod ห่อให้ได้แน่ (เปิด-ปิดบรรทัดเดียว ไม่มี {}) · ข้อความข้าง JSX/หลายบรรทัดยังไม่บังคับ */
+    re: /<(?:button|th|option)\b[^>\n]*>\s*[^<{}\n]*[\u0E00-\u0E7F][^<{}\n]*<\/(?:button|th|option)>|placeholder="[^"\n]*[\u0E00-\u0E7F]/g,
+    why: 'user ทัก 12/11/2026 *"สลับภาษาไทย-อังกฤษยังไม่สมบูรณ์"* — วัดโหมดอังกฤษ: ปุ่มไทยค้าง 1,156 จุด · หัวตาราง 210 · placeholder 89 '
+       + 'ทั้งที่โครงหลักแปลแล้ว ⇒ ห่อ tr() ให้ครบทั้งระบบ (2,890 จุด) แล้วห้ามเขียนดิบกลับมา',
+    fix: "{tr('ข้อความ')} (import { tr } from '<path>/utils/i18n' · ไฟล์ที่มี const tr = useTimeRange() ใช้ `tr as trI18n`) "
+       + "+ เติมคำใน src/i18n/en.js หมวดรอบ 2 · UI-CONVENTIONS §6.34 ข้อ 7",
+    allow: { 'src/pages/report/AttendanceFormTab.jsx': 'ใบพิมพ์ OT เป็น HTML string ใน template literal (กระดาษไทย ไม่แปล · {tr()} ในสตริงพิมพ์ออกมาตรงตัว — บั๊กรอบ 2 แก้ 13/11)' },
+  },
+  {
+    id: 'motion-shared-stagger',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* สูตร fade-up/stagger ประกาศซ้ำในหน้า — จอ TV/reduced-motion จะไม่นิ่งเพราะไม่ได้ผ่าน motionOff() ของกลาง */
+    re: /const\s+(?:FADE_UP|stagger)\s*=/g,
+    why: '18/11 (user: ก๊อป ERP): animation ทั้งระบบต้องนิ่งเองบนจอ TV (data-perf=lite) และเมื่อผู้ใช้ตั้ง reduced-motion — '
+       + 'ทำได้ที่เดียวคือ utils/motion.js · ก๊อปสูตรไว้ในหน้า = หน้านั้นขยับบน TV ทั้งที่กฎ §2 บอกว่านิ่ง',
+    fix: "import { stagger } from '<path>/utils/motion' (UI-CONVENTIONS §6.34b)",
+    allow: {},
+  },
+  {
+    id: 'chart-anim-shared',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* ตั้งอนิเมชันกราฟเองในหน้า — ต้องผ่าน chartAnim() ของกลางเท่านั้น */
+    re: /isAnimationActive\s*=/g,
+    why: '20/11 (user: "อนิเมชั่นกราฟสวยๆ … ต้องมีมาตรฐานและใช้เหมือนกันทั้งหมด"): เดิมบางหน้าปิด บางหน้าปล่อยค่าเริ่มต้นของ Recharts '
+       + 'ซึ่งเล่นซ้ำทุกครั้งที่ข้อมูลรีเฟรช = จอกระตุกทุกนาที · มาตรฐาน = เล่นครั้งเดียวต่อสิ่งที่ดู + นิ่งบนจอ TV',
+    fix: "<Bar {...chartAnim()} …> · import { chartAnim } from '<path>/utils/motion' (UI-CONVENTIONS §6.34c)",
+    allow: {},
+  },
+  {
+    id: 'no-native-confirm',
+    scan: ['src/pages', 'src/components', 'src/lib', 'src/utils', 'src/App.jsx'], ext: ['.jsx', '.js'],
+    /* window.confirm / confirm( ตรงๆ — หน้าตาเบราว์เซอร์ ไม่ตามธีม ไม่หรี่ฉากหลัง ไม่แปล · บน iPhone ตัดข้อความยาว · บล็อก thread */
+    re: /(?:^|[^.\w$])(?:window\.)?confirm\(/g,
+    why: 'audit กฎ UX 18/11: native confirm 58 จุดที่กดถึง (234 ในโค้ด) — ทั้งระบบย้ายไป askConfirm (กล่องในแอป · ม่าน --scrim เดียวกับ modal · Enter/Esc · แปลภาษา)',
+    fix: "const ok = await askConfirm('ข้อความ') — import { askConfirm } from '<path>/utils/askConfirm' · ฟังก์ชันที่เรียกต้อง async (UI-CONVENTIONS §5)",
+    allow: { 'src/utils/askConfirm.js': 'ตัว fallback เองเมื่อไม่มี <ConfirmHost/> (เทส/harness ชิ้นเดี่ยว)' },
+  },
+  {
+    id: 'scrim-token-only',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* ม่านหลัง modal (fixed เต็มจอ) ที่เขียนสีดำโปร่งเอง — วัดจริง 13/11: 225 modal มีความมืด 8 ค่า (0.5→1.0) ใน 14 หน้ามืดไม่เท่ากันในหน้าเดียว */
+    re: /position:\s*'fixed'[^{}\n]{0,300}(?:background(?:Color)?):\s*'rgba\(0,\s*0,\s*0,\s*(?:0?\.\d+|1)\)'|(?:background(?:Color)?):\s*'rgba\(0,\s*0,\s*0,\s*(?:0?\.\d+|1)\)'[^{}\n]{0,300}position:\s*'fixed'/g,
+    why: 'user สั่ง 13/11 "แก้ backdrop ให้เป็น token เดียว 0.7 + blur ทั้งระบบ" — ก่อนหน้ามี 3 ก๊อก (--scrim 0.55 · .overlay 0.78 · เขียนมือ 0.6 อีก 99 จุด) '
+       + 'modal เดียวกันคนละหน้ามืดไม่เท่ากัน · 0.55/0.6 เหลือ contrast หน้าหลัง 3.1–3.6:1 ยังแย่งสายตา',
+    fix: "background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' (หรือ className=\"overlay\") · ค่าแก้ที่ index.css ที่เดียว (UI-CONVENTIONS §5)",
+    allow: {},
+  },
+  {
+    id: 'scrim-modal-above-bell',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* modal ที่มีม่าน (--scrim) แต่ zIndex ต่ำกว่า 1200 = กระดิ่งแจ้งเตือนมุมขวาบน (App.jsx · zIndex 1200) ทับปุ่มปิด ✕ */
+    re: /background:\s*'var\(--scrim\)'[^{}\n]{0,200}zIndex:\s*(?:\d{1,3}|1[01]\d\d)\b|zIndex:\s*(?:\d{1,3}|1[01]\d\d)\b[^{}\n]{0,200}background:\s*'var\(--scrim\)'/g,
+    why: 'user 16/11 "กระดิ่งบังปิดรึป่าว" — ใบ Inspection Data (zIndex 1000) โดนกระดิ่ง (1200) ทับปุ่ม ✕ · พบอีก 2 จอแบบเดียวกัน (PartThumb 900 · ManpowerBoardSetup 1000)',
+    fix: "modal เต็มจอใช้ zIndex 2000 (เท่า .overlay ใน index.css) หรือ className=\"overlay\"",
+    allow: {},
+  },
+  {
+    id: 'i18n-map-label-at-declaration',
+    scan: ['src/pages', 'src/components', 'src/utils', 'src/lib'], ext: ['.jsx', '.js'],
+    /* label: tr('…') ที่จุดประกาศ map ค่าคงที่ — แปลตอน import ครั้งเดียว · สลับภาษาแล้ว App remount (ไม่ reload) ⇒ ป้ายค้างภาษาเดิม */
+    /* จับเฉพาะบรรทัดที่เป็น "แถวของ map" (เริ่มด้วย key: { … หรือ { … หรือ property ตรงๆ) — tr() ใน props ของ call ตอน render ไม่เข้าข่าย */
+    re: /^\s*(?:[\w$'"]+\s*:\s*\{\s*|\{\s*)?(?:[\w$]+\s*:\s*[^,\n{}]*,\s*)*(?:label|desc|hint|short|title|sub)\s*:\s*(?:tr|trI18n)\(\s*'/gm,
+    why: 'รอบ 3c (13/11): สลับภาษาทำงานด้วยการ remount ต้นไม้ React ไม่ใช่ reload ⇒ ค่าคงที่ระดับโมดูลที่เรียก tr() ตอน import '
+       + 'จะแปลครั้งเดียวแล้วค้าง — จอโชว์ภาษาเก่าทั้งที่สลับแล้ว',
+    fix: "เก็บไทยไว้ที่ map · แปลที่จุดวาด {tr(meta.label)} (📄 docs/modules/i18n.md §รอบ 3c)",
+    allow: {},
+  },
+  {
+    id: 'date-locale-no-th-TH',
+    scan: ['src/pages', 'src/components', 'src/utils'], ext: ['.jsx', '.js'],
+    /* วันที่/เวลาที่โชว์บนจอต้องตามภาษา — ไทย = th-TH (พ.ศ.) · อังกฤษ = en-GB (ค.ศ.) ⇒ ใช้ dateLocale() จาก utils/i18n
+       (คำสั่ง user 24/11 "โหมด en เป็น ค.ศ. โหมดไทยเป็น พ.ศ.") · src/lib (ใบพิมพ์/Excel) ยังไทยเสมอ ไม่เข้าด่าน */
+    re: /toLocale(?:Date|Time)?String\(\s*'th-TH'/g,
+    why: 'สลับเป็น EN แล้ววันที่ยังเป็น "4 ส.ค. 69" (วัดจาก harness 24/11: 94 ชุด) — hardcode locale = ไม่ตามภาษา',
+    fix: "toLocale*String(dateLocale(), …) · import { dateLocale } from utils/i18n (📄 docs/modules/date-time-rules.md §ภาษา)",
+    allow: { 'src/utils/i18n.js': 'เจ้าของกฎ' },
+  },
+  {
+    id: 'date-no-hand-month-array',
+    scan: ['src/pages', 'src/components', 'src/utils'], ext: ['.jsx', '.js'],
+    /* อาร์เรย์ตัวย่อเดือนไทยที่ประกาศเองในหน้า = ไม่ตามภาษา + ปีไม่ตรงกฎ ⇒ ใช้ monthsShort()/yearDisplay() จาก utils/dateFormat */
+    re: /\[\s*'ม\.ค\.'\s*,\s*'ก\.พ\.'/g,
+    why: 'เจอ 12 ไฟล์ประกาศ [\'ม.ค.\',…] ซ้ำ (24/11) — บางตัว +543 บางตัว ค.ศ. · โหมด EN ยังไทย',
+    fix: "monthsShort()[i] + yearDisplay(y) จาก utils/dateFormat (ใบพิมพ์ไทยเสมอใช้ MONTHS_SHORT_TH)",
+    allow: { 'src/utils/dateFormat.js': 'เจ้าของกฎ', 'src/utils/kpiBaseImport.js': 'ตัวแกะหัวคอลัมน์ไฟล์ Excel (parser ไม่ใช่การแสดงผล)', 'src/utils/askBot.js': 'ตัวแกะข้อความถาม (parser)' },
+  },
+  {
+    id: 'page-no-role-eq-admin',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    /* 🔑 "สิทธิ์" ในหน้า/คอมโพเนนต์ต้องผ่าน can() ที่ /permissions ปรับได้ — `role === 'admin'` ในหน้า = แจกให้ใครเพิ่มไม่ได้
+       (กวาด 30/11 · ข้อ 4 ของรายการรื้อสิทธิ์: /org-setup แก้ Section · /notification-config ตั้ง Bot Token เคย hardcode)
+       ตาข่ายกันตายของกลาง (utils/permissions.js · sectionScope.js · ccScope.js) ไม่อยู่ใน scan — ตั้งใจคงไว้ */
+    re: /\brole\s*===?\s*'admin'/g,
+    why: 'สิทธิ์ที่ hardcode role ในหน้า = /permissions ปรับไม่ได้ · ลด admin (ข้อ 2) แล้วคนที่ลงมาจะใช้ฟีเจอร์นั้นไม่ได้ทั้งที่ควรแจกคีย์ให้ได้',
+    fix: "can('<resource>', '<action>', role) + คีย์ใน permission_catalog (migration) · ถ้าเป็น \"ขอบเขต\" ให้คู่กับ allUnits แล้วขอ allow ที่นี่",
+    allow: {
+      'src/pages/PermissionsManagement.jsx': 'ตาข่ายกันตาย — admin เสมอ true และแก้ไม่ได้ในจอสิทธิ์',
+      'src/pages/MtnRepair.jsx': 'isBoss = admin || allUnits = แกนขอบเขต (ใบผ่านรายคน) ไม่ใช่สิทธิ์',
+      'src/components/TaxonomyManagerModal.jsx': 'isBoss = admin || allUnits (แกนขอบเขต เหมือน MtnRepair)',
+      'src/pages/StoreUsage.jsx': 'ccRes: admin || allUnits = แกนขอบเขต CC (ใบผ่านรายคน) ไม่ใช่สิทธิ์ · ด่านจริง = RLS su_can_write_cc',
+    },
+  },
+  {
+    id: 'i18n-import-path-depth',
+    scan: ['src/components/inspect'], ext: ['.jsx'],   // เฉพาะโฟลเดอร์ย่อย — ไฟล์ตรงใต้ pages/components ใช้ '../utils/i18n' ถูกแล้ว
+    /* ไฟล์ในโฟลเดอร์ย่อย (src/components/inspect/…) เขียน import '../utils/i18n' = ชี้ผิดชั้น — lint ไม่จับ (resolve ตอน bundle)
+       vite dev ตอบ 500 ⇒ 3 หน้าพังใน crashsweep (12/11) · ต้องเป็น '../../utils/i18n' */
+    re: /from '\.\.\/utils\/i18n'/g,
+    why: 'codemod รอบ 2 ใส่ path ชั้นเดียวให้ทุกไฟล์ ⇒ src/components/inspect/* 6 ไฟล์ resolve ไม่ได้ · build เงียบเพราะ grep ดูแค่ผลเทส',
+    fix: "ไฟล์ใต้โฟลเดอร์ย่อย import { tr } from '../../utils/i18n' (นับชั้นจริง)",
     allow: {},
   },
   {
@@ -582,6 +850,78 @@ const RULES = [
        + '· กฎทั่วไป: **คอลัมน์ที่มี `not null default` ห้ามเช็คด้วย truthiness** — อ่าน default จาก migration ที่ '
        + '*สร้างตาราง* เสมอ อย่าเชื่อ comment ของ migration ที่มาทีหลัง',
     allow: {},
+  },
+  {
+    id: 'no-id-table-needs-orderby',
+    scan: ['src'], ext: ['.js', '.jsx'],
+    /* จับ `fetchByIds`/`fetchAllPages` ที่อ่านตาราง/วิว **ที่ไม่มีคอลัมน์ id** แล้วไม่ส่ง orderBy
+       (ลิสต์ของจริงอยู่หัว `src/utils/fetchByIds.js` — ถอดมาจาก schema snapshot) */
+    re: new RegExp(
+      '(?:fetchByIds|fetchAllPages)\\((?:[^;]|\\n){0,400}?' +
+      "from\\(\\s*['\"`](?:company_calendar|employee_home_positions|notification_rules|part_registry" +
+      '|permission_catalog|section_signers|skill_update_runs|child_demand_accumulator|internal_delivery_sla' +
+      "|line_stock_summary|lot_post_accumulations|ship_to_plants|shipping_phase_alerts)['\"`]\\s*\\)" +
+      '(?:(?!orderBy)(?:[^;]|\\n)){0,400}?\\);', 'g'),
+    why: '💥 **`fetchByIds`/`fetchAllPages` ดีฟอลต์ `orderBy: \'id\'`** — ตาราง/วิวที่ไม่มีคอลัมน์ `id` '
+       + 'จะล้มทั้งก้อนด้วย `42703 column X.id does not exist` '
+       + '· เกิดจริง 18/11/2026: แผง "ของถึง min แล้ว" ใน `/production-plan?tab=lots` ขึ้น '
+       + '"โหลดไม่ครบ — column line_stock_summary.id does not exist" (หน้างานเห็นก่อน) '
+       + '· กับดักที่คนถัดไปจะพลาดซ้ำ: เขียนคิวรีใหม่กับวิวพวกนี้แล้วลืมส่ง orderBy — '
+       + '**build/lint/เทสผ่านหมด เห็นจาก log/หน้าจอเท่านั้น** (คลาสเดียวกับกฎ DB ข้อ 9) '
+       + '· กับดักที่ 2: ส่ง orderBy ที่**มีค่าซ้ำได้** (เช่น `mat_no` เดี่ยว ทั้งที่คีย์จริงคือ '
+       + '(line_name, mat_no)) ⇒ `range()` ข้ามหน้าแล้วแถวหลุด/ซ้ำเงียบๆ (กฎ DB ข้อ 5)',
+    fix: 'ส่ง `{ orderBy: <คอลัมน์ที่ unique และคงที่> }` เสมอ — เดี่ยวหรือ composite '
+       + "เช่น `{ orderBy: ['line_name', 'mat_no'] }` · ลิสต์ตาราง/วิวที่ไม่มี `id` อยู่หัวไฟล์ "
+       + '`src/utils/fetchByIds.js` (ถอดจาก `docs/sql/00_schema_snapshot_*.sql`) — '
+       + 'เจอตัวใหม่ให้เติมทั้งในลิสต์นั้นและใน regex ของด่านนี้',
+    allow: {},
+  },
+  {
+    id: 'plan-view-no-own-time-math',
+    scan: ['src/components/PlanTimeline.jsx'], ext: ['.jsx'],
+    /* จับ "การคิดพิกัดเอง" ในจอแผน — ตั้งค่า *Pct เอง หรือสเกลผลต่างเวลาเป็น %
+       (แปลง ms → นาที เพื่อ**แสดงผล** เช่น `fmtMin(setupMs / 60000)` ไม่ใช่พิกัด ⇒ ไม่เข้าเงื่อน) */
+    re: /\b(top|left|width|height)Pct\s*[:=][^=]|\bMs\b[^;\n]{0,60}\*\s*100\b/g,
+    why: '📅 **มุมมองราง กับ มุมมองสัปดาห์ ต้องวาดแผนใบเดียวกันให้ยาวเท่ากัน** (17/11/2026 · user ส่งคลิป '
+       + 'หน้า Schedule มาแล้วสั่ง "ขยับแผนงานได้เหมือนหน้า schedule แบบนี้") '
+       + '· เวลาทุกค่ามาจาก `layoutLots()` (`utils/planTimeline.js`) → `sliceBySegments()` → '
+       + '`stackByDay()`/`dayTicks()` (`utils/planHorizon.js`) ซึ่ง **หมุนแกนเฉยๆ ไม่คิดเวลาใหม่** '
+       + '· เขียนสูตร ms→% ขึ้นมาเองในจอไหนจอหนึ่ง = กล่องเดียวกันยาวไม่เท่ากัน 2 จอ '
+       + 'แล้วผู้วางแผนไม่รู้ว่าจะเชื่อจอไหน (บทเรียนเดียวกับ "ห้ามมี OEE 2 ชุด") '
+       + '· กับดักที่ 2: เวลาเปลี่ยนรุ่น/คู่ RH-LH/ยืดข้ามเบรค อยู่ใน `layoutLots` หมด — '
+       + 'คิดเองในหน้าจะได้เลขที่ไม่มีของพวกนี้',
+    fix: 'ขอพิกัดจาก util: แนวนอนใช้ `leftPct`/`widthPct` จาก `sliceBySegments()` · '
+       + 'แนวตั้งใช้ `topPct`/`heightPct` จาก `stackByDay()` · ป้ายชั่วโมงใช้ `rowTicks()`/`dayTicks()` '
+       + '· ต้องการพิกัดแบบใหม่ = เพิ่มฟังก์ชันใน `utils/planHorizon.js` พร้อมเทส ไม่ใช่คำนวณในจอ '
+       + '· 📄 docs/modules/production-plan.md §มุมมองสัปดาห์',
+    allow: {},
+  },
+  {
+    id: 'csat-no-second-entry-point',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับช่องทางกรอก/เก็บคะแนนความพึงพอใจชุดที่ 2 — ตารางของตัวเอง หรือคอลัมน์คะแนนดิบที่ไม่ผ่านตัวแปรฐาน */
+    re: /\b(kpi_customer_sat_parts|actual_score|total_score)\b/g,
+    why: '🤝 **Customer Satisfaction ต้องมีค่าเดียว ทุกหน่วยดึงไปใช้** (16/11/2026 · คำสั่ง user '
+       + '"customer satisfaction ต้อง single source of truth และยิ่งค่าของโรงงาน ต้องมีค่าเดียว ดึงไปใช้เอา") '
+       + '· แบบสอบถามลูกค้า = **ใบเดียวของโรงงาน** ⇒ คะแนนดิบเก็บเป็น **ตัวแปรฐาน `level:\'plant\'`** '
+       + 'ใน `kpi_base_inputs` (`csat_q_actual`/`csat_q_total`/`csat_d_actual`/`csat_d_total`) '
+       + 'กรอกครั้งเดียวที่ขอบเขต ทั้งโรงงาน · นิยามของทุกหน่วย (QA · PD1-4 · Die MTN) ใช้สูตร '
+       + '`csat_qd_pct` ที่ `scope:\'plant\'` ⇒ อ่านเลขเดียวกันโดยโครงสร้าง เขียนเลขที่ 2 ไม่ได้ '
+       + '· กับดักที่เคยทำจริงแล้วถอยออก (16/11): ตาราง `kpi_customer_sat_parts` คีย์ด้วย `kpi_id` '
+       + '⇒ 7 แถวนิยาม = **7 ชุดคะแนนของแบบสอบถามใบเดียวกัน** = ตรงข้ามกับ "ค่าเดียว" '
+       + '· กับดักที่ 2: เอา % ของ 2 ขามา**เฉลี่ย** (Q 21/24 = 87.5% · D 6/8 = 75% ⇒ ทางการ 27/32 = 84.375% '
+       + 'แต่เฉลี่ยได้ 81.25 = เลขที่ไม่มีอยู่จริง เพราะตัวหาร 2 ขาไม่เท่ากัน)',
+    fix: 'แตกค่าผ่านราง `KPI_FORMULAS` เท่านั้น: หัวข้อรวม = `csat_qd_pct` '
+       + '(`(q_actual + d_actual) ÷ (q_total + d_total) × 100` — **ตัวตั้งรวม ÷ ตัวหารรวม ห้ามเฉลี่ย**) '
+       + '· ขาย่อยประกาศที่ `parts: [\'csat_q_pct\', \'csat_d_pct\']` แล้ว `formulaPartSeries()` วาดคนละกราฟให้เอง '
+       + '· ขาไม่ครบ = `evalFormula` คืน `{ value: null, missing }` อยู่แล้ว **ห้ามเดา 0** '
+       + '· ช่องกรอกมาจาก `KpiBaseInputsPanel` ของกลาง (สิทธิ์ 3 ชั้น + นับแถว + audit ครบแล้ว) '
+       + '· `Internal Satisfaction` ของหน่วยสนับสนุน = แบบสอบถามคนละใบรายหน่วย ยังกรอกมือที่หน่วยนั้น '
+       + '· 📄 docs/modules/obeya-kpi-board.md §ความพึงพอใจ Q/D',
+    allow: {
+      'src/pages/activity5s/auditForm.jsx': '29/11 ใบตรวจ 5S: act02_audit.total_score = ผลรวมคะแนน 25 ข้อของใบตรวจพื้นที่ ไม่ใช่คะแนนความพึงพอใจลูกค้า (คนละเรื่องกับ CSAT)',
+      'src/pages/activity5s/useEdit5s.jsx': '29/11 รายการใบตรวจ 5S แสดง act02_audit.total_score (คะแนนใบตรวจพื้นที่) ไม่ใช่คะแนนความพึงพอใจลูกค้า',
+    },
   },
   {
     id: 'kpi-unit-decimals-via-helper',
@@ -836,7 +1176,7 @@ const RULES = [
        + '(ต่อท้ายแล้วได้คอลัมน์ซ้ำใน querystring ด้วย) · ลำดับต่างจาก order by name → เรียงเองฝั่งจอ',
     allow: {
       'src/utils/useProductionLines.js': 'ตัว loader เอง',
-      'src/pages/Report.jsx': 'จุดเดียวที่ต้องการ head_name ซึ่งไม่อยู่ใน LINE_COLUMNS (ไม่มี dropdown ไหนใช้)',
+      'src/pages/report/SkillAllowanceTab.jsx': 'จุดเดียวที่ต้องการ head_name ซึ่งไม่อยู่ใน LINE_COLUMNS (ไม่มี dropdown ไหนใช้)',
       'src/pages/LineSetup.jsx': 'หน้าแก้ทะเบียนไลน์เอง — ต้องเห็นของสดหลังบันทึกทันที + probe ว่าคอลัมน์มีจริงไหม',
     },
   },
@@ -942,6 +1282,28 @@ const RULES = [
     allow: {},
   },
   {
+    id: 'i18n-entity-fragment',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx'],
+    // จับ HTML entity ที่ถูกตัดครึ่งเพราะ codemod วัด offset จาก node.value (decode entity แล้ว) แต่เขียนทับ raw — เช่น `&q{tr("…")}` / `")}uot;`
+    re: /&[a-z]{1,5}\{(?:tr|trI18n)\(|["']\)\}[a-z]{1,5};/g,
+    why: 'i18n รอบ 4 (20/11): JSXText ที่มี `&quot;`/`&gt;` — babel ให้ `node.value` แบบ decode แล้ว แต่ `node.start` ชี้ raw '
+       + '⇒ ตำแหน่งที่ครอบ tr() เพี้ยนเท่าความยาว entity · เจอจริง 5 จุด (MoTvBoard `mo=&q{tr(` · MachineDatabase `")}&quot; ที่`) '
+       + 'ซึ่งวาดออกจอเป็นตัวอักษรขยะ',
+    fix: 'ครอบ tr() ให้ขอบอยู่นอก entity: `mo=&quot;{group}&quot; {tr("ไม่รู้จัก…")}` · codemod ต้องใช้ node.extra.raw ไม่ใช่ node.value',
+    allow: {},
+  },
+  {
+    id: 'surf-gradient-token-only',
+    scan: ['src/pages', 'src/components'], ext: ['.jsx', '.js'],
+    // จับการหยิบ token ปลายทางของไล่เฉดพื้น (--card-top/--bg3-bot …) มาประกอบ gradient เองในหน้า
+    re: /var\(--(?:card|bg2|bg3|modal|accent|hero)-(?:top|bot)\)/g,
+    why: 'ไล่เฉดพื้นทั้งระบบต้องออกจาก token `--card-surf` / `--bg2-surf` / `--bg3-surf` ใน index.css ที่เดียว (20/11 · คำสั่ง user '
+       + '"แทบเหมือนสีไม่ต่างกัน แต่ดูผ่านๆ รู้สึกมีมิติ · ทำทุกหน้าให้เป็นมาตรฐาน") — ประกอบเองในหน้าเมื่อไหร่ มุม/ทิศ/ความแรงจะต่างกัน '
+       + 'ทีละหน้า และหลุดด่าน gradientDeltaCap (ด่านนั้นตรวจแค่คู่ token ใน index.css)',
+    fix: "background: 'var(--card-surf)' (แผงพื้น --card) · 'var(--bg2-surf)' · 'var(--bg3-surf)' — อยากได้ผิวชนิดใหม่ = เพิ่มคู่ --x-top/-bot ใน index.css",
+    allow: {},
+  },
+  {
     id: 'status-color-gradient-mix',
     scan: ['src', 'audit'], ext: ['.jsx', '.js', '.css'],
     /* จับไล่เฉดที่ผสม "สีสถานะ" มากกว่า 1 เฉด — ตัด `repeating-linear-gradient` ออกด้วย lookbehind
@@ -977,7 +1339,7 @@ const RULES = [
       'src/utils/pmUsage.js': 'USAGE_LEVELS มี 4 ระดับ (ok/warn/due/over) ไม่ตรงกับ 4 ระดับของ statusTone — ต้องตัดสินใจว่าจะ map ยังไงก่อนย้าย',
       'src/pages/FactoryMap.jsx': 'stColor ของ popup โซน — ผังใช้ cat ของตัวเอง (good/ok/bad/idle) รอ map เข้ากับ tone',
       'src/components/QaFmeBoard.jsx': 'C = {...} 7 สถานะของใบ FME (late/pending/acked/ok/ng/…) กว้างกว่า 4 ระดับของ statusTone — ต้องตัดสินใจ map ก่อนย้าย',
-      'src/pages/PMCheckData.jsx': 'PIN_STATUS_COLOR — มี #e05c4a (แดงเฉดที่ 4) + #f59a3f (เหลืองเฉดที่ 2) รอย้าย',
+      'src/pages/pmCheckData/JigSpinCheck.jsx': 'PIN_STATUS_COLOR — มี #e05c4a (แดงเฉดที่ 4) + #f59a3f (เหลืองเฉดที่ 2) รอย้าย',
       /* 🔴 ไฟล์เจ้าของนิยาม — ต้องประกาศ hex ที่นี่ ไม่งั้นไม่มีใครเป็นต้นทาง */
       'src/utils/statusTone.js': 'ไฟล์นี้คือ single source ของ STATUS_COLOR เอง',
     },
@@ -1051,6 +1413,17 @@ const RULES = [
     re: /['"`>\s]\uFE0F/g,
     why: 'emoji ถูกลบเหลือแต่ U+FE0F (มองไม่เห็น) — ไอคอนหายเงียบ ปุ่มไอคอนล้วนกลายเป็นกล่องเปล่า (09/11 · e839b388)',
     fix: 'ใส่ไอคอนกลับเป็น <Icon glyph="…" /> (ปุ่มมีป้าย · UI §6.35 ข้อ 5) หรือ emoji เต็มตัว (ปุ่มไอคอนล้วน) · ไม่ต้องการไอคอน = ลบ FE0F ทิ้ง',
+    allow: {},
+  },
+  {
+    id: 'tabs-stay-in-page',
+    scan: ['src/components'], ext: ['.jsx'],
+    /* 26/11 (คำสั่ง user "แท็บอยู่ในหน้า · เมนูเป็นทางเข้า"): รอบ 24/11 เคยให้ PageHeader ซ่อนแถบแท็บของหน้าที่อยู่ใน NAV_SUB_TABS
+       (ย้ายไปเป็นข้อย่อยในแผงเมนู) ⇒ สลับแท็บต้องเปิดแผง 2–3 คลิก · คนไม่เห็นว่าหน้ามีแท็บอะไร · แต่ละโมดูลหน้าตาต่างกัน
+       ข้อย่อยในแผงเมนู = ทางลัดเข้าแท็บเท่านั้น · แถบแท็บวาดในหน้าเสมอ */
+    re: /(tabsInNav|NAV_SUB_TABS\[[^\]]+\])\s*&&\s*renderTabs|!\s*(tabsInNav|NAV_SUB_TABS\[[^\]]+\])\s*&&\s*renderTabs|renderTabs\(\)\s*:\s*null/g,
+    why: 'แถบแท็บเป็นของหน้า ห้ามให้ทะเบียนเมนูเป็นคนตัดสินว่าจะวาดหรือไม่ — ข้อย่อยในแผงเมนูเป็นทางลัด ไม่ใช่ตัวสลับแท็บ (UI §6.8.1)',
+    fix: "วาด renderTabs() เสมอเมื่อมีแท็บ · อยากให้กดจากเมนูตกถึงแท็บ ใช้ NAV_SUB_TABS เป็นทางลัด (ลิงก์ ?tab=) ไม่ต้องซ่อนแถบ",
     allow: {},
   },
   {
@@ -1179,7 +1552,10 @@ const RULES = [
     fix: 'แยกเป็น 2 กราฟวางซ้อนกัน ใช้แกน X ชุดเดียวกัน (small multiples) + ล็อก `YAxis width` ให้เท่ากัน '
        + 'ทั้งคู่ เพื่อให้คอลัมน์ตรงกันเป๊ะ — เทียบทิศทางได้ตรงๆ โดยไม่มีสเกลปลอม · '
        + 'แกนขวาของพาเรโต (% สะสม) ไม่เข้าข่าย เพราะ <ParetoChart> วาดเป็น SVG เองไม่ได้ใช้ <YAxis>',
-    allow: {},
+    allow: {
+      'src/pages/activityCfo/CfoCharts.jsx': '29/11 คำสั่ง user ตรงๆ "แยกกันทำไมเปลืองพื้นที่" (กราฟ CFO แบบเว็บเดิม): แท่งรายเดือน = แกนซ้าย · '
+        + 'เส้นสะสม = แกนขวา หน่วยเดียวกัน (tCO₂e) ไม่ได้อ่านจุดตัดเป็นความหมาย · แกนทั้ง 2 เริ่ม 0 · ชื่อแกนบอกชัดว่าแกนไหนคืออะไร',
+    },
   },
   {
     id: 'pareto-via-ParetoChart',
@@ -1543,6 +1919,9 @@ const RULES = [
        + '· ค่าที่ไม่ได้ขึ้นหัว **ห้ามตัดทิ้ง** ให้ตกไปเป็นบรรทัดรอง (clamp + title)',
     allow: {
       'src/utils/matLabel.js': 'เจ้าของกฎ — เป็นที่คำนวณ pNoIsCode/lead เอง',
+      // 20/11: §OEE รายพาร์ท **พก** p_no ไปเป็นข้อมูลของกลุ่ม (ใช้จับกลุ่ม/ส่งต่อให้จอ)
+      //        ไม่ได้ตัดสินว่าใครขึ้นหัว — จอยังวาดผ่าน <MatLabel> ตัวเดิม
+      'src/utils/oee.js': 'พก p_no เป็นข้อมูลของกลุ่มพาร์ท ไม่ได้ตัดสินการแสดงผล (จอใช้ <MatLabel>)',
     },
   },
   {
@@ -1585,7 +1964,7 @@ const RULES = [
   },
   {
     id: 'daily-report-close-by-permission',
-    scan: ['src/pages/DailyReport.jsx'], ext: ['.jsx'],
+    scan: ['src/pages/DailyReport.jsx', 'src/pages/dailyReport'], ext: ['.jsx'],
     /* ตัดสิน "ปิดตรง vs ส่งขอปิด" ด้วยชื่อ role */
     re: /(isLeaderRequest\s*=\s*role\s*===|role\s*===\s*'leader'\s*\?\s*'📋)/g,
     why: 'ปิดกะตรง/ส่งขอปิดเคยตัดสินด้วย `role === \'leader\'` ⇒ role ที่ /permissions แจก `request_close` อย่างเดียว '
@@ -1595,13 +1974,59 @@ const RULES = [
   },
   {
     id: 'daily-report-backfill-shift-window',
-    scan: ['src/pages/DailyReport.jsx'], ext: ['.jsx'],
+    scan: ['src/pages/DailyReport.jsx', 'src/pages/dailyReport'], ext: ['.jsx'],
     /* เช็คเวลาย้อนหลังด้วยช่วงชั่วโมงตายตัว 08–20 */
     re: /\b\w+\s*>=\s*8\s*&&\s*\w+\s*<\s*20\b/g,
     why: 'ด่านเวลาย้อนหลังเคย hardcode 08–20 ⇒ กะดึกที่เริ่ม 22:30 / กะเช้าลาก OT ข้าม 20:00 ถูกบล็อกผิด '
        + 'และกะดึกกรอก 08:30 (ส่งกะ) ถูกตีว่าหลุดกรอบ (QC 05/10 · CLAUDE.md §เวลาที่คนกรอก ต้อง resolve ด้วยกรอบกะจริง)',
     fix: '`backfillWindowError(hhmm)` ใน DailyReport (→ `resolveShiftTime` + `checkShiftTime` ของ src/utils/shiftWindow.js)',
     allow: {},
+  },
+  {
+    id: 'ppm-single-entry',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับการคูณ 1e6 "เพื่อคิดอัตรา" เองในหน้า — ตัดเคส `Math.round(x * 1e6) / 1e6`
+       (ปัดทศนิยมลอยตัว) และเคส "ถ่วงน้ำหนักเพื่อเรียงลำดับ" (`s.amDNg * 1e6 + …` ใน FactoryMap) ออก:
+       ต้องมี `/` (= คิดอัตราอยู่) หรือคำว่า ppm อยู่ก่อนบนบรรทัดเดียวกัน และต้องไม่มี `/ 1e6`·`/ 1e3` ตามหลัง */
+    re: /(?:\/|\bppm\w*\b)[^\n;]*\*\s*(?:1e6|1_?000_?000)\b(?![^\n]*\/\s*1e[36])/gi,
+    why: '🎯 PPM (16/11 · นาย ณัฐวุฒิ ทรงดอน "PPM ไลน์ปั๊มที่มีการเทส กระโดดไปเกิน 100"): สูตร PPM เคยถูกเขียนมือ 5 ที่ '
+       + '(QualityControl · DeptDashboard · KpiMonthly · obeyaYear · monthlyReviewPptx) แล้ว drift 2 คลาส ทั้งคู่ดัน PPM **ขึ้น** — '
+       + '(ก) ตัวเศษรวมของเสียงานทดลองแต่ตัวหารเป็นยอดผลิตปกติ (วัดจริง: Laser GOR 145→1,432 · Laser LWR 347→2,358) · '
+       + '(ข) ตัวหารเป็น shot ที่ยุบงานคู่ RH/LH แต่ตัวเศษเป็นชิ้น (HDF1 1,941→3,503 · LASER-345 1,900→3,410)',
+    fix: "ใช้ ppmOf(ngQty, goodQty) หรือ ppmFromDefects(rows, goodQty) จาก src/utils/oee.js §7.3 — "
+       + 'ตัวหารต้องเป็น "ชิ้น" (สแกนดี) ห้ามส่งยอดที่ผ่าน pairAwareTotal/collapseOps · ผลิต 0 = null ห้าม 0',
+    allow: {
+      'src/utils/oee.js': 'เจ้าของสูตร PPM (§7.3 ppmOf) — จุดเดียวในระบบที่คูณ 1e6 เพื่อคิดอัตราได้',
+    },
+  },
+  {
+    id: 'ppm-base-not-pair-collapsed',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* จับการส่งยอด "ภาพใหญ่" (output / ยอดที่ผ่าน pairAwareTotal·collapseOps) เป็นตัวหารของ PPM */
+    re: /\bppm[A-Za-z]*\s*[:(=][^\n]*\b(output|outQty|pairAware\w*|collapseOps)\b/gi,
+    why: '👯 กฎ "ชิ้น ≠ shot" (pairTotals.js): ยอดผลิตภาพใหญ่ยุบงานคู่ RH/LH เป็น 1 stroke และยุบขั้น OP เข้าพาร์ทจริง '
+       + '⇒ เล็กกว่าจำนวนชิ้นจริง · แต่ของเสียนับเป็นชิ้นเสมอ ⇒ เอามาเป็นตัวหาร PPM = เศษกับส่วนคนละหน่วย '
+       + 'เฟ้อ 1.5–1.8 เท่า **เฉพาะไลน์แม่พิมพ์คู่ (ปั๊ม/เลเซอร์)** — เด็ค Monthly Review เป็นแบบนี้จนถึง 16/11',
+    fix: 'คิดตัวหารของ PPM แยกจาก Output: ยอดผลิต "รายชิ้น" ไม่ยุบคู่/ไม่ยุบ OP '
+       + '(ตัวอย่าง `goodPiecesOfSessions()` ใน src/lib/monthlyReviewPptx.js) แล้วส่งเข้า ppmOf()',
+    allow: {},
+  },
+  {
+    id: 'defect-child-qty-not-in-oee',
+    scan: ['src'], ext: ['.jsx', '.js'],
+    /* `child_qty_per_fg` = อัตรา BOM ที่ snapshot ไว้ "ดูย้อนหลัง" (migration 20261116) */
+    re: /child_qty_per_fg/g,
+    why: 'ของเสียที่ระบุ "พาร์ทลูก" (16/11) ยังนับเข้า %Q/%P ของ MAT แม่ **1 ชิ้น = 1 ชิ้น** '
+       + 'เพราะคำถาม *"ลูกเสีย N ชิ้น = FG เสียกี่ชิ้น"* และ *"เปลี่ยนชิ้นลูกแล้ว FG ยังดีอยู่ไหม"* '
+       + 'ยังไม่มีคำตอบจาก user · `child_qty_per_fg` เป็นสแนปช็อตอัตรา BOM ไว้ดูย้อนหลังเท่านั้น '
+       + '⇒ เอาไปคูณ/หารในสูตรไหนก็ตาม = OEE ของทุกกะเพี้ยนย้อนหลังโดยไม่มีใครสั่ง '
+       + '(และ %P จะเพี้ยนซ้ำ เพราะ CT ที่ระบบรู้คือ CT ของงานที่เครื่องเดิน ไม่ใช่ของชิ้นส่วนลูก)',
+    fix: 'อ่าน/เขียนช่องนี้ผ่าน `childPartPatch`/`defectPartOf` (src/utils/defectPart.js) เท่านั้น · '
+       + 'ถ้า user เคาะกฎใหม่แล้วให้แก้ที่ `src/utils/oee.js` อย่างตั้งใจ + เติม allow ที่นี่พร้อมวันที่/เหตุผล',
+    allow: {
+      'src/utils/defectPart.js': 'เจ้าของกฎ — ประกอบ/อ่าน payload 3 ช่องที่เดียว',
+      'src/pages/DailyReport.jsx': 'ฟอร์มบันทึกงานเสีย (เก็บค่าที่คนเลือก · ไม่คำนวณอะไรกับค่านี้)',
+    },
   },
 ];
 
@@ -1803,7 +2228,7 @@ test('🛡️ close-time-needs-downtimes — ทุกจุดที่เร�
    🔑 แก้ที่ปลาย `load()` ด้วย `<bumpRef>.current?.touch?.()` — ครอบทุกเส้นทางที่โหลด
       **ห้ามเอาการบันทึกไปรอเพดาน** (กดบันทึกแล้วจอนิ่ง 600 ms บนจอกรอกงาน = แย่กว่าเดิม) */
 test('🛡️ self-save-must-touch-coalesce — DailyReport.load() ต้องเคาะเพดาน coalesce ตอนจบ', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const code = stripComments(readDaily());
   assert.match(code, /sessBumpRef\.current\s*=\s*bumpSess/,
     'ต้องผูก bumpSess เข้า ref ใน effect realtime — ไม่ผูก = touch() ไม่มีผล (เงียบ)');
   assert.match(code, /sessBumpRef\.current\?\.touch\?\.\(\)/,
@@ -1906,7 +2331,7 @@ test('🛡️ list-thumb-needs-lazy — รูปย่อในลิสต์ 
    🔴 LIVE.PAGE ถูกต้องสำหรับ bumpOrd/bumpDt/bumpDef เท่านั้น — 3 ตัวนั้นกรอง `session_id` ฝั่ง server แล้ว
    (เป็นเทสแยก ไม่ใช่กฎในลิสต์ เพราะตัวสแกนของลิสต์ตรวจ**บรรทัดต่อบรรทัด** จับ coalesce ที่คร่อม 4 บรรทัดไม่ได้) */
 test('🛡️ unfiltered-session-bump-needs-shift-tier — bump ที่เกาะ subscribe ซึ่งกรองไลน์ไม่ได้ ต้องใช้ LIVE.SHIFT', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const code = stripComments(readDaily());
   const m = /bumpSess\s*=\s*coalesce\([\s\S]{0,400}?LIVE\.([A-Z]+)/.exec(code);
   assert.ok(m, 'หา `bumpSess = coalesce(…, LIVE.*)` ใน DailyReport.jsx ไม่เจอ — เปลี่ยนชื่อ/ย้ายที่ '
              + '(หรือเลิกใช้เพดานจาก refreshRates) แล้วต้องมาแก้เทสนี้ด้วย ห้ามลบทิ้งเฉยๆ');
@@ -1917,7 +2342,7 @@ test('🛡️ unfiltered-session-bump-needs-shift-tier — bump ที่เก�
 });
 
 test('🛡️ oee-suspect-needs-qbin-embed — ทุกคิวรีที่ดึง qty_suspect ในไฟล์ที่คิด %Q ต้อง embed ทะเบียนถัง', () => {
-  const Q_HELPERS = /\b(defectQty|sumDefectQty|splitDefectQty|sumSuspectPending|suspectPendingQty)\b/;
+  const Q_HELPERS = /\b(defectQty|sumDefectQty|splitDefectQty|sumSuspectPending|suspectPendingQty|ppmFromDefects)\b/;
   /* ยกเว้นรายคิวรี — ต้องเขียนเหตุผลทุกตัว · 05/10: เปลี่ยนจาก "ไฟล์:บรรทัด" เป็น "ไฟล์ + ข้อความใน select"
      (คีย์บรรทัดเลื่อนทุกครั้งที่ใครแก้ไฟล์ข้างบน ⇒ ด่านล้มทั้งที่คิวรีเดิมไม่ได้เปลี่ยน) */
   const ALLOW = {
@@ -1989,6 +2414,63 @@ test('🛡️ oee-live-needs-ngforp — ทุกจุดที่เรีย�
     + '            คิวรี defect_logs ต้อง embed `prod_orders(mat_no)` (หรือ select prod_order_id + ใบมี id)\n'
     + '            ไม่งั้นชี้ CT ของ NG ไม่ได้ → ตกไปอยู่ noMat (ไม่เข้า %P แต่รายงานออกจอ)\n\n'
     + bad.map(f => '   • ' + f).join('\n') + '\n');
+});
+
+/* 🛡️ q-ratio-single-entry (2026-11-25 · คำสั่ง user "ยอดผลิต = งานดี + งานต้องสงสัย")
+   สูตร %Q เคยมี **3 สำเนา** เขียนมือ: `computeLiveOee` · `computeSessionOee` · `restampQPatch`
+   ⇒ ตอน QA ตัดสินของสงสัย/ผลซ่อม จอสดกับกะที่ปิดแล้วตอบคนละเลขจากข้อมูลชุดเดียวกัน
+   ตอนนี้ยุบเหลือ `qRatio()` ตัวเดียว (oee.js §7.2.2) + ฐานจาก `qTotalCount()`
+   🔴 กฎนี้จับ "ตัวหารที่เขียนมือ" ไม่ใช่แค่ชื่อฟังก์ชัน — แพตเทิร์น `x / (x + ng)` คือสิ่งที่
+      คนเขียนใหม่โดยไม่รู้ว่ามีของกลางอยู่แล้ว (เป็นสูตรที่ "ดูถูก" จนไม่มีใครสงสัย) */
+test('🛡️ q-ratio-single-entry — ห้ามเขียนตัวหาร %Q เองนอก oee.js', () => {
+  /* ยกเว้นรายไฟล์ — ต้องเขียนเหตุผลทุกตัว */
+  const ALLOW = {
+    /* เทสเหล่านี้ "ตรึงค่าของสูตรเดิม" ไว้เทียบ — ตัวเลขดิบในเทสไม่ใช่โค้ดที่รันบนจอ */
+    'src/utils/__tests__/producedTotalCount.test.mjs': 'เทียบค่าสูตรเดิม/ใหม่ให้เห็นส่วนต่าง',
+    'src/utils/__tests__/qualityZeroOutput.test.mjs': 'เรียก qRatio ของจริง + สแกนซอร์ส',
+    /* %VA ของ VSM = เวลาที่เพิ่มค่า ÷ (VA + NVA) — คนละ KPI คนละหน่วย (วินาที) ไม่ใช่ %Q */
+    'src/lib/vsmModel.js': '%VA (vaSec/(vaSec+nvaSec)) — สัดส่วนเวลา ไม่ใช่สัดส่วนชิ้น',
+  };
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js', '.mjs'])) {
+    const rel = relative(ROOT, file);
+    if (rel === 'src/utils/oee.js' || ALLOW[rel]) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    /* `<ตัวแปร> / (<ตัวแปรเดิม> + <อะไรก็ได้>)` = สูตร %Q/สัดส่วนที่เขียนมือ */
+    const re = /([A-Za-z_$][\w$.]*)\s*\/\s*\(\s*\1\s*\+/g;
+    let m;
+    while ((m = re.exec(code))) {
+      const line = code.slice(0, m.index).split('\n').length;
+      bad.push(`${rel}:${line}  (${m[0].trim()}…)`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ เขียนตัวหารแบบ `x / (x + y)` เอง — ถ้านี่คือ %Q ให้ใช้ของกลาง\n'
+    + '   ทำไมห้าม: ตัวหารของ %Q คือ **ยอดผลิต** (ทุกชิ้นที่เครื่องทำออกมา) ไม่ใช่ "ยอดสแกน + ของเสีย"\n'
+    + '            ⇒ ชิ้นที่ซ่อมเสร็จ/ของสงสัยที่ QA เคลียร์ จะไม่มีทางกลับมาเป็นของดีของกะต้นทาง\n'
+    + '            และสำเนาที่ 2 ของสูตรจะไม่ขยับตาม = จอเดียวกันตอบ 2 ค่า (เคยเกิดจริง 3 สำเนา)\n'
+    + '   แก้ยังไง: import { qRatio, qTotalCount } from "../utils/oee"\n'
+    + '            const Q = qRatio(qTotalCount(<ยอดสแกน>, <แถว defect_logs>), <ของเสียที่ตัดสินแล้ว>)\n'
+    + '            ถ้าไม่ใช่ %Q (เป็นสัดส่วนอื่นจริงๆ) ให้เติม ALLOW ในเทสนี้พร้อมเหตุผล\n\n'
+    + bad.map(f => '   • ' + f).join('\n') + '\n');
+});
+
+/* 🛡️ produced-total-count-not-qty-ok (2026-11-25 · คำสั่ง user)
+   user: *"ยอดผลิตไม่ใช่ `qty_ok` นะ ยอดผลิต = งานดี + งานต้องสงสัย"*
+   จอที่เขียนป้าย "ยอดผลิต/ผลิตได้" แล้วโชว์ยอดสแกนเฉยๆ = ต่ำกว่าความจริง (วัดจริง Line 61
+   กะเช้า 11/11: โชว์ 445 ทั้งที่เครื่องทำออกมา 475) ⇒ บังคับให้ DailyReport เดินผ่านของกลาง */
+test('🛡️ produced-total-count-not-qty-ok — การ์ด/แผงสรุปของ DailyReport ต้องใช้ producedTotalCount', () => {
+  const code = readDaily();
+  assert.ok(/producedTotalCount\(/.test(code),
+    '\n\n❌ DailyReport ไม่เรียก producedTotalCount() แล้ว\n'
+    + '   ทำไมต้องมี: ป้าย "ยอดผลิต" ต้องหมายถึงทุกชิ้นที่เครื่องทำออกมา ไม่ใช่ยอดสแกน\n'
+    + '   แก้ยังไง: import { producedTotalCount } from "../utils/oee" แล้วใช้กับทุกช่องที่เขียนว่ายอดผลิต\n');
+  /* การ์ดภาพรวมอยู่หน่วย "คู่/shot" ⇒ ต้องยุบของเสียด้วยกติกาเดียวกันก่อน ห้ามบวกชิ้นดิบเข้าไป */
+  assert.ok(/pairAwareOpTotal\([^)]*produced:\s*r\.pcs/s.test(code.replace(/\n/g, ' ')),
+    '\n\n❌ ยอดผลิตบนการ์ดภาพรวมไม่ได้ยุบคู่ RH/LH ด้วยรางเดียวกับยอดดี\n'
+    + '   ทำไมห้าม: การ์ดนี้อยู่หน่วย "คู่/shot" (pairAwareOpTotal) · ของเสียเป็น "ชิ้น"\n'
+    + '            บวกตรงๆ = ผสมหน่วย ไลน์งานคู่จะเกินจริงเท่าตัว\n'
+    + '   แก้ยังไง: ใส่ `pcs` ลงแถวราย MAT แล้วส่งผ่าน pairAwareOpTotal ชุดที่ 2 (produced: r.pcs)\n');
 });
 
 test('🛡️ ทุกกฎต้องมี why + fix เขียนกำกับ (ข้อความนี้คือสิ่งที่คนเห็นตอน build ล่ม)', () => {
@@ -2122,11 +2604,19 @@ test('🛡️ new-table-needs-rls — migration ที่สร้างตา�
     const sql = readFileSync(join(dir, f), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, ' ')
       .split('\n').filter(l => !/^\s*--/.test(l)).join('\n');
+    /* 🔁 เปิด RLS เป็นลูป dynamic SQL ก็นับ (27/11 — เคสจริง `20261127_act02_5s_main.sql` 11 ตาราง)
+       `execute format('alter table public.%I enable row level security', t)` + `foreach t in array array[...]`
+       = ถูกต้องและครอบคลุมกว่าเขียนทีละบรรทัด แต่ regex ต่อตารางมองไม่เห็น ⇒ main แดงทั้งที่ของถูก
+       🔴 **ยังไม่ผ่อนกฎ** — ต้องมีทั้ง 2 อย่าง: คำสั่งเปิด RLS แบบ dynamic **และ** ชื่อตารางนั้น
+          ปรากฏเป็นสตริงในไฟล์ (= อยู่ในลิสต์ของลูป) · ตารางที่ไม่อยู่ในลิสต์ยังตกด่านเหมือนเดิม */
+    const dynRls = /execute\s+format\s*\(\s*'alter\s+table\s+public\.%I\s+enable\s+row\s+level\s+security/i.test(sql);
     for (const m of sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:(\w+)\.)?(\w+)/gi)) {
       const [, schema, name] = m;
       if ((schema || 'public').toLowerCase() !== 'public') continue;   // archive/temp ไม่ผ่าน API อยู่แล้ว
       const rls = new RegExp(`alter\\s+table[\\s\\S]{0,120}?\\b${name}\\b[\\s\\S]{0,80}?enable\\s+row\\s+level\\s+security`, 'i');
-      if (!rls.test(sql)) hits.push(`${f} → ${name}`);
+      if (rls.test(sql)) continue;
+      if (dynRls && new RegExp(`'${name}'`).test(sql)) continue;   // อยู่ในลิสต์ของลูปที่เปิด RLS
+      hits.push(`${f} → ${name}`);
     }
   }
   assert.deepEqual(hits, [],
@@ -2295,7 +2785,7 @@ test('🛡️ virtual-module-plugin-in-both-vite-configs — plugin ที่ห
     .map(f => relative(ROOT, f));
   if (!uses.length) return;   // ไม่มีหน้าไหนใช้แล้ว = ไม่ต้องบังคับ
   const missing = ['vite.config.js', 'audit/vite.audit.mjs']
-    .filter(c => !readFileSync(join(ROOT, c), 'utf8').includes(need));
+    .filter(c => !readSrc(c).includes(need));
   assert.deepEqual(missing, [],
     '\n\n❌ config ด้านล่างไม่ได้ต่อ plugin `' + need + '` ทั้งที่มีหน้าที่ import virtual:schema-usage อยู่\n'
     + '   (' + uses.join(', ') + ')\n'
@@ -2573,7 +3063,7 @@ test('🛡️ storage-remove-after-update — ลบไฟล์ตามหล�
    + migration `20261006_permissions_manage_perm_main.sql` (policy อ่านคีย์เดียวกับปุ่ม) */
 test('🔐 permissions-page-needs-viewer-gate — /permissions ต้องเช็คสิทธิ์ผู้ดู + นับแถวที่เขียนได้', () => {
   const f = 'src/pages/PermissionsManagement.jsx';
-  const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+  const src = stripComments(readSrc(f));
   const miss = [];
   if (!/canSeeded\(\s*'permissions'\s*,\s*'manage'/.test(src))
     miss.push("ไม่พบ canSeeded('permissions', 'manage', …) — ด่านของคนที่เปิดจอ");
@@ -2935,7 +3425,7 @@ test('🛡️ ถอนยอด auto ของใบผลิต ต้อง�
    ไม่ได้ ⇒ ผิดกติกาข้อ 1 ของไฟล์นี้ (กฎที่ false positive บ่อย = คนอยากปิดด่าน)
    📌 audit ทั้งรีโป 02/10 แล้ว: **มีที่เดียวคือ PMSetup** · เจอที่ใหม่ให้เพิ่มไฟล์ในลิสต์นี้ */
 test('🛡️ pm-setup-group-field-commit-input — ช่อง "กลุ่ม/หัวข้อ (Item)" ต้องเป็น <CommitInput>', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/PMSetup.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/PMSetup.jsx'));
   const bad = [];
   // ห้ามกลับไปเป็น input/textarea ดิบที่ยิง group_name ออกทุก keystroke
   if (/<(?:input|textarea)[^]{0,300}?group_name:\s*e\.target\.value/.test(src)) {
@@ -3078,7 +3568,7 @@ test('🛡️ ทะเบียนของกลาง: handler ที่เ�
     ['src/pages/operator.jsx',        'skill_definitions', /canEditSkills|canDeleteUtil/, 'skills:edit / skills:delete'],
   ];
   for (const [file, table, need, key] of cases) {
-    const code = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+    const code = stripComments(readSrc(file));
     const starts = [...code.matchAll(FN)].map(m => m.index);
     const writes = [...code.matchAll(new RegExp(`from\\('${table}'\\)[\\s\\S]{0,160}?\\.(insert|update|upsert|delete)\\(`, 'g'))];
     assert.ok(writes.length > 0, `${file}: ไม่เจอคำสั่งเขียน ${table} — ด่านนี้ต้องแก้ตามโครงไฟล์ใหม่`);
@@ -3161,8 +3651,10 @@ test('🛡️ /lpa: ทุกฟังก์ชันที่เขียนใ
   const code = stripComments(readFileSync(join(ROOT, 'src/pages/LayerProcessAudit.jsx'), 'utf8'));
   assert.ok(/const\s+lineWrite\s*=\s*canWriteLine\(/.test(code),
     '\n\n❌ LayerProcessAudit ไม่มี lineWrite = canWriteLine(...) — ด่านชั้น 3 ของไลน์ที่เลือกอยู่\n');
+  /* 02/12: ถอด `handleSignDone` — แผ่นเซ็นของคนที่ login ถูกแทนด้วย "สแกนบัตร → ลายเซ็นจากทะเบียนพนักงาน"
+     (Daily Checker มาตรฐาน รอบ 2 · user เคาะ) ⇒ ไม่มีทางอัปโหลดลายเซ็นจากหน้านี้แล้ว */
   for (const fn of ['const savePlan', 'const saveQuarter', 'const saveAudit', 'const deleteAudit',
-                    'const handleSignDone', 'const fillStationsFromWorkstations']) {
+                    'const fillStationsFromWorkstations']) {
     const at = code.indexOf(fn);
     assert.ok(at > -1, `LayerProcessAudit: หา ${fn} ไม่เจอ — ด่านนี้ต้องแก้ตามโครงไฟล์ใหม่`);
     assert.ok(/lineGuard\(/.test(code.slice(at, at + 320)),
@@ -3185,7 +3677,7 @@ test('🛡️ handler ที่เขียน DB ต้องเช็คสิ
     ['src/pages/QualityControl.jsx', ['const createNCR', 'const cancelNCR', 'const updateNCR'], /canRecord|canManage/, 'qa:record / qa:manage'],
   ];
   for (const [file, fns, need, key] of cases) {
-    const code = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+    const code = stripComments(readSrc(file));
     for (const fn of fns) {
       const at = code.indexOf(fn);
       assert.ok(at > -1, `${file}: หา ${fn} ไม่เจอ — ด่านนี้ต้องแก้ตามโครงไฟล์ใหม่`);
@@ -3244,7 +3736,7 @@ test('🛡️ /npi: แผงลูกต้องรับกฎขอบเข
     'src/components/NpiTasks.jsx': [/npiBlockForPart\(/, /rowBlocked\(/],
   };
   for (const [f, pats] of Object.entries(files)) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     for (const re of pats) {
       assert.ok(re.test(code), `\n\n❌ ${f} ไม่ได้ใช้กฎขอบเขตจาก utils/npiScope.js (${re})\n`
         + '   ทุกฟังก์ชันที่เขียน DB ในแผงนี้ต้องเช็คขอบเขตของพาร์ทก่อน\n');
@@ -3260,9 +3752,9 @@ test('🛡️ /npi: แผงลูกต้องรับกฎขอบเข
    · PmCoordination `notify`/`toggleTask` เขียนสถานะ/ติ๊กงานของแผนไลน์อื่น · `PlanModal.save` ย้ายไลน์ได้
    · PMSetup `handleTransfer` ย้าย/คัดลอกรายการตรวจ + ประวัติ เข้า **ทีมปลายทาง** โดยเช็คแต่ทีมต้นทาง */
 test('🛡️ PM/แผนประสาน: ทางเขียนต้องมีด่านชั้น 3 · ย้ายของต้องเช็คปลายทาง', () => {
-  const pmc = stripComments(readFileSync(join(ROOT, 'src/pages/PMCheckData.jsx'), 'utf8'));
+  const pmc = stripComments(readSrc('src/pages/PMCheckData.jsx'));
   const panel = pmc.slice(pmc.indexOf('function NgRecheckPanel'));
-  const body = panel.slice(0, panel.indexOf('\nfunction '));
+  const body = panel.slice(0, panel.search(/\n(export )?function /));   // export = ไฟล์ที่แตกแล้ว (07/12)
   const sub = body.slice(body.indexOf('const submit'));   // ต้องอยู่ "ในฟังก์ชันที่เขียน" ไม่ใช่แค่โผล่ในไฟล์
   const gIdx = sub.indexOf('!canRecord');
   const wIdx = sub.search(/from\('inspection_results'\)[\s\S]{0,140}\.update\(/);
@@ -3284,7 +3776,7 @@ test('🛡️ PM/แผนประสาน: ทางเขียนต้อ�
     '\n\n❌ PmCoordination PlanModal.save ไม่ได้เช็ค "ไลน์ปลายทาง" (f.line_name) ก่อนเขียน\n'
     + '   ผลที่เกิด: แก้แผนของไลน์เรา แล้วเปลี่ยนไลน์เป็นของส่วนงานอื่น = ย้ายแผนข้ามส่วนงานเงียบๆ\n');
 
-  const setup = stripComments(readFileSync(join(ROOT, 'src/pages/PMSetup.jsx'), 'utf8'));
+  const setup = stripComments(readSrc('src/pages/PMSetup.jsx'));
   const tr = setup.slice(setup.indexOf('const handleTransfer'));
   const dstT = tr.indexOf('teamWriteOf');
   const run = tr.search(/moveChecklistDept|copyChecklistToDept/);
@@ -3342,7 +3834,7 @@ test('🛡️ insert/upsert ลง dr_products ห้ามส่ง created_by 
    บอร์ด 737D MLM: 21 แผง มี 14 ใบ (67%) ที่ไม่มีข้อความให้อ่านเลย แต่กินที่เท่าใบแดงที่มี 3 บรรทัด */
 test('🛡️ /nm-board โหมดจอ TV: ขนาดการ์ดต้องมาจาก tvWeightedLayout ห้ามกลับไปกริด 1fr เท่ากันทุกใบ', () => {
   const file = 'src/pages/NewModelBoard.jsx';
-  const code = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+  const code = stripComments(readSrc(file));
   assert.ok(/tvWeightedLayout\s*\(/.test(code),
     '\n\n❌ NewModelBoard.jsx ไม่ได้ใช้ tvWeightedLayout — การ์ดกลับไปขนาดเท่ากันหมดแล้ว\n'
     + '   ทำไมห้าม: น้ำหนักการ์ด = ปริมาณที่ต้องอ่าน (แดง 3 : เหลือง 2 : เขียว/ยังไม่ประเมิน 1)\n'
@@ -3397,7 +3889,7 @@ test('🛡️ /register: ช่องกลุ่มต้องเก็บ "�
     + '   ทำไมห้าม: org_nodes(kind=line).code บางตัวคนละสตริงกับชื่อ (ของจริง 06/10:\n'
     + '              ASSEMBLY 1 → code \'Assembly Line D1\') ⇒ คนลงทะเบียนใหม่แยกออกจาก\n'
     + '              เพื่อนร่วมกลุ่ม 35 คนในทุกตัวกรอง และ /operator โชว์ว่า "(นอกผัง)"\n');
-  assert.ok(/ref_line_id\s*\?\s*''\s*:\s*'\s*⚠ ยังไม่ผูกไลน์'/.test(code) && /จะไม่ขึ้นในหน้าเช็คชื่อ/.test(code),
+  assert.ok(/ref_line_id\s*\?\s*''\s*:\s*(?:tr\()?["']\s*⚠ ยังไม่ผูกไลน์["']/.test(code) && /จะไม่ขึ้นในหน้าเช็คชื่อ/.test(code),
     '\n\n❌ Register.jsx ไม่เตือนตอนเลือกกลุ่มที่ยังไม่ผูกไลน์ผลิต\n'
     + '   ทำไมห้าม: ref_line_id ว่าง ⇒ line_id = null ⇒ พนักงานใหม่ไม่ขึ้นหน้าเช็คชื่อ เงียบสนิท\n'
     + '              (เคสจริง 05/10 PD2 35 คน — /operator เตือนแล้ว หน้าลงทะเบียนต้องเตือนด้วย)\n');
@@ -3681,7 +4173,7 @@ test('🛡️ /mtn-repair: ถังสังเคราะห์ของแ�
 /* ── ใบเบิกวัตถุดิบ: ตัดสต็อกครั้งเดียวต่อใบ ไม่ว่ากด "จ่าย" ก่อนหรือ "ปิดล็อต" ก่อน (06/10) ──
    เดิม "จ่ายวัตถุดิบ" เปลี่ยนแค่สถานะ แล้วปิดล็อตตัดเฉพาะใบ pending ⇒ จ่ายก่อนปิด = วัตถุดิบไม่เคยลด */
 test('🛡️ /heijunka: "จ่ายวัตถุดิบ" ต้องเขียน consume · ปิดล็อตต้อง claim ใบ pending ก่อนตัด', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const code = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   const issue = code.slice(code.indexOf('const issueRaw'), code.indexOf('const issueRaw') + 3000);
   assert.ok(/from\('line_stock_transactions'\)\.insert/.test(issue) && /type: 'consume'/.test(issue),
     '\n\n❌ issueRaw ไม่ตัดสต็อกวัตถุดิบแล้ว — จ่ายก่อนปิดล็อต = สต็อกวัตถุดิบไม่ลด (ปิดล็อตตัดเฉพาะใบ pending)\n');
@@ -3718,7 +4210,7 @@ test('🛡️ BOM: ปุ่มเปิดใบลูกต้องตัด�
    เงียบสนิท: ไม่มี error ไม่มี toast ไม่มีอะไรบนจอบอกว่ากดไปเจอใบผิด
    ⇒ `selProduct` ต้องมาจาก `products` (= dr_products) เท่านั้น                        */
 test('🛡️ /products BOM: openSheetOfMat ต้องค้นจาก products (dr_products) ไม่ใช่ items (bom_items)', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const code = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   const i = code.indexOf('const openSheetOfMat');
   assert.ok(i > 0, '\n\n❌ หา openSheetOfMat ใน ProductMaster.jsx ไม่เจอ — เปลี่ยนชื่อแล้วต้องอัปเดตด่านนี้\n');
   const fn = code.slice(i, i + 900);
@@ -3736,7 +4228,7 @@ test('🛡️ /products BOM: openSheetOfMat ต้องค้นจาก produ
    ใบพาร์ท ตอบ "พาร์ทนี้ประกอบจากอะไร" (คอยล์ 50027969) — **ถูกทั้งคู่ ไม่ใช่ขัดกัน**
    เทียบรวม = เตือนผิด 5 คู่จาก 19 (26%) · สัญญาณหลอกทำให้คนเลิกเชื่อคำเตือนทั้งจอ        */
 test('🛡️ /products BOM: ต้องส่ง isOpSheet ให้ BomTreeView (ไม่งั้นเตือนผิดที่ใบขั้นงาน)', () => {
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   assert.ok(/isOpSheet=\{/.test(page),
     '\n\n❌ ProductMaster ไม่ส่ง `isOpSheet` ให้ BomTreeView\n'
     + '   ผล: ใบขั้นงานจะขึ้น "⚠️ ต่างกัน N รายการ" ทั้งที่ 2 ใบตอบคนละคำถาม (เตือนผิด 5 คู่จาก 19)\n');
@@ -3860,7 +4352,7 @@ test('🛡️ LinePartCallPanel: ยกเลิกได้แค่ใบ hold
    ทั้งที่ `downtime_logs.call_mtn_team` เก็บ 'jig_maintenance' ไว้ตั้งแต่ตอนกดแล้ว            */
 test('🛡️ Andon/ไซเรน: ต้องดึง call_mtn_team มาด้วย (ไม่งั้นจอบอกไม่ได้ว่าเรียกทีมไหน)', () => {
   for (const f of ['src/components/MtnAndonBoard.jsx', 'src/components/DowntimeSiren.jsx']) {
-    const code = readFileSync(join(ROOT, f), 'utf8');
+    const code = readSrc(f);
     assert.ok(/\.select\([^)]*call_mtn_team/s.test(code),
       `\n\n❌ ${f} ไม่ได้ select 'call_mtn_team'\n`
       + '   ทำไมสำคัญ: เป็นช่องเดียวที่บอกว่า "ฝ่ายผลิตกดเรียกทีมไหน"\n'
@@ -3887,7 +4379,7 @@ test('🛡️ Andon: call_mtn_team (ของจริง) ต้องชนะ
 /* ── คิว rack / บรรจุภัณฑ์ ห้ามโหลด "ล่าสุด N ใบ ไม่กรองสถานะ" (06/10 · ช่องโหว่สโตร์ข้อ 7) ── */
 test('🛡️ rack_requests / packaging_withdrawal_requests: คิวต้องโหลดใบค้างครบผ่าน openPlusHistory', () => {
   for (const f of ['src/pages/HeijunkaKanban.jsx', 'src/pages/RackCenter.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     assert.ok(!/from\('(?:rack_requests|packaging_withdrawal_requests)'\)\.select\('\*'\)\.order\([^)]*\)\.limit\(/.test(code),
       `\n\n❌ ${f} โหลดคิว rack/บรรจุภัณฑ์แบบ order().limit() ไม่กรองสถานะ — ใบค้างเก่าหลุดจากจอเมื่อใบโตขึ้น\n`
       + '   แก้ยังไง: openPlusHistory(ใบค้าง, ประวัติ, N, คอลัมน์เวลา) จาก src/utils/fetchByIds.js\n');
@@ -4088,7 +4580,7 @@ test('🛡️ mo-print-needs-comments — ใบพิมพ์ MO ทั้ง 
 
 test('🛡️ daily-am-single-loader — จอ AM รายวัน (DailyPM · FactoryMap) ต้องอ่านผ่าน lib/dailyAmBoard.js ห้ามคิวรี inspections/คิดกะเอง', () => {
   for (const f of ['src/pages/DailyPM.jsx', 'src/pages/FactoryMap.jsx']) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     assert.ok(/from ['"]\.\.\/lib\/dailyAmBoard['"]/.test(src),
       `\n\n❌ ${f} ไม่ได้ import lib/dailyAmBoard — สถานะ AM รายวันต้องมาจาก loader กลางตัวเดียว\n`
       + '   ที่มา 2026-10-08: ผังรวมโรงงานอ่าน AM จาก pm_plans.next_due_date ขณะที่แผน AM รายวันเป็น run_day (null)\n'
@@ -4163,7 +4655,7 @@ test('📑 csv-export-via-csvDoc — สร้างไฟล์ CSV ต้อ�
 /* ── ตารางมอนิเตอร์ใช้หัวคอลัมน์/วันเริ่มชุดเดียว (08/10 · user "หัวตาราง/การกรอง/วันเริ่ม ให้ทิศทางเดียวกัน") ── */
 test('🛡️ MonitorBoardGrid + RundownStock: หัวคอลัมน์ช่วงเวลาผ่าน utils/periodHead.js · บอร์ดเปิดมาที่วันนี้', () => {
   for (const f of ['src/components/MonitorBoardGrid.jsx', 'src/pages/RundownStock.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     assert.ok(/from '\.\.\/utils\/periodHead'/.test(code) && /periodHead\(/.test(code),
       `\n\n❌ ${f} เขียนป้ายหัวคอลัมน์เอง — ต้องใช้ periodHead() (ป้าย/วันนี้/สี ชุดเดียวทุกตาราง)\n`);
     assert.ok(!/const dayLabel\s*=/.test(code), `\n\n❌ ${f} กลับไปมี dayLabel ของตัวเองอีกแล้ว\n`);
@@ -4560,7 +5052,7 @@ test('🛡️ ojt-approver-self-sign-only — ช่องลายเซ็น�
 
 
 test('🛡️ approve-needs-confirm-4m — ปุ่มอนุมัติ 4M (SV) ต้องถามยืนยันก่อนเขียน DB', () => {
-  const src = readFileSync(join(ROOT, 'src/pages/Report.jsx'), 'utf8');
+  const src = readReport();
   const i = src.indexOf('const handleApprove = async');
   assert.ok(i > 0, '\n\n❌ หา `handleApprove` ใน Report.jsx ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้ด้วย\n');
   const body = src.slice(i, i + 3000);
@@ -4572,11 +5064,11 @@ test('🛡️ approve-needs-confirm-4m — ปุ่มอนุมัติ 4M 
   assert.ok(cAt > 0 && uAt > 0 && cAt < uAt,
     '\n\n❌ `handleApprove` (อนุมัติ 4M) เขียน DB โดยไม่ถามยืนยันก่อน\n'
     + '   ทำไมห้าม: ชื่อคนกดไปอยู่บนใบ · compare-and-swap = กดคืนเองไม่ได้ ต้องให้คนตีกลับ\n'
-    + '   แก้ยังไง: `if (!confirmSign({ what, docLabel, orderNo, actor, as, effect })) return;`\n'
+    + '   แก้ยังไง: `if (!await confirmSign({ what, docLabel, orderNo, actor, as, effect })) return;`\n'
     + '   ⚠️ ขั้น QA ไม่ต้องถามซ้ำ (มี modal แนบรูป) · ตีกลับไม่ต้อง (ต้องพิมพ์เหตุผล)\n');
 
   /* ของกลางต้องเป็นตัวเดียวกับที่ใบ MO ใช้ — ห้ามเขียนข้อความยืนยันเองในหน้า */
-  assert.ok(/from '\.\.\/utils\/signConfirm'/.test(src),
+  assert.ok(/from '(?:\.\.\/)+utils\/signConfirm'/.test(src),
     '\n\n❌ `Report.jsx` ไม่ได้ใช้ของกลาง `utils/signConfirm.js`\n'
     + '   ข้อความยืนยันต้องบอกครบ 3 อย่างเสมอ (อนุมัติอะไร · ใบไหน · ในนามใคร) — ห้ามเขียนเองในหน้า\n');
 });
@@ -4592,7 +5084,7 @@ test('🛡️ mtn-approve-needs-confirm — ปุ่มเซ็น/อนุ�
   assert.ok(cAt > 0 && uAt > 0 && cAt < uAt,
     '\n\n❌ `signApproval` เขียน DB โดยไม่ถามยืนยันก่อน (หรือถามหลังเขียนไปแล้ว)\n'
     + '   ทำไมห้าม: ลายเซ็นผู้จัดการเป็น one-way — เซ็นพลาดแล้วเจ้าตัวปลดเองไม่ได้\n'
-    + '   แก้ยังไง: `if (!confirmSign({ what, orderNo, actor, as })) return;` ก่อน `.update(`\n');
+    + '   แก้ยังไง: `if (!await confirmSign({ what, orderNo, actor, as })) return;` ก่อน `.update(`\n');
 
   /* ② ขั้นที่เป็นการเซ็น/อนุมัติใน StepModal — ต้องถามผ่านทะเบียน stage ไม่ใช่ไล่เช็คเลขขั้นเอง */
   assert.ok(/needsSignConfirm\s*\(/.test(src) && /confirmSign\s*\(/.test(src),
@@ -4790,8 +5282,7 @@ test('🛡️ session-produced-qty-single-source — ห้ามรวมยอ
    แถวเดียวกันจะขัดแย้งกันเอง: actual_qty 1,000 แต่ %P คิดจาก 1,100
    (วัดจริง ก.ย. 2026: 26 กะ · 885 ชิ้น ที่ actual_qty ต่ำกว่าผลรวมใบผลิตจริง) */
 test('🛡️ oee-restamp-needs-qty — ทุก payload ที่เขียน oee_a ต้องเขียน actual_qty ด้วย', () => {
-  const file = join(ROOT, 'src/pages/DailyReport.jsx');
-  const code = stripComments(readFileSync(file, 'utf8'));
+  const code = stripComments(readDaily());
   const bad = [];
   /* ข้าม payload ของ Telegram (`notifyProdClose({...})`) — มันแค่ "ส่งข้อความ" ไม่ได้เขียนลงฐาน
      (ใช้คีย์ `total_qty` ไม่ใช่ `actual_qty` โดยตั้งใจ) ⇒ ไม่เกี่ยวกับกฎนี้ */
@@ -5169,7 +5660,7 @@ test('🛡️ no-shadow-candelete — ห้ามประกาศตัวแ
    เคสจริง: ใบ 20058495 ว่าง · ใบ FG 10086024 กรอก 20058498 ไว้ใต้มันแล้ว
    ⇒ ต้องถามด้วย `sheetsWithKidsOf()` (buildBomIndex) ก่อนจะประกาศว่าไม่มีลูก          */
 test('🛡️ /products BOM: ใบว่างต้องเช็ค sheetsWithKidsOf ก่อนขึ้น "ยังไม่มีพาร์ทย่อย"', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const code = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   assert.ok(/sheetsWithKidsOf/.test(code),
     '\n\n❌ ProductMaster ไม่ได้ถาม `sheetsWithKidsOf` แล้ว\n'
     + '   ทำไมผิด: `items.length === 0` = ใบนี้ว่าง ไม่ได้แปลว่าพาร์ทนี้ไม่มีลูก\n'
@@ -5194,7 +5685,7 @@ test('🛡️ /products BOM: ใบว่างต้องเช็ค sheetsWi
    🔴 "ไปช่วย ≠ นับเป็นกำลังคน" คุมด้วยเทสพฤติกรรมใน `manpowerBoard.test.mjs` (ช่องว่าง/ตัวนับห้ามขยับ) */
 test('🛡️ manpower-flex-reference-only — จอบอร์ดกำลังคนห้ามย้ายสังกัด/แก้ cost center ของคน', () => {
   for (const f of ['src/pages/ManpowerBoard.jsx', 'src/components/ManpowerBoardSetup.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     assert.ok(!/from\(\s*['"]employees['"]\s*\)\s*\.\s*(update|upsert|insert|delete)/.test(code),
       `\n\n❌ ${f} เขียนทะเบียนพนักงาน — บอร์ดนี้อ่านอย่างเดียว\n`
       + '   ย้ายสังกัด = cost center ของคนเปลี่ยน (11/12 แผนกมี cc ของตัวเอง) ⇒ activity rate ทุกจอเพี้ยน\n'
@@ -5207,7 +5698,7 @@ test('🛡️ manpower-flex-reference-only — จอบอร์ดกำลั
     '\n\n❌ buildManpowerBoard ไม่ได้ตั้ง flexUnits เป็น optional default [] — ไม่ส่งแล้วต้องได้พฤติกรรมเดิมเป๊ะ\n');
   assert.ok(/flexFrom/.test(util),
     '\n\n❌ การ์ดคนวิ่งข้ามแผนกไม่ติดธง flexFrom — จอจะแยกไม่ออกว่าใครเป็นคนของแผนกจริง\n');
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ManpowerBoard.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ManpowerBoard.jsx'));   // รวมไฟล์ที่แตกออก (07/12)
   assert.ok(/buildManpowerBoard\(\{[^}]*flexUnits/.test(page),
     '\n\n❌ หน้าบอร์ดไม่ส่ง flexUnits เข้า buildManpowerBoard — ทะเบียนมีข้อมูลแต่จอไม่โชว์ (ตายเงียบ)\n');
 
@@ -5232,8 +5723,8 @@ test('🛡️ manpower-flex-reference-only — จอบอร์ดกำลั
    ตั้ง pair_mat_no ก่อนชุบ↔หลังชุบ (คนละไลน์) ⇒ Daily Report เด้ง MAT คู่ให้ใบถัดไป → 12 ใบลงเป็นเลขหลังชุบทั้งกะ
    ด่าน: จุดตั้งคู่ (Product Master) + จุดผูกคู่ตอนเปิดใบ (Daily Report) ต้องผ่าน pairBlockReason() */
 test('🛡️ pair-same-line — ตั้งคู่/ผูกคู่ RH/LH ต้องผ่าน pairBlockReason()', () => {
-  const pm = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const pm = stripComments(readSrc('src/pages/ProductMaster.jsx'));
+  const dr = stripComments(readDaily());
   assert.match(pm, /pairBlockReason\(/, 'ProductMaster ต้องเช็ค pairBlockReason ก่อนบันทึก pair_mat_no');
   assert.match(dr, /pairBlockReason\(/, 'DailyReport ต้องเช็ค pairBlockReason ก่อนผูกคู่/เด้ง MAT คู่');
   assert.doesNotMatch(dr, /const partnerMatNo = products\.find\([^)]*\)\?\.pair_mat_no/, 'ห้ามอ่าน pair_mat_no ตรงๆ เป็น partnerMatNo โดยไม่ผ่านด่าน');
@@ -5241,7 +5732,7 @@ test('🛡️ pair-same-line — ตั้งคู่/ผูกคู่ RH/LH 
 
 test('🛡️ pm-checkpoint-copy-via-util — คัดลอกจุดตรวจต้องผ่าน checkpointCopyRow() (ล้างหมุดเมื่อข้ามเครื่อง)', () => {
   const rel = 'src/lib/pmChecklists.js';
-  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  const code = stripComments(readSrc(rel));
   const bad = [];
   /* แตก cp ด้วยมือ (`({ id, created_at, ... checklist_id, ...rest })`) = ข้ามกฎล้างหมุด ⇒ หมุดผูกรูปเครื่องต้นทางกลับมา */
   if (/\(\s*\{\s*id\s*,\s*created_at[^}]*\.\.\.rest\s*\}\s*\)/.test(code)) bad.push(rel + ' (แตกแถวจุดตรวจด้วยมือ)');
@@ -5254,7 +5745,7 @@ test('🛡️ pm-checkpoint-copy-via-util — คัดลอกจุดตร�
 
 test('🛡️ pm-check-stale-guard — ใบตรวจ PM บันทึกได้เฉพาะเมื่อจุดตรวจเป็นของเครื่องที่เปิดอยู่', () => {
   const rel = 'src/pages/PMCheckData.jsx';
-  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  const code = stripComments(readSrc(rel));
   const bad = [];
   if (!/loadReqRef\.current/.test(code)) bad.push('ไม่มี loadReqRef (request id ของการโหลดเครื่อง)');
   const save = code.slice(code.indexOf('const handleSave'), code.indexOf('const handleSave') + 900);
@@ -5284,11 +5775,11 @@ test('🛡️ die-pps-no-guess-one — ชิ้น/จังหวะต้อ�
   /* หน้าไหนจะคิด shot ต้องขอค่าผ่าน ppsOf ห้ามหยิบคอลัมน์ดิบไปหาร
      08/11: สูตร shot ของแม่พิมพ์ย้ายไป src/utils/dieUsage.js (คิดย้อนตามสาย) — ตัวนั้นต้องเรียก ppsOf (โหมด legacy) */
   for (const rel of ['src/utils/dieUsage.js']) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     if (!/ppsOf\s*\(/.test(code)) bad.push(rel + ' (ไม่เรียก ppsOf)');
   }
   for (const rel of ['src/components/PmUsageBoard.jsx', 'src/utils/dieUsage.js']) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     if (/piecesToShots\s*\([^)]*\.pieces_per_stroke/.test(code))
       bad.push(rel + ' (ส่งคอลัมน์ดิบเข้า piecesToShots — ข้ามการถอยชั้น)');
   }
@@ -5369,7 +5860,7 @@ test('🛡️ die-set-two-mats — หาแม่พิมพ์ของพา
   if (!/n >= 2 \? n : null/.test(util)) bad.push('src/utils/dieSetMats.js (suggestPps เสนอค่าต่ำกว่า 2 แล้ว = เดาแทนหน้างาน)');
 
   for (const rel of ['src/components/ProdLotPlanner.jsx', 'src/components/DieLayout.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     if (!/die(SetMats|MakesMat|SetsForMat)\s*\(/.test(code)) bad.push(rel + ' (ไม่เรียกของกลาง)');
     /* เทียบช่องแรกตรงๆ กับตัวแปรชุดแม่พิมพ์ = ตกฝั่งที่ลงช่อง 2 */
     if (/\bd(ie(Set)?)?\.mat_no\s*===/.test(code)) bad.push(rel + ' (เทียบ die.mat_no === ตรงๆ)');
@@ -5379,7 +5870,7 @@ test('🛡️ die-set-two-mats — หาแม่พิมพ์ของพา
   /* ⚠️ ตรวจ "รายบรรทัด" ไม่ใช่ `update\([^)]*pairHint` — payload มักถูกประกอบไว้ก่อนแล้วส่งเป็นตัวแปร
      (`update(payload)`) ⇒ ด่านแบบดูในวงเล็บจะหลุดทุกครั้ง (เจอตอนยิงทดสอบด่านนี้เอง 15/10) */
   for (const rel of ['src/pages/DieRegistry.jsx', 'src/utils/dieSetMats.js']) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     for (const line of code.split('\n')) {
       if (!/pairHint/.test(line)) continue;
       if (/\b(pieces_per_stroke|pair_mat_no|shot_total)\b/.test(line))
@@ -5547,12 +6038,13 @@ test('🛡️ inspection-setup-shared — จอตั้งค่าจุด�
   const need = ['InspectEditorModal', 'PinWorkspace', 'PointCardShell', 'usePointJump', 'SpinAnnotator'];
   const bad = [];
   for (const [f, who] of Object.entries(files)) {
-    const code = readFileSync(join(ROOT, f), 'utf8');
+    const code = readSrc(f);
     for (const n of need) if (!new RegExp(`import\\s+${n}\\b`).test(code)) bad.push(`${who} (${f}) ไม่ได้ใช้ ${n}`);
   }
   // ฝั่งตรวจ: รูปโคลสอัพเปิดด้วยตัวกลางเดียวกันทั้ง PM/QA (15/10)
   for (const f of ['src/pages/PMCheckData.jsx', 'src/components/QaCheckSheet.jsx', 'src/components/QaPieceStepper.jsx']) {
-    if (!/from '\.{1,2}\/(components\/)?inspect\/PointZoom'/.test(readFileSync(join(ROOT, f), 'utf8'))) bad.push(`${f} ไม่ได้ใช้ PointZoom/PointThumb (รูปจุดตอนตรวจ)`);
+    // (\.{1,2}\/)+ = รับไฟล์ในโฟลเดอร์ย่อยของหน้าที่แตกแล้วด้วย (../../components/… · 07/12)
+    if (!/from '(\.{1,2}\/)+(components\/)?inspect\/PointZoom'/.test(readSrc(f))) bad.push(`${f} ไม่ได้ใช้ PointZoom/PointThumb (รูปจุดตอนตรวจ)`);
   }
   // หน้า QA ห้ามกลับไปแก้จุดตรวจเอง (เขียน qa_inspection_items ตรง) — ต้องผ่านโมดัลกลาง
   const qa = stripComments(readFileSync(join(ROOT, 'src/pages/QAInspectionSetup.jsx'), 'utf8'));
@@ -5562,10 +6054,10 @@ test('🛡️ inspection-setup-shared — จอตั้งค่าจุด�
   /* 🧮 จุดคำนวณ A − B (19/10): ใบตรวจต้องเติมค่าผ่านตัวกลาง · ตั้งค่าใช้ช่องกลางเดียวกัน
      (คิดเองในหน้า = PM/QA คิดคนละแบบ · ไม่เติม = คนตรวจต้องพิมพ์ผลต่างเอง หรือใบค้างกรอกไม่ครบ) */
   for (const [f, fn] of [['src/pages/PMCheckData.jsx', 'pmCalcResults'], ['src/components/QaPieceStepper.jsx', 'qaCalcDraft']]) {
-    if (!new RegExp(`\\b${fn}\\(`).test(readFileSync(join(ROOT, f), 'utf8'))) bad.push(`${f} ไม่ได้เติมค่าจุดคำนวณผ่าน ${fn}()`);
+    if (!new RegExp(`\\b${fn}\\(`).test(readSrc(f))) bad.push(`${f} ไม่ได้เติมค่าจุดคำนวณผ่าน ${fn}()`);
   }
   for (const f of ['src/pages/PMSetup.jsx', 'src/components/QaPointsEditor.jsx']) {
-    if (!/import\s+CalcFormulaField\b/.test(readFileSync(join(ROOT, f), 'utf8'))) bad.push(`${f} ไม่ได้ใช้ CalcFormulaField (ช่องตั้งสูตรกลาง)`);
+    if (!/import\s+CalcFormulaField\b/.test(readSrc(f))) bad.push(`${f} ไม่ได้ใช้ CalcFormulaField (ช่องตั้งสูตรกลาง)`);
   }
   const cp = stripComments(readFileSync(join(ROOT, 'src/lib/qaPointsCopy.js'), 'utf8'));
   if (!/qaItemCopyRow\(/.test(cp)) bad.push('lib/qaPointsCopy.js ไม่ได้สร้างแถวผ่าน qaItemCopyRow()');
@@ -5631,8 +6123,13 @@ test('🛡️ write-scope-layer — ด่าน "แก้ข้ามหน่
 
   /* ชั้น context — ถ้า `allUnits` หลุดจาก UserContext ทุกจอจะเห็นเป็น undefined = บล็อกหมด/เปิดหมดแล้วแต่จุด */
   const app = stripComments(readFileSync(join(ROOT, 'src/App.jsx'), 'utf8'));
-  if (!/allUnits:\s*can\('scope',\s*'all_units'/.test(app))
-    bad.push("src/App.jsx (UserContext ไม่ได้ส่ง allUnits)");
+  /* 13/11: ใบผ่านข้ามหน่วยเป็น **รายคน** (profiles.all_units ∪ มอบหมาย scope_depth='all') — ห้ามกลับไปอ่านจากคีย์ของ role */
+  if (!/allUnits:\s*userRole === 'admin' \|\| userAllUnits === true/.test(app))
+    bad.push("src/App.jsx (UserContext ไม่ได้ส่ง allUnits จาก profiles.all_units)");
+  if (/allUnits:\s*can\('scope',\s*'all_units'/.test(app))
+    bad.push("src/App.jsx (allUnits กลับไปอ่านจากคีย์ role scope:all_units — ขัดกฎ role ≠ ขอบเขต 13/11)");
+  if (!/writeUnits:\s*userWriteUnits/.test(app))
+    bad.push("src/App.jsx (UserContext ไม่ได้ส่ง writeUnits — writeUnitsOf จะเหลือแค่บ้าน มอบหมายไม่ขยายการแก้)");
 
   /* 💰 19/10 — สลับ 20 จอมาใช้แกน Cost Center: สลับที่ `writeScope.js` ที่เดียว
      ⇒ จอที่เรียกด่านต้อง **ส่ง `respCostCenters` + `scopeIdx` มาใน ctx** ไม่งั้นจอนั้นค้างอยู่
@@ -5693,7 +6190,8 @@ test('🛡️ lpa-stale-draft-guard — ใบตรวจ/แผน LPA ต้�
 
   const lpa = stripComments(readFileSync(join(ROOT, 'src/pages/LayerProcessAudit.jsx'), 'utf8'));
   // ชั้น ① — ทิ้งคำตอบที่มาช้า (loadMonth · loadQuarter 2 จุด · ใบร่าง)
-  const drops = (lpa.match(/(?:monthKeyRef|draftKeyRef)\.current !== key/g) || []).length;
+  // 23/11: แผนไตรมาสผูกคีย์ "ไตรมาส" (quarterKeyRef) แทนเดือน — เลือกเดือนในไตรมาสเดิมต้องไม่โหลดทับ (P1)
+  const drops = (lpa.match(/(?:monthKeyRef|draftKeyRef|quarterKeyRef)\.current !== key/g) || []).length;
   if (drops < 4) bad.push(`LayerProcessAudit.jsx (ด่านทิ้งคำตอบที่มาช้าเหลือ ${drops} จุด — ต้องมีทุก loader ที่ setState หลัง await)`);
   if (!/setDraft\(\{ key, id: existing\.id/.test(lpa) || !/setDraft\(\{ key, id: null/.test(lpa))
     bad.push('LayerProcessAudit.jsx (ใบร่างไม่ได้พก key ของตัวเอง ⇒ ด่านชั้น 2 เช็คไม่ได้)');
@@ -5704,7 +6202,7 @@ test('🛡️ lpa-stale-draft-guard — ใบตรวจ/แผน LPA ต้�
     ['saveAudit', /const saveAudit = async \(\) => \{[\s\S]{0,200}?draftMismatch\(\)/],
     ['deleteAudit', /const deleteAudit = async \(\) => \{[\s\S]{0,200}?draftMismatch\(\)/],
     ['savePlan', /const savePlan = async \(\) => \{[\s\S]{0,200}?monthMismatch\(/],
-    ['saveQuarter', /const saveQuarter = async \(\) => \{[\s\S]{0,200}?monthMismatch\(/],
+    ['saveQuarter', /const saveQuarter = async \(\) => \{[\s\S]{0,200}?isStale\(qLoadedKey, quarterKey\)/],
   ]) {
     if (!re.test(lpa)) bad.push(`LayerProcessAudit.jsx (${fn} ไม่ได้เช็คว่าของบนจอเป็นของที่เลือกอยู่ก่อนเขียน)`);
   }
@@ -5780,7 +6278,7 @@ test('🛡️ session-no-hard-delete — ห้ามจอไหน delete prod
       bad.push(`${relative(ROOT, f)} (delete production_sessions)`);
   }
   /* ฝั่งจอต้องยังมีทางทำโมฆะอยู่จริง — ถอดปุ่มลบแล้วไม่เหลืออะไรให้ทำ = กะค้างเต็มจอ */
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const dr = stripComments(readDaily());
   for (const fn of ['handleVoidSession', 'handleVoidEmptySession', 'voidEmpty']) {
     if (!new RegExp(`const ${fn} = async`).test(dr)) bad.push(`DailyReport.jsx (ไม่มี ${fn} — ทางทำโมฆะหายไป)`);
   }
@@ -5907,7 +6405,7 @@ test('🔒 ฝั่งงาน (actorSide) — เทียบผ่าน sid
 
   /* ทุกที่ที่ถามฝั่ง ต้องบอกด้วยว่าทีมไหนเป็น AM ไม่งั้น 'both' ไม่มีทางเกิด = แก้แล้วเหมือนไม่ได้แก้ */
   for (const f of ['src/components/MyQueuePanel.jsx', 'src/pages/MtnRepair.jsx']) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     const calls = src.match(/actorSideOf\(\{[^}]*\}\)/g) || [];
     for (const c of calls) if (!/isAm\s*:/.test(c)) bad.push(`${f} (actorSideOf ไม่ได้ส่ง isAm)`);
   }
@@ -6022,7 +6520,7 @@ test('🗑️ ทะเบียนข้อความ (SimpleMasterPanel) ต
   /* ทะเบียนที่ปลายทางเก็บเป็น "ข้อความ" ไม่ผูก FK ⇒ ลบแล้วไม่มีใครเตือน — ต้องมีด่านทุกตัว
      (cost_centers ใช้ util เฉพาะของตัวเอง `costCenterRefs.js` ตั้งแต่ 06/10) */
   const MUST_GUARD = ['customers', 'suppliers', 'die_press_lines', 'die_op_types',
-                      'die_set_kinds', 'repair_wi_registry', 'cost_centers'];
+                      'die_set_kinds', 'repair_wi_registry', 'cost_centers', 'companies'];
 
   for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
     const src = stripComments(readFileSync(f, 'utf8'));
@@ -6072,7 +6570,7 @@ test('🛡️ lot-dest-from-rules — ปลายทางของล็อต
   if (/lotMats/.test(pr))   // stripComments แล้ว ⇒ เหลือแต่โค้ดจริง
     bad.push('partRefStock.js (ยังมีพารามิเตอร์ lotMats ค้าง — ไม่มีใครใช้ตัดสินคลังแล้ว)');
 
-  const hk = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   if (!/destLoc = inflowDestOf\(/.test(hk))
     bad.push('HeijunkaKanban.advanceLot (ไม่ได้หาคลังปลายทางจาก inflowDestOf)');
   if (/line_name:\s*lot\.source_line/.test(hk))
@@ -6156,11 +6654,11 @@ test('🛡️ qa-claims-scope-by-name — ตัวกรองขอบเข�
 test('🛡️ qa-doc-cancelled-not-open — ตัวนับ NCR/เคลมค้างต้องผ่าน qaDocStatus', () => {
   const bad = [];
   for (const f of ['src/components/QaClaims.jsx', 'src/pages/DeptDashboard.jsx']) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     if (/\.status\s*!==\s*'closed'/.test(src) && f.endsWith('QaClaims.jsx')) bad.push(`${f}: status !== 'closed'`);
     if (/claims\.filter\(\s*c\s*=>\s*c\.status\s*!==\s*'closed'/.test(src)) bad.push(`${f}: claims.filter(status !== 'closed')`);
   }
-  const qc = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc = stripComments(readSrc('src/pages/QualityControl.jsx'));
   if (/from\('qa_ncr'\)[^;]*\.neq\('status',\s*'closed'\)/.test(qc)) bad.push("QualityControl.jsx: qa_ncr .neq('status','closed')");
   assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n   ') + '\n   ใช้ isOpenQaDoc() / QA_DONE_IN จาก utils/qaDocStatus.js\n');
 });
@@ -6168,7 +6666,7 @@ test('🛡️ qa-doc-cancelled-not-open — ตัวนับ NCR/เคลม�
 /* ── 👁 หน้า /qa ห้ามเขียนกฎขอบเขตที่เห็นเอง (2026-10-19) — ใช้ qaViewScope() (ห่อ scopedLineNames) ──
    เดิมเขียนเอง 3 ชุด ⇒ ส่วนงานที่ไม่มีไลน์ผลิต (QA) ได้ 0 ไลน์ = ทุกแท็บว่าง */
 test('🛡️ qa-view-scope-shared — QualityControl ใช้ qaViewScope ไม่กรอง inSectionScope เอง', () => {
-  const qc = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc = stripComments(readSrc('src/pages/QualityControl.jsx'));
   assert.ok(!/inSectionScope\(/.test(qc), 'QualityControl.jsx กรองขอบเขตเองด้วย inSectionScope — ใช้ qaViewScope()');
   assert.ok(/qaViewScope\(/.test(qc), 'QualityControl.jsx ต้องใช้ qaViewScope()');
 });
@@ -6198,7 +6696,7 @@ test('🛡️ tv-fit-no-compound-zoom — DisplayRotator ห้ามคิด t
 test('🔕 เขียน call_mtn = true ต้องเติม call_mtn_team ด้วย (ไม่งั้นไซเรนดังข้ามทีม)', () => {
   const bad = [];
   for (const f of ['src/pages/DailyReport.jsx', 'src/pages/MtnRepair.jsx']) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     /* ดูทีละ update ที่ตั้ง call_mtn เป็น true — ต้องมี call_mtn_team อยู่ใน object เดียวกัน */
     for (const m of src.match(/\{[^{}]*call_mtn:\s*true[^{}]*\}/g) || []) {
       if (!/call_mtn_team/.test(m)) bad.push(`${f} (${m.replace(/\s+/g, ' ').slice(0, 70)}…)`);
@@ -6273,7 +6771,7 @@ test('📲 MobilePushPrompt — ต้องถูก mount ใน layout · ม
    ด่านนี้กัน: ถอดแท็บออก · กลับไปนับกองจากชุดที่ถูกตัด · เทียบ `status === 'qa'` ดิบแทน moWaitMeta */
 test('🔧 ใบซ่อมรอ QA — ต้องมีแท็บใน /qa · นับกองจากชุดเต็ม · ตัดสินขั้นด้วย moWaitMeta', () => {
   const bad = [];
-  const qc    = stripComments(readFileSync(join(ROOT, 'src/pages/QualityControl.jsx'), 'utf8'));
+  const qc    = stripComments(readSrc('src/pages/QualityControl.jsx'));
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/QaMoPending.jsx'), 'utf8'));
   const queue = stripComments(readFileSync(join(ROOT, 'src/utils/myQueue.js'), 'utf8'));
   const mq    = stripComments(readFileSync(join(ROOT, 'src/components/MyQueuePanel.jsx'), 'utf8'));
@@ -6326,7 +6824,7 @@ test('🛡️ break-anchor-needs-shift-end — จุดที่กรอบ �
   ];
   const bad = [];
   for (const [rel, what, re] of NEED) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     const m = code.match(re);
     if (!m) { bad.push(`${rel} — หาบล็อก ${what} ไม่เจอ (ย้าย/เปลี่ยนชื่อแล้ว? อัพเดทด่านนี้ด้วย)`); continue; }
     if (!/shiftEndMs/.test(m[0])) bad.push(`${rel} — ${what} ไม่ได้ส่ง shiftEndMs`);
@@ -6450,7 +6948,7 @@ test('🛡️ break-line-rules-single-entry — ข้อยกเว้นเ�
           และไลน์ที่ตั้ง 5ส. 10 นาที ถูกวาดเป็น 20 นาที = จอบอกเวลาพักผิดจากที่ไลน์ตั้งไว้ */
   const BOARDS = ['src/pages/Dashboard.jsx', 'src/pages/Management.jsx', 'src/pages/HeijunkaKanban.jsx'];
   for (const rel of BOARDS) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     // (ก) ห้ามจับคู่นโยบายจากเวลาเอง — ชื่อพักต้องมาจาก `band.policies` ที่ breakBandsIn ติดมา
     if (/half\.hours\.indexOf\(\s*Number\(\s*String\(\s*bp\.start_time/.test(code))
       bad.push(`${rel} — ห้ามหานโยบายของแถบพักด้วยการจับคู่ start_time เอง (ใช้ band.policies จาก halfDayBreakBands)`);
@@ -6515,7 +7013,7 @@ test('🛡️ limit-over-postgrest-cap — .limit(N > 1000) ต้องมี�
 test('🛡️ lpa-read-fail-not-missed — /lpa ต้องอ่าน error ของ lpa_audits แล้ว fail-closed', () => {
   const bad = [];
   const rel = 'src/pages/LayerProcessAudit.jsx';
-  const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  const code = stripComments(readSrc(rel));
   /* แกะ `{ data: x }` จาก Promise.all โดยไม่เก็บตัว result ไว้อ่าน error = กลืน error ตั้งแต่ต้นทาง */
   /* ตรวจเฉพาะก้อนที่ดึง `lpa_audits` — ก้อนอื่น (ทะเบียนคำถาม/ไลน์/โปรไฟล์) เป็นคนละเรื่อง */
   for (const m of code.matchAll(/const \[\{\s*data:[^\]]*\]\s*=\s*await Promise\.all\(\[/g)) {
@@ -6566,7 +7064,7 @@ test('🛡️ cc-scope-trigger-columns — คอลัมน์ให้สิ�
    ⌨️ และต้นเหตุของ "ใบขยะ" รอบนั้น = เครื่องสแกนยิงตอนแป้นค้างภาษาไทย (6 ใบใน 10 วินาที)
    ⇒ ช่องรับเลขใบต้องกรองอักษรไทยเสมอ (`utils/kbLayout.js`) */
 test('🛡️ carry-delete-restores-source — ลบใบยกยอดต้องคืนต้นทาง + ช่องสแกนต้องกันแป้นไทย', () => {
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const code = stripComments(readDaily());
   const bad = [];
 
   const del = code.match(/const handleDeleteProdOrder = async \([\s\S]*?\n  \};/);
@@ -6623,7 +7121,7 @@ test('🛡️ jspdf-needs-thai-font — ไฟล์ที่ new jsPDF ต้�
      · แผงตัวเลขฐาน KPI — ทางนำเข้า Excel ไม่เช็คสิทธิ์เลย (ด่านอยู่ในโมดัลชั้นเดียว) */
 test('🛡️ scope-layer-closed-screens — 4 จอที่ปิดรูชั้น ③ ต้องยังเช็คในฟังก์ชันที่เขียนจริง', () => {
   const bad = [];
-  const read = (rel) => stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  const read = (rel) => stripComments(readSrc(rel));
 
   /* ⚙️ manpower: หน้าแม่ต้องส่งผลด่านลงแผงลูก (ส่งแค่ "เปิดได้ไหม" = แผงลูกเขียนข้ามหน่วยได้) */
   const mb = read('src/pages/ManpowerBoard.jsx');
@@ -6664,7 +7162,8 @@ test('🛡️ scope-layer-closed-screens — 4 จอที่ปิดรูช
    ต่างจากด่าน `plant-registry-needs-perm-key` ข้างบน (ทะเบียนของกลางที่ไม่มีคอลัมน์หน่วยงาน
    ⇒ คีย์สิทธิ์เป็นด่านเดียวที่มีได้) — 2 ตารางนี้**บอกเจ้าของได้** จึงต้องเช็คขอบเขตจริง:
      · `dr_products.line_name` — CT คือฐานของ %P ทุกกะ · `is_active=false` = ไลน์เขาเปิดงานไม่ได้
-       เขียนได้จาก 4 ทาง: /products · /daily-report ⚙️ · /die-registry (ตั้งคู่ RH/LH) · /planner-sales (ผูก p_no)
+       เขียนได้จาก 3 ทาง: /products · /die-registry (ตั้งคู่ RH/LH) · /planner-sales (ผูก p_no)
+       (ทาง /daily-report ⚙️ ProductSetup ลบแล้ว 04/12 — ไม่มีทางเปิดจากจอตั้งแต่แยก /products)
        ⇒ ปิดทางเดียวไม่พอ **ต้องปิดทุกทาง** (ฝั่ง DR ไม่มี RLS ⇒ จอคือด่านเดียว)
      · `skill_definitions.scope_section` — "ลบสกิล" ลบคะแนนพนักงานทุกคน + requirement ทุกจุดงาน (กู้ไม่ได้)
    🔴 ทั้ง 2 ตารางต้องเช็ค **2 ฝั่ง** ตอนแก้ (แถวเดิม + ค่าที่กำลังจะเขียน) — กฎ "ย้ายของ" 19/10 */
@@ -6673,14 +7172,13 @@ test('🛡️ row-scope-dr-products-skills — ทุกทางเขียน
   const SCOPE = /pGuard\(|sdGuard\(|pWrite\(|sdWrite\(|canWriteLine\(|canWriteUnit\(/;
   const cases = [
     ['src/pages/ProductMaster.jsx', 'dr_products'],
-    ['src/pages/DailyReport.jsx',   'dr_products'],
     ['src/pages/DieRegistry.jsx',   'dr_products'],
     ['src/pages/PlannerSales.jsx',  'dr_products'],
     ['src/pages/operator.jsx',      'skill_definitions'],
   ];
   const bad = [];
   for (const [file, table] of cases) {
-    const code = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+    const code = stripComments(readSrc(file));
     const starts = [...code.matchAll(FN2)].map(m => m.index);
     const writes = [...code.matchAll(new RegExp(`from\\('${table}'\\)[\\s\\S]{0,200}?\\.(insert|update|upsert|delete)\\(`, 'g'))];
     assert.ok(writes.length > 0, `${file}: ไม่เจอคำสั่งเขียน ${table} — ด่านนี้ต้องแก้ตามโครงไฟล์ใหม่`);
@@ -6698,12 +7196,10 @@ test('🛡️ row-scope-dr-products-skills — ทุกทางเขียน
     }
   }
   /* 🔴 ด่าน "2 ฝั่ง": ตอนแก้ต้องเทียบทั้งแถวเดิมและไลน์/ส่วนงานปลายทาง */
-  const pm = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const pm = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   if (!/orig && !pGuard\(orig\.line_name/.test(pm) || !/pGuard\(form\.line_name/.test(pm))
     bad.push('src/pages/ProductMaster.jsx — handleSave ต้องเช็ค 2 ฝั่ง (orig.line_name + form.line_name)');
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
-  if (!/orig && !pGuard\(orig\.line_name/.test(dr) || !/pGuard\(form\.line_name/.test(dr))
-    bad.push('src/pages/DailyReport.jsx — ProductSetup.handleSave ต้องเช็ค 2 ฝั่ง');
+  /* (04/12) ProductSetup ใน /daily-report ถูกลบแล้ว — ไม่มีทางเปิดจากจอตั้งแต่แยก /products (06/2026) · ทางเขียน dr_products ทางเดียว = ProductMaster ข้างบน */
   const op = stripComments(readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8'));
   if (!/sdGuard\(sdOrig\?\.scope_section/.test(op) || !/sdGuard\(editingSkill\.scope_section/.test(op))
     bad.push('src/pages/operator.jsx — handleUpdateSkill ต้องเช็ค 2 ฝั่ง (แถวเดิม + ส่วนงานปลายทาง)');
@@ -6727,7 +7223,7 @@ test('🛡️ row-scope-dr-products-skills — ทุกทางเขียน
    ⇒ ด่านนี้ล็อกแค่ 2 ป้ายที่อยู่ในคอมโพเนนต์กลาง (ป้ายรายหน้าเป็นดุลพินิจ ตรวจด้วย stdsweep เอง) */
 test('stdsweep anchors — PageHeader/ReadOnlyNote ต้องคงป้ายจุดอ้างอิงไว้', () => {
   const bad = [];
-  const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+  const read = (rel) => readSrc(rel);
   if (!/data-ph-root\s*=/.test(read('src/components/PageHeader.jsx')))
     bad.push('src/components/PageHeader.jsx (หาย data-ph-root)');
   if (!/data-ro-note\s*=/.test(read('src/components/ReadOnlyNote.jsx')))
@@ -6785,7 +7281,7 @@ test('🛡️ home-unit-vs-view-scope — บ้านจริงมาจา�
       (= เคสที่ฟีเจอร์นี้มีไว้เพื่อโชว์) จะไม่มี CT = วางบนแกนเวลาไม่ได้สักใบ */
 test('🧾 plan-frame-on-heijunka — บอร์ด /management ต้องอ่านกรอบแผน + CT ต้องครอบ mat ของกรอบ', () => {
   const bad = [];
-  const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+  const read = (rel) => readSrc(rel);
   const mg = read('src/pages/Management.jsx');
 
   if (!/from\('production_plan_lots'\)/.test(mg))
@@ -6821,7 +7317,7 @@ test('🧾 plan-frame-on-heijunka — บอร์ด /management ต้อง�
    🔴 ถอดการแยก 2 กองออกเมื่อไหร่ = กลับไปบังคับกดทุกใบ = พฤติกรรมเดิมกลับมาทันที */
 test('🔁 close-auto-carry — ปิดกะต้องแยก "ยังไม่แตะ = ยกเอง" ออกจาก "ทำบางส่วน = คนตัดสิน"', () => {
   const bad = [];
-  const read = (rel) => stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  const read = (rel) => stripComments(readSrc(rel));
   const dr = read('src/pages/DailyReport.jsx');
 
   if (!/splitCloseOrders\(/.test(dr))
@@ -6862,7 +7358,7 @@ test('🔁 close-auto-carry — ปิดกะต้องแยก "ยัง�
    🔴 ห้ามกลับไปจำกัดด้วย "จำนวนกะ" — ต้องถามด้วย **สถานะ** (open/carry_over) ซึ่งถูกกว่าด้วย */
 test('📥 carry-debt-no-session-window — ของค้างต้องถามด้วยสถานะ ห้ามจำกัด "กี่กะล่าสุด"', () => {
   const bad = [];
-  const read = (rel) => stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+  const read = (rel) => stripComments(readSrc(rel));
   const dr = read('src/pages/DailyReport.jsx');
 
   /* ตรรกะอยู่ `lib/carryDebtOps.js` ที่เดียว (หน้าเรียกใช้ ห้ามก๊อปคิวรีมาไว้ในหน้า) */
@@ -6886,7 +7382,7 @@ test('📥 carry-debt-no-session-window — ของค้างต้องถ
 
   /* 🔁 เปิดกะต้องรับของค้างอัตโนมัติ (คำสั่ง user: "กะถัดไปพอเปิดกะก็ต้องรับงานยกยอดออโต้เลย")
      🔴 ตัวนี้ปลอดภัยเพราะ auto-carry ตอนปิดกะมีอยู่ — ถอดตัวนั้นต้องถอดตัวนี้ด้วย */
-  const openFn = (dr.match(/const handleOpenSession[\s\S]{0,4000}?toast\.success\('เปิดกะสำเร็จ'\)[\s\S]{0,1800}/) || [''])[0];
+  const openFn = (dr.match(/const handleOpenSession[\s\S]{0,4000}?toast\.success\((?:tr\()?['"]เปิดกะสำเร็จ['"]\)?\)[\s\S]{0,1800}/) || [''])[0];
   if (!/loadCarryOffers\(/.test(openFn) || !/importCarryOrders\(/.test(openFn))
     bad.push('src/pages/DailyReport.jsx (เปิดกะแล้วไม่ได้รับของค้างอัตโนมัติ)');
   /* 🔴 "รับยอดต่อ" ต้องเลือกใบได้ (feedback: "ไม่อยากมาส่งต่อกะทุกใบที่เหลือ")
@@ -6904,6 +7400,40 @@ test('📥 carry-debt-no-session-window — ของค้างต้องถ
     + '   ทำไม: ของค้างที่มองไม่เห็น = หน้างานเลิกเชื่อระบบ แล้วกลับไปทยอยเปิดใบเหมือนเดิม\n'
     + '   แก้: ถามด้วยสถานะ + carryOffers() (src/utils/carryDebt.js)\n'
     + '        📄 docs/modules/daily-report.md §ของค้าง\n');
+});
+
+test('🧺 receipt-group-keeps-slips — ยุบใบเพื่อ "กด" ได้ แต่ห้ามยุบการเก็บ/การปัน', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  const q = read('src/components/StockReceiptQueue.jsx');
+  const u = read('src/utils/stockReceipts.js');
+
+  /* 🔴 user เคาะ 22/10 "เก็บรายใบไว้ กางดูได้" — ยุบ 169 ใบแล้วตามรอยกลับไม่ได้ = สอบกลับออเดอร์ตาย */
+  if (/stock_receipt_confirm_group/.test(q) && !/กางดูรายใบ/.test(q))
+    bad.push('src/components/StockReceiptQueue.jsx (รับทั้งกองแต่ไม่มีปุ่มกางดูรายใบ — สอบกลับรายออเดอร์หาย)');
+
+  /* 🔴 ยอดไม่ตรงต้องปันผ่าน allocateFifo เท่านั้น — เฉลี่ยเองในหน้า = ได้เศษทศนิยมของ "ชิ้น" */
+  if (/stock_receipt_confirm_group/.test(q) && !/allocateFifo\(/.test(q))
+    bad.push('src/components/StockReceiptQueue.jsx (ไม่ได้ใช้ allocateFifo — การปันยอดต้องตรงกับฝั่ง DB)');
+
+  /* 🔴 ห้ามวนยิง RPC ใบเดี่ยวแทนการรับทั้งกอง (169 ครั้ง = ล้มกลางคัน ครึ่งรับครึ่งไม่รับ) */
+  if (/\.(map|forEach)\([^)]{0,80}=>[\s\S]{0,200}rpc\('stock_receipt_confirm'/.test(q))
+    bad.push('src/components/StockReceiptQueue.jsx (วนยิง stock_receipt_confirm ทีละใบ — ต้องใช้ RPC กอง)');
+
+  /* 🔴 การปันต้องเป็นจำนวนเต็ม — ของนับเป็นชิ้น */
+  const alloc = (u.match(/export function allocateFifo[\s\S]{0,1200}?\n\}/) || [''])[0];
+  if (!alloc) bad.push('src/utils/stockReceipts.js (ไม่มี allocateFifo แล้ว — จอกับ DB จะปันคนละแบบ)');
+  else if (!/Math\.floor\(/.test(alloc) || !/Math\.min\(/.test(alloc))
+    bad.push('src/utils/stockReceipts.js (allocateFifo ไม่ได้ปัดเป็นจำนวนเต็ม/ไม่ได้ตัดที่ยอดของใบ)');
+
+  /* 🔴 ตัวเดิมต้องอยู่ — โหมด "ทีละใบ" ใช้อยู่ และเป็นทางถอยถ้า RPC กองถูก rollback */
+  if (!/rpc\('stock_receipt_confirm'/.test(q))
+    bad.push('src/components/StockReceiptQueue.jsx (ถอด stock_receipt_confirm ใบเดี่ยวออก — ไม่เหลือทางถอย)');
+
+  assert.deepEqual(bad, [], 'ยุบใบรอรับผิดกติกา:\n' + bad.join('\n')
+    + '\nwhy: 22/10 พาร์ท 20058498 ค้าง 169 ใบ/3 วัน คิวตายเพราะการ์ดต่อใบ · FG เลยติดลบ −630'
+    + '\nfix: ยุบด้วย groupReceipts + ปันด้วย allocateFifo + ปิดใบรายตัวผ่าน RPC `stock_receipt_confirm_group`'
+    + ' และต้องมีปุ่ม "กางดูรายใบ" เสมอ');
 });
 
 test('🛡️ order-close-single-entry — "เวลาปิดของใบผลิต" ต้องมีสูตรเดียว', () => {
@@ -6934,7 +7464,7 @@ test('🛡️ order-close-single-entry — "เวลาปิดของใบ
 
   /* ③ ตัวบันทึกต้องเขียนผ่าน planMatTimeWrites — เขียน `confirmed_at` ของใบสุดท้ายใบเดียวไม่พอ
         (ใบยกยอดถือเวลาไว้ใน `stopped_at` ⇒ จอไม่ขยับ = "แก้ไม่ได้") */
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const dr = stripComments(readDaily());
   if (!/planMatTimeWrites\s*\(/.test(dr))
     bad.push('src/pages/DailyReport.jsx — handleSaveTimes ต้องวางแผนการเขียนด้วย planMatTimeWrites (utils/matTimeEdit.js)');
   /* ④ ข้ามแล้วต้องบอกบนจอ — เดิม `continue` เงียบๆ แต่ toast ยังขึ้น "บันทึกสำเร็จ" */
@@ -7016,7 +7546,7 @@ test('🔩 ขั้น 3: ต้องโหลดอะไหล่เดิ�
 test('🛡️ org-scope-needs-inherit-scope — จุดที่สร้าง buildOrgScope ต้อง select inherit_scope', () => {
   const bad = [];
   for (const rel of ['src/App.jsx', 'src/utils/useOrgScope.js', 'src/pages/AddUser.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     if (!/from\('org_nodes'\)/.test(code)) { bad.push(`${rel} — ไม่เจอคิวรี org_nodes (ด่านต้องแก้ตามโครงใหม่)`); continue; }
     if (!/inherit_scope/.test(code)) bad.push(`${rel} — select org_nodes ไม่มี inherit_scope`);
   }
@@ -7041,7 +7571,7 @@ test('🛡️ year-rollup-not-minutely — บอร์ดที่สรุป�
     bad.push('src/utils/refreshRates.js — ต้องมีระดับ LIVE.YEAR (สรุปทั้งปี)');
 
   for (const rel of ['src/components/ObeyaSqdcmBoard.jsx', 'src/components/ObeyaKpiBoard.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const code = stripComments(readSrc(rel));
     if (!/obeya_year_rollup/.test(code)) continue;          // ไฟล์เปลี่ยนโครงแล้ว ปล่อยผ่าน
     // ตัว useLiveBoard ที่คุม "โหลดสรุปทั้งปี" ต้องไม่ตั้ง tier เป็น LIVE.BOARD
     for (const m of code.matchAll(/useLiveBoard\([^;]*?\)/gs)) {
@@ -7063,7 +7593,7 @@ test('🛡️ year-rollup-not-minutely — บอร์ดที่สรุป�
    กติกา: กรองเพื่อ **จัดลำดับ** ได้ แต่ **ห้ามตัดออกจากลิสต์** */
 test('🛡️ dt-defect-types-never-hidden — ประเภทที่ไม่ตรง process ต้องยังเลือกได้ (อยู่ท้ายลิสต์)', () => {
   const bad = [];
-  const code = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const code = stripComments(readDaily());
   /* รูปแบบเดิมที่ห้ามกลับมา: เอาผลกรองไปเป็น "ลิสต์ทั้งหมด" ตรงๆ
      (dtTypes/defectTypes.filter(...) แล้วใช้ตัวนั้นเป็น options/map เดียวโดยไม่มีตะกร้ารับที่เหลือ) */
   for (const which of ['dtTypes', 'defectTypes']) {
@@ -7131,7 +7661,7 @@ test('🧭 PageHeader actions= มีปุ่มตายตัวไม่เ�
    ⇒ ฝังใน <FilterBar> + <TimeRangeBar> ⇒ 51 หน้าที่ใช้ FilterBar และ 18 หน้าที่ใช้ TimeRangeBar ได้ฟรี
    วาดเองในหน้า = คนละหน้าตา/คนละกฎว่าล้างอะไรบ้าง แล้วเผลอล้าง `?tab=`/`?mo=` จนเด้งออกจากหน้า */
 test('🧹 ปุ่มล้างตัวกรองอยู่ในแถบกลาง และหน้าไม่วาดเอง', () => {
-  const read = (f) => stripComments(readFileSync(join(ROOT, f), 'utf8'));
+  const read = (f) => stripComments(readSrc(f));
   for (const f of ['src/components/FilterBar.jsx', 'src/components/TimeRangeBar.jsx']) {
     assert.match(read(f), /<ClearFiltersBtn/, `${f} ต้องวาดปุ่มล้างตัวกรองให้ทุกหน้า`);
   }
@@ -7145,7 +7675,7 @@ test('🧹 ปุ่มล้างตัวกรองอยู่ในแถ
   const LEGACY_OWN_BTN = [
     'src/pages/AddUser.jsx', 'src/pages/DailyPM.jsx', 'src/pages/Dashboard.jsx',
     'src/pages/PMSchedule.jsx', 'src/pages/PMSetup.jsx', 'src/pages/PmForecast.jsx',
-    'src/pages/ProductMaster.jsx', 'src/pages/Report.jsx',
+    'src/pages/ProductMaster.jsx', 'src/pages/report/FourMTab.jsx',
   ];
   const bad = [];
   for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
@@ -7154,7 +7684,7 @@ test('🧹 ปุ่มล้างตัวกรองอยู่ในแถ
     if (rel.startsWith('src/i18n/')) continue;   // 🌐 พจนานุกรม ไทย→English ถือคำนี้เป็นคีย์แปล ไม่ใช่ปุ่ม (02/11)
     const src = stripComments(readFileSync(f, 'utf8'));
     // ปุ่มที่มีข้อความ "ล้างตัวกรอง" ของตัวเอง = วาดเอง
-    if (/<button[^>]*>[^<]*ล้างตัวกรอง/.test(src) || /'ล้างตัวกรอง'/.test(src)) bad.push(rel);
+    if (/<button[^>]*>[^<]*ล้างตัวกรอง/.test(src) || /(?<!tr\()(?<!trI18n\()'ล้างตัวกรอง'/.test(src)) bad.push(rel);   // 🌐 13/11: ข้อความอธิบายที่ครอบ tr('ล้างตัวกรอง') ไม่ใช่ปุ่ม
   }
   assert.deepEqual(bad, [], '\n\n❌ วาดปุ่มล้างตัวกรองเองใน: ' + bad.join(', ') + '\n'
     + '   แก้: ลบออก แล้วปล่อยให้ <FilterBar>/<TimeRangeBar> วาดให้ —\n'
@@ -7327,7 +7857,7 @@ test('📦 LinePartCallPanel: กิ่ง "ไม่มีอะไรต้อ
    เหตุที่เดิมขึ้นบางรายการ: คิวใบล็อตมาจาก trigger ระเบิด BOM + ต้องสะสมครบ `lot_size`
    วัด 26/10: kanban_standards is_active 458 แถว แต่ **250 แถวไม่ได้ตั้ง lot_size** = ไม่มีวันออกใบ */
 test('📉 PullBoard ต้องมีชั้น "สต็อก ≤ min" และคิดผ่าน utils/kanbanReleaseDue เท่านั้น', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   const bad = [];
   if (!/releaseDueRows\(/.test(src)) bad.push('ไม่ได้เรียก releaseDueRows() — กติกาต้องอยู่ที่ utils ที่เดียว');
   if (!/<ReleaseDueSection/.test(src)) bad.push('ไม่ได้วาดชั้น "ถึงจุดต้องปล่อยคัมบัง"');
@@ -7545,7 +8075,7 @@ test('💥 no-shadowed-import-call — const ที่ชื่อชนกั�
      ทะเบียนยังโหลดไม่เสร็จ · ไลน์ไม่อยู่ในทะเบียน · มีของแต่ถูกปิดใช้งาน · ไม่มีจริงๆ
    (กฎ "ห้ามล้มเหลวเงียบ" + กฎเขียน DB ข้อ 12 "ลิสต์ว่าง 2 ความหมาย") */
 test('🫙 manual-open-product-empty-reason — ช่องเลือกสินค้าต้องแยกสาเหตุลิสต์ว่าง ไม่ใช่บอกว่า "ยังไม่มี register" อย่างเดียว', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
   const bad = [];
   if (!src.includes('inactiveProds')) bad.push('ไม่มี inactiveProds — จอตอบไม่ได้ว่า "ของถูกปิดใช้งาน"');
   if (!/dr_products:inactive/.test(src)) bad.push('ไม่ได้โหลดสินค้าที่ปิดใช้งาน (คีย์ dr_products:inactive)');
@@ -7558,6 +8088,47 @@ test('🫙 manual-open-product-empty-reason — ช่องเลือกส�
   assert.deepEqual(bad, [], '\n\n❌ ช่องเลือกสินค้ากลับไปบอกสาเหตุเดียว:\n  ' + bad.join('\n  ')
     + '\n\n   ทำไมสำคัญ: "ไม่มีสินค้า register" กับ "มีแต่ถูกปิดใช้งาน" แก้คนละทางกันคนละคน\n'
     + '              บอกผิด = หน้างานรอของที่ไม่ต้องรอ และของที่ต้องทำไม่มีใครทำ\n');
+});
+
+test('🧲 plan-drag-layer1-only — ลากจัดลำดับได้เฉพาะ "กรอบแผน" ห้ามลากกล่องใบคัมบัง', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  const frame = read('src/components/PlanFrameRow.jsx');
+  const mg = read('src/pages/Management.jsx');
+
+  /* 🔴 Layer 2 (ใบคัมบังจริง) เรียงจาก confirmed_at / เวลาเปิดใบ = ข้อเท็จจริง
+     ลากได้เมื่อไหร่ = บอร์ดโกหกว่าอดีตเกิดคนละลำดับ (กฎ Layer1/Layer2 ใน CLAUDE.md) */
+  const board = (mg.match(/\{productRows\.map\(\(row\)[\s\S]{0,12000}/) || [''])[0];
+  if (/draggable=\{(?!false)/.test(board) && !/PlanFrameRow/.test(board))
+    bad.push('src/pages/Management.jsx (แถวใบคัมบังถูกทำให้ลากได้ — Layer 2 คือสิ่งที่เกิดขึ้นจริง ห้ามลาก)');
+
+  /* 🔴 ลำดับใหม่ต้องมาจาก reorderTo ตัวเดียวกับจอวางแผน ห้ามเขียนสูตรสลับเองในคอมโพเนนต์ */
+  if (/draggable=/.test(frame) && !/reorderTo\(/.test(frame))
+    bad.push('src/components/PlanFrameRow.jsx (ลากได้แต่ไม่ได้ใช้ reorderTo — สูตรลำดับต้องมีชุดเดียว)');
+
+  /* 🔴 ลากข้ามกะ = เปลี่ยนกรอบเวลา/ทีม ไม่ใช่สลับลำดับ — ต้องมีด่านกันไว้ */
+  if (/draggable=/.test(frame) && !/shiftKey !== shiftKey|d\.shiftKey !== shiftKey/.test(frame))
+    bad.push('src/components/PlanFrameRow.jsx (ไม่ได้กันการลากข้ามกะ)');
+
+  /* 🔴 บอร์ดไม่มีปุ่มบันทึก = เขียนทันที ⇒ ต้องนับแถว (RLS ปฏิเสธ UPDATE = 0 แถว ไม่มี error) */
+  const h = (mg.match(/const handlePlanReorder[\s\S]{0,1800}?\n  \}, \[/) || [''])[0];
+  if (!h) bad.push('src/pages/Management.jsx (ไม่มี handlePlanReorder แล้ว — ลากบนบอร์ดจะไม่ถูกบันทึก)');
+  else {
+    if (!/checkWriteRows\(/.test(h))
+      bad.push('src/pages/Management.jsx (handlePlanReorder ไม่ได้นับแถว — ลากแล้วไม่ขยับโดยไม่มี error)');
+    if (!/production_plan_lots/.test(h))
+      bad.push('src/pages/Management.jsx (handlePlanReorder ไม่ได้เขียน production_plan_lots)');
+    if (!/before\.get\(l\.id\) !== l\.seq/.test(h))
+      bad.push('src/pages/Management.jsx (ยิงอัปเดตทุกล็อตแม้ seq ไม่เปลี่ยน — เขียนทับงานกะอื่นโดยไม่จำเป็น)');
+  }
+  /* 🔴 สิทธิ์ต้องผ่าน can()/canSeeded ห้าม hardcode role */
+  if (!/canSeeded\('production_plan', 'write', role\)/.test(mg))
+    bad.push('src/pages/Management.jsx (สิทธิ์ลากแผนไม่ได้ผ่าน canSeeded(production_plan, write))');
+
+  assert.deepEqual(bad, [], 'ลากจัดแผนผิดกติกา:\n' + bad.join('\n')
+    + '\nwhy: บอร์ดแสดง 2 ชั้น — กรอบแผน (Layer 1 แก้ได้) กับใบคัมบังจริง (Layer 2 คือข้อเท็จจริง)'
+    + '\nfix: ลากเฉพาะ PlanFrameRow · ลำดับจาก reorderTo() · เขียน seq พร้อม checkWriteRows()'
+    + '\n     📄 docs/modules/production-plan.md §ลากจัดแผนจากบอร์ด');
 });
 
 /* ═══ 🔧 ขั้น 4 ของใบ JIG/DIE เป็นของหัวหน้าแผนกช่าง — ห้ามลืมส่ง `toolTeam` ═══  2026-10-27
@@ -7609,7 +8180,7 @@ test('🔀 จอที่ตอบ "ไลน์หยุดกี่นาท�
   /* ไฟล์ที่ย้ายมาใช้ `dtLineMin` แล้ว — **ย้ายไฟล์ไหนเพิ่ม ให้เติมชื่อที่นี่** กันถอยกลับ */
   const MIGRATED = ['src/pages/OEEAnalytics.jsx'];
   for (const rel of MIGRATED) {
-    const src = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+    const src = stripComments(readSrc(rel));
     assert.match(src, /\bdtLineMin\s*\(/, `${rel} ต้องรวมนาที downtime ผ่าน dtLineMin()`);
   }
   /* เจ้าของกฎมีไฟล์เดียว — ห้ามใครหาร parallel เองในหน้า */
@@ -7773,7 +8344,7 @@ test('🧭 identity-line-wider — ตัวตนจากฐานพนัก
    ⇒ **"ยังไม่รู้ขอบเขต" ถูกแปลเป็น "ไม่มีสิทธิ์เห็นอะไรเลย" แล้วประกาศผลทันที**
    ⇒ 3 ค่าต้องแยกกัน: `undefined` ยังไม่รู้ · `[]` รู้แล้วว่าว่าง · `null` ไม่จำกัด */
 test('🔗 deep-link-scope-race — FourMTab ต้องรอทะเบียนไลน์ก่อนประกาศว่า "ไม่พบใบ"', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/Report.jsx'), 'utf8'));
+  const src = stripComments(readReport());
   assert.match(src, /const \[linesLoaded, setLinesLoaded\] = useState\(false\)/,
     'ต้องมีธงว่าทะเบียนไลน์ settle แล้วหรือยัง');
   assert.match(src, /if \(needsLines && !linesLoaded\) return undefined;/,
@@ -7822,7 +8393,7 @@ test('📤 cross-line-close-guards — ปิดใบข้ามไลน์�
      ④ 03/11 ถอดการกดยืนยันออกตามคำสั่ง user ⇒ ต้องมี `closed_from_line` + ด่าน stale แทน */
   const bad = [];
   const CL = 'src/utils/crossLineClose.js';
-  const cl = readFileSync(join(ROOT, CL), 'utf8');
+  const cl = readSrc(CL);
   if (/from\s+['"]\.\.?\/supabaseClient/.test(cl)) bad.push(`${CL}: ห้าม import supabaseClient (ต้อง pure · มีเทส)`);
   const clCode = stripComments(cl);
   if (!/'ambiguous'/.test(clCode)) bad.push(`${CL}: ① หายไป — เลขซ้ำต้องคืน 'ambiguous' ห้ามเดาใบให้`);
@@ -7837,7 +8408,7 @@ test('📤 cross-line-close-guards — ปิดใบข้ามไลน์�
 
   /* ตัวเขียนจริงในหน้า — ดู "ในตัวฟังก์ชัน" ไม่ใช่ทั้งไฟล์ (ทั้งไฟล์มี canWriteLine ของแผงอื่นอยู่แล้ว) */
   const DR = 'src/pages/DailyReport.jsx';
-  const dr = stripComments(readFileSync(join(ROOT, DR), 'utf8'));
+  const dr = stripComments(readSrc(DR));
   const fn = dr.match(/const\s+doCrossLineClose\s*=[\s\S]*?\n  \};/);
   if (!fn) bad.push(`${DR}: หา doCrossLineClose ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้ด้วย`);
   else {
@@ -7883,7 +8454,7 @@ test('🟡 defect-auto-yellow — ลงงานเสียต้องตั�
      ⚠️ ไม่แตะ %Q: `suspectState()` ดู `qty_suspect` เท่านั้น ⇒ แท็กจากแถว NG ล้วนไม่ขยับตัวเลขกะ */
   const bad = [];
   const U = 'src/utils/qualityBin.js';
-  const u = stripComments(readFileSync(join(ROOT, U), 'utf8'));
+  const u = stripComments(readSrc(U));
   if (!/export function yellowRowFromDefect/.test(u))
     bad.push(`${U}: ต้องมี yellowRowFromDefect() — payload ของแท็กเหลืองมีที่เดียว ห้ามประกอบเองในหน้า`);
   if (!/export function pendingYellow/.test(u))
@@ -7894,7 +8465,7 @@ test('🟡 defect-auto-yellow — ลงงานเสียต้องตั�
     bad.push(`${U} yellowRowFromDefect: ห้ามตั้ง qa_decision — ระบบตั้งแท็ก คนตัดสินผล`);
 
   const DR = 'src/pages/DailyReport.jsx';
-  const dr = stripComments(readFileSync(join(ROOT, DR), 'utf8'));
+  const dr = stripComments(readSrc(DR));
   const fn = dr.match(/const\s+handleAddDefectLog\s*=[\s\S]*?\n  \};/);
   if (!fn) bad.push(`${DR}: หา handleAddDefectLog ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้`);
   else {
@@ -7907,11 +8478,11 @@ test('🟡 defect-auto-yellow — ลงงานเสียต้องตั�
     if (!/binErr[\s\S]{0,200}toast\.error/.test(body))
       bad.push(`${DR} handleAddDefectLog: ตั้งแท็กเหลืองล้มเหลวต้องขึ้น toast บอกทางแก้ ห้ามล้มเหลวเงียบ`);
   }
-  if (!/ยังไม่ลงถัง \{pend\.length\}/.test(dr))
+  if (!/ยังไม่ลงถัง(?:"\)\})? \{pend\.length\}/.test(dr))
     bad.push(`${DR}: ต้องมีชิปนับ "🗑️ ยังไม่ลงถัง N" บนหัวข้อบันทึกงานเสีย`);
 
   const Q = 'src/components/QualityBins.jsx';
-  const q = stripComments(readFileSync(join(ROOT, Q), 'utf8'));
+  const q = stripComments(readSrc(Q));
   if (!/pendingYellow\(/.test(q))
     bad.push(`${Q}: ต้องมีคิว "รอพิจารณา" (pendingYellow) — จุดที่คนเคลียร์ว่ากลับมาดีหรือเสียแน่`);
   /* 10/11 สายแบบใบ MO: "ซ่อมแล้วดี" คลิกเดียว → แตกเป็น ส่งซ่อม (QA) · ลงผลซ่อม (ผลิต) · ตรวจรับ/ตีกลับ (QA) */
@@ -7966,7 +8537,7 @@ test('🔭 scope-copies-swept — จอที่กวาดแล้ว ห้
   ];
   const bad = [];
   for (const f of SWEPT) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     if (/role === 'leader' && (lineId|userLineId)/.test(src))
       bad.push(`${f}: กลับไปเขียนสูตรขอบเขตเองในหน้า — ต้องเรียก lineScope()/scopedLines() ของกลาง`);
     if (!/lineScope\(|scopedLinesOf\(|scopedLines\(\{/.test(src))
@@ -7993,7 +8564,7 @@ test('🔐 qbin-writes-layer3 — ทุกจุดที่เขียนถ�
      ช่องเลือกไลน์ที่กรอง scope แล้วไม่ใช่ด่าน (`?scope=` เปิดตรงได้) */
   const bad = [];
   const Q = 'src/components/QualityBins.jsx';
-  const q = stripComments(readFileSync(join(ROOT, Q), 'utf8'));
+  const q = stripComments(readSrc(Q));
   if (!/const guardLines = \(/.test(q))
     bad.push(`${Q}: ต้องมี guardLines() = canWriteLine + unknownTarget 'block' (ชั้น ③)`);
   if (!/unknownTarget: 'block'/.test(q))
@@ -8021,7 +8592,7 @@ test('🔐 qbin-writes-layer3 — ทุกจุดที่เขียนถ�
     bad.push(`${Q}: ต้องอ่าน unsure จาก lineScope() มาเขียนบนจอ`);
 
   const P = 'src/components/MyQueuePanel.jsx';
-  const p = stripComments(readFileSync(join(ROOT, P), 'utf8'));
+  const p = stripComments(readSrc(P));
   if (!/binsTruncated/.test(p)) bad.push(`${P}: คิวถังชนเพดาน 200 ต้องติดธง binsTruncated`);
   if (!/redRows\.length < 1000/.test(p))
     bad.push(`${P}: รายการใบแดงชนเพดาน 1000 = ไม่รู้ ⇒ ต้องถือเป็น partial (ของค้างเทียม)`);
@@ -8036,7 +8607,7 @@ test('📝 write-honesty — ปิดใบ/ลบของ ต้อง CAS + 
   /* QC audit 09/11: จุดที่ "ผลลัพธ์สำคัญ" แต่ยังอ่านแค่ error แล้วขึ้น toast สำเร็จ */
   const bad = [];
   const D = 'src/pages/DailyReport.jsx';
-  const d = stripComments(readFileSync(join(ROOT, D), 'utf8'));
+  const d = stripComments(readSrc(D));
   const close = d.match(/const\s+handleManualCloseInner\s*=\s*async[\s\S]*?\n  \};/);
   if (!close) bad.push(`${D}: หา handleManualCloseInner ไม่เจอ`);
   else {
@@ -8059,7 +8630,7 @@ test('📝 write-honesty — ปิดใบ/ลบของ ต้อง CAS + 
   }
 
   const S = 'src/pages/ScrapReport.jsx';
-  const sr = stripComments(readFileSync(join(ROOT, S), 'utf8'));
+  const sr = stripComments(readSrc(S));
   if (/from\('scrap_reports'\)\s*\.update\([\s\S]{0,120}\.eq\('id', repId\);/.test(sr))
     bad.push(`${S}: UPDATE หัวใบต้อง .select('id') + checkWriteRows`);
   if (/from\('scrap_reports'\)\.delete\(\)\.eq\('id', rep\.id\);/.test(sr))
@@ -8068,7 +8639,7 @@ test('📝 write-honesty — ปิดใบ/ลบของ ต้อง CAS + 
     bad.push(`${S}: จอว่างต้องแยก "ไม่มีใบ" / "ไม่มีไลน์ในขอบเขต" / "เช็คไม่ได้" ออกจากกัน`);
 
   const PM = 'src/pages/ProductMaster.jsx';
-  const pm = stripComments(readFileSync(join(ROOT, PM), 'utf8'));
+  const pm = stripComments(readSrc(PM));
   if (!/function OpStepsPanel\(\{[^)]*guard/.test(pm))
     bad.push(`${PM}: OpStepsPanel ต้องรับ prop guard (กฎชั้น ③ จากหน้าแม่) ไม่ใช่แค่ canEdit`);
   const opSave = pm.match(/function OpStepsPanel[\s\S]*?const remove = async/);
@@ -8084,7 +8655,7 @@ test('🔴 bin-link-unknown-not-zero — เช็คสถานะ "ลงถ�
      = **คิวรีล่มแล้วจอชวนให้เขียนข้อมูลผิด** หนักกว่าโชว์ 0 เฉยๆ */
   const bad = [];
   const F = 'src/pages/DailyReport.jsx';
-  const raw = readFileSync(join(ROOT, F), 'utf8');
+  const raw = readSrc(F);
   const src = stripComments(raw);
   const errBranch = src.match(/if \(binErr\)[^\n]*\n?/);
   if (!errBranch) bad.push(`${F}: หาสาขา error ของคิวรี binLinks ไม่เจอ — เปลี่ยนโครงแล้วต้องแก้ด่านนี้`);
@@ -8113,7 +8684,7 @@ test('🔴 scrap-report-scope-central — หน้าของเสียต�
      ⇒ 2 แท็บตอบขอบเขตคนละชุด · กฎ 26/10: "การบีบขอบเขตเป็นการตั้งค่า ไม่ใช่งานของโค้ด" */
   const bad = [];
   const F = 'src/pages/ScrapReport.jsx';
-  const src = stripComments(readFileSync(join(ROOT, F), 'utf8'));
+  const src = stripComments(readSrc(F));
   if (!/lineScope\(\{[\s\S]{0,160}scopeIdx/.test(src))
     bad.push(`${F}: ต้องเรียก lineScope({ … scopeIdx }) — ไม่ส่ง scopeIdx = แกน Cost Center/ผังตกหมด`);
   if (/role === 'leader' && lineId/.test(src))
@@ -8131,7 +8702,7 @@ test('🟡 bins-in-my-queue — ถังเหลืองรอพิจาร
      🔴 ชั้น `unit` อย่างเดียวไม่พอ — คนตัดสินคือ QA ซึ่งส่วนงานไม่ตรงไลน์ผลิต จะไม่เห็นอะไรเลย */
   const bad = [];
   const Q = 'src/utils/myQueue.js';
-  const q = stripComments(readFileSync(join(ROOT, Q), 'utf8'));
+  const q = stripComments(readSrc(Q));
   if (!/need\('bins', src\.bins\)/.test(q))
     bad.push(`${Q}: ต้องรับ bins ผ่าน need() — ส่งไม่ครบต้องติด partial ห้ามเงียบ`);
   if (!/key: 'binpend'[\s\S]{0,200}TIER\.FLOOR/.test(q) && !/TIER\.FLOOR[\s\S]{0,200}key: 'binpend'/.test(q))
@@ -8147,7 +8718,7 @@ test('🟡 bins-in-my-queue — ถังเหลืองรอพิจาร
     bad.push(`${Q}: ถังเหลืองห้ามเข้าชั้น mine — badge จะเด้งค้างกับคนทั้งโรงงาน`);
 
   const P = 'src/components/MyQueuePanel.jsx';
-  const p = stripComments(readFileSync(join(ROOT, P), 'utf8'));
+  const p = stripComments(readSrc(P));
   if (!/from\('quality_bin_records'\)[\s\S]{0,400}qa_decision/.test(p))
     bad.push(`${P}: ต้องโหลดคิวถังเหลือง (เงื่อนไขเดียวกับ pendingYellow)`);
   if (/from\('quality_bin_records'\)\s*\n?\s*\.select\('\*'\)/.test(p))
@@ -8167,14 +8738,14 @@ test('🏭 qa-bins-queue-only — เอกสารถังเหลือง/
         แล้วไม่มีใครรู้ว่าใบจริงอยู่หน้าไหน */
   const bad = [];
   const QC = 'src/pages/QualityControl.jsx';
-  const qc = stripComments(readFileSync(join(ROOT, QC), 'utf8'));
+  const qc = stripComments(readSrc(QC));
   if (!/<QualityBins\s+mode="queue"/.test(qc))
     bad.push(`${QC}: แท็บ bins ต้องเรียก <QualityBins mode="queue" /> — QA โชว์แค่คิวรออนุมัติของแผนก`);
   if (/<QualityBins\s*\/>/.test(qc))
     bad.push(`${QC}: ห้ามเรียก <QualityBins /> เปล่า (= โหมด full = ทะเบียนเอกสารมาอยู่ /qa อีกที่)`);
 
   const SR = 'src/pages/ScrapReport.jsx';
-  const sr = stripComments(readFileSync(join(ROOT, SR), 'utf8'));
+  const sr = stripComments(readSrc(SR));
   if (!/<QualityBins\s+mode="full"/.test(sr))
     bad.push(`${SR}: หน้าฝ่ายผลิตคือบ้านของเอกสาร ต้องเรียก <QualityBins mode="full" />`);
 
@@ -8185,7 +8756,7 @@ test('🏭 qa-bins-queue-only — เอกสารถังเหลือง/
     bad.push(`src/App.jsx: /scrap-report ต้องอยู่ group 'ฝ่ายผลิต' — เอกสารของเสียเป็นของผลิต (คำสั่ง user 06/11)`);
 
   const Q = 'src/components/QualityBins.jsx';
-  const q = stripComments(readFileSync(join(ROOT, Q), 'utf8'));
+  const q = stripComments(readSrc(Q));
   if (!/const\s+queueOnly\s*=\s*mode\s*===\s*'queue'/.test(q))
     bad.push(`${Q}: ต้องมี queueOnly = mode === 'queue' — โหมดมีที่ตัดสินที่เดียว`);
   const branch = q.match(/if \(queueOnly\) return \(([\s\S]*?)\n  return \(/);
@@ -8220,15 +8791,15 @@ test('📊 mat-breakdown-default-collapsed — แท็บ Live ต้องข
         ไม่งั้นคลิกแรก = "ปิดของที่ปิดอยู่แล้ว" (จอไม่ขยับ) — คลาสบั๊กของ API คู่นี้ */
   const bad = [];
   const DR = 'src/pages/DailyReport.jsx';
-  const code = stripComments(readFileSync(join(ROOT, DR), 'utf8'));
+  const code = stripComments(readSrc(DR));
   if (!/liveCollapsed\(\s*'mat_breakdown'\s*,\s*true\s*\)/.test(code))
     bad.push(`${DR}: "แยกตามชิ้นงาน" ต้อง default ยุบ — liveCollapsed('mat_breakdown', true)`);
   for (const m of code.matchAll(/toggleLiveCollapse\(\s*'mat_breakdown'\s*([^)]*)\)/g)) {
     if (!/,\s*true/.test(m[1]))
       bad.push(`${DR}: toggleLiveCollapse('mat_breakdown') ต้องส่ง true ด้วย — ไม่งั้นคลิกแรกไม่มีอะไรเกิดขึ้น`);
   }
-  /* 🔴 ยุบแล้วต้องยังบอกจำนวน (ห้ามซ่อนเงียบ) */
-  if (!/แยกตามชิ้นงาน \{productRows\.length\} MAT\.NO/.test(code))
+  /* 🔴 ยุบแล้วต้องยังบอกจำนวน (ห้ามซ่อนเงียบ) · (20/11 i18n รอบ 4: ข้อความไทยอยู่ใน {tr("…")} ได้) */
+  if (!/แยกตามชิ้นงาน(?:"\)\})? \{productRows\.length\} MAT\.NO/.test(code))
     bad.push(`${DR}: หัวข้อที่ยุบต้องเขียนจำนวน MAT.NO เสมอ (กฎความซื่อสัตย์ของจอ)`);
   /* ภาพรวมต้องมาก่อนรายละเอียด — เทียบตำแหน่งในไฟล์ */
   const iOverview = code.indexOf('ภาพรวมทั้งกะ');   // 05/11: หัวข้อไม่มี emoji แล้ว (UI §6.36)
@@ -8243,7 +8814,7 @@ test('📏 dr-order-fold-keeps-alerts — แถวย่อใบผลิต (
   /* 09/11: ใบที่เปิดอยู่ย่อเป็นแถวบรรทัดเดียว (แผงสูง 1,842 → 773px) — ย่อแล้วถ้าตัดป้ายเตือนทิ้ง
      ใบ manual ที่ไม่มีใครอัพเดทยอดเกิน 2.5 ชม. จะหายเงียบจนปิดกะ (เดิมเห็นจากขอบเหลือง + ⚠ บนการ์ด) */
   const DR = 'src/pages/DailyReport.jsx';
-  const code = stripComments(readFileSync(join(ROOT, DR), 'utf8'));
+  const code = stripComments(readSrc(DR));
   const i = code.indexOf('if (!isOrderExpanded) return (');
   const bad = [];
   if (i < 0) bad.push(`${DR}: หาแถวย่อใบผลิต (if (!isOrderExpanded) return) ไม่เจอ — เปลี่ยนโครงแล้วต้องแก้ด่านนี้`);
@@ -8276,7 +8847,7 @@ test('🚨 andon-bar-mobile — แถบ Andon ลอยต้องอ่า�
       bad.push('src/index.css: .andon-bar-msg ต้องมี !important (inline style flex:1 ชนะ CSS ไม่งั้นข้อความยังถูกบีบ)');
   }
   for (const f of ['src/components/StoreCallSiren.jsx', 'src/components/DowntimeSiren.jsx']) {
-    const src = readFileSync(join(ROOT, f), 'utf8');
+    const src = readSrc(f);
     const code = stripComments(src);
     if (!/className="dt-alarm-blink andon-bar"/.test(code))
       bad.push(`${f}: แถบ Andon ต้องมี class "andon-bar" (ไม่มี = ข้อความกว้าง 0 บนจอ 390px)`);
@@ -8285,7 +8856,7 @@ test('🚨 andon-bar-mobile — แถบ Andon ลอยต้องอ่า�
     /* โชว์ทีละใบบนมือถือ + ต้องเขียนว่าเหลืออีกกี่ใบ (ห้ามตัดทิ้งเงียบ) */
     if (!/useIsMobile/.test(code))
       bad.push(`${f}: ต้องจำกัดจำนวนแถบบนมือถือด้วย useIsMobile() — ซ้อนกันหลายใบ = ปุ่มรับทราบตกนอกจอ`);
-    if (!/\+ อีก /.test(src))
+    if (!/\+ (?:\{tr\("อีก"\)\}|อีก) /.test(src))
       bad.push(`${f}: ตัดแถบที่เกินแล้วต้องเขียนบนจอว่า "+ อีก N …" ห้ามหายเงียบ`);
   }
   assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n  ')
@@ -8306,7 +8877,7 @@ test('⛔ downtime-band-central — แถบเครื่องหยุด�
     if (!existsSync(join(ROOT, f))) { bad.push(`${f}: หายไป — ตัวกลางของแถบ downtime ห้ามถูกลบ`); }
   }
   if (!bad.length) {
-    const comp = stripComments(readFileSync(join(ROOT, C), 'utf8'));
+    const comp = stripComments(readSrc(C));
     /* ① ต้องอยู่ใต้ใบกัมบัง — ใบงานคือของหลักของบอร์ด */
     if (!/zIndex:\s*0\b/.test(comp)) bad.push(`${C}: ต้อง zIndex 0 (ใต้ใบกัมบัง) — ทับใบงานคือสิ่งที่ห้ามที่สุด`);
     /* แถบต้องเต็มความสูงแถว ไม่ใช่ขีดบางๆ อย่างเดิม */
@@ -8318,7 +8889,7 @@ test('⛔ downtime-band-central — แถบเครื่องหยุด�
   }
   /* (ก) จอที่วาดบอร์ดห้ามประกอบแถบ downtime เองอีก */
   for (const f of ['src/pages/Dashboard.jsx', 'src/pages/Management.jsx']) {
-    const src = readFileSync(join(ROOT, f), 'utf8');
+    const src = readSrc(f);
     const code = stripComments(src);
     if (!/downtimeBandsIn\s*\(/.test(code) || !/<DowntimeBand\b/.test(code))
       bad.push(`${f}: ต้องวาด downtime ผ่าน downtimeBandsIn() + <DowntimeBand> (2 จอต้องเหมือนกันเป๊ะ)`);
@@ -8426,7 +8997,7 @@ test('🛡️ line-registry-load-visible — ลิสต์ไลน์ว่�
 test('👨‍🔧 line-heads-single-source — จอตั้งค่าไลน์ + ใบค่าฝีมือ ต้องอ่านหัวหน้างานผ่าน lineHeadsOf()', () => {
   const bad = [];
   for (const f of ['src/pages/LineSetup.jsx', 'src/pages/Report.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     if (!/lineHeadsOf\s*\(/.test(code)) bad.push(`${f} (ไม่ได้เรียก lineHeadsOf)`);
     /* auto-fill ชื่อหัวหน้าจาก head_name ตรงๆ = กลับไปเดาคนเดียวต่อไลน์
        (ยังอ่าน head_name ได้ แต่ต้องส่งเข้า lineHeadsOf เป็น `legacyName` เท่านั้น) */
@@ -8455,7 +9026,7 @@ test('👨‍🔧 line-heads-single-source — จอตั้งค่าไล
      เคยพลาด: "ณัฐพล  คำผาง" เว้น 2 เคาะ จับไม่ติด = หัวหน้าหายทั้งไลน์ */
   if (!/employee_id/.test(util)) bad.push('lineHeads.js (ไม่ได้ใช้ profiles.employee_id — จับคู่ด้วยชื่อล้วน)');
   for (const f of ['src/pages/LineSetup.jsx', 'src/pages/Report.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     /* เจาะเฉพาะคิวรี "บัญชีหัวหน้า" (กรอง role leader/supervisor) — หน้าเดียวกันมีคิวรี profiles อื่นด้วย */
     for (const q of code.match(/from\(\s*['"]profiles['"]\s*\)[\s\S]{0,200}?\['leader',\s*'supervisor'\]/g) || []) {
       if (!/employee_id/.test(q))
@@ -8463,7 +9034,7 @@ test('👨‍🔧 line-heads-single-source — จอตั้งค่าไล
     }
   }
   for (const f of ['src/pages/LineSetup.jsx', 'src/pages/Report.jsx']) {
-    const code = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const code = stripComments(readSrc(f));
     if (!/lineHeads\.conflicts/.test(code)) bad.push(`${f} (ไม่ได้เขียน conflicts บนจอ)`);
     if (!/headScopeLineIds\s*\(/.test(code))
       bad.push(`${f} (คิวรีพนักงานไม่ได้ใช้ headScopeLineIds — ไลน์ลูกไม่ถูกดึง หัวหน้าหาย)`);
@@ -8495,7 +9066,7 @@ test('🏭 line-registry-empty-is-not-truth — loadLinesRes ต้องส่�
     'ต้องคืน error จริงให้ชั้นนอกแยก "อ่านไม่สำเร็จ" ออกจาก "ว่างจริง" (mrows จะ throw ต่อให้เอง)');
 
   /* ฝั่งจอ: ลิสต์ว่างต้องเขียนบนจอว่าเพราะอะไร + ปุ่มเปิดกะต้องกดไม่ได้ */
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const dr = stripComments(readDaily());
   assert.match(dr, /const openableLines = useMemo/, 'ชุดไลน์ของช่องเลือกต้องคิดที่เดียว ใช้ร่วมทั้ง dropdown · คำเตือน · ปุ่ม');
   assert.match(dr, /pickerLines\(lines, \{ role, lineId: userLineId, sections: scopeSecs, scopeIdx \}\)/,
     '🪧 ลิสต์ของช่องเลือกต้องมาจากของกลาง (fail-open) ห้ามเอา Set ขอบเขตมากรองเอง');
@@ -8565,7 +9136,7 @@ test('🛡️ notify-no-insert-per-recipient — ห้าม insert `notificati
    ⇒ สาเหตุเดียว อาการตรงข้าม (fail-open ฝั่งดู · fail-closed ฝั่งเลือก) — หาต้นเหตุยากมาก
    กฎ: **"ยังตัดสินขอบเขตไม่ได้" ห้ามแปลว่า "ไม่จำกัด"** · ถอยไปแกนที่กว้างรองลงมา + เขียนบนจอ */
 test('🔭 leader-scope-no-silent-fallopen — กรองด้วยไลน์ไม่ได้ ต้องถอยไปส่วนงาน ไม่ใช่ปล่อยผ่าน', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
   assert.match(src, /let scopedByLine = false;/,
     'ต้องมีธงว่า "กรองด้วยไลน์สำเร็จไหม" — ไม่งั้นแยก "ไม่มีไลน์" ออกจาก "ไม่จำกัด" ไม่ได้');
   assert.match(src, /if \(!scopedByLine && scopeSecs\.length\)/,
@@ -8826,7 +9397,8 @@ test('🔄 assignment-overlay-widen-only — รักษาการทับ�
   const app = stripComments(readFileSync(join(ROOT, 'src/App.jsx'), 'utf8'));
   assert.match(app, /from\('org_assignments'\)[\s\S]{0,200}\.eq\('profile_id',\s*user\.id\)/,
     '🔴 fetchProfile ต้องอ่าน org_assignments ของบัญชีนี้ (กรอง profile_id)');
-  assert.match(app, /applyAssignments\(\{\s*sections:\s*baseSections/, 'ผล effectiveSections ต้องผ่าน applyAssignments ก่อน setUserSections');
+  assert.match(app, /applyAssignments\(\{[^)]*sections:\s*baseSections/, 'ผล effectiveSections ต้องผ่าน applyAssignments ก่อน setUserSections');
+  assert.match(app, /applyAssignments\(\{\s*section:\s*ident\.section/, '13/11: overlay ต้องได้บ้านจริงไปประกอบ writeUnits (บ้าน ∪ มอบหมาย)');
   assert.match(app, /setUserSections\(finalSections\)/, 'setUserSections ต้องใช้ค่าหลังทับ');
   assert.doesNotMatch(app, /starts_on\s*<=|ends_on\s*>=/, '🔴 ห้ามเขียนกฎวันที่ของมอบหมายเองใน App.jsx — ใช้ isGranting()');
 
@@ -8923,7 +9495,7 @@ test('🛡️ am-per-machine-run — loader AM ต้องอ่าน machine_
 });
 
 test('🛡️ am-approval-chain — ใบ AM อนุมัติต้องผ่าน amApprovalVerdict() (ห้ามข้ามไปผู้จัดการ)', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/PMCheckData.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/PMCheckData.jsx'));
   assert.match(src, /amApprovalVerdict\(/,
     '\n\n❌ PMCheckData ไม่ได้ตัดสินลำดับขั้นอนุมัติ AM ด้วย amApprovalVerdict() (src/utils/amApproval.js)\n'
     + '   บั๊กเดิม: ใครถือ pm:approve ก็อนุมัติได้ ⇒ หัวหน้ากลุ่มตรวจเองแล้วไปจบที่ผู้จัดการ (feedback 02/11)\n');
@@ -8943,7 +9515,7 @@ test('🛡️ am-monthly-signoff-record — เขียน am_monthly_signoffs 
     if (/from\(\s*['"`]am_monthly_signoffs['"`]\s*\)|from\(\s*AM_SIGNOFF_TABLE\s*\)/.test(code)) bad.push(rel);
   }
   assert.deepEqual(bad, [], '\n\n❌ มีไฟล์คิวรี am_monthly_signoffs เอง — ต้องผ่าน src/lib/amMonthlySignoff.js (ด่าน verdict + นับแถว อยู่ที่นั่น)\n   ' + bad.join('\n   ') + '\n');
-  const lib = stripComments(readFileSync(join(ROOT, LIB), 'utf8'));
+  const lib = stripComments(readSrc(LIB));
   assert.ok(!/\.delete\s*\(/.test(lib), '\n\n❌ amMonthlySignoff.js เรียก .delete() — ลายเซ็นห้ามลบ ให้เพิกถอน (status=revoked + เหตุผล)\n');
   assert.ok(!/\.upsert\s*\(/.test(lib), '\n\n❌ amMonthlySignoff.js ใช้ upsert — unique index เป็น partial/expression (42P10) และลายเซ็นห้ามเขียนทับ\n');
   assert.equal((lib.match(/if \(!verdict\?\.ok\)/g) || []).length, 2,
@@ -8956,7 +9528,7 @@ test('🛡️ am-monthly-signoff-record — เขียน am_monthly_signoffs 
 test('🛡️ am-onsite-badge-verify — ใบ AM ต้องมีบัตรผู้ตรวจ + ผู้ตรวจตัวจริง = คนตามบัตร (B4 · 10/11)', () => {
   /* หัวหน้าถือ handheld บันทึกแทน ⇒ inspector_id = หัวหน้า · ถ้าสายอนุมัติอ่านตำแหน่ง/ใบตัวเองจาก inspector_id
      หัวหน้ารับทราบไม่ได้ (self) และใบเลื่อนไปรอหัวหน้าแผนกทุกใบ · ไม่บังคับบัตร = ไม่รู้ว่าใครตรวจ */
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/PMCheckData.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/PMCheckData.jsx'));
   assert.match(page, /const gate = amBadgeGate\(/, '\n\n❌ PMCheckData.handleSave ไม่ผ่าน amBadgeGate — ใบ AM ต้องมีบัตรผู้ตรวจที่ชี้พนักงานได้ 1 คน\n');
   assert.match(page, /if \(!gate\.ok\) \{ toast\.error\(gate\.text\); return \}/, '\n\n❌ บัตรไม่ผ่านแล้วยังบันทึกต่อ\n');
   assert.match(page, /onSite = amOnSiteApproval\(/, '\n\n❌ อนุมัติหน้าเครื่องต้องตัดสินผ่าน amOnSiteApproval (utils/amApproval.js)\n');
@@ -8966,7 +9538,7 @@ test('🛡️ am-onsite-badge-verify — ใบ AM ต้องมีบัต�
 
 test('🛡️ am-mo-label-single-source — ป้ายสถานะ MO บนจอ AM ต้องมาจาก moStatusLabel()', () => {
   for (const f of ['src/pages/DailyPM.jsx', 'src/pages/PMCheckData.jsx']) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     assert.ok(!/MO_STATUS_LABEL\s*\[/.test(src), `\n\n❌ ${f} อ่าน MO_STATUS_LABEL[...] เอง — ใช้ moStatusLabel(order) (ใบ handover/checked มีป้ายต่อใบ)\n`);
   }
 });
@@ -8975,7 +9547,7 @@ test('🛡️ am-mo-label-single-source — ป้ายสถานะ MO บ�
    เดิม: สแกนข้างแรกแล้วเปลี่ยน MAT ในช่องเป็นของคู่ + จำว่าใบถัดไปคือคู่ ⇒ ยิง LH ติดกัน = ใบที่ 2 ถูกบันทึกเป็น MAT ของ RH
    📄 docs/modules/daily-report.md §สแกนงานคู่ทีละข้าง */
 test('🛡️ pair-scan-one-side — สแกนเปิดใบต้องไม่สลับ MAT ไปข้างคู่ และไม่บังคับใบถัดไปเป็นคู่', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
   const a = src.indexOf('const handleScanOpenInner');
   const body = src.slice(a, src.indexOf('const handleOverflowNextShift', a));
   assert.ok(body.length > 200, 'หา handleScanOpenInner ไม่เจอ — ด่านนี้ต้องตามไปด้วยถ้าย้ายโค้ด');
@@ -9006,14 +9578,17 @@ test('🏢 org-upper-layers-ready — รากของชั้นหน่ว
     ['src/components/OrgTreeView.jsx', /unitParentId\(n, byId\) == null/, 'หน่วยลอย = ไม่มีแม่เป็นหน่วย'],
     ['src/pages/ManpowerBoard.jsx', /isOrphanDept\(n, nodes\)/, 'บอร์ดของแผนกขึ้นตรง'],
     ['src/pages/OrgSetup.jsx', /isOrphanDept\(n, nodes\)/, 'ตะกร้า "ขึ้นตรง" ใน /org-setup'],
+    /* 20/11 — มีแถวชั้นบนจริงแล้ว (migration 20261120_org_nodes_upper_layer_rows_main.sql) */
+    ['src/components/OrgTreeView.jsx', /nodes\.filter\(n => n\.kind === 'team'\)\.length/, 'นับทีมด้วย kind — ห้ามใช้ nodes.length - orgNodes.length (นับชั้นบนเป็นทีม)'],
+    ['src/components/QaInspectorScopes.jsx', /isUpperKind\(p\.kind\)\) break/, 'ป้ายสายหน่วยต้องหยุดที่ชั้นบน'],
   ]) {
-    const s = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const s = stripComments(readSrc(f));
     assert.match(s, pat, `🔴 ${f}: ${why}`);
   }
   /* จุดที่ยังเขียน "แผนกขึ้นตรง = parent_id ว่าง" เองต้องไม่เพิ่ม (ของเก่าที่เหลือถูกย้ายหมดแล้ว 04/11) */
   const bad = [];
   for (const f of ['src/utils/orgDivisions.js', 'src/pages/ManpowerBoard.jsx', 'src/pages/OrgSetup.jsx', 'src/components/OrgTreeView.jsx', 'src/utils/orgScope.js']) {
-    const s = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const s = stripComments(readSrc(f));
     if (/kind === 'department' && !n\.parent_id/.test(s) || /n\.kind !== 'section' && !n\.parent_id/.test(s)) bad.push(f);
   }
   assert.deepEqual(bad, [], 'ตัดสิน "ขึ้นตรง" จาก parent_id ว่างเอง — ใช้ isOrphanDept()/unitParentId()');
@@ -9026,7 +9601,7 @@ test('🛡️ line-request-not-self-made — ไลน์ขอเบิกพ�
   const bad = [];
   const files = ['src/components/LinePartCallPanel.jsx'];
   for (const f of files) {
-    const s = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const s = stripComments(readSrc(f));
     if (/source:\s*'line_adhoc'/.test(s) && !/selfMadeRequestBlock\(/.test(s))
       bad.push(`${f} — สร้างใบ line_adhoc โดยไม่เช็ค selfMadeRequestBlock()`);
     // 04/11 — พาร์ทที่ทำเอง ต้องแตก BOM ผ่าน lineRequestFromBom (ห้ามขอตัวเอง · ห้ามไล่ BOM เองในหน้า)
@@ -9051,7 +9626,7 @@ test('🛡️ line-request-not-self-made — ไลน์ขอเบิกพ�
          (3) App.jsx ห้ามส่ง mode="ops" ให้ route /heijunka (4) PlatingBoard ต้องรับ readOnly และกันใน rpc() */
 test('🛡️ heijunka-monitor-only — /heijunka ดูอย่างเดียว ยอดไม่วิ่งผ่าน', () => {
   const bad = [];
-  const hk = stripComments(readFileSync(join(ROOT, 'src/pages/HeijunkaKanban.jsx'), 'utf8'));
+  const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   if (!/const canOperate = isOps && can\('heijunka', 'operate'/.test(hk)) bad.push('HeijunkaKanban: canOperate ไม่ผูกกับ isOps');
   if (!/HeijunkaKanban\(\{ mode = 'monitor'/.test(hk)) bad.push("HeijunkaKanban: ค่าเริ่มของ mode ต้องเป็น 'monitor'");
   for (const n of ['advanceLot', 'advancePurchase', 'reorderLot', 'issueRaw', 'createStoreRequests', 'deductStockForPick', 'advanceWip', 'confirmRound', 'submitReceive']) {
@@ -9072,7 +9647,7 @@ test('🛡️ heijunka-monitor-only — /heijunka ดูอย่างเดี
    (วัดวันนั้น 31 พาร์ทโดนแบบเดียวกัน) — กฎเดียวกับ `sheetsWithKidsOf()` ใน bomTree.js    */
 test('🛡️ ความครบของสินค้า: BOM ต้องนับลูกที่ใบอื่นกรอกไว้ให้ (parent_mat) ด้วย', () => {
   const rule = stripComments(readFileSync(join(ROOT, 'src/utils/productReadiness.js'), 'utf8'));
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ProductMaster.jsx'));
 
   assert.ok(/bomElsewhere/.test(rule),
     '\n\n❌ `productReadiness` ไม่รับ `bomElsewhere` แล้ว\n'
@@ -9096,7 +9671,7 @@ test('🛡️ ความครบของสินค้า: BOM ต้อง
    ② แถวที่อยู่ในใบที่จอไม่ได้โหลด (ใบปิดใช้งาน) ตกไปอยู่ `orphans` แล้วหายจากแถบเงียบๆ
       (ของจริง: มีแม่ 7 ที่ จอขึ้น 4)                                                        */
 test('🛡️ แถบแม่ใน /products: ต้องเปิดตาม "ใบ" + ต้องนับของที่ชี้ชื่อไม่ได้', () => {
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/ProductMaster.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/ProductMaster.jsx'));
   const bar = page.slice(page.indexOf('const parentsBar'), page.indexOf('const kidsElsewhere'));
   assert.ok(bar.length > 100, 'หา parentsBar ไม่เจอ — เปลี่ยนชื่อแล้วต้องอัปเดตด่านนี้');
 
@@ -9179,6 +9754,239 @@ test('🧑‍🔧 mo-export-shows-real-techs — ไฟล์ Excel ของ MO
       + '   แก้: โหลดตอนกดปุ่มผ่าน loadRepairTechsFor() (src/lib/moRepairTechs.js)\n');
   }
 });
+test('↩️ mo-list-shows-resubmit — ใบที่ถูกตีกลับแล้วส่งใหม่ ต้องเห็นบนลิสต์ ไม่ใช่แค่ในใบ', () => {
+  /* why (18/11 15:38 · หน้างานแจ้ง): *"ใบ MO ไม่ได้มีคนเปิด แต่เด้งไปหาช่างเองครับ"*
+     ตรวจฐานแล้ว: 4 ใบนั้น **สร้างไว้ 09–14/11** แต่ `report_at` ถูกรีเซ็ตเป็น 18/11 15:16–15:18
+     = ลายนิ้วมือของ `resubmit()` (ตีกลับ → ส่งใหม่: status=pending · step=1 · bounce_count+1 ·
+     returned_at ถูกล้าง · report_at=ตอนนี้ เพื่อเริ่มนาฬิกา KPI ของทีมปลายทางใหม่)
+     🔴 ใบไม่ได้เกิดเอง **แต่ลิสต์ไม่มีอะไรบอกเลยว่านี่คือใบเก่าที่ส่งใหม่** ⇒ ช่างเห็นเป็นใบใหม่เอี่ยม
+        (ข้อความ "เคยถูกตีกลับ" มีอยู่แล้ว แต่อยู่ใน DetailDrawer ซึ่งต้องกดเข้าไปถึงจะเห็น)
+     🔴 `bounce_count`/`first_report_at` ต้องอยู่ใน MO_LIST_COLS ไม่งั้นป้ายไม่มีทางขึ้น (undefined เงียบๆ) */
+  const page = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  const listCols = page.slice(page.indexOf('const MO_LIST_COLS'), page.indexOf('const SCOPE_OPTS'));
+  for (const col of ['bounce_count', 'first_report_at']) {
+    assert.ok(listCols.includes(`'${col}'`),
+      `\n\n❌ MO_LIST_COLS ไม่ได้ select '${col}' — ป้าย "ส่งใหม่" บนลิสต์จะไม่ขึ้นเลย\n`
+      + '   ผล: ใบเก่าที่ส่งใหม่ดูเหมือนใบเพิ่งเปิด (อาการที่หน้างานแจ้ง 18/11)\n');
+  }
+  assert.match(page, /o\.bounce_count > 0 && \(/,
+    '\n\n❌ แถวในลิสต์ไม่ได้วาดป้าย "ส่งใหม่" — ข้อมูลมีแต่ไม่มีใครเห็น\n');
+  /* ส่งใหม่ต้องรู้ว่าใครกด ไม่งั้นรอบหน้าก็ตอบหน้างานไม่ได้อีก */
+  assert.match(page, /resubmitted_by: fullName \|\| null, resubmitted_at: nowIso/,
+    '\n\n❌ resubmit() ไม่ได้เก็บว่าใครกดส่งใหม่ — คำถาม "ใบนี้ใครเปิด" จะตอบไม่ได้อีก\n');
+  /* 🔴 แจ้งเตือนต้องแยก event — ยิง mtn_reported = ช่างได้ข้อความ "มีใบแจ้งซ่อมใหม่" ทั้งที่เป็นใบเก่า
+     🔴 event ที่ edge ไม่รู้จัก = ตอบ 400 "unknown event" แล้วแจ้งเตือนหายทั้งก้อน
+        ⇒ ชื่อ event ต้องตรงกับ `supabase/functions/send-mtn-notification/index.ts` */
+  assert.match(page, /notifyMtn\(fresh, 'mtn_resubmitted'\)/,
+    '\n\n❌ ส่งใหม่ยังยิงแจ้งเตือนด้วย event ของ "ใบแจ้งซ่อมใหม่" — ช่างแยกไม่ออกว่าเป็นใบเก่า\n');
+  const edge = readFileSync(join(ROOT, 'supabase/functions/send-mtn-notification/index.ts'), 'utf8');
+  for (const spot of [/case 'mtn_resubmitted':/, /mtn_resubmitted: \{ people:/, /mtn_resubmitted: \{ t: \(v\)/]) {
+    assert.match(edge, spot,
+      '\n\n❌ edge ไม่รู้จัก event mtn_resubmitted ครบทุกจุด (case / MO_AUDIENCE / MO_INAPP)\n'
+      + '   ขาด case = ตอบ 400 unknown event ⇒ ทั้ง Telegram และกระดิ่งเงียบสนิท\n');
+  }
+});
+test('✍️ mo-print-tech-sign-box — ใบ DIE/JIG: ช่องเซ็นฝั่งช่าง = หัวหน้าแผนกช่าง + ป้ายตามทีมจริง', () => {
+  /* why (19/11 · หน้างานแจ้งจากใบจริง DIE-CM-111126-0063-M19):
+     *"มีแก้ใบ MO ของ die maintenance ที่ช่องมุมซ้ายล่าง ยังดึงข้อมูลมั่ว อันนี้ MO die
+       แต่ไปดึงชื่อช่างมา มันต้องดึงหัวหน้า/วิศวกร ช่างส่วนงานนั้น และลายเซ็น"*
+     ① ป้ายเขียน "JIG APPROVE" บนใบของทีม DIE (ป้ายตั้งต้นชุดเดียวใน /doc-forms)
+     ② ชื่อในช่อง = `tech_main` · วัดจริง 90 วัน: ใบ DIE 82 ใบ **tech_main_uid ว่างทั้ง 82**
+        ⇒ ช่องนั้นไม่เคยมีลายเซ็นเลย · ขณะที่ checker_uid (หัวหน้าแผนกช่าง ขั้น 4) มี 53 ใบ
+     🔴 ใบฝ่ายผลิต (AM) ไม่เปลี่ยน — ขั้น 4 ของใบผลิตเป็น "ฝ่ายที่แจ้ง" ไม่ใช่หัวหน้าช่าง */
+  const u = readFileSync(join(ROOT, 'src/utils/mtnMoForm.js'), 'utf8');
+  assert.match(u, /export function moTechSignBox/,
+    '\n\n❌ กฎช่องเซ็นฝั่งช่างต้องอยู่ใน mtnMoForm.js (pure) ที่เดียว\n');
+  assert.match(u, /if \(isToolTeamRow\(order\)\)[\s\S]{0,200}checker_uid/,
+    '\n\n❌ ทีมเครื่องมือต้องใช้ checker (หัวหน้าแผนกช่าง ขั้น 4) ไม่ใช่ tech_main\n');
+
+  const page = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  /* ใบพิมพ์ต้องเรียกกฎ ไม่ใช่หยิบ tech_main มาใส่ช่องแรกเองอีก */
+  assert.match(page, /moTechSignBox\(o, moCodeOf\(/,
+    '\n\n❌ ใบพิมพ์ไม่ได้ใช้ moTechSignBox() — กลับไปหยิบ tech_main ใส่ช่องแรกเองแล้ว\n');
+  assert.doesNotMatch(page, /sign\(moSig\[0\], o\.tech_main/,
+    '\n\n❌ ช่อง 1 กลับไปผูก tech_main ตรงๆ — ใบ DIE จะไม่มีลายเซ็นอีก (82/82 ใบ)\n');
+  /* ✍️ 01/12 (ออดิททั้งฐาน): ช่องนี้เคยส่งค่าสำรองเป็น null ตายตัว ⇒ `checker_sign` ที่เก็บไว้
+     ไม่เคยถูกวาดลงกระดาษ — ใบฟอร์ม JIG 2,282 ใบ ว่าง 114 ใบ โดย **103 ใบมีลายเซ็นอยู่แล้ว**
+     🔴 กลับไปส่ง null = ลายเซ็นที่คนกดเซ็นจริงหายอีกรอบ (เงียบ ไม่มี error ใดฟ้อง) */
+  assert.doesNotMatch(page, /sgn\(t\.uid, null\)/,
+    '\n\n❌ ช่องฝั่งช่างส่งลายเซ็นสำรองเป็น null — checker_sign ที่เก็บไว้จะไม่ขึ้นใบ (103 ใบ)\n'
+    + '   ใช้ sgn(t.uid, t.sign) · กฎอยู่ที่ moTechSignBox() ใน src/utils/mtnMoForm.js\n');
+  assert.match(u, /checker_sign/,
+    '\n\n❌ moTechSignBox ไม่คืน checker_sign — ใบพิมพ์ไม่มีค่าสำรองให้ใช้\n');
+  /* ป้ายต้องมาจากทะเบียนทีม ห้าม hardcode 'DIE APPROVE' ในหน้า */
+  assert.doesNotMatch(page, /'DIE APPROVE'|"DIE APPROVE"/,
+    '\n\n❌ อย่า hardcode ป้ายช่องเซ็นในหน้า — ต้องมาจาก mtn_teams.mo_code (moCodeOf)\n');
+  const t = readFileSync(join(ROOT, 'src/utils/mtnTeams.js'), 'utf8');
+  assert.match(t, /export function moCodeOf/,
+    '\n\n❌ moCodeOf หายจาก mtnTeams.js — ป้ายช่องเซ็นจะไม่รู้ว่าใบนี้ทีมอะไร\n');
+});
+test('🔌 machine-usability-not-mo-status — "ใบยังเปิด" ≠ "เครื่องใช้ไม่ได้"', () => {
+  /* why (19/11 · คำสั่ง user): *"ใบแจ้งซ่อมเครื่องที่เป็น supply บางทีเค้าซ่อมไม่ได้ แต่แก้ไข
+     เบื้องต้นให้ใช้ได้ระหว่างรอของมาเปลี่ยน · อยากมีปุ่มเปิดปิดเครื่อง ให้สถานะตรงกับหน้างาน"*
+     ผังโรงงานเดิมทา "ไลน์เสี่ยง" จาก **"เครื่อง supply มีใบ MO เปิดไหม"** อย่างเดียว
+     วัดจริง 19/11: CT-03 (จ่าย **13 ไลน์**) ซ่อมเสร็จ 13/11 08:44 · AB-01 13/11 11:38 ·
+     AB-02 13/11 11:42 — ใบยังเปิด (รออะไหล่/รอเซ็น) ⇒ ไลน์ปลายทางแดงอยู่ **7 วัน** ทั้งที่เครื่องเดินปกติ
+     🔴 สถานะเครื่องตัดสินที่ `machineUsability()` ที่เดียว — ชั้น ① ช่างประกาศ ชนะ ชั้น ② เดาจากใบ
+     🔴 ชั้น ② ต้องดู `repair_done_at` ไม่ใช่แค่ "มีใบเปิด" (จุดที่แก้บั๊ก 7 วัน) */
+  const u = readFileSync(join(ROOT, 'src/utils/machineUsability.js'), 'utf8');
+  assert.match(u, /const fixing = live\.filter\(o => !o\.repair_done_at\)/,
+    '\n\n❌ ชั้นเดาจากใบต้องแยก "ซ่อมเสร็จแล้วรอเอกสาร" ออกจาก "ยังซ่อมไม่เสร็จ"\n'
+    + '   ไม่แยก = ใบที่รอเซ็นจะทาไลน์ปลายทางเป็นเสี่ยงไปเรื่อยๆ (อาการเดิม 7 วัน)\n');
+
+  const map = readFileSync(join(ROOT, 'src/pages/FactoryMap.jsx'), 'utf8');
+  assert.match(map, /machineUsability\(/,
+    '\n\n❌ ผังโรงงานไม่ได้ใช้ machineUsability() — กลับไปเทียบ "มีใบเปิด" เองแล้ว\n');
+  assert.doesNotMatch(map, /openNos\.has\(/,
+    '\n\n❌ ผังกลับไปตัดสินด้วย openNos (มีใบเปิด = เสี่ยง) — นั่นคือบั๊กที่หน้างานแจ้ง\n');
+  /* คิวรีต้องดึงของที่กฎใช้จริง ไม่งั้นกฎเดินโดยไม่มีข้อมูล (undefined เงียบๆ) */
+  const moSel = map.match(/from\('mtn_orders'\)\s*\.select\('([^']*)'\)/);
+  assert.ok(moSel, '\n\n❌ หาคิวรี mtn_orders ของผังไม่เจอ\n');
+  for (const [col, why] of [
+    ['repair_done_at', 'กฎชั้น ② แยก "ซ่อมเสร็จรอเอกสาร" ออกจาก "ยังซ่อมไม่เสร็จ" ไม่ได้ (บั๊ก 7 วัน)'],
+    ['id', 'จอคลิกเจาะไปหาใบต้นตอไม่ได้ (19/11 user ทัก "น่าจะคลิกเจาะไปหาต้นตอได้")'],
+    ['mo_no', 'จอบอกไม่ได้ว่าใบไหน — ลิงก์ที่ไม่บอกเลขใบ คนยังต้องไปไล่หาเองอยู่ดี'],
+  ]) {
+    assert.ok(moSel[1].split(',').map(x => x.trim()).includes(col),
+      `\n\n❌ คิวรีใบซ่อมของผังไม่ได้ดึง ${col} — ${why}\n   ตอนนี้ดึง: ${moSel[1]}\n`);
+  }
+
+  /* 🚦 19/11 — "ใช้ได้ชั่วคราว" ต้องเป็นเหลืองจริงบนผัง ห้ามยุบเหลือ เสี่ยง/ไม่เสี่ยง (user ทัก) */
+  assert.match(map, /supTemp/,
+    '\n\n❌ ผังไม่รู้จัก supTemp — "ใช้ได้ชั่วคราว" จะกลายเป็นเขียว "ปกติ" (เงียบกว่าความจริง)\n');
+  assert.match(map, /cat: s => !s\.supList\.length \? 'idle' : s\.supAtRisk \? 'down' : s\.supTemp \? 'ok' : 'good'/,
+    '\n\n❌ แท็บ Supply Route ต้องมี 3 สี: down (แดง) · temp (เหลือง) · good (เขียว)\n');
+  assert.match(map, /mo: srcMoOf\(/,
+    '\n\n❌ รายการเครื่องบนจอไม่ได้แนบใบต้นตอ — กดแล้วเจาะต่อไม่ได้\n');
+  assert.match(map, /'machines:supply:v3'[\s\S]{0,400}usability/,
+    '\n\n❌ คิวรีทะเบียนเครื่องไม่ได้ดึง usability (หรือไม่ได้ bump คีย์ cache)\n');
+
+  /* ปุ่มต้องไม่ไปยุ่งกับใบ MO — สถานะเครื่องคนละเรื่องกับลูปเอกสาร */
+  const page = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  const panel = page.slice(page.indexOf('function MachineUsabilityPanel'), page.indexOf('function DetailDrawer'));
+  assert.ok(panel.length > 200, 'หาแผง MachineUsabilityPanel ไม่เจอ');
+  assert.doesNotMatch(panel, /from\('mtn_orders'\)/,
+    '\n\n❌ ปุ่มสถานะเครื่องไปเขียน mtn_orders — สถานะเครื่อง ≠ สถานะใบ (ห้ามปิดใบให้เอง)\n');
+  assert.match(panel, /usabilityPatch\(pick, note, fullName\)/,
+    '\n\n❌ ต้องประกอบค่าผ่าน usabilityPatch() — มันเป็นตัวบังคับว่าเหลือง/แดงต้องมีเหตุผล\n');
+});
+test('🧾 pr-quote-purge-on-close — ใบเสนอราคา: ลบไฟล์ตอนปิดใบ แต่ห้ามลบประวัติ', () => {
+  /* why (18/11 · Case ท้าย PDF ทีม MTN): *"ค่าซ่อมหรืออุปกรณ์ที่ซื้อไม่บ่อย สามารถให้แนบใบเสนอราคาได้
+     ****แต่จะทำยังไงให้ใบเสนอราคาไม่ไปเป็นขยะในระบบ"*
+     user ตัดสิน: **"ปิดใบแบบสมบูรณ์ละลบได้เลย"** (ไม่มีช่วงเก็บ — ผมเสนอ 90 วันแล้ว user ยืนยันลบทันที)
+     ⇒ ชดเชยด้วยการเก็บ `quote_file_name` + `quote_deleted_at` ไว้ตลอด
+     🔴 **ลบไฟล์ ≠ ลบประวัติ** — บัญชีถามย้อนกลับต้องยังตอบได้ว่าเคยมีใบเสนอราคาชื่ออะไร ลบเมื่อไหร่
+     🔴 **ลำดับตายตัว: อัปเดตแถวสำเร็จก่อน แล้วค่อยลบไฟล์** (กฎเขียน DB ข้อ 2 — ลบไฟล์ก่อน = ไฟล์หาย
+        ถาวรแต่แถวยังชี้ URL เดิม) */
+  const u = readFileSync(join(ROOT, 'src/utils/prQuote.js'), 'utf8');
+  assert.match(u, /txt\(order\?\.status\) === 'closed'/,
+    '\n\n❌ "ปิดสมบูรณ์" ต้องเป็น closed เท่านั้น — cancelled/rejected/transferred ไม่ใช่การจบงาน\n');
+  const lib = readFileSync(join(ROOT, 'src/lib/moQuotes.js'), 'utf8');
+  const iRows = lib.indexOf('checkWriteRows'), iDel = lib.indexOf('.remove(paths)');
+  assert.ok(iRows > 0 && iDel > iRows,
+    '\n\n❌ ต้องอัปเดตแถว (checkWriteRows) ให้สำเร็จก่อน แล้วค่อย storage.remove()\n'
+    + '   ลบไฟล์ก่อน = ไฟล์หายถาวรแต่แถวยังชี้ URL เดิม ⇒ จอขึ้นรูปเสีย กู้ไม่ได้ ไม่มี error ฟ้อง\n');
+  assert.doesNotMatch(lib, /quote_file_name: null|quote_file_name:\s*''/,
+    '\n\n❌ ห้ามล้าง quote_file_name — ชื่อไฟล์คือหลักฐานเดียวที่เหลือว่าเคยมีใบเสนอราคา\n');
+
+  const c = readFileSync(join(ROOT, 'src/components/MtnPurchase.jsx'), 'utf8');
+  /* 🔴 AttachImage เป็น named export — default ของไฟล์นั้นคือ ImageLightbox (คนละ props)
+     import ผิดตัว = build ผ่านแต่รูปไม่ขึ้นเงียบๆ (พลาดจริงรอบนี้ 18/11) */
+  assert.doesNotMatch(c, /import\s+AttachImage\s+from/,
+    '\n\n❌ AttachImage เป็น named export — `import AttachImage from` ได้ ImageLightbox มาแทน\n'
+    + '   build ผ่าน แต่รูปใบเสนอราคาไม่ขึ้นบนจอเงียบๆ · ต้องเป็น `import { AttachImage }`\n');
+  assert.ok(/export const PR_COLS = '[^']*\bquote_img\b/.test(c),
+    '\n\n❌ quote_img ไม่อยู่ใน PR_COLS — quoteState() จะตอบ unknown ทั้งจอ (รูปไม่ขึ้น ตัวกวาดไม่ทำงาน)\n');
+
+  const page = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  assert.match(page, /purgeMoQuotes\(fresh\)/,
+    '\n\n❌ ขั้นปิดใบไม่ได้เรียก purgeMoQuotes — ไฟล์ใบเสนอราคาจะกองค้างตลอดไป (= "ขยะในระบบ" ที่หน้างานกลัว)\n');
+});
+test('🧾 pr-group-shows-stragglers — ใบ PR ที่มีหลายรายการ ต้องบอกว่ารายการไหนตกหล่น', () => {
+  /* why (18/11 · หน้างานแจ้ง ข้อ 1): *"บาง PR เปิดหลายชิ้น ใน Vendor เจ้าเดียว —
+     ควรเพิ่มรายการใน 1 PR ได้"* · ของจริง O-MTN.2026/10-47 = **19 แถวใช้เลข PR เดียวกัน**
+     แล้ว **2 แถวไม่เคยได้เลข PO · 1 แถวไม่มี GL** ⇒ ลากทั้งใบค้างอยู่ขั้น "รอสั่ง"
+     🔴 รวมให้ดูเป็นใบเดียวได้ **แต่ห้ามสรุปสถานะรวม** — ต้องเขียนบนจอว่ารายการไหนยังไม่ครบ
+        (สรุปรวม = รายการที่ตกหล่นหายไปเงียบๆ ซึ่งคือต้นเหตุของอาการเดิม) */
+  const u = readFileSync(join(ROOT, 'src/utils/prGroups.js'), 'utf8');
+  assert.match(u, /normalizePrNo/,
+    '\n\n❌ ต้องเทียบเลข PR ด้วย normalizePrNo (เทียบสตริงดิบ = "1210 104217" กับ "1210104217" แตกเป็น 2 ใบ)\n');
+  assert.match(u, /`row:\$\{p\.id\}`/,
+    '\n\n❌ แถวที่ยังไม่มีเลข PR ต้องเป็นกลุ่มของตัวเอง — จับรวมกัน = เดาว่าเป็นใบเดียวกัน\n');
+  const c = readFileSync(join(ROOT, 'src/components/MtnPurchase.jsx'), 'utf8');
+  assert.match(c, /g\.warns\.map/,
+    '\n\n❌ การ์ดกลุ่ม PR ไม่ได้วาดคำเตือนรายการที่ตกหล่น (g.warns) — ใบจะดูเรียบร้อยทั้งที่มีแถวค้าง\n');
+  /* รับของทั้งใบ = วน RPC ทีละแถว ⇒ ล้มบางแถวต้องรายงานตามจริง */
+  assert.match(c, /รับของสำเร็จ(?:"\)\})? \$\{ok\} (?:\$\{tr\("จาก"\)\}|จาก)/,
+    '\n\n❌ ปุ่ม "รับของทั้งใบ" ต้องรายงานว่าสำเร็จกี่รายการเมื่อมีแถวล้ม (ห้ามบอกว่าสำเร็จทั้งใบ)\n');
+});
+test('🧾 pr-receive-needs-invoice — กดรับของต้องกรอกเลข Invoice ก่อน', () => {
+  /* why (18/11 · หน้างานแจ้ง ข้อ 2): *"ตอนรับของ ที่กดของเข้า ให้บังคับกรอก เลข Invoice"*
+     ทะเบียน PR เดิมจบที่ received_at + received_qty ⇒ ตอบไม่ได้ว่าของล็อตนี้มากับใบไหน
+     🔴 **ด่านอยู่ฝั่งจอ ไม่ใช่ฝั่ง DB** — ใส่ raise ใน RPC = แท็บที่เปิดค้างบนบันเดิลเก่า
+        กดรับของไม่ได้ทั้งโรงงานตอน deploy (RPC รับ p_invoice_no แบบ default null ไว้เพื่อการนี้)
+     🔴 ปุ่มต้อง disabled + ช่องต้องมีสัญญาณ **ห้ามปล่อยให้กดแล้วค่อยด่า** */
+  const mp = readFileSync(join(ROOT, 'src/components/MtnPurchase.jsx'), 'utf8');
+  assert.match(mp, /rpc\('mtn_pr_receive',[\s\S]{0,200}p_invoice_no/,
+    '\n\n❌ ปุ่มรับของไม่ได้ส่ง p_invoice_no เข้า RPC — เลข Invoice จะไม่ถูกเก็บเลย\n');
+  assert.match(mp, /if \(!invNo\) return toast\.error/,
+    '\n\n❌ ไม่มีด่านบังคับเลข Invoice ตอนรับของ (คำสั่งหน้างาน 18/11)\n');
+  assert.match(mp, /disabled=\{busy \|\| \(mode === 'receive' && !inv\.trim\(\)\)\}/,
+    '\n\n❌ ปุ่มยืนยันรับของยังกดได้ทั้งที่ยังไม่กรอกเลข Invoice\n');
+  assert.ok(/export const PR_COLS = '[^']*\binvoice_no\b/.test(mp),
+    '\n\n❌ invoice_no ไม่อยู่ใน PR_COLS — แถวจะอ่านเลขที่เคยกรอกไม่เห็น (undefined เงียบๆ)\n');
+});
+test('🛒 pr-queue-needs-po-col — คิวรีลิสต์ MO ต้อง select po_no ผ่าน PR_QUEUE_COLS', () => {
+  /* why (18/11 · หน้างานแจ้ง): *"3. สั่งแล้ว มี PO รอของเข้า ไม่เด้งเข้า Filter"*
+     รอบ 04/11 ย้ายเงื่อนไขขั้น ③ มาตัดสินที่ **เลข PO** (`prQueueStateOf`) แต่คิวรีลิสต์ยังเป็น
+     `select('order_id, pr_no, status')` ⇒ `p.po_no` = undefined ทุกแถว ⇒ ทุกใบตกถัง ② ·
+     **ถัง ③ ว่างตลอดกาล** · วัดจริง 18/11: PR `ordered` 17 ใบมีเลข PO ครบ 17 · ใบ MO ที่ควรอยู่ถัง ③
+     (O-MTN.2026/10-47 · 10-52 · 10-57) ไม่เคยโผล่ให้ใครเห็น
+     = คลาสบั๊ก "คอลัมน์ที่ไม่ได้ select = undefined เงียบๆ" (กฎเขียน DB ข้อ 12) */
+  const mp = readFileSync(join(ROOT, 'src/utils/mtnPurchase.js'), 'utf8');
+  assert.match(mp, /export const PR_QUEUE_COLS = '[^']*\bpo_no\b[^']*'/,
+    '\n\n❌ PR_QUEUE_COLS ต้องมี po_no — เป็นคอลัมน์ที่ prQueueStateOf() ใช้ตัดสินขั้น ③\n');
+  const page = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  const sel = page.match(/from\('mtn_purchase_requests'\)\.select\(([^)]*)\)/g) || [];
+  assert.ok(sel.length, 'หาคิวรี mtn_purchase_requests ใน MtnRepair.jsx ไม่เจอ — ด่านต้องตามไปถ้าย้ายโค้ด');
+  assert.ok(sel.some(x => x.includes('PR_QUEUE_COLS')),
+    '\n\n❌ คิวรีลิสต์ใบขอซื้อไม่ได้ใช้ PR_QUEUE_COLS แล้ว (พิมพ์ชื่อคอลัมน์เอง)\n'
+    + '   ผล: ลืม po_no เมื่อไหร่ ถัง "🚚 สั่งแล้ว (มี PO) · รอของเข้า" ว่างตลอดโดยไม่มีใครรู้\n');
+  /* ตัวนับต้องมีคีย์ครบทุกค่าที่สูตรคืนได้ — ขาดคีย์ = c[st]++ บน undefined = NaN เงียบๆ */
+  assert.match(page, /const c = \{ need: 0, no_no: 0, open: 0, unknown_po: 0, none: 0 \}/,
+    '\n\n❌ ตัวนับถัง PR ขาดคีย์ — c[st]++ บน undefined = NaN แล้วเลขในวงเล็บเพี้ยนทั้งแถบ\n'
+    + '   ต้องครบทุกค่าที่ prQueueStateOf() คืนได้ **รวม `none`** (26/11 · ถัง "ไม่มีงาน PR")\n');
+});
+test('🔧 mo-export-shows-solution — ไฟล์ Excel ของ MO ต้องมี "วิธีการแก้ไข" + สาเหตุ', () => {
+  /* why (18/11 · หน้างานแจ้ง): *"ใน Excel ที่ Export ไม่มีวิธีการแก้ไขครับผม
+     ควรเอาวิธีการแก้ไขใส่เพิ่มครับ"*
+     ขั้น 3 (ลงมือซ่อม) เก็บ `root_cause` / `solution` / `cause_category` ไว้ครบ แต่ไฟล์ export
+     ไม่มีช่องไหนอ่านมันเลย ⇒ รายงานรายเดือนตอบได้แค่ "เสียอะไร" ไม่รู้ "แก้ยังไง" = ทำ yokoten ไม่ได้
+     🔴 **ป้ายหมวดสาเหตุต้องมาจาก `CAUSE_CATS` (`mtnMoForm.js`) ชุดเดียว** — เขียนชื่อหมวดเองในไฟล์
+        export = คีย์เพี้ยน (เคยพลาดจริงรอบนี้: เขียน `part_age` ทั้งที่ฐานใช้ `part_life`
+        ⇒ ไฟล์จะขึ้นคีย์ดิบแทนป้ายไทยทุกแถวเงียบๆ)
+     🔴 **`root_cause`/`solution` ห้ามเข้า `MO_LIST_COLS`** — เหตุผลเดียวกับ tech_main
+        (textarea ยาว · มีแต่ปุ่ม export อ่าน · คิวรีรายการยิง ~1,389 ครั้ง/วันที่เพดาน 1000 ใบ) */
+  const xl = readFileSync(join(ROOT, 'src/utils/mtnMoExportCols.js'), 'utf8');
+  for (const h of ['วิธีการแก้ไข', 'สาเหตุปัญหาที่เกิด', 'สาเหตุเกิดจาก']) {
+    assert.ok(xl.includes(`h: '${h}'`),
+      `\n\n❌ คอลัมน์ "${h}" หายจากทะเบียน MO_EXPORT_COLS แล้ว\n`
+      + '   ผล: กลับไปเป็นอาการที่หน้างานแจ้ง 18/11 — export มาแล้วไม่รู้ว่าแก้ยังไง\n');
+  }
+  assert.match(xl, /import \{ causeText \} from '\.\/mtnMoForm\.js'/,
+    '\n\n❌ ป้าย "สาเหตุเกิดจาก" ต้องมาจาก causeText() ใน mtnMoForm.js (ชุดเดียวกับ CAUSE_CATS บนฟอร์ม)\n'
+    + '   เขียนชื่อหมวดเองในไฟล์ export = คีย์เพี้ยนแล้วไฟล์ขึ้นคีย์ดิบเงียบๆ\n');
+  assert.doesNotMatch(xl, /part_age|part_life/,
+    '\n\n❌ ไฟล์ export ไม่ควรรู้จักคีย์หมวดสาเหตุเลย — ให้ causeText() แปลงให้ (ทะเบียนชุดเดียว)\n');
+  const page = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  const listCols = page.slice(page.indexOf('const MO_LIST_COLS'), page.indexOf('const SCOPE_OPTS'));
+  assert.ok(listCols.length > 100, 'หา MO_LIST_COLS ไม่เจอ — ด่านนี้ต้องตามไปด้วยถ้าย้ายโค้ด');
+  for (const col of ['root_cause', 'solution']) {
+    assert.doesNotMatch(listCols, new RegExp(`'${col}'`),
+      `\n\n❌ '${col}' ถูกเติมเข้า MO_LIST_COLS แล้ว — textarea ยาวในคิวรีที่ยิง ~1,389 ครั้ง/วัน\n`
+      + '   แก้: โหลดตอนกดปุ่มผ่าน loadRepairTechsFor() (src/lib/moRepairTechs.js · คิวรีเดียวกับชื่อช่าง)\n');
+  }
+});
 /* ═══ 🔻 ตัดสต็อกตอน confirm = ลูกตรงชั้นเดียว (หลัก SAP) — 2026-11-04 ═════════════════
    บั๊กจริง: `fn_explode_child_demand` วน `where product_id = v_fg` ทั้งใบโดยไม่กรอง parent_mat
    ⇒ แถว "หลาน" ที่นอนในใบแม่ถูกตัดสต็อกด้วย + ใช้ qty_per_unit ที่เป็น "ต่อ 1 ลูก" มาคูณยอด FG
@@ -9224,7 +10032,7 @@ test('🛡️ bomPhantom: ownOrders ที่อ่านไม่ได้ต�
 test('🛡️ short-receipt-not-lost — รับไม่ครบต้องย้ายไปคลังพัก ไม่ตัดทิ้ง', () => {
   const bad = [];
   for (const f of ['src/components/LinePartCallPanel.jsx', 'src/pages/HeijunkaKanban.jsx']) {
-    const s = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const s = stripComments(readSrc(f));
     if (!/shortReceiptRows\(/.test(s)) bad.push(`${f} — ไม่ใช้ shortReceiptRows()`);
     if (!/from\('stock_discrepancies'\)\.insert/.test(s)) bad.push(`${f} — ไม่เปิดเคส stock_discrepancies`);
     if (/\(ปรับยอดตามจริง\)/.test(s)) bad.push(`${f} — ยังมีทาง consume ทิ้ง "(ปรับยอดตามจริง)"`);
@@ -9317,7 +10125,7 @@ test('🔒 line-adhoc-picker-strict — ช่องขอเบิกเอง�
 test('🏠 store-area-via-home-sloc — ห้ามหา SLoc ของกองคลังด้วย slocCodeOfLine/slocOfLine', () => {
   const bad = [];
   for (const f of ['src/pages/HeijunkaKanban.jsx', 'src/pages/LineStock.jsx', 'src/utils/slocStockView.js', 'src/components/LinePartCallPanel.jsx']) {
-    const s = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const s = stripComments(readSrc(f));
     if (/slocO(?:f|fLine|deOfLine)?\w*\([^)]*'(?:STORE|FG WAREHOUSE)'/.test(s)) bad.push(`${f} — หาพื้นที่ของกองคลังผ่านการผูกไลน์`);
   }
   assert.deepEqual(bad, [], bad.join('\n'));
@@ -9449,7 +10257,7 @@ test('🛡️ row-fold-must-report-hidden — ตัวพับแถวขอ�
   const src = readFileSync(join(ROOT, 'src/components/RowFold.jsx'), 'utf8');
   /* 🔑 ต้องเจอใน **template literal ที่วาดออกจอ** — เทียบแค่คำว่า "ซ่อนอยู่" ลอยๆ
      คอมเมนต์หัวไฟล์ตอบให้เองได้ (ด่านผ่านทั้งที่ปุ่มเลิกบอกจำนวนแล้ว) */
-  assert.ok(/`[^`]*ซ่อนอยู่ \$\{hidden\}[^`]*`/.test(src),
+  assert.ok(/`[^`]*ซ่อนอยู่(?:"\)\})? \$\{hidden\}[^`]*`/.test(src),
     '\n\n❌ `RowFold` เลิกเขียนว่าซ่อนอยู่กี่แถวบนปุ่ม\n'
     + '   ⇒ ตัดแถวออกจากจอแล้วเงียบ = จอโกหก (กฎ "กรองแถวออกแล้วต้องเขียนว่าซ่อนกี่รายการ")\n');
   assert.ok(/hidden\s*=\s*Math\.max\(0,\s*list\.length\s*-\s*max\)/.test(src),
@@ -9508,7 +10316,7 @@ test('🛡️ machine-key-stray-mark-base-includes-vowels — ฐานของ
    เดิม DailyReport insert `mtn_orders` เองจากป๊อปอัพเลือกทีม (อาการ = ชื่อประเภท DT · รูปไม่บังคับ)
    ⇒ ห้ามกลับไป insert เองในหน้า · ต้องผ่าน `MoReportFromDowntime` (ReportModal ตัวเดียวกับหน้าแจ้งซ่อม) */
 test('📝 Daily Report ห้าม insert mtn_orders เอง — เปิดใบจาก Downtime ต้องผ่านฟอร์มเต็ม (requireBefore)', () => {
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const dr = stripComments(readDaily());
   assert.doesNotMatch(dr, /from\(\s*['"]mtn_orders['"]\s*\)\s*\.insert/,
     '\n\n❌ DailyReport.jsx insert mtn_orders เอง — ใช้ <MoReportFromDowntime> (ฟอร์มเต็ม + รูปบังคับ) แทน\n');
   const mr = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
@@ -9569,7 +10377,7 @@ test('🔴 dt-open-needs-session-status — จอที่โชว์ "ยั�
    → มีคนเพิ่ม downtime ทีหลังขณะใบอยู่ `pending_close` → SV กดอนุมัติ = ปิดทั้งที่แถวยังเปิดค้าง
    ⇒ `duration_min` null = หัก 0 นาที ⇒ กะนั้น stamp %A = 100% ทั้งที่ Robot Alarm ค้างอยู่ */
 test('🔒 approve-close-dt-gate — handleApproveClose ต้องบล็อกเมื่อมี Downtime เปิดค้าง', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
   const i = src.indexOf('const handleApproveClose =');
   assert.ok(i > 0, 'ไม่พบ handleApproveClose');
   const body = src.slice(i, src.indexOf('supabase.auth.getUser()', i));
@@ -9586,7 +10394,7 @@ test('🔒 approve-close-dt-gate — handleApproveClose ต้องบล็อ
    วัดจากฐานจริง: ใช้ฟีเจอร์นี้ 1 เคส (HDF1 24/08) — กะดึกเปิด 21:02 แต่กะเช้าปิด 21:55
    ⇒ ไม่เกิดแถวต่อเนื่องเลย (0/1) · เครื่องที่ยังซ่อมอยู่หายจากกะดึกทั้งกะ                */
 test('⏩ dt-carry-two-ways — ส่ง Downtime ข้ามกะต้องมีทั้งทางดึง (เปิดกะ) และทางดัน (ปิดกะ)', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
 
   assert.match(src, /prevSessionOfLine\(openForm\.line_name, data\.id\)/,
     '\n\n❌ ทาง "ดึงตอนเปิดกะ" หาย — กะที่เปิดหลังกะเก่าปิดจะไม่ได้รับ Downtime ต่อเนื่อง\n');
@@ -9630,7 +10438,7 @@ test('📤 cross-close-log-readable — จอ audit ต้องกาง "ย�
   }
 
   /* ตัวจุด trigger อยู่ฝั่งจอ — ถอด stamp = trigger ไม่ยิง = log หายเงียบ (ไม่มี error ให้เห็น) */
-  const dr = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const dr = stripComments(readDaily());
   assert.match(dr, /closed_from_line: selSession\?\.line_name/,
     '\n\n❌ doCrossLineClose ไม่ stamp closed_from_line — trigger trg_prod_order_cross_close_audit\n'
     + '   จะไม่ยิง ⇒ ปิดใบข้ามไลน์ได้โดยไม่มี log เลย (ซึ่งเป็นด่านเดียวที่เหลือหลังถอดการยืนยัน)\n');
@@ -9662,11 +10470,12 @@ test('🛡️ pm-notify-via-single-source — แจ้งเตือนผล�
   assert.ok(/ownersCapped/.test(src),
     '\n\n❌ ไม่ได้บอกว่ารายชื่อช่างถูกตัดที่ 20 คน — ตัดแล้วเงียบ = ช่างไม่รู้ว่ามีใบ NG\n');
 
-  const page = stripComments(readFileSync(join(ROOT, 'src/pages/PMCheckData.jsx'), 'utf8'));
+  const page = stripComments(readSrc('src/pages/PMCheckData.jsx'));
   assert.ok(/ownersCapped/.test(page),
     '\n\n❌ หน้าจอไม่ได้เตือนเมื่อรายชื่อช่างถูกตัด (จอต้องไม่โกหกว่าส่งครบ)\n');
-  assert.ok(/event:\s*'pm_inspection_ng'/.test(page),
-    '\n\n❌ ไม่ได้ส่ง event key — edge จะตอบ 400 แล้วแจ้งเตือนหายทั้งใบ\n');
+  assert.ok(/'pm_inspection_ng'/.test(page) && /event:\s*'am_inspection_ng'/.test(page),
+    '\n\n❌ ไม่ได้ส่ง event key — edge จะตอบ 400 แล้วแจ้งเตือนหายทั้งใบ\n'
+    + '   (25/11: ใบ AM = am_inspection_ng · ใบ PM ช่าง = pm_inspection_ng — ทั้ง 2 คีย์ต้องมีแถวใน notification_rules)\n');
 });
 
 test('🔊 siren-call-mtn-needs-team — ไซเรน "เรียกช่าง" ต้องรู้ขอบเขตทีมของจอเสมอ', () => {
@@ -9679,7 +10488,7 @@ test('🔊 siren-call-mtn-needs-team — ไซเรน "เรียกช่�
                  'src/pages/Dashboard.jsx', 'src/pages/Management.jsx'];
   let checked = 0;
   for (const f of files) {
-    const src = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const src = stripComments(readSrc(f));
     for (const m of src.matchAll(/<DowntimeSiren\b[^/>]*\/?>/g)) {
       const tag = m[0];
       if (!/call_mtn|soundAll|'all'/.test(tag)) continue;   // โหมดเครื่องหยุดเฉยๆ ไม่ต้องกรองทีม
@@ -9735,9 +10544,10 @@ test('🔇 notify-rollup-never-for-call-mtn — ห้ามยุบใบ "เ
    ที่มา: ตัวเลือกเดิมเป็นหัวข้อกลางโมดัลปิดกะที่ยาวมาก ⇒ เลื่อนผ่านแล้วกดปิดกะได้
    ผลคือแถว downtime "ลืมปิด" ค้างในฐาน 6 ใบ นานถึง 3,322 ชม. (ดู docs/modules/daily-report.md) */
 test('🔴 close-shift-dt-confirm — ปิดกะที่มี Downtime เปิดค้าง ต้องผ่านป๊อปอัพทวนก่อนเขียน DB', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
 
-  assert.match(src, /const handleCloseSession = async \(\{ dtConfirmed = false \} = \{\} \) =>|const handleCloseSession = async \(\{ dtConfirmed = false \} = \{\}\) =>/,
+  // รับพารามิเตอร์เพิ่มได้ (เช่น `recheckDone` ของด่าน poka-yoke 11/11) แต่ `dtConfirmed` ต้องยังอยู่
+  assert.match(src, /const handleCloseSession = async \(\{ dtConfirmed = false[^)]*\} = \{\}\s*\) =>/,
     '\n\n❌ handleCloseSession ไม่รับ dtConfirmed — ป๊อปอัพทวนจะเรียกกลับมาปิดจริงไม่ได้\n');
   assert.match(src, /if \(openDT\.length > 0 && !dtConfirmed\) \{ setDtCloseConfirm\(openDT\); return; \}/,
     '\n\n❌ ถอดด่านป๊อปอัพทวน Downtime เปิดค้างออกจาก handleCloseSession\n'
@@ -9755,7 +10565,7 @@ test('🔴 close-shift-dt-confirm — ปิดกะที่มี Downtime �
     '\n\n❌ ป๊อปอัพไม่ได้เขียนว่า "เครื่องยังเบรกดาวน์อยู่" (ทางที่ 1 — ส่งต่อกะถัดไป)\n');
   assert.match(src, /เปิดรายการต่อให้กะถัดไป/,
     '\n\n❌ ป๊อปอัพต้องบอกว่าใบที่ยังเบรกดาวน์จะถูกเปิดต่อในกะถัดไป\n');
-  assert.match(src, /ปิดรายการที่ \{endStr/,
+  assert.match(src, /ปิดรายการที่(?:'\)\})? \{endStr/,   // 🌐 13/11: รองรับ {tr('… ปิดรายการที่')} {endStr}
     '\n\n❌ ป๊อปอัพไม่ได้บอกเวลาปิดของใบที่ "เครื่องกลับมาแล้ว" (ทางที่ 2)\n');
 });
 
@@ -9765,7 +10575,7 @@ test('🔴 close-shift-dt-confirm — ปิดกะที่มี Downtime �
    ⇒ เครื่องสแกนยิงเข้าช่องที่โฟกัสอยู่เท่านั้น = ต้องเอามือคลิกทุกใบ
    ② ใกล้เลิกกะ **ทุกใบจะเกินความจุหมด** ⇒ โมดัลเด้งทุกใบ ⇒ ต้องเลือกครั้งเดียวแล้วจำได้ทั้งกะ */
 test('⏩ scan-open-overflow-flow — ใบเกินเวลากะต้องคืนโฟกัส + จำคำตอบได้ทั้งกะ', () => {
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
 
   assert.match(src, /const refocusScanOpen = \(\) => setTimeout\(\(\) => openProdInputRef\.current\?\.focus\(\)/,
     '\n\n❌ ไม่มี refocusScanOpen — ทางที่จบการเปิดใบต้องคืนโฟกัสให้ช่อง PROD.NO ทุกทาง\n');
@@ -9806,7 +10616,7 @@ test('⏱️ ot-ceiling-auto-carry — โหมด OT ต้องมีเพ�
   assert.doesNotMatch(stripComments(cap), /\b150\b/,
     '\n\n❌ hardcode นาที OT ไว้ใน shiftCapacity.js — เปลี่ยนนโยบายแล้วตัวเลขจะไม่ขยับตาม\n');
 
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/DailyReport.jsx'), 'utf8'));
+  const src = stripComments(readDaily());
   assert.match(src, /if \(overflowMode === 'force'\)/,
     '\n\n❌ โหมด OT กลับไปเปิดใบทุกใบโดยไม่เช็คเพดาน OT\n');
   assert.match(src, /const otOver = checkOtCapacity\(\{/,
@@ -9865,7 +10675,7 @@ test('🔢 cp-number-not-tied-to-pin — เลขข้อ/โหมดที�
        ② โหมดตรวจทีละข้อ `focusOn = ... && allPinned` ⇒ เครื่องที่ปักไม่ครบตกไปใช้ลิสต์ยาว
           = คนละหน้าตากับเครื่องข้างๆ ทั้งที่เป็นใบตรวจเหมือนกัน
      🔑 การปักหมุดจำเป็นแค่กับ "แตะหมุดบนรูปเพื่อเลือกข้อ" — ไม่ใช่กับเลขข้อหรือตัวโหมด */
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/PMCheckData.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/PMCheckData.jsx'));
 
   assert.ok(!/x_pos\s*!=\s*null\s*&&\s*<span[^>]*>\{idx \+ 1\}/.test(src),
     '\n\n❌ เลขข้อในแถวถูกผูกกับ `cp.x_pos` อีกแล้ว — เครื่องที่ยังไม่ปักหมุดจะไม่มีเลขข้อเลย\n'
@@ -9926,7 +10736,8 @@ test('🪪 badge-scan-saves-now — สแกนบัตรต้องเข�
   if (!/problem = await res/.test(sm)) bad.push('ScanModal ไม่ await onScan ที่เป็น Promise — ขึ้นเขียวก่อนรู้ผลจริง');
   if (!/await emit\(/.test(sm)) bad.push('ลูปกล้องไม่ await emit — ยิงใบถัดไปทับระหว่างบันทึกใบแรก');
 
-  const foot = ck.slice(ck.indexOf('<ScanModal title="สแกนบัตรพนักงาน"'), ck.indexOf('<ScanModal title="สแกนบัตรพนักงาน"') + 2200);
+  const SCAN_RE = /<ScanModal title=(?:"สแกนบัตรพนักงาน"|\{tr\('สแกนบัตรพนักงาน'\)\})/;   // 🌐 13/11: title ครอบ tr() แล้ว
+  const foot = ck.slice(ck.search(SCAN_RE), ck.search(SCAN_RE) + 2200);
   if (/ยังไม่ได้บันทึก<\/span>/.test(foot)) bad.push('ตัวนับในหน้าต่างสแกนยัง hardcode "ยังไม่ได้บันทึก" (จอโกหก)');
   if (!/scanSaved\.length/.test(foot)) bad.push('หน้าต่างสแกนไม่บอกว่ารอบนี้บันทึกไปกี่คน');
   assert.deepEqual(bad, [], bad.join('\n'));
@@ -9970,14 +10781,17 @@ test('📋 sheet-quality-is-hint-not-gate — แถบความครบข�
        ② hardcode ชื่อเครื่องตัวอย่างในโค้ด — ใบต้นแบบเปลี่ยนได้ ต้องมาจาก
           RPC `fn_inspect_sheet_examples` (DR · migration 20261110)
      📄 src/utils/inspectSheetQuality.js · docs/modules/inspection-point-setup.md */
-  const src = stripComments(readFileSync(join(ROOT, 'src/pages/PMSetup.jsx'), 'utf8'));
+  const src = stripComments(readSrc('src/pages/PMSetup.jsx'));
 
   /* ตัวบอก: ต้องมีจริง ไม่งั้นด่านนี้วัดอะไรไม่ได้ */
   assert.ok(/sheetCompleteness\(/.test(src) && /cpInFrameFilter\(/.test(src),
     '\n\n❌ จอตั้งค่าไม่ได้ใช้ sheetCompleteness/cpInFrameFilter แล้ว — แถบความครบ/ตัวกรองรายมุมหายไป\n');
 
   /* ① ความครบห้ามไปอยู่ในเส้นทางบันทึก */
-  const saveFn = src.slice(src.indexOf('const handleSave'), src.indexOf('const handleSave') + 3000);
+  /* 07/12 แตกไฟล์แล้ว: หน้าหลักมี `const handleSaved` อยู่ก่อนโมดัล ⇒ หาด้วย `handleSave =` ตรงตัว (ไม่งั้นตัดผิดที่ หลวมเงียบ) */
+  const saveAt = src.search(/const handleSave\s*=/);
+  const saveFn = src.slice(saveAt, saveAt + 3000);
+  assert.ok(saveAt > -1, 'หา handleSave ไม่เจอ');
   assert.ok(!/\bcomp\.(done|missing|pinned|unpinned|noPhoto)\b/.test(saveFn),
     '\n\n❌ handleSave อ่านค่าความครบของใบ — กำลังจะกลายเป็นด่านบล็อกการบันทึก\n'
     + '   ใบที่ยังปักหมุด/ใส่รูปไม่ครบ ต้องบันทึกได้ตามปกติ (เป็นตัวบอก ไม่ใช่ด่าน)\n');
@@ -9998,7 +10812,7 @@ test('📋 sheet-quality-is-hint-not-gate — แถบความครบข�
 test('🦺 ppe-requirements-layers — กฎ PPE อยู่ไฟล์เดียว + ข้ามต้องไม่นับว่าผ่าน', () => {
   const bad = [];
   for (const f of ['src/pages/ScanLanding.jsx', 'src/pages/PpeSetup.jsx']) {
-    const s = stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    const s = stripComments(readSrc(f));
     if (!/resolvePpe\(/.test(s)) bad.push(`${f} — ไม่ได้ตัดสินข้อกำหนดผ่าน resolvePpe`);
     // ห้ามไล่ชั้นเอง: หน้าห้ามแตะ scope_kind ตรงๆ เพื่อตัดสินว่าชั้นไหนชนะ (PpeSetup เขียนทะเบียนได้)
     if (f.includes('ScanLanding') && /scope_kind/.test(s)) bad.push(`${f} — ไล่ชั้นเองในหน้า`);
@@ -10075,9 +10889,26 @@ test('🚦 mo-close-gated-by-pr-loop — ปิดใบ MO ต้องถา�
   assert.ok(/moCloseGate\(/.test(page),
     '\n\n❌ หน้า MO ไม่เรียก moCloseGate() แล้ว — ปิดใบได้ทั้งที่ใบขอซื้อยังค้าง\n');
   /* ① + ② ด่านตอนกดบันทึกต้องถามฐานสด ไม่ใช่อ่าน prop ที่ติดมากับ order */
-  assert.ok(/moCloseGate\(_stage,\s*await fetchOpenPrs\(\)\)/.test(page),
+  assert.ok(/moCloseGate\(_stage,\s*await fetchOpenPrs\(\)/.test(page),
     '\n\n❌ ด่านตอนกดเซ็นไม่ได้โหลดใบขอซื้อสดๆ\n'
     + '   ⇒ ตัดสินด้วยค่าค้างในหน้า = บล็อกผิด (ของมาถึงแล้ว) หรือปล่อยผิด (เพิ่ง PR ใบใหม่)\n');
+  /* 🛒 26/11 — ด่าน "เส้นทางบังคับ PR แต่ไม่มีใบเลย" อ่าน `repair_path` ของใบ
+     **ไม่ส่งอาร์กิวเมนต์ที่ 3 = ด่านนั้นเงียบสนิท** (undefined = ไม่รู้เส้นทาง ⇒ ไม่บล็อก) */
+  const calls = [];
+  for (let i = page.indexOf('moCloseGate('); i >= 0; i = page.indexOf('moCloseGate(', i + 1)) {
+    const open = page.indexOf('(', i);
+    let d = 0, j = open;
+    for (; j < page.length; j++) {                      // นับวงเล็บให้ครบ — `[^;]*?` หยุดที่ `)` ตัวแรก
+      if (page[j] === '(') d++;
+      else if (page[j] === ')' && --d === 0) break;
+    }
+    calls.push(page.slice(i, j + 1));
+  }
+  for (const c2 of calls) {
+    assert.ok(/repair_path/.test(c2),
+      `\n\n❌ เรียก moCloseGate() โดยไม่ส่ง repair_path:\n   ${c2}\n`
+      + '   ⇒ ใบที่ "ต้องเปิด PR แต่ไม่มีใบเลย" จะปิดผ่านฉลุยเหมือนเดิม (หลุดมาแล้ว 20 ใบ)\n');
+  }
   assert.ok(!/moCloseGate\([^)]*_prs/.test(page) && !/openPrRows\(o\._prs/.test(page),
     '\n\n❌ ด่านกลับไปอ่าน `order._prs` อีกแล้ว — StepModal ไม่เคยได้รับฟิลด์นี้ (ว่างเสมอ = ด่านตาย)\n');
   /* ห้ามหน้าเขียนเกณฑ์ "ลูป PR จบ" ชุดที่ 2 (= drift)
@@ -10090,6 +10921,45 @@ test('🚦 mo-close-gated-by-pr-loop — ปิดใบ MO ต้องถา�
   /* ทางออกต้องเปิดอยู่: ด่านปิดใบ ห้ามไปล็อกแผง PR (ไม่งั้นวงจรล็อกตัวเอง) — ข้อ ① ของด่านข้างบนคุมอยู่ */
 });
 
+test('📅 board-workdate-must-refresh — จอที่เปิดค้างทั้งวัน ต้องอัปเดตวันงานเองตอนข้าม 08:00', () => {
+  /* 🔴 บั๊กจริงที่หน้างานแจ้ง 12/11 (ทีม MTN + DIE MTN · สังเกตมา 3-4 วัน):
+       "โหมดจอแขวนของทีมซัพพอต ถ้าเปิดทิ้งไว้ ไม่ดึงข้อมูลขึ้นมา จะไม่เห็น Status เลยว่า
+        ไลน์ไหนเปิดหรือปิด เป็นสีเทาหมด กด refresh ก็ไม่หาย ต้องออก browser แล้วเข้าใหม่"
+     ต้นเหตุ: `const workDate = getWorkDate()` เขียนในตัว component ⇒ คิดใหม่เฉพาะตอน
+       re-render · จอแขวนที่ไม่มีใครแตะ ไม่มีอะไรสั่ง re-render ⇒ ข้าม 08:00 แล้วยังถาม
+       `production_sessions` ด้วยวันงานเมื่อวาน (กะปิดหมดแล้ว) = "ไม่มีไลน์เปิด" เทาทั้งจอ
+     ⇒ จอกลุ่มนี้ต้องใช้ `useWorkDate()` เท่านั้น (utils/useWorkDate.js) */
+  for (const f of ['src/pages/TvBoard.jsx', 'src/pages/DeptDashboard.jsx', 'src/pages/FlowTower.jsx']) {
+    const src = stripComments(readSrc(f));
+    assert.ok(/useWorkDate\(\)/.test(src),
+      `\n\n❌ ${f} ไม่ได้ใช้ useWorkDate() แล้ว — จอเปิดค้างจะค้างวันงานเก่าข้ามวัน\n`);
+    assert.ok(!/const\s+\w+\s*=\s*getWorkDate\(\)\s*;/.test(src),
+      `\n\n❌ ${f} กลับไปจับวันงานตอน render ด้วย getWorkDate() อีกแล้ว\n`
+      + '   จอแขวนไม่มีอะไรสั่ง re-render ⇒ ข้าม 08:00 แล้วสถานะไลน์เทาทั้งจอ\n'
+      + '   ให้ใช้ useWorkDate() (คืนค่าเดิมเป๊ะเมื่อวันยังไม่เปลี่ยน = ไม่ re-render ฟรี)\n');
+  }
+  /* hook ต้องไม่ re-render ฟรีๆ — ไม่งั้นจอ TV เสีย egress จากนาฬิกา (กฎ egress ข้อ 11) */
+  const hook = stripComments(readFileSync(join(ROOT, 'src/utils/useWorkDate.js'), 'utf8'));
+  assert.ok(/setWd\(prev =>/.test(hook),
+    '\n\n❌ useWorkDate ต้องเซ็ตด้วยฟังก์ชันที่คืน `prev` เมื่อค่าเท่าเดิม (React bail out)\n'
+    + '   ไม่งั้นจอ TV re-render ทุกนาทีและยิงโหลดใหม่ = egress เพิ่มฟรี\n');
+  assert.ok(/visibilitychange/.test(hook),
+    '\n\n❌ useWorkDate ไม่ได้เช็คตอนจอกลับมา (visibilitychange) — เบราว์เซอร์ทีวีพักหน้าจอแล้วจะช้าไป 1 รอบ\n');
+});
+
+test('🚦 andon-must-read-both-query-errors — คิวรีกะล้ม ห้ามกลายเป็น "ไม่มีไลน์เปิด" เงียบๆ', () => {
+  /* 🔴 บั๊กเดียวกับข้างบน อีกเส้นทางหนึ่ง (12/11):
+       เดิม `if (dtRes.error) { ...; return; }` แล้ว **ไม่เคยอ่าน `sessRes.error` เลย**
+       ⇒ คิวรี production_sessions ล้ม → data = undefined → `|| []` → openLines = []
+         = เทาทุกไลน์ โดยจอไม่ขึ้นอะไรบอก (ผิดกฎ "ห้ามล้มเหลวเงียบ" + กฎ DB ข้อ 1) */
+  const src = stripComments(readFileSync(join(ROOT, 'src/components/MtnAndonBoard.jsx'), 'utf8'));
+  assert.ok(/sessRes\.error/.test(src),
+    '\n\n❌ MtnAndonBoard ไม่ได้อ่าน error ของคิวรีกะ (`sessRes.error`)\n'
+    + '   ล้มเมื่อไหร่ = openLines ว่าง = เทาทุกไลน์เงียบๆ ทั้งที่ไลน์เปิดอยู่จริง\n');
+  /* และต้องไม่ปล่อยให้ `|| []` เป็นทางเดียวที่รองรับความล้มเหลว */
+  assert.ok(/setDtErr\(errs\.length/.test(src),
+    '\n\n❌ MtnAndonBoard ไม่ได้เอา error ขึ้นจอรวมทั้ง 2 คิวรีแล้ว — จอต้องเขียนบอก ห้ามเงียบ\n');
+});
 test('🗂️ line-registry-empty-not-cached — ทะเบียนไลน์ว่างห้ามถูกจดเป็นของจริง', () => {
   /* 🔴 10/11 ผังโรงงานกรอบหายทั้งผัง ("ซ่อนโซนสนับสนุน 25 โซน" + ยอดรวม 0/0)
      RLS ของ production_lines = `authenticated` ⇒ session ยังไม่พร้อม = 200 + 0 แถว **ไม่มี error**
@@ -10101,4 +10971,3164 @@ test('🗂️ line-registry-empty-not-cached — ทะเบียนไลน�
   assert.ok(/if\s*\(\s*!data\?\.length\s*\)\s*throw/.test(m[1]),
     '\n\n❌ loadProductionLines() ต้อง `if (!data?.length) throw …` — ลิสต์ว่างจะถูกจดลง cache 4 ชม.' +
     '\n   (ผังโรงงานกรอบหายทั้งผัง / dropdown ไลน์ว่าง · 10/11)\n');
+});
+
+/* ═══ 🔗 handoff-child-must-not-vanish — 2026-11-11 · ไล่จากรอบตรวจรายวัน ════════════
+   โมเดลส่งต่อ MO = 1 ปัญหา หลายใบผูกกันเป็นสาย · ใบต้นทางจบที่ `transferred`
+   (อยู่ใน `MO_DONE_STATUSES` = **สถานะจบ**) แล้วเปิดใบใหม่ของทีมปลายทาง
+
+   🔴 รูที่เจอ (วัด 11/11 · DR): ใบแม่ 31 ใบที่ transferred เกิน 7 วัน — 4 ใบ **ปลายทางหายไป**
+      ต้นเหตุ: FK `mtn_order_handoffs.to_order_id` เป็น `on delete set null`
+      + ใบลูกยังไม่ออกเลข MO ⇒ `moRemoveMode()` เดิมตอบ "ลบได้"
+      ⇒ ลบใบลูก = ลิงก์ถูกล้างเงียบๆ · ใบแม่ยังจบ ⇒ **ปัญหาหลุดจากคิวทุกคน ไม่มีจอไหนบอก**
+      พิสูจน์จาก audit_log: ถูก DELETE จริง 3/4 ใบ (ทีม JIG ลบตอนยัง pending)
+   แก้ 3 ชั้น — ด่านนี้ล็อกทั้งสามไว้ */
+test('🔗 handoff-child-must-not-vanish — ลบใบปลายทางไม่ได้ + โซ่ขาดต้องโผล่บนจอ', () => {
+  const bad = [];
+
+  // ① ชั้นกฎ: moRemoveMode ต้องดู transferred_from_mo ก่อนตอบ "ลบได้"
+  const perm = stripComments(readFileSync(join(ROOT, 'src/utils/mtnStepPerm.js'), 'utf8'));
+  const fn = perm.slice(perm.indexOf('export function moRemoveMode'), perm.indexOf('export const MO_LABEL_WAIT_APPROVAL'));
+  if (!/transferred_from_mo/.test(fn))
+    bad.push('moRemoveMode ไม่ได้เช็ค transferred_from_mo — ใบที่ถูกส่งต่อมาจะถูกลบทิ้งได้อีก');
+  const iFrom = fn.indexOf('transferred_from_mo');
+  const iDel = fn.indexOf('MO_REMOVE_DELETE', fn.indexOf('if (!hasNo)'));
+  if (iFrom < 0 || iDel < 0 || iFrom > iDel)
+    bad.push('ด่าน transferred_from_mo ต้องอยู่ "ก่อน" สาขา !hasNo ที่ปล่อยให้ลบ');
+
+  // ② ชั้น DB: migration ตั้ง FK เป็น restrict (ของจริงที่ client ข้ามไม่ได้)
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261111_mtn_handoff_child_no_delete_dr.sql'), 'utf8');
+  if (!/to_order_id\)\s*references\s+public\.mtn_orders\(id\)\s+on delete restrict/.test(mig))
+    bad.push('migration ไม่ได้ตั้ง to_order_id เป็น on delete restrict');
+
+  // ③ ชั้นจอ: หน้า MO ต้องโหลดโซ่ส่งต่อ + ส่งเข้าแผง · แผงต้องวาดบล็อกนี้
+  const page = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  if (!/from\('mtn_order_handoffs'\)/.test(page))
+    bad.push('MtnRepair ไม่ได้อ่าน mtn_order_handoffs — โซ่ขาดจะไม่โผล่ที่ไหนเลย');
+  if (!/buildHandoffGapBoard\(/.test(page))
+    bad.push('MtnRepair ไม่ได้ใช้ buildHandoffGapBoard — ห้ามตัดสินโซ่ขาดเองในหน้า');
+  if (!/gaps=\{/.test(page)) bad.push('MtnRepair ไม่ได้ส่ง gaps เข้า MoStalePanel');
+  /* `.in()` ยาวบน id ชุดใหญ่ = URL เกินเพดาน proxy → คืนว่างเงียบ (กฎเหล็กข้อ 5) */
+  if (!/fetchByIds\(/.test(page)) bad.push('MtnRepair โหลดใบแม่/ใบลูกของโซ่ส่งต่อไม่ผ่าน fetchByIds');
+  /* แปล error FK ให้คนอ่านรู้เรื่อง — พ่น PG ดิบ = หน้างานไม่รู้ว่าต้องกดยกเลิกแทน */
+  if (!/23503/.test(page)) bad.push('MtnRepair ไม่ได้แปล error 23503 (FK restrict) ตอนลบใบ');
+
+  const panel = stripComments(readFileSync(join(ROOT, 'src/components/MoStalePanel.jsx'), 'utf8'));
+  if (!/handoffGapMeta\(/.test(panel))
+    bad.push('MoStalePanel ไม่ได้อ่านทะเบียนชนิดโซ่ขาด (handoffGapMeta) — ห้ามแต่งป้าย/สีเองในหน้า');
+  if (!/gapsErr/.test(panel))
+    bad.push('MoStalePanel ไม่ได้เขียนบนจอตอนอ่านโซ่ส่งต่อไม่สำเร็จ (จะโชว์ 0 ทั้งที่ไม่รู้)');
+
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+/* ═══ 🧭 workstations-dual-line-key — 2026-11-11 · feedback user ("จุดงานไม่โหลดหรอ") ═════════
+   ทะเบียน `workstations` ผูกไลน์ **2 ทาง**: `line_id` (30/133 แถว) และ `line_name` ข้อความ (103/133)
+   ⇒ ถามด้วย `line_id` ทางเดียว = จุดงานหายไป 3 ใน 4 **เงียบๆ** (ไลน์ที่มีจุดงาน 32 ชื่อ แต่มี id แค่ 8)
+   + ชื่อคอลัมน์คือ `station_name` ไม่ใช่ `name` — เลือกผิดชื่อ = คิวรี error แล้วถ้ากลืน error
+     จะเหลือลิสต์ว่างที่อ่านเหมือน "ไลน์นี้ไม่มีจุดงาน" (จอโกหก · ลิสต์ว่าง 2 ความหมาย)                */
+test('🧭 workstations-dual-line-key — /ppe-setup ต้องถามจุดงานทั้ง 2 คีย์ + ไม่กลืน error', () => {
+  const bad = [];
+  const s = stripComments(readFileSync(join(ROOT, 'src/pages/PpeSetup.jsx'), 'utf8'));
+  if (!/\.eq\('line_id'/.test(s) || !/\.eq\('line_name'/.test(s))
+    bad.push('ถามจุดงานคีย์เดียว — ต้องรวมทั้ง line_id และ line_name');
+  if (/select\('id, name'\)/.test(s) || /\bst\.name\b/.test(s))
+    bad.push("ใช้คอลัมน์ `name` — ทะเบียนนี้ชื่อ `station_name`");
+  if (!/setStFail\(/.test(s)) bad.push('อ่านทะเบียนจุดงานล้มแล้วไม่บอกใคร (ลิสต์ว่าง = จอโกหก)');
+  // ว่างจริง กับ อ่านไม่ได้ ต้องเขียนบนจอคนละข้อความ
+  if (!/ยังไม่ได้ตั้งจุดงาน/.test(s)) bad.push('ไลน์ที่ยังไม่มีจุดงาน ไม่ได้บอกว่าต้องไปตั้งที่ไหน');
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+/* ═══ 🧭 nav-item-needs-sub — 2026-11-11 · feedback user ═══════════════════════════════════
+   หมวดเมนูที่มีหัวข้อย่อย (`sub`) — รายการที่ไม่ใส่ `sub` จะลอยอยู่เหนือหัวข้อย่อยทั้งหมด
+   ดูเหมือนหลุดกลุ่ม (เจอจริงกับ "ข้อกำหนด PPE" ตอนเพิ่มใหม่ 10/11)                              */
+test('🧭 nav-item-needs-sub — หมวดที่มีหัวข้อย่อยแล้ว ห้ามมีรายการไม่มี sub', () => {
+  const src = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+  const block = src.slice(src.indexOf('const NAV_ITEMS'), src.indexOf('NAV_GROUP_ORDER'));
+  const rows = block.split('\n').filter(l => /^\s*\{\s*to:\s*'\//.test(l));
+  const groupsWithSub = new Set();
+  for (const l of rows) {
+    const g = l.match(/group:\s*'([^']+)'/);
+    if (g && /\bsub:\s*'/.test(l)) groupsWithSub.add(g[1]);
+  }
+  const bad = [];
+  for (const l of rows) {
+    const g = l.match(/group:\s*'([^']+)'/);
+    if (!g || !groupsWithSub.has(g[1]) || /\bsub:\s*'/.test(l)) continue;
+    bad.push(`${(l.match(/to:\s*'([^']+)'/) || [])[1]} — อยู่หมวด "${g[1]}" ที่มีหัวข้อย่อย แต่ไม่ได้ใส่ sub`);
+  }
+  assert.deepEqual(bad, [], '\n\n❌ รายการเมนูจะลอยเหนือหัวข้อย่อย ดูเหมือนหลุดกลุ่ม:\n   ' + bad.join('\n   ') + '\n');
+});
+
+test('📐 factory-map-polygon-save-gate — ลากกรอบบนผังต้องผ่านด่านก่อนบันทึก', () => {
+  /* 🔴 11/11 กรอบ Laser GOR จุดมุมหลุดขึ้นไป ~46% ของผังแล้วบันทึกลง DB เงียบๆ (ปล่อยเมาส์ = บันทึก)
+     กฎ: endDrag ต้องถาม checkPolygonEdit() (utils/polygonEdit.js) ก่อน update · ลากมุมผ่าน dragVertex() */
+  const code = stripComments(readFileSync(join(ROOT, 'src/pages/FactoryMap.jsx'), 'utf8'));
+  const m = code.match(/const endDrag = async \(\) => \{([\s\S]*?)\n  \};/);
+  assert.ok(m, '\n\n❌ หา endDrag ใน FactoryMap.jsx ไม่เจอ — ด่านนี้วัดอะไรไม่ได้แล้ว\n');
+  const iChk = m[1].indexOf('checkPolygonEdit(');
+  const iUpd = m[1].indexOf(".from('factory_line_regions').update(");
+  assert.ok(iChk >= 0 && iUpd > iChk,
+    '\n\n❌ endDrag บันทึกกรอบโดยไม่ผ่าน checkPolygonEdit() ก่อน — จุดหลุดไกล/เส้นตัดกันจะถูกบันทึกเงียบ (เคส Laser GOR 11/11)\n');
+  assert.ok(/dragVertex\(/.test(code),
+    '\n\n❌ ลากจุดมุมไม่ผ่าน dragVertex() แล้ว — โหมดคงมุมฉากหาย\n');
+});
+
+/* ═══ 🚪 alsoIn-allowlist — 2026-11-11 · คำสั่ง user ("พยายามไม่ให้มี shortcut แบบนี้") ═══════
+   `alsoIn` = เมนูเดียวโผล่ 2 หมวด (หมวดที่ 2 วาดจางๆ + `↗`) — user ขอให้มีให้น้อยที่สุด
+   รีวิว 11/11: มี 4 ตัว → เหลือ **2 ตัวที่มีเหตุผลว่า "2 ฝ่ายลงมือจริงทั้งคู่"**
+     · /production-plan  — ผลิตตัดสินเปิดกะ/OT + planner เทียบยอดลูกค้า (คำสั่ง user เดิม: บ้าน=ฝ่ายผลิต)
+     · /store-monitor    — หน้าเดียวจับทั้งขาเข้า (min-max) และขาออก (ใบสั่งซื้อค้าง)
+   ถอดออก: /ppe-setup (ทางลัดพาไปหน้าที่ supervisor กดไม่ได้) · /monitoring (ฝ่ายผลิตดูอย่างเดียว)
+   🔴 เพิ่มตัวใหม่ = ต้องถาม user ก่อน แล้วค่อยเติมในลิสต์นี้ — **ห้ามเติมเพื่อให้ build ผ่าน** */
+test('🚪 alsoIn-allowlist — ทางลัดข้ามหมวดต้องมีเท่าที่ user เคาะไว้', () => {
+  const src = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+  const block = src.slice(src.indexOf('const NAV_ITEMS'), src.indexOf('NAV_GROUP_ORDER'));
+  const found = block.split('\n')
+    .filter(l => /^\s*\{\s*to:\s*'\//.test(l) && /\balsoIn:/.test(l))
+    .map(l => (l.match(/to:\s*'([^']+)'/) || [])[1])
+    .sort();
+  assert.deepEqual(found, ['/production-plan', '/store-monitor'],
+    '\n\n❌ ชุดเมนูที่มีทางลัดข้ามหมวด (`alsoIn`) เปลี่ยนไปจากที่ user เคาะไว้ 11/11\n'
+    + `   เจอ: ${found.join(' · ') || '(ไม่มี)'}\n`
+    + '   เพิ่มทางลัดใหม่ = ต้องถาม user ก่อน · ถอดออก = อัปเดตลิสต์ในด่านนี้พร้อมเหตุผล\n');
+});
+
+/* ═══ 🪪 ใบตรวจทุกใบ (AM + PM) ต้องผ่านด่านบัตรผู้ตรวจ (2026-11-11 · คำสั่ง user) ═══
+   เดิมด่าน `amBadgeGate` อยู่ใน `if (isAmTeam(department))` ⇒ ใบ PM ของช่างบันทึกได้โดยไม่มีบัตร */
+test('🪪 PMCheckData: ด่านบัตรผู้ตรวจต้องไม่อยู่ใต้เงื่อนไข isAmTeam (ใช้ทุกใบ)', () => {
+  const src = stripComments(readSrc('src/pages/PMCheckData.jsx'))
+  assert.doesNotMatch(src, /if\s*\(\s*isAmTeam\(department\)\s*\)\s*\{\s*const raw = inspectorCode/,
+    '\n\n❌ ด่านบัตรผู้ตรวจกลับไปอยู่ใต้ isAmTeam — ใบ PM จะบันทึกได้โดยไม่สแกนบัตร\n')
+  assert.match(src, /amBadgeGate\(\{[^}]*kind:/, '\n\n❌ amBadgeGate ต้องส่ง kind (AM/PM) ให้ข้อความถูกใบ\n')
+  assert.match(src, /<InspectorCodeField[^>]*required(\s|\/|>)/, '\n\n❌ ช่องรหัสผู้ตรวจต้อง required ทุกใบ\n')
+})
+
+/* ═══ 🛡️ row-cap-dated-select — SELECT ที่มีตัวกรอง "ช่วงวันที่" ต้องแบ่งหน้า (2026-11-11) ═══
+   ต่อยอดจาก `limit-over-postgrest-cap` ซึ่งจับได้แค่ `.limit(N > 1000)` — **ช่องโหว่จริงอยู่ที่
+   "ไม่ใส่ limit เลย"** ซึ่งเงียบกว่า เพราะดูเหมือนตั้งใจดึงทั้งหมด
+   audit 11/11/26 (สแกน 1,463 SELECT · ไม่แบ่งหน้า 836) เจอชนเพดานจริง 6 จุด เช่น
+     · ShiftAutoFillModal — `shift_schedules` หน้าต่าง 546 วัน = **11,458 แถว ได้มา 1,000 (หาย 91%)**
+       แล้วเอาไปตัดสินว่าจะ "ทับ" แถวที่คนตั้งมือไว้หรือไม่
+     · กะปิดแล้ว 30 วัน = 968 แถว (เหลือที่ 32) ⇒ ปุ่มย้อนหลัง 60/90/120/"ปีนี้" ชนทันที
+   กติกา: คิวรีบน **ตารางรายแถวที่โตตามเวลา** ที่มี `.gte('<คอลัมน์วันที่>')` ต้องผ่าน
+          `fetchAllPages` / `fetchByIds` / `fetchAllRows` / `.range(` / `openPlusHistory`
+          หรือมีหลักฐาน `cap-ok` ที่วัดมาจริงใน 3 บรรทัดเหนือขึ้นไป                                */
+test('🛡️ row-cap-dated-select — คิวรีช่วงวันที่บนตารางรายแถว ต้องแบ่งหน้า', () => {
+  /* ตารางที่ "โตตามเวลา" จริง — ทะเบียน master ไม่เข้าข่าย (โตช้า มีด่าน fetchAllRows ของตัวเอง) */
+  const GROWING = ['production_sessions', 'prod_orders', 'downtime_logs', 'defect_logs',
+    'daily_production_logs', 'shift_schedules', 'four_m_logs', 'mtn_orders', 'audit_log'];
+  const PAGED = /fetchAllPages|fetchByIds|fetchAllRows|openPlusHistory|\.range\(|pageAll|fetchAll\(/;
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    if (file.includes('__tests__')) continue;
+    const raw = readFileSync(file, 'utf8');
+    const rawLines = raw.split('\n');
+    const src = stripComments(raw);
+    const lines = src.split('\n');
+    lines.forEach((ln, i) => {
+      const m = ln.match(/\.from\(\s*['"]([a-z_]+)['"]\s*\)/);
+      if (!m || !GROWING.includes(m[1])) return;
+      /* ดูทั้งก้อนคิวรี — ตัวแบ่งหน้ามัก **ห่อไว้ข้างบน** (`fetchAllPages(() => supabase.from(…))`)
+         ⇒ ต้องมองขึ้นไปด้วย ไม่ใช่แค่ chain ที่ต่อท้าย */
+      const block = lines.slice(Math.max(0, i - 4), i + 20).join('\n');
+      if (!/\.select\(/.test(block)) return;              // insert/update/delete ไม่เกี่ยว
+      if (!/\.gte\(\s*['"][a-z_]*(date|_at)['"]/.test(block)) return;  // ไม่มีตัวกรองช่วงวันที่ = ไม่ใช่เคสนี้
+      if (PAGED.test(block)) return;                       // แบ่งหน้าแล้ว
+      if (/\.(limit|maybeSingle|single)\(/.test(block)) return;  // จำกัดเองแล้ว → ด่าน limit-over-cap ดูแลต่อ
+      const near = rawLines.slice(Math.max(0, i - 3), i + 1).join('\n');
+      if (/cap-ok/.test(near)) return;                     // มีหลักฐานวัดมาแล้ว
+      bad.push(`${file.slice(ROOT.length)}:${i + 1} (${m[1]})`);
+    });
+  }
+  assert.deepEqual(bad, [], '\n\n❌ คิวรีช่วงวันที่ที่ยังไม่แบ่งหน้า:\n   ' + bad.join('\n   ') + '\n'
+    + '   ทำไม: PostgREST คืนสูงสุด 1,000 แถว และ "ถูกตัด" ไม่ใช่ error ⇒ จอได้ข้อมูลไม่ครบเงียบสนิท\n'
+    + '         เรียงวันขึ้น = ตัดท้าย (เดือนล่าสุดหาย) · เรียงลง = ตัดหัว (ของเก่าหาย) — แย่ทั้งคู่\n'
+    + '   แก้: ผ่าน fetchAllPages (คิวรีเดี่ยว) / fetchByIds (มี id list) / fetchAllRows (ทะเบียน)\n'
+    + '        หรือถ้าวัดแล้วไม่มีทางถึง 1,000 ให้เขียน `cap-ok: <ตาราง> วัด <วันที่> = <N> แถว` เหนือบรรทัดนั้น\n');
+});
+
+/* ═══ ✍️ ใบ PM ขั้น 2 หัวหน้าผู้ตรวจยืนยัน ต้องผ่าน pmConfirmVerdict (2026-11-11 · คำสั่ง user) ═══
+   เดิมใบ PM กดอนุมัติได้ทุกคนที่ถือ pm:approve รวมถึงใบที่ตัวเองตรวจ */
+test('✍️ PMCheckData: ใบ PM อนุมัติต้องผ่าน pmConfirmVerdict (ระดับ + ไม่ใช่ใบตัวเอง)', () => {
+  const src = stripComments(readSrc('src/pages/PMCheckData.jsx'))
+  assert.match(src, /isAm \? amApprovalVerdict\(verdictArgs\) : pmConfirmVerdict\(\{ \.\.\.verdictArgs, isShared \}\)/,
+    '\n\n❌ ใบ PM ต้องคิด verdict ด้วย pmConfirmVerdict\n')
+  assert.match(src, /can\('pm', 'approve', userRole\) && !!amVerdict\?\.ok/,
+    '\n\n❌ ปุ่มยืนยันใบ PM ต้องเช็ค verdict ด้วย ไม่ใช่แค่ pm:approve\n')
+})
+
+/* ═══ 🔫 cross-close-auto-both-paths — 2026-11-13 · feedback หน้างาน ═══════════════════════
+   *"สแกนข้ามไลน์ เก็บ log พอ ไม่ต้องเด้งแจ้ง เพราะหน้างานใช้สแกนเนอร์ยิงบาร์โค้ดปิด order
+     ไม่ได้อยู่หน้าคอม กดคอนเฟิร์มไม่ได้"*
+   ของที่ user สั่งไว้ 03/11 ลงแค่ทางเดียว: เครื่องสแกนส่ง Enter ได้ **2 แบบ**
+     ① แทรก `\n` ลงในค่า → `handleCloseProdNoChange` (ส่ง auto แล้ว)
+     ② ส่งเป็น "คีย์" Enter  → `onKeyDown` ของช่อง  ← **ทางนี้ลืมส่ง auto** = ค้างรอกดปุ่ม
+   ⇒ เครื่องยิงส่วนใหญ่ใช้ทาง ② ⇒ ของที่สั่งไว้ไม่มีผลกับหน้างานเลย · การ์ดบนจอก็เขียนเองว่า
+     "สแกนด้วยเครื่องยิง = ปิดให้ทันทีไม่ต้องกดยืนยัน" = จอโกหก                                   */
+test('🔫 cross-close-auto-both-paths — ทางสแกนทั้ง 2 ทางต้องปิดใบข้ามไลน์ให้เอง', () => {
+  const bad = [];
+  const s = stripComments(readDaily());
+  // ① ทาง \n ในค่า
+  if (!/hasEnter && !found && v\) crossLookup\(v, \{ auto: true \}\)/.test(s))
+    bad.push('ทาง `\\n` (handleCloseProdNoChange) ไม่ได้ส่ง { auto: true }');
+  // ② ทางคีย์ Enter — เครื่องยิงส่วนใหญ่มาทางนี้
+  // ⚠️ ไฟล์นี้มี onKeyDown Enter หลายช่อง — ยึดช่องที่เรียก crossLookup เท่านั้น
+  const kd = s.slice(Math.max(0, s.indexOf('crossLookup(closeProdNo') - 320), s.indexOf('crossLookup(closeProdNo') + 60);
+  if (!/if \(e\.key !== 'Enter'\) return;[\s\S]*crossLookup\(closeProdNo, \{ auto: true \}\)/.test(kd))
+    bad.push('ทางคีย์ Enter (onKeyDown ของช่องสแกน) ไม่ได้ส่ง { auto: true } — หน้างานกดยืนยันไม่ได้');
+  // ปุ่ม "ค้นทั้งโรงงาน" ที่คนพิมพ์มือกดเอง ต้องไม่ auto (คนอยู่หน้าจอ เลือกไลน์เองได้)
+  if (/onClick=\{\(\) => crossLookup\(closeProdNo, \{ auto: true \}\)\}/.test(s))
+    bad.push('ปุ่มค้นทั้งโรงงาน (พิมพ์มือ) กลายเป็น auto — คนพิมพ์มือต้องได้เลือกเอง');
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+/* ═══ 📸 ปิดกะต้องตรึง CT + นโยบายพัก แล้วสูตรต้องอ่าน snapshot ก่อนทะเบียนสด (11/11 · คำสั่ง user)
+   เคสจริง 10/11: restamp 5 กะเก่า ไม่มีกะไหนได้ค่าเดิม เพราะ `break_policies` ถูกแก้ 20/10 + 05/11
+   ⇒ ออดิทเทียบ "เลขที่เก็บ" กับ "เลขที่คำนวณได้" ไม่ตรง · ถอดด่านนี้ = ปัญหากลับมาทั้งระบบ */
+test('📸 computeSessionOee: snapshot (CT + พัก) ต้องชนะทะเบียนสด และปิดกะต้อง stamp กลับ', () => {
+  const oee = stripComments(readFileSync(join(ROOT, 'src/utils/oee.js'), 'utf8'))
+  assert.match(oee, /const ctSnap = readCtSnapshot\(session\)/,
+    '\n\n❌ computeSessionOee ต้องอ่าน ct_snapshot ของกะก่อน (readCtSnapshot)\n')
+  assert.match(oee, /const brkSnap = readBreakSnapshot\(session\)/,
+    '\n\n❌ computeSessionOee ต้องอ่าน break_snapshot ของกะก่อน (readBreakSnapshot)\n')
+  assert.match(oee, /snap > 0 \? snap : ctForMat\(matNo/,
+    '\n\n❌ CT ต้องเอา snapshot ก่อน แล้วค่อยถอยไปทะเบียน (ctForMat)\n')
+  // brkIvIn = ประตูเดียวของช่วงพักในสูตรปิดกะ — ต้องกินชุดที่ผ่าน snapshot แล้วทั้ง 3 ตัว
+  const brk = oee.match(/const brkIvIn = \(a, b\) => breakIntervalsIn\(\{[\s\S]*?\}\);/)
+  assert.ok(brk, '\n\n❌ หา brkIvIn ใน computeSessionOee ไม่เจอ\n')
+  for (const k of ['policies: brkPolicies', 'processType: brkProcessType', 'lineRules: brkLineRules']) {
+    assert.ok(brk[0].includes(k),
+      `\n\n❌ brkIvIn ต้องใช้ ${k} (ไม่ใช่ prop สดจากหน้า) ไม่งั้นกะที่มี snapshot ยังคิดจากทะเบียนวันนี้\n`)
+  }
+  const dr = stripComments(readDaily())
+  assert.ok((dr.match(/break_snapshot:\s*brkSnap/g) || []).length >= 2,
+    '\n\n❌ payload ปิดกะทั้ง 2 ทาง (pending_close + closed) ต้อง stamp break_snapshot\n')
+  assert.match(dr, /breakSnapshot \? \{ break_snapshot: breakSnapshot \} : \{\}/,
+    '\n\n❌ ปุ่ม "คำนวณ OEE ใหม่" ต้อง stamp break_snapshot ที่ใช้คิดรอบนั้นด้วย\n')
+})
+
+/* ═══ 🛡️ poka-yoke หน้าปิดกะ ห้ามถอด (2026-11-11 · คำสั่ง user) ═════════════════════════
+   "ทำ poka-yoke เวลาลงข้อมูลหรือก่อนส่งขอปิดกะ เพื่อรีเช็คและแจ้งให้พนักงานที่ลงตรวจสอบตอนนั้นเลย
+    จะช่วยได้เยอะกว่ามาย้อนหลังหลายๆวัน" — ด่าน 2 จังหวะ: ตอนลงยอด + ก่อนส่งขอปิดกะ */
+test('🛡️ DailyReport: ด่าน poka-yoke ตอนลงยอด + ก่อนปิดกะ ต้องยังอยู่', () => {
+  const dr = stripComments(readDaily())
+  // ① ทุกทางที่คนพิมพ์ยอดเอง ต้องผ่าน qtyFitPass ก่อนเขียน DB
+  assert.ok((dr.match(/if \(!(?:await )?qtyFitPass\(o, (?:v|finalQty)\)\) return;/g) || []).length >= 2,   // 18/11: qtyFitPass เป็น async (askConfirm)
+    '\n\n❌ ทั้งทาง "ลงยอดสะสม" และ "ปิดใบด้วยยอดจริง" ต้องเรียก qtyFitPass() ก่อนบันทึก\n')
+  assert.match(dr, /checkQtyFit\(\{/, '\n\n❌ ด่านยอดต้องคิดด้วย checkQtyFit จาก utils/closeChecks.js\n')
+  // ② ด่านรีเช็คก่อนปิดกะ — ต้องกั้นก่อนเขียน DB และต้องติ๊กครบจึงไปต่อได้
+  assert.match(dr, /if \(confirmChecks\(checks\)\.length\) \{ setRecheckTicks\(\{\}\); setCloseRecheck\(checks\); return; \}/,
+    '\n\n❌ handleCloseSession ต้องหยุดรอการติ๊กเมื่อมีข้อ confirm (ห้ามปล่อยผ่าน)\n')
+  assert.match(dr, /const allTicked = must\.every\(c => recheckTicks\[c\.key\]\)/,
+    '\n\n❌ ปุ่มยืนยันต้องปลดล็อกเมื่อติ๊กครบทุกข้อ (ปุ่มเดียวรวบ = คนกดผ่านไม่อ่าน)\n')
+  assert.match(dr, /disabled=\{!allTicked\}/, '\n\n❌ ปุ่ม "ตรวจแล้ว" ต้อง disabled จนติ๊กครบ\n')
+  // 🔴 ตัวเลขที่ด่านจับ ต้องเป็นตัวเดียวกับที่จอโชว์ — ใบ downtime หลังคำตัดสินมีสูตรเดียว
+  assert.ok((dr.match(/previewDecidedDt\(\)/g) || []).length >= 3,
+    '\n\n❌ OEE preview บนจอ + ด่านรีเช็ค ต้องใช้ previewDecidedDt() ตัวเดียวกัน (ห้ามคิดนาที DT ซ้ำในหน้า)\n')
+  assert.match(stripComments(readFileSync(join(ROOT, 'src/utils/downtimeCarryRules.js'), 'utf8')),
+    /export function decidedDtLogs\(/, '\n\n❌ decidedDtLogs ต้องอยู่ใน utils (pure) ไม่ใช่ในหน้า\n')
+})
+
+test('🛡️ monitoring-orders-replace-atomic — นำเข้าออเดอร์ Monitoring ห้ามลบ+ใส่แยกคำขอ', () => {
+  /* บั๊กที่เคยเปิดอยู่จริง (ปิด 16/11/2026): `src/components/MonitoringUpload.jsx` ทำ
+       ① .from('customer_shipping_orders').delete().eq('source','monitoring').eq('status','pending')
+       ② insertChunked('customer_shipping_orders', …)
+     = **คนละ transaction** (คนละคำขอ HTTP) ⇒ ถ้า ② ล้มหลัง ① สำเร็จ (เน็ตสะดุด/ไฟล์ใหญ่)
+       **ออเดอร์ค้างส่งหายทั้งชุด ไม่มีอะไรย้อนให้** — จอขึ้นว่าบันทึกไม่สำเร็จ แต่ของเดิมหายแล้ว
+       ร้ายกว่านั้น `shipping_phase_alerts` ผูก FK `on delete cascade` = หายตามไปด้วย
+
+     แก้ด้วย RPC `fn_monitoring_orders_replace(jsonb, text)` (migration 20261113c · DR)
+     ลบ+ใส่ใน transaction เดียว + ปิด audit รายแถว แล้วเขียน audit สรุป 1 แถว (`BULK_REPLACE`)
+     แทน N แถว — ตารางนี้กิน **28.2% ของ `audit_log` ทั้งตาราง**
+
+     ด่านนี้จับการถอยกลับ: `.delete()` ที่กรองด้วย `source='monitoring'` = **ล้างทั้งชุด**
+     🔴 ลบด้วย `.in('id', […])` ที่ระบุใบชัดเจน **ไม่เข้าข่าย** — `syncRackOrder` ใน
+        `src/pages/Monitoring.jsx` แก้ยอดช่องเดียวบนบอร์ดแร็ค เป็นงานคนละเรื่อง ต้องไม่โดนจับ */
+  const hits = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const src = stripComments(readFileSync(f, 'utf8'));
+    for (const m of src.matchAll(/from\(\s*['"`]customer_shipping_orders['"`]\s*\)([\s\S]{0,300}?)\.delete\(([\s\S]{0,200})/g)) {
+      if (/\.eq\(\s*['"`]source['"`]\s*,\s*['"`]monitoring['"`]\s*\)/.test(m[2])) {
+        hits.push(relative(ROOT, f));
+        break;
+      }
+    }
+  }
+  assert.deepEqual(hits, [],
+    '\n\n❌ ไฟล์ด้านล่างลบออเดอร์ `source=monitoring` จากฝั่งจอโดยตรง\n'
+    + '   ทำไมพัง: ลบกับใส่เป็นคนละ transaction ⇒ ใส่ล้มหลังลบสำเร็จ = ออเดอร์หายทั้งชุด\n'
+    + '        (+ shipping_phase_alerts ผูก on delete cascade = หายตามไปด้วย)\n'
+    + '   แก้ยังไง: เรียก `supabaseDR.rpc(\'fn_monitoring_orders_replace\', { p_rows, p_by })`\n'
+    + '        ส่งทั้งก้อนในคำขอเดียว ห้ามแบ่ง chunk (ไม่งั้นหมดความเป็น transaction เดียว)\n'
+    + '   🔴 RPC ตัดแถวที่ไม่มีรหัส/ไม่มีดิวทิ้ง ⇒ จอต้องเทียบ `inserted` กับจำนวนที่ส่ง แล้วบอกคน\n\n'
+    + hits.map(h => '   • ' + h).join('\n') + '\n');
+});
+
+test('🛡️ bom-direct-demand-batch — ฝั่งจอห้ามเรียก fn_bom_direct_demand ทีละ MAT', () => {
+  /* บั๊กที่เคยเกิดจริง (วัด 10-11/11/2026): `src/lib/lineDemandSync.js` เขียนว่า
+       Promise.all(mats.map(m => supabaseDR.rpc('fn_bom_direct_demand', { p_fg_mat: m })))
+     = **1 คำขอ HTTP ต่อ 1 MAT (N+1)** คูณจำนวนจอที่เปิดอยู่
+     ⇒ `rpc/fn_bom_direct_demand` ถูกเรียก **25,512 ครั้ง/วัน = 59% ของ POST ทั้งหมดฝั่ง DR**
+     (ใบผลิตที่เปิดอยู่ 29 MAT = 29 คำขอ ต่อการโหลด 1 รอบ ต่อ 1 จอ)
+
+     แก้ด้วย `fn_bom_direct_demand_many(text[])` (migration 20261113 · DR) ที่ `cross join lateral`
+     เรียกฟังก์ชันเดิมทีละ MAT ⇒ ผลเหมือนเดิมเป๊ะ (พิสูจน์: 243 สินค้า = 476 แถว ต่าง 0 แถว)
+     เรียกผ่าน `bomKidsOf()` ใน `src/lib/lineDemandSync.js` ซึ่งแบ่งก้อน + เช็คเพดาน 1000 แถว
+
+     🔴 ตัวเดิม `fn_bom_direct_demand(text)` **ยังต้องอยู่** — trigger `fn_explode_child_demand`
+        ใช้ตอน confirm ใบผลิต · ห้ามถอด · ห้ามไว้แค่ "ห้ามมีชื่อนี้ในรีโป" */
+  const hits = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const src = stripComments(readFileSync(f, 'utf8'));
+    // จับเฉพาะการเรียก RPC ตัว "ทีละ MAT" จากฝั่งจอ — ตัว _many ไม่เข้าข่าย
+    if (/\.rpc\(\s*['"`]fn_bom_direct_demand['"`]/.test(src)) hits.push(relative(ROOT, f));
+  }
+  assert.deepEqual(hits, [],
+    '\n\n❌ ไฟล์ด้านล่างเรียก `fn_bom_direct_demand` (ทีละ MAT) จากฝั่งจอ\n'
+    + '   ทำไมพัง: เรียกใน loop/map = 1 คำขอ HTTP ต่อ 1 MAT คูณจำนวนจอที่เปิด\n'
+    + '   (วัด 10-11/11/2026: 25,512 ครั้ง/วัน = 59% ของ POST ทั้งหมดฝั่ง DR จากจุดเดียว)\n'
+    + '   แก้ยังไง: ใช้ `bomKidsOf(mats)` จาก `src/lib/lineDemandSync.js`\n'
+    + '        (ยิง `fn_bom_direct_demand_many` เป็นก้อน + เช็คเพดาน 1000 แถว · ผลเหมือนเดิมเป๊ะ)\n'
+    + '   🔴 ฟังก์ชันเดิมฝั่ง DB ยังต้องอยู่ — trigger fn_explode_child_demand ใช้ตอน confirm ใบ\n\n'
+    + hits.map(h => '   • ' + h).join('\n') + '\n');
+});
+
+/* ═══ 🚫 4M ห้ามอนุมัติใบตัวเอง / ห้ามคนเดียวเซ็นทั้ง SV+QA (2026-11-13 · คำสั่ง user) ═════════
+   คู่กับ trigger `protect_four_m_status()` (20261113_four_m_no_self_approve_main.sql) */
+test('🛡️ 4M: ปุ่มอนุมัติต้องผ่าน fourMSelfBlock ทั้งขั้น SV และ QA', () => {
+  const rp = stripComments(readReport())
+  assert.match(rp, /const selfBlock = fourMSelfBlock\(log, myUid\);\s*if \(selfBlock\)/,
+    '\n\n❌ handleApprove ต้องเช็ค fourMSelfBlock ก่อนอนุมัติ/เปิด modal QA\n')
+  assert.match(rp, /const selfBlock = fourMSelfBlock\(qaApproveModal, user\.id\);/,
+    '\n\n❌ ปุ่มยืนยัน QA ต้องเช็ค fourMSelfBlock ซ้ำตอนเขียนจริง\n')
+  /* 30/11: แถวที่เดินผ่าน e-Workflow ใช้งานที่มอบหมายแทน (engine ตัดผู้เปิดใบ/SV คนเดิมเองที่ DB) — ทางเดิมยังต้องผ่าน selfBlock */
+  assert.match(rp, /canApproveLog\(l\) && !selfBlock\)\);|const userCanAct = canApproveLog\(l\) && !selfBlock;/,
+    '\n\n❌ ปุ่ม SV/QA Approve ในแถวต้องซ่อนเมื่อเป็นใบของตัวเอง\n')
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113_four_m_no_self_approve_main.sql'), 'utf8')
+  assert.match(mig, /cannot approve a 4M log you created/, '\n\n❌ trigger ฝั่ง DB ต้องกันอนุมัติใบตัวเอง\n')
+})
+
+/* ═══ ✍️ ใบ MO ฟอร์ม MTN ช่อง "ผจก.ส่วนซ่อมบำรุง" ต้องให้เจ้าตัวกดเอง (2026-11-13 · คำสั่ง user) ═══ */
+test('🛡️ MtnRepair: ขั้น 2 ห้ามลงเวลา/ลายเซ็นช่อง ผจก.ส่วนซ่อมบำรุงแทนเจ้าตัว', () => {
+  const mr = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'))
+  assert.doesNotMatch(mr, /mo_approved_at:\s*o\.mo_approved_at \|\|/,
+    '\n\n❌ ขั้นจ่ายงานห้ามเขียน mo_approved_at ให้ ผจก. (ช่องอนุมัติที่เจ้าตัวไม่ได้กด)\n')
+  assert.match(mr, /mo_ack_at: nowIso/, '\n\n❌ ปุ่มรับทราบของ ผจก. ต้อง stamp mo_ack_at\n')
+  assert.match(mr, /o\.mo_ack_at\s*\?\s*sg\('ผู้อนุมัติ \(ผจก\.ส่วนซ่อมบำรุง\)'/,
+    '\n\n❌ ใบพิมพ์ต้องโชว์ลายเซ็น/วันที่ช่องนี้เฉพาะเมื่อ ผจก. กดรับทราบแล้ว (mo_ack_at)\n')
+  const perm = readFileSync(join(ROOT, 'src/utils/mtnStepPerm.js'), 'utf8')
+  assert.match(perm, /7: \{\s*\.\.\.MTN_STEPS\[7\],\s*minRank: 60,/,
+    '\n\n❌ ขั้น 7 ใบ JIG/DIE ต้องเป็น ผจก.ฝ่ายผู้แจ้ง (minRank 60) — คำสั่ง user 13/11\n')
+})
+
+/* ═══ ✍️ ลายเซ็นต้องเป็นของเจ้าตัว — ห้ามก๊อป signature_url ของคนที่เลือกจาก picker (2026-11-13 · คำสั่ง user) ═══
+   ของกลาง `src/utils/selfSign.js` (pickSignerPatch / isSelfName) */
+test('🛡️ ฟอร์มที่มีช่องเลือกผู้เซ็น ห้ามแปะลายเซ็นของคนที่เลือก', () => {
+  const read = (f) => stripComments(readSrc(f))
+  const lpa = read('src/pages/LayerProcessAudit.jsx')
+  assert.doesNotMatch(lpa, /auditor_sig_url:\s*r\.kind === 'free'/, '\n\n❌ LPA: ห้ามดึง r.signature_url ของผู้ตรวจที่เลือก\n')
+  /* 02/12 (user เคาะ "ผู้ตรวจสแกนบัตรเหมือนทุกระบบ"): LPA เลิกช่องเลือกชื่อ ⇒ ลายเซ็น = ของคนตามบัตรที่สแกน "ตอนกดบันทึก"
+     (เจตนาเดิมยังอยู่: ลายเซ็นต้องเป็นของคนที่ทำจริง) — ด่านเปลี่ยนมาตรวจกลไกใหม่แทน pickSignerPatch */
+  assert.match(lpa, /amBadgeGate\(\{ code: raw/, '\n\n❌ LPA: บันทึกต้องผ่านด่านบัตร amBadgeGate ตอนกด\n')
+  assert.match(lpa, /signer = await resolveEmployeeSigner\(supabase, raw\)/, '\n\n❌ LPA: ลายเซ็นต้องมาจากทะเบียนพนักงานของคนตามบัตร\n')
+  assert.doesNotMatch(lpa, /auditor_sig_url:\s*myProfile/, '\n\n❌ LPA: ห้ามแปะลายเซ็นโปรไฟล์ของคนที่ login ลงใบ (ผู้ตรวจ = คนตามบัตร)\n')
+  const bbs = read('src/pages/BbsCheck.jsx')
+  assert.doesNotMatch(bbs, /inspector_sig_url:\s*p\?\.signature_url/, '\n\n❌ BBS: ห้ามแปะลายเซ็นของผู้ตรวจที่เลือก\n')
+  assert.match(bbs, /pickSignerPatch\(p\?\.full_name/, '\n\n❌ BBS: ต้องผ่าน pickSignerPatch\n')
+  const mr = read('src/components/MaterialRequests.jsx')
+  assert.doesNotMatch(mr, /_sig_url`\]:\s*p\?\.signature_url/, '\n\n❌ FM-STO-003: ห้ามแปะลายเซ็นของคนที่เลือก\n')
+  const ojt = read('src/pages/OjtTraining.jsx')
+  assert.doesNotMatch(ojt, /\[sigKey\]:\s*p\.signature_url/, '\n\n❌ OJT: ช่องผู้จัดทำห้ามแปะลายเซ็นของคนที่เลือก\n')
+  const rp = stripComments(readReport())
+  assert.doesNotMatch(rp, /setMakerSig\(ldr\.signature_url|setCheckerSig\(sv\.signature_url|setApproverSig\(mgr\.signature_url/,
+    '\n\n❌ Multi-Skill: ห้ามดึงลายเซ็นหัวหน้าประจำไลน์มาพิมพ์อัตโนมัติ\n')
+})
+
+/* ═══ 🚪 nav-route-reachable — หน้าที่สร้างแล้วต้องหาเจอ (2026-11-13) ═══════════════════════
+   เจอตอนไล่เมนูซ้ำ/ไม่เข้าหมวด (คำสั่ง user) — มี route ที่ render หน้าจริง 88 ตัว แต่เมนูมี 70
+   ส่วนต่างทั้งหมดอธิบายได้ (LegacyTabRedirect ของหน้าที่ยุบเป็นแท็บ · เข้าทาง QR/เมนูโปรไฟล์)
+   แต่ "อธิบายได้" วันนี้ ไม่ได้กันหน้าใหม่ที่ session หน้าสร้างแล้วลืมใส่ NAV_ITEMS
+   ⇒ หน้าใหม่ที่เปิดด้วย URL ได้แต่ไม่มีในเมนู = **ไม่มีใครหาเจอ** (สร้างแล้วตายเงียบ)
+   กฎ: route ที่ไม่อยู่ในเมนู ต้องเป็น LegacyTabRedirect/Navigate หรืออยู่ในทะเบียนข้อยกเว้นนี้
+   📄 docs/modules/pages-routes.md §ไล่เมนู "ซ้ำ / ไม่เข้าหมวด" รอบ 13/11                      */
+test('🚪 nav-route-reachable — route ที่ render หน้าจริง ต้องมีในเมนู หรืออยู่ในทะเบียนข้อยกเว้น', () => {
+  const s = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+
+  // เข้าถึงทางอื่นโดยเจตนา — เติมได้ แต่ต้องเขียนเหตุผลว่า "หาเจอทางไหน"
+  const OFF_MENU = {
+    '/scan':      'ส่องป้าย QR หน้างาน (handheld) — ไม่ใช่เมนูจอคอม',
+    '/remote':    'เมนูโปรไฟล์ (src/utils/profileMenu.js)',
+    '/linesetup': 'ลิงก์จาก /layout-setup ตอนไม่มีสิทธิ์แก้ (ดูอย่างเดียว)',
+    '/login':     'หน้า login',
+  };
+
+  const navTo = new Set();
+  const i = s.indexOf('NAV_ITEMS'), j = s.indexOf('NAV_GROUP_ORDER');
+  for (const m of s.slice(i, j).matchAll(/\{\s*to:\s*'([^']+)'/g)) navTo.add(m[1]);
+  assert.ok(navTo.size > 50, '\n\n❌ อ่าน NAV_ITEMS ไม่ออก (เปลี่ยนรูปแบบ `to:` ?) — แก้ด่านนี้ให้ตรงของจริง\n');
+
+  const orphan = [];
+  for (const m of s.matchAll(/<Route\s+path="([^"]+)"\s+element=\{([\s\S]{0,160}?)\}\s*\/?>/g)) {
+    const [, path, el] = m;
+    if (path === '*' || path === '/*' || path.includes(':')) continue;   // catch-all + param ไม่ใช่หน้า
+    if (navTo.has(path) || OFF_MENU[path]) continue;
+    // ของที่ redirect ไปที่อื่นอยู่แล้ว = ไม่ต้องมีในเมนู
+    if (/LegacyTabRedirect|<Navigate/.test(el)) continue;
+    orphan.push(path);
+  }
+  assert.deepEqual(orphan, [], `\n\n❌ route พวกนี้เปิดด้วย URL ได้ แต่ไม่มีในเมนูและไม่ใช่ redirect\n   ⇒ สร้างแล้วไม่มีใครหาเจอ:\n   ${orphan.join('\n   ')}\n\n   แก้ทางใดทางหนึ่ง: ① เติมลง NAV_ITEMS (พร้อม group + sub)\n   ② ถ้าเข้าทางอื่นโดยเจตนา (QR / เมนูโปรไฟล์ / ลิงก์ในหน้า) เติมใน OFF_MENU ของด่านนี้พร้อมเหตุผล\n`);
+});
+
+/* ═══ ➕ register-folded-into-operator — 2026-11-13 · คำสั่ง user ═══════════════════════════
+   *"ยุบละย้ายเพิ่มพนักงานเข้าไปในหน้าฐานข้อมูล"* — /operator ไม่มีทางเพิ่มคนเลย ส่วน /register
+   เป็นฟอร์มเดียว ⇒ "เพิ่มพนักงาน" คือปุ่มของ "ฐานข้อมูลพนักงาน" ไม่ใช่เมนูพี่น้อง
+   3 อย่างที่พังง่ายและพังเงียบ ถ้า session หน้าแก้โดยไม่รู้:
+     ① เติม `/register` กลับเข้าเมนู = เมนูซ้ำกลับมา
+     ② แทรก 'add' กลางๆ `TAB_KEYS` = เนื้อหาอ้าง `tab === n` ⇒ สลับแท็บทั้งหน้าเงียบๆ
+     ③ ถอด piggyback `page:/register` ออกจาก canAccessPage('/operator') = คนที่ตั้งสิทธิ์ไว้แค่
+        หน้าเดิม เข้าไม่ได้ทั้งหน้า
+   📄 docs/modules/pages-routes.md §/register ยุบเข้าเป็นแท็บใน /operator                      */
+test('➕ register-folded-into-operator — เมนูเดียว · แท็บต่อท้าย · piggyback สิทธิ์หน้าเดิม', () => {
+  const bad = [];
+  const app = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+  const appNc = stripComments(app);
+
+  // ① ห้ามกลับมาเป็นเมนู · route ต้องเป็น redirect เข้าแท็บ
+  if (/\{\s*to:\s*'\/register'/.test(appNc))
+    bad.push("`/register` กลับมาอยู่ใน NAV_ITEMS — ยุบเข้าแท็บ ?tab=add ของ /operator แล้ว (ถามผู้ใช้ก่อนเติมกลับ)");
+  if (!/path="\/register"\s+element=\{<LegacyTabRedirect to="\/operator" tab="add" \/>\}/.test(appNc))
+    bad.push('route /register ต้องเป็น <LegacyTabRedirect to="/operator" tab="add" /> (ลิงก์เก่าต้องไม่ตาย)');
+
+  // ② 'add' ต้องอยู่ "ท้าย" TAB_KEYS — index ของ 3 ตัวแรกถูกอ้างด้วย tab === n
+  const op = stripComments(readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8'));
+  const keys = op.match(/const TAB_KEYS = \[([^\]]+)\]/);
+  if (!keys) bad.push('หา TAB_KEYS ใน operator.jsx ไม่เจอ');
+  else {
+    const arr = keys[1].split(',').map(x => x.trim().replace(/^'|'$/g, ''));
+    if (arr.slice(0, 3).join() !== 'employees,skills,levelup')
+      bad.push(`TAB_KEYS 3 ตัวแรกต้องคงลำดับเดิม (employees,skills,levelup) — ได้ ${arr.slice(0, 3).join()}`);
+    if (arr[arr.length - 1] !== 'add') bad.push("'add' ต้องเป็นตัวท้ายสุดของ TAB_KEYS");
+  }
+  // แท็บต้องกรองด้วยสิทธิ์หน้าเดิม + สิทธิ์กดบันทึกจริง (เห็นแท็บ ≠ เขียนได้)
+  if (!/hasPermission\('page:\/register', role\) && can\('employees', 'register', role\)/.test(op))
+    bad.push("แท็บ ➕ ต้องโผล่เมื่อ hasPermission('page:/register') && can('employees','register') เท่านั้น");
+  // ฝังหน้าลูกต้องครอบ <Hub> (หัวซ้อน 2 ชั้น)
+  if (!/<Hub><RegisterEmployeeForm embedded onSaved=\{fetchEmployees\} \/><\/Hub>/.test(op))
+    bad.push('แท็บ ➕ ต้องเป็น <Hub><RegisterEmployeeForm embedded onSaved={fetchEmployees} /></Hub>');
+  // 🔗 เพิ่มคนเสร็จต้องโหลดรายชื่อใหม่ ไม่งั้นสลับไปแท็บ 👥 แล้วไม่เห็นคนที่เพิ่งเพิ่ม = จอโกหก
+  if (!/onSaved\?\.\(\)/.test(stripComments(readFileSync(join(ROOT, 'src/pages/Register.jsx'), 'utf8'))))
+    bad.push('Register.jsx ต้องเรียก onSaved?.() หลังเพิ่มสำเร็จ (ให้หน้าแม่โหลดรายชื่อใหม่)');
+
+  // ③ piggyback สิทธิ์ — ไม่มี = คนที่ตั้งไว้แค่ page:/register เข้าหน้าไม่ได้เลย
+  const perm = stripComments(readFileSync(join(ROOT, 'src/utils/permissions.js'), 'utf8'));
+  if (!/path === '\/operator'[\s\S]{0,200}hasPermission\('page:\/register', role\)/.test(perm))
+    bad.push("canAccessPage('/operator') ต้อง piggyback `page:/register` ด้วย");
+
+  // ฟอร์มต้องตรึงความกว้างเอง — .page-content .page-content ล้าง max-width ของชั้นใน
+  const reg = stripComments(readFileSync(join(ROOT, 'src/pages/Register.jsx'), 'utf8'));
+  if (!/maxWidth: 960/.test(reg))
+    bad.push('การ์ดฟอร์มต้องตรึง maxWidth 960 เอง (ฝังในหน้าแม่แล้ว <Page width="form"> ไม่คุมความกว้างให้)');
+
+  assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n❌ ') + '\n');
+});
+
+test('🔧 dt-mb-flag-three-state — ธง "เครื่องเสียของช่าง" ต้องมี 3 สถานะ และห้ามแตะเลขที่ส่งกลุ่ม', () => {
+  /* 🔴 13/11 คำสั่ง user *"ทำข้อ 2 ติดธงในทะเบียนประเภท downtime"*
+     ที่มา: KPI ทางการนับทุกแถวที่ไม่ใช่ planned เข้า Machine Break Down/MTTR/MTBF ของช่าง
+       ⇒ ช่างแบกชั่วโมงที่ไม่เคยถูกเรียก 813.6 ชม. (78.8% ของ ต.ค.) ซึ่งมี "แก้ไขปัญหาคุณภาพ"
+         107.6 ชม. ที่ไม่ใช่เครื่องเสียเลย · เดาจากชื่อประเภทไม่ได้ (กฎ §อื่นๆ/ไม่ระบุ ข้อ 5)
+       ⇒ ให้คนที่รู้งานติ๊กในทะเบียนครั้งเดียว แล้วทุกจอใช้ธงเดียวกัน
+     กับดัก 3 ข้อที่ด่านนี้กัน:
+       ① ยุบเหลือ 2 สถานะ (`!!row.is_machine_breakdown`) ⇒ "ยังไม่มีใครติ๊ก" กลายเป็น "ไม่ใช่ของช่าง"
+          = ตัวเลขช่างดีขึ้นฟรีทันทีโดยไม่มีใครตัดสิน (ล้มเหลวเงียบที่ตรวจไม่ได้จากจอ)
+       ② เก็บ `false` ลงฐานแทน `null` ⇒ แยก "ตัดสินแล้วว่าไม่ใช่" กับ "ยังไม่ได้ตัดสิน" ไม่ออกตลอดกาล
+       ③ เอาธงไปทับเลขที่ส่งกลุ่ม — กลุ่มเป็นเจ้าของนิยาม KPI (ESM = ที่ผลิตตัวเลข Actual)
+          ⇒ mbd/mtbf/mttr ใน kpiAuto ห้ามรู้จักธงนี้เลย (มีเทสเลขเท่าเดิมใน kpiAuto.test.mjs ด้วย)
+     📄 src/utils/dtBreakdownOwner.js · docs/OBEYA-KPI-SOURCES.md §15.2 */
+  const own = stripComments(readFileSync(join(ROOT, 'src/utils/dtBreakdownOwner.js'), 'utf8'));
+  /* ① ครบ 3 สถานะ และ unset ต้องเป็น null */
+  for (const k of ['yes', 'no', 'unset']) {
+    assert.ok(new RegExp(`key: '${k}'`).test(own),
+      `\n\n❌ dtBreakdownOwner.js ไม่มีสถานะ '${k}' แล้ว — 3 สถานะห้ามยุบเหลือ 2\n`
+      + '   "ยังไม่ระบุ" ≠ "ไม่ใช่ของช่าง" (ยุบ = ตัวเลขช่างดีขึ้นฟรีโดยไม่มีใครตัดสิน)\n');
+  }
+  assert.ok(/key: 'unset',[\s\S]{0,200}?value: null/.test(own),
+    '\n\n❌ สถานะ unset ต้องเก็บ null — เก็บ false = แยก "ตัดสินแล้วว่าไม่ใช่" กับ "ยังไม่ตัดสิน" ไม่ออก\n');
+  assert.ok(/if \(v === true\) return 'yes';[\s\S]{0,120}?if \(v === false\) return 'no';/.test(own),
+    '\n\n❌ mbFlagOf ต้องเทียบ === true / === false ตรงๆ\n'
+    + '   ใช้ truthiness = undefined (คิวรีไม่ได้ select คอลัมน์) ไหลเข้าฝั่งใดฝั่งหนึ่งเงียบๆ\n');
+
+  /* ② จอทะเบียนต้องเขียนผ่าน mbValueForDb ห้าม || false */
+  const dr = stripComments(readDaily());
+  assert.ok(/is_machine_breakdown:\s*mbValueForDb\(/.test(dr),
+    '\n\n❌ ฟอร์มทะเบียนประเภท downtime ต้องเขียนธงผ่าน mbValueForDb() เท่านั้น\n'
+    + '   เขียนค่าดิบ/`|| false` = ยัด false ให้ประเภทที่ยังไม่มีใครติ๊ก\n');
+  assert.ok(!/is_machine_breakdown[^\n]*\|\|\s*false/.test(dr) && !/!!\s*\w*\.?is_machine_breakdown/.test(dr),
+    '\n\n❌ เจอการบีบธงเป็น boolean 2 สถานะในหน้า (`|| false` / `!!`) — null ต้องคงเป็น null\n');
+  /* ②ข ช่องติ๊กต้องอยู่ **แผงประเภท downtime** ไม่ใช่แผงประเภทงานเสีย
+     เคสจริง 13/11: UI ไปโผล่ในฟอร์ม `dr_defect_types` ส่วน payload อยู่ฟอร์ม `dr_downtime_types`
+     ⇒ คนกดติ๊กในฟอร์มงานเสีย = ส่ง `mb_flag` ลงตารางที่ไม่มีคอลัมน์นี้ = บันทึกล้มทั้งใบ
+     (เจอเพราะ merge conflict ไม่ใช่เพราะเทส — จึงต้องมีด่าน) */
+  const iPayload = dr.indexOf('is_machine_breakdown: mbValueForDb');
+  const iUi = dr.indexOf('MB_FLAGS.map(');
+  assert.ok(iPayload > 0 && iUi > iPayload,
+    '\n\n❌ ช่องติ๊กธง (MB_FLAGS.map) ไม่ได้อยู่ในแผงประเภท downtime เดียวกับตัวบันทึก\n'
+    + '   แผงประเภทงานเสีย (dr_defect_types) ไม่มีคอลัมน์ is_machine_breakdown\n'
+    + '   ⇒ ติ๊กแล้วกดบันทึก = ส่งคีย์ที่ตารางไม่รู้จัก = บันทึกล้มทั้งใบ\n');
+
+  /* ③ ธงห้ามไปอยู่ในสูตรที่ส่งกลุ่ม */
+  const auto = stripComments(readFileSync(join(ROOT, 'src/utils/kpiAuto.js'), 'utf8'));
+  const official = auto.slice(0, auto.indexOf('export function mtnOwnerSeries'));
+  assert.ok(official.length > 0, '\n\n❌ ไม่เจอ mtnOwnerSeries() ใน kpiAuto.js — แท่ง "ของช่าง/ไม่ใช่" หายไป\n');
+  assert.ok(!/mb_yes_min|mb_no_min/.test(official),
+    '\n\n❌ ธง is_machine_breakdown ไปโผล่ในสูตร KPI ที่ส่งกลุ่ม (ก่อน mtnOwnerSeries)\n'
+    + '   🔴 Machine Break Down / MTBF / MTTR ต้องนับไลน์หยุดเต็มตาม KPI Guideline เหมือนเดิม\n'
+    + '   กลุ่มเป็นเจ้าของนิยาม · ESM = ที่ผลิตตัวเลข Actual (ห้ามคิดเกณฑ์เอง)\n');
+  /* ถังที่ 3 ต้องถูกนับและโชว์ ไม่ใช่โยนทิ้ง */
+  assert.ok(/mb_unset_min/.test(auto),
+    '\n\n❌ mtnOwnerSeries ไม่นับถัง "ยังไม่ระบุ" แล้ว — ชั่วโมงหายจากจอ (จอโกหก)\n');
+  const kpi = stripComments(readFileSync(join(ROOT, 'src/components/KpiMonthly.jsx'), 'utf8'));
+  assert.ok(/unknownHr=\{mtnOwner\.unsetHr\}/.test(kpi),
+    '\n\n❌ จอ KPI ต้องวาดถัง "ยังไม่ระบุ" เป็นช่องที่มองเห็น (unknownHr)\n'
+    + '   ซ่อน = คนอ่านคิดว่าติ๊กครบแล้ว ทั้งที่ยังไม่มีใครตัดสิน\n');
+});
+
+test('🖼️ plan-slip-frame-single-entry — กรอบ "คิวตามอุดมคติ" ต้องมีสูตร/ตัววาดชุดเดียว', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  const pages = ['src/pages/Management.jsx', 'src/pages/Dashboard.jsx'];
+
+  for (const rel of pages) {
+    const src = read(rel);
+    /* 🔴 ห้ามคิดพิกัดกรอบเองในหน้า — เดิมก๊อปไว้ 2 หน้าแล้ว "สีเพี้ยนกัน" โดยไม่มีใครรู้ */
+    if (/planSlipped\s*=\s*\(item\.startMs - item\.planStartMs\)/.test(src))
+      bad.push(`${rel} (คิด planSlipped เองในหน้า — ต้องใช้ planFramePct() จาก utils/heijunkaQueue.js)`);
+    /* 🔴 ห้ามวาดกรอบเอง — ต้องผ่าน <PlanSlipFrame> ตัวเดียว */
+    if (/planSlipped \? 2 : 1/.test(src))
+      bad.push(`${rel} (วาดกรอบเองในหน้า — ต้องใช้ <PlanSlipFrame>)`);
+    if (/planFramePct\(/.test(src) && !/<PlanSlipFrame\b/.test(src))
+      bad.push(`${rel} (คิดพิกัดแล้วแต่ไม่ได้วาดด้วย <PlanSlipFrame>)`);
+  }
+
+  const frame = read('src/components/PlanSlipFrame.jsx');
+  /* 🔴 สีต้องมาจาก token — ฮาร์ดโค้ดสีธีมมืด (#e5e7eb) ทำให้ใบที่ "หลุดแผน" หายไปบนธีมสว่าง
+     = สัญญาณกับสิ่งรบกวนสลับที่กัน (เจอจากภาพหน้าจอ user 13/11) */
+  if (/#[0-9a-fA-F]{3,8}\b/.test(frame))
+    bad.push('src/components/PlanSlipFrame.jsx (มีสีดิบ — ต้องใช้ var(--text)/var(--muted) เท่านั้น)');
+  if (!/var\(--text\)/.test(frame) || !/var\(--muted\)/.test(frame))
+    bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้ใช้ token สีของธีม)');
+  /* 🔴 ไม่รู้กรอบ = ไม่วาด (ห้ามวาดกล่องกว้าง 0 ทิ้งไว้) */
+  if (!/planWidthPct > 0/.test(frame))
+    bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้กันกรณีไม่มีกรอบให้วาด)');
+
+  const q = read('src/utils/heijunkaQueue.js');
+  if (!/export function planFramePct/.test(q))
+    bad.push('src/utils/heijunkaQueue.js (ไม่มี planFramePct() — เจ้าของสูตรหายไป)');
+
+  assert.deepEqual(bad, [], 'กรอบคิวตามอุดมคติผิดกติกา:\n' + bad.join('\n')
+    + '\nwhy: 13/11 สูตรถูกก๊อปไว้ 2 หน้า แล้ว Management ฮาร์ดโค้ด #e5e7eb (สีธีมมืด)'
+    + ' ⇒ บนจอธีมสว่างที่หน้างานใช้ กรอบของใบที่หลุดแผนแทบมองไม่เห็น แต่ใบที่ตรงแผนเห็นชัด'
+    + '\nfix: พิกัดจาก planFramePct() (utils/heijunkaQueue.js) · วาดด้วย <PlanSlipFrame> เท่านั้น'
+    + '\n     📄 docs/modules/production-plan.md §กรอบคิวตามอุดมคติ');
+});
+
+test('⏱️ stretch-over-breaks-single-entry — "ยืดคร่อมเวลาพัก" ห้ามเขียนลูปเองในหน้า', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  /* ลายเซ็นของลูป: ไล่ breaks แล้ว "ใช้แล้วไม่ใช้ซ้ำ" + ยืด end ออกไป
+     13/11 เจอก๊อป 3 ชุด (Management 1 · Dashboard 2) ทั้งที่ stretchOverBreaks() มีอยู่แล้ว
+     และคอมเมนต์ของมันเขียนเองว่า "ก๊อป 2 ที่แล้วดริฟท์แน่" */
+  const RE = /consumed\.has\(\s*i\s*\)|used\.has\(\s*i\s*\)[\s\S]{0,160}?\+=\s*\(?\s*be\s*-\s*bs/;
+  for (const rel of ['src/pages/Management.jsx', 'src/pages/Dashboard.jsx', 'src/components/PlanTimeline.jsx',
+                     'src/components/ProdLotPlanner.jsx', 'src/pages/ProductionPlan.jsx']) {
+    let src; try { src = read(rel); } catch { continue; }
+    if (RE.test(src)) bad.push(`${rel} (เขียนลูปยืดคร่อมเบรคเอง — ต้องใช้ stretchOverBreaks() จาก utils/heijunkaQueue.js)`);
+  }
+  const q = read('src/utils/heijunkaQueue.js');
+  if (!/export function stretchOverBreaks/.test(q))
+    bad.push('src/utils/heijunkaQueue.js (ไม่มี stretchOverBreaks() — เจ้าของสูตรหายไป)');
+
+  assert.deepEqual(bad, [], 'ยืดคร่อมเวลาพักผิดกติกา:\n' + bad.join('\n')
+    + '\nwhy: สูตรนี้ตัดสิน "คาดเสร็จกี่โมง / ต้องเปิด OT กี่นาที" บนแถบ PLANNER — 2 จอคิดคนละชุด = ตอบคนละเลข'
+    + '\nfix: finishFrom(a, w) => stretchOverBreaks(a, a + w, breaks)');
+});
+
+/* ═══ 🏠 checkin-opens-on-own-line — 2026-11-13 · หัวหน้ากลุ่ม PD4 แจ้งหน้างาน ═══════════════
+   *"หัวหน้าไลน์เห็นพนักงานไลน์อื่นด้วยตอนเช็คชื่อ"* — วัดจริง: หัวหน้า GOR ควรเห็น 24 คน
+   แต่เห็น 52 (ติดครอบครัว LWR BAR 21 + Office PD4 7) · เป็นทุกส่วนงาน ไม่ใช่แค่ PD4
+   คำสั่ง user: *"เปิดมาเห็นไลน์ตัวเอง แต่สลับดูไลน์อื่นในส่วนงานได้"*
+
+   🔴🔴 ทางแก้ที่ **ห้าม** ทำ = ไปบีบ `lineScope()` ให้หัวหน้าไลน์เห็นแค่ครอบครัวตัวเอง
+        26/10 เคยทำแล้ว **ทั้งโรงงานเปิดกะไม่ได้เช้าวันจันทร์** · และปุ่ม "ยืมคน" ต้องเห็น
+        คนไลน์อื่นก่อนจึงยืมเข้าไลน์ตัวเองได้ ⇒ แก้ได้แค่ "ค่าตั้งต้นของช่องกรอง"
+   กฎ: ① ค่าตั้งต้นมาจากของกลาง `defaultLineFilter()` ห้ามเช็ค role ในหน้า
+       ② จอต้องเขียนว่าซ่อนคนไลน์อื่นไว้กี่คน (ไม่บอก = หัวหน้าคิดว่าส่วนงานมีแค่นี้)
+   📄 src/utils/__tests__/defaultLineFilter.test.mjs                                          */
+test('🏠 checkin-opens-on-own-line — ค่าตั้งต้นมาจากของกลาง + จอต้องบอกว่าซ่อนกี่คน', () => {
+  const bad = [];
+  const ck = stripComments(readFileSync(join(ROOT, 'src/pages/Checkin.jsx'), 'utf8'));
+
+  // ① ค่าตั้งต้นของช่องขอบเขตต้องมาจากของกลาง
+  if (!/useState\(\(\) => defaultLineFilter\(\{ role, lineId \}\)\)/.test(ck))
+    bad.push("selLine ต้องตั้งค่าเริ่มต้นด้วย defaultLineFilter({ role, lineId }) ของกลาง");
+  // ตาข่าย: ไลน์ตัวเองหายจากทะเบียน ต้องล้างค่าตั้งต้น ไม่ปล่อยจอว่างเทียม
+  if (!/defaultLineFilter\(\{ role, lineId, lines \}\) === ''/.test(ck))
+    bad.push('ต้องมีตาข่าย: ไลน์ตัวเองไม่อยู่ในทะเบียนแล้ว ให้ล้างค่าตั้งต้น (ลิสต์ว่าง 2 ความหมาย)');
+
+  // ② กรองแถวออกแล้วต้องเขียนบนจอว่ากี่คน
+  if (!/hiddenOtherLines/.test(ck))
+    bad.push('จอต้องนับและเขียน "+N คนในไลน์อื่น" — กรองแถวออกแล้วห้ามซ่อนเงียบ');
+
+  /* ③ 🔴 หัวหน้าไลน์ต้อง "สลับดูไลน์อื่นได้" — เดิมแถบกรองถูกซ่อนจาก leader ทั้ง role
+        (`role !== 'leader' && lines.length > 0`) ⇒ ถ้าตั้งค่าตั้งต้นเป็นไลน์ตัวเองแล้วยังซ่อนอยู่
+        เขาจะติดอยู่ที่ไลน์เดียว **ยืมคนข้ามไลน์ไม่ได้เลย** (คำสั่ง user: ต้องสลับได้) */
+  if (!/const showScopeFilter = /.test(ck))
+    bad.push('ต้องมี showScopeFilter — แถบกรองขอบเขตต้องโผล่ให้ leader ที่ขอบเขตมีหลายไลน์');
+  if (/\{role !== 'leader' && lines\.length > 0 && \(/.test(ck))
+    bad.push("แถบกรองกลับไปซ่อนจาก leader ทั้ง role — หัวหน้าไลน์จะสลับดู/ยืมคนไลน์อื่นไม่ได้");
+
+  // 🔴 ของกลางต้องไม่ถูกบีบ: lineScope ของ leader ยังต้องรวมไลน์ในส่วนงาน
+  const sc = stripComments(readFileSync(join(ROOT, 'src/utils/sectionScope.js'), 'utf8'));
+  if (!/export function defaultLineFilter/.test(sc))
+    bad.push('defaultLineFilter() ต้องอยู่ใน sectionScope.js (กฎขอบเขตมีที่เดียว)');
+  if (!/own\.concat\(bySec\.filter/.test(sc))
+    bad.push("lineScope() ของ leader ถูกบีบแล้ว — ต้องยังเป็น own ∪ sections (ไม่งั้นซ้ำเหตุ 26/10 เปิดกะไม่ได้ + ยืมคนไม่ได้)");
+
+  assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n❌ ') + '\n');
+});
+
+/* ═══ 🔑 harness-lineid-matches-mock — harness ต้องชี้ไลน์ที่มีจริงใน mock (2026-11-13) ═══════
+   กับดักที่ทำให้ "พัง 0" เชื่อไม่ได้: `audit/main.jsx` ตั้ง `CTX.lineId` เป็นเลข แต่
+   `audit/mockSupabase.js` ให้ไลน์มี `id` เป็น `'id-N'` ⇒ ไม่ตรงกันเลยสักแถว
+   ⇒ ทุกจุดที่ถาม "ไลน์ของผู้ใช้คนนี้คือไลน์ไหน" หาไม่เจอ แล้วเดินกิ่ง fail-open ทุกครั้ง
+   ⇒ **กิ่ง "ขอบเขตรายไลน์" ไม่เคยถูกรันใน crashsweep เลย** (เจอ 13/11 ตอนแก้ /checkin)
+   🔴 ของจริง `production_lines.id` เป็น **integer** ⇒ mock ต้องเป็นเลข
+      ห้ามแก้กลับทางให้ CTX เป็นสตริง — โค้ดจริงมี `Number(lineId)` จะได้ NaN แล้วเดินผิดกิ่ง
+   📄 audit/README.md §CTX.lineId ต้องตรงกับ id ของไลน์ใน mock                                */
+test('🔑 harness-lineid-matches-mock — CTX.lineId ต้องชี้ไลน์ที่มีจริง + id ของไลน์ต้องเป็นเลข', () => {
+  const bad = [];
+  const mock = readFileSync(join(ROOT, 'audit/mockSupabase.js'), 'utf8');
+  const main = readFileSync(join(ROOT, 'audit/main.jsx'), 'utf8');
+
+  // ① ไลน์ใน mock ต้องมี id เป็นเลข (override ที่ production_lines)
+  const pl = stripComments(mock).match(/production_lines:\s*\(r, i\) => \(\{([^}]*)\}\)/);
+  if (!pl) bad.push('หา override production_lines ใน mockSupabase.js ไม่เจอ — เปลี่ยนรูปแล้วต้องแก้ด่านนี้');
+  else if (!/\bid:\s*i\b/.test(pl[1]))
+    bad.push("production_lines ของ mock ต้องตั้ง `id: i` (เลข) — ของจริง production_lines.id เป็น integer");
+
+  // ② CTX.lineId ต้องเป็นเลข และอยู่ในช่วงแถวที่ mock สร้างจริง
+  const m = stripComments(main).match(/const CTX = \{[^}]*?lineId:\s*([^,]+),/);
+  if (!m) bad.push('หา CTX.lineId ใน audit/main.jsx ไม่เจอ');
+  else {
+    const raw = m[1].trim();
+    if (!/^\d+$/.test(raw))
+      bad.push(`CTX.lineId ต้องเป็นเลข (ได้ \`${raw}\`) — สตริงจะทำให้ Number(lineId) เป็น NaN แล้วเดินผิดกิ่ง`);
+    else {
+      const n = Number(raw);
+      const rows = stripComments(mock).match(/const ROWS = \[\.\.\.Array\.from\(\{ length: (\d+) \}/);
+      const len = rows ? Number(rows[1]) : 0;
+      if (!len) bad.push('อ่านจำนวนแถว ROWS ของ mock ไม่ออก');
+      else if (n < 1 || n > len)
+        bad.push(`CTX.lineId = ${n} อยู่นอกช่วงแถวที่ mock สร้าง (1..${len}) = ชี้ไลน์ที่ไม่มีอยู่`);
+      // 🔴 ต้องเป็น "ไลน์ลูก" ไม่ใช่ไลน์แม่ ไม่งั้นสายตกทอดจากไลน์แม่ไม่เคยถูกรัน
+      const par = stripComments(mock).match(/const PARENT_OF = \{([^}]*)\}/);
+      const kids = par ? [...par[1].matchAll(/(\d+)\s*:/g)].map(x => Number(x[1])) : [];
+      if (kids.length && !kids.includes(n))
+        bad.push(`CTX.lineId = ${n} ไม่ใช่ไลน์ลูก (ลูกใน PARENT_OF = ${kids.join(',')})`
+          + ' — ตั้งเป็นไลน์แม่ = กิ่ง "ไลน์ลูกตกทอดจากไลน์แม่" ไม่เคยถูกรัน');
+    }
+  }
+
+  // ③ ห้ามเหลือจุดที่ "ชี้ไลน์" ด้วยสตริง 'id-N' (join กลับไปหาไลน์ไม่เจอ)
+  for (const key of ['line_id', 'to_line_id', 'ref_line_id']) {
+    const re = new RegExp(`${key}:\\s*(\`id-|'id-)`);
+    if (re.test(stripComments(mock)))
+      bad.push(`mockSupabase.js: \`${key}\` ยังชี้ไลน์ด้วยสตริง 'id-N' — ต้องเป็นเลขให้ตรงกับ production_lines.id`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ ' + bad.join('\n❌ ') + '\n');
+});
+
+test('⏳ mo-details-pending — เรียกช่าง = ต้องมีใบ MO · ใบรอรายละเอียดต้องเห็นในคิว', () => {
+  /* 🔴 13/11 คำสั่ง user: *"บังคับเลยถ้าเรียกช่าง เพราะข้ามแผนก · อาจจะไม่บังคับใส่รายละเอียด
+     ตอนนั้นทันทีก็ได้ มาใส่ย้อนหลังได้ เป็น tab breakdown รอเพิ่มรายละเอียด MO"*
+     ข้อมูลตอนทำ: เรียกช่าง 1,072 ครั้ง — มีใบแล้ว 986 (92%) · ไม่มีใบ 86 (56 ใน 30 วัน)
+     กับดัก 4 ข้อที่ด่านนี้กัน:
+       ① ตัวบังคับหายไปจากฐาน (trigger) ⇒ กลับไปเป็น "เรียกช่างแล้วไม่มีใบ" เงียบๆ
+          — ต้องมีไฟล์ migration ในรีโป ไม่ใช่ apply ลอยๆ ผ่าน MCP แล้วลืม
+       ② `details_pending` หายจาก `MO_LIST_COLS` ⇒ ป้าย+ตัวกรองหายทั้งจอ (คอลัมน์ที่ไม่ select = undefined)
+       ③ หน้าเทียบ `details_pending === true` เอง ⇒ `undefined` (ไม่ได้ select) ถูกตัดสินเป็น "ใบครบ"
+       ④ โหมดเติมรายละเอียดเขียน status/current_step ทับ ⇒ ใบที่ช่างซ่อมอยู่ถูกดึงกลับไปกองรอรับงาน
+     📄 src/utils/moDetailsPending.js · docs/modules/mtn-work-order.md */
+  const dir = join(ROOT, 'supabase/migrations');
+  const files = readdirSync(dir).filter(f => f.endsWith('.sql'));
+  const hasTrg = files.some(f => /create\s+trigger\s+trg_dt_call_mtn_opens_mo/i.test(readFileSync(join(dir, f), 'utf8')));
+  assert.ok(hasTrg,
+    '\n\n❌ ไม่มี migration ที่สร้าง trigger `trg_dt_call_mtn_opens_mo` ในรีโป\n'
+    + '   ⇒ ตัวบังคับ "เรียกช่าง = ต้องมีใบ MO" ไม่มีใครรู้ว่ามีอยู่ กู้ฐานใหม่แล้วหาย\n');
+
+  const mr = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  /* ② */
+  assert.match(mr, /MO_LIST_COLS[\s\S]{0,4000}?'details_pending'/,
+    '\n\n❌ `details_pending` ไม่อยู่ใน MO_LIST_COLS — ป้าย/ตัวกรอง "รอเพิ่มรายละเอียด" หายทั้งจอเงียบๆ\n');
+  /* ③ — ห้ามเทียบธงเองในหน้า ต้องผ่านของกลาง */
+  for (const [file, src] of [['src/pages/MtnRepair.jsx', mr],
+                             ['src/pages/DailyReport.jsx', stripComments(readDaily())]]) {
+    assert.ok(!/\.details_pending\s*===\s*true/.test(src),
+      `\n\n❌ ${file} เทียบ \`details_pending === true\` เอง — ใช้ isDetailsPending() จาก utils/moDetailsPending.js\n`
+      + '   คอลัมน์ที่ไม่ได้ select มา = undefined ⇒ เทียบเองแล้วใบที่รอเอกสารหายจากคิว\n');
+    assert.match(src, /isDetailsPending\(/,
+      `\n\n❌ ${file} ไม่เรียก isDetailsPending() แล้ว — ใบที่รอรายละเอียดไม่ถูกแยกออกมา\n`);
+  }
+  /* ④ — โหมดเติมต้องถอดฟิลด์ของ "การเปิดใบ" ออกก่อนเขียนทับ */
+  assert.match(mr, /if \(fillOrderId\)[\s\S]{0,700}?status: _s[\s\S]{0,200}?current_step: _cs/,
+    '\n\n❌ โหมดเติมรายละเอียดไม่ได้ถอด status/current_step ออกจาก payload\n'
+    + '   ⇒ เขียน status:\'pending\' step:1 ทับใบที่ช่างรับงาน/ซ่อมไปแล้ว = ดึงใบกลับไปกองรอรับงาน\n');
+  assert.match(mr, /details_pending: done \? false : true/,
+    '\n\n❌ โหมดเติมต้องปลดธงเฉพาะเมื่อครบ (canClearDetailsFlag) — ปลดทุกครั้ง = ใบไม่ครบหลุดจากคิว\n');
+  /* ธงนี้ห้ามกลายเป็นด่านของขั้น (ไลน์ต้องไม่หยุดรอเอกสาร) */
+  assert.ok(!/details_pending[^\n]{0,80}(return toast\.error|canDoStep)/.test(mr),
+    '\n\n❌ เอาธง details_pending ไปบล็อกขั้น/ปุ่ม — ใบที่รอเอกสารต้องยังรับงาน/ซ่อม/ปิดได้ตามปกติ\n'
+    + '   (กฎโมดูล: "งานซ่อมกับบริการ แค่แจ้งให้ทราบ ไม่งั้นไลน์จะหยุดรอการอนุมัติ")\n');
+});
+
+test('🧾 qbin-edit-modal-both-modes — modal บันทึก/แก้ไขของถังต้องวาดทั้งโหมดคิวและโหมดเต็ม', () => {
+  /* บั๊ก 13/11: โหมดคิว (/qa?tab=bins) `return` ก่อนถึง modal ⇒ ปุ่ม "✏️ กรอกเลขใบ FM-QA-042" กดแล้วเงียบ */
+  const Q = 'src/components/QualityBins.jsx';
+  const q = stripComments(readSrc(Q));
+  const bad = [];
+  const i = q.indexOf('if (queueOnly) return (');
+  if (i < 0) bad.push(`${Q}: หา "if (queueOnly) return (" ไม่เจอ — เปลี่ยนโครงแล้วต้องแก้ด่านนี้`);
+  else {
+    const def = q.indexOf('const renderEditModal = ');
+    if (def < 0 || def > i) bad.push(`${Q}: ต้องประกาศ renderEditModal() ก่อน return โหมดคิว`);
+    const after = q.slice(i);
+    const n = (after.match(/\{renderEditModal\(\)\}/g) || []).length;
+    if (n < 2) bad.push(`${Q}: ต้องเรียก {renderEditModal()} ทั้งใน return โหมดคิวและโหมดเต็ม (เจอ ${n})`);
+  }
+  if (/ระบบไม่ย้ายให้เอง/.test(q)) bad.push(`${Q}: ข้อความ "ระบบไม่ย้ายให้เอง" ไม่ตรงพฤติกรรม (save() เรียก toRed ให้แล้ว)`);
+  assert.deepEqual(bad, []);
+});
+
+test('🔍 dt-closed-at-shift-end — ใบที่ปิดตรงเวลาเลิกกะต้องถูกถาม (เตือน ไม่บล็อก)', () => {
+  /* 🔴 13/11 คำสั่ง user: *"พวกที่คืนไลน์นาน ค่อมช่วงเบรคด้วยรึป่าว และถ้านานจริง ผลิตก็ต้อง
+     รับผิดชอบ ว่าเกิดจากอะไร ต้องมีคำตอบ เพราะลงแบบนี้ A ตก P อาจจะ over และเราคิดแคพ 100%
+     เป็น poka-yoke ดัก OEE เกิน 100% ไว้ก็จะมีผล"*
+     วัดจริง ต.ค.: ใบที่ซ่อมเสร็จแล้วปิดช้าสุด 6 ใบ **ปิดตรงเวลาเลิกกะเป๊ะทั้ง 6 ใบ** ·
+       ค่อมเบรคทั้ง 6 ใบ (BD-08 94 นาที — เป็นเบรค 50 ⇒ ที่ต้องตอบจริง 44) ·
+       %P แตะเพดาน 100% ใน 194 จาก 783 กะ (24.8%)
+     กับดัก 4 ข้อที่ด่านนี้กัน:
+       ① ยกเป็นด่านห้ามบันทึก ⇒ หน้างานลงข้อมูลไม่ได้ตอนหยุดยาวจริง (user สั่ง "เตือนไม่บล็อก")
+       ② ลืมหักเวลาพัก ⇒ กล่าวหาเกินจริง (เบรคถูกกันออกจากฐาน %A อยู่แล้ว · dtMinOutsideBreaks)
+       ③ เขียนด่านปิดกะชุดที่ 2 แยกจาก `buildCloseChecks` ⇒ คนติ๊ก 2 ลิสต์ (เกือบทำรอบนี้)
+       ④ เตือนแต่ไม่บอกผลที่ตามมา ⇒ คนไม่รู้ว่าจะไปแก้อะไร
+     📄 src/utils/shiftDataSanity.js · src/utils/closeChecks.js */
+  const san = stripComments(readFileSync(join(ROOT, 'src/utils/shiftDataSanity.js'), 'utf8'));
+  /* ② ต้องรับช่วงพักและหักออก */
+  assert.match(san, /breakIntervals/,
+    '\n\n❌ ตัวตัดสินใบปิดตรงเลิกกะไม่รับช่วงพักแล้ว — เบรคถูกกันออกจากฐาน %A อยู่แล้ว\n'
+    + '   ไม่หัก = เตือนด้วยนาทีที่ไม่ได้กระทบ %A จริง (เคส BD-08: 94 นาที เป็นเบรค 50)\n');
+  assert.match(san, /answerMin/,
+    '\n\n❌ ต้องคืน "นาทีที่ต้องตอบ" (หักพักแล้ว) ไม่ใช่นาทีดิบ\n');
+  /* ③ ห้ามมีด่านปิดกะชุดที่ 2 */
+  assert.ok(!/export function shiftDataSanity\b/.test(san),
+    '\n\n❌ มี shiftDataSanity() กลับมา — ด่านปิดกะต้องอยู่ที่ `buildCloseChecks()` ลิสต์เดียว\n'
+    + '   (%P ทะลุเพดาน = `work_over_time` · DT เกินเวลากะ = `dt_over_shift` มีอยู่แล้ว)\n');
+
+  const cc = stripComments(readFileSync(join(ROOT, 'src/utils/closeChecks.js'), 'utf8'));
+  assert.match(cc, /key: 'dt_closed_at_shift_end'[\s\S]{0,200}?level: 'confirm'/,
+    '\n\n❌ ด่าน dt_closed_at_shift_end ต้องเป็น level `confirm`\n'
+    + '   `block` = ปิดกะไม่ได้ตอนหยุดยาวถึงเลิกกะจริง (คำสั่ง user: เตือนไม่บล็อก)\n');
+
+  const dr = stripComments(readDaily());
+  /* ① ด่านรายใบต้องเป็น confirm ไม่ใช่ toast.error + return */
+  assert.match(dr, /checkDtClosedAtShiftEnd\(/,
+    '\n\n❌ หน้ารายงานผลิตไม่เรียก checkDtClosedAtShiftEnd() แล้ว — ใบที่ปิดตรงเลิกกะไม่ถูกถาม\n');
+  /* 18/11: กล่องในแอป askConfirm แทน window.confirm
+     20/11: รวมกับอีก 2 กฎเป็นก้อนเดียว `dtWarns` — ผลลัพธ์ต้องยังเป็น "เตือนแล้วไปต่อได้" เหมือนเดิม */
+  assert.match(dr, /\[dtEndChk, [^\]]*\]\.filter\(Boolean\)/,
+    '\n\n❌ dtEndChk หลุดจากก้อนคำเตือน — ใบปิดตรงเลิกกะจะไม่ถูกถามอีก\n');
+  assert.match(dr, /dtWarns\.length && !(?:window\.confirm|await askConfirm)\(/,
+    '\n\n❌ ด่านใบปิดตรงเลิกกะต้องเป็นกล่องยืนยัน (askConfirm — เตือนแล้วไปต่อได้)\n'
+    + '   ใช้ toast.error + return = บล็อกการบันทึก ซึ่ง user สั่งว่าห้าม\n');
+  assert.match(dr, /dtClosedAtShiftEnd:/,
+    '\n\n❌ ไม่ได้ส่งตัวนับ dtClosedAtShiftEnd เข้า buildCloseChecks — ด่านตอนปิดกะไม่ขึ้นเลย\n');
+  /* ④ ต้องบอกผลที่ตามมา */
+  assert.ok(/%A/.test(san) && /%P/.test(san),
+    '\n\n❌ ข้อความเตือนไม่บอกผลต่อ %A/%P — คนอ่านไม่รู้ว่าต้องไปแก้อะไร\n');
+});
+
+test('🔴 mtn-team-must-be-picked — ทีมช่างห้ามมีค่าตั้งต้น ต้องเลือกเองทุกครั้ง', () => {
+  /* 🔴 13/11 หน้างานแจ้ง (ภาพหน้าจอ LINE): *"เปิดใบแจ้งซ่อม หัวข้อนี้แก้ไขเป็นตัวเลือกได้ไหมครับ
+     กันส่งไปผิดแผนก · ตอนนี้มันตั้งค่าเริ่มต้นเป็น MTN ครับ ส่งผิดแผนกบ่อยครับ"*
+     คำสั่ง user: *"ให้บังคับต้องเลือกนะ · ไม่ออโต้ MTN แน่นอน"* + *"บางทีกดไวไปเลย"*
+     กับดัก 3 ข้อที่ด่านนี้กัน:
+       ① `teamKeyOf(defaultDept) || 'maintenance'` — เดาทีมไม่ออก = ยัด MTN ให้เงียบๆ
+          แล้วคนกดเร็วก็ส่งผิดทีม ⇒ ใบต้องตีกลับ เสียเวลาทั้ง 2 ฝั่ง
+       ② ปุ่ม "เรียกช่าง" กดได้ทั้งที่ยังไม่เลือกทีม แล้ว handleCallMtn ถอยไป 'maintenance'
+          🔴 ตั้งแต่ 13/11 ฐานเปิดใบ MO ตามทีมที่เรียกด้วย ⇒ เรียกผิด = ใบไปผิดคิวตามไปอีก
+       ③ เอาทีมที่เดาจากทะเบียนมา **กดเลือกให้** แทนที่จะเป็นคำใบ้ = กลับไปปัญหาเดิม
+     📄 docs/modules/mtn-work-order.md */
+  const mr = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  /* ① ค่าตั้งต้นต้องว่าง */
+  assert.ok(!/mtn_dept:\s*teamKeyOf\([^)]*\)\s*\|\|/.test(mr),
+    '\n\n❌ ฟอร์มแจ้งซ่อมกลับไปตั้งค่าทีมช่างให้เอง (`teamKeyOf(...) || ...`)\n'
+    + '   คำสั่ง user: ไม่ออโต้ MTN แน่นอน — ต้องเลือกเองทุกครั้ง\n');
+  assert.match(mr, /mtn_dept:\s*''/,
+    '\n\n❌ ค่าเริ่มต้นของ "แจ้งถึงทีมช่าง" ต้องเป็นค่าว่าง\n');
+  /* บังคับตอนบันทึก */
+  assert.match(mr, /if \(!teamKeyOf\(f\.mtn_dept\)\) return toast\.error/,
+    '\n\n❌ ฟอร์มแจ้งซ่อมไม่บล็อกตอนยังไม่เลือกทีมช่าง\n');
+  /* มี placeholder ให้เห็นว่ายังไม่ได้เลือก */
+  assert.match(mr, /<option value="">— \{trI18n\('เลือกทีมช่าง'\)\} —<\/option>/,
+    '\n\n❌ ช่องทีมช่างไม่มีตัวเลือก placeholder — คนเปิดมาเห็นทีมใดทีมหนึ่งค้างอยู่แล้วกดผ่าน\n');
+
+  const dr = stripComments(readDaily());
+  /* ② ปุ่มเรียกช่างต้องกดไม่ได้จนเลือกทีม + ห้าม fallback */
+  assert.match(dr, /disabled=\{moSaving \|\| !moDtPick\.team\}/,
+    '\n\n❌ ปุ่มเรียกช่างกดได้ทั้งที่ยังไม่เลือกทีม — "บางทีกดไวไปเลย" (คำ user)\n');
+  assert.ok(!/teamKeyOf\(team\)\s*\|\|\s*'maintenance'/.test(dr),
+    '\n\n❌ handleCallMtn กลับไปถอยเป็น \'maintenance\' เมื่อไม่รู้ทีม\n'
+    + '   ⇒ เรียกผิดทีม และฐานจะเปิดใบ MO ไปผิดคิวตามด้วย (trigger 13/11)\n');
+  /* ③ ทีมที่เดาได้ต้องเป็นคำใบ้ ไม่ใช่ค่าที่เลือกให้ */
+  assert.match(dr, /team:\s*'',\s*hint:\s*teamForMachine\(/,
+    '\n\n❌ ป๊อปอัพเรียกช่างกลับไปเลือกทีมให้ล่วงหน้า — ต้องเป็นคำใบ้ (hint) เท่านั้น\n');
+});
+
+test('🚫 no-fg-line-request — ทุกจุดที่ออกใบเบิกเข้าไลน์ต้องกันเลข FG 1xx', () => {
+  /* 🔴 13/11 คำสั่ง user: *"FG มันป้อนไลน์ประกอบไม่ได้ … คลังสินค้าเก็บแค่งานสำเร็จรูปพร้อมขาย หรืองานก่อนแพ็ค
+     … ไม่มี FG เข้าไลน์"* · วัดจริง: ใบเบิก 1xx เข้าไลน์มีแล้ว 7 ใบ (ยกเลิก 5 · รับ 2) + BOM 1 แถวที่มีลูกเป็น 1xx
+     (สินค้าอ้างถึงตัวเอง) ⇒ ระบบเปิดทางให้เกิดของที่ไม่มีอยู่จริงในโรงงาน
+     ด่านนี้: ไฟล์ไหน insert `wip_replenish_requests` ต้องเรียก `isFgMat` (utils/storeOps.js) ในไฟล์เดียวกัน */
+  const offenders = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    if (file.includes('__tests__')) continue;
+    const src = stripComments(readFileSync(file, 'utf8'));
+    if (!/from\('wip_replenish_requests'\)\.insert\(/.test(src)) continue;
+    if (!/\bisFgMat\(/.test(src)) offenders.push(relative(ROOT, file));
+  }
+  assert.deepEqual(offenders, [],
+    '\n\n❌ ไฟล์นี้ออกใบเบิกเข้าไลน์โดยไม่กันเลข FG 1xx:\n   ' + offenders.join('\n   ')
+    + '\n   ใช้ `isFgMat(mat)` + ข้อความ `FG_NO_LINE_REQUEST` จาก src/utils/storeOps.js ก่อน insert\n');
+});
+
+test('🔒 dt-add-needs-canscan — ปุ่ม "+ บันทึก Downtime" และฟังก์ชันบันทึกต้องผ่าน canScan (daily_report:record)', () => {
+  /* 18/11 user ลอง "จำลอง role" (ViewAs) แล้วกดลง Downtime ได้ — เดิมปุ่มแก้/ปิดรายการเช็ค `canScan` แต่ปุ่ม**เพิ่ม**ไม่เช็ค
+     และฟังก์ชันบันทึกก็ไม่เช็ค · ฝั่ง DR เป็น anon (ไม่มี RLS คอยกัน) ⇒ role ดูอย่างเดียวลง DT ลงฐานจริงได้
+     กฎ: "ปุ่ม/ช่องเลือก = ตัวกรอง ไม่ใช่ด่าน" ⇒ ต้องมีด่านในฟังก์ชันที่เขียน DB ด้วย ไม่ใช่แค่ซ่อนปุ่ม */
+  const dr = stripComments(readDaily());
+  assert.match(dr, /\{dtOpen && canScan && \(\s*<button onClick=\{\(\) => \{ setShowDT\(true\)/,
+    '\n\n❌ ปุ่ม "+ บันทึก Downtime" ไม่ได้อยู่หลัง `canScan` — role ดูอย่างเดียว/โหมดจำลอง role เห็นปุ่มลง DT\n');
+  assert.match(dr, /if \(!canScan\) \{ toast\.error\((?:tr\()?['"]บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime[^'"]*['"]\)?\); return; \}\s*setSavingDT\(true\);/,
+    '\n\n❌ ฟังก์ชันบันทึก Downtime ไม่มีด่าน `canScan` ก่อน `setSavingDT(true)` — ซ่อนปุ่มอย่างเดียวไม่พอ (DR anon ไม่มี RLS)\n');
+});
+
+/* ═══ 🔐 role-not-scope — "role ≠ ขอบเขต" (2026-11-13 · audit docs/ROLE-SCOPE-AUDIT-2026-11-13.md · คำสั่ง user) ═══
+   "manager ไม่ได้แปลว่าแก้ข้ามแผนกได้" — ความกว้างของการแก้มาจากขอบเขตรายคนเท่านั้น (บ้าน · CC · มอบหมาย · ใบผ่าน
+   profiles.all_units) · ห้ามมาจากชื่อ role หรือชื่อคีย์ · เคสจริง: scope:all_units แจก 8 role = 37 บัญชีแก้ได้ทั้งโรงงาน ·
+   role==='manager' เป็นทางลัดข้ามทีมใน 4 ไฟล์ · employees:edit_all_sections ให้ ~70 บัญชีแก้พนักงานทุกแผนก */
+test('🔐 role-not-scope — ตัวตัดสินขอบเขตห้ามอ่านชื่อ role · ใบผ่านข้ามหน่วยเป็นรายคน · คีย์ชื่อฝังขอบเขตห้ามกลับมา', () => {
+  const bad = [];
+  const rd = (f) => stripComments(readSrc(f));
+  // ตัวตัดสินขอบเขต/เจ้าของแถว — ห้ามมี role === 'manager' (admin เป็นตาข่ายกันตายตัวเดียวที่อนุญาต)
+  for (const f of ['src/utils/writeScope.js', 'src/utils/ccScope.js', 'src/utils/mtnTeams.js', 'src/utils/mtnTeamOwn.js',
+                   'src/utils/displayRotation.js', 'src/components/TaxonomyManagerModal.jsx']) {
+    if (/role\s*===?\s*'manager'/.test(rd(f))) bad.push(`${f}: มี role === 'manager' ในตัวตัดสินขอบเขต`);
+  }
+  if (/isBoss\s*=\s*role === 'admin' \|\| role === 'manager'/.test(rd('src/pages/MtnRepair.jsx'))) bad.push('MtnRepair.jsx: isBoss ยังผูกกับ role manager');
+  if (/if \(role === 'manager'\) return true/.test(stripComments(readReport()))) bad.push('Report.jsx: อนุมัติ 4M ยังมีทางลัด manager');
+  if (!/canWriteLine\(wCtx, log\.line_name, lines, \{ unknownTarget: 'block' \}\)/.test(stripComments(readReport()))) bad.push('Report.jsx: อนุมัติ 4M ขั้น SV ต้องผ่าน canWriteLine');
+  // ใบผ่านข้ามหน่วย = รายคน — ห้ามมีใครอ่านจากคีย์ role อีก
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    if (/__tests__/.test(f)) continue;
+    const src = stripComments(readFileSync(f, 'utf8'));
+    const rel = f.replace(ROOT, '').replace(/^\/+/, '');
+    if (/can\('scope',\s*'all_units'/.test(src)) bad.push(`${rel}: อ่าน scope:all_units จาก role (ต้องใช้ UserContext.allUnits / profiles.all_units)`);
+    if (/edit_all_sections/.test(src)) bad.push(`${rel}: คีย์ employees:edit_all_sections ถูกถอดแล้ว 13/11`);
+  }
+  // ตัวกลางต้องมีช่อง writeUnits (บ้าน ∪ มอบหมาย) และ overlay ต้องคืน allUnits/writeUnits
+  if (!/writeUnits/.test(rd('src/utils/writeScope.js'))) bad.push('writeScope.js: writeUnitsOf ไม่อ่าน writeUnits');
+  if (/Array\.isArray\(sections\)/.test(rd('src/utils/writeScope.js'))) bad.push('writeScope.js: writeUnitsOf กลับไปอ่าน sections (ที่เห็น) — ขัดกฎ 13/11');
+  const ov = rd('src/utils/assignmentOverlay.js');
+  if (!/writeUnits,\s*\n?\s*allUnits,/.test(ov) && !/writeUnits/.test(ov)) bad.push('assignmentOverlay.js: ไม่คืน writeUnits');
+  if (!/allUnits = true/.test(ov)) bad.push('assignmentOverlay.js: มอบหมาย scope_depth=all ต้องให้ allUnits');
+  // DB: migration ต้องมีแหล่งเดียวฝั่ง SQL
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113_role_scope_p1_main.sql'), 'utf8');
+  for (const fn of ['app_all_units', 'app_write_units', 'app_cc_covers', 'app_can_write_unit', 'app_can_write_line']) {
+    if (!mig.includes(`function public.${fn}(`)) bad.push(`migration 20261113_role_scope_p1: ไม่มี ${fn}()`);
+  }
+  if (!/drop policy if exists "Allow authenticated full access four_m"/.test(mig)) bad.push('migration: ยังไม่ปิด policy four_m_logs เปิดโล่ง');
+  // จอวนหน้า: ใบผ่าน + หน่วยที่แก้ได้ (ไม่ใช่ที่เห็น)
+  if (!/canManageDisplay\(managerUnits, targetSections, \{ allUnits = false \} = \{\}\)/.test(rd('src/utils/displayRotation.js'))) bad.push('displayRotation.js: canManageDisplay ไม่รับ allUnits');
+  if (!/writeUnits: mySections/.test(rd('src/pages/DisplayRotation.jsx'))) bad.push('DisplayRotation.jsx: ยังใช้ sections (ที่เห็น) ตัดสินการตั้งจอ');
+  assert.deepEqual(bad, [], '\n' + bad.join('\n'));
+});
+
+/* ═══ 🗑️ "อื่นๆ" ต้องใส่เหตุผลจริง — ห้ามพิมพ์ "อื่นๆ" ลงช่องพิมพ์ (2026-11-16 · คำสั่ง user) ══
+   ที่มา: หมวด "อื่นๆ (ในแผน)" = 41.5% ของนาทีหยุดตามแผนทั้งโรงงาน (พ.ย. 69 · 34,639/83,382 น.)
+   ด่านเดิมเช็คแค่ `!description.trim()` ⇒ พิมพ์ `อื่นๆ` / `-` / `ไม่ระบุ` ผ่านฉลุย */
+test('🗑️ DailyReport: ด่าน "อื่นๆ ต้องบอกเหตุผล" ต้องผ่าน checkOtherDescription ทั้ง downtime และของเสีย', () => {
+  const dr = stripComments(readDaily())
+  assert.ok((dr.match(/checkOtherDescription\(/g) || []).length >= 4,
+    '\n\n❌ ต้องใช้ checkOtherDescription ทั้งตอนกดบันทึก (downtime + ของเสีย) และบนฟอร์มทั้ง 2 ช่อง\n')
+  for (const [re, what] of [[/const dtDescChk = checkOtherDescription\(dtTypeName, dtForm\.description\)/, 'downtime'],
+                            [/const defDescChk = checkOtherDescription\(defTypeName, defectForm\.description\)/, 'ของเสีย']]) {
+    assert.match(dr, re, `\n\n❌ ด่านตอนบันทึก${what}หายไป\n`)
+  }
+  assert.ok(!/includes\('อื่น'\) && !\w+Form\.description\?\.trim\(\)/.test(dr),
+    '\n\n❌ ด่านเก่าที่เช็คแค่ "ช่องว่างไหม" กลับมาแล้ว — พิมพ์ "อื่นๆ" ซ้ำจะผ่านอีก\n')
+  assert.ok(!/ประเภท "อื่นๆ" ต้องระบุ/.test(dr),
+    '\n\n❌ ข้อความเตือนต้องมาจาก otherDescMessage() ห้ามเขียนเองในหน้า (3 จอต้องพูดเหมือนกัน)\n')
+  const u = stripComments(readFileSync(join(ROOT, 'src/utils/unclassified.js'), 'utf8'))
+  assert.match(u, /export function checkOtherDescription\(/, '\n\n❌ กฎต้องอยู่ใน utils/unclassified.js (pure + เทสได้)\n')
+})
+
+/* ═══ 🟢 การ์ด "ตอนนี้ (LIVE)" ต้องเขียนบอกเมื่อ %P ถูก cap (2026-11-16 · user ทัก) ════════
+   เคสจริง: จอ OEE รายไลน์บนมือถือโชว์ "LIVE 100%" เขียวสนิท + "🟢 กำลังผลิต"
+   ทั้งที่ของจริงกะนั้น 73.6% — 100 มาจาก %P ดิบทะลุ 100 แล้วถูก cap × %A ที่ 100 เพราะ
+   ยังไม่มีใครลง downtime · สูตรส่ง `pOver`/`pRawPct` มาให้อยู่แล้ว แต่การ์ดทิ้งทั้งคู่
+   วัดจริง พ.ย. 69: กะปิดแล้ว 512 กะ → %P = 100 เป๊ะ 141 กะ (27.5%) · OEE = 100.00 จำนวน 72 กะ */
+test('🟢 LineOeeBoard: การ์ด LIVE ต้องใช้ pOver/pRawPct — ห้ามโชว์ 100% เขียวเงียบ', () => {
+  const src = stripComments(readFileSync(join(ROOT, 'src/pages/LineOeeBoard.jsx'), 'utf8'))
+  assert.match(src, /C\.liveNow\?\.pOver \? 'var\(--amber\)' : 'var\(--green\)'/,
+    '\n\n❌ เลข OEE สดที่ %P ถูก cap ต้องไม่เป็นสีเขียว (ต้องเตือนว่าเลขนี้ไม่น่าเชื่อ)\n')
+  assert.match(src, /C\.liveNow\.pRawPct/,
+    '\n\n❌ ต้องเขียน "%P คิดได้เท่าไหร่ก่อนถูกตัด" บนจอ — ไม่งั้น 100% อ่านเหมือนไลน์สมบูรณ์แบบ\n')
+  assert.match(src, /A \{C\.liveNow\.A \?\? '—'\} · P \{C\.liveNow\.P \?\? '—'\} · Q \{C\.liveNow\.Q \?\? '—'\}/,
+    '\n\n❌ การ์ด LIVE ต้องแยก A/P/Q ให้เห็น — เลขรวม 100% ต้องอธิบายได้ว่ามาจากขาไหน\n')
+  assert.match(src, /C\.liveNoDt && \(/,
+    '\n\n❌ กะที่ยังไม่มีใครลง Downtime ต้องเขียนบอก (%A = 100 เพราะไม่มีข้อมูล ไม่ใช่เครื่องไม่เคยหยุด)\n')
+  assert.match(src, /const liveNoDt = !!liveSess && !dts\.some/,
+    '\n\n❌ ธง liveNoDt ต้องดูจากใบ downtime ของ "กะที่การ์ดโชว์" จริงๆ\n')
+})
+
+/* ═══ 🧾 เพดาน "หยุดตามแผน" — ของกลางตัวเดียว + คิวรีต้องดึงเพดานมาด้วย (16/11 · คำสั่ง user) ══
+   "set up machine ควรจะมีเพดานของ planned เกินกว่านี้ ออกไปเป็น unplanned … ควรจะเซ็ทได้ ไม่ฮาร์ดโค้ด"
+   🔴 ลืม `planned_cap_min` ในคิวรี = ไม่มีเพดาน = เงียบสนิท (คลาสเดียวกับลืม `select('pair_mat_no')`) */
+test('🧾 เพดานหยุดตามแผน: แยก planned/unplanned ที่ dtPlannedSplit ที่เดียว + ทุกคิวรีต้องดึงเพดาน', () => {
+  const oee = stripComments(readFileSync(join(ROOT, 'src/utils/oee.js'), 'utf8'))
+  assert.match(oee, /export function dtPlannedSplit\(/, '\n\n❌ ของกลางของเพดานหายไป\n')
+  // ห้ามมีใครแยก planned/unplanned เองนอก dtPlannedSplit (เดิมมี 4 จุดเขียนซ้ำกัน)
+  const raw = (oee.match(/=== 'planned'/g) || []).length
+  assert.ok(raw <= 2, `\n\n❌ ยังมีจุดที่เทียบ category === 'planned' เองอยู่ ${raw} จุด — ต้องผ่าน dtPlannedSplit\n`)
+  assert.ok(!/planned_cap_min\s*[:=]\s*\d/.test(oee), '\n\n❌ ห้าม hardcode เลขเพดานในโค้ด — เพดานอยู่ในทะเบียน\n')
+
+  /* ทุกคิวรีที่ดึง category ของประเภท downtime ต้องดึง planned_cap_min มาด้วย */
+  const bad = []
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const lines = stripComments(readFileSync(file, 'utf8')).split('\n')
+    lines.forEach((ln, i) => {
+      const m = ln.match(/dr_downtime_types\(([^()]*)\)/)
+      if (!m || !/\bcategory\b/.test(m[1]) || /planned_cap_min/.test(m[1])) return
+      bad.push(`${file.slice(ROOT.length)}:${i + 1}`)
+    })
+  }
+  assert.deepEqual(bad, [], '\n\n❌ คิวรีที่ดึง `dr_downtime_types(category)` แต่ไม่ดึง `planned_cap_min`:\n   '
+    + bad.join('\n   ') + '\n   ⇒ เพดานจะไม่ทำงานในจอนั้น **โดยไม่มีใครรู้** (เลขต่างจากจอปิดกะเงียบๆ)\n')
+})
+
+/* ═══ 🔁 ยอดห้ามลงกะเก่าที่ลืมปิด — handover-gate-open-order (2026-11-17) ═══════════════
+   หัวหน้าแจ้ง: *"ถ้ากะ01ลืมปิดกะ แล้วกะ02 ยิงปิดแท็ก ยอดจะไปขึ้นของกะ01ที่ลืมปิด"*
+   ไล่ฐานจริง (prod_orders ตั้งแต่ 01/10): **164 ใบ · 21,647 ชิ้น · 18 กะ** ถูก *เปิดใบ* ลงกะที่
+   ไลน์เดียวกันขึ้นกะใหม่ไปแล้ว (LINE A 10/11 กะเช้า: เปิดใบ 20:04–20:10 ทั้งที่กะดึกเริ่ม 20:00)
+   🔴 ด่านต้องอยู่ที่ `doInsertProdOrder` (ตัวเขียน DB) — "กะที่เลือก" เป็นแค่ตัวกรอง ไม่ใช่ด่าน */
+test('🔁 handover-gate-open-order — เปิดใบลงกะที่ส่งต่อไปแล้ว ต้องผ่านด่านที่ตัวเขียน DB', () => {
+  const src = stripComments(readDaily())
+  const i = src.indexOf('const doInsertProdOrder =')
+  assert.ok(i > 0, '\n\n❌ หา doInsertProdOrder ไม่เจอ\n')
+  const body = src.slice(i, src.indexOf('await supabaseDR.from(\'prod_orders\').insert', i))
+  assert.match(body, /handoverBlockText\(/,
+    '\n\n❌ ถอดด่าน handover ออกจาก doInsertProdOrder — ใบจะกลับไปลงกะเก่าที่ลืมปิดเงียบๆ\n'
+    + '   (164 ใบ · 21,647 ชิ้น ที่เจอในฐานมาจากทางนี้)\n')
+  assert.match(body, /handoverOkRef\.current !== selSession\?\.id/,
+    '\n\n❌ ด่านต้องเทียบ "ยืนยันมาแล้วสำหรับกะนี้" กับ id ของกะที่เลือก\n')
+
+  /* ยืนยันแล้วต้องผูกกับ "กะ" เท่านั้น — สลับกะต้องถามใหม่ (ไม่งั้นใบของกะใหม่ถูกตัดสินแทนด้วยคำตอบเก่า) */
+  assert.match(src, /handoverOkRef\.current = null;[\s\S]{0,60}\}, \[selSession\?\.id\]\)/,
+    '\n\n❌ ไม่ได้ล้างคำยืนยัน handover ตอนสลับกะ\n')
+
+  /* แถบบนจอ: ส่งต่อแล้ว = ต้องเห็น + เช็คไม่ได้ก็ต้องเขียน (กฎความซื่อสัตย์ของจอ) */
+  assert.match(src, /handover\?\.next &&/, '\n\n❌ หัวกะไม่มีแถบเตือน "ไลน์นี้ขึ้นกะใหม่ไปแล้ว"\n')
+  assert.match(src, /\{handoverUnsure &&/,
+    '\n\n❌ เช็คไม่ได้ (ไม่รู้เวลาเริ่มกะ / อ่านกะของไลน์ไม่ได้) ต้องเขียนบนจอ ห้ามเงียบ\n')
+  assert.match(src, /lineSessions === null/,
+    '\n\n❌ อ่านรายการกะของไลน์ไม่สำเร็จต้องแยกจาก "ไม่มีกะใหม่" (null ≠ [])\n'
+    + '   ไม่แยก = กะที่มาทีหลังปิดไปแล้ว จะไม่มีใครเตือน (เคส LINE B 24/10 → เปิดใบ 26/10)\n')
+
+  /* กฎ "เวลาเริ่มกะ" ต้องมาจากของกลาง ห้ามเดาจากเลขกะ/created_at */
+  const util = stripComments(readFileSync(join(ROOT, 'src/utils/sessionHandover.js'), 'utf8'))
+  assert.match(util, /shiftFrameOf/, '\n\n❌ sessionHandover ต้องอ่านเวลาเริ่มกะผ่าน shiftFrameOf (oee.js)\n')
+  assert.ok(!/created_at/.test(util),
+    '\n\n❌ ห้ามตัดสิน "กะไหนมาก่อน" ด้วย created_at — กะที่เปิดย้อนหลังจะสลับลำดับเงียบๆ\n')
+})
+/* ═══════════════════════════════════════════════════════════════════════════
+   🧾 สถานะใบ MO ต้องถูก "จัดประเภท" ครบทุกตัว            2026-11-16 · คำสั่ง user
+   เคสจริง: `returned` + `waiting_vendor` ถูกเพิ่มเข้า `MO_STATUS_LABEL` แต่ไม่มีใครเติมใน
+   `OPEN_MO_STATUSES` ⇒ ตัวโหลดคิวงาน (`.in('status', OPEN_MO_STATUSES)`) ไม่เคย select ใบพวกนั้น
+   ⇒ **ใบหลุดจากคิวทุกชั้นเงียบๆ** (วัด 13/11: returned 9 ใบ เก่าสุด 52 วัน ไม่โผล่ที่ไหนเลย)
+   ⇒ ด่านนี้บังคับว่า "สถานะใหม่ = ต้องบอกว่าเปิดหรือจบ" ไม่งั้น build ไม่ผ่าน
+   ═══════════════════════════════════════════════════════════════════════════ */
+test('🧾 mo-status-must-be-classified — ทุกสถานะใน MO_STATUS_LABEL ต้องเป็น "เปิด" หรือ "จบ" อย่างใดอย่างหนึ่ง', async () => {
+  const m = await import('../mtnStepPerm.js');
+  const labels = Object.keys(m.MO_STATUS_LABEL);
+  const open = new Set(m.OPEN_MO_STATUSES);
+  const done = new Set(m.MO_DONE_STATUSES);
+  const unclassified = labels.filter(s => !open.has(s) && !done.has(s));
+  const both = labels.filter(s => open.has(s) && done.has(s));
+  assert.deepEqual(unclassified, [],
+    '\n\n❌ สถานะที่ยังไม่จัดประเภท: ' + unclassified.join(', ')
+    + '\n   ใบสถานะนี้จะไม่ถูก select เข้าคิวงาน และไม่ถูกนับว่าจบ = หายจากทุกจอเงียบๆ'
+    + '\n   เติมใน OPEN_MO_STATUSES (ยังมีคนต้องทำ) หรือ MO_DONE_STATUSES (จบแล้ว) ใน src/utils/mtnStepPerm.js\n');
+  assert.deepEqual(both, [], '\n\n❌ สถานะที่อยู่ทั้ง 2 ลิสต์ (ขัดกันเอง): ' + both.join(', ') + '\n');
+  // ลิสต์ "เปิด" ต้องมีชุดเดียวในระบบ — dieStatus re-export ตัวนี้ ห้ามประกาศเอง
+  const die = readFileSync(join(ROOT, 'src/utils/dieStatus.js'), 'utf8');
+  assert.equal(/export const OPEN_MO_STATUSES\s*=/.test(die), false,
+    '\n\n❌ src/utils/dieStatus.js ประกาศ OPEN_MO_STATUSES เองอีกแล้ว'
+    + '\n   เคยมี 2 ชุดที่เนื้อหาไม่เท่ากัน (ฝั่ง dieStatus มี returned ฝั่ง mtnStepPerm ไม่มี)'
+    + '\n   ⇒ Andon/ผังโรงงาน/TvBoard นับใบตีกลับว่าค้าง แต่คิวงานมองไม่เห็นเลย ~2 เดือน'
+    + "\n   ใช้ `export { OPEN_MO_STATUSES } from './mtnStepPerm.js'` เท่านั้น\n");
+});
+
+/* ↩️📤 ทะเบียน "ใบนอกลูปขั้น" มี 2 ฝั่งที่ต้องเติมคู่กันเสมอ:
+     `OFF_LOOP_WAIT` (mtnStepPerm) = ใครต้องลงมือ · `STATUS_SINCE` (mtnStale) = เข้าสถานะนี้เมื่อไหร่
+   เติมฝั่งเดียว = ใบโผล่ในคิวแต่บอกอายุไม่ได้ (หรือกลับกัน) ⇒ ล็อกให้คีย์ตรงกัน */
+test('↩️ off-loop-registry-in-sync — ทะเบียนใบนอกลูปขั้น 2 ฝั่งต้องมีสถานะชุดเดียวกัน', async () => {
+  const { OFF_LOOP_STATUSES } = await import('../mtnStepPerm.js');
+  const src = readFileSync(join(ROOT, 'src/utils/mtnStale.js'), 'utf8');
+  const block = src.match(/const STATUS_SINCE\s*=\s*\{([\s\S]*?)\n\};/);
+  assert.ok(block, 'หา STATUS_SINCE ใน src/utils/mtnStale.js ไม่เจอ (เปลี่ยนชื่อ/ย้ายแล้วต้องแก้ด่านนี้ด้วย)');
+  const sinceKeys = [...block[1].matchAll(/^\s{2}(\w+):/gm)].map(x => x[1]).sort();
+  assert.deepEqual(sinceKeys, [...OFF_LOOP_STATUSES].sort(),
+    '\n\n❌ ทะเบียนใบนอกลูปขั้นไม่ตรงกัน'
+    + `\n   OFF_LOOP_WAIT (mtnStepPerm.js): ${[...OFF_LOOP_STATUSES].sort().join(', ')}`
+    + `\n   STATUS_SINCE  (mtnStale.js)   : ${sinceKeys.join(', ')}`
+    + '\n   เพิ่มสถานะนอกลูปขั้น = ต้องเติมทั้ง 2 ที่ (ใครต้องลงมือ + เข้าสถานะนี้เมื่อไหร่)\n');
+});
+
+/* 👥 ใบที่มอบหมายช่างหลายคน — "รอเรา" ต้องเทียบทุกคนในชุด ห้ามเทียบสตริงที่ต่อกันแล้ว */
+test('👥 mo-service-queue-matches-all-techs — คิวงานต้องเทียบช่างทุกคนในใบ', () => {
+  const src = readFileSync(join(ROOT, 'src/utils/myQueue.js'), 'utf8');
+  assert.ok(/assignedTechsOf\(/.test(src),
+    '\n\n❌ src/utils/myQueue.js ไม่ได้แตกชื่อช่างผ่าน `assignedTechsOf()` อีกแล้ว'
+    + '\n   `assigned_to` เก็บชื่อต่อกันด้วยจุลภาค (สำเนาไว้ให้ใบพิมพ์อ่าน) ⇒ เทียบชื่อเดี่ยวไม่เคยตรง'
+    + '\n   วัด 13/11: ใบขั้น 3 เปิดอยู่ 32 ใบ มอบหมาย ≥2 คน 21 ใบ (66%) + tech_main_uid ว่างทั้ง 32 ใบ'
+    + '\n   ⇒ ใบไม่ขึ้นคิว "รอคุณ" ของช่างคนไหนเลย (ค้าง ≥7 วัน 15 ใบ เก่าสุด 66 วัน)\n');
+  assert.ok(/isMeAmong\(w, me\)/.test(src),
+    '\n\n❌ ชั้น `mine` กลับไปเทียบคนเดียวด้วย `isMe(w.who, me)` อีกแล้ว'
+    + '\n   ใช้ `isMeAmong(w, me)` (OR รายคน) — และห้ามแก้ `isMe` ให้ชื่อสู้ uid ได้\n');
+  assert.equal(/\.split\(\s*\/?\s*,/.test(src), false,
+    '\n\n❌ มี .split(",") ในคิวงาน — ห้ามแกะชื่อช่างเอง ใช้ `assignedTechsOf()` ของกลางที่เดียว\n');
+});
+
+/* 🙋 ผู้เปิดใบถอนใบของตัวเองได้ — แต่ต้องเป็น "ยกเลิก" ไม่ใช่ "ลบ" (2026-11-16 · คำสั่ง user)
+   เคสจริง 11/11: ใบถูก DELETE ตอนยัง `pending` 4 ใบ ⇒ ปัญหาหายจากระบบหมด (ไม่เหลือร่องรอย)
+   ⇒ ถ้าเปิดทางให้ผู้แจ้งลบได้ บั๊กนั้นกลับมาทันทีและกว้างกว่าเดิม (ผู้แจ้งมีหลายร้อยคน) */
+test('🙋 owner-cancel-never-deletes — เส้นทาง "เจ้าของใบถอนเอง" ต้องบีบเป็นยกเลิกเท่านั้น', () => {
+  const src = readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8');
+  assert.ok(/canCancelOwnMo\(/.test(src),
+    '\n\n❌ MtnRepair.jsx ไม่ได้ถาม `canCancelOwnMo()` แล้ว — เกณฑ์ "ใครเป็นเจ้าของใบ" ต้องอยู่ที่'
+    + ' mtnStepPerm.js ห้ามเทียบชื่อผู้แจ้งเองในหน้า\n');
+  /* 23/11 — เปิดให้ **หัวหน้าของฝ่ายที่แจ้ง** ยกเลิกแทนลูกน้องได้ด้วย (คำสั่ง user)
+     ⇒ เส้นทาง "นุ่ม" มี 2 ทางแล้ว แต่กติกาเดิมห้ามเปลี่ยน: ทั้งคู่ต้องถูกบีบเป็นยกเลิก ห้ามลบ */
+  assert.ok(/const softCancel = \(ownCancel \|\| bossCancel\) && !canRemoveAsBoss;/.test(src),
+    '\n\n❌ ไม่พบ softCancel = (ownCancel || bossCancel) && !canRemoveAsBoss'
+    + '\n   เส้นทาง "ยกเลิกแบบไม่ใช่แอดมิน" ต้องรวมอยู่ตัวแปรเดียว ไม่งั้นแตกเป็น 2 กฎแล้วหลุดทางใดทางหนึ่ง\n');
+  assert.ok(/removeMode = softCancel \? MO_REMOVE_CANCEL/.test(src),
+    '\n\n❌ เส้นทางยกเลิกแบบไม่ใช่แอดมิน ไม่ได้ถูกบีบเป็น MO_REMOVE_CANCEL อีกแล้ว'
+    + '\n   ใบที่ยังไม่มีเลข MO โหมดปกติคือ "ลบ" ⇒ ผู้แจ้ง/หัวหน้าจะลบใบหายได้'
+    + '\n   (11/11 เคยหายไป 4 ใบด้วยคลาสนี้ — Reed ชำรุด Line 61 ค้าง 50 วันโดยไม่มีใครรู้)\n');
+  /* 🔴 หัวหน้าต้องถูกตรวจ 3 ชั้น (ฝั่ง · ขอบเขต · ตำแหน่ง) ที่ utils ห้ามเทียบเองในหน้า */
+  assert.ok(/canCancelReportedMo\(o, \{[\s\S]{0,200}?actorSide, posRank, inReporterScope/.test(src),
+    '\n\n❌ canCancelReportedMo() ต้องได้รับ actorSide/posRank/inReporterScope ครบ'
+    + '\n   ขาดตัวใดตัวหนึ่ง = หัวหน้าหน่วยอื่นยกเลิกใบข้ามหน่วยได้\n');
+  const u = readFileSync(join(ROOT, 'src/utils/mtnStepPerm.js'), 'utf8');
+  const fn = u.match(/export function canCancelReportedMo[\s\S]*?\n\}/);
+  assert.ok(fn, '\n\n❌ หา canCancelReportedMo() ใน mtnStepPerm.js ไม่เจอ\n');
+  assert.ok(/OWNER_CANCEL_STATUSES\.includes/.test(fn[0]),
+    '\n\n❌ หัวหน้าต้องยกเลิกได้เฉพาะสถานะเดียวกับเจ้าของใบ (ยังไม่มีช่างรับงาน)\n');
+  for (const [re, why] of [
+    [/actorSide !== 'reporter' && actorSide !== 'both'/, 'ฝั่งผู้แจ้ง — ไม่รู้ฝั่ง = ไม่ให้'],
+    [/inReporterScope !== true/, 'ขอบเขตใบ — ไม่รู้ขอบเขต = ไม่ให้'],
+    [/posRank == null \|\| posRank < HANDOVER_MIN_RANK/, 'ตำแหน่ง — ไม่รู้ตำแหน่ง = ไม่ให้'],
+  ]) {
+    assert.ok(re.test(fn[0]),
+      `\n\n❌ canCancelReportedMo ขาดด่าน: ${why}`
+      + '\n   การยกเลิกใบของคนอื่น = fail-closed เสมอ (ต่างจากด่านเซ็นที่ "ไม่รู้ = ไม่บล็อก")\n');
+  }
+});
+
+/* ── 🧭 ตัวกรอง "ไลน์" ห้ามซ่อนคนที่ไม่ได้สังกัดไลน์ (regression จริง 13/11 → แจ้ง 16/11) ────
+   13/11 เพิ่ม `defaultLineFilter()` ให้หัวหน้าไลน์เปิดจอมาเห็นไลน์ตัวเองก่อน (คำสั่ง user) ⇒
+   ตัวกรองไลน์ทำงานทันทีที่เปิดจอ · แต่ตัวกรองนั้นถามแค่ "อยู่ไลน์ไหน" ⇒ สายสนับสนุน/ช่าง/
+   คนที่ยังไม่ผูกไลน์ **หายทั้งกองเงียบ ๆ** — หน้างาน: "พนักงานออฟฟิศ ตอนนี้ไม่โชว์เลย"
+   (วัดจริง Main 16/11 · active: support 64 / 13 คนไม่มี line_id · technician 22 · shopfloor ไม่มีไลน์ 4)
+   คลาสเดียวกับที่ 05/10 แก้ไว้แล้วสำหรับช่อง "ส่วนงาน" (เทสด้านบน) — รอบนี้คือแกน "ไลน์"
+   🔴 ห้ามแก้ด้วยการถอด defaultLineFilter (= ย้อนคำสั่ง user 13/11) · ห้ามซ่อนเงียบ */
+test('🛡️ /checkin: ตัวกรองไลน์ซ่อนได้เฉพาะคนที่แกนไลน์อธิบายได้ (lineAxisFilter)', () => {
+  const ck = stripComments(readFileSync(join(ROOT, 'src/pages/Checkin.jsx'), 'utf8'));
+  const bad = [];
+  if (!/if\s*\(\s*selLine\s*\)\s*return\s+axisOf\(emp\)\s*!==\s*AXIS_OTHER/.test(ck))
+    bad.push('ตัวกรอง selLine ไม่ได้ตัดสินผ่าน axisOf()/AXIS_OTHER (ของกลาง utils/lineAxisFilter.js)');
+  if (/selLineFamilyIds\.has\(/.test(ck))
+    bad.push('กลับไปถาม selLineFamilyIds.has(line_id) ตรงๆ = คนที่ไม่สังกัดไลน์หายเงียบอีก');
+  if (!/defaultLineFilter\(/.test(ck))
+    bad.push('ถอด defaultLineFilter ทิ้ง — หัวหน้าไลน์ต้องเปิดจอมาเห็นไลน์ตัวเองก่อน (คำสั่ง user 13/11)');
+  if (!/offAxisShown\s*>\s*0/.test(ck))
+    bad.push('ไม่เขียนบนจอว่าแสดงคนที่ไม่สังกัดไลน์กี่คน (กฎจอซื่อสัตย์)');
+  if (!/hiddenOtherLines\s*>\s*0/.test(ck))
+    bad.push('ไม่เขียนบนจอว่าซ่อนคนไลน์อื่นไปกี่คน (กฎจอซื่อสัตย์)');
+
+  const ax = stripComments(readFileSync(join(ROOT, 'src/utils/lineAxisFilter.js'), 'utf8'));
+  if (!/isShopfloorStaff/.test(ax))
+    bad.push('lineAxisFilter ไม่ได้ถาม isShopfloorStaff — ห้ามพิมพ์ลิสต์ staff_kind เองซ้ำ (staffKind.js)');
+  if (/['"](support|technician|indirect|shopfloor)['"]/.test(ax))
+    bad.push('lineAxisFilter เขียนค่า staff_kind เป็นสตริงเอง = ลิสต์ที่ 2 ที่จะ drift จาก staffKind.js');
+
+  assert.deepEqual(bad, [], '\n\n❌ จอเช็คชื่อ: ตัวกรองไลน์ซ่อนคนผิดกลุ่ม\n   ' + bad.join('\n   ')
+    + '\n   กฎ+เหตุผลเต็ม: src/utils/lineAxisFilter.js · docs/modules/employee-identity.md\n');
+});
+
+/* ── 🤝 มุมมองสะสม "ถูกยืมออกกี่วัน" ต้องคิดที่ util เดียว + บอกช่วงเวลาบนจอ (16/11) ──────
+   หน้างาน: "ยืมตัวพนักงาน ยืมแล้วไม่ยอมคืน เจ้าของจะมองไม่เห็นรึป่าว"
+   ตัวเลขสะสมที่นับในหน้า = อีกไม่นานจะมีจอที่ 2 ที่นับไม่เหมือนกัน (บทเรียน OEE 4 ไฟล์) */
+test('🛡️ /checkin: สรุปวันถูกยืมออก ต้องมาจาก summarizeBorrowOut + เขียนช่วงวันบนจอ', () => {
+  const ck = stripComments(readFileSync(join(ROOT, 'src/pages/Checkin.jsx'), 'utf8'));
+  const bad = [];
+  if (!/summarizeBorrowOut\(/.test(ck)) bad.push('ไม่ได้ใช้ summarizeBorrowOut() — ห้ามนับวันเองในหน้า');
+  if (!/borrowWindow\(/.test(ck))       bad.push('ไม่ได้ใช้ borrowWindow() — ช่วงวันต้องมาจาก getWorkDate ไม่ใช่ new Date()');
+  if (!/borrowSum\.from/.test(ck))      bad.push('ไม่เขียนช่วงวันที่นับบนจอ (ตัวเลขสะสมที่ไม่บอกช่วง = อ่านผิดแน่)');
+  if (!/borrowSum\.unknownHome\s*>\s*0/.test(ck)) bad.push('ไม่เขียนบนจอว่ามีแถวที่นับไม่ได้กี่แถว');
+  if (/from\('line_helpers'\)[\s\S]{0,200}select\('\*'\)/.test(ck)) bad.push("อ่าน line_helpers ด้วย select('*') — กฎ egress");
+
+  const bd = stripComments(readFileSync(join(ROOT, 'src/utils/borrowDays.js'), 'utf8'));
+  if (/new Date\(\)\s*\./.test(bd) || !/now = new Date\(\)/.test(bd))
+    bad.push('borrowDays ไม่รับ `now` เป็นพารามิเตอร์ = เทสระเบิดเวลา (npm test รันรอบนาฬิกา +400 วัน)');
+  if (!/getWorkDate\(/.test(bd)) bad.push('borrowDays ไม่ใช้ getWorkDate() — วันทำงานตัด 08:00');
+
+  assert.deepEqual(bad, [], '\n\n❌ มุมมองสะสมการยืมตัว\n   ' + bad.join('\n   ')
+    + '\n   กฎ+เหตุผลเต็ม: src/utils/borrowDays.js\n');
+});
+
+test('🔎 insight-popup-chart-first — popup 🔍 ของแผ่น KPI: กราฟได้พื้นที่คงที่ · insight 3 ข้อ · ส่วนเกินต้องบอกจำนวน', () => {
+  /* 🔴 16/11 คำสั่ง user: *"popup graph kpi ที่กดแว่นขยาย ดู insight ไม่เกิน 3-4 บรรทัดพอ บางหน้า insight เยอะ
+     จน กราฟหาย ต้องรักษาความชัดเจนของกราฟไห้ได้ insight เป็นส่วนเสริม"*
+     คลาสบั๊ก: ท้ายแผ่นใน popup เป็นกล่องสูงตามเนื้อหา ⇒ แผ่นที่ insight 8-9 ข้อ (เกินเป้า + คาดปลายปี +
+     อัตราที่ต้องทำ + ตัวแปรสูตร + หมายเหตุคน) ดันกราฟเหลือไม่ถึง 1/3 ของ popup
+     ด่านนี้ล็อก 3 อย่าง: (ก) จอวาด insight ผ่าน <InsightList> (เพดาน 3 ข้อ) ห้าม map เองในหน้า ·
+     (ข) ท้ายแผ่นใน popup มีเพดาน % + เลื่อนในตัวเอง และมีทางเลือก "รางขวา" (footAside) ·
+     (ค) ซ่อนแล้วต้องนับจำนวนที่ซ่อนมาเขียนบนปุ่ม (กฎความซื่อสัตย์ของจอ) */
+  const bad = [];
+  const KPI = 'src/components/ObeyaKpiBoard.jsx';
+  const kpi = stripComments(readSrc(KPI));
+  if (!/<InsightList\b/.test(kpi)) bad.push(`${KPI}: ต้องวาด insight ผ่าน <InsightList> (ของกลาง src/components/InsightList.jsx)`);
+  if (/\bins\.map\(/.test(kpi)) bad.push(`${KPI}: วาดรายการ insight เองในหน้า = ไม่มีเพดาน 3 ข้อ แล้วกราฟจะถูกดันหายอีก`);
+  if (!/footAside/.test(kpi)) bad.push(`${KPI}: แผ่น KPI ต้องส่ง footAside ให้ popup 🔍 (insight ไปรางขวา = ไม่กินความสูงกราฟ)`);
+
+  const SH = 'src/components/ObeyaSheet.jsx';
+  const sh = stripComments(readSrc(SH));
+  if (!/maxHeight:\s*'[23]\d%'/.test(sh)) bad.push(`${SH}: ท้ายแผ่นใน popup ต้องมีเพดานเป็น % (maxHeight) ไม่ใช่สูงตามเนื้อหา`);
+  if (!/overflowY:\s*'auto',\s*overscrollBehavior:\s*'contain'/.test(sh)) bad.push(`${SH}: ท้ายแผ่นที่เกินเพดานต้องเลื่อนในตัวเอง (overflowY auto + overscrollBehavior contain)`);
+  if (!/const aside = !!onClose && footAside/.test(sh)) bad.push(`${SH}: ถอดรางขวา (aside) ออกแล้ว — insight ยาวจะกลับไปบีบความสูงกราฟ`);
+
+  const IL = 'src/components/InsightList.jsx';
+  const il = stripComments(readSrc(IL));
+  if (!/items\.slice\(0, max\)/.test(il)) bad.push(`${IL}: ต้องตัดเหลือ max ข้อตอนย่อ`);
+  if (!/const rest = items\.length - shown\.length/.test(il)) bad.push(`${IL}: ต้องนับข้อที่ซ่อนไว้ แล้วเขียนจำนวนบนปุ่มกาง (ห้ามซ่อนเงียบ)`);
+  if (!/aria-expanded=\{open\}/.test(il)) bad.push(`${IL}: ปุ่มกาง/ย่อ ต้องมี aria-expanded`);
+  assert.deepEqual(bad, [], '\n\n❌ กราฟใน popup 🔍 เสี่ยงถูก insight กินที่อีก:\n   ' + bad.join('\n   ') + '\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🗜️ upload-needs-compress — "ทุกจุดอัปโหลดรูป ต้องบอกได้ว่าบีบด้วยอะไร" (16/11)
+
+   คำสั่ง user (feedback ประชุม 16/11): *"ออดิทระบบอัพรูปด้วยนะ ที่มีเพิ่มมา
+   และอย่าปล่อยให้ลืมเรื่องบีบอัดไฟล์"*
+
+   ── ทำไมด่านเดิมไม่พอ ───────────────────────────────────────────────────────
+   มีด่านอยู่ 2 ตัวแล้ว แต่ทั้งคู่ตอบคำถามอื่น:
+     · `storageUpload.test.mjs` → "ส่ง `uploadOpts()` ไหม" (= อายุ cache ถูกไหม)
+     · `image-input-via-accept-helper` → "ช่องรับไฟล์ผ่านด่าน HEIC/ชนิดไฟล์ไหม"
+   **ไม่มีตัวไหนถามว่า "ไบต์ที่กำลังส่งขึ้นไป ถูกบีบแล้วหรือยัง"**
+   ⇒ จุดที่ลืมบีบจะผ่าน build ทุกด่าน แล้วไปโตเป็น egress เงียบๆ
+   เคสจริงที่ทำให้ต้องมีด่านนี้: `QaPointsEditor` อัปรูปโคลสอัพจุดตรวจ (`cp-*`) ด้วย
+   **ไฟล์ดิบจากกล้องมือถือ** เพราะไปใช้ `upload()` ตัวเดียวกับแผ่น Drawing
+   (ซึ่งบีบมาแล้วตอนเลือกไฟล์) — ฝั่ง PM จุดเดียวกันบีบอยู่แล้ว
+   บทเรียนเดิมของโมดูลนี้: egress ทะลุโควต้า = **ทั้งโรงงาน login ไม่ได้** (11/09/2026)
+
+   ── ด่านนี้ทำงานยังไง ───────────────────────────────────────────────────────
+   ทะเบียนข้างล่าง = จุดอัปโหลดทั้งหมดในรีโป + "บีบด้วยอะไร"
+     · เจอไฟล์ที่อัปโหลดแต่ไม่อยู่ในทะเบียน / จำนวนบรรทัดไม่ตรง ⇒ **build ล่ม**
+       ⇒ คนเพิ่มจุดอัปโหลดใหม่ **ถูกบังคับให้ตอบว่าบีบด้วยอะไร** (= หัวใจของกฎนี้)
+     · `tokens` ต้องปรากฏในไฟล์นั้นจริง (ตัดคอมเมนต์แล้ว) — ถอดตัวบีบออก = ล่มทันที
+     · `callers` = ไฟล์ที่บีบให้แทน (helper กลางที่รับ blob ที่บีบแล้วมา)
+   🔴 ห้ามแก้ตัวเลข `n` ให้ผ่านโดยไม่ดูว่าบรรทัดใหม่นั้นบีบแล้วจริง
+   📄 docs/modules/storage-images.md §ผล audit จุดอัปโหลดรูป 16/11
+   ═══════════════════════════════════════════════════════════════════════════════ */
+const UPLOAD_SITES = {
+  /* ── สายรูปผัง/ชั้นวาง — WebP 2560px (ห้ามลดความละเอียด) ─────────────────── */
+  'src/pages/LineSetup.jsx':        { n: 1, via: 'compressLayoutImage (ผังไลน์)',         tokens: ['compressLayoutImage'] },
+  'src/pages/FactoryMap.jsx':       { n: 1, via: 'compressLayoutImage (ผังโรงงาน)',       tokens: ['compressLayoutImage'] },
+  'src/pages/MtnMachineLayout.jsx': { n: 1, via: 'compressLayoutImage (ผังโซน facility)', tokens: ['compressLayoutImage'] },
+  'src/components/DieLayout.jsx':   { n: 1, via: 'compressLayoutImage (ผังแม่พิมพ์)',      tokens: ['compressLayoutImage'] },
+  'src/components/RackMap.jsx':     { n: 1, via: 'compressLayoutImage (ผังชั้นวาง)',       tokens: ['compressLayoutImage'] },
+  'src/pages/activitySmf/layoutSetting.jsx': { n: 1, via: 'compressLayoutImage (รูปไลน์ของจุด Smart Factory · act-public/smf/line/ · 06/12 smf01)', tokens: ['compressLayoutImage'] },
+  'src/utils/recompressLayouts.js': { n: 1, via: 'ตัวบีบย้อนหลังเอง (ปุ่ม 🗜️ /storage-maintenance)', tokens: ['compressLayoutImage'] },
+
+  /* ── สายรูปจุดตรวจ/เฟรมหมุน — WebP 2000px/0.35MB ───────────────────────── */
+  'src/pages/pmSetup/EquipmentModal.jsx': { n: 2, via: 'compressPhotoImage (เฟรมหมุน + รูปจุดตรวจ)', tokens: ['compressPhotoImage'] },
+  'src/utils/useStrategySetting.jsx': { n: 1, via: 'PDF กลยุทธ์กิจกรรม (ไม่ใช่รูป ⇒ ไม่บีบ) · ตรวจก่อนอัป ≤ 20 MB · ≤ 5 หน้า · 16:9 (assertStrategyPdf) · 28/11 smf01', tokens: ['assertStrategyPdf'] },
+  'src/utils/strategyPdf.js':        { n: 1, via: 'รูปหน้าสำเร็จของ PDF กลยุทธ์ (สำหรับจอ TV Cr94) · เรนเดอร์ JPEG กว้าง 1600px q0.85 · ≤ 5 หน้า · 05/12 smf01', tokens: ["'image/jpeg', 0.85", 'IMG_W = 1600'] },
+  'src/components/QaPointsEditor.jsx': { n: 2, via: 'imageCompression 2560px (แผ่น Drawing) + compressPhotoImage (รูปโคลสอัพจุดตรวจ)', tokens: ['imageCompression', 'compressPhotoImage'] },
+
+  /* ── สายรูปหลักฐาน/รูปงาน — resizeImage หรือ ImageCropModal ─────────────── */
+  'src/pages/Management.jsx':   { n: 2, via: 'resizeImage 1280px (รูปหลักฐาน 4M / OJT)',   tokens: ['resizeImage'] },
+  'src/pages/report/FourMTab.jsx': { n: 1, via: 'resizeImage 1280px (รูปยืนยันคุณภาพ QA)',    tokens: ['resizeImage'] },
+  'src/pages/Improvements.jsx': { n: 1, via: 'resizeImage 1280px (รูปก่อน/หลังไคเซ็น)',    tokens: ['resizeImage'] },
+  'src/pages/PEDocs.jsx':       { n: 1, via: 'resizeImage 2560px/q0.9 (รูปในเอกสาร PE)',   tokens: ['resizeImage'] },
+  'src/pages/operator.jsx':     { n: 2, via: 'resizeImage (เอกสารอบรม · PDF ส่งดิบ ≤20MB) + ImageCropModal (รูปพนักงาน)', tokens: ['resizeImage', 'ImageCropModal'] },
+  'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
+  'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
+  'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
+  'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
+  'src/pages/activity5s/std5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (แจ้งปัญหามาตรฐาน 5ส · รูปปัญหา/รูปหลังแก้ · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activity5s/issues5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปหลังแก้ Issue 5ส · เจ้าของพื้นที่ · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/storeUsage/setting.jsx': { n: 1, via: 'ImageCropModal 1:1 640px webp (รูปวัสดุ Store Usage › Setting · bucket su-public · 06/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityCfo/elecBillParts.jsx': { n: 1, via: 'compressScreenshotImage 1920px webp สัดส่วนเดิม (รูปบิลค่าไฟ CFO Scope 2 · ไม่ครอป · bucket ส่วนตัว act-cfo · 05/12)', tokens: ['compressScreenshotImage'] },
+  'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityKyt/useEditKyt.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปแสดงการทำงาน KYT) + วิดีโอ KYT บีบไม่ได้ ⇒ assertKytVideo ตรวจชนิด + ≤ 10 MB ก่อนอัป (bucket ส่วนตัว act-kyt ตั้งเพดานเดียวกัน · user เคาะ 06/12 · smf01)', tokens: ['ImageCropModal', 'assertKytVideo'] },
+  'src/pages/activityKaizen/KaizenModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปก่อน/หลังปรับปรุง Kaizen · bucket ส่วนตัว act-kaizen · 06/12 · smf01)', tokens: ['ImageCropModal'] },
+  'src/pages/activityQcc/QccModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูป 4 ช่องของโครงการ QCC · bucket ส่วนตัว act-qcc · 06/12 · smf01)', tokens: ['ImageCropModal'] },
+  'src/pages/WiBuilder.jsx':           { n: 1, via: 'compressScreenshotImage 1920px/0.5MB (รูปหน้าจอใน WI การใช้โปรแกรม · 01/12)', tokens: ['compressScreenshotImage'] },
+
+  /* ── helper กลางของแต่ละสายงาน (รับ File แล้วบีบเองในไฟล์) ───────────────── */
+  'src/utils/mtnImage.js':     { n: 1, via: 'resizeMoImage 1024px webp (รูปใบ MO) + compressToWebp 2560px (ใบเสนอราคา — ห้ามย่อ/ครอบ ตัวเลขต้องอ่านออก)', tokens: ['resizeImg', 'compressToWebp'] },
+  'src/utils/qualityImage.js': { n: 1, via: 'resizeQualityImage 1024px webp (รูปของเสีย)',   tokens: ['resizeImg'] },
+  'src/utils/actionImage.js':  { n: 1, via: 'resizeActionImage 1024px webp (รูปปิด action)', tokens: ['resizeImg'] },
+  'src/utils/fileAttach.js':   { n: 1, via: 'imageCompression 2560px/2.5MB (ไฟล์แนบ · PDF/Office ส่งดิบ)', tokens: ['imageCompression'] },
+
+  /* ── สกรีนช็อต / ลายเซ็น — บีบด้วยสเปคของตัวเอง ─────────────────────────── */
+  'src/components/FeedbackModal.jsx':  { n: 1, via: 'compressScreenshotImage 1920px webp',                   tokens: ['compressScreenshotImage'] },
+  'src/components/SignatureModal.jsx': { n: 1, via: 'canvas 800px + ตัดพื้นกระดาษให้ขาวก่อน toBlob PNG',      tokens: ['toBlob', 'pickPaperCutoff'] },
+  'src/pages/OjtTraining.jsx':         { n: 1, via: 'ลายเซ็นวาดบนจอ (canvas toBlob PNG ~14 KB)',             tokens: ['toBlob'] },
+
+  /* ── helper ที่ "ผู้เรียกบีบมาให้" — ต้องพิสูจน์ที่ไฟล์ผู้เรียก ───────────── */
+  'src/utils/profileSelf.js': {
+    n: 1, via: 'ImageCropModal 480px webp ที่หน้าผู้เรียก (แถบซ้าย App.jsx · DeptHub)',
+    tokens: ['ImageCropModal'], callers: ['src/App.jsx', 'src/pages/DeptHub.jsx'],
+  },
+};
+
+test('🛡️ upload-needs-compress — ทุกจุด storage.upload() ต้องอยู่ในทะเบียน + พิสูจน์ได้ว่าบีบแล้ว', () => {
+  /* ① สแกนจุดอัปโหลดจริงทั้งรีโป (ตัดคอมเมนต์ก่อน — เอกสารในโค้ดพูดถึง `.upload(` ได้) */
+  const found = {};
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js', '.mjs'])) {
+    if (file.includes('__tests__')) continue;
+    const rel = relative(ROOT, file);
+    const n = stripComments(readFileSync(file, 'utf8')).split('\n').filter(l => /\.upload\(/.test(l)).length;
+    if (n) found[rel] = n;
+  }
+
+  const miss = Object.keys(found).filter(f => !UPLOAD_SITES[f]);
+  assert.deepEqual(miss, [], '\n\n❌ จุดอัปโหลดใหม่ที่ยังไม่ขึ้นทะเบียน:\n   • ' + miss.join('\n   • ')
+    + '\n\n   ทำไมต้องขึ้นทะเบียน: build จะตรวจไม่ได้ว่า "ไบต์ที่ส่งขึ้นไปถูกบีบแล้วหรือยัง"\n'
+    + '   ⇒ รูปดิบจากกล้องมือถือ (3-8 MB/ใบ) ขึ้น Storage เงียบๆ แล้วทุกคนที่เปิดดูจ่าย egress ซ้ำ\n'
+    + '      (11/09/2026 egress ทะลุโควต้า = ทั้งโรงงาน login ไม่ได้ · docs/modules/storage-images.md)\n'
+    + '   แก้ยังไง: ① บีบก่อนอัปด้วยของกลางที่มีอยู่แล้ว —\n'
+    + '        รูปผัง/แบบ → compressLayoutImage() · รูปถ่าย/จุดตรวจ → compressPhotoImage()\n'
+    + '        สกรีนช็อต → compressScreenshotImage() · รูปหลักฐาน → resizeImage() / <ImageCropModal>\n'
+    + '        ใบ MO → utils/mtnImage · ของเสีย → utils/qualityImage · action → utils/actionImage\n'
+    + '      ② แล้วเติมไฟล์ลง UPLOAD_SITES ในไฟล์นี้ พร้อม `via` ว่าบีบด้วยอะไร\n');
+
+  const stale = Object.keys(UPLOAD_SITES).filter(f => !found[f]);
+  assert.deepEqual(stale, [], '\n\n❌ ทะเบียน UPLOAD_SITES มีไฟล์ที่ไม่มี .upload() แล้ว (ย้าย/ลบไปแล้ว):\n   • '
+    + stale.join('\n   • ') + '\n   ⇒ ลบออกจากทะเบียน (ทะเบียนที่ล้าสมัยทำให้คนถัดไปเลิกเชื่อด่าน)\n');
+
+  /* ② จำนวนบรรทัดต้องตรง — เพิ่มจุดอัปโหลดในไฟล์ที่ขึ้นทะเบียนแล้ว ก็ต้องมาทบทวนที่นี่ */
+  const countBad = Object.entries(found)
+    .filter(([f, n]) => UPLOAD_SITES[f] && UPLOAD_SITES[f].n !== n)
+    .map(([f, n]) => `${f}: ทะเบียนบอก ${UPLOAD_SITES[f].n} แต่เจอ ${n}`);
+  assert.deepEqual(countBad, [], '\n\n❌ จำนวนจุดอัปโหลดไม่ตรงทะเบียน:\n   • ' + countBad.join('\n   • ')
+    + '\n   ⇒ ไปดูบรรทัดที่เพิ่มมาว่า **บีบแล้วจริงไหม** แล้วค่อยอัปเดตเลข n + `via` ในทะเบียน\n'
+    + '     (แก้เลขให้ผ่านโดยไม่ดู = ทำลายเหตุผลทั้งหมดของด่านนี้)\n');
+
+  /* ③ ตัวบีบต้องยังอยู่จริงในไฟล์ (หรือในไฟล์ผู้เรียกที่ระบุไว้) */
+  const tokenBad = [];
+  for (const [f, spec] of Object.entries(UPLOAD_SITES)) {
+    if (!found[f]) continue;
+    const targets = spec.callers?.length ? spec.callers : [f];
+    for (const t of targets) {
+      const src = stripComments(readSrc(t));
+      for (const tok of spec.tokens) {
+        if (!src.includes(tok)) tokenBad.push(`${f} → ไม่เจอ "${tok}" ใน ${t} (via: ${spec.via})`);
+      }
+    }
+  }
+  assert.deepEqual(tokenBad, [], '\n\n❌ ตัวบีบรูปหายไปจากจุดอัปโหลด:\n   • ' + tokenBad.join('\n   • ')
+    + '\n   ⇒ ย้ายไปใช้ตัวบีบตัวอื่น = อัปเดต `tokens` + `via` ในทะเบียน **พร้อมบอกสเปคใหม่**\n'
+    + '     ถอดการบีบออกจริง = ห้าม (ทุกไบต์ที่ขึ้น Storage ถูกจ่าย egress ซ้ำทุกคนที่เปิดดู)\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🔍 attach-image-zoomable — "รูปที่แนบไว้ ต้องกดขยายดูได้" (16/11 · คำสั่ง user)
+
+   *"พวกรูปที่แนบ ต้องกดขยายดูได้ เช่น ใน ใบ MO"*
+
+   รูปแนบบนจอสูง 60-130px — ดูไม่ออกว่าเสียตรงไหน / แก้อะไรไป ⇒ ต้องขยายได้
+   🔴 ขยายต้อง **ในแอป** ห้าม `target="_blank"` / `window.open` — หน้างานใช้มือถือ
+      เปิดแท็บใหม่ = เด้งออกจากใบที่กรอกค้างอยู่ (บทเรียนเดิมของ `CpImage` ฝั่ง PM 21/08)
+   🔴 ฉากขยายมี **ตัวเดียว** = `src/components/ImageLightbox.jsx` ห้ามเขียนโมดัลดูรูปในหน้า
+      (เคยมี 3 แบบปนกัน: `<a target=_blank>` · `window.open` · โมดัลเขียนเองใน Report.jsx)
+   📄 docs/UI-CONVENTIONS.md §6.39
+   ═══════════════════════════════════════════════════════════════════════════════ */
+const ATTACH_IMG_PAGES = {
+  'src/pages/MtnRepair.jsx':              'รูปก่อน/หลังซ่อม + รูป QA + ลายเซ็นในใบ MO',
+  'src/components/QualityPhotoField.jsx': 'รูปหลักฐานของเสีย (ใช้ร่วม DailyReport/QualityBins/ScrapReport)',
+  'src/components/KpiMonthNoteModal.jsx': 'รูปแนบในหมายเหตุรายเดือนของ KPI',
+  'src/components/ObeyaSqdcmBoard.jsx':   'รูปหลักฐานตอนปิด action บนบอร์ด Obeya',
+  'src/pages/QAInspectionSetup.jsx':      'รูปชิ้นงานจาก Product Master ในหน้าตั้งค่าจุดตรวจ',
+  'src/pages/Improvements.jsx':           'รูปก่อน/หลังของโปรเจคไคเซ็น',
+  'src/pages/report/FourMTab.jsx':        'รูปจากผู้แจ้งในโมดัล QA Approve',
+  'src/components/inspect/PointZoom.jsx': 'รูปโคลสอัพของจุดตรวจ (PM/QA) — เปลือกบางบน ImageLightbox',
+};
+
+test('🛡️ attach-image-zoomable — จอที่โชว์รูปแนบต้องใช้ ImageLightbox ของกลาง (ห้ามเปิดแท็บใหม่)', () => {
+  const noImport = [], tabOpen = [];
+  for (const [f, what] of Object.entries(ATTACH_IMG_PAGES)) {
+    const src = stripComments(readSrc(f));
+    if (!/(?:components\/ImageLightbox|\.\.\/ImageLightbox|\.\/ImageLightbox)/.test(src)) {
+      noImport.push(`${f} (${what})`);
+    }
+    /* เปิดรูปด้วยแท็บใหม่ = ห้าม · `window.open` ที่ใช้ทำอย่างอื่น (สั่งพิมพ์ใบ) ไม่เข้าข่าย
+       จึงจับเฉพาะรูปแบบ "เปิด url ของรูป" คือชื่อตัวแปรลงท้าย _img / _url / Img / img */
+    if (/window\.open\(\s*[A-Za-z0-9_.?[\]]*(?:_img|_url|Img|img)\b[^)]*'_blank'/.test(src)) {
+      tabOpen.push(`${f}: window.open(<url รูป>, '_blank')`);
+    }
+  }
+  assert.deepEqual(noImport, [], '\n\n❌ จอที่โชว์รูปแนบแต่ไม่ได้ใช้ ImageLightbox ของกลาง:\n   • '
+    + noImport.join('\n   • ')
+    + '\n\n   คำสั่ง user 16/11: "พวกรูปที่แนบ ต้องกดขยายดูได้ เช่น ใน ใบ MO"\n'
+    + "   แก้ยังไง: import { AttachImage } from '…/components/ImageLightbox'\n"
+    + '             แล้วใช้ <AttachImage url={...} title="…" /> แทน <img> เปล่า\n'
+    + '   🔴 ห้าม <a target="_blank"> / window.open — หน้างานใช้มือถือ เปิดแท็บใหม่ = เด้งออกจากใบที่กรอกค้าง\n'
+    + '   🔴 ห้ามเขียนโมดัลดูรูปเองในหน้า — ฉากขยายมีตัวเดียวทั้งแอป\n');
+  assert.deepEqual(tabOpen, [], '\n\n❌ กลับไปเปิดรูปด้วยแท็บใหม่:\n   • ' + tabOpen.join('\n   • ')
+    + '\n   ⇒ ใช้ <AttachImage> / <ImageLightbox> แทน (ตัวบล็อกป็อปอัปกิน window.open ได้เงียบๆ ด้วย)\n');
+});
+
+test('🛡️ attach-image-zoomable — ฉากดูรูปขยายต้องมีที่เดียว + fit จอ + ไม่ครอป', () => {
+  const lb = readFileSync(join(ROOT, 'src/components/ImageLightbox.jsx'), 'utf8');
+  /* fit จอเดียวไม่มี scroll + ไม่ครอป (รูปหลักฐานที่ถูกครอป = ของสำคัญหลุดกรอบ · 21/08) */
+  assert.ok(/maxHeight: '7\dvh'/.test(lb) && /objectFit: 'contain'/.test(lb),
+    '\n\n❌ ImageLightbox ไม่ได้จำกัดความสูงเป็น vh หรือเปลี่ยนไปครอปรูป\n'
+    + '   รูปหลักฐานที่ถูกครอป = ของสำคัญหลุดกรอบ (บทเรียนเดียวกับรูปผังเครื่องจักร 21/08)\n');
+  /* เพดานเบราว์เซอร์จอ TV = Chromium 94 — ตัดคอมเมนต์ก่อน (คำเตือนในไฟล์พูดถึง color-mix ได้) */
+  const lbCode = stripComments(lb);
+  assert.ok(!/color-mix\(/.test(lbCode) && !/\d(?:dvh|svh|lvh)\b/.test(lbCode),
+    '\n\n❌ ImageLightbox ใช้ CSS ที่เกินเพดาน Chromium 94 (จอ TV webOS) — color-mix / dvh / svh\n');
+  /* PointZoom ต้องเป็นเปลือกบาง ห้ามกลับไปวาดฉากเอง */
+  const pz = stripComments(readFileSync(join(ROOT, 'src/components/inspect/PointZoom.jsx'), 'utf8'));
+  assert.ok(!/position: 'fixed'/.test(pz),
+    '\n\n❌ PointZoom กลับไปวาดฉากเต็มจอของตัวเองอีกแล้ว\n'
+    + '   ⇒ มีฉากดูรูป 2 ชุด = แก้ที่เดียวไม่ครบ (Esc / ปุ่มปิด / ขนาดรูป ไม่เหมือนกัน)\n'
+    + '   ให้ render <ImageLightbox items={[…]} /> แทน\n');
+});
+
+test('🏭 line-select-reason-honest — "ไม่มีในทะเบียนไลน์" ต้องเช็คทะเบียนเต็มก่อนถึงพูดได้', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  const ls = read('src/components/LineSelect.jsx');
+
+  /* 🔴 13/11: เลือกส่วนงาน PD1 แล้วช่องโชว์ "Assembly Line B - FORD ⚠ ไม่มีในทะเบียนไลน์"
+     ทั้งที่ไลน์นั้นอยู่ในทะเบียนจริง (ส่วนงาน PD2 · ใช้งานปกติ) — เพราะหน้าแม่ส่ง `lines`
+     ที่กรองตามส่วนงานมาแล้ว แล้ว lineOptions หาใน "ลิสต์ที่กรองมา" ไม่เจอ เลยฟันว่าไม่มีในทะเบียน
+     ⇒ คนไปตามหาทะเบียนผิดที่ ทั้งที่เป็นเรื่องขอบเขต */
+  if (!/allLines/.test(ls))
+    bad.push('src/components/LineSelect.jsx (lineOptions ไม่รับทะเบียนเต็ม — จะฟันผิดว่า "ไม่มีในทะเบียน")');
+  if (!/useProductionLinesState\(/.test(ls))
+    bad.push('src/components/LineSelect.jsx (ไม่ได้อ่านทะเบียนผ่านตัวกลาง useProductionLines)');
+  /* 🔴 ยังโหลดไม่เสร็จ = ยังไม่รู้ ห้ามฟันว่าไม่มี */
+  if (!/registryReady/.test(ls))
+    bad.push('src/components/LineSelect.jsx (ไม่ได้แยก "ยังโหลดไม่เสร็จ" ออกจาก "ไม่มีในทะเบียน")');
+  const why = (ls.match(/const why = known[\s\S]{0,400}?;/) || [''])[0];
+  if (why && !/registryReady \?/.test(why))
+    bad.push('src/components/LineSelect.jsx (ป้ายเหตุผลยังฟัน "ไม่มีในทะเบียน" โดยไม่ดูว่าทะเบียนโหลดเสร็จยัง)');
+
+  /* 🔴 ค่าที่เลือกไว้ต้องไม่ค้างนอกลิสต์ที่เลือกได้ — สลับตัวกรองส่วนงานแล้วไลน์เดิมต้องไม่ค้าง */
+  const pl = read('src/components/ProdLotPlanner.jsx');
+  const eff = (pl.match(/useEffect\(\(\) => \{[\s\S]{0,700}?setLineName\(lines\[0\]\.name\)[\s\S]{0,500}?\}, \[lines, lineName\]\);/) || [''])[0];
+  if (!eff) bad.push('src/components/ProdLotPlanner.jsx (ไม่มี effect ที่คุมไลน์ที่เลือกแล้ว)');
+  else {
+    if (!/lines\.some\(/.test(eff))
+      bad.push('src/components/ProdLotPlanner.jsx (ไม่ได้เช็คว่าไลน์ที่เลือกยังอยู่ในลิสต์ — ค้างข้ามส่วนงานได้)');
+    if (!/toast\./.test(eff))
+      bad.push('src/components/ProdLotPlanner.jsx (สลับไลน์ให้เองแบบเงียบ — คนกำลังแก้แผนอยู่ ต้องบอก)');
+    if (!/if \(!lines\.length\) return;/.test(eff))
+      bad.push('src/components/ProdLotPlanner.jsx (ไม่ได้กันตอนทะเบียนยังโหลดไม่เสร็จ — จะรีเซ็ตทิ้งเปล่าๆ)');
+  }
+
+  assert.deepEqual(bad, [], 'ช่องเลือกไลน์บอกเหตุผลผิด:\n' + bad.join('\n')
+    + '\nwhy: "นอกขอบเขตของคุณ" กับ "ไม่มีในทะเบียนไลน์" แก้คนละทางคนละคน — บอกผิดคนไปตามหาผิดที่'
+    + '\nfix: lineOptions รับ allLines (ทะเบียนเต็มจาก useProductionLinesState) + registryReady'
+    + '\n     และหน้าที่กรอง lines เองต้องรีเซ็ตค่าที่หลุดลิสต์ พร้อมบอกบนจอ');
+});
+
+test('🖨️ print-html-needs-dollar-tr — ใบพิมพ์เป็น HTML string ต้องใช้ ${trI18n()} ไม่ใช่ {trI18n()}', () => {
+  /* 🔴 17/11 หน้างานส่งใบ MO ที่พิมพ์ออกมาแล้วขึ้นข้อความดิบ:
+       `{trI18n('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด')}` · `{trI18n('ค่าอะไหล่และอุปกรณ์')}` ฯลฯ
+     ต้นเหตุ: codemod i18n รอบ 3 ห่อข้อความไทยด้วยท่า **JSX** `{trI18n('…')}`
+       แต่ใบพิมพ์ MO ประกอบ HTML ด้วย **template literal** ⇒ ในสตริงต้องเป็น `${trI18n('…')}`
+       ⇒ ปีกกาเดี่ยวถูกพิมพ์ออกมาตรงๆ เป็นตัวหนังสือบนใบที่ส่งให้ลูกค้า/ผู้จัดการเซ็น (15 จุด)
+     🔑 ตัวจับ: บรรทัดที่มี **HTML ดิบ** (`class="` / `colspan=` / `<td` / `<th`) = อยู่ในสตริงแน่นอน
+       (JSX เขียน `className=` ไม่ใช่ `class=`) ⇒ ถ้าบรรทัดนั้นมี `{trI18n(` ที่ไม่มี `$` นำหน้า = บั๊กตัวนี้ */
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    if (f.includes('__tests__')) continue;
+    const src = readFileSync(f, 'utf8');
+    src.split('\n').forEach((ln, i) => {
+      /* 🔑 สัญญาณที่เป็น "HTML แท้" เท่านั้น — JSX เขียน className / colSpan / style={{…}}
+         (เคยใช้ `<td`/`<th` แล้วไป match JSX ทั้งรีโป ⇒ ด่านเสียงดังจนใช้ไม่ได้) */
+      const htmlish = /class="|style="|colspan=|rowspan=|<!doctype/.test(ln);
+      if (htmlish && /(^|[^$])\{tr(I18n)?\(/.test(ln)) {
+        bad.push(`${f.replace(ROOT + '/', '')}:${i + 1}  ${ln.trim().slice(0, 90)}`);
+      }
+    });
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ เจอ `{trI18n(...)}` ท่า JSX อยู่ใน HTML string (ใบพิมพ์) — ต้องเป็น `${trI18n(...)}`\n'
+    + '   ไม่งั้นปีกกาถูกพิมพ์ออกมาเป็นตัวหนังสือบนใบจริง (เกิดแล้ว 17/11 · ใบ MO 15 จุด)\n\n'
+    + bad.join('\n') + '\n');
+});
+
+/* ═══ ☼ ☾ ไอคอนกะต้องเป็นเส้นโมโนโครม — shift-glyph-no-emoji (2026-11-17 · คำสั่ง user) ═══
+   หน้างานขอไอคอนพระอาทิตย์/พระจันทร์กลับมา (การ์ดกะอ่านไม่ออกว่ากลางวัน/กลางคืน) แต่ต้องไม่กลับไป
+   เป็นอีโมจิ ☀️/🌙 ที่ถอดออกไปแล้วเพื่อความ premium (คุมสีไม่ได้ · หน้าตาต่างกันทุก OS)
+   📄 docs/UI-CONVENTIONS.md §6.41 */
+test('☼☾ shift-glyph-no-emoji — ลิสต์กะใช้ <ShiftGlyph> ห้ามอีโมจิ ☀️/🌙 ใน DailyReport', () => {
+  const glyph = readFileSync(join(ROOT, 'src/components/ShiftGlyph.jsx'), 'utf8')
+  assert.match(glyph, /stroke:\s*'currentColor'/,
+    '\n\n❌ ShiftGlyph ต้องวาดด้วย currentColor — แยกกะด้วยรูปทรง ไม่ใช่ด้วยสี (§6.17 คุมจำนวนสี)\n')
+  assert.match(glyph, /if \(!isDay && !isNight\) return null/,
+    '\n\n❌ กะที่ไม่รู้จักต้องไม่วาดอะไรเลย ห้ามเดาว่าเป็นกะเช้า\n')
+
+  const src = stripComments(readDaily())
+  assert.match(src, /<ShiftGlyph shift=/,
+    '\n\n❌ ลิสต์กะไม่ได้ใช้ <ShiftGlyph> — หน้างานแยกกะกลางวัน/กลางคืนไม่ออก (แจ้ง 17/11)\n')
+  /* 🔴 25/11 (คำสั่ง user "ยังมี emoji สีสันซ่อนอยู่") — ขอบเขตเดิมคือ **แถวในลิสต์กะ** เท่านั้น
+     ⇒ ☀️/🌙 ที่ประโยค "กะที่เลือกอยู่" (หัวการ์ด LIVE · หัวโมดัลปิดกะ) รอดมาตลอดและ user เห็น
+     ⇒ ขยายเป็น **ทั้งไฟล์** · ข้อความที่ส่งออกนอกจอ (Telegram) ไม่เข้าข่าย — ที่นั่นใช้อีโมจิได้ */
+  const SUN_MOON = /(?:\u2600\uFE0F?|\uD83C\uDF1E|\uD83C\uDF19|\uD83C\uDF12)/g
+  const uiLines = src.split('\n').filter(l => !/notify|telegram|sendMessage/i.test(l))
+  const emoji = (uiLines.join('\n').match(SUN_MOON) || [])
+  assert.deepEqual(emoji, [],
+    '\n\n❌ DailyReport กลับไปใช้อีโมจิพระอาทิตย์/พระจันทร์แล้ว (' + emoji.length + ' จุด)'
+    + '\n   ⇒ ใช้ <ShiftGlyph shift={…} size={12} /> + ข้อความ "กะเช้า/กะดึก" แทน (UI-CONVENTIONS §6.41)\n')
+
+  /* 🔴 อีโมจิประดับที่หน้างานเห็นแล้วทักว่า "ดูไม่เป็นโปรแกรม" (25/11) — ห้ามกลับมาอีก
+     ⏰ ไม่อยู่ในลิสต์ "สัญลักษณ์สถานะ" ที่อนุญาต (§6.36 ข้อ 4 · ที่อนุญาตคือ ⏳ ⏱) */
+  /* `[ch, คำอธิบาย, เป็นคำนำหน้าเท่านั้น?]` — ตัวที่ติด `prefixOnly` ยังใช้เป็น **ไอคอนเดี่ยว**
+     ในทะเบียนได้ (`icon: '📦'` → `<Icon glyph>` วาดเป็นเส้น) ห้ามเฉพาะตอนนำหน้าข้อความ */
+  const BANNED = [
+    ['\u23F0', 'นาฬิกาปลุก (ใช้สีของชิปบอกความเร่งด่วนพอแล้ว · ที่อนุญาตคือ ⏳ ⏱)', false],
+    ['\uD83D\uDCE6', 'กล่องพัสดุนำหน้าข้อความ (หัวข้อ Prod Orders · toast แจ้งสโตร์)', true],
+  ]
+  const bad = BANNED.filter(([ch, , prefixOnly]) => src.includes(prefixOnly ? ch + ' ' : ch))
+    .map(([ch, why]) => `${ch} = ${why}`)
+  assert.deepEqual(bad, [],
+    '\n\n❌ DailyReport มีอีโมจิประดับที่ถอดออกไปแล้ว:\n   ' + bad.join('\n   ')
+    + '\n   ⇒ หัวข้อ/ชิป/ข้อความห้ามมีอีโมจิประดับนำหน้า (UI-CONVENTIONS §6.36 ข้อ 4)\n')
+  assert.ok((src.match(/<ShiftGlyph shift=/g) || []).length >= 2,
+    '\n\n❌ ลิสต์กะมี 2 ที่ (แถบซ้าย + กะค้าง) ต้องใช้ <ShiftGlyph> ทั้งคู่ ไม่งั้น 2 จอหน้าตาไม่ตรงกัน\n')
+})
+
+
+/* ═══ 📅 ใบที่ยกข้ามกะต้องพกต้นทางไปด้วย — carry-origin-propagated (2026-11-17) ═══════════
+   หัวหน้าแจ้ง: *"แท็กนี้เปิดวันที่เท่าไร … บางอันมันค้างนานแล้ว จะได้เคลียร์ก่อน"*
+   `importCarryOrders()` สร้าง **แถวใหม่** ทุกครั้งที่ยก ⇒ ถ้าไม่ส่งต่อ `first_opened_at`/`carry_hops`
+   การ์ดทุกกะจะดูเหมือน "เพิ่งเปิดวันนี้" ทั้งที่วนมาหลายวัน (คลาสเดียวกับลืมใส่ฟิลด์ใน CARRY_COLS) */
+test('📅 carry-origin-propagated — ยกยอดต้องส่งต่อ first_opened_at/carry_hops + อยู่ใน CARRY_COLS', () => {
+  const src = readFileSync(join(ROOT, 'src/lib/carryDebtOps.js'), 'utf8')
+  const cols = /export const CARRY_COLS = '([^']+)'/.exec(src)?.[1] || ''
+  for (const c of ['first_opened_at', 'carry_hops']) {
+    assert.ok(cols.includes(c),
+      `\n\n❌ CARRY_COLS ไม่ได้ดึง \`${c}\` — ค่าจะเป็น undefined แล้วโซ่ต้นทางขาดเงียบๆ\n`)
+  }
+  const body = stripComments(src)
+  assert.match(body, /first_opened_at:\s*o\.first_opened_at \|\| o\.opened_at/,
+    '\n\n❌ ใบที่ยกมาต้องสืบทอด "เปิดครั้งแรก" จากใบต้นทาง (ไม่มี = ใช้ opened_at ของต้นทาง)\n')
+  assert.match(body, /carry_hops:\s*\(Number\(o\.carry_hops\) \|\| 0\) \+ 1/,
+    '\n\n❌ ทุกครั้งที่ยก ต้อง +1 ไม่งั้นนับไม่ได้ว่าวนมากี่กะ\n')
+
+  /* 🔴 ห้ามกลับไปเดาต้นทางจาก prod_no — การ์ดคัมบังใช้เลขซ้ำข้ามเดือน (0124060820 ใช้มา 57 ครั้ง) */
+  const util = stripComments(readFileSync(join(ROOT, 'src/utils/carryDebt.js'), 'utf8'))
+  assert.match(util, /export function carryAgeOf\(o, nowMs = Date\.now\(\)\)/,
+    '\n\n❌ carryAgeOf ต้องรับ nowMs เป็นพารามิเตอร์ (กฎเทสระเบิดเวลา)\n')
+  assert.ok(!/min\(.*opened_at/.test(util),
+    '\n\n❌ ห้ามหาต้นทางด้วย min(opened_at) ของ prod_no — PROD.NO เป็นการ์ดคัมบังที่ใช้เลขซ้ำ\n')
+})
+test('✍️ mo-flow-shows-pending-acks — ลายเซ็นนอกลำดับขั้นต้องโผล่ใต้แถบขั้น', () => {
+  /* 🔴 18/11 หน้างานแจ้ง (ภาพหน้าจอใบ O-MTN.2026/11-40):
+       แถบขั้นเขียน "รอ: ผจก.ฝ่ายที่แจ้ง อนุมัติปิดใบ" เหมือนเหลือขั้นเดียว
+       แต่ใบนั้นยังค้างลายเซ็น **ไม่ล็อกงาน** อีก 2 ช่อง (ผจก.ส่วนซ่อมบำรุงรับทราบ ·
+       ผจก.ต้นสังกัดเซ็นรับทราบ) ที่ไม่โผล่ในแถบเลย
+       คำ user: *"flow เหมือนขาดแค่ขั้นสุดท้าย แต่ขั้นไม่บล็อกงานไม่มีบอกเลย"*
+     กับดัก 2 ข้อ:
+       ① เอาช่องพวกนี้ไปยัดเป็น "ขั้น" ในแถบ ⇒ ทุกจอที่ไล่คิวด้วยเลขขั้นเพี้ยนตาม
+          (หลักเดียวกับด่านอนุมัติ 13/10 ที่ย้ำว่า "ด่านนี้ไม่ใช่ขั้น")
+       ② จอเลิกวาด f.acks ⇒ ข้อมูลหายเงียบ กลับไปเป็นอาการเดิม */
+  const perm = stripComments(readFileSync(join(ROOT, 'src/utils/mtnStepPerm.js'), 'utf8'));
+  assert.match(perm, /export function moPendingAcks\(/,
+    '\n\n❌ ไม่มี moPendingAcks() — กฎ "ใบนี้ค้างลายเซ็นนอกลำดับขั้นช่องไหน" หายไป\n');
+  assert.match(perm, /acks: moPendingAcks\(order\)/,
+    '\n\n❌ moFlow() ไม่คืน acks แล้ว — จอวาดจาก moFlow ตัวเดียว ข้อมูลจะหายทั้งระบบ\n');
+  /* ① ห้ามยัดเป็นขั้น — จำนวนขั้นยังต้องมาจาก lastStep() เท่านั้น */
+  assert.ok(!/steps\.push\([^)]*ack/i.test(perm),
+    '\n\n❌ เอาช่องลายเซ็นไปยัดเป็น "ขั้น" ในแถบ — ช่องพวกนี้ไม่ใช่ขั้น\n'
+    + '   ยัดแล้วทุกจอที่ไล่คิวด้วยเลขขั้น (กระดิ่ง · คิวงานของฉัน · สรุปโรงงาน) เพี้ยนตาม\n');
+  /* 🔴 ไม่รู้ = ห้ามเดาว่าค้าง */
+  assert.match(perm, /mo_ack_at !== undefined/,
+    '\n\n❌ moPendingAcks ไม่ได้กัน undefined — จอที่ select คอลัมน์ไม่ครบจะขึ้น "ยังไม่เซ็น" มั่ว\n');
+
+  /* ② จอต้องวาดจริง */
+  const page = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  assert.match(page, /f\.acks\?\.length > 0 &&/,
+    '\n\n❌ ใบ MO เลิกวาดลายเซ็นที่ยังค้างใต้แถบขั้น — กลับไปเป็นอาการที่หน้างานแจ้ง 18/11\n');
+});
+test('📝 page-sub-folds-long-text — คำบรรยายใต้ชื่อหน้ายาวต้องพับไป tooltip ที่ PageHeader ที่เดียว', () => {
+  /* 🔴 18/11 คำสั่ง user: *"ข้อความสีเทาแบบนั้นอยากให้เป็น tooltip เพื่ออ่านมากกว่าโชว์มาเยอะๆแบบนี้"*
+     `audit/textsweep.mjs` วัดได้ **~30 หน้า หน้าละ 1 จุด** และทุกจุดคือ prop `sub=` ของ `PageHeader`
+     ⇒ แก้ที่คอมโพเนนต์กลางที่เดียว = จบทุกหน้า + กันหน้าใหม่ในอนาคต (ไล่แก้ทีละหน้าได้แค่รอบเดียว)
+     กับดักที่ต้องกัน 2 ข้อ:
+       ① วันหลังมีคนเอา `{tr(sub)}` กลับมาวาดดิบใน div ⇒ กำแพงข้อความกลับมาทั้ง 30 หน้าพร้อมกัน
+       ② พับ "คำเตือน" ลง tooltip ด้วย ⇒ จอสัมผัสชี้ไม่ได้ = เตือนแล้วไม่มีใครเห็น
+          (กฎเดียวกับ `components/InfoMore.jsx`: ⚠️ ห้ามพับ) */
+  const ph = stripComments(readFileSync(join(ROOT, 'src/components/PageHeader.jsx'), 'utf8'));
+  assert.match(ph, /<SubLine\s/,
+    '\n\n❌ PageHeader เลิกใช้ <SubLine> — คำบรรยายยาวจะกลับไปโชว์เต็มทั้ง ~30 หน้าพร้อมกัน\n');
+  /* ① ห้ามวาด sub ดิบกลับมา */
+  assert.ok(!/>\s*\{tr\(sub\)\}\s*</.test(ph),
+    '\n\n❌ มี `{tr(sub)}` วาดดิบใน element — ต้องส่งผ่าน <SubLine> เท่านั้น\n');
+  /* ② ⚠️/🔴 ต้องยังอยู่บนจอ */
+  assert.match(ph, /warns\.map\(/,
+    '\n\n❌ <SubLine> ไม่ได้วาดท่อน ⚠️ แยกออกมาแล้ว — คำเตือนถูกพับลง tooltip = จอสัมผัสไม่เห็น\n');
+  assert.match(ph, /head\.length/,
+    '\n\n❌ <SubLine> ไม่เหลือ "ท่อนแรกอยู่บนจอเสมอ" — คนเปิดหน้ามาต้องรู้ว่ามาถูกหน้าไหมโดยไม่ต้องชี้เมาส์\n');
+  /* ③ 🔴 UI-CONVENTIONS §6.10: tooltip เปล่าไม่พอ — จอสัมผัส/จอ TV ไม่มีเมาส์
+        ⇒ ท่อนที่พับต้อง "กดเปิดได้" ด้วย = ต้องผ่าน <MoreMark> ไม่ใช่ title= ลอยๆ */
+  /* 🔴 18 หน้าส่ง `sub` เป็น JSX element (ชิป/ตัวหนาข้างใน) — `String(element)` = "[object Object]"
+        เกือบพลาดเองรอบนี้ ⇒ ตรึงด่านไว้ */
+  assert.match(ph, /typeof text !== 'string'/,
+    '\n\n❌ <SubLine> ไม่กัน `sub` ที่เป็น JSX element — 18 หน้าส่ง element มา จะขึ้น "[object Object]" ใต้ชื่อเพจ\n');
+  assert.match(ph, /<MoreMark\s/,
+    '\n\n❌ <SubLine> พับข้อความด้วย title= เพียวๆ — บนแท็บเล็ตหน้างาน/จอ TV ชี้เมาส์ไม่ได้ = ข้อความหายไปเลย\n'
+    + '   ต้องใช้ <MoreMark text={…} /> (components/InfoMore.jsx) ซึ่งมีทั้ง title และปุ่มกดเปิด\n');
+});
+
+test('ⓘ more-mark-is-tappable — ⓘ ทุกตัวต้องกดเปิดได้ ไม่ใช่ tooltip เปล่า', () => {
+  /* 🔴 18/11 รอบพับข้อความทั้งระบบ (คำสั่ง user "อยากให้เป็น tooltip เพื่ออ่าน") —
+     กับดักที่เกือบพลาดเองในรอบนี้: เขียน `title=` แล้วแปะ `ⓘ` เป็นตัวหนังสือเฉยๆ
+     ⇒ บนจอคอมดูดี แต่แท็บเล็ตหน้างาน/จอ TV (ไม่มี hover) ข้อความที่พับ **หายไปเลย**
+     ซึ่งผิด UI-CONVENTIONS §6.10 ที่เขียนไว้ตั้งแต่ 21/08 ว่า "ต้องมีทางกดเปิดด้วยเสมอ"
+     ⇒ ⓘ ที่เป็นตัวหนังสือลอยในหน้า = ห้าม · ต้องมาจาก <MoreMark>/<InfoMore>/<Why> เท่านั้น */
+  const files = walk(join(ROOT, 'src/pages'), ['.jsx'])
+    .concat(walk(join(ROOT, 'src/components'), ['.jsx']));
+  const bad = [];
+  for (const f of files) {
+    const body = stripComments(readFileSync(f, 'utf8'));
+    /* ⓘ ที่อยู่ในเนื้อ JSX หรือในสตริง โดยไฟล์นั้นไม่มี MoreMark/InfoMore/Why เลย */
+    if (!/ⓘ/.test(body)) continue;
+    if (/\b(MoreMark|InfoMore|MORE_MARK|Why)\b/.test(body)) continue;
+    /* 🟢 ยกเว้นตัวเดียว: `NoticeBar` ใช้ ⓘ เป็น**ไอคอนของ tone `info`** (คู่กับ ⚠ ⛔ ✓)
+          ไม่ใช่เครื่องหมาย "กดอ่านเพิ่ม" — ข้อความในกล่องโชว์เต็มอยู่แล้ว */
+    if (relative(ROOT, f) === 'src/components/NoticeBar.jsx') continue;
+    bad.push(relative(ROOT, f));
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์พวกนี้มี ⓘ เป็นตัวหนังสือ แต่ไม่ได้ใช้ของกลางที่กดเปิดได้:\n   '
+    + bad.join('\n   ')
+    + '\n\n   ⓘ = สัญญากับคนใช้ว่า "กดแล้วมีของให้อ่าน" — มีแต่ title= บนจอสัมผัสคือกดแล้วไม่มีอะไรเกิดขึ้น\n'
+    + '   แก้: <MoreMark text={…} /> จาก components/InfoMore.jsx (UI-CONVENTIONS §6.10)\n');
+});
+
+test('🔴 carry-order-shows-date — เวลาบนใบผลิตที่ข้ามวันได้ ห้ามโชว์แค่ HH:MM', () => {
+  /* หัวหน้าแจ้ง 18/11 (รูป IMG_5540): *"วันที่ยังไม่มี มีแต่เวลาครับ"*
+     การ์ดใบที่ยกยอดมาขึ้น "เปิด 08:00" ⇒ อ่านเหมือนเพิ่งเปิดเช้านี้ ทั้งที่ของจริงวนมาหลายวัน
+     (เคสจริง prod_no 0124060780 / 0124061580 ไลน์ Assy GOR — ไล่โซ่เจอว่าเริ่มตั้งแต่ 14/11)
+
+     2 ชั้นที่ต้องมีพร้อมกัน:
+       ① `fmtTimeOn(ts, workDateที่กำลังดู)` — คนละวัน = เติม DD/MM ให้เอง
+       ② ใบที่ยกยอดมาแต่ไม่มี `first_opened_at` (ใบที่สร้างก่อน deploy 18/11)
+          ต้องบอก "กะต้นทาง" จาก `carry_over_from_session_id` — ข้อเท็จจริง 1 ชั้น ไม่ใช่การเดา
+     🔴 ห้ามถอยกลับไป `fmtTime(o.opened_at)` เปล่าๆ — จอจะโกหกเงียบอีกรอบ */
+  const fmt = stripComments(readFileSync(join(ROOT, 'src/utils/dateFormat.js'), 'utf8'));
+  assert.match(fmt, /export const fmtTimeOn = /,
+    '\n\n❌ ไม่มี fmtTimeOn() — กฎ "เวลาที่ข้ามวันได้ต้องมีวันที่" หายไปจากของกลาง\n');
+  assert.match(fmt, /getWorkDate\(d\) === base/,
+    '\n\n❌ fmtTimeOn ไม่ได้เทียบด้วย "วันทำงาน" — กะดึกข้ามเที่ยงคืนจะขึ้นวันที่ผิด\n');
+
+  const page = stripComments(readDaily());
+  for (const col of ['opened_at', 'confirmed_at']) {
+    assert.ok(!new RegExp(`fmtTime\\(new Date\\(o\\.${col}\\)\\)`).test(page),
+      `\n\n❌ การ์ดใบผลิตกลับไปโชว์ ${col} ด้วย fmtTime() เปล่า — ใบที่ข้ามวันจะไม่มีวันที่\n`
+      + '   ใช้ fmtTimeOn(ts, selSession?.work_date) แทน\n');
+  }
+  assert.match(page, /fmtTimeOn\(o\.opened_at, selSession\?\.work_date\)/,
+    '\n\n❌ การ์ดใบผลิตไม่ได้ส่ง "วันทำงานของกะที่กำลังดู" ให้ fmtTimeOn\n');
+  assert.match(page, /carry_over_from_session_id/,
+    '\n\n❌ จอเลิกอ่านกะต้นทางของใบยกยอด — ใบเก่าที่ไม่มี first_opened_at จะเงียบสนิท\n');
+  assert.match(page, /const carryFromLabel = /,
+    '\n\n❌ ไม่มี carryFromLabel() — ป้าย "ยกยอดมาจาก <วันที่ กะ>" หายไป\n');
+  assert.match(page, /if \(!src\?\.work_date\) return null;/,
+    '\n\n❌ carryFromLabel ไม่ได้ fail-closed — อ่านกะต้นทางไม่ได้ต้องคืน null ห้ามเดาวันที่\n');
+});
+
+test('🗂 operator-tab-allowed-complete — `tabAllowed` ใน operator.jsx ต้องมีครบเท่า TAB_KEYS', () => {
+  /* 18/11 หน้างานแจ้ง "คลิกเพิ่มพนักงานแล้วไม่ไปไหนเลย" — ยุบ /register เป็นแท็บที่ 4 (13/11) แต่ `tabAllowed`
+     ยังมี 3 ช่อง ⇒ `tabAllowed[3]` = undefined ⇒ `tab` ตกกลับ 0 ทุกครั้ง ทุก role · build/crashsweep ผ่านหมด
+     เพราะแท็บโชว์ (เงื่อนไขโชว์อยู่คนละลิสต์) แค่กดแล้วไม่เปลี่ยน */
+  const src = stripComments(readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8'));
+  const keys = src.match(/const TAB_KEYS = \[([^\]]+)\]/);
+  assert.ok(keys, 'หา TAB_KEYS ใน operator.jsx ไม่เจอ');
+  const nKeys = keys[1].split(',').filter(x => x.trim()).length;
+  const allowed = src.match(/const tabAllowed = \[([\s\S]*?)\n  \];/);
+  assert.ok(allowed, 'หา tabAllowed ใน operator.jsx ไม่เจอ');
+  const nAllowed = allowed[1].split('\n').filter(l => l.trim().length && l.trim() !== ',').length;
+  assert.equal(nAllowed, nKeys,
+    `\n\n❌ operator.jsx: TAB_KEYS มี ${nKeys} แท็บ แต่ tabAllowed มี ${nAllowed} ช่อง — แท็บที่เกินมากดแล้วตกกลับแท็บแรกเงียบๆ\n`);
+});
+
+test('📦 line-demand-confirm-awaited — ยกเลิกต้องยกเลิกจริง + เปิดใบผลิตห้ามเด้ง popup บังช่องสแกน', () => {
+  /* 19/11 (คำสั่ง user "เปิดออเดอร์ต่อกันไม่ได้ · ห้ามตัดออก"):
+     ① askConfirm คืน Promise (codemod 18/11) ⇒ `if (!confirmFn(text))` = !Promise = false เสมอ ⇒ กดยกเลิกแล้วยังแจ้งสโตร์
+     ② เปิดใบผลิตแล้วเรียก confirmAndSyncLineDemand ทันที = popup บังช่องสแกน PROD.NO ⇒ ต้องคิดเงียบ (previewLineDemand) แล้วขึ้นแถบ */
+  const bad = [];
+  const L = 'src/lib/lineDemandSync.js';
+  const l = stripComments(readSrc(L));
+  if (/if\s*\(\s*!\s*confirmFn\(/.test(l)) bad.push(`${L}: confirmFn คืน Promise — ต้อง \`!(await confirmFn(text))\``);
+  if (!/export async function previewLineDemand/.test(l)) bad.push(`${L}: ต้องมี previewLineDemand() (คิดอย่างเดียว ไม่ถาม ไม่เขียน)`);
+  const D = 'src/pages/DailyReport.jsx';
+  const d = stripComments(readSrc(D));
+  const m = d.match(/const syncDemandAfterOpen = \([\s\S]*?\n  \};/);
+  if (!m) bad.push(`${D}: หา syncDemandAfterOpen ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้`);
+  else {
+    if (/confirmAndSyncLineDemand\(/.test(m[0])) bad.push(`${D}: syncDemandAfterOpen ห้ามเรียก confirmAndSyncLineDemand (popup บังช่องสแกน) — ใช้ previewLineDemand + StoreNotifyBar`);
+    if (!/previewLineDemand\(/.test(m[0])) bad.push(`${D}: syncDemandAfterOpen ต้องคิดผ่าน previewLineDemand`);
+  }
+  if (!/<StoreNotifyBar\b/.test(d)) bad.push(`${D}: ต้องวาด <StoreNotifyBar> ให้คนกดแจ้งสโตร์เองได้ (ห้ามตัดฟีเจอร์ออก)`);
+  assert.deepEqual(bad, []);
+});
+
+test('🚩 ng-needs-reason — ติ๊ก NG ในใบตรวจ AM/PM ต้องมีเหตุผล + เตือนเมื่อติ๊ก OK ทั้งที่ใบซ่อมยังค้าง', () => {
+  /* 19/11 (คำสั่ง user): *"ทุกระบบการตรวจเครื่องจักรทั้ง am/pm ในกรณีที่เลือก NG ต้องใส่เหตุผลด้วย
+     เพราะเกิดการกดผิดและพนักงานไม่รู้ตัว … จะใช้การปิด MO ซ่อมแล้ว, แก้ไขเบื้องต้นแล้ว เป็นตัวดึงเหตุผลเก่า"*
+     หลักฐานที่ทำให้ต้องมี: วัด 90 วัน ผลตรวจ AM/PM ที่ NG = 43 จุด **มีเหตุผลแค่ 8** (81% ว่าง)
+     · ช่อง `inspection_results.action_text` มีอยู่เดิมแต่ถูกใช้ 1 จาก 43
+     🔴 กฎทั้งหมดอยู่ `src/utils/ngReason.js` — ห้ามเขียนเงื่อนไข "ยกได้ไหม/พอไหม" ซ้ำในหน้า */
+  const bad = [];
+  const U = 'src/utils/ngReason.js';
+  const u = stripComments(readSrc(U));
+  for (const f of ['carryNgReason', 'ngReasonCheck', 'okWhileMoOpen', 'moUnresolved']) {
+    if (!new RegExp(`export (function|const) ${f}\\b`).test(u)) bad.push(`${U}: ต้องมี ${f}() — กฎมีที่เดียว`);
+  }
+  /* 🔴 "ช่างประกาศว่าเครื่องใช้ได้" = หยุดยก (ไม่งั้นเหตุผลเก่าติดไปทุกรอบตลอดกาล) */
+  if (!/usability/.test(u)) bad.push(`${U}: ต้องดู machines.usability — ช่างประกาศ "ใช้ได้" แล้วต้องหยุดยกของเก่า`);
+  /* 🔴 ยกมาแล้วต้องให้คนกดยืนยัน — เติมเงียบ = คนกดผิดได้เหตุผลติดมาเอง ดูเหมือนตั้งใจ */
+  if (!/accepted/.test(u)) bad.push(`${U}: ngReasonCheck ต้องรับ accepted — ของที่ยกมาต้องกดยืนยันก่อนถือว่าพอ`);
+
+  const H = 'src/lib/ngHistory.js';
+  const h = stripComments(readSrc(H));
+  if (!/out\.error/.test(h)) bad.push(`${H}: อ่านไม่ได้ต้องคืน error ให้จอเขียนบอก ห้ามกลืนเป็น "ไม่เคย NG"`);
+  if (!/byCp/.test(h)) bad.push(`${H}: ต้องคืนรายจุด (byCp) — MO ของจุด A ห้ามไปอธิบาย NG ของจุด B`);
+
+  const P = 'src/pages/PMCheckData.jsx';
+  const p = stripComments(readSrc(P));
+  const fn = p.match(/const\s+handleSave\s*=\s*async[\s\S]*?\n  \}\n/);
+  if (!fn) bad.push(`${P}: หา handleSave ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้`);
+  else {
+    const body = fn[0];
+    const iChk = body.indexOf('ngReasonCheck(');
+    const iSav = body.indexOf('setSaving(true)');
+    if (iChk < 0) bad.push(`${P} handleSave: ต้องเช็คผ่าน ngReasonCheck() ก่อนเขียน DB (ซ่อนปุ่มไม่ใช่ด่าน)`);
+    else if (iSav >= 0 && iChk > iSav) bad.push(`${P} handleSave: ngReasonCheck() ต้องมาก่อน setSaving(true) — เช็คหลังเริ่มเขียนไม่ได้กันอะไร`);
+    /* 23/11: แถวผลตรวจย้ายไปของกลาง `buildResultRows()` (ใบเดี่ยว + ใบสถานี AM ใช้ตัวเดียวกัน)
+       ⇒ handleSave ต้องเขียน action_text เอง **หรือ** เรียก buildResultRows ที่เขียน action_text */
+    const brr = p.match(/function\s+buildResultRows\s*\([\s\S]*?\n\}\n/);
+    const viaShared = /buildResultRows\(/.test(body) && brr && /action_text/.test(brr[0]);
+    if (!/action_text/.test(body) && !viaShared) bad.push(`${P} handleSave: ต้องเขียนเหตุผลลง action_text (ช่องนี้มีอยู่แล้ว ห้ามเก็บแต่ในจอ)`);
+    /* 🧩 ใบสถานี AM (23/11) ต้องผ่านด่านเดียวกัน: ngReasonCheck ก่อน setSaving + แถวผ่าน buildResultRows */
+    const st = p.match(/function\s+AmStationSheet\s*\([\s\S]*?\n\}\n/);
+    if (st) {
+      const sb = st[0];
+      const sChk = sb.indexOf('ngReasonCheck('), sSav = sb.indexOf('setSaving(true)');
+      if (sChk < 0 || (sSav >= 0 && sChk > sSav)) bad.push(`${P} AmStationSheet: ต้องเช็ค ngReasonCheck() ก่อน setSaving(true)`);
+      if (!/buildResultRows\(/.test(sb)) bad.push(`${P} AmStationSheet: แถวผลตรวจต้องผ่าน buildResultRows() (ห้ามเขียนชุดที่ 2)`);
+    }
+    /* 🔴 เรียกแล้วต้อง "หยุดบันทึก" จริง — `if (false)` / เก็บผลทิ้ง = ด่านหลอก */
+    if (iChk >= 0 && !/ngReasonCheck\([\s\S]{0,400}?!\w*\.?ok[\s\S]{0,400}?return/.test(body))
+      bad.push(`${P} handleSave: ผลจาก ngReasonCheck() ต้องนำไป return ออกจากการบันทึก (เรียกแล้วทิ้ง = ไม่มีด่าน)`);
+  }
+  /* 🔴 แถว attribute ต้องมีช่องเหตุผลที่โผล่เฉพาะตอน NG + ปุ่มยืนยันของเก่า + คำเตือน OK */
+  if (!/carry=\{ngCarryOf\(/.test(p)) bad.push(`${P}: <AttrRow> ต้องส่ง carry={ngCarryOf(cp.id)} — ไม่ส่ง = คนต้องพิมพ์ใหม่ทุกรอบ`);
+  if (!/okWarn=\{okWarnOf\(/.test(p)) bad.push(`${P}: <AttrRow> ต้องส่ง okWarn — ติ๊ก OK ทั้งที่ใบซ่อมยังค้างต้องเตือน (ไม่บล็อก)`);
+  if (!/onAccept/.test(p)) bad.push(`${P}: ต้องมีปุ่ม "ใช้เหตุผลเดิม" (onAccept) — ห้ามเติมเหตุผลเก่าให้เงียบๆ`);
+
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุดผิดกฎ "NG ต้องมีเหตุผล"\n   ${bad.join('\n   ')}\n`);
+});
+
+/* ═══ 🗂️ check-sheet-round1 — 2026-11-19 · ออดิท check sheet (LPA · Poka-Yoke · BBS · PPE) ══════════
+   📄 docs/modules/check-sheet-audit.md · 3 คลาสที่เจอในใบตรวจแบบเอกสาร ห้ามกลับมา:
+   ① ใบตรวจรายไลน์ต้องมีด่านชั้น ③ (`canWriteLine`) — `can()` บอกแค่ "กดเป็นไหม"
+   ② ลบต้นทางที่มีประวัติตรวจ ห้ามลากประวัติหาย (Poka-Yoke นับก่อนลบ · มีประวัติ = ปิดใช้งาน)
+   ③ ใบ BBS = คน × วัน เกิน 1,000 แถวได้จริง ⇒ ต้องดึงครบทุกหน้า · % ความครบต้องผ่าน checkDayState */
+test('🗂️ check-sheet-round1 — ด่านขอบเขต · ห้ามลบประวัติตรวจ · ใบใหญ่ต้องโหลดครบ', () => {
+  const bad = [];
+  const py = stripComments(readFileSync(join(ROOT, 'src/pages/PokaYokeCheck.jsx'), 'utf8'));
+  const bb = stripComments(readFileSync(join(ROOT, 'src/pages/BbsCheck.jsx'), 'utf8'));
+  for (const [name, src] of [['PokaYokeCheck', py], ['BbsCheck', bb]]) {
+    if (!/canWriteLine\(/.test(src)) bad.push(`${name} ไม่มีด่านชั้น ③ (canWriteLine)`);
+  }
+  // Poka-Yoke: ขาเขียนทุกขาต้องผ่าน lineGuard ของ "ไลน์ของตัวอุปกรณ์"
+  for (const fn of ['const saveCheck', 'const saveDevice', 'const deleteDevice']) {
+    const body = py.slice(py.indexOf(fn), py.indexOf(fn) + 900);
+    if (!/lineGuard\(/.test(body)) bad.push(`PokaYokeCheck ${fn} ไม่เรียก lineGuard`);
+  }
+  const del = py.slice(py.indexOf('const deleteDevice'), py.indexOf('const deleteDevice') + 2200);
+  if (del.indexOf("from('pokayoke_checks')") < 0 || del.indexOf("from('pokayoke_checks')") > del.indexOf('.delete()'))
+    bad.push('PokaYokeCheck deleteDevice ไม่นับประวัติผลทดสอบก่อนลบ (FK เดิม cascade = ประวัติหาย)');
+  // BBS: ทุกขาเขียนผ่าน ensureSheet → lineGuard
+  const ens = bb.slice(bb.indexOf('const ensureSheet'), bb.indexOf('const ensureSheet') + 300);
+  if (!/lineGuard\(\)/.test(ens)) bad.push('BbsCheck ensureSheet ไม่ผ่าน lineGuard (ขาเขียนทุกขาพึ่งตัวนี้)');
+  if (/from\('bbs_observations'\)\s*\.select\('\*'\)\.eq\('sheet_id', sh\.id\);/.test(bb.replace(/\n\s*/g, '')))
+    bad.push('BbsCheck โหลดผลสังเกตแบบคิวรีเดียว — เกิน 1,000 ช่องหายเงียบ (ใช้ fetchAllPages)');
+  if (!/checkDayState\(/.test(bb)) bad.push('BbsCheck % ความครบไม่ผ่าน checkDayState — วันหยุด/ไม่ผลิตถูกนับเป็นตัวหาร');
+  if (/^\s*checkWriteRows\(await supabase\.from\('bbs_agreements'\)/m.test(bb))
+    bad.push('BbsCheck ทิ้งค่าคืนของ checkWriteRows (ปิดข้อตกลง) — ไม่ครบแล้วยังขึ้น "บันทึกแล้ว"');
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+test('📍 pos-pct-double-suffix — พิกัดหมุด pos_top/pos_left ต้องผ่าน parseFloat ก่อนต่อ "%"', () => {
+  /* 19/11 หน้างานแจ้ง /manpower-board แท็บผัง LAYOUT "จุดพนักงานกองมุมซ้ายบนหมด" — ฐานเก็บ pos_top/pos_left
+     เป็น text ที่มี % ติดมาแล้ว ("7.47%") · `${pos_top}%` = "7.47%%" ⇒ CSS ทิ้งค่า ⇒ ทุกหมุดตก 0,0 เงียบๆ */
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const src = stripComments(readFileSync(file, 'utf8'));
+    if (/\$\{(?!parseFloat)[^}]*pos_(?:top|left)\}%/.test(src)) bad.push(file.replace(ROOT + '/', ''));
+  }
+  assert.deepEqual(bad, [],
+    `\n\n❌ ต่อ "%" ท้าย pos_top/pos_left ดิบ (ค่าในฐานมี % อยู่แล้ว = "x%%" หมุดกองมุมซ้ายบน):\n   ${bad.join('\n   ')}\n   ใช้ \`\${parseFloat(p.pos_top)}%\`\n`);
+});
+
+/* ═══ 🤝 checkin-lent-out-lock — 2026-11-19 · คำสั่ง user "ไลน์ที่ยืมบันทึก · หัวหน้าหลักต้องรู้" ═══════════
+   📄 docs/modules/check-sheet-audit.md §คนยืมข้ามไลน์ · คนที่ถูกยืมออกกะนี้ = ไลน์ที่ยืมบันทึกฝั่งเดียว
+   (เดิม 2 ไลน์บันทึกทับกัน ใครกดทีหลังชนะ) + หัวหน้าต้นสังกัดได้แจ้งเตือนตอนถูกยืม */
+test('🤝 checkin-lent-out-lock — คนถูกยืมออก ห้ามต้นสังกัดเขียนทับ + ต้องแจ้งต้นสังกัด', () => {
+  const bad = [];
+  const ck = stripComments(readFileSync(join(ROOT, 'src/pages/Checkin.jsx'), 'utf8'));
+  const save = ck.slice(ck.indexOf('const handleSave'), ck.indexOf('const handleSave') + 4000);
+  if (!/const savable = displayed\.filter\(emp => !emp\._helperOutTo\)/.test(save)) bad.push('Checkin handleSave ไม่ตัดคนที่ถูกยืมออก (savable)');
+  const writePart = ck.slice(ck.indexOf('const skippedOut'), ck.indexOf('บันทึกเช็คชื่อสำเร็จ'));   // ช่วงที่เขียน DB (สรุป Telegram หลังจากนี้ใช้ displayed ได้)
+  if (/displayed\.(map|filter)\(/.test(writePart)) bad.push('Checkin handleSave ยังใช้ displayed เขียน DB (ต้องใช้ savable)');
+  if (!/notifyBorrowed\(emp, borrowLineId\)/.test(ck)) bad.push('Checkin ยืมคนแล้วไม่แจ้งหัวหน้าต้นสังกัด (notifyBorrowed)');
+  if (!/event: 'line_helper_borrowed'/.test(ck)) bad.push("Checkin ไม่ได้ยิง event 'line_helper_borrowed'");
+  const sl = stripComments(readFileSync(join(ROOT, 'src/pages/ScanLanding.jsx'), 'utf8'));
+  if (!/from\('line_helpers'\)/.test(sl) || !/lentToName \|\| lineById/.test(sl)) bad.push('ScanLanding ไม่ตัดสินขอบเขตที่ไลน์ที่ยืม — ต้นสังกัดยิงบัตรทับได้');
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+/* ── ตัด-จ่ายสต็อก "ตัดเต็ม ยอมติดลบ" (2026-11-19 · คำสั่ง user ปิดช่องโหว่ inbound→process→outbound) ──
+   เดิม 3 จุด "ตัดเท่าที่มี ส่วนที่ขาดปล่อยไป" ⇒ ยอดค้างสูงเกินจริงสะสม (วัด 30 วัน: ส่งลูกค้า 51 ใบ 8,124 ชิ้นไม่ถูกตัด)
+   ① ตัดวัตถุดิบตอนปิดใบ (DB `fn_take_raw` · migration 20261119c) ② จ่ายจาก STORE ③ ส่งลูกค้า
+   ทั้งหมดต้องหักเต็มแล้วเขียนบนจอว่าติดลบ — ห้ามถอยกลับไป "ไม่มีแถว = ไม่หัก" */
+test('🛡️ ตัด-จ่ายสต็อกต้องหักเต็ม (ติดลบได้) — STORE / ส่งลูกค้า / ตัดวัตถุดิบ', () => {
+  const bad = [];
+  const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
+  if (/else if \(!st\) note/.test(hk)) bad.push('HeijunkaKanban.jsx deductStockForPick — STORE ไม่มีแถวแล้วไม่หัก');
+  if (/issueRows\.filter\(x => has\.has\(x\.mat_no\)\)/.test(hk)) bad.push('HeijunkaKanban.jsx confirmRound — หัก STORE เฉพาะตัวที่มีแถว');
+  if (!/STORE_NEG_NOTE/.test(hk)) bad.push('HeijunkaKanban.jsx — ไม่เขียนบนจอว่า STORE ติดลบ (STORE_NEG_NOTE)');
+  const cd = stripComments(readFileSync(join(ROOT, 'src/pages/CustomerDemand.jsx'), 'utf8'));
+  if (!/inflowDestOf\(sap, inflowRules\)/.test(cd) || !/negQty/.test(cd)) bad.push('CustomerDemand.jsx — ส่งเกินยอดในระบบแล้วไม่หักส่วนที่ขาด');
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261119c_stock_full_deduct_qa_return_dr.sql'), 'utf8');
+  if (!/fn_qbin_return_receipt/.test(mig) || !/ตัดเกิน/.test(mig)) bad.push('migration 20261119c ถูกแก้/หาย');
+  const mig2 = readFileSync(join(ROOT, 'supabase/migrations/20261120_lot_raw_single_owner_dr.sql'), 'utf8');
+  if (!/fn_raw_lot_owned\(NEW\.mat_no, b\.mat_no\)/.test(mig2) || !/fn_child_short/.test(mig2))
+    bad.push('migration 20261120 — ปิดใบผลิตต้องข้ามคู่ที่ล็อตตัดแล้ว แต่ยังส่งยอดขาดให้ fn_child_short (ห้ามตัดวัตถุดิบล็อตซ้ำ)');
+  assert.deepEqual(bad, [], `\n\n❌ ตัด-จ่ายสต็อกกลับไป "ตัดเท่าที่มี":\n   ${bad.join('\n   ')}\n`
+    + '   กฎ (user 19/11): ยอดในระบบไม่พอ = หักเต็ม ติดลบ แล้วพอเติม/รับเข้า ยอดหักล้างเอง · ต้องเขียนบนจอว่าติดลบ\n'
+    + '   📄 docs/modules/store-board-workflow.md §ตัดเต็ม ยอมติดลบ\n');
+});
+
+test('🔔 mo-from-downtime-must-alarm — ใบ MO ที่เกิดจาก Downtime ต้องแจ้งทีมปลายทางตอนรายละเอียดครบ', () => {
+  /* 20/11 (หน้างาน MTN แจ้ง): *"ตอนส่ง Downtime ข้ามแผนกมา มันไม่มี alarm แจ้งครับ มันมาแต่ MO …
+     ช่างซ่อมอีกเครื่องเสร็จแต่มอนิเตอร์อยู่ ไม่รู้ว่ามี MO ส่งต่อจาก Downtime"*
+     ── วัดจริง 20/11 (DR · 14 วัน) ──────────────────────────────────────────────
+     ① กด "เรียกช่าง" → trigger `trg_dt_call_mtn_opens_mo` เปิดใบให้ในฐาน (plpgsql ยิง http ไม่ได้)
+        แล้วคนมาเติมรายละเอียดทีหลังผ่าน `MoReportFromDowntime` → เส้นทาง `fillOrderId`
+        ซึ่ง **`return` ก่อนถึง `notifyMtn()`** ⇒ ไม่มีจังหวะไหนบอกช่างว่ามีใบใหม่
+     ② **12 ใบ ทีมปลายทาง ≠ ทีมที่ถูกเรียก** (production→jig 5 · production→maintenance 5 ·
+        jig→production 1 · maintenance→production 1) ⇒ `downtime_call_mtn` วิ่งไปทีมเดิม
+        ทีมที่ได้ใบจริง **ไม่เคยได้ alarm เลยสักครั้ง**
+     🔴 ใบจาก Downtime 167 ใบ/7 วัน (129 เติมครบแล้ว) — ไม่ใช่เคสหายาก */
+  const bad = [];
+  const P = 'src/pages/MtnRepair.jsx';
+  const src = stripComments(readSrc(P));
+  /* เส้นทางเติมรายละเอียดใบที่ฐานเปิดไว้ — ตัดเอาเฉพาะบล็อกนั้น */
+  const i = src.indexOf('if (fillOrderId) {');   // บล็อกตอน "บันทึก" เท่านั้น (ชื่อ prop โผล่ก่อนหน้าหลายที่)
+  const blk = i < 0 ? '' : src.slice(i, i + 3000);
+  if (!blk) bad.push(`${P}: หาเส้นทางบันทึกแบบเติมรายละเอียด (if (fillOrderId)) ไม่เจอ — เปลี่ยนแล้วต้องแก้ด่านนี้`);
+  else {
+    if (!/notifyMtn\(\s*fresh\s*,\s*'mtn_reported'\s*\)/.test(blk))
+      bad.push(`${P}: เติมรายละเอียดครบแล้วต้องยิง notifyMtn(fresh, 'mtn_reported') — ไม่ยิง = ใบโผล่ในลิสต์เงียบๆ`);
+    /* 🔴 payload ต้องเป็นแถว**หลังเติม** — ทีมปลายทางอาจไม่ใช่ทีมที่ถูกเรียกตอนกด "เรียกช่าง" */
+    if (!/\.eq\('id', fillOrderId\)\.select\('\*'\)/.test(blk))
+      bad.push(`${P}: update ต้อง .select('*') เอาแถวจริงกลับมา — ส่ง payload เก่า = แจ้งผิดทีม (เคส 12 ใบ/14 วัน)`);
+    /* 🔴 ยังเติมไม่ครบ ห้ามยิง — ช่างเปิดมาเจอใบเปล่า */
+    if (!/if \(done && fresh\)/.test(blk))
+      bad.push(`${P}: ต้องยิงเฉพาะตอน done (รายละเอียดครบ) — ยิงตอนยังไม่ครบ = ช่างเปิดมาเจอใบเปล่า`);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุดผิดกฎ "ใบจาก Downtime ต้องมี alarm"\n   ${bad.join('\n   ')}\n`);
+});
+
+/* ═══ 📅 pm-monthly-signoff — 2026-11-20 · ใบ PM ③④ รายเดือน (คำสั่ง user 19/11) ═════════════════
+   📄 docs/modules/pm-hub-check-setup.md §รอบ 2 · ห้ามกลับไปตัดสินผู้เซ็นจากตำแหน่ง/role · ห้ามประกอบ kind/scope_key เอง */
+test('📅 pm-monthly-signoff — ผู้เซ็นมาจากผังองค์กร · ③ บล็อกจนผ่าน ② · คิดด่านใหม่ตอนกด', () => {
+  const bad = [];
+  const ui = stripComments(readFileSync(join(ROOT, 'src/components/PmMonthlyReport.jsx'), 'utf8'));
+  const lib = stripComments(readFileSync(join(ROOT, 'src/lib/pmMonthlySignoff.js'), 'utf8'));
+  const u = stripComments(readFileSync(join(ROOT, 'src/utils/pmMonthly.js'), 'utf8'));
+  if (!/coversNode\(/.test(ui)) bad.push('PmMonthlyReport ไม่ตัดสินผู้เซ็นด้วย coversNode (มอบหมายในผัง)');
+  const ds = ui.slice(ui.indexOf('const doSign'), ui.indexOf('const doSign') + 900);
+  if (!/verdictFor\(teamKey, step, section\)/.test(ds)) bad.push('doSign ไม่คิดด่านใหม่ตอนกด');
+  if (!/isStale\(/.test(ds)) bad.push('doSign ไม่มีด่าน stale (ข้อมูลคนละเดือน)');
+  if (!/confirmSign\(/.test(ds)) bad.push('doSign ไม่ถามยืนยันผ่าน confirmSign');
+  if (!/step === 3 && !teamMonthReady\(team\)/.test(u)) bad.push('pmMonthlySignVerdict ไม่บล็อก ③ จนผ่าน ② ครบ');
+  if (/positionRank|position_rank/.test(u)) bad.push('pmMonthly.js กลับไปใช้ระดับตำแหน่งตัดสินผู้เซ็น (user 19/11: ใช้ผังองค์กร)');
+  if (!/kind: KIND_OF_STEP\[step\], scope_key: scopeKeyOf\(/.test(lib)) bad.push('pmMonthlySignoff ประกอบ kind/scope_key เอง (ต้องผ่าน KIND_OF_STEP/scopeKeyOf)');
+  if (/\.delete\(\)/.test(lib)) bad.push('pmMonthlySignoff ลบลายเซ็น — ต้องเพิกถอนเท่านั้น');
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+/* ── คิวไลน์ใช้ของแต่สโตร์ยังไม่ลงจ่าย (2026-11-20 · คำสั่ง user) ──
+   ยืนยันหลายรายการต้องเป็น RPC ก้อนเดียว (ห้ามวนยิงจากจอ) · เคส line_issue_gap คลังพักติดลบ ป้ายต้องผ่าน outcomeLabel */
+test('🛡️ คิวไลน์ใช้ของแต่สโตร์ยังไม่ลงจ่าย — RPC ก้อนเดียว + ป้ายเคลียร์ตามชนิดเคส', () => {
+  const bad = [];
+  const q = stripComments(readFileSync(join(ROOT, 'src/components/LineIssueGapQueue.jsx'), 'utf8'));
+  if (!/rpc\('line_issue_gap_confirm_many'/.test(q)) bad.push('LineIssueGapQueue — ยืนยันทั้งหมดไม่ได้ใช้ line_issue_gap_confirm_many');
+  if (/for\s*\([^)]*of\s+shown[\s\S]{0,200}rpc\('line_issue_gap_confirm'/.test(q)) bad.push('LineIssueGapQueue — วนยิง RPC ทีละรายการจากจอ');
+  const r = stripComments(readFileSync(join(ROOT, 'src/components/StockDiscrepancyReport.jsx'), 'utf8'));
+  if (/OUTCOME_LABEL\[/.test(r)) bad.push('StockDiscrepancyReport — ใช้ OUTCOME_LABEL ตรงๆ (เคส line_issue_gap ความหมายกลับทิศ · ใช้ outcomeLabel)');
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.join('\n   ')}\n   📄 docs/modules/store-board-workflow.md §คิวไลน์ใช้ของแล้ว แต่สโตร์ยังไม่ลงจ่าย\n`);
+});
+
+test('🔴 restamp-parallel-lines-guard — สคริปต์ restamp ต้องกันไลน์เครื่องขนานทั้ง 2 ชั้น', () => {
+  /* อุบัติเหตุ 20/11: `PARALLEL_LINES` ตกหล่น LASER-345/LASER-789 (parallel_stations = 3)
+     ⇒ สคริปต์หัก DT รายเครื่องเต็มจำนวน (ไม่มี laneWeightFn) ⇒ เขียน %A ต่ำผิด 12 กะ (-33 จุด)
+     🔴 ลิสต์ที่ copy มาจากทะเบียนจะเก่าเงียบๆ เสมอ ⇒ ต้องมีด่านที่จับจาก "ข้อมูล" ด้วย:
+        DT รวม > shift_min = เป็นไปไม่ได้บนไลน์เครื่องเดียว ⇒ ข้าม ห้ามเดา */
+  const sc = stripComments(readFileSync(join(ROOT, 'scripts/restamp-dt-rule.mjs'), 'utf8'));
+  for (const ln of ['LASER-345', 'LASER-789', 'SUB APRON']) {
+    assert.ok(sc.includes(`'${ln}'`),
+      `\n\n❌ ${ln} หายจาก PARALLEL_LINES — ไลน์นี้ลง DT รายเครื่อง สคริปต์จะเขียน %A ต่ำผิด\n`
+      + '   คิวรีรีเฟรชลิสต์: select name from production_lines where parallel_stations > 1;\n');
+  }
+  assert.match(sc, /dtSum > Number\(s\.shift_min\)/,
+    '\n\n❌ ด่าน "DT รวม > เวลากะ = ข้าม" หายไป — ไลน์เครื่องขนานที่หลุดลิสต์จะถูกเขียนทับเงียบๆ\n');
+  assert.match(sc, /stat\.skipDtOverShift\+\+/,
+    '\n\n❌ ด่าน DT-เกินเวลากะ ไม่ได้นับสถิติ — รันแล้วไม่รู้ว่าข้ามไปกี่กะ\n');
+});
+
+test('🔴 dt-entry-sanity-warns — ช่องลง downtime ต้องเตือน 3 กรณีที่ทำให้ %A โกหก', async () => {
+  /* คำสั่ง user 20/11 (เลือก "ทาง ค"): ไม่แก้สูตร %A แต่ดักตอนกรอก
+     3 กรณีที่ไล่เจอจริงจาก 7 กะที่คิด %A ไม่ได้:
+       ① ใบปิดตรงเวลาเลิกกะ (ของเดิม 13/11)        — LINE A 06/11 Set up 345 น. ชนเลิกกะ
+       ② ยาวเกินเพดานของประเภทมาก (ใหม่)           — เปลี่ยนตะกร้า เพดาน 10 → ลง 70
+       ③ ตกนอกช่วงที่มีใบผลิตเปิด (ใหม่)            — BENDING EXPORT DT 250 น. ก่อนเปิดใบผลิต
+     🔴 เตือน ไม่บล็อก · ถามครั้งเดียวรวมทุกข้อ · ไม่รู้ = เงียบ (ห้ามเดา) */
+  const m = await import('../shiftDataSanity.js');
+  for (const fn of ['checkDtOverCap', 'checkDtOutsideOrders', 'checkDtClosedAtShiftEnd']) {
+    assert.equal(typeof m[fn], 'function', `\n\n❌ ${fn}() หายจาก shiftDataSanity — กฎเตือนหน้างานหายไป\n`);
+  }
+  /* 🔴 ไม่รู้ = เงียบ */
+  assert.equal(m.checkDtOverCap({ durationMin: 300, capMin: null }), null,
+    '\n\n❌ ไม่รู้เพดานแล้วยังเตือน — ประเภทที่ตั้งใจไม่มีเพดานมีจริง (เช่น "ไม่มีแผนผลิต")\n');
+  assert.equal(m.checkDtOutsideOrders({ startedMs: 1, endedMs: 2, orderWindows: [] }), null,
+    '\n\n❌ ไม่มีหน้าต่างใบผลิตแล้วยังเตือน — ต้นกะยังไม่มีใบปิดเป็นเรื่องปกติ\n');
+  /* 🔴 เกินเกณฑ์ = ต้องเตือน และต้องบอก "ผลที่ตามมา" ไม่ใช่แค่ว่าผิด */
+  const cap = m.checkDtOverCap({ durationMin: 70, capMin: 10, typeName: 'เปลี่ยนตะกร้าใส่งาน' });
+  assert.ok(cap && cap.overMin === 60 && /%A/.test(cap.text),
+    '\n\n❌ เตือนเกินเพดานแล้วไม่บอกว่ากระทบ %A — คนหน้างานแก้ไม่ถูก\n');
+  const H = 3600000;
+  const out = m.checkDtOutsideOrders({ startedMs: 0, endedMs: 4 * H, orderWindows: [[5 * H, 9 * H]] });
+  assert.ok(out && out.outsideMin === 240 && /%A/.test(out.text),
+    '\n\n❌ เตือน DT นอกช่วงใบผลิตไม่ถูกต้อง — นี่คือต้นเหตุที่ %A กลายเป็น 0\n');
+
+  /* 🔴 หน้าต้องเรียกจริง และถามครั้งเดียวรวมกัน */
+  const page = stripComments(readDaily());
+  assert.match(page, /checkDtOverCap\(\{/, '\n\n❌ จอลง downtime ไม่ได้เรียก checkDtOverCap\n');
+  assert.match(page, /checkDtOutsideOrders\(\{/, '\n\n❌ จอลง downtime ไม่ได้เรียก checkDtOutsideOrders\n');
+  assert.match(page, /const dtWarns = \[dtEndChk, dtCapChk, dtOutChk\]\.filter\(Boolean\)/,
+    '\n\n❌ ไม่ได้รวมคำเตือนเป็นก้อนเดียว — ถามทีละข้อ = ถามพร่ำเพรื่อ คนจะกดผ่านโดยไม่อ่าน\n');
+  assert.ok(!/planned_cap_min \* 3|durMin > 3 \*/.test(page),
+    '\n\n❌ มีเกณฑ์ตัวเลขเขียนในหน้า — เกณฑ์ต้องอยู่ shiftDataSanity.js ที่เดียว\n');
+});
+
+test('✍️ ack-queue-single-rule — ป้าย "รอคุณเซ็นรับทราบ" กับลิสต์ที่ป้ายพาไป ต้องใช้กฎเดียวกัน', () => {
+  /* 23/11 (หน้างานแจ้ง): *"แจ้งเตือนที่ 2 ที่บอกมีรอ 1 ใบ ทำไมไม่ตรง กดเข้ามาเจอ 4 ใบ
+     และเป็นใบถูกตีกลับรอยกเลิก"*
+     ต้นเหตุ: ป้ายนับด้วยกฎ 5 ข้อ (ฟอร์ม MTN · ยังไม่เซ็น · ไม่ใช่ใบที่ลายเซ็นบล็อกงาน ·
+     อยู่ในขอบเขตเรา · `canSignMtnApproval('dept')` ผ่าน) แต่ตัวกรอง `?ack=pending` ในหน้า MO
+     เขียนเองแค่ `isMtnFormOrder(o) && !o.dept_manager_at` = 2 ข้อแรก
+     ⇒ ลิสต์ลากใบของหน่วยอื่น/ใบที่เราเซ็นไม่ได้/ใบตีกลับเข้ามาด้วย
+     🔴 **ป้ายที่บอกจำนวน กับลิสต์ที่ป้ายนั้นพาไป ต้องนับด้วยกฎชิ้นเดียวกันเสมอ**
+        เลขไม่ตรงครั้งเดียว คนเลิกเชื่อป้ายทั้งแผง */
+  const bad = [];
+  const Q = 'src/utils/myQueue.js';
+  const q = stripComments(readSrc(Q));
+  if (!/export function ackWaitsOnMe/.test(q))
+    bad.push(`${Q}: ต้องมี ackWaitsOnMe() — กฎ "ใบนี้รอเราเซ็นรับทราบไหม" มีที่เดียว`);
+  if (!/if \(ackWaitsOnMe\(o, me\)\)/.test(q))
+    bad.push(`${Q}: ตัวนับป้ายต้องเรียก ackWaitsOnMe() ไม่ใช่เขียนเงื่อนไขซ้ำ`);
+
+  const P = 'src/pages/MtnRepair.jsx';
+  const p = stripComments(readSrc(P));
+  /* ตัวกรอง ?ack=pending ต้องเรียกกฎกลาง ห้ามเทียบ dept_manager_at เองในบล็อกตัวกรอง */
+  const f = p.match(/\{ key: 'ack',[\s\S]{0,300}?\},/);
+  if (!f) bad.push(`${P}: หาตัวกรอง ?ack=pending ไม่เจอ — เปลี่ยนแล้วต้องแก้ด่านนี้`);
+  else {
+    if (!/ackWaitsOnMe\(/.test(f[0]))
+      bad.push(`${P}: ตัวกรอง ?ack=pending ต้องใช้ ackWaitsOnMe() — เขียนเงื่อนไขเอง = เลขไม่ตรงกับป้าย`);
+    if (/dept_manager_at/.test(f[0]))
+      bad.push(`${P}: ตัวกรอง ?ack=pending ยังเทียบ dept_manager_at เอง — กฎต้องอยู่ myQueue.js ที่เดียว`);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุดผิดกฎ "ป้ายกับลิสต์ต้องกฎเดียวกัน"\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🧮 mo-list-cols-cover-queue-rules — คอลัมน์ที่กฎคิวใช้ ต้องอยู่ใน MO_LIST_COLS', () => {
+  /* 23/11 (หน้างานแจ้ง): *"ที่รอ 1 ใบ กดเข้าไปก็ไม่เจออะไร"*
+     ต้นเหตุ: หน้า MO ไม่ได้ select `dept_section` ⇒ `scopeStateOf()` (ที่ `ackWaitsOnMe` ใช้)
+     อ่านได้ `undefined` ⇒ คืน 'unknown' ทุกแถว ⇒ ตัวกรอง `?ack=pending` ขึ้น 0 รายการ
+     ทั้งที่ป้ายในคิว (ซึ่ง select ชุดเต็ม) นับได้
+     🔴 **คลาสเดิมของโปรเจค** — คอลัมน์ที่ไม่ได้ select = undefined เงียบๆ (กฎเขียน DB ข้อ 12)
+        อันตรายเป็นพิเศษเมื่อเอา "กฎกลาง" ไปใช้กับแถวที่ select มาไม่ครบ:
+        กฎไม่ได้พัง แต่มันตัดสินจากข้อมูลที่ไม่มี แล้วจอว่างเงียบ */
+  const bad = [];
+  const P = 'src/pages/MtnRepair.jsx';
+  const src = readSrc(P);
+  const m = src.match(/const MO_LIST_COLS = \[([\s\S]*?)\]/);
+  assert.ok(m, `\n\n❌ หา MO_LIST_COLS ใน ${P} ไม่เจอ\n`);
+  const cols = [...m[1].matchAll(/'([a-z_0-9]+)'/g)].map(x => x[1]);
+  /* คอลัมน์ที่กฎกลางอ่าน — เพิ่มกฎที่อ่านคอลัมน์ใหม่ ต้องมาเติมที่นี่ด้วย */
+  for (const [c, why] of [
+    ['dept_section', 'scopeStateOf() — ใช้ตัดสิน "ใบนี้ของหน่วยเราไหม" ใน ackWaitsOnMe + ตัวกรองขอบเขต'],
+    ['dept_manager_at', 'ackWaitsOnMe — เซ็นรับทราบไปแล้วหรือยัง'],
+    ['purpose', 'isApprovalBlocked() — งานปรับปรุง/สร้างต้องอนุมัติก่อน'],
+    ['status', 'isMoOpen / moWaitMeta'],
+    ['current_step', 'moWaitMeta — ใบรอขั้นไหน'],
+  ]) {
+    if (!cols.includes(c)) bad.push(`${P}: MO_LIST_COLS ขาด '${c}' — ${why}`);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} คอลัมน์ที่กฎใช้แต่ไม่ได้ดึงมา (จอจะเงียบ ไม่ใช่ error)\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🚩 fail-needs-reason-all-checks — ทุกใบตรวจ: ตอบ "ไม่ผ่าน/N" ต้องมีเหตุผล · กฎตัวเดียวกัน', () => {
+  /* 23/11 (คำสั่ง user ขยายจาก 19/11 "ทุกระบบการตรวจเครื่องจักรทั้ง am/pm … เลือก NG ต้องใส่เหตุผล")
+     ③ ใบตรวจ AM/PM (`PMCheckData`) ลงไปแล้ว 19/11 — ด่าน `ng-needs-reason`
+     ② Poka-Yoke: ปุ่ม "ไม่ผ่าน" **กดครั้งเดียวเขียนฐานทันที** (upsert) ⇒ กดพลาด = บันทึกไปแล้ว
+        ⇒ ต้องเปิดช่องเหตุผลก่อน กดยืนยันถึงเขียน
+     ① LPA: ตอบ `N` แล้วไม่มีคำอธิบาย = ใบเอาไปใช้เป็นหลักฐานต่อไม่ได้
+     🔴 ทั้ง 3 จอใช้ `ngReasonCheck()` ตัวเดียวกัน — ห้ามเขียนเกณฑ์ "เหตุผลพอไหม" ชุดที่ 2 */
+  const bad = [];
+  for (const [f, needles] of [
+    ['src/pages/PokaYokeCheck.jsx', [
+      [/import \{ ngReasonCheck \}/, 'ต้องใช้กฎกลาง ngReasonCheck()'],
+      [/ngReasonCheck\(\{ attr: willResult === 'fail' \? 'ng' : 'ok'/, 'ด่านตอนเขียนจริงใน saveCheck (ไม่ใช่แค่ซ่อนปุ่ม)'],
+      [/onClick=\{\(\) => askFail\(d\)\}/, 'ปุ่ม "ไม่ผ่าน" ต้องเปิดช่องเหตุผล ไม่ใช่เขียนฐานทันที'],
+    ]],
+    ['src/pages/LayerProcessAudit.jsx', [
+      [/import \{ ngReasonCheck \}/, 'ต้องใช้กฎกลาง ngReasonCheck()'],
+      [/attr: draft\.answers\[q\.id\]\?\.answer === 'N' \? 'ng' : 'ok'/, 'ตอบ N ต้องมีเหตุผลตอนกดบันทึก'],
+    ]],
+    ['src/pages/PMCheckData.jsx', [
+      [/ngReasonCheck\(\{ attr: r\.attr/, 'ใบตรวจ AM/PM (ของเดิม 19/11)'],
+    ]],
+  ]) {
+    const src = stripComments(readSrc(f));
+    for (const [re, why] of needles) if (!re.test(src)) bad.push(`${f}: ${why}`);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุดที่ใบตรวจไม่บังคับเหตุผล (หรือเขียนเกณฑ์เอง)\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🛡️ am-approve-confirm-cas — อนุมัติ/ตีกลับใบตรวจ AM/PM: ถามยืนยัน · CAS pending · ใบพิมพ์ไม่เอาคนตีกลับเป็นผู้อนุมัติ', () => {
+  /* 23/11 (คำสั่ง user — ไล่ Daily Checker ข้อ A1/A2/A3)
+     A2 ปุ่ม "อนุมัติ" เขียน DB ทันทีไม่ถาม (ผิดกฎ signConfirm §4M)
+     A3 update `.eq('id')` อย่างเดียว ⇒ คนที่เปิดจอค้างกดอนุมัติทับใบที่อีกคนเพิ่งตีกลับ (reject_reason หายเงียบ)
+     A1 ตีกลับเขียน `approved_by` = คนตีกลับ ⇒ ใบพิมพ์ใบที่ถูกตีกลับมีลายเซ็นช่อง APPROVED */
+  const src = stripComments(readSrc('src/pages/PMCheckData.jsx'));
+  const bad = [];
+  const body = (name) => { const i = src.indexOf(`const ${name} = async`); return i > 0 ? src.slice(i, i + 2500) : ''; };
+  const ap = body('handleApprove'), rj = body('handleReject');
+  if (!ap || !rj) bad.push('หา handleApprove/handleReject ไม่เจอ — เปลี่ยนชื่อแล้วต้องแก้ด่านนี้');
+  const cAt = ap.indexOf('await confirmSign('), uAt = ap.indexOf('.update(');
+  if (!(cAt > 0 && uAt > 0 && cAt < uAt)) bad.push('handleApprove: ต้อง `if (!await confirmSign({...})) return` ก่อน .update( (ลืม await = Promise truthy = ไม่กันอะไรเลย)');
+  for (const [n, b] of [['handleApprove', ap], ['handleReject', rj]])
+    if (!/\.update\([\s\S]{0,400}?\.eq\('approval_status', 'pending'\)/.test(b)) bad.push(`${n}: update ต้องมี .eq('approval_status', 'pending') (compare-and-swap)`);
+  if (!/const approver = \(insp\.approval_status === 'approved' && insp\.approved_by\)/.test(src))
+    bad.push("buildExportArgs: ช่องผู้อนุมัติต้องเช็ค approval_status === 'approved' (approved_by ของใบตีกลับ = คนตีกลับ)");
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🛡️ lpa-quarter-plan-no-silent-loss — แผน LPA ไตรมาส: แก้ค้างห้ามหายเงียบ · อ่านแผนไม่ได้ห้ามบันทึก', () => {
+  /* 23/11 (คำสั่ง user — ข้อ P1/P2)
+     P1 เปลี่ยนเดือน/ไลน์/กะ ⇒ loadQuarter() ทับ qData ที่แก้ค้างโดยไม่เตือน · พิมพ์ได้ทั้งที่ใบไม่ตรงจอ
+     P2 อ่าน lpa_plans ไม่ได้ แต่ยังกดบันทึก ⇒ upsert ชื่อผู้ตรวจ null + ลบ lpa_plan_days เดิม */
+  const src = stripComments(readFileSync(join(ROOT, 'src/pages/LayerProcessAudit.jsx'), 'utf8'));
+  const bad = [];
+  for (const [re, why] of [
+    [/onChange=\{changeLine\}/, 'ช่องไลน์ต้องผ่าน changeLine (ถามก่อนทิ้งแผนที่แก้ค้าง)'],
+    [/onChange=\{changeShift\}/, 'ช่องกะต้องผ่าน changeShift'],
+    [/changeMonth\(e\.target\.value\)/, 'ช่องเดือนต้องผ่าน changeMonth'],
+    [/changeMonth\(shiftMonth\(qMonths\[0\], -3\)\)/, 'ปุ่มไตรมาสก่อนต้องผ่าน changeMonth'],
+    [/changeMonth\(shiftMonth\(qMonths\[0\], 3\)\)/, 'ปุ่มไตรมาสถัดไปต้องผ่าน changeMonth'],
+    [/\}, \[quarterKey, tab\]\)/, 'effect โหลดแผนไตรมาสต้องผูกกับ quarterKey ไม่ใช่ selMonth (เลือกเดือนในไตรมาสเดิมห้ามโหลดทับ)'],
+    [/const saveQuarter = async[\s\S]{0,900}?if \(qPlanErr\)[^\n]*return;/, 'saveQuarter ต้องหยุดเมื่ออ่านแผนเดิมไม่สำเร็จ (fail-closed)'],
+    [/const printPlan = async \(\) => \{\s*if \(qDirtyRef\.current\)/, 'printPlan ต้องหยุดเมื่อยังมีแผนแก้ค้าง (ใบพิมพ์อ่านจาก DB)'],
+  ]) if (!re.test(src)) bad.push(why);
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🔎 min-alert-elsewhere-single-entry — "ของขยับจริงที่ไหน" ต้องตัดสินใน replenish.js ที่เดียว', () => {
+  /* 🔴 18/11 วัดจริง: 41 คู่ที่ตั้ง min → **35 คู่ของจริงถูกกินที่อื่น** ไม่ใช่ไลน์ในทะเบียน
+       (STORE 28 · ไลน์ประกอบอื่น 7) เพราะโซ่จริงคือ
+       ไลน์ปั๊ม ──issue──▶ STORE ──ใบขอเติม──▶ ไลน์ประกอบ ──คอนเฟิร์ม FG──▶ consume
+       ทะเบียนตั้ง min ไว้ที่ไลน์ปั๊ม ⇒ บัญชีที่นั่นนิ่งถาวร ⇒ จอขึ้น "ตอบไม่ได้" 35 แถวตลอดกาล
+     ⇒ กฎ: เทียบ "ไลน์ในทะเบียน vs ที่ของขยับจริง" ต้องอยู่ใน `minAlerts` (utils/replenish.js)
+       จอ/loader ห้ามเทียบเอง — เทียบ 2 ที่แล้วดริฟท์ = 2 จอบอกคนละเรื่องว่าทะเบียนผิดที่ไหม
+     🔑 ตัวจับ: ไฟล์นอก replenish.js ที่อ่าน `.wrongPlace`/`.elsewhere` ได้ (วาดอย่างเดียว)
+       แต่ถ้าไฟล์นั้น **ตั้งค่า** `wrongPlace:` เอง = ตัดสินเอง = ผิด */
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    if (f.includes('__tests__')) continue;
+    /* 🔴 ROOT ลงท้าย '/' อยู่แล้ว — `ROOT + '/'` ไม่เคยแมตช์ ⇒ ยกเว้นด้วย endsWith */
+    if (f.endsWith('src/utils/replenish.js')) continue;
+    const src = readFileSync(f, 'utf8');
+    if (/\bwrongPlace\s*:/.test(src)) bad.push(`${f.replace(ROOT, '')}  — ตั้ง wrongPlace: เอง`);
+  }
+  assert.deepEqual(bad, [], '\n\n❌ มีไฟล์ตัดสิน "ทะเบียนตั้งผิดที่" เอง นอก utils/replenish.js\n'
+    + bad.join('\n')
+    + '\nfix: ส่ง `movesElsewhereOf` เข้า minAlerts() แล้วอ่าน r.wrongPlace / r.elsewhere มาวาด\n');
+});
+
+test('🔎 min-alert-elsewhere-no-autofix — ห้ามย้ายทะเบียน line_part_levels ให้เองจากธง wrongPlace', () => {
+  /* 🔴 "ระบบเสนอ คนตัดสิน" (CLAUDE.md) · ธง wrongPlace เป็น **ข้อเสนอ**
+       ย้ายทะเบียนอัตโนมัติ = ย้ายของไปไลน์ที่ consume ล่าสุด ซึ่งอาจเป็น "ร้านชุบ"/"ผลต่างรอเคลียร์"
+       (วัดจริง 18/11: 1 คู่ชี้ไป `ร้านชุบ · บจก. จรูญรัตน์ โปรดักส์`) ⇒ ทะเบียนเพี้ยนเงียบ
+     ⇒ กฎ: ไฟล์ที่อ่าน `wrongPlace`/`elsewhere` ห้ามเขียน `line_part_levels` ในไฟล์เดียวกัน */
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    if (f.includes('__tests__')) continue;
+    const src = readFileSync(f, 'utf8');
+    if (!/\bwrongPlace\b|\belsewhere\?\.|\belsewhere\./.test(src)) continue;
+    if (/from\('line_part_levels'\)\s*\.\s*(update|upsert|insert|delete)/.test(src)) {
+      bad.push(f.replace(ROOT, ''));
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ไฟล์ที่อ่านธง "ทะเบียนตั้งผิดที่" ไปเขียน line_part_levels ด้วย\n'
+    + bad.join('\n')
+    + '\n   ธงนี้เป็นข้อเสนอ — คนต้องกดย้ายเองที่ /line-stock (ที่ของขยับล่าสุดอาจเป็นร้านชุบ/คลังพัก)\n');
+});
+
+test('🔴 restamp-lane-needs-machine-no — หารเลนต้องมี machine_no ใน dump', () => {
+  /* 23/11: เพิ่ม --lines ให้สคริปต์ restamp ทำไลน์เครื่องขนานได้ (LASER-345/789 · 3 เลน)
+     🔴 `laneWeightFn` ตัดสินจาก `d.machine_no` — dump ที่ไม่มีคอลัมน์นี้ ทุกแถวจะถูกนับเป็น
+        "ไม่ระบุเครื่อง = หยุดทั้งไลน์" ⇒ **ไม่หารเลนเลยเงียบๆ** = อุบัติเหตุ 20/11 ซ้ำรอย
+        (ครั้งนั้นเขียน %A ต่ำผิด 12 กะ เฉลี่ย -33 จุด)
+     ⇒ ต้องมีด่านหยุดก่อน ไม่ใช่ปล่อยให้คำนวณผิดแล้วเขียน */
+  const sc = stripComments(readFileSync(join(ROOT, 'scripts/restamp-dt-rule.mjs'), 'utf8'));
+  assert.match(sc, /'machine_no' in x/,
+    '\n\n❌ ด่าน "dump ต้องมี machine_no เมื่อหารเลน" หายไป — จะหารเลนไม่ได้แบบเงียบๆ\n');
+  assert.match(sc, /parallel_stations\) > 1[\s\S]{0,400}?process\.exit\(1\)/,
+    '\n\n❌ เจอไลน์เครื่องขนานแล้วไม่หยุดเมื่อ dump ขาด machine_no\n');
+  /* 🔴 ด่าน "DT รวม > เวลากะ" ต้องเทียบด้วยนาทีของไลน์ ไม่ใช่นาทีดิบ
+     ไม่งั้นไลน์ 3 เลนจะถูกข้ามทุกกะ (ดิบเกินเวลากะเป็นเรื่องปกติของไลน์ขนาน) */
+  assert.match(sc, /laneN > 1[\s\S]{0,200}?1 \/ laneN/,
+    '\n\n❌ ด่าน DT-เกินเวลากะ ยังเทียบด้วยนาทีดิบ — ไลน์เครื่องขนานจะถูกข้ามทุกกะ\n');
+});
+
+test('🛡️ confirm-sign-must-await — confirmSign() คืน Promise ⇒ ทุกจุดต้อง await (ไม่งั้นกล่องขึ้นแต่ไม่กันอะไรเลย)', () => {
+  /* 24/11 (คำสั่ง user): หน้า /workflows เรียก `if (!confirmSign(...)) return` — Promise เป็น truthy เสมอ
+     ⇒ `!promise` = false ⇒ อนุมัติไปแล้วทั้งที่กล่องยืนยันยังเปิดอยู่ (กดยกเลิกก็ไม่มีผล)
+     ของกลางเปลี่ยนเป็นกล่องในแอป (Promise) ตั้งแต่ 18/11 · จุดที่เขียนก่อนหน้านั้นต้อง await ทุกตัว */
+  const bad = [];
+  const walk = (d) => { for (const n of readdirSync(d, { withFileTypes: true })) {
+    const f = join(d, n.name);
+    if (n.isDirectory()) { if (n.name !== '__tests__' && n.name !== 'node_modules') walk(f); continue; }
+    if (!/\.(jsx?|mjs)$/.test(n.name) || f.endsWith('signConfirm.js')) continue;
+    const src = stripComments(readFileSync(f, 'utf8'));
+    for (const m of src.matchAll(/(\S+\s*)confirmSign\(/g)) {
+      if (/^(await\s*|function\s*)$/.test(m[1]) || /\bawait\s*$/.test(m[1])) continue;
+      if (/import|export/.test(m[1])) continue;
+      bad.push(`${f.replace(ROOT + '/', '')}: ...${m[0]}`);
+    }
+  } };
+  walk(join(ROOT, 'src'));
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุดเรียก confirmSign() โดยไม่ await\n   ${bad.join('\n   ')}\n   แก้: \`if (!await confirmSign({...})) return\` (ฟังก์ชันรอบนอกต้องเป็น async)\n`);
+});
+
+
+test('🛡️ daily-checker-2411 — แผน/อนุมัติ/ลายเซ็น/แจ้งเตือน Daily Checker (24/11 · คำสั่ง user)', () => {
+  const bad = [];
+  const rd = (f) => stripComments(readSrc(f));
+  const lpa = rd('src/pages/LayerProcessAudit.jsx');
+  for (const [re, why] of [
+    [/lpaPlanCellStatus\(/, 'P4/P5: สถานะช่องแผนต้องผ่าน lpaPlanCellStatus() (นับตามรอบ · ไลน์ไม่เดิน · รอเซ็น)'],
+    [/lpaAutoFillQuarter\(/, 'P3: เติมแผนต้องผ่าน lpaAutoFillQuarter() (ข้ามวันที่ผ่านแล้ว)'],
+    [/levels=\{LAYER_PICK_LEVELS\[k\]\}/, 'P6: ช่องผู้ตรวจต้องดันตำแหน่งที่ตรงขึ้นก่อน'],
+    /* A6 เดิม (ล้างลายเซ็นเมื่อคนอื่นแก้) ถูกแทนด้วยบัตร 02/12: แก้ใบ = ต้องสแกนบัตร = ชื่อ+ลายเซ็นเป็นของคนที่แก้เสมอ */
+    [/auditor_name: badgeEmp\.name \|\| null, auditor_code: raw, auditor_sig_url: sigUrl/, 'A6/02-12: บันทึกต้องเขียนชื่อ+รหัส+ลายเซ็นของคนตามบัตรทุกครั้ง'],
+    [/const newFinds = finds\.filter/, 'N5: แจ้ง lpa_finding เฉพาะข้อ N/T ใหม่'],
+  ]) if (!re.test(lpa)) bad.push(why);
+  if (/plan_leader: true[\s\S]{0,40}working\.forEach/.test(lpa)) bad.push('P3: autoFillQuarter เขียนเองในหน้าอีกแล้ว');
+  const bbs = rd('src/pages/BbsCheck.jsx');
+  if (!/const shownSig = sheet\?\.inspector_sig_url \|\| null/.test(bbs)) bad.push('A6: BBS ลายเซ็นบนจอต้องเป็นค่าที่บันทึกไว้ ไม่ resolve จากรหัสที่พิมพ์');
+  if (/employeeSig: signer\?\.signatureUrl \}\);\s*if \(!sigUrl\)/.test(bbs)) bad.push('A6: BBS ใบพิมพ์ห้ามดึงลายเซ็นจากรหัส');
+  const pm = rd('src/pages/PMCheckData.jsx');
+  if (!/lineWrite=\{isAmTeam\(/.test(pm) || !/lineWrite && !lineWrite\.ok/.test(pm)) bad.push('A4: อนุมัติใบ AM ต้องผ่าน canWriteLine ของไลน์อุปกรณ์');
+  const py = rd('src/pages/PokaYokeCheck.jsx');
+  if (!/event: 'pokayoke_fail'/.test(py)) bad.push("N3: Poka-Yoke ไม่ผ่านต้องยิง 'pokayoke_fail'");
+  if (!/event: 'bbs_unsafe'/.test(bbs) || !/notifyBbsUnsafe\(newNg/.test(bbs)) bad.push("25/11: BBS ไม่เหมาะสม (ทามือ + เติมจาก PPE) ต้องยิง 'bbs_unsafe'");
+  const mq = rd('src/utils/myQueue.js');
+  if (!/key: `amappr:\$\{g\.line\}`/.test(mq)) bad.push('A5: ใบ AM รออนุมัติต้องอยู่ในคิวงาน (บรรทัดเดียวต่อไลน์)');
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🔴 part-oee-range-clamp-visible — ตัดช่วงให้สั้นลงแล้วต้องเขียนบนจอ', () => {
+  /* 24/11: แท็บ "รายพาร์ท" คิด `computeSessionOee()` **ทีละกะ** ⇒ ต้องมีเพดานช่วง (PART_MAX_DAYS)
+     🔴 กับดัก: ตัดช่วงเงียบๆ = คนเลือก "ปีนี้" แล้วอ่านเลขของ 31 วันโดยคิดว่าเป็นทั้งปี
+        (คลาสเดียวกับ `.slice(0,10)` ก่อนคิด % สะสมของพาเรโต — จอโกหกโดยไม่พัง)
+     ⇒ ไฟล์ที่ใช้เพดานตัดช่วง ต้องมีทั้งธง `clamped` และการ render ธงนั้น
+     + ตัวรวมหลายกะต้องมีชุดเดียว (`aggregateByProduct`) ห้ามเขียนลูปรวมชุดที่ 2 ในหน้า */
+  const rel = 'src/pages/OEEAnalytics.jsx';
+  const raw = readSrc(rel);
+  assert.match(raw, /PART_MAX_DAYS/, `\n\n❌ ${rel} ไม่มีเพดานช่วงของแท็บรายพาร์ท\n`);
+  assert.match(raw, /clamped:\s*true/, `\n\n❌ ${rel} ตัดช่วงแล้วไม่ตั้งธง clamped\n`);
+  assert.match(raw, /partWin\.clamped\s*&&/,
+    `\n\n❌ ${rel} มีเพดานช่วงแต่ไม่ render ธง clamped — ตัดช่วงเงียบ = จอโกหก\n`);
+  /* สูตร %A/%P/%Q ของ "รายพาร์ทรวมหลายกะ" ต้องมีชุดเดียว = ในตัวรวมกลาง */
+  const code = stripComments(raw);
+  assert.match(code, /function aggregateByProduct\(/,
+    `\n\n❌ ${rel} ไม่มีตัวรวมกลาง aggregateByProduct()\n`);
+  const hits = (code.match(/netAvailMin\s*>\s*0\s*\?/g) || []).length;
+  assert.equal(hits, 1,
+    `\n\n❌ ${rel} มีสูตร %A รายพาร์ท ${hits} ชุด — ต้องอยู่ที่ aggregateByProduct() ที่เดียว\n   (กฎการรวมหลายกะ: ตัวตั้งรวม ÷ ตัวหารรวม · ห้ามเฉลี่ย % รายกะ)\n`);
+});
+
+/* ── 🗺️ order-trace-stations-by-name (24/11 · user "แก้ OrderTrace ด้วย") ──────
+   จุดงานไลน์ลูกผูกด้วย line_name (line_id = null) — หาด้วย line_id อย่างเดียว = สาย APRON ได้ 0 จุด */
+test('🛡️ order-trace-stations-by-name — สอบกลับใบผลิตต้องหาจุดงานด้วยชื่อไลน์ด้วย', () => {
+  const code = stripComments(readFileSync(join(ROOT, 'src/pages/OrderTrace.jsx'), 'utf8'));
+  assert.ok(/from\(\s*'workstations'\s*\)\s*\.select\(\s*wsCols\s*\)\s*\.in\(\s*'line_name'\s*,\s*famNames\s*\)/.test(code),
+    '\n🗺️ OrderTrace.jsx ต้องหาจุดงานด้วย .in(\'line_name\', famNames) ควบคู่ line_id — '
+    + 'จุดของไลน์ลูกผูกด้วยชื่อ (line_id = null) · เดิมได้ 0 จุด ช่อง "จุดประจำ" ขึ้น "—" (📄 docs/modules/order-trace.md §24/11)\n');
+});
+
+test('🔗 wf-bound-signoff — เอกสารที่ผูก e-Workflow ต้องเซ็นผ่านแผงกลาง + RPC (25/11 · คำสั่ง user)', () => {
+  const bad = [];
+  const rd = (f) => stripComments(readSrc(f));
+  const py = rd('src/pages/PokaYokeCheck.jsx');
+  if (!/<WfRoundPanel subject="pokayoke"/.test(py)) bad.push('PokaYokeCheck: ต้องฝัง <WfRoundPanel subject="pokayoke"> (การเซ็นอยู่ที่ e-Workflow ห้ามทำตารางลงนามแยก)');
+  const panel = rd('src/components/WfRoundPanel.jsx');
+  if (!/await confirmSign\(/.test(panel)) bad.push('WfRoundPanel: ปุ่มอนุมัติ/รับทราบต้อง await confirmSign()');
+  if (/from\('wf_(instances|tasks|actions)'\)\.(insert|update|delete|upsert)/.test(panel)) bad.push('WfRoundPanel: ห้ามเขียนตาราง wf_* ตรง — ผ่าน RPC');
+  for (const f of ['wf_bound_ensure', 'wf_act', 'wf_revoke']) if (!panel.includes(`'${f}'`)) bad.push(`WfRoundPanel: ต้องเรียก RPC ${f}`);
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261125b_e_workflow_bound_main.sql'), 'utf8');
+  if (!/create trigger trg_pokayoke_checks_wf_lock/.test(mig)) bad.push('migration: ต้องมี trigger ล็อกผลทดสอบที่เซ็นแล้ว');
+  /* 🦺 25/11 BBS เข้า e-Workflow (ใบรายเดือน ผู้ตรวจ→SV→Manager) — เซ็นบนใบ BBS เอง ไม่ออกใบแยก
+     · ทุกขาเขียนผ่าน ensureSheet ⇒ ต้องเช็ค wfLock ที่นั่น (DB trigger เป็นตัวตัดสิน · จอบอกก่อนกด)
+     · ใบพิมพ์ต้องเอาช่องเซ็นจากสายเซ็น (loadRoundSignoff → signoff) ห้ามกลับไปใช้ช่อง "ผู้ตรวจสอบ" ช่องเดียว */
+  const bbs = rd('src/pages/BbsCheck.jsx');
+  if (!/<WfRoundPanel subject="bbs"/.test(bbs)) bad.push('BbsCheck: ต้องฝัง <WfRoundPanel subject="bbs">');
+  if (!/const ensureSheet = useCallback\(async \(\) => \{[\s\S]{0,400}if \(wfLock\)/.test(bbs)) bad.push('BbsCheck: ensureSheet ต้องบล็อกเมื่อใบเดือนนี้เซ็นแล้ว (wfLock)');
+  if (!/loadRoundSignoff\(/.test(bbs) || !/signoff:/.test(bbs)) bad.push('BbsCheck: พิมพ์ใบต้องส่งลายเซ็นตามสายเซ็น (loadRoundSignoff → signoff)');
+  if (!/signoff\?\.rows/.test(rd('src/lib/bbsPrint.js'))) bad.push('bbsPrint: ต้องวาดช่องเซ็นจาก signoff.rows');
+  const migC = readFileSync(join(ROOT, 'supabase/migrations/20261125c_e_workflow_bbs_monthly_main.sql'), 'utf8');
+  for (const t of ['trg_bbs_obs_wf_lock', 'trg_bbs_notes_wf_lock', 'trg_bbs_sheets_wf_lock'])
+    if (!migC.includes(`create trigger ${t}`)) bad.push(`migration 20261125c: ต้องมี trigger ${t}`);
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🧩 wf-checkgrid — ใบตรวจแบบตาราง: จอเดียว อ่านนิยามจากใบงาน · ด่านเขียนครบ (26/11 · คำสั่ง user)', () => {
+  const bad = [];
+  const rd = (f) => stripComments(readSrc(f));
+  const sheet = rd('src/components/WfGridSheet.jsx');
+  /* ทุกขาเขียนผ่าน ensureSheet ⇒ ต้องเช็ค สิทธิ์ (recordPerm) · ชั้น ③ (canWriteLine) · ล็อก (มีคนเซ็น) · ใบที่โชว์ตรงกับที่เลือก */
+  const ens = sheet.slice(sheet.indexOf('const ensureSheet = async'), sheet.indexOf('const notifyAlert'));
+  for (const [re, why] of [[/canRecord/, 'สิทธิ์บันทึก'], [/lineWrite\.ok/, 'ชั้น ③ canWriteLine'], [/if \(lock\)/, 'ล็อกเมื่อเซ็นแล้ว'], [/matches\(/, 'stale guard']])
+    if (!re.test(ens)) bad.push(`WfGridSheet.ensureSheet: ขาดด่าน ${why}`);
+  if (/from '\.\.\/utils\/bbsMarks'/.test(sheet) || /from '\.\.\/utils\/bbsMarks'/.test(rd('src/lib/gridPrint.js')))
+    bad.push('WfGridSheet/gridPrint: ห้าม import สัญลักษณ์ BBS ตายตัว — อ่านจาก checkgrid ของใบงาน');
+  if (/from\('wf_grid_(cells|sheets|row_notes)'\)/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: ห้ามเขียน wf_grid_* เอง — ใช้ <WfGridSheet>');
+  if (!/isBbsGridMonth\(month\)[\s\S]{0,200}<WfGridSheet defKey=\{BBS_GRID_KEY\}/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: ทุกเดือนต้องวาด <WfGridSheet defKey={BBS_GRID_KEY}> (02/12 ย้ายข้อมูลเก่าแล้ว)');
+  /* 🕗 02/12 Daily Checker มาตรฐาน รอบ 3 — BBS ติ๊กมือวันนี้เท่านั้น + สแกนบัตรก่อนติ๊ก (ด่านจอ + DB trigger ต้องอยู่คู่กัน) */
+  if (!/<WfGridSheet defKey=\{BBS_GRID_KEY\}[^>]*todayOnly badgeScan/.test(rd('src/pages/BbsCheck.jsx'))) bad.push('BbsCheck: <WfGridSheet> ต้องส่ง todayOnly badgeScan (user เคาะ 02/12 ห้ามติ๊กย้อน)');
+  if (!/bbsCellGate\(\{ month, day, source: 'manual', today: getWorkDate\(\) \}\)/.test(sheet)) bad.push('WfGridSheet.paint: todayOnly ต้องคิดด่านวันใหม่ตอนกด (bbsCellGate + getWorkDate())');
+  if (!/amBadgeGate\(/.test(sheet)) bad.push('WfGridSheet.paint: badgeScan ต้องผ่าน amBadgeGate');
+  if (!readFileSync(join(ROOT, 'supabase/migrations/20261202b_bbs_grid_today_only_main.sql'), 'utf8').includes('create trigger trg_wf_grid_cells_bbs_today')) bad.push('migration: ต้องมี trg_wf_grid_cells_bbs_today');
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261126_wf_checkgrid_main.sql'), 'utf8');
+  for (const t of ['trg_wf_grid_sheets_lock', 'trg_wf_grid_cells_lock', 'trg_wf_grid_notes_lock']) if (!mig.includes(`create trigger ${t}`)) bad.push(`migration: ต้องมี ${t}`);
+  if (!/using \(wf_grid_can_write\(def_key\)\)/.test(mig)) bad.push('migration: RLS เขียน wf_grid_sheets ต้องผ่าน wf_grid_can_write');
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
+});
+
+test('🏬 store-leg-always-written — ใบขอเติมต้องเขียน "ออกจาก STORE" เสมอ ห้ามมีเงื่อนไข', () => {
+  /* 🔴 วัดจริง 25/11: ใบขอเติม 726 ใบ → **174 ใบมีแต่ขาเข้าไลน์ ไม่มีขาออกจาก STORE** (116,878 ชิ้น)
+       ต้นเหตุ: โค้ดก่อน 19/11 เขียนว่า
+         else if (!st) note = 'STORE ไม่มีแถวสต็อกของพาร์ทนี้ — บวกเข้าไลน์แล้ว แต่ไม่หัก STORE'
+         else rows.push({ line_name: 'STORE', type: 'consume' })
+       ⇒ พาร์ทที่ STORE ยังไม่มีแถวสรุป (วัตถุดิบซื้อ 3xxx/5xxx แทบทั้งหมด) **ข้ามขาออกทั้งดุ้น**
+       ของโผล่ที่ไลน์โดยไม่ออกจากที่ไหน ⇒ ยอด STORE พองขึ้นเรื่อยๆ **เงียบสนิท ไม่มี error**
+       กว่าจะรู้ = 2 เดือน · คำสั่ง user 19/11 "ตัดเต็มและติดลบ" แก้แล้ว (20/11 เป็นต้นมา 0 ใบ)
+     ⇒ กฎ: การย้ายของต้องเขียน **คู่เสมอ** — ปลายทาง +qty และต้นทาง −qty
+       ไม่มีของให้หัก = **ติดลบไว้** แล้วเขียนเหตุผลบนใบ ห้ามข้ามแถว
+     🔑 ตัวจับ: บรรทัดที่ push แถว STORE ต้องไม่ขึ้นต้นด้วย else/if ในบรรทัดเดียวกัน */
+  const src = readSrc('src/pages/HeijunkaKanban.jsx');
+  const bad = [];
+  src.split('\n').forEach((ln, i) => {
+    if (!/rows\.push\(\{[^}]*line_name:\s*'STORE'[^}]*type:\s*'consume'/.test(ln)) return;
+    if (/^\s*(else|if|\}\s*else)\b/.test(ln)) bad.push(`HeijunkaKanban.jsx:${i + 1}  ${ln.trim().slice(0, 100)}`);
+  });
+  assert.deepEqual(bad, [], '\n\n❌ แถว "ออกจาก STORE" ของใบขอเติมถูกเขียนแบบมีเงื่อนไข\n'
+    + bad.join('\n')
+    + '\n   ⇒ พาร์ทที่ไม่เข้าเงื่อนไขจะได้ของเข้าไลน์โดยไม่มีใครหัก = ยอด STORE พองเงียบๆ\n'
+    + '   fix: push เสมอ · ไม่พอให้ติดลบ แล้วแจ้งเหตุผลใน note/toast (กฎ 19/11 "ตัดเต็มและติดลบ")\n');
+});
+
+/* ── 🧭 count-progress-physical-only (25/11 · ขั้น ② นับที่ไลน์ปลายทาง) ──────────
+   `line_stock_transactions.type='adjust'` เป็นถุงรวม: "ตรวจนับ:" (คนไปนับของจริง) ปนกับ
+   "ตั้งยอดให้ตรงไฟล์ Monitoring" (191+102+88 แถว) · "ตั้งต้นใหม่ 01/10" · "ย้ายยอด…" · "แก้ย้อนหลัง…"
+   เอามารวมกันตอบ "ไลน์นี้นับล่าสุดเมื่อไหร่" = จอบอกว่า LINE D นับแล้ว 03/11 ทั้งที่วันนั้นตั้งยอดตามไฟล์
+   (ยอด −100,212 ของ LINE D เกิดจากการตั้งยอดทับกันหลายรอบ ไม่ใช่การผลิต)
+   ⇒ ความคืบหน้ารอบนับต้องใช้ `lastPhysicalCountAt` · เส้นห้ามหักใบส่งย้อนหลังยังใช้ `lastCountAt` (fail-closed คนละทาง)
+   🔴 ห้ามยุบ 2 ฟังก์ชันนี้เป็นตัวเดียว */
+test('🛡️ count-progress-physical-only — ความคืบหน้ารอบนับห้ามนับ "ปรับยอด" เป็นการนับ', () => {
+  const rel = 'src/utils/stockCount.js';
+  const code = stripComments(readSrc(rel));
+  assert.match(code, /export function lastCountAt\(/, `\n\n❌ ${rel} ไม่มี lastCountAt() — เส้นห้ามหักใบส่งย้อนหลังหายไป\n`);
+  assert.match(code, /export function lastPhysicalCountAt\(/,
+    `\n\n❌ ${rel} ไม่มี lastPhysicalCountAt() — ความคืบหน้ารอบนับจะไปใช้ adjust ทุกแบบ = จอโกหก\n`);
+  /* ตัวตัดสิน "นี่คือการนับของจริงไหม" ต้องดูที่ note prefix ห้ามถือว่า adjust ทุกใบคือการนับ */
+  assert.match(code, /startsWith\(COUNT_NOTE_PREFIX\)/,
+    `\n\n❌ ${rel}: isPhysicalCount ต้องตัดสินจาก note "ตรวจนับ:" (COUNT_NOTE_PREFIX)\n`);
+  const body = code.slice(code.indexOf('export function countRoundRows('));
+  assert.match(body, /lastPhysicalCountAt\(/,
+    `\n\n❌ ${rel}: countRoundRows() ต้องใช้ lastPhysicalCountAt()\n`);
+  assert.ok(!/\blastCountAt\(/.test(body),
+    `\n\n❌ ${rel}: countRoundRows() เรียก lastCountAt() — "ตั้งยอดตามไฟล์" จะถูกนับเป็นการนับของจริง\n`);
+  /* แผงบนจอต้องอ่านตัวเลขจากของกลาง ห้ามไล่นับ negative/วันนับเองในหน้า */
+  const ui = 'src/components/StockCountSheet.jsx';
+  const uic = stripComments(readSrc(ui));
+  assert.match(uic, /countRoundRows\(/, `\n\n❌ ${ui} ไม่ได้ใช้ countRoundRows() — ตัวเลขรอบนับต้องมีชุดเดียว\n`);
+  assert.ok(!/lastPhysicalCountAt\(/.test(uic),
+    `\n\n❌ ${ui} ไล่หาวันนับเองในหน้า — ให้ผ่าน countRoundRows() ที่เดียว\n`);
+});
+
+/* ── 🛡️ skill-delete-keeps-scores (25/11 · user "ทำด่านกันลบสกิลที่ยังมีคะแนนด้วย") ──────
+   เดิมปุ่มลบสกิลที่ /operator ลบคะแนนพนักงานทุกคนพ่วงไปด้วย · คะแนนค้างไร้นิยาม 22 รหัสขึ้นการ์ดเป็นรหัส
+   ด่านจริงอยู่ DB (trg_skill_def_delete_guard) — ด่านนี้กันจอกลับไปลบคะแนนพ่วง */
+test('🛡️ skill-delete-keeps-scores — ปุ่มลบสกิลห้ามลบคะแนนพนักงานพ่วง', () => {
+  const src = stripComments(readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8'));
+  /* เฉพาะตัวลบสกิล — ฟอร์มแก้พนักงาน (ล้างคะแนนรายคน) ยังลบแถวของคนนั้นได้ตามปกติ */
+  const start = src.indexOf('const handleDeleteSkill');
+  assert.ok(start >= 0, 'หา handleDeleteSkill ใน operator.jsx ไม่เจอ — ย้าย/เปลี่ยนชื่อแล้วต้องตามแก้ด่านนี้');
+  const code = src.slice(start, src.indexOf('const handleUpdateSkill', start));
+  assert.ok(/employee_skills[\s\S]*count:\s*'exact'/.test(code), 'handleDeleteSkill ต้องนับคะแนนก่อนลบ');
+  assert.ok(!/from\(\s*'employee_skills'\s*\)\s*\.delete\(/.test(code),
+    '\n🛡️ operator.jsx ห้าม .from(\'employee_skills\').delete() — ลบสกิลได้เฉพาะตัวที่ยังไม่มีใครมีคะแนน '
+    + '(นับก่อน + trigger trg_skill_def_delete_guard ฝั่ง DB · 📄 docs/modules/employee-skills-exp.md §25/11)\n');
+  const mig = readFileSync(join(ROOT, 'supabase/migrations/20261125b_skill_def_delete_guard.sql'), 'utf8');
+  assert.ok(/before delete on public\.skill_definitions/.test(mig), 'migration ด่านลบสกิลต้องมี trigger before delete');
+});
+
+test('🪪 account-hint-only-identity-codes — บรรทัด "บัญชีที่กำลังใช้" ห้ามขึ้นกับด่านที่เป็นเรื่องของช่อง/ใบ', () => {
+  /* 25/11 · user: "ช่องนี้ตรงที่บอกว่าใช้บัญชีอะไร มันดูตลก … งานที่ไม่เกี่ยวกับบัญชีที่ล็อกอินอยู่
+     แต่มาแจ้งเป็นชื่อเจ้าของบัญชี เค้าจะสับสนมั้ย ว่าช่องนี้เกี่ยวอะไรกับเค้า ทำไมมีชื่อเค้า"
+     เคสจริง: ช่อง "รอ ผจก.ส่วนซ่อมบำรุง รับทราบ" (code `other_team`) ที่ระบุชื่อช่างไว้คนละคน
+     แล้วต่อท้ายด้วยชื่อ "คนที่กำลังดู" ⇒ อ่านแล้วเหมือนช่องนั้นเป็นของเรา
+     ⇒ กฎ: โชว์ได้เฉพาะโค้ดที่ข้อความของมันพูดถึง "บัญชีนี้" อยู่แล้ว (ทะเบียน ACCOUNT_HINT_CODES) */
+  const perm = readFileSync(ROOT + 'src/utils/mtnStepPerm.js', 'utf8');
+  assert.ok(/export const ACCOUNT_HINT_CODES\b/.test(perm) && /export function showsAccountHint\b/.test(perm),
+    '\n\n❌ ไม่มีทะเบียน ACCOUNT_HINT_CODES / showsAccountHint() ใน utils/mtnStepPerm.js\n');
+  assert.ok(!/ACCOUNT_HINT_CODES\s*=\s*Object\.freeze\(\[[^\]]*'other_team'/.test(perm)
+    && !/ACCOUNT_HINT_CODES\s*=\s*Object\.freeze\(\[[^\]]*'wrong_side'/.test(perm),
+    '\n\n❌ ACCOUNT_HINT_CODES มี other_team / wrong_side — 2 โค้ดนี้บอกว่า "ช่องนี้เป็นของฝั่ง/ทีมอื่น"\n'
+    + '   ต่อท้ายด้วยชื่อคนที่กำลังดู = จอโกหกว่าช่องนั้นเกี่ยวกับเขา\n');
+
+  const page = readFileSync(ROOT + 'src/pages/MtnRepair.jsx', 'utf8');
+  const spots = page.match(/\{whoAmILine[^}]*&&[^}]*<span/g) || [];
+  assert.ok(spots.length > 0, '\n\n❌ หา whoAmILine ใน MtnRepair.jsx ไม่เจอ — ด่านนี้ตามของจริงไม่ทันแล้ว\n');
+  for (const s of spots) {
+    assert.ok(/showsAccountHint\(/.test(s),
+      `\n\n❌ MtnRepair.jsx โชว์บรรทัดบัญชีโดยไม่ถาม showsAccountHint():\n   ${s}\n`
+      + '   ⇒ ต้องเป็น {whoAmILine && showsAccountHint(<code ของด่านนั้น>) && <span …>}\n');
+  }
+});
+
+/* ── ⏳ count-blocks-pending-adjust (25/11 · user "ต่างคนต่างนับ ต่างคนต่างอัพยอด จะมั่วไหม") ────
+   view `line_stock_summary` มี `where status='approved'` ⇒ **ใบ pending ไม่อยู่ใน qty_on_hand**
+   คนที่ 1 นับแล้วใบยังรออนุมัติ · คนที่ 2 เปิดจอเห็น "ยอดระบบ" ตัวเดิม กรอกยอดเดิม = เขียนผลต่างซ้ำ
+   พออนุมัติทั้งคู่ ของหายสองเท่า **ไม่มี error ไม่มีใครรู้** (คลาสเดียวกับการหักซ้ำ 1.3 ล้านชิ้น 25/11)
+   ⇒ ใบนับต้องกันคู่ (ไลน์, mat) ที่มีใบ adjust ค้าง และ **เขียนบนจอว่ากันไว้กี่พาร์ท ห้ามทิ้งเงียบ** */
+test('🛡️ count-blocks-pending-adjust — ใบนับต้องกันพาร์ทที่มีใบปรับยอดค้างรออนุมัติ', () => {
+  const rel = 'src/utils/stockCount.js';
+  const code = stripComments(readSrc(rel));
+  assert.match(code, /export function pendingAdjustMap\(/, `\n\n❌ ${rel} ไม่มี pendingAdjustMap()\n`);
+  assert.match(code, /export function splitPendingBlocked\(/, `\n\n❌ ${rel} ไม่มี splitPendingBlocked()\n`);
+  /* ต้องกันทุกชนิดของ adjust ที่ pending ไม่ใช่เฉพาะใบตรวจนับ — ใบ 🔧 ปรับยอดก็ทำให้ยอดตั้งต้นเพี้ยน */
+  const body = code.slice(code.indexOf('export function pendingAdjustMap('));
+  assert.ok(!/isPhysicalCount\(/.test(body.slice(0, body.indexOf('export function splitPendingBlocked'))),
+    `\n\n❌ ${rel}: pendingAdjustMap กรองเฉพาะใบตรวจนับ — ใบปรับยอดค้างก็ทำให้นับซ้ำได้เหมือนกัน\n`);
+
+  const ui = 'src/components/StockCountSheet.jsx';
+  const uic = stripComments(readSrc(ui));
+  /* โหลดใบค้างมาจริง (ไม่งั้น map ว่างตลอด = ด่านหลอก) */
+  assert.match(uic, /status'\s*,\s*'pending'\)|eq\('status',\s*'pending'\)/,
+    `\n\n❌ ${ui} ไม่ได้โหลดใบ adjust ที่ pending — ด่านกันนับซ้ำจะว่างเปล่าตลอด\n`);
+  const save = uic.slice(uic.indexOf('const save = async'), uic.indexOf('if (loading)'));
+  assert.match(save, /splitPendingBlocked\(/,
+    `\n\n❌ ${ui}: save() ต้องผ่าน splitPendingBlocked() — ช่องที่ disabled ไม่ใช่ด่าน (กฎชั้น ③)\n`);
+  assert.match(save, /blocked\.length/,
+    `\n\n❌ ${ui}: กันแถวออกแล้วต้องเขียนบนจอว่ากันไว้กี่พาร์ท (ห้ามทิ้งเงียบ)\n`);
+});
+
+test('🎨 no-var-alpha-hex — ห้ามเอา var(--x) ไปต่อ alpha-hex (`${c}14`)', () => {
+  /* 25/11: รอบไล่สีดิบ → token เผลอแปลงค่าที่ถูกเอาไป **ต่อ 2 หลักท้ายเป็น alpha**
+     (`linear-gradient(${c}14, ${c}14)` = ท่าแทน color-mix() ของโปรเจคนี้ · CLAUDE.md §เพดานเบราว์เซอร์)
+     ⇒ ได้ `var(--green)14` ซึ่ง **parse ไม่ได้ = เบราว์เซอร์ทิ้งทั้งบรรทัด declaration**
+     พื้น/ขอบหายเงียบๆ ไม่มี error ไม่มีจอพัง — build/lint/เทส/crashsweep จับไม่ได้เลย
+     (เกิดจริงกับ `PlanFrameRow.jsx` และ**หลุดขึ้น main ไปแล้ว 1 รอบ** ก่อนจะจับได้)
+     ⇒ โทนจางต้องใช้ token ที่เป็น rgba อยู่แล้ว: `--x-dim` (พื้น 12%) · `--x-line` (เส้น 40%)
+
+     วิธีตรวจ: หา `${…}NN` (NN = 2 หลัก hex) แล้วไล่ดูว่า "ค่าที่ไหลมาถึงตรงนั้น" เป็น `var(--…)` ไหม
+     · `${NAME}NN`      → ดู `const NAME =` / `NAME =` (ไม่ดู `NAME:` เพราะชนกับ style prop ทั่วไป)
+     · `${obj.PROP}NN`  → ดูทุก `PROP: '…'` ในไฟล์ (ทะเบียนสถานะมักเขียนแบบนี้ — เคส PlanFrameRow) */
+  const alpha = /\$\{([^}]{1,60})\}([0-9a-fA-F]{2})\b/g
+  const bad = []
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file)
+    const code = stripComments(readFileSync(file, 'utf8'))
+    let m
+    while ((m = alpha.exec(code))) {
+      const expr = m[1].trim()
+      const parts = expr.split('.')
+      const head = parts[0]
+      if (!/^[A-Za-z_$][\w$]*$/.test(head)) continue
+      let isVar = false
+      if (parts.length > 1 && /^[A-Za-z_$][\w$]*$/.test(parts[1])) {
+        /* `${st.c}14` — ทะเบียนเขียนเป็น `c: 'var(--green)'`
+           🔴 ชื่อ prop ที่ตรงกับชื่อ CSS property (`color`, `background`, …) **ข้าม** —
+              ไฟล์เดียวกันมักมี `color: 'var(--muted)'` ใน inline style อยู่แล้ว = false positive
+              ⇒ ด่านนี้จับ "ทะเบียนที่ตั้งชื่อ prop เอง" (c/clr/tone/bg) ซึ่งเป็นรูปที่พลาดจริง
+              (รูป `color:` ยังต้องอาศัยคนรีวิว — เขียนไว้ตรงนี้ให้รู้ว่าเป็นช่องโหว่ที่ยอมรับ) */
+        const CSSPROP = ['color', 'background', 'backgroundColor', 'borderColor', 'fill', 'stroke', 'bg'];
+        isVar = !CSSPROP.includes(parts[1])
+          && new RegExp(`\\b${parts[1]}\\s*:\\s*'var\\(--`).test(code)
+      } else {
+        isVar = new RegExp(`(?:const|let|var)\\s+${head}\\s*=\\s*'var\\(--`).test(code)
+          || new RegExp(`(?<![:\\w])${head}\\s*=\\s*'var\\(--`).test(code)
+      }
+      if (isVar) bad.push(`${rel}: \${${expr}}${m[2]}`)
+    }
+  }
+  assert.deepEqual([...new Set(bad)], [],
+    '\n\n❌ เอา var(--x) ไปต่อ alpha-hex — CSS ทิ้งทั้งบรรทัด (พื้น/ขอบหายเงียบ):\n   '
+    + [...new Set(bad)].join('\n   ')
+    + '\n   ⇒ ใช้ var(--x-dim) (พื้น 12%) / var(--x-line) (เส้น 40%) แทน\n')
+})
+
+/* ── 🎛️ scope-select-merged-group (25/11 · user "ยังเด้งมั่วอยู่เห็นมั้ย") ──────
+   กดกรอบ APRON บนภาพรวม Manpower Board ⇒ lline = กลุ่มที่ถูกซ่อน (ชื่อซ้ำแผนก) ⇒ ช่องขึ้น "⚠ ไม่อยู่ในตัวเลือก" */
+test('🛡️ scope-select-merged-group — ไลน์ที่เป็นกลุ่มซ่อน (merged) ต้องชี้แผนก', () => {
+  const code = stripComments(readFileSync(join(ROOT, 'src/components/SectionScopeSelect.jsx'), 'utf8'));
+  assert.ok(/optionOf\?\.\(\s*'line_group'[\s\S]{0,80}\.merged/.test(code),
+    '\n🎛️ SectionScopeSelect (pickLine) ต้องเช็ค optionOf(\'line_group\', line).merged แล้วชี้แผนก — '
+    + 'กลุ่มชื่อซ้ำแผนกถูกซ่อนในลิสต์ (📄 docs/modules/manpower-board.md §25/11)\n');
+});
+
+test('🖼️ jig-frames-no-dup — loadDeptFrames ต้องกันค่าว่างเข้า .in() และยุบ id ซ้ำก่อนคืน', () => {
+  /* 26/11 · crashsweep เจอ "คีย์ซ้ำในลิสต์ 15 ตัว" ที่ /pm?tab=setup ตอนกด "แก้ไข"
+     ต้นเหตุ: `extra` = `refd.data.map(r => r.image_id)` แล้วยัดเข้า `.in('id', extra)` ต่อทันที
+     โดยเชื่อว่าคิวรีก่อนหน้ากรอง `.not('image_id','is',null)` ไว้แล้ว
+     ⇒ หลุดมาตัวเดียว = `.in('id',[null])` ซึ่งคืน **ทุกแถว** แทนที่จะคืน 0 แถว
+     ⇒ `rows` มีของซ้ำ ⇒ ผู้เรียกใช้ `im.id` เป็น React key ⇒ แถวถูกวาดซ้ำ/กลืนแบบไม่การันตี
+     (React เตือนทาง console ไม่ throw ⇒ build/เทส/จอผ่านหมด เห็นจาก crashsweep เท่านั้น)
+     🔴 กฎ: ฟังก์ชันที่ต่อผลหลายคิวรีของ **ตารางเดียวกัน** ต้องยุบ id ซ้ำที่ตัวมันเอง
+        ห้ามฝากให้ผู้เรียกระวัง (ผู้เรียกเห็นแค่ "อาเรย์ของแถว" ไม่รู้ที่มา) */
+  const src = readFileSync(join(ROOT, 'src/utils/jigFrames.js'), 'utf8');
+  assert.match(src, /\.filter\(Boolean\)/,
+    '\n\n❌ jigFrames.js ไม่ได้กรองค่าว่างออกจาก `extra` ก่อนส่งเข้า `.in()`\n'
+    + '   `.in(col, [null])` คืนทุกแถว ไม่ใช่ 0 แถว ⇒ ได้ของซ้ำกลับมาเงียบๆ\n');
+  assert.ok(/new Map\(\)[\s\S]{0,400}byId\.has\(/.test(src),
+    '\n\n❌ jigFrames.js ไม่ได้ยุบ id ซ้ำก่อนคืน `rows`\n'
+    + '   ฟังก์ชันนี้ต่อผล 2 คิวรีของ jig_images ⇒ ต้องการันตี id ไม่ซ้ำที่ตัวเอง\n'
+    + '   (ผู้เรียกใน PMSetup/PMCheckData ใช้ `im.id` เป็น React key)\n');
+});
+
+/* 🚫 ใบรวมสถานี AM ห้ามมีจุดชิม/งาน PM (26/11 · คำสั่ง user "สถานีจะใช้แค่กับ am ไม่ยุ่งกับ pm, shim record
+   เพราะ shim record เป็นงานของส่วนช่าง") + ใบเดี่ยวของทีม AM ดูค่าชิมได้อย่างเดียว
+   คลาสเดียวกับบั๊ก 26/11 "AM ไปแก้ข้อมูลของ JIG MTN" (รูปเครื่องปนแผนก) */
+test('🛡️ am-station-no-shim — ใบรวมสถานี AM ไม่อ่าน/เขียนจุดชิม · ใบ AM บันทึกค่าชิมไม่ได้', () => {
+  /* 07/12 refactor: AmStationSheet แยกไปไฟล์ของตัวเอง ⇒ อ่านทั้งไฟล์นั้น (เดิม slice จาก PMCheckData.jsx) */
+  const src = stripComments(readSrc('src/pages/PMCheckData.jsx'));
+  const station = stripComments(readFileSync(join(ROOT, 'src/pages/pmCheckData/AmStationSheet.jsx'), 'utf8'));
+  assert.ok(/export function AmStationSheet\(/.test(station), 'หา AmStationSheet ไม่เจอ');
+  for (const bad of ['recordShimEvent', 'fixture_points', 'ShimRecordSection', 'shimPins']) {
+    assert.ok(!station.includes(bad), `\n\n❌ ใบรวมสถานี AM มี "${bad}" — สถานีเป็นงาน AM ล้วน ห้ามแตะจุดชิม (งานของทีมช่าง)\n`);
+  }
+  assert.match(src, /const canShim = can\('fixture_shim', 'record', userRole\) && !shimAmReadOnly/,
+    '\n\n❌ ใบ AM (ใบเดี่ยว) กรอก/บันทึกค่าชิมได้อีกแล้ว — ต้องดูได้อย่างเดียว (shimAmReadOnly = isAmTeam(department))\n');
+});
+
+/* 📈 สูตร SPC มีที่เดียว (26/11) — QA + SPC อุปกรณ์ (ใบ AM/PM · ค่าชิม) ใช้ computeSPC จาก src/utils/spcCalc.js
+   ก๊อปสูตรไปไว้ในหน้า = เส้นควบคุม/Cpk 2 ชุดคิดไม่ตรงกัน (เคยแก้บั๊ก subgroup ไม่เท่ากันที่ QA 20/08 — ชุดที่ก๊อปจะไม่ได้แก้ตาม) */
+test('🛡️ spc-single-formula — computeSPC / SPC_CONST ประกาศที่ src/utils/spcCalc.js เท่านั้น', () => {
+  const bad = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); const st = statSync(p);
+    if (st.isDirectory()) { if (f !== '__tests__') walk(p); continue }
+    if (!/\.(jsx?|mjs)$/.test(f)) continue;
+    const rel = relative(ROOT, p); if (rel === 'src/utils/spcCalc.js') continue;
+    const src = stripComments(readFileSync(p, 'utf8'));
+    if (/function\s+computeSPC\s*\(|const\s+SPC_CONST\s*=/.test(src)) bad.push(rel);
+  } };
+  walk(join(ROOT, 'src'));
+  assert.deepEqual(bad, [], '\n\n❌ มีสูตร SPC ชุดที่ 2 — import { computeSPC } from utils/spcCalc แทน\n');
+});
+
+test('🔌 usability-ask-only-pending-parts — ทวงยืนยันสถานะเครื่องเฉพาะเคส "รอของมาเปลี่ยน"', () => {
+  /* 27/11 · user: "ทำไมยังต้องมีให้กดยืนยัน เคสแบบนี้สเตปถึงรออนุมัติแล้ว ยังไม่แก้หรอ
+     ที่จะขึ้นมาให้ยืนยันแค่เรื่องที่ซ่อมชั่วคราวรอ PR"
+     ของเดิมขึ้น "(ยังไม่มีใครกดยืนยัน)" ทุกใบทุกขั้น ⇒ ใบที่ซ่อมจบรอแค่ลายเซ็นก็ยังทวง
+     = ทวงจนคนเลิกสนใจ (คลาสเดียวกับกระดิ่งท่วม)
+     🔴 เกณฑ์อยู่ `usabilityNeedsAsk()` ที่เดียว · หน้าห้ามเทียบ repair_path / source เอง
+     🔴 "ไม่ทวง" ต้องไม่ใช่ "เอาปุ่มออก" — ช่างต้องตั้งสถานะเองได้ทุกเมื่อ */
+  const util = readFileSync(join(ROOT, 'src/utils/machineUsability.js'), 'utf8');
+  assert.match(util, /export function usabilityNeedsAsk\(/,
+    '\n\n❌ ไม่มี usabilityNeedsAsk() ใน utils/machineUsability.js\n');
+  assert.ok(/source === 'declared'\) return false/.test(util),
+    '\n\n❌ usabilityNeedsAsk ไม่ได้กัน "ประกาศไว้แล้ว = ไม่ทวง"\n');
+  assert.ok(/repairPathMeta\(repairPath\)\?\.needsPr/.test(util),
+    '\n\n❌ usabilityNeedsAsk ไม่ได้ผูกกับทะเบียนเส้นทางซ่อม (needsPr) — ห้ามเทียบคีย์เส้นทางเอง\n');
+
+  const page = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  assert.ok(/usabilityNeedsAsk\(/.test(page),
+    '\n\n❌ MtnRepair.jsx ไม่ได้ถาม usabilityNeedsAsk() — กลับไปทวงทุกใบแล้ว\n');
+  assert.ok(/ยังไม่มีใครกดยืนยัน/.test(page) === false,
+    '\n\n❌ MtnRepair.jsx ยังมีป้าย "(ยังไม่มีใครกดยืนยัน)" แบบขึ้นทุกใบ\n');
+  assert.ok(/!ask && !openSet/.test(page),
+    '\n\n❌ ไม่มีทางยุบปุ่มตั้งสถานะไว้ (หรือเอาปุ่มออกไปเลย)\n'
+    + '   ไม่ทวง ≠ ปิดปุ่ม — ช่างต้องตั้งสถานะเองได้ทุกเมื่อ\n');
+});
+
+test('✍️ sign-queue-single-rule — ป้าย "รอคุณเซ็น" กับลิสต์ที่ป้ายพาไป ต้องใช้กฎเดียวกัน', () => {
+  /* 27/11 · หน้างานแจ้ง: "ทำไมแจ้งเตือนงานที่รออนุมัติ พอกดเข้ามายังเจองานที่ยังติด loop PR อยู่
+     มันยังอนุมัติไม่ได้นิ"
+     ป้ายนับถูกแล้ว (ตัดใบติดลูป PR ออกตั้งแต่ 23/11) แต่ลิงก์พาไป `?wait=<stage>`
+     = "ใบที่ค้างขั้นนี้" เฉยๆ ⇒ ไม่รู้จักทั้งกฎ "รอเราจริง" และกฎ PR ⇒ ป้ายบอก 4 เจอ 14
+     คลาสเดียวกับ ack-queue-single-rule (23/11) เป๊ะ */
+  const q = readFileSync(join(ROOT, 'src/utils/myQueue.js'), 'utf8');
+  assert.match(q, /export function signWaitsOnMe\(/,
+    '\n\n❌ ไม่มี signWaitsOnMe() ใน utils/myQueue.js — กฎ "ใบนี้รอเราเซ็นไหม" ไม่มีเจ้าของ\n');
+  assert.ok(/signWaitsOnMe\(o, me, src\.prOf/.test(q),
+    '\n\n❌ ตัวนับป้ายในคิวไม่ได้ใช้ signWaitsOnMe() — กลับไปเขียนเงื่อนไขซ้ำแล้ว\n');
+  assert.ok(/to: `\/mtn-repair\?tab=list&sign=/.test(q),
+    '\n\n❌ ลิงก์ของป้าย "รอคุณเซ็น" ไม่ได้ชี้ `?sign=<stage>`\n'
+    + '   ชี้ `?wait=` = "ใบที่ค้างขั้นนี้" ซึ่งไม่รู้จักกฎรอเราจริง/กฎ PR ⇒ เลขไม่ตรงป้ายอีกรอบ\n');
+
+  const page = stripComments(readFileSync(join(ROOT, 'src/pages/MtnRepair.jsx'), 'utf8'));
+  assert.ok(/signWaitsOnMe\(o, signMe/.test(page),
+    '\n\n❌ ตัวกรอง `?sign=` ในหน้า MO ไม่ได้ใช้ signWaitsOnMe()\n');
+  assert.ok(/actorSide: actorSideOf\(/.test(page) && /posRank: positionRank\(/.test(page),
+    '\n\n❌ ctx ของตัวกรอง `?sign=` ขาด actorSide / posRank\n'
+    + '   soleSignerFor() จะคืน false ทุกแถว (ไม่รู้ฝั่ง/ตำแหน่ง = ไม่นับ) ⇒ จอว่างเปล่าโดยไม่มีอะไรบอก\n');
+  assert.ok(/prsForLabel\(o\), fSign\)/.test(page),
+    '\n\n❌ ตัวกรอง `?sign=` ไม่ได้ส่งใบขอซื้อ (prsForLabel) ⇒ ใบที่ติดลูป PR จะปนกลับมาอีก\n');
+});
+
+/* ═══ 🔄 ของที่คนกรอกค้าง ชนะการรีโหลดจาก version guard ═══  2026-11-27 · คำสั่ง user
+   เคสจริง: หน้างานแจ้ง "จอชอบรีเฟรชระหว่างลงข้อมูล ทำให้ต้องกรอกใหม่"
+   ต้นเหตุ = version guard ใน main.jsx เด้ง `location.reload()` ทันทีที่ build ไม่ตรง
+   รวมถึง**ตอนคนคลิกกลับเข้าแท็บ** ⇒ ของที่กรอกค้างใน modal/ฟอร์มหายหมด ไม่มีอะไรเตือน
+
+   🔴 เส้นแบ่งที่ห้ามเบลอ: รีโหลด "เชิงป้องกัน" (เจอ build ใหม่ · หน้ายังดีอยู่) = เลื่อนได้
+      รีโหลดตอน chunk พัง (`vite:preloadError` / ErrorBoundary) = **หน้าพังไปแล้ว ห้ามเลื่อน**
+      เลื่อนตัวหลัง = ได้จอดำ ซึ่งคือปัญหาที่กลไกนี้ถูกสร้างมาแก้ตั้งแต่ต้น */
+test('🔄 version guard ต้องเลื่อนรีโหลดเมื่อมีของกรอกค้าง · chunk error ต้องไม่เลื่อน', () => {
+  const raw = readFileSync(join(ROOT, 'src/main.jsx'), 'utf8');
+  const src = stripComments(raw);
+  const bad = [];
+
+  /* ① กฎอยู่ในของกลาง ห้ามเขียนซ้ำใน main.jsx */
+  if (!/from\s+['"]\.\/utils\/pendingInput(\.js)?['"]/.test(src))
+    bad.push('ไม่ได้ import hasPendingInput จาก utils/pendingInput');
+  if (/querySelectorAll\(\s*['"][^'"]*(input|textarea)/i.test(src))
+    bad.push('main.jsx สแกนช่องกรอกเอง — กฎต้องอยู่ที่ utils/pendingInput.js ที่เดียว');
+
+  /* ② ทางรีโหลดของ version guard ต้องผ่านด่าน */
+  const vIdx = src.indexOf('__BUILD_ID__');
+  if (vIdx < 0) bad.push('ไม่เจอการเทียบ __BUILD_ID__ — version guard หายไป?');
+  else {
+    const tail = src.slice(vIdx);
+    if (!/hasPendingInput\s*\(/.test(tail))
+      bad.push('เทียบ build แล้วไม่ได้เช็ค hasPendingInput ก่อนรีโหลด');
+    /* รีโหลดทันทีในบรรทัดเดียวกับการเทียบ build = ไม่ผ่านด่าน (รูปแบบของเดิมก่อนแก้) */
+    if (/build\s*!==\s*__BUILD_ID__[^\n]*location\.reload/.test(src))
+      bad.push('ยังรีโหลดทันทีในบรรทัดที่เทียบ build — ต้องผ่าน hasPendingInput ก่อน');
+  }
+
+  /* ③ แถบบอกคน — เลื่อนแบบเงียบ = แท็บไม่เคยได้เวอร์ชันใหม่โดยไม่มีใครรู้ */
+  if (!/มีเวอร์ชันใหม่/.test(raw)) bad.push('ไม่มีแถบบอกว่ามีเวอร์ชันใหม่ (เลื่อนเงียบไม่ได้)');
+
+  /* ④ chunk error ห้ามถูกเลื่อน — 2 จุดนี้ต้องรีโหลดตรงๆ เหมือนเดิม */
+  const pre = src.match(/vite:preloadError[\s\S]{0,260}/);
+  if (!pre) bad.push('ไม่เจอ handler vite:preloadError');
+  else if (/hasPendingInput/.test(pre[0]))
+    bad.push('vite:preloadError ถูกเอาไปผ่าน hasPendingInput — chunk พังแล้วห้ามเลื่อน (จอดำ)');
+  const cdc = src.match(/componentDidCatch[\s\S]{0,320}/);
+  if (cdc && /hasPendingInput/.test(cdc[0]))
+    bad.push('ErrorBoundary ถูกเอาไปผ่าน hasPendingInput — chunk พังแล้วห้ามเลื่อน (จอดำ)');
+
+  /* ⑤ กด F5 / ปิดแท็บเองตอนมีของค้าง = ต้องเตือน */
+  if (!/beforeunload/.test(src)) bad.push('ไม่มี beforeunload — กด F5 เองตอนกรอกค้างยังเงียบ');
+
+  /* ⑥ ของกลางต้องเบาพอให้ main.jsx เรียกก่อน render และเทสรันในโหนดได้ */
+  const util = stripComments(readFileSync(join(ROOT, 'src/utils/pendingInput.js'), 'utf8'));
+  const imports = [...util.matchAll(/^\s*import\s[^\n]*from\s*['"]([^'"]+)['"]/gm)].map(m => m[1]);
+  if (imports.length) bad.push(`utils/pendingInput.js ต้องไม่ import อะไรเลย (เจอ: ${imports.join(', ')})`);
+  if (/\bselect\b\s*,|['"]select['"]/.test(util) && !/ไม่นับ/.test(util))
+    bad.push('pendingInput นับ <select> — React ตั้ง value ทุกตัว จะค้างตลอดเวลา');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่าน "กรอกค้างชนะการรีโหลด" พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   ทำไม: เสียเวลาได้เวอร์ชันใหม่ช้าหน่อย ≪ เสียข้อมูลที่คนพิมพ์ไปแล้ว\n'
+    + '   🔴 แต่ chunk error เลื่อนไม่ได้ — หน้าพังไปแล้ว เลื่อน = จอดำ\n'
+    + '   📄 docs/UI-CONVENTIONS.md §รีโหลดอัตโนมัติ · src/utils/pendingInput.js\n');
+});
+
+/* ═══ 💾 ร่างฟอร์มที่กรอกค้าง — ของกลางชุดเดียว ═══  2026-11-27 · คำสั่ง user
+   ชั้นที่ 2 ของเรื่อง "จอรีเฟรชแล้วต้องกรอกใหม่" (ชั้นแรก = pendingInput กันการรีโหลด)
+   รับเคสที่กันไม่ได้: เบราว์เซอร์ปิดเอง · ไฟดับ · กดปิดแท็บพลาด */
+test('💾 ร่างฟอร์ม — ต้องผ่าน useFormDraft/DraftBar · ห้ามเขียน localStorage ของร่างเองในหน้า', () => {
+  const bad = [];
+
+  /* ① ของกลางต้องยังอยู่ และยังเป็นเจ้าของกฎ */
+  const hook = stripComments(readFileSync(join(ROOT, 'src/utils/useFormDraft.js'), 'utf8'));
+  for (const fn of ['useFormDraft', 'draftPayload', 'draftAgeText']) {
+    if (!new RegExp(`export\\s+function\\s+${fn}\\b`).test(hook)) bad.push(`useFormDraft.js: ไม่มี ${fn}()`);
+  }
+  /* 🔴 browser storage ต้องห่อ try/catch ทุกจุด — โหมดส่วนตัว/ปิด site data = accessor โยน error */
+  const rawAccess = [...hook.matchAll(/localStorage\.\w+\(/g)].length;
+  const guarded = [...hook.matchAll(/try\s*\{[^}]*localStorage\.\w+\(/g)].length;
+  if (rawAccess > guarded) bad.push(`useFormDraft.js: localStorage ${rawAccess} จุด แต่ห่อ try/catch แค่ ${guarded}`);
+  /* 🔴 ไฟล์/Blob ห้ามเข้าร่าง — กู้กลับไม่ได้จริงและกิน quota */
+  if (!/instanceof\s+(Blob|File)/.test(hook)) bad.push('useFormDraft.js: ไม่ได้กัน Blob/File ออกจากร่าง');
+  /* 🔴 ต้องมีวันหมดอายุ — ร่างข้ามกะไม่ควรเด้งมาถามอีก */
+  if (!/ttlMs/.test(hook)) bad.push('useFormDraft.js: ไม่มี ttl ให้ร่างหมดอายุ');
+
+  if (!/export default function DraftBar/.test(readFileSync(join(ROOT, 'src/components/DraftBar.jsx'), 'utf8')))
+    bad.push('components/DraftBar.jsx: ไม่ใช่ component DraftBar');
+
+  /* ② หน้าไหนที่ผูกร่างแล้ว ต้องใช้แถบกลาง ไม่วาดเอง + ต้องล้างร่างหลังบันทึก */
+  const pages = walk(join(ROOT, 'src'), ['.jsx']).filter(f => !/components[/\\]DraftBar\.jsx$/.test(f));
+  for (const f of pages) {
+    const src = stripComments(readFileSync(f, 'utf8'));
+    if (!/useFormDraft\s*\(/.test(src)) {
+      /* ยังไม่ผูก = ห้ามเขียนกลไกร่างเองแข่ง */
+      if (/localStorage\.setItem\(\s*['"`][^'"`]*draft/i.test(src))
+        bad.push(`${relative(ROOT, f)}: เขียนร่างลง localStorage เอง — ต้องใช้ useFormDraft`);
+      continue;
+    }
+    if (!/<DraftBar\b/.test(src))
+      bad.push(`${relative(ROOT, f)}: เรียก useFormDraft แต่ไม่มี <DraftBar> — คนจะไม่รู้ว่ามีร่างให้กู้`);
+    if (!/\.clear\(\)/.test(src))
+      bad.push(`${relative(ROOT, f)}: ไม่เรียก draft.clear() — บันทึกลงฐานแล้วร่างยังค้าง เด้งถามซ้ำรอบหน้า`);
+    /* 🔴 ต้องมี skip กันแถบเด้งตอนยังไม่แตะอะไร (ค่า prefill ไม่ใช่ของที่คนกรอกค้าง) */
+    if (!/skip:/.test(src))
+      bad.push(`${relative(ROOT, f)}: useFormDraft ไม่ได้ส่ง skip — ค่า prefill จะทำให้แถบเด้งทุกครั้งที่เปิดฟอร์ม`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านร่างฟอร์มพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ร่างเก็บผ่าน `utils/useFormDraft.js` + แถบ `components/DraftBar.jsx` เท่านั้น\n'
+    + '   🔴 localStorage เป็นของ "ต่อเครื่องต่อคน" — ห้ามใช้แทนการบันทึกลง DB\n'
+    + '   📄 docs/UI-CONVENTIONS.md §6.47\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ✍️ mo-sign-ink-equal — ช่องลายเซ็นใบ MO ฟอร์ม MTN ต้องมี "ที่เซ็น" เท่ากันทุกช่อง (30/11)
+
+   เคสจริง: user ส่งรูปใบที่ปริ้นจริง O-MTN.2026/11-8 *"ตรวจสอบขนาดช่องลายเซ็นหน่อย
+   ไม่เท่ากันเลย"* — วัดจากใบพิมพ์จริง 8 ช่อง: ที่เซ็น 18-75px (ต่าง 4 เท่า)
+   ต้นเหตุ: ช่องเซ็นไม่มีขนาดของตัวเอง (.sgb absolute + .sgi กินที่ที่เหลือ)
+   ⇒ ความสูงมาจาก "เซลล์เนื้อหาข้างๆ" ⇒ ครึ่งล่างเหลือ 18px = ลายเซ็นทับเส้นประ
+
+   กฎ: .sgi ต้องมี min-height ≥ SG_INK_MIN · และตัวดันความสูงเซลล์ (.sgsp) ต้อง
+       ≥ ที่เซ็น + ความสูงข้อความ 3 บรรทัด (หัวข้อ 15 + ชื่อ 14 + วันที่ 13 = 42px)
+       ไม่งั้นเซลล์เตี้ยกว่าเนื้อใน = ลายเซ็นล้นกรอบ / ถูกบีบกลับไปเท่าเดิม
+   🔴 ลด .sgsp โดยไม่ลด min-height ตาม = ด่านนี้ล่ม (ตั้งใจ)
+   📄 docs/modules/mtn-work-order.md §ช่องลายเซ็นบนใบพิมพ์
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-sign-ink-equal — ที่เซ็นบนใบ MO (MTN) เท่ากันทุกช่อง + เซลล์สูงพอ', () => {
+  const SG_INK_MIN = 40;     // px — ที่ว่างให้เซ็นขั้นต่ำของทุกช่อง
+  const SG_TEXT_H = 42;      // px — หัวข้อ + ชื่อ + วันที่ (วัดจากใบพิมพ์จริง)
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  const ink = /\.sgi\{[^}]*min-height:(\d+)px/.exec(src);
+  if (!ink) bad.push('หา .sgi{...min-height:Npx} ไม่เจอ — ที่เซ็นกลับไปไม่มีขั้นต่ำแล้ว');
+  else if (Number(ink[1]) < SG_INK_MIN)
+    bad.push(`.sgi min-height = ${ink[1]}px (ต่ำกว่าขั้นต่ำ ${SG_INK_MIN}px) — ลายเซ็นจะถูกบีบทับเส้นประเหมือนเดิม`);
+
+  /* ตัวดันความสูงเซลล์: ช่องธรรมดา / ช่องที่มีหมายเหตุ (1 บรรทัดเพิ่ม) */
+  const sp = /height:\$\{note \? (\d+) : (\d+)\}px/.exec(src);
+  if (!sp) bad.push('หาตัวดันความสูงช่องเซ็น (.sgsp height) ไม่เจอ');
+  else {
+    const need = (Number(ink?.[1]) || SG_INK_MIN) + SG_TEXT_H;
+    if (Number(sp[2]) < need) bad.push(`.sgsp ช่องปกติ = ${sp[2]}px แต่ต้อง ≥ ${need}px (ที่เซ็น ${ink?.[1]} + ข้อความ ${SG_TEXT_H})`);
+    if (Number(sp[1]) < need + 8) bad.push(`.sgsp ช่องมีหมายเหตุ = ${sp[1]}px แต่ต้อง ≥ ${need + 8}px (มีอีก 1 บรรทัด)`);
+  }
+
+  /* เซลล์เนื้อหาที่อยู่แถวเดียวกับ 2 ช่องเซ็นบนสุด = ตัวกำหนดความสูงของมัน */
+  const row1 = /width:62%;height:(\d+)px/.exec(src);
+  if (row1 && Number(row1[1]) > (Number(ink?.[1]) || SG_INK_MIN) + SG_TEXT_H)
+    bad.push(`เซลล์รายละเอียดผู้แจ้งสูง ${row1[1]}px — ดัน 2 ช่องเซ็นบนให้ที่เซ็นมากกว่าช่องอื่น (ต้องเท่า .sgsp)`);
+
+  /* ✍️ ช่องผู้แจ้งต้องมีค่าสำรอง — ส่ง null = โปรไฟล์ว่างแล้วช่องว่างถาวร (เคส O-MTN.2026/11-8) */
+  if (/sgn\(o\.reported_by_uid \|\| o\.reporter_prod_uid, null\)/.test(src))
+    bad.push('ช่อง "ผู้ออก M/O" ส่งลายเซ็นสำรองเป็น null — ผู้แจ้งที่ไม่มีลายเซ็นในโปรไฟล์จะได้ช่องว่างถาวร (ใช้ o.reporter_sign)');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านช่องลายเซ็นใบ MO พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ทุกช่องเซ็นบนใบ FM-MTN-006 ต้องมีที่เซ็นเท่ากัน (≥ 40px) · วัดซ้ำได้ด้วย audit/printsweep.mjs\n'
+    + '   📄 docs/modules/mtn-work-order.md §ช่องลายเซ็นบนใบพิมพ์\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ✍️ mo-accept-uid-self-only — uid ของช่องเซ็นที่กรอกชื่อได้ ต้องเป็นของ "คนที่กดเอง" (01/12)
+
+   ออดิททั้งฐาน 01/12: ช่อง "ผู้รับ MO" บนใบพิมพ์ FM-MTN-006 ว่าง 15 ใบ — ไม่ผูกบัญชีทั้ง 15
+   (`accepted_by_uid` null ทุกใบ) ทั้งที่ช่องกรอกเป็น PersonSelect อยู่แล้ว เพราะตัวรับค่า
+   หยิบแค่ `res.name` ทิ้ง `res.uid` ⇒ ไม่มี uid = `signUrlOf()` หาลายเซ็นไม่เจอตลอดกาล
+
+   🔴 ทางแก้ที่ **ผิด** และห้ามทำ: `onChange={res => { set('accepted_by', res.name); set('accepted_by_uid', res.uid) }}`
+      picker เลือกชื่อใครก็ได้ ⇒ ใบพิมพ์จะวาดลายเซ็นโปรไฟล์ของคนที่ไม่ได้กดอะไรเลย
+      = ลายเซ็นปลอมบนเอกสารควบคุม (กฎเดียวกับที่ห้าม stamp เวลาเซ็นตอนพิมพ์ชื่อผู้จัดการ)
+   ⇒ ต้องผ่าน `signerUidIfSelf()` (`utils/mtnStepPerm.js`) ที่เดียว
+   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-accept-uid-self-only — ห้าม stamp uid ของคนที่ไม่ได้กดเอง', () => {
+  const page = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const util = readFileSync(ROOT + '/src/utils/mtnStepPerm.js', 'utf8');
+  const bad = [];
+
+  if (!/export function signerUidIfSelf/.test(util))
+    bad.push('ไม่มี signerUidIfSelf() ใน mtnStepPerm.js — กฎ "uid ต้องเป็นของคนที่กด" หายไปแล้ว');
+  if (!/signerUidIfSelf\(f\.accepted_by/.test(page))
+    bad.push('ขั้นรับงานไม่ได้ stamp accepted_by_uid ผ่าน signerUidIfSelf — ช่อง "ผู้รับ MO" จะว่างเหมือนเดิม');
+
+  /* 🔴 ห้ามหยิบ uid จาก picker มาใส่ช่องเซ็นตรงๆ (ทุกช่อง ไม่ใช่แค่ accepted_by) */
+  const raw = page.match(/set\('\w*_?uid',\s*res\.uid\)/g) || [];
+  if (raw.length) bad.push(`หยิบ res.uid จาก picker มาใส่ช่องเซ็นตรงๆ ${raw.length} จุด (${raw.join(' · ')}) — ต้องผ่าน signerUidIfSelf()`);
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่าน uid ของช่องเซ็นพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ลายเซ็นบนใบ = หลักฐานว่า "คนนี้กดจริง" — uid ของคนที่ไม่ได้กด ห้ามขึ้นใบ\n'
+    + '   📄 docs/modules/mtn-work-order.md §ออดิท "ช่องเซ็นว่าง" ทั้งฐาน\n');
+});
+
+/* ── 🧲 plan-timeline-never-silent (01/12 · user "ขยับจัดแผนแบบ drag&drop ไม่เห็นได้เลย") ──
+   ไทม์ไลน์ลากสลับลำดับใน `/production-plan?tab=lots` เดิมเรนเดอร์ด้วย
+     {rec.rows.length > 0 && frame.startMs && ( …การ์ด… )}
+   ⇒ ไม่เข้าเงื่อนไข = **การ์ดทั้งใบหายไปโดยไม่มีข้อความ**
+   เคสจริง: ล็อตล่าสุดในระบบ 27/11 แต่เปิดหน้าวันที่ 01/12 ⇒ `rec.rows` ว่าง ⇒ จอว่าง
+   ⇒ คนเข้าใจว่า **ระบบไม่มีฟีเจอร์ลาก** ทั้งที่มีมานานแล้ว
+   (กฎความซื่อสัตย์ของจอ: ข้อมูลไม่พอ **ต้องเขียนบนจอ · ห้ามซ่อนแผง**) */
+test('🛡️ plan-timeline-never-silent — วาดไทม์ไลน์จัดแผนไม่ได้ ต้องบอกเหตุผล ห้ามซ่อนเงียบ', () => {
+  const rel = 'src/components/ProdLotPlanner.jsx';
+  const code = stripComments(readSrc(rel));
+  /* ต้องมีสาขา "วาดไม่ได้" คู่กับสาขาที่วาดได้ */
+  assert.match(code, /!\(rec\.rows\.length > 0 && frame\.startMs\)/,
+    `\n\n❌ ${rel} ไม่มีสาขา "วาดไทม์ไลน์ไม่ได้" — การ์ดจะหายเงียบเมื่อไม่มีล็อต/ไม่มีกรอบกะ\n`
+    + '   (user 01/12 เข้าใจว่าระบบไม่มีฟีเจอร์ลาก ทั้งที่มีอยู่แล้ว)\n');
+  /* และต้องแยกเหตุผล 2 แบบ ไม่ใช่ข้อความเดียวคลุม */
+  assert.match(code, /ยังไม่มีล็อตในขอบเขตนี้/, `\n\n❌ ${rel} ไม่ได้บอกเคส "ไม่มีล็อต"\n`);
+  assert.match(code, /คิดกรอบกะของขอบเขตนี้ไม่ได้/, `\n\n❌ ${rel} ไม่ได้บอกเคส "ไม่มีกรอบกะ"\n`);
+});
+
+/* ── 🧲 plan-pin-base-single-entry (01/12 · user เลือกแบบ ค "ลากตามเวลาจริง + ข้ามกะ/ข้ามวัน") ──
+   `production_plan_lots.start_offset_min` = **นาทีจากต้นกะของล็อตตัวเอง** ไม่ใช่จากต้นกรอบที่ดู
+   กับดัก: หน้าไหนอ่าน `lot.start_offset_min` แล้วบวกกับ `startMs` ของกรอบเอง จะได้เวลาถูก
+   เฉพาะตอนเปิดหน้าวันเดียวกับกะนั้น — เปิดวันอื่น (กรอบเริ่มคนละจุด) กล่องที่ตรึงไว้
+   **เดินหนีไปวางผิดเวลาเงียบๆ** โดยที่หน้าตายังดูปกติทุกอย่าง
+   ⇒ เจ้าของกฎ = `src/utils/planTimeline.js` (`pinnedOffsetMin` · `makePinBase` · `pinLotToSeg`)
+      หน้าอื่นส่ง `pinBase` เข้า `layoutLots` เท่านั้น ห้ามอ่านช่องนี้เอง */
+test('🛡️ plan-pin-base-single-entry — "นาทีที่ตรึงไว้" อ่านผ่านของกลางเท่านั้น', () => {
+  const owner = 'src/utils/planTimeline.js';
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => relative(ROOT, f).split('\\').join('/') !== owner);
+  const bad = [];
+  for (const f of files) {
+    const code = stripComments(readFileSync(f, 'utf8'));
+    /* `.start_offset_min` = อ่านจากอ็อบเจกต์ล็อต · สตริงใน select (`'…start_offset_min'`) ไม่เข้าข่าย */
+    if (/\.start_offset_min\b/.test(code)) bad.push(relative(ROOT, f).split('\\').join('/'));
+  }
+  assert.deepEqual(bad, [],
+    `\n\n❌ อ่าน \`.start_offset_min\` เองใน: ${bad.join(', ')}\n`
+    + `   กฎ: นาทีที่ตรึงไว้นับจาก **ต้นกะของล็อตเอง** ⇒ ต้องผ่าน \`${owner}\`\n`
+    + '   (`pinnedOffsetMin()` อ่านค่า · `makePinBase()` หาต้นกะ · `pinLotToSeg()` ตรึง/ย้ายกะ)\n'
+    + '   บวกกับต้นกรอบที่กำลังดูเอง = เปิดหน้าคนละวันแล้วกล่องที่ตรึงไว้วางผิดเวลาเงียบๆ\n');
+});
+
+/* ตรึงเวลาแล้วชน/หาต้นกะไม่เจอ = แผนที่เป็นไปไม่ได้ ⇒ จอต้องเขียนบอก ห้ามเก็บไว้ใน tooltip */
+test('🛡️ plan-pin-conflict-visible — ล็อตที่ตรึงแล้วชน/กำพร้า ต้องขึ้นบนจอ', () => {
+  const rel = 'src/components/PlanTimeline.jsx';
+  const code = stripComments(readSrc(rel));
+  for (const k of ['pinOverlapCount', 'pinOrphanCount', 'pinnedCount']) {
+    assert.ok(code.includes(`lay.${k}`),
+      `\n\n❌ ${rel} ไม่ได้เขียน \`lay.${k}\` บนจอ\n`
+      + '   กฎ: ตรึงเวลาแล้วชนใบก่อนหน้า = เครื่องทำพร้อมกันไม่ได้ · ตรึงกับกะนอกกรอบ = ระบบคิดให้แทน\n'
+      + '   ทั้ง 2 อย่างเปลี่ยนความหมายของแผน ⇒ ต้องอยู่บนจอ (กฎความซื่อสัตย์ของจอ)\n');
+  }
+});
+
+/* ── 🛡️ snapshot ที่ 4: ตรึงคำตัดสินของทะเบียนประเภทลงรายแถว (2026-12-01) ────────────────
+   ที่มา: ไล่ทั้งระบบตามคำสั่ง user ("ยังมีที่ไหนคิดย้อนหลังไม่ได้อีก") แล้วพบตัวใหญ่สุด —
+     `dr_downtime_types` 92 แถว **แก้ 63 แถวใน 90 วัน** · `dr_defect_types` 32 แถว **แก้ 27**
+     แต่ใบ downtime/ของเสียไม่เก็บคำตัดสินของวันนั้น ⇒ **%A/%Q ของกะที่ปิดแล้วขยับเงียบ**
+     (วัดจริง: แก้ 15 ชนิดช่วง 16-18/11 กระทบ downtime ของกะเก่า 3,604 แถว)
+   2 ด่านล่างกันไว้ 2 ชั้น: ① คิวรีต้องดึงคอลัมน์ที่ตรึงมา ② ห้ามอ่านทะเบียนสดตรงๆ ในหน้า */
+
+/* 🧹 ลอกคอมเมนต์อีกชั้น (คงเลขบรรทัด) — `stripComments` ตัวกลางเสีย state ได้ถ้าไฟล์มี
+   regex literal / ข้อความ JSX ที่มี quote เดี่ยว ⇒ คอมเมนต์บางก้อนรอด แล้วด่านไปจับ
+   "ประโยคที่พูดถึงคิวรี" แทนตัวคิวรีจริง (เจอจริง: DeptDashboard.jsx:730 ที่เป็นคอมเมนต์) */
+const deComment = (code) => code
+  .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+  .replace(/\/\/[^\n]*/g, (m) => ' '.repeat(m.length));
+
+test('🛡️ type-freeze-cols — คิวรีที่ขอ category/excl_from_q จากทะเบียน ต้องดึงคอลัมน์ที่ตรึงมาด้วย', () => {
+  /* ยกเว้นรายไฟล์ + ข้อความใน select — ต้องเขียนเหตุผลทุกตัว */
+  const ALLOW = {};
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/oee.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    const checks = [
+      [/dr_downtime_types\([^)]*\b(category|planned_cap_min)\b/g, 'dt_category', 'dt_category, dt_planned_cap_min'],
+      [/dr_defect_types\([^)]*\bexcl_from_q\b/g,                  'excl_from_q', 'excl_from_q'],
+    ];
+    for (const [re, need, fix] of checks) {
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(code))) {
+        /* ดูย้อนขึ้นไปจากจุด embed จนถึงต้นรายการคอลัมน์ — `select('*, …)` ได้คอลัมน์พวกนี้มาเองแล้ว */
+        const head = code.slice(Math.max(0, m.index - 600), m.index);
+        const startsStar = /[('`]\s*\*\s*,[^'`)]*$/.test(head);
+        if (startsStar) continue;
+        if (head.includes(need)) continue;
+        const line = code.slice(0, m.index).split('\n').length;
+        const key = `${rel}:${line}`;
+        if ((ALLOW[rel] || []).some(([snip]) => head.includes(snip))) continue;
+        bad.push(`${key}  (ขาด ${fix})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ คิวรีด้านล่างขอ `category`/`planned_cap_min`/`excl_from_q` จากทะเบียน แต่ไม่ได้ดึงคอลัมน์ที่ตรึงไว้มา\n'
+    + '   ทำไมห้าม: ไม่ดึงมา = อ่านทะเบียน "วันนี้" ⇒ แก้ทะเบียนทีหลัง แล้ว %A/%Q ของกะที่ปิดแล้วขยับเงียบ\n'
+    + '            (วัดจริง 16-18/11: แก้ 15 ชนิด กระทบ downtime ของกะเก่า 3,604 แถว · +198 กะที่ %A เปลี่ยน)\n'
+    + '   แก้ยังไง: ต่อคอลัมน์ที่ตรึงไว้เข้าไปใน select (ก่อน embed ก็ได้) —\n'
+    + '            .select(`session_id, duration_min, ${DT_FREEZE_COLS}, dr_downtime_types(category, planned_cap_min)`)\n'
+    + '            .select(`session_id, qty_ng, ${DFT_FREEZE_COLS}, dr_defect_types(excl_from_q)`)\n'
+    + '            (`select(\'*, …\')` ไม่ต้องต่อ — ได้มาเองแล้ว) · กฎเต็ม: oee.js §snapshot ที่ 4\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+test('🛡️ dt-category-single-entry — ห้ามอ่านหมวด/ธงจากทะเบียนสดตรงๆ ในหน้า (ต้องผ่าน oee.js)', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/oee.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    for (const re of [
+      /dr_downtime_types\s*\??\s*\.\s*(category|planned_cap_min)\b/g,
+      /dr_defect_types\s*\??\s*\.\s*excl_from_q\b/g,
+    ]) {
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(code))) bad.push(`${rel}:${code.slice(0, m.index).split('\n').length}`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์ด้านล่างอ่านหมวด downtime / ธงงานทดลอง จาก **ทะเบียนสด** ตรงๆ\n'
+    + '   ทำไมห้าม: ค่าที่ตรึงไว้ตอนปิดกะ (`dt_category` · `dt_planned_cap_min` · `excl_from_q`) จะถูกข้าม\n'
+    + '            ⇒ จอนี้ตอบคนละเลขกับจอที่อ่านผ่านของกลาง บนข้อมูลชุดเดียวกัน\n'
+    + '   แก้ยังไง: `dtCategoryOf(d)` · `dtPlannedCapOf(d)` · `exclFromQOf(d)` / `isTrialDefect(d)` / `trialState(d)`\n'
+    + '            จาก `utils/oee` (oee.js §snapshot ที่ 4) — ค่าที่ตรึงชนะทะเบียนสดเสมอ\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* 🔧 ใบช่าง ≠ ใบพนักงาน (01/12 · utils/amChecker.js) — ทุกจุดที่ตัดสิน "กะนี้พนักงานตรวจ AM เครื่องนี้แล้ว"
+   ต้องตัดใบ `am_part='tech'` ออก ไม่งั้นช่างตรวจ 2 ข้อ = เครื่องขึ้นเขียวทั้งที่พนักงานยังไม่ได้ตรวจ 13 ข้อ */
+test('🛡️ am-tech-insp-excluded — ตัวตัดสินใบ AM ของกะ กรองใบช่างออก', () => {
+  const files = {
+    'src/lib/dailyAmBoard.js': /isTechInsp\(i\)/,
+    'src/lib/amMonthly.js': /isTechInsp\(i\)/,
+    'src/pages/PMCheckData.jsx': /isTechInsp\(i\)/,
+    'supabase/functions/pm-daily-scan/index.ts': /am_part === 'tech'/,
+  };
+  for (const [f, re] of Object.entries(files)) {
+    const src = stripComments(readSrc(f));
+    assert.match(src, re, `\n\n❌ ${f} ไม่กรองใบช่าง (am_part='tech') ออกจาก "พนักงานตรวจแล้ว" — ดู src/utils/amChecker.js\n`);
+  }
+  const board = stripComments(readFileSync(join(ROOT, 'src/lib/dailyAmBoard.js'), 'utf8'));
+  assert.match(board, /applyTechPending\(resultByJig/, '\n\n❌ loadDailyAm ไม่ใส่ข้อช่างค้าง — เครื่องขึ้นครบทั้งที่ช่างยังไม่ตรวจ\n');
+  // 🔔 02/12 — ตัวเตือนข้อช่างค้างต้องตัดสินด้วย techAlertSplit (สำเนาใน amRun.js · parity test) และยิงเรื่อง am_tech_pending ในแอปเท่านั้น
+  const scan = stripComments(readFileSync(join(ROOT, 'supabase/functions/pm-daily-scan/index.ts'), 'utf8'));
+  assert.match(scan, /techAlertSplit\(/, '\n\n❌ pm-daily-scan ไม่ได้ใช้ techAlertSplit ตัดสินข้อช่างค้าง — กติกาจะเพี้ยนจากจอ\n');
+  assert.match(scan, /event: 'am_tech_pending'[\s\S]{0,200}send-event-notification|EVENT_URL/, '\n\n❌ เตือนข้อช่างค้างต้องผ่าน send-event-notification (ในแอป)\n');
+});
+
+/* ── 🛡️ snapshot ที่ 5: สังกัด ณ วันที่เช็คชื่อ (2026-12-02) ──────────────────────────────
+   วัดจาก `audit_log` 90 วัน: ย้ายสังกัดพนักงาน **387 คนจาก 421 · 757 ครั้ง**
+   (เปลี่ยนไลน์ 257 · โหนดผัง 469 · ทีม 110 · ส่วนงาน 56) — `daily_production_logs`
+   เก็บแค่ `employee_id` ⇒ สรุป "ย้อนหลังรายหน่วย" join ทะเบียนวันนี้ ⇒ ยอดเดือนก่อนย้ายตามคนไป
+   ⇒ ตรึง `emp_section`/`emp_team`/`emp_line_id`/`emp_org_node_id` ลงแถว (utils/checkinUnit.js) */
+
+test('🛡️ checkin-unit-cols — คิวรีเช็คชื่อที่ขอสังกัดจาก employees ต้องดึงคอลัมน์ที่ตรึงมาด้วย', () => {
+  /* ยกเว้นรายไฟล์ + ข้อความใน select — ต้องเขียนเหตุผลทุกตัว
+     🔴 ยกเว้นได้เฉพาะคิวรี "วันเดียว/วันนี้" (สังกัดวันนี้ = สังกัดตอนนั้นอยู่แล้ว)
+        คิวรีที่มีช่วงวัน (`gte`/`lte` work_date) ยกเว้นไม่ได้เด็ดขาด */
+  const ALLOW = {
+    'src/pages/DeptHub.jsx': [["select('id, employees!inner(line_id)'", 'นับหัวคนของวันนี้ (head:true) — กรองด้วย line_id ฝั่ง DB · วันเดียว ไม่ใช่สรุปย้อนหลัง']],
+    'src/pages/Management.jsx': [
+      ["eq('work_date', today)", 'บอร์ดจัดคนของวันนี้ — สังกัดวันนี้คือสังกัดตอนนั้น'],
+    ],
+    'src/pages/MorningMeeting.jsx': [["select('employee_id, is_present, leave_type, shift, employees(line_id)'", 'ประชุมเช้า = ของวันนี้วันเดียว']],
+  };
+  /* รูปของ embed เท่านั้น: `employees(` / `employees!inner(` — ไม่ใช่ `row.employees?.line_id` ในโค้ด */
+  const UNIT_FIELDS = /employees(?:!inner)?\(\s*[^)]*\b(?:section|team|line_id|org_node_id)\b/;
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/utils/checkinUnit.js') continue;   // ตัวนิยามกฎเอง
+    const code = deComment(stripComments(readFileSync(file, 'utf8')));
+    const re = /from\(\s*'daily_production_logs'\s*\)/g;
+    let m;
+    while ((m = re.exec(code))) {
+      /* หน้าต่าง = ตั้งแต่ from(...) ถึง from( ตัวถัดไป (ไม่ให้ไหลไปจับ select ของคิวรีข้างล่าง) */
+      const raw = code.slice(m.index + 1, m.index + 700);
+      const nextFrom = raw.indexOf(".from('");
+      const win = nextFrom >= 0 ? raw.slice(0, nextFrom) : raw;
+      if (!UNIT_FIELDS.test(win)) continue;               // ไม่ได้ขอสังกัดมา = ไม่เกี่ยว
+      if (/[('`]\s*\*\s*,/.test(win)) continue;           // select('*, …') ได้มาเองแล้ว
+      if (win.includes('emp_section') || win.includes('CHECKIN_UNIT_COLS')) continue;
+      const line = code.slice(0, m.index).split('\n').length;
+      if ((ALLOW[rel] || []).some(([snip]) => win.includes(snip))) continue;
+      bad.push(`${rel}:${line}`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ คิวรี `daily_production_logs` ด้านล่างขอสังกัด (section/team/line_id/org_node_id) จาก `employees`\n'
+    + '   แต่ไม่ได้ดึงคอลัมน์ที่ตรึงไว้บนแถวมาด้วย\n'
+    + '   ทำไมห้าม: ไม่ดึงมา = อ่านสังกัด "วันนี้" ⇒ ย้ายคน 1 คน ยอดคนมา/OT/PPE ของเดือนก่อนย้ายตามไปทั้งก้อน\n'
+    + '            (วัดจริง 90 วัน: ย้ายสังกัด 387 คนจาก 421 รวม 757 ครั้ง)\n'
+    + '   แก้ยังไง: ต่อ `${CHECKIN_UNIT_COLS}` ใน select แล้วอ่านผ่าน logSectionOf / logTeamOf /\n'
+    + '            logLineIdOf / logOrgNodeOf (`utils/checkinUnit.js`) — ค่าที่ตรึงชนะทะเบียนสด\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* 🛡️ obeya-ot-cost-scoped-attend (2026-12-02)
+   user ทัก *"OT ที่สรุป บางวันดูเยอะจนตกใจ"* — ขอบเขตย่อย (CC/ส่วนงาน) นับแถวเช็คชื่อที่ไม่ระบุจุดงาน (10–40% ของคน OT/วัน)
+   เข้าทุกหน่วย เพราะ `fAttend` ตั้งใจคงแถวไม่รู้ไลน์ไว้ให้แกน S/M ⇒ แกน C (เงิน) ต้องใช้ชุดที่ตัดแถวไม่รู้ไลน์ (`fAttendC`/`yAttendC`)
+   แล้วเขียนบนจอว่าตัดกี่คน-วัน · ใช้ชุดของ S/M กับเงิน = หน่วยเล็กโชว์ OT ของทั้งโรงงานเงียบๆ (📄 docs/modules/obeya.md §ค่า OT รอบ 2) */
+test('🛡️ obeya-ot-cost-scoped-attend — แกน C ของ SQDCM ต้องคิดค่า OT จากแถวเช็คชื่อที่ตัดแถวไม่รู้ไลน์แล้ว', () => {
+  const code = stripComments(readFileSync(join(ROOT, 'src/components/ObeyaSqdcmBoard.jsx'), 'utf8'));
+  assert.match(code, /otCostOf\(\s*\{\s*logs:\s*fAttendC\b/, 'otCostOf ต้องรับ logs: fAttendC (ไม่ใช่ fAttend)');
+  assert.match(code, /otCostYearRows\(\s*yAttendC\b/, 'otCostYearRows ต้องรับ yAttendC (ไม่ใช่ yAttend)');
+  assert.doesNotMatch(code, /otCostOf\(\s*\{\s*logs:\s*fAttend\b[^C]/, 'ห้ามคิดเงิน OT จาก fAttend ตรงๆ');
+  assert.match(code, /ไม่ระบุจุดงาน[^\n]*ไม่ได้นับ/, 'ต้องเขียนบนจอว่าตัดแถวไม่ระบุจุดงานกี่คน-วัน');
+});
+
+
+/* 🛡️ read-fail-before-write (refactor รอบ A · 2026-12-04)
+   คลาสบั๊ก: "อ่านพลาด/คำตอบเก่ามาช้า ⇒ รายการบนจอว่างหรือเป็นของวัน/กะ/แผนกอื่น ⇒ ปุ่มบันทึกเขียน/ลบตามนั้น"
+   (กฎเหล็กการเขียน DB ข้อ 4 + 12 — การเขียนเช็ค error ครบแล้ว แต่การอ่านที่ตัดสินการเขียนยังเงียบ)
+   6 จุดที่ปิดแล้ว — ด่านนี้ตรึงไว้ไม่ให้ถอยกลับ:
+   1. Checkin จองรถ OT — โหลดไม่ได้ = ไม่ติ๊กใคร ⇒ บันทึก = ยกเลิกจองทุกคนบนจอ
+   2. PMSetup — โหลดจุดตรวจไม่ได้/แผนกก่อนหน้ามาช้า ⇒ บันทึก = ลบจุดตรวจเดิมทั้งชุด (+ ผลตรวจ CASCADE)
+   3. DailyReport ปฏิเสธปิดกะ — เช็ค "กะถัดไปรับยอดยกแล้ว" อ่านพลาดแล้วปล่อยผ่าน ⇒ ยอดยกซ้ำ
+   4. Management — คนของกะก่อนหน้ามาทับผัง ⇒ ลากจัดคน = เขียน assigned_line ผิดกะ
+   5. Report ใบบันทึกการมาทำงาน — batch อ่านพลาด ⇒ วันมา/ลา/OT หายจากใบค่าแรงเงียบๆ
+   6. MtnRepair เปลี่ยนชื่อในทะเบียน — นับใบปลายทางพลาด = 0 ใบ ⇒ ทะเบียนเปลี่ยน ใบเก่าค้างชื่อเดิม */
+test('🛡️ read-fail-before-write — การอ่านที่ตัดสินการเขียน ต้องเช็ค error + กันคำตอบเก่า (6 จุด รอบ A)', () => {
+  const rd = p => stripComments(readSrc(p));
+  const ck = rd('src/pages/Checkin.jsx');
+  assert.match(ck, /const \{ data, error \} = await supabase\.from\('ot_night_bookings'\)\.select\('employee_id, task_type_id, ot_period'\)/, 'Checkin: อ่านการจองเดิมต้องรับ error');
+  assert.match(ck, /reqId !== otBookReqRef\.current/, 'Checkin: ต้องทิ้งคำตอบของวัน/กะก่อนหน้า');
+  assert.match(ck, /if \(otBookLoadErr \|\| !otBookLoadedKey\)/, 'Checkin: โหลดไม่ได้ต้องบล็อกบันทึก');
+  assert.match(ck, /disabled=\{otBookSaving \|\| otBookLoading \|\| !!otBookLoadErr/, 'Checkin: ปุ่มบันทึกต้องปิดระหว่างโหลด/โหลดพลาด');
+
+  const pm = rd('src/pages/PMSetup.jsx');
+  assert.match(pm, /const \{ data: cps, error: cpErr \} = cl/, 'PMSetup: อ่านจุดตรวจต้องรับ error');
+  assert.match(pm, /reqId !== editLoadReqRef\.current/, 'PMSetup: ต้องทิ้งคำตอบของเครื่อง/แผนกก่อนหน้า');
+  assert.match(pm, /if \(editJig\?\.id && cpLoadErr\)/, 'PMSetup: โหลดจุดตรวจไม่ได้ต้องบล็อกบันทึก');
+  assert.match(pm, /editLoadedKey !== viewKey\(editJig\.id, department\)/, 'PMSetup: ชุดที่โหลดต้องตรงเครื่อง/แผนกที่เลือกก่อนบันทึก');
+
+  const dr = rd('src/pages/DailyReport.jsx');
+  assert.match(dr, /const \{ data: alreadyImported, error: impErr \}[\s\S]{0,200}?if \(impErr\)/, 'DailyReport: เช็คยอดยกก่อนปฏิเสธต้องบล็อกเมื่ออ่านพลาด');
+
+  const mg = rd('src/pages/Management.jsx');
+  for (const r of ['dataReqRef', 'setupReqRef', 'prodReqRef'])
+    assert.match(mg, new RegExp(`const reqId = \\+\\+${r}\\.current`), `Management: ${r} ต้องกันคำตอบเก่า`);
+  assert.match(mg, /if \(reqId !== dataReqRef\.current\) return;\s*setPpeAlerts/, 'Management: เช็ค request ก่อน set คน/PPE');
+  assert.match(mg, /Object\.values\(loadErrs\)\.some\(Boolean\)/, 'Management: อ่านพลาดต้องเขียนบนจอ');
+
+  const rp = stripComments(readReport());
+  assert.match(rp, /if \(batchErrs\.length\) \{\s*setEmpRows\(\[\]\)/, 'Report: batch อ่านพลาดต้องไม่ออกใบ');
+  assert.match(rp, /logTrunc/, 'Report: อ่านเกินเพดานต้องนับเป็นพลาด');
+
+  const mt = rd('src/pages/MtnRepair.jsx');
+  assert.match(mt, /targets = await loadRenameTargets\(col, ov\);[\s\S]{0,400}?if \(!await updRow\(table, it\.id/, 'MtnRepair: ต้องนับใบปลายทางก่อนเปลี่ยนชื่อในทะเบียน');
+  assert.match(mt, /if \(r\.error\) return \{ rows: \[\], error: r\.error \}/, 'MtnRepair: นับไม่ได้ = error (fail-closed)');
+});
+
+/* 🛡️ work-date-helper-single-def (refactor รอบ B · 2026-12-04)
+   สูตรวันที่งาน/กะ/วันที่ถูกก๊อปนิยามซ้ำในหน้า ~40 ไฟล์ (คอมเมนต์ในไฟล์หนึ่งเขียนไว้ว่า
+   "ยังไม่มี util กลางของ getWorkDate — ทุกหน้าประกาศเองเหมือนกันหมด" ทั้งที่มีแล้ว) ⇒ แก้กฎ 08:00 ที่เดียวไม่ได้
+   รอบ B ย้าย 45 จุดไปเรียก `utils/workDate.js` (เทียบผลทุกตัวกับของกลางบน 288 เวลา × 3 timezone ก่อนแทน)
+   ด่านนี้กันการ "ประกาศชื่อเดียวกับของกลางซ้ำ" ในไฟล์อื่น — ชื่ออื่น (todayStr/ymd/dayAdd …) ยังไม่ครอบ */
+test('🛡️ work-date-helper-single-def — ห้ามประกาศ getWorkDate/getCurrentShift/localDateStr/addDaysStr ซ้ำนอก utils/workDate.js', () => {
+  const ALLOW = {
+    'src/pages/FactoryMap.jsx': 'loop อื่นจองไฟล์อยู่ตอนกวาดรอบ B (04/12) — ยกเลิกยกเว้นเมื่อกวาดไฟล์นี้',
+    'src/utils/monitoringSheet.js': 'ตั้งใจต่าง: อ่านไม่ออก = คืนค่าเดิม (หัวคอลัมน์ Excel ที่ไม่ใช่วันที่) ไม่ใช่ null',
+  };
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel === 'src/utils/workDate.js' || ALLOW[rel]) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    const m = code.match(/\b(?:function|const|let|var)\s+(getWorkDate|getCurrentShift|localDateStr|addDaysStr)\b(?!\s*,)/);
+    if (m) bad.push(`${rel} → ${m[1]}`);
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ ไฟล์ด้านล่างประกาศฟังก์ชันวันที่/กะเอง ชื่อเดียวกับของกลาง\n'
+    + '   ทำไมห้าม: สูตร 08:00/20:00 กระจายหลายสำเนา = แก้กฎวันทำงานที่เดียวไม่ได้ (เคยก๊อปไว้ ~40 ไฟล์)\n'
+    + '   แก้ยังไง: import { getWorkDate, getCurrentShift, localDateStr, addDaysStr } from \'../utils/workDate\'\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* 🛡️ i18n-en-lazy (refactor รอบ C · 2026-12-04)
+   พจนานุกรมอังกฤษ ~2.5 MB เคยถูก import ตรงใน utils/i18n.js ⇒ ทุกเครื่อง (ส่วนใหญ่ใช้ไทย) โหลด ~690 KB gzip
+   ทุกครั้งที่เปิดแอป · ตอนนี้โหลดผ่าน `loadEn()` เฉพาะคนเลือกอังกฤษ — ด่านนี้กัน import แบบ static กลับมา */
+test('🛡️ i18n-en-lazy — โค้ดแอปห้าม import src/i18n/en.js แบบ static (โหลดผ่าน loadEn() เท่านั้น)', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file);
+    if (rel.includes('__tests__') || rel === 'src/i18n/en.js') continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    if (/^\s*import\s[^;]*?from\s*['"][^'"]*i18n\/en(?:\.js)?['"]/m.test(code)) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n\n❌ import พจนานุกรมอังกฤษตรง = ทุกเครื่องโหลด 2.5 MB ทุกครั้ง · ใช้ loadEn() จาก utils/i18n.js\n   ${bad.join('\n   ')}\n`);
+  const i18n = stripComments(readFileSync(join(ROOT, 'src/utils/i18n.js'), 'utf8'));
+  assert.match(i18n, /import\(\s*'\.\.\/i18n\/en\.js'\s*\)/, 'utils/i18n.js ต้องโหลดพจนานุกรมด้วย dynamic import');
+  assert.match(i18n, /if \(cur === 'en'\) await loadEn\(\);/, 'เปิดแอปเป็นอังกฤษต้องรอพจนานุกรมก่อนโมดูลอื่นทำงาน');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🚪 mo-approve-closes-drawer — เซ็นอนุมัติ MO เสร็จ ต้องปิดใบให้เอง (2026-12-04 · คำสั่ง user)
+
+   *"พอกดยืนยันเสร็จ ให้ปิด modal ที่เปิดอยู่เลย ตอนนี้ต้องมากดปิดเองอีก"*
+   เดิม `signApproval()` จบด้วย `onReload()` เฉยๆ ⇒ ใบค้างเปิดทั้งที่ไม่มีอะไรให้ทำต่อ
+   คนที่เซ็นหลายใบติดกัน (ผจก.ต้นสังกัด/ผจก.โรงงาน) ต้องกดปิดเองทุกใบ
+   🔴 ยกเว้นเดียว: ยังมีช่องที่ "คนเดียวกันนี้" เซ็นต่อได้บนใบเดิม (ถือ 2 ตำแหน่ง)
+      ⇒ คาใบไว้ — ปิดแล้วต้องเปิดใหม่คือแย่กว่าเดิม
+   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-approve-closes-drawer — signApproval เสร็จแล้วต้องปิดใบ ไม่ใช่แค่ reload', () => {
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  const i = src.indexOf('const signApproval = async (kind) => {');
+  if (i < 0) bad.push('หา signApproval() ไม่เจอ — ปุ่มอนุมัติ MO ถูกเปลี่ยนชื่อ/ย้ายแล้ว');
+  else {
+    /* ตัดตัวฟังก์ชันด้วยการนับวงเล็บปีกกา — regex กินยาวเกินทุกครั้ง */
+    let d = 0, end = -1;
+    for (let k = src.indexOf('{', i); k < src.length; k++) {
+      if (src[k] === '{') d++;
+      else if (src[k] === '}') { d--; if (d === 0) { end = k; break; } }
+    }
+    const body = src.slice(i, end < 0 ? src.length : end);
+    /* ทุกทางที่ "สำเร็จ" ต้องจบด้วยการปิดใบ — นับคู่กับจำนวน onReload() ในตัวฟังก์ชัน */
+    const reloads = (body.match(/onReload && onReload\(\)/g) || []).length;
+    const closes = (body.match(/closeAfterSign\(/g) || []).length;
+    if (!closes) bad.push('signApproval ไม่เรียก closeAfterSign() เลย — เซ็นเสร็จแล้วใบยังค้างเปิด');
+    else if (closes < reloads) bad.push(`signApproval: reload ${reloads} ทาง แต่ปิดใบแค่ ${closes} ทาง — มีทางที่เซ็นเสร็จแล้วใบค้าง`);
+  }
+
+  if (!/const closeAfterSign = \(keepOpen = false\) =>/.test(src))
+    bad.push('ไม่มี closeAfterSign(keepOpen) — กฎ "ปิดใบหลังเซ็น + ข้อยกเว้นคนถือ 2 ตำแหน่ง" หายไป');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านปิดใบหลังเซ็นพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: เซ็น/รับทราบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย (ผลบอกด้วย toast อยู่แล้ว)\n'
+    + '   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mo-notify-pr-gate — "ขั้นถัดไปรอคุณปิดใบ" ห้ามยิงตอนใบยังติดลูป PR   04/12
+   ───────────────────────────────────────────────────────────────────────────────
+   ที่มา (คำสั่ง user · ใบจริง O-MTN.2026/11-84 · `repair_path='inhouse_pr'` PR 0 ใบ):
+     *"mo นี้แจ้งเตือนมาหาเราให้อนุมัติ แต่เราอนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*
+   ขั้น 7 เซ็นเสร็จ ⇒ ยิง `mtn_approved` ทันทีโดยไม่ดูด่าน PR ⇒ ผจก.เปิดเข้ามาเจอกล่องแดง
+   "ปิดใบยังไม่ได้" = เสียเที่ยว และคนที่ต้องลงมือจริง (ช่าง/จัดซื้อ) ไม่ถูกตาม
+   (คลาสเดียวกับป้ายสถานะที่แก้ไป 23/11 ด้วย `moPrBlocked` — รอบนั้น "ป้าย" รอบนี้ "กระดิ่ง")
+
+   กฎ 3 ข้อที่ด่านนี้ตรึง:
+     ① กลั้นด้วย `moPrBlocked()` ของกลาง ห้ามเทียบ status ของ PR เองในหน้า
+     ② กลั้นแล้วต้องเขียนบนจอ (`MO_PR_HOLD_NOTE`) — ห้ามเงียบ
+     ③ ใบตีกลับ (`isReject`) ห้ามเข้าด่านนี้ — ผู้แจ้งต้องรู้ทุกกรณี
+   🔴 กลั้นอย่างเดียวไม่พอ — ต้องมีตัวยิงตอนลูป PR จบ (`mtn_pr_released` ฝั่ง MtnPurchase.jsx)
+      ไม่งั้นใบเงียบตลอดกาล = บั๊กที่แย่กว่าเดิม ⇒ ด่าน `mo-pr-release-notify` ข้างล่างคู่กัน
+   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-notify-pr-gate — ใบที่ติดลูป PR ห้ามยิงกระดิ่ง "รอคุณปิดใบ"', () => {
+  const src = readFileSync(ROOT + '/src/pages/MtnRepair.jsx', 'utf8');
+  const bad = [];
+
+  /* 🔑 lookbehind กัน `else if (ev) notifyMtn(...)` ของตัวที่กรองแล้ว — จับเฉพาะตัวที่ยิงลอยๆ */
+  if (/(?<!else )if \(ev\) notifyMtn\(/.test(src))
+    bad.push('กลับไปยิง `if (ev) notifyMtn(fresh, ev)` ลอยๆ แล้ว — ด่าน PR หายไป');
+  if (!/moPrBlocked\(fresh,\s*await fetchOpenPrs\(\)\)/.test(src))
+    bad.push('ไม่ได้ถาม moPrBlocked(fresh, await fetchOpenPrs()) ก่อนยิง — กฎถูกเขียนใหม่ในหน้า?');
+  if (!/moPrGateApplies\(fresh\)/.test(src))
+    bad.push('ไม่ได้กรองด้วย moPrGateApplies() — ทุกขั้นจะยิงคิวรี PR เพิ่มโดยไม่จำเป็น (egress)');
+  if (!/toast\.info\(trI18n\(MO_PR_HOLD_NOTE\)\)/.test(src))
+    bad.push('กลั้นแจ้งเตือนแบบเงียบ — ต้องขึ้น MO_PR_HOLD_NOTE บอกว่าทำไม + ระบบจะแจ้งเองเมื่อไหร่');
+  if (!/const prHold = !isReject/.test(src))
+    bad.push('ใบตีกลับไม่ได้ถูกยกเว้น — ผู้แจ้งจะไม่รู้ว่าใบเด้งกลับ');
+  /* เกณฑ์ต้องมาจากของกลาง ไม่ใช่เขียนเองในหน้า */
+  if (/notifyMtn\([^)]*\)[\s\S]{0,200}?status !== 'received'/.test(src))
+    bad.push('เทียบ status ของ PR เองใกล้จุดยิงแจ้งเตือน — ต้องผ่าน moCloseGate/moPrBlocked เท่านั้น');
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านกระดิ่ง × ลูป PR พัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบที่ "ถึงคิวปิดแต่ปิดไม่ได้" ห้ามไปตาม ผจก. — ตามช่าง/จัดซื้อผ่าน mtn_pr_waiting แทน\n'
+    + '   แล้วค่อยยิง mtn_pr_released ให้ ผจก. ตอนลูป PR จบจริง\n'
+    + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mo-pr-release-notify — ลูป PR จบแล้วต้องมีคนไปบอก "ผู้ปิดใบ"   04/12
+   ───────────────────────────────────────────────────────────────────────────────
+   คู่บังคับของด่านบน: กลั้นกระดิ่งไว้แล้ว **ต้องมีตัวปลด** ไม่งั้นใบเงียบตลอดกาล
+   ทางที่ปลดด่านได้มี 4 ทาง (ทุกทางต้องยิง `notifyPrReleased`):
+     ① รับของทีละรายการ (`mtn_pr_receive`) ② รับของทั้งใบ (bulk) ③ ยกเลิก PR
+     ④ เปลี่ยนเส้นทางเป็นเส้นที่ไม่ต้องเปิด PR (ปลดด่าน `no_pr`)
+   🔴 เกณฑ์ "จบแล้วหรือยัง" ต้องมาจาก `moPrReleased()` (= `moCloseGate` ตัวเดียวกับด่านตอนกดปิดใบ)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mo-pr-release-notify — ทุกทางที่ปลดด่าน PR ต้องแจ้งผู้ปิดใบ', () => {
+  const src = readFileSync(ROOT + '/src/components/MtnPurchase.jsx', 'utf8');
+  const bad = [];
+
+  if (!/import \{ moPrReleased \} from '\.\.\/utils\/moChase'/.test(src))
+    bad.push('ไม่ได้ใช้ moPrReleased() ของกลาง — เกณฑ์ "ลูปจบ" ห้ามเขียนชุดที่ 2');
+  if (!/event: 'mtn_pr_released'/.test(src))
+    bad.push("ไม่มีการยิงเรื่อง 'mtn_pr_released' — ใบที่ถูกกลั้นกระดิ่งไว้จะเงียบตลอดกาล");
+
+  const calls = (src.match(/notifyPrReleased\(/g) || []).length;
+  /* 1 = ตัวประกาศ · อีก 4 = 4 ทางที่ปลดด่าน */
+  if (calls < 5) bad.push(`เรียก notifyPrReleased() แค่ ${calls - 1} ทาง (ต้องครบ 4: รับของ · รับทั้งใบ · ยกเลิก · เปลี่ยนเส้นทาง)`);
+
+  /* อ่านไม่ได้ = ห้ามยิงมั่ว (ไม่รู้ ≠ จบ) */
+  if (!/if \(o\.error \|\| pr\.error \|\| !o\.data\) return;/.test(src))
+    bad.push('อ่านใบ/PR ไม่สำเร็จแล้วยังยิงต่อ — ไม่รู้ ≠ ลูปจบ');
+  /* ต้องอ่านแถวใบสดจากฐาน ไม่ใช่ใช้ order ที่หน้าถืออยู่ (ขั้นเปลี่ยนไปแล้วก็ได้) */
+  if (!/from\('mtn_orders'\)\.select\(MO_RELEASE_COLS\)/.test(src))
+    bad.push('ไม่ได้อ่านแถวใบสดก่อนตัดสิน — ขั้นของใบอาจถูกเซ็นไปแล้วระหว่างแผงเปิดค้าง');
+  for (const col of ['status', 'mtn_dept', 'purpose', 'dept_manager_at', 'mtn_head_at', 'approve_at', 'repair_path'])
+    if (!new RegExp(`\\b${col}\\b`).test(src.slice(src.indexOf('const MO_RELEASE_COLS'), src.indexOf('async function notifyPrReleased'))))
+      bad.push(`MO_RELEASE_COLS ขาดคอลัมน์ ${col} — moWaitMeta()/moCloseGate() จะตอบผิดเงียบ`);
+
+  assert.deepEqual(bad, [], '\n\n❌ ตัวปลดกระดิ่งหลังลูป PR จบพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: กลั้นแจ้งเตือนได้ แต่ต้องมีจังหวะยิงคืน — ใบเงียบแย่กว่าใบที่แจ้งผิดจังหวะ\n'
+    + '   📄 docs/modules/mtn-work-order.md §กระดิ่งขั้นถัดไปกับด่าน PR\n');
+});
+
+test('🛡️ tick-1s-in-page — นาฬิกา/ตัวนับทุก 1 วิ ต้องอยู่ในคอมโพเนนต์เล็กของมันเอง ห้ามอยู่ในตัวหน้า', () => {
+  /* 05/12 (audit ข้อ 10): `setInterval(() => setNow(…), 1000)` ในคอมโพเนนต์หลักของหน้า
+     ⇒ ทั้งหน้า (Dashboard ~3,000 บรรทัด) วาดใหม่ทุกวินาที — วัดใน harness 6 วิ: DOM เปลี่ยน 60 → 6 ครั้ง
+     · long task 105-153 ms → 0 (บนจอ TV Cr94 หนักกว่านี้หลายเท่า) · เคยแก้ DeptHub/LineOeeBoard แล้ว Dashboard หลุด
+     ⇒ timer 1 วิ (เลข 1000 ตรงๆ) ต้องอยู่ในฟังก์ชันที่ชื่อลงท้ายด้วย `Clock` (เช่น `HubClock` `BoardClock`)
+       หรือในทะเบียน ALLOW พร้อมเหตุผล — หน้าหลักใช้ค่าระดับนาที (`useNow(60_000)` ใน Dashboard) */
+  const ALLOW = {
+    'src/components/ConnBanner.jsx': 'แถบเน็ตหลุดเล็กๆ นับวินาทีถอยหลังของตัวเอง ไม่ได้ครอบหน้า',
+    'src/components/DisplayRotator.jsx': 'กรอบจอวนอยู่คนละกิ่งกับหน้า (พี่น้อง ไม่ได้รับ children) · นับวินาทีของรอบวน',
+    'src/components/StoreTvBoard.jsx': 'แถบเวลาพลิกหน้าต้องเดินทุกวินาที · บอร์ดเล็ก (~160 บรรทัด) · ข้อมูล memo ระดับนาทีอยู่แล้ว',
+  };
+  const bad = [];
+  for (const dir of ['src/pages', 'src/components']) {
+    for (const file of walk(join(ROOT, dir), ['.js', '.jsx'])) {
+      const rel = relative(ROOT, file).split('\\').join('/');
+      if (rel.includes('__tests__') || ALLOW[rel]) continue;
+      const code = stripComments(readFileSync(file, 'utf8'));
+      const re = /setInterval\(/g;
+      let m;
+      while ((m = re.exec(code))) {
+        const seg = code.slice(m.index, m.index + 600);
+        const close = seg.search(/\)\s*;/);
+        if (close < 0 || !/,\s*(1000|1_000)\s*\)$/.test(seg.slice(0, close + 1))) continue;
+        const head = code.slice(0, m.index);
+        const fns = [...head.matchAll(new RegExp('^(?:export default |export )?(?:async )?function ([A-Za-z0-9_]+)|^(?:export )?const ([A-Za-z0-9_]+) = ', 'gm'))];
+        const name = fns.length ? (fns[fns.length - 1][1] || fns[fns.length - 1][2]) : '?';
+        if (/Clock$/.test(name)) continue;
+        bad.push(`${rel}:${head.split('\n').length}  (อยู่ใน ${name})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [],
+    '\n\n❌ timer ทุก 1 วิ อยู่ในคอมโพเนนต์ที่ไม่ใช่นาฬิกาเล็กๆ ⇒ ทั้งคอมโพเนนต์วาดใหม่ทุกวินาที\n'
+    + '   แก้ยังไง: แยกเป็น `function XxxClock()` ที่ tick เอง (ต้นแบบ `HubClock` ใน DeptHub.jsx · `LiveClock` ใน Dashboard.jsx)\n'
+    + '            ตัวหน้าใช้ค่าระดับนาที · จำเป็นจริงให้เติม ALLOW พร้อมเหตุผล\n\n'
+    + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ compress-returns-blob-ext — ตัวบีบรูปคืน `{ blob, ext }` ห้ามรับเป็นตัวเดียว  08/12
+   ───────────────────────────────────────────────────────────────────────────────
+   บั๊กจริง (หน้างานแจ้ง *"รูป PR ดูไม่ได้"*): `uploadPrQuote()` เขียน
+     const blob = await compressToWebp(file)      ← ได้ **ออบเจ็กต์** ไม่ใช่ Blob
+   ⇒ supabase-js แปลงออบเจ็กต์เป็น JSON แล้วอัปขึ้น storage สำเร็จ **ไม่มี error ใดๆ**
+   ⇒ ไฟล์จริงบน bucket = **70-87 ไบต์ mimetype `application/json`** แทนรูป
+   วัดจริง 08/12 (DR `mtn-images/quotes/`): **12 ไฟล์ พังทั้งหมด** ตั้งแต่ 25/11
+   รูปต้นฉบับไม่เคยถูกอัป ⇒ **กู้ไม่ได้ ต้องให้คนแนบใหม่**
+
+   🔴 คลาสนี้เงียบสนิททุกชั้น: build ผ่าน · lint ผ่าน · ไม่มี error ตอนกด · toast ขึ้น "สำเร็จ"
+      เห็นได้ตอนเปิดรูปเท่านั้น ⇒ ต้องมีด่านที่ระดับโค้ด
+   ตัวบีบทุกตัวใน `utils/layoutImage.js` คืน `{ blob, ext }` เหมือนกันหมด
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ compress-returns-blob-ext — ผู้เรียกตัวบีบรูปต้องแกะ { blob, ext }', () => {
+  const FNS = ['compressToWebp', 'compressLayoutImage', 'compressPhotoImage', 'compressScreenshotImage'];
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => !f.endsWith('utils/layoutImage.js'));   // ไฟล์เจ้าของ = ตัวที่ประกาศ ไม่ใช่ผู้เรียก
+  const bad = [];
+  for (const full of files) {
+    const f = relative(ROOT, full);
+    /* 🔑 ตัดคอมเมนต์ก่อน (กติกาข้อ 3 ของไฟล์นี้) — คำอธิบายบั๊กใน `mtnImage.js` เขียน
+       pattern ต้องห้ามไว้ตรงๆ เพื่อเตือนคนอ่าน ⇒ ไม่ตัด = ด่านฟ้องคอมเมนต์ของตัวเอง */
+    const src = stripComments(readFileSync(full, 'utf8'));
+    for (const fn of FNS) {
+      /* จับรูปแบบ `const <ชื่อ> = await <fn>(` ที่ **ไม่ใช่** การแกะ `{ ... }` */
+      const re = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*await\\s+${fn}\\s*\\(`, 'g');
+      for (const m of src.matchAll(re)) {
+        /* รับทั้งก้อนแล้วใช้ `<ชื่อ>.blob` ต่อ = ถูกต้อง (แค่ไม่ได้ destructure ตอนรับ) */
+        if (new RegExp(`\\b${m[1]}\\.blob\\b`).test(src)) continue;
+        bad.push(`${f}: const ${m[1]} = await ${fn}(…) — ได้ออบเจ็กต์ ไม่ใช่ Blob`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ รับค่าตัวบีบรูปผิดชนิด:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้เป็น: const { blob, ext } = await compressXxx(file)\n'
+    + '   แล้วอัปด้วย blob + ตั้งนามสกุลด้วย ext (ห้ามใช้ imgExt กับออบเจ็กต์)\n'
+    + '   ส่งออบเจ็กต์เข้า .upload() = ได้ไฟล์ JSON 70-87 ไบต์แทนรูป โดยไม่มี error\n');
 });

@@ -1,5 +1,12 @@
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
 
+/* 🧲 วันทำงาน "วันนี้" ของ harness — ใช้เฉพาะแถวที่ต้องอยู่ในกรอบที่จอกำลังดูจริงๆ
+   (กฎเดียวกับ `getWorkDate()`: ก่อน 08:00 = วันก่อนหน้า) · แถวอื่นยังตรึงวันที่ไว้เหมือนเดิม */
+const PLAN_WORK_DATE = (() => {
+  const d = new Date(Date.now() - 8 * 3600000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
+
 /* ชื่อประเภทจริงจากระบบ — ยาว/สั้นคละกันเหมือนของจริง (ใช้ทดสอบกราฟจัดอันดับ + ป้ายแกนที่ถูกตัด) */
 /** วันงานย้อนหลัง n วันจากวันนี้ (เวลาไทย) — ให้รายงานย้อนหลังที่ default 30 วันมีข้อมูล */
 const _recentDay = (n) => new Date(Date.now() + 7 * 3600e3 - 8 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
@@ -120,6 +127,12 @@ const ROW = (i) => ({
         = harness มองไม่เห็นบั๊กของกราฟจัดอันดับเลยสักตัว (ทั้งความสูง ทั้งการยุบหางยาว)
      ชื่อยกมาจากประเภทจริงในระบบ เพื่อให้ความยาวข้อความใกล้เคียงของจริงด้วย */
   dr_downtime_types: { name_th: DT_NAMES[i % DT_NAMES.length], category: 'unplanned' },
+  /* 📸 คำตัดสินของทะเบียนที่ตรึงไว้รายแถว (snapshot ที่ 4 · 01/12) — ค่าตรงกับทะเบียนสดข้างบน
+     เพื่อให้พฤติกรรม harness เท่าเดิมเป๊ะ แต่ยังพาโค้ดไปเดินทาง `dtCategoryOf` ที่อ่านค่าที่ตรึง
+     ⚠️ แถว NULLISH ไม่มีคีย์นี้ (= null) = เคส "กะเก่าที่ยังไม่ตรึง" ต้องถอยไปทะเบียนสดได้ */
+  dt_category: 'unplanned', dt_planned_cap_min: null,
+  /* 🛡️ ธง Safety device ของหัวข้อตรวจ AM/PM (08/12 · utils/safetyDevice.js) — ทุก 3 แถวเปิด ⇒ สวีปเดินสาขาป้าย/ช่องติ๊กจริง */
+  is_safety_device: i % 3 === 0,
   dr_defect_types: { name_th: DEF_NAMES[i % DEF_NAMES.length] },
   /* ⚠️ ต้องมี line_name ในตัว embed ด้วย (2026-09-15) — เดิมไม่มี ⇒ ทุกโค้ดที่ถามว่า
      "พาร์ทใบนี้ผูกกับไลน์ไหน" ผ่าน kanban_standards.dr_products.line_name ได้ undefined
@@ -192,6 +205,7 @@ const NULLISH = (i) => ({
   symptom: null, wi_no: null,
   /* รอบ PM ที่ยังไม่ตั้ง — เคส "แผนไม่มีรอบ" ต้องมีแถวรองรับเสมอ (ห้ามถอด · ดู CYCLE_BASIS_OF) */
   interval_days: null, next_due_date: null, last_done_at: null, max_idle_days: null,
+  dt_category: null, excl_from_q: null,
   found_img: null, repair_img: null, defect_img: null,
 })
 
@@ -257,6 +271,45 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* 🏭 Smart Factory จุดโปรเจค (06/12 smf01 · ห้ามถอด) — เดิม project_code ว่างทุกแถว ⇒ หมุด/จอ Std OEE/Setting › Layout
+     เดินแต่สาขา "ยังไม่มีจุด" · แถว 1-3 = OEE (ผูกไลน์ + รูปไลน์) · Energy · Vision วางบนผังแล้ว · ที่เหลือยังไม่วาง */
+  act03_site: (r, i) => isNullish(r) ? r : ({
+    ...r, act_site: `site-${i}`, year: new Date().getFullYear(), project_code: ['oee', 'energy', 'vision', 'workflow'][(i - 1) % 4],
+    name: `จุดทดสอบ ${i}`, line_name: FAM_LINE, status: i % 3 ? 'Running' : 'Plan', x: i <= 3 ? 20 + i * 15 : null, y: i <= 3 ? 30 + i * 10 : null,
+    line_image: i === 1 ? FACTORY_MAP_IMG : null, smed_target_min: i === 1 ? 30 : null, kpi_better: 'up',
+  }),
+  /* 🔧 เปลี่ยนแม่พิมพ์ (06/12 smf01 · ห้ามถอด) — เดิม `dr_downtime_types` ไม่มี `six_big_loss` ทุกแถว
+     ⇒ หน้า Dies Change Time Standard (จุด OEE) + กราฟ DIE CHANGE ของ Std OEE เดินแต่สาขา "ไม่มีการเปลี่ยนแม่พิมพ์"
+     แถว 3, 7 = Set up (ผูก MAT) · แถวอื่นเหมือนเดิม */
+  downtime_logs: (r, i) => {
+    if (isNullish(r)) return r;
+    /* 🔒 ดาวไทม์รอ QA ปล่อย (07/12 · ห้ามถอด) — แถว 1 = เปิดค้างรอปล่อย · แถว 2 = ปิดโดยไม่มีการปล่อย (คิวย้อนหลัง)
+       แถว 5 = QA ปล่อยแล้ว ⇒ แท็บ /qa?tab=dtrelease + ชิปในรายการ Daily Report เดินครบ 3 สาขา */
+    if (i === 1) return { ...r, qa_policy_snap: 'hold', ended_at: null, duration_min: null, carry_over: false, qa_release_at: null };
+    if (i === 2) return { ...r, qa_policy_snap: 'hold', carry_over: false, qa_release_at: null, duration_min: r.duration_min ?? 25 };
+    if (i === 5) return { ...r, qa_policy_snap: 'hold', qa_release_at: new Date().toISOString(), qa_release_by: 'QA ทดสอบ', qa_release_note: 'ตรวจชิ้นงานแล้วปกติ', qa_release_kind: 'release' };
+    if (![3, 7].includes(i)) return r;
+    return {
+      ...r, mat_no: `1010${1000 + i}`, duration_min: i === 3 ? 18 : 42,
+      dr_downtime_types: { ...(r.dr_downtime_types || {}), name_th: 'Set up Machine', six_big_loss: 'setup' },
+    };
+  },
+  act03_site_point: (r, i) => isNullish(r) ? r : ({
+    ...r, act_point: `pt-${i}`, act_site: 'site-1', machine_no: r.machine_no || `M-${i}`, label: null, kind: i % 2 ? 'press' : 'robot', x: (i * 6) % 100, y: 40 + (i % 3) * 10, sort_no: i,
+  }),
+  /* 📈 SPC จากใบตรวจ (13/11 · ห้ามถอด) — เดิมแถวกลางไม่มี `qa_parts` embed / `values_json`
+     ⇒ แท็บ SPC "จากใบตรวจ" เดินแต่สาขา "ชิ้นงานนี้ยังไม่มีจุดวัดค่า" · ตารางสรุปจุด/กราฟ I-MR ไม่เคยถูกรัน
+     รูปทรง = ของจริง: จุด variable ผูกพาร์ท · ผล 1 แถว = 1 รอบ × 1 จุด · มีค่าหลุด spec 1 ค่า + จุดที่กด "ข้าม" */
+  qa_inspection_items: (r, i) => isNullish(r) ? r : ({
+    ...r, id: `id-${i}`, part_id: i % 2 ? 'id-1' : 'id-2', item_type: 'variable', balloon_no: String(i),
+    characteristic: `ระยะรู ${i}`, unit: 'mm', nominal: 10, lsl: 9.9, usl: 10.1, is_active: true, calc: null,
+    qa_parts: { part_no: i % 2 ? 'P-TEST-001' : 'P-TEST-002', part_name: 'พาร์ททดสอบ', line_name: LINE_NAME(1) },
+  }),
+  qa_inspection_results: (r, i) => ({
+    ...r, item_id: `id-${(i % 5) * 2 + 1}`, item_type: 'variable', judgement: i === 4 ? 'na' : 'ok',
+    values_json: isNullish(r) ? null : [i === 9 ? 10.2 : 10 + ((i % 7) - 3) * 0.02],
+    qa_inspection_sheets: { part_id: 'id-1', work_date: _recentDay(i % 10), shift: i % 2 ? 'day' : 'night', round_no: (i % 3) + 1, inspector_name: 'QA ทดสอบ' },
+  }),
   /* 🔨 ผังจัดเก็บแม่พิมพ์ — ชื่อต้องไม่ชนชื่อไลน์ (2026-10-16 · ห้ามถอด)
      เดิมได้ `name` = LINE_NAME(i) เหมือนไลน์ผลิต ⇒ FactoryMap `openLine()` เข้าใจว่าทุกกรอบเป็นโซนแม่พิมพ์
      แล้ว navigate ทิ้ง ⇒ **กล่องรายละเอียดไลน์ (story modal) ไม่เคยถูกเรนเดอร์ใน harness เลย** */
@@ -335,24 +388,48 @@ const TABLE_ROWS = {
   }),
   /* org_nodes: ผังองค์กรทรงจริง (2026-09-23 — picker ขอบเขต `orgScope.js` ต้องได้ต้นไม้ครบชั้น ไม่งั้นสาขา
      แผนก/ฝ่าย/กลุ่มไลน์ ไม่เคยถูกรันใน harness): 1 = ส่วนงาน PD1 · 2 = แผนกใต้ PD1 · 3-5 = ไลน์ในแผนก
-     (ref_line_id ชี้ production_lines mock ที่ id เป็น 'id-N') · 6 = แผนกขึ้นตรงฝ่ายช่าง (ไม่มีไลน์) ·
+     (ref_line_id ชี้ production_lines mock ที่ id เป็น **เลข** — ดูหมายเหตุที่ production_lines) · 6 = แผนกขึ้นตรงฝ่ายช่าง (ไม่มีไลน์) ·
      7 = org line node ไม่ผูก production line (สโตร์) · ที่เหลือ = ทีม · แถว NULLISH ยังคงว่างตามกติกา */
   /* 🏭 ชนิดหน่วย — **ต้องมีแถว `support` อย่างน้อย 1 ตัวเสมอ ห้ามถอด** (2026-10-13)
      ของจริงมี 3 หน่วย (Office PD4 · Coating · Rework - PD1) ที่ไม่ใช่ไลน์ผลิต
      ไม่มีในmock = สาขา "กรองหน่วยสนับสนุนออก" + ป้าย "🗂️ หน่วยสนับสนุน" ของค่าที่เลือกไว้แล้ว
      ไม่เคยถูกรันใน harness เลย · เลือกแถว 5 เพราะเป็นไลน์เดี่ยว (ไม่อยู่ใน PARENT_OF
      และไม่ถูกอ้างโดย sessions/workstations ที่ผูก LINE_NAME(1..3)) */
-  production_lines: (r, i) => ({ ...r, unit_kind: i === 5 ? 'support' : 'production' }),
+  /* 🔑 **`id` ต้องเป็นเลข ไม่ใช่ `id-N`** (2026-11-13 · ห้ามถอด)
+     ของจริง `production_lines.id` เป็น **integer** (เช่น 8/10/17) — mock เคยใช้ `id-N` เหมือนตารางอื่น
+     ⇒ ① `CTX.lineId` ของ harness (เลข) ไม่ตรงกับไลน์ไหนเลย ⇒ **กิ่ง "ขอบเขตรายไลน์" ไม่เคยถูกรัน**
+        ② `ROW().line_id = 1` ของทุกตาราง join กลับไปหาไลน์ไม่เจอเลยสักแถว
+        ③ โค้ดจริงมี `Number(lineId)` หลายจุด — ถ้า mock เป็นสตริงจะได้ `NaN` แล้วเดินผิดกิ่ง
+           คนละแบบกับของจริง (= harness โกหกอีกทาง ไม่ใช่แก้)
+     🔴 แก้ id ที่นี่แล้ว **ต้องตามไปแก้ทุกจุดที่ชี้ไลน์ให้เป็นเลขด้วย** (employees.line_id ·
+        org_nodes.ref_line_id · line_technicians.line_id · audit_log.new_data.line_id)
+     📄 docs/modules/permission-scope-audit.md §13/11 ช่องว่างของ harness */
+  /* 27/11: `cost_center` ให้ไลน์ (ตรงกับ cost_center_rates ข้างล่าง) — ไม่มี = แผ่น C ของ Obeya ไม่เคยคิด "ค่าเสียโอกาส" (เครื่องหยุด × rate) ใน harness เลย · ไลน์ที่ i%4===0 เว้นไว้ให้สาย "ยังไม่ได้ตั้งอัตรา" ถูกรันด้วย */
+  production_lines: (r, i) => ({ ...r, id: i, unit_kind: i === 5 ? 'support' : 'production', cost_center: isNullish(r) || i % 4 === 0 ? null : '21406' + String(i % 12).padStart(5, '0') }),
+  /* 🔗 โซ่ส่งต่อ MO (11/11) — แผง "ส่งต่อแล้วปลายทางไม่มีใครทำ" ต้องถูกรันทั้ง 3 สาขา
+     ของจริงมี 3 รูปทรง: ลิงก์ว่าง (ใบลูกถูกลบ) · ใบลูกถูกยกเลิก · ใบลูกยังทำงาน (ต้องไม่โผล่)
+     ⚠️ แถว NULLISH ยังว่างตามกติกา = สาขา "ไม่มีวันเวลาให้นับ" (ต้องขึ้น "ไม่มีวันเวลาให้นับ" ไม่ใช่ 0 วัน) */
+  mtn_order_handoffs: (r, i) => isNullish(r) ? r : ({
+    ...r,
+    from_order_id: `id-${i}`,
+    to_order_id: i % 3 === 0 ? null : `id-${i}`,   // 1 ใน 3 = ใบลูกถูกลบ (ลิงก์ว่าง)
+    to_dept: ['jig_maintenance', 'maintenance', 'die_maintenance'][i % 3],
+    reason: `ทีมแรกติดตรงนี้ ${i}`,
+    handed_by: `หัวหน้าทดสอบ ${i}`,
+  }),
 
+  /* 🏢 ชั้นบน (20/11 · ห้ามถอด) — ของจริงส่วนงานทุกตัวชี้ plant แล้ว (migration 20261120_org_nodes_upper_layer_rows_main.sql)
+     ⇒ แถว 13 = company (ราก) · 12 = plant ใต้ company · PD1 (แถว 1) ชี้ plant · JIG MTN (6) ยังไม่มีแม่ = เคส "แผนกขึ้นตรง"
+     ชั้นบนไม่มี CC/ฝ่าย ตามของจริง (ใส่ = ไหลลงหน่วยผ่าน divisionOfNode/laborTypeOfNode) · ทีมเหลือ 8–11,15 */
   org_nodes: (r, i) => ({
     ...r,
-    kind: i === 1 ? 'section' : (i === 2 || i === 6) ? 'department' : i <= 5 || i === 7 ? 'line' : 'team',
-    code: i === 1 ? 'PD1' : i <= 5 || i === 7 ? null : i === 6 ? null : r.code,
-    name: i === 6 ? 'JIG MTN' : r.name,   // แผนกช่างชื่อจริง — ให้สาย ⚡ KPI ช่าง (kpi_mtn_rollup → kpiAuto) ถูกรันใน harness
-    parent_id: i === 1 || i === 6 ? null : i === 2 ? 'id-1' : i <= 5 ? 'id-2' : i === 7 ? 'id-6' : 'id-3',
-    ref_line_id: i >= 3 && i <= 5 ? `id-${i}` : null,
+    kind: i === 13 ? 'company' : i === 12 ? 'plant' : i === 1 ? 'section' : (i === 2 || i === 6) ? 'department' : i <= 5 || i === 7 ? 'line' : 'team',
+    code: i === 13 ? '2100' : i === 12 ? '2140' : i === 1 ? 'PD1' : i <= 5 || i === 7 ? null : i === 6 ? null : r.code,
+    name: i === 13 ? 'TSAT' : i === 12 ? 'TSAT-P4' : i === 6 ? 'JIG MTN' : r.name,   // แผนกช่างชื่อจริง — ให้สาย ⚡ KPI ช่าง (kpi_mtn_rollup → kpiAuto) ถูกรันใน harness
+    parent_id: i === 13 || i === 6 ? null : i === 12 ? 'id-13' : i === 1 ? 'id-12' : i === 2 ? 'id-1' : i <= 5 ? 'id-2' : i === 7 ? 'id-6' : 'id-3',
+    ref_line_id: i >= 3 && i <= 5 ? i : null,          // 🔑 เลข — ชี้ production_lines.id (ดูหมายเหตุที่ production_lines)
     division: i === 1 ? 'production' : i === 6 ? 'maintenance' : null,
-    cost_center: isNullish(r) ? null : `21406${String(i).padStart(5, '0')}`,
+    cost_center: isNullish(r) || i === 12 || i === 13 ? null : `21406${String(i).padStart(5, '0')}`,
     sort_order: i,
   }),
   /* 🧑‍🤝‍🧑 Manpower Control Board (2026-10-06) — ผังคนต้องได้ "ตำแหน่ง + หน่วย + ทีม" คละกัน
@@ -363,7 +440,7 @@ const TABLE_ROWS = {
     position: ['manager', 'engineer', 'dept_head', 'line_leader', 'line_leader', 'technician'][i - 1] || 'operator',
     team: i === 1 || i === 2 ? 'C' : i % 2 ? 'A' : 'B',
     org_node_id: i <= 2 ? 'id-1' : 'id-2',
-    line_id: i <= 2 ? null : 'id-3',
+    line_id: i <= 2 ? null : 3,                        // 🔑 เลข — ไลน์ลูกของ id 1 (ดูหมายเหตุที่ production_lines)
     image_url: i % 4 === 0 ? FACTORY_MAP_IMG : '',
   }),
   // ทะเบียนตำแหน่ง — key จริงตาม seed (positions.js DEFAULT_POSITIONS) ไม่งั้นทุกคนกลายเป็น "ตำแหน่งที่ระบบไม่รู้จัก"
@@ -383,7 +460,7 @@ const TABLE_ROWS = {
     const t = ['manpower_slot_plans', 'station_slot_plans', 'line_technicians', 'employees'][i % 4];
     const act = ['INSERT', 'UPDATE', 'DELETE'][i % 3];
     const data = t === 'manpower_slot_plans' ? { org_node_id: 'id-2', team: 'A', slots: i }
-      : t === 'station_slot_plans' ? { station_id: `id-${i}`, per_shift: 1 } : { employee_id: `id-${i}`, line_id: 'id-3' };
+      : t === 'station_slot_plans' ? { station_id: `id-${i}`, per_shift: 1 } : { employee_id: `id-${i}`, line_id: 3 };
     return { ...r, id: i, table_name: t, action: act, actor: isNullish(r) ? null : `ผู้แก้ ${i}`,
       old_data: act === 'INSERT' ? null : { ...data, slots: (data.slots ?? 0) + 2 }, new_data: act === 'DELETE' ? null : data,
       changed_at: `2026-${String(8 + (i % 3)).padStart(2, '0')}-1${i % 9}T03:00:00Z` };
@@ -393,7 +470,7 @@ const TABLE_ROWS = {
      แล้วสาย **คนวิ่งข้ามแผนก** (employee_flex_units) ถูกกฎ "ไม่วาดซ้ำคนที่อยู่แผนกนี้แล้ว"
      กรองออกทุกแถว ⇒ การ์ด flex ไม่เคยถูกรันใน harness เลย (วัดจริงด้วย console probe)
      ⇒ ต้องมีคนที่ **ไม่ใช่** ทั้งคนในสังกัดและช่างของแผนก id-2 เหลืออยู่เสมอ */
-  line_technicians: (r, i) => ({ ...r, employee_id: `id-${(i % 13) + 3}`, line_id: 'id-3' }),
+  line_technicians: (r, i) => ({ ...r, employee_id: `id-${(i % 13) + 3}`, line_id: 3 }),   // 🔑 line_id เป็นเลข
   /* 🏃 คนวิ่งข้ามแผนก (14/10) — คนที่ผูกระดับ **ส่วนงาน** (employees 1-2 = org_node_id 'id-1')
      ไปช่วยแผนก 'id-2' ⇒ สายการ์ด flex + ป้าย "↗ บ้าน" + ตัวนับ "วิ่งข้ามมาช่วย" ถูกรัน
      🔴 ห้ามชี้หน่วยเดียวกับบ้านของคนนั้น — กฎกรองออก (ไม่วาดซ้ำ) แล้วสายนี้จะไม่เคยถูกรันเลย
@@ -405,22 +482,25 @@ const TABLE_ROWS = {
   employee_flex_units: (r, i) => ({ ...r, employee_id: `id-${(i % 2) + 1}`, org_node_id: i % 3 === 2 ? 'id-1' : 'id-2',
     kind: i % 3 === 2 ? 'acting' : 'flex',
     note: isNullish(r) ? null : 'ช่วยกะเช้าประจำ' }),
-  line_helpers: (r, i) => ({ ...r, employee_id: `id-${(i % 4) + 7}`, to_line_id: 'id-9', shift: i % 2 ? 'day' : 'night',
+  line_helpers: (r, i) => ({ ...r, employee_id: `id-${(i % 4) + 7}`, to_line_id: 9, shift: i % 2 ? 'day' : 'night',
     work_date: _recentDay(i % 20) }),
   /* 📊 แผน vs มาจริง (08/10) — เช็คชื่อกระจาย 20 วันล่าสุด · คนตรงกับทะเบียน (id-*) · คละ มา/ลา/ขาด
      ⇒ จอย้อนหลังรายวันมีทั้งกะที่ขาด/ครบ/เกิน/ไม่ได้เช็ค · หน้าอื่นที่อ่านเช็คชื่อวันนี้ยังได้แถววันนี้ (i%20 = 0) */
-  shift_schedules: (r, i) => ({ ...r, line_id: 'id-3', dept_name: null, day_team: i % 2 ? 'A' : 'B', work_date: _recentDay(i % 20) }),
+  shift_schedules: (r, i) => ({ ...r, line_id: 3, dept_name: null, day_team: i % 2 ? 'A' : 'B', work_date: _recentDay(i % 20) }),
   /* 🎯 คะแนนทักษะคละ 25–100 ให้คนในทะเบียน (id-*) — มีทั้งคนผ่านครบ ผ่านบางข้อ และไม่มีคะแนน */
   employee_skills: (r, i) => ({ ...r, employee_id: `id-${(i % 14) + 1}`, skill_name: i % 2 ? 'SPOT' : 'GAUGE', score: [25, 50, 75, 100][i % 4] }),
   daily_production_logs: (r, i) => ({ ...r, employee_id: `id-${(i % 14) + 1}`, work_date: _recentDay(i % 20),
-    shift: i % 3 ? 'day' : 'night', is_present: i % 6 !== 0, leave_type: i % 12 === 0 ? 'ลาป่วย' : null }),
+    shift: i % 3 ? 'day' : 'night', is_present: i % 6 !== 0, leave_type: i % 12 === 0 ? 'ลาป่วย' : null,
+    /* 📸 02/12 สังกัดที่ตรึง — บางแถวตรึง (i%3) · บางแถวว่างให้ถอยไป employees.line_id · บางแถวไม่รู้เลย (i%5===0 + employees ว่าง) */
+    emp_line_id: isNullish(r) ? null : (i % 3 ? (i % 7) + 1 : null),
+    employees: isNullish(r) || i % 5 === 0 ? null : { ...(r.employees || {}), line_id: (i % 9) + 1 } }),
   /* ⚙️ หมุดเครื่องบนผังไลน์ — ต้องมีพิกัด "xx%" (รูปแบบเดียวกับของจริง) และกระจุกอยู่โซนกลาง (2026-10-16 · ห้ามถอด)
      เดิมไม่มี pos_top/pos_left ⇒ หมุดทุกตัวกองที่มุมซ้ายบน · โหมด "ครอปเฉพาะโซนที่มีหมุด" (MachineFloorMap autoCrop)
      ไม่เคยถูกรันใน harness · แถว NULLISH = พิกัดว่าง ⇒ ต้องไม่ทำให้กรอบครอปพัง (cropBox ข้ามจุดที่ไม่มีพิกัด) */
   machine_points: (r, i) => ({ ...r, machine_no: `SP-${i}`, line_name: LINE_NAME((i % 3) + 1),
     pos_top: isNullish(r) ? null : `${(40 + (i * 7) % 22).toFixed(2)}%`, pos_left: isNullish(r) ? null : `${(35 + (i * 11) % 30).toFixed(2)}%` }),
   /* จุดงาน + จุดประจำ + รูปผัง — ให้สาย "รูปคนบนผัง LAYOUT" ถูกรัน (เดิมไม่มีพิกัด = ไม่มีจุดถูกวาด) */
-  workstations: (r, i) => ({ ...r, station_name: `ST-${i} SPOT WELD`, line_id: 'id-3', line_name: LINE_NAME(3),
+  workstations: (r, i) => ({ ...r, station_name: `ST-${i} SPOT WELD`, line_id: 3, line_name: LINE_NAME(3),
     /* 🎯 (12/10) ทักษะที่จุดต้องการ — 2 ใน 3 จุดตั้งไว้ ⇒ แผง "ยืนจุดที่ทักษะยังไม่ถึง" + "ยังไม่ตั้งทักษะ" ถูกรันทั้งคู่ */
     station_requirements: i % 3 ? [{ skill_name: 'SPOT', min_score: 50 }, { skill_name: 'GAUGE', min_score: 75 }] : [],
     pos_top: isNullish(r) ? null : String(15 + (i * 5) % 70), pos_left: isNullish(r) ? null : String(8 + (i * 7) % 84) }),
@@ -438,10 +518,46 @@ const TABLE_ROWS = {
      · คละให้ครบทุกสาขา: ตั้ง min แล้ว · มีแถวแต่ไม่ใส่ min · ไม่มีแถวจุดเรียกเติมเลย · ยอดเหลือ 0
      · เว้นบางแถวไว้ที่ชื่อเดิม (i % 5 === 0) ให้ยังมี "ปลายทางที่ไม่ใช่ไลน์ผลิต" = ตัวนับ "กันออก"
        และ optgroup 🏬 คลัง ของตัวเลือกไลน์ยังถูกเรนเดอร์เหมือนเดิม */
+  /* 🔴 ยอดคงเหลือ **ติดลบได้จริง** (25/11) — วัดจากฐานจริง 85 คู่ติดลบ (−85,582 ชิ้นที่ไลน์ปลายทาง)
+     เดิม mock ไม่มีแถวติดลบเลย ⇒ สาย "ติดลบ" (คอลัมน์แดงในแผงรอบนับ · ตัวนับ negParts/negQty)
+     ไม่เคยถูกเรนเดอร์ใน harness — บทเรียนเดียวกับ pair_mat_no ข้างบน */
   line_stock_summary: (r, i) => ({ ...r, line_name: i % 5 === 0 ? r.line_name : LINE_NAME((i % 3) + 1),
-    qty_on_hand: i % 4 === 0 ? 0 : i * 120 }),
+    qty_on_hand: i % 4 === 0 ? 0 : i % 5 === 1 ? -(i * 80 + 60) : i * 120 }),
   line_part_levels: (r, i) => ({ ...r, line_name: LINE_NAME((i % 3) + 1), mat_no: `1010${1000 + (i % 8)}`,
     min_qty: i % 3 === 0 ? null : 40 * i, max_qty: 200 * i }),
+  /* 🔴 แถวปรับยอด — ต้องคละ "ไปนับของจริง" กับ "ตั้งยอดตามไฟล์" (2026-11-25)
+     แผง 🧭 รอบนับตั้งต้น (/line-stock?tab=count) แยก 2 อย่างนี้ด้วย `note` ที่ขึ้นต้น `ตรวจนับ:`
+     ถ้า mock ให้ note เดียวกันหมด ⇒ ทุกไลน์ได้สถานะ "ยังไม่เคยนับ" ⇒ สาย partial/done/driftAfter
+     (ป้ายสถานะ · NoticeBar "ปรับยอดหลังนับ") **ไม่เคยถูกเรนเดอร์ใน harness เลย** — บทเรียนเดียวกับ mtn_orders
+     คู่ (ไลน์, mat) ต้องตรงกับ line_stock_summary ไม่งั้นจับคู่ไม่ติดและยังเงียบเหมือนเดิม */
+  /* 🎴 ใบ e-Kanban — ต้องคละ **ทุกสถานะ** ไม่งั้นสาย in_box/picking/delivering + คิวหยิบของสโตร์
+     ไม่เคยถูกเรนเดอร์ใน harness · ต้องมีใบ "ไม่รู้โซน" (from_location ว่าง) ด้วย
+     ไม่งั้น NoticeBar "ยังไม่รู้โซนหยิบ" ไม่เคยขึ้น (2026-11-25) */
+  kanban_cards: (r, i) => ({ ...r,
+    card_no: `1010${1000 + (i % 8)}-${String((i % 4) + 1).padStart(2, '0')}`,
+    mat_no: `1010${1000 + (i % 8)}`, line_name: LINE_NAME((i % 3) + 1),
+    from_location: i % 5 === 0 ? null : `P4${10 + (i % 3)}`,
+    qty_per_card: 600, seq: (i % 4) + 1, total_cards: 4,
+    state: ['at_line', 'in_box', 'picking', 'delivering'][i % 4],
+    state_at: '2026-11-25T02:00:00Z',
+    suggested_at: i % 4 === 0 && i % 2 === 0 ? '2026-11-25T03:00:00Z' : null,
+    suggest_reason: i % 4 === 0 && i % 2 === 0 ? 'ผลิตไปแล้ว 600 ชิ้น ตั้งแต่ใบนี้ถึงไลน์' : null,
+    is_active: true }),
+  line_stock_transactions: (r, i) => {
+    /* 2 แถวต่อ 1 คู่ (ไลน์, mat) — คู่เดียวกับที่ line_stock_summary สร้าง (index j)
+       ไม่งั้น "การนับ" กับ "แถวสต็อก" คนละคู่กัน ⇒ จับคู่ไม่ติด แล้วทุกไลน์ได้ "ยังไม่เคยนับ" เหมือนเดิม */
+    const j = Math.floor(i / 2);
+    const everCounted = j % 4 !== 3;                 // คู่ที่ 4 ของทุกวง = ไม่เคยถูกนับ → สถานะ partial โผล่จริง
+    const isCount = everCounted && i % 2 === 0;      // นับก่อน (04/11) แล้วตั้งยอดทับทีหลัง (18/11) ⇒ driftAfter > 0
+    return { ...r,
+      line_name: LINE_NAME((j % 3) + 1), mat_no: `1010${1000 + j}`,
+      /* 🔴 ต้องมีใบ **pending** ด้วย — ช่องกรอกของพาร์ทที่มีใบค้างถูกปิด + NoticeBar "กันนับซ้ำ"
+         ถ้า mock approved ล้วน สายนั้นไม่เคยถูกเรนเดอร์ใน harness */
+      type: 'adjust', status: i % 7 === 3 ? 'pending' : 'approved', qty: (i % 2 ? 1 : -1) * (100 + i * 7),
+      note: isCount ? `ตรวจนับ: ระบบ ${j * 10} → นับได้ ${j * 10 + 5}`
+        : j % 2 ? 'ตั้งยอดให้ตรงไฟล์ Monitoring 300T' : 'ย้ายยอดรับเข้าล็อตไป STORE',
+      created_at: isCount ? '2026-11-04T02:00:00Z' : '2026-11-18T02:00:00Z' };
+  },
   /* 🔴 ใบแจ้งซ่อม MO — ต้องคละ **สถานะจริงของ workflow** (2026-10-06)
      เดิมทุกแถวได้ `status: 'open'` จาก ROW() ซึ่ง **ไม่ใช่สถานะของ mtn_orders เลย**
      ⇒ `nextStepOf()` คืน null ทุกแถว ⇒ โค้ดสาย "ใบนี้รอขั้นไหน / รอใคร" (ตัวกรองรอขั้นไหน ·
@@ -449,9 +565,18 @@ const TABLE_ROWS = {
      🔴 ต้องมีทั้ง 2 ฟอร์ม: `mtn_dept` = ทีมที่ใช้ฟอร์ม MTN (8 ขั้น ไม่มี QA) และทีมอื่น (7 ขั้น มี QA)
         เพราะ **เลขขั้นเดียวกันคนละความหมาย** (ขั้น 7 = ปิดใบ ของ JIG/DIE แต่ = ผจก.ช่างอนุมัติ ของ MTN)
         ⇒ ถอดทีมใดทีมหนึ่งออก = สาขา `stageOf` ฝั่งนั้นหลุดด่าน */
+  /* 💡 08/12 การ์ด KAIZEN / Improvement บนบอร์ด SQDCM — โปรเจคปรับปรุง (DR) ผูกไลน์ · บางใบเสร็จ/ยกเลิก/กำลังทำ · บางใบไม่มีไลน์ (สาขา isPlant) */
+  improvements: (r, i) => ({ ...r, title: `ลดเวลาเครื่องหยุด Robot ครั้งที่ ${i}`, line_name: isNullish(r) || i % 5 === 0 ? null : LINE_NAME(i % 3),
+    status: i % 4 === 0 ? 'done' : i % 7 === 0 ? 'cancelled' : 'monitoring', start_date: _recentDay(i % 20), do_started_at: i % 2 ? _recentDay(i % 10) : null,
+    created_at: `${_recentDay(i % 20)}T08:00:00+07:00`, updated_at: `${_recentDay(i % 6)}T08:00:00+07:00`, problem_label: 'Robot (Alarm/Error)' }),
+  /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
+  act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
+    status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
   mtn_orders: (r, i) => ({
     ...r,
     mo_no: `MO-2610-${String(i).padStart(3, '0')}`,
+    /* 🔧 27/11 ค่าซ่อม MO บนแกน C: ใบที่รับมอบแล้ว (ho_at ด้านล่าง = วันล่าสุด) บางใบมีค่าใช้จ่าย บางใบยังไม่ลง (null ทั้งคู่ = สาขา nNoCost) · ห้ามถอด */
+    labor_cost: i % 6 === 5 ? 450 : null, parts_cost: i % 6 === 5 ? 1200.5 : null,
     status: ['pending', 'assigned', 'repaired', 'checked', 'handover', 'closed'][i % 6],
     mtn_dept: ['production', 'maintenance', 'jig_maintenance'][i % 3],
     qa_skipped_at: null, purpose: i % 4 === 0 ? 'improve' : 'repair',
@@ -465,7 +590,7 @@ const TABLE_ROWS = {
     repair_done_at: i % 6 >= 2 ? '2026-08-07T08:00:00+07:00' : null,
     check_at:       i % 6 >= 3 && i % 5 !== 0 ? '2026-08-09T08:00:00+07:00' : null,
     qa_at:          i % 6 >= 4 ? '2026-08-10T08:00:00+07:00' : null,
-    ho_at:          i % 6 >= 4 ? '2026-08-11T08:00:00+07:00' : null,
+    ho_at:          i % 6 >= 4 ? `${_recentDay(i % 5)}T08:00:00+07:00` : null,   // 27/11: วันล่าสุด ให้แกน C เห็นค่าซ่อม MO ในช่วงสัปดาห์นี้
     repair_start_at: null, returned_at: null, vendor_sent_at: null,
     /* 🧑 ชื่อผู้แจ้ง — ลิสต์ MO โชว์เป็นคอลัมน์ตั้งแต่ 13/10 ⇒ ต้องมีทั้ง 3 เคสในด่าน
        (วัดจากฐาน 13/10: 720 ใบ · reported_by_name 689 · reporter_prod 692 · ไม่มีทั้งคู่ 25)
@@ -480,7 +605,7 @@ const TABLE_ROWS = {
           ถ้าทุกแถวมีชื่อ = เส้นทางนั้นหลุดด่าน แล้วใบที่ชี้เป้าไม่ได้จะหายจากแผงโดยไม่มีใครรู้ */
     assigned_to: isNullish(r) || i % 7 === 0 ? null : 'ช่างเอก',
   }),
-  line_layouts: (r, i) => ({ ...r, line_id: `id-${i}`, line_name: LINE_NAME(i), image_url: FACTORY_MAP_IMG }),
+  line_layouts: (r, i) => ({ ...r, line_id: i, line_name: LINE_NAME(i), image_url: FACTORY_MAP_IMG }),   // 🔑 line_id เป็นเลข
   /* คิวรับเข้าคลัง (2026-10-02) — คละ รอรับ/ค้างเกินกำหนด/รับแล้ว(ยอดไม่ตรง) ให้ทุกโซนของ StockReceiptQueue ถูกรัน */
   stock_receipts: (r, i) => ({
     ...r, prod_order_id: `po-${i}`, prod_no: `01203${90000 + i}`, mat_no: i % 2 ? '30047001' : '20057003',
@@ -489,6 +614,14 @@ const TABLE_ROWS = {
     created_at: new Date(Date.now() - (i % 3 === 0 ? 6 : 0.5) * 3600e3).toISOString(),
     qty_received: i % 4 === 0 ? 55 : null, diff_reason: i % 4 === 0 ? 'ของเสีย 5' : null,
     received_by: i % 4 === 0 ? 'สมชาย ใจดี' : null, received_at: i % 4 === 0 ? new Date().toISOString() : null,
+  }),
+  /* ใบไลน์เรียกของ (24/11) — สถานะจริงของตาราง (pending/preparing/delivered) + เวลาเรียกคละ 5–45 นาที
+     ให้จอทีวีสโตร์ (`/tv?dept=storeq`) ได้รันทั้ง ปกติ/เหลือง >15/แดง >30 · ส่งแล้วรอไลน์รับ
+     (เดิมได้ `status: 'open'` จาก ROW() ซึ่งไม่ใช่สถานะของตารางนี้ = บอร์ดว่างตลอด) */
+  wip_replenish_requests: (r, i) => ({
+    ...r, status: ['pending', 'pending', 'preparing', 'delivered'][i % 4], request_qty: 40 + i * 10, uom: null,
+    requested_at: new Date(Date.now() - [5, 20, 45, 12, 33][i % 5] * 60e3).toISOString(),
+    delivered_at: i % 4 === 3 ? new Date(Date.now() - 8 * 60e3).toISOString() : null, source: 'line_adhoc', store_ack_at: null,
   }),
   child_lot_requests: (r, i) => ({
     ...r, source_line: FAM_LINE, child_mat_no: `1010${1001 + (i % 3)}`, seq_no: i,
@@ -637,6 +770,16 @@ const TABLE_ROWS = {
     ...r, line_name: LINE_NAME(AM_TARGET[i][0]), jig_id: `id-${AM_TARGET[i][1]}`,
     shift: AM_TARGET[i][2], is_active: true, sort_order: i,
   } : { ...r, line_name: LINE_NAME(5), jig_id: `id-${i}`, shift: null, is_active: false, sort_order: i }),
+  /* 🧩 สถานี AM (2026-11-23 · ห้ามถอด) — ใบรวมของอุปกรณ์ที่ติดตั้งคู่กัน + บอร์ดนับเป็นชุด
+     ไลน์ 1 = สถานีที่มีตัว NG (id-2 fail) · ไลน์ 4 = สถานีที่ยังขาดตัว (id-12 pending)
+     ⇒ ใบสถานี (/daily-checker?tab=amcheck&equip=id-1) · แท็บตั้งค่าสถานี · ชิป "ขาด" บนบอร์ด ถูกวาดใน crashsweep */
+  am_stations: (r, i) => (i <= 2
+    ? { ...r, id: `id-${i}`, name: i === 1 ? 'Robot cell #1 (mock)' : 'Robot cell #4 (mock)', line_name: LINE_NAME(i === 1 ? 1 : 4), is_active: true, sort_order: i }
+    : { ...r, line_name: LINE_NAME(5), is_active: false, sort_order: i }),
+  am_station_members: (r, i) => {
+    const M = { 1: ['id-1', 'id-1'], 2: ['id-1', 'id-2'], 3: ['id-2', 'id-11'], 4: ['id-2', 'id-12'] };
+    return M[i] ? { ...r, station_id: M[i][0], jig_id: M[i][1], sort_order: i } : { ...r, station_id: 'none', jig_id: `zz-${i}`, sort_order: i };
+  },
   /* 🗺️ factory_map / factory_line_regions — **ต้องมีเสมอ ห้ามถอด** (2026-09-22)
      `/factory-map` เช็ค `if (!imageUrl) return <ยังไม่มีรูปผังโรงงาน>` ก่อนวาดอะไรทั้งนั้น
      ⇒ mock เดิมคืน `image_url: ''` (falsy) ⇒ **ทั้งหน้าไม่เคยเรนเดอร์อะไรเลยนอกจากข้อความว่าง**
@@ -645,6 +788,67 @@ const TABLE_ROWS = {
      · รูป = data URI (ออฟไลน์ ไม่ต้องต่อเน็ต) ขนาด 1600×900 ให้ aspect ใกล้ผังจริง
      · กรอบ: 2 ไลน์ผลิต (แม่ 1 + ลูก 1) + 1 โซนสนับสนุนที่ไม่ใช่ไลน์ผลิต (isFac = true)
        ⇒ ได้ทั้งสาขา "ไลน์" และ "โซน facility" ที่คิดสถานะคนละชุด */
+
+  /* 🏭 ศูนย์เชื่อมต่อ · ข้อมูลจากเครื่อง (2026-11-11 · ห้ามถอด) — เดิม `kinds` ไม่มีในแถว ⇒ แผง
+     MachineFactsPanel (/integrations?src=) ไม่เคยถูกวาดใน harness · ต้องมีทั้ง tag ที่ผูกแล้ว/ยังไม่ผูก
+     + สถานะทั้งที่จับคู่ได้ (fault/no_plan) และจับคู่ไม่ได้ (idle) + เวลาที่อ่านไม่ออก (isNullish) */
+  /* ⚡ ผังจ่ายไฟหลายชั้น (2026-11-20 · ห้ามถอด) — ต้องมีทั้งตู้ชั้นเดียว (MDB-03 · วาดด้วย TreeFlow เหมือนกัน · ≥2 ตู้ ⇒ แถบเลือกตู้ ?panel=)
+     และตู้ที่มีแม่-ลูก 3 ชั้น (MDB → MDB-07 → AIR → AC-*) + แม่ที่ชี้ชื่อไม่มีในทะเบียน (เตือนบนจอ)
+     ⇒ TreeFlow / ไฟไม่มีมิเตอร์วัด / ยอดไม่นับซ้ำ ถูกวาดใน crashsweep */
+  energy_live_meters: (r, i) => {
+    const M = [['DB-CNC', 'MDB-03', null], ['DB-LASER', 'MDB-03', null], ['MDB', 'MDB', null], ['MDB-07', 'MDB', 'MDB'],
+      ['AIR', 'MDB', 'MDB-07'], ['AC-06', 'MDB', 'AIR'], ['AC-07', 'MDB', 'AIR'], ['ORPHAN', 'MDB-03', 'NOPE']][i % 8];
+    return { ...r, scope_kind: 'zone', scope_name: i < 8 ? M[0] : `${M[0]}-${i}`, panel: M[1], parent_name: M[2], is_active: i < 8, sort_order: i, limit_kw: 1000, gauge_max_kw: 1000,
+      // ⏸️ เกณฑ์รอ (27/11 · ห้ามถอด) — ORPHAN 5<10 = รอ · DB-LASER/MDB ≥ เกณฑ์ = ทำงาน · ที่เหลือว่าง = ออนไลน์ (ไม่ตัดสิน)
+      idle_kw: i < 8 ? ({ ORPHAN: 10, 'DB-LASER': 10, MDB: 500 }[M[0]] ?? null) : null };
+  },
+  energy_live: (r, i) => {
+    const N = ['DB-CNC', 'DB-LASER', 'MDB', 'MDB-07', 'AIR', 'AC-06', 'AC-07', 'ORPHAN'];
+    const KW = [40, 25, 900, 60, 56, 20, 30, 5];
+    /* แถว 8+ = ค่ารายเฟสของ DB-LASER (แผง 3 เฟสหน้ารายตู้) · 14+ = กระแสรวม */
+    const PH = [['v1', 392], ['v2', 391], ['v3', 393], ['a1', 58.6], ['a2', 45.7], ['a3', 45.4]];
+    if (i >= 8 && i < 14) return { ...r, scope_kind: 'zone', scope_name: 'DB-LASER', field: PH[i - 8][0], value: PH[i - 8][1], received_at: new Date().toISOString() };
+    return { ...r, scope_kind: 'zone', scope_name: N[i % 8], field: i < 8 ? 'kw' : 'a', value: i < 8 ? KW[i] : 50, received_at: new Date().toISOString() };
+  },
+  /* ⚡ Demand 15 นาที (2026-11-25 · ห้ามถอด) — แถวรายนาทีของตู้ MDB ต่อเนื่องถึงนาทีนี้ (เลขมิเตอร์เพิ่ม 15 kWh/นาที = 900 kW)
+     + เป้าตู้ MDB ⇒ DemandCard วาดครบทั้งค่าเฉลี่ย/คาดการณ์/แท่ง ใน crashsweep (เดิมไม่มี kwh_total = การ์ดเป็น "—" ล้วน) */
+  energy_readings: (r, i) => {
+    // ตู้ MDB ใน mock มีชั้นบนสุด 2 ตัว (MDB · MDB-10) ⇒ สลับกัน นาทีเดียวกันได้ทั้งคู่ (7 นาทีล่าสุด)
+    const t = Math.floor(Date.now() / 60000) * 60000 - Math.floor((14 - i) / 2) * 60000;
+    const k = Math.floor(i / 2);
+    return { ...r, scope_kind: 'zone', scope_name: i % 2 ? 'MDB-10' : 'MDB', bucket_at: new Date(t).toISOString(), kw: 900, kw_max: 980, kwh_total: (i % 2 ? 5000 : 1000) + k * 15,
+      v1: 392 + (k % 3), v2: 390 + (k % 2), v3: 394 - (k % 3) };   // 🔌 แรงดันรายเฟส (ingest v11 · กราฟ 3 เฟสหน้าประวัติ)
+  },
+  /* 🌱 EF ไฟฟ้า (2026-11-25 · ห้ามถอด) — เดิมไม่มี utility_key ⇒ efFor() ไม่เจอ = การ์ด CO₂ บนบอร์ด + แท็บรายเดือนวาดแต่กิ่ง "ยังไม่ได้ตั้ง" */
+  energy_emission_factors: (r, i) => ({ ...r, utility_key: 'electric', kg_co2e: i % 2 ? 0.493 : 0.482, effective_from: i % 2 ? '2023-11-28' : '2026-10-21', source_ref: 'TGO (mock)' }),
+  energy_panel_settings: (r, i) => ({ ...r, panel: i % 2 ? 'MDB-03' : 'MDB', demand_target_kw: i % 2 ? null : 1600, baseline_start: i % 2 ? null : '12:00:00', baseline_end: i % 2 ? null : '12:50:00' }),
+  integration_sources: (r, i) => ({
+    // i%4==0 ติ๊กชนิดเพิ่มเอง 'temp' ด้วย (27/11 · ห้ามถอด) — ป้ายชนิด/flow แม่แบบ sensors ถูกวาดใน crashsweep
+    ...r, kinds: i % 2 ? ['energy_readings', 'energy_events'] : (i % 4 ? ['machine_state', 'piece_count'] : ['machine_state', 'piece_count', 'temp']),
+    legacy_secret: false, key_hint: i % 3 ? 'ab12' : null,
+  }),
+  machine_tag_map: (r, i) => ({ ...r, tag: `JTSRA03-0${(i % 4) + 1}`, machine_id: i % 3 ? `id-${i}` : null }),
+  machine_state_events: (r, i) => ({
+    ...r, machine_tag: `JTSRA03-0${(i % 5) + 1}`,
+    started_at: isNullish(r) ? null : new Date(Date.now() - (i + 1) * 3600000).toISOString(),
+    ended_at: isNullish(r) ? null : new Date(Date.now() - (i + 1) * 3600000 + 300000).toISOString(),
+    duration_sec: 300, state: ['fault', 'idle', 'planned_stop', 'no_plan', 'comm_loss', 'weird'][i % 6],
+    reason_code: i % 4, reason_text: i % 2 ? `เหตุผล ${i % 4}` : null, is_minor: i % 2 === 0,
+  }),
+  fn_machine_counter_hourly: (r, i) => ({
+    ...r, machine_tag: `JTSRA03-0${(i % 5) + 1}`,
+    hour_at: isNullish(r) ? null : new Date(Date.now() - (i + 1) * 3600000).toISOString(),
+    qty: 40 + i, ng: i % 2, minutes: 60,
+  }),
+  fn_machine_shift_facts: (r, i) => ({
+    ...r, machine_tag: `JTSRA03-0${(i % 4) + 1}`, work_date: '2026-11-13', shift: i % 2 ? 'night' : 'day',
+    state: ['fault', 'idle', 'planned_stop', 'no_plan', 'unplanned'][i % 5], is_minor: i % 3 === 0, sec: 300 + i * 10, n: 1 + (i % 4),
+  }),
+  machine_live_state: (r, i) => ({
+    ...r, machine_tag: `JTSRA03-0${(i % 4) + 1}`, state_code: i % 5, state_text: i % 2 ? 'รองาน/Idle' : 'เดินเครื่อง',
+    since: new Date(Date.now() - (i + 1) * 60000).toISOString(), alarm_text: i % 3 ? null : 'None', received_at: new Date(Date.now() - (i % 2 ? 30000 : 600000)).toISOString(),
+  }),
+  machine_reason_map: (r, i) => ({ ...r, reason_kind: i % 2 ? 'onplan' : 'unplan', reason_code: i % 4, downtime_type_id: i % 3 ? `id-${i}` : null }),
 
   v_demand_flow_blocks: (r, i) => ({
     ...r, maker_line: FAM_LINE, pending_qty: isNullish(r) ? null : 500 + i,
@@ -666,6 +870,40 @@ const MOCK_DAY = (n) => {
 }
 
 const TABLE_FIXED = {
+  /* 🔌 ทะเบียนชนิดข้อมูล (27/11 · ห้ามถอด) — ชนิดในตัวที่ DB แก้ชื่อ (energy_readings) + ชนิดเพิ่มเอง 2 ตัว
+     (มีข้อมูล temp · ยังไม่มีข้อมูล vibration) ⇒ modal/การ์ด/ตารางค่าล่าสุด วาดครบทุกกิ่ง */
+  integration_kinds: [
+    { key: 'energy_readings', label: 'ค่าไฟรายนาที (แก้ชื่อแล้ว)', icon: '⚡', unit: null, help: 'kW · kWh · V · A ต่อตู้', is_builtin: true, sort_order: 1, updated_by: null },
+    { key: 'machine_state', label: 'สถานะเครื่อง (ช่วงหยุด)', icon: '🏭', unit: null, help: null, is_builtin: true, sort_order: 5, updated_by: null },
+    { key: 'temp', label: 'อุณหภูมิ', icon: '🌡️', unit: '°C', help: 'อุณหภูมิมอเตอร์/น้ำมันไฮดรอลิก', is_builtin: false, sort_order: 20, updated_by: 'mock' },
+    { key: 'vibration', label: 'การสั่นสะเทือน', icon: null, unit: 'mm/s', help: '', is_builtin: false, sort_order: 21, updated_by: 'mock' },
+  ],
+  sensor_readings: [
+    { source_id: 'id-1', kind_key: 'temp', point: 'M01', bucket_at: new Date(Date.now() - 60000).toISOString(), value: 42.5 },
+    { source_id: 'id-1', kind_key: 'temp', point: 'M02', bucket_at: new Date(Date.now() - 120000).toISOString(), value: 55.1 },
+  ],
+  sensor_daily: [
+    { source_id: 'id-1', kind_key: 'temp', point: 'M01', n: 540, v_sum: 22140, v_min: 35.2, v_max: 48.9 },
+    { source_id: 'id-1', kind_key: 'temp', point: 'M03', n: 12, v_sum: 480, v_min: 38, v_max: 42 },
+  ],
+  /* 📈 ทะเบียนเอกสาร (2026-11-26 · /live-benefits) — ต้องมีครบทุกสาขาของ buildPaperModel():
+     รายกะ/รายเดือน/รายเรื่อง ที่นับได้ · รายเรื่องที่นับไม่ได้ (material_request) · นับรวมกับตัวอื่น (mo_report_mtn) ·
+     เอกสารควบคุม/รายงาน (ไม่นับ) · ยังไม่จัด (paper_basis null) · ปิดใช้ */
+  doc_forms: [
+    { id: 'df1', doc_key: 'daily_production_report', form_code: null, title: 'DAILY PRODUCTION REPORT (ใบรายงานการผลิตประจำกะ)', paper_basis: 'shift', paper_unit: 'ไลน์ × กะ', used_route: '/daily-report', is_active: true },
+    { id: 'df2', doc_key: 'qa_inspection_sheet', form_code: 'FM-QA-112', title: 'Inspection Data', paper_basis: 'shift', paper_unit: 'พาร์ท × กะ × รอบ', used_route: '/qa', is_active: true },
+    { id: 'df3', doc_key: 'attendance_record', form_code: null, title: 'ใบบันทึกการมาทำงาน', paper_basis: 'month', paper_unit: 'ไลน์ × กะ', used_route: '/report', is_active: true },
+    { id: 'df4', doc_key: 'xlsx_am_monthly', form_code: null, title: 'รายงาน AM รายเดือน (Excel)', paper_basis: 'month', paper_unit: 'เครื่อง × กะ', used_route: null, is_active: true },
+    { id: 'df5', doc_key: 'lpa_report', form_code: 'FM-QMR-008', title: 'Layer Process Audit Report', paper_basis: 'month', paper_unit: 'ไลน์ × กะ', used_route: '/lpa', is_active: true },
+    { id: 'df6', doc_key: 'mo_report', form_code: 'FM-JIG-008', title: 'ใบแจ้งซ่อม / Work Order (MO)', paper_basis: 'event', paper_unit: 'เรื่อง', used_route: '/mtn-repair', is_active: true },
+    { id: 'df7', doc_key: 'mo_report_mtn', form_code: 'FM-MTN-006', title: 'ใบสั่งงานซ่อมบำรุง (MTN)', paper_basis: 'event', paper_unit: 'เรื่อง', used_route: '/mtn-repair', is_active: true },
+    { id: 'df8', doc_key: 'material_request', form_code: 'FM-STO-003', title: 'แบบฟอร์มการขอเบิก/คืนสินค้าคงคลัง', paper_basis: 'event', paper_unit: 'ใบ', used_route: '/qa?tab=matreq', is_active: true },
+    { id: 'df13', doc_key: 'multi_skill', form_code: 'FM-PD1-017', title: 'MULTI SKILL OF OPERATORS (สรุปทั้งไลน์)', paper_basis: 'quarter', paper_unit: 'ไลน์', used_route: '/skills-report', is_active: true },
+    { id: 'df9', doc_key: 'pe_fmea', form_code: 'FM-PE1-018', title: 'Process FMEA', paper_basis: 'document', paper_unit: 'พาร์ท', used_route: '/pe-docs', is_active: true },
+    { id: 'df10', doc_key: 'csv_dr_oee', form_code: null, title: 'รายงาน OEE รายกะ (CSV)', paper_basis: 'report', paper_unit: null, used_route: null, is_active: true },
+    { id: 'df11', doc_key: 'new_unclassified_form', form_code: null, title: 'ฟอร์มใหม่ที่ยังไม่จัดรอบ', paper_basis: null, paper_unit: null, used_route: null, is_active: true },
+    { id: 'df12', doc_key: 'old_form', form_code: null, title: 'ฟอร์มที่ปิดใช้', paper_basis: 'shift', paper_unit: null, used_route: null, is_active: false },
+  ],
   /* ☕ ทะเบียนเวลาพัก — **ห้ามถอด** (2026-10-20)
      เดิมตารางนี้ตกไปใช้ ROWS กลาง ⇒ ได้แถวขยะ (ไม่มีชื่อ · process "undefined" · เริ่ม 08:00 ทุกแถว)
      ⇒ จอ "☕ นโยบายหยุดพัก" ไม่เคยถูกสวีปด้วยข้อมูลทรงจริงเลย และที่สำคัญกว่า:
@@ -675,6 +913,43 @@ const TABLE_FIXED = {
        ② `ot_scope: 'ot'`        เปิดสาขา isOt (ทิ้งแถว no_ot ทั้งหมด)
        ③ `anchor: 'shift_end'`   เปิดสาขาพักท้ายกะ (ยึดเวลาเลิกกะ · offset_min)
           — ถอดแถวนี้ = สาขาที่เพิ่งแก้ 20/10 ไม่ถูกรันในสวีปใดเลย */
+  /* 🧾 production_plan_lots — **ชั้นแผนของทีมวางแผน (Layer 1)** ที่ `<PlanFrameRow>` วาดบน /management
+     🔴 เดิมตารางนี้ไม่มีแถวใน mock เลย ⇒ แถวกรอบแผนไม่เคยถูกวาดในสวีปใดเลย และไม่มีใคร
+        (รวมทั้ง user) เคยเห็นว่าชั้นนี้มีอยู่จริง — เข้าใจผิดว่าบอร์ด "ไม่เชื่อมกับหน้าวางแผน"
+     ต้องตรงกับ mock ตัวอื่น: work_date 2026-08-04 · line LINE APRON ASSY / HYDROFORM · mat 10101001/02
+     **ห้ามถอดแถวพวกนี้** (audit/README.md §แถวพิเศษ) */
+  production_plan_lots: [
+    { id: 'pl-1', work_date: '2026-08-04', shift: 'day', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 1, mat_no: '10101001', part_name: 'BRKT RAD SUPT UPR RH', qty_plan: 360,
+      machine_no: 'SW10', die_no: 'D-1001', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน' },
+    { id: 'pl-2', work_date: '2026-08-04', shift: 'day', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 2, mat_no: '10101002', part_name: 'BRKT RAD SUPT UPR LH', qty_plan: 240,
+      machine_no: 'SW10', die_no: 'D-1002', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน' },
+    { id: 'pl-3', work_date: '2026-08-04', shift: 'day', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 3, mat_no: '10101001', part_name: 'BRKT RAD SUPT UPR RH', qty_plan: 480,
+      machine_no: 'SW10', die_no: 'D-1001', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน' },
+    /* 🔴 ล็อตที่ไม่รู้ CT — เปิดสาขา `noCt` ของ PlanFrameRow (กล่องไม่สเกลกับเวลา + ตัวหลังจางลง) */
+    { id: 'pl-4', work_date: '2026-08-04', shift: 'day', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 4, mat_no: '19999999', part_name: 'พาร์ทที่ยังไม่มี cycle time', qty_plan: 120,
+      machine_no: null, die_no: null, status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: null, note: null, planned_by: 'ทีมวางแผน' },
+    /* 🧲 ล็อตที่ "ตรึงเวลาเริ่ม" ไว้เอง (01/12) — เปิดสาขา pinned ของไทม์ไลน์จัดแผน
+       🔴 ตัวนี้ตรึงนาทีที่ 30 ทั้งที่ของก่อนหน้ายังไม่จบ ⇒ เปิดสาขา `pinOverlap` ด้วย
+          (กรอบส้มที่กล่อง + ตัวนับบนบรรทัดความจริง) **ห้ามถอด** */
+    { id: 'pl-5', work_date: PLAN_WORK_DATE, shift: 'day', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 5, mat_no: '10101002', part_name: 'BRKT RAD SUPT UPR LH', qty_plan: 120,
+      machine_no: 'SW10', die_no: 'D-1002', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน', start_offset_min: 30 },
+    /* 🔴 ตรึงไว้กับ "กะที่ไม่อยู่ในกรอบที่ดู" — เปิดสาขา `pinOrphanCount`
+       (ระบบต้องถอยไปคิดตามคิว **แล้วเขียนบนจอ** ห้ามแกล้งว่ายังตรึงอยู่) */
+    { id: 'pl-6', work_date: '2026-07-01', shift: 'night', line_name: 'LINE APRON ASSY / HYDROFORM',
+      seq: 6, mat_no: '10101001', part_name: 'BRKT RAD SUPT UPR RH', qty_plan: 60,
+      machine_no: 'SW10', die_no: 'D-1001', status: 'planned', prod_order_id: null,
+      est_min: null, setup_min_est: 20, note: null, planned_by: 'ทีมวางแผน', start_offset_min: 90 },
+  ],
   break_policies: [
     { id: 'bp-1', name_th: 'ประชุมแถวกะเช้า', name_en: 'Morning Line Meeting', shift: 'day',
       start_time: '08:00:00', duration_min: 10, process_type: 'common', ot_scope: 'always',
@@ -809,14 +1084,17 @@ const TABLE_FIXED = {
     { id: 'kd-6', year: 2026, section: 'JIG MTN', scope_kind: 'department', scope_value: 'JIG MTN', line_group: null, category: 'customer', seq: 6, name: 'MO Closed on target', source: 'manual', unit: '%', target_compare: '>=', target_value: 99, commit_compare: '>=', commit_value: 95, direction: 'up', weight: 6, is_active: true, catalog_id: null, std_unit: 'Maintenance', std_item_id: null, kpi_catalog: null },
     /* ✍️ OEE กรอกมือของ PD1 (09/10 · เคสจริง PD2 คีย์ OEE ม.ค.–ส.ค. แล้วไม่ขึ้น) — เปิดสาขา overlay บนแถว auto:
        เดือนที่กรอก = ค่าทางการ (ทึบ) · เดือนที่ไม่กรอก = ค่าระบบ (computed ลายประ) · ห้ามถอด */
-    { id: 'kd-8', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'internal', seq: 8, name: 'OEE', source: 'manual', target_value: 85, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-oee', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-oee', name: 'OEE', unit: '%', category: 'internal', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'own', board_slot: 'oee' } },
+    /* 🤝 24/11 Customer Satisfaction (Q&D): นิยามโรงงาน = รางสูตร csat_qd_pct · นิยาม PD1 ถือเป้า/น้ำหนัก แต่ค่าอ่านจากแผ่นโรงงาน (value_scope plant) */
+    { id: 'kd-csat', year: 2026, section: null, scope_kind: 'plant', scope_value: null, line_group: null, category: 'customer', seq: 1, name: 'Customer Satisfaction (Q&D)', source: 'manual', provider: 'formula', provider_config: { formula: 'csat_qd_pct' }, target_compare: '>=', target_value: 100, commit_compare: '>=', commit_value: 95, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-csat', std_unit: null, std_item_id: null, kpi_catalog: { id: 'kc-csat', name: 'Customer Satisfaction (Q&D)', unit: '%', category: 'customer', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'plant', board_slot: 'csat', value_min: 0, value_max: 100 } },
+    { id: 'kd-csat-pd1', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'customer', seq: 1, name: 'Customer Satisfaction (Q&D)', source: 'manual', target_compare: '>=', target_value: 100, commit_compare: '>=', commit_value: 95, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-csat', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-csat', name: 'Customer Satisfaction (Q&D)', unit: '%', category: 'customer', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'plant', board_slot: 'csat', value_min: 0, value_max: 100 } },
+    { id: 'kd-8', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'internal', seq: 8, name: 'OEE', source: 'manual', target_value: 85, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-oee', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-oee', name: 'OEE', unit: '%', category: 'internal', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'own', board_slot: 'oee', value_min: 0, value_max: 100 } },
     { id: 'kd-9', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'internal', seq: 9, name: 'Safety', source: 'manual', target_value: 0, direction: 'down', weight: 5, is_active: true, catalog_id: 'kc-safe', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-safe', name: 'Safety', unit: 'ครั้ง', category: 'internal', direction: 'down', decimals: 0, summary_mode: 'sum', value_scope: 'own', board_slot: 'safe' } },
     // ⬆ 12/10 นิยามของ "หน่วยลูก" (แผนก id-2 ใต้ PD1) ที่ PD1 ไม่มี ⇒ บอร์ด PD1 ต้องรวมขึ้นเป็นแผ่น roll:… (sum · เป้ารวม) — ห้ามถอด
     { id: 'kd-10', year: 2026, section: 'PD1', scope_kind: 'department', scope_value: LINE_NAME(2), line_group: null, category: 'internal', seq: 10, name: 'Scrap Cost', source: 'manual', target_value: 50, direction: 'down', weight: 5, is_active: true, catalog_id: 'kc-scrap', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-scrap', name: 'Scrap Cost', unit: 'พันบาท', category: 'internal', direction: 'down', decimals: 1, summary_mode: 'sum', value_scope: 'own', board_slot: null } },
     // ⬆ 12/10 แม่ PD1 (kd-12) กับลูกแผนก id-2 (kd-11) ถือ KPI ทะเบียนเดียวกัน kc-rw (own · ไม่ใช่ค่าโรงงานร่วม): PD1 กรอกเอง ก.พ. · ลูกกรอก ม.ค.+ก.พ.
     //    ⇒ ม.ค. เติมจากลูก · ก.พ. ใช้ของ PD1 ไม่บวกซ้ำ (user: "แม่มี 2 ลูกกรอก 2 ไม่ใช่ 4") — ห้ามถอด
-    { id: 'kd-12', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'internal', seq: 12, name: 'Rework Rate', source: 'manual', target_value: 3, direction: 'down', weight: 5, is_active: true, catalog_id: 'kc-rw', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-rw', name: 'Rework Rate', unit: '%', category: 'internal', direction: 'down', decimals: 2, summary_mode: 'average', value_scope: 'own', board_slot: null } },
-    { id: 'kd-11', year: 2026, section: 'PD1', scope_kind: 'department', scope_value: LINE_NAME(2), line_group: null, category: 'internal', seq: 11, name: 'Rework Rate', source: 'manual', target_value: 3, direction: 'down', weight: 5, is_active: true, catalog_id: 'kc-rw', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-rw', name: 'Rework Rate', unit: '%', category: 'internal', direction: 'down', decimals: 2, summary_mode: 'average', value_scope: 'own', board_slot: null } },
+    { id: 'kd-12', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'internal', seq: 12, name: 'Rework Rate', source: 'manual', target_value: 3, direction: 'down', weight: 5, is_active: true, catalog_id: 'kc-rw', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-rw', name: 'Rework Rate', unit: '%', category: 'internal', direction: 'down', decimals: 2, summary_mode: 'average', value_scope: 'own', board_slot: null, value_min: 0, value_max: 100 } },
+    { id: 'kd-11', year: 2026, section: 'PD1', scope_kind: 'department', scope_value: LINE_NAME(2), line_group: null, category: 'internal', seq: 11, name: 'Rework Rate', source: 'manual', target_value: 3, direction: 'down', weight: 5, is_active: true, catalog_id: 'kc-rw', std_unit: 'Production', std_item_id: null, kpi_catalog: { id: 'kc-rw', name: 'Rework Rate', unit: '%', category: 'internal', direction: 'down', decimals: 2, summary_mode: 'average', value_scope: 'own', board_slot: null, value_min: 0, value_max: 100 } },
   ],
   /* ค่าจริง + แผนรายเดือนของ KPI กรอกมือ (2026-09-25) — ไม่มี 2 ตารางนี้ใน mock แปลว่า
      ทั้งตารางกรอกมือ · คอลัมน์สรุปทั้งปี · มินิกราฟ · แถว 📅 แผน **ไม่เคยถูกรันด้วยข้อมูลจริงใน harness**
@@ -833,13 +1111,37 @@ const TABLE_FIXED = {
     ...[12.5, 9.8, 14.1].map((v, i) => ({ id: `ke-10-${i}`, kpi_id: 'kd-10', month: i + 1, value: v })),   // ⬆ ค่าของหน่วยลูก (roll-up ขึ้น PD1)
     { id: 'ke-12-feb', kpi_id: 'kd-12', month: 2, value: 2.2 },   // แม่ PD1 กรอกเอง ก.พ. (ชนะของลูก)
     { id: 'ke-11-0', kpi_id: 'kd-11', month: 1, value: 4.5 }, { id: 'ke-11-1', kpi_id: 'kd-11', month: 2, value: 9 },   // ลูก: ม.ค. ถูกเติมขึ้นแม่ · ก.พ. ถูกของแม่ทับ   // Safety สรุปหน่วยงาน ⇒ เติมเดือนที่หน้างานไม่มีบันทึก (ROWS ทั่วไปไม่มี event_date/kind ⇒ นับได้ 0)
-    { id: 'ke-8-aug', kpi_id: 'kd-8', month: 8, value: 90.5 },   // เดือนที่ระบบมีค่าจากกะ (sessions 2026-08-04) ⇒ ต้องถูกค่าระบบทับ + จอเขียนบอก
+    { id: 'ke-8-aug', kpi_id: 'kd-8', month: 8, value: 90.5 },
+    /* 🧱 20/11 Rework Rate PD1 (kd-12 · ≤ 3 % · ยิ่งต่ำยิ่งดี) สูงทั้งปี ⇒ "เดือนที่เหลือต้องติดลบ" = การ์ด "ไม่ทัน Target ปีนี้" (ห้ามถอด — ด่านภาพ feasibility) */
+    ...[[1, 8.2], [3, 7.8], [4, 9.6], [5, 8.9], [6, 9.3], [7, 8.4], [8, 9.9], [9, 9.2], [10, 8.7]].map(([m, v]) => ({ id: `ke-12-m${m}`, kpi_id: 'kd-12', month: m, value: v })),   // ก.พ. มีแถว ke-12-feb อยู่แล้ว   // เดือนที่ระบบมีค่าจากกะ (sessions 2026-08-04) ⇒ ต้องถูกค่าระบบทับ + จอเขียนบอก
   ],
   /* 🧩 ลำดับแผ่นที่คนจัด (09/10) — PD1 เอา OEE ขึ้นก่อน %RM · คีย์ 'gone' = แผ่นที่ไม่มีแล้ว ต้องถูกข้ามไม่พัง (ห้ามถอด) */
+  /* 💸 ค่าแรงมาตรฐาน OT (26/11) + ปฏิทิน + ใบจอง OT วันหยุด — แกน C ก้อนที่ 3 · ห้ามถอด (ไม่มี = สาขา "ยังไม่ตั้งค่าแรง" เดินตลอด) */
+  obeya_cost_settings: [{ id: 'default', ot_wage_per_hour: 50, updated_by_name: 'ทดสอบ ระบบ' }],
+  /* 27/11: อัตราค่าแรง/ชม. ต่อ cost center — ให้แผ่น C ของ Obeya มี "ค่าเสียโอกาส" (เครื่องหยุด × rate) ให้เห็นในรูป (CC ของไลน์ mock = 21406xxxxx) */
+  cost_center_rates: Array.from({ length: 12 }, (_, i) => ({ id: `ccr-${i}`, cost_center: `21406${String(i).padStart(5, '0')}`, effective_from: '2026-01-01', dl_rate: 120, dp_rate: 80, idp_rate: 40, oh_rate: 60 })),
+  company_calendar: [{ work_date: _recentDay(3), day_type: 'ot2', note: 'หยุดชดเชย (mock)' }, { work_date: _recentDay(10), day_type: 'ot15', note: null }],
+  ot_night_bookings: [{ id: 'otb-1', work_date: _recentDay(3), employee_id: 'id-1', shift: 'day', ot_period: 'holiday_day_10h', task_type_id: null }],
   kpi_board_layouts: [
     { id: 'kbl-1', year: 2026, scope_kind: 'section', scope_value: 'PD1', row_keys: ['oee', 'gone', 'rm'], updated_by_name: 'ทดสอบ ระบบ' },
   ],
   /* 📝 หมายเหตุรายเดือน (30/09) — แผ่น %RM (slot rm) ที่ทั้งโรงงาน เดือน 3 มีโน้ต ⇒ เปิดสายเครื่องหมาย 📝 บนแท่ง + โมดัล (ห้ามถอด) */
+  /* 🤝 Customer Satisfaction (Q&D) รางสูตร (24/11) — นิยามโรงงาน provider formula csat_qd_pct + นิยาม PD1 (ค่าโรงงาน value_scope plant) ⇒ แผ่น csat ของ PD1 คิดจาก kpi_base_inputs csat_* (ห้ามถอด) */
+  kpi_base_inputs: [
+    ...[[1, 3, 3, 3, 3], [2, 4, 4, 3.5, 4], [3, 3, 4, 4, 4]].flatMap(([m, qa, qt, da, dt]) => [
+      { id: `kb-csat-q-a-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_q_actual', value: qa, created_by_name: 'csat-rollup' },
+      { id: `kb-csat-q-t-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_q_total', value: qt, created_by_name: 'csat-rollup' },
+      { id: `kb-csat-d-a-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_d_actual', value: da, created_by_name: 'csat-rollup' },
+      { id: `kb-csat-d-t-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_d_total', value: dt, created_by_name: 'csat-rollup' },
+    ]),
+  ],
+  /* 🤝 คะแนน Customer Satisfaction รายลูกค้า (24/11) — ให้ popup 🔍 ของแผ่น csat วาดตารางรายลูกค้า (ห้ามถอด · FORD ต.ค. Q เกรด C = เคสสีแดง) */
+  kpi_csat_scores: [
+    ...['FORD (FTM+AAT)', 'GWM', 'TSPKK', 'TSRA'].flatMap((c, ci) => [1, 2, 3].flatMap(m => [
+      { id: `kcs-${ci}-d-${m}`, year: 2026, month: m, customer: c, kind: 'delivery', result: c === 'GWM' ? 0 : 100 - (m === 2 && ci === 2 ? 3 : 0), score: m === 2 && ci === 2 ? 0.5 : 1, evaluated: !(c === 'GWM' && m === 1), remark: c === 'TSRA' ? 'ไม่มีการประเมินจากลูกค้า เนื่องจากไม่มี Order' : null, grade_a: c === 'GWM' ? '≤ 5 Points' : '≥ 81 Points' },
+      { id: `kcs-${ci}-q-${m}`, year: 2026, month: m, customer: c, kind: 'quality', result: m === 3 && ci === 0 ? 14 : 0, score: m === 3 && ci === 0 ? 0 : 1, evaluated: !(c === 'GWM' && m === 1), remark: null, grade_a: '≤ 6 PPM.' },
+    ])),
+  ],
   kpi_month_notes: [
     { id: 'kn-1', year: 2026, month: 3, scope_kind: 'plant', scope_value: '', row_key: 'rm', kind: 'remark', text: 'ราคาเหล็กขึ้น 4% ตามสัญญา Q1', created_by_name: 'ทดสอบ ระบบ', created_at: '2026-04-02T02:00:00Z', is_active: true },
     { id: 'kn-2', year: 2026, month: 3, scope_kind: 'plant', scope_value: '', row_key: 'rm', kind: 'action', text: 'เจรจา supplier รอบ 2 · เป้าลดลง 1.5% ใน Q2', created_by_name: 'ทดสอบ ระบบ', created_at: '2026-04-02T02:05:00Z', is_active: true },
@@ -936,6 +1238,17 @@ const TABLE_FIXED = {
         { key: 'from_vendor', label: 'รับคืนจากชุบ', kind: 'input' },
         { key: 'at_vendor', label: 'ค้างที่ร้านชุบ', kind: 'recur', recur: 'สูตรที่ยังไม่มี' },
       ] },
+    /* 🏬 บอร์ดสโตร์ (16/11) — start_date ว่าง = หน้าต่างเลื่อนตามวันนี้ · ไม่มี FC/SL · แถว รับ/จ่าย/คงเหลือ/SAP/Diff */
+    { id: 'mon-store', board_key: 'store-s407', name: 'S407 · พื้นที่สโตร์ภายนอก (Purchase part)', kind: 'st_purchase',
+      line_name: 'STORE', customer: null, period_kind: 'day', period_count: 22,
+      start_date: null, sl_row: 'out', sl_includes_seed: false, sort_order: 2, note: null,
+      rows: [
+        { key: 'in', label: 'รับ', kind: 'system' },
+        { key: 'out', label: 'จ่าย', kind: 'system' },
+        { key: 'balance', label: 'คงเหลือ', kind: 'recur', recur: 'stock_run' },
+        { key: 'sap', label: 'SAP', kind: 'input' },
+        { key: 'diff', label: 'Diff (SAP − คงเหลือ)', kind: 'recur', recur: 'sap_diff' },
+      ] },
   ],
   /* พาร์ท: mp-1 ใส่ยอดยกมาครบ · mp-2 **ไม่ใส่** (ต้องขึ้นแถบ "ยังไม่ใส่ยอดยกมา") ·
      mp-3 ไม่มีเลข MAT ในทะเบียนสินค้า (ต้องขึ้นป้าย "ยังไม่อยู่ในทะเบียนสินค้า") */
@@ -964,6 +1277,12 @@ const TABLE_FIXED = {
       model: null, raw_mat: null, process: null, rack: null, lot_qty: null, packing: null, cost: null,
       ct_sec: null, fc: null, pieces_per_shot: 2, kg_per_piece: 0.148, spec: 'WSS-M1A365-A11 1.40 X 187 X COIL',
       semi_part: 'GST FRT FNDR APR LH', sort_order: 1, note: null, is_active: true },
+    { id: 'mp-st1', board_id: 'mon-store', mat_no: '30047784', part_no: null, part_name: 'N1WB-E286F72-AC',
+      model: null, raw_mat: null, process: null, rack: null, lot_qty: null, packing: 300, cost: null,
+      ct_sec: null, fc: null, pieces_per_shot: null, kg_per_piece: null, spec: null, semi_part: null, sort_order: 1, note: null, is_active: true },
+    { id: 'mp-st2', board_id: 'mon-store', mat_no: '30047785', part_no: null, part_name: 'N1WB-E286F73-AC',
+      model: null, raw_mat: null, process: null, rack: null, lot_qty: null, packing: 300, cost: null,
+      ct_sec: null, fc: null, pieces_per_shot: null, kg_per_piece: null, spec: null, semi_part: null, sort_order: 2, note: null, is_active: true },
     { id: 'mp-6', board_id: 'mon-bad', mat_no: '20066542', part_no: 'R1WB-17K824-AAW', part_name: null,
       model: null, raw_mat: null, process: null, rack: null, lot_qty: null, packing: null, cost: null,
       ct_sec: null, fc: 3383.6, pieces_per_shot: null, kg_per_piece: null, spec: null, semi_part: null,
@@ -1008,11 +1327,103 @@ const TABLE_EXTRA = {
 /* 📺 ?rot=<path>[,<path>] (20/10) — แผนจอวนหน้าของบัญชี display ใน harness (คู่กับ ?tvshell=1)
    ไม่มีแถวนี้ = DisplayRotator ไม่ active ⇒ "พอดีจอ/แบ่งส่วน/รอหน้าย่อย" ไม่เคยถูกรันในฮาร์เนส
    ไม่ใส่ ?rot = พฤติกรรมเดิม (แถวกลาง ROWS → แผนไม่ active) */
+/* 🧩 ?wfgrid=1 (26/11) — ใบงาน "ใบตรวจแบบตาราง" (bbs_grid) ตัวอย่าง ⇒ จอ WfGridSheet วาดตารางจริงในฮาร์เนส
+   ไม่ใส่ = แถวกลาง ROWS (status ไม่ใช่ active ⇒ จอขึ้น "ใบงานนี้ยังไม่เปิดใช้" = สาขา fail-closed) */
+const WF_GRID_FIXTURE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wfgrid') === '1'
+  ? [{ id: 'wfd-grid', key: 'bbs_grid', name: 'BBS · สังเกตพฤติกรรมความปลอดภัย', status: 'active', current_version_id: 'wfv-grid',
+      wf_versions: {
+        form_schema: { fields: [{ key: 'grid', type: 'checkgrid', label: 'ผลสังเกต', rows: 'line_employees', recordPerm: 'bbs:record',
+          docKey: 'bbs_observation', autofill: 'ppe_daily', alertEvent: 'bbs_unsafe', rowNote: true, itemsTitle: 'ข้อตกลงด้านความปลอดภัย',
+          marks: [{ key: 'ok', glyph: '✓', label: 'พฤติกรรมเหมาะสม', color: 'green' }, { key: 'ng', glyph: '#', label: 'ไม่เหมาะสม (ใส่เลขข้อ)', color: 'red', needsItem: true, alert: true },
+                  { key: 'fixed', glyph: 'm', label: 'ปรับแก้แล้ว', color: 'blue' }, { key: 'na', glyph: '✗', label: 'ไม่ได้ตรวจ', color: 'muted' }],
+          items: [{ seq: 1, text: 'สวมหมวกนิรภัย', auto: 'helmet' }, { seq: 2, text: 'สวมรองเท้านิรภัย', auto: 'boots' }, { seq: 3, text: 'ปฏิบัติตาม SOP' }] }] },
+        flow_schema: { binding: { subject: 'grid', period: 'month', perShift: false },
+          steps: [{ key: 'issue', label: 'ผู้ตรวจ', sig_label: 'ออกโดย', kind: 'ack', assignee: { rule: 'perm_in_line', perm: 'bbs:record' } },
+                  { key: 'check', label: 'Supervisor', sig_label: 'ตรวจสอบโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'bbs:check' } }] } } }]
+  : null
+/* 📋 ?wfgrid=duty (01/12) — ใบ "หน้าที่หัวหน้างานประจำวัน" (แถว = หัวข้อหน้าที่ แบ่งกลุ่มตามระดับ) ⇒ ถ่ายรูป/สวีปจอแบบกลุ่ม */
+const WF_GRID_DUTY = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wfgrid') === 'duty'
+  ? [{ id: 'wfd-duty', key: 'supv_duty_daily', name: 'หน้าที่และความรับผิดชอบของหัวหน้างานประจำวัน', status: 'active', current_version_id: 'wfv-duty',
+      wf_versions: {
+        form_schema: { fields: [{ key: 'grid', type: 'checkgrid', label: 'หัวข้อบทบาทหน้าที่', rows: 'items', recordPerm: 'lpa:record', docKey: 'supv_duty_daily', rowNote: false,
+          marks: [{ key: 'ok', glyph: '/', label: 'ปฏิบัติตามหน้าที่ความรับผิดชอบ', color: 'green' }, { key: 'ng', glyph: '×', label: 'ไม่ปฏิบัติตามหน้าที่ความรับผิดชอบ', color: 'red' }],
+          groups: [
+            { key: 'dept', title: 'หัวหน้าแผนก', tier: 2, positions: ['dept_head'], note: true, rows: [{ key: 'r1', text: 'ประชุมและตรวจเช็คคำสั่งการผลิต' }, { key: 'r2', text: 'ตรวจสอบเอกสารบันทึกการผลิต', auto: 'session_close' }] },
+            { key: 'group', title: 'หัวหน้ากลุ่ม', tier: 1, positions: ['line_leader'], note: true, rows: [{ key: 'r1', text: 'จัดเตรียมความพร้อม วัสดุอุปกรณ์ ชิ้นงาน' }, { key: 'r2', text: 'ตรวจสอบ เครื่องจักร เครื่องมือ อุปกรณ์ (POKAYOKE)', auto: 'pokayoke' }] },
+            { key: 'section', title: 'ตรวจสอบภาพรวมโดยหัวหน้าส่วน', tier: 3, positions: ['section_head'], note: false, rows: [{ key: 'r1', text: 'ตรวจสอบภาพรวมโดยหัวหน้าส่วน' }] }] }] },
+        flow_schema: { binding: { subject: 'grid', period: 'month', perShift: false },
+          steps: [{ key: 'prepare', label: 'จัดทำโดย', sig_label: 'จัดทำโดย', kind: 'ack', assignee: { rule: 'perm_in_line', perm: 'lpa:record' } },
+                  { key: 'approve', label: 'อนุมัติโดย', sig_label: 'อนุมัติโดย', kind: 'approve', assignee: { rule: 'perm_in_line', perm: 'lpa:manage', match: 'section' } }] } } }]
+  : null
+/* 📊 ?wfdash=1 (04/12) — แดชบอร์ดใบงาน e-Workflow (ชิ้น ③) ตัวอย่าง ⇒ ถ่ายรูป/สวีปแท็บ /workflows?tab=dash พร้อมข้อมูล
+   ไม่ใส่ = แถวกลาง ROWS (การ์ดชี้ใบงานที่ไม่มี ⇒ สาขา "ไม่พบใบงาน") */
+const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wfdash') === '1'
+  ? (() => {
+      const iso = (dAgo, h = 9) => new Date(Date.now() - dAgo * 864e5 - (Date.now() % 36e5) + (h - 9) * 36e5).toISOString()
+      const steps = [{ key: 'sv', label: 'Supervisor', kind: 'approve' }, { key: 'qa', label: 'QA', kind: 'approve' }]
+      const st = ['in_progress', 'in_progress', 'approved', 'approved', 'returned', 'rejected', 'approved', 'in_progress', 'cancelled', 'approved']
+      const typ = ['เปลี่ยนคน', 'เปลี่ยนเครื่อง', 'เปลี่ยนวิธี', 'เปลี่ยนวัสดุ', '']
+      const inst = Array.from({ length: 24 }, (_, i) => ({ id: `wi-${i}`, def_id: i % 3 ? 'wfd-4m' : 'wfd-pm', version_id: i % 3 ? 'wfv-4m' : 'wfv-pm',
+        doc_no: `WF-6912-${String(i + 1).padStart(3, '0')}`, title: i % 3 ? `4M ไลน์ PD3-0${(i % 5) + 1}` : `ขอ PM เครื่อง ${i}`, status: st[i % st.length],
+        current_step: i % 2, created_at: iso(i % 20), updated_at: iso(Math.max(0, (i % 20) - 2)), closed_at: st[i % st.length] === 'approved' ? iso(Math.max(0, (i % 20) - 1), 15) : null,
+        data: { change_type: typ[i % typ.length] } }))
+      return {
+        wf_dashboards: [{ id: 'wdb-1', name: 'ภาพรวมใบงาน PD3', description: 'ตัวอย่างแดชบอร์ดในฮาร์เนส', share_roles: ['leader'], share_sections: ['PD3'],
+          created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+          cards: [{ id: 'k1', type: 'status_count', def: '', field: '', w: 3, title: '' }, { id: 'k2', type: 'open_by_step', def: '', field: '', w: 1, title: '' },
+            { id: 'k3', type: 'open_by_person', def: '', field: '', w: 1, title: '' }, { id: 'k4', type: 'oldest_open', def: '', field: '', w: 1, title: '' },
+            { id: 'k5', type: 'trend', def: '', field: '', w: 2, title: '' }, { id: 'k6', type: 'lead_time', def: 'four_m_demo', field: '', w: 1, title: 'เวลาอนุมัติ 4M' },
+            { id: 'k7', type: 'by_field', def: 'four_m_demo', field: 'change_type', w: 1, title: 'ใบ 4M ตามประเภท' }] },
+          /* 🏭 07/12 การ์ดข้อมูลผลิต (OEE รายไลน์ · Downtime พาเรโต) — `?dash=wdb-2` */
+          { id: 'wdb-2', name: 'OEE + Downtime', description: 'การ์ดข้อมูลผลิต', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 'p1', type: 'oee_line', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [] },
+              { id: 'p2', type: 'dt_pareto', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [], dtCat: 'unplanned' }] },
+          /* 🌡️ 07/12 การ์ด Machine Parameter — `?dash=wdb-3` (จุดหนึ่งเงียบไป 10 นาที = ป้าย "ไม่มีค่าใหม่") */
+          { id: 'wdb-3', name: 'Machine Parameter HDF01', description: 'ค่าเซนเซอร์เครื่องจักร', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h', chart: 'line', warnHi: '44', limHi: '48' },
+              { id: 's2', type: 'sensor_trend', def: '', field: '', w: 2, title: '', kind: 'vibration', points: ['HDF01-MD1-TXTA221'], win: '1h' },
+              { id: 's4', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ (เกจ)', kind: 'temp', points: [], win: '1h', chart: 'gauge', warnHi: '42', limHi: '46' },
+              { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] }],
+        sensor_readings: (() => {
+          const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
+          for (let m = 0; m < 240; m++) {
+            const b = new Date(t0 - m * 6e4).toISOString()
+            /* ข้อมูลจริง HDF01 (08/12): ส่ง ~ทุก 6-7 นาที และแต่ละเครื่องคนละนาที ⇒ ห้ามทำ mock ทุกนาที (บังบั๊กเส้นขาด) · MD2 เงียบช่วง 90-120 นาที = ต้องเห็นเส้นขาด */
+            if (m % 7 === 0) out.push({ kind_key: 'temp', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(38 + 4 * Math.sin(m / 25) + (m % 3) * 0.2).toFixed(2) })
+            if (m % 6 === 2 && (m < 90 || m > 120)) out.push({ kind_key: 'temp', point: 'HDF01-MD2-TXTA221', bucket_at: b, value: +(40 + 1.5 * Math.sin(m / 18)).toFixed(2) })
+            if (m >= 10 && m % 6 === 4) out.push({ kind_key: 'temp', point: 'HDF01-MD3-TXTA221', bucket_at: b, value: +(36 + 3 * Math.cos(m / 30)).toFixed(2) })
+            if (m < 60) out.push({ kind_key: 'vibration', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(1.2 + 0.4 * Math.sin(m / 6)).toFixed(3) })
+          }
+          return out
+        })(),
+        sensor_daily: [0, 1, 2, 3].flatMap(d => ['HDF01-MD1-TXTA221', 'HDF01-MD3-TXTA221'].map((p, j) => ({ source_id: 'src-1', kind_key: 'temp', point: p, day: iso(d).slice(0, 10), n: 1440, v_sum: 1440 * (37 + d + j), v_min: 33 + d, v_max: 44 + d }))),
+        integration_kinds: [{ key: 'temp', label: 'อุณหภูมิ', icon: '🌡️', unit: '°C', help: '', is_builtin: false, sort_order: 20 },
+          { key: 'vibration', label: 'Vibration', icon: '📳', unit: null, help: '', is_builtin: false, sort_order: 21 }],
+        production_sessions: Array.from({ length: 18 }, (_, i) => ({ id: `ps-${i}`, work_date: iso(i % 9).slice(0, 10), line_name: ['PD3-01', 'PD3-02', 'PD3-03'][i % 3], shift: i % 2 ? 'night' : 'day',
+          status: i === 17 ? 'open' : 'closed', shift_min: 480, oee: i === 17 ? null : 55 + (i % 5) * 6, oee_a: i === 17 ? null : 82 + (i % 4), oee_p: i === 17 ? null : 80 + (i % 6), oee_q: i === 17 ? null : 95 + (i % 3),
+          actual_qty: 400 + i * 10, qty_ng: i % 4 })),
+        downtime_logs: Array.from({ length: 30 }, (_, i) => ({ id: `dl-${i}`, session_id: `ps-${i % 18}`, started_at: iso(i % 9, 10), ended_at: iso(i % 9, 11), duration_min: 10 + (i * 7) % 55,
+          machine_no: `M-0${(i % 4) + 1}`, description: '', dt_category: null, dt_planned_cap_min: null,
+          dr_downtime_types: [{ name_th: 'เครื่องเสีย', category: 'unplanned' }, { name_th: 'รอชิ้นงาน', category: 'unplanned' }, { name_th: 'เปลี่ยนแม่พิมพ์', category: 'planned' },
+            { name_th: 'JIG มีปัญหา', category: 'unplanned' }, { name_th: 'อื่นๆ (นอกแผน)', category: 'unplanned' }][i % 5] })),
+        wf_defs: [{ id: 'wfd-4m', key: 'four_m_demo', name: 'ใบ 4M (ตัวอย่าง)', current_version_id: 'wfv-4m' }, { id: 'wfd-pm', key: 'pm_req', name: 'ขอ PM', current_version_id: 'wfv-pm' }],
+        wf_versions: [{ id: 'wfv-4m', def_id: 'wfd-4m', flow_schema: { steps }, form_schema: { fields: [{ key: 'change_type', type: 'select', label: 'ประเภทการเปลี่ยน', options: ['เปลี่ยนคน', 'เปลี่ยนเครื่อง', 'เปลี่ยนวิธี', 'เปลี่ยนวัสดุ'] }] } },
+          { id: 'wfv-pm', def_id: 'wfd-pm', flow_schema: { steps: [{ key: 'mt', label: 'หัวหน้าช่าง', kind: 'approve' }] }, form_schema: { fields: [] } }],
+        wf_instances: inst,
+        profiles: [{ id: 'u-a', full_name: 'สมชาย ใจดี' }, { id: 'u-b', full_name: 'สมหญิง รักงาน' }, { id: 'u-c', full_name: 'วิชัย QA' }],
+        wf_tasks: inst.filter(r => r.status === 'in_progress').flatMap((r, i) => [{ id: `wt-${i}`, instance_id: r.id, assignee_id: i % 2 ? 'u-a' : 'u-b', status: 'open' }]
+          .concat(i % 3 ? [] : [{ id: `wt2-${i}`, instance_id: r.id, assignee_id: 'u-c', status: 'open' }])),
+      }
+    })()
+  : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 const rowsFor = (table) => {
   if (table === 'display_rotations' && ROT_PATHS) {
     return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
   }
+  if (WF_DASH && WF_DASH[table]) return WF_DASH[table]
+  if (table === 'wf_defs' && WF_GRID_FIXTURE) return WF_GRID_FIXTURE
+  if (table === 'wf_defs' && WF_GRID_DUTY) return WF_GRID_DUTY
   if (TABLE_FIXED[table]) return TABLE_FIXED[table]
   const fn = TABLE_ROWS[table]
   const base = fn ? ROWS.map((r, idx) => fn(r, idx + 1)) : ROWS
@@ -1102,6 +1513,7 @@ const OBEYA_YEAR = () => ({
   ],
   downtime: [
     { m: '2026-01', line: 'LINE 060', type: 'Robot (Alarm/Error)', category: 'unplanned', min: 300 },
+    { m: '2026-01', line: LINE_NAME(1), type: 'Die ติด', category: 'unplanned', min: 240 },   // 27/11: ไลน์ที่มี cost_center ในทะเบียน mock ⇒ แผ่น C ปีมีแท่ง "ค่าเสียโอกาส" (เส้นประ) ให้เห็น
     { m: '2026-01', line: 'LINE 060', type: 'พักเที่ยง', category: 'planned', min: 2000 },
     { m: '2026-02', line: 'LINE 060', type: 'รอวัตถุดิบ', category: 'unplanned', min: 120 },
     { m: '2026-03', line: 'LINE 061', type: null, category: '', min: 45 },
@@ -1119,9 +1531,10 @@ const OBEYA_YEAR = () => ({
   ],
 })
 const OBEYA_ATTEND = () => ([
-  { m: '2026-01', line: 'ws-1', n: 400, present: 380, ppe_ok: 350, ot: 20 },
-  { m: '2026-02', line: 'ws-1', n: 380, present: 300, ppe_ok: 100, ot: 0 },
-  { m: '2026-03', line: null, n: 50, present: 50, ppe_ok: 50, ot: 5 },
+  /* 💸 26/11 ฟิลด์ OT แยกชนิด (ot_day/ot_ext/ot_night/ot_hol15/ot_hol2) — เดือน 1 มีครบ · เดือน 3 เป็นแถว RPC รุ่นเก่า (ไม่มีฟิลด์ใหม่) ⇒ สาขา legacy ต้องถูกรัน ห้ามถอด */
+  { m: '2026-01', line: 'ws-1', n: 400, present: 380, ppe_ok: 350, ot: 20, ot_day: 12, ot_ext: 3, ot_night: 3, ot_hol15: 1, ot_hol2: 1 },
+  { m: '2026-02', line: 'ws-1', n: 380, present: 300, ppe_ok: 100, ot: 0, ot_day: 0, ot_ext: 0, ot_night: 0, ot_hol15: 0, ot_hol2: 0 },
+  { m: '2026-03', line: null, emp_line: 1, n: 50, present: 50, ppe_ok: 50, ot: 5 },   // 📸 02/12 ไม่มีจุดงานแต่รู้สังกัดไลน์ (RPC emp_line) → สาขาถอยต้องถูกรัน
   { m: '2026-04', line: 'ws-ไม่รู้จัก', n: 10, present: null, ppe_ok: null, ot: null },
 ])
 /* ⚡ KPI ช่าง (24/09) — Σ รายเดือนทรงเดียวกับ RPC จริง: มีเดือนที่มีข้อมูล/ไม่มี · ทีม jig มีใบไม่ตั้งกำหนด · เดือนที่ jig ไม่เสียเลย */
@@ -1132,6 +1545,12 @@ const KPI_MTN_ROLL = () => ({
     { m: '2026-09', team: 'jig_maintenance', closed: 4, on_target: 2, no_target: 1 },
     { m: '2026-08', team: 'jig_maintenance', closed: 3, on_target: 3, no_target: 0 },
     { m: '2026-09', team: 'maintenance', closed: 17, on_target: 1, no_target: 1 },
+  ],
+  /* ⭐ 08/12 Internal Satisfaction จากใบ MO (sat[] · ห้ามถอด — สาย auto ตัวที่ 5 ต้องถูกรันใน harness) */
+  sat: [
+    { m: '2026-09', team: 'jig_maintenance', n: 4, score_sum: 54, full_sum: 60 },
+    { m: '2026-08', team: 'jig_maintenance', n: 2, score_sum: 27, full_sum: 30 },
+    { m: '2026-09', team: 'maintenance', n: 10, score_sum: 120, full_sum: 150 },
   ],
   dt: [
     { m: '2026-09', kind: 'jig', events: 42, breakdown_min: 502 },
@@ -1155,11 +1574,50 @@ const PM_USAGE_DAILY = () => {
   return out;
 };
 
+/* 📈 esm_benefits_rollup — ของจริงเรียก 2 project (Main ก่อน · DR หลัง ใน Promise.all) แต่ mock มี client เดียว
+   ⇒ สลับคืนชุด Main/DR ตามลำดับการเรียก (ตัวเลข = ทรงจริงจากผล RPC 26/11 · นับล้วน ไม่มีชื่อคน)
+   มีเดือนอนาคต (แผน LPA ล่วงหน้า) ให้ตัวกรองเดือนถูกเรนเดอร์ */
+let benefitsCall = 0
+const BENEFITS_MAIN = [
+  ['paper', 'attendance_record', '2026-10', 49, 886], ['paper', 'attendance_record', '2026-11', 59, 900],
+  ['paper', 'lpa_report', '2026-10', 20, 460], ['paper', 'lpa_report', '2026-11', 20, 503], ['paper', 'lpa_report', '2026-12', 20, 0],
+  ['paper', 'qa_inspection_sheet', '2026-10', 139, 139], ['paper', 'qa_inspection_sheet', '2026-11', 897, 897],
+  ['paper', 'multi_skill', '2026-10', 27, 4242],
+  ['paper', 'pokayoke_check', '2026-10', 16, 16], ['paper', 'pokayoke_check', '2026-11', 98, 1758],
+  ['flow', 'fourm_approve_h', '2026-10', 384, 236.3], ['flow', 'fourm_approve_h', '2026-11', 5, 3.1],
+]
+const BENEFITS_DR = [
+  ['paper', 'daily_production_report', '2026-09', 420, 420], ['paper', 'daily_production_report', '2026-10', 783, 783], ['paper', 'daily_production_report', '2026-11', 881, 881],
+  ['paper', 'xlsx_am_monthly', '2026-10', 53, 263], ['paper', 'xlsx_am_monthly', '2026-11', 91, 934],
+  ['paper', 'mo_report', '2026-09', 300, 300], ['paper', 'mo_report', '2026-10', 832, 832], ['paper', 'mo_report', '2026-11', 1008, 1008],
+  ['flow', 'mo_accept_min', '2026-10', 823, 10], ['flow', 'mo_accept_min', '2026-11', 995, 9],
+  ['flow', 'mo_fix_min', '2026-10', 792, 17], ['flow', 'mo_fix_min', '2026-11', 931, 14],
+  ['flow', 'mo_linked', '2026-10', 832, 450], ['flow', 'mo_linked', '2026-11', 1008, 507],
+  ['flow', 'close_lag_h', '2026-09', 300, 16], ['flow', 'close_lag_h', '2026-10', 781, 4.4], ['flow', 'close_lag_h', '2026-11', 847, 10.9],
+]
+const BENEFITS_ROLL = () => (benefitsCall++ % 2 === 0 ? BENEFITS_MAIN : BENEFITS_DR)
+  .map(([kind, key, month_key, n, val]) => ({ kind, key, month_key, n, val }))
+
+/* 🔔 แจ้งเตือนที่ยังค้าง (27/11 · ห้ามถอด) — ค่าเริ่มของ rpc คืนแถวที่ไม่มี scope_name/message ⇒ การ์ดวาดกิ่ง "มีรายการ" ไม่ได้ */
+const ENERGY_OPEN_ALERTS = () => ([
+  { scope_name: 'DB-LASER', code: 'kw', level: 'warn', message: 'โหลดเกิน 137.0 kW (ลิมิต 123 kW)', ev_time: new Date(Date.now() - 3600000).toISOString() },
+  { scope_name: 'AC-06', code: 'offline', level: 'warn', message: 'ขาดการติดต่อ', ev_time: new Date(Date.now() - 7200000).toISOString() },
+])
 const RPC_RESULT = {
+  /* 🧩 e-Workflow พรีวิวผู้รับงาน (30/11) — หัวหน้าตามผัง = ไม่มีใครรับ (เดินกิ่ง ⛔) · อื่นๆ = 3 คน (เดินกิ่ง 👥) */
+  wf_preview_step: (a) => (a?.p_step?.assignee?.rule === 'creator_head'
+    ? { count: 0, names: [], reason: 'ผังองค์กรยังไม่ได้ตั้งหัวหน้าให้ส่วนงานนี้ — ใบจะค้างที่ขั้นนี้ทุกใบ (ข้อมูลจำลอง)' }
+    : { count: 3, names: ['สมชาย (จำลอง)', 'สมหญิง (จำลอง)', 'สมศักดิ์ (จำลอง)'], note: 'ตัวอย่างเมื่อผู้เปิดใบอยู่ส่วนงาน PD1 · ใครกดก่อนก็ได้' }),
+  fn_energy_open_alerts: ENERGY_OPEN_ALERTS,
+  esm_benefits_rollup: BENEFITS_ROLL,
   pm_usage_daily: PM_USAGE_DAILY,
   kpi_mtn_rollup: KPI_MTN_ROLL,
   obeya_year_rollup: OBEYA_YEAR,
   obeya_attendance_rollup: OBEYA_ATTEND,
+  obeya_mo_cost_rollup: () => ([
+    { m: '2026-01', line: 'LINE 060', cc: '2140600001', n: 5, n_nocost: 1, labor: 1800, parts: 3250.5 },
+    { m: '2026-02', line: null, cc: null, n: 2, n_nocost: 2, labor: null, parts: null },
+  ]),
   esm_schema_overview: () => ({ at: '2026-09-22T01:00:00Z', tables: SCHEMA_TABLES, fks: SCHEMA_FKS }),
   esm_schema_table: (args) => {
     const name = args?.p_table || 'four_m_logs'
@@ -1198,4 +1656,6 @@ export const supabase = {
   functions: { invoke: () => Promise.resolve({ data: null, error: null }) },
 }
 export const supabaseDR = supabase
+/* ตรงกับ supabaseClient.js (ศูนย์เชื่อมต่อ /integrations ใช้ประกอบ URL ของ edge ใน flow Node-RED · 11/11) */
+export const DR_BASE_URL = 'https://mock-dr.supabase.co'
 export const setDrActorName = () => {}

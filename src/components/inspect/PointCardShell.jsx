@@ -5,6 +5,7 @@
    📄 docs/modules/inspection-point-setup.md — **การ์ดจุดตรวจใหม่ทุกระบบใช้เปลือกนี้ ห้ามวาดหัว/ปุ่มเอง** */
 import { acceptImageFile } from '../../utils/acceptImageFile'
 
+import { tr } from '../../utils/i18n';
 const smallBtn = {
   padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
   border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--muted)',
@@ -21,7 +22,7 @@ export default function PointCardShell({
     if (f) closeup.onPick(f)
   }
   return (
-    <div style={{ background: 'var(--bg3)', border: `1px solid ${isPinning ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: 14, opacity: inactive ? 0.55 : 1 }}>
+    <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${isPinning ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: 14, opacity: inactive ? 0.55 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ minWidth: 20, height: 20, padding: '0 4px', borderRadius: 'var(--r-md)', background: 'var(--bg2)', color: 'var(--muted)', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{label}</span>
@@ -35,13 +36,13 @@ export default function PointCardShell({
               border: `1px solid ${isPinning || pinned ? 'var(--accent)' : 'var(--border2)'}`,
               background: isPinning ? 'var(--accent)' : pinned ? 'var(--accent-dim)' : 'var(--bg3)',
               color: isPinning ? 'var(--accent-ink)' : pinned ? 'var(--accent)' : 'var(--muted)',
-            }}>{isPinning ? '📍 แตะที่รูป…' : pinned ? '📍 วางแล้ว (ย้าย)' : '🔘 วางตำแหน่ง'}</button>
+            }}>{isPinning ? tr('📍 แตะที่รูป…') : pinned ? tr('📍 วางแล้ว (ย้าย)') : tr('🔘 วางตำแหน่ง')}</button>
           )}
           {/* ถอดหมุด — แตะหมุดบนรูป = ไปที่การ์ด (ไม่ใช่ลบ) */}
           {canPin && pinned && onUnpin && (
-            <button type="button" onClick={onUnpin} title="เอาหมุดของจุดนี้ออกจากรูป" style={smallBtn}>✕ ถอดหมุด</button>
+            <button type="button" onClick={onUnpin} title={tr('เอาหมุดของจุดนี้ออกจากรูป')} style={smallBtn}>{tr('✕ ถอดหมุด')}</button>
           )}
-          {onDelete && <button type="button" className="tbtn" onClick={onDelete} title="ลบจุดนี้" aria-label="ลบจุดนี้"
+          {onDelete && <button type="button" className="tbtn" onClick={onDelete} title={tr('ลบจุดนี้')} aria-label={tr('ลบจุดนี้')}
             style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 16, lineHeight: 1, padding: '0 2px', cursor: 'pointer' }}>×</button>}
         </div>
       </div>
@@ -54,18 +55,18 @@ export default function PointCardShell({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
           {closeup.preview ? (
             <>
-              <img src={closeup.preview} alt="" style={{ height: 44, borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg2)' }} />
-              <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>🔍 รูปเจาะจุดนี้</span>
+              <img src={closeup.preview} alt="" style={{ height: 44, borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg2-surf)' }} />
+              <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>{tr('🔍 รูปเจาะจุดนี้')}</span>
               <label style={{ fontSize: 11, color: 'var(--accent)', cursor: 'pointer' }}>
-                <input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />เปลี่ยนรูป
+                <input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />{tr('เปลี่ยนรูป')}
               </label>
               <button type="button" onClick={closeup.onClear}
-                style={{ fontSize: 11, color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer' }}>ลบรูป</button>
+                style={{ fontSize: 11, color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer' }}>{tr('ลบรูป')}</button>
             </>
           ) : (
             <label style={{ fontSize: 11, color: 'var(--muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />
-              📷 แนบรูปจุดนี้ (โคลสอัพ) — คนตรวจแตะหมุด 🔍 แล้วซูมดู
+              {tr('📷 แนบรูปจุดนี้ (โคลสอัพ) — คนตรวจแตะหมุด 🔍 แล้วซูมดู')}
             </label>
           )}
         </div>

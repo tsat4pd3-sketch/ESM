@@ -1,0 +1,157 @@
+# ══ 🐳 build + push Docker image สำหรับ INET container service (2026-12-02) ══════════════════
+#   กดเองเท่านั้น (Actions → "Docker image (INET)" → Run workflow) — ไม่ผูก push/cron
+#   เหตุผล: container service หลายเจ้า auto-redeploy เมื่อ tag ที่ผูกไว้เปลี่ยน
+#           ⇒ push image = deploy ⇒ ต้องเคารพหน้าต่าง deploy (docs/modules/deploy.md) ⇒ คนเลือกเวลาเอง
+#
+#   tag ที่ได้:  <registry>/esm-web:<sha7>  และ  <registry>/esm-nm:<sha7>
+#               `latest` ติดให้เฉพาะเมื่อติ๊ก tag_latest (ให้ INET ผูก tag ที่มี sha = ย้อนได้แน่นอน)
+#
+#   secrets ที่ต้องตั้ง (Settings → Secrets and variables → Actions):
+#     ESM_VITE_SUPABASE_URL       URL ของ Supabase "MAIN" (ewhdfqwfwofivojtsizn) — บังคับ
+#     ESM_VITE_SUPABASE_ANON_KEY  anon/publishable key ของ MAIN — บังคับ · 🔴 ห้ามใส่ service_role
+#   registry: ค่าตั้งต้น = GHCR (ghcr.io/<owner>) ใช้ GITHUB_TOKEN ไม่ต้องตั้งอะไร
+#     ถ้า INET มี registry ของตัวเอง ตั้ง 3 ตัวนี้แทน (ตั้งครบ = ใช้แทน GHCR):
+#     INET_REGISTRY (เช่น registry.example.co.th/esm) · INET_REGISTRY_USER · INET_REGISTRY_PASSWORD
+# ═══════════════════════════════════════════════════════════════════════════════════════════
+name: Docker image (INET)
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'เว็บที่จะ build'
+        type: choice
+        options: [both, esm, nm]
+        default: both
+      tag_latest:
+        description: 'ติด tag latest ด้วย (ถ้า INET ผูก latest = deploy ทันที)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [esm, nm]
+    steps:
+      - name: ข้าม edition ที่ไม่ได้เลือก
+        id: pick
+        run: |
+          if [ "${{ inputs.edition }}" = "both" ] || [ "${{ inputs.edition }}" = "${{ matrix.edition }}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.pick.outputs.run == 'true'
+
+      - name: ตรวจ secret + เลือก registry
+        if: steps.pick.outputs.run == 'true'
+        id: reg
+        env:
+          SB_URL: ${{ secrets.ESM_VITE_SUPABASE_URL }}
+          SB_KEY: ${{ secrets.ESM_VITE_SUPABASE_ANON_KEY }}
+          INET_REGISTRY: ${{ secrets.INET_REGISTRY }}
+          INET_USER: ${{ secrets.INET_REGISTRY_USER }}
+          INET_PASS: ${{ secrets.INET_REGISTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then
+            echo "::error::ยังไม่ได้ตั้ง secret ESM_VITE_SUPABASE_URL / ESM_VITE_SUPABASE_ANON_KEY"; exit 1
+          fi
+          # กันวาง service_role ผิดช่อง — JWT ที่ role=service_role ห้ามอบลง JS ที่ทุกเบราว์เซอร์โหลด
+          payload=$(echo "$SB_KEY" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null || true)
+          if echo "$payload" | grep -q '"service_role"' || [[ "$SB_KEY" == sb_secret_* ]]; then
+            echo "::error::ESM_VITE_SUPABASE_ANON_KEY เป็น service_role — ต้องเป็น anon key เท่านั้น"; exit 1
+          fi
+          if [ -n "$INET_REGISTRY" ] && [ -n "$INET_USER" ] && [ -n "$INET_PASS" ]; then
+            echo "repo=${INET_REGISTRY%/}" >> "$GITHUB_OUTPUT"
+            echo "host=${INET_REGISTRY%%/*}" >> "$GITHUB_OUTPUT"
+            echo "kind=inet" >> "$GITHUB_OUTPUT"
+          else
+            echo "repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+            echo "host=ghcr.io" >> "$GITHUB_OUTPUT"
+            echo "kind=ghcr" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: login registry (INET)
+        if: steps.pick.outputs.run == 'true' && steps.reg.outputs.kind == 'inet'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ steps.reg.outputs.host }}
+          username: ${{ secrets.INET_REGISTRY_USER }}
+          password: ${{ secrets.INET_REGISTRY_PASSWORD }}
+
+      - name: login registry (GHCR)
+        if: steps.pick.outputs.run == 'true' && steps.reg.outputs.kind == 'ghcr'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: tags
+        if: steps.pick.outputs.run == 'true'
+        id: tags
+        run: |
+          img="${{ steps.reg.outputs.repo }}/esm-${{ matrix.edition == 'esm' && 'web' || 'nm' }}"
+          t="$img:${GITHUB_SHA::7}"
+          if [ "${{ inputs.tag_latest }}" = "true" ]; then t="$t,$img:latest"; fi
+          echo "list=$t" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.pick.outputs.run == 'true'
+
+      # 🔴 build → smoke test → ค่อย push · image ที่เปิดไม่ขึ้นห้ามถึง registry
+      #    (ถ้า INET ผูก tag ไว้ = เว็บล่มทั้งโรงงาน)
+      - name: build (โหลดเข้าเครื่อง ยังไม่ push)
+        if: steps.pick.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ steps.tags.outputs.list }}
+          build-args: |
+            EDITION=${{ matrix.edition }}
+            VITE_SUPABASE_URL=${{ secrets.ESM_VITE_SUPABASE_URL }}
+            VITE_SUPABASE_ANON_KEY=${{ secrets.ESM_VITE_SUPABASE_ANON_KEY }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.edition }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.edition }}
+
+      - name: smoke test (เปิด container แล้วยิง / /healthz /version.json)
+        if: steps.pick.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          img=$(echo "${{ steps.tags.outputs.list }}" | cut -d, -f1)
+          docker run -d --name smoke -p 8080:8080 "$img"
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:8080/healthz
+          curl -fs http://127.0.0.1:8080/version.json
+          curl -fs -o /dev/null http://127.0.0.1:8080/some/deep/route   # SPA rewrite
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/assets/__missing__.js)
+          [ "$code" = "404" ] || { echo "::error::/assets ที่ไม่มีไฟล์ต้อง 404 (ได้ $code)"; exit 1; }
+          docker rm -f smoke
+
+      - name: push
+        if: steps.pick.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra TAGS <<< "${{ steps.tags.outputs.list }}"
+          for t in "${TAGS[@]}"; do docker push "$t"; done
+          echo "### ✅ ${{ matrix.edition }}: \`${TAGS[0]}\`" >> "$GITHUB_STEP_SUMMARY"

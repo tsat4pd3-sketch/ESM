@@ -33,6 +33,7 @@ import useTimeRange from '../utils/useTimeRange';
 import { rangeDays } from '../utils/timeRange';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import NoticeBar from './NoticeBar';
+import { tr as trI18n, dateLocale } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: 14 };
@@ -49,7 +50,7 @@ const KIND_CHIPS = [
 ];
 
 const fmtDate = (ms) => (ms
-  ? new Date(ms).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: 'short' })
+  ? new Date(ms).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: 'short' })
   : '—');
 
 export default function MachineReliability({ machines = [], lineObjs = [], scopeLines = null }) {
@@ -89,7 +90,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
         fetchAllRows(supabaseDR, 'downtime_logs',
           /* call_mtn_ack_at/fix_at = จังหวะ "ช่างรับงาน" และ "ซ่อมเสร็จ" — ใช้แยก MTTA ออกจากเวลาซ่อมจริง
              (ใบ MO ส่งค่ากลับมาให้ตั้งแต่ 2026-09-14 + backfill ของเก่าแล้ว) */
-          'id, session_id, machine_no, started_at, ended_at, duration_min, description, call_mtn_ack_at, fix_at, dr_downtime_types(name_th, category)',
+          'id, session_id, machine_no, started_at, ended_at, duration_min, description, call_mtn_ack_at, fix_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)',
           qq => qq.gte('started_at', since).lt('started_at', untilIso).order('started_at').order('id')),
         fetchAllRows(supabaseDR, 'production_sessions',
           'id, line_name, work_date, shift, shift_min, start_time, end_time',
@@ -97,7 +98,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       ]);
       if (!alive) return;
       const errs = [dtRes.error && 'downtime', sesRes.error && 'กะการผลิต'].filter(Boolean);
-      if (errs.length) { setLoadErr(`โหลดไม่สำเร็จ: ${errs.join(' · ')} — ตัวเลขไม่ครบ`); toast.error(`โหลดข้อมูลไม่ครบ: ${errs.join(' · ')}`); }
+      if (errs.length) { setLoadErr(`${trI18n("โหลดไม่สำเร็จ")}: ${errs.join(' · ')} — ${trI18n("ตัวเลขไม่ครบ")}`); toast.error(`${trI18n("โหลดข้อมูลไม่ครบ")}: ${errs.join(' · ')}`); }
       setRaw({ downtimes: dtRes.data || [], sessions: sesRes.data || [] });
       setLoading(false);
     })();
@@ -112,7 +113,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       .eq('is_active', true)
       .then(({ data, error }) => {
         if (!alive) return;
-        if (error) toast.error('โหลดนโยบายเวลาพักไม่สำเร็จ — เวลาเดินเครื่องจะสูงกว่าจริง');
+        if (error) toast.error(trI18n("โหลดนโยบายเวลาพักไม่สำเร็จ — เวลาเดินเครื่องจะสูงกว่าจริง"));
         setBreaks(data || []);
       });
     return () => { alive = false; };
@@ -176,7 +177,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
     closed: shown.reduce((s, r) => s + r.closedStops, 0),
   }), [shown, weighted]);
 
-  if (loading) return <div style={{ fontSize: 13, color: 'var(--muted)', padding: '30px 0', textAlign: 'center' }}>กำลังคำนวณจาก downtime จริง…</div>;
+  if (loading) return <div style={{ fontSize: 13, color: 'var(--muted)', padding: '30px 0', textAlign: 'center' }}>{trI18n('กำลังคำนวณจาก downtime จริง…')}</div>;
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -187,7 +188,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       >
         {/* ── ตัวกรอง — อยู่ในแถบเวลาแถบเดียว (UI-STANDARD 2026-09-24) ── */}
         <LineSelect lines={lineObjs} value={line} onChange={setLine} placeholder={ALL.line} />
-        <SearchInput value={q} onChange={setQ} fields="เลขเครื่อง / ชื่อ / ไลน์" ariaLabel="ค้นหาอุปกรณ์" />
+        <SearchInput value={q} onChange={setQ} fields={trI18n("เลขเครื่อง / ชื่อ / ไลน์")} ariaLabel={trI18n("ค้นหาอุปกรณ์")} />
       </TimeRangeBar>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {KIND_CHIPS.map(c => {
@@ -200,28 +201,28 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
               padding: '5px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
               border: `1.5px solid ${on ? 'var(--accent)' : 'var(--border2)'}`,
               background: on ? 'var(--accent-dim)' : 'var(--bg3)', color: on ? 'var(--accent)' : 'var(--muted)',
-            }}>{c.icon} {c.label} ({n})</button>
+            }}>{c.icon} {trI18n(c.label)} ({n})</button>
           );
         })}
       </div>
 
       {/* ── สลับมุมมองการนับ — ไลน์เครื่องขนานเท่านั้นที่ตัวเลข 2 ชุดต่างกัน ── */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>นับแบบ:</span>
-        <Segmented value={mode} onChange={setMode} label="นับแบบ" options={[
-          { value: 'full', label: 'มุมเครื่อง (นาทีเต็ม)', title: 'เครื่องตัวนั้นหยุดจริงกี่นาที — ใช้ตัดสินใจงานซ่อม/อะไหล่' },
-          { value: 'line', label: 'มุมไลน์ (ถ่วง 1/N)', title: 'ไลน์เสียเวลาไปเท่าไหร่ — สูตรเดียวกับ %A ใน Daily Report (เครื่องขนาน N ตัว หยุด 1 ตัว = ไลน์เสีย 1/N)' },
+        <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('นับแบบ:')}</span>
+        <Segmented value={mode} onChange={setMode} label={trI18n('นับแบบ')} options={[
+          { value: 'full', label: trI18n("มุมเครื่อง (นาทีเต็ม)"), title: trI18n("เครื่องตัวนั้นหยุดจริงกี่นาที — ใช้ตัดสินใจงานซ่อม/อะไหล่") },
+          { value: 'line', label: trI18n("มุมไลน์ (ถ่วง 1/N)"), title: trI18n("ไลน์เสียเวลาไปเท่าไหร่ — สูตรเดียวกับ %A ใน Daily Report (เครื่องขนาน N ตัว หยุด 1 ตัว = ไลน์เสีย 1/N)") },
         ]} />
         {summary.parallelLines > 0 && (
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            · มีผลกับ {summary.parallelLines} อุปกรณ์บนไลน์เครื่องขนาน (นอกนั้นตัวเลขเท่ากันทั้ง 2 โหมด)
+            · {trI18n("มีผลกับ")} {summary.parallelLines} {trI18n("อุปกรณ์บนไลน์เครื่องขนาน (นอกนั้นตัวเลขเท่ากันทั้ง 2 โหมด")})
           </span>
         )}
         {/* ไม่นับเครื่องที่ไม่เคยเสีย = MTBF รวมต่ำกว่าจริง — เปิดไว้เป็นค่าเริ่มต้น (user 2026-09-14) */}
         <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer', marginLeft: 4 }}
-               title="เครื่องที่เดินทั้งช่วงโดยไม่เสียเลย ทำให้ MTBF ของกลุ่มสูงขึ้น — ไม่นับ = ตัวเลขต่ำกว่าจริง">
+               title={trI18n('เครื่องที่เดินทั้งช่วงโดยไม่เสียเลย ทำให้ MTBF ของกลุ่มสูงขึ้น — ไม่นับ = ตัวเลขต่ำกว่าจริง')}>
           <input type="checkbox" checked={withIdle} onChange={e => setWithIdle(e.target.checked)} />
-          รวมเครื่องที่ไม่เคยเสีย{summary.idleCount > 0 && ` (${summary.idleCount})`}
+          {trI18n('รวมเครื่องที่ไม่เคยเสีย')}{summary.idleCount > 0 && ` (${summary.idleCount})`}
         </label>
       </div>
 
@@ -231,39 +232,38 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
 
       {/* ── บอกให้ชัดว่าเลขนี้คืออะไร — ไม่งั้นเอาไปเทียบกับระบบส่วนกลางแล้วเถียงกัน ── */}
       <div style={{ ...card, fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
-        <InfoMore label="ตัวเลขนี้นับจากอะไร · สูตร MTTR/MTBF" id="mr-def" size={12}>
-        📐 <b>นับจาก downtime ที่หน้างานบันทึกจริง</b> (ไม่ใช่ใบแจ้งซ่อม) ในช่วง {days} วันล่าสุด ·
-        หยุดตามแผน (PM/เปลี่ยนรุ่น) ไม่นับเป็น "ครั้งที่เสีย" แต่หักออกจากเวลาเดินเครื่อง
-        <div><b>MTTR</b> = เวลาที่ไลน์หยุดเฉลี่ยต่อครั้ง (รวมเวลารอช่าง) — เฉลี่ยเฉพาะครั้งที่ปิดแล้ว</div>
+        <InfoMore label={trI18n('ตัวเลขนี้นับจากอะไร · สูตร MTTR/MTBF')} id="mr-def" size={12}>
+        📐 <b>{trI18n('นับจาก downtime ที่หน้างานบันทึกจริง')}</b> {trI18n('(ไม่ใช่ใบแจ้งซ่อม) ในช่วง')} {days} {trI18n("วันล่าสุด · หยุดตามแผน (PM/เปลี่ยนรุ่น) ไม่นับเป็น \"ครั้งที่เสีย\" แต่หักออกจากเวลาเดินเครื่อง")}
+        <div><b>MTTR</b> = {trI18n("เวลาที่ไลน์หยุดเฉลี่ยต่อครั้ง (รวมเวลารอช่าง) — เฉลี่ยเฉพาะครั้งที่ปิดแล้ว")}</div>
         <div>
-          <b>MTBF ของกลุ่ม</b> = Σ เวลาเดินเครื่อง ÷ Σ ครั้งที่เสีย (<b>รวมกอง ไม่ใช่เฉลี่ยค่าเฉลี่ยรายเครื่อง</b>) ·
-          เครื่องที่ไม่เคยเสีย <b>นับชั่วโมงเดินเข้าตัวตั้งด้วย</b> แต่ MTBF รายตัวเป็น “—” (เสีย 0 ครั้ง หารไม่ได้)
-          {summary.idleCount > 0 && <> · ช่วงนี้มี <b>{summary.idleCount} เครื่องที่ไม่เคยเสีย</b></>}
-          <br />⚠️ แม่พิมพ์/จิ๊กไม่ถูกเติมเข้ามา — เป็นทูลที่ขึ้นเครื่องเป็นช่วงๆ ชั่วโมงเดินยังวัดไม่ได้
+          <b>{trI18n('MTBF ของกลุ่ม')}</b> = Σ {trI18n("เวลาเดินเครื่อง ÷ Σ ครั้งที่เสีย")} (<b>{trI18n('รวมกอง ไม่ใช่เฉลี่ยค่าเฉลี่ยรายเครื่อง')}</b>) ·
+          {trI18n("เครื่องที่ไม่เคยเสีย")} <b>{trI18n('นับชั่วโมงเดินเข้าตัวตั้งด้วย')}</b> {trI18n("แต่ MTBF รายตัวเป็น “—” (เสีย 0 ครั้ง หารไม่ได้")})
+          {summary.idleCount > 0 && <> {trI18n('· ช่วงนี้มี')} <b>{summary.idleCount} {trI18n('เครื่องที่ไม่เคยเสีย')}</b></>}
+          <br />⚠️ {trI18n("แม่พิมพ์/จิ๊กไม่ถูกเติมเข้ามา — เป็นทูลที่ขึ้นเครื่องเป็นช่วงๆ ชั่วโมงเดินยังวัดไม่ได้")}
         </div>
-        <div><b>MTBF</b> = เวลาเดินเครื่อง ÷ จำนวนครั้งที่เสีย · <b style={{ color: 'var(--amber)' }}>เวลาเดินเครื่องเป็นค่าประมาณ</b> จากชั่วโมงกะของไลน์ที่อุปกรณ์สังกัด (ยังไม่มีตัวนับรายเครื่อง)</div>
+        <div><b>MTBF</b> = {trI18n("เวลาเดินเครื่อง ÷ จำนวนครั้งที่เสีย")} · <b style={{ color: 'var(--amber)' }}>{trI18n('เวลาเดินเครื่องเป็นค่าประมาณ')}</b> {trI18n('จากชั่วโมงกะของไลน์ที่อุปกรณ์สังกัด (ยังไม่มีตัวนับรายเครื่อง)')}</div>
         <div>
-          ⏸️ เวลาเดินเครื่อง <b>หักเวลาพักตามนโยบายแล้ว</b>
+          ⏸️ {trI18n("เวลาเดินเครื่อง")} <b>{trI18n('หักเวลาพักตามนโยบายแล้ว')}</b>
           {summary.hasBreakPolicy
-            ? <> (ช่วงนี้หักไป {fmtDur(summary.breakMin)} — นิยามเดียวกับ %A ใน Daily Report)</>
-            : <b style={{ color: 'var(--red)' }}> — ยังโหลดนโยบายพักไม่ได้ ตัวเลขนี้จะสูงกว่าจริง</b>}
+            ? <> {trI18n('(ช่วงนี้หักไป')} {fmtDur(summary.breakMin)} — {trI18n("นิยามเดียวกับ %A ใน")} Daily Report)</>
+            : <b style={{ color: 'var(--red)' }}> {trI18n('— ยังโหลดนโยบายพักไม่ได้ ตัวเลขนี้จะสูงกว่าจริง')}</b>}
         </div>
         <div style={{ color: weighted ? 'var(--blue)' : 'var(--text2)' }}>
           {weighted
-            ? <>🏭 <b>โหมดมุมไลน์</b> — DT บนไลน์เครื่องขนานถูกหาร 1/N เหมือนสูตร %A ⇒ <b>เอาไปเทียบกับจอ OEE / รายงานกะได้</b></>
-            : <>🔧 <b>โหมดมุมเครื่อง</b> — นับนาทีเต็มที่อุปกรณ์ตัวนั้นหยุด ⇒ ตัวเลขจะ<b>สูงกว่า</b>ที่จอ OEE หักจากไลน์ บนไลน์เครื่องขนาน (ไม่ใช่ตัวเลขผิด คนละคำถามกัน)</>}
+            ? <>🏭 <b>{trI18n('โหมดมุมไลน์')}</b> {trI18n('— DT บนไลน์เครื่องขนานถูกหาร 1/N เหมือนสูตร %A ⇒')} <b>{trI18n('เอาไปเทียบกับจอ OEE / รายงานกะได้')}</b></>
+            : <>🔧 <b>{trI18n('โหมดมุมเครื่อง')}</b> {trI18n('— นับนาทีเต็มที่อุปกรณ์ตัวนั้นหยุด ⇒ ตัวเลขจะ')}<b>{trI18n('สูงกว่า')}</b>{trI18n('ที่จอ OEE หักจากไลน์ บนไลน์เครื่องขนาน (ไม่ใช่ตัวเลขผิด คนละคำถามกัน)')}</>}
         </div>
         </InfoMore>
-        {!summary.hasBreakPolicy && <div data-warn="1" style={{ color: 'var(--red)', fontWeight: 700, marginTop: 6 }}>ยังโหลดนโยบายพักไม่ได้ — เวลาเดินเครื่อง/MTBF จะสูงกว่าจริง</div>}
+        {!summary.hasBreakPolicy && <div data-warn="1" style={{ color: 'var(--red)', fontWeight: 700, marginTop: 6 }}>{trI18n('ยังโหลดนโยบายพักไม่ได้ — เวลาเดินเครื่อง/MTBF จะสูงกว่าจริง')}</div>}
       </div>
 
       {/* ── คุณภาพข้อมูล: บอกตรงๆ ว่าเทียบทะเบียนได้แค่ไหน ห้ามเงียบ ── */}
       {(summary.unmatched > 0 || summary.noMachineNo > 0 || summary.unknownShifts > 0) && (
         <div style={{ background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.45)', borderRadius: 'var(--r-md)', padding: '10px 14px', fontSize: 12.5, lineHeight: 1.7 }}>
-          <b>⚠️ ความครบของข้อมูล</b> — เทียบทะเบียนอุปกรณ์ได้ {summary.matched} จาก {summary.equipCount} เลข
-          {summary.unmatched > 0 && <div>· <b>{summary.unmatched} เลขไม่อยู่ในทะเบียน</b> (หน้างานพิมพ์ชื่อเล่น เช่น “เลเซอร์08”) — <b>ยังนับ downtime/MTTR ให้</b> แต่บอกชนิดและ MTBF ไม่ได้ · ดูได้ที่ชิป ❔ ไม่อยู่ในทะเบียน</div>}
-          {summary.noMachineNo > 0 && <div>· downtime {summary.noMachineNo} ครั้งไม่ได้ระบุเครื่องเลย — ไม่เข้าตารางนี้</div>}
-          {summary.unknownShifts > 0 && <div>· กะ {summary.unknownShifts} ใบหาชั่วโมงทำงานไม่ได้ → เวลาเดินเครื่อง (และ MTBF) ต่ำกว่าจริงเล็กน้อย</div>}
+          <b>{trI18n('⚠️ ความครบของข้อมูล')}</b> {trI18n('— เทียบทะเบียนอุปกรณ์ได้')} {summary.matched} {trI18n('จาก')} {summary.equipCount} {trI18n("เลข")}
+          {summary.unmatched > 0 && <div>· <b>{summary.unmatched} {trI18n('เลขไม่อยู่ในทะเบียน')}</b> {trI18n('(หน้างานพิมพ์ชื่อเล่น เช่น “เลเซอร์08”) —')} <b>{trI18n('ยังนับ downtime/MTTR ให้')}</b> {trI18n('แต่บอกชนิดและ MTBF ไม่ได้ · ดูได้ที่ชิป ❔ ไม่อยู่ในทะเบียน')}</div>}
+          {summary.noMachineNo > 0 && <div>· downtime {summary.noMachineNo} {trI18n('ครั้งไม่ได้ระบุเครื่องเลย — ไม่เข้าตารางนี้')}</div>}
+          {summary.unknownShifts > 0 && <div>{trI18n('· กะ')} {summary.unknownShifts} {trI18n('ใบหาชั่วโมงทำงานไม่ได้ → เวลาเดินเครื่อง (และ MTBF) ต่ำกว่าจริงเล็กน้อย')}</div>}
         </div>
       )}
 
@@ -272,24 +272,24 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
           ⚠️ วัดได้เฉพาะครั้งที่กดครบจังหวะจริง — ต้องโชว์ตัวหารและเหตุผลที่วัดไม่ได้เสมอ ห้ามเฉลี่ยเงียบ */}
       <div style={{ ...card, borderColor: ph.n > 0 ? 'var(--border)' : 'rgba(245,158,11,0.45)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 800 }}>เวลาหายไปกับอะไร (ตั้งแต่เครื่องหยุด → กลับมารัน)</div>
+          <div style={{ fontSize: 13, fontWeight: 800 }}>{trI18n('เวลาหายไปกับอะไร (ตั้งแต่เครื่องหยุด → กลับมารัน)')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            วัดแยกช่วงได้ <b style={{ color: ph.n > 0 ? '#22c55e' : 'var(--amber)' }}>{ph.n}</b> ครั้ง
-            {ph.oneShot > 0 && <> · ตัดใบที่กดรวดเดียว {ph.oneShot} ครั้ง</>}
+            {trI18n("วัดแยกช่วงได้")} <b style={{ color: ph.n > 0 ? '#22c55e' : 'var(--amber)' }}>{ph.n}</b> {trI18n("ครั้ง")}
+            {ph.oneShot > 0 && <> {trI18n('· ตัดใบที่กดรวดเดียว')} {ph.oneShot} {trI18n('ครั้ง')}</>}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
           {[
-            { k: 'mttaMin', icon: '⏳', label: 'รอช่าง (MTTA)', color: 'var(--red)', tip: 'ตั้งแต่เครื่องหยุด จนช่างกดรับงาน — คิว/ระยะทาง/การแจ้ง' },
-            { k: 'mttrPureMin', icon: '🔧', label: 'ซ่อมจริง (MTTR)', color: 'var(--amber)', tip: 'ตั้งแต่ช่างรับงาน จนกดซ่อมเสร็จ — ทักษะช่าง/อะไหล่' },
-            { k: 'restartMin', icon: '▶️', label: 'กลับมารัน', color: 'var(--blue)', tip: 'ตั้งแต่ซ่อมเสร็จ จนไลน์เดินต่อ — ตรวจชิ้นแรก/warm-up' },
-            { k: 'totalMin', icon: '🛑', label: 'รวม (Downtime)', color: 'var(--text)', tip: 'ผลรวมทั้ง 3 ท่อน = MTTR แบบ Restore ที่ตารางข้างล่างโชว์' },
+            { k: 'mttaMin', icon: '⏳', label: trI18n("รอช่าง (MTTA)"), color: 'var(--red)', tip: trI18n("ตั้งแต่เครื่องหยุด จนช่างกดรับงาน — คิว/ระยะทาง/การแจ้ง") },
+            { k: 'mttrPureMin', icon: '🔧', label: trI18n("ซ่อมจริง (MTTR)"), color: 'var(--amber)', tip: trI18n("ตั้งแต่ช่างรับงาน จนกดซ่อมเสร็จ — ทักษะช่าง/อะไหล่") },
+            { k: 'restartMin', icon: '▶️', label: trI18n("กลับมารัน"), color: 'var(--blue)', tip: trI18n("ตั้งแต่ซ่อมเสร็จ จนไลน์เดินต่อ — ตรวจชิ้นแรก/warm-up") },
+            { k: 'totalMin', icon: '🛑', label: trI18n("รวม (Downtime)"), color: 'var(--text)', tip: trI18n("ผลรวมทั้ง 3 ท่อน = MTTR แบบ Restore ที่ตารางข้างล่างโชว์") },
           ].map(c => (
-            <div key={c.k} title={c.tip} style={{ flex: 1, minWidth: 140, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{c.icon} {c.label}</div>
+            <div key={c.k} title={c.tip} style={{ flex: 1, minWidth: 140, background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{c.icon} {trI18n(c.label)}</div>
               <div style={{ fontSize: 19, fontWeight: 800, color: c.color }}>{fmtDur(ph[c.k])}</div>
               {ph.n > 0 && ph.totalMin > 0 && c.k !== 'totalMin' && (
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{Math.round((ph[c.k] / ph.totalMin) * 100)}% ของเวลาที่หยุด</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{Math.round((ph[c.k] / ph.totalMin) * 100)}{trI18n('% ของเวลาที่หยุด')}</div>
               )}
             </div>
           ))}
@@ -297,11 +297,11 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
         {/* บอกตรงๆ ว่าทำไมถึงวัดไม่ได้ — คนหน้างานจะได้รู้ว่าต้องกดอะไรเพิ่ม */}
         {(summary.phaseGaps?.no_ack > 0 || summary.phaseGaps?.after_end > 0 || summary.phaseGaps?.no_fix > 0) && (
           <div style={{ fontSize: 11.5, color: 'var(--text2)', marginTop: 8, lineHeight: 1.7 }}>
-            ทั้งช่วงที่ดู — ยังแยกช่วงไม่ได้เพราะ:
-            {summary.phaseGaps.no_ack > 0 && <> · <b>{summary.phaseGaps.no_ack}</b> ครั้งไม่ได้กด “รับงาน”</>}
-            {summary.phaseGaps.no_fix > 0 && <> · <b>{summary.phaseGaps.no_fix}</b> ครั้งไม่ได้กด “ซ่อมเสร็จ”</>}
-            {summary.phaseGaps.after_end > 0 && <> · <b style={{ color: 'var(--amber)' }}>{summary.phaseGaps.after_end}</b> ครั้งเปิด/รับใบซ่อม<b>หลังเครื่องกลับมารันแล้ว</b> (ใบ MO ถูกใช้เป็นเอกสารตามหลัง ไม่ใช่การจ่ายงานสด)</>}
-            <div style={{ color: 'var(--muted)' }}>⇒ อยากได้ MTTA จริง ต้อง <b>กดรับงานตอนไปถึงหน้างาน</b> แล้วค่อยกดซ่อมเสร็จตอนซ่อมจบ</div>
+            {trI18n("ทั้งช่วงที่ดู — ยังแยกช่วงไม่ได้เพราะ")}:
+            {summary.phaseGaps.no_ack > 0 && <> · <b>{summary.phaseGaps.no_ack}</b> {trI18n('ครั้งไม่ได้กด “รับงาน”')}</>}
+            {summary.phaseGaps.no_fix > 0 && <> · <b>{summary.phaseGaps.no_fix}</b> {trI18n('ครั้งไม่ได้กด “ซ่อมเสร็จ”')}</>}
+            {summary.phaseGaps.after_end > 0 && <> · <b style={{ color: 'var(--amber)' }}>{summary.phaseGaps.after_end}</b> {trI18n('ครั้งเปิด/รับใบซ่อม')}<b>{trI18n('หลังเครื่องกลับมารันแล้ว')}</b> {trI18n('(ใบ MO ถูกใช้เป็นเอกสารตามหลัง ไม่ใช่การจ่ายงานสด)')}</>}
+            <div style={{ color: 'var(--muted)' }}>{trI18n('⇒ อยากได้ MTTA จริง ต้อง')} <b>{trI18n('กดรับงานตอนไปถึงหน้างาน')}</b> {trI18n('แล้วค่อยกดซ่อมเสร็จตอนซ่อมจบ')}</div>
           </div>
         )}
       </div>
@@ -309,19 +309,19 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       {/* ── สรุปตามชนิดอุปกรณ์ ── */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ ...card, flex: 1, minWidth: 150 }}>
-          <div style={{ fontSize: 12, color: 'var(--muted)' }}>รวมที่กรองอยู่</div>
-          <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>{shown.length} <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>อุปกรณ์</span></div>
-          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>หยุด {tot.stops} ครั้ง · รวม {fmtDur(tot.dtMin)}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('รวมที่กรองอยู่')}</div>
+          <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>{shown.length} <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>{trI18n('อุปกรณ์')}</span></div>
+          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{trI18n('หยุด')} {tot.stops} {trI18n('ครั้ง · รวม')} {fmtDur(tot.dtMin)}</div>
         </div>
         {kindRows.map(k => {
-          const meta = k.kind === '_unknown' ? { icon: '❔', label: 'ไม่อยู่ในทะเบียน' } : (KIND_META[k.kind] || KIND_META.machine);
+          const meta = k.kind === '_unknown' ? { icon: '❔', label: trI18n("ไม่อยู่ในทะเบียน") } : (KIND_META[k.kind] || KIND_META.machine);
           return (
             <div key={k.kind} style={{ ...card, flex: 1, minWidth: 190 }}>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{meta.icon} {meta.label} · {k.equip} ตัว</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{meta.icon} {trI18n(meta.label)} · {k.equip} {trI18n('ตัว')}</div>
               <div style={{ display: 'flex', gap: 14, marginTop: 4, flexWrap: 'wrap' }}>
                 <div><div style={{ fontSize: 11, color: 'var(--muted)' }}>MTTR</div><div style={{ fontSize: 16, fontWeight: 800, color: 'var(--amber)' }}>{fmtDur(k.mttrMin)}</div></div>
                 <div><div style={{ fontSize: 11, color: 'var(--muted)' }}>MTBF</div><div style={{ fontSize: 16, fontWeight: 800, color: 'var(--blue)' }}>{fmtDur(k.mtbfMin)}</div></div>
-                <div><div style={{ fontSize: 11, color: 'var(--muted)' }}>หยุด</div><div style={{ fontSize: 16, fontWeight: 800 }}>{k.stops}</div></div>
+                <div><div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('หยุด')}</div><div style={{ fontSize: 16, fontWeight: 800 }}>{k.stops}</div></div>
               </div>
             </div>
           );
@@ -331,23 +331,23 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       {/* ── ตารางรายอุปกรณ์ ── */}
       {!shown.length ? (
         <div style={{ ...card, fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
-          ไม่มีอุปกรณ์ที่ตรงกับตัวกรอง — ลองขยายช่วงวันหรือเลือก “ทั้งหมด”
+          {trI18n("ไม่มีอุปกรณ์ที่ตรงกับตัวกรอง — ลองขยายช่วงวันหรือเลือก “ทั้งหมด")}”
         </div>
       ) : (
         <div className="table-sticky" style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
             <thead style={{ background: 'var(--bg2)', position: 'sticky', top: 0, zIndex: 1 }}>
               <tr>
-                <th style={th}>อุปกรณ์</th>
-                <th style={th}>ชนิด</th>
-                <th style={th}>ไลน์</th>
-                <th style={{ ...th, textAlign: 'right' }}>หยุด (ครั้ง)</th>
-                <th style={{ ...th, textAlign: 'right' }}>DT รวม{weighted && <span style={{ color: 'var(--blue)' }}> (1/N)</span>}</th>
+                <th style={th}>{trI18n('อุปกรณ์')}</th>
+                <th style={th}>{trI18n('ชนิด')}</th>
+                <th style={th}>{trI18n('ไลน์')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{trI18n('หยุด (ครั้ง)')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{trI18n('DT รวม')}{weighted && <span style={{ color: 'var(--blue)' }}> (1/N)</span>}</th>
                 <th style={{ ...th, textAlign: 'right' }}>MTTR</th>
                 <th style={{ ...th, textAlign: 'right' }}>MTBF</th>
-                <th style={{ ...th, textAlign: 'right' }}>พร้อมใช้</th>
-                <th style={th}>สาเหตุหลัก</th>
-                <th style={{ ...th, textAlign: 'right' }}>ล่าสุด</th>
+                <th style={{ ...th, textAlign: 'right' }}>{trI18n('พร้อมใช้')}</th>
+                <th style={th}>{trI18n('สาเหตุหลัก')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{trI18n('ล่าสุด')}</th>
               </tr>
             </thead>
             <tbody>
@@ -361,34 +361,34 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
                       {r.machineName && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.machineName}</div>}
                       {/* หลายสะกด = ต้นทางกรอกไม่นิ่ง — โชว์ให้ไปตามแก้ได้ */}
                       {r.rawNos.length > 1 && (
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }} title="เลขที่หน้างานพิมพ์มาแล้วระบบยุบเป็นเครื่องเดียวกัน">
-                          ✎ กรอกมา {r.rawNos.length} แบบ: {r.rawNos.join(' · ')}
+                        <div style={{ fontSize: 11, color: 'var(--muted)' }} title={trI18n('เลขที่หน้างานพิมพ์มาแล้วระบบยุบเป็นเครื่องเดียวกัน')}>
+                          ✎ {trI18n("กรอกมา")} {r.rawNos.length} {trI18n('แบบ:')} {r.rawNos.join(' · ')}
                         </div>
                       )}
-                      {r.openStops > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>🔴 ยังเปิดค้าง {r.openStops} ครั้ง</div>}
-                      {r.neverFailed && <div style={{ fontSize: 11, color: '#22c55e', fontWeight: 700 }}>✅ ไม่เคยเสียในช่วงนี้</div>}
+                      {r.openStops > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>{trI18n('🔴 ยังเปิดค้าง')} {r.openStops} {trI18n('ครั้ง')}</div>}
+                      {r.neverFailed && <div style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>{trI18n('✅ ไม่เคยเสียในช่วงนี้')}</div>}
                     </td>
                     <td style={td}>
                       {meta
-                        ? <span>{meta.icon} {meta.label}</span>
-                        : <span style={{ color: 'var(--amber)', fontWeight: 700 }} title="เลขนี้ไม่มีในทะเบียนอุปกรณ์ — บอกชนิดไม่ได้">❔ ไม่อยู่ในทะเบียน</span>}
+                        ? <span>{meta.icon} {trI18n(meta.label)}</span>
+                        : <span style={{ color: 'var(--amber)', fontWeight: 700 }} title={trI18n('เลขนี้ไม่มีในทะเบียนอุปกรณ์ — บอกชนิดไม่ได้')}>{trI18n('❔ ไม่อยู่ในทะเบียน')}</span>}
                     </td>
                     <td style={{ ...td, color: r.lineName ? 'inherit' : 'var(--muted)' }}>
                       {r.lineName || '—'}
                       {r.parallelN > 1 && (
-                        <div style={{ fontSize: 11, color: 'var(--blue)' }} title={`ไลน์นี้มีเครื่องวิ่งขนาน ${r.parallelN} ตัว — โหมดมุมไลน์จะหาร DT ด้วย ${r.parallelN}`}>
-                          ⇄ ขนาน {r.parallelN} ตัว
+                        <div style={{ fontSize: 11, color: 'var(--blue)' }} title={`${trI18n("ไลน์นี้มีเครื่องวิ่งขนาน")} ${r.parallelN} ${trI18n("ตัว — โหมดมุมไลน์จะหาร DT ด้วย")} ${r.parallelN}`}>
+                          ⇄ {trI18n("ขนาน")} {r.parallelN} {trI18n("ตัว")}
                         </div>
                       )}
                     </td>
-                    <td style={tdNum}>{r.stops}{r.plannedStops > 0 && <span style={{ color: 'var(--muted)', fontSize: 11 }}> (+{r.plannedStops} ตามแผน)</span>}</td>
-                    <td style={tdNum} title={r.parallelN > 1 ? `มุมเครื่อง ${fmtDur(r.dtMin)} · มุมไลน์ ${fmtDur(r.dtMinW)}` : undefined}>{fmtDur(v.dtMin)}</td>
+                    <td style={tdNum}>{r.stops}{r.plannedStops > 0 && <span style={{ color: 'var(--muted)', fontSize: 11 }}> (+{r.plannedStops} {trI18n("ตามแผน")})</span>}</td>
+                    <td style={tdNum} title={r.parallelN > 1 ? `${trI18n("มุมเครื่อง")} ${fmtDur(r.dtMin)} · ${trI18n("มุมไลน์")} ${fmtDur(r.dtMinW)}` : undefined}>{fmtDur(v.dtMin)}</td>
                     <td style={{ ...tdNum, color: 'var(--amber)', fontWeight: 700 }}
-                        title={r.phaseN > 0 ? `แยกช่วง (${r.phaseN} ครั้ง): รอช่าง ${fmtDur(r.mttaMin)} · ซ่อมจริง ${fmtDur(r.mttrPureMin)} · กลับมารัน ${fmtDur(r.restartMin)}` : 'ยังแยกไม่ได้ — ต้องกดรับงาน/ซ่อมเสร็จตอนทำงานจริง'}>
+                        title={r.phaseN > 0 ? `${trI18n("แยกช่วง")} (${r.phaseN} ${trI18n("ครั้ง): รอช่าง")} ${fmtDur(r.mttaMin)} · ${trI18n("ซ่อมจริง")} ${fmtDur(r.mttrPureMin)} · ${trI18n("กลับมารัน")} ${fmtDur(r.restartMin)}` : trI18n("ยังแยกไม่ได้ — ต้องกดรับงาน/ซ่อมเสร็จตอนทำงานจริง")}>
                       {fmtDur(v.mttrMin)}{r.phaseN > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> ⏳{fmtDur(r.mttaMin)}</span>}
                     </td>
                     <td style={{ ...tdNum, color: v.mtbfMin == null ? 'var(--muted)' : 'var(--blue)', fontWeight: 700 }}
-                        title={v.mtbfMin == null ? 'ไม่รู้เวลาเดินเครื่อง (ไม่รู้ไลน์ หรือไม่มีกะในช่วงนี้)' : 'ประมาณจากชั่วโมงกะของไลน์ (หักเวลาพักแล้ว)'}>
+                        title={v.mtbfMin == null ? trI18n('ไม่รู้เวลาเดินเครื่อง (ไม่รู้ไลน์ หรือไม่มีกะในช่วงนี้)') : trI18n('ประมาณจากชั่วโมงกะของไลน์ (หักเวลาพักแล้ว)')}>
                       {fmtDur(v.mtbfMin)}
                     </td>
                     <td style={{ ...tdNum, color: v.availPct == null ? 'var(--muted)' : v.availPct >= 95 ? '#22c55e' : v.availPct >= 90 ? 'var(--amber)' : 'var(--red)' }}>

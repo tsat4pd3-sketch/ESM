@@ -22,7 +22,7 @@ before(async () => {
     }],
   });
   const out = join(tmpdir(), `mtnteams-under-test-${process.pid}.mjs`);
-  await bundle.write({ format: 'esm', file: out });
+  await bundle.write({ format: 'esm', file: out, codeSplitting: false });   // utils/i18n.js โหลดพจนานุกรมด้วย dynamic import (04/12) = ต้องรวมเป็นไฟล์เดียว
   ({ canWriteTeam, teamBlockText } = await import(pathToFileURL(out).href));
 });
 

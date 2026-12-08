@@ -14,6 +14,7 @@
       แล้วเขียนบนจอว่าเทียบกับอะไร **ห้ามแต่งเกณฑ์ขึ้นมาเองแล้วบอกว่าผ่าน/ไม่ผ่านเป้า**
    ④ **แกนวันต่อเนื่อง** — วันที่ไม่มีข้อมูลต้องเว้นช่อง ห้ามข้ามวัน (กฎกราฟเทรนด์ทั้งระบบ)
    ═══════════════════════════════════════════════════════════════════════════ */
+import { localDateStr } from './workDate.js';
 
 /* ── สถานะ Andon ของการ์ด ─────────────────────────────────────────────── */
 export const ST = { good: 'good', warn: 'warn', bad: 'bad', unknown: 'unknown' };
@@ -118,10 +119,7 @@ export function daysWithoutLti(events, todayYmd) {
 }
 
 /* ── วันที่ (local ล้วน — ห้าม toISOString ตามกฎ Date/Time ของโปรเจค) ────────── */
-export const ymd = d => {
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
+export const ymd = d => localDateStr(d);   // ของกลาง workDate.js (04/12 รวมสำเนา)
 const parseYmd = s => {
   const [y, m, d] = String(s).split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);

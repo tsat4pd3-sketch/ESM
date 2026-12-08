@@ -29,6 +29,8 @@ import { RATE } from '../utils/refreshRates';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { visibleInterval } from '../utils/usePolling';
 
+import { tr } from '../utils/i18n';
+import { getWorkDate } from '../utils/workDate';
 const STAGE = {
   first:  { label: 'ชิ้นแรก',      icon: '1️⃣' },
   middle: { label: 'ระหว่างผลิต',  icon: '2️⃣' },
@@ -41,11 +43,6 @@ const C = { late: '#ef4444', pending: '#f59e0b', acked: '#4d9fff', ok: '#22c55e'
 /* ⚠️ ต้องคืน '—' เมื่อไม่มีค่า — hhmm(null) จะได้ "00:00" ซึ่งอ่านเหมือนเที่ยงคืนจริง (ข้อมูลเท็จเงียบๆ) */
 const hhmm = (min) => (min == null || !Number.isFinite(min)) ? '—'
   : `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.round(min) % 60).padStart(2, '0')}`;
-const getWorkDate = () => {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 export default function QaFmeBoard({ scopedLineNames, onOpen }) {
   const scopeKey = (scopedLineNames || []).join('|');   // prop เป็น array — พ่อสร้างใบใหม่ทุก render
@@ -152,7 +149,9 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
       if (tm == null) return;
       const st = STAGE[o.stage] || STAGE.first;
       const isLate = o.status === 'pending' && new Date(o.due_at).getTime() < now;
+      /* ⌛ expired = ข้ามกะแล้วไม่ได้ตรวจ (17/11) — สีแดงเดียวกับเกินเวลา (ไม่ได้ตรวจจริง ห้ามกลืนเป็นเทาแบบยกเลิก) */
       const color = o.status === 'cancelled' ? C.cancel
+        : o.status === 'expired' ? C.late
         : o.status === 'done_ng' ? C.ng
         : o.status?.startsWith('done') ? C.ok
         : isLate ? C.late : o.status === 'acked' ? C.acked : C.pending;
@@ -161,9 +160,10 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
         // → โชว์ สเตจ+เวลา แล้วเลข MAT เต็มอยู่ใน tooltip/popup (หลักเดียวกับบอร์ดรอบส่งของ Store)
         id: o.id, timeMin: tm, color, text: `${st.icon}${hhmm(tm)}`,
         title: `${o.line_name} · ${o.mat_no} · ${st.label}\n`
-          + `เรียกตอน ${hhmm(tm)} · ครบกำหนด ${hhmm(frameMinFromIso(o.due_at) ?? tm)}\n`
+          + `${tr("เรียกตอน")} ${hhmm(tm)} · ${tr("ครบกำหนด")} ${hhmm(frameMinFromIso(o.due_at) ?? tm)}\n`
           + (isLate ? '⚠️ เกินเวลาแล้ว' : o.status === 'acked' ? '📝 กำลังตรวจ'
-            : o.status === 'cancelled' ? 'ยกเลิก' : o.status?.startsWith('done') ? 'ตรวจแล้ว' : 'รอตรวจ'),
+            : o.status === 'cancelled' ? 'ยกเลิก' : o.status === 'expired' ? '⌛ หมดเวลา — ข้ามกะแล้วไม่ได้ตรวจ'
+            : o.status?.startsWith('done') ? 'ตรวจแล้ว' : 'รอตรวจ'),
         data: { kind: 'ob', o, isLate },
       });
     });
@@ -183,9 +183,9 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
       push(r.lineName, {
         id: `eta-${r.lineName}-${r.matNo}`, timeMin: fc.etaMin, color: C.eta, dashed: true,
         text: `3️⃣~${hhmm(fc.etaMin)}`,                      // ~ = ประมาณ (ย้ำอีกชั้นนอกจากเส้นประ)
-        title: `คาดการณ์ (ยังไม่ใช่งานตรวจจริง)\n${r.lineName} · ${r.matNo}\n`
-          + `เหลืออีก ${r.remaining.toLocaleString()} ชิ้น × CT ${fc.ct} วิ → น่าจะจบ ~${hhmm(fc.etaMin)}\n`
-          + 'เวลานี้ขยับได้ตามจังหวะผลิตจริง · งานตรวจจะถูกสร้างเมื่อรุ่นจบจริง',
+        title: `${tr("คาดการณ์ (ยังไม่ใช่งานตรวจจริง")})\n${r.lineName} · ${r.matNo}\n`
+          + `${tr("เหลืออีก")} ${r.remaining.toLocaleString()} ${tr("ชิ้น")} × CT ${fc.ct} ${tr("วิ → น่าจะจบ")} ~${hhmm(fc.etaMin)}\n`
+          + tr('เวลานี้ขยับได้ตามจังหวะผลิตจริง · งานตรวจจะถูกสร้างเมื่อรุ่นจบจริง'),
         data: { kind: 'eta', r, etaMin: fc.etaMin, ct: fc.ct },
       });
     });
@@ -196,39 +196,38 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
       groups: lines.map(l => {
         const items = byLine.get(l);
         const open = items.filter(i => i.data.kind === 'ob' && ['pending', 'acked'].includes(i.data.o.status)).length;
-        return { key: l, label: l, sub: open ? `ค้าง ${open}` : `${items.length} จุด`, items };
+        return { key: l, label: l, sub: open ? `${tr("ค้าง")} ${open}` : `${items.length} ${tr("จุด")}`, items };
       }),
     };
   }, [obs, runs, ctMap, nowMin, breaks, now]);
 
   if (err === 'migration') return (
-    <div style={warnBox}>⚠️ บอร์ดยังใช้ไม่ได้ — ยังไม่ได้ apply migration <code>20260819_qa_fme_call.sql</code> (แจ้ง admin)</div>
+    <div style={warnBox}>{tr('⚠️ บอร์ดยังใช้ไม่ได้ — ยังไม่ได้ apply migration')} <code>20260819_qa_fme_call.sql</code> {tr('(แจ้ง admin)')}</div>
   );
-  if (err) return <div style={warnBox}>โหลดบอร์ดไม่สำเร็จ: {err}</div>;
+  if (err) return <div style={warnBox}>{tr('โหลดบอร์ดไม่สำเร็จ:')} {err}</div>;
 
   return (
     <>
       <InternalTimeBoard
-        title="วันนี้ต้องไปตรวจไลน์ไหน กี่โมง"
-        hint="บล็อกทึบ = งานตรวจจริง · เส้นประ = คาดการณ์จาก CT (ยังไม่ใช่งานตรวจ)"
+        title={tr('วันนี้ต้องไปตรวจไลน์ไหน กี่โมง')}
+        hint={tr('บล็อกทึบ = งานตรวจจริง · เส้นประ = คาดการณ์จาก CT (ยังไม่ใช่งานตรวจ)')}
         groups={groups} nowMin={nowMin} breaks={breaks}
         onItemClick={(d, x, y) => setPopup({ d, x, y })}
       />
 
       {/* คำอธิบายสี — บอร์ดที่คนอ่านไม่ออกว่าสีไหนแปลว่าอะไร = บอร์ดที่ไม่มีใครใช้ */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5, color: 'var(--muted)', padding: '8px 4px 0' }}>
-        <Key c={C.pending} t="รอตรวจ" /><Key c={C.late} t="เกินเวลา" /><Key c={C.acked} t="กำลังตรวจ" />
-        <Key c={C.ok} t="ตรวจแล้ว" /><Key c={C.ng} t="เจอของเสีย" /><Key c={C.cancel} t="ยกเลิก" />
-        <Key c={C.eta} t={`คาดการณ์ชิ้นสุดท้าย${etaCount ? ` (${etaCount})` : ''}`} dashed />
+        <Key c={C.pending} t={tr("รอตรวจ")} /><Key c={C.late} t={tr("เกินเวลา")} /><Key c={C.acked} t={tr("กำลังตรวจ")} />
+        <Key c={C.ok} t={tr("ตรวจแล้ว")} /><Key c={C.ng} t={tr("เจอของเสีย")} /><Key c={C.cancel} t={tr("ยกเลิก")} />
+        <Key c={C.eta} t={`${tr("คาดการณ์ชิ้นสุดท้าย")}${etaCount ? ` (${etaCount})` : ''}`} dashed />
       </div>
 
       {noCt.length > 0 && (
         <div style={{ ...warnBox, marginTop: 8 }}>
-          ⏱️ คาดการณ์เวลาไม่ได้ <b>{noCt.length} รุ่น</b> (ยังไม่ได้ตั้ง Cycle Time):{' '}
-          {noCt.slice(0, 6).map(r => `${r.lineName}·${r.matNo}`).join(' · ')}{noCt.length > 6 ? ` … อีก ${noCt.length - 6}` : ''}
+          ⏱️ {tr("คาดการณ์เวลาไม่ได้")} <b>{noCt.length} {tr('รุ่น')}</b> {tr('(ยังไม่ได้ตั้ง Cycle Time):')}{' '}
+          {noCt.slice(0, 6).map(r => `${r.lineName}·${r.matNo}`).join(' · ')}{noCt.length > 6 ? ` … ${tr("อีก")} ${noCt.length - 6}` : ''}
           <div style={{ marginTop: 3, opacity: 0.85 }}>
-            ระบบไม่เดาเวลาให้ — ตั้ง CT ที่ <b>Product Master</b> แล้วบล็อกคาดการณ์จะขึ้นเอง
-            (งานตรวจจริงยังทำงานปกติ ไม่กระทบ)
+            {tr("ระบบไม่เดาเวลาให้ — ตั้ง CT ที่")} <b>Product Master</b> {tr("แล้วบล็อกคาดการณ์จะขึ้นเอง (งานตรวจจริงยังทำงานปกติ ไม่กระทบ")})
           </div>
         </div>
       )}
@@ -242,38 +241,39 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
         return (
           <>
             <div onClick={() => setPopup(null)} style={{ position: 'fixed', inset: 0, zIndex: 998 }} />
-            <div style={{ position: 'fixed', left, top, width: W, zIndex: 1300, background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-float)', overflow: 'hidden' }}>
+            <div style={{ position: 'fixed', left, top, width: W, zIndex: 1300, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-float)', overflow: 'hidden' }}>
               <div style={{ height: 4, background: isEta ? C.eta : (d.isLate ? C.late : C.pending) }} />
               <div style={{ padding: '10px 14px', fontSize: 12.5, lineHeight: 1.7 }}>
                 {isEta ? (
                   <>
                     <b style={{ fontSize: 13 }}>{d.r.lineName} · {d.r.matNo}</b>
                     <div style={{ color: C.eta, fontWeight: 700, marginTop: 2 }}>
-                      คาดการณ์ — ยังไม่ใช่งานตรวจจริง
+                      {tr("คาดการณ์ — ยังไม่ใช่งานตรวจจริง")}
                     </div>
-                    <div>น่าจะผลิตครบ ~<b>{hhmm(d.etaMin)}</b></div>
+                    <div>{tr('น่าจะผลิตครบ ~')}<b>{hhmm(d.etaMin)}</b></div>
                     <div style={{ color: 'var(--muted)' }}>
-                      เหลืออีก {d.r.remaining.toLocaleString()} ชิ้น · CT {d.ct} วิ/ชิ้น (หักเวลาพักแล้ว)
+                      {tr("เหลืออีก")} {d.r.remaining.toLocaleString()} {tr('ชิ้น · CT')} {d.ct} {tr("วิ/ชิ้น (หักเวลาพักแล้ว")})
                     </div>
                     <div style={{ color: 'var(--muted)', marginTop: 5, fontSize: 11.5 }}>
-                      เวลานี้ขยับตามจังหวะผลิตจริง · ระบบจะสร้างงานตรวจ “ชิ้นสุดท้าย” ให้เองเมื่อรุ่นนี้จบจริง
+                      {tr("เวลานี้ขยับตามจังหวะผลิตจริง · ระบบจะสร้างงานตรวจ “ชิ้นสุดท้าย” ให้เองเมื่อรุ่นนี้จบจริง")}
                     </div>
                   </>
                 ) : (
                   <>
                     <b style={{ fontSize: 13 }}>{o.line_name} · {o.mat_no}</b>
                     <div>{(STAGE[o.stage] || STAGE.first).icon} {(STAGE[o.stage] || STAGE.first).label}
-                      {' · '}{o.shift === 'night' ? 'กะดึก' : 'กะเช้า'}</div>
+                      {' · '}{o.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")}</div>
                     <div style={{ color: 'var(--muted)' }}>
-                      เรียกตอน {hhmm(frameMinFromIso(o.triggered_at))} · ครบกำหนด {hhmm(frameMinFromIso(o.due_at))}
+                      {tr("เรียกตอน")} {hhmm(frameMinFromIso(o.triggered_at))} {tr('· ครบกำหนด')} {hhmm(frameMinFromIso(o.due_at))}
                     </div>
-                    {d.isLate && <div style={{ color: C.late, fontWeight: 700 }}>⚠️ เกินเวลาแล้ว</div>}
+                    {d.isLate && <div style={{ color: C.late, fontWeight: 700 }}>{tr('⚠️ เกินเวลาแล้ว')}</div>}
+                    {o.status === 'expired' && <div style={{ color: C.late, fontWeight: 700 }}>{tr('⌛ หมดเวลา — ข้ามกะแล้วไม่ได้ตรวจ')}</div>}
                     {o.status === 'cancelled' && o.cancel_reason && (
-                      <div style={{ color: 'var(--muted)' }}>ยกเลิก: {o.cancel_reason}</div>
+                      <div style={{ color: 'var(--muted)' }}>{tr('ยกเลิก:')} {o.cancel_reason}</div>
                     )}
                     {!o.part_id && (
                       <div style={{ color: '#f59e0b', fontSize: 11.5 }}>
-                        ⚠️ ยังไม่ผูกกับพาร์ทในระบบตรวจ — ตั้งเลข MAT ที่ /qa-setup ก่อนถึงเปิดใบอัตโนมัติได้
+                        ⚠️ {tr("ยังไม่ผูกกับพาร์ทในระบบตรวจ — ตั้งเลข MAT ที่ /qa-setup ก่อนถึงเปิดใบอัตโนมัติได้")}
                       </div>
                     )}
                     {['pending', 'acked'].includes(o.status) && (
@@ -283,7 +283,7 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
                           fontWeight: 700, cursor: o.part_id ? 'pointer' : 'not-allowed',
                           background: 'rgba(34,197,94,0.12)', color: '#22c55e',
                           border: '1px solid var(--border2)', opacity: o.part_id ? 1 : 0.45 }}>
-                        เปิดใบตรวจ
+                        {tr('เปิดใบตรวจ')}
                       </button>
                     )}
                   </>

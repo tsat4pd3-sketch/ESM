@@ -144,5 +144,3 @@ export function resolveAssignedShift(emp, { overrideShift, mergeShift, maps } = 
   return shiftFromTeam(scheduleTeamFor(emp, maps), emp?.team);
 }
 
-/** เทียบชื่อหน่วยงาน (free text — เคส/ช่องว่างเพี้ยนกันได้) */
-export const sameDept = (a, b) => norm(a) === norm(b) && norm(a) !== '';

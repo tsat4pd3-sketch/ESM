@@ -8,6 +8,7 @@
    🔴 **จุดแนบรูปใหม่ในใบ MO ทุกจุด ต้องเรียกผ่านไฟล์นี้เท่านั้น** — มีด่าน regressionGuards
    ═══════════════════════════════════════════════════════════════════════════════════ */
 import resizeImg, { imgExt } from './resizeImage';
+import { compressToWebp } from './layoutImage';   // 🧾 ใบเสนอราคา — คงความละเอียด (ตัวเลขต้องอ่านออก)
 import { uploadOpts } from './storageUpload';
 import { supabaseDR } from '../supabaseClient';
 
@@ -44,4 +45,31 @@ export async function uploadMoBeforeImg(file, orderId) {
   if (!file) return null;
   const blob = await resizeMoImage(file);
   return uploadMtnImg(blob, `before/${orderId}-${Date.now()}.${imgExt(blob)}`);
+}
+
+/* ══ 🧾 ใบเสนอราคาแนบในใบขอซื้อ (PR) — 2026-11-18 ═══════════════════════════════
+   🔴 **ห้ามบีบแบบรูปซ่อม** — `resizeMoImage` ย่อเหลือ 1024px **แล้วครอบ 16:9**
+      ใบเสนอราคาเป็นกระดาษแนวตั้ง: ครอบ 16:9 = หัว/ท้ายใบหาย · 1024px = ตัวเลขราคาอ่านไม่ออก
+   ⇒ ใช้สเปคเดียวกับ "รูปผัง": WebP **2560px q0.9 คงความละเอียด ไม่ครอบ**
+      (เหตุผลเดียวกับที่ผังห้ามลดความละเอียด — ต้องซูมอ่านตัวเลขได้ · `layoutImage.js`)
+   🔴 ไฟล์พวกนี้ **ถูกลบตอนปิดใบ** (คำสั่ง user 18/11) ⇒ อยู่ใต้ `quotes/` แยกจาก `before/`
+      ให้กวาดง่ายและไม่ปนกับรูปที่ต้องเก็บถาวร                                            */
+export const QUOTE_DIR = 'quotes';
+
+/** บีบ + อัปโหลดใบเสนอราคา → `{ url, fileName }` · null = ไม่มีไฟล์ · โยน error ถ้าอัปล้ม */
+export async function uploadPrQuote(file, prId) {
+  if (!file) return null;
+  /* 🔴🔴 `compressToWebp()` คืน **`{ blob, ext }`** ไม่ใช่ Blob — ห้ามรับเป็นตัวแปรเดียว (08/12)
+     บั๊กจริงที่เพิ่งเจอ: เขียน `const blob = await compressToWebp(file)` ⇒ ส่ง **ออบเจ็กต์** เข้า
+     ตัวอัปโหลดของ storage ⇒ supabase-js แปลงเป็น JSON ⇒ ได้ไฟล์ **70-87 ไบต์ `application/json`**
+     (⚠️ ห้ามเขียนชื่อเมธอดอัปโหลดเต็มๆ ในคอมเมนต์นี้ — ด่าน `storageUpload.test.mjs` อ่านทีละบรรทัด
+      โดยไม่ตัดคอมเมนต์ ⇒ คอมเมนต์ที่พูดถึงมันจะถูกฟ้องว่าเป็นจุดอัปโหลดที่ไม่ผ่าน `uploadOpts()`)
+     ขึ้น storage แทนรูป · ไม่มี error ใดๆ ทั้ง client และ server (อัปสำเร็จจริง แค่ผิดเนื้อ)
+     ⇒ ใบเสนอราคาที่แนบมา **ทุกใบตั้งแต่ 18/11 เปิดดูไม่ได้ และรูปต้นฉบับไม่เคยถูกเก็บ (กู้ไม่ได้)**
+     ตัวบีบตัวอื่นในระบบ (`compressLayoutImage`/`compressPhotoImage`/`compressScreenshotImage`)
+     ทุกจุดแกะ `{ blob, ext }` ถูกหมด — ที่นี่ที่เดียวที่พลาด · ด่าน `compress-returns-blob-ext` */
+  const { blob, ext } = await compressToWebp(file);
+  const url = await uploadMtnImg(blob, `${QUOTE_DIR}/${prId}-${Date.now()}.${ext}`);
+  /* เก็บชื่อไฟล์ที่คนเลือกมา — หลังลบไฟล์แล้ว ชื่อนี้คือหลักฐานเดียวที่เหลือว่าเคยมีใบเสนอราคา */
+  return { url, fileName: String(file.name || '').slice(0, 120) || 'ใบเสนอราคา' };
 }

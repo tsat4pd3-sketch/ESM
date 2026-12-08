@@ -12,6 +12,8 @@ import { toast } from './Toast';
 import { checkWrite } from '../utils/dbWrite';
 import { ALL } from '../utils/filterLabels';
 
+import { tr } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
 const PATTERNS = [
   { key: 'normal',   label: 'ปกติ' },
   { key: 'ot_day',   label: 'OT กลางวัน' },
@@ -77,14 +79,14 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
     ['period_start', 'period_end', 'pickup_time', 'prepare_from', 'prepare_to', 'delivery_time'].forEach(k => {
       if (k in patch) patch[k] = hhmm(patch[k]) || null;
     });
-    if ('pickup_time' in patch && !patch.pickup_time) { toast.error('เวลารถมารับห้ามว่าง'); return; }
+    if ('pickup_time' in patch && !patch.pickup_time) { toast.error(tr("เวลารถมารับห้ามว่าง")); return; }
     setBusy(r.id);
     // ⚠️ RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" → ต้องนับแถวที่เขียนได้จริง (กฎเหล็กข้อ 2)
     const res = await supabaseDR.from('customer_pull_rounds').update(patch).eq('id', r.id).select('id');
     setBusy(null);
-    if (!checkWrite(res, 'บันทึกรอบรับ')) return;
-    if (!res.data?.length) { toast.error('บันทึกไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่'); return; }
-    toast.success('บันทึกแล้ว'); await load();
+    if (!checkWrite(res, tr("บันทึกรอบรับ"))) return;
+    if (!res.data?.length) { toast.error(tr("บันทึกไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่")); return; }
+    toast.success(tr("บันทึกแล้ว")); await load();
   };
 
   const addRow = async () => {
@@ -103,24 +105,24 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
       updated_by_name: fullName || null,
     };
     if (!rec.ship_to || !rec.period_start || !rec.period_end || !rec.pickup_time) {
-      toast.error('ต้องกรอก ลูกค้า · ช่วงดึง (ต้น-ปลาย) · เวลารถมารับ'); return;
+      toast.error(tr("ต้องกรอก ลูกค้า · ช่วงดึง (ต้น-ปลาย) · เวลารถมารับ")); return;
     }
     setBusy('new');
     const res = await supabaseDR.from('customer_pull_rounds').insert(rec).select('id');
     setBusy(null);
-    if (res.error?.code === '23505') { toast.error('มีรอบของ ลูกค้า+dock+รูปแบบ+ช่วงเวลานี้อยู่แล้ว — แก้แถวเดิมแทน'); return; }
-    if (!checkWrite(res, 'เพิ่มรอบรับ')) return;
-    toast.success('เพิ่มแล้ว'); setAdding(null); await load();
+    if (res.error?.code === '23505') { toast.error(tr("มีรอบของ ลูกค้า+dock+รูปแบบ+ช่วงเวลานี้อยู่แล้ว — แก้แถวเดิมแทน")); return; }
+    if (!checkWrite(res, tr("เพิ่มรอบรับ"))) return;
+    toast.success(tr("เพิ่มแล้ว")); setAdding(null); await load();
   };
 
   const removeRow = async (r) => {
-    if (!window.confirm(`ลบรอบ ${r.ship_to}${r.dock_code ? ` · ${r.dock_code}` : ''} · ${patLabel(r.pattern)}\n${r.period_start}-${r.period_end} → รับ ${r.pickup_time} ?\n\nไฟล์ e-SMART ช่วงนี้จะกลับไปใช้สูตรเดา (ปลายช่วง + lead_min)`)) return;
+    if (!await askConfirm(`${tr("ลบรอบ")} ${r.ship_to}${r.dock_code ? ` · ${r.dock_code}` : ''} · ${patLabel(r.pattern)}\n${r.period_start}-${r.period_end} → ${tr("รับ")} ${r.pickup_time} ?\n\n${tr("ไฟล์ e-SMART ช่วงนี้จะกลับไปใช้สูตรเดา (ปลายช่วง")} + lead_min)`)) return;
     setBusy(r.id);
     const res = await supabaseDR.from('customer_pull_rounds').delete().eq('id', r.id).select('id');
     setBusy(null);
-    if (!checkWrite(res, 'ลบรอบรับ')) return;
-    if (!res.data?.length) { toast.error('ลบไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่'); return; }
-    toast.success('ลบแล้ว'); await load();
+    if (!checkWrite(res, tr("ลบรอบรับ"))) return;
+    if (!res.data?.length) { toast.error(tr("ลบไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่")); return; }
+    toast.success(tr("ลบแล้ว")); await load();
   };
 
   const th = { padding: '6px 8px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, whiteSpace: 'nowrap' };
@@ -129,61 +131,59 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
   const btn = (c) => ({ background: c, border: 'none', color: '#0b1220', fontWeight: 800, fontSize: 11, borderRadius: 6, padding: '4px 9px', cursor: 'pointer' });
 
   return (
-    <div style={{ marginTop: 18, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12 }}>
+    <div style={{ marginTop: 18, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-        <div style={{ fontSize: 14, fontWeight: 800 }}>ตารางรอบรับของลูกค้า (milk-run)</div>
+        <div style={{ fontSize: 14, fontWeight: 800 }}>{tr('ตารางรอบรับของลูกค้า (milk-run)')}</div>
         {shipTos.length > 1 && (
           <select value={filterShipTo} onChange={e => setFilterShipTo(e.target.value)} style={{ ...inp, width: 'auto', maxWidth: 220 }}>
-            <option value="">{ALL.customer}</option>
+            <option value="">{tr(ALL.customer)}</option>
             {shipTos.map(c => <option key={c} value={c}>{shipToMap?.[c]?.customer_name || c}</option>)}
           </select>
         )}
         {canEdit && !missing && (
           <button onClick={() => setAdding({ ...BLANK, ship_to: filterShipTo || shipTos[0] || '' })}
-            style={{ ...btn('var(--accent)'), marginLeft: 'auto' }}>➕ เพิ่มรอบ</button>
+            style={{ ...btn('var(--accent)'), marginLeft: 'auto' }}>{tr('➕ เพิ่มรอบ')}</button>
         )}
       </div>
 
       <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8, lineHeight: 1.6 }}>
-        e-SMART ใช้ตารางนี้หา <b>รอบที่รถลูกค้ามารับ</b> จากช่วงเวลาในไฟล์ — <b>ไม่ใช่สูตรคำนวณ</b>
-        (ระยะจากปลายช่วงถึงเวลารับไม่คงที่ 1–6 ชม. แล้วแต่รอบ) · ช่วงไหนไม่มีในตาราง ระบบจะเดาด้วย
-        “ปลายช่วง + lead_min” <b>พร้อมขึ้นคำเตือนบนจออัพโหลด</b>
+        e-SMART {tr("ใช้ตารางนี้หา")} <b>{tr('รอบที่รถลูกค้ามารับ')}</b> {tr('จากช่วงเวลาในไฟล์ —')} <b>{tr('ไม่ใช่สูตรคำนวณ')}</b>
+        ({tr("ระยะจากปลายช่วงถึงเวลารับไม่คงที่ 1–6 ชม. แล้วแต่รอบ) · ช่วงไหนไม่มีในตาราง ระบบจะเดาด้วย “ปลายช่วง")} + lead_min” <b>{tr('พร้อมขึ้นคำเตือนบนจออัพโหลด')}</b>
       </div>
 
       {missing && (
         <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 'var(--r-md)', padding: 10, fontSize: 12 }}>
-          ⚠️ ยังไม่ได้สร้างตาราง <code>customer_pull_rounds</code> — รัน migration
-          <code> 20260909_customer_pull_rounds.sql</code> ที่ project <b>Product DB (DR)</b> ก่อน
-          · ระหว่างนี้ระบบใช้สูตร lead_min เดารอบให้ และเตือนบนจออัพโหลดทุกครั้ง
+          ⚠️ {tr("ยังไม่ได้สร้างตาราง")} <code>customer_pull_rounds</code> — {tr("รัน")} migration
+          <code> 20260909_customer_pull_rounds.sql</code> {tr('ที่ project')} <b>Product DB (DR)</b> {tr("ก่อน · ระหว่างนี้ระบบใช้สูตร lead_min เดารอบให้ และเตือนบนจออัพโหลดทุกครั้ง")}
         </div>
       )}
       {loadErr && (
         <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 'var(--r-md)', padding: 10, fontSize: 12 }}>
-          🔴 โหลดตารางรอบรับไม่สำเร็จ: {loadErr}
+          🔴 {tr("โหลดตารางรอบรับไม่สำเร็จ")}: {loadErr}
         </div>
       )}
 
       {adding && (
-        <div style={{ background: 'var(--bg2)', border: '1px dashed var(--accent)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 10 }}>
+        <div style={{ background: 'var(--bg2-surf)', border: '1px dashed var(--accent)', borderRadius: 'var(--r-md)', padding: 10, marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            {[['ship_to', 'ลูกค้า (code)', 'text'], ['dock_code', 'Dock', 'text'], ['supplier_code', 'รหัสผู้ส่ง', 'text']].map(([k, l]) => (
+            {[['ship_to', tr("ลูกค้า (code)"), 'text'], ['dock_code', 'Dock', 'text'], ['supplier_code', tr("รหัสผู้ส่ง"), 'text']].map(([k, l]) => (
               <label key={k} style={{ fontSize: 11, color: 'var(--muted)' }}>{l}<br />
                 <input value={adding[k]} onChange={e => setAdding(a => ({ ...a, [k]: e.target.value }))} style={inp} /></label>
             ))}
-            <label style={{ fontSize: 11, color: 'var(--muted)' }}>รูปแบบ<br />
+            <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('รูปแบบ')}<br />
               <select value={adding.pattern} onChange={e => setAdding(a => ({ ...a, pattern: e.target.value }))} style={inp}>
-                {PATTERNS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                {PATTERNS.map(p => <option key={p.key} value={p.key}>{tr(p.label)}</option>)}
               </select></label>
-            {[['period_start', 'ช่วงดึง ต้น'], ['period_end', 'ช่วงดึง ปลาย'], ['prepare_from', 'เตรียม ต้น'],
-              ['prepare_to', 'เตรียม ปลาย'], ['pickup_time', '⭐ รถมารับ'], ['delivery_time', 'ถึงลูกค้า']].map(([k, l]) => (
+            {[['period_start', tr("ช่วงดึง ต้น")], ['period_end', tr("ช่วงดึง ปลาย")], ['prepare_from', tr("เตรียม ต้น")],
+              ['prepare_to', tr("เตรียม ปลาย")], ['pickup_time', tr("⭐ รถมารับ")], ['delivery_time', tr("ถึงลูกค้า")]].map(([k, l]) => (
               <label key={k} style={{ fontSize: 11, color: 'var(--muted)' }}>{l}<br />
                 <input type="time" value={adding[k]} onChange={e => setAdding(a => ({ ...a, [k]: e.target.value }))} style={inp} /></label>
             ))}
-            <label style={{ fontSize: 11, color: 'var(--muted)' }}>รับ +วัน<br />
+            <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('รับ +วัน')}<br />
               <input type="number" value={adding.pickup_day_offset}
                 onChange={e => setAdding(a => ({ ...a, pickup_day_offset: e.target.value }))} style={{ ...inp, width: 60 }} /></label>
-            <button onClick={addRow} disabled={busy === 'new'} style={btn('var(--accent)')}>บันทึก</button>
-            <button onClick={() => setAdding(null)} style={{ ...btn('var(--bg3)'), color: 'var(--text)' }}>ยกเลิก</button>
+            <button onClick={addRow} disabled={busy === 'new'} style={btn('var(--accent)')}>{tr('บันทึก')}</button>
+            <button onClick={() => setAdding(null)} style={{ ...btn('var(--bg3)'), color: 'var(--text)' }}>{tr('ยกเลิก')}</button>
           </div>
         </div>
       )}
@@ -192,15 +192,15 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
         <div key={`${g.ship_to}|${g.dock_code}|${g.pattern}`} style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>
             {shipToMap?.[g.ship_to]?.customer_name || g.ship_to}
-            {g.dock_code ? <> · Dock <b>{g.dock_code}</b></> : ' · ทุก Dock'}
+            {g.dock_code ? <> · Dock <b>{g.dock_code}</b></> : tr(" · ทุก Dock")}
             <span style={{ color: 'var(--muted)', fontWeight: 600 }}> · {patLabel(g.pattern)}</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
               <thead><tr>
-                <th style={th}>ช่วงดึง</th><th style={th}>เตรียมของ</th>
-                <th style={th}>⭐ รถมารับ</th><th style={th}>ถึงลูกค้า</th>
-                <th style={th}>หมายเหตุ</th>{canEdit && <th style={th} />}
+                <th style={th}>{tr('ช่วงดึง')}</th><th style={th}>{tr('เตรียมของ')}</th>
+                <th style={th}>{tr('⭐ รถมารับ')}</th><th style={th}>{tr('ถึงลูกค้า')}</th>
+                <th style={th}>{tr('หมายเหตุ')}</th>{canEdit && <th style={th} />}
               </tr></thead>
               <tbody>
                 {g.list.map(r => (
@@ -223,7 +223,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
                       {canEdit
                         ? <input type="time" value={hhmm(val(r, 'pickup_time'))} onChange={e => setVal(r, 'pickup_time', e.target.value)} style={{ ...inp, width: 80 }} />
                         : hhmm(r.pickup_time)}
-                      {Number(r.pickup_day_offset) ? <span style={{ color: '#f59e0b', fontSize: 11 }}> (+{r.pickup_day_offset}ว)</span> : null}
+                      {Number(r.pickup_day_offset) ? <span style={{ color: 'var(--amber)', fontSize: 11 }}> (+{r.pickup_day_offset}{tr("ว")})</span> : null}
                     </td>
                     <td style={{ ...td, color: 'var(--muted)' }}>
                       {canEdit
@@ -234,10 +234,10 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
                     {canEdit && (
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>
                         <button onClick={() => save(r)} disabled={!dirty(r.id) || busy === r.id}
-                          style={{ ...btn(dirty(r.id) ? 'var(--accent)' : 'var(--bg3)'), color: dirty(r.id) ? 'var(--accent-ink)' : 'var(--muted)' }}>บันทึก</button>
+                          style={{ ...btn(dirty(r.id) ? 'var(--accent)' : 'var(--bg3)'), color: dirty(r.id) ? 'var(--accent-ink)' : 'var(--muted)' }}>{tr('บันทึก')}</button>
                         {' '}
                         <button onClick={() => removeRow(r)} disabled={busy === r.id}
-                          style={{ ...btn('rgba(239,68,68,0.9)'), color: '#fff' }}>ลบ</button>
+                          style={{ ...btn('rgba(239,68,68,0.9)'), color: '#fff' }}>{tr('ลบ')}</button>
                       </td>
                     )}
                   </tr>
@@ -249,7 +249,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
       ))}
 
       {!missing && !loadErr && !groups.length && (
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>ยังไม่มีรอบรับในทะเบียน — กด ➕ เพิ่มรอบ</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีรอบรับในทะเบียน — กด ➕ เพิ่มรอบ')}</div>
       )}
     </div>
   );

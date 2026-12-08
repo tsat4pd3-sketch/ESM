@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHASE_SIDES, chaseSideOf, chaseTargetOf, buildMoChaseBoard,
-  PR_CLOSE_STAGES, moCloseGate, moCloseGateText } from '../moChase.js';
+  PR_CLOSE_STAGES, moCloseGate, moCloseGateText,
+  moPrBlocked, moPrGateApplies, moPrReleased, MO_PR_HOLD_NOTE } from '../moChase.js';
 
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 5, 3, 0, 0);       // 05/11/2026 10:00 ไทย — ตรึงไว้ (เทสรอบ +400 วัน)
@@ -223,4 +224,61 @@ test('🔗 ด่านบล็อก กับ แผงไล่งาน ใ
   assert.equal(chaseSideOf(o, { prs }), 'pr');
   assert.equal(moCloseGate('close', prs).gate, 'block',
     'แผงบอกว่า "รอลูป PR" แต่ด่านปล่อยปิด = 2 จอคนละเรื่อง');
+});
+
+/* ══ 🔔 จังหวะยิงแจ้งเตือน "ขั้นถัดไปรอคุณปิดใบ" — 04/12 · คำสั่ง user ═════════════════════
+ * *"mo นี้แจ้งเตือนมาหาเราให้อนุมัติ แต่เราอนุมัติไม่ได้เพราะติด loop pr แล้วจะแจ้งมาทำไม"*
+ * (ใบจริง O-MTN.2026/11-84 · `repair_path='inhouse_pr'` แต่ไม่มีใบ PR เลย ⇒ ด่าน `no_pr`)
+ * กลั้นตอนเซ็นขั้นก่อน = `moPrBlocked` · ยิงตอนลูปจบ = `moPrReleased` — **ตรงข้ามกันของกฎเดียว** */
+
+test('🔔 ถึงคิวปิดใบเท่านั้นที่ต้องถามเรื่อง PR — ขั้นอื่นไม่ต้องยิงคิวรีเลย', () => {
+  assert.equal(moPrGateApplies(atClose()), true, 'ขั้นปิดใบ (JIG/DIE/PD ขั้น 7)');
+  assert.equal(moPrGateApplies(mo({ status: 'repaired', repair_done_at: ago(1) })), false, 'ขั้นตรวจรับ');
+  assert.equal(moPrGateApplies(mo({ status: 'pending' })), false, 'ขั้นรับงาน');
+  assert.equal(moPrGateApplies(mo({ status: 'closed' })), false, 'ใบที่ปิดแล้ว');
+  assert.equal(moPrGateApplies(mo({ status: 'returned' })), false, 'ใบตีกลับ = ไม่มีขั้นปิดที่รออยู่');
+});
+
+test('🔔 กลั้นแจ้งเตือน กับ ยิงแจ้งเตือน = กลับด้านกันเสมอ ห้ามจริงพร้อมกัน/เท็จพร้อมกัน', () => {
+  const o = atClose();
+  for (const prs of [[{ status: 'requested' }], [{ status: 'ordered', pr_no: 'PR-5' }],
+                     [{ status: 'received' }], [{ status: 'cancelled' }], []]) {
+    assert.notEqual(moPrBlocked(o, prs), moPrReleased(o, prs),
+      `ใบเดียวกัน ชุด PR เดียวกัน ต้องได้คำตอบตรงข้าม (${JSON.stringify(prs)})`);
+  }
+});
+
+test('🔴 อ่าน PR ไม่ได้ (null) — ไม่บล็อก และ **ไม่ยิง** (ไม่รู้ ≠ จบ)', () => {
+  const o = atClose();
+  assert.equal(moPrBlocked(o, null), false, 'ไม่รู้แล้วบล็อก = ปิดใบไม่ได้ทั้งโรงงาน');
+  assert.equal(moPrReleased(o, null), false, 'ไม่รู้แล้วยิง = ตามคนผิดซ้ำรอยบั๊กเดิม');
+  assert.equal(moPrReleased(o, undefined), false);
+});
+
+test('🛒 เส้นทางที่ต้องเปิด PR แต่ไม่มีใบเลย = ยังกลั้นไว้ (เคสใบ O-MTN.2026/11-84)', () => {
+  const o = atClose({ repair_path: 'inhouse_pr' });
+  assert.equal(moPrBlocked(o, []), true, 'ไม่มี PR สักใบ = ลูปที่ยังไม่เริ่ม = ยังไม่จบ');
+  assert.equal(moPrReleased(o, []), false, 'ยังไม่ถึงจังหวะแจ้งผู้ปิดใบ');
+  assert.equal(moPrReleased(o, [{ status: 'requested' }]), false, 'เปิด PR แล้วแต่ของยังไม่มา = ยังปิดไม่ได้');
+  assert.equal(moPrReleased(o, [{ status: 'received' }]), true, 'รับของแล้ว = ปิดได้ ⇒ แจ้งได้');
+  assert.equal(moPrReleased(o, [{ status: 'received' }, { status: 'cancelled' }]), true,
+    'ใบหนึ่งรับของ อีกใบยกเลิก = ลูปจบแล้ว');
+  /* 🔴 ยกเลิก**ทุกใบ** บนเส้นทางที่บังคับ PR = ยังนับว่า "ลูปที่ไม่เคยเริ่ม" ⇒ **ยังบล็อก ยังไม่แจ้ง**
+     (เกณฑ์เดียวกับ `needsPrNoPr()` ที่ปลดล็อกปุ่มเปิด PR ให้ใบที่ปิดไปแล้ว — 2 ที่ต้องตรงกัน
+      ทางออกของเคสนี้คือเปลี่ยนเส้นทางเป็น "ซ่อมเองได้" ตามที่ `moCloseGateText` เขียนบนจอ) */
+  assert.equal(moPrReleased(o, [{ status: 'cancelled' }]), false);
+  assert.equal(moPrBlocked(o, [{ status: 'cancelled' }]), true);
+  /* 🔓 เปลี่ยนเส้นทางเป็น "ซ่อมเองได้" ก็ปลดด่านเหมือนกัน — ตัวยิงต้องครอบทางนี้ด้วย */
+  assert.equal(moPrReleased(atClose({ repair_path: 'inhouse' }), []), true);
+});
+
+test('🔔 ใบที่ยังไม่ถึงคิวปิด ห้ามยิงเรื่อง "ปิดใบได้แล้ว" แม้ PR จะจบ', () => {
+  assert.equal(moPrReleased(mo({ status: 'repaired', repair_done_at: ago(1) }), [{ status: 'received' }]), false);
+  assert.equal(moPrReleased(mo({ status: 'closed' }), [{ status: 'received' }]), false, 'ปิดไปแล้วไม่ต้องแจ้ง');
+});
+
+test('🔇 กลั้นแจ้งเตือนห้ามเงียบ — ข้อความต้องบอกว่าทำไม + ระบบจะแจ้งเองเมื่อไหร่', () => {
+  assert.match(MO_PR_HOLD_NOTE, /PR/, 'ต้องบอกเหตุ (ติดลูปจัดซื้อ)');
+  assert.match(MO_PR_HOLD_NOTE, /รับของ|ยกเลิก/, 'ต้องบอกว่าลูปจบยังไง');
+  assert.match(MO_PR_HOLD_NOTE, /ระบบจะแจ้งให้เอง/, 'ต้องบอกว่าไม่ต้องมาตามเอง');
 });

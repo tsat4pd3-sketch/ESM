@@ -23,6 +23,8 @@ import { getWorkDate, addDaysStr } from '../utils/workDate';
 import { fetchByIds } from '../utils/fetchByIds';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 
+import { tr } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
 const DAYS_BACK = 60;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px' };
 const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, padding: '6px 8px', whiteSpace: 'nowrap' };
@@ -46,7 +48,7 @@ export default function CtReview({ lines = [] }) {
     const { data, error } = await supabaseDR.from('ct_proposals')
       .select('id, mat_no, product_name, line_name, ct_standard, ct_observed, sample_orders, dropped_orders, p25, p75, flags, sample_from, sample_to, created_by_name, created_at')
       .eq('status', 'proposed').order('created_at', { ascending: false }).limit(200);
-    if (error) { setErr('โหลดคิวข้อเสนอไม่สำเร็จ: ' + error.message); return; }
+    if (error) { setErr((tr('โหลดคิวข้อเสนอไม่สำเร็จ') + ': ') + error.message); return; }
     setQueue(data || []);
   }, []);
   useEffect(() => { loadQueue(); }, [loadQueue]);
@@ -71,7 +73,7 @@ export default function CtReview({ lines = [] }) {
       ]);
       if (!alive) return;
       const bad = [sRes, pRes, bRes].find(r => r.error);
-      if (bad) { setErr('โหลดข้อมูลไม่สำเร็จ: ' + bad.error.message); setLoading(false); return; }
+      if (bad) { setErr((tr('โหลดข้อมูลไม่สำเร็จ') + ': ') + bad.error.message); setLoading(false); return; }
 
       const sessions = sRes.data || [];
       if (!sessions.length) { setRows([]); setSpan(null); setLoading(false); return; }
@@ -93,7 +95,7 @@ export default function CtReview({ lines = [] }) {
       ]);
       if (!alive) return;
       if (oRes.error || dRes.error) {
-        setErr('โหลดใบผลิต/downtime ไม่สำเร็จ: ' + (oRes.error || dRes.error));
+        setErr((tr('โหลดใบผลิต/downtime ไม่สำเร็จ') + ': ') + (oRes.error || dRes.error));
         setRows([]); setSpan(null); setLoading(false); return;
       }
       /* 🔴 **fail-closed** — โหลดไม่ครบแล้วยังเสนอค่า = เสนอจากข้อมูลที่ขาด แล้วคนกดอนุมัติ
@@ -144,45 +146,45 @@ export default function CtReview({ lines = [] }) {
       p75: r.p75 == null ? null : Math.round(r.p75 * 10) / 10,
       sample_from: span?.from || null, sample_to: span?.to || null,
       flags: r.flags, created_by_name: fullName || null,
-    }), 'เสนอปรับ CT');
+    }), tr("เสนอปรับ CT"));
     setBusy('');
-    if (ok) { toast.success(`เสนอปรับ CT ของ ${r.matNo} เข้าคิวแล้ว — รอวิศวกรอนุมัติ`); loadQueue(); }
+    if (ok) { toast.success(`${tr("เสนอปรับ CT ของ")} ${r.matNo} ${tr("เข้าคิวแล้ว — รอวิศวกรอนุมัติ")}`); loadQueue(); }
   };
 
   /* ── อนุมัติ = เขียน master จริง (ทางเดียวที่ CT มาตรฐานเปลี่ยน) ── */
   const approve = async (q) => {
-    if (!window.confirm(
-      `อนุมัติปรับ CT ของ ${q.mat_no}\n\n`
-      + `${q.ct_standard ?? '—'} → ${q.ct_observed} วินาที/ชิ้น\n\n`
-      + 'CT มาตรฐานจะถูกเปลี่ยนทันที และ %P ของกะถัดไปจะคิดจากค่าใหม่\n'
-      + '(กะที่ปิดไปแล้วไม่กระทบ — ค่าที่ stamp ไว้ไม่ถูกคำนวณใหม่)')) return;
+    if (!await askConfirm(
+      `${tr("อนุมัติปรับ CT ของ")} ${q.mat_no}\n\n`
+      + `${q.ct_standard ?? '—'} → ${q.ct_observed} ${tr("วินาที/ชิ้น")}\n\n`
+      + tr("CT มาตรฐานจะถูกเปลี่ยนทันที และ %P ของกะถัดไปจะคิดจากค่าใหม่\n")
+      + ('(' + tr('กะที่ปิดไปแล้วไม่กระทบ — ค่าที่ stamp ไว้ไม่ถูกคำนวณใหม่') + ')'))) return;
     setBusy(q.id);
     // 🔴 RLS ปฏิเสธ UPDATE = 0 แถวเงียบ (กฎเหล็ก 2) ⇒ นับแถวผ่าน checkWriteRows
     const ok1 = checkWriteRows(await supabaseDR.from('dr_products')
       .update({ cycle_time_sec: q.ct_observed }).eq('mat_no', q.mat_no).select('mat_no'),
-      'เขียน CT มาตรฐาน', { zeroMsg: `ไม่พบสินค้า ${q.mat_no} ใน Product Master — CT ไม่ถูกเปลี่ยน` });
+      tr("เขียน CT มาตรฐาน"), { zeroMsg: `${tr("ไม่พบสินค้า")} ${q.mat_no} ${tr("ใน Product Master — CT ไม่ถูกเปลี่ยน")}` });
     if (!ok1) { setBusy(''); return; }
     const ok = checkWriteRows(await supabaseDR.from('ct_proposals').update({
       status: 'accepted', decided_by: fullName || null, decided_at: new Date().toISOString(),
-    }).eq('id', q.id).select('id'), 'ปิดใบข้อเสนอ');
+    }).eq('id', q.id).select('id'), tr("ปิดใบข้อเสนอ"));
     setBusy('');
     if (ok) {
-      toast.success(`อนุมัติแล้ว — CT ของ ${q.mat_no} เป็น ${q.ct_observed} วินาที/ชิ้น (ดูประวัติได้ที่ v_ct_history)`);
+      toast.success(`${tr("อนุมัติแล้ว — CT ของ")} ${q.mat_no} ${tr("เป็น")} ${q.ct_observed} ${tr("วินาที/ชิ้น (ดูประวัติได้ที่")} v_ct_history)`);
       loadQueue(); setLine(l => l);
     }
   };
 
   const reject = async (q) => {
-    const reason = window.prompt(`ปฏิเสธข้อเสนอของ ${q.mat_no} — เหตุผล (บังคับ)`);
+    const reason = window.prompt(`${tr("ปฏิเสธข้อเสนอของ")} ${q.mat_no} — ${tr("เหตุผล (บังคับ")})`);
     if (reason == null) return;
-    if (!reason.trim()) { toast.error('ต้องระบุเหตุผล'); return; }
+    if (!reason.trim()) { toast.error(tr("ต้องระบุเหตุผล")); return; }
     setBusy(q.id);
     const ok = checkWriteRows(await supabaseDR.from('ct_proposals').update({
       status: 'rejected', reject_reason: reason.trim(),
       decided_by: fullName || null, decided_at: new Date().toISOString(),
-    }).eq('id', q.id).select('id'), 'ปฏิเสธข้อเสนอ');
+    }).eq('id', q.id).select('id'), tr("ปฏิเสธข้อเสนอ"));
     setBusy('');
-    if (ok) { toast.info('ปฏิเสธแล้ว'); loadQueue(); }
+    if (ok) { toast.info(tr("ปฏิเสธแล้ว")); loadQueue(); }
   };
 
   const gapColor = g => g == null ? 'var(--muted)'
@@ -192,29 +194,28 @@ export default function CtReview({ lines = [] }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ ...card, borderColor: 'var(--accent)' }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>
-          ⏱ ทบทวน Cycle Time — ระบบเสนอ วิศวกรตัดสิน
+          ⏱ {tr("ทบทวน Cycle Time — ระบบเสนอ วิศวกรตัดสิน")}
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.6 }}>
-          เทียบ <b>CT มาตรฐาน</b> (ที่ใช้คิด %P) กับ <b>CT ที่สังเกตได้จริง</b> จากใบผลิตย้อนหลัง {DAYS_BACK} วัน ·
-          <b> ระบบไม่แก้ CT เอง</b> — ต้องมีคนกดอนุมัติเท่านั้น และ %P ยังหารด้วย CT มาตรฐานเสมอ<br />
-          คัดเฉพาะใบที่เชื่อได้: ปิดใบครบ · ≥ {SAMPLE_RULES.MIN_QTY_PER_ORDER} ชิ้น · หัก downtime + เวลาพักแล้ว ·
-          ตัดใบที่ได้ผลเป็นไปไม่ได้ทิ้ง (มักมาจาก<b>ลง downtime เกินจริง</b>) · ใช้<b>มัธยฐาน</b>ไม่ใช่ค่าเฉลี่ย
+          {tr("เทียบ")} <b>{tr('CT มาตรฐาน')}</b> {tr('(ที่ใช้คิด %P) กับ')} <b>{tr('CT ที่สังเกตได้จริง')}</b> {tr('จากใบผลิตย้อนหลัง')} {DAYS_BACK} {tr("วัน")} ·
+          <b> {tr('ระบบไม่แก้ CT เอง')}</b> {tr('— ต้องมีคนกดอนุมัติเท่านั้น และ %P ยังหารด้วย CT มาตรฐานเสมอ')}<br />
+          {tr("คัดเฉพาะใบที่เชื่อได้: ปิดใบครบ")} · ≥ {SAMPLE_RULES.MIN_QTY_PER_ORDER} {tr("ชิ้น · หัก downtime + เวลาพักแล้ว · ตัดใบที่ได้ผลเป็นไปไม่ได้ทิ้ง (มักมาจาก")}<b>{tr('ลง downtime เกินจริง')}</b>) · {tr("ใช้")}<b>{tr('มัธยฐาน')}</b>{tr("ไม่ใช่ค่าเฉลี่ย")}
         </div>
       </div>
 
       {queue.length > 0 && (
         <div style={{ ...card, borderColor: '#f59e0b' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 800, color: '#f59e0b', marginBottom: 8 }}>
-            รออนุมัติ {queue.length} รายการ {!canApprove && <span style={{ fontWeight: 400, color: 'var(--muted)' }}>· บัญชีคุณไม่มีสิทธิ์อนุมัติ (ต้องเป็นวิศวกร/ผู้จัดการ)</span>}
+          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--amber)', marginBottom: 8 }}>
+            {tr("รออนุมัติ")} {queue.length} {tr('รายการ')} {!canApprove && <span style={{ fontWeight: 400, color: 'var(--muted)' }}>{tr('· บัญชีคุณไม่มีสิทธิ์อนุมัติ (ต้องเป็นวิศวกร/ผู้จัดการ)')}</span>}
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
               <thead><tr>
-                <th style={th}>MAT.NO</th><th style={th}>ชิ้นงาน</th><th style={th}>ไลน์</th>
-                <th style={{ ...th, textAlign: 'right' }}>มาตรฐาน</th>
-                <th style={{ ...th, textAlign: 'right' }}>เสนอ</th>
-                <th style={{ ...th, textAlign: 'right' }}>อ้างอิง</th>
-                <th style={th}>ผู้เสนอ</th><th style={th} />
+                <th style={th}>MAT.NO</th><th style={th}>{tr('ชิ้นงาน')}</th><th style={th}>{tr('ไลน์')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('มาตรฐาน')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('เสนอ')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('อ้างอิง')}</th>
+                <th style={th}>{tr('ผู้เสนอ')}</th><th style={th} />
               </tr></thead>
               <tbody>
                 {queue.map(q => (
@@ -225,8 +226,8 @@ export default function CtReview({ lines = [] }) {
                     <td style={{ ...td, textAlign: 'right' }}>{fmt(q.ct_standard)}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 800, color: 'var(--accent)' }}>{fmt(q.ct_observed)}</td>
                     <td style={{ ...td, textAlign: 'right', fontSize: 11.5, color: 'var(--text2)' }}>
-                      {q.sample_orders} ใบ{q.dropped_orders ? ` · ตัดทิ้ง ${q.dropped_orders}` : ''}<br />
-                      <span style={{ color: 'var(--muted)' }}>{fmt(q.p25)}–{fmt(q.p75)} วิ</span>
+                      {q.sample_orders} {tr('ใบ')}{q.dropped_orders ? ` · ${tr("ตัดทิ้ง")} ${q.dropped_orders}` : ''}<br />
+                      <span style={{ color: 'var(--muted)' }}>{fmt(q.p25)}–{fmt(q.p75)} {tr('วิ')}</span>
                     </td>
                     <td style={{ ...td, fontSize: 11.5, color: 'var(--text2)' }}>{q.created_by_name || '—'}</td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
@@ -234,9 +235,9 @@ export default function CtReview({ lines = [] }) {
                         <>
                           <button className="tbtn" disabled={busy === q.id} onClick={() => approve(q)}
                             style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', marginRight: 6 }}>
-                            ✓ อนุมัติ
+                            {tr('✓ อนุมัติ')}
                           </button>
-                          <button className="tbtn" disabled={busy === q.id} onClick={() => reject(q)}>✕ ปฏิเสธ</button>
+                          <button className="tbtn" disabled={busy === q.id} onClick={() => reject(q)}>{tr('✕ ปฏิเสธ')}</button>
                         </>
                       )}
                     </td>
@@ -250,33 +251,33 @@ export default function CtReview({ lines = [] }) {
 
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>ไลน์</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('ไลน์')}</span>
           <LineSelect lines={lines} value={line} onChange={setLine}
             role={role} lineId={lineId} sections={sections} style={{ width: 260 }} />
           {span && (
             <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-              จาก {span.sessions} กะที่ปิดแล้ว · {span.from} → {span.to}
+              {tr("จาก")} {span.sessions} {tr('กะที่ปิดแล้ว ·')} {span.from} → {span.to}
             </span>
           )}
         </div>
 
-        {err && <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 8 }}>⚠ {err}</div>}
-        {!line && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>เลือกไลน์เพื่อดูว่าพาร์ทไหน CT ควรทบทวน</div>}
-        {line && loading && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>⏳ กำลังคำนวณจากใบผลิตจริง…</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--red)', marginBottom: 8 }}>⚠ {err}</div>}
+        {!line && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('เลือกไลน์เพื่อดูว่าพาร์ทไหน CT ควรทบทวน')}</div>}
+        {line && loading && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('⏳ กำลังคำนวณจากใบผลิตจริง…')}</div>}
         {line && !loading && !err && rows.length === 0 &&
-          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>ไลน์นี้ยังไม่มีใบผลิตที่ปิดครบในช่วง {DAYS_BACK} วัน</div>}
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีใบผลิตที่ปิดครบในช่วง')} {DAYS_BACK} {tr('วัน')}</div>}
 
         {rows.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
               <thead><tr>
-                <th style={th}>MAT.NO</th><th style={th}>ชิ้นงาน</th>
-                <th style={{ ...th, textAlign: 'right' }}>CT มาตรฐาน</th>
-                <th style={{ ...th, textAlign: 'right' }}>สังเกตได้ (กลาง)</th>
-                <th style={{ ...th, textAlign: 'right' }}>กระจาย p25–p75</th>
-                <th style={{ ...th, textAlign: 'right' }}>ใบที่ใช้</th>
-                <th style={{ ...th, textAlign: 'right' }}>ต่าง</th>
-                <th style={th}>ข้อสังเกต</th><th style={th} />
+                <th style={th}>MAT.NO</th><th style={th}>{tr('ชิ้นงาน')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('CT มาตรฐาน')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('สังเกตได้ (กลาง)')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('กระจาย p25–p75')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('ใบที่ใช้')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('ต่าง')}</th>
+                <th style={th}>{tr('ข้อสังเกต')}</th><th style={th} />
               </tr></thead>
               <tbody>
                 {rows.map(r => (
@@ -284,11 +285,11 @@ export default function CtReview({ lines = [] }) {
                     <td style={{ ...td, fontWeight: 700 }}>{r.matNo}</td>
                     <td style={{ ...td, color: 'var(--text2)', maxWidth: 230 }}>{r.name || '—'}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{r.ctStd == null
-                      ? <span style={{ color: '#f59e0b' }}>ยังไม่ตั้ง</span> : fmt(r.ctStd)}</td>
+                      ? <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่ตั้ง')}</span> : fmt(r.ctStd)}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmt(r.p50)}</td>
                     <td style={{ ...td, textAlign: 'right', fontSize: 11.5, color: 'var(--muted)' }}>{fmt(r.p25)}–{fmt(r.p75)}</td>
                     <td style={{ ...td, textAlign: 'right', fontSize: 11.5 }}>
-                      {r.n}{r.nDropped ? <span style={{ color: '#f59e0b' }}> (ตัด {r.nDropped})</span> : ''}
+                      {r.n}{r.nDropped ? <span style={{ color: 'var(--amber)' }}> {tr('(ตัด')} {r.nDropped})</span> : ''}
                     </td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: gapColor(r.gapPct) }}>
                       {r.gapPct == null ? '—' : `${r.gapPct > 0 ? '+' : ''}${Math.round(r.gapPct)}%`}
@@ -298,9 +299,9 @@ export default function CtReview({ lines = [] }) {
                     </td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
                       {inQueue.has(r.matNo)
-                        ? <span style={{ fontSize: 11, color: '#f59e0b' }}>อยู่ในคิวแล้ว</span>
+                        ? <span style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('อยู่ในคิวแล้ว')}</span>
                         : r.canPropose
-                          ? <button className="tbtn" disabled={busy === r.matNo} onClick={() => propose(r)}>เสนอปรับ</button>
+                          ? <button className="tbtn" disabled={busy === r.matNo} onClick={() => propose(r)}>{tr('เสนอปรับ')}</button>
                           : <span style={{ fontSize: 11, color: 'var(--muted)' }}>—</span>}
                     </td>
                   </tr>

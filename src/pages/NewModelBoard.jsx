@@ -16,6 +16,7 @@ import {
 import {
   IEC_TEAMS, CUSTOMERS, PROJECTS, SPTT_REQUIREMENTS, TMA_SPTT_DOCS, SOURCE_DATE,
 } from '../data/nmBoard737D';
+import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* ══ 🧭 บอร์ด New Model (IEC) — บอร์ด OBEYA ของงานพาร์ทรุ่นใหม่ในเวอร์ชันออนไลน์ ═════════
@@ -35,7 +36,7 @@ const CARD = { background: 'var(--card)', border: '1px solid var(--border)', bor
 function Dot({ eva, size = 14, title }) {
   const m = evaMeta(eva);
   return (
-    <span title={title || m.label} style={{
+    <span title={title || tr(m.label)} style={{
       width: size, height: size, borderRadius: '50%', flex: `0 0 ${size}px`,
       background: m.color, display: 'inline-block',
       border: eva === 'none' || !eva ? '1px dashed var(--border2)' : 'none',
@@ -63,10 +64,10 @@ function EvaBadge({ eva, label, note, big }) {
         '--nmb-color': none ? 'var(--border2)' : m.color,
         '--nmb-glow': eva === 'R' ? 'var(--red-line)' : 'transparent',
         '--nmb-ring-w': big ? '4px' : '3px',
-      }}>{m.short}</div>
+      }}>{tr(m.short)}</div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: '-0.005em' }}>{label}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{m.label}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(m.label)}</div>
         {note && <div style={{ fontSize: 11.5, color: 'var(--text2)', marginTop: 4, lineHeight: 1.45 }}>{note}</div>}
       </div>
     </div>
@@ -90,8 +91,8 @@ function Trail({ items }) {
         <span key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {i > 0 && <span style={{ color: 'var(--muted)' }}>›</span>}
           {it.onClick
-            ? <button onClick={it.onClick} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', fontSize: 12 }}>{it.label}</button>
-            : <span style={{ color: 'var(--text)', fontWeight: 700 }}>{it.label}</span>}
+            ? <button onClick={it.onClick} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', fontSize: 12 }}>{tr(it.label)}</button>
+            : <span style={{ color: 'var(--text)', fontWeight: 700 }}>{tr(it.label)}</span>}
         </span>
       ))}
     </div>
@@ -194,8 +195,8 @@ function PanelNpiLink({ proj, panel }) {
   return (
     <div className="nmb-card" data-eva="G" style={{ ...CARD, marginTop: 12, padding: '10px 12px 10px 16px', borderRadius: 'var(--r-md)',
       '--nmb-color': 'var(--accent)', fontSize: 12.5, lineHeight: 1.55 }}>
-      🔗 <b>ของจริงของแผงนี้อยู่ใน NPI</b> — {link.what}
-      {' · '}<a href={link.href} style={{ color: 'var(--accent)' }}>เปิด {link.label}{ref.code ? ` ของ ${ref.code}` : ''} →</a>
+      🔗 <b>{tr('ของจริงของแผงนี้อยู่ใน NPI')}</b> — {link.what}
+      {' · '}<a href={link.href} style={{ color: 'var(--accent)' }}>{tr('เปิด')} {tr(link.label)}{ref.code ? ` ${tr("ของ")} ${ref.code}` : ''} →</a>
     </div>
   );
 }
@@ -219,14 +220,14 @@ function NpiLinkCard({ proj, isMobile }) {
   const linkable = linkedPanelCount(proj.panels);
 
   if (loading) {
-    return <div style={{ ...CARD, marginBottom: 12, fontSize: 12, color: 'var(--muted)' }}>กำลังอ่านโปรเจค NPI ที่ผูกกับรุ่นนี้…</div>;
+    return <div style={{ ...CARD, marginBottom: 12, fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังอ่านโปรเจค NPI ที่ผูกกับรุ่นนี้…')}</div>;
   }
   if (error) {
     /* 🔴 โหลดล่ม ต้องเขียนว่าล่ม ห้ามกลืนเป็น "ยังไม่ผูก" */
     return (
       <div className="nmb-card" data-eva="R" style={{ ...CARD, marginBottom: 12, padding: '12px 13px 12px 17px', borderRadius: 'var(--r-md)',
         '--nmb-color': 'var(--red)', fontSize: 12.5 }}>
-        <b>อ่านข้อมูล NPI ไม่สำเร็จ</b> — ตัวเลขฝั่ง NPI จึงยังไม่แสดง (ไม่ได้แปลว่ารุ่นนี้ยังไม่ผูก)
+        <b>{tr('อ่านข้อมูล NPI ไม่สำเร็จ')}</b> — {tr("ตัวเลขฝั่ง NPI จึงยังไม่แสดง (ไม่ได้แปลว่ารุ่นนี้ยังไม่ผูก")})
         <div style={{ color: 'var(--muted)', fontSize: 11.5, marginTop: 3 }}>{error}</div>
       </div>
     );
@@ -234,11 +235,11 @@ function NpiLinkCard({ proj, isMobile }) {
   if (!sum) {
     return (
       <div className="nmb-card" data-eva="none" style={{ ...CARD, marginBottom: 12, padding: '12px 13px 12px 17px', borderRadius: 'var(--r-md)', fontSize: 12.5, lineHeight: 1.6 }}>
-        🔗 <b>รุ่นนี้ยังไม่ผูกกับโปรเจค NPI</b> — บอร์ดจึงแสดงได้แค่สิ่งที่ถอดจากบอร์ดกระดาษ
+        🔗 <b>{tr('รุ่นนี้ยังไม่ผูกกับโปรเจค NPI')}</b> — {tr("บอร์ดจึงแสดงได้แค่สิ่งที่ถอดจากบอร์ดกระดาษ")}
         <div style={{ color: 'var(--text2)', marginTop: 4 }}>
-          ผูกที่ <a href="/npi" style={{ color: 'var(--accent)' }}>พาร์ทใหม่ APQP / PPAP</a> → เลือกโปรเจค → <b>✏️ โปรเจค</b> → ช่อง
-          <b> “🧭 รุ่นบนบอร์ด New Model”</b> → เลือก <b>{proj.title}</b>
-          {linkable > 0 && <> · ผูกแล้ว <b>{linkable}</b> แผงบนบอร์ดนี้จะกดเข้าไปดูของจริงได้</>}
+          {tr("ผูกที่")} <a href="/npi" style={{ color: 'var(--accent)' }}>{tr('พาร์ทใหม่ APQP / PPAP')}</a> {tr('→ เลือกโปรเจค →')} <b>{tr('✏️ โปรเจค')}</b> → {tr("ช่อง")}
+          <b> {tr('“🧭 รุ่นบนบอร์ด New Model”')}</b> {tr('→ เลือก')} <b>{proj.title}</b>
+          {linkable > 0 && <> {tr('· ผูกแล้ว')} <b>{linkable}</b> {tr('แผงบนบอร์ดนี้จะกดเข้าไปดูของจริงได้')}</>}
         </div>
       </div>
     );
@@ -250,26 +251,26 @@ function NpiLinkCard({ proj, isMobile }) {
     <div className="nmb-card" data-eva="G" style={{ ...CARD, marginBottom: 12, padding: '12px 13px 12px 17px', borderRadius: 'var(--r-md)',
       '--nmb-color': 'var(--accent)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-        <span className="nmb-eyebrow" style={{ fontSize: 11 }}>โปรเจค NPI ของรุ่นนี้</span>
-        <b style={{ fontSize: 13 }}>{sum.code || '(ไม่มีรหัสโปรเจค)'}</b>
+        <span className="nmb-eyebrow" style={{ fontSize: 11 }}>{tr('โปรเจค NPI ของรุ่นนี้')}</span>
+        <b style={{ fontSize: 13 }}>{sum.code || tr('(ไม่มีรหัสโปรเจค)')}</b>
         <span style={{ fontSize: 12, color: 'var(--text2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sum.name}</span>
         <a href={`/npi?project=${encodeURIComponent(sum.projectId)}`} style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-          เปิดใน /npi →
+          {tr("เปิดใน")} /npi →
         </a>
       </div>
       <div style={st}>
-        <NpiStat label="พาร์ท" value={sum.parts} suffix="ตัว" />
-        <NpiStat label="PPAP ผ่าน" value={sum.ppapApproved} suffix={sum.parts != null ? `/ ${sum.parts}` : ''} />
-        <NpiStat label="เอกสารครบ" value={sum.docPct} suffix="%" />
-        <NpiStat label="ECI ยังไม่จบ" value={sum.eciOpen} suffix={sum.eciTotal != null ? `/ ${sum.eciTotal}` : ''}
+        <NpiStat label={tr('พาร์ท')} value={sum.parts} suffix={tr("ตัว")} />
+        <NpiStat label={tr('PPAP ผ่าน')} value={sum.ppapApproved} suffix={sum.parts != null ? `/ ${sum.parts}` : ''} />
+        <NpiStat label={tr('เอกสารครบ')} value={sum.docPct} suffix="%" />
+        <NpiStat label={tr('ECI ยังไม่จบ')} value={sum.eciOpen} suffix={sum.eciTotal != null ? `/ ${sum.eciTotal}` : ''}
           tone={sum.eciOpen ? 'var(--amber)' : undefined} />
-        <NpiStat label="ถึง SOP" value={sum.sopIn == null ? null : (sum.sopIn >= 0 ? sum.sopIn : -sum.sopIn)}
-          suffix={sum.sopIn == null ? '' : (sum.sopIn >= 0 ? 'วัน' : 'วัน (เลยแล้ว)')}
+        <NpiStat label={tr('ถึง SOP')} value={sum.sopIn == null ? null : (sum.sopIn >= 0 ? sum.sopIn : -sum.sopIn)}
+          suffix={sum.sopIn == null ? '' : (sum.sopIn >= 0 ? tr("วัน") : tr("วัน (เลยแล้ว)"))}
           tone={sum.sopIn != null && sum.sopIn < 0 ? 'var(--red)' : undefined} />
       </div>
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 9, lineHeight: 1.5 }}>
-        ตัวเลขชุดนี้มาจากเอกสารจริงใน NPI · <b>ไม่ได้เอาไปเปลี่ยนสี EVA บนบอร์ด</b> — สีบอร์ดคนตั้งเองตามกติกา IEC
-        {sum.docTotal === null && ' · นับเอกสารไม่ครบรอบนี้ จึงยังไม่แสดง %'}
+        {tr("ตัวเลขชุดนี้มาจากเอกสารจริงใน")} NPI · <b>{tr('ไม่ได้เอาไปเปลี่ยนสี EVA บนบอร์ด')}</b> — {tr("สีบอร์ดคนตั้งเองตามกติกา")} IEC
+        {sum.docTotal === null && tr(" · นับเอกสารไม่ครบรอบนี้ จึงยังไม่แสดง %")}
       </div>
     </div>
   );
@@ -312,9 +313,7 @@ function MetricBlock({ panel, size = 'page', level = 3, trailing = null }) {
         {metricSuffix(m) && (
           <span className="nmb-num" style={{ fontSize: F.suffix, color: 'var(--muted)', fontWeight: 700 }}>{metricSuffix(m)}</span>
         )}
-        <span style={{ fontSize: F.meta, color: 'var(--text2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {m.label}
-        </span>
+        <span style={{ fontSize: F.meta, color: 'var(--text2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tr(m.label)}</span>
         {inlineFresh && trailing && (
           <span style={{ marginLeft: 'auto', fontSize: F.meta, color: 'var(--muted)', flex: '0 0 auto' }}>{trailing}</span>
         )}
@@ -360,10 +359,10 @@ function LevelOverview({ data, go }) {
     <>
       <div style={{ display: 'grid', gap: 10, alignContent: 'start', marginBottom: 14,
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(230px, 1fr))' }}>
-        {axes.map(a => <EvaBadge key={a.key} big eva={a.eva} label={a.label} note={a.hint} />)}
+        {axes.map(a => <EvaBadge key={a.key} big eva={a.eva} label={tr(a.label)} note={tr(a.hint)} />)}
       </div>
 
-      <div style={{ fontSize: 13, fontWeight: 700, margin: '4px 0 8px' }}>ลูกค้า</div>
+      <div style={{ fontSize: 13, fontWeight: 700, margin: '4px 0 8px' }}>{tr('ลูกค้า')}</div>
       <div style={{ display: 'grid', gap: 10, alignContent: 'start', marginBottom: 16,
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(215px, 1fr))' }}>
         {data.customers.map(c => {
@@ -379,16 +378,16 @@ function LevelOverview({ data, go }) {
                 <span style={{ fontSize: 14.5, fontWeight: 700 }}>{c.name}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                {c.projects.length ? `${c.projects.length} รุ่นในระบบ` : 'ยังไม่มีโปรเจคในระบบ'}
+                {c.projects.length ? `${c.projects.length} ${tr("รุ่นในระบบ")}` : tr("ยังไม่มีโปรเจคในระบบ")}
               </div>
               {!!c.projects.length && (
                 <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>
-                  {c.projects.map(p => p.title).join(' · ')} — ด่าน {c.projects[0].stage}
+                  {c.projects.map(p => p.title).join(' · ')} {tr('— ด่าน')} {c.projects[0].stage}
                 </div>
               )}
               {worst && <div style={{ fontSize: 11.5, color: 'var(--red)' }}>🔴 {worst.title}</div>}
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                ทีม {teams.join(' · ') || '–'} · ด่าน {c.milestones.length ? c.milestones.join(' → ') : 'ยังไม่ตั้งแม่แบบ'}
+                {tr('ทีม')} {teams.join(' · ') || '–'} {tr('· ด่าน')} {c.milestones.length ? c.milestones.join(' → ') : tr("ยังไม่ตั้งแม่แบบ")}
               </div>
             </button>
           );
@@ -398,27 +397,27 @@ function LevelOverview({ data, go }) {
       <div style={{ display: 'grid', gap: 12, alignContent: 'start',
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(330px, 1fr))' }}>
         <div style={CARD}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>⏰ งานเลยกำหนด ({overdue.length})</div>
-          {!overdue.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>ไม่มี</div> : overdue.map((r, i) => (
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tr('⏰ งานเลยกำหนด (')}{overdue.length})</div>
+          {!overdue.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มี')}</div> : overdue.map((r, i) => (
             <button key={i} onClick={() => go({ cust: r.project.customer, proj: r.project.id, panel: r.panel.key })}
               style={{ background: 'none', border: 'none', borderBottom: '1px solid var(--border)', width: '100%',
                 textAlign: 'left', padding: '7px 0', cursor: 'pointer' }}>
               <div style={{ fontSize: 12.5, color: 'var(--text)' }}>{r.issue}</div>
               <div style={{ fontSize: 11.5, color: 'var(--red)' }}>
-                เลย {r.late} วัน · กำหนด {r.due} · {r.pic} · {r.project.title} / {r.panel.label}
+                {tr('เลย')} {r.late} {tr('วัน · กำหนด')} {r.due} · {r.pic} · {r.project.title} / {tr(r.panel.label)}
               </div>
             </button>
           ))}
         </div>
         <div style={CARD}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>แผงที่ต้องรีบดู ({attention.length})</div>
-          {!attention.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>ไม่มี</div> : attention.map((p, i) => (
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tr('แผงที่ต้องรีบดู (')}{attention.length})</div>
+          {!attention.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มี')}</div> : attention.map((p, i) => (
             <button key={i} onClick={() => go({ cust: p.project.customer, proj: p.project.id, panel: p.key })}
               style={{ background: 'none', border: 'none', borderBottom: '1px solid var(--border)', width: '100%',
                 textAlign: 'left', padding: '7px 0', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
               <Dot eva={p.eva} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12.5 }}>{p.label} <span style={{ color: 'var(--muted)' }}>· {p.project.title}</span></div>
+                <div style={{ fontSize: 12.5 }}>{tr(p.label)} <span style={{ color: 'var(--muted)' }}>· {p.project.title}</span></div>
                 {p.evaNote && <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.45 }}>{p.evaNote}</div>}
                 <FreshChip iso={p.updated_at} />
               </div>
@@ -433,7 +432,7 @@ function LevelOverview({ data, go }) {
 /* ══ ชั้นที่ 2 — รุ่นของลูกค้า ═══════════════════════════════════════════════ */
 function LevelCustomer({ cust, go }) {
   const isMobile = useIsMobile();
-  if (!cust.projects.length) return <Empty text={`ยังไม่มีโปรเจคของ ${cust.name} ในระบบ`} />;
+  if (!cust.projects.length) return <Empty text={`${tr("ยังไม่มีโปรเจคของ")} ${cust.name} ${tr("ในระบบ")}`} />;
   return (
     <div style={{ display: 'grid', gap: 10, alignContent: 'start',
       gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(320px, 1fr))' }}>
@@ -445,16 +444,16 @@ function LevelCustomer({ cust, go }) {
             <span style={{ fontSize: 15, fontWeight: 700 }}>{p.title}</span>
             {p.focus && <span style={{ fontSize: 11, background: 'var(--bg3)', padding: '1px 7px', borderRadius: 'var(--r-pill)' }}>⭐ Focus</span>}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text2)' }}>ด่านปัจจุบัน {p.stage} · สภาพชิ้นงาน {p.partCondition}</div>
-          <div style={{ fontSize: 12, color: 'var(--muted)' }}>ส่งชิ้นงาน (PAD) {p.pad} · ปิด SPTT#2 ภายใน {p.targetSptt2}</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ด่านปัจจุบัน')} {p.stage} {tr('· สภาพชิ้นงาน')} {p.partCondition}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ส่งชิ้นงาน (PAD)')} {p.pad} {tr('· ปิด SPTT#2 ภายใน')} {p.targetSptt2}</div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
             {PROJECT_AXES.map(a => (
               <span key={a.key} style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 11.5 }}>
-                <Dot eva={p.eva?.[a.key]} size={11} />{a.label}
+                <Dot eva={p.eva?.[a.key]} size={11} />{tr(a.label)}
               </span>
             ))}
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{countsLabel(evaCounts(p.panels))} · {p.panels.length} แผง</div>
+          <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{countsLabel(evaCounts(p.panels))} · {p.panels.length} {tr('แผง')}</div>
         </button>
       ))}
     </div>
@@ -471,10 +470,10 @@ function RuleNote({ ruleKey }) {
   return (
     <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.6, marginTop: 8,
       borderTop: '1px dashed var(--border)', paddingTop: 7 }}>
-      <b style={{ color: 'var(--muted)' }}>เกณฑ์สีของแผงนี้</b> ·{' '}
-      <Dot eva="R" size={9} /> {r.red} ·{' '}
-      <Dot eva="Y" size={9} /> {r.yellow} ·{' '}
-      <Dot eva="G" size={9} /> {r.green}
+      <b style={{ color: 'var(--muted)' }}>{tr('เกณฑ์สีของแผงนี้')}</b> ·{' '}
+      <Dot eva="R" size={9} /> {tr(r.red)} ·{' '}
+      <Dot eva="Y" size={9} /> {tr(r.yellow)} ·{' '}
+      <Dot eva="G" size={9} /> {tr(r.green)}
     </div>
   );
 }
@@ -495,8 +494,8 @@ function BucketBar({ proj, leaves, go, isMobile }) {
   const noNote = redWithoutNote(leaves);
   return (
     <div style={{ marginBottom: 14 }}>
-      <SectionHead n="①" title="สรุป EVA ของ sub KPI ทั้งใบ POP"
-        sub={`ประเมินแล้ว ${c.total - c.none} จาก ${c.total} หัวข้อ`} />
+      <SectionHead n="①" title={tr('สรุป EVA ของ sub KPI ทั้งใบ POP')}
+        sub={`${tr("ประเมินแล้ว")} ${c.total - c.none} ${tr("จาก")} ${c.total} ${tr("หัวข้อ")}`} />
       <div style={{ display: 'grid', gap: 9, alignContent: 'start',
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(190px, 1fr))' }}>
         {BUCKETS.map(b => {
@@ -504,16 +503,16 @@ function BucketBar({ proj, leaves, go, isMobile }) {
           const meta = evaMeta(b.eva);
           return (
             <button key={b.key} onClick={() => n && go({ cust: proj.customer, proj: proj.id, bucket: b.key })}
-              disabled={!n} title={b.hint}
+              disabled={!n} title={tr(b.hint)}
               className={b.key === 'delay' && n ? 'mo-card-alert' : undefined}
               style={{ ...CARD, textAlign: 'left', cursor: n ? 'pointer' : 'default', opacity: n ? 1 : 0.55,
                 borderLeft: `3px solid ${meta.color}`, display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 26, fontWeight: 800, color: meta.color, lineHeight: 1 }}>{n}</span>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{b.label}</span>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{tr(b.label)}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.4 }}>
-                {n ? 'กดเพื่อดูรายการ' : 'ยังไม่มีหัวข้อในถังนี้'}
+                {n ? tr("กดเพื่อดูรายการ") : tr("ยังไม่มีหัวข้อในถังนี้")}
               </div>
             </button>
           );
@@ -521,17 +520,16 @@ function BucketBar({ proj, leaves, go, isMobile }) {
         <div style={{ ...CARD, borderLeft: '3px solid var(--border2)', display: 'flex', flexDirection: 'column', gap: 3 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 26, fontWeight: 800, color: 'var(--muted)', lineHeight: 1 }}>{c.none}</span>
-            <span style={{ fontSize: 13, fontWeight: 700 }}>ยังไม่ประเมิน</span>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>{tr('ยังไม่ประเมิน')}</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.4 }}>
-            ยังไม่ถึงด่าน หรือยังไม่มีใครตั้งสี — <b>ไม่ใช่ผ่าน</b>
+            {tr("ยังไม่ถึงด่าน หรือยังไม่มีใครตั้งสี")} — <b>{tr('ไม่ใช่ผ่าน')}</b>
           </div>
         </div>
       </div>
       {!!noNote.length && (
         <div style={{ ...CARD, marginTop: 9, borderLeft: '3px solid var(--red)', fontSize: 12, lineHeight: 1.55 }}>
-          ⚠️ <b>แดงแต่ไม่มีคำอธิบาย {noNote.length} หัวข้อ</b> — IEC กำหนดว่าแดงต้องเขียนว่าเกิดอะไร
-          แก้ยังไง ไม่งั้นคนมาดูบอร์ดไม่รู้เรื่อง:{' '}
+          ⚠️ <b>{tr('แดงแต่ไม่มีคำอธิบาย')} {noNote.length} {tr('หัวข้อ')}</b> — IEC {tr("กำหนดว่าแดงต้องเขียนว่าเกิดอะไร แก้ยังไง ไม่งั้นคนมาดูบอร์ดไม่รู้เรื่อง")}:{' '}
           <span style={{ color: 'var(--text2)' }}>{noNote.map(l => `${l.no} ${l.label}`).join(' · ')}</span>
         </div>
       )}
@@ -545,19 +543,19 @@ function PopTable({ proj, go }) {
     return (
       <div style={{ marginBottom: 14 }}>
         <SectionHead n="②" title="POP STATUS" />
-        <Empty text="รุ่นนี้ยังไม่ได้ผูกใบ POP เข้าระบบ" />
+        <Empty text={tr("รุ่นนี้ยังไม่ได้ผูกใบ POP เข้าระบบ")} />
       </div>
     );
   }
   return (
     <div style={{ marginBottom: 14 }}>
-      <SectionHead n="②" title="POP STATUS" sub={`Main KPI ${proj.pop.length} หัวข้อ · กดเพื่อกางหัวข้อย่อย`} />
+      <SectionHead n="②" title="POP STATUS" sub={`Main KPI ${proj.pop.length} ${tr("หัวข้อ · กดเพื่อกางหัวข้อย่อย")}`} />
       <div style={CARD}>
         <Scroller>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
             <thead><tr>
               <th style={{ ...th, width: 34 }}>EVA</th><th style={{ ...th, width: 40 }}>#</th>
-              <th style={th}>Topic</th><th style={th}>หัวข้อย่อย</th><th style={th}>สถานะ</th>
+              <th style={th}>Topic</th><th style={th}>{tr('หัวข้อย่อย')}</th><th style={th}>{tr('สถานะ')}</th>
             </tr></thead>
             <tbody>
               {proj.pop.map(m => {
@@ -569,12 +567,12 @@ function PopTable({ proj, go }) {
                     style={{ cursor: 'pointer' }}>
                     <td style={td}><Dot eva={eva} title={evaMeta(eva).label} /></td>
                     <td style={{ ...td, color: 'var(--muted)', fontWeight: 700 }}>{m.no}</td>
-                    <td style={{ ...td, fontWeight: 700 }}>{m.label}</td>
+                    <td style={{ ...td, fontWeight: 700 }}>{tr(m.label)}</td>
                     <td style={{ ...td, color: 'var(--muted)', fontSize: 11.5 }}>
-                      {kids.length ? `${kids.length} หัวข้อ` : '—'}
+                      {kids.length ? `${kids.length} ${tr("หัวข้อ")}` : '—'}
                     </td>
                     <td style={{ ...td, fontSize: 11.5, color: 'var(--text2)' }}>
-                      {kc ? countsLabel(kc) : (m.note || (eva === 'none' ? 'ยังไม่ประเมิน' : evaMeta(eva).label))}
+                      {kc ? countsLabel(kc) : (m.note || (eva === 'none' ? tr("ยังไม่ประเมิน") : evaMeta(eva).label))}
                     </td>
                   </tr>
                 );
@@ -595,21 +593,21 @@ function LotTable({ proj }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <SectionHead n="③" title="PART DELIVERY / PART QUALITY STATUS"
-        sub={`${rows.length} ล็อต · 2 แกนนี้ใช้เกณฑ์สีคนละชุด`} />
+        sub={`${rows.length} ${tr("ล็อต · 2 แกนนี้ใช้เกณฑ์สีคนละชุด")}`} />
       <div style={CARD}>
         <Scroller>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 460 }}>
             <thead><tr>
-              <th style={{ ...th, width: 40 }}>#</th><th style={th}>ล็อต</th>
-              <th style={th}>เงื่อนไขที่ต้องผ่าน</th>
-              <th style={{ ...th, width: 90 }}>ส่งมอบ</th><th style={{ ...th, width: 90 }}>คุณภาพ</th>
+              <th style={{ ...th, width: 40 }}>#</th><th style={th}>{tr('ล็อต')}</th>
+              <th style={th}>{tr('เงื่อนไขที่ต้องผ่าน')}</th>
+              <th style={{ ...th, width: 90 }}>{tr('ส่งมอบ')}</th><th style={{ ...th, width: 90 }}>{tr('คุณภาพ')}</th>
             </tr></thead>
             <tbody>
               {rows.map(l => (
                 <tr key={l.key}>
                   <td style={{ ...td, color: 'var(--muted)' }}>{l.no}</td>
                   <td style={{ ...td, fontWeight: 700 }}>
-                    {l.label}
+                    {tr(l.label)}
                     {l.renamed && <div style={{ fontSize: 11, color: 'var(--accent2)', fontWeight: 400 }}>⚠️ {l.renamed}</div>}
                   </td>
                   <td style={{ ...td, fontSize: 11.5, color: 'var(--text2)' }}>{l.cond}</td>
@@ -633,7 +631,7 @@ function ResponsibleCard({ proj, isMobile }) {
   if (!list?.length) return null;
   return (
     <div style={{ marginBottom: 14 }}>
-      <SectionHead n="④" title="Responsible" sub="เจอของแดงแล้วโทรหาใคร" />
+      <SectionHead n="④" title="Responsible" sub={tr('เจอของแดงแล้วโทรหาใคร')} />
       <div style={{ display: 'grid', gap: 9, alignContent: 'start',
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(240px, 1fr))' }}>
         {list.map(r => (
@@ -659,14 +657,14 @@ function LevelProject({ proj, go }) {
     <>
       <div style={{ display: 'grid', gap: 10, alignContent: 'start', marginBottom: 12,
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(230px, 1fr))' }}>
-        {PROJECT_AXES.map(a => <EvaBadge key={a.key} big eva={proj.eva?.[a.key]} label={a.label} />)}
+        {PROJECT_AXES.map(a => <EvaBadge key={a.key} big eva={proj.eva?.[a.key]} label={tr(a.label)} />)}
       </div>
 
       {/* 🔗 หลักฐานของรุ่นนี้อยู่ที่ไหน — ตอบก่อนทุกอย่าง (2026-10-06) */}
       <NpiLinkCard proj={proj} isMobile={isMobile} />
       {proj.evaNote && (
         <div style={{ ...CARD, borderLeft: '3px solid var(--red)', marginBottom: 12, fontSize: 12.5, lineHeight: 1.5 }}>
-          <b>ทำไมถึงแดง:</b> {proj.evaNote}
+          <b>{tr('ทำไมถึงแดง:')}</b> {proj.evaNote}
         </div>
       )}
 
@@ -680,7 +678,7 @@ function LevelProject({ proj, go }) {
       )}
 
       <div style={{ ...CARD, marginBottom: 12 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 7 }}>เส้นทางด่าน</div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 7 }}>{tr('เส้นทางด่าน')}</div>
         <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
           {proj.sptt.map(s => (
             <span key={s.name} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11.5,
@@ -692,8 +690,8 @@ function LevelProject({ proj, go }) {
       </div>
 
       <div style={{ fontSize: 13, fontWeight: 700, margin: '4px 0 8px' }}>
-        แผงบนบอร์ดกระดาษ {proj.panels.length} แผง
-        <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11.5 }}> · {countsLabel(counts)} · หลักฐานที่ใบ POP อ้างถึง</span>
+        {tr("แผงบนบอร์ดกระดาษ")} {proj.panels.length} {tr("แผง")}
+        <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11.5 }}> · {countsLabel(counts)} {tr('· หลักฐานที่ใบ POP อ้างถึง')}</span>
       </div>
       <div style={{ display: 'grid', gap: 9, alignContent: 'start',
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(245px, 1fr))' }}>
@@ -717,16 +715,16 @@ function LevelProject({ proj, go }) {
                   letterSpacing: '0.04em', color: p.eva === 'none' || !p.eva ? 'var(--muted)' : evaMeta(p.eva).color }}>
                   {evaMeta(p.eva).short}
                 </span>
-                <span style={{ fontSize: hot ? 15 : 13, fontWeight: hot ? 800 : 700, lineHeight: 1.3 }}>{p.label}</span>
+                <span style={{ fontSize: hot ? 15 : 13, fontWeight: hot ? 800 : 700, lineHeight: 1.3 }}>{tr(p.label)}</span>
                 <span className="nmb-go" style={{ marginLeft: 'auto', color: 'var(--text2)', fontSize: 14, flex: '0 0 auto' }}>›</span>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{kind.icon} {kind.label}</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{kind.icon} {tr(kind.label)}</div>
               <MetricBlock panel={p} />
               {p.evaNote
                 ? <div style={{ fontSize: hot ? 12.5 : 11.5, color: hot ? 'var(--text)' : 'var(--text2)', lineHeight: 1.45 }}>{p.evaNote}</div>
                 : p.eva === 'R'
                   /* กฎ IEC ข้อ 2 — แดงต้องมีข้อความ · ยังไม่เขียน = ฟ้องบนจอ ห้ามปล่อยว่างเนียนๆ */
-                  ? <div style={{ fontSize: 11.5, color: '#fca5a5', lineHeight: 1.45 }}>⚠️ แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง</div>
+                  ? <div style={{ fontSize: 11.5, color: '#fca5a5', lineHeight: 1.45 }}>{tr('⚠️ แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง')}</div>
                   : null}
               <div style={{ marginTop: 'auto' }}><FreshChip iso={p.updated_at} /></div>
             </button>
@@ -744,18 +742,18 @@ function LevelBucket({ proj, bucket, go }) {
   return (
     <>
       <div style={{ ...CARD, marginBottom: 12, borderLeft: `3px solid ${evaMeta(b?.eva).color}`, fontSize: 12.5, lineHeight: 1.55 }}>
-        <b>{b?.label}</b> — {b?.hint}
+        <b>{tr(b?.label)}</b> — {tr(b?.hint)}
         <div style={{ color: 'var(--muted)', fontSize: 11.5, marginTop: 3 }}>
-          ข้ามจากหัวบอร์ดมาที่นี่โดยไม่ต้องไล่ทีละชั้น (ทางลัดที่ IEC ขอไว้ใน work flow)
+          {tr("ข้ามจากหัวบอร์ดมาที่นี่โดยไม่ต้องไล่ทีละชั้น (ทางลัดที่ IEC ขอไว้ใน")} work flow)
         </div>
       </div>
-      {!leaves.length ? <Empty text="ไม่มีหัวข้อในถังนี้" /> : (
+      {!leaves.length ? <Empty text={tr("ไม่มีหัวข้อในถังนี้")} /> : (
         <div style={CARD}>
           <Scroller>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
               <thead><tr>
                 <th style={{ ...th, width: 34 }}>EVA</th><th style={{ ...th, width: 40 }}>#</th>
-                <th style={th}>หัวข้อ</th><th style={th}>อยู่ใต้</th><th style={th}>คำอธิบาย</th>
+                <th style={th}>{tr('หัวข้อ')}</th><th style={th}>{tr('อยู่ใต้')}</th><th style={th}>{tr('คำอธิบาย')}</th>
               </tr></thead>
               <tbody>
                 {leaves.map(l => (
@@ -763,12 +761,12 @@ function LevelBucket({ proj, bucket, go }) {
                     style={{ cursor: 'pointer' }}>
                     <td style={td}><Dot eva={l.eva} /></td>
                     <td style={{ ...td, color: 'var(--muted)', fontWeight: 700 }}>{l.no}</td>
-                    <td style={{ ...td, fontWeight: 700 }}>{l.label}</td>
+                    <td style={{ ...td, fontWeight: 700 }}>{tr(l.label)}</td>
                     <td style={{ ...td, fontSize: 11.5, color: 'var(--muted)' }}>
                       {l.path === l.mainKey ? '—' : l.mainLabel}
                     </td>
                     <td style={{ ...td, fontSize: 11.5, color: l.note ? 'var(--text2)' : 'var(--red)' }}>
-                      {l.note || (l.eva === 'R' ? '⚠️ แดงแต่ยังไม่มีคำอธิบาย' : '—')}
+                      {l.note || (l.eva === 'R' ? tr("⚠️ แดงแต่ยังไม่มีคำอธิบาย") : '—')}
                     </td>
                   </tr>
                 ))}
@@ -790,26 +788,25 @@ function LevelPop({ proj, main, go }) {
       <div style={{ ...CARD, marginBottom: 12, borderLeft: `3px solid ${evaMeta(eva).color}` }}>
         <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
           <Dot eva={eva} size={17} />
-          <b style={{ fontSize: 14 }}>{main.no}. {main.label}</b>
+          <b style={{ fontSize: 14 }}>{main.no}. {tr(main.label)}</b>
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 5, lineHeight: 1.5 }}>
-          ไฟของหัวข้อใหญ่ = <b>แย่สุดของหัวข้อย่อยชนะ</b> — IEC เขียนไว้ว่า
-          &ldquo;ถ้ามี 1 ตัวเป็นสีแดง ต้องโชว์แดงเลย&rdquo;
+          {tr("ไฟของหัวข้อใหญ่")} = <b>{tr('แย่สุดของหัวข้อย่อยชนะ')}</b> {tr("— IEC เขียนไว้ว่า “ถ้ามี 1 ตัวเป็นสีแดง ต้องโชว์แดงเลย”")}
         </div>
         <RuleNote ruleKey="pop" />
       </div>
       {!kids.length ? (
         <div style={CARD}>
           <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
-            หัวข้อนี้ไม่มีหัวข้อย่อย — ประเมินที่ตัวมันเอง
-            {main.panel && <> · หลักฐานอยู่ที่แผง <b>{proj.panels.find(p => p.key === main.panel)?.label}</b></>}
+            {tr("หัวข้อนี้ไม่มีหัวข้อย่อย — ประเมินที่ตัวมันเอง")}
+            {main.panel && <> {tr('· หลักฐานอยู่ที่แผง')} <b>{proj.panels.find(p => p.key === main.panel)?.label}</b></>}
           </div>
           {main.note && <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 6 }}>{main.note}</div>}
           {main.panel && (
             <button onClick={() => go({ cust: proj.customer, proj: proj.id, panel: main.panel })}
-              style={{ marginTop: 9, background: 'var(--bg3)', border: '1px solid var(--border)',
+              style={{ marginTop: 9, background: 'var(--bg3-surf)', border: '1px solid var(--border)',
                 color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 12px', cursor: 'pointer', fontSize: 12 }}>
-              เปิดแผงหลักฐาน →
+              {tr('เปิดแผงหลักฐาน →')}
             </button>
           )}
         </div>
@@ -819,7 +816,7 @@ function LevelPop({ proj, main, go }) {
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
               <thead><tr>
                 <th style={{ ...th, width: 34 }}>EVA</th><th style={{ ...th, width: 44 }}>#</th>
-                <th style={th}>sub KPI</th><th style={th}>ข้างใน</th><th style={th}>ที่มาของไฟ</th>
+                <th style={th}>sub KPI</th><th style={th}>{tr('ข้างใน')}</th><th style={th}>{tr('ที่มาของไฟ')}</th>
               </tr></thead>
               <tbody>
                 {kids.map(s => {
@@ -830,16 +827,16 @@ function LevelPop({ proj, main, go }) {
                       <td style={td}><Dot eva={s.eva} /></td>
                       <td style={{ ...td, color: 'var(--muted)', fontWeight: 700 }}>{s.no}</td>
                       <td style={{ ...td, fontWeight: 700 }}>
-                        {s.label}
-                        {s.owner && <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}> · {s.owner}อัปเดตเอง</span>}
+                        {tr(s.label)}
+                        {s.owner && <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}> · {s.owner}{tr('อัปเดตเอง')}</span>}
                       </td>
                       <td style={{ ...td, fontSize: 11.5, color: 'var(--muted)' }}>
-                        {s.topics?.length ? `${s.topics.length} หัวข้อ →` : '—'}
+                        {s.topics?.length ? `${s.topics.length} ${tr("หัวข้อ")} →` : '—'}
                       </td>
                       <td style={{ ...td, fontSize: 11.5, color: 'var(--text2)' }}>
-                        {s.fromStage ? `ด่าน ${s.fromStage}`
-                          : s.panel ? `แผง ${proj.panels.find(p => p.key === s.panel)?.label || s.panel}`
-                          : 'ยังไม่มีหลักฐานผูกไว้'}
+                        {s.fromStage ? `${tr("ด่าน")} ${s.fromStage}`
+                          : s.panel ? `${tr("แผง")} ${proj.panels.find(p => p.key === s.panel)?.label || s.panel}`
+                          : tr("ยังไม่มีหลักฐานผูกไว้")}
                       </td>
                     </tr>
                   );
@@ -860,30 +857,29 @@ function LevelPopSub({ proj, main, sub, go }) {
     <>
       <div style={{ ...CARD, marginBottom: 12, borderLeft: `3px solid ${evaMeta(sub.eva).color}` }}>
         <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-          <Dot eva={sub.eva} size={17} /><b style={{ fontSize: 14 }}>{sub.no} {sub.label}</b>
+          <Dot eva={sub.eva} size={17} /><b style={{ fontSize: 14 }}>{sub.no} {tr(sub.label)}</b>
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 5, lineHeight: 1.5 }}>
-          {sub.owner ? `ทีม${sub.owner}เข้ามาอัปเดตเอง · ` : ''}ทุกหัวข้อต้องประเมินได้หมด ·
-          ของจริงจะแนบไฟล์ + เขียนรายละเอียดได้ในแต่ละแถว
+          {sub.owner ? `${tr("ทีม")}${sub.owner}${tr("เข้ามาอัปเดตเอง")} · ` : ''}{tr("ทุกหัวข้อต้องประเมินได้หมด · ของจริงจะแนบไฟล์ + เขียนรายละเอียดได้ในแต่ละแถว")}
         </div>
         <RuleNote ruleKey="doc" />
       </div>
-      {!topics.length ? <Empty text="ยังไม่มีรายการหัวข้อของเอกสารชุดนี้" /> : (
+      {!topics.length ? <Empty text={tr("ยังไม่มีรายการหัวข้อของเอกสารชุดนี้")} /> : (
         <div style={CARD}>
           <Scroller>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 500 }}>
               <thead><tr>
                 <th style={{ ...th, width: 34 }}>EVA</th><th style={th}>Topic</th>
-                <th style={th}>หลักฐาน</th><th style={th}>บันทึก</th>
+                <th style={th}>{tr('หลักฐาน')}</th><th style={th}>{tr('บันทึก')}</th>
               </tr></thead>
               <tbody>
                 {topics.map(t => (
                   <tr key={t.label} style={{ cursor: t.panel ? 'pointer' : 'default' }}
                     onClick={() => t.panel && go({ cust: proj.customer, proj: proj.id, panel: t.panel })}>
                     <td style={td}><Dot eva={t.eva} /></td>
-                    <td style={{ ...td, fontWeight: 700 }}>{t.label}</td>
+                    <td style={{ ...td, fontWeight: 700 }}>{tr(t.label)}</td>
                     <td style={{ ...td, fontSize: 11.5, color: 'var(--muted)' }}>
-                      {t.panel ? `แผง ${proj.panels.find(p => p.key === t.panel)?.label || t.panel} →` : 'ยังไม่ผูก'}
+                      {t.panel ? `${tr("แผง")} ${proj.panels.find(p => p.key === t.panel)?.label || t.panel} →` : tr("ยังไม่ผูก")}
                     </td>
                     <td style={{ ...td, fontSize: 11.5, color: 'var(--text2)' }}>{t.note || '—'}</td>
                   </tr>
@@ -903,7 +899,7 @@ function PanelActivity({ p }) {
   return (
     <Scroller>
       <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
-        <thead><tr><th style={{ ...th, width: 34 }}>EVA</th>{cols.map(c => <th key={c} style={th}>{c}</th>)}<th style={th}>ผู้รับผิดชอบ</th></tr></thead>
+        <thead><tr><th style={{ ...th, width: 34 }}>EVA</th>{cols.map(c => <th key={c} style={th}>{tr(c)}</th>)}<th style={th}>{tr('ผู้รับผิดชอบ')}</th></tr></thead>
         <tbody>
           {p.rows.map((r, i) => (
             <tr key={i}>
@@ -928,13 +924,13 @@ function PanelMatrix({ p }) {
       <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
         <thead>
           <tr>
-            <th style={th} rowSpan={2}>พาร์ท</th>
+            <th style={th} rowSpan={2}>{tr('พาร์ท')}</th>
             {ms.map((m, i) => <th key={m} style={{ ...th, textAlign: 'center', borderLeft: '1px solid var(--border)' }} colSpan={checks.length + 1}>
               {m}{p.targets?.[i] && <div style={{ fontWeight: 400, color: 'var(--text2)' }}>{p.targets[i]}</div>}
             </th>)}
           </tr>
           <tr>
-            {ms.map(m => [...checks.map(c => <th key={`${m}-${c}`} style={{ ...th, textAlign: 'center' }}>{c}</th>),
+            {ms.map(m => [...checks.map(c => <th key={`${m}-${c}`} style={{ ...th, textAlign: 'center' }}>{tr(c)}</th>),
               <th key={`${m}-eva`} style={{ ...th, textAlign: 'center' }}>EVA</th>])}
           </tr>
         </thead>
@@ -959,7 +955,7 @@ function PanelMatrix({ p }) {
         </tbody>
       </table>
       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>
-        ⚪ = ยังไม่ถึงด่าน (ไม่ใช่ไม่ผ่าน) — บนบอร์ดกระดาษคือบล็อกที่ยังเว้นว่างไว้
+        ⚪ = {tr("ยังไม่ถึงด่าน (ไม่ใช่ไม่ผ่าน) — บนบอร์ดกระดาษคือบล็อกที่ยังเว้นว่างไว้")}
       </div>
     </Scroller>
   );
@@ -971,7 +967,7 @@ function PanelIssues({ p }) {
     <Scroller>
       <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
         <thead><tr>
-          {['#', 'วันที่', 'หมวด', 'ปัญหา', 'สาเหตุ', 'มาตรการ', 'ผู้รับผิดชอบ', 'กำหนด', 'สถานะ'].map(c => <th key={c} style={th}>{c}</th>)}
+          {['#', tr("วันที่"), tr("หมวด"), tr("ปัญหา"), tr("สาเหตุ"), tr("มาตรการ"), tr("ผู้รับผิดชอบ"), tr("กำหนด"), tr("สถานะ")].map(c => <th key={c} style={th}>{tr(c)}</th>)}
         </tr></thead>
         <tbody>
           {p.rows.map(r => (
@@ -1012,7 +1008,7 @@ function PanelDoc({ p }) {
       {!!p.tree?.length && (
         <Scroller>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
-            <thead><tr>{['ลำดับ', 'ชื่อชิ้นงาน', 'เลขพาร์ท', 'สเปกวัสดุ'].map(c => <th key={c} style={th}>{c}</th>)}</tr></thead>
+            <thead><tr>{[tr("ลำดับ"), tr("ชื่อชิ้นงาน"), tr("เลขพาร์ท"), tr("สเปกวัสดุ")].map(c => <th key={c} style={th}>{tr(c)}</th>)}</tr></thead>
             <tbody>{p.tree.map(t => (
               <tr key={t.seq}>
                 <td style={{ ...td, whiteSpace: 'nowrap', color: 'var(--muted)' }}>{t.seq}</td>
@@ -1029,7 +1025,7 @@ function PanelDoc({ p }) {
       {p.table && (
         <Scroller>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
-            <thead><tr>{p.table.columns.map(c => <th key={c} style={th}>{c}</th>)}</tr></thead>
+            <thead><tr>{p.table.columns.map(c => <th key={c} style={th}>{tr(c)}</th>)}</tr></thead>
             <tbody>{p.table.rows.map((r, i) => (
               <tr key={i}>{r.map((v, j) => <td key={j} style={{ ...td, whiteSpace: 'nowrap' }}>{v}</td>)}</tr>
             ))}</tbody>
@@ -1049,7 +1045,7 @@ function PanelNetwork({ p }) {
           <div key={t.tier} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ width: 88, fontSize: 11.5, color: 'var(--muted)', flex: '0 0 88px' }}>{t.tier}</div>
             {t.nodes.map(n => (
-              <span key={n.name} style={{ background: 'var(--bg3)', border: '1px solid var(--border)',
+              <span key={n.name} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)',
                 borderRadius: 'var(--r-md)', padding: '6px 11px', fontSize: 12 }}>
                 <b>{n.name}</b>{n.note && <span style={{ color: 'var(--muted)' }}> · {n.note}</span>}
               </span>
@@ -1073,10 +1069,10 @@ function LevelPanel({ proj, panel }) {
   return (
     <>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 12 }}>
-        <EvaBadge big eva={panel.eva} label={panel.label} note={panel.evaNote} />
+        <EvaBadge big eva={panel.eva} label={tr(panel.label)} note={panel.evaNote} />
         <div style={{ ...CARD, fontSize: 11.5, color: 'var(--muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span>{kind.icon} {kind.label}</span>
-          <span>{kind.hint}</span>
+          <span>{kind.icon} {tr(kind.label)}</span>
+          <span>{tr(kind.hint)}</span>
           <FreshChip iso={panel.updated_at} />
         </div>
       </div>
@@ -1091,17 +1087,17 @@ function LevelPanel({ proj, panel }) {
       <PanelNpiLink proj={proj} panel={panel} />
       {panel.key === 'eva-milestone' && (
         <div style={{ ...CARD, marginTop: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>เกณฑ์ผ่านของแต่ละด่าน (Requirement of SPTT Milestone)</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tr('เกณฑ์ผ่านของแต่ละด่าน (Requirement of SPTT Milestone)')}</div>
           <Scroller>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
-              <thead><tr>{['SPTT', 'ด่านลูกค้า', 'Off-Tool', 'Off-Process', 'คุณภาพที่ต้องได้', 'กำลังผลิตที่ต้องได้'].map(c => <th key={c} style={th}>{c}</th>)}</tr></thead>
+              <thead><tr>{['SPTT', tr("ด่านลูกค้า"), 'Off-Tool', 'Off-Process', tr("คุณภาพที่ต้องได้"), tr("กำลังผลิตที่ต้องได้")].map(c => <th key={c} style={th}>{tr(c)}</th>)}</tr></thead>
               <tbody>{SPTT_REQUIREMENTS.map(r => (
                 <tr key={r.sptt}>
                   <td style={{ ...td, whiteSpace: 'nowrap', fontWeight: 700 }}>{r.sptt}</td>
-                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.milestone}</td>
+                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{tr(r.milestone)}</td>
                   <td style={{ ...td, textAlign: 'center' }}>{r.offTool}</td>
                   <td style={{ ...td, textAlign: 'center' }}>{r.offProcess}</td>
-                  <td style={td}>{r.quality}</td>
+                  <td style={td}>{tr(r.quality)}</td>
                   <td style={{ ...td, color: 'var(--text2)' }}>{r.capacity}</td>
                 </tr>
               ))}</tbody>
@@ -1111,10 +1107,10 @@ function LevelPanel({ proj, panel }) {
       )}
       {panel.key === 'pop' && (
         <div style={{ ...CARD, marginTop: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>ชุดเอกสารที่ลูกค้าบังคับต่อด่าน (TMA SPTT Document · ตัวเลข = จำนวนหน้า)</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tr("ชุดเอกสารที่ลูกค้าบังคับต่อด่าน (TMA SPTT Document · ตัวเลข = จำนวนหน้า")})</div>
           <Scroller>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 660 }}>
-              <thead><tr>{['#', 'เอกสาร', 'CV 1st', 'CV 2nd', '1A (LVPT)', 'MPT (HVPT)', 'QCS', 'SOP'].map(c => <th key={c} style={th}>{c}</th>)}</tr></thead>
+              <thead><tr>{['#', tr("เอกสาร"), 'CV 1st', 'CV 2nd', '1A (LVPT)', 'MPT (HVPT)', 'QCS', 'SOP'].map(c => <th key={c} style={th}>{tr(c)}</th>)}</tr></thead>
               <tbody>{TMA_SPTT_DOCS.map(d => (
                 <tr key={d.seq}>
                   <td style={td}>{d.seq}</td>
@@ -1177,7 +1173,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
   };
   const openPanel = proj.panels.find(p => p.key === openPanelKey) || null;
   const counts = evaCounts(proj.panels);
-  const clock = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+  const clock = now.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
 
   const F = { // ขนาดตัวอักษรอิงความกว้างจอ — 70" ดูจากระยะไกล ต้องใหญ่กว่าจอ PC มาก
     title: 'clamp(20px, 2.1vw, 58px)',
@@ -1208,14 +1204,14 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
           }}>{proj.title}</div>
           <div style={{ display: 'flex', gap: '0.5vw', flexWrap: 'wrap', marginTop: '0.6vh' }}>
             {[
-              ['ลูกค้า', proj.customer?.toUpperCase()],
-              ['ด่าน', proj.stage],
-              ['ส่งชิ้นงาน', proj.pad],
-              ['ทีม', proj.team],
+              [tr("ลูกค้า"), proj.customer?.toUpperCase()],
+              [tr("ด่าน"), proj.stage],
+              [tr("ส่งชิ้นงาน"), proj.pad],
+              [tr("ทีม"), proj.team],
             ].filter(([, v]) => v).map(([k, v]) => (
               <span key={k} style={{
                 display: 'inline-flex', alignItems: 'baseline', gap: '0.3vw',
-                background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 'var(--r-pill)',
+                background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-pill)',
                 padding: '0.25vh 0.7vw', fontSize: F.sub, whiteSpace: 'nowrap',
               }}>
                 <span style={{ color: 'var(--muted)' }}>{k}</span>
@@ -1237,17 +1233,17 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                   '--nmb-color': k === 'none' ? 'var(--border2)' : m.color,
                   '--nmb-glow': k === 'R' ? 'var(--red-line)' : 'transparent',
                   '--nmb-ring-w': 'clamp(3px, 0.32vw, 8px)',
-                }}>{m.short}</div>
-                <div className="nmb-eyebrow" style={{ fontSize: F.eyebrow, marginTop: '0.6vh', whiteSpace: 'nowrap' }}>{a.label}</div>
+                }}>{tr(m.short)}</div>
+                <div className="nmb-eyebrow" style={{ fontSize: F.eyebrow, marginTop: '0.6vh', whiteSpace: 'nowrap' }}>{tr(a.label)}</div>
               </div>
             );
           })}
           <div style={{ textAlign: 'right', marginLeft: '0.6vw' }}>
             <div className="nmb-num" style={{ fontSize: F.clock, fontWeight: 300, lineHeight: 1, letterSpacing: '-0.02em' }}>{clock}</div>
-            <div style={{ fontSize: F.note, color: 'var(--muted)', marginTop: '0.4vh' }}>ข้อมูลจากบอร์ด {SOURCE_DATE}</div>
+            <div style={{ fontSize: F.note, color: 'var(--muted)', marginTop: '0.4vh' }}>{tr('ข้อมูลจากบอร์ด')} {SOURCE_DATE}</div>
           </div>
-          <button onClick={onExit} title="ออกจากโหมดจอ TV" style={{
-            background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text2)',
+          <button onClick={onExit} title={tr('ออกจากโหมดจอ TV')} style={{
+            background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
             borderRadius: 'var(--r-md)', width: '2.2vw', height: '2.2vw', minWidth: 30, minHeight: 30,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             cursor: 'pointer', fontSize: F.sub, padding: 0,
@@ -1265,7 +1261,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
           '--nmb-color': 'var(--red)', '--nmb-rail': 'clamp(4px, 0.3vw, 8px)',
         }}>
           {/* ป้ายไทย — ห้ามใช้ชั้น .nmb-eyebrow (letter-spacing .16em ดันสระ/วรรณยุกต์ออกจากพยัญชนะ) */}
-          <div style={{ fontSize: F.eyebrow, color: '#f87171', fontWeight: 700, letterSpacing: '0.02em' }}>ทำไมบอร์ดถึงแดง</div>
+          <div style={{ fontSize: F.eyebrow, color: '#f87171', fontWeight: 700, letterSpacing: '0.02em' }}>{tr('ทำไมบอร์ดถึงแดง')}</div>
           <div style={{ fontSize: F.axis, lineHeight: 1.35, marginTop: '0.25vh' }}>{proj.evaNote}</div>
         </div>
       )}
@@ -1283,7 +1279,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
               const hot = p.eva === 'R';
               const hasMetric = !!panelMetric(p);
               return (
-                <button key={p.key} onClick={() => onPick(p)} title={`เปิดแผง ${p.label}`}
+                <button key={p.key} onClick={() => onPick(p)} title={`${tr("เปิดแผง")} ${p.label}`}
                   data-eva={p.eva || 'none'}
                   className={`nmb-card${hot ? ' mo-card-alert' : ''}`}
                   style={{
@@ -1304,12 +1300,12 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                     <span className="nmb-num" style={{
                       flex: '0 0 auto', fontSize: F.note, fontWeight: 800, letterSpacing: '0.04em',
                       color: p.eva === 'none' || !p.eva ? 'var(--muted)' : m.color,
-                    }}>{m.short}</span>
+                    }}>{tr(m.short)}</span>
                     <span style={{
                       fontSize: hot ? F.panelHot : F.panel, fontWeight: hot ? 800 : 700,
                       lineHeight: 1.16, minWidth: 0, letterSpacing: hot ? '-0.01em' : 0,
                       display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'clip',
-                    }}>{p.label}</span>
+                    }}>{tr(p.label)}</span>
                     <span className="nmb-go" style={{ marginLeft: 'auto', color: 'var(--text2)', fontSize: F.panel, flex: '0 0 auto' }}>›</span>
                   </div>
                   <MetricBlock panel={p} size="tv" level={w}
@@ -1330,7 +1326,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                   ) : hot ? (
                     /* กฎ IEC ข้อ 2: แดงต้องมีข้อความ — ยังไม่เขียน = ฟ้องบนจอ ห้ามย่อการ์ดให้เนียน */
                     <div style={{ fontSize: F.noteHot, color: '#fca5a5', lineHeight: 1.32 }}>
-                      ⚠️ แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง
+                      ⚠️ {tr("แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง")}
                     </div>
                   ) : null}
                   {/* ใบเล็กที่มีตัวเลขแล้ว ยุบบรรทัดนี้ไปรวมกับแถวที่มา (ประหยัด 1 บรรทัด ไม่ให้ล้นการ์ด) */}
@@ -1363,12 +1359,12 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-                {proj.title} · แผงบนบอร์ด
+                {proj.title} · {tr("แผงบนบอร์ด")}
               </div>
               <button onClick={onClosePanel} style={{
-                marginLeft: 'auto', background: 'var(--bg3)', border: '1px solid var(--border)',
+                marginLeft: 'auto', background: 'var(--bg3-surf)', border: '1px solid var(--border)',
                 color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 12px', cursor: 'pointer', fontSize: 13,
-              }}>ปิด (Esc)</button>
+              }}>{tr('ปิด (Esc)')}</button>
             </div>
             <LevelPanel proj={proj} panel={openPanel} />
           </div>
@@ -1380,12 +1376,12 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
         {/* ตัวนับสถานะเป็น "ชิป" — ตัวอักษร EVA + จำนวน (ไม่ใช่อีโมจิวงกลมต่อกันเป็นพรืด)
             🔴 ชิปที่นับได้ 0 ต้องยังอยู่ แค่จาง — "ไม่มีใบแดงเลย" เป็นข้อมูล ห้ามให้หายไปเฉยๆ */}
         <span style={{ display: 'flex', alignItems: 'center', gap: '0.45vw', flexWrap: 'wrap' }}>
-          <span className="nmb-num" style={{ color: 'var(--text2)' }}>{proj.panels.length} แผง</span>
+          <span className="nmb-num" style={{ color: 'var(--text2)' }}>{proj.panels.length} {tr('แผง')}</span>
           {['R', 'Y', 'G', 'none'].map(k => {
             const m = evaMeta(k);
             const n = counts[k] || 0;
             return (
-              <span key={k} title={m.label} style={{
+              <span key={k} title={tr(m.label)} style={{
                 display: 'inline-flex', alignItems: 'center', gap: '0.3vw', opacity: n ? 1 : 0.35,
                 background: 'var(--bg2)', border: `1px solid ${n ? `${tint(m.color, 'line')}` : 'var(--border)'}`,
                 borderRadius: 999, padding: '0.2vh 0.55vw', fontSize: F.sub, lineHeight: 1.3,
@@ -1393,7 +1389,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                 <span style={{ width: '0.5vw', height: '0.5vw', minWidth: 7, minHeight: 7, maxWidth: 12, maxHeight: 12,
                   borderRadius: '50%', background: m.color, flex: '0 0 auto' }} />
                 <b className="nmb-num" style={{ color: 'var(--text)' }}>{n}</b>
-                <span style={{ color: 'var(--muted)' }}>{m.label}</span>
+                <span style={{ color: 'var(--muted)' }}>{tr(m.label)}</span>
               </span>
             );
           })}
@@ -1404,7 +1400,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
               <button onClick={() => setPaused(v => !v)} style={{
                 background: 'none', border: '1px solid var(--border)', color: 'var(--text2)',
                 borderRadius: 'var(--r-md)', padding: '0.3vh 0.6vw', cursor: 'pointer', fontSize: F.sub,
-              }}>{paused ? 'เล่นต่อ' : 'หยุดสลับ'}</button>
+              }}>{paused ? tr('เล่นต่อ') : tr('หยุดสลับ')}</button>
               {projects.map((pj, i) => (
                 <button key={pj.id} onClick={() => onIndex(i)} title={pj.title} style={{
                   width: '0.8vw', height: '0.8vw', minWidth: 10, minHeight: 10, borderRadius: '50%',
@@ -1467,7 +1463,7 @@ export default function NewModelBoard() {
     { label: 'ภาพรวม', onClick: (cust || proj || deep) ? () => go({}) : null },
     cust && { label: cust.name, onClick: (proj || deep) ? () => go({ cust: cust.code }) : null },
     proj && { label: proj.title, onClick: deep ? () => go({ cust: cust.code, proj: proj.id }) : null },
-    bucket && { label: BUCKETS.find(b => b.key === bucket)?.label },
+    bucket && { label: tr(BUCKETS.find(b => b.key === bucket)?.label) },
     popMain && { label: `${popMain.no}. ${popMain.label}`,
       onClick: popSub ? () => go({ cust: cust.code, proj: proj.id, pop: popMain.key }) : null },
     popSub && { label: `${popSub.no} ${popSub.label}` },
@@ -1475,12 +1471,12 @@ export default function NewModelBoard() {
   ].filter(Boolean);
 
   const sub = popSub ? `${popSub.no} ${popSub.label} · ${proj.title}`
-    : popMain ? `POP ข้อ ${popMain.no} · ${proj.title}`
-    : bucket ? `${BUCKETS.find(b => b.key === bucket)?.label} · ${proj.title}`
-    : panel ? `แผงบนบอร์ดของ ${proj.title}`
-    : proj ? `${proj.title} · ด่าน ${proj.stage} · ทีม ${proj.team} · ผู้นำโปรเจค ${proj.leader}`
-    : cust ? `รุ่นของ ${cust.name} ที่อยู่ในระบบ`
-    : `ถอดจากบอร์ดผนังของ IEC เมื่อ ${SOURCE_DATE} · ยังไม่ต่อฐานข้อมูล`;
+    : popMain ? `POP ${tr("ข้อ")} ${popMain.no} · ${proj.title}`
+    : bucket ? `${tr(BUCKETS.find(b => b.key === bucket)?.label)} · ${proj.title}`
+    : panel ? `${tr("แผงบนบอร์ดของ")} ${proj.title}`
+    : proj ? `${proj.title} · ${tr("ด่าน")} ${proj.stage} · ${tr("ทีม")} ${proj.team} · ${tr("ผู้นำโปรเจค")} ${proj.leader}`
+    : cust ? `${tr("รุ่นของ")} ${cust.name} ${tr("ที่อยู่ในระบบ")}`
+    : `${tr("ถอดจากบอร์ดผนังของ IEC เมื่อ")} ${SOURCE_DATE} · ${tr("ยังไม่ต่อฐานข้อมูล")}`;
 
   if (tvOn && data.projects.length) {
     const tvProj = data.projects[Math.min(tvIndex, data.projects.length - 1)];
@@ -1496,20 +1492,18 @@ export default function NewModelBoard() {
   return (
     <Page>
       {/* UI-STANDARD 2026-09-24: กรอบ <Page> + ปุ่มโหมดจอ TV ย้ายเข้า actions ของหัวเพจ (โหมด ?tv=1 ยังเต็มจอเหมือนเดิม) */}
-      <PageHeader title="บอร์ด New Model (IEC)" icon="🧭" sub={sub}
+      <PageHeader title={tr('บอร์ด New Model (IEC)')} icon="🧭" sub={sub}
         actions={proj && !panel && !popMain && !bucket ? (
           <button type="button" className="pg-btn" onClick={() => { setTvIndex(Math.max(0, data.projects.findIndex(p => p.id === proj.id))); go({ cust: cust.code, proj: proj.id, tv: '1' }); }}
-            style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)',
+            style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text)',
               borderRadius: 8, padding: '7px 13px', cursor: 'pointer', fontSize: 12.5 }}>
-            📺 เปิดโหมดจอ TV (70 นิ้ว)
+            📺 {tr("เปิดโหมดจอ TV (70 นิ้ว")})
           </button>
         ) : null} />
       <Trail items={trail} />
 
       <div style={{ ...CARD, borderLeft: '3px solid var(--accent2)', marginBottom: 12, fontSize: 12, lineHeight: 1.55 }}>
-        ℹ️ <b>เฟสดูภาพรวม</b> — ข้อมูลถอดจากรูปบอร์ดกระดาษ ({SOURCE_DATE}) ยังแก้ในจอไม่ได้ และยังไม่ต่อฐานข้อมูล ·
-        ลูกค้าที่ไม่มีโปรเจคในระบบขึ้นเป็นสีเทา <b>ไม่ใช่เขียว</b> เพราะยังไม่มีข้อมูลจริง ·
-        รายละเอียดการออกแบบอยู่ใน <code>docs/IEC-NEW-MODEL-OBEYA-DESIGN.md</code>
+        ℹ️ <b>{tr('เฟสดูภาพรวม')}</b> {tr('— ข้อมูลถอดจากรูปบอร์ดกระดาษ (')}{SOURCE_DATE}) {tr("ยังแก้ในจอไม่ได้ และยังไม่ต่อฐานข้อมูล · ลูกค้าที่ไม่มีโปรเจคในระบบขึ้นเป็นสีเทา")} <b>{tr('ไม่ใช่เขียว')}</b> {tr("เพราะยังไม่มีข้อมูลจริง · รายละเอียดการออกแบบอยู่ใน")} <code>docs/IEC-NEW-MODEL-OBEYA-DESIGN.md</code>
       </div>
 
       {panel ? <LevelPanel proj={proj} panel={panel} />

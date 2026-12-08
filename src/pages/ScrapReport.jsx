@@ -33,12 +33,21 @@ import { exportScrapReportExcel } from '../lib/scrapExportExcel';
 import { printScrapReport } from '../lib/scrapPrint';
 import { docFormSync, loadDocForms, fullCode } from '../utils/docForms';
 import { PULLABLE, statusMeta, effQty, KIND_LABEL } from '../utils/materialRequest';
+import { scrapReportFlow } from '../utils/stepFlow';
+import StepFlow from '../components/StepFlow';
 import { explodeScrapRow, scanScrapItems, opInfoOf } from '../utils/scrapExplode';
 import { buildBomIndex } from '../utils/bomTree';
 import { notifyEvent } from '../utils/notifyEvent';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
+/* ⏱️ C2 (16/11): ตัวกรองช่วงวันที่ = <TimeRangeBar> ตัวกลาง (เดิมช่องวันที่เปล่า ไม่เหมือนแท็บถังที่อยู่ติดกัน) */
+import TimeRangeBar from '../components/TimeRangeBar';
+import useTimeRange from '../utils/useTimeRange';
+import { PointThumb } from '../components/inspect/PointZoom';
+/* 🔎 C4 (16/11): ตัวกรองสถานะ/ไลน์/ค้นหา ของรายการใบ — ของกลางตามมาตรฐานแถบกรอง (UI-STANDARD) */
+import Segmented from '../components/Segmented';
+import SearchInput from '../components/SearchInput';
+import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
 import { checkWriteRows } from '../utils/dbWrite';   // RLS ปฏิเสธ UPDATE/DELETE = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
 import useIsMobile from '../utils/useIsMobile';
@@ -49,18 +58,13 @@ import useIsMobile from '../utils/useIsMobile';
    ⚠️ แท็บที่ /qa ยังอยู่เหมือนเดิม (QA = คนพิจารณา) — ข้อมูลชุดเดียวกัน ไม่ได้ก๊อป */
 import QualityBins from '../components/QualityBins';
 import useTabParam from '../utils/useTabParam';
+import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { askConfirm } from '../utils/askConfirm';
+import { localDateStr, getWorkDate } from '../utils/workDate';
 
 /* ── date helpers (ห้าม toISOString หา work date — ดู CLAUDE.md) ── */
-function localDateStr(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-function getWorkDate() {
-  const now = new Date();
-  if (now.getHours() < 8) { const y = new Date(now); y.setDate(y.getDate() - 1); return localDateStr(y); }
-  return localDateStr(now);
-}
-const fmtD = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—';
+const fmtD = s => s ? new Date(s + 'T00:00:00').toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: '2-digit' }) : '—';
 
 const inputSt = { width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text)' };
 const btnSt = (bg = 'var(--accent)', color = bg === 'var(--accent)' ? 'var(--accent-ink)' : '#fff') => ({ padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: bg, color });
@@ -95,8 +99,8 @@ const EMPTY_ITEM = () => ({
 function Modal({ title, onClose, children, width = 560 }) {
   const isMobile = useIsMobile();
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '4vh 12px', overflowY: 'auto' }}>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: `min(${width}px, 96vw)`, boxShadow: 'var(--shadow-lg)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '4vh 12px', overflowY: 'auto' }}>
+      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: `min(${width}px, 96vw)`, boxShadow: 'var(--shadow-lg)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
@@ -154,8 +158,16 @@ export default function ScrapReport() {
     () => pickerLines(allLines, { role, lineId, sections }),
     [allLines, role, lineId, sections]);
   const [defectTypes, setDefectTypes] = useState([]);
-  const [listFrom, setListFrom] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 30); return localDateStr(d); });
-  const [listTo, setListTo] = useState(getWorkDate());
+  /* ผูกกับ URL `?from=&to=` เหมือนแท็บถัง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
+  const listRange = useTimeRange({ defaultDays: 30 });
+  const { from: listFrom, to: listTo } = listRange;
+  /* 🔎 C4 — กรองรายการใบที่โหลดมาแล้ว (ช่วงวันที่ยังกรองฝั่ง server ตามเดิม) · เป็น state ไม่ขึ้น URL
+     ⇒ ส่ง `onClear` ให้ปุ่มล้างตัวกรองเฉพาะตอนมีตัวกรองค้าง (ปุ่มที่กดแล้วไม่เกิดอะไร = คนเลิกเชื่อปุ่ม) */
+  const [stFilter, setStFilter] = useState('');
+  const [lineFilter, setLineFilter] = useState('');
+  const [q, setQ] = useState('');
+  const clearListFilters = () => { setStFilter(''); setLineFilter(''); setQ(''); };
+  const hasListFilter = !!(stFilter || lineFilter || q.trim());
   const [editor, setEditor] = useState(null); // { report, items } กำลังแก้/สร้าง
   const saveBusyRef = useRef(false); // กันแตะ 💾 เบิ้ล — ครั้งที่ 2 ยังถือ id=null ⇒ ได้หัวใบ+เลขใบซ้ำ 2 ใบ (audit handheld 2026-10-20)
   const [sapPicker, setSapPicker] = useState(null); // { itemKey } | { addSource }
@@ -279,7 +291,7 @@ export default function ScrapReport() {
     const so = sapByMat.get(String(mat_no).toUpperCase());
     const isSub = String(opt.id).startsWith('x:');
     setItem(key, { mat_no, source: isSub ? 'sub' : 'main', part_no: so ? so.part_no : (p_no || mat_no), part_name: so ? so.part_name : (name || '') });
-    if (so?.badMaster) toast.error(`พาร์ทนี้ใน Product Master กรอกเลขพาร์ทเป็นหมายเลขเครื่อง "${so.badMaster}" — ต้องกรอก PART NO. เอง แล้วไปแก้ที่ /products`);
+    if (so?.badMaster) toast.error(`${tr("พาร์ทนี้ใน Product Master กรอกเลขพาร์ทเป็นหมายเลขเครื่อง")} "${so.badMaster}" — ${tr("ต้องกรอก PART NO. เอง แล้วไปแก้ที่")} /products`);
   };
 
   const sapMatches = useMemo(() => {
@@ -336,10 +348,10 @@ export default function ScrapReport() {
       }));
     });
     if (done) setEditor(e => (e ? { ...e, items: out } : e));
-    if (done) toast.success(`ระเบิดขั้นตอน ${done} รายการเป็นเลข SAP ที่ตัดสต๊อกได้แล้ว ✓`);
-    else if (!quiet && !blocked.length) toast.info('ไม่มีแถวที่เป็นขั้นตอน (OP) ให้ระเบิด');
-    if (blocked.length) toast.error(`ยังไม่ได้ผูกสูตรของขั้น: ${[...new Set(blocked)].join(', ')} — ไปตั้งที่ /products แท็บ BOM (เลือกแถว 🔩 ขั้นตอน) แล้วกดระเบิดอีกครั้ง`);
-    if (dup.size) toast.info(`⚠ ${[...dup].join(', ')} ถูกผูกไว้หลายขั้น ระบบรวมยอดให้ — เช็คว่าคีย์สูตรแบบสะสมหรือเปล่า`);
+    if (done) toast.success(`${tr("ระเบิดขั้นตอน")} ${done} ${tr("รายการเป็นเลข SAP ที่ตัดสต๊อกได้แล้ว")} ✓`);
+    else if (!quiet && !blocked.length) toast.info(tr("ไม่มีแถวที่เป็นขั้นตอน (OP) ให้ระเบิด"));
+    if (blocked.length) toast.error(`${tr("ยังไม่ได้ผูกสูตรของขั้น")}: ${[...new Set(blocked)].join(', ')} — ${tr("ไปตั้งที่ /products แท็บ BOM (เลือกแถว 🔩 ขั้นตอน) แล้วกดระเบิดอีกครั้ง")}`);
+    if (dup.size) toast.info(`⚠ ${[...dup].join(', ')} ${tr("ถูกผูกไว้หลายขั้น ระบบรวมยอดให้ — เช็คว่าคีย์สูตรแบบสะสมหรือเปล่า")}`);
     return { items: out, done, blocked };
   };
 
@@ -380,7 +392,7 @@ export default function ScrapReport() {
    *  หรือกดบันทึกทับช่องที่ไม่ได้โหลด = เอกสารผิด) */
   const loadFullReport = async (id) => {
     const { data, error } = await supabaseDR.from('scrap_reports').select('*').eq('id', id).single();
-    if (error || !data) { toast.error(`อ่านใบไม่สำเร็จ: ${error?.message || 'ไม่พบใบนี้'} — ลองใหม่อีกครั้ง`); return null; }
+    if (error || !data) { toast.error(`${tr("อ่านใบไม่สำเร็จ")}: ${error?.message || tr('ไม่พบใบนี้')} — ${tr("ลองใหม่อีกครั้ง")}`); return null; }
     return data;
   };
 
@@ -388,7 +400,7 @@ export default function ScrapReport() {
     const full = await loadFullReport(rep.id);
     if (!full) return;
     const { data: items, error: itErr } = await supabaseDR.from('scrap_report_items').select('*').eq('report_id', rep.id).order('seq');
-    if (itErr) { toast.error(`อ่านรายการในใบไม่สำเร็จ: ${itErr.message} — ยังไม่เปิดฟอร์ม (กันบันทึกทับของเดิม)`); return; }
+    if (itErr) { toast.error(`${tr("อ่านรายการในใบไม่สำเร็จ")}: ${itErr.message} — ${tr("ยังไม่เปิดฟอร์ม (กันบันทึกทับของเดิม")})`); return; }
     setEditor({ report: { ...full, product_categories: full.product_categories || [] }, items: (items || []).map(it => ({ ...it, _key: it.id })) });
   };
 
@@ -404,23 +416,23 @@ export default function ScrapReport() {
     const { data, error } = await q;
     if (error) {
       toast.error(error.code === '42P01'
-        ? 'ยังไม่ได้ apply migration ของใบเบิก — แจ้งผู้ดูแลระบบ'
-        : 'โหลดใบเบิกไม่สำเร็จ: ' + error.message);
+        ? tr("ยังไม่ได้ apply migration ของใบเบิก — แจ้งผู้ดูแลระบบ")
+        : (tr('โหลดใบเบิกไม่สำเร็จ') + ': ') + error.message);
       return;
     }
     // ใบของไลน์นี้ขึ้นก่อน แต่ไม่ตัดใบอื่นทิ้ง (ใบเบิกอาจไม่ได้ระบุไลน์ — ไม่ใช่ช่องบังคับบนใบกระดาษ)
     const list = (data || []).slice().sort((a, b) =>
       (b.line_name === report.line_name) - (a.line_name === report.line_name));
-    if (!list.length) { toast.info('ยังไม่มีใบเบิกที่อนุมัติแล้ว — ออกใบที่หน้า QA → ใบเบิกทดสอบ'); return; }
+    if (!list.length) { toast.info(tr("ยังไม่มีใบเบิกที่อนุมัติแล้ว — ออกใบที่หน้า QA → ใบเบิกทดสอบ")); return; }
     setReqPicker(list);
   };
 
   const applyRequest = async (r) => {
     const { data, error } = await supabaseDR.from('material_request_items')
       .select('*').eq('request_id', r.id).order('seq');
-    if (error) { toast.error('โหลดรายการในใบเบิกไม่สำเร็จ: ' + error.message); return; }
+    if (error) { toast.error((tr('โหลดรายการในใบเบิกไม่สำเร็จ') + ': ') + error.message); return; }
     const src = (data || []).filter(it => effQty(it) > 0);
-    if (!src.length) { toast.info('ใบนี้ไม่มีรายการที่มีจำนวน'); return; }
+    if (!src.length) { toast.info(tr("ใบนี้ไม่มีรายการที่มีจำนวน")); return; }
 
     setEditor(e => {
       const have = new Set(e.items.map(it => it.src_request_item_id).filter(Boolean));
@@ -432,8 +444,8 @@ export default function ScrapReport() {
         code: 'D', stage: 'post_process',
         src_request_item_id: it.id,
       }));
-      if (!add.length) { toast.info('รายการของใบนี้ถูกดึงเข้าใบแล้วทั้งหมด'); return e; }
-      toast.success(`ดึง ${add.length} รายการจากใบเบิก ${r.doc_no || ''} ✓`);
+      if (!add.length) { toast.info(tr("รายการของใบนี้ถูกดึงเข้าใบแล้วทั้งหมด")); return e; }
+      toast.success(`${tr("ดึง")} ${add.length} ${tr("รายการจากใบเบิก")} ${r.doc_no || ''} ✓`);
       return { ...e, items: [...e.items, ...add] };
     });
     setReqPicker(null);
@@ -441,17 +453,17 @@ export default function ScrapReport() {
 
   const pullFromDefectLogs = async () => {
     const { report } = editor;
-    if (!report.line_name || !report.report_date) { toast.error('เลือกไลน์และวันที่ก่อน'); return; }
+    if (!report.line_name || !report.report_date) { toast.error(tr("เลือกไลน์และวันที่ก่อน")); return; }
     // ⚠️ ต้องเช็ค error — ไม่งั้นคิวรีพังจะขึ้น "ไม่พบ session ผลิต" / "ไม่มีของเสียบันทึกไว้"
     //    = บอกข้อเท็จจริงที่ผิดบนใบรายงานของเสีย ซึ่งเป็นบันทึกคุณภาพ (ห้ามล้มเหลวเงียบ)
     const { data: sess, error: sErr } = await supabaseDR.from('production_sessions').select('id')
       .eq('line_name', report.line_name).eq('work_date', report.report_date);
-    if (sErr) { toast.error('ดึงข้อมูลกะไม่สำเร็จ: ' + sErr.message); return; }
+    if (sErr) { toast.error((tr('ดึงข้อมูลกะไม่สำเร็จ') + ': ') + sErr.message); return; }
     const ids = (sess || []).map(s => s.id);
-    if (!ids.length) { toast.info('ไม่พบ session ผลิตของไลน์/วันนี้'); return; }
+    if (!ids.length) { toast.info(tr("ไม่พบ session ผลิตของไลน์/วันนี้")); return; }
     const { data: defs, error: dErr } = await supabaseDR.from('defect_logs')
       .select('qty_ng, prod_orders(mat_no, part_name)').in('session_id', ids);
-    if (dErr) { toast.error('ดึงข้อมูลของเสียไม่สำเร็จ: ' + dErr.message); return; }
+    if (dErr) { toast.error((tr('ดึงข้อมูลของเสียไม่สำเร็จ') + ': ') + dErr.message); return; }
     const byMat = new Map();
     (defs || []).forEach(d => {
       const mat = d.prod_orders?.mat_no || '—';
@@ -460,13 +472,13 @@ export default function ScrapReport() {
       byMat.set(mat, cur);
     });
     const pulled = [...byMat.values()].filter(v => v.qty > 0);
-    if (!pulled.length) { toast.info('ไม่มีของเสียบันทึกไว้ในวันนี้'); return; }
+    if (!pulled.length) { toast.info(tr("ไม่มีของเสียบันทึกไว้ในวันนี้")); return; }
     // รวมกับรายการเดิม: mat ที่ดึงมาแล้ว (from_logs) อัปเดตยอด, อื่นคงไว้
     const manual = editor.items.filter(it => !it.src_defect_from_logs);
     const auto = pulled.map(v => ({ ...EMPTY_ITEM(), source: 'main', mat_no: v.mat_no, part_name: v.part_name, qty: v.qty, confirm_qty: v.qty, src_defect_from_logs: true }));
     const next = [...auto, ...manual];
     setEditor(e => (e ? { ...e, items: next } : e));
-    toast.success(`ดึงของเสีย ${pulled.length} ชิ้นงานจาก Daily Report ✓`);
+    toast.success(`${tr("ดึงของเสีย")} ${pulled.length} ${tr("ชิ้นงานจาก")} Daily Report ✓`);
     /* 🧩 ของเสียที่หลุดที่ "ขั้นตอน (OP)" ถูกดึงมาด้วยเลขของขั้น ซึ่ง SAP ไม่มี ⇒ ระเบิดเป็นวัตถุดิบจริงทันที
        (user 2026-09-15: "มันต้องดึง BOM ที่มันประกอบมาตัด ไม่ใช่ตัดตัวมันเอง")
        quiet = ไม่ต้องบอกว่า "ไม่มีอะไรให้ระเบิด" — ไลน์ส่วนใหญ่ไม่มีชั้น OP อยู่แล้ว
@@ -482,15 +494,15 @@ export default function ScrapReport() {
      ⚠️ ดึงเฉพาะใบถังที่ **ยังไม่เคยออกใบ** (scrap_report_id is null) — กันของก้อนเดียวถูกขออนุมัติซ้ำ */
   const pullFromRedBins = async () => {
     const { report } = editor;
-    if (!report.line_name || !report.report_date) { toast.error('เลือกไลน์และวันที่ก่อน'); return; }
+    if (!report.line_name || !report.report_date) { toast.error(tr("เลือกไลน์และวันที่ก่อน")); return; }
     const { data: bins, error } = await supabaseDR.from('quality_bin_records')
       .select('id, mat_no, part_name, part_no, qty, cause, work_date, found_img')
       .eq('bin', 'red').eq('is_active', true)
       .eq('line_name', report.line_name).eq('work_date', report.report_date)
       .is('scrap_report_id', null);
-    if (error) { toast.error('ดึงรายการถังแดงไม่สำเร็จ: ' + error.message); return; }
+    if (error) { toast.error((tr('ดึงรายการถังแดงไม่สำเร็จ') + ': ') + error.message); return; }
     if (!bins?.length) {
-      toast.info('ไม่มีรายการในถังแดงของไลน์/วันนี้ที่ยังไม่ได้ออกใบ — ถ้ายังไม่ได้ลงถัง ให้ลงที่ Daily Report ปุ่ม 🗑️ ลงถัง ก่อน');
+      toast.info(tr("ไม่มีรายการในถังแดงของไลน์/วันนี้ที่ยังไม่ได้ออกใบ — ถ้ายังไม่ได้ลงถัง ให้ลงที่ Daily Report ปุ่ม 🗑️ ลงถัง ก่อน"));
       return;
     }
     // ใบถัง 1 แถว = 1 รายการบนใบ scrap (ไม่ยุบรวม — แต่ละแท็กแดงเป็นก้อนของจริงที่ต้องสอบกลับได้)
@@ -503,10 +515,10 @@ export default function ScrapReport() {
       /* 📷 รูปจากแท็กแดงติดมาด้วย — ไม่พามา คนต้องถ่ายซ้ำตอนออกใบ ซึ่งของอาจถูกทำลายไปแล้ว */
       defect_img: b.found_img || null,
     }));
-    if (!add.length) { toast.info('รายการถังแดงทั้งหมดถูกดึงเข้าใบนี้แล้ว'); return; }
+    if (!add.length) { toast.info(tr("รายการถังแดงทั้งหมดถูกดึงเข้าใบนี้แล้ว")); return; }
     const next = [...editor.items, ...add];
     setEditor(e => (e ? { ...e, items: next } : e));
-    toast.success(`ดึงจากถังแดง ${add.length} รายการ ✓ — บันทึกใบแล้วระบบจะผูกใบถังกลับให้อัตโนมัติ`);
+    toast.success(`${tr("ดึงจากถังแดง")} ${add.length} ${tr("รายการ ✓ — บันทึกใบแล้วระบบจะผูกใบถังกลับให้อัตโนมัติ")}`);
     explodeOpItems(next, null, true);
   };
 
@@ -524,7 +536,7 @@ export default function ScrapReport() {
     else setEditor(e => ({ ...e, items: [...e.items, { ...EMPTY_ITEM(), source: o.source, mat_no: o.mat_no, part_no: o.part_no, part_name: o.part_name }] }));
     setSapPicker(null); setSapSearch('');
     // master ผิด (p_no = หมายเลขเครื่อง) → part no. ว่าง บอกให้รู้ตัว ไม่ปล่อยพิมพ์ใบผิดออกไปเงียบๆ
-    if (o.badMaster) toast.error(`พาร์ทนี้ใน Product Master กรอกเลขพาร์ทเป็นหมายเลขเครื่อง "${o.badMaster}" — ต้องกรอก PART NO. เอง แล้วไปแก้ที่ /products`);
+    if (o.badMaster) toast.error(`${tr("พาร์ทนี้ใน Product Master กรอกเลขพาร์ทเป็นหมายเลขเครื่อง")} "${o.badMaster}" — ${tr("ต้องกรอก PART NO. เอง แล้วไปแก้ที่")} /products`);
   };
 
   const totals = useMemo(() => {
@@ -542,19 +554,19 @@ export default function ScrapReport() {
   };
   const saveReportInner = async () => {
     const { report, items } = editor;
-    if (items.some(it => Number(it.qty) < 0 || Number(it.confirm_qty) < 0)) { toast.error('จำนวนของเสียติดลบไม่ได้ — แก้ช่อง Q\'TY / ยืนยัน ที่มีเครื่องหมายลบ'); return; }
-    if (!report.line_name) { toast.error('เลือกไลน์'); return; }
-    if (!slocValid(report.storage_location)) { toast.error(`Storage Location ไม่ถูกรูปแบบ — ${SLOC_FORMAT_HINT}`); return; } // 2026-09-07
+    if (items.some(it => Number(it.qty) < 0 || Number(it.confirm_qty) < 0)) { toast.error(tr("จำนวนของเสียติดลบไม่ได้ — แก้ช่อง Q'TY / ยืนยัน ที่มีเครื่องหมายลบ")); return; }
+    if (!report.line_name) { toast.error(tr("เลือกไลน์")); return; }
+    if (!slocValid(report.storage_location)) { toast.error(`Storage Location ${tr("ไม่ถูกรูปแบบ")} — ${SLOC_FORMAT_HINT}`); return; } // 2026-09-07
     /* 🔩 ส่งอนุมัติ/อนุมัติทั้งที่ยังมีเลขขั้นตอน (OP) ค้างอยู่ = ใบนี้สโตร์เอาไปตัด SAP ไม่ได้
        ไม่บล็อก (บางใบอาจตั้งใจบันทึกไว้ก่อน) แต่ต้องถามให้คนกดรู้ตัว — ห้ามผ่านเงียบ (2026-09-15) */
     if (report.status !== 'draft' && opScan.opRowsCount > 0) {
       const mats = [...new Set([...opScan.ready, ...opScan.blocked].map(x => x.item.mat_no))].join(', ');
-      if (!window.confirm(`ใบนี้ยังมี ${opScan.opRowsCount} รายการที่เป็นเลขขั้นตอน (OP): ${mats}\n\nเลขพวกนี้ไม่มีใน SAP — สโตร์ตัดสต๊อกไม่ได้\nกด "🧩 ระเบิดขั้นตอน" ก่อนจะตรงกว่า\n\nยืนยันบันทึกทั้งที่ยังไม่ระเบิด?`)) return;
+      if (!await askConfirm(`${tr("ใบนี้ยังมี")} ${opScan.opRowsCount} ${tr("รายการที่เป็นเลขขั้นตอน")} (OP): ${mats}\n\n${tr("เลขพวกนี้ไม่มีใน SAP — สโตร์ตัดสต๊อกไม่ได้\\nกด \"🧩 ระเบิดขั้นตอน\" ก่อนจะตรงกว่า\\n\\nยืนยันบันทึกทั้งที่ยังไม่ระเบิด")}?`)) return;
     }
     let doc_no = report.doc_no;
     if (!doc_no) {
       try { doc_no = await nextDocNo(report.report_date); }
-      catch (e) { toast.error(`${e.message} — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง`); return; }
+      catch (e) { toast.error(`${e.message} — ${tr("ยังไม่ได้บันทึก ลองใหม่อีกครั้ง")}`); return; }
     }
     const payload = {
       report_date: report.report_date, line_name: report.line_name, dept: report.dept || null,
@@ -570,8 +582,8 @@ export default function ScrapReport() {
       /* 🔴 นับแถว — RLS ปฏิเสธ UPDATE = 0 แถวไม่มี error แล้วจอขึ้น "บันทึกใบแล้ว ✓" ทั้งที่หัวใบไม่เปลี่ยน
          (รายการในใบด้านล่างนับแถวอยู่แล้ว ตัวหัวใบกลับไม่นับ · QC audit 09/11) */
       if (!checkWriteRows(await supabaseDR.from('scrap_reports').update(payload).eq('id', repId).select('id'),
-        'บันทึกหัวใบรายงานของเสีย',
-        { zeroMsg: 'บันทึกหัวใบไม่สำเร็จ (0 แถว — อาจมีคนลบใบไปก่อน หรือสิทธิ์เขียนไม่พอ)' })) return;
+        tr("บันทึกหัวใบรายงานของเสีย"),
+        { zeroMsg: tr("บันทึกหัวใบไม่สำเร็จ (0 แถว — อาจมีคนลบใบไปก่อน หรือสิทธิ์เขียนไม่พอ)") })) return;
     } else {
       const { data, error } = await supabaseDR.from('scrap_reports').insert({ ...payload, created_by: fullName || null }).select().single();
       if (error) { toast.error(error.message); return; }
@@ -592,14 +604,14 @@ export default function ScrapReport() {
         )));
         setEditor(e => (e ? { ...e, items: items2 } : e));   // อัปแล้วอย่าให้ค้างเป็นไฟล์ กดบันทึกซ้ำจะอัปซ้ำ
       } catch (e2) {
-        toast.error(`อัปโหลดรูปไม่สำเร็จ: ${e2.message} — รายการเดิมยังอยู่ครบ ไม่ถูกลบ — แก้แล้วกดบันทึกอีกครั้ง`);
+        toast.error(`${tr("อัปโหลดรูปไม่สำเร็จ")}: ${e2.message} — ${tr("รายการเดิมยังอยู่ครบ ไม่ถูกลบ — แก้แล้วกดบันทึกอีกครั้ง")}`);
         return;
       }
     }
     // replace items ทั้งชุด — เช็ค error ของ delete ก่อน insert ใหม่
     // (ถ้า delete ล้มแล้วปล่อยผ่าน อาจได้ item ซ้ำ · ถ้า insert ล้มหลัง delete สำเร็จ รายการหายหมด — เตือนให้กดบันทึกใหม่)
     const { error: eDel } = await supabaseDR.from('scrap_report_items').delete().eq('report_id', repId);
-    if (eDel) { toast.error('ลบรายการเดิมไม่สำเร็จ: ' + eDel.message); return; }
+    if (eDel) { toast.error((tr('ลบรายการเดิมไม่สำเร็จ') + ': ') + eDel.message); return; }
     if (items2.length) {
       const rows = items2.map((it, i) => ({
         report_id: repId, seq: i + 1, source: it.source, part_no: it.part_no || null, part_name: it.part_name || null,
@@ -627,9 +639,9 @@ export default function ScrapReport() {
       if (binIds.length) {
         const { data: linked, error: bErr } = await supabaseDR.from('quality_bin_records')
           .update({ scrap_report_id: repId }).in('id', binIds).select('id');
-        if (bErr) toast.error(`บันทึกใบแล้ว แต่ผูกใบถังแดงไม่สำเร็จ: ${bErr.message} — ของในถังจะยังขึ้นว่า "ยังไม่ออกใบ"`);
+        if (bErr) toast.error(`${tr("บันทึกใบแล้ว แต่ผูกใบถังแดงไม่สำเร็จ")}: ${bErr.message} — ${tr("ของในถังจะยังขึ้นว่า \"ยังไม่ออกใบ")}"`);
         else if ((linked?.length || 0) < binIds.length)
-          toast.error(`ผูกใบถังแดงได้ ${linked?.length || 0}/${binIds.length} รายการ — ที่เหลืออาจไม่มีสิทธิ์แก้ แจ้ง admin`);
+          toast.error(`${tr("ผูกใบถังแดงได้")} ${linked?.length || 0}/${binIds.length} ${tr("รายการ — ที่เหลืออาจไม่มีสิทธิ์แก้ แจ้ง")} admin`);
       }
     }
     /* 🔴 รายการถังแดงที่ถูกเอาออกจากใบ ต้องปลดการผูกด้วย (บั๊ก B 10/11)
@@ -641,18 +653,18 @@ export default function ScrapReport() {
       let uq = supabaseDR.from('quality_bin_records').update({ scrap_report_id: null }).eq('scrap_report_id', repId);
       if (keep.length) uq = uq.not('id', 'in', `(${keep.join(',')})`);
       const { error: uErr } = await uq.select('id');
-      if (uErr) toast.error(`บันทึกใบแล้ว แต่ปลดใบถังแดงที่เอาออกจากใบไม่สำเร็จ: ${uErr.message} — ถังพวกนั้นอาจขึ้นว่าออกใบแล้วทั้งที่ไม่อยู่ในใบ แจ้ง admin`);
+      if (uErr) toast.error(`${tr("บันทึกใบแล้ว แต่ปลดใบถังแดงที่เอาออกจากใบไม่สำเร็จ")}: ${uErr.message} — ${tr("ถังพวกนั้นอาจขึ้นว่าออกใบแล้วทั้งที่ไม่อยู่ในใบ แจ้ง")} admin`);
     }
     if (report.status === 'submitted') notifyEvent({
       event: 'scrap_report_submitted', type: 'info', ref_table: 'scrap_reports', ref_id: repId,
       line_name: report.line_name || null, section: report.section || null, actor: fullName,
       lines: [
-        `📄 ใบ ${doc_no}`,
-        `🏭 ไลน์: ${report.line_name || '—'}${report.section ? ` · ${report.section}` : ''}`,
-        `🗑️ ${items.length} รายการ · รวม ${items.reduce((s, it) => s + (Number(it.qty) || 0), 0)} ชิ้น`,
+        `📄 ${tr("ใบ")} ${doc_no}`,
+        `🏭 ${tr("ไลน์")}: ${report.line_name || '—'}${report.section ? ` · ${report.section}` : ''}`,
+        `🗑️ ${items.length} ${tr("รายการ · รวม")} ${items.reduce((s, it) => s + (Number(it.qty) || 0), 0)} ${tr("ชิ้น")}`,
       ],
     });
-    toast.success(`บันทึกใบ ${doc_no} แล้ว ✓`);
+    toast.success(`${tr("บันทึกใบ")} ${doc_no} ${tr("แล้ว")} ✓`);
     setEditor(null);
     loadReports();
   };
@@ -661,20 +673,20 @@ export default function ScrapReport() {
     /* 🔴 ลบได้เฉพาะใบ "ร่าง" (บั๊ก B 10/11) — ใบที่ส่งอนุมัติ/อนุมัติแล้วคือบันทึกตามฟอร์ม FM-PD2-002 (เก็บ 10 ปี)
        การลบจริงทำให้สืบย้อนไม่ได้ · ใบส่งอนุมัติที่ทำผิด ให้เปลี่ยนกลับเป็นร่างก่อน (คนที่มีสิทธิ์แก้ใบ) */
     if (rep.status && rep.status !== 'draft') {
-      toast.error(`ใบ ${rep.doc_no || ''} อยู่สถานะ "${rep.status === 'approved' ? 'อนุมัติแล้ว' : 'ส่งอนุมัติ'}" — ลบไม่ได้ (เป็นบันทึกที่ต้องเก็บ) · ถ้าทำผิด ให้เปิดใบเปลี่ยนกลับเป็นร่างก่อน`);
+      toast.error(`${tr("ใบ")} ${rep.doc_no || ''} ${tr("อยู่สถานะ")} "${rep.status === 'approved' ? tr('อนุมัติแล้ว') : tr('ส่งอนุมัติ')}" — ${tr("ลบไม่ได้ (เป็นบันทึกที่ต้องเก็บ) · ถ้าทำผิด ให้เปิดใบเปลี่ยนกลับเป็นร่างก่อน")}`);
       return;
     }
-    if (!window.confirm(`ลบใบ ${rep.doc_no || fmtD(rep.report_date)}?`)) return;
+    if (!await askConfirm(`${tr("ลบใบ")} ${rep.doc_no || fmtD(rep.report_date)}?`)) return;
     /* 🔴 ปลดการผูกถังแดงก่อนลบใบ — `scrap_report_id` ไม่มี FK ⇒ ลบใบเฉยๆ = ถังชี้ใบที่ไม่มีอยู่
        แล้วขึ้น "ออกใบแล้ว" ตลอดกาล · ปลดไม่สำเร็จ = ห้ามลบ (fail-closed) */
     const { error: unErr } = await supabaseDR.from('quality_bin_records')
       .update({ scrap_report_id: null }).eq('scrap_report_id', rep.id).select('id');
-    if (unErr) { toast.error(`ปลดใบถังแดงที่ผูกกับใบนี้ไม่สำเร็จ: ${unErr.message} — ยังไม่ได้ลบใบ`); return; }
+    if (unErr) { toast.error(`${tr("ปลดใบถังแดงที่ผูกกับใบนี้ไม่สำเร็จ")}: ${unErr.message} — ${tr("ยังไม่ได้ลบใบ")}`); return; }
     /* 🔴 DELETE ที่ถูก RLS ปฏิเสธ = 0 แถวไม่มี error ⇒ ต้องนับ ไม่งั้นขึ้น "ลบแล้ว" ทั้งที่ใบยังอยู่ */
     if (!checkWriteRows(await supabaseDR.from('scrap_reports').delete().eq('id', rep.id).select('id'),
-      'ลบใบรายงานของเสีย',
-      { zeroMsg: 'ลบไม่สำเร็จ (0 แถว — อาจถูกลบไปแล้ว หรือสิทธิ์ไม่พอ) · รีเฟรชแล้วเช็คอีกครั้ง' })) { loadReports(); return; }
-    toast.success('ลบแล้ว'); loadReports();
+      tr("ลบใบรายงานของเสีย"),
+      { zeroMsg: tr("ลบไม่สำเร็จ (0 แถว — อาจถูกลบไปแล้ว หรือสิทธิ์ไม่พอ) · รีเฟรชแล้วเช็คอีกครั้ง") })) { loadReports(); return; }
+    toast.success(tr("ลบแล้ว")); loadReports();
   };
 
   const doExport = async (rep) => {
@@ -691,8 +703,30 @@ export default function ScrapReport() {
     if (!full) return;
     const { data: items } = await supabaseDR.from('scrap_report_items').select('*').eq('report_id', rep.id).order('seq');
     const ok = await printScrapReport({ report: full, items: items || [] });
-    if (!ok) toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้แล้วลองใหม่');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้แล้วลองใหม่"));
   };
+
+  /* 🔍 C1 (16/11 · คำสั่ง user "นี่บังคับ export pdf ดูอย่างเดียวเลย") — ดูใบในแอปแบบอ่านอย่างเดียว
+     เปิดได้ทุกคนที่เข้าหน้านี้ (ไม่ต้องมี scrap:record) · ไม่เขียน DB · ใบเต็มดึงตอนเปิดทีละใบ (กฎเขียน DB ข้อ 11)
+     stale guard: เปิดใบอื่นเร็วๆ ผลของใบเก่าห้ามทับ (กฎเขียน DB ข้อ 4) */
+  const [viewing, setViewing] = useState(null);   // { rep, full, items, err } | null
+  const viewReq = useRef(0);
+  const openView = async (rep) => {
+    const rid = ++viewReq.current;
+    setViewing({ rep, full: null, items: null, err: '' });
+    const [{ data: full, error: fErr }, { data: items, error: iErr }] = await Promise.all([
+      supabaseDR.from('scrap_reports')
+        .select('id, doc_no, report_date, line_name, section, dept, storage_location, product_categories, status, created_by')
+        .eq('id', rep.id).maybeSingle(),
+      supabaseDR.from('scrap_report_items')
+        .select('id, seq, source, part_no, part_name, mat_no, model, code, bom_ref, qty, m_cause, stage, confirm_qty, defect_codes, defect_img, src_bin_id')
+        .eq('report_id', rep.id).order('seq'),
+    ]);
+    if (rid !== viewReq.current) return;
+    const err = fErr?.message || iErr?.message || (!full ? 'ไม่พบใบนี้ (อาจถูกลบไปแล้ว)' : '');
+    setViewing({ rep, full: full || null, items: items || [], err });
+  };
+  const closeView = () => { viewReq.current++; setViewing(null); };
 
   const isMobile = useIsMobile();
   /* 📱 มือถือ: ปิดใบที่แก้แล้วยังไม่บันทึก = ถามก่อน (22/10 · audit handheld ข้อ 4) — เดิม ✕/ยกเลิก ทิ้งทั้งใบเงียบๆ
@@ -703,21 +737,26 @@ export default function ScrapReport() {
     if (!editor) editorSnapRef.current = null;
     else if (editorSnapRef.current == null) editorSnapRef.current = editorSnap(editor);
   }, [editor]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const closeEditor = () => {
+  const closeEditor = async () => {
     if (isMobile && editor && editorSnap(editor) !== editorSnapRef.current
-      && !window.confirm('ปิดใบนี้โดยไม่บันทึก? — ที่กรอก/แก้ไว้จะหายทั้งหมด')) return;
+      && !await askConfirm(tr("ปิดใบนี้โดยไม่บันทึก? — ที่กรอก/แก้ไว้จะหายทั้งหมด"))) return;
     setEditor(null);
   };
-  const STATUS_META = { draft: { label: 'ร่าง', color: '#6b7280' }, submitted: { label: 'ส่งอนุมัติ', color: '#f59e0b' }, approved: { label: 'อนุมัติแล้ว', color: '#22c55e' } };
+  const STATUS_META = { draft: { label: 'ร่าง', color: 'var(--muted)' }, submitted: { label: 'ส่งอนุมัติ', color: 'var(--amber)' }, approved: { label: 'อนุมัติแล้ว', color: 'var(--green)' } };
+  /* รายการที่ผ่านตัวกรอง C4 — ไลน์เทียบชื่อตรงตัว (ตัวเลือกมาจากทะเบียนไลน์เดียวกับที่เขียนลงใบ) */
+  const ql = q.trim().toLowerCase();
+  const shown = reports.filter(rep => (!stFilter || rep.status === stFilter)
+    && (!lineFilter || rep.line_name === lineFilter)
+    && (!ql || [rep.doc_no, rep.line_name].some(v => String(v || '').toLowerCase().includes(ql))));
 
   return (
     <Page>
-      <ReadOnlyNote show={!canRecord} role={role} what="สร้าง/แก้ใบรายงานของเสีย"
-        permKey="scrap:record" hint="ยังเปิดดูใบเดิม พิมพ์ และ export Excel ได้ตามปกติ" />
-      <PageHeader title="ของเสีย — ใบรายงาน & ถังเหลือง/แดง" icon="♻️"
+      <ReadOnlyNote show={!canRecord} role={role} what={tr("สร้าง/แก้ใบรายงานของเสีย")}
+        permKey="scrap:record" hint={tr('ยังเปิดดูใบเดิม พิมพ์ และ export Excel ได้ตามปกติ')} />
+      <PageHeader title={tr('ของเสีย — ใบรายงาน & ถังเหลือง/แดง')} icon="♻️"
         sub={tab === 'bins'
-          ? 'ชิ้นงานต้องสงสัย (ถังเหลือง) / ชิ้นงานเสีย (ถังแดง) — เอกสารตัวจริงอยู่ที่นี่ · QA เห็นเฉพาะคิวรอพิจารณาใน /qa'
-          : `${scrapFormNo} — ลงยอดของเสียต่อไลน์/วัน · ดึงตั้งต้นจาก Daily Report + เพิ่มพาร์ทย่อย · export ตรงฟอร์ม`}
+          ? tr("ชิ้นงานต้องสงสัย (ถังเหลือง) / ชิ้นงานเสีย (ถังแดง) — เอกสารตัวจริงอยู่ที่นี่ · QA เห็นเฉพาะคิวรอพิจารณาใน /qa")
+          : `${scrapFormNo} — ${tr("ลงยอดของเสียต่อไลน์/วัน · ดึงตั้งต้นจาก Daily Report + เพิ่มพาร์ทย่อย · export ตรงฟอร์ม")}`}
         tabs={TABS} tab={tab} onTab={setTab} />
 
       {/* 🗑️ ถังเหลือง/แดง — **บ้านของเอกสาร อยู่ที่หน้านี้ (ฝ่ายผลิต)** · คำสั่ง user 06/11
@@ -725,24 +764,34 @@ export default function ScrapReport() {
       {tab === 'bins' ? <QualityBins mode="full" /> : (<>
 
       {/* UI-STANDARD 2026-09-24: แถบกรองมาตรฐาน (ไม่ใส่ขนาด inline ในช่อง) */}
-      <FilterBar style={{ marginBottom: 14 }}>
-        <span className="filter-label">ช่วง</span>
-        <input type="date" value={listFrom} max={listTo} onChange={e => setListFrom(e.target.value)} />
-        <span className="filter-label">ถึง</span>
-        <input type="date" value={listTo} min={listFrom} onChange={e => setListTo(e.target.value)} />
+      <TimeRangeBar
+        scale={listRange.scale} from={listFrom} to={listTo} today={listRange.today} scales={null}
+        onFrom={listRange.setFrom} onTo={listRange.setTo} onPreset={listRange.setPreset} style={{ marginBottom: 8 }}
+        onClear={hasListFilter ? clearListFilters : undefined}
+      >
+        <Segmented label={tr('สถานะ')} value={stFilter} onChange={setStFilter}
+          options={[{ value: '', label: ALL.status }, ...Object.entries(STATUS_META).map(([v, m]) => ({ value: v, label: tr(m.label) }))]} />
+        <LineSelect lines={lines} value={lineFilter} onChange={setLineFilter} placeholder={ALL.line} />
+        <SearchInput value={q} onChange={setQ} fields={tr("เลขที่ / ไลน์")} />
         <span className="spacer" />
-        {canRecord && <button style={btnSt()} onClick={openNew}>+ เปิดใบใหม่</button>}
-      </FilterBar>
+        {canRecord && <button style={btnSt()} onClick={openNew}>{tr('+ เปิดใบใหม่')}</button>}
+      </TimeRangeBar>
+      {/* 🔴 กรองแล้วต้องบอกว่าซ่อนกี่ใบ (กฎความซื่อสัตย์ของจอ) */}
+      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>
+        {hasListFilter
+          ? <>{tr('แสดง')} {shown.length} {tr('จาก')} {reports.length} {tr('ใบ')} · {tr('ซ่อนตามตัวกรอง')} {reports.length - shown.length} {tr('ใบ')}</>
+          : <>{reports.length} {tr('ใบในช่วงที่เลือก')}</>}
+      </div>
 
       {/* 🔴 ตัดขอบเขตไม่ชัด = เขียนบนจอ ห้ามปล่อยให้คนเข้าใจว่ารายการที่เห็นคือทั้งหมดของเขา
           (ของกลาง `lineScope()` บอกเองผ่าน `unsure` + `reason`) */}
       {scopeRes.unsure && (
         <div style={{ ...cardSt, padding: '8px 12px', marginBottom: 12, fontSize: 12.5, color: 'var(--amber)',
           border: '1px solid var(--amber-line)', background: 'var(--amber-dim)' }}>
-          ⚠️ ยังตัดขอบเขตไลน์ไม่ชัด ({scopeRes.reason === 'registry_unloaded' ? 'โหลดทะเบียนไลน์ไม่สำเร็จ'
-            : scopeRes.reason === 'own_line_unknown' ? 'ไม่พบไลน์ที่บัญชีนี้สังกัดในทะเบียน'
-            : 'ส่วนงานของบัญชีนี้ไม่ตรงกับไลน์ไหนในทะเบียน'}) —
-          รายการด้านล่างอาจกว้าง/แคบกว่าขอบเขตจริงของคุณ
+          ⚠️ {tr("ยังตัดขอบเขตไลน์ไม่ชัด")} ({scopeRes.reason === 'registry_unloaded' ? tr("โหลดทะเบียนไลน์ไม่สำเร็จ")
+            : scopeRes.reason === 'own_line_unknown' ? tr("ไม่พบไลน์ที่บัญชีนี้สังกัดในทะเบียน")
+            : tr("ส่วนงานของบัญชีนี้ไม่ตรงกับไลน์ไหนในทะเบียน")}) —
+          {tr("รายการด้านล่างอาจกว้าง/แคบกว่าขอบเขตจริงของคุณ")}
         </div>
       )}
 
@@ -750,42 +799,46 @@ export default function ScrapReport() {
           ต้องปัดตารางไปขวาถึงจะเจอ (ไม่มีอะไรบอกว่าปัดได้) ⇒ เปิดใบแก้ไม่ได้ในทางปฏิบัติ · 15/10 */}
       {isMobile ? (
         <div className="sr-cards">
-          {reports.map(rep => {
+          {shown.map(rep => {
             const sm = STATUS_META[rep.status];
             return (
               <div key={rep.id} className="sr-card">
                 <div className="sr-head">
                   <b>{rep.doc_no || '—'}</b>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: sm?.color, background: `${tint(sm?.color, 'dim')}`, border: `1px solid ${tint(sm?.color, 'line')}` }}>{sm?.label || rep.status}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: sm?.color, background: `${tint(sm?.color, 'dim')}`, border: `1px solid ${tint(sm?.color, 'line')}` }}>{tr(sm?.label) || rep.status}</span>
                 </div>
                 <div className="sr-line">{rep.line_name || '—'} · {fmtD(rep.report_date)}</div>
-                <div className="sr-sum"><ItemCount reportId={rep.id} /> · ของเสีย <ScrapSum reportId={rep.id} /></div>
+                <div className="sr-sum"><ItemCount reportId={rep.id} /> {tr('· ของเสีย')} <ScrapSum reportId={rep.id} /></div>
                 <div className="sr-acts">
-                  {canRecord && <button className="sr-main" onClick={() => openEdit(rep)}>เปิด/แก้ใบ</button>}
+                  <button className={canRecord ? undefined : 'sr-main'} onClick={() => openView(rep)}>{tr('ดูใบ')}</button>
+                  {canRecord && <button className="sr-main" onClick={() => openEdit(rep)}>{tr('เปิด/แก้ใบ')}</button>}
                   <button onClick={() => doPrint(rep)}>PDF</button>
                   <button onClick={() => doExport(rep)}>Excel</button>
-                  {canDel && <DeleteButton onClick={() => delReport(rep)} title="ลบ" />}
+                  {canDel && <DeleteButton onClick={() => delReport(rep)} title={tr('ลบ')} />}
                 </div>
               </div>
             );
           })}
+          {reports.length > 0 && shown.length === 0 && (
+            <div style={{ ...cardSt, fontSize: 13, color: 'var(--muted)' }}>{tr('ไม่มีใบตรงตัวกรอง')} — {tr('ซ่อนไว้')} {reports.length} {tr('ใบ')} · {tr('กด 🧹 บนแถบกรองเพื่อดูทั้งหมด')}</div>
+          )}
           {reports.length === 0 && (
             <div style={{ ...cardSt, fontSize: 13 }}>
-              {listErr ? <span style={{ color: 'var(--red)', fontWeight: 700 }}>⚠️ โหลดรายการไม่สำเร็จ: {listErr} — ไม่ใช่ "ไม่มีใบ" ให้ลองใหม่อีกครั้ง</span>
+              {listErr ? <span style={{ color: 'var(--red)', fontWeight: 700 }}>{tr('⚠️ โหลดรายการไม่สำเร็จ:')} {listErr} — {tr("ไม่ใช่ \"ไม่มีใบ\" ให้ลองใหม่อีกครั้ง")}</span>
                 : outside ? (
                   <span style={{ color: 'var(--text2)' }}>
-                    ไม่มีใบในช่วงนี้ — แต่<b>มีใบอยู่นอกช่วง</b> ล่าสุด <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
-                    <button onClick={() => { setListFrom(outside.latest); setListTo(getWorkDate()); }}
+                    {tr("ไม่มีใบในช่วงนี้ — แต่")}<b>{tr('มีใบอยู่นอกช่วง')}</b> {tr('ล่าสุด')} <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
+                    <button onClick={() => listRange.setView({ from: outside.latest, to: getWorkDate() })}
                       style={{ marginTop: 6, fontSize: 13, fontWeight: 800, padding: '8px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                         background: 'rgba(61,214,92,0.12)', color: 'var(--accent)', border: '1px solid rgba(61,214,92,0.45)', fontFamily: 'var(--font-body)' }}>
-                      ขยายช่วงไปถึงวันนั้น
+                      {tr('ขยายช่วงไปถึงวันนั้น')}
                     </button>
                   </span>
                 ) : emptyWhy === 'scope0'
-                    ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)</span>
+                    ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)')}</span>
                     : emptyWhy === 'unknown'
-                      ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง</span>
-                      : <span style={{ color: 'var(--muted)' }}>ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)</span>}
+                      ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง')}</span>
+                      : <span style={{ color: 'var(--muted)' }}>{tr('ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)')}</span>}
             </div>
           )}
         </div>
@@ -793,45 +846,51 @@ export default function ScrapReport() {
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
           <thead><tr>
-            <th style={thSt}>เลขที่</th><th style={thSt}>วันที่</th><th style={thSt}>ไลน์</th>
-            <th style={thSt}>รายการ</th><th style={thSt}>รวมของเสีย</th><th style={thSt}>สถานะ</th><th style={thSt}></th>
+            <th style={thSt}>{tr('เลขที่')}</th><th style={thSt}>{tr('วันที่')}</th><th style={thSt}>{tr('ไลน์')}</th>
+            <th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('รวมของเสีย')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('ดู / ส่งออก / แก้ไข')}</th>
           </tr></thead>
           <tbody>
-            {reports.map(rep => (
-              <tr key={rep.id}>
+            {shown.map(rep => (
+              <tr key={rep.id} className="qb-row" onClick={() => openView(rep)} title={tr('แตะเพื่อดูใบ')} style={{ cursor: 'pointer' }}>
                 <td style={{ ...tdSt, fontWeight: 700, whiteSpace: 'nowrap' }}>{rep.doc_no || '—'}</td>
                 <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{fmtD(rep.report_date)}</td>
                 <td style={tdSt}>{rep.line_name || '—'}</td>
                 <td style={tdSt}><ItemCount reportId={rep.id} /></td>
                 <td style={tdSt}><ScrapSum reportId={rep.id} /></td>
-                <td style={tdSt}><span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: STATUS_META[rep.status]?.color, background: `${tint(STATUS_META[rep.status]?.color, 'dim')}`, border: `1px solid ${tint(STATUS_META[rep.status]?.color, 'line')}` }}>{STATUS_META[rep.status]?.label || rep.status}</span></td>
-                <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
+                <td style={tdSt}><span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: STATUS_META[rep.status]?.color, background: `${tint(STATUS_META[rep.status]?.color, 'dim')}`, border: `1px solid ${tint(STATUS_META[rep.status]?.color, 'line')}` }}>{tr(STATUS_META[rep.status]?.label) || rep.status}</span></td>
+                <td style={{ ...tdSt, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
+                  <button className="tbtn" style={{ ...ghostBtn, padding: '4px 10px', marginRight: 4 }} onClick={() => openView(rep)}>{tr('🔍 ดูใบ')}</button>
                   <button className="tbtn" style={{ ...ghostBtn, padding: '4px 10px' }} onClick={() => doPrint(rep)}>PDF</button>
                   <button className="tbtn" style={{ ...ghostBtn, padding: '4px 10px', marginLeft: 4 }} onClick={() => doExport(rep)}>Excel</button>
                   {canRecord && <button className="tbtn" style={{ ...ghostBtn, padding: '4px 10px', marginLeft: 4 }} onClick={() => openEdit(rep)}>✏️</button>}
-                  {canDel && <DeleteButton style={{ marginLeft: 4 }} onClick={() => delReport(rep)} title="ลบ" />}
+                  {canDel && <DeleteButton style={{ marginLeft: 4 }} onClick={() => delReport(rep)} title={tr('ลบ')} />}
                 </td>
               </tr>
             ))}
+            {reports.length > 0 && shown.length === 0 && (
+              <tr><td style={{ ...tdSt, color: 'var(--muted)' }} colSpan={7}>
+                {tr('ไม่มีใบตรงตัวกรอง')} — {tr('ซ่อนไว้')} {reports.length} {tr('ใบ')} · {tr('กด 🧹 บนแถบกรองเพื่อดูทั้งหมด')}
+              </td></tr>
+            )}
             {reports.length === 0 && (
               <tr><td style={tdSt} colSpan={7}>
                 {listErr ? (
-                  <span style={{ color: 'var(--red)', fontWeight: 700 }}>⚠️ โหลดรายการไม่สำเร็จ: {listErr} — ไม่ใช่ "ไม่มีใบ" ให้ลองใหม่อีกครั้ง</span>
+                  <span style={{ color: 'var(--red)', fontWeight: 700 }}>{tr('⚠️ โหลดรายการไม่สำเร็จ:')} {listErr} — {tr("ไม่ใช่ \"ไม่มีใบ\" ให้ลองใหม่อีกครั้ง")}</span>
                 ) : outside ? (
                   <span style={{ color: 'var(--text2)' }}>
-                    ไม่มีใบในช่วงนี้ — แต่<b>มีใบอยู่นอกช่วง</b> ล่าสุด <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
-                    <button onClick={() => { setListFrom(outside.latest); setListTo(getWorkDate()); }}
+                    {tr("ไม่มีใบในช่วงนี้ — แต่")}<b>{tr('มีใบอยู่นอกช่วง')}</b> {tr('ล่าสุด')} <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
+                    <button onClick={() => listRange.setView({ from: outside.latest, to: getWorkDate() })}
                       style={{ marginLeft: 6, fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                         background: 'rgba(61,214,92,0.12)', color: 'var(--accent)', border: '1px solid rgba(61,214,92,0.45)', fontFamily: 'var(--font-body)' }}>
-                      ขยายช่วงไปถึงวันนั้น
+                      {tr('ขยายช่วงไปถึงวันนั้น')}
                     </button>
                   </span>
                 ) : emptyWhy === 'scope0' ? (
-                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)</span>
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)')}</span>
                 ) : emptyWhy === 'unknown' ? (
-                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง</span>
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง')}</span>
                 ) : (
-                  <span style={{ color: 'var(--muted)' }}>ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)</span>
+                  <span style={{ color: 'var(--muted)' }}>{tr('ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)')}</span>
                 )}
               </td></tr>
             )}
@@ -840,34 +899,111 @@ export default function ScrapReport() {
       </div>
       )}
 
+      {viewing && (
+        <Modal title={`🔍 ${tr('ใบรายงานของเสีย')} ${viewing.rep.doc_no || ''}`} onClose={closeView} width={1180}>
+          {viewing.err ? (
+            <div style={{ color: 'var(--red)', fontWeight: 700, fontSize: 13 }}>⚠️ {tr('เปิดใบไม่สำเร็จ:')} {viewing.err}</div>
+          ) : !viewing.full ? (
+            <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>
+          ) : (() => {
+            const f = viewing.full;
+            const its = viewing.items || [];
+            const sumQty = its.reduce((a, x) => a + (Number(x.qty) || 0), 0);
+            const sumConf = its.reduce((a, x) => a + (Number(x.confirm_qty) || 0), 0);
+            const mLbl = Object.fromEntries(M_OPTS);
+            const stLbl = Object.fromEntries(STAGE_OPTS);
+            const catLbl = Object.fromEntries(CAT_OPTS);
+            const sm = STATUS_META[f.status];
+            const flow = scrapReportFlow(f);
+            const KV = ({ k, v }) => (
+              <div><div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(k)}</div><div style={{ fontSize: 13.5, fontWeight: 700 }}>{v || '—'}</div></div>
+            );
+            return (<>
+              <div style={{ marginBottom: 12 }}><StepFlow steps={flow.steps} waiting={flow.waiting} unknown={!flow.known} /></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14, alignContent: 'start' }}>
+                <KV k={tr("วันที่")} v={fmtD(f.report_date)} />
+                <KV k={tr("ไลน์")} v={f.line_name} />
+                <KV k={tr("ส่วน / แผนก")} v={[f.section, f.dept].filter(Boolean).join(' / ')} />
+                <KV k="Storage Location" v={f.storage_location} />
+                <KV k={tr("ประเภทชิ้นงาน")} v={(f.product_categories || []).map(c => catLbl[c] || c).join(', ')} />
+                <KV k={tr("ผู้เปิดใบ")} v={f.created_by} />
+                <div><div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('สถานะ')}</div>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: sm?.color, background: `${tint(sm?.color, 'dim')}`, border: `1px solid ${tint(sm?.color, 'line')}` }}>{tr(sm?.label) || f.status || '—'}</span></div>
+              </div>
+              {/* ปุ่มอยู่บนตาราง — ใบยาวไม่ต้องเลื่อนลงไปหา */}
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', marginBottom: 12 }}>
+                <button style={ghostBtn} onClick={() => doPrint(viewing.rep)}>PDF</button>
+                <button style={ghostBtn} onClick={() => doExport(viewing.rep)}>Excel</button>
+                {canRecord && <button style={btnSt()} onClick={() => { const r = viewing.rep; closeView(); openEdit(r); }}>✏️ {tr('แก้ไขใบนี้')}</button>}
+              </div>
+              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 6 }}>
+                {tr('รายการของเสีย')} ({its.length}) · {tr('รวม')} <span style={{ color: 'var(--red)' }}>{sumQty.toLocaleString()}</span>
+                {sumConf ? <span style={{ color: 'var(--muted)', fontWeight: 600 }}> · {tr('ยืนยัน')} {sumConf.toLocaleString()}</span> : null}
+              </div>
+              <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
+                  <thead><tr>
+                    {['#', tr("รูป"), tr("ชิ้นงาน"), 'Code', tr("จำนวน"), tr("ยืนยัน"), tr("สาเหตุ (4M)"), tr("ช่วง"), tr("รหัสงานเสีย")].map(h => <th key={h} style={thSt}>{tr(h)}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {its.map((it, i) => (
+                      <tr key={it.id}>
+                        <td style={tdSt}>{it.seq ?? i + 1}</td>
+                        <td style={tdSt}>{it.defect_img
+                          ? <PointThumb url={it.defect_img} height={48} name={it.part_name || it.part_no || ''} />
+                          : <span style={{ fontSize: 11, color: 'var(--muted)' }}>—</span>}</td>
+                        <td style={tdSt}>
+                          <div style={{ fontWeight: 700 }}>{it.part_name || '—'}</div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{[it.part_no, it.mat_no, it.model].filter(Boolean).join(' · ')}</div>
+                          {it.src_bin_id && <div style={{ fontSize: 11, color: 'var(--red)' }}>{tr('🔴 ดึงจากถังแดง')}</div>}
+                        </td>
+                        <td style={tdSt}>{it.code || '—'}</td>
+                        <td style={{ ...tdSt, fontWeight: 800, color: 'var(--red)' }}>{Number(it.qty || 0).toLocaleString()}</td>
+                        <td style={tdSt}>{it.confirm_qty ?? '—'}</td>
+                        <td style={tdSt}>{mLbl[it.m_cause] ? tr(mLbl[it.m_cause]) : (it.m_cause || '—')}</td>
+                        <td style={tdSt}>{stLbl[it.stage] ? tr(stLbl[it.stage]) : (it.stage || '—')}</td>
+                        <td style={tdSt}>{it.defect_codes || '—'}</td>
+                      </tr>
+                    ))}
+                    {its.length === 0 && <tr><td colSpan={9} style={{ ...tdSt, color: 'var(--muted)', textAlign: 'center' }}>{tr('ใบนี้ยังไม่มีรายการ')}</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </>);
+          })()}
+        </Modal>
+      )}
+
       {editor && (
-        <Modal title={editor.report.id ? `✏️ แก้ใบ ${editor.report.doc_no || ''}` : '➕ เปิดใบรายงานของเสียใหม่'} onClose={closeEditor} width={1180}>
+        <Modal title={editor.report.id ? `✏️ ${tr("แก้ใบ")} ${editor.report.doc_no || ''}` : tr("➕ เปิดใบรายงานของเสียใหม่")} onClose={closeEditor} width={1180}>
+          {/* 🪜 ถึงขั้นไหน — กฎ scrapReportFlow() (utils/stepFlow.js) · UI §6.30 */}
+          {editor.report.id && (() => { const f = scrapReportFlow(editor.report); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
           {/* หัวใบ */}
           <div className="sr-hgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
-            <Field label="วันที่"><input type="date" style={inputSt} value={editor.report.report_date} onChange={e => setRep({ report_date: e.target.value })} /></Field>
-            <Field label="ไลน์ *">
+            <Field label={tr('วันที่')}><input type="date" style={inputSt} value={editor.report.report_date} onChange={e => setRep({ report_date: e.target.value })} /></Field>
+            <Field label={tr('ไลน์ *')}>
               {/* 2026-09-07 อ่านทะเบียนไลน์ผ่าน <LineSelect> — เลือกไลน์แล้ว "ส่วน" เติมจาก production_lines.section อัตโนมัติ */}
-              <LineSelect lines={lines} value={editor.report.line_name} style={inputSt} placeholder="— เลือกไลน์ —"
+              <LineSelect lines={lines} value={editor.report.line_name} style={inputSt} placeholder={tr('— เลือกไลน์ —')}
                 onChange={v => { const ln = allLines.find(l => l.name === v); setRep({ line_name: v, ...(ln?.section ? { section: ln.section } : {}) }); }} />
             </Field>
             {/* 2026-09-07 แผนก = <select> จากผังองค์กร (cascade จากส่วน) · ค่าเดิมที่ไม่อยู่ในผังยังโชว์ ไม่หายเงียบ */}
-            <Field label="แผนก">
+            <Field label={tr('แผนก')}>
               <select style={inputSt} value={editor.report.dept || ''} onChange={e => setRep({ dept: e.target.value })}>
                 <option value="">—</option>
-                {editor.report.dept && !deptsOf(editor.report.section).includes(editor.report.dept) && <option value={editor.report.dept}>{editor.report.dept} ⚠ ไม่มีในผัง</option>}
-                {deptsOf(editor.report.section).map(d => <option key={d} value={d}>{d}</option>)}
+                {editor.report.dept && !deptsOf(editor.report.section).includes(editor.report.dept) && <option value={editor.report.dept}>{editor.report.dept} {tr('⚠ ไม่มีในผัง')}</option>}
+                {deptsOf(editor.report.section).map(d => <option key={d} value={d}>{tr(d)}</option>)}
               </select>
             </Field>
             {/* 2026-09-07 ส่วน = auto จากไลน์ (อ่านอย่างเดียวเมื่อไลน์มี section) · ไลน์ไม่มี section → เลือกจากผังองค์กร */}
-            <Field label="ส่วน">
+            <Field label={tr('ส่วน')}>
               {(() => {
                 const lnSec = allLines.find(l => l.name === editor.report.line_name)?.section || '';
                 return (
                   <select style={inputSt} value={editor.report.section || ''} disabled={!!lnSec}
                     onChange={e => setRep({ section: e.target.value, dept: '' })}>
                     <option value="">—</option>
-                    {editor.report.section && !orgSections.includes(editor.report.section) && <option value={editor.report.section}>{editor.report.section}</option>}
-                    {orgSections.map(sec => <option key={sec} value={sec}>{sec}</option>)}
+                    {editor.report.section && !orgSections.includes(editor.report.section) && <option value={editor.report.section}>{tr(editor.report.section)}</option>}
+                    {orgSections.map(sec => <option key={sec} value={sec}>{tr(sec)}</option>)}
                   </select>
                 );
               })()}
@@ -876,13 +1012,13 @@ export default function ScrapReport() {
             <Field label="Storage Location">
               <StorageLocSelect value={editor.report.storage_location || ''} inputStyle={inputSt} history={storageHist} onChange={({ code }) => setRep({ storage_location: code })} />
             </Field>
-            <Field label="ประเภทชิ้นงาน (หัวฟอร์ม)" span3>
+            <Field label={tr('ประเภทชิ้นงาน (หัวฟอร์ม)')} span3>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 6 }}>
                 {CAT_OPTS.map(([v, l]) => (
                   <label key={v} style={{ fontSize: 12.5, display: 'flex', gap: 4, alignItems: 'center', cursor: 'pointer' }}>
                     <input type="checkbox" style={{ width: 'auto' }} checked={(editor.report.product_categories || []).includes(v)}
                       onChange={e => setRep({ product_categories: e.target.checked ? [...(editor.report.product_categories || []), v] : (editor.report.product_categories || []).filter(x => x !== v) })} />
-                    {l}
+                    {tr(l)}
                   </label>
                 ))}
               </div>
@@ -891,24 +1027,24 @@ export default function ScrapReport() {
 
           {/* toolbar รายการ */}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-            <div style={{ fontWeight: 800, fontSize: 13.5 }}>รายการของเสีย ({editor.items.length})</div>
+            <div style={{ fontWeight: 800, fontSize: 13.5 }}>{tr('รายการของเสีย (')}{editor.items.length})</div>
             <div style={{ flex: 1 }} />
             {/* 🔴 ทางที่ WI บังคับ (§5.5) — วางก่อน "ดึงจาก Daily Report" ให้เป็นทางหลักที่ตาเห็นก่อน */}
             <button style={btnSt('#e05252')} onClick={pullFromRedBins}
-              title="ดึงรายการตามแท็กแดง (ถังแดง) ของไลน์+วันนี้ ที่ยังไม่เคยออกใบ — ทางที่ WI-PD3-069 §5.5 กำหนด">
-              ⤵ ดึงจากถังแดง
+              title={tr('ดึงรายการตามแท็กแดง (ถังแดง) ของไลน์+วันนี้ ที่ยังไม่เคยออกใบ — ทางที่ WI-PD3-069 §5.5 กำหนด')}>
+              {tr('⤵ ดึงจากถังแดง')}
             </button>
-            <button style={btnSt('var(--blue)')} onClick={pullFromDefectLogs}>⤵ ดึงจาก Daily Report</button>
+            <button style={btnSt('var(--blue)')} onClick={pullFromDefectLogs}>{tr('⤵ ดึงจาก Daily Report')}</button>
             {/* ทางที่ 2: ของที่ QA เบิกไปทดสอบแบบทำลาย (ใบ FM-STO-003) — 2026-08-24 */}
-            <button style={btnSt('var(--blue)')} onClick={openReqPicker}>⤵ ดึงจากใบเบิก QA</button>
+            <button style={btnSt('var(--blue)')} onClick={openReqPicker}>{tr('⤵ ดึงจากใบเบิก QA')}</button>
             {opScan.opRowsCount > 0 && (
               <button style={btnSt('var(--amber)')} onClick={() => explodeOpItems(editor.items)}
-                title="แทนแถวของขั้นตอนด้วยวัตถุดิบ/พาร์ทที่ใส่เข้าไปจนถึงขั้นนั้น — เลขที่สโตร์ตัด SAP ได้จริง">
-                ระเบิดขั้นตอน ({opScan.opRowsCount})
+                title={tr('แทนแถวของขั้นตอนด้วยวัตถุดิบ/พาร์ทที่ใส่เข้าไปจนถึงขั้นนั้น — เลขที่สโตร์ตัด SAP ได้จริง')}>
+                {tr('ระเบิดขั้นตอน (')}{opScan.opRowsCount})
               </button>
             )}
-            <button style={ghostBtn} onClick={() => { setSapPicker({ addSource: true }); setSapSearch(''); }}>เพิ่มจาก SAP/BOM</button>
-            <button style={ghostBtn} onClick={() => addItem('sub')}>+ พาร์ทย่อย (กรอกเอง)</button>
+            <button style={ghostBtn} onClick={() => { setSapPicker({ addSource: true }); setSapSearch(''); }}>{tr('เพิ่มจาก SAP/BOM')}</button>
+            <button style={ghostBtn} onClick={() => addItem('sub')}>{tr('+ พาร์ทย่อย (กรอกเอง)')}</button>
           </div>
 
           {/* ⚠️ แถบเตือน "เลขนี้ SAP ตัดไม่ได้" — ห้ามซ่อน (ใบของเสียที่ตัดสต๊อกไม่ได้ = งานค้างของสโตร์)
@@ -920,13 +1056,12 @@ export default function ScrapReport() {
               border: `1px solid ${opScan.blocked.length ? 'var(--red-line)' : 'var(--amber-line)'}`,
               color: opScan.blocked.length ? 'var(--red)' : 'var(--amber)',
             }}>
-              <b>{opScan.opRowsCount} รายการเป็น "ขั้นตอน (OP)" ไม่ใช่เลข SAP</b> — ชิ้นงานยังไม่สมบูรณ์
-              จึงตัดตัวมันเองไม่ได้ ต้องตัดวัตถุดิบ/พาร์ทที่ใส่เข้าไปจนถึงขั้นนั้นแทน
-              {opScan.ready.length > 0 && <> · กด <b>ระเบิดขั้นตอน</b> เพื่อแปลงให้อัตโนมัติ</>}
+              <b>{opScan.opRowsCount} {tr("รายการเป็น \"ขั้นตอน (OP)\" ไม่ใช่เลข")} SAP</b> — {tr("ชิ้นงานยังไม่สมบูรณ์ จึงตัดตัวมันเองไม่ได้ ต้องตัดวัตถุดิบ/พาร์ทที่ใส่เข้าไปจนถึงขั้นนั้นแทน")}
+              {opScan.ready.length > 0 && <> {tr('· กด')} <b>{tr('ระเบิดขั้นตอน')}</b> {tr('เพื่อแปลงให้อัตโนมัติ')}</>}
               {opScan.blocked.length > 0 && (
                 <div style={{ marginTop: 4 }}>
-                  ⛔ ยังไม่ได้ผูกสูตรว่าขั้นนี้กินอะไร: <b>{[...new Set(opScan.blocked.map(b => b.item.mat_no))].join(' · ')}</b>
-                  {' '}— ไปตั้งที่ <a href="/products?tab=bom" style={{ color: 'inherit', fontWeight: 800 }}>/products → แท็บ BOM</a> (เลือกแถวที่ติดป้าย 🔩 ขั้นตอน) แล้วกลับมากดระเบิด
+                  ⛔ {tr("ยังไม่ได้ผูกสูตรว่าขั้นนี้กินอะไร")}: <b>{[...new Set(opScan.blocked.map(b => b.item.mat_no))].join(' · ')}</b>
+                  {' '}{tr('— ไปตั้งที่')} <a href="/products?tab=bom" style={{ color: 'inherit', fontWeight: 800 }}>{tr('/products → แท็บ BOM')}</a> ({tr("เลือกแถวที่ติดป้าย 🔩 ขั้นตอน) แล้วกลับมากดระเบิด")}
                 </div>
               )}
             </div>
@@ -937,21 +1072,21 @@ export default function ScrapReport() {
           <div className="sr-items-box" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
             <table className="sr-items" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1050 }}>
               <thead><tr>
-                <th style={thSt}>#</th><th style={thSt}>ที่มา</th><th style={thSt}>PART NO.</th><th style={thSt}>PART NAME</th>
+                <th style={thSt}>#</th><th style={thSt}>{tr('ที่มา')}</th><th style={thSt}>PART NO.</th><th style={thSt}>PART NAME</th>
                 <th style={thSt}>MAT SAP</th><th style={thSt}>MODEL</th><th style={thSt}>CODE</th><th style={thSt}>BOM</th>
-                <th style={thSt}>Q'TY</th><th style={thSt}>สาเหตุ</th><th style={thSt}>ช่วง</th><th style={thSt}>ยืนยัน</th>
-                <th style={thSt}>รหัสงานเสีย</th><th style={thSt} title="รูปหลักฐานของเสีย">📷</th><th style={thSt}></th>
+                <th style={thSt}>Q'TY</th><th style={thSt}>{tr('สาเหตุ')}</th><th style={thSt}>{tr('ช่วง')}</th><th style={thSt}>{tr('ยืนยัน')}</th>
+                <th style={thSt}>{tr('รหัสงานเสีย')}</th><th style={thSt} title={tr('รูปหลักฐานของเสีย')}>📷</th><th style={thSt}></th>
               </tr></thead>
               <tbody>
                 {editor.items.map((it, i) => (
                   <tr key={it._key}>
                     <td style={tdSt} data-l="#" className="sr-c sr-no">{i + 1}
-                      {it.src_defect_from_logs && <span title="ดึงจาก Daily Report" style={{ marginLeft: 3, fontSize: 11, color: 'var(--blue)' }}>⤵</span>}
-                      {it.src_request_item_id && <span title="ดึงจากใบเบิก QA (ทดสอบแบบทำลาย)" style={{ marginLeft: 3, fontSize: 11, color: 'var(--blue)' }}>📦</span>}
-                      {it.src_bin_id && <span title="ดึงจากถังแดง (แท็กแดง) — WI-PD3-069 §5.5" style={{ marginLeft: 3, fontSize: 11, color: '#e05252' }}>🔴</span>}
-                      {opInfoOf(it.mat_no, explodeCtx.opMap) && <span title="ขั้นตอน (OP) — เลขนี้ไม่มีใน SAP ตัดสต๊อกไม่ได้ ต้องระเบิดเป็นวัตถุดิบก่อน" style={{ marginLeft: 3, fontSize: 11, color: 'var(--red)' }}>🔩</span>}
-                      {it.src_op_mat && <span title={`ระเบิดมาจากขั้น ${it.src_op_mat}`} style={{ marginLeft: 3, fontSize: 11, color: 'var(--amber)' }}>🧩</span>}</td>
-                    <td style={tdSt} data-l="ที่มา" className="sr-c sr-src"><span style={{ fontSize: 11, fontWeight: 700, color: it.source === 'sub' ? 'var(--amber)' : 'var(--blue)' }}>{it.source === 'sub' ? 'ย่อย' : 'หลัก'}</span></td>
+                      {it.src_defect_from_logs && <span title={tr('ดึงจาก Daily Report')} style={{ marginLeft: 3, fontSize: 11, color: 'var(--blue)' }}>⤵</span>}
+                      {it.src_request_item_id && <span title={tr('ดึงจากใบเบิก QA (ทดสอบแบบทำลาย)')} style={{ marginLeft: 3, fontSize: 11, color: 'var(--blue)' }}>📦</span>}
+                      {it.src_bin_id && <span title={tr('ดึงจากถังแดง (แท็กแดง) — WI-PD3-069 §5.5')} style={{ marginLeft: 3, fontSize: 11, color: '#e05252' }}>🔴</span>}
+                      {opInfoOf(it.mat_no, explodeCtx.opMap) && <span title={tr('ขั้นตอน (OP) — เลขนี้ไม่มีใน SAP ตัดสต๊อกไม่ได้ ต้องระเบิดเป็นวัตถุดิบก่อน')} style={{ marginLeft: 3, fontSize: 11, color: 'var(--red)' }}>🔩</span>}
+                      {it.src_op_mat && <span title={`${tr("ระเบิดมาจากขั้น")} ${it.src_op_mat}`} style={{ marginLeft: 3, fontSize: 11, color: 'var(--amber)' }}>🧩</span>}</td>
+                    <td style={tdSt} data-l="ที่มา" className="sr-c sr-src"><span style={{ fontSize: 11, fontWeight: 700, color: it.source === 'sub' ? 'var(--amber)' : 'var(--blue)' }}>{it.source === 'sub' ? tr('ย่อย') : tr('หลัก')}</span></td>
                     {/* 2026-09-07 MAT SAP = <ProductSelect> (Product Master ∪ BOM/parts_master) · ตรงทะเบียน → part_no/part_name ล็อกตามทะเบียน
                         allowFree เพราะบางพาร์ทใน master กรอกเลขเครื่องแทนเลขพาร์ท (badMaster) — ยังต้องพิมพ์เองได้พร้อมป้าย */}
                     {(() => {
@@ -959,18 +1094,18 @@ export default function ScrapReport() {
                       const lockNo = !!(so && so.part_no && !so.badMaster);
                       const lockName = !!(so && so.part_name);
                       return (<>
-                        <td style={tdSt} data-l="PART NO." className="sr-c"><input style={{ ...inputSt, width: 120, padding: '5px 7px', opacity: lockNo ? 0.75 : 1 }} value={it.part_no} readOnly={lockNo} title={lockNo ? 'ตามทะเบียน — ล้าง MAT SAP เพื่อแก้เอง' : ''} onChange={e => setItem(it._key, { part_no: e.target.value })} /></td>
-                        <td style={tdSt} data-l="PART NAME" className="sr-c sr-pname"><input style={{ ...inputSt, width: 150, padding: '5px 7px', opacity: lockName ? 0.75 : 1 }} value={it.part_name} readOnly={lockName} title={lockName ? 'ตามทะเบียน — ล้าง MAT SAP เพื่อแก้เอง' : ''} onChange={e => setItem(it._key, { part_name: e.target.value })} /></td>
+                        <td style={tdSt} data-l="PART NO." className="sr-c"><input style={{ ...inputSt, width: 120, padding: '5px 7px', opacity: lockNo ? 0.75 : 1 }} value={it.part_no} readOnly={lockNo} title={lockNo ? tr('ตามทะเบียน — ล้าง MAT SAP เพื่อแก้เอง') : ''} onChange={e => setItem(it._key, { part_no: e.target.value })} /></td>
+                        <td style={tdSt} data-l="PART NAME" className="sr-c sr-pname"><input style={{ ...inputSt, width: 150, padding: '5px 7px', opacity: lockName ? 0.75 : 1 }} value={it.part_name} readOnly={lockName} title={lockName ? tr('ตามทะเบียน — ล้าง MAT SAP เพื่อแก้เอง') : ''} onChange={e => setItem(it._key, { part_name: e.target.value })} /></td>
                         <td style={tdSt} data-l="MAT SAP" className="sr-c sr-full">
                           <div style={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
                             <ProductSelect value={it.mat_no} extraOptions={sapExtra} history={itemMatHist} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined}
-                              allowFree freeHint="พาร์ทที่ไม่อยู่ในทะเบียน / master กรอกเลขเครื่อง" placeholder="MAT SAP"
+                              allowFree freeHint={tr("พาร์ทที่ไม่อยู่ในทะเบียน / master กรอกเลขเครื่อง")} placeholder="MAT SAP"
                               style={{ width: 150 }} inputStyle={{ padding: '5px 26px 5px 7px', fontSize: 12 }}
                               onChange={r => pickSapForItem(it._key, r)} />
-                            <button style={{ ...ghostBtn, padding: '4px 6px' }} title="เลือกจาก SAP/BOM" onClick={() => { setSapPicker({ itemKey: it._key }); setSapSearch(''); }}>🔍</button>
+                            <button style={{ ...ghostBtn, padding: '4px 6px' }} title={tr('เลือกจาก SAP/BOM')} onClick={() => { setSapPicker({ itemKey: it._key }); setSapSearch(''); }}>🔍</button>
                             {opInfoOf(it.mat_no, explodeCtx.opMap) && (
                               <button style={{ ...ghostBtn, padding: '4px 6px', borderColor: 'var(--amber-line)', color: 'var(--amber)' }}
-                                title="ระเบิดขั้นนี้เป็นวัตถุดิบ/พาร์ทที่ใส่เข้าไป (เลขที่ตัด SAP ได้)"
+                                title={tr('ระเบิดขั้นนี้เป็นวัตถุดิบ/พาร์ทที่ใส่เข้าไป (เลขที่ตัด SAP ได้)')}
                                 onClick={() => explodeOpItems(editor.items, it._key)}>🧩</button>
                             )}
                           </div>
@@ -980,7 +1115,7 @@ export default function ScrapReport() {
                     <td style={tdSt} data-l="MODEL" className="sr-c"><input style={{ ...inputSt, width: 66, padding: '5px 7px' }} value={it.model} onChange={e => setItem(it._key, { model: e.target.value })} /></td>
                     <td style={tdSt} data-l="CODE" className="sr-c">
                       <select style={{ ...inputSt, width: 60, padding: '5px 4px' }} value={it.code} onChange={e => setItem(it._key, { code: e.target.value })}>
-                        <option value="">—</option>{CODE_OPTS.map(([v]) => <option key={v} value={v}>{v}</option>)}
+                        <option value="">—</option>{CODE_OPTS.map(([v]) => <option key={v} value={v}>{tr(v)}</option>)}
                       </select>
                     </td>
                     <td style={tdSt} data-l="BOM" className="sr-c"><input style={{ ...inputSt, width: 60, padding: '5px 7px' }} value={it.bom_ref} onChange={e => setItem(it._key, { bom_ref: e.target.value })} /></td>
@@ -994,18 +1129,18 @@ export default function ScrapReport() {
                     </td>
                     <td style={tdSt} data-l="สาเหตุ" className="sr-c">
                       <select style={{ ...inputSt, width: 90, padding: '5px 4px' }} value={it.m_cause} onChange={e => setItem(it._key, { m_cause: e.target.value })}>
-                        <option value="">—</option>{M_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        <option value="">—</option>{M_OPTS.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
                       </select>
                     </td>
                     <td style={tdSt} data-l="ช่วง" className="sr-c">
                       <select style={{ ...inputSt, width: 96, padding: '5px 4px' }} value={it.stage} onChange={e => setItem(it._key, { stage: e.target.value })}>
-                        {STAGE_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        {STAGE_OPTS.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
                       </select>
                     </td>
                     <td style={tdSt} data-l="ยืนยัน" className="sr-c sr-big"><input type="number" style={{ ...inputSt, width: 64, padding: '5px 7px' }} value={it.confirm_qty} onChange={e => setItem(it._key, { confirm_qty: e.target.value })} /></td>
                     <td style={tdSt} data-l="รหัสงานเสีย" className="sr-c sr-dcode">
                       <button style={{ ...ghostBtn, padding: '5px 8px', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} onClick={() => setDefectPicker(it._key)}>
-                        {it.defect_codes || '+ เลือก'}
+                        {it.defect_codes || tr('+ เลือก')}
                       </button>
                     </td>
                     {/* 📷 รูปหลักฐาน — แถวที่ดึงจากถังแดงจะมีรูปติดมาเอง (found_img ของแท็กแดง)
@@ -1014,20 +1149,20 @@ export default function ScrapReport() {
                       {(it.defect_img || it._imgFile) ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                           <img src={it._imgFile ? URL.createObjectURL(it._imgFile) : it.defect_img}
-                            alt="รูปของเสีย" loading="lazy" title={it._imgFile ? 'ยังไม่ได้อัปโหลด — จะอัปตอนกดบันทึกใบ' : 'กดเพื่อเปลี่ยน/ดูรูป'}
+                            alt={tr("รูปของเสีย")} loading="lazy" title={it._imgFile ? tr('ยังไม่ได้อัปโหลด — จะอัปตอนกดบันทึกใบ') : tr('กดเพื่อเปลี่ยน/ดูรูป')}
                             onClick={() => setPhotoItem(it._key)}
                             style={{ height: 30, width: 40, objectFit: 'cover', borderRadius: 4, cursor: 'pointer',
                               border: `1px solid ${it._imgFile ? 'var(--amber)' : 'var(--border)'}` }} />
                         </div>
                       ) : (
-                        <button style={{ ...ghostBtn, padding: '4px 7px', opacity: 0.7 }} title="แนบรูปของเสีย (ไม่บังคับ)"
+                        <button style={{ ...ghostBtn, padding: '4px 7px', opacity: 0.7 }} title={tr('แนบรูปของเสีย (ไม่บังคับ)')}
                           onClick={() => setPhotoItem(it._key)}>📎</button>
                       )}
                     </td>
-                    <td style={tdSt} data-l="" className="sr-c sr-del"><DeleteButton onClick={() => delItem(it._key)} title="ลบ" /></td>
+                    <td style={tdSt} data-l="" className="sr-c sr-del"><DeleteButton onClick={() => delItem(it._key)} title={tr('ลบ')} /></td>
                   </tr>
                 ))}
-                {editor.items.length === 0 && <tr><td style={tdSt} colSpan={15}><span style={{ color: 'var(--muted)' }}>ยังไม่มีรายการ — กด "ดึงจาก Daily Report" หรือ "เพิ่มจาก SAP/BOM"</span></td></tr>}
+                {editor.items.length === 0 && <tr><td style={tdSt} colSpan={15}><span style={{ color: 'var(--muted)' }}>{tr("ยังไม่มีรายการ — กด \"ดึงจาก Daily Report\" หรือ \"เพิ่มจาก")} SAP/BOM"</span></td></tr>}
               </tbody>
               {editor.items.length > 0 && (
                 <tfoot><tr>
@@ -1043,54 +1178,54 @@ export default function ScrapReport() {
 
           {/* สายอนุมัติ — 2026-09-07 เลือกคนจาก profiles ผ่าน <PersonSelect> (role ที่ตรงช่องขึ้นก่อน · เก็บชื่อ snapshot เหมือนเดิม — ตาราง DR) */}
           <div className="sr-sgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginTop: 14 }}>
-            <Field label="ผู้ตรวจสอบ (QC)"><PersonSelect value={editor.report.inspector_name || ''} roles={['qa']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={inspectorHist} inputStyle={inputSt} onChange={({ name }) => setRep({ inspector_name: name })} /></Field>
-            <Field label="ผู้ขออนุมัติ (หัวหน้าแผนก)"><PersonSelect value={editor.report.requester_name || ''} roles={['supervisor', 'leader']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={requesterHist} inputStyle={inputSt} onChange={({ name }) => setRep({ requester_name: name })} /></Field>
-            <Field label="ผู้อนุมัติ (ผจก. QA/QC)"><PersonSelect value={editor.report.approver_qa_name || ''} roles={['qa', 'manager']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={approverQaHist} inputStyle={inputSt} onChange={({ name }) => setRep({ approver_qa_name: name })} /></Field>
-            <Field label="ผู้อนุมัติ (ผจก.ผลิต)"><PersonSelect value={editor.report.approver_pd_name || ''} roles={['manager']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={approverPdHist} inputStyle={inputSt} onChange={({ name }) => setRep({ approver_pd_name: name })} /></Field>
-            <Field label="ผู้อนุมัติ (ผจก.ทั่วไป)"><PersonSelect value={editor.report.approver_gm_name || ''} roles={['manager', 'admin']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={approverGmHist} inputStyle={inputSt} onChange={({ name }) => setRep({ approver_gm_name: name })} /></Field>
-            <Field label="สถานะ">
+            <Field label={tr('ผู้ตรวจสอบ (QC)')}><PersonSelect value={editor.report.inspector_name || ''} roles={['qa']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={inspectorHist} inputStyle={inputSt} onChange={({ name }) => setRep({ inspector_name: name })} /></Field>
+            <Field label={tr('ผู้ขออนุมัติ (หัวหน้าแผนก)')}><PersonSelect value={editor.report.requester_name || ''} roles={['supervisor', 'leader']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={requesterHist} inputStyle={inputSt} onChange={({ name }) => setRep({ requester_name: name })} /></Field>
+            <Field label={tr('ผู้อนุมัติ (ผจก. QA/QC)')}><PersonSelect value={editor.report.approver_qa_name || ''} roles={['qa', 'manager']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={approverQaHist} inputStyle={inputSt} onChange={({ name }) => setRep({ approver_qa_name: name })} /></Field>
+            <Field label={tr('ผู้อนุมัติ (ผจก.ผลิต)')}><PersonSelect value={editor.report.approver_pd_name || ''} roles={['manager']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={approverPdHist} inputStyle={inputSt} onChange={({ name }) => setRep({ approver_pd_name: name })} /></Field>
+            <Field label={tr('ผู้อนุมัติ (ผจก.ทั่วไป)')}><PersonSelect value={editor.report.approver_gm_name || ''} roles={['manager', 'admin']} lines={editor.report.line_name ? getLineFamilyNames(allLines, editor.report.line_name) : undefined} history={approverGmHist} inputStyle={inputSt} onChange={({ name }) => setRep({ approver_gm_name: name })} /></Field>
+            <Field label={tr('สถานะ')}>
               <select style={inputSt} value={editor.report.status} onChange={e => setRep({ status: e.target.value })} disabled={!canManage && editor.report.status === 'approved'}>
-                <option value="draft">ร่าง</option><option value="submitted">ส่งอนุมัติ</option>
-                {canManage && <option value="approved">อนุมัติแล้ว</option>}
+                <option value="draft">{tr('ร่าง')}</option><option value="submitted">{tr('ส่งอนุมัติ')}</option>
+                {canManage && <option value="approved">{tr('อนุมัติแล้ว')}</option>}
               </select>
             </Field>
           </div>
 
           <div className={isMobile ? 'sr-foot m-stickfoot' : 'sr-foot'} style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-            <button style={ghostBtn} onClick={closeEditor}>ยกเลิก</button>
-            {canRecord && <button style={btnSt()} onClick={saveReport}>บันทึกใบ</button>}
+            <button style={ghostBtn} onClick={closeEditor}>{tr('ยกเลิก')}</button>
+            {canRecord && <button style={btnSt()} onClick={saveReport}>{tr('บันทึกใบ')}</button>}
           </div>
         </Modal>
       )}
 
       {/* SAP / BOM picker */}
       {sapPicker && (
-        <Modal title="เลือกจาก SAP / BOM" onClose={() => { setSapPicker(null); setSapSearch(''); }} width={520}>
+        <Modal title={tr('เลือกจาก SAP / BOM')} onClose={() => { setSapPicker(null); setSapSearch(''); }} width={520}>
           <input autoFocus style={inputSt} value={sapSearch} onChange={e => setSapSearch(e.target.value)}
-            placeholder={sapOptions === null ? 'กำลังโหลด…' : `พิมพ์ค้นหา MAT SAP / Part No / ชื่อ (${sapOptions.length})`} />
+            placeholder={sapOptions === null ? tr("กำลังโหลด…") : `${tr("พิมพ์ค้นหา MAT SAP / Part No / ชื่อ")} (${sapOptions.length})`} />
           <div style={{ marginTop: 10, maxHeight: 340, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {sapMatches.map((o, i) => (
-              <button key={i} onClick={() => applySap(o)} style={{ textAlign: 'left', padding: '8px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', color: o.source === 'sub' ? 'var(--amber)' : 'var(--blue)', background: o.source === 'sub' ? 'var(--amber)1f' : 'var(--blue)1f' }}>{o.source === 'sub' ? 'ย่อย' : 'หลัก'}</span>
+              <button key={i} onClick={() => applySap(o)} style={{ textAlign: 'left', padding: '8px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--card-surf)', border: '1px solid var(--border)', display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', color: o.source === 'sub' ? 'var(--amber)' : 'var(--blue)', background: o.source === 'sub' ? 'var(--amber)1f' : 'var(--blue)1f' }}>{o.source === 'sub' ? tr('ย่อย') : tr('หลัก')}</span>
                 <div style={{ minWidth: 0 }}>
                   {/* ลำดับ Part No. → ชื่องาน → MAT (UI §6.21) */}
                   <div style={{ fontSize: 12.5, fontWeight: 700 }}>{o.part_no || o.part_name || o.mat_no} <span style={{ fontWeight: 500, color: 'var(--text2)' }}>{o.part_no ? o.part_name : ''}{o.mat_no ? ` · MAT ${o.mat_no}` : ''}</span></div>
                   {o.line_name && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{o.line_name}</div>}
-                  {o.badMaster && <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}>⚠ Master กรอกเลขพาร์ทเป็นหมายเลขเครื่อง "{o.badMaster}" — ต้องกรอก PART NO. เอง</div>}
+                  {o.badMaster && <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}>⚠ Master {tr("กรอกเลขพาร์ทเป็นหมายเลขเครื่อง")} "{o.badMaster}" — {tr("ต้องกรอก PART NO. เอง")}</div>}
                 </div>
               </button>
             ))}
-            {sapSearch.trim().length >= 2 && sapMatches.length === 0 && sapOptions && <div style={{ fontSize: 12, color: 'var(--muted)', padding: 8 }}>ไม่พบ</div>}
+            {sapSearch.trim().length >= 2 && sapMatches.length === 0 && sapOptions && <div style={{ fontSize: 12, color: 'var(--muted)', padding: 8 }}>{tr('ไม่พบ')}</div>}
           </div>
         </Modal>
       )}
 
       {/* ใบเบิก QA — เลือกใบที่จะดึงของเข้าใบรายงานของเสีย (2026-08-24) */}
       {reqPicker && (
-        <Modal title="เลือกใบเบิกทดสอบ (FM-STO-003)" onClose={() => setReqPicker(null)} width={640}>
+        <Modal title={tr('เลือกใบเบิกทดสอบ (FM-STO-003)')} onClose={() => setReqPicker(null)} width={640}>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8, lineHeight: 1.6 }}>
-            แสดงเฉพาะใบที่<b>อนุมัติแล้ว</b>ขึ้นไป · ใบของไลน์ “{editor.report.line_name || '—'}” ขึ้นก่อน<br />
-            จำนวนที่ดึงใช้ <b>จำนวนที่จ่ายจริง</b> ก่อน ไม่มีค่อยใช้จำนวนที่ขอเบิก · รายการที่ดึงไปแล้วจะไม่ซ้ำ
+            {tr("แสดงเฉพาะใบที่")}<b>{tr('อนุมัติแล้ว')}</b>{tr('ขึ้นไป · ใบของไลน์ “')}{editor.report.line_name || '—'}{tr('” ขึ้นก่อน')}<br />
+            {tr("จำนวนที่ดึงใช้")} <b>{tr('จำนวนที่จ่ายจริง')}</b> {tr("ก่อน ไม่มีค่อยใช้จำนวนที่ขอเบิก · รายการที่ดึงไปแล้วจะไม่ซ้ำ")}
           </div>
           <div style={{ maxHeight: 380, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {reqPicker.map(r => {
@@ -1099,12 +1234,12 @@ export default function ScrapReport() {
               return (
                 <button key={r.id} onClick={() => applyRequest(r)} style={{
                   textAlign: 'left', padding: '8px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                  background: 'var(--card)', border: `1px solid ${mine ? 'var(--blue)' : 'var(--border)'}`,
+                  background: 'var(--card-surf)', border: `1px solid ${mine ? 'var(--blue)' : 'var(--border)'}`,
                 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 700 }}>
-                    {r.doc_no || '(ไม่มีเลขที่)'}
-                    <span style={{ color: st.color, fontWeight: 700, marginLeft: 8, fontSize: 11.5 }}>{st.label}</span>
-                    {mine && <span style={{ color: 'var(--blue)', marginLeft: 6, fontSize: 11 }}>· ไลน์นี้</span>}
+                    {r.doc_no || tr("(ไม่มีเลขที่)")}
+                    <span style={{ color: st.color, fontWeight: 700, marginLeft: 8, fontSize: 11.5 }}>{tr(st.label)}</span>
+                    {mine && <span style={{ color: 'var(--blue)', marginLeft: 6, fontSize: 11 }}>{tr('· ไลน์นี้')}</span>}
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>
                     {r.request_date} · {KIND_LABEL[r.kind] || r.kind} · {r.requester_dept || '—'}
@@ -1134,21 +1269,20 @@ export default function ScrapReport() {
         if (!it) return null;
         const fromBin = !!it.src_bin_id;
         return (
-          <Modal title={`รูปของเสีย — ${it.part_name || it.mat_no || 'รายการที่เลือก'}`} onClose={() => setPhotoItem(null)} width={460}>
+          <Modal title={`${tr("รูปของเสีย")} — ${it.part_name || it.mat_no || tr('รายการที่เลือก')}`} onClose={() => setPhotoItem(null)} width={460}>
             <div style={{ padding: 16 }}>
               {fromBin && (
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 10 }}>
-                  🔴 รายการนี้ดึงมาจากแท็กแดง — รูปที่เห็นคือรูปตอนลงถัง เปลี่ยนที่นี่จะมีผลเฉพาะใบนี้
-                  (ไม่ย้อนกลับไปแก้ใบถัง)
+                  🔴 {tr("รายการนี้ดึงมาจากแท็กแดง — รูปที่เห็นคือรูปตอนลงถัง เปลี่ยนที่นี่จะมีผลเฉพาะใบนี้ (ไม่ย้อนกลับไปแก้ใบถัง")})
                 </div>
               )}
               <QualityPhotoField
-                label="รูปหลักฐาน" hint="ไม่บังคับ"
+                label={tr('รูปหลักฐาน')} hint={tr('ไม่บังคับ')}
                 url={it.defect_img || null} file={it._imgFile || null}
                 onPick={(f) => setItem(photoItem, f ? { _imgFile: f } : { _imgFile: null, defect_img: null })}
               />
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-                <button style={{ ...ghostBtn, padding: '7px 16px' }} onClick={() => setPhotoItem(null)}>ปิด</button>
+                <button style={{ ...ghostBtn, padding: '7px 16px' }} onClick={() => setPhotoItem(null)}>{tr('ปิด')}</button>
               </div>
             </div>
           </Modal>
@@ -1181,23 +1315,23 @@ function DefectPicker({ types, value, onClose, onSave }) {
         {list.map(t => (
           <label key={t.code} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '3px 5px', borderRadius: 'var(--r-md)', background: sel.has(t.code) ? 'var(--accent-dim)' : 'transparent' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={sel.has(t.code)} onChange={() => toggle(t.code)} />
-            <b style={{ minWidth: 30 }}>{t.code}</b> {t.label}
+            <b style={{ minWidth: 30 }}>{t.code}</b> {tr(t.label)}
           </label>
         ))}
       </div>
     </div>
   );
   return (
-    <Modal title="เลือกรหัสประเภทงานเสีย" onClose={onClose} width={620}>
+    <Modal title={tr('เลือกรหัสประเภทงานเสีย')} onClose={onClose} width={620}>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <Col title="P · กระบวนการผลิต" list={grpP} />
-        <Col title="A · ประกอบ / เชื่อม" list={grpA} />
+        <Col title={tr('P · กระบวนการผลิต')} list={grpP} />
+        <Col title={tr('A · ประกอบ / เชื่อม')} list={grpA} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>เลือก: <b>{[...sel].join(', ') || '—'}</b></div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เลือก:')} <b>{[...sel].join(', ') || '—'}</b></div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button style={ghostBtn} onClick={onClose}>ยกเลิก</button>
-          <button style={btnSt()} onClick={() => onSave([...sel].join(','))}>ตกลง</button>
+          <button style={ghostBtn} onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button style={btnSt()} onClick={() => onSave([...sel].join(','))}>{tr('ตกลง')}</button>
         </div>
       </div>
     </Modal>
@@ -1208,7 +1342,7 @@ function DefectPicker({ types, value, onClose, onSave }) {
 function ItemCount({ reportId }) {
   const [n, setN] = useState(null);
   useEffect(() => { supabaseDR.from('scrap_report_items').select('id', { count: 'exact', head: true }).eq('report_id', reportId).then(({ count }) => setN(count || 0)); }, [reportId]);
-  return <span>{n == null ? '…' : `${n} รายการ`}</span>;
+  return <span>{n == null ? '…' : `${n} ${tr("รายการ")}`}</span>;
 }
 function ScrapSum({ reportId }) {
   const [s, setS] = useState(null);

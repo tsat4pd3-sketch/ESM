@@ -52,6 +52,3 @@ export function operationDisplay(key) {
   const x = operationModesSync().find(o => o.key === key);
   return x ? `${x.icon || ''} ${x.label}`.trim() : key;
 }
-export function traitColor(list, key, fallback = '#6b7280') {
-  return list.find(x => x.key === key)?.color || fallback;
-}

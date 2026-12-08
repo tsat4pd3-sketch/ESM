@@ -34,7 +34,7 @@
 5. แตะหมุด = ไปที่การ์ดจุดนั้น · กดบันทึก
 
 **ที่ต่างกันโดยตั้งใจ = เนื้อในการ์ดเท่านั้น**
-- PM `CheckpointCard` (`PMSetup.jsx`): กลุ่ม Item (เลข `1.3` อัตโนมัติ) · หมวด · วิธีตรวจ · Variable/ค่าวัด/OK-NG/Note · LCL/UCL · ⧉ อีกแกน
+- PM `CheckpointCard` (`src/pages/pmSetup/CheckpointCard.jsx` · แตกจาก `PMSetup.jsx` 07/12): กลุ่ม Item (เลข `1.3` อัตโนมัติ) · หมวด · วิธีตรวจ · Variable/ค่าวัด/OK-NG/Note · LCL/UCL · ⧉ อีกแกน
 - QA `QaPointCard` (`QaPointsEditor.jsx`): เลข balloon ตามแบบ (พิมพ์เอง · ตั้งต้น = ถัดจากตัวล่าสุด `nextBalloonOf`) · Variable/Attribute · LSL/Nominal/USL (พรีวิว `specLabel`) · Rank M/SC (= สีหมุด) · Stage · ความถี่/n · ใช้งาน
 - คัดลอกจุดตรวจทั้งชุด: PM → เครื่องอื่น (+ย้าย/คัดลอกข้ามแผนก) · QA → พาร์ทอื่น (§คัดลอก ข้างล่าง · หลักเดียวกัน)
 

@@ -1,0 +1,94 @@
+# 🏭 ระบบกรุ๊ป (multi-plant) บน INET — ออกแบบ + สถานะ
+
+> เริ่ม 2026-12-07 · คำสั่ง user: *"ลุยทำทั้ง 4 ข้อ เราจะทำบนเว็บใหม่ ให้รองรับทั้งกรุ๊ปได้"*
+> ต่อจาก `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7 (ออกแบบไว้ 20/11 · ตอนนี้ **สั่งลงมือแล้ว เฉพาะบน INET**)
+> ระบบชุดที่ 2 บน INET → `docs/modules/inet-migration.md` · คู่มือขึ้นระบบ → `inet/stack/README.md`
+
+## 1. เป้าหมาย + ทำไม
+
+- **เป้า:** เว็บบน INET เป็นระบบเดียวของทั้งกรุ๊ป — แต่ละโรงงานเห็น/แก้เฉพาะของตัวเอง ·
+  คนที่ถือกิ่งสูงกว่า (ผจก.บริษัท · director SPG เช่น AMF 7 บริษัท) เห็นทุกโรงงานใต้กิ่งตัวเองบนจอเดียว
+- **ทำไมระบบเดียว ไม่แยกฐานต่อโรงงาน:** director ต้องเจาะลงถึงไลน์ได้ · คนข้ามโรงงานใช้บัญชีเดียว ·
+  สูตร KPI ชุดเดียว (`oee.js`) — แยกฐาน = ต้อง ETL รวมยอด + สูตรเพี้ยนต่างฐาน (§7.3 ของเอกสารออกแบบ)
+- **เป้าแรก (การตัดสินของผู้ทำ · user แก้ได้):** นำร่องให้โรงงานที่ 2 ลงงานจริงได้ ⇒ **ความปลอดภัย/การแยกข้อมูลมาก่อนความเร็ว**
+
+## 2. เงื่อนไขบังคับ (user 07/12)
+
+- 🔴 **ระบบเดิม (Render + GitHub + Supabase) ต้องไม่เปลี่ยนเลย**
+- 🔴 โค้ดกรุ๊ปอยู่ใน `main` แต่ทำงานเฉพาะ build ที่ `IS_GROUP` (`src/appPlatform.js`) — Render ไม่ส่ง `VITE_ESM_PLATFORM`
+- 🔴 migration ของกรุ๊ปอยู่ **`inet/migrations/group/`** ลงเฉพาะฐาน INET (ผ่าน Job ดึงไฟล์จาก GitHub) — **ห้ามลง Supabase**
+- 🔴 ทุกจุด: **อ่านของใหม่ก่อน ไม่มีให้ถอยไปของเดิม** · ตัวตัดสินสิทธิ์จริง = RLS ฝั่ง DB ไม่ใช่การซ่อนบนจอ
+- ข้อมูลบน INET = สำเนา TSAT P4 ⇒ เป็น "โรงงานที่ 1" ของระบบกรุ๊ป · ยังห้ามใช้เป็นของจริงจนถึงวันย้าย
+- copy ฐานจาก Supabase มาใหม่ = migration กรุ๊ปหาย ⇒ **ทุกไฟล์ใน `inet/migrations/group/` ต้องรันซ้ำได้ไม่พัง**
+
+## 3. ทางที่พิจารณา (เรื่องกั้นไม่ให้กระทบระบบเดิม)
+
+| | เลือก? | เหตุผล |
+|---|---|---|
+| **ก. สวิตช์ใน `main` (`appPlatform`)** | ✅ user เลือก 07/12 | โค้ดชุดเดียว · INET ได้ของใหม่จากทุก session · วันขึ้นทั้งกรุ๊ป = เปลี่ยนสวิตช์ |
+| ข. branch `group` แยกให้ INET build | ❌ | Render เสี่ยงศูนย์ แต่ `main` เปลี่ยนวันละหลายสิบ commit ⇒ ชนตลอด · รวมทีหลังเป็นก้อนใหญ่เสี่ยงสูง |
+| ค. แยกฐาน/เว็บต่อโรงงาน + ETL รวมยอด | ❌ | ขัดเป้า (director เจาะลงไม่ได้ · หลายบัญชี · สูตรเพี้ยน) — ใช้ได้แค่เป็น sandbox ชั่วคราว |
+
+## 4. แผน (แต่ละขั้นย้อนกลับได้ · ลงเฉพาะ INET) — ลำดับใหม่ A→B→C→D (user 07/12 "เอาลำดับใหม่ ลุยเลย")
+
+> 🔴 **การเห็นโรงงาน มาจาก "โหนดในผังที่คนนั้นถูกผูก" เท่านั้น — ไม่ใช่ role** (user 07/12 แก้ตัวอย่างที่ผิด:
+> *"qa manager เห็นทุกโรงงาน ไม่ถูก"*) · ค่าเริ่มต้น = **โรงงานบ้านโรงงานเดียว** ·
+> เห็นหลายโรงงานได้เฉพาะคนที่ถูกผูกไว้ที่โหนดบริษัท/SPG ชัดๆ (เช่น director AMF ผูกที่โหนด SPG ⇒ เห็น 7 บริษัทใต้กิ่ง)
+> · role ยังเป็น "ชุดสิทธิ์ใช้ระบบ" ตามเดิม (กดปุ่มอะไรได้) **ไม่ขยายกิ่งที่เห็น**
+
+### ขั้น 0 — สวิตช์ + ที่วาง migration + ด่าน ✅ 07/12
+- `src/appPlatform.js` (`PLATFORM`/`IS_GROUP`) · Dockerfile `ARG VITE_ESM_PLATFORM` · BuildConfig `esm-web` ส่ง `group`
+- ด่าน `src/utils/__tests__/appPlatformGate.test.mjs`: Render ไม่ส่งค่า · อ่านค่าที่ไฟล์เดียว · migration กรุ๊ปห้ามอยู่ `supabase/migrations`
+
+### ขั้น A — ปิด DR anon (บน INET) · โค้ด+ไฟล์ ✅ 07/12 · รอรันบน INET
+- **ทางลัดเฉพาะ INET:** Main/DR ใช้ `JWT_SECRET` เดียวกัน ⇒ ใน `IS_GROUP` `supabaseDR` ส่ง access token ของผู้ใช้ที่ login ฝั่ง Main
+  (`accessToken` ใน `src/supabaseClient.js` · กิ่งเท็จ = `{}` ตัวเลือกเดิมเป๊ะ · มีด่านใน `appPlatformGate`)
+- **ไม่ต้องแก้ policy สักตัว** (วัด Supabase DR 07/12: RLS ครบ 197/197 · authenticated มีสิทธิ์ตารางเท่า anon ·
+  policy `TO public` 152 + `TO anon,authenticated` 74) ⇒ แค่ถอนสิทธิ์ anon:
+  `inet/migrations/group/20261207_dr_close_anon_dr.sql` (สำรองสิทธิ์ลง `archive.grp_dr_anon_grants_backup` ก่อน · รันซ้ำได้ ·
+  ด่าน `current_database()='thai_summit_2'`) · ย้อน = `…rollback.sql`
+- 🔴 **ลำดับบน INET:** build `esm-web` แบบ `group` ให้เสร็จ **ก่อน** รันไฟล์ปิด anon — build เก่าส่ง anon = เว็บ INET อ่าน DR ไม่ได้ทันที
+- ยังเหลือ: storage ฝั่ง DR (bucket policy ของ anon) · เครื่องภายนอก (Node-RED/edge ingest) ที่ใช้ anon key ต้องมี key ของตัวเอง
+- ⚠️ ใช้ไม่ได้กับ Supabase เดิม (คนละ secret ต่อ project) — สอดคล้องกับเงื่อนไข "ไม่แตะของเดิม"
+
+### ขั้น B — คอลัมน์โรงงาน + RLS ตามกิ่งผัง (+ claim ใน JWT)
+**ไฟล์ SQL ✅ 08/12 · ผ่านเทส PGlite 30 ข้อ (`inet/migrations/group/tests/test-grp.mjs`) · รอรันบน INET (หลัง login ได้)**
+
+> 🔴 **แก้ได้ = เฉพาะโรงงานที่โหนดอยู่ "ในโรงงาน"** — ผูกเหนือโรงงาน (บริษัท/SPG · ระดับเหนือ GM) = **ดูอย่างเดียว**
+> (user 08/12: *"ระดับสูงกว่า GM ขึ้นไป คงดูอย่างเดียวไม่แก้อะไร"*) · แก้ข้ามโรงงานได้เฉพาะมอบหมาย (`org_assignments`) ที่โหนดในโรงงานนั้น
+
+| ไฟล์ (`inet/migrations/group/`) | ฐาน | ทำอะไร |
+|---|---|---|
+| `20261208a_grp_core_both.sql` | ทั้ง 2 | schema `grp` · ตัวอ่านบัตร `grp.see()/write()/home()` · `grp.default_plant()` · โรงงานเดิม = TSAT-P4 `…2140` (`grp.settings`) |
+| `20261208b_grp_claims_main.sql` | Main | ไต่ผัง `grp.plant_of/plants_under` · `grp.compute(profile)` · hook `grp.access_token_hook` · บัญชีเดิมไม่ผูกโหนด = คน P4 (`grp.profile_home` ครั้งเดียว) · ด่านแก้ผัง/มอบหมาย |
+| `20261208c_grp_plant_scope_both.sql` | ทั้ง 2 | ทุกตาราง public ที่เปิด RLS: คอลัมน์ `plant_node_id` + ด่าน AS RESTRICTIVE 4 ตัว · ทะเบียนกลาง (`grp.shared_tables`) แก้ได้เฉพาะ `grp.is_central()` · วิว = security_invoker |
+| `20261208_grp_plant_scope.rollback_both.sql` | ทั้ง 2 | ถอดด่าน `grp_*` ทั้งหมด · คืนวิวเฉพาะตัวที่เปลี่ยน · คงคอลัมน์ไว้ |
+
+- **บัตรผ่าน** = claim `grp` ใน JWT `{v, home, see[], write[]}` · GoTrue ใส่ตอน login ผ่าน hook · DR อ่านบัตรใบเดียวกัน (secret เดียวกัน)
+  · hook พัง = ใส่ `err` + see ว่าง **ไม่ทำ login ล่ม** · บัตรอายุ 1 ชม. ⇒ ย้ายโหนด/มอบหมายใหม่ มีผลเมื่อ token ต่ออายุ
+- **ไม่มีบัตร** (service_role · cron · token เก่าก่อนเปิด hook) ⇒ เห็น/แก้ผ่าน RLS ไม่ได้ (service_role ข้าม RLS อยู่แล้ว) · แถวใหม่ = P4
+- **ไม่แก้ policy เดิมสักตัว** — ด่านโรงงานซ้อนเป็น AS RESTRICTIVE · ตารางใหม่ในอนาคต: `select grp.scope_table('public.x')`
+- **ลำดับบน INET:** a → b (Main) → a → c (DR) → c (Main) → เปิด env hook ใน esm-auth (บรรทัด comment ใน `esm-stack.yaml`) → login ใหม่
+- 🔴 **ช่องที่ยังรั่ว ต้องไล่ก่อนนำร่อง (ขั้น D):** ฟังก์ชัน SECURITY DEFINER (RPC rollup ฯลฯ — วิ่งด้วยสิทธิ์เจ้าของ ข้ามด่าน) ·
+  materialized view · edge function ที่ใช้ service_role ทำงานแทนคนโรงงาน 2 (แถวจะลง P4) · storage bucket ·
+  unique index ที่หมายถึง "ไม่ซ้ำในโรงงาน" (เช่นชื่อไลน์) ต้องเติม `plant_node_id` · แจ้งเตือนข้ามโรงงาน
+
+### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
+- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
+- ทาง: เพิ่มคอลัมน์ id คู่กับ text เดิม (ฐาน INET) · ตัวอ่านขอบเขตกลาง (`sectionScope`/`writeScope`/`ccScope`/`orgScope`) อ่าน id ก่อน ถอย text
+- แกน CC (`resp_cost_centers` · `ccScope.js`) เป็นรหัสที่ unique ทั้งเครืออยู่แล้ว ⇒ เป็นแกนหลัก · ด่าน `scopeRegistryGate` ต้องผ่าน
+
+### ขั้น D — นำร่องโรงงานที่ 2
+- สร้างโหนด plant ใหม่ใต้บริษัท/SPG ในผัง INET · ไลน์ · พนักงาน · บัญชี
+- ทดสอบการแยกด้วย 3 บัญชี: คนโรงงาน 1 · คนโรงงาน 2 · director ที่โหนด SPG ⇒ ต้องเห็นตรงตามกิ่งทุกจอ + เรียก API ตรงก็ต้องโดน RLS ตัด
+
+## 5. สิ่งที่ยังติด (นอกโค้ด)
+- พอร์ต 5000 ของ INET = pooler โหมด transaction ⇒ storage + realtime ใช้ไม่ได้ · auth/rest แก้ด้วยปิด prepared statement แล้ว (07/12) · รอ INET ให้พอร์ตตรง
+  · 08/12 INET แจ้งเปิด 5002 แล้ว แต่ทดสอบจาก pod: 5000 ต่อได้ทั้ง VIP+3 node · 5002 no response ทุกตัว ⇒ รอ INET เช็ค firewall/HAProxy
+  · slot ของ realtime น่าจะเป็นแบบชั่วคราว (สร้างใหม่เองหลัง failover · รอ INET ยืนยันคอลัมน์ `temporary`) ⇒ ไม่ต้องให้ Patroni sync แต่ **wal2json ต้องมีครบ 3 node**
+- โควต้า project 1 core / 2 GB เต็มตั้งแต่ระบบเดียว ⇒ ขอ INET เพิ่มก่อนนำร่องโรงงานที่ 2
+- login ด้วยรหัสพนักงาน + SSO ออฟฟิศ (§7.3) — ต้องคุย IT กลุ่มก่อน · ไม่อยู่ในขั้น 0–4
+
+## 6. ไม่ทำ / ห้ามทำ
+- ไม่ทำบน Supabase/Render · ไม่ทำ branch แยก · ไม่กรองโรงงานด้วยการซ่อนบนจออย่างเดียว
+- ❌ ล้มเหลวแม้ "ใช้ได้": เว็บเดิมเปลี่ยนแม้พิกเซลเดียว · คนโรงงานหนึ่งเรียก API แล้วได้แถวของอีกโรงงาน

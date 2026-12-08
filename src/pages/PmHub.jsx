@@ -5,6 +5,7 @@ import useTabParam from '../utils/useTabParam';
 import PageHeader from '../components/PageHeader';
 import Page, { Hub } from '../components/Page';
 
+import { tr } from '../utils/i18n';
 /* ── 🔧 ศูนย์ PM — รวม 5 หน้างานซ่อมบำรุงตามแผนเป็นหน้าเดียว (2026-08-26) ──────────────
    ที่มา (feedback หน้างาน): *"หน้าที่เกี่ยวกับ PM 3 หน้า มันควรจะรวมเป็นหน้าเดียวหรือไม่
    เพื่อไม่ต้องกดกลับไปกลับมา เพราะเหมือนจะเป็น workflow ที่ทำงานด้วยกันอยู่แล้ว"*
@@ -32,6 +33,12 @@ const PmForecast    = lazy(() => import('./PmForecast'));
 const PmCoordination = lazy(() => import('./PmCoordination'));
 const PMSetup       = lazy(() => import('./PMSetup'));
 const MaintenanceLevels = lazy(() => import('./MaintenanceLevels'));
+const PmMonthlyReport = lazy(() => import('../components/PmMonthlyReport'));
+const EquipSpc = lazy(() => import('../components/EquipSpcTab'));
+/* 🌡️ สภาพเครื่อง (Condition · 08/12 คำสั่ง user) — ค่าเซนเซอร์จาก Node-RED (อุณหภูมิ/สั่น) แบบแดชบอร์ดที่จัดหน้าใน e-Workflow
+   อ่านอย่างเดียว · จัดหน้า/เกณฑ์สีทำที่ /workflow-designer?tab=dash ที่เดียว (08/12) · ใช้ `?dash=` + `?scale/from/to` ไม่ชน `?tab=` */
+const WfDashboardTab = lazy(() => import('../components/WfDashboardTab'));
+const SensorCondition = () => <WfDashboardTab mode="sensor" />;
 
 /* เรียงตาม "ความถี่ที่ใช้จริง" ไม่ใช่ลำดับ workflow —
    ช่างเปิดจอมาเพื่อ *ตรวจ* ทุกวัน ส่วน *ตั้งค่า* นานๆ ครั้ง (หลักเดียวกับ DailyChecker) */
@@ -46,6 +53,16 @@ const TABS = [
      piggyback สิทธิ์ page:/pm-forecast (ทุก role เข้าได้อยู่แล้ว) ⇒ ไม่ต้อง seed สิทธิ์ใหม่ · ไม่มี route แยก */
   { key: 'levels',   label: '3 ระดับ PM',   page: '/pm-forecast', Comp: MaintenanceLevels,
     hint: 'แผนบอกว่าถึงเวลาไหม → ข้อมูลเสียจริงบอกว่าแย่ลงไหม → ระบบแนะนำว่าควรทำอะไร ภายในเมื่อไหร่ เพราะอะไร' },
+  /* 🌡️ piggyback page:/pm-forecast (ทุก role เข้าได้ เหมือน levels) · ใครเห็นแดชบอร์ดไหน = การแชร์ของแดชบอร์ด (RLS wf_dashboards) */
+  { key: 'condition', label: 'สภาพเครื่อง',  page: '/pm-forecast', Comp: SensorCondition,
+    hint: 'ค่าเซนเซอร์เครื่องจักรสด (อุณหภูมิ/สั่น) เทียบเกณฑ์ — จัดหน้า/ตั้งเกณฑ์ที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด' },
+  /* 📅 สรุปรายเดือน + ลงนาม ③④ (19/11 · คำสั่ง user) — piggyback page:/pm-check (คนที่เห็นใบตรวจ)
+     ปุ่มลงนามคุมด้วยคีย์ pm:monthly_signoff + มอบหมายในผัง (utils/pmMonthly.js) ไม่ใช่สิทธิ์หน้า */
+  { key: 'monthly',  label: 'สรุปรายเดือน',       page: '/pm-check',        Comp: PmMonthlyReport,
+    hint: 'สรุปใบ PM ของช่างทั้งเดือน + ผจก.อนุมัติ (③) / ส่วนงานที่ถูกตรวจรับทราบ (④) + Excel' },
+  /* 📈 SPC อุปกรณ์ (26/11 · คำสั่ง user) — ค่าตัวเลขจากใบ AM/PM + ค่าชิม · piggyback page:/pm-check (คนที่เห็นใบตรวจ) · อ่านอย่างเดียว */
+  { key: 'spc',      label: 'SPC อุปกรณ์',         page: '/pm-check',        Comp: EquipSpc,
+    hint: 'กราฟควบคุม (I-MR / X̄-R) จากค่าตัวเลขในใบตรวจ AM/PM และค่าชิม — ครบ 20 จุดจึงตัดสิน in/out of control' },
   { key: 'coord',    label: 'ประสานงาน',           page: '/pm-coordination', Comp: PmCoordination,
     hint: 'งาน PM ที่กินหลายวัน — นัด Production ล่วงหน้า + ช่วง Production Support' },
   { key: 'setup',    label: 'ตั้งค่าจุดตรวจ',      page: '/pm-setup',        Comp: PMSetup,
@@ -64,16 +81,16 @@ export default function PmHub() {
     <Page>
         {/* หัว + แท็บ มาตรฐาน (UI §6.8) · sub = คำอธิบายแท็บที่เลือก
             — 5 แท็บชื่อคล้ายกัน ไม่มีคำอธิบายคนใหม่แยกไม่ออกว่าจะเข้าอันไหน */}
-        <PageHeader title="ซ่อมบำรุงตามแผน (PM)" icon="🔧"
-          sub={cur?.hint || 'ตั้งจุดตรวจ → ครบกำหนด → เตรียมล่วงหน้า → นัดผลิต → ตรวจจริง → เลื่อนรอบถัดไปเอง'}
-          tabs={available.map(t => ({ key: t.key, label: t.label }))} tab={active} onTab={setActive} />
+        <PageHeader title={tr('ซ่อมบำรุงตามแผน (PM)')} icon="🔧"
+          sub={tr(cur?.hint) || tr('ตั้งจุดตรวจ → ครบกำหนด → เตรียมล่วงหน้า → นัดผลิต → ตรวจจริง → เลื่อนรอบถัดไปเอง')}
+          tabs={available.map(t => ({ key: t.key, label: tr(t.label) }))} tab={active} onTab={setActive} />
 
       {cur ? (
-        <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>กำลังโหลด...</div>}>
+        <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>}>
           <Hub><cur.Comp /></Hub>
         </Suspense>
       ) : (
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>ยังไม่มีสิทธิ์เข้าหน้างาน PM ใดในหน้านี้</div>
+        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('ยังไม่มีสิทธิ์เข้าหน้างาน PM ใดในหน้านี้')}</div>
       )}
     </Page>
   );

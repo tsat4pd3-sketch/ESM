@@ -23,6 +23,8 @@
          เดาแทนคนแล้วงานจะไปโผล่ผิดกะบนจอหน้างาน — คงกะเดิมไว้แล้วเขียนบนจอว่าจัดให้ไม่ได้
    ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useMemo, useCallback, useContext, useRef } from 'react';
+import { MoreMark } from './InfoMore';
+import NoticeBar from './NoticeBar';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can, canSeeded } from '../utils/permissions';
@@ -36,8 +38,10 @@ import {
   lotRunMin, lotRunInfo, isTrialLot, lotKeyText, qtyText,
 } from '../utils/planLots';
 import { breakIntervalsIn } from '../utils/oee';
+import { loadMinAlerts } from '../lib/minDemandOps';
+import MinDemandPanel from './MinDemandPanel';
 import { buildHorizon, assignShifts, horizonSummary, orderAcrossHorizon, SEG_HOURS, SHIFT_LABEL } from '../utils/planHorizon';
-import { layoutLots } from '../utils/planTimeline';
+import { layoutLots, makePinBase } from '../utils/planTimeline';
 import PlanTimeline from './PlanTimeline';
 import FilterBar from './FilterBar';
 import LineSelect from './LineSelect';
@@ -48,16 +52,18 @@ import TrialBookingModal from './TrialBookingModal';
 /* 🔨 ชุดแม่พิมพ์ทำได้ 2 MAT — ห้ามเทียบ mat_no ตรงๆ · กอง "ยังไม่ผูก MAT" ต้องเลือกได้ (เหตุผลในไฟล์นั้น) */
 import { dieSetMats, dieSetsForMat, matSlotFor } from '../utils/dieSetMats';
 
+import { tr } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
+import { localDateStr as todayStr } from '../utils/workDate';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
-const fmtMin = (m) => m == null ? '—' : m < 60 ? `${Math.round(m)} น.` : `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} ชม.`;
+const fmtMin = (m) => m == null ? '—' : m < 60 ? `${Math.round(m)} ${tr("น.")}` : `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} ${tr("ชม.")}`;
 /* ข้ามวัน = เวลาเปล่าๆ ไม่พอ ("22:34" ของวันไหน?) */
 const fmtDayTime = (ms) => {
   const d = new Date(ms);
   return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
-const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /* 🔗 "ชุดนี้ยังไม่ผูก MAT — ผูกให้เลย" (2026-10-19) ─────────────────────────────────────────
    ปัญหาจริงที่วัดได้: `die_sets.mat_no` ผูกไว้ **1 จาก 92 ชุด** และ 5 วันหลังชุดที่ขาดขึ้นลิสต์
@@ -79,36 +85,36 @@ function DieMatLinkNote({ lot, dies, role, mayWrite, onDone }) {
   if (mats.includes(String(lot.mat_no).trim().toUpperCase())) return null;   // ผูกไว้แล้ว
   /* ทะเบียนบอกว่าชุดนี้ทำพาร์ทอื่น — อาจเป็นเรื่องจริง (gang die) หรือเลือกผิดชุด · คนตัดสิน */
   if (mats.length) return (
-    <div style={{ fontSize: 11, color: '#f59e0b' }}>
-      ⚠ ทะเบียนบอกว่าชุดนี้ทำ {mats.join(' + ')} — ถ้าปั๊มคู่กับพาร์ทนี้จริง เพิ่มช่องที่ 2 ที่ /equipment?tab=die
+    <div style={{ fontSize: 11, color: 'var(--amber)' }}>
+      ⚠ {tr("ทะเบียนบอกว่าชุดนี้ทำ")} {mats.join(' + ')} — {tr("ถ้าปั๊มคู่กับพาร์ทนี้จริง เพิ่มช่องที่ 2 ที่")} /equipment?tab=die
     </div>
   );
   if (slot !== 'mat_no' || !mayWrite) return null;
 
   async function link() {
-    if (!window.confirm(`ผูก MAT ${lot.mat_no} เข้ากับชุดแม่พิมพ์ ${set.set_code}?\n\n`
-      + 'ทะเบียนแม่พิมพ์จะจำว่าชุดนี้ทำพาร์ทนี้ ⇒ ล็อตถัดไปของพาร์ทนี้ระบบเลือกชุดให้เอง\n'
-      + 'แก้ได้ภายหลังที่ /equipment?tab=die')) return;
+    if (!await askConfirm(`${tr("ผูก")} MAT ${lot.mat_no} ${tr("เข้ากับชุดแม่พิมพ์")} ${set.set_code}?\n\n`
+      + tr("ทะเบียนแม่พิมพ์จะจำว่าชุดนี้ทำพาร์ทนี้ ⇒ ล็อตถัดไปของพาร์ทนี้ระบบเลือกชุดให้เอง\n")
+      + (tr('แก้ได้ภายหลังที่') + ' /equipment?tab=die'))) return;
     setBusy(true);
     try {
       /* คาดค่าเดิมไว้ด้วย — ระหว่างนี้มีคนกรอกช่องนี้ไปแล้ว = 0 แถว ไม่ทับของเขา */
       const q = supabaseDR.from('die_sets').update({ mat_no: String(lot.mat_no).trim() }).eq('id', set.id);
       const cas = set.mat_no == null ? q.is('mat_no', null) : q.eq('mat_no', set.mat_no);
-      if (!checkWriteRows(await cas.select('id'), `ผูก MAT กับชุด ${set.set_code}`,
-        { zeroMsg: `ช่อง MAT ของชุด ${set.set_code} ถูกกรอกไปแล้ว หรือบัญชีคุณไม่มีสิทธิ์ — โหลดใหม่แล้วดูอีกครั้ง` })) return;
-      toast.success(`ผูก ${lot.mat_no} → ${set.set_code} แล้ว`);
+      if (!checkWriteRows(await cas.select('id'), `${tr("ผูก MAT กับชุด")} ${set.set_code}`,
+        { zeroMsg: `${tr("ช่อง MAT ของชุด")} ${set.set_code} ${tr("ถูกกรอกไปแล้ว หรือบัญชีคุณไม่มีสิทธิ์ — โหลดใหม่แล้วดูอีกครั้ง")}` })) return;
+      toast.success(`${tr("ผูก")} ${lot.mat_no} → ${set.set_code} ${tr("แล้ว")}`);
       await onDone?.();
     } finally { setBusy(false); }
   }
 
   if (!can('machines', 'edit', role)) return (
-    <div style={{ fontSize: 11, color: 'var(--muted)' }}>ยังไม่ผูก MAT — ผูกได้ที่ /equipment?tab=die</div>
+    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr("ยังไม่ผูก MAT — ผูกได้ที่")} /equipment?tab=die</div>
   );
   return (
     <button type="button" onClick={link} disabled={busy}
       style={{ marginTop: 2, fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-md)', cursor: busy ? 'default' : 'pointer',
-        background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
-      {busy ? 'กำลังผูก…' : `🔗 ผูก MAT นี้กับ ${set.set_code}`}
+        background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
+      {busy ? tr("กำลังผูก…") : `🔗 ${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
     </button>
   );
 }
@@ -131,6 +137,10 @@ export default function ProdLotPlanner({
   const [useOtHoliday, setUseOtHoliday] = useState(false);
   const [lots, setLots]   = useState([]);
   const [orders, setOrders] = useState([]);
+  /* ⏱️ "ตอนนี้" ของเลนของจริง — อัปเดตตอนโหลดข้อมูล ไม่ตั้ง timer
+     (ใบที่ยังไม่ปิดวาดถึงเวลานี้ · ค่าค้างไม่กี่นาทีไม่ทำให้อ่านผิด แต่ timer ทุกวินาที
+      = re-render ทั้งไทม์ไลน์ทิ้งๆ) */
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [ordersErr, setOrdersErr] = useState(null);   // โหลดใบผลิตไม่ได้ ≠ "ยังไม่มีใครผลิต" — ต้องเขียนบนจอ
   const [dies, setDies]   = useState([]);          // die_sets + ความสูงจาก equipment_die
   const [rules, setRules] = useState([]);
@@ -140,7 +150,27 @@ export default function ProdLotPlanner({
   const [trialOpen, setTrialOpen] = useState(false);
   const [dirty, setDirty]     = useState(false);
 
-  useEffect(() => { if (!lineName && lines.length) setLineName(lines[0].name); }, [lines, lineName]);
+  /* 🔴 ค่าที่เลือกไว้ต้องไม่ค้างอยู่นอกลิสต์ที่เลือกได้ (13/11 · user: เลือก PD1 แล้วจอโชว์ไลน์ PD2)
+     หน้าแม่กรอง `lines` ตามส่วนงาน ⇒ สลับตัวกรองแล้วไลน์เดิมหลุดลิสต์ แต่ state ยังค้าง
+     ⇒ แผนที่กำลังดู/กำลังแก้ เป็นของไลน์ที่ไม่ได้เลือกอยู่ **โดยไม่มีอะไรบอก**
+     🔴 เปลี่ยนให้แล้วต้องบอก ห้ามสลับเงียบ (คนกำลังแก้แผนอยู่) · `lines` ว่าง = ยังโหลดไม่เสร็จ ห้ามแตะ */
+  useEffect(() => {
+    if (!lines.length) return;
+    if (!lineName) { setLineName(lines[0].name); return; }
+    if (lines.some(l => l.name === lineName)) return;
+    const prev = lineName;
+    setLineName(lines[0].name);
+    toast.info(`${tr("ไลน์")} "${prev}" ${tr("ไม่อยู่ในขอบเขตที่เลือก — สลับไป")} "${lines[0].name}" ${tr("ให้แล้ว")}`);
+  }, [lines, lineName]);
+
+  /* 🔔 ของถึง min แล้ว — ตัวป้อนงานให้แพลนนิ่ง (คำสั่ง user 13/11)
+     กฎการตัดสินอยู่ utils/replenish.js · โหลดผ่าน lib/minDemandOps.js — ห้ามคิดเองที่นี่ */
+  const [minA, setMinA] = useState({ rows: [], summary: null, error: null, loading: true });
+  useEffect(() => {
+    let alive = true;
+    loadMinAlerts().then(r => { if (alive) setMinA({ ...r, loading: false }); });
+    return () => { alive = false; };
+  }, []);
 
   /* ── 🗓️ ขอบเขต: กะเช้า → กะดึก → วันถัดไป ต่อกันเป็นเส้นเดียว ─────────────────────
      🔴 กติกาทั้งหมด (กะยาวเท่าไหร่ · วันไหนโรงงานไม่เดิน · ข้ามวันหยุดยังไง) อยู่ใน
@@ -164,7 +194,7 @@ export default function ProdLotPlanner({
     setLoading(true);
     const [lotRes, dieRes, ruleRes, sessRes, brkRes] = await Promise.all([
       supabaseDR.from('production_plan_lots')
-        .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, machine_no, die_no, status, prod_order_id, due_date, source, setup_min_est, note, cancel_reason, planned_by')
+        .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, machine_no, die_no, status, prod_order_id, due_date, source, setup_min_est, note, cancel_reason, planned_by, start_offset_min')
         .gte('work_date', date).lte('work_date', lastDate).eq('line_name', lineName),
       supabaseDR.from('die_sets').select('id, set_code, mat_no, mat_no_2, part_name, line_name, equipment_die(die_height_mm)').eq('is_active', true),
       supabaseDR.from('press_setup_rules').select('*').eq('is_active', true),
@@ -172,7 +202,7 @@ export default function ProdLotPlanner({
       supabaseDR.from('break_policies').select('*').eq('is_active', true),
     ]);
     if (!alive()) return;                       // สลับไลน์/วันก่อนคำตอบกลับ = ทิ้งคำตอบเก่า
-    if (lotRes.error) toast.error(`โหลดแผนไม่สำเร็จ: ${lotRes.error.message}`);
+    if (lotRes.error) toast.error(`${tr("โหลดแผนไม่สำเร็จ")}: ${lotRes.error.message}`);
     /* 🔴 `seq` เป็นลำดับ**ภายในกะ** ⇒ โหลดหลายกะแล้วเรียงด้วย seq เฉยๆ จะได้ 1,1,2,2,3
        = งานกะดึกแทรกกลางกะเช้า · ต้องเรียงตามลำดับกะในขอบเขตก่อนเสมอ */
     setLots(orderAcrossHorizon(lotRes.data || [], segRef.current));
@@ -182,20 +212,20 @@ export default function ProdLotPlanner({
     /* 🔴 QC 05/10 — เดิม error ถูกกลืนเป็น [] ⇒ ยอดจริงทุกล็อตขึ้น 0 "ยังไม่เริ่ม" ทั้งที่คิวรีล้ม (จอโกหก · กฎข้อ 12)
        + `.in(session_id)` ยาว/เกิน 1000 แถว ⇒ ผ่าน fetchByIds (แบ่งก้อน+แบ่งหน้า) */
     if (sessRes.error) {
-      setOrders([]); setOrdersErr(`โหลดกะของไลน์ไม่ได้: ${sessRes.error.message}`);
+      setOrders([]); setOrdersErr(`${tr("โหลดกะของไลน์ไม่ได้")}: ${sessRes.error.message}`);
     } else {
       const sids = (sessRes.data || []).map(s => s.id);
       if (sids.length) {
         const r = await fetchByIds(sids, part => supabaseDR.from('prod_orders')
-          .select('id, mat_no, prod_no, qty, qty_ok, qty_actual, status, is_manual, opened_at')
+          .select('id, mat_no, prod_no, qty, qty_ok, qty_actual, status, is_manual, opened_at, confirmed_at, stopped_at')
           .in('session_id', part));
         if (alive()) {
           setOrders(r.rows);
-          setOrdersErr(r.error ? `โหลดใบผลิตไม่ครบ: ${r.error}` : r.truncated ? 'ใบผลิตเยอะเกินเพดาน — ยอดจริงอาจไม่ครบ' : null);
+          setOrdersErr(r.error ? `${tr("โหลดใบผลิตไม่ครบ")}: ${r.error}` : r.truncated ? 'ใบผลิตเยอะเกินเพดาน — ยอดจริงอาจไม่ครบ' : null);
         }
       } else if (alive()) { setOrders([]); setOrdersErr(null); }
     }
-    if (alive()) { setLoading(false); setDirty(false); }
+    if (alive()) { setNowMs(Date.now()); setLoading(false); setDirty(false); }
   }, [lineName, date, lastDate]);
 
   /* 🔴 guard stale-response (กฎเหล็ก db-write-rules ข้อ 4) — จอนี้ยิงคิวรีตาม state
@@ -242,11 +272,16 @@ export default function ProdLotPlanner({
   /* ── 🔗 วางคิวลงบนขอบเขตจริง แล้วดูว่าล็อตไหน "ตกกะไหน" ────────────────────────────
      🔴 คำนวณที่นี่ **ที่เดียว** แล้วส่งต่อให้ทั้งหัวสรุป · ตาราง · ปุ่มบันทึก
         (ให้ไทม์ไลน์คิดเองอีกรอบ = 2 จอตอบคนละเลข — บทเรียนเดิมของโมดูลนี้) */
+  /* 🧲 ต้นทางของเวลาที่คนตรึงเอง = ต้นกะของล็อตนั้น — **ตัวเดียวกับที่ส่งให้ไทม์ไลน์**
+     (คนละตัว = หัวสรุปกับไทม์ไลน์ตอบคนละเวลา ซึ่งเป็นบทเรียนเดิมของโมดูลนี้) */
+  const pinBase = useMemo(() => makePinBase({ segments: horizon.segments, startMs: horizon.startMs }),
+    [horizon.segments, horizon.startMs]);
   const lay = useMemo(() => layoutLots({
     lots, ctOf, pairOf, dieOf, rule,
     startMs: horizon.startMs, endMs: horizon.endMs, breaks, closed: horizon.closed,
     rowSpanMs: SEG_HOURS * 3600000,          // 1 บรรทัดที่คนมอง = 1 กะ (ดู planTimeline §ช่องนามธรรม)
-  }), [lots, ctOf, pairOf, dieOf, rule, horizon, breaks]);
+    pinBase,
+  }), [lots, ctOf, pairOf, dieOf, rule, horizon, breaks, pinBase]);
   const landing = useMemo(() => assignShifts(lay.boxes, horizon.segments), [lay.boxes, horizon.segments]);
   const landingOf = useMemo(() => Object.fromEntries(landing.map(a => [a.id, a])), [landing]);
   const hz = useMemo(() => horizonSummary({
@@ -322,7 +357,7 @@ export default function ProdLotPlanner({
     setDirty(true);
   };
   const cancelLot = (l) => {
-    const why = window.prompt(`ยกเลิกล็อต ${l.mat_no} (${l.qty_plan} ชิ้น) เพราะอะไร?\n(เก็บไว้เป็นประวัติ ไม่ได้ลบทิ้ง)`);
+    const why = window.prompt(`${tr("ยกเลิกล็อต")} ${l.mat_no} (${l.qty_plan} ${tr("ชิ้น) เพราะอะไร?\\n(เก็บไว้เป็นประวัติ ไม่ได้ลบทิ้ง")})`);
     if (!why) return;
     patch(l.id, { status: 'cancelled', cancel_reason: why });
   };
@@ -362,27 +397,27 @@ export default function ProdLotPlanner({
     const olds = rows.filter(r => r.id);
     let ok = true;
     const insertedNew = news.length
-      ? checkWrite(await supabaseDR.from('production_plan_lots').insert(news).select('id'), 'บันทึกล็อตใหม่')
+      ? checkWrite(await supabaseDR.from('production_plan_lots').insert(news).select('id'), tr("บันทึกล็อตใหม่"))
       : false;
     if (news.length && !insertedNew) ok = false;
     let zeroRows = 0;   // UPDATE ที่ไม่เจอแถว (ถูกลบ/สิทธิ์) = "สำเร็จ 0 แถว ไม่มี error" — ต้องนับ (กฎเขียน DB ข้อ 2)
     for (const r of olds) {
       const { id, ...upd } = r;
       const res = await supabaseDR.from('production_plan_lots').update(upd).eq('id', id).select('id');
-      if (!checkWrite(res, 'อัพเดทล็อต')) ok = false;
+      if (!checkWrite(res, tr("อัพเดทล็อต"))) ok = false;
       else if (!res.data?.length) { zeroRows++; ok = false; }
     }
-    if (zeroRows) toast.error(`อัพเดทไม่ติด ${zeroRows} ล็อต (ไม่พบแถวในฐาน — ถูกลบ/ไม่มีสิทธิ์) — โหลดแผนล่าสุดแล้วตรวจอีกครั้ง`);
+    if (zeroRows) toast.error(`${tr("อัพเดทไม่ติด")} ${zeroRows} ${tr("ล็อต (ไม่พบแถวในฐาน — ถูกลบ/ไม่มีสิทธิ์) — โหลดแผนล่าสุดแล้วตรวจอีกครั้ง")}`);
     setSaving(false);
     if (ok) {
       const shifts = new Set(rows.map(r => `${r.work_date}|${r.shift}`)).size;
-      toast.success(`บันทึกแผน ${rows.length} ล็อต · ${shifts} กะ ✓`);
+      toast.success(`${tr("บันทึกแผน")} ${rows.length} ${tr("ล็อต")} · ${shifts} ${tr("กะ")} ✓`);
       await load();
     } else if (insertedNew || zeroRows) {
       /* 🔴 QC 05/10 — ล็อตใหม่ลงฐานแล้ว แต่ในจอยังเป็น `_new` ไม่มี id ⇒ กดบันทึกซ้ำ = insert ล็อตซ้ำ
          ⇒ หลังขั้น insert สำเร็จ **ต้องโหลดจากฐานใหม่เสมอ** (ล็อตใหม่ได้ id) แม้ขั้นอัพเดทจะล้ม
          ราคาที่จ่าย: ค่าที่แก้แต่อัพเดทไม่ติดกลับเป็นค่าในฐาน — บอกตรงๆ ให้แก้ซ้ำ (ดีกว่าล็อตซ้ำเงียบ) */
-      toast.error('บันทึกได้บางส่วน — โหลดแผนล่าสุดจากฐานแล้ว ล็อตที่อัพเดทไม่ติดกลับเป็นค่าเดิม แก้แล้วบันทึกอีกครั้ง');
+      toast.error(tr("บันทึกได้บางส่วน — โหลดแผนล่าสุดจากฐานแล้ว ล็อตที่อัพเดทไม่ติดกลับเป็นค่าเดิม แก้แล้วบันทึกอีกครั้ง"));
       await load();
     }
   };
@@ -396,53 +431,53 @@ export default function ProdLotPlanner({
         <LineSelect lines={lines} value={lineName} onChange={setLineName} placeholder={null} />
         <input type="date" value={date} onChange={e => setDate(e.target.value)} />
         {/* 🔗 ไม่ใช่ "ดูกะไหน" อีกต่อไป — คิวไหลข้ามกะเอง ช่องนี้แค่บอกว่า**เริ่มวาง**ที่กะไหน */}
-        <Segmented value={shift} onChange={setShift} label="เริ่มที่" options={[
-          { value: 'day', label: 'กะเช้า' }, { value: 'night', label: 'กะดึก' },
+        <Segmented value={shift} onChange={setShift} label={tr('เริ่มที่')} options={[
+          { value: 'day', label: tr("กะเช้า") }, { value: 'night', label: tr("กะดึก") },
         ]} />
         <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5 }}
-          title="คิวจะไหลต่อไปได้กี่กะ — ไม่พอก็ยืดเพิ่ม (งานที่ล้นเลยขอบเขตจะขึ้นเตือน ไม่ถูกยัดลงกะสุดท้าย)">
-          ไหลต่อได้
+          title={tr('คิวจะไหลต่อไปได้กี่กะ — ไม่พอก็ยืดเพิ่ม (งานที่ล้นเลยขอบเขตจะขึ้นเตือน ไม่ถูกยัดลงกะสุดท้าย)')}>
+          {tr('ไหลต่อได้')}
           <select value={segCount} onChange={e => setSegCount(Number(e.target.value))}>
-            <option value={2}>1 วัน (2 กะ)</option>
-            <option value={4}>2 วัน (4 กะ)</option>
-            <option value={6}>3 วัน (6 กะ)</option>
-            <option value={10}>5 วัน (10 กะ)</option>
-            <option value={14}>7 วัน (14 กะ)</option>
+            <option value={2}>{tr('1 วัน (2 กะ)')}</option>
+            <option value={4}>{tr('2 วัน (4 กะ)')}</option>
+            <option value={6}>{tr('3 วัน (6 กะ)')}</option>
+            <option value={10}>{tr('5 วัน (10 กะ)')}</option>
+            <option value={14}>{tr('7 วัน (14 กะ)')}</option>
           </select>
         </label>
         {/* 🔴 วันหยุด OT เปิดทำได้ แต่ต้องคนสั่ง — ระบบไม่เดาว่าจะเรียกคนมาทำวันหยุด */}
         <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5 }}
-          title="วันหยุดแบบ OT (×1.5 / ×2) เรียกคนมาทำได้ — ติ๊กแล้วคิวจะไหลลงวันหยุดพวกนั้นด้วย · วันหยุด ม.75 ไม่เข้าข่าย">
+          title={tr('วันหยุดแบบ OT (×1.5 / ×2) เรียกคนมาทำได้ — ติ๊กแล้วคิวจะไหลลงวันหยุดพวกนั้นด้วย · วันหยุด ม.75 ไม่เข้าข่าย')}>
           <input type="checkbox" checked={useOtHoliday} onChange={e => setUseOtHoliday(e.target.checked)} />
-          ใช้วันหยุด OT
+          {tr('ใช้วันหยุด OT')}
         </label>
         <span className="spacer" />
         {mayWrite && (
           <>
             <button onClick={() => setTrialOpen(true)}
-              title="งาน new model ที่ขอเครื่องมาทดลอง — จองเวลาเครื่องให้เห็นบนไทม์ไลน์ (พาร์ทยังไม่ต้องมีในระบบ)">
-              จองเครื่องทดลอง
+              title={tr('งาน new model ที่ขอเครื่องมาทดลอง — จองเวลาเครื่องให้เห็นบนไทม์ไลน์ (พาร์ทยังไม่ต้องมีในระบบ)')}>
+              {tr('จองเครื่องทดลอง')}
             </button>
             <button onClick={() => { setLots(suggestSequence(lots, dieOf)); setDirty(true); }}
-              title="เรียงตามความสูงแม่พิมพ์ให้เสียเวลาเปลี่ยนรุ่นน้อยสุด — เป็นข้อเสนอ แก้ทับได้">
-              เสนอลำดับ
+              title={tr('เรียงตามความสูงแม่พิมพ์ให้เสียเวลาเปลี่ยนรุ่นน้อยสุด — เป็นข้อเสนอ แก้ทับได้')}>
+              {tr('เสนอลำดับ')}
             </button>
             <button onClick={save} disabled={saving || !dirty}
               style={{ background: dirty ? 'var(--accent)' : undefined, color: dirty ? 'var(--accent-ink)' : undefined, fontWeight: 800 }}>
-              {saving ? 'กำลังบันทึก…' : dirty ? '💾 บันทึกแผน' : 'บันทึกแล้ว'}
+              {saving ? tr('กำลังบันทึก…') : dirty ? tr('💾 บันทึกแผน') : tr('บันทึกแล้ว')}
             </button>
           </>
         )}
       </FilterBar>
       {ordersErr && (
-        <div style={{ fontSize: 12, color: '#f59e0b', padding: '6px 10px', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 'var(--r-md)' }}>
-          ⚠️ {ordersErr} — ยอดที่ผลิตจริงของล็อตด้านล่างอาจต่ำกว่าจริง (ไม่ใช่ "ยังไม่เริ่ม")
+        <div style={{ fontSize: 12, color: 'var(--amber)', padding: '6px 10px', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 'var(--r-md)' }}>
+          ⚠️ {ordersErr} — {tr("ยอดที่ผลิตจริงของล็อตด้านล่างอาจต่ำกว่าจริง (ไม่ใช่ \"ยังไม่เริ่ม")}")
         </div>
       )}
 
       {!mayWrite && (
         <div style={{ ...card, borderColor: '#f59e0b66', fontSize: 12.5, color: 'var(--text2)' }}>
-          👁️ <b>โหมดดูอย่างเดียว</b> — role ของคุณยังไม่มีสิทธิ์ <code>production_plan:write</code> (ปรับได้ที่หน้า /permissions)
+          👁️ <b>{tr('โหมดดูอย่างเดียว')}</b> {tr('— role ของคุณยังไม่มีสิทธิ์')} <code>production_plan:write</code> ({tr("ปรับได้ที่หน้า")} /permissions)
         </div>
       )}
 
@@ -450,73 +485,103 @@ export default function ProdLotPlanner({
           🔴 คำถามที่คนวางแผนถามจริงคือ **"งานกองนี้จบเมื่อไหร่ กินกี่กะ"** ไม่ใช่ "ใช้กี่ % ของกะ"
              (จอเดิมขึ้น "ใช้ 158% ของกะ" ซึ่งไม่ได้บอกว่าอีก 58% ไปตกที่ไหน — user แจ้ง 30/09) */}
       <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '6px 18px', alignItems: 'baseline' }}>
-        <span style={{ fontSize: 13, fontWeight: 800 }}>{summary.lotCount} ล็อต · {qtyText(summary.qtyPlan)} ชิ้น</span>
-        <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>⏱️ เวลาผลิต <b>{fmtMin(summary.runMin)}</b></span>
+        <span style={{ fontSize: 13, fontWeight: 800 }}>{summary.lotCount} {tr('ล็อต ·')} {qtyText(summary.qtyPlan)} {tr('ชิ้น')}</span>
+        <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>{tr('⏱️ เวลาผลิต')} <b>{fmtMin(summary.runMin)}</b></span>
         <span style={{ fontSize: 12.5, color: 'var(--text2)' }}
-          title={summary.setupNoDie ? 'ยังไม่ได้ระบุแม่พิมพ์ในล็อตไหนเลย — ประเมินเวลาเปลี่ยนรุ่นไม่ได้ (ไม่ใช่ "ไม่ต้องเปลี่ยน")' : ''}>
-          เปลี่ยนรุ่น <b>{summary.setupMin == null ? '—' : fmtMin(summary.setupMin)}</b>
-          <span style={{ color: 'var(--muted)' }}> ({summary.setupNoDie ? 'ยังไม่ระบุแม่พิมพ์' : `${summary.changeCount} ครั้ง`})</span>
+          title={summary.setupNoDie ? tr('ยังไม่ได้ระบุแม่พิมพ์ในล็อตไหนเลย — ประเมินเวลาเปลี่ยนรุ่นไม่ได้ (ไม่ใช่ "ไม่ต้องเปลี่ยน")') : ''}>
+          {tr("เปลี่ยนรุ่น")} <b>{summary.setupMin == null ? '—' : fmtMin(summary.setupMin)}</b>
+          <span style={{ color: 'var(--muted)' }}> ({summary.setupNoDie ? tr("ยังไม่ระบุแม่พิมพ์") : `${summary.changeCount} ${tr("ครั้ง")}`})</span>
         </span>
         <span style={{ fontSize: 13, fontWeight: 800, color: overflowCount > 0 ? '#ef4444' : 'var(--text)' }}>
-          คาดจบ <b>{hz.finishMs == null ? '—' : fmtDayTime(hz.finishMs)}</b>
-          {hz.shiftsUsed != null && <span style={{ fontWeight: 600, color: 'var(--text2)' }}> · กิน {hz.shiftsUsed} กะ
-            {hz.lastSegment && ` (ยาวถึง ${SHIFT_LABEL[hz.lastSegment.shift]} ${hz.lastSegment.workDate.slice(8)}/${hz.lastSegment.workDate.slice(5, 7)})`}</span>}
+          {tr("คาดจบ")} <b>{hz.finishMs == null ? '—' : fmtDayTime(hz.finishMs)}</b>
+          {hz.shiftsUsed != null && <span style={{ fontWeight: 600, color: 'var(--text2)' }}> {tr('· กิน')} {hz.shiftsUsed} {tr("กะ")}
+            {hz.lastSegment && ` (${tr("ยาวถึง")} ${tr(SHIFT_LABEL[hz.lastSegment.shift])} ${hz.lastSegment.workDate.slice(8)}/${hz.lastSegment.workDate.slice(5, 7)})`}</span>}
         </span>
         {summary.trialCount > 0 && (
           <span style={{ fontSize: 12.5, color: '#22d3ee', fontWeight: 700 }}
-            title="งาน new model ที่จองเครื่องมาทดลอง — กินเวลาเครื่องจริง แต่ไม่ใช่ยอดส่งลูกค้า">
-            ทดลอง {summary.trialCount} ใบ · {fmtMin(summary.trialMin)}
+            title={tr('งาน new model ที่จองเครื่องมาทดลอง — กินเวลาเครื่องจริง แต่ไม่ใช่ยอดส่งลูกค้า')}>
+            {tr("ทดลอง")} {summary.trialCount} {tr('ใบ ·')} {fmtMin(summary.trialMin)}
           </span>
         )}
-        {netMin && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>เวลาทำงานสุทธิ {netMin} นาที/กะ</span>}
-        {summary.started > 0 && <span style={{ fontSize: 12, color: 'var(--accent)' }}>▶ เริ่มแล้ว {summary.started} · ปิดแล้ว {summary.closed}</span>}
+        {netMin && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('เวลาทำงานสุทธิ')} {netMin} {tr('นาที/กะ')}</span>}
+        {summary.started > 0 && <span style={{ fontSize: 12, color: 'var(--accent)' }}>{tr('▶ เริ่มแล้ว')} {summary.started} {tr('· ปิดแล้ว')} {summary.closed}</span>}
       </div>
 
-      {/* 🔴 งานที่ยังหาที่ลงไม่ได้ / ยังจัดกะให้ไม่ได้ — 2 เรื่องคนละสาเหตุ ห้ามยุบรวม ห้ามซ่อน */}
-      {(overflowCount > 0 || unsureCount > 0) && (
-        <div style={{ ...card, borderColor: overflowCount > 0 ? '#ef444466' : '#f59e0b66', fontSize: 12, color: 'var(--text2)', display: 'grid', gap: 3 }}>
-          {overflowCount > 0 && (
-            <div>🚨 <b style={{ color: '#ef4444' }}>{overflowCount} ล็อตล้นเลยขอบเขต {horizon.segments.length} กะ</b> —
-              งานยังไม่มีที่ลงจริง · ยืด "ไหลต่อได้" ให้ยาวขึ้น หรือลดงาน/เพิ่มกำลังผลิต
-              <b> ระบบไม่ยัดลงกะสุดท้ายให้</b></div>
-          )}
-          {unsureCount > 0 && (
-            <div>⚠️ <b>{unsureCount} ล็อตยังจัดกะให้ไม่ได้</b> — เวลาเชื่อไม่ได้ (ไม่มี cycle time
-              หรือมีล็อตที่ไม่มี CT อยู่ก่อนหน้า) · <b>ล็อตพวกนี้จะคงกะเดิมไว้ตอนบันทึก ไม่ถูกย้าย</b></div>
-          )}
-        </div>
+      {/* 🔴 งานที่ยังหาที่ลงไม่ได้ / ยังจัดกะให้ไม่ได้ — 2 เรื่องคนละสาเหตุ ห้ามยุบรวม ห้ามซ่อน
+          UI §6.35 ข้อ 2 (23/11): หนึ่งเรื่อง = หนึ่ง <NoticeBar> บรรทัดเดียว — เดิมเป็นการ์ดขอบ hex ดิบ
+          ซึ่งเป็นภาษาภาพคนละชุดกับแถบของหน้าแม่ (และผิดกฎ token สี) */}
+      {overflowCount > 0 && (
+        <NoticeBar tone="bad" style={{ marginBottom: 0 }}>
+          <b>{overflowCount} {tr('ล็อตล้นเลยขอบเขต')} {horizon.segments.length} {tr('กะ')}</b> — {tr('งานยังไม่มีที่ลงจริง')} ·
+          <b> {tr('ระบบไม่ยัดลงกะสุดท้ายให้')}</b>
+          <MoreMark text={tr('ยืด "ไหลต่อได้" ให้ยาวขึ้น หรือลดงาน/เพิ่มกำลังผลิต')} />
+        </NoticeBar>
+      )}
+      {/* 18/11 · user "ข้อความสีเทาแบบนั้นอยากให้เป็น tooltip มากกว่าโชว์มาเยอะๆ"
+          🔴 หัวคำเตือน + ผลที่ตามมา อยู่บนจอ · **เหตุผล**ย้ายไป tooltip (ขาดไปก็ยังลงมือถูก) */}
+      {unsureCount > 0 && (
+        <NoticeBar tone="warn" style={{ marginBottom: 0 }}>
+          <b>{unsureCount} {tr('ล็อตยังจัดกะให้ไม่ได้')}</b> · <b>{tr('คงกะเดิมตอนบันทึก ไม่ถูกย้าย')}</b>
+          <MoreMark text={tr('เวลาเชื่อไม่ได้ เพราะไม่มี cycle time หรือมีล็อตที่ไม่มี CT อยู่ก่อนหน้า')} />
+        </NoticeBar>
       )}
 
-      {/* 🔴 ความซื่อสัตย์: อะไรที่ประเมินไม่ได้ ต้องเขียนบนจอ ห้ามปล่อยให้ตัวเลขดูสวย */}
-      {(summary.noCtMats.length > 0 || summary.setupUnknown || noHeight > 0 || summary.noTimeLots > 0) && (
-        <div style={{ ...card, borderColor: '#f59e0b66', fontSize: 12, color: 'var(--text2)', display: 'grid', gap: 3 }}>
-          {summary.noTimeLots > 0 && (
-            <div>🧪 <b>{summary.noTimeLots} ใบทดลองยังไม่ได้ระบุเวลาที่ขอ</b> — วางบนไทม์ไลน์ไม่ได้
-              และทำให้เวลาของใบที่อยู่หลังจากนั้น<b>เชื่อไม่ได้ทั้งหมด</b> · แก้ที่ช่อง "ขอใช้เครื่อง"</div>
-          )}
-          {summary.noCtMats.length > 0 && (
-            <div>⚠️ <b>{summary.noCtMats.length} พาร์ทยังไม่มี cycle time</b> ({summary.noCtMats.slice(0, 4).join(' · ')}{summary.noCtMats.length > 4 ? ' …' : ''})
-              — เวลาผลิตข้างบน<b>ต่ำกว่าจริง</b> · ไปกรอกที่ Product Master</div>
-          )}
-          {summary.setupUnknown && (
-            <div>⚠️ <b>ยังตอบเวลาเปลี่ยนรุ่นรวมไม่ได้</b> — {
-              summary.setupNoDie ? 'ยังไม่ได้ระบุแม่พิมพ์ในล็อตไหนเลย (ช่อง "แม่พิมพ์" ในตารางด้านล่าง)'
-                : rule ? 'ยังไม่ได้กรอกเวลาฐานยก-ลงแม่พิมพ์' : 'ยังไม่มีกฎเวลาเปลี่ยนรุ่นของไลน์นี้'}
-              {' '}(ตั้งที่ <code>/equipment?tab=die</code>) · <b>"—" แปลว่าไม่รู้ ไม่ใช่ 0</b></div>
-          )}
-          {noHeight > 0 && (
-            <div>📏 <b>แม่พิมพ์ {noHeight} ตัวยังไม่ได้กรอกความสูง</b> — ระบบจึงเรียงลำดับให้ประหยัดเวลาเปลี่ยนรุ่นไม่ได้
-              (ตัวที่ไม่รู้ความสูงถูกต่อท้ายลำดับ <b>ไม่ได้ตัดทิ้ง</b>)</div>
-          )}
-        </div>
+      {/* 🔴 ความซื่อสัตย์: อะไรที่ประเมินไม่ได้ ต้องเขียนบนจอ ห้ามปล่อยให้ตัวเลขดูสวย
+          ⇒ **ตัวเลข + ผลที่ตามมา อยู่บนแถบเสมอ ห้ามพับ** · เหตุผล/รายชื่อ → tooltip (UI §6.10) */}
+      {summary.noTimeLots > 0 && (
+        <NoticeBar tone="warn" icon="🧪" style={{ marginBottom: 0 }}>
+          <b>{summary.noTimeLots} {tr('ใบทดลองยังไม่ได้ระบุเวลาที่ขอ')}</b> — {tr('วางบนไทม์ไลน์ไม่ได้ · เวลาของใบหลังจากนั้น')}<b>{tr('เชื่อไม่ได้ทั้งหมด')}</b>
+          <MoreMark text={tr('แก้ที่ช่อง "ขอใช้เครื่อง"')} />
+        </NoticeBar>
+      )}
+      {/* รายชื่อ MAT ไป tooltip — บนจอเหลือ "กี่ตัว + กระทบอะไร" ซึ่งพอให้ตัดสินใจได้แล้ว */}
+      {summary.noCtMats.length > 0 && (
+        <NoticeBar tone="warn" style={{ marginBottom: 0 }}>
+          <b>{summary.noCtMats.length} {tr('พาร์ทยังไม่มี cycle time')}</b> — {tr("เวลาผลิตข้างบน")}<b>{tr('ต่ำกว่าจริง')}</b>
+          <MoreMark text={`${tr('ไปกรอกที่ Product Master')} · ${tr('พาร์ทที่ยังไม่มี cycle time')}: ${summary.noCtMats.join(' · ')}`} />
+        </NoticeBar>
+      )}
+      {summary.setupUnknown && (
+        <NoticeBar tone="warn" style={{ marginBottom: 0 }}>
+          <b>{tr('ยังตอบเวลาเปลี่ยนรุ่นรวมไม่ได้')}</b> · <b>{tr('"—" แปลว่าไม่รู้ ไม่ใช่ 0')}</b>
+          <MoreMark text={`${summary.setupNoDie ? tr('ยังไม่ได้ระบุแม่พิมพ์ในล็อตไหนเลย (ช่อง "แม่พิมพ์" ในตารางด้านล่าง)')
+            : rule ? tr('ยังไม่ได้กรอกเวลาฐานยก-ลงแม่พิมพ์') : tr('ยังไม่มีกฎเวลาเปลี่ยนรุ่นของไลน์นี้')} · ${tr('ตั้งที่')} /equipment?tab=die`} />
+        </NoticeBar>
+      )}
+      {noHeight > 0 && (
+        <NoticeBar tone="warn" icon="📏" style={{ marginBottom: 0 }}>
+          <b>{tr('แม่พิมพ์')} {noHeight} {tr('ตัวยังไม่ได้กรอกความสูง')}</b> — {tr('เรียงลำดับให้ประหยัดเวลาเปลี่ยนรุ่นไม่ได้')}
+          <MoreMark text={tr('ตัวที่ไม่รู้ความสูงถูกต่อท้ายลำดับ ไม่ได้ตัดทิ้ง')} />
+        </NoticeBar>
       )}
 
-      {/* ── 🧲 ไทม์ไลน์จัดแผน (ลากสลับก่อนหลัง) ── */}
+      {/* ── 🧲 ไทม์ไลน์จัดแผน (ลากสลับก่อนหลัง) ──
+          🔴🔴 วาดไม่ได้ = **เขียนบนจอว่าทำไม ห้ามซ่อนการ์ดเงียบ** (01/12 · user ทัก
+          *"ตอนนี้เรายังขยับจัดแผนแบบ drag&drop ไม่เห็นได้เลย"*)
+          เคสจริง: ล็อตล่าสุดในระบบคือ 27/11 แต่เปิดหน้าวันที่ 01/12 ⇒ `rec.rows` ว่าง
+          ⇒ การ์ดทั้งใบหายไปโดยไม่มีข้อความ ⇒ คนเข้าใจว่า **ระบบไม่มีฟีเจอร์ลาก**
+          (กฎความซื่อสัตย์ของจอ: ข้อมูลไม่พอ ต้องเขียนบนจอ · ห้ามซ่อนแผง) */}
+      {!(rec.rows.length > 0 && frame.startMs) && (
+        <div style={card}>
+          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>
+            🧲 {tr('ไทม์ไลน์จัดแผน (ลากสลับก่อนหลัง)')}
+          </div>
+          <NoticeBar tone="info" style={{ marginBottom: 0 }}>
+            {!frame.startMs
+              ? <><b>{tr('ยังวาดไทม์ไลน์ไม่ได้ — คิดกรอบกะของขอบเขตนี้ไม่ได้')}</b>
+                  {' · '}{tr('วันหยุดโรงงาน หรือยังไม่ได้ตั้งกะของไลน์นี้')}</>
+              : <><b>{tr('ยังไม่มีล็อตในขอบเขตนี้ — จึงยังไม่มีอะไรให้ลาก')}</b>
+                  {' · '}{tr('เพิ่มล็อตในตารางแผนข้างล่างก่อน แล้วไทม์ไลน์จะขึ้นมาให้ลากสลับลำดับ')}</>}
+          </NoticeBar>
+        </div>
+      )}
       {rec.rows.length > 0 && frame.startMs && (
         <div style={card}>
           <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
-            ไทม์ไลน์ — 1 บรรทัด = 1 กะ <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: 11.5 }}>
-              (ความยาวกล่อง = เวลาที่ต้องใช้จริง · งานล้นกะไหลลงบรรทัดถัดไปเอง · ลากเพื่อสลับลำดับ)</span>
+            {tr("ไทม์ไลน์ — 1 บรรทัด = 1 กะ")} <span
+              title={tr('ความยาวกล่อง = เวลาที่ต้องใช้จริง · งานล้นกะไหลลงบรรทัดถัดไปเอง · ดูทั้งสัปดาห์ = ตั้ง "ไหลต่อได้" เป็น 7 วัน')}
+              style={{ color: 'var(--muted)', fontWeight: 600, fontSize: 11.5 }}>({tr("ลากเพื่อสลับลำดับ")}){' '}
+              <MoreMark text={tr('ความยาวกล่อง = เวลาที่ต้องใช้จริง · งานล้นกะไหลลงบรรทัดถัดไปเอง · ดูทั้งสัปดาห์ = ตั้ง "ไหลต่อได้" เป็น 7 วัน')} /></span>
           </div>
           <PlanTimeline
             lots={lots} ctOf={ctOf} pairOf={pairOf} dieOf={dieOf} rule={rule}
@@ -524,11 +589,23 @@ export default function ProdLotPlanner({
             closed={horizon.closed} segments={horizon.segments} skipped={horizon.skipped}
             editable={mayWrite} nameOfMat={nameOfMat}
             onReorder={(next) => { setLots(next); setDirty(true); }}
+            /* 🧲 ปล่อยบนพื้นราง = ตรึงเวลาเริ่ม / ข้ามกะ-ข้ามวัน (01/12 · user เลือกแบบ ค)
+               🔴 ตรึงแล้วยัง **ไม่เขียนฐาน** — ต้องกด "บันทึกแผน" เหมือนการลากสลับลำดับ
+               🔴 ปล่อยไม่สำเร็จ ต้องบอกด้วย toast ห้ามเงียบ (คนจะคิดว่าตรึงแล้ว) */
+            onPin={(next, info) => {
+              if (info?.failed) { toast.error(tr('อ่านตำแหน่งที่ปล่อยไม่ได้ — ยังไม่ตรึงเวลา ลองลากช้าลงอีกครั้ง')); return; }
+              setLots(next); setDirty(true);
+              if (info?.unpinned) toast.success(tr('ปลดตรึงเวลาแล้ว — ระบบคิดเวลาให้ตามคิว'));
+            }}
+            /* 📡 ใบผลิตจริงของไลน์นี้ — เลนที่ 2 ใต้กรอบแผน **อ่านอย่างเดียว**
+               (01/12 · user "เห็นว่ามีงานอะไรที่ผลิตเปิดไว้บ้าง ตรงมั้ย มอนิเตอร์ตรงนี้")
+               🔴 ส่งไปแค่ดู — การลากกรอบแผนไม่เขียน `prod_orders` สักแถว */
+            actualOrders={orders} nowMs={nowMs}
           />
           {/* 🔴 ปฏิทินยังไม่โหลด = ยังไม่ได้เช็ควันหยุด ต้องเขียนบนจอ ห้ามเงียบ */}
           {horizon.calendarUnknown && (
-            <div style={{ fontSize: 11.5, color: '#f59e0b', marginTop: 5 }}>
-              ⚠️ ยังไม่ได้เช็คปฏิทินบริษัท — ขอบเขตนี้ใช้กติกา จ-ศ ไปก่อน <b>วันหยุดพิเศษอาจยังไม่ถูกข้าม</b>
+            <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 5 }}>
+              ⚠️ {tr("ยังไม่ได้เช็คปฏิทินบริษัท — ขอบเขตนี้ใช้กติกา จ-ศ ไปก่อน")} <b>{tr('วันหยุดพิเศษอาจยังไม่ถูกข้าม')}</b>
             </div>
           )}
         </div>
@@ -537,23 +614,24 @@ export default function ProdLotPlanner({
       {/* ── ตารางแผน ── */}
       <div style={{ ...card, overflowX: 'auto' }}>
         <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>
-          คิวงาน <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: 11.5 }}>
-            (คอลัมน์ "ลงกะ" = กะที่ระบบคำนวณว่างานใบนี้ตกไปอยู่ — บันทึกแล้วหน้างานกะนั้นจะเห็น)</span>
+          {/* คำอธิบายคอลัมน์ล้วน — ไม่มีตัวเลข ไม่มีคำเตือน ⇒ พับได้ทั้งก้อน · user 18/11 */}
+          {tr("คิวงาน")} <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: 11.5 }}>
+            <MoreMark text={tr('คอลัมน์ "ลงกะ" = กะที่ระบบคำนวณว่างานใบนี้ตกไปอยู่ — บันทึกแล้วหน้างานกะนั้นจะเห็น')} /></span>
         </div>
-        {loading ? <div style={{ color: 'var(--muted)', fontSize: 12.5, padding: 12 }}>กำลังโหลด…</div>
-          : rec.rows.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 12.5, padding: 12 }}>ยังไม่มีแผนของกะนี้ — เพิ่มจากรายการความต้องการด้านล่าง</div>
+        {loading ? <div style={{ color: 'var(--muted)', fontSize: 12.5, padding: 12 }}>{tr('กำลังโหลด…')}</div>
+          : rec.rows.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 12.5, padding: 12 }}>{tr('ยังไม่มีแผนของกะนี้ — เพิ่มจากรายการความต้องการด้านล่าง')}</div>
           : (
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
-              <th style={{ ...th, textAlign: 'center' }}>ลำดับ</th>
-              <th style={{ ...th, textAlign: 'left' }}>พาร์ท</th>
-              <th style={{ ...th, textAlign: 'right' }}>จำนวน</th>
-              <th style={{ ...th, textAlign: 'right' }}>เวลาผลิต</th>
-              <th style={{ ...th, textAlign: 'left' }}>ลงกะ</th>
-              <th style={{ ...th, textAlign: 'left' }}>เครื่อง</th>
-              <th style={{ ...th, textAlign: 'left' }}>แม่พิมพ์</th>
-              <th style={{ ...th, textAlign: 'left' }}>สถานะ</th>
-              {mayWrite && <th style={{ ...th, textAlign: 'center' }}>จัดการ</th>}
+              <th style={{ ...th, textAlign: 'center' }}>{tr('ลำดับ')}</th>
+              <th style={{ ...th, textAlign: 'left' }}>{tr('พาร์ท')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('จำนวน')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{tr('เวลาผลิต')}</th>
+              <th style={{ ...th, textAlign: 'left' }}>{tr('ลงกะ')}</th>
+              <th style={{ ...th, textAlign: 'left' }}>{tr('เครื่อง')}</th>
+              <th style={{ ...th, textAlign: 'left' }}>{tr('แม่พิมพ์')}</th>
+              <th style={{ ...th, textAlign: 'left' }}>{tr('สถานะ')}</th>
+              {mayWrite && <th style={{ ...th, textAlign: 'center' }}>{tr('จัดการ')}</th>}
             </tr></thead>
             <tbody>
               {rec.rows.map((r, i) => {
@@ -567,11 +645,11 @@ export default function ProdLotPlanner({
                       {isTrialLot(l) ? (
                         <>
                           <span style={{ background: '#22d3ee22', border: '1px solid #22d3ee', borderRadius: 'var(--r-xs)',
-                            padding: '1px 5px', fontSize: 11, fontWeight: 800, color: '#22d3ee', marginRight: 5 }}>ทดลอง</span>
+                            padding: '1px 5px', fontSize: 11, fontWeight: 800, color: '#22d3ee', marginRight: 5 }}>{tr('ทดลอง')}</span>
                           <b style={{ fontFamily: 'monospace', fontSize: 12 }}>{lotKeyText(l)}</b>
                           {l.trial_part_name && l.trial_part_no && <span style={{ color: 'var(--text2)', fontSize: 11 }}> · {l.trial_part_name}</span>}
                           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                            {[l.trial_customer, l.trial_reason, l.requested_by && `ขอโดย ${l.requested_by}`].filter(Boolean).join(' · ') || 'ยังไม่ระบุที่มา'}
+                            {[l.trial_customer, l.trial_reason, l.requested_by && `${tr("ขอโดย")} ${l.requested_by}`].filter(Boolean).join(' · ') || tr("ยังไม่ระบุที่มา")}
                           </div>
                         </>
                       ) : (
@@ -590,8 +668,8 @@ export default function ProdLotPlanner({
                       {/* 🧩 ยอดจริงมาจาก **ผลรวมใบคัมบังของพาร์ทนั้น** ไม่ใช่ใบเดียว (ดู planLots.js) */}
                       {r.state !== 'pending' && r.state !== 'trial' && (
                         <div style={{ fontSize: 11, color: r.state === 'done' ? 'var(--accent)' : '#f59e0b' }}>
-                          ทำได้ {qtyText(r.donePcs)}{r.pct != null ? ` · ${r.pct}%` : ''}
-                          {r.fromOrders > 0 && <span style={{ color: 'var(--muted)' }}> (จาก {r.fromOrders} ใบ)</span>}
+                          {tr("ทำได้")} {qtyText(r.donePcs)}{r.pct != null ? ` · ${r.pct}%` : ''}
+                          {r.fromOrders > 0 && <span style={{ color: 'var(--muted)' }}> {tr('(จาก')} {r.fromOrders} {tr("ใบ")})</span>}
                         </div>
                       )}
                     </td>
@@ -599,19 +677,19 @@ export default function ProdLotPlanner({
                     <td style={{ ...td, textAlign: 'right', color: 'var(--text2)' }}>{(() => {
                       const ri = lotRunInfo(l, ctOf);
                       return ri.from === 'est'
-                        ? <span title="เวลาที่คนวางแผนขอไว้ — ไม่ได้คำนวณจาก cycle time">ขอ {fmtMin(ri.min)}</span>
+                        ? <span title={tr('เวลาที่คนวางแผนขอไว้ — ไม่ได้คำนวณจาก cycle time')}>{tr('ขอ')} {fmtMin(ri.min)}</span>
                         : fmtMin(ri.min);
                     })()}</td>
                     {/* 🔗 กะที่งานใบนี้ตกไปอยู่ — "—" = ยังตอบไม่ได้ **ไม่ใช่กะแรก** */}
                     <td style={td}>{(() => {
                       const at = landingOf[l.id];
-                      if (!at || at.overflow) return <span style={{ color: '#ef4444' }} title="งานล้นเลยขอบเขตที่วางแผนไว้ — ยังไม่มีที่ลง">ล้นขอบเขต</span>;
-                      if (!at.sure) return <span style={{ color: '#f59e0b' }} title="เวลาเชื่อไม่ได้ (ไม่มี CT หรือมีล็อตที่ไม่มี CT อยู่ก่อนหน้า) — บันทึกแล้วจะคงกะเดิมไว้">⚠ ยังจัดไม่ได้</span>;
+                      if (!at || at.overflow) return <span style={{ color: 'var(--red)' }} title={tr('งานล้นเลยขอบเขตที่วางแผนไว้ — ยังไม่มีที่ลง')}>{tr('ล้นขอบเขต')}</span>;
+                      if (!at.sure) return <span style={{ color: 'var(--amber)' }} title={tr('เวลาเชื่อไม่ได้ (ไม่มี CT หรือมีล็อตที่ไม่มี CT อยู่ก่อนหน้า) — บันทึกแล้วจะคงกะเดิมไว้')}>{tr('⚠ ยังจัดไม่ได้')}</span>;
                       const same = at.workDate === l.work_date && at.shift === l.shift;
                       return (
                         <span style={{ color: same ? 'var(--text2)' : 'var(--accent)' }}
-                          title={same ? 'ตรงกับที่บันทึกไว้' : `จะถูกย้ายจาก ${l.shift === 'night' ? 'กะดึก' : 'กะเช้า'} ${l.work_date} ตอนกดบันทึก`}>
-                          {SHIFT_LABEL[at.shift]} {at.workDate.slice(8)}/{at.workDate.slice(5, 7)}{same ? '' : ' ✧'}
+                          title={same ? tr("ตรงกับที่บันทึกไว้") : `${tr("จะถูกย้ายจาก")} ${l.shift === 'night' ? tr('กะดึก') : tr('กะเช้า')} ${l.work_date} ${tr("ตอนกดบันทึก")}`}>
+                          {tr(SHIFT_LABEL[at.shift])} {at.workDate.slice(8)}/{at.workDate.slice(5, 7)}{same ? '' : ' ✧'}
                         </span>
                       );
                     })()}</td>
@@ -627,15 +705,15 @@ export default function ProdLotPlanner({
                         const opt = dieOptsForMat(l.mat_no);
                         return (
                           <select value={l.die_no || ''} onChange={e => patch(l.id, { die_no: e.target.value || null })} style={{ fontSize: 12, maxWidth: 170 }}>
-                            <option value="">— ไม่ระบุ —</option>
+                            <option value="">{tr('— ไม่ระบุ —')}</option>
                             {opt.linked.length > 0 && (
-                              <optgroup label={`ทะเบียนบอกว่าทำพาร์ทนี้ (${opt.linked.length})`}>
-                                {opt.linked.map(d => <option key={d.id} value={d.set_code}>{d.set_code}</option>)}
+                              <optgroup label={`${tr("ทะเบียนบอกว่าทำพาร์ทนี้")} (${opt.linked.length})`}>
+                                {opt.linked.map(d => <option key={d.id} value={d.set_code}>{tr(d.set_code)}</option>)}
                               </optgroup>
                             )}
                             {/* 🔴 "ยังไม่ผูก MAT" = ยังไม่รู้ **ไม่ใช่ "ไม่ใช่ตัวนี้"** — ซ่อนกองนี้ = คนที่รู้ก็เลือกไม่ได้ */}
                             {opt.unlinked.length > 0 && (
-                              <optgroup label={`ยังไม่ผูก MAT — ระบบไม่ได้ยืนยัน (${opt.unlinked.length})`}>
+                              <optgroup label={`${tr("ยังไม่ผูก MAT — ระบบไม่ได้ยืนยัน")} (${opt.unlinked.length})`}>
                                 {opt.unlinked.map(d => (
                                   <option key={d.id} value={d.set_code}>{d.set_code}{d.part_name ? ` · ${d.part_name}` : ''}</option>
                                 ))}
@@ -645,25 +723,25 @@ export default function ProdLotPlanner({
                         );
                       })() : (l.die_no || <span style={{ color: 'var(--muted)' }}>—</span>)}
                       {die && <div style={{ fontSize: 11, color: die.die_height_mm == null ? '#f59e0b' : 'var(--muted)' }}>
-                        {die.die_height_mm == null ? '⚠ ไม่รู้ความสูง' : `สูง ${die.die_height_mm} มม.`}</div>}
+                        {die.die_height_mm == null ? tr("⚠ ไม่รู้ความสูง") : `${tr("สูง")} ${die.die_height_mm} ${tr("มม.")}`}</div>}
                       <DieMatLinkNote lot={l} dies={dies} role={role} mayWrite={mayWrite} onDone={load} />
                     </td>
                     <td style={td}>
-                      {l.status === 'cancelled' ? <span style={{ color: '#ef4444' }}>✕ ยกเลิก</span>
+                      {l.status === 'cancelled' ? <span style={{ color: 'var(--red)' }}>{tr('✕ ยกเลิก')}</span>
                         /* 🧪 ไม่มีพาร์ทให้จับคู่ยอดจริง ⇒ บอกตรงๆ ว่า "จองเครื่องไว้" ห้ามขึ้น "รอคิว" ค้างตลอดกาล */
-                        : r.state === 'trial' ? <span style={{ color: '#22d3ee' }}>จองเครื่องไว้</span>
-                        : r.state === 'done' ? <span style={{ color: 'var(--accent)' }}>✓ ครบตามกรอบ</span>
-                        : r.state === 'partial' ? <span style={{ color: '#4d9fff' }}>▶ กำลังทำ</span>
-                        : <span style={{ color: 'var(--muted)' }}>ยังไม่เริ่ม</span>}
+                        : r.state === 'trial' ? <span style={{ color: '#22d3ee' }}>{tr('จองเครื่องไว้')}</span>
+                        : r.state === 'done' ? <span style={{ color: 'var(--accent)' }}>{tr('✓ ครบตามกรอบ')}</span>
+                        : r.state === 'partial' ? <span style={{ color: 'var(--blue)' }}>{tr('▶ กำลังทำ')}</span>
+                        : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่เริ่ม')}</span>}
                       {l.cancel_reason && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{l.cancel_reason}</div>}
                     </td>
                     {mayWrite && (
                       <td style={{ ...td, textAlign: 'center' }}>
                         {l.status === 'planned' && (
                           <>
-                            <button onClick={() => { setLots(moveLot(lots, l.id, -1)); setDirty(true); }} disabled={i === 0} title="เลื่อนขึ้น">↑</button>
-                            <button onClick={() => { setLots(moveLot(lots, l.id, 1)); setDirty(true); }} disabled={i === rec.rows.length - 1} title="เลื่อนลง">↓</button>
-                            <button onClick={() => cancelLot(l)} title="ยกเลิกล็อตนี้ (เก็บเป็นประวัติ)">✕</button>
+                            <button onClick={() => { setLots(moveLot(lots, l.id, -1)); setDirty(true); }} disabled={i === 0} title={tr('เลื่อนขึ้น')}>↑</button>
+                            <button onClick={() => { setLots(moveLot(lots, l.id, 1)); setDirty(true); }} disabled={i === rec.rows.length - 1} title={tr('เลื่อนลง')}>↓</button>
+                            <button onClick={() => cancelLot(l)} title={tr('ยกเลิกล็อตนี้ (เก็บเป็นประวัติ)')}>✕</button>
                           </>
                         )}
                       </td>
@@ -679,21 +757,24 @@ export default function ProdLotPlanner({
       {/* ── ของจริงที่อยู่นอกกรอบแผน — ต้องเห็น ห้ามกลืน (Layer 2 ไม่ได้ผิด แค่ต่างจากกรอบ) ── */}
       {(rec.offPlan.length > 0 || rec.over.length > 0) && (
         <div style={{ ...card, borderColor: '#f59e0b66' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#f59e0b', marginBottom: 5 }}>
-            ⚠️ ของจริงที่อยู่นอกกรอบแผน
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--amber)', marginBottom: 5 }}>
+            ⚠️ {tr("ของจริงที่อยู่นอกกรอบแผน")}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12 }}>
             {[...rec.over.map(o => ({ ...o, kind: 'over' })), ...rec.offPlan.map(o => ({ ...o, kind: 'off' }))].slice(0, 15).map(o => (
               <span key={`${o.kind}-${o.mat_no}`} style={{ color: 'var(--text2)' }}>
                 {o.kind === 'over' ? '➕' : '🆕'} <MatLabel mat={o.mat_no} size={11.5} />{' '}
                 <span style={{ color: 'var(--muted)' }}>
-                  {qtyText(o.pcs)} ชิ้น · {o.orders} ใบ{o.kind === 'over' ? ' (เกินกรอบ)' : ' (ไม่มีในแผน)'}
+                  {qtyText(o.pcs)} {tr('ชิ้น ·')} {o.orders} {tr('ใบ')}{o.kind === 'over' ? tr(" (เกินกรอบ)") : tr(" (ไม่มีในแผน)")}
                 </span>
               </span>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-            ➕ ทำเกินยอดที่วางไว้ · 🆕 พาร์ทที่ผลิตจริงแต่ไม่มีในแผน — <b>ไม่ใช่ความผิดของหน้างาน</b> แต่วางแผนต้องรู้
+          {/* ป้าย ➕/🆕 ต้องแปลได้บนจอ (ไม่งั้นอ่านชิปข้างบนไม่ออก) · ประโยคตีความ → tooltip · user 18/11 */}
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}
+            title={tr('ไม่ใช่ความผิดของหน้างาน แต่วางแผนต้องรู้')}>
+            ➕ {tr('ทำเกินยอดที่วางไว้')} · 🆕 {tr('ไม่มีในแผน')}{' '}
+            <MoreMark text={tr('ไม่ใช่ความผิดของหน้างาน แต่วางแผนต้องรู้')} />
           </div>
         </div>
       )}
@@ -703,21 +784,25 @@ export default function ProdLotPlanner({
           onClose={() => setTrialOpen(false)} onAdd={addTrial} />
       )}
 
+      {/* 🔔 ของถึง min — เห็นว่ามีงานตัวไหนต้องจัดแผนลง (user 13/11) · กดเข้าแผนได้เลย */}
+      <MinDemandPanel rows={minA.rows} summary={minA.summary} error={minA.error} loading={minA.loading}
+        onAdd={mayWrite ? ((mat, qty) => addLot(mat, qty > 0 ? qty : 1)) : null} />
+
       {/* ── ความต้องการที่ยังไม่ได้วางแผน ── */}
       <div style={card}>
         <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>
-          ความต้องการของไลน์นี้ที่ยังไม่ได้วางแผน <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: 11.5 }}>(ค้างส่ง + ถึงกำหนดภายใน {lastDate})</span>
+          {tr("ความต้องการของไลน์นี้ที่ยังไม่ได้วางแผน")} <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: 11.5 }}>{tr('(ค้างส่ง + ถึงกำหนดภายใน')} {lastDate})</span>
         </div>
         {unplanned.length === 0 ? (
-          <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>— วางแผนครบทุกพาร์ทที่มีความต้องการแล้ว —</div>
+          <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('— วางแผนครบทุกพาร์ทที่มีความต้องการแล้ว —')}</div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {unplanned.slice(0, 24).map(u => (
               <div key={u.mat} style={{ border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 9px', display: 'flex', alignItems: 'baseline', gap: 7 }}>
                 <MatLabel mat={u.mat} size={12} />
                 <b style={{ fontSize: 12 }}>{u.qty.toLocaleString()}</b>
-                <span style={{ fontSize: 11, color: 'var(--muted)' }}>ชิ้น</span>
-                {mayWrite && <button onClick={() => addLot(u.mat, u.qty)} style={{ fontSize: 11 }}>+ เข้าแผน</button>}
+                <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชิ้น')}</span>
+                {mayWrite && <button onClick={() => addLot(u.mat, u.qty)} style={{ fontSize: 11 }}>{tr('+ เข้าแผน')}</button>}
               </div>
             ))}
           </div>
@@ -728,19 +813,19 @@ export default function ProdLotPlanner({
         {otherParts.length > 0 && (
           <details style={{ marginTop: 10 }}>
             <summary style={{ fontSize: 12, color: 'var(--muted)', cursor: 'pointer' }}>
-              พาร์ทอื่นที่ไลน์นี้ผลิต ({otherParts.length}) — ยังไม่มีความต้องการในช่วงนี้ แต่เลือกเข้าแผนเองได้
+              {tr("พาร์ทอื่นที่ไลน์นี้ผลิต")} ({otherParts.length}) — {tr("ยังไม่มีความต้องการในช่วงนี้ แต่เลือกเข้าแผนเองได้")}
             </summary>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               {otherParts.map(p => (
                 <div key={p.mat} style={{ border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 9px', display: 'flex', alignItems: 'baseline', gap: 7 }}>
                   <MatLabel mat={p.mat} size={12} />
-                  {p.isOp && <span style={{ fontSize: 11, color: 'var(--muted)' }}>ต่อ Process</span>}
-                  {mayWrite && <button onClick={() => addLot(p.mat, 1)} style={{ fontSize: 11 }}>+ เข้าแผน</button>}
+                  {p.isOp && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ต่อ Process')}</span>}
+                  {mayWrite && <button onClick={() => addLot(p.mat, 1)} style={{ fontSize: 11 }}>{tr('+ เข้าแผน')}</button>}
                 </div>
               ))}
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
-              จำนวนตั้งต้น 1 ชิ้น — แก้ยอดในแถวแผนหลังกดเข้าแผน
+              {tr("จำนวนตั้งต้น 1 ชิ้น — แก้ยอดในแถวแผนหลังกดเข้าแผน")}
             </div>
           </details>
         )}

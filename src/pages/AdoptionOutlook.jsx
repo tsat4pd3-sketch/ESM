@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
+import { fetchAllPages } from '../utils/fetchByIds';
 import { loadProductionLines } from '../utils/useProductionLines';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
@@ -9,8 +10,10 @@ import useTabParam from '../utils/useTabParam';
 import useIsMobile from '../utils/useIsMobile';
 import { RATE_COMPONENTS, fmtBaht } from '../utils/costSaving';
 import { rnd, rint, pick } from '../utils/seededRandom';
-import { groupLean } from '../utils/oee';
+import { groupLean, dtCategoryOf } from '../utils/oee';
+import { tr } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { getWorkDate, addDaysStr as dayAdd } from '../utils/workDate';
 
 /* ══ 🔮 ภาพเมื่อทุกแผนกใช้ครบ (Full-Adoption Outlook) · 2026-08-13 ═══════════════════════
    ทำอะไร: ตอบผู้บริหารว่า "ถ้าทุกแผนกใช้ระบบเต็มรูปแบบ จะได้อะไร" ด้วย 2 มุม
@@ -39,12 +42,6 @@ const DEFAULT_RATE = 500;               // บาท/ชม. สมมติฐ�
 const DEFAULT_CUT_PCT = 20;             // % ที่คาดว่าจะลดได้ — ผู้ใช้ปรับเอง (ไม่ใช่ตัวเลขที่ระบบยืนยัน)
 const IN_CHUNK = 120;                   // จำนวน id ต่อ .in() — กัน URL ยาวเกินจนโดน proxy ตัด
 
-function getWorkDate() {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-const dayAdd = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtNum = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-US'));
 const pct = (a, b) => (b > 0 ? Math.min(100, (a / b) * 100) : null);
 /* นาทีของ downtime 1 แถว — รองรับทั้งโหมดกรอกนาที และโหมดมีเวลาเริ่ม-จบ (กฎเดียวกับ DeptDashboard) */
@@ -82,11 +79,11 @@ const DEPTS = [
   {
     key: 'production', icon: '🏭', label: 'ฝ่ายผลิต', to: '/obeya?tab=todo&dept=production',
     signals: (c) => [
-      { label: 'กะที่ปิดครบ', now: c.sessClosed, total: c.sess, unit: 'กะ' },
+      { label: 'กะที่ปิดครบ', now: c.sessClosed, total: c.sess, unit: tr("กะ") },
       { label: 'ใบผลิตที่ปิด', now: c.ordConfirmed, total: c.ord, unit: 'ใบ' },
       { label: 'ชิ้นงานที่ตั้ง CT (รอบเวลา)', now: c.prodWithCt, total: c.prodAll, unit: 'พาร์ท', gapTo: '/products' },
       {
-        label: 'กะที่บันทึกของเสีย', now: c.sessWithNg, total: c.sess, unit: 'กะ',
+        label: 'กะที่บันทึกของเสีย', now: c.sessWithNg, total: c.sess, unit: tr("กะ"),
         gap: 'กะที่เหลือไม่มีข้อมูลของเสียเลย — %Q ที่เห็นจึงสูงกว่าความจริง', gapTo: '/daily-report',
       },
     ],
@@ -103,9 +100,9 @@ const DEPTS = [
         label: 'เหตุเครื่องหยุดที่เปิดใบซ่อม', now: c.mo, total: c.dtUnplannedRows, unit: 'ใบ',
         gap: 'เครื่องหยุดถูกบันทึกครบ แต่แทบไม่มีใบซ่อมตามมา = ไม่มีใครตามแก้ต้นเหตุ', gapTo: '/mtn-repair',
       },
-      { label: 'เครื่องจักรที่มีแผน PM', now: c.pmPlans, total: c.machinesProd, unit: 'เครื่อง', gapTo: '/pm?tab=setup' },
-      { label: 'ประวัติการตรวจที่บันทึก', now: c.inspections, total: null, unit: 'ครั้ง', gapTo: '/pm?tab=check' },
-      { label: 'อะไหล่ในคลัง', now: c.spare, total: null, unit: 'รายการ', gap: 'ยังไม่ได้ย้ายจากไฟล์ Excel เข้าระบบ', gapTo: '/mtn-repair?tab=spare' },
+      { label: 'เครื่องจักรที่มีแผน PM', now: c.pmPlans, total: c.machinesProd, unit: tr("เครื่อง"), gapTo: '/pm?tab=setup' },
+      { label: 'ประวัติการตรวจที่บันทึก', now: c.inspections, total: null, unit: tr("ครั้ง"), gapTo: '/pm?tab=check' },
+      { label: 'อะไหล่ในคลัง', now: c.spare, total: null, unit: tr("รายการ"), gap: 'ยังไม่ได้ย้ายจากไฟล์ Excel เข้าระบบ', gapTo: '/mtn-repair?tab=spare' },
       { label: 'แม่พิมพ์/จิ๊กที่ลงทะเบียนตรวจ', now: c.jigsReal, total: c.dies, unit: 'ตัว', gapTo: '/equipment?tab=die' },
     ],
     unlocks: [
@@ -124,7 +121,7 @@ const DEPTS = [
       },
       { label: 'รายการตัดสต็อกขาออก', now: c.stockConsume, total: c.stockAll, unit: 'แถว', gapTo: '/line-stock' },
       { label: 'พาร์ทที่ลงต้นทุนต่อชิ้น', now: c.partsWithCost, total: c.partsAll, unit: 'พาร์ท', gap: 'ไม่มีต้นทุน = คิดเงินของเสียเป็นบาทไม่ได้', gapTo: '/products' },
-      { label: 'ไลน์ที่ผูก cost center', now: c.linesWithCc, total: c.linesAll, unit: 'ไลน์', gapTo: '/linesetup' },
+      { label: 'ไลน์ที่ผูก cost center', now: c.linesWithCc, total: c.linesAll, unit: tr("ไลน์"), gapTo: '/linesetup' },
     ],
     unlocks: [
       'ยอดคงเหลือตรงกับของจริง → เลิกนับสต็อกซ้ำเพื่อเช็คว่าระบบถูกไหม',
@@ -139,7 +136,7 @@ const DEPTS = [
       { label: 'พาร์ทที่ตั้งมาตรฐานการตรวจ', now: c.qaParts, total: c.prodAll, unit: 'พาร์ท', gapTo: '/qa-setup' },
       { label: 'ค่าที่วัดเข้า SPC', now: c.qaMeas, total: null, unit: 'ค่า', gap: 'ยังไม่มีข้อมูลพอคำนวณ Cp/Cpk', gapTo: '/qa' },
       { label: 'ใบ NCR (ของไม่เป็นไปตามข้อกำหนด)', now: c.qaNcr, total: null, unit: 'ใบ', gapTo: '/qa' },
-      { label: 'การตรวจ LPA', now: c.lpaAudits, total: null, unit: 'ครั้ง', good: true },
+      { label: 'การตรวจ LPA', now: c.lpaAudits, total: null, unit: tr("ครั้ง"), good: true },
     ],
     unlocks: [
       'ของเสียทุกชิ้นมีที่มา — รู้ว่าหลุดที่จุดตรวจไหน เครื่องไหน กะไหน',
@@ -208,18 +205,18 @@ const DIMENSIONS = [
         fullTxt: 'ต่อได้ถึงล็อตวัตถุดิบของ supplier และแม่พิมพ์ตัวที่ใช้จริง = ปิดสายครบตั้งแต่เหล็กม้วนถึงมือลูกค้า',
         need: ['บันทึกเลขล็อต/heat no. ของ supplier ตอนรับวัตถุดิบเข้า', 'ผูกใบผลิตกับแม่พิมพ์ตัวที่ใช้ (สแกน QR ตอนขึ้นงาน)'],
         demo: D => ({
-          head: `ย้อนกลับได้ครบ 7 ชั้น ใน 3 วินาที — จากกล่องที่ลูกค้าเคลม ถึงเหล็กม้วนที่ใช้`,
+          head: `${tr("ย้อนกลับได้ครบ 7 ชั้น ใน 3 วินาที — จากกล่องที่ลูกค้าเคลม ถึงเหล็กม้วนที่ใช้")}`,
           tone: 'ok',
           lines: [
-            `📦 ล็อตที่เคลม: ${D.pname('t1')} · ส่ง ${D.cust('t1')} รอบ ${D.n('t2', 8, 16)}:00 วันที่ ${D.n('t3', 1, 28)}`,
-            `🏭 ผลิตที่ ${D.line('t1')} กะดึก · ใบ MANUAL-${D.n('t4', 100000, 999999)}`,
-            `⚙️ เครื่อง ${D.mach('t1')} · แม่พิมพ์ DIE-TDM-${D.n('t5', 100, 999)} (shot สะสม ${(D.n('t6', 400, 900) * 1000).toLocaleString()})`,
-            `👷 ${D.n('t7', 4, 9)} คนที่จุดงาน · สกิลเฉลี่ย ${D.n('t8', 68, 88)} · มี 1 คนเพิ่งย้ายเข้าจุด OP2 วันนั้น`,
-            `📝 4M วันนั้น: เปลี่ยนคนที่จุด OP2 (อนุมัติแล้ว)`,
-            `🔧 PM: เครื่องนี้ค้างตรวจ ${D.n('t9', 3, 12)} วัน ณ เวลาที่ผลิต`,
-            `🧱 วัตถุดิบ: ล็อต SUP-A/${D.n('ta', 2200, 2699)}-${D.n('tb', 100, 199)} (เหล็ก ${D.f('tc', 1.6, 3.2, 1)} mm)`,
+            `📦 ${tr("ล็อตที่เคลม")}: ${D.pname('t1')} · ${tr("ส่ง")} ${D.cust('t1')} ${tr("รอบ")} ${D.n('t2', 8, 16)}:00 ${tr("วันที่")} ${D.n('t3', 1, 28)}`,
+            `🏭 ${tr("ผลิตที่")} ${D.line('t1')} ${tr("กะดึก · ใบ")} MANUAL-${D.n('t4', 100000, 999999)}`,
+            `⚙️ ${tr("เครื่อง")} ${D.mach('t1')} · ${tr("แม่พิมพ์")} DIE-TDM-${D.n('t5', 100, 999)} (shot ${tr("สะสม")} ${(D.n('t6', 400, 900) * 1000).toLocaleString()})`,
+            `👷 ${D.n('t7', 4, 9)} ${tr("คนที่จุดงาน · สกิลเฉลี่ย")} ${D.n('t8', 68, 88)} · ${tr("มี 1 คนเพิ่งย้ายเข้าจุด OP2 วันนั้น")}`,
+            `📝 4M ${tr("วันนั้น: เปลี่ยนคนที่จุด OP2 (อนุมัติแล้ว")})`,
+            `🔧 PM: ${tr("เครื่องนี้ค้างตรวจ")} ${D.n('t9', 3, 12)} ${tr("วัน ณ เวลาที่ผลิต")}`,
+            `🧱 ${tr("วัตถุดิบ: ล็อต")} SUP-A/${D.n('ta', 2200, 2699)}-${D.n('tb', 100, 199)} (${tr("เหล็ก")} ${D.f('tc', 1.6, 3.2, 1)} mm)`,
           ],
-          note: `ระบบชี้ผู้ต้องสงสัยให้เลย: PM ค้าง ${D.n('t9', 3, 12)} วัน + คนใหม่ที่จุด OP2 — ไม่ต้องนั่งไล่เอกสารข้ามแผนกเป็นวัน`,
+          note: `${tr("ระบบชี้ผู้ต้องสงสัยให้เลย: PM ค้าง")} ${D.n('t9', 3, 12)} ${tr("วัน + คนใหม่ที่จุด OP2 — ไม่ต้องนั่งไล่เอกสารข้ามแผนกเป็นวัน")}`,
         }),
       },
       {
@@ -235,15 +232,15 @@ const DIMENSIONS = [
         fullTxt: 'Cp/Cpk รายจุดวัด + เห็นค่าค่อยๆ เลื่อนออกจากกึ่งกลางสเปค → เตือนตั้งแต่ยังไม่มีของเสียสักชิ้น',
         need: ['ตั้งมาตรฐาน+จุดวัดให้ครบทุกพาร์ท', 'ลงค่าวัดจริงตามรอบ (ไม่ใช่แค่ผ่าน/ไม่ผ่าน)'],
         demo: D => ({
-          head: `⚠️ เตือนล่วงหน้า ~2 กะ ก่อนของเสียชิ้นแรกจะเกิด`,
+          head: `⚠️ ${tr("เตือนล่วงหน้า ~2 กะ ก่อนของเสียชิ้นแรกจะเกิด")}`,
           tone: 'warn',
           lines: [
-            `จุดวัด D-${D.n('q1', 10, 30)} ของ ${D.pname('q1')} · Cpk ${D.f('q2', 1.3, 1.5, 2)} → ${D.f('q3', 1.0, 1.2, 2)} → ${D.f('q4', 0.85, 0.99, 2)} ใน 3 กะติด`,
-            `ค่าเฉลี่ยเลื่อนออกจากกึ่งกลางสเปค +${D.f('q5', 0.008, 0.035, 3)} mm ต่อเนื่อง (ยังอยู่ในสเปค)`,
-            `แนวโน้มนี้จะชน UCL ประมาณ ${D.n('q6', 1, 3)} กะข้างหน้า`,
-            `🔗 เชื่อมกับเครื่อง: ${D.mach('q1')} เพิ่งครบรอบเปลี่ยนชิ้นส่วนสึกเมื่อ ${D.n('q7', 5, 20)} วันก่อน`,
+            `${tr("จุดวัด")} D-${D.n('q1', 10, 30)} ${tr("ของ")} ${D.pname('q1')} · Cpk ${D.f('q2', 1.3, 1.5, 2)} → ${D.f('q3', 1.0, 1.2, 2)} → ${D.f('q4', 0.85, 0.99, 2)} ${tr("ใน 3 กะติด")}`,
+            `${tr("ค่าเฉลี่ยเลื่อนออกจากกึ่งกลางสเปค")} +${D.f('q5', 0.008, 0.035, 3)} mm ${tr("ต่อเนื่อง (ยังอยู่ในสเปค")})`,
+            `${tr("แนวโน้มนี้จะชน UCL ประมาณ")} ${D.n('q6', 1, 3)} ${tr("กะข้างหน้า")}`,
+            `🔗 ${tr("เชื่อมกับเครื่อง")}: ${D.mach('q1')} ${tr("เพิ่งครบรอบเปลี่ยนชิ้นส่วนสึกเมื่อ")} ${D.n('q7', 5, 20)} ${tr("วันก่อน")}`,
           ],
-          note: `วันนี้เรารู้ตอน "เสียไปแล้ว ${D.n('q8', 40, 200)} ชิ้น" — เมื่อมี SPC เราจะรู้ตอนยังไม่เสียสักชิ้น นี่คือความต่างระหว่างตรวจจับกับป้องกัน`,
+          note: `${tr("วันนี้เรารู้ตอน \"เสียไปแล้ว")} ${D.n('q8', 40, 200)} ${tr("ชิ้น\" — เมื่อมี SPC เราจะรู้ตอนยังไม่เสียสักชิ้น นี่คือความต่างระหว่างตรวจจับกับป้องกัน")}`,
         }),
       },
       {
@@ -260,15 +257,15 @@ const DIMENSIONS = [
         fullTxt: 'จับ pattern ได้ว่า "ของเสียชนิดนี้มักเกิดตอนเปลี่ยนคน/หลังเปลี่ยนแม่พิมพ์/กับเครื่องตัวนี้" → กันไว้ก่อน',
         need: ['บันทึกของเสียให้ครบทุกกะ', 'เปิด NCR เมื่อเจอของเสียซ้ำ เพื่อปิดลูปหาสาเหตุ'],
         demo: D => ({
-          head: `จับ pattern ได้: "${D.def('r1')}" เกาะกลุ่มที่ 1 เครื่อง + 1 ช่วงเวลา ไม่ใช่ที่คน`,
+          head: `${tr("จับ pattern ได้")}: "${D.def('r1')}" ${tr("เกาะกลุ่มที่ 1 เครื่อง + 1 ช่วงเวลา ไม่ใช่ที่คน")}`,
           tone: 'ok',
           lines: [
-            `${D.n('r2', 55, 78)}% ของของเสียชนิดนี้เกิดที่เครื่อง ${D.mach('r1')} เครื่องเดียว`,
-            `${D.n('r3', 9, 14)} จาก ${D.n('r4', 14, 18)} ครั้ง เกิดภายใน 2 ชม. หลังเปลี่ยนแม่พิมพ์`,
-            `กระจายทั่วทุกคนที่เข้าจุดงาน (สกิล ${D.n('r5', 62, 92)}) → คนไม่ใช่ตัวแปร`,
-            `4M ที่เกี่ยวข้อง: ไม่มีการเปลี่ยนวัสดุ/วิธีในช่วงนั้น`,
+            `${D.n('r2', 55, 78)}% ${tr("ของของเสียชนิดนี้เกิดที่เครื่อง")} ${D.mach('r1')} ${tr("เครื่องเดียว")}`,
+            `${D.n('r3', 9, 14)} ${tr("จาก")} ${D.n('r4', 14, 18)} ${tr("ครั้ง เกิดภายใน 2 ชม. หลังเปลี่ยนแม่พิมพ์")}`,
+            `${tr("กระจายทั่วทุกคนที่เข้าจุดงาน (สกิล")} ${D.n('r5', 62, 92)}) → ${tr("คนไม่ใช่ตัวแปร")}`,
+            `4M ${tr("ที่เกี่ยวข้อง: ไม่มีการเปลี่ยนวัสดุ/วิธีในช่วงนั้น")}`,
           ],
-          note: `สรุปให้เอง: ปัญหาอยู่ที่ขั้นตอน setup แม่พิมพ์ ไม่ใช่ที่ฝีมือคน → แก้ที่ WI การ setup ไม่ใช่ไปอบรมพนักงานเพิ่ม`,
+          note: `${tr("สรุปให้เอง: ปัญหาอยู่ที่ขั้นตอน setup แม่พิมพ์ ไม่ใช่ที่ฝีมือคน → แก้ที่ WI การ setup ไม่ใช่ไปอบรมพนักงานเพิ่ม")}`,
         }),
       },
     ],
@@ -290,15 +287,15 @@ const DIMENSIONS = [
         fullTxt: 'สัญญาณเตือน 3 ทางพร้อมกัน: หยุดสั้นถี่ขึ้น + ความเร็วค่อยๆ ตก + ของเสียเพิ่ม = เครื่องกำลังเสื่อม ทั้งที่ยังไม่พัง',
         need: ['เปิดใบซ่อมทุกครั้งที่เครื่องหยุดผิดปกติ', 'บันทึกผลตรวจ PM ตามรอบ'],
         demo: D => ({
-          head: `⚠️ ${D.mach('v1')} ส่งสัญญาณเสื่อม 3 ทางพร้อมกัน — ยังไม่พัง แต่กำลังจะพัง`,
+          head: `⚠️ ${D.mach('v1')} ${tr("ส่งสัญญาณเสื่อม 3 ทางพร้อมกัน — ยังไม่พัง แต่กำลังจะพัง")}`,
           tone: 'warn',
           lines: [
-            `หยุดสั้น (<5 นาที): ${D.n('v2', 3, 6)} → ${D.n('v3', 7, 11)} → ${D.n('v4', 14, 22)} ครั้ง/กะ ใน 3 สัปดาห์`,
-            `%P (ความเร็วเทียบมาตรฐาน): ${D.n('v5', 90, 95)} → ${D.n('v6', 83, 88)} → ${D.n('v7', 74, 81)}`,
-            `ของเสียของเครื่องนี้: ${D.f('v8', 0.2, 0.6, 1)}% → ${D.f('v9', 1.4, 2.6, 1)}%`,
-            `🔗 เทียบกับประวัติ: เครื่องรุ่นเดียวกันเคยมี pattern นี้ ${D.n('va', 2, 4)} ครั้ง — พังใน 8-16 วันทุกครั้ง`,
+            `${tr("หยุดสั้น (<5 นาที")}): ${D.n('v2', 3, 6)} → ${D.n('v3', 7, 11)} → ${D.n('v4', 14, 22)} ${tr("ครั้ง/กะ ใน 3 สัปดาห์")}`,
+            `%P (${tr("ความเร็วเทียบมาตรฐาน")}): ${D.n('v5', 90, 95)} → ${D.n('v6', 83, 88)} → ${D.n('v7', 74, 81)}`,
+            `${tr("ของเสียของเครื่องนี้")}: ${D.f('v8', 0.2, 0.6, 1)}% → ${D.f('v9', 1.4, 2.6, 1)}%`,
+            `🔗 ${tr("เทียบกับประวัติ: เครื่องรุ่นเดียวกันเคยมี pattern นี้")} ${D.n('va', 2, 4)} ${tr("ครั้ง — พังใน 8-16 วันทุกครั้ง")}`,
           ],
-          note: `3 สัญญาณนี้มาจาก 3 แหล่งคนละแผนก (ผลิต/ผลิต/QA) — แยกกันดูไม่เห็นอะไร รวมกันถึงเห็นว่าเครื่องกำลังเสื่อม`,
+          note: `3 ${tr("สัญญาณนี้มาจาก 3 แหล่งคนละแผนก (ผลิต/ผลิต/QA) — แยกกันดูไม่เห็นอะไร รวมกันถึงเห็นว่าเครื่องกำลังเสื่อม")}`,
         }),
       },
       {
@@ -315,16 +312,16 @@ const DIMENSIONS = [
         fullTxt: 'นี่คือ Prescriptive Maintenance เต็มรูป: ระบบเสนอ "ทำวันพฤหัส กะดึก · ใช้อะไหล่ 3 ตัวมีของครบ · ทีม MTN ว่าง · กระทบออเดอร์ลูกค้า 0 ใบ เพราะผลิตล่วงหน้าไว้แล้ว"',
         need: ['ลงข้อมูลอะไหล่คงคลัง', 'เปิดใบซ่อม/บันทึก PM ให้เป็นนิสัย', 'ผูกแผน PM กับยอดผลิตสะสม'],
         demo: D => ({
-          head: `🎯 ข้อเสนอของระบบ: ทำ PM ${D.mach('w1')} คืนวันพฤหัสที่ ${D.n('w2', 15, 27)} · กะดึก`,
+          head: `🎯 ${tr("ข้อเสนอของระบบ: ทำ")} PM ${D.mach('w1')} ${tr("คืนวันพฤหัสที่")} ${D.n('w2', 15, 27)} · ${tr("กะดึก")}`,
           tone: 'ok',
           lines: [
-            `เหตุผล: shot สะสม ${(D.n('w3', 460, 495) * 1000).toLocaleString()} / 500,000 → ครบรอบใน ${D.n('w4', 4, 9)} วัน`,
-            `อะไหล่ที่ต้องใช้ 3 รายการ — มีของครบในคลัง (ชั้น A-0${D.n('w5', 1, 4)}-${D.n('w6', 1, 5)})`,
-            `ทีมช่าง: MTN ว่างคืนนั้น · งานใช้เวลา ${D.n('w7', 3, 6)} ชม.`,
-            `กระทบแผนผลิต: 0 ออเดอร์ — ${D.line('w1')} ผลิตล่วงหน้าไว้แล้ว ${D.f('w8', 1.1, 2.4, 1)} วัน`,
-            `⚠️ ถ้าเลื่อนไปสัปดาห์หน้า: เสี่ยงพังกลางกะ · กระทบ ${D.n('w9', 2, 4)} ออเดอร์ ลูกค้า ${D.cust('w1')}`,
+            `${tr("เหตุผล: shot สะสม")} ${(D.n('w3', 460, 495) * 1000).toLocaleString()} / 500,000 → ${tr("ครบรอบใน")} ${D.n('w4', 4, 9)} ${tr("วัน")}`,
+            `${tr("อะไหล่ที่ต้องใช้ 3 รายการ — มีของครบในคลัง (ชั้น")} A-0${D.n('w5', 1, 4)}-${D.n('w6', 1, 5)})`,
+            `${tr("ทีมช่าง: MTN ว่างคืนนั้น · งานใช้เวลา")} ${D.n('w7', 3, 6)} ${tr("ชม.")}`,
+            `${tr("กระทบแผนผลิต: 0 ออเดอร์")} — ${D.line('w1')} ${tr("ผลิตล่วงหน้าไว้แล้ว")} ${D.f('w8', 1.1, 2.4, 1)} ${tr("วัน")}`,
+            `⚠️ ${tr("ถ้าเลื่อนไปสัปดาห์หน้า: เสี่ยงพังกลางกะ · กระทบ")} ${D.n('w9', 2, 4)} ${tr("ออเดอร์ ลูกค้า")} ${D.cust('w1')}`,
           ],
-          note: `นี่คือ Prescriptive เต็มรูป — ไม่ใช่แค่บอกว่า "ถึงรอบแล้ว" แต่บอกว่าทำวันไหน ใครทำ ของพร้อมไหม และถ้าไม่ทำจะเสียอะไร`,
+          note: `${tr("นี่คือ Prescriptive เต็มรูป — ไม่ใช่แค่บอกว่า \"ถึงรอบแล้ว\" แต่บอกว่าทำวันไหน ใครทำ ของพร้อมไหม และถ้าไม่ทำจะเสียอะไร")}`,
         }),
       },
       {
@@ -339,15 +336,15 @@ const DIMENSIONS = [
         fullTxt: 'เทียบ "ค่าซ่อมสะสม + เวลาที่เสียไปคิดเป็นเงิน" กับ "ราคาเครื่องใหม่" ต่อเครื่อง → ของบลงทุนด้วยตัวเลข ไม่ใช่ความรู้สึก',
         need: ['บันทึกค่าแรง/ค่าอะไหล่ทุกใบซ่อม', 'กรอก Activity Rate ต่อ cost center'],
         demo: D => ({
-          head: `เครื่อง ${D.n('x1', 2, 4)} ตัวเข้าเกณฑ์ "ควรเปลี่ยนมากกว่าซ่อมต่อ"`,
+          head: `${tr("เครื่อง")} ${D.n('x1', 2, 4)} ${tr("ตัวเข้าเกณฑ์ \"ควรเปลี่ยนมากกว่าซ่อมต่อ")}"`,
           tone: 'warn',
           lines: [
-            `${D.mach('x1')} — ค่าซ่อม 12 เดือน ${D.money('x2', 120000, 260000).toLocaleString()} บาท`,
-            `+ เวลาที่เครื่องนี้ทำให้เสีย ${D.n('x3', 70, 130)} ชม. = ${D.money('x4', 300000, 600000).toLocaleString()} บาท`,
-            `รวมต้นทุนการถือครอง ${D.money('x5', 450000, 800000).toLocaleString()} บาท/ปี · เครื่องใหม่ ${D.f('x6', 1.4, 2.6, 1)} ล้าน`,
-            `→ คืนทุน ${D.f('x7', 2.1, 3.6, 1)} ปี · อายุเครื่องปัจจุบัน ${D.n('x8', 12, 22)} ปี`,
+            `${D.mach('x1')} — ${tr("ค่าซ่อม 12 เดือน")} ${D.money('x2', 120000, 260000).toLocaleString()} ${tr("บาท")}`,
+            `+ ${tr("เวลาที่เครื่องนี้ทำให้เสีย")} ${D.n('x3', 70, 130)} ${tr("ชม.")} = ${D.money('x4', 300000, 600000).toLocaleString()} ${tr("บาท")}`,
+            `${tr("รวมต้นทุนการถือครอง")} ${D.money('x5', 450000, 800000).toLocaleString()} ${tr("บาท/ปี · เครื่องใหม่")} ${D.f('x6', 1.4, 2.6, 1)} ${tr("ล้าน")}`,
+            `→ ${tr("คืนทุน")} ${D.f('x7', 2.1, 3.6, 1)} ${tr("ปี · อายุเครื่องปัจจุบัน")} ${D.n('x8', 12, 22)} ${tr("ปี")}`,
           ],
-          note: `ของบลงทุนด้วยตัวเลขที่สืบย้อนได้ถึงใบซ่อมรายใบ ไม่ใช่ "ช่างบอกว่ามันเก่าแล้ว"`,
+          note: `${tr("ของบลงทุนด้วยตัวเลขที่สืบย้อนได้ถึงใบซ่อมรายใบ ไม่ใช่ \"ช่างบอกว่ามันเก่าแล้ว")}"`,
         }),
       },
     ],
@@ -368,15 +365,15 @@ const DIMENSIONS = [
         fullTxt: 'เครื่องหยุดปุ๊บ ระบบบอกทันที "กระทบออเดอร์ 4 ใบ ลูกค้า Ford รอบบ่ายพรุ่งนี้ · สต็อกพอถึง 14:00" → ตัดสินใจย้ายไลน์/เร่ง OT ได้ทันที',
         need: ['กดยืนยัน "ส่งแล้ว" ทุกรอบ เพื่อให้สต็อกตรงของจริง'],
         demo: D => ({
-          head: `🔴 ${D.mach('y1')} หยุดอยู่ ${D.n('y2', 25, 70)} นาที → กระทบ ${D.n('y3', 2, 5)} ออเดอร์ · ${D.n('y4', 1, 3)} ลูกค้า`,
+          head: `🔴 ${D.mach('y1')} ${tr("หยุดอยู่")} ${D.n('y2', 25, 70)} ${tr("นาที → กระทบ")} ${D.n('y3', 2, 5)} ${tr("ออเดอร์")} · ${D.n('y4', 1, 3)} ${tr("ลูกค้า")}`,
           tone: 'bad',
           lines: [
-            `${D.line('y1')} ผลิต ${D.pname('y1')} · ค้างสะสมแล้ว ${D.n('y5', 300, 900)} ชิ้น`,
-            `ออเดอร์ที่รอ: ${D.cust('y1')} รอบ ${D.n('y6', 8, 17)}:00 พรุ่งนี้ (${(D.n('y7', 8, 20) * 100).toLocaleString()} ชิ้น)`,
-            `สต็อกสำเร็จรูปพอส่งถึง ${D.n('y8', 9, 15)}:${D.n('y9', 0, 5)}0 — หลังจากนั้นส่งไม่ทัน`,
-            `ทางเลือกที่ระบบเห็น: ย้ายไป ${D.line('y2')} (ว่าง ${D.n('ya', 2, 5)} ชม.) หรือเปิด OT ${D.n('yb', 2, 4)} ชม. คืนนี้`,
+            `${D.line('y1')} ${tr("ผลิต")} ${D.pname('y1')} · ${tr("ค้างสะสมแล้ว")} ${D.n('y5', 300, 900)} ${tr("ชิ้น")}`,
+            `${tr("ออเดอร์ที่รอ")}: ${D.cust('y1')} ${tr("รอบ")} ${D.n('y6', 8, 17)}:00 ${tr("พรุ่งนี้")} (${(D.n('y7', 8, 20) * 100).toLocaleString()} ${tr("ชิ้น")})`,
+            `${tr("สต็อกสำเร็จรูปพอส่งถึง")} ${D.n('y8', 9, 15)}:${D.n('y9', 0, 5)}0 — ${tr("หลังจากนั้นส่งไม่ทัน")}`,
+            `${tr("ทางเลือกที่ระบบเห็น: ย้ายไป")} ${D.line('y2')} (${tr("ว่าง")} ${D.n('ya', 2, 5)} ${tr("ชม.) หรือเปิด")} OT ${D.n('yb', 2, 4)} ${tr("ชม. คืนนี้")}`,
           ],
-          note: `⭐ คำถามนี้ข้อมูลครบแล้ววันนี้ — ขาดแค่หน้าที่ต่อสายให้เห็นพร้อมกัน ทำได้เลยไม่ต้องลงข้อมูลเพิ่ม`,
+          note: `⭐ ${tr("คำถามนี้ข้อมูลครบแล้ววันนี้ — ขาดแค่หน้าที่ต่อสายให้เห็นพร้อมกัน ทำได้เลยไม่ต้องลงข้อมูลเพิ่ม")}`,
         }),
       },
       {
@@ -392,15 +389,15 @@ const DIMENSIONS = [
         fullTxt: 'รวมทุกข้อจำกัดในภาพเดียว: ออเดอร์ + กำลังคนจริง + วันที่เครื่องต้องหยุด PM + วันหยุดบริษัท → บอกล่วงหน้าเป็นเดือนว่าวันไหนต้องเปิด OT',
         need: ['ผูกแผน PM เข้ากับแผนผลิต'],
         demo: D => ({
-          head: `เดือนหน้า: ต้องเปิด OT ${D.n('z1', 3, 6)} วัน · กะดึกเพิ่ม ${D.n('z2', 1, 3)} วัน ถึงจะส่งทัน`,
+          head: `${tr("เดือนหน้า: ต้องเปิด")} OT ${D.n('z1', 3, 6)} ${tr("วัน · กะดึกเพิ่ม")} ${D.n('z2', 1, 3)} ${tr("วัน ถึงจะส่งทัน")}`,
           tone: 'warn',
           lines: [
-            `Forecast ลูกค้ารวม ${(D.n('z3', 110, 145) * 1000).toLocaleString()} ชิ้น · กำลังผลิตปกติ ${(D.n('z4', 100, 122) * 1000).toLocaleString()} ชิ้น`,
-            `หักวันที่เครื่องต้องหยุดทำ PM: ${D.n('z5', 2, 5)} เครื่อง รวม ${D.n('z6', 12, 26)} ชม.`,
-            `หักวันหยุดบริษัท ${D.n('z7', 1, 3)} วัน (จากปฏิทินจริง)`,
-            `วันที่ต้องเปิด OT: ${[...Array(4)].map((_, i) => D.n(`z8${i}`, 1, 28)).sort((a, b) => a - b).join(', ')} ก.ย.`,
+            `Forecast ${tr("ลูกค้ารวม")} ${(D.n('z3', 110, 145) * 1000).toLocaleString()} ${tr("ชิ้น · กำลังผลิตปกติ")} ${(D.n('z4', 100, 122) * 1000).toLocaleString()} ${tr("ชิ้น")}`,
+            `${tr("หักวันที่เครื่องต้องหยุดทำ")} PM: ${D.n('z5', 2, 5)} ${tr("เครื่อง รวม")} ${D.n('z6', 12, 26)} ${tr("ชม.")}`,
+            `${tr("หักวันหยุดบริษัท")} ${D.n('z7', 1, 3)} ${tr("วัน (จากปฏิทินจริง")})`,
+            `${tr("วันที่ต้องเปิด")} OT: ${[...Array(4)].map((_, i) => D.n(`z8${i}`, 1, 28)).sort((a, b) => a - b).join(', ')} ${tr("ก.ย.")}`,
           ],
-          note: `รวม 4 ข้อจำกัดที่อยู่คนละแผนกไว้ในภาพเดียว (ขาย + ผลิต + ซ่อมบำรุง + HR) — รู้ล่วงหน้าเป็นเดือน ไม่ใช่รู้ตอนของไม่ทัน`,
+          note: `${tr("รวม 4 ข้อจำกัดที่อยู่คนละแผนกไว้ในภาพเดียว (ขาย + ผลิต + ซ่อมบำรุง + HR) — รู้ล่วงหน้าเป็นเดือน ไม่ใช่รู้ตอนของไม่ทัน")}`,
         }),
       },
       {
@@ -415,15 +412,15 @@ const DIMENSIONS = [
         fullTxt: 'ยอดในระบบ = ของบนชั้นจริง → เลิกนับสต็อกซ้ำเพื่อเช็คว่าระบบถูกไหม และเชื่อยอดไปวางแผนผลิตได้',
         need: ['กดยืนยันส่งทุกรอบ', 'ตั้งเลขพาร์ทลูกค้า ↔ เลข SAP ให้ครบ'],
         demo: D => ({
-          head: `สต็อกในระบบ = ของบนชั้นจริง (ต่างกัน ${D.f('s1', 0.1, 0.8, 1)}%)`,
+          head: `${tr("สต็อกในระบบ = ของบนชั้นจริง (ต่างกัน")} ${D.f('s1', 0.1, 0.8, 1)}%)`,
           tone: 'ok',
           lines: [
-            `ขาเข้าเดือนนี้ ${(D.n('s2', 40, 55) * 1000).toLocaleString()} ชิ้น · ขาออก ${(D.n('s3', 38, 52) * 1000).toLocaleString()} ชิ้น`,
-            `ตรวจนับจริงครั้งล่าสุด ต่างจากระบบ ${D.n('s4', 3, 25)} ชิ้น`,
-            `ทุกรายการตัดสต็อกผูกกลับไปที่ "รอบส่งใบไหน ลูกค้าใคร" ได้ 100%`,
-            `ประหยัดเวลานับสต็อกซ้ำ ~${D.n('s5', 4, 9)} คน-วัน/เดือน`,
+            `${tr("ขาเข้าเดือนนี้")} ${(D.n('s2', 40, 55) * 1000).toLocaleString()} ${tr("ชิ้น · ขาออก")} ${(D.n('s3', 38, 52) * 1000).toLocaleString()} ${tr("ชิ้น")}`,
+            `${tr("ตรวจนับจริงครั้งล่าสุด ต่างจากระบบ")} ${D.n('s4', 3, 25)} ${tr("ชิ้น")}`,
+            `${tr("ทุกรายการตัดสต็อกผูกกลับไปที่ \"รอบส่งใบไหน ลูกค้าใคร\" ได้")} 100%`,
+            `${tr("ประหยัดเวลานับสต็อกซ้ำ")} ~${D.n('s5', 4, 9)} ${tr("คน-วัน/เดือน")}`,
           ],
-          note: `พอสต็อกเชื่อถือได้ ฝ่ายวางแผนก็เอาไปวางแผนผลิตต่อได้ทันที ไม่ต้องเผื่อความไม่แน่นอนอีกชั้น`,
+          note: `${tr("พอสต็อกเชื่อถือได้ ฝ่ายวางแผนก็เอาไปวางแผนผลิตต่อได้ทันที ไม่ต้องเผื่อความไม่แน่นอนอีกชั้น")}`,
         }),
       },
     ],
@@ -441,17 +438,17 @@ const DIMENSIONS = [
         now: 1, full: 2, to: '/org-setup',
         nowTxt: 'วัดเป็น "นาที" และ "ชิ้น" ได้แม่นแล้ว แต่แปลงเป็นบาทไม่ได้ เพราะยังไม่มีใครกรอกค่าแรง/ต้นทุน',
         fullTxt: 'ทุกความสูญเสียขึ้นเป็นบาทอัตโนมัติ → คุยกับผู้บริหารและบัญชีด้วยภาษาเดียวกัน',
-        need: ['กรอก Activity Rate ต่อ cost center', 'กรอกต้นทุนต่อชิ้นใน Parts Master'],
+        need: ['กรอก Activity Rate ต่อ cost center', 'กรอกต้นทุนต่อชิ้นใน Material Master'],
         demo: D => ({
-          head: `ความสูญเสียเดือนนี้ = ${D.money('c1', 900000, 1600000).toLocaleString()} บาท (แยกได้ว่ามาจากไหน)`,
+          head: `${tr("ความสูญเสียเดือนนี้")} = ${D.money('c1', 900000, 1600000).toLocaleString()} ${tr("บาท (แยกได้ว่ามาจากไหน")})`,
           tone: 'bad',
           lines: [
-            `⏱ เวลาหยุดนอกแผน ${D.n('c2', 200, 330)} ชม. = ${D.money('c3', 500000, 900000).toLocaleString()} บาท`,
-            `🚫 ของเสีย ${D.n('c4', 800, 2400)} ชิ้น = ${D.money('c5', 180000, 420000).toLocaleString()} บาท`,
-            `🔧 ค่าซ่อม + อะไหล่ = ${D.money('c6', 90000, 220000).toLocaleString()} บาท`,
-            `🏭 เจาะได้ถึงระดับไลน์/เครื่อง/กะ ว่าเงินหายที่ไหนมากที่สุด`,
+            `⏱ ${tr("เวลาหยุดนอกแผน")} ${D.n('c2', 200, 330)} ${tr("ชม.")} = ${D.money('c3', 500000, 900000).toLocaleString()} ${tr("บาท")}`,
+            `🚫 ${tr("ของเสีย")} ${D.n('c4', 800, 2400)} ${tr("ชิ้น")} = ${D.money('c5', 180000, 420000).toLocaleString()} ${tr("บาท")}`,
+            `🔧 ${tr("ค่าซ่อม + อะไหล่")} = ${D.money('c6', 90000, 220000).toLocaleString()} ${tr("บาท")}`,
+            `🏭 ${tr("เจาะได้ถึงระดับไลน์/เครื่อง/กะ ว่าเงินหายที่ไหนมากที่สุด")}`,
           ],
-          note: `ตัวเลขนี้คุยกับบัญชีได้ เพราะมาจาก Activity Rate ชุดเดียวกับที่บัญชีใช้ ไม่ใช่ตัวเลขที่ฝ่ายผลิตคิดเอง`,
+          note: `${tr("ตัวเลขนี้คุยกับบัญชีได้ เพราะมาจาก Activity Rate ชุดเดียวกับที่บัญชีใช้ ไม่ใช่ตัวเลขที่ฝ่ายผลิตคิดเอง")}`,
         }),
       },
       {
@@ -467,15 +464,15 @@ const DIMENSIONS = [
         fullTxt: 'เตือนล่วงหน้าว่า "จุดงานนี้มีคนทำได้คนเดียวทั้งโรงงาน" → วางแผนอบรมก่อนที่คนคนนั้นจะลาออก/ลาป่วย',
         need: ['บันทึกการอบรม OJT ทุกครั้งที่สอนงาน'],
         demo: D => ({
-          head: `⚠️ ${D.n('k1', 2, 5)} จุดงานมีคนทำได้ "คนเดียวทั้งโรงงาน" — ความเสี่ยงที่มองไม่เห็น`,
+          head: `⚠️ ${D.n('k1', 2, 5)} ${tr("จุดงานมีคนทำได้ \"คนเดียวทั้งโรงงาน\" — ความเสี่ยงที่มองไม่เห็น")}`,
           tone: 'warn',
           lines: [
-            `${D.line('k1')} จุด OP${D.n('k2', 2, 6)} — มีคนผ่านเกณฑ์คนเดียว (สกิล ${D.n('k3', 76, 92)})`,
-            `ถ้าคนนี้ลา/ลาออก → ไลน์เดินไม่ได้ทันที ไม่มีใครแทน`,
-            `คนที่ใกล้เคียงที่สุด สกิล ${D.n('k4', 45, 65)} — ขาดอีก ${D.n('k5', 12, 30)} คะแนน`,
-            `ระบบเสนอ: อบรม ${D.n('k6', 2, 3)} คน ใช้เวลาประมาณ ${D.n('k7', 3, 8)} สัปดาห์`,
+            `${D.line('k1')} ${tr("จุด")} OP${D.n('k2', 2, 6)} — ${tr("มีคนผ่านเกณฑ์คนเดียว (สกิล")} ${D.n('k3', 76, 92)})`,
+            `${tr("ถ้าคนนี้ลา/ลาออก → ไลน์เดินไม่ได้ทันที ไม่มีใครแทน")}`,
+            `${tr("คนที่ใกล้เคียงที่สุด สกิล")} ${D.n('k4', 45, 65)} — ${tr("ขาดอีก")} ${D.n('k5', 12, 30)} ${tr("คะแนน")}`,
+            `${tr("ระบบเสนอ: อบรม")} ${D.n('k6', 2, 3)} ${tr("คน ใช้เวลาประมาณ")} ${D.n('k7', 3, 8)} ${tr("สัปดาห์")}`,
           ],
-          note: `ป้องกันก่อนเกิด — ไม่ใช่รู้ตอนคนลาแล้วไลน์หยุด · ข้อมูลนี้มาจากสกิล + จุดงาน + เช็คชื่อ ที่มีอยู่แล้ว`,
+          note: `${tr("ป้องกันก่อนเกิด — ไม่ใช่รู้ตอนคนลาแล้วไลน์หยุด · ข้อมูลนี้มาจากสกิล + จุดงาน + เช็คชื่อ ที่มีอยู่แล้ว")}`,
         }),
       },
       {
@@ -490,15 +487,15 @@ const DIMENSIONS = [
         fullTxt: 'ทุกโปรเจคมีตัวเลขก่อน-หลังที่ระบบดึงจากข้อมูลจริงเอง + คิดเป็นบาท/เดือน และระยะคืนทุน — ไม่ต้องกรอกผลเอง',
         need: ['เปิดโปรเจคปรับปรุงผูกกับปัญหาจริง', 'กรอก Activity Rate'],
         demo: D => ({
-          head: `${D.n('i1', 8, 16)} โปรเจคปีนี้ · ประหยัดจริง ${D.f('i2', 2.4, 4.8, 2)} ล้านบาท/ปี`,
+          head: `${D.n('i1', 8, 16)} ${tr("โปรเจคปีนี้ · ประหยัดจริง")} ${D.f('i2', 2.4, 4.8, 2)} ${tr("ล้านบาท/ปี")}`,
           tone: 'ok',
           lines: [
-            `อันดับ 1: ลดเวลา setup ${D.line('i1')} จาก ${D.n('i3', 15, 25)} → ${D.n('i4', 5, 10)} นาที = ${D.f('i5', 0.7, 1.3, 2)} ล้าน/ปี`,
-            `อันดับ 2: ลด "${D.def('i1')}" ที่ ${D.mach('i1')} ลง ${D.n('i6', 40, 75)}% = ${D.f('i7', 0.4, 0.9, 2)} ล้าน/ปี`,
-            `ระยะคืนทุนเฉลี่ย ${D.f('i8', 1.5, 4.0, 1)} เดือน`,
-            `⚠️ ${D.n('i9', 1, 3)} โปรเจคผลไม่ถึงเป้า — ระบบชี้ให้เห็นด้วย ไม่ใช่โชว์แต่ที่สำเร็จ`,
+            `${tr("อันดับ 1: ลดเวลา")} setup ${D.line('i1')} ${tr("จาก")} ${D.n('i3', 15, 25)} → ${D.n('i4', 5, 10)} ${tr("นาที")} = ${D.f('i5', 0.7, 1.3, 2)} ${tr("ล้าน/ปี")}`,
+            `${tr("อันดับ 2: ลด")} "${D.def('i1')}" ${tr("ที่")} ${D.mach('i1')} ${tr("ลง")} ${D.n('i6', 40, 75)}% = ${D.f('i7', 0.4, 0.9, 2)} ${tr("ล้าน/ปี")}`,
+            `${tr("ระยะคืนทุนเฉลี่ย")} ${D.f('i8', 1.5, 4.0, 1)} ${tr("เดือน")}`,
+            `⚠️ ${D.n('i9', 1, 3)} ${tr("โปรเจคผลไม่ถึงเป้า — ระบบชี้ให้เห็นด้วย ไม่ใช่โชว์แต่ที่สำเร็จ")}`,
           ],
-          note: `ตัวเลขก่อน-หลังระบบดึงจากข้อมูลจริงเอง (downtime/ของเสียช่วงก่อนและหลังวันเริ่มโปรเจค) — ไม่ใช่ให้คนทำโปรเจคกรอกผลตัวเอง`,
+          note: `${tr("ตัวเลขก่อน-หลังระบบดึงจากข้อมูลจริงเอง (downtime/ของเสียช่วงก่อนและหลังวันเริ่มโปรเจค) — ไม่ใช่ให้คนทำโปรเจคกรอกผลตัวเอง")}`,
         }),
       },
     ],
@@ -571,13 +568,20 @@ async function loadAll() {
   const ents = { lines: eLines, machines: eMachines, products: eProducts, customers: eCustomers, dtTypes: eDt, defTypes: eDef };
 
   /* ── loss ที่วัดได้จริงในหน้าต่าง 30 วัน (ใช้คิดเงินในแท็บ ROI) ── */
-  const { data: winSess } = await supabaseDR.from('production_sessions')
-    .select('id, work_date').gte('work_date', from).lte('work_date', today);
+  /* 🔴 เพดาน 1,000 แถว — ทุกสถานะ ทุกไลน์ 30 วัน วัดจริง 11/11/26 = **989 แถว เหลือที่ 11**
+     `ids` ชุดนี้เป็นตัวตั้งของ loss/ROI (บาท/เดือน) ⇒ ชนเมื่อไหร่ตัวเลขเงินต่ำกว่าจริงแบบเงียบ
+     (เดิมยัง `const { data } = await …` กลืน error ด้วย — ผิดกฎเขียน DB ข้อ 1) */
+  const winPage = await fetchAllPages(
+    () => supabaseDR.from('production_sessions').select('id, work_date').gte('work_date', from).lte('work_date', today),
+    { orderBy: ['work_date', 'id'] },
+  );
+  const winSess = winPage.rows;
+  const sessLoadErr = winPage.error || (winPage.truncated ? 'กะในหน้าต่าง 30 วันเยอะเกินกว่าจะโหลดครบ' : null);
   const ids = (winSess || []).map(s => s.id);
 
   const [dts, defs, rates] = await Promise.all([
     ids.length ? inChunks(ids, c => supabaseDR.from('downtime_logs')
-      .select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category)').in('session_id', c)) : [],
+      .select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', c)) : [],
     ids.length ? inChunks(ids, c => supabaseDR.from('defect_logs')
       .select('session_id, qty_ng, qty_suspect').in('session_id', c)) : [],
     supabase.from('cost_center_rates').select('*')   // ก้อน rate มาจาก RATE_COMPONENTS — เพิ่มก้อนใหม่แล้วไม่ต้องมาแก้ select
@@ -587,7 +591,7 @@ async function loadAll() {
   let unplannedMin = 0, plannedMin = 0;
   dts.forEach(d => {
     const m = dtMinOf(d);
-    if (d.dr_downtime_types?.category === 'planned') plannedMin += m; else unplannedMin += m;
+    if (dtCategoryOf(d) === 'planned') plannedMin += m; else unplannedMin += m;
   });
   const ngQty = defs.reduce((a, d) => a + (+d.qty_ng || 0) + (+d.qty_suspect || 0), 0);
   const sessWithNg = new Set(defs.map(d => d.session_id)).size;
@@ -600,7 +604,7 @@ async function loadAll() {
       linesAll, linesWithCc, empActive, checkinLogs, forecasts, skills, ojt,
       rateRows: rates?.length || 0,   // มี Activity Rate กี่ cost center — สายข้อมูล "คิดเป็นเงิน" ขาดตรงนี้
       /* ตัวหาร/ตัวตั้งที่ต้องนับจากหน้าต่างเดียวกัน (ไม่ใช่ทั้งฐาน) */
-      sessWin: ids.length, sessWithNg, dtUnplannedRows: dts.filter(d => d.dr_downtime_types?.category !== 'planned').length,
+      sessWin: ids.length, sessWithNg, dtUnplannedRows: dts.filter(d => dtCategoryOf(d) !== 'planned').length,
     },
     loss: { unplannedMin, plannedMin, ngQty, sessWin: ids.length, from, to: today },
     rates, ents,
@@ -693,7 +697,7 @@ async function loadDeepDive() {
   const ids = cands.map(s => s.id);
   const [dtRaw, defRaw] = await Promise.all([
     inChunks(ids, c => supabaseDR.from('downtime_logs')
-      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dr_downtime_types(name_th, category, six_big_loss, waste_type)')
+      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)')
       .in('session_id', c)),
     inChunks(ids, c => supabaseDR.from('defect_logs')
       .select('session_id, qty_ng, qty_suspect, description, dr_defect_types(name_th, six_big_loss)')
@@ -800,9 +804,9 @@ function SignalRow({ s, navigate }) {
   return (
     <div style={{ padding: '7px 0', borderTop: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <span style={{ flex: 1, minWidth: 140, fontSize: 12.5 }}>{s.label}</span>
+        <span style={{ flex: 1, minWidth: 140, fontSize: 12.5 }}>{tr(s.label)}</span>
         <span style={{ fontSize: 13.5, fontWeight: 800, color: col, fontVariantNumeric: 'tabular-nums' }}>
-          {failed ? 'โหลดไม่ได้' : fmtNum(s.now)}{s.total ? <span style={{ color: 'var(--muted)', fontWeight: 600 }}> / {fmtNum(s.total)}</span> : null}
+          {failed ? tr("โหลดไม่ได้") : fmtNum(s.now)}{s.total ? <span style={{ color: 'var(--muted)', fontWeight: 600 }}> / {fmtNum(s.total)}</span> : null}
           <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}> {s.unit}</span>
         </span>
         {p != null && <span style={{ fontSize: 12, fontWeight: 800, color: col, minWidth: 42, textAlign: 'right' }}>{p.toFixed(0)}%</span>}
@@ -818,7 +822,7 @@ function SignalRow({ s, navigate }) {
           {s.gapTo && <button onClick={() => navigate(s.gapTo)} style={{
             marginLeft: 6, background: 'none', border: 'none', padding: 0, cursor: 'pointer',
             color: 'var(--accent)', fontSize: 11.5, fontWeight: 700, textDecoration: 'underline',
-          }}>ไปจัดการ →</button>}
+          }}>{tr('ไปจัดการ →')}</button>}
         </div>
       )}
     </div>
@@ -834,7 +838,7 @@ function LevelPill({ n, dim }) {
       display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700,
       color: dim ? 'var(--muted)' : col, border: `1px solid ${dim ? 'var(--border2)' : col}`,
       borderRadius: 'var(--r-pill)', padding: '2px 9px', whiteSpace: 'nowrap', opacity: dim ? 0.75 : 1,
-    }}>{L.icon} {L.name}</span>
+    }}>{L.icon} {tr(L.name)}</span>
   );
 }
 
@@ -851,17 +855,17 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
 
       {dims.map(dim => (
         <div key={dim.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 800, marginTop: 2 }}>{dim.icon} {dim.label}</div>
+          <div style={{ fontSize: 15.5, fontWeight: 800, marginTop: 2 }}>{dim.icon} {tr(dim.label)}</div>
           {dim.qs.map((q, qi) => {
             const missing = q.chain.filter(s => !s.have(c)).length;
             const gained = q.full > q.now;
             return (
               <div key={qi} style={{ ...cardSt, borderLeft: `4px solid ${gained ? 'var(--accent2)' : 'var(--accent)'}` }}>
-                <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.45, marginBottom: 9 }}>“{q.q}”</div>
+                <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.45, marginBottom: 9 }}>“{tr(q.q)}”</div>
 
                 {/* สายข้อมูล — หัวใจของหน้านี้: ให้เห็นว่าคำตอบต้องต่อจากหลายแผนก และขาดตรงไหน */}
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 5 }}>
-                  ต้องต่อข้อมูลจาก {q.chain.length} จุด{missing > 0 && <b style={{ color: 'var(--amber)' }}> · ยังขาด {missing}</b>}
+                  {tr("ต้องต่อข้อมูลจาก")} {q.chain.length} {tr('จุด')}{missing > 0 && <b style={{ color: 'var(--amber)' }}> {tr('· ยังขาด')} {missing}</b>}
                 </div>
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center', marginBottom: 11 }}>
                   {q.chain.map((s, si) => {
@@ -873,14 +877,14 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
                     return (
                       <span key={si} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         {si > 0 && <span style={{ color: 'var(--muted)', fontSize: 12 }}>→</span>}
-                        <span title={`ข้อมูลจาก: ${s.d}${sim ? ' (จำลองในโหมดสาธิต)' : ''}`} style={{
+                        <span title={`${tr("ข้อมูลจาก")}: ${tr(s.d)}${sim ? tr(' (จำลองในโหมดสาธิต)') : ''}`} style={{
                           fontSize: 11.5, fontWeight: 600, borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
                           color: col,
                           background: ok ? 'var(--green-dim)' : sim ? 'var(--blue-dim)' : 'transparent',
                           border: `1px ${ok ? 'solid' : 'dashed'} ${ok ? 'var(--green-line)' : sim ? 'var(--blue)' : 'var(--border2)'}`,
                         }}>
-                          {ok ? '✓' : sim ? '🧪' : '○'} {s.l}
-                          <span style={{ opacity: 0.65, marginLeft: 4 }}>· {s.d}</span>
+                          {ok ? '✓' : sim ? '🧪' : '○'} {tr(s.l)}
+                          <span style={{ opacity: 0.65, marginLeft: 4 }}>· {tr(s.d)}</span>
                         </span>
                       </span>
                     );
@@ -890,17 +894,17 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
                 <div style={{ display: 'grid', gap: 12, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', alignContent: 'start' }}>
                   <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                     <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 5 }}>
-                      <span style={{ fontSize: 12.5, fontWeight: 700 }}>วันนี้</span>
-                      <LevelPill n={q.now} /><Badge tone="real">วัดจริง</Badge>
+                      <span style={{ fontSize: 12.5, fontWeight: 700 }}>{tr('วันนี้')}</span>
+                      <LevelPill n={q.now} /><Badge tone="real">{tr('วัดจริง')}</Badge>
                     </div>
-                    <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text2)' }}>{q.nowTxt}</div>
+                    <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text2)' }}>{tr(q.nowTxt)}</div>
                   </div>
                   <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                     <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 5 }}>
-                      <span style={{ fontSize: 12.5, fontWeight: 700 }}>เมื่อข้อมูลเชื่อมครบ</span>
-                      <LevelPill n={q.full} /><Badge tone="guess">คาดการณ์</Badge>
+                      <span style={{ fontSize: 12.5, fontWeight: 700 }}>{tr('เมื่อข้อมูลเชื่อมครบ')}</span>
+                      <LevelPill n={q.full} /><Badge tone="guess">{tr('คาดการณ์')}</Badge>
                     </div>
-                    <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{q.fullTxt}</div>
+                    <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{tr(q.fullTxt)}</div>
                   </div>
                 </div>
 
@@ -914,11 +918,11 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
                       background: 'var(--blue-dim)', border: '1px dashed var(--blue)',
                     }}>
                       <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 7 }}>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--blue)' }}>ตัวอย่างคำตอบเมื่อข้อมูลครบ</span>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--blue)' }}>{tr('ตัวอย่างคำตอบเมื่อข้อมูลครบ')}</span>
                         <span style={{
                           fontSize: 11, fontWeight: 700, color: 'var(--blue)',
                           border: '1px dashed var(--blue)', borderRadius: 'var(--r-xs)', padding: '1px 6px',
-                        }}>ตัวเลขจำลอง · ชื่อไลน์/เครื่อง/ลูกค้าเป็นของจริง</span>
+                        }}>{tr('ตัวเลขจำลอง · ชื่อไลน์/เครื่อง/ลูกค้าเป็นของจริง')}</span>
                       </div>
                       <div style={{ fontSize: 13.5, fontWeight: 800, color: tc, lineHeight: 1.45, marginBottom: 7 }}>{dm.head}</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -938,11 +942,11 @@ function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
 
                 {q.need?.length > 0 && (
                   <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted)' }}>
-                    <b style={{ color: 'var(--amber)' }}>ต้องเติมอะไรถึงจะไปถึง:</b> {q.need.join(' · ')}
+                    <b style={{ color: 'var(--amber)' }}>{tr('ต้องเติมอะไรถึงจะไปถึง:')}</b> {q.need.map(x => tr(x)).join(' · ')}
                     <button onClick={() => navigate(q.to)} style={{
                       marginLeft: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                       color: 'var(--accent)', fontSize: 12, fontWeight: 700, textDecoration: 'underline',
-                    }}>เปิดหน้าที่เกี่ยวข้อง →</button>
+                    }}>{tr('เปิดหน้าที่เกี่ยวข้อง →')}</button>
                   </div>
                 )}
               </div>
@@ -963,41 +967,41 @@ function LadderTab({ c, navigate, isMobile }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...cardSt, fontSize: 12.5, lineHeight: 1.65 }}>
-        ระดับที่สูงขึ้น <b>ไม่ได้มาจากซอฟต์แวร์เก่งขึ้น</b> แต่มาจาก <b>ข้อมูลครบขึ้นและเชื่อมกัน</b> ·
-        ตัวเลขด้านล่างนับจาก {all.length} คำถามในแท็บ “มิติที่มองเห็นได้”
+        {tr("ระดับที่สูงขึ้น")} <b>{tr('ไม่ได้มาจากซอฟต์แวร์เก่งขึ้น')}</b> {tr('แต่มาจาก')} <b>{tr('ข้อมูลครบขึ้นและเชื่อมกัน')}</b> ·
+        {tr("ตัวเลขด้านล่างนับจาก")} {all.length} {tr("คำถามในแท็บ “มิติที่มองเห็นได้")}”
       </div>
 
       {LEVELS.map(L => {
         const nowAt = all.filter(q => q.now === L.n);
-        const fullAt = all.filter(q => q.full === L.n);
+        const fullAt = all.filter(q => tr(q.full) === L.n);
         const c0 = col[L.n - 1];
         return (
           <div key={L.n} style={{ ...cardSt, borderLeft: `4px solid ${c0}` }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 3 }}>
               <span style={{ fontSize: 22 }}>{L.icon}</span>
-              <span style={{ fontSize: 16, fontWeight: 800 }}>ระดับ {L.n} · {L.name}</span>
+              <span style={{ fontSize: 16, fontWeight: 800 }}>{tr('ระดับ')} {L.n} · {tr(L.name)}</span>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>{L.en}</span>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>{L.desc}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>{tr(L.desc)}</div>
 
             <div style={{ display: 'grid', gap: 10, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', alignContent: 'start' }}>
               <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 5 }}>
-                  วันนี้อยู่ระดับนี้ <span style={{ color: c0, fontSize: 15 }}>{nowAt.length}</span> คำถาม <Badge tone="real">วัดจริง</Badge>
+                  {tr("วันนี้อยู่ระดับนี้")} <span style={{ color: c0, fontSize: 15 }}>{nowAt.length}</span> {tr('คำถาม')} <Badge tone="real">{tr('วัดจริง')}</Badge>
                 </div>
                 {nowAt.length
                   ? <ul style={{ margin: 0, paddingLeft: 17, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {nowAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}>{q.dim.icon} {q.q}</li>)}
+                    {nowAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}>{q.dim.icon} {tr(q.q)}</li>)}
                   </ul>
-                  : <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>— ยังไม่มีคำถามไหนอยู่ระดับนี้</div>}
+                  : <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('— ยังไม่มีคำถามไหนอยู่ระดับนี้')}</div>}
               </div>
               <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 5 }}>
-                  จะขึ้นมาอยู่ระดับนี้ <span style={{ color: c0, fontSize: 15 }}>{fullAt.length}</span> คำถาม <Badge tone="guess">เมื่อข้อมูลครบ</Badge>
+                  {tr("จะขึ้นมาอยู่ระดับนี้")} <span style={{ color: c0, fontSize: 15 }}>{fullAt.length}</span> {tr('คำถาม')} <Badge tone="guess">{tr('เมื่อข้อมูลครบ')}</Badge>
                 </div>
                 {fullAt.length
                   ? <ul style={{ margin: 0, paddingLeft: 17, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {fullAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}>{q.dim.icon} {q.q}</li>)}
+                    {fullAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}>{q.dim.icon} {tr(q.q)}</li>)}
                   </ul>
                   : <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>—</div>}
               </div>
@@ -1008,32 +1012,32 @@ function LadderTab({ c, navigate, isMobile }) {
 
       {/* กุญแจที่ปลดล็อกได้เยอะที่สุด — นับว่าข้อมูลชิ้นไหนถูกใช้ในหลายคำถามที่สุด แล้วยังไม่มี */}
       <div style={{ ...cardSt, borderLeft: '4px solid var(--red)' }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 3 }}>ข้อมูลชิ้นไหนปลดล็อกได้เยอะที่สุด</div>
+        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 3 }}>{tr('ข้อมูลชิ้นไหนปลดล็อกได้เยอะที่สุด')}</div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
-          นับจากสายข้อมูลของทุกคำถาม — ชิ้นที่ยังไม่มี และถูกใช้ในหลายคำถามที่สุด ควรทำก่อน
+          {tr("นับจากสายข้อมูลของทุกคำถาม — ชิ้นที่ยังไม่มี และถูกใช้ในหลายคำถามที่สุด ควรทำก่อน")}
         </div>
         {(() => {
           const tally = {};
           all.forEach(q => q.chain.forEach(s => {
             if (s.have(c)) return;
-            const k = `${s.l}|${s.d}`;
-            (tally[k] ||= { l: s.l, d: s.d, n: 0 }).n++;
+            const k = `${tr(s.l)}|${s.d}`;
+            (tally[k] ||= { l: tr(s.l), d: s.d, n: 0 }).n++;
           }));
           const list = Object.values(tally).sort((a, b) => b.n - a.n);
-          if (!list.length) return <div style={{ fontSize: 13, color: 'var(--green)' }}>✅ สายข้อมูลครบทุกจุดแล้ว</div>;
+          if (!list.length) return <div style={{ fontSize: 13, color: 'var(--green)' }}>{tr('✅ สายข้อมูลครบทุกจุดแล้ว')}</div>;
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {list.map((x, i) => (
                 <div key={i} style={{
                   display: 'flex', gap: 9, alignItems: 'center',
-                  background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '7px 11px',
+                  background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '7px 11px',
                 }}>
                   <span style={{
                     fontSize: 13, fontWeight: 800, color: x.n >= 3 ? 'var(--red)' : x.n === 2 ? 'var(--amber)' : 'var(--muted)',
                     minWidth: 58, whiteSpace: 'nowrap',
-                  }}>{x.n} คำถาม</span>
+                  }}>{x.n} {tr('คำถาม')}</span>
                   <span style={{ flex: 1, minWidth: 0, fontSize: 12.5 }}>
-                    <b>{x.l}</b><span style={{ color: 'var(--muted)' }}> · {x.d}</span>
+                    <b>{tr(x.l)}</b><span style={{ color: 'var(--muted)' }}> · {tr(x.d)}</span>
                   </span>
                 </div>
               ))}
@@ -1058,26 +1062,26 @@ function DeptTab({ c, navigate, isMobile }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* สรุปความพร้อมรวม — เรียงแผนกที่ห่างเป้าที่สุดขึ้นก่อน (ชี้เป้าให้ลงมือ) */}
       <div style={{ ...cardSt }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 9 }}>ความครบของข้อมูล — เทียบกันทุกแผนก</div>
+        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 9 }}>{tr('ความครบของข้อมูล — เทียบกันทุกแผนก')}</div>
         <div style={{ display: 'grid', gap: 9, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(220px,100%),1fr))', alignContent: 'start' }}>
           {[...rows].sort((a, b) => (a.ready ?? 999) - (b.ready ?? 999)).map(r => {
             const col = r.ready == null ? 'var(--muted)' : r.ready >= 80 ? '#22c55e' : r.ready >= 40 ? '#f59e0b' : '#ef4444';
             return (
               <button key={r.key} onClick={() => navigate(r.to)} style={{
-                textAlign: 'left', cursor: 'pointer', background: 'var(--bg3)',
+                textAlign: 'left', cursor: 'pointer', background: 'var(--bg3-surf)',
                 border: `1px solid var(--border2)`, borderLeft: `4px solid ${col}`, borderRadius: 'var(--r-md)', padding: '9px 11px', color: 'var(--text)',
               }}>
-                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{r.icon} {r.label}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{r.icon} {tr(r.label)}</div>
                 <div style={{ fontSize: 25, fontWeight: 800, color: col, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
                   {r.ready == null ? '—' : `${r.ready.toFixed(0)}%`}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>ข้อมูลที่ระบบต้องใช้ ครบแล้วเท่านี้</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ข้อมูลที่ระบบต้องใช้ ครบแล้วเท่านี้')}</div>
               </button>
             );
           })}
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 9 }}>
-          % = ค่าเฉลี่ยของตัวชี้วัดที่มีตัวหารชัดเจนในแผนกนั้น · <b>วัดความครบของข้อมูล ไม่ได้วัดคุณภาพของข้อมูล</b>
+          % = {tr("ค่าเฉลี่ยของตัวชี้วัดที่มีตัวหารชัดเจนในแผนกนั้น")} · <b>{tr('วัดความครบของข้อมูล ไม่ได้วัดคุณภาพของข้อมูล')}</b>
         </div>
       </div>
 
@@ -1085,25 +1089,25 @@ function DeptTab({ c, navigate, isMobile }) {
       {rows.map(r => (
         <div key={r.key} style={cardSt}>
           <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
-            <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.icon} {r.label}</span>
+            <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.icon} {tr(r.label)}</span>
             <button onClick={() => navigate(r.to)} style={{
               fontSize: 11.5, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-              background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text)',
-            }}>เปิด Dashboard →</button>
+              background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)',
+            }}>{tr('เปิด Dashboard →')}</button>
           </div>
           <div style={{ display: 'grid', gap: 14, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', alignContent: 'start' }}>
             <div>
               <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 2 }}>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>วันนี้</span><Badge tone="real">วัดจริงจากฐานข้อมูล</Badge>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{tr('วันนี้')}</span><Badge tone="real">{tr('วัดจริงจากฐานข้อมูล')}</Badge>
               </div>
               {r.sigs.map((s, i) => <SignalRow key={i} s={s} navigate={navigate} />)}
             </div>
             <div>
               <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>เมื่อใช้ครบทั้งแผนก</span><Badge tone="guess">ภาพคาดการณ์</Badge>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{tr('เมื่อใช้ครบทั้งแผนก')}</span><Badge tone="guess">{tr('ภาพคาดการณ์')}</Badge>
               </div>
               <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {r.unlocks.map((u, i) => <li key={i} style={{ fontSize: 12.5, lineHeight: 1.5 }}>{u}</li>)}
+                {r.unlocks.map((u, i) => <li key={i} style={{ fontSize: 12.5, lineHeight: 1.5 }}>{tr(u)}</li>)}
               </ul>
             </div>
           </div>
@@ -1132,7 +1136,7 @@ function RoiTab({ c, loss, rates, demoOn, day, navigate, isMobile }) {
   const noNgCost = !c.partsWithCost;          // ไม่มีต้นทุน/ชิ้น = คิดเงินของเสียไม่ได้
 
   const Fact = ({ label, value, unit, sub }) => (
-    <div style={{ background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
+    <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</div>
       <div style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
         {value}{unit && <span style={{ fontSize: 13, fontWeight: 700 }}> {unit}</span>}
@@ -1146,47 +1150,47 @@ function RoiTab({ c, loss, rates, demoOn, day, navigate, isMobile }) {
       {/* 1) ข้อเท็จจริงที่วัดได้ */}
       <div style={cardSt}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 3 }}>
-          <span style={{ fontSize: 14.5, fontWeight: 700 }}>① ความสูญเสียที่ระบบวัดได้แล้ว</span>
-          <Badge tone="real">วัดจริง</Badge>
+          <span style={{ fontSize: 14.5, fontWeight: 700 }}>{tr('① ความสูญเสียที่ระบบวัดได้แล้ว')}</span>
+          <Badge tone="real">{tr('วัดจริง')}</Badge>
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
-          {WINDOW_DAYS} วันล่าสุด ({loss.from} → {loss.to}) · {fmtNum(loss.sessWin)} กะ
+          {WINDOW_DAYS} {tr('วันล่าสุด (')}{loss.from} → {loss.to}) · {fmtNum(loss.sessWin)} {tr("กะ")}
         </div>
         <div style={{ display: 'grid', gap: 9, gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(min(190px,100%),1fr))', alignContent: 'start' }}>
-          <Fact label="เครื่องหยุด นอกแผน" value={fmtNum(dtHours)} unit="ชม." sub={`${fmtNum(loss.unplannedMin)} นาที`} />
-          <Fact label="หยุดตามแผน" value={fmtNum(loss.plannedMin / 60)} unit="ชม." sub="ไม่นับเป็นความสูญเสีย" />
-          <Fact label="ของเสีย + สงสัย" value={fmtNum(loss.ngQty)} unit="ชิ้น" sub={`จาก ${fmtNum(c.sessWithNg)} กะที่มีการบันทึก`} />
-          <Fact label="ใบซ่อมที่เปิดตามมา" value={fmtNum(c.mo)} unit="ใบ" sub="ทั้งระบบตั้งแต่เริ่มใช้" />
+          <Fact label={tr('เครื่องหยุด นอกแผน')} value={fmtNum(dtHours)} unit={tr("ชม.")} sub={`${fmtNum(loss.unplannedMin)} ${tr("นาที")}`} />
+          <Fact label={tr('หยุดตามแผน')} value={fmtNum(loss.plannedMin / 60)} unit={tr("ชม.")} sub={tr('ไม่นับเป็นความสูญเสีย')} />
+          <Fact label={tr('ของเสีย + สงสัย')} value={fmtNum(loss.ngQty)} unit={tr("ชิ้น")} sub={`${tr("จาก")} ${fmtNum(c.sessWithNg)} ${tr("กะที่มีการบันทึก")}`} />
+          <Fact label={tr('ใบซ่อมที่เปิดตามมา')} value={fmtNum(c.mo)} unit={tr("ใบ")} sub={tr('ทั้งระบบตั้งแต่เริ่มใช้')} />
         </div>
       </div>
 
       {/* 2) สมมติฐานที่ผู้ใช้ปรับเอง — ต้องแยกให้ขาดจากข้อเท็จจริงข้างบน */}
       <div style={{ ...cardSt, borderLeft: '4px solid var(--amber)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-          <span style={{ fontSize: 14.5, fontWeight: 700 }}>② สมมติฐาน — ปรับได้</span>
-          {realRate ? <Badge tone="real">rate จากระบบ</Badge> : <Badge tone="guess">ยังไม่มี rate จริงในระบบ</Badge>}
+          <span style={{ fontSize: 14.5, fontWeight: 700 }}>{tr('② สมมติฐาน — ปรับได้')}</span>
+          {realRate ? <Badge tone="real">{tr('rate จากระบบ')}</Badge> : <Badge tone="guess">{tr('ยังไม่มี rate จริงในระบบ')}</Badge>}
         </div>
         <div style={{ display: 'grid', gap: 12, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', alignContent: 'start' }}>
           <label style={{ fontSize: 12.5 }}>
-            ต้นทุนเวลาเดินไลน์ (บาท/ชม.)
+            {tr('ต้นทุนเวลาเดินไลน์ (บาท/ชม.)')}
             <input type="number" min={0} value={rate} onChange={e => setRate(Math.max(0, +e.target.value || 0))}
               style={{ width: 130, marginLeft: 8, padding: '4px 8px', fontSize: 13 }} />
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>
               {realRate
-                ? <>ค่าเฉลี่ยจาก <b>cost_center_rates</b> ในระบบ (DL+OH+DP)</>
-                : <>ยังไม่มีใครกรอก Activity Rate — ตัวเลขนี้จึงเป็น<b style={{ color: 'var(--amber)' }}>สมมติฐาน</b> ·{' '}
+                ? <>{tr('ค่าเฉลี่ยจาก')} <b>cost_center_rates</b> {tr('ในระบบ (DL+OH+DP)')}</>
+                : <>{tr('ยังไม่มีใครกรอก Activity Rate — ตัวเลขนี้จึงเป็น')}<b style={{ color: 'var(--amber)' }}>{tr('สมมติฐาน')}</b> ·{' '}
                   <button onClick={() => navigate('/org-setup')} style={{
                     background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                     color: 'var(--accent)', fontSize: 11.5, fontWeight: 700, textDecoration: 'underline',
-                  }}>กรอกค่าจริงที่ผังองค์กร →</button> แล้วตัวเลขนี้จะกลายเป็นของจริงทันที</>}
+                  }}>{tr('กรอกค่าจริงที่ผังองค์กร →')}</button> {tr('แล้วตัวเลขนี้จะกลายเป็นของจริงทันที')}</>}
             </div>
           </label>
           <label style={{ fontSize: 12.5 }}>
-            คาดว่าจะลดเวลาหยุดได้ <b>{cut}%</b>
+            {tr('คาดว่าจะลดเวลาหยุดได้')} <b>{cut}%</b>
             <input type="range" min={0} max={60} value={cut} onChange={e => setCut(+e.target.value)}
               style={{ width: '100%', marginTop: 6 }} />
             <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-              ระบบ<b>ไม่รับประกัน</b>ตัวเลขนี้ — เลื่อนเพื่อดูว่าถ้าลดได้เท่านี้ จะเป็นเงินเท่าไหร่
+              {tr('ระบบ')}<b>{tr('ไม่รับประกัน')}</b>{tr('ตัวเลขนี้ — เลื่อนเพื่อดูว่าถ้าลดได้เท่านี้ จะเป็นเงินเท่าไหร่')}
             </div>
           </label>
         </div>
@@ -1194,58 +1198,58 @@ function RoiTab({ c, loss, rates, demoOn, day, navigate, isMobile }) {
 
       {/* 3) ผลลัพธ์ */}
       <div style={{ ...cardSt, borderLeft: '4px solid var(--accent)' }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 10 }}>③ เป็นเงินเท่าไหร่</div>
+        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 10 }}>{tr('③ เป็นเงินเท่าไหร่')}</div>
         <div style={{ display: 'grid', gap: 9, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(210px,100%),1fr))', alignContent: 'start' }}>
-          <Fact label={`มูลค่าเวลาที่หยุดนอกแผน / ${WINDOW_DAYS} วัน`} value={fmtBaht(dtBaht)} unit="บาท" sub={`${fmtNum(dtHours)} ชม. × ${fmtNum(rate)} บาท`} />
-          <Fact label={`ถ้าลดได้ ${cut}%`} value={fmtBaht(cutBaht)} unit="บาท/เดือน" sub={`≈ ${fmtBaht(cutBaht * 12)} บาท/ปี`} />
+          <Fact label={`${tr("มูลค่าเวลาที่หยุดนอกแผน")} / ${WINDOW_DAYS} ${tr("วัน")}`} value={fmtBaht(dtBaht)} unit={tr("บาท")} sub={`${fmtNum(dtHours)} ${tr("ชม.")} × ${fmtNum(rate)} ${tr("บาท")}`} />
+          <Fact label={`${tr("ถ้าลดได้")} ${cut}%`} value={fmtBaht(cutBaht)} unit={tr("บาท/เดือน")} sub={`≈ ${fmtBaht(cutBaht * 12)} ${tr("บาท/ปี")}`} />
           {/* โหมดสาธิต: สมมติต้นทุน/ชิ้น เพื่อให้เห็นว่าช่องนี้จะตอบอะไรเมื่อกรอกต้นทุนแล้ว */}
           {noNgCost && demoOn ? (
             <div style={{ background: 'var(--blue-dim)', border: '1px dashed var(--blue)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
-              <div style={{ fontSize: 12, color: 'var(--blue)', fontWeight: 700 }}>ของเสียคิดเป็นเงิน (จำลอง)</div>
+              <div style={{ fontSize: 12, color: 'var(--blue)', fontWeight: 700 }}>{tr('ของเสียคิดเป็นเงิน (จำลอง)')}</div>
               <div style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtBaht(loss.ngQty * (60 + rnd(`${day}|ngcost`) * 120))}<span style={{ fontSize: 13, fontWeight: 700 }}> บาท</span>
+                {fmtBaht(loss.ngQty * (60 + rnd(`${day}|ngcost`) * 120))}<span style={{ fontSize: 13, fontWeight: 700 }}> {tr('บาท')}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                สมมติต้นทุน ~{Math.round(60 + rnd(`${day}|ngcost`) * 120)} บาท/ชิ้น × {fmtNum(loss.ngQty)} ชิ้น
+                {tr("สมมติต้นทุน")} ~{Math.round(60 + rnd(`${day}|ngcost`) * 120)} {tr('บาท/ชิ้น ×')} {fmtNum(loss.ngQty)} {tr("ชิ้น")}
               </div>
             </div>
           ) : (
-            <Fact label="ของเสียคิดเป็นเงิน" value={noNgCost ? 'ยังคิดไม่ได้' : '—'} unit={noNgCost ? '' : 'บาท'}
-              sub={noNgCost ? `พาร์ท ${fmtNum(c.partsAll)} รายการยังไม่มีต้นทุน/ชิ้น` : ''} />
+            <Fact label={tr('ของเสียคิดเป็นเงิน')} value={noNgCost ? 'ยังคิดไม่ได้' : '—'} unit={noNgCost ? '' : 'บาท'}
+              sub={noNgCost ? `${tr("พาร์ท")} ${fmtNum(c.partsAll)} ${tr("รายการยังไม่มีต้นทุน/ชิ้น")}` : ''} />
           )}
         </div>
         {noNgCost && !demoOn && (
           <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 10 }}>
-            ⚠ ของเสีย {fmtNum(loss.ngQty)} ชิ้นแปลงเป็นบาทไม่ได้ เพราะยังไม่มีต้นทุนต่อชิ้นใน Parts Master ·{' '}
+            ⚠ {tr("ของเสีย")} {fmtNum(loss.ngQty)} {tr('ชิ้นแปลงเป็นบาทไม่ได้ เพราะยังไม่มีต้นทุนต่อชิ้นใน Material Master ·')}{' '}
             <button onClick={() => navigate('/products')} style={{
               background: 'none', border: 'none', padding: 0, cursor: 'pointer',
               color: 'var(--accent)', fontSize: 12, fontWeight: 700, textDecoration: 'underline',
-            }}>ไปกรอกต้นทุน →</button>
+            }}>{tr('ไปกรอกต้นทุน →')}</button>
           </div>
         )}
       </div>
 
       {/* 4) ทำไมวันนี้ยังไม่ได้เงินก้อนนี้ — ผูกกลับไปที่ช่องว่างที่วัดได้ */}
       <div style={{ ...cardSt, borderLeft: '4px solid var(--red)' }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 3 }}>④ ทำไมวันนี้ยังไม่ได้เงินก้อนนี้</div>
+        <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 3 }}>{tr('④ ทำไมวันนี้ยังไม่ได้เงินก้อนนี้')}</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>
-          ระบบ<b style={{ color: 'var(--text)' }}>วัดความสูญเสียได้แล้ว</b> แต่ขั้นตอนที่จะแปลงเป็นการแก้จริงยังขาด
+          {tr("ระบบ")}<b style={{ color: 'var(--text)' }}>{tr('วัดความสูญเสียได้แล้ว')}</b> {tr("แต่ขั้นตอนที่จะแปลงเป็นการแก้จริงยังขาด")}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
           {[
-            { icon: '🔧', t: `เครื่องหยุดนอกแผน ${fmtNum(loss.unplannedMin / 60)} ชม. แต่มีใบซ่อมทั้งระบบ ${fmtNum(c.mo)} ใบ`, d: 'ไม่มีใบซ่อม = ไม่มีใครถูกมอบหมายให้แก้ต้นเหตุ', to: '/mtn-repair' },
-            { icon: '💡', t: `โปรเจคปรับปรุง (Kaizen) ${fmtNum(c.improvements)} โปรเจค`, d: 'ไม่มีโปรเจค = ไม่มีการวัดผลก่อน-หลัง จึงพิสูจน์เงินที่ประหยัดไม่ได้', to: '/improvements' },
+            { icon: '🔧', t: `${tr("เครื่องหยุดนอกแผน")} ${fmtNum(loss.unplannedMin / 60)} ${tr("ชม. แต่มีใบซ่อมทั้งระบบ")} ${fmtNum(c.mo)} ${tr("ใบ")}`, d: 'ไม่มีใบซ่อม = ไม่มีใครถูกมอบหมายให้แก้ต้นเหตุ', to: '/mtn-repair' },
+            { icon: '💡', t: `${tr("โปรเจคปรับปรุง")} (Kaizen) ${fmtNum(c.improvements)} ${tr("โปรเจค")}`, d: 'ไม่มีโปรเจค = ไม่มีการวัดผลก่อน-หลัง จึงพิสูจน์เงินที่ประหยัดไม่ได้', to: '/improvements' },
             { icon: '💰', t: `Activity Rate ${fmtNum(rates?.length || 0)} cost center`, d: 'ไม่มี rate = ทุกตัวเลขบาทในระบบเป็นสมมติฐาน', to: '/org-setup' },
-            { icon: '🚫', t: `บันทึกของเสีย ${fmtNum(c.sessWithNg)} จาก ${fmtNum(loss.sessWin)} กะ`, d: 'ของเสียที่ไม่ถูกบันทึก = ต้นทุนที่มองไม่เห็น', to: '/daily-report' },
+            { icon: '🚫', t: `${tr("บันทึกของเสีย")} ${fmtNum(c.sessWithNg)} ${tr("จาก")} ${fmtNum(loss.sessWin)} ${tr("กะ")}`, d: 'ของเสียที่ไม่ถูกบันทึก = ต้นทุนที่มองไม่เห็น', to: '/daily-report' },
           ].map((x, i) => (
             <button key={i} onClick={() => navigate(x.to)} style={{
               display: 'flex', gap: 9, alignItems: 'flex-start', textAlign: 'left', cursor: 'pointer', width: '100%',
-              background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 11px', color: 'var(--text)',
+              background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 11px', color: 'var(--text)',
             }}>
               <span style={{ fontSize: 15 }}>{x.icon}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{x.t}</span>
-                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)' }}>{x.d}</span>
+                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)' }}>{tr(x.d)}</span>
               </span>
               <span style={{ fontSize: 12, color: 'var(--accent)', whiteSpace: 'nowrap' }}>→</span>
             </button>
@@ -1288,18 +1292,18 @@ const ApqBar = ({ label, val, hint, worst }) => {
         <div style={{ width: `${v == null ? 0 : Math.max(0, Math.min(100, v))}%`, height: '100%', background: col }} />
       </div>
       <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.45 }}>{hint}</div>
-      {worst && <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--red)', marginTop: 3 }}>◀ ตัวฉุดหลักของกะนี้</div>}
+      {worst && <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--red)', marginTop: 3 }}>{tr('◀ ตัวฉุดหลักของกะนี้')}</div>}
     </div>
   );
 };
 
 function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
-  if (err) return <div style={{ ...cardSt, borderLeft: '4px solid var(--red)', fontSize: 13 }}>โหลดข้อมูลกะไม่สำเร็จ: {err}</div>;
-  if (!dd) return <div style={{ fontSize: 13, color: 'var(--muted)' }}>กำลังหากะที่ควรเอามาเจาะ…</div>;
+  if (err) return <div style={{ ...cardSt, borderLeft: '4px solid var(--red)', fontSize: 13 }}>{tr('โหลดข้อมูลกะไม่สำเร็จ:')} {err}</div>;
+  if (!dd) return <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังหากะที่ควรเอามาเจาะ…')}</div>;
   if (dd.empty) return (
     <div style={{ ...cardSt, fontSize: 13, lineHeight: 1.7 }}>
-      ยังไม่มีกะที่ปิดแล้วในช่วง {dd.from} – {dd.to} จึงยังไม่มีอะไรให้เจาะ
-      <div style={{ color: 'var(--muted)', marginTop: 4 }}>แท็บนี้จะมีข้อมูลเองเมื่อมีการปิดกะพร้อมค่า OEE</div>
+      {tr("ยังไม่มีกะที่ปิดแล้วในช่วง")} {dd.from} – {dd.to} {tr("จึงยังไม่มีอะไรให้เจาะ")}
+      <div style={{ color: 'var(--muted)', marginTop: 4 }}>{tr('แท็บนี้จะมีข้อมูลเองเมื่อมีการปิดกะพร้อมค่า OEE')}</div>
     </div>
   );
 
@@ -1357,10 +1361,10 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
   const linkedDefs = dd.def.map(f => {
     const t = `${f.def_type || ''} ${f.description || ''}`.toLowerCase();
     const g = machEquip.find(g => g.w.some(w => t.includes(w)));
-    return g ? { f, equip: g.name } : null;
+    return g ? { f, equip: tr(g.name) } : null;
   }).filter(Boolean);
 
-  const shiftTh = S.shift === 'night' ? 'กะดึก' : 'กะเช้า';
+  const shiftTh = S.shift === 'night' ? tr("กะดึก") : tr("กะเช้า");
   const gcol = (n) => ({ display: 'grid', gap: 10, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : `repeat(${n}, 1fr)` });
 
   /* ── ชั้น 3: เอกสารออกแบบของ "พาร์ทนี้" — มีชุดแล้วหรือยัง ── */
@@ -1372,8 +1376,8 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
       icon: '📄', name: 'Process Flow (PFC)', n: dd.pe.proc,
       q: 'ขั้นตอนที่เกิดปัญหา อยู่ในผังกระบวนการมั้ย · เครื่องตัวนี้อยู่ OP ไหน',
       demo: () => ({
-        verdict: 'ok', head: `อยู่ในผัง — OP${D.n('op', 20, 60)} ${D.p('pn', ['ขึ้นรูป Hydroform', 'เชื่อมประกอบ', 'เจาะรู'])}`,
-        lines: [`เครื่องที่ใช้: ${topFails[0]?.machine_no || S.line_name} · special characteristic: ${D.p('sc', ['SC', '—'])}`],
+        verdict: 'ok', head: `${tr("อยู่ในผัง")} — OP${D.n('op', 20, 60)} ${D.p('pn', ['ขึ้นรูป Hydroform', tr("เชื่อมประกอบ"), 'เจาะรู'])}`,
+        lines: [`${tr("เครื่องที่ใช้")}: ${topFails[0]?.machine_no || S.line_name} · special characteristic: ${D.p('sc', ['SC', '—'])}`],
       }),
     },
     {
@@ -1381,7 +1385,7 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
       q: 'อาการที่เกิดวันนี้ เคยถูกคาดไว้มั้ย · ถ้าเคย ทำไมยังหลุด',
       demo: () => ({
         verdict: 'warn',
-        head: `2 ใน 3 อาการเคยคาดไว้ — แต่ค่า Detection สูง (ตรวจไม่เจอจนกว่าเครื่องจะหยุด)`,
+        head: `2 ${tr("ใน 3 อาการเคยคาดไว้ — แต่ค่า Detection สูง (ตรวจไม่เจอจนกว่าเครื่องจะหยุด")})`,
         lines: [
           topFails[0] ? `✅ “${topFails[0].dt_type}” มีใน FMEA · S=${D.n('s1', 6, 8)} O=${D.n('o1', 3, 5)} D=${D.n('d1', 7, 9)} → RPN ${D.n('r1', 150, 280)} (เกินเกณฑ์ 100)` : null,
           topDef ? `✅ “${topDef.def_type}” มีใน FMEA · แต่ action ที่เขียนไว้ยัง “ยังไม่ดำเนินการ”` : null,
@@ -1394,10 +1398,10 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
       q: 'มีอะไรดักไว้ · ความถี่พอมั้ย · เกิดแล้วให้ทำอะไร (reaction plan)',
       demo: () => ({
         verdict: 'bad',
-        head: `control ที่เขียนไว้ “ตรวจด้วยสายตาทุก ${D.n('f1', 50, 200)} ชิ้น” — ดักอาการนี้ไม่ทัน`,
+        head: `control ${tr("ที่เขียนไว้ “ตรวจด้วยสายตาทุก")} ${D.n('f1', 50, 200)} ${tr("ชิ้น” — ดักอาการนี้ไม่ทัน")}`,
         lines: [
-          `หน้างานจริงกะนี้: หยุดรอ QA ${dtPlanned.length} ครั้ง รวม ${fmtNum(dtPlanned.reduce((a, d) => a + d.min, 0))} นาที = ตรวจถี่กว่าที่ CP เขียน`,
-          `reaction plan ปัจจุบัน: “แจ้งหัวหน้า” — ไม่ได้ระบุว่าต้องกันของที่ผลิตไปแล้วกี่ชิ้น`,
+          `${tr("หน้างานจริงกะนี้: หยุดรอ")} QA ${dtPlanned.length} ${tr("ครั้ง รวม")} ${fmtNum(dtPlanned.reduce((a, d) => a + d.min, 0))} ${tr("นาที = ตรวจถี่กว่าที่ CP เขียน")}`,
+          `reaction plan ${tr("ปัจจุบัน: “แจ้งหัวหน้า” — ไม่ได้ระบุว่าต้องกันของที่ผลิตไปแล้วกี่ชิ้น")}`,
         ],
       }),
     },
@@ -1413,12 +1417,12 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
               {S.line_name} · {S.work_date} · {shiftTh}
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>
-              กะที่ <b>OEE ต่ำสุดและมีเนื้อให้เจาะ</b> ในช่วง {dd.from} – {dd.to} —
-              ระบบเลือกให้เองทุกครั้งที่เปิดหน้า ไม่ได้ล็อกไว้
+              {tr("กะที่")} <b>{tr('OEE ต่ำสุดและมีเนื้อให้เจาะ')}</b> {tr('ในช่วง')} {dd.from} – {dd.to} —
+              {tr("ระบบเลือกให้เองทุกครั้งที่เปิดหน้า ไม่ได้ล็อกไว้")}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <Badge tone="real">วัดจริง</Badge>
+            <Badge tone="real">{tr('วัดจริง')}</Badge>
             <div style={{ fontSize: 30, fontWeight: 800, color: 'var(--red)', lineHeight: 1 }}>
               {S.oee == null ? '—' : `${(+S.oee).toFixed(0)}%`}
             </div>
@@ -1428,16 +1432,16 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
 
       {/* ── ชั้น 1 ── */}
       <div style={cardSt}>
-        <StepHead n="1" icon="📉" title="กะนี้เสียหายไปเท่าไหร่"
-          sub="OEE ตัวเดียวบอกแค่ว่าแย่ — ต้องแตกเป็น A/P/Q ก่อนถึงจะรู้ว่าไปแก้ฝั่งไหน" />
+        <StepHead n="1" icon="📉" title={tr('กะนี้เสียหายไปเท่าไหร่')}
+          sub={tr('OEE ตัวเดียวบอกแค่ว่าแย่ — ต้องแตกเป็น A/P/Q ก่อนถึงจะรู้ว่าไปแก้ฝั่งไหน')} />
         <div style={gcol(3)}>
-          {apq.map(x => <ApqBar key={x.k} label={x.label} val={x.v} hint={x.hint} worst={x.k === worstK} />)}
+          {apq.map(x => <ApqBar key={x.k} label={tr(x.label)} val={x.v} hint={tr(x.hint)} worst={x.k === worstK} />)}
         </div>
         <div style={{ ...gcol(3), marginTop: 10 }}>
           {[
-            { l: 'เป้าจากใบผลิต', v: tgt ? `${fmtNum(tgt)} ชิ้น` : '—' },
-            { l: 'ทำได้จริง', v: `${fmtNum(act || S.actual_qty)} ชิ้น`, c: tgt && act < tgt ? 'var(--red)' : undefined },
-            { l: 'เวลาหยุดรวม', v: `${fmtNum(dtMinAll)} นาที`, s: `นอกแผน ${fmtNum(dtUnplanned.reduce((a, d) => a + d.min, 0))} · ตามแผน ${fmtNum(dtPlanned.reduce((a, d) => a + d.min, 0))}` },
+            { l: 'เป้าจากใบผลิต', v: tgt ? `${fmtNum(tgt)} ${tr("ชิ้น")}` : '—' },
+            { l: 'ทำได้จริง', v: `${fmtNum(act || S.actual_qty)} ${tr("ชิ้น")}`, c: tgt && act < tgt ? 'var(--red)' : undefined },
+            { l: 'เวลาหยุดรวม', v: `${fmtNum(dtMinAll)} ${tr("นาที")}`, s: `${tr("นอกแผน")} ${fmtNum(dtUnplanned.reduce((a, d) => a + d.min, 0))} · ${tr("ตามแผน")} ${fmtNum(dtPlanned.reduce((a, d) => a + d.min, 0))}` },
           ].map((x, i) => (
             <div key={i} style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '9px 11px' }}>
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>{x.l}</div>
@@ -1448,55 +1452,55 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
         </div>
         {tgt > 0 && act < tgt && (
           <div style={{ marginTop: 9, fontSize: 12.5, lineHeight: 1.6 }}>
-            ขาดเป้า <b style={{ color: 'var(--red)' }}>{fmtNum(tgt - act)} ชิ้น</b>
-            {ct ? <> · ที่ CT {ct} วิ/ชิ้น = เวลาที่หายไปราว <b>{fmtNum((tgt - act) * ct / 60)} นาที</b></> : null}
+            {tr("ขาดเป้า")} <b style={{ color: 'var(--red)' }}>{fmtNum(tgt - act)} {tr('ชิ้น')}</b>
+            {ct ? <> {tr('· ที่ CT')} {ct} {tr("วิ/ชิ้น = เวลาที่หายไปราว")} <b>{fmtNum((tgt - act) * ct / 60)} {tr('นาที')}</b></> : null}
           </div>
         )}
       </div>
 
       {/* ── ชั้น 2 ── */}
       <div style={cardSt}>
-        <StepHead n="2" icon="🧩" title="เวลาที่หายไป เป็นความสูญเสียประเภทไหน" tone="var(--amber)"
-          sub="6 Big Losses (TPM) — แกนที่ออกแบบมาสำหรับ “เวลาที่หายไป” โดยเฉพาะ และผูกกลับไปที่ A/P/Q ได้ตรงตัว" />
+        <StepHead n="2" icon="🧩" title={tr('เวลาที่หายไป เป็นความสูญเสียประเภทไหน')} tone="var(--amber)"
+          sub={tr('6 Big Losses (TPM) — แกนที่ออกแบบมาสำหรับ “เวลาที่หายไป” โดยเฉพาะ และผูกกลับไปที่ A/P/Q ได้ตรงตัว')} />
 
         <div style={{
           fontSize: 11.5, lineHeight: 1.6, color: 'var(--text2)', background: 'var(--bg3)',
           borderRadius: 'var(--r-md)', padding: '8px 10px', marginBottom: 10,
         }}>
-          ✅ จัดกลุ่มจาก<b>ค่าที่หัวหน้าตั้งไว้เองใน master</b> (ประเภท Downtime → 6 Big Losses)
-          <b> ไม่ใช่การเดาจากข้อความ</b> — แก้การจัดหมวดได้ที่ Daily Report → ⚙️ ตั้งค่า
+          ✅ {tr("จัดกลุ่มจาก")}<b>{tr('ค่าที่หัวหน้าตั้งไว้เองใน master')}</b> ({tr("ประเภท")} Downtime → 6 Big Losses)
+          <b> {tr('ไม่ใช่การเดาจากข้อความ')}</b> — {tr("แก้การจัดหมวดได้ที่ Daily Report → ⚙️ ตั้งค่า")}
         </div>
 
         <div style={gcol(isMobile ? 1 : 2)}>
           {known.map(g => (
             <div key={g.key} style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '10px 11px', borderLeft: `3px solid ${g.meta.color}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 800 }}>{g.meta.icon} {g.meta.label}</span>
+                <span style={{ fontSize: 13, fontWeight: 800 }}>{g.meta.icon} {tr(g.meta.label)}</span>
                 <span style={{ fontSize: 15, fontWeight: 800, color: g.meta.color }}>
-                  {g.min > 0 ? `${fmtNum(g.min)} นาที` : `${fmtNum(g.qty)} ชิ้น`}
+                  {g.min > 0 ? `${fmtNum(g.min)} ${tr("นาที")}` : `${fmtNum(g.qty)} ${tr("ชิ้น")}`}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 0 6px', flexWrap: 'wrap' }}>
                 <span style={{
                   fontSize: 11, fontWeight: 800, color: '#08120a', background: g.meta.color,
                   borderRadius: 'var(--r-xs)', padding: '1px 7px',
-                }}>ทำให้ {g.meta.oee} ตก</span>
+                }}>{tr('ทำให้')} {g.meta.oee} {tr('ตก')}</span>
                 <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  {g.count} รายการ{dtMinAll && g.min ? ` · ${Math.round(g.min / dtMinAll * 100)}% ของเวลาหยุด` : ''}
+                  {g.count} {tr('รายการ')}{dtMinAll && g.min ? ` · ${Math.round(g.min / dtMinAll * 100)}% ${tr("ของเวลาหยุด")}` : ''}
                 </span>
               </div>
               <div style={{ display: 'grid', gap: 3 }}>
                 {g.types.slice(0, 4).map((t, i) => (
                   <div key={i} style={{ fontSize: 11.5, lineHeight: 1.5, display: 'flex', gap: 6 }}>
                     <span style={{ color: g.meta.color, fontWeight: 700, minWidth: 50 }}>
-                      {t.min > 0 ? `${fmtNum(t.min)} น.` : `${fmtNum(t.qty)} ชิ้น`}
+                      {t.min > 0 ? `${fmtNum(t.min)} ${tr("น.")}` : `${fmtNum(t.qty)} ${tr("ชิ้น")}`}
                     </span>
                     <span style={{ minWidth: 0 }}>{t.name}</span>
                   </div>
                 ))}
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 7, lineHeight: 1.55, borderTop: '1px solid var(--border)', paddingTop: 6 }}>
-                แนวทางแก้: {g.meta.fix}
+                {tr("แนวทางแก้")}: {g.meta.fix}
               </div>
             </div>
           ))}
@@ -1505,12 +1509,12 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
         {/* ยังไม่จัดหมวด — ห้ามซ่อน ถ้าก้อนนี้ใหญ่ แปลว่าภาพข้างบนยังไม่ครบ */}
         {unknownLoss && (
           <div style={{
-            marginTop: 9, fontSize: 11.5, lineHeight: 1.6, background: 'var(--bg3)',
+            marginTop: 9, fontSize: 11.5, lineHeight: 1.6, background: 'var(--bg3-surf)',
             border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 10px', color: 'var(--muted)',
           }}>
-            ⚪ <b style={{ color: 'var(--text2)' }}>ยังไม่จัดหมวด {fmtNum(unknownLoss.min)} นาที</b> ({unknownLoss.count} รายการ:{' '}
+            ⚪ <b style={{ color: 'var(--text2)' }}>{tr('ยังไม่จัดหมวด')} {fmtNum(unknownLoss.min)} {tr('นาที')}</b> ({unknownLoss.count} {tr('รายการ:')}{' '}
             {unknownLoss.types.map(t => `“${t.name}”`).join(' · ')}) —
-            ไปติ๊ก 6 Big Losses ให้ประเภทนี้ที่ ⚙️ ตั้งค่า แล้วภาพข้างบนจะครบขึ้นเอง
+            {tr("ไปติ๊ก 6 Big Losses ให้ประเภทนี้ที่ ⚙️ ตั้งค่า แล้วภาพข้างบนจะครบขึ้นเอง")}
           </div>
         )}
 
@@ -1520,8 +1524,7 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
             marginTop: 9, fontSize: 12.5, lineHeight: 1.6, background: 'rgba(245,154,63,.09)',
             border: '1px solid var(--accent2)', borderRadius: 'var(--r-md)', padding: '8px 10px',
           }}>
-            🔗 <b>ต่อกลับชั้นที่ 1 ได้ทันที</b> — A ที่ตกไป อธิบายได้ด้วยเครื่องเสีย + ตั้งเครื่อง
-            รวม <b>{fmtNum(aMin)} นาที</b> · ส่วน P กับ Q มีก้อนของตัวเองแยกกันชัดเจน
+            🔗 <b>{tr('ต่อกลับชั้นที่ 1 ได้ทันที')}</b> — A {tr("ที่ตกไป อธิบายได้ด้วยเครื่องเสีย + ตั้งเครื่อง รวม")} <b>{fmtNum(aMin)} {tr('นาที')}</b> · {tr("ส่วน P กับ Q มีก้อนของตัวเองแยกกันชัดเจน")}
           </div>
         )}
 
@@ -1531,10 +1534,9 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
             marginTop: 9, fontSize: 12.5, lineHeight: 1.6, background: 'var(--red-dim)',
             border: '1px solid var(--red)', borderRadius: 'var(--r-md)', padding: '8px 10px',
           }}>
-            🔎 <b>{m} เสีย {n} ครั้งในกะเดียว</b> — คนละอาการกัน ({machRows.filter(d => d.machine_no === m).map(d => d.description?.trim() || d.dt_type).join(' / ')})
+            🔎 <b>{m} {tr('เสีย')} {n} {tr('ครั้งในกะเดียว')}</b> {tr('— คนละอาการกัน (')}{machRows.filter(d => d.machine_no === m).map(d => d.description?.trim() || d.dt_type).join(' / ')})
             <div style={{ color: 'var(--muted)', marginTop: 3 }}>
-              เสียหลายจุดในกะเดียว = มักเป็นเรื่องสภาพเครื่องโดยรวม ไม่ใช่อุบัติเหตุรายครั้ง —
-              นี่คือจุดที่ควรถามต่อว่า “เคยคาดไว้ใน FMEA มั้ย”
+              {tr("เสียหลายจุดในกะเดียว = มักเป็นเรื่องสภาพเครื่องโดยรวม ไม่ใช่อุบัติเหตุรายครั้ง — นี่คือจุดที่ควรถามต่อว่า “เคยคาดไว้ใน FMEA มั้ย")}”
             </div>
           </div>
         ))}
@@ -1543,8 +1545,8 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
 
       {/* ── ชั้นคุณภาพ: 4M เป็นแกน "หาสาเหตุ" ไม่ใช่แกนจัดประเภทเวลา ── */}
       <div style={cardSt}>
-        <StepHead n="3" icon="🚫" title="ฝั่งคุณภาพ — ของเสียเกิดจากอะไร (4M)" tone="#ec4899"
-          sub="4M คือแกนหาสาเหตุของปัญหาคุณภาพ (คน/เครื่อง/วิธี/วัสดุ) — คนละงานกับ 6 Big Losses ที่ใช้จัดประเภทเวลาที่หาย" />
+        <StepHead n="3" icon="🚫" title={tr('ฝั่งคุณภาพ — ของเสียเกิดจากอะไร (4M)')} tone="#ec4899"
+          sub={tr('4M คือแกนหาสาเหตุของปัญหาคุณภาพ (คน/เครื่อง/วิธี/วัสดุ) — คนละงานกับ 6 Big Losses ที่ใช้จัดประเภทเวลาที่หาย')} />
 
         {dd.def.length > 0 ? (
           <div style={{ display: 'grid', gap: 5 }}>
@@ -1553,13 +1555,13 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
                 background: 'var(--bg3)', borderLeft: '3px solid #ec4899', borderRadius: 'var(--r-md)',
                 padding: '8px 11px', fontSize: 12.5, lineHeight: 1.55,
               }}>
-                <b style={{ color: '#ec4899' }}>{fmtNum(f.qty)} ชิ้น</b> · {f.def_type}
+                <b style={{ color: '#ec4899' }}>{fmtNum(f.qty)} {tr('ชิ้น')}</b> · {f.def_type}
                 {f.description ? <span style={{ color: 'var(--text2)' }}> — “{f.description.trim()}”</span> : null}
               </div>
             ))}
           </div>
         ) : (
-          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>กะนี้ไม่มีการบันทึกของเสีย</div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('กะนี้ไม่มีการบันทึกของเสีย')}</div>
         )}
 
         {/* A-loss กับ Q-loss ชี้ไปที่อุปกรณ์ตัวเดียวกัน — Machine ใน 4M */}
@@ -1568,33 +1570,32 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
             marginTop: 9, fontSize: 12.5, lineHeight: 1.6, background: 'rgba(236,72,153,0.08)',
             border: '1px solid #ec4899', borderRadius: 'var(--r-md)', padding: '8px 10px',
           }}>
-            🔗 <b>4M · Machine — เวลาที่หาย กับ ของเสีย ชี้ไปที่ “{equip}” ตัวเดียวกัน</b>
+            🔗 <b>{tr('4M · Machine — เวลาที่หาย กับ ของเสีย ชี้ไปที่ “')}{equip}{tr('” ตัวเดียวกัน')}</b>
             <div style={{ marginTop: 3 }}>
-              ฝั่งเครื่องหยุด: “{machRows.map(r => r.description?.trim()).filter(Boolean)[0] || machRows[0]?.dt_type}” ·
-              ฝั่งของเสีย: “{(f.description || f.def_type || '').trim()}” ({fmtNum(f.qty)} ชิ้น)
+              {tr("ฝั่งเครื่องหยุด")}: “{machRows.map(r => r.description?.trim()).filter(Boolean)[0] || machRows[0]?.dt_type}” ·
+              {tr("ฝั่งของเสีย")}: “{(f.description || f.def_type || '').trim()}” ({fmtNum(f.qty)} {tr("ชิ้น")})
             </div>
             <div style={{ color: 'var(--muted)', marginTop: 3 }}>
-              จับคู่จาก<b>ข้อความที่พนักงานพิมพ์</b> ไม่ใช่ความสัมพันธ์ที่ระบบยืนยัน — แต่ถ้าจริง
-              แปลว่า A กับ Q ของกะนี้มี<b>ต้นเหตุเดียวกัน</b> แก้จุดเดียวได้ทั้งสองฝั่ง
+              {tr("จับคู่จาก")}<b>{tr('ข้อความที่พนักงานพิมพ์')}</b> {tr("ไม่ใช่ความสัมพันธ์ที่ระบบยืนยัน — แต่ถ้าจริง แปลว่า A กับ Q ของกะนี้มี")}<b>{tr('ต้นเหตุเดียวกัน')}</b> {tr("แก้จุดเดียวได้ทั้งสองฝั่ง")}
             </div>
           </div>
         ))}
 
         {/* 4M ที่ "เปลี่ยนวันนั้น" — Changing Point คือ 4M ตัวจริงที่โรงงานใช้ */}
         <div style={{ marginTop: 11 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 5 }}>4M ที่เปลี่ยนในวันนั้น (Changing Point)</div>
+          <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 5 }}>{tr('4M ที่เปลี่ยนในวันนั้น (Changing Point)')}</div>
           {dd.fourM.length > 0 ? (
             <div style={{ display: 'grid', gap: 4 }}>
               {dd.fourM.slice(0, 6).map((m, i) => (
                 <div key={i} style={{ fontSize: 12, lineHeight: 1.55, color: 'var(--text2)' }}>
                   <b style={{ color: 'var(--text)' }}>{m.category}</b> — {m.description}
-                  <span style={{ color: 'var(--muted)' }}> · {m.status === 'approved' ? 'อนุมัติแล้ว' : m.status}</span>
+                  <span style={{ color: 'var(--muted)' }}> · {m.status === 'approved' ? tr("อนุมัติแล้ว") : m.status}</span>
                 </div>
               ))}
             </div>
           ) : (
             <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-              ไม่มีการบันทึก 4M ของไลน์นี้ในวันนั้น — <b>ไม่ได้แปลว่าไม่มีอะไรเปลี่ยน</b> อาจแปลว่ายังไม่ได้ลงบันทึก
+              {tr("ไม่มีการบันทึก 4M ของไลน์นี้ในวันนั้น")} — <b>{tr('ไม่ได้แปลว่าไม่มีอะไรเปลี่ยน')}</b> {tr("อาจแปลว่ายังไม่ได้ลงบันทึก")}
             </div>
           )}
         </div>
@@ -1602,36 +1603,34 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
 
       {/* ── ชั้น 4 ── */}
       <div style={cardSt}>
-        <StepHead n="4" icon="📐" title="ย้อนกลับไปถามเอกสารออกแบบ — เคยคาดไว้มั้ย" tone="var(--blue)"
-          sub="รู้ว่าเกิดอะไรแล้ว คำถามถัดไปคือ ตอนออกแบบกระบวนการ เราเคยคาดอาการนี้ไว้หรือเปล่า และที่ดักไว้มันพอมั้ย" />
+        <StepHead n="4" icon="📐" title={tr('ย้อนกลับไปถามเอกสารออกแบบ — เคยคาดไว้มั้ย')} tone="var(--blue)"
+          sub={tr('รู้ว่าเกิดอะไรแล้ว คำถามถัดไปคือ ตอนออกแบบกระบวนการ เราเคยคาดอาการนี้ไว้หรือเปล่า และที่ดักไว้มันพอมั้ย')} />
 
         {/* สถานะเอกสารของพาร์ทนี้ — แยก "ยังไม่มีของพาร์ทนี้" ออกจาก "ทั้งระบบยังไม่มีอะไรเลย" */}
         {peSet ? (
           <div style={{
             ...cardSt, background: 'var(--bg3)', borderLeft: '4px solid var(--green)', marginBottom: 10, fontSize: 12.5, lineHeight: 1.7,
           }}>
-            <b style={{ color: 'var(--green)' }}>พาร์ทนี้มีชุดเอกสารแล้ว</b> — {peSet.part_no}
+            <b style={{ color: 'var(--green)' }}>{tr('พาร์ทนี้มีชุดเอกสารแล้ว')}</b> — {peSet.part_no}
             {peSet.part_name ? ` · ${peSet.part_name}` : ''} ({peSet.line_name || '—'})
             <button onClick={() => navigate(peLink)} style={{
               marginLeft: 8, fontSize: 11.5, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-md)',
               cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none',
-            }}>เปิดดู →</button>
+            }}>{tr('เปิดดู →')}</button>
           </div>
         ) : !demoOn && (
           <div style={{
             ...cardSt, background: 'var(--bg3)', borderLeft: '4px solid var(--amber)', marginBottom: 10, fontSize: 12.5, lineHeight: 1.7,
           }}>
-            <b style={{ color: 'var(--amber)' }}>พาร์ทที่ผลิตในกะนี้ยังไม่มีชุดเอกสาร</b> — จึงยังย้อนกลับไปถามไม่ได้ว่า
-            อาการที่เกิดวันนี้ <b>เคยถูกคาดไว้ตอนออกแบบกระบวนการหรือเปล่า</b>
+            <b style={{ color: 'var(--amber)' }}>{tr('พาร์ทที่ผลิตในกะนี้ยังไม่มีชุดเอกสาร')}</b> — {tr("จึงยังย้อนกลับไปถามไม่ได้ว่า อาการที่เกิดวันนี้")} <b>{tr('เคยถูกคาดไว้ตอนออกแบบกระบวนการหรือเปล่า')}</b>
             <div style={{ marginTop: 6, color: 'var(--muted)' }}>
-              โมดูล Flow / PFMEA / Control Plan <b>มีหน้าจอให้กรอกแล้ว</b> และตอนนี้ลงไปแล้ว {fmtNum(dd.pe.totalSets)} พาร์ท —
-              ยังไม่ครอบคลุมพาร์ทนี้ · ตราบใดที่ยังไม่ลง เราจะ<b>วัดความสูญเสียได้ละเอียด แต่เทียบกลับไปที่เจตนาการออกแบบไม่ได้</b>
-              คือตอบไม่ได้ว่า “เคยรู้อยู่แล้วแต่ปล่อย” หรือ “ไม่เคยคิดถึงเลย”
+              {tr("โมดูล")} Flow / PFMEA / Control Plan <b>{tr('มีหน้าจอให้กรอกแล้ว')}</b> {tr('และตอนนี้ลงไปแล้ว')} {fmtNum(dd.pe.totalSets)} {tr("พาร์ท — ยังไม่ครอบคลุมพาร์ทนี้ · ตราบใดที่ยังไม่ลง เราจะ")}<b>{tr('วัดความสูญเสียได้ละเอียด แต่เทียบกลับไปที่เจตนาการออกแบบไม่ได้')}</b>
+              {tr("คือตอบไม่ได้ว่า “เคยรู้อยู่แล้วแต่ปล่อย” หรือ “ไม่เคยคิดถึงเลย")}”
             </div>
             <button onClick={() => navigate('/pe-docs')} style={{
               marginTop: 8, fontSize: 11.5, fontWeight: 700, padding: '5px 12px', borderRadius: 'var(--r-md)',
-              cursor: 'pointer', background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border2)',
-            }}>ไปลงเอกสารพาร์ทนี้</button>
+              cursor: 'pointer', background: 'var(--bg2-surf)', color: 'var(--text)', border: '1px solid var(--border2)',
+            }}>{tr('ไปลงเอกสารพาร์ทนี้')}</button>
           </div>
         )}
 
@@ -1647,11 +1646,11 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
                   <span style={{ fontSize: 13, fontWeight: 800 }}>{d.icon} {d.name}</span>
-                  {d.n == null ? <Badge>โหลดไม่ได้</Badge>
-                    : has ? <Badge tone="real">{fmtNum(d.n)} แถว</Badge>
-                      : sim ? <Badge tone="sim">🧪 จำลอง</Badge> : <Badge tone="guess">0 แถว</Badge>}
+                  {d.n == null ? <Badge>{tr('โหลดไม่ได้')}</Badge>
+                    : has ? <Badge tone="real">{fmtNum(d.n)} {tr('แถว')}</Badge>
+                      : sim ? <Badge tone="sim">{tr('🧪 จำลอง')}</Badge> : <Badge tone="guess">{tr('0 แถว')}</Badge>}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '5px 0 7px', lineHeight: 1.55 }}>{d.q}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '5px 0 7px', lineHeight: 1.55 }}>{tr(d.q)}</div>
 
                 {sim ? (
                   <>
@@ -1666,10 +1665,10 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
                   <button onClick={() => navigate(peLink)} style={{
                     fontSize: 12, color: 'var(--accent)', background: 'none', border: 'none',
                     padding: 0, cursor: 'pointer', textAlign: 'left', fontWeight: 700,
-                  }}>เปิดดูรายตัวของพาร์ทนี้ →</button>
+                  }}>{tr('เปิดดูรายตัวของพาร์ทนี้ →')}</button>
                 ) : (
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    {peSet ? 'ชุดนี้ยังไม่ได้ลงหัวข้อนี้' : 'พาร์ทนี้ยังไม่มีเอกสาร'} — ตอบคำถามนี้ไม่ได้
+                    {peSet ? tr("ชุดนี้ยังไม่ได้ลงหัวข้อนี้") : tr("พาร์ทนี้ยังไม่มีเอกสาร")} — {tr("ตอบคำถามนี้ไม่ได้")}
                   </div>
                 )}
               </div>
@@ -1679,32 +1678,30 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
 
         {demoOn && !peReady && (
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-            ทั้ง 3 การ์ดข้างบนเป็น<b>ตัวอย่างคำตอบ</b> — ชื่อเครื่อง/อาการ/ประเภทของเสีย
-            เป็นของจริงจากกะนี้ แต่ค่า S-O-D · RPN · ความถี่ใน Control Plan เป็น<b>ตัวเลขสมมติ</b>
+            {tr("ทั้ง 3 การ์ดข้างบนเป็น")}<b>{tr('ตัวอย่างคำตอบ')}</b> — {tr("ชื่อเครื่อง/อาการ/ประเภทของเสีย เป็นของจริงจากกะนี้ แต่ค่า S-O-D · RPN · ความถี่ใน Control Plan เป็น")}<b>{tr('ตัวเลขสมมติ')}</b>
           </div>
         )}
       </div>
 
       {/* ── ชั้น 4 ── */}
       <div style={{ ...cardSt, borderLeft: '4px solid var(--accent)' }}>
-        <StepHead n="5" icon="🎯" title="สรุป — กะนี้บอกอะไร และต้องไปทำอะไรต่อ" />
+        <StepHead n="5" icon="🎯" title={tr('สรุป — กะนี้บอกอะไร และต้องไปทำอะไรต่อ')} />
         <div style={{ display: 'grid', gap: 7, fontSize: 12.5, lineHeight: 1.65 }}>
           <div>
-            <b>ตัวฉุดหลัก:</b> {worstK ? `${worstK} (${(+apq.find(a => a.k === worstK).v).toFixed(0)}%)` : '—'}
-            {known[0] ? <> · ความสูญเสียหลักคือ <b>{known[0].meta.icon} {known[0].meta.label}</b> ({fmtNum(known[0].min)} นาที)</> : null}
+            <b>{tr('ตัวฉุดหลัก:')}</b> {worstK ? `${worstK} (${(+apq.find(a => a.k === worstK).v).toFixed(0)}%)` : '—'}
+            {known[0] ? <> {tr('· ความสูญเสียหลักคือ')} <b>{known[0].meta.icon} {tr(known[0].meta.label)}</b> ({fmtNum(known[0].min)} {tr("นาที")})</> : null}
           </div>
-          {ngTotal > 0 && <div><b>ฝั่งคุณภาพ:</b> ของเสีย {fmtNum(ngTotal)} ชิ้น — {dd.def.map(f => f.def_type).join(' · ')}</div>}
+          {ngTotal > 0 && <div><b>{tr('ฝั่งคุณภาพ:')}</b> {tr('ของเสีย')} {fmtNum(ngTotal)} {tr('ชิ้น —')} {dd.def.map(f => f.def_type).join(' · ')}</div>}
           <div style={{ color: 'var(--muted)' }}>
-            ทั้งหมดข้างบนนี้ระบบ<b>ตอบได้แล้ววันนี้</b> จากข้อมูลที่หน้างานกรอกเองทุกกะ
+            {tr("ทั้งหมดข้างบนนี้ระบบ")}<b>{tr('ตอบได้แล้ววันนี้')}</b> {tr("จากข้อมูลที่หน้างานกรอกเองทุกกะ")}
           </div>
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 7 }}>
-            <b>ที่ยังตอบไม่ได้</b> คือชั้น 3 — ต้องมี 2 อย่าง:
+            <b>{tr('ที่ยังตอบไม่ได้')}</b> {tr("คือชั้น 3 — ต้องมี 2 อย่าง")}:
             <div style={{ marginTop: 4, display: 'grid', gap: 3, color: 'var(--text2)' }}>
-              <div>① เพิ่ม<b>ช่อง 4M ที่ประเภท Downtime</b> เพื่อเลิกเดาจากข้อความ (แก้ที่ Daily Report → ⚙️ ตั้งค่า)</div>
+              <div>{tr('① เพิ่ม')}<b>{tr('ช่อง 4M ที่ประเภท Downtime')}</b> {tr('เพื่อเลิกเดาจากข้อความ (แก้ที่ Daily Report → ⚙️ ตั้งค่า)')}</div>
               <div>
-                ② ลง<b>เอกสาร Flow / PFMEA / Control Plan</b> ให้ครอบคลุมพาร์ทที่ผลิตจริง —
-                หน้าจอมีแล้วที่ <b>/pe-docs</b> ตอนนี้ลงไป {fmtNum(dd.pe.totalSets)} พาร์ท
-                {peSet ? ' (รวมพาร์ทของกะนี้แล้ว)' : ' แต่ยังไม่มีพาร์ทของกะนี้'}
+                ② {tr("ลง")}<b>{tr('เอกสาร Flow / PFMEA / Control Plan')}</b> {tr("ให้ครอบคลุมพาร์ทที่ผลิตจริง — หน้าจอมีแล้วที่")} <b>/pe-docs</b> {tr('ตอนนี้ลงไป')} {fmtNum(dd.pe.totalSets)} {tr("พาร์ท")}
+                {peSet ? tr(" (รวมพาร์ทของกะนี้แล้ว)") : tr(" แต่ยังไม่มีพาร์ทของกะนี้")}
               </div>
             </div>
           </div>
@@ -1719,7 +1716,7 @@ function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
           ].map(b => (
             <button key={b.to} onClick={() => navigate(b.to)} style={{
               fontSize: 12, fontWeight: 700, padding: '7px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-              background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border2)',
+              background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)',
             }}>{b.l}</button>
           ))}
         </div>
@@ -1747,7 +1744,7 @@ export default function AdoptionOutlook() {
   useEffect(() => {
     let alive = true;
     loadAll().then(r => { if (alive) setD(r); })
-      .catch(e => { if (alive) setErr(e?.message || 'โหลดข้อมูลไม่สำเร็จ'); });
+      .catch(e => { if (alive) setErr(e?.message || tr('โหลดข้อมูลไม่สำเร็จ')); });
     return () => { alive = false; };
   }, []);
 
@@ -1755,42 +1752,42 @@ export default function AdoptionOutlook() {
     if (tab !== 'deep' || dd || ddErr) return;
     let alive = true;
     loadDeepDive().then(r => { if (alive) setDd(r); })
-      .catch(e => { if (alive) setDdErr(e?.message || 'โหลดข้อมูลกะไม่สำเร็จ'); });
+      .catch(e => { if (alive) setDdErr(e?.message || tr('โหลดข้อมูลกะไม่สำเร็จ')); });
     return () => { alive = false; };
   }, [tab, dd, ddErr]);
 
   if (err) return (
     <Page>
-      <PageHeader title="ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร" icon="🔮" />
-      <div style={{ ...cardSt, borderLeft: '4px solid var(--red)', fontSize: 13 }}>โหลดข้อมูลไม่สำเร็จ: {err}</div>
+      <PageHeader title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} icon="🔮" />
+      <div style={{ ...cardSt, borderLeft: '4px solid var(--red)', fontSize: 13 }}>{tr('โหลดข้อมูลไม่สำเร็จ:')} {err}</div>
     </Page>
   );
   if (!d) return (
     <Page>
-      <PageHeader title="ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร" icon="🔮" />
-      <div style={{ fontSize: 13, color: 'var(--muted)' }}>กำลังนับข้อมูลจากฐานจริง…</div>
+      <PageHeader title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} icon="🔮" />
+      <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังนับข้อมูลจากฐานจริง…')}</div>
     </Page>
   );
 
   return (
     <Page>
       <PageHeader
-        title="ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร" icon="🔮"
-        sub={`ข้อมูล ณ ${d.loss.to} · ฝั่ง "วันนี้" นับสดจากฐานจริงทั้งหมด ไม่มีตัวเลขสมมติ`}
+        title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} icon="🔮"
+        sub={`${tr("ข้อมูล ณ")} ${d.loss.to} · ${tr("ฝั่ง \"วันนี้\" นับสดจากฐานจริงทั้งหมด ไม่มีตัวเลขสมมติ")}`}
         tabs={[
-          { key: 'dim', label: 'มิติที่มองเห็นได้' },
-          { key: 'deep', label: 'เจาะ 1 กะจริง' },
-          { key: 'ladder', label: '4 ระดับ (ถึง Prescriptive)' },
-          { key: 'dept', label: 'ก่อน-หลัง รายแผนก' },
-          { key: 'roi', label: 'เงินที่ประหยัดได้' },
+          { key: 'dim', label: tr("มิติที่มองเห็นได้") },
+          { key: 'deep', label: tr("เจาะ 1 กะจริง") },
+          { key: 'ladder', label: tr("4 ระดับ (ถึง Prescriptive)") },
+          { key: 'dept', label: tr("ก่อน-หลัง รายแผนก") },
+          { key: 'roi', label: tr("เงินที่ประหยัดได้") },
         ]}
         tab={tab} onTab={setTab}
         actions={
-          <button type="button" className="pg-btn" onClick={() => setDemoRaw(demoOn ? 'off' : 'on')} title="เติมข้อมูลที่ยังไม่มีด้วยตัวเลขจำลอง เพื่อสาธิตให้เห็นหน้าตาคำตอบ" style={{
+          <button type="button" className="pg-btn" onClick={() => setDemoRaw(demoOn ? 'off' : 'on')} title={tr('เติมข้อมูลที่ยังไม่มีด้วยตัวเลขจำลอง เพื่อสาธิตให้เห็นหน้าตาคำตอบ')} style={{
             fontSize: 13, fontWeight: 700, padding: '7px 14px', borderRadius: 999, cursor: 'pointer',
             background: demoOn ? 'var(--blue)' : 'var(--bg3)', color: demoOn ? '#12081f' : 'var(--text)',
             border: `1px ${demoOn ? 'solid' : 'dashed'} ${demoOn ? 'var(--blue)' : 'var(--border2)'}`,
-          }}>โหมดสาธิต {demoOn ? 'เปิดอยู่' : 'ปิด'}</button>
+          }}>{tr('โหมดสาธิต')} {demoOn ? tr("เปิดอยู่") : tr("ปิด")}</button>
         }
       />
 
@@ -1798,16 +1795,13 @@ export default function AdoptionOutlook() {
       <div style={{
         ...cardSt, borderLeft: '4px solid var(--accent2)', marginBottom: 12, fontSize: 12.5, lineHeight: 1.65,
       }}>
-        <b>คำถามของหน้านี้:</b> เมื่อทุกแผนกใช้ระบบจริงและข้อมูลมองเห็นกันหมด —
-        เราจะ<b>ตอบคำถามอะไรได้บ้างที่วันนี้ตอบไม่ได้</b> (สอบกลับ · คุมคุณภาพ · เห็นเครื่องเบี่ยงเบน ·
-        รู้ผลกระทบต่อการจัดส่ง · พยากรณ์ข้ามแผนก · prescriptive maintenance)
+        <b>{tr('คำถามของหน้านี้:')}</b> {tr("เมื่อทุกแผนกใช้ระบบจริงและข้อมูลมองเห็นกันหมด — เราจะ")}<b>{tr('ตอบคำถามอะไรได้บ้างที่วันนี้ตอบไม่ได้')}</b> ({tr("สอบกลับ · คุมคุณภาพ · เห็นเครื่องเบี่ยงเบน · รู้ผลกระทบต่อการจัดส่ง · พยากรณ์ข้ามแผนก")} · prescriptive maintenance)
         <div style={{ marginTop: 6 }}>
-          ป้าย <Badge tone="real">วัดจริง</Badge> = นับสดจากฐานข้อมูลตอนเปิดหน้า ·
-          ป้าย <Badge tone="guess">คาดการณ์</Badge> = สิ่งที่<b>ยังไม่เกิด</b> จะเป็นไปได้เมื่อข้อมูลครบ
+          {tr("ป้าย")} <Badge tone="real">{tr('วัดจริง')}</Badge> = {tr("นับสดจากฐานข้อมูลตอนเปิดหน้า · ป้าย")} <Badge tone="guess">{tr('คาดการณ์')}</Badge> = {tr("สิ่งที่")}<b>{tr('ยังไม่เกิด')}</b> {tr("จะเป็นไปได้เมื่อข้อมูลครบ")}
         </div>
         <div style={{ marginTop: 6, color: 'var(--muted)' }}>
-          หน้านี้อ่านอย่างเดียว ไม่แก้ไขข้อมูลใดๆ · ทุกปุ่มคือทางลัดไปหน้าที่ทำงานจริง ·
-          <b> ทุกความสามารถในหน้านี้ใช้ข้อมูลที่ระบบเก็บอยู่แล้ว ไม่ต้องซื้อระบบเพิ่ม</b>
+          {tr("หน้านี้อ่านอย่างเดียว ไม่แก้ไขข้อมูลใดๆ · ทุกปุ่มคือทางลัดไปหน้าที่ทำงานจริง")} ·
+          <b> {tr('ทุกความสามารถในหน้านี้ใช้ข้อมูลที่ระบบเก็บอยู่แล้ว ไม่ต้องซื้อระบบเพิ่ม')}</b>
         </div>
       </div>
 
@@ -1817,13 +1811,12 @@ export default function AdoptionOutlook() {
           ...cardSt, borderLeft: '4px solid var(--blue)', background: 'var(--blue-dim)',
           marginBottom: 12, fontSize: 12.5, lineHeight: 1.6,
         }}>
-          <b style={{ color: 'var(--blue)' }}>โหมดสาธิตเปิดอยู่</b> — ส่วนที่ข้อมูลจริงยังไม่มี ถูกเติมด้วย
-          <b> ตัวเลขจำลอง</b> เพื่อให้เห็นว่า “หน้าตาคำตอบ” เป็นยังไงเมื่อทุกแผนกใช้ครบ
+          <b style={{ color: 'var(--blue)' }}>{tr('โหมดสาธิตเปิดอยู่')}</b> — {tr("ส่วนที่ข้อมูลจริงยังไม่มี ถูกเติมด้วย")}
+          <b> {tr('ตัวเลขจำลอง')}</b> {tr("เพื่อให้เห็นว่า “หน้าตาคำตอบ” เป็นยังไงเมื่อทุกแผนกใช้ครบ")}
           <div style={{ marginTop: 5, color: 'var(--muted)' }}>
-            ชื่อไลน์ · เครื่องจักร · สินค้า · ลูกค้า = <b>ของจริงจากฐานข้อมูล</b> ·
-            ตัวเลขทั้งหมด = <b>สมมติ</b> (นิ่งไม่ดิ้นตอนรีเฟรช เพื่อให้สาธิตซ้ำได้เหมือนเดิม) ·
-            ชิปสีม่วง 🧪 = จุดข้อมูลที่ยังไม่มีจริง · <b>ปิดโหมดนี้เพื่อกลับไปดูสถานะจริง</b>
-            <br />แท็บ <b>“ก่อน-หลัง รายแผนก”</b> แสดงสถานะจริงเสมอ ไม่ถูกจำลอง (เป็นตัววัดว่าต้องไปลงข้อมูลตรงไหน)
+            {tr("ชื่อไลน์ · เครื่องจักร · สินค้า · ลูกค้า")} = <b>{tr('ของจริงจากฐานข้อมูล')}</b> ·
+            {tr("ตัวเลขทั้งหมด")} = <b>{tr('สมมติ')}</b> ({tr("นิ่งไม่ดิ้นตอนรีเฟรช เพื่อให้สาธิตซ้ำได้เหมือนเดิม) · ชิปสีม่วง 🧪 = จุดข้อมูลที่ยังไม่มีจริง")} · <b>{tr('ปิดโหมดนี้เพื่อกลับไปดูสถานะจริง')}</b>
+            <br />{tr('แท็บ')} <b>{tr('“ก่อน-หลัง รายแผนก”')}</b> {tr("แสดงสถานะจริงเสมอ ไม่ถูกจำลอง (เป็นตัววัดว่าต้องไปลงข้อมูลตรงไหน")})
           </div>
         </div>
       )}

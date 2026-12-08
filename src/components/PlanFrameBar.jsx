@@ -18,6 +18,7 @@
 import React from 'react';
 import { statusColor } from '../utils/statusTone';
 
+import { tr } from '../utils/i18n';
 /* 🎨 สีสถานะมาจาก `statusTone.js` ชุดเดียวทั้งระบบ (มีด่าน `status-palette-single-source`)
    · `frame` = ม่วง **ไม่ใช่สถานะ** — เป็น "ชนิดของข้อมูล" (กรอบแผน) ที่ต้องไม่ชนกับสีสถานะคัมบัง 7 ตัว */
 const C = {
@@ -51,8 +52,8 @@ export default function PlanFrameBar({ rec, lots = null, size = 12, compact = fa
         fontSize: size, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', gap: 6,
         padding: '2px 10px', borderRadius: 'var(--r-pill)', border: `1px dashed ${C.frame}66`,
       }}>
-        <b style={{ color: C.frame }}>ยังไม่มีกรอบแผนของวันนี้</b>
-        {!compact && <span>— บอร์ดนี้เห็นเฉพาะใบที่สแกนเข้าระบบ (ว่าง ≠ ไม่มีงาน)</span>}
+        <b style={{ color: C.frame }}>{tr('ยังไม่มีกรอบแผนของวันนี้')}</b>
+        {!compact && <span>{tr('— บอร์ดนี้เห็นเฉพาะใบที่สแกนเข้าระบบ (ว่าง ≠ ไม่มีงาน)')}</span>}
       </span>
     );
   }
@@ -66,19 +67,19 @@ export default function PlanFrameBar({ rec, lots = null, size = 12, compact = fa
 
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-      {chip(C.frame, `🧾 กรอบแผน ${pcs(rec.planPcs)} ชิ้น · ${rec.rows.length - trial.length} ล็อต`,
-        'กรอบที่ทีมวางแผนตีไว้ (Layer 1) — ไม่ใช่ใบผลิต ไม่นับเป็นยอดที่ทำได้')}
+      {chip(C.frame, `🧾 ${tr("กรอบแผน")} ${pcs(rec.planPcs)} ${tr("ชิ้น")} · ${rec.rows.length - trial.length} ${tr("ล็อต")}`,
+        tr("กรอบที่ทีมวางแผนตีไว้ (Layer 1) — ไม่ใช่ใบผลิต ไม่นับเป็นยอดที่ทำได้"))}
       {chip(pct != null && pct >= 100 ? C.ok : C.none,
-        `เข้าระบบแล้ว ${pcs(rec.donePcs)}${pct != null ? ` (${pct}%)` : ''}`,
-        'ยอดที่สแกนคัมบังเข้าระบบจริง รวมทุกใบของพาร์ทนั้น (Layer 2)')}
-      {pending.length > 0 && chip(C.gap, `🔲 ยังไม่เปิดใบ ${pending.length} ล็อต`,
-        `มีกรอบแต่ยังไม่มีใบคัมบังเลย: ${pending.map(r => r.lot.mat_no).join(' · ')}`)}
-      {offPcs > 0 && chip(C.off, `⚠ นอกแผน ${pcs(offPcs)} ชิ้น`,
-        `ผลิตจริงแต่ไม่มีในกรอบ: ${rec.offPlan.map(x => `${x.mat_no} ${pcs(x.pcs)}`).join(' · ')}`)}
-      {overPcs > 0 && chip(C.off, `↗ เกินกรอบ ${pcs(overPcs)} ชิ้น`,
-        `ทำเกินยอดที่วางแผนไว้: ${rec.over.map(x => `${x.mat_no} +${pcs(x.pcs)}`).join(' · ')}`)}
-      {trial.length > 0 && chip(C.none, `🧪 จองทดลอง ${trial.length}`,
-        'ใบจองเครื่องทดลอง — ยังไม่มีเลข MAT ให้จับคู่ ประเมินความคืบหน้าไม่ได้ (ไม่ใช่ 0)')}
+        `${tr("เข้าระบบแล้ว")} ${pcs(rec.donePcs)}${pct != null ? ` (${pct}%)` : ''}`,
+        tr("ยอดที่สแกนคัมบังเข้าระบบจริง รวมทุกใบของพาร์ทนั้น (Layer 2)"))}
+      {pending.length > 0 && chip(C.gap, `🔲 ${tr("ยังไม่เปิดใบ")} ${pending.length} ${tr("ล็อต")}`,
+        `${tr("มีกรอบแต่ยังไม่มีใบคัมบังเลย")}: ${pending.map(r => r.lot.mat_no).join(' · ')}`)}
+      {offPcs > 0 && chip(C.off, `⚠ ${tr("นอกแผน")} ${pcs(offPcs)} ${tr("ชิ้น")}`,
+        `${tr("ผลิตจริงแต่ไม่มีในกรอบ")}: ${rec.offPlan.map(x => `${x.mat_no} ${pcs(x.pcs)}`).join(' · ')}`)}
+      {overPcs > 0 && chip(C.off, `↗ ${tr("เกินกรอบ")} ${pcs(overPcs)} ${tr("ชิ้น")}`,
+        `${tr("ทำเกินยอดที่วางแผนไว้")}: ${rec.over.map(x => `${x.mat_no} +${pcs(x.pcs)}`).join(' · ')}`)}
+      {trial.length > 0 && chip(C.none, `🧪 ${tr("จองทดลอง")} ${trial.length}`,
+        tr("ใบจองเครื่องทดลอง — ยังไม่มีเลข MAT ให้จับคู่ ประเมินความคืบหน้าไม่ได้ (ไม่ใช่ 0)"))}
     </span>
   );
 }

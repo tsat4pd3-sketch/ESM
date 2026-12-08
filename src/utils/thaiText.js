@@ -281,5 +281,3 @@ export function sameWord(a, b) {
   return ka === `${kb}r` || `${ka}r` === kb;
 }
 
-/** ยาวพอจะเชื่อ "เสียง" ได้ไหม — ตัดสระทิ้งแล้วคำสั้นชนกันเละ (ดู MIN_LEN ใน sameWord) */
-export const longEnoughForSound = (w) => normalizeThai(w).replace(/\s+/g, '').length >= 4;

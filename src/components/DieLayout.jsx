@@ -25,7 +25,10 @@ import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import ScanModal from './ScanModal';   // 📷 สแกนป้ายแม่พิมพ์ → เด้งเข้าหมุด (2026-10-06)
 import { uploadOpts } from '../utils/storageUpload';
+import { tr, dateLocale } from '../utils/i18n';
 import { dieSetMats } from '../utils/dieSetMats'; // 🔨 ชุดแม่พิมพ์ทำได้ 2 MAT (งานคู่ RH/LH)
+import { askConfirm } from '../utils/askConfirm';
+import { mapPool } from '../utils/mapPool';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
@@ -164,14 +167,15 @@ export default function DieLayout({
           || String(e.pos_x ?? '') !== String(s.pos_x ?? '')
           || String(e.pos_y ?? '') !== String(s.pos_y ?? '');
       });
-      for (const s of changed) {
+      // แต่ละแม่พิมพ์คนละแถว (machine_id) ไม่ขึ้นต่อกัน ⇒ ขนานแบบจำกัด (mapPool · 05/12)
+      await mapPool(changed, async (s) => {
         const { error } = await supabaseDR.from('equipment_die').upsert(s, { onConflict: 'machine_id' });
         if (error) throw error;
         patchDieExt(s.machine_id, { area_id: s.area_id, pos_x: s.pos_x, pos_y: s.pos_y });
-      }
+      });
       return true;
     } catch (e) {
-      toast.error('ย้อนกลับไม่สำเร็จ: ' + (e.message || ''));
+      toast.error((tr('ย้อนกลับไม่สำเร็จ') + ': ') + (e.message || ''));
       await reload();          // ให้จอตรงกับ DB จริงเสมอ
       return false;
     }
@@ -185,12 +189,12 @@ export default function DieLayout({
     if (d) {
       setSelId(d.id);
       if (d.ext?.area_id && d.ext?.pos_x != null) setAreaId(d.ext.area_id);
-      else toast.info(`${d.machine_no} ยังไม่ได้วางบนผัง` + (canEdit ? ' — ✏️ แก้ผัง แล้ว 📍 วาง' : ''));
+      else toast.info(`${d.machine_no} ${tr("ยังไม่ได้วางบนผัง")}` + (canEdit ? tr(" — ✏️ แก้ผัง แล้ว 📍 วาง") : ''));
       // รอให้แผงวาดก่อนค่อยเลื่อน (เปลี่ยนผัง = รูปใหม่ · layout ขยับ)
       setTimeout(() => panelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }), 150);
     } else {
       // แม่ถูกตัดสินว่าเจอแล้ว แต่ไม่อยู่ใน activeDies ของจอนี้ — ห้ามเงียบ
-      toast.error('หาแม่พิมพ์ตัวนี้บนผังไม่เจอ (อาจถูกปิดใช้งาน/อยู่นอกขอบเขต)');
+      toast.error(tr("หาแม่พิมพ์ตัวนี้บนผังไม่เจอ (อาจถูกปิดใช้งาน/อยู่นอกขอบเขต)"));
     }
     onFocusConsumed?.();
   }, [focusDieId, activeDies, onFocusConsumed, canEdit]);
@@ -200,7 +204,7 @@ export default function DieLayout({
     if (snapForHist) hist.pushSnapshot(snapForHist); else hist.pushHistory();
     const { error } = await supabaseDR.from('equipment_die')
       .upsert({ machine_id: dieId, ...patch }, { onConflict: 'machine_id' });
-    if (error) { toast.error(missErr(error) ? MIGRATION_HINT : 'บันทึกตำแหน่งไม่สำเร็จ: ' + error.message); await reload(); return false; }
+    if (error) { toast.error(missErr(error) ? MIGRATION_HINT : (tr('บันทึกตำแหน่งไม่สำเร็จ') + ': ') + error.message); await reload(); return false; }
     patchDieExt(dieId, patch);
     return true;
   };
@@ -228,7 +232,7 @@ export default function DieLayout({
     if (placingId) {
       const p = pctFromEvent(e);
       writePlacement(placingId, { area_id: areaId, pos_x: +p.x.toFixed(2), pos_y: +p.y.toFixed(2) })
-        .then(ok => { if (ok) { setSelId(placingId); setPlacingId(null); toast.success('วางแม่พิมพ์บนผังแล้ว'); } });
+        .then(ok => { if (ok) { setSelId(placingId); setPlacingId(null); toast.success(tr("วางแม่พิมพ์บนผังแล้ว")); } });
     }
   };
   const onMove = (e) => {
@@ -250,9 +254,9 @@ export default function DieLayout({
   };
 
   const removeFromMap = async (d) => {
-    if (!confirm(`เอา "${d.machine_no}" ออกจากผัง?\n(ตัวแม่พิมพ์/สถานะไม่ถูกลบ · กด Undo คืนได้)`)) return;
+    if (!await askConfirm(`${tr("เอา")} "${d.machine_no}" ${tr("ออกจากผัง?\\n(ตัวแม่พิมพ์/สถานะไม่ถูกลบ · กด Undo คืนได้")})`)) return;
     const ok = await writePlacement(d.id, { area_id: null, pos_x: null, pos_y: null });
-    if (ok) toast.success('เอาออกจากผังแล้ว');
+    if (ok) toast.success(tr("เอาออกจากผังแล้ว"));
   };
 
   /* ── รูปผัง ── */
@@ -276,27 +280,27 @@ export default function DieLayout({
       const { error: e2 } = await supabaseDR.from('die_storage_areas').update({ image_url: url }).eq('id', area.id);
       if (e2) throw e2;
       if (old) removeImg(old);            // ลบไฟล์เก่าหลัง DB สำเร็จเท่านั้น (best-effort)
-      toast.success('อัปโหลดรูปผังแล้ว');
+      toast.success(tr("อัปโหลดรูปผังแล้ว"));
       await reloadAreas();
-    } catch (err) { toast.error(err.message || 'อัปโหลดไม่สำเร็จ'); }
+    } catch (err) { toast.error(err.message || tr("อัปโหลดไม่สำเร็จ")); }
   };
 
   /* ═══ render ═══ */
   if (!ready) {
     return (
       <div style={{ ...warnBox, marginTop: 4 }}>
-        <b>⚠️ ยังใช้ผังจัดเก็บแม่พิมพ์ไม่ได้</b>
+        <b>{tr('⚠️ ยังใช้ผังจัดเก็บแม่พิมพ์ไม่ได้')}</b>
         <div style={{ marginTop: 4, lineHeight: 1.8 }}>
           {MIGRATION_HINT}<br />
-          หลัง apply แล้ว refresh หน้านี้ — จะสร้างผัง (ถ่ายรูปคลัง/พื้นที่วางแม่พิมพ์) แล้ววางหมุดแม่พิมพ์รายตัวได้ทันที
+          {tr("หลัง apply แล้ว refresh หน้านี้ — จะสร้างผัง (ถ่ายรูปคลัง/พื้นที่วางแม่พิมพ์) แล้ววางหมุดแม่พิมพ์รายตัวได้ทันที")}
         </div>
       </div>
     );
   }
 
   const legendItems = [
-    ...DIE_STATUSES.map(s => [s.color, `${s.icon} ${s.label}`]),
-    [DIE_STATUS_UNSET.color, `${DIE_STATUS_UNSET.icon} ยังไม่ระบุ`],
+    ...DIE_STATUSES.map(s => [s.color, `${s.icon} ${tr(s.label)}`]),
+    [DIE_STATUS_UNSET.color, `${DIE_STATUS_UNSET.icon} ${tr("ยังไม่ระบุ")}`],
     ['#ef4444', '🔧 มีใบซ่อม MO ค้าง (รอรับงาน = กระพริบ)'],
     ['#facc15', '🔍 ผลการค้นหา'],
   ];
@@ -306,48 +310,48 @@ export default function DieLayout({
       {/* ── แถบเครื่องมือ ── มาตรฐาน FilterBar (UI-STANDARD 2026-09-24 — เดิมช่อง/ปุ่มสูง 3 แบบ) */}
       <FilterBar>
         {fromFactoryMap && (
-          <button onClick={() => navigate('/factory-map')} style={btnGhost}>← กลับผังรวมโรงงาน</button>
+          <button onClick={() => navigate('/factory-map')} style={btnGhost}>{tr('← กลับผังรวมโรงงาน')}</button>
         )}
         <select value={areaId} onChange={e => { setAreaId(e.target.value); setSelId(null); setPlacingId(null); hist.clear(); }}>
-          {!areas.length && <option value="">— ยังไม่มีผังจัดเก็บ —</option>}
-          {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {!areas.length && <option value="">{tr('— ยังไม่มีผังจัดเก็บ —')}</option>}
+          {areas.map(a => <option key={a.id} value={a.id}>{tr(a.name)}</option>)}
         </select>
-        <SearchInput value={q} onChange={setQ} fields="เลขแม่พิมพ์ / ชื่อพาร์ท / สถานะ" />
+        <SearchInput value={q} onChange={setQ} fields={tr("เลขแม่พิมพ์ / ชื่อพาร์ท / สถานะ")} />
         {onScanDie && (
-          <button onClick={() => setScanOpen(true)} style={btnGhost} title="สแกนป้าย QR ที่ติดแม่พิมพ์ แล้วเด้งไปหมุดของตัวนั้น">
-            สแกนป้ายแม่พิมพ์
+          <button onClick={() => setScanOpen(true)} style={btnGhost} title={tr('สแกนป้าย QR ที่ติดแม่พิมพ์ แล้วเด้งไปหมุดของตัวนั้น')}>
+            {tr('สแกนป้ายแม่พิมพ์')}
           </button>
         )}
         <span className="spacer" />
-        <button onClick={() => setShowLabels(v => !v)} style={{ ...btnGhost, padding: '0 11px' }} title="โชว์/ซ่อนป้ายชื่อหมุด">
-          {showLabels ? 'ซ่อนป้าย' : 'โชว์ป้าย'}
+        <button onClick={() => setShowLabels(v => !v)} style={{ ...btnGhost, padding: '0 11px' }} title={tr('โชว์/ซ่อนป้ายชื่อหมุด')}>
+          {showLabels ? tr('ซ่อนป้าย') : tr('โชว์ป้าย')}
         </button>
         {canEdit && <>
           <button onClick={() => { setEdit(v => !v); setPlacingId(null); }} style={{ ...(edit ? btnPri : btnGhost) }}>
-            {edit ? '✓ เสร็จแล้ว' : '✏️ แก้ผัง'}
+            {edit ? tr('✓ เสร็จแล้ว') : tr('✏️ แก้ผัง')}
           </button>
-          <button onClick={() => setAreaForm({ mode: 'new' })} style={btnGhost}>➕ ผังใหม่</button>
+          <button onClick={() => setAreaForm({ mode: 'new' })} style={btnGhost}>{tr('➕ ผังใหม่')}</button>
           {area && <button onClick={() => setAreaForm({ mode: 'edit', area })} style={btnGhost}>⚙️</button>}
         </>}
         {onFactoryMap && (
-          <button onClick={() => navigate('/factory-map')} style={btnGhost} title="โซนนี้ถูกตีกรอบบนผังรวมโรงงานแล้ว — คลิกกรอบบนผังรวมเด้งกลับมาที่นี่ได้">
-            ดูบนผังรวมโรงงาน
+          <button onClick={() => navigate('/factory-map')} style={btnGhost} title={tr('โซนนี้ถูกตีกรอบบนผังรวมโรงงานแล้ว — คลิกกรอบบนผังรวมเด้งกลับมาที่นี่ได้')}>
+            {tr('ดูบนผังรวมโรงงาน')}
           </button>
         )}
       </FilterBar>
       {/* บอกสถานะ link กับผังรวม — ห้ามเงียบ: ตีกรอบแล้วโซนบนผังรวมจะโชว์สถานะแม่พิมพ์ + คลิกเด้งมาหน้านี้ */}
       {area && mapZoneNames && !onFactoryMap && (
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
-          ผังนี้ยังไม่ถูกตีกรอบบนผังรวมโรงงาน — ไปที่ <b>ผังรวมโรงงาน → โหมดแก้ผัง</b> แล้วตีกรอบเลือกโซน
-          "🔨 <b>{area.name}</b>" (โซนบนผังรวมจะโชว์จำนวน/ใบซ่อมค้างของแม่พิมพ์ และคลิกเด้งเข้าผังนี้)
+          {tr("ผังนี้ยังไม่ถูกตีกรอบบนผังรวมโรงงาน — ไปที่")} <b>{tr('ผังรวมโรงงาน → โหมดแก้ผัง')}</b> {tr("แล้วตีกรอบเลือกโซน")}
+          "🔨 <b>{area.name}</b>" ({tr("โซนบนผังรวมจะโชว์จำนวน/ใบซ่อมค้างของแม่พิมพ์ และคลิกเด้งเข้าผังนี้")})
         </div>
       )}
 
       {/* ผลค้นหา */}
       {!!hits && (
-        <div style={{ background: 'var(--bg3)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
+        <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
           {hits.length ? <>
-            พบ <b>{hits.length}</b> ตัว ·{' '}
+            {tr("พบ")} <b>{hits.length}</b> {tr('ตัว ·')}{' '}
             {hits.slice(0, 6).map(d => {
               const placed = d.ext?.area_id && d.ext?.pos_x != null;
               return (
@@ -355,20 +359,20 @@ export default function DieLayout({
                   title={d.machine_no}
                   style={{ ...btnGhost, padding: '2px 8px', fontSize: 11.5, marginRight: 6, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                   {d.machine_no} → <b style={{ color: placed ? 'var(--accent)' : '#f59e0b' }}>
-                    {placed ? areaNameOf(d.ext.area_id) : 'ยังไม่วางบนผัง'}</b>
+                    {placed ? areaNameOf(d.ext.area_id) : tr("ยังไม่วางบนผัง")}</b>
                 </button>
               );
             })}
-            {hits.length > 6 && <span style={{ color: 'var(--muted)' }}>…อีก {hits.length - 6}</span>}
-          </> : <span style={{ color: 'var(--muted)' }}>ไม่พบแม่พิมพ์ตามคำค้น</span>}
+            {hits.length > 6 && <span style={{ color: 'var(--muted)' }}>{tr('…อีก')} {hits.length - 6}</span>}
+          </> : <span style={{ color: 'var(--muted)' }}>{tr('ไม่พบแม่พิมพ์ตามคำค้น')}</span>}
         </div>
       )}
 
       {edit && (
         <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
-          ✏️ <b>โหมดแก้ผัง</b> — {placingDie
-            ? <>คลิกตำแหน่งบนรูปเพื่อวาง <b style={{ color: 'var(--accent)' }}>{placingDie.machine_no}</b> <button onClick={() => setPlacingId(null)} style={{ ...btnGhost, padding: '2px 8px', fontSize: 11.5, marginLeft: 6 }}>ยกเลิก</button></>
-            : <>เลือกแม่พิมพ์จากลิสต์ "ยังไม่ได้วางบนผัง" แล้วกด 📍 วาง · ลากหมุดเพื่อย้ายตำแหน่ง</>}
+          ✏️ <b>{tr('โหมดแก้ผัง')}</b> — {placingDie
+            ? <>{tr('คลิกตำแหน่งบนรูปเพื่อวาง')} <b style={{ color: 'var(--accent)' }}>{placingDie.machine_no}</b> <button onClick={() => setPlacingId(null)} style={{ ...btnGhost, padding: '2px 8px', fontSize: 11.5, marginLeft: 6 }}>{tr('ยกเลิก')}</button></>
+            : <>{tr("เลือกแม่พิมพ์จากลิสต์ \"ยังไม่ได้วางบนผัง\" แล้วกด 📍 วาง · ลากหมุดเพื่อย้ายตำแหน่ง")}</>}
           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
             <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title="Ctrl+Z">↩️ Undo</button>
             <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title="Ctrl+Y">↪️ Redo</button>
@@ -377,24 +381,24 @@ export default function DieLayout({
       )}
 
       {!areas.length ? (
-        <div style={{ background: 'var(--card)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)', padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+        <div style={{ background: 'var(--card-surf)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)', padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
           <div style={{ fontSize: 34, marginBottom: 8 }}>🗺️</div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>ยังไม่มีผังจัดเก็บแม่พิมพ์</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{tr('ยังไม่มีผังจัดเก็บแม่พิมพ์')}</div>
           <div style={{ fontSize: 12.5, lineHeight: 1.8 }}>
-            ถ่ายรูปคลัง/พื้นที่วางแม่พิมพ์ (มุมสูงหรือมุมที่เห็นช่องวางชัด) → สร้างผังใหม่ → อัปโหลดรูป → วางหมุดแม่พิมพ์รายตัว<br />
-            จากนั้นค้นเลขแม่พิมพ์แล้วระบบจะชี้ว่าอยู่ตรงไหน + สีหมุดบอกสถานะ/ใบซ่อมค้าง
+            {tr("ถ่ายรูปคลัง/พื้นที่วางแม่พิมพ์ (มุมสูงหรือมุมที่เห็นช่องวางชัด) → สร้างผังใหม่ → อัปโหลดรูป → วางหมุดแม่พิมพ์รายตัว")}<br />
+            {tr("จากนั้นค้นเลขแม่พิมพ์แล้วระบบจะชี้ว่าอยู่ตรงไหน + สีหมุดบอกสถานะ/ใบซ่อมค้าง")}
           </div>
-          {canEdit && <button onClick={() => setAreaForm({ mode: 'new' })} style={{ ...btnPri, marginTop: 14 }}>➕ สร้างผังจัดเก็บ</button>}
+          {canEdit && <button onClick={() => setAreaForm({ mode: 'new' })} style={{ ...btnPri, marginTop: 14 }}>{tr('➕ สร้างผังจัดเก็บ')}</button>}
         </div>
       ) : (
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 330px', gap: 12, alignItems: 'start' }}>
           {/* ── ผัง ── */}
-          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10 }}>
+          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10 }}>
             {!area?.image_url ? (
               <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)' }}>
-                <div style={{ fontSize: 13, marginBottom: 10 }}>ยังไม่มีรูปผัง — อัปโหลดรูปคลัง/พื้นที่วางแม่พิมพ์</div>
+                <div style={{ fontSize: 13, marginBottom: 10 }}>{tr('ยังไม่มีรูปผัง — อัปโหลดรูปคลัง/พื้นที่วางแม่พิมพ์')}</div>
                 {canEdit && <label style={{ ...btnPri, display: 'inline-block', cursor: 'pointer' }}>
-                  อัปโหลดรูป<input type="file" accept="image/*" onChange={uploadImg} style={{ display: 'none' }} />
+                  {tr('อัปโหลดรูป')}<input type="file" accept="image/*" onChange={uploadImg} style={{ display: 'none' }} />
                 </label>}
               </div>
             ) : (
@@ -420,7 +424,7 @@ export default function DieLayout({
                        ป้ายห้อยใต้ด้วย position:absolute top:100% (ห้าม flex column — จุดกึ่งกลางจะเลื่อนขึ้นครึ่งป้าย) */
                     <div key={d.id} data-die={d.id}
                       onClick={(e) => { e.stopPropagation(); setSelId(d.id); }}
-                      title={`${d.machine_no}\n${st.label}${st.mos.length ? `\n${st.mos.map(o => o.mo_no || '(ยังไม่ออกเลข MO)').join(', ')}` : ''}`}
+                      title={`${d.machine_no}\n${st.label}${st.mos.length ? `\n${st.mos.map(o => o.mo_no || tr("(ยังไม่ออกเลข MO)")).join(', ')}` : ''}`}
                       className={st.blink ? 'dt-alarm-blink' : ''}
                       style={{
                         position: 'absolute', left: `${pos.x}%`, top: `${pos.y}%`,
@@ -455,12 +459,12 @@ export default function DieLayout({
               {legendItems.map(([c, t]) => (
                 <span key={t}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: '50%', marginRight: 4 }} />{t}</span>
               ))}
-              <span style={{ marginLeft: 'auto' }}>วางแล้ว {placedHere.length} ตัวในผังนี้</span>
+              <span style={{ marginLeft: 'auto' }}>{tr('วางแล้ว')} {placedHere.length} {tr('ตัวในผังนี้')}</span>
             </div>
             {area?.image_url && canEdit && edit && (
               <div style={{ marginTop: 8 }}>
                 <label style={{ ...btnGhost, display: 'inline-block', cursor: 'pointer', fontSize: 12 }}>
-                  เปลี่ยนรูปผัง<input type="file" accept="image/*" onChange={uploadImg} style={{ display: 'none' }} />
+                  {tr('เปลี่ยนรูปผัง')}<input type="file" accept="image/*" onChange={uploadImg} style={{ display: 'none' }} />
                 </label>
               </div>
             )}
@@ -469,7 +473,7 @@ export default function DieLayout({
           {/* ── แผงขวา ── */}
           <div style={{ display: 'grid', gap: 10 }}>
             {selDie ? (
-              <div ref={panelRef} style={{ background: 'var(--card)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: 12 }}>
+              <div ref={panelRef} style={{ background: 'var(--card-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 800, wordBreak: 'break-word', flex: 1 }}>{selDie.machine_no}</div>
                   <button onClick={() => setSelId(null)} style={{ ...btnGhost, padding: '3px 8px', fontSize: 12 }}>✕</button>
@@ -486,45 +490,45 @@ export default function DieLayout({
                   return (
                     <div style={{ display: 'grid', gap: 8, fontSize: 12 }}>
                       <div style={{ color: 'var(--muted)', lineHeight: 1.7 }}>
-                        {setName && <>ชุด <b style={{ color: 'var(--text)' }}>{setName}</b>{e.op_seq != null && <> · OP{e.op_seq}</>}<br /></>}
-                        {feedLine && <>🏭 ป้อนไลน์ผลิต <b style={{ color: 'var(--text)' }}>{feedLine}</b>{dieSet?.mat_no ? ` (MAT ${dieSet.mat_no})` : ''}<br /></>}
-                        {selDie.line_name && <>เครื่องปั๊ม {selDie.line_name} · </>}
-                        ตัน {e.tonnage_ton ?? '—'} · shot {Number(e.shot_total || 0).toLocaleString()} ·
-                        เจียร {e.regrind_count || 0}{e.regrind_limit ? `/${e.regrind_limit}` : ''}
-                        {regrindOver(e) && <b style={{ color: '#ef4444' }}> ⚠️ เจียรครบเกณฑ์แล้ว</b>}
+                        {setName && <>{tr('ชุด')} <b style={{ color: 'var(--text)' }}>{setName}</b>{e.op_seq != null && <> · OP{e.op_seq}</>}<br /></>}
+                        {feedLine && <>{tr('🏭 ป้อนไลน์ผลิต')} <b style={{ color: 'var(--text)' }}>{feedLine}</b>{dieSet?.mat_no ? ` (MAT ${dieSet.mat_no})` : ''}<br /></>}
+                        {selDie.line_name && <>{tr('เครื่องปั๊ม')} {selDie.line_name} · </>}
+                        {tr("ตัน")} {e.tonnage_ton ?? '—'} · shot {Number(e.shot_total || 0).toLocaleString()} ·
+                        {tr("เจียร")} {e.regrind_count || 0}{e.regrind_limit ? `/${e.regrind_limit}` : ''}
+                        {regrindOver(e) && <b style={{ color: 'var(--red)' }}> {tr('⚠️ เจียรครบเกณฑ์แล้ว')}</b>}
                       </div>
 
                       {/* ใบซ่อมค้าง — derive จากระบบ MO จริง */}
                       {mos.length > 0 && (
                         <div style={{ border: '1px solid #ef4444', background: 'rgba(239,68,68,0.1)', borderRadius: 'var(--r-md)', padding: '7px 9px' }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: '#ef4444', marginBottom: 3 }}>ใบซ่อม MO ค้าง {mos.length} ใบ</div>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--red)', marginBottom: 3 }}>{tr('ใบซ่อม MO ค้าง')} {mos.length} {tr('ใบ')}</div>
                           {mos.map(o => (
                             <div key={o.id} style={{ fontSize: 11.5, lineHeight: 1.7 }}>
-                              <b>{o.mo_no || '(ยังไม่ออกเลข MO)'}</b> · {moStatusLabel(o)}
-                              {o.report_at && <span style={{ color: 'var(--muted)' }}> · แจ้ง {new Date(o.report_at).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok' })}</span>}
+                              <b>{o.mo_no || tr('(ยังไม่ออกเลข MO)')}</b> · {moStatusLabel(o)}
+                              {o.report_at && <span style={{ color: 'var(--muted)' }}> {tr('· แจ้ง')} {new Date(o.report_at).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok' })}</span>}
                             </div>
                           ))}
-                          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>ดำเนินการต่อที่หน้า 🛠️ แจ้งซ่อม (MO)</div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr('ดำเนินการต่อที่หน้า 🛠️ แจ้งซ่อม (MO)')}</div>
                         </div>
                       )}
 
                       <div>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>สถานะแม่พิมพ์</div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{tr('สถานะแม่พิมพ์')}</div>
                         <DieStatusEditor die={selDie} canEdit={canEdit} fullName={fullName} ready={ready} compact
                           onSaved={(patch) => patchDieExt(selDie.id, patch)} />
                       </div>
 
                       <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                        {placed ? <>อยู่ผัง <b style={{ color: 'var(--text)' }}>{areaNameOf(e.area_id)}</b></> : 'ยังไม่ได้วางบนผัง'}
+                        {placed ? <>{tr('อยู่ผัง')} <b style={{ color: 'var(--text)' }}>{areaNameOf(e.area_id)}</b></> : tr("ยังไม่ได้วางบนผัง")}
                       </div>
                       {canEdit && edit && (
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           <button onClick={() => setPlacingId(selDie.id)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12 }}>
-                            {placed ? 'วางตำแหน่งใหม่' : 'วางบนผังนี้'}
+                            {placed ? tr('วางตำแหน่งใหม่') : tr('วางบนผังนี้')}
                           </button>
                           {placed && (
-                            <button onClick={() => removeFromMap(selDie)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: '#ef4444' }}>
-                              ✕ เอาออกจากผัง
+                            <button onClick={() => removeFromMap(selDie)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: 'var(--red)' }}>
+                              {tr('✕ เอาออกจากผัง')}
                             </button>
                           )}
                         </div>
@@ -534,26 +538,26 @@ export default function DieLayout({
                 })()}
               </div>
             ) : (
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, fontSize: 12.5, color: 'var(--muted)' }}>
-                แตะหมุดบนผังเพื่อดูรายละเอียด/เปลี่ยนสถานะแม่พิมพ์ · หรือพิมพ์เลขแม่พิมพ์ในช่องค้นหา แล้วหมุดที่ตรงจะไฮไลต์สีเหลือง
+              <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, fontSize: 12.5, color: 'var(--muted)' }}>
+                {tr("แตะหมุดบนผังเพื่อดูรายละเอียด/เปลี่ยนสถานะแม่พิมพ์ · หรือพิมพ์เลขแม่พิมพ์ในช่องค้นหา แล้วหมุดที่ตรงจะไฮไลต์สีเหลือง")}
               </div>
             )}
 
             {/* worklist — แม่พิมพ์ที่ยังไม่ได้วางบนผังไหนเลย ห้ามซ่อน */}
             {unplaced.length > 0 && (
-              <div style={{ background: 'var(--card)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: 12 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>
-                  ⚠️ ยังไม่ได้วางบนผัง {unplaced.length} ตัว
+              <div style={{ background: 'var(--card-surf)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: 12 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--amber)', marginBottom: 6 }}>
+                  ⚠️ {tr("ยังไม่ได้วางบนผัง")} {unplaced.length} {tr("ตัว")}
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 6 }}>
-                  {canEdit ? (edit ? 'กด 📍 แล้วคลิกตำแหน่งบนรูป' : 'กด "✏️ แก้ผัง" ก่อน แล้วไล่วางทีละตัว') : 'ให้ผู้มีสิทธิ์แก้ไขเครื่องจักรเป็นคนวาง'}
+                  {canEdit ? (edit ? tr("กด 📍 แล้วคลิกตำแหน่งบนรูป") : tr("กด \"✏️ แก้ผัง\" ก่อน แล้วไล่วางทีละตัว")) : tr("ให้ผู้มีสิทธิ์แก้ไขเครื่องจักรเป็นคนวาง")}
                 </div>
                 <div style={{ display: 'grid', gap: 4, maxHeight: 300, overflowY: 'auto' }}>
                   {unplaced
                     .filter(d => !hitIds || hitIds.has(d.id))
                     .slice(0, 60)
                     .map(d => (
-                      <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '4px 8px' }}>
+                      <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '4px 8px' }}>
                         <span onClick={() => setSelId(d.id)} title={d.machine_no}
                           style={{ flex: 1, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}>
                           {d.machine_no}
@@ -561,13 +565,13 @@ export default function DieLayout({
                         {canEdit && edit && (
                           <button onClick={() => { setSelId(d.id); setPlacingId(d.id); }}
                             style={{ ...btnGhost, padding: '2px 8px', fontSize: 11, borderColor: placingId === d.id ? 'var(--accent)' : 'var(--border)' }}>
-                            วาง
+                            {tr('วาง')}
                           </button>
                         )}
                       </div>
                     ))}
                   {unplaced.length > 60 && (
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>…อีก {unplaced.length - 60} ตัว (ใช้ช่องค้นหากรองก่อน)</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('…อีก')} {unplaced.length - 60} {tr('ตัว (ใช้ช่องค้นหากรองก่อน)')}</div>
                   )}
                 </div>
               </div>
@@ -577,7 +581,7 @@ export default function DieLayout({
       )}
 
       {scanOpen && (
-        <ScanModal title="สแกนป้ายแม่พิมพ์" hint="ส่องป้าย QR ที่ติดแม่พิมพ์ หรือพิมพ์/ยิงเลขแม่พิมพ์"
+        <ScanModal title={tr('สแกนป้ายแม่พิมพ์')} hint={tr('ส่องป้าย QR ที่ติดแม่พิมพ์ หรือพิมพ์/ยิงเลขแม่พิมพ์')}
           onScan={(parsed) => onScanDie(parsed)}   // คืนข้อความ = โชว์ในโมดัลให้สแกนใหม่ · undefined = เจอ ปิดเอง
           onClose={() => setScanOpen(false)} />
       )}
@@ -596,14 +600,14 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!name.trim()) return toast.error('ตั้งชื่อผังก่อน (เช่น คลังแม่พิมพ์หลัก / ข้างไลน์ LINE A)');
+    if (!name.trim()) return toast.error(tr("ตั้งชื่อผังก่อน (เช่น คลังแม่พิมพ์หลัก / ข้างไลน์ LINE A)"));
     setSaving(true);
     if (mode === 'new') {
       const { data, error } = await supabaseDR.from('die_storage_areas')
         .insert({ name: name.trim(), note: note.trim() || null }).select('id').single();
       setSaving(false);
       if (error) return toast.error(missErr(error) ? MIGRATION_HINT : error.message);
-      toast.success('สร้างผังแล้ว — อัปโหลดรูปพื้นที่จัดเก็บต่อได้เลย');
+      toast.success(tr("สร้างผังแล้ว — อัปโหลดรูปพื้นที่จัดเก็บต่อได้เลย"));
       onSaved(data.id);
     } else {
       const { error } = await supabaseDR.from('die_storage_areas')
@@ -619,42 +623,42 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
         if (hit) {
           const { error: uerr } = await supabase.from('factory_line_regions')
             .update({ line_name: name.trim() }).eq('id', hit.id);
-          if (uerr) toast.error('เปลี่ยนชื่อผังแล้ว แต่กรอบบนผังรวมโรงงานยังเป็นชื่อเดิม — ไปแก้ที่ผังรวมเอง (' + uerr.message + ')');
-          else toast.info('เปลี่ยนชื่อกรอบบนผังรวมโรงงานตามให้แล้ว');
+          if (uerr) toast.error((tr('เปลี่ยนชื่อผังแล้ว แต่กรอบบนผังรวมโรงงานยังเป็นชื่อเดิม — ไปแก้ที่ผังรวมเอง') + ' (') + uerr.message + ')');
+          else toast.info(tr("เปลี่ยนชื่อกรอบบนผังรวมโรงงานตามให้แล้ว"));
         } else if (rerr) {
-          toast.error('เปลี่ยนชื่อผังแล้ว แต่เช็คกรอบบนผังรวมโรงงานไม่สำเร็จ — ถ้าเคยตีกรอบไว้ให้ไปแก้ชื่อที่ผังรวมด้วย');
+          toast.error(tr("เปลี่ยนชื่อผังแล้ว แต่เช็คกรอบบนผังรวมโรงงานไม่สำเร็จ — ถ้าเคยตีกรอบไว้ให้ไปแก้ชื่อที่ผังรวมด้วย"));
         }
       }
-      toast.success('บันทึกแล้ว');
+      toast.success(tr("บันทึกแล้ว"));
       onSaved(area.id);
     }
   };
   const del = async () => {
-    if (!confirm(`ลบผัง "${area.name}"?\nหมุดแม่พิมพ์บนผังนี้จะกลายเป็น "ยังไม่ได้วาง" (ตัวแม่พิมพ์ไม่ถูกลบ)`)) return;
+    if (!await askConfirm(`${tr("ลบผัง")} "${area.name}"?\n${tr("หมุดแม่พิมพ์บนผังนี้จะกลายเป็น \"ยังไม่ได้วาง\" (ตัวแม่พิมพ์ไม่ถูกลบ")})`)) return;
     // soft delete ผัง + ปลดหมุดของแม่พิมพ์ที่ผูกอยู่ (ไม่งั้นค้างชี้ผังที่มองไม่เห็น)
     const { error } = await supabaseDR.from('die_storage_areas').update({ is_active: false }).eq('id', area.id);
     if (error) return toast.error(error.message);
     const { error: e2 } = await supabaseDR.from('equipment_die')
       .update({ area_id: null, pos_x: null, pos_y: null }).eq('area_id', area.id);
-    if (e2) toast.error('ลบผังแล้ว แต่ปลดหมุดไม่สำเร็จ: ' + e2.message);   // ห้ามเงียบ
-    else toast.success('ลบผังแล้ว');
+    if (e2) toast.error((tr('ลบผังแล้ว แต่ปลดหมุดไม่สำเร็จ') + ': ') + e2.message);   // ห้ามเงียบ
+    else toast.success(tr("ลบผังแล้ว"));
     onSaved(null);
   };
 
   const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
   return (
-    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? '➕ สร้างผังจัดเก็บแม่พิมพ์' : '⚙️ แก้ไขผังจัดเก็บ'}</div>
+    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
+        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? tr('➕ สร้างผังจัดเก็บแม่พิมพ์') : tr('⚙️ แก้ไขผังจัดเก็บ')}</div>
         <div style={{ display: 'grid', gap: 10 }}>
-          <div><label style={lbl}>ชื่อผัง <span style={{ color: '#ef4444' }}>*</span></label>
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="เช่น คลังแม่พิมพ์หลัก / โซนข้าง LINE A (800 Ton)" style={inp} /></div>
-          <div><label style={lbl}>หมายเหตุ</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
+          <div><label style={lbl}>{tr('ชื่อผัง')} <span style={{ color: 'var(--red)' }}>*</span></label>
+            <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น คลังแม่พิมพ์หลัก / โซนข้าง LINE A (800 Ton)')} style={inp} /></div>
+          <div><label style={lbl}>{tr('หมายเหตุ')}</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: '#ef4444', marginRight: 'auto' }}>ลบผัง</button>}
-          <button onClick={onClose} style={btnGhost}>ยกเลิก</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>บันทึก</button>
+          {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</button>}
+          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</button>
         </div>
       </div>
     </div>

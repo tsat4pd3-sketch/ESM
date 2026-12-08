@@ -26,6 +26,8 @@ import {
 } from '../utils/displayRotation';
 
 import SectionScopeSelect from '../components/SectionScopeSelect';
+import { tr, dateLocale } from '../utils/i18n';
+import { askConfirm } from '../utils/askConfirm';
 /* ══ 🔁 ตั้งค่าจอวนหน้า — /display-rotation ══════════════════════════════════════════
    2026-10-09 · คำสั่ง user: "แบบมีหน้า config ได้ ว่าจอ user นี้จะเปิดอะไรวนบ้าง"
    2026-10-14 · รอบ 2 (feedback หลังติดทีวี 13 จอ):
@@ -53,7 +55,7 @@ const PAGE_OPTIONS = NAV_ITEMS
 const pageMeta = (path) => NAV_ITEMS.find(n => n.to === pathOnly(path));
 
 export default function DisplayRotation() {
-  const { role, realRole, sections: mySections } = useContext(UserContext);
+  const { role, realRole, writeUnits: mySections, allUnits } = useContext(UserContext);   // 13/11: จอที่ตั้งได้ = หน่วยที่ "แก้ได้" ไม่ใช่ที่เห็น
   const isMobile = useIsMobile(1100);
   const canEdit = canSeeded('display_rotation', 'manage', role);
   const lines = useProductionLines();
@@ -119,13 +121,13 @@ export default function DisplayRotation() {
   }, [realRole]);
 
   /* ── จอที่ "ฉัน" ดูแลได้ (ขอบเขตส่วนงาน) · จำนวนที่ซ่อนต้องเขียนบนจอ ── */
-  const mySecKey = (mySections || []).join('|');
+  const mySecKey = (mySections || []).join('|');   // deps เป็น string (กฎข้อ 9)
   const { screens, hiddenScreens } = useMemo(() => {
     const mine = mySecKey ? mySecKey.split('|') : [];
-    const ok = accounts.filter(a => canManageDisplay(mine, sectionsOfProfile(a)));
+    const ok = accounts.filter(a => canManageDisplay(mine, sectionsOfProfile(a), { allUnits }));
     ok.sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th', { numeric: true }));
     return { screens: ok, hiddenScreens: accounts.length - ok.length };
-  }, [accounts, mySecKey]);
+  }, [accounts, mySecKey, allUnits]);
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
     if (!k) return screens;
@@ -137,9 +139,9 @@ export default function DisplayRotation() {
   const targetRole = selAcc?.role || null;
   const tvSections = useMemo(() => (selAcc ? sectionsOfProfile(selAcc) : []), [selAcc]);
 
-  const pick = useCallback((id) => {
+  const pick = useCallback(async (id) => {
     if (id === selId) return;
-    if (dirty && !window.confirm('มีการแก้ที่ยังไม่บันทึก — ทิ้งการแก้แล้วเปลี่ยนจอ?')) return;
+    if (dirty && !await askConfirm(tr("มีการแก้ที่ยังไม่บันทึก — ทิ้งการแก้แล้วเปลี่ยนจอ?"))) return;
     setSelId(id || '');
     const row = id ? plans[id] : null;
     setForm(row ? { ...EMPTY, ...row, items: Array.isArray(row.items) ? row.items : [], note: row.note || '' } : EMPTY);
@@ -200,7 +202,7 @@ export default function DisplayRotation() {
   }, [selId]);
   const send = (payload) => {
     const ch = chanRef.current;
-    if (!ch) { toast.error('ยังต่อช่องสั่งจอไม่ติด — รอสักครู่แล้วลองใหม่'); return; }
+    if (!ch) { toast.error(tr("ยังต่อช่องสั่งจอไม่ติด — รอสักครู่แล้วลองใหม่")); return; }
     ch.send({ type: 'broadcast', event: 'cmd', payload });
   };
   // presence ถูก Realtime ถอดให้เองเมื่อจอหลุด ⇒ มี = ออนไลน์ (เวลาใน meta = ครั้งล่าสุดที่เปลี่ยนหน้า ไม่ใช่ heartbeat)
@@ -211,13 +213,13 @@ export default function DisplayRotation() {
 
   const save = async () => {
     if (!selId || !canEdit) return;
-    if (!canManageDisplay(mySections || [], tvSections)) { toast.error('จอนี้อยู่นอกส่วนงานที่คุณดูแล'); return; }
+    if (!canManageDisplay(mySections || [], tvSections, { allUnits })) { toast.error(tr("จอนี้อยู่นอกส่วนงานที่คุณดูแล")); return; }
     const items = cleanItemsForSave(form.items);
     const bad = items.find(it => !isValidRotationPath(it.path));
-    if (bad) { toast.error(`ที่อยู่หน้าไม่ถูกต้อง: "${bad.path}" — ต้องขึ้นต้นด้วย / และอยู่ในระบบนี้`); return; }
+    if (bad) { toast.error(`${tr("ที่อยู่หน้าไม่ถูกต้อง")}: "${bad.path}" — ${tr("ต้องขึ้นต้นด้วย / และอยู่ในระบบนี้")}`); return; }
     const denied = items.filter(it => !canAccessPage(pathOnly(it.path), targetRole));
     if (denied.length) {
-      toast.error(`บัญชีนี้เข้าไม่ได้ ${denied.length} หน้า (${denied.map(d => d.path).join(', ')}) — เอาออกก่อนบันทึก`);
+      toast.error(`${tr("บัญชีนี้เข้าไม่ได้")} ${denied.length} ${tr("หน้า")} (${denied.map(d => d.path).join(', ')}) — ${tr("เอาออกก่อนบันทึก")}`);
       return;
     }
     setSaving(true);
@@ -235,26 +237,26 @@ export default function DisplayRotation() {
     };
     const res = await supabase.from('display_rotations').upsert(payload, { onConflict: 'user_id' }).select('user_id');
     setSaving(false);
-    if (!checkWriteRows(res, 'บันทึกรอบจอ', { zeroMsg: 'บันทึกไม่สำเร็จ — ไม่มีสิทธิ์ตั้งจอนี้ (นอกส่วนงานที่ดูแล หรือไม่มีสิทธิ์ “จอวนหน้า”)' })) return;
-    toast.success(online ? 'บันทึกแล้ว — กด 🔄 รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที' : 'บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)');
+    if (!checkWriteRows(res, tr("บันทึกรอบจอ"), { zeroMsg: tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์ตั้งจอนี้ (นอกส่วนงานที่ดูแล หรือไม่มีสิทธิ์ “จอวนหน้า”)") })) return;
+    toast.success(online ? tr("บันทึกแล้ว — กด 🔄 รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที") : tr("บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)"));
     setDirty(false);
     setReloadKey(k => k + 1);
   };
 
   const removePlan = async () => {
     if (!selId || !plans[selId] || !canEdit) return;
-    if (!window.confirm('ลบรอบของจอนี้? จอจะหยุดวนและค้างที่หน้าปัจจุบัน')) return;
+    if (!await askConfirm(tr("ลบรอบของจอนี้? จอจะหยุดวนและค้างที่หน้าปัจจุบัน"))) return;
     const res = await supabase.from('display_rotations').delete().eq('user_id', selId).select('user_id');
-    if (!checkWriteRows(res, 'ลบรอบจอ')) return;
-    toast.success('ลบรอบแล้ว');
+    if (!checkWriteRows(res, tr("ลบรอบจอ"))) return;
+    toast.success(tr("ลบรอบแล้ว"));
     setForm(EMPTY); setDirty(false); setReloadKey(k => k + 1);
   };
 
   const actions = selId && canEdit ? (
     <>
-      {plans[selId] && <button type="button" onClick={removePlan} style={btnGhost}>ลบรอบ</button>}
+      {plans[selId] && <button type="button" onClick={removePlan} style={btnGhost}>{tr('ลบรอบ')}</button>}
       <button type="button" onClick={save} disabled={saving || !dirty} style={btnPrimary}>
-        {saving ? 'กำลังบันทึก…' : dirty ? 'บันทึก' : 'บันทึกแล้ว'}
+        {saving ? tr('กำลังบันทึก…') : dirty ? tr('บันทึก') : tr('บันทึกแล้ว')}
       </button>
     </>
   ) : null;
@@ -265,26 +267,26 @@ export default function DisplayRotation() {
 
   return (
     <Page>
-      <PageHeader title="ตั้งค่าจอวนหน้า" icon="🔁"
-        sub="เลือกจอ → ตั้งหน้าที่วน หน้าละกี่วินาที (+ แท็บ/ไลน์ของแต่ละหน้า) · สั่งจอเปลี่ยนหน้าได้จากที่นี่"
+      <PageHeader title={tr('ตั้งค่าจอวนหน้า')} icon="🔁"
+        sub={tr('เลือกจอ → ตั้งหน้าที่วน หน้าละกี่วินาที (+ แท็บ/ไลน์ของแต่ละหน้า) · สั่งจอเปลี่ยนหน้าได้จากที่นี่')}
         actions={actions} />
 
-      {loadErr && <div style={warnBox}>⚠ โหลดข้อมูลไม่ครบ: {loadErr} — รายการด้านล่างอาจไม่ครบ</div>}
-      {!canEdit && <div style={infoBox}>ดูอย่างเดียว — ต้องมีสิทธิ์ “จอวนหน้า: ตั้งว่าบัญชีจอไหนเปิดหน้าอะไรวนบ้าง” (ตั้งที่ /permissions)</div>}
+      {loadErr && <div style={warnBox}>{tr('⚠ โหลดข้อมูลไม่ครบ:')} {loadErr} {tr('— รายการด้านล่างอาจไม่ครบ')}</div>}
+      {!canEdit && <div style={infoBox}>{tr('ดูอย่างเดียว — ต้องมีสิทธิ์ “จอวนหน้า: ตั้งว่าบัญชีจอไหนเปิดหน้าอะไรวนบ้าง” (ตั้งที่ /permissions)')}</div>}
 
       {/* ── เลือกจอ (การ์ด) ── */}
       <section className="card" style={{ padding: 14, marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>จอที่คุณดูแล ({screens.length})</div>
+          <div style={{ fontSize: 14, fontWeight: 800 }}>{tr('จอที่คุณดูแล (')}{screens.length})</div>
           {hiddenScreens > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>· ซ่อน {hiddenScreens} จอที่อยู่นอกส่วนงานของคุณ</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('· ซ่อน')} {hiddenScreens} {tr('จอที่อยู่นอกส่วนงานของคุณ')}</div>
           )}
           <div style={{ flex: 1 }} />
-          {screens.length > 8 && <div style={{ width: 240, maxWidth: '100%' }}><SearchInput value={q} onChange={setQ} fields="ชื่อจอ / ส่วนงาน / หมายเหตุ" /></div>}
+          {screens.length > 8 && <div style={{ width: 240, maxWidth: '100%' }}><SearchInput value={q} onChange={setQ} fields={tr("ชื่อจอ / ส่วนงาน / หมายเหตุ")} /></div>}
         </div>
         {loaded && screens.length === 0 && (
           <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-            ยังไม่มีบัญชีจอ (role 📺 จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่ /add-user
+            {tr("ยังไม่มีบัญชีจอ (role 📺 จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่")} /add-user
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' }}>
@@ -302,10 +304,10 @@ export default function DisplayRotation() {
                 }}>
                 <span style={{ fontSize: 14, fontWeight: 800 }}>{a.full_name || emails[a.id] || a.id.slice(0, 8)}</span>
                 <span style={{ fontSize: 12, color: secs.length ? 'var(--text2)' : 'var(--amber)' }}>
-                  {secs.length ? secs.join(', ') : 'ยังไม่ตั้งส่วนงาน (เห็นทั้งโรงงาน)'}
+                  {secs.length ? secs.join(', ') : tr("ยังไม่ตั้งส่วนงาน (เห็นทั้งโรงงาน)")}
                 </span>
                 <span style={{ fontSize: 12, color: plan ? (plan.enabled ? 'var(--green)' : 'var(--muted)') : 'var(--muted)' }}>
-                  {plan ? (plan.enabled ? `วน ${n} หน้า` : 'ปิดการวน') : '— ยังไม่ตั้งรอบ'}
+                  {plan ? (plan.enabled ? `${tr("วน")} ${n} ${tr("หน้า")}` : tr("ปิดการวน")) : tr("— ยังไม่ตั้งรอบ")}
                 </span>
                 {plan?.note && <span style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{plan.note}</span>}
               </button>
@@ -315,7 +317,7 @@ export default function DisplayRotation() {
       </section>
 
       {!selAcc && screens.length > 0 && (
-        <div style={{ ...infoBox, textAlign: 'center', padding: 24, fontSize: 13 }}>เลือกจอด้านบนเพื่อตั้งรอบ</div>
+        <div style={{ ...infoBox, textAlign: 'center', padding: 24, fontSize: 13 }}>{tr('เลือกจอด้านบนเพื่อตั้งรอบ')}</div>
       )}
 
       {selAcc && (
@@ -325,54 +327,54 @@ export default function DisplayRotation() {
             <section className="card" style={{ padding: 16, display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ fontSize: 16, fontWeight: 800 }}>{selAcc.full_name}</div>
-                <span style={chipSt}>ส่วนงาน: {tvSections.length ? tvSections.join(', ') : 'ทั้งโรงงาน (ยังไม่ตั้ง)'}</span>
+                <span style={chipSt}>{tr('ส่วนงาน:')} {tvSections.length ? tvSections.join(', ') : tr("ทั้งโรงงาน (ยังไม่ตั้ง)")}</span>
                 {emails[selAcc.id] && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{emails[selAcc.id]}</span>}
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: -6 }}>
-                ส่วนงานดึงจากบัญชีจอเอง (แก้ที่ /add-user) — จอเห็นข้อมูลเฉพาะส่วนงานนี้ทุกหน้า
+                {tr("ส่วนงานดึงจากบัญชีจอเอง (แก้ที่ /add-user) — จอเห็นข้อมูลเฉพาะส่วนงานนี้ทุกหน้า")}
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}>
                 <input type="checkbox" checked={!!form.enabled} disabled={!canEdit} onChange={e => setF('enabled', e.target.checked)} />
-                เปิดการวนหน้า
-                <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>(ปิด = เก็บรอบไว้ แต่จอค้างหน้าเดิม)</span>
+                {tr('เปิดการวนหน้า')}
+                <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({tr("ปิด = เก็บรอบไว้ แต่จอค้างหน้าเดิม")})</span>
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                <Field label="ค่าตั้งต้น วินาที/หน้า">
+                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')}>
                   <input type="number" min={ROT_LIMITS.minSec} max={ROT_LIMITS.maxSec} value={form.default_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('default_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
-                <Field label="มีคนแตะจอ = หยุดวน (วินาที)">
+                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')}>
                   <input type="number" min={ROT_LIMITS.minPauseSec} max={ROT_LIMITS.maxPauseSec} value={form.pause_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('pause_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
-                <Field label="รีโหลดเต็มหน้า (ล้างหน่วยความจำทีวี)">
+                <Field label={tr('รีโหลดเต็มหน้า (ล้างหน่วยความจำทีวี)')}>
                   <select value={form.reload_min ?? ''} disabled={!canEdit} onChange={e => setF('reload_min', e.target.value === '' ? '' : Number(e.target.value))}>
-                    {RELOAD_OPTS.map(o => <option key={o.label} value={o.v}>{o.label}</option>)}
+                    {RELOAD_OPTS.map(o => <option key={tr(o.label)} value={o.v}>{tr(o.label)}</option>)}
                   </select>
                 </Field>
               </div>
-              <Field label="ตำแหน่งที่ติดจอ / หมายเหตุ">
+              <Field label={tr('ตำแหน่งที่ติดจอ / หมายเหตุ')}>
                 <input type="text" value={form.note || ''} disabled={!canEdit} maxLength={200}
                   onChange={e => setF('note', e.target.value)}
-                  placeholder={`เช่น ${tvSections[0] || 'PD3'} ห้องช่าง ผนังซ้าย`} />
+                  placeholder={`${tr("เช่น")} ${tvSections[0] || 'PD3'} ${tr("ห้องช่าง ผนังซ้าย")}`} />
               </Field>
             </section>
 
             <section className="card" style={{ padding: 16 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}>ลำดับหน้าที่วน</div>
+                <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('ลำดับหน้าที่วน')}</div>
                 <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  วนจริง {preview.playable.length} หน้า · ครบรอบ {fmtSec(cycleSec)}
-                  {preview.skipped.length > 0 && <span style={{ color: 'var(--red)', fontWeight: 700 }}> · จะถูกข้าม {preview.skipped.length} หน้า</span>}
+                  {tr("วนจริง")} {preview.playable.length} {tr('หน้า · ครบรอบ')} {fmtSec(cycleSec)}
+                  {preview.skipped.length > 0 && <span style={{ color: 'var(--red)', fontWeight: 700 }}> {tr('· จะถูกข้าม')} {preview.skipped.length} {tr('หน้า')}</span>}
                 </div>
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
-                เลือกได้ {pageOptions.length} หน้าที่จอนี้เข้าได้
-                {hiddenPages > 0 && ` · ซ่อน ${hiddenPages} หน้าที่ role จอแสดงผลไม่มีสิทธิ์ (เปิดได้ที่ /permissions)`}
+                {tr("เลือกได้")} {pageOptions.length} {tr("หน้าที่จอนี้เข้าได้")}
+                {hiddenPages > 0 && ` · ${tr("ซ่อน")} ${hiddenPages} ${tr("หน้าที่ role จอแสดงผลไม่มีสิทธิ์ (เปิดได้ที่")} /permissions)`}
               </div>
 
               {form.items.length === 0 && (
-                <div style={{ fontSize: 13, color: 'var(--muted)', padding: '8px 0' }}>ยังไม่มีหน้าในรอบ — กด “+ เพิ่มหน้า”</div>
+                <div style={{ fontSize: 13, color: 'var(--muted)', padding: '8px 0' }}>{tr('ยังไม่มีหน้าในรอบ — กด “+ เพิ่มหน้า”')}</div>
               )}
 
               <div style={{ display: 'grid', gap: 8 }}>
@@ -391,14 +393,14 @@ export default function DisplayRotation() {
 
               {canEdit && form.items.length < ROT_LIMITS.maxItems && (
                 <button type="button" onClick={() => { setF('items', [...form.items, { path: '', sec: null }]); setFocusIdx(form.items.length); }}
-                  style={{ ...btnGhost, marginTop: 10 }}>+ เพิ่มหน้า</button>
+                  style={{ ...btnGhost, marginTop: 10 }}>{tr('+ เพิ่มหน้า')}</button>
               )}
               {/* 🧾 ชุดสำเร็จรูป: ใบ MO ตามขั้น 4 หน้า (03/11 · ประชุม 02/11 ข้อ B6 "จอ TV ทีม MTN วนหน้า MO")
                   แค่เติมลิงก์ `/tv?dept=mo&mo=…&team=…` ต่อท้าย — แก้/ลบทีละรายการได้ตามปกติ */}
               {canEdit && form.items.length + 4 <= ROT_LIMITS.maxItems && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>เติมชุดใบ MO (รอรับงาน · กำลังซ่อม · รอตรวจรับ · รอปิดใบ):</span>
-                  {[['maintenance', 'MTN'], ['jig_maintenance', 'JIG'], ['die_maintenance', 'DIE'], ['', 'ทุกทีม']].map(([k, t]) => (
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เติมชุดใบ MO (รอรับงาน · กำลังซ่อม · รอตรวจรับ · รอปิดใบ):')}</span>
+                  {[['maintenance', 'MTN'], ['jig_maintenance', 'JIG'], ['die_maintenance', 'DIE'], ['', tr("ทุกทีม")]].map(([k, t]) => (
                     <button key={k || 'all'} type="button" style={btnGhost}
                       onClick={() => { setF('items', [...form.items, ...moRotationItems(k)]); setFocusIdx(form.items.length); }}>
                       + {t}
@@ -408,8 +410,8 @@ export default function DisplayRotation() {
               )}
               {plans[selId]?.updated_at && (
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
-                  แก้ล่าสุด {new Date(plans[selId].updated_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}
-                  {plans[selId].updated_by_name ? ` โดย ${plans[selId].updated_by_name}` : ''}
+                  {tr("แก้ล่าสุด")} {new Date(plans[selId].updated_at).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' })}
+                  {plans[selId].updated_by_name ? ` ${tr("โดย")} ${plans[selId].updated_by_name}` : ''}
                 </div>
               )}
             </section>
@@ -419,28 +421,28 @@ export default function DisplayRotation() {
           <div style={{ display: 'grid', gap: 12, minWidth: 0, position: isMobile ? 'static' : 'sticky', top: 12 }}>
             <section className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}>สั่งจอ</div>
+                <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('สั่งจอ')}</div>
                 {online ? (
                   <span style={{ ...chipSt, color: 'var(--green)', borderColor: 'var(--green)' }}>
-                    🟢 ออนไลน์ · หน้า {(live.idx ?? 0) + 1}/{live.n}{live.held ? ' · ⏸ หยุดอยู่' : ''}
+                    🟢 {tr("ออนไลน์ · หน้า")} {(live.idx ?? 0) + 1}/{live.n}{live.held ? tr(" · ⏸ หยุดอยู่") : ''}
                   </span>
                 ) : (
-                  <span style={{ ...chipSt, color: 'var(--muted)' }}>⚪ ไม่ได้เปิดอยู่ / ยังไม่ได้ login</span>
+                  <span style={{ ...chipSt, color: 'var(--muted)' }}>{tr('⚪ ไม่ได้เปิดอยู่ / ยังไม่ได้ login')}</span>
                 )}
               </div>
               {online && live.path && (
                 <div style={{ fontSize: 12, color: 'var(--text2)' }}>
-                  ตอนนี้: <b>{pageMeta(live.path)?.label || live.path}</b>
+                  {tr("ตอนนี้")}: <b>{pageMeta(live.path)?.label || live.path}</b>
                   {paramSummary(live.path).length > 0 && <span style={{ color: 'var(--muted)' }}> · {paramSummary(live.path).join(' · ')}</span>}
                 </div>
               )}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'prev' })}>ก่อนหน้า</button>
+                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'prev' })}>{tr('ก่อนหน้า')}</button>
                 {live?.held
-                  ? <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'resume' })}>วนต่อ</button>
-                  : <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'hold' })}>หยุดค้าง</button>}
-                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'next' })}>ถัดไป ▶▶</button>
-                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'reload' })} title="ให้จอโหลดใหม่ — ใช้หลังบันทึกรอบใหม่">รีโหลดจอ</button>
+                  ? <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'resume' })}>{tr('วนต่อ')}</button>
+                  : <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'hold' })}>{tr('หยุดค้าง')}</button>}
+                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'next' })}>{tr('ถัดไป ▶▶')}</button>
+                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'reload' })} title={tr('ให้จอโหลดใหม่ — ใช้หลังบันทึกรอบใหม่')}>{tr('รีโหลดจอ')}</button>
               </div>
               {savedPlayable.length > 0 && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -453,18 +455,18 @@ export default function DisplayRotation() {
                 </div>
               )}
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                ปุ่มเลขหน้า = รอบที่บันทึกแล้ว (แก้แล้วยังไม่บันทึก จอยังไม่รู้) · จอต้องตั้งรอบไว้และเปิดอยู่จึงสั่งได้
+                {tr("ปุ่มเลขหน้า = รอบที่บันทึกแล้ว (แก้แล้วยังไม่บันทึก จอยังไม่รู้) · จอต้องตั้งรอบไว้และเปิดอยู่จึงสั่งได้")}
               </div>
             </section>
 
             <section className="card" style={{ padding: 14 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}>ตัวอย่างหน้า {focusItem ? `#${focusIdx + 1}` : ''}</div>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>กดแถวทางซ้ายเพื่อสลับ</div>
+                <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('ตัวอย่างหน้า')} {focusItem ? `#${focusIdx + 1}` : ''}</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กดแถวทางซ้ายเพื่อสลับ')}</div>
               </div>
               <PagePreview path={focusPath} />
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
-                ⚠ ตัวอย่างเปิดด้วยบัญชีของคุณ — ข้อมูลอาจกว้างกว่าที่จอเห็นจริง (จอเห็นเฉพาะ {tvSections.length ? tvSections.join(', ') : 'ทั้งโรงงาน'})
+                ⚠ {tr("ตัวอย่างเปิดด้วยบัญชีของคุณ — ข้อมูลอาจกว้างกว่าที่จอเห็นจริง (จอเห็นเฉพาะ")} {tvSections.length ? tvSections.join(', ') : tr("ทั้งโรงงาน")})
               </div>
             </section>
           </div>
@@ -548,18 +550,18 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
     return (
       <div onClick={onFocus} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') onFocus(); }}
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-          border: '1px solid var(--border2)', background: 'var(--bg2)', minWidth: 0 }}>
+          border: '1px solid var(--border2)', background: 'var(--bg2-surf)', minWidth: 0 }}>
         <b style={{ width: 22, textAlign: 'center', fontSize: 13 }}>{i + 1}</b>
-        <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>{meta ? `${meta.icon} ${meta.label}` : (it.path || '— ยังไม่เลือกหน้า —')}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>{meta ? `${meta.icon} ${tr(meta.label)}` : (it.path || tr("— ยังไม่เลือกหน้า —"))}</span>
         <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {summary.join(' · ')}
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{fmtSec(shownSec)}</span>
         {canEdit && (
           <>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnXs} title="เลื่อนขึ้น">▲</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnXs} title="เลื่อนลง">▼</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnXs} title="เอาออก">✕</button>
+            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnXs} title={tr('เลื่อนขึ้น')}>▲</button>
+            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnXs} title={tr('เลื่อนลง')}>▼</button>
+            <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnXs} title={tr('เอาออก')}>✕</button>
           </>
         )}
       </div>
@@ -573,18 +575,18 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
       <div style={{ fontWeight: 800, fontSize: 14, paddingTop: 8, textAlign: 'center', color: focused ? 'var(--accent)' : 'var(--text)' }}>{i + 1}</div>
       <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
         <SearchSelect value={pageOptions.some(p => p.id === base) ? base : ''} options={pageOptions}
-          placeholder="— ค้นหาหน้า —" disabled={!canEdit}
+          placeholder={tr('— ค้นหาหน้า —')} disabled={!canEdit}
           onChange={({ id }) => onChange({ path: id || '' })} />
 
         {defs && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {defs.filter(d => paramVisible(d, params)).map(d => (
               <label key={d.key} style={{ display: 'grid', gap: 2, fontSize: 11, color: 'var(--muted)', minWidth: 0, alignContent: 'start' }}>
-                <span style={{ fontWeight: 700 }}>{d.label}</span>
+                <span style={{ fontWeight: 700 }}>{tr(d.label)}</span>
                 {d.kind === 'select' && (
                   <select value={params[d.key] || ''} disabled={!canEdit} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">— ค่าเริ่มต้นของหน้า —</option>
-                    {d.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    <option value="">{tr('— ค่าเริ่มต้นของหน้า —')}</option>
+                    {d.options.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
                   </select>
                 )}
                 {d.kind === 'section' && (
@@ -607,7 +609,7 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
                             background: cur.includes(o.value) ? 'var(--accent-dim)' : 'var(--card)',
                             color: cur.includes(o.value) ? 'var(--accent)' : 'var(--text2)',
                             border: `1px solid ${cur.includes(o.value) ? 'var(--accent)' : 'var(--border2)'}` }}>
-                          {cur.includes(o.value) ? `${cur.indexOf(o.value) + 1}. ` : ''}{o.label}
+                          {cur.includes(o.value) ? `${cur.indexOf(o.value) + 1}. ` : ''}{tr(o.label)}
                         </button>
                       ))}
                     </span>
@@ -617,12 +619,12 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 34, fontSize: 13, color: 'var(--text)' }}>
                     <input type="checkbox" checked={params[d.key] === '1'} disabled={!canEdit}
                       onChange={e => setParam(d.key, e.target.checked ? '1' : '')} />
-                    {params[d.key] === '1' ? 'เปิด' : 'ปิด'}
+                    {params[d.key] === '1' ? tr("เปิด") : tr("ปิด")}
                   </span>
                 )}
                 {d.kind === 'scope' && (
                   <OrgScopePicker index={scopeIndex} failed={scopeFail} costCenter={false} sections={tvSections}
-                    plantLabel="— ค่าเริ่มต้นของหน้า (ส่วนงานของจอ) —" disabled={!canEdit}
+                    plantLabel={tr("— ค่าเริ่มต้นของหน้า (ส่วนงานของจอ) —")} disabled={!canEdit}
                     value={params[d.key] ? parseScopeKey(params[d.key]) : null}
                     onChange={sc => setParam(d.key, isPlant(sc) ? '' : scopeKey(sc.kind, sc.value))} />
                 )}
@@ -636,34 +638,34 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
                 )}
                 {d.kind === 'orgdept' && (
                   <select value={params[d.key] || ''} disabled={!canEdit || orgNodes == null} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{orgNodes == null ? 'กำลังโหลดผังองค์กร…' : orgFail ? `⚠️ ${orgFail}` : ALL.dept}</option>
+                    <option value="">{orgNodes == null ? tr("กำลังโหลดผังองค์กร…") : orgFail ? `⚠️ ${orgFail}` : ALL.dept}</option>
                     {params[d.key] && !deptOptions.some(o => (d.valueAs === 'name' ? o.name : o.id) === params[d.key]) && (
-                      <option value={params[d.key]}>{`(ไม่พบในผังปัจจุบัน) ${params[d.key]}`}</option>
+                      <option value={params[d.key]}>{`(${tr("ไม่พบในผังปัจจุบัน")}) ${params[d.key]}`}</option>
                     )}
                     {deptOptions.map(o => <option key={o.id} value={d.valueAs === 'name' ? o.name : o.id}>{tvSections.length === 1 ? o.name : `${o.sec} · ${o.name}`}</option>)}
                   </select>
                 )}
                 {d.kind === 'station' && (
                   <select value={params[d.key] || ''} disabled={!canEdit || srcOpts.station == null} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{srcState('station') || '— ค่าเริ่มต้นของหน้า (จุดงานแรก) —'}</option>
-                    {params[d.key] && !stationOpts.some(w => String(w.id) === params[d.key]) && <option value={params[d.key]}>{`(ไม่พบในรายการ) ${params[d.key]}`}</option>}
+                    <option value="">{srcState('station') || tr('— ค่าเริ่มต้นของหน้า (จุดงานแรก) —')}</option>
+                    {params[d.key] && !stationOpts.some(w => String(w.id) === params[d.key]) && <option value={params[d.key]}>{`(${tr("ไม่พบในรายการ")}) ${params[d.key]}`}</option>}
                     {stationOpts.map(w => <option key={w.id} value={String(w.id)}>{`${w.line_name || '—'} · ${w.station_name || w.id}`}</option>)}
                   </select>
                 )}
                 {d.kind === 'wtype' && (
                   <select value={params[d.key] || ''} disabled={!canEdit || srcOpts.wtype == null} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{srcState('wtype') || '— ยังไม่เลือก —'}</option>
-                    {params[d.key] && Array.isArray(srcOpts.wtype) && !srcOpts.wtype.includes(params[d.key]) && <option value={params[d.key]}>{`(ไม่พบในทะเบียน) ${params[d.key]}`}</option>}
-                    {(Array.isArray(srcOpts.wtype) ? srcOpts.wtype : []).map(t => <option key={t} value={t}>{t}</option>)}
+                    <option value="">{srcState('wtype') || tr('— ยังไม่เลือก —')}</option>
+                    {params[d.key] && Array.isArray(srcOpts.wtype) && !srcOpts.wtype.includes(params[d.key]) && <option value={params[d.key]}>{`(${tr("ไม่พบในทะเบียน")}) ${params[d.key]}`}</option>}
+                    {(Array.isArray(srcOpts.wtype) ? srcOpts.wtype : []).map(t => <option key={t} value={t}>{tr(t)}</option>)}
                   </select>
                 )}
                 {d.kind === 'storeline' && (
                   <span style={{ display: 'grid', gap: 2 }}>
                     <LineSelect lines={lines} value={params[d.key] || ''} disabled={!canEdit}
                       sections={tvSections} placeholder={ALL.line}
-                      extraGroups={warehouseOpts.length ? [{ label: 'คลัง', options: warehouseOpts.map(n => ({ value: n })) }] : undefined}
+                      extraGroups={warehouseOpts.length ? [{ label: tr("คลัง"), options: warehouseOpts.map(n => ({ value: n })) }] : undefined}
                       onChange={v => setParam(d.key, v)} />
-                    {srcState('storeline') && <span style={{ fontSize: 11, color: 'var(--muted)' }}>คลัง: {srcState('storeline')}</span>}
+                    {srcState('storeline') && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('คลัง:')} {srcState('storeline')}</span>}
                   </span>
                 )}
                 {d.kind === 'line' && (
@@ -678,7 +680,7 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {!defs && (
-            <input type="text" value={rawQ} disabled={!canEdit || !base} placeholder="ต่อท้ายลิงก์ (ขั้นสูง · ไม่บังคับ)"
+            <input type="text" value={rawQ} disabled={!canEdit || !base} placeholder={tr('ต่อท้ายลิงก์ (ขั้นสูง · ไม่บังคับ)')}
               onChange={e => {
                 const v = e.target.value.trim();
                 onChange({ path: `${base}${v && !/^[?#]/.test(v) ? `?${v}` : v}` });
@@ -687,25 +689,25 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
           )}
           {defs && <div style={{ flex: 1 }} />}
           <input type="number" min={ROT_LIMITS.minSec} max={ROT_LIMITS.maxSec} value={it.sec ?? ''} disabled={!canEdit}
-            placeholder={`${Math.max(secOf({}, defaultSec), minSecForPath(it.path))} วิ`} title="วินาทีของหน้านี้ (ว่าง = ค่าตั้งต้น)"
+            placeholder={`${Math.max(secOf({}, defaultSec), minSecForPath(it.path))} ${tr("วิ")}`} title={tr('วินาทีของหน้านี้ (ว่าง = ค่าตั้งต้น)')}
             onChange={e => onChange({ sec: e.target.value === '' ? null : e.target.value })} style={{ width: 96 }} />
           {canEdit && (
             <>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnSm} title="เลื่อนขึ้น">▲</button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnSm} title="เลื่อนลง">▼</button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnSm} title="เอาออก">✕</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnSm} title={tr('เลื่อนขึ้น')}>▲</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnSm} title={tr('เลื่อนลง')}>▼</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnSm} title={tr('เอาออก')}>✕</button>
             </>
           )}
         </div>
         {minSecForPath(it.path) > secOf(it, defaultSec) && (
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-            วนมุมมองครบรอบใช้ {fmtSec(minSecForPath(it.path))} — จอจะอยู่หน้านี้อย่างน้อยเท่านั้นเอง
+            {tr("วนมุมมองครบรอบใช้")} {fmtSec(minSecForPath(it.path))} — {tr("จอจะอยู่หน้านี้อย่างน้อยเท่านั้นเอง")}
           </div>
         )}
         {skip && (
           <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>
-            ⛔ <code>{skip.path}</code> — {SKIP_REASON_LABEL[skip.reason]} · จอจะข้ามหน้านี้
-            {skip.reason === 'no_access' && ' — เอาออกก่อนจึงบันทึกได้ (หรือเปิดสิทธิ์ให้ role นี้ที่ /permissions)'}
+            ⛔ <code>{skip.path}</code> — {SKIP_REASON_LABEL[skip.reason]} · {tr("จอจะข้ามหน้านี้")}
+            {skip.reason === 'no_access' && tr(" — เอาออกก่อนจึงบันทึกได้ (หรือเปิดสิทธิ์ให้ role นี้ที่ /permissions)")}
           </div>
         )}
       </div>
@@ -746,17 +748,17 @@ function PagePreview({ path }) {
           {/* key ใน array เดียวกัน = ตอนสลับ React ย้าย iframe ตัวใหม่ขึ้นมาเฉยๆ ไม่สร้างใหม่ (ไม่โหลดซ้ำ) */}
           {[shown, path].filter((p, i, a) => p && a.indexOf(p) === i).map(p => (
             // ?tvshell=1 = เห็นกรอบจอ TV เหมือนบนทีวีจริง (ไม่มีเมนู/หัวเพจ · แถบบนชุดเดียว)
-            <iframe key={p} src={`${p}${p.includes('?') ? '&' : '?'}${TV_SHELL_PARAM}=1`} title={p === shown ? 'ตัวอย่างหน้า' : 'ตัวอย่างหน้า (กำลังโหลด)'}
+            <iframe key={p} src={`${p}${p.includes('?') ? '&' : '?'}${TV_SHELL_PARAM}=1`} title={p === shown ? tr('ตัวอย่างหน้า') : tr('ตัวอย่างหน้า (กำลังโหลด)')}
               onLoad={p === path ? () => setReady(true) : undefined} style={frameSt(p !== shown)} />
           ))}
           {path !== shown && (
             <div style={{ position: 'absolute', right: 8, bottom: 8, padding: '3px 10px', borderRadius: 'var(--r-pill)', fontSize: 11,
-              background: 'var(--card)', border: '1px solid var(--border2)', color: 'var(--muted)' }}>⏳ กำลังโหลดตัวอย่าง…</div>
+              background: 'var(--card-surf)', border: '1px solid var(--border2)', color: 'var(--muted)' }}>{tr('⏳ กำลังโหลดตัวอย่าง…')}</div>
           )}
         </>
       ) : (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: 'var(--muted)', padding: 12, textAlign: 'center' }}>
-          เลือกหน้าในแถวทางซ้ายเพื่อดูตัวอย่าง
+          {tr("เลือกหน้าในแถวทางซ้ายเพื่อดูตัวอย่าง")}
         </div>
       )}
     </div>

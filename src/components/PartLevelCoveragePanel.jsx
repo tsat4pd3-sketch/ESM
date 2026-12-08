@@ -17,6 +17,7 @@ import MatLabel from './MatLabel';
 import SearchInput from './SearchInput';
 import { normSearch } from '../utils/thaiText';
 
+import { tr } from '../utils/i18n';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, boxShadow: 'var(--shadow-sm)' };
 const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -75,39 +76,37 @@ export default function PartLevelCoveragePanel() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...card, padding: '14px 16px' }}>
         <div style={{ fontWeight: 800, fontSize: 15, fontFamily: 'var(--font-display)', marginBottom: 4 }}>
-          จุดเรียกเติมชิ้นส่วน — ไลน์ไหนยังไม่ตั้ง
+          {tr("จุดเรียกเติมชิ้นส่วน — ไลน์ไหนยังไม่ตั้ง")}
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.65 }}>
-          พาร์ทที่ <b>ไลน์ใช้</b> (ต้องเบิกจากสโตร์) และยังไม่มีใครตั้ง <b>min</b> ไว้ = ระบบจะ<b>ไม่เสนอให้เบิก</b>เลย
-          ⇒ ไลน์ต้องไปโทร/เดินบอกสโตร์เอง · ตั้งค่าจริงที่ <b>ตั้งค่าผัง → 🏭 ผลิต (ผังไลน์) → เลือกไลน์ → 📦 จุดเรียกเติมชิ้นส่วน</b>
+          {tr("พาร์ทที่")} <b>{tr('ไลน์ใช้')}</b> {tr('(ต้องเบิกจากสโตร์) และยังไม่มีใครตั้ง')} <b>min</b> {tr("ไว้ = ระบบจะ")}<b>{tr('ไม่เสนอให้เบิก')}</b>{tr("เลย ⇒ ไลน์ต้องไปโทร/เดินบอกสโตร์เอง · ตั้งค่าจริงที่")} <b>{tr('ตั้งค่าผัง → 🏭 ผลิต (ผังไลน์) → เลือกไลน์ → 📦 จุดเรียกเติมชิ้นส่วน')}</b>
           <br />
-          ⚠️ นับจาก “พาร์ทที่เคยเดินผ่านไลน์นี้” (มีแถวในสรุปยอด — รวมแถวที่ยอดเหลือ 0)
-          · พาร์ทที่ <b>ไลน์ผลิตเอง</b> ไม่นับที่นี่ (เป็น “ผลิตเติม” · ค่า min/max อยู่ที่ <b>/products → 🎴 Kanban Std</b>)
-          · จอนี้ชี้อย่างเดียว ไม่ตั้งค่าแทนใคร
+          ⚠️ {tr("นับจาก “พาร์ทที่เคยเดินผ่านไลน์นี้” (มีแถวในสรุปยอด — รวมแถวที่ยอดเหลือ 0) · พาร์ทที่")} <b>{tr('ไลน์ผลิตเอง')}</b> {tr('ไม่นับที่นี่ (เป็น “ผลิตเติม” · ค่า min/max อยู่ที่')} <b>/products → 🎴 Kanban Std</b>)
+          · {tr("จอนี้ชี้อย่างเดียว ไม่ตั้งค่าแทนใคร")}
         </div>
       </div>
 
       {loadErr.length > 0 && (
-        <div style={{ ...card, padding: '10px 14px', borderColor: '#ef4444', color: '#ef4444', fontSize: 12, fontWeight: 700 }}>
-          ⚠ โหลดไม่ครบ: {loadErr.join(' · ')} — ตัวเลขข้างล่างอาจต่ำกว่าจริง (กดรีเฟรชหน้าอีกครั้ง)
+        <div style={{ ...card, padding: '10px 14px', borderColor: '#ef4444', color: 'var(--red)', fontSize: 12, fontWeight: 700 }}>
+          ⚠ {tr("โหลดไม่ครบ")}: {loadErr.join(' · ')} — {tr("ตัวเลขข้างล่างอาจต่ำกว่าจริง (กดรีเฟรชหน้าอีกครั้ง")})
         </div>
       )}
       {data?.linesUnknown && (
-        <div style={{ ...card, padding: '10px 14px', borderColor: '#f59e0b', color: '#f59e0b', fontSize: 12, fontWeight: 700 }}>
-          ⚠ อ่านทะเบียนไลน์ไม่ได้ — แยก “ไลน์ผลิต” ออกจาก “คลัง” ไม่ได้ จึงแสดงทุกชื่อปลายทางไปก่อน
+        <div style={{ ...card, padding: '10px 14px', borderColor: '#f59e0b', color: 'var(--amber)', fontSize: 12, fontWeight: 700 }}>
+          ⚠ {tr("อ่านทะเบียนไลน์ไม่ได้ — แยก “ไลน์ผลิต” ออกจาก “คลัง” ไม่ได้ จึงแสดงทุกชื่อปลายทางไปก่อน")}
         </div>
       )}
 
       {busy && !data ? (
-        <div style={{ ...card, padding: '30px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>กำลังรวบรวม…</div>
+        <div style={{ ...card, padding: '30px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังรวบรวม…')}</div>
       ) : !t ? null : (
         <>
           {/* สรุปทั้งโรงงาน — ตัวเลขที่เอาไปตามงานได้ */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, alignContent: 'start' }}>
             {[
-              { k: 'พาร์ทที่ต้องเบิกจากสโตร์', v: fmt(t.consume), s: `${t.lines} ไลน์ที่มีของเดินผ่าน`, c: 'var(--text)' },
-              { k: '🔴 ยังไม่มีใครเฝ้า', v: fmt(t.unwatched), s: t.consume ? `${Math.round((t.unwatched / t.consume) * 100)}% ของทั้งหมด` : '—', c: '#ef4444' },
-              { k: '✅ ตั้ง min แล้ว', v: fmt(t.watched), s: `${t.linesDone} ไลน์ครบแล้ว`, c: '#22c55e' },
+              { k: 'พาร์ทที่ต้องเบิกจากสโตร์', v: fmt(t.consume), s: `${t.lines} ${tr("ไลน์ที่มีของเดินผ่าน")}`, c: 'var(--text)' },
+              { k: '🔴 ยังไม่มีใครเฝ้า', v: fmt(t.unwatched), s: t.consume ? `${Math.round((t.unwatched / t.consume) * 100)}% ${tr("ของทั้งหมด")}` : '—', c: '#ef4444' },
+              { k: '✅ ตั้ง min แล้ว', v: fmt(t.watched), s: `${t.linesDone} ${tr("ไลน์ครบแล้ว")}`, c: '#22c55e' },
               { k: 'ไลน์ที่ยังขาด', v: fmt(t.linesWithGap), s: 'เรียงไว้ข้างล่างจากขาดมากสุด', c: '#f59e0b' },
             ].map(x => (
               <div key={x.k} style={{ ...card, padding: '12px 14px' }}>
@@ -120,16 +119,16 @@ export default function PartLevelCoveragePanel() {
 
           {/* ของที่กันออก/ของที่เป็นผลิตเติม — ห้ามหายเงียบ ต้องบอกว่ากันอะไรออกไป */}
           <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-            กันออกจากตัวนับ: <b>{fmt(t.skipped)}</b> รายการของคลัง (STORE / FG WAREHOUSE / ปลายทางที่ไม่ใช่ไลน์ผลิต)
-            · <b>{fmt(t.produce)}</b> รายการเป็นของที่ไลน์ผลิตเอง (ผลิตเติม)
-            {t.rowNoMin > 0 && <> · 🟡 <b>{fmt(t.rowNoMin)}</b> รายการ<b>มีแถวจุดเรียกเติมแล้วแต่ไม่ได้ใส่ min</b> — ระบบยังไม่เตือนอะไรเลย</>}
+            {tr("กันออกจากตัวนับ")}: <b>{fmt(t.skipped)}</b> {tr("รายการของคลัง (STORE / FG WAREHOUSE / ปลายทางที่ไม่ใช่ไลน์ผลิต")})
+            · <b>{fmt(t.produce)}</b> {tr("รายการเป็นของที่ไลน์ผลิตเอง (ผลิตเติม")})
+            {t.rowNoMin > 0 && <> · 🟡 <b>{fmt(t.rowNoMin)}</b> {tr('รายการ')}<b>{tr('มีแถวจุดเรียกเติมแล้วแต่ไม่ได้ใส่ min')}</b> {tr('— ระบบยังไม่เตือนอะไรเลย')}</>}
           </div>
 
-          <SearchInput value={q} onChange={setQ} placeholder="ค้นไลน์ / MAT / ชื่อพาร์ท" />
+          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นไลน์ / MAT / ชื่อพาร์ท')} />
 
           {rows.length === 0 ? (
             <div style={{ ...card, padding: '26px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-              {data.rows.length === 0 ? 'ยังไม่มียอดสต็อกหน้าไลน์ให้ตรวจ' : `ไม่มีไลน์/พาร์ทที่ตรงกับ "${q}"`}
+              {data.rows.length === 0 ? tr("ยังไม่มียอดสต็อกหน้าไลน์ให้ตรวจ") : `${tr("ไม่มีไลน์/พาร์ทที่ตรงกับ")} "${q}"`}
             </div>
           ) : rows.map(g => {
             const folded = !open.has(g.line_name);
@@ -144,18 +143,18 @@ export default function PartLevelCoveragePanel() {
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     {done
-                      ? <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'rgba(34,197,94,0.12)', color: '#22c55e', fontWeight: 700 }}>✅ ตั้งครบ {g.consume} พาร์ท</span>
-                      : <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontWeight: 700 }}>🔴 ยังไม่ตั้ง {g.unwatched} / {g.consume} พาร์ท</span>}
-                    {g.rowNoMin > 0 && <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'rgba(245,158,11,0.12)', color: '#f59e0b', fontWeight: 700 }}>🟡 {g.rowNoMin} แถวไม่ใส่ min</span>}
-                    {g.produce > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>ผลิตเอง {g.produce}</span>}
+                      ? <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'rgba(34,197,94,0.12)', color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ตั้งครบ')} {g.consume} {tr('พาร์ท')}</span>
+                      : <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'rgba(239,68,68,0.12)', color: 'var(--red)', fontWeight: 700 }}>{tr('🔴 ยังไม่ตั้ง')} {g.unwatched} / {g.consume} {tr('พาร์ท')}</span>}
+                    {g.rowNoMin > 0 && <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', fontWeight: 700 }}>🟡 {g.rowNoMin} {tr('แถวไม่ใส่ min')}</span>}
+                    {g.produce > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ผลิตเอง')} {g.produce}</span>}
                   </div>
                 </div>
                 <div style={{ display: folded ? 'none' : undefined, overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg2)' }}>
-                        {[['#', 'left'], ['ชิ้นงาน', 'left'], ['คงเหลือหน้าไลน์', 'right'], ['จุดเรียกเติม', 'left']].map(([h, al]) => (
-                          <th key={h} style={{ padding: '8px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: al, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{h}</th>
+                        {[['#', 'left'], [tr("ชิ้นงาน"), 'left'], [tr("คงเหลือหน้าไลน์"), 'right'], [tr("จุดเรียกเติม"), 'left']].map(([h, al]) => (
+                          <th key={h} style={{ padding: '8px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: al, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{tr(h)}</th>
                         ))}
                       </tr>
                     </thead>
@@ -167,14 +166,14 @@ export default function PartLevelCoveragePanel() {
                             <MatLabel mat={p.mat_no} name={p.part_name} size={13} />
                           </td>
                           <td style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, fontWeight: 700, color: p.qty > 0 ? 'var(--text)' : '#ef4444' }}>
-                            {fmt(p.qty)}{p.qty <= 0 && <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}> (หมด)</span>}
+                            {fmt(p.qty)}{p.qty <= 0 && <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}> {tr('(หมด)')}</span>}
                           </td>
                           <td style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', fontSize: 11.5 }}>
                             {p.watched
-                              ? <span style={{ color: '#22c55e', fontWeight: 700 }}>✅ ตั้งแล้ว</span>
+                              ? <span style={{ color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ตั้งแล้ว')}</span>
                               : p.hasRowNoMin
-                                ? <span style={{ color: '#f59e0b', fontWeight: 700 }}>🟡 มีแถวแต่ไม่ได้ใส่ min — ระบบไม่เตือน</span>
-                                : <span style={{ color: '#ef4444', fontWeight: 700 }}>🔴 ยังไม่ตั้ง</span>}
+                                ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('🟡 มีแถวแต่ไม่ได้ใส่ min — ระบบไม่เตือน')}</span>
+                                : <span style={{ color: 'var(--red)', fontWeight: 700 }}>{tr('🔴 ยังไม่ตั้ง')}</span>}
                           </td>
                         </tr>
                       ))}

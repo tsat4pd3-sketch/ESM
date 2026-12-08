@@ -21,7 +21,7 @@ import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCalendar';
 import { groupRoutings } from '../utils/routing';
-import { buildCtMap, dtMinBySession, QBIN_EMBED } from '../utils/oee';
+import { buildCtMap, dtMinBySession, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { fetchByIds } from '../utils/fetchByIds';
 import { buildVsmModel, fmtMct, fmtMinSec } from '../lib/vsmModel';
@@ -42,15 +42,12 @@ import { RATE, LIVE } from '../utils/refreshRates';
 import { coalesce } from '../utils/liveRefresh';
 import { liveChannel } from '../utils/liveChannel';
 import { DeleteButton } from '../components/IconButton';
+import { tr, dateLocale } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
+import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
+import { getWorkDate } from '../utils/workDate';
 
 const monthKeyNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-// วันงานตามกฎระบบ: ก่อน 08:00 = วันก่อนหน้า (กะดึกข้ามวัน) — ห้าม toISOString (UTC เพี้ยน)
-const getWorkDate = () => {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
 const monthBounds = mk => {
   const [y, m] = mk.split('-').map(Number);
   const last = new Date(y, m, 0).getDate();
@@ -191,10 +188,11 @@ export default function VSM() {
       // BOM ของ FG → รู้ว่าต้องดึง routing/สต๊อกของพาร์ทลูกตัวไหนบ้าง
       // ⚠ error ของ supabase คืน data:null (ไม่ใช่ undefined) — default `= []` ไม่ทำงาน ต้อง throw ให้ toast บอกจริง
       const { data: bomRaw, error: bomErr } = await supabaseDR.from('bom_items')
-        .select('mat_no, part_no, part_name, qty_per_unit, supplier, source_line')
+        .select('product_id, parent_mat, mat_no, part_no, part_name, qty_per_unit, supplier, source_line')
         .eq('product_id', fg.id).eq('is_active', true);
       if (bomErr) throw new Error(`โหลด BOM ไม่สำเร็จ: ${bomErr.message}`);
-      const bomItems = bomRaw || [];
+      // 🌳 19/11: ลูกตรงของ FG เท่านั้น (กติกา SAP) — แถวหลานในใบนี้ไม่ใช่ลูกของ FG (qty เป็นต่อ 1 ลูก)
+      const bomItems = directSheetRows(bomRaw || [], [{ id: fg.id, mat_no: fg.mat_no }]);
 
       const allMats = [fg.mat_no, ...bomItems.map(b => b.mat_no)].filter(Boolean);
       const childLines = bomItems
@@ -228,7 +226,7 @@ export default function VSM() {
       //    + `const { data }` กลืน error ⇒ C/O (setup) กับเวลาหยุดตามแผน ต่ำกว่าจริง/เป็น 0
       //    แล้ว **ค้างอยู่ใน snapshot ที่พิมพ์ออกไปแล้ว** (VSM เก็บถาวร แก้ย้อนหลังไม่ได้)
       const dtRes = await fetchByIds(sessionIds, (c) => supabaseDR.from('downtime_logs')
-        .select('session_id, duration_min, started_at, ended_at, dr_downtime_types(category, six_big_loss)')
+        .select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min, six_big_loss)')
         .in('session_id', c));
       const dtRaw = dtRes.rows;
       if (dtRes.error || dtRes.truncated) setLoadWarn('โหลด downtime ไม่ครบ — ค่า C/O และเวลาหยุดตามแผนอาจต่ำกว่าจริง (อย่าเพิ่งบันทึกเป็นเอกสาร)');
@@ -236,7 +234,7 @@ export default function VSM() {
       const downtimes = dtRaw.map(d => ({
         line_name: lineOf[d.session_id],
         duration_min: d.duration_min,
-        category: d.dr_downtime_types?.category || null,
+        category: dtCategoryOf(d) || null,
         six_big_loss: d.dr_downtime_types?.six_big_loss || null,
       }));
       /* เวลารับภาระต่อกะ (ตัวถ่วงน้ำหนัก OEE ตามกฎ CLAUDE.md) = shift_min − planned downtime
@@ -263,7 +261,7 @@ export default function VSM() {
   /* ── สร้างร่างจากข้อมูลจริง (แท็บเอกสาร) ────────────────────────────────── */
   const generate = useCallback(async (keepOverrides = false) => {
     const fg = products.find(p => p.mat_no === matNo);
-    if (!fg) { toast.error('เลือกสินค้า (FG) ก่อน'); return; }
+    if (!fg) { toast.error(tr("เลือกสินค้า (FG) ก่อน")); return; }
     setBusy(true);
     try {
       const raw = await fetchRaw(fg, monthKey);
@@ -272,9 +270,9 @@ export default function VSM() {
       setOverrides(ov);
       setModel(buildVsmModel({ ...raw, overrides: ov }));
       if (!keepOverrides) setMapMeta(null);
-      toast.success('สร้างร่างจากข้อมูลจริงแล้ว');
+      toast.success(tr("สร้างร่างจากข้อมูลจริงแล้ว"));
     } catch (e) {
-      toast.error(e.message || 'สร้างร่างไม่สำเร็จ');
+      toast.error(e.message || tr("สร้างร่างไม่สำเร็จ"));
     } finally { setBusy(false); }
   }, [matNo, monthKey, products, fetchRaw, overrides]);
 
@@ -346,7 +344,7 @@ export default function VSM() {
         // ต้องเหลือทางลองใหม่บนจอเสมอ — toast อย่างเดียวหายไปแล้วกลายเป็นจอว่างตัน (เคสจริง 2026-08-20)
         if (!dead) {
           setLiveErr(e.message || 'โหลดโครงสายธารไม่สำเร็จ');
-          toast.error(e.message || 'โหลดโครงสายธารไม่สำเร็จ');
+          toast.error(e.message || tr("โหลดโครงสายธารไม่สำเร็จ"));
         }
       } finally { if (!dead) setLiveBusy(false); }
     })();
@@ -373,12 +371,12 @@ export default function VSM() {
           .select('session_id, mat_no, status, qty, qty_ok, qty_actual, qty_target, machine_no, opened_at, confirmed_at')
           .in('session_id', ids),
         supabaseDR.from('downtime_logs')
-          .select('session_id, machine_no, description, started_at, ended_at, duration_min, created_at, dr_downtime_types(name_th, category)')
+          .select('session_id, machine_no, description, started_at, ended_at, duration_min, created_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)')
           .in('session_id', ids),
         // excl_from_q ต้อง join มาด้วย ไม่งั้นงานทดลองตกหล่นเงียบ (กฎ %Q)
         supabaseDR.from('defect_logs')
           // prod_orders(mat_no) = ไว้ชี้ CT ของ NG ตอนบวกเข้าตัวเศษ %P (ngByMatFrom)
-          .select(`session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
+          .select(`session_id, qty_ng, qty_suspect, is_trial, prod_orders(mat_no), excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
           .in('session_id', ids),
       ]);
       if (o.error || d.error || f.error) partial = true;
@@ -448,7 +446,7 @@ export default function VSM() {
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setMapMeta(data);
-    toast.success('บันทึกใบ VSM แล้ว');
+    toast.success(tr("บันทึกใบ VSM แล้ว"));
     loadSaved();
   }, [model, rawRef, matNo, state, monthKey, overrides, mapMeta, fullName, loadSaved]);
 
@@ -464,7 +462,7 @@ export default function VSM() {
     setA3(data.data?.a3 || {});
     setRawRef(null);                 // snapshot — ต้องกด "สร้างร่างใหม่" ถึงจะดึงข้อมูลสดอีกรอบ
     setShowLoad(false);
-    toast.info('เปิดใบที่บันทึกไว้ (ตัวเลขเป็น snapshot ตอนบันทึก)');
+    toast.info(tr("เปิดใบที่บันทึกไว้ (ตัวเลขเป็น snapshot ตอนบันทึก)"));
   }, []);
 
   // ผังที่พิมพ์ = clone SVG ตัวจริงบนจอ (ชุดสีสว่างที่ render ซ่อนไว้) ห้ามวาด layout ใหม่ในตัวพิมพ์
@@ -482,9 +480,9 @@ export default function VSM() {
   const doPrint = useCallback(async (kind) => {
     if (!model) return;
     const payload = printPayload();
-    if (!payload) { toast.error('ยังไม่มีผังให้พิมพ์'); return; }
+    if (!payload) { toast.error(tr("ยังไม่มีผังให้พิมพ์")); return; }
     const ok = await (kind === 'a3' ? printVsmA3(payload) : printVsm(payload));
-    if (!ok) toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน"));
   }, [model, printPayload]);
 
   /* ── UI ─────────────────────────────────────────────────────────────────── */
@@ -498,57 +496,57 @@ export default function VSM() {
   // UI-STANDARD 2026-09-24 — วางใน <FilterBar> (select ไม่ยืดเต็มแถวอีก · ขนาดจาก token)
   const fgPicker = (
     <>
-      <span className="filter-label">สินค้าสำเร็จรูป (FG · เบอร์ 1)</span>
+      <span className="filter-label">{tr('สินค้าสำเร็จรูป (FG · เบอร์ 1)')}</span>
       <ProductSelect value={matNo} products={fgOptions} onChange={({ mat_no }) => setMatNo(mat_no || '')}
-        placeholder="— ค้น MAT / ชื่อ / P/N เพื่อเลือกสินค้า —" style={{ flex: 1, minWidth: 240 }} />
+        placeholder={tr('— ค้น MAT / ชื่อ / P/N เพื่อเลือกสินค้า —')} style={{ flex: 1, minWidth: 240 }} />
     </>
   );
 
   return (
     <Page width="full">
-      <PageHeader title="แผนผังสายธารคุณค่า (Value Stream Map)" icon="🗺️"
+      <PageHeader title={tr('แผนผังสายธารคุณค่า (Value Stream Map)')} icon="🗺️"
         sub={tab === 'live'
-          ? 'มุมมองสด: สถานะไลน์ · OEE กะปัจจุบัน · คงคลัง ▲ ปัจจุบัน — ไม่ใช่เอกสารทางการ'
-          : 'เลือกสินค้าสำเร็จรูป → ระบบดึง CT · %OEE · C/O · LOT · คงคลัง · TT จากข้อมูลจริงมาสร้างผังให้'}
+          ? tr("มุมมองสด: สถานะไลน์ · OEE กะปัจจุบัน · คงคลัง ▲ ปัจจุบัน — ไม่ใช่เอกสารทางการ")
+          : tr("เลือกสินค้าสำเร็จรูป → ระบบดึง CT · %OEE · C/O · LOT · คงคลัง · TT จากข้อมูลจริงมาสร้างผังให้")}
         tabs={TABS} tab={tab} onTab={setTab} />
 
-      <ReadOnlyNote show={!canManage} role={role} what="สร้าง/แก้ใบ VSM"
-        permKey="vsm:manage" hint="ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ" />
+      <ReadOnlyNote show={!canManage} role={role} what={tr("สร้าง/แก้ใบ VSM")}
+        permKey="vsm:manage" hint={tr('ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ')} />
 
       {tab === 'doc' && <>
       {/* ── แถบควบคุม ── */}
       <FilterBar style={{ marginBottom: 14 }}>
         {fgPicker}
-        <span className="filter-label">เดือนข้อมูล</span>
+        <span className="filter-label">{tr('เดือนข้อมูล')}</span>
         <input type="month" value={monthKey} onChange={e => setMonthKey(e.target.value)} />
-        <span className="filter-label">สถานะผัง</span>
+        <span className="filter-label">{tr('สถานะผัง')}</span>
         <select value={state} onChange={e => setState(e.target.value)}>
-          {STATES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+          {STATES.map(s => <option key={s.key} value={s.key}>{tr(s.label)}</option>)}
         </select>
         <span className="spacer" />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button onClick={() => generate(false)} disabled={!matNo || busy} style={btn('var(--accent)', { opacity: (!matNo || busy) ? 0.5 : 1 })}>
-            {busy ? 'กำลังดึง…' : 'สร้างร่างจากข้อมูลจริง'}
+            {busy ? tr('กำลังดึง…') : tr('สร้างร่างจากข้อมูลจริง')}
           </button>
           {model && rawRef && (
-            <button onClick={() => generate(true)} disabled={busy} style={btn('var(--bg3)', { color: 'var(--text)' })}>ดึงข้อมูลใหม่</button>
+            <button onClick={() => generate(true)} disabled={busy} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ดึงข้อมูลใหม่')}</button>
           )}
-          {model && canManage && <button onClick={save} disabled={busy} style={btn('var(--blue)', { color: '#fff' })}>บันทึก</button>}
+          {model && canManage && <button onClick={save} disabled={busy} style={btn('var(--blue)', { color: '#fff' })}>{tr('บันทึก')}</button>}
           {model && <button onClick={() => doPrint('a3')} style={btn('var(--amber)')}>A3 Report (Toyota)</button>}
-          {model && <button onClick={() => doPrint('sheet')} style={btn('var(--bg3)', { color: 'var(--text)' })}>ใบ VSM</button>}
-          {model && <button onClick={() => setShowA3(v => !v)} style={btn('var(--bg3)', { color: 'var(--text)' })}>เนื้อหา A3</button>}
-          <button onClick={() => setShowLoad(v => !v)} style={btn('var(--bg3)', { color: 'var(--text)' })}>ใบที่บันทึกไว้ ({savedVisible.length})</button>
+          {model && <button onClick={() => doPrint('sheet')} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ใบ VSM')}</button>}
+          {model && <button onClick={() => setShowA3(v => !v)} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('เนื้อหา A3')}</button>}
+          <button onClick={() => setShowLoad(v => !v)} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ใบที่บันทึกไว้ (')}{savedVisible.length})</button>
         </div>
       </FilterBar>
 
       {showLoad && (
         <div style={{ ...S.card, marginBottom: 14, maxHeight: 260, overflowY: 'auto' }}>
           {!savedVisible.length && <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {savedHidden ? 'ไม่มีใบของไลน์ในขอบเขตของคุณ' : 'ยังไม่มีใบที่บันทึกไว้'}
+            {savedHidden ? tr("ไม่มีใบของไลน์ในขอบเขตของคุณ") : tr("ยังไม่มีใบที่บันทึกไว้")}
           </div>}
           {savedHidden > 0 && (
             <div style={{ fontSize: 12, color: 'var(--muted)', padding: '4px 8px' }}>
-              🔭 แสดงเฉพาะใบของไลน์ในขอบเขตของคุณ · ซ่อนใบของไลน์อื่น {savedHidden} ใบ
+              🔭 {tr("แสดงเฉพาะใบของไลน์ในขอบเขตของคุณ · ซ่อนใบของไลน์อื่น")} {savedHidden} {tr("ใบ")}
             </div>
           )}
           {savedVisible.map(m => (
@@ -566,35 +564,35 @@ export default function VSM() {
 
       {!model && (
         <div style={{ ...S.card, textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 14 }}>
-          เลือกสินค้าสำเร็จรูปแล้วกด <b style={{ color: 'var(--text)' }}>⚡ สร้างร่างจากข้อมูลจริง</b>
-          <InfoMore label="ลำดับกระบวนการมาจากไหน" size={11.5} style={{ marginTop: 8 }}>
-            ลำดับกระบวนการ (ปั๊ม → ประกอบ → …) ตั้งที่ <b>Product Master → 🔀 Routing</b> —
-            ยังไม่ได้ตั้ง ระบบจะใช้ไลน์เดียวจาก Product Master ไปก่อนแล้วเตือนไว้
+          {tr("เลือกสินค้าสำเร็จรูปแล้วกด")} <b style={{ color: 'var(--text)' }}>{tr('⚡ สร้างร่างจากข้อมูลจริง')}</b>
+          <InfoMore label={tr('ลำดับกระบวนการมาจากไหน')} size={11.5} style={{ marginTop: 8 }}>
+            {tr("ลำดับกระบวนการ (ปั๊ม → ประกอบ → …) ตั้งที่")} <b>Product Master → 🔀 Routing</b> —
+            {tr("ยังไม่ได้ตั้ง ระบบจะใช้ไลน์เดียวจาก Product Master ไปก่อนแล้วเตือนไว้")}
           </InfoMore>
         </div>
       )}
 
       {model && showA3 && (
         <div style={{ ...S.card, marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>✍️ เนื้อหา A3 Report (Toyota / Denso)</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('✍️ เนื้อหา A3 Report (Toyota / Denso)')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
-            ช่อง <b>② สภาพปัจจุบัน</b> ระบบสรุปข้อเท็จจริง + ผัง VSM ให้เอง — ที่เหลือเป็นการวิเคราะห์ของคน ระบบไม่เดาให้
+            {tr("ช่อง")} <b>{tr('② สภาพปัจจุบัน')}</b> {tr("ระบบสรุปข้อเท็จจริง + ผัง VSM ให้เอง — ที่เหลือเป็นการวิเคราะห์ของคน ระบบไม่เดาให้")}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, alignContent: 'start' }}>
             {[
-              ['title', 'หัวเรื่อง A3', 'เช่น ลด Lead time สาย REINF ASY BDY SD RR', 2],
-              ['background', '① ความเป็นมา / เหตุผลที่ต้องทำ', 'ทำไมต้องทำเรื่องนี้ · กระทบใคร · เกี่ยวกับนโยบายอะไร', 4],
-              ['target', '③ เป้าหมาย (วัดได้)', 'เช่น ลด PLT จาก 81 → 60 วัน ภายใน ธ.ค.', 3],
-              ['rootCause', '④ วิเคราะห์สาเหตุราก (5 Why / ก้างปลา)', 'ทำไม → ทำไม → ทำไม …', 4],
-              ['countermeasures', '⑤ มาตรการแก้ไข', 'จะแก้ที่จุดไหน ด้วยวิธีอะไร', 4],
-              ['followup', '⑦ ติดตามผล', 'วัดผลเมื่อไหร่ ด้วยตัวชี้วัดอะไร ใครตรวจ', 3],
+              ['title', tr("หัวเรื่อง A3"), tr("เช่น ลด Lead time สาย REINF ASY BDY SD RR"), 2],
+              ['background', tr("① ความเป็นมา / เหตุผลที่ต้องทำ"), tr("ทำไมต้องทำเรื่องนี้ · กระทบใคร · เกี่ยวกับนโยบายอะไร"), 4],
+              ['target', tr("③ เป้าหมาย (วัดได้)"), tr("เช่น ลด PLT จาก 81 → 60 วัน ภายใน ธ.ค."), 3],
+              ['rootCause', tr("④ วิเคราะห์สาเหตุราก (5 Why / ก้างปลา)"), tr("ทำไม → ทำไม → ทำไม …"), 4],
+              ['countermeasures', tr("⑤ มาตรการแก้ไข"), tr("จะแก้ที่จุดไหน ด้วยวิธีอะไร"), 4],
+              ['followup', tr("⑦ ติดตามผล"), tr("วัดผลเมื่อไหร่ ด้วยตัวชี้วัดอะไร ใครตรวจ"), 3],
             ].map(([k, label, ph, rows]) => (
               <div key={k} style={{ gridColumn: k === 'title' ? '1 / -1' : undefined }}>
                 <label style={{ fontSize: 11.5, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{label}</label>
                 <textarea rows={rows} value={a3[k] || ''} onChange={e => setA3(v => ({ ...v, [k]: e.target.value }))}
                   placeholder={ph}
                   style={{ width: '100%', fontSize: 12.5, padding: '7px 10px', borderRadius: 'var(--ctl-r)', resize: 'vertical',
-                    border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontFamily: 'var(--font-body)' }} />
+                    border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontFamily: 'var(--font-body)' }} />
               </div>
             ))}
           </div>
@@ -602,28 +600,28 @@ export default function VSM() {
           {/* ⑥ แผนดำเนินการ */}
           <div style={{ marginTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>⑥ แผนดำเนินการ (ใคร / อะไร / เมื่อไหร่)</label>
+              <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('⑥ แผนดำเนินการ (ใคร / อะไร / เมื่อไหร่)')}</label>
               <button onClick={() => setA3(v => ({ ...v, plan: [...(v.plan || []), { what: '', who: '', when: '', status: '' }] }))}
-                style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', cursor: 'pointer', fontSize: 12 }}>
-                + เพิ่มแถว
+                style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12 }}>
+                + {tr("เพิ่มแถว")}
               </button>
             </div>
             {(a3.plan || []).map((r, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 140px 120px 110px 32px', gap: 6, marginBottom: 5 }}>
-                {[['what', 'สิ่งที่ต้องทำ'], ['who', 'ผู้รับผิดชอบ'], ['when', 'กำหนดเสร็จ'], ['status', 'สถานะ']].map(([f, ph]) => (
+                {[['what', tr("สิ่งที่ต้องทำ")], ['who', tr("ผู้รับผิดชอบ")], ['when', tr("กำหนดเสร็จ")], ['status', tr("สถานะ")]].map(([f, ph]) => (
                   f === 'who'
                     // ผู้รับผิดชอบเลือกจากทะเบียนคน — พิมพ์เองได้ (เจ้าของแผน A3 เป็นชื่อทีมได้) (2026-09-07)
-                    ? <PersonSelect key={f} value={r.who || ''} placeholder={ph} allowFree freeHint="ระบุเป็นชื่อทีมได้"
+                    ? <PersonSelect key={f} value={r.who || ''} placeholder={ph} allowFree freeHint={tr("ระบุเป็นชื่อทีมได้")}
                         onChange={({ name }) => setA3(v => ({ ...v, plan: v.plan.map((x, j) => j === i ? { ...x, who: name } : x) }))}
                         inputStyle={{ fontSize: 12, padding: '5px 26px 5px 8px', borderRadius: 5, background: 'var(--bg2)' }} />
                     : <input key={f} value={r[f] || ''} placeholder={ph}
                         onChange={e => setA3(v => ({ ...v, plan: v.plan.map((x, j) => j === i ? { ...x, [f]: e.target.value } : x) }))}
-                        style={{ fontSize: 12, padding: '5px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)' }} />
+                        style={{ fontSize: 12, padding: '5px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
                 ))}
-                <DeleteButton onClick={() => setA3(v => ({ ...v, plan: v.plan.filter((_, j) => j !== i) }))} title="ลบ" />
+                <DeleteButton onClick={() => setA3(v => ({ ...v, plan: v.plan.filter((_, j) => j !== i) }))} title={tr('ลบ')} />
               </div>
             ))}
-            {!(a3.plan || []).length && <div style={{ fontSize: 12, color: 'var(--muted)' }}>ยังไม่มีแถว — กด "+ เพิ่มแถว"</div>}
+            {!(a3.plan || []).length && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr("ยังไม่มีแถว — กด \"+ เพิ่มแถว")}"</div>}
           </div>
         </div>
       )}
@@ -634,7 +632,7 @@ export default function VSM() {
         {loadWarn && (
           <div style={{ ...S.card, marginBottom: 12, padding: '10px 14px', border: '1px solid var(--amber)', background: 'var(--amber-dim)' }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--amber)' }}>⚠️ {loadWarn}</div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 3 }}>ลองกด "↻ ดึงข้อมูลใหม่" อีกครั้ง — ถ้ายังขึ้นซ้ำให้แจ้งผู้ดูแลระบบ</div>
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 3 }}>{tr("ลองกด \"↻ ดึงข้อมูลใหม่\" อีกครั้ง — ถ้ายังขึ้นซ้ำให้แจ้งผู้ดูแลระบบ")}</div>
           </div>
         )}
         {/* ── 📋 worklist "ข้อมูลที่ VSM ยังขาด" (คำขอ user 2026-08-20 หลัง audit) ──
@@ -645,10 +643,10 @@ export default function VSM() {
           return (
             <div style={{ ...S.card, marginBottom: 12, padding: '10px 14px' }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: gaps.length ? 8 : 0 }}>
-                ข้อมูลที่ VSM ยังขาด{gaps.length ? ` · ${gaps.length} รายการ` : ''}
-                {gaps.length > 0 && <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)' }}> — กดปุ่มท้ายรายการเพื่อไปลงข้อมูลที่ต้นทาง</span>}
+                {tr("ข้อมูลที่ VSM ยังขาด")}{gaps.length ? ` · ${gaps.length} ${tr("รายการ")}` : ''}
+                {gaps.length > 0 && <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)' }}> {tr('— กดปุ่มท้ายรายการเพื่อไปลงข้อมูลที่ต้นทาง')}</span>}
               </div>
-              {!gaps.length && <div style={{ fontSize: 12.5, color: 'var(--accent)', marginTop: 6 }}>✅ ข้อมูลครบทุกช่องของใบนี้แล้ว</div>}
+              {!gaps.length && <div style={{ fontSize: 12.5, color: 'var(--accent)', marginTop: 6 }}>{tr('✅ ข้อมูลครบทุกช่องของใบนี้แล้ว')}</div>}
               <div style={{ display: 'grid', gap: 6 }}>
                 {gaps.map((g, i) => {
                   const st = WARN_STYLE[g.level] || WARN_STYLE.info;
@@ -659,10 +657,10 @@ export default function VSM() {
                         {g.actions.map((a, j) => a.to ? (
                           <Link key={j} to={a.to}
                             style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '3px 10px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                            {a.label} →
+                            {tr(a.label)} →
                           </Link>
                         ) : (
-                          <span key={j} style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{a.label}</span>
+                          <span key={j} style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{tr(a.label)}</span>
                         ))}
                       </span>
                     </div>
@@ -680,15 +678,15 @@ export default function VSM() {
 
         {/* ── ตารางแก้ค่า ── */}
         <div style={{ ...S.card, marginBottom: 14, overflowX: 'auto' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>ปรับค่าในกล่องกระบวนการ</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ปรับค่าในกล่องกระบวนการ')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
-            ช่องว่าง = ใช้ค่าที่ระบบคำนวณให้ · กรอกทับเมื่อค่าจริงไม่ตรง ·
-            <b style={{ color: 'var(--amber)' }}> คงคลังระหว่างทาง (WIP) ระบบไม่ได้เก็บ ต้องกรอกเอง</b>
+            {tr("ช่องว่าง = ใช้ค่าที่ระบบคำนวณให้ · กรอกทับเมื่อค่าจริงไม่ตรง")} ·
+            <b style={{ color: 'var(--amber)' }}> {tr('คงคลังระหว่างทาง (WIP) ระบบไม่ได้เก็บ ต้องกรอกเอง')}</b>
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
             <thead><tr style={{ background: 'var(--bg2)' }}>
-              {['ขั้น', 'กระบวนการ', 'ไลน์', 'C/T (sec)', 'C/O (sec)', '%OEE', 'LOT', 'คน', 'คงคลังหลังขั้นนี้ (pcs)'].map(h =>
-                <th key={h} style={{ padding: '7px 8px', fontSize: 11.5, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}
+              {[tr("ขั้น"), tr("กระบวนการ"), tr("ไลน์"), 'C/T (sec)', 'C/O (sec)', '%OEE', 'LOT', tr("คน"), tr("คงคลังหลังขั้นนี้ (pcs)")].map(h =>
+                <th key={h} style={{ padding: '7px 8px', fontSize: 11.5, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>{tr(h)}</th>)}
             </tr></thead>
             <tbody>
               {model.chain.map((b, i) => {
@@ -697,9 +695,9 @@ export default function VSM() {
                   <td style={{ padding: '4px 6px', borderTop: '1px solid var(--border)' }}>
                     <input value={ov[field] ?? ''} onChange={e => setOv(b.key, field, e.target.value)}
                       placeholder={val == null ? '—' : String(Math.round(val * 10) / 10)}
-                      title={src ? `ค่าที่ระบบคำนวณ: ${val ?? '—'} (จาก ${src})` : 'ระบบไม่มีข้อมูล'}
+                      title={src ? `${tr("ค่าที่ระบบคำนวณ")}: ${val ?? '—'} (${tr("จาก")} ${src})` : tr("ระบบไม่มีข้อมูล")}
                       style={{
-                        width: 82, fontSize: 12, padding: '4px 6px', borderRadius: 'var(--ctl-r)', background: 'var(--bg2)', color: 'var(--text)',
+                        width: 82, fontSize: 12, padding: '4px 6px', borderRadius: 'var(--ctl-r)', background: 'var(--bg2-surf)', color: 'var(--text)',
                         border: `1px solid ${val == null && !ov[field] ? 'var(--amber)' : 'var(--border)'}`,
                       }} />
                   </td>
@@ -708,8 +706,8 @@ export default function VSM() {
                 return <tr key={b.key}>
                   <td style={{ padding: '6px 8px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)' }}>{i + 1}</td>
                   <td style={{ padding: '6px 8px', fontSize: 12.5, fontWeight: 700, color: 'var(--text)', borderTop: '1px solid var(--border)' }}>
-                    {b.name}{b.isOutsourced && <span style={{ color: 'var(--blue)', fontWeight: 400 }}> · จ้างนอก</span>}
-                    {b.isFallback && <span style={{ color: 'var(--red)', fontWeight: 400, fontSize: 11 }}> · ยังไม่ลง routing</span>}
+                    {b.name}{b.isOutsourced && <span style={{ color: 'var(--blue)', fontWeight: 400 }}> {tr('· จ้างนอก')}</span>}
+                    {b.isFallback && <span style={{ color: 'var(--red)', fontWeight: 400, fontSize: 11 }}> {tr('· ยังไม่ลง routing')}</span>}
                   </td>
                   <td style={{ padding: '6px 8px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)' }}>{b.line || '—'}</td>
                   {cell('ct_sec', b.ct, b.ctSrc)}
@@ -718,7 +716,7 @@ export default function VSM() {
                   {cell('lot_size', b.lotSize, b.lotSrc)}
                   {cell('operators', b.operators, b.opSrc)}
                   <td style={{ padding: '4px 6px', borderTop: '1px solid var(--border)' }}>
-                    {isLast ? <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>ใช้ยอด FG Warehouse</span> : cell('wip_qty', b.wipQty, b.wipQty != null ? 'routing' : null)}
+                    {isLast ? <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ใช้ยอด FG Warehouse')}</span> : cell('wip_qty', b.wipQty, b.wipQty != null ? 'routing' : null)}
                   </td>
                 </tr>;
               })}
@@ -728,45 +726,45 @@ export default function VSM() {
 
         {/* ── ข้อมูลที่ระบบไม่มี ต้องกรอกเอง ── */}
         <div style={{ ...S.card, marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>รอบส่ง (ระบบยังไม่เก็บ — กรอกเอง)</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('รอบส่ง (ระบบยังไม่เก็บ — กรอกเอง)')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
-            รูปแบบตามใบเดิมของบริษัท เช่น <b>7:1:1</b> (ผู้ส่งมอบ) · <b>1:4:2</b> (ลูกค้า)
+            {tr("รูปแบบตามใบเดิมของบริษัท เช่น")} <b>7:1:1</b> {tr('(ผู้ส่งมอบ) ·')} <b>1:4:2</b> ({tr("ลูกค้า")})
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, alignContent: 'start' }}>
             <div>
               <label style={{ fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
-                ลูกค้า — {model.customer.name || model.header.customer || 'ไม่ระบุ'}
+                {tr('ลูกค้า —')} {model.customer.name || model.header.customer || tr("ไม่ระบุ")}
               </label>
               <input value={overrides.__customer_pattern || ''} onChange={e => setTopOv('__customer_pattern', e.target.value)}
-                placeholder={model.customer.roundsPerDay ? `ระบบเห็น ${model.customer.roundsPerDay} รอบ/วัน` : 'เช่น 1:4:2'}
-                style={{ width: '100%', fontSize: 12.5, padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)' }} />
+                placeholder={model.customer.roundsPerDay ? `${tr("ระบบเห็น")} ${model.customer.roundsPerDay} ${tr("รอบ/วัน")}` : tr("เช่น 1:4:2")}
+                style={{ width: '100%', fontSize: 12.5, padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
             </div>
             {model.suppliers.map(sp => (
               <div key={sp.matNo}>
                 <label style={{ fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
-                  {sp.supplier || 'ยังไม่ระบุผู้ส่งมอบ'} · {sp.matNo}
+                  {sp.supplier || tr("ยังไม่ระบุผู้ส่งมอบ")} · {sp.matNo}
                 </label>
                 <input value={(overrides.__supplier_pattern || {})[sp.matNo] || ''} onChange={e => setSupPattern(sp.matNo, e.target.value)}
-                  placeholder="เช่น 7:1:1"
-                  style={{ width: '100%', fontSize: 12.5, padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)' }} />
+                  placeholder={tr('เช่น 7:1:1')}
+                  style={{ width: '100%', fontSize: 12.5, padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
               </div>
             ))}
-            {!model.suppliers.length && <div style={{ fontSize: 12, color: 'var(--muted)' }}>BOM ของสินค้านี้ยังไม่มีพาร์ทซื้อนอก</div>}
+            {!model.suppliers.length && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('BOM ของสินค้านี้ยังไม่มีพาร์ทซื้อนอก')}</div>}
           </div>
         </div>
 
         {/* ── สรุป + สัญลักษณ์ ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 380px) 1fr', gap: 14, alignItems: 'start', marginBottom: 14 }}>
           <div style={S.card}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>สรุปสายธาร</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr('สรุปสายธาร')}</div>
             {[
-              ['PLT (Production Lead Time)', model.totals.pltDays == null ? '—' : `${model.totals.pltDays} วัน`],
+              ['PLT (Production Lead Time)', model.totals.pltDays == null ? '—' : `${model.totals.pltDays} ${tr("วัน")}`],
               ['PT (Processing Time)', fmtMinSec(model.totals.ptSec) || '—'],
               // MCT = headline ของใบจริง TSAT (skill: vsm-tsat-reference)
               ['MCT (PLT + PT)', fmtMct(model.totals.pltDays, model.totals.ptSec) || '—'],
               ['%VA (Value Added)', model.totals.vaPct == null ? '—' : `${model.totals.vaPct}%`],
               ['Takt Time', model.info.ttSec == null ? '—' : `${model.info.ttSec} sec`],
-              ['Available Time', model.info.atSec == null ? '—' : `${model.info.atSec.toLocaleString('th-TH')} sec/วัน`],
+              ['Available Time', model.info.atSec == null ? '—' : `${model.info.atSec.toLocaleString(dateLocale())} sec/${tr("วัน")}`],
             ].map(([k, v]) => (
               <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12.5 }}>
                 <span style={{ color: 'var(--muted)' }}>{k}</span>
@@ -774,8 +772,8 @@ export default function VSM() {
               </div>
             ))}
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
-              %VA = VA ÷ (VA + NVA) × 100 &nbsp;โดย NVA = PLT × A/T
-              <br />(สูตรเดียวกับใบ VSM กระดาษของบริษัท)
+              {tr("%VA = VA ÷ (VA + NVA) × 100  โดย NVA = PLT × A/T")}
+              <br />({tr("สูตรเดียวกับใบ VSM กระดาษของบริษัท")})
             </div>
           </div>
           <div data-legend><VsmLegend palette={palette} /></div>
@@ -793,46 +791,46 @@ export default function VSM() {
         // แปลผล OEE สดต่อกล่อง — "ประเมินไม่ได้" ต้องบอกเหตุผล ห้ามโชว์ 0 (กฎ null + เหตุผล)
         const liveOeeOf = lv => {
           if (!lv || lv.status === 'unknown') return { v: null, note: lv?.reason || '—' };
-          if (lv.status === 'idle') return { v: null, note: 'ยังไม่เปิดกะวันนี้' };
-          if (lv.status === 'closed') return { v: lv.closedOee, note: 'กะปิดแล้ว · ค่าที่ stamp' };
-          if (!lv.live) return { v: null, note: 'ยังประเมินไม่ได้ — กะต้องเปิดเกิน 10 นาที (และกะต้องมีเวลาเริ่ม)' };
-          if (lv.live.noOutput) return { v: null, note: `ยังไม่ผลิตชิ้นแรก · A ${lv.live.A}%` };
-          if (lv.live.noCt) return { v: null, note: `ชิ้นงานยังไม่ตั้ง CT — ประเมิน P ไม่ได้ · A ${lv.live.A}%` };
+          if (lv.status === 'idle') return { v: null, note: tr("ยังไม่เปิดกะวันนี้") };
+          if (lv.status === 'closed') return { v: lv.closedOee, note: tr("กะปิดแล้ว · ค่าที่ stamp") };
+          if (!lv.live) return { v: null, note: tr("ยังประเมินไม่ได้ — กะต้องเปิดเกิน 10 นาที (และกะต้องมีเวลาเริ่ม)") };
+          if (lv.live.noOutput) return { v: null, note: `${tr("ยังไม่ผลิตชิ้นแรก")} · A ${lv.live.A}%` };
+          if (lv.live.noCt) return { v: null, note: `${tr("ชิ้นงานยังไม่ตั้ง CT — ประเมิน P ไม่ได้")} · A ${lv.live.A}%` };
           return {
             v: lv.live.oee,
             note: `A ${lv.live.A} · P ${lv.live.P} · Q ${lv.live.Q}`
-              + (lv.live.qtyNoCt ? ' · ⚠CT ไม่ครบ' : '') + (lv.live.pOver ? ' · ⚠%P ตัน' : ''),
+              + (lv.live.qtyNoCt ? tr(" · ⚠CT ไม่ครบ") : '') + (lv.live.pOver ? tr(" · ⚠%P ตัน") : ''),
           };
         };
         return <>
           <FilterBar style={{ marginBottom: 14 }}>
             {fgPicker}
             <div style={{ flex: '2 1 280px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>
-              ค่ามาตรฐานในกล่อง (C/T · C/O · %OEE · A/T) = ค่าเฉลี่ย<b style={{ color: 'var(--text)' }}>เดือนนี้</b> ·
-              สถานะไลน์ / ยอดวันนี้ / คงคลัง ▲ = <b style={{ color: 'var(--accent)' }}>สด</b><br />
-              มุมมองนี้<b>ไม่บันทึก/ไม่พิมพ์</b> — เอกสาร VSM ทางการ (snapshot) อยู่แท็บ 📋
+              {tr("ค่ามาตรฐานในกล่อง (C/T · C/O · %OEE · A/T) = ค่าเฉลี่ย")}<b style={{ color: 'var(--text)' }}>{tr('เดือนนี้')}</b> ·
+              {tr("สถานะไลน์ / ยอดวันนี้ / คงคลัง")} ▲ = <b style={{ color: 'var(--accent)' }}>{tr('สด')}</b><br />
+              {tr("มุมมองนี้")}<b>{tr('ไม่บันทึก/ไม่พิมพ์')}</b> — {tr("เอกสาร VSM ทางการ (snapshot) อยู่แท็บ")} 📋
             </div>
-            {liveRaw && <button onClick={loadLive} style={btn('var(--bg3)', { color: 'var(--text)' })}>รีเฟรชตอนนี้</button>}
+            {liveRaw && <button onClick={loadLive} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('รีเฟรชตอนนี้')}</button>}
           </FilterBar>
 
           {!matNo && (
             <div style={{ ...S.card, textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 14 }}>
-              เลือกสินค้าสำเร็จรูปก่อน — ระบบจะกางสายธารแล้วตามสถานะสดให้เอง
+              {tr("เลือกสินค้าสำเร็จรูปก่อน — ระบบจะกางสายธารแล้วตามสถานะสดให้เอง")}
             </div>
           )}
           {matNo && liveBusy && !liveModel && (
-            <div style={{ ...S.card, textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>⏳ กำลังโหลดโครงสายธาร…</div>
+            <div style={{ ...S.card, textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{tr('⏳ กำลังโหลดโครงสายธาร…')}</div>
           )}
           {/* โหลดโครงพลาด (เน็ตสะดุด ฯลฯ) — ห้ามจอว่างตัน ต้องมีปุ่มลองใหม่ */}
           {matNo && !liveBusy && !liveModel && liveErr && (
             <div style={{ ...S.card, textAlign: 'center', padding: 30 }}>
               <div style={{ fontSize: 13.5, color: 'var(--red)', fontWeight: 700, marginBottom: 6 }}>
-                ⛔ โหลดโครงสายธารไม่สำเร็จ
+                ⛔ {tr("โหลดโครงสายธารไม่สำเร็จ")}
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-                {liveErr} — มักเป็นสัญญาณเน็ตสะดุดชั่วคราว ลองใหม่ได้เลย
+                {liveErr} — {tr("มักเป็นสัญญาณเน็ตสะดุดชั่วคราว ลองใหม่ได้เลย")}
               </div>
-              <button onClick={() => setLiveTick(t => t + 1)} style={btn('var(--accent)')}>ลองใหม่</button>
+              <button onClick={() => setLiveTick(t => t + 1)} style={btn('var(--accent)')}>{tr('ลองใหม่')}</button>
             </div>
           )}
 
@@ -845,35 +843,35 @@ export default function VSM() {
               }}>
                 {/* จุดสถานะ live = นิ่ง+เรืองแสง ห้ามกระพริบ (Andon สงวนกระพริบให้แดง) */}
                 <span style={{ width: 8, height: 8, borderRadius: 'var(--r-pill)', background: 'var(--green)', boxShadow: '0 0 6px var(--green)' }} />
-                REALTIME · อัปเดต {liveData?.at ? new Date(liveData.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
-                <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· วันงาน {liveData?.workDate || getWorkDate()}</span>
+                REALTIME · {tr("อัปเดต")} {liveData?.at ? new Date(liveData.at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
+                <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('· วันงาน')} {liveData?.workDate || getWorkDate()}</span>
               </span>
               {liveData?.partial && (
                 <span style={{ fontSize: 12, fontWeight: 700, padding: '5px 12px', borderRadius: 'var(--r-pill)', background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber)' }}>
-                  ⚠ โหลดข้อมูลสดไม่ครบ — ตัวเลขบางส่วนอาจขาด (จะลองใหม่รอบถัดไป)
+                  ⚠ {tr("โหลดข้อมูลสดไม่ครบ — ตัวเลขบางส่วนอาจขาด (จะลองใหม่รอบถัดไป")})
                 </span>
               )}
               {chips.map(([k, nn]) => (
                 <span key={k} className={k === 'down' && nn > 0 ? 'dt-alarm-blink' : undefined}
                   style={{
                     fontSize: 12, fontWeight: 700, padding: '5px 12px', borderRadius: 'var(--r-pill)',
-                    background: 'var(--bg3)', border: '1px solid var(--border)',
+                    background: 'var(--bg3-surf)', border: '1px solid var(--border)',
                     // dt-alarm-blink ทาพื้นแดง — ตัวอักษรต้องขาว ไม่งั้นแดงบนแดงอ่านไม่ออก
                     color: k === 'down' && nn > 0 ? '#fff' : nn > 0 ? LIVE_STATUS[k].color : 'var(--muted)',
                   }}>
-                  {LIVE_STATUS[k].label} · {nn} ไลน์
+                  {tr(LIVE_STATUS[k].label)} · {nn} {tr("ไลน์")}
                 </span>
               ))}
               {(liveData?.summary?.plannedOpen || 0) > 0 && (
-                <span style={{ fontSize: 12, padding: '5px 12px', borderRadius: 'var(--r-pill)', background: 'var(--bg3)', color: 'var(--muted)', border: '1px solid var(--border)' }}>
-                  หยุดตามแผนค้าง {liveData.summary.plannedOpen} รายการ (ไม่นับเป็น Andon)
+                <span style={{ fontSize: 12, padding: '5px 12px', borderRadius: 'var(--r-pill)', background: 'var(--bg3-surf)', color: 'var(--muted)', border: '1px solid var(--border)' }}>
+                  {tr("หยุดตามแผนค้าง")} {liveData.summary.plannedOpen} {tr("รายการ (ไม่นับเป็น")} Andon)
                 </span>
               )}
               {/* แถวเปิดค้างในกะที่ปิดไปแล้ว = คนลืมปิดรายการ — ไม่ใช่ Andon (กฎ dtOpenKind) แต่ห้ามซ่อน */}
               {(liveData?.summary?.forgottenDt || 0) > 0 && (
-                <span title="กะปิดไปแล้วแต่รายการ Downtime ยังไม่ถูกปิด — นาทีที่หยุดไม่ได้ถูกหักใน %A ของกะนั้น"
-                  style={{ fontSize: 12, padding: '5px 12px', borderRadius: 'var(--r-pill)', background: 'var(--bg3)', color: 'var(--amber)', border: '1px solid var(--border)', fontWeight: 700 }}>
-                  ⚠️ ไม่ได้ปิดรายการ {liveData.summary.forgottenDt} ใบ (กะปิดแล้ว)
+                <span title={tr('กะปิดไปแล้วแต่รายการ Downtime ยังไม่ถูกปิด — นาทีที่หยุดไม่ได้ถูกหักใน %A ของกะนั้น')}
+                  style={{ fontSize: 12, padding: '5px 12px', borderRadius: 'var(--r-pill)', background: 'var(--bg3-surf)', color: 'var(--amber)', border: '1px solid var(--border)', fontWeight: 700 }}>
+                  ⚠️ {tr("ไม่ได้ปิดรายการ")} {liveData.summary.forgottenDt} {tr("ใบ (กะปิดแล้ว")})
                 </span>
               )}
             </div>
@@ -881,12 +879,12 @@ export default function VSM() {
             {/* ── Downtime ค้าง (Andon) — ต้องเห็นก่อนอย่างอื่น ห้ามซ่อน ── */}
             {(liveData?.summary?.alarms || []).length > 0 && (
               <div style={{ background: 'var(--red-dim)', borderLeft: '3px solid var(--red)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 12 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--red)', marginBottom: 4 }}>Downtime ค้างในสายธารนี้</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--red)', marginBottom: 4 }}>{tr('Downtime ค้างในสายธารนี้')}</div>
                 {liveData.summary.alarms.map((a, i) => (
                   <div key={i} style={{ fontSize: 12.5, color: 'var(--text)', padding: '2px 0' }}>
-                    <b>{a.line}</b>{a.machineNo ? ` · ${a.machineNo}` : ''} — {a.typeName || 'ไม่ระบุประเภท'}
+                    <b>{a.line}</b>{a.machineNo ? ` · ${a.machineNo}` : ''} — {a.typeName || tr("ไม่ระบุประเภท")}
                     {a.description ? ` · 💬 ${a.description}` : ''}
-                    {a.openMin != null && <span style={{ color: 'var(--red)', fontWeight: 700 }}> · ค้าง {a.openMin} นาที</span>}
+                    {a.openMin != null && <span style={{ color: 'var(--red)', fontWeight: 700 }}> {tr('· ค้าง')} {a.openMin} {tr('นาที')}</span>}
                   </div>
                 ))}
               </div>
@@ -909,9 +907,8 @@ export default function VSM() {
               <VsmCanvas model={liveModel} palette={palette} live={liveData} />
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>
-              ขอบกล่องกระบวนการ: <b style={{ color: 'var(--red)' }}>แดงกระพริบ = Downtime ค้าง</b> ·
-              <b style={{ color: 'var(--green)' }}> เขียว = กำลังผลิต</b> · เส้นประจาง = ยังไม่เปิดกะวันนี้ —
-              วางเมาส์บนกล่องเพื่อดูสถานะ · ▲ คงคลัง/PLT/%VA คำนวณจากยอดคงเหลือปัจจุบัน
+              {tr("ขอบกล่องกระบวนการ")}: <b style={{ color: 'var(--red)' }}>{tr("แดงกระพริบ = Downtime ค้าง")}</b> ·
+              <b style={{ color: 'var(--green)' }}> {tr("เขียว = กำลังผลิต")}</b> · {tr("เส้นประจาง = ยังไม่เปิดกะวันนี้ — วางเมาส์บนกล่องเพื่อดูสถานะ · ▲ คงคลัง/PLT/%VA คำนวณจากยอดคงเหลือปัจจุบัน")}
             </div>
 
             {/* ── การ์ดสถานะรายขั้น (ค่าสดเต็มรูป) ── */}
@@ -928,25 +925,23 @@ export default function VSM() {
                         <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {b.line || '—'}</span>
                       </div>
                       <span className={lv?.status === 'down' ? 'dt-alarm-blink' : undefined}
-                        style={{ fontSize: 11.5, fontWeight: 700, color: lv?.status === 'down' ? '#fff' : meta.color, whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)' }}>
-                        {meta.label}
-                      </span>
+                        style={{ fontSize: 11.5, fontWeight: 700, color: lv?.status === 'down' ? '#fff' : meta.color, whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)' }}>{tr(meta.label)}</span>
                     </div>
                     <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text)' }}>
-                      <span>OEE {lv?.status === 'closed' ? 'วันนี้' : 'กะนี้ (สด)'}:{' '}
+                      <span>OEE {lv?.status === 'closed' ? tr("วันนี้") : tr("กะนี้ (สด)")}:{' '}
                         <b>{oee.v == null ? '—' : `${oee.v}%`}</b></span>
-                      <span>วันนี้: <b>{lv?.produced ?? '—'}</b>{lv?.target ? ` / ${lv.target}` : ''} ชิ้น</span>
-                      <span style={{ color: 'var(--muted)' }}>OEE เฉลี่ยเดือนนี้: {b.oeePct == null ? '—' : `${b.oeePct}%`}</span>
+                      <span>{tr('วันนี้:')} <b>{lv?.produced ?? '—'}</b>{lv?.target ? ` / ${lv.target}` : ''} {tr('ชิ้น')}</span>
+                      <span style={{ color: 'var(--muted)' }}>{tr('OEE เฉลี่ยเดือนนี้:')} {b.oeePct == null ? '—' : `${b.oeePct}%`}</span>
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{oee.note}</div>
                     {(lv?.alarms || []).map((a, j) => (
                       <div key={j} style={{ fontSize: 11.5, color: 'var(--red)' }}>
-                        {a.machineNo || 'ไม่ระบุเครื่อง'} · {a.typeName || '—'}{a.openMin != null ? ` · ค้าง ${a.openMin} นาที` : ''}
+                        {a.machineNo || tr("ไม่ระบุเครื่อง")} · {a.typeName || '—'}{a.openMin != null ? ` · ${tr("ค้าง")} ${a.openMin} ${tr("นาที")}` : ''}
                       </div>
                     ))}
                     {(lv?.plannedOpen || []).length > 0 && (
                       <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                        หยุดตามแผนค้าง {lv.plannedOpen.length} รายการ
+                        {tr("หยุดตามแผนค้าง")} {lv.plannedOpen.length} {tr("รายการ")}
                       </div>
                     )}
                   </div>
@@ -956,9 +951,9 @@ export default function VSM() {
 
             {/* ── สรุปสายธารสด ── */}
             <div style={{ ...S.card, maxWidth: 460, marginBottom: 14 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>สรุปสายธาร (จากคงคลังปัจจุบัน)</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr('สรุปสายธาร (จากคงคลังปัจจุบัน)')}</div>
               {[
-                ['PLT (Production Lead Time)', liveModel.totals.pltDays == null ? '—' : `${liveModel.totals.pltDays} วัน`],
+                ['PLT (Production Lead Time)', liveModel.totals.pltDays == null ? '—' : `${liveModel.totals.pltDays} ${tr("วัน")}`],
                 ['PT (Processing Time)', fmtMinSec(liveModel.totals.ptSec) || '—'],
                 ['MCT (PLT + PT)', fmtMct(liveModel.totals.pltDays, liveModel.totals.ptSec) || '—'],
                 ['%VA (Value Added)', liveModel.totals.vaPct == null ? '—' : `${liveModel.totals.vaPct}%`],
@@ -970,7 +965,7 @@ export default function VSM() {
                 </div>
               ))}
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
-                คงคลัง WIP กลางทางระบบยังไม่เก็บ (กรอกได้ในแท็บ 📋) — PLT สดจึงอาจต่ำกว่าความจริง
+                {tr("คงคลัง WIP กลางทางระบบยังไม่เก็บ (กรอกได้ในแท็บ 📋) — PLT สดจึงอาจต่ำกว่าความจริง")}
               </div>
             </div>
           </>}

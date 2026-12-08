@@ -7,13 +7,13 @@
    "อัพโหลด (Sales)",
    "Forecast ล่วงหน้า",
    "Order + รอบส่งงาน",
-   "เลือกไฟล์ Excel/CSV",
+   "นำเข้า EDI 862/830",
    "ฟอร์แมตไฟล์ลูกค้า"
   ]
  },
  {
   "id": "ps_monup",
-  "p": "PlannerSales",
+  "p": "PlanningHub",
   "q": "tab=monitoring",
   "marks": [
    "Monitoring (Planning)"
@@ -21,15 +21,15 @@
  },
  {
   "id": "ps_planner",
-  "p": "PlannerSales",
-  "q": "tab=planner",
+  "p": "PlanningHub",
+  "q": "tab=forecast",
   "marks": [
    "Forecast Planner"
   ]
  },
  {
   "id": "ps_kanban",
-  "p": "PlannerSales",
+  "p": "PlanningHub",
   "q": "tab=kanban",
   "marks": [
    "คำนวณ Kanban",
@@ -42,7 +42,7 @@
  },
  {
   "id": "pp_plan",
-  "p": "ProductionPlan",
+  "p": "PlanningHub",
   "q": "tab=plan",
   "marks": [
    "กำลังการผลิต",
@@ -57,7 +57,7 @@
  },
  {
   "id": "pp_lots",
-  "p": "ProductionPlan",
+  "p": "PlanningHub",
   "q": "tab=lots",
   "marks": [
    "แผนสั่งงาน (ล็อต)",
@@ -69,26 +69,29 @@
  },
  {
   "id": "mon_line",
-  "p": "Monitoring",
-  "q": "tab=line",
+  "p": "LineStock",
+  "q": "tab=monitoring&mon=line",
   "marks": [
+   "=Monitoring แผน-สต๊อก",
+   "แผนผลิต",
+   "=สโตร์",
+   "คลังสินค้า FG",
    "ไลน์ปั๊ม",
-   "FG รายแร็ค",
    "ความต้องการรายสัปดาห์",
-   "วัตถุดิบ (R402)",
-   "งานส่งชุบ",
-   "FG ทุกตัว",
    "สร้างบอร์ด FG",
-   "นำเข้าจากไฟล์ Excel"
+   "นำเข้า Monitoring แพลนนิ่ง"
   ]
  },
  {
   "id": "mon_fg",
-  "p": "Monitoring",
-  "q": "tab=fg",
+  "p": "LineStock",
+  "q": "tab=monitoring&mon=fg",
   "marks": [
    "ของจะขาดวันไหน",
-   "บอร์ดแก้มือ"
+   "บอร์ดแก้มือ",
+   "คลังสินค้า FG",
+   "FG ทุกตัว (862/830)",
+   "สร้างบอร์ด FG"
   ]
  },
  {
@@ -112,9 +115,21 @@
    "Heijunka Board",
    "Pull / ใบสั่งผลิต",
    "ความต้องการวันนี้",
-   "ขาออก",
-   "ขาเข้า"
+   "ส่งของเข้าไลน์",
+   "รับของเข้าคลัง",
+   "ตู้ e-Kanban"
   ]
+ },
+ {
+  "id": "h_cards",
+  "p": "HeijunkaKanban",
+  "q": "view=cards",
+  "marks": [
+   "ตู้ e-Kanban",
+   "คิวหยิบของสโตร์"
+  ],
+  "scrollTo": "ใบนี้แทน",
+  "scrollOff": 80
  },
  {
   "id": "h_pull",
@@ -132,16 +147,33 @@
   "p": "LineStock",
   "q": "tab=out",
   "marks": [
-   "ขาออก (สโตร์ → ผลิต)",
+   "=ส่งของเข้าไลน์",
+   "ไลน์ใช้แล้ว ยังไม่ลงจ่าย",
    "Store Semi Part",
    "Store Purchase Part / สโตร์ภายนอก",
    "Store Raw Mat",
-   "Store FG",
+   "รอบส่งคัมบังเข้าไลน์",
    "งานที่ไลน์เปิดอยู่",
    "~งานชุบ",
    "ภาชนะ (ดูอย่างเดียว)",
    "css=select[aria-label=\"พื้นที่สโตร์ต้นทาง\"]",
-   "css=select[aria-label=\"พื้นที่ปลายทาง\"]"
+   "css=select[aria-label=\"พื้นที่ปลายทาง\"]",
+   "=Stock",
+   "=ประวัติเบิก-ส่ง",
+   "=ตั้งค่า"
+  ]
+ },
+ {
+  "id": "ls_gap",
+  "p": "LineStock",
+  "q": "tab=out&store=gap",
+  "marks": [
+   "ไลน์ใช้แล้ว ยังไม่ลงจ่าย",
+   "~เกิน 1 กะ",
+   "ยืนยันจ่ายทั้งหมดที่เห็น",
+   "จ่ายไปแล้ว",
+   "ไม่ได้จ่าย",
+   "ค้างตั้งแต่"
   ]
  },
  {
@@ -190,7 +222,7 @@
    "รีเฟรช"
   ],
   "scrollTo": "ไลน์เปิดใบผลิตแล้ว",
-  "scrollOff": 60
+  "scrollOff": 330
  },
  {
   "id": "h_raw",
@@ -201,7 +233,7 @@
    "จ่ายวัตถุดิบ"
   ],
   "scrollTo": "รอจ่าย",
-  "scrollOff": 260
+  "scrollOff": 500
  },
  {
   "id": "h_plating",
@@ -209,11 +241,8 @@
   "q": "tab=out&store=plating",
   "marks": [
    "งานชุบ",
-   "ส่งงานไปชุบ",
-   "ดู/ผูก BOM"
-  ],
-  "scrollTo": "ต้นทาง: ทุกพื้นที่สโตร์",
-  "scrollOff": 150
+   "ส่งงานไปชุบ"
+  ]
  },
  {
   "id": "h_rack",
@@ -223,21 +252,36 @@
    "ภาชนะ (ดูอย่างเดียว)",
    "จัดการที่ Rack Center"
   ],
-  "scrollTo": "ต้นทาง: ทุกพื้นที่สโตร์",
-  "scrollOff": 150
+  "scrollTo": "เฉพาะงานค้าง",
+  "scrollOff": 130
  },
  {
   "id": "ls_in",
   "p": "LineStock",
   "q": "tab=in",
   "marks": [
-   "ขาเข้า (→ สโตร์)",
+   "=รับของเข้าคลัง",
+   "รอรับเข้า (ไลน์ปิดใบผลิต)",
    "จัดซื้อ",
    "ใบล็อตผลิต Semi Part",
-   "รอรับเข้า (ไลน์ปิดใบผลิต)",
    "รับกลับจากร้านชุบ",
-   "css=select[aria-label=\"พื้นที่สโตร์ปลายทาง\"]",
-   "css=select[aria-label=\"พื้นที่ต้นทาง\"]"
+   "ทุกคลัง",
+   "css=select[aria-label=\"ไลน์ต้นทาง\"]",
+   "css=input[placeholder*=\"เลขใบผลิต\"]"
+  ]
+ },
+ {
+  "id": "ls_reqlog",
+  "p": "LineStock",
+  "q": "tab=reqlog",
+  "marks": [
+   "=ประวัติเบิก-ส่ง",
+   "css=select[data-lookback]",
+   "=ขอไป",
+   "=รับครบ",
+   "=ค้าง",
+   "=ทุกสถานะ",
+   "Export CSV"
   ]
  },
  {
@@ -248,7 +292,8 @@
    "Child ซื้อ (3xxxxxxx)",
    "Raw Mat (5xxxxxxx)",
    "สั่งซื้อแล้ว",
-   "รับเข้าสโตร์"
+   "รับเข้าสโตร์",
+   "ยอดไม่ตรง"
   ],
   "scrollTo": "Child ซื้อ (3xxxxxxx)",
   "scrollOff": 70
@@ -269,14 +314,13 @@
   "p": "LineStock",
   "q": "tab=in&store=receipts",
   "marks": [
-   "FG WAREHOUSE",
-   "css=input[placeholder*=\"เลขใบผลิต\"]",
+   "รวมเป็นกอง",
    "นับแล้วตรง",
    "ยอดไม่ตรง",
-   "รวมที่รับแล้ว 24"
+   "ซ่อนรายใบ",
+   "ไปที่ คลังพัก/ผลต่าง"
   ],
-  "scrollTo": "ทุกคลัง",
-  "scrollOff": 70
+  "click": "กางดูรายใบ"
  },
  {
   "id": "ls_plating_in",
@@ -321,7 +365,11 @@
   "marks": [
    "จ่ายพาร์ทเข้าไลน์",
    "ประวัติ Transaction",
-   "รออนุมัติ"
+   "รออนุมัติ",
+   "css=select[aria-label=\"เลือกพื้นที่ SAP\"]",
+   "css=input[aria-label=\"ค้นหาพาร์ทในสต็อก\"]",
+   "~มุม SAP",
+   "=Stock"
   ]
  },
  {
@@ -330,7 +378,7 @@
   "q": "tab=stock",
   "click": "ประวัติ Transaction",
   "marks": [
-   "ย้อนหลัง",
+   "css=select[data-lookback]",
    "Export CSV",
    "ดู Stock"
   ]
@@ -354,24 +402,88 @@
   "marks": [
    "css=select",
    "~วันที่นับ",
-   "~ส่งลูกค้าแล้ว แต่ยังไม่ถูกหัก"
+   "~ส่งลูกค้าแล้ว แต่ยังไม่ถูกหัก",
+   "ตรวจนับ/เฟิร์มยอด",
+   "~รอบนับตั้งต้น — นับที่ไลน์ปลายทาง"
+  ]
+ },
+ {
+  "id": "mon_store",
+  "p": "LineStock",
+  "q": "tab=monitoring&mon=st_purchase",
+  "marks": [
+   "=สโตร์",
+   "Raw Mat",
+   "Semi Part",
+   "Purchase Part",
+   "งานชุบ",
+   "Blank",
+   "=SAP",
+   "~Diff (SAP − คงเหลือ)",
+   "นำเข้า Stock_Store"
   ]
  },
  {
   "id": "ls_levels",
   "p": "LineStock",
-  "q": "tab=levels",
+  "q": "tab=settings&set=levels",
   "marks": [
    "ยังไม่มีใครเฝ้า",
-   "ตั้ง min แล้ว"
+   "ตั้ง min แล้ว",
+   "=ตั้งค่า",
+   "จุดเรียกเติม (ทั้งโรงงาน)",
+   "พื้นที่ SAP / โซนคลัง"
+  ]
+ },
+ {
+  "id": "ls_wip",
+  "p": "LineStock",
+  "q": "tab=wip",
+  "marks": [
+   "=WIP ค้างระหว่างขั้น",
+   "~ยอดค้างระหว่างขั้น",
+   "นับจริง"
+  ]
+ },
+ {
+  "id": "ls_sapview",
+  "p": "LineStock",
+  "q": "tab=sapview",
+  "marks": [
+   "=เทียบตัดแบบ SAP",
+   "css=select[data-lookback]",
+   "เฉพาะที่ต่าง",
+   "=แบบ SAP",
+   "=ESM ตัดตอนปิดใบ",
+   "=ESM ตัดตอนจ่ายล็อต",
+   "=ESM รวม",
+   "=ต่าง (ESM − SAP)"
+  ],
+  "click": "ทั้งหมด"
+ },
+ {
+  "id": "ls_sapstock",
+  "p": "LineStock",
+  "q": "tab=sapstock",
+  "marks": [
+   "เทียบยอด SAP (MB52)",
+   "นำเข้า MB52 (SAP)",
+   "css=select[aria-label=\"รอบเทียบ\"]",
+   "=รหัสคลัง",
+   "เฉพาะที่ต่าง",
+   "ลบรอบนี้"
   ]
  },
  {
   "id": "ls_delivery",
   "p": "LineStock",
-  "q": "tab=delivery",
+  "q": "tab=settings&set=delivery",
   "marks": [
-   "เพิ่มรอบจัดส่ง"
+   "เพิ่มรอบจัดส่ง",
+   "=ตั้งค่า",
+   "=รอบจัดส่ง",
+   "กฎรับเข้า",
+   "บอร์ดเวลา (ดูอย่างเดียว)"
   ]
  },
  {
@@ -431,7 +543,9 @@
   "q": "tab=matreq",
   "marks": [
    "ใบเบิกทดสอบ",
-   "ออกใบเบิกใหม่"
+   "ออกใบเบิกใหม่",
+   "งานรอตรวจ",
+   "จาก template"
   ]
  }
 ]

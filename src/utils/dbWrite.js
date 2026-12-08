@@ -2,6 +2,7 @@
 // supabase-js ไม่ throw — คืน { data, error } เสมอ ⇒ `await supabase.from(...).update(...)` เปล่าๆ
 // = คิวรีล้มแล้วไม่มีใครรู้ (CLAUDE.md §กฎเหล็กการเขียน DB จาก client ข้อ 1)
 import { toast } from '../components/Toast';
+import { tr } from './i18n.js';
 
 /**
  * เช็คว่า "คิวรีล้มไหม" — `checkWrite(await supabase.from('t').update(x).eq('id', id), 'บันทึกเวลา')`
@@ -12,7 +13,7 @@ import { toast } from '../components/Toast';
  */
 export function checkWrite(res, label) {
   if (res?.error) {
-    toast.error(`${label}ไม่สำเร็จ: ${res.error.message}`);
+    toast.error(`${label}${tr("ไม่สำเร็จ:")} ${res.error.message}`);
     return false;
   }
   return true;
@@ -42,7 +43,7 @@ export function checkWrite(res, label) {
  */
 export function checkWriteRows(res, label, { min = 1, zeroMsg } = {}) {
   if (res?.error) {
-    toast.error(`${label}ไม่สำเร็จ: ${res.error.message}`);
+    toast.error(`${label}${tr("ไม่สำเร็จ:")} ${res.error.message}`);
     return false;
   }
   if (!Array.isArray(res?.data)) {
@@ -53,8 +54,8 @@ export function checkWriteRows(res, label, { min = 1, zeroMsg } = {}) {
   }
   if (res.data.length < min) {
     toast.error(zeroMsg || (
-      `${label}ไม่สำเร็จ: ระบบไม่ได้แก้แถวไหนเลย (0 แถว) — `
-      + 'มักเกิดจากสิทธิ์ไม่พอ หรือแถวนั้นถูกลบ/แก้ไปแล้ว · รีเฟรชหน้าแล้วลองใหม่'
+      `${label}${tr("ไม่สำเร็จ: ระบบไม่ได้แก้แถวไหนเลย (0 แถว) —")} `
+      + tr("มักเกิดจากสิทธิ์ไม่พอ หรือแถวนั้นถูกลบ/แก้ไปแล้ว · รีเฟรชหน้าแล้วลองใหม่")
     ));
     return false;
   }

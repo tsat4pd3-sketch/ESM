@@ -21,6 +21,7 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { orgNodeCompare, naturalCompare } from './listOrder.js';
 import { unitRoots, unitParentId, isUpperKind } from './orgLayers.js';   // 🏢 รากของชั้นหน่วย (ส่วนงาน/แผนกขึ้นตรง) — รองรับชั้นบน plant/company (04/11)
+import { tr } from './i18n.js';
 
 export const SCOPE_KIND_META = {
   plant:       { label: 'ทั้งโรงงาน', short: 'โรงงาน', icon: '🏭', depth: 0 },
@@ -31,7 +32,6 @@ export const SCOPE_KIND_META = {
   line:        { label: 'ไลน์',       short: 'ไลน์',   icon: '➖', depth: 5 },
   cost_center: { label: 'Cost Center', short: 'CC',    icon: '💰', depth: null },
 };
-export const SCOPE_KINDS = Object.keys(SCOPE_KIND_META);
 
 export const PLANT = Object.freeze({ kind: 'plant', value: '' });
 
@@ -153,7 +153,7 @@ export function buildOrgScope({ nodes = [], lines = [], divisions = [], costCent
   };
 
   // ── ราก ──
-  push('plant', '', SCOPE_KIND_META.plant.label, 0, null, liveLines.map(l => l.name));
+  push('plant', '', tr(SCOPE_KIND_META.plant.label), 0, null, liveLines.map(l => l.name));
 
   // ── ฝ่าย (ป้าย ไม่ใช่ node) ──
   const divList = (divisions && divisions.length ? divisions : [])
@@ -389,9 +389,9 @@ export function buildOrgScope({ nodes = [], lines = [], divisions = [], costCent
     return set;
   };
   const labelOf = (kind, value) => {
-    if (isPlant({ kind, value })) return SCOPE_KIND_META.plant.label;
+    if (isPlant({ kind, value })) return tr(SCOPE_KIND_META.plant.label);
     const m = SCOPE_KIND_META[kind];
-    return `${m ? m.short : kind}: ${labelOfKey.get(scopeKey(kind, value)) || value}`;
+    return `${m ? tr(m.short) : kind}: ${labelOfKey.get(scopeKey(kind, value)) || value}`;
   };
   const pathOf = (kind, value) => ancestorsOf(kind, value).filter(a => !isPlant(a) && a.kind !== 'division')
     .map(a => labelOfKey.get(scopeKey(a.kind, a.value)) || a.value);
@@ -495,7 +495,7 @@ export function scopeUnder(index, defScope, selected) {
 }
 
 /** ชื่อขอบเขตแบบ "เส้นทาง" สำหรับหัวจอ — CC = "เส้นทางหน่วยเจ้าของ › 💰 รหัส · ชื่อ" (12/10 · เดิมหัวบอร์ดขึ้นแค่เลขรหัส) · plant = ป้ายที่ส่งมา */
-export function scopePathText(index, scope, plantLabel = 'ทั้งโรงงาน') {
+export function scopePathText(index, scope, plantLabel = tr("ทั้งโรงงาน")) {
   if (!scope || isPlant(scope)) return plantLabel;
   const path = (sc) => [...(index.pathOf?.(sc.kind, sc.value) || []), sc.value].filter((x, i, a) => x && a.indexOf(x) === i).join(' › ');
   if (scope.kind === 'cost_center') {

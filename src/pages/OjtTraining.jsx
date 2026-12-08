@@ -27,7 +27,12 @@ import FilePick from '../components/FilePick';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import { DeleteButton } from '../components/IconButton';
+import StepFlow from '../components/StepFlow';
+import { ojtFlow } from '../utils/stepFlow';
 
+import { tr } from '../utils/i18n';
+import { pickSignerPatch, isSelfName } from '../utils/selfSign';
+import { askConfirm } from '../utils/askConfirm';
 /* ══════════════════════════════════════════════════════════════
    📖 OJT Training — ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน (ON THE JOB TRAINING)
    Paperless ของฟอร์มกระดาษ FM-HRM-004: บันทึกการอบรมในระบบ + พนักงานเซ็นชื่อบนจอ
@@ -50,11 +55,7 @@ const LIST_SELECT_FILES = '*, ojt_training_attendees(id, sign_url), ojt_training
 const LIST_SELECT_BASE  = '*, ojt_training_attendees(id, sign_url)';
 const kbText = (n) => (n == null ? '' : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const SCORE_LABELS = ['0', '1', '2', '3', '4'];
-const DEFAULT_SCOPE = `- รู้ความสำคัญของเอกสารแต่ละประเภท
-- รู้วัตถุประสงค์ของเอกสารที่ใช้ในไลน์ผลิต
-- เข้าใจเนื้อหาของเอกสารที่ใช้ในไลน์ผลิต
-- สามารถอธิบายเอกสารได้อย่างถูกต้อง
-- สามารถลงบันทึกเอกสารได้อย่างถูกต้อง`;
+const DEFAULT_SCOPE = `- ${tr("รู้ความสำคัญของเอกสารแต่ละประเภท\n- รู้วัตถุประสงค์ของเอกสารที่ใช้ในไลน์ผลิต\n- เข้าใจเนื้อหาของเอกสารที่ใช้ในไลน์ผลิต\n- สามารถอธิบายเอกสารได้อย่างถูกต้อง\n- สามารถลงบันทึกเอกสารได้อย่างถูกต้อง")}`;
 
 const thDate = (d) => {
   if (!d) return '';
@@ -117,18 +118,18 @@ function SignPadModal({ title, onCancel, onDone }) {
   const pad = useRef(null);
   const done = async () => {
     const b = await pad.current?.getBlob();
-    if (!b) { toast.error('ยังไม่ได้เซ็น'); return; }
+    if (!b) { toast.error(tr("ยังไม่ได้เซ็น")); return; }
     onDone(b);
   };
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 3200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 620px)' }}>
+    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
+      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 620px)' }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>✍️ {title}</div>
         <SignCanvas ref={pad} />
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>ล้าง</button>
-          <button onClick={onCancel} style={padBtn('var(--bg3)', 'var(--text2)')}>ยกเลิก</button>
-          <button onClick={done} style={{ ...padBtn('var(--accent)', 'var(--accent-ink)', 'none'), padding: '7px 18px', fontWeight: 700 }}>ใช้ลายเซ็นนี้</button>
+          <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ล้าง')}</button>
+          <button onClick={onCancel} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ยกเลิก')}</button>
+          <button onClick={done} style={{ ...padBtn('var(--accent)', 'var(--accent-ink)', 'none'), padding: '7px 18px', fontWeight: 700 }}>{tr('ใช้ลายเซ็นนี้')}</button>
         </div>
       </div>
     </div>
@@ -150,7 +151,7 @@ function SignQueueModal({ queue, onCancel, onDone }) {
 
   const keep = async () => {
     const b = await pad.current?.getBlob();
-    if (!b) { toast.error(`${cur.name} ยังไม่ได้เซ็น — ถ้าจะข้ามให้กด "ข้ามคนนี้"`); return null; }
+    if (!b) { toast.error(`${cur.name} ${tr("ยังไม่ได้เซ็น — ถ้าจะข้ามให้กด \"ข้ามคนนี้")}"`); return null; }
     const next = new Map(done); next.set(cur.idx, b); setDone(next);
     return next;
   };
@@ -160,25 +161,25 @@ function SignQueueModal({ queue, onCancel, onDone }) {
   };
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', zIndex: 3300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 660px)' }}>
+    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 660px)' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 2 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>✍️ ส่งแท็บเล็ตให้เซ็นทีละคน</div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>คนที่ {pos + 1} / {total} · เซ็นแล้ว {done.size}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('✍️ ส่งแท็บเล็ตให้เซ็นทีละคน')}</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{tr('คนที่')} {pos + 1} / {total} {tr('· เซ็นแล้ว')} {done.size}</div>
         </div>
         {/* ชื่อใหญ่ — คนที่รับแท็บเล็ตต่อต้องรู้ทันทีว่าช่องนี้ของตัวเองหรือเปล่า */}
         <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)', lineHeight: 1.25, marginBottom: 2 }}>{cur.name}</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>รหัส {cur.code || '—'}{cur.hadSign ? ' · มีลายเซ็นเดิมอยู่แล้ว (เซ็นใหม่จะทับของเดิม)' : ''}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('รหัส')} {cur.code || '—'}{cur.hadSign ? tr(" · มีลายเซ็นเดิมอยู่แล้ว (เซ็นใหม่จะทับของเดิม)") : ''}</div>
         <SignCanvas ref={pad} height={190} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>ล้าง</button>
-          <button onClick={() => { pad.current?.clear(); go(done); }} style={padBtn('var(--bg3)', 'var(--muted)')}>ข้ามคนนี้</button>
+          <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ล้าง')}</button>
+          <button onClick={() => { pad.current?.clear(); go(done); }} style={padBtn('var(--bg3)', 'var(--muted)')}>{tr('ข้ามคนนี้')}</button>
           <button onClick={() => onDone(done)} style={padBtn('var(--bg3)', 'var(--text2)')}>
-            {done.size ? `หยุดแล้วบันทึก ${done.size} ลายเซ็น` : 'ปิด'}
+            {done.size ? `${tr("หยุดแล้วบันทึก")} ${done.size} ${tr("ลายเซ็น")}` : tr("ปิด")}
           </button>
           <button onClick={async () => { const m = await keep(); if (m) go(m); }}
             style={{ ...padBtn('var(--accent)', 'var(--accent-ink)', 'none'), padding: '7px 20px', fontWeight: 800 }}>
-            {pos + 1 < total ? 'ถัดไป →' : 'เสร็จสิ้น'}
+            {pos + 1 < total ? tr("ถัดไป →") : tr("เสร็จสิ้น")}
           </button>
         </div>
       </div>
@@ -273,7 +274,7 @@ export default function OjtTraining() {
         .order('train_date', { ascending: false }).order('created_at', { ascending: false }).limit(300);
       setFilesOff(retry.error ? '' : (trErr.message || 'ตารางไฟล์แนบยังไม่พร้อม'));
       setTrainings(retry.data || []);
-      if (retry.error) toast.error('โหลดรายการใบอบรมไม่สำเร็จ: ' + retry.error.message);
+      if (retry.error) toast.error((tr('โหลดรายการใบอบรมไม่สำเร็จ') + ': ') + retry.error.message);
     } else {
       setFilesOff('');
       setTrainings(tr || []);
@@ -376,7 +377,7 @@ export default function OjtTraining() {
 
   const addEmployee = (emp) => {
     setEditing(prev => {
-      if (prev.attendees.some(a => a.employee_id === emp.id)) { toast.info('พนักงานคนนี้อยู่ในรายชื่อแล้ว'); return prev; }
+      if (prev.attendees.some(a => a.employee_id === emp.id)) { toast.info(tr("พนักงานคนนี้อยู่ในรายชื่อแล้ว")); return prev; }
       return {
         ...prev,
         attendees: [...prev.attendees, {
@@ -428,13 +429,13 @@ export default function OjtTraining() {
      คืน { urls: Map<idx,url>, oldPaths: [] } — ผู้เรียกเป็นคน setState ทีเดียวจบ */
   const uploadSignatures = async (entries) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.id) { toast.error('เซสชันหมดอายุ — กรุณา login ใหม่'); return null; }
+    if (!user?.id) { toast.error(tr("เซสชันหมดอายุ — กรุณา login ใหม่")); return null; }
     const urls = new Map(); const oldPaths = []; const failed = [];
     for (const { idx, blob } of entries) {
       // path ต้องอยู่ในโฟลเดอร์ auth.uid ของคนบันทึก (RLS bucket signatures) — ชื่อไฟล์กันชนด้วย timestamp
       const path = `${user.id}/ojt_${editing.id}_${idx}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.png`;
       const { error } = await supabase.storage.from('signatures').upload(path, blob, uploadOpts({ contentType: 'image/png' }));
-      if (error) { failed.push(editing.attendees[idx]?.emp_name || `คนที่ ${idx + 1}`); continue; }
+      if (error) { failed.push(editing.attendees[idx]?.emp_name || `${tr("คนที่")} ${idx + 1}`); continue; }
       urls.set(idx, supabase.storage.from('signatures').getPublicUrl(path).data.publicUrl);
       /* เซ็นทับของเดิม — **จดไว้ก่อน ลบหลังบันทึกใบสำเร็จ** (QC 05/10)
          เดิมลบไฟล์เก่าทันทีตอนเซ็น ⇒ ยกเลิก/บันทึกล้ม = แถวในฐานยังชี้ไฟล์เก่าที่ถูกลบไปแล้ว = ลายเซ็นหายถาวร
@@ -446,7 +447,7 @@ export default function OjtTraining() {
       }
     }
     /* 🔴 ล้มบางคนต้องบอกเป็นชื่อ — "บันทึกแล้ว" ทั้งที่ขาดไป 3 คน = ต้องมาตามหาทีหลังว่าใคร */
-    if (failed.length) toast.error(`อัปลายเซ็นไม่สำเร็จ ${failed.length} คน: ${failed.join(', ')} — ลองเซ็นใหม่เฉพาะคนนั้น`);
+    if (failed.length) toast.error(`${tr("อัปลายเซ็นไม่สำเร็จ")} ${failed.length} ${tr("คน")}: ${failed.join(', ')} — ${tr("ลองเซ็นใหม่เฉพาะคนนั้น")}`);
     return { urls, oldPaths };
   };
 
@@ -466,8 +467,8 @@ export default function OjtTraining() {
       const res = await uploadSignatures([{ idx, blob }]);
       if (!res) return;
       applySignUrls(res);
-      if (res.urls.size) toast.success('บันทึกลายเซ็นแล้ว');
-    } catch (e) { toast.error('เกิดข้อผิดพลาด: ' + e.message); }
+      if (res.urls.size) toast.success(tr("บันทึกลายเซ็นแล้ว"));
+    } catch (e) { toast.error((tr('เกิดข้อผิดพลาด') + ': ') + e.message); }
   };
 
   /* 📱 จบโหมดวนเซ็น — อัปทุกลายเซ็นรวดเดียว (เน็ต 1 รอบแทน N รอบ) */
@@ -479,15 +480,15 @@ export default function OjtTraining() {
       const res = await uploadSignatures([...map.entries()].map(([idx, blob]) => ({ idx, blob })));
       if (!res) return;
       applySignUrls(res);
-      if (res.urls.size) toast.success(`บันทึกลายเซ็น ${res.urls.size} คนแล้ว — อย่าลืมกดบันทึกใบ`);
-    } catch (e) { toast.error('เกิดข้อผิดพลาด: ' + e.message); }
+      if (res.urls.size) toast.success(`${tr("บันทึกลายเซ็น")} ${res.urls.size} ${tr("คนแล้ว — อย่าลืมกดบันทึกใบ")}`);
+    } catch (e) { toast.error((tr('เกิดข้อผิดพลาด') + ': ') + e.message); }
     finally { setSigningQueue(false); }
   };
 
   const handleSave = async () => {
-    if (!editing.train_date) { toast.error('เลือกวันที่อบรม'); return; }
-    if (!editing.topic?.trim()) { toast.error('กรอกหัวข้อที่สอน'); return; }
-    if (!editing.attendees.length) { toast.error('เพิ่มพนักงานอย่างน้อย 1 คน'); return; }
+    if (!editing.train_date) { toast.error(tr("เลือกวันที่อบรม")); return; }
+    if (!editing.topic?.trim()) { toast.error(tr("กรอกหัวข้อที่สอน")); return; }
+    if (!editing.attendees.length) { toast.error(tr("เพิ่มพนักงานอย่างน้อย 1 คน")); return; }
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -541,7 +542,7 @@ export default function OjtTraining() {
            ไฟล์ลายเซ็นที่ลบด้านล่างเป็นของ "รอบที่ถูกเซ็นทับ" ไม่ใช่ของแถวที่ลบที่นี่ */
         const { error: delErr } = await del;
         // ชุดใหม่บันทึกครบแล้ว — ลบคนที่เอาออกไม่สำเร็จ = เตือน (คนนั้นยังค้างในใบ) ไม่ใช่ล้มทั้งใบ
-        if (delErr) toast.error('บันทึกใบแล้ว แต่เอารายชื่อที่ลบออกไม่สำเร็จ (ยังค้างในใบ): ' + delErr.message);
+        if (delErr) toast.error((tr('บันทึกใบแล้ว แต่เอารายชื่อที่ลบออกไม่สำเร็จ (ยังค้างในใบ') + '): ') + delErr.message);
       }
       /* 📎 ไฟล์แนบ — insert เฉพาะตัวใหม่ · ลบเฉพาะตัวที่กดเอาออก (ไฟล์ที่ค้างไว้ไม่มีอะไรให้แก้)
          ล้มที่ขั้นนี้ **ไม่ล้มทั้งใบ** (ใบ+รายชื่อบันทึกไปแล้ว) แต่ต้องบอกให้ชัดว่าใบผ่าน ไฟล์ไม่ผ่าน */
@@ -552,14 +553,14 @@ export default function OjtTraining() {
           mime_type: f.mime_type || null, size_bytes: f.size_bytes || null,
           uploaded_by: user?.id || null, uploaded_name: fullName || null,
           sort_order: (editing.files.length - newFiles.length) + i,
-        }))), 'บันทึกใบแล้ว แต่แนบไฟล์');
+        }))), tr("บันทึกใบแล้ว แต่แนบไฟล์"));
       }
       const rmFiles = (editing._removedFiles || []).filter(f => f.id);
       if (rmFiles.length) {
         /* 🔴 นับแถวก่อนแตะ storage — RLS ปฏิเสธ delete = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
            ไม่นับแล้วลบไฟล์ไปก่อน = แถวยังอยู่แต่ไฟล์หายถาวร ⇒ จอโชว์ไฟล์แนบที่กดแล้ว 404 */
         const delRes = await supabase.from('ojt_training_files').delete().in('id', rmFiles.map(f => f.id)).select('id');
-        if (checkWriteRows(delRes, 'เอาไฟล์แนบออก')) rmFiles.forEach(f => removeAttachment(OJT_BUCKET, f.file_url));
+        if (checkWriteRows(delRes, tr("เอาไฟล์แนบออก"))) rmFiles.forEach(f => removeAttachment(OJT_BUCKET, f.file_url));
       }
       // ใบบันทึกสำเร็จแล้ว ค่อยลบไฟล์ลายเซ็นเก่าที่ถูกเซ็นทับ (best-effort)
       if (editing._replacedSigPaths?.length) {
@@ -569,17 +570,17 @@ export default function OjtTraining() {
         event: 'ojt_training', type: 'info', ref_table: 'ojt_trainings', ref_id: editing.id,
         section: sectionValueForSave(editing.section) || null, actor: fullName,
         lines: [
-          `🎓 ${editing.topic || '(ไม่ระบุหัวข้อ)'}`,
+          `🎓 ${editing.topic || tr('(ไม่ระบุหัวข้อ)')}`,
           `📅 ${editing.train_date}${editing.time_from ? ` ${editing.time_from}-${editing.time_to || ''}` : ''}`,
           `🏢 ${[editing.section, editing.department].filter(Boolean).join(' · ') || '—'}`,
-          `👥 ผู้เข้าอบรม ${editing.attendees.length} คน · ผู้สอน ${editing.trainer_name || '—'}`,
+          `👥 ${tr("ผู้เข้าอบรม")} ${editing.attendees.length} ${tr("คน · ผู้สอน")} ${editing.trainer_name || '—'}`,
         ],
       });
-      toast.success('บันทึกใบอบรม OJT เรียบร้อย');
+      toast.success(tr("บันทึกใบอบรม OJT เรียบร้อย"));
       setEditing(null);
       load();
     } catch (e) {
-      toast.error('บันทึกไม่สำเร็จ: ' + e.message);
+      toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + e.message);
     } finally { setSaving(false); }
   };
 
@@ -595,21 +596,21 @@ export default function OjtTraining() {
   const canRemoveSheet = (t) => mayDelete || (ownsSheet(t) && !sheetSigned(t));
 
   const handleDelete = async (t) => {
-    if (!window.confirm(`ลบใบอบรม "${t.topic || thDate(t.train_date)}" ? (รายชื่อ+ลายเซ็นพนักงานในใบนี้จะถูกลบด้วย)`)) return;
+    if (!await askConfirm(`${tr("ลบใบอบรม")} "${t.topic || thDate(t.train_date)}" ? (${tr("รายชื่อ+ลายเซ็นพนักงานในใบนี้จะถูกลบด้วย")})`)) return;
     const { data: att, error: attErr } = await supabase.from('ojt_training_attendees').select('sign_url').eq('training_id', t.id);
     if (!mayDelete) {
       // ทางที่ 2 (เจ้าของใบ) — ทวนเงื่อนไขกับข้อมูลสดอีกรอบ ชิปบนจออาจเก่ากว่าความจริง
-      if (!ownsSheet(t)) { toast.error('ลบได้เฉพาะใบที่คุณเป็นคนสร้าง — ใบของคนอื่นต้องให้ระดับจัดการลบ'); return; }
-      if (attErr) { toast.error('ตรวจลายเซ็นในใบไม่สำเร็จ จึงยังไม่ลบ: ' + attErr.message); return; }
-      if ((att || []).some(a => a.sign_url)) { toast.error('ใบนี้มีพนักงานเซ็นแล้ว — ลบได้เฉพาะระดับจัดการ (แก้ไขใบแทนได้)'); return; }
+      if (!ownsSheet(t)) { toast.error(tr("ลบได้เฉพาะใบที่คุณเป็นคนสร้าง — ใบของคนอื่นต้องให้ระดับจัดการลบ")); return; }
+      if (attErr) { toast.error((tr('ตรวจลายเซ็นในใบไม่สำเร็จ จึงยังไม่ลบ') + ': ') + attErr.message); return; }
+      if ((att || []).some(a => a.sign_url)) { toast.error(tr("ใบนี้มีพนักงานเซ็นแล้ว — ลบได้เฉพาะระดับจัดการ (แก้ไขใบแทนได้)")); return; }
     }
     // ไฟล์แนบ: อ่าน URL ไว้ก่อน (แถวจะหายไปกับ cascade) แล้วค่อยลบไฟล์หลังยืนยันว่าใบหายจริง
     const { data: fls } = await supabase.from('ojt_training_files').select('file_url').eq('training_id', t.id);
     /* 🔴 นับแถวก่อนแตะ storage (QC audit 06/10) — RLS ปฏิเสธ = 0 แถว ไม่มี error
        ไม่นับ = ใบอบรมยังอยู่ แต่ลายเซ็นพนักงานทุกคนถูกลบ ⇒ ใบเสียถาวร เซ็นใหม่ไม่ได้ */
     const dres = await supabase.from('ojt_trainings').delete().eq('id', t.id).select('id');
-    if (!checkWrite(dres, 'ลบใบอบรม')) return;
-    if (!(dres.data || []).length) { toast.error('ลบไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอ · ใบและลายเซ็นยังอยู่ครบ'); return; }
+    if (!checkWrite(dres, tr("ลบใบอบรม"))) return;
+    if (!(dres.data || []).length) { toast.error(tr("ลบไม่สำเร็จ (0 แถว) — สิทธิ์ไม่พอ · ใบและลายเซ็นยังอยู่ครบ")); return; }
     // ยืนยันใบหายจริงแล้ว ค่อยลบไฟล์ลายเซ็นของใบนี้ (best-effort — กฎ storage)
     const { data: { user } } = await supabase.auth.getUser();
     const paths = (att || []).map(a => a.sign_url).filter(u => u?.includes('/signatures/'))
@@ -617,7 +618,7 @@ export default function OjtTraining() {
       .filter(p => user?.id && p.startsWith(`${user.id}/`));
     if (paths.length) supabase.storage.from('signatures').remove(paths).catch(() => {});
     (fls || []).forEach(f => removeAttachment(OJT_BUCKET, f.file_url));
-    toast.success('ลบแล้ว');
+    toast.success(tr("ลบแล้ว"));
     load();
   };
 
@@ -678,28 +679,32 @@ export default function OjtTraining() {
 body{font-family:'Sarabun',sans-serif;font-size:11px;color:#000;background:#fff}
 table{border-collapse:collapse}
 @media print{@page{size:A4 portrait;margin:7mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* เลขฟอร์มซ้ายล่าง · Issue Date ขวาล่าง ทุกหน้า — ตำแหน่งเดียวกับใบกระดาษ FM-HRM-004 (feedback 20/11)
+   เดิมพิมพ์ 9px ต่อท้ายเนื้อหา คนมองไม่เห็น + ไม่มีวันที่ */
+.docfoot{margin-top:4px;font-size:10px;display:flex;justify-content:space-between}
+@media print{.docfoot{position:fixed;left:0;right:0;bottom:0;margin:0}body{padding-bottom:10mm !important}}
 </style></head><body style="padding:6mm">
-<div style="font-size:9px;text-align:right">หน้า 1 ของ ${1 + printImgs.length} หน้า</div>
+<div style="font-size:9px;text-align:right">หน้า 1 ของ ${1 + printImgs.length} ${tr('หน้า')}</div>
 <table style="width:100%;border:1px solid #000">
   <tr>
     <td style="border:1px solid #000;width:110px;text-align:center;vertical-align:middle;padding:4px">
       ${logo ? `<img src="${logo}" style="width:80px"/>` : '<b>TS AUTOMOTIVE</b>'}
     </td>
     <td style="border:1px solid #000;text-align:center;vertical-align:middle;padding:4px">
-      <div style="font-size:15px;font-weight:bold">ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน</div>
+      <div style="font-size:15px;font-weight:bold">${tr('ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน')}</div>
       <div style="font-size:13px;font-weight:bold">( ON THE JOB TRAINING )</div>
     </td>
     <td style="border:1px solid #000;width:130px;text-align:center;vertical-align:bottom;padding:4px;font-size:10px">
       ${makerSig ? `<img src="${makerSig}" style="height:26px;object-fit:contain"/>` : '<div style="height:26px"></div>'}
-      <div>${sigLabels[0] || 'ผู้จัดทำ'}</div><div>(${t.maker_name || '....................'})</div>
+      <div>${sigLabels[0] || tr('ผู้จัดทำ')}</div><div>(${t.maker_name || '....................'})</div>
     </td>
     <td style="border:1px solid #000;width:130px;text-align:center;vertical-align:bottom;padding:4px;font-size:10px">
       ${apprSig ? `<img src="${apprSig}" style="height:26px;object-fit:contain"/>` : '<div style="height:26px"></div>'}
-      <div>${sigLabels[1] || 'ระดับจัดการอนุมัติ'}</div><div>(${t.approver_name || '....................'})</div>
+      <div>${sigLabels[1] || tr('ระดับจัดการอนุมัติ')}</div><div>(${t.approver_name || '....................'})</div>
     </td>
     <td style="border:1px solid #000;width:130px;text-align:center;vertical-align:bottom;padding:4px;font-size:10px">
       ${hrSig ? `<img src="${hrSig}" style="height:26px;object-fit:contain"/>` : '<div style="height:26px"></div>'}
-      <div>${sigLabels[2] || 'ผู้รับทราบ'}</div><div>(${t.hr_name || '....................'})</div>
+      <div>${sigLabels[2] || tr('ผู้รับทราบ')}</div><div>(${t.hr_name || '....................'})</div>
     </td>
   </tr>
   <tr>
@@ -709,46 +714,46 @@ table{border-collapse:collapse}
       <div>แผนก&nbsp;<b>${t.department || ''}</b></div>
     </td>
     <td style="border:1px solid #000;padding:3px 6px" colspan="2">
-      <div>${cb(t.for_new)} สำหรับพนักงานใหม่ / เปลี่ยนงาน</div>
-      <div>${cb(t.for_review)} สำหรับการทบทวน / อบรมซ้ำ</div>
-      <div>${cb(t.for_method_change)} สำหรับการเปลี่ยนแปลงวิธีทำงาน</div>
+      <div>${cb(t.for_new)} {tr('สำหรับพนักงานใหม่ / เปลี่ยนงาน')}</div>
+      <div>${cb(t.for_review)} {tr('สำหรับการทบทวน / อบรมซ้ำ')}</div>
+      <div>${cb(t.for_method_change)} {tr('สำหรับการเปลี่ยนแปลงวิธีทำงาน')}</div>
     </td>
     <td style="border:1px solid #000;padding:3px 6px">
-      <div>วันที่ <b>${thDate(t.train_date)}</b></div>
-      <div>เวลา <b>${t.time_from || '.....'} - ${t.time_to || '.....'}</b> น.</div>
-      <div>สถานที่ <b>${t.location || ''}</b></div>
+      <div>{tr('วันที่')} <b>${thDate(t.train_date)}</b></div>
+      <div>{tr('เวลา')} <b>${t.time_from || '.....'} - ${t.time_to || '.....'}</b> {tr('น.')}</div>
+      <div>{tr('สถานที่')} <b>${t.location || ''}</b></div>
     </td>
   </tr>
 </table>
 
 <table style="width:100%;border:1px solid #000;border-top:none">
   <tr style="background:#f0f0f0">
-    <th style="border:1px solid #000;padding:2px;width:34%;font-size:10px">หัวข้อและรหัสเอกสารที่สอน</th>
-    <th style="border:1px solid #000;padding:2px;width:18%;font-size:10px">ผู้สอนงาน</th>
-    <th style="border:1px solid #000;padding:2px;width:12%;font-size:10px">ระยะเวลา</th>
-    <th style="border:1px solid #000;padding:2px;font-size:10px">ขอบเขตเนื้อหา</th>
+    <th style="border:1px solid #000;padding:2px;width:34%;font-size:10px">${tr('หัวข้อและรหัสเอกสารที่สอน')}</th>
+    <th style="border:1px solid #000;padding:2px;width:18%;font-size:10px">${tr('ผู้สอนงาน')}</th>
+    <th style="border:1px solid #000;padding:2px;width:12%;font-size:10px">${tr('ระยะเวลา')}</th>
+    <th style="border:1px solid #000;padding:2px;font-size:10px">${tr('ขอบเขตเนื้อหา')}</th>
   </tr>
   <tr>
     <td style="border:1px solid #000;padding:3px 6px;vertical-align:top">${topicHtml}</td>
     <td style="border:1px solid #000;padding:3px 6px;text-align:center;vertical-align:middle">${t.trainer_name || ''}</td>
-    <td style="border:1px solid #000;padding:3px 6px;text-align:center;vertical-align:middle">${t.duration_min ? `${t.duration_min} นาที` : ''}</td>
+    <td style="border:1px solid #000;padding:3px 6px;text-align:center;vertical-align:middle">${t.duration_min ? `${t.duration_min} ${tr("นาที")}` : ''}</td>
     <td style="border:1px solid #000;padding:3px 6px;vertical-align:top">${scopeHtml}</td>
   </tr>
 </table>
 
 <table style="width:100%;border:1px solid #000;border-top:none;margin-top:0">
   <tr style="background:#f0f0f0;font-size:10px">
-    <th rowspan="3" style="border:1px solid #000;padding:2px">รายชื่อพนักงาน</th>
-    <th rowspan="3" style="border:1px solid #000;padding:2px;width:70px">เลขประจำตัว</th>
-    <th colspan="10" style="border:1px solid #000;padding:2px">ความเข้าใจ</th>
-    <th rowspan="3" style="border:1px solid #000;padding:2px;width:90px">พนักงานลงชื่อ</th>
-    <th colspan="2" style="border:1px solid #000;padding:2px">ผลการประเมิน<br/>(ความเข้าใจ)</th>
+    <th rowspan="3" style="border:1px solid #000;padding:2px">${tr('รายชื่อพนักงาน')}</th>
+    <th rowspan="3" style="border:1px solid #000;padding:2px;width:70px">${tr('เลขประจำตัว')}</th>
+    <th colspan="10" style="border:1px solid #000;padding:2px">${tr('ความเข้าใจ')}</th>
+    <th rowspan="3" style="border:1px solid #000;padding:2px;width:90px">${tr('พนักงานลงชื่อ')}</th>
+    <th colspan="2" style="border:1px solid #000;padding:2px">${tr('ผลการประเมิน')}<br/>${tr('(ความเข้าใจ)')}</th>
   </tr>
   <tr style="background:#f0f0f0;font-size:10px">
-    <th colspan="5" style="border:1px solid #000;padding:1px">ก่อนOJT</th>
-    <th colspan="5" style="border:1px solid #000;padding:1px;background:#f7f3c8">หลังOJT</th>
-    <th rowspan="2" style="border:1px solid #000;padding:1px;width:44px">เห็นด้วย</th>
-    <th rowspan="2" style="border:1px solid #000;padding:1px;width:50px">ไม่เห็นด้วย</th>
+    <th colspan="5" style="border:1px solid #000;padding:1px">${tr('ก่อนOJT')}</th>
+    <th colspan="5" style="border:1px solid #000;padding:1px;background:#f7f3c8">${tr('หลังOJT')}</th>
+    <th rowspan="2" style="border:1px solid #000;padding:1px;width:44px">${tr('เห็นด้วย')}</th>
+    <th rowspan="2" style="border:1px solid #000;padding:1px;width:50px">${tr('ไม่เห็นด้วย')}</th>
   </tr>
   <tr style="background:#f0f0f0;font-size:9px">
     ${SCORE_LABELS.map(sl => `<th style="border:1px solid #000;width:16px">${sl}</th>`).join('')}
@@ -761,7 +766,7 @@ table{border-collapse:collapse}
 </div>
 
 <div style="margin-top:4px;font-size:9px;line-height:1.55">
-  <b><u>คำชี้แจง</u></b> 1. กำหนดให้ผู้บังคับบัญชาหรือผู้ที่ได้รับมอบหมายเป็นผู้ทำการอบรมสอนงาน On The Job Training กรณีเริ่มงานใหม่
+  <b><u>{tr('คำชี้แจง')}</u></b> 1. กำหนดให้ผู้บังคับบัญชาหรือผู้ที่ได้รับมอบหมายเป็นผู้ทำการอบรมสอนงาน On The Job Training กรณีเริ่มงานใหม่
   เปลี่ยนหน้าที่ เปลี่ยนวิธีทำงาน ตามเอกสารระบบคุณภาพ คือ Quality Manual (QM), System Procedure (SP), Q.C. Flow Chart, Work Instruction (WI), Flow Process Chart (FPC),
   Operation Procedure Standard (OPS), Inspection Standard (IS) และแบบฟอร์มบันทึกต่างๆ เป็นต้น<br/>
   2. พนักงานประเมินเปรียบเทียบความรู้ความเข้าใจของตนเองก่อนและหลังการอบรมโดยมีเกณฑ์คะแนนดังนี้
@@ -774,10 +779,10 @@ table{border-collapse:collapse}
   4. กำหนดให้มีการทวนสอบภาคทฤษฎีและปฏิบัติหลังการอบรมสอนงานไม่น้อยกว่า 1 เดือนหลังจากการอบรม 1 ฉบับ
 </div>
 ${attachAll.length ? `<div style="margin-top:4px;border:1px solid #000;padding:3px 6px;font-size:9px">
-  <b>เอกสาร/รูปแนบในระบบ ${attachAll.length} รายการ</b>${attachImgs.length > printImgs.length ? ` (พิมพ์รูปต่อท้าย ${printImgs.length} รูป · อีก ${attachImgs.length - printImgs.length} รูปดูในระบบ)` : ''}
+  <b>เอกสาร/รูปแนบในระบบ ${attachAll.length} {tr('รายการ')}</b>${attachImgs.length > printImgs.length ? ` (${tr("พิมพ์รูปต่อท้าย")} ${printImgs.length} ${tr("รูป · อีก")} ${attachImgs.length - printImgs.length} ${tr("รูปดูในระบบ")})` : ''}
   ${attachDocs.length ? `<div>ไฟล์เอกสาร (ดูในระบบ): ${attachDocs.map((f, i) => `${i + 1}. ${f.file_name || attachFileName(f.file_url)}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
 </div>` : ''}
-<div style="margin-top:2px;font-size:9px;display:flex;justify-content:space-between"><span>${fullCode(df)}${df.footer_note ? " · " + df.footer_note : ""}</span><span>${df.effective_date ? "Effective Date : " + df.effective_date : ""}</span></div>
+<div class="docfoot"><span>${fullCode(df)}${df.footer_note ? " · " + df.footer_note : ""}</span><span>${df.effective_date ? "Issue Date : " + String(df.effective_date).slice(0, 10).split('-').reverse().join('/') : ""}</span></div>
 ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;padding-top:4mm">
   <div style="font-size:10px;margin-bottom:3px"><b>เอกสารแนบ ${i + 1}/${printImgs.length}</b> — ${f.file_name || attachFileName(f.file_url)}
     &nbsp;·&nbsp; ใบอบรม OJT ${thDate(t.train_date)} ${t.topic ? `(${(t.topic || '').split('\n')[0]})` : ''}</div>
@@ -786,7 +791,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 <script>window.onload = () => window.print();</script>
 </body></html>`;
       const w = window.open('', '_blank');
-      if (!w) { toast.error('เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่'); return; }
+      if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup แล้วลองใหม่")); return; }
       w.document.write(html);
       w.document.close();
     } finally { setPrinting(null); }
@@ -837,40 +842,40 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
   const signSelfOjt = async (kind) => {
     const S = SELF_SIGN[kind];
-    if (!editing?.id || editing.isNew) return toast.info(`บันทึกใบก่อน แล้วจึง${S.verb}ได้`);
+    if (!editing?.id || editing.isNew) return toast.info(`${tr("บันทึกใบก่อน แล้วจึง")}${S.verb}${tr("ได้")}`);
     const deny = signDenyFor(kind);
     if (deny) return toast.error(deny);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.id) return toast.error('เซสชันหมดอายุ — กรุณา login ใหม่');
+    if (!user?.id) return toast.error(tr("เซสชันหมดอายุ — กรุณา login ใหม่"));
     const mySig = (profiles.find(p => p.id === user.id) || {}).signature_url || null;
-    if (!confirmSign({
+    if (!await confirmSign({
       what: S.what,
-      docLabel: 'ใบอบรม',
+      docLabel: tr("ใบอบรม"),
       orderNo: [fmtDate(editing.train_date), editing.topic].filter(Boolean).join(' · ') || editing.id,
       actor: fullName,
       as: S.label,
-      effect: mySig ? 'ลงชื่อ + ลายเซ็นของคุณบนใบนี้' : 'ลงชื่อ + เวลาของคุณบนใบนี้ (โปรไฟล์ยังไม่มีลายเซ็น)',
+      effect: mySig ? tr("ลงชื่อ + ลายเซ็นของคุณบนใบนี้") : tr("ลงชื่อ + เวลาของคุณบนใบนี้ (โปรไฟล์ยังไม่มีลายเซ็น)"),
     })) return;
     const patch = { [S.nameKey]: fullName || null, [S.uidKey]: user.id, [S.sigKey]: mySig, [S.atKey]: new Date().toISOString() };
-    const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), `${S.verb}ใบอบรม`);
+    const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), `${S.verb}${tr("ใบอบรม")}`);
     if (!rows) return;
     setEditing(prev => ({ ...prev, ...patch }));
     setTrainings(prev => prev.map(t => (t.id === editing.id ? { ...t, ...patch } : t)));
-    toast.success(`${S.verb}แล้ว`);
+    toast.success(`${S.verb}${tr("แล้ว")}`);
   };
 
   /* 🔓 ปลดลายเซ็น — เซ็นแล้วเจ้าตัวแก้เองไม่ได้ ต้องให้ผู้ถือสิทธิ์ที่สูงกว่าปลด (หลักเดียวกับใบ MO) */
   const clearSelfSignOjt = async (kind) => {
     const S = SELF_SIGN[kind];
-    if (!mayDelete) return toast.error('ปลดลายเซ็นได้เฉพาะผู้ถือสิทธิ์ลบใบอบรม (ojt:delete)');
+    if (!mayDelete) return toast.error(tr("ปลดลายเซ็นได้เฉพาะผู้ถือสิทธิ์ลบใบอบรม (ojt:delete)"));
     if (typeof window !== 'undefined'
-      && !window.confirm(`ปลดลายเซ็น "${S.label}" ของ "${editing[S.nameKey] || '—'}" ?\n\nใบจะกลับไปสถานะรอ และต้องให้เจ้าตัวกดเซ็นใหม่`)) return;
+      && !await askConfirm(`${tr("ปลดลายเซ็น")} "${S.label}" ${tr("ของ")} "${editing[S.nameKey] || '—'}" ?\n\n${tr("ใบจะกลับไปสถานะรอ และต้องให้เจ้าตัวกดเซ็นใหม่")}`)) return;
     const patch = { [S.nameKey]: null, [S.uidKey]: null, [S.sigKey]: null, [S.atKey]: null };
-    const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), 'ปลดลายเซ็น');
+    const rows = await checkWriteRows(await supabase.from('ojt_trainings').update(patch).eq('id', editing.id).select('id'), tr("ปลดลายเซ็น"));
     if (!rows) return;
     setEditing(prev => ({ ...prev, ...patch }));
     setTrainings(prev => prev.map(t => (t.id === editing.id ? { ...t, ...patch } : t)));
-    toast.success('ปลดลายเซ็นแล้ว');
+    toast.success(tr("ปลดลายเซ็นแล้ว"));
   };
 
   /* กล่องช่อง "เซ็นเอง" — วาดจากทะเบียน SELF_SIGN ตัวเดียว ห้ามก๊อปเป็น 2 ก้อน
@@ -881,7 +886,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
     const deny = signDenyFor(kind);
     return (
       <div>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{S.label}</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{tr(S.label)}</div>
         {signed ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>
@@ -891,26 +896,26 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
             {editing[S.sigKey] && <img src={editing[S.sigKey]} alt="" style={{ height: 30, background: '#fff', borderRadius: 4, padding: 2, alignSelf: 'flex-start' }} />}
             {!editing[S.uidKey] && (
               <div style={{ fontSize: 11, color: 'var(--amber)' }}>
-                ⚠️ ลายเซ็นเดิม — ระบบไม่ได้บันทึกว่าใครกด{editing[S.atKey] ? '' : ' และไม่มีเวลา'} (ใบก่อนเปลี่ยนเป็นเซ็นเอง) ตรวจย้อนไม่ได้
+                ⚠️ {tr("ลายเซ็นเดิม — ระบบไม่ได้บันทึกว่าใครกด")}{editing[S.atKey] ? '' : tr(" และไม่มีเวลา")} ({tr("ใบก่อนเปลี่ยนเป็นเซ็นเอง) ตรวจย้อนไม่ได้")}
               </div>
             )}
             {mayDelete && (
-              <button onClick={() => clearSelfSignOjt(kind)} style={{ alignSelf: 'flex-start', padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text2)', cursor: 'pointer', fontSize: 11 }}>
-                ปลดลายเซ็น
+              <button onClick={() => clearSelfSignOjt(kind)} style={{ alignSelf: 'flex-start', padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 11 }}>
+                {tr('ปลดลายเซ็น')}
               </button>
             )}
           </div>
         ) : editing.isNew ? (
-          <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>บันทึกใบก่อน แล้วเจ้าตัวจึงกด{S.verb}ได้</div>
+          <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('บันทึกใบก่อน แล้วเจ้าตัวจึงกด')}{S.verb}{tr('ได้')}</div>
         ) : deny ? (
-          <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>รอ{S.label} — {deny}</div>
+          <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>{tr('รอ')}{tr(S.label)} — {deny}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <button onClick={() => signSelfOjt(kind)} style={{ alignSelf: 'flex-start', padding: '6px 12px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}>
-              {S.verb} (ในนาม {fullName || 'คุณ'})
+              {S.verb} {tr('(ในนาม')} {fullName || tr("คุณ")})
             </button>
             {S.gated && posRank == null && (
-              <div style={{ fontSize: 11, color: 'var(--amber)' }}>⚠️ บัญชีนี้ยังไม่ได้ตั้งตำแหน่ง — ระบบ<b>ไม่ได้ตรวจ</b>ว่าถึงระดับที่เซ็นช่องนี้ได้ (ตั้งที่ /add-user)</div>
+              <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('⚠️ บัญชีนี้ยังไม่ได้ตั้งตำแหน่ง — ระบบ')}<b>{tr('ไม่ได้ตรวจ')}</b>{tr('ว่าถึงระดับที่เซ็นช่องนี้ได้ (ตั้งที่ /add-user)')}</div>
             )}
           </div>
         )}
@@ -918,12 +923,20 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
     );
   };
 
+  /* ✍️ ช่อง "ผู้จัดทำ" — เลือกชื่อใครก็ได้ แต่ลายเซ็นติดเฉพาะเจ้าตัว (13/11 · คำสั่ง user · utils/selfSign.js)
+     เลือกคนอื่น = ช่องลายเซ็นว่าง จนกว่าเจ้าตัว login มากด "เซ็นเป็นผู้จัดทำ" แล้วบันทึกใบ */
+  const mySigOjt = (profiles.find(p => isSelfName(p.full_name, fullName)) || {}).signature_url || null;
   const sigPicker = (label, nameKey, sigKey) => (
     <div>
       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
       <PersonSelect source="profiles" allowFree={false} value={editing[nameKey] || ''}
-        onChange={p => setEditing(prev => ({ ...prev, [nameKey]: p.name || '', [sigKey]: p.signature_url || null }))} />
+        onChange={p => setEditing(prev => ({ ...prev, [nameKey]: p.name || '', [sigKey]: pickSignerPatch(p.name, { fullName, mySig: mySigOjt }).sig }))} />
       {editing[sigKey] && <img src={editing[sigKey]} alt="" style={{ height: 30, marginTop: 4, background: '#fff', borderRadius: 4, padding: 2 }} />}
+      {!editing[sigKey] && editing[nameKey] && (isSelfName(editing[nameKey], fullName)
+        ? (mySigOjt
+            ? <button onClick={() => setEditing(prev => ({ ...prev, [sigKey]: mySigOjt }))} style={{ marginTop: 4, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 11 }}>✍️ {tr("เซ็นเป็น")}{label}</button>
+            : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{tr("โปรไฟล์ของคุณยังไม่มีลายเซ็น — อัปโหลดที่เมนูโปรไฟล์ก่อน")}</div>)
+        : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{tr("รอ")} {editing[nameKey]} login {tr("มาเซ็นเอง")}</div>)}
     </div>
   );
 
@@ -931,7 +944,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
     <select value={val === null || val === undefined ? '' : val} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))}
       style={{ width: 'auto', padding: '4px 6px', borderRadius: 'var(--ctl-r)', fontSize: 12 }}>
       <option value="">—</option>
-      {SCORE_LABELS.map((s, i) => <option key={s} value={i}>{s}</option>)}
+      {SCORE_LABELS.map((s, i) => <option key={s} value={i}>{tr(s)}</option>)}
     </select>
   );
 
@@ -943,35 +956,35 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
   return (
     <Page>
-      <ReadOnlyNote show={!canRecord} role={role} what="สร้าง/แก้ใบอบรม OJT"
-        permKey="ojt:record" hint="ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ" />
+      <ReadOnlyNote show={!canRecord} role={role} what={tr("สร้าง/แก้ใบอบรม OJT")}
+        permKey="ojt:record" hint={tr('ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ')} />
       {/* PageHeader เว้นที่ให้ 🔔 (fixed top-right) เอง — ไม่ทับปุ่ม ➕ สร้างใบอบรม */}
-      <PageHeader title="อบรมสอนงาน OJT" icon="📖"
-        sub={<>ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน (ON THE JOB TRAINING) — paperless แทนฟอร์ม {ojtFormNo}</>}
+      <PageHeader title={tr('อบรมสอนงาน OJT')} icon="📖"
+        sub={<>{tr('ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน (ON THE JOB TRAINING) — paperless แทนฟอร์ม')} {ojtFormNo}</>}
         actions={canRecord ? (
           <button type="button" className="pg-btn" onClick={() => setEditing(emptyDraft())}
             style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>
-            สร้างใบอบรม
+            {tr('สร้างใบอบรม')}
           </button>
         ) : null} />
 
       {filesOff && (
         <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)', borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>
-          ไฟล์แนบยังใช้ไม่ได้ — ตาราง <code>ojt_training_files</code> ยังไม่มีในฐานข้อมูล (ยังไม่ได้รัน migration
-          <code> 20261101_ojt_attachments_main.sql</code>) · ใบอบรม/รายชื่อ/ลายเซ็น/พิมพ์ PDF ใช้ได้ปกติทุกอย่าง
-          <div style={{ fontWeight: 400, fontSize: 11.5, marginTop: 2 }}>รายละเอียด: {filesOff}</div>
+          {tr("ไฟล์แนบยังใช้ไม่ได้ — ตาราง")} <code>ojt_training_files</code> {tr("ยังไม่มีในฐานข้อมูล (ยังไม่ได้รัน")} migration
+          <code> 20261101_ojt_attachments_main.sql</code>) · {tr("ใบอบรม/รายชื่อ/ลายเซ็น/พิมพ์ PDF ใช้ได้ปกติทุกอย่าง")}
+          <div style={{ fontWeight: 400, fontSize: 11.5, marginTop: 2 }}>{tr('รายละเอียด:')} {filesOff}</div>
         </div>
       )}
-      {loading ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>กำลังโหลด...</div> : (
+      {loading ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', minWidth: 760 }}>
             <thead>
               <tr>
-                <th style={{ minWidth: 90 }}>วันที่</th>
-                <th style={{ minWidth: 220, textAlign: 'left' }}>หัวข้อที่สอน</th>
-                <th>ส่วน/แผนก</th>
-                <th>ผู้สอน</th>
-                <th style={{ textAlign: 'center' }}>ผู้เข้าอบรม</th>
+                <th style={{ minWidth: 90 }}>{tr('วันที่')}</th>
+                <th style={{ minWidth: 220, textAlign: 'left' }}>{tr('หัวข้อที่สอน')}</th>
+                <th>{tr('ส่วน/แผนก')}</th>
+                <th>{tr('ผู้สอน')}</th>
+                <th style={{ textAlign: 'center' }}>{tr('ผู้เข้าอบรม')}</th>
                 <th style={{ textAlign: 'center', minWidth: 150 }}></th>
               </tr>
             </thead>
@@ -982,7 +995,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   <td style={{ fontSize: 13 }}>
                     {(t.topic || '—').split('\n')[0]}
                     {(t.ojt_training_files?.length ?? 0) > 0 && (
-                      <span title={`มีไฟล์แนบ ${t.ojt_training_files.length} ไฟล์`}
+                      <span title={`${tr("มีไฟล์แนบ")} ${t.ojt_training_files.length} ${tr("ไฟล์")}`}
                         style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                         {t.ojt_training_files.length}
                       </span>
@@ -998,17 +1011,17 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                     </button>
                     {canRecord && (
                       <button onClick={() => openEdit(t)}
-                        style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border2)', marginRight: 6 }}>✏️</button>
+                        style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', marginRight: 6 }}>✏️</button>
                     )}
                     {canRemoveSheet(t) && (
                       <DeleteButton onClick={() => handleDelete(t)}
-                        title={mayDelete ? 'ลบ' : 'ลบใบที่คุณสร้างเอง (ยังไม่มีใครเซ็น)'} />
+                        title={mayDelete ? tr('ลบ') : tr('ลบใบที่คุณสร้างเอง (ยังไม่มีใครเซ็น)')} />
                     )}
                   </td>
                 </tr>
               ))}
               {visibleTrainings.length === 0 && (
-                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 30, fontSize: 13 }}>ยังไม่มีใบอบรม — กด "➕ สร้างใบอบรม" เพื่อเริ่ม</td></tr>
+                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 30, fontSize: 13 }}>{tr("ยังไม่มีใบอบรม — กด \"➕ สร้างใบอบรม\" เพื่อเริ่ม")}</td></tr>
               )}
             </tbody>
           </table>
@@ -1017,59 +1030,61 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
       {/* ── modal ฟอร์ม (มี input — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) ── */}
       {editing && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 3000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '3vh 2vw' }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(96vw, 1150px)' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '3vh 2vw' }}>
+          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(96vw, 1150px)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{editing.isNew ? 'สร้าง' : 'แก้ไข'}ใบอบรมสอนงาน OJT</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{editing.isNew ? tr("สร้าง") : tr("แก้ไข")}{tr('ใบอบรมสอนงาน OJT')}</div>
               <button onClick={closeEdit} style={{ background: 'none', border: 'none', fontSize: 22, color: 'var(--muted)', cursor: 'pointer', lineHeight: 1 }}>✕</button>
             </div>
+            {/* 🪜 ถึงขั้นไหน — กฎ ojtFlow() (utils/stepFlow.js · ตัดสินจากช่องเซ็นจริง) · UI §6.30 */}
+            {!editing.isNew && (() => { const f = ojtFlow(editing); return <div style={{ padding: '10px 18px 0' }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
             <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
 
               {/* แถวข้อมูลหลัก */}
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-                <div><div style={lb}>วันที่อบรม</div><input type="date" value={editing.train_date} onChange={e => setF('train_date', e.target.value)} style={{ width: '100%' }} /></div>
-                <div><div style={lb}>เวลาเริ่ม</div><input type="time" value={editing.time_from || ''} onChange={e => setF('time_from', e.target.value)} style={{ width: '100%' }} /></div>
-                <div><div style={lb}>เวลาจบ</div><input type="time" value={editing.time_to || ''} onChange={e => setF('time_to', e.target.value)} style={{ width: '100%' }} /></div>
-                <div><div style={lb}>ระยะเวลา (นาที)</div><input type="number" min="1" value={editing.duration_min || ''} onChange={e => setF('duration_min', e.target.value)} style={{ width: '100%' }} /></div>
-                <div><div style={lb}>สถานที่</div><input type="text" value={editing.location || ''} onChange={e => setF('location', e.target.value)} style={{ width: '100%' }} /></div>
+                <div><div style={lb}>{tr('วันที่อบรม')}</div><input type="date" value={editing.train_date} onChange={e => setF('train_date', e.target.value)} style={{ width: '100%' }} /></div>
+                <div><div style={lb}>{tr('เวลาเริ่ม')}</div><input type="time" value={editing.time_from || ''} onChange={e => setF('time_from', e.target.value)} style={{ width: '100%' }} /></div>
+                <div><div style={lb}>{tr('เวลาจบ')}</div><input type="time" value={editing.time_to || ''} onChange={e => setF('time_to', e.target.value)} style={{ width: '100%' }} /></div>
+                <div><div style={lb}>{tr('ระยะเวลา (นาที)')}</div><input type="number" min="1" value={editing.duration_min || ''} onChange={e => setF('duration_min', e.target.value)} style={{ width: '100%' }} /></div>
+                <div><div style={lb}>{tr('สถานที่')}</div><input type="text" value={editing.location || ''} onChange={e => setF('location', e.target.value)} style={{ width: '100%' }} /></div>
               </div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
                 <div>
-                  <div style={lb}>ฝ่าย</div>
+                  <div style={lb}>{tr('ฝ่าย')}</div>
                   {/* เลือกจาก org_divisions (fallback = รายชื่อ section เมื่อผังยังไม่ตั้งฝ่าย) · ค่าเดิมนอกผังยังโชว์ · ✏️ ระบุเองได้ (2026-09-07) */}
                   <SelectOrFree value={editing.dept || ''} options={divisions.length ? divisions : orgSections} onChange={v => setF('dept', v)} style={{ width: '100%' }} />
                 </div>
                 <div>
-                  <div style={lb}>ส่วน</div>
+                  <div style={lb}>{tr('ส่วน')}</div>
                   <select value={editing.section || ''} onChange={e => setEditing(p => ({ ...p, section: e.target.value, department: '' }))} style={{ width: '100%' }}>
-                    <option value="">— เลือก —</option>
-                    {(effSections.length ? orgSections.filter(s => inSectionScope(effSections, s)) : orgSections).map(s => <option key={s} value={s}>{s}</option>)}
+                    <option value="">{tr('— เลือก —')}</option>
+                    {(effSections.length ? orgSections.filter(s => inSectionScope(effSections, s)) : orgSections).map(s => <option key={s} value={s}>{tr(s)}</option>)}
                     {/* แผนกขึ้นตรงฝ่าย (MTN/JIG MTN/DIE MTN) — เดิม cascade เขียนเองทำให้ออกใบ OJT
                         ให้ช่างระบุแผนกไม่ได้เลย (QC audit 2026-08-18 · sentinel เห็นเฉพาะ user ไม่จำกัด scope) */}
                     {!effSections.length && orphanDepts(orgDeptNodes).length > 0 && (
-                      <option value={ORPHAN_SECTION}>{ORPHAN_SECTION_LABEL}</option>
+                      <option value={ORPHAN_SECTION}>{tr(ORPHAN_SECTION_LABEL)}</option>
                     )}
                   </select>
                 </div>
                 <div>
-                  <div style={lb}>แผนก</div>
+                  <div style={lb}>{tr('แผนก')}</div>
                   {(() => {
                     // cascade ผ่าน helper กลาง (§5.3 ข้อ 7 — ห้ามเขียน parent_id cascade เองในหน้า
                     // เดิมเขียนเอง → แผนกขึ้นตรงฝ่ายไม่มีวันโผล่ · แก้ 2026-08-18)
                     const depOpts = deptOptionsFor(editing.section, orgSectionNodes, orgDeptNodes);
                     return (
                       <select value={editing.department || ''} disabled={!editing.section} onChange={e => setF('department', e.target.value)} style={{ width: '100%' }}>
-                        <option value="">{editing.section ? '— เลือก —' : 'เลือกส่วนก่อน'}</option>
-                        {depOpts.map(d => <option key={d.id} value={d.code || d.name}>{d.name}</option>)}
+                        <option value="">{editing.section ? tr('— เลือก —') : tr('เลือกส่วนก่อน')}</option>
+                        {depOpts.map(d => <option key={d.id} value={d.code || d.name}>{tr(d.name)}</option>)}
                         {editing.department && !depOpts.some(d => (d.code || d.name) === editing.department) && (
-                          <option value={editing.department}>{editing.department} (นอกผัง — ค่าเดิม)</option>
+                          <option value={editing.department}>{editing.department} {tr('(นอกผัง — ค่าเดิม)')}</option>
                         )}
                       </select>
                     );
                   })()}
                 </div>
                 <div>
-                  <div style={lb}>ผู้สอนงาน</div>
+                  <div style={lb}>{tr('ผู้สอนงาน')}</div>
                   {/* ผู้สอน = user ระบบหรือพนักงาน (หัวหน้าไลน์) → PersonSelect profiles ∪ employees · พิมพ์ลง FM-HRM-004 (2026-09-07) */}
                   <PersonSelect source="both" value={editing.trainer_name || ''} history={trainerHist} onChange={r => setF('trainer_name', r.name)} />
                 </div>
@@ -1077,7 +1092,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
               {/* ประเภทการอบรม */}
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-                {[['for_new', 'สำหรับพนักงานใหม่ / เปลี่ยนงาน'], ['for_review', 'สำหรับการทบทวน / อบรมซ้ำ'], ['for_method_change', 'สำหรับการเปลี่ยนแปลงวิธีทำงาน']].map(([k, label]) => (
+                {[['for_new', tr("สำหรับพนักงานใหม่ / เปลี่ยนงาน")], ['for_review', tr("สำหรับการทบทวน / อบรมซ้ำ")], ['for_method_change', tr("สำหรับการเปลี่ยนแปลงวิธีทำงาน")]].map(([k, label]) => (
                   <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text)', cursor: 'pointer' }}>
                     <input type="checkbox" checked={!!editing[k]} onChange={e => setF(k, e.target.checked)} style={{ width: 'auto', transform: 'scale(1.2)' }} />
                     {label}
@@ -1087,13 +1102,13 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div>
-                  <div style={lb}>หัวข้อและรหัสเอกสารที่สอน (บรรทัดละหัวข้อ)</div>
+                  <div style={lb}>{tr('หัวข้อและรหัสเอกสารที่สอน (บรรทัดละหัวข้อ)')}</div>
                   <textarea rows={4} value={editing.topic || ''} onChange={e => setF('topic', e.target.value)}
-                    placeholder={'1. ความรู้พื้นฐานของเอกสารในไลน์ผลิต\n2. ขั้นตอนการลงบันทึกข้อมูลของเอกสารในไลน์ผลิต'}
+                    placeholder={tr("1. ความรู้พื้นฐานของเอกสารในไลน์ผลิต\n2. ขั้นตอนการลงบันทึกข้อมูลของเอกสารในไลน์ผลิต")}
                     style={{ width: '100%', fontSize: 13 }} />
                 </div>
                 <div>
-                  <div style={lb}>ขอบเขตเนื้อหา (บรรทัดละข้อ)</div>
+                  <div style={lb}>{tr('ขอบเขตเนื้อหา (บรรทัดละข้อ)')}</div>
                   <textarea rows={4} value={editing.scope || ''} onChange={e => setF('scope', e.target.value)} style={{ width: '100%', fontSize: 13 }} />
                 </div>
               </div>
@@ -1103,20 +1118,20 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   รูปจะถูกต่อท้ายใบพิมพ์เป็นหน้าๆ (ดู handlePrint) — เอกสารแนบลิสต์ชื่อไว้บนใบ */}
               <div>
                 <div style={{ ...lb, fontSize: 13, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span>ไฟล์แนบ ({(editing.files || []).length})</span>
-                  {canRecord && !filesOff && <FilePick onFile={addFile} label="แนบรูป / เอกสาร" />}
+                  <span>{tr('ไฟล์แนบ (')}{(editing.files || []).length})</span>
+                  {canRecord && !filesOff && <FilePick onFile={addFile} label={tr('แนบรูป / เอกสาร')} />}
                   <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>
-                    รูป · PDF · Word · Excel · PowerPoint — ไม่เกิน {ATTACH_MAX_MB}MB ต่อไฟล์ (รูปจาก iPhone ใช้ได้)
+                    {tr("รูป · PDF · Word · Excel · PowerPoint — ไม่เกิน")} {ATTACH_MAX_MB}MB {tr("ต่อไฟล์ (รูปจาก iPhone ใช้ได้")})
                   </span>
                 </div>
                 {filesOff ? (
-                  <div style={{ fontSize: 12, color: 'var(--amber)', padding: '6px 2px', fontWeight: 700 }}>ยังแนบไฟล์ไม่ได้ — ดูเหตุผลที่แถบเตือนบนหน้ารายการ</div>
+                  <div style={{ fontSize: 12, color: 'var(--amber)', padding: '6px 2px', fontWeight: 700 }}>{tr('ยังแนบไฟล์ไม่ได้ — ดูเหตุผลที่แถบเตือนบนหน้ารายการ')}</div>
                 ) : (editing.files || []).length === 0 ? (
-                  <div style={{ fontSize: 12, color: 'var(--muted)', padding: '6px 2px' }}>ยังไม่มีไฟล์แนบ</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', padding: '6px 2px' }}>{tr('ยังไม่มีไฟล์แนบ')}</div>
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     {editing.files.map((f, idx) => (
-                      <div key={f.id || f.file_url} style={{ width: 150, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 7, background: 'var(--bg3)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div key={f.id || f.file_url} style={{ width: 150, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 7, background: 'var(--bg3-surf)', display: 'flex', flexDirection: 'column', gap: 5 }}>
                         <a href={f.file_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
                           {isImageAttachment(f.file_url)
                             ? <img src={f.file_url} alt={f.file_name || ''} style={{ width: '100%', height: 86, objectFit: 'cover', borderRadius: 6, background: '#fff', display: 'block' }} />
@@ -1126,9 +1141,9 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                           </div>
                         </a>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                          <span style={{ fontSize: 11, color: 'var(--muted)' }}>{kbText(f.size_bytes)}{f._new ? ' · ยังไม่บันทึก' : ''}</span>
+                          <span style={{ fontSize: 11, color: 'var(--muted)' }}>{kbText(f.size_bytes)}{f._new ? tr(" · ยังไม่บันทึก") : ''}</span>
                           {canRecord && (
-                            <button onClick={() => removeFile(idx)} title="เอาไฟล์นี้ออก"
+                            <button onClick={() => removeFile(idx)} title={tr('เอาไฟล์นี้ออก')}
                               style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
                           )}
                         </div>
@@ -1140,18 +1155,18 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
               {/* ผู้เข้าอบรม */}
               <div>
-                <div style={{ ...lb, fontSize: 13, color: 'var(--text)' }}>พนักงานผู้เข้าอบรม ({editing.attendees.length} คน)</div>
+                <div style={{ ...lb, fontSize: 13, color: 'var(--text)' }}>{tr('พนักงานผู้เข้าอบรม (')}{editing.attendees.length} {tr("คน")})</div>
                 <div style={{ position: 'relative', marginBottom: 8 }}>
-                  <input type="text" placeholder="ค้นหาชื่อ/รหัสพนักงาน แล้วคลิกเพื่อเพิ่ม..." value={empSearch} onChange={e => setEmpSearch(e.target.value)}
+                  <input type="text" placeholder={tr('ค้นหาชื่อ/รหัสพนักงาน แล้วคลิกเพื่อเพิ่ม...')} value={empSearch} onChange={e => setEmpSearch(e.target.value)}
                     style={{ width: 'min(100%, 380px)', padding: '7px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }} />
                   {searchResults.length > 0 && (
-                    <div style={{ position: 'absolute', top: '100%', left: 0, zIndex: 10, background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', width: 'min(100%, 380px)', maxHeight: 220, overflowY: 'auto', boxShadow: 'var(--shadow-float)' }}>
+                    <div style={{ position: 'absolute', top: '100%', left: 0, zIndex: 10, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', width: 'min(100%, 380px)', maxHeight: 220, overflowY: 'auto', boxShadow: 'var(--shadow-float)' }}>
                       {searchResults.map(e => (
                         <div key={e.id} onClick={() => addEmployee(e)}
                           style={{ padding: '7px 10px', cursor: 'pointer', fontSize: 13, color: 'var(--text)', borderBottom: '1px solid var(--border)' }}>
                           <b>{e.employee_id_code}</b> · {e.name} <span style={{ color: 'var(--muted)', fontSize: 11 }}>({e.section || '-'})</span>
                           {e._isHelper && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--blue)', fontWeight: 700 }}>
-                            ยืมจาก {e._helperFrom} มาช่วย {e._helperTo}{e._helperShift ? ` (${e._helperShift === 'night' ? 'กะดึก' : 'กะเช้า'} ${fmtDate(editDate)})` : ''}
+                            {tr("ยืมจาก")} {e._helperFrom} {tr('มาช่วย')} {e._helperTo}{e._helperShift ? ` (${e._helperShift === 'night' ? tr('กะดึก') : tr('กะเช้า')} ${fmtDate(editDate)})` : ''}
                           </span>}
                         </div>
                       ))}
@@ -1170,13 +1185,13 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                       <button onClick={() => setSignQueue(mk(rest.length ? rest : editing.attendees.map((a, idx) => ({ idx, a }))))}
                         disabled={signingQueue}
                         style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 13, cursor: signingQueue ? 'wait' : 'pointer' }}>
-                        {signingQueue ? 'กำลังอัปลายเซ็น…' : `ส่งแท็บเล็ตวนเซ็น (${rest.length || total} คน)`}
+                        {signingQueue ? tr("กำลังอัปลายเซ็น…") : `${tr("ส่งแท็บเล็ตวนเซ็น")} (${rest.length || total} ${tr("คน")})`}
                       </button>
                       <span style={{ fontSize: 12, fontWeight: 700, color: signed === total ? 'var(--green)' : 'var(--muted)' }}>
-                        เซ็นแล้ว {signed}/{total}{signed < total ? ` · ยังขาด ${total - signed}` : ' ✔ ครบแล้ว'}
+                        {tr("เซ็นแล้ว")} {signed}/{total}{signed < total ? ` · ${tr("ยังขาด")} ${total - signed}` : tr(" ✔ ครบแล้ว")}
                       </span>
                       <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                        เซ็นจนครบแล้วค่อยปล่อยเน็ตทีเดียว — เซ็นกลางคันแล้วปิดก็เก็บเท่าที่เซ็นไป
+                        {tr("เซ็นจนครบแล้วค่อยปล่อยเน็ตทีเดียว — เซ็นกลางคันแล้วปิดก็เก็บเท่าที่เซ็นไป")}
                       </span>
                     </div>
                   );
@@ -1185,12 +1200,12 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   <table style={{ width: '100%', minWidth: 780 }}>
                     <thead>
                       <tr style={{ fontSize: 12 }}>
-                        <th style={{ textAlign: 'left' }}>พนักงาน</th>
-                        <th style={{ textAlign: 'center' }}>ก่อน OJT (0-4)</th>
-                        <th style={{ textAlign: 'center' }}>หลัง OJT (0-4)</th>
-                        <th style={{ textAlign: 'center' }}>ลายเซ็น</th>
-                        <th style={{ textAlign: 'center' }}>ผลประเมิน</th>
-                        <th style={{ textAlign: 'left' }}>ผู้ประเมิน</th>
+                        <th style={{ textAlign: 'left' }}>{tr('พนักงาน')}</th>
+                        <th style={{ textAlign: 'center' }}>{tr('ก่อน OJT (0-4)')}</th>
+                        <th style={{ textAlign: 'center' }}>{tr('หลัง OJT (0-4)')}</th>
+                        <th style={{ textAlign: 'center' }}>{tr('ลายเซ็น')}</th>
+                        <th style={{ textAlign: 'center' }}>{tr('ผลประเมิน')}</th>
+                        <th style={{ textAlign: 'left' }}>{tr('ผู้ประเมิน')}</th>
                         <th></th>
                       </tr>
                     </thead>
@@ -1202,18 +1217,18 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                           <td style={{ textAlign: 'center' }}>{scoreSelect(a.post_score, v => setAtt(idx, 'post_score', v))}</td>
                           <td style={{ textAlign: 'center' }}>
                             {a.sign_url
-                              ? <img src={a.sign_url} alt="" onClick={() => canRecord && setSignTarget({ idx, title: `${a.emp_name} เซ็นใหม่` })}
-                                  style={{ height: 26, background: '#fff', borderRadius: 4, padding: 2, cursor: 'pointer' }} title="คลิกเพื่อเซ็นใหม่" />
-                              : <button onClick={() => setSignTarget({ idx, title: `${a.emp_name} ลงชื่อ` })}
-                                  style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber-line)' }}>เซ็น</button>}
+                              ? <img src={a.sign_url} alt="" onClick={() => canRecord && setSignTarget({ idx, title: `${a.emp_name} ${tr("เซ็นใหม่")}` })}
+                                  style={{ height: 26, background: '#fff', borderRadius: 4, padding: 2, cursor: 'pointer' }} title={tr('คลิกเพื่อเซ็นใหม่')} />
+                              : <button onClick={() => setSignTarget({ idx, title: `${a.emp_name} ${tr("ลงชื่อ")}` })}
+                                  style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber-line)' }}>{tr('เซ็น')}</button>}
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             <select value={a.eval_agree === null || a.eval_agree === undefined ? '' : (a.eval_agree ? '1' : '0')}
                               onChange={e => setAtt(idx, 'eval_agree', e.target.value === '' ? null : e.target.value === '1')}
                               style={{ width: 'auto', padding: '4px 6px', borderRadius: 'var(--ctl-r)', fontSize: 12 }}>
                               <option value="">—</option>
-                              <option value="1">เห็นด้วย</option>
-                              <option value="0">ไม่เห็นด้วย</option>
+                              <option value="1">{tr('เห็นด้วย')}</option>
+                              <option value="0">{tr('ไม่เห็นด้วย')}</option>
                             </select>
                           </td>
                           <td>
@@ -1225,7 +1240,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                         </tr>
                       ))}
                       {editing.attendees.length === 0 && (
-                        <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 16, fontSize: 12 }}>ยังไม่มีพนักงาน — ค้นหาด้านบนเพื่อเพิ่ม</td></tr>
+                        <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 16, fontSize: 12 }}>{tr('ยังไม่มีพนักงาน — ค้นหาด้านบนเพื่อเพิ่ม')}</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -1234,16 +1249,16 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
               {/* ลายเซ็นหัวเอกสาร */}
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
-                {sigPicker('ผู้จัดทำ', 'maker_name', 'maker_sig_url')}
+                {sigPicker(tr("ผู้จัดทำ"), 'maker_name', 'maker_sig_url')}
                 {selfSignBox('approver')}
                 {selfSignBox('hr')}
               </div>
 
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-                <button onClick={closeEdit} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>ยกเลิก</button>
+                <button onClick={closeEdit} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
                 <button onClick={handleSave} disabled={saving || !canRecord}
                   style={{ padding: '9px 22px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', fontSize: 13, opacity: saving ? 0.6 : 1 }}>
-                  {saving ? 'กำลังบันทึก...' : 'บันทึกใบอบรม'}
+                  {saving ? tr('กำลังบันทึก...') : tr('บันทึกใบอบรม')}
                 </button>
               </div>
             </div>

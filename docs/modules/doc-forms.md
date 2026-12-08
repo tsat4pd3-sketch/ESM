@@ -29,6 +29,13 @@ Legend/ผู้ออกเอกสาร/Revision History **ได้เอ�
 
 ---
 
+## ✍️ ช่องเซ็นของเอกสารที่ "สายเซ็นคุมโดย e-Workflow" (2026-11-25 · คำสั่ง user รวมระบบเอกสารกับ e-workflow)
+ทะเบียนนี้ยังเป็นเจ้าของ **เลขฟอร์ม/Rev/วันมีผล/โลโก้/footer** · แต่เอกสารที่ผูกใบงาน e-Workflow (`BOUND_SUBJECTS[].docKey`)
+**ช่องเซ็นบนใบพิมพ์มาจากขั้นของใบงาน** (`step.sig_label`) ไม่ใช่ `sig_blocks` ของแถวนี้ · แถวในจอ /doc-forms ขึ้นป้าย "✍️ สายเซ็นคุมโดย e-Workflow"
+· ตอนนี้: `bbs_observation` (ใบงาน `bbs_monthly` ต.ค.–พ.ย. · `bbs_grid` ธ.ค.→) · ตัวโหลด `src/lib/wfSignoff.js` · 📄 `e-workflow.md` §BBS
+· 🧩 **ใบตรวจแบบตาราง (26/11):** ผูกทะเบียนที่ช่อง `checkgrid.docKey` (เลือกจาก doc_forms ในหน้าออกแบบ) · ใบพิมพ์ `src/lib/gridPrint.js` — **เอกสารแบบตารางใหม่สร้างในหน้าออกแบบได้เลย ไม่ต้องเขียนโค้ดพิมพ์** (แต่ยังต้องมีแถวใน doc_forms ถ้าอยากได้เลขฟอร์ม)
+🔴 **ห้ามสร้างตารางทะเบียนช่องเซ็นแยก** — สายเซ็นอยู่ใน `wf_versions.flow_schema` ที่เดียว
+
 ## 📑 CSV export ก็เป็น "เอกสาร" — เข้าทะเบียนแล้ว (2026-10-06 · คำสั่ง user หลัง QC audit)
 
 QC audit 06/10 ถามว่า *"CSV dump เข้าข่ายกฎ 'export ใหม่ทุกตัวต้อง register' ไหม"* — **user เคาะว่าเข้า ทำเลย**
@@ -135,6 +142,7 @@ migration `20261008_doc_forms_csv_round2_main.sql` (MAIN · **apply แล้ว
 
 **เพิ่ม 05/11:** `xlsx_die_registry` — Excel ทะเบียนแม่พิมพ์ (`/equipment?tab=die` ปุ่ม 📥 · `DieRegistry.jsx` · แถว `src/utils/dieRegistryExport.js`) · migration `20261105b_doc_forms_xlsx_die_registry_main.sql` (MAIN · **apply แล้ว** · `form_code` ว่าง)
 
+**16/11:** `qa_inspection_sheet` ตั้ง FM-QA-112 Rev. 01 (Effective 13/11/2020 · ช่องเซ็น Approved/Checked/Prepared) ตามใบจริง · เพิ่ม `csv_qa_inspection_data` (CSV ผล Inspection Data) — migration `20261116b_doc_forms_qa_inspection_data_main.sql`
 **เพิ่ม 05/11:** `qa_inspection_sheet` — ใบตรวจตามมาตรฐาน QA (ปุ่ม 🖨️ ใน `/qa` แท็บใบตรวจ · `src/lib/qaSheetPrint.js` · แถว `src/utils/qaPrintRows.js`)
 · migration `20261105_doc_forms_qa_inspection_sheet_main.sql` (MAIN · **apply แล้ว**) · `form_code` ว่าง — doc_control ตั้งเลข/ช่องเซ็นที่ `/doc-forms` (fallback ช่องเซ็น: ผู้ตรวจ · ผู้ทบทวน)
 · 🔴 จุดที่ยังไม่ตรวจต้องพิมพ์ด้วย (แถว "ยังไม่ตรวจ" + หัวใบ "ตรวจแล้ว X/Y จุด") · ใบที่ยังไม่ปิด = แถบเตือนบนใบ
@@ -210,3 +218,44 @@ user เลือก "ทางเลือก B" หลังเทียบ 3 
 · ใบพิมพ์ `src/lib/mktProductionOrderDoc.js` — 2 หน้าในไฟล์เดียว (หน้า 2 = F-MKT-002) อ่าน `docFormSync()` ทั้ง 2 คีย์ + `withDocFoot(html, 'mkt_production_order')`
 · 🔴 **เป็น "บันทึก" ไม่ใช่ใบ generate** — เลขที่ + snapshot อยู่ `mkt_awards.production_order_*` · พิมพ์ซ้ำ = ใบเดิม (กฎเดียวกับ `prod_problem_reports`)
 · migration `20261030b_mkt_rfq_phase1_main.sql` (MAIN · **apply แล้ว 30/10** · ตรวจกลับ: 2 แถว) · 📄 `docs/modules/mkt-rfq.md` §5 ข้อ 4
+
+---
+
+## 📥 CSV ผลตรวจ QA — 3 คีย์ (2026-11-16 · feedback ประชุม 16/11)
+
+user: *"หน้า QA พวกการตรวจสอบและทุกๆการตรวจสอบ export data พวกผลตรวจ เป็น CSV ทั้งดาต้ารายพาร์ทและ SPC"*
+
+| doc_key | ไฟล์คืออะไร | ปุ่มอยู่ไหน |
+|---|---|---|
+| `csv_qa_inspection_results` | ผลตรวจรายจุด ทุกรอบ ของพาร์ทที่เลือก (ย้อนหลัง 7/30/60/90/180 วัน) | `/qa?tab=sheet` · `components/QaCheckSheet.jsx` |
+| `csv_qa_spc_values` | ค่าวัด SPC รายค่า (1 แถว = 1 ค่า + LSL/Nominal/USL + ธง "หลุด") | `/qa?tab=spc` · `pages/qualityControl/SPCTab.jsx` (`SPCTab`) |
+| `csv_qa_spc_summary` | สรุป n/Mean/σ/Cp/Cpk/Pp/Ppk/ค่าหลุด spec รายจุดวัด | `/qa?tab=spc` (โหมดใบตรวจ) |
+
+· แถวประกอบที่ **`src/utils/qaCsvRows.js`** (pure · เทส `src/utils/__tests__/qaCsvRows.test.mjs` 12 เคส) —
+  ไฟล์ออกทาง `downloadCsvDoc()` + `csvText()` ของ `csvDoc.js` (ไม่มี `new Blob('text/csv')` ในหน้า · ด่าน `csv-export-via-csvDoc`)
+· migration `20261116_doc_forms_csv_qa_exports_main.sql` (MAIN · **ยังไม่ apply** — ก่อน apply ได้ชื่อไฟล์เดิม
+  `qa_results_<พาร์ท>_<from>_<to>.csv` / `qa_spc_values_…` / `qa_spc_summary_…` ไม่ล้ม · `form_code` ว่างทั้ง 3 แถว)
+· 🔴 **ชื่อไฟล์ติดคำว่า "ไม่ครบ" เมื่อข้อมูลที่ดึงมาไม่ครบ** (error / ชนเพดานหน้า) + ถามยืนยันก่อนดาวน์โหลด —
+  เตือนในเนื้อ CSV ไม่ได้ เพราะแถวแรกต้องเป็นหัวตาราง (คอลัมน์เลื่อน = พัง pivot/สูตรของผู้ใช้)
+· สิทธิ์ปุ่ม = `report:export` (คีย์เดียวกับปุ่ม export ทั้งระบบ · ดาวน์โหลดไม่ได้เขียนอะไร ⇒ ไม่ผูก `qa:record`)
+· 📄 กฎรายไฟล์ (ค่าว่าง ≠ 0 · จุดที่ข้าม · egress) → `docs/modules/qa-inspection.md` §Export ผลตรวจเป็น CSV
+
+## 📍 ตำแหน่งเลขฟอร์ม / Issue Date ของใบโรงงาน (2026-11-20 · feedback user)
+ใบส่วนใหญ่ของโรงงาน: **เลขฟอร์มซ้ายล่าง · Issue Date ขวาล่าง** (วันที่แบบ `dd/mm/yyyy`) — ค่าวันที่มาจาก `doc_forms.effective_date`
+· ทำแล้ว: **ใบ OJT FM-HRM-004** (`OjtTraining.jsx` คลาส `.docfoot` · ตอนพิมพ์ `position:fixed` ติดล่างทุกหน้า · ทะเบียน `ojt.effective_date = 2014-07-01`)
+· ใบอื่นยังพิมพ์ป้าย "Effective Date" ต่อท้ายเนื้อหาเหมือนเดิม — ยังไม่ได้กวาด (รอ user สั่ง)
+
+## 📈 รอบการออกใบ `paper_basis` / `paper_unit` (2026-11-26 · หน้า `/live-benefits`)
+- 2 ช่องใหม่ (nullable) — "ใบนี้ออกรอบละเท่าไร" ใช้นับกระดาษที่ระบบทดแทน: `shift` ออกทุกกะ · `month` เดือนละใบ (ใบเช็ครายวันที่เติมทั้งเดือน) · `quarter` ทุก 3 เดือน (skill matrix) ·
+  `event` ต่อเรื่อง · `document` เอกสารควบคุม · `report` รายงาน/ส่งออก · `other` ป้าย/แม่แบบ · `null` = ยังไม่จัด (หน้า Live Benefits โชว์ ห้ามซ่อน)
+- แก้ได้ที่ modal แก้ไขของ `/doc-forms` · seed แรกจัดโดยผู้พัฒนาตามรูปฟอร์มพิมพ์ (migration `20261126_live_benefits_main.sql` · เติมเฉพาะแถวที่ว่าง)
+- **ฟอร์มใหม่ที่ลงทะเบียน ให้ตั้ง `paper_basis` ด้วย** (ไม่ตั้ง = ขึ้น "ยังไม่จัดรอบ" ที่ /live-benefits) · 📄 `live-benefits.md`
+
+## 📑 Excel สรุปผลการตรวจประเมินพื้นที่ 5ส โดยคณะกรรมการ (2026-12-08 · คำสั่ง user · loop smf01)
+
+| doc_key | ไฟล์คืออะไร | ปุ่มอยู่ไหน |
+|---|---|---|
+| `xlsx_5s_committee_summary` | ฟอร์มสรุป % Committee รายพื้นที่ × ครั้งที่ (สำนักงาน/โรงงาน) + ช่องลงนาม 2 ช่องพร้อมรูปลายเซ็น | `/activity-5s` › Dashboard › Tool Bar **Export** |
+
+· วาด `src/lib/fiveSCommitteeExcel.js` (exceljs) · ชื่อเอกสาร/เลขฟอร์ม/โลโก้ อ่านจากทะเบียน (ไม่มีแถว = ค่าในโค้ด) · ชื่อไฟล์ `xlsxDocName()`
+· migration `20261208_doc_forms_xlsx_5s_committee_main.sql` (MAIN · additive · `form_code` ว่าง) · **apply แล้ว 08/12** (ตรวจผล 1 แถว)

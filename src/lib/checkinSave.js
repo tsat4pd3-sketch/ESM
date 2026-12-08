@@ -18,17 +18,32 @@
 import { checkWriteRows } from '../utils/dbWrite';
 import { markPresentRecord } from '../utils/badgeCheckin';
 import { legacyPatchOf } from '../utils/ppeRequirements';
+import { tr } from '../utils/i18n.js';
 
 /** คอลัมน์ของแถวเช็คชื่อ (ใช้ตอนอ่านแถวเดิมมา merge) */
 export const CHECKIN_COLS = 'id, shift, is_present, has_helmet, has_boots, has_gloves, has_ot, '
   + 'has_extended_ot, remark, leave_type, leave_duration, leave_period, leave_hours, checked_by';
 
-/** 🧾 แถวที่เขียนลง `daily_production_logs` — **ของกลาง ห้ามประกอบซ้ำที่อื่น** */
+/** 🧾 แถวที่เขียนลง `daily_production_logs` — **ของกลาง ห้ามประกอบซ้ำที่อื่น**
+ *
+ * 📸 snapshot ที่ 5 (02/12): ตรึง "สังกัด ณ วันนั้น" ลงแถวด้วย — `emp_section`/`emp_team`/
+ *    `emp_line_id`/`emp_org_node_id` · วัดจริงจาก audit_log 90 วัน: **ย้ายสังกัด 387/421 คน
+ *    รวม 757 ครั้ง** ⇒ ถ้าไม่ตรึง สรุปย้อนหลังรายหน่วยจะไหลตามคนที่ย้ายทั้งก้อน
+ *    🔴 ผู้เรียก **ต้องโหลด employee ให้มี 4 ช่องนี้** (ทั้ง 2 ทางของ /checkin ใช้ `select('*')` อยู่แล้ว)
+ *       ไม่มี = เตือนใน console แล้วเขียน null (= ยังไม่ตรึง ถอยไปทะเบียนสด) **ห้ามเดา** */
 export function checkinLogRow({ emp, rec = {}, workDateStr, shift, userId }) {
+  if (emp && emp.section === undefined && emp.line_id === undefined) {
+    console.warn('[checkinLogRow] employee ไม่มีช่องสังกัด (section/line_id) — แถวนี้จะไม่ถูกตรึงสังกัด', emp?.id);
+  }
   return {
     employee_id:      emp.id,
     work_date:        workDateStr,
     shift,
+    /* 📸 สังกัด ณ วันนั้น (snapshot ที่ 5) — อ่านกลับผ่าน `src/utils/checkinUnit.js` เท่านั้น */
+    emp_section:      emp.section ?? null,
+    emp_team:         emp.team ?? null,
+    emp_line_id:      emp.line_id ?? null,
+    emp_org_node_id:  emp.org_node_id ?? null,
     is_present:       !!rec.is_present,
     has_helmet:       !!rec.has_helmet,
     has_boots:        !!rec.has_boots,
@@ -118,7 +133,7 @@ export async function savePpeChecks(sb, { emp, workDateStr, required = [], okByI
   }));
   const wrote = checkWriteRows(await sb.from('ppe_check_items')
     .upsert(rows, { onConflict: 'work_date,employee_id,item_id' })
-    .select('item_id'), 'บันทึกผลตรวจ PPE', { min: rows.length });
+    .select('item_id'), tr("บันทึกผลตรวจ PPE"), { min: rows.length });
   if (!wrote) return { ok: false, legacySynced: false };
 
   // 🔁 ซิงก์ 3 คอลัมน์เดิม ไม่งั้นจอเช็คชื่อ/ชิป "PPE ไม่ครบ" กับจอนี้เถียงกัน
@@ -126,6 +141,6 @@ export async function savePpeChecks(sb, { emp, workDateStr, required = [], okByI
   if (!Object.keys(patch).length) return { ok: true, legacySynced: true };
   const synced = checkWriteRows(await sb.from('daily_production_logs')
     .update(patch).eq('work_date', workDateStr).eq('employee_id', emp.id)
-    .select('employee_id'), 'ซิงก์ PPE กับใบเช็คชื่อ');
+    .select('employee_id'), tr("ซิงก์ PPE กับใบเช็คชื่อ"));
   return { ok: true, legacySynced: !!synced };
 }

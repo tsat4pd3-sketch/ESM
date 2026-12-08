@@ -3,6 +3,7 @@ import { clusterNotes } from '../utils/textCluster';
 import { classifyAbc, PARETO_CUTOFF, vagueShare } from '../utils/pareto';
 import ParetoChart from './ParetoChart';
 
+import { tr } from '../utils/i18n';
 /* ── Pareto + ABC Analysis + Drill-down (ใช้ร่วมทุกกราฟพาเรโต) — 2026-08-04 คำสั่ง user ────────
    1) ABC: จัดกลุ่มตาม % สะสม (A ≤80% ตัวหลัก · B ≤95% · C หางยาว) — สีตามกลุ่ม ไม่ใช่สีรายประเภท
    2) **ความหนาแท่งไม่เท่ากันตามกลุ่ม** — A หนา+ชื่อเต็ม · B บาง+ชื่อย่อ · C บางมาก (ในโหมดย่อ
@@ -51,7 +52,7 @@ const groupBy = (records, keyOf) => {
 
 export default function ParetoAbcChart({
   title, records = [], dims = [], unit, height = 240,
-  emptyText = 'ไม่มีข้อมูล', sectionStyle, titleStyle,
+  emptyText = tr("ไม่มีข้อมูล"), sectionStyle, titleStyle,
   /* focus = สั่งเปิดหน้าต่างเจาะจากภายนอก (เช่นการ์ด "💰 มูลค่าดาวไทม์" กด Top-5 แล้วเจาะทันที)
      รูปแบบ { cat, measure?, dim?, n } — `n` เป็น nonce: กดชื่อเดิมซ้ำต้องเปิดใหม่ได้
      ⚠️ ตั้ง measure ให้ตรงกับสิ่งที่คนกดมา (กดจากการ์ดเงิน = ต้องได้แกนบาท ไม่งั้นเรียงคนละชุดกับที่เห็น) */
@@ -68,7 +69,7 @@ export default function ParetoAbcChart({
   const hasMoney = useMemo(() => records.some(r => r?.baht != null), [records]);
   const money = hasMoney && measure === 'baht';
   const valOf = (d) => (money ? (d.baht || 0) : (d.value || 0));
-  const unitOf = money ? 'บาท' : unit;
+  const unitOf = money ? tr("บาท") : unit;
 
   const rows = useMemo(() => classifyAbc(groupBy(records, r => r.cat), valOf), [records, money]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = rows.reduce((s, d) => s + d._val, 0);
@@ -179,7 +180,7 @@ export default function ParetoAbcChart({
       {['A', 'B', 'C'].map(k => {
         const sum = groups[k].reduce((s, d) => s + d._val, 0);
         return sum > 0 ? <div key={k} style={{ width: `${sum / total * 100}%`, background: ABC[k].color, opacity: OPA[k] }}
-          title={`${k}: ${groups[k].length} รายการ · ${fmt(sum)} ${unitOf}`} /> : null;
+          title={`${k}: ${groups[k].length} ${tr("รายการ")} · ${fmt(sum)} ${unitOf}`} /> : null;
       })}
     </div>
   );
@@ -200,27 +201,26 @@ export default function ParetoAbcChart({
         {/* 💰 สลับแกนจัดอันดับ นาที ↔ บาท — "5 นาทีของไลน์แพง อาจสำคัญกว่า 30 นาทีของไลน์ถูก"
             เปลี่ยนทั้งลำดับและการแบ่งกลุ่ม ABC (ไม่ใช่แค่โชว์ตัวเลขเพิ่ม) */}
         {hasMoney && (
-          <div style={{ flexShrink: 0, display: 'flex', gap: 4, background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 2 }}>
-            {[['value', unit], ['baht', '฿ บาท']].map(([k, lb]) => (
+          <div style={{ flexShrink: 0, display: 'flex', gap: 4, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 2 }}>
+            {[['value', unit], ['baht', tr("฿ บาท")]].map(([k, lb]) => (
               <button key={k} onClick={() => setMeasure(k)}
-                title={k === 'baht' ? 'เรียงตามมูลค่าความสูญเสีย (นาที/60 × activity rate ของไลน์)' : `เรียงตาม${unit}`}
+                title={k === 'baht' ? tr("เรียงตามมูลค่าความสูญเสีย (นาที/60 × activity rate ของไลน์)") : `${tr("เรียงตาม")}${unit}`}
                 style={{ background: measure === k ? 'var(--accent)' : 'transparent', color: measure === k ? 'var(--accent-ink)' : 'var(--text2)',
                   border: 'none', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, padding: '3px 9px', cursor: 'pointer' }}>{lb}</button>
             ))}
           </div>
         )}
-        <button onClick={() => setOpen(true)} title="ขยายดูทุกรายการ"
-          style={{ flexShrink: 0, background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', color: 'var(--text2)', fontSize: 11.5, fontWeight: 700, padding: '3px 9px', cursor: 'pointer' }}>⤢ ขยาย</button>
+        <button onClick={() => setOpen(true)} title={tr('ขยายดูทุกรายการ')}
+          style={{ flexShrink: 0, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', color: 'var(--text2)', fontSize: 11.5, fontWeight: 700, padding: '3px 9px', cursor: 'pointer' }}>{tr('⤢ ขยาย')}</button>
       </div>
       {/* มูลค่ารวม + ส่วนที่ตีมูลค่าไม่ได้ — ห้ามเงียบ ไม่งั้นยอดเงินดูเหมือนครบทั้งที่ขาด */}
       {hasMoney && (
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6, lineHeight: 1.55 }}>
-          มูลค่ารวม <b style={{ color: '#fbbf24' }}>{fmt(recTotals.baht)} บาท</b>
+          {tr("มูลค่ารวม")} <b style={{ color: '#fbbf24' }}>{fmt(recTotals.baht)} {tr('บาท')}</b>
           {recTotals.unpriced > 0 && (
-            <span style={{ color: '#f59e0b' }}> · ⚠ ตีมูลค่าไม่ได้ {recTotals.unpriced} รายการ
-              (ไลน์ยังไม่ตั้ง cost center / activity rate — ตั้งที่ ผังองค์กร → 💰 Activity Rate)</span>
+            <span style={{ color: '#f59e0b' }}> {tr('· ⚠ ตีมูลค่าไม่ได้')} {recTotals.unpriced} {tr("รายการ (ไลน์ยังไม่ตั้ง cost center / activity rate — ตั้งที่ ผังองค์กร")} → 💰 Activity Rate)</span>
           )}
-          {money && <span> · กำลังเรียงตามเงิน — ลำดับและกลุ่ม ABC เปลี่ยนตามมูลค่า ไม่ใช่{unit}</span>}
+          {money && <span> {tr('· กำลังเรียงตามเงิน — ลำดับและกลุ่ม ABC เปลี่ยนตามมูลค่า ไม่ใช่')}{unit}</span>}
         </div>
       )}
       {strip}
@@ -228,10 +228,10 @@ export default function ParetoAbcChart({
       {vague.pct >= 40 && (
         <div style={{ background: '#ef444414', border: '1px solid #ef444455', borderRadius: 'var(--r-md)',
           padding: '7px 10px', marginBottom: 8, fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.6 }}>
-          <b style={{ color: '#ef4444' }}>⚠ {vague.pct.toFixed(0)}% ของข้อมูลยังไม่บอกสาเหตุ</b>
-          {' '}({vague.names.join(' · ')} รวม {fmt(vague.vagueVal)} จาก {fmt(vague.total)} {unitOf})
-          {' — '}พาเรโตยัง<b>ชี้เป้าไม่ได้</b>จนกว่าจะระบุสาเหตุตอนบันทึก
-          {noteDim && <span> · กดแท่งนั้นเพื่อดูหมายเหตุที่พนักงานเขียนจริง</span>}
+          <b style={{ color: '#ef4444' }}>⚠ {vague.pct.toFixed(0)}{tr('% ของข้อมูลยังไม่บอกสาเหตุ')}</b>
+          {' '}({vague.names.join(' · ')} {tr('รวม')} {fmt(vague.vagueVal)} {tr('จาก')} {fmt(vague.total)} {unitOf})
+          {' — '}{tr('พาเรโตยัง')}<b>{tr('ชี้เป้าไม่ได้')}</b>{tr("จนกว่าจะระบุสาเหตุตอนบันทึก")}
+          {noteDim && <span> {tr('· กดแท่งนั้นเพื่อดูหมายเหตุที่พนักงานเขียนจริง')}</span>}
         </div>
       )}
       {/* "อื่นๆ / ไม่ระบุ" ติดกลุ่ม A = อันดับต้นๆ แต่บอกอะไรไม่ได้ → ชี้ทางไปดูหมายเหตุจริงทันที */}
@@ -239,9 +239,9 @@ export default function ParetoAbcChart({
         <div key={i} onClick={() => openDrill(d.name, noteDim.key)}
           style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', cursor: 'pointer', marginBottom: 8,
             background: '#f59e0b14', border: '1px solid #f59e0b55', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 11.5, color: 'var(--text2)' }}>
-          <b style={{ color: '#f59e0b' }}>“{d.name}” = {d._pct.toFixed(0)}% แต่ยังไม่บอกสาเหตุ</b>
-          <span>— กดดูหมายเหตุที่พนักงานเขียนจริง แยกเป็นกลุ่มสาเหตุให้แล้ว</span>
-          <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 800, whiteSpace: 'nowrap' }}>{noteDim.label} →</span>
+          <b style={{ color: '#f59e0b' }}>“{d.name}” = {d._pct.toFixed(0)}{tr('% แต่ยังไม่บอกสาเหตุ')}</b>
+          <span>{tr('— กดดูหมายเหตุที่พนักงานเขียนจริง แยกเป็นกลุ่มสาเหตุให้แล้ว')}</span>
+          <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 800, whiteSpace: 'nowrap' }}>{tr(noteDim.label)} →</span>
         </div>
       ))}
       {chartCompact()}
@@ -249,16 +249,16 @@ export default function ParetoAbcChart({
         {['A', 'B', 'C'].map(k => groups[k].length > 0 && (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span style={{ width: 9, height: 9, borderRadius: 'var(--r-xs)', background: ABC[k].color, opacity: OPA[k] }} />
-            {k} · {groups[k].length} รายการ ({(groups[k].reduce((s, d) => s + d._val, 0) / total * 100).toFixed(0)}%)
+            {k} · {groups[k].length} {tr('รายการ (')}{(groups[k].reduce((s, d) => s + d._val, 0) / total * 100).toFixed(0)}%)
           </span>
         ))}
         {/* 🔴 "แสดงกี่อันดับ" ย้ายไปอยู่ใน ParetoChart แล้ว — ที่นี่ไม่รู้ว่าผู้ใช้กางหางยาวอยู่หรือย่ออยู่
             เดิมเขียนตายตัวว่า "แสดง 11 อันดับแรกจาก 46" แล้ว**ยังขึ้นอยู่ทั้งที่จอกางครบ 46 แท่งแล้ว**
             (user ส่งภาพมา 22/09) · ที่เหลือไว้ตรงนี้คือสิ่งที่หน้าแม่รู้จริง = สัดส่วน A/B/C นับครบทุกรายการ */}
         {rows.length > MAX_BARS + 1 && (
-          <span style={{ color: 'var(--muted)' }}>สัดส่วน A/B/C ข้างบนนับครบทุกรายการ ไม่ใช่เฉพาะแท่งที่เห็น</span>
+          <span style={{ color: 'var(--muted)' }}>{tr('สัดส่วน A/B/C ข้างบนนับครบทุกรายการ ไม่ใช่เฉพาะแท่งที่เห็น')}</span>
         )}
-        {dims.length > 0 && <span style={{ color: 'var(--accent)', fontWeight: 700 }}>คลิกแท่ง/ชิป = เจาะลึก</span>}
+        {dims.length > 0 && <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr("คลิกแท่ง/ชิป = เจาะลึก")}</span>}
       </div>
       {/* เน้นกลุ่ม A — ตัวที่ต้องแก้ก่อน (คลิกเจาะได้) */}
       <div style={{ marginTop: 9, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -268,7 +268,7 @@ export default function ParetoAbcChart({
             ⇒ โชว์เท่าที่อ่านไหว แล้วบอกว่าเหลืออีกเท่าไหร่ + กดดูครบได้
             **ห้ามตัดทิ้งเงียบ** — ลิสต์งานที่ต้องแก้ต้องเข้าถึงได้เสมอ (กฎความซื่อสัตย์ของจอ) */}
         <span style={{ fontSize: 11, fontWeight: 800, color: ABC.A.color }}>
-          เน้นแก้กลุ่ม A{groups.A.length > CHIP_MAX ? ` (${CHIP_MAX} จาก ${groups.A.length})` : ''} →
+          {tr("เน้นแก้กลุ่ม")} A{groups.A.length > CHIP_MAX ? ` (${CHIP_MAX} ${tr("จาก")} ${groups.A.length})` : ''} →
         </span>
         {groups.A.slice(0, CHIP_MAX).map((d, i) => (
           <span key={i} onClick={() => dims.length && openDrill(d.name)}
@@ -279,8 +279,8 @@ export default function ParetoAbcChart({
         {groups.A.length > CHIP_MAX && (
           <button type="button" onClick={() => setOpen(true)}
             style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontWeight: 700,
-              background: 'var(--bg3)', color: 'var(--text2)', border: `1px dashed ${ABC.A.color}77` }}>
-            ⤢ ดูกลุ่ม A ครบ {groups.A.length} รายการ
+              background: 'var(--bg3-surf)', color: 'var(--text2)', border: `1px dashed ${ABC.A.color}77` }}>
+            ⤢ {tr("ดูกลุ่ม A ครบ")} {groups.A.length} {tr("รายการ")}
           </button>
         )}
       </div>
@@ -296,7 +296,7 @@ export default function ParetoAbcChart({
               <div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{title}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-                  ABC Analysis · รวม {fmt(total)} {unitOf} · {rows.length} รายการ — <b style={{ color: ABC.A.color }}>กลุ่ม A {groups.A.length} รายการ = {(groups.A.reduce((s, d) => s + d._val, 0) / total * 100).toFixed(0)}%</b>
+                  ABC Analysis · {tr("รวม")} {fmt(total)} {unitOf} · {rows.length} {tr('รายการ —')} <b style={{ color: ABC.A.color }}>{tr('กลุ่ม A')} {groups.A.length} {tr("รายการ")} = {(groups.A.reduce((s, d) => s + d._val, 0) / total * 100).toFixed(0)}%</b>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} style={closeBtn}>✕</button>
@@ -315,8 +315,8 @@ export default function ParetoAbcChart({
               <div style={{ overflowX: 'auto' }}>
                 <table style={tbl}>
                   <thead><tr style={{ color: 'var(--muted)', borderBottom: '1px solid var(--border)' }}>
-                    <th style={thL}>#</th><th style={thL}>รายการ</th><th style={thC}>กลุ่ม</th>
-                    <th style={thR}>{unitOf}</th>{hasMoney && <th style={thR}>{money ? unit : 'บาท'}</th>}<th style={thR}>ครั้ง</th><th style={thR}>%</th><th style={thR}>สะสม %</th>
+                    <th style={thL}>#</th><th style={thL}>{tr('รายการ')}</th><th style={thC}>{tr('กลุ่ม')}</th>
+                    <th style={thR}>{tr(unitOf)}</th>{hasMoney && <th style={thR}>{money ? unit : tr('บาท')}</th>}<th style={thR}>{tr('ครั้ง')}</th><th style={thR}>%</th><th style={thR}>{tr('สะสม %')}</th>
                   </tr></thead>
                   <tbody>
                     {rows.map((d, i) => (
@@ -336,8 +336,8 @@ export default function ParetoAbcChart({
                 </table>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10, lineHeight: 1.7 }}>
-                <b style={{ color: ABC.A.color }}>A</b> = สะสมถึง 80% แรก — แก้กลุ่มนี้ได้ผลมากที่สุด · <b style={{ color: ABC.B.color }}>B</b> = 80–95% · <b style={{ color: ABC.C.color }}>C</b> = 5% สุดท้าย
-                {dims.length > 0 && ' · คลิกแถวเพื่อเจาะลึก'}
+                <b style={{ color: ABC.A.color }}>A</b> = {tr("สะสมถึง 80% แรก — แก้กลุ่มนี้ได้ผลมากที่สุด")} · <b style={{ color: ABC.B.color }}>B</b> = 80–95% · <b style={{ color: ABC.C.color }}>C</b> = 5% {tr("สุดท้าย")}
+                {dims.length > 0 && tr(" · คลิกแถวเพื่อเจาะลึก")}
               </div>
             </div>
           </div>
@@ -350,11 +350,11 @@ export default function ParetoAbcChart({
           <div onClick={e => e.stopPropagation()} style={{ ...panel, maxWidth: 900 }}>
             <div style={head}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>เจาะลึก · {title}</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เจาะลึก ·')} {title}</div>
                 <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{drill}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-                  {fmt(drillTotal)} {unitOf} · {drillRecs.length} ครั้ง · {(drillTotal / total * 100).toFixed(1)}% ของทั้งหมด
-                        {hasMoney && <> · <b style={{ color: '#fbbf24' }}>{money ? `${fmt(drillRecs.reduce((s, r) => s + (r.value || 0), 0))} ${unit}` : `${fmt(drillTotals.baht)} บาท`}</b>{drillTotals.unpriced > 0 && <span style={{ color: '#f59e0b' }}> · ตีมูลค่าไม่ได้ {drillTotals.unpriced} รายการ</span>}</>}
+                  {fmt(drillTotal)} {unitOf} · {drillRecs.length} {tr('ครั้ง ·')} {(drillTotal / total * 100).toFixed(1)}% {tr("ของทั้งหมด")}
+                        {hasMoney && <> · <b style={{ color: '#fbbf24' }}>{money ? `${fmt(drillRecs.reduce((s, r) => s + (r.value || 0), 0))} ${unit}` : `${fmt(drillTotals.baht)} ${tr("บาท")}`}</b>{drillTotals.unpriced > 0 && <span style={{ color: '#f59e0b' }}> {tr('· ตีมูลค่าไม่ได้')} {drillTotals.unpriced} {tr('รายการ')}</span>}</>}
                 </div>
               </div>
               <button onClick={() => setDrill(null)} style={closeBtn}>✕</button>
@@ -367,20 +367,20 @@ export default function ParetoAbcChart({
                     style={{ padding: '5px 11px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                       border: `1px solid ${dimKey === dm.key ? 'var(--accent)' : 'var(--border2)'}`,
                       background: dimKey === dm.key ? 'var(--accent-dim)' : 'var(--bg3)',
-                      color: dimKey === dm.key ? 'var(--accent)' : 'var(--text2)' }}>{dm.label}</button>
+                      color: dimKey === dm.key ? 'var(--accent)' : 'var(--text2)' }}>{tr(dm.label)}</button>
                 ))}
               </div>
 
               {/* มิติหมายเหตุ: อธิบายว่าจับกลุ่มมายังไง + ชวนยกระดับกลุ่มใหญ่เป็นประเภทจริง */}
               {drillCluster && (
-                <div style={{ background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 11px', marginBottom: 10, fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.65 }}>
-                  จับกลุ่มจาก<b> ข้อความที่พนักงานพิมพ์เอง </b>โดยเทียบความคล้ายของตัวอักษร (พิมพ์ต่างกันเล็กน้อย/มีเว้นวรรค/ใส่เวลา = กลุ่มเดียวกัน)
+                <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 11px', marginBottom: 10, fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.65 }}>
+                  {tr("จับกลุ่มจาก")}<b> {tr('ข้อความที่พนักงานพิมพ์เอง')} </b>{tr("โดยเทียบความคล้ายของตัวอักษร (พิมพ์ต่างกันเล็กน้อย/มีเว้นวรรค/ใส่เวลา = กลุ่มเดียวกัน")})
                   {drillCluster.missing.count > 0 && (
-                    <> · <span style={{ color: '#f59e0b', fontWeight: 700 }}>ยังไม่กรอกหมายเหตุ {drillCluster.missing.count} ครั้ง ({fmt(drillCluster.missing.value)} {unit})</span></>
+                    <> · <span style={{ color: '#f59e0b', fontWeight: 700 }}>{tr('ยังไม่กรอกหมายเหตุ')} {drillCluster.missing.count} {tr('ครั้ง (')}{fmt(drillCluster.missing.value)} {unit})</span></>
                   )}
                   {drillRows[0] && !drillRows[0]._noNote && drillRows[0]._pct >= 15 && (
                     <div style={{ marginTop: 5, color: 'var(--accent)', fontWeight: 700 }}>
-                      “{drillRows[0].name}” กิน {drillRows[0]._pct.toFixed(0)}% ของ “{drill}” — ควรตั้งเป็น<b>ประเภทของตัวเอง</b> (Daily Report → ⚙️ ตั้งค่า → ประเภท Downtime) รอบหน้าจะได้ไม่ตกไปกอง “อื่นๆ” อีก
+                      “{drillRows[0].name}{tr('” กิน')} {drillRows[0]._pct.toFixed(0)}{tr('% ของ “')}{drill}{tr('” — ควรตั้งเป็น')}<b>{tr('ประเภทของตัวเอง')}</b> (Daily Report → ⚙️ {tr("ตั้งค่า → ประเภท Downtime) รอบหน้าจะได้ไม่ตกไปกอง “อื่นๆ” อีก")}
                     </div>
                   )}
                 </div>
@@ -388,11 +388,11 @@ export default function ParetoAbcChart({
 
               {/* สัดส่วนตามมิติที่เลือก — แถบ + ตัวเลข (ABC เหมือนกัน) */}
               {drillRows.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>ไม่มีข้อมูลในมิตินี้</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>{tr('ไม่มีข้อมูลในมิตินี้')}</div>
               ) : (
                 <div style={{ display: 'grid', gap: 5 }}>
                   {drillRows.map((d, i) => (
-                    <div key={i} style={{ background: 'var(--bg3)', border: `1px solid ${d._noNote ? '#f59e0b55' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
+                    <div key={i} style={{ background: 'var(--bg3-surf)', border: `1px solid ${d._noNote ? '#f59e0b55' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={clsChip(d._cls)}>{d._cls}</span>
                         <span style={{ minWidth: 0, flex: 1, fontSize: 12.5, fontWeight: 700, color: d._noNote ? '#f59e0b' : 'var(--text)',
@@ -400,13 +400,13 @@ export default function ParetoAbcChart({
                           {d._noNote ? '⚠️ ' : ''}{d.name}
                         </span>
                         <span style={{ fontSize: 12.5, fontWeight: 800, color: ABC[d._cls].color, whiteSpace: 'nowrap' }}>{fmt(d._val)} {unitOf}
-                          {hasMoney && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginLeft: 5 }}>{money ? `${fmt(d.value)} ${unit}` : `${fmt(d.baht)} บาท`}</span>}</span>
-                        <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', width: 76, textAlign: 'right' }}>{d._pct.toFixed(1)}% · {d.count} ครั้ง</span>
+                          {hasMoney && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginLeft: 5 }}>{money ? `${fmt(d.value)} ${unit}` : `${fmt(d.baht)} ${tr("บาท")}`}</span>}</span>
+                        <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', width: 76, textAlign: 'right' }}>{d._pct.toFixed(1)}% · {d.count} {tr('ครั้ง')}</span>
                       </div>
                       {/* กลุ่มคำ: บอกว่ารวมข้อความที่เขียนต่างกันกี่แบบ + ตัวอย่าง — โปร่งใสว่าจับกลุ่มอะไรเข้ามา */}
                       {d.variants > 1 && (
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>
-                          รวม {d.variants} แบบที่เขียนต่างกัน{d.samples?.length ? ` · เช่น "${d.samples.join('" · "')}"` : ''}
+                          {tr("รวม")} {d.variants} {tr('แบบที่เขียนต่างกัน')}{d.samples?.length ? ` · ${tr("เช่น")} "${d.samples.join('" · "')}"` : ''}
                         </div>
                       )}
                       <div style={{ height: 5, borderRadius: 'var(--r-xs)', background: 'var(--bg)', marginTop: 5, overflow: 'hidden' }}>
@@ -419,23 +419,23 @@ export default function ParetoAbcChart({
 
               {/* รายการดิบ (มากสุดก่อน) — เห็นหมายเหตุพนักงานจริง */}
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text2)', margin: '16px 0 7px', paddingBottom: 5, borderBottom: '1px solid var(--border)' }}>
-                รายการจริง ({drillRecs.length})
+                {tr("รายการจริง")} ({drillRecs.length})
               </div>
               <div style={{ display: 'grid', gap: 4 }}>
                 {[...drillRecs].sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 40).map((r, i) => (
-                  <div key={i} style={{ background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '6px 9px', fontSize: 11.5 }}>
+                  <div key={i} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '6px 9px', fontSize: 11.5 }}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <b style={{ color: ABC.A.color, whiteSpace: 'nowrap' }}>{fmt(r.value)} {unit}{r.baht != null && <span style={{ color: '#fbbf24', marginLeft: 5 }}>· {fmt(r.baht)} บาท</span>}</b>
+                      <b style={{ color: ABC.A.color, whiteSpace: 'nowrap' }}>{fmt(r.value)} {unit}{r.baht != null && <span style={{ color: '#fbbf24', marginLeft: 5 }}>· {fmt(r.baht)} {tr('บาท')}</span>}</b>
                       {dims.filter(dm => !dm.cluster).map(dm => r[dm.key] ? (
                         <span key={dm.key} style={{ color: 'var(--text2)', whiteSpace: 'nowrap' }}>
-                          <span style={{ color: 'var(--muted)' }}>{dm.label}</span> {r[dm.key]}
+                          <span style={{ color: 'var(--muted)' }}>{tr(dm.label)}</span> {r[dm.key]}
                         </span>
                       ) : null)}
                     </div>
                     {r.note && <div style={{ color: 'var(--muted)', marginTop: 3 }}>{r.note}</div>}
                   </div>
                 ))}
-                {drillRecs.length > 40 && <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: 6 }}>… และอีก {drillRecs.length - 40} รายการ</div>}
+                {drillRecs.length > 40 && <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: 6 }}>{tr('… และอีก')} {drillRecs.length - 40} {tr('รายการ')}</div>}
               </div>
             </div>
           </div>
@@ -446,7 +446,7 @@ export default function ParetoAbcChart({
 }
 
 /* ── styles ── */
-const ovl = (z) => ({ position: 'fixed', inset: 0, zIndex: z, background: 'rgba(0,0,0,0.68)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 });
+const ovl = (z) => ({ position: 'fixed', inset: 0, zIndex: z, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 });
 /* 🔴 `overflow: hidden` บังคับให้ลูกอยู่ในกรอบ 92vh — ขาดตัวนี้ ลูกที่ `flex: 0 0 auto`
    (เช่นบล็อกกราฟ) จะดันตารางทะลุขอบล่างจอ แล้วตัวเลื่อนด้านในไม่ทำงานเลย
    (เจอจริง 23/09 ตอนแยกกราฟ/ตารางเป็น 2 ชั้นใน popup ขยาย) */

@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { urlPick } from '../utils/urlInit';
 import { supabase, supabaseDR } from '../supabaseClient';
-import { fetchByIds } from '../utils/fetchByIds';
+import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import LineSelect from './LineSelect';
 import { ALL } from '../utils/filterLabels';
-import { wavg, wLoad, buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES } from '../utils/oee';
+import { wavg, wLoad, buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import TimeRangeBar from './TimeRangeBar';
@@ -12,6 +12,7 @@ import useTimeRange from '../utils/useTimeRange';
 import { rangeDays } from '../utils/timeRange';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 
+import { tr as trI18n, getLang } from '../utils/i18n';
 /* ── 🧠 OEE Insight Engine — วิเคราะห์ภาพรวมอัตโนมัติ (rule-based + สถิติ) ──
    ตอบ 2 คำถามหลักของ user (2026-07-14):
    1. "ทำไมยอดงานไม่ได้ตามเป้า" → แตกเป้าที่หายไปเป็นชิ้น: Downtime นอกแผน / NG / ความเร็วต่ำกว่า CT
@@ -24,12 +25,9 @@ const dateStrAdd = (s, n) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const todayWorkDate = () => {
-  const d = new Date();
-  if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 const DOW_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
+const DOW_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dowName = (i) => (getLang() === 'th' ? DOW_TH : DOW_EN)[i];
 const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 // เฉลี่ย OEE/A/P ข้ามกะ ต้องถ่วงด้วยเวลารับภาระ (กฎ OEE · util กลาง oeeAvg.js) — เดิม avg() ธรรมดา
 // ทำให้ insight อ้างตัวเลข "เฉลี่ยกะเช้า vs ดึก" ไม่ตรงกับ KPI ในหน้าเดียวกัน (แก้ 2026-08-05)
@@ -47,7 +45,11 @@ const SEV = {
 
 /* `initLine` = ไลน์/กลุ่มที่เจาะมาจากบอร์ด (30/09) · `sectionHint` = ส่วนงานที่หน้าแม่กรอง `lines` ให้แล้ว —
    ต้องเขียนบนจอ ไม่งั้นคนไม่รู้ว่าพาเรโตนี้เป็นของส่วนงานเดียว (กฎ: ตัวกรองที่มีผลต้องมองเห็น) */
-export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', sectionHint = '' }) {
+export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', sectionHint = '',
+  /* 🔗 30/11 — โหมด "หน้าแม่คุมขอบเขต": ส่ง `line` (ไลน์ที่หน้ากรองอยู่) + `scopePicker` (ช่องขอบเขตของหน้า)
+     ⇒ แผงนี้ไม่มีตัวกรองของตัวเอง เลือกที่แท็บไหนของหน้าแม่ก็ตามกันหมด
+     ไม่ส่งมา = ถือ state เองเหมือนเดิมเป๊ะ (แผงนี้ฝังได้หลายที่ · `initLine` ยังเป็นค่าตั้งต้นของโหมดนั้น) */
+  line = null, scopePicker = null }) {
   /* คีย์ string ของรายชื่อไลน์ — ใช้แทนตัว array ใน deps ของ `run` (ดูเหตุผลที่ท้าย useCallback) */
   const lineKey = useMemo(() => (lines || []).map(l => `${l.id}:${l.name}`).join('|'), [lines]);
   // ตัวเลือกไลน์เรียงตามผัง: ไลน์แม่ก่อน แล้วไลน์ลูกตามใต้แม่ (ไม่ใช่เรียงชื่อรวดเดียวจนลูกหลุดจากแม่)
@@ -56,7 +58,10 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
      · `days` ยังคงไว้เพราะโค้ดคำนวณด้านล่างใช้ตัวเลขนี้ — แต่มาจากช่วงที่เลือกจริงแล้ว ไม่ใช่ค่าคงที่ */
   const tr = useTimeRange({ defaultDays: 30 });
   const days = rangeDays(tr.from, tr.to) || 30;
-  const [selLine, setSelLine] = useState(() => initLine || '');
+  const [ownLine, setOwnLine] = useState(() => initLine || '');
+  const controlled = !!scopePicker;
+  const selLine = controlled ? (line || '') : ownLine;
+  const setSelLine = setOwnLine;
   const [loading, setLoading] = useState(false);
   const [insights, setInsights] = useState(null); // null = ยังไม่รัน
   const [lean, setLean] = useState(null);         // { losses: [...], wastes: [...] } — 6 Big Losses / 8 Wastes
@@ -73,10 +78,24 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       const lineNames = selLine ? [selLine] : lines.map(l => l.name);
       if (!lineNames.length) { setInsights([]); setLoading(false); return; }
 
-      const { data: sessions } = await supabaseDR.from('production_sessions')
-        .select('id, line_name, work_date, shift, shift_min, start_time, target_qty, actual_qty, qty_ok, qty_ng, qty_suspect, oee, oee_a, oee_p, oee_q, status')
-        .in('line_name', lineNames).gte('work_date', from).lte('work_date', to)
-        .in('status', ['closed', 'pending_close']);
+      /* 🔴 2 บั๊กซ้อนกัน (audit เพดาน 1,000 แถว · 11/11/26):
+         ① ไม่แบ่งหน้า — กะปิดแล้ว 30 วัน = 968 แถว · 60 วัน = 1,406 ⇒ ชนเพดานทันทีที่กดย้อนหลัง
+         ② `const { data } = await …` **กลืน error ทั้งก้อน** (ผิดกฎเขียน DB ข้อ 1) และไม่มี `.order()`
+            ⇒ ไม่รู้ด้วยซ้ำว่า 1,000 แถวที่ได้เป็นของวันไหน
+         แผงนี้สรุป "ไม่มี DT เรื้อรัง / ไม่มีของเสียกระจุก" — ข้อมูลขาดแล้วบอกว่าไม่มีปัญหา = อันตรายสุด */
+      const sp = await fetchAllPages(
+        () => supabaseDR.from('production_sessions')
+          .select('id, line_name, work_date, shift, shift_min, start_time, target_qty, actual_qty, qty_ok, qty_ng, qty_suspect, oee, oee_a, oee_p, oee_q, status')
+          .in('line_name', lineNames).gte('work_date', from).lte('work_date', to)
+          .in('status', ['closed', 'pending_close']),
+        { orderBy: ['work_date', 'id'] },
+      );
+      if (sp.error || sp.truncated) {
+        setInsights([]);
+        setMeta({ from, to, nSess: sp.rows.length, loadErr: sp.error || trI18n('กะเยอะเกินกว่าจะโหลดครบ — ย่อช่วงวันที่') });
+        setLoading(false); return;
+      }
+      const sessions = sp.rows;
       const sess = (sessions || []).filter(s => s.oee != null);
       if (sess.length < 3) { setInsights([]); setMeta({ from, to, nSess: sess.length }); setLoading(false); return; }
       const ids = sess.map(s => s.id);
@@ -87,7 +106,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       //    กับที่เจอในตารางสรุป OEE 2026-08-20) — วิเคราะห์สาเหตุที่บอกว่า "ไม่มีปัญหา" อันตรายที่สุด
       const [dtRes, defRes, ordRes, { data: kstd }, { data: prodCt }, { data: breakPols }] = await Promise.all([
         fetchByIds(ids, c => supabaseDR.from('downtime_logs')
-          .select('session_id, machine_no, duration_min, started_at, ended_at, description, dr_downtime_types(name_th, category, six_big_loss, waste_type)').in('session_id', c)),
+          .select('session_id, machine_no, duration_min, started_at, ended_at, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('defect_logs')
           .select('session_id, qty_ng, qty_suspect, dr_defect_types(name_th, six_big_loss, waste_type)').in('session_id', c)),
         fetchByIds(ids, c => supabaseDR.from('prod_orders')
@@ -155,7 +174,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       sess.forEach(s => {
         const target = Number(s.target_qty) || 0;
         const actual = s.qty_ok ?? s.actual_qty ?? 0;
-        const sDts = (dts || []).filter(d => d.session_id === s.id && d.dr_downtime_types?.category !== 'planned');
+        const sDts = (dts || []).filter(d => d.session_id === s.id && dtCategoryOf(d) !== 'planned');
         const unplMin = sDts.reduce((a, d) => a + (Number(d.duration_min) || 0), 0);
         dtMinUnpl += unplMin;
         if (target > 0 && actual < target) {
@@ -177,8 +196,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         ].filter(([v]) => v > 0).sort((a, b) => b[1] === a[1] ? 0 : b[0] - a[0]);
         out.push({
           sev: dtPieces / Math.max(1, shortfall) > 0.5 ? 'high' : 'med', icon: '🎯',
-          title: `เป้าหายรวม ${Math.round(shortfall).toLocaleString()} ชิ้น จาก ${nMiss} กะที่พลาดเป้า`,
-          detail: parts.map(([v, l]) => `≈ ${v.toLocaleString()} ชิ้นจาก ${l}`).join(' · '),
+          title: `${trI18n("เป้าหายรวม")} ${Math.round(shortfall).toLocaleString()} ${trI18n("ชิ้น จาก")} ${nMiss} ${trI18n("กะที่พลาดเป้า")}`,
+          detail: parts.map(([v, l]) => `≈ ${v.toLocaleString()} ${trI18n("ชิ้นจาก")} ${l}`).join(' · '),
           impact: Math.round(shortfall),
         });
       }
@@ -186,8 +205,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       /* ═ 2. Downtime เรื้อรัง (ชนิด×เครื่อง เกิดซ้ำหลายกะ) ═ */
       const chron = new Map();
       (dts || []).forEach(d => {
-        if (d.dr_downtime_types?.category === 'planned') return;
-        const key = `${d.dr_downtime_types?.name_th || 'ไม่ระบุ'}::${d.machine_no || '-'}`;
+        if (dtCategoryOf(d) === 'planned') return;
+        const key = `${d.dr_downtime_types?.name_th || trI18n('ไม่ระบุ')}::${d.machine_no || '-'}`;
         const c = chron.get(key) || { name: d.dr_downtime_types?.name_th || 'ไม่ระบุ', machine: d.machine_no || '', min: 0, cnt: 0, sids: new Set(), lines: new Set() };
         c.min += Number(d.duration_min) || 0; c.cnt += 1; c.sids.add(d.session_id);
         c.lines.add(sessById[d.session_id]?.line_name);
@@ -196,8 +215,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       [...chron.values()].filter(c => c.sids.size >= 3).sort((a, b) => b.min - a.min).slice(0, 3).forEach(c => {
         out.push({
           sev: c.min >= 120 ? 'high' : 'med', icon: '🔁',
-          title: `Downtime เรื้อรัง: "${c.name}"${c.machine ? ` ที่ ⚙️${c.machine}` : ''}`,
-          detail: `เกิดซ้ำใน ${c.sids.size} กะ (${c.cnt} ครั้ง · รวม ${Math.round(c.min)} นาที) ${[...c.lines].filter(Boolean).join(', ')} — ปัญหาซ้ำแบบนี้คุ้มที่จะเปิดโปรเจคใน Improvements แก้ที่ราก`,
+          title: `Downtime ${trI18n("เรื้อรัง")}: "${c.name}"${c.machine ? ` ${trI18n("ที่")} ⚙️${c.machine}` : ''}`,
+          detail: `${trI18n("เกิดซ้ำใน")} ${c.sids.size} ${trI18n("กะ")} (${c.cnt} ${trI18n("ครั้ง · รวม")} ${Math.round(c.min)} ${trI18n("นาที")}) ${[...c.lines].filter(Boolean).join(', ')} — ${trI18n("ปัญหาซ้ำแบบนี้คุ้มที่จะเปิดโปรเจคใน Improvements แก้ที่ราก")}`,
           impact: c.min,
         });
       });
@@ -214,11 +233,11 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
           const wSess = sess.filter(s => s.shift === worse);
           const dA = avgW(daySess, s => s.oee_a, plannedMinOf) - avgW(nightSess, s => s.oee_a, plannedMinOf);
           const dP = avgW(daySess, s => s.oee_p, plannedMinOf) - avgW(nightSess, s => s.oee_p, plannedMinOf);
-          const cause = Math.abs(dA) > Math.abs(dP) ? `Availability ต่างกัน ${Math.abs(dA).toFixed(1)} จุด (Downtime มากกว่า)` : `Performance ต่างกัน ${Math.abs(dP).toFixed(1)} จุด (ความเร็ว/จังหวะงาน)`;
+          const cause = Math.abs(dA) > Math.abs(dP) ? `Availability ${trI18n("ต่างกัน")} ${Math.abs(dA).toFixed(1)} ${trI18n("จุด (Downtime มากกว่า")})` : `Performance ${trI18n("ต่างกัน")} ${Math.abs(dP).toFixed(1)} ${trI18n("จุด (ความเร็ว/จังหวะงาน")})`;
           out.push({
             sev: Math.abs(gap) >= 10 ? 'high' : 'med', icon: worse === 'night' ? '🌙' : '☀️',
-            title: `กะ${worse === 'night' ? 'ดึก' : 'เช้า'} OEE ต่ำกว่าอีกกะเฉลี่ย ${Math.abs(gap).toFixed(1)} จุด`,
-            detail: `เฉลี่ยกะเช้า ${avg(dayO).toFixed(1)} vs กะดึก ${avg(nightO).toFixed(1)} (${dayO.length}/${nightO.length} กะ) — ตัวต่างหลักคือ ${cause} · ลองดูกำลังคน/การส่งมอบงานข้ามกะของกะ${worse === 'night' ? 'ดึก' : 'เช้า'} (${wSess.length} กะ)`,
+            title: `${trI18n("กะ")}${worse === 'night' ? trI18n('ดึก') : trI18n('เช้า')} OEE ${trI18n("ต่ำกว่าอีกกะเฉลี่ย")} ${Math.abs(gap).toFixed(1)} ${trI18n("จุด")}`,
+            detail: `${trI18n("เฉลี่ยกะเช้า")} ${avg(dayO).toFixed(1)} vs ${trI18n("กะดึก")} ${avg(nightO).toFixed(1)} (${dayO.length}/${nightO.length} ${trI18n("กะ) — ตัวต่างหลักคือ")} ${cause} · ${trI18n("ลองดูกำลังคน/การส่งมอบงานข้ามกะของกะ")}${worse === 'night' ? trI18n('ดึก') : trI18n('เช้า')} (${wSess.length} ${trI18n("กะ")})`,
             impact: Math.abs(gap) * 10,
           });
         }
@@ -227,7 +246,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       /* ═ 4. วันไหนของสัปดาห์ Downtime หนักสุด ═ */
       const dowMin = {};
       (dts || []).forEach(d => {
-        if (d.dr_downtime_types?.category === 'planned') return;
+        if (dtCategoryOf(d) === 'planned') return;
         const s = sessById[d.session_id];
         if (!s) return;
         const dow = new Date(`${s.work_date}T00:00:00`).getDay();
@@ -242,8 +261,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         if (med > 0 && worst.perDay > med * 1.6) {
           out.push({
             sev: 'med', icon: '📅',
-            title: `วัน${DOW_TH[worst.dow]} Downtime นอกแผนสูงผิดปกติ`,
-            detail: `เฉลี่ย ${Math.round(worst.perDay)} นาที/วัน (จาก ${worst.n} วัน) เทียบค่ากลางวันอื่น ${Math.round(med)} นาที — เช็คกิจกรรมประจำวันนั้น (เริ่มสัปดาห์/สลับแผน/วัตถุดิบเข้า ฯลฯ)`,
+            title: `${trI18n("วัน")}${dowName(worst.dow)} Downtime ${trI18n("นอกแผนสูงผิดปกติ")}`,
+            detail: `${trI18n("เฉลี่ย")} ${Math.round(worst.perDay)} ${trI18n("นาที/วัน (จาก")} ${worst.n} ${trI18n("วัน) เทียบค่ากลางวันอื่น")} ${Math.round(med)} ${trI18n("นาที — เช็คกิจกรรมประจำวันนั้น (เริ่มสัปดาห์/สลับแผน/วัตถุดิบเข้า ฯลฯ")})`,
             impact: worst.perDay,
           });
         }
@@ -263,8 +282,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         if (gap >= 5) {
           out.push({
             sev: gap >= 10 ? 'high' : 'med', icon: '👥',
-            title: `วันที่มีคนขาด OEE ต่ำกว่าปกติเฉลี่ย ${gap.toFixed(1)} จุด`,
-            detail: `วันมีคนขาด ${withAbs.length} กะ เฉลี่ย OEE ${avgW(withAbsS, s => s.oee, plannedMinOf).toFixed(1)} vs วันคนครบ ${noAbs.length} กะ เฉลี่ย ${avgW(noAbsS, s => s.oee, plannedMinOf).toFixed(1)} — กำลังคนคือคอขวด ลองดูแผนคน backup/multi-skill`,
+            title: `${trI18n("วันที่มีคนขาด OEE ต่ำกว่าปกติเฉลี่ย")} ${gap.toFixed(1)} ${trI18n("จุด")}`,
+            detail: `${trI18n("วันมีคนขาด")} ${withAbs.length} ${trI18n("กะ เฉลี่ย")} OEE ${avgW(withAbsS, s => s.oee, plannedMinOf).toFixed(1)} vs ${trI18n("วันคนครบ")} ${noAbs.length} ${trI18n("กะ เฉลี่ย")} ${avgW(noAbsS, s => s.oee, plannedMinOf).toFixed(1)} — ${trI18n("กำลังคนคือคอขวด ลองดูแผนคน")} backup/multi-skill`,
             impact: gap * 8,
           });
         }
@@ -288,8 +307,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       [...slowByProd.entries()].filter(([, c]) => c.n >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, 2).forEach(([pn, c]) => {
         out.push({
           sev: 'med', icon: '🐢',
-          title: `"${pn}" วิ่งช้ากว่า CT มาตรฐานซ้ำๆ`,
-          detail: `P ต่ำกว่า 75% ถึง ${c.n} กะ (เฉลี่ย P ${avg(c.ps).toFixed(1)}) — ถ้าหน้างานเร็วสุดได้เท่านี้จริง CT ใน Product Master อาจตั้งไว้เร็วเกิน หรือมี micro-stop ที่ไม่ได้บันทึก`,
+          title: `"${pn}" ${trI18n("วิ่งช้ากว่า CT มาตรฐานซ้ำๆ")}`,
+          detail: `P ${trI18n("ต่ำกว่า 75% ถึง")} ${c.n} ${trI18n("กะ (เฉลี่ย")} P ${avg(c.ps).toFixed(1)}) — ${trI18n("ถ้าหน้างานเร็วสุดได้เท่านี้จริง CT ใน Product Master อาจตั้งไว้เร็วเกิน หรือมี micro-stop ที่ไม่ได้บันทึก")}`,
           impact: c.n * 20,
         });
       });
@@ -308,8 +327,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         if (topC.qty / ngTotal >= 0.5) {
           out.push({
             sev: 'med', icon: '🔴',
-            title: `NG กว่าครึ่งมาจากประเภทเดียว: "${topName}"`,
-            detail: `${topC.qty.toLocaleString()} จาก ${ngTotal.toLocaleString()} ชิ้น (${Math.round((topC.qty / ngTotal) * 100)}%) ใน ${topC.sids.size} กะ — โฟกัสแก้ประเภทนี้ตัวเดียวได้ผลเกินครึ่ง`,
+            title: `NG ${trI18n("กว่าครึ่งมาจากประเภทเดียว")}: "${topName}"`,
+            detail: `${topC.qty.toLocaleString()} ${trI18n("จาก")} ${ngTotal.toLocaleString()} ${trI18n("ชิ้น")} (${Math.round((topC.qty / ngTotal) * 100)}%) ${trI18n("ใน")} ${topC.sids.size} ${trI18n("กะ — โฟกัสแก้ประเภทนี้ตัวเดียวได้ผลเกินครึ่ง")}`,
             impact: topC.qty,
           });
         }
@@ -350,21 +369,22 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
       >
         {/* picker กลาง (UI §5.1.2) — `lines` ถูกกรอง scope มาจากหน้าแม่แล้ว จึงไม่ส่ง role/sections ซ้ำ */}
-        {sectionHint && (
-          <span title="ขอบเขตที่เจาะมา — เปลี่ยนได้ที่ตัวกรองส่วนงานในแท็บ ⚡ ภาพรวมวันนี้"
-            style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 'var(--r-pill)', background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>
+        {sectionHint && !controlled && (
+          <span title={trI18n('ขอบเขตที่เจาะมา — เปลี่ยนได้ที่ตัวกรองส่วนงานในแท็บ ⚡ ภาพรวมวันนี้')}
+            style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 'var(--r-pill)', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>
             {sectionHint}
           </span>
         )}
-        <LineSelect lines={lines || []} value={selLine} onChange={setSelLine} placeholder={ALL.line} />
+        {controlled ? scopePicker
+          : <LineSelect lines={lines || []} value={selLine} onChange={setSelLine} placeholder={ALL.line} />}
       </TimeRangeBar>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>วิเคราะห์ภาพรวมอัตโนมัติ</span>
-        {meta && !meta.error && <span style={{ fontSize: 11, color: 'var(--muted)' }}>วิเคราะห์จาก {meta.nSess} กะที่ปิดแล้ว · Downtime นอกแผนรวม {meta.dtMin ?? 0} นาที</span>}
+        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{trI18n('วิเคราะห์ภาพรวมอัตโนมัติ')}</span>
+        {meta && !meta.error && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('วิเคราะห์จาก')} {meta.nSess} {trI18n('กะที่ปิดแล้ว · Downtime นอกแผนรวม')} {meta.dtMin ?? 0} {trI18n('นาที')}</span>}
         {/* โหลดแถวลูกไม่ครบ = แผงนี้อาจสรุปว่า "ไม่มีปัญหา" ทั้งที่มี — อันตรายที่สุด ห้ามเงียบ */}
         {meta?.loadErr && (
           <span style={{ fontSize: 11, color: '#ef4444', fontWeight: 700 }}>
-            ⚠ ข้อมูลโหลดไม่ครบ — ผลวิเคราะห์อาจตกหล่น ({meta.loadErr})
+            ⚠ {trI18n("ข้อมูลโหลดไม่ครบ — ผลวิเคราะห์อาจตกหล่น")} ({meta.loadErr})
           </span>
         )}
       </div>
@@ -386,9 +406,9 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         const baht = (min) => (perHr == null ? null : (min / 60) * perHr);
         const fmtB = (v) => Math.round(v).toLocaleString('en-US');
         return (
-          <div style={{ marginBottom: 14, padding: '12px 14px', borderRadius: 'var(--r-md)', background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+          <div style={{ marginBottom: 14, padding: '12px 14px', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)', border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ fontSize: 13, fontWeight: 800 }}>วิเคราะห์ความสูญเปล่าแบบ Lean</div>
+              <div style={{ fontSize: 13, fontWeight: 800 }}>{trI18n('วิเคราะห์ความสูญเปล่าแบบ Lean')}</div>
               <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>
                 {[['six_big_loss', '6 Big Losses (TPM)'], ['waste_type', '8 Wastes (Lean)']].map(([k, lb]) => (
                   <button key={k} onClick={() => setLeanAxis(k)}
@@ -399,16 +419,16 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
               </div>
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
-              เวลาสูญเสียรวม {totalMin.toLocaleString()} นาที (นับทั้งในแผน/นอกแผน · ของเสียแปลงเป็นนาทีด้วย CT)
-              {perHr != null && <> · <b style={{ color: '#fbbf24' }}>≈ {fmtB(baht(totalMin))} บาท</b> <span style={{ opacity: 0.85 }}>(rate {Math.round(perHr).toLocaleString()} บาท/ชม. · CC {leanCc})</span></>}
-              {unclassified ? ` · ⚠️ ยังไม่จัดหมวด ${unclassified.min.toLocaleString()} นาที — จัดได้ที่ Daily Report → ⚙️ ตั้งค่า → ประเภท Downtime` : ''}
+              {trI18n("เวลาสูญเสียรวม")} {totalMin.toLocaleString()} {trI18n("นาที (นับทั้งในแผน/นอกแผน · ของเสียแปลงเป็นนาทีด้วย")} CT)
+              {perHr != null && <> · <b style={{ color: '#fbbf24' }}>≈ {fmtB(baht(totalMin))} {trI18n('บาท')}</b> <span style={{ opacity: 0.85 }}>(rate {Math.round(perHr).toLocaleString()} {trI18n('บาท/ชม. · CC')} {leanCc})</span></>}
+              {unclassified ? ` · ⚠️ ${trI18n("ยังไม่จัดหมวด")} ${unclassified.min.toLocaleString()} ${trI18n("นาที — จัดได้ที่ Daily Report → ⚙️ ตั้งค่า → ประเภท")} Downtime` : ''}
             </div>
             {/* ตีเป็นเงินไม่ได้ = ต้องบอกเหตุผล ห้ามแค่ไม่โชว์เฉยๆ */}
             {perHr == null && (
               <div style={{ fontSize: 11, color: '#f59e0b', marginBottom: 8, lineHeight: 1.55 }}>
-                ยังตีเป็นเงินไม่ได้ — {!selLine
-                  ? 'เลือกไลน์เจาะจง (แต่ละไลน์คนละ activity rate จึงรวมเป็นเงินก้อนเดียวไม่ได้)'
-                  : `ไลน์ ${selLine} ยังไม่ตั้ง cost center หรือยังไม่มี activity rate — ตั้งที่ ผังองค์กร → 💰 Activity Rate`}
+                {trI18n("ยังตีเป็นเงินไม่ได้")} — {!selLine
+                  ? trI18n("เลือกไลน์เจาะจง (แต่ละไลน์คนละ activity rate จึงรวมเป็นเงินก้อนเดียวไม่ได้)")
+                  : `${trI18n("ไลน์")} ${selLine} ${trI18n("ยังไม่ตั้ง cost center หรือยังไม่มี activity rate — ตั้งที่ ผังองค์กร")} → 💰 Activity Rate`}
               </div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -418,12 +438,12 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
                   <div key={i}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 12.5 }}>
                       <span style={{ fontWeight: 700, color: r.meta ? 'var(--text)' : 'var(--muted)' }}>
-                        {r.meta ? `${r.meta.icon} ${r.meta.label}` : '❔ ยังไม่จัดหมวด'}
+                        {r.meta ? `${r.meta.icon} ${r.meta.label}` : trI18n("❔ ยังไม่จัดหมวด")}
                       </span>
-                      {r.meta?.oee && <span style={{ fontSize: 11, fontWeight: 800, color: c }}>กระทบ {r.meta.oee}</span>}
+                      {r.meta?.oee && <span style={{ fontSize: 11, fontWeight: 800, color: c }}>{trI18n('กระทบ')} {r.meta.oee}</span>}
                       <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)' }}>
-                        {r.min.toLocaleString()} น. · {r.count} ครั้ง{r.qty ? ` · NG ${r.qty.toLocaleString()} ชิ้น` : ''}
-                        {perHr != null && <b style={{ color: '#fbbf24', marginLeft: 6 }}>{fmtB(baht(r.min))} บาท</b>}
+                        {r.min.toLocaleString()} {trI18n('น. ·')} {r.count} {trI18n('ครั้ง')}{r.qty ? ` · NG ${r.qty.toLocaleString()} ${trI18n("ชิ้น")}` : ''}
+                        {perHr != null && <b style={{ color: '#fbbf24', marginLeft: 6 }}>{fmtB(baht(r.min))} {trI18n('บาท')}</b>}
                         {totalMin > 0 ? <span style={{ color: 'var(--muted)' }}> ({Math.round(r.min / totalMin * 100)}%)</span> : null}
                       </span>
                     </div>
@@ -431,8 +451,8 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
                       <div style={{ width: `${Math.max(1, r.min / maxMin * 100)}%`, height: '100%', background: c }} />
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {r.types.slice(0, 3).map(t => `${t.name} ${t.min.toLocaleString()}น.${perHr != null ? ` (${fmtB(baht(t.min))}฿)` : ''}`).join(' · ')}
-                      {r.types.length > 3 ? ` +${r.types.length - 3} ประเภท` : ''}
+                      {r.types.slice(0, 3).map(t => `${t.name} ${t.min.toLocaleString()}${trI18n("น.")}${perHr != null ? ` (${fmtB(baht(t.min))}${trI18n("฿")})` : ''}`).join(' · ')}
+                      {r.types.length > 3 ? ` +${r.types.length - 3} ${trI18n("ประเภท")}` : ''}
                       {r.meta?.fix ? <div style={{ color: c, marginTop: 2 }}>{r.meta.fix}</div> : null}
                     </div>
                   </div>
@@ -444,12 +464,12 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       })()}
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>กำลังวิเคราะห์...</div>
+        <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{trI18n('กำลังวิเคราะห์...')}</div>
       ) : meta?.error ? (
-        <div style={{ textAlign: 'center', padding: 30, color: '#ef4444', fontSize: 12 }}>วิเคราะห์ไม่สำเร็จ: {meta.error}</div>
+        <div style={{ textAlign: 'center', padding: 30, color: '#ef4444', fontSize: 12 }}>{trI18n('วิเคราะห์ไม่สำเร็จ:')} {meta.error}</div>
       ) : !insights?.length ? (
         <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>
-          {meta && meta.nSess < 3 ? `ข้อมูลยังไม่พอวิเคราะห์ (มี ${meta?.nSess ?? 0} กะในช่วงนี้ — ต้องอย่างน้อย 3 กะ)` : 'ไม่พบ pattern ผิดปกติในช่วงนี้ 🎉 (เป้าครบ/ไม่มีปัญหาซ้ำ)'}
+          {meta && meta.nSess < 3 ? `${trI18n("ข้อมูลยังไม่พอวิเคราะห์ (มี")} ${meta?.nSess ?? 0} ${trI18n("กะในช่วงนี้ — ต้องอย่างน้อย 3 กะ")})` : trI18n("ไม่พบ pattern ผิดปกติในช่วงนี้ 🎉 (เป้าครบ/ไม่มีปัญหาซ้ำ)")}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -461,7 +481,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{it.title}</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: sv.c, background: `${sv.c}18`, borderRadius: 'var(--r-xs)', padding: '1px 7px' }}>{sv.label}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: sv.c, background: `${sv.c}18`, borderRadius: 'var(--r-xs)', padding: '1px 7px' }}>{trI18n(sv.label)}</span>
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4, lineHeight: 1.55 }}>{it.detail}</div>
                 </div>
@@ -469,7 +489,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
             );
           })}
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-            เจอปัญหาซ้ำที่คุ้มค่าแก้ → เปิดโปรเจคในหน้า Improvements (พาเรโต้จะ prefill เป้าให้) แล้วระบบติดตามผลก่อน/หลังให้อัตโนมัติ
+            {trI18n("เจอปัญหาซ้ำที่คุ้มค่าแก้ → เปิดโปรเจคในหน้า Improvements (พาเรโต้จะ prefill เป้าให้) แล้วระบบติดตามผลก่อน/หลังให้อัตโนมัติ")}
           </div>
         </div>
       )}

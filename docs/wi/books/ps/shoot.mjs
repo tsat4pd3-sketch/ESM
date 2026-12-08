@@ -9,7 +9,7 @@ import { createRequire } from 'module'; const require = createRequire(import.met
 import fs from 'fs';
 const OUT=process.argv[2]; const SPEC=JSON.parse(fs.readFileSync(process.argv[3]));
 const only = process.argv[4] ? process.argv[4].split(',') : null;
-const EXE='/opt/pw-browsers/chromium'; const b=await chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {}); const pg=await b.newPage({viewport:{width:1600,height:1000}});
+const EXE='/opt/pw-browsers/chromium'; const b=await chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {}); const pg=await b.newPage({viewport:{width:1600,height:1000}, timezoneId:'Asia/Bangkok'});
 const res = fs.existsSync(OUT+'/boxes.json') ? JSON.parse(fs.readFileSync(OUT+'/boxes.json')) : {};
 async function dismiss(){ for(let i=0;i<20;i++){const x=pg.getByRole('button',{name:/รับทราบ/}).first(); if(!(await x.count()))break; await x.click().catch(()=>{}); await pg.waitForTimeout(100);} }
 const inView = (bb) => bb && bb.width>0 && bb.y>=0 && bb.y+bb.height<=1000 && bb.x>=0 && bb.x<1600;
@@ -32,9 +32,11 @@ async function findVisible(raw, looseAll){
   }
   return null;
 }
+// อุ่นเครื่อง: หน้าแรกหลัง vite เพิ่งขึ้น = จอว่าง (dep ยัง optimize) — โหลดทิ้ง 1 รอบก่อนถ่ายจริง (13/11)
+await pg.goto(`http://localhost:${process.env.PORT||5198}/audit/index.html?p=${SPEC[0].p}&role=admin`).catch(()=>{}); await pg.waitForTimeout(8000);
 for (const s of SPEC){
   if (only && !only.includes(s.id)) continue;
-  await pg.goto(`http://localhost:${process.env.PORT||5198}/audit/index.html?p=${s.p}&role=admin${s.q?'&'+s.q:''}`); await pg.waitForTimeout(3500); await dismiss();
+  await pg.goto(`http://localhost:${process.env.PORT||5198}/audit/index.html?p=${s.p}&role=admin${s.q?'&'+s.q:''}`); await pg.waitForTimeout(3500); await pg.waitForFunction(()=>document.body && document.body.innerText.length>300,null,{timeout:12000}).catch(()=>{}); await pg.waitForTimeout(300); await dismiss();   // 27/11: หน้าหนัก (Heijunka) โหลดครั้งแรกเกิน 3.5 วิ = ภาพดำ
   if (s.scroll){ const t=pg.getByText(s.scroll,{exact:false}).first(); if(await t.count()){ await t.scrollIntoViewIfNeeded(); await pg.evaluate(()=>{ const el=[...document.querySelectorAll('*')].find(e=>e.scrollHeight>e.clientHeight+5 && getComputedStyle(e).overflowY!=='visible' && e.clientHeight>500)||document.scrollingElement; el.scrollBy(0,-90);}); await pg.waitForTimeout(400);} else console.log('  scroll-miss',s.id); }
   if (s.scrollTo){ const t=pg.getByText(s.scrollTo,{exact:false}).first(); if(await t.count()){ await t.evaluate(e=>e.scrollIntoView({block:'start'})); const off=s.scrollOff??90; await pg.evaluate((off)=>{ const els=[...document.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+5 && getComputedStyle(e).overflowY!=='visible' && e.scrollTop>0); (els[0]||document.scrollingElement).scrollBy(0,-off); document.scrollingElement.scrollBy(0,0);}, off); await pg.waitForTimeout(500);} else console.log('  scroll-miss',s.id); }
   if (s.click){ let c=pg.getByRole('button',{name:s.click}).first(); if(!(await c.count())) c=pg.getByText(s.click,{exact:false}).first();

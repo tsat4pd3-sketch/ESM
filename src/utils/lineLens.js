@@ -19,6 +19,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import { machineKey } from './machineNo.js';
 import { fmtDtElapsed as fmtElapsed } from './downtimeRules.js';
+import { tr } from './i18n.js';
 
 /** หัวข้อของกล่องรายละเอียดไลน์ (key ตรงกับบล็อกใน FactoryMap story modal) */
 export const STORY_SECTIONS = ['summary', 'shifts', 'parts', 'flow', 'dt', 'ng', 'fourm', 'pm', 'mo', 'people', 'energy', 'supply'];
@@ -33,6 +34,7 @@ const SECTIONS_BY_METRIC = {
   am: ['pm'],
   energy: ['energy'],
   supply: ['supply'],
+  fourm: ['fourm'],   // 🔁 แท็บ 4M (04/12)
 };
 
 /** ชุดหัวข้อที่กล่องรายละเอียดแสดงสำหรับแท็บนี้ · health/ไม่รู้จัก = ทุกหัวข้อ */
@@ -143,5 +145,5 @@ export function markerFor(lens, { checklists = [], dt = null, statusMeta = {} } 
   if (p.state === 'overdue') return p;
   if (d.state === 'had') return d;
   if (p.state === 'due_soon') return p;
-  return { color: DT_COLOR.none, state: 'ok', sub: p.state === 'no_plan' ? 'ไม่หยุด · ไม่มีแผน PM' : 'ปกติ', alwaysLabel: false, blink: false };
+  return { color: DT_COLOR.none, state: 'ok', sub: p.state === 'no_plan' ? 'ไม่หยุด · ไม่มีแผน PM' : tr("ปกติ"), alwaysLabel: false, blink: false };
 }

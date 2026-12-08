@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useContext, useRef, useCallback, useMemo, Fragment } from 'react';
-import { halfDayBreakIntervals, halfDayBreakBands, breakBandTitle } from '../utils/oee';
+import { halfDayBreakIntervals, halfDayBreakBands, breakBandTitle, dtCategoryOf } from '../utils/oee';
 import { createPortal } from 'react-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
@@ -10,10 +10,12 @@ import DowntimeSiren from '../components/DowntimeSiren';
 import ToggleDot from '../components/ToggleDot';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import NoticeBar from '../components/NoticeBar';
 import Icon from '../components/Icon';
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
+import { chartAnim } from '../utils/motion';
 import { useNavigate } from 'react-router-dom';
-import { can, canAccessPage } from '../utils/permissions';
+import { can, canAccessPage, canSeeded } from '../utils/permissions';
 import resizeImg from '../utils/resizeImage';
 import { getLineFamilyNames, getLineFamilyIds, getAncestorNames } from '../utils/lineHierarchy';
 import LineSelect from '../components/LineSelect';
@@ -28,20 +30,26 @@ import useIsMobile from '../utils/useIsMobile';
 import { visibleInterval } from '../utils/usePolling';
 import { RATE, LIVE } from '../utils/refreshRates';
 import { coalesce, makeIdleGate } from '../utils/liveRefresh';
-import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf } from '../utils/heijunkaQueue';
+import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks } from '../utils/heijunkaQueue';
 import { matchPlanToActual } from '../utils/planLots';
 import PlanFrameBar from '../components/PlanFrameBar';
 import PlanFrameRow from '../components/PlanFrameRow';
+import PlanSlipFrame from '../components/PlanSlipFrame';
 import { buildBoardCards } from '../utils/boardCards';
 import PlanSlipBar from '../components/PlanSlipBar';   // 📋 แถบ "หลุดแผนไปแค่ไหน" (เวลา+ยอด · 2026-09-30)
 import DowntimeBand from '../components/DowntimeBand';   // ⛔ แถบเครื่องหยุดเต็มความสูงแถว (2026-11-04)
 import { downtimeBandsIn } from '../utils/downtimeBands';
 import DelayBlameBar from '../components/DelayBlameBar';   // 🔗 สรุปดีเลย์ของวัน + ต้นเหตุ/ผู้ถูกพาล (ทีมปั๊ม 2026-09-30)
 import { liveChannel } from '../utils/liveChannel';
-import { checkWrite } from '../utils/dbWrite';
+import { checkWrite, checkWriteRows } from '../utils/dbWrite';
+import { askConfirm } from '../utils/askConfirm';
+import { homeSuggestion, HOME_SUGGEST_DAYS } from '../utils/homeSuggest';
 import { uploadOpts } from '../utils/storageUpload';
 import { acceptImageFile } from '../utils/acceptImageFile';
+import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ส่วนงานที่ใช้ e-Workflow = ไม่ยิง Telegram
+import { getWorkDate, getCurrentShift } from '../utils/workDate';
 
 // บีบรูปก่อนอัปโหลด — ตัวจริงอยู่ src/utils/resizeImage.js (ห้ามก๊อปโค้ดบีบรูปซ้ำอีก)
 // ⚠️ ก๊อปเดิมที่นี่ **ไม่มี img.onerror** → ไฟล์ที่เบราว์เซอร์ decode ไม่ได้ (.heic จากกล้องมือถือ /
@@ -49,17 +57,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 //    ตัวกลางลอง createImageBitmap ก่อน · revoke object URL ทุกทาง · โยน error ที่บอกวิธีแก้
 const resizeImage = (file, maxPx = 1280, quality = 0.85) => resizeImg(file, maxPx, quality);
 
-function getWorkDate() {
-  const now = new Date();
-  const h = now.getHours();
-  if (h < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
-function getCurrentShift() {
-  const h = new Date().getHours();
-  return (h >= 8 && h < 20) ? 'day' : 'night';
-}
 
 // Period boundaries — เวลาที่ใช้บันทึก started_at ไม่ใช่เวลาที่ลาก
 // กะเช้า: เช้า 08:00 / บ่าย 12:00 / OT 17:30
@@ -171,7 +169,6 @@ export default function Management() {
   const { role, lineId: userLineId, team: userTeam, sections: scopeSecs = [], fullName, user, sidebarOpen = true } = useContext(UserContext);
   const navigate = useNavigate();
   const isLeader = role === 'leader';
-  const isSupervisor = role === 'supervisor';
   /* 🔑 สิทธิ์จัดกำลังคน — ตัวเดียวทั้งหน้า
      เดิมมีแต่ `canDrag` ที่ประกาศในฟังก์ชันวาดการ์ด (บรรทัด ~980) ⇒ ปุ่มใน modal จุดงาน
      (📌 บันทึกตำแหน่งประจำ · ↩ Pool) ไม่ถูกกันเลย ใครเปิด modal ได้ก็กดได้
@@ -240,6 +237,18 @@ export default function Management() {
   const [docImagePreview, setDocImagePreview] = useState(null);
   const [isSavingDoc,     setIsSavingDoc]     = useState(false);
   const [lineProdData,    setLineProdData]    = useState(null); // heijunka data for selected line
+  // 🔴 กันคำตอบของไลน์/วัน/กะก่อนหน้ามาทับจอ + บอกบนจอว่าอ่านอะไรไม่ได้ (refactor รอบ A 04/12)
+  //    เดิมไม่มี guard ⇒ คนของกะที่แล้วมาค้างบนผังแล้วลากจัดคน = เขียน assigned_line ผิดกะ
+  //    และอ่านพลาด = จอว่างเหมือน "ไม่มีคนเช็คชื่อ / ไม่มีการผลิต" (จอโกหก)
+  const [loadErrs,        setLoadErrs]        = useState({}); // { data|setup|prod: 'ป้าย1 · ป้าย2' }
+  const dataReqRef  = useRef(0);
+  const setupReqRef = useRef(0);
+  const prodReqRef  = useRef(0);
+  const noteLoadErr = (slot, labels) => setLoadErrs(prev => {
+    const v = labels.filter(Boolean).join(' · ');
+    if ((prev[slot] || '') === v) return prev;
+    return { ...prev, [slot]: v };
+  });
   const [boardDate,       setBoardDate]       = useState(() => getWorkDate()); // วันที่ mini Heijunka board — เลือกดูย้อนหลังได้
   /* กะที่กำลังดู — เดิมผังคนล็อก getCurrentShift() ตายตัว หัวหน้าจึงเห็นได้แค่กะปัจจุบัน
      และเลือกวันย้อนหลังแล้ว "คน" ก็ไม่ตามไปด้วย (จอบอกว่าย้อนหลังแต่โชว์คนของวันนี้ = จอโกหก)
@@ -289,6 +298,28 @@ export default function Management() {
     })();
     return () => { alive = false; };
   }, []);
+  /* 🏠 เสนอตำแหน่งประจำ (2026-11-19 · กฎ `utils/homeSuggest.js`) — โหลดประวัติเฉพาะคนที่ยืนจุดที่เปิดอยู่
+     และยังไม่มีตำแหน่งประจำ · deps เป็น primitive ล้วน · alive guard กันผลค้างจากจุดก่อนหน้า */
+  const [homeSug, setHomeSug] = useState(null); // { key, suggest, days } | { key, error }
+  const sugStationId = stationModal ? String(stationModal.id) : '';
+  const sugEmpId = sugStationId ? (workers.find(w => String(w.assigned_line) === sugStationId)?.employee_id || '') : '';
+  const sugHasHome = !!(sugEmpId && homePositions[sugEmpId]);
+  useEffect(() => {
+    if (!sugEmpId || !sugStationId || sugHasHome) { setHomeSug(null); return; }
+    let alive = true;
+    const key = `${sugEmpId}|${sugStationId}`;
+    (async () => {
+      const { data, error } = await supabase.from('daily_production_logs')
+        .select('work_date, is_present, assigned_line')
+        .eq('employee_id', sugEmpId)
+        .order('work_date', { ascending: false })
+        .limit(400);
+      if (!alive) return;
+      if (error) { setHomeSug({ key, error: error.message }); return; }
+      setHomeSug({ key, ...homeSuggestion(data || [], sugStationId, null) });
+    })();
+    return () => { alive = false; };
+  }, [sugEmpId, sugStationId, sugHasHome]);
   useEffect(() => {
     const el = boardSectionRef.current;
     if (el) setBoardSectionH(el.scrollHeight);
@@ -405,20 +436,29 @@ export default function Management() {
   }, [allLines, linesWithLayout, layoutLineName]);
 
   const fetchLineProd = useCallback(async (lineNames, boardLine = null) => {
-    if (!lineNames?.length) { setLineProdData(null); return; }
+    const reqId = ++prodReqRef.current;
+    const gone = () => reqId !== prodReqRef.current;   // เปลี่ยนไลน์/วันไปแล้ว — คำตอบเก่าทิ้ง
+    if (!lineNames?.length) { setLineProdData(null); noteLoadErr('prod', []); return; }
     const dateStr = boardDate;
-    const { data: sessions } = await supabaseDR
+    const { data: sessions, error: sessErr } = await supabaseDR
       .from('production_sessions')
       .select('id, line_name, shift, status, work_date, created_at, dr_products(name, target_per_shift, cycle_time_sec)')
       .eq('work_date', dateStr)
       .in('line_name', lineNames);
-    if (!sessions?.length) { setLineProdData(null); return; }
+    if (gone()) return;
+    if (sessErr) { setLineProdData(null); noteLoadErr('prod', [tr('กะผลิต (Heijunka)')]); return; }
+    if (!sessions?.length) { setLineProdData(null); noteLoadErr('prod', []); return; }
+    const prodErrs = [];
     const sessionIds = sessions.map(s => s.id);
     const ordCols = 'session_id, status, qty, qty_ok, qty_actual, qty_target, is_manual, prod_no, mat_no, machine_no, opened_at, confirmed_at';
     let { data: orders, error: ordErr } = await supabaseDR
       .from('prod_orders').select(ordCols).in('session_id', sessionIds);
     // machine_no อาจยังไม่ apply migration (20260723) — retry โดยตัดคอลัมน์ออก
-    if (ordErr) ({ data: orders } = await supabaseDR.from('prod_orders').select(ordCols.replace(', machine_no', '')).in('session_id', sessionIds));
+    if (ordErr) {
+      let ordErr2;
+      ({ data: orders, error: ordErr2 } = await supabaseDR.from('prod_orders').select(ordCols.replace(', machine_no', '')).in('session_id', sessionIds));
+      if (ordErr2) prodErrs.push(tr('ใบผลิต'));
+    }
     // production_sessions.product_id ไม่ได้ตั้งค่าเสมอ (กะนึงมีได้หลาย mat_no)
     // จึง fallback ไปหา cycle_time_sec ตรงจาก mat_no ของออเดอร์เอง
     /* 🧾 กรอบแผนของวัน (Layer 1) — โหลดก่อนหา CT เพราะพาร์ทในกรอบที่ "ยังไม่เปิดใบ"
@@ -428,6 +468,7 @@ export default function Management() {
       .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, est_min, status, source')
       .eq('work_date', dateStr).in('line_name', lineNames);
     const planLots = planRes.error ? null : (planRes.data || []);
+    if (gone()) return;
     const matNos = [...new Set([
       ...(orders || []).map(o => o.mat_no),
       ...(planLots || []).map(l => l.mat_no),
@@ -437,22 +478,27 @@ export default function Management() {
     const imgMap = {};
     const pairMap = {};
     if (matNos.length) {
-      const { data: products } = await supabaseDR
+      const { data: products, error: prodMasterErr } = await supabaseDR
         .from('dr_products')
         .select('mat_no, name, cycle_time_sec, image_url, pair_mat_no')
         .in('mat_no', matNos);
+      if (prodMasterErr) prodErrs.push(tr('ทะเบียนพาร์ท (CT)'));
       (products || []).forEach(p => { ctMap[p.mat_no] = p.cycle_time_sec || 0; nameMap[p.mat_no] = p.name || ''; imgMap[p.mat_no] = p.image_url || ''; if (p.pair_mat_no) pairMap[p.mat_no] = p.pair_mat_no; });
     }
     const ordersBySession = {};
     (orders || []).forEach(o => { (ordersBySession[o.session_id] ||= []).push(o); });
     // downtime ของ session เหล่านี้ — ใช้วาดแถบ ⛔ บนไทม์ไลน์ และบอกสาเหตุใน tooltip ของใบที่ดีเลย์
-    const { data: dtLogs } = await supabaseDR.from('downtime_logs')
-      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dr_downtime_types(category, name_th)')
+    const { data: dtLogs, error: dtErr } = await supabaseDR.from('downtime_logs')
+      .select('session_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min, name_th)')
       .in('session_id', sessionIds);
+    if (dtErr) prodErrs.push(tr('Downtime'));
     const dtBySession = {};
     (dtLogs || []).forEach(d => { (dtBySession[d.session_id] ||= []).push(d); });
     const enriched = sessions.map(s => ({ ...s, orders: ordersBySession[s.id] || [], dtLogs: dtBySession[s.id] || [] }));
-    const { data: breakPolicies } = await supabaseDR.from('break_policies').select('*').eq('is_active', true);
+    const { data: breakPolicies, error: brkErr } = await supabaseDR.from('break_policies').select('*').eq('is_active', true);
+    if (brkErr) prodErrs.push(tr('เวลาพัก'));
+    if (gone()) return;
+    noteLoadErr('prod', prodErrs);
     setLineProdData({ boardLine, sessions: enriched, workDate: dateStr, ctByMatNo: ctMap, nameByMatNo: nameMap, imgByMatNo: imgMap, pairMatByMat: pairMap, breakPolicies: breakPolicies || [], planLots });
   }, [boardDate]);
 
@@ -461,6 +507,30 @@ export default function Management() {
     fetchLineProd(viewLineNames, selectedLine);
     return visibleInterval(() => fetchLineProd(viewLineNames, selectedLine), RATE.BOARD);
   }, [selectedLine, viewKey, fetchLineProd]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ══ 🧲 ลากจัดลำดับ "กรอบแผน" จากบอร์ด (27/10 · คำสั่ง user) ═══════════════════════
+     🔴 ลากได้เฉพาะแถวกรอบแผน (Layer 1) — กล่องใบคัมบังข้างล่างคือสิ่งที่เกิดขึ้นจริง
+        (ลำดับมาจาก confirmed_at / เวลาเปิดใบ) ลากมันได้ = บอร์ดโกหกว่าอดีตเป็นอีกแบบ
+     🔴 บอร์ดไม่มีปุ่มบันทึก ⇒ เขียนทันที และ **ต้องนับแถว** (RLS ปฏิเสธ UPDATE = 0 แถว ไม่มี error)
+     🔴 เขียนเฉพาะล็อตที่ seq เปลี่ยนจริง — ยิงทั้งกะทุกครั้ง = เขียนทับงานกะอื่นโดยไม่จำเป็น */
+  const canPlanDrag = canSeeded('production_plan', 'write', role) && !isMobile;
+  const handlePlanReorder = useCallback(async (shiftKey, nextLots) => {
+    const before = new Map((lineProdData?.planLots || []).map(l => [l.id, l.seq]));
+    const changed = (nextLots || []).filter(l => before.get(l.id) !== l.seq);
+    if (!changed.length) return;
+    let okRows = 0;
+    for (const l of changed) {
+      const res = await supabaseDR.from('production_plan_lots').update({ seq: l.seq })
+        .eq('id', l.id).select('id');
+      if (await checkWriteRows(res, tr("จัดลำดับกรอบแผน"), {
+        zeroMsg: tr("จัดลำดับไม่สำเร็จ — บัญชีนี้อาจไม่มีสิทธิ์แก้แผนของไลน์นี้ (แผนไม่ถูกเปลี่ยน)"),
+      })) okRows++;
+    }
+    /* 🔴 เขียนได้ไม่ครบ = ลำดับบนฐานครึ่งๆ ⇒ ต้องบอก ไม่ใช่โหลดใหม่เงียบแล้วให้คนงงว่าทำไมไม่ขยับ */
+    if (okRows < changed.length) toast.error(`${tr("จัดลำดับสำเร็จ")} ${okRows}/${changed.length} ${tr("ล็อต — รีเฟรชแล้วลองใหม่")}`);
+    else toast.success(`🧲 ${tr("จัดลำดับกรอบแผนกะ")}${shiftKey === 'night' ? tr('ดึก') : tr('เช้า')}${tr("แล้ว")} (${changed.length} ${tr("ล็อตขยับ")})`);
+    fetchLineProd(viewLineNames, selectedLine);
+  }, [lineProdData, fetchLineProd, viewLineNames, selectedLine]);
 
   // ── Downtime alarm — จุดเครื่องจักรบนผังกระพริบแดงเฉพาะตอน downtime ยังเปิดค้าง (ปิดรายการ = ดับทันที) ──
   // realtime: บันทึก/ปิดรายการที่หน้า Daily Report แล้วผังหน้านี้ต้องอัปเดตทันที
@@ -562,7 +632,12 @@ export default function Management() {
     // โหลดผังของ "ทั้งครอบครัว" (ไม่ใช่แค่ตัวเอง+สายบน) เพื่อรู้ว่าไลน์ย่อยไลน์ไหนมีผังเป็นของตัวเอง
     // → ใช้ตัดสินว่าจุดงานของไลน์นั้นควรวาดบนผังที่แสดงอยู่ไหม (กันจุดของไลน์ย่อยที่มีผังของตัวเอง
     //   ไปโผล่ทับบนผังไลน์แม่ที่เป็นคนละรูป · พิกัด pos ผูกกับผังของมันเอง — 2026-07-16)
-    const { data: layoutRows } = await supabase.from('line_layouts').select('line_name, image_url').in('line_name', viewLineNames);
+    const reqId = ++setupReqRef.current;
+    const gone = () => reqId !== setupReqRef.current;   // เปลี่ยนไลน์ไปแล้ว — จุดงานของไลน์เก่าห้ามมาทับ
+    const errs = [];
+    const { data: layoutRows, error: eLayout } = await supabase.from('line_layouts').select('line_name, image_url').in('line_name', viewLineNames);
+    if (gone()) return;
+    if (eLayout) errs.push(tr('ผังไลน์'));
     const layoutByName = Object.fromEntries((layoutRows || []).map(r => [r.line_name, r.image_url]));
     setLinesWithLayout(new Set(Object.keys(layoutByName)));
     const shownLayoutLine = [selectedLine, ...getAncestorNames(allLines, selectedLine)].find(n => layoutByName[n]) || null;
@@ -570,40 +645,53 @@ export default function Management() {
     setLineLayout(shownLayoutLine ? layoutByName[shownLayoutLine] : null);
 
     // จุดงาน/เครื่องจักร: ดึงตามครอบครัวไลน์ (ตัวเอง + สายบน + สายล่าง)
-    const { data: stationData } = await supabase.from('workstations').select('*, station_requirements(*)').in('line_name', viewLineNames);
+    const { data: stationData, error: eSt } = await supabase.from('workstations').select('*, station_requirements(*)').in('line_name', viewLineNames);
+    if (gone()) return;
+    if (eSt) errs.push(tr('จุดงาน'));
     setDynamicStations(stationData || []);
-    const { data: mpData } = await supabase.from('machine_points').select('*').in('line_name', viewLineNames);
+    const { data: mpData, error: eMp } = await supabase.from('machine_points').select('*').in('line_name', viewLineNames);
+    if (gone()) return;
+    if (eMp) errs.push(tr('จุดเครื่องบนผัง'));
     setMachinePoints(mpData || []);
-    const { data: drMc } = await supabaseDR.from('machines').select('id, machine_no, machine_name, process_type, machine_type_id, line_name').in('line_name', viewLineNames).eq('is_active', true);
+    const { data: drMc, error: eMc } = await supabaseDR.from('machines').select('id, machine_no, machine_name, process_type, machine_type_id, line_name').in('line_name', viewLineNames).eq('is_active', true);
+    if (gone()) return;
+    if (eMc) errs.push(tr('เครื่องจักร'));
     setDrMachines(drMc || []);
+    noteLoadErr('setup', errs);
   };
 
   const fetchData = async () => {
     // ⚠️ ยึด "วัน/กะที่กำลังดู" ไม่ใช่ตอนนี้ — ไม่งั้นเลือกย้อนหลังแล้วยังโชว์คนของกะปัจจุบัน
     const today = boardDate;
     const shiftV = viewShift;
-    const { data: workerData } = await supabase
+    const reqId = ++dataReqRef.current;   // เปลี่ยนวัน/กะไปแล้ว — คนของกะเก่าห้ามมาทับผัง (ลากแล้วเขียนผิดกะ)
+    const { data: workerData, error: eWorker } = await supabase
       .from('daily_production_logs')
       .select('id, assigned_line, employee_id, employees(id, employee_id_code, name, image_url, team, section, line_id, employee_skills(skill_name, score))')
       .eq('work_date', today).eq('shift', shiftV).eq('is_present', true).eq('has_helmet', true).eq('has_boots', true).eq('has_gloves', true);
     // คนที่เช็คชื่อแล้วแต่ PPE ไม่ครบ — ไม่เข้า pool (ห้ามจัดลงสถานี) แต่ต้องกระพริบเตือนบนหัวผัง
-    const { data: ppeData } = await supabase
+    const { data: ppeData, error: ePpe } = await supabase
       .from('daily_production_logs')
       .select('id, employee_id, has_helmet, has_boots, has_gloves, employees(id, name, image_url, team, line_id)')
       .eq('work_date', today).eq('shift', shiftV).eq('is_present', true)
       .or('has_helmet.eq.false,has_boots.eq.false,has_gloves.eq.false');
-    setPpeAlerts(ppeData || []);
     // 🤝 ยืมตัวข้ามไลน์กะนี้ (line_helpers) — best-effort: ยังไม่ apply migration = พฤติกรรมเดิม
     const { data: helperData, error: eHelper } = await supabase.from('line_helpers')
       .select('employee_id, to_line_id').eq('work_date', today).eq('shift', shiftV);
+    const { data: mData, error: eFourM } = await supabase.from('four_m_logs').select('*').eq('work_date', today);
+    const { data: homeData, error: eHome } = await supabase.from('employee_home_positions').select('employee_id, station_id');
+    const { data: stData, error: eSpecial } = await supabase.from('operator_special_tasks').select('*').eq('work_date', today);
+    if (reqId !== dataReqRef.current) return;
+    setPpeAlerts(ppeData || []);
     if (!eHelper) {
       const hm = {};
       (helperData || []).forEach(h => { hm[h.employee_id] = h.to_line_id; });
       setHelperMap(hm);
     }
-    const { data: mData } = await supabase.from('four_m_logs').select('*').eq('work_date', today);
-    const { data: homeData } = await supabase.from('employee_home_positions').select('employee_id, station_id');
-    const { data: stData } = await supabase.from('operator_special_tasks').select('*').eq('work_date', today);
+    noteLoadErr('data', [
+      eWorker && tr('คนที่เช็คชื่อ'), ePpe && tr('PPE'), eFourM && tr('4M'),
+      eHome && tr('จุดประจำ'), eSpecial && tr('งานพิเศษ'),
+    ]);
     setWorkers(workerData || []);
     setFourMLogs(mData || []);
     setSpecialTasks(stData || []);
@@ -629,10 +717,10 @@ export default function Management() {
   /* ── Assign worker ── shared between drag-drop and touch-tap */
   const assignWorker = async (logId, stationId) => {
     // guard ชั้นสุดท้าย — โหมดย้อนหลัง/กะอื่น ห้ามเขียนอะไรทั้งสิ้น (ซ่อนปุ่มอย่างเดียวไม่พอ)
-    if (!isLiveView) { toast.error('โหมดดูย้อนหลัง — จัดกำลังคนได้เฉพาะกะปัจจุบันของวันนี้'); return; }
+    if (!isLiveView) { toast.error(tr("โหมดดูย้อนหลัง — จัดกำลังคนได้เฉพาะกะปัจจุบันของวันนี้")); return; }
     // ด่านสิทธิ์ — RLS ฝั่ง DB รัด daily_production_logs ด้วย management:assign_manpower แล้ว
     // ถ้าไม่กันที่นี่ คนที่ไม่มีสิทธิ์จะกดแล้วเจอ error ดิบจาก Postgres
-    if (!canAssignManpower) { toast.error('บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน'); return; }
+    if (!canAssignManpower) { toast.error(tr("บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน")); return; }
     const finalAssign = stationId === 'Pool' ? null : stationId;
     const droppedWorker = workers.find(w => w.id === logId);
     const prevAssign = droppedWorker?.assigned_line ?? null;
@@ -642,7 +730,7 @@ export default function Management() {
     // ทำให้ผังโชว์คนอยู่จุดใหม่แต่ DB ยังเป็นจุดเดิม ไม่มีเตือน)
     const { error: eAssign } = await supabase.from('daily_production_logs').update({ assigned_line: finalAssign }).eq('id', logId);
     if (eAssign) {
-      toast.error('ย้ายจุดไม่สำเร็จ: ' + eAssign.message);
+      toast.error((tr('ย้ายจุดไม่สำเร็จ') + ': ') + eAssign.message);
       setWorkers(prev => prev.map(w => w.id === logId ? { ...w, assigned_line: prevAssign } : w));
       return;
     }
@@ -663,7 +751,7 @@ export default function Management() {
         .eq('employee_id', droppedWorker.employee_id)
         .eq('work_date', workDate)
         .eq('shift', shift)
-        .is('ended_at', null), 'ย้ายจุดแล้ว แต่ปิดประวัติประจำจุดเดิม');
+        .is('ended_at', null), tr("ย้ายจุดแล้ว แต่ปิดประวัติประจำจุดเดิม"));
 
       // สร้าง record ใหม่เฉพาะเมื่อย้ายไปสถานี (ไม่สร้างตอนย้ายกลับ pool)
       if (closedOk && finalAssign) {
@@ -681,7 +769,7 @@ export default function Management() {
           ended_at:         null,
           assigned_by_uid:  user?.id || null,
           assigned_by_name: fullName || null,
-        }), 'บันทึก');
+        }), tr("บันทึก"));
       }
     }
 
@@ -689,7 +777,7 @@ export default function Management() {
     if (finalAssign && droppedWorker?.employee_id) {
       const today = getWorkDate();
       const { error: stErr } = await supabase.from('operator_special_tasks').delete().eq('employee_id', droppedWorker.employee_id).eq('work_date', today);
-      if (stErr) toast.error('เข้าจุดงานแล้ว แต่ล้างงานนอกไลน์เดิมไม่สำเร็จ (จะขึ้นซ้ำ 2 ที่): ' + stErr.message);
+      if (stErr) toast.error((tr('เข้าจุดงานแล้ว แต่ล้างงานนอกไลน์เดิมไม่สำเร็จ (จะขึ้นซ้ำ 2 ที่') + '): ') + stErr.message);
       else setSpecialTasks(prev => prev.filter(t => t.employee_id !== droppedWorker.employee_id));
     }
 
@@ -716,7 +804,7 @@ export default function Management() {
 
           if (manCase === 1) {
             // Silent: log directly as approved, no notification
-            const desc = `${droppedWorker.employees?.name} ย้ายไปจุด ${station.station_name} (ไลน์เดิม / skill ผ่าน / มีประวัติ)`;
+            const desc = `${droppedWorker.employees?.name} ${tr("ย้ายไปจุด")} ${station.station_name} (${tr("ไลน์เดิม / skill ผ่าน / มีประวัติ")})`;
             /* 🔴 เช็คใบซ้ำไม่ได้ = **ไม่สร้างใบ** (fail-closed) — เดิมแกะแค่ `{ data: dup }`
                ⇒ อ่านพลาด = undefined = "ยังไม่มีใบ" ⇒ สร้างซ้ำทุกครั้งที่ย้ายจุดคนเดิม
                ขัดกฎ "ตัวสร้างอัตโนมัติต้องกันใบซ้ำ" (CLAUDE.md §4M ที่ระบบสร้างเอง)
@@ -724,7 +812,7 @@ export default function Management() {
             const dupRes = await supabase.from('four_m_logs')
               .select('id').eq('work_date', today).eq('category', 'Man').eq('description', desc).limit(1);
             if (dupRes.error) {
-              toast.error('เข้าจุดงานแล้ว แต่เช็คใบ 4M Man ซ้ำไม่ได้ จึงยังไม่บันทึกใบ (กันใบซ้ำ): ' + dupRes.error.message);
+              toast.error((tr('เข้าจุดงานแล้ว แต่เช็คใบ 4M Man ซ้ำไม่ได้ จึงยังไม่บันทึกใบ (กันใบซ้ำ') + '): ') + dupRes.error.message);
             } else if (!dupRes.data?.length) {
               // supabase-js ไม่ throw — ไม่เช็ค error = ประวัติย้ายจุด (4M Man) หายเงียบ
               const { error: m4Err } = await supabase.from('four_m_logs').insert([{
@@ -732,11 +820,11 @@ export default function Management() {
                 description: desc, requires_qa: false, status: 'approved',
                 change_subtype: 'same_ok',
               }]);
-              if (m4Err) toast.error('เข้าจุดงานแล้ว แต่บันทึกใบ 4M Man อัตโนมัติไม่สำเร็จ (ประวัติย้ายจุดจะขาด): ' + m4Err.message);
+              if (m4Err) toast.error((tr('เข้าจุดงานแล้ว แต่บันทึกใบ 4M Man อัตโนมัติไม่สำเร็จ (ประวัติย้ายจุดจะขาด') + '): ') + m4Err.message);
               fetchData();
             }
           } else {
-            const desc = `${droppedWorker.employees?.name} ${moveType === 'cross' ? 'ย้ายข้ามไลน์ไปจุด' : 'ย้ายไปจุด'} ${station.station_name}`;
+            const desc = `${droppedWorker.employees?.name} ${moveType === 'cross' ? tr('ย้ายข้ามไลน์ไปจุด') : tr('ย้ายไปจุด')} ${station.station_name}`;
             const mc = MAN_CASE_META[manCase];
             /* 🔴 กันใบซ้ำ (CLAUDE.md §4M ที่ระบบสร้างเอง ห้ามเข้าคิวอนุมัติเงียบๆ · QC 05/10)
                ลากคนเดิมเข้า-ออกจุดเดิมหลายรอบ = ใบรอเอกสารซ้อนในคิวทีละใบ — ใบที่ยังค้าง (คน+จุด+ไลน์เดียวกัน) มีอยู่แล้ว = ไม่ออกใหม่
@@ -746,11 +834,11 @@ export default function Management() {
               .in('status', ['pending_doc', 'pending', 'pending_qa']).limit(1);
             if (dupErr) {
               // เช็คซ้ำไม่ได้ = ไม่ออกใบ (เสี่ยงท่วมคิว) แต่ต้องบอกให้คนเปิดเอง — ห้ามเงียบ
-              toast.error('เข้าตำแหน่งแล้ว แต่ตรวจใบ 4M Man ซ้ำไม่สำเร็จ — ยังไม่ได้เปิดใบ ให้เปิดเองที่หน้า 4M: ' + dupErr.message);
+              toast.error((tr('เข้าตำแหน่งแล้ว แต่ตรวจใบ 4M Man ซ้ำไม่สำเร็จ — ยังไม่ได้เปิดใบ ให้เปิดเองที่หน้า') + ' 4M: ') + dupErr.message);
               return;
             }
             if (dupPend?.length) {
-              toast.info('เข้าตำแหน่งแล้ว — มีใบ 4M Man ของคน/จุดนี้รอเอกสารอยู่แล้ว (ไม่ออกใบซ้ำ)');
+              toast.info(tr("เข้าตำแหน่งแล้ว — มีใบ 4M Man ของคน/จุดนี้รอเอกสารอยู่แล้ว (ไม่ออกใบซ้ำ)"));
               return;
             }
             /* 📎 ยืมเอกสาร OJT เดิมได้ไหม — กฎอยู่ที่ `utils/fourMDoc.js` ที่เดียว (คำสั่ง user 12/10)
@@ -769,7 +857,7 @@ export default function Management() {
               .not('request_image_url', 'is', null)
               .order('work_date', { ascending: false }).limit(200);
             if (docRes.error) {
-              toast.error('เข้าตำแหน่งแล้ว แต่ตรวจเอกสาร OJT เดิมไม่สำเร็จ — ยังไม่ได้เปิดใบ ให้เปิดเองที่หน้า 4M: ' + docRes.error.message);
+              toast.error((tr('เข้าตำแหน่งแล้ว แต่ตรวจเอกสาร OJT เดิมไม่สำเร็จ — ยังไม่ได้เปิดใบ ให้เปิดเองที่หน้า') + ' 4M: ') + docRes.error.message);
               return;
             }
             const priorDoc = (docRes.data || []).find(l =>
@@ -791,9 +879,9 @@ export default function Management() {
               change_subtype: manCase === 2 ? 'cross_skill_ok' : 'cross_needs_ojt',
               created_by: (await supabase.auth.getUser()).data.user?.id ?? null,
             }]);
-            if (m4Err) toast.error('เข้าตำแหน่งแล้ว แต่เปิดใบ 4M Man ไม่สำเร็จ — ต้องเปิดเองที่หน้า 4M: ' + m4Err.message);
-            else if (req.needDoc) toast.info(`เข้าตำแหน่งแล้ว — ${req.reason}`);
-            else toast.success(`เข้าตำแหน่งแล้ว — ${req.reason} (ใบเข้าคิวอนุมัติแล้ว ไม่ต้องแนบ)`);
+            if (m4Err) toast.error((tr('เข้าตำแหน่งแล้ว แต่เปิดใบ 4M Man ไม่สำเร็จ — ต้องเปิดเองที่หน้า') + ' 4M: ') + m4Err.message);
+            else if (req.needDoc) toast.info(`${tr("เข้าตำแหน่งแล้ว")} — ${req.reason}`);
+            else toast.success(`${tr("เข้าตำแหน่งแล้ว")} — ${req.reason} (${tr("ใบเข้าคิวอนุมัติแล้ว ไม่ต้องแนบ")})`);
             fetchData();
           }
         }
@@ -907,7 +995,7 @@ export default function Management() {
 
   /* ── Save 4M log ── */
   const handleSave4MLog = async () => {
-    if (!log4MForm.description.trim()) { toast.error('กรุณาระบุรายละเอียด'); return; }
+    if (!log4MForm.description.trim()) { toast.error(tr("กรุณาระบุรายละเอียด")); return; }
     const isMan = log4MForm.category === 'Man';
 
     // Compute case/requires_qa
@@ -917,12 +1005,12 @@ export default function Management() {
       requires_qa = mc.requiresQa;
       autoApprove = mc.autoApprove;
       change_subtype = log4MForm.moveType === 'same' ? 'same_ok' : log4MForm.skillOk ? 'cross_skill_ok' : 'cross_needs_ojt';
-      if (mc.needsImage && !reqImageFile) { toast.error('กรุณาแนบรูปหลักฐาน OJT'); return; }
+      if (mc.needsImage && !reqImageFile) { toast.error(tr("กรุณาแนบรูปหลักฐาน OJT")); return; }
     } else {
       requires_qa = log4MForm.subtype === 'change';
       change_subtype = log4MForm.subtype;
       autoApprove = false;
-      if (requires_qa && !reqImageFile) { toast.error('กรุณาแนบรูปรายละเอียดการเปลี่ยนแปลง (บังคับสำหรับรายการที่ต้องผ่าน QA)'); return; }
+      if (requires_qa && !reqImageFile) { toast.error(tr("กรุณาแนบรูปรายละเอียดการเปลี่ยนแปลง (บังคับสำหรับรายการที่ต้องผ่าน QA)")); return; }
     }
 
     setIsSaving4M(true);
@@ -937,10 +1025,10 @@ export default function Management() {
       //    busy flag reset ที่ finally ด้านล่าง · ข้อมูล 4M ที่พิมพ์ไว้ยังอยู่ในฟอร์ม (return ก่อนล้าง)
       let resized;
       try { resized = await resizeImage(reqImageFile); }
-      catch (err) { toast.error(err?.message || 'อ่านไฟล์รูปไม่ได้'); return; }
+      catch (err) { toast.error(err?.message || tr("อ่านไฟล์รูปไม่ได้")); return; }
       const path = `request/${Date.now()}_${user?.id ?? 'anon'}.jpg`;
       const { error: upErr } = await supabase.storage.from('four-m-images').upload(path, resized, uploadOpts({ upsert: false, contentType: 'image/jpeg' }));
-      if (upErr) { toast.error('อัปโหลดรูปไม่สำเร็จ: ' + upErr.message); return; }
+      if (upErr) { toast.error((tr('อัปโหลดรูปไม่สำเร็จ') + ': ') + upErr.message); return; }
       const { data: urlData } = supabase.storage.from('four-m-images').getPublicUrl(path);
       request_image_url = urlData.publicUrl;
     }
@@ -957,13 +1045,13 @@ export default function Management() {
       ...(autoApprove ? { status: 'approved' } : {}),
     };
     const { error } = await supabase.from('four_m_logs').insert([logData]);
-    if (error) { toast.error('เกิดข้อผิดพลาด: ' + error.message); return; }
+    if (error) { toast.error((tr('เกิดข้อผิดพลาด') + ': ') + error.message); return; }
     setShow4MModal(null);
     setLog4MForm({ category: 'Man', description: '', moveType: 'same', skillOk: false, hasHistory: false, subtype: 'change' });
     setReqImageFile(null); setReqImagePreview(null);
     fetchData();
     if (!autoApprove) {
-      supabase.functions.invoke('send-notification', { body: { event: 'new_4m', log: logData } }).catch(() => {});
+      notifyFourMTelegram({ event: 'new_4m', log: logData });   // 🔗 ส่วนงานที่ใช้ e-Workflow = แจ้งในแอปแทน (utils/fourMEngine.js)
     }
     } finally {
       setIsSaving4M(false);
@@ -979,7 +1067,7 @@ export default function Management() {
   const saveHomePosition = async (worker, stationId) => {
     const empId = worker.employee_id || worker.employees?.id;
     if (!empId) return;
-    if (!canAssignManpower) { toast.error('บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน'); return; }
+    if (!canAssignManpower) { toast.error(tr("บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน")); return; }
     // ใช้ line_name ของสถานีจริง ไม่ใช่ selectedLine เฉยๆ — เพราะตอนนี้ selectedLine อาจเป็นไลน์หลัก
     // (เช่น HYDROFORM) ที่รวมจุดงานจากไลน์ย่อยหลายไลน์ (HDF1/HDF2/...) เข้ามาแสดงพร้อมกัน
     const station = dynamicStations.find(s => String(s.id) === String(stationId));
@@ -987,8 +1075,41 @@ export default function Management() {
       { employee_id: empId, station_id: stationId, line_name: station?.line_name || selectedLine, updated_at: new Date().toISOString() },
       { onConflict: 'employee_id' }
     );
-    if (eHome) { toast.error('บันทึกสถานีประจำไม่สำเร็จ: ' + eHome.message); return; }
+    if (eHome) { toast.error((tr('บันทึกสถานีประจำไม่สำเร็จ') + ': ') + eHome.message); return; }
     setHomePositions(prev => ({ ...prev, [empId]: String(stationId) }));
+  };
+
+  /* ── ยกเลิกตำแหน่งประจำ (2026-11-19 · คำสั่ง user — เดิมบันทึกพลาดแล้วไม่มีทางลบบนจอ) ──
+     ถามยืนยันก่อน · ลบเฉพาะแถวที่ยังชี้จุดนี้ (กันลบจุดใหม่ที่คนอื่นเพิ่งตั้งทับ) · นับแถว (RLS ปฏิเสธ = 0 แถวเงียบ) */
+  const clearHomePosition = async (worker, station) => {
+    const empId = worker.employee_id || worker.employees?.id;
+    if (!empId) return;
+    if (!canAssignManpower) { toast.error(tr("บัญชีของคุณไม่มีสิทธิ์จัดกำลังคน")); return; }
+    const ok = await askConfirm({
+      title: tr("ยกเลิกตำแหน่งประจำ?"),
+      message: `${worker.employees?.name || ''} (${worker.employees?.employee_id_code || '-'})\n${tr("จุด")}: ${station.station_name || '-'}\n\n${tr("การจัดวางคนของวันนี้ไม่เปลี่ยน — แค่ไม่มีตำแหน่งประจำ")}`,
+      okLabel: tr("ยกเลิกตำแหน่งประจำ"),
+      cancelLabel: tr("ไม่ยกเลิก"),
+      danger: true,
+    });
+    if (!ok) return;
+    const res = await supabase.from('employee_home_positions').delete()
+      .eq('employee_id', empId).eq('station_id', station.id).select('employee_id');
+    if (!await checkWriteRows(res, tr("ยกเลิกตำแหน่งประจำ"))) return;
+    setHomePositions(prev => { const n = { ...prev }; delete n[empId]; return n; });
+    toast.success(tr("ยกเลิกตำแหน่งประจำแล้ว"));
+  };
+
+  /* รับข้อเสนอตำแหน่งประจำ (ยืน 20 วันทำงานติด) — ถามยืนยันก่อน แล้วใช้ saveHomePosition ตัวเดิม */
+  const acceptHomeSuggestion = async (worker, station, days) => {
+    const ok = await askConfirm({
+      title: tr("ตั้งเป็นตำแหน่งประจำ?"),
+      message: `${worker.employees?.name || ''} (${worker.employees?.employee_id_code || '-'})\n${tr("จุด")}: ${station.station_name || '-'}\n\n${tr("ยืนจุดนี้")} ${days} ${tr("วันทำงานติดกัน (ไม่นับวันหยุด · วันที่ไม่มา · วันที่ไม่ได้วางจุด")})`,
+      okLabel: tr("ตั้งเป็นตำแหน่งประจำ"),
+      cancelLabel: tr("ไม่ตั้ง"),
+    });
+    if (!ok) return;
+    await saveHomePosition(worker, station.id);
   };
 
   const specialEmpIds = new Set(specialTasks.map(t => t.employee_id));
@@ -1051,7 +1172,7 @@ export default function Management() {
   }, [workers, dynamicStations, viewLineNames, belongsToShownMap]);
 
   const assignSpecialTask = async (worker, taskType) => {
-    if (!isLiveView) { toast.error('โหมดดูย้อนหลัง — กำหนดงานนอกไลน์ได้เฉพาะกะปัจจุบันของวันนี้'); return; }
+    if (!isLiveView) { toast.error(tr("โหมดดูย้อนหลัง — กำหนดงานนอกไลน์ได้เฉพาะกะปัจจุบันของวันนี้")); return; }
     const today = getWorkDate();
     // ⚠️ เคยเงียบ: ตารางไม่มี UPDATE policy (จน 20260904) → เปลี่ยนงานให้คนที่มีงานวันนี้แล้ว = 42501
     //    แต่ไม่เช็ค error → modal ปิด จอโชว์งานเดิม · ตอนนี้เช็คเสมอ (supabase-js ไม่ throw)
@@ -1059,7 +1180,7 @@ export default function Management() {
       { employee_id: worker.employee_id, task_type: taskType, work_date: today },
       { onConflict: 'employee_id,work_date' }
     );
-    if (error) { toast.error('กำหนดงานนอกไลน์ไม่สำเร็จ: ' + error.message); return; }
+    if (error) { toast.error((tr('กำหนดงานนอกไลน์ไม่สำเร็จ') + ': ') + error.message); return; }
     setSpecialModal(null);
     fetchData();
   };
@@ -1068,7 +1189,7 @@ export default function Management() {
     const today = getWorkDate();
     const { error } = await supabase.from('operator_special_tasks').delete()
       .eq('employee_id', worker.employee_id).eq('work_date', today);
-    if (error) { toast.error('ยกเลิกงานนอกไลน์ไม่สำเร็จ: ' + error.message); return; }
+    if (error) { toast.error((tr('ยกเลิกงานนอกไลน์ไม่สำเร็จ') + ': ') + error.message); return; }
     fetchData();
   };
 
@@ -1105,7 +1226,7 @@ export default function Management() {
             {isMobile ? (worker.employees?.name ?? '?') : (worker.employees?.name?.split(' ')[0] ?? '?')}
           </div>
           <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700, background: 'var(--amber-dim)', borderRadius: 'var(--r-xs)', padding: isMobile ? '2px 6px' : '1px 6px', marginTop: 2, display: isMobile ? 'inline-block' : 'block', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: isMobile ? 140 : '100%', whiteSpace: 'nowrap', textAlign: 'center' }}>
-            {task?.task_type || 'งานพิเศษ'}
+            {task?.task_type || tr("งานพิเศษ")}
           </div>
           {worker.employees?.section && (
             <div style={{ fontSize: 11, color: 'var(--blue)', background: 'var(--blue-dim)', borderRadius: 'var(--r-xs)', padding: isMobile ? '1px 6px' : '1px 6px', marginTop: 2, display: isMobile ? 'inline-block' : 'block', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: isMobile ? 140 : '100%', whiteSpace: 'nowrap', textAlign: 'center' }}>
@@ -1169,15 +1290,15 @@ export default function Management() {
         )}
         {/* 🤝 ยืมตัวมาจากไลน์อื่นกะนี้ (line_helpers) */}
         {helperMap[worker.employee_id] && (
-          <div title={`ยืมตัวจากไลน์ ${allLines.find(l => l.id === worker.employees?.line_id)?.name || 'อื่น'} มาช่วยกะนี้`}
+          <div title={`${tr("ยืมตัวจากไลน์")} ${allLines.find(l => l.id === worker.employees?.line_id)?.name || tr('อื่น')} ${tr("มาช่วยกะนี้")}`}
             style={{ fontSize: 11, fontWeight: 800, color: 'var(--blue)', background: 'var(--blue-dim)', borderRadius: 'var(--r-xs)', padding: '1px 6px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-            ยืมตัว
+            {tr("ยืมตัว")}
           </div>
         )}
         {/* assign to special task */}
         {can('management', 'assign_special_task', role) && (
           <button onClick={(e) => { e.stopPropagation(); setSpecialModal(worker); setSpecialTaskType('5ส'); }}
-            title="กำหนดงานนอกไลน์"
+            title={tr('กำหนดงานนอกไลน์')}
             style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'var(--amber-line)', border: '1px solid rgba(0,0,0,0.3)', color: '#fff', fontSize: 11, lineHeight: '22px', textAlign: 'center', cursor: 'pointer', padding: 0 }}>
             🏷
           </button>
@@ -1201,7 +1322,7 @@ export default function Management() {
         onMouseMove={!isMobile ? onHoverMove : undefined}
         onMouseLeave={!isMobile ? onHoverLeave : undefined}
         style={{ position: 'relative', width: size, height: size, cursor: isMobile ? 'pointer' : (isLiveView ? 'grab' : 'default'), userSelect: 'none' }}
-        title={pend4m ? `⏳ รออนุมัติ 4M — ${pend4m.description}` : undefined}
+        title={pend4m ? `⏳ ${tr("รออนุมัติ")} 4M — ${pend4m.description}` : undefined}
       >
         {/* photo only — score & name live in the hover popup card + the fit badge below the pill */}
         {worker.employees?.image_url
@@ -1244,12 +1365,12 @@ export default function Management() {
   const vacantStationCount = dynamicStations.filter(st => !workers.some(w => String(w.assigned_line) === String(st.id))).length;
 
   const STATUS_FILTERS = [
-    { key: 'man',     on: filterMan,     toggle: () => setFilterMan(v => !v),     label: 'MAN',     icon: '👤', color: 'var(--blue)', count: vacantStationCount, title: 'แสดง/ซ่อนจุดงาน (คน) บนผัง — ตัวเลข = จุดที่ยังไม่มีคนประจำ' },
+    { key: 'man',     on: filterMan,     toggle: () => setFilterMan(v => !v),     label: 'MAN',     icon: '👤', color: 'var(--blue)', count: vacantStationCount, title: tr("แสดง/ซ่อนจุดงาน (คน) บนผัง — ตัวเลข = จุดที่ยังไม่มีคนประจำ") },
     // Machine กับ Jig/Fixture โชว์ทีละชั้น — เปิดชั้นหนึ่ง = ปิดอีกชั้น (robot ติดจิ๊กปลายแขน วาดพร้อมกันหมุดทับกันจนอ่านไม่ออก)
     { key: 'machine', on: filterMachine, toggle: () => { setFilterMachine(v => !v); setFilterJig(false); }, label: 'MACHINE', icon: '⚙️', color: 'var(--amber)', count: 0,
-      title: `ชั้นเครื่องจักร (ทีม MTN) — ${mcSplit.machine.length} จุด${mcSplit.unknown.length ? `\n⚠️ ${mcSplit.unknown.length} จุดไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด → วาดในชั้นนี้ (กรอบประ)` : ''}${kindErr ? `\n⚠️ โหลดชนิดอุปกรณ์ไม่ได้ (${kindErr}) — แยกชั้นไม่ได้` : ''}\nเปิดชั้นนี้ = ปิดชั้น Jig/Fixture` },
+      title: `${tr("ชั้นเครื่องจักร (ทีม")} MTN) — ${mcSplit.machine.length} ${tr("จุด")}${mcSplit.unknown.length ? `\n⚠️ ${mcSplit.unknown.length} ${tr("จุดไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด → วาดในชั้นนี้ (กรอบประ")})` : ''}${kindErr ? `\n⚠️ ${tr("โหลดชนิดอุปกรณ์ไม่ได้")} (${kindErr}) — ${tr("แยกชั้นไม่ได้")}` : ''}\n${tr("เปิดชั้นนี้ = ปิดชั้น")} Jig/Fixture` },
     { key: 'jig',     on: filterJig,     toggle: () => { setFilterJig(v => !v); setFilterMachine(false); },     label: 'JIG',     icon: '🗜️', color: 'var(--blue)', count: 0,
-      title: `ชั้น Jig/Fixture (ทีม JIG MTN) — ${mcSplit.jig.length} จุด\nตัดสินจาก "ชนิดอุปกรณ์" ในทะเบียน (/equipment?tab=jig)\nเปิดชั้นนี้ = ปิดชั้นเครื่องจักร` },
+      title: `${tr("ชั้น Jig/Fixture (ทีม")} JIG MTN) — ${mcSplit.jig.length} ${tr("จุด\\nตัดสินจาก \"ชนิดอุปกรณ์\" ในทะเบียน (/equipment?tab=jig)\\nเปิดชั้นนี้ = ปิดชั้นเครื่องจักร")}` },
   ];
 
   // ปุ่มกรอง MAN/MACHINE + โชว์/ซ่อนป้าย — ใช้ทั้ง rail แนวตั้ง (desktop) และแถบแนวนอน (มือถือ)
@@ -1290,7 +1411,7 @@ export default function Management() {
       {/* โชว์/ซ่อนป้ายชื่อทุกจุด — icon 36×36 เท่าปุ่มอื่น (ป้ายเตือน alarm/ต่ำกว่า min โชว์เสมอ) */}
       <button
         onClick={() => setShowPills(v => !v)}
-        title={(showPills ? 'ซ่อน' : 'โชว์') + 'ป้ายชื่อทุกจุดบนผัง (คน/เครื่องจักร)\nป้ายเตือน (เครื่อง Downtime) แสดงเสมอ'}
+        title={(showPills ? tr('ซ่อน') : tr('โชว์')) + tr("ป้ายชื่อทุกจุดบนผัง (คน/เครื่องจักร)\nป้ายเตือน (เครื่อง Downtime) แสดงเสมอ")}
         style={{
           position: 'relative', flexShrink: 0,
           width: 36, height: 36, borderRadius: 'var(--r-md)',
@@ -1324,25 +1445,26 @@ export default function Management() {
           เดิมช่องเลือกไลน์ + ปุ่มกะอยู่ในแผงซ้าย และปุ่มสลับมุมมองเป็นแถวแยกเหนือผัง — ย้ายขึ้นมาตามลำดับมาตรฐาน
           ชื่อหน้า → แถบกรอง → เนื้อหา (UI-STANDARD §2) · ปุ่มมุมมองยังโผล่เฉพาะตอนบอร์ดเบียดผัง (boardWouldSquish) เหมือนเดิม
           🔴 ปุ่มกะต้องโผล่เสมอเมื่อเลือกไลน์แล้ว แม้กะนั้นไม่มีคน (ไม่งั้นสลับไปกะว่างแล้วไม่มีทางกลับ · 27/08) */}
-      <PageHeader title="จัดการไลน์ผลิต" icon="🔄"
-        sub="จัดกำลังคนลงจุดงานบนผังไลน์ · บอร์ด Heijunka · บันทึก 4M ของไลน์ที่เลือก"
+      <PageHeader title={tr('จัดการไลน์ผลิต')} icon="🔄"
+        sub={tr('จัดกำลังคนลงจุดงานบนผังไลน์ · บอร์ด Heijunka · บันทึก 4M ของไลน์ที่เลือก')}
         filters={<>
           {/* เลือกได้ทั้งไลน์หลัก (view รวมไลน์ย่อยทั้งหมด) และไลน์ย่อย — รายการใน `lines` ถูก scope ไว้แล้วตอน fetch
               <LineSelect> = ลำดับชั้น/ปลดระวาง/ค่าไม่รู้จัก · ไม่มี option ว่าง */}
-          <LineSelect lines={lines} value={selectedLine} placeholder={null} onChange={setSelectedLine} />
+          {/* includeSupport (2026-11-20 · คำสั่ง user): หน่วยสนับสนุนที่มีผังจุดงาน (เช่น Office PD4) ยังต้องวางคน/ตั้งตำแหน่งประจำที่นี่ได้ */}
+          <LineSelect lines={lines} value={selectedLine} placeholder={null} onChange={setSelectedLine} includeSupport />
           {selectedLine && (
-            <Segmented value={viewShift} onChange={setViewShift} label="กะที่ดู"
-              options={[{ value: 'day', label: 'กะเช้า' }, { value: 'night', label: 'กะดึก' }]} />
+            <Segmented value={viewShift} onChange={setViewShift} label={tr('กะที่ดู')}
+              options={[{ value: 'day', label: tr("กะเช้า") }, { value: 'night', label: tr("กะดึก") }]} />
           )}
           {selectedLine && (
-            <span title="เปลี่ยนวันที่ได้ที่แถบ Heijunka" style={{ fontSize: 12, color: isLiveView ? 'var(--muted)' : 'var(--blue)', fontWeight: isLiveView ? 400 : 700, whiteSpace: 'nowrap' }}>
-              {boardDate}{boardDate === todayWorkDate ? ' (วันนี้)' : ' · ย้อนหลัง'}
+            <span title={tr('เปลี่ยนวันที่ได้ที่แถบ Heijunka')} style={{ fontSize: 12, color: isLiveView ? 'var(--muted)' : 'var(--blue)', fontWeight: isLiveView ? 400 : 700, whiteSpace: 'nowrap' }}>
+              {boardDate}{boardDate === todayWorkDate ? tr(" (วันนี้)") : tr(" · ย้อนหลัง")}
             </span>
           )}
           {boardWouldSquish && (
-            <span title="kanban เยอะ — สลับดูทีละมุมเต็มจอ" style={{ display: 'contents' }}>
-              <Segmented value={mainView} onChange={switchView} label="มุมมอง"
-                options={[{ value: 'map', label: 'ผังไลน์ + คน' }, { value: 'heijunka', label: 'Heijunka' }]} />
+            <span title={tr('kanban เยอะ — สลับดูทีละมุมเต็มจอ')} style={{ display: 'contents' }}>
+              <Segmented value={mainView} onChange={switchView} label={tr('มุมมอง')}
+                options={[{ value: 'map', label: tr("ผังไลน์ + คน") }, { value: 'heijunka', label: 'Heijunka' }]} />
             </span>
           )}
         </>} />
@@ -1365,8 +1487,8 @@ export default function Management() {
         {!isMobile && !panelCollapsed && (
           <button
             onClick={() => setPanelCollapsed(true)}
-            title="ย่อแถบไลน์ผลิต"
-            style={{ alignSelf: 'flex-end', marginBottom: 6, flexShrink: 0, width: 32, height: 32, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text2)', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none' }}>
+            title={tr('ย่อแถบไลน์ผลิต')}
+            style={{ alignSelf: 'flex-end', marginBottom: 6, flexShrink: 0, width: 32, height: 32, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none' }}>
             ◀
           </button>
         )}
@@ -1375,22 +1497,22 @@ export default function Management() {
           {/* ช่องเลือกไลน์ย้ายขึ้นแถบกรองใต้หัวเพจแล้ว (09/11) — ที่นี่เหลือคำเตือนอ่านทะเบียนไม่ได้ + หมายเหตุไลน์ย่อย/ไลน์หลัก */}
           {lineLoadErr && (
             <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 5, lineHeight: 1.5 }}>
-              ⚠️ อ่านทะเบียนไลน์ผลิตไม่สำเร็จ — รายการที่เห็นอาจไม่ครบ (ไม่ใช่ว่าไลน์ถูกลบ)
+              ⚠️ {tr("อ่านทะเบียนไลน์ผลิตไม่สำเร็จ — รายการที่เห็นอาจไม่ครบ (ไม่ใช่ว่าไลน์ถูกลบ")})
               <button onClick={() => retryLinesRef.current?.()}
                 style={{ marginLeft: 6, fontSize: 11, padding: '1px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                         background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border2)' }}>
-                ลองใหม่
+                         background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)' }}>
+                {tr('ลองใหม่')}
               </button>
             </div>
           )}
           {mergedChildNames.length > 0 && (
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-              รวมไลน์ย่อย: {mergedChildNames.join(', ')}
+              {tr("รวมไลน์ย่อย")}: {mergedChildNames.join(', ')}
             </div>
           )}
           {mergedParentNames.length > 0 && (
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-              รวมจุดของไลน์หลัก: {mergedParentNames.join(', ')}
+              {tr("รวมจุดของไลน์หลัก")}: {mergedParentNames.join(', ')}
             </div>
           )}
         </div>
@@ -1398,7 +1520,7 @@ export default function Management() {
         {/* instruction banner on mobile when worker selected */}
         {isMobile && selectedWorker && (
           <div style={{ marginBottom: 8, padding: '8px 12px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)', fontSize: 12, fontWeight: 600, color: 'var(--blue)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-            <span>แตะ station ด้านล่างเพื่อจัดตำแหน่ง</span>
+            <span>{tr('แตะ station ด้านล่างเพื่อจัดตำแหน่ง')}</span>
             <button onClick={() => setSelectedWorker(null)} style={{ background: 'none', border: 'none', color: 'var(--blue)', fontSize: 18, cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>
           </div>
         )}
@@ -1416,10 +1538,10 @@ export default function Management() {
               background: 'var(--blue-dim)', border: '1px solid var(--blue-line)' }}>
               {!isLiveView && (
                 <div style={{ fontSize: 11, color: 'var(--blue)', lineHeight: 1.5 }}>
-                  โหมดย้อนหลัง — <b>อ่านอย่างเดียว จัดคนไม่ได้</b> · แสดงจุดงานสุดท้ายของกะนั้น
+                  {tr("โหมดย้อนหลัง")} — <b>{tr('อ่านอย่างเดียว จัดคนไม่ได้')}</b> · {tr("แสดงจุดงานสุดท้ายของกะนั้น")}
                   <button onClick={() => { setBoardDate(todayWorkDate); setViewShift(getCurrentShift()); }}
                     style={{ marginLeft: 6, padding: '2px 9px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text2)' }}>
-                    ⟳ กลับมาดูสด
+                    {tr('⟳ กลับมาดูสด')}
                   </button>
                 </div>
               )}
@@ -1428,25 +1550,25 @@ export default function Management() {
 
           {/* ── กำลังคนทั้งกลุ่มไลน์ (รวมไลน์ย่อย) + รายชื่อคนไลน์ย่อยที่มีผังแยก (2026-08-03) ── */}
           {!isMobile && selectedLine && (familyManpower.total > 0 || familyManpower.hidden.length > 0) && (
-            <div style={{ marginBottom: 8, padding: '8px 10px', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', flexShrink: 0 }}>
+            <div style={{ marginBottom: 8, padding: '8px 10px', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', flexShrink: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>กำลังคนกลุ่มนี้</span>
-                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>{familyManpower.total} คน</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('กำลังคนกลุ่มนี้')}</span>
+                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>{familyManpower.total} {tr('คน')}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                ประจำสถานี · บนผังนี้ {familyManpower.onMap}{familyManpower.hiddenTotal ? ` · ไลน์ย่อย(ผังแยก) ${familyManpower.hiddenTotal}` : ''}
+                {tr("ประจำสถานี · บนผังนี้")} {familyManpower.onMap}{familyManpower.hiddenTotal ? ` · ${tr("ไลน์ย่อย(ผังแยก")}) ${familyManpower.hiddenTotal}` : ''}
               </div>
               {familyManpower.hidden.length > 0 && (
                 <div style={{ marginTop: 7, display: 'grid', gap: 4 }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ไลน์ย่อย (ผังแยก — ไม่โผล่บนผังนี้)</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{tr('ไลน์ย่อย (ผังแยก — ไม่โผล่บนผังนี้)')}</div>
                   {familyManpower.hidden.map(h => {
                     const open = openSubLine === h.lineName;
                     return (
                       <div key={h.lineName}>
                         <div onClick={() => setOpenSubLine(open ? null : h.lineName)}
-                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '4px 7px', borderRadius: 'var(--r-md)', background: 'var(--bg2)', border: '1px solid var(--border2)' }}>
+                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '4px 7px', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)' }}>
                           <span style={{ minWidth: 0, fontSize: 11.5, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{open ? '▾' : '▸'} {h.lineName}</span>
-                          <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--blue)', flexShrink: 0, marginLeft: 6 }}>{h.workers.length} คน</span>
+                          <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--blue)', flexShrink: 0, marginLeft: 6 }}>{h.workers.length} {tr('คน')}</span>
                         </div>
                         {open && (
                           <div style={{ padding: '4px 6px 2px 12px', display: 'grid', gap: 3 }}>
@@ -1471,18 +1593,18 @@ export default function Management() {
           {/* มือถือ + pool ว่างทั้งสองส่วน: ยุบเหลือแถบเดียว คืนพื้นที่ให้ผังคน (desktop เหมือนเดิม) */}
           {isMobile && poolWorkers.length === 0 && specialWorkers.length === 0 ? (
             <div style={{ fontSize: 11, color: 'var(--muted)', padding: '2px 0', display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span>🔵 พร้อมทำงาน 0</span><span style={{ color: 'var(--amber-line)' }}>🟡 งานนอกไลน์ 0</span><span>— ไม่มีพนักงานใน Pool</span>
+              <span>{tr('🔵 พร้อมทำงาน 0')}</span><span style={{ color: 'var(--amber-line)' }}>{tr('🟡 งานนอกไลน์ 0')}</span><span>{tr('— ไม่มีพนักงานใน Pool')}</span>
             </div>
           ) : (<>
           {/* Normal pool — 70% */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexShrink: 0 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>🔵 พร้อมทำงาน</span>
-            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{poolWorkers.length} คน</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('🔵 พร้อมทำงาน')}</span>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{poolWorkers.length} {tr('คน')}</span>
           </div>
           <div style={{ overflowY: 'auto', display: isMobile ? 'flex' : 'grid', gridTemplateColumns: POOL_GRID_COLS(isUltra), flexDirection: 'column', gap: isWide ? 7 : 6, ...(isMobile ? { maxHeight: '28vh' } : { flex: '7 1 0', minHeight: 0, alignContent: 'start' }) }}>
             {poolWorkers.map(w => <PoolCard key={w.id} worker={w} />)}
             {poolWorkers.length === 0 && (
-              <div style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'center', padding: '8px 0', gridColumn: '1/-1' }}>ไม่มีพนักงานใน Pool</div>
+              <div style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'center', padding: '8px 0', gridColumn: '1/-1' }}>{tr('ไม่มีพนักงานใน Pool')}</div>
             )}
           </div>
 
@@ -1499,11 +1621,11 @@ export default function Management() {
             style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--amber-line)', flexShrink: 0 }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', fontFamily: 'var(--font-display)' }}>🟡 งานนอกไลน์</span>
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{specialWorkers.length} คน</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', fontFamily: 'var(--font-display)' }}>{tr('🟡 งานนอกไลน์')}</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{specialWorkers.length} {tr('คน')}</span>
             </div>
             {can('management', 'assign_manpower', role) && isLiveView && specialWorkers.length > 0 && (
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 5, fontStyle: 'italic' }}>drag กลับไลน์ผลิตได้</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 5, fontStyle: 'italic' }}>{tr('drag กลับไลน์ผลิตได้')}</div>
             )}
           </div>
           <div
@@ -1524,7 +1646,7 @@ export default function Management() {
             {isMobile && can('management', 'assign_special_task', role) && selectedWorker && !specialEmpIds.has(selectedWorker.employee_id) && (
               <button onClick={() => { setSpecialModal(selectedWorker); setSpecialTaskType('5ส'); }}
                 style={{ marginTop: 6, padding: '8px', borderRadius: 'var(--r-md)', background: 'var(--amber-dim)', border: '1px dashed var(--amber-line)', color: 'var(--amber)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                กำหนดงานนอกไลน์ให้ผู้ถูกเลือก
+                {tr('กำหนดงานนอกไลน์ให้ผู้ถูกเลือก')}
               </button>
             )}
           </div>
@@ -1534,12 +1656,12 @@ export default function Management() {
         {/* 4M buttons — desktop only in sidebar */}
         {selectedLine && !isMobile && (
           <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)', flexShrink: 0 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.08em' }}>บันทึก 4M ไลน์</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{tr('บันทึก 4M ไลน์')}</div>
             {/* 4M เป็นการบันทึก "สิ่งที่เกิดตอนนี้" — ยังกดได้ในโหมดย้อนหลัง แต่ต้องบอกว่าจะลงวันไหน
                 ไม่งั้นบันทึกแล้วไม่โผล่ในลิสต์ที่กำลังดู แล้วเข้าใจว่าบันทึกไม่ติด (ห้ามเงียบ) */}
             {!isLiveView && (
               <div style={{ fontSize: 11, color: 'var(--blue)', marginBottom: 6, lineHeight: 1.5 }}>
-                ⚠️ กำลังดูย้อนหลัง — บันทึกใหม่จะลงวันที่ <b>วันนี้</b> ไม่โผล่ในรายการของ {boardDate}
+                ⚠️ {tr("กำลังดูย้อนหลัง — บันทึกใหม่จะลงวันที่")} <b>{tr('วันนี้')}</b> {tr('ไม่โผล่ในรายการของ')} {boardDate}
               </div>
             )}
             {LINE_4M_CATEGORIES.map(cat => (
@@ -1565,7 +1687,7 @@ export default function Management() {
             {/* ปุ่มคำสั่งมาตรฐาน `.pg-btn` (UI §6.35 · 09/11 feedback user "ปุ่มฝั่งนี้ยังไม่มาตรฐาน" — เดิมกล่องฟ้าวาดเอง)
                 ไอคอนเป็น SVG สีเดียวกับป้าย · ชื่อไลน์ยาวตัด … (เต็มชื่ออยู่ใน title) */}
             <button type="button" className="pg-btn" onClick={() => navigate(`/daily-report?line=${encodeURIComponent(selectedLine)}`)}
-              title={`Daily Report ของ ${selectedLine} — บันทึกผลผลิต / Downtime`}
+              title={`Daily Report ${tr("ของ")} ${selectedLine} — ${tr("บันทึกผลผลิต")} / Downtime`}
               style={{ width: '100%', cursor: 'pointer' }}>
               <Icon glyph="📊" size={15} />
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Daily Report ({selectedLine})</span>
@@ -1580,14 +1702,14 @@ export default function Management() {
       <div ref={canvasAreaRef} style={{ flex: 1, minWidth: 0, position: 'relative', padding: isMobile ? 10 : '10px 52px 10px 10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {/* ปุ่มขยายแถบไลน์ผลิตกลับ (โผล่เฉพาะตอนย่อ pool — pool กว้าง 0) · สไตล์เดียวกับ ☰/▶ อื่น */}
         {!isMobile && panelCollapsed && (
-          <button onClick={() => setPanelCollapsed(false)} title="ขยายแถบไลน์ผลิต"
-            style={{ alignSelf: 'flex-start', marginBottom: 8, width: 36, height: 36, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text2)', cursor: 'pointer', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
+          <button onClick={() => setPanelCollapsed(false)} title={tr('ขยายแถบไลน์ผลิต')}
+            style={{ alignSelf: 'flex-start', marginBottom: 8, width: 36, height: 36, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
             ▶
           </button>
         )}
         {autoManAlert && (
           <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'var(--blue-line)', color: '#fff', padding: '8px 18px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 600, zIndex: 200, boxShadow: 'var(--shadow-float)', whiteSpace: 'nowrap' }}>
-            🆕 Man Change: {autoManAlert.name} — ประจำ {autoManAlert.station} เป็นครั้งแรก
+            🆕 Man Change: {autoManAlert.name} {tr('— ประจำ')} {autoManAlert.station} {tr("เป็นครั้งแรก")}
           </div>
         )}
         {/* มือถือ: ไม่มี rail ขวา → แถบปุ่มกรองแนวนอนชิดขวาบนแทน */}
@@ -1595,6 +1717,11 @@ export default function Management() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8, flexShrink: 0, paddingRight: 40 }}>
             {renderFilters('row')}
           </div>
+        )}
+        {Object.values(loadErrs).some(Boolean) && (
+          <NoticeBar tone="bad" style={{ flexShrink: 0, marginBottom: 8 }}>
+            {tr('โหลดข้อมูลบางส่วนไม่สำเร็จ — ส่วนนี้บนจอไม่ครบ')}: {Object.values(loadErrs).filter(Boolean).join(' · ')}
+          </NoticeBar>
         )}
 
 
@@ -1605,7 +1732,7 @@ export default function Management() {
             · โหมดคู่ → บอร์ดสูงตามเนื้อหา (flexShrink:0) · โหมดสลับ → เต็มพื้นที่ + scroll ในตัว */}
         {(!boardWouldSquish || mainView === 'heijunka') && (
         <div ref={boardSectionRef} style={boardWouldSquish ? { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' } : { flexShrink: 0 }}>
-        {boardWouldSquish && !lineProdData && <div style={{ padding: 20, color: 'var(--muted)', fontSize: 13 }}>ยังไม่มีข้อมูลการผลิตของไลน์นี้</div>}
+        {boardWouldSquish && !lineProdData && <div style={{ padding: 20, color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีข้อมูลการผลิตของไลน์นี้')}</div>}
         {/* ── Mini Heijunka board ── */}
         {lineProdData && (() => {
           const HOURS = [8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,0,1,2,3,4,5,6,7];
@@ -1668,16 +1795,10 @@ export default function Management() {
               tailLeftPct = tLeft;
               tailWidthPct = Math.max(0, tRight - tLeft);
             }
-            /* 🖼️ กรอบแผน — **วาดทุกใบ** (ภาพร่าง user 30/09) · ดูเหตุผลเต็มใน Dashboard.jsx */
-            let planLeftPct = 0, planWidthPct = 0, planSlipped = false;
-            if (item.planStartMs != null && item.plannedEndMs != null) {
-              const pl = Math.max(0, Math.min(100, (item.planStartMs - hs) * pctPerMs));
-              const pr = Math.max(0, Math.min(100, (item.plannedEndMs - hs) * pctPerMs));
-              if (pr > pl) { planLeftPct = pl; planWidthPct = pr - pl; }
-              planSlipped = (item.startMs - item.planStartMs) > 2 * 60000
-                || (Math.max(item.endMs, item.occupiedEndMs) - item.plannedEndMs) > 2 * 60000;
-            }
-            return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped };
+            /* 🖼️ กรอบคิวตามอุดมคติ — สูตรเดียวทั้งระบบ (`planFramePct`) **ห้ามคิดพิกัดเองในหน้า**
+               เดิมก๊อปไว้ 2 หน้าแล้วสีเพี้ยนกัน (13/11) ⇒ ย้ายมาที่เดียว · ดู heijunkaQueue.js */
+            const { planLeftPct, planWidthPct, planSlipped, planUnknown } = planFramePct(item, hs, pctPerMs);
+            return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown };
           };
 
           // การ์ด = `buildBoardCards()` (utils/boardCards.js) ที่เดียว — ห้ามเขียน buildCards ในหน้าอีก (2026-10-19)
@@ -1693,17 +1814,17 @@ export default function Management() {
             return {
               s: ds, e: Math.max(de, ds + 60000), name: d.dr_downtime_types?.name_th || 'Downtime',
               machine: d.machine_no || '', desc: d.description || '',
-              planned: d.dr_downtime_types?.category === 'planned',
+              planned: dtCategoryOf(d) === 'planned',
               min: d.duration_min || Math.round((de - ds) / 60000),
               line_name: sx.line_name,
             };
           }).filter(Boolean)).sort((a, b) => a.s - b.s);
           const multiSubLine = new Set(sessions.map(sx => sx.line_name)).size > 1;
-          const dtLabel = (w) => `⛔ ${multiSubLine && w.line_name ? `[${w.line_name}] ` : ''}${w.name}${w.machine ? ` @${w.machine}` : ''} ${fmtMs(w.s)}–${fmtMs(w.e)} (${w.min}น.)${w.desc ? ` — ${w.desc}` : ''}`;
+          const dtLabel = (w) => `⛔ ${multiSubLine && w.line_name ? `[${w.line_name}] ` : ''}${w.name}${w.machine ? ` @${w.machine}` : ''} ${fmtMs(w.s)}–${fmtMs(w.e)} (${w.min}${tr("น.")})${w.desc ? ` — ${w.desc}` : ''}`;
           // สาเหตุดีเลย์ของใบกัมบัง — เฉพาะ downtime ของ sub-line เดียวกับใบนั้น
           const dtTooltip = (a, b, lineName) => {
             const hits = dtWindows.filter(w => w.s < b && w.e > a && (!lineName || w.line_name === lineName));
-            return hits.length ? ` · สาเหตุที่เป็นไปได้: ${hits.map(dtLabel).join(' · ')}` : ' · ไม่มีบันทึก downtime ในช่วงนี้';
+            return hits.length ? ` · ${tr("สาเหตุที่เป็นไปได้")}: ${hits.map(dtLabel).join(' · ')}` : tr(" · ไม่มีบันทึก downtime ในช่วงนี้");
           };
 
           // แยกแถวตาม mat_no/product — ไม่ให้ product ต่างกัน (เช่น RH/LH) ปนแถวเดียวกัน
@@ -1780,20 +1901,11 @@ export default function Management() {
             const NIGHT_OT_IN  = gridStartMs + 12   * 3600000;  // 20:00 (เข้าแบบเปิด OT)
             const NIGHT_REG_IN = gridStartMs + 14.5 * 3600000;  // 22:30 (เข้าปกติ)
             const FRAME_END    = gridEndMs;                     // 08:00
-            const finishFrom = (startMs, workMs) => {
-              const breaks = allBreaksOnce(boardLine);
-              let end = startMs + workMs;
-              const consumed = new Set();
-              let ext = true;
-              while (ext) {
-                ext = false;
-                breaks.forEach(([bs, be], i) => {
-                  if (consumed.has(i)) return;
-                  if (bs < end && be > startMs) { consumed.add(i); end += be - bs; ext = true; }
-                });
-              }
-              return end;
-            };
+            /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
+               คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
+               แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
+            const finishFrom = (startMs, workMs) =>
+              stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(boardLine));
             const chips = [];
             ['day', 'night'].forEach(shift => {
               let remainCards = 0, remainQty = 0, projEndMs = null, noCt = 0, workMs = 0, started = false;
@@ -1814,23 +1926,23 @@ export default function Management() {
               if (!remainCards) return;
               const sLabel = shift === 'day' ? '☀️' : '🌙';
               if (isHistorical) {
-                chips.push({ color: 'var(--red)', text: `${sLabel} งานไม่จบในกะ ${remainCards} ใบ (~${remainQty.toLocaleString()} ชิ้น)` });
+                chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
                 return;
               }
               if (isFutureDay || projEndMs == null) return;
               if (noCt === remainCards) {
-                chips.push({ color: 'var(--muted)', text: `${sLabel} คาดการณ์ไม่ได้ — งานค้าง ${remainCards} ใบไม่มี cycle time` });
+                chips.push({ color: 'var(--muted)', text: `${sLabel} ${tr("คาดการณ์ไม่ได้ — งานค้าง")} ${remainCards} ${tr("ใบไม่มี")} cycle time` });
                 return;
               }
               if (shift === 'day') {
                 const projLabel = `~${fmtMs(projEndMs)}`;
                 const otMin = Math.ceil((projEndMs - DAY_REG_END) / 60000);
                 if (projEndMs <= DAY_REG_END) {
-                  chips.push({ color: 'var(--green)', text: `${sLabel} คาดเสร็จ ${projLabel} — จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด OT` });
+                  chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
                 } else if (projEndMs <= DAY_OT_END) {
-                  chips.push({ color: 'var(--amber)', text: `${sLabel} คาดเสร็จ ${projLabel} — ⏰ ต้องเปิด OT ~${otMin} นาที (เลิก 17:30 → ผลิตถึง ${projLabel})` });
+                  chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ⏰ ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
                 } else {
-                  chips.push({ color: 'var(--red)', text: `${sLabel} คาดเสร็จ ${projLabel} — เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต` });
+                  chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
                 }
                 return;
               }
@@ -1838,22 +1950,22 @@ export default function Management() {
               if (nowMs < NIGHT_REG_IN && !started) {
                 const normalFinish = finishFrom(Math.max(NIGHT_REG_IN, nowMs), workMs);
                 if (normalFinish <= FRAME_END) {
-                  chips.push({ color: 'var(--green)', text: `${sLabel} เข้างานปกติ 22:30 ทัน — คาดเสร็จ ~${fmtMs(normalFinish)} (ก่อน 08:00) ไม่ต้องเปิด OT` });
+                  chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("เข้างานปกติ 22:30 ทัน — คาดเสร็จ")} ~${fmtMs(normalFinish)} (${tr("ก่อน 08:00) ไม่ต้องเปิด")} OT` });
                 } else {
                   const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
                   if (otFinish <= FRAME_END) {
-                    chips.push({ color: 'var(--amber)', text: `${sLabel} ⏰ ต้องเปิด OT เข้า 20:00 — คาดเสร็จ ~${fmtMs(otFinish)} (ถ้าเข้า 22:30 จะจบ ~${fmtMs(normalFinish)} เกิน 08:00)` });
+                    chips.push({ color: 'var(--amber)', text: `${sLabel} ⏰ ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
                   } else {
-                    chips.push({ color: 'var(--red)', text: `${sLabel} 🚨 เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ ~${fmtMs(otFinish)}) — ควรวางแผนยกยอด/เพิ่มกำลัง` });
+                    chips.push({ color: 'var(--red)', text: `${sLabel} 🚨 ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
                   }
                 }
                 return;
               }
               const projLabel = `~${fmtMs(projEndMs)}`;
               if (projEndMs <= FRAME_END) {
-                chips.push({ color: 'var(--green)', text: `${sLabel} คาดเสร็จ ${projLabel} — จบภายในกะ (ก่อน 08:00)` });
+                chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบภายในกะ (ก่อน")} 08:00)` });
               } else {
-                chips.push({ color: 'var(--red)', text: `${sLabel} คาดเสร็จ ${projLabel} — เกิน 08:00 ควรวางแผนยกยอดไปกะถัดไป` });
+                chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกิน 08:00 ควรวางแผนยกยอดไปกะถัดไป")}` });
               }
             });
             return chips;
@@ -1868,7 +1980,7 @@ export default function Management() {
           return (
             <div style={{
               marginBottom: 10,
-              background: 'var(--card)',
+              background: 'var(--card-surf)',
               border: `1px solid ${totalDelayed > 0 ? 'var(--red-line)' : hasOpen ? 'var(--green-line)' : 'var(--border2)'}`,
               borderRadius: 'var(--r-md)', overflow: 'hidden',
             }}>
@@ -1876,7 +1988,7 @@ export default function Management() {
               <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, background: 'var(--bg2)' }}>
                 <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
                   Heijunka — {selectedLine}
-                  {isHistorical && <span style={{ marginLeft: 8, fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', color: 'var(--blue)' }}>ย้อนหลัง {boardDate}</span>}
+                  {isHistorical && <span style={{ marginLeft: 8, fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', color: 'var(--blue)' }}>{tr('ย้อนหลัง')} {boardDate}</span>}
                 </span>
                 <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap' }}>
                   <button onClick={() => shiftBoardDate(-1)} style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text2)' }}>◀</button>
@@ -1885,7 +1997,7 @@ export default function Management() {
                     style={{ width: 140, padding: '3px 8px', borderRadius: 'var(--ctl-r)', fontSize: 12, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'var(--font-body)' }} />
                   <button onClick={() => shiftBoardDate(1)} disabled={boardDate >= todayWd} style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: boardDate >= todayWd ? 'default' : 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text2)', opacity: boardDate >= todayWd ? 0.4 : 1 }}>▶</button>
                   {boardDate !== todayWd && (
-                    <button onClick={() => setBoardDate(todayWd)} style={{ padding: '3px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--accent)', border: '1px solid var(--accent)', color: 'var(--accent-ink)' }}>วันนี้</button>
+                    <button onClick={() => setBoardDate(todayWd)} style={{ padding: '3px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--accent)', border: '1px solid var(--accent)', color: 'var(--accent-ink)' }}>{tr('วันนี้')}</button>
                   )}
                   {/* ⚠️ ชิป "ดีเลย์ N ใบ" ถอดออก 30/09 — ซ้ำกับ "ยังค้าง N" ในสรุปวัน (`totalDelayed` ยังคุมสีขอบ) */}
                   {/* 📋 ขนาดของการหลุดแผน (นาที + ชิ้น + คาดจบ) — "กี่ใบ" อย่างเดียวตอบหน้างานไม่ได้ */}
@@ -1913,13 +2025,13 @@ export default function Management() {
                           color: anyOpen ? 'var(--green)' : '#888' }}>
                           {multi && <span style={{ fontWeight: 800 }}>{ln} · </span>}
                           {list.map(sx => `${sx.shift === 'day' ? '☀️' : '🌙'}${sx.status === 'open' ? '●' : '✓'}`).join(' ')}
-                          {anyOpen ? ' Live' : ' ปิด'}
+                          {anyOpen ? ' Live' : tr(" ปิด")}
                         </span>
                       );
                     });
                   })()}
                   {isMobile && (
-                    <button className="tbtn" onClick={() => setShowLegendMobile(v => !v)} title="สัญลักษณ์สถานะการ์ด"
+                    <button className="tbtn" onClick={() => setShowLegendMobile(v => !v)} title={tr('สัญลักษณ์สถานะการ์ด')}
                       style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: showLegendMobile ? 'var(--accent-dim)' : 'var(--bg)', border: `1px solid ${showLegendMobile ? 'var(--accent)' : 'var(--border)'}`, color: showLegendMobile ? 'var(--accent)' : 'var(--text2)' }}>
                       ℹ️
                     </button>
@@ -1929,10 +2041,10 @@ export default function Management() {
               {/* Kanban ที่เปิดอยู่ ต่อ MAT.NO */}
               {matNoChips.length > 0 && (
                 <div style={{ padding: '7px 14px', borderBottom: '1px solid var(--border2)', display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center', background: 'var(--bg)' }}>
-                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Kanban เปิดอยู่:</span>
+                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr('Kanban เปิดอยู่:')}</span>
                   {matNoChips.map(([matNo, count]) => (
                     <span key={matNo} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 'var(--r-pill)', fontWeight: 700, background: 'var(--blue-dim)', color: 'var(--blue)', fontFamily: 'monospace' }}>
-                      {matNo} · {count} ใบ
+                      {matNo} · {count} {tr("ใบ")}
                     </span>
                   ))}
                 </div>
@@ -1941,19 +2053,35 @@ export default function Management() {
               {(!isMobile || showLegendMobile) && (
               <div style={{ padding: '6px 14px', borderBottom: '1px solid var(--border2)', display: 'flex', gap: 14, flexWrap: 'wrap', background: 'var(--bg)' }}>
                 {[
-                  { c: 'var(--blue)', icon: '▶', label: 'กำลังผลิต' },
-                  { c: 'var(--green)', icon: '✓', label: 'เสร็จแล้ว' },
-                  { c: 'var(--amber)', icon: '✓!', label: 'เสร็จ (ช้ากว่ากำหนด)' },
-                  { c: 'var(--red)', icon: '!', label: 'ล่าช้า' },
-                  { c: 'var(--amber)', icon: '↷', label: 'ยกยอดข้ามกะ' },
-                  { c: '#6b7280', icon: '⏪', label: 'ยิงย้อนหลัง' },
-                  { c: 'var(--red)', icon: '⛔', label: 'Downtime (แถบบนแถว)' },
+                  { c: 'var(--blue)', icon: '▶', label: tr("กำลังผลิต") },
+                  { c: 'var(--green)', icon: '✓', label: tr("เสร็จแล้ว") },
+                  { c: 'var(--amber)', icon: '✓!', label: tr("เสร็จ (ช้ากว่ากำหนด)") },
+                  { c: 'var(--red)', icon: '!', label: tr("ล่าช้า") },
+                  { c: 'var(--amber)', icon: '↷', label: tr("ยกยอดข้ามกะ") },
+                  { c: '#6b7280', icon: '⏪', label: tr("ยิงย้อนหลัง") },
+                  { c: 'var(--red)', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
                 ].map(item => (
                   <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.2px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: item.c, flexShrink: 0 }}>{item.icon}</span>
-                    <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{item.label}</span>
+                    <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr(item.label)}</span>
                   </div>
                 ))}
+                {/* 🖼️ 24/11 · กรอบเส้นประไม่เคยมีคำอธิบายในแถบนี้ ⇒ คนอ่านว่าเป็น "แผนจากทีมวางแผน" */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+                  title={tr('กรอบเส้นประ = คิวตามอุดมคติที่ระบบไล่ให้จากใบที่เปิดไว้แล้ว — ไม่ใช่แผนของทีมวางแผน')}>
+                  <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', border: '2px dashed var(--text)', flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('หลุดกรอบคิว')}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+                  title={tr('ใบนี้อยู่ในกรอบคิวที่ระบบไล่ให้ — กรอบทับแท่งพอดี')}>
+                  <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', border: '1px dashed var(--muted)', opacity: 0.35, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('อยู่ในกรอบคิว')}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+                  title={tr('ยังไม่รู้ cycle time ⇒ คำนวณกรอบคิวให้ไม่ได้ — ไม่ใช่ "อยู่ในกรอบ"')}>
+                  <span style={{ width: 18, height: 18, borderLeft: '2px dotted var(--muted)', opacity: 0.8, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('คำนวณกรอบคิวไม่ได้')}</span>
+                </div>
               </div>
               )}
               {/* 🧠 Smart planner — คาดการณ์เวลาเสร็จ / คำแนะนำ OT */}
@@ -1961,7 +2089,7 @@ export default function Management() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, padding: '7px 14px', borderBottom: '1px solid var(--border2)', background: 'var(--bg2)' }}>
                   <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', alignSelf: 'center' }}>PLANNER</span>
                   {plannerChips.map((c, i) => (
-                    <span key={i} style={{ fontSize: 12, fontWeight: 700, padding: '3px 11px', borderRadius: 'var(--r-md)', background: 'var(--card)', color: c.color, border: `1px solid ${c.color}` }}>{/* สีจาก token ธีม (--green/--amber/--red) — เดิม hex สว่าง + พื้นโปร่ง 1f ⇒ ธีมสว่างมองไม่เห็น (02/10) */}
+                    <span key={i} style={{ fontSize: 12, fontWeight: 700, padding: '3px 11px', borderRadius: 'var(--r-md)', background: 'var(--card-surf)', color: c.color, border: `1px solid ${c.color}` }}>{/* สีจาก token ธีม (--green/--amber/--red) — เดิม hex สว่าง + พื้นโปร่ง 1f ⇒ ธีมสว่างมองไม่เห็น (02/10) */}
                       {c.text}
                     </span>
                   ))}
@@ -1991,7 +2119,7 @@ export default function Management() {
                                 const widthPct = Math.min(100 - leftPct, (be - bs) * pctPerMs);
                                 if (widthPct <= 0) return null;
                                 return (
-                                  <div key={`brk-${pi}`} title={`${breakBandTitle(band, row.line || boardLine)} — ไลน์ไม่รองรับ KANBAN`}
+                                  <div key={`brk-${pi}`} title={`${breakBandTitle(band, row.line || boardLine)} — ${tr("ไลน์ไม่รองรับ")} KANBAN`}
                                     style={{
                                       position: 'absolute', top: 0, bottom: 0, left: `${leftPct}%`, width: `${widthPct}%`,
                                       background: 'repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0px, rgba(148,163,184,0.18) 4px, transparent 4px, transparent 8px)',
@@ -2022,7 +2150,7 @@ export default function Management() {
                               const room = (i + 1 < positioned.length ? positioned[i + 1].leftPct : 100) - positioned[i].leftPct;
                               positioned[i].widthPct = Math.max(0, Math.min(Math.max(positioned[i].widthPct, Math.min(minPct, room)), room));
                             }
-                            return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped }, oi) => {
+                            return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown }, oi) => {
                             if (leftPct >= 100) return null;
                             const sc = isLateDone ? '#f97316' : o.isDone ? '#22c55e' : isDelayed ? '#ef4444' : o.isCarry ? '#f59e0b' : o.is_backfill ? '#6b7280' : '#4d9fff';
                             const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_backfill ? '⏪' : o.is_manual ? '✍️' : '▶';
@@ -2043,12 +2171,12 @@ export default function Management() {
                             /* 🔗 "ใบฉันเลื่อนเพราะใคร" — ดู Dashboard.jsx */
                             const blame = blamedBy.get(orderKeyOf(o));
                             const blameText = blame
-                              ? ` · ⏴ ถูกเลื่อนเพราะใบ #${blame.root?.prod_no || blame.root?.mat_no || '—'} ค้าง (โทษได้ ${blame.blameMin} น. จากที่เลื่อนไป ${blame.pushedMin} น.)`
+                              ? ` · ⏴ ${tr("ถูกเลื่อนเพราะใบ")} #${blame.root?.prod_no || blame.root?.mat_no || '—'} ${tr("ค้าง (โทษได้")} ${blame.blameMin} ${tr("น. จากที่เลื่อนไป")} ${blame.pushedMin} ${tr("น.")})`
                               : '';
                             return (
                               <Fragment key={o.prod_no || oi}>
                               <div
-                                title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}ชิ้น${o.is_backfill ? ' ⏪ยิงย้อนหลัง' : isLateDone ? ` ✓เสร็จ (ช้ากว่ากำหนด${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}นาที)` : isDelayed ? ` ⚠️ช้า${Math.round((nowMs - realEndMs) / 60000)}นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย` : o.isDone ? ' ✓เสร็จ' : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 เป้าล้นกรอบวันงาน +${(overMs / 3600000).toFixed(1)} ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต` : ''}${blameText}${causeText}`}
+                                title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${o.is_backfill ? tr(' ⏪ยิงย้อนหลัง') : isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs - realEndMs) / 60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
                                 style={{
                                   position: 'absolute', top: 3, bottom: 3, left: `${leftPct}%`, width: `${widthPct}%`, minWidth: 2,
                                   background: `${tint(sc, 'dim')}`, border: `1.5px solid ${sc}${o.isDone && !isLateDone ? 'cc' : (isDelayed || isLateDone) ? 'dd' : '88'}`,
@@ -2072,21 +2200,18 @@ export default function Management() {
                                     {icon} {o.prod_no || (oi + 1)}
                                   </div>
                                   {/* ใบ manual ที่ยังเปิด: ยอดสะสม/เป้า — ใบสแกน/ปิดแล้ว: จำนวนตามเดิม */}
-                                  <div style={{ fontSize: 11, color: o.is_manual && !o.isDone && pctBlock >= 45 ? 'rgba(255,255,255,0.85)' : 'var(--muted)', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.is_manual && !o.isDone ? `${o.qty_actual ?? 0}/${o.qty_target ?? o.qty}` : o.qty}ชิ้น{isOverCap && <span style={{ color: 'var(--red)', fontWeight: 800 }}> 🔴ล้น+{(overMs / 3600000).toFixed(1)}ชม.</span>}</div>
+                                  <div style={{ fontSize: 11, color: o.is_manual && !o.isDone && pctBlock >= 45 ? 'rgba(255,255,255,0.85)' : 'var(--muted)', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.is_manual && !o.isDone ? `${o.qty_actual ?? 0}/${o.qty_target ?? o.qty}` : o.qty}{tr('ชิ้น')}{isOverCap && <span style={{ color: 'var(--red)', fontWeight: 800 }}> {tr('🔴ล้น+')}{(overMs / 3600000).toFixed(1)}{tr('ชม.')}</span>}</div>
                                 </div>
                                 )}
                               </div>
-                              {/* 🖼️ กรอบแผน — "ใบนี้ควรอยู่ตรงนี้" (ดู Dashboard.jsx · วาดเฉพาะใบที่หลุดกรอบ) */}
-                              {planWidthPct > 0 && (
-                                <div title={`กรอบแผนของใบนี้: ${fmtMs(planStartMs)}–${fmtMs(plannedEndMs)}${planSlipped ? ` · หลุดกรอบ (เริ่มช้า ${Math.max(0, Math.round((startMs - planStartMs) / 60000))} น. · จบช้า ${Math.max(0, Math.round((Math.max(realEndMs, occupiedEndMs || realEndMs) - plannedEndMs) / 60000))} น.)` : ' · อยู่ในกรอบ'}`}
-                                  style={{ position: 'absolute', top: 1, bottom: 1, left: `${planLeftPct}%`, width: `${planWidthPct}%`,
-                                    /* ใบที่หลุดกรอบ วาดทับแท่ง (z=2) ให้เห็นกล่อง "แผนจบตรงนี้" · ดู Dashboard.jsx */
-                                    border: `${planSlipped ? 2 : 1}px dashed ${planSlipped ? '#e5e7eb' : 'var(--muted)'}`, borderRadius: 'var(--r-xs)',
-                                    opacity: planSlipped ? 0.95 : 0.35, zIndex: planSlipped ? 2 : 0, pointerEvents: 'none' }} />
-                              )}
+                              {/* 🖼️ กรอบคิวตามอุดมคติของใบนี้ — ตัววาดตัวเดียวทั้งระบบ (ห้ามวาดเองในหน้า) */}
+                              <PlanSlipFrame planLeftPct={planLeftPct} planWidthPct={planWidthPct} planSlipped={planSlipped}
+                              planUnknown={planUnknown} leftPct={leftPct}
+                                planStartMs={planStartMs} plannedEndMs={plannedEndMs}
+                                startMs={startMs} realEndMs={realEndMs} occupiedEndMs={occupiedEndMs} fmtMs={fmtMs} />
                               {/* หางเงาแดง — ยังไม่ปิดงานแม้เลยกำหนดแล้ว ครองไลน์อยู่จนถึงตอนนี้ ดันใบถัดไปไปต่อท้าย */}
                               {tailWidthPct > 0 && (
-                                <div title="ยังไม่ปิดงาน — ดีเลย์ยังดำเนินอยู่"
+                                <div title={tr('ยังไม่ปิดงาน — ดีเลย์ยังดำเนินอยู่')}
                                   style={{
                                     position: 'absolute', top: 3, bottom: 3,
                                     left: `${tailLeftPct}%`, width: `${tailWidthPct}%`,
@@ -2114,8 +2239,8 @@ export default function Management() {
                     {/* Hour header — เวลาคู่: บรรทัดบน ☀️ 08–19 / บรรทัดล่าง 🌙 20–07 คอลัมน์เดียวกัน */}
                     <div style={{ display: 'flex', borderBottom: '1px solid var(--border2)', background: 'var(--bg2)', position: 'relative' }}>
                       <div style={{ width: LEFT_W, flexShrink: 0, borderRight: '1px solid var(--border2)', padding: '3px 8px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1, ...(isMobile ? { position: 'sticky', left: 0, zIndex: 3, background: 'var(--bg2)' } : null) }}>
-                        <span>กะเช้า{isMobile ? '' : ' (แถบบน)'}</span>
-                        <span>กะดึก{isMobile ? '' : ' (แถบล่าง)'}</span>
+                        <span>{tr('กะเช้า')}{isMobile ? '' : tr(" (แถบบน)")}</span>
+                        <span>{tr('กะดึก')}{isMobile ? '' : tr(" (แถบล่าง)")}</span>
                       </div>
                       {/* ป้ายเวลาปัจจุบัน ลอยตรงตำแหน่ง playhead (คอลัมน์ใช้ร่วม 2 กะ — ไอคอนบอกว่าอยู่กะไหน) */}
                       {(() => {
@@ -2153,6 +2278,7 @@ export default function Management() {
                       halves={HALVES} breaksOf={getBreakIntervals} lineName={boardLine}
                       ctOf={(mat) => ctByMatNo[mat] || null} pairOf={(mat) => pairMatByMat[mat] || null}
                       leftW={LEFT_W} isMobile={isMobile}
+                      editable={canPlanDrag} onReorder={handlePlanReorder}
                     />
                     {/* Rows ต่อ product — ป้าย+รูปใหญ่ 1 อันครอบทั้ง 2 แถบเวลา */}
                     {productRows.map((row) => {
@@ -2178,7 +2304,7 @@ export default function Management() {
                             {row.img && <img loading="lazy" src={row.img} alt="" style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />}
                             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minWidth: 0 }}>
                               <div style={{ fontSize: 11, color: 'var(--text2)', fontWeight: 700, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', wordBreak: 'break-word' }}>
-                                {row.label}
+                                {tr(row.label)}
                                 {/* บอร์ดรวมหลาย sub-line — ป้ายบอกว่าแถวนี้ของไลน์ไหน (product เดียวกันคนละไลน์ = คนละแถว) */}
                                 {multiSubLine && row.line && (
                                   <span style={{ marginLeft: 4, fontSize: 11, fontWeight: 800, color: 'var(--blue)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)', borderRadius: 'var(--r-xs)', padding: '0 5px', whiteSpace: 'nowrap' }}>{row.line}</span>
@@ -2186,7 +2312,7 @@ export default function Management() {
                               </div>
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: 3, flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: 14, fontWeight: 900, color: barColor, lineHeight: 1 }}>{rowActual}</span>
-                                <span style={{ fontSize: 11, color: 'var(--muted)' }}>/{rowDemand} ชิ้น · {doneCount}/{row.cards.length}ใบ</span>
+                                <span style={{ fontSize: 11, color: 'var(--muted)' }}>/{rowDemand} {tr('ชิ้น ·')} {doneCount}/{row.cards.length}{tr('ใบ')}</span>
                                 {delayed > 0 && <span style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>⚠️{delayed}</span>}
                                 {isOpen && delayed === 0 && <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>● Live</span>}
                               </div>
@@ -2197,8 +2323,8 @@ export default function Management() {
                                     — เศษตัวเลขที่อ่านผิดได้ แย่กว่าไม่มีตัวเลข */}
                                 {!isMobile && <PlanSlipBar st={rowPlan} fmtMs={fmtMs} oneLine compact />}
                                 {finOver && (
-                                  <span title="งานที่เหลือล้นกรอบวันงาน (08:00 ของวันถัดไป) — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต"
-                                    style={{ fontSize: 11, fontWeight: 800, color: 'var(--red)' }}>🔴 ล้นวันงาน</span>
+                                  <span title={tr('งานที่เหลือล้นกรอบวันงาน (08:00 ของวันถัดไป) — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต')}
+                                    style={{ fontSize: 11, fontWeight: 800, color: 'var(--red)' }}>{tr('🔴 ล้นวันงาน')}</span>
                                 )}
                               </div>
                             </div>
@@ -2226,7 +2352,7 @@ export default function Management() {
         {ppeAlertsInView.length > 0 && (
           <div className="dt-alarm-banner" style={{ border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 8, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: 'var(--red)' }}>
-              <span className="dt-alarm-icon">⛑</span> PPE ไม่ครบ {ppeAlertsInView.length} คน — ห้ามเข้าไลน์จนกว่าจะครบ
+              <span className="dt-alarm-icon">⛑</span> {tr('PPE ไม่ครบ')} {ppeAlertsInView.length} {tr("คน — ห้ามเข้าไลน์จนกว่าจะครบ")}
             </span>
             {ppeAlertsInView.map(p => (
               <span key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 8px', borderRadius: 'var(--r-md)', background: 'rgba(0,0,0,0.25)', border: '1px solid var(--red-line)' }}>
@@ -2234,7 +2360,7 @@ export default function Management() {
                   ? <img loading="lazy" src={p.employees.image_url} className="person-alarm-red" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--red)' }} />
                   : <span className="person-alarm-red" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid var(--red)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>👤</span>}
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>{p.employees?.name?.split(' ')[0] || '?'}</span>
-                <span style={{ fontSize: 11, color: '#fca5a5' }}>ขาด: {ppeMissingList(p).join(', ')}</span>
+                <span style={{ fontSize: 11, color: '#fca5a5' }}>{tr('ขาด:')} {ppeMissingList(p).join(', ')}</span>
               </span>
             ))}
           </div>
@@ -2410,7 +2536,7 @@ export default function Management() {
                     )}
                   {/* top-left: home position */}
                   {workerAtStation?.employee_id && homePositions[workerAtStation.employee_id] === String(st.id) && (
-                    <span title="ตำแหน่งประจำ" style={chipStyle({ top: -4, left: -4 })}>🏠</span>
+                    <span title={tr('ตำแหน่งประจำ')} style={chipStyle({ top: -4, left: -4 })}>🏠</span>
                   )}
                   {/* top-right: pending OJT doc */}
                   {(pendingDocByLine[st.line_name]?.length > 0) && (() => {
@@ -2424,7 +2550,7 @@ export default function Management() {
                     return (
                       <span key="pending-doc-badge"
                         onClick={(e) => { e.stopPropagation(); setPendingDocModal({ log: relevantLog }); setDocImageFile(null); setDocImagePreview(null); }}
-                        title="ค้างแนบเอกสาร OJT — คลิกเพื่อแนบ"
+                        title={tr('ค้างแนบเอกสาร OJT — คลิกเพื่อแนบ')}
                         style={{ ...chipStyle({ top: -4, right: -4 }), cursor: 'pointer' }}
                       >⚠️</span>
                     );
@@ -2439,7 +2565,7 @@ export default function Management() {
                     return (
                       <span key="pending-doc-home-badge"
                         onClick={(e) => { e.stopPropagation(); setPendingDocModal({ log: relevantLog }); setDocImageFile(null); setDocImagePreview(null); }}
-                        title="ค้างแนบเอกสาร OJT — คลิกเพื่อแนบ"
+                        title={tr('ค้างแนบเอกสาร OJT — คลิกเพื่อแนบ')}
                         style={{ ...chipStyle({ top: -4, right: -4 }), cursor: 'pointer' }}
                       >⚠️</span>
                     );
@@ -2447,14 +2573,14 @@ export default function Management() {
                   {/* bottom-right: บันทึก 4M */}
                   {!isMobile && (
                     <button onClick={(e) => { e.stopPropagation(); setShow4MModal({ stationId: st.id, lineName: st.line_name }); setLog4MForm({ category: 'Man', description: '' }); }}
-                      title="บันทึก 4M"
+                      title={tr('บันทึก 4M')}
                       style={{ ...chipStyle({ bottom: -4, right: -4 }), color: 'white', fontWeight: 700, cursor: 'pointer' }}>+</button>
                   )}
                   {/* left-middle: 4M category dots */}
                   {(hasMan || has4M) && (
                     <div style={{ position: 'absolute', left: -5, top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: 2, zIndex: 3 }}>
-                      {hasMan && <span title="มีบันทึก 4M หมวด Man" style={{ width: Math.max(6, Math.round(MK * 0.14)), height: Math.max(6, Math.round(MK * 0.14)), borderRadius: '50%', background: '#4d9fff', border: '1px solid rgba(0,0,0,0.5)', display: 'inline-block' }} />}
-                      {has4M  && <span title="มีบันทึก 4M" style={{ width: Math.max(6, Math.round(MK * 0.14)), height: Math.max(6, Math.round(MK * 0.14)), borderRadius: '50%', background: '#e74c3c', border: '1px solid rgba(0,0,0,0.5)', display: 'inline-block' }} />}
+                      {hasMan && <span title={tr('มีบันทึก 4M หมวด Man')} style={{ width: Math.max(6, Math.round(MK * 0.14)), height: Math.max(6, Math.round(MK * 0.14)), borderRadius: '50%', background: '#4d9fff', border: '1px solid rgba(0,0,0,0.5)', display: 'inline-block' }} />}
+                      {has4M  && <span title={tr('มีบันทึก 4M')} style={{ width: Math.max(6, Math.round(MK * 0.14)), height: Math.max(6, Math.round(MK * 0.14)), borderRadius: '50%', background: '#e74c3c', border: '1px solid rgba(0,0,0,0.5)', display: 'inline-block' }} />}
                     </div>
                   )}
                 </div>
@@ -2503,8 +2629,7 @@ export default function Management() {
                       <div key={d.label} style={{ marginBottom: 5 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                           <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                            <span style={{ width: 5, height: 5, borderRadius: '50%', background: d.color, display: 'inline-block' }} />{d.label}
-                          </span>
+                            <span style={{ width: 5, height: 5, borderRadius: '50%', background: d.color, display: 'inline-block' }} />{tr(d.label)}</span>
                           <span style={{ fontSize: 11, fontWeight: 800, color: d.pass ? '#22c55e' : '#ef4444', marginLeft: 8 }}>
                             {d.actual}<span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.4)' }}>/{d.required}</span>
                           </span>
@@ -2538,7 +2663,7 @@ export default function Management() {
                       const ongoing = firstAlarm && !firstAlarm.ended_at && firstAlarm.duration_min == null;
                       const title = alarms
                         ? `🚨 ${p.machine_no} ${mc?.machine_name || ''} — DOWNTIME\n${alarms.map(d => `${d.dr_downtime_types?.name_th || 'Downtime'}${d.description ? ` — ${d.description}` : ''}`).join('\n')}`
-                        : `${isJig ? '🗜️' : '⚙️'} ${p.machine_no} ${mc?.machine_name || ''}${isJig ? '\nJig/Fixture · ทีม JIG MTN' : kindUnknown ? '\n⚠️ ไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด — ตั้งชนิดที่ /equipment' : ''}`;
+                        : `${isJig ? '🗜️' : '⚙️'} ${p.machine_no} ${mc?.machine_name || ''}${isJig ? tr("\nJig/Fixture · ทีม JIG MTN") : kindUnknown ? tr("\n⚠️ ไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด — ตั้งชนิดที่ /equipment") : ''}`;
                       return (
                         <div key={`mc-${p.id}`} title={title}
                           onClick={(e) => { e.stopPropagation(); openMachineDetail(p); }}
@@ -2573,7 +2698,7 @@ export default function Management() {
                             whiteSpace: 'nowrap', maxWidth: SUB_PILL_MAXW, overflow: 'hidden', textOverflow: 'ellipsis',
                           }}>
                             {alarms
-                              ? `${firstAlarm.dr_downtime_types?.name_th || 'Downtime'}${ongoing && elapsed != null ? ` ${elapsed}น.` : ''}`
+                              ? `${firstAlarm.dr_downtime_types?.name_th || 'Downtime'}${ongoing && elapsed != null ? ` ${elapsed}${tr("น.")}` : ''}`
                               : (mc?.machine_name || '')}
                           </div>
                           </div>
@@ -2589,8 +2714,8 @@ export default function Management() {
             <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 24, padding: 32 }}>
               <div style={{ fontSize: 48, opacity: 0.25 }}>🏭</div>
               <div style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
-                ยังไม่มีผังไลน์ —{' '}
-                <span style={{ color: 'var(--accent)', fontWeight: 600, cursor: 'default' }}>ตั้งค่าที่หน้า ตั้งค่าผังไลน์</span>
+                {tr("ยังไม่มีผังไลน์")} —{' '}
+                <span style={{ color: 'var(--accent)', fontWeight: 600, cursor: 'default' }}>{tr('ตั้งค่าที่หน้า ตั้งค่าผังไลน์')}</span>
               </div>
               {workers.length > 0 && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12, width: '100%', maxWidth: 700 }}>
@@ -2602,17 +2727,17 @@ export default function Management() {
                       ⇒ ตัวเลขเป็นสีปกติ + บอกหน่วย + บอกสัดส่วนของยอดรวม · emoji ถอดเฉพาะวงกลมสี
                       (emoji ที่ "ตรงกับหัวข้อ" ยังใช้ได้ตามปกติ — อันนี้ไม่ตรง มันคือสีที่วาดเป็นตัวอักษร) */}
                   {[
-                    { label: 'พร้อมทำงาน', count: poolWorkers.length },
-                    { label: 'ประจำสถานี', count: workers.filter(w => w.assigned_line).length },
-                    { label: 'งานนอกไลน์', count: specialWorkers.length },
+                    { label: tr("พร้อมทำงาน"), count: poolWorkers.length },
+                    { label: tr("ประจำสถานี"), count: workers.filter(w => w.assigned_line).length },
+                    { label: tr("งานนอกไลน์"), count: specialWorkers.length },
                   ].map(s => (
-                    <div key={s.label} style={{ background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '14px 18px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{s.label}</div>
+                    <div key={s.label} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '14px 18px', textAlign: 'center' }}>
+                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr(s.label)}</div>
                       <div style={{ fontSize: 30, fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text)', lineHeight: 1.1, marginTop: 3 }}>
-                        {s.count}<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)', marginLeft: 3 }}>คน</span>
+                        {s.count}<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)', marginLeft: 3 }}>{tr('คน')}</span>
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                        {Math.round(s.count / workers.length * 100)}% ของ {workers.length} คนวันนี้
+                        {Math.round(s.count / workers.length * 100)}{tr('% ของ')} {workers.length} {tr("คนวันนี้")}
                       </div>
                     </div>
                   ))}
@@ -2620,10 +2745,10 @@ export default function Management() {
               )}
               {workers.length > 0 && (
                 <div style={{ width: '100%', maxWidth: 700 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>รายชื่อพนักงานวันนี้</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>{tr('รายชื่อพนักงานวันนี้')}</div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
                     {workers.map(w => (
-                      <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
+                      <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
                         {w.employees?.image_url
                           ? <img loading="lazy" src={w.employees.image_url} style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', flexShrink: 0 }} />
                           : <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>👤</div>
@@ -2655,14 +2780,14 @@ export default function Management() {
             boxShadow: '0 4px 20px rgba(61,214,92,0.4)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
-          title="บันทึก 4M"
+          title={tr('บันทึก 4M')}
         >🚨</button>
       )}
 
       {/* ── Radar skill modal (portal → renders at body to escape stacking context) ── */}
       {radarWorker && createPortal(
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)' }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '20px 24px', width: 'min(90vw, 380px)', boxShadow: 'var(--shadow-lg)' }}>
+        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '20px 24px', width: 'min(90vw, 380px)', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
               {radarWorker.employees?.image_url
                 ? <img loading="lazy" src={radarWorker.employees.image_url} style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--border2)', flexShrink: 0 }} />
@@ -2686,19 +2811,19 @@ export default function Management() {
                 .filter(d => d.score > 0)
                 .sort((a, b) => b.score - a.score);
               if (radarDataFiltered.length === 0) return (
-                <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: '20px 0' }}>ยังไม่มีข้อมูลทักษะ</div>
+                <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: '20px 0' }}>{tr('ยังไม่มีข้อมูลทักษะ')}</div>
               );
               return (
                 <ResponsiveContainer width="100%" height={200}>
                   <RadarChart data={radarDataFiltered}>
                     <PolarGrid stroke="var(--border2)" />
                     <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--text2)', fontSize: 11 }} />
-                    <Radar name="ทักษะ" dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.25} strokeWidth={2} />
+                    <Radar {...chartAnim()} name="ทักษะ" dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.25} strokeWidth={2} />
                   </RadarChart>
                 </ResponsiveContainer>
               );
             })() : (
-              <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: '20px 0' }}>ยังไม่มีข้อมูลทักษะ</div>
+              <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: '20px 0' }}>{tr('ยังไม่มีข้อมูลทักษะ')}</div>
             )}
           </div>
         </div>
@@ -2738,7 +2863,7 @@ export default function Management() {
       {/* ── Mobile bottom sheet: worker detail ── */}
       {isMobile && detailSheet && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' }} />
           <div style={{ position: 'relative', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '20px 20px 36px', boxShadow: 'var(--shadow-lg)', animation: 'slideUp 0.28s cubic-bezier(0.34,1.56,0.64,1)' }}>
             <style>{`@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } } @keyframes hoverIn { from { opacity:0; transform:scale(0.93) translateY(4px); } to { opacity:1; transform:scale(1) translateY(0); } }`}</style>
             {/* Handle */}
@@ -2759,7 +2884,7 @@ export default function Management() {
                   )}
                   {detailSheet.worker.employees?.section && (
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa', background: 'rgba(167,139,250,0.13)', border: '1px solid rgba(167,139,250,0.35)', borderRadius: 'var(--r-xs)', padding: '2px 8px' }}>
-                      สังกัด: {detailSheet.worker.employees.section}
+                      {tr("สังกัด")}: {detailSheet.worker.employees.section}
                     </span>
                   )}
                   {detailSheet.stationName && (
@@ -2774,7 +2899,7 @@ export default function Management() {
             {/* Skills */}
             {skillDefs.length > 0 && (
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>ทักษะ</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>{tr('ทักษะ')}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {skillDefs.map(sd => {
                     const skills = detailSheet.worker.employees?.employee_skills || [];
@@ -2787,8 +2912,7 @@ export default function Management() {
                       <div key={sd.name}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                           <span style={{ fontSize: 13, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: sd.color, display: 'inline-block', flexShrink: 0 }} />{sd.label}
-                          </span>
+                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: sd.color, display: 'inline-block', flexShrink: 0 }} />{tr(sd.label)}</span>
                           <span style={{ fontSize: 13, fontWeight: 700, color: bar }}>
                             {score > 0 ? `${score}%` : '—'}{fitReq && <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}>/{fitReq.required}%</span>}
                             {fitReq && <span style={{ marginLeft: 4 }}>{fitReq.pass ? '✓' : '✗'}</span>}
@@ -2814,13 +2938,13 @@ export default function Management() {
                 }}
                 style={{ flex: 1, padding: '13px', background: 'rgba(231,76,60,0.12)', color: 'var(--red)', border: '1px solid rgba(231,76,60,0.3)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
               >
-                ส่งกลับ Pool
+                {tr('ส่งกลับ Pool')}
               </button>
               <button
                 onClick={() => setDetailSheet(null)}
-                style={{ flex: 1, padding: '13px', background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                style={{ flex: 1, padding: '13px', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
               >
-                ปิด
+                {tr('ปิด')}
               </button>
             </div>
           </div>
@@ -2837,7 +2961,7 @@ export default function Management() {
           .sort((a, b) => b._fit.score - a._fit.score);
         return (
           <div style={{ position: 'fixed', inset: 0, zIndex: 3000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-            <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)' }} />
+            <div style={{ position: 'absolute', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' }} />
             <div style={{ position: 'relative', background: 'var(--card)', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 480, padding: '20px 18px 36px', boxShadow: 'var(--shadow-lg)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', animation: 'slideUp 0.28s cubic-bezier(0.34,1.56,0.64,1)' }}>
               {/* Handle */}
               <div style={{ width: 36, height: 4, background: 'var(--border2)', borderRadius: 'var(--r-xs)', margin: '0 auto 14px' }} />
@@ -2845,7 +2969,7 @@ export default function Management() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{st.station_name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>เลือกพนักงานประจำจุดนี้</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr('เลือกพนักงานประจำจุดนี้')}</div>
                 </div>
                 <button onClick={() => setStationModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer' }}>×</button>
               </div>
@@ -2853,7 +2977,7 @@ export default function Management() {
               {/* Current worker */}
               {workerHere && (
                 <div style={{ marginBottom: 12, padding: '10px 12px', background: `${tint(fitColor(fitHere.score), 'dim')}`, border: `1px solid ${tint(fitColor(fitHere.score), 'line')}`, borderRadius: 'var(--r-lg)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>ประจำอยู่ตอนนี้</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>{tr('ประจำอยู่ตอนนี้')}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     {workerHere.employees?.image_url
                       ? <img loading="lazy" src={workerHere.employees.image_url} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: `2px solid ${fitColor(fitHere.score)}`, flexShrink: 0 }} />
@@ -2870,11 +2994,18 @@ export default function Management() {
                           <button
                             onClick={async () => { await saveHomePosition(workerHere, st.id); }}
                             style={{ fontSize: 11, padding: '3px 8px', borderRadius: 'var(--r-md)', background: 'rgba(77,159,255,0.12)', color: '#4d9fff', border: '1px solid rgba(77,159,255,0.3)', cursor: 'pointer', fontWeight: 700 }}
-                            title="บันทึกเป็นตำแหน่งประจำ"
-                          >บันทึกตำแหน่งประจำ</button>
+                            title={tr('บันทึกเป็นตำแหน่งประจำ')}
+                          >{tr('บันทึกตำแหน่งประจำ')}</button>
                         )}
                         {homePositions[workerHere.employee_id] === String(st.id) && (
-                          <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 'var(--r-md)', background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)', fontWeight: 700 }}>ตำแหน่งประจำ</span>
+                          <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 'var(--r-md)', background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)', fontWeight: 700 }}>{tr('ตำแหน่งประจำ')}</span>
+                        )}
+                        {canAssignManpower && homePositions[workerHere.employee_id] === String(st.id) && (
+                          <button
+                            onClick={() => clearHomePosition(workerHere, st)}
+                            style={{ fontSize: 11, padding: '3px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', cursor: 'pointer', fontWeight: 700 }}
+                            title={tr('ยกเลิกตำแหน่งประจำ')}
+                          >{tr('ยกเลิกตำแหน่งประจำ')}</button>
                         )}
                         {canAssignManpower && <button
                           onClick={() => { assignWorker(workerHere.id, 'Pool'); setStationModal(null); }}
@@ -2883,16 +3014,39 @@ export default function Management() {
                       </div>
                     </div>
                   </div>
+                  {/* 🏠 ข้อเสนอตำแหน่งประจำ — ยังไม่มีตำแหน่งประจำ + ยืนจุดนี้ครบ 20 วันทำงานติด (utils/homeSuggest.js) */}
+                  {(() => {
+                    const key = `${workerHere.employee_id}|${String(st.id)}`;
+                    if (!homeSug || homeSug.key !== key || homePositions[workerHere.employee_id]) return null;
+                    if (homeSug.error) return (
+                      <div style={{ marginTop: 8, fontSize: 11, color: 'var(--muted)' }}>{tr('อ่านประวัติการยืนจุดไม่ได้ — ยังเสนอตำแหน่งประจำไม่ได้')}</div>
+                    );
+                    if (!homeSug.suggest) return null;
+                    return (
+                      <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ flex: 1, minWidth: 160, fontSize: 12, color: 'var(--text2)' }}>
+                          🏠 {tr('ยืนจุดนี้')} <b>{homeSug.days}</b> {tr('วันทำงานติดกัน')} — {tr('เสนอเป็นตำแหน่งประจำ')}
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เกณฑ์')} {HOME_SUGGEST_DAYS} {tr('วัน · ไม่นับวันหยุด/วันที่ไม่มา/วันที่ไม่ได้วางจุด')}</div>
+                        </div>
+                        {canAssignManpower && (
+                          <button
+                            onClick={() => acceptHomeSuggestion(workerHere, st, homeSug.days)}
+                            style={{ fontSize: 12, padding: '5px 10px', borderRadius: 'var(--r-md)', background: 'var(--blue)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 700 }}
+                          >{tr('ตั้งเป็นตำแหน่งประจำ')}</button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
               {/* Pool workers sorted by fit */}
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                พนักงานใน Pool ({sortedPool.length} คน) — เรียงตาม Fit Score
+                {tr("พนักงานใน")} Pool ({sortedPool.length} {tr("คน) — เรียงตาม")} Fit Score
               </div>
               <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {sortedPool.length === 0 && (
-                  <div style={{ color: 'var(--muted)', fontSize: 12, textAlign: 'center', padding: '20px 0' }}>ไม่มีพนักงานใน Pool</div>
+                  <div style={{ color: 'var(--muted)', fontSize: 12, textAlign: 'center', padding: '20px 0' }}>{tr('ไม่มีพนักงานใน Pool')}</div>
                 )}
                 {sortedPool.map(w => {
                   const fc = fitColor(w._fit.score);
@@ -2910,7 +3064,7 @@ export default function Management() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 5 }}>
                           {w.employees?.name}
-                          {isHome && <span style={{ fontSize: 11 }} title="ตำแหน่งประจำ">🏠</span>}
+                          {isHome && <span style={{ fontSize: 11 }} title={tr('ตำแหน่งประจำ')}>🏠</span>}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>{w.employees?.employee_id_code}{w.employees?.team ? ` · Team ${w.employees.team}` : ''}</div>
                       </div>
@@ -2928,7 +3082,7 @@ export default function Management() {
       {specialModal && (
         <div className="overlay">
           <div className="modal" style={{ width: 'min(360px, 94vw)' }}>
-            <h3 style={{ marginTop: 0, color: '#f59e0b', fontFamily: 'var(--font-display)' }}>กำหนดงานนอกไลน์</h3>
+            <h3 style={{ marginTop: 0, color: '#f59e0b', fontFamily: 'var(--font-display)' }}>{tr('กำหนดงานนอกไลน์')}</h3>
             <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: -10 }}>{specialModal.employees?.name}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
               {specialTaskOptions.map(t => (
@@ -2944,11 +3098,11 @@ export default function Management() {
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => assignSpecialTask(specialModal, specialTaskType)}
                 style={{ flex: 2, padding: 12, background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-                ยืนยัน
+                {tr('ยืนยัน')}
               </button>
               <button onClick={() => setSpecialModal(null)}
-                style={{ flex: 1, padding: 12, background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
-                ยกเลิก
+                style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
+                {tr('ยกเลิก')}
               </button>
             </div>
           </div>
@@ -2957,9 +3111,9 @@ export default function Management() {
 
       {/* ── Attach-doc modal ── */}
       {pendingDocModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: 24, width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>แนบเอกสาร OJT</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{tr('แนบเอกสาร OJT')}</div>
             <div style={{ fontSize: 13, color: 'var(--text2)' }}>
               <b>{pendingDocModal.log.category}</b> · {pendingDocModal.log.line_name}<br/>
               {pendingDocModal.log.description}
@@ -2967,7 +3121,7 @@ export default function Management() {
             {/* Image upload */}
             <div>
               <label style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 6 }}>
-                รูปหลักฐาน OJT <span style={{ color: 'var(--muted)' }}>(ไม่บังคับ)</span>
+                {tr('รูปหลักฐาน OJT')} <span style={{ color: 'var(--muted)' }}>{tr('(ไม่บังคับ)')}</span>
               </label>
               <div
                 style={{ border: `2px dashed ${docImageFile ? '#a855f7' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '10px 12px', background: docImageFile ? 'rgba(168,85,247,0.06)' : 'var(--bg2)', cursor: 'pointer', textAlign: 'center' }}
@@ -2975,7 +3129,7 @@ export default function Management() {
               >
                 {docImagePreview
                   ? <img src={docImagePreview} alt="" style={{ maxHeight: 140, borderRadius: 6, objectFit: 'contain' }} />
-                  : <span style={{ color: 'var(--muted)', fontSize: 13 }}>แตะเพื่อเลือกรูป</span>
+                  : <span style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('แตะเพื่อเลือกรูป')}</span>
                 }
               </div>
               <input id="doc-img-input" type="file" accept="image/*" style={{ display: 'none' }}
@@ -3022,20 +3176,20 @@ export default function Management() {
                   supabase.functions.invoke('send-notification', {
                     body: { event: 'status_change', log: { ...pendingDocModal.log, status: 'pending', request_image_url: publicUrl } }
                   }).catch(() => {});
-                  toast.success('แนบเอกสารเรียบร้อย — รอ SV อนุมัติ');
+                  toast.success(tr("แนบเอกสารเรียบร้อย — รอ SV อนุมัติ"));
                   setPendingDocModal(null);
                   fetchData();
                 } catch (err) {
-                  toast.error('เกิดข้อผิดพลาด: ' + err.message);
+                  toast.error((tr('เกิดข้อผิดพลาด') + ': ') + err.message);
                 } finally {
                   setIsSavingDoc(false);
                 }
               }} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, fontWeight: 700, fontSize: 14, opacity: isSavingDoc ? 0.6 : 1, cursor: isSavingDoc ? 'not-allowed' : 'pointer' }}>
-                {isSavingDoc ? 'กำลังบันทึก...' : 'ส่งอนุมัติ'}
+                {isSavingDoc ? tr("กำลังบันทึก...") : tr("ส่งอนุมัติ")}
               </button>
               <button onClick={() => { if (!isSavingDoc) { setPendingDocModal(null); setDocImageFile(null); setDocImagePreview(null); } }}
-                style={{ flex: 1, padding: 12, background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
-                ยกเลิก
+                style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
+                {tr("ยกเลิก")}
               </button>
             </div>
           </div>
@@ -3046,16 +3200,16 @@ export default function Management() {
       {show4MModal && (
         <div className="overlay">
           <div className="modal" style={{ width: 'min(420px, 94vw)' }}>
-            <h3 style={{ marginTop: 0, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>บันทึก 4M Change</h3>
-            <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: -10 }}>ไลน์: {show4MModal.lineName}</p>
+            <h3 style={{ marginTop: 0, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>{tr('บันทึก 4M Change')}</h3>
+            <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: -10 }}>{tr('ไลน์:')} {show4MModal.lineName}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <label style={labelSt}>ประเภทการเปลี่ยนแปลง</label>
+                <label style={labelSt}>{tr('ประเภทการเปลี่ยนแปลง')}</label>
                 <select value={log4MForm.category} onChange={e => setLog4MForm({ ...log4MForm, category: e.target.value })}>
-                  <option value="Man">Man — คน / พนักงาน</option>
-                  <option value="Machine">Machine — เครื่องจักร</option>
-                  <option value="Material">Material — วัสดุ</option>
-                  <option value="Method">Method — วิธีการ</option>
+                  <option value="Man">{tr('Man — คน / พนักงาน')}</option>
+                  <option value="Machine">{tr('Machine — เครื่องจักร')}</option>
+                  <option value="Material">{tr('Material — วัสดุ')}</option>
+                  <option value="Method">{tr('Method — วิธีการ')}</option>
                 </select>
               </div>
               {/* Man: 3-case logic */}
@@ -3064,48 +3218,46 @@ export default function Management() {
                 const meta = MAN_CASE_META[manCase];
                 return (
                   <div style={{ background: 'var(--blue-dim)', borderRadius: 'var(--r-md)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 2 }}>ลักษณะการย้ายงาน</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 2 }}>{tr('ลักษณะการย้ายงาน')}</div>
                     {/* move type */}
                     <div style={{ display: 'flex', gap: 8 }}>
-                      {[{ v: 'same', label: 'ไลน์เดิม', desc: 'ย้ายในไลน์/ส่วนงานเดียวกัน' }, { v: 'cross', label: 'ข้ามไลน์', desc: 'ย้ายข้ามไลน์ / ข้ามส่วนงาน' }].map(opt => (
+                      {[{ v: 'same', label: tr("ไลน์เดิม"), desc: tr("ย้ายในไลน์/ส่วนงานเดียวกัน") }, { v: 'cross', label: tr("ข้ามไลน์"), desc: tr("ย้ายข้ามไลน์ / ข้ามส่วนงาน") }].map(opt => (
                         <label key={opt.v} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '7px 6px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                           border: `2px solid ${log4MForm.moveType === opt.v ? 'var(--blue)' : 'var(--border2)'}`,
                           background: log4MForm.moveType === opt.v ? 'var(--blue-dim)' : 'transparent' }}>
                           <input type="radio" name="moveType" value={opt.v} checked={log4MForm.moveType === opt.v}
                             onChange={() => setLog4MForm({ ...log4MForm, moveType: opt.v })} style={{ display: 'none' }} />
-                          <span style={{ fontSize: 13, fontWeight: 700 }}>{opt.label}</span>
-                          <span style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>{opt.desc}</span>
+                          <span style={{ fontSize: 13, fontWeight: 700 }}>{tr(opt.label)}</span>
+                          <span style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>{tr(opt.desc)}</span>
                         </label>
                       ))}
                     </div>
                     {/* skill + history */}
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
                       <input type="checkbox" checked={log4MForm.skillOk} onChange={e => setLog4MForm({ ...log4MForm, skillOk: e.target.checked })} style={{ width: 15, height: 15 }} />
-                      ทักษะผ่านเกณฑ์ที่กำหนด
+                      {tr('ทักษะผ่านเกณฑ์ที่กำหนด')}
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
                       <input type="checkbox" checked={log4MForm.hasHistory} onChange={e => setLog4MForm({ ...log4MForm, hasHistory: e.target.checked })} style={{ width: 15, height: 15 }} />
-                      มีประวัติเคยทำงานจุดนี้มาก่อน
+                      {tr('มีประวัติเคยทำงานจุดนี้มาก่อน')}
                     </label>
                     {/* result badge */}
-                    <div style={{ fontSize: 11, padding: '5px 8px', borderRadius: 'var(--r-md)', background: meta.bg, color: meta.color, fontWeight: 600 }}>
-                      {meta.label}
-                    </div>
+                    <div style={{ fontSize: 11, padding: '5px 8px', borderRadius: 'var(--r-md)', background: meta.bg, color: meta.color, fontWeight: 600 }}>{tr(meta.label)}</div>
                   </div>
                 );
               })()}
               {/* Machine/Material/Method: replace vs change */}
               {log4MForm.category !== 'Man' && (
                 <div style={{ background: 'var(--amber-dim)', borderRadius: 'var(--r-md)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 2 }}>ลักษณะการเปลี่ยนแปลง</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 2 }}>{tr('ลักษณะการเปลี่ยนแปลง')}</div>
                   <div style={{ display: 'flex', gap: 10 }}>
-                    {[{ v: 'replace', label: 'Replace', desc: 'สลับ / ทดแทน' }, { v: 'change', label: 'Change', desc: 'เปลี่ยนแปลง' }].map(opt => (
+                    {[{ v: 'replace', label: 'Replace', desc: tr("สลับ / ทดแทน") }, { v: 'change', label: 'Change', desc: tr("เปลี่ยนแปลง") }].map(opt => (
                       <label key={opt.v} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '8px 6px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                         border: `2px solid ${log4MForm.subtype === opt.v ? (opt.v === 'replace' ? 'var(--green)' : 'var(--red)') : 'var(--border2)'}`,
                         background: log4MForm.subtype === opt.v ? (opt.v === 'replace' ? 'var(--green-dim)' : 'var(--red-dim)') : 'transparent' }}>
                         <input type="radio" name="subtype" value={opt.v} checked={log4MForm.subtype === opt.v} onChange={() => setLog4MForm({ ...log4MForm, subtype: opt.v })} style={{ display: 'none' }} />
-                        <span style={{ fontSize: 14, fontWeight: 700 }}>{opt.label}</span>
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{opt.desc}</span>
+                        <span style={{ fontSize: 14, fontWeight: 700 }}>{tr(opt.label)}</span>
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(opt.desc)}</span>
                       </label>
                     ))}
                   </div>
@@ -3113,15 +3265,15 @@ export default function Management() {
                     background: log4MForm.subtype === 'replace' ? 'var(--green-dim)' : 'var(--red-dim)',
                     color: log4MForm.subtype === 'replace' ? 'var(--green)' : 'var(--red)' }}>
                     {log4MForm.subtype === 'replace'
-                      ? '✅ ระดับ: ไม่รุนแรง — หัวหน้างานอนุมัติได้'
-                      : '🔴 ระดับ: รุนแรง — ต้องผ่าน QA'}
+                      ? tr("✅ ระดับ: ไม่รุนแรง — หัวหน้างานอนุมัติได้")
+                      : tr("🔴 ระดับ: รุนแรง — ต้องผ่าน QA")}
                   </div>
                 </div>
               )}
               <div>
-                <label style={labelSt}>รายละเอียด</label>
+                <label style={labelSt}>{tr('รายละเอียด')}</label>
                 <textarea value={log4MForm.description} onChange={e => setLog4MForm({ ...log4MForm, description: e.target.value })}
-                  placeholder="ระบุรายละเอียดการเปลี่ยนแปลง..." rows={3} style={{ resize: 'vertical' }} />
+                  placeholder={tr('ระบุรายละเอียดการเปลี่ยนแปลง...')} rows={3} style={{ resize: 'vertical' }} />
               </div>
               {/* Image upload — required when needsImage */}
               {(() => {
@@ -3133,7 +3285,7 @@ export default function Management() {
                 return (
                   <div>
                     <label style={{ ...labelSt, color: 'var(--blue)' }}>
-                      {log4MForm.category === 'Man' ? 'รูปหลักฐาน OJT' : 'รูปรายละเอียดการเปลี่ยนแปลง'} <span style={{ color: 'var(--red)' }}>*</span>
+                      {log4MForm.category === 'Man' ? tr("รูปหลักฐาน OJT") : tr("รูปรายละเอียดการเปลี่ยนแปลง")} <span style={{ color: 'var(--red)' }}>*</span>
                     </label>
                     <div style={{ border: `2px dashed ${reqImageFile ? 'var(--blue)' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '10px 12px', background: reqImageFile ? 'var(--blue-dim)' : 'var(--bg2)', cursor: 'pointer', textAlign: 'center', position: 'relative' }}
                       onClick={() => document.getElementById('req-img-input').click()}>
@@ -3150,12 +3302,12 @@ export default function Management() {
                         }} />
                       {reqImagePreview
                         ? <img src={reqImagePreview} style={{ maxHeight: 140, maxWidth: '100%', borderRadius: 6, objectFit: 'contain' }} />
-                        : <div style={{ color: 'var(--muted)', fontSize: 13 }}>แตะเพื่อเลือกรูป (JPG/PNG/WebP)</div>}
+                        : <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('แตะเพื่อเลือกรูป (JPG/PNG/WebP)')}</div>}
                     </div>
                     {reqImageFile && (
                       <button type="button" onClick={() => { setReqImageFile(null); setReqImagePreview(null); }}
                         style={{ marginTop: 4, fontSize: 11, color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                        ลบรูป
+                        {tr('ลบรูป')}
                       </button>
                     )}
                   </div>
@@ -3163,11 +3315,11 @@ export default function Management() {
               })()}
               <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
                 <button onClick={handleSave4MLog} disabled={isSaving4M} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 15, opacity: isSaving4M ? 0.6 : 1, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
-                  {isSaving4M ? 'กำลังบันทึก...' : 'บันทึก 4M Log'}
+                  {isSaving4M ? tr('กำลังบันทึก...') : tr('บันทึก 4M Log')}
                 </button>
                 <button onClick={() => { if (!isSaving4M) { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); } }}
-                  style={{ flex: 1, padding: 12, background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 8, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
-                  ยกเลิก
+                  style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 8, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
+                  {tr("ยกเลิก")}
                 </button>
               </div>
             </div>
@@ -3224,7 +3376,7 @@ function WorkerHoverCard({ card, skillDefs }) {
   const hiddenCount = allStatRows.length - statRows.length;
 
   return (
-    <div ref={elRef} style={{ position: 'fixed', top: pos ? pos.top : -9999, left: pos ? pos.left : -9999, width: tooltipW, maxHeight: 'calc(100vh - 16px)', overflowY: 'hidden', zIndex: 3000, pointerEvents: 'none', visibility: pos ? 'visible' : 'hidden', background: 'var(--card)', border: `1px solid ${tint(fc, 'line')}`, borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)', padding: 14, animation: pos ? 'hoverIn 0.18s ease' : 'none' }}>
+    <div ref={elRef} style={{ position: 'fixed', top: pos ? pos.top : -9999, left: pos ? pos.left : -9999, width: tooltipW, maxHeight: 'calc(100vh - 16px)', overflowY: 'hidden', zIndex: 3000, pointerEvents: 'none', visibility: pos ? 'visible' : 'hidden', background: 'var(--card-surf)', border: `1px solid ${tint(fc, 'line')}`, borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)', padding: 14, animation: pos ? 'hoverIn 0.18s ease' : 'none' }}>
       <style>{`@keyframes hoverIn { from { opacity:0; transform:scale(0.93) translateY(4px); } to { opacity:1; transform:scale(1) translateY(0); } }`}</style>
 
       {/* Header — portrait photo + name/badges/station stacked in the left column,
@@ -3265,8 +3417,8 @@ function WorkerHoverCard({ card, skillDefs }) {
                 const pass = s.req ? s.req.pass : null;
                 const sc = pass === false ? '#ef4444' : pass === true ? 'var(--accent)' : 'var(--text2)';
                 return (
-                  <div key={s.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg3)', border: `1px solid ${tint(sc, 'dim')}`, borderRadius: 'var(--r-xs)', padding: '4px 6px' }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 4 }}>{s.label}</span>
+                  <div key={s.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg3-surf)', border: `1px solid ${tint(sc, 'dim')}`, borderRadius: 'var(--r-xs)', padding: '4px 6px' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 4 }}>{tr(s.label)}</span>
                     <span style={{ fontSize: 11, fontWeight: 900, color: sc, fontFamily: 'var(--font-display)', flexShrink: 0 }}>
                       {s.score > 0 ? s.score : '—'}{s.req ? <span style={{ fontSize: 11, opacity: 0.6 }}>/{s.req.required}</span> : ''}
                     </span>
@@ -3274,7 +3426,7 @@ function WorkerHoverCard({ card, skillDefs }) {
                 );
               })}
               {hiddenCount > 0 && (
-                <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>+{hiddenCount} ทักษะอื่นๆ</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>+{hiddenCount} {tr('ทักษะอื่นๆ')}</div>
               )}
             </div>
           )}
@@ -3285,15 +3437,15 @@ function WorkerHoverCard({ card, skillDefs }) {
           Thai skill labels don't clip past the card edges at high skill counts. */}
       {skillDefs.length > 0 && radarData.length > 0 && (
         <>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center', marginTop: 4, marginBottom: 2 }}>ภาพรวมทักษะ</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center', marginTop: 4, marginBottom: 2 }}>{tr('ภาพรวมทักษะ')}</div>
           <div style={{ width: '100%', height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData} margin={{ top: 16, right: 70, bottom: 16, left: 70 }}>
                 <PolarGrid stroke="var(--border2)" />
                 <PolarAngleAxis dataKey="skill" tick={{ fontSize: 11, fill: 'var(--muted)', fontWeight: 600 }} />
-                <Radar name="ทักษะ" dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.22} strokeWidth={1.5} dot={{ r: 2, fill: 'var(--accent)' }} />
+                <Radar {...chartAnim()} name="ทักษะ" dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.22} strokeWidth={1.5} dot={{ r: 2, fill: 'var(--accent)' }} />
                 {fit && (
-                  <Radar name="required" dataKey={() => null}
+                  <Radar {...chartAnim()} name="required" dataKey={() => null}
                     data={radarData.map(d => {
                       const req = fit.details?.find(r => r.label === d.skill);
                       return { skill: d.skill, score: req?.required ?? 0 };
@@ -3329,8 +3481,7 @@ function FitPopup({ fitPopup, onClose }) {
         <div key={d.label} style={{ marginBottom: 7 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
             <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: d.color, display: 'inline-block' }} />{d.label}
-            </span>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: d.color, display: 'inline-block' }} />{tr(d.label)}</span>
             <span style={{ fontSize: 11, fontWeight: 800, color: d.pass ? '#22c55e' : '#ef4444' }}>
               {d.actual}<span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 400 }}>/{d.required}%</span> {d.pass ? '✓' : '✗'}
             </span>
@@ -3361,7 +3512,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
     border: `1px solid ${tint(color, 'line')}`, borderRadius: 5, padding: '2px 8px', whiteSpace: 'nowrap',
   });
   const InfoRow = ({ label, value }) => (value == null || value === '') ? null : (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '5px 9px' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '5px 9px' }}>
       <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', flexShrink: 0 }}>{label}</span>
       <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', textAlign: 'right', overflowWrap: 'anywhere' }}>{value}</span>
     </div>
@@ -3381,9 +3532,9 @@ function PointDetailCard({ detail, alarms, onClose }) {
 
   return (
     <div onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)', padding: 16 }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', padding: 16 }}>
       <div onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--card)', border: `1px solid ${tint(accent, 'line')}`, borderRadius: 'var(--r-lg)', padding: '16px 18px', width: 'min(92vw, 400px)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', animation: 'pdIn 0.18s ease' }}>
+        style={{ background: 'var(--card-surf)', border: `1px solid ${tint(accent, 'line')}`, borderRadius: 'var(--r-lg)', padding: '16px 18px', width: 'min(92vw, 400px)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', animation: 'pdIn 0.18s ease' }}>
         <style>{`@keyframes pdIn { from { opacity:0; transform:scale(0.93) translateY(4px); } to { opacity:1; transform:scale(1) translateY(0); } }`}</style>
 
         {/* Header */}
@@ -3397,7 +3548,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
               <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{machine.machine_name}</div>
             )}
             <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
-              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `${mtype.icon} ` : ''}{mtype.label}</span>}
+              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `${mtype.icon} ` : ''}{tr(mtype.label)}</span>}
               {machine?.line_name && <span style={chipSt('#a78bfa')}>{machine.line_name}</span>}
               {machine?.process_type && <span style={chipSt('#4d9fff')}>{machine.process_type}</span>}
             </div>
@@ -3416,7 +3567,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
                 <div key={i} style={{ fontSize: 12, fontWeight: 700, color: '#fca5a5', lineHeight: 1.5 }}>
                   {d.dr_downtime_types?.name_th || 'Downtime'}
                   {d.description ? ` — ${d.description}` : ''}
-                  {ongoing && elapsed != null ? ` · ผ่านมา ${elapsed} นาที` : ''}
+                  {ongoing && elapsed != null ? ` · ${tr("ผ่านมา")} ${elapsed} ${tr("นาที")}` : ''}
                 </div>
               );
             })}
@@ -3436,16 +3587,16 @@ function PointDetailCard({ detail, alarms, onClose }) {
         </div>
 
         {loading && (
-          <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: '8px 0 2px' }}>กำลังโหลดข้อมูล...</div>
+          <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: '8px 0 2px' }}>{tr('กำลังโหลดข้อมูล...')}</div>
         )}
         {notRegistered && (
-          <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', background: 'var(--bg3)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginTop: infoRows.length ? 8 : 0 }}>
-            ยังไม่ลงทะเบียนในฐานข้อมูล
+          <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', background: 'var(--bg3-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginTop: infoRows.length ? 8 : 0 }}>
+            {tr("ยังไม่ลงทะเบียนในฐานข้อมูล")}
           </div>
         )}
         {machine && !loading && !jig && (
           <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: '8px 0 2px' }}>
-            ยังไม่มีข้อมูล Jig/PM ผูกกับเครื่องนี้
+            {tr("ยังไม่มีข้อมูล Jig/PM ผูกกับเครื่องนี้")}
           </div>
         )}
       </div>

@@ -6,6 +6,7 @@ import { uploadOpts } from '../utils/storageUpload';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { luma, pickPaperCutoff, clipPaperToWhite, inkRatioOk } from '../utils/signatureImage';
 
+import { tr } from '../utils/i18n';
 /**
  * ✍️ วาด/อัปโหลดลายเซ็น — ค่าเริ่มต้น = ลายเซ็นของ "บัญชีที่ login อยู่" (profiles.signature_url)
  * 🆕 03/11 (ประชุม 02/11 C1): ใช้กับ **ลายเซ็นพนักงาน** ได้ด้วย โดยส่ง
@@ -125,11 +126,11 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
   };
 
   const handleSave = async () => {
-    if (tab === 'draw' && !hasInk.current) { toast.error('ยังไม่ได้เซ็น — วาดลายเซ็นในกรอบก่อนกดบันทึก'); return; }
+    if (tab === 'draw' && !hasInk.current) { toast.error(tr("ยังไม่ได้เซ็น — วาดลายเซ็นในกรอบก่อนกดบันทึก")); return; }
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { toast.error('ไม่พบข้อมูลผู้ใช้'); setSaving(false); return; }
+      if (!user) { toast.error(tr("ไม่พบข้อมูลผู้ใช้")); setSaving(false); return; }
       const dir = folder || user.id;
 
       const ts = Date.now();
@@ -141,7 +142,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
         filePath = `${dir}/${ts}.png`;
         contentType = 'image/png';
       } else {
-        if (!uploadFile) { toast.error('กรุณาเลือกไฟล์'); setSaving(false); return; }
+        if (!uploadFile) { toast.error(tr("กรุณาเลือกไฟล์")); setSaving(false); return; }
         // บีบรูปก่อนอัปโหลดเสมอ (กฎ Storage: ห้ามส่งรูปดิบ) — รูปถ่ายลายเซ็นจากมือถืออาจหลาย MB
         // ย่อเหลือกว้าง ≤800px PNG (คงพื้นหลังโปร่งของไฟล์ลายเซ็นได้) — ลายเซ็นแสดงผลเล็ก ไม่ต้องละเอียดกว่านี้
         // ⚠️ blob URL ต้อง revoke ทุกทาง (สำเร็จ/ล้ม) — ไม่ revoke = ตรึงไฟล์ไว้ในหน่วยความจำจนรีเฟรชหน้า
@@ -188,14 +189,14 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
       const { error: upErr } = await supabase.storage
         .from('signatures')
         .upload(filePath, fileBlob, uploadOpts({ contentType, upsert: true }));
-      if (upErr) { toast.error('อัปโหลดไม่สำเร็จ: ' + upErr.message); setSaving(false); return; }
+      if (upErr) { toast.error((tr('อัปโหลดไม่สำเร็จ') + ': ') + upErr.message); setSaving(false); return; }
 
       const { data: { publicUrl } } = supabase.storage.from('signatures').getPublicUrl(filePath);
 
       // ⚠️ ห้าม update ตรง — RLS ที่บล็อกจะ "สำเร็จ 0 แถว" โดยไม่มี error แล้วลายเซ็นหายหลัง logout
       // (เคสจริงที่หัวหน้าแผนกแจ้ง 2026-08-17) → เขียนผ่าน helper ที่ตรวจว่าเขียนติดจริง
       const res = persist ? await persist(publicUrl) : await saveMyProfileMedia('signature_url', publicUrl);
-      if (!res.ok) { toast.error('บันทึกไม่สำเร็จ: ' + res.message); setSaving(false); return; }
+      if (!res.ok) { toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + res.message); setSaving(false); return; }
 
       /* 🔴 **ห้ามลบไฟล์ลายเซ็นเดิม** (2026-10-24 · คำสั่ง user — เดิมลบทิ้งเพื่อกันไฟล์กำพร้า)
          เอกสารที่เซ็นไปแล้วเก็บ **URL ของไฟล์นั้น** ไว้ในใบ (mtn_orders.*_sign · ใบตรวจ LPA · OJT ฯลฯ)
@@ -205,11 +206,11 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
            แต่ของเก่าที่ไม่มี uid ติดมา (เช่น checker_sign 889 ใบ แต่ checker_uid 864) **ยังต้องพึ่งไฟล์เดิม**
          · ค่าเก็บ: ลายเซ็นทั้งระบบ 31 ไฟล์ ≈ ไม่กี่ร้อย KB — ถูกกว่าบันทึกเสียมาก */
 
-      toast.success('บันทึกลายเซ็นเรียบร้อย');
+      toast.success(tr("บันทึกลายเซ็นเรียบร้อย"));
       onSaved(publicUrl);
       onClose();
     } catch (err) {
-      toast.error('เกิดข้อผิดพลาด: ' + err.message);
+      toast.error((tr('เกิดข้อผิดพลาด') + ': ') + err.message);
     }
     setSaving(false);
   };
@@ -219,7 +220,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
   return (
     <div className="modal-scroll" /* เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/แนวนอน (UI-CONVENTIONS §4) */ style={{
       position: 'fixed', inset: 0, zIndex: 4000,
-      background: 'rgba(0,0,0,0.65)',
+      background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '16px',
     }}>
@@ -236,7 +237,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
           borderBottom: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{title || '✍️ จัดการลายเซ็น'}</div>
+          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{title || tr('✍️ จัดการลายเซ็น')}</div>
           <button onClick={onClose} style={{
             background: 'none', border: 'none', cursor: 'pointer',
             color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '2px 6px',
@@ -247,10 +248,10 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
           {/* Current signature preview */}
           {currentSignatureUrl && (
             <div style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>ลายเซ็นปัจจุบัน</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>{tr('ลายเซ็นปัจจุบัน')}</div>
               <div style={{
                 border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
-                padding: 8, background: 'var(--bg2)', textAlign: 'center',
+                padding: 8, background: 'var(--bg2-surf)', textAlign: 'center',
               }}>
                 <img src={currentSignatureUrl} alt="signature" style={{ maxHeight: 60, maxWidth: '100%', objectFit: 'contain' }} />
               </div>
@@ -260,8 +261,8 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
           {/* Tabs */}
           <div style={{ display: 'flex', gap: 0, marginBottom: 14, borderRadius: 'var(--r-md)', overflow: 'hidden', border: '1px solid var(--border)' }}>
             {[
-              { key: 'draw', label: '✏️ วาดลายเซ็น' },
-              { key: 'upload', label: 'อัปโหลดรูป' },
+              { key: 'draw', label: tr("✏️ วาดลายเซ็น") },
+              { key: 'upload', label: tr("อัปโหลดรูป") },
             ].map(t => (
               <button key={t.key} onClick={() => setTab(t.key)} style={{
                 flex: 1, padding: '9px 0', border: 'none', cursor: 'pointer',
@@ -269,14 +270,14 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
                 background: tab === t.key ? 'var(--accent)' : 'var(--bg2)',
                 color: tab === t.key ? '#fff' : 'var(--text2)',
                 transition: 'all 0.15s',
-              }}>{t.label}</button>
+              }}>{tr(t.label)}</button>
             ))}
           </div>
 
           {/* Draw tab */}
           {tab === 'draw' && (
             <div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>วาดลายเซ็นในกรอบด้านล่าง</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>{tr('วาดลายเซ็นในกรอบด้านล่าง')}</div>
               <div style={{ border: '2px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden', background: '#fff', cursor: 'crosshair' }}>
                 <canvas
                   ref={canvasRef}
@@ -294,21 +295,21 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
               </div>
               <button onClick={clearCanvas} style={{
                 marginTop: 8, padding: '6px 14px', fontSize: 12, borderRadius: 'var(--r-md)',
-                background: 'var(--bg3)', border: '1px solid var(--border2)',
+                background: 'var(--bg3-surf)', border: '1px solid var(--border2)',
                 color: 'var(--text2)', cursor: 'pointer',
-              }}>ล้าง</button>
+              }}>{tr('ล้าง')}</button>
             </div>
           )}
 
           {/* Upload tab */}
           {tab === 'upload' && (
             <div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>เลือกไฟล์รูปภาพลายเซ็น</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>{tr('เลือกไฟล์รูปภาพลายเซ็น')}</div>
               <input type="file" accept="image/*" onChange={handleFileChange} style={{ fontSize: 13 }} />
               {uploadPreview && (
                 <div style={{
                   marginTop: 12, border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
-                  padding: 10, background: 'var(--bg2)', textAlign: 'center',
+                  padding: 10, background: 'var(--bg2-surf)', textAlign: 'center',
                 }}>
                   <img src={uploadPreview} alt="preview" style={{ maxHeight: 120, maxWidth: '100%', objectFit: 'contain' }} />
                 </div>
@@ -323,13 +324,13 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
               border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
               opacity: saving ? 0.7 : 1, fontSize: 13,
             }}>
-              {saving ? 'กำลังบันทึก...' : '💾 บันทึกลายเซ็น'}
+              {saving ? tr('กำลังบันทึก...') : tr('💾 บันทึกลายเซ็น')}
             </button>
             <button onClick={onClose} style={{
-              flex: 1, padding: '10px 0', background: 'var(--bg3)',
+              flex: 1, padding: '10px 0', background: 'var(--bg3-surf)',
               border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
               color: 'var(--text2)', cursor: 'pointer', fontSize: 13,
-            }}>ยกเลิก</button>
+            }}>{tr('ยกเลิก')}</button>
           </div>
         </div>
       </div>

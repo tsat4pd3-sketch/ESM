@@ -55,9 +55,10 @@
   "id": "cd_esmart",
   "p": "CustomerDemand",
   "q": "tab=shipping",
-  "click": "อัพโหลด e-SMART",
+  "click": "นำเข้า e-SMART",
   "marks": [
-   "เลือกไฟล์ e-SMART"
+   "เลือกไฟล์ e-SMART",
+   "ไฟล์ที่รับ"
   ]
  },
  {
@@ -66,7 +67,7 @@
   "q": "tab=log",
   "marks": [
    "ประวัติ order เข้าระบบ",
-   "ย้อนหลัง",
+   "ช่วงย้อนหลัง",
    "e-SMART (ลูกค้ายืนยัน)",
    "คีย์มือ (order ด่วน)",
    "EDI (แผนจากลูกค้า)"
@@ -115,12 +116,14 @@
   "p": "LineStock",
   "q": "tab=in&store=receipts",
   "marks": [
+   "รับของเข้าคลัง",
    "รอรับเข้า (ไลน์ปิดใบผลิต)",
    "FG WAREHOUSE",
    "ค้างเกินกำหนด",
+   "รวมเป็นกอง",
    "นับแล้วตรง",
    "ยอดไม่ตรง",
-   "รวมที่รับแล้ว 24"
+   "กางดูรายใบ"
   ],
   "scrollTop": "รอรับเข้า (ไลน์ปิดใบผลิต)"
  },
@@ -135,9 +138,12 @@
  },
  {
   "id": "mon_fg",
-  "p": "Monitoring",
-  "q": "tab=fg",
+  "p": "LineStock",
+  "q": "tab=monitoring&mon=fg",
   "marks": [
+   "Monitoring แผน-สต๊อก",
+   "คลังสินค้า FG",
+   "FG ทุกตัว (862/830)",
    "ของจะขาดวันไหน",
    "บอร์ดแก้มือ"
   ]
@@ -158,7 +164,8 @@
   "q": "tab=upload",
   "marks": [
    "อัพโหลด (Sales)",
-   "Order + รอบส่งงาน"
+   "Order + รอบส่งงาน",
+   "นำเข้า EDI 862/830"
   ]
  },
  {
@@ -261,6 +268,7 @@
   "p": "ProductMaster",
   "q": "tab=packaging",
   "marks": [
+   "=Production",
    "Packaging",
    "จัดการภาชนะ (Container Types)"
   ]
@@ -286,7 +294,7 @@
   "q": "view=unified&store=rack",
   "marks": [
    "ภาชนะ (ดูอย่างเดียว)",
-   "จัดการที่ Rack Center"
+   "จัดการที่"
   ]
  }
 ]

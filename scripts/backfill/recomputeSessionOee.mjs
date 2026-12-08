@@ -63,12 +63,12 @@ function processTypeOf(session, orders, master) {
 export async function recompute(session, master, lineCfg, { startTime = null, endTime = null, ngInP = true } = {}) {
   const [ordR, dtR, defR] = await Promise.all([
     dr.from('prod_orders').select('id, mat_no, status, qty, qty_actual, opened_at, confirmed_at, stopped_at').eq('session_id', session.id),
-    dr.from('downtime_logs').select('id, session_id, duration_min, started_at, ended_at, machine_no, dr_downtime_types(name_th, category)').eq('session_id', session.id),
+    dr.from('downtime_logs').select('id, session_id, duration_min, started_at, ended_at, machine_no, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').eq('session_id', session.id),
     dr.from('defect_logs')
       // prod_order_id = ไว้ชี้ MAT ของ NG ตอนบวกเข้าตัวเศษ %P (ngByMatFrom)
       // 🔴 ต้องต่อ QBIN_EMBED — ไม่ต่อ = `suspectState()` คืน unknown แล้วถอยไปนับของสงสัยเป็นของเสีย
       //    (กฎ 30/09 · สคริปต์นี้เขียนก่อนกฎนั้น จึงเคยคิด %Q คนละแบบกับจอ — เติมเมื่อ 05/10)
-      .select(`id, prod_order_id, qty_ng, qty_suspect, is_trial, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`)
+      .select(`id, prod_order_id, qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`)
       .eq('session_id', session.id),
   ]);
   for (const [n, r] of [['prod_orders', ordR], ['downtime_logs', dtR], ['defect_logs', defR]])

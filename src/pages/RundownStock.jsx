@@ -9,17 +9,19 @@ import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import { openOnly } from '../utils/shipStatus';
 import NoticeBar from '../components/NoticeBar';
+import { tr } from '../utils/i18n';
 import { periodHead, periodTone } from '../utils/periodHead';   // 🗓️ หัวคอลัมน์ชุดเดียวกับบอร์ด Monitoring (08/10)
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
+import { localDateStr } from '../utils/workDate';
 
 /* ─── RUNDOWN STOCK — Balance FG รายวัน (แบบไฟล์ rundown stock ของหน้างาน) ────
-   หน้าคู่กับ 📈 Planner & Sales: sale อัพโหลด order (EDI 862) → หน้านี้จำลองว่า
+   หน้าคู่กับ 📈 Sale & Marketing: sale อัพโหลด order (EDI 862) → หน้านี้จำลองว่า
    stock พร้อมส่งจะพอถึงวันไหน — Balance วันนั้น = stock ตอนนี้ − ยอดต้องส่งสะสม
    stock เดินอัตโนมัติ realtime: สแกนปิดออเดอร์ → รับเข้า / กดส่งแล้ว → หักออก
    ติดลบ = ถ้าไม่ผลิตเพิ่มของจะขาดวันนั้น → ใช้ตัดสินใจเปิด OT/เพิ่มแผนผลิต */
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 16 };
-const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateStr = (d) => localDateStr(d);   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const workDateStr = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return dateStr(d); };
 
@@ -69,7 +71,7 @@ export default function RundownStock() {
   useLiveBoard(load, { tables: ['line_stock_transactions'], topic: 'rundown-stock', rate: RATE.ANALYTIC });
 
   const custLabel = useCallback((code) => {
-    if (!code) return '— ไม่ระบุลูกค้า —';
+    if (!code) return tr("— ไม่ระบุลูกค้า —");
     const r = shipToMap[code];
     return r && r.customer_name && r.customer_name !== code ? `${r.customer_name} (${code})` : code;
   }, [shipToMap]);
@@ -154,13 +156,13 @@ export default function RundownStock() {
 
   return (
     <Page>
-      <PageHeader title="คาดการณ์ของจะขาด — Balance FG รายวัน" icon="📉"
-        sub={<>stock พร้อมส่ง{fgDest ? ` (คลัง ${fgDest})` : ''} − order ค้างส่งสะสม {HORIZON} วันข้างหน้า · เดินอัตโนมัติจากการปิดออเดอร์/การส่งจริง</>} />
+      <PageHeader title={tr('คาดการณ์ของจะขาด — Balance FG รายวัน')} icon="📉"
+        sub={<>{tr('stock พร้อมส่ง')}{fgDest ? ` (${tr("คลัง")} ${fgDest})` : ''} {tr('− order ค้างส่งสะสม')} {HORIZON} {tr('วันข้างหน้า · เดินอัตโนมัติจากการปิดออเดอร์/การส่งจริง')}</>} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {loadWarn && (
           <NoticeBar tone="warn" style={{ marginBottom: 0 }}>
-            <b>ข้อมูลบางส่วนโหลดไม่ครบ</b> ({loadWarn}) — Balance ที่เห็นอาจสูงกว่าจริง ห้ามใช้ตัดสินใจจนกว่าจะรีเฟรชสำเร็จ
+            <b>{tr('ข้อมูลบางส่วนโหลดไม่ครบ')}</b> ({loadWarn}) — Balance {tr("ที่เห็นอาจสูงกว่าจริง ห้ามใช้ตัดสินใจจนกว่าจะรีเฟรชสำเร็จ")}
           </NoticeBar>
         )}
         {view.length > 0 && (
@@ -168,12 +170,12 @@ export default function RundownStock() {
             <div className="search-input grow">
               <span className="search-ico" aria-hidden="true">🔍</span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-                placeholder="ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า" aria-label="ค้นหาพาร์ท" style={{ paddingLeft: 30 }} />
-              {q ? <button type="button" className="search-clear" aria-label="ล้างคำค้น" onClick={() => setQ('')}>✕</button> : null}
+                placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} aria-label={tr('ค้นหาพาร์ท')} style={{ paddingLeft: 30 }} />
+              {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
               <input type="checkbox" checked={onlyShort} onChange={(e) => setOnlyShort(e.target.checked)} />
-              เฉพาะพาร์ทที่ของจะขาด
+              {tr('เฉพาะพาร์ทที่ของจะขาด')}
               {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}
             </label>
           </div>
@@ -182,13 +184,13 @@ export default function RundownStock() {
         {/* การ์ดตัวนับ = เนื้อหา ⇒ อยู่ใต้แถบกรอง (UI-STANDARD §2.1) */}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {[
-            { icon: '🔩', label: 'พาร์ทที่มี order ค้างส่ง', value: view.length },
-            { icon: '🔴', label: `จะติดลบใน ${HORIZON} วัน`, value: shortCount, warn: shortCount > 0 },
-            { icon: '✅', label: 'stock พอตลอดช่วง', value: view.filter(r => r.tracked && r.firstShort == null).length },
-            ...(untracked ? [{ icon: '❔', label: 'ยังเช็ค stock ไม่ได้ (เลขยังไม่จับคู่ MAT SAP)', value: untracked, warn: true }] : []),
+            { icon: '🔩', label: tr("พาร์ทที่มี order ค้างส่ง"), value: view.length },
+            { icon: '🔴', label: `${tr("จะติดลบใน")} ${HORIZON} ${tr("วัน")}`, value: shortCount, warn: shortCount > 0 },
+            { icon: '✅', label: tr("stock พอตลอดช่วง"), value: view.filter(r => r.tracked && r.firstShort == null).length },
+            ...(untracked ? [{ icon: '❔', label: tr("ยังเช็ค stock ไม่ได้ (เลขยังไม่จับคู่ MAT SAP)"), value: untracked, warn: true }] : []),
           ].map(c => (
-            <div key={c.label} style={{ flex: '1 1 160px', background: 'var(--bg2)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {c.label}</div>
+            <div key={c.label} style={{ flex: '1 1 160px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
+              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {tr(c.label)}</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: c.warn && c.value > 0 ? 'var(--red)' : 'var(--text)', fontFamily: 'var(--font-display)' }}>{c.value}</div>
             </div>
           ))}
@@ -196,24 +198,24 @@ export default function RundownStock() {
 
         {view.length === 0 ? (
           <div style={{ ...card, padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-            ไม่มี order ค้างส่งใน {HORIZON} วันข้างหน้า — อัพโหลด Order (EDI 862) ที่หน้า 📈 Planner & Sales
+            {tr("ไม่มี order ค้างส่งใน")} {HORIZON} {tr("วันข้างหน้า — อัพโหลด Order (EDI 862) ที่หน้า")} 📈 Sale & Marketing
           </div>
         ) : (
           <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
             <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border2)', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, fontSize: 14, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Balance FG รายวัน (เรียงพาร์ทที่จะขาดเร็วสุดขึ้นก่อน)</span>
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>ตัวบน = ยอดต้องส่งวันนั้น · ตัวล่าง = Balance สะสม (แดง = จะขาด ต้องผลิตเพิ่ม/เปิด OT)</span>
+              <span style={{ fontWeight: 800, fontSize: 14, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('Balance FG รายวัน (เรียงพาร์ทที่จะขาดเร็วสุดขึ้นก่อน)')}</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr("ตัวบน = ยอดต้องส่งวันนั้น · ตัวล่าง = Balance สะสม (แดง = จะขาด ต้องผลิตเพิ่ม/เปิด")} OT)</span>
             </div>
             <div className="table-sticky" style={{ overflowX: 'auto' }}>
               <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900 }}>
                 <thead>
                   <tr style={{ background: 'var(--bg2)' }}>
                     <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, minWidth: 170 }}>
-                      พาร์ท <span style={{ fontWeight: 400 }}>({shown.length}/{view.length})</span>
+                      {tr('พาร์ท')} <span style={{ fontWeight: 400 }}>({shown.length}/{view.length})</span>
                     </th>
                     {(() => {
                       /* คอลัมน์ "ยกมา" = stock พร้อมส่งตอนนี้ — ป้าย/สีชุดเดียวกับคอลัมน์ยกมาของบอร์ด */
-                      const h = periodHead(today, { today, seed: true, seedBot: 'ตอนนี้' });
+                      const h = periodHead(today, { today, seed: true, seedBot: tr("ตอนนี้") });
                       const t = periodTone({ seed: true });
                       return (
                         <th style={{ padding: '6px 8px', fontSize: 11, textAlign: 'right', minWidth: 64, background: t.bg, borderLeft: t.edge, borderRight: t.edge }}>
@@ -236,18 +238,18 @@ export default function RundownStock() {
                 </thead>
                 <tbody>
                   {shown.length === 0 ? (
-                    <tr><td colSpan={days.length + 2} style={{ padding: 18, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>ไม่มีพาร์ทที่ตรงเงื่อนไข</td></tr>
+                    <tr><td colSpan={days.length + 2} style={{ padding: 18, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr('ไม่มีพาร์ทที่ตรงเงื่อนไข')}</td></tr>
                   ) : shown.map(r => (
                     <tr key={r.mat_no} style={{ borderTop: '1px solid var(--border)' }}>
                       <td style={{ padding: '7px 12px', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace', color: 'var(--blue)' }}>
                           {r.mat_no}
-                          {r.aliases?.length > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} title="order อ้างหลายเลขที่ชี้สต็อกก้อนเดียวกัน — รวม demand แล้วกันนับสต็อกซ้ำ"> (+{r.aliases.join(', ')})</span>}
+                          {r.aliases?.length > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} title={tr('order อ้างหลายเลขที่ชี้สต็อกก้อนเดียวกัน — รวม demand แล้วกันนับสต็อกซ้ำ')}> (+{r.aliases.join(', ')})</span>}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.part_name || ''}{r.customers.size ? ` · ${[...r.customers].map(custLabel).join(', ')}` : ''}
                         </div>
-                        {r.overdue > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>⏰ ค้างส่ง {fmt(r.overdue)} ชิ้น (รวมในวันนี้แล้ว)</div>}
+                        {r.overdue > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>{tr('⏰ ค้างส่ง')} {fmt(r.overdue)} {tr('ชิ้น (รวมในวันนี้แล้ว)')}</div>}
                       </td>
                       <td title={r.issue || ''} style={{ padding: '7px 10px', textAlign: 'right', fontSize: 13, fontWeight: 900, color: r.tracked ? 'var(--text)' : 'var(--amber)',
                         background: periodTone({ seed: true }).bg, borderLeft: periodTone({ seed: true }).edge, borderRight: periodTone({ seed: true }).edge }}>
@@ -271,12 +273,8 @@ export default function RundownStock() {
                 </tbody>
               </table>
             </div>
-            <InfoMore label="Balance คิดยังไง" size={11.5} style={{ padding: '8px 14px', borderTop: '1px solid var(--border2)' }}>
-              Balance = stock พร้อมส่งตอนนี้ − ยอด order ที่ยังไม่ส่งสะสมรายวัน · stock เดินเองอัตโนมัติ
-              (สแกนปิดออเดอร์ = รับเข้า · กด "ส่งแล้ว" = หักออก) จึงเป็นภาพ ณ ปัจจุบันเสมอ ไม่ต้องรอปิดกะ ·
-              นับเฉพาะของใน<b>คลัง FG</b>{fgDest ? ` (${fgDest})` : ''} — ของที่ยังอยู่ mini-store ของไลน์ / STORE ก่อนแพ็ค ยังส่งลูกค้าไม่ได้ จึงไม่นับ ·
-              แถวที่ขึ้น ❔ คือ<b>เลขบน order ยังจับคู่ MAT SAP ไม่ได้</b> (ไม่ได้แปลว่าไม่มีของ) — ตั้ง p_no ที่ Product Master
-              หรือกดปุ่ม 🔗 จับคู่เลข SAP ในหน้า 📈 Planner &amp; Sales แล้วจะคำนวณให้ทันที
+            <InfoMore label={tr('Balance คิดยังไง')} size={11.5} style={{ padding: '8px 14px', borderTop: '1px solid var(--border2)' }}>
+              Balance = stock {tr("พร้อมส่งตอนนี้ − ยอด order ที่ยังไม่ส่งสะสมรายวัน · stock เดินเองอัตโนมัติ (สแกนปิดออเดอร์ = รับเข้า · กด \"ส่งแล้ว\" = หักออก) จึงเป็นภาพ ณ ปัจจุบันเสมอ ไม่ต้องรอปิดกะ · นับเฉพาะของใน")}<b>{tr('คลัง FG')}</b>{fgDest ? ` (${fgDest})` : ''} — {tr("ของที่ยังอยู่ mini-store ของไลน์ / STORE ก่อนแพ็ค ยังส่งลูกค้าไม่ได้ จึงไม่นับ · แถวที่ขึ้น ❔ คือ")}<b>{tr('เลขบน order ยังจับคู่ MAT SAP ไม่ได้')}</b> ({tr("ไม่ได้แปลว่าไม่มีของ) — ตั้ง p_no ที่ Product Master หรือกดปุ่ม 🔗 จับคู่เลข SAP ในหน้า 📈 Sale & Marketing แล้วจะคำนวณให้ทันที")}
             </InfoMore>
           </div>
         )}

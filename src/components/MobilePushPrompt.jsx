@@ -18,6 +18,7 @@ import { getPushState, subscribePush } from '../utils/webpush';
 import { pushPromptCopy, snoozeUntil, isSnoozed } from '../utils/pushPrompt';
 import { toast } from './Toast';
 
+import { tr } from '../utils/i18n';
 export default function MobilePushPrompt({ userId }) {
   const isMobile = useIsMobile();
   const [state, setState] = useState(null);
@@ -38,10 +39,10 @@ export default function MobilePushPrompt({ userId }) {
     setBusy(true);
     try {
       const ok = await subscribePush(userId);
-      if (ok) toast.success('เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กดกระดิ่งแล้วกด "ทดสอบส่ง" เพื่อเช็คว่าเด้งถึงเครื่องนี้');
-      else if (Notification.permission === 'denied') toast.error('เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์');
-      else toast.info('ยังไม่ได้อนุญาต — กด "อนุญาต" ในกล่องที่เบราว์เซอร์ถาม');
-    } catch (e) { toast.error(e?.message || 'เปิดไม่สำเร็จ'); }
+      if (ok) toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กดกระดิ่งแล้วกด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
+      else if (Notification.permission === 'denied') toast.error(tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์"));
+      else toast.info(tr("ยังไม่ได้อนุญาต — กด \"อนุญาต\" ในกล่องที่เบราว์เซอร์ถาม"));
+    } catch (e) { toast.error(e?.message || tr("เปิดไม่สำเร็จ")); }
     finally { setBusy(false); refresh(); }
   };
 
@@ -55,7 +56,7 @@ export default function MobilePushPrompt({ userId }) {
   return (
     <div style={{
       margin: '0 12px 10px', padding: '8px 10px', borderRadius: 'var(--r-md)',
-      border: `1px solid ${accent}`, background: 'var(--bg2)',
+      border: `1px solid ${accent}`, background: 'var(--bg2-surf)',
       fontSize: 11.5, lineHeight: 1.55, color: 'var(--text)',
       display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,
     }}>
@@ -65,13 +66,13 @@ export default function MobilePushPrompt({ userId }) {
           <button onClick={enable} disabled={busy}
             style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent-ink)', background: 'var(--accent)',
                      border: 'none', borderRadius: 'var(--r-md)', padding: '5px 12px', cursor: busy ? 'default' : 'pointer' }}>
-            {busy ? 'กำลังเปิด…' : c.cta}
+            {busy ? tr('กำลังเปิด…') : c.cta}
           </button>
         )}
         <button onClick={snooze}
           style={{ fontSize: 11, color: 'var(--muted)', background: 'none', border: 'none',
                    cursor: 'pointer', padding: 0, textDecoration: 'underline', whiteSpace: 'nowrap' }}>
-          ไว้ก่อน
+          {tr('ไว้ก่อน')}
         </button>
       </span>
     </div>

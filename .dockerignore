@@ -1,0 +1,12 @@
+# context ของ docker build — 🔴 ห้ามตัด docs/ supabase/ audit/ .github/ scripts/ ออก:
+# เทสใน `npm run build` อ่านไฟล์พวกนั้น (ตัดแล้ว build ใน image ล่ม)
+.git
+node_modules
+dist
+dist-nm
+.env
+.env.*
+.claude
+scratchpad
+**/__pycache__
+docs/meetings/roadshow_build/_video_build

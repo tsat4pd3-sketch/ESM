@@ -58,6 +58,3 @@ export function getDayType(workDate) {
   return cache?.get(workDate) || 'working';
 }
 
-export function getOtMultiplier(workDate) {
-  return (DAY_TYPE_META[getDayType(workDate)] || DAY_TYPE_META.working).otMultiplier;
-}

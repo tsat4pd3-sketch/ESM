@@ -4,6 +4,7 @@ import { isHeicFile, toDecodableImage } from '../utils/heicToJpeg';
 import { looksLikeImage, isGifFile, extOf, GIF_MAX_BYTES } from '../utils/imageFileKind';
 import Segmented from './Segmented';
 
+import { tr } from '../utils/i18n';
 /* ─── ImageCropModal ───────────────────────────────────────────────────────
    Crop/reposition + zoom รูปก่อนอัปโหลด ให้เห็นกรอบจริงที่จะถูกใช้แสดงผล
    ป้องกันรูปตกขอบ/ล้นกรอบ — ใช้ร่วมกันได้ทุกหน้าที่มีการอัปโหลดรูป
@@ -80,7 +81,7 @@ export default function ImageCropModal({
       let f = file;
       if (isHeicFile(file)) {
         try { f = await toDecodableImage(file); }
-        catch (e) { if (!cancelled) { toast.error(e?.message || 'อ่านไฟล์รูปไม่ได้'); onCancel?.(); } return; }
+        catch (e) { if (!cancelled) { toast.error(e?.message || tr("อ่านไฟล์รูปไม่ได้")); onCancel?.(); } return; }
         finally { if (!cancelled) setConverting(false); }
       }
       if (cancelled) return;
@@ -88,18 +89,18 @@ export default function ImageCropModal({
       //    (คำสั่ง user 2026-09-11: "ถ้านามสกุลไม่ตรง ควร alarm แจ้งเตือน")
       //    เดิมไฟล์ที่ไม่ใช่รูปจะไปตายที่ img.onerror ซึ่งขึ้นข้อความเรื่องฟอร์แมตกล้อง = ชี้ผิดทาง
       if (!looksLikeImage(f)) {
-        toast.error(`ไฟล์นี้ไม่ใช่รูปภาพ (.${extOf(f.name) || 'ไม่มีนามสกุล'}) — เลือกได้เฉพาะ JPG · PNG · WEBP`);
+        toast.error(`${tr("ไฟล์นี้ไม่ใช่รูปภาพ")} (.${extOf(f.name) || tr('ไม่มีนามสกุล')}) — ${tr("เลือกได้เฉพาะ")} JPG · PNG · WEBP`);
         onCancel?.();
         return;
       }
       if (!allowGif && isGifFile(f)) {
-        toast.error('รูปพนักงานใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน');
+        toast.error(tr("รูปพนักงานใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน"));
         onCancel?.();
         return;
       }
       // เช็คขนาด GIF หลังแปลงเสมอ (ไฟล์ที่แปลงแล้วเป็น JPEG ไม่เข้าเงื่อนไขนี้)
       if (isGifFile(f) && f.size > GIF_MAX_BYTES) {
-        toast.error(`รูปขยับ (GIF) ต้องมีขนาดไม่เกิน 2 MB (ไฟล์นี้ ${(f.size / 1024 / 1024).toFixed(1)} MB) — ลองใช้ GIF ที่สั้นลง/เล็กลง หรือย่อไฟล์ก่อนอัปโหลด`);
+        toast.error(`${tr("รูปขยับ (GIF) ต้องมีขนาดไม่เกิน 2 MB (ไฟล์นี้")} ${(f.size / 1024 / 1024).toFixed(1)} MB) — ${tr("ลองใช้ GIF ที่สั้นลง/เล็กลง หรือย่อไฟล์ก่อนอัปโหลด")}`);
         onCancel?.();
         return;
       }
@@ -119,7 +120,7 @@ export default function ImageCropModal({
         if (cancelled) return;
         // เบราว์เซอร์อ่านไฟล์นี้ไม่ออกแม้ผ่านตัวแปลงแล้ว — ถ้าไม่ดักไว้ กรอบครอบรูปจะว่างเปล่าแบบไม่มี error
         // ผู้ใช้กดยืนยันไปได้โดยไม่มีรูปติดไปด้วย · ⚠️ ข้อความต้องชี้ "ฟอร์แมต + วิธีตั้งกล้อง" ห้ามพูดเรื่องขนาดไฟล์
-        toast.error('ไม่สามารถแสดงตัวอย่างรูปนี้ได้ — ไฟล์น่าจะเป็นฟอร์แมตที่เบราว์เซอร์ไม่รองรับ · ตั้งกล้องให้ถ่ายเป็น JPEG แล้วลองใหม่ (Samsung: ตั้งค่ากล้อง → รูปแบบภาพ → ปิด HEIF · iPhone: ตั้งค่า → กล้อง → รูปแบบ → "เข้ากันได้มากที่สุด")');
+        toast.error(tr("ไม่สามารถแสดงตัวอย่างรูปนี้ได้ — ไฟล์น่าจะเป็นฟอร์แมตที่เบราว์เซอร์ไม่รองรับ · ตั้งกล้องให้ถ่ายเป็น JPEG แล้วลองใหม่ (Samsung: ตั้งค่ากล้อง → รูปแบบภาพ → ปิด HEIF · iPhone: ตั้งค่า → กล้อง → รูปแบบ → \"เข้ากันได้มากที่สุด\")"));
         onCancel?.();
       };
       img.src = url;
@@ -164,7 +165,7 @@ export default function ImageCropModal({
       onConfirm(new File([blob], fileName, { type }));
     };
     const asJpeg = () => canvas.toBlob(b => {
-      if (!b) { toast.error('บีบอัดรูปไม่สำเร็จ กรุณาลองใหม่หรือเปลี่ยนรูป'); onCancel?.(); return; }
+      if (!b) { toast.error(tr("บีบอัดรูปไม่สำเร็จ กรุณาลองใหม่หรือเปลี่ยนรูป")); onCancel?.(); return; }
       send(b, 'image/jpeg');
     }, 'image/jpeg', quality);
     if (!webp) return asJpeg();
@@ -194,7 +195,7 @@ export default function ImageCropModal({
         ctx0.drawImage(imgF, 0, 0, canvas.width, canvas.height);
         emit(canvas);
       };
-      imgF.onerror = () => { toast.error('ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ'); onCancel?.(); };
+      imgF.onerror = () => { toast.error(tr("ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ")); onCancel?.(); };
       imgF.src = imgUrl;
       return;
     }
@@ -212,7 +213,7 @@ export default function ImageCropModal({
       emit(canvas);
     };
     img.onerror = () => {
-      toast.error('ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ (เช่น .heic จากกล้อง iPhone) — กรุณาเปลี่ยนรูปเป็น JPG หรือ PNG แล้วลองใหม่');
+      toast.error(tr("ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ (เช่น .heic จากกล้อง iPhone) — กรุณาเปลี่ยนรูปเป็น JPG หรือ PNG แล้วลองใหม่"));
       onCancel?.();
     };
     img.src = imgUrl;
@@ -221,8 +222,8 @@ export default function ImageCropModal({
   if (!file) return null;
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(380px,100%)' }}>
+    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(380px,100%)' }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{title}</div>
         <div
           onPointerDown={useFull ? undefined : onPointerDown}
@@ -235,7 +236,7 @@ export default function ImageCropModal({
           {converting && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--text2)', fontSize: 12, textAlign: 'center', padding: 12 }}>
               <span style={{ fontSize: 22 }}>⏳</span>
-              กำลังแปลงรูปจากกล้อง (HEIC)…<br />ครั้งแรกอาจใช้เวลาสักครู่
+              {tr("กำลังแปลงรูปจากกล้อง")} (HEIC)…<br />{tr("ครั้งแรกอาจใช้เวลาสักครู่")}
             </div>
           )}
           {imgUrl && natural.w > 0 && (
@@ -259,11 +260,11 @@ export default function ImageCropModal({
             ⚠️ วางไว้ "ก่อน" แถบซูม — สลับโหมดแล้วแถบซูมโผล่/หาย ปุ่มที่เพิ่งกดต้องไม่ขยับหนี */}
         {allowFull && !isGif && (
           <div style={{ marginTop: 12 }}>
-            <Segmented size="sm" label="โหมดรูป" value={useFull ? 'full' : 'crop'}
+            <Segmented size="sm" label={tr('โหมดรูป')} value={useFull ? 'full' : 'crop'}
               onChange={v => setUseFull(v === 'full')}
               options={[
-                { value: 'full', label: 'ใช้ทั้งรูป' },
-                { value: 'crop', label: 'ครอบ/ซูม' },
+                { value: 'full', label: tr("ใช้ทั้งรูป") },
+                { value: 'crop', label: tr("ครอบ/ซูม") },
               ]} />
           </div>
         )}
@@ -276,18 +277,18 @@ export default function ImageCropModal({
         )}
         <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginTop: 6 }}>
           {isGif
-            ? '🎞️ รูปขยับ (GIF) จะถูกใช้ทั้งภาพเพื่อคงการเคลื่อนไหว — การ crop/ซูมในกรอบนี้ไม่มีผลกับไฟล์จริง'
+            ? tr("🎞️ รูปขยับ (GIF) จะถูกใช้ทั้งภาพเพื่อคงการเคลื่อนไหว — การ crop/ซูมในกรอบนี้ไม่มีผลกับไฟล์จริง")
             : useFull
-              ? (fullHint || 'เก็บทั้งภาพไว้ ไม่ตัดอะไรทิ้ง')
-              : 'ลากรูปเพื่อขยับตำแหน่ง • เลื่อนแถบเพื่อซูม — กรอบนี้คือพื้นที่จริงที่จะแสดงผล'}
+              ? (fullHint || tr("เก็บทั้งภาพไว้ ไม่ตัดอะไรทิ้ง"))
+              : tr("ลากรูปเพื่อขยับตำแหน่ง • เลื่อนแถบเพื่อซูม — กรอบนี้คือพื้นที่จริงที่จะแสดงผล")}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           {/* type="button" จำเป็น — modal นี้ถูก render อยู่ใน <form> ของหน้า Register/Operator
               ถ้าไม่ระบุ ปุ่มจะเป็น submit โดย default ทำให้ฟอร์มถูกบันทึกทันทีก่อนรูปถูกแนบ (รูปหายเงียบๆ) */}
-          <button type="button" onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>ยกเลิก</button>
+          <button type="button" onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
           <button type="button" onClick={handleConfirm} disabled={!srcFile || converting}
             style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: (!srcFile || converting) ? 'default' : 'pointer', fontSize: 13, opacity: (!srcFile || converting) ? 0.5 : 1 }}>
-            {converting ? 'กำลังแปลง…' : '✓ ใช้รูปนี้'}
+            {converting ? tr('กำลังแปลง…') : tr('✓ ใช้รูปนี้')}
           </button>
         </div>
       </div>

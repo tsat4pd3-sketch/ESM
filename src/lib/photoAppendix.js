@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n.js';
 /**
  * photoAppendix — "ภาคผนวก: รูปหลักฐาน" ต่อท้ายใบพิมพ์ที่ขึ้นทะเบียนเอกสาร (2026-10-13 · คำสั่ง user)
  *
@@ -82,7 +83,7 @@ export const waitImgsScript = (timeoutMs = 8000) => `
  * @returns '' ถ้าไม่มีรูปเลย — ตั้งใจให้ผู้เรียกต่อสตริงได้โดยไม่ต้องเช็คซ้ำ
  */
 export function photoAppendixHtml(entries, {
-  title = 'ภาคผนวก : รูปหลักฐาน', logo = '', code = '', note = '',
+  title = tr("ภาคผนวก : รูปหลักฐาน"), logo = '', code = '', note = '',
   cols = 4, rows = 2, imgH = '62mm',
 } = {}) {
   const list = (entries || []).filter(e => e && e.url);
@@ -93,7 +94,7 @@ export function photoAppendixHtml(entries, {
 
   const cell = (e) => `
     <div class="appx-cell">
-      <div class="appx-cap">${e.no != null ? `No.${esc(e.no)} · ` : ''}${esc(e.label || 'รูป')}${
+      <div class="appx-cap">${e.no != null ? `No.${esc(e.no)} · ` : ''}${esc(e.label || tr("รูป"))}${
         e.sub ? `<br><span>${esc(e.sub)}</span>` : ''}</div>
       <img class="appx-ph" src="${esc(e.url)}" alt="" style="height:${imgH}">
     </div>`;
@@ -103,12 +104,12 @@ export function photoAppendixHtml(entries, {
     <div class="appx-hd">
       <div class="appx-lg">${logo ? `<img src="${logo}" alt="">` : ''}</div>
       <h2>${esc(title)}</h2>
-      <div class="appx-pn">${pages.length > 1 ? `ภาคผนวก ${i + 1}/${pages.length}` : 'เอกสารแนบ'}</div>
+      <div class="appx-pn">${pages.length > 1 ? `${tr("ภาคผนวก")} ${i + 1}/${pages.length}` : tr("เอกสารแนบ")}</div>
     </div>
     <div class="appx-grid" style="grid-template-columns:repeat(${cols},1fr)">
       ${ph.map(cell).join('')}
     </div>
-    <div class="appx-note">${esc(note || 'หน้านี้เป็นเอกสารแนบ ไม่ใช่เนื้อฟอร์ม — เลขฟอร์ม/Rev. ของใบหลักไม่เปลี่ยน')}${
-      code ? ` · อ้างอิงใบ ${esc(code)}` : ''}</div>
+    <div class="appx-note">${esc(note || tr("หน้านี้เป็นเอกสารแนบ ไม่ใช่เนื้อฟอร์ม — เลขฟอร์ม/Rev. ของใบหลักไม่เปลี่ยน"))}${
+      code ? ` ${tr("· อ้างอิงใบ")} ${esc(code)}` : ''}</div>
   </section>`).join('');
 }

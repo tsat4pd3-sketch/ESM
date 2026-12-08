@@ -54,12 +54,14 @@ import { pairAwareTotal, collapseOps } from '../utils/pairTotals';
 import { dtBucketName, buildDtIndex } from '../utils/downtimeCategory';
 import { loadOpInfo, opInfoSync } from '../utils/opItems';
 import { wavg, wLoad, wRun, wProd, isTrialDefect, normOeeTarget, avgOeeTarget, weightedOeeOf, weekOfMonth,
-         buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES } from '../utils/oee';
+         buildCtMap, groupLean, dtMinBySession, ppmOf, SIX_BIG_LOSSES, EIGHT_WASTES, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import { fetchByIds } from '../utils/fetchByIds';
 import { fitOneLine, layoutTable, textHeightIn, lineHeightIn } from './pptxFit';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
+import { tr } from '../utils/i18n.js';
+import { localDateStr } from '../utils/workDate';
 
 /* ── TSG R01 palette (hex ไม่มี # — ตาม pptxgenjs) ── */
 const C = {
@@ -188,17 +190,36 @@ function outputOfSessions(ss, ordersIdx, pairMap) {
   return pairAwareTotal(collapseOps(Object.values(perMat), opInfoSync()), mt => pairMap[mt] || null).produced + nullMat;
 }
 
-/** PPM line-mode: ไม่รวมงานทดลอง (ให้ตรงกับ FTT/PPM ใน /qa และ oee_q ที่ stamp ตอนปิดกะ) */
-function ppmOfSessions(ss, defectsIdx, output) {
+/* ── 🔴🔴 ตัวหารของ PPM ต้องเป็น "ชิ้น" ไม่ใช่ "shot" (แก้ 2026-11-16 · feedback ประชุม 16/11) ──
+   `outputOfSessions` ยุบงานคู่ RH/LH (ปั๊มทีเดียวได้ 2 ชิ้น) เป็น 1 stroke และยุบขั้น OP เข้าพาร์ทจริง
+   = ตัวเลข "Output" ภาพใหญ่ของเด็ค ซึ่ง **เล็กกว่าจำนวนชิ้นจริง** · แต่ของเสียนับเป็นชิ้น
+   ⇒ เอามาเป็นตัวหารของ PPM = ตัวเศษ/ตัวหารคนละหน่วย ⇒ PPM เฟ้อ 1.5–1.8 เท่า **เฉพาะไลน์แม่พิมพ์คู่**
+     (วัดฐานจริง 16/11: HDF1 1,941 → 3,503 · LASER-345 1,900 → 3,410 · HDF2 1,043 → 1,858 ·
+      LASER-789 1,126 → 1,856 · LINE B 600 Ton 21 → 32 — ไลน์ที่ไม่มีคู่ไม่ขยับเลย)
+   🔴 กฎ `pairTotals.js`: **%Q · ยอดผลิต · ของเสีย นับชิ้น ห้ามยุบ · เฉพาะเวลามาตรฐาน %P นับ shot**
+      (KpiMonthly เขียนกฎนี้ไว้ในหัวไฟล์มาตั้งแต่ต้น — ที่นี่พลาดไปที่เดียว)
+   ⇒ ตั้งแต่นี้ `ppmOfSessions` **คิดตัวหารของตัวเอง** จาก `ordersIdx` ห้ามรับ `output` เข้ามาอีก */
+
+/** ยอดผลิต "รายชิ้น" ของชุดกะ — กติกาต่อใบเหมือน `outputOfSessions` แต่ **ไม่ยุบคู่/ไม่ยุบขั้น OP** */
+function goodPiecesOfSessions(ss, ordersIdx) {
+  return rowsOfSessions(ss, ordersIdx).reduce((a, o) => {
+    if (o.status === 'confirmed') return a + (Number(o.qty_ok ?? o.qty) || 0);
+    if (['carry_over', 'imported'].includes(o.status)) return a + (Number(o.qty_actual) || 0);
+    return a;
+  }, 0);
+}
+
+/** PPM line-mode: ไม่รวมงานทดลอง (ให้ตรงกับ FTT/PPM ใน /qa และ oee_q ที่ stamp ตอนปิดกะ)
+ *  สูตร + กฎ "ผลิต 0 = ตอบไม่ได้ (null)" อยู่ที่ `ppmOf` ใน utils/oee.js §7.3 ที่เดียว */
+function ppmOfSessions(ss, defectsIdx, ordersIdx) {
   const ng = rowsOfSessions(ss, defectsIdx).filter(d => !isTrialDefect(d))
     .reduce((a, d) => a + (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0), 0);
-  const base = output + ng;
-  return base > 0 ? Math.round((ng / base) * 1e6) : 0;
+  return ppmOf(ng, goodPiecesOfSessions(ss, ordersIdx));
 }
 
 /** ชั่วโมงหยุดนอกแผน + ประเภทที่หยุดนานสุด + นาทีแยกรายประเภท (ใช้ทำกราฟ DT รายประเภท 12 เดือน) */
 function dtOfSessions(ss, dtIdx) {
-  const unplanned = rowsOfSessions(ss, dtIdx).filter(d => d.dr_downtime_types?.category !== 'planned');
+  const unplanned = rowsOfSessions(ss, dtIdx).filter(d => dtCategoryOf(d) !== 'planned');
   const byType = {};
   // ⚠️ ห้ามตั้งชื่อ `dtIdx` ที่นี่ — ชนกับพารามิเตอร์ `dtIdx` (= ดัชนีรายกะ) ของฟังก์ชันนี้
   const typeIdx = buildDtIndex(unplanned);
@@ -229,14 +250,14 @@ async function loadOeeTargets({ allLineNames }) {
     const data = await loadProductionLines();
     if (!data) throw new Error('โหลดทะเบียนไลน์ไม่สำเร็จ');
     data.forEach(l => { out.lineGroup[l.name] = l.parent_line_name || l.name; });
-  } catch (e) { out.warns.push('อ่านผังไลน์แม่-ลูกไม่ได้ — เส้นเป้าใช้ค่ามาตรฐาน'); }
+  } catch (e) { out.warns.push(tr("อ่านผังไลน์แม่-ลูกไม่ได้ — เส้นเป้าใช้ค่ามาตรฐาน")); }
   try {
     const groups = [...new Set(allLineNames.map(ln => out.lineGroup[ln] || ln))];
     const { data, error } = await supabase.from('oee_targets')
       .select('group_name, target_a, target_p, target_q').in('group_name', groups);
     if (error) throw error;
     (data || []).forEach(r => { out.byGroup[r.group_name] = normOeeTarget(r); out.rawByGroup = { ...(out.rawByGroup || {}), [r.group_name]: r }; });
-  } catch (e) { out.failed = true; out.warns.push('อ่านเป้า OEE ไม่ได้ — ใช้ค่ามาตรฐาน 90/90/99'); }
+  } catch (e) { out.failed = true; out.warns.push(tr("อ่านเป้า OEE ไม่ได้ — ใช้ค่ามาตรฐาน 90/90/99")); }
   out.rawByGroup = out.rawByGroup || {};
   return out;
 }
@@ -263,7 +284,7 @@ async function buildFullExtras({ monthKey, sections, allLineNames, matchNames, t
       .gte('work_date', `${year}-01-01`).lte('work_date', `${year}-12-31`)
       .in('line_name', matchNames)
       .order('work_date').order('id'), 60);
-    if (r.truncated) out.warns.push('ถังเหลือง/แดงเกินเพดานที่ดึงได้ — ตัวเลข Tag Yellow ต่ำกว่าจริง');
+    if (r.truncated) out.warns.push(tr("ถังเหลือง/แดงเกินเพดานที่ดึงได้ — ตัวเลข Tag Yellow ต่ำกว่าจริง"));
     const per = {};
     sections.forEach(sec => {
       const names = new Set([...sec.lines, ...(sec.groups || [])]);
@@ -306,8 +327,8 @@ async function buildFullExtras({ monthKey, sections, allLineNames, matchNames, t
   } catch (e) {
     // 42P01 = ยังไม่ apply migration ถังเหลือง/แดง — ต้องบอกบนสไลด์ ห้ามโชว์เป็น "ไม่มีของเสีย"
     out.warns.push(/42P01|does not exist/i.test(String(e?.message || e))
-      ? 'ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง (quality_bin_records)'
-      : `โหลดถังเหลือง/แดงไม่สำเร็จ: ${e?.message || e}`);
+      ? tr("ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง (quality_bin_records)")
+      : `${tr("โหลดถังเหลือง/แดงไม่สำเร็จ:")} ${e?.message || e}`);
   }
 
   /* ── กำลังคน: สถานี + คนประจำจุด (ว่าง = สถานีที่ไม่มีใครตั้งเป็นจุดประจำ) ──
@@ -317,7 +338,7 @@ async function buildFullExtras({ monthKey, sections, allLineNames, matchNames, t
     // เลือกทั้งโรงงาน = หลายสิบไลน์ × 10-30 สถานี → เข้าใกล้เพดาน 1000 แถว ต้องแบ่งหน้า + มีตัวตัดสินเรียงที่ unique
     const stations = await fetchAll(
       supabase.from('workstations').select('id, line_name, station_name').in('line_name', matchNames).order('id'), 60);
-    if (stations.truncated) out.warns.push('สถานีงานเกินเพดานที่ดึงได้ — ตัวเลขจุดงาน/จุดว่างต่ำกว่าจริง');
+    if (stations.truncated) out.warns.push(tr("สถานีงานเกินเพดานที่ดึงได้ — ตัวเลขจุดงาน/จุดว่างต่ำกว่าจริง"));
     // ⚠️ employee_home_positions ทั้งตารางโตเกิน 1000 แถวได้ (จุดประจำของทั้งโรงงาน) — select เปล่า = ถูกตัดเงียบ
     //    → ดึงเฉพาะ station ที่อยู่ใน scope ผ่าน fetchByIds (chunk + แบ่งหน้า + เช็ค error)
     const stIds = stations.map(st => st.id);
@@ -346,7 +367,7 @@ async function buildFullExtras({ monthKey, sections, allLineNames, matchNames, t
         .sort((a, b) => String(a.station_name || '').localeCompare(String(b.station_name || ''), 'th', { numeric: true }));
       out.manpower[ln] = { stations: sts, vacant: sts.filter(x => !x.worker).length };
     });
-  } catch (e) { out.warns.push(`โหลดผังกำลังคนไม่สำเร็จ: ${e?.message || e}`); }
+  } catch (e) { out.warns.push(`${tr("โหลดผังกำลังคนไม่สำเร็จ:")} ${e?.message || e}`); }
 
   return out;
 }
@@ -379,19 +400,19 @@ async function buildTrendMonths({ monthKeys, sections, allLineNames, perLine = f
       80, // ช่วง 12 เดือน × หลายสิบไลน์ = กะหลายหมื่นแถว — เพดาน 30 หน้าเดิมไม่พอ
     );
     if (!sessions.length) return { series: {}, byLine: null, warn: null };
-    if (sessions.truncated) return { series: {}, byLine: null, warn: 'กะย้อนหลังเกินเพดานที่ดึงได้ — ลดช่วงเดือนหรือลดจำนวนไลน์' };
+    if (sessions.truncated) return { series: {}, byLine: null, warn: tr("กะย้อนหลังเกินเพดานที่ดึงได้ — ลดช่วงเดือนหรือลดจำนวนไลน์") };
     const ids = sessions.map(x => x.id);
     const [dtR, defR, ordR, brkR] = await Promise.all([
-      fetchByIds(ids, c => supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dr_downtime_types(name_th, category)').in('session_id', c)),
+      fetchByIds(ids, c => supabaseDR.from('downtime_logs').select('session_id, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
       fetchByIdsTolerant(ids,
         (sel, c) => supabaseDR.from('defect_logs').select(sel).in('session_id', c),
-        'session_id, qty_ng, qty_suspect, is_trial, dr_defect_types(excl_from_q)',
+        'session_id, qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(excl_from_q)',
         'session_id, qty_ng, qty_suspect'),
       fetchByIds(ids, c => supabaseDR.from('prod_orders').select('session_id, mat_no, qty, qty_ok, qty_actual, status').in('session_id', c)),
       supabaseDR.from('break_policies').select(BREAK_POLICY_COLS).eq('is_active', true),
     ]);
     const err = [dtR, defR, ordR].find(r => r.error)?.error;
-    if (err) return { series: {}, byLine: null, warn: 'โหลดข้อมูลย้อนหลังไม่ครบ' };
+    if (err) return { series: {}, byLine: null, warn: tr("โหลดข้อมูลย้อนหลังไม่ครบ") };
     const downtimes = dtR.rows, defects = defR.rows, orders = ordR.rows;
 
     // pair map (เดือนย้อนหลังอาจมี mat ที่เดือนรายงานไม่มี)
@@ -401,7 +422,7 @@ async function buildTrendMonths({ monthKeys, sections, allLineNames, perLine = f
     for (const ms of chunk(mats, 200)) {
       const { data, error } = await supabaseDR.from('dr_products').select('mat_no, pair_mat_no').in('mat_no', ms);
       // pair map หายไป = ยอด output งานคู่ถูกนับซ้ำ 2 เท่า เทียบเดือนไม่ได้ — ต้องบอก ห้ามเงียบ
-      if (error) { pairWarn = 'โหลดคู่ MAT (pair) ย้อนหลังไม่ครบ — ยอด Output เดือนก่อนอาจสูงกว่าจริง'; break; }
+      if (error) { pairWarn = tr("โหลดคู่ MAT (pair) ย้อนหลังไม่ครบ — ยอด Output เดือนก่อนอาจสูงกว่าจริง"); break; }
       (data || []).forEach(pr => { if (pr.pair_mat_no) pairMap[pr.mat_no] = pr.pair_mat_no; });
     }
     /* 🔴 plannedMin ต้องตัดนาทีที่ทับเวลาพักออกก่อน — มันถูกกันออกจากฐานเวลาไปแล้ว
@@ -422,7 +443,7 @@ async function buildTrendMonths({ monthKeys, sections, allLineNames, perLine = f
       const agg = aggregateSessions(ss, (id) => plannedBySess[id] || 0, (id) => ngBySess[id] || 0);
       const output = outputOfSessions(ss, ordersIdx, pairMap);
       const dt = dtOfSessions(ss, dtIdx);
-      const base = { monthKey: mk, ...agg, output, dtHr: dt.dtHr, topDt: dt.topDt, ppm: ppmOfSessions(ss, defIdx, output) };
+      const base = { monthKey: mk, ...agg, output, dtHr: dt.dtHr, topDt: dt.topDt, ppm: ppmOfSessions(ss, defIdx, ordersIdx) };
       if (!withDetail) return base;
       // ⚠️ shift ว่าง (null) ถูกนับเป็นกะเช้า — ค่าจริงในระบบมีแค่ 'day'/'night' แต่กันไว้ไม่ให้ยอดหาย
       const day = ss.filter(x => x.shift !== 'night');
@@ -454,7 +475,7 @@ async function buildTrendMonths({ monthKeys, sections, allLineNames, perLine = f
     }
     return { series, byLine, warn: pairWarn };
   } catch (e) {
-    return { series: {}, byLine: null, warn: e?.message || 'โหลดข้อมูลย้อนหลังไม่สำเร็จ' };
+    return { series: {}, byLine: null, warn: e?.message || tr("โหลดข้อมูลย้อนหลังไม่สำเร็จ") };
   }
 }
 
@@ -541,7 +562,7 @@ async function buildLeanCost({ sections, sessions, downtimes, defects, orders, m
         uncategorizedMin: Math.round(lossArr.filter(b => !b.key).reduce((a, b) => a + b.min, 0)),
       };
     });
-  } catch (e) { out.warns.push(`คิดความสูญเปล่า/มูลค่าไม่สำเร็จ: ${e?.message || e}`); }
+  } catch (e) { out.warns.push(`${tr("คิดความสูญเปล่า/มูลค่าไม่สำเร็จ:")} ${e?.message || e}`); }
   return out;
 }
 
@@ -574,9 +595,9 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
   //    (เคยเขียน name → query ล้มเงียบทั้งเด็ค DT=0h — ต้นเหตุรายงาน JULY 2026 ว่าง)
   /* ⚠️ `started_at`/`ended_at` ต้องอยู่ทั้ง FULL และ SLIM — `dtMinOutsideBreaks` ตัดช่วงพักไม่ได้
      ถ้าไม่มี `started_at` แล้วคืนค่าดิบเงียบๆ ⇒ ตกลงมา SLIM เมื่อไหร่ ตัวเลขจะหักซ้ำโดยไม่มีใครรู้ */
-  const DT_FULL = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, fix_action, fix_by, followup_result, followup_by, dr_downtime_types(name_th, category, six_big_loss, waste_type)';
-  const DT_SLIM = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, dr_downtime_types(name_th, category)';
-  const DEF_FULL = 'session_id, qty_ng, qty_suspect, description, is_trial, fix_action, fix_by, followup_result, dr_defect_types(name_th, excl_from_q, six_big_loss, waste_type)';
+  const DT_FULL = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, fix_action, fix_by, followup_result, followup_by, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss, waste_type)';
+  const DT_SLIM = 'id, session_id, machine_no, description, duration_min, started_at, ended_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)';
+  const DEF_FULL = 'session_id, qty_ng, qty_suspect, description, is_trial, fix_action, fix_by, followup_result, excl_from_q, dr_defect_types(name_th, excl_from_q, six_big_loss, waste_type)';
   const DEF_SLIM = 'session_id, qty_ng, qty_suspect, description, dr_defect_types(name_th)';
   const [dtRes, defRes, ordRes, brkRes] = await Promise.all([
     fetchByIdsTolerant(sessIds, (sel, c) => supabaseDR.from('downtime_logs').select(sel).in('session_id', c), DT_FULL, DT_SLIM),
@@ -619,9 +640,10 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
   });
 
   /* ── ข้อมูลที่ user ลงในระบบนอกเหนือ downtime/defect — ดึงมาตอบ Issue & Action (best-effort ทุกก้อน) ── */
-  const todayStr = (() => { const dd = new Date(); return `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}`; })();
+  const todayStr = localDateStr();
   let moOpenAll = [], actAll = [], fourMAll = [], impsAll = [];
   try { // ใบซ่อม MO ที่ยังค้าง ณ ตอนสร้างรายงาน (คิวงาน MTN ที่ผู้แจ้ง/ช่างลงไว้)
+    /* cap-ok: เฉพาะใบที่ยังไม่ปิด — วัด 11/11/26 ทั้งโรงงาน 219 ใบ (ทั้งตาราง 1,857) */
     const { data } = await supabaseDR.from('mtn_orders')
       .select('id, mo_no, machine_no, line_name, status, report_at, created_at')
       .in('line_name', matchNames)
@@ -692,7 +714,7 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
   const aggSessions = (ss) => aggregateSessions(ss, plannedMinOf, (id) => ngBySession[id] || 0);
   const outputOf = (ss) => outputOfSessions(ss, ordersIdx, pairMap);
   const dtStats = (ss) => dtOfSessions(ss, dtIdx);
-  const ppmOf = (ss, output) => ppmOfSessions(ss, defIdx, output);
+  const ppmOfSess = (ss) => ppmOfSessions(ss, defIdx, ordersIdx);
   const trialQtyOf = (ss) => { // ของเสียงานทดลอง — โชว์แยก ห้ามหายเงียบ (กฎ §7)
     const ids = new Set(ss.map(s => s.id));
     return defects.filter(d => ids.has(d.session_id) && isTrialDefect(d))
@@ -702,9 +724,9 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
   // ข้อความ "การแก้ไข" ต่อรายการ: หัวหน้างานลงในระบบ (fix_action/followup + ชื่อคนลง) ก่อน → ใบซ่อม MO (root cause + solution) ตาม
   const fixTextOf = (d, mo) => {
     const parts = [];
-    if (d.fix_action) parts.push(`แก้ไข: ${cut(d.fix_action, 70)}${d.fix_by ? ` (${cut(d.fix_by, 18)})` : ''}`);
-    if (d.followup_result) parts.push(`ติดตาม: ${cut(d.followup_result, 50)}${d.followup_by ? ` (${cut(d.followup_by, 18)})` : ''}`);
-    if (mo?.root_cause) parts.push(`สาเหตุ: ${cut(mo.root_cause, 50)}`);
+    if (d.fix_action) parts.push(`${tr("แก้ไข:")} ${cut(d.fix_action, 70)}${d.fix_by ? ` (${cut(d.fix_by, 18)})` : ''}`);
+    if (d.followup_result) parts.push(`${tr("ติดตาม:")} ${cut(d.followup_result, 50)}${d.followup_by ? ` (${cut(d.followup_by, 18)})` : ''}`);
+    if (mo?.root_cause) parts.push(`${tr("สาเหตุ:")} ${cut(mo.root_cause, 50)}`);
     if (mo?.solution) parts.push(`MO${mo.mo_no ? ` ${mo.mo_no}` : ''}: ${cut(mo.solution, 60)}`);
     else if (mo?.mo_no) parts.push(`MO ${mo.mo_no}`);
     return parts.join(' · ');
@@ -747,7 +769,7 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
     defects.filter(d => ids.has(d.session_id)).forEach(d => {
       const qty = (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0);
       if (!qty) return;
-      const k = d.dr_defect_types?.name_th || 'ไม่ระบุประเภท';
+      const k = d.dr_defect_types?.name_th || tr("ไม่ระบุประเภท");
       g[k] = g[k] || { name: k, qty: 0, count: 0, items: [] };
       g[k].qty += qty; g[k].count += 1;
       const s2 = sessById[d.session_id];
@@ -780,7 +802,7 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
       const key = mo.mo_no || `dt${dd.id}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ label: [mo.mo_no, dd.machine_no].filter(Boolean).join(' · ') || 'ใบซ่อม MO', before: mo.before_img, after: mo.after_img });
+      out.push({ label: [mo.mo_no, dd.machine_no].filter(Boolean).join(' · ') || tr("ใบซ่อม MO"), before: mo.before_img, after: mo.after_img });
     });
     return out;
   };
@@ -812,7 +834,7 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
       const ld = dtStats(ls);
       // byTypeMin/outDay/outNight/defGroups ใช้เฉพาะโหมด full (สไลด์เจาะรายไลน์) — คิดจากชุดเดียวกัน ไม่มีคิวรีเพิ่ม
       return {
-        name: ln, ...la, output: lo, dtHr: ld.dtHr, ppm: ppmOf(ls, lo), dtGroups: dtGroupsOf(ld.unplanned),
+        name: ln, ...la, output: lo, dtHr: ld.dtHr, ppm: ppmOfSess(ls), dtGroups: dtGroupsOf(ld.unplanned),
         byTypeMin: ld.byType, defGroups: defGroupsOf(ls),
         outDay: outputOf(ls.filter(x => x.shift !== 'night')),
         outNight: outputOf(ls.filter(x => x.shift === 'night')),
@@ -888,7 +910,7 @@ export async function buildMonthlyReviewData({ monthKey, sections, trendMonths =
     const photoPairs = photoPairsOf(unplanned);
     imps.forEach(i => { if (i.before || i.after) photoPairs.push({ label: `Kaizen: ${i.title}`.slice(0, 40), before: i.before, after: i.after }); });
     return {
-      code: sec.code, groups: sec.groups || [], ...agg, output, dtHr, ppm: ppmOf(ss, output), trialQty: trialQtyOf(ss),
+      code: sec.code, groups: sec.groups || [], ...agg, output, dtHr, ppm: ppmOfSess(ss), trialQty: trialQtyOf(ss),
       lines, dtGroups: dtGroupsOf(unplanned), defGroups: defGroupsOf(ss),
       fixCov: fixCoverage(unplanned), machineTop: machineStatsOf(unplanned),
       moOpen, act, fourM, imps, photoPairs: photoPairs.slice(0, 3),
@@ -1071,21 +1093,21 @@ function issueRowsOf(d, NEXT, trend) {
   const drv = lowestDriver(d);
   if (drv === 'A') {
     rows.push({
-      issue: `Availability ${pct(d.a)} — หยุดนอกแผน ${d.dtHr}h จากเวลารับภาระ ~${d.loadHr ?? '—'}h`,
-      action: d.dtGroups[0] ? `โฟกัส ${d.dtGroups[0].name} (${hr1(d.dtGroups[0].min)}h) เป็นตัวแรกใน ${NEXT}` : `คุมรอบ PM/การรอคอยใน ${NEXT}`,
+      issue: `Availability ${pct(d.a)} ${tr("— หยุดนอกแผน")} ${d.dtHr}${tr("h จากเวลารับภาระ ~")}${d.loadHr ?? '—'}h`,
+      action: d.dtGroups[0] ? `${tr("โฟกัส")} ${d.dtGroups[0].name} (${hr1(d.dtGroups[0].min)}${tr("h) เป็นตัวแรกใน")} ${NEXT}` : `${tr("คุมรอบ PM/การรอคอยใน")} ${NEXT}`,
       status: 'ON GOING',
     });
   } else if (drv === 'P') {
     const lost = lostHrP(d);
     rows.push({
-      issue: `Performance ${pct(d.p)}${lost != null ? ` — เทียบเท่าเวลาหาย ~${lost}h (cycle ช้า/หยุดสั้น)` : ''}`,
-      action: `เก็บ micro-stop รายเครื่อง + เทียบ CT จริงกับมาตรฐานใน ${NEXT}`,
+      issue: `Performance ${pct(d.p)}${lost != null ? ` ${tr("— เทียบเท่าเวลาหาย ~")}${lost}${tr("h (cycle ช้า/หยุดสั้น)")}` : ''}`,
+      action: `${tr("เก็บ micro-stop รายเครื่อง + เทียบ CT จริงกับมาตรฐานใน")} ${NEXT}`,
       status: 'ON GOING',
     });
   } else {
     rows.push({
       issue: `Quality ${pct(d.q)} — PPM ${num(d.ppm)}`,
-      action: d.defGroups[0]?.items?.find(i => i.fix)?.fix || `ทวนมาตรการกับ QA ก่อนปิด ${NEXT}`,
+      action: d.defGroups[0]?.items?.find(i => i.fix)?.fix || `${tr("ทวนมาตรการกับ QA ก่อนปิด")} ${NEXT}`,
       status: 'ON GOING',
     });
   }
@@ -1095,28 +1117,28 @@ function issueRowsOf(d, NEXT, trend) {
   const dtRowOf = (g) => {
     const withFix = g.items.find(it => it.fix);
     // ซ้ำเป็นอันดับ 1 หลายเดือนติด = ข้อมูลที่ห้องประชุมต้องรู้ (มาตรการเดิมยังไม่ได้ผล)
-    const rec = (recN >= 2 && g.name === recTop) ? ` · ซ้ำอันดับ 1 มา ${recN} เดือนติด` : '';
-    const issue = `${g.name} ${hr1(g.min)}h / ${g.count} ครั้ง${rec}`;
+    const rec = (recN >= 2 && g.name === recTop) ? ` ${tr("· ซ้ำอันดับ 1 มา")} ${recN} ${tr("เดือนติด")}` : '';
+    const issue = `${g.name} ${hr1(g.min)}h / ${g.count} ${tr("ครั้ง")}${rec}`;
     return withFix
-      ? { issue, action: `${withFix.fix}${g.fixed > 1 ? ` (+อีก ${g.fixed - 1} รายการลงวิธีแก้แล้ว)` : ''}`, status: g.fixed >= g.count ? 'CLOSED' : 'ON GOING' }
-      : { issue, action: 'ยังไม่ลงวิธีแก้ในระบบ — มอบหมายเจ้าของใน daily meeting', status: 'OPEN' };
+      ? { issue, action: `${withFix.fix}${g.fixed > 1 ? ` ${tr("(+อีก")} ${g.fixed - 1} ${tr("รายการลงวิธีแก้แล้ว)")}` : ''}`, status: g.fixed >= g.count ? 'CLOSED' : 'ON GOING' }
+      : { issue, action: tr("ยังไม่ลงวิธีแก้ในระบบ — มอบหมายเจ้าของใน daily meeting"), status: 'OPEN' };
   };
   if (d.dtGroups[0]) rows.push(dtRowOf(d.dtGroups[0]));
   const chronic = (d.machineTop || []).find(mch => mch.count >= 3);
   if (chronic) {
     rows.push({
-      issue: `${chronic.machine} หยุดซ้ำ ${chronic.count} ครั้ง (${hr1(chronic.min)}h)`,
+      issue: `${chronic.machine} ${tr("หยุดซ้ำ")} ${chronic.count} ${tr("ครั้ง (")}${hr1(chronic.min)}h)`,
       action: chronic.fixes[0]
-        ? `${chronic.fixes[0]}${chronic.fixes.length < chronic.count ? ` — ยังซ้ำ เปิดโปรเจคปรับปรุง (/improvements)` : ''}`
-        : 'ซ้ำหลายครั้งแต่ยังไม่มีวิธีแก้ในระบบ — เปิดโปรเจคปรับปรุง (/improvements)',
+        ? `${chronic.fixes[0]}${chronic.fixes.length < chronic.count ? ` ${tr("— ยังซ้ำ เปิดโปรเจคปรับปรุง (/improvements)")}` : ''}`
+        : tr("ซ้ำหลายครั้งแต่ยังไม่มีวิธีแก้ในระบบ — เปิดโปรเจคปรับปรุง (/improvements)"),
       status: chronic.fixes.length ? 'ON GOING' : 'OPEN',  // มี action แล้วห้ามขึ้น OPEN (ขัดกันเอง)
     });
   }
   const td = d.defGroups[0];
   if (td) {
     rows.push({
-      issue: `${td.name} ${num(td.qty)} ชิ้น / ${td.count} ครั้ง`,
-      action: td.items.find(i => i.fix)?.fix || 'ยังไม่ลงวิธีแก้ในระบบ — QA/ไลน์ตามปิด',
+      issue: `${td.name} ${num(td.qty)} ${tr("ชิ้น /")} ${td.count} ${tr("ครั้ง")}`,
+      action: td.items.find(i => i.fix)?.fix || tr("ยังไม่ลงวิธีแก้ในระบบ — QA/ไลน์ตามปิด"),
       status: td.items.some(i => i.fix) ? 'ON GOING' : 'OPEN',
     });
   }
@@ -1124,8 +1146,8 @@ function issueRowsOf(d, NEXT, trend) {
   if (d.moOpen?.count) {
     const smp = d.moOpen.sample ? ` — ${[d.moOpen.sample.mo_no, d.moOpen.sample.machine_no].filter(Boolean).join(' ')}` : '';
     rows.push({
-      issue: `ใบซ่อม MO ค้าง ${d.moOpen.count} ใบ${d.moOpen.oldestDays != null ? ` (เก่าสุด ${d.moOpen.oldestDays} วัน${smp})` : ''}`,
-      action: d.moOpen.allPending ? 'ยังไม่มีช่างรับงานสักใบ — MTN รับ/จ่ายงานใน daily meeting' : `MTN อัพเดทสถานะ/ปิดใบก่อนประชุม ${NEXT}`,
+      issue: `${tr("ใบซ่อม MO ค้าง")} ${d.moOpen.count} ${tr("ใบ")}${d.moOpen.oldestDays != null ? ` ${tr("(เก่าสุด")} ${d.moOpen.oldestDays} ${tr("วัน")}${smp})` : ''}`,
+      action: d.moOpen.allPending ? tr("ยังไม่มีช่างรับงานสักใบ — MTN รับ/จ่ายงานใน daily meeting") : `${tr("MTN อัพเดทสถานะ/ปิดใบก่อนประชุม")} ${NEXT}`,
       status: d.moOpen.allPending ? 'OPEN' : 'ON GOING',
     });
   }
@@ -1133,16 +1155,16 @@ function issueRowsOf(d, NEXT, trend) {
   if (d.lpa?.nt) {
     const it = d.lpa.items[0];
     rows.push({
-      issue: `LPA พบ N/T ${d.lpa.nt} ข้อ จาก ${d.lpa.audits} ครั้งตรวจ${it ? ` — ${it.q}${it.note ? ` (${it.note})` : ''}` : ''}`,
-      action: 'ยังไม่มีบันทึกการแก้ในระบบ — หัวหน้าไลน์ตามปิด + ทวนใน LPA รอบถัดไป',
+      issue: `${tr("LPA พบ N/T")} ${d.lpa.nt} ${tr("ข้อ จาก")} ${d.lpa.audits} ${tr("ครั้งตรวจ")}${it ? ` — ${it.q}${it.note ? ` (${it.note})` : ''}` : ''}`,
+      action: tr("ยังไม่มีบันทึกการแก้ในระบบ — หัวหน้าไลน์ตามปิด + ทวนใน LPA รอบถัดไป"),
       status: 'OPEN',
     });
   }
   // 🛠 ตรวจ PM/AM พบผิดปกติ (fail/warning) — เครื่องที่ผู้ตรวจติ๊กไม่ผ่านเอง
   if (d.pmFail?.count) {
     rows.push({
-      issue: `ตรวจ PM/AM พบผิดปกติ ${d.pmFail.count} รายการ${d.pmFail.equips.length ? ` (${d.pmFail.equips.join(', ')})` : ''}${d.pmFail.sample ? ` — ${cut(d.pmFail.sample, 50)}` : ''}`,
-      action: 'ออกใบซ่อม MO / แก้ให้จบแล้วตรวจซ้ำ',
+      issue: `${tr("ตรวจ PM/AM พบผิดปกติ")} ${d.pmFail.count} ${tr("รายการ")}${d.pmFail.equips.length ? ` (${d.pmFail.equips.join(', ')})` : ''}${d.pmFail.sample ? ` — ${cut(d.pmFail.sample, 50)}` : ''}`,
+      action: tr("ออกใบซ่อม MO / แก้ให้จบแล้วตรวจซ้ำ"),
       status: 'OPEN',
     });
   }
@@ -1150,16 +1172,16 @@ function issueRowsOf(d, NEXT, trend) {
   if (d.shiftNotes?.count) {
     const last = d.shiftNotes.items[d.shiftNotes.items.length - 1];
     rows.push({
-      issue: `หัวหน้ากะลงหมายเหตุปิดกะ ${d.shiftNotes.count} กะ — «${last?.req || last?.appr || '—'}» (${last?.line || ''} ${String(last?.date || '').slice(5)})`,
-      action: last?.appr ? `SV: ${last.appr}` : 'ทวนสาเหตุในประชุมเช้า + ผูกเป็น action item',
+      issue: `${tr("หัวหน้ากะลงหมายเหตุปิดกะ")} ${d.shiftNotes.count} ${tr("กะ — «")}${last?.req || last?.appr || '—'}» (${last?.line || ''} ${String(last?.date || '').slice(5)})`,
+      action: last?.appr ? `SV: ${last.appr}` : tr("ทวนสาเหตุในประชุมเช้า + ผูกเป็น action item"),
       status: last?.appr ? 'ON GOING' : 'OPEN',
     });
   }
   // action item จากประชุมแถวเช้า — สิ่งที่ทีมรับปากไว้เอง
   if (d.act?.open) {
     rows.push({
-      issue: `Action ประชุมเช้าค้าง ${d.act.open} รายการ${d.act.overdue ? ` (เกินกำหนด ${d.act.overdue})` : ''}`,
-      action: d.act.sample ? `${cut(d.act.sample.problem, 90)}${d.act.sample.assignee ? ` — ผู้รับผิดชอบ: ${d.act.sample.assignee}` : ''}` : `ทวนในประชุมเช้า ${NEXT}`,
+      issue: `${tr("Action ประชุมเช้าค้าง")} ${d.act.open} ${tr("รายการ")}${d.act.overdue ? ` ${tr("(เกินกำหนด")} ${d.act.overdue})` : ''}`,
+      action: d.act.sample ? `${cut(d.act.sample.problem, 90)}${d.act.sample.assignee ? ` ${tr("— ผู้รับผิดชอบ:")} ${d.act.sample.assignee}` : ''}` : `${tr("ทวนในประชุมเช้า")} ${NEXT}`,
       status: d.act.overdue ? 'OPEN' : 'ON GOING',
     });
   }
@@ -1167,16 +1189,16 @@ function issueRowsOf(d, NEXT, trend) {
   if (d.dtGroups[1]) rows.push(dtRowOf(d.dtGroups[1]));
   if (d.fixCov.total && d.fixCov.fixed < d.fixCov.total) {
     rows.push({
-      issue: `ลงวิธีแก้แล้ว ${d.fixCov.fixed}/${d.fixCov.total} รายการหยุดนอกแผน`,
-      action: `ตามเก็บ ${d.fixCov.total - d.fixCov.fixed} รายการค้างก่อนประชุม ${NEXT}`,
+      issue: `${tr("ลงวิธีแก้แล้ว")} ${d.fixCov.fixed}/${d.fixCov.total} ${tr("รายการหยุดนอกแผน")}`,
+      action: `${tr("ตามเก็บ")} ${d.fixCov.total - d.fixCov.fixed} ${tr("รายการค้างก่อนประชุม")} ${NEXT}`,
       status: 'ON GOING',
     });
   }
   // โปรเจค Kaizen ที่เปิดไว้ = action ระยะยาวที่เดินอยู่แล้ว (ข่าวดี — ให้ห้องประชุมเห็นว่ามีเจ้าภาพ)
   if (d.imps?.length) {
     rows.push({
-      issue: `โปรเจคปรับปรุง (Kaizen) กำลังติดตามผล ${d.imps.length} โปรเจค`,
-      action: d.imps.slice(0, 2).map(i => cut(i.title, 60)).filter(Boolean).join(' · ') || 'ดูผลก่อน/หลังใน /improvements',
+      issue: `${tr("โปรเจคปรับปรุง (Kaizen) กำลังติดตามผล")} ${d.imps.length} ${tr("โปรเจค")}`,
+      action: d.imps.slice(0, 2).map(i => cut(i.title, 60)).filter(Boolean).join(' · ') || tr("ดูผลก่อน/หลังใน /improvements"),
       status: 'ON GOING',
     });
   }
@@ -1286,7 +1308,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
     if (heightAt(show, size) > room) {
       while (show.length > 1 && heightAt(show, size) > room) show = show.slice(0, -1);
       const cutN = list.length - show.length;
-      if (cutN > 0 && show.length > 1) show = [...show.slice(0, -1), `${show[show.length - 1]} (+ อีก ${cutN} ประเด็น — ดูในระบบ)`];
+      if (cutN > 0 && show.length > 1) show = [...show.slice(0, -1), `${show[show.length - 1]} ${tr("(+ อีก")} ${cutN} ${tr("ประเด็น — ดูในระบบ)")}`];
     }
     const h = Math.min(room, heightAt(show, size));
     s.addText(show.map((t, i) => T(t, { bullet: { code: '2022' }, breakLine: i < show.length - 1, paraSpaceAfter: 4 })),
@@ -1334,7 +1356,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
      ⇒ A ระบบ 76.0% · A ฐานเวลากะเต็ม 83.5% (≈ Excel 83.93%) — P/Q ตรงกันเกือบเป๊ะ
      ระบบยึดสูตรตำรา (JIPM): เวลารับภาระ = กะ − พัก − หยุดตามแผน · **ต้องเขียนบนสไลด์เสมอ**
      ไม่งั้นห้องประชุมได้ 2 ตัวเลขแล้วเถียงกันโดยไม่มีใครผิด */
-  const OEE_BASE_NOTE = 'นิยาม: A = เวลาเดินจริง ÷ เวลารับภาระ โดย **เวลารับภาระ = เวลากะ − เวลาพัก/ประชุมแถว/5ส − หยุดตามแผน** (สูตร OEE ตำรา JIPM) · ถ้าเทียบกับไฟล์ที่หารด้วย "เวลากะเต็ม" ตัวเลข A จะสูงกว่านี้ราว 6-7 จุด ทั้งที่ downtime ชุดเดียวกัน';
+  const OEE_BASE_NOTE = tr("นิยาม: A = เวลาเดินจริง ÷ เวลารับภาระ โดย **เวลารับภาระ = เวลากะ − เวลาพัก/ประชุมแถว/5ส − หยุดตามแผน** (สูตร OEE ตำรา JIPM) · ถ้าเทียบกับไฟล์ที่หารด้วย \"เวลากะเต็ม\" ตัวเลข A จะสูงกว่านี้ราว 6-7 จุด ทั้งที่ downtime ชุดเดียวกัน");
 
   const NOTE_H = 0.24; // ที่ที่ต้องกันไว้ให้บรรทัดหมายเหตุ 1 บรรทัด (ใช้ตอนตั้ง bottom ของตาราง)
   /* บรรทัดหมายเหตุใต้ตาราง — วางจาก "ก้นตารางจริง"
@@ -1361,17 +1383,17 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
 
   /* 📷 แถบหลักฐาน ก่อน → หลัง (≤3 คู่) — ใช้ทั้งสไลด์ระดับส่วนงานและสไลด์เจาะรายไลน์ */
   const photoStrip = (s, pairs, stripY, cov) => {
-    s.addText(`หลักฐานการแก้ไข ก่อน → หลัง (รูปจากใบซ่อม MO / Kaizen ที่หน้างานแนบ) · countermeasures ${cov.fixed}/${cov.total} รายการ`,
+    s.addText(`${tr("หลักฐานการแก้ไข ก่อน → หลัง (รูปจากใบซ่อม MO / Kaizen ที่หน้างานแนบ) · countermeasures")} ${cov.fixed}/${cov.total} ${tr("รายการ")}`,
       { x: 0.6, y: stripY, w: 12.1, h: 0.26, fontFace: FONT, fontSize: 10.5, bold: true, color: C.green, align: 'left', margin: 0 });
     pairs.slice(0, 3).forEach((p, i) => {
       const px = 0.6 + i * 4.15;
       const py = stripY + 0.3;
       s.addText(cut(p.label, 34), { x: px, y: py, w: 3.9, h: 0.2, fontFace: FONT, fontSize: 9, bold: true, color: C.green, align: 'left', margin: 0 });
       if (p.beforeData) s.addImage({ data: p.beforeData, x: px, y: py + 0.22, w: 1.72, h: 1.02, sizing: { type: 'cover', w: 1.72, h: 1.02 } });
-      else s.addText('ไม่มีรูปก่อน', { x: px, y: py + 0.22, w: 1.72, h: 1.02, fontFace: FONT, fontSize: 8, color: C.grey, align: 'center', valign: 'middle', margin: 0 });
+      else s.addText(tr("ไม่มีรูปก่อน"), { x: px, y: py + 0.22, w: 1.72, h: 1.02, fontFace: FONT, fontSize: 8, color: C.grey, align: 'center', valign: 'middle', margin: 0 });
       s.addText('→', { x: px + 1.74, y: py + 0.22, w: 0.4, h: 1.02, fontFace: FONT, fontSize: 18, bold: true, color: C.orange, align: 'center', valign: 'middle', margin: 0 });
       if (p.afterData) s.addImage({ data: p.afterData, x: px + 2.16, y: py + 0.22, w: 1.72, h: 1.02, sizing: { type: 'cover', w: 1.72, h: 1.02 } });
-      else s.addText('ไม่มีรูปหลัง', { x: px + 2.16, y: py + 0.22, w: 1.72, h: 1.02, fontFace: FONT, fontSize: 8, color: C.grey, align: 'center', valign: 'middle', margin: 0 });
+      else s.addText(tr("ไม่มีรูปหลัง"), { x: px + 2.16, y: py + 0.22, w: 1.72, h: 1.02, fontFace: FONT, fontSize: 8, color: C.grey, align: 'center', valign: 'middle', margin: 0 });
     });
   };
 
@@ -1394,9 +1416,9 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
   /* ที่มาของเป้าต้องอ่านออกบนสไลด์ — 3 กรณีคนละเรื่องกัน ห้ามเขียนรวมเป็นอันเดียว */
   const targetNote = (tg) => {
     if (tg.isDefault || tg.configured === false) return data.targets?.failed
-      ? ' · ⚠ อ่านเป้าจากระบบไม่สำเร็จ ใช้ค่ามาตรฐาน'
-      : ' · ค่ามาตรฐาน ยังไม่ได้ตั้งเป้า';
-    if (tg.missing?.length) return ` · ${tg.missing.map(k => k.toUpperCase()).join('/')} ยังไม่ได้ตั้ง ใช้ค่ามาตรฐานแทน`;
+      ? tr(" · ⚠ อ่านเป้าจากระบบไม่สำเร็จ ใช้ค่ามาตรฐาน")
+      : tr(" · ค่ามาตรฐาน ยังไม่ได้ตั้งเป้า");
+    if (tg.missing?.length) return ` · ${tg.missing.map(k => k.toUpperCase()).join('/')} ${tr("ยังไม่ได้ตั้ง ใช้ค่ามาตรฐานแทน")}`;
     return '';
   };
   /** OEE ของไตรมาส (q=1..4) หรือทั้งปี (q=null) — ถ่วงน้ำหนักด้วยเวลารับภาระ ห้าม mean-of-percentages */
@@ -1418,7 +1440,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
        และหัวเรื่องยังตกบรรทัดเพราะ fitOneLine คำนวณพอดีเป๊ะ ไม่เผื่อกรณีเครื่องปลายทาง
        ไม่มีฟอนต์ Tahoma แล้ว substitute ฟอนต์ที่กว้างกว่า ⇒ ย่นกล่องหัวเรื่อง + วาง FULL DATA ต่อจากก้นจริง */
     s.addText(coverTitle, { x: 0.6, y: 1.66, w: 12.13, h: 0.70, fontFace: FONT, fontSize: fitOneLine(coverTitle, 12.13, 40, 20), bold: true, color: C.green, align: 'center', valign: 'middle', margin: 0 });
-    if (FULL) s.addText(`FULL DATA — เจาะรายไลน์ (${data.depts.reduce((a, d) => a + d.lines.length, 0)} ไลน์) · ${YEAR}`,
+    if (FULL) s.addText(`${tr("FULL DATA — เจาะรายไลน์ (")}${data.depts.reduce((a, d) => a + d.lines.length, 0)} ${tr("ไลน์) ·")} ${YEAR}`,
       { x: 0.6, y: 2.40, w: 12.13, h: 0.28, fontFace: FONT, fontSize: 13, bold: true, color: C.orange, align: 'center', valign: 'middle', margin: 0 });
     const who = [presenter, position].filter(Boolean).join(', ');
     s.addText([
@@ -1427,7 +1449,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
     ], { x: 3.03, y: 2.76, w: 7.27, h: 0.95, fontFace: FONT, fontSize: 18, color: C.green, align: 'center', valign: 'top', margin: 0 });
     s.addText('My Quality Declaration', { x: 5.07, y: 4.33, w: 3.16, h: 0.4, fontFace: FONT, fontSize: 18, bold: true, italic: true, color: C.green, align: 'center', margin: 0 });
     s.addText('“I will not accept, produce and deliver non-quality work”', { x: 2.30, y: 5.10, w: 9.12, h: 0.4, fontFace: FONT, fontSize: 18, color: C.green, align: 'center', margin: 0 });
-    const declTh = '“ผมจะไม่รับ, ไม่ทำและไม่ส่งมอบงานที่ไม่มีคุณภาพ”';
+    const declTh = tr("“ผมจะไม่รับ, ไม่ทำและไม่ส่งมอบงานที่ไม่มีคุณภาพ”");
     s.addText(declTh, { x: 3.78, y: 5.64, w: 5.78, h: 0.4, fontFace: FONT, fontSize: fitOneLine(declTh, 5.7, 18, 11), color: C.green, align: 'center', margin: 0 });
     /* แถบรูปท้ายสไลด์ปก
        ⚠️ 2026-09-08 (user: "ภาพตก"): ใบที่ 4 เคยอยู่ x=12.69 กว้าง 2.02 → ขอบขวา 14.71
@@ -1449,7 +1471,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
     // ชื่อไลน์ในวาระ: ยาวเกิน 6 ไลน์ ให้ย่อเป็น "+อีก N ไลน์" (เลือกทั้งโรงงาน = 26 ไลน์ ไม่งั้นล้นหน้า)
     const lineBrief = (d) => {
       const nm = d.lines.map(l => l.name);
-      return nm.length > 6 ? `${nm.slice(0, 6).join(' / ')} + อีก ${nm.length - 6} ไลน์` : nm.join(' / ');
+      return nm.length > 6 ? `${nm.slice(0, 6).join(' / ')} ${tr("+ อีก")} ${nm.length - 6} ${tr("ไลน์")}` : nm.join(' / ');
     };
     const items = [
       `EXECUTIVE SUMMARY : ${data.depts.map(d => d.code).join(' <> ')} OEE / A / P / Q`,
@@ -1458,8 +1480,8 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       ...data.depts.map(d => {
         const hasLean = (data.lean?.byDept?.[d.code]?.totalMin || 0) > 0;
         return FULL
-          ? `${d.code} REVIEW : Overall → เจาะรายไลน์ ${d.lines.length} ไลน์ (OEE ทั้งปี · Capacity · Downtime · Problem/Action)${hasLean ? ' → Loss Analysis (บาท)' : ''} → Tag Yellow → Man Power → Issue & Action`
-          : `${d.code} REVIEW : Overall → ${lineBrief(d)}${hasLean ? ' → Loss Analysis (บาท)' : ''} → Issue & Action`;
+          ? `${d.code} ${tr("REVIEW : Overall → เจาะรายไลน์")} ${d.lines.length} ${tr("ไลน์ (OEE ทั้งปี · Capacity · Downtime · Problem/Action)")}${hasLean ? tr(" → Loss Analysis (บาท)") : ''} → Tag Yellow → Man Power → Issue & Action`
+          : `${d.code} REVIEW : Overall → ${lineBrief(d)}${hasLean ? tr(" → Loss Analysis (บาท)") : ''} → Issue & Action`;
       }),
       `ISSUE & ACTION SUMMARY : ${NEXT.toUpperCase()} FOCUS`,
     ];
@@ -1546,9 +1568,9 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 10,
       showTitle: false,
     });
-    noteLine(s, `แท่ง = OEE จริง · เส้น = เป้าของกลุ่มไลน์นั้น (A×P×Q ตั้งที่ปุ่ม 🎯 ใน /oee-analytics)`
-      + (nDefault ? ` · ${nDefault} ไลน์ยังไม่ได้ตั้งเป้า ใช้ค่ามาตรฐาน ${pct(normOeeTarget(null).oee)}` : '')
-      + (data.targets?.failed ? ' · ⚠ อ่านเป้าจากระบบไม่สำเร็จ' : ''), 6.34, { size: 9 });
+    noteLine(s, `${tr("แท่ง = OEE จริง · เส้น = เป้าของกลุ่มไลน์นั้น (A×P×Q ตั้งที่ปุ่ม 🎯 ใน /oee-analytics)")}`
+      + (nDefault ? ` · ${nDefault} ${tr("ไลน์ยังไม่ได้ตั้งเป้า ใช้ค่ามาตรฐาน")} ${pct(normOeeTarget(null).oee)}` : '')
+      + (data.targets?.failed ? tr(" · ⚠ อ่านเป้าจากระบบไม่สำเร็จ") : ''), 6.34, { size: 9 });
     footer(s);
   }
 
@@ -1622,10 +1644,10 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       colW: [firstW, labW, ...mks.map(() => monW), dW], leftCols: [1], bottom: SAFE_BOTTOM - NOTE_H,
     });
     // รวมทุกหมายเหตุเป็นบรรทัดเดียว — 2 บรรทัดซ้อนกันคือเหตุที่บรรทัดสรุป (ซึ่งพก ⚠ warn) เคยตกขอบ
-    const misses = data.trend.missing?.length ? ` · เดือนที่ไม่มีกะปิดเลย ตัดออกจากกราฟ: ${data.trend.missing.map(monthShort).join(', ')}` : '';
-    const skipTxt = skipped.length ? ` · ไม่พอที่ในหน้านี้: ${skipped.join(' / ')}` : '';
-    const hidTxt = tt.hidden ? ` · + อีก ${tt.hidden} แถวไม่พอที่` : '';
-    noteLine(s, `ทุกเดือนคำนวณด้วยสูตรเดียวกับเดือนรายงาน (กะที่ปิดแล้วเท่านั้น · DT นับเฉพาะนอกแผน · PPM ไม่รวมงานทดลอง) · Δ เทียบเดือนก่อนหน้าที่มีกะปิดจริงของส่วนงานนั้น${hidTxt}${skipTxt}${misses}${data.trend.warn ? ` · ⚠ ${data.trend.warn}` : ''} — ดูครบใน /oee-analytics แท็บแนวโน้ม`,
+    const misses = data.trend.missing?.length ? ` ${tr("· เดือนที่ไม่มีกะปิดเลย ตัดออกจากกราฟ:")} ${data.trend.missing.map(monthShort).join(', ')}` : '';
+    const skipTxt = skipped.length ? ` ${tr("· ไม่พอที่ในหน้านี้:")} ${skipped.join(' / ')}` : '';
+    const hidTxt = tt.hidden ? ` ${tr("· + อีก")} ${tt.hidden} ${tr("แถวไม่พอที่")}` : '';
+    noteLine(s, `${tr("ทุกเดือนคำนวณด้วยสูตรเดียวกับเดือนรายงาน (กะที่ปิดแล้วเท่านั้น · DT นับเฉพาะนอกแผน · PPM ไม่รวมงานทดลอง) · Δ เทียบเดือนก่อนหน้าที่มีกะปิดจริงของส่วนงานนั้น")}${hidTxt}${skipTxt}${misses}${data.trend.warn ? ` · ⚠ ${data.trend.warn}` : ''} ${tr("— ดูครบใน /oee-analytics แท็บแนวโน้ม")}`,
       tt.bottom + 0.06, { size: 9 });
     footer(s);
   }
@@ -1676,8 +1698,8 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       // รวมเป็นบรรทัดเดียว — 2 บรรทัดซ้อนกันแล้วชนกันที่ก้นสไลด์ (บทเรียนเดียวกับสไลด์ TREND)
       const more5 = rest.length
         ? (page >= MAX_PAGE
-          ? `+ อีก ${rest.length} แถวเกินจำนวนหน้าสูงสุดของสไลด์นี้ — ดูครบใน /oee-analytics · `
-          : `→ อีก ${rest.length} แถวอยู่หน้าถัดไป (ทุกไลน์ที่เลือกอยู่ในเด็คครบ) · `)
+          ? `${tr("+ อีก")} ${rest.length} ${tr("แถวเกินจำนวนหน้าสูงสุดของสไลด์นี้ — ดูครบใน /oee-analytics ·")} `
+          : `${tr("→ อีก")} ${rest.length} ${tr("แถวอยู่หน้าถัดไป (ทุกไลน์ที่เลือกอยู่ในเด็คครบ) ·")} `)
         : '';
       noteLine(s, more5 + OEE_BASE_NOTE, t5.bottom + 0.06, { x: 0.5, w: 12.3, size: 9 });
       footer(s);
@@ -1697,7 +1719,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       const s = newSlide();
       const tgD = deptTarget(d);
       head(s, `${d.code} REVIEW : OVERALL OEE / A / P / Q`,
-        `${d.code} OVERVIEW — เป้า OEE ${pct(tgD.oee)} = A ${tgD.a}% × P ${tgD.p}% × Q ${tgD.q}%${targetNote(tgD)}`);
+        `${d.code} ${tr("OVERVIEW — เป้า OEE")} ${pct(tgD.oee)} = A ${tgD.a}% × P ${tgD.p}% × Q ${tgD.q}%${targetNote(tgD)}`);
       [['OEE', d.oee, tgD.oee], ['A', d.a, tgD.a], ['P', d.p, tgD.p], ['Q', d.q, tgD.q]].forEach(([lb, v, tv], i) => {
         stat(s, 0.6 + i * 3.05, 1.7, pct(v), lb === 'OEE' ? `Overall ${d.code}` : lb === 'A' ? 'Availability' : lb === 'P' ? 'Performance' : 'Quality', 2.9,
           deltaChip(d.code, lb === 'OEE' ? 'oee' : lb.toLowerCase()));
@@ -1705,7 +1727,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
            ⚠️ ต้องอยู่ **ใต้ deltaChip ของ stat() (จบที่ 2.80)** และไม่ชนตารางไลน์ (เริ่ม 2.95)
               → ช่องว่างจริงมีแค่ 0.15" · เคยวางที่ 2.62 แล้วทับ chip 0.18" (harness จับได้) */
         const gap = v == null ? null : Math.round((v - tv) * 10) / 10;
-        const tTxt = `เป้า ${pct(tv)}${gap == null ? '' : ` · ${gap >= 0 ? '▲' : '▼'} ${Math.abs(gap)}`}`;
+        const tTxt = `${tr("เป้า")} ${pct(tv)}${gap == null ? '' : ` · ${gap >= 0 ? '▲' : '▼'} ${Math.abs(gap)}`}`;
         s.addText(tTxt, { x: 0.6 + i * 3.05, y: 2.80, w: 2.9, h: 0.15, fontFace: FONT,
           fontSize: fitOneLine(tTxt, 2.85, 8.5, 6.5), color: gap == null ? C.green : (gap >= 0 ? C.green : C.orange),
           align: 'center', valign: 'top', margin: 0 });
@@ -1718,7 +1740,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
         d.lines.map(l => [l.name, pct(l.oee), pct(l.a), pct(l.p), pct(l.q), num(l.output), num(l.ppm), l.dtHr]),
         { y: 2.95, rowH: 0.36, bottom: 5.6 });
       let yy = tl.bottom + 0.08;
-      if (tl.hidden) yy = noteLine(s, `+ อีก ${tl.hidden} ไลน์ที่ไม่พอในหน้านี้ — ดูครบในสไลด์ OEE BREAKDOWN / หน้า /oee-analytics`, yy, { size: 10 }) + 0.04;
+      if (tl.hidden) yy = noteLine(s, `${tr("+ อีก")} ${tl.hidden} ${tr("ไลน์ที่ไม่พอในหน้านี้ — ดูครบในสไลด์ OEE BREAKDOWN / หน้า /oee-analytics")}`, yy, { size: 10 }) + 0.04;
       bullets(s, deptStory(d, data.trend), 0.6, yy, 12.1, 11.5);
       footer(s);
     }
@@ -1734,7 +1756,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── 1) OEE ทั้งปี: แท่ง A/P/Q + เส้น OEE + เส้นเป้า (เส้นเป้าคือสิ่งที่โหมด focus OEE ไม่มีเลย) ── */
       {
         const s = newSlide();
-        head(s, `OEE : ${l.name}`, `${YEAR} — A / P / Q vs TARGET (เป้า OEE ${pct(tg.oee)} = A ${tg.a}% × P ${tg.p}% × Q ${tg.q}%${targetNote(tg)})`);
+        head(s, `OEE : ${l.name}`, `${YEAR} ${tr("— A / P / Q vs TARGET (เป้า OEE")} ${pct(tg.oee)} = A ${tg.a}% × P ${tg.p}% × Q ${tg.q}%${targetNote(tg)})`);
         s.addChart([
           { type: pres.ChartType.bar, data: [
             { name: 'A', labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'a')) },
@@ -1754,22 +1776,22 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           valGridLine: { style: 'solid', color: C.border, size: 0.5 }, catGridLine: { style: 'none' },
           showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 10, showTitle: false,
         });
-        noteLine(s, `แท่ง = A / P / Q · เส้นทึบ = OEE จริง · เส้นเป้า = A×P×Q ของกลุ่ม «${groupOf(l.name)}» (ตั้งที่ปุ่ม 🎯 ใน /oee-analytics) · เดือนที่ไม่มีกะปิด = ช่องว่าง ไม่ใช่ 0`, 6.32, { size: 9 });
+        noteLine(s, `${tr("แท่ง = A / P / Q · เส้นทึบ = OEE จริง · เส้นเป้า = A×P×Q ของกลุ่ม «")}${groupOf(l.name)}${tr("» (ตั้งที่ปุ่ม 🎯 ใน /oee-analytics) · เดือนที่ไม่มีกะปิด = ช่องว่าง ไม่ใช่ 0")}`, 6.32, { size: 9 });
         footer(s);
       }
 
       /* ── 2) Capacity รายเดือน (กะเช้า/กะดึก) + Downtime แยกประเภททั้งปี (% ของเวลารับภาระ) ── */
       {
         const s = newSlide();
-        head(s, `CAPACITY & DOWNTIME : ${l.name}`, `${YEAR} — ยอดผลิตแยกกะ · เวลาหยุดนอกแผนแยกประเภท`);
-        headline(s, 'CAPACITY (ชิ้น)', 0.5, 1.62, 3.0);
+        head(s, `CAPACITY & DOWNTIME : ${l.name}`, `${YEAR} ${tr("— ยอดผลิตแยกกะ · เวลาหยุดนอกแผนแยกประเภท")}`);
+        headline(s, tr("CAPACITY (ชิ้น)"), 0.5, 1.62, 3.0);
         s.addChart([
           { type: pres.ChartType.bar, data: [
-            { name: 'กะเช้า', labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'outDay')) },
-            { name: 'กะดึก', labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'outNight')) },
+            { name: tr("กะเช้า"), labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'outDay')) },
+            { name: tr("กะดึก"), labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'outNight')) },
           ] },
           { type: pres.ChartType.line, data: [
-            { name: 'รวม', labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'output')) },
+            { name: tr("รวม"), labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'output')) },
           ] },
         ], {
           x: 0.4, y: 2.15, w: 6.1, h: 4.05, chartColors: [C.barOrange, 'F2C9A8', C.green], barGapWidthPct: 40,
@@ -1778,7 +1800,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           valGridLine: { style: 'solid', color: C.border, size: 0.5 }, catGridLine: { style: 'none' },
           showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 9, showTitle: false,
         });
-        headline(s, 'DOWNTIME (% เวลารับภาระ)', 6.9, 1.62, 4.2);
+        headline(s, tr("DOWNTIME (% เวลารับภาระ)"), 6.9, 1.62, 4.2);
         // 6 ประเภทที่กินเวลามากสุดของทั้งปี — เกินนั้นอ่านไม่ออกบนจอประชุม
         const totByType = {};
         rows.forEach(r => Object.entries(r.byType || {}).forEach(([k, v]) => { totByType[k] = (totByType[k] || 0) + v; }));
@@ -1795,21 +1817,21 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
             showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 8, showTitle: false,
           });
         } else {
-          s.addText('ไม่มีการหยุดนอกแผนที่บันทึกไว้ในปีนี้', { x: 6.8, y: 3.8, w: 6.05, h: 0.4, fontFace: FONT, fontSize: 12, color: C.grey, align: 'center', margin: 0 });
+          s.addText(tr("ไม่มีการหยุดนอกแผนที่บันทึกไว้ในปีนี้"), { x: 6.8, y: 3.8, w: 6.05, h: 0.4, fontFace: FONT, fontSize: 12, color: C.grey, align: 'center', margin: 0 });
         }
-        noteLine(s, `Capacity = ยอดผลิตจริงของกะที่ปิดแล้ว (นับงานคู่ LH/RH เป็น 1 คู่/stroke) · Downtime = นาทีหยุดนอกแผน ÷ เวลารับภาระ (เวลากะ − หยุดตามแผน) · โชว์ 6 ประเภทที่กินเวลามากสุดของปี`, 6.28, { size: 9 });
+        noteLine(s, `${tr("Capacity = ยอดผลิตจริงของกะที่ปิดแล้ว (นับงานคู่ LH/RH เป็น 1 คู่/stroke) · Downtime = นาทีหยุดนอกแผน ÷ เวลารับภาระ (เวลากะ − หยุดตามแผน) · โชว์ 6 ประเภทที่กินเวลามากสุดของปี")}`, 6.28, { size: 9 });
         footer(s);
       }
 
       /* ── 3) OEE รายไตรมาส + โดนัท A/P/Q เดือนนี้ + Capacity รายวันของเดือน ── */
       {
         const s = newSlide();
-        head(s, `WEEKLY & ${MON} : ${l.name}`, `OEE รายสัปดาห์ของเดือน · A / P / Q เดือนนี้ · ยอดผลิตรายวัน`);
+        head(s, `WEEKLY & ${MON} : ${l.name}`, `${tr("OEE รายสัปดาห์ของเดือน · A / P / Q เดือนนี้ · ยอดผลิตรายวัน")}`);
         // W1-W4 ของ "เดือนรายงาน" — โครงเดียวกับเด็คที่วิศวกรทำมือ (ไม่ใช่ไตรมาสปฏิทิน)
         const wk = (l.weekly || []).map(w => (w.nSess > 0 ? r1(w.oee) : null));
-        headline(s, `OEE รายสัปดาห์ — ${MON}`, 0.5, 1.62, 3.4);
+        headline(s, `${tr("OEE รายสัปดาห์ —")} ${MON}`, 0.5, 1.62, 3.4);
         s.addChart(pres.ChartType.bar, [{
-          name: 'OEE %', labels: [['W1', 'W2', 'W3', 'W4', `ทั้งเดือน`, 'เป้า']],
+          name: 'OEE %', labels: [['W1', 'W2', 'W3', 'W4', `${tr("ทั้งเดือน")}`, tr("เป้า")]],
           values: [...wk, r1(l.oee), tg.oee],
         }], {
           x: 0.4, y: 2.15, w: 4.3, h: 3.5, barDir: 'col', barGapWidthPct: 45, chartColors: [C.barOrange],
@@ -1824,13 +1846,13 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           showValue: true, dataLabelColor: C.white, dataLabelFontFace: FONT, dataLabelFontSize: 11, dataLabelFormatCode: '0.0"%"',
           showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 10, showTitle: false,
         });
-        headline(s, `ยอดผลิตรายวัน — ${MON}`, 8.6, 1.62, 3.6);
+        headline(s, `${tr("ยอดผลิตรายวัน —")} ${MON}`, 8.6, 1.62, 3.6);
         const daily = l.daily || [];
         if (daily.length) {
           s.addChart([
             { type: pres.ChartType.bar, data: [
-              { name: 'กะเช้า', labels: [daily.map(x => String(x.d))], values: daily.map(x => x.day || 0) },
-              { name: 'กะดึก', labels: [daily.map(x => String(x.d))], values: daily.map(x => x.night || 0) },
+              { name: tr("กะเช้า"), labels: [daily.map(x => String(x.d))], values: daily.map(x => x.day || 0) },
+              { name: tr("กะดึก"), labels: [daily.map(x => String(x.d))], values: daily.map(x => x.night || 0) },
             ] },
           ], {
             x: 8.4, y: 2.15, w: 4.5, h: 3.5, barGrouping: 'stacked', chartColors: [C.barOrange, 'F2C9A8'], barGapWidthPct: 30,
@@ -1840,14 +1862,14 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
             showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 9, showTitle: false,
           });
         }
-        noteLine(s, `W1 = วันที่ 1-7 · W2 = 8-14 · W3 = 15-21 · W4 = 22 ถึงสิ้นเดือน · OEE รายสัปดาห์ถ่วงน้ำหนักด้วยเวลารับภาระ (ห้ามเฉลี่ยเปอร์เซ็นต์ตรงๆ) · สัปดาห์ที่ไม่มีกะปิด = ว่าง · แกนวันคือวันที่มีกะปิดแล้วเท่านั้น`, 5.85, { size: 9 });
+        noteLine(s, `${tr("W1 = วันที่ 1-7 · W2 = 8-14 · W3 = 15-21 · W4 = 22 ถึงสิ้นเดือน · OEE รายสัปดาห์ถ่วงน้ำหนักด้วยเวลารับภาระ (ห้ามเฉลี่ยเปอร์เซ็นต์ตรงๆ) · สัปดาห์ที่ไม่มีกะปิด = ว่าง · แกนวันคือวันที่มีกะปิดแล้วเท่านั้น")}`, 5.85, { size: 9 });
         footer(s);
       }
 
       /* ── 4) PROBLEM / ACTION รายไลน์ + ผลเทียบเดือนก่อน (แบบ "Downtime ลดลง 88.40%" ในเด็คเดิม) ── */
       {
         const s = newSlide();
-        head(s, `PROBLEM & ACTION : ${l.name}`, `${MON} — เวลาหยุดนอกแผน ${l.dtHr}h · ลงวิธีแก้ ${l.fixCov?.fixed ?? 0}/${l.fixCov?.total ?? 0} รายการ`);
+        head(s, `PROBLEM & ACTION : ${l.name}`, `${MON} ${tr("— เวลาหยุดนอกแผน")} ${l.dtHr}${tr("h · ลงวิธีแก้")} ${l.fixCov?.fixed ?? 0}/${l.fixCov?.total ?? 0} ${tr("รายการ")}`);
         const pairs = (l.photoPairs || [])
           .map(pp => ({ ...pp, beforeData: photoUrlMap[pp.before] || null, afterData: photoUrlMap[pp.after] || null }))
           .filter(pp => pp.beforeData || pp.afterData);
@@ -1857,19 +1879,19 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           // เทียบเดือนก่อน: ประเภทเดียวกันหายไป/เพิ่มขึ้นกี่ % — ตัวเลขที่ห้องประชุมถามเสมอว่า "แก้แล้วดีขึ้นจริงไหม"
           const prev = prevMonthMin(rows, g.name);
           const mom = prev == null ? '—'
-            : prev === 0 ? 'เดือนก่อนไม่มี'
+            : prev === 0 ? tr("เดือนก่อนไม่มี")
               : `${g.min <= prev ? '▼' : '▲'} ${Math.abs(Math.round(((g.min - prev) / prev) * 1000) / 10)}%`;
-          return [`${g.name}\n${hr1(g.min)}h / ${g.count} ครั้ง`, detail || '—', `${g.fixed}/${g.count}`,
+          return [`${g.name}\n${hr1(g.min)}h / ${g.count} ${tr("ครั้ง")}`, detail || '—', `${g.fixed}/${g.count}`,
             { t: mom, color: prev == null || prev === 0 ? C.grey : (g.min <= prev ? C.green : C.orange), bold: true }];
         });
-        if (!gr.length) gr.push(['—', 'ไม่มีการหยุดนอกแผนในเดือนนี้', '—', '—']);
-        const tb = tsgTable(s, ['Loss / เวลาสูญเสีย', 'รายละเอียด + การแก้ไข (จากหน้างาน + ใบซ่อม MO)', 'ลงวิธีแก้', 'vs เดือนก่อน'], gr,
+        if (!gr.length) gr.push(['—', tr("ไม่มีการหยุดนอกแผนในเดือนนี้"), '—', '—']);
+        const tb = tsgTable(s, [tr("Loss / เวลาสูญเสีย"), tr("รายละเอียด + การแก้ไข (จากหน้างาน + ใบซ่อม MO)"), tr("ลงวิธีแก้"), tr("vs เดือนก่อน")], gr,
           { y: 1.72, rowH: pairs.length ? 1.15 : 1.4, headRowH: 0.32, colW: [2.3, 7.6, 1.1, 1.3], fontSize: 9.5, leftCols: [1], bottom: pairs.length ? 4.9 : 6.0 });
         const cutG = Math.max(0, (l.dtGroups || []).length - (pairs.length ? 2 : 3)) + tb.hidden;
         let yy = tb.bottom + 0.06;
-        if (cutG) yy = noteLine(s, `+ อีก ${cutG} ประเภทการหยุด — ดูครบใน /oee-analytics`, yy, { size: 9 }) + 0.02;
+        if (cutG) yy = noteLine(s, `${tr("+ อีก")} ${cutG} ${tr("ประเภทการหยุด — ดูครบใน /oee-analytics")}`, yy, { size: 9 }) + 0.02;
         if (pairs.length) photoStrip(s, pairs, Math.min(yy + 0.06, SAFE_BOTTOM - 1.55), l.fixCov || { fixed: 0, total: 0 });
-        else noteLine(s, 'ยังไม่มีรูปหลักฐาน ก่อน→หลัง ของไลน์นี้ในเดือนนี้ — แนบรูปในใบซ่อม MO แล้วจะขึ้นเองอัตโนมัติ', yy, { size: 9.5 });
+        else noteLine(s, tr("ยังไม่มีรูปหลักฐาน ก่อน→หลัง ของไลน์นี้ในเดือนนี้ — แนบรูปในใบซ่อม MO แล้วจะขึ้นเองอัตโนมัติ"), yy, { size: 9.5 });
         footer(s);
       }
     });
@@ -1887,17 +1909,17 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       d.dtGroups.slice(0, nGroups).forEach(g => {
         const detail = g.items.map((it, i) =>
           `(${i + 1}) ${it.date.slice(8, 10)}/${it.date.slice(5, 7)} ${it.machine ? it.machine + ' ' : ''}${it.desc || '-'} (${it.min} min)${it.fix ? `\n     → ${it.fix}` : ''}`).join('\n');
-        rows.push([`${g.name}\n${hr1(g.min)}h / ${g.count} ครั้ง`, detail || '—', `${g.fixed}/${g.count}`]);
+        rows.push([`${g.name}\n${hr1(g.min)}h / ${g.count} ${tr("ครั้ง")}`, detail || '—', `${g.fixed}/${g.count}`]);
       });
       if (!rows.length) rows.push(['—', 'No unplanned downtime recorded this month', '—']);
       // มีแถบรูป = ตารางต้องจบก่อน 4.95 (แถบรูปสูง ~1.55 + หัวข้อ) · ไม่มีรูป = ใช้พื้นที่ถึง 6.0
       const tabBottom = pairs.length ? 4.95 : 6.0;
-      const tLoss = tsgTable(s, ['Loss / เวลาสูญเสีย', 'รายละเอียดปัญหา + การแก้ไข (จากหน้างาน + ใบซ่อม MO)', 'ลงวิธีแก้'], rows,
+      const tLoss = tsgTable(s, [tr("Loss / เวลาสูญเสีย"), tr("รายละเอียดปัญหา + การแก้ไข (จากหน้างาน + ใบซ่อม MO)"), tr("ลงวิธีแก้")], rows,
         { y: 1.72, rowH: pairs.length ? 1.2 : 1.42, headRowH: 0.32, colW: [2.3, 8.9, 1.1], fontSize: 9.5, minFontSize: 8, leftCols: [1], bottom: tabBottom });
       const cov = d.fixCov;
       // นับทั้งกลุ่มที่ถูก slice ทิ้งก่อนเข้าตาราง (nGroups) และแถวที่ layout ตัด — ไม่งั้นบอกไม่ครบ
       const cutDt = Math.max(0, d.dtGroups.length - nGroups) + tLoss.hidden;
-      if (cutDt) noteLine(s, `+ อีก ${cutDt} ประเภทการหยุดที่ไม่พอในหน้านี้ — ดูครบใน /oee-analytics`, tLoss.bottom + 0.04, { size: 9.5, bottom: pairs.length ? tabBottom + 0.24 : SAFE_BOTTOM });
+      if (cutDt) noteLine(s, `${tr("+ อีก")} ${cutDt} ${tr("ประเภทการหยุดที่ไม่พอในหน้านี้ — ดูครบใน /oee-analytics")}`, tLoss.bottom + 0.04, { size: 9.5, bottom: pairs.length ? tabBottom + 0.24 : SAFE_BOTTOM });
       if (pairs.length) {
         // 📷 แถบหลักฐาน ก่อน → หลัง — วางจาก "ก้นตารางจริง" ไม่ใช่ rowH × จำนวนแถว (รูปจะทับตารางเมื่อแถวโตเอง)
         photoStrip(s, pairs, Math.min(tLoss.bottom + (cutDt ? 0.28 : 0.15), SAFE_BOTTOM - 1.55), cov);
@@ -1919,18 +1941,18 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       const rows = d.defGroups.slice(0, DEF_CAP).map(g => {
         // วัน+ไลน์ต้องขึ้นก่อนตัวอาการเสมอ — ไม่งั้นหัวหน้ากลุ่มไล่หาย้อนหลังในระบบไม่เจอว่าเกิดวันไหน
         const detail = g.items.map((it, i) =>
-          `(${i + 1}) ${it.date ? `${it.date.slice(8, 10)}/${it.date.slice(5, 7)} ` : ''}${it.line ? `${it.line} ` : ''}${it.desc || '-'} (${num(it.qty)} ชิ้น)${it.fix ? `\n     → ${it.fix}` : ''}`).join('\n');
-        return [`${g.name}\n${num(g.qty)} ชิ้น / ${g.count} ครั้ง`, detail || '—'];
+          `(${i + 1}) ${it.date ? `${it.date.slice(8, 10)}/${it.date.slice(5, 7)} ` : ''}${it.line ? `${it.line} ` : ''}${it.desc || '-'} (${num(it.qty)} ${tr("ชิ้น)")}${it.fix ? `\n     → ${it.fix}` : ''}`).join('\n');
+        return [`${g.name}\n${num(g.qty)} ${tr("ชิ้น /")} ${g.count} ${tr("ครั้ง")}`, detail || '—'];
       });
       // เดิมวาง bullet ที่ y=6.2 ตายตัว ทั้งที่ตาราง 4 แถว × 1.05 จบที่ 6.24 → ทับกันทุกครั้งที่มี 4 ประเภท
-      const tq = tsgTable(s, ['Defect / จำนวน', 'ตัวอย่างปัญหา + การแก้ไข (จากหน้างาน)'], rows,
+      const tq = tsgTable(s, [tr("Defect / จำนวน"), tr("ตัวอย่างปัญหา + การแก้ไข (จากหน้างาน)")], rows,
         { y: 1.72, rowH: 1.0, headRowH: 0.32, colW: [2.9, 9.4], fontSize: 9.5, leftCols: [1], bottom: 5.9 });
       let yq = tq.bottom + 0.1;
       const cutDef = Math.max(0, d.defGroups.length - DEF_CAP) + tq.hidden;
-      if (cutDef) yq = noteLine(s, `+ อีก ${cutDef} ประเภทของเสียที่ไม่พอในหน้านี้ — ดูครบใน /qa`, yq, { size: 9.5, bottom: 6.2 }) + 0.02;
+      if (cutDef) yq = noteLine(s, `${tr("+ อีก")} ${cutDef} ${tr("ประเภทของเสียที่ไม่พอในหน้านี้ — ดูครบใน /qa")}`, yq, { size: 9.5, bottom: 6.2 }) + 0.02;
       bullets(s, [
         `Quality holds ${pct(d.q)} — verify countermeasures above prevented recurrence before closing in ${NEXT}.`,
-        ...(d.trialQty ? [`🧪 Try-out defects ${num(d.trialQty)} ชิ้น — แสดงในรายการแต่ไม่นับใน PPM ตามกฎ Q (ไลน์ไม่ถูกลงโทษจากงานทดลอง)`] : []),
+        ...(d.trialQty ? [`🧪 Try-out defects ${num(d.trialQty)} ${tr("ชิ้น — แสดงในรายการแต่ไม่นับใน PPM ตามกฎ Q (ไลน์ไม่ถูกลงโทษจากงานทดลอง)")}`] : []),
       ], 0.6, yq, 12.1, 11);
       footer(s);
     }
@@ -1939,20 +1961,20 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── TAG YELLOW / TAG RED — ถังเหลือง 4 สถานะ (quality_bin_records) ── */
       {
         const s = newSlide();
-        head(s, `TAG YELLOW : ${d.code}`, `${YEAR} รายเดือน + ${MON} รายสัปดาห์ — ซ่อมเสร็จภายในวัน · ซ่อมย้อนหลัง · ค้างซ่อม`);
+        head(s, `TAG YELLOW : ${d.code}`, `${YEAR} ${tr("รายเดือน +")} ${MON} ${tr("รายสัปดาห์ — ซ่อมเสร็จภายในวัน · ซ่อมย้อนหลัง · ค้างซ่อม")}`);
         const series = data.full.bins?.[d.code] || null;
         const binWarn = data.full.warns.find(w => /ถังเหลือง|quality_bin/i.test(w));
         if (!series || binWarn) {
-          s.addText(binWarn || 'ไม่มีข้อมูลถังเหลือง/แดงของส่วนงานนี้',
+          s.addText(binWarn || tr("ไม่มีข้อมูลถังเหลือง/แดงของส่วนงานนี้"),
             { x: 0.6, y: 3.2, w: 12.1, h: 0.8, fontFace: FONT, fontSize: 14, bold: true, color: binWarn ? C.orange : C.grey, align: 'center', valign: 'middle', margin: 0 });
-          noteLine(s, 'ลงข้อมูลได้ที่ /qa แท็บ 🟡 ถังเหลือง / 🔴 ถังแดง — ลงแล้วสไลด์นี้ขึ้นเองอัตโนมัติ', 4.1, { size: 10 });
+          noteLine(s, tr("ลงข้อมูลได้ที่ /qa แท็บ 🟡 ถังเหลือง / 🔴 ถังแดง — ลงแล้วสไลด์นี้ขึ้นเองอัตโนมัติ"), 4.1, { size: 10 });
         } else {
           const val = (k) => YM.map((mk, i) => (series[i]?.[k] ?? 0));
-          headline(s, 'รายเดือน (ชิ้น)', 0.5, 1.62, 3.0);
+          headline(s, tr("รายเดือน (ชิ้น)"), 0.5, 1.62, 3.0);
           s.addChart(pres.ChartType.bar, [
-            { name: 'ซ่อมเสร็จภายในวัน', labels: [YM_LABELS], values: val('sameDay') },
-            { name: 'ซ่อมย้อนหลัง', labels: [YM_LABELS], values: val('late') },
-            { name: 'ค้างซ่อม', labels: [YM_LABELS], values: val('pending') },
+            { name: tr("ซ่อมเสร็จภายในวัน"), labels: [YM_LABELS], values: val('sameDay') },
+            { name: tr("ซ่อมย้อนหลัง"), labels: [YM_LABELS], values: val('late') },
+            { name: tr("ค้างซ่อม"), labels: [YM_LABELS], values: val('pending') },
           ], {
             x: 0.4, y: 2.15, w: 7.9, h: 3.6, barDir: 'col', barGrouping: 'stacked', barGapWidthPct: 40,
             chartColors: [C.green, C.amber, C.orange],
@@ -1961,13 +1983,13 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
             valGridLine: { style: 'solid', color: C.border, size: 0.5 }, catGridLine: { style: 'none' },
             showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 9, showTitle: false,
           });
-          headline(s, `รายสัปดาห์ — ${MON} (ชิ้น)`, 8.7, 1.62, 3.6);
+          headline(s, `${tr("รายสัปดาห์ —")} ${MON} ${tr("(ชิ้น)")}`, 8.7, 1.62, 3.6);
           const wRows = data.full.binWeeks?.[d.code] || [1, 2, 3, 4].map(w => ({ w }));
           const WK = [['W1', 'W2', 'W3', 'W4']];
           s.addChart(pres.ChartType.bar, [
-            { name: 'ซ่อมเสร็จภายในวัน', labels: WK, values: wRows.map(r => r.sameDay ?? 0) },
-            { name: 'ซ่อมย้อนหลัง', labels: WK, values: wRows.map(r => r.late ?? 0) },
-            { name: 'ค้างซ่อม', labels: WK, values: wRows.map(r => r.pending ?? 0) },
+            { name: tr("ซ่อมเสร็จภายในวัน"), labels: WK, values: wRows.map(r => r.sameDay ?? 0) },
+            { name: tr("ซ่อมย้อนหลัง"), labels: WK, values: wRows.map(r => r.late ?? 0) },
+            { name: tr("ค้างซ่อม"), labels: WK, values: wRows.map(r => r.pending ?? 0) },
           ], {
             x: 8.5, y: 2.15, w: 4.4, h: 3.6, barDir: 'col', barGrouping: 'stacked', barGapWidthPct: 40,
             chartColors: [C.green, C.amber, C.orange],
@@ -1979,8 +2001,8 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           });
           const cur = series[Number(data.monthKey.split('-')[1]) - 1] || {};
           const yTot = series.reduce((a, r) => ({ w: a.w + (r.waiting || 0), p: a.p + (r.pending || 0), r: a.r + (r.red || 0) }), { w: 0, p: 0, r: 0 });
-          noteLine(s, `${MON}: ลงถังเหลือง ${num(cur.waiting || 0)} ชิ้น — ซ่อมเสร็จภายในวัน ${num(cur.sameDay || 0)} · ซ่อมย้อนหลัง ${num(cur.late || 0)} · ยังค้างซ่อม ${num(cur.pending || 0)} ชิ้น · ถังแดง ${num(cur.red || 0)} ชิ้น` +
-            ` | ทั้งปี ${YEAR}: เหลือง ${num(yTot.w)} ชิ้น (ค้าง ${num(yTot.p)}) · แดง ${num(yTot.r)} ชิ้น — "ค้างซ่อม" คือใบที่ยังไม่ลงวันที่ซ่อมในระบบ · W1 = วันที่ 1-7 · W2 = 8-14 · W3 = 15-21 · W4 = 22 ถึงสิ้นเดือน`,
+          noteLine(s, `${MON}${tr(": ลงถังเหลือง")} ${num(cur.waiting || 0)} ${tr("ชิ้น — ซ่อมเสร็จภายในวัน")} ${num(cur.sameDay || 0)} ${tr("· ซ่อมย้อนหลัง")} ${num(cur.late || 0)} ${tr("· ยังค้างซ่อม")} ${num(cur.pending || 0)} ${tr("ชิ้น · ถังแดง")} ${num(cur.red || 0)} ${tr("ชิ้น")}` +
+            ` ${tr("| ทั้งปี")} ${YEAR}${tr(": เหลือง")} ${num(yTot.w)} ${tr("ชิ้น (ค้าง")} ${num(yTot.p)}${tr(") · แดง")} ${num(yTot.r)} ${tr("ชิ้น — \"ค้างซ่อม\" คือใบที่ยังไม่ลงวันที่ซ่อมในระบบ · W1 = วันที่ 1-7 · W2 = 8-14 · W3 = 15-21 · W4 = 22 ถึงสิ้นเดือน")}`,
             5.9, { size: 9.5 });
         }
         footer(s);
@@ -1997,28 +2019,28 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           .sort((a, b) => String(a.line).localeCompare(String(b.line), 'th', { numeric: true }));
         const totSt = mps.reduce((a, m) => a + m.stations.length, 0);
         const totVac = mps.reduce((a, m) => a + m.vacant, 0);
-        head(s, `MAN POWER : ${d.code}`, `จุดงานประจำ ${num(totSt - totVac)}/${num(totSt)} จุด · ว่าง ${num(totVac)} จุด`);
+        head(s, `MAN POWER : ${d.code}`, `${tr("จุดงานประจำ")} ${num(totSt - totVac)}/${num(totSt)} ${tr("จุด · ว่าง")} ${num(totVac)} ${tr("จุด")}`);
         const mpWarn = data.full.warns.find(w => /ผังกำลังคน/.test(w));
         if (!mps.length) {
-          s.addText(mpWarn || 'ยังไม่ได้ตั้งสถานีงาน (workstations) ของไลน์ในส่วนงานนี้',
+          s.addText(mpWarn || tr("ยังไม่ได้ตั้งสถานีงาน (workstations) ของไลน์ในส่วนงานนี้"),
             { x: 0.6, y: 3.2, w: 12.1, h: 0.8, fontFace: FONT, fontSize: 14, bold: true, color: mpWarn ? C.orange : C.grey, align: 'center', valign: 'middle', margin: 0 });
-          noteLine(s, 'ตั้งสถานี + ลากคนลงจุดประจำได้ที่ /management แล้วสไลด์นี้ขึ้นเองอัตโนมัติ', 4.1, { size: 10 });
+          noteLine(s, tr("ตั้งสถานี + ลากคนลงจุดประจำได้ที่ /management แล้วสไลด์นี้ขึ้นเองอัตโนมัติ"), 4.1, { size: 10 });
         } else {
-          stat(s, 0.6, 1.66, num(totSt), 'จุดงานทั้งหมด', 2.9);
-          stat(s, 3.65, 1.66, num(totSt - totVac), 'มีคนประจำ', 2.9);
-          stat(s, 6.70, 1.66, num(totVac), '⚠ ว่าง (ไม่มีคนประจำ)', 2.9);
-          stat(s, 9.75, 1.66, totSt ? `${Math.round(((totSt - totVac) / totSt) * 100)}%` : '—', 'ความครบของจุดงาน', 2.9);
+          stat(s, 0.6, 1.66, num(totSt), tr("จุดงานทั้งหมด"), 2.9);
+          stat(s, 3.65, 1.66, num(totSt - totVac), tr("มีคนประจำ"), 2.9);
+          stat(s, 6.70, 1.66, num(totVac), tr("⚠ ว่าง (ไม่มีคนประจำ)"), 2.9);
+          stat(s, 9.75, 1.66, totSt ? `${Math.round(((totSt - totVac) / totSt) * 100)}%` : '—', tr("ความครบของจุดงาน"), 2.9);
           const rows = mps.map(m => [
             m.line, num(m.stations.length), num(m.stations.length - m.vacant),
             { t: num(m.vacant), color: m.vacant ? C.orange : C.green, bold: true },
-            cut(m.stations.filter(x => !x.worker).map(x => x.station_name || '—').join(' · ') || 'ครบทุกจุด', 120),
+            cut(m.stations.filter(x => !x.worker).map(x => x.station_name || '—').join(' · ') || tr("ครบทุกจุด"), 120),
           ]);
-          const tm = tsgTable(s, ['ไลน์', 'จุดงาน', 'มีคนประจำ', 'ว่าง', 'จุดที่ยังว่าง'], rows,
+          const tm = tsgTable(s, [tr("ไลน์"), tr("จุดงาน"), tr("มีคนประจำ"), tr("ว่าง"), tr("จุดที่ยังว่าง")], rows,
             { y: 2.95, rowH: 0.36, colW: [2.6, 1.2, 1.4, 1.0, 6.1], fontSize: 10.5, leftCols: [4], bottom: SAFE_BOTTOM - 0.5 });
           let ym = tm.bottom + 0.08;
-          if (tm.hidden) ym = noteLine(s, `+ อีก ${tm.hidden} ไลน์ — ดูครบที่ /management`, ym, { size: 9.5 }) + 0.02;
+          if (tm.hidden) ym = noteLine(s, `${tr("+ อีก")} ${tm.hidden} ${tr("ไลน์ — ดูครบที่ /management")}`, ym, { size: 9.5 }) + 0.02;
           noteLine(s, '"ว่าง" = สถานีที่ไม่มีพนักงานตั้งเป็นจุดประจำ (employee_home_positions) — ไม่ได้แปลว่าวันนั้นไม่มีคนยืน · ' +
-            `⚠ ข้อมูลนี้เป็นสถานะ ณ วันที่สร้างเด็ค ไม่ใช่ ณ ${MON} (จุดประจำไม่มีประวัติย้อนหลัง) · ผังเต็มพร้อมรูปคนดูได้ที่ /management`, ym, { size: 9.5 });
+            `${tr("⚠ ข้อมูลนี้เป็นสถานะ ณ วันที่สร้างเด็ค ไม่ใช่ ณ")} ${MON} ${tr("(จุดประจำไม่มีประวัติย้อนหลัง) · ผังเต็มพร้อมรูปคนดูได้ที่ /management")}`, ym, { size: 9.5 });
         }
         footer(s);
       }
@@ -2030,41 +2052,41 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       const LN = data.lean?.byDept?.[d.code];
       if (LN && LN.totalMin > 0) {
         const s = newSlide();
-        head(s, `LOSS ANALYSIS : ${d.code}`, `${MON} — 6 Big Losses (TPM) · 8 Wastes (Lean) · แปลงเวลาที่เสียเป็นเงิน`);
-        stat(s, 0.6, 1.62, `${num(Math.round(LN.totalMin))} น.`, 'เวลาสูญเปล่ารวม (นอกแผน)', 2.9);
-        stat(s, 3.65, 1.62, LN.baht != null ? `${num(LN.baht)} ฿` : '—', LN.baht != null ? 'คิดเป็นเงิน' : 'ยังตีเป็นเงินไม่ได้', 2.9);
+        head(s, `LOSS ANALYSIS : ${d.code}`, `${MON} ${tr("— 6 Big Losses (TPM) · 8 Wastes (Lean) · แปลงเวลาที่เสียเป็นเงิน")}`);
+        stat(s, 0.6, 1.62, `${num(Math.round(LN.totalMin))} ${tr("น.")}`, tr("เวลาสูญเปล่ารวม (นอกแผน)"), 2.9);
+        stat(s, 3.65, 1.62, LN.baht != null ? `${num(LN.baht)} ${tr("฿")}` : '—', LN.baht != null ? tr("คิดเป็นเงิน") : tr("ยังตีเป็นเงินไม่ได้"), 2.9);
         const topL = LN.losses.find(b => b.key);
         stat(s, 6.70, 1.62, topL ? `${Math.round((topL.min / LN.totalMin) * 100)}%` : '—',
-          topL ? cut(topL.meta?.label || topL.key, 26) : 'ไม่มีข้อมูล', 2.9);
-        stat(s, 9.75, 1.62, num(LN.uncategorizedMin), '⚠ ยังไม่จัดหมวด (นาที)', 2.9);
+          topL ? cut(topL.meta?.label || topL.key, 26) : tr("ไม่มีข้อมูล"), 2.9);
+        stat(s, 9.75, 1.62, num(LN.uncategorizedMin), tr("⚠ ยังไม่จัดหมวด (นาที)"), 2.9);
 
         headline(s, '6 BIG LOSSES (TPM)', 0.5, 2.62, 3.2);
         const lossRows = LN.losses.slice(0, 6).map(b => [
-          `${b.meta?.icon || '❓'} ${b.meta?.label || 'ยังไม่จัดหมวด'}`,
+          `${b.meta?.icon || '❓'} ${b.meta?.label || tr("ยังไม่จัดหมวด")}`,
           b.meta?.oee ? { t: b.meta.oee, color: C.orange, bold: true } : { t: '—', color: C.grey },
           num(b.min), num(b.count),
-          b.baht ? `${num(b.baht)} ฿` : '—',
-          cut(b.types.map(t => `${t.name} ${num(t.min)}น.`).join(' · '), 70),
+          b.baht ? `${num(b.baht)} ${tr("฿")}` : '—',
+          cut(b.types.map(t => `${t.name} ${num(t.min)}${tr("น.")}`).join(' · '), 70),
         ]);
-        const tL = tsgTable(s, ['ประเภทความสูญเปล่า', 'กระทบ', 'นาที', 'ครั้ง', 'บาท', 'ตัวที่กินเวลามากสุดในหมวด'], lossRows,
+        const tL = tsgTable(s, [tr("ประเภทความสูญเปล่า"), tr("กระทบ"), tr("นาที"), tr("ครั้ง"), tr("บาท"), tr("ตัวที่กินเวลามากสุดในหมวด")], lossRows,
           { y: 3.16, rowH: 0.34, headRowH: 0.32, colW: [2.9, 0.8, 0.9, 0.8, 1.5, 5.4], fontSize: 10, leftCols: [5], bottom: 5.0 });
 
         headline(s, '8 WASTES (Lean)', 0.5, tL.bottom + 0.12, 3.2);
         const wasteRows = LN.wastes.slice(0, 4).map(b => [
-          `${b.meta?.icon || '❓'} ${b.meta?.label || 'ยังไม่จัดหมวด'}`,
-          num(b.min), num(b.count), b.baht ? `${num(b.baht)} ฿` : '—',
-          cut(b.types.map(t => `${t.name} ${num(t.min)}น.`).join(' · '), 80),
+          `${b.meta?.icon || '❓'} ${b.meta?.label || tr("ยังไม่จัดหมวด")}`,
+          num(b.min), num(b.count), b.baht ? `${num(b.baht)} ${tr("฿")}` : '—',
+          cut(b.types.map(t => `${t.name} ${num(t.min)}${tr("น.")}`).join(' · '), 80),
         ]);
-        const tW = tsgTable(s, ['ประเภทความสูญเปล่า (Lean)', 'นาที', 'ครั้ง', 'บาท', 'ตัวที่กินเวลามากสุดในหมวด'],
-          wasteRows.length ? wasteRows : [['ยังไม่ได้จัดหมวด Lean ให้ประเภท Downtime/ของเสีย', '—', '—', '—', 'ตั้งได้ที่ Daily Report → ⚙️ ตั้งค่า → ประเภท Downtime']],
+        const tW = tsgTable(s, [tr("ประเภทความสูญเปล่า (Lean)"), tr("นาที"), tr("ครั้ง"), tr("บาท"), tr("ตัวที่กินเวลามากสุดในหมวด")],
+          wasteRows.length ? wasteRows : [[tr("ยังไม่ได้จัดหมวด Lean ให้ประเภท Downtime/ของเสีย"), '—', '—', '—', tr("ตั้งได้ที่ Daily Report → ⚙️ ตั้งค่า → ประเภท Downtime")]],
           { y: tL.bottom + 0.66, rowH: 0.34, headRowH: 0.32, colW: [3.7, 0.9, 0.8, 1.5, 5.4], fontSize: 10, leftCols: [4], bottom: SAFE_BOTTOM - 0.28 });
 
         // ที่มาของเงิน + สิ่งที่ตีเป็นเงินไม่ได้ ต้องบอกเสมอ (ห้ามโชว์ยอดบาทลอยๆ)
         const priceNote = LN.baht == null
-          ? `⚠ ยังตีเป็นเงินไม่ได้ — ไลน์ในส่วนงานนี้ยังไม่ได้ตั้ง cost center หรือ activity rate (ตั้งที่ /org-setup → 💰 Activity Rate)`
-          : `เงิน = นาทีที่เสีย × activity rate ของ cost center **รายไลน์** (${data.lean.rateComps.map(k => k.toUpperCase()).join('+')}) แล้วบวกกัน — ไม่ได้ใช้ rate เดียวคูณทั้งส่วนงาน` +
-            (LN.minUnpriced > 0 ? ` · ⚠ อีก ${num(LN.minUnpriced)} นาที ตีเป็นเงินไม่ได้ (ยังไม่มี rate: ${cut(LN.linesNoRate.join(', '), 60)})` : '');
-        noteLine(s, `${priceNote} · ของเสียถูกแปลงเป็นนาทีด้วย CT ของกะนั้นก่อน · นับเฉพาะหยุดนอกแผน${LN.uncategorizedMin > 0 ? ` · "ยังไม่จัดหมวด" ${num(LN.uncategorizedMin)} นาที = ประเภทที่ยังไม่ผูก 6 Big Loss` : ''}`,
+          ? `${tr("⚠ ยังตีเป็นเงินไม่ได้ — ไลน์ในส่วนงานนี้ยังไม่ได้ตั้ง cost center หรือ activity rate (ตั้งที่ /org-setup → 💰 Activity Rate)")}`
+          : `${tr("เงิน = นาทีที่เสีย × activity rate ของ cost center **รายไลน์** (")}${data.lean.rateComps.map(k => k.toUpperCase()).join('+')}${tr(") แล้วบวกกัน — ไม่ได้ใช้ rate เดียวคูณทั้งส่วนงาน")}` +
+            (LN.minUnpriced > 0 ? ` ${tr("· ⚠ อีก")} ${num(LN.minUnpriced)} ${tr("นาที ตีเป็นเงินไม่ได้ (ยังไม่มี rate:")} ${cut(LN.linesNoRate.join(', '), 60)})` : '');
+        noteLine(s, `${priceNote} ${tr("· ของเสียถูกแปลงเป็นนาทีด้วย CT ของกะนั้นก่อน · นับเฉพาะหยุดนอกแผน")}${LN.uncategorizedMin > 0 ? ` ${tr("· \"ยังไม่จัดหมวด\"")} ${num(LN.uncategorizedMin)} ${tr("นาที = ประเภทที่ยังไม่ผูก 6 Big Loss")}` : ''}`,
           tW.bottom + 0.06, { size: 9 });
         footer(s);
       }
@@ -2081,10 +2103,10 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       const rows = allRows.slice(0, 9).map(rw => [
         rw.issue, cut(rw.action, 150), STATUS_CELL[rw.status] || rw.status,
       ]);
-      const ti = tsgTable(s, ['Issue (จากการวิเคราะห์ข้อมูล)', 'Action (จากหน้างาน + MO + ประชุมเช้า + Kaizen)', 'Status'], rows,
+      const ti = tsgTable(s, [tr("Issue (จากการวิเคราะห์ข้อมูล)"), tr("Action (จากหน้างาน + MO + ประชุมเช้า + Kaizen)"), 'Status'], rows,
         { y: 1.72, rowH: 0.5, headRowH: 0.32, colW: [4.6, 6.5, 1.2], fontSize: 9.5, leftCols: [1], bottom: SAFE_BOTTOM - 0.3 });
       const restN = allRows.length - (rows.length - ti.hidden);
-      noteLine(s, `Issue คำนวณจากบันทึกจริงทั้งเดือน · Action คือข้อความที่หัวหน้างาน/ช่างลงในระบบ — แถว OPEN = ยังไม่มีใครลงวิธีแก้ ต้องมอบหมายในที่ประชุมนี้${restN > 0 ? ` · + อีก ${restN} ประเด็นดูในระบบ` : ''}`,
+      noteLine(s, `${tr("Issue คำนวณจากบันทึกจริงทั้งเดือน · Action คือข้อความที่หัวหน้างาน/ช่างลงในระบบ — แถว OPEN = ยังไม่มีใครลงวิธีแก้ ต้องมอบหมายในที่ประชุมนี้")}${restN > 0 ? ` ${tr("· + อีก")} ${restN} ${tr("ประเด็นดูในระบบ")}` : ''}`,
         ti.bottom + 0.1, { size: 10 });
       footer(s);
     }
@@ -2100,7 +2122,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       allGroups[g.name].min += g.min; allGroups[g.name].count += g.count;
     }));
     const top = Object.values(allGroups).sort((a, b) => b.min - a.min).slice(0, 3);
-    top.forEach((g, i) => stat(s, 0.6 + i * 4.1, 1.62, `${hr1(g.min)}h`, `${g.name} (${g.count} ครั้ง)`, 3.9));
+    top.forEach((g, i) => stat(s, 0.6 + i * 4.1, 1.62, `${hr1(g.min)}h`, `${g.name} (${g.count} ${tr("ครั้ง)")}`, 3.9));
     // แถวสรุป: หยิบ 2 issue แรกของแต่ละส่วนงาน (lever + top DT) — เกิน 8 แถวตัด แล้วชี้ไปสไลด์รายส่วน
     const sumAll = data.depts.flatMap(d => issueRowsOf(d, NEXT, data.trend).slice(0, 2).map(rw => [
       d.code, rw.issue, cut(rw.action, 120), STATUS_CELL[rw.status] || rw.status,
@@ -2110,7 +2132,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       { y: 2.78, rowH: 0.5, headRowH: 0.3, colW: [0.9, 4.7, 5.5, 1.2], fontSize: 9.5, leftCols: [1, 2], bottom: 5.9 });
     const hiddenSum = sumAll.length - (Math.min(CAP, sumAll.length) - ts.hidden);
     let ys = ts.bottom + 0.1;
-    if (hiddenSum > 0) ys = noteLine(s, `+ อีก ${hiddenSum} ประเด็นของส่วนงานอื่น — ดูสไลด์ ISSUE & ACTION ของแต่ละส่วนงาน`, ys, { size: 10 }) + 0.02;
+    if (hiddenSum > 0) ys = noteLine(s, `${tr("+ อีก")} ${hiddenSum} ${tr("ประเด็นของส่วนงานอื่น — ดูสไลด์ ISSUE & ACTION ของแต่ละส่วนงาน")}`, ys, { size: 10 }) + 0.02;
     const worstLine = data.depts.flatMap(d => d.lines).sort((a, b) => (a.oee ?? 0) - (b.oee ?? 0))[0];
     // 🎯 จุดขาย: ทั้งเด็คตอบจากข้อมูลกลางชุดเดียว — บันทึกหน้างานครั้งเดียว ไหลถึงห้องประชุมเอง
     const claim = 'All issues & actions in this deck are answered from ESM centralized shopfloor records — downtime · countermeasures · MO work orders · defects · morning-meeting actions · 4M changing points · kaizen projects · shift-close notes · LPA audits · PM/AM inspections — entered once at the line, no manual collation.';

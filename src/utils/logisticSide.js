@@ -84,8 +84,6 @@ export const UNKNOWN_SIDE = {
 };
 
 export const sideMeta = (key) => SIDES.find(s => s.key === key) || (key === 'unknown' ? UNKNOWN_SIDE : null);
-export const sideLabel = (key) => sideMeta(key)?.label || UNKNOWN_SIDE.label;
-export const sideColor = (key) => sideMeta(key)?.color || UNKNOWN_SIDE.color;
 
 /**
  * mat → ฝั่ง  ('inbound' | 'outbound' | null)

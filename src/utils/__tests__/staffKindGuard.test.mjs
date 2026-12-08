@@ -23,7 +23,12 @@ const ROOT = new URL('../../../', import.meta.url).pathname;
 
 /** จอที่ "นับคน" — ทุก query `employees` ที่ดึง**รายชื่อ**ต้องผ่าน onlyDirectStaff() */
 const COUNTING_SCREENS = {
-  'src/pages/Report.jsx':           'รายงานเข้างาน / OT / สกิล',
+  /* หน้า /report แยกแท็บเป็นไฟล์ใน src/pages/report/ (refactor รอบ D · 04/12) — ทุกไฟล์ที่ดึง employees */
+  'src/pages/report/PerEmployeeTab.jsx':    'รายงานเข้างานรายบุคคล',
+  'src/pages/report/SkillMatrixTab.jsx':    'Skill Matrix',
+  'src/pages/report/SkillAllowanceTab.jsx': 'ค่าฝีมือ / OT',
+  'src/pages/report/AttendanceFormTab.jsx': 'ใบบันทึกการมาทำงาน',
+  'src/pages/report/MultiSkillFormTab.jsx': 'Multi-Skill Form',
   'src/pages/WorkforceInsight.jsx': 'กำลังคนรายวัน / เปลี่ยนจุดงาน / turnover',
 };
 
@@ -54,15 +59,15 @@ const ALLOW = [
      (ดูบล็อก "ถอดออก 14/10" ข้างบน) — ไม่ต้องยกเว้นรายบรรทัดอีก
 
      Report.jsx มี **2 แกนในไฟล์เดียว** — แท็บสกิล/กำลังคนยังกรอง · แท็บรายบุคคล (มาทำงาน/OT) ห้ามกรอง */
-  { file: 'src/pages/Report.jsx', match: "select('id, name, employee_id_code, section, department, team, staff_kind')",
+  { file: 'src/pages/report/PerEmployeeTab.jsx', match: "select('id, name, employee_id_code, section, department, team, staff_kind')",
     why: 'แท็บ "รายบุคคล" = ประวัติการมาทำงานของคนคนนั้น — ใครเช็คชื่อได้ต้องเปิดดูเดือนของเขาได้ '
        + 'กรอง = ช่าง/ธุรการที่เช็คชื่อทุกวัน เปิดประวัติไม่ได้เลย (Office PD4 6 คน เช็คชื่อ 28/28 วัน)' },
   /* 28/10 — คิวรี "ใครเป็นหัวหน้างานของไลน์นี้" ไม่ใช่การนับคน (ดูหัวข้อใน utils/lineHeads.js) */
-  { file: 'src/pages/Report.jsx', match: "select('id, name, position, team, line_id')",
+  { file: 'src/pages/report/SkillAllowanceTab.jsx', match: "select('id, name, position, team, line_id')",
     why: 'ถามว่า "หัวหน้างานของไลน์นี้คือใคร" ไม่ได้นับกำลังคน — และตัวสำรองคือ **หัวหน้าแผนก** '
        + 'ซึ่ง staff_kind=support ⇒ กรองแล้วไลน์ที่ไม่มีหัวหน้าไลน์ (GOR/LWR BAR/HYDROFORM) จะไม่เหลือใครเลย '
        + 'ชั้นตำแหน่งตัดสินที่ lineHeadsOf() ที่เดียว (HEAD_LEVELS) ห้ามกรองซ้ำฝั่งคิวรี' },
-  { file: 'src/pages/Report.jsx', match: 'department, team, line_id, staff_kind',
+  { file: 'src/pages/report/AttendanceFormTab.jsx', match: 'department, team, line_id, staff_kind',
     why: 'รายงาน OT รายบุคคล = ชั่วโมง OT ที่ต้องจ่ายเงินจริงของคนคนนั้น '
        + 'กรองสายสนับสนุน/ช่างออก = OT ของเขาหายจากรายงานเงียบๆ (แกนกำลังคนกรองที่แท็บสกิลแทน)' },
 ];
@@ -237,14 +242,19 @@ test('🛡️ onlyShopfloorStaff (server) ต้องตัดชุดเด�
 test('🗂️ /manpower-board (ผังองค์กร) ห้ามกรอง staff_kind — ต้องเห็นครบทุกชั้น', () => {
   /* คอมเมนต์ในไฟล์อธิบายกฎนี้เอง (มีคำว่า staff_kind) ⇒ ต้องลอกคอมเมนต์ออกก่อนสแกน
      แทนที่ด้วยบรรทัดว่างเพื่อให้เลขบรรทัดที่รายงานยังตรงกับไฟล์จริง */
-  const raw = readFileSync(join(ROOT, 'src/pages/ManpowerBoard.jsx'), 'utf8');
-  const src = raw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-                 .replace(/^\s*\/\/.*$/gm, '');
+  /* 07/12 แตกไฟล์แล้ว ⇒ ตรวจหน้าแม่ + ทุกไฟล์ใน src/pages/manpowerBoard/ */
+  const files = ['src/pages/ManpowerBoard.jsx', ...readdirSync(join(ROOT, 'src/pages/manpowerBoard'))
+    .filter(f => /\.jsx?$/.test(f)).sort().map(f => `src/pages/manpowerBoard/${f}`)];
   const bad = [];
-  src.split('\n').forEach((l, i) => {
-    if (/onlyShopfloorStaff\(|onlyDirectStaff\(|withoutSupportStaff\(|staff_kind/.test(l)
-        && !/EMP_COLS\s*=/.test(l)) bad.push(`ManpowerBoard.jsx:${i + 1} — ${l.trim().slice(0, 90)}`);
-  });
+  for (const f of files) {
+    const raw = readFileSync(join(ROOT, f), 'utf8');
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+                   .replace(/^\s*\/\/.*$/gm, '');
+    src.split('\n').forEach((l, i) => {
+      if (/onlyShopfloorStaff\(|onlyDirectStaff\(|withoutSupportStaff\(|staff_kind/.test(l)
+          && !/EMP_COLS\s*=/.test(l)) bad.push(`${f.replace('src/pages/', '')}:${i + 1} — ${l.trim().slice(0, 90)}`);
+    });
+  }
   assert.deepEqual(bad, [], '\n\n❌ บอร์ดผังองค์กรกลับมามีตัวกรอง staff_kind\n'
     + '   แถวหัวผัง (ผจก./หัวหน้าส่วน/วิศวกร/ธุรการ) เป็น `support` ทั้งหมดตั้งแต่ backfill 14/10\n'
     + '   ⇒ กรองเมื่อไหร่ = หัวผังว่างทั้งจอ ทั้งที่คนอยู่ครบในทะเบียน\n'

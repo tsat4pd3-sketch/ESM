@@ -19,6 +19,7 @@ import { getDocForm, fullCode, withDocFoot, sigAt } from '../utils/docForms';
 /* 📎 ภาคผนวกรูป = เอกสารแนบ ไม่ใช่เนื้อฟอร์ม (ของกลาง ห้ามเขียนซ้ำในใบ) */
 import { photoAppendixHtml, PHOTO_APPENDIX_CSS, waitImgsScript } from './photoAppendix';
 import tsLogoUrl from '../assets/TS logo.png';
+import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -84,10 +85,8 @@ export function dtMinutes(d, now = Date.now()) {
  * = นอกแผน และยาวถึงเกณฑ์ (นับรายการที่ยังหยุดอยู่ด้วย — ตอนนั้นแหละที่หัวหน้ากำลังแก้)
  */
 export const dtNeedsFix = (d, minMinutes = PROBLEM_MIN_MINUTES, now = Date.now()) =>
-  d?.dr_downtime_types?.category !== 'planned' && dtMinutes(d, now) >= minMinutes;
+  dtCategoryOf(d) !== 'planned' && dtMinutes(d, now) >= minMinutes;
 
-/** ของเสียทุกรายการเข้าใบเสมอ (ไม่มีเกณฑ์เวลา) → ต้องลงวิธีแก้ไขทุกแถว */
-export const defectNeedsFix = () => true;
 
 const hasText = v => !!String(v || '').trim();
 
@@ -118,7 +117,7 @@ const hhmm = iso => {
  * @param minMinutes เกณฑ์นาทีของ downtime ที่ถือว่าต้องออกใบ (หน้างานใช้ 30 นาที)
  */
 export function buildProblemReport({ downtimes = [], defects = [], minMinutes = 30 }) {
-  const dtAll = downtimes.filter(d => d.dr_downtime_types?.category !== 'planned');
+  const dtAll = downtimes.filter(d => dtCategoryOf(d) !== 'planned');
   const long = dtAll.filter(d => (Number(d.duration_min) || 0) >= minMinutes);
   const short = dtAll.length - long.length;
 

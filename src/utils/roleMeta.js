@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // ── ชื่อชุดสิทธิ์ (role) ที่แสดงผลทั้งแอป — source of truth จุดเดียว (2026-07-13) ──
 // หลักตั้งชื่อ: บอก "ขอบเขตสิทธิ์ในระบบ" ห้ามใช้คำตำแหน่งงานบริษัท (ผู้จัดการ/หัวหน้าส่วน/หัวหน้าไลน์ ฯลฯ)
 // เพื่อไม่ชนกับตำแหน่งจริงใน profiles.position — role คือ "ชุดสิทธิ์" ไม่ใช่ตำแหน่ง (ดู CLAUDE.md "Role System")
@@ -15,11 +16,12 @@ export const ORG_LEVELS = { 3: 'ฝ่าย / ผู้บริหาร', 4: 
 
 export const ROLE_META = {
   admin:            { icon: '🛡️', label: 'ผู้ดูแลระบบ',     en: 'System Admin',     color: 'var(--accent)', desc: 'ทุกอย่าง + จัดการผู้ใช้และสิทธิ์', axis: 'scope' },
-  manager:          { icon: '🏭', label: 'สิทธิ์ทั้งฝ่าย',   en: 'Full Access',      color: '#f59e0b', desc: 'เห็นกว้างทุกโมดูล — ขอบเขตส่วนงานจำกัดได้แค่ "สิ่งที่เห็น" ไม่ได้จำกัดการแก้', axis: 'scope', orgLevel: 3 },
+  manager:          { icon: '🏭', label: 'สิทธิ์ทั้งฝ่าย',   en: 'Full Access',      color: '#f59e0b', desc: 'ชุดปุ่มครบทุกโมดูล — แต่ "แก้ของหน่วยไหนได้" มาจากขอบเขตรายคน (ส่วนงาน/Cost Center/มอบหมาย/ใบผ่าน 🌐) ไม่ใช่จาก role นี้', axis: 'scope', orgLevel: 3 },
   supervisor:       { icon: '🏢', label: 'สิทธิ์ระดับส่วน',  en: 'Section Scope',    color: '#4d9fff', desc: 'จัดการข้อมูลภายใน Section ที่รับผิดชอบ', axis: 'scope', orgLevel: 4 },
   leader:           { icon: '👥', label: 'สิทธิ์ระดับไลน์',  en: 'Line/Team Scope',  color: '#22c55e', desc: 'เฉพาะไลน์ + ทีมที่รับผิดชอบ', axis: 'scope', orgLevel: 6 },
   qa:               { icon: '✅', label: 'งานคุณภาพ',        en: 'Quality',          color: '#c084fc', desc: 'อนุมัติ 4M/CQI-15 + QA Center', axis: 'unit' },
   document_control: { icon: '🗂️', label: 'งานเอกสาร',        en: 'Document Control', color: '#fb923c', desc: 'ปฏิทินบริษัท + เอกสารควบคุม', axis: 'unit' },
+  qsm:              { icon: '📋', label: 'ระบบคุณภาพ-สิ่งแวดล้อม-ความปลอดภัย (QSM)', en: 'QSM (QMR · EMR · Safety)', color: '#a78bfa', desc: 'ส่วนงาน QSM — แจ้งซ่อม/ตรวจรับใบตัวเอง · ทะเบียนเอกสาร · BBS/ความปลอดภัย · บันทึกพลังงาน · LPA · ดู OEE/Obeya/รายงานทั้งโรงงาน — ไม่มีสิทธิ์ฝั่งผลิต (กะ · 4M · พนักงาน · แผน)', axis: 'unit' },
   // 🚫 `sale` เลิกใช้แล้ว — **ยุบรวมเข้า `planner_store`** (user 2026-09-23: *"store แผนงาน ข้อมูล รวมกัน
   //    planner_store sale ก็รวมกัน"*) · ฝั่ง Store กับ แผนงาน&ข้อมูล เป็นทีมเดียวกันในความเป็นจริง
   //    ยุบได้ไม่ต้องย้ายสิทธิ์: วัดแล้ว `planner_store` ⊇ `sale` อยู่แล้วทุกคีย์ ยกเว้น `skills:edit_high`
@@ -47,6 +49,10 @@ export const ROLE_META = {
   //    ⚠️ ฝั่ง DR เป็น anon ⇒ กันได้ที่ปุ่ม/handler เท่านั้น (known gap เดิม) · ไม่ให้เห็นหน้าตั้งค่า/ลงทะเบียน/เช็คชื่อ
   //    🔴 ตั้ง scope_depth='all' ที่ /add-user ให้เห็นทั้งโรงงาน · ห้ามให้ scope:all_units (ไม่มีอะไรให้เขียนอยู่แล้ว)
   viewer:           { icon: '👀', label: 'ผู้ทดลองใช้ (ดูอย่างเดียว)', en: 'Demo Viewer', color: '#a3a3a3', desc: 'เข้าดูได้เกือบทุกหน้า แต่กดแก้/บันทึก/อนุมัติอะไรไม่ได้เลย — สำหรับผู้บริหาร/แขกที่มาลองโปรแกรม', axis: 'scope' },
+  // 📟 บัญชีกลาง PDA ตรวจเครื่องหน้าไลน์ (2026-12-01 · คำขอหัวหน้าแผนก "เข้าได้แค่การตรวจสอบ")
+  //    มีแค่ page:/daily-pm · page:/pm-check · page:/pokayoke + am:record · pokayoke:record (ไม่อนุมัติ/ไม่ตั้งค่า/ไม่แจ้งซ่อม)
+  //    ตั้งที่ /add-user: account_kind='shared' + CC ของไลน์แม่หรือแผนกช่องเดียว (ไม่ใช่ไลน์ย่อย) · 📄 role-system.md
+  line_checker:     { icon: '📟', label: 'บัญชีตรวจหน้าไลน์ (PDA)', en: 'Line Checker (PDA)', color: '#14b8a6', desc: 'บัญชีกลางบนเครื่อง PDA — ลงผลตรวจ AM + Poka-Yoke ของไลน์ตัวเองได้อย่างเดียว · ไม่เห็นหน้าอื่น · อนุมัติ/แจ้งซ่อมไม่ได้', axis: 'scope' },
   // ⚠️ 'dept_admin' ไม่ใช่ base role — เป็น "bucket สิทธิ์" ของ flag แอดมินหน่วยงาน (profiles.is_dept_admin)
   //   ใช้เป็นคอลัมน์ใน /permissions ตั้งว่าแอดมินหน่วยงานทำ action อะไรได้ · ห้ามเลือกเป็น role ของ user
   //   (bucket:true → AddUser/ตัวเลือก role กรองออก) · ดู migration 20260803_dept_admin.sql
@@ -98,5 +104,5 @@ export const PERMISSION_COLUMN_ROLES = Object.entries(ROLE_META).filter(isLive).
 // ป้ายสั้นสำหรับชิป/หัวคอลัมน์ เช่น "🏭 สิทธิ์ทั้งฝ่าย" — role แปลกที่ไม่รู้จักคืน key เดิม
 export const roleLabel = (role) => {
   const m = ROLE_META[role];
-  return m ? `${m.icon} ${m.label}` : role;
+  return m ? `${m.icon} ${tr(m.label)}` : role;
 };

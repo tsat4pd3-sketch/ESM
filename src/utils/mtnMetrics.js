@@ -40,8 +40,9 @@
    ⚠️ ทุกฟังก์ชันในไฟล์นี้ต้อง **pure** (ไม่ import supabase) — ผู้เรียกส่งข้อมูลมาให้
       (`oee.js` pure เหมือนกัน import ได้)
    ═══════════════════════════════════════════════════════════════════════════ */
-import { policyBreakForShift, breakIntervalsIn, overlapMinutesWith, shiftStartDate } from './oee.js';   // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
+import { policyBreakForShift, breakIntervalsIn, overlapMinutesWith, shiftStartDate, dtCategoryOf } from './oee.js';   // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
 import { lineFamilyKey, scopeKeyByFamily } from './machineNo.js';
+import { tr } from './i18n.js';
 
 const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
@@ -92,6 +93,22 @@ export function resolveEquip(rawNo, index) {
   if (hit) return { machine: hit, via: 'exact', key };
   const p = index.prefix?.get(key);
   if (p) return { machine: p, via: 'prefix', key };
+  /* ── ตัด `/` ที่ **ฝั่งข้อความที่หน้างานกรอก** ด้วย ─────────────────  2026-11-11
+     2 ชั้นบนตัด `/` เฉพาะฝั่ง*ทะเบียน* (ทะเบียน `SP-78/NF56` · หน้างานพิมพ์ `SP-78`)
+     แต่ของจริงกลับทางก็มี: **ทะเบียน `SP-72` · หน้างานลง downtime เป็น `SP-72/NF85`**
+     ⇒ เดิมหล่นเป็น "ไม่อยู่ในทะเบียน" ทั้งที่เป็นเครื่องเดียวกัน
+     วัดจริง (ก.ย.–10 พ.ย. · กรอง downtime ตามแผนออก) ชนิด machine:
+       ก.ย. +37.1 ชม. (+12.7%) · ต.ค. +14.3 ชม. (+1.8%) ที่เคยตกไปอยู่ถัง unknown
+     🔴 ต้องตรงกับ `kpi_mtn_rollup` ฝั่ง SQL (migration 20261111_…_machine_key_dr.sql)
+        — กฎ CLAUDE.md §machine_no: "ตรรกะต้องตรงกัน" แก้ที่ไหนต้องแก้คู่กัน
+     🔴 ยังเป็น `via:'prefix'` เหมือนเดิม (จอติดป้ายว่า "จับคู่แบบหลวม") ห้ามรายงานเป็น exact */
+  const base = baseEquipKey(rawNo);
+  if (base && base !== key) {
+    const h2 = index.exact?.get(base);
+    if (h2) return { machine: h2, via: 'prefix', key };
+    const p2 = index.prefix?.get(base);
+    if (p2) return { machine: p2, via: 'prefix', key };
+  }
   return { machine: null, via: null, key };
 }
 
@@ -105,7 +122,7 @@ export const dtMinutes = (d) =>
 /** ยังไม่ปิด = ไม่รู้ว่านานเท่าไหร่ (ห้ามตีเป็น 0 นาทีแล้วเอาไปเฉลี่ย) */
 export const isOpenDt = (d) => !d?.ended_at && d?.duration_min == null;
 /** หยุดตามแผน (PM/เปลี่ยนรุ่น) ≠ เครื่องเสีย — ไม่นับเป็น failure ของ MTBF */
-export const isPlannedDt = (d) => (d?.dr_downtime_types?.category ?? d?.dt_category) === 'planned';
+export const isPlannedDt = (d) => (dtCategoryOf(d) ?? d?.dt_category) === 'planned';
 
 /* ═══ ช่วงย่อยของการหยุด 1 ครั้ง — รอช่าง / ซ่อมจริง / กลับมารัน (2026-09-14) ═══════════════
    โจทย์ user: "MTTR นับจาก รับงาน-ซ่อมเสร็จ และน่าจะต้องมีอีกค่าคือ waiting time
@@ -340,7 +357,7 @@ export function machineReliability({
 
     const mins = dtMinutes(d);
     const minsOp = dtOpMinutes(d);                  // ตัดนาทีที่ทับพักออก — ใช้กับ upMin เท่านั้น
-    const cause = d?.dr_downtime_types?.name_th || d?.dt_name || 'ไม่ระบุประเภท';
+    const cause = d?.dr_downtime_types?.name_th || d?.dt_name || tr("ไม่ระบุประเภท");
     if (isPlannedDt(d)) {
       r.plannedStops++; r.plannedMin += mins; r.plannedMinOp += minsOp;
       continue;                                     // หยุดตามแผนไม่ใช่ "เครื่องเสีย"

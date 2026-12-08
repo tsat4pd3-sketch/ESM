@@ -1,0 +1,566 @@
+# ══ ระบบ ESM ชุดที่ 2 บน INET Container Platform — แบบ 2 ฐาน (Main / DR แยกเหมือน Supabase วันนี้) ══
+# 20/11/2026 ร่างแรก (ฐานรวม) · 🔁 04/12/2026 เปลี่ยนเป็น 2 ฐาน ตามที่ INET copy ไว้ (คำสั่ง user "2 ฐานไปก่อน")
+#
+# ลำดับ (ข้ามขั้นไม่ได้ · คู่มือเต็ม inet/stack/README.md):
+#   ① INET รัน inet/stack/plainpg/01_roles.sql (+02) บนฐาน thai_summit_esm และ thai_summit_2
+#   ② วาง esm-secret.template.yaml (กรอกแล้ว) ที่ ⊕ → Import YAML
+#   ③ แก้จุด "แก้ตรงนี้" ข้างล่าง (ConfigMap 2 ลิงก์ + buildArgs หน้าเว็บ 4 ค่า) → วางไฟล์นี้ที่ ⊕ → Import YAML
+#   ④ รอ storage 2 ตัวขึ้น → INET รัน plainpg/03_storage_main.sql / 03_storage_dr.sql
+#
+# 🔴 ชื่อทุกชิ้นขึ้นต้น esm- แต่ "ห้ามชน" ของที่ใช้งานอยู่: Deployment/Service/Route/ImageStream ชื่อ `esm`
+#    (หน้าเว็บที่ต่อ Supabase เดิม · deploy/inet-esm.yaml) — ไฟล์นี้ไม่มีชิ้นไหนชื่อ `esm` เปล่าๆ
+# 🔴 ยังไม่เคยรันบน OpenShift จริง — ครั้งแรกให้ดู log ทุกตัว (ค่าลอกจาก docker-compose ที่ซ้อมผ่าน 15/15)
+# 🔴 หน้าเว็บ build จาก `main` (แอปล่าสุด) · ประตู/functions จาก `claude/inet-2db` (ยังไม่ merge — docs §2 ข้อ 4)
+#    branch นั้นต้อง merge main เข้ามาก่อน build functions ทุกครั้ง (ซอร์สฟังก์ชันอยู่ supabase/functions)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: esm-stack-config
+data:
+  DB_HOST: "192.168.200.10"                    # VIP ฐานข้อมูลของ INET (วงใน · ห้ามเปิดออกเน็ต · อีเมล INET 04/12)
+  DB_PORT: "5000"                              # 5000 = อ่าน/เขียน (ตัวหลัก) · 5001 = อ่านอย่างเดียว — ระบบนี้ต้องใช้ 5000 เท่านั้น
+  DB_PORT_DIRECT: "5002"                      # HAProxy → primary :5432 ตรง (ไม่ผ่าน PgBouncer · INET 07/12) — auth · storage · realtime ใช้ตัวนี้ (prepared statement · startup options · replication)
+  DB_NAME_MAIN: "thai_summit_esm"              # = Supabase "MAIN" (ewhdfqwfwofivojtsizn)
+  DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav)
+  PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
+  DR_PUBLIC_URL: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" # ← แก้ตรงนี้ ②: ลิงก์ DR = host ของ Route esm-gateway-dr
+  FUNCTIONS_VERIFY_JWT: "create-user,delete-user,reset-user-password,integration-admin,demand-mail-file"
+---
+# ───────────── build: ประตู · functions · หน้าเว็บ (ดึงจาก GitHub branch main) ─────────────
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: { name: esm-gateway }
+spec: { lookupPolicy: { local: true } }
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: { name: esm-functions }
+spec: { lookupPolicy: { local: true } }
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: { name: esm-web }
+spec: { lookupPolicy: { local: true } }
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: { name: esm-gateway }
+spec:
+  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main }, contextDir: inet/stack/gateway }
+  strategy: { type: Docker, dockerStrategy: { dockerfilePath: Dockerfile } }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }   # build จิ๋ว (แค่ก๊อป nginx.conf) · ไม่ตั้ง = ได้ค่าเริ่ม 500m/1Gi ⇒ โควต้า project เต็ม ค้าง New (08/12)
+  output: { to: { kind: ImageStreamTag, name: "esm-gateway:latest" } }
+  triggers: [ { type: ConfigChange } ]
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: { name: esm-functions }
+spec:
+  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main } }
+  strategy: { type: Docker, dockerStrategy: { dockerfilePath: inet/stack/functions/Dockerfile } }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 1Gi } }     # ไม่ตั้ง = 500m/1Gi เกินโควต้า (08/12)
+  output: { to: { kind: ImageStreamTag, name: "esm-functions:latest" } }
+  triggers: [ { type: ConfigChange } ]
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: { name: esm-web }
+spec:
+  source: { type: Git, git: { uri: "https://github.com/tsat4pd3-sketch/ESM.git", ref: main } }
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile               # Dockerfile ที่รากรีโป (npm run build ตัวเต็ม · nginx :8080)
+      # ← แก้ตรงนี้ ③: 2 ลิงก์ให้ตรงกับ ① ② + ANON_KEY ชุดใหม่ (ค่าเดียวทั้ง 2 ช่อง) · 🔴 ห้ามใส่ SERVICE_ROLE_KEY
+      buildArgs:
+        - { name: VITE_SUPABASE_URL,      value: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
+        - { name: VITE_SUPABASE_ANON_KEY, value: "ใส่ ANON_KEY ชุดใหม่" }
+        - { name: VITE_SUPABASE_DR_URL,   value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" }
+        - { name: VITE_SUPABASE_DR_KEY,   value: "ใส่ ANON_KEY ชุดใหม่" }
+        - { name: VITE_ESM_PLATFORM,      value: "group" }   # ระบบกรุ๊ป (src/appPlatform.js) · Render ไม่ส่งค่านี้ = ระบบเดิม
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 4Gi } }   # build รันเทสครบชุด — limit ต้องสูง · request ต่ำไว้ให้ลงโควต้าได้ (โควต้านับแค่ requests · 08/12)
+  output: { to: { kind: ImageStreamTag, name: "esm-web:latest" } }
+  triggers: [ { type: ConfigChange } ]
+---
+# ───────────── ที่เก็บไฟล์ (รูป/ไฟล์แนบ) — แยกต่อฐาน เหมือน cloud ─────────────
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: esm-storage-data }
+spec:
+  accessModes: [ ReadWriteOnce ]
+  resources: { requests: { storage: 20Gi } }      # Main 1,048 ไฟล์
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: esm-dr-storage-data }
+spec:
+  accessModes: [ ReadWriteOnce ]
+  resources: { requests: { storage: 40Gi } }      # DR 10,951 ไฟล์ (รูปซ่อม/JIG/ผัง)
+---
+# ───────────── login (GoTrue) — ฐาน Main เท่านั้น (DR ไม่มี login · supabaseDR = anon เสมอ) ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-auth }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-auth } }
+  template:
+    metadata: { labels: { app: esm-auth } }
+    spec:
+      containers:
+        - name: auth
+          image: docker.io/supabase/gotrue:v2.197.0
+          ports: [ { containerPort: 9999 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: GOTRUE_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: GOTRUE_API_HOST, value: "0.0.0.0" }
+            - { name: GOTRUE_API_PORT, value: "9999" }
+            - { name: API_EXTERNAL_URL, value: "$(PUBLIC_URL)" }
+            - { name: GOTRUE_DB_DRIVER, value: postgres }
+            - { name: GOTRUE_DB_DATABASE_URL, value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
+            - { name: GOTRUE_SITE_URL, value: "$(PUBLIC_URL)" }
+            - { name: GOTRUE_DISABLE_SIGNUP, value: "true" }
+            - { name: GOTRUE_JWT_ADMIN_ROLES, value: service_role }
+            - { name: GOTRUE_JWT_AUD, value: authenticated }
+            - { name: GOTRUE_JWT_DEFAULT_GROUP_NAME, value: authenticated }
+            - { name: GOTRUE_JWT_EXP, value: "3600" }
+            - { name: GOTRUE_JWT_ISSUER, value: "$(PUBLIC_URL)/auth/v1" }
+            - { name: GOTRUE_EXTERNAL_EMAIL_ENABLED, value: "true" }
+            - { name: GOTRUE_MAILER_AUTOCONFIRM, value: "true" }
+            - { name: GOTRUE_EXTERNAL_PHONE_ENABLED, value: "false" }
+            # 🏭 ระบบกรุ๊ป ขั้น B — ใส่ "บัตรผ่านโรงงาน" ใน JWT (inet/migrations/group/20261208b_grp_claims_main.sql)
+            # 🔴 เปิด 2 บรรทัดนี้ "หลัง" รัน 20261208a + 20261208b บน thai_summit_esm แล้วเท่านั้น — ฟังก์ชันยังไม่มี = login ไม่ได้ทั้งระบบ
+            # - { name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED, value: "true" }
+            # - { name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI, value: "pg-functions://postgres/grp/access_token_hook" }
+          readinessProbe: { httpGet: { path: /health, port: 9999 } }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+---
+# ───────────── API ตาราง (PostgREST) — Main ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-rest }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-rest } }
+  template:
+    metadata: { labels: { app: esm-rest } }
+    spec:
+      containers:
+        - name: rest
+          image: docker.io/postgrest/postgrest:v14.18
+          ports: [ { containerPort: 3000 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: PGRST_APP_SETTINGS_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            # 🔴 ต่อด้วย authenticator (ไม่มีสิทธิ์เอง · สลับเป็น anon/authenticated ตาม JWT) — ห้ามเปลี่ยนเป็น postgres/superuser
+            - { name: PGRST_DB_URI, value: "postgres://authenticator:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
+            - { name: PGRST_DB_SCHEMAS, value: "public" }               # เท่า cloud (archive/storage/auth ไม่เปิดผ่าน API)
+            - { name: PGRST_DB_MAX_ROWS, value: "1000" }
+            - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
+            - { name: PGRST_DB_ANON_ROLE, value: anon }
+            - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
+            - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
+            - { name: PGRST_DB_CHANNEL_ENABLED, value: "false" }        # LISTEN ผ่าน PgBouncer/HAProxy ไม่ได้ — โดนตัดทุก ~30 วิ แล้วโหลด schema ใหม่วน (08/12) · แก้ schema แล้วต้องรีสตาร์ท pod เอง
+            - { name: PGRST_DB_POOL_MAX_IDLETIME, value: "10" }          # ปิด connection ว่างก่อน HAProxy ตัดที่ ~30 วิ
+            - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+---
+# ───────────── API ตาราง (PostgREST) — DR ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-dr-rest }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-dr-rest } }
+  template:
+    metadata: { labels: { app: esm-dr-rest } }
+    spec:
+      containers:
+        - name: rest
+          image: docker.io/postgrest/postgrest:v14.18
+          ports: [ { containerPort: 3000 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT } } }
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: PGRST_APP_SETTINGS_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: PGRST_DB_URI, value: "postgres://authenticator:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
+            - { name: PGRST_DB_SCHEMAS, value: "public" }               # เท่า cloud (archive/storage/auth ไม่เปิดผ่าน API)
+            - { name: PGRST_DB_MAX_ROWS, value: "1000" }
+            - { name: PGRST_DB_EXTRA_SEARCH_PATH, value: "public,extensions" }
+            - { name: PGRST_DB_ANON_ROLE, value: anon }
+            - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
+            - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
+            - { name: PGRST_DB_CHANNEL_ENABLED, value: "false" }        # LISTEN ผ่าน PgBouncer/HAProxy ไม่ได้ — โดนตัดทุก ~30 วิ แล้วโหลด schema ใหม่วน (08/12) · แก้ schema แล้วต้องรีสตาร์ท pod เอง
+            - { name: PGRST_DB_POOL_MAX_IDLETIME, value: "10" }          # ปิด connection ว่างก่อน HAProxy ตัดที่ ~30 วิ
+            - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+---
+# ───────────── จอสด (Realtime) — Main ─────────────
+# ต้องมี: wal_level=logical + wal2json บน VM · role supabase_admin (01_roles.sql) · publication (02_realtime_main.sql)
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-realtime }
+spec:
+  replicas: 1                     # 🔴 ห้ามเพิ่มเป็น 2 — ตั้งให้ทำงานเครื่องเดียว (CLUSTER_STRATEGIES ว่าง)
+  strategy: { type: Recreate }    # replication slot ใช้ได้ทีละตัว
+  selector: { matchLabels: { app: esm-realtime } }
+  template:
+    metadata: { labels: { app: esm-realtime } }
+    spec:
+      containers:
+        - name: realtime
+          image: docker.io/supabase/realtime:v2.148.3
+          command: ["/usr/bin/tini", "-s", "-g", "--", "/app/run.sh", "/app/bin/server"]
+          ports: [ { containerPort: 4000 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
+            # 🔴 ชื่อ replication slot เป็นของทั้งเครื่อง Postgres (ไม่ใช่รายฐาน) ⇒ realtime 2 ตัวต้องคนละชื่อ
+            - { name: SLOT_NAME_SUFFIX, value: main }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: API_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: METRICS_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: SECRET_KEY_BASE, valueFrom: { secretKeyRef: { name: esm-stack, key: SECRET_KEY_BASE } } }
+            - { name: RELEASE_COOKIE, valueFrom: { secretKeyRef: { name: esm-stack, key: RELEASE_COOKIE } } }
+            - { name: DB_ENC_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: REALTIME_DB_ENC_KEY } } }
+            - { name: PORT, value: "4000" }
+            - { name: DB_USER, value: supabase_admin }
+            - { name: DB_AFTER_CONNECT_QUERY, value: "SET search_path TO _realtime" }
+            - { name: ERL_AFLAGS, value: "-proto_dist inet_tcp" }
+            - { name: GEN_RPC_SOCKET_IP, value: "127.0.0.1" }
+            - { name: CLUSTER_STRATEGIES, value: "" }
+            - { name: DNS_NODES, value: "''" }
+            - { name: RLIMIT_NOFILE, value: "10000" }
+            - { name: APP_NAME, value: realtime }
+            - { name: SEED_SELF_HOST, value: "true" }
+            - { name: RUN_JANITOR, value: "true" }
+            - { name: DISABLE_HEALTHCHECK_LOGGING, value: "true" }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+---
+# ───────────── จอสด (Realtime) — DR ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-dr-realtime }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: esm-dr-realtime } }
+  template:
+    metadata: { labels: { app: esm-dr-realtime } }
+    spec:
+      containers:
+        - name: realtime
+          image: docker.io/supabase/realtime:v2.148.3
+          command: ["/usr/bin/tini", "-s", "-g", "--", "/app/run.sh", "/app/bin/server"]
+          ports: [ { containerPort: 4000 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
+            - { name: SLOT_NAME_SUFFIX, value: dr }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: API_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: METRICS_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: SECRET_KEY_BASE, valueFrom: { secretKeyRef: { name: esm-stack, key: SECRET_KEY_BASE } } }
+            - { name: RELEASE_COOKIE, valueFrom: { secretKeyRef: { name: esm-stack, key: RELEASE_COOKIE } } }
+            - { name: DB_ENC_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: REALTIME_DB_ENC_KEY } } }
+            - { name: PORT, value: "4000" }
+            - { name: DB_USER, value: supabase_admin }
+            - { name: DB_AFTER_CONNECT_QUERY, value: "SET search_path TO _realtime" }
+            - { name: ERL_AFLAGS, value: "-proto_dist inet_tcp" }
+            - { name: GEN_RPC_SOCKET_IP, value: "127.0.0.1" }
+            - { name: CLUSTER_STRATEGIES, value: "" }
+            - { name: DNS_NODES, value: "''" }
+            - { name: RLIMIT_NOFILE, value: "10000" }
+            - { name: APP_NAME, value: realtime }
+            - { name: SEED_SELF_HOST, value: "true" }
+            - { name: RUN_JANITOR, value: "true" }
+            - { name: DISABLE_HEALTHCHECK_LOGGING, value: "true" }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+---
+# ───────────── ไฟล์ (Storage API) — Main ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-storage }
+spec:
+  replicas: 1                     # ใช้ดิสก์ RWO ⇒ ตัวเดียว
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: esm-storage } }
+  template:
+    metadata: { labels: { app: esm-storage } }
+    spec:
+      containers:
+        - name: storage
+          image: docker.io/supabase/storage-api:v1.89.12
+          ports: [ { containerPort: 5000 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_MAIN } } }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: PUBLIC_URL } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            - { name: SERVICE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
+            - { name: AUTH_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: DATABASE_URL, value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
+            - { name: POSTGREST_URL, value: "http://esm-rest:3000" }
+            - { name: STORAGE_PUBLIC_URL, value: "$(PUBLIC_URL)" }
+            - { name: REQUEST_ALLOW_X_FORWARDED_PATH, value: "true" }
+            - { name: FILE_SIZE_LIMIT, value: "52428800" }
+            - { name: STORAGE_BACKEND, value: file }
+            - { name: FILE_STORAGE_BACKEND_PATH, value: /var/lib/storage }
+            - { name: GLOBAL_S3_BUCKET, value: stub }
+            - { name: TENANT_ID, value: stub }
+            - { name: REGION, value: stub }
+            - { name: ENABLE_IMAGE_TRANSFORMATION, value: "false" }
+          volumeMounts: [ { name: data, mountPath: /var/lib/storage } ]
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+      volumes: [ { name: data, persistentVolumeClaim: { claimName: esm-storage-data } } ]
+---
+# ───────────── ไฟล์ (Storage API) — DR ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: esm-dr-storage }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: esm-dr-storage } }
+  template:
+    metadata: { labels: { app: esm-dr-storage } }
+    spec:
+      containers:
+        - name: storage
+          image: docker.io/supabase/storage-api:v1.89.12
+          ports: [ { containerPort: 5000 } ]
+          env:
+            - { name: DB_HOST, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_HOST } } }
+            - { name: DB_PORT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_PORT_DIRECT } } }   # ตรงเข้า :5432 ไม่ผ่าน PgBouncer
+            - { name: DB_NAME, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DB_NAME_DR } } }
+            - { name: DR_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: DR_PUBLIC_URL } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: esm-stack, key: POSTGRES_PASSWORD } } }
+            - { name: ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            - { name: SERVICE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
+            - { name: AUTH_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: PGRST_JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: DATABASE_URL, value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)" }
+            - { name: POSTGREST_URL, value: "http://esm-dr-rest:3000" }
+            - { name: STORAGE_PUBLIC_URL, value: "$(DR_PUBLIC_URL)" }
+            - { name: REQUEST_ALLOW_X_FORWARDED_PATH, value: "true" }
+            - { name: FILE_SIZE_LIMIT, value: "52428800" }
+            - { name: STORAGE_BACKEND, value: file }
+            - { name: FILE_STORAGE_BACKEND_PATH, value: /var/lib/storage }
+            - { name: GLOBAL_S3_BUCKET, value: stub }
+            - { name: TENANT_ID, value: stub }
+            - { name: REGION, value: stub }
+            - { name: ENABLE_IMAGE_TRANSFORMATION, value: "false" }
+          volumeMounts: [ { name: data, mountPath: /var/lib/storage } ]
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+      volumes: [ { name: data, persistentVolumeClaim: { claimName: esm-dr-storage-data } } ]
+---
+# ───────────── edge functions — ชุดของ Main ─────────────
+# 🔴 image เดียวกัน 2 ตัว เพราะฟังก์ชันอ่าน SUPABASE_URL = "โปรเจคของตัวเอง" (เหมือน cloud ที่ deploy แยก 2 โปรเจค)
+#    ตัวเดียวชี้ Main = ฟังก์ชันฝั่ง DR (ingest-energy · demand-mail-file ฯลฯ) เขียนลงฐาน Main ผิดที่
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: esm-functions
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"esm-functions:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"functions\")].image"}]'
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-functions } }
+  template:
+    metadata: { labels: { app: esm-functions } }
+    spec:
+      containers:
+        - name: functions
+          image: esm-functions:latest
+          ports: [ { containerPort: 9000 } ]
+          envFrom: [ { secretRef: { name: esm-functions, optional: true } } ]
+          env:
+            - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: SUPABASE_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            - { name: SUPABASE_SERVICE_ROLE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
+            - { name: DR_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
+            - { name: SUPABASE_URL, value: "http://esm-gateway:8080" }
+            - { name: DR_URL, value: "http://esm-gateway:8081" }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }
+---
+# ───────────── edge functions — ชุดของ DR ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: esm-dr-functions
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"esm-functions:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"functions\")].image"}]'
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-dr-functions } }
+  template:
+    metadata: { labels: { app: esm-dr-functions } }
+    spec:
+      containers:
+        - name: functions
+          image: esm-functions:latest
+          ports: [ { containerPort: 9000 } ]
+          envFrom: [ { secretRef: { name: esm-functions, optional: true } } ]
+          env:
+            - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
+            - { name: SUPABASE_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            - { name: SUPABASE_SERVICE_ROLE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
+            - { name: DR_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
+            - { name: SUPABASE_URL, value: "http://esm-gateway:8081" }
+            - { name: DR_URL, value: "http://esm-gateway:8081" }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+---
+# ───────────── หน้าเว็บ ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: esm-web
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"esm-web:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"web\")].image"}]'
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-web } }
+  template:
+    metadata: { labels: { app: esm-web } }
+    spec:
+      containers:
+        - name: web
+          image: esm-web:latest
+          ports: [ { containerPort: 8080 } ]
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+# ───────────── ประตูทางเข้า (2 พอร์ต: 8080 Main · 8081 DR) ─────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: esm-gateway
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"esm-gateway:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"gateway\")].image"}]'
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: esm-gateway } }
+  template:
+    metadata: { labels: { app: esm-gateway } }
+    spec:
+      containers:
+        - name: gateway
+          image: esm-gateway:latest
+          ports: [ { containerPort: 8080 }, { containerPort: 8081 } ]
+          env:
+            - { name: AUTH_HOST, value: esm-auth }
+            - { name: REST_HOST, value: esm-rest }
+            - { name: REALTIME_HOST, value: esm-realtime }
+            - { name: STORAGE_HOST, value: esm-storage }
+            - { name: FUNCTIONS_HOST, value: esm-functions }
+            - { name: WEB_HOST, value: esm-web }
+            - { name: DR_REST_HOST, value: esm-dr-rest }
+            - { name: DR_REALTIME_HOST, value: esm-dr-realtime }
+            - { name: DR_STORAGE_HOST, value: esm-dr-storage }
+            - { name: DR_FUNCTIONS_HOST, value: esm-dr-functions }
+          readinessProbe: { httpGet: { path: /gw-health, port: 8080 } }
+          resources: { requests: { cpu: 50m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+# ───────────── Service ภายใน (ชื่อตรงกับที่ประตูเรียก) ─────────────
+apiVersion: v1
+kind: Service
+metadata: { name: esm-auth }
+spec: { selector: { app: esm-auth }, ports: [ { port: 9999, targetPort: 9999 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-rest }
+spec: { selector: { app: esm-rest }, ports: [ { port: 3000, targetPort: 3000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-dr-rest }
+spec: { selector: { app: esm-dr-rest }, ports: [ { port: 3000, targetPort: 3000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-realtime }
+spec: { selector: { app: esm-realtime }, ports: [ { port: 4000, targetPort: 4000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-dr-realtime }
+spec: { selector: { app: esm-dr-realtime }, ports: [ { port: 4000, targetPort: 4000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-storage }
+spec: { selector: { app: esm-storage }, ports: [ { port: 5000, targetPort: 5000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-dr-storage }
+spec: { selector: { app: esm-dr-storage }, ports: [ { port: 5000, targetPort: 5000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-functions }
+spec: { selector: { app: esm-functions }, ports: [ { port: 9000, targetPort: 9000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-dr-functions }
+spec: { selector: { app: esm-dr-functions }, ports: [ { port: 9000, targetPort: 9000 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-web }
+spec: { selector: { app: esm-web }, ports: [ { port: 8080, targetPort: 8080 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: esm-gateway }
+spec:
+  selector: { app: esm-gateway }
+  ports:
+    - { name: main, port: 8080, targetPort: 8080 }
+    - { name: dr,   port: 8081, targetPort: 8081 }
+---
+# ───────────── 2 ลิงก์ที่เปิดออกนอกรั้ว (ลิงก์หลัก · ลิงก์ DR) ─────────────
+# ไม่ใส่ host ⇒ OpenShift ตั้งให้เอง (<ชื่อ>-<project>.<โดเมนของ INET>) — เอาค่าที่ได้ไปใส่ ① ② ③ แล้ว build หน้าเว็บ
+# ภายหลังได้โดเมนบริษัท = เพิ่ม host + build หน้าเว็บใหม่ (ลิงก์ฝังใน JS)
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: esm-gateway
+  annotations:
+    haproxy.router.openshift.io/timeout: 1h   # realtime เป็น websocket ค้างนาน — ค่าเริ่ม 30 วิ ตัดจอสดทิ้ง
+spec:
+  to: { kind: Service, name: esm-gateway }
+  port: { targetPort: main }
+  tls: { termination: edge, insecureEdgeTerminationPolicy: Redirect }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: esm-gateway-dr
+  annotations:
+    haproxy.router.openshift.io/timeout: 1h
+spec:
+  to: { kind: Service, name: esm-gateway }
+  port: { targetPort: dr }
+  tls: { termination: edge, insecureEdgeTerminationPolicy: Redirect }

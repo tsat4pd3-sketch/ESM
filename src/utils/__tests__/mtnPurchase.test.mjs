@@ -102,8 +102,13 @@ test('ใบ MO ที่ต้องเปิด PR แต่ยังไม่
     { id: 'g', repair_path: null, status: 'assigned' },                      // ยังไม่ระบุเส้นทาง
   ];
   const prs = [{ order_id: 'e', status: 'requested' }, { order_id: 'f', status: 'cancelled' }];
-  const out = mosNeedingPr(orders, prs, o => o.status !== 'closed').map(o => o.id);
-  assert.deepEqual(out, ['b', 'a', 'f']);   // เก่าสุดก่อน
+  const rows = mosNeedingPr(orders, prs, o => o.status !== 'closed');
+  /* 🔴 26/11 — ใบ `d` (ปิดแล้ว · เส้นทางบังคับ PR · ไม่มีใบ) **ต้องอยู่ในคิว**
+     เดิมกรอง `isOpen` ทิ้ง ⇒ พอ ผจก. เซ็นปิด ใบก็หลุดเงียบ (หลุดจริงไป 20 ใบ 7/9–18/11)
+     ไม่มี report_at ⇒ เรียงขึ้นหน้าสุด · `isOpen` เหลือหน้าที่ติดธง `_moClosed` ให้จอ */
+  assert.deepEqual(rows.map(o => o.id), ['d', 'b', 'a', 'f']);   // เก่าสุดก่อน (ไม่มีวัน = ว่าง มาก่อน)
+  assert.deepEqual(rows.map(o => o._moClosed), [true, false, false, false],
+    'ใบที่ปิดแล้วต้องติดธง _moClosed ให้จอเขียนบอก ไม่ใช่ปนกับใบที่ยังเปิด');
   assert.ok(NEEDS_PR_PATHS().includes('inhouse_pr') && NEEDS_PR_PATHS().includes('outsource'));
 });
 
@@ -111,21 +116,34 @@ test('สถานะงาน PR ของใบ MO — ตัวกรอง�
   const { prQueueStateOf } = await import('../mtnPurchase.js');
   assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, []), 'need');
   assert.equal(prQueueStateOf({ repair_path: 'outsource' }, [{ status: 'cancelled' }]), 'need');
-  assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'requested', pr_no: null }, { status: 'ordered', pr_no: '1000' }]), 'no_no');
+  assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'requested', pr_no: null, po_no: null }, { status: 'ordered', pr_no: '1000', po_no: null }]), 'no_no');
   /* 🔴 ขั้น ② จบที่ **เลข PO** ไม่ใช่เลข PR (04/11 · หน้างานแจ้ง
      "กรอกเลข PR แล้วมันเด้งข้ามไปหัวข้อ 3 · ต้องอยู่ช่อง 2 ก่อน พอใส่เลข PO ถึงเด้งลงช่อง 3")
      เลข PR = "ขอซื้อแล้ว" · เลข PO = "สั่งแล้ว" — คนละขั้น · คง 3 ถังตามที่ทีม MTN สั่ง (02/11) */
   assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'ordered', pr_no: '1000', po_no: 'PO-1' }]), 'open');
-  assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'requested', pr_no: '1000' }]), 'no_no',
+  assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'requested', pr_no: '1000', po_no: null }]), 'no_no',
     'มีเลข PR แล้วแต่ยังไม่มี PO = ยังไม่ได้สั่ง — ต้องค้างขั้น ② ห้ามเด้งไปขั้น ③');
   assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'ordered', pr_no: '1000', po_no: '  ' }]), 'no_no',
     'สถานะ ordered แต่เลข PO ยังว่าง = ยังไม่ใช่ "สั่งแล้ว" (เลขมาจาก SAP ทีหลังเหมือน pr_no)');
   assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [
-    { status: 'ordered', pr_no: '1000', po_no: 'PO-1' }, { status: 'requested', pr_no: '2000' }]), 'no_no',
+    { status: 'ordered', pr_no: '1000', po_no: 'PO-1' }, { status: 'requested', pr_no: '2000', po_no: null }]), 'no_no',
     'ใบเดียวตอบค่าเดียว — ขั้นที่ค้างที่สุดชนะ');
   assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'received', pr_no: '1000' }]), null);
   assert.equal(prQueueStateOf({ repair_path: 'inhouse' }, []), null);
-  assert.equal(prQueueStateOf({ repair_path: null }, [{ status: 'requested', pr_no: '' }]), 'no_no');   // เปิดจากคลังโดยไม่ตั้งเส้นทาง ก็ยังรอเลข
+  assert.equal(prQueueStateOf({ repair_path: null }, [{ status: 'requested', pr_no: '', po_no: null }]), 'no_no');   // เปิดจากคลังโดยไม่ตั้งเส้นทาง ก็ยังรอเลข
+});
+
+/* 🔴 บั๊กจริง 18/11 (หน้างานแจ้ง *"สั่งแล้ว มี PO รอของเข้า ไม่เด้งเข้า Filter"*)
+   คิวรีลิสต์ `select('order_id, pr_no, status')` ไม่มี `po_no` ⇒ undefined ทุกแถว
+   ⇒ เดิมตอบ 'no_no' ทุกใบ = **ถัง ③ ว่างตลอดกาลโดยไม่มีใครรู้** (PR ordered 17 ใบมี PO ครบทั้ง 17) */
+test('🔴 แถวไม่มีคีย์ po_no เลย = คิวรีลืม select ≠ "ยังไม่มีเลข PO"', async () => {
+  const { prQueueStateOf, PR_QUEUE_COLS } = await import('../mtnPurchase.js');
+  assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'ordered', pr_no: '1000' }]), 'unknown_po',
+    'ไม่มีคีย์ = ไม่รู้ ต้องให้จอเขียนบนจอ ห้ามเดาว่ายังไม่ได้สั่ง');
+  /* แถวจริงจาก PostgREST ที่ select มาแล้วแต่ค่าว่าง = มีคีย์ค่า null ⇒ ตอบ no_no เหมือนเดิม */
+  assert.equal(prQueueStateOf({ repair_path: 'inhouse_pr' }, [{ status: 'ordered', pr_no: '1000', po_no: null }]), 'no_no');
+  /* ผูกชื่อคอลัมน์ไว้กับสูตร — จอต้อง select ชุดนี้ ห้ามพิมพ์เอง */
+  for (const c of ['order_id', 'pr_no', 'po_no', 'status']) assert.ok(PR_QUEUE_COLS.includes(c), c);
 });
 
 /* ═══ 4 เส้นทางงานซ่อม — แกน "ซ่อมได้/ซ่อมไม่ได้" (02/11 · ทีม MTN) ═══════════════════ */

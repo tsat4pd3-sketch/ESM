@@ -21,6 +21,7 @@
        แต่ downtime/machine breakdown **นับเต็ม** (กฎเหล็กเดิม ห้ามสลับ)
      · ไฟล์นี้ pure (ไม่ import supabase) ⇒ เทสเรียกตรงได้
    ═══════════════════════════════════════════════════════════════════════════════════════ */
+import { linearFlow } from './stepFlow.js';
 
 /** สถานะใบขอซื้อ — สีตาม Andon (เหลือง = รอ · ฟ้า = กำลังมา · เขียว = จบ · เทา = ยกเลิก) */
 export const PR_STATUS_META = {
@@ -121,10 +122,33 @@ export const isAwaitingPrNo = (pr) => isPrOpen(pr) && !normalizePrNo(pr?.pr_no);
 export function mosNeedingPr(orders = [], prs = [], isOpen = () => true) {
   const has = new Set((prs || []).filter(p => p && p.status !== 'cancelled' && p.order_id).map(p => p.order_id));
   return (orders || [])
-    .filter(o => o && repairPathMeta(o.repair_path)?.needsPr && isOpen(o) && !has.has(o.id))
+    /* 🔴 26/11 — **ไม่กรอง `isOpen` แล้ว** (เดิม `… && isOpen(o) && …`)
+       เส้นทางบังคับ PR + ไม่มีใบ = อะไหล่ยังไม่ได้ซื้อ **ไม่ว่าใบจะปิดไปแล้วหรือยัง**
+       เดิมพอ ผจก. เซ็นปิด ใบก็หลุดจากลิสต์นี้เงียบๆ ⇒ วัดจริง 25/11 หลุดไป **20 ใบ** (7/9–18/11)
+       `isOpen` ยังรับไว้เพื่อให้จอติดป้าย "ใบปิดแล้ว" ได้ — **ห้ามเอากลับมากรองแถวออก** */
+    .filter(o => o && repairPathMeta(o.repair_path)?.needsPr && !has.has(o.id))
+    .map(o => ({ ...o, _moClosed: !isOpen(o) }))
     .sort((a, b) => String(a.report_at || '').localeCompare(String(b.report_at || '')));
 }
 export const NEEDS_PR_PATHS = () => REPAIR_PATHS.filter(p => p.needsPr).map(p => p.key);
+
+/**
+ * 🛒 "ใบนี้เส้นทางบังคับเปิด PR แต่ยังไม่มีใบเลย" — ลูปจัดซื้อที่**ยังไม่เคยเริ่ม**
+ *
+ * 26/11 · คำสั่ง user *"แก้ด้วยนะที่กดปิดไปแล้วแต่ PR ยังไม่เปิด ย้อนไห้ด้วย"*
+ * ใช้ 2 ที่: ① ด่านปิดใบ (`moCloseGate`) กันใบใหม่หลุดแบบเดิม
+ *            ② **ปลดล็อกปุ่มเปิด PR ของใบที่ปิดไปแล้ว** ให้ 20 ใบที่หลุดไปก่อนมีด่าน ทำต่อได้
+ * 🔴 **ไม่ไปแก้ใบที่เซ็นปิดแล้ว** — ลายเซ็น ผจก. เป็นบันทึก ห้ามเขียนทับย้อนหลัง
+ *    งานที่ค้างจริงคือ "ซื้ออะไหล่มาเติม" ไม่ใช่ "ปิดใบผิด" ⇒ เปิดทางให้ทำงานที่ค้างต่อ
+ *    (หลักเดียวกับที่แผง PR ให้รับของ/ยกเลิกได้หลังปิดใบ — ด่าน `pr-loop-not-locked-by-mo`)
+ * 🔴 ใบที่ยกเลิกทั้งหมด = คนตัดสินใจแล้วว่าไม่ซื้อ ⇒ `false`
+ * 🔴 อ่าน PR ไม่ได้ (`prs == null`) = **ไม่รู้ ⇒ `false`** (ไม่รู้ ≠ ไม่มี — ห้ามปลดล็อกจากความไม่รู้)
+ */
+export function needsPrNoPr(order, prs) {
+  if (!repairPathMeta(order?.repair_path)?.needsPr) return false;
+  if (prs == null) return false;
+  return !(prs || []).some(p => p && p.status !== 'cancelled');
+}
 
 /** สถานะ "งาน PR" ของใบ MO 1 ใบ — ตัวกรองหน้ารายการ MO (20/10 · user "หาลิสต์ MO ที่รอกรอกเลข PR ไม่เจอ")
  *
@@ -144,10 +168,22 @@ export const NEEDS_PR_PATHS = () => REPAIR_PATHS.filter(p => p.needsPr).map(p =>
  *     🔑 **เลข PR = "ขอซื้อแล้ว" · เลข PO = "สั่งแล้ว" — คนละขั้น ห้ามยุบ**
  *  🔴 ตัดสินจาก **เลข PO** ไม่ใช่ `status` อย่างเดียว — `ordered` ที่เลข PO ยังว่าง ยังไม่ใช่ "สั่งแล้ว"
  *     (เลข PO มาจาก SAP ทีหลัง เหมือน `pr_no`) */
+/* 🔴 **คอลัมน์ขั้นต่ำที่ `prQueueStateOf()` ต้องได้** — จอที่โหลดเอง**ต้องใช้ค่านี้ ห้ามพิมพ์ชื่อคอลัมน์เอง**
+   บั๊กจริง 18/11 (หน้างานแจ้ง: *"3. สั่งแล้ว มี PO รอของเข้า ไม่เด้งเข้า Filter"*):
+   รอบ 04/11 ย้ายเงื่อนไขขั้น ③ มาตัดสินที่ **เลข PO** แต่คิวรีลิสต์ยัง `select('order_id, pr_no, status')`
+   ⇒ `p.po_no` = `undefined` ทุกแถว ⇒ `!normalizePrNo(undefined)` จริงเสมอ ⇒ **ทุกใบตกถัง ② ·
+   ถัง ③ ว่างตลอดกาล** (วัดจริง 18/11: PR `ordered` 17 ใบมีเลข PO ครบทั้ง 17 · ใบ MO 3 ใบที่ควรอยู่ถัง ③
+   คือ O-MTN.2026/10-47 · 10-52 · 10-57 — ไม่เคยโผล่)
+   = คลาสบั๊ก "คอลัมน์ที่ไม่ได้ select = undefined เงียบๆ" ⇒ ผูกชื่อคอลัมน์ไว้กับสูตรที่ใช้มัน */
+export const PR_QUEUE_COLS = 'order_id, pr_no, po_no, status';
+
 export function prQueueStateOf(order, prs = []) {
   const live = (prs || []).filter(p => p && p.status !== 'cancelled');
   if (repairPathMeta(order?.repair_path)?.needsPr && !live.length) return 'need';
   const open = live.filter(isPrOpen);
+  /* 🔴 ไม่มี **คีย์** `po_no` ในแถวเลย = คิวรีไม่ได้ select มา ≠ "ยังไม่มีเลข PO"
+     เดาเป็น "ยังไม่สั่ง" = ถัง ③ ว่างตลอดโดยไม่มีใครรู้ (บั๊ก 18/11) ⇒ ตอบ `unknown` ให้จอเขียนบนจอ */
+  if (open.length && open.every(p => !(p && 'po_no' in p))) return 'unknown_po';
   if (open.some(p => !normalizePrNo(p.po_no))) return 'no_no';
   if (open.length) return 'open';
   return null;
@@ -200,3 +236,15 @@ export function assignedTechsOf(order) {
 }
 /** ข้อความรวมสำหรับ `assigned_to` (ผู้อ่านเดิม: ใบพิมพ์/Excel/edge แจ้งเตือน) */
 export const joinTechs = (names = []) => (names || []).map(s => String(s || '').trim()).filter(Boolean).join(', ');
+
+/* แถบ "ถึงขั้นไหน" ใบขอซื้อ (<StepFlow compact> ในใบ MO · UI §6.30 · 12/11) */
+export const prFlow = (pr) => linearFlow({
+  status: pr?.status, row: pr,
+  steps: [
+    { label: 'ขอซื้อ', who: 'ช่าง / จัดซื้อ', action: isAwaitingPrNo(pr) ? 'กรอกเลข PR (SAP) แล้วสั่งซื้อ' : 'สั่งซื้อ' },
+    { label: 'สั่งแล้ว', who: 'ผู้ขาย', action: 'ส่งของ — ช่างรับของเข้า' },
+    { label: 'รับของแล้ว' },
+  ],
+  at: { requested: 0, ordered: 1, received: 3 },
+  exits: { cancelled: { tone: 'none', label: 'ยกเลิก', at: (row) => (row?.ordered_at ? 1 : 0) } },
+});

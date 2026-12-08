@@ -9,6 +9,7 @@
    ⚠️ error ทุกคิวรี = throw ให้จอเขียนบอก ห้ามคืนผังว่างเหมือน "ไม่มีคน"
    ══════════════════════════════════════════════════════════════════════════ */
 import { supabase } from '../supabaseClient';
+import { CHECKIN_UNIT_COLS } from '../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้น (snapshot ที่ 5)
 import { skillFit, skillMapOf } from '../utils/skillFit';
 import { fetchByIds } from '../utils/fetchByIds';
 
@@ -30,7 +31,7 @@ export async function loadLinePeople(pointLines, date, lineIds = []) {
   const ids = stations.map(s => String(s.id));
   const byId = Object.fromEntries(stations.map(s => [String(s.id), s]));
 
-  const logCols = `id, is_present, shift, assigned_line, has_helmet, has_boots, has_gloves, employees!inner(${EMP_COLS})`;
+  const logCols = `id, is_present, shift, assigned_line, ${CHECKIN_UNIT_COLS}, has_helmet, has_boots, has_gloves, employees!inner(${EMP_COLS})`;
   const none = { rows: [], error: null, truncated: false };
   const [lg, hp, loose] = await Promise.all([
     ids.length ? fetchByIds(ids, part => supabase.from('daily_production_logs').select(logCols).eq('work_date', date).in('assigned_line', part)) : none,

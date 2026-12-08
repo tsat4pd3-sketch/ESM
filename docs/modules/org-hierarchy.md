@@ -143,7 +143,7 @@
 > ### ⚠️ กฎเหล็ก — เปลี่ยนชื่อไลน์ (rename) ต้อง cascade `line_name` ทุกตาราง **2 project** (2026-07-22)
 > **ชื่อไลน์ถูกเก็บเป็น text snapshot (ไม่ใช่ FK) ในหลายสิบตารางทั้ง Main + DR** — `production_lines.name` เป็นแค่ที่เดียว ที่เหลืออ้างด้วยชื่อ · เปลี่ยนชื่อแล้ว**ไม่ตามไปแก้ทุกที่ = ข้อมูลชื่อเก่ากำพร้าเงียบๆ ทันที**
 > **เคสจริงที่เจอ:** เปลี่ยนชื่อไลน์ Laser ใน `/linesetup` → "กะที่เปิดค้าง" หายจากรายการ "กะที่เปิดอยู่" ใน Daily Report (เพราะ `production_sessions.line_name` = ชื่อเก่า แต่หน้ากรองด้วยชื่อไลน์ปัจจุบัน — leader `.in('line_name',[children])`, scoped role `lineMap[s.line_name].section` — session ยังเปิดอยู่ใน DB **แค่ถูกกรองพ้นสายตา** ไม่ได้หาย) · `dr_products.line_name` เก่ายังทำให้เปิด order/สแกนของไลน์ที่เปลี่ยนชื่อไม่ได้ด้วย
-> **`handleRenameLine` (LineSetup.jsx) cascade แล้ว (best-effort ต่อ table):** Main = `workstations, line_layouts, wip_buffer_points, machine_points, machine_flow_links, four_m_logs, factory_line_regions, lpa_plans, lpa_audits, lpa_questions, meeting_action_items, station_assignment_logs, pokayoke_devices, wip_replenish_requests, employee_home_positions, qa_parts, qa_characteristics, qa_instruments, qa_ncr` · DR = `machines, production_sessions, dr_products, line_stock_transactions, jigs, pm_daily_line_targets, pm_daily_alerts, mtn_orders, improvements, scrap_reports, facility_supply_links, pm_coordination_plans, kanban_delivery_rounds, kanban_deliveries, rack_requests, kanban_calc_params, transport_nodes` + **`line_flow_links` (2 คอลัมน์ `from_line`+`to_line`)** + `pm_plans.usage_source_line` + คอลัมน์ `source_line` (`bom_items, child_lot_requests, packaging_withdrawal_requests`) + **`lpa_questions.hidden_for_lines[]`** (text[] — bump ธรรมดาไม่ได้ ต้องอ่าน-แก้-เขียนรายแถวด้วย `.contains()`) · (ขยายลิสต์ 2026-07-30 จาก single-source audit — เดิมตกหล่น supply route/PM ประสานงาน/poka-yoke/QA/คำขอ logistic · **ขยายอีกรอบ 2026-08-03 จาก QC audit** — เดิมตกหล่น lpa_questions/kanban_calc_params/transport_nodes/station_assignment_logs/pm_daily_alerts) · **เพิ่มตารางใหม่ที่เก็บ `line_name`/`source_line` ต้องมาเติมในลิสต์นี้ด้วย** · `handleDeleteLine` มีช่องโหว่เดียวกัน (ลบไลน์ที่ยังมี session เปิด = orphan) — ยังไม่ปิด, เลี่ยงลบไลน์ที่มีกะเปิดค้าง
+> **`handleRenameLine` (LineSetup.jsx) cascade แล้ว (best-effort ต่อ table):** Main = `workstations, line_layouts, wip_buffer_points, machine_points, machine_flow_links, four_m_logs, factory_line_regions, lpa_plans, lpa_audits, lpa_questions, meeting_action_items, station_assignment_logs, pokayoke_devices, wip_replenish_requests, employee_home_positions, qa_parts, qa_characteristics, qa_instruments, qa_ncr` · DR = `machines, production_sessions, dr_products, line_stock_transactions, jigs, pm_daily_line_targets, pm_daily_alerts, mtn_orders, improvements, scrap_reports, facility_supply_links, pm_coordination_plans, kanban_delivery_rounds, kanban_deliveries, rack_requests, kanban_calc_params, transport_nodes` + **`line_flow_links` (2 คอลัมน์ `from_line`+`to_line`)** + `pm_plans.usage_source_line` + คอลัมน์ `source_line` (`bom_items, child_lot_requests, packaging_withdrawal_requests`) + **`lpa_questions.hidden_for_lines[]`** (text[] — bump ธรรมดาไม่ได้ ต้องอ่าน-แก้-เขียนรายแถวด้วย `.contains()`) · (ขยายลิสต์ 2026-07-30 จาก single-source audit — เดิมตกหล่น supply route/PM ประสานงาน/poka-yoke/QA/คำขอ logistic · **ขยายอีกรอบ 2026-08-03 จาก QC audit** — เดิมตกหล่น lpa_questions/kanban_calc_params/transport_nodes/station_assignment_logs/pm_daily_alerts) · **เพิ่มตารางใหม่ที่เก็บ `line_name`/`source_line` ต้องมาเติมในลิสต์นี้ด้วย** · **+ ใบงาน e-Workflow/BBS (30/11)** ผ่าน RPC `wf_rename_line_refs(old,new)` (Main) — `wf_grid_sheets` ที่ยังไม่เซ็น · `wf_instances` ที่ยังเดิน (แก้ `subject_key`/title ด้วย + หาผู้อนุมัติใหม่ให้ใบที่ค้าง) · `bbs_sheets` · ใบชื่อใหม่รอบเดียวกันมีแล้ว = ข้ามแล้วบอกบนจอ (เคสจริง: ใบ BBS ต.ค. 4 ใบค้าง 26–30/11 · 📄 `e-workflow.md`) · `handleDeleteLine` มีช่องโหว่เดียวกัน (ลบไลน์ที่ยังมี session เปิด = orphan) — ยังไม่ปิด, เลี่ยงลบไลน์ที่มีกะเปิดค้าง
 > **กู้ session ที่กำพร้าไปแล้ว (rename ก่อนมี fix):** ใน `/linesetup` เปลี่ยนชื่อไลน์**กลับเป็นชื่อเก่า** (session ชื่อเก่ากลับมาโผล่) แล้ว**เปลี่ยนเป็นชื่อใหม่ที่ต้องการอีกรอบ** — รอบสองจะ cascade `production_sessions` ตามไปด้วย (fix ใหม่) · หรือ UPDATE `production_sessions.line_name` ชื่อเก่า→ใหม่ ตรงใน DR SQL editor
 
 > ### 🔗 สายการไหลระหว่างไลน์ — `line_flow_links` (2026-08-19 · คำขอ user)
@@ -322,7 +322,7 @@
 > | หน้า | ลิสต์อะไร | เกณฑ์ |
 > |---|---|---|
 > | **PM Setup** (`/pm-setup?dept=production`) | เครื่องที่ **ลงจุดตรวจ AM ไว้แล้ว** | มีแถว `checklists` (module mtn, department `production`) |
-> | **PM ตรวจสอบ** (`/pm-check?dept=production`) | เครื่องที่ **ต้องตรวจทุกต้นกะจริง** | มีแถว **`pm_daily_line_targets`** (ทะเบียน AM · ติ๊กที่ `/daily-checker?tab=pm`) |
+> | **PM ตรวจสอบ** (วันนี้ = **บันทึกผลตรวจ AM `/daily-checker?tab=amcheck`** · ลิงก์เก่า `/pm-check?dept=production` พาไปเอง (แก้ 27/11/2026 ตามโค้ดปัจจุบัน)) | เครื่องที่ **ต้องตรวจทุกต้นกะจริง** | มีแถว **`pm_daily_line_targets`** (ทะเบียน AM · ติ๊กที่ `/daily-checker?tab=pm`) |
 >
 > **2 เกณฑ์นี้ไม่เท่ากันโดยธรรมชาติ** (ข้อมูลจริง 2026-08-05: มี checklist 27 · ลงทะเบียน 7 · **ลงจุดตรวจแล้วแต่ไม่ได้ลงทะเบียน 21** · ลงทะเบียนแต่ยังไม่มีจุดตรวจ 1) — **เป็นเรื่อง data ไม่ใช่ bug ของ logic** (จะให้ไลน์ไหนตรวจเครื่องอะไรทุกกะ เป็นการตัดสินใจของคน **ห้ามให้ระบบลงทะเบียนให้เองอัตโนมัติ**)
 > **แต่ห้ามเงียบ** — ทำให้เห็นทั้ง 2 ทางแล้ว: PM ตรวจสอบ มีบล็อกส้มท้ายลิสต์ "⚠ มีรายการตรวจ AM แล้ว แต่ยังไม่ได้ลงทะเบียน · N เครื่อง" (+รายชื่อ+ลิงก์ไปลงทะเบียน) และรายการที่ลงทะเบียนแต่ยังไม่มีจุดตรวจขึ้น "⚠ ยังไม่มีจุดตรวจ AM" · PM Setup การ์ดเครื่องที่ยังไม่ลงทะเบียนขึ้นชิป "⚠ ยังไม่ได้ลงทะเบียน AM" พร้อมลิงก์
@@ -558,7 +558,44 @@
 - **ห้ามเขียน "ราก = parent_id ว่าง" / "ขึ้นตรง = `!parent_id`" ใหม่** — ถาม `unitRoots()` / `isOrphanDept()` / `unitParentId()` (ด่าน `org-upper-layers-ready`)
 - **การตกทอดทุกชนิด (CC · ส่วนงาน · ขอบเขต) หยุดที่ชั้นบน** — รหัส/ขอบเขตของ plant/company ไม่ไหลลงหน่วย (`unitChain()` · `ccOfNode` ใช้ `unitParentId`)
 - `orphanDepts(deptNodes, allNodes)` — ไม่ส่ง `allNodes` = แม่ที่หาไม่เจอถือว่าเป็นหน่วย (พฤติกรรมเดิม) ⇒ จอที่โหลดแค่ department ต้องส่งผังทั้งต้นก่อนจะมีโหนด plant
-- DB `org_nodes_kind_check` รับ 8 kind แล้ว (`20261104_org_nodes_upper_kinds_main.sql` apply แล้ว) · **ยังไม่มีแถวชั้นบน** — เงื่อนไขก่อนเติม → `docs/ORG-SCALE-GLOBAL-DESIGN.md` §4 ขั้น 0
+- DB `org_nodes_kind_check` รับ 8 kind แล้ว (`20261104_org_nodes_upper_kinds_main.sql` apply แล้ว)
+- 🏷️ **เลเวลชั้นบน (user เคาะ 20/11): Group 0 · SPG 1 · Company 2 · Plant 3** ต่อบันไดกับส่วนงาน 4 / แผนก 5 / กลุ่ม 6 —
+  ป้าย+เลเวลอยู่ `UPPER_META` (`orgLayers.js`) ที่เดียว · ป้ายอ่านอย่างเดียว ห้ามตัดสินอะไรจากเลข
+  ⚠️ **เลข 3 ชนกับ `ORG_LEVELS[3]` = 'ฝ่าย / ผู้บริหาร'** (`utils/roleMeta.js` · หลักที่ 5 ของรหัส CC · โชว์ข้างชื่อ role `manager` ใน /add-user)
+  — ใน P4 ไม่มีรหัส CC หลักที่ 5 = 3 เลย (วัด 20/11: 4=12 · 5=29 · 6=29 · 9=1) · **ยังไม่ได้แก้ป้ายนี้ รอ user เคาะ**
+- ✅ **แถวจริงสาย P4 ลงแล้ว (20/11 · `20261120_org_nodes_upper_layer_rows_main.sql`)** TSG → AMF (2000) → TSAT (2100) → TSAT-P4 (2140)
+  แล้วส่วนงานทั้ง 10 ตัว `parent_id` → plant · id ตายตัว `a0000000-0000-4000-8000-00000000xxxx` (ย้อนกลับอยู่หัวไฟล์)
+  · 🔴 **ชั้นบนห้ามใส่ `cost_center`/`division`/`labor_type`** — `divisionOfNode()` / `laborTypeOfNode()` ยังไต่ `parent_id` ตรงๆ
+    (ไม่ผ่าน `unitChain`) ⇒ ใส่ค่าที่ plant = ไหลลงทุกหน่วยที่ไม่ได้ติดเอง
+  · พิสูจน์ก่อนลง: จำลองผังจริง 88 โหนด ก่อน/หลัง ผ่านกฎกลาง 155 ผลลัพธ์ = ต่าง 0 (control: ใส่ kind ผิดที่ plant = ต่าง 93)
+  · จอที่ต้องแก้ตาม (ทำแล้ว): `OrgTreeView` วาดชั้นบนเป็นหัวสาย + นับทีมด้วย `kind==='team'` (เดิม `nodes.length - orgNodes.length`
+    = นับชั้นบนเป็นทีม) · `QaInspectorScopes` ป้ายสายหยุดที่ชั้นบน · `/org-setup` ➕ ส่วนงานใหม่ผูก plant ให้เมื่อมี plant เดียว
+  · ยังไม่มี UI แก้/เพิ่มชั้นบน (แก้ผ่าน migration) · ใบพิมพ์ผัง (`orgChartPrint`) ยังวาดแค่ชั้นหน่วย (หัวใบ = ทั้งโรงงาน)
+  · แผนต่อ (ขั้น 1–4) + การคิดเรื่องตัวกรองผู้ใช้/การยืนยันตัวตนตอนขยายหลายโรงงาน → `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7
+
+## 🏢 ทะเบียนบริษัทในกลุ่ม `companies` (Main) — จาก template Com Code (2026-11-25 · คำสั่ง user "ลุยเลย ต้องไม่กระทบงานเดิม")
+
+user ส่ง template Com Code ของกลุ่มอีกครั้ง 25/11 (เคยคุย 03/11) ถาม "พร้อมรองรับรึยัง" — ก่อนหน้านี้ระบบรู้จักบริษัทแค่ 2 ทาง
+(โหนด company `2100` ในผัง + ชื่อย่อใน `cost_centers.company` 12 ค่า) ไม่มีที่เดียวที่ตอบว่า "บริษัทนี้อยู่ SPG ไหน · SAP/Com Code/B1 อะไร"
+⇒ migration `20261125_companies_registry_main.sql` (**MAIN**) สร้างตาราง `companies` + seed **26 บริษัท 8 SPG** จาก template
+
+- **คอลัมน์:** `code` (ชื่อย่อ = คีย์ · ตรงกับ `cost_centers.company`) · `spg_no`/`spg_name` · `sap_code` 4 หลัก (null = บริษัทที่ใช้ SAP B1) ·
+  `sap_b1_code` 3 หลัก · `com_code` 3 หลัก (= 3 หลักแรกของรหัสพนักงาน · บริษัท SAP = 3 หลักแรกของ SAP · บริษัท B1 = รหัส B1) · `name` ว่างให้ HR เติม
+  · CHECK รูปแบบเลข + ต้องมี SAP หรือ B1 อย่างน้อยหนึ่ง · unique partial บน sap_code/sap_b1_code
+- 🔴 **ไม่มี FK — "ไม่กระทบงานเดิม" คือกติกาหลัก:** `org_nodes(company).code` · `cost_centers.company` · `employees.employee_id_code` ยังเป็น text เหมือนเดิม
+  ไม่มี validation ใหม่ที่บล็อกการบันทึกที่ไหน · ทะเบียนนี้เป็น "ที่อ้างอิง" แบบเดียวกับ `customers`/`suppliers`
+  ⇒ ลบ/เปลี่ยนรหัสผ่าน `masterDeleteGuard(supabase, 'companies')` — spec ใน `MASTER_REF_SPECS.companies` นับ 2 ปลายทาง (Main):
+  `org_nodes.code where kind='company'` ด้วย `sap_code` · `cost_centers.company` ด้วย `code` (ต่างชั้นใช้คีย์ต่างกัน) · **ไม่นับรหัสพนักงาน**
+  (ขึ้นต้นด้วย com_code แต่ไม่ใช่ค่าเท่ากัน — ลบบริษัทไม่ทำให้รหัสพนักงานเสีย)
+- **อ่าน:** `src/utils/useCompanies.js` — `useCompanies()`/`useCompaniesState()`/`loadCompanies()` (cachedMaster + useMasterRows) ·
+  `companyOfEmployeeCode('2101990', rows)` → แถว TSAT (ไม่ใช่ 7 หลัก / ไม่เจอ / บริษัทปิดใช้ = `null` ห้ามเดา — ผู้รับเหมา STM/PTA ไม่อยู่ใน template) ·
+  `groupBySpg()` · เทส `__tests__/useCompanies.test.mjs` (รวมด่านนับแถว seed = 26 จากไฟล์ migration)
+- **จัดการ:** `/org-setup?tab=companies` (`SimpleMasterPanel` · เขียน = `org:manage_divisions` คีย์เดียวกับ RLS · อ่าน = ทุกคนที่ login)
+  · audit ผ่าน `fn_audit()` + `updated_at` trigger เหมือน `cost_centers`
+- **ยังไม่ทำ (รอคำสั่ง):** โหนดผังของบริษัทอื่น (ผังเรายังเป็นสาย P4 · ขั้น 4 ใน `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7) ·
+  ด่าน "รหัสพนักงานใหม่ต้องขึ้นต้นด้วย com_code ของบริษัทที่เลือก" ที่ `/register`/`/add-user` (จะเป็น validation ใหม่ = กระทบงานเดิม ต้องให้ user เคาะ) ·
+  picker `<CompanySelect>` (ยังไม่มีช่องไหนรับ "บริษัท" เป็น input นอก cost_centers)
+- ย้อนกลับ: `drop table public.companies;` (ไม่มีใครอ้างด้วย FK · โค้ดฝั่งจอเจอ 42P01 = `mrows` คืน [] + แผงขึ้น emptyText)
 
 ## 🏭 ทะเบียน `cost_centers` ครบทุกโรงงานในเครือ — จากไฟล์บัญชี "Activity Rate 2027" (2026-11-03)
 
@@ -952,6 +989,8 @@ user ส่งผังทางการของส่วน PE มา (FM-HRM
 - 🔴 **เลือก "ส่วนงาน" = ยึด `section` · เลือก "ไลน์" = ยึด `line_id`** — กรองด้วยส่วนงานแล้วทิ้งคนที่ยัง
   ไม่ผูกไลน์ = คนหายทั้งกองโดยไม่มีสัญญาณ (มีด่าน `regressionGuards`) · fail-open แบบเดียวกับ
   `onlyShopfloorStaff` ("นับเกินแล้วเห็น ดีกว่าหายเงียบ") แล้ว**นับคนที่ไม่มีไลน์ขึ้นเตือนข้างตัวเลข**
+  · ⚠️ **ท่อนท้าย "เลือกไลน์ = เข้มเหมือนเดิม" ถูกแก้แล้ว 16/11 — ดูรอบ 3 ข้างล่าง**
+  (เข้มได้เฉพาะกับ**คนที่แกนไลน์อธิบายได้** ไม่ใช่ทุกคนในกอง)
 - 🔴 **กลุ่มในผังที่ยังไม่ผูกไลน์ผลิต ต้องติดป้ายในตัวเลือก + เตือนใต้ช่อง** (`/operator` ฟอร์มแก้ไข) —
   เดิมเลือกแล้ว `line_id` กลายเป็น null โดยไม่บอกอะไร = กับดักที่หัวหน้าแก้เองไม่ได้
 - 🔴 **คนหน้างาน (`staff_kind` ไม่ใช่ support) ที่ไม่มี `line_id` = เข้า worklist "ข้อมูลไม่ตรงผังองค์กร"**
@@ -994,6 +1033,30 @@ user ส่งผังทางการของส่วน PE มา (FM-HRM
 · `LINE C ( 250 Ton )`) **ไม่เคยขึ้นจอเลย** · ชื่อในผังเป็นของ **ORG-001** ห้าม AI session เปลี่ยน
 (เคยเข้าใจผิด 06/10: วัดจาก SQL ตารางดิบแล้วสรุปว่า "รหัสเดียวตอบได้หลายชื่อ 13 รหัส" — **ผิด**
 🔴 **คำถามว่า "จอตอบอะไร" ต้องวัดจาก `buildOrgScope` ไม่ใช่จาก `join` ตารางดิบ**)
+
+### 🧭 รอบ 3 (2026-11-16) — **แกน "ไลน์" ก็ซ่อนคนผิดกลุ่มเหมือนกัน** (`src/utils/lineAxisFilter.js`)
+
+> หน้างานแจ้ง: *"พนักงานออฟฟิศ บางทีก็โชว์ บางทีก็ไม่โชว์ ตอนนี้ไม่โชว์เลย"*
+
+ลูกโซ่: 13/11 เพิ่ม `defaultLineFilter()` (`utils/sectionScope.js`) ให้ role `leader` **เปิดจอเช็คชื่อ
+มาเห็นไลน์ตัวเองก่อน** (คำสั่ง user) ⇒ ตัวกรองไลน์ทำงาน**ทันทีที่เปิดจอ** ขณะที่ตัวกรองนั้นถาม
+คำถามเดียว *"อยู่ไลน์ไหน"* ⇒ **คนที่ไม่ได้สังกัดไลน์โดยธรรมชาติหายทั้งกอง** (= รอบ 1 ซ้ำ แค่เปลี่ยนแกน)
+· วัดจริง MAIN 16/11 (`is_active`): `support` **64** คน (**13 ไม่มี `line_id`** · 3 ไม่มีทั้งไลน์และส่วนงาน) ·
+`technician` 22 · `shopfloor` ที่ยังไม่ผูกไลน์ 4 · ของจริงคนสายสนับสนุนผูกกับไลน์ที่เป็นหน่วยสนับสนุน
+(`Inspection` 15 · `STORE` 11 · `Office PD4` 6 · `Tooling MTN` 4 …) และ `employees.section` ตรงกับ
+`production_lines.section` ของไลน์นั้นแทบทุกแถว
+
+**กฎ (เจ้าของ = `src/utils/lineAxisFilter.js` · 2 ด่านใน `regressionGuards`):**
+- 🔴 **ตัวกรองไลน์ซ่อนได้เฉพาะคนที่ "แกนไลน์อธิบายได้"** = `isShopfloorStaff()` (staffKind.js) **และ** มี `line_id`
+  — คนหน้างานไลน์อื่นยังถูกซ่อนเหมือนเดิมเป๊ะ (ไม่ได้ย้อนคำสั่ง 13/11)
+- 🔴 คนที่แกนไลน์อธิบายไม่ได้ ⇒ ตัดด้วย **"ส่วนงานของครอบครัวไลน์ที่เลือก"** แทน (ส่วนงานมาจาก
+  **ทะเบียนไลน์** `production_lines.section` ไม่ใช่เดาจาก `employees.section` ฝั่งเดียว)
+- 🔴 ไม่รู้ส่วนงานฝั่งใดฝั่งหนึ่ง = **fail-open แสดง** · จอต้องเขียนว่าแสดงกี่คน (`offAxisShown`) และ
+  ซ่อนกี่คน (`hiddenOtherLines`) — **ห้ามถอด `defaultLineFilter` เป็นทางแก้**
+- 🔴 **เป็นตัวกรองการดู ไม่ใช่ด่านสิทธิ์** — `lineScope()`/`empScopeOrFilter()` ไม่ถูกแตะ
+- ⚠️ **ช่องว่างที่เหลือ (ยังไม่ทำ):** คิวรีหลักของ `leader` ใช้ `.in('line_id', famIds)` ⇒ คน
+  **ที่ยังไม่มี `line_id` เลย ไม่ถูกโหลดมาตั้งแต่ต้น** สำหรับ role นี้ (คนกลุ่มนี้เช็คชื่อผ่าน
+  supervisor/manager ที่เดินแกนส่วนงาน) · ขยายคิวรีเท่ากับขยาย**ขอบเขตที่เห็นได้** ⇒ ต้องให้ user เคาะก่อน
 
 ## 🔴 ตัวเลือกใน dropdown ต้องมาจากกองเดียวกับที่ตารางโชว์ (2026-10-05)
 

@@ -25,13 +25,18 @@
    (เลขขั้นคนละความหมายระหว่างฟอร์ม JIG/DIE กับ MTN — กฎเหล็กใน CLAUDE.md)
    ═══════════════════════════════════════════════════════════════════════════ */
 import { personKey, normPersonName } from './actorStamp.js';
+import { moPrBlocked } from './moChase.js';
 import {
-  canDoStep, moWaitMeta, approvalWaitsOnMe, sideAllows, STAGE_APPROVE_FIRST,
+  canDoStep, moWaitMeta, offLoopWaitOf, approvalWaitsOnMe, sideAllows, STAGE_APPROVE_FIRST,
   canSignMtnApproval,
 } from './mtnStepPerm.js';
+/* 👥 ชื่อช่างที่มอบหมาย — ของกลางตัวเดียว รองรับทั้ง `assigned_techs` (array) และ `assigned_to`
+   (สตริงคั่นจุลภาคที่ทำไว้ให้ใบพิมพ์/Excel/edge อ่าน) · **ห้ามเขียน `.split(',')` ซ้ำที่นี่** */
+import { assignedTechsOf } from './mtnPurchase.js';
 import { isMtnFormRow, isApprovalBlocked } from './mtnMoForm.js';
 import { bkkDateStr } from './workDate.js';
 import { binTagAge, ncStep } from './qualityBin.js';   // อายุแท็กถังเหลือง/แดง (WI-PD3-087 §5.6) — ห้ามเขียนเลขวันซ้ำที่นี่
+import { tr, unitDays, unitSheets } from './i18n.js';
 
 /** 3 ชั้นของคิว — ชื่อชั้นใช้ร่วมกับจอ ห้ามพิมพ์สตริงเองในหน้า */
 export const TIER = { MINE: 'mine', UNIT: 'unit', FLOOR: 'floor' };
@@ -73,9 +78,37 @@ export function isMe({ uid, name }, me) {
 }
 
 /**
- * ใบ MO ใบนี้กำลังรอใคร — คืน `{ step, meta, who, byName }`
+ * ใบนี้ "รอเรา" ไหม เมื่อขั้นนั้นอาจมีคนรอหลายคน — OR รายคนผ่าน `isMe`
+ *
+ * 🔴 **ห้ามยุบเป็นสตริงเดียวแล้วเทียบ** — `assigned_to` เก็บชื่อต่อกันด้วยจุลภาคไว้ให้ใบพิมพ์อ่าน
+ *    เทียบชื่อเดี่ยวกับ `"ก, ข"` ไม่เคยตรงกับใครเลย · วัดจริง 13/11: ใบขั้น 3 ที่เปิดอยู่ 32 ใบ
+ *    **มอบหมาย ≥2 คน 21 ใบ (66%)** และ `tech_main_uid` ว่างทั้ง 32 ใบ ⇒ ทางเทียบ uid ตายด้วย
+ *    ⇒ ใบไม่ขึ้นในคิว "รอคุณ" ของช่างคนไหนเลย (ค้าง ≥7 วัน 15 ใบ · เก่าสุด 66 วัน)
+ * 🔴 **ห้ามแก้ `isMe` ให้ชื่อสู้ uid ได้** — กฎ "uid ชนะชื่อ" ถูกแล้วในระดับ *คนคนหนึ่ง*
+ *    (ชื่อซ้ำกัน 2 คนในโรงงานเป็นเรื่องปกติ) ⇒ ความเป็น "หลายคน" ต้องอยู่ที่ชั้นนี้เท่านั้น
+ * ไม่มีรายชื่อเลย = ถอยไปใช้ `who` ตัวเดียว (พฤติกรรมเดิมเป๊ะ)
+ */
+export function isMeAmong(w, me) {
+  const list = Array.isArray(w?.people) && w.people.length
+    ? w.people
+    : (w?.who ? [w.who] : []);
+  return list.some(p => p && isMe(p, me));
+}
+
+/** คนที่ "ฝั่งผู้แจ้ง" ของใบนี้ยึดเป็นเจ้าภาพ — ใช้ร่วมกันระหว่างขั้น byReporter กับใบนอกลูปขั้น */
+const reporterWho = (o) => ({
+  uid: o?.reporter_prod_uid || o?.reported_by_uid || null,
+  name: o?.reporter_prod || o?.reported_by_name || null,
+});
+
+/**
+ * ใบ MO ใบนี้กำลังรอใคร — คืน `{ step, meta, who, byName, people? }`
  *   who    = { uid, name } ของคนที่ขั้นนี้รอ (รู้ตัวคน) · `null` = รอ "ตำแหน่ง" ไม่ใช่ตัวคน
+ *            **ตัวที่เอาไปโชว์/ทำป้าย** — ใบที่มอบหมายหลายคนจะเป็นชื่อต่อกันเหมือนที่เก็บใน DB
+ *   people = ทุกคนที่ขั้นนี้รอ (ใบมอบหมายหลายช่าง) — **ใช้เทียบตัวตนเท่านั้น** ผ่าน `isMeAmong()`
+ *            ไม่มี key นี้ = ถอยไปเทียบ `who` ตัวเดียว (พฤติกรรมเดิม)
  *   byName = true แปลว่าขั้นนี้ผูกกับตัวบุคคลจริง (ผู้เปิดใบ / ช่างที่รับงาน)
+ *   step   = `null` สำหรับใบนอกลูปขั้น (ตีกลับ/ส่งซ่อมนอก) — **ห้ามแปลงเป็น 0** (0 = ขั้นจริง)
  *
  * 🔴 ไม่เดาเลขขั้นเอง — `stepMeta()` เป็นคนบอกว่าขั้นนี้ `byReporter` หรือ `stage === 'service'`
  * 🔴 ขั้นที่ "รอ" มาจาก `nextStepOf()` (ตัดสินจาก status) — **ห้ามอ่าน `current_step` ตรงๆ**
@@ -87,22 +120,29 @@ export function moWaitingOn(o = {}) {
      ด่านอนุมัติก่อนเริ่มงานไม่มีเลขขั้น (step = null) ถ้าถามจากเลขขั้นจะได้ "รอช่างรับงาน"
      ทั้งที่ช่างกดรับไม่ได้ ⇒ ใบหายเข้ากองของคนอื่น (13/10 · คำสั่ง user) */
   const { step, meta } = moWaitMeta(o);
-  if (!meta) return { step: step ?? 0, meta: null, who: null, byName: false };
-
-  if (meta.byReporter) {
-    return {
-      step, meta, byName: true,
-      who: {
-        uid: o.reporter_prod_uid || o.reported_by_uid || null,
-        name: o.reporter_prod || o.reported_by_name || null,
-      },
-    };
+  /* ↩️📤 ใบนอกลูปขั้น (ตีกลับ / ส่งซ่อมนอก) — `moWaitMeta` คืน meta ว่างโดยเจตนา (ดู `OFF_LOOP_WAIT`)
+     🔴 เดิมบรรทัดนี้ตัดทิ้งพร้อมคอมเมนต์ "ใบยังไม่เข้าลูป (ขั้น 1)" ซึ่ง **ไม่จริงสำหรับใบตีกลับ**
+        — ใบตีกลับรอผู้แจ้งแก้แผนกแล้วส่งใหม่ (status ขั้น 1 แต่เป็น "งานที่รอคนจริง")
+        ⇒ ใบหลุดจากทั้ง 3 ชั้น + badge · วัดจริง 13/11: 9 ใบ เก่าสุด 52 วัน ไม่โผล่ในคิวใครเลย */
+  if (!meta) {
+    const off = offLoopWaitOf(o);
+    if (!off) return { step: step ?? 0, meta: null, who: null, byName: false };
+    return off.meta.byReporter
+      ? { step: null, meta: off.meta, byName: true, who: reporterWho(o) }
+      : { step: null, meta: off.meta, byName: false, who: null };
   }
+
+  if (meta.byReporter) return { step, meta, byName: true, who: reporterWho(o) };
   if (meta.stage === 'service') {
-    return {
-      step, meta, byName: true,
-      who: { uid: o.tech_main_uid || null, name: o.assigned_to || o.tech_main || null },
-    };
+    /* 👥 มอบหมายช่างได้หลายคน (14/10) ⇒ "รอเรา" ต้องเทียบ **ทุกคนในชุด** ไม่ใช่สตริงที่ต่อกันแล้ว
+       🔴 `who` คงรูปเดิมเป๊ะ (ตัวที่เอาไปโชว์/ทำป้าย) — เพิ่มแค่ `people` ที่ใช้เทียบตัวตน
+          ⇒ **หน้าจอไม่เปลี่ยนแม้พิกเซลเดียว** เปลี่ยนแค่ว่าใบตกถึงใคร (เหตุผลเต็มที่ `isMeAmong`) */
+    const who = { uid: o.tech_main_uid || null, name: o.assigned_to || o.tech_main || null };
+    const people = [];
+    // uid ของช่างหลัก (ถ้ามี) เป็นรายการของตัวเอง — ไม่ผูกกับชื่อลำดับใดในลิสต์ (ไม่มีอะไรรับประกันลำดับ)
+    if (o.tech_main_uid) people.push({ uid: o.tech_main_uid, name: o.tech_main || null });
+    for (const name of assignedTechsOf(o)) people.push({ uid: null, name });
+    return { step, meta, byName: true, who, people: people.length ? people : [who] };
   }
   // ขั้นที่รอ "ตำแหน่ง" (จ่ายงาน / QA / หัวหน้าแผนก / ผจก.) — ไม่มีชื่อเจาะจง
   return { step, meta, who: null, byName: false };
@@ -125,6 +165,53 @@ export function scopeStateOf(row, me) {
 /** แถวนี้อยู่ในขอบเขตของเราไหม — `sections: []` = ไม่จำกัด (เห็นทุกส่วนงาน)
  *  ⚠️ พฤติกรรมเหมือนเดิมเป๊ะ (แถวไม่ระบุส่วนงาน = false) — แค่ยืมคำตอบจาก `scopeStateOf` จุดเดียว */
 export const inMyScope = (row, me) => scopeStateOf(row, me) === 'in';
+
+/**
+ * ✍️ **"ใบนี้รอ *เรา* เซ็นรับทราบ (ผจก.ต้นสังกัด) ไหม"** — เจ้าของกฎที่เดียว
+ *
+ * 🔴 23/11 (หน้างานแจ้ง): *"แจ้งเตือนที่ 2 บอกมีรอ 1 ใบ กดเข้ามาเจอ 4 ใบ และเป็นใบถูกตีกลับ/รอยกเลิก"*
+ *    ต้นเหตุ: ป้ายในคิวนับด้วยกฎ 5 ข้อ (ฟอร์ม MTN · ยังไม่เซ็น · ไม่ใช่ใบที่ลายเซ็นบล็อกงาน ·
+ *    อยู่ในขอบเขตเรา · เราเซ็นได้จริง) แต่ **ตัวกรอง `?ack=pending` ในหน้า MO เช็คแค่ 2 ข้อแรก**
+ *    ⇒ กดจากป้ายแล้วเจอใบที่ไม่ใช่ของเรา/เซ็นไม่ได้/ใบตีกลับ ปนมาด้วย
+ *    **ป้ายกับลิสต์ที่ป้ายพาไป ต้องใช้กฎเดียวกันเสมอ** — ไม่งั้นเลขไม่ตรงและคนเลิกเชื่อป้าย
+ * 🔴 ห้ามเขียนเงื่อนไขชุดนี้ซ้ำในหน้า (มีด่าน `ack-queue-single-rule`)
+ */
+export function ackWaitsOnMe(o, me = {}) {
+  if (!o || !isMtnFormRow(o) || o.dept_manager_at) return false;
+  if (isApprovalBlocked(o)) return false;          // ใบที่ลายเซ็นนี้บล็อกงานจริง = ขึ้นเป็นรายการของตัวเองแล้ว
+  if (scopeStateOf(o, me) !== 'in') return false;  // ผจก.เห็นเฉพาะใบของส่วนงานตัวเอง
+  /* 🔴 05/12 (user — admin/ผู้พัฒนา ตำแหน่งวิศวกร ขึ้นว่า "รอคุณเซ็นรับทราบ — ผู้จัดการต้นสังกัด"):
+     เดิมไม่ส่ง posRank ⇒ ด่านตำแหน่งใน canSignMtnApproval ถูกข้าม แล้ว role admin (ถือ `approve`) ผ่านทุกใบ
+     ⇒ ต้องรู้ตำแหน่งจริง และถึงระดับผู้จัดการ · **ไม่รู้ตำแหน่ง = ไม่นับ** (กติกาเดียวกับ `soleSignerFor`)
+     ผู้เรียกทุกตัว (คิวงาน · ตัวกรอง ?ack=pending ใน /mtn-repair) ต้องส่ง `posRank` */
+  if (me.posRank == null) return false;
+  return canSignMtnApproval('dept', {
+    order: o, fullName: me.name || '', can: me.can || (() => false), isShared: !!me.isShared, posRank: me.posRank,
+  }).ok;
+}
+
+/**
+ * ✍️ **"ใบนี้รอ *เรา* เซ็น (ขั้นที่ล็อกตำแหน่ง) ไหม"** — เจ้าของกฎที่เดียว
+ *
+ * 🔴 27/11 (หน้างานแจ้ง): *"ทำไมแจ้งเตือนงานที่รออนุมัติ พอกดเข้ามายังเจองานที่ยังติด loop PR อยู่
+ *    มันยังอนุมัติไม่ได้นิ"*
+ *    ต้นเหตุ: ป้าย "รอคุณเซ็น N ใบ" นับถูกแล้ว (ตัดใบที่ติดลูป PR ออกตั้งแต่ 23/11)
+ *    **แต่ลิงก์ของป้ายพาไป `?wait=<stage>`** ซึ่งแปลว่า "ใบที่ค้างอยู่ขั้นนี้" เฉยๆ
+ *    ⇒ ไม่รู้จักทั้งกฎ "รอเราจริง" และกฎ PR ⇒ ป้ายบอก 4 กดเข้าไปเจอ 14 ปนใบที่กดไม่ได้
+ *    **คลาสเดียวกับ `ackWaitsOnMe` (23/11) เป๊ะ — ป้ายกับลิสต์ที่ป้ายพาไป ต้องใช้กฎเดียวกันเสมอ**
+ * 🔴 `prs` = ใบขอซื้อของใบนี้ · **`null` = ไม่รู้ ⇒ ไม่ตัดทิ้ง** (พฤติกรรมเดิมเป๊ะ)
+ * 🔴 `stage` ใส่มาเพื่อกรองเฉพาะขั้นนั้น (ป้ายแยกบรรทัดต่อขั้น) · ไม่ใส่ = ทุกขั้นที่รอเรา
+ * 🔴 ห้ามเขียนเงื่อนไขชุดนี้ซ้ำในหน้า (ด่าน `sign-queue-single-rule`)
+ */
+export function signWaitsOnMe(o, me = {}, prs = null, stage = null) {
+  if (!o) return false;
+  const w = moWaitingOn(o);
+  if (!w?.meta || w.byName) return false;
+  if (stage && (w.meta.stage || `step${w.step}`) !== stage) return false;
+  if (!soleSignerFor(o, w, me)) return false;
+  if (scopeStateOf(o, me) !== 'in') return false;
+  return !moPrBlocked(o, prs);
+}
 
 /* ── ขั้นที่ "ตำแหน่งเดียวเซ็นได้" — นับเป็นงานรอคุณ (2026-10-13 · คำสั่ง user) ──────────────
    *"อย่างอนุมัติ MO สำหรับช่องที่คนเซ็นคือ ผู้จัดการฝ่ายผู้แจ้ง ต้องอนุมัติและอนุมัติได้คนเดียว
@@ -157,7 +244,7 @@ export function soleSignerFor(o, w, me = {}) {
     order: o, fullName: me.name || '', can: canNoBoss, seeded: me.seeded || (() => true),
     inOrderTeam: typeof me.inTeam === 'function' ? !!me.inTeam(o) : false,
     hasTeams: !!me.hasTeams, mtnForm: isMtnFormRow(o),
-    actorSide: me.actorSide, posRank: me.posRank,
+    actorSide: me.actorSide, posRank: me.posRank, isShared: !!me.isShared,
   });
   return !!r.ok && (r.code === 'perm' || r.code === 'fallback');
 }
@@ -171,10 +258,10 @@ function moItem(o, w, tier) {
   return {
     key: `mo:${o.id}`,
     icon: w.meta?.icon || '🔧',
-    title: `${o.mo_no || 'ใบซ่อม'} — ${w.meta?.title || `ขั้น ${w.step}`}`,
+    title: `${o.mo_no || tr('ใบซ่อม')} — ${w.meta?.title ? tr(w.meta.title) : `${tr('ขั้น')} ${w.step}`}`,
     detail: [o.line_name, o.machine_no].filter(Boolean).join(' · ') || o.dept_section || '',
     age, tier,
-    tag: tier === TIER.MINE ? null : (w.meta?.whoShort || null),
+    tag: tier === TIER.MINE ? null : (w.meta?.whoShort ? tr(w.meta.whoShort) : null),
     to: `/mtn-repair?mo=${encodeURIComponent(o.id)}`,   // MtnRepair อ่าน `?mo=` แล้วเปิด drawer ของใบนั้นให้
   };
 }
@@ -245,7 +332,11 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
 
   for (const o of moForCount) {
     const w = moWaitingOn(o);
-    if (!w.meta || w.byName) continue;          // รอคนระบุชื่อ = ไม่ใช่กองของ "ตำแหน่ง"
+    /* รอคนระบุชื่อ = ไม่ใช่กองของ "ตำแหน่ง"
+       🔴 ใบนอกลูปขั้นก็ไม่เข้ากองนี้ — บรรทัดสรุปชั้น `floor` ลิงก์ไป `?wait=<stage>` ของหน้า MO
+          ซึ่งรู้จักแต่ stage ของลูปขั้น ⇒ ยัดเข้ามา = กดแล้วได้ลิสต์ว่าง = จอโกหก (ใบพวกนี้
+          ขึ้นรายตัวในชั้น `mine`/`unit` อยู่แล้ว) */
+    if (!w.meta || w.byName || w.meta.offLoop) continue;
     const sk = w.meta.stage || `step${w.step}`;
     const cur = byPos.get(sk) || { stage: sk, step: w.step, meta: w.meta, count: 0, oldest: null };
     cur.count += 1;
@@ -262,18 +353,25 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     /* 🔴 ใบที่ลายเซ็นนี้ **บล็อกงานจริง** (งานปรับปรุง/สร้าง) ไม่เข้าป้ายนี้ — มันขึ้นเป็นรายการ
        ของตัวเองอยู่แล้วผ่าน moWaitMeta/approvalWaitsOnMe · นับซ้ำ = badge เกินจริง
        และป้ายนี้เขียนว่า "ไม่บล็อกงาน" ซึ่งจะกลายเป็นคำโกหกสำหรับใบที่บล็อกอยู่ */
-    if (isMtnFormRow(o) && !o.dept_manager_at && !isApprovalBlocked(o) && scopeStateOf(o, me) === 'in'
-        && canSignMtnApproval('dept', { order: o, fullName: me.name || '', can: me.can || (() => false) }).ok) {
+    if (ackWaitsOnMe(o, me)) {
       ackCount += 1;
       const aAge = ageDays(o.work_date, now);
       if (aAge != null && (ackOldest == null || aAge > ackOldest)) ackOldest = aAge;
     }
     const w = moWaitingOn(o);
-    if (!w.meta) continue;                                  // ใบยังไม่เข้าลูป (ขั้น 1) — ไม่ใช่งานค้างของใคร
-    if (w.byName && w.who && isMe(w.who, me)) { mine.push(moItem(o, w, TIER.MINE)); continue; }
+    // ไม่มี meta = ไม่มีใครต้องทำต่อจริงๆ (ใบปิด/ยกเลิก) — ใบนอกลูปขั้นมี meta ของตัวเองแล้ว (16/11)
+    if (!w.meta) continue;
+    if (w.byName && isMeAmong(w, me)) { mine.push(moItem(o, w, TIER.MINE)); continue; }
     // ขั้นล็อกตำแหน่งที่เราเซ็นได้คนเดียว (ในขอบเขตเรา) ⇒ รอคุณ + ขึ้นก่อน (soleSignerFor ข้างบน)
-    if (!w.byName && soleSignerFor(o, w, me) && scopeStateOf(o, me) === 'in') {
-      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: '✍️ รอคุณเซ็น' });
+    /* 🛒 23/11 (หน้างาน: *"รอเรา 7 ใบ แต่เป็นใบอยู่ loop pr ซึ่งมันไม่ได้รอเราไง"*)
+       ใบที่ลูปจัดซื้อยังไม่จบ = **กดอนุมัติไม่ได้จริง** (ด่าน `moCloseGate` บล็อกตอนกด)
+       ⇒ ห้ามนับเป็น "รอคุณเซ็น" · คนที่ต้องลงมือคือช่าง/จัดซื้อ ไม่ใช่ ผจก.
+       🔴 ใช้ `moPrBlocked()` ตัวเดียวกับป้ายสถานะในหน้า MO — ห้ามเทียบ PR เองที่นี่
+       🔴 ไม่ได้ส่ง `prOf` มา (ผู้เรียกไม่มีข้อมูล PR) = พฤติกรรมเดิมเป๊ะ ไม่ตัดอะไรทิ้ง */
+    /* 🔴 ใช้ `signWaitsOnMe()` ตัวเดียวกับตัวกรอง `?sign=` ในหน้า MO — ห้ามเขียนเงื่อนไขซ้ำที่นี่
+       (27/11: ป้ายกับลิสต์ที่ป้ายพาไปเคยใช้คนละกฎ ⇒ ป้ายบอก 4 กดเข้าไปเจอ 14) */
+    if (signWaitsOnMe(o, me, src.prOf ? src.prOf(o) : null)) {
+      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: tr('✍️ รอคุณเซ็น') });
       /* สะสมไว้ทำ "ป้ายคาไว้" บรรทัดเดียวต่อขั้น (คำสั่ง user 22/10) — ดู signRollup ข้างล่าง */
       const sk = w.meta.stage || `step${w.step}`;
       const cur = signByStage.get(sk) || { stage: sk, meta: w.meta, count: 0, oldest: null };
@@ -292,9 +390,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     if (!keep(s)) continue;
     unit.push({
       key: `ses:${s.id}`, icon: '📋', tier: TIER.UNIT,
-      title: `คำขอปิดกะ — ${s.line_name || '-'}`,
-      detail: s.shift === 'night' ? 'กะดึก' : 'กะเช้า',
-      age: ageDays(s.work_date, now), tag: 'รอหัวหน้าอนุมัติ',
+      title: `${tr('คำขอปิดกะ')} — ${s.line_name || '-'}`,
+      detail: s.shift === 'night' ? tr('กะดึก') : tr("กะเช้า"),
+      age: ageDays(s.work_date, now), tag: tr('รอหัวหน้าอนุมัติ'),
       to: `/daily-report?date=${s.work_date || ''}`,
     });
   }
@@ -307,7 +405,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       title: `4M ${f.category || ''} — ${f.line_name || '-'}`.trim(),
       detail: String(f.description || '').slice(0, 48),
       age: ageDays(f.work_date, now),
-      tag: f.status === 'pending_qa' ? 'รอ QA' : 'รอหัวหน้า',
+      tag: f.status === 'pending_qa' ? tr('รอ QA') : tr('รอหัวหน้า'),
       /* ลิงก์เดียวกับคิวงานค้างใน DeptDashboard — ใบค้างมักเก่ากว่าช่วง default 7 วัน จึงต้องส่ง from= ไปด้วย */
       to: `/report?tab=4&status=${encodeURIComponent(f.status || '')}&from=${f.work_date || ''}&focus=${f.id}`,
     });
@@ -333,9 +431,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     return { n, pcs, oldest, over };
   };
   const binDetail = (g, where) => [where,
-    `${g.pcs.toLocaleString()} ชิ้น`,
-    g.oldest != null ? `เก่าสุด ${g.oldest.toLocaleString()} วัน` : null,
-    g.over ? `⏱ เกินอายุแท็ก ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · ');
+    `${g.pcs.toLocaleString()} ${tr('ชิ้น')}`,
+    g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : null,
+    g.over ? `⏱ ${tr('เกินอายุแท็ก')} ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · ');
 
   /* 🔴 **สรุปบรรทัดเดียวทั้ง 2 ชั้น ห้ามแตกรายตัว** — ชั้น unit มีเพดาน 6 แถว (CAP)
      14 ใบ (ยอดจริง 09/11) จะดันใบซ่อม/4M ของหน่วยงานตกจอหมด · หลักเดียวกับคำขอขึ้นขั้นทักษะ
@@ -349,10 +447,10 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     const nQa = mineBins.filter(b => ownerOf(b) === 'qa').length;
     unit.push({
       key: 'binpend_unit', icon: '🟡', tier: TIER.UNIT, count: gUnit.n,
-      title: `ถังเหลืองค้างในสาย ${gUnit.n.toLocaleString()} รายการ`,
-      detail: [binDetail(gUnit, 'หน่วยงานของคุณ'), `รอ QA ${nQa} · รอฝ่ายผลิต (ซ่อม/ย้ายแดง) ${nProd}`].join(' · '),
+      title: `${tr('ถังเหลืองค้างในสาย')} ${gUnit.n.toLocaleString()} ${tr('รายการ')}`,
+      detail: [binDetail(gUnit, tr('หน่วยงานของคุณ')), `${tr('รอ QA')} ${nQa} · ${tr('รอฝ่ายผลิต (ซ่อม/ย้ายแดง)')} ${nProd}`].join(' · '),
       age: gUnit.oldest,
-      tag: nProd ? 'ฝ่ายผลิต: ลงผลซ่อม / ย้ายลงถังแดง' : (gUnit.over ? 'เกินอายุแท็กแล้ว' : 'รอ QA ตัดสิน/ตรวจรับ'),
+      tag: nProd ? tr('ฝ่ายผลิต: ลงผลซ่อม / ย้ายลงถังแดง') : (gUnit.over ? tr('เกินอายุแท็กแล้ว') : tr('รอ QA ตัดสิน/ตรวจรับ')),
       to: '/scrap-report?tab=bins',
     });
   }
@@ -365,10 +463,10 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       const nAccept = qaRows.filter(b => ncStep({ ...b, bin: 'yellow', is_active: true }).step === 4).length;
       mine.push({
         key: 'binqa_mine', icon: '🔎', tier: TIER.MINE, count: qaRows.length,
-        title: `ถังเหลืองรอ QA ${qaRows.length.toLocaleString()} รายการ`,
-        detail: [`ตัดสิน ${qaRows.length - nAccept} · ตรวจรับงานซ่อม ${nAccept}`, `${g.pcs.toLocaleString()} ชิ้น`,
-          g.over ? `⏱ เกินอายุแท็ก ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · '),
-        age: g.oldest, tag: 'รอ QA', to: '/qa?tab=bins',
+        title: `${tr('ถังเหลืองรอ QA')} ${qaRows.length.toLocaleString()} ${tr('รายการ')}`,
+        detail: [`${tr('ตัดสิน')} ${qaRows.length - nAccept} · ${tr('ตรวจรับงานซ่อม')} ${nAccept}`, `${g.pcs.toLocaleString()} ${tr('ชิ้น')}`,
+          g.over ? `⏱ ${tr('เกินอายุแท็ก')} ${g.over.toLocaleString()}` : null].filter(Boolean).join(' · '),
+        age: g.oldest, tag: tr('รอ QA'), to: '/qa?tab=bins',
       });
     }
   }
@@ -378,8 +476,8 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   if (gAll.n) {
     floor.push({
       key: 'binpend', icon: '🟡', tier: TIER.FLOOR, count: gAll.n,
-      title: `ถังเหลืองรอพิจารณา ${gAll.n.toLocaleString()} รายการ`,
-      detail: binDetail(gAll, 'ทั้งโรงงาน · QA/หัวหน้าตัดสิน'),
+      title: `${tr('ถังเหลืองรอพิจารณา')} ${gAll.n.toLocaleString()} ${tr('รายการ')}`,
+      detail: binDetail(gAll, `${tr('ทั้งโรงงาน')} · ${tr('QA/หัวหน้าตัดสิน')}`),
       age: null, to: '/scrap-report?tab=bins',
     });
   }
@@ -403,12 +501,12 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       }
       unit.push({
         key: 'binred_unit', icon: '🔴', tier: TIER.UNIT, count: mineRed.length,
-        title: `ถังแดงยังไม่ออกใบรายงานของเสีย ${mineRed.length.toLocaleString()} รายการ`,
-        detail: ['หน่วยงานของคุณ', `${pcs.toLocaleString()} ชิ้น`,
-          oldest != null ? `เก่าสุด ${oldest.toLocaleString()} วัน` : null,
-          over ? `⏱ เกินอายุแท็ก ${over.toLocaleString()}` : null].filter(Boolean).join(' · '),
+        title: `${tr('ถังแดงยังไม่ออกใบรายงานของเสีย')} ${mineRed.length.toLocaleString()} ${tr('รายการ')}`,
+        detail: [tr('หน่วยงานของคุณ'), `${pcs.toLocaleString()} ${tr('ชิ้น')}`,
+          oldest != null ? `${tr('เก่าสุด')} ${oldest.toLocaleString()} ${unitDays(oldest)}` : null,
+          over ? `⏱ ${tr('เกินอายุแท็ก')} ${over.toLocaleString()}` : null].filter(Boolean).join(' · '),
         age: oldest,
-        tag: 'หัวหน้าแผนก: ทวงหัวหน้าไลน์ออกใบขออนุมัติทำลาย',
+        tag: tr('หัวหน้าแผนก: ทวงหัวหน้าไลน์ออกใบขออนุมัติทำลาย'),
         to: '/scrap-report?tab=bins',
       });
     }
@@ -418,15 +516,15 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   for (const a of need('actions', src.actions)) {
     const it = {
       key: `act:${a.id}`, icon: '🎯',
-      title: String(a.problem || 'งานติดตาม').slice(0, 48),
+      title: String(a.problem || tr('งานติดตาม')).slice(0, 48),
       detail: [a.line_name, a.section].filter(Boolean).join(' · '),
       age: ageDays(a.due_date || a.meeting_date, now),
-      tag: a.status === 'doing' ? 'กำลังทำ' : 'ยังไม่เริ่ม',
+      tag: a.status === 'doing' ? tr('กำลังทำ') : tr('ยังไม่เริ่ม'),
       to: '/morning-meeting',
       tier: TIER.MINE,
     };
     if (isMe({ uid: a.assignee_uid, name: a.assignee }, me)) mine.push(it);
-    else if (keep(a)) unit.push({ ...it, tier: TIER.UNIT, tag: a.assignee || 'ยังไม่มีผู้รับผิดชอบ' });
+    else if (keep(a)) unit.push({ ...it, tier: TIER.UNIT, tag: a.assignee || tr('ยังไม่มีผู้รับผิดชอบ') });
   }
 
   // ── ⬆️ คำขอขึ้นขั้นทักษะรออนุมัติ (2026-10-13 · คำสั่ง user) ───────────────────────
@@ -435,6 +533,70 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   //    · โหลด/นับเฉพาะคนที่ **อนุมัติได้จริง** (`me.canLevelUp` < 100 · `me.canLevelUp100` ขั้น 100 — คีย์เดียวกับปุ่มใน /operator)
   //    · ชั้น `unit` **บรรทัดเดียวต่อขอบเขต** ห้ามแตกรายคำขอ (132 แถวท่วมคิว = ไม่มีใครอ่าน · บทเรียนกระดิ่ง)
   //    · ไม่ขึ้น badge (ไม่ใช่งานที่รอ "ตัวเรา" คนเดียว — หัวหน้าหลายคนกดได้)
+  /* ── 📐 RFQ รอ IEC ประเมินความเป็นไปได้ (เฟส 2a · 13/11) ─────────────────────────────
+     · ผู้รับ = ทุกคนที่มีสิทธิ์ rfq:assess (IEC ทั้งทีม · คำสั่ง user) ⇒ ชั้น `unit` รายใบ ไม่ขึ้น badge (ไม่ได้รอ "เรา" คนเดียว)
+     · RFQ ไม่มีส่วนงาน/ไลน์ ⇒ **ไม่ผ่าน keep()** โดยตั้งใจ (Marketing/IEC อยู่นอกผังส่วนงานผลิต) · อายุนับจากวันที่ MKT ส่งมา */
+  if (me.canRfqAssess) {
+    for (const r of need('rfqAssess', src.rfqAssess)) {
+      unit.push({
+        key: `rfqassess:${r.id}`, icon: '📐', tier: TIER.UNIT,
+        title: `RFQ ${r.rfq_no || '-'} — ${[r.customer, r.model].filter(Boolean).join(' ') || r.title || ''}`.trim(),
+        detail: `${tr('รอ IEC ประเมินความเป็นไปได้')} (${tr('รอบ')} ${r.round ?? 1})${r.due_date ? ` · ${tr('ส่งใบเสนอราคา')} ${r.due_date}` : ''}`,
+        age: ageDays(r.requested_at, now),
+        tag: r.priority === 'urgent' ? tr('🔴 ด่วน') : tr('รอ IEC'),
+        to: `/rfq?rfq=${r.rfq_id}`,
+      });
+    }
+  }
+
+  /* ── ✍️ ใบตรวจ AM รออนุมัติ (A5 · 2026-11-24 · คำสั่ง user) ────────────────────────────
+     วัดจริง 24/11: ค้าง 326 ใบ 10 ไลน์ เก่าสุด 10/08 — ไม่เคยโผล่ในคิวใคร
+     · โหลด/นับเฉพาะคนที่อนุมัติ AM ได้ (`me.canAmApprove`) · ชั้น `unit` **บรรทัดเดียวต่อไลน์** (ห้ามแตกรายใบ)
+     · ไม่ขึ้น badge (หัวหน้าหลายคนกดได้ ไม่ได้รอ "เรา" คนเดียว) · ไลน์นอกทะเบียน = นับเป็น "ชี้ส่วนงานไม่ได้" */
+  if (me.canAmApprove) {
+    if (src?.amPendingTruncated) missing.push('am_pending_truncated');
+    const byLine = new Map();
+    for (const r of need('amPending', src.amPending)) {
+      if (!keep(r)) continue;
+      const k = r.line_name || '-';
+      const g = byLine.get(k) || { line: k, n: 0, oldest: null };
+      g.n += 1;
+      const a = ageDays(r.inspected_at, now);
+      if (a != null && (g.oldest == null || a > g.oldest)) g.oldest = a;
+      byLine.set(k, g);
+    }
+    for (const g of byLine.values()) {
+      unit.push({
+        key: `amappr:${g.line}`, icon: '✍️', tier: TIER.UNIT, count: g.n,
+        title: `${tr('ใบตรวจ AM รออนุมัติ')} ${g.n} ${unitSheets(g.n)} — ${g.line}`,
+        detail: tr('หัวหน้ากลุ่ม/หัวหน้าแผนกรับทราบผลตรวจ'), age: g.oldest, tag: tr('รออนุมัติ'),
+        to: '/daily-checker?tab=amcheck',
+      });
+    }
+  }
+
+  /* ── ✍️ งาน e-Workflow ที่รอฉัน (25/11) — ใบรอบเอกสาร (Poka-Yoke ฯลฯ) + ใบฟอร์ม ──────────────
+     · งานถูกมอบ "ถึงตัว" แล้ว (wf_tasks.assignee_id = ฉัน) แต่หลายคนกดได้ ⇒ ชั้น `unit` ไม่ขึ้น badge
+     · บรรทัดเดียวต่อใบงาน (นิยาม) ห้ามแตกรายใบ · ไม่ส่ง = ไม่ได้โหลด (ไม่ใช่ partial) */
+  if (me.uid && src.wfTasks !== undefined) {
+    const byDef = new Map();
+    for (const t of need('wfTasks', src.wfTasks)) {
+      const g = byDef.get(t.def) || { def: t.def, n: 0, oldest: null, bound: t.bound, to: t.to || null };
+      g.n += 1;
+      const a = ageDays(t.created_at, now);
+      if (a != null && (g.oldest == null || a > g.oldest)) g.oldest = a;
+      byDef.set(t.def, g);
+    }
+    for (const g of byDef.values()) {
+      unit.push({
+        key: `wf:${g.def}`, icon: '✍️', tier: TIER.UNIT, count: g.n,
+        title: `${g.def} — ${tr('รอคุณเซ็น')} ${g.n} ${unitSheets(g.n)}`,
+        detail: g.bound ? tr('ใบรอบเอกสาร (e-Workflow)') : tr('ใบงาน e-Workflow'), age: g.oldest, tag: tr('รอเซ็น'),
+        to: g.to || '/workflows?tab=inbox',   // ใบ 4M (30/11) กดที่หน้า 4M — ปุ่มอนุมัติ + แนบรูป QA อยู่ที่นั่น
+      });
+    }
+  }
+
   if (me.canLevelUp || me.canLevelUp100) {
     const lu = need('levelUps', src.levelUps).filter(r => (Number(r.to_level) >= 100 ? me.canLevelUp100 : me.canLevelUp) && keep(r));
     if (lu.length) {
@@ -447,9 +609,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       }
       unit.push({
         key: 'levelup', icon: '⬆️', tier: TIER.UNIT, count: lu.length,
-        title: `คำขอขึ้นขั้นทักษะรออนุมัติ ${lu.length.toLocaleString()} รายการ`,
-        detail: Object.keys(byLv).sort((a, b) => b - a).map(k => `ขั้น ${k}: ${byLv[k]}`).join(' · '),
-        age: oldest, tag: 'รอหัวหน้าอนุมัติ',
+        title: `${tr('คำขอขึ้นขั้นทักษะรออนุมัติ')} ${lu.length.toLocaleString()} ${tr('รายการ')}`,
+        detail: Object.keys(byLv).sort((a, b) => b - a).map(k => `${tr('ขั้น')} ${k}: ${byLv[k]}`).join(' · '),
+        age: oldest, tag: tr('รอหัวหน้าอนุมัติ'),
         to: '/operator?tab=levelup',
       });
     }
@@ -463,11 +625,11 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
       key: `mowait:${g.stage}`, icon: g.meta.icon || '🔧', tier: TIER.FLOOR, count: g.count,
       /* ชื่อขั้น/ผู้รับผิดชอบ อ่านจาก `stepMeta()` เท่านั้น — ห้ามพิมพ์ชื่อขั้นซ้ำที่นี่
          (อีโมจิอยู่ `meta.icon` ไม่ได้อยู่ใน `meta.title` ⇒ ต่อ title ตรงๆ ได้) */
-      title: `ใบซ่อมรอ${g.meta.title} ${g.count.toLocaleString()} ใบ`,
+      title: `${tr('ใบซ่อมรอ')}${tr(g.meta.title)} ${g.count.toLocaleString()} ${unitSheets(g.count)}`,
       capped: countsCapped,          // 🔴 นับไม่ครบ = จอต้องเขียนบอก ห้ามโชว์เลขเฉยๆ
-      detail: ['ทั้งโรงงาน', g.meta.whoShort || g.meta.who || 'ผู้รับผิดชอบ',
-        g.oldest != null ? `เก่าสุด ${g.oldest.toLocaleString()} วัน` : null,
-        countsCapped ? 'อย่างน้อย (นับได้ไม่ครบ)' : null].filter(Boolean).join(' · '),
+      detail: [tr('ทั้งโรงงาน'), tr(g.meta.whoShort || g.meta.who || 'ผู้รับผิดชอบ'),
+        g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : null,
+        countsCapped ? tr('อย่างน้อย (นับได้ไม่ครบ)') : null].filter(Boolean).join(' · '),
       /* 🔴 ลิงก์ต้องพาไปถึง "กองนั้น" จริง (06/10) — `?wait=<stage>` กรองขั้นที่รออยู่
          + `from=` ถอยขอบล่างให้ครอบใบที่เก่าสุดของกอง ไม่งั้นตัวกรองวันที่ default ซ่อนใบค้างหมด
          (กับดักเดียวกับคิว 4M: "ใบค้างมักเก่ากว่าช่วง default") · ไม่รู้อายุ = ไม่ส่ง from ให้หน้าใช้ค่าเดิม */
@@ -492,11 +654,13 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   [...signByStage.values()].filter(g => g.count >= 2).forEach(g => {
     mine.push({
       key: `sign:${g.stage}`, icon: '✍️', tier: TIER.MINE, sign: true, rollup: true,
-      title: `รอคุณเซ็น ${g.count.toLocaleString()} ใบ — ${g.meta?.title || g.stage}`,
-      detail: ['กดเพื่อเปิดรายการที่รอคุณอนุมัติ',
-        g.oldest != null ? `เก่าสุด ${g.oldest.toLocaleString()} วัน` : null].filter(Boolean).join(' · '),
+      title: `${tr('รอคุณเซ็น')} ${g.count.toLocaleString()} ${unitSheets(g.count)} — ${g.meta?.title ? tr(g.meta.title) : g.stage}`,
+      detail: [tr('กดเพื่อเปิดรายการที่รอคุณอนุมัติ'),
+        g.oldest != null ? `${tr('เก่าสุด')} ${g.oldest.toLocaleString()} ${unitDays(g.oldest)}` : null].filter(Boolean).join(' · '),
       count: g.count, age: null,
-      to: `/mtn-repair?tab=list&wait=${encodeURIComponent(g.stage)}`
+      /* 🔴 27/11 — ต้องพาไปตัวกรอง `?sign=<stage>` ที่ใช้ `signWaitsOnMe()` **กฎเดียวกับที่นับป้ายนี้**
+         เดิมพาไป `?wait=<stage>` = "ใบที่ค้างขั้นนี้" เฉยๆ ⇒ เลขไม่ตรง + ปนใบที่กดอนุมัติไม่ได้ */
+      to: `/mtn-repair?tab=list&sign=${encodeURIComponent(g.stage)}`
         + (g.oldest != null ? `&from=${dayKeyBack(g.oldest, now)}` : ''),
     });
   });
@@ -506,9 +670,9 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   if (ackCount > 0) {
     mine.push({
       key: 'sign:ack_dept', icon: '✍️', tier: TIER.MINE, sign: true, rollup: true,
-      title: `รอคุณเซ็นรับทราบ ${ackCount.toLocaleString()} ใบ — ผู้จัดการต้นสังกัด`,
-      detail: ['ไม่บล็อกงาน — เซ็นตอนว่างได้', 'กดเพื่อเปิดรายการ',
-        ackOldest != null ? `เก่าสุด ${ackOldest.toLocaleString()} วัน` : null].filter(Boolean).join(' · '),
+      title: `${tr('รอคุณเซ็นรับทราบ')} ${ackCount.toLocaleString()} ${unitSheets(ackCount)} — ${tr('ผู้จัดการต้นสังกัด')}`,
+      detail: [tr('ไม่บล็อกงาน — เซ็นตอนว่างได้'), tr('กดเพื่อเปิดรายการ'),
+        ackOldest != null ? `${tr('เก่าสุด')} ${ackOldest.toLocaleString()} ${unitDays(ackOldest)}` : null].filter(Boolean).join(' · '),
       count: ackCount, age: null,
       to: `/mtn-repair?tab=list&ack=pending${ackOldest != null ? `&from=${dayKeyBack(ackOldest, now)}` : ''}`,
     });

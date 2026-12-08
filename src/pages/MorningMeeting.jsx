@@ -20,7 +20,7 @@ import { orderTotal } from '../utils/pairTotals';
 import { loadOpInfo, opInfoSync } from '../utils/opItems';
 import { loadPairMap } from '../utils/useProducts';
 import { loadDocForms, withDocFoot } from '../utils/docForms';
-import { wavg, wLoad, dtMinBySession, orderPlanQty } from '../utils/oee';
+import { wavg, wLoad, dtMinBySession, orderPlanQty, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { notifyEvent } from '../utils/notifyEvent';
 import Page from '../components/Page';
@@ -41,6 +41,8 @@ import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { machineLaneCount } from '../utils/machineAssets';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import SectionScopeSelect from '../components/SectionScopeSelect';
+import { tr, dateLocale } from '../utils/i18n';
+import { getWorkDate, addDaysStr as dayAdd } from '../utils/workDate';
 loadDocForms(); // ทะเบียนเอกสาร — แถบเลขฟอร์มท้ายใบพิมพ์ (ตั้งที่ /doc-forms · 2026-07-30)
 
 // Gesture Mode (MediaPipe) — lazy ทั้ง component และโค้ด MediaPipe ข้างใน: โหลดเฉพาะตอนผู้ใช้กด 📷
@@ -53,17 +55,6 @@ const GestureCam = lazy(() => import('../components/GestureCam'));
    ตารางใหม่ตารางเดียว: meeting_action_items (Main) — migration 20260713_morning_meeting.sql
    ══════════════════════════════════════════════════════════════════════════ */
 
-// work date เดียวกับกฎทั้งระบบ: ก่อน 08:00 นับเป็นวันก่อนหน้า (กะดึกข้ามวัน)
-const getWorkDate = () => {
-  const now = new Date();
-  if (now.getHours() < 8) now.setDate(now.getDate() - 1);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
-const dayAdd = (str, n) => {
-  const d = new Date(`${str}T12:00:00`);
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 // วันที่ประชุมทบทวน = วันงานล่าสุดที่จบไปแล้ว: ช่วงประชุม 07:30-08:00 getWorkDate() ยังเป็นเมื่อวานอยู่แล้ว
 // เปิดหลัง 08:00 (work date ขยับเป็นวันนี้แล้ว) ค่อยถอยหนึ่งวัน
 const defaultMeetingDate = () => (new Date().getHours() < 8 ? getWorkDate() : dayAdd(getWorkDate(), -1));
@@ -262,14 +253,14 @@ export default function MorningMeeting() {
       if (ids.length) {
         const [dtRes, defRes, poRes] = await Promise.all([
           supabaseDR.from('downtime_logs')
-            .select('*, dr_downtime_types(name_th, color, category)').in('session_id', ids),
+            .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, color, category, planned_cap_min)').in('session_id', ids),
           supabaseDR.from('defect_logs')
-            .select('*, dr_defect_types(name_th, color), prod_orders(prod_no, part_name, mat_no)').in('session_id', ids),
+            .select('id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, excl_from_q, dr_defect_types(name_th, color), prod_orders(prod_no, part_name, mat_no)').in('session_id', ids),
           supabaseDR.from('prod_orders').select('*').in('session_id', ids).order('opened_at'),
         ]);
         const pm = await loadPairMap();   // คู่ RH/LH จาก cache ทะเบียนสินค้ากลาง (25/09) — แหล่งเดียวกับทุกจอ
         if (!live()) return;
-        const dt = chk(dtRes, 'เครื่องหยุด'), def = chk(defRes, 'ของเสีย'), po = chk(poRes, 'ใบผลิต');
+        const dt = chk(dtRes, tr("เครื่องหยุด")), def = chk(defRes, 'ของเสีย'), po = chk(poRes, 'ใบผลิต');
         setDowntimes(dt || []); setDefects(def || []); setOrders(po || []);
         setPairMat(pm || {});
       } else {
@@ -283,7 +274,7 @@ export default function MorningMeeting() {
       const rIds = (recentSess || []).map(s => s.id);
       if (rIds.length) {
         const odt = chk(await supabaseDR.from('downtime_logs')
-          .select('*, dr_downtime_types(name_th, color)')
+          .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, color)')
           .in('session_id', rIds).is('ended_at', null).is('duration_min', null).limit(100), 'เครื่องค้างซ่อม');
         if (!live()) return;
         const lineBySess = {};
@@ -291,10 +282,10 @@ export default function MorningMeeting() {
         setOpenDts((odt || []).map(d => ({ ...d, _line: lineBySess[d.session_id] })));
       } else setOpenDts([]);
       if (!live()) return;
-      setLoadErr(errs.length ? `⚠️ โหลด${errs.join(' / ')}ไม่สำเร็จ — แผงที่เกี่ยวข้องยังไม่ครบ (ว่าง ≠ ไม่มีปัญหา) อย่าเพิ่งใช้ตัดสินใจ` : '');
+      setLoadErr(errs.length ? `⚠️ ${tr("โหลด")}${errs.join(' / ')}${tr("ไม่สำเร็จ — แผงที่เกี่ยวข้องยังไม่ครบ (ว่าง ≠ ไม่มีปัญหา) อย่าเพิ่งใช้ตัดสินใจ")}` : '');
     } catch (e) {
       console.error('[MorningMeeting] load', e);
-      if (live()) setLoadErr(`🔴 โหลดข้อมูลไม่สำเร็จ: ${e?.message || e}`);
+      if (live()) setLoadErr(`🔴 ${tr("โหลดข้อมูลไม่สำเร็จ")}: ${e?.message || e}`);
     } finally {
       if (live()) setLoading(false);
     }
@@ -366,7 +357,7 @@ export default function MorningMeeting() {
     const oeeAvg = oeeAvgRaw != null ? Math.round(oeeAvgRaw) : null;
     // แยก นอกแผน/ในแผน — ตัวชี้วัดหลักนับเฉพาะ "นอกแผน" (ในแผน เช่น นับสต็อก/ไม่มีแผนผลิต
     // เป็นเรื่องปกติ ไม่ใช่ความเสียหาย ถ้ารวมจะกลบตัวเลขจริงจนดูวิกฤตเกินเหตุ)
-    const isPlanned = (d) => d.dr_downtime_types?.category === 'planned';
+    const isPlanned = (d) => dtCategoryOf(d) === 'planned';
     const dtMin = Math.round(downtimes.filter(d => !isPlanned(d)).reduce((a, d) => a + (Number(d.duration_min) || 0), 0));
     const dtPlannedMin = Math.round(downtimes.filter(isPlanned).reduce((a, d) => a + (Number(d.duration_min) || 0), 0));
     const dtCount = downtimes.filter(d => !isPlanned(d)).length;
@@ -405,7 +396,7 @@ export default function MorningMeeting() {
         ng: ngBySess[s.id] ?? s.qty_ng ?? 0,
         // DT บนการ์ด = "นอกแผน" เท่านั้น — ในแผน (นับสต๊อก/ไม่มีแผนผลิต) ไม่ใช่ความเสียหาย
         // ห้ามรวม (เคยรวมแล้วไลน์ไม่มีแผนผลิตโชว์ DT ก้อนใหญ่สีแดง เช่น 569/1620น. ทั้งที่แค่ไม่มีแผน — 2026-07-15)
-        dtMin: Math.round(downtimes.filter(d => d.session_id === s.id && d.dr_downtime_types?.category !== 'planned').reduce((a, d) => a + (Number(d.duration_min) || 0), 0)),
+        dtMin: Math.round(downtimes.filter(d => d.session_id === s.id && dtCategoryOf(d) !== 'planned').reduce((a, d) => a + (Number(d.duration_min) || 0), 0)),
       };
     }).filter(Boolean);
     return { line: l, shifts };
@@ -429,23 +420,23 @@ export default function MorningMeeting() {
       const dtMin = Math.round(dts.reduce((a, d) => a + (Number(d.duration_min) || 0), 0));
       const topDt = (() => {
         // สาเหตุจาก downtime: เน้นนอกแผนก่อน (planned เช่น นับสต็อกไม่ใช่สาเหตุงานหลุด) — ไม่มีนอกแผนค่อย fallback
-        const pool = dts.filter(d => d.dr_downtime_types?.category !== 'planned');
+        const pool = dts.filter(d => dtCategoryOf(d) !== 'planned');
         const g = {};
         (pool.length ? pool : dts).forEach(d => {
           const k = dtBucketName(d, null);   // การ์ดรายใบ — ไม่ต้องเดา ใช้ของจริง
           g[k] = (g[k] || 0) + (Number(d.duration_min) || 0);
         });
         const top = Object.entries(g).sort((a, b) => b[1] - a[1])[0];
-        return top ? `${top[0]} ${Math.round(top[1])} นาที` : null;
+        return top ? `${top[0]} ${Math.round(top[1])} ${tr("นาที")}` : null;
       })();
       const absent = attendance.filter(a => a._line === line && !a.is_present && !a.leave_type).length;
       const fmPending = fourM.filter(m => m.line_name === line && ['pending', 'pending_qa'].includes(m.status)).length;
       const causes = [];
       if (topDt) causes.push({ icon: '🛠️', text: topDt, color: 'var(--red)' });
       if ((o.qty_ng ?? 0) > 0) causes.push({ icon: '❌', text: `NG ${o.qty_ng}`, color: 'var(--red)' });
-      if (absent > 0) causes.push({ icon: '👤', text: `ขาด ${absent} คน`, color: 'var(--amber)' });
-      if (fmPending > 0) causes.push({ icon: '🔄', text: `4M ค้าง ${fmPending}`, color: 'var(--amber)' });
-      if (unfinished) causes.push({ icon: '⏳', text: o.status === 'carry_over' ? 'ยกยอดข้ามกะ' : 'ใบยังไม่ปิด', color: 'var(--muted)' });
+      if (absent > 0) causes.push({ icon: '👤', text: `${tr("ขาด")} ${absent} ${tr("คน")}`, color: 'var(--amber)' });
+      if (fmPending > 0) causes.push({ icon: '🔄', text: `4M ${tr("ค้าง")} ${fmPending}`, color: 'var(--amber)' });
+      if (unfinished) causes.push({ icon: '⏳', text: o.status === 'carry_over' ? tr('ยกยอดข้ามกะ') : tr('ใบยังไม่ปิด'), color: 'var(--muted)' });
       return { o, line, shift: sess?.shift, target, actual, gap: Math.max(0, target - actual), unfinished, dtMin, causes };
     }).filter(Boolean).sort((a, b) => b.gap - a.gap);
   }, [orders, sessions, downtimes, attendance, fourM]);
@@ -458,7 +449,7 @@ export default function MorningMeeting() {
       /* 🗑️ ประเภทที่บอกอะไรไม่ได้ ("อื่นๆ" / "Alarm ไม่ระบุสาเหตุ") แตกตามเครื่อง
          — 92% ของใบพวกนี้กรอก machine_no ไว้แล้ว (utils/downtimeCategory 23/09) */
       const k = dtBucketName(d, dtIdx);
-      g[k] = g[k] || { name: k, color: d.dr_downtime_types?.color, planned: d.dr_downtime_types?.category === 'planned', min: 0, count: 0, machines: new Set(), carry: false, descs: {} };
+      g[k] = g[k] || { name: k, color: d.dr_downtime_types?.color, planned: dtCategoryOf(d) === 'planned', min: 0, count: 0, machines: new Set(), carry: false, descs: {} };
       const min = Number(d.duration_min) || 0;
       g[k].min += min;
       g[k].count += 1;
@@ -478,7 +469,7 @@ export default function MorningMeeting() {
   const topDefects = useMemo(() => {
     const g = {};
     defects.forEach(d => {
-      const k = `${d.dr_defect_types?.name_th || 'ไม่ระบุ'}|${d.prod_orders?.part_name || d.prod_orders?.mat_no || ''}`;
+      const k = `${d.dr_defect_types?.name_th || tr('ไม่ระบุ')}|${d.prod_orders?.part_name || d.prod_orders?.mat_no || ''}`;
       g[k] = g[k] || { type: d.dr_defect_types?.name_th || 'ไม่ระบุ', part: d.prod_orders?.part_name || d.prod_orders?.mat_no || '-', qty: 0, descs: {} };
       const q = (d.qty_ng ?? 0) + (d.qty_suspect ?? 0);
       g[k].qty += q;
@@ -498,7 +489,7 @@ export default function MorningMeeting() {
     ref_kind: null, ref_id: null, ...prefill,
   });
   const saveAction = async () => {
-    if (!actModal.problem.trim()) return toast.error('กรุณาระบุปัญหา/สิ่งที่ต้องทำ');
+    if (!actModal.problem.trim()) return toast.error(tr("กรุณาระบุปัญหา/สิ่งที่ต้องทำ"));
     /* 🔐 ตรวจ "ค่าที่จะเขียนจริง" (ไลน์ที่เลือกอาจเป็นของส่วนงานอื่น) ไม่ใช่ขอบเขตที่กำลังดู */
     const actSec = actModal.line_name ? (secByLine[actModal.line_name] || secFilter || null) : (secFilter || null);
     if (!actGuard(actSec, 'ใบ Action ของส่วนงานนี้')) return;
@@ -524,17 +515,17 @@ export default function MorningMeeting() {
         actor: fullName,
         lines: [
           `📌 ${actModal.problem.trim()}`,
-          `🏭 ไลน์: ${actModal.line_name || '—'} · ประชุม ${meetingDate}`,
-          `🙋 ผู้รับผิดชอบ: ${actModal.assignee?.trim() || '(ยังไม่ระบุ)'}`,
-          actModal.due_date ? `⏰ กำหนดเสร็จ ${actModal.due_date}` : '',
+          `🏭 ${tr("ไลน์")}: ${actModal.line_name || '—'} · ${tr("ประชุม")} ${meetingDate}`,
+          `🙋 ${tr("ผู้รับผิดชอบ")}: ${actModal.assignee?.trim() || tr('(ยังไม่ระบุ)')}`,
+          actModal.due_date ? `⏰ ${tr("กำหนดเสร็จ")} ${actModal.due_date}` : '',
           actModal.root_cause?.trim() ? `🔍 ${actModal.root_cause.trim()}` : '',
         ],
       });
-      toast.success('บันทึก Action Item แล้ว');
+      toast.success(tr("บันทึก Action Item แล้ว"));
       setActModal(null);
       load();
     } catch (e) {
-      toast.error(`บันทึกไม่สำเร็จ: ${e.message}`);
+      toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${e.message}`);
     } finally {
       setSavingAct(false);
     }
@@ -552,19 +543,19 @@ export default function MorningMeeting() {
     const { data: saved, error } = await supabase.from('meeting_action_items')
       .update(patch).eq('id', a.id).select('id');
     if (error) return toast.error(error.message);
-    if (!saved?.length) return toast.error('เปลี่ยนสถานะไม่สำเร็จ — ไม่มีสิทธิ์ morning_meeting:record');
+    if (!saved?.length) return toast.error(tr("เปลี่ยนสถานะไม่สำเร็จ — ไม่มีสิทธิ์ morning_meeting:record"));
     setActions(prev => prev.map(x => (x.id === a.id ? { ...x, ...patch } : x)));
   };
 
   /* ── ส่งสรุปเข้า Telegram ── */
-  const scopeLabel = secFilter || (sectionOpts.length ? sectionOpts.join('+') : 'ทุกส่วนงาน');
+  const scopeLabel = secFilter || (sectionOpts.length ? sectionOpts.join('+') : tr("ทุกส่วนงาน"));
   const sendTelegram = async () => {
     setSendingTg(true);
     try {
       const missedList = missedOrders.slice(0, 5)
-        .map(m => `• ${m.line} · ${m.o.part_name || m.o.mat_no || m.o.prod_no}: ${m.actual}/${m.target} (ขาด ${m.gap})`)
+        .map(m => `• ${m.line} · ${m.o.part_name || m.o.mat_no || m.o.prod_no}: ${m.actual}/${m.target} (${tr("ขาด")} ${m.gap})`)
         .join('\n');
-      const dtTop = topDowntime.unplanned.slice(0, 3).map(t => `${t.name} ${Math.round(t.min)}น.`).join(' · ');
+      const dtTop = topDowntime.unplanned.slice(0, 3).map(t => `${t.name} ${Math.round(t.min)}${tr("น.")}`).join(' · ');
       const { error } = await supabase.functions.invoke('send-notification', {
         body: {
           event: 'morning_meeting',
@@ -579,9 +570,9 @@ export default function MorningMeeting() {
         },
       });
       if (error) throw error;
-      toast.success('ส่งสรุปเข้า Telegram แล้ว');
+      toast.success(tr("ส่งสรุปเข้า Telegram แล้ว"));
     } catch (e) {
-      toast.error(`ส่งไม่สำเร็จ: ${e.message}`);
+      toast.error(`${tr("ส่งไม่สำเร็จ")}: ${e.message}`);
     } finally {
       setSendingTg(false);
     }
@@ -599,22 +590,22 @@ export default function MorningMeeting() {
       `<tr><td style="${td}">${t.name}</td><td style="${td};text-align:right">${Math.round(t.min)}</td>
        <td style="${td};text-align:right">${t.count}</td><td style="${td}">${[...t.machines].join(', ')}</td></tr>`).join('');
     const actRows = actions.map(a =>
-      `<tr><td style="${td}">${a._carry ? `⏮ ${fmtDate(a.meeting_date)}` : 'วันนี้'}</td><td style="${td}">${a.line_name || '-'}</td>
-       <td style="${td}">${a.problem}${a.root_cause ? ` (สาเหตุ: ${a.root_cause})` : ''}</td>
+      `<tr><td style="${td}">${a._carry ? `⏮ ${fmtDate(a.meeting_date)}` : tr('วันนี้')}</td><td style="${td}">${a.line_name || '-'}</td>
+       <td style="${td}">${a.problem}${a.root_cause ? ` (${tr("สาเหตุ")}: ${a.root_cause})` : ''}</td>
        <td style="${td}">${a.assignee || '-'}</td><td style="${td}">${a.due_date ? fmtDate(a.due_date) : '-'}</td>
        <td style="${td}">${ACT_STATUS[a.status]?.label || a.status}</td></tr>`).join('');
     const html = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"/><title>สรุปประชุมแถวเช้า ${fmtDate(meetingDate)}</title>
 <style>body{font-family:'Sarabun',sans-serif;font-size:13px;margin:24px}h1{font-size:18px}h2{font-size:14px;margin:16px 0 6px}table{border-collapse:collapse;width:100%}</style></head><body>
 <h1>🌅 สรุปประชุมแถวเช้า — ${fmtDate(meetingDate)} · ${scopeLabel}</h1>
-<p>📦 ผลิตรวม <b>${sum.actual}${sum.target > 0 ? `/${sum.target} (${sum.achieve}%)` : ' (ไม่มีเป้าให้เทียบ)'}</b> · 📊 OEE เฉลี่ย ${sum.oeeAvg ?? '-'}% ·
-⏱️ Downtime ${sum.dtMin} นาที (${sum.dtCount} ครั้ง${sum.dtPct != null ? ` = ${sum.dtPct}% ของเวลาเครื่องรวม ≈${Math.round(sum.dtBaseMin / 60)} ชม. · ${sum.dtMachines} เครื่อง` : ''} — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้) · ❌ NG ${sum.ng} · 👥 เข้างาน ${sum.present}/${sum.attTotal}</p>
+<p>{tr('📦 ผลิตรวม')} <b>${sum.actual}${sum.target > 0 ? `/${sum.target} (${sum.achieve}%)` : tr(' (ไม่มีเป้าให้เทียบ)')}</b> · 📊 OEE เฉลี่ย ${sum.oeeAvg ?? '-'}% ·
+⏱️ Downtime ${sum.dtMin} นาที (${sum.dtCount} ครั้ง${sum.dtPct != null ? ` = ${sum.dtPct}% ${tr("ของเวลาเครื่องรวม")} ≈${Math.round(sum.dtBaseMin / 60)} ${tr("ชม.")} · ${sum.dtMachines} ${tr("เครื่อง")}` : ''} — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้) · ❌ NG ${sum.ng} · 👥 เข้างาน ${sum.present}/${sum.attTotal}</p>
 <h2>📉 งานหลุดแผน (${missedOrders.length})</h2>
-<table><tr><th style="${td}">ไลน์</th><th style="${td}">พาร์ท</th><th style="${td}">เป้า</th><th style="${td}">ได้จริง</th><th style="${td}">ขาด</th><th style="${td}">สาเหตุ</th></tr>${missedRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
-<h2>🛠️ Top Downtime นอกแผน</h2>
-<table><tr><th style="${td}">สาเหตุ</th><th style="${td}">นาที</th><th style="${td}">ครั้ง</th><th style="${td}">เครื่อง</th></tr>${dtRows || `<tr><td colspan="4" style="${td}">— ไม่มี —</td></tr>`}</table>
+<table><tr><th style="${td}">${tr('ไลน์')}</th><th style="${td}">${tr('พาร์ท')}</th><th style="${td}">${tr('เป้า')}</th><th style="${td}">${tr('ได้จริง')}</th><th style="${td}">${tr('ขาด')}</th><th style="${td}">${tr('สาเหตุ')}</th></tr>${missedRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
+<h2>{tr('🛠️ Top Downtime นอกแผน')}</h2>
+<table><tr><th style="${td}">${tr('สาเหตุ')}</th><th style="${td}">${tr('นาที')}</th><th style="${td}">${tr('ครั้ง')}</th><th style="${td}">${tr('เครื่อง')}</th></tr>${dtRows || `<tr><td colspan="4" style="${td}">— ไม่มี —</td></tr>`}</table>
 <h2>📌 Action Items</h2>
-<table><tr><th style="${td}">จากวัน</th><th style="${td}">ไลน์</th><th style="${td}">เรื่อง</th><th style="${td}">ผู้รับผิดชอบ</th><th style="${td}">กำหนด</th><th style="${td}">สถานะ</th></tr>${actRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
-<p style="margin-top:18px;color:#888">พิมพ์จาก ESM Morning Meeting · ${new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}</p>
+<table><tr><th style="${td}">${tr('จากวัน')}</th><th style="${td}">${tr('ไลน์')}</th><th style="${td}">${tr('เรื่อง')}</th><th style="${td}">${tr('ผู้รับผิดชอบ')}</th><th style="${td}">${tr('กำหนด')}</th><th style="${td}">${tr('สถานะ')}</th></tr>${actRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
+<p style="margin-top:18px;color:#888">พิมพ์จาก ESM Morning Meeting · ${new Date().toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' })}</p>
 <script>window.onload = () => window.print();</script></body></html>`;
     const w = window.open('', '_blank'); w.document.write(withDocFoot(html, 'morning_meeting')); w.document.close();
   };
@@ -630,25 +621,25 @@ export default function MorningMeeting() {
       {[
         // เป้า 0 = ยังไม่มีเป้าให้เทียบ (ไม่ตั้ง target/std และไม่มีใบงาน) — โชว์ "—" ไม่ใช่ 0% แดง
         sum.target > 0
-          ? { label: 'ผลิตรวม (ชิ้น)', value: `${sum.actual.toLocaleString()}/${sum.target.toLocaleString()}`, sub: `${sum.achieve}% ของเป้า`, color: achieveColor(sum.achieve) }
-          : { label: 'ผลิตรวม (ชิ้น)', value: sum.actual.toLocaleString(), sub: 'ไม่มีเป้าให้เทียบ (ยังไม่ตั้ง target/std)', color: 'var(--text)' },
-        { label: 'OEE เฉลี่ย', value: sum.oeeAvg != null ? `${sum.oeeAvg}%` : '—', sub: 'เฉพาะกะที่ปิดแล้ว', color: sum.oeeAvg == null ? 'var(--muted)' : sum.oeeAvg >= 85 ? 'var(--green)' : sum.oeeAvg >= 65 ? 'var(--amber)' : 'var(--red)' },
+          ? { label: tr("ผลิตรวม (ชิ้น)"), value: `${sum.actual.toLocaleString()}/${sum.target.toLocaleString()}`, sub: `${sum.achieve}% ${tr("ของเป้า")}`, color: achieveColor(sum.achieve) }
+          : { label: tr("ผลิตรวม (ชิ้น)"), value: sum.actual.toLocaleString(), sub: tr("ไม่มีเป้าให้เทียบ (ยังไม่ตั้ง target/std)"), color: 'var(--text)' },
+        { label: tr("OEE เฉลี่ย"), value: sum.oeeAvg != null ? `${sum.oeeAvg}%` : '—', sub: tr("เฉพาะกะที่ปิดแล้ว"), color: sum.oeeAvg == null ? 'var(--muted)' : sum.oeeAvg >= 85 ? 'var(--green)' : sum.oeeAvg >= 65 ? 'var(--amber)' : 'var(--red)' },
         // ผลรวมนาทีของ "ทุกรายการทุกเครื่องทุกไลน์" (เวลาซ้อนกันได้) เทียบกับฐานเวลาเครื่องรวม
         // ที่มีจริงของวันนั้น → % ทำให้เห็นทันทีว่าเยอะหรือน้อย (เกณฑ์สี: <3% เขียว · 3-8% เหลือง · >8% แดง)
         sum.dtPct != null
           ? {
-              label: 'Downtime นอกแผน', value: `${sum.dtPct}%`,
+              label: tr("Downtime นอกแผน"), value: `${sum.dtPct}%`,
               // sub ต้องสั้นพอไม่ล้นการ์ด — รายละเอียดเต็ม (สูตรฐาน) อยู่ใน tooltip
-              sub: `${sum.dtMin.toLocaleString()} นาที · ${sum.dtCount} ครั้ง / ฐาน ≈${Math.round(sum.dtBaseMin / 60).toLocaleString()} ชม.${sum.dtPlannedMin ? ` · ในแผนอีก ${sum.dtPlannedMin.toLocaleString()} น.` : ''}`,
-              title: `Downtime นอกแผน ${sum.dtMin.toLocaleString()} นาที (≈${(sum.dtMin / 60).toFixed(1)} ชม.) จาก ${sum.dtCount} รายการ\nฐานเวลาเครื่องรวม ≈${Math.round(sum.dtBaseMin / 60).toLocaleString()} ชม. = นาทีกะที่เปิด × จำนวนเครื่องของไลน์ (${sum.dtMachines} เครื่อง)\nในแผน (planned เช่น นับสต็อก/ไม่มีแผนผลิต) ${sum.dtPlannedMin.toLocaleString()} นาที — แสดงแยก ไม่นับใน %\nเวลารายการซ้อนกันได้ (หลายเครื่องเสียพร้อมกัน) จึงเกิน 24 ชม./วันได้`,
+              sub: `${sum.dtMin.toLocaleString()} ${tr("นาที")} · ${sum.dtCount} ${tr("ครั้ง / ฐาน")} ≈${Math.round(sum.dtBaseMin / 60).toLocaleString()} ${tr("ชม.")}${sum.dtPlannedMin ? ` · ${tr("ในแผนอีก")} ${sum.dtPlannedMin.toLocaleString()} ${tr("น.")}` : ''}`,
+              title: `Downtime ${tr("นอกแผน")} ${sum.dtMin.toLocaleString()} ${tr("นาที")} (≈${(sum.dtMin / 60).toFixed(1)} ${tr("ชม.) จาก")} ${sum.dtCount} ${tr("รายการ\\nฐานเวลาเครื่องรวม")} ≈${Math.round(sum.dtBaseMin / 60).toLocaleString()} ${tr("ชม. = นาทีกะที่เปิด × จำนวนเครื่องของไลน์")} (${sum.dtMachines} ${tr("เครื่อง)\\nในแผน (planned เช่น นับสต็อก/ไม่มีแผนผลิต")}) ${sum.dtPlannedMin.toLocaleString()} ${tr("นาที — แสดงแยก ไม่นับใน %\\nเวลารายการซ้อนกันได้ (หลายเครื่องเสียพร้อมกัน) จึงเกิน 24 ชม./วันได้")}`,
               color: sum.dtMin === 0 ? 'var(--green)' : sum.dtPct > 8 ? 'var(--red)' : sum.dtPct >= 3 ? 'var(--amber)' : 'var(--green)',
             }
-          : { label: 'Downtime นอกแผน', value: `${sum.dtMin.toLocaleString()} นาที`, sub: `${sum.dtCount} ครั้ง — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้`, color: sum.dtMin > 0 ? 'var(--red)' : 'var(--green)' },
-        { label: 'ของเสีย (NG)', value: sum.ng.toLocaleString(), sub: 'จากทุกกะ', color: sum.ng > 0 ? 'var(--red)' : 'var(--green)' },
-        { label: 'เข้างาน', value: `${sum.present}/${sum.attTotal}`, sub: sum.attTotal ? `${pctStr(sum.present, sum.attTotal)}%` : 'ไม่มีข้อมูลเช็คชื่อวันนั้น', color: 'var(--blue)' },
+          : { label: tr("Downtime นอกแผน"), value: `${sum.dtMin.toLocaleString()} ${tr("นาที")}`, sub: `${sum.dtCount} ${tr("ครั้ง — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้")}`, color: sum.dtMin > 0 ? 'var(--red)' : 'var(--green)' },
+        { label: tr("ของเสีย (NG)"), value: sum.ng.toLocaleString(), sub: tr("จากทุกกะ"), color: sum.ng > 0 ? 'var(--red)' : 'var(--green)' },
+        { label: tr("เข้างาน"), value: `${sum.present}/${sum.attTotal}`, sub: sum.attTotal ? `${pctStr(sum.present, sum.attTotal)}%` : tr("ไม่มีข้อมูลเช็คชื่อวันนั้น"), color: 'var(--blue)' },
       ].map(k => (
         <div key={k.label} title={k.title || undefined} style={{ ...card, height: '100%', minHeight: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4, minWidth: 0 }}>
-          <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{k.label}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr(k.label)}</div>
           <div style={{ fontSize: 26, fontWeight: 900, fontFamily: 'var(--font-display)', color: k.color, lineHeight: 1.1 }}>{k.value}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', overflowWrap: 'break-word' }}>{k.sub}</div>
         </div>
@@ -689,33 +680,36 @@ export default function MorningMeeting() {
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 52px 44px 52px', columnGap: 8, rowGap: 5, alignItems: 'baseline' }}>
                   <span />
-                  <span style={head}>ยอดผลิต</span>
-                  <span style={head} title="% เทียบเป้าการผลิตของกะ">ตามเป้า</span>
+                  {/* 🔴 ช่องนี้คือ "ของดีที่สแกนได้" (คู่กับ % เทียบเป้า) **ไม่ใช่ "ยอดผลิต"**
+                      ซึ่งตั้งแต่ 25/11 แปลว่า *ทุกชิ้นที่เครื่องทำออกมา* (oee.js §7.2.2)
+                      ⇒ เปลี่ยนป้ายให้ตรงความหมาย ห้ามให้คำว่า "ยอดผลิต" มี 2 ความหมายในระบบ */}
+                  <span style={head}>{tr('ผลิตได้')}</span>
+                  <span style={head} title={tr('% เทียบเป้าการผลิตของกะ')}>{tr('ตามเป้า')}</span>
                   <span style={head}>OEE</span>
                   <span style={head}>DT</span>
                   {['day', 'night'].map(sh => {
                     const s = shifts.find(x => x.shift === sh);
                     return (
                       <Fragment key={sh}>
-                        <span style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{SHIFT_LABEL[sh]}</span>
+                        <span style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{tr(SHIFT_LABEL[sh])}</span>
                         {!s ? (
-                          <span style={{ gridColumn: '2 / -1', fontSize: 12, color: 'var(--muted)' }}>— ไม่เปิดกะ —</span>
+                          <span style={{ gridColumn: '2 / -1', fontSize: 12, color: 'var(--muted)' }}>{tr('— ไม่เปิดกะ —')}</span>
                         ) : (
                           <>
                             <span style={{ ...cell, color: s.pct != null ? achieveColor(s.pct) : 'var(--text)' }}>
                               {s.pct != null ? `${s.actual.toLocaleString()}/${s.target.toLocaleString()}` : s.actual.toLocaleString()}
                             </span>
                             <span style={{ ...cell, color: s.pct != null ? achieveColor(s.pct) : 'var(--muted)' }}
-                              title={s.pct == null ? 'ยังไม่ตั้งเป้ากะ/std และไม่มีเป้าใบงานให้เทียบ' : undefined}>
+                              title={s.pct == null ? tr('ยังไม่ตั้งเป้ากะ/std และไม่มีเป้าใบงานให้เทียบ') : undefined}>
                               {s.pct != null ? `${s.pct}%` : '—'}
                             </span>
                             {/* OEE ยังไม่อนุมัติปิดกะ = โชว์สีส้ม+ ~ (ค่าเบื้องต้น หัวหน้ารู้ว่ายังไม่ official) */}
-                            <span title={s.oee != null && s.oeePending ? 'ค่าเบื้องต้น — ยังไม่ผ่านการอนุมัติปิดกะ' : undefined}
+                            <span title={s.oee != null && s.oeePending ? tr('ค่าเบื้องต้น — ยังไม่ผ่านการอนุมัติปิดกะ') : undefined}
                               style={{ ...cell, color: s.oee == null ? 'var(--muted)' : s.oeePending ? 'var(--amber)' : 'var(--blue)', fontWeight: s.oee != null ? 800 : 400 }}>
                               {s.oee != null ? `${s.oeePending ? '~' : ''}${Math.round(s.oee)}%` : '—'}
                             </span>
                             <span style={{ ...cell, color: s.dtMin > 0 ? 'var(--red)' : 'var(--muted)', fontWeight: s.dtMin > 0 ? 800 : 400 }}>
-                              {s.dtMin > 0 ? `${s.dtMin}น.` : '—'}
+                              {s.dtMin > 0 ? `${s.dtMin}${tr("น.")}` : '—'}
                             </span>
                           </>
                         )}
@@ -725,7 +719,7 @@ export default function MorningMeeting() {
                 </div>
                 {notClosed.length > 0 && (
                   <div style={{ marginTop: 'auto' }}>
-                    <span style={chip('var(--amber)')}>⏳ ยังไม่ปิดกะ: {notClosed.map(sh => (sh === 'day' ? 'กะเช้า' : 'กะดึก')).join(' + ')}</span>
+                    <span style={chip('var(--amber)')}>{tr('⏳ ยังไม่ปิดกะ:')} {notClosed.map(sh => (sh === 'day' ? tr("กะเช้า") : tr("กะดึก"))).join(' + ')}</span>
                   </div>
                 )}
               </>
@@ -733,29 +727,29 @@ export default function MorningMeeting() {
           })()}
         </div>
       ))}
-      {lineResults.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>ไม่มีไลน์ใน scope</div>}
+      {lineResults.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr('ไม่มีไลน์ใน scope')}</div>}
     </div>
   );
 
   const MissedPanel = ({ bounded } = {}) => (
     <div style={card}>
-      <h2 style={h2St}>งานหลุดแผน <span style={chip(missedOrders.length ? 'var(--red)' : 'var(--green)')}>{missedOrders.length} รายการ</span></h2>
+      <h2 style={h2St}>{tr('งานหลุดแผน')} <span style={chip(missedOrders.length ? 'var(--red)' : 'var(--green)')}>{missedOrders.length} {tr('รายการ')}</span></h2>
       {missedOrders.length === 0 ? (
-        <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>✅ ทุกใบงานได้ตามเป้า</div>
+        <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ทุกใบงานได้ตามเป้า')}</div>
       ) : (
         <div style={{ overflowX: 'auto', ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
-                {['ไลน์', 'พาร์ท / ใบงาน', 'เป้า', 'ได้จริง', 'ขาด', 'สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)', canRecord ? '' : null].filter(v => v !== null).map(h => (
-                  <th key={h} style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, whiteSpace: 'nowrap' }}>{h}</th>
+                {[tr("ไลน์"), tr("พาร์ท / ใบงาน"), tr("เป้า"), tr("ได้จริง"), tr("ขาด"), tr("สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)"), canRecord ? '' : null].filter(v => v !== null).map(h => (
+                  <th key={h} style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, whiteSpace: 'nowrap' }}>{tr(h)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {missedOrders.map(m => (
                 <tr key={m.o.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.line} <span style={{ color: 'var(--muted)', fontSize: 11 }}>{m.shift ? SHIFT_LABEL[m.shift] : ''}</span></td>
+                  <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.line} <span style={{ color: 'var(--muted)', fontSize: 11 }}>{m.shift ? tr(SHIFT_LABEL[m.shift]) : ''}</span></td>
                   <td style={{ padding: '6px 8px' }}>{m.o.part_name || m.o.mat_no || '-'} <span style={{ color: 'var(--muted)', fontSize: 11 }}>({m.o.prod_no})</span></td>
                   <td style={{ padding: '6px 8px', textAlign: 'right' }}>{m.target.toLocaleString()}</td>
                   <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700 }}>{m.actual.toLocaleString()}</td>
@@ -764,16 +758,16 @@ export default function MorningMeeting() {
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {m.causes.length ? m.causes.map((c, i) => (
                         <span key={i} style={chip(c.color)}>{c.icon} {c.text}</span>
-                      )) : <span style={{ color: 'var(--muted)', fontSize: 11 }}>ไม่พบสาเหตุที่บันทึกไว้ — ระบุในที่ประชุม</span>}
+                      )) : <span style={{ color: 'var(--muted)', fontSize: 11 }}>{tr('ไม่พบสาเหตุที่บันทึกไว้ — ระบุในที่ประชุม')}</span>}
                     </div>
                   </td>
                   {canRecord && (
                     <td style={{ padding: '6px 4px' }}>
                       <button type="button" className="pg-btn sm" onClick={() => openActModal({
-                        problem: `${m.o.part_name || m.o.mat_no || m.o.prod_no} หลุดแผน ${m.gap} ชิ้น (${m.actual}/${m.target})`,
+                        problem: `${m.o.part_name || m.o.mat_no || m.o.prod_no} ${tr("หลุดแผน")} ${m.gap} ${tr("ชิ้น")} (${m.actual}/${m.target})`,
                         line_name: m.line, ref_kind: 'order_miss', ref_id: String(m.o.id),
                       })}
-                        title="ตั้งเป็น Action Item"
+                        title={tr('ตั้งเป็น Action Item')}
                         style={{ whiteSpace: 'nowrap' }}>
                         Action
                       </button>
@@ -791,33 +785,33 @@ export default function MorningMeeting() {
   const DtDefectPanel = () => (
     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', gap: 10 }}>
       <div style={{ ...card, height: '100%' }}>
-        <h2 style={h2St}>Top Downtime นอกแผน <span style={chip(sum.dtMin ? 'var(--red)' : 'var(--green)')}>{sum.dtMin} นาที</span></h2>
-        {topDowntime.unplanned.length === 0 ? <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>✅ ไม่มี Downtime นอกแผน</div> : (
+        <h2 style={h2St}>{tr('Top Downtime นอกแผน')} <span style={chip(sum.dtMin ? 'var(--red)' : 'var(--green)')}>{sum.dtMin} {tr('นาที')}</span></h2>
+        {topDowntime.unplanned.length === 0 ? <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ไม่มี Downtime นอกแผน')}</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {topDowntime.unplanned.map(t => (
               <div key={t.name} style={{ fontSize: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {t.name} {t.carry && <span style={chip('var(--amber)')}>ข้ามกะ</span>}
+                      {t.name} {t.carry && <span style={chip('var(--amber)')}>{tr('ข้ามกะ')}</span>}
                     </div>
                     <div style={{ height: 6, background: 'var(--bg3)', borderRadius: 'var(--r-xs)', marginTop: 3, overflow: 'hidden' }}>
                       <div style={{ width: `${Math.min(100, (t.min / (topDowntime.unplanned[0].min || 1)) * 100)}%`, height: '100%', background: t.color || 'var(--red)', borderRadius: 'var(--r-xs)' }} />
                     </div>
                   </div>
-                  <span style={{ fontWeight: 800, color: 'var(--red)', whiteSpace: 'nowrap' }}>{Math.round(t.min)} น.</span>
-                  <span style={{ color: 'var(--muted)', fontSize: 11, whiteSpace: 'nowrap' }}>{t.count} ครั้ง</span>
+                  <span style={{ fontWeight: 800, color: 'var(--red)', whiteSpace: 'nowrap' }}>{Math.round(t.min)} {tr('น.')}</span>
+                  <span style={{ color: 'var(--muted)', fontSize: 11, whiteSpace: 'nowrap' }}>{t.count} {tr('ครั้ง')}</span>
                 </div>
                 {/* note ที่พนักงานพิมพ์ — ทำให้ประเภทกว้างๆ เช่น "อื่นๆ" อ่านรู้เรื่องว่าเกิดอะไรจริง */}
                 {t.topDescs.length > 0 && (
                   <div style={{ marginTop: 2, paddingLeft: 10, display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {t.topDescs.map(([desc, min]) => (
                       <div key={desc} style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        ↳ {desc} <span style={{ color: 'var(--red)' }}>— {Math.round(min)} น.</span>
+                        ↳ {desc} <span style={{ color: 'var(--red)' }}>— {Math.round(min)} {tr('น.')}</span>
                       </div>
                     ))}
                     {Object.keys(t.descs).length > 3 && (
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>↳ …และอีก {Object.keys(t.descs).length - 3} รายการ</div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('↳ …และอีก')} {Object.keys(t.descs).length - 3} {tr('รายการ')}</div>
                     )}
                   </div>
                 )}
@@ -829,21 +823,21 @@ export default function MorningMeeting() {
         {topDowntime.planned.length > 0 && (
           <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--border)', opacity: 0.65 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>
-              ในแผน (planned) — รวม {sum.dtPlannedMin.toLocaleString()} นาที (ไม่นับใน %)
+              {tr("ในแผน (planned) — รวม")} {sum.dtPlannedMin.toLocaleString()} {tr("นาที (ไม่นับใน")} %)
             </div>
             {topDowntime.planned.map(t => (
               <div key={t.name} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--muted)' }}
-                title={t.topDescs.map(([desc, min]) => `${desc} — ${Math.round(min)} น.`).join('\n')}>
+                title={t.topDescs.map(([desc, min]) => `${desc} — ${Math.round(min)} ${tr("น.")}`).join('\n')}>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>{Math.round(t.min)} น. · {t.count} ครั้ง</span>
+                <span style={{ whiteSpace: 'nowrap' }}>{Math.round(t.min)} {tr('น. ·')} {t.count} {tr('ครั้ง')}</span>
               </div>
             ))}
           </div>
         )}
       </div>
       <div style={{ ...card, height: '100%' }}>
-        <h2 style={h2St}>Top ของเสีย (NG/Suspect)</h2>
-        {topDefects.length === 0 ? <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>✅ ไม่มีของเสียที่บันทึก</div> : (
+        <h2 style={h2St}>{tr('Top ของเสีย (NG/Suspect)')}</h2>
+        {topDefects.length === 0 ? <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ไม่มีของเสียที่บันทึก')}</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {topDefects.map((t, i) => (
               <div key={i} style={{ fontSize: 12 }}>
@@ -851,13 +845,13 @@ export default function MorningMeeting() {
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <b>{t.type}</b> <span style={{ color: 'var(--muted)' }}>· {t.part}</span>
                   </span>
-                  <span style={{ fontWeight: 800, color: 'var(--red)' }}>{t.qty} ชิ้น</span>
+                  <span style={{ fontWeight: 800, color: 'var(--red)' }}>{t.qty} {tr('ชิ้น')}</span>
                 </div>
                 {t.topDescs.length > 0 && (
                   <div style={{ paddingLeft: 10 }}>
                     {t.topDescs.map(([desc, q]) => (
                       <div key={desc} style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        ↳ {desc} <span style={{ color: 'var(--red)' }}>— {q} ชิ้น</span>
+                        ↳ {desc} <span style={{ color: 'var(--red)' }}>— {q} {tr('ชิ้น')}</span>
                       </div>
                     ))}
                   </div>
@@ -879,8 +873,8 @@ export default function MorningMeeting() {
     routine.forEach(m => { routineByLine[m.line_name] = (routineByLine[m.line_name] || 0) + 1; });
     return (
       <div style={card}>
-        <h2 style={h2St}>4M Change เมื่อวาน <span style={chip('var(--blue)')}>{fourM.length} รายการ</span></h2>
-        {fourM.length === 0 ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>— ไม่มีบันทึก 4M —</div> : (
+        <h2 style={h2St}>{tr('4M Change เมื่อวาน')} <span style={chip('var(--blue)')}>{fourM.length} {tr('รายการ')}</span></h2>
+        {fourM.length === 0 ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('— ไม่มีบันทึก 4M —')}</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
             {notable.map(m => {
               const st = FOURM_STATUS[m.status] || { label: m.status, color: 'var(--muted)' };
@@ -889,7 +883,7 @@ export default function MorningMeeting() {
                    `nowrap` กินไป 316 จาก 328px ⇒ **รายละเอียด 4M ถูกบีบเหลือกว้าง 0 = หายทั้งบรรทัด**
                    บนมือถือให้พับบรรทัดได้ · ชื่อไลน์ยังไม่ตัดกลางคำ แต่ต้องหดแบบ ellipsis */
                 <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '5px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg2)', borderLeft: `3px solid ${st.color}`, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-                  <span style={chip(st.color)}>{st.label}</span>
+                  <span style={chip(st.color)}>{tr(st.label)}</span>
                   <span style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.line_name}</span>
                   <span style={chip('var(--muted)')}>{m.category}{m.change_subtype ? ` · ${m.change_subtype}` : ''}</span>
                   <span style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1 1 auto', minWidth: 0 }}>{m.description}</span>
@@ -899,16 +893,16 @@ export default function MorningMeeting() {
             {routine.length > 0 && (
               <div style={{ fontSize: 12, padding: '5px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg2)', borderLeft: '3px solid var(--green)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={chip('var(--green)')}>อนุมัติ</span>
+                  <span style={chip('var(--green)')}>{tr('อนุมัติ')}</span>
                   <span style={{ color: 'var(--text2)' }}>
-                    ย้ายจุดในไลน์เดิม (skill ผ่าน/เคยทำ) <b>{routine.length} คน</b> —{' '}
+                    {tr("ย้ายจุดในไลน์เดิม (skill ผ่าน/เคยทำ")}) <b>{routine.length} {tr('คน')}</b> —{' '}
                     <span style={{ color: 'var(--muted)' }}>
                       {Object.entries(routineByLine).map(([ln, n]) => `${ln} ×${n}`).join(' · ')}
                     </span>
                   </span>
                   <button type="button" className="pg-btn sm" onClick={() => setShowRoutineMoves(v => !v)}
                     style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>
-                    {showRoutineMoves ? 'ซ่อนรายชื่อ' : `ดูรายชื่อ (${routine.length})`}
+                    {showRoutineMoves ? tr("ซ่อนรายชื่อ") : `${tr("ดูรายชื่อ")} (${routine.length})`}
                   </button>
                 </div>
                 {showRoutineMoves && (
@@ -930,7 +924,7 @@ export default function MorningMeeting() {
 
   const ReadinessPanel = ({ bounded } = {}) => (
     <div style={card}>
-      <h2 style={h2St}>ความพร้อมเช้านี้</h2>
+      <h2 style={h2St}>{tr('ความพร้อมเช้านี้')}</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
         {/* เครื่องยังซ่อมค้าง — Andon แดง (กระพริบเฉพาะที่ยังค้างจริง ตามกฎ) */}
         {openDts.length > 0 ? openDts.map(d => (
@@ -941,16 +935,16 @@ export default function MorningMeeting() {
             <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{d._line}</b>
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{d.machine_no || ''}</span>
             <span style={{ color: 'var(--red)', flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{d.dr_downtime_types?.name_th || 'Downtime'}{d.description ? ` — ${d.description}` : ''}</span>
-            <span style={{ ...chip('var(--red)'), overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>ยังซ่อมไม่เสร็จ</span>
+            <span style={{ ...chip('var(--red)'), overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{tr('ยังซ่อมไม่เสร็จ')}</span>
             {canRecord && (
               <button type="button" className="pg-btn sm" onClick={() => openActModal({
-                problem: `เครื่อง ${d.machine_no || ''} ${d._line}: ${d.dr_downtime_types?.name_th || 'Downtime'} ยังซ่อมไม่เสร็จ`,
+                problem: `${tr("เครื่อง")} ${d.machine_no || ''} ${d._line}: ${d.dr_downtime_types?.name_th || 'Downtime'} ${tr("ยังซ่อมไม่เสร็จ")}`,
                 line_name: d._line, ref_kind: 'downtime', ref_id: String(d.id),
               })} style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>Action</button>
             )}
           </div>
         )) : (
-          <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>✅ ไม่มีเครื่องซ่อมค้าง</div>
+          <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ไม่มีเครื่องซ่อมค้าง')}</div>
         )}
         {/* 4M ที่ยังรออนุมัติ (ทุกวัน ไม่เฉพาะเมื่อวาน = ของที่ควรตามในที่ประชุม) — เหลืองนิ่งตาม Andon */}
         {fourM.filter(m => ['pending', 'pending_qa'].includes(m.status)).map(m => (
@@ -959,12 +953,12 @@ export default function MorningMeeting() {
             <span style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1 1 auto', minWidth: 0, maxWidth: '100%' }}>4M {m.category}: {m.description}</span>
             {/* ⚠️ guard เหมือนบรรทัด 789 — วันนี้ปลอดภัยเพราะ filter การันตีคีย์ไว้ 2 ตัว
                 แต่เติมสถานะที่ 3 เข้า filter แล้วลืมเติมใน FOURM_STATUS = จอขาว */}
-            <span style={chip('var(--amber)')}>{FOURM_STATUS[m.status]?.label || m.status}</span>
+            <span style={chip('var(--amber)')}>{tr(FOURM_STATUS[m.status]?.label) || m.status}</span>
           </div>
         ))}
         {openActions.filter(a => a._carry).length > 0 && (
           <div style={{ fontSize: 12, color: 'var(--amber)', fontWeight: 700 }}>
-            ⏮ Action ค้างจากวันก่อน {openActions.filter(a => a._carry).length} รายการ — ดูวาระถัดไป
+            ⏮ Action {tr("ค้างจากวันก่อน")} {openActions.filter(a => a._carry).length} {tr("รายการ — ดูวาระถัดไป")}
           </div>
         )}
       </div>
@@ -974,14 +968,14 @@ export default function MorningMeeting() {
   const ActionsPanel = ({ bounded } = {}) => (
     <div style={card}>
       <h2 style={h2St}>
-        Action Items <span style={chip(openActions.length ? 'var(--amber)' : 'var(--green)')}>{openActions.length} ค้าง</span>
+        Action Items <span style={chip(openActions.length ? 'var(--amber)' : 'var(--green)')}>{openActions.length} {tr('ค้าง')}</span>
         {canRecord && (
           <button type="button" className="pg-btn sm" onClick={() => openActModal()} style={{ marginLeft: 'auto' }}>
-            เพิ่ม Action
+            {tr('เพิ่ม Action')}
           </button>
         )}
       </h2>
-      {actions.length === 0 ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>— ยังไม่มี action item —</div> : (
+      {actions.length === 0 ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('— ยังไม่มี action item —')}</div> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, ...(bounded ? { maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' } : null) }}>
           {actions.map(a => {
             const st = ACT_STATUS[a.status] || ACT_STATUS.open;
@@ -992,19 +986,19 @@ export default function MorningMeeting() {
                     ทำให้ **ข้อความปัญหาถูกบีบเหลือกว้าง 0 = หายทั้งบรรทัด** — ตัวที่ต้องอ่านที่สุดหายไป
                     ส่วนชื่อไลน์ยังห้าม wrap กลางคำ แต่ต้องหดได้ + ellipsis ไม่ใช่ดันของอื่นตกจอ */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-                  {a._carry && <span style={chip('var(--amber)')} title={`จากประชุมวันที่ ${fmtDate(a.meeting_date)}`}>⏮ {fmtDate(a.meeting_date)}</span>}
+                  {a._carry && <span style={chip('var(--amber)')} title={`${tr("จากประชุมวันที่")} ${fmtDate(a.meeting_date)}`}>⏮ {fmtDate(a.meeting_date)}</span>}
                   {a.line_name && <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{a.line_name}</b>}
                   <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', flex: '1 1 auto', minWidth: 0 }}>{a.problem}</span>
-                  {a.root_cause && <span style={{ color: 'var(--muted)', fontSize: 11 }}>สาเหตุ: {a.root_cause}</span>}
+                  {a.root_cause && <span style={{ color: 'var(--muted)', fontSize: 11 }}>{tr('สาเหตุ:')} {a.root_cause}</span>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                   {a.assignee && <span style={chip('var(--blue)')}>{a.assignee}</span>}
-                  {a.due_date && <span style={chip(overdue ? 'var(--red)' : 'var(--muted)')}>{overdue ? '⚠ เลยกำหนด ' : '📅 '}{fmtDate(a.due_date)}</span>}
-                  <span style={chip(st.color)}>{st.label}</span>
+                  {a.due_date && <span style={chip(overdue ? 'var(--red)' : 'var(--muted)')}>{overdue ? tr("⚠ เลยกำหนด ") : '📅 '}{fmtDate(a.due_date)}</span>}
+                  <span style={chip(st.color)}>{tr(st.label)}</span>
                   {canRecord && ['open', 'doing'].includes(a.status) && (
                     <>
-                      {a.status === 'open' && <button type="button" className="pg-btn sm" onClick={() => setActStatus(a, 'doing')}>เริ่มทำ</button>}
-                      <button type="button" className="pg-btn sm" onClick={() => setActStatus(a, 'done')}>เสร็จ</button>
+                      {a.status === 'open' && <button type="button" className="pg-btn sm" onClick={() => setActStatus(a, 'doing')}>{tr('เริ่มทำ')}</button>}
+                      <button type="button" className="pg-btn sm" onClick={() => setActStatus(a, 'done')}>{tr('เสร็จ')}</button>
                       <button type="button" className="pg-btn sm pg-btn-icon" onClick={() => setActStatus(a, 'cancelled')}>✕</button>
                     </>
                   )}
@@ -1022,7 +1016,7 @@ export default function MorningMeeting() {
     { title: 'ภาพรวมเมื่อวาน — ได้ตามเป้ามั้ย', render: () => (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <KpiStrip />
-        <SectionHead icon="🏭" title="ผลรายไลน์" extra={`เปิดกะ ${lineResults.filter(r => r.shifts.length).length}/${lineResults.length} ไลน์`} />
+        <SectionHead icon="🏭" title={tr('ผลรายไลน์')} extra={`${tr("เปิดกะ")} ${lineResults.filter(r => r.shifts.length).length}/${lineResults.length} ${tr("ไลน์")}`} />
         <LineCards />
       </div>
     ) },
@@ -1058,7 +1052,7 @@ export default function MorningMeeting() {
     }
   }, [slideCount]);
   const handleGestureError = useCallback(() => {
-    toast.error('เปิดกล้องไม่สำเร็จ — เช็คว่าเบราว์เซอร์ได้รับสิทธิ์ใช้กล้อง');
+    toast.error(tr("เปิดกล้องไม่สำเร็จ — เช็คว่าเบราว์เซอร์ได้รับสิทธิ์ใช้กล้อง"));
     setGestureOn(false);
   }, []);
 
@@ -1072,14 +1066,14 @@ export default function MorningMeeting() {
   return (
     <Page style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* หัวเพจ + ปุ่ม (UI-STANDARD 2026-09-24) — โหมดประชุม (tvMode) เป็น overlay เต็มจอแยกต่างหาก ไม่ใช้หัวนี้ */}
-      <PageHeader title="ประชุมแถวเช้า" icon="🌅" sub={`สรุปวันงาน ${fmtDate(meetingDate)}`}
+      <PageHeader title={tr('ประชุมแถวเช้า')} icon="🌅" sub={`${tr("สรุปวันงาน")} ${fmtDate(meetingDate)}`}
         actions={<>
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [โหมดประชุม] [ส่งสรุป Telegram] · พิมพ์ → ⋯ */}
-          <OverflowMenu items={[{ key: 'print', icon: '📄', label: 'พิมพ์', onClick: handlePrint, title: 'พิมพ์สรุปเป็นเอกสาร' }]} />
-          <button type="button" className="pg-btn" onClick={() => { setSlide(0); setTvMode(true); }} title="โหมดจอ TV — ไล่วาระทีละหน้า (◀ ▶ เปลี่ยน, Esc ออก)">โหมดประชุม</button>
+          <OverflowMenu items={[{ key: 'print', icon: '📄', label: tr("พิมพ์"), onClick: handlePrint, title: tr("พิมพ์สรุปเป็นเอกสาร") }]} />
+          <button type="button" className="pg-btn" onClick={() => { setSlide(0); setTvMode(true); }} title={tr('โหมดจอ TV — ไล่วาระทีละหน้า (◀ ▶ เปลี่ยน, Esc ออก)')}>{tr('โหมดประชุม')}</button>
           {canRecord && (
-            <button type="button" className="pg-btn primary" onClick={sendTelegram} disabled={sendingTg} style={{ opacity: sendingTg ? 0.6 : 1 }} title="ส่งสรุปประชุมเข้า Telegram">
-              {sendingTg ? 'กำลังส่ง…' : 'ส่งสรุป Telegram'}
+            <button type="button" className="pg-btn primary" onClick={sendTelegram} disabled={sendingTg} style={{ opacity: sendingTg ? 0.6 : 1 }} title={tr('ส่งสรุปประชุมเข้า Telegram')}>
+              {sendingTg ? tr('กำลังส่ง…') : tr('ส่งสรุป Telegram')}
             </button>
           )}
         </>} />
@@ -1087,7 +1081,7 @@ export default function MorningMeeting() {
         {sectionOpts.length > 1 && (
           <SectionScopeSelect lines={scopedLines} value={secFilter} onChange={s => setSecFilter(s)} only={sectionOpts} />
         )}
-        <span className="filter-label">วันที่ประชุม</span>
+        <span className="filter-label">{tr('วันที่ประชุม')}</span>
         <input type="date" value={meetingDate} onChange={e => setMeetingDate(e.target.value)} />
       </FilterBar>
 
@@ -1095,14 +1089,14 @@ export default function MorningMeeting() {
         <NoticeBar tone="bad">{loadErr}</NoticeBar>
       )}
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>กำลังโหลดข้อมูล…</div>
+        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลดข้อมูล…')}</div>
       ) : (
         <>
           <KpiStrip />
-          <SectionHead icon="🏭" title="ผลรายไลน์"
-            extra={`เปิดกะ ${lineResults.filter(r => r.shifts.length).length}/${lineResults.length} ไลน์ · ~OEE = รออนุมัติปิดกะ`} />
+          <SectionHead icon="🏭" title={tr('ผลรายไลน์')}
+            extra={`${tr("เปิดกะ")} ${lineResults.filter(r => r.shifts.length).length}/${lineResults.length} ${tr("ไลน์ · ~OEE = รออนุมัติปิดกะ")}`} />
           <LineCards />
-          <SectionHead icon="🔎" title="เจาะปัญหาเมื่อวาน" />
+          <SectionHead icon="🔎" title={tr('เจาะปัญหาเมื่อวาน')} />
           <MissedPanel bounded />
           <DtDefectPanel />
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', gap: 10 }}>
@@ -1122,17 +1116,17 @@ export default function MorningMeeting() {
             <div style={{ fontSize: 22, fontWeight: 900, fontFamily: 'var(--font-display)', color: 'var(--text)' }}>
               {slides[slide].title}
             </div>
-            <span style={{ fontSize: 14, color: 'var(--muted)' }}>ประชุมแถวเช้า · {fmtDate(meetingDate)} · {scopeLabel}</span>
+            <span style={{ fontSize: 14, color: 'var(--muted)' }}>{tr('ประชุมแถวเช้า ·')} {fmtDate(meetingDate)} · {scopeLabel}</span>
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
               <button onClick={() => setSlide(s => Math.max(0, s - 1))} disabled={slide === 0} style={{ ...btnSt(false), fontSize: 16, opacity: slide === 0 ? 0.4 : 1 }}>◀</button>
               <span style={{ fontSize: 13, color: 'var(--text2)', fontWeight: 700 }}>{slide + 1}/{slides.length}</span>
               <button onClick={() => setSlide(s => Math.min(slides.length - 1, s + 1))} disabled={slide === slides.length - 1} style={{ ...btnSt(false), fontSize: 16, opacity: slide === slides.length - 1 ? 0.4 : 1 }}>▶</button>
               <button onClick={() => setGestureOn(v => !v)} style={{ ...btnSt(gestureOn), position: 'relative' }}
-                title={'ควบคุมด้วยท่ามือผ่านกล้อง (ประมวลผลในเครื่อง ไม่ส่งภาพออกไปไหน)\n☝️ ชี้นิ้ว ◀/▶ ค้าง = เปลี่ยนวาระ · ชี้ ▲/▼ ค้าง = เลื่อนหน้า\n✋ ปัดซ้าย/ขวา = เปลี่ยนวาระ · ค้าง = ถัดไป · ✊ ค้าง = ออกจากโหมด'}>
-                {gestureOn ? 'ปิดท่ามือ' : 'คุมด้วยท่ามือ'}
+                title={tr("ควบคุมด้วยท่ามือผ่านกล้อง (ประมวลผลในเครื่อง ไม่ส่งภาพออกไปไหน)\n☝️ ชี้นิ้ว ◀/▶ ค้าง = เปลี่ยนวาระ · ชี้ ▲/▼ ค้าง = เลื่อนหน้า\n✋ ปัดซ้าย/ขวา = เปลี่ยนวาระ · ค้าง = ถัดไป · ✊ ค้าง = ออกจากโหมด")}>
+                {gestureOn ? tr("ปิดท่ามือ") : tr("คุมด้วยท่ามือ")}
                 <ToggleDot on={gestureOn} />
               </button>
-              <button onClick={() => { setTvMode(false); setGestureOn(false); }} style={{ ...btnSt(false), fontSize: 14 }} title="ออกจากโหมดประชุม (Esc)">✕</button>
+              <button onClick={() => { setTvMode(false); setGestureOn(false); }} style={{ ...btnSt(false), fontSize: 14 }} title={tr('ออกจากโหมดประชุม (Esc)')}>✕</button>
             </div>
           </div>
           {/* zoom ขยายทั้งวาระให้อ่านจากระยะไกล (จอ TV) — เนื้อหา component เดียวกับโหมดปกติเป๊ะ */}
@@ -1147,7 +1141,7 @@ export default function MorningMeeting() {
           </div>
           {/* 📷 Gesture Mode — mount เฉพาะตอนเปิด (unmount = ดับกล้องทันที) */}
           {gestureOn && (
-            <Suspense fallback={<div style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 30, fontSize: 12, color: 'var(--muted)', background: 'var(--bg2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>⏳ กำลังโหลด Gesture Mode…</div>}>
+            <Suspense fallback={<div style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 30, fontSize: 12, color: 'var(--muted)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>{tr('⏳ กำลังโหลด Gesture Mode…')}</div>}>
               <GestureCam onGesture={handleGesture} onError={handleGestureError} />
             </Suspense>
           )}
@@ -1157,42 +1151,42 @@ export default function MorningMeeting() {
       {/* ── Modal เพิ่ม Action Item (ฟอร์ม — ห้ามปิดจาก backdrop ตามกติกา §5) ── */}
       {actModal && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }} />
-          <div style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: 460, borderRadius: 'var(--r-lg)', background: 'var(--bg2)', border: '1px solid var(--border2)', boxShadow: 'var(--shadow-lg)', padding: 18 }}>
+          <div style={{ position: 'absolute', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' }} />
+          <div style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: 460, borderRadius: 'var(--r-lg)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)', boxShadow: 'var(--shadow-lg)', padding: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>➕ Action Item — ประชุม {fmtDate(meetingDate)}</h3>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('➕ Action Item — ประชุม')} {fmtDate(meetingDate)}</h3>
               <button onClick={() => setActModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>ปัญหา / สิ่งที่ต้องทำ *
+              <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('ปัญหา / สิ่งที่ต้องทำ *')}
                 <textarea rows={2} value={actModal.problem} onChange={e => setActModal(v => ({ ...v, problem: e.target.value }))}
                   style={{ marginTop: 4, fontSize: 13, resize: 'vertical' }} />
               </label>
-              <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>สาเหตุ (สรุปในที่ประชุม)
+              <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('สาเหตุ (สรุปในที่ประชุม)')}
                 <input value={actModal.root_cause} onChange={e => setActModal(v => ({ ...v, root_cause: e.target.value }))}
-                  style={{ marginTop: 4, fontSize: 13 }} placeholder="เช่น น็อตจับจิ๊กสึก / วัตถุดิบมาช้า" />
+                  style={{ marginTop: 4, fontSize: 13 }} placeholder={tr('เช่น น็อตจับจิ๊กสึก / วัตถุดิบมาช้า')} />
               </label>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>ไลน์
+                <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('ไลน์')}
                   {/* 2026-09-07 อ่านทะเบียนไลน์ผ่าน <LineSelect> (ลำดับชั้น/ปลดระวาง) — คง scope+section filter เดิม (viewLines) */}
-                  <LineSelect lines={viewLines} value={actModal.line_name} placeholder="— เรื่องรวม —" style={{ marginTop: 4, fontSize: 13 }}
+                  <LineSelect lines={viewLines} value={actModal.line_name} placeholder={tr('— เรื่องรวม —')} style={{ marginTop: 4, fontSize: 13 }}
                     onChange={v => setActModal(x => ({ ...x, line_name: v }))} />
                 </label>
-                <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>กำหนดเสร็จ
+                <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('กำหนดเสร็จ')}
                   <input type="date" value={actModal.due_date || ''} onChange={e => setActModal(v => ({ ...v, due_date: e.target.value }))}
                     style={{ marginTop: 4, fontSize: 13 }} />
                 </label>
               </div>
-              <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>ผู้รับผิดชอบ
+              <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('ผู้รับผิดชอบ')}
                 {/* 2026-09-07 เลือกจาก profiles+employees ผ่าน <PersonSelect> (คนของไลน์ที่เลือกขึ้นก่อน) — ตารางเก็บชื่อ text ไม่มีคอลัมน์ id */}
-                <PersonSelect value={actModal.assignee || ''} source="both" history={assigneeHist} placeholder="ชื่อผู้รับผิดชอบ" style={{ marginTop: 4 }}
+                <PersonSelect value={actModal.assignee || ''} source="both" history={assigneeHist} placeholder={tr('ชื่อผู้รับผิดชอบ')} style={{ marginTop: 4 }}
                   lines={actModal.line_name ? getLineFamilyNames(allLines, actModal.line_name) : undefined}
                   onChange={({ name }) => setActModal(v => ({ ...v, assignee: name }))} />
               </label>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
-                <button onClick={() => setActModal(null)} style={btnSt(false)}>ยกเลิก</button>
+                <button onClick={() => setActModal(null)} style={btnSt(false)}>{tr('ยกเลิก')}</button>
                 <button onClick={saveAction} disabled={savingAct} style={{ ...btnSt(true), opacity: savingAct ? 0.6 : 1 }}>
-                  {savingAct ? 'กำลังบันทึก…' : 'บันทึก'}
+                  {savingAct ? tr('กำลังบันทึก…') : tr('บันทึก')}
                 </button>
               </div>
             </div>

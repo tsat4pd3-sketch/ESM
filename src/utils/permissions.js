@@ -19,7 +19,6 @@ let loadingPromise = null;
 //   เก็บเป็น module-level กัน thread ผ่าน can() หลายร้อยจุด · ปรับสิทธิ์ bucket ที่ /permissions
 let _deptAdmin = false;
 export function setDeptAdmin(v) { _deptAdmin = !!v; }
-export function isDeptAdminActive() { return _deptAdmin; }
 
 /* 🖥️ บัญชีกลาง (`profiles.account_kind = 'shared'` — จอ TV / บัญชีประจำเครื่อง-กะ เช่น `maintenance`)
    **ห้ามลบอะไรทั้งนั้น** (2026-10-13 · คำสั่ง user + คำขอหน้างานทีม MTN "ไม่กดลบกันมั่ว")
@@ -102,9 +101,15 @@ export function canAccessPage(path, role) {
   if (path === '/daily-checker') {
     return hasPermission('page:/daily-checker', role)
         || hasPermission('page:/daily-pm', role)
+        || hasPermission('page:/pm-check', role)   // แท็บ "บันทึกผลตรวจ AM" (19/11)
         || hasPermission('page:/pokayoke', role)
         || hasPermission('page:/lpa', role)
         || hasPermission('page:/bbs', role);
+  }
+  // 🗓️ Planning (03/12 · user ย้าย Forecast/Kanban/Monitoring จาก Planner & Sales เข้ามา) — เข้าได้ถ้ามีสิทธิ์หน้าเดิมหน้าใดหน้าหนึ่ง
+  //    แท็บโผล่ตาม `perm` รายแท็บใน PRODUCTION_PLAN_TABS (navSubTabs.js) · ไม่ต้อง seed คีย์ใหม่
+  if (path === '/production-plan') {
+    return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
   }
   // ศูนย์ PM = ศูนย์รวมแท็บงานซ่อมบำรุงตามแผน (ตรวจ/แผน/ล่วงหน้า/ประสานงาน/ตั้งค่า)
   // piggyback สิทธิ์หน้าเดิมทั้ง 5 — ไม่ต้อง seed page:/pm · แท็บใน PmHub.jsx โผล่ตามสิทธิ์ย่อย
@@ -120,6 +125,13 @@ export function canAccessPage(path, role) {
      คนที่มีสิทธิ์แค่ page:/dept-dashboard ยังเข้า /obeya ได้ (เห็นเฉพาะแท็บ 📌 · Obeya.jsx กรองแท็บด้วย hasPermission) */
   if (path === '/obeya') {
     return hasPermission('page:/obeya', role) || hasPermission('page:/dept-dashboard', role);
+  }
+  /* 👥 ฐานข้อมูลพนักงานรับแท็บ ➕ เพิ่มพนักงาน (หน้า /register เดิม · 13/11 · คำสั่ง user)
+     piggyback สิทธิ์หน้าเดิม — คนที่มีแค่ `page:/register` ยังเข้า /operator ได้ (เห็นเฉพาะแท็บ ➕
+     · operator.jsx กรองแท็บด้วย hasPermission ซ้ำอีกชั้น) ⇒ ไม่ต้อง seed อะไรใหม่ ไม่มีใครหลุดสิทธิ์
+     (ตรวจทะเบียนจริง 13/11: ทุก role ที่มี page:/register มี page:/operator อยู่แล้ว) */
+  if (path === '/operator') {
+    return hasPermission('page:/operator', role) || hasPermission('page:/register', role);
   }
   /* 🧰 ศูนย์ทะเบียนอุปกรณ์ = ศูนย์รวมแท็บทะเบียนของช่าง (เครื่อง/แม่พิมพ์/JIG/อะไหล่)
      piggyback สิทธิ์หน้าเดิมทั้งหมด — ไม่ต้อง seed page:/equipment
@@ -152,6 +164,24 @@ export function canAccessPage(path, role) {
   if (path === '/people-board') {
     return hasPermission('page:/people-board', role) || hasPermission('page:/dashboard', role);
   }
+  /* 🧩 ออกแบบใบงาน (e-Workflow · 13/11) — Key User = bucket dept_admin แจกได้แค่ action ห้ามแจก page:*
+     ⇒ piggyback คีย์ action `wf:design` (pattern เดียวกับ /display-rotation) · ปุ่มแก้ในหน้าคุมด้วยคีย์เดียวกัน
+     · ขอบเขต "ใบของส่วนงานไหน" ตัดสินฝั่ง DB (`wf_can_own`) */
+  if (path === '/workflow-designer') {
+    /* 08/12 แท็บ "ออกแบบแดชบอร์ด" ย้ายมาหน้านี้ ⇒ คนถือ wf:dash_design ต้องเข้าได้ (ไม่มีใครเสียทางสร้าง/จัดหน้าแดชบอร์ด) */
+    return hasPermission('page:/workflow-designer', role) || hasPermission('wf:design', role) || hasPermission('wf:publish', role) || hasPermission('wf:dash_design', role);
+  }
+  /* 🔀 07/12 เคยรวมออกแบบใบงานเป็นแท็บใน /workflows ⇒ คนออกแบบใบงานได้สิทธิ์เข้า /workflows ด้วย — 08/12 แยกกลับแล้ว
+     คงไว้ (ไม่ถอดทางเข้าใคร) · ห้ามใช้ canAccessPage('/workflow-designer') ตรงนี้ (จะลาก wf:dash_design มาขยายสิทธิ์ /workflows เงียบๆ) */
+  if (path === '/workflows') {
+    return hasPermission('page:/workflows', role) || hasPermission('page:/workflow-designer', role) || hasPermission('wf:design', role) || hasPermission('wf:publish', role);
+  }
+  /* 📦 Stock Management (16/11 · คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว")
+     piggyback สิทธิ์ 2 หน้าเดิม — ไม่ seed คีย์ใหม่ ไม่มีใครได้/เสียสิทธิ์ (ทะเบียน 16/11: warehouse_delivery มีแค่ Monitoring ·
+     document_control มีแค่สต๊อก) · แท็บใน LineStock.jsx กรองด้วย hasPermission ซ้ำอีกชั้น */
+  if (path === '/line-stock') {
+    return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
+  }
   if (path === '/display-rotation') {
     return hasPermission('page:/display-rotation', role) || hasPermission('display_rotation:manage', role);
   }
@@ -171,6 +201,18 @@ export function can(resource, action, role) {
  * เช็คว่า permission key นี้ถูก seed ในระบบแล้วหรือยัง (มีอย่างน้อย 1 role ในตาราง)
  * ใช้เพื่อทำ feature ใหม่แบบ backward-compatible: ถ้ายังไม่ seed → ยังไม่เปิดใช้ (fallback ของเดิม)
  */
+/**
+ * role นี้ "ได้รับสิทธิ์นี้จริง" ในทะเบียน /permissions ไหม — **ไม่นับทางลัด admin**
+ * (05/12 · user "ผมเป็น admin ผมคือผู้พัฒนา") ใช้ตอบคำถาม "งานนี้รอตำแหน่งเราไหม" (คิวงานของฉัน)
+ * ไม่ใช่ "กดปุ่มได้ไหม" — กดได้ยังใช้ `can()`/`canSeeded()` ตามเดิม · admin ที่ถูกติ๊กให้ใน /permissions = ได้
+ */
+export function grantedToRole(resource, action, role) {
+  const key = `${resource}:${action}`;
+  if (!cache) return false;
+  if (cache.get(`${role}:${key}`) === true) return true;
+  return !!(_deptAdmin && cache.get(`dept_admin:${key}`) === true);
+}
+
 export function isActionSeeded(resource, action) {
   if (!cache) return false;
   const suffix = `:${resource}:${action}`;   // cache key = `${role}:${resource}:${action}`
@@ -207,13 +249,3 @@ export function canDelete(resource, fallbackAction, role) {
     : can(resource, fallbackAction, role);
 }
 
-/** อ่าน permission ทั้งหมดของ role หนึ่ง ๆ เป็น object { [permission_key]: boolean } — ใช้ในหน้าจัดการสิทธิ์ */
-export function getAllForRole(role) {
-  if (!cache) return {};
-  const out = {};
-  for (const [k, v] of cache.entries()) {
-    const [r, ...rest] = k.split(':');
-    if (r === role) out[rest.join(':')] = v;
-  }
-  return out;
-}

@@ -31,6 +31,13 @@ import {
   isMtnFormRow, isToolTeamRow, mtnApprovalState, qaAppliesTo, isApprovalBlocked, approvalKindPending,
 } from './mtnMoForm.js';
 import { MANAGER_SIGN_MIN_RANK } from './signRank.js';
+import { tr } from './i18n.js';
+
+/* 🤝 ขั้นรับมอบ/ติดตามผล (ช่องของหัวหน้าแผนกผู้แจ้ง) — ระดับขั้นต่ำ = **วิศวกร (30)** (2026-11-13 · คำสั่ง user)
+   เดิม 40 (หัวหน้าไลน์) แต่ผู้เปิดใบข้ามด่านตำแหน่งได้เสมอ (`isReporterSelf`) ⇒ QC/พนักงานที่เปิดใบรับมอบเองได้
+   ตัดทางข้ามแล้ว + ลดเพดานเป็น 30 ตามกติกาเดิม "วิศวกรเลเวลเท่ากับหัวหน้าแผนก" (27/10)
+   วัดก่อนเปลี่ยน (30 วัน): ผู้เปิดใบที่รับมอบเองทั้งที่ต่ำกว่า 40 = 9 ใบ (QC 3 · วิศวกร 6) ⇒ หลังเปลี่ยน QC ต้องให้หัวหน้า QA รับมอบ */
+export const HANDOVER_MIN_RANK = 30;
 
 /** ขั้นที่ 1 ไม่อยู่ในตารางนี้ — เป็นการ "เปิดใบ" คุมด้วย mtn_repair:report ตรงๆ */
 export const MTN_STEPS = {
@@ -60,7 +67,7 @@ export const MTN_STEPS = {
   },
   6: {
     stage: 'handover',
-    key: 'handover', fallback: 'report', ownTeam: false, byReporter: true, reporterSide: true, side: 'reporter', minRank: 40,
+    key: 'handover', fallback: 'report', ownTeam: false, byReporter: true, reporterSide: true, side: 'reporter', minRank: HANDOVER_MIN_RANK,
     icon: '🤝', title: 'รับมอบ / ติดตามผล',
     who: 'หัวหน้าแผนกของฝ่ายที่แจ้ง', whoShort: 'หัวหน้าแผนกผู้แจ้ง',
   },
@@ -103,7 +110,7 @@ export const MTN_FORM_STEPS = {
   /* แทนที่ขั้น 5 (QA) ของฟอร์มอื่น — ลูป MTN ไม่มี QA จึงเดินจากตรวจรับงาน (4) มารับมอบเลย */
   5: {
     stage: 'handover',
-    key: 'handover', fallback: 'report', ownTeam: false, byReporter: true, reporterSide: true, side: 'reporter', minRank: 40,
+    key: 'handover', fallback: 'report', ownTeam: false, byReporter: true, reporterSide: true, side: 'reporter', minRank: HANDOVER_MIN_RANK,
     icon: '🤝', title: 'รับมอบ / ติดตามผล',
     who: 'หัวหน้าแผนกของฝ่ายที่แจ้ง', whoShort: 'หัวหน้าแผนกผู้แจ้ง',
   },
@@ -154,6 +161,18 @@ const TOOL_FORM_STEPS = {
     ownTeam: true, byReporter: false, reporterSide: false, teamSide: true, side: 'mtn', minRank: 30,
     who: 'หัวหน้าแผนกช่าง / วิศวกร (ทีมที่ซ่อม)', whoShort: 'หัวหน้าแผนกช่าง',
   },
+  /* 🏁 ขั้น 7 ของใบ JIG/DIE = **ผจก. ฝ่ายที่แจ้ง** (minRank 60) — 2026-11-13 · คำสั่ง user
+     > *"ของ pd ทำได้ หัวหน้างานที่เซ็นขั้น6 เซ็น7แทนผจกได้ เพราะในส่วนงานไม่ได้ข้ามแผนก
+     >  แต่ jig die ขั้นสุดท้ายต้องเป็นผจกผู้แจ้ง"* (ยืนยันข้อเสนอ 13/11)
+     งาน JIG/DIE = ทีมเครื่องมือซ่อมให้ฝ่ายผลิต = **ข้ามหน่วยงาน** ⇒ ปิดใบต้องเป็นระดับส่วนงานของผู้แจ้ง
+     (กฎเดียวกับขั้น 8 ของฟอร์ม MTN) · 🔴 **ทีม PRODUCTION (`MTN_STEPS[7]`) คง minRank 50 ห้ามยกตาม**
+     — ซ่อมในไลน์ ไม่ข้ามแผนก หัวหน้าแผนกปิดเองได้
+     วัดก่อนเปลี่ยน (60 วัน): JIG 41/69 · DIE 21/31 ใบ ปิดโดยหัวหน้าแผนก ⇒ ต่อไปไปรอ ผจก. ฝ่ายผู้แจ้ง */
+  7: {
+    ...MTN_STEPS[7],
+    minRank: 60,
+    who: 'ผจก. ของฝ่ายที่แจ้ง', whoShort: 'ผจก.ฝ่ายผู้แจ้ง',
+  },
 };
 
 /** ขั้นสุดท้ายของใบ — MTN 8 ขั้น · ฟอร์มอื่น 7 ขั้น (ห้าม hardcode เลขขั้นในหน้าอีก) */
@@ -171,8 +190,21 @@ export function mtnCloseStage(order = {}) {
   return 8;
 }
 
-/** สถานะใบที่ยัง "มีคนต้องทำต่อ" — ตัวโหลดคิวงานใช้กรอง (ปิด/ตีกลับ/โอน/ปฏิเสธ = ไม่อยู่ในคิว) */
-export const OPEN_MO_STATUSES = ['pending', 'assigned', 'repairing', 'repaired', 'checked', 'qa', 'handover'];
+/** สถานะใบที่ยัง "มีคนต้องทำต่อ" — ตัวโหลดคิวงานใช้กรอง · **allowlist** (สถานะจบตัวใหม่จึงไม่หลุดมาเอง)
+ *
+ *  🔴 **กลับคำตัดสินเดิม 2026-11-16 (คำสั่ง user):** เดิมลิสต์นี้ตัด `returned` + `waiting_vendor` ออก
+ *     ด้วยเหตุผล "ตีกลับ = ไม่อยู่ในคิว" — **ผิด** เพราะทั้ง 2 สถานะคือ "ใบยังเปิด และรอคนจริง"
+ *     (ตีกลับ = รอผู้แจ้งแก้แผนกแล้วส่งใหม่ · ส่งซ่อมนอก = รอช่างตามของกับ supplier)
+ *     วัดจริง 13/11: ใบ `returned` 9 ใบ **เก่าสุด 52 วัน** · กระดิ่ง `mtn_returned` ยิงถึงผู้แจ้งครั้งเดียว
+ *     แล้ว **ไม่อ่าน 13/15 ใบ** · ตัวโหลดคิวไม่เคย `select` ใบพวกนี้มาเลย ⇒ ใบหลุดจากทั้ง 3 ชั้น + badge
+ *     ⇒ ใครต้องลงมือ = ทะเบียน `OFF_LOOP_WAIT` ข้างล่าง (ใบนอกลูปขั้น ไม่มีเลขขั้นให้อ้าง)
+ *  🔴 ลิสต์นี้เป็น **ชุดเดียวของระบบ** — `dieStatus.js` re-export ตัวนี้ ห้ามประกาศลิสต์ที่ 2 อีก
+ *     (เคยมี 2 ชุดที่เนื้อหาไม่เท่ากัน: ฝั่ง dieStatus มี `returned` ฝั่งนี้ไม่มี ⇒ Andon/ผังโรงงาน
+ *      นับใบตีกลับว่าค้าง แต่คิวงานมองไม่เห็นเลย — เถียงกันเองอยู่ ~2 เดือนโดยไม่มีใครรู้)
+ *  🛡️ ด่าน `mo-status-must-be-classified` (regressionGuards): ทุกคีย์ใน `MO_STATUS_LABEL`
+ *     ต้องอยู่ใน `OPEN_MO_STATUSES` หรือ `MO_DONE_STATUSES` **อย่างใดอย่างหนึ่ง ห้ามตกหล่น ห้ามซ้ำ**
+ *     ⇒ เพิ่มสถานะใหม่แล้วไม่จัดประเภท = build ไม่ผ่าน (เดิมหลุดเงียบมาแล้ว 2 ตัว) */
+export const OPEN_MO_STATUSES = ['pending', 'assigned', 'repairing', 'repaired', 'checked', 'qa', 'handover', 'returned', 'waiting_vendor'];
 
 /**
  * 🔴 ขั้น "ถัดไปที่ต้องทำ" ของใบ — ตัดสินจาก `status` ไม่ใช่ `current_step`   (2026-10-05 · workflow audit)
@@ -194,6 +226,83 @@ export function nextStepOf(order = {}) {
     case 'handover':  return mtnForm ? (mtnCloseStage(order) ?? 6) : 7;
     default:          return null;
   }
+}
+
+/* ── แถบ "ตอนนี้ถึงขั้นไหน" ✓—✓—⑦ ของใบ MO (<StepFlow> · UI §6.30 · 2026-11-12) ─────────────
+   🔴 ตัดสินจากของกลางที่มีอยู่แล้วเท่านั้น: `nextStepOf` (ขั้นถัดไป · รวม mtnCloseStage ของใบ MTN)
+      + `moQaState` (ขั้น 5 ตรวจแล้ว/ข้าม/รอ — ข้ามต้องเป็น ⏭ ห้ามวาด ✓ เขียว) + `stepMeta` (ชื่อขั้น/ใครทำ)
+   · สถานะจบที่ไม่ใช่ปิดงาน (rejected/returned/transferred/cancelled) = ใบหยุดที่ขั้นถัดไป → state 'done'
+     + tone ของสถานะ + label เป็นชื่อสถานะ (ใบที่ถูกตีกลับต้องเห็นว่าตกตรงไหน ไม่ใช่เขียวยาว)
+   · `waiting_vendor` = ใบยังเปิดอยู่ แต่ไม่มีขั้นในลูปที่รอ ⇒ ขั้นซ่อม (3) current + waiting = รอ supplier
+   · สถานะที่ตารางไม่รู้จัก = known:false (จอเขียนบอก ห้ามเดา) */
+const MO_STOP_TONE = { rejected: 'bad', returned: 'bad', transferred: 'none', cancelled: 'none' };
+export function moFlow(order = {}) {
+  const status = String(order?.status || '').trim();
+  const known = !!MO_STATUS_LABEL[status];
+  const mtnForm = isMtnFormRow(order);
+  const toolTeam = isToolTeamRow(order);
+  const last = lastStep({ mtnForm });
+  const closed = status === 'closed';
+  const stop = MO_STOP_TONE[status] ? status : null;
+  const vendor = status === 'waiting_vendor';
+  const next = closed || stop || !known ? null : (vendor ? 3 : nextStepOf(order));
+  const doneUpTo = closed ? last : stop ? Math.max(1, Number(order?.current_step) || 1) : (next ? next - 1 : 0);
+  const qa = mtnForm ? 'none' : moQaState(order);
+  const steps = [];
+  for (let n = 1; n <= last; n++) {
+    const meta = n === 1 ? { title: 'แจ้งซ่อม', whoShort: 'ผู้แจ้ง', stage: 'report' } : stepMeta(n, { mtnForm, toolTeam });
+    const st = { n, label: meta?.title || `ขั้น ${n}`, who: meta?.whoShort || null };
+    if (!known) st.state = 'todo';
+    else if (n <= doneUpTo) st.state = 'done';
+    else if (stop && n === doneUpTo + 1) { st.state = 'done'; st.tone = MO_STOP_TONE[stop]; st.label = MO_STATUS_LABEL[stop].replace(/^\S+\s/, ''); }
+    else if (next && n === next) st.state = 'current';
+    else st.state = 'todo';
+    // ขั้น QA (ฟอร์ม JIG/DIE/PD เท่านั้น) — ข้าม ≠ ทำแล้ว · ยังเดินไม่ถึง = todo ตามปกติ
+    if (!mtnForm && meta?.stage === 'qa' && !stop) {
+      if (qa === 'skipped') st.state = 'skipped';
+      else if (qa === 'done') st.state = 'done';
+      else if (closed) st.state = 'done';
+    }
+    steps.push(st);
+  }
+  let waiting = null;
+  if (vendor) waiting = 'ผู้รับจ้างภายนอก (supplier) — ส่งของกลับ แล้วช่างอัพเดทผลซ่อม';
+  else if (next) { const m = next === 1 ? { whoShort: 'ผู้แจ้ง', title: 'แจ้งซ่อม' } : stepMeta(next, { mtnForm, toolTeam }); waiting = m ? `${m.whoShort} — ${m.title}` : null; }
+  return { steps, waiting, closed: closed || !!stop, known, acks: moPendingAcks(order) };
+}
+
+/**
+ * ✍️ **ลายเซ็นที่อยู่ "นอกลำดับขั้น" และยังไม่ถูกเซ็น** — 2026-11-18 (หน้างานแจ้ง)
+ *
+ * 🔴 ที่มา: แถบขั้นบนใบบอกว่า *"รอ: ผจก.ฝ่ายที่แจ้ง อนุมัติปิดใบ"* เหมือนเหลือขั้นเดียว
+ *    แต่ของจริงยังค้างลายเซ็น **ไม่ล็อกงาน** อีก 2 ช่อง (ผจก.ส่วนซ่อมบำรุงรับทราบ ·
+ *    ผจก.ต้นสังกัดเซ็นรับทราบ) ที่ไม่โผล่ในแถบเลย ⇒ คนอ่านแถบคิดว่าใบใกล้จบแล้ว
+ *    คำ user: *"flow เหมือนขาดแค่ขั้นสุดท้าย แต่ขั้นไม่บล็อกงานไม่มีบอกเลย"*
+ *
+ * 🔴 **ช่องพวกนี้ไม่ใช่ "ขั้น" — ห้ามยัดเป็นขั้นในแถบ** (หลักเดียวกับด่านอนุมัติ 13/10:
+ *    ยัดเป็นขั้น = ทุกจอที่ไล่คิวด้วยเลขขั้นเพี้ยนตาม) ⇒ คืนเป็นลิสต์แยกให้จอเขียนใต้แถบ
+ * 🔴 **`undefined` = ไม่ได้ select คอลัมน์มา = ไม่รู้ ห้ามเดาว่าค้าง** (จะได้ไม่ขึ้นป้ายผิดบนจอ
+ *    ที่ดึงคอลัมน์ไม่ครบ) · ช่อง ผจก.ส่วนซ่อมบำรุงมีจริงเฉพาะใบที่ระบุชื่อไว้/เซ็นแล้ว
+ *    (เงื่อนไขเดียวกับแผงบนจอ) — ไม่มีชื่อ = ไม่มีช่องนั้น ไม่ใช่ "ค้าง"
+ * @returns {Array<{key,label,done}>} เฉพาะช่องที่ "มีจริงในใบนี้"
+ */
+export function moPendingAcks(order = {}) {
+  const out = [];
+  if (!isMtnFormRow(order)) return out;              // ช่องพวกนี้มีเฉพาะฟอร์ม FM-MTN-006
+  /* ① ผจก.ส่วนซ่อมบำรุง (ทีมที่รับใบ) รับทราบ */
+  if (order?.mo_ack_at !== undefined && (order?.mo_approved_by || order?.mo_ack_at)) {
+    out.push({ key: 'mtn_mgr', label: 'ผจก.ส่วนซ่อมบำรุง รับทราบ', done: !!order.mo_ack_at });
+  }
+  /* ② ผจก.ต้นสังกัด (+ ผจก.โรงงาน เมื่อเป็นงานสร้าง) — เฉพาะตอนที่ "ไม่ล็อกงาน"
+        ถ้ายัง `blocked` อยู่ = เป็นด่านจริง มีแผงของตัวเองบนจอแล้ว ไม่ต้องซ้ำที่นี่ */
+  if (order?.dept_manager_at !== undefined) {
+    const ap = mtnApprovalState(order);
+    if (ap.ackPending) {
+      if (ap.missing.includes('dept')) out.push({ key: 'dept', label: 'ผจก.ต้นสังกัด เซ็นรับทราบ', done: false });
+      if (ap.missing.includes('plant')) out.push({ key: 'plant', label: 'ผจก.โรงงาน เซ็นรับทราบ', done: false });
+    }
+  }
+  return out;
 }
 
 /** meta ของขั้น — `mtnForm` = ใบนี้ใช้ฟอร์ม FM-MTN-006 (ผู้เรียกคำนวณจากทีมช่างมาให้) */
@@ -350,7 +459,7 @@ export function stepAssumptions(step, { mtnForm = false, toolTeam = false, actor
 
 export function canDoStep(step, opts = {}) {
   const { order = {}, fullName = '', can = () => false, seeded = () => true, inOrderTeam = false, inReporterScope = null, hasTeams = false, mtnForm = false, approvalBlocked = false,
-    actorSide = 'unknown', posRank = null } = opts;
+    actorSide = 'unknown', posRank = null, isShared = false } = opts;
 
   // ขั้น 1 = แก้ข้อมูลการแจ้ง — ใครแจ้งได้ก็แก้ได้ (พฤติกรรมเดิม)
   if (Number(step) === 1) return can('report') ? { ok: true, code: 'report' } : { ok: false, code: 'denied' };
@@ -362,6 +471,11 @@ export function canDoStep(step, opts = {}) {
 
   /* 🔒 ด่านฝั่ง + ตำแหน่ง (2026-10-02) — ตรวจ**ก่อน** manage_master เพื่อให้รู้ว่า
      "ถ้าไม่ใช่ผู้ถือคีย์หัวหน้า คนนี้จะกดได้ไหม" ⇒ ตอบได้ว่านี่คือการ "เซ็นแทน" หรือไม่ */
+  /* 🖥️ บัญชีกลาง (`account_kind='shared'`) ห้ามเซ็นช่องที่ล็อกตำแหน่ง (2026-11-13 · คำสั่ง user)
+     ช่องที่มี `minRank` = ลายเซ็นของ "ตำแหน่ง" (หัวหน้าแผนก/ผจก.) — บัญชีกลางไม่ใช่คนคนเดียว ⇒ ไม่มีตำแหน่ง
+     วัดก่อนเปิดด่าน: ใบทีม MTN ขั้น 7 "ผจก.ช่าง อนุมัติ" ถูกเซ็นด้วยบัญชีกลาง `maintenance` 89/89 ใบใน 30 วัน
+     ขั้นกรอกงาน (จ่ายงาน/ลงผลซ่อม — ไม่มี minRank) บัญชีกลางยังทำได้ตามเดิม · ตรวจก่อน manage_master */
+  if (isShared && meta.minRank != null) return { ok: false, code: 'shared_account' };
   const sideBad = !sideAllows(actorSide, meta.side);
   const rankBad = meta.minRank != null && posRank != null && posRank < meta.minRank;
   // ผู้เปิดใบทำขั้นของตัวเองได้เสมอ (เช็คก่อนด่านฝั่ง/ตำแหน่ง — เจ้าของใบต้องไม่ถูกล็อกออก)
@@ -372,8 +486,13 @@ export function canDoStep(step, opts = {}) {
      (ผู้ตรวจสอบ=หัวหน้าแผนก · รับรองโดย=ผจก.ส่วน · ผู้จัดการ) เซ็นแทนกันไม่ได้
      ⚠️ ผลข้างเคียงที่ user รับทราบแล้ว: คนที่ควรเซ็นลาหยุด = ใบค้างรอจนกว่าจะกลับมา
         (ทางออกคือมอบตำแหน่ง/ฝั่งให้คนรักษาการที่ `/add-user` ไม่ใช่ให้หัวหน้ากดแทนเงียบๆ) */
-  if (!isReporterSelf && (sideBad || rankBad)) {
-    return { ok: false, code: sideBad ? 'wrong_side' : 'rank_too_low', need: meta.side, needRank: meta.minRank };
+  /* 🔴 ผู้เปิดใบข้ามได้เฉพาะด่าน "ฝั่ง" — **ด่านตำแหน่งไม่ยกเว้นใคร** (13/11 · คำสั่ง user "ตัดทางข้าม")
+     เดิม `isReporterSelf` ข้ามทั้งคู่ ⇒ พนักงาน/QC ที่เปิดใบเซ็นช่อง "หัวหน้าแผนกผู้แจ้ง" ได้ */
+  if (!isReporterSelf && sideBad) {
+    return { ok: false, code: 'wrong_side', need: meta.side, needRank: meta.minRank };
+  }
+  if (rankBad) {
+    return { ok: false, code: 'rank_too_low', need: meta.side, needRank: meta.minRank };
   }
 
   /* 🔒 ด่าน "ทีมใครทีมมัน" (15/10 · คำสั่ง user) — ตรวจ**ก่อน** manage_master
@@ -583,8 +702,29 @@ export const QA_SKIP_REASON_STEP4 = 'ขั้น 4 ระบุว่าไม�
  *     แต่จอต้องเขียนว่า "ไม่ได้ตรวจตำแหน่ง" (ดู `stepAssumptions`) */
 export const APPROVAL_MIN_RANK = MANAGER_SIGN_MIN_RANK;
 
+/** ✍️ ช่องเซ็น 4 ของฟอร์ม MTN — "ผู้อนุมัติ (ผจก.ส่วนซ่อมบำรุง) รับทราบ" (2026-11-13 · คำสั่ง user)
+ *  เดิมช่างที่จ่ายงานเลือกชื่อ ผจก. แล้วระบบลงชื่อ+วันที่ให้เลย = ช่องอนุมัติที่เจ้าตัวไม่ได้กด
+ *  ⇒ ตอนนี้ ผจก. ต้อง login มากดเอง · รับทราบแล้ว = `mo_ack_at` มีค่า (ไม่ใช่ `mo_approved_at` เดิม)
+ *  · เกณฑ์เดียวกับขั้น 7 ของฟอร์ม MTN (ผจก.ช่าง อนุมัติ): ฝั่งช่าง · ตำแหน่ง ≥ 60 · ทีมเดียวกับใบ
+ *  · ไม่รู้ตำแหน่ง/ไม่รู้ฝั่ง/ไม่ได้ตั้งทีม = ไม่บล็อก (กติกาเดียวกับ canDoStep · จอต้องเขียนบอก) */
+export const MTN_ACK_MIN_RANK = 60;
+function canAckMtnMgr(opts = {}) {
+  const { order = {}, fullName = '', can = () => false, posRank = null, actorSide = 'unknown', hasTeams = false, inOrderTeam = false } = opts;
+  if (order.mo_ack_at) return { ok: false, code: 'already_signed' };
+  if (posRank != null && posRank < MTN_ACK_MIN_RANK) return { ok: false, code: 'rank_too_low', needRank: MTN_ACK_MIN_RANK };
+  if (!sideAllows(actorSide, 'mtn')) return { ok: false, code: 'wrong_side' };
+  if (hasTeams && !inOrderTeam) return { ok: false, code: 'other_team' };
+  const me = norm(fullName);
+  if (me && norm(order.mo_approved_by) === me) return { ok: true, code: 'named' };
+  if (can('approve')) return { ok: true, code: 'approve' };
+  return { ok: false, code: 'denied' };
+}
+
 export function canSignMtnApproval(kind, opts = {}) {
-  const { order = {}, fullName = '', can = () => false, posRank = null, inReporterScope = null } = opts;
+  const { order = {}, fullName = '', can = () => false, posRank = null, inReporterScope = null, isShared = false } = opts;
+  /* 🖥️ ช่องผู้จัดการทุกช่อง = ลายเซ็นของคน ⇒ บัญชีกลางเซ็นไม่ได้ (13/11 · เหตุผลเดียวกับ canDoStep) */
+  if (isShared && ['dept', 'plant', 'mtn_mgr'].includes(kind)) return { ok: false, code: 'shared_account' };
+  if (kind === 'mtn_mgr') return canAckMtnMgr(opts);
   if (kind !== 'dept' && kind !== 'plant') return { ok: false, code: 'unknown_kind' };
   const signedAt = kind === 'dept' ? order.dept_manager_at : order.plant_manager_at;
   if (signedAt) return { ok: false, code: 'already_signed' };
@@ -773,10 +913,92 @@ export function moRemoveMode(order = {}) {
   if (MO_DONE_STATUSES.includes(st)) {
     return { mode: MO_REMOVE_BLOCKED, why: `ใบนี้จบไปแล้ว (${MO_STATUS_LABEL[st] || st}) — ไม่ต้องยกเลิกซ้ำ` };
   }
+  /* 🔗 ใบที่เป็น "ปลายทางของการส่งต่อ" — ลบทิ้งไม่ได้แม้ยังไม่ออกเลข (2026-11-11 · คำสั่ง user)
+     ใบแม่จบที่ `transferred` ซึ่งเป็น **สถานะจบ** ⇒ ลบใบลูก = ปัญหาหลุดจากคิวของทุกคน
+     และ FK `mtn_order_handoffs.to_order_id` เป็น `on delete set null` ⇒ **ลิงก์ถูกล้างเงียบๆ**
+     วัดจริง 11/11: 4 ใบโดนแบบนี้ (3 ใบพิสูจน์จาก audit_log ว่าถูก DELETE ตอนยัง `pending`)
+     ของที่ค้างอยู่จริง: Reed ชำรุด Line 61 (22/09) · น้ำมันรั่ว HDF (24/09) · บูท Swing (24/10)
+     ⇒ ให้ยกเลิกพร้อมเหตุผลแทน — ใบยังอยู่ โซ่ไม่ขาด และแผงไล่งานเห็นว่าปลายทางไม่ทำ
+     🔴 ด่านจริงอยู่ชั้น DB ด้วย (FK `on delete restrict` · migration 20261111) — ชั้นนี้ไว้บอกเหตุผล */
+  const fromMo = String(order?.transferred_from_mo || '').trim();
+  if (fromMo) {
+    return { mode: MO_REMOVE_CANCEL,
+      why: `ใบนี้เป็นปลายทางของการส่งต่อจาก ${fromMo} — ลบทิ้งไม่ได้ (ใบต้นทางปิดไปแล้ว ลบใบนี้ = ปัญหาหายจากระบบ) · ยกเลิกพร้อมเหตุผลได้` };
+  }
   if (!hasNo) {
     return { mode: MO_REMOVE_DELETE, why: 'ยังไม่ออกเลข MO — ลบทิ้งได้ (ไม่มีเลขและประวัติให้เสีย)' };
   }
   return { mode: MO_REMOVE_CANCEL, why: 'ออกเลข MO ไปแล้ว — ยกเลิกได้ แต่ลบไม่ได้ (เลขและประวัติต้องอยู่)' };
+}
+
+/* ── 🙋 ผู้เปิดใบถอนใบของตัวเองได้ ────────────────────────────────  2026-11-16 · คำสั่ง user
+   *"MO กรณี owner รู้ว่าเปิดผิดและยังไม่ถูกรับงานหรือ reject สามารถเข้าไปยกเลิกเองได้"*
+
+   เดิมเมนู "ยกเลิกใบ" ซ่อนไว้หลัง `canDelete('mtn_repair','manage_master')` = **แอดมินเท่านั้น**
+   ⇒ ผู้แจ้งที่รู้ตัวว่าเปิดผิด ทำได้แค่ปล่อยค้างหรือไปขอให้คนอื่นกด ⇒ ใบผิดนอนในคิวช่าง
+
+   🔴 **จำกัดแค่ 2 สถานะ** — `pending` (ยังไม่มีช่างกดรับ) · `returned` (ถูกตีกลับมาอยู่ที่ผู้แจ้งแล้ว)
+      เลยจากนี้ช่างลงมือแล้ว/มีผลงานในใบ ⇒ เป็นเรื่องของทีมช่าง ไม่ใช่ของผู้แจ้งฝ่ายเดียว
+      (`rejected`/`cancelled`/`transferred`/`closed` อยู่ใน `MO_DONE_STATUSES` → `moRemoveMode` บล็อกอยู่แล้ว)
+   🔴 **ตัวนี้ให้สิทธิ์ "ยกเลิก" เท่านั้น ไม่ใช่ "ลบ"** — หน้าจอต้องบีบโหมดเป็น `MO_REMOVE_CANCEL`
+      แม้ใบยังไม่มีเลข MO (ซึ่ง `moRemoveMode` จะคืน DELETE) · เหตุผล: 11/11 พบใบถูก DELETE
+      ตอนยัง `pending` ไป 4 ใบ แล้ว**ปัญหาหายจากระบบทั้งหมด** ⇒ ของผู้แจ้งต้องเหลือร่องรอยเสมอ
+   🔴 **ไม่ใช่ใบผ่านข้ามทีม** — ตอบแค่ว่า "คนนี้เป็นเจ้าของใบนี้ไหม" ไม่แตะด่านทีมช่าง (`canWriteTeam`)
+      หน้าจอเป็นคนตัดสินว่าจะยกด่านทีมให้เฉพาะเส้นทางนี้ (ใบของตัวเอง ≠ ลบใบทีมอื่น) */
+export const OWNER_CANCEL_STATUSES = Object.freeze(['pending', 'returned']);
+
+/* ── 👔 หัวหน้าของฝ่ายที่แจ้ง ยกเลิกใบของลูกน้องได้ ──────────────── 2026-11-23 · คำสั่ง user
+   *"เปิดให้หัวหน้ายกเลิกได้เลย"*
+
+   ที่มา: หน้างานเจอใบค้าง "รอรับงาน" ที่เปิดผิด/ไม่ต้องทำแล้ว นอนในคิวช่างเป็นสัปดาห์
+   (วัด 23/11: 6 ใบค้างตั้งแต่ 16-21/11) — เดิมยกเลิกได้แค่ **ผู้เปิดใบเอง** กับ **แอดมินช่าง**
+   ⇒ ผู้เปิดใบลาหยุด/ลืม = ไม่มีใครเคลียร์ได้ ทั้งที่หัวหน้าเขารู้ดีว่าไม่ต้องทำแล้ว
+
+   🔴 **ขอบเขตเท่าเดิมกับผู้เปิดใบเป๊ะ** — เฉพาะ `pending`/`returned` (ยังไม่มีช่างกดรับ)
+      เลยจากนี้ช่างลงมือแล้ว = เป็นเรื่องของทีมช่าง ไม่ใช่ของฝ่ายที่แจ้งฝ่ายเดียว
+   🔴 **ยกเลิกเท่านั้น ไม่ใช่ลบ** — ใบต้องเหลือร่องรอยเสมอ (เหตุผลเดียวกับ `canCancelOwnMo`)
+   🔴 **ต้องเป็นหัวหน้าของ "ฝ่ายที่แจ้ง" จริง** 3 ชั้น: ฝั่งผู้แจ้ง (`side`) · อยู่ในขอบเขตใบ
+      (`inReporterScope`) · ตำแหน่ง ≥ `HANDOVER_MIN_RANK` (เกณฑ์เดียวกับขั้น "รับมอบ" ซึ่งเป็น
+      ช่องของหัวหน้าแผนกผู้แจ้งอยู่แล้ว — ไม่ตั้งเกณฑ์ชุดใหม่)
+   🔴 **ไม่รู้ = ไม่ให้** (fail-closed) — ต่างจากด่านเซ็นที่ "ไม่รู้ = ไม่บล็อก"
+      เพราะอันนี้เป็นการ**ทำลายงานของคนอื่น** ไม่ใช่การเซ็นช่องของตัวเอง */
+export function canCancelReportedMo(order = {}, opts = {}) {
+  const { can = () => false, actorSide = 'unknown', posRank = null, inReporterScope = null } = opts;
+  if (!isMoOpen(order)) return false;
+  if (!OWNER_CANCEL_STATUSES.includes(String(order?.status || '').trim())) return false;
+  if (actorSide !== 'reporter' && actorSide !== 'both') return false;   // ไม่รู้ฝั่ง = ไม่ให้
+  if (inReporterScope !== true) return false;                           // ไม่รู้ขอบเขต = ไม่ให้
+  if (posRank == null || posRank < HANDOVER_MIN_RANK) return false;     // ไม่รู้ตำแหน่ง = ไม่ให้
+  return !!can('report');   // ต้องเป็นคนที่แจ้งซ่อมได้อยู่แล้ว (ฝ่ายที่แจ้ง)
+}
+
+/**
+ * ⏳ ใครเติม "รายละเอียดใบที่ระบบเปิดให้ตอนกดเรียกช่าง" ได้
+ *
+ * 25/11 · คำสั่ง user: *"ใครก็เพิ่มได้หรอ ควรจะเป็นผู้แจ้งกับหัวหน้าแผนกผู้แจ้งเท่านั้นสิ"*
+ * เดิมเช็คแค่ `can('report')` = **ทุกคนที่แจ้งซ่อมได้ทั้งโรงงาน** แก้ใบของแผนกอื่นได้
+ * ⇒ ใบนี้คือ "อาการที่ฝ่ายที่แจ้งเห็นกับตา" — คนนอกกรอกแทน = ข้อมูลที่ช่างใช้วินิจฉัยเป็นของมั่ว
+ *
+ * ① ผู้แจ้งเอง (ชื่อตรงกับใบ)
+ * ② หัวหน้าของฝ่ายที่แจ้ง — ฝั่ง reporter + ใบอยู่ในขอบเขตที่ตัวเองดูแล + ตำแหน่งถึงเกณฑ์
+ * 🔴 **ไม่รู้ฝั่ง/ขอบเขต/ตำแหน่ง = ไม่ให้ (fail-closed)** — หลักเดียวกับ `canCancelReportedMo()`
+ */
+export function canFillMoDetails(order = {}, opts = {}) {
+  const { can = () => false, fullName = '', actorSide = 'unknown', posRank = null, inReporterScope = null } = opts;
+  if (!isMoOpen(order)) return false;
+  if (!can('report')) return false;                                     // ต้องเป็นฝ่ายที่แจ้งซ่อมได้อยู่แล้ว
+  if (isOrderReporter(order, fullName)) return true;                    // ① เจ้าของใบ
+  if (actorSide !== 'reporter' && actorSide !== 'both') return false;   // ② ต้องอยู่ฝั่งผู้แจ้ง
+  if (inReporterScope !== true) return false;
+  if (posRank == null || posRank < HANDOVER_MIN_RANK) return false;
+  return true;
+}
+
+/** ผู้ใช้คนนี้ "ถอนใบของตัวเอง" ได้ไหม — ไม่รู้ชื่อ = false (ไม่รู้ ≠ ใช่) */
+export function canCancelOwnMo(order = {}, { fullName = '' } = {}) {
+  if (!isMoOpen(order)) return false;
+  if (!OWNER_CANCEL_STATUSES.includes(String(order?.status || '').trim())) return false;
+  return isOrderReporter(order, fullName);
 }
 
 /** ใบ MTN งานปรับปรุง/สร้างที่ยังไม่ได้อนุมัติ — ไม่ใช่ "รอรับงาน" (ช่างกดรับไม่ได้จนกว่าจะเซ็น) */
@@ -813,7 +1035,7 @@ export function moStatusLabel(order) {
     if (stage === 8) return MO_LABEL_WAIT_COST_MGR;
     return MO_STATUS_LABEL.handover;     // null = ไม่ได้ select เวลาเซ็นมา / ฟอร์มอื่น
   }
-  if (st !== 'checked') return MO_STATUS_LABEL[st] || st || MO_STATUS_LABEL.pending;
+  if (st !== 'checked') return tr(MO_STATUS_LABEL[st] || st || MO_STATUS_LABEL.pending);
   // แถวที่ไม่ได้ select `qa_skipped_at` มาด้วย = ตัดสินไม่ได้ว่าข้ามหรือยัง → ใช้ป้ายรวม ห้ามเดา
   if (order?.qa_skipped_at === undefined) return MO_STATUS_LABEL.checked;
   return isWaitingQa(order) ? MO_LABEL_WAIT_QA : MO_LABEL_WAIT_HANDOVER;
@@ -852,6 +1074,48 @@ export function moWaitMeta(order) {
   if (!step) return { stage: null, step: null, meta: null };
   // `stage` ไม่เปลี่ยนตามทีม (ยังเป็น accept_work) — เปลี่ยนแค่ "ใครเซ็น" ⇒ ส่ง toolTeam เฉพาะ meta
   return { stage: stageOf(step, { mtnForm }), step, meta: stepMeta(step, { mtnForm, toolTeam }) };
+}
+
+/* ── ↩️📤 ใบที่อยู่ "นอกลูปขั้น" — ไม่มีเลขขั้น แต่มีคนที่ต้องลงมือ ──────────  2026-11-16 · คำสั่ง user
+   🔴 **`moWaitMeta()` คืน `stage: null` ให้ 2 สถานะนี้โดยเจตนา และห้ามเปลี่ยน** — มี 3 จอพึ่งความว่างนั้น:
+      บอร์ด TV ทิ้งลงตะกร้า "นอกลำดับขั้น" (`moTvBoard.moTvGroupOf`) · แผงไล่ MO ตอบ `outside`
+      (`moChase.chaseSideOf`) · แผงใบค้างแยกถัง `status:<สถานะ>` (`mtnStale.STATUS_SINCE`)
+      ⇒ ยัดลง `moWaitMeta` = 3 จอเปลี่ยนพฤติกรรมพร้อมกันโดยไม่มีใครขอ
+   ⚠️ แต่ **"ไม่มีขั้น" ≠ "ไม่มีใครต้องทำ"** — ทะเบียนนี้ตอบคำถามที่ 2 แยกกันชัดเจน: *แล้วใครต้องลงมือ*
+      (ผู้เรียกวันนี้มีรายเดียว = `myQueue.moWaitingOn` ตอนที่ `moWaitMeta` คืน meta ว่าง)
+   🔑 เพิ่มสถานะใหม่ที่นี่ = ต้องเติม `STATUS_SINCE` ใน `mtnStale.js` ด้วย (คอลัมน์ "เข้าสถานะนี้เมื่อไหร่")
+      — มีด่าน `off-loop-registry-in-sync` เทียบคีย์ 2 ฝั่ง ไม่ครบ = build ไม่ผ่าน
+   🔴 `stage` ขึ้นต้น `status:` เพื่อ **กันชนกับ stage ของลูปขั้น** และกันไม่ให้ใครเอาไปยัดใน
+      `MO_TV_GROUPS[].stages` / ตัวกรอง `?wait=` ของหน้า MO (ซึ่งรู้จักแต่ stage ของลูปขั้น) */
+export const OFF_LOOP_WAIT = Object.freeze({
+  returned: Object.freeze({
+    stage: 'status:returned', offLoop: true, byReporter: true, side: 'reporter',
+    icon: '↩️', title: 'ตีกลับ — แก้แผนกแล้วส่งใหม่',
+    who: 'ผู้เปิดใบแจ้งซ่อม (ฝ่ายที่แจ้ง)', whoShort: 'ผู้เปิดใบ',
+  }),
+  /* 📤 ของอยู่กับ supplier — "นาฬิกาไม่ได้อยู่ที่เรา" แต่ยังต้องมีคนตามของ
+     ⚠️ ไม่ผูกตัวบุคคล (`byReporter: false`) ⇒ เข้าชั้น `unit` ของคิว ไม่ใช่ `mine`
+        เพราะใบพวกนี้ไม่มีช่องชื่อ "คนตามของ" ให้ยึด — ทีมช่างเจ้าของใบตามกันเอง */
+  waiting_vendor: Object.freeze({
+    stage: 'status:waiting_vendor', offLoop: true, byReporter: false, side: 'mtn',
+    icon: '📤', title: 'ส่งซ่อมภายนอก — รอของกลับจาก supplier',
+    who: 'ทีมช่างเจ้าของใบ (ตามของกับ supplier)', whoShort: 'ทีมช่าง',
+  }),
+});
+export const OFF_LOOP_STATUSES = Object.freeze(Object.keys(OFF_LOOP_WAIT));
+
+/**
+ * ใบนี้อยู่นอกลูปขั้นและรอใครอยู่ — `{ status, meta }` · **`null` = ไม่ใช่ใบนอกลูปขั้น**
+ * (ให้ผู้เรียกไปใช้คำตอบของ `moWaitMeta` ตามปกติ — ที่นี่ไม่ตอบแทน)
+ *
+ * 🔴 ใบที่จบแล้วคืน `null` เสมอ (`isMoOpen`) — ใบที่ถูกยกเลิก/ปฏิเสธไม่ได้ "รอ" ใคร
+ *    และห้ามเขียนลิสต์สถานะจบซ้ำที่นี่ (`transferred` เคยตกหล่นมาแล้ว)
+ */
+export function offLoopWaitOf(order = {}) {
+  if (!isMoOpen(order)) return null;
+  const st = String(order?.status || '').trim();
+  const meta = OFF_LOOP_WAIT[st] || null;
+  return meta ? { status: st, meta } : null;
 }
 
 /**
@@ -899,12 +1163,45 @@ export function canSkipQa(opts = {}) {
   return { ok: false, code: 'qa_only' };
 }
 
+/* ═══ 🪪 "ตอนนี้คุณใช้บัญชีอะไร" — ขึ้นเฉพาะตอนที่ "ตัวบัญชี" คือประเด็น ═══════════════
+   ที่มา (23/11): ผจก.กดเซ็นไม่ได้ ไล่ตรวจสิทธิ์/ตำแหน่ง/ขอบเขตกันทั้งวัน สุดท้าย **เขาเข้าผิดบัญชี**
+   ⇒ เพิ่มบรรทัดบอกชื่อบัญชีที่กำลังใช้ ให้เอะใจได้เอง
+
+   🔴 **แต่ 25/11 user ทักว่าใส่พร่ำเพรื่อแล้วกลับงง** (เคสจริง: ช่อง "รอ ผจก.ส่วนซ่อมบำรุงรับทราบ"
+      ที่ระบุชื่อช่างไว้คนละคน ขึ้นว่า *"ช่องนี้เป็นของ ผจก. ทีมที่รับใบนี้"* แล้วตามด้วยชื่อ**คนที่กำลังดู**)
+      — *"ถ้างานที่ไม่ได้เกี่ยวข้องกับบัญชีที่ล็อกอินอยู่ แต่มาแจ้งเป็นชื่อเจ้าของบัญชี เค้าจะสับสนมั้ย
+         ว่าช่องนี้เกี่ยวอะไรกับเค้า ทำไมมีชื่อเค้า"*
+   ⇒ **กฎ: ขึ้นได้เฉพาะโค้ดที่ข้อความของมันพูดถึง "บัญชีนี้" อยู่แล้ว**
+      (บัญชีกลาง · ตำแหน่งต่ำกว่าเกณฑ์ · นอกขอบเขตที่ตัวเองดูแล · ปฏิเสธแบบไม่ระบุเหตุ)
+      **ห้ามขึ้นกับโค้ดที่บอกว่า "ช่องนี้เป็นของฝั่ง/ทีมอื่น"** (`other_team` · `wrong_side`)
+      หรือโค้ดที่เป็นเรื่องของ**ใบ** (`already_signed` · `await_mgr_approval` · `not_waiting_qa` …)
+      — ชื่อเราในช่องของคนอื่น = จอโกหกว่าช่องนั้นเกี่ยวกับเรา
+   🔴 ไม่รู้ชื่อ = ไม่ใส่บรรทัดนี้ (ห้ามขึ้น "บัญชี —")
+   ใช้ที่: `stepDenyHint()` (ไฟล์นี้) + กล่องลายเซ็น/รับทราบใน `MtnRepair.jsx` — **ห้ามเขียนเงื่อนไขเองในหน้า** */
+export const ACCOUNT_HINT_CODES = Object.freeze(['shared_account', 'rank_too_low', 'out_of_scope', 'denied']);
+
+/** โค้ดปฏิเสธนี้ควรตามด้วย "บัญชีที่กำลังใช้" ไหม */
+export function showsAccountHint(code) {
+  return ACCOUNT_HINT_CODES.includes(String(code || ''));
+}
+
+/** บรรทัดบอกบัญชีที่กำลังใช้ — ไม่รู้ชื่อคืน `null` */
+export function accountHintLine(actorName) {
+  const nm = String(actorName || '').trim();
+  return nm ? `🪪 บัญชีที่กำลังใช้อยู่ตอนนี้: “${nm}” — ถ้านี่ไม่ใช่บัญชีของคุณ ให้ออกจากระบบแล้วเข้าใหม่ด้วยบัญชีตัวเอง` : null;
+}
+
 /**
  * ข้อความบอกเหตุผลเมื่อทำไม่ได้ (UI-CONVENTIONS §6.9 — ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล)
  * คืนเป็นโครงสร้าง ไม่ใช่ JSX — ให้หน้าจอวาดเอง
  */
-export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScope = false, otherTeam = false, orderLine = '', orderSection = '', mtnForm = false, toolTeam = false, awaitApproval = null, wrongSide = false, rankTooLow = false, assumed = [] } = {}) {
+export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScope = false, otherTeam = false, orderLine = '', orderSection = '', mtnForm = false, toolTeam = false, awaitApproval = null, wrongSide = false, rankTooLow = false, sharedAccount = false, assumed = [], actorName = '' } = {}) {
   const meta = stepMeta(step, { mtnForm, toolTeam });
+  const whoAmI = accountHintLine(actorName);
+  if (sharedAccount && meta) {
+    return [`ช่อง “${meta.title}” เป็นลายเซ็นของ${meta.whoShort || 'ผู้มีตำแหน่ง'} — บัญชีกลางเซ็นแทนไม่ได้ ให้เจ้าของตำแหน่ง login ด้วยบัญชีของตัวเอง`,
+      ...(whoAmI ? [whoAmI] : [])];
+  }
   if (!meta) return null;
   const lines = [`ขั้นนี้เป็นหน้าที่ของ: ${meta.who}`];
   /* 🔒 ล็อกฝั่ง/ตำแหน่ง (2026-10-04) — ต้องบอกให้ตรงเหตุ ไม่งั้นคนจะไปขอ role เพิ่ม
@@ -918,6 +1215,7 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
   }
   if (rankTooLow) {
     lines.push(`ช่องนี้ต้องเป็นระดับ${meta.minRank >= 60 ? 'ผู้จัดการ' : 'หัวหน้าแผนก/ส่วน'}ขึ้นไป — ตำแหน่งของบัญชีนี้ต่ำกว่าที่ช่องนั้นกำหนด`);
+    if (whoAmI) lines.push(whoAmI);
     lines.push('ให้ผู้มีตำแหน่งตามช่องเป็นคนกด · ถ้าตำแหน่งในระบบไม่ตรงกับของจริง ให้ admin แก้ที่ /add-user');
     return lines;
   }
@@ -937,6 +1235,7 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
     // มีสิทธิ์ตามขั้น แต่ใบเป็นของฝ่ายอื่น — บอกให้ตรงเหตุ ไม่งั้นคนจะไปขอ role เพิ่มทั้งที่ไม่ใช่ปัญหา role
     const where = [orderLine, orderSection].filter(Boolean).join(' · ');
     lines.push(`ใบนี้เป็นของ${where ? ` ${where}` : 'ฝ่ายอื่น'} — คุณทำขั้นนี้ได้เฉพาะใบของส่วนงานตัวเอง`);
+    if (whoAmI) lines.push(whoAmI);
     if (reporterName) lines.push(`ให้ผู้เปิดใบ “${reporterName}” หรือหัวหน้าของฝ่ายนั้นเป็นคนกด · ถ้าต้องดูแลข้ามส่วนงานจริง ให้ admin เพิ่มส่วนงานให้บัญชีนี้ที่ /add-user`);
     else lines.push('ให้หัวหน้าของฝ่ายนั้นเป็นคนกด · ถ้าต้องดูแลข้ามส่วนงานจริง ให้ admin เพิ่มส่วนงานให้บัญชีนี้ที่ /add-user');
     return lines;
@@ -968,4 +1267,28 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
     lines.push(`ต้องมีสิทธิ์ mtn_repair:${meta.key} — ให้ admin เปิดให้ role นี้ที่ /permissions`);
   }
   return lines;
+}
+
+/* ══ ✍️ uid ของคนที่ "กดเอง" เท่านั้น — ของกลางของทุกช่องเซ็นที่กรอกชื่อได้ (2026-12-01) ══
+   ออดิททั้งฐาน 01/12: ช่อง "ผู้รับ MO" บนใบพิมพ์ FM-MTN-006 ว่าง 15 ใบ — **ไม่ผูกบัญชีทั้ง 15**
+   (`accepted_by_uid = null`) ทั้งที่ช่องกรอกเป็น `<PersonSelect>` อยู่แล้ว เพราะตัวรับค่าหยิบแค่
+   `res.name` ทิ้ง `res.uid` ⇒ ไม่มี uid = ใบพิมพ์ไม่มีทางหาลายเซ็นเจอ (signUrlOf ต้องใช้ uid)
+
+   🔴 แต่ "เอา uid จาก picker มาใส่ตรงๆ" **ผิด** — picker เลือกชื่อใครก็ได้ · ถ้าคนนั้นมีลายเซ็น
+      ในโปรไฟล์ ใบจะพิมพ์ลายเซ็นของคนที่ **ไม่ได้กดอะไรเลย** = ลายเซ็นปลอมบนเอกสารควบคุม
+      (กฎเดียวกับที่ห้าม stamp เวลาเซ็นตอนพิมพ์ชื่อผู้จัดการ · และ `moTechSignBox` ที่ห้ามดึง
+       "หัวหน้าประจำทีม" จากทะเบียนมาพิมพ์)
+   ⇒ กติกา: **stamp uid ได้ต่อเมื่อชื่อในช่อง = ชื่อบัญชีที่กำลังกดอยู่** · เลือกชื่อคนอื่น = `null`
+     (จอต้องเขียนบอกว่าช่องลายเซ็นจะว่าง และให้เจ้าตัวเป็นคนกดเอง — ห้ามเงียบ)
+   🔴 ห้ามเอาไปใช้แทนด่านสิทธิ์ — ตัวนี้ตอบแค่ "คนนี้คือคนที่กดไหม" ไม่ได้ตอบว่ากดได้ไหม */
+/**
+ * @param {string} name   ชื่อที่กรอก/เลือกในช่อง
+ * @param {{fullName?: string, uid?: string|null}} actor บัญชีที่กำลังกดปุ่มอยู่
+ * @returns {string|null} uid เมื่อเป็นคนเดียวกัน · `null` เมื่อไม่ใช่/ไม่รู้
+ */
+export function signerUidIfSelf(name, { fullName = '', uid = null } = {}) {
+  if (!uid) return null;
+  const n = norm(name);
+  if (!n) return null;
+  return n === norm(fullName) ? uid : null;
 }

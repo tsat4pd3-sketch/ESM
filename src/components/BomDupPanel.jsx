@@ -15,6 +15,7 @@ import {
 import BomSheetGroups from './BomSheetGroups';
 import { statusColor } from '../utils/statusTone';
 
+import { tr } from '../utils/i18n';
 /* ═══ 🔁 คู่ที่ "ของชิ้นเดียวถูกนิยามไว้ 2 ใบ" — จอให้ PE ไล่เคลียร์ ════════════════════
    แท็บ 🔁 ใน /products (?tab=bomdup) · user 08/10: *"ทำจอสรุป 94 คู่ให้ PE ไล่เคลียร์เลย"*
 
@@ -94,7 +95,7 @@ export default function BomDupPanel({ onOpenSheet }) {
     if (fatal) { setLoadErr(fatal.message || 'โหลดข้อมูล BOM ไม่สำเร็จ'); setLoading(false); return; }
     setRows(bomRes.data || []);
     setProds(prodRes.data || []);
-    if (revRes.error) { setReviews([]); setLoadErr(`อ่านผลตรวจไม่สำเร็จ (${revRes.error.message}) — สถานะ "ตรวจแล้ว" อาจไม่ครบ`); }
+    if (revRes.error) { setReviews([]); setLoadErr(`${tr("อ่านผลตรวจไม่สำเร็จ")} (${revRes.error.message}) — ${tr("สถานะ \"ตรวจแล้ว\" อาจไม่ครบ")}`); }
     else setReviews(revRes.data || []);
     setLoading(false);
   }, []);
@@ -153,11 +154,11 @@ export default function BomDupPanel({ onOpenSheet }) {
       reviewed_by_name: fullName || null,
       reviewed_at: new Date().toISOString(),
       updated_by_name: fullName || null,
-    }, { onConflict: 'sheet_mat,component_mat' }).select('sheet_mat'), 'บันทึกผลตรวจคู่ BOM');
+    }, { onConflict: 'sheet_mat,component_mat' }).select('sheet_mat'), tr("บันทึกผลตรวจคู่ BOM"));
     setBusyKey('');
     if (!ok) return;
     setNoteFor(''); setNoteText('');
-    toast.success(`บันทึกแล้ว — ${decisionLabel(decision)}`);
+    toast.success(`${tr("บันทึกแล้ว")} — ${decisionLabel(decision)}`);
     await load();
   };
 
@@ -166,14 +167,14 @@ export default function BomDupPanel({ onOpenSheet }) {
     setBusyKey(p.dupKey);
     const ok = checkWriteRows(await supabaseDR.from('bom_dup_reviews').delete()
       .eq('sheet_mat', p.sheetMat.toUpperCase()).eq('component_mat', p.mat)
-      .select('sheet_mat'), 'ยกเลิกผลตรวจคู่ BOM');
+      .select('sheet_mat'), tr("ยกเลิกผลตรวจคู่ BOM"));
     setBusyKey('');
     if (!ok) return;
-    toast.info('ยกเลิกผลตรวจแล้ว — คู่นี้กลับเข้าคิว');
+    toast.info(tr("ยกเลิกผลตรวจแล้ว — คู่นี้กลับเข้าคิว"));
     await load();
   };
 
-  if (loading) return <div style={{ padding: 16, fontSize: 12, color: 'var(--muted)' }}>กำลังโหลด…</div>;
+  if (loading) return <div style={{ padding: 16, fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>;
 
   return (
     <>
@@ -189,39 +190,38 @@ export default function BomDupPanel({ onOpenSheet }) {
       {/* ── ที่มา + สิ่งที่จอนี้ไม่ทำ (คนอ่านครั้งแรกต้องเข้าใจว่าทำไมมีคู่พวกนี้) ──
           คำอธิบายถาวร ไม่ขึ้นกับตัวกรอง ⇒ อยู่เหนือแถบกรองได้ (UI-STANDARD §2.1) */}
       <div data-page-note="1" style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 'var(--r-md)', fontSize: 12, lineHeight: 1.65,
-        color: 'var(--text2)', border: '1px solid var(--border)', background: 'var(--bg2)' }}>
+        color: 'var(--text2)', border: '1px solid var(--border)', background: 'var(--bg2-surf)' }}>
         <div style={{ fontWeight: 800, color: 'var(--text)', marginBottom: 2 }}>
-          ของชิ้นเดียวถูกกรอกลูกไว้ 2 ที่ — ใบที่ใช้มัน และใบ BOM ของตัวมันเอง
+          {tr("ของชิ้นเดียวถูกกรอกลูกไว้ 2 ที่ — ใบที่ใช้มัน และใบ BOM ของตัวมันเอง")}
         </div>
-        ระบบใช้ <b>ชุดของใบที่กำลังกางอยู่ชนะทั้งชุด</b> (ไม่ได้เอา 2 ชุดมารวมกัน) ⇒
-        ตัวที่มีแต่ในใบของพาร์ทเอง <b style={{ color: BAD }}>ไม่ถูกระเบิดเลย</b> ·
-        <b> จอนี้ชี้ให้เห็นอย่างเดียว ไม่ยุบ/ไม่ลบ/ไม่เลือกใบให้เอง</b> —
-        ของบางตัวใช้ต่างกันตามรุ่น/ลูกค้าได้จริง การตัดสินเป็นของ PE/Planning
+        {tr("ระบบใช้")} <b>{tr('ชุดของใบที่กำลังกางอยู่ชนะทั้งชุด')}</b> ({tr("ไม่ได้เอา 2 ชุดมารวมกัน) ⇒ ตัวที่มีแต่ในใบของพาร์ทเอง")} <b style={{ color: BAD }}>{tr('ไม่ถูกระเบิดเลย')}</b> ·
+        <b> {tr('จอนี้ชี้ให้เห็นอย่างเดียว ไม่ยุบ/ไม่ลบ/ไม่เลือกใบให้เอง')}</b> —
+        {tr("ของบางตัวใช้ต่างกันตามรุ่น/ลูกค้าได้จริง การตัดสินเป็นของ")} PE/Planning
       </div>
 
       <FilterBar style={{ marginBottom: 12 }}>
-        <Segmented label="สถานะ" value={vFilter} onChange={setVFilter} options={[
-          { value: 'open', label: `ยังไม่ตรวจ (${prog.open})` },
-          { value: 'hot', label: `🔥 ของร้อน (${prog.openHot})` },
-          { value: 'cleared', label: `ตรวจแล้ว (${prog.cleared})` },
-          { value: 'all', label: `ทั้งหมด (${prog.total})` },
+        <Segmented label={tr('สถานะ')} value={vFilter} onChange={setVFilter} options={[
+          { value: 'open', label: `${tr("ยังไม่ตรวจ")} (${prog.open})` },
+          { value: 'hot', label: `🔥 ${tr("ของร้อน")} (${prog.openHot})` },
+          { value: 'cleared', label: `${tr("ตรวจแล้ว")} (${prog.cleared})` },
+          { value: 'all', label: `${tr("ทั้งหมด")} (${prog.total})` },
         ]} />
-        <SearchInput value={search} onChange={setSearch} fields="MAT ใบ / พาร์ท / ชื่อ" />
+        <SearchInput value={search} onChange={setSearch} fields={tr("MAT ใบ / พาร์ท / ชื่อ")} />
         <span className="spacer" />
-        <span className="filter-count">{shown.length} คู่</span>
+        <span className="filter-count">{shown.length} {tr('คู่')}</span>
       </FilterBar>
 
       {/* ── ความคืบหน้า ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10,
         alignContent: 'start', marginBottom: 12 }}>
         {[
-          { k: 'เหลือต้องตรวจ', v: prog.open, c: prog.open ? WARN : OK, sub: `จากทั้งหมด ${prog.total} คู่` },
-          { k: '🔥 ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: 'ขาดของ / ขัดกัน / มีเกิน' },
-          { k: 'MAT ที่หายจากการระเบิด', v: counts.missingMats, c: counts.missingMats ? BAD : OK, sub: 'ความต้องการเป็น 0 ทั้งที่ใช้จริง' },
-          { k: '⚠️ มีใบที่ 3 ด้วย', v: counts.thirdSheet, c: counts.thirdSheet ? BAD : OK, sub: 'เทียบ 2 ใบแล้วตัดสินไม่ได้' },
-          { k: 'ตรวจแล้ว', v: prog.cleared, c: OK, sub: prog.stale ? `⚠️ ${prog.stale} คู่ต้องตรวจซ้ำ (BOM เปลี่ยน)` : 'ข้อมูลยังเหมือนตอนตรวจ' },
+          { k: 'เหลือต้องตรวจ', v: prog.open, c: prog.open ? WARN : OK, sub: `${tr("จากทั้งหมด")} ${prog.total} ${tr("คู่")}` },
+          { k: '🔥 ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: tr("ขาดของ / ขัดกัน / มีเกิน") },
+          { k: 'MAT ที่หายจากการระเบิด', v: counts.missingMats, c: counts.missingMats ? BAD : OK, sub: tr("ความต้องการเป็น 0 ทั้งที่ใช้จริง") },
+          { k: '⚠️ มีใบที่ 3 ด้วย', v: counts.thirdSheet, c: counts.thirdSheet ? BAD : OK, sub: tr("เทียบ 2 ใบแล้วตัดสินไม่ได้") },
+          { k: 'ตรวจแล้ว', v: prog.cleared, c: OK, sub: prog.stale ? `⚠️ ${prog.stale} ${tr("คู่ต้องตรวจซ้ำ (BOM เปลี่ยน")})` : tr("ข้อมูลยังเหมือนตอนตรวจ") },
         ].map(s => (
-          <div key={s.k} style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'var(--card)',
+          <div key={s.k} style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'var(--card-surf)',
             border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{s.k}</div>
             <div style={{ fontSize: 22, fontWeight: 900, color: s.c, lineHeight: 1.2 }}>{s.v}</div>
@@ -234,25 +234,25 @@ export default function BomDupPanel({ onOpenSheet }) {
       {!shown.length ? (
         <div style={{ padding: 20, textAlign: 'center', fontSize: 12.5, color: 'var(--muted)',
           border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
-          {!prog.total ? '✅ ไม่มีคู่ที่นิยามไว้ 2 ใบเลย'
-            : vFilter === 'open' ? '✅ ตรวจครบทุกคู่แล้ว (กด "ทั้งหมด" เพื่อดูย้อนหลัง)'
-            : vFilter === 'hot' ? '✅ ของร้อนเคลียร์หมดแล้ว'
-            : vFilter === 'cleared' ? 'ยังไม่มีคู่ที่กดตรวจแล้ว'
-            : 'ไม่มีคู่ที่ตรงคำค้น'}
+          {!prog.total ? tr("✅ ไม่มีคู่ที่นิยามไว้ 2 ใบเลย")
+            : vFilter === 'open' ? tr("✅ ตรวจครบทุกคู่แล้ว (กด \"ทั้งหมด\" เพื่อดูย้อนหลัง)")
+            : vFilter === 'hot' ? tr("✅ ของร้อนเคลียร์หมดแล้ว")
+            : vFilter === 'cleared' ? tr("ยังไม่มีคู่ที่กดตรวจแล้ว")
+            : tr("ไม่มีคู่ที่ตรงคำค้น")}
         </div>
       ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
             <thead>
               <tr style={{ background: 'var(--bg3)' }}>
-                <th style={th}>ผลตรวจระบบ</th>
-                <th style={th}>ใบ</th>
-                <th style={th}>พาร์ทที่ถูกนิยาม 2 ที่</th>
-                <th style={{ ...th, textAlign: 'right' }}>ตรงกัน</th>
-                <th style={th}>จำนวนไม่ตรง (ใบนี้ ↔ ใบนั้น)</th>
-                <th style={th}>ใบนี้มี แต่ใบนั้นไม่มี</th>
-                <th style={th}>ใบนั้นมี แต่ใบนี้ไม่มี (ไม่ถูกระเบิด)</th>
-                <th style={th}>การตัดสิน</th>
+                <th style={th}>{tr('ผลตรวจระบบ')}</th>
+                <th style={th}>{tr('ใบ')}</th>
+                <th style={th}>{tr('พาร์ทที่ถูกนิยาม 2 ที่')}</th>
+                <th style={{ ...th, textAlign: 'right' }}>{tr('ตรงกัน')}</th>
+                <th style={th}>{tr('จำนวนไม่ตรง (ใบนี้ ↔ ใบนั้น)')}</th>
+                <th style={th}>{tr('ใบนี้มี แต่ใบนั้นไม่มี')}</th>
+                <th style={th}>{tr('ใบนั้นมี แต่ใบนี้ไม่มี (ไม่ถูกระเบิด)')}</th>
+                <th style={th}>{tr('การตัดสิน')}</th>
               </tr>
             </thead>
             <tbody>
@@ -263,25 +263,25 @@ export default function BomDupPanel({ onOpenSheet }) {
                 return (
                   <tr key={p.dupKey} style={p.cleared ? { opacity: 0.62 } : undefined}>
                     <td style={td}>
-                      <span style={chip(tone)} title={meta.why}>{meta.label}</span>
+                      <span style={chip(tone)} title={meta.why}>{tr(meta.label)}</span>
                       {/* 🔴 "ขาดของ" ต้องบอกจำนวนให้เห็นขนาด ไม่ใช่แค่ป้าย */}
                       {p.missingFromExplode.length > 0 && (
                         <div style={{ fontSize: 11, color: BAD, fontWeight: 800, marginTop: 3 }}>
-                          หาย {p.missingFromExplode.length} รายการ
+                          {tr("หาย")} {p.missingFromExplode.length} {tr("รายการ")}
                         </div>
                       )}
                       {/* 🔴 มีใบที่ 3 นิยามไว้ด้วย ⇒ "2 ใบนี้ตรงกัน" ไม่พอที่จะยุบ
                           (เคสจริง 14/10: ยุบคู่ที่ตรงกันเป๊ะ แล้วเส้นทางไปอ่านใบที่ 3 ยอดนัทเปลี่ยน 4→1) */}
                       {p.hasThirdSheet && (
                         <div style={{ fontSize: 11, color: BAD, fontWeight: 800, marginTop: 3, lineHeight: 1.5 }}>
-                          ⚠️ มีใบที่ 3: {p.otherSheets.map(o => o.sheetMat || o.sheetId).join(', ')}
-                          <div style={{ fontWeight: 400, color: 'var(--muted)' }}>ดูตารางกลุ่มด้านล่างก่อนตัดสิน</div>
+                          ⚠️ {tr("มีใบที่")} 3: {p.otherSheets.map(o => o.sheetMat || o.sheetId).join(', ')}
+                          <div style={{ fontWeight: 400, color: 'var(--muted)' }}>{tr('ดูตารางกลุ่มด้านล่างก่อนตัดสิน')}</div>
                         </div>
                       )}
                     </td>
                     <td style={td}>
                       <button type="button" onClick={() => onOpenSheet?.(p.sheetMat)} disabled={!onOpenSheet}
-                        title={`เปิดใบ BOM ของ ${p.sheetMat}`}
+                        title={`${tr("เปิดใบ BOM ของ")} ${p.sheetMat}`}
                         style={{ ...btn, fontFamily: 'monospace', fontWeight: 800, padding: '2px 8px' }}>
                         {p.sheetMat} ↗
                       </button>
@@ -289,7 +289,7 @@ export default function BomDupPanel({ onOpenSheet }) {
                     </td>
                     <td style={td}>
                       <button type="button" onClick={() => onOpenSheet?.(p.mat)} disabled={!onOpenSheet}
-                        title={`เปิดใบ BOM ของ ${p.mat}`}
+                        title={`${tr("เปิดใบ BOM ของ")} ${p.mat}`}
                         style={{ ...btn, fontFamily: 'monospace', fontWeight: 800, padding: '2px 8px' }}>
                         {p.mat} ↗
                       </button>
@@ -315,7 +315,7 @@ export default function BomDupPanel({ onOpenSheet }) {
                       )) : <span style={{ color: 'var(--muted)' }}>—</span>}
                       {p.verdict === 'pair_shot' && (
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, lineHeight: 1.5 }}>
-                          งานคู่ปั๊มทีเดียวได้ 2 ชิ้น — ใบหนึ่งน่าจะกรอกต่อ shot อีกใบต่อชิ้น
+                          {tr("งานคู่ปั๊มทีเดียวได้ 2 ชิ้น — ใบหนึ่งน่าจะกรอกต่อ shot อีกใบต่อชิ้น")}
                         </div>
                       )}
                     </td>
@@ -324,7 +324,7 @@ export default function BomDupPanel({ onOpenSheet }) {
                       <MatList mats={p.onlyOwn} color={p.verdict === 'op' ? OK : BAD} />
                       {p.verdict === 'op' && p.onlyOwn.length > 0 && (
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                          ใบขั้นงาน — ไม่นับว่าขาด
+                          {tr("ใบขั้นงาน — ไม่นับว่าขาด")}
                         </div>
                       )}
                     </td>
@@ -339,29 +339,27 @@ export default function BomDupPanel({ onOpenSheet }) {
                           {p.review.note ? <div style={{ color: 'var(--text2)' }}>“{p.review.note}”</div> : null}
                           {p.staleReview && (
                             <div style={{ color: WARN, fontWeight: 800 }}>
-                              ⚠️ BOM เปลี่ยนหลังตรวจ — ต้องตรวจซ้ำ
+                              ⚠️ BOM {tr("เปลี่ยนหลังตรวจ — ต้องตรวจซ้ำ")}
                             </div>
                           )}
                         </div>
                       )}
                       {!canReview ? (
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>ต้องมีสิทธิ์ products:edit</span>
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ต้องมีสิทธิ์ products:edit')}</span>
                       ) : noteFor === p.dupKey ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                           <input value={noteText} onChange={e => setNoteText(e.target.value)}
-                            placeholder="หมายเหตุ (ไม่ใส่ก็ได้)" autoFocus
+                            placeholder={tr('หมายเหตุ (ไม่ใส่ก็ได้)')} autoFocus
                             style={{ fontSize: 11.5, padding: '4px 7px', borderRadius: 'var(--ctl-r)',
                               border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text)' }} />
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {DUP_DECISIONS.map(d => (
-                              <button key={d.value} type="button" disabled={busy} title={d.hint}
+                              <button key={d.value} type="button" disabled={busy} title={tr(d.hint)}
                                 onClick={() => saveReview(p, d.value, noteText)}
-                                style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>
-                                {d.label}
-                              </button>
+                                style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>{tr(d.label)}</button>
                             ))}
                             <button type="button" onClick={() => { setNoteFor(''); setNoteText(''); }}
-                              style={{ ...btn, fontSize: 11 }}>ยกเลิก</button>
+                              style={{ ...btn, fontSize: 11 }}>{tr('ยกเลิก')}</button>
                           </div>
                         </div>
                       ) : (
@@ -369,12 +367,12 @@ export default function BomDupPanel({ onOpenSheet }) {
                           <button type="button" disabled={busy}
                             onClick={() => { setNoteFor(p.dupKey); setNoteText(p.review?.note || ''); }}
                             style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>
-                            {p.cleared ? '✏️ แก้ผลตรวจ' : '✓ ตรวจแล้ว…'}
+                            {p.cleared ? tr('✏️ แก้ผลตรวจ') : tr('✓ ตรวจแล้ว…')}
                           </button>
                           {p.review && (
                             <button type="button" disabled={busy} onClick={() => clearReview(p)}
-                              title="ลบผลตรวจ — คู่นี้กลับเข้าคิว"
-                              style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>↩ ยกเลิก</button>
+                              title={tr('ลบผลตรวจ — คู่นี้กลับเข้าคิว')}
+                              style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>{tr('↩ ยกเลิก')}</button>
                           )}
                         </div>
                       )}
@@ -394,9 +392,9 @@ export default function BomDupPanel({ onOpenSheet }) {
           .sort((a, b) => a[1].rank - b[1].rank)
           .map(([k, m]) => (
             <div key={k} style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, lineHeight: 1.55,
-              color: 'var(--text2)', border: '1px solid var(--border)', background: 'var(--card)' }}>
-              <span style={chip(statusColor(m.tone))}>{m.label}</span>
-              <span style={{ marginLeft: 6, color: 'var(--muted)' }}>({counts[k] ?? 0} คู่)</span>
+              color: 'var(--text2)', border: '1px solid var(--border)', background: 'var(--card-surf)' }}>
+              <span style={chip(statusColor(m.tone))}>{tr(m.label)}</span>
+              <span style={{ marginLeft: 6, color: 'var(--muted)' }}>({counts[k] ?? 0} {tr("คู่")})</span>
               <div style={{ marginTop: 3 }}>{m.why}</div>
             </div>
           ))}

@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 /**
  * qualityBin — กติกาของถังเหลือง/ถังแดง ที่ถอดจาก WI จริง (ที่เดียวทั้งระบบ)
  *   WI-PD3-069 Rev.02 "Control of Non-Conforming product" + WI-PD3-087 "การใช้งาน Tag Green/Yellow/Red"
@@ -125,8 +126,19 @@ export function overdueBins(rows = [], today, redChildOf = new Set(), scrapStatu
  *    อยากให้ผลพิจารณามีผลกับ %Q ต้องแก้ที่ `oee.js` โดยตั้งใจ ไม่ใช่ผลข้างเคียงของไฟล์นี้
  */
 
-/** ของในแถวงานเสียที่ "ต้องเอาไปพิจารณา" = NG + ต้องสงสัย (ซ่อมไม่นับ — ของที่ซ่อมผ่านถังมาแล้ว) */
-export const binPiecesOf = (d) => (Number(d?.qty_ng) || 0) + (Number(d?.qty_suspect) || 0);
+/** ของในแถวงานเสียที่ "ต้องเอาไปพิจารณา" = NG + ต้องสงสัย + **ซ่อม**
+ *
+ * 🔧 25/11 (คำสั่ง user) — เดิมไม่นับ `qty_repair` ด้วยเหตุผลว่า "ของที่ซ่อมผ่านถังมาแล้ว"
+ *    แต่หน้างานใช้ช่องนี้แบบ **"ส่งซ่อม/รอซ่อม"** (เคสจริง Assy GOR 24/11: *"งานซ่อมแนวเชื่อม
+ *    รอ Q ยืนยันคุณภาพ"*) ⇒ ของก้อนนั้น **ไม่เคยเข้าถัง ไม่มีใครตัดสินผลซ่อม**
+ *    ⇒ ซ่อมผ่าน/ไม่ผ่าน ไม่เคยไหลกลับไปแก้ %Q ของกะที่ทำมันออกมา
+ *
+ * 🔴 ผลที่ตามมา (ตั้งใจ): ชิ้นที่รอซ่อมจะ **ค้างอยู่ในถังเหลืองจนมีคนตัดสิน** เหมือน NG/ของสงสัย
+ *    — ซ่อมแล้วดี (`return_date`/`good`/`use_as_is`) = ไม่หัก %Q · ซ่อมแล้วเสีย (`scrap`/ลงถังแดง) = หัก
+ *    กลไกไหลกลับอยู่ที่ `oee.js` §7.2 (`binCoveredSplit`) + `restampSessionQByDefects()` ตัวเดิม
+ */
+export const binPiecesOf = (d) =>
+  (Number(d?.qty_ng) || 0) + (Number(d?.qty_suspect) || 0) + (Number(d?.qty_repair) || 0);
 
 /**
  * แถว `quality_bin_records` (ถังเหลือง) ที่ต้องสร้างจากบันทึกงานเสีย 1 แถว
@@ -152,8 +164,18 @@ export function yellowRowFromDefect(defect, session, { actorName = '', partNo = 
     part_no:   partNo || null,
     qty,
     /* สาเหตุ = ประเภท + รายละเอียดที่คนกรอก · งานทดลองต้องติดป้ายไว้ (ของจริงยังต้องกำจัด
-       แต่ไม่นับ %Q) ไม่งั้น QA อ่านใบแล้วไม่รู้ว่ามาจากการลองเครื่อง */
-    cause: [typeName, defect?.description, defect?.is_trial ? '🧪 งานทดลอง' : '']
+       แต่ไม่นับ %Q) ไม่งั้น QA อ่านใบแล้วไม่รู้ว่ามาจากการลองเครื่อง
+       🧩 16/11 — เสียที่ "พาร์ทลูก" ต้องเขียนลงเหตุด้วย: ของที่อยู่ในถังจริงคือชิ้นส่วนลูก
+          ไม่ใช่ FG ทั้งชุด ⇒ QA เปิดถังแล้วต้องรู้ว่ากำลังตัดสินของชิ้นไหน
+       ⚠️ `mat_no`/`part_name` ของใบถังยังเป็น **ของ MAT แม่** โดยเจตนา (ใบถัง/ใบ scrap/คิว QA
+          ทั้งสายจับคู่ด้วยคีย์นี้) — จะเปลี่ยนเป็นพาร์ทลูกต้องเป็นงานแยกที่ user เคาะก่อน */
+    cause: [typeName, defect?.description,
+      defect?.child_mat_no
+        ? `🧩 เสียที่พาร์ทลูก ${[String(defect.child_mat_no).trim(), String(defect.child_part_name || '').trim()].filter(Boolean).join(' · ')} (ไม่เสียทั้งชุด)`
+        : '',
+      /* 🔧 ชิ้นที่ส่งซ่อม — QA เปิดถังต้องรู้ว่าก้อนนี้รอ "ผลซ่อม" ไม่ใช่รอตัดสินว่าเสียไหม */
+      (Number(defect?.qty_repair) || 0) > 0 ? `ส่งซ่อม ${Number(defect.qty_repair)} ชิ้น — รอผลซ่อม` : '',
+      defect?.is_trial ? '🧪 งานทดลอง' : '']
       .map(x => String(x || '').trim()).filter(Boolean).join(' — '),
     reported_by: defect?.reported_by_name || actorName || null,
     defect_log_id: defect.id,
@@ -207,9 +229,35 @@ export function yellowStuckReason(row, { hasRedChild = false } = {}) {
  * 🔴 `owner` = ฝั่งที่ต้องลงมือ (`qa` | `prod`) — คิว/แจ้งเตือนอ่านจากตรงนี้ ห้ามตัดสินเองในหน้า
  * @returns {{ step:number|null, owner:'qa'|'prod'|null, key:string, label:string }}
  */
-export const NC_STEP_LABEL = {
-  2: 'QA ตัดสิน', 3: 'ฝ่ายผลิตซ่อม', 4: 'QA ตรวจรับงานซ่อม', 5: 'ถังแดง · ออกใบรายงานของเสีย',
-};
+/** แถบ ✓→⑤ ของแถวถังเหลือง/แดง (<StepFlow compact> · UI §6.30 · 12/11) — ประกอบจาก `ncStep()` ที่เดียว
+ *  · ขั้นที่ "ไม่ต้องทำ" (งานดี/ขอใช้ จบที่ขั้น 2 · ทำลายข้ามซ่อม) = `skipped` ⏭ ห้าม ✓ เขียว
+ *  · แถวถังแดงไม่ถือประวัติซ่อมของแถวเหลืองแม่ ⇒ ขั้น 3-4 ของแถวแดง = skipped เสมอ (ดูประวัติที่แถวเหลือง) */
+export const NC_FLOW_STEPS = [
+  { label: 'ติดแท็กถังเหลือง', who: 'ไลน์ / ระบบ' }, { label: 'QA ตัดสิน', who: 'QA' }, { label: 'ฝ่ายผลิตซ่อม', who: 'ฝ่ายผลิต' },
+  { label: 'QA ตรวจรับงานซ่อม', who: 'QA' }, { label: 'ถังแดง · ใบรายงานของเสีย', who: 'ฝ่ายผลิต' },
+];
+export function ncFlow(row, opts = {}) {
+  const mk = (states, waiting, closed, known = true) => ({
+    steps: NC_FLOW_STEPS.map((d, i) => ({ n: i + 1, label: d.label, who: d.who, state: states[i] })), waiting, closed, known,
+  });
+  const D = 'done', C = 'current', T = 'todo', K = 'skipped';
+  if (!row) return mk([T, T, T, T, T], null, false, false);
+  const st = ncStep(row, opts);
+  if (st.key === 'done') {
+    if (row.bin === 'red') return mk([D, D, K, K, D], null, true);
+    if (row.qa_decision === 'repair' && row.repair_date) return mk([D, D, D, D, K], null, true);
+    return mk([D, D, K, K, K], null, true);
+  }
+  const who = st.owner === 'qa' ? 'QA' : st.owner === 'prod' ? tr("ฝ่ายผลิต") : null;
+  const w = who ? `${who} — ${st.label}` : st.label;
+  switch (st.key) {
+    case 'qa_decide': case 'use_as_is_doc': return mk([D, C, T, T, T], w, false);
+    case 'repair':        return mk([D, D, C, T, T], w, false);
+    case 'repair_accept': return mk([D, D, D, C, T], w, false);
+    case 'to_red': case 'red_report': return mk([D, D, K, K, C], w, false);
+    default: return mk([T, T, T, T, T], null, false, false);
+  }
+}
 export function ncStep(row, { hasRedChild = false, scrapStatusOf = null } = {}) {
   const S = (step, owner, key, label) => ({ step, owner, key, label });
   if (!row) return S(null, null, 'none', '—');

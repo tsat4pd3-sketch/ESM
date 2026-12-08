@@ -18,11 +18,12 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
 import { supabase } from '../supabaseClient';
+import { fetchAllPages } from '../utils/fetchByIds';
 import { UserContext } from '../App';
 import { usePerms } from '../utils/usePerms';
 import { toast } from '../components/Toast';
 import ReadOnlyNote from '../components/ReadOnlyNote';
-import { getLineFamilyIds } from '../utils/lineHierarchy';
+import { getLineFamilyIds, getLineFamilyNames } from '../utils/lineHierarchy';
 import LineSelect, { scopeLines as pickerLines } from '../components/LineSelect';
 import { loadLinesRes } from '../utils/useProductionLines';
 import usePeople from '../utils/usePeople';
@@ -30,8 +31,16 @@ import { inSectionScope, scopedLines } from '../utils/sectionScope';
 import { MARKS, MARK_BY_KEY, markGlyph, markColor, daysInMonth, ppeToMark } from '../utils/bbsMarks';
 import { getWorkDate } from '../utils/workDate';
 import { printBbsSheet } from '../lib/bbsPrint';
+import WfRoundPanel from '../components/WfRoundPanel';   // ✍️ สายเซ็นรายเดือน ผู้ตรวจ→SV→Manager (e-Workflow · 25/11)
+import { loadRoundSignoff } from '../lib/wfSignoff';
+import WfGridSheet from '../components/WfGridSheet';   // 🧩 ธ.ค. 2569 เป็นต้นไป = ใบตรวจแบบตารางของ e-Workflow (26/11)
+import { BBS_GRID_KEY, isBbsGridMonth } from '../utils/checkGrid';
 import { resolveEmployeeSigner, signatureOfPerson } from '../utils/employeeSignature';   // ✍️ รหัสพนักงาน → ลายเซ็น (C1 · 03/11)
 import { checkWriteRows } from '../utils/dbWrite';
+import { canWriteLine, writeBlockText } from '../utils/writeScope';   // 🔐 ชั้น ③ "ใบของไลน์นี้เป็นของหน่วยงานเราไหม" (19/11)
+import { loadRunDays, ranOn } from '../utils/runDays';
+import { loadCompanyCalendar, getDayType } from '../utils/companyCalendar';
+import { checkDayState, CHECK_DAY } from '../utils/dailyCheckDay';
 import SearchSelect from '../components/SearchSelect';
 import useIsMobile from '../utils/useIsMobile';
 import Page from '../components/Page';
@@ -40,6 +49,11 @@ import OverflowMenu from '../components/OverflowMenu';   // ⋯ ปุ่มต�
 import NoticeBar from '../components/NoticeBar';
 import FilterBar from '../components/FilterBar';
 import { DeleteButton } from '../components/IconButton';
+import { tr } from '../utils/i18n';
+import { pickSignerPatch } from '../utils/selfSign';
+import { createBurstTracker, normScanCode } from '../utils/scanWedge';   // 🔫 แยก "สแกนบัตร" ออกจาก "พิมพ์รหัส" (A6 · 24/11)
+import { askConfirm } from '../utils/askConfirm';
+import { notifyEvent } from '../utils/notifyEvent';   // 🔔 25/11: พบพฤติกรรมไม่ปลอดภัย = แจ้ง (เดิมเงียบ)
 /* ⚠️ ห้าม import SHIFT_OPTIONS มาใช้ที่นี่ (เคยพลาดมาแล้ว — ดูหัวข้อ SHEET_SHIFT_OPTIONS ด้านล่าง) */
 
 const thisMonth = () => {
@@ -71,7 +85,8 @@ const MOBILE_LABEL = { ok: 'เหมาะสม', ng: 'ไม่เหมา�
    · **ห้าม import `SHIFT_OPTIONS` จาก `utils/filterLabels` มาใส่หน้านี้** — ตัวนั้นสำหรับจอที่
      `''` = "แสดงทุกกะจริงๆ" (/report · /oee-analytics · /mtn-repair · /workforce-insight) */
 export default function BbsCheck() {
-  const { role, lineId, sections = [], fullName, scopeIdx } = useContext(UserContext);
+  const { role, lineId, sections = [], fullName,
+          section: homeSection, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
   const { can } = usePerms();
   const canRecord = can('bbs', 'record');
   const canManage = can('bbs', 'manage');
@@ -143,7 +158,7 @@ export default function BbsCheck() {
       supabase.from('profiles').select('id, full_name, position, signature_url')
         .not('signature_url', 'is', null),
     ]);
-    if (ag.error) setLoadWarn(`โหลดข้อตกลงไม่สำเร็จ: ${ag.error.message}`);
+    if (ag.error) setLoadWarn(`${tr("โหลดข้อตกลงไม่สำเร็จ")}: ${ag.error.message}`);
     setAgreements(ag.data || []);
     setSigners(pf.data || []);
   }, []);
@@ -171,7 +186,7 @@ export default function BbsCheck() {
         .eq('is_active', true);
       q = fam.size ? q.in('line_id', [...fam]) : q.eq('line_id', lineObj.id);
       const { data: empData, error: empErr } = await q.order('employee_id_code');
-      if (empErr) setLoadWarn(`โหลดรายชื่อพนักงานไม่สำเร็จ: ${empErr.message}`);
+      if (empErr) setLoadWarn(`${tr("โหลดรายชื่อพนักงานไม่สำเร็จ")}: ${empErr.message}`);
       if (sheetKeyRef.current !== myKey) return;   // เปลี่ยนไลน์/เดือน/กะ ระหว่างรอ → ทิ้งผลรอบนี้
       setEmps(empData || []);
 
@@ -181,17 +196,21 @@ export default function BbsCheck() {
       const { data: shRows, error: shErr } = await supabase.from('bbs_sheets').select('*')
         .eq('month_key', month).eq('line_name', lineObj.name)
         .order('created_at', { ascending: true }).limit(1);
-      if (shErr) setLoadWarn(`โหลดหัวใบไม่สำเร็จ: ${shErr.message}`);
+      if (shErr) setLoadWarn(`${tr("โหลดหัวใบไม่สำเร็จ")}: ${shErr.message}`);
       const sh = (shRows || [])[0] || null;
       if (sheetKeyRef.current !== myKey) return;
       setSheet(sh);
 
       if (sh) {
-        const { data: obs, error: obErr } = await supabase.from('bbs_observations')
-          .select('*').eq('sheet_id', sh.id);
-        if (obErr) setLoadWarn(`โหลดผลสังเกตไม่สำเร็จ: ${obErr.message}`);
+        /* 🔴 เพดาน 1,000 แถว/คิวรี (19/11 · ออดิท check sheet) — ใบเดียว = คน × วัน
+           ไลน์ 36 คน × 31 วัน ≈ 1,116 ช่อง ⇒ ช่องที่เกินเพดานหายเงียบ แล้วจออ่านว่า "ยังไม่กรอก"
+           ⇒ ดึงครบทุกหน้า + โหลดไม่ครบต้องเขียนบนจอ (กฎเขียน DB ข้อ 5) */
+        const obRes = await fetchAllPages(() => supabase.from('bbs_observations')
+          .select('*').eq('sheet_id', sh.id));
+        if (obRes.error) setLoadWarn(`${tr("โหลดผลสังเกตไม่สำเร็จ")}: ${obRes.error}`);
+        else if (obRes.truncated) setLoadWarn('ผลสังเกตของใบนี้เยอะเกินกว่าจะโหลดครบ — ช่องที่ว่างอาจมีข้อมูลอยู่จริง');
         const map = {};
-        (obs || []).forEach(o => { map[cellKey(o.employee_id, o.day)] = o; });
+        obRes.rows.forEach(o => { map[cellKey(o.employee_id, o.day)] = o; });
 
         const { data: rn } = await supabase.from('bbs_row_notes')
           .select('employee_id, note').eq('sheet_id', sh.id);
@@ -220,10 +239,42 @@ export default function BbsCheck() {
     resolveEmployeeSigner(supabase, inspCode).then(r => { if (alive) setCodeSigner(r); });
     return () => { alive = false; };
   }, [inspCode]);
-  const shownSig = signatureOfPerson({ profileSig: sheet?.inspector_sig_url, employeeSig: codeSigner?.signatureUrl });
+  /* 🔴 A6 (24/11 · คำสั่ง user "ลายเซ็นต้องเป็นของเจ้าตัว"): เดิมพิมพ์รหัสคนอื่นแล้วระบบดึงลายเซ็นคนนั้นมาแปะทันที
+     ⇒ ลายเซ็นบนใบ = `inspector_sig_url` ที่บันทึกไว้เท่านั้น · ลายเซ็นจากฐานพนักงานถูกเขียนลงช่องนี้
+       **เฉพาะตอนสแกนบัตรจริง** (จังหวะเครื่องสแกน · `scanWedge`) หรือรหัสเป็นของคนที่ login เอง
+     · พิมพ์รหัสคนอื่น = โชว์ชื่อได้ แต่ช่องลายเซ็นว่าง (เซ็นมือบนกระดาษ/ให้เจ้าตัวสแกนบัตร) */
+  const shownSig = sheet?.inspector_sig_url || null;
+  const codeBurstRef = useRef(createBurstTracker());
+  const scannedCodeRef = useRef('');
+
+  /* 🔐 ชั้น ③ (19/11 · ออดิท check sheet) — สิทธิ์ `bbs:record` บอกแค่ "กดบันทึกเป็นไหม"
+     ไม่ได้บอกว่า "ใบของไลน์นี้เป็นของหน่วยงานเราไหม" ⇒ เดิมเลือกไลน์ส่วนงานอื่นแล้วทาช่องได้
+     · ต้นแบบเดียวกับ LPA (`lineGuard`) · ตรวจข้อมูลจริงก่อนใส่ด่าน: 46 คู่ (ผู้บันทึก × ไลน์) ผ่านหมด */
+  const wCtx = { role, section: homeSection, sections, allUnits, respCostCenters, scopeIdx };
+  const lineWrite = canWriteLine(wCtx, lineObj?.name, lines);
+  const lineGuard = () => {
+    if (lineWrite.ok) return true;
+    toast.error(writeBlockText(lineWrite, { what: `${tr("ใบ BBS ของไลน์")} ${lineObj?.name || ''}`, unit: lineObj?.section || '' }));
+    return false;
+  };
+
+  /* ✍️ 25/11 — BBS เข้า e-Workflow (ใบรายเดือน: ผู้ตรวจออกใบ → Supervisor ตรวจสอบ → Manager อนุมัติ)
+     มีคนเซ็นแล้ว = ใบเดือนนี้ล็อก (DB ตัดสิน: trigger `bbs_wf_lock` · ที่นี่แค่บอกก่อนกด) · แก้ = ให้ผู้เซ็นตีกลับ/เพิกถอน */
+  const [wfLock, setWfLock] = useState(null);
+  const [lockTick, setLockTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setWfLock(null);
+    if (!lineObj?.name) return undefined;
+    supabase.rpc('wf_bound_locked', { p_kind: 'bbs', p_line: lineObj.name, p_date: `${month}-01`, p_shift: null })
+      .then(({ data, error }) => { if (alive && !error) setWfLock(typeof data === 'string' && data ? data : null); });
+    return () => { alive = false; };
+  }, [lineObj?.name, month, lockTick]);
 
   /* ── หัวใบ: สร้างตอนบันทึกจริงเท่านั้น (ห้ามสร้างตอนเปิดดู) ── */
   const ensureSheet = useCallback(async () => {
+    if (!lineGuard()) return null;   // ทุกขาเขียน (ทาช่อง · หมายเหตุ · เติม PPE · ผู้ตรวจ) ผ่านตรงนี้
+    if (wfLock) { toast.error(`${tr('ใบ BBS เดือนนี้เซ็นแล้ว')} (${wfLock}) — ${tr('ให้ผู้เซ็นตีกลับ/เพิกถอนก่อนแก้')}`); return null; }
     // ⚠️ ด่านสุดท้ายของขาเขียน — เช็คแค่ `sheet` ไม่พอ ใบของเดือน/ไลน์ก่อนก็ truthy เหมือนกัน
     if (matchesKey(sheet)) return sheet;
     if (!lineObj) return null;
@@ -252,15 +303,15 @@ export default function BbsCheck() {
          (month_key, line_name, shift) เดิม → PostgREST infer on_conflict ไม่ได้
          (กับดักเดียวกับที่เขียนเตือนไว้ใน migration ตั้งต้นของ BBS) */
       toast.error(error.code === '42P01'
-        ? 'ยังไม่ได้ apply migration ของ BBS — แจ้งผู้ดูแลระบบ'
+        ? tr("ยังไม่ได้ apply migration ของ BBS — แจ้งผู้ดูแลระบบ")
         : error.code === '42P10'
-          ? 'ยังไม่ได้รัน migration ยุบใบ BBS ตามกะ (20261002) — แจ้งผู้ดูแลระบบ ยังบันทึกไม่ได้'
-          : `สร้างใบไม่สำเร็จ: ${error.message}`);
+          ? tr("ยังไม่ได้รัน migration ยุบใบ BBS ตามกะ (20261002) — แจ้งผู้ดูแลระบบ ยังบันทึกไม่ได้")
+          : `${tr("สร้างใบไม่สำเร็จ")}: ${error.message}`);
       return null;
     }
     setSheet(data);
     return data;
-  }, [sheet, lineObj, month, fullName, signers]);
+  }, [sheet, lineObj, month, fullName, signers, lineWrite.ok, wfLock]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── ทาช่อง ── */
   // markOverride/seqOverride: โหมดมือถือกดชิปตรงๆ ไม่ผ่านแปรง (desktop ส่ง 2 ตัวแรกเหมือนเดิม)
@@ -278,9 +329,9 @@ export default function BbsCheck() {
       && (brush !== 'ng' || cur.agreement_seq === brushSeq);
     if (same) {
       // 📱 มือถือ: แตะเบิ้ลด้วยถุงมือ = ลบช่องที่เพิ่งทาไปเงียบๆ ⇒ ถามก่อน (จอคอมคลิกซ้ำล้างทันทีเหมือนเดิม · 2026-10-20)
-      if (isMobile && !window.confirm('ล้างเครื่องหมายช่องนี้?')) return;
+      if (isMobile && !await askConfirm(tr("ล้างเครื่องหมายช่องนี้?"))) return;
       const { error } = await supabase.from('bbs_observations').delete().eq('id', cur.id);
-      if (error) return toast.error(`ล้างช่องไม่สำเร็จ: ${error.message}`);
+      if (error) return toast.error(`${tr("ล้างช่องไม่สำเร็จ")}: ${error.message}`);
       setCells(c => { const n = { ...c }; delete n[key]; return n; });
       return;
     }
@@ -292,8 +343,30 @@ export default function BbsCheck() {
     };
     const { data, error } = await supabase.from('bbs_observations')
       .upsert(payload, { onConflict: 'sheet_id,employee_id,day' }).select().single();
-    if (error) return toast.error(`บันทึกไม่สำเร็จ: ${error.message}`);
+    if (error) return toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
     setCells(c => ({ ...c, [key]: data }));
+    /* 🔔 25/11 (คำสั่ง user "BBS แจ้งเตือนด้วย"): ทาช่อง "ไม่เหมาะสม" = แจ้งทันที — เฉพาะตอนเป็นของใหม่
+       (เดิมไม่ใช่ ng หรือเปลี่ยนเลขข้อ) · ทาซ้ำ/แก้ช่องเดิม = ไม่ยิงซ้ำ · ผู้รับตามทะเบียน `bbs_unsafe` */
+    if (brush === 'ng' && !(cur?.mark === 'ng' && cur?.agreement_seq === brushSeq)) {
+      notifyBbsUnsafe([{ name: emp.name, day, seq: brushSeq }]);
+    }
+  };
+
+  /** 🔔 แจ้ง `bbs_unsafe` 1 การ์ดต่อการบันทึก (ทาช่องเดียว หรือเติมอัตโนมัติหลายช่อง = รวมใบเดียว) */
+  const notifyBbsUnsafe = (items) => {
+    if (!items.length || !lineObj?.name) return;
+    const agText = (seq) => agreements.find(a => a.seq === seq)?.text || '';
+    notifyEvent({
+      event: 'bbs_unsafe', type: 'error', ref_table: 'bbs_sheets',
+      line_name: lineObj.name, actor: fullName,
+      link: `/daily-checker?tab=bbs`,
+      title: `🦺 BBS พบพฤติกรรมไม่ปลอดภัย ${items.length} ช่อง — ${lineObj.name}`,
+      lines: [
+        `🏭 ${tr("ไลน์")}: ${lineObj.name} · 📅 ${month}`,
+        ...items.slice(0, 8).map(it => `  • ${it.name || '-'} (${tr("วันที่")} ${it.day}) — ${tr("ข้อ")} ${it.seq ?? '-'} ${agText(it.seq)}`.trim()),
+        items.length > 8 ? `  • …${tr("และอีก")} ${items.length - 8} ${tr("ช่อง")}` : '',
+      ],
+    });
   };
 
   /* ── หมายเหตุท้ายแถว (คอลัมน์ "หมายเหตุ" ในใบกระดาษ) ── */
@@ -309,7 +382,7 @@ export default function BbsCheck() {
       { onConflict: 'sheet_id,employee_id' });
     if (error) {
       setRowNotes(m => ({ ...m, [empId]: cur }));   // คืนค่าเดิม ไม่ให้จอโกหกว่าบันทึกแล้ว
-      toast.error(`บันทึกหมายเหตุไม่สำเร็จ: ${error.message}`);
+      toast.error(`${tr("บันทึกหมายเหตุไม่สำเร็จ")}: ${error.message}`);
     }
   };
 
@@ -326,7 +399,7 @@ export default function BbsCheck() {
   const autoFill = async () => {
     if (!canRecord || !lineObj) return;
     if (!autoAgreements.length) {
-      return toast.error('ยังไม่มีข้อตกลงข้อไหนผูกกับผลตรวจ PPE — ตั้งที่ปุ่ม 📋 ข้อตกลง');
+      return toast.error(tr("ยังไม่มีข้อตกลงข้อไหนผูกกับผลตรวจ PPE — ตั้งที่ปุ่ม 📋 ข้อตกลง"));
     }
     setBusy(true);
     try {
@@ -335,13 +408,20 @@ export default function BbsCheck() {
 
       const from = `${month}-01`;
       const to = `${month}-${String(days).padStart(2, '0')}`;
-      let q = supabase.from('daily_production_logs')
+      /* 🔴 เพดาน 1,000 แถว — ไลน์ใหญ่ 36 คน × 31 วัน ≈ 1,116 แถว (วัดจริง 11/11/26:
+         daily_production_logs สูงสุด 279 แถว/วัน · 4,338/เดือน) ⇒ ชนได้จริง
+         ผล PPE ที่ขาดไป = ช่องว่างบนตาราง ซึ่งหน้านี้อ่านว่า "ไม่ได้ตรวจ" = กล่าวหาหน้างานผิด */
+      const empIds = emps.map(e => e.id);
+      let q = () => supabase.from('daily_production_logs')
         .select('employee_id, work_date, is_present, has_helmet, has_boots, has_gloves')
         .gte('work_date', from).lte('work_date', to)
-        .in('employee_id', emps.map(e => e.id));
+        .in('employee_id', empIds);
       /* ไม่กรองกะ — BBS ไม่แยกกะแล้ว (ดูหัวบล็อกไฟล์) เอาผลตรวจ PPE ของทั้งวัน */
-      const { data: logs, error } = await q;
-      if (error) { toast.error(`อ่านผลตรวจ PPE ไม่สำเร็จ: ${error.message}`); return; }
+      const lp = await fetchAllPages(q, { orderBy: ['work_date', 'employee_id'] });
+      if (lp.error) { toast.error(`${tr("อ่านผลตรวจ PPE ไม่สำเร็จ")}: ${lp.error}`); return; }
+      // โหลดไม่ครบ = ช่องที่ขาดจะถูกอ่านว่า "ไม่ได้ตรวจ" ⇒ ห้ามเติมต่อเงียบๆ
+      if (lp.truncated) { toast.error(tr("ผลตรวจ PPE เดือนนี้เยอะเกินกว่าจะโหลดครบ — ยังเติมอัตโนมัติไม่ได้")); return; }
+      const logs = lp.rows;
 
       const rows = []; let skipManual = 0;
       (logs || []).forEach(l => {
@@ -356,14 +436,14 @@ export default function BbsCheck() {
 
       if (!rows.length) {
         toast.info(skipManual
-          ? `ไม่มีอะไรให้เติม — ${skipManual} ช่องเป็นของที่กรอกเอง (ระบบไม่ทับ)`
-          : 'ไม่มีข้อมูลการตรวจ PPE ของเดือน/ไลน์/กะนี้');
+          ? `${tr("ไม่มีอะไรให้เติม")} — ${skipManual} ${tr("ช่องเป็นของที่กรอกเอง (ระบบไม่ทับ")})`
+          : tr("ไม่มีข้อมูลการตรวจ PPE ของเดือน/ไลน์/กะนี้"));
         return;
       }
 
       const { data, error: upErr } = await supabase.from('bbs_observations')
         .upsert(rows, { onConflict: 'sheet_id,employee_id,day' }).select();
-      if (upErr) { toast.error(`เติมไม่สำเร็จ: ${upErr.message}`); return; }
+      if (upErr) { toast.error(`${tr("เติมไม่สำเร็จ")}: ${upErr.message}`); return; }
 
       setCells(c => {
         const n = { ...c };
@@ -371,8 +451,12 @@ export default function BbsCheck() {
         return n;
       });
       const ng = rows.filter(r => r.mark === 'ng').length;
-      toast.success(`เติม ${data?.length ?? 0} ช่อง (พบไม่สวม PPE ${ng} ช่อง)`
-        + (skipManual ? ` · ข้ามของที่กรอกเอง ${skipManual} ช่อง` : ''));
+      // 🔔 25/11: ช่อง "ไม่สวม PPE" ที่เพิ่งเติม (ไม่ใช่ ng เดิมอยู่แล้ว) = แจ้งรวมใบเดียว
+      const empName = (id) => emps.find(e => e.id === id)?.name;
+      const newNg = rows.filter(r => r.mark === 'ng' && cells[cellKey(r.employee_id, r.day)]?.mark !== 'ng');
+      notifyBbsUnsafe(newNg.map(r => ({ name: empName(r.employee_id), day: r.day, seq: r.agreement_seq })));
+      toast.success(`${tr("เติม")} ${data?.length ?? 0} ${tr("ช่อง (พบไม่สวม")} PPE ${ng} ${tr("ช่อง")})`
+        + (skipManual ? ` · ${tr("ข้ามของที่กรอกเอง")} ${skipManual} ${tr("ช่อง")}` : ''));
     } finally { setBusy(false); }
   };
 
@@ -385,30 +469,71 @@ export default function BbsCheck() {
     // รหัสพนักงานเติมจากทะเบียน employees ที่ชื่อตรงกับโปรไฟล์ (profiles ไม่ผูก employee_id เสมอไป) — แก้เองได้ (2026-09-07)
     const norm = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
     const emp = p ? allEmps.find(e => norm(e.name) === norm(p.full_name)) : null;
+    /* ✍️ ลายเซ็นต้องเป็นของเจ้าตัว (13/11 · คำสั่ง user · utils/selfSign.js)
+       · เลือก "ตัวเอง" = ลายเซ็นโปรไฟล์ + รหัสพนักงานของตัวเองตามเดิม
+       · เลือก "คนอื่น" = **ไม่แปะลายเซ็น และล้างรหัสพนักงาน** — ผู้ตรวจตัวจริงต้องสแกนบัตรเอง (ทาง C1 · 03/11)
+         ไม่ล้างรหัส = ลายเซ็นจากฐานพนักงานของรหัสเดิม/รหัสที่ระบบเติมให้ ขึ้นแทนเจ้าตัวเงียบๆ */
+    const pk = pickSignerPatch(p?.full_name, { fullName, mySig: p?.signature_url || null });
     const patch = {
-      inspector_name: p?.full_name || null,
-      inspector_sig_url: p?.signature_url || null,
-      ...(emp?.employee_id_code ? { inspector_code: emp.employee_id_code } : {}),
+      inspector_name: pk.name,
+      inspector_sig_url: pk.sig,
+      ...(pk.self ? (emp?.employee_id_code ? { inspector_code: emp.employee_id_code } : {}) : { inspector_code: null }),
       updated_by_name: fullName || null,
     };
     const { data, error } = await supabase.from('bbs_sheets')
       .update(patch).eq('id', sh.id).select('id');
-    if (error) return toast.error(`บันทึกผู้ตรวจไม่สำเร็จ: ${error.message}`);
-    if (!data?.length) return toast.error('บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์แก้ใบนี้');
+    if (error) return toast.error(`${tr("บันทึกผู้ตรวจไม่สำเร็จ")}: ${error.message}`);
+    if (!data?.length) return toast.error(tr("บันทึกไม่สำเร็จ — บัญชีนี้ไม่มีสิทธิ์แก้ใบนี้"));
     setSheet(s => ({ ...s, ...patch }));
-    toast.success('บันทึกผู้ตรวจสอบแล้ว');
+    toast.success(pk.self || !pk.name ? tr("บันทึกผู้ตรวจสอบแล้ว") : `${tr("บันทึกผู้ตรวจสอบแล้ว — ลายเซ็นจะขึ้นเมื่อ")} ${pk.name} ${tr("สแกนบัตร/login มาเลือกตัวเอง")}`);
   };
 
   const setInspectorCode = async (code) => {
     const sh = sheet; if (!sh) return;
+    if (!canRecord || !lineGuard()) return;
     if ((code || null) === (sh.inspector_code || null)) return;
+    const scanned = !!code && normScanCode(code) === scannedCodeRef.current;
+    scannedCodeRef.current = '';
+    const norm = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const myEmp = allEmps.find(e => norm(e.name) === norm(fullName));
+    const isMine = !!code && !!myEmp?.employee_id_code && normScanCode(myEmp.employee_id_code) === normScanCode(code);
+    let sigPatch = { inspector_sig_url: null };   // รหัสเปลี่ยน = ลายเซ็นเดิมไม่ใช่ของคนนี้แล้ว
+    let note = '';
+    if (code && (scanned || isMine)) {
+      const signer = await resolveEmployeeSigner(supabase, code);
+      const sig = isMine ? signatureOfPerson({ profileSig: signers.find(p => norm(p.full_name) === norm(fullName))?.signature_url, employeeSig: signer?.signatureUrl }) : signer?.signatureUrl;
+      sigPatch = { inspector_sig_url: sig || null, ...(signer?.name ? { inspector_name: signer.name } : {}) };
+      if (!sig) note = signer?.note || tr('คนนี้ยังไม่มีลายเซ็นในระบบ — ใบจะเว้นช่องให้เซ็นมือ');
+    } else if (code) {
+      note = tr('พิมพ์รหัสเอง = ไม่ดึงลายเซ็นมาแปะ (ลายเซ็นต้องเป็นของเจ้าตัว) — ให้ผู้ตรวจสแกนบัตรเอง หรือเซ็นมือบนใบพิมพ์');
+    }
     const { data, error } = await supabase.from('bbs_sheets')
-      .update({ inspector_code: code || null, updated_by_name: fullName || null })
+      .update({ inspector_code: code || null, ...sigPatch, updated_by_name: fullName || null })
       .eq('id', sh.id).select('id');
-    if (error || !data?.length) return toast.error('บันทึกรหัสพนักงานไม่สำเร็จ');
+    if (error || !data?.length) return toast.error(tr("บันทึกรหัสพนักงานไม่สำเร็จ"));
     // ต้องอัปเดต state ด้วย — ไม่งั้นลายเซ็นจากรหัสใหม่ไม่ถูกโหลด (ใบพิมพ์ใช้รหัสเก่า)
-    setSheet(s => (s && s.id === sh.id ? { ...s, inspector_code: code || null } : s));
+    setSheet(s => (s && s.id === sh.id ? { ...s, inspector_code: code || null, ...sigPatch } : s));
+    if (note) toast.info(note);
   };
+
+  /* ── วันไหน "ต้องสังเกต" (19/11 · ออดิท check sheet ข้อ 5) ──────────────────────────────
+     เดิมตัวหาร = วันที่ผ่านมา × คน ⇒ วันหยุด/วันที่ไลน์ไม่เดิน ถูกนับเป็น "ยังไม่กรอก" = กล่าวหาหน้างานผิด
+     ⇒ ตัดสินรายวันด้วย `checkDayState()` ของกลาง (utils/dailyCheckDay.js) เหมือน LPA/AM
+     · ไลน์เดินไหม = มีกะเปิดในครอบครัวไลน์ (BBS ไม่แยกกะ · คนทั้งครอบครัวอยู่ใบเดียว)
+     · อ่านตารางกะไม่ได้ = `unknown` **ห้ามแปลว่าไม่ได้ผลิต** (ไม่นับเป็นตัวหาร แล้วเขียนบนจอ) */
+  const [runs, setRuns] = useState(null);
+  const [calMap, setCalMap] = useState(null);
+  const famNamesKey = useMemo(
+    () => (lineObj ? getLineFamilyNames(lines, lineObj.name).join('|') : ''), [lines, lineObj]);
+  useEffect(() => { let alive = true; loadCompanyCalendar().then(m => { if (alive) setCalMap(m); }); return () => { alive = false; }; }, []);
+  useEffect(() => {
+    if (!famNamesKey) { setRuns(null); return; }
+    let alive = true;
+    setRuns(null);
+    loadRunDays({ lineNames: famNamesKey.split('|'), from: `${month}-01`, to: `${month}-${String(days).padStart(2, '0')}` })
+      .then(r => { if (alive) setRuns(r); });
+    return () => { alive = false; };
+  }, [famNamesKey, month, days]);
 
   /* ── สรุปเดือน (นับเฉพาะช่องที่มีข้อมูล — ไม่เดาช่องว่าง) ──
      🔴 ต้องมี "ตัวหาร" ด้วย (13/10 · กฎเดียวกับ utils/dailyCheckDay.js ข้อ 2):
@@ -425,78 +550,135 @@ export default function BbsCheck() {
     const today = getWorkDate();
     const elapsed = today.slice(0, 7) === month ? Math.min(days, Number(today.slice(8, 10)))
       : (month < today.slice(0, 7) ? days : 0);   // เดือนอนาคต = ยังไม่ถึงคิวเลย
-    s.due = elapsed * emps.length;
-    s.filled = s.ok + s.ng + s.fixed + s.na;
+    /* รายวัน → สถานะกลาง · วันหยุดใช้กติกาเดียวกับ LPA (ปฏิทินบริษัท · ไม่มีแถว = ส-อา หยุด) */
+    const daysWithCell = new Set(Object.values(cells).map(c => c.day));
+    const isOff = (ds) => {
+      const t = calMap?.get(ds);
+      if (t) return t !== 'working';
+      const dow = new Date(`${ds}T00:00:00Z`).getUTCDay();
+      return dow === 0 || dow === 6;
+    };
+    const dueDays = new Set();
+    s.offDays = 0; s.noRunDays = 0; s.unknownDays = 0;
+    for (let d = 1; d <= elapsed; d++) {
+      const ds = `${month}-${String(d).padStart(2, '0')}`;
+      const st = checkDayState({ hasResult: daysWithCell.has(d), isOff: isOff(ds), ran: ranOn(runs, ds) });
+      if (st === CHECK_DAY.done || st === CHECK_DAY.missed) dueDays.add(d);
+      else if (st === CHECK_DAY.off) s.offDays++;
+      else if (st === CHECK_DAY.no_run) s.noRunDays++;
+      else if (st === CHECK_DAY.unknown) s.unknownDays++;
+    }
+    s.due = dueDays.size * emps.length;
+    s.filled = Object.values(cells).filter(c => dueDays.has(c.day)).length;
     s.blank = Math.max(0, s.due - s.filled);
     s.elapsed = elapsed;
+    s.runsFailed = runs != null && runs.days == null;
     return s;
-  }, [cells, month, days, emps.length]);
+  }, [cells, month, days, emps.length, runs, calMap]);
 
   const doPrint = async () => {
-    if (!sheet) return toast.error('ยังไม่มีใบของเดือน/ไลน์นี้ — บันทึกอย่างน้อย 1 ช่องก่อน');
+    if (!sheet) return toast.error(tr("ยังไม่มีใบของเดือน/ไลน์นี้ — บันทึกอย่างน้อย 1 ช่องก่อน"));
     /* ✍️ ลายเซ็นผู้ตรวจ: โปรไฟล์ที่เลือก → ฐานพนักงานตามรหัส → เว้นช่องเซ็นมือ (resolve สดตอนกดพิมพ์)
        ระบุไม่ได้/ยังไม่มีลายเซ็น = บอกเหตุผลบนจอ ห้ามออกใบช่องว่างเงียบๆ */
     const signer = sheet.inspector_code ? await resolveEmployeeSigner(supabase, sheet.inspector_code) : null;
-    const sigUrl = signatureOfPerson({ profileSig: sheet.inspector_sig_url, employeeSig: signer?.signatureUrl });
-    if (!sigUrl) toast.info(signer?.note || 'ยังไม่ได้ระบุผู้ตรวจ (เลือกชื่อ หรือสแกน/พิมพ์รหัสพนักงาน) — ใบจะเว้นช่องลายเซ็นไว้ให้เซ็นมือ');
+    const sigUrl = sheet.inspector_sig_url || null;   // A6: ลายเซ็นที่บันทึกไว้เท่านั้น — ไม่ resolve จากรหัสที่พิมพ์ตอนพิมพ์ใบ
+    if (!sigUrl) toast.info(signer?.note || tr("ยังไม่ได้ระบุผู้ตรวจ (เลือกชื่อ หรือสแกน/พิมพ์รหัสพนักงาน) — ใบจะเว้นช่องลายเซ็นไว้ให้เซ็นมือ"));
+    /* ✍️ ช่องเซ็นตามสายเซ็น e-Workflow (25/11) · อ่านไม่ได้ = บอก แล้วพิมพ์ช่องเดิม (ห้ามพิมพ์ช่องว่างเหมือน "ยังไม่มีใครเซ็น") */
+    const so = lineObj ? await loadRoundSignoff(supabase, { subject: 'bbs', line: lineObj.name, date: `${month}-01` }) : null;
+    if (so?.error) toast.error(`${tr('อ่านลายเซ็นตามสายเซ็นไม่สำเร็จ — ใบจะใช้ช่องเซ็นเดิม')}: ${so.error}`);
     const ok = await printBbsSheet({
       sheet: { ...sheet, inspector_name: sheet.inspector_name || signer?.name || null, inspector_sig_url: sigUrl },
       days, employees: emps, cells, rowNotes, agreements, autoCount: autoAgreements.length,
+      signoff: so && !so.error ? so : null,
     });
-    if (!ok) toast.error('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้ก่อน');
+    if (!ok) toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต popup ของเว็บนี้ก่อน"));
   };
 
   const lbl = { fontSize: 11, color: 'var(--muted)', fontWeight: 700, display: 'block', marginBottom: 3 };
 
-  return (
-    <Page width="full">
-      <ReadOnlyNote show={!canRecord} role={role} what="บันทึกผลสังเกต BBS" permKey="bbs:record" />
-
-      {loadWarn && (
-        <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{loadWarn} — ตัวเลขบนหน้านี้อาจไม่ครบ</NoticeBar>
-      )}
-
-      {/* ── หัว + ปุ่มของใบ (UI-STANDARD 2026-09-24 — ใน /daily-checker หัวชื่อหน้าถูกซ่อนเอง เหลือปุ่ม) ── */}
-      <PageHeader title="สังเกตพฤติกรรมความปลอดภัย (BBS)" icon="🦺"
-        actions={<>
-          {/* ปุ่มตายตัว ≤2 (UI §6.35): [เติมจากผลตรวจ PPE] [พิมพ์/PDF] · ข้อตกลง → ⋯ */}
-          <OverflowMenu items={[{ key: 'agree', icon: '📋', label: 'ข้อตกลง', badge: agreements.length, onClick: () => setShowAgree(true) }]} />
-          {canRecord && (
-            <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length}>
-              {busy ? 'กำลังเติม…' : 'เติมจากผลตรวจ PPE'}
-            </button>
-          )}
-          <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>พิมพ์ / PDF</button>
-        </>} />
-
-      {/* ── แถบเลือกใบ ── ลำดับ: ไลน์ → เดือน → กะ */}
+  /* ── แถบเลือกใบ ── ลำดับ: ไลน์ → เดือน (ใช้ทั้งใบเดิมและใบตรวจแบบตาราง) */
+  const filterBar = (
       <FilterBar style={{ marginBottom: 12 }}>
-        <span className="filter-label">พื้นที่ / ไลน์</span>
+        <span className="filter-label">{tr('พื้นที่ / ไลน์')}</span>
         {/* <LineSelect valueKey="id"> — เก็บ line id เหมือนเดิม · scopedLines กรอง scope ไว้แล้ว (2026-09-07) */}
         <LineSelect lines={scopedLines} value={selLine} valueKey="id" placeholder={null} onChange={setSelLine} includeSupport />
-        <span className="filter-label">เดือน</span>
+        <span className="filter-label">{tr('เดือน')}</span>
         <input type="month" value={month} onChange={e => setMonth(e.target.value)} />
         {/* 🔴 ไม่มีปุ่มเลือกกะ — BBS ไม่แยกกะ (ดูหัวบล็อกไฟล์) ห้ามเติมกลับ */}
       </FilterBar>
+  );
+
+  /* 🧩 26/11 (คำสั่ง user "เริ่มตารางใหม่ 1 ธ.ค."): BBS = ใบตรวจแบบตารางของ e-Workflow
+     (ใบงาน `bbs_grid` · ตาราง wf_grid_* · สัญลักษณ์/หัวข้อ/สายเซ็นตั้งที่ /workflow-designer)
+     · 02/12 (Daily Checker มาตรฐาน รอบ 3): **ทุกเดือน** ใช้ตารางกลาง — ข้อมูล ส.ค.–พ.ย. ย้ายจาก bbs_* แล้ว (migration 20261202b)
+       ติ๊กมือ = วันนี้เท่านั้น (`todayOnly`) · ผู้ตรวจสแกนบัตรก่อนติ๊ก (`badgeScan`) · เติม PPE ย้อนได้ในเดือน
+     · ใบเดิมด้านล่าง (ตาราง bbs_*) ไม่มีทางเข้าแล้ว — เก็บไว้จนกว่าจะเคาะถอด */
+  if (isBbsGridMonth(month)) {
+    return (
+      <Page width="full">
+        <WfGridSheet defKey={BBS_GRID_KEY} lineObj={lineObj} lines={lines} month={month} filters={filterBar}
+          title={tr('สังเกตพฤติกรรมความปลอดภัย (BBS)')} icon="🦺" todayOnly badgeScan />
+      </Page>
+    );
+  }
+
+  return (
+    <Page width="full">
+      <ReadOnlyNote show={!canRecord} role={role} what={tr("บันทึกผลสังเกต BBS")} permKey="bbs:record" />
+
+      {canRecord && lineObj && !lineWrite.ok && (
+        <NoticeBar tone="warn" style={{ marginBottom: 12 }}>🔒 {writeBlockText(lineWrite, { what: `${tr("ใบ BBS ของไลน์")} ${lineObj.name}`, unit: lineObj.section || '' })}</NoticeBar>
+      )}
+      {loadWarn && (
+        <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{loadWarn} {tr('— ตัวเลขบนหน้านี้อาจไม่ครบ')}</NoticeBar>
+      )}
+
+      {/* ── หัว + ปุ่มของใบ (UI-STANDARD 2026-09-24 — ใน /daily-checker หัวชื่อหน้าถูกซ่อนเอง เหลือปุ่ม) ── */}
+      <PageHeader title={tr('สังเกตพฤติกรรมความปลอดภัย (BBS)')} icon="🦺"
+        actions={<>
+          {/* ปุ่มตายตัว ≤2 (UI §6.35): [เติมจากผลตรวจ PPE] [พิมพ์/PDF] · ข้อตกลง → ⋯ */}
+          <OverflowMenu items={[{ key: 'agree', icon: '📋', label: tr("ข้อตกลง"), badge: agreements.length, onClick: () => setShowAgree(true) }]} />
+          {canRecord && (
+            <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length}>
+              {busy ? tr('กำลังเติม…') : tr('เติมจากผลตรวจ PPE')}
+            </button>
+          )}
+          <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>{tr('พิมพ์ / PDF')}</button>
+        </>} />
+
+      {filterBar}
+
+      {/* ✍️ สายเซ็นของใบเดือนนี้ (e-Workflow · ตั้งผู้เซ็น/ความถี่ที่ /workflow-designer) — เซ็นบนใบนี้เลย ไม่ต้องออกใบแยก */}
+      <WfRoundPanel subject="bbs" line={lineObj?.name || ''} date={`${month}-01`}
+        hasData={sheet ? Object.keys(cells).length > 0 : false} openOnlyWithData
+        summary={`${emps.length} ${tr('คน')} · ${Object.values(cells).filter(c => c.mark === 'ng').length} ${tr('ช่องไม่ปลอดภัย')}`}
+        onChanged={() => setLockTick(x => x + 1)} />
+      {wfLock && (
+        <NoticeBar tone="info" icon="🔒" style={{ marginBottom: 12 }}>{tr('ใบ BBS เดือนนี้เซ็นแล้ว')} ({wfLock}) — {tr('แก้ไม่ได้จนกว่าผู้เซ็นจะตีกลับ/เพิกถอน')}</NoticeBar>
+      )}
 
       {/* ── ผู้ตรวจสอบ + ขอบเขตที่ระบบเติมได้ ── */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 12 }}>
-        <div style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <div>
-            <label style={lbl}>ผู้ตรวจสอบ (ลายเซ็น: โปรไฟล์ → ฐานพนักงาน)</label>
+            <label style={lbl}>{tr('ผู้ตรวจสอบ (ลายเซ็น: โปรไฟล์ → ฐานพนักงาน)')}</label>
             <SearchSelect disabled={!canRecord} value={signers.find(s => s.full_name === sheet?.inspector_name)?.id || ''}
-              placeholder="— เลือกผู้ตรวจสอบ (พิมพ์ค้นหา) —" style={{ width: 240 }} inputStyle={{ padding: '6px 30px 6px 8px', fontSize: 12.5 }}
+              placeholder={tr('— เลือกผู้ตรวจสอบ (พิมพ์ค้นหา) —')} style={{ width: 240 }} inputStyle={{ padding: '6px 30px 6px 8px', fontSize: 12.5 }}
               options={signers.map(s => ({ id: s.id, label: s.full_name }))} onChange={({ id }) => setInspector(id)} />
           </div>
           <div>
-            <label style={lbl}>รหัสพนักงาน (สแกนบัตร / พิมพ์)</label>
+            <label style={lbl}>{tr('รหัสพนักงาน (สแกนบัตร / พิมพ์)')}</label>
             {/* key = remount เมื่อระบบเติมรหัสให้ (input uncontrolled) · ยังพิมพ์แก้เองได้
                 เครื่องสแกนส่ง Enter ตามท้ายรหัสเสมอ ⇒ Enter = ยืนยันรหัส (blur) ไม่ใช่ submit อะไร
                 ผู้รับเหมาที่ไม่มีบัตร = พิมพ์รหัสเอง · ชื่อ/ลายเซ็นดึงจากฐานพนักงานตามรหัส (C1 · 03/11) */}
             <input key={`${sheet?.id || ''}|${sheet?.inspector_code || ''}`} defaultValue={sheet?.inspector_code || ''} disabled={!canRecord || !sheet}
               onBlur={e => setInspectorCode(e.target.value.trim())}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
-              placeholder="เช่น 61234"
+              onKeyDown={e => {
+                const r = codeBurstRef.current.feed({ key: e.key, t: e.timeStamp || performance.now(), target: e.currentTarget, value: e.currentTarget.value });
+                if (r.kind === 'scan') scannedCodeRef.current = normScanCode(e.currentTarget.value);
+                if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+              }}
+              placeholder={tr('เช่น 61234')}
               style={{ width: 110, padding: '6px 8px', fontSize: 12.5 }} />
             {codeSigner && codeSigner.state !== 'no_code' && (
               <div style={{ fontSize: 11, marginTop: 3, maxWidth: 220, lineHeight: 1.4,
@@ -507,11 +689,11 @@ export default function BbsCheck() {
             )}
           </div>
           <div style={{ textAlign: 'center' }}>
-            <label style={lbl}>ลายเซ็น</label>
+            <label style={lbl}>{tr('ลายเซ็น')}</label>
             {shownSig
-              ? <img src={shownSig} alt="ลายเซ็น" style={{ height: 34, background: '#fff', borderRadius: 4, padding: 2 }} />
+              ? <img src={shownSig} alt={tr("ลายเซ็น")} style={{ height: 34, background: '#fff', borderRadius: 4, padding: 2 }} />
               : <div style={{ fontSize: 11, color: 'var(--muted)', padding: '9px 0' }}>
-                  {signers.length ? 'ยังไม่เลือกผู้ตรวจ' : 'ยังไม่มีใครบันทึกลายเซ็นในโปรไฟล์'}
+                  {signers.length ? tr("ยังไม่เลือกผู้ตรวจ") : tr("ยังไม่มีใครบันทึกลายเซ็นในโปรไฟล์")}
                 </div>}
           </div>
         </div>
@@ -521,17 +703,16 @@ export default function BbsCheck() {
           background: 'var(--amber-dim)', border: '1px solid var(--amber)', borderRadius: 'var(--r-md)',
           padding: '8px 12px', fontSize: 12, lineHeight: 1.6, maxWidth: 420,
         }}>
-          <b>ระบบเติมให้ได้ {autoAgreements.length} ข้อ จากทั้งหมด {agreements.length} ข้อ</b>
-          {autoAgreements.length > 0 && <> (ข้อ {autoAgreements.map(a => a.seq).join(', ')} — มาจากการตรวจ PPE รายวัน)</>}
+          <b>{tr('ระบบเติมให้ได้')} {autoAgreements.length} {tr('ข้อ จากทั้งหมด')} {agreements.length} {tr('ข้อ')}</b>
+          {autoAgreements.length > 0 && <> {tr('(ข้อ')} {autoAgreements.map(a => a.seq).join(', ')} — {tr("มาจากการตรวจ PPE รายวัน")})</>}
           <div style={{ color: 'var(--text2)', marginTop: 2 }}>
-            ข้อที่เหลือต้องให้ผู้ตรวจสังเกตเองแล้วทาในตาราง · ระบบ<b>ไม่ทับ</b>ช่องที่กรอกเอง
-            และ<b>ไม่เติม</b>วันที่ไม่มีบันทึกเช็คชื่อ
+            {tr("ข้อที่เหลือต้องให้ผู้ตรวจสังเกตเองแล้วทาในตาราง · ระบบ")}<b>{tr('ไม่ทับ')}</b>{tr("ช่องที่กรอกเอง และ")}<b>{tr('ไม่เติม')}</b>{tr("วันที่ไม่มีบันทึกเช็คชื่อ")}
           </div>
           {/* ⚠️ ข้อความ 13 ข้อในไฟล์ Excel ต้นฉบับฝังเป็น OLE object แกะไม่ได้ → ต้องให้คนกรอกเอง
               ห้ามเดาข้อความ · แต่ต้องบอกว่ายังไม่ครบ ไม่งั้นคนคิดว่าระบบมีแค่นี้ */}
           {agreements.length < 13 && (
             <div style={{ color: 'var(--amber)', marginTop: 3, fontWeight: 700 }}>
-              ยังมีข้อตกลงแค่ {agreements.length} ข้อ — ใบจริงมี 13 ข้อ กด “ข้อตกลง” เพื่อเพิ่มให้ครบ
+              {tr("ยังมีข้อตกลงแค่")} {agreements.length} {tr("ข้อ — ใบจริงมี 13 ข้อ กด “ข้อตกลง” เพื่อเพิ่มให้ครบ")}
             </div>
           )}
         </div>
@@ -540,16 +721,16 @@ export default function BbsCheck() {
       {/* ── แปรง (เลือกสัญลักษณ์ แล้วคลิกช่องเพื่อทา) — desktop เท่านั้น (มือถือกดชิปในการ์ดตรงๆ) ── */}
       {canRecord && !isMobile && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>ทาช่องด้วย:</span>
+          <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr('ทาช่องด้วย:')}</span>
           {MARKS.map(m => {
             const on = brush === m.key;
             return (
-              <button key={m.key} onClick={() => setBrush(m.key)} title={m.label} style={{
+              <button key={m.key} onClick={() => setBrush(m.key)} title={tr(m.label)} style={{
                 padding: '6px 12px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
                 border: `1px solid ${on ? m.color : 'var(--border2)'}`,
                 background: on ? m.color : 'var(--bg3)', color: on ? '#fff' : 'var(--text2)',
               }}>
-                <b style={{ fontSize: 14 }}>{m.key === 'ng' ? brushSeq : m.glyph}</b> {m.label.split(' (')[0]}
+                <b style={{ fontSize: 14 }}>{m.key === 'ng' ? brushSeq : m.glyph}</b> {tr(m.label).split(' (')[0]}
               </button>
             );
           })}
@@ -558,19 +739,19 @@ export default function BbsCheck() {
               style={{ width: 240, padding: '6px 8px', fontSize: 12.5 }}>
               {agreements.length
                 ? agreements.map(a => <option key={a.seq} value={a.seq}>{a.seq}. {a.text}</option>)
-                : <option value={1}>1. (ยังไม่ได้บันทึกข้อตกลง)</option>}
+                : <option value={1}>{tr('1. (ยังไม่ได้บันทึกข้อตกลง)')}</option>}
             </select>
           )}
-          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>คลิกช่องเดิมซ้ำด้วยแปรงเดิม = ล้างช่อง</span>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr("คลิกช่องเดิมซ้ำด้วยแปรงเดิม = ล้างช่อง")}</span>
         </div>
       )}
 
       {/* ── ตาราง ── */}
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>กำลังโหลด...</div>
+        <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
       ) : !emps.length ? (
         <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
-          ไม่มีพนักงานในไลน์นี้ — ตรวจที่หน้าฐานข้อมูลพนักงานว่าผูก “ไลน์” ไว้แล้วหรือยัง
+          {tr("ไม่มีพนักงานในไลน์นี้ — ตรวจที่หน้าฐานข้อมูลพนักงานว่าผูก “ไลน์” ไว้แล้วหรือยัง")}
         </div>
       ) : isMobile ? (
         /* ── มือถือ: เลือกวัน → การ์ดต่อคน → กดชิป ── */
@@ -587,31 +768,31 @@ export default function BbsCheck() {
           return (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <button onClick={() => setSelDay(Math.max(1, day - 1))} disabled={day <= 1} style={navBtn} aria-label="วันก่อนหน้า">◀</button>
+                <button onClick={() => setSelDay(Math.max(1, day - 1))} disabled={day <= 1} style={navBtn} aria-label={tr('วันก่อนหน้า')}>◀</button>
                 <div style={{ flex: 1, textAlign: 'center' }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: dstr === today ? 'var(--accent)' : 'var(--text)' }}>
-                    วันที่ {day} {dstr === today && <span style={{ fontSize: 11, marginLeft: 4 }}>· วันนี้</span>}
+                    {tr("วันที่")} {day} {dstr === today && <span style={{ fontSize: 11, marginLeft: 4 }}>{tr('· วันนี้')}</span>}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>ทาแล้ว {done}/{emps.length} คน</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ทาแล้ว')} {done}/{emps.length} {tr('คน')}</div>
                 </div>
-                <button onClick={() => setSelDay(Math.min(days, day + 1))} disabled={day >= days} style={navBtn} aria-label="วันถัดไป">▶</button>
+                <button onClick={() => setSelDay(Math.min(days, day + 1))} disabled={day >= days} style={navBtn} aria-label={tr('วันถัดไป')}>▶</button>
               </div>
               {dstr !== today && today.startsWith(month) && (
-                <button onClick={() => setSelDay(Number(today.slice(8, 10)))} style={{ ...btn('var(--accent)'), width: '100%', minHeight: 40, marginBottom: 10 }}>ไปวันนี้</button>
+                <button onClick={() => setSelDay(Number(today.slice(8, 10)))} style={{ ...btn('var(--accent)'), width: '100%', minHeight: 40, marginBottom: 10 }}>{tr('ไปวันนี้')}</button>
               )}
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, alignContent: 'start' }}>
                 {emps.map((e, i) => {
                   const c = cells[cellKey(e.id, day)];
                   const picking = ngPick === e.id;
                   return (
-                    <div key={e.id} style={{ border: `1px solid ${c ? (markColor(c) + '66') : 'var(--border)'}`, borderRadius: 'var(--r-lg)', padding: '10px 12px', background: 'var(--card)' }}>
+                    <div key={e.id} style={{ border: `1px solid ${c ? (markColor(c) + '66') : 'var(--border)'}`, borderRadius: 'var(--r-lg)', padding: '10px 12px', background: 'var(--card-surf)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                         <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 18 }}>{i + 1}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                           <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
                             {e.employee_id_code}
-                            {c?.source === 'ppe' && <span style={{ marginLeft: 6, color: 'var(--green)' }}>เติมจากผลตรวจ PPE</span>}
+                            {c?.source === 'ppe' && <span style={{ marginLeft: 6, color: 'var(--green)' }}>{tr('เติมจากผลตรวจ PPE')}</span>}
                           </div>
                         </div>
                         <span style={{ minWidth: 40, height: 40, borderRadius: 'var(--r-md)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 900,
@@ -631,9 +812,9 @@ export default function BbsCheck() {
                       </div>
                       {picking && (
                         <div style={{ marginTop: 8, padding: 8, borderRadius: 'var(--r-md)', background: 'var(--red-dim)', border: '1px solid var(--red-line)' }}>
-                          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>ไม่เหมาะสม — ผิดข้อตกลงข้อไหน?</div>
+                          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>{tr('ไม่เหมาะสม — ผิดข้อตกลงข้อไหน?')}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                            {(agreements.length ? agreements : [{ seq: 1, text: '(ยังไม่ได้บันทึกข้อตกลง)' }]).map(a => (
+                            {(agreements.length ? agreements : [{ seq: 1, text: tr("(ยังไม่ได้บันทึกข้อตกลง)") }]).map(a => (
                               <button key={a.seq} title={a.text} onClick={() => { setNgPick(null); paint(e, day, 'ng', a.seq); }}
                                 style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--r-md)', fontSize: 15, fontWeight: 800, cursor: 'pointer',
                                   border: `2px solid ${c?.mark === 'ng' && c.agreement_seq === a.seq ? 'var(--red)' : 'var(--border2)'}`,
@@ -647,7 +828,7 @@ export default function BbsCheck() {
                   );
                 })}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>กดชิปเดิมซ้ำ = ล้างช่อง · หมายเหตุท้ายแถวและมุมมองทั้งเดือนดูได้บนจอใหญ่</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>{tr("กดชิปเดิมซ้ำ = ล้างช่อง · หมายเหตุท้ายแถวและมุมมองทั้งเดือนดูได้บนจอใหญ่")}</div>
             </div>
           );
         })()
@@ -657,11 +838,11 @@ export default function BbsCheck() {
           <table className="table-sticky" style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: 900 }}>
             <thead>
               <tr>
-                <th style={th(190, 'left')}>พนักงาน</th>
+                <th style={th(190, 'left')}>{tr('พนักงาน')}</th>
                 {Array.from({ length: days }, (_, i) => i + 1).map(d => (
                   <th key={d} style={{ ...th(26), color: `${month}-${String(d).padStart(2, '0')}` === today ? 'var(--accent)' : undefined }}>{d}</th>
                 ))}
-                <th style={th(150, 'left')}>หมายเหตุ</th>
+                <th style={th(150, 'left')}>{tr('หมายเหตุ')}</th>
               </tr>
             </thead>
             <tbody>
@@ -675,8 +856,8 @@ export default function BbsCheck() {
                     const c = cells[cellKey(e.id, d)];
                     return (
                       <td key={d} onClick={() => paint(e, d)}
-                        title={c ? `${MARK_BY_KEY[c.mark]?.label || c.mark}${c.agreement_seq ? ` (ข้อ ${c.agreement_seq})` : ''}`
-                          + `\n${c.source === 'ppe' ? 'เติมอัตโนมัติจากผลตรวจ PPE' : 'กรอกเอง'}${c.note ? `\n${c.note}` : ''}` : ''}
+                        title={c ? `${MARK_BY_KEY[c.mark]?.label || c.mark}${c.agreement_seq ? ` (${tr("ข้อ")} ${c.agreement_seq})` : ''}`
+                          + `\n${c.source === 'ppe' ? tr('เติมอัตโนมัติจากผลตรวจ PPE') : tr('กรอกเอง')}${c.note ? `\n${c.note}` : ''}` : ''}
                         style={{
                           ...td(), cursor: canRecord ? 'pointer' : 'default',
                           color: markColor(c), fontWeight: 700,
@@ -703,20 +884,27 @@ export default function BbsCheck() {
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12, alignItems: 'center' }}>
         {MARKS.map(m => (
           <span key={m.key} style={{ color: 'var(--text2)' }}>
-            <b style={{ color: m.color, fontSize: 14 }}>{m.key === 'ng' ? '1-13' : m.glyph}</b> {m.label}
+            <b style={{ color: m.color, fontSize: 14 }}>{m.key === 'ng' ? '1-13' : m.glyph}</b> {tr(m.label)}
           </span>
         ))}
         <span style={{ flex: 1 }} />
         <span role="status" style={{ color: 'var(--muted)' }}>
-          เดือนนี้: ✓ {stat.ok} · ไม่เหมาะสม {stat.ng} · ปรับแก้ {stat.fixed} · ไม่ได้ตรวจ {stat.na}
-          {' · '}เติมอัตโนมัติ {stat.auto} / กรอกเอง {stat.manual} ช่อง
+          {tr("เดือนนี้")}: ✓ {stat.ok} {tr('· ไม่เหมาะสม')} {stat.ng} {tr('· ปรับแก้')} {stat.fixed} {tr('· ไม่ได้ตรวจ')} {stat.na}
+          {' · '}{tr('เติมอัตโนมัติ')} {stat.auto} {tr('/ กรอกเอง')} {stat.manual} {tr("ช่อง")}
           {/* 🔴 ตัวหาร — ไม่มีแล้วบรรทัดนี้ตอบไม่ได้ว่ากรอกครบแค่ไหน (ดูเหตุผลที่ stat) */}
           {stat.due > 0 && (
             <>
-              {' · '}กรอกแล้ว <b style={{ color: 'var(--text)' }}>{stat.filled}</b>/{stat.due} ช่อง
-              {stat.blank > 0 && <> · <b style={{ color: 'var(--amber)' }}>ยังไม่กรอก {stat.blank}</b></>}
-              {' '}(ถึงวันที่ {stat.elapsed} · {emps.length} คน)
+              {' · '}{tr('กรอกแล้ว')} <b style={{ color: 'var(--text)' }}>{stat.filled}</b>/{stat.due} {tr("ช่อง")}
+              {stat.blank > 0 && <> · <b style={{ color: 'var(--amber)' }}>{tr('ยังไม่กรอก')} {stat.blank}</b></>}
+              {' '}{tr('(ถึงวันที่')} {stat.elapsed} · {emps.length} {tr("คน")})
             </>
+          )}
+          {/* 🔴 วันที่ไม่นับเป็นตัวหาร ต้องบอกบนจอ — ไม่บอก คนอ่านจะนึกว่าตัวหารหายไปเฉยๆ */}
+          {(stat.offDays > 0 || stat.noRunDays > 0) && (
+            <>{' · '}{tr('ไม่นับ')}{stat.offDays > 0 && <> {tr('วันหยุด')} {stat.offDays}</>}{stat.noRunDays > 0 && <> {tr('ไม่ได้ผลิต')} {stat.noRunDays}</>} {tr('วัน')}</>
+          )}
+          {stat.unknownDays > 0 && runs != null && (   /* ระหว่างโหลดตารางกะ ยังไม่ประกาศว่า "ไม่รู้" */
+            <b style={{ color: 'var(--amber)' }}>{' · '}❔ {tr('ไม่รู้ว่าไลน์เดินหรือไม่')} {stat.unknownDays} {tr('วัน')}{stat.runsFailed ? ` (${tr('อ่านตารางกะไม่สำเร็จ')})` : ''}</b>
           )}
         </span>
       </div>
@@ -763,13 +951,13 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
 
   const save = async () => {
     /* ด่านชั้น 2 — ข้อตกลง BBS เป็นของกลางทั้งโรงงาน ⇒ ด่าน = คีย์เดียวกับปุ่ม (QC audit §7.4 · 20/10) */
-    if (!canManage) { toast.error('แก้ข้อตกลงความปลอดภัยต้องมีสิทธิ์ bbs:manage'); return; }
+    if (!canManage) { toast.error(tr("แก้ข้อตกลงความปลอดภัยต้องมีสิทธิ์ bbs:manage")); return; }
     setSaving(true);
     try {
       const bad = rows.filter(r => !String(r.text || '').trim());
-      if (bad.length) { toast.error('มีข้อที่ยังไม่ได้พิมพ์ข้อความ'); return; }
+      if (bad.length) { toast.error(tr("มีข้อที่ยังไม่ได้พิมพ์ข้อความ")); return; }
       const seqs = rows.map(r => r.seq);
-      if (new Set(seqs).size !== seqs.length) { toast.error('เลขข้อซ้ำกัน'); return; }
+      if (new Set(seqs).size !== seqs.length) { toast.error(tr("เลขข้อซ้ำกัน")); return; }
 
       const up = rows.map(({ _new, ...r }) => ({
         ...(r.id ? { id: r.id } : {}),
@@ -783,8 +971,8 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
       if (error) {
         // 23505 = ชนกับ unique index ของเลขข้อ (bbs_agree_seq_uniq) — แปลเป็นภาษาคน
         toast.error(error.code === '23505'
-          ? 'เลขข้อซ้ำกับข้อที่มีอยู่แล้ว — เปลี่ยนเลขข้อแล้วบันทึกใหม่'
-          : `บันทึกไม่สำเร็จ: ${error.message}`);
+          ? tr("เลขข้อซ้ำกับข้อที่มีอยู่แล้ว — เปลี่ยนเลขข้อแล้วบันทึกใหม่")
+          : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
         return;
       }
 
@@ -794,31 +982,33 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
       if (gone.length) {
         /* นับแถวแบบ "ต้องครบทุกใบ" — ปิดไม่ครบแล้วขึ้น "บันทึกข้อตกลงแล้ว" + ปิดหน้าต่าง
            = ข้อที่เอาออกกลับมาโผล่ในใบ BBS รอบหน้า (กฎเขียน DB ข้อ 2) */
-        checkWriteRows(await supabase.from('bbs_agreements').update({ is_active: false })
-          .in('id', gone.map(g => g.id)).select('id'), 'ปิดข้อตกลงเดิม', { min: gone.length });
+        /* 🔴 ต้องอ่านผลที่คืนมา (19/11) — เดิมทิ้งผล ⇒ ปิดไม่ครบก็ยังขึ้น "บันทึกแล้ว" ต่อท้าย toast แดง
+           แล้วปิดหน้าต่าง · ไม่ครบ = ค้างหน้าต่างไว้ให้กดบันทึกซ้ำ (ข้อที่ upsert ไปแล้วซ้ำได้ไม่เสียหาย) */
+        const closed = checkWriteRows(await supabase.from('bbs_agreements').update({ is_active: false })
+          .in('id', gone.map(g => g.id)).select('id'), tr("ปิดข้อตกลงเดิม"), { min: gone.length });
+        if (!closed) return;
       }
-      toast.success('บันทึกข้อตกลงแล้ว');
+      toast.success(tr("บันทึกข้อตกลงแล้ว"));
       onClose();
     } finally { setSaving(false); }
   };
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(760px,96vw)', maxHeight: '88vh', overflow: 'auto', padding: 18 }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>ข้อตกลงด้านความปลอดภัยในการปฏิบัติงาน</h3>
+    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(760px,96vw)', maxHeight: '88vh', overflow: 'auto', padding: 18 }}>
+        <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>{tr('ข้อตกลงด้านความปลอดภัยในการปฏิบัติงาน')}</h3>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-          เลขข้อนี้คือตัวเลขที่พิมพ์ลงช่องในใบเมื่อพบพฤติกรรมไม่เหมาะสม ·
-          ข้อที่ผูกกับ “การตรวจ PPE” ระบบจะเติมช่องให้อัตโนมัติได้
+          {tr("เลขข้อนี้คือตัวเลขที่พิมพ์ลงช่องในใบเมื่อพบพฤติกรรมไม่เหมาะสม · ข้อที่ผูกกับ “การตรวจ PPE” ระบบจะเติมช่องให้อัตโนมัติได้")}
         </p>
 
         <ReadOnlyNote show={!canManage} role={role} compact
-          what="แก้ข้อตกลงด้านความปลอดภัย" permKey="bbs:manage" />
+          what={tr("แก้ข้อตกลงด้านความปลอดภัย")} permKey="bbs:manage" />
 
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
           <thead><tr>
-            <th style={{ ...th(46), textAlign: 'center' }}>ข้อ</th>
-            <th style={{ ...th(null, 'left'), paddingLeft: 6 }}>สิ่งที่ควรทำ</th>
-            <th style={{ ...th(210, 'left'), paddingLeft: 6 }}>เติมอัตโนมัติจาก</th>
+            <th style={{ ...th(46), textAlign: 'center' }}>{tr('ข้อ')}</th>
+            <th style={{ ...th(null, 'left'), paddingLeft: 6 }}>{tr('สิ่งที่ควรทำ')}</th>
+            <th style={{ ...th(210, 'left'), paddingLeft: 6 }}>{tr('เติมอัตโนมัติจาก')}</th>
             {canManage && <th style={th(40)} />}
           </tr></thead>
           <tbody>
@@ -832,19 +1022,19 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
                 <td style={{ ...td(), textAlign: 'left' }}>
                   <input value={r.text || ''} disabled={!canManage}
                     onChange={e => patch(i, { text: e.target.value })}
-                    placeholder="เช่น สวมใส่อุปกรณ์ป้องกันเสียงในพื้นที่กำหนด"
+                    placeholder={tr('เช่น สวมใส่อุปกรณ์ป้องกันเสียงในพื้นที่กำหนด')}
                     style={{ width: '100%', padding: '5px 7px', fontSize: 12.5 }} />
                 </td>
                 <td style={{ ...td(), textAlign: 'left' }}>
                   <select value={r.auto_source || ''} disabled={!canManage}
                     onChange={e => patch(i, { auto_source: e.target.value || null })}
                     style={{ width: '100%', padding: '5px 7px', fontSize: 12 }}>
-                    {AUTO_OPTS.map(o => <option key={o.v} value={o.v}>{o.t}</option>)}
+                    {AUTO_OPTS.map(o => <option key={o.v} value={o.v}>{tr(o.t)}</option>)}
                   </select>
                 </td>
                 {canManage && (
                   <td style={td()}>
-                    <DeleteButton onClick={() => setRows(rr => rr.filter((_, k) => k !== i))} title="เอาออก (ปิดใช้งาน — ใบเก่ายังอ่านออก)" />
+                    <DeleteButton onClick={() => setRows(rr => rr.filter((_, k) => k !== i))} title={tr('เอาออก (ปิดใช้งาน — ใบเก่ายังอ่านออก)')} />
                   </td>
                 )}
               </tr>
@@ -854,16 +1044,16 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
 
         {!rows.length && (
           <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: 12.5 }}>
-            ยังไม่มีข้อตกลง — กด “＋ เพิ่มข้อ” แล้วพิมพ์ตามใบของแผนก
+            {tr("ยังไม่มีข้อตกลง — กด “＋ เพิ่มข้อ” แล้วพิมพ์ตามใบของแผนก")}
           </div>
         )}
 
         <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-          {canManage && <button onClick={add} style={btn()}>＋ เพิ่มข้อ</button>}
-          <button onClick={onClose} style={btn()}>ปิด</button>
+          {canManage && <button onClick={add} style={btn()}>{tr('＋ เพิ่มข้อ')}</button>}
+          <button onClick={onClose} style={btn()}>{tr('ปิด')}</button>
           {canManage && (
             <button onClick={save} disabled={saving} style={btn('var(--accent)')}>
-              {saving ? 'กำลังบันทึก…' : 'บันทึก'}
+              {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
             </button>
           )}
         </div>

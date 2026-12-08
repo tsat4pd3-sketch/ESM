@@ -10,13 +10,25 @@
 
 | โมดูล | ไฟล์ |
 |---|---|
+| 🪜 แถบขั้นตอน StepFlow (ใบไหนใส่แล้ว/ไม่ใส่ + กฎ) | `step-flow.md` |
 | Adoption Outlook — 🔮 ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร (`/adoption-outlook` · 2026-08-13) | `docs/modules/adoption-outlook.md` |
+| Live Benefits — 📈 ประโยชน์จาก ESM นับสด: กระดาษที่ทดแทน (จากทะเบียน `doc_forms` · รายกะ/รายเดือน/รายเรื่อง) + เวลาที่ลด (`/live-benefits` · 2026-11-26) | `docs/modules/live-benefits.md` |
+| ♻️ กิจกรรม 5S (`/activity-5s` · act02) — แผนตรวจช่วงวันที่ · Issue · ปัญหามาตรฐาน · อบรมพนักงานใหม่ · สิทธิ์ตามทีม | `docs/modules/activity-5s.md` |
+| 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
+| 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08 · ยกจากเว็บ TSAT4 Activity 2026-11-29) | `docs/modules/activity-cfo.md` |
+| 💰 กิจกรรม 100P & CR (`/activity-100p` · act01 · 2026-12-06) — โปรเจค TSAT-P4 / CR ภายใน · ยอดลดรายเดือน · Import/Export ไฟล์สรุป 3 ชีท · Dashboard สรุป | `docs/modules/activity-100p.md` |
+| 🛡️ กิจกรรม KYT (`/activity-kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
+| 💡 กิจกรรม Kaizen (`/activity-kaizen` · act05 · 2026-12-06) — ฟอร์ม FM-QSM-039 (รูปก่อน/หลัง 16:9) · พนักงานประจำ 1 เรื่อง/คน/ปี · ผจก.ต้นสังกัดประเมิน (เกรด ก1/ก2/ข + รางวัล · เลขทะเบียนอัตโนมัติ) · Dashboard % ร่วมรายแผนก | `docs/modules/activity-kaizen.md` |
+| 👥 กิจกรรม QCC (`/activity-qcc` · act06 · 2026-12-06) — โครงการกลุ่ม 1 กลุ่ม 1 เรื่อง · ฟอร์ม FM-QMR-022…031 (แผน PDCA 11 ขั้น · หัวข้อปัญหา · สำรวจ+พาเรโต · ก้างปลา · 5W1H · ก่อน/หลัง · มาตรฐาน · ค่าใช้จ่าย/คืนทุน · สรุปผล) · ร่าง → ส่ง → คณะกรรมการ QCC พิจารณา | `docs/modules/activity-qcc.md` |
+| 💬 AskBot — แชทถามข้อมูลในระบบ (ปุ่มลอยขวาล่าง · ขั้นที่ 1 ยังไม่มี AI · 2026-11-19) | `docs/modules/askbot.md` |
 | 🔗 Audit AM↔PM ทั้งโปรเจค — 2 ระบบ AM ไม่ sync · null due = "ปกติ" · ลำดับแก้ 3 รอบ (2026-10-08 · ยังไม่แก้) | `docs/modules/am-pm-linkage-audit.md` |
+| 📘 WI การใช้โปรแกรม — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ช่องเซ็นผ่าน e-Workflow `wi_doc` (`/wi-builder` · 2026-12-01) | `docs/modules/wi-builder.md` |
 | 🦺 BBS — สังเกตพฤติกรรมความปลอดภัย (Behavior-Based Safety · paperless · 2026-08-21) | `docs/modules/bbs-safety.md` |
 | 🌳 ชั้น BOM ที่แก้ได้ + ผูกขั้นตอน (PFC/OP) — `/products` แท็บ BOM (2026-09-16) | `docs/modules/bom-levels.md` |
 | ด่านใน `npm run build` — ที่มาของแต่ละด่าน + เคสจริงที่ทำให้ต้องมี | `docs/modules/build-gates.md` |
 | รีด CLAUDE.md ให้มีที่ว่าง (2026-09-30) — ย้ายอะไรไปไหน | `docs/modules/claude-md-slim.md` |
 | 🔗 ลูปปิด 8D → PFMEA / PFC / Control Plan (2026-08-17 · คำสั่ง user) | `docs/modules/closed-loop-8d-pfmea.md` |
+| 📘 8D ตามเกณฑ์ Ford G8D — สรุป deck "How to write an 8D" + เทียบระบบ + ช่องว่าง (2026-11-19 · วิเคราะห์ ยังไม่ลงมือ) | `docs/modules/8d-ford-g8d-reference.md` |
 | ⏱ ทบทวน Cycle Time — "ระบบเสนอ วิศวกรตัดสิน" | `docs/modules/ct-review.md` |
 | Daily Report — ไลน์ผสมหลาย process (welding + metal forming ในไลน์เดียว · 2026-07-22) | `docs/modules/daily-report-mixed-process.md` |
 | Daily Report — ออเดอร์ manual สำหรับไลน์ไม่มี kanban card (2026-07-12) | `docs/modules/daily-report.md` |
@@ -25,8 +37,12 @@
 | หลักฐาน/ตัวเลขเบื้องหลัง "กฎเหล็กการเขียน DB จาก client" | `docs/modules/db-write-rules.md` |
 | 🔗 สายธารความต้องการ (Demand Flow) — `/flow-tower` (audit + หน้าจริง · 2026-08-19) | `docs/modules/demand-flow-tower.md` |
 | Deploy | `docs/modules/deploy.md` |
+| 🖥️ สเปค server บริษัทที่ต้องขอ (รองรับ 10 ปี · ใบขอสำหรับยื่น IT · 2026-11-23) | `docs/modules/onprem-server-sizing.md` |
 | 🏷️ แยก frontend ของ New Model (2 เว็บจากโค้ดชุดเดียว · edition) | `docs/modules/nm-frontend-split.md` |
+| 🏢 ระบบ ESM ชุดที่ 2 บน INET (2 ฐาน Main/DR · ของเดิมห้ามแตะ · 18/11 · 2 ฐาน 04/12) | `docs/modules/inet-migration.md` |
+| 🏭 ระบบกรุ๊ป (multi-plant) บน INET — สวิตช์ `IS_GROUP` · migration `inet/migrations/group` · 5 ขั้น (07/12) | `docs/modules/group-platform.md` |
 | 💼 RFQ / เสนอราคา — Marketing (Q-neX เฟส 1 · `/rfq` · 2026-10-30) | `docs/modules/mkt-rfq.md` |
+| 🧩 e-Workflow — ใบงานที่ user สร้างเอง (`/workflows` · `/workflow-designer` · เฟส 1 2026-11-13) | `docs/modules/e-workflow.md` |
 | 🚨 ระบบล่ม 21/10 (ช่องต่อฐานข้อมูลเต็ม) + กฎ "ถอยเมื่อ 503" | `docs/modules/conn-outage-2026-10-21.md` |
 | Dashboard ส่วนงาน — 📋 `/dept-dashboard` (2026-08-06) | `docs/modules/dept-dashboard-tv.md` |
 | DIE MAINTENANCE — Layout & สถานะแม่พิมพ์ (2026-08-19) | `docs/modules/die-maintenance.md` |
@@ -49,6 +65,7 @@
 | Kanban Auto-Calc — คำนวณ kanban จาก forecast (แท็บ 🎴 คำนวณ Kanban ใน /planner-sales · 2026-07-16..17) | `docs/modules/kanban-auto-calc.md` |
 | Logistic — Planner & Sales / Delivery / Rundown Stock (2026-07-10..11) | `docs/modules/logistic-planner-sales.md` |
 | Layer Process Audit — LPA paperless (2026-07-20) | `docs/modules/lpa-audit.md` |
+| 🗂️ ออดิท Check Sheet แบบเอกสาร — LPA · Poka-Yoke · BBS · PPE (มาตรฐานร่วม + ผลออดิท · 2026-11-19) | `docs/modules/check-sheet-audit.md` |
 | 🧑‍🤝‍🧑 Manpower Control Board — ผังกำลังคน · ผัง LAYOUT · ป้าย 4M (`/manpower-board` · 2026-10-06) | `docs/modules/manpower-board.md` |
 | 📉 Monitoring Boards — `/monitoring` (2026-10-02) | `docs/modules/monitoring-boards.md` |
 | Morning Meeting — ประชุมแถวเช้า (2026-07-13) | `docs/modules/morning-meeting.md` |
@@ -68,6 +85,7 @@
 | PE Core Tools — Process Flow / PFMEA / Control Plan (2026-08-13) | `docs/modules/pe-core-tools.md` |
 | 🔐 Audit — "เข้าหน้าได้ ≠ แก้ของหน่วยงานอื่นได้" (2026-10-15 · คำสั่ง user) | `docs/modules/permission-scope-audit.md` |
 | PM Coordination — แผนประสานงาน PM ข้ามวัน (MTN แจ้ง Production · 2026-07-23) | `docs/modules/pm-coordination.md` |
+| 🔗 อุปกรณ์ตัวเดียวหลายแผนก — ตัวตนใช้ร่วม · มุมมองแยก (รูป/หัวเครื่อง/ปุ่มลบ · 2026-11-26) | `docs/modules/equipment-shared-identity.md` |
 | 🔧 ศูนย์ PM — แท็บตรวจ PM + ตั้งค่าจุดตรวจ (ปุ่มบันทึกตรวจไม่ครบ · คัดลอกแผน PM ข้ามเครื่อง · 2026-10-07) | `docs/modules/pm-hub-check-setup.md` |
 | PM Predictive & Planner Sync — เห็นวัน PM ล่วงหน้า + buffer (2026-07-16) · 🧭 3 ระดับ Preventive→Predictive→Prescriptive (2026-09-23) | `docs/modules/pm-predictive-planner-sync.md` |
 | กระบวนการผลิต (process types) — master data-driven (2026-07-23) | `docs/modules/process-types.md` |
@@ -77,6 +95,7 @@
 | 📦 อัพเดทโปรแกรม — `/program-update` (2026-10-01 · คำสั่ง user) | `docs/modules/program-update.md` |
 | 🌐 ปุ่มสลับ ไทย/English — ชั้นภาษาโครงหลัก `tr()` (2026-11-02 · คำสั่ง user) | `docs/modules/i18n.md` |
 | 🦺 ข้อกำหนด PPE รายหน่วยงาน (4 ชั้น) + ผลตรวจรายคน (`/ppe-setup` · 2026-11-10 · คำสั่ง user) | `docs/modules/ppe-requirements.md` |
+| 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร — ต้นทาง · รหัสลับต่อต้นทาง · สุขภาพการส่ง · gen flow (`/integrations` · 2026-11-11) | `docs/modules/integration-hub.md` |
 | QA Inspection — setup → ใบตรวจ (ปิดช่องว่าง 2026-08-04) | `docs/modules/qa-inspection.md` |
 | ประวัติผล QC Audit (ตรวจ+แก้แล้ว — บันทึกกัน regress) | `docs/modules/qc-audit-history.md` |
 | QR / บาร์โค้ดอุปกรณ์ — สแกนเลือกเครื่อง/จิ๊ก/สินค้า (2026-08-03 · คำสั่ง user) | `docs/modules/qr-equipment-scan.md` |
@@ -88,6 +107,7 @@
 | 🖥️ ออดิท "บัญชีกลาง (shared account) ต้องได้แค่ view" — 2026-10-13 | `docs/modules/shared-account-audit.md` |
 | 📋 รายการจุดที่ "บัญชีกลาง" ยังลบ/แก้ได้ — ให้ user ไล่ติ๊กว่าจะปิดอันไหน (2026-10-13) | `docs/modules/shared-account-risk-list.md` |
 | Shift Logic / OT — เวลากะ · OT วันหยุด · มาตรา 75 (ย้ายจาก CLAUDE.md 2026-09-23) | `docs/modules/shift-ot.md` |
+| 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ตัดตาม CC · ใบจองล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage (`/store-usage` · 2026-12-04) | `docs/modules/store-usage.md` |
 | คลังอะไหล่ (Spare Part Master) — FM-JIG-009 + Rank ตาม WI-JIG-010 (2026-08-05) | `docs/modules/spare-part-master.md` |
 | 🔍 Audit ก่อน deploy — แยกช่าง/สายสนับสนุน (`staff_kind` 3 กลุ่ม · 14/10) | `docs/modules/staff-kind-audit-14-10.md` |
 | Storage & รูปภาพ (กติกาสำคัญ — 2026-07-09) | `docs/modules/storage-images.md` |
@@ -109,3 +129,6 @@
 - `doc-forms.md` — ขั้นตอน register เอกสาร export เข้าทะเบียน `/doc-forms`
 - `employee-identity.md` — สร้างตัวตนพนักงานเข้าฐาน (`/register` + โมดัลใน `/add-user`) · กฎ `newEmployeeRow()` · กับดัก `staff_kind` default เงียบ
 - `qa-inspector-scopes.md` — QC ประจำไลน์ (`qa_inspector_scopes`) · แยก 3 แกน สังกัด/เห็น/ตรวจให้หน่วยไหน · กฎ `src/utils/qaScope.js`
+- `ux-laws-audit.md` — ผล audit กฎ UX 6 ข้อ (Closure · Figure-ground · Banner blindness · Parkinson · Connectedness · Choice overload) + ผลวัด modal ของจริง 225 ตัว (13/11/2026)
+- `equipment-spc.md` — 📈 SPC อุปกรณ์: ค่าตัวเลขจากใบ AM/PM + ค่าชิม · สูตรกลาง `utils/spcCalc.js` (26/11)
+- `safety-device-check.md` — 🛡️ ธง Safety device รายหัวข้อตรวจ AM/PM (`jig_checkpoints.is_safety_device`) · ติ๊กที่ PM Setup · ป้ายในใบตรวจ/ประวัติ (08/12)

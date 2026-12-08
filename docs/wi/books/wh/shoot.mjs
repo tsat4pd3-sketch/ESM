@@ -2,13 +2,13 @@ import { createRequire } from 'module'; const require = createRequire(import.met
 import fs from 'fs';
 const OUT=process.argv[2]; const SPEC=JSON.parse(fs.readFileSync(process.argv[3]));
 const only = process.argv[4] ? process.argv[4].split(',') : null;
-const EXE='/opt/pw-browsers/chromium'; const b=await chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {}); const pg=await b.newPage({viewport:{width:1600,height:1000}});
+const EXE='/opt/pw-browsers/chromium'; const b=await chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {}); const pg=await b.newPage({viewport:{width:1600,height:1000}, timezoneId:'Asia/Bangkok'});   // เวลาโรงงาน — เครื่องถ่ายเป็น UTC: ก่อน 08:00 UTC วันงานเลื่อนถอยหลัง การ์ดเลยเวลาทั้งจอ
 const res = fs.existsSync(OUT+'/boxes.json') ? JSON.parse(fs.readFileSync(OUT+'/boxes.json')) : {};
 async function dismiss(){ for(let i=0;i<20;i++){const x=pg.getByRole('button',{name:/รับทราบ/}).first(); if(!(await x.count()))break; await x.click().catch(()=>{}); await pg.waitForTimeout(100);} }
 let LOOSE=false;
 async function findVisible(label){
   let EX=false; if (label.startsWith('=')){ EX=true; label=label.slice(1); }   // '=' นำหน้า = ชื่อปุ่มตรงตัว (เช่น "เพิ่ม order" ไม่ใช่ "เพิ่ม order ด่วน")
-  for (const loc of [pg.getByRole('button',{name:label,exact:EX}), pg.getByRole('menuitem',{name:label,exact:EX}), pg.getByText(label,{exact:EX})]) {
+  for (const loc of [pg.getByRole('button',{name:label,exact:EX}), pg.getByRole('menuitem',{name:label,exact:EX}), pg.getByText(label,{exact:EX}), pg.getByLabel(label,{exact:EX})]) {   // getByLabel = ช่อง select ที่มี aria-label (เช่น ช่วงย้อนหลัง)
     const n = await loc.count();
     for (let i=0;i<Math.min(n,30);i++){ const bb = await loc.nth(i).boundingBox().catch(()=>null);
       if (!(bb && bb.width>0 && bb.y>=0 && bb.y+bb.height<=1000 && bb.x>=0 && bb.x<1600)) continue;

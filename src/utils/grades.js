@@ -40,7 +40,6 @@ export async function loadGrades(force = false) {
 /** อ่านแบบ sync หลัง loadGrades() แล้ว */
 export const gradesSync = () => _rows || [];
 export const gradeRow   = (code) => gradesSync().find(g => g.code === code) || null;
-export const gradeLabel = (code) => (code ? `${code}${gradeRow(code) ? ` · ${gradeRow(code).label_th}` : ''}` : '');
 
 /**
  * ลำดับของเกรด — **มาก = สูงกว่า**

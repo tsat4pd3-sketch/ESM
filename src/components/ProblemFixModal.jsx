@@ -19,11 +19,12 @@ import useColumnHistory from '../utils/useColumnHistory';
 /* 📕 ทะเบียน QRs ↔ WI การซ่อม (WI-PD3-069 §6) — กติกาการจับคู่อยู่ใน util กลาง (pure + มีเทส) */
 import { matchRepairWi } from '../utils/repairWi';
 
+import { tr, dateLocale } from '../utils/i18n';
 const TABLE = { downtime: 'downtime_logs', defect: 'defect_logs' };
 const TYPE_COL = { downtime: 'downtime_type_id', defect: 'defect_type_id' };
 
 const txt = v => String(v || '').trim();
-const dmy = iso => (iso ? new Date(iso).toLocaleDateString('th-TH', { day: '2-digit', month: 'short' }) : '');
+const dmy = iso => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: '2-digit', month: 'short' }) : '');
 
 export default function ProblemFixModal({ kind, row, title, actorName, onClose, onSaved }) {
   const [fix, setFix]         = useState(row?.fix_action || '');
@@ -105,12 +106,12 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
     setSaving(false);
     if (error) {
       toast.error(error.code === '42703'
-        ? 'ยังบันทึกไม่ได้ — ต้อง apply migration 20260819_problem_fix_followup ก่อน (แจ้ง admin)'
-        : `บันทึกไม่สำเร็จ: ${error.message}`);
+        ? tr("ยังบันทึกไม่ได้ — ต้อง apply migration 20260819_problem_fix_followup ก่อน (แจ้ง admin)")
+        : `${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
       return;
     }
-    if (!data?.length) { toast.error('บันทึกไม่สำเร็จ — ไม่พบรายการนี้แล้ว (อาจถูกลบไป)'); return; }
-    toast.success('บันทึกวิธีแก้ไขแล้ว');
+    if (!data?.length) { toast.error(tr("บันทึกไม่สำเร็จ — ไม่พบรายการนี้แล้ว (อาจถูกลบไป)")); return; }
+    toast.success(tr("บันทึกวิธีแก้ไขแล้ว"));
     onSaved?.();
     onClose?.();
   }, [kind, row, fix, fixBy, res, resBy, onClose, onSaved]);
@@ -125,18 +126,18 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
   return (
     <div className="overlay" style={{ zIndex: 2200 }} /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */>
       <div onClick={e => e.stopPropagation()} style={{
-        background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
+        background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
         padding: 20, width: 'min(96vw, 620px)', maxHeight: '90vh', overflowY: 'auto',
       }}>
         <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginBottom: 3 }}>
-          วิธีแก้ไข &amp; ผลตรวจติดตาม
+          {tr("วิธีแก้ไข & ผลตรวจติดตาม")}
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{title}</div>
 
         {/* ── วิธีแก้ไข ── */}
-        <label style={lbl}>วิธีการแก้ไข</label>
+        <label style={lbl}>{tr('วิธีการแก้ไข')}</label>
         <textarea value={fix} onChange={e => setFix(e.target.value)} style={ta}
-          placeholder="แก้ยังไง เปลี่ยนอะไร ปรับค่าอะไร — เขียนให้กะถัดไปอ่านแล้วทำตามได้" />
+          placeholder={tr('แก้ยังไง เปลี่ยนอะไร ปรับค่าอะไร — เขียนให้กะถัดไปอ่านแล้วทำตามได้')} />
 
         {/* 📕 WI การซ่อมที่ขึ้นทะเบียน (WI-PD3-069 §6) — ขึ้นก่อน "เคยแก้มาก่อน"
             เพราะเป็น **ข้อกำหนด** ไม่ใช่ประสบการณ์: ของที่ซ่อมได้ต้องซ่อมตาม WI เล่มที่กำหนด
@@ -144,20 +145,20 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
         {wiHits.length > 0 && (
           <div style={{ marginTop: 8, marginBottom: 4 }}>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 5 }}>
-              อาการ/พาร์ทนี้มี <b style={{ color: 'var(--text)' }}>WI การซ่อม</b> ขึ้นทะเบียนไว้ (WI-PD3-069 §6) — ซ่อมแล้วอ้างเล่มนี้
+              {tr("อาการ/พาร์ทนี้มี")} <b style={{ color: 'var(--text)' }}>{tr('WI การซ่อม')}</b> {tr("ขึ้นทะเบียนไว้ (WI-PD3-069 §6) — ซ่อมแล้วอ้างเล่มนี้")}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {wiHits.map(w => (
                 <button key={w.code} type="button"
-                  onClick={() => setFix(v => (txt(v) ? `${v.replace(/\s+$/, '')} · ` : '') + `ซ่อมตาม ${w.wi_no}`)}
-                  title={`${w.code} — ${w.symptom}\n${w.wi_no}${w.why === 'symptom' ? '\n\n(จับคู่จากคำในอาการ — ตรวจว่าตรงเล่มก่อนใช้)' : ''}`}
+                  onClick={() => setFix(v => (txt(v) ? `${v.replace(/\s+$/, '')} · ` : '') + `${tr("ซ่อมตาม")} ${w.wi_no}`)}
+                  title={`${w.code} — ${w.symptom}\n${w.wi_no}${w.why === 'symptom' ? tr("\n\n(จับคู่จากคำในอาการ — ตรวจว่าตรงเล่มก่อนใช้)") : ''}`}
                   style={{ maxWidth: 280, textAlign: 'left', fontSize: 11.5, lineHeight: 1.35,
                     padding: '5px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer', color: 'var(--text)',
                     background: w.why === 'code' ? 'rgba(168,85,247,0.14)' : 'var(--bg2)',
                     border: `1px solid ${w.why === 'code' ? 'rgba(168,85,247,0.45)' : 'var(--border2)'}` }}>
                   <span style={{ display: 'block', fontWeight: 800, fontFamily: 'monospace' }}>{w.wi_no}</span>
                   <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    {w.code} · {w.symptom} · {w.why === 'code' ? 'ตรงเลขพาร์ท' : 'ตรงคำอาการ'}
+                    {w.code} · {w.symptom} · {w.why === 'code' ? tr("ตรงเลขพาร์ท") : tr("ตรงคำอาการ")}
                   </span>
                 </button>
               ))}
@@ -168,7 +169,7 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
         {past.length > 0 && (
           <div style={{ marginTop: 8, marginBottom: 4 }}>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 5 }}>
-              เคยแก้ปัญหาชนิดนี้มาก่อน — กดเพื่อใช้ข้อความเดิม
+              {tr("เคยแก้ปัญหาชนิดนี้มาก่อน — กดเพื่อใช้ข้อความเดิม")}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {past.map(p => (
@@ -196,36 +197,36 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
         )}
 
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>ผู้แก้ไข</span>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ผู้แก้ไข')}</span>
           {/* 2026-09-07 เลือกจาก profiles+employees ผ่าน <PersonSelect> (ผู้แก้มักเป็นช่าง/พนักงาน) — เก็บชื่อ snapshot (ตาราง DR) */}
-          <PersonSelect value={fixBy} source="both" history={fixByHist} placeholder="ชื่อผู้แก้ไข" style={{ width: 260 }} inputStyle={inp}
+          <PersonSelect value={fixBy} source="both" history={fixByHist} placeholder={tr('ชื่อผู้แก้ไข')} style={{ width: 260 }} inputStyle={inp}
             onChange={({ name }) => setFixBy(name)} />
         </div>
 
         {/* ── ผลตรวจติดตาม ── */}
         <div style={{ borderTop: '1px solid var(--border)', margin: '16px 0 12px' }} />
-        <label style={lbl}>ผลการตรวจติดตามการแก้ไข</label>
+        <label style={lbl}>{tr('ผลการตรวจติดตามการแก้ไข')}</label>
         <textarea value={res} onChange={e => setRes(e.target.value)} style={ta}
-          placeholder="แก้แล้วหายจริงไหม ตามดูแล้วผลเป็นยังไง — ลงทีหลังได้ ไม่ต้องกรอกพร้อมวิธีแก้" />
+          placeholder={tr('แก้แล้วหายจริงไหม ตามดูแล้วผลเป็นยังไง — ลงทีหลังได้ ไม่ต้องกรอกพร้อมวิธีแก้')} />
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>ผู้ตรวจติดตาม</span>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ผู้ตรวจติดตาม')}</span>
           {/* 2026-09-07 <PersonSelect> — default ผู้ใช้ปัจจุบันเหมือนเดิม */}
-          <PersonSelect value={resBy} source="both" history={followHist} placeholder="ชื่อผู้ตรวจติดตาม" style={{ width: 260 }} inputStyle={inp}
+          <PersonSelect value={resBy} source="both" history={followHist} placeholder={tr('ชื่อผู้ตรวจติดตาม')} style={{ width: 260 }} inputStyle={inp}
             onChange={({ name }) => setResBy(name)} />
         </div>
 
         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 14, lineHeight: 1.5 }}>
-          ข้อความนี้จะถูกเติมลงใบรายงานปัญหาการผลิตให้อัตโนมัติ — ไม่ต้องปริ้นมาเขียนมือ
+          {tr("ข้อความนี้จะถูกเติมลงใบรายงานปัญหาการผลิตให้อัตโนมัติ — ไม่ต้องปริ้นมาเขียนมือ")}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button onClick={onClose} style={{
             padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
-            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>ยกเลิก</button>
+            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
           <button onClick={save} disabled={saving} style={{
             padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: '#f59e0b',
             color: '#fff', fontSize: 13, fontWeight: 700, cursor: saving ? 'default' : 'pointer',
-            opacity: saving ? 0.6 : 1 }}>{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
+            opacity: saving ? 0.6 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
         </div>
       </div>
     </div>

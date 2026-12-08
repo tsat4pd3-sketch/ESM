@@ -32,6 +32,10 @@
  *  🔴 เปลี่ยนที่นี่ที่เดียว ห้ามพิมพ์ 'STORE' ซ้ำในหน้า */
 export const RECEIPT_LINE = 'STORE';
 
+/** 🔴 19/11 (คำสั่ง user "ตัดเต็มและติดลบ") — จ่ายจาก STORE หักเต็มเสมอ แม้ยอดในระบบไม่พอ
+ *  ข้อความนี้ถูกจดลงใบขอเติม (`stock_txn_note`) แล้วจอฝั่งผลิตจับคำนี้ไปเตือน — ใช้ค่าคงที่ตัวนี้ทั้ง 2 ฝั่ง */
+export const STORE_NEG_NOTE = 'STORE ยอดในระบบไม่พอ — หักเต็มแล้วติดลบ รอลงรับเข้า STORE หักล้าง';
+
 const n = (v) => Number(v) || 0;
 const txt = (v) => String(v ?? '').trim();
 
@@ -69,7 +73,7 @@ export function destSummary(slips = []) {
  * @param {string} [a.storageLocation]  รหัสคลัง SAP ของ RECEIPT_LINE (null ได้ — ห้ามเดา)
  * @returns {Array} rows พร้อม insert (ว่าง = ไม่มีของให้รับ)
  */
-export function buildReceiptRows({ matNo, partName, slips = [], supplier, workDate, by, storageLocation }) {
+export function buildReceiptRows({ matNo, partName, slips = [], supplier, workDate, by, storageLocation, diff = null }) {
   const qty = slips.reduce((s, r) => s + n(r?.qty), 0);
   if (!(qty > 0)) return [];
   const where = destSummary(slips);
@@ -84,7 +88,33 @@ export function buildReceiptRows({ matNo, partName, slips = [], supplier, workDa
        และเป็นร่องรอยว่ายอดก้อนนี้มาจากใบซื้อกี่ใบ */
     note: `รับของซื้อเข้าคลัง · รวม ${slips.length} ใบ${supplier ? ` · ${supplier}` : ''}`
         + (where ? ` · ไลน์ที่รอของ: ${where}` : ''),
+    /* 04/12 ยอดไม่ตรง (ของซื้อมาไม่ครบ) — หลักฐานว่าใบสั่งเท่าไร นับได้เท่าไร เพราะอะไร */
+    ...(diff ? { note: `รับของซื้อเข้าคลัง · รวม ${slips.length} ใบ${supplier ? ` · ${supplier}` : ''}`
+        + (where ? ` · ไลน์ที่รอของ: ${where}` : '')
+        + ` · ยอดไม่ตรง: ใบสั่ง ${n(diff.expected).toLocaleString()} นับได้ ${n(diff.counted).toLocaleString()}`
+        + (txt(diff.reason) ? ` · เหตุผล: ${txt(diff.reason)}` : '') } : {}),
     created_by: txt(by) || 'สโตร์',
     ...(storageLocation ? { storage_location: storageLocation } : {}),
   }];
+}
+
+/**
+ * 📥 04/12 (คำสั่ง user "งานเข้ามาไม่เต็มจำนวน แต่แก้ยอดไม่ได้ — ทำเหมือนรอรับเข้า") — ปันยอดที่นับได้จริงลงใบซื้อแบบ FIFO
+ * ใบเก่าสุดได้ก่อน · ใบที่ยอดตัดผ่านกลาง = แตก: ส่วนที่มาแล้วรับเข้า · ส่วนที่ขาด = ใบใหม่ "รอของเข้า" (ซัพพลายเออร์ส่งตาม)
+ * ใบหลังจากนั้นไม่ถูกแตะ (ยังรอของเข้าเหมือนเดิม) · ฝั่งเขียน DB = `PurchaseBulkModal`
+ * @param {Array} slips  ใบเรียงเก่าสุดก่อน (ต้องมี id, qty)
+ * @param {number} counted  ยอดที่นับได้จริง (0 < counted < ยอดรวม)
+ * @returns {{ full: Array, split: null|{ slip, take, rest }, untouched: Array }}
+ */
+export function allocatePurchaseCount(slips = [], counted) {
+  let left = n(counted);
+  const full = []; const untouched = []; let split = null;
+  for (const s of slips) {
+    const q = n(s?.qty);
+    if (left <= 0) { untouched.push(s); continue; }
+    if (q <= left) { full.push(s); left -= q; continue; }
+    split = { slip: s, take: left, rest: q - left };
+    left = 0;
+  }
+  return { full, split, untouched };
 }
