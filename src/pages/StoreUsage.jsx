@@ -32,7 +32,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import { getWorkDate } from '../utils/workDate';
 import { tr } from '../utils/i18n';
 import {
-  STOCK_STATUS_META, DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus,
+  STOCK_STATUS_META, DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
 } from '../utils/storeUsage';
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
 import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
@@ -317,10 +317,12 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
   const [budgetIn, setBudgetIn] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [paste, setPaste] = useState(null);     // null = ปิด · string = ข้อความที่วางจาก Excel
+  const [zeroRest, setZeroRest] = useState(true);
 
   useEffect(() => {
     let alive = true;
-    setBk(undefined); setLines([]); setEdits({}); setErr('');
+    setBk(undefined); setLines([]); setEdits({}); setErr(''); setPaste(null);
     if (!cc || !month) { setBk(null); return () => { alive = false; }; }
     (async () => {
       const b = await supabase.from('su_bookings').select('*').eq('cost_center', cc).eq('month', month).maybeSingle();
@@ -355,6 +357,27 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
   const bs = budgetState(total, budget);
   const late = bk?.status === 'draft' && isLateBooking(month, workDate);
   const setE = (id, k, v) => setEdits(x => ({ ...x, [id]: { ...x[id], [k]: v } }));
+  /* 📋 วางจาก Excel (08/12) — แผนกก๊อปคอลัมน์ MAT + จำนวน มาวาง (แบบหน้าจอง SAP) · ผลวาง = แก้ร่างในจอ ยังไม่เขียน DB จนกด "บันทึกร่าง" */
+  const pasted = useMemo(() => (paste ? parseUsagePaste(paste, view.map(v => v.it.mat_no).filter(Boolean)) : null), [paste, view]);
+  const restCount = pasted ? view.filter(v => !pasted.qty.has(v.it.mat_no) && Number(v.qty) > 0).length : 0;
+  const applyPaste = () => {
+    if (!pasted?.qty.size) { toast.error(tr('ไม่พบรายการที่ตรงกับใบนี้ในข้อความที่วาง')); return; }
+    setEdits(x => {
+      const nx = { ...x };
+      for (const v of view) {
+        const q = pasted.qty.get(v.it.mat_no);
+        if (q != null) nx[v.id] = { ...nx[v.id], qty: String(q) };
+        else if (zeroRest && Number(v.qty) > 0) nx[v.id] = { ...nx[v.id], qty: '0' };
+      }
+      return nx;
+    });
+    toast.success(`${tr('ใส่จำนวนจาก Excel แล้ว')} ${pasted.qty.size} ${tr('รายการ — ตรวจแล้วกด บันทึกร่าง')}`);
+    setPaste(null);
+  };
+  const onQtyPaste = (e) => {   // วางหลายช่อง/หลายแถวลงช่องจำนวน = เปิดแผงวางให้เอง
+    const t = e.clipboardData?.getData('text') || '';
+    if (/[\t\n]/.test(t.trim())) { e.preventDefault(); setPaste(t); }
+  };
 
   const create = async () => {
     if (!stock?.length) { toast.error(tr('CC นี้ยังไม่มีรายการในสต็อก — ให้สโตร์นำเข้าไฟล์ก่อน')); return; }
@@ -461,6 +484,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                   </span>
                 )}
                 <span style={{ flex: 1 }} />
+                {editable && <button className="pg-btn" disabled={busy} onClick={() => setPaste(p => (p == null ? '' : null))} aria-expanded={paste != null}>{tr('วางจาก Excel')}</button>}
                 {editable && <button className="pg-btn" disabled={busy || !Object.keys(edits).length} onClick={() => save()}>{tr('บันทึกร่าง')}</button>}
                 {editable && <button className="pg-btn primary" disabled={busy} onClick={submit}>{tr('ส่งเข้าสายเซ็น')}</button>}
               </div>
@@ -470,6 +494,31 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                 </div>
               )}
             </div>
+            {editable && paste != null && (
+              <div style={{ ...card, display: 'grid', gap: 8 }}>
+                <div style={{ fontSize: 13 }}><b>{tr('วางรายการจาก Excel')}</b> — {tr('ก๊อปแถวจาก Excel ที่มีคอลัมน์ MAT และจำนวน (แบบหน้าจอง SAP) แล้ววางในช่องนี้ · คอลัมน์อื่นปนมาได้ · ระบบหยิบตัวเลขแรกหลังช่อง MAT เป็นจำนวน')}</div>
+                <textarea autoFocus value={paste} onChange={e => setPaste(e.target.value)} rows={6}
+                  placeholder={tr('เช่น  10001234 ⇥ ถุงมือ ⇥ 120 ⇥ PC')}
+                  style={{ ...inp, width: '100%', height: 'auto', minHeight: 120, fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre', resize: 'vertical' }} />
+                {pasted && paste.trim() && (
+                  <div style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+                    <div><Chip tone="good">{tr('ตรงกับใบ')} {pasted.qty.size} {tr('รายการ')}</Chip>
+                      {pasted.skipped > 0 && <span style={{ marginLeft: 8, color: 'var(--muted)' }}>{tr('ข้ามหัวตาราง/บรรทัดไม่มีตัวเลข')} {pasted.skipped} {tr('แถว')}</span>}</div>
+                    {pasted.unknown.length > 0 && <div style={{ color: toneVar('bad') }}>{tr('MAT ไม่อยู่ในรายการของ CC นี้')} {pasted.unknown.length} {tr('แถว (ไม่ใส่)')}: {pasted.unknown.slice(0, 8).map(u => `${tr('แถว')} ${u.line} ${u.mat}`).join(' · ')}{pasted.unknown.length > 8 ? ' …' : ''} — {tr('ให้สโตร์เพิ่มเข้าทะเบียน CC ก่อน')}</div>}
+                    {pasted.bad.length > 0 && <div style={{ color: toneVar('bad') }}>{tr('จำนวนอ่านไม่ได้/ติดลบ')} {pasted.bad.length} {tr('แถว (ไม่ใส่)')}: {pasted.bad.slice(0, 8).map(b => `${tr('แถว')} ${b.line} ${b.mat}`).join(' · ')}</div>}
+                    {pasted.dup.length > 0 && <div style={{ color: toneVar('warn') }}>{tr('MAT ซ้ำในที่วาง — รวมจำนวนให้แล้ว')}: {pasted.dup.slice(0, 8).join(', ')}</div>}
+                  </div>
+                )}
+                <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input type="checkbox" checked={zeroRest} onChange={e => setZeroRest(e.target.checked)} />
+                  {tr('รายการที่ไม่อยู่ในที่วาง ตั้งจำนวนเป็น 0')}{pasted && restCount > 0 ? ` (${restCount} ${tr('รายการที่ตอนนี้มีจำนวน')})` : ''}
+                </label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="pg-btn primary" disabled={!pasted?.qty.size} onClick={applyPaste}>{tr('ใส่จำนวนลงใบ')}</button>
+                  <button className="pg-btn" onClick={() => setPaste(null)}>{tr('ยกเลิก')}</button>
+                </div>
+              </div>
+            )}
             <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
@@ -487,7 +536,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                       <td style={num}>{fmt(v.max)}</td><td style={num}>{fmt(v.min)}</td><td style={num}>{fmt(v.onHand)}</td>
                       <td style={td}>{editable ? <input style={{ ...inp, width: 100 }} value={v.use_note} onChange={e => setE(v.id, 'use_note', e.target.value)} /> : (v.use_note || '—')}</td>
                       <td style={num}>
-                        {editable ? <input style={{ ...inp, width: 80, textAlign: 'right' }} type="number" min="0" value={v.qty} onChange={e => setE(v.id, 'qty', e.target.value)} /> : fmt(v.qty)}
+                        {editable ? <input style={{ ...inp, width: 80, textAlign: 'right' }} type="number" min="0" value={v.qty} onChange={e => setE(v.id, 'qty', e.target.value)} onPaste={onQtyPaste} /> : fmt(v.qty)}
                         {editable && v.sug != null && Number(v.qty) !== v.sug && (
                           <div><button className="pg-btn" style={{ height: 24, padding: '0 8px', fontSize: 11, marginTop: 3 }} onClick={() => setE(v.id, 'qty', String(v.sug))}>{tr('เสนอ')} {fmt(v.sug)}</button></div>)}
                       </td>

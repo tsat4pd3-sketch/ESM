@@ -166,3 +166,39 @@ export function canEditMinMax({ isStore, rights, legacyOk }) {
   if (rights?.hasAdmins) return false;
   return !!legacyOk;
 }
+
+/* ══ 📋 วางรายการจาก Excel ลงใบจอง (08/12 · user: "เจ้าหน้าที่แต่ละแผนกมี Excel ก๊อปมาวางเลย" — แบบหน้า Create Reservation ของ SAP) ══
+   รับข้อความที่ก๊อปจาก Excel (คั่น Tab · แถวละ 1 รายการ) — คอลัมน์ไม่ต้องตรงตำแหน่ง:
+   หา MAT ที่อยู่ในใบ (`known`) ช่องแรกของแถว · จำนวน = ช่องตัวเลขแรก *หลัง* ช่อง MAT (ข้ามคำอธิบาย · Plnt/SLoc อยู่หลังจำนวนแบบ SAP)
+   🔴 ห้ามทิ้งเงียบ: MAT ที่ไม่อยู่ในใบ → `unknown` · จำนวนอ่านไม่ได้/ติดลบ → `bad` · MAT ซ้ำในที่วาง → รวมจำนวน + `dup`
+   · แถวไม่มีตัวเลขเลย (หัวตาราง/บรรทัดว่าง) → `skipped` (นับให้จอเขียน) */
+export const normMat = (v) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '').replace(/^0+(?=.)/, '');
+const numOf = (v) => {
+  const t = String(v ?? '').trim().replace(/,/g, '');
+  return t !== '' && /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+};
+export function parseUsagePaste(text, known) {
+  const keyOf = new Map();
+  for (const m of known || []) { const k = normMat(m); if (k && !keyOf.has(k)) keyOf.set(k, m); }
+  const qty = new Map(); const seen = new Map();
+  const unknown = []; const bad = []; const dup = new Set(); let skipped = 0;
+  const lines = String(text ?? '').replace(/\r/g, '').split('\n');
+  lines.forEach((raw, i) => {
+    const cells = raw.split('\t').map(c => c.trim());
+    const line = i + 1;
+    if (!cells.some(Boolean)) return;
+    const mi = cells.findIndex(c => c && keyOf.has(normMat(c)));
+    if (mi < 0) {
+      if (!cells.some(c => numOf(c) != null)) { skipped += 1; return; }   // หัวตาราง/ข้อความล้วน
+      unknown.push({ line, mat: cells.find(Boolean) });
+      return;
+    }
+    const mat = keyOf.get(normMat(cells[mi]));
+    const q = cells.slice(mi + 1).map(numOf).find(n => n != null);
+    if (q == null || q < 0) { bad.push({ line, mat, raw: raw.trim() }); return; }
+    if (seen.has(mat)) dup.add(mat);
+    seen.set(mat, true);
+    qty.set(mat, (qty.get(mat) || 0) + q);
+  });
+  return { qty, unknown, bad, dup: [...dup], skipped };
+}
