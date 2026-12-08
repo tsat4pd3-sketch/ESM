@@ -45,7 +45,7 @@ export default function useProd800({ lineName, from, to }) {
     if (e1) { setGot({ key: k, error: `โหลดกะผลิตไม่ได้: ${e1.message}` }); return; }
     const all = sess || [];
     const openN = all.filter(s => s.status === 'open').length;
-    if (openN) notes.push(`กะที่ยังเปิด ${openN} กะ ยังไม่อยู่ในรายงาน — ดูที่ Line Monitor OEE`);
+    /* 08/12 user ตัดคำเตือน "กะที่ยังเปิด…" ออก — รายงานนับเฉพาะกะที่ปิดแล้ว (กะสดดูที่ Line Monitor OEE) · openN ยังส่งออกไปให้จออ่านได้ */
     const sessions = all.filter(s => s.status !== 'open');
     const ids = all.map(s => s.id);
 

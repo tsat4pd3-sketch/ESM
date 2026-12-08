@@ -15,7 +15,7 @@ import { stamp } from '../activity5s/sections';
 import { labelOf } from './labels.js';
 import OeeLinePanel from './oeeLinePanel';
 import StdOeePanel, { StdOeeControls } from './stdOeePanel';
-import { BreakdownPanel, DieChangePanel, ProdSummaryPanel, SummaryOverallPanel } from './prod800Panel';
+import { BreakdownPanel, DieChangePanel, ProdSummaryPanel, RangeControls, SummaryOverallPanel } from './prod800Panel';
 import ProdTrendPanel from './prodTrendPanel';
 import { ACTION_STATUS, SITE_STATUS, actionSummary, checkAction, isOverdue, kpiJudge, latestKpi, pinState, projectIcon, toneOf } from './sites.js';
 
@@ -142,6 +142,8 @@ export default function SiteBoard({ site, projectName, actions, kpis, canEdit, t
         <div style={{ flex: 1 }} />
         {/* 07/12 user: วัน/กะของ Line Monitor ขึ้นมาอยู่ข้าง dropdown (ประหยัดพื้นที่) · มุมมอง = dropdown (เดิมปุ่มเรียง 8 ปุ่ม) */}
         {view === 'oee' && <StdOeeControls />}
+        {/* 08/12 user: ช่วงวันที่ของรายงานย้ายขึ้นมาข้าง dropdown เหมือนวัน/กะของ Line Monitor */}
+        {['summary', 'dies', 'breakdown', 'overall'].includes(view) && <RangeControls />}
         <select value={view} onChange={e => setView(e.target.value)} aria-label={tr('มุมมอง')}
           style={{ width: 'auto', minWidth: 220, padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--accent)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 14, fontWeight: 700 }}>
           {views.map(v => <option key={v.value} value={v.value}>{tr(v.label)}</option>)}

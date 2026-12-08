@@ -8,7 +8,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import SearchInput from '../../components/SearchInput';
 import { tr } from '../../utils/i18n';
 import { fmtDate } from '../../utils/dateFormat';
 import { addDaysStr, getWorkDate } from '../../utils/workDate';
@@ -17,6 +16,7 @@ import { chartAnim } from '../../utils/motion';
 import { csvText, downloadCsvDoc } from '../../utils/csvDoc';
 import { loadDocForms } from '../../utils/docForms';
 import useProd800, { MAX_DAYS } from './useProd800';
+import { useSmfExport, useSmfQuery } from './smfTools';
 import { dieChangeSummary, filterRows, LOSS_TABS, lossTabCounts, lossTables, stdNote, summaryTotals, typeChips } from './prod800.js';
 import { pctTone } from './stdOee.js';
 
@@ -41,18 +41,23 @@ function useRange() {
   return { from, to, today, setFrom: (v) => set('from', v), setTo: (v) => set('to', v) };
 }
 
-function RangeBar({ rg, children, lineName }) {
+/** ช่วงวันที่ (ผูก URL) — 08/12 user ย้ายขึ้นหัวบอร์ดข้าง dropdown มุมมอง (siteBoard) แบบเดียวกับวัน/กะของ Line Monitor */
+export function RangeControls() {
+  const rg = useRange();
   return (
-    <div style={{ ...panel, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px' }}>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }} title={`${tr('สูงสุด')} ${MAX_DAYS} ${tr('วัน')}`}>
       <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('Start date')}</span>
       <input type="date" value={rg.from} max={rg.to} onChange={e => rg.setFrom(e.target.value)} aria-label={tr('วันเริ่ม')} style={inp} />
       <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('End date')}</span>
       <input type="date" value={rg.to} max={rg.today} onChange={e => rg.setTo(e.target.value)} aria-label={tr('วันสิ้นสุด')} style={inp} />
-      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{lineName} · {tr('สูงสุด')} {MAX_DAYS} {tr('วัน')}</span>
-      <div style={{ flex: 1 }} />
-      {children}
     </div>
   );
+}
+
+/** แถบเสริมใต้หัว (สรุปสั้น/ลิงก์) — ไม่มีของ = ไม่วาด · วันที่อยู่หัวบอร์ดแล้ว */
+function InfoBar({ children }) {
+  if (!children) return null;
+  return <div style={{ ...panel, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px' }}>{children}</div>;
 }
 
 function Status({ d }) {
@@ -71,7 +76,7 @@ const Pct = ({ v, target }) => <span style={{ fontWeight: 700, color: toneVar(pc
 export function ProdSummaryPanel({ site }) {
   const rg = useRange();
   const d = useProd800({ lineName: site.line_name, from: rg.from, to: rg.to });
-  const [q, setQ] = useState('');
+  const q = useSmfQuery();   // 🔍 ปุ่มมาตรฐานบนหัวเพจ (08/12)
   const rows = useMemo(() => filterRows(d?.rows || [], q), [d, q]);
   const tot = useMemo(() => summaryTotals(rows), [rows]);
 
@@ -85,15 +90,13 @@ export function ProdSummaryPanel({ site }) {
     downloadCsvDoc('csv_smf_prod_summary', `production-summary_${site.line_name}_${d?.range?.from || rg.from}_${d?.range?.to || rg.to}.csv`, csvText(headers, body));
   };
 
+  useSmfExport(exportCsv, { label: 'Export CSV', disabled: !rows.length });   // 📤 ปุ่มมาตรฐานบนหัวเพจ (08/12)
+
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
   const cols = ['ลำดับ', 'วันที่', 'กะ', 'SAP No.', 'Part Name', 'Part No', 'Customer', 'C.T. (sec)', 'เวลาเริ่มผลิต', 'เวลาสิ้นสุดผลิต', 'เวลาทั้งหมด', 'เวลารับภาระงาน',
     'จำนวนชิ้นงานผลิตทั้งหมด', 'จำนวนชิ้นงานดี', 'จำนวนชิ้นงานเสีย', 'เวลาที่สูญเสียในแผน', 'เวลาที่สูญเสียนอกแผน', '%A', '%P', '%Q', '%OEE'];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <RangeBar rg={rg} lineName={site.line_name}>
-        <SearchInput value={q} onChange={setQ} placeholder={tr('ค้น SAP No / Part No / ชื่อ')} grow={false} />
-        <button className="pg-btn" onClick={exportCsv} disabled={!rows.length}>⬇ {tr('Export CSV')}</button>
-      </RangeBar>
       <Status d={d} />
       {d && !d.error && (
         <div style={panel}>
@@ -174,12 +177,12 @@ export function DieChangePanel({ site }) {
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <RangeBar rg={rg} lineName={site.line_name}>
+      <InfoBar>
         <span style={{ fontSize: 12, color: 'var(--text2)' }}>
           {sum.n} {tr('ครั้ง')} · {tr('เฉลี่ย')} {fmt(sum.avgActual, 1)} {tr('นาที/ครั้ง')}
           {sum.known > 0 && <> · <span style={{ color: sum.over ? 'var(--red)' : 'var(--green)', fontWeight: 700 }}>{tr('เกินมาตรฐาน')} {sum.over}/{sum.known}</span></>}
         </span>
-      </RangeBar>
+      </InfoBar>
       <Status d={d} />
       {d && !d.error && (
         <>
@@ -281,12 +284,14 @@ export function BreakdownPanel({ site }) {
     downloadCsvDoc('csv_smf_breakdown', `breakdown_${site.line_name}_${d?.range?.from || rg.from}_${d?.range?.to || rg.to}.csv`, csvText(headers, body));
   };
 
+  useSmfExport(exportCsv, { label: 'Export CSV', disabled: !rows.length });   // 📤 ปุ่มมาตรฐานบนหัวเพจ (08/12)
+
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <RangeBar rg={rg} lineName={site.line_name}>
+      <InfoBar>
         <Link className="pg-btn" to="/daily-report">＋ {tr('บันทึก Downtime (Daily Report)')}</Link>
-      </RangeBar>
+      </InfoBar>
       <Status d={d} />
       {d && !d.error && (
         <>
@@ -314,8 +319,6 @@ export function BreakdownPanel({ site }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
               <span style={head}>Breakdown list</span>
               <span style={{ fontSize: 12, color: 'var(--text2)' }}>{rows.length} {tr('ใบ')} · {fmt(totalMin)} {tr('นาที')}</span>
-              <div style={{ flex: 1 }} />
-              <button className="pg-btn" onClick={exportCsv} disabled={!rows.length}>⬇ Export</button>
             </div>
             {!rows.length ? <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr('ไม่มี downtime ในช่วง/กลุ่มที่เลือก')}</div> : (
               <div style={{ overflow: 'auto', maxHeight: 520 }}>
@@ -385,7 +388,7 @@ function LossTable({ title, data }) {
 export function SummaryOverallPanel({ site }) {
   const rg = useRange();
   const d = useProd800({ lineName: site.line_name, from: rg.from, to: rg.to });
-  const [q, setQ] = useState('');
+  const q = useSmfQuery();   // 🔍 ปุ่มมาตรฐานบนหัวเพจ (08/12)
   const src = useMemo(() => {
     const s = String(q || '').trim().toUpperCase();
     const list = d?.breakdownClosed || [];
@@ -403,9 +406,6 @@ export function SummaryOverallPanel({ site }) {
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <RangeBar rg={rg} lineName={site.line_name}>
-        <SearchInput value={q} onChange={setQ} placeholder={tr('SAP No / Part No')} grow={false} />
-      </RangeBar>
       <Status d={d} />
       {d && !d.error && (
         <>

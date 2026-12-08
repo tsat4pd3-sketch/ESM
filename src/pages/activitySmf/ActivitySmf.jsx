@@ -32,6 +32,7 @@ import LayoutSetting from './layoutSetting';
 import LineCalendarSetting from './lineCalendarSetting';
 import { SmfBreakdownSetting, SmfDefectSetting } from './smfMasters';
 import useEditSmf from './useEditSmf';
+import { SmfToolsCtx } from './smfTools';
 import usePlanSetting from '../../utils/usePlanSetting';
 
 const THIS_YEAR = new Date().getFullYear();
@@ -57,6 +58,8 @@ export default function ActivitySmf() {
 
   const [year, setYear] = useState(THIS_YEAR);
   const [q, setQ] = useState('');
+  const [panelExport, setPanelExport] = useState(null);   // ปุ่ม Export ที่แผงในบอร์ดจุดลงทะเบียน (smfTools · 08/12)
+  const toolsCtx = useMemo(() => ({ q, setExport: setPanelExport }), [q]);
   const [tick, setTick] = useState(0);
   const askedRefresh = useRef(false);
   const reload = useCallback(() => setTick(t => t + 1), []);
@@ -193,7 +196,8 @@ export default function ActivitySmf() {
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด · ปุ่มจาง = บอกเหตุผลที่ title */
-  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : (tab === 'dashboard' && sec === 'layout') || layoutSetSec || panelSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: reload }] : [
+  const tools = planSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : tab === 'edit' ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...ed.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : (tab === 'dashboard' && sec === 'layout') || layoutSetSec || panelSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: reload },
+    ...(tab === 'dashboard' && sec === 'layout' && panelExport ? [{ key: 'export', label: panelExport.label, onClick: panelExport.run, disabled: panelExport.disabled, why: panelExport.why }] : [])] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && canEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : 'ไม่มีสิทธิ์แก้ Smart Factory' },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && canEdit && current), why: !canEdit ? 'ไม่มีสิทธิ์แก้ Smart Factory' : 'คลิกเลือกแถวในตารางก่อน' },
@@ -207,7 +211,7 @@ export default function ActivitySmf() {
       {/* 🔍 ช่องค้นหาซ่อน — ปุ่ม 🔍 บน Tool Bar พิมพ์ลงช่องนี้ (data-tool-search · แบบเดียวกับ 5S) */}
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       <div data-activity-card="1" style={tab === 'dashboard' || planSec || layoutSetSec ? { display: 'flex', flexDirection: 'column', gap: 12 } : card}>
-        {tab === 'dashboard' && sec === 'layout' && <SmfLayout year={year} yearPick={yearPick} tick={tick} projects={opts.projects} canEdit={canEdit} reload={reload} />}
+        {tab === 'dashboard' && sec === 'layout' && <SmfToolsCtx.Provider value={toolsCtx}><SmfLayout year={year} yearPick={yearPick} tick={tick} projects={opts.projects} canEdit={canEdit} reload={reload} /></SmfToolsCtx.Provider>}
         {tab === 'dashboard' && sec && sec !== 'layout' && !planSec && <DashboardSmf sec={sec} year={year} yearPick={yearPick} tick={tick} q={q} onLoaded={doneRefresh} />}
 
         {panelSec === 'defect' && <SmfDefectSetting key={tick} />}
