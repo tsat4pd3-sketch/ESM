@@ -78,7 +78,7 @@ import MatLabel from '../components/MatLabel';
 import PlannedLotQueue from '../components/PlannedLotQueue';
 import { scopeMatRows } from '../utils/matScope';
 import { notifyEvent } from '../utils/notifyEvent';
-import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert, dtIsQaRelated, suspectDefectPrefill } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
+import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert, dtIsQaRelated, suspectDefectPrefill, qaTypeChangeNeedsReason, QA_TYPE_CHANGE_EVENT } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
 import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays } from '../utils/staleSessions';
 import { prevSessionOfLine, carryDowntimesTo, nextOpenSessionOfLine } from '../lib/downtimeCarry';
 import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
@@ -410,6 +410,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
      เปลี่ยนประเภท DT / เปิดฟอร์มใหม่ = กลับไปกรองตามทะเบียน */
   const [dtTypeAll, setDtTypeAll] = useState(false);
   useEffect(() => { setDtTypeAll(false); }, [showDT, dtForm.downtime_type_id]);
+  /* 🔒 เหตุผลที่เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" (08/12) — ล้างทุกครั้งที่เปิด/สลับรายการ ห้ามค้างไปใบอื่น */
+  const [dtQaChangeNote, setDtQaChangeNote] = useState('');
+  useEffect(() => { setDtQaChangeNote(''); }, [showDT, dtForm.id]);
   /* 🔨 ทะเบียนชุดแม่พิมพ์ + แม่พิมพ์รายตัว→ชุด — โหลดตอนเปิดฟอร์ม Downtime เท่านั้น (เล็ก: ~92 + ~264 แถว)
      ใช้ขึ้น "แม่พิมพ์ของงานที่กำลังผลิต" บนสุดของลิสต์ (utils/dieCandidates.js · 08/11)
      โหลดไม่ได้ = เขียนบนจอ (ลิสต์ยังใช้ได้ตามเดิม แค่ไม่มีกลุ่มบน) ห้ามเงียบ */
@@ -1534,6 +1537,17 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       toast.error(tr("ดาวไทม์ประเภทนี้ต้องรอ QA ปล่อยก่อนปิด — แจ้ง QA ให้กดปล่อยที่หน้า Quality Control (แท็บดาวไทม์รอ QA ปล่อย) หรือส่งต่อกะถัดไปตอนปิดกะ"));
       return;
     }
+    /* 🔒 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" ได้ แต่ต้องพิมพ์เหตุผล + แจ้ง QA (08/12 · คำตัดสิน user ข้อ 3 แบบ ข)
+       ตัดสินที่ `qaTypeChangeNeedsReason()` · ด่านจริง = trigger DR `fn_dt_qa_hold` ('DT_QA_TYPE_CHANGE') */
+    const dtOrigRow = dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null;
+    const qaTypeChange = qaTypeChangeNeedsReason({
+      orig: dtOrigRow, newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+    });
+    const qaChangeNote = dtQaChangeNote.trim();
+    if (qaTypeChange && !qaChangeNote) {
+      toast.error(tr("รายการนี้รอ QA ปล่อยอยู่ — เปลี่ยนเป็นประเภทอื่นต้องพิมพ์เหตุผล (ระบบจะแจ้ง QA)"));
+      return;
+    }
 
     if (!canScan) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime (ต้องมี daily_report:record)")); return; }
 
@@ -1548,6 +1562,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       machine_no:       dtForm.machine_no || null,
       mat_no:           dtForm.mat_no || null,
       description:      dtForm.description || null,
+      ...(qaTypeChange ? { qa_type_change_note: qaChangeNote, qa_type_change_by: fullName } : {}),
     };
     /* 🔔 ขอ id กลับมาด้วยตอนเพิ่มใหม่ — ให้กระดิ่งของ QA ลิงก์กลับแถวนี้ได้ (07/12) */
     const { data: savedRow, error } = dtForm.id
@@ -1597,6 +1612,32 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           description: [dtForm.description, orig.carried_from_id ? '(ต่อเนื่องจากกะก่อน)' : ''].filter(Boolean).join(' ') || null,
         }, 'downtime_recovered');
       }
+    }
+
+    /* 🔁 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" → แจ้ง QA พร้อมเหตุผล (08/12) · ผู้รับ = QC ประจำไลน์ (ทะเบียน) */
+    if (qaTypeChange && dtOrigRow) {
+      const oldName = dtTypes.find(t => t.id === dtOrigRow.downtime_type_id)?.name_th || '-';
+      const shiftLabel = selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก");
+      notifyEvent({
+        event: QA_TYPE_CHANGE_EVENT,
+        title: `🔁 ${tr("เปลี่ยนประเภทดาวไทม์ที่รอ QA ปล่อย")} — ${selSession.line_name}`,
+        line_name: selSession.line_name,
+        type: 'error',
+        actor: fullName,
+        ref_table: 'downtime_logs', ref_id: dtForm.id,
+        link: '/daily-report',
+        lines: [
+          `🔁 ${oldName} → ${dtType?.name_th || '-'}`,
+          `📝 ${tr("เหตุผล")}: ${qaChangeNote}`,
+          `🏭 ${tr("ไลน์")}: ${selSession.line_name} · ${shiftLabel} · 📅 ${selSession.work_date}`,
+          dtForm.machine_no ? `⚙️ ${tr("เครื่องจักร")}: ${dtForm.machine_no}${mcName ? ` (${mcName})` : ''}` : '',
+          `🙋 ${tr("ผู้เปลี่ยน")}: ${fullName}`,
+        ],
+        vars: {
+          line_name: selSession.line_name, shift_label: shiftLabel, work_date: selSession.work_date,
+          old_type: oldName, type_name: dtType?.name_th || '-', reason: qaChangeNote, reported_by: fullName,
+        },
+      });
     }
 
     /* 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA ในแอป (07/12 · คำสั่ง user · เฟส 2)
@@ -7747,12 +7788,31 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       </Field>
                     );
                   })()}
+                  {/* 🔒 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" = ต้องพิมพ์เหตุผล · ระบบเก็บไว้ + แจ้ง QA (08/12) */}
+                  {qaTypeChangeNeedsReason({
+                    orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
+                    newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+                  }) && (
+                    <Field label={`${tr('เหตุผลที่เปลี่ยนประเภท')} *`}>
+                      <input type="text" value={dtQaChangeNote}
+                        onChange={e => setDtQaChangeNote(e.target.value)}
+                        placeholder={tr('เช่น เลือกประเภทผิดตอนลง')}
+                        style={dtQaChangeNote.trim() ? inputStyle : { ...inputStyle, borderColor: 'var(--amber)' }} />
+                      <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3, lineHeight: 1.5 }}>
+                        {tr('🔒 รายการนี้รอ QA ปล่อยอยู่ — เปลี่ยนเป็นประเภทที่ไม่ต้องรอ QA ได้ แต่ต้องบอกเหตุผล ระบบจะเก็บไว้และแจ้ง QA')}
+                      </div>
+                    </Field>
+                  )}
                 </div>
 
                 <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
                   <button onClick={() => setShowDT(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
                   {(() => {
-                    const dtInvalid = !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
+                    const dtNeedQaNote = qaTypeChangeNeedsReason({
+                      orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
+                      newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+                    }) && !dtQaChangeNote.trim();
+                    const dtInvalid = dtNeedQaNote || !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
                     return (
                       <button onClick={handleAddDT} disabled={savingDT || dtInvalid}
                         style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (dtInvalid || savingDT) ? 0.5 : 1 }}>

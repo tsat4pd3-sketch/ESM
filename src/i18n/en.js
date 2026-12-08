@@ -21475,6 +21475,12 @@ const EN = {
   "รับทราบย้อนหลัง": "Acknowledge (retro)",
   'ส่งของสงสัยเข้าถังเหลือง': 'Send suspect parts to yellow bin',
   'เปิดฟอร์มลงงานเสีย เติมรายละเอียดจากดาวไทม์นี้ — กรอกจำนวนของสงสัย แล้วระบบตั้งแท็กถังเหลืองให้': 'Opens the defect form pre-filled from this downtime — enter the suspect quantity and the system tags the yellow bin',
+  'รายการนี้รอ QA ปล่อยอยู่ — เปลี่ยนเป็นประเภทอื่นต้องพิมพ์เหตุผล (ระบบจะแจ้ง QA)': 'This entry is waiting for QA release — changing to another type requires a reason (QA will be notified)',
+  'เปลี่ยนประเภทดาวไทม์ที่รอ QA ปล่อย': 'Downtime type changed while waiting for QA release',
+  'ผู้เปลี่ยน': 'Changed by',
+  'เหตุผลที่เปลี่ยนประเภท': 'Reason for type change',
+  'เช่น เลือกประเภทผิดตอนลง': 'e.g. picked the wrong type when logging',
+  '🔒 รายการนี้รอ QA ปล่อยอยู่ — เปลี่ยนเป็นประเภทที่ไม่ต้องรอ QA ได้ แต่ต้องบอกเหตุผล ระบบจะเก็บไว้และแจ้ง QA': '🔒 This entry is waiting for QA release — you may change it to a type that needs no QA release, but a reason is required; it is recorded and QA is notified',
 };
 
 export default EN;

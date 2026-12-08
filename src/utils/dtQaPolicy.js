@@ -132,6 +132,22 @@ export function qaCloseBlocked({ orig, newType = null, closing, carry = false } 
   return snap === 'hold';
 }
 
+/**
+ * 🔒 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" ต้องพิมพ์เหตุผลไหม (08/12 · คำตัดสิน user ข้อ 3 แบบ ข)
+ * ตรงกับ trigger DR `fn_dt_qa_hold` (ด่านจริง · raise 'DT_QA_TYPE_CHANGE'):
+ *   แถวเดิมเป็น hold (snapshot) · QA ยังไม่ปล่อย · เปลี่ยนประเภท · ประเภทใหม่ไม่ใช่ hold
+ * เปลี่ยนไปประเภท hold อีกตัว = ไม่ต้อง (ยังรอ QA อยู่) · QA ปล่อยแล้ว = ไม่ต้อง
+ * @param {{ orig:object|null, newType?:object|null }} p
+ */
+export function qaTypeChangeNeedsReason({ orig, newType = null } = {}) {
+  if (!orig || orig.qa_policy_snap !== 'hold' || orig.qa_release_at) return false;
+  if (!newType || newType.id === orig.downtime_type_id) return false;
+  return qaPolicyOf(newType) !== 'hold';
+}
+
+/** เรื่องแจ้งเตือนเมื่อเปลี่ยนประเภทออกจาก "รอ QA ปล่อย" (ทะเบียน notification_rules · migration 20261208b) */
+export const QA_TYPE_CHANGE_EVENT = 'downtime_qa_type_change';
+
 /** รายการใหม่ที่ลงแบบ "ปิดแล้ว" ของประเภท hold = เข้าคิว QA ตรวจย้อนหลัง (บอกคนลงหลังบันทึก) */
 export const qaRetroOnInsert = ({ newType, closed }) => !!closed && requiresQaRelease(newType);
 
