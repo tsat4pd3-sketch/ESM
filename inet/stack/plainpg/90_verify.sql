@@ -29,7 +29,7 @@ with chk(lv, item, ok, note) as (
          (select count(*) > 0 from pg_publication_tables where pubname = 'supabase_realtime'), '02_realtime_*.sql'
   union all select 'ไฟล์', 'bucket ครบ (Main 15 · DR 6)',
          case when to_regclass('storage.buckets') is null then false
-              else (xpath('/row/c/text()', query_to_xml('select count(*) as c from storage.buckets', false, false, '')))[1]::text::int
+              else (xpath('/row/c/text()', query_to_xml('select count(*) as c from storage.buckets', false, true, '')))[1]::text::int
                    = case current_database() when 'thai_summit_esm' then 15 when 'thai_summit_2' then 6 else -1 end end,
          '03_storage_*.sql (หลังเปิด storage ครั้งแรก)'
   union all select 'งานตั้งเวลา', 'มี pg_cron ให้ติดตั้ง',

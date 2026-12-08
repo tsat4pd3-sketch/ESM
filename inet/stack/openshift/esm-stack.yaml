@@ -167,6 +167,8 @@ spec:
             - { name: PGRST_DB_ANON_ROLE, value: anon }
             - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
             - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
+            - { name: PGRST_DB_CHANNEL_ENABLED, value: "false" }        # LISTEN ผ่าน PgBouncer/HAProxy ไม่ได้ — โดนตัดทุก ~30 วิ แล้วโหลด schema ใหม่วน (08/12) · แก้ schema แล้วต้องรีสตาร์ท pod เอง
+            - { name: PGRST_DB_POOL_MAX_IDLETIME, value: "10" }          # ปิด connection ว่างก่อน HAProxy ตัดที่ ~30 วิ
             - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
 ---
@@ -198,6 +200,8 @@ spec:
             - { name: PGRST_DB_ANON_ROLE, value: anon }
             - { name: PGRST_DB_USE_LEGACY_GUCS, value: "false" }
             - { name: PGRST_DB_PREPARED_STATEMENTS, value: "false" }   # pooler โหมด transaction (07/12)
+            - { name: PGRST_DB_CHANNEL_ENABLED, value: "false" }        # LISTEN ผ่าน PgBouncer/HAProxy ไม่ได้ — โดนตัดทุก ~30 วิ แล้วโหลด schema ใหม่วน (08/12) · แก้ schema แล้วต้องรีสตาร์ท pod เอง
+            - { name: PGRST_DB_POOL_MAX_IDLETIME, value: "10" }          # ปิด connection ว่างก่อน HAProxy ตัดที่ ~30 วิ
             - { name: PGRST_APP_SETTINGS_JWT_EXP, value: "3600" }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
 ---
