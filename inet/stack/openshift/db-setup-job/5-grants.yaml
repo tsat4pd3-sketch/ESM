@@ -1,0 +1,62 @@
+# ══ คืนสิทธิ์ GRANT ให้ฐาน INET ทั้ง 2 ตรงกับ Supabase เดิม · ดึงไฟล์จาก GitHub (08/12/2026) ══
+# อาการที่แก้: login ได้แต่ค้าง "กำลังโหลด..." · Network = 403 · Response 42501 permission denied for table profiles
+# วางที่ Jobs → Create Job · ต้องมี Secret esm-db-admin · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
+# รัน Main (thai_summit_esm) แล้ว DR (thai_summit_2) · แต่ละไฟล์เป็น transaction เดียว · รันซ้ำได้ (ลบ Job แล้ววางใหม่)
+# ผล: Logs ต้องเห็น "หลังรัน" ของทั้ง 2 ฐาน · "authenticated อ่านได้" > 150 · "ไม่มี RLS แต่ anon อ่านได้" เท่าของเดิม
+# 📄 inet/stack/plainpg/04_grants_*.sql
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-grants
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "a7b5355ad4855fbc6803c5e78f4de88457eb17e5" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg"
+              for f in 04_grants_main.sql 04_grants_dr.sql; do
+                curl -fsSL "$base/$f" -o "/sql/$f"
+              done
+              cd /sql
+              cat > /tmp/sums <<'SUMS'
+              80e2f046d25d3d9b5c2ad56950eda16e0f145b2d34da5754a4c5eb7390ce6a4e  04_grants_main.sql
+              b60a4f6079ee3e5310c68ca2890b9d39e74287580ae1340d551cf50d6bec0b0e  04_grants_dr.sql
+              SUMS
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: HOME, value: /tmp }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-db-grants
+              echo "════ Main · thai_summit_esm ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_esm -f /sql/04_grants_main.sql
+              echo "════ DR · thai_summit_2 ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_2 -f /sql/04_grants_dr.sql
+              echo "🎉 เสร็จ — ให้ผู้ใช้รีเฟรชหน้าเว็บ"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }
