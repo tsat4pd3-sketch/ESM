@@ -14080,3 +14080,43 @@ test('🛡️ tick-1s-in-page — นาฬิกา/ตัวนับทุก
     + '            ตัวหน้าใช้ค่าระดับนาที · จำเป็นจริงให้เติม ALLOW พร้อมเหตุผล\n\n'
     + bad.map(b => '   • ' + b).join('\n') + '\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ compress-returns-blob-ext — ตัวบีบรูปคืน `{ blob, ext }` ห้ามรับเป็นตัวเดียว  08/12
+   ───────────────────────────────────────────────────────────────────────────────
+   บั๊กจริง (หน้างานแจ้ง *"รูป PR ดูไม่ได้"*): `uploadPrQuote()` เขียน
+     const blob = await compressToWebp(file)      ← ได้ **ออบเจ็กต์** ไม่ใช่ Blob
+   ⇒ supabase-js แปลงออบเจ็กต์เป็น JSON แล้วอัปขึ้น storage สำเร็จ **ไม่มี error ใดๆ**
+   ⇒ ไฟล์จริงบน bucket = **70-87 ไบต์ mimetype `application/json`** แทนรูป
+   วัดจริง 08/12 (DR `mtn-images/quotes/`): **12 ไฟล์ พังทั้งหมด** ตั้งแต่ 25/11
+   รูปต้นฉบับไม่เคยถูกอัป ⇒ **กู้ไม่ได้ ต้องให้คนแนบใหม่**
+
+   🔴 คลาสนี้เงียบสนิททุกชั้น: build ผ่าน · lint ผ่าน · ไม่มี error ตอนกด · toast ขึ้น "สำเร็จ"
+      เห็นได้ตอนเปิดรูปเท่านั้น ⇒ ต้องมีด่านที่ระดับโค้ด
+   ตัวบีบทุกตัวใน `utils/layoutImage.js` คืน `{ blob, ext }` เหมือนกันหมด
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ compress-returns-blob-ext — ผู้เรียกตัวบีบรูปต้องแกะ { blob, ext }', () => {
+  const FNS = ['compressToWebp', 'compressLayoutImage', 'compressPhotoImage', 'compressScreenshotImage'];
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => !f.endsWith('utils/layoutImage.js'));   // ไฟล์เจ้าของ = ตัวที่ประกาศ ไม่ใช่ผู้เรียก
+  const bad = [];
+  for (const full of files) {
+    const f = relative(ROOT, full);
+    /* 🔑 ตัดคอมเมนต์ก่อน (กติกาข้อ 3 ของไฟล์นี้) — คำอธิบายบั๊กใน `mtnImage.js` เขียน
+       pattern ต้องห้ามไว้ตรงๆ เพื่อเตือนคนอ่าน ⇒ ไม่ตัด = ด่านฟ้องคอมเมนต์ของตัวเอง */
+    const src = stripComments(readFileSync(full, 'utf8'));
+    for (const fn of FNS) {
+      /* จับรูปแบบ `const <ชื่อ> = await <fn>(` ที่ **ไม่ใช่** การแกะ `{ ... }` */
+      const re = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*await\\s+${fn}\\s*\\(`, 'g');
+      for (const m of src.matchAll(re)) {
+        /* รับทั้งก้อนแล้วใช้ `<ชื่อ>.blob` ต่อ = ถูกต้อง (แค่ไม่ได้ destructure ตอนรับ) */
+        if (new RegExp(`\\b${m[1]}\\.blob\\b`).test(src)) continue;
+        bad.push(`${f}: const ${m[1]} = await ${fn}(…) — ได้ออบเจ็กต์ ไม่ใช่ Blob`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ รับค่าตัวบีบรูปผิดชนิด:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้เป็น: const { blob, ext } = await compressXxx(file)\n'
+    + '   แล้วอัปด้วย blob + ตั้งนามสกุลด้วย ext (ห้ามใช้ imgExt กับออบเจ็กต์)\n'
+    + '   ส่งออบเจ็กต์เข้า .upload() = ได้ไฟล์ JSON 70-87 ไบต์แทนรูป โดยไม่มี error\n');
+});

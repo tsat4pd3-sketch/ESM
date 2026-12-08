@@ -146,7 +146,21 @@ export function AttachImage({
   alt = '', maxHeight = 130, imgStyle = null, style = null, hint = null, lazy = true,
 }) {
   const [open, setOpen] = useState(false);
+  /* 🚫 รูปที่โหลดไม่ขึ้น (ไฟล์เสีย/ถูกลบ/อัปพลาด) — **ต้องเขียนบอก ห้ามปล่อยไอคอนรูปแตก**
+     (08/12 · หน้างานแจ้ง "รูป PR ดูไม่ได้") ไอคอนรูปแตกของเบราว์เซอร์ไม่บอกอะไรเลย
+     คนกดแล้วกดอีกคิดว่าเน็ตช้า · ที่จริงคือไฟล์ใช้ไม่ได้และต้องแนบใหม่ */
+  const [bad, setBad] = useState(false);
   if (!url) return null;
+  if (bad) return (
+    <div style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 9px', borderRadius: 8,
+      border: '1px dashed var(--border2)', background: 'var(--bg3)', fontSize: 11.5, color: 'var(--text2)',
+      maxWidth: '100%', ...style,
+    }}>
+      <span aria-hidden>🚫</span>
+      <span>{tr('เปิดรูปไม่ได้ — ไฟล์เสียหรือถูกลบ ต้องแนบใหม่')}{title ? ` · ${title}` : ''}</span>
+    </div>
+  );
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
@@ -155,7 +169,8 @@ export function AttachImage({
           padding: 0, border: 'none', background: 'none', cursor: 'zoom-in',
           display: 'block', maxWidth: '100%', ...style,
         }}>
-        <img src={url} alt={alt || title || ''} loading={lazy ? 'lazy' : undefined} style={{
+        <img src={url} alt={alt || title || ''} loading={lazy ? 'lazy' : undefined}
+          onError={() => setBad(true)} style={{
           display: 'block', maxWidth: '100%', maxHeight, width: 'auto', height: 'auto',
           objectFit: 'contain', borderRadius: 8, border: '1px solid var(--border)', ...imgStyle,
         }} />
