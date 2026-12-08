@@ -870,11 +870,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             <span className="neon-bar" style={{ position: 'absolute', left: 0, top: 7, bottom: 7, width: 3, borderRadius: '0 3px 3px 0', background: 'var(--accent)' }} />
           </motion.span>
         )}
-        {fold
-          ? <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-              style={{ flexShrink: 0, position: 'relative', zIndex: 1, transition: 'transform .15s', transform: fold.open ? 'rotate(90deg)' : 'none' }}><path d="M9 6l6 6-6 6" /></svg>
-          : <Icon glyph={item.icon} size={17} style={{ opacity: guest ? 0.7 : 1, position: 'relative', zIndex: 1 }} />}
+        {/* 08/12 (user ทัก "icon หน้าข้อความหายไปกลายเป็น >"): ไอคอนของหน้าอยู่เสมอ — ลูกศรกาง/พับของข้อย่อยไปอยู่ขวาสุดแทน */}
+        <Icon glyph={item.icon} size={17} style={{ opacity: guest ? 0.7 : 1, position: 'relative', zIndex: 1 }} />
         <span style={{ position: 'relative', zIndex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(item.label)}</span>
+        {fold && (
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+            style={{ flexShrink: 0, marginLeft: 'auto', opacity: 0.7, position: 'relative', zIndex: 1, transition: 'transform .15s', transform: fold.open ? 'rotate(90deg)' : 'none' }}><path d="M9 6l6 6-6 6" /></svg>
+        )}
         {/* ป้าย "บ้านจริง" — บีบ gap/ฟอนต์ให้แคบที่สุดเท่าที่ยังอ่านออก เพราะเมนูชื่อยาวจะโดนเบียดจนตัดคำ
             (`title` มีชื่อเต็ม + บอกหมวดบ้านเสมอ จึงไม่มีข้อมูลหาย) */}
         {guest && (
