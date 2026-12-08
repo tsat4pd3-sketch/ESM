@@ -199,7 +199,8 @@ export default function StoreUsage() {
   const [stF, setStF] = useState('');
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
-  const needCc = tab === 'edit' ? sec !== 'store' : tab === 'dashboard' || (tab === 'setting' && sec !== 'items');
+  /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
+  const needCc = tab === 'edit' ? sec !== 'store' : (tab === 'setting' && sec !== 'items');
   const ccRequired = tab === 'setting' && sec === 'budget';
   const showMonth = tab === 'edit' && (sec === 'booking' || sec === 'store');
   const showStatus = tab === 'edit' && sec === 'stock';
