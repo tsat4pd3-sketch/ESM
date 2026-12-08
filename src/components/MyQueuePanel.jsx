@@ -184,7 +184,16 @@ export async function loadMyQueue(me) {
     to: t.wf_instances?.subject_kind === 'four_m' ? '/report?tab=4&status=pending' : null }));
 
   const moRows = ok(moR);
-  const mo = moRows?.filter(o => !DEAD.includes(String(o.status || '')));
+  /* 🏷️ **ใบที่ `dept_section` ว่าง ให้ถอยไปอ่านส่วนงานจากทะเบียนไลน์** (08/12 · หน้างานแจ้ง
+     *"อีก 67 รายการระบุส่วนงานไม่ได้ จึงไม่เข้าคิวของใครเลย"*)
+     วัดจริง 08/12: ใบ MO ที่ยังไม่ปิด 287 ใบ — **68 ใบ `dept_section` ว่าง และ *ทั้ง 68 ใบมีชื่อไลน์***
+     ⇒ ตกจากคิวของทุกคนทั้งที่ชี้หน่วยงานได้อยู่แล้วจากไลน์ (ตัวที่บอกว่าเครื่องอยู่ที่ไหน)
+     🔴 **ค่าที่ตรึงบนใบชนะเสมอ · ว่างเท่านั้นถึงถอยไปทะเบียน** (หลักเดียวกับ `checkinUnit.js`)
+     🔴 ไลน์ที่ไม่อยู่ในทะเบียน/ใบไม่มีชื่อไลน์ = **ยังเป็น "ชี้ส่วนงานไม่ได้" เหมือนเดิม ห้ามเดาให้**
+        (จอยังเขียนบอกจำนวนที่เหลืออยู่ — ตัวเลขจะลดลงเพราะชี้ได้จริง ไม่ใช่เพราะกลืนหาย) */
+  const mo = moRows?.filter(o => !DEAD.includes(String(o.status || '')))
+    .map(o => (String(o.dept_section || '').trim() ? o
+      : { ...o, dept_section: secOfLine.get(String(o.line_name || '').trim().toLowerCase()) }));
   /* 🔴 ชนเพดาน = โหลดไม่ครบ ไม่ใช่ "ไม่มีงาน" — ต้องติด `partial` ให้จอเขียนบอก
      (เดิม `partial` ติดเฉพาะตอนคิวรี **ล่ม** ⇒ ตัดแถวทิ้งเงียบๆ แล้วจอยืนยันว่าเคลียร์หมด) */
   const moTruncated = Array.isArray(moRows) && moRows.length >= LIMIT;

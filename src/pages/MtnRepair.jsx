@@ -1404,8 +1404,12 @@ const HANDOFF_CAP = 2000;
         onClose={() => setFillOrder(null)}
         onSaved={() => { setFillOrder(null); reloadAll(); }} />}
       {stepModal && <StepModal {...cp} step={stepModal.step} order={stepModal.order} editMode={stepModal.editMode} skipQa={!!stepModal.skipQa}
-        onClose={() => setStepModal(null)} onSaved={() => {
-          setStepModal(null); reloadAll();
+        onClose={() => setStepModal(null)} onSaved={(info) => {
+          setStepModal(null);
+          /* 🚪 เซ็นขั้นอนุมัติ/ปิดใบเสร็จ = ปิดใบ MO ที่เปิดค้างอยู่ด้วย (08/12 · คำสั่ง user)
+             เกณฑ์ตัดสินอยู่ใน StepModal (`signedOff`) — หน้านี้แค่ทำตาม ห้ามเดาจากเลขขั้นซ้ำ */
+          if (info?.signedOff) setDetail(null);
+          reloadAll();
           /* 🔄 เซ็นขั้นเสร็จ = ใบนี้ออกจาก "คิวรอคุณ" แล้ว — ถ้าไม่เคลียร์ แถวจะคาอยู่ในแผงจนครบ
              STALE_MIN (5 นาที) · คนเซ็นเลยแยกไม่ออกว่าอันไหนทำไปแล้ว แล้วเผลอกดซ้ำ (22/10 · user แจ้ง) */
           invalidateMyQueue();
@@ -4615,7 +4619,14 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         if (prHold) toast.info(trI18n(MO_PR_HOLD_NOTE));
         else if (ev) notifyMtn(fresh, ev);
       }
-      setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว")); onSaved();
+      setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว"));
+      /* 🚪 **เซ็นขั้นอนุมัติ/ปิดใบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย** (08/12 · คำสั่ง user
+         *"งานอนุมัติปิด MO ที่ยืนยันแล้ว ปิด pop ทั้งหมด"* — เดิมปิดแค่ป๊อปอัปขั้น ใบยังค้างเปิด
+         ต้องกดปิดเองอีกรอบ · กติกาเดียวกับ `closeAfterSign()` ของปุ่มอนุมัติในแผงผู้จัดการ 04/12)
+         🔴 **เฉพาะขั้นเซ็น (`CLOSE_STAGES`) และต้องไม่ใช่โหมดแก้ไข** — ขั้นทำงาน (รับงาน/ลงมือซ่อม/
+            ตรวจรับ) คนมักทำต่อบนใบเดิม ปิดให้ = แย่งงานเขา · แก้ไขย้อนหลังก็ไม่ใช่การจบงาน
+         🔴 ตีกลับที่ขั้นเซ็นก็จบงานของคนเซ็นเหมือนกัน ⇒ ปิดด้วย (ผู้แจ้งได้กระดิ่งอยู่แล้ว) */
+      onSaved({ signedOff: !editMode && CLOSE_STAGES.includes(stage) });
     } catch (e) { setSaving(false); toast.error(e.message || trI18n("บันทึกไม่สำเร็จ")); }
   };
 
