@@ -276,3 +276,57 @@ export function roundStats({ plans, audits, today }) {
   return [...rounds.values()].sort((a, b) => a.round - b.round)
     .map(r => ({ ...r, state: today < r.start ? 'upcoming' : today <= r.end ? 'running' : 'past' }));
 }
+
+/* ══ 📑 สรุปผลการตรวจประเมินพื้นที่ 5ส โดยคณะกรรมการ (08/12 · คำสั่ง user · ฟอร์ม Excel ตามไฟล์ตัวอย่างปี 2568) ══
+   แถว = พื้นที่ (แยก สำนักงาน / โรงงาน) · คอลัมน์ = ครั้งที่ตรวจตามแผน (`act02_audit_plan.round`) · ค่า = % ของใบ Committee ที่ "เสร็จ" ในรอบนั้น
+   · ใบ Committee ผูกแผนรอบนั้นผ่าน `act_audit_plan` · หลายใบในรอบเดียว = เฉลี่ย · ไม่มีใบ = null (ไฟล์เว้นว่าง ห้ามใส่ 0)
+   · ใบที่ไม่ผูกแผน (ประวัติที่นำเข้า) ไม่รู้ว่าเป็นครั้งที่เท่าไร ⇒ ไม่เดา นับไว้ใน `unlinked` ให้ไฟล์เขียนบอก
+   · เฉลี่ยรายพื้นที่ = เฉลี่ยครั้งที่มีค่า · ป้ายเดือนของครั้ง = เดือนที่พบบ่อยสุดของวันเริ่มแผนรอบนั้น */
+export function committeeSummary({ areas = [], team = [], plans = [], audits = [] }) {
+  const planById = new Map(plans.map(p => [p.act_audit_plan, p]));
+  const roundNos = [...new Set(plans.map(p => Number(p.round)).filter(n => Number.isFinite(n) && n > 0))].sort((a, b) => a - b);
+  const rounds = roundNos.map(no => {
+    const cnt = new Map();
+    for (const p of plans) {
+      if (Number(p.round) !== no) continue;
+      const s = planStart(p);
+      const m = s ? Number(s.slice(5, 7)) : Number(p.month) || 0;
+      if (m) cnt.set(m, (cnt.get(m) || 0) + 1);
+    }
+    const month = [...cnt.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || null;
+    return { round: no, month };
+  });
+  const cell = new Map();   // `${area}|${round}` → [percent]
+  let unlinked = 0;
+  for (const a of audits) {
+    if (a.status !== 'COMPLETED' || a.audit_type !== 'COMMITTEE') continue;
+    const p = a.act_audit_plan ? planById.get(a.act_audit_plan) : null;
+    const no = p ? Number(p.round) : NaN;
+    if (!Number.isFinite(no) || !roundNos.includes(no)) { unlinked += 1; continue; }
+    const k = `${a.act_area}|${no}`;
+    if (!cell.has(k)) cell.set(k, []);
+    cell.get(k).push(num(a.percent_score));
+  }
+  const owners = new Map();
+  for (const m of team) if (m.role === 'owner' && m.status === 'Active' && m.act_area && !owners.has(m.act_area)) owners.set(m.act_area, m.employee_name || m.employee_code || '');
+  const build = (kind) => areas
+    .filter(a => a.area_type === kind && (a.status !== 'Inactive' || roundNos.some(no => cell.has(`${a.act_area}|${no}`))))
+    .sort((x, y) => String(x.area_code).localeCompare(String(y.area_code), 'th', { numeric: true }))
+    .map(a => {
+      const scores = roundNos.map(no => round(avg(cell.get(`${a.act_area}|${no}`) || []), 2));
+      return { id: a.act_area, code: a.area_code, name: a.act_area_name, owner: owners.get(a.act_area) || '', scores, average: round(avg(scores.filter(v => v != null)), 2) };
+    });
+  return { rounds, office: build('office'), factory: build('factory'), unlinked };
+}
+
+/** ผู้ลงนามหัวกระดาษ = หัวหน้าทีม/รองหัวหน้าทีม ของ "ทีมตรวจประเมิน" ปีนั้น (สูงสุด 2 คน · หัวหน้าก่อน) */
+export function committeeSigners(team = []) {
+  const seen = new Set();
+  const rank = { chairman: 0, vice: 1 };
+  return team
+    .filter(m => m.unit === 'audit' && (m.role === 'chairman' || m.role === 'vice') && m.status === 'Active' && m.employee_code)
+    .sort((a, b) => rank[a.role] - rank[b.role] || String(a.employee_code).localeCompare(String(b.employee_code)))
+    .filter(m => (seen.has(m.employee_code) ? false : seen.add(m.employee_code)))
+    .slice(0, 2)
+    .map(m => ({ code: m.employee_code, name: m.employee_name || '', title: m.role === 'chairman' ? 'หัวหน้าทีมตรวจประเมิน' : 'รองหัวหน้าทีมตรวจประเมิน' }));
+}

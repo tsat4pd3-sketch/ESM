@@ -250,3 +250,12 @@ user: *"หน้า QA พวกการตรวจสอบและทุ�
   `event` ต่อเรื่อง · `document` เอกสารควบคุม · `report` รายงาน/ส่งออก · `other` ป้าย/แม่แบบ · `null` = ยังไม่จัด (หน้า Live Benefits โชว์ ห้ามซ่อน)
 - แก้ได้ที่ modal แก้ไขของ `/doc-forms` · seed แรกจัดโดยผู้พัฒนาตามรูปฟอร์มพิมพ์ (migration `20261126_live_benefits_main.sql` · เติมเฉพาะแถวที่ว่าง)
 - **ฟอร์มใหม่ที่ลงทะเบียน ให้ตั้ง `paper_basis` ด้วย** (ไม่ตั้ง = ขึ้น "ยังไม่จัดรอบ" ที่ /live-benefits) · 📄 `live-benefits.md`
+
+## 📑 Excel สรุปผลการตรวจประเมินพื้นที่ 5ส โดยคณะกรรมการ (2026-12-08 · คำสั่ง user · loop smf01)
+
+| doc_key | ไฟล์คืออะไร | ปุ่มอยู่ไหน |
+|---|---|---|
+| `xlsx_5s_committee_summary` | ฟอร์มสรุป % Committee รายพื้นที่ × ครั้งที่ (สำนักงาน/โรงงาน) + ช่องลงนาม 2 ช่องพร้อมรูปลายเซ็น | `/activity-5s` › Dashboard › Tool Bar **Export** |
+
+· วาด `src/lib/fiveSCommitteeExcel.js` (exceljs) · ชื่อเอกสาร/เลขฟอร์ม/โลโก้ อ่านจากทะเบียน (ไม่มีแถว = ค่าในโค้ด) · ชื่อไฟล์ `xlsxDocName()`
+· migration `20261208_doc_forms_xlsx_5s_committee_main.sql` (MAIN · additive · `form_code` ว่าง)
