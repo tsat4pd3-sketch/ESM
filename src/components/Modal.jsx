@@ -12,16 +12,26 @@
        …ฟอร์ม…
      </Modal>
    ⚠️ ปุ่ม "ยกเลิก" ใน footer ที่อยากให้ถามก่อนทิ้งด้วย → ส่ง `onCancel` แทน แล้ว Modal ส่ง `requestClose` กลับให้ผ่าน render prop ไม่ได้ —
-      ให้หน้าเรียก `onClose` ตรงๆ (ปุ่มยกเลิก = การกดที่ตั้งใจ) หรือใช้ปุ่ม ✕ ของ Modal */
+      ให้หน้าเรียก `onClose` ตรงๆ (ปุ่มยกเลิก = การกดที่ตั้งใจ) หรือใช้ปุ่ม ✕ ของ Modal
+   · 08/12 กวาดทั้งระบบ: `z` (ชั้นซ้อน) · `tone` (กรอบ/หัวสี) · `hideClose` (ใบที่ต้องตอบก่อนไปต่อ) · Esc ปิดเฉพาะชั้นบนสุด */
 import { useCallback, useEffect, useRef } from 'react';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 
+/* Esc ปิดเฉพาะ "ตัวบนสุด" — modal ซ้อน modal (ปิดกะ → ทวน downtime) กด Esc ครั้งเดียวต้องปิดแค่ชั้นบน
+   (ตัวฟังทุกตัวผูกที่ document ⇒ ตัวที่เปิดก่อนได้ยินก่อน — ไม่มีสแต็ก = ชั้นล่างปิดทั้งที่ชั้นบนยังค้าง) */
+const STACK = [];
+/** โทนกรอบ/หัวเรื่อง (ใบเตือน amber · ปฏิเสธ/ปิดกะ red · แก้ไข blue · ผ่าน green) — ไม่ส่ง = กรอบกลาง */
+const TONES = new Set(['amber', 'red', 'blue', 'green']);
+
 /**
  * @param {{ title: any, sub?: any, onClose: () => void, children: any, footer?: any, width?: number,
- *   dirty?: boolean, busy?: boolean, closeOnBackdrop?: boolean, confirmText?: string }} p
+ *   dirty?: boolean, busy?: boolean, closeOnBackdrop?: boolean, confirmText?: string,
+ *   z?: number, tone?: string, hideClose?: boolean }} p
+ *   z = ชั้นซ้อน (ค่าเริ่ม 2000 ตาม `.overlay` · เปิดทับ modal อื่นส่ง 2100/2200) ·
+ *   hideClose = ไม่มี ✕ / Esc (ต้องตอบด้วยปุ่มใน footer เท่านั้น)
  */
-export default function Modal({ title, sub, onClose, children, footer, width = 560, dirty = false, busy = false, closeOnBackdrop = false, confirmText }) {
+export default function Modal({ title, sub, onClose, children, footer, width = 560, dirty = false, busy = false, closeOnBackdrop = false, confirmText, z, tone, hideClose = false }) {
   const state = useRef({ dirty, busy, onClose });
   useEffect(() => { state.current = { dirty, busy, onClose }; });   // ค่าล่าสุดให้ตัวฟัง Esc (ผูกครั้งเดียว)
   const requestClose = useCallback(async () => {
@@ -31,23 +41,30 @@ export default function Modal({ title, sub, onClose, children, footer, width = 5
     s.onClose();
   }, [confirmText]);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); requestClose(); } };
+    const me = {};
+    STACK.push(me);
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || STACK[STACK.length - 1] !== me) return;
+      e.preventDefault();
+      if (!hideClose) requestClose();
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [requestClose]);
+    return () => { document.removeEventListener('keydown', onKey); const i = STACK.indexOf(me); if (i >= 0) STACK.splice(i, 1); };
+  }, [requestClose, hideClose]);
+  const tn = TONES.has(tone) ? tone : null;
   return (
-    <div className="overlay" role="presentation"
+    <div className="overlay" role="presentation" style={z ? { zIndex: z } : undefined}
       /* ฟอร์ม: ไม่ปิดจาก backdrop — ห้ามเติม onClick ปิดที่ชั้นนี้ (UI §5) · ป็อปอัพดูอย่างเดียวส่ง closeOnBackdrop */
-      onMouseDown={closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) requestClose(); } : undefined}>
+      onMouseDown={closeOnBackdrop && !hideClose ? (e) => { if (e.target === e.currentTarget) requestClose(); } : undefined}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onMouseDown={e => e.stopPropagation()}
-        style={{ width: `min(${width}px, 96vw)`, maxHeight: '92vh', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        style={{ width: `min(${width}px, 96vw)`, maxHeight: '92vh', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(tn ? { border: `2px solid var(--${tn}-line)` } : null) }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '18px 20px 12px', borderBottom: '1px solid var(--border)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text)', lineHeight: 1.35 }}>{title}</div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: tn ? `var(--${tn})` : 'var(--text)', lineHeight: 1.35 }}>{title}</div>
             {sub && <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 3 }}>{sub}</div>}
           </div>
-          <button type="button" className="pg-btn" onClick={requestClose} disabled={busy} aria-label={tr('ปิด')} title={tr('ปิด (Esc)')}
-            style={{ width: 34, padding: 0, justifyContent: 'center', flexShrink: 0 }}>✕</button>
+          {!hideClose && <button type="button" className="pg-btn" onClick={requestClose} disabled={busy} aria-label={tr('ปิด')} title={tr('ปิด (Esc)')}
+            style={{ width: 34, padding: 0, justifyContent: 'center', flexShrink: 0 }}>✕</button>}
         </div>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 20px' }}>{children}</div>
         {footer && (
