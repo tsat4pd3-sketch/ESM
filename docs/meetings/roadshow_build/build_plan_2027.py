@@ -79,7 +79,7 @@ s = content("2027 at a Glance — One-page Summary", "Year-end target: multi-com
 blocks = [("1", "Team + agreements", "Dev 5 คน · SPG Support Team · ข้อตกลงกับทีม OT · กติกาจัดลำดับ Holding ↔ SPG", "Q1"),
           ("2", "Platform foundation", "แยกข้อมูลต่อบริษัท · ปิด anon ฐาน DR · SSO · private cloud · staging", "Q1–Q2"),
           ("3", "Rollout kit", "เทมเพลตข้อมูล + ตัวนำเข้า · หลักสูตร SPG Support · playbook", "Q2–Q3"),
-          ("4", "Pilot 3 plants", "ขึ้นระบบตาม playbook 6 phase · วัดผลก่อน-หลัง · เตรียมรอบ 2028", "Q3–Q4")]
+          ("4", "Pilot 3 plants", "TSA4 · TSPT4 · TSGP1 · ขึ้นระบบตาม playbook 6 phase · วัดผลก่อน-หลัง", "Q3–Q4")]
 for i, (n, h, d, q) in enumerate(blocks):
     y = 1.6 + i * 1.12
     T.rect(s, 0.5, y, 0.8, 0.8, fill=ORANGE if i == 3 else GREEN, shape=MSO_SHAPE.OVAL)
@@ -135,7 +135,7 @@ T.text(s, 0.6, 4.68, 1.85, 1.6, [[("Development (5)", {"sz": 12, "b": True, "c":
        [[(n, {"sz": 11, "c": GREY})] for n in ["Rujirott (S2)", "Ampon (S2)", "Piyathida (S3)", "Nattapat (S3)", "Phrompat (S3 · AI)"]], sa=0)
 T.rect(s, 2.6, 4.65, 2.0, 1.65, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
 T.text(s, 2.7, 4.68, 1.85, 1.6, [[("SPG Support Team", {"sz": 12, "b": True, "c": GREEN_D})], [("6–10 คน / SPG", {"sz": 11, "b": True, "c": ORANGE})]] +
-       [[(n, {"sz": 11, "c": GREY})] for n in ["TSAT · TSPT · TSGP", "TCT · TSHG", "จำนวนรวม " + TBD]], sa=0)
+       [[(n, {"sz": 11, "c": GREY})] for n in ["TSAT · TSPT · TSGP", "TCT · TSHG", "รวม 30–50 คน"]], sa=0)
 T.rect(s, 6.55, 4.65, 4.0, 1.65, fill=WHITE, line=BORDER, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
 T.text(s, 6.65, 4.68, 3.85, 1.6, [[("OT Engineer", {"sz": 12, "b": True, "c": GREEN_D})]] +
        [[(n, {"sz": 11, "c": GREY})] for n in ["Charanchai (S3) · Ananyarak (S3)", "+ 2 ตำแหน่ง " + TBD,
@@ -227,7 +227,7 @@ for yi, yr in enumerate(["2027", "2028", "2029"]):
         T.text(s, x + q * QW, Y0 + 0.32, QW, 0.26, [[(f"Q{q + 1}", {"sz": 11, "c": GREY})]], align=C, anchor=MID)
 # (ผู้ทำ, งาน, [(เริ่มไตรมาส, จบไตรมาส, สี)])  — ไตรมาส 0 = 2027 Q1
 rows = [("Dev", "ฐานราก + แยกข้อมูลรายบริษัท", [(0, 2, GREEN_D)]),
-        ("SU", "นำร่อง 3 บริษัท (ต่าง SPG)", [(2, 4, ORANGE)]),
+        ("SU", "นำร่อง: TSA4 · TSPT4 · TSGP1", [(2, 4, ORANGE)]),
         ("SU", "รอบ 2028: ~16 บริษัท", [(3, 8, GREEN)]),
         ("SU", "รอบ 2029: ~21 บริษัท", [(6, 12, GREEN)]),
         ("SU", "หลักสูตร SU รุ่น 1 · 2 · 3", [(0, 1, ORANGE), (3, 4, ORANGE), (5, 6, ORANGE)]),
@@ -361,13 +361,15 @@ table(s, 0.5, 1.4, [("Risk", 4.1), ("If it happens", 4.0), ("Mitigation", 4.25)]
     ["SPG Support ไม่ได้เวลาจริง", "P1 ข้อมูลไม่ครบ · โรงงานค้าง", "% เวลาเซ็นใน P0 + ผูก KPI"],
     ["ทุกโรงงานขอแก้ระบบ", "backlog ล้น · โค้ดแตก", "SU คัดกรอง · หัวหน้า Digitalization จัดลำดับ"],
 ], rh=0.5, sz=12, colors={(i, 0): ORANGE for i in range(5)})
-T.text(s, 0.5, 4.5, 12.35, 0.4, [[("Decisions Needed Before Start", {"sz": 16, "b": True, "c": GREEN_D})]])
-qs = ["ผัง \"Solution #1\" เป็นฉบับที่ตัดสินแล้วไหม · บทบาท PMO อยู่ที่ใคร",
-      "SPG Support Team: 5 SPG ตามผัง หรือ 7 กลุ่มธุรกิจ · รวมกี่คน",
-      "โรงงานนำร่อง 3 แห่ง (ต่าง SPG) = " + TBD,
-      "MAT / รหัสพนักงาน ซ้ำข้ามบริษัทได้ไหม (ถามทีม ERP) · งบปี 2027"]
+T.text(s, 0.5, 4.5, 12.35, 0.4, [[("Decisions: 3 Agreed · 2 Still Open", {"sz": 16, "b": True, "c": GREEN_D})]])
+# 08/12 user ตอบ 3 ข้อ (SPG Support · โรงงานนำร่อง · MAT/รหัสพนักงาน) — ที่ยังเปิด = Solution #1/PMO + งบ
+qs = ["✓  SPG Support Team ตั้งตาม 5 SPG (6–10 คน/SPG ≈ 30–50 คน)",
+      "✓  โรงงานนำร่อง: TSA4 (Automotive metal forming) · TSPT4 (Plastech) · TSGP1 (MOCY)",
+      "✓  MAT แยกรายบริษัท (อ้างคู่กับ comcode เสมอ) · รหัสพนักงานมี comcode นำหน้าอยู่แล้ว ไม่ซ้ำข้ามบริษัท",
+      "ผัง \"Solution #1\" เป็นฉบับที่ตัดสินแล้วไหม · บทบาท PMO อยู่ที่ใคร = " + TBD,
+      "งบปี 2027 = " + TBD]
 T.text(s, 0.5, 4.95, 12.35, 1.5, [[(f"{i + 1}.  " + q, {"sz": 13, "c": ORANGE if TBD in q else GREEN_D})] for i, q in enumerate(qs)], sa=5)
-notes(s, "ความเสี่ยงที่มาจากผังใหม่ ข้อแรก Security ยังไม่มีผู้จัดการ แต่งานฐานรากเรื่อง SSO และปิด anon ฐาน DR พึ่งทีมนี้ ข้อสอง ผู้ให้โจทย์สองรายใช้ Dev ห้าคนเดียวกัน ต้องมีกติกาจัดลำดับจาก Steering ล่างคือสี่เรื่องที่ต้องตัดสินก่อนเริ่ม")
+notes(s, "ความเสี่ยงที่มาจากผังใหม่ ข้อแรก Security ยังไม่มีผู้จัดการ แต่งานฐานรากเรื่อง SSO และปิด anon ฐาน DR พึ่งทีมนี้ ข้อสอง ผู้ให้โจทย์สองรายใช้ Dev ห้าคนเดียวกัน ต้องมีกติกาจัดลำดับจาก Steering ล่างคือข้อตัดสินใจ สามข้อตกลงแล้ว คือ SPG Support ตั้งตามห้า SPG โรงงานนำร่อง TSA4 TSPT4 TSGP1 และ MAT แยกรายบริษัท อีกสองข้อยังเปิด คือผัง Solution หนึ่งกับบทบาท PMO และงบปี 2027")
 
 p.save(OUT)
 print("saved", OUT, len(p.slides), "slides")
