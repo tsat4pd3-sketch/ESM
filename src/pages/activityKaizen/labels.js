@@ -12,6 +12,7 @@ export const DASH_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },
   { key: 'summary',  label: 'ภาพรวม' },
   { key: 'works',    label: 'ผลงาน Kaizen' },
+  { key: 'project',  label: 'โปรเจคปรับปรุง' },
   { key: 'plan',     label: 'แผนงาน' },
   { key: 'team',     label: 'ทีม' },
 ];
@@ -23,4 +24,5 @@ export const SETTING_SECTIONS = [
 ];
 export const EDIT_SECTIONS = [
   { key: 'kaizen', label: 'ใบ Kaizen' },
+  { key: 'project', label: 'โปรเจคปรับปรุง' },
 ];
