@@ -112,7 +112,7 @@ import { DeleteButton } from '../components/IconButton';
 import { MtnPrPanel, MtnGlMaster } from '../components/MtnPurchase';
 import MtnOutsourcePanel from '../components/MtnOutsource';
 import MachineRepairHistory from '../components/MachineRepairHistory';
-import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS } from '../utils/mtnPurchase';
+import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS , prCostSummary } from '../utils/mtnPurchase';
 import { ioNoOf, buildIoIndex } from '../utils/moIoNo';   // 💳 "ใบนี้ลง I/O ไหน" ตอบที่เดียว (18/11)
 import { purgeMoQuotes } from '../lib/moQuotes';          // 🧾 ปิดใบสมบูรณ์ = ลบไฟล์ใบเสนอราคา (18/11)
 import { MACHINE_USABILITY, machineUsability, usabilityNeedsNote, usabilityNeedsAsk, usabilityPatch } from '../utils/machineUsability';   // 🔌 ปุ่มเปิด-ปิดเครื่อง (19/11)
@@ -4093,15 +4093,20 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
      🔴 ตอนกดบันทึกจะ **ถามใหม่สดๆ** อีกรอบ (ชั้น 2) — ระหว่างเปิดโมดัลอยู่ อีกเครื่องอาจรับของ
         หรือเปิด PR ใบใหม่ไปแล้ว ⇒ ตัดสินด้วยค่าที่โหลดตอนเปิด = บล็อกผิด/ปล่อยผิด */
   const prGateOn = PR_CLOSE_STAGES.includes(stageOf(step, { mtnForm: isMtnForm }));
+  /* 💰 **โหลดใบขอซื้อที่ "ทุกขั้นที่โชว์ค่าใช้จ่าย" ไม่ใช่แค่ 2 ขั้นที่มีด่าน** (08/12 · คำสั่ง user)
+     ขั้น 6/7 (หัวหน้าแผนกช่าง · ผจก.ช่าง) ก็เห็นกล่องค่าใช้จ่ายและเซ็นรับรองยอดเหมือนกัน
+     ⇒ ไม่โหลด = 2 ขั้นนั้นเห็นยอดไม่ครบ (ยอด PR หาย) · ด่านปิดใบยังคุมแค่ 2 ขั้นเดิม */
+  const prNeeded = CLOSE_STAGES.includes(stageOf(step, { mtnForm: isMtnForm }));
   /* 🔴 3 สถานะ ห้ามยุบ: `loading` (ยังไม่รู้ ห้ามพูดว่าอ่านไม่ได้) · `ok` (รู้แล้ว) · `error` (อ่านไม่ได้) */
-  const [prq, setPrq] = useState({ state: prGateOn ? 'loading' : 'off', rows: [] });
+  const [prq, setPrq] = useState({ state: prNeeded ? 'loading' : 'off', rows: [] });
   const fetchOpenPrs = useCallback(async () => {
+    /* 💰 `amount` มาด้วยเพื่อสรุปค่าใช้จ่าย (`prCostSummary`) — คอลัมน์เดียว ไม่กระทบด่าน */
     const { data, error } = await supabaseDR.from('mtn_purchase_requests')
-      .select('id, pr_no, status').eq('order_id', o.id);
+      .select('id, pr_no, status, amount').eq('order_id', o.id);
     return error ? null : (data || []);
   }, [o.id]);
   useEffect(() => {
-    if (!prGateOn) { setPrq({ state: 'off', rows: [] }); return () => {}; }
+    if (!prNeeded) { setPrq({ state: 'off', rows: [] }); return () => {}; }
     let alive = true;
     setPrq({ state: 'loading', rows: [] });
     fetchOpenPrs().then(rows => {
@@ -4109,7 +4114,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       setPrq(rows ? { state: 'ok', rows } : { state: 'error', rows: [] });
     });
     return () => { alive = false; };
-  }, [prGateOn, fetchOpenPrs]);
+  }, [prNeeded, fetchOpenPrs]);
   /* `loading` ⇒ ส่ง [] (ยังไม่ต้องเตือนอะไร) · `error` ⇒ ส่ง null ⇒ gate = unknown = ไม่บล็อก + เขียนบนจอ */
   /* 🔴 ต้องส่ง `o.repair_path` ด้วย — ไม่ส่ง = ด่าน "เส้นทางต้องเปิด PR แต่ไม่มีใบเลย" เงียบ
      (26/11 · `repair_path` อยู่ใน MO_LIST_COLS แล้ว · ด่าน `mo-close-gate-needs-path`) */
@@ -4925,6 +4930,34 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
               {trI18n("ค่าแรง")} <b>{o.labor_cost == null ? '—' : Number(o.labor_cost).toLocaleString()}</b> {trI18n('+ อะไหล่')} <b>{o.parts_cost == null ? '—' : Number(o.parts_cost).toLocaleString()}</b>
               {(o.labor_cost != null || o.parts_cost != null) && <> = <b style={{ color: 'var(--accent2)' }}>{((Number(o.labor_cost) || 0) + (Number(o.parts_cost) || 0)).toLocaleString()}</b></>} {trI18n("บาท")}
             </div>
+            {/* 🛒 **ยอดใบขอซื้อ (PR) ต้องอยู่ในกล่องนี้ด้วย** (08/12 · คำสั่ง user จากใบ O-MTN.2026/11-26)
+                ใบที่ส่งซ่อมนอก ค่าซ่อมทั้งก้อนอยู่ในใบขอซื้อ ไม่ได้อยู่ที่ `labor_cost`/`parts_cost` เลย
+                ⇒ เดิมคนเซ็นเห็นแค่ค่าแรง = เซ็นอนุมัติค่าใช้จ่ายโดยเห็นไม่ครบ
+                🔴 สูตรอยู่ `prCostSummary()` ที่เดียว ห้ามบวกเองในหน้า
+                🔴 โหลดไม่ได้ = เขียนบอก ห้ามโชว์ 0 (ลิสต์ว่าง 2 ความหมาย) */}
+            {prq.state === 'loading' && <div style={{ color: 'var(--muted)' }}>{trI18n('กำลังโหลดใบขอซื้อ…')}</div>}
+            {prq.state === 'error' && <div style={{ color: 'var(--red)' }}>{trI18n('โหลดใบขอซื้อไม่สำเร็จ — ยอดข้างบนยังไม่รวมค่าใช้จ่ายจากใบขอซื้อ')}</div>}
+            {prq.state === 'ok' && (() => {
+              const c = prCostSummary(prq.rows);
+              if (!c.n) return <div style={{ color: 'var(--muted)' }}>{trI18n('ไม่มีใบขอซื้อในใบนี้')}</div>;
+              const grand = (Number(o.labor_cost) || 0) + (Number(o.parts_cost) || 0) + c.total;
+              return (
+                <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px dashed var(--border2)' }}>
+                  <div>
+                    🛒 {trI18n('ใบขอซื้อ (PR)')} <b>{c.n}</b> {trI18n('ใบ')} = <b>{c.total.toLocaleString()}</b> {trI18n('บาท')}
+                    <span style={{ color: 'var(--muted)' }}> ({trI18n('รับของแล้ว')} {c.actual.toLocaleString()} · {trI18n('ยังไม่รับของ')} {c.committed.toLocaleString()})</span>
+                  </div>
+                  {c.noPrice > 0 && (
+                    <div style={{ color: 'var(--accent2)' }}>
+                      ⚠️ {trI18n('ยังไม่ลงราคา')} <b>{c.noPrice}</b> {trI18n('ใบ — ยอดรวมยังไม่ครบ')}
+                    </div>
+                  )}
+                  <div style={{ marginTop: 2, fontWeight: 800 }}>
+                    {trI18n('รวมทั้งใบ')} <b style={{ color: 'var(--accent2)' }}>{grand.toLocaleString()}</b> {trI18n('บาท')}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
         {needSign && <Field label={trI18n('ลายเซ็น')} required><SignField signatureUrl={signatureUrl} existing={o[SIGN_COL[modalStage]]} onChange={v => { touch(); setSig(v); }} /></Field>}

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   isBelowMin, suggestReorderQty, openPrQtyByPart, prNumbersOf, prPlacement,
   assignedTechsOf, joinTechs, defaultGlFor, glCategoryForPr, isPrOpen, repairPathMeta,
-  holdsMttrPath, REPAIR_PATHS, NEEDS_PR_PATHS,
+  holdsMttrPath, REPAIR_PATHS, NEEDS_PR_PATHS, prCostSummary,
 } from '../mtnPurchase.js';
 
 test('Min ไม่ได้ตั้ง = ไม่ติด Min (ไม่รู้ ≠ ขาด)', () => {
@@ -175,4 +175,44 @@ test('เส้นทางที่ไม่รู้จัก / ว่าง =
 test('ทุกเส้นทางที่ต้องเปิด PR ต้องอยู่ใน NEEDS_PR_PATHS (คิวแอดมินช่างห้ามตกหล่น)', () => {
   const keys = NEEDS_PR_PATHS();
   assert.deepEqual([...keys].sort(), ['blocked', 'inhouse_pr', 'outsource']);
+});
+
+/* ══ 💰 ยอดใบขอซื้อในกล่องค่าใช้จ่ายของป๊อปอัปเซ็น/ปิดใบ ═══════════════  08/12 · คำสั่ง user
+ * ใบจริง O-MTN.2026/11-26 (เส้นทาง outsource): กล่องโชว์ "ค่าแรง 150 + อะไหล่ — = 150 บาท"
+ * ทั้งที่ค่าซ่อม vendor ทั้งก้อนอยู่ในใบขอซื้อ ⇒ ผจก.เซ็นอนุมัติโดยเห็นยอดไม่ครบ */
+test('💰 prCostSummary — แยก "รับของแล้ว" กับ "ยังไม่รับของ" · ใบยกเลิกไม่นับ', () => {
+  const c = prCostSummary([
+    { status: 'received', amount: 1000 },
+    { status: 'ordered', amount: 500 },
+    { status: 'requested', amount: 250 },
+    { status: 'cancelled', amount: 9999 },
+  ]);
+  assert.equal(c.known, true);
+  assert.equal(c.n, 3, 'ใบที่ยกเลิกไม่นับเป็นใบ');
+  assert.equal(c.actual, 1000, 'รับของแล้ว = ค่าใช้จ่ายจริง');
+  assert.equal(c.committed, 750, 'ยังไม่รับของ = ผูกพันแล้ว');
+  assert.equal(c.total, 1750);
+  assert.equal(c.noPrice, 0);
+});
+
+test('🔴 amount ว่าง = "ยังไม่ลงราคา" ห้ามบวกเป็น 0 เงียบๆ', () => {
+  const c = prCostSummary([
+    { status: 'ordered', amount: 400 },
+    { status: 'requested', amount: null },
+    { status: 'requested' },
+  ]);
+  assert.equal(c.total, 400, 'ใบที่ไม่มีราคาต้องไม่ถูกบวกเป็น 0');
+  assert.equal(c.noPrice, 2, 'ต้องนับไว้ให้จอเขียนบอกว่ายอดยังไม่ครบ');
+  assert.equal(c.n, 3);
+});
+
+test('🔴 อ่านใบขอซื้อไม่ได้ = known:false (จอต้องเขียนว่าไม่รู้ ห้ามโชว์ 0)', () => {
+  for (const v of [null, undefined, 'x']) {
+    const c = prCostSummary(v);
+    assert.equal(c.known, false, String(v));
+    assert.equal(c.total, 0);
+  }
+  const empty = prCostSummary([]);
+  assert.equal(empty.known, true, 'ว่างจริง = รู้แล้วว่าไม่มีใบ');
+  assert.equal(empty.n, 0);
 });
