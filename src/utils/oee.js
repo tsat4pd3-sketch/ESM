@@ -2067,7 +2067,10 @@ export function computeSessionOee({
     const ords = orders.filter(o => o.mat_no === matNo);
     const hasOpenOrders = ords.some(o => o.status === 'open');
     const openedTimes = ords.map(o => o.opened_at).filter(Boolean).map(t => new Date(t).getTime());
-    const closedTimes = ords.filter(o => o.status === 'confirmed' && o.confirmed_at).map(o => new Date(o.confirmed_at).getTime());
+    /* 🔁 08/12 (คำสั่ง user · เคส LINE A 800 Ton 07/12 กะเช้า): ช่วงของพาร์ทจบที่ "เวลาปิดของใบ" ตามกติกากลาง `orderCloseMs()`
+       — ใบยกยอด/imported จบที่ `stopped_at` · เดิมนับแค่ใบ confirmed ⇒ พาร์ทที่ทำไม่ออก (ยกยอด 0 ชิ้น) ไม่มีช่วงเวลา
+       แต่เครื่องเสียระหว่างนั้นยังถูกหักจากเวลาเดิน (outside*) ฝั่งเดียว ⇒ A ติดลบแล้วปัดเป็น 0 · ใบยกเลิกไม่นับ (เปิดผิด) */
+    const closedTimes = ords.filter(o => o.status !== 'open' && o.status !== 'cancelled').map(orderCloseMs).filter(ms => ms != null);
     const openStopTimes = ords.filter(o => o.status === 'open' && carryOverDecisions[o.id]).map(o => {
       const stopStr = carryStopTime[o.id] ?? endTime;
       if (!stopStr || !workDate) return null;
