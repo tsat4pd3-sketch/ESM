@@ -8,6 +8,8 @@ import { useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { ImportButton, ImportInfo, WrongFileNote } from '../../components/ImportKit';
+import Modal from '../../components/Modal';
+import ProgressBar from '../../components/ProgressBar';
 import { tr } from '../../utils/i18n';
 import { yearDisplay, monthsShort } from '../../utils/dateFormat';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -29,8 +31,10 @@ const isNum = (v) => String(v ?? '').trim() === '' || Number.isFinite(numOrNull(
 /* ── กรอกยอดลด 12 เดือนของโปรเจคเดียว ── */
 function SavingModal({ project, savings, onClose, onDone }) {
   const mine = savings.filter(s => s.project_id === project.id);
-  const [v, setV] = useState(() => MONTH_HEAD.map((_, i) => { const s = mine.find(x => Number(x.month) === i + 1); return s ? String(s.amount) : ''; }));
+  const [v0] = useState(() => MONTH_HEAD.map((_, i) => { const s = mine.find(x => Number(x.month) === i + 1); return s ? String(s.amount) : ''; }));
+  const [v, setV] = useState(v0);
   const [busy, setBusy] = useState(false);
+  const dirty = v.some((x, i) => x !== v0[i]);   // 12 ช่อง = ฟอร์มยาว ⇒ ✕/Esc ถามก่อนทิ้ง (UI §5)
   const total = v.reduce((t, x) => t + (numOrNull(x) || 0), 0);
   const save = async () => {
     if (!v.every(isNum)) { toast.error(tr('ช่องตัวเลขใส่ได้เฉพาะตัวเลข')); return; }
@@ -50,32 +54,34 @@ function SavingModal({ project, savings, onClose, onDone }) {
     toast.success(`${tr('บันทึกยอดลด')} ${project.name} ${tr('แล้ว')}`);
     onDone();
   };
+  const tgt = project.kind === 'CR' && Number(project.target) > 0 ? Number(project.target) : null;
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 6, fontSize: 17, color: 'var(--text)' }}>{tr('ยอดลดรายเดือน (บาท)')}</h3>
-        <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 12 }}>
-          {project.kind === 'CR' ? tr('CR ภายใน') : 'TSAT-P4'} · {project.item_no ? `${project.item_no} · ` : ''}{project.name}{project.material ? ` · ${project.material}` : ''}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
-          {monthsShort().map((m, i) => (
-            <div key={m}>
-              <label style={lab}>{m}</label>
-              <input style={{ ...inp, textAlign: 'right', borderColor: isNum(v[i]) ? undefined : 'var(--red)' }} inputMode="decimal" value={v[i]}
-                onChange={e => setV(a => a.map((x, j) => (j === i ? e.target.value : x)))} />
-            </div>
-          ))}
-        </div>
-        <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 10 }}>
-          {tr('รวมทั้งปี')} <b style={{ color: 'var(--text)' }}>{baht(total)}</b> {tr('บาท')} · {tr('ช่องว่าง/0 = ไม่มียอดลดเดือนนั้น')}
-          {project.kind === 'CR' && project.target != null ? <> · {tr('เป้า')} {baht(project.target)}</> : null}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
+    <Modal title={tr('ยอดลดรายเดือน (บาท)')} width={620} dirty={dirty} busy={busy} onClose={onClose}
+      sub={<>{project.kind === 'CR' ? tr('CR ภายใน') : 'TSAT-P4'} · {project.item_no ? `${project.item_no} · ` : ''}{project.name}{project.material ? ` · ${project.material}` : ''}</>}
+      footer={<>
+        <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+        <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
+        {monthsShort().map((m, i) => (
+          <div key={m}>
+            <label style={lab}>{m}</label>
+            <input style={{ ...inp, textAlign: 'right', borderColor: isNum(v[i]) ? undefined : 'var(--red)' }} inputMode="decimal" value={v[i]}
+              onChange={e => setV(a => a.map((x, j) => (j === i ? e.target.value : x)))} />
+          </div>
+        ))}
       </div>
-    </div>
+      <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 12 }}>
+        {tr('รวมทั้งปี')} <b style={{ color: 'var(--text)' }}>{baht(total)}</b> {tr('บาท')} · {tr('ช่องว่าง/0 = ไม่มียอดลดเดือนนั้น')}
+      </div>
+      {/* CR ภายในมีเป้า (บาท) ⇒ แถบเทียบเป้า · สีฟ้า = ข้อมูล (ตัวแถบไม่ตัดสินผ่าน/ไม่ผ่าน) */}
+      {tgt != null && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 13, color: 'var(--text2)' }}>
+          <span style={{ whiteSpace: 'nowrap' }}>{tr('เทียบเป้า')} {baht(tgt)}</span>
+          <ProgressBar value={(total / tgt) * 100} target={100} />
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -93,21 +99,19 @@ function MonthModal({ year, month, row, onClose, onDone }) {
     toast.success(`${tr('บันทึก')} ${monthsShort()[month - 1]} ${yearDisplay(year)} ${tr('แล้ว')}`);
     onDone();
   };
+  /* 3 ช่อง = ฟอร์มสั้น ⇒ ไม่ถามก่อนปิด (UI §5 ห้ามถามพร่ำเพรื่อ) · Esc/✕ ปิดได้เลย */
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 480px)', maxWidth: 480 }}>
-        <h3 style={{ marginTop: 0, marginBottom: 14, fontSize: 17, color: 'var(--text)' }}>{monthsShort()[month - 1]} {yearDisplay(year)}</h3>
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div><label style={lab}>{tr('Sales from Product (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.sales} onChange={e => setF({ ...f, sales: e.target.value })} /></div>
-          <div><label style={lab}>{tr('CR PUR (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.cr_pur} onChange={e => setF({ ...f, cr_pur: e.target.value })} /></div>
-          <div><label style={lab}>{tr('หมายเหตุ')}</label><input style={inp} value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })} /></div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
+    <Modal title={`${monthsShort()[month - 1]} ${yearDisplay(year)}`} width={480} busy={busy} onClose={onClose}
+      footer={<>
+        <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+        <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div><label style={lab}>{tr('Sales from Product (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.sales} onChange={e => setF({ ...f, sales: e.target.value })} /></div>
+        <div><label style={lab}>{tr('CR PUR (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.cr_pur} onChange={e => setF({ ...f, cr_pur: e.target.value })} /></div>
+        <div><label style={lab}>{tr('หมายเหตุ')}</label><input style={inp} value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })} /></div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -189,10 +193,14 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
   };
   const n100 = res?.projects.filter(p => p.kind === '100P').length || 0;
   const nCr = res?.projects.filter(p => p.kind === 'CR').length || 0;
+  /* พรีวิวผลอ่านไฟล์แล้ว = นับเป็นฟอร์ม (UI §5 "เลือกไว้เยอะ") ⇒ ✕/Esc ถามก่อนทิ้ง */
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr('นำเข้าไฟล์สรุป 100P & CR')} · {yearDisplay(year)}</div>
+    <Modal title={`${tr('นำเข้าไฟล์สรุป 100P & CR')} · ${yearDisplay(year)}`} width={620} dirty={!!res} busy={busy} onClose={onClose}
+      footer={<>
+        <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
+        <button className="pg-btn primary" onClick={run} disabled={busy || !res}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
+      </>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <ImportInfo k="p100_cr" sample={{ label: 'ดาวน์โหลดไฟล์ปีนี้ (ใช้เป็นแม่แบบ)', onClick: onSample }} />
         <div style={{ fontSize: 12, color: 'var(--text2)' }}>
           {tr('อ่านทุกชีทตามหัวคอลัมน์ (แถว/คอลัมน์ขยับได้) · CSV = ทีละชีท · โปรเจคจับคู่ด้วย ชนิด + Item + Material + ชื่อ — ตรง = แก้ · ไม่ตรง = เพิ่มใหม่ · โปรเจคที่ไม่อยู่ในไฟล์ไม่ถูกแตะ · แถว TOTAL / หัวหมวดไม่ถูกนำเข้า (ระบบรวมเอง)')}
@@ -212,12 +220,8 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
             {res.fileYear && res.fileYear !== year && <div style={{ color: 'var(--amber)' }}>⚠ {tr('ไฟล์นี้เป็นของปี')} {yearDisplay(res.fileYear)} — {tr('เลือกปีให้ตรงก่อนนำเข้า')}</div>}
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
-          <button className="pg-btn primary" onClick={run} disabled={busy || !res}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

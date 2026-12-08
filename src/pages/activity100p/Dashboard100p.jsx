@@ -5,6 +5,8 @@
    · ผ่าน/ไม่ผ่าน ตัดสินด้วย scoreDef() (io.js judge) · เดือนไม่มียอดขาย = "ยังไม่กรอกยอดขาย" (ห้ามโชว์ 0%) */
 import { useMemo } from 'react';
 import StdBarChart from '../../components/StdBarChart';
+import PassFace from '../../components/PassFace';
+import ProgressBar from '../../components/ProgressBar';
 import { tr } from '../../utils/i18n';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { GROUPS_100P, projectTotals, summarize, targetDef } from './p100.js';
@@ -15,20 +17,19 @@ const card = { background: 'var(--card)', border: '1px solid var(--border)', bor
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 9px', textAlign: 'right', whiteSpace: 'nowrap' };
 const td = { padding: '6px 9px', fontSize: 13, color: 'var(--text)', borderTop: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const TONE = { good: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)', unknown: 'var(--muted)' };
-const DIM = { good: 'var(--green-dim)', warn: 'var(--amber-dim)', bad: 'var(--red-dim)', unknown: 'var(--bg3)' };
-const FACE = { good: '☺', warn: '😐', bad: '☹', unknown: '' };
 const pctTxt = (v) => (v == null ? '-' : `${v.toFixed(2)}%`);
 const mb = (v) => (v == null ? '-' : `${(v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 })} MB`);
 
-function Chip({ st }) {
-  if (st === 'unknown') return <span style={{ color: 'var(--muted)' }}>-</span>;
-  return <span style={{ display: 'inline-block', minWidth: 26, textAlign: 'center', borderRadius: 999, padding: '1px 6px', fontWeight: 700, color: TONE[st], background: DIM[st] }}>{FACE[st]}</span>;
-}
+/* 08/12 ตัวอย่างของกลาง: ช่องสถานะรายเดือน = <PassFace compact> (เดิม ☺ 😐 ☹ ตัวอักษรปนอีโมจิ ขนาดไม่เท่ากัน) */
+const Chip = ({ st }) => <PassFace level={st} compact />;
 
 function Tile({ title, value, sub, st }) {
   return (
     <div style={{ ...card, borderLeft: `5px solid ${TONE[st]}`, gap: 4 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{title}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{title}</div>
+        {st !== 'unknown' && <PassFace level={st} />}
+      </div>
       <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
       <div style={{ fontSize: 12, color: 'var(--text2)' }}>{sub}</div>
     </div>
@@ -100,11 +101,11 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
             <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('CR ภายใน')} · {tr('เป้า vs จริง')}</div>
             <div style={{ overflow: 'auto', maxHeight: 360 }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr><th style={{ ...th, textAlign: 'left' }}>Item</th><th style={{ ...th, textAlign: 'left' }}>Project</th><th style={th}>Target</th><th style={th}>Actual</th><th style={th}>Status</th></tr></thead>
+                <thead><tr><th style={{ ...th, textAlign: 'left' }}>Item</th><th style={{ ...th, textAlign: 'left' }}>Project</th><th style={th}>Target</th><th style={th}>Actual</th><th style={{ ...th, minWidth: 150 }}>Status</th></tr></thead>
                 <tbody>
                   {cr.map(p => (
                     <tr key={p.id}><td style={tdl}>{p.item_no || '-'}</td><td style={{ ...tdl, whiteSpace: 'normal', minWidth: 180 }}>{p.name}</td>
-                      <td style={td}>{baht(p.target)}</td><td style={td}>{baht(p.t)}</td><td style={td}>{p.progress == null ? '-' : pctTxt(p.progress * 100)}</td></tr>
+                      <td style={td}>{baht(p.target)}</td><td style={td}>{baht(p.t)}</td><td style={td}><ProgressBar value={p.progress == null ? null : p.progress * 100} target={100} label={p.progress == null ? undefined : pctTxt(p.progress * 100)} /></td></tr>
                   ))}
                   {cr.length > 0 && (
                     <tr><td style={{ ...tdl, fontWeight: 700 }} colSpan={2}>TOTAL</td><td style={{ ...td, fontWeight: 700 }}>{baht(cr.reduce((a, p) => a + (Number(p.target) || 0), 0))}</td>
@@ -201,7 +202,7 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
         </div>
       )}
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('% = ยอดลด ÷ ยอดขาย × 100 · Total % = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) · ☺ ถึงเป้า · ☹ ไม่ถึงเป้า (สัญลักษณ์ J / L ในไฟล์เดิม) · 100P / CR ภายใน = รวมจากรายโปรเจค')}
+        {tr('% = ยอดลด ÷ ยอดขาย × 100 · Total % = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) · หน้ายิ้ม = ตามเป้า · หน้าเฉย = ถึง Commitment แต่ไม่ถึงเป้า · หน้าบึ้ง = หลุดเป้า (สัญลักษณ์ J / K / L ในไฟล์เดิม) · 100P / CR ภายใน = รวมจากรายโปรเจค')}
       </div>
     </>
   );

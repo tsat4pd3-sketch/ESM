@@ -870,6 +870,45 @@ const MOCK_DAY = (n) => {
 }
 
 const TABLE_FIXED = {
+  /* 🚀 NPI Tooling (08/12 · ตัวอย่างของกลางแผนงาน) — แผนข้ามปี 21/05 → 19/01 แบบรูปที่ user ส่ง · ครบทุกไฟ (เสร็จ/ใกล้กำหนด/เลยกำหนด/ยังไม่เริ่ม)
+     + แผนที่ไม่มีขั้นงาน + ขั้นที่ไม่มีวันแผน ⇒ สาขา "ยังไม่มีวันแผน" ถูกวาด · ห้ามถอด */
+  npi_parts: [
+    { id: 'np-1', project_id: 'id-1', part_no: '61121-X7A00', part_name: 'REINF FRONT PILLAR RH', line_name: LINE_NAME(1), status: 'active' },
+    { id: 'np-2', project_id: 'id-1', part_no: '61122-X7A00', part_name: 'REINF FRONT PILLAR LH', line_name: LINE_NAME(1), status: 'active' },
+  ],
+  npi_tooling_plans: [
+    { id: 'nt-1', part_id: 'np-1', tool_name: 'OP10 DRAW DIE', tool_kind: 'die', maker_name: 'TSAT Die Shop', maker_kind: 'internal', po_no: 'PO-6905-114', die_set_code: 'DS-0123',
+      plan_start: '2026-05-21', plan_end: '2027-01-19', actual_start: '2026-05-25', actual_end: null, status: 'in_progress', owner_name: 'สมชาย ใจดี', note: null },
+    { id: 'nt-2', part_id: 'np-1', tool_name: 'CHECKING FIXTURE RH', tool_kind: 'checking_fixture', maker_name: 'ABC Gauge Co.', maker_kind: 'external', po_no: null, die_set_code: null,
+      plan_start: '2026-08-03', plan_end: '2026-11-30', actual_start: '2026-08-10', actual_end: null, status: 'in_progress', owner_name: 'วิไล ทองดี', note: 'รอแก้ไขตามผลวัด' },
+    { id: 'nt-3', part_id: 'np-2', tool_name: 'WELDING JIG LH', tool_kind: 'jig', maker_name: 'TSAT Jig Shop', maker_kind: 'internal', po_no: null, die_set_code: null,
+      plan_start: '2026-12-14', plan_end: '2027-02-26', actual_start: null, actual_end: null, status: 'planned', owner_name: null, note: null },
+    { id: 'nt-4', part_id: 'np-2', tool_name: 'OP20 TRIM DIE', tool_kind: 'die', maker_name: null, maker_kind: 'external', po_no: null, die_set_code: null,
+      plan_start: null, plan_end: null, actual_start: null, actual_end: null, status: 'planned', owner_name: null, note: null },
+  ],
+  npi_tooling_steps: [
+    { id: 'ns-1', tooling_id: 'nt-1', seq: 10, name: 'Design / Simulation', plan_start: '2026-05-21', plan_end: '2026-07-10', actual_start: '2026-05-25', actual_end: '2026-07-08', progress_pct: 100, status: 'completed', responsible_name: 'สมชาย ใจดี', note: null },
+    { id: 'ns-2', tooling_id: 'nt-1', seq: 20, name: 'Machining / Casting', plan_start: '2026-07-13', plan_end: '2026-10-16', actual_start: '2026-07-15', actual_end: '2026-10-28', progress_pct: 100, status: 'completed', responsible_name: 'ประยุทธ แสงทอง', note: null },
+    { id: 'ns-3', tooling_id: 'nt-1', seq: 30, name: 'Try-out T1–T3', plan_start: '2026-10-19', plan_end: '2026-12-11', actual_start: '2026-10-29', actual_end: null, progress_pct: 60, status: 'in_progress', responsible_name: 'ประยุทธ แสงทอง', note: 'T2 รอยย่นมุม R' },
+    { id: 'ns-4', tooling_id: 'nt-1', seq: 40, name: 'Buy-off / Transfer', plan_start: '2026-12-14', plan_end: '2027-01-19', actual_start: null, actual_end: null, progress_pct: 0, status: 'not_started', responsible_name: null, note: null },
+    { id: 'ns-5', tooling_id: 'nt-2', seq: 10, name: 'Design CF', plan_start: '2026-08-03', plan_end: '2026-09-04', actual_start: '2026-08-10', actual_end: '2026-09-11', progress_pct: 100, status: 'completed', responsible_name: 'วิไล ทองดี', note: null },
+    { id: 'ns-6', tooling_id: 'nt-2', seq: 20, name: 'Make + CMM', plan_start: '2026-09-07', plan_end: '2026-11-30', actual_start: '2026-09-14', actual_end: null, progress_pct: 70, status: 'in_progress', responsible_name: 'วิไล ทองดี', note: null },
+    { id: 'ns-7', tooling_id: 'nt-3', seq: 10, name: 'Design jig', plan_start: '2026-12-14', plan_end: '2027-01-15', actual_start: null, actual_end: null, progress_pct: 0, status: 'not_started', responsible_name: null, note: null },
+    { id: 'ns-8', tooling_id: 'nt-3', seq: 20, name: 'Make + Try', plan_start: null, plan_end: null, actual_start: null, actual_end: null, progress_pct: 0, status: 'not_started', responsible_name: null, note: null },
+  ],
+  /* 💰 100P & CR (08/12 · ตัวอย่างของกลางชิ้นสถานะ) — ยอดขาย 11 เดือน (ธ.ค. ยังไม่กรอก) · เดือนผ่าน/เฉียด/ไม่ผ่านปนกัน + โปรเจค CR มี progress */
+  act01_setting: [{ key: 'target_100p_pct', value: '1' }, { key: 'commit_100p_pct', value: '0.8' }, { key: 'target_cr_pct', value: '1' }],
+  act01_month: Array.from({ length: 11 }, (_, i) => ({ year: new Date().getFullYear(), month: i + 1, sales: 52e6 + i * 1.3e6, cr_pur: [210e3, 180e3, 260e3, 140e3, 300e3, 90e3, 220e3, 250e3, 120e3, 310e3, 200e3][i], remark: null, updated_at: null, updated_by_name: null })),
+  act01_project: [
+    ...[['1', 'ลดเวลา Setup เครื่อง SP-72', 'Productivity up'], ['2', 'ลด CT ไลน์ HYDROFORM', 'Reduce Cycle time'], ['3', 'ลดเศษคอยล์ Blank', 'Reduce Material'], ['4', 'ลดคนไลน์ Assy 1 คน', 'Reduce Manpower']]
+      .map(([g, n, gn], i) => ({ id: `p1-${i}`, year: new Date().getFullYear(), kind: '100P', grp_no: g, grp_name: gn, item_no: String(i + 1), name: n, material: null, material_name: null, owner: 'ทีม PE', department: 'PE', plan_month: null, detail: null, ptype: null, target: null, progress: null, registered: null, remark: null, sort_no: i, status: 'Active', updated_at: null, updated_by_name: null })),
+    ...[['ลดค่าไฟคอมเพรสเซอร์', 1.2e6, 0.82], ['ลดถุงมือ PPE', 3e5, 1.05], ['ลดน้ำมันไฮดรอลิก', 6e5, 0.35]]
+      .map(([n, t, pr], i) => ({ id: `cr-${i}`, year: new Date().getFullYear(), kind: 'CR', grp_no: null, grp_name: null, item_no: `C${i + 1}`, name: n, material: null, material_name: null, owner: 'MTN', department: 'MTN', plan_month: null, detail: null, ptype: null, target: t, progress: pr, registered: null, remark: null, sort_no: i, status: 'Active', updated_at: null, updated_by_name: null })),
+  ],
+  act01_saving: [
+    ...Array.from({ length: 11 }, (_, m) => [0, 1, 2, 3].map(p => ({ id: `s1-${m}-${p}`, project_id: `p1-${p}`, month: m + 1, amount: [140e3, 95e3, 160e3, 120e3][p] * [1.1, 0.7, 1.0, 1.2, 0.5, 0.9, 1.0, 1.15, 0.85, 1.05, 0.95][m] }))).flat(),
+    ...Array.from({ length: 11 }, (_, m) => [0, 1, 2].map(p => ({ id: `s2-${m}-${p}`, project_id: `cr-${p}`, month: m + 1, amount: [80e3, 25e3, 18e3][p] }))).flat(),
+  ],
   /* 🔌 ทะเบียนชนิดข้อมูล (27/11 · ห้ามถอด) — ชนิดในตัวที่ DB แก้ชื่อ (energy_readings) + ชนิดเพิ่มเอง 2 ตัว
      (มีข้อมูล temp · ยังไม่มีข้อมูล vibration) ⇒ modal/การ์ด/ตารางค่าล่าสุด วาดครบทุกกิ่ง */
   integration_kinds: [
