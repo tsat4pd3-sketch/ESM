@@ -14143,3 +14143,50 @@ test('🛡️ compress-returns-blob-ext — ผู้เรียกตัวบ
     + '   แล้วอัปด้วย blob + ตั้งนามสกุลด้วย ext (ห้ามใช้ imgExt กับออบเจ็กต์)\n'
     + '   ส่งออบเจ็กต์เข้า .upload() = ได้ไฟล์ JSON 70-87 ไบต์แทนรูป โดยไม่มี error\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mtn-pr-weekly-mirrors-js — สำเนากฎในไฟล์ edge ต้องตรงกับต้นฉบับฝั่ง JS   08/12
+   ───────────────────────────────────────────────────────────────────────────────
+   `supabase/functions/mtn-pr-weekly/index.ts` ตัดสินว่า "ใบนี้ลูป PR ยังไม่จบไหม"
+   ด้วยเกณฑ์เดียวกับ `moCloseGate()` แต่ **import จาก src/ ไม่ได้** (Deno คนละ runtime)
+   ⇒ ต้องคัดลอกค่าคงที่ 3 ชุด · ด่านนี้เทียบให้ทุกครั้งที่ build
+
+   🔴 แก้ฝั่งใดฝั่งหนึ่งแล้วไม่แก้อีกฝั่ง = สรุปรายสัปดาห์นับใบผิดเงียบๆ
+      (เพิ่มสถานะ PR ใหม่ / เพิ่มเส้นทางซ่อมใหม่ / เพิ่มสถานะจบของ MO = ต้องแก้ 2 ที่)
+   📄 docs/modules/mtn-work-order.md §สรุปรายสัปดาห์ใบติดลูป PR
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mtn-pr-weekly-mirrors-js — ค่าคงที่ในไฟล์ edge ต้องตรงกับกฎฝั่ง JS', () => {
+  const edge = readFileSync(join(ROOT, 'supabase/functions/mtn-pr-weekly/index.ts'), 'utf8');
+  const bad = [];
+  /** อ่านอาร์เรย์สตริงของ `const <ชื่อ> = [...]` ออกมาเป็นชุดคำ */
+  const arrOf = (src, name) => {
+    const m = src.match(new RegExp(`${name}\\s*=\\s*\\[([^\\]]*)\\]`));
+    return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]).sort() : null;
+  };
+  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+
+  /* ① สถานะ "ใบ MO จบแล้ว" — ต้นฉบับ mtnStepPerm.MO_DONE_STATUSES */
+  const jsDone = arrOf(readFileSync(join(ROOT, 'src/utils/mtnStepPerm.js'), 'utf8'), 'MO_DONE_STATUSES');
+  const edgeDone = arrOf(edge, 'MO_DONE');
+  if (!same(jsDone, edgeDone)) bad.push(`MO_DONE: edge [${edgeDone}] ≠ JS [${jsDone}]`);
+
+  /* ② สถานะ PR ที่ถือว่า "จบลูปแล้ว" — ต้นฉบับ moChase.openPrRows (ตัด received/cancelled ออก) */
+  const chase = readFileSync(join(ROOT, 'src/utils/moChase.js'), 'utf8');
+  /* 🔑 อ่านเฉพาะตัว `openPrRows` — คำว่า `p.status !== 'cancelled'` โผล่ในสาขา no_pr ด้วย
+     (ไม่จำกัดขอบเขต = ได้ 'cancelled' มา 2 ครั้ง แล้วด่านฟ้องทั้งที่ค่าตรงกัน) */
+  const openFn = chase.slice(chase.indexOf('export const openPrRows'), chase.indexOf('export const openPrRows') + 300);
+  const jsClosed = [...new Set([...openFn.matchAll(/p\.status !== '([a-z_]+)'/g)].map(m => m[1]))].sort();
+  const edgeClosed = arrOf(edge, 'PR_CLOSED');
+  if (!same(jsClosed, edgeClosed)) bad.push(`PR_CLOSED: edge [${edgeClosed}] ≠ openPrRows [${jsClosed}]`);
+
+  /* ③ เส้นทางซ่อมที่บังคับเปิด PR — ต้นฉบับ mtnPurchase.REPAIR_PATHS[].needsPr */
+  const pur = readFileSync(join(ROOT, 'src/utils/mtnPurchase.js'), 'utf8');
+  const jsPaths = [...pur.matchAll(/key:\s*'([a-z_]+)'[^}]*needsPr:\s*true/g)].map(m => m[1]).sort();
+  const edgePaths = arrOf(edge, 'NEEDS_PR_PATHS');
+  if (!jsPaths.length) bad.push('อ่าน REPAIR_PATHS ไม่ออก — โครง mtnPurchase.js เปลี่ยน ให้แก้ด่านนี้');
+  else if (!same(jsPaths, edgePaths)) bad.push(`NEEDS_PR_PATHS: edge [${edgePaths}] ≠ JS [${jsPaths}]`);
+
+  assert.deepEqual(bad, [], '\n\n❌ กฎในไฟล์ edge กับฝั่ง JS ไม่ตรงกัน:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้ค่าคงที่ใน supabase/functions/mtn-pr-weekly/index.ts ให้ตรง **แล้ว deploy ใหม่ด้วย**\n'
+    + '   (แก้ไฟล์เฉยๆ ไม่พอ — edge ที่รันอยู่คือตัวที่ deploy ไว้)\n');
+});
