@@ -45,6 +45,9 @@ export default function Modal({ title, sub, onClose, children, footer, width = 5
     STACK.push(me);
     const onKey = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || STACK[STACK.length - 1] !== me) return;
+      /* Esc ขณะ cursor อยู่ในช่องกรอก = ปิดลิสต์ของช่องนั้น (SearchSelect/picker ไม่ preventDefault) — ห้ามปิดทั้งฟอร์มทิ้งที่พิมพ์ไว้ */
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       e.preventDefault();
       if (!hideClose) requestClose();
     };
@@ -69,7 +72,7 @@ export default function Modal({ title, sub, onClose, children, footer, width = 5
         {/* m-scroll-host / m-stickfoot = ตัวที่ชิป "เลื่อนลง" มือถือ (ScrollHint) เกาะ — ไม่มี CSS · จอคอมไม่ทำงาน */}
         <div className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 20px' }}>{children}</div>
         {footer && (
-          <div className="m-stickfoot" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>{footer}</div>
+          <div className="m-stickfoot modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>{footer}</div>
         )}
       </div>
     </div>
