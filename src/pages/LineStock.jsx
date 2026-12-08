@@ -19,7 +19,8 @@ import { frameMin, breaksToFrame } from '../utils/timeFrame';
 import { getRoundStatus } from '../utils/deliveryRounds';
 import PageHeader from '../components/PageHeader';
 import Page, { Hub } from '../components/Page';
-import { OPS_STORES_OUT, OPS_STORES_IN } from '../utils/storeOps';
+import { storeOfMat } from '../utils/storeOps';
+import { STORE_UNITS, STORE_UNIT_KEYS, STORE_FN_LABEL, UNIT_BOARD, OTHER_SECTIONS, OTHER_BOARD, SAP_SECTIONS, legacyLineStockTarget } from '../utils/storeUnits';
 import SapPendingReport from '../components/SapPendingReport';
 import StockDiscrepancyReport from '../components/StockDiscrepancyReport';
 import TimeRangeBar from '../components/TimeRangeBar';
@@ -116,7 +117,9 @@ const EMPTY_FORM = { line_name:'', mat_no:'', part_name:'', qty:'', type:'issue'
 /* ─────────────────────────────────────────────────────────────────────────────
    TAB: STOCK (existing content)
    ───────────────────────────────────────────────────────────────────────────── */
-function StockTab({ role, scope }) {
+/* 🏬 08/12 — `mat` = ตู้ตามเลขพาร์ทของหน่วย (`STORE_UNITS[].mat` · storeOfMat) · null = ทุกพาร์ท ("อื่นๆ › Stock ทั้งหมด")
+   `navTab` = แท็บที่แขวนรายการพื้นที่ชั้น 3 ในแผงเมนู (null = ไม่แขวน — หน่วยใช้ชั้น 3 เป็น In/Location/Out แล้ว) */
+function StockTab({ role, scope, mat = null, navTab = null }) {
   const { fullName, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
   /* 🔐 ขอบเขต "ที่แก้ได้" — คนละตัวกับ scopeNames ที่เป็นขอบเขต "ที่เห็น" (ดู utils/writeScope.js)
      คิวอนุมัติเดิมดึง pending ทั้งระบบ ⇒ แอดมินหน่วยงานอนุมัติยอดสต็อกของส่วนงานอื่นได้ (audit 15/10) */
@@ -482,9 +485,11 @@ function StockTab({ role, scope }) {
     return { inbound: g.inbound.length, outbound: g.outbound.length, unknown: g.unknown.length };
   }, [lineStock]);
 
-  const filteredStock = useMemo(() => (
-    sideFilter ? lineStock.filter(s => sideMatches(s.mat_no, sideFilter)) : lineStock
-  ), [lineStock, sideFilter]);
+  const matKey = mat ? mat.join(',') : '';
+  const filteredStock = useMemo(() => {
+    const unitRows = matKey ? lineStock.filter(s => matKey.split(',').includes(storeOfMat(s.mat_no))) : lineStock;
+    return sideFilter ? unitRows.filter(s => sideMatches(s.mat_no, sideFilter)) : unitRows;
+  }, [lineStock, sideFilter, matKey]);
 
   const stockByLine = useMemo(() => {
     const map = {};
@@ -527,7 +532,7 @@ function StockTab({ role, scope }) {
   const areaActive = groupMode === 'sloc' && areaFilter && groups.some(g => g.key === areaFilter) ? areaFilter : '';
   // 📍 ประกาศรายชื่อพื้นที่ให้ Detail Bar ใต้ breadcrumb (PageHeader) — ชุดเดียวกับช่องเลือกพื้นที่บนจอ
   const areaNav = useMemo(() => (groupMode === 'sloc' ? groups.map(g => ({ key: g.key, label: g.title, short: g.code || undefined })) : null), [groupMode, groups]);
-  useNavSubItems('/line-stock', 'stock', 'area', areaNav);
+  useNavSubItems('/line-stock', navTab || '_none', 'area', navTab ? areaNav : null);
   const stockNeedle = stockQ.trim().toLowerCase();
   const shownGroups = useMemo(() => {
     let gs = areaActive ? groups.filter(g => g.key === areaActive) : groups;
@@ -1895,7 +1900,6 @@ const SapStockCompare = lazy(() => import('../components/SapStockCompare'));   /
 /* 📉 16/11 (คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว") — ฝังหน้าเดิมทั้งดุ้นใน <Hub>
    หน้าลูกใช้ `?mon=` แทน `?tab=` (UI §6.8 ข้อ 2.4 · Monitoring.jsx อ่าน HubContext) */
 const Monitoring = lazy(() => import('./Monitoring'));
-const LEGACY_TABS = { store: 'out', purchase: 'in', receipts: 'in' };
 /* ⚙️ 16/11 — แท็บตั้งค่า 5 แท็บยุบเป็น "ตั้งค่า" แท็บเดียว (แท็บย่อย `?set=`) · ลิงก์เก่า `?tab=zones` ฯลฯ พาเข้าแท็บย่อยให้ */
 const SETTING_TABS = [
   /* 📍 20/10 — ลูป "ผลิตเรียก → สโตร์เห็น" ตายที่ขั้น "ถึง min แล้วเสนอให้เบิก" เพราะไม่มีใครตั้งจุดเรียกเติม */
@@ -1926,20 +1930,83 @@ function SettingsTab({ canEdit, fullName, scope }) {
   );
 }
 
+const loadingBox = <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>;
+
+/* บอร์ดสโตร์ (โหมด ops) ของ หน่วย×ขั้น — ฝังหน้าเดิมทั้งดุ้น · key แยก = state ตู้ไม่ปนกันข้ามหน่วย/ขั้น */
+function UnitBoard({ k, direction, stores }) {
+  return (
+    <Suspense fallback={loadingBox}>
+      <HeijunkaKanban key={k} mode="ops" direction={direction} opsStores={stores} />
+    </Suspense>
+  );
+}
+
+/* 🏬 หน่วย (Raw/Semi/Pur/EDP) → In / Location / Out (`?fn=`) */
+function UnitTab({ unit, role, scope }) {
+  const u = STORE_UNITS.find(x => x.key === unit);
+  const fns = u.fns;
+  const fnTabs = useMemo(() => fns.map(f => ({ key: f, label: STORE_FN_LABEL[f] })), [fns]);
+  const [fn, setFn] = useTabParam(fns, fns[0], 'fn');
+  const board = UNIT_BOARD[unit] || {};
+  return (
+    <Hub>
+      <PageHeader tabs={fnTabs} tab={fn} onTab={setFn} />
+      {fn === 'loc' && <StockTab role={role} scope={scope} mat={u.mat} />}
+      {fn !== 'loc' && board[fn] && <UnitBoard k={`${unit}-${fn}`} direction={fn} stores={board[fn]} />}
+    </Hub>
+  );
+}
+
+/* ❔ อื่นๆ — ของที่ยังไม่เข้าหน่วยไหน (user 08/12 "ส่วนที่ยังไม่เข้าข่าย นายเพิ่มอื่นๆ มาก่อน") · กรองสิทธิ์รายส่วน */
+function OtherTab({ role, scope }) {
+  const secs = useMemo(() => OTHER_SECTIONS.filter(x => hasPermission(x.perm || 'page:/line-stock', role)), [role]);
+  const keys = secs.map(x => x.key);
+  const [sec, setSec] = useTabParam(keys, keys[0] || 'all', 'fn');
+  return (
+    <Hub>
+      <PageHeader tabs={secs} tab={sec} onTab={setSec} />
+      {sec === 'all'   && <StockTab role={role} scope={scope} navTab="other" />}
+      {sec === 'count' && <StockCountSheet role={role} scope={scope} />}
+      {sec === 'diff'  && <StockDiscrepancyReport />}
+      {sec === 'wip'   && <WipBetweenSteps />}
+      {OTHER_BOARD[sec] && <UnitBoard k={`other-${sec}`} direction="out" stores={OTHER_BOARD[sec]} />}
+      {sec === 'monitoring' && <Suspense fallback={loadingBox}><Monitoring /></Suspense>}
+    </Hub>
+  );
+}
+
+/* 🧾 SAP — ค้างตัด · เทียบตัด · MB52 */
+function SapTab() {
+  const keys = SAP_SECTIONS.map(x => x.key);
+  const [sec, setSec] = useTabParam(keys, keys[0], 'fn');
+  return (
+    <Hub>
+      <PageHeader tabs={SAP_SECTIONS} tab={sec} onTab={setSec} />
+      {sec === 'pending' && <SapPendingReport />}
+      {sec === 'view'    && <SapViewConsumption />}
+      {sec === 'mb52'    && <Suspense fallback={null}><SapStockCompare /></Suspense>}
+    </Hub>
+  );
+}
+
 export default function LineStock() {
   const { role, fullName, lineId, sections } = useContext(UserContext);
   const canEdit = can('line_stock', 'manage_rounds', role);
   /* แท็บที่เห็น = ตามสิทธิ์หน้าเดิม (ไม่มีใครเห็นมากกว่าเดิม) · ไม่มีสิทธิ์สต๊อก = เปิดมาเจอ Monitoring */
-  const tabs = useMemo(() => TABS.filter(t => hasPermission(t.perm, role)), [role]);
+  const tabs = useMemo(() => TABS.filter(t => !t.perm || hasPermission(t.perm, role)), [role]);
   const [activeTab, setActiveTab] = useTabParam(tabs.map(t => t.key), tabs[0]?.key || 'stock');
   const mergeParams = useMergeParams();
-  /* ลิงก์เก่า: ก่อน 05/11 (`?tab=store|purchase|receipts`) · ก่อน 16/11 (`?tab=levels|zones|delivery|timeboard|inflow`) */
+  /* ลิงก์เก่า: ก่อน 05/11 (`?tab=store|purchase|receipts`) · ก่อน 16/11 (`?tab=levels|zones|…`) ·
+     ก่อน 08/12 (แท็บตามหน้าที่ `?tab=out|in|stock|count|sap…` &store=) → หน่วย×ขั้น (`legacyLineStockTarget`) */
+  /* รันทุกครั้งที่ `?tab=` เปลี่ยน (ไม่ใช่แค่ตอนเปิดหน้า) — ลิงก์ในแอปที่ชี้แท็บเก่าขณะอยู่หน้านี้แล้วก็ต้องพาไปถูก */
+  const [rootSp] = useSearchParams();
+  const rawTab = rootSp.get('tab');
+  const rawStore = rootSp.get('store');
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('tab');
-    if (LEGACY_TABS[t]) setActiveTab(LEGACY_TABS[t]);
-    else if (SETTING_TABS.some(s => s.key === t)) mergeParams({ tab: 'settings', set: t }, { replace: true });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- ทำครั้งเดียวตอนเปิดหน้า
-  }, []);
+    const to = legacyLineStockTarget(rawTab, rawStore);
+    if (to) mergeParams({ tab: to.tab, fn: to.fn, ...(to.store ? { store: to.store } : {}) }, { replace: true });
+    else if (SETTING_TABS.some(x => x.key === rawTab)) mergeParams({ tab: 'settings', set: rawTab }, { replace: true });
+  }, [rawTab, rawStore]);   // eslint-disable-line react-hooks/exhaustive-deps
   // scope มาตรฐานส่งต่อให้ทุกแท็บ — dropdown ไลน์ต้องกรองด้วย ไม่ใช่แค่ query (CLAUDE.md)
   const scope = useMemo(() => ({ role, lineId, sections }), [role, lineId, sections]);
 
@@ -1947,35 +2014,14 @@ export default function LineStock() {
     <Page top="flush">
       <PageHeader
         title={tr('Stock Management')} icon="📦"
-        sub={tr('ยอดคงเหลือ · ส่งของเข้าไลน์ · รับของเข้าคลัง · แผน-สต๊อก · ตรวจนับเทียบ SAP')}
+        sub={tr('แผนก Store › หน่วย Raw · Semi · Pur · EDP › In · Location · Out')}
         tabs={tabs} tab={activeTab} onTab={setActiveTab}
       />
 
-      {(activeTab === 'out' || activeTab === 'in') && (
-        <Hub>
-          <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}>
-            {/* 🧾 20/11 — ไลน์ใช้ของแล้วแต่สโตร์ยังไม่ลงจ่าย (ไม่มีรายการ = ไม่แสดง) */}
-            {/* key แยก = state ตู้ของ 2 แท็บไม่ปนกัน */}
-            <HeijunkaKanban key={activeTab} mode="ops" direction={activeTab}
-              opsStores={activeTab === 'out' ? OPS_STORES_OUT : OPS_STORES_IN} />
-          </Suspense>
-        </Hub>
-      )}
-      {activeTab === 'sap'       && <SapPendingReport />}
-      {activeTab === 'diff'      && <StockDiscrepancyReport />}
-      {activeTab === 'stock'     && <StockTab role={role} scope={scope} />}
-      {activeTab === 'count'     && <StockCountSheet role={role} scope={scope} />}
+      {STORE_UNIT_KEYS.includes(activeTab) && <UnitTab key={activeTab} unit={activeTab} role={role} scope={scope} />}
+      {activeTab === 'other'     && <OtherTab role={role} scope={scope} />}
       {activeTab === 'reqlog'    && <LineRequestHistory />}
-      {activeTab === 'wip'       && <WipBetweenSteps />}
-      {activeTab === 'sapview'   && <SapViewConsumption />}
-      {activeTab === 'sapstock'  && <Suspense fallback={null}><SapStockCompare /></Suspense>}
-      {activeTab === 'monitoring' && (
-        <Hub>
-          <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}>
-            <Monitoring />
-          </Suspense>
-        </Hub>
-      )}
+      {activeTab === 'sap'       && <SapTab />}
       {activeTab === 'settings'  && <SettingsTab canEdit={canEdit} fullName={fullName} scope={scope} />}
     </Page>
   );
