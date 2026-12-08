@@ -52,11 +52,26 @@
 - ⚠️ ใช้ไม่ได้กับ Supabase เดิม (คนละ secret ต่อ project) — สอดคล้องกับเงื่อนไข "ไม่แตะของเดิม"
 
 ### ขั้น B — คอลัมน์โรงงาน + RLS ตามกิ่งผัง (+ claim ใน JWT)
-- claim ใน JWT (GoTrue custom access token hook บนฐาน Main) = โหนดที่ผู้ใช้ถูกผูก ⇒ DR ตรวจได้โดยไม่ต้องข้ามฐาน
-- `plant_node_id uuid` ในตารางธุรกรรม (Main + DR) · default = โหนด plant ของ TSAT P4 (ข้อมูลเดิมทั้งหมด)
-- insert: trigger เติมจาก claim โรงงานบ้านของผู้ใช้ (จอไม่ต้องส่ง)
-- RLS: `plant_node_id = any(<โรงงานใน claim>)` + `has_perm` เดิม · ไต่กิ่งเร็วด้วย closure table `org_node_paths`
-- ทบทวน unique index ที่หมายถึง "ไม่ซ้ำในโรงงาน" ให้เติม `plant_node_id` (deploy.md: 483 ตัว — ทำเฉพาะตารางที่นำร่องใช้ก่อน)
+**ไฟล์ SQL ✅ 08/12 · ผ่านเทส PGlite 30 ข้อ (`inet/migrations/group/tests/test-grp.mjs`) · รอรันบน INET (หลัง login ได้)**
+
+> 🔴 **แก้ได้ = เฉพาะโรงงานที่โหนดอยู่ "ในโรงงาน"** — ผูกเหนือโรงงาน (บริษัท/SPG · ระดับเหนือ GM) = **ดูอย่างเดียว**
+> (user 08/12: *"ระดับสูงกว่า GM ขึ้นไป คงดูอย่างเดียวไม่แก้อะไร"*) · แก้ข้ามโรงงานได้เฉพาะมอบหมาย (`org_assignments`) ที่โหนดในโรงงานนั้น
+
+| ไฟล์ (`inet/migrations/group/`) | ฐาน | ทำอะไร |
+|---|---|---|
+| `20261208a_grp_core_both.sql` | ทั้ง 2 | schema `grp` · ตัวอ่านบัตร `grp.see()/write()/home()` · `grp.default_plant()` · โรงงานเดิม = TSAT-P4 `…2140` (`grp.settings`) |
+| `20261208b_grp_claims_main.sql` | Main | ไต่ผัง `grp.plant_of/plants_under` · `grp.compute(profile)` · hook `grp.access_token_hook` · บัญชีเดิมไม่ผูกโหนด = คน P4 (`grp.profile_home` ครั้งเดียว) · ด่านแก้ผัง/มอบหมาย |
+| `20261208c_grp_plant_scope_both.sql` | ทั้ง 2 | ทุกตาราง public ที่เปิด RLS: คอลัมน์ `plant_node_id` + ด่าน AS RESTRICTIVE 4 ตัว · ทะเบียนกลาง (`grp.shared_tables`) แก้ได้เฉพาะ `grp.is_central()` · วิว = security_invoker |
+| `20261208_grp_plant_scope.rollback_both.sql` | ทั้ง 2 | ถอดด่าน `grp_*` ทั้งหมด · คืนวิวเฉพาะตัวที่เปลี่ยน · คงคอลัมน์ไว้ |
+
+- **บัตรผ่าน** = claim `grp` ใน JWT `{v, home, see[], write[]}` · GoTrue ใส่ตอน login ผ่าน hook · DR อ่านบัตรใบเดียวกัน (secret เดียวกัน)
+  · hook พัง = ใส่ `err` + see ว่าง **ไม่ทำ login ล่ม** · บัตรอายุ 1 ชม. ⇒ ย้ายโหนด/มอบหมายใหม่ มีผลเมื่อ token ต่ออายุ
+- **ไม่มีบัตร** (service_role · cron · token เก่าก่อนเปิด hook) ⇒ เห็น/แก้ผ่าน RLS ไม่ได้ (service_role ข้าม RLS อยู่แล้ว) · แถวใหม่ = P4
+- **ไม่แก้ policy เดิมสักตัว** — ด่านโรงงานซ้อนเป็น AS RESTRICTIVE · ตารางใหม่ในอนาคต: `select grp.scope_table('public.x')`
+- **ลำดับบน INET:** a → b (Main) → a → c (DR) → c (Main) → เปิด env hook ใน esm-auth (บรรทัด comment ใน `esm-stack.yaml`) → login ใหม่
+- 🔴 **ช่องที่ยังรั่ว ต้องไล่ก่อนนำร่อง (ขั้น D):** ฟังก์ชัน SECURITY DEFINER (RPC rollup ฯลฯ — วิ่งด้วยสิทธิ์เจ้าของ ข้ามด่าน) ·
+  materialized view · edge function ที่ใช้ service_role ทำงานแทนคนโรงงาน 2 (แถวจะลง P4) · storage bucket ·
+  unique index ที่หมายถึง "ไม่ซ้ำในโรงงาน" (เช่นชื่อไลน์) ต้องเติม `plant_node_id` · แจ้งเตือนข้ามโรงงาน
 
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
 - ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
@@ -69,6 +84,8 @@
 
 ## 5. สิ่งที่ยังติด (นอกโค้ด)
 - พอร์ต 5000 ของ INET = pooler โหมด transaction ⇒ storage + realtime ใช้ไม่ได้ · auth/rest แก้ด้วยปิด prepared statement แล้ว (07/12) · รอ INET ให้พอร์ตตรง
+  · 08/12 INET แจ้งเปิด 5002 แล้ว แต่ทดสอบจาก pod: 5000 ต่อได้ทั้ง VIP+3 node · 5002 no response ทุกตัว ⇒ รอ INET เช็ค firewall/HAProxy
+  · slot ของ realtime น่าจะเป็นแบบชั่วคราว (สร้างใหม่เองหลัง failover · รอ INET ยืนยันคอลัมน์ `temporary`) ⇒ ไม่ต้องให้ Patroni sync แต่ **wal2json ต้องมีครบ 3 node**
 - โควต้า project 1 core / 2 GB เต็มตั้งแต่ระบบเดียว ⇒ ขอ INET เพิ่มก่อนนำร่องโรงงานที่ 2
 - login ด้วยรหัสพนักงาน + SSO ออฟฟิศ (§7.3) — ต้องคุย IT กลุ่มก่อน · ไม่อยู่ในขั้น 0–4
 

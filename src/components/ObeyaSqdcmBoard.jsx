@@ -68,7 +68,10 @@ import useColumnHistory from '../utils/useColumnHistory';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { LIVE, RATE } from '../utils/refreshRates';
 import { loadLinesRes } from '../utils/useProductionLines';
-import { oeeTargetForLines, sumDefectQty, orderPlanQty, orderProducedQty, isTrialDefect, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
+import { oeeTargetForLines, sumDefectQty, orderPlanQty, orderProducedQty, isTrialDefect, QBIN_EMBED, dtCategoryOf, defectQty } from '../utils/oee';
+/* 🔎 08/12 (user: "กดเจาะเข้าไปดูต่อได้มั้ยว่าข้อมูลอะไรที่มาทำกราฟ") — ตาราง "ตัวเลขนี้มาจากอะไร" ใต้กราฟใน popup ทุกแผ่น · จัดกลุ่มใน utils (pure) · วาดด้วย ObeyaBreakdown */
+import { drillBody } from './ObeyaBreakdown';
+import { bdSafety, bdSafetyYear, bdQuality, bdQualityYear, bdDelivery, bdDeliveryYear, bdMan, bdManYear, bdWhy, bdWhyYear, bdCost, bdGroup } from '../utils/obeyaBreakdown';
 import { useLatestRequest } from '../utils/useLatestRequest';
 import { defectUnitCost, fmtBaht, lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import { notifyEvent } from '../utils/notifyEvent';
@@ -280,7 +283,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           .gte('work_date', from).lte('work_date', to), { orderBy: ['work_date'] }),
         /* 🔧 ใบ MO รับมอบในช่วง — ho_at เป็น timestamptz ⇒ กรอบ 00:00–23:59:59 เวลาไทย (+07:00) ของ from..to */
         fetchAllPages(() => supabaseDR.from('mtn_orders')
-          .select('id, status, ho_at, line_name, cost_center, labor_cost, parts_cost')
+          .select('id, mo_no, status, ho_at, line_name, cost_center, labor_cost, parts_cost')
           .gte('ho_at', `${from}T00:00:00+07:00`).lte('ho_at', `${to}T23:59:59+07:00`), { orderBy: ['ho_at', 'id'] }),
       ]);
       /* แถวค่าแรง/อะไหล่รายใบ (ยอดต่อใบผ่าน orderCostTotal — แถวชนะ header) */
@@ -375,6 +378,28 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     tables: ['meeting_action_items'], topic: 'obeya-actions', tier: LIVE.PAGE,
     rate: RATE.BACKUP, client: supabase,
   });
+  /* 💡 08/12 (user: "การ์ด action board ให้เปลี่ยนเป็นโชว์จำนวน KAIZEN, Improvement ของไลน์นั้นๆ") — 2 แหล่ง คนละแกน:
+     · Improvement = โปรเจคปรับปรุง `/improvements` (DR · ผูกไลน์ `line_name`) — กำลังทำทั้งหมด + ที่ปิด/ยกเลิกในช่วง (ตาม updated_at)
+     · Kaizen = ใบกิจกรรม Kaizen `/activity-kaizen` (MAIN `act05_kaizen` · ผูก "ส่วนงาน" ไม่ผูกไลน์) — ตามวันในใบ `kaizen_date` ในช่วง
+     · ใบ Action ไม่หาย: ยังอยู่แท็บ "งานค้าง" + ท้ายแผ่นบอกจำนวนค้าง/เกินกำหนด · deps เป็น primitive (กฎ DB ข้อ 9) · stale guard `alive` (ข้อ 4) */
+  const [imps, setImps] = useState([]); const [impBad, setImpBad] = useState(false);
+  const [kaizens, setKaizens] = useState([]); const [kzBad, setKzBad] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [im, kz] = await Promise.all([
+        supabaseDR.from('improvements').select('id, title, line_name, status, start_date, do_started_at, created_at, updated_at, problem_label')
+          .in('status', ['monitoring', 'done', 'cancelled']).or(`status.eq.monitoring,updated_at.gte.${from}T00:00:00+07:00`)
+          .order('updated_at', { ascending: false }).limit(500),
+        supabase.from('act05_kaizen').select('id, reg_no, title, status, section, department, kaizen_date, employee_name, kind')
+          .gte('kaizen_date', from).lte('kaizen_date', to).order('kaizen_date', { ascending: false }).limit(1000),
+      ]);
+      if (!alive) return;
+      setImpBad(!!im.error); setImps(im.error ? [] : (im.data || []));
+      setKzBad(!!kz.error); setKaizens(kz.error ? [] : (kz.data || []));
+    })();
+    return () => { alive = false; };
+  }, [from, to]);
 
   // ── scope ส่วนงาน ──────────────────────────────────────────────────────────────
   const secOfLine = useMemo(
@@ -595,6 +620,66 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   }, [fDts]);
   const pareto = isYear ? paretoY : paretoM;
 
+  /* ═══ 🔎 ตารางเจาะใน popup (08/12) — แถวชุดเดียวกับที่คิดตัวเลขใหญ่ · สูตรของกลางเดิม (defectQty · orderPlanQty · otCostOf · moCostOf · rateFor) ═══ */
+  const sessLine = useMemo(() => Object.fromEntries(fSess.map(s => [s.id, s.line_name])), [fSess]);
+  const sessDate = useMemo(() => Object.fromEntries(fSess.map(s => [s.id, s.work_date])), [fSess]);
+  const bdS = useMemo(() => (isYear ? bdSafetyYear({ attend: yAttend, lineOf: lineOfYearRow }) : bdSafety({ logs: fAttend, lineOf: lineOfLog })),
+    [isYear, yAttend, lineOfYearRow, fAttend, lineOfLog]);
+  const bdM = useMemo(() => (isYear ? bdManYear({ attend: yAttend, lineOf: lineOfYearRow }) : bdMan({ logs: fAttend, lineOf: lineOfLog })),
+    [isYear, yAttend, lineOfYearRow, fAttend, lineOfLog]);
+  const bdQ = useMemo(() => (isYear ? bdQualityYear({ defects: yDefs }) : bdQuality({
+    defects: fDefs.filter(d => !isTrialDefect(d)), qtyOf: defectQty,    // %Q ใช้ defectQty (ของสงสัยรอ QA ไม่นับ) — ชุดเดียวกับแผ่น Q
+    typeOf: d => d.dr_defect_types?.name_th, partOf: d => d.prod_orders?.mat_no, lineOf: d => sessLine[d.session_id], dateOfRow: d => sessDate[d.session_id],
+  })), [isYear, yDefs, fDefs, sessLine, sessDate]);
+  const bdD = useMemo(() => (isYear
+    ? bdDeliveryYear({ orders: yOrders, planOf: r => orderPlanQty({ status: r.status, qty: Number(r.qty) || 0, qty_actual: Number(r.qty_actual) || 0 }),
+      madeOf: r => (r.status === 'confirmed' ? Number(r.qty_ok_fb) || 0 : Number(r.qty_actual) || 0) })   // กติกาเดียวกับ axisDeliveryYear
+    : bdDelivery({ orders: fOrders, planOf: orderPlanQty, madeOf: o => Number(orderProducedQty(o)) || 0,
+      lineOf: o => sessLine[o.session_id], partOf: o => o.mat_no, dateOfRow: o => sessDate[o.session_id] })), [isYear, yOrders, fOrders, sessLine, sessDate]);
+  const bdWhyG = useMemo(() => (isYear ? bdWhyYear({ downtime: yDts }) : bdWhy({
+    downtimes: fDts.filter(d => dtCategoryOf(d) !== 'planned'),
+    typeOf: d => d.dr_downtime_types?.name_th, machineOf: d => d.machine_no, lineOf: d => sessLine[d.session_id], dateOfRow: d => sessDate[d.session_id],
+  })), [isYear, yDts, fDts, sessLine, sessDate]);
+  const bdOeeG = useMemo(() => {
+    const byLine = new Map();
+    (isYear ? ySess : fSess).forEach((s) => { const ln = isYear ? s.line : s.line_name; if (!byLine.has(ln)) byLine.set(ln, []); byLine.get(ln).push(s); });
+    const rows = [...byLine.entries()].map(([ln, rs]) => {
+      const r = isYear ? axisOeeYear({ rows: rs, year, target }) : axisOee({ sessions: rs, target });
+      return { label: ln || '(ไม่ระบุ)', value: r.value, n: rs.length, pct: null, sub: `A ${r.a ?? '—'} · P ${r.p ?? '—'} · Q ${r.q ?? '—'} · ${(isYear ? r.shifts : null) ?? rs.length} กะ` };
+    }).filter(r => r.value != null).sort((a, b) => a.value - b.value);
+    return [bdGroup('line', 'ตามไลน์ (OEE · ต่ำสุดขึ้นก่อน)', '%', { rows, total: null, unknownPct: 0 })];
+  }, [isYear, ySess, fSess, year, target]);
+  const bdC = useMemo(() => {
+    const comps = RATE_COMPONENTS.map(c => c.key);
+    if (isYear) {
+      const defects = yDefs.map((d) => { const { unit } = defectUnitCost(d.mat ? partCost[d.mat] : null); const qty = (Number(d.ng) || 0) - (Number(d.trial_ng) || 0);
+        return { label: d.mat, part: d.mat, line: d.line, date: d.m, qty, baht: unit ? qty * unit : 0, noCost: !unit }; });
+      const opp = yDts.filter(d => d.category !== 'planned').map((d) => { const cc = d.line ? lineCostCenter(lines, d.line) : null; const perHr = ratePerHour(cc ? rateFor(ccRates, cc, `${d.m}-01`) : null, comps);
+        return { type: d.type, line: d.line, date: d.m, min: Number(d.min) || 0, baht: perHr ? ((Number(d.min) || 0) / 60) * perHr : 0, noRate: !perHr }; });
+      const byLine = new Map(); yAttendC.forEach((a) => { const ln = lineOfYearRow(a); if (!byLine.has(ln)) byLine.set(ln, []); byLine.get(ln).push(a); });
+      const ot = [...byLine.entries()].map(([ln, rs]) => ({ by: 'line', label: ln, baht: otCostYearRows(rs, otRate).rows.reduce((x, r) => x + r.ot, 0) }))
+        .concat(otCostYearRows(yAttendC, otRate).rows.map(r => ({ by: 'date', label: r.m, baht: r.ot })));
+      const mo = (yr?.mo || []).filter(r => (r.line ? lineOk(r.line) : isPlant(scope))).map(r => ({ label: `${r.line || '(ไม่ระบุไลน์)'} · ${r.m}`, line: r.line, date: r.m, baht: (Number(r.labor) || 0) + (Number(r.parts) || 0) }))
+        .concat((yr?.mo || []).filter(r => (Number(r.n_nocost) || 0) > 0 && (r.line ? lineOk(r.line) : isPlant(scope))).flatMap(r => Array.from({ length: Number(r.n_nocost) || 0 }, () => ({ label: r.line, noCost: true, baht: 0 }))));
+      return bdCost({ defects, ot, mo, opp });
+    }
+    const defects = fDefs.filter(d => !isTrialDefect(d)).map((d) => { const mat = d.prod_orders?.mat_no; const { unit } = defectUnitCost(mat ? partCost[mat] : null);
+      const qty = (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0);   // ชุดเดียวกับ kCM (ของเสีย+สงสัย × ต้นทุน/ชิ้น)
+      return { label: d.dr_defect_types?.name_th, part: mat, line: sessLine[d.session_id], date: sessDate[d.session_id], qty, baht: unit ? qty * unit : 0, noCost: !unit }; });
+    const opp = fDts.filter(d => dtCategoryOf(d) !== 'planned').map((d) => { const ln = sessLine[d.session_id]; const wd = sessDate[d.session_id];
+      const cc = ln ? lineCostCenter(lines, ln) : null; const perHr = ratePerHour(cc ? rateFor(ccRates, cc, wd) : null, comps); const min = Number(d.duration_min) || 0;
+      return { type: d.dr_downtime_types?.name_th, machine: d.machine_no, line: ln, date: wd, min, baht: perHr ? (min / 60) * perHr : 0, noRate: !perHr }; });
+    const bkHours = {}; bookings.forEach(b => { const h = otPeriodMeta(b.ot_period)?.hours; if (h) bkHours[`${b.employee_id}|${b.work_date}`] = h; });
+    const otArgs = { rate: otRate, dayTypeOf: calReady ? getDayType : () => null, bookingHoursOf: (e, d) => bkHours[`${e}|${d}`] ?? null };
+    const byLine = new Map(); fAttendC.forEach((a) => { const ln = lineOfLog(a); if (!byLine.has(ln)) byLine.set(ln, []); byLine.get(ln).push(a); });
+    const ot = [...byLine.entries()].map(([ln, logs]) => { const r = otCostOf({ logs, ...otArgs }); return { by: 'line', label: ln, baht: r.baht ?? 0, hours: r.hours, n: r.rows }; })
+      .concat(Object.entries(otCostOf({ logs: fAttendC, ...otArgs }).byDate).map(([d, b]) => ({ by: 'date', label: d, baht: b.baht, hours: b.hours, n: b.n })));
+    const mo = moOrders.filter(o => !MO_COST_EXCLUDED_STATUSES.includes(o.status) && (o.line_name ? lineOk(o.line_name) : isPlant(scope))).map((o) => {
+      const r = moCostOf({ orders: [o], laborByOrder: moLabor, partsByOrder: moParts });
+      return { label: `${o.mo_no || String(o.id).slice(0, 8)} · ${o.line_name || '(ไม่ระบุไลน์)'}`, line: o.line_name, baht: r.baht, noCost: r.nNoCost > 0 }; });
+    return bdCost({ defects, ot, mo, opp });
+  }, [isYear, yDefs, yDts, yAttendC, lineOfYearRow, yr, fDefs, fDts, fAttendC, lineOfLog, sessLine, sessDate, partCost, lines, ccRates, otRate, calReady, bookings, moOrders, moLabor, moParts, lineOk, scope]);
+
   const health = useMemo(() => actionHealth(scopedActs.items, today), [scopedActs, today]);
   const ngTotalM = useMemo(() => sumDefectQty(fDefs, 'line'), [fDefs]);
   const ngTotal = isYear ? (kQY.ngQty || 0) : ngTotalM;
@@ -629,6 +714,35 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     return { status: 'good', label: 'ตามกำหนด', why: `${tr("ค้างอยู่")} ${health.liveCount} ${tr("ใบ ยังไม่มีใบไหนเลยกำหนด")}` };
   }, [health]);
 
+  /* 💡 สรุป Kaizen/Improvement ของขอบเขต — Kaizen กรองด้วย "ส่วนงาน" (ใบไม่ผูกไลน์) · Improvement กรองด้วยไลน์ · ไม่มีเป้า ⇒ ไฟเทา (กฎความซื่อสัตย์) */
+  const impScoped = useMemo(() => imps.filter(r => (r.line_name ? lineOk(r.line_name) : isPlant(scope))), [imps, lineOk, scope]);
+  const kzScoped = useMemo(() => {
+    const sel = scopeSecs ? new Set([...scopeSecs].map(x => String(x || '').trim().toLowerCase())) : null;
+    return kaizens.filter(r => inSectionScope(sections, r.section) && (!sel || sel.has(String(r.section || '').trim().toLowerCase())));
+  }, [kaizens, sections, scopeSecs]);
+  const kzSum = useMemo(() => {
+    const kz = { total: kzScoped.length, approved: 0, pending: 0, rejected: 0 };
+    kzScoped.forEach((r) => { if (r.status === 'approved') kz.approved++; else if (r.status === 'rejected') kz.rejected++; else kz.pending++; });
+    const im = { total: impScoped.length, doing: 0, done: 0, cancelled: 0 };
+    impScoped.forEach((r) => { if (r.status === 'done') im.done++; else if (r.status === 'cancelled') im.cancelled++; else im.doing++; });
+    const scopedToSection = !isPlant(scope) && scopeSecs && scopeSecs.length && scope.kind !== 'section' && scope.kind !== 'department';
+    const note = scopedToSection ? 'Kaizen นับทั้งส่วนงาน (ใบไม่ระบุไลน์)' : (!isPlant(scope) && !(scopeSecs && scopeSecs.length) ? 'ขอบเขตนี้ไม่ผูกส่วนงาน — นับ Kaizen ไม่ได้' : '');
+    const items = [
+      ...kzScoped.map(r => ({ id: `k${r.id}`, kind: 'Kaizen', title: r.title || r.reg_no || '(ไม่มีหัวข้อ)', where: r.section || '—', who: r.employee_name || '', date: r.kaizen_date || '',
+        st: r.status, stLabel: ({ submitted: 'รอหัวหน้างานตรวจ', checked: 'รอ ผจก.ประเมิน', returned: 'ส่งกลับแก้ไข', approved: 'อนุมัติแล้ว', rejected: 'ไม่เข้าหลักเกณฑ์' })[r.status] || r.status || '—',
+        tone: r.status === 'approved' ? 'good' : r.status === 'rejected' ? 'bad' : 'warn', go: '/activity-kaizen' })),
+      ...impScoped.map(r => ({ id: `i${r.id}`, kind: 'Improvement', title: r.title || r.problem_label || '(ไม่มีหัวข้อ)', where: r.line_name || '—', who: '', date: r.do_started_at || r.start_date || String(r.created_at || '').slice(0, 10),
+        st: r.status, stLabel: r.status === 'done' ? 'เสร็จแล้ว' : r.status === 'cancelled' ? 'ยกเลิก' : (r.do_started_at ? 'กำลังทำ (Do)' : 'วางแผน (Plan)'),
+        tone: r.status === 'done' ? 'good' : r.status === 'cancelled' ? 'none' : 'info', go: '/improvements' })),
+    ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return { kz, im, total: kz.total + im.total, note, items };
+  }, [kzScoped, impScoped, scope, scopeSecs]);
+  const kzStat = useMemo(() => {
+    if (impBad || kzBad) return { status: 'none', label: 'โหลดไม่ได้', why: `${impBad ? 'โหลดโปรเจคปรับปรุง (DR) ไม่ได้' : ''}${impBad && kzBad ? ' · ' : ''}${kzBad ? 'โหลดใบ Kaizen (Main) ไม่ได้' : ''}` };
+    if (!kzSum.total) return { status: 'none', label: 'ยังไม่มี', why: 'ยังไม่มีใบ Kaizen/โปรเจคปรับปรุงของขอบเขตนี้ในช่วงที่ดู' };
+    return { status: 'none', label: `${kzSum.total} ${tr('เรื่อง')}`, why: `Kaizen ${kzSum.kz.total} (อนุมัติ ${kzSum.kz.approved} · รอ ${kzSum.kz.pending} · ไม่เข้าเกณฑ์ ${kzSum.kz.rejected}) · Improvement ${kzSum.im.total} (กำลังทำ ${kzSum.im.doing} · เสร็จ ${kzSum.im.done}) — ไม่มีเป้าจำนวน จึงไม่ตัดสินสี` };
+  }, [kzSum, impBad, kzBad]);
+
   // ── ผังกระดาษ ──────────────────────────────────────────────────────────────────
   const [board, setBoard] = useState(() => urlBool('board', false));   // โหมดจอ TV = ซ่อนหัวเพจ เต็มจอ · ?board=1
   const wrapRef = useRef(null);
@@ -644,7 +758,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     { key: 'D', title: 'D ส่งมอบ' }, { key: 'C', title: 'C ต้นทุน' }, { key: 'M', title: 'M กำลังคน' },
     { key: 'oee', title: 'OEE เทียบเป้า', span: 2 },
     { key: 'why', title: 'ทำไมถึงหลุดเป้า' },
-    { key: 'action', title: 'ACTION BOARD', span: 2 },
+    { key: 'action', title: 'KAIZEN / Improvement', span: 2 },   // 08/12 แทน ACTION BOARD (ใบ Action → แท็บงานค้าง)
   ];
   /* ⛔ ความสูงกริด = **วัดจริงจนถึงก้นจอ** ห้ามเดา `78vh` (ของเดิมเดาไว้ รวมกับหัวเพจแล้วเกิน
      1 จอ ⇒ หน้าเลื่อนขึ้นลงได้ = อาการที่ user ทักมา 25/09)
@@ -982,7 +1096,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             stat={statusWhy(kS.value, kS.target, 'up', '%')}
             foot={<WarnNote k={k} text={kS.note} tone="bad" />}
             link={tr("ไปหน้าเช็คชื่อ/PPE")} onLink={() => drill('/daily-checker')}>
-            {isYear ? (yearBars(kS, { name: tr("PPE ครบ") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kS.series.length ? (
+            {drillBody(isYear ? (yearBars(kS, { name: tr("PPE ครบ") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kS.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daySeries(kS.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -997,7 +1111,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            ) : <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในช่วงนี้")} />}
+            ) : <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในช่วงนี้")} />, bdS)}
           </Sheet>
           )}
 
@@ -1011,7 +1125,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             delta={gapToTarget(kQ.value, kQ.target, 'up')} stat={statusWhy(kQ.value, kQ.target, 'up', '%')}
             foot={kQ.note ? <WarnNote k={k} text={kQ.note} /> : `${tr("เป้า")} ${kQ.target}%`}
             link={tr("ดูของเสียละเอียด")} onLink={() => drill('/oee-analytics', { tab: 'insight', ...drillParams(org, scope) })}>
-            {isYear ? (qNote(yearBars(kQ, { name: 'Q', domain: qDom, ticks: qFocus?.ticks })) || <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในปีนี้")} />) : kQ.series.length ? qNote(
+            {drillBody(isYear ? (qNote(yearBars(kQ, { name: 'Q', domain: qDom, ticks: qFocus?.ticks })) || <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในปีนี้")} />) : kQ.series.length ? qNote(
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={daySeries(kQ.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1022,7 +1136,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   <Line {...chartAnim()} type="monotone" dataKey="v" stroke={axisSheet('Q').color} strokeWidth={2} dot={{ r: 2 }} connectNulls />
                 </ComposedChart>
               </ResponsiveContainer>,
-            ) : <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในช่วงนี้")} />}
+            ) : <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในช่วงนี้")} />, bdQ)}
           </Sheet>
           ); })()}
 
@@ -1034,7 +1148,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             foot={kD.note ? <WarnNote k={k} text={kD.note} />
               : `${tr("แผน")} ${kD.plan.toLocaleString()} · ${tr("ทำได้")} ${kD.produced.toLocaleString()} ${tr("ชิ้น")}`}
             link={tr("ดูแผน/ใบงาน")} onLink={() => drill('/production-plan')}>
-            {isYear ? (yearBars(kD, { name: tr("ทำได้ตามแผน") }) || <EmptyChart k={k} text={tr("ยังไม่มีใบงานที่มีเป้าในปีนี้")} />) : kD.series.length ? (
+            {drillBody(isYear ? (yearBars(kD, { name: tr("ทำได้ตามแผน") }) || <EmptyChart k={k} text={tr("ยังไม่มีใบงานที่มีเป้าในปีนี้")} />) : kD.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daySeries(kD.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1049,7 +1163,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            ) : <EmptyChart k={k} text={tr("ยังไม่มีใบงานที่มีเป้าในช่วงนี้")} />}
+            ) : <EmptyChart k={k} text={tr("ยังไม่มีใบงานที่มีเป้าในช่วงนี้")} />, bdD)}
           </Sheet>
           )}
 
@@ -1074,7 +1188,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                 </span>
               )}
             link={tr("ดู LOSS ละเอียด")} onLink={() => drill('/oee-analytics', { tab: 'insight', ...drillParams(org, scope) })}>
-            {isYear ? (yearBars(kC, { stacked: true }) || <EmptyChart k={k} text={tr("ยังไม่มีเงินจ่ายจริง/ค่าเสียโอกาสในช่วงนี้")} />) : kC.series.length ? (
+            {drillBody(isYear ? (yearBars(kC, { stacked: true }) || <EmptyChart k={k} text={tr("ยังไม่มีเงินจ่ายจริง/ค่าเสียโอกาสในช่วงนี้")} />) : kC.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daySeries(kC.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1088,7 +1202,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   <Bar {...chartAnim()} dataKey="dt" stackId="o" fill="var(--amber-dim)" stroke="var(--amber)" strokeDasharray="3 2" radius={[2, 2, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
-            ) : <EmptyChart k={k} text={tr("ยังไม่มีเงินจ่ายจริง/ค่าเสียโอกาสในช่วงนี้")} />}
+            ) : <EmptyChart k={k} text={tr("ยังไม่มีเงินจ่ายจริง/ค่าเสียโอกาสในช่วงนี้")} />, bdC)}
           </Sheet>
           )}
 
@@ -1101,7 +1215,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             foot={kM.note ? <WarnNote k={k} text={kM.note} />
               : tr("อัตรามาทำงานจากการเช็คชื่อรายวัน (ยังไม่มีข้อมูลขวัญกำลังใจ)")}
             link={tr("ดูกำลังคนย้อนหลัง")} onLink={() => drill('/workforce-insight')}>
-            {isYear ? (yearBars(kM, { name: tr("มาทำงาน") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kM.series.length ? (
+            {drillBody(isYear ? (yearBars(kM, { name: tr("มาทำงาน") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kM.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={daySeries(kM.series)} margin={{ top: 4, right: 6, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1112,7 +1226,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   <Bar {...chartAnim()} dataKey="v" fill={axisSheet('M').color} radius={[2, 2, 0, 0]} />
                 </ComposedChart>
               </ResponsiveContainer>
-            ) : <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในช่วงนี้")} />}
+            ) : <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในช่วงนี้")} />, bdM)}
           </Sheet>
           )}
 
@@ -1131,7 +1245,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
               ? `${tr("งวดก่อน")} ${kOeePrev.value}% (${prev.from}→${prev.to}) · ${kOee.value >= kOeePrev.value ? tr('ดีขึ้น') : tr('แย่ลง')} ${Math.abs(round1(kOee.value - kOeePrev.value))} ${tr("จุด")}`
               : tr("ยังเทียบงวดก่อนไม่ได้ (งวดก่อนไม่มีกะที่ปิดแล้ว)")}
             link={tr("เจาะ OEE")} onLink={() => drill('/oee-analytics', { ...drillParams(org, scope), date: to })}>
-            {isYear ? (yearBars(kOee, { name: 'OEE', span: 2 }) || <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในปีนี้")} />) : kOee.series.length ? (
+            {drillBody(isYear ? (yearBars(kOee, { name: 'OEE', span: 2 }) || <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในปีนี้")} />) : kOee.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={daySeries(kOee.series)} margin={{ top: 6, right: 8, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1147,7 +1261,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   </Bar>
                 </ComposedChart>
               </ResponsiveContainer>
-            ) : <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในช่วงนี้")} />}
+            ) : <EmptyChart k={k} text={tr("ยังไม่มีกะที่ปิดแล้วในช่วงนี้")} />, bdOeeG)}
           </Sheet>
           )}
 
@@ -1161,7 +1275,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
               ? `${tr("อันดับ")} 1 "${pareto.rows[0].name}" = ${Math.round((pareto.rows[0].min / pareto.total) * 100)}% ${tr("ของเวลาที่เสีย")}`
               : tr("ไม่มีเวลาเครื่องหยุดนอกแผนในช่วงนี้")}
             link={tr("ดู Pareto เต็ม")} onLink={() => drill('/oee-analytics', { tab: 'insight', ...drillParams(org, scope) })}>
-            {pareto.rows.length ? (
+            {drillBody(pareto.rows.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 {/* แกนตัวเลขซ่อนเพื่อประหยัดที่ในแผ่น A4 ⇒ ต้องเขียนตัวเลขที่ปลายแท่งแทน (กราฟไม่มีตัวเลข = อ่านไม่ได้ · chartsweep) */}
                 <BarChart data={pareto.rows} layout="vertical" margin={{ top: 2, right: 44, left: 2, bottom: 2 }}>
@@ -1176,84 +1290,60 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            ) : <EmptyChart k={k} text={tr("ไม่มีเวลาเครื่องหยุดนอกแผน")} />}
+            ) : <EmptyChart k={k} text={tr("ไม่มีเวลาเครื่องหยุดนอกแผน")} />, bdWhyG)}
           </Sheet>
           )}
 
-          {/* ═══ ACTION BOARD — แผ่นแนวนอน (2 ช่อง) · ที่เดียวของหน้าที่เขียนข้อมูลได้ ═══ */}
+          {/* ═══ 💡 KAIZEN / Improvement — แผ่นแนวนอน (2 ช่อง) · 08/12 แทน ACTION BOARD (คำสั่ง user) · ใบ Action ยังอยู่แท็บ "งานค้าง" + ปุ่ม ➕ ตั้ง Action ═══ */}
           {has('action') && (
-          <Sheet k={k} cw={cw} idx={7} span={2} icon="📋" title={tr('ACTION BOARD — สิ่งที่ตกลงกันว่าจะแก้')}
-            sub={`${health.empty ? tr('ยังไม่มีใครบันทึกสักใบ') : `${tr("เป็นๆ")} ${health.liveCount} ${tr("ใบ · ปิดแล้ว")} ${health.done.length} ${tr("ใบ")}${health.closeRate != null ? ` (${health.closeRate}%)` : ''}`}${scopedActs.hidden ? ` · ${tr("นอกขอบเขต")} ${scopedActs.hidden} ${tr("ใบ")}` : ''}`}
-            big={health.overdue.length || (health.empty ? '0' : health.liveCount)}
-            unit={health.overdue.length ? 'ใบเกินกำหนด' : 'ใบค้าง'}
-            stat={actionStat}>
+          <Sheet k={k} cw={cw} idx={7} span={2} icon="💡" title={tr('KAIZEN / Improvement')}
+            sub={`${tr('ใบ Kaizen')} ${kzSum.kz.total} (${tr('ส่วนงาน')}) · ${tr('โปรเจคปรับปรุง')} ${kzSum.im.total} (${tr('ไลน์')})${kzSum.note ? ` · ${tr(kzSum.note)}` : ''}`}
+            subFull={tr('Kaizen = ใบกิจกรรม Kaizen นับตามวันในใบที่อยู่ในช่วงที่ดู · ใบผูก "ส่วนงาน" ไม่ผูกไลน์ ⇒ เลือกไลน์เดียวจะเห็นของทั้งส่วนงาน · Improvement = โปรเจคปรับปรุง (/improvements) ผูกไลน์: ที่กำลังทำทั้งหมด + ที่เสร็จ/ยกเลิกในช่วง (ตามวันอัปเดต) · ไม่มีเป้าจำนวน จึงไม่ตัดสินสี · ใบ Action ของบอร์ดย้ายไปแท็บ "งานค้าง"')}
+            big={kzSum.total} unit={tr('เรื่อง')} stat={kzStat}
+            foot={health.empty
+              ? tr('ใบ Action: ยังไม่มีใบในช่วงที่ดู')
+              : `${tr('ใบ Action')}: ${tr('ค้าง')} ${health.liveCount} ${tr('ใบ')}${health.overdue.length ? ` · ${tr('เกินกำหนด')} ${health.overdue.length}` : ''} · ${tr('ปิดแล้ว')} ${health.done.length}`}
+            link={tr('ดูงานค้าง (Action)')} onLink={() => drill('/obeya', { tab: 'todo' })}>
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 4, padding: '0 6px 2px', minHeight: 0 }}>
-              {health.empty ? (
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
-                  <WarnNote k={k} tone="bad"
-                    text={tr("ยังไม่มีใบ action ในช่วงที่ดู — ตามงานไม่ได้ว่าปัญหาที่พบถูกแก้หรือยัง (ตั้ง Action จากปุ่มบนหัวจอ)")} />
-                  <div className="tv-hide" style={{ fontSize: fs(11), color: 'var(--muted)', lineHeight: 1.4 }}>
-                    {tr("นี่คือเหตุผลหลักที่ทำหน้านี้ — ไม่ใช่เพื่อโชว์ตัวเลขสวยๆ แต่เพื่อปิดลูป: ตัวเลขหลุดเป้า → ใครรับ → ทำอะไร → ภายในเมื่อไหร่ → ดีขึ้นจริงไหม")}
-                  </div>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flexShrink: 0, alignItems: 'center' }}>
+                {[[`Kaizen ${tr('อนุมัติ')}`, kzSum.kz.approved, 'good'], [`Kaizen ${tr('รอตรวจ/ประเมิน')}`, kzSum.kz.pending, 'warn'], [`Kaizen ${tr('ไม่เข้าเกณฑ์')}`, kzSum.kz.rejected, 'bad'],
+                  [`Imp. ${tr('กำลังทำ')}`, kzSum.im.doing, 'info'], [`Imp. ${tr('เสร็จ')}`, kzSum.im.done, 'good'], [`Imp. ${tr('ยกเลิก')}`, kzSum.im.cancelled, 'none']].map(([l, n, c]) => (
+                  <span key={l} style={{
+                    fontSize: fs(10.5), fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-pill)', color: toneVar(c),
+                    background: 'var(--bg3)', backgroundImage: `linear-gradient(${toneDim(c)}, ${toneDim(c)})`, border: `1px solid ${toneLine(c)}`,
+                  }}>{l} {n}</span>
+                ))}
+                <span className="tv-hide" style={{ marginLeft: 'auto', display: 'flex', gap: 5 }}>
+                  <button onClick={() => drill('/activity-kaizen')} style={{ fontSize: fs(10.5), fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', cursor: 'pointer' }}>Kaizen ↗</button>
+                  <button onClick={() => drill('/improvements')} style={{ fontSize: fs(10.5), fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', cursor: 'pointer' }}>Improvement ↗</button>
                   {canRecord && (
-                    <button className="tv-hide" onClick={() => openModal()} style={{
-                      alignSelf: 'flex-start', fontSize: fs(12), fontWeight: 800, padding: '6px 14px',
-                      borderRadius: 'var(--r-md)', background: 'var(--accent2)', color: 'var(--accent-ink)', border: 'none', cursor: 'pointer',
-                    }}>{tr('➕ ตั้งใบแรก')}</button>
+                    <button onClick={() => openModal()} style={{
+                      fontSize: fs(10.5), fontWeight: 800, padding: '2px 10px', borderRadius: 'var(--r-md)',
+                      background: 'var(--accent2)', color: 'var(--accent-ink)', border: 'none', cursor: 'pointer',
+                    }}>{tr('➕ ตั้ง Action')}</button>
                   )}
+                </span>
+              </div>
+              {(impBad || kzBad) && <WarnNote k={k} tone="bad" text={`${impBad ? tr('โหลดโปรเจคปรับปรุง (DR) ไม่ได้') : ''}${impBad && kzBad ? ' · ' : ''}${kzBad ? tr('โหลดใบ Kaizen (Main) ไม่ได้') : ''} — ${tr('ตัวเลขต่ำกว่าจริง')}`} />}
+              {!kzSum.items.length ? (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+                  <WarnNote k={k} tone="info" tvHide text={tr('ยังไม่มีใบ Kaizen/โปรเจคปรับปรุงของขอบเขตนี้ในช่วงที่ดู — เปิดจาก Kaizen ↗ / Improvement ↗')} />
                 </div>
               ) : (
-                <>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flexShrink: 0 }}>
-                    {[[tr("เกินกำหนด"), health.overdue.length, 'bad'], [tr("ใกล้ครบ"), health.dueSoon.length, 'warn'],
-                      [tr("กำลังทำ"), health.open.length, 'info'], [tr("ปิดแล้ว"), health.done.length, 'good']].map(([l, n, c]) => (
-                      <span key={l} style={{
-                        fontSize: fs(10.5), fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-pill)', color: toneVar(c),
-                        background: 'var(--bg3)', backgroundImage: `linear-gradient(${toneDim(c)}, ${toneDim(c)})`, border: `1px solid ${toneLine(c)}`,
-                      }}>{l} {n}</span>
-                    ))}
-                    {canRecord && (
-                      <button className="tv-hide" onClick={() => openModal()} style={{
-                        fontSize: fs(10.5), fontWeight: 800, padding: '2px 10px', borderRadius: 'var(--r-md)', marginLeft: 'auto',
-                        background: 'var(--accent2)', color: 'var(--accent-ink)', border: 'none', cursor: 'pointer',
-                      }}>{tr('➕ ตั้ง Action')}</button>
-                    )}
-                  </div>
-                  <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {[...health.overdue, ...health.dueSoon, ...health.open].slice(0, 20).map((a) => {
-                      const late = health.overdue.includes(a);
-                      return (
-                        <div key={a.id} style={{
-                          display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', borderRadius: 'var(--r-xs)',
-                          background: 'var(--bg3)', borderLeft: `3px solid ${late ? 'var(--red)' : 'var(--blue)'}`,
-                        }}>
-                          {a.kpi_key && (
-                            <span style={{ fontSize: fs(10), fontWeight: 900, color: axisSheet(a.kpi_key)?.color || 'var(--muted)' }}>
-                              {a.kpi_key}
-                            </span>
-                          )}
-                          <span title={a.problem} style={{ fontSize: fs(11), fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {(a.problem || '').trim() || tr("(ไม่มีหัวข้อ)")}
-                          </span>
-                          <span style={{ fontSize: fs(10), color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-                            {a.line_name || '—'} · {(a.assignee || '').trim() || tr("ยังไม่ระบุผู้รับผิดชอบ")} · {a.due_date || tr("ไม่มีกำหนด")}
-                          </span>
-                          {/* 🔍 กดขยายในแอป (16/11) — เดิมเปิดแท็บใหม่ = ออกจากบอร์ดที่กำลังประชุมอยู่ */}
-                          {a.result_img && (
-                            <ActionImgBtn url={a.result_img} label={a.problem} result={a.result_value} fs={fs} />
-                          )}
-                          {canRecord && (
-                            /* เปิดหน้าต่างปิดงาน (ใส่ผล + รูป) แทนการปิดทันที — ปิดเปล่าๆ ไม่มีหลักฐานว่าแก้อะไร */
-                            <button className="tv-hide" onClick={() => setClosing({ a, result: a.result_value || '', file: null })} style={{
-                              fontSize: fs(10), fontWeight: 700, padding: '1px 7px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                              background: 'var(--bg2-surf)', color: 'var(--green)', border: '1px solid var(--green-line)',
-                            }}>{tr('ปิด')}</button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
+                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {kzSum.items.slice(0, 30).map((a) => (
+                    <div key={a.id} style={{
+                      display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', borderRadius: 'var(--r-xs)',
+                      background: 'var(--bg3)', borderLeft: `3px solid ${toneVar(a.tone)}`,
+                    }}>
+                      <span style={{ fontSize: fs(10), fontWeight: 900, color: a.kind === 'Kaizen' ? 'var(--accent)' : 'var(--blue)', whiteSpace: 'nowrap' }}>{a.kind === 'Kaizen' ? 'Kaizen' : 'Imp.'}</span>
+                      <span title={a.title} style={{ fontSize: fs(11), fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</span>
+                      <span style={{ fontSize: fs(10), color: 'var(--muted)', whiteSpace: 'nowrap' }}>{a.where}{a.who ? ` · ${a.who}` : ''} · {a.date || '—'}</span>
+                      <span style={{ fontSize: fs(10), fontWeight: 700, color: toneVar(a.tone), whiteSpace: 'nowrap' }}>{tr(a.stLabel)}</span>
+                    </div>
+                  ))}
+                  {kzSum.items.length > 30 && <div style={{ fontSize: fs(10.5), color: 'var(--muted)' }}>{tr('และอีก')} {kzSum.items.length - 30} {tr('รายการ')} — {tr('ดูทั้งหมดที่หน้าโมดูล')}</div>}
+                </div>
               )}
             </div>
           </Sheet>

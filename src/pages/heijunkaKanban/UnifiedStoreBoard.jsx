@@ -59,6 +59,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
   }, [wantGapCount]);
   useLiveBoard(loadGapCount, { tables: ['line_stock_transactions'], topic: 'line-issue-gaps-count', enabled: wantGapCount });
   const [buyFilter, setBuyFilter] = useState(() => urlPick('buy', ['3', '5'], ''));   // '' | '3' | '5' · ?buy= (จอวนหน้า)
+  const [lotDiff, setLotDiff] = useState(null);   // { id, qty, reason } — การ์ดใบล็อตที่กำลังกรอก "ยอดไม่ตรง" (08/12)
   const [q, setQ] = useState(() => focus?.q || '');   // ค้นหา: รหัส / ชื่อ / ไลน์ปลายทาง
   /* 🧾 05/11 (คำสั่ง user ข้อ B) — ใบเบิกจากใบผลิต (`line_order`) ที่ยังรอหยิบ แต่ไลน์ไม่มีใบผลิตเปิดอยู่ที่ใช้พาร์ทนั้นแล้ว
      (ใบผลิตต้นทางปิด/ยกเลิก) ⇒ เตือนบนการ์ด + ให้คนกดยกเลิกเอง · **ระบบไม่ยกเลิก/ลดยอดเอง**
@@ -102,7 +103,10 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
     raw: rawRequests.filter(r => r.status === 'pending').length,
     rack: rackRequests.filter(r => r.status !== 'received').length + pkgRequests.filter(p => p.status !== 'issued').length,
   };
-  counts.lots = counts.child;
+  /* 08/12 (คำสั่ง user): แท็บ "ใบล็อตผลิต Semi Part" ไม่โชว์ใบ "รอปล่อยเข้าไลน์" — ลูปปล่อยงานเดินปกติอยู่แล้ว
+     ⇒ ตัวนับแท็บนับเฉพาะ "อยู่ที่ไลน์ผลิต" (งานที่สโตร์ต้องรับเข้า) */
+  counts.lots = lotRequests.filter(l => l.status === 'producing').length;
+  const lotsPendingN = lotRequests.filter(l => l.status === 'pending').length;
   if (direction === 'out') counts.child = 0;   // ขาออก: ตู้ Semi Part นับเฉพาะใบเบิก-ส่งเข้าไลน์
   // ใบเบิก-ส่งเข้าไลน์ที่ยังไม่ส่ง นับเข้าตู้ตามเลขพาร์ท
   wipRequests.filter(w => w.status !== 'delivered').forEach(w => { const k = storeOfMat(w.mat_no); counts[k] = (counts[k] || 0) + 1; });
@@ -117,6 +121,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
   });
 
   const vLots  = sift(lotRequests, 'child', store === 'lots' ? 'lots' : 'child', r => r.child_mat_no, r => r.part_name, r => r.source_line).filter(r => areaOk(r.source_line, 'src') && storeOk(r.child_mat_no));
+  const vLotsIn = vLots.filter(r => r.status !== 'pending');   // แท็บ "ใบล็อตผลิต Semi Part" — ไม่โชว์รอปล่อยเข้าไลน์ (08/12)
   const vRaws  = sift(rawRequests, 'raw',   'raw',   r => r.raw_mat_no,   r => r.part_name)
     .filter(r => areaOk(lotRequests.find(l => l.id === r.lot_request_id)?.source_line));
   const vRacks = sift(rackRequests, 'rack', 'rack',  r => r.container_name, r => r.line_name);
@@ -317,9 +322,10 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
       {/* 📥 ขาเข้า: ใบล็อตผลิต Semi Part (พื้นที่ผลิต → สโตร์) — ปล่อยใบให้ไลน์ผลิต แล้วรับของกลับเข้าสโตร์ */}
       {store === 'lots' && (<>
         {hiddenNote}
+        {lotsPendingN > 0 && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('ไม่แสดงใบ "รอปล่อยเข้าไลน์"')} {lotsPendingN} {tr('ใบ (ลูปปล่อยงานเดินเอง)')}</div>}
         {lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
-        vLots.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
-        <StatusZones layout={zl} rows={vLots} zones={LOT_ZONES(showDone)} renderCard={lot => {
+        vLotsIn.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
+        <StatusZones layout={zl} rows={vLotsIn} zones={LOT_ZONES(showDone).filter(z => !z.statuses.includes('pending'))} renderCard={lot => {
             const st = LOT_STATUS[lot.status] || tr(LOT_STATUS.pending);
             /* 🔴 27/10 (feedback สโตร์ ข้อ A2): *"ปุ่ม รับของเข้าสโตร์ ให้เอาออก ... ถ้าสโตร์มีการกดรับงาน
                จากหน้า สต็อกในไลน์ > รอรับเข้า"* ⇒ ขั้นสุดท้ายของล็อตมี 2 ความหมาย แล้วแต่ "ของเข้าทางไหน":
@@ -349,6 +355,32 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 actionLabel={canOperate ? (st.next === 'done' ? doneLabel : st.nextLabel) : null}
                 busy={busy === lot.id} onAction={() => onAdvanceLot(lot, st.next)}
                 meta={inflowNote}
+                /* 📥 08/12 (คำสั่ง user): ยอดไม่ตรง = ปรับยอดรับเข้า เหมือนแท็บรอรับเข้า/จัดซื้อ
+                   · เฉพาะใบที่ปุ่มนี้ลงสต็อกจริง (โหมด 🔧 ปิดล็อต + ผลิตเอง) — โหมด 🟡 ปรับยอดที่คิว "รอรับเข้า" อยู่แล้ว */
+                footerExtra={canOperate && lot.status === 'producing' && byLot === true && lot.source_line ? (lotDiff?.id === lot.id ? (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>
+                      {tr('ยอดที่นับได้จริง (ขนาดล็อต')} {fmt(lot.lot_qty)})
+                      <input type="number" min="0" inputMode="numeric" value={lotDiff.qty} autoFocus
+                        onChange={e => setLotDiff(f => ({ ...f, qty: e.target.value }))}
+                        style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px', fontSize: 15, fontWeight: 800,
+                          borderRadius: 'var(--radius)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)', boxSizing: 'border-box' }} />
+                    </label>
+                    <input placeholder={tr('เหตุผล (บังคับเมื่อยอดไม่ตรง) เช่น ของเสีย 24 / ยังมาไม่ครบ')} value={lotDiff.reason}
+                      onChange={e => setLotDiff(f => ({ ...f, reason: e.target.value }))}
+                      style={{ padding: '8px 10px', fontSize: 13, borderRadius: 'var(--radius)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" disabled={busy === lot.id} style={storeBtn('primary', { flex: 1 })}
+                        onClick={async () => { await onAdvanceLot(lot, 'done', { qty: lotDiff.qty, reason: lotDiff.reason }); setLotDiff(null); }}>
+                        {busy === lot.id ? tr('กำลังบันทึก…') : `✅ ${tr('รับเข้า')} ${lotDiff.qty === '' ? '' : fmt(lotDiff.qty)}`}
+                      </button>
+                      <button type="button" style={storeBtn('secondary')} onClick={() => setLotDiff(null)}>{tr('ยกเลิก')}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" disabled={busy === lot.id} style={storeBtn('secondary', { width: '100%' })}
+                    onClick={() => setLotDiff({ id: lot.id, qty: String(lot.lot_qty ?? ''), reason: '' })}>✏️ {tr('ยอดไม่ตรง')}</button>
+                )) : null}
                 rows={[{ k: tr("มาจาก FG"), v: lot.source_prod_no || null }]} />
             );
           }} />}

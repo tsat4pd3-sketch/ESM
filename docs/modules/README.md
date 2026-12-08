@@ -130,3 +130,4 @@
 - `qa-inspector-scopes.md` — QC ประจำไลน์ (`qa_inspector_scopes`) · แยก 3 แกน สังกัด/เห็น/ตรวจให้หน่วยไหน · กฎ `src/utils/qaScope.js`
 - `ux-laws-audit.md` — ผล audit กฎ UX 6 ข้อ (Closure · Figure-ground · Banner blindness · Parkinson · Connectedness · Choice overload) + ผลวัด modal ของจริง 225 ตัว (13/11/2026)
 - `equipment-spc.md` — 📈 SPC อุปกรณ์: ค่าตัวเลขจากใบ AM/PM + ค่าชิม · สูตรกลาง `utils/spcCalc.js` (26/11)
+- `safety-device-check.md` — 🛡️ ธง Safety device รายหัวข้อตรวจ AM/PM (`jig_checkpoints.is_safety_device`) · ติ๊กที่ PM Setup · ป้ายในใบตรวจ/ประวัติ (08/12)
