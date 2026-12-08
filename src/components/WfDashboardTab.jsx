@@ -15,7 +15,7 @@ import { useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import TimeRangeBar from './TimeRangeBar';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Segmented from './Segmented';
 import { btn, ghost, card, inp } from './NpiUi';
 import { toast } from './Toast';
@@ -46,7 +46,7 @@ import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS } from '../utils/wfDashProd';
-import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin } from '../utils/wfDashSensor';
+import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
 import { mergeKinds, kindOf, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
 import { usePolling } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
@@ -391,6 +391,29 @@ function CardBody({ c, ctx }) {
 const SENSOR_SERIES = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
 const hhmm = (ms) => new Date(ms).toLocaleTimeString(dateLocale(), { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
 const dayLbl = (ms) => new Date(ms).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' });
+/* ระดับเทียบเกณฑ์ — นิ่งทุกสี (ไฟสถานะบนบอร์ด ไม่ใช่ downtime เปิดค้าง · UI §2.1) · ไม่ตั้งเกณฑ์ = ไม่ตัดสิน */
+const LEVEL_COLOR = { ok: 'var(--green)', warn: 'var(--amber)', alarm: 'var(--red)' };
+const LEVEL_TEXT = { ok: 'ในเกณฑ์', warn: 'เตือน', alarm: 'เกินเกณฑ์' };
+/** เกจ 270° (แบบเดียวกับ EnergyLiveBoard) · ไม่รู้สเกล/ไม่มีค่า = วงเทาว่าง ไม่วาดเข็มที่ 0 · ขีดเกณฑ์บนวง */
+function SensorGauge({ value, max, color, unit, marks = [] }) {
+  const R = 46, C = 60, sweep = 270, start = 135;
+  const pt = (deg, r = R) => [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)];
+  const arc = (a0, a1) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a1); return `M ${x0} ${y0} A ${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+  const ratio = value != null && max ? Math.max(0, Math.min(1, value / max)) : null;
+  return (
+    <svg viewBox="0 0 120 120" style={{ width: 120, height: 120 }} role="img" aria-label={`${fmtSensor(value)} ${unit}`}>
+      <path d={arc(start, start + sweep)} stroke="var(--border)" strokeWidth="10" fill="none" strokeLinecap="round" />
+      {ratio != null && ratio > 0 && <path d={arc(start, start + sweep * ratio)} stroke={color} strokeWidth="10" fill="none" strokeLinecap="round" />}
+      {max ? marks.filter(m => m.v != null && m.v > 0 && m.v < max).map(m => {
+        const deg = start + sweep * (m.v / max); const [x0, y0] = pt(deg, R - 8), [x1, y1] = pt(deg, R + 8);
+        return <line key={m.key} x1={x0} y1={y0} x2={x1} y2={y1} stroke={m.color} strokeWidth="2.5" />;
+      }) : null}
+      <text x="60" y="62" textAnchor="middle" fill={color} fontSize="22" fontWeight="800">{fmtSensor(value)}</text>
+      <text x="60" y="80" textAnchor="middle" fill="var(--muted)" fontSize="12">{unit}</text>
+      <text x="60" y="112" textAnchor="middle" fill="var(--muted)" fontSize="11">{tr('สเกล 0–')}{max != null ? fmtSensor(max) : '?'}</text>
+    </svg>
+  );
+}
 function SensorBody({ c, ctx }) {
   const k = kindOf(c.kind, ctx.sensorKinds || []);
   const unit = k?.unit || '';
@@ -399,25 +422,44 @@ function SensorBody({ c, ctx }) {
   const colorOf = (p) => SENSOR_SERIES[Math.max(0, s.points.indexOf(p)) % SENSOR_SERIES.length];
   const tick = s.mode === 'minute' ? hhmm : dayLbl;
   const winLbl = SENSOR_WINDOWS.find(w => w.key === (c.win || DEFAULT_SENSOR_WIN))?.label || '';
+  const lim = sensorLimits(c), limOn = hasLimits(c);
+  const gauge = c.chart === 'gauge' && s.mode === 'minute';
+  const gMax = gauge ? gaugeMax(c, s.stat) : null;
+  const marks = [{ key: 'w', v: lim.warnHi, color: LEVEL_COLOR.warn }, { key: 'h', v: lim.limHi, color: LEVEL_COLOR.alarm }, { key: 'l', v: lim.limLo, color: LEVEL_COLOR.alarm }];
+  /* สีของค่าล่าสุด: ไม่มีค่าใหม่ = เทา (ห้ามตัดสินค่าเก่า) · ตั้งเกณฑ์ = สีตามระดับ · ไม่ตั้ง = สีเส้นของจุด */
+  const tone = (x) => { const lv = x.stale ? null : sensorLevel(x.value, c); return { lv, color: x.stale ? 'var(--muted)' : lv ? LEVEL_COLOR[lv] : colorOf(x.point) }; };
   return (
     <div>
-      {s.mode === 'minute' && s.latest.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
-          {s.latest.map(x => (
-            <div key={x.point} style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${colorOf(x.point)}`, borderRadius: 8, padding: '6px 10px', minWidth: 0 }}>
+      {gauge && s.latest.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
+          {s.latest.map(x => { const t = tone(x); return (
+            <div key={x.point} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px', textAlign: 'center', minWidth: 0 }}>
               <div style={{ ...muted, overflowWrap: 'anywhere' }}>{x.point}</div>
-              <div style={{ ...big, color: x.stale ? 'var(--muted)' : 'var(--text)' }}>{fmtSensor(x.value)} <span style={muted}>{unit}</span></div>
-              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : 'var(--muted)' }}>
-                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${tr('ล่าสุด')} ${hhmm(x.at)}`}
+              <SensorGauge value={x.value} max={gMax} color={t.color} unit={unit} marks={marks} />
+              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : t.lv ? t.color : 'var(--muted)', fontWeight: t.lv ? 700 : 400 }}>
+                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${t.lv ? `● ${tr(LEVEL_TEXT[t.lv])} · ` : ''}${tr('ล่าสุด')} ${hhmm(x.at)}`}
               </div>
             </div>
-          ))}
+          ); })}
+        </div>
+      )}
+      {!gauge && s.mode === 'minute' && s.latest.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
+          {s.latest.map(x => { const t = tone(x); return (
+            <div key={x.point} style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${colorOf(x.point)}`, borderRadius: 8, padding: '6px 10px', minWidth: 0 }}>
+              <div style={{ ...muted, overflowWrap: 'anywhere' }}>{x.point}</div>
+              <div style={{ ...big, color: x.stale ? 'var(--muted)' : t.lv ? t.color : 'var(--text)' }}>{fmtSensor(x.value)} <span style={muted}>{unit}</span></div>
+              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : t.lv ? t.color : 'var(--muted)', fontWeight: t.lv ? 700 : 400 }}>
+                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${t.lv ? `● ${tr(LEVEL_TEXT[t.lv])} · ` : ''}${tr('ล่าสุด')} ${hhmm(x.at)}`}
+              </div>
+            </div>
+          ); })}
         </div>
       )}
       {s.mode === 'daily' && s.stat && (
         <div style={big}>{fmtSensor(s.stat.avg)} <span style={muted}>{unit} {tr('เฉลี่ยทั้งช่วง')}</span></div>
       )}
-      {s.chart.length > 0 ? (
+      {gauge ? null : s.chart.length > 0 ? (
         <ResponsiveContainer width="100%" height={220}>
           <LineChart margin={CHART_MARGIN}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -426,6 +468,11 @@ function SensorBody({ c, ctx }) {
             <Tooltip {...tooltipProps()} labelFormatter={(v) => (s.mode === 'minute' ? `${dayLbl(v)} ${hhmm(v)}` : dayLbl(v))} formatter={(v) => `${fmtSensor(v)} ${unit}`} />
             {s.points.length > 1 && <Legend wrapperStyle={{ fontSize: 11.5 }} />}
             {/* เส้นละชุดข้อมูล — จุดต่างกันส่งคนละนาที รวมแถวเดียวกัน = เส้นขาดเป็นจุดๆ (07/12 ข้อมูลจริง HDF01) · null = ช่วงเงียบจริง */}
+            {/* เส้นเกณฑ์ (เส้นประ) — extendDomain ให้เห็นเส้นแม้ค่าจริงยังไม่ถึง */}
+            {marks.filter(m => m.v != null).map(m => (
+              <ReferenceLine key={m.key} y={m.v} stroke={m.color} strokeDasharray="6 4" ifOverflow="extendDomain"
+                label={{ value: `${tr(m.key === 'w' ? 'เตือน' : m.key === 'h' ? 'เกณฑ์บน' : 'เกณฑ์ล่าง')} ${fmtSensor(m.v)}`, position: 'insideTopRight', fill: m.color, fontSize: 11 }} />
+            ))}
             {s.lines.map(l => <Line key={l.point} data={l.data} type="monotone" dataKey="v" name={l.point} stroke={colorOf(l.point)} dot={l.data.length < 3} strokeWidth={1.6} connectNulls={false} {...chartAnim()} />)}
           </LineChart>
         </ResponsiveContainer>
@@ -434,6 +481,8 @@ function SensorBody({ c, ctx }) {
         {s.mode === 'minute' ? `${tr('รายนาที ย้อนหลัง')} ${tr(winLbl)} · ${tr('อัปเดตทุก 1 นาที')}` : tr('ค่าเฉลี่ยรายวัน (รวมทุกนาทีของวัน ÷ จำนวนนาที)')}
         {s.stat ? ` · ${tr('ต่ำสุด')} ${fmtSensor(s.stat.min)} · ${tr('สูงสุด')} ${fmtSensor(s.stat.max)}${unit ? ` ${unit}` : ''}` : ''}
         {!unit && k ? ` · ${tr('ชนิดนี้ยังไม่ได้ตั้งหน่วย')}` : ''}
+        {!limOn ? ` · ${tr('ยังไม่ได้ตั้งเกณฑ์ (ไม่ตัดสินสี)')}` : ''}
+        {c.chart === 'gauge' && s.mode !== 'minute' ? ` · ${tr('เกจใช้กับช่วงรายนาทีเท่านั้น — รายวันแสดงเป็นกราฟเส้น')}` : ''}
         {!k && ctx.sensorKinds ? ` · ${tr('ไม่พบชนิดนี้ในทะเบียน')}` : ''}
         {missing.length > 0 ? ` · ${tr('ไม่มีข้อมูลในช่วงนี้')}: ${missing.join(', ')}` : ''}
       </div>
@@ -590,6 +639,17 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                   )}
                   <div style={label}>{tr('ช่วงที่แสดง')}</div>
                   <Segmented value={cur.win || DEFAULT_SENSOR_WIN} onChange={(v) => upCard({ win: v })} options={SENSOR_WINDOWS.map(w => ({ value: w.key, label: tr(w.key === 'range' ? 'รายวัน' : w.label) }))} label={tr('ช่วงที่แสดง')} />
+                  <div style={label}>{tr('รูปแบบกราฟ')}</div>
+                  <Segmented value={cur.chart || 'line'} onChange={(v) => upCard({ chart: v })} options={SENSOR_CHARTS.map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('รูปแบบกราฟ')} />
+                  <div style={label}>{tr('เกณฑ์สี (เว้นว่าง = ไม่ตัดสิน)')}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, alignContent: 'start' }}>
+                    {[['warnHi', 'เตือนเมื่อเกิน 🟡'], ['limHi', 'เกณฑ์บน 🔴'], ['limLo', 'เกณฑ์ล่าง 🔴'], ['gMax', 'สเกลเกจสูงสุด']].map(([f, l]) => (
+                      <label key={f} style={{ fontSize: 12, minWidth: 0 }}>{tr(l)}
+                        <input type="number" inputMode="decimal" value={cur[f] ?? ''} onChange={(e) => upCard({ [f]: e.target.value })} style={{ ...inp, width: '100%' }} />
+                      </label>
+                    ))}
+                  </div>
+                  <div style={{ ...muted, marginTop: 4 }}>{tr('เกณฑ์ตั้งรายการ์ด · กราฟเส้นแสดงเป็นเส้นประ · เกจไม่ใส่สเกล = ปัดจากเกณฑ์/ค่าสูงสุด ×1.25')}</div>
                 </>
               ) : isProdCard(cur) ? (
                 <>

@@ -117,6 +117,38 @@ function statOf(vals) {
   return { min: lo, max: hi, avg: s / vals.length };
 }
 
+/* ── ชนิดกราฟ + เกณฑ์สี (08/12 user เลือก: เส้น · เกจวัด+เกณฑ์สี · เส้น+เส้นเกณฑ์) ───────────────────────
+   เกณฑ์ตั้ง "รายการ์ด" (ยังไม่มีทะเบียนเกณฑ์ต่อเครื่อง) · ว่าง = ไม่ตัดสินสี (เทา/สีเส้นเดิม) ห้ามเดาเกณฑ์ */
+export const SENSOR_CHARTS = [
+  { key: 'line', label: 'กราฟเส้น' },
+  { key: 'gauge', label: 'เกจวัด' },
+];
+const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+/** เกณฑ์ของการ์ด · warnHi = เตือน (เหลือง) · limHi/limLo = เกินเกณฑ์ (แดง) */
+export function sensorLimits(card = {}) {
+  return { warnHi: numOrNull(card.warnHi), limHi: numOrNull(card.limHi), limLo: numOrNull(card.limLo) };
+}
+export const hasLimits = (card) => Object.values(sensorLimits(card)).some(v => v != null);
+/** ระดับของค่า: 'alarm' | 'warn' | 'ok' · ไม่มีค่า/ไม่ได้ตั้งเกณฑ์ = null (ไม่ตัดสิน) */
+export function sensorLevel(v, card = {}) {
+  if (v == null || !Number.isFinite(v)) return null;
+  const { warnHi, limHi, limLo } = sensorLimits(card);
+  if (warnHi == null && limHi == null && limLo == null) return null;
+  if ((limHi != null && v > limHi) || (limLo != null && v < limLo)) return 'alarm';
+  if (warnHi != null && v > warnHi) return 'warn';
+  return 'ok';
+}
+/** เพดานสเกลเกจ: ตั้งเองชนะ · ไม่ตั้ง = 1.25 × max(เกณฑ์สูงสุด, ค่าสูงสุดที่เห็น) · ไม่รู้อะไรเลย = null (เกจวาดวงเทา) */
+export function gaugeMax(card = {}, stat = null) {
+  const own = numOrNull(card.gMax);
+  if (own != null && own > 0) return own;
+  const { warnHi, limHi } = sensorLimits(card);
+  const top = Math.max(limHi ?? -Infinity, warnHi ?? -Infinity, stat?.max ?? -Infinity);
+  if (!Number.isFinite(top) || top <= 0) return null;
+  const raw = top * 1.25, mag = 10 ** Math.floor(Math.log10(raw));
+  return Math.ceil(raw / mag) * mag;   // ปัดขึ้นเป็นเลขกลม
+}
+
 /** ตัวเลขเซนเซอร์ → ข้อความ (ทศนิยมตามขนาด) */
 export function fmtSensor(v) {
   if (v == null || !Number.isFinite(v)) return '—';

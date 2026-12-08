@@ -1380,8 +1380,9 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
               { id: 'p2', type: 'dt_pareto', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [], dtCat: 'unplanned' }] },
           /* 🌡️ 07/12 การ์ด Machine Parameter — `?dash=wdb-3` (จุดหนึ่งเงียบไป 10 นาที = ป้าย "ไม่มีค่าใหม่") */
           { id: 'wdb-3', name: 'Machine Parameter HDF01', description: 'ค่าเซนเซอร์เครื่องจักร', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
-            cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h' },
+            cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h', chart: 'line', warnHi: '44', limHi: '48' },
               { id: 's2', type: 'sensor_trend', def: '', field: '', w: 2, title: '', kind: 'vibration', points: ['HDF01-MD1-TXTA221'], win: '1h' },
+              { id: 's4', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ (เกจ)', kind: 'temp', points: [], win: '1h', chart: 'gauge', warnHi: '42', limHi: '46' },
               { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []

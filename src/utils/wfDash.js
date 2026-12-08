@@ -46,7 +46,7 @@ export function newCard(type, { def = '', field = '' } = {}) {
   const base = { id: `c${Date.now().toString(36)}${seq}`, type, def: (m.prod || m.sensor) ? '' : def, field: m.field ? field : '', w: m.w, title: '' };
   if (m.prod) Object.assign(base, { sec: '', line: '', lines: [] });   // ขอบเขตไลน์ ('' / [] = ทุกไลน์ผลิต)
   if (type === 'dt_pareto') base.dtCat = 'all';
-  if (m.sensor) Object.assign(base, { kind: '', points: [], win: '8h' });   // points [] = ทุกจุดของชนิดนั้น
+  if (m.sensor) Object.assign(base, { kind: '', points: [], win: '8h', chart: 'line', warnHi: '', limHi: '', limLo: '', gMax: '' });   // points [] = ทุกจุดของชนิดนั้น
   return base;
 }
 

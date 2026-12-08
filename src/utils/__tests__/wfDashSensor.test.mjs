@@ -72,3 +72,15 @@ test('lines: จุดที่ส่งคนละนาทีได้เส�
   assert.deepEqual(md2.map(d => d.v), [41, 42]);                 // ไม่มี null คั่นจากนาทีของจุดอื่น
   assert.deepEqual(md1.map(d => d.v), [38, 39, null, 40]);       // 33→5 นาที = ช่องว่าง 28 นาที > 15 ⇒ ตัดเส้น
 });
+
+test('sensorLevel: ไม่ตั้งเกณฑ์ = null (ไม่ตัดสิน) · เกินแดง/เตือนเหลือง/ต่ำกว่าเกณฑ์ล่าง = แดง', async () => {
+  const { sensorLevel, gaugeMax, hasLimits } = await import('../wfDashSensor.js');
+  assert.equal(sensorLevel(50, {}), null); assert.equal(hasLimits({ warnHi: '' }), false);
+  const c = { warnHi: '45', limHi: 60, limLo: '20' };
+  assert.equal(sensorLevel(40, c), 'ok'); assert.equal(sensorLevel(50, c), 'warn');
+  assert.equal(sensorLevel(61, c), 'alarm'); assert.equal(sensorLevel(10, c), 'alarm');
+  assert.equal(sensorLevel(null, c), null);
+  assert.equal(gaugeMax({ gMax: '100' }, null), 100);
+  assert.equal(gaugeMax({ limHi: 60 }, { max: 42 }), 80);   // 75 → ปัดขึ้น 80
+  assert.equal(gaugeMax({}, null), null);
+});
