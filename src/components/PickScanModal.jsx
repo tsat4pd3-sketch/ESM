@@ -17,6 +17,7 @@
  *
  * กติกา UI: modal มีช่องกรอก → ไม่ปิดจาก backdrop (§5) · zIndex 2300 (ScanModal ซ้อนบน 2400)
  */
+import InfoBoxes, { MODAL_W } from './InfoBoxes';
 import { useState, useCallback } from 'react';
 import ScanModal from './ScanModal';
 import { qtyUnit, isCoilUom } from '../utils/coilUom';
@@ -77,30 +78,18 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
       {/* ไม่ปิดจาก backdrop — มีช่องกรอกจำนวน/เหตุผล (UI-CONVENTIONS §5) */}
       <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
         <div onClick={e => e.stopPropagation()} className="modal-scroll"
-          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(520px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: MODAL_W, maxHeight: '92vh', overflowY: 'auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>{tr('เริ่มเตรียม — สแกนยืนยันของที่หยิบ')}</h3>
             <button onClick={onClose} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>✕</button>
           </div>
 
-          <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, alignItems: 'start' }}>
-            <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ใบต้องการพาร์ท')}</div>
-              {/* ลำดับ ชื่องาน → MAT (UI §6.21 · 2026-09-30) */}
-              {request?.part_name
-                ? <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)' }}>{request.part_name}</div>
-                : null}
-              <div style={{ fontSize: request?.part_name ? 11 : 15, fontWeight: request?.part_name ? 400 : 900, fontFamily: 'monospace', color: request?.part_name ? 'var(--muted)' : 'var(--text)', wordBreak: 'break-all' }}>MAT {request?.mat_no || '—'}</div>
-            </div>
-            <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{isCoilUom(request?.uom) ? tr('ต้องใช้ (kg · จ่ายเป็นม้วน)') : tr('จำนวนที่ขอ')}</div>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)' }}>{fmt(request?.request_qty)}</div>
-            </div>
-            <div style={{ background: 'rgba(59,130,246,0.12)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 11, color: 'var(--blue)' }}>{tr('ปลายทาง')}</div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--blue)' }}>➜ {request?.line_name || '—'}</div>
-            </div>
-          </div>
+          {/* 📐 08/12 — กล่องข้อมูลมาตรฐาน (InfoBoxes): ชื่อพาร์ทเต็มแถว · จำนวน/ปลายทาง 2 คอลัมน์เท่ากัน */}
+          <InfoBoxes style={{ marginTop: 12 }} items={[
+            { label: 'ใบต้องการพาร์ท', value: request?.part_name || `MAT ${request?.mat_no || '—'}`, sub: request?.part_name ? `MAT ${request?.mat_no || '—'}` : null, wide: true },
+            { label: isCoilUom(request?.uom) ? 'ต้องใช้ (kg · จ่ายเป็นม้วน)' : 'จำนวนที่ขอ', value: fmt(request?.request_qty), big: true },
+            { label: 'ปลายทาง', value: `➜ ${request?.line_name || '—'}`, tone: 'blue' },
+          ]} />
 
           {/* ① พาร์ท */}
           <div style={{ marginTop: 14, fontSize: 12.5, fontWeight: 800, color: 'var(--text2)' }}>{tr('① ยิงบาร์โค้ดพาร์ทที่หยิบมา')}</div>
@@ -140,7 +129,10 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
           )}
 
           <div style={{ marginTop: 12, fontSize: 11.5, color: 'var(--muted)', background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
-            {tr("กดยืนยัน = ระบบ")}<b>{tr('ตัดสต็อกให้เลย')}</b> {tr('(คลัง STORE −')}{fmt(Number(qty) || 0)} {tr('· ไลน์')} {request?.line_name} +{fmt(Number(qty) || 0)}) {tr("ตามขั้น \"Scan for SAP update\" — ไม่ต้องไปบันทึกจ่ายที่ Line Stock ซ้ำ")}
+            {/* 🧱 08/12 ใบวัตถุดิบล็อต: ตัด = ใช้ผลิต (consume) ที่ไลน์ของล็อต ไม่ใช่ย้าย STORE → ไลน์ */}
+            {request?.__kind === 'raw'
+              ? <>{tr("กดยืนยัน = ระบบ")}<b>{tr('ตัดสต็อกวัตถุดิบให้เลย')}</b> ({tr('ใช้ผลิตที่')} {request?.line_name || '—'} −{fmt(Number(qty) || 0)}) — {tr('ไม่ต้องไปบันทึกจ่ายที่ Line Stock ซ้ำ')}</>
+              : <>{tr("กดยืนยัน = ระบบ")}<b>{tr('ตัดสต็อกให้เลย')}</b> {tr('(คลัง STORE −')}{fmt(Number(qty) || 0)} {tr('· ไลน์')} {request?.line_name} +{fmt(Number(qty) || 0)}) {tr("ตามขั้น \"Scan for SAP update\" — ไม่ต้องไปบันทึกจ่ายที่ Line Stock ซ้ำ")}</>}
           </div>
 
           {!overriding && (
