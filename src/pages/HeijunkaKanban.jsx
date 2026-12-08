@@ -23,6 +23,7 @@ import PurchaseBulkModal from '../components/PurchaseBulkModal';
 import { isFgMat, FG_NO_LINE_REQUEST, storeOfMat } from '../utils/storeOps';
 import { shortReceiptRows } from '../utils/stockDiscrepancy';   // ⚠️ รับไม่ครบ = ย้ายไปคลังพัก ไม่ตัดทิ้ง (05/11)
 import DeliverScanModal from '../components/DeliverScanModal';
+import { rawStage, rawAsRequest, rawGatePayload } from '../utils/rawWithdrawStage';
 import PickScanModal from '../components/PickScanModal';
 import { slocCodeOfLine, homeSlocOf } from '../utils/storageLoc';
 import { loadHomeSlocs } from '../utils/homeSloc';   // 🏠 ที่จัดเก็บหลักของพาร์ท (05/11)
@@ -480,7 +481,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         () => supabaseDR.from('child_lot_requests').select('*').in('status', ['pending', 'producing']),
         () => supabaseDR.from('child_lot_requests').select('*').eq('status', 'done'), 100),
       openPlusHistory(
-        () => supabaseDR.from('raw_withdrawal_requests').select('*').eq('status', 'pending'),
+        /* 🧱 08/12 — 3 ขั้น: ใบที่หยิบแล้วแต่ไลน์ยังไม่กดรับ = ยังเป็นงานค้าง (rawStage · utils/rawWithdrawStage.js) */
+        () => supabaseDR.from('raw_withdrawal_requests').select('*').or('status.eq.pending,and(status.eq.issued,picked_at.not.is.null,received_at.is.null)'),
         () => supabaseDR.from('raw_withdrawal_requests').select('*').eq('status', 'issued'), 200),
       supabaseDR.from('child_demand_accumulator').select('*').gt('pending_qty', 0).order('pending_qty', { ascending: false }),
       supabaseDR.from('kanban_standards').select('mat_no, lot_size, min_qty, max_qty').eq('is_active', true),
@@ -815,47 +817,95 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     setPullBusy(null);
   };
 
-  const issueRaw = async (raw) => {
+  /* 🧱 ใบเบิกวัตถุดิบของใบล็อต — 3 ขั้นเหมือนใบเบิก-ส่งเข้าไลน์ (08/12 · คำสั่ง user "ทำงานเหมือนด้านบน")
+     pending → (PickScanModal สแกนวัตถุดิบ+จำนวน) status='issued' + picked_* + ตัดสต็อก (consume ที่ไลน์ของล็อต เหมือนเดิม)
+             → (DeliverScanModal สแกนจุดส่ง) delivered_* → ไลน์กดรับ (LineRawReceivePanel)
+     🔴 status ในฐานยังเป็น pending/issued/cancelled — ขั้นย่อยดูจาก timestamp ผ่าน `rawStage()` เท่านั้น
+     ⚠️ ส่งถึง/ไลน์รับ ไม่เขียน ledger (ตัดไปแล้วตอนหยิบ) — เหมือนลูปด้านบน */
+  const lotOfRaw = (raw) => lotRequests.find(l => l.id === raw?.lot_request_id) || null;
+  /* ขั้น 2 ของใบวัตถุดิบ: สแกนจุดส่งแล้ว → delivered_* (CAS: ยังไม่เคยส่ง) · ไม่เขียน ledger */
+  const deliverRaw = async (raw, gate, lot0, now) => {
+        const { data: upd, error } = await supabaseDR.from('raw_withdrawal_requests')
+          .update({ ...rawGatePayload(gate.payload), delivered_at: now, delivered_by: fullName || 'สโตร์' })
+          .eq('id', raw.id).eq('status', 'issued').is('delivered_at', null).select('id');
+        if (error) throw error;
+        if (!upd?.length) { setDeliverModal(null); toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดคิวใหม่")); await loadPull(); setPullBusy(null); return; }
+        if (gate.event) await logScanBlock(rawAsRequest(raw, lot0), gate.event, 'deliver');
+        setDeliverModal(null);
+        toast.success(`🚚 ${tr("ส่ง")} ${raw.raw_mat_no} ${tr("แล้ว — รอไลน์")} ${lot0?.source_line || ''} ${tr("กดยืนยันรับ")}`);
+    await loadPull();
+  };
+  const issueRaw = async (raw, gate) => {
     if (!opsGuard()) return;   // 🔴 /heijunka = monitor · เขียนได้เฉพาะโหมด ops (/line-stock)
-    if (!okToOperate(raw?.line_name, 'ใบเบิกวัตถุดิบของไลน์นี้')) return;
+    const stage = rawStage(raw);
+    if (stage !== 'pending' && stage !== 'preparing') return;
+    const lot0 = lotOfRaw(raw);
+    if (!okToOperate(lot0?.source_line, 'ใบเบิกวัตถุดิบของไลน์นี้')) return;
+    if (!gate) { (stage === 'pending' ? setPickModal : setDeliverModal)(rawAsRequest(raw, lot0)); return; }
     setPullBusy(raw.id);
     try {
-      // นับแถวที่เขียนจริง — ใบที่ถูกจ่ายไปแล้ว/ถูกลบ จะได้ 0 แถวโดยไม่มี error (ห้ามขึ้นเขียวว่าสำเร็จ)
+      const now = new Date().toISOString();
+      if (stage === 'preparing') { await deliverRaw(raw, gate, lot0, now); setPullBusy(null); return; }
+      // ขั้นหยิบ: CAS pending → issued พร้อมผลสแกน · นับแถวที่เขียนจริง (ใบที่ถูกจ่าย/ยกเลิกไปแล้ว = 0 แถว ห้ามขึ้นเขียว)
+      const pick = { ...rawGatePayload(gate.payload), picked_at: now, picked_by_name: fullName || 'สโตร์' };
       const { data: done, error } = await supabaseDR.from('raw_withdrawal_requests')
-        .update({ status: 'issued' }).eq('id', raw.id).eq('status', 'pending').select('id');
+        .update({ status: 'issued', ...pick }).eq('id', raw.id).eq('status', 'pending').select('id');
       if (error) throw error;
       if (!done?.length) {
+        setPickModal(null);
         toast.info(`${tr("ใบเบิก")} ${raw.raw_mat_no} ${tr("ถูกจ่ายไปแล้ว — รีเฟรชให้ใหม่")}`);
         await loadPull(); setPullBusy(null); return;
       }
+      if (gate.event) await logScanBlock(rawAsRequest(raw, lot0), gate.event, 'pick');
       /* 🔴 06/10 — จ่าย = วัตถุดิบออกจากสต็อกจริง ⇒ ตัดสต็อกตอนนี้ (consume ที่ไลน์ผลิตของล็อต · แถวเดียวกับที่ปิดล็อตเคยเขียน)
-         เดิมเปลี่ยนแค่สถานะ แล้วปิดล็อตตัดเฉพาะใบ pending ⇒ จ่ายก่อนปิด (ลำดับที่ถูกตามหน้างาน) = สต็อกวัตถุดิบไม่เคยลด
-         ปิดล็อตตอนนี้ claim เฉพาะใบ pending ⇒ ใบที่จ่ายแล้วไม่ถูกตัดซ้ำ
+         ปิดล็อต claim เฉพาะใบ pending ⇒ ใบที่จ่ายแล้วไม่ถูกตัดซ้ำ
          · ล็อตของซื้อ (ไม่มี source_line) ไม่ตัด — ตรงกับตอนปิดล็อต
-         · ledger ล้ม = คืนใบเป็น pending (กฎข้อ 6) ให้กดใหม่ได้ */
+         · ยอดตัด = ยอดที่หยิบจริง (picked_qty) · ไม่มี = ยอดใบ
+         · ledger ล้ม = คืนใบเป็น pending + ล้างผลหยิบ (กฎข้อ 6) ให้กดใหม่ได้ */
+      const qty = Number(pick.picked_qty) > 0 ? Number(pick.picked_qty) : Number(raw.qty) || 0;
       try {
         const { data: lot, error: eLot } = await supabaseDR.from('child_lot_requests')
           .select('source_line, child_mat_no').eq('id', raw.lot_request_id).maybeSingle();
         if (eLot) throw eLot;
         if (lot?.source_line) {
-          const parts = (await loadRawLocOf([raw.raw_mat_no], lot.source_line))(raw.raw_mat_no, raw.qty);
-          const { error: eTx } = !parts.length ? { error: null } : await supabaseDR.from('line_stock_transactions').insert(parts.map(({ loc, qty }) => ({
-            line_name: loc, mat_no: raw.raw_mat_no, part_name: raw.part_name, qty,
+          const parts = (await loadRawLocOf([raw.raw_mat_no], lot.source_line))(raw.raw_mat_no, qty);
+          const { error: eTx } = !parts.length ? { error: null } : await supabaseDR.from('line_stock_transactions').insert(parts.map(({ loc, qty: q }) => ({
+            line_name: loc, mat_no: raw.raw_mat_no, part_name: raw.part_name, qty: q,
             type: 'consume', work_date: getWorkDate(), note: `auto: ${tr("ใช้ผลิต")} ${lot.child_mat_no} (${tr("ล็อต · จ่ายวัตถุดิบ")})${usedAtNote(loc, lot.source_line)}`,
             created_by: fullName || 'สโตร์' })));
           if (eTx) throw eTx;
         }
       } catch (ledgerErr) {
+        const clear = Object.fromEntries(Object.keys(pick).map(k => [k, null]));
         const { error: eBack } = await supabaseDR.from('raw_withdrawal_requests')
-          .update({ status: 'pending' }).eq('id', raw.id).eq('status', 'issued');
+          .update({ status: 'pending', ...clear }).eq('id', raw.id).eq('status', 'issued');
         throw new Error(eBack
           ? `ตัดสต็อกวัตถุดิบไม่สำเร็จ และคืนสถานะใบเบิกไม่ได้ — ใบ ${raw.raw_mat_no} เป็น "จ่ายแล้ว" ทั้งที่สต็อกยังไม่ลด แจ้ง admin (${ledgerErr.message})`
           : `ตัดสต็อกวัตถุดิบไม่สำเร็จ — คืนใบเบิก ${raw.raw_mat_no} เป็น "รอจ่าย" แล้ว ลองกดใหม่ (${ledgerErr.message})`);
       }
-      toast.success(`${tr("จ่ายวัตถุดิบ")} ${raw.raw_mat_no} ${tr("แล้ว · ตัดสต็อก")} ${(Number(raw.qty) || 0).toLocaleString()}`);
+      setPickModal(null);
+      toast.success(`🔧 ${tr("เริ่มเตรียม")} ${raw.raw_mat_no} — ${tr("ตัดสต็อกให้แล้ว")} ${qty.toLocaleString()} · ${tr("ไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว\"")}`);
       await loadPull();
     } catch (err) { toast.error(err.message); }
     setPullBusy(null);
+  };
+  /* ✕ ยกเลิกใบเบิกวัตถุดิบที่ยังไม่หยิบ — เหตุผลบังคับ · CAS เฉพาะ pending (หยิบแล้ว = ตัดสต็อกแล้ว ห้ามยกเลิกทางนี้) */
+  const cancelRaw = async (raw) => {
+    if (!opsGuard()) return;
+    const lot0 = lotOfRaw(raw);
+    if (!okToOperate(lot0?.source_line, 'ใบเบิกวัตถุดิบของไลน์นี้')) return;
+    const reason = window.prompt(`${tr("ยกเลิกใบเบิกวัตถุดิบ")} ${raw.raw_mat_no} × ${fmt(raw.qty)} → ${lot0?.source_line || '—'}\n\n${tr("เหตุผล (บังคับ")}):`, '');
+    if (reason === null) return;
+    if (!reason.trim()) { toast.error(tr("ต้องใส่เหตุผลการยกเลิก")); return; }
+    setPullBusy(raw.id);
+    const res = await supabaseDR.from('raw_withdrawal_requests')
+      .update({ status: 'cancelled', cancel_reason: reason.trim(), cancelled_at: new Date().toISOString(), cancelled_by_name: fullName || null })
+      .eq('id', raw.id).eq('status', 'pending').select('id');
+    setPullBusy(null);
+    if (res.error) { toast.error(`${tr("ยกเลิกไม่สำเร็จ")}: ${res.error.message}`); return; }
+    if (!res.data?.length) { toast.info(tr("ใบนี้ถูกหยิบ/เปลี่ยนสถานะจากเครื่องอื่นแล้ว — โหลดคิวใหม่")); await loadPull(); return; }
+    toast.success(`${tr("ยกเลิกใบเบิกวัตถุดิบ")} ${raw.raw_mat_no} ${tr("แล้ว")}`);
+    await loadPull();
   };
 
   // rack_requests + packaging_withdrawal_requests: เลื่อนสถานะ/จ่าย = ทำที่หน้า Rack Center เท่านั้น
@@ -867,14 +917,16 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const logScanBlock = async (w, evt, step = 'deliver') => {
     if (!evt) return;
     // "Alert in Smart Fac / Mobile Phone" (Smart Withdraw Kanban) — หยิบผิดพาร์ทขึ้น Telegram ห้อง logistic ด้วย (rule wip_pick_blocked · fire-and-forget)
+    const isRaw = w?.__kind === 'raw';   // 🧱 08/12 ใบวัตถุดิบล็อต (DR) — request_id ผูก FK ใบ wip ⇒ ใส่เลขใบใน reason แทน
     if (step === 'pick' && evt.outcome === 'blocked') {
-      notifyEvent({ event: 'wip_pick_blocked', type: 'error', ref_table: 'wip_replenish_requests', ref_id: w.id, line_name: w.line_name, actor: fullName,
+      notifyEvent({ event: 'wip_pick_blocked', type: 'error', ref_table: isRaw ? 'raw_withdrawal_requests' : 'wip_replenish_requests', ref_id: w.id, line_name: w.line_name, actor: fullName,
         lines: [`🏭 ${tr("ไลน์")}: ${w.line_name}`, `🔩 ${tr("ใบต้องการ")} ${w.mat_no} · ${tr("ที่ยิงมา")} ${evt.actual || evt.scanned_raw || '—'}`, `👤 ${fullName || tr('สโตร์')} — ${tr("ระบบบล็อกไว้ รอแก้ให้ถูกแล้วสแกนใหม่")}`] });
     }
     const { error } = await supabase.from('line_replenish_scan_blocks').insert({
-      request_id: w.id, line_name: w.line_name, mat_no: w.mat_no, step, check_kind: step === 'pick' ? 'part' : 'point',
+      request_id: isRaw ? null : w.id, line_name: w.line_name, mat_no: w.mat_no, step, check_kind: step === 'pick' ? 'part' : 'point',
       outcome: evt.outcome, status_code: evt.status_code || null, scanned_raw: evt.scanned_raw || null,
-      expected: evt.expected || null, actual: evt.actual || null, reason: evt.reason || null, actor_name: fullName || null,
+      expected: evt.expected || null, actual: evt.actual || null, actor_name: fullName || null,
+      reason: isRaw ? `[${tr("ใบเบิกวัตถุดิบล็อต")} ${String(w.id).slice(0, 8)}]${evt.reason ? ' ' + evt.reason : ''}` : (evt.reason || null),
     });
     // 42P01 = ยังไม่ apply migration Main → ฟีเจอร์บันทึกยังไม่เปิด (ด่านฝั่งจอยังทำงาน) · error อื่นต้องเห็น
     if (error && error.code !== '42P01') toast.error((tr('บันทึกเหตุการณ์ด่านสแกนไม่สำเร็จ') + ': ') + error.message);
@@ -1782,7 +1834,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             rounds={rounds} deliveries={deliveries} view={view}
             onConfirm={confirmRound} confirming={confirming} onReceive={openReceive}
             lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} setBulkBuy={setBulkBuy}
-            busy={pullBusy} onAdvanceLot={advanceLot} onIssueRaw={issueRaw} onAdvanceWip={advanceWip} onCancelWip={cancelWip} onAdvancePurchase={advancePurchase}
+            busy={pullBusy} onAdvanceLot={advanceLot} onIssueRaw={issueRaw} onCancelRaw={cancelRaw} onAdvanceWip={advanceWip} onCancelWip={cancelWip} onAdvancePurchase={advancePurchase}
             lotMats={lotMats}
             inflowRules={inflowRules}
             leadFilters={isOps && direction === 'out' ? (<>
@@ -1932,7 +1984,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           request={pickModal} canOverride={canOverride} fullName={fullName}
           busy={pullBusy === pickModal.id}
           onLogEvent={(evt) => logScanBlock(pickModal, evt, 'pick')}
-          onConfirm={(payload, event) => advanceWip(pickModal, { payload: { ...payload, picked_at: new Date().toISOString(), picked_by_name: fullName || 'สโตร์' }, event })}
+          onConfirm={(payload, event) => (pickModal.__kind === 'raw'
+            ? issueRaw(pickModal, { payload, event })
+            : advanceWip(pickModal, { payload: { ...payload, picked_at: new Date().toISOString(), picked_by_name: fullName || 'สโตร์' }, event }))}
           onClose={() => setPickModal(null)}
         />
       )}
@@ -1942,7 +1996,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           request={deliverModal} points={deliveryPoints} canOverride={canOverride} fullName={fullName}
           busy={pullBusy === deliverModal.id}
           onLogEvent={(evt) => logScanBlock(deliverModal, evt)}
-          onConfirm={(payload, event) => advanceWip(deliverModal, { payload, event })}
+          onConfirm={(payload, event) => (deliverModal.__kind === 'raw' ? issueRaw(deliverModal, { payload, event }) : advanceWip(deliverModal, { payload, event }))}
           onClose={() => setDeliverModal(null)}
         />
       )}

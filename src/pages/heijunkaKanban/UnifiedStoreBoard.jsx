@@ -27,9 +27,11 @@ import { storeBtn } from '../../utils/storeUi';
 import StatusZones from '../../components/StatusZones';
 import { tr } from '../../utils/i18n';
 import { CardsOrRows, LOT_STATUS, LOT_ZONES, PURCHASE_FILTERS, PURCHASE_STATUS, PUR_ZONES, QueueCard, RACK_STATUS, RAW_ZONES, STORE_TABS, WIP_STATUS, WIP_ZONES, isDoneRow, matchQ } from './shared';
+import { fmtDateTime } from '../../utils/dateFormat';
+import { rawStage, rawStoreOpen } from '../../utils/rawWithdrawStage';
 
 export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
-  lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, busy, onAdvanceLot, onIssueRaw, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null,
+  lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null,
   leadFilters = null, kpiSlot = null, purpose = null }) {
 
   const { roundAlloc } = view;
@@ -100,7 +102,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
     fg: rounds.filter(r => !confirmedSet.has(`${r.line_name}|${r.shift}|${r.round_no}`)).length,
     child: lotRequests.filter(l => l.status !== 'done').length,
     purchase: openPurchases.length,
-    raw: rawRequests.filter(r => r.status === 'pending').length,
+    raw: rawRequests.filter(rawStoreOpen).length,   // 08/12 — รอหยิบ + กำลังเตรียม (เหมือนใบเบิก-ส่งเข้าไลน์)
     rack: rackRequests.filter(r => r.status !== 'received').length + pkgRequests.filter(p => p.status !== 'issued').length,
   };
   /* 08/12 (คำสั่ง user): แท็บ "ใบล็อตผลิต Semi Part" ไม่โชว์ใบ "รอปล่อยเข้าไลน์" — ลูปปล่อยงานเดินปกติอยู่แล้ว
@@ -199,7 +201,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr(src.label) },
                      { k: w.source === 'store_forecast' ? tr("เปิดใบ") : tr("ไลน์แจ้ง"),
-                       v: at ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} ${tr("น.")}` : null },
+                       v: at ? `${fmtDateTime(at)} ${tr("น.")}` : null },   /* 📅 08/12 user: ต้องเห็นวันเข้าด้วย (วว/ดด/ปป) */
                      /* 👤 20/10 — สโตร์ต้องรู้ว่า "ใครเรียก" ไว้โทรกลับถามเวลาของไม่ตรง/ไลน์เปลี่ยนรุ่น
                         ใบเก่าของไลน์ไม่มีชื่อ (เพิ่ง stamp 20/10 ที่ LinePartCallPanel) ⇒ ไม่มีชื่อ = ไม่โชว์แถว ห้ามเดา */
                      { k: tr(src.who), v: w.requested_by || null },
@@ -447,16 +449,37 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         {wipAllBy.raw > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบเบิกวัตถุดิบของใบล็อต')}</div>}
         {rawRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบเบิกวัตถุดิบ')}</div> :
         vRaws.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบเบิกที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
-        <StatusZones layout={zl} rows={vRaws} zones={RAW_ZONES(showDone)} statusOf={r => (r.status === 'issued' ? 'issued' : 'pending')} renderCard={r => {
+        <StatusZones layout={zl} rows={vRaws} zones={RAW_ZONES(showDone)} statusOf={rawStage} renderCard={r => {
+            /* 🧱 08/12 (คำสั่ง user "ฟังก์ชั่นการทำงานจะต้องเหมือนด้านบน") — 3 ขั้น + สแกน + ยกเลิก + แถวรายละเอียดชุดเดียวกับใบเบิก-ส่งเข้าไลน์
+               ขั้นตัดสินที่ `rawStage()` ที่เดียว · ใบ issued เก่า (ไม่มี picked_at) = "จ่ายแล้ว" จบเลย */
             const parentLot = lotRequests.find(l => l.id === r.lot_request_id);
-            const issued = r.status === 'issued';
+            const stage = rawStage(r);
+            const st = stage === 'pending' ? WIP_STATUS.pending : stage === 'preparing' ? WIP_STATUS.preparing : WIP_STATUS.delivered;
+            const label = stage === 'done' && !r.picked_at ? tr("✔ จ่ายแล้ว") : stage === 'done' ? tr("✔ ไลน์รับแล้ว") : stage === 'delivered' ? tr("ส่งถึงไลน์แล้ว") : tr(st.label);
+            const nextLabel = stage === 'pending' ? tr("🔍 เริ่มเตรียม · สแกนพาร์ท") : stage === 'preparing' ? tr("📍 ถึงไลน์แล้ว · สแกนจุดส่ง") : null;
+            const opened = r.created_at ? `${fmtDateTime(r.created_at)} ${tr("น.")}` : null;
+            const gate = r.delivered_gate ? DELIVER_GATES[r.delivered_gate] : null;
+            const gateMeta = gate ? `${gate.icon} ${r.delivered_gate === 'scanned' ? (r.delivered_point_name || gate.label) : gate.label}${r.delivered_gate === 'override' && r.delivered_override_reason ? ` — ${r.delivered_override_reason}` : ''} · ${fmtDateTime(r.delivered_at)}` : (r.delivered_at ? fmtDateTime(r.delivered_at) : '');
+            const pickMeta = r.picked_at
+              ? `${PICK_GATES[r.picked_gate]?.icon || '🔧'} ${tr("หยิบ")} ${fmt(r.picked_qty ?? r.qty)}${r.picked_qty != null && Number(r.picked_qty) < Number(r.qty) ? ` / ${fmt(r.qty)} (${tr("ไม่ครบ")})` : ''}${tr(' · ตัดสต็อกแล้ว')} · ${fmtDateTime(r.picked_at)}${r.picked_by_name ? ` · ${r.picked_by_name}` : ''}` : '';
+            const recvMeta = r.received_at
+              ? `${fmtDateTime(r.received_at)}${r.received_by_name ? ` · ${r.received_by_name}` : ''}${r.received_qty != null && Number(r.received_qty) < Number(r.picked_qty ?? r.qty) ? ` · ⚠ ${tr("รับจริง")} ${fmt(r.received_qty)}${r.received_note ? ` (${r.received_note})` : ''}` : ''}` : '';
             return (
               <QueueCard key={r.id} code={r.raw_mat_no} name={r.part_name} showImg img={imgOf(r.raw_mat_no)}
                 qty={fmt(r.qty)} unit="" qtyLabel={tr("จำนวนที่ต้องจ่าย")} destination={parentLot?.source_line || '—'}
-                statusLabel={issued ? tr("✔ จ่ายแล้ว") : tr("🆕 รอจ่าย")} statusColor={issued ? 'var(--green)' : 'var(--amber)'}
-                statusBg={issued ? 'var(--green-dim)' : 'var(--amber-dim)'} statusBorder={issued ? 'var(--green-line)' : 'var(--amber-line)'}
-                actionLabel={issued || !canOperate ? null : tr("จ่ายวัตถุดิบ")} busy={busy === r.id} onAction={() => onIssueRaw(r)}
-                rows={[{ k: tr("ใช้กับ"), v: r.lot_request_id ? parentLot?.child_mat_no || null : null }]} />
+                statusLabel={label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
+                actionLabel={canOperate ? nextLabel : null} busy={busy === r.id} onAction={() => onIssueRaw(r)}
+                footerExtra={canOperate && onCancelRaw && stage === 'pending' ? (
+                  <button onClick={() => onCancelRaw(r)} disabled={busy === r.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้')}</button>
+                ) : null}
+                rows={[{ k: tr("ที่มา"), v: tr("ใบล็อตผลิต Semi Part (แตก BOM)") },
+                  { k: tr("ใช้กับ"), v: r.lot_request_id ? parentLot?.child_mat_no || null : null },
+                  { k: tr("เปิดใบ"), v: opened },
+                  { k: tr("🏬 จาก → ไป"), v: `${homeOf(r.raw_mat_no) || tr('ยังไม่ตั้งที่จัดเก็บหลัก')} → ${areaOf(parentLot?.source_line) || tr('ไลน์ยังไม่ผูกพื้นที่')}` },
+                  { k: tr("หยิบแล้ว"), v: pickMeta || null },
+                  { k: tr("ถึงไลน์"), v: gateMeta || null },
+                  { k: tr("📭 รอไลน์รับ"), v: stage === 'delivered' ? (unreceivedAge({ ...r, status: 'delivered' })?.text || tr('รอไลน์กดรับ')) : null },
+                  { k: tr("ไลน์รับ"), v: recvMeta || null }]} />
             );
           }} />}
       </>)}

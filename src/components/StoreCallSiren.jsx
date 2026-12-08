@@ -39,6 +39,7 @@ import useIsMobile from '../utils/useIsMobile';
 import useSiren, { SIREN_PATTERN_CALL } from '../utils/useSiren';
 
 import { tr } from '../utils/i18n';
+import { fmtDateTime } from '../utils/dateFormat';
 /* egress: จอแขวนเปิดค้างทั้งวัน ⇒ เลือกเฉพาะคอลัมน์ที่ใช้ (กฎเหล็ก DB ข้อ 11) */
 const COLS = 'id, line_name, mat_no, part_name, request_qty, requested_at, requested_by, source, store_ack_at';
 const COLS_NO_ACK = 'id, line_name, mat_no, part_name, requested_at, requested_by, request_qty, source';
@@ -46,7 +47,7 @@ const COLS_NO_ACK = 'id, line_name, mat_no, part_name, requested_at, requested_b
 const hhmm = (iso) => {
   if (!iso) return '—';
   const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${tr("น.")}`;
+  return `${fmtDateTime(d)} ${tr("น.")}`;   /* 📅 08/12 — วว/ดด/ปป ด้วย */
 };
 /* 🔴 เพดานจำนวนแถบ — ใบเข้าพร้อมกันหลายใบ (สโตร์เปิดใบตามแผนทีเดียว 10+ ใบได้) แล้วแถบ
    `position:fixed` จะทับจอทั้งใบจนทำงานต่อไม่ได้ · เสียงดังรวมครั้งเดียวพออยู่แล้ว
