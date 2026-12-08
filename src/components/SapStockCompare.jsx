@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { can } from '../utils/permissions';
 import { getActor } from '../utils/actorStamp';
 import { askConfirm } from '../utils/askConfirm';
@@ -228,13 +229,8 @@ export default function SapStockCompare() {
 
       {/* 📤 หน้าต่างอัปโหลด — ตรรกะเดิม (แกะไฟล์ → ดูสรุป → บันทึกและเทียบ) */}
       {upload && canUpload && (
-        <div className="overlay">
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ width: 'min(640px, 96vw)', maxHeight: '92vh', overflowY: 'auto', display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <b style={{ fontSize: 16 }}>📥 {tr(importLabel('sap_mb52'))}</b>
-              <button type="button" onClick={() => { setShowUp(false); setParsed(null); }} aria-label={tr('ปิด')}
-                style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-            </div>
+        <Modal title={<>📥 {tr(importLabel('sap_mb52'))}</>} onClose={() => { setShowUp(false); setParsed(null); }} busy={busy} width={640}>
+          <div style={{ display: 'grid', gap: 10 }}>
             <ImportInfo k="sap_mb52" />
             <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.6 }}>
               {tr('ไฟล์ .xls ที่ SAP export (หรือ .xlsx) · ไฟล์ทีละคลังหรือหลายคลังก็ได้ — ระบบเทียบเฉพาะรหัสคลังที่อยู่ในไฟล์ · ยอดฝั่งระบบตัด ณ เวลาที่กดบันทึก')}
@@ -262,7 +258,7 @@ export default function SapStockCompare() {
               </div>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
