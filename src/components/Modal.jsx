@@ -66,9 +66,10 @@ export default function Modal({ title, sub, onClose, children, footer, width = 5
           {!hideClose && <button type="button" className="pg-btn" onClick={requestClose} disabled={busy} aria-label={tr('ปิด')} title={tr('ปิด (Esc)')}
             style={{ width: 34, padding: 0, justifyContent: 'center', flexShrink: 0 }}>✕</button>}
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 20px' }}>{children}</div>
+        {/* m-scroll-host / m-stickfoot = ตัวที่ชิป "เลื่อนลง" มือถือ (ScrollHint) เกาะ — ไม่มี CSS · จอคอมไม่ทำงาน */}
+        <div className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 20px' }}>{children}</div>
         {footer && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>{footer}</div>
+          <div className="m-stickfoot" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>{footer}</div>
         )}
       </div>
     </div>
