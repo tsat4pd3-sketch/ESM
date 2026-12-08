@@ -7,7 +7,8 @@ import NoticeBar from '../../components/NoticeBar';
 import { dateLocale, tr } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
 import { AM_FREQ_META } from '../../utils/amCheckFreq';
-import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { tint } from '../../utils/statusTone';
+import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* 🔩 จุดชิมของ fixture บนใบตรวจ PM (2026-09-08 · คำสั่ง user "shim record กับการตรวจใช้กลไกเดียวกัน")
    ข้อมูลแยกตาราง (fixture_points/fixture_shim_events) แต่ "รูป + หมุด" ชุดเดียวกับจุดตรวจ PM:
@@ -218,5 +219,11 @@ export function AmNotDueBar({ notDue = [], err = '', shown = false, onToggle }) 
 
 // ─── PMCheckData (main) ───────────────────────────────────────────────────────
 /** มีช่องไหนในใบตรวจถูกกรอกไหม (ร่างในเครื่อง) — ค่าว่างทั้งใบ = ไม่ต้องเก็บ/ไม่ต้องถามกู้คืน */
+/* 🛡️ ป้าย Safety device ต่อหัวข้อตรวจ (08/12 · utils/safetyDevice.js) — ป้ายอย่างเดียว ไม่เปลี่ยนวิธีตรวจ */
+export function SafetyDeviceChip({ cp }) {
+  if (!isSafetyDevice(cp)) return null
+  return <span title={tr(SAFETY_DEVICE_HINT)} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0 5px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>🛡 {SAFETY_DEVICE_LABEL}</span>
+}
+
 export const pmHasInput = (results, notes) => !!(notes && String(notes).trim())
   || Object.values(results || {}).some(r => r && ['v1', 'v2', 'v3', 'attr', 'note', 'mval'].some(f => r[f] !== '' && r[f] != null))

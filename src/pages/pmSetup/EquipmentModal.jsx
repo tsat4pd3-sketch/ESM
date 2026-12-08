@@ -75,7 +75,7 @@ function equipTypeOfMachine(m) {
 
 function newCheckpoint(extra = {}) {
   return {
-    _key: crypto.randomUUID(), name: '', type: 'variable', calc: null, am_check_freq: 'shift', spc_enabled: true,   // _key จุดใหม่ = id ตอน insert (จุดคำนวณอ้างได้ก่อนบันทึก)
+    _key: crypto.randomUUID(), name: '', type: 'variable', calc: null, am_check_freq: 'shift', spc_enabled: true, is_safety_device: false,   // _key จุดใหม่ = id ตอน insert (จุดคำนวณอ้างได้ก่อนบันทึก)
     axis: null, category: null, checking_method: null, unit: '', nominal: '', lsl: '', usl: '', lcl: '', ucl: '',
     // โหมดเกณฑ์ของจุดชนิด "ค่าวัด" — client-only (ขึ้นต้น _ = ไม่ลง DB) เพราะ DB มีแค่ lsl/usl
     // ⚠️ ต้องเป็น state จริง ห้าม derive จาก lsl/usl (ดู mMode ด้านล่าง — เคยทำแล้วกดปุ่มไม่ติด)
@@ -483,6 +483,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
     const copy = newCheckpoint({
       name: src.name, type: src.type, category: src.category, checking_method: src.checking_method, am_check_freq: amFreqOf(src), am_checker: amCheckerOf(src),
       unit: src.unit, group_name: src.group_name, axis: src.axis === 'Y' ? 'X' : 'Y',
+      is_safety_device: src.is_safety_device === true,   // 🛡️ จุดเดียวกันอีกแกน = อุปกรณ์ตัวเดิม
       x_pos: src.x_pos, y_pos: src.y_pos, _frameKey: src._frameKey,
       image_path: src.image_path, _imgPreview: src._imgPreview,
     })
@@ -763,6 +764,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
             category: c.category ?? null, checking_method: c.checking_method ?? null, unit: c.unit || null,
             am_check_freq: isAmTeam(department) ? amFreqOf(c) : 'shift',   // 🗓️ ใบ PM ไม่ใช้ — เก็บค่าเดิมทุกกะ
             am_checker: isAmTeam(department) ? amCheckerOf(c) : 'operator',  // 🔧 ข้อช่างตรวจ (01/12) — ใบ PM ไม่ใช้ · วันเริ่มมีผล trigger ตั้งให้
+            is_safety_device: c.is_safety_device === true,   // 🛡️ Safety device (08/12 · utils/safetyDevice.js) — ป้ายอย่างเดียว
             spc_enabled: c.spc_enabled !== false,   // 📈 SPC อุปกรณ์ (26/11) — ปิดรายข้อได้ (ตัวนับ/ข้อที่ไม่ใช่ค่ากระบวนการ)
             nominal: c.nominal !== '' && c.nominal != null ? Number(c.nominal) : null,
             lsl: c.lsl !== '' && c.lsl != null ? Number(c.lsl) : null,

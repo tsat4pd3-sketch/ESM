@@ -6,6 +6,7 @@ import { AM_CHECKERS, amCheckerOf, AM_CHECKER_META } from '../../utils/amChecker
 import PointCardShell from '../../components/inspect/PointCardShell';
 import CalcFormulaField from '../../components/inspect/CalcFormulaField';
 import { tr } from '../../utils/i18n';
+import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';   // 🛡️ 08/12
 import { S } from './shared';
 
 // ─── CheckpointCard ───────────────────────────────────────────────────────────
@@ -50,6 +51,11 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
           </select>
         </div>
       </div>
+      {/* 🛡️ Safety device (08/12 · utils/safetyDevice.js) — ทุกชนิดหัวข้อ ทั้งใบ AM/PM · ป้ายอย่างเดียว ไม่เปลี่ยนวิธีตรวจ */}
+      <label title={tr(SAFETY_DEVICE_HINT)} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', marginBottom: 10, cursor: 'pointer' }}>
+        <input type="checkbox" checked={isSafetyDevice(cp)} onChange={e => onChange({ is_safety_device: e.target.checked })} />
+        🛡 {SAFETY_DEVICE_LABEL} <span style={{ color: 'var(--muted)' }}>{tr('(หัวข้อนี้ตรวจอุปกรณ์ความปลอดภัย)')}</span>
+      </label>
       {/* 📈 SPC อุปกรณ์ (26/11 · utils/equipSpc.js) — ข้อตัวเลขขึ้นกราฟอัตโนมัติ · ปิดได้สำหรับตัวนับ/ข้อที่ไม่ใช่ค่ากระบวนการ */}
       {(cp.type === 'variable' || cp.type === 'measure') && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', marginBottom: 10, cursor: 'pointer' }}>
