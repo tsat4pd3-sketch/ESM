@@ -35,6 +35,10 @@ const PMSetup       = lazy(() => import('./PMSetup'));
 const MaintenanceLevels = lazy(() => import('./MaintenanceLevels'));
 const PmMonthlyReport = lazy(() => import('../components/PmMonthlyReport'));
 const EquipSpc = lazy(() => import('../components/EquipSpcTab'));
+/* 🌡️ สภาพเครื่อง (Condition · 08/12 คำสั่ง user) — ค่าเซนเซอร์จาก Node-RED (อุณหภูมิ/สั่น) แบบแดชบอร์ดที่จัดหน้าใน e-Workflow
+   อ่านอย่างเดียว · จัดหน้า/เกณฑ์สีทำที่ /workflows?tab=dash ที่เดียว · ใช้ `?dash=` + `?scale/from/to` ไม่ชน `?tab=` */
+const WfDashboardTab = lazy(() => import('../components/WfDashboardTab'));
+const SensorCondition = () => <WfDashboardTab onlySensor />;
 
 /* เรียงตาม "ความถี่ที่ใช้จริง" ไม่ใช่ลำดับ workflow —
    ช่างเปิดจอมาเพื่อ *ตรวจ* ทุกวัน ส่วน *ตั้งค่า* นานๆ ครั้ง (หลักเดียวกับ DailyChecker) */
@@ -49,6 +53,9 @@ const TABS = [
      piggyback สิทธิ์ page:/pm-forecast (ทุก role เข้าได้อยู่แล้ว) ⇒ ไม่ต้อง seed สิทธิ์ใหม่ · ไม่มี route แยก */
   { key: 'levels',   label: '3 ระดับ PM',   page: '/pm-forecast', Comp: MaintenanceLevels,
     hint: 'แผนบอกว่าถึงเวลาไหม → ข้อมูลเสียจริงบอกว่าแย่ลงไหม → ระบบแนะนำว่าควรทำอะไร ภายในเมื่อไหร่ เพราะอะไร' },
+  /* 🌡️ piggyback page:/pm-forecast (ทุก role เข้าได้ เหมือน levels) · ใครเห็นแดชบอร์ดไหน = การแชร์ของแดชบอร์ด (RLS wf_dashboards) */
+  { key: 'condition', label: 'สภาพเครื่อง',  page: '/pm-forecast', Comp: SensorCondition,
+    hint: 'ค่าเซนเซอร์เครื่องจักรสด (อุณหภูมิ/สั่น) เทียบเกณฑ์ — จัดหน้า/ตั้งเกณฑ์ที่ e-Workflow → แดชบอร์ด' },
   /* 📅 สรุปรายเดือน + ลงนาม ③④ (19/11 · คำสั่ง user) — piggyback page:/pm-check (คนที่เห็นใบตรวจ)
      ปุ่มลงนามคุมด้วยคีย์ pm:monthly_signoff + มอบหมายในผัง (utils/pmMonthly.js) ไม่ใช่สิทธิ์หน้า */
   { key: 'monthly',  label: 'สรุปรายเดือน',       page: '/pm-check',        Comp: PmMonthlyReport,

@@ -11,7 +11,7 @@
      โหลดเต็มครั้งแรก แล้วดึง "เฉพาะแถวใหม่" ทุก RATE.METER (กัน egress — ห้ามโหลดทั้งหน้าต่างซ้ำทุกนาที)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import TimeRangeBar from './TimeRangeBar';
@@ -23,7 +23,7 @@ import useTimeRange from '../utils/useTimeRange';
 import { useMergeParams } from '../utils/useTabParam';
 import useIsMobile from '../utils/useIsMobile';
 import { useOrgSections } from '../utils/useOrgSections';
-import { hasPermission } from '../utils/permissions';
+import { canAccessPage, hasPermission } from '../utils/permissions';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { askConfirm } from '../utils/askConfirm';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
@@ -707,7 +707,10 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
 }
 
 /* ── แท็บหลัก ───────────────────────────────────────────────────────────────────────────── */
-export default function WfDashboardTab({ me }) {
+/* `onlySensor` (08/12 user "ทำแท็บสภาพเครื่องใน PM") = โหมดฝังใน /pm?tab=condition — อ่านอย่างเดียว
+   รายการ = เฉพาะแดชบอร์ดที่มีการ์ด Machine Parameter · โชว์เฉพาะการ์ดเซนเซอร์ (เขียนบอกว่าซ่อนกี่ใบ)
+   · จัดหน้า/สร้าง ทำที่ e-Workflow ที่เดียว (ห้ามมีตัวจัดหน้า 2 ที่) */
+export default function WfDashboardTab({ me, onlySensor = false }) {
   const { role, fullName } = useContext(UserContext);
   const isMobile = useIsMobile();
   const sections = useOrgSections();
@@ -731,8 +734,11 @@ export default function WfDashboardTab({ me }) {
     return () => { alive = false; };
   }, [listReload]);
 
-  const cur = list.rows.find(d => d.id === dashId) || (dashId ? null : list.rows[0]) || null;
-  const viewCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
+  const rows = useMemo(() => (onlySensor ? list.rows.filter(d => Array.isArray(d.cards) && d.cards.some(isSensorCard)) : list.rows), [list.rows, onlySensor]);
+  const cur = rows.find(d => d.id === dashId) || (dashId ? null : rows[0]) || null;
+  const allCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
+  const viewCards = useMemo(() => (onlySensor ? allCards.filter(isSensorCard) : allCards), [allCards, onlySensor]);
+  const hiddenCards = allCards.length - viewCards.length;
   const data = useDashData(viewCards, range.from, range.to, reload);
   const prod = useProdData(viewCards, range.from, range.to, reload);
   const sensor = useSensorData(viewCards, range.from, range.to, reload);
@@ -742,7 +748,7 @@ export default function WfDashboardTab({ me }) {
     sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
-  const canEditCur = !!cur && canDesign && cur.created_by === me;
+  const canEditCur = !onlySensor && !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
 
   const save = async () => {
@@ -784,8 +790,8 @@ export default function WfDashboardTab({ me }) {
         onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading} style={{ marginBottom: 12 }}>
         {!editing && (
           <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>
-            {!list.rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
-            {list.rows.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            {!rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
+            {rows.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         )}
       </TimeRangeBar>
@@ -799,7 +805,10 @@ export default function WfDashboardTab({ me }) {
             {cur?.description && <div style={muted}>{cur.description}</div>}
             {cur && <div style={muted}>{tr('สร้างโดย')} {cur.created_by_name || '—'}{cur.share_roles?.length ? ` · ${tr('แชร์ role')}: ${cur.share_roles.map(roleLabel).join(', ')}` : ''}{cur.share_sections?.length ? ` · ${tr('แชร์ส่วนงาน')}: ${cur.share_sections.join(', ')}` : ''}</div>}
           </div>
-          {canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
+          {onlySensor && canDesign && canAccessPage('/workflows', role) && (
+            <Link to={`/workflows?tab=dash${cur ? `&dash=${encodeURIComponent(cur.id)}` : ''}`} style={{ ...ghost, textDecoration: 'none' }}>{tr('✎ จัดหน้า/สร้างที่ e-Workflow ↗')}</Link>
+          )}
+          {!onlySensor && canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
           {canEditCur && <button type="button" style={btn()} onClick={() => setDraft({ id: cur.id, name: cur.name, description: cur.description || '', cards: Array.isArray(cur.cards) ? cur.cards : [], share_roles: cur.share_roles || [], share_sections: cur.share_sections || [] })}>{tr('✎ จัดหน้า')}</button>}
         </div>
       )}
@@ -824,19 +833,21 @@ export default function WfDashboardTab({ me }) {
 
       {!editing && !list.loading && !list.err && !cur && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
-          <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
-          <div style={muted}>{canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
+          <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : onlySensor ? tr('ยังไม่มีแดชบอร์ดค่าเซนเซอร์ (การ์ด Machine Parameter) ที่แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
+          <div style={muted}>{onlySensor ? tr('สร้างที่ e-Workflow → แดชบอร์ด แล้วใส่การ์ด Machine Parameter + แชร์ให้ role/ส่วนงาน — จะขึ้นที่แท็บนี้เอง') : canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
         </div>
       )}
       {!editing && cur && (
         <>
           {!viewCards.length && <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('แดชบอร์ดนี้ยังไม่มีการ์ด')}</div>}
+          {hiddenCards > 0 && <div style={{ ...muted, marginBottom: 8 }}>{tr('ซ่อนการ์ดที่ไม่ใช่ค่าเซนเซอร์')} {hiddenCards} {tr('ใบ — ดูครบที่ e-Workflow → แดชบอร์ด')}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading || prod.loading ? 0.6 : 1 }}>
             {viewCards.map(c => <DashCard key={c.id} c={isMobile ? { ...c, w: 1 } : c} ctx={ctx} err={data.loading ? null : cardError(c, data.defs, versionOf)} />)}
           </div>
         </>
       )}
-      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
+      {onlySensor && cur && <div style={{ ...muted, marginTop: 12 }}>{tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน) · เก็บรายนาที 7 วัน')}</div>}
+      {!onlySensor && (cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
     </div>
   );
 }
