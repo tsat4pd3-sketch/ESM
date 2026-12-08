@@ -569,6 +569,13 @@ const TABLE_ROWS = {
   improvements: (r, i) => ({ ...r, title: `ลดเวลาเครื่องหยุด Robot ครั้งที่ ${i}`, line_name: isNullish(r) || i % 5 === 0 ? null : LINE_NAME(i % 3),
     status: i % 4 === 0 ? 'done' : i % 7 === 0 ? 'cancelled' : 'monitoring', start_date: _recentDay(i % 20), do_started_at: i % 2 ? _recentDay(i % 10) : null,
     created_at: `${_recentDay(i % 20)}T08:00:00+07:00`, updated_at: `${_recentDay(i % 6)}T08:00:00+07:00`, problem_label: 'Robot (Alarm/Error)' }),
+  /* 📅 08/12 ขั้นงานโปรเจคปรับปรุง (PDCA 5 ขั้น) — ให้ปุ่ม "ดูแผนเต็ม" (PlanGantt ในป็อปอัพ) มีของให้วาด: เสร็จตรง/เสร็จช้า · กำลังทำ · เลยแผน · รอเริ่ม (ห้ามถอด) */
+  improvement_milestones: (r, i) => {
+    const k = i % 5, PH = ['plan', 'do', 'do', 'check', 'act'], T = ['วิเคราะห์สาเหตุ Robot Alarm', 'สั่งทำ JIG ใหม่', 'ติดตั้ง + ปรับตั้ง', 'เทียบผลก่อน/หลัง', 'ทำมาตรฐานงาน'];
+    const st = ['done', 'done', 'doing', 'todo', 'todo'][k];
+    return { ...r, improvement_id: `id-${Math.floor(i / 5)}`, sort_order: k, title: T[k], phase: PH[k], status: st, assignee: ['สมชาย ใจดี', 'ประยุทธ แสงทอง', 'วิไล ทองดี'][k % 3],
+      planned_start: _recentDay(40 - k * 12), planned_end: _recentDay(30 - k * 12), done_at: st === 'done' ? _recentDay(k === 1 ? 14 : 31) : null };
+  },
   /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
   act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
     status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),

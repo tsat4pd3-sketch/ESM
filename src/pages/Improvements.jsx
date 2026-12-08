@@ -30,6 +30,8 @@ import { MIN_AFTER_DAYS, A3_FRAMEWORKS, a3Data, a3Sections, normFramework, resul
 import { printImprovementA3 } from '../lib/improvementA3Print';
 import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
+import PlanGantt from '../components/PlanGantt';
+import { monthRange } from '../utils/planGantt.js';
 import InfoMore, { Why } from '../components/InfoMore';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
@@ -196,6 +198,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
   // milestone/Gantt ต่อโปรเจค (คำสั่ง user 2026-07-14: ตามงานโปรเจคทีมแบบ gantt ไม่ใช่ฟอร์มทีเดียวจบ)
   const [msByImp, setMsByImp] = useState({});          // improvement_id -> [milestones]
   const [ganttOpen, setGanttOpen] = useState({});      // improvement_id -> bool
+  const [fullPlan, setFullPlan] = useState(null);      // 08/12 user เลือกแบบ ก: การ์ดคงรายการย่อ + ปุ่ม "ดูแผนเต็ม" = PlanGantt กลางในป็อปอัพ
   const [msDraft, setMsDraft] = useState({});          // improvement_id -> { title, assignee, planned_start, planned_end }
 
   /* ── load master + improvements ── */
@@ -1329,7 +1332,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                       <div onClick={() => setGanttOpen(p => ({ ...p, [imp.id]: !isOpen }))}
                         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', cursor: 'pointer', userSelect: 'none' }}>
                         <span style={{ fontSize: 11, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', color: 'var(--muted)' }}>▶</span>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>{tr('แผนงาน')} {ms.length ? `${doneCnt}/${ms.length} ${tr("ขั้น")}` : tr("(ยังไม่วางแผน)")}</span>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap' }}>{tr('แผนงาน')} {ms.length ? `${doneCnt}/${ms.length} ${tr("ขั้น")}` : tr("(ยังไม่วางแผน)")}</span>
                         {/* legend PDCA — บอกว่าแผนอิงหลักอะไร + ตัวอักษรสีตรงกับป้ายหน้าแต่ละขั้น */}
                         <span title={Object.values(PHASES).map(p => `${p.s} = ${tr(p.label)}`).join('\n')}
                           style={{ display: 'inline-flex', gap: 2, fontSize: 11, fontWeight: 900, flexShrink: 0 }}>
@@ -1341,6 +1344,10 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                           </div>
                         )}
                         {nextMs && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160 }}>{tr('ถัดไป:')} {nextMs.title}</span>}
+                        {ms.length > 0 && (
+                          <button type="button" className="pg-btn sm" onClick={e => { e.stopPropagation(); setFullPlan(imp); }}
+                            title={tr('เปิดกราฟแผนงานเต็ม (แผนงานกลาง)')} style={{ flexShrink: 0 }}>{tr('ดูแผนเต็ม')}</button>
+                        )}
                       </div>
                       {isOpen && (
                         <div style={{ padding: '4px 10px 10px', display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -1686,6 +1693,36 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
       {/* ── modal คำขอแก้เอกสาร PE (ลูปปิด Improvement → PFMEA/CP — ขั้น Act) ──
           reuse PeChangeRequests mode="source" ตัวเดียวกับโมดัล 8D · ref_kind='improvement'
           (vocabulary ขยายแล้ว — migration 20260819_pe_ref_kind_improvement_main) */}
+      {/* 📅 แผนเต็ม = กราฟแผนงานกลาง <PlanGantt> (ดูอย่างเดียว · แก้ขั้นงานที่การ์ดเหมือนเดิม) — 08/12 user เลือกแบบ ก */}
+      {fullPlan && (() => {
+        const ms = msByImp[fullPlan.id] || [];
+        const today = todayStr();
+        const META = { todo: { tone: 'muted', l: 'รอเริ่ม' }, doing: { tone: 'blue', l: 'กำลังทำ' }, done: { tone: 'green', l: 'เสร็จ' } };
+        /* ขั้นงานไม่มี % และวันเริ่มจริง ⇒ แท่งล่าง (ทำจริง) มีเฉพาะขั้นที่เสร็จแล้ว (ถึงวันเสร็จ) — ไม่เดาว่าขั้นที่กำลังทำเริ่มเมื่อไร */
+        const rows = ms.map((m, i) => ({
+          act_task: m.id, parent_id: null, sort_no: i + 1,
+          title: `${PHASES[m.phase] ? `${PHASES[m.phase].s} · ` : ''}${m.title}`,
+          start_date: m.planned_start || null, end_date: m.planned_end || null,
+          progress: m.status === 'done' ? 100 : 0, done_on: m.status === 'done' ? (m.done_at || '').slice(0, 10) || null : null,
+          owner_name: m.assignee || null, _m: m,
+        }));
+        const statusOf = (r) => {
+          const m = r._m, meta = META[m.status] || META.todo;
+          const late = m.status === 'done' ? !!(m.done_at && m.planned_end && String(m.done_at).slice(0, 10) > m.planned_end) : !!(m.planned_end && m.planned_end < today);
+          return late ? { tone: 'red', text: m.status === 'done' ? 'เสร็จช้ากว่าแผน' : 'เลยแผน' } : { tone: meta.tone, text: meta.l };
+        };
+        const axis = monthRange(ms.flatMap(m => [m.planned_start, m.planned_end, m.done_at]).concat([fullPlan.start_date]), today);
+        const LEGEND = [{ tone: 'green', label: 'เสร็จ' }, { tone: 'blue', label: 'กำลังทำ' }, { tone: 'muted', label: 'รอเริ่ม' }, { tone: 'red', label: 'เลยแผน / เสร็จช้า' }];
+        return (
+          <Modal title={`${tr('แผนงาน')} · ${fullPlan.title || ''}`} sub={`${fullPlan.line_name || ''}${ms.length ? ` · ${ms.filter(m => m.status === 'done').length}/${ms.length} ${tr('ขั้น')}` : ''}`}
+            width={1500} closeOnBackdrop onClose={() => setFullPlan(null)}>
+            <PlanGantt rows={rows} axis={axis || Number(today.slice(0, 4))} today={today} derive={false}
+              ownerOf={(r) => r.owner_name || '-'} statusOf={statusOf} noDateText={tr('ยังไม่มีวันแผน')}
+              legend={LEGEND} legendNote={tr('แท่งบน (อ่อน) = แผน · แท่งล่าง (เข้ม) = เสร็จจริง (เฉพาะขั้นที่เสร็จแล้ว) · แดง = เลยแผน · เส้นแดง = วันนี้ · แก้ขั้นงานที่การ์ด')} />
+          </Modal>
+        );
+      })()}
+
       {peModal && (
         <Modal title={<>{tr("เอกสาร")} PE — "{peModal.title}"</>} onClose={() => setPeModal(null)} width={720}>
           <PeChangeRequests
