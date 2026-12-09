@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import { MoreMark } from './InfoMore';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NAV_ITEMS, STICKY_TAB_GROUPS, FULL_STICKY_GROUPS, STD_LAYOUT_GROUPS, inNavGroup } from '../App';
-import { useNavSubItemsStore, detailTab } from '../utils/navSubItems';
+import { useNavSubItemsStore, detailTab, setDetailBarShown } from '../utils/navSubItems';
 import { publishNavTabs } from '../utils/navTabsLive';   // 🗂️ 27/11 แท็บของทุกหน้า → ข้อย่อยในแผงเมนู   // 🗂️ Detail Bar = รายการที่หน้าประกาศตอนรัน (พื้นที่ SAP)
 import { useMergeParams } from '../utils/useTabParam';
 import { NAV_SUB_TABS } from '../utils/navSubTabs';   // 🗂️ 24/11 หน้าที่แท็บย้ายไปเป็นข้อย่อยในแผงเมนู
@@ -281,6 +281,8 @@ export default function PageHeader({
   const setUrl = useMergeParams();
   const detail = compactSticky ? (navLive[`${pathname}|${tab ?? ''}`] || null) : null;
   const detailItems = detail && detail.items.length ? detail.items : null;
+  const detailKey = detailItems ? `${pathname}|${tab ?? ''}` : null;
+  useEffect(() => { if (!detailKey) return undefined; setDetailBarShown(detailKey, true); return () => setDetailBarShown(detailKey, false); }, [detailKey]);   // 🧹 09/12 หน้าซ่อนตัวเลือกซ้ำในแถบกรอง (`useDetailBarShown`)
   const detailCur = detailItems ? (new URLSearchParams(search).get(detail.query) || '') : '';
   /* 📌 ค้างทั้งก้อน (25/11 หมวดกิจกรรม · `FULL_STICKY_GROUPS`) — Header + Detail Bar + Tool Bar ค้างที่ขอบบน top:0
      (ไม่ใช่ top ติดลบแบบ "ค้างเฉพาะแถบ") · ต้องอยู่ในโหมดกะทัดรัดอยู่แล้ว */
