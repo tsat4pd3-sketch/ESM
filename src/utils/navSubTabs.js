@@ -10,12 +10,10 @@
 /* 🏬 08/12 (คำสั่ง user "เริ่มจาก Costcenter ส่วนงาน แผนก หน่วยงาน จากใหญ่ไปเล็ก") — แท็บ = **หน่วยของแผนก Store**
    แต่ละหน่วยแตก In / Location / Out (`?fn=` · ทะเบียน `utils/storeUnits.js`) · ของที่ไม่เข้าหน่วยไหน = "อื่นๆ"
    · ลิงก์เก่า `?tab=out|in|stock|count|sap…` พาไปที่ใหม่ (`legacyLineStockTarget`) */
+/* 09/12 (คำสั่ง user) `/line-stock` = **Store ส่วนกลาง** — หน่วย Raw/Semi/Purchase/EDP แยกเป็นเมนูของตัวเอง (`STORE_UNITS.path`)
+   ลิงก์เก่า `?tab=raw|semi|pur|edp` พาไปหน้าสโตร์นั้นให้เอง (LineStock.jsx) */
 export const LINE_STOCK_TABS = [
-  { key:'raw',        label: 'RAW',                     perm: 'page:/line-stock' },   // 09/12 ชื่อตามผัง Std ของ user
-  { key:'semi',       label: 'SEMI',                    perm: 'page:/line-stock' },
-  { key:'pur',        label: 'PURCHASE',                  perm: 'page:/line-stock' },
-  { key:'edp',        label: 'EDP',                     perm: 'page:/line-stock' },
-  { key:'other',      label: 'อื่นๆ' },   // ไม่ใส่ perm = สิทธิ์หน้า (line-stock หรือ monitoring) · กรองรายส่วนข้างใน — คนที่มีแค่ Monitoring ยังเข้าได้เหมือนเดิม
+  { key:'other',      label: 'Stock & ตรวจนับ' },   // ไม่ใส่ perm = สิทธิ์หน้า (line-stock หรือ monitoring) · กรองรายส่วนข้างใน — คนที่มีแค่ Monitoring ยังเข้าได้เหมือนเดิม
   { key:'reqlog',     label: 'ประวัติเบิก-ส่ง',          perm: 'page:/line-stock' },   // ไลน์ขออะไร · สโตร์ส่งอะไร ย้อนหลังตามช่วงวัน (27/11)
   { key:'sap',        label: 'SAP',                     perm: 'page:/line-stock' },   // ค้างตัด · เทียบตัด · MB52 (`?fn=`)
   { key:'settings',   label: 'ตั้งค่า',                 perm: 'page:/line-stock' },
@@ -73,10 +71,19 @@ export const PRODUCTION_PLAN_TABS = [
 ];
 
 import { ACTIVITIES, ACTIVITY_TABS } from './activityPages.js';
+import { STORE_UNITS, storeUnitTabs } from './storeUnits.js';
 
 /* 🧰 /store-usage (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม") — ส่วนเดียวกับกิจกรรม + History · ส่วนย่อย ?sec= อยู่ในหน้า (pages/StoreUsage.jsx SECTIONS) */
 /* 07/12 แท็บ History ยุบเข้า Dashboard (คำสั่ง user "History ก็ต้องไปอยู่ Dashboard · อย่ากระจายหลายหน้า") — ?tab=history เด้งเข้า Dashboard */
-export const STORE_USAGE_TABS = ACTIVITY_TABS;
+/* 🧰 Store Usage (09/12 · ผัง Std ของ user) — Dashboard · Receiving (นำเข้าไฟล์ Export จาก SAP) · Issuing (เบิก/จอง/ขอเบิก/จ่ายตามใบ)
+   · Inventory (วัสดุ · MAX/MIN) · ตั้งค่า (ผู้เบิก · งบ CC) — key `edit`/`setting` คงเดิมให้ลิงก์เก่าใช้ได้ */
+export const STORE_USAGE_TABS = [
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'in',        label: 'Receiving' },
+  { key: 'edit',      label: 'Issuing' },
+  { key: 'inv',       label: 'Inventory' },
+  { key: 'setting',   label: 'ตั้งค่า' },
+];
 
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */
 export const NAV_SUB_TABS = {
@@ -87,4 +94,6 @@ export const NAV_SUB_TABS = {
   /* 🎯 หมวดกิจกรรม (25/11) — 9 กิจกรรม × Dashboard · Edit Data · Setting (`src/utils/activityPages.js`) */
   ...Object.fromEntries(ACTIVITIES.map(a => [a.path, { param: 'tab', tabs: ACTIVITY_TABS }])),
   '/store-usage':    { param: 'tab',  tabs: STORE_USAGE_TABS },
+  /* 🏬 หน้าสโตร์รายหน่วย (09/12) — Dashboard · Receiving · Issuing · Inventory */
+  ...Object.fromEntries(STORE_UNITS.map(u => [u.path, { param: 'tab', tabs: storeUnitTabs(u) }])),
 };

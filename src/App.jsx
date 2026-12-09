@@ -86,7 +86,8 @@ const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
 const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
-const StoreDashboard = lazy(() => import('./pages/StoreDashboard'));   // 📊 Dashboard แผนก Store (09/12)
+const StoreDashboard = lazy(() => import('./pages/StoreDashboard'));
+const StoreUnit      = lazy(() => import('./pages/StoreUnit'));   // 🏬 Store Raw/Semi/Purchase/EDP (09/12)   // 📊 Dashboard แผนก Store (09/12)
 const StoreUsage     = lazy(() => import('./pages/StoreUsage'));   // 📦 วัสดุสิ้นเปลือง + PPE ราย CC · ใบจองล่วงหน้า 1 เดือน (04/12)
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
@@ -245,12 +246,18 @@ export const NAV_ITEMS = [
   /* 📦 16/11 (คำสั่ง user) รวม "สต๊อกในไลน์" + "Monitoring แผน-สต๊อก" เป็นหน้าเดียว — /monitoring พาไปแท็บ ?tab=monitoring */
   /* 🗂️ 24/11 (คำสั่ง user): Sub Bar หมวดนี้แบ่ง 3 หัวข้อ Sale & Marketing → Planning → Store (ลำดับ = `NAV_SUB_ORDER`) */
   /* 📊 09/12 (ผัง Std Inbound ของ user) — บอร์ดคัมบัง + เฝ้าระวังสต๊อก รวมเป็น Dashboard แผนก · route `/heijunka` `/store-monitor` ยังเปิดได้ (จอ TV/ลิงก์เดิม) */
-  { to: '/store-dashboard', icon: '📊', label: 'Dashboard แผนก Store',     group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/line-stock',      icon: '📦', label: 'Stock Management',         group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  /* 🏬 09/12 (คำสั่ง user "Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage · เติมคำว่า Store xxx ก่อน")
+     สโตร์รายหน่วย = เมนูของตัวเอง (หน้า StoreUnit.jsx · ทะเบียน STORE_UNITS) · `/line-stock` = Store ส่วนกลาง */
+  { to: '/store-dashboard', icon: '📊', label: 'Store Dashboard',          group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-raw',       icon: '🧱', label: 'Store Raw',                group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-semi',      icon: '⚙️', label: 'Store Semi',               group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-purchase',  icon: '🛒', label: 'Store Purchase',           group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-edp',       icon: '🧪', label: 'Store EDP',                group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์
      06/12 หัวข้อย่อย Usage ของตัวเอง → 09/12 (ผัง Std ของ user: Store › RAW · SEMI · PURCHASE · EDP · Usage) ย้ายเข้าหัวข้อ Store ต่อจาก Stock Management */
   { to: '/store-usage',     icon: '🧰', label: 'Store Usage', group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/transport',       icon: '🚚', label: 'มอบหมายขนส่ง (Transport)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/transport',       icon: '🚚', label: 'Store Transport',          group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/line-stock',      icon: '📦', label: 'Store ส่วนกลาง',            group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   // เฝ้าระวังสต๊อกจับทั้ง 2 ฝั่ง (A/B เทียบ min-max ของทุกเลข · E ใบสั่งซื้อค้าง) → โผล่ทั้งสองหมวด
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
   /* 09/12 ฝั่ง Inbound เข้าทาง Dashboard แผนก Store แล้ว (แท็บ เฝ้าระวังสต๊อก) ⇒ เมนูนี้เหลือบ้านเดียวที่ Outbound (เคส E ใบสั่งซื้อค้าง/ขาออก) */
@@ -2622,6 +2629,18 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               } />
               <Route path="/line-stock" element={
                 <RoleRoute path="/line-stock" userRole={role}><LineStock /></RoleRoute>
+              } />
+              <Route path="/store-raw" element={
+                <RoleRoute path="/store-raw" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-semi" element={
+                <RoleRoute path="/store-semi" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-purchase" element={
+                <RoleRoute path="/store-purchase" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-edp" element={
+                <RoleRoute path="/store-edp" userRole={role}><StoreUnit /></RoleRoute>
               } />
               <Route path="/store-dashboard" element={
                 <RoleRoute path="/store-dashboard" userRole={role}><StoreDashboard /></RoleRoute>

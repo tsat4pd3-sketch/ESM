@@ -183,6 +183,10 @@ export function canAccessPage(path, role) {
   if (path === '/store-dashboard') {
     return canAccessPage('/heijunka', role) || canAccessPage('/store-monitor', role);
   }
+  /* 🏬 09/12 Store Raw/Semi/Purchase/EDP = หน่วยที่เคยเป็นแท็บใน /line-stock ⇒ สิทธิ์เดียวกับแท็บเดิม (page:/line-stock) · ไม่ต้อง seed */
+  if (path === '/store-raw' || path === '/store-semi' || path === '/store-purchase' || path === '/store-edp') {
+    return hasPermission('page:/line-stock', role);
+  }
   if (path === '/line-stock') {
     return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
   }
