@@ -1837,6 +1837,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             busy={pullBusy} onAdvanceLot={advanceLot} onIssueRaw={issueRaw} onCancelRaw={cancelRaw} onAdvanceWip={advanceWip} onCancelWip={cancelWip} onAdvancePurchase={advancePurchase}
             lotMats={lotMats}
             inflowRules={inflowRules}
+            accumulator={accumulator} lotSizeMap={lotSizeMap}
             leadFilters={isOps && direction === 'out' ? (<>
               <input type="date" value={workDate} onChange={e => setWorkDate(e.target.value)} aria-label={tr('วันที่ (รอบส่ง)')} />
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
