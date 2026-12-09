@@ -624,16 +624,32 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   /* 🖱️ 08/12 (user: "เมาส์ชี้ แถบเงาไม่วิ่งตามหัวข้อที่ชี้"): แถบไฮไลต์ "ไหล" ตามแถวที่เมาส์ชี้ในแผงหมวด
      ชิ้นเดียวทั้งแผง (เดิม hover = พื้นกะพริบติด/ดับรายแถว) · เฉพาะเมาส์ (`hover:hover`) · นิ่งบน TV/reduced-motion
      แถวที่ไหลถึงได้ = `.nav-link` และข้อย่อย `.nav-sub` ภายใน `[data-hov-row]` */
-  const [hov, setHov] = useState(null);
-  const onHovMove = (e) => {
-    const box = e.currentTarget;
-    const row = e.target.closest?.('.nav-link, .nav-sub');
-    if (!row || !box.contains(row) || !row.closest('[data-hov-row]')) { if (hov) setHov(null); return; }
+  /* 09/12 (user: "แถบเงายังสะดุด ดีดไปมา"): ขยับแถบด้วย DOM ตรงๆ (ref) ไม่ผ่าน state ⇒ ไม่ re-render Sidebar ทุกครั้งที่เมาส์ขยับ
+     · เลื่อนด้วย transform (ไม่ใช่ top/left ที่บังคับ layout) · เมาส์อยู่ในร่องระหว่างแถว/หัวกลุ่ม = ค้างที่แถวเดิม ไม่ดับแล้วติดใหม่
+     · โผล่ครั้งแรก = วางที่แถวนั้นเลยแล้วค่อยจางขึ้น (เดิมวิ่งมาจากมุมบน) · เลื่อนล้อเมาส์ = คำนวณแถวใต้เมาส์ใหม่ */
+  const hovRef = useRef(null);
+  const hovPt = useRef(null);
+  const hovPlace = (box, target) => {
+    const el = hovRef.current;
+    const row = target?.closest?.('.nav-link, .nav-sub');
+    if (!el || !row || !box.contains(row) || !row.closest('[data-hov-row]')) return;
     const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
-    const top = r.top - b.top + box.scrollTop, left = r.left - b.left;
-    if (hov && hov.top === top && hov.left === left && hov.h === r.height && hov.w === r.width) return;
-    setHov({ top, left, h: r.height, w: r.width });
+    const top = Math.round(r.top - b.top + box.scrollTop), left = Math.round(r.left - b.left);
+    const key = top + '|' + left + '|' + Math.round(r.height) + '|' + Math.round(r.width);
+    if (el.dataset.k === key && el.style.opacity === '1') return;
+    const fresh = el.style.opacity !== '1';
+    const ease = 'cubic-bezier(.22,1,.36,1)';
+    el.style.transition = motionOff() ? 'none' : fresh ? 'opacity .12s linear'
+      : `transform .16s ${ease}, height .16s ${ease}, width .16s ${ease}, opacity .12s linear`;
+    el.dataset.k = key;
+    el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    el.style.width = r.width + 'px';
+    el.style.height = r.height + 'px';
+    el.style.opacity = '1';
   };
+  const onHovMove = (e) => { hovPt.current = [e.clientX, e.clientY]; hovPlace(e.currentTarget, e.target); };
+  const onHovScroll = (e) => { const p = hovPt.current; if (p) hovPlace(e.currentTarget, document.elementFromPoint(p[0], p[1])); };
+  const onHovLeave = () => { hovPt.current = null; const el = hovRef.current; if (el) { el.style.transition = motionOff() ? 'none' : 'opacity .15s linear'; el.style.opacity = '0'; } };
   /* คิวงานของฉัน — โหลดที่นี่เพราะ **badge ต้องมีเลขแม้แผงปิดอยู่** (กฎอยู่ MyQueuePanel.jsx) */
   const myQueue = useMyQueue(panel === '__me');
   const pinnedRef = useRef(pinned);
@@ -1154,13 +1170,12 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               <span title={panelMeta.title} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{panelMeta.title}</span>
             </div>
 
-            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={() => setHov(null)}
+            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={onHovLeave} onScroll={onHovScroll}
               style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative' }}>
-              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย */}
-              <span aria-hidden="true" className="nav-hov-slide" style={{
-                position: 'absolute', zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
-                top: hov?.top ?? 0, left: hov?.left ?? 0, width: hov?.w ?? 0, height: hov?.h ?? 0, opacity: hov ? 1 : 0,
-                transition: motionOff() ? 'none' : 'top .2s cubic-bezier(.2,.8,.2,1), height .2s cubic-bezier(.2,.8,.2,1), left .2s, width .2s, opacity .15s',
+              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย · ตำแหน่ง/ขนาดตั้งผ่าน hovRef (ห้ามใส่ใน style ตรงนี้ — React จะเขียนทับ) */}
+              <span ref={hovRef} aria-hidden="true" className="nav-hov-slide" style={{
+                position: 'absolute', top: 0, left: 0, zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
+                opacity: 0, willChange: 'transform',
               }} />
               {panelItems && panelItems.map((item, i) => (
                 <div key={item.to} data-hov-row style={{ position: 'relative', zIndex: 1 }}>

@@ -73,10 +73,10 @@ const SECTIONS = {
   dashboard: [],   // 07/12 หน้าเดียว (storeUsage/dashboard.jsx) — รวม History เดิมเข้ามาแล้ว
   in: [],          // 09/12 Receiving = นำเข้าไฟล์ Export จาก SAP (เดิมอยู่ในส่วน "สโตร์")
   edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
-  inv: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }],
-  setting: [{ key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
+  inv: [],         // 09/12 เย็น (user: "หน้านี้ต้องอยู่ใน Setting เพื่อเพิ่ม แก้ไข ลบ เพิ่มรูป") — Inventory = รายการวัสดุ + คงเหลือ **ดูอย่างเดียว** · งานแก้ทั้งหมดอยู่แท็บตั้งค่า
+  setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
 };
-const INV_SECS = ['items', 'minmax'];   // ลิงก์เดิม ?tab=setting&sec=items|minmax → Inventory (09/12)
+const INV_SECS = ['items', 'minmax'];   // ลิงก์ช่วงเช้า 09/12 ?tab=inv&sec=items|minmax → ตั้งค่า (ย้ายกลับ 09/12 เย็น)
 const OLD_TABS = ['stock', 'booking', 'request', 'store'];
 const pageCard = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
 
@@ -98,10 +98,10 @@ export default function StoreUsage() {
   const rawTab = sp.get('tab');
   useEffect(() => {
     const rawSec = sp.get('sec');
-    const oldInv = rawTab === 'setting' && INV_SECS.includes(rawSec);
+    const oldInv = rawTab === 'inv' && INV_SECS.includes(rawSec);
     if (!OLD_TABS.includes(rawTab) && rawTab !== 'history' && !oldInv) return;
     const next = new URLSearchParams(sp);
-    if (oldInv) next.set('tab', 'inv');
+    if (oldInv) next.set('tab', 'setting');
     else if (rawTab === 'history') { next.set('tab', 'dashboard'); next.delete('sec'); }   // แท็บ History ยุบเข้า Dashboard (07/12)
     else { next.set('tab', 'edit'); next.set('sec', rawTab); }
     setSp(next, { replace: true });
@@ -143,7 +143,7 @@ export default function StoreUsage() {
   const canReq = canBook && ccRes.ok && rights.canRequest;
   const reqBlockText = (what) => (!canBook ? `${tr('คุณไม่มีสิทธิ์')}${what} (su:book)` : ccBlock || reqBlock);
   /* MAX/MIN ตัดสินรายแถว (CC ของแถว) — ตรรกะเดียวกับ su_can_minmax(): สโตร์ · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC */
-  const allMembers = useAllSuMembers(`${tick}|${memTick}`, (tab === 'inv' && sec === 'minmax') || (tab === 'setting' && sec === 'members'));
+  const allMembers = useAllSuMembers(`${tick}|${memTick}`, tab === 'setting' && (sec === 'minmax' || sec === 'members'));
   const canRow = useCallback((c) => {
     if (isStore) return true;
     const ms = allMembers.rows.filter(r => r.cost_center === c && r.role === 'admin');
@@ -175,7 +175,7 @@ export default function StoreUsage() {
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
   /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
-  const needCc = tab === 'edit' ? sec !== 'store' : ((tab === 'inv' && sec === 'minmax') || tab === 'setting');
+  const needCc = tab === 'edit' ? sec !== 'store' : (tab === 'setting' && sec !== 'items');
   const ccRequired = tab === 'setting' && sec === 'budget';
   const showMonth = tab === 'edit' && (sec === 'booking' || sec === 'store');
   const showStatus = tab === 'edit' && sec === 'stock';
@@ -230,8 +230,9 @@ export default function StoreUsage() {
           {tab === 'in' && (isStore ? <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />
             : <Notice tone="bad">{tr('รับเข้า (นำเข้าไฟล์ Export จาก SAP) สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
 
-          {tab === 'inv' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
-          {tab === 'inv' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'inv' && <ItemsSetting viewOnly isStore={false} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'members' && <MembersSetting cc={cc} all={allMembers} canSetting={canSetting} uid={uid} onChanged={() => setMemTick(x => x + 1)} />}
           {tab === 'setting' && sec === 'budget' && <BudgetSetting cc={cc} canBudget={canBudget && ccRes.ok} block={canBudget ? ccBlock : tr('คุณไม่มีสิทธิ์ตั้งงบ (su:budget)')} tick={tick} onLoaded={doneRefresh} />}
         </div>

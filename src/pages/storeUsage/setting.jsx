@@ -39,7 +39,7 @@ const MAX_SHOWN = 300;
    06/12 (user "มีแบบเลือกหลายรายการ แล้วอัปรูปได้ไหม เช่น ถุงมือ"): ติ๊กหลายแถว / "เลือกทั้งหมดที่ค้นเจอ" → อัปรูปเดียวใช้ร่วมกัน
    · ไฟล์เดียวหลายแถวชี้ path เดียวกัน ⇒ ลบไฟล์เก่าได้เฉพาะที่ไม่มีแถวอื่นชี้อยู่แล้ว และหลังอัปเดตแถวครบ */
 const IMG_CHUNK = 100;
-export function ItemsSetting({ isStore, tick, q, onLoaded }) {
+export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {   // `viewOnly` (09/12) = แท็บ Inventory: ดูอย่างเดียว · งานแก้อยู่ ตั้งค่า › วัสดุ + รูป
   const [state, setState] = useState({ rows: null, err: '' });
   const [use, setUse] = useState({ map: null, err: '' });   // item_id → { ccs, onHand } จาก su_cc_items
   const [my, setMy] = useState(0);
@@ -150,7 +150,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded }) {
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {state.err && <Note tone="bad">{tr('โหลดทะเบียนวัสดุไม่สำเร็จ:')} {state.err}</Note>}
       {use.err && <Note tone="bad">{tr('โหลดการใช้ราย CC ไม่สำเร็จ — คอลัมน์ "ใช้ใน CC / คงเหลือรวม" ขึ้น ?:')} {use.err}</Note>}
-      {!isStore && <Note>{tr('ดูอย่างเดียว — อัป/ลบรูปวัสดุได้เฉพาะสโตร์ (สิทธิ์ su:store)')}</Note>}
+      {!isStore && <Note>{viewOnly ? tr('ดูอย่างเดียว — เพิ่ม/เปลี่ยน/ลบรูปวัสดุ และตั้ง MAX/MIN ที่แท็บ ตั้งค่า') : tr('ดูอย่างเดียว — อัป/ลบรูปวัสดุได้เฉพาะสโตร์ (สิทธิ์ su:store)')}</Note>}
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setCrop(f); else setTarget([]); }} />
       {crop && (
