@@ -58,16 +58,16 @@ export const IMPORTS = {
   planner_monitoring: {
     name: 'Monitoring แพลนนิ่ง', file: '1.Monitoring-<เดือน>.xlsx', from: 'ทีมวางแผน (แพลนนิ่ง)',
     cols: 'MAT SAP + แถว PLAN · IN · OUT · BALANCE ต่อพาร์ท · ชีทลูกค้ามีหัว ORDER',
-    where: 'Stock Management › Monitoring › กลุ่มแผนผลิต', to: '/line-stock?tab=monitoring',
+    where: 'Store ส่วนกลาง › Monitoring › กลุ่มแผนผลิต', to: '/line-stock?tab=monitoring',
   },
   store_stock: {
     name: 'Stock_Store', file: 'Stock_Store.xlsm', from: 'สโตร์ (ทะเบียนพาร์ทของแต่ละพื้นที่)',
     cols: "Mat'l SAP · Part Name · STD/PC · MAX · MIN · 1 ชีท = 1 พื้นที่ (R401 · S403 …)",
-    where: 'Stock Management › Monitoring › กลุ่มสโตร์', to: '/line-stock?tab=monitoring&mon=st_raw',
+    where: 'Store ส่วนกลาง › Monitoring › กลุ่มสโตร์', to: '/line-stock?tab=monitoring&mon=st_raw',
   },
   sap_mb52: {
     name: 'MB52 (SAP)', file: 'MB52 export (.xls / .xlsx)', from: 'SAP (MB52)',
-    cols: 'Material · SLoc · Unrestr.', where: 'Stock Management › เทียบยอด SAP (MB52)', to: '/line-stock?tab=sapstock',
+    cols: 'Material · SLoc · Unrestr.', where: 'Store ส่วนกลาง › เทียบยอด SAP (MB52)', to: '/line-stock?tab=sapstock',
   },
   edi: {
     name: 'EDI 862/830', file: 'ไฟล์ EDI 862 / 830 · Forecast / Orders ของลูกค้า', from: 'ลูกค้า (EDI / อีเมล)',
@@ -110,7 +110,7 @@ export const IMPORTS = {
   store_usage: {
     name: 'Stock Usage', file: "Stock Usage <เดือน>'<ปี>.xlsx หรือไฟล์ทะเบียน Store_usage (ชีต ms_usage)", from: 'สโตร์ (ไฟล์คุม Usage & Stationery)',
     cols: 'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ) · หรือ ms_usage: section · costcenter · material · min · max (+ ms_ordermin)',
-    where: 'Store Usage › สโตร์', to: '/store-usage?tab=store',
+    where: 'Store Usage › Receiving', to: '/store-usage?tab=in',
   },
   /* ⚡ 05/12 — บิลค่าไฟรายเดือน CFO Scope 2 · ตัวแกะ parseImport (src/pages/activityCfo/elecBill.js) · คอลัมน์เดียวกับไฟล์ Export ของหน้านั้น */
   cfo_elec_bill: {

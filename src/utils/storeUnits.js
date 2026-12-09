@@ -7,15 +7,31 @@
    · ตู้ของบอร์ดสโตร์ (`opsStores`) ยังเป็น key เดิมใน `utils/storeOps.js` — ไม่เปลี่ยนกฎ/ปุ่ม/ด่านของบอร์ด แค่จัดว่าไปโผล่หน่วยไหน
    · ลิงก์เก่า `?tab=out|in|stock|count|…` (&store=) พาไปที่ใหม่ด้วย `legacyLineStockTarget()` ที่เดียว */
 
-/** หน่วยของแผนก Store · `mat` = ตู้ตามเลขพาร์ท (`storeOfMat`) ที่ Location กรองให้ · `fns` = ขั้นที่หน่วยนี้มี */
+/** หน่วยของแผนก Store · `mat` = ตู้ตามเลขพาร์ท (`storeOfMat`) ที่ Inventory กรองให้ · `fns` = ขั้นที่หน่วยนี้มี
+ *  09/12 (คำสั่ง user "Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage · เติมคำว่า Store xxx ก่อน")
+ *  แต่ละหน่วย = **เมนูของตัวเอง** (`path` · หน้า `StoreUnit.jsx`) · แท็บ = `?tab=` dash|in|out|loc */
 export const STORE_UNITS = [
-  { key: 'raw',  label: 'RAW',  hint: 'วัตถุดิบ 5xx',            mat: ['raw'],   fns: ['dash', 'in', 'out', 'loc'] },
-  { key: 'semi', label: 'SEMI', hint: 'พาร์ทกึ่งสำเร็จ 2xx',      mat: ['child'], fns: ['dash', 'in', 'out', 'loc'] },
-  { key: 'pur',  label: 'PURCHASE', hint: 'ของซื้อ 3xx / สโตร์ภายนอก', mat: ['ext'], fns: ['dash', 'in', 'out', 'loc'] },
-  /* EDP ยังไม่มีทะเบียนสต๊อกของตัวเอง — "ของที่อยู่ข้างนอก" = โซนรอรับกลับในบอร์ดงานชุบ (Out) ⇒ ไม่ทำ Location ปลอม */
-  { key: 'edp',  label: 'EDP',  hint: 'ชุบ/พ่นสีภายนอก',          mat: [],        fns: ['dash', 'in', 'out'] },
+  { key: 'raw',  label: 'RAW',  title: 'Store Raw',      path: '/store-raw',      icon: '🧱', hint: 'วัตถุดิบ 5xx',            mat: ['raw'],   fns: ['dash', 'in', 'out', 'loc'] },
+  { key: 'semi', label: 'SEMI', title: 'Store Semi',     path: '/store-semi',     icon: '⚙️', hint: 'พาร์ทกึ่งสำเร็จ 2xx',      mat: ['child'], fns: ['dash', 'in', 'out', 'loc'] },
+  { key: 'pur',  label: 'PURCHASE', title: 'Store Purchase', path: '/store-purchase', icon: '🛒', hint: 'ของซื้อ 3xx / สโตร์ภายนอก', mat: ['ext'], fns: ['dash', 'in', 'out', 'loc'] },
+  /* EDP ไม่มีเลขพาร์ทของตัวเอง ⇒ Dashboard ไม่มีเคส · Inventory = ยอดที่อยู่ร้านชุบ (ใบส่งชุบที่ยังเปิด `plating_orders`
+     · ledger ที่เก็บ "ร้านชุบ · <ร้าน>") — 09/12 user "Store EDP ต้องมี Inventory" */
+  { key: 'edp',  label: 'EDP',  title: 'Store EDP',      path: '/store-edp',      icon: '🧪', hint: 'ชุบ/พ่นสีภายนอก',          mat: [],        fns: ['dash', 'in', 'out', 'loc'] },
 ];
 export const STORE_UNIT_KEYS = STORE_UNITS.map(u => u.key);
+/** แท็บของหน้าสโตร์ (ทะเบียน Sub Bar · `NAV_SUB_TABS`) */
+export const storeUnitTabs = (u) => u.fns.map(f => ({ key: f, label: STORE_FN_LABEL[f] }));
+export const storeUnitByPath = (path) => STORE_UNITS.find(u => u.path === path) || null;
+/** ลิงก์ไปหน้าสโตร์ `{ unit, fn?, store? }` → `/store-raw?tab=in&store=purchase` */
+export function storeUnitHref(unit, fn, store) {
+  const u = STORE_UNITS.find(x => x.key === unit);
+  if (!u) return null;
+  const q = new URLSearchParams();
+  if (fn && u.fns.includes(fn)) q.set('tab', fn);
+  if (store) q.set('store', store);
+  const qs = q.toString();
+  return qs ? `${u.path}?${qs}` : u.path;
+}
 
 /* 09/12 ชื่อตามผัง Std ของ user (store_functions): Receiving · Issuing · Inventory — key ใน URL คงเดิม in/out/loc
    (Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ — แท็บว่าง = จอโกหก) */

@@ -182,7 +182,7 @@ export default function Transport() {
   return (
     <Page top="flush">
       <PageHeader
-        title={tr('มอบหมายขนส่ง (Transport)')} icon="🚚"
+        title={tr('Store Transport')} icon="🚚"
         sub={tr('มอบหมายคนขับ/ผู้ขน (carrier) ให้รอบส่งภายในของวันนี้ · ยึดรอบส่งที่ตั้งไว้แล้ว (📦 Line Stock → รอบจัดส่ง) · เฟส 1')}
         tabs={[
           /* ชื่อแท็บจากทะเบียนกลาง `navSubTabs.js` (24/11 — แผงเมนูวาดเป็นข้อย่อย) · ตัวนับต่อท้ายเฉพาะในหน้า */
