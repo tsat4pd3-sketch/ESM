@@ -1338,6 +1338,18 @@ const TABLE_EXTRA = {
     { id: 'bx-3', product_id: 'id-1', parent_mat: '30047020', mat_no: '50027099', part_name: 'คอยล์ของตัวที่ไม่มีใบ',
       qty_per_unit: 0.45, uom: 'KG', item_no: 90, is_active: true },
   ],
+  /* ⏳ child_demand_accumulator + lot_size (09/12) — ส่วน "กำลังสะสม → จะต้องจ่ายเร็วๆ นี้" ของ Store Raw (RawForecastSection)
+     เดิมแถวกลางไม่มี child_mat_no ⇒ ส่วนนี้ขึ้นแต่สาขาว่าง · ครบ 4 กอง: มีล็อต+BOM (id-2 = 10101002) · ยังไม่ตั้งล็อต · ไม่มี BOM · ของซื้อ 5xx — **ห้ามถอด** */
+  child_demand_accumulator: [
+    { id: 'acc-1', child_mat_no: '10101002', part_name: 'ชิ้นงาน 2 (มีล็อต+BOM)', pending_qty: 80, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-2', child_mat_no: '10101005', part_name: 'ยังไม่ตั้งล็อต', pending_qty: 999, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-3', child_mat_no: '20099999', part_name: 'ไม่มี BOM', pending_qty: 10, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-4', child_mat_no: '50027099', part_name: 'ของซื้อ', pending_qty: 40, updated_at: '2026-12-08T01:00:00Z' },
+  ],
+  kanban_standards: [
+    { id: 'ks-acc-1', mat_no: '10101002', lot_size: 100, min_qty: null, max_qty: null, is_active: true },
+    { id: 'ks-acc-3', mat_no: '20099999', lot_size: 50, min_qty: null, max_qty: null, is_active: true },
+  ],
 }
 /* 📺 ?rot=<path>[,<path>] (20/10) — แผนจอวนหน้าของบัญชี display ใน harness (คู่กับ ?tvshell=1)
    ไม่มีแถวนี้ = DisplayRotator ไม่ active ⇒ "พอดีจอ/แบ่งส่วน/รอหน้าย่อย" ไม่เคยถูกรันในฮาร์เนส

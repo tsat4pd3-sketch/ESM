@@ -27,7 +27,7 @@
 - สิทธิ์: `page:/store-usage` · `su:store` (สโตร์: รับ/จ่าย/นับ/นำเข้า) · `su:book` (จอง/ขอเบิก/บันทึกใช้) · `su:budget` (ตั้งงบ CC)
 - เอกสารส่งออก: `xlsx_store_usage` (ลง `/doc-forms` แล้ว)
 
-## นำเข้า/ส่งออกไฟล์ Stock Usage (แท็บ สโตร์)
+## นำเข้า/ส่งออกไฟล์ Stock Usage (แท็บ Receiving `?tab=in` · เดิมอยู่ในส่วน สโตร์ ถึง 09/12)
 ตัวแกะ `src/utils/storeUsageImport.js` (pure · มีเทส) → RPC `su_import` (เฉพาะ `su:store` · ≤ 5000 แถว/ครั้ง · จอแบ่งชุดละ 1000)
 ลงทะเบียน ImportKit คีย์ `store_usage` (`src/utils/importRegistry.js` · `isStockUsageSheet`)
 - ใช้ชีต "Stock Usage …" **ล่าสุด** · แต่ละรอบ "จองผ่านระบบ 01 - 07 <เดือน> <ปี พ.ศ. 2 หลัก>" = 1 เดือน (รับคำสะกดผิด `เม.ษ.`)
@@ -69,6 +69,7 @@
 | History | เบิก-จ่าย (ledger `su_txns` ตามเดือนไทย · ชนเพดาน 1000 แถว = เขียนบอกบนจอ) · ใบที่จบแล้ว (จ่ายแล้ว/ตีกลับ) | `src/pages/storeUsage/history.jsx` |
 | Setting | วัสดุ + รูป · MAX/MIN · ผู้เบิก (ผู้เบิก + Admin ราย CC) · งบ CC | `src/pages/storeUsage/setting.jsx` |
 
+- **09/12 แท็บใหม่ตามมาตรฐาน Store** (user: *"Store Usage มีงานรับ Export จาก Sap มา Import"*): **Dashboard · Receiving (`in` = นำเข้าไฟล์ Export จาก SAP · su:store) · Issuing (`edit` เดิม: เบิกสินค้า · ใบจอง · ใบขอเบิก · สโตร์จ่ายของ) · Inventory (`inv`: วัสดุ + รูป · MAX/MIN) · ตั้งค่า (`setting`: ผู้เบิก · งบ CC)** · ลิงก์เก่า `?tab=setting&sec=items|minmax` → `inv` (replace) · ตารางข้างบนเป็นของ 06/12
 - 06/12 รอบ 2 (user ส่งรูป "กรอบสีเทาตัดออก · Costcenter ค่า Max Min ต้อง Set ตามค่ารายการ · ผู้เบิก เลือก Costcenter สิทธิ์ผู้เบิก"):
   วัสดุ + รูป ตัดการ์ดตัวเลขออก (เหลือบรรทัดนับ) · **MAX/MIN = ตาราง "รายการ × CC" ทั้งโรงงาน เรียงตามรายการ ไม่ต้องเลือก CC ก่อน** (เลือก CC = กรอง · แสดง 300 แถวแรก ค้นด้วย 🔍) สิทธิ์ตัดสินรายแถวตาม CC ของแถว (`canRow` ใน `StoreUsage.jsx` = ตรรกะ `su_can_minmax`) ·
   **ผู้เบิก = ฟอร์ม เลือก Cost Center · ชื่อ · สิทธิ์ (ผู้เบิก / Admin งาน)** + ตารางรายชื่อทุก CC · เพิ่มผู้เบิกคนแรกของ CC = ถามยืนยัน (เริ่มจำกัดทันที)

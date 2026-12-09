@@ -25,7 +25,7 @@ import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCa
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 import { chartAnim } from '../utils/motion';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 ปุ่มนำเข้า → Tool Bar ขวาบน
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
@@ -41,7 +41,7 @@ import { downloadCsvDoc } from '../utils/csvDoc';
 import NoticeBar from '../components/NoticeBar';
 import { tr, dateLocale } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
-import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
+import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
 import { whichImport } from '../utils/importRegistry';
 import { askConfirm } from '../utils/askConfirm';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
@@ -894,6 +894,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
 
   const fields = FIELD_DEFS[kind].filter(f => !(kind === 'forecast' && wideMode && (f.key === 'period' || f.key === 'qty')));
 
+  const hosted = usePageTools(canUpload ? [importTool('edi', () => ediFileRef.current?.click())] : []);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {!canUpload && (
@@ -909,8 +910,8 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
             {[{ k: 'forecast', label: tr("Forecast ล่วงหน้า") }, { k: 'orders', label: tr("Order + รอบส่งงาน") }].map(t => (
               <button key={t.k} onClick={() => { setKind(t.k); setHeaders([]); setRows([]); setFileName(''); }} style={btn(kind === t.k)}>{tr(t.label)}</button>
             ))}
-            <ImportButton k="edi" onClick={() => ediFileRef.current?.click()}
-              title={tr('เลือกไฟล์ Excel/CSV (เลือกหลายไฟล์ได้)')} />
+            {!hosted && <ImportButton k="edi" onClick={() => ediFileRef.current?.click()}
+              title={tr('เลือกไฟล์ Excel/CSV (เลือกหลายไฟล์ได้)')} />}
             <input ref={ediFileRef} type="file" accept=".xlsx,.xlsm,.xlsb,.xls,.csv" multiple style={{ display: 'none' }}
               onChange={e => { mailRowsRef.current = []; handleFiles(e.target.files, kind); e.target.value = ''; }} />
             {fileName && <span style={{ alignSelf: 'center', fontSize: 12, color: 'var(--muted)' }}>{fileName} · {rows.length} {tr('แถว')}</span>}
@@ -1980,16 +1981,19 @@ export default function PlannerSales() {
   const [sp] = useSearchParams();
   const moved = PLANNER_MOVED_TABS[sp.get('tab')];
   const [tab, setTab] = useTabParam(PLANNER_SALES_TABS.map(t => t.key), 'dashboard');
+  /* 🧰 09/12 Tool Bar แผน-สโตร์ (user "Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย" · เคาะ "ปุ่มที่ใช้ได้จริงเท่านั้น") — รีเฟรช = โหลดเนื้อหาใหม่ทั้งก้อน (remount) · แท็บอยู่เมนูข้าง (std) */
+  const [tick, setTick] = useState(0);
+  const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: () => { setTick(t => t + 1); toast.success(tr('รีเฟรชข้อมูลแล้ว')); } }];
   if (moved) return <Navigate to={`/production-plan?tab=${moved}`} replace />;
   return (
     <Page top="flush">
-      <PageHeader
+      <PageHeader layout="std"
         title={tr('Sale & Marketing — Forecast จากลูกค้า')} icon="📈"
         sub={tr('Sales อัพโหลด Forecast/Order จากลูกค้า → หน้า Planning วางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery')}
         tabs={PLANNER_SALES_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
-        tab={tab} onTab={setTab}
+        tab={tab} onTab={setTab} tools={tools}
       />
-      {tab === 'dashboard' ? <SalesGroupDashboard /> : <PlannerSalesBody tab={tab} />}
+      {tab === 'dashboard' ? <SalesGroupDashboard key={tick} /> : <PlannerSalesBody key={tick} tab={tab} />}
     </Page>
   );
 }

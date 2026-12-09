@@ -1,9 +1,9 @@
 /* 🏬 แผนก Store → หน่วย → In/Location/Out (08/12) — ลิงก์เก่าต้องพาไปที่ใหม่ · ทุกตู้ของบอร์ดต้องมีบ้าน */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STORE_UNITS, UNIT_BOARD, OTHER_BOARD, OTHER_SECTIONS, legacyLineStockTarget } from '../storeUnits.js';
+import { STORE_UNITS, UNIT_BOARD, OTHER_BOARD, OTHER_SECTIONS, legacyLineStockTarget, storeUnitByPath } from '../storeUnits.js';
 import { OPS_STORES_OUT, OPS_STORES_IN } from '../storeOps.js';
-import { LINE_STOCK_TABS } from '../navSubTabs.js';
+import { LINE_STOCK_TABS, NAV_SUB_TABS } from '../navSubTabs.js';
 
 test('storeUnits: ทุกตู้ของบอร์ด ops (out+in) มีบ้านในหน่วยหรือ "อื่นๆ" — ห้ามมีตู้หายจากจอ', () => {
   const homed = new Set([
@@ -13,9 +13,17 @@ test('storeUnits: ทุกตู้ของบอร์ด ops (out+in) มี
   for (const k of [...OPS_STORES_OUT, ...OPS_STORES_IN]) assert.ok(homed.has(k), `ตู้ ${k} ไม่มีบ้าน`);
 });
 
-test('storeUnits: แท็บ /line-stock มีทุกหน่วย + อื่นๆ · ส่วนใน "อื่นๆ" ที่เป็นบอร์ดมีตู้จริง', () => {
+test('storeUnits: ทุกหน่วย = เมนูของตัวเอง (Store xxx) มีแท็บ ?tab= ครบทุกงาน · /line-stock เหลือ Store ส่วนกลาง · ส่วนใน "อื่นๆ" ที่เป็นบอร์ดมีตู้จริง', () => {
   const keys = LINE_STOCK_TABS.map(t => t.key);
-  for (const u of STORE_UNITS) assert.ok(keys.includes(u.key), u.key);
+  for (const u of STORE_UNITS) {
+    assert.ok(!keys.includes(u.key), `${u.key} ต้องย้ายออกจาก /line-stock แล้ว`);
+    assert.match(u.title, /^Store /, u.key);
+    const reg = NAV_SUB_TABS[u.path];
+    assert.ok(reg && reg.param === 'tab', `${u.path} ไม่มีใน NAV_SUB_TABS`);
+    assert.deepEqual(reg.tabs.map(t => t.key), u.fns, u.key);
+    assert.ok(storeUnitByPath(u.path) === u, u.path);
+  }
+  assert.ok(STORE_UNITS.find(u => u.key === 'edp').fns.includes('loc'), 'Store EDP ต้องมี Inventory');
   assert.ok(keys.includes('other'));
   for (const k of Object.keys(OTHER_BOARD)) assert.ok(OTHER_SECTIONS.some(s => s.key === k), k);
   for (const u of STORE_UNITS) for (const f of u.fns) if (f !== 'loc' && f !== 'dash') assert.ok(UNIT_BOARD[u.key][f]?.length, `${u.key}.${f}`);

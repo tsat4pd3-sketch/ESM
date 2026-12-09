@@ -30,6 +30,9 @@ export function ImportButton({ k, onClick, disabled, busy, tone = 'primary', tit
   );
 }
 
+/** 🧰 09/12 ปุ่มนำเข้าบน Tool Bar ขวาบน (`usePageTools`) — ป้ายจากทะเบียนเดียวกับ `ImportButton` · `key` ตัวแรก = 'import' (ไอคอน 📥) ตัวถัดไปตั้งคีย์เอง */
+export const importTool = (k, onClick, key = 'import', glyph = '📥') => ({ key, glyph, label: importLabel(k), onClick });
+
 /** หัวหน้าต่างนำเข้า — 4 ข้อเท็จจริงก่อนเลือกไฟล์ · `sample` = { label, onClick } เมื่อมีไฟล์ตัวอย่างจริง */
 export function ImportInfo({ k, sample, compact }) {
   const d = IMPORTS[k];

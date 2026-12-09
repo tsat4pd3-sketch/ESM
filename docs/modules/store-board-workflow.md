@@ -18,6 +18,21 @@ user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → R
   · Store Usage ย้ายเข้าหัวข้อ Store ในแผงเมนู (เลิกหัวข้อ Usage) · Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ
   · **Dashboard แผนก** = หน้า `/store-dashboard` (`StoreDashboard.jsx` ฝัง `/heijunka` + `/store-monitor` ทั้งดุ้น) แทนเมนูบอร์ดคัมบัง · ขนส่งคงเป็นงานกลาง
   · **Dashboard (`?fn=dash` แท็บแรก)** = `StoreMonitor mat=` (เฝ้าระวังสต๊อกกรองตามเลขพาร์ท · เรื่องไม่มีเลขพาร์ทไม่นับแต่เขียนบนจอ) · EDP ไม่มีเลขพาร์ทของตัวเอง ⇒ ข้อความบอกแทน
+- **09/12 รอบ 2 — เมนูรายสโตร์ "Store xxx"** (user: *"Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage"* · *"เติมคำว่า Store xxx ก่อนด้วย"*)
+  · แผงเมนู Store = Store Dashboard · **Store Raw `/store-raw` · Store Semi `/store-semi` · Store Purchase `/store-purchase` · Store EDP `/store-edp`** · Store Usage · Store Transport · **Store ส่วนกลาง** (`/line-stock` ท้ายสุด)
+  · 4 หน้ารายสโตร์ = `src/pages/StoreUnit.jsx` ตัวเดียว (หน่วยจาก `storeUnitByPath(pathname)`) · แท็บ `?tab=dash|in|out|loc` (ทะเบียน `storeUnitTabs()` → `NAV_SUB_TABS`) · เนื้อหา = `StoreUnitBody` ใน `LineStock.jsx` (บอร์ด/ด่านเดิม)
+  · สิทธิ์ piggyback `page:/line-stock` (`permissions.js`) · ลิงก์เก่า `/line-stock?tab=raw|…` และ `legacyLineStockTarget()` ที่ชี้หน่วย → `storeUnitHref()` (replace)
+  · **Store EDP › Inventory** = `src/components/EdpInventory.jsx` — ยอดค้างที่ร้านชุบจากใบ `plating_orders` ที่ยังเปิด (`outstandingByVendor()` · lead time จาก Supplier) อ่านอย่างเดียว
+  · `/line-stock` = **Store ส่วนกลาง** เหลือ Stock & ตรวจนับ (`other`) · ประวัติเบิก · SAP · ตั้งค่า
+  · **09/12 รอบ 3 — หัวเพจ std + Tool Bar ขวาบนทั้งหมวดแผน-สโตร์** (user: *"แท็บมีอยู่ Sub bar แล้ว"* · *"ค้นหาซ้ำ ให้ใช้ Std ขวาบน"* · *"Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย"* · เคาะ **ปุ่มที่ใช้ได้จริงเท่านั้น** ไม่วาดปุ่มจาง)
+    — Store Raw/Semi/Purchase/EDP · Store ส่วนกลาง · Store Transport · Sale & Marketing = `layout="std"` (แท็บอยู่เมนูข้าง) · 🔍 ขวาบน (ช่องค้นหาสต๊อกในหน้า = `data-tool-search` ซ่อน)
+    — 🔄 รีเฟรชทุกหน้า (remount เนื้อหา) · ➕ = จ่ายพาร์ทเข้าไลน์ / เพิ่มคนขับ · Export = ประวัติ Transaction (ตอนเปิดดู) · ตารางสต๊อกส่งปุ่มขึ้นผ่าน `StockTab onTools` (ปุ่มในหน้าซ่อนเมื่อหน้าแม่รับ)
+  · **09/12 รอบ 4 — Store Raw › Issuing เห็นตู้สะสม + สถานะใบล็อต** (user: *"Store raw : สั่งผลิต (ตู้สะสม) , สถานะ Kanban มีไหม"* → เคาะทำทั้ง 2 ข้อ)
+    — การ์ดใบเบิกวัตถุดิบมีแถว **"ใบล็อต"** = สถานะใบล็อตแม่ (`LOT_STATUS`) · ขนาดล็อต · ไลน์ผลิต · ใบปิดเก่าที่ไม่ได้โหลด = เขียนบอก ไม่เดา
+    — ท้ายตู้ Raw: **⏳ กำลังสะสม → จะต้องจ่ายเร็วๆ นี้** (`components/RawForecastSection.jsx` · สูตร `utils/rawForecast.js` + เทส) ดูอย่างเดียว ไม่สร้างใบ
+      · จำนวน = `lot_size × qty_per_unit` ของทุกบรรทัด BOM active ของใบพาร์ทลูก = **ตรงกับ trigger `fn_explode_child_demand`** (ไม่ใช้ `buildBomIndex` โดยตั้งใจ · allow ในด่าน `bom-tree-via-buildBomIndex`)
+      · ตัดของซื้อ 3xx/5xx ออก (ตัวสะสมของมันไปเป็นใบสั่งซื้อ) · กองที่พยากรณ์ไม่ได้เขียนบอก: ยังไม่ตั้งล็อต · ไม่มี BOM · ของซื้อ · อ่าน BOM ไม่ได้ = "ยังสรุปไม่ได้"
+      · ข้อมูลมาจาก `accumulator`/`lotSizeMap` ที่ `loadPull` โหลดอยู่แล้ว (ไม่มีคิวรีตัวสะสมเพิ่ม) · BOM อ่านตอนเปิดตู้ Raw
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 

@@ -6,7 +6,7 @@
 import { supabase } from '../supabaseClient'
 import { geminiBody, aiCallsToMessage, firstToolCall, toolCallToQuestion } from '../utils/askBotLlm'
 
-const TIMEOUT_MS = 20_000
+const TIMEOUT_MS = 35_000   // ต้องมากกว่ารอฝั่ง Edge Function (28 วิ) · 09/12 ลองจริง 15 วิไม่พอ
 
 export async function aiRoute(question, { today, shiftNow = null } = {}) {
   let res

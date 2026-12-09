@@ -13,9 +13,10 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 /* ต้องตรงกับ LLM_TOOL_KEYS ใน src/utils/askBotLlm.js — เทส askBotLlm.test.mjs อ่านไฟล์นี้เทียบ */
-const ALLOWED = new Set(['oee', 'oee_lowest', 'downtime_top', 'down_now', 'mo_open', 'fourm_pending', 'scrap_report', 'defect_top', 'attendance', 'production']);
-const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
+const ALLOWED = new Set(['oee', 'oee_lowest', 'downtime_top', 'down_now', 'mo_open', 'fourm_pending', 'scrap_report', 'defect_top', 'attendance', 'electricity', 'production']);
+const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';   // 09/12 ลองจริง: 3.8-flash ค้าง/503 · 3.5-flash-lite ~1 วิ
 const MAX_Q = 300, MAX_SYS = 1500, MAX_BODY = 20_000;
+/* ⏱️ 09/12 ลองจริงครั้งแรก 15 วิ ไม่พอ (Gemini ยังไม่ตอบ) ⇒ 28 วิ + log เวลา/โทเคนคิด (ไม่ log ข้อความคำถาม) */
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -47,8 +48,8 @@ function rebuild(g: Any) {
     systemInstruction: { parts: [{ text: sys }] },
     contents: [{ role: 'user', parts: [{ text: q }] }],
     tools: [{ functionDeclarations: clean }],
-    toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-    generationConfig: { temperature: 0 },
+    /* ไม่ตั้ง temperature/toolConfig (09/12): ใส่ temperature 0 แล้ว Gemini 3 ไม่ตอบใน 28 วิ ·
+       Google แนะนำให้คงค่า default (ต่ำกว่า = วนซ้ำ/ช้า) · ชุดที่เคยตอบได้จริง (agent บนคอม user) ไม่ตั้งทั้งคู่ */
   };
 }
 
@@ -58,7 +59,7 @@ async function callGemini(key: string, body: unknown) {
   for (let i = 0; i < 2; i++) {                       // 503/429 = Google คนแน่น → ลองซ้ำ 1 ครั้ง
     const r = await fetch(url, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify(body), signal: AbortSignal.timeout(28_000),
     });
     if (r.ok) return { data: await r.json() };
     last = `${r.status} ${(await r.text()).slice(0, 200)}`;
@@ -88,14 +89,20 @@ Deno.serve(async (req) => {
   const body = rebuild(parsed?.gemini);
   if (!body) return json({ error: 'รูปแบบคำขอไม่ถูกต้อง' }, 400);
 
+  const t0 = Date.now();
   try {
     const r = await callGemini(key, body);
-    if (r.error) return json({ error: `Gemini: ${r.error}` }, 502);
+    const ms = Date.now() - t0;
+    if (r.error) { console.log(JSON.stringify({ askbot_ai: 'error', ms, model: MODEL, error: r.error.slice(0, 120) })); return json({ error: `Gemini: ${r.error}` }, 502); }
+    const u = r.data?.usageMetadata || {};
+    console.log(JSON.stringify({ askbot_ai: 'ok', ms, model: MODEL, finish: r.data?.candidates?.[0]?.finishReason,
+      prompt: u.promptTokenCount, thoughts: u.thoughtsTokenCount, out: u.candidatesTokenCount }));
     const parts: Any[] = r.data?.candidates?.[0]?.content?.parts || [];
     const calls = parts.filter(p => p?.functionCall && ALLOWED.has(p.functionCall.name))
       .map(p => ({ name: p.functionCall.name, args: p.functionCall.args ?? {} }));
     return json({ calls, model: MODEL });
   } catch (e) {
+    console.log(JSON.stringify({ askbot_ai: 'throw', ms: Date.now() - t0, model: MODEL, error: String((e as Error)?.message || e).slice(0, 120) }));
     return json({ error: `Gemini: ${String((e as Error)?.message || e).slice(0, 200)}` }, 502);
   }
 });

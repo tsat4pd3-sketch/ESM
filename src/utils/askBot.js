@@ -14,6 +14,7 @@ import { dtTypeName } from './downtimeCategory.js';
 import { isVague } from './unclassified.js';
 import { OPEN_MO_STATUSES, MO_STATUS_LABEL } from './mtnStepPerm.js';
 import { buildScheduleMaps, resolveAssignedShift } from './shiftAssign.js';
+import { bahtPerUnit, RATE_SANE_MIN, RATE_SANE_MAX } from './energy.js';
 import { addDaysStr } from './workDate.js';
 import { dtBucketName, buildDtIndex, dtTrashStats } from './downtimeCategory.js';
 import { collapseOps } from './pairTotals.js';
@@ -101,15 +102,18 @@ export const INTENTS = [
   { key: 'defect_top', re: /ของเสีย|งานเสีย|ชิ้นงานเสีย|เสียอะไร|ของไม่ผ่าน|งานไม่ผ่าน|สแครป|defect|reject|scrap|(^|[^a-z])ng([^a-z]|$)/, defaultPeriod: 'week', needSubject: null },
   { key: 'attendance', re: /มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|คนมา|ใครลา|กำลังคน|คนครบ|attendance/, defaultPeriod: 'today', needSubject: null },
   /* "ยอด" เดี่ยวๆ = ยอดผลิต แต่ "ยอดขาย" ไม่ใช่ (ยังไม่มีเครื่องมือ ⇒ ต้องตอบว่าไม่เข้าใจ) */
-  { key: 'production', re: /ยอดผลิต|ผลิต|กี่ชิ้น|ทำได้(กี่|เท่า)|ยอด(?!ขาย)|output|production/, defaultPeriod: 'month', needSubject: 'any' },
+  /* ⚡ ค่าไฟ (09/12 · คำสั่ง user) — ข้อมูลรายเดือนจาก /energy (DR energy_monthly) · ต้องมาก่อน production ("ยอดใช้ไฟ") */
+  { key: 'electricity', re: /ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|kwh|electric|energy/, defaultPeriod: 'month', needSubject: null },
+  /* ไม่ระบุไลน์/พาร์ท = รวมทุกไลน์ในขอบเขตผู้ถาม (09/12 · คำสั่ง user "ควรจะถามภาพรวมได้ด้วย") */
+  { key: 'production', re: /ยอดผลิต|ผลิต|กี่ชิ้น|ทำได้(กี่|เท่า)|ยอด(?!ขาย)|output|production/, defaultPeriod: 'month', needSubject: null },
 ];
 
 /* คำที่ไม่ใช่ชื่อไลน์/พาร์ท — ตัดทิ้งก่อนเอาส่วนที่เหลือไปค้นชื่อ
    🔴 ภาษาไทยไม่มีเว้นวรรค ("ขอยอดผลิตงาน apron…") ⇒ ฝั่งไทยต้องตัดแบบ "ข้อความย่อย"
       แต่ฝั่งอังกฤษ/ตัวเลขตัดแบบ **ทั้งคำเท่านั้น** — ชื่อไลน์/พาร์ทส่วนใหญ่เป็นอักษรละติน
       ตัดแบบข้อความย่อยฝั่งนั้น = "TOPPER" เหลือ "PER" แล้วค้นผิดตัว */
-const THAI_FILLER = /โออีอี|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
-const LATIN_FILLER = /\b(scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
+const THAI_FILLER = /ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
+const LATIN_FILLER = /\b(kwh|electric|energy|scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
 const THAI_RUN = /([฀-๿]+)/;
 /* 🔴 ห้ามตัดคำกลางพยางค์ — "ที" ใน "ชุดที่" ตามด้วยไม้เอก ⇒ ไม่ใช่คำว่า "ที" (เคสจริงตอนลองถาม 19/11)
    ⇒ ตัดได้เฉพาะเมื่อตัวถัดไป **ไม่ใช่** สระบน/ล่าง/วรรณยุกต์ (อักขระประกอบของพยางค์เดียวกัน) */
@@ -506,7 +510,43 @@ export const fmtPct = (n) => (n == null ? '—' : `${(+n).toFixed(1)}%`);
 /** ปุ่มลัดใต้กล่องแชท — 3 ปุ่มพอ (user ทัก 20/11 "รกเกินไป") · รายการเต็มอยู่ใน ASK_HINTS ตอนตอบว่าไม่เข้าใจ */
 export const HINT_CHIPS = ['oee HDF1 วันนี้', 'downtime สูงสุด สัปดาห์นี้', 'ยอดผลิต HDF1 วันนี้'];
 
+/* ── ⚡ ค่าไฟ (09/12) ─────────────────────────────────────────────────────────
+   เดือนที่ช่วงคำถามแตะ (energy_monthly เก็บรายเดือน 'YYYY-MM') */
+export function monthKeysBetween(from, to) {
+  const out = [];
+  let [y, m] = String(from || '').slice(0, 7).split('-').map(Number);
+  const [y2, m2] = String(to || '').slice(0, 7).split('-').map(Number);
+  if (!y || !m || !y2 || !m2) return out;
+  while ((y < y2 || (y === y2 && m <= m2)) && out.length < 24) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}
+
+/**
+ * รวมแถว energy_monthly ของคำตอบ — kWh รวม + ค่าไฟ (บาท) **เฉพาะเมื่อเชื่อได้**
+ * 🔴 ค่าไฟที่คิดเป็นบาท/หน่วยนอกช่วง RATE_SANE (ตัวเดียวกับจอ /energy) = ไม่แสดงเป็นยอดจริง
+ *    (เจอจริง 09/12: ช่องค่าไฟรวมทั้งโรงงานกรอก 3.68 — น่าจะเป็นบาท/หน่วย) · ไม่คูณ/เดาแทน
+ * @returns {{ qty:number|null, cost:number|null, rate:number|null, costState:'ok'|'none'|'partial'|'suspect', months:string[] }}
+ */
+export function electricitySummary(rows = []) {
+  let qty = 0, nq = 0, cost = 0, nc = 0;
+  const months = new Set();
+  for (const r of rows) {
+    if (r?.qty != null && Number.isFinite(Number(r.qty))) { qty += Number(r.qty); nq++; months.add(r.month_key); }
+    if (r?.cost != null && Number.isFinite(Number(r.cost))) { cost += Number(r.cost); nc++; }
+  }
+  const q = nq ? qty : null;
+  const c = nc ? cost : null;
+  const rate = bahtPerUnit(c, q);
+  const costState = c == null ? 'none'
+    : nc < nq ? 'partial'
+    : (rate == null || rate < RATE_SANE_MIN || rate > RATE_SANE_MAX) ? 'suspect' : 'ok';
+  return { qty: q, cost: c, rate, costState, months: [...months].sort() };
+}
+
 export const ASK_HINTS = [
   'oee HDF1 วันนี้', 'oee ต่ำสุด วันนี้', 'downtime สูงสุด สัปดาห์นี้', 'เครื่องหยุดตอนนี้',
-  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'ยอดผลิต HDF1 เดือนนี้',
+  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'ยอดผลิต HDF1 เดือนนี้', 'ค่าไฟ เดือนที่แล้ว',
 ];

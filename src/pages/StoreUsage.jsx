@@ -13,7 +13,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 usePageTools = ปุ่มนำเข้า/ส่งออก → Tool Bar ขวาบน
 import PageHeader from '../components/PageHeader';
 import CostCenterSelect from '../components/CostCenterSelect';
 import KpiTile from '../components/KpiTile';
@@ -35,7 +35,7 @@ import {
   STOCK_STATUS_META, DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
 } from '../utils/storeUsage';
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
-import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
+import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
 import { whichImport } from '../utils/importRegistry';
 import { useNavSubItems } from '../utils/navSubItems';
 import { STORE_USAGE_TABS } from '../utils/navSubTabs';
@@ -71,9 +71,12 @@ function fireNotify(data) {
    · ลิงก์เดิม `?tab=stock|booking|request|store` = เด้งเข้า Edit Data ส่วนนั้น (replace) */
 const SECTIONS = {
   dashboard: [],   // 07/12 หน้าเดียว (storeUsage/dashboard.jsx) — รวม History เดิมเข้ามาแล้ว
+  in: [],          // 09/12 Receiving = นำเข้าไฟล์ Export จาก SAP (เดิมอยู่ในส่วน "สโตร์")
   edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
-  setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
+  inv: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }],
+  setting: [{ key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
 };
+const INV_SECS = ['items', 'minmax'];   // ลิงก์เดิม ?tab=setting&sec=items|minmax → Inventory (09/12)
 const OLD_TABS = ['stock', 'booking', 'request', 'store'];
 const pageCard = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
 
@@ -94,9 +97,12 @@ export default function StoreUsage() {
   /* ลิงก์เดิม (?tab=stock …) → Edit Data ส่วนเดิม */
   const rawTab = sp.get('tab');
   useEffect(() => {
-    if (!OLD_TABS.includes(rawTab) && rawTab !== 'history') return;
+    const rawSec = sp.get('sec');
+    const oldInv = rawTab === 'setting' && INV_SECS.includes(rawSec);
+    if (!OLD_TABS.includes(rawTab) && rawTab !== 'history' && !oldInv) return;
     const next = new URLSearchParams(sp);
-    if (rawTab === 'history') { next.set('tab', 'dashboard'); next.delete('sec'); }   // แท็บ History ยุบเข้า Dashboard (07/12)
+    if (oldInv) next.set('tab', 'inv');
+    else if (rawTab === 'history') { next.set('tab', 'dashboard'); next.delete('sec'); }   // แท็บ History ยุบเข้า Dashboard (07/12)
     else { next.set('tab', 'edit'); next.set('sec', rawTab); }
     setSp(next, { replace: true });
   }, [rawTab, sp, setSp]);
@@ -137,7 +143,7 @@ export default function StoreUsage() {
   const canReq = canBook && ccRes.ok && rights.canRequest;
   const reqBlockText = (what) => (!canBook ? `${tr('คุณไม่มีสิทธิ์')}${what} (su:book)` : ccBlock || reqBlock);
   /* MAX/MIN ตัดสินรายแถว (CC ของแถว) — ตรรกะเดียวกับ su_can_minmax(): สโตร์ · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC */
-  const allMembers = useAllSuMembers(`${tick}|${memTick}`, tab === 'setting' && (sec === 'minmax' || sec === 'members'));
+  const allMembers = useAllSuMembers(`${tick}|${memTick}`, (tab === 'inv' && sec === 'minmax') || (tab === 'setting' && sec === 'members'));
   const canRow = useCallback((c) => {
     if (isStore) return true;
     const ms = allMembers.rows.filter(r => r.cost_center === c && r.role === 'admin');
@@ -156,7 +162,7 @@ export default function StoreUsage() {
     askedRefresh.current = false;
     if (err) toast.error(`${tr('รีเฟรชไม่สำเร็จ')}: ${err}`); else toast.success(tr('รีเฟรชข้อมูลแล้ว'));
   }, []);
-  const reports = tab === 'setting' && sec !== 'members';
+  const reports = tab === 'inv' || (tab === 'setting' && sec !== 'members');
   const refresh = () => {
     askedRefresh.current = reports;
     setTick(t => t + 1);
@@ -169,7 +175,7 @@ export default function StoreUsage() {
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
   /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
-  const needCc = tab === 'edit' ? sec !== 'store' : (tab === 'setting' && sec !== 'items');
+  const needCc = tab === 'edit' ? sec !== 'store' : ((tab === 'inv' && sec === 'minmax') || tab === 'setting');
   const ccRequired = tab === 'setting' && sec === 'budget';
   const showMonth = tab === 'edit' && (sec === 'booking' || sec === 'store');
   const showStatus = tab === 'edit' && sec === 'stock';
@@ -219,10 +225,13 @@ export default function StoreUsage() {
           {tab === 'edit' && sec === 'request' && (cc
             ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} onShop={() => goSec('edit', 'stock')} />
             : <DocOverview kind="request" onPick={setCc} />)}
-          {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab fullName={fullName} month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
+          {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
 
-          {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
-          {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'in' && (isStore ? <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />
+            : <Notice tone="bad">{tr('รับเข้า (นำเข้าไฟล์ Export จาก SAP) สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
+
+          {tab === 'inv' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
+          {tab === 'inv' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'members' && <MembersSetting cc={cc} all={allMembers} canSetting={canSetting} uid={uid} onChanged={() => setMemTick(x => x + 1)} />}
           {tab === 'setting' && sec === 'budget' && <BudgetSetting cc={cc} canBudget={canBudget && ccRes.ok} block={canBudget ? ccBlock : tr('คุณไม่มีสิทธิ์ตั้งงบ (su:budget)')} tick={tick} onLoaded={doneRefresh} />}
         </div>
@@ -613,8 +622,8 @@ function RequestTab({ cc, canWrite, block, onShop }) {
   );
 }
 
-/* ═════════════ 🏬 สโตร์ — นำเข้า/ส่งออก · ใบที่อนุมัติแล้ว · รวมยอดจองทั้งเดือน ═════════════ */
-function StoreTab({ fullName, month }) {
+/* ═════════════ 🏬 สโตร์ — ใบที่อนุมัติแล้ว (นำเข้า/ส่งออกย้ายไปแท็บ Receiving 09/12) · รวมยอดจองทั้งเดือน ═════════════ */
+function StoreTab({ month }) {
   const [tick, setTick] = useState(0);
   const [docs, setDocs] = useState(null);
   const [reqs, setReqs] = useState([]);
@@ -676,7 +685,6 @@ function StoreTab({ fullName, month }) {
         <KpiTile label={tr('มูลค่ายอดจองรวม')} value={sum === null ? null : fmt(totalVal, 0)} unit={tr('บาท')} note={sum === null ? ' ' : `${sum.length} ${tr('รายการที่ต้องสั่ง')}`} />
       </KpiRow>
       {err && <Notice tone="bad">{tr('โหลดข้อมูลสโตร์ไม่สำเร็จ:')} {err}</Notice>}
-      <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />
 
       <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
         <div style={{ padding: '8px 12px', fontWeight: 800 }}>{tr('ใบจองที่ส่งแล้ว')}</div>
@@ -835,13 +843,14 @@ function ImportExport({ fullName, onDone }) {
       </div>
     </details>) : null;
 
+  const hosted = usePageTools([importTool('store_usage', () => fileRef.current?.click()), { key: 'export', label: 'ส่งออก Excel', onClick: () => exportXlsx(), disabled: busy }]);
   return (
     <div style={{ ...card, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>{tr('ไฟล์ Stock Usage (Excel)')}</b>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={onFile} />
-        <ImportButton k="store_usage" busy={busy} onClick={() => fileRef.current?.click()} />
-        <button className="pg-btn" disabled={busy} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>
+        {!hosted && <ImportButton k="store_usage" busy={busy} onClick={() => fileRef.current?.click()} />}
+        {!hosted && <button className="pg-btn" disabled={busy} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>}
         {prog && <span style={{ fontSize: 12 }}>{tr('กำลังนำเข้า')} {prog.done}/{prog.total}…</span>}
       </div>
       {!pv && <ImportInfo k="store_usage" />}

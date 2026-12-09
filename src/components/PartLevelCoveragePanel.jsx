@@ -15,6 +15,7 @@ import { fetchAllPages } from '../utils/fetchByIds';
 import { partLevelCoverage } from '../utils/partLevelCoverage';
 import MatLabel from './MatLabel';
 import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import { normSearch } from '../utils/thaiText';
 
 import { tr } from '../utils/i18n';
@@ -72,6 +73,7 @@ export default function PartLevelCoveragePanel() {
   const t = data?.totals;
   const toggle = (k) => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
+  const hosted = useToolBarHosted();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...card, padding: '14px 16px' }}>
@@ -124,7 +126,7 @@ export default function PartLevelCoveragePanel() {
             {t.rowNoMin > 0 && <> · 🟡 <b>{fmt(t.rowNoMin)}</b> {tr('รายการ')}<b>{tr('มีแถวจุดเรียกเติมแล้วแต่ไม่ได้ใส่ min')}</b> {tr('— ระบบยังไม่เตือนอะไรเลย')}</>}
           </div>
 
-          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นไลน์ / MAT / ชื่อพาร์ท')} />
+          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นไลน์ / MAT / ชื่อพาร์ท')} toToolBar={hosted} />
 
           {rows.length === 0 ? (
             <div style={{ ...card, padding: '26px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>

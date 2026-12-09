@@ -1067,7 +1067,8 @@ const RULES = [
        + 'มีแค่ 57 แถว (11%) ที่ลูกมี BOM ต่อ ⇒ ~90% ถูกตรึงชั้นเดียว "แก้ชั้นไม่ได้" '
        + 'และตั้งแต่มีคอลัมน์ parent_mat แล้ว การเขียนเองจะ**มองข้ามชั้นที่คนตั้งไว้เงียบๆ**',
     fix: 'ใช้ buildBomIndex(rows, matOfProduct) จาก src/utils/bomTree.js แล้วอ่านผ่าน ix.bomOf / ix.parentOf',
-    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)' },
+    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)',
+      'src/components/RawForecastSection.jsx': 'ไม่ได้ประกอบต้นไม้ — จัดกลุ่ม "ทุกบรรทัด active ของใบพาร์ทลูก" ให้ตรงกับ trigger fn_explode_child_demand ที่ออกใบเบิกจริง (ไม่อ่าน parent_mat) · 09/12' },
   },
   {
     id: 'explode-bom-needs-sheetFor',
@@ -13133,25 +13134,25 @@ test('🛡️ daily-checker-2411 — แผน/อนุมัติ/ลาย�
   assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
 });
 
-test('🔴 part-oee-range-clamp-visible — ตัดช่วงให้สั้นลงแล้วต้องเขียนบนจอ', () => {
-  /* 24/11: แท็บ "รายพาร์ท" คิด `computeSessionOee()` **ทีละกะ** ⇒ ต้องมีเพดานช่วง (PART_MAX_DAYS)
-     🔴 กับดัก: ตัดช่วงเงียบๆ = คนเลือก "ปีนี้" แล้วอ่านเลขของ 31 วันโดยคิดว่าเป็นทั้งปี
-        (คลาสเดียวกับ `.slice(0,10)` ก่อนคิด % สะสมของพาเรโต — จอโกหกโดยไม่พัง)
-     ⇒ ไฟล์ที่ใช้เพดานตัดช่วง ต้องมีทั้งธง `clamped` และการ render ธงนั้น
-     + ตัวรวมหลายกะต้องมีชุดเดียว (`aggregateByProduct`) ห้ามเขียนลูปรวมชุดที่ 2 ในหน้า */
+test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กราฟ · การ์ด · ตารางรายพาร์ท ต้องเป็นเลขชุดเดียว', () => {
+  /* 09/12 (คำสั่ง user "แบบนี้ไม่ single truth"): เดิมกราฟ/การ์ดอ่านค่าที่ประทับ + เฉลี่ยถ่วง % รายกะ (wavg)
+     แต่ตารางรายพาร์ทคิดสด + ตัดเหลือ 31 วัน (PART_MAX_DAYS) + Σ÷Σ ⇒ BENDING E50 กราฟ ≈84 ตาราง 90.8
+     ⇒ user เคาะ: คิดสดทั้งหมด · ช่วงที่เลือกเต็ม · %P ตัด 100% ต่อกะ · รวมด้วย `sumOeeAgg()` (oee.js) ที่เดียว
+     (ด่านนี้แทน `part-oee-range-clamp-visible` เดิม — เพดาน 31 วันถูกถอดตามคำสั่ง user) */
   const rel = 'src/pages/OEEAnalytics.jsx';
-  const raw = readSrc(rel);
-  assert.match(raw, /PART_MAX_DAYS/, `\n\n❌ ${rel} ไม่มีเพดานช่วงของแท็บรายพาร์ท\n`);
-  assert.match(raw, /clamped:\s*true/, `\n\n❌ ${rel} ตัดช่วงแล้วไม่ตั้งธง clamped\n`);
-  assert.match(raw, /partWin\.clamped\s*&&/,
-    `\n\n❌ ${rel} มีเพดานช่วงแต่ไม่ render ธง clamped — ตัดช่วงเงียบ = จอโกหก\n`);
-  /* สูตร %A/%P/%Q ของ "รายพาร์ทรวมหลายกะ" ต้องมีชุดเดียว = ในตัวรวมกลาง */
-  const code = stripComments(raw);
-  assert.match(code, /function aggregateByProduct\(/,
-    `\n\n❌ ${rel} ไม่มีตัวรวมกลาง aggregateByProduct()\n`);
-  const hits = (code.match(/netAvailMin\s*>\s*0\s*\?/g) || []).length;
-  assert.equal(hits, 1,
-    `\n\n❌ ${rel} มีสูตร %A รายพาร์ท ${hits} ชุด — ต้องอยู่ที่ aggregateByProduct() ที่เดียว\n   (กฎการรวมหลายกะ: ตัวตั้งรวม ÷ ตัวหารรวม · ห้ามเฉลี่ย % รายกะ)\n`);
+  const code = stripComments(readSrc(rel));
+  const bad = [];
+  if (/PART_MAX_DAYS/.test(code)) bad.push('ห้ามกลับไปตัดช่วงของตารางรายพาร์ทแยกจากกราฟ (PART_MAX_DAYS)');
+  if (!/function aggregateByProduct\(/.test(code)) bad.push('ไม่มีตัวรวมรายพาร์ทกลาง aggregateByProduct()');
+  if (!/sumOeeAgg\(/.test(code)) bad.push('ตัวรวมหลายกะต้องผ่าน sumOeeAgg() (oee.js)');
+  if ((code.match(/netAvailMin\s*>\s*0\s*\?/g) || []).length) bad.push('มีสูตร %A รวมหลายกะเขียนเองในหน้า — ต้องอยู่ที่ sumOeeAgg() ที่เดียว');
+  /* กราฟ/การ์ดของแท็บแนวโน้มต้องรวมด้วย aggPct (→ sumOeeAgg) ไม่ใช่ wavg ค่า % รายกะ */
+  const grouped = code.slice(code.indexOf('const grouped = useMemo'), code.indexOf('const trTotalQty'));
+  if (!grouped || !/aggPct\(items\)/.test(grouped) || /wavg\(/.test(grouped)) bad.push('กราฟแนวโน้ม (grouped) ต้องรวมด้วย aggPct(items) ห้าม wavg');
+  const kpi = code.slice(code.indexOf('const kpi = useMemo'), code.indexOf('const sessById'));
+  if (!kpi || !/aggPct\(rows\)/.test(kpi) || /wavg\(rows/.test(kpi)) bad.push('การ์ด KPI แท็บแนวโน้มต้องรวมด้วย aggPct(rows) ห้าม wavg');
+  if (!/calc:\s*trCalc/.test(code)) bad.push('ตารางรายพาร์ทต้องใช้ผลคิดสดชุดเดียวกับกราฟ (calc: trCalc)');
+  assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
 });
 
 /* ── 🗺️ order-trace-stations-by-name (24/11 · user "แก้ OrderTrace ด้วย") ──────

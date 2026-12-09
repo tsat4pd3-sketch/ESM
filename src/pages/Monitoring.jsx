@@ -1,4 +1,4 @@
-import { ImportButton } from '../components/ImportKit';
+import { ImportButton, importTool } from '../components/ImportKit';
 import { importLabel } from '../utils/importRegistry';
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, lazy, Suspense } from 'react';
 import { MoreMark } from '../components/InfoMore';
@@ -12,7 +12,7 @@ import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { getWorkDate, addDaysStr } from '../utils/workDate';
 import { toast } from '../components/Toast';
-import Page, { Hub, HubContext } from '../components/Page';
+import Page, { Hub, HubContext, usePageTools } from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import OverflowMenu from '../components/OverflowMenu';
 import FilterBar from '../components/FilterBar';
@@ -682,6 +682,12 @@ export default function Monitoring() {
     if (isRackOrder) await syncRackOrder(partId, periodKey, row.qty);
   }, [canEdit, board, fullName, syncRackOrder]);
 
+  /* 🧰 09/12 (user ชี้ปุ่ม 2 ปุ่ม + ช่องค้นหาในรูป "Std Tool ทำไมไม่ขยายผลมา แผน-สโตร์") — ฝังในหน้าที่มี Tool Bar
+     ⇒ ปุ่มนำเข้า/สร้างบอร์ด FG ขึ้นขวาบน · ปุ่มในหน้าซ่อน · เปิดเดี่ยว/ไม่มี Tool Bar = ปุ่มในหน้าเหมือนเดิม */
+  const fgSyncTool = { key: 'fg-sync', glyph: '📦', label: 'สร้างบอร์ด FG จากออเดอร์', onClick: () => setShowFgSync(true) };
+  const toolsHosted = usePageTools(!canEdit ? [] : groupDef.key === 'store'
+    ? [importTool('store_stock', () => setShowStoreUp(true)), importTool('planner_monitoring', () => setShowImport(true), 'import-plan', '📋'), fgSyncTool]
+    : [importTool('planner_monitoring', () => setShowImport(true)), fgSyncTool]);
   const countOf = (kinds) => boards.filter(b => kinds.includes(b.kind)).length;
   const groupTabs = BOARD_GROUPS.map(g => ({ key: g.key, label: tr(g.label) }));
   const subTabs = groupDef.subs.map(sd => {
@@ -701,7 +707,7 @@ export default function Monitoring() {
       <Hub>
       <PageHeader
         tabs={subTabs} tab={tab} onTab={setTab}
-        actions={canEdit ? (
+        actions={canEdit && !toolsHosted ? (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {/* 📦 บอร์ด FG ไม่ได้มาจากไฟล์ Excel — ปุ่มจึงแยกจาก "นำเข้าจากไฟล์" ตั้งแต่หัวเพจ
                 (ปุ่มเดียวกันแล้วเดาจากแท็บ = คนกดผิดแล้วงงว่าทำไมไม่ขอไฟล์) */}
