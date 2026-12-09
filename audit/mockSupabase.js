@@ -1315,6 +1315,21 @@ const TABLE_FIXED = {
      ② พาร์ท **ไม่มีใบของตัวเองเลย** แต่มีลูก        → 30047020 (ลูก 50027099 อยู่ในใบ id-1)
    ทั้ง 2 ตัวไม่แตะทรง "ซ้ำ 2 ใบ" ของ 10101002 (ไม่มีใบของตัวเอง/ใบว่าง = ไม่เข้าเงื่อนไขคู่) */
 const TABLE_EXTRA = {
+  /* 🔒 09/12 — คีย์สิทธิ์ `machines:kind_machine` (เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท)
+     🔴 **ต้องมีในม็อก ไม่งั้นสวีปไม่เคยแตะสถานะ "ถูกล็อก" เลย** — ด่านฝั่งจออ่าน
+        `isActionSeeded('machines','kind_machine')` · ไม่มีแถว = ถอยไปสิทธิ์เดิม (deploy-safe)
+        ⇒ จอหน้าตาเหมือนก่อนแก้เป๊ะ และ `uishot` ถ่าย before/after ได้รูปเดียวกัน
+     ให้เฉพาะ admin + mtn ตรงกับ migration `20261208f_machines_kind_machine_perm_main.sql`
+     ⇒ มุมมอง `ROLE=supervisor` จะเห็นปุ่ม/ตัวเลือก "เครื่องจักร" ถูกล็อกจริงในสวีป */
+  permission_catalog: [
+    { resource: 'machines', action: 'kind_machine',
+      label: 'เครื่องจักร: เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท (ทีมซ่อมบำรุง)',
+      group_name: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sort: 923 },
+  ],
+  role_permissions: [
+    { permission_key: 'machines:kind_machine', role: 'admin', allowed: true },
+    { permission_key: 'machines:kind_machine', role: 'mtn', allowed: true },
+  ],
   bom_items: [
     { id: 'bx-1', product_id: 'id-1', parent_mat: null, mat_no: '10101003', part_name: 'ชิ้นงาน 3 (ใบตัวเองว่าง)',
       qty_per_unit: 1, uom: 'PC', item_no: 70, is_active: true },

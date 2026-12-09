@@ -91,18 +91,28 @@ export const recordPermFor = (key) => (isAmTeam(key) ? ['am', 'record'] : ['pm',
 
 let _cache = null
 let _inflight = null
+/* 🔴 "โหลดไม่ได้" ต่างจาก "ตารางว่าง" — ของเดิม catch แล้วถอยไป DEFAULT_TEAMS เงียบ
+   ⇒ จอที่พึ่งคอลัมน์ในทะเบียน (เช่นเกณฑ์ Rank อะไหล่รายทีม) จะตัดสินด้วยค่าตั้งต้น
+      ของทีมอื่นโดยไม่มีใครรู้ · ธงนี้ให้จอ "เขียนบนจอ" ได้ (กฎความซื่อสัตย์ของจอ)
+   พฤติกรรมการโหลดไม่เปลี่ยน — แค่เพิ่มธงอ่านสถานะ */
+let _loadFail = false
 
 /** ล้าง cache — เรียกหลังแก้ตาราง mtn_teams เพื่อให้ loadPmTeams() ดึงของใหม่ */
-export function clearPmTeamsCache() { _cache = null; _inflight = null }
+export function clearPmTeamsCache() { _cache = null; _inflight = null; _loadFail = false }
+
+/** อ่านทะเบียนทีมช่างไม่สำเร็จไหม (ยังไม่เคยโหลด = false — ยังไม่รู้ ไม่ใช่พัง)
+ *  🔴 จอที่พึ่ง**คอลัมน์** ในทะเบียนนี้ต้องเช็คธงนี้แล้วเขียนบนจอ ห้ามโชว์ผลเฉยๆ */
+export function pmTeamsLoadFailed() { return _loadFail }
 
 export async function loadPmTeams() {
   if (_cache) return _cache
   if (_inflight) return _inflight
   _inflight = (async () => {
     try {
-      const { data } = await supabaseDR.from('mtn_teams').select('*').eq('is_active', true).order('sort_order')
+      const { data, error } = await supabaseDR.from('mtn_teams').select('*').eq('is_active', true).order('sort_order')
+      _loadFail = !!error
       _cache = (data && data.length) ? data : DEFAULT_TEAMS
-    } catch { _cache = DEFAULT_TEAMS }
+    } catch { _loadFail = true; _cache = DEFAULT_TEAMS }
     _inflight = null
     return _cache
   })()

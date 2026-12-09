@@ -14,10 +14,10 @@ import { acceptImageFile } from '../utils/acceptImageFile';   // ด่านร
 import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from '../utils/imageFileKind';   // 🔴 ห้ามเช็ค type === 'image/gif' เองในหน้า
 import { compressLayoutImage } from '../utils/layoutImage';
 import { toast } from './Toast';
-import { pmTeamsSync } from '../utils/pmTeams';
+import { pmTeamsSync, pmTeamsLoadFailed } from '../utils/pmTeams';
 import { teamKeyOf } from '../utils/mtnTeams';
 import { loadSpareSections, sectionOptions, sectionKeyOf, COMMON_SECTION_LABEL } from '../utils/spareSection';
-import { stockState, computeSpareRank, RANK_META, RANK_RULE, monthKeysBack } from '../utils/spareRank';
+import { stockState, computeSpareRank, RANK_META, RANK_RULE, monthKeysBack, spareRankRules } from '../utils/spareRank';
 import { checkWriteRows } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
 
@@ -68,6 +68,9 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
   const dragRef = useRef(null);
   const moveRef = useRef(null);
   const teams = pmTeamsSync();
+  /* 🔩 เกณฑ์ Rank แยกรายทีม (`mtn_teams.rank_*`) — ผังชั้นวางต้องโชว์ Rank เดียวกับหน้าคลัง */
+  const rankRules = useMemo(() => spareRankRules(teams), [teams]);
+  const rulesLoadFail = pmTeamsLoadFailed();
   useEffect(() => { loadSpareSections().then(setOrgSecs); }, []);
   const secOpts = useMemo(() => sectionOptions(racks, orgSecs), [racks, orgSecs]);
 
@@ -447,7 +450,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                   return <div style={{ display: 'grid', gap: 6 }}>
                     {ps.map(p => {
                       const st = stockState(p);
-                      const rk = computeSpareRank(p, usage[p.id] || []);
+                      const rk = computeSpareRank(p, usage[p.id] || [], { rules: rankRules, rulesLoadFail });
                       return (
                         <div key={p.id} style={{ background: 'var(--bg3-surf)', border: `1px solid ${st.color}`, borderRadius: 'var(--r-md)', padding: '7px 9px' }}>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

@@ -19,7 +19,12 @@ export const RANK_META = {
   C: { key: 'C', label: 'C', color: '#22c55e', bg: 'rgba(34,197,94,0.12)',  desc: 'ไม่มี Safety Stock',                 short: 'สำคัญต่ำ — สั่งเมื่อใช้' },
 }
 
-// เกณฑ์ตาม WI (แก้ที่นี่ที่เดียวถ้า WI ออก Rev. ใหม่)
+// เกณฑ์ตาม WI-JIG-010 = **ค่าตั้งต้นของทุกทีม** (แก้ที่นี่ที่เดียวถ้า WI ออก Rev. ใหม่)
+// 🔴 2026-12-08 · คำสั่ง user: "spare part แยกตั้ง rank เอง เกณฑ์ไม่เท่ากัน
+//    อย่าง jig mtn rank a >45วัน แต่ mtn >60วัน"
+//    ⇒ แต่ละทีมทับเกณฑ์ของตัวเองได้ที่ทะเบียน `mtn_teams.rank_*` (DR · ว่าง = ใช้ค่าข้างล่าง)
+//    อ่านผ่าน `rankRuleFor(team, rules)` เท่านั้น — **ห้ามอ่าน RANK_RULE ตรงๆ เพื่อตัดสิน Rank**
+//    (ป้ายอธิบายบนจอที่ไม่ได้ผูกทีมยังใช้ RANK_RULE ได้ แต่ต้องเขียนว่าเป็นค่าตั้งต้น)
 export const RANK_RULE = {
   usageHigh: 10,   // > 10 ชิ้น/เดือน = แถวบน
   usageLow: 3,     // < 3  ชิ้น/เดือน = แถวล่าง
@@ -28,10 +33,58 @@ export const RANK_RULE = {
   windowMonths: 6, // หน้าต่างเฉลี่ยการใช้ย้อนหลัง (WI ไม่ได้ระบุ — เลือก 6 เดือนให้ลื่นไหลกับฤดูกาลผลิต)
 }
 
+/** คอลัมน์เกณฑ์รายทีมในทะเบียน `mtn_teams` (DR) → คีย์ใน RANK_RULE */
+export const RANK_RULE_COLS = {
+  rank_usage_high: 'usageHigh',
+  rank_usage_low: 'usageLow',
+  rank_lt_short: 'ltShort',
+  rank_lt_long: 'ltLong',
+  rank_window_months: 'windowMonths',
+}
+
+const posNum = (v) => {
+  if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return null
+  const n = Number(v)
+  return n > 0 ? n : null
+}
+
+/** เกณฑ์ของทีมนี้ — ทะเบียนทับค่าตั้งต้น **ทีละช่อง** (กรอกบางช่อง = ที่เหลือใช้ WI)
+ *  @param {string|null} team  `mtn_spare_parts.team` (key ใน `mtn_teams`)
+ *  @param {object} rules      { [teamKey]: แถวทะเบียน } — ว่าง/ไม่มีทีมนี้ = WI ล้วน
+ *  @returns {{...RANK_RULE, _team: string|null, _custom: string[]}}
+ *     `_custom` = ชื่อช่องที่ทะเบียนทับไว้ ⇒ **จอต้องเขียนให้เห็นว่าทีมนี้ใช้เกณฑ์ของตัวเอง**
+ *  🔴 ค่า ≤ 0 / แกะไม่ออก = ถือว่า "ไม่ได้ตั้ง" ไม่ใช่ 0 (0 จะทำให้ทุกตัวเป็น A ทั้งคลังเงียบๆ)
+ */
+export function rankRuleFor(team, rules = null) {
+  const key = String(team || '').trim().toLowerCase()
+  const row = key && rules ? (rules[key] || null) : null
+  const out = { ...RANK_RULE, _team: key || null, _custom: [] }
+  if (!row) return out
+  for (const [col, field] of Object.entries(RANK_RULE_COLS)) {
+    const v = posNum(row[col])
+    if (v !== null && v !== RANK_RULE[field]) { out[field] = v; out._custom.push(field) }
+  }
+  return out
+}
+
+/** แถวทะเบียนทีม (`mtn_teams` จาก `pmTeamsSync()`) → แมป `{ [teamKey]: row }` ให้ `rankRuleFor`
+ *  pure — ผู้เรียกเป็นคนโหลดทะเบียนเอง (ไฟล์นี้ห้ามแตะ DB) */
+export function spareRankRules(teamRows = []) {
+  const out = {}
+  for (const r of teamRows || []) {
+    const k = String(r?.key || '').trim().toLowerCase()
+    if (k) out[k] = r
+  }
+  return out
+}
+
+/** เกณฑ์ 2 ชุดนี้ให้ผลต่างกันไหม — ใช้เตือนบนจอว่า "ทีมนี้ใช้เกณฑ์ของตัวเอง" */
+export const rankRuleIsCustom = (rule) => Array.isArray(rule?._custom) && rule._custom.length > 0
+
 /** ช่องในตารางที่ 1 → Rank · คืน null เมื่อข้อมูลไม่พอตัดสิน (ไม่เดา)
  *  @param {number|null} avgPerMonth จำนวนการใช้เฉลี่ยต่อเดือน (ชิ้น)
  *  @param {number|null} leadTimeDays ระยะเวลาจัดส่ง (วัน) */
-export function rankFromMatrix(avgPerMonth, leadTimeDays) {
+export function rankFromMatrix(avgPerMonth, leadTimeDays, rule = RANK_RULE) {
   // ⚠️ ห้ามใช้ Number(x) เช็คว่า "มีค่าไหม" — Number(null) = 0 (ไม่ใช่ NaN)
   //    เคยพลาดตรงนี้: อะไหล่ที่ยังไม่มีประวัติการใช้ ถูกตีเป็น "ใช้ 0 ชิ้น/เดือน" แล้วจัดเป็น C ทันที
   const numOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -39,7 +92,8 @@ export function rankFromMatrix(avgPerMonth, leadTimeDays) {
   const lt = numOrNull(leadTimeDays)
   const hasU = u !== null
   const hasLt = lt !== null && lt > 0
-  const { usageHigh, usageLow, ltShort, ltLong } = RANK_RULE
+  /* 🔴 เกณฑ์มาจากพารามิเตอร์ (ทะเบียนรายทีม) ไม่ใช่ RANK_RULE ตรงๆ — ไม่ส่ง = ค่าตั้งต้น WI */
+  const { usageHigh, usageLow, ltShort, ltLong } = rule || RANK_RULE
 
   // ขอบตาราง: ตัดสินได้ทันทีแม้รู้แกนเดียว (ทั้งแถวบน/คอลัมน์ขวาเป็น A ทั้งแนว)
   if (hasU && u > usageHigh) return 'A'
@@ -106,22 +160,30 @@ export function avgMonthlyUsage(rows = [], { months = RANK_RULE.windowMonths, cr
 }
 
 /** Rank สุดท้ายของอะไหล่ 1 ตัว (รวม override) — ตัวหลักที่ UI เรียกใช้
- *  @param {object} part แถว mtn_spare_parts
- *  @param {Array}  usageRows แถว mtn_spare_usage_monthly ของอะไหล่ตัวนี้ */
+ *  @param {object} part แถว mtn_spare_parts (ใช้ `team` เลือกเกณฑ์)
+ *  @param {Array}  usageRows แถว mtn_spare_usage_monthly ของอะไหล่ตัวนี้
+ *  @param {{ rules?: object, rulesLoadFail?: boolean }} opts
+ *    `rules` = ทะเบียนเกณฑ์รายทีม (`{ [teamKey]: แถว mtn_teams }`) — ไม่ส่ง = ค่าตั้งต้น WI ทุกทีม
+ *    🔴 `rulesLoadFail` = อ่านทะเบียนไม่ได้ ⇒ คืนค่าตั้งต้นเหมือนเดิม **แต่ติดธง `ruleUnknown`
+ *       ให้จอเขียนบอก** — ห้ามเงียบ เพราะทีมที่ตั้งเกณฑ์เองไว้จะถูกตัดสินด้วยเกณฑ์ของทีมอื่น */
 export function computeSpareRank(part = {}, usageRows = [], opts = {}) {
-  const { avg, total, months, keys, byMonth, hasHistory } = avgMonthlyUsage(usageRows, { ...opts, createdAt: part.created_at })
+  const rule = rankRuleFor(part.team, opts.rules)
+  const { avg, total, months, keys, byMonth, hasHistory } = avgMonthlyUsage(usageRows, { months: rule.windowMonths, ...opts, createdAt: part.created_at })
   const lt = part.lead_time_days === null || part.lead_time_days === undefined || part.lead_time_days === ''
     || !Number.isFinite(Number(part.lead_time_days)) ? null : Number(part.lead_time_days)
   // ยังไม่มีประวัติการใช้เลย = "ไม่รู้" ไม่ใช่ "ใช้ 0" — ส่ง null ให้ตารางตัดสิน
   //   สำคัญตอนย้ายข้อมูลจาก Excel เข้าระบบครั้งแรก: ทุกตัวยังไม่มี ledger ถ้าตีเป็น 0 จะกลายเป็น C ยกคลัง
   //   (แกน leadtime ยังตัดสิน A ได้เองถ้า LT > 45 วัน — ข้อมูลนั้นมาจาก Excel อยู่แล้ว)
-  const calc = rankFromMatrix(hasHistory ? avg : null, lt)
+  const calc = rankFromMatrix(hasHistory ? avg : null, lt, rule)
   const override = ['A', 'B', 'C'].includes(part.rank_override) ? part.rank_override : null
   const rank = override || calc
 
   return {
     rank,                                  // Rank ที่ใช้จริง (override ชนะ) · null = ข้อมูลไม่พอ
-    calcRank: calc,                         // Rank ที่คำนวณตาม WI
+    calcRank: calc,                         // Rank ที่คำนวณตามเกณฑ์ของทีมนั้น
+    rule,                                   // เกณฑ์ที่ใช้จริง (+ `_custom` = ช่องที่ทีมทับไว้)
+    ruleCustom: rankRuleIsCustom(rule),     // ทีมนี้ใช้เกณฑ์ของตัวเอง ⇒ จอต้องเขียนให้เห็น
+    ruleUnknown: !!opts.rulesLoadFail,      // 🔴 อ่านทะเบียนเกณฑ์ไม่ได้ — จอต้องบอก ห้ามเงียบ
     override,                               // ค่าที่ถูกทับไว้ (ถ้ามี)
     overridden: !!override && override !== calc,
     avgPerMonth: avg,
