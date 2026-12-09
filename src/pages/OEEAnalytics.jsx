@@ -1722,6 +1722,12 @@ export default function OEEAnalytics() {
           { key: 'machine', label: trI18n("รายเครื่อง (จากเครื่องจักร)") },
         ]}
         tab={viewTab} onTab={setViewTab}
+        /* 09/12 (คำสั่ง user): ปุ่ม 🔄 + รีเฟรชอัตโนมัติ ย้ายจากแถบกรองมาเป็น Tool Bar ของหัวเพจ · เฉพาะแท็บ "ภาพรวมวันนี้" เหมือนเดิม
+           (แท็บอื่นไม่มีปุ่ม — กฎ UI §6.8.1 "ห้ามผูกปุ่มที่ทำงานแค่บางแท็บ" ⇒ แท็บที่ไม่ใช่ = ไม่วาด ไม่ใช่กดแล้วไม่เกิดอะไร) */
+        tools={viewTab === 'today' ? [
+          { key: 'refresh', label: 'โหลดใหม่', onClick: () => { loadToday(); loadTdHistory(); } },
+          { key: 'auto', label: 'รีเฟรชอัตโนมัติ', glyph: '⏱️', active: autoRefresh, onClick: () => setAutoRefresh(v => !v) },
+        ] : undefined}
         actions={<>
           {canSetTarget && (
             <button type="button" className="pg-btn"
@@ -1786,12 +1792,6 @@ export default function OEEAnalytics() {
             <span className="filter-count">
               {trI18n("อัปเดตล่าสุด")} : {lastUpdate ? lastUpdate.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
             </span>
-            <button onClick={() => { loadToday(); loadTdHistory(); }} style={{ ...s.tab(false) }} title={trI18n('โหลดใหม่')}>🔄</button>
-            <button onClick={() => setAutoRefresh(v => !v)} style={s.tab(autoRefresh)}>
-              {/* จุดเขียวนิ่ง — กระพริบสงวนให้สถานะแดง (Andon) เท่านั้น ตาม UI-CONVENTIONS */}
-              <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: autoRefresh ? 'var(--green)' : 'var(--muted)', marginRight: 6, boxShadow: autoRefresh ? '0 0 5px 1px var(--green-line)' : 'none' }} />
-              {trI18n('รีเฟรชอัตโนมัติ')}
-            </button>
             {tdLoading && <span className="filter-count">{trI18n('กำลังโหลด...')}</span>}
           </FilterBar>
 

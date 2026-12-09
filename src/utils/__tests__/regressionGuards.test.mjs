@@ -11099,7 +11099,8 @@ test('🚪 alsoIn-allowlist — ทางลัดข้ามหมวดต้
     .filter(l => /^\s*\{\s*to:\s*'\//.test(l) && /\balsoIn:/.test(l))
     .map(l => (l.match(/to:\s*'([^']+)'/) || [])[1])
     .sort();
-  assert.deepEqual(found, ['/production-plan', '/store-monitor'],
+  /* 09/12 ถอด /store-monitor — ฝั่ง Inbound เข้าทางแท็บใน Dashboard แผนก Store แล้ว (ผัง Std ของ user) เมนูเหลือบ้านเดียวที่ Outbound */
+  assert.deepEqual(found, ['/production-plan'],
     '\n\n❌ ชุดเมนูที่มีทางลัดข้ามหมวด (`alsoIn`) เปลี่ยนไปจากที่ user เคาะไว้ 11/11\n'
     + `   เจอ: ${found.join(' · ') || '(ไม่มี)'}\n`
     + '   เพิ่มทางลัดใหม่ = ต้องถาม user ก่อน · ถอดออก = อัปเดตลิสต์ในด่านนี้พร้อมเหตุผล\n');
@@ -11369,6 +11370,7 @@ test('🚪 nav-route-reachable — route ที่ render หน้าจริ�
   // เข้าถึงทางอื่นโดยเจตนา — เติมได้ แต่ต้องเขียนเหตุผลว่า "หาเจอทางไหน"
   const OFF_MENU = {
     '/scan':      'ส่องป้าย QR หน้างาน (handheld) — ไม่ใช่เมนูจอคอม',
+    '/heijunka':  'แท็บ บอร์ดคัมบัง ใน /store-dashboard (09/12) — route เดิมคงไว้ให้จอ TV/ลิงก์ในแอป',
     '/remote':    'เมนูโปรไฟล์ (src/utils/profileMenu.js)',
     '/linesetup': 'ลิงก์จาก /layout-setup ตอนไม่มีสิทธิ์แก้ (ดูอย่างเดียว)',
     '/login':     'หน้า login',

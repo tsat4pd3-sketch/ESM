@@ -18,7 +18,7 @@ test('storeUnits: แท็บ /line-stock มีทุกหน่วย + อ�
   for (const u of STORE_UNITS) assert.ok(keys.includes(u.key), u.key);
   assert.ok(keys.includes('other'));
   for (const k of Object.keys(OTHER_BOARD)) assert.ok(OTHER_SECTIONS.some(s => s.key === k), k);
-  for (const u of STORE_UNITS) for (const f of u.fns) if (f !== 'loc') assert.ok(UNIT_BOARD[u.key][f]?.length, `${u.key}.${f}`);
+  for (const u of STORE_UNITS) for (const f of u.fns) if (f !== 'loc' && f !== 'dash') assert.ok(UNIT_BOARD[u.key][f]?.length, `${u.key}.${f}`);
 });
 
 test('storeUnits: ลิงก์เก่า → ที่ใหม่', () => {

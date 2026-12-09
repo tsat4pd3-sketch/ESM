@@ -179,6 +179,10 @@ export function canAccessPage(path, role) {
   /* 📦 Stock Management (16/11 · คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว")
      piggyback สิทธิ์ 2 หน้าเดิม — ไม่ seed คีย์ใหม่ ไม่มีใครได้/เสียสิทธิ์ (ทะเบียน 16/11: warehouse_delivery มีแค่ Monitoring ·
      document_control มีแค่สต๊อก) · แท็บใน LineStock.jsx กรองด้วย hasPermission ซ้ำอีกชั้น */
+  /* 📊 Dashboard แผนก Store (09/12) = บอร์ดคัมบัง + เฝ้าระวังสต๊อก — piggyback 2 หน้าเดิม ไม่ต้อง seed · แท็บกรองซ้ำใน StoreDashboard.jsx */
+  if (path === '/store-dashboard') {
+    return canAccessPage('/heijunka', role) || canAccessPage('/store-monitor', role);
+  }
   if (path === '/line-stock') {
     return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
   }

@@ -11,9 +11,9 @@
    แต่ละหน่วยแตก In / Location / Out (`?fn=` · ทะเบียน `utils/storeUnits.js`) · ของที่ไม่เข้าหน่วยไหน = "อื่นๆ"
    · ลิงก์เก่า `?tab=out|in|stock|count|sap…` พาไปที่ใหม่ (`legacyLineStockTarget`) */
 export const LINE_STOCK_TABS = [
-  { key:'raw',        label: 'Raw',                     perm: 'page:/line-stock' },
-  { key:'semi',       label: 'Semi',                    perm: 'page:/line-stock' },
-  { key:'pur',        label: 'Pur',                     perm: 'page:/line-stock' },
+  { key:'raw',        label: 'RAW',                     perm: 'page:/line-stock' },   // 09/12 ชื่อตามผัง Std ของ user
+  { key:'semi',       label: 'SEMI',                    perm: 'page:/line-stock' },
+  { key:'pur',        label: 'PURCHASE',                  perm: 'page:/line-stock' },
   { key:'edp',        label: 'EDP',                     perm: 'page:/line-stock' },
   { key:'other',      label: 'อื่นๆ' },   // ไม่ใส่ perm = สิทธิ์หน้า (line-stock หรือ monitoring) · กรองรายส่วนข้างใน — คนที่มีแค่ Monitoring ยังเข้าได้เหมือนเดิม
   { key:'reqlog',     label: 'ประวัติเบิก-ส่ง',          perm: 'page:/line-stock' },   // ไลน์ขออะไร · สโตร์ส่งอะไร ย้อนหลังตามช่วงวัน (27/11)
@@ -79,7 +79,6 @@ export const STORE_USAGE_TABS = ACTIVITY_TABS;
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */
 export const NAV_SUB_TABS = {
   '/line-stock':      { param: 'tab',  tabs: LINE_STOCK_TABS },
-  '/heijunka':        { param: 'view', tabs: Object.entries(HEIJUNKA_VIEW_META).map(([key, m]) => ({ key, label: m.label })) },
   '/transport':       { param: 'tab',  tabs: TRANSPORT_TABS },
   '/planner-sales':   { param: 'tab',  tabs: PLANNER_SALES_TABS },
   '/production-plan': { param: 'tab',  tabs: PRODUCTION_PLAN_TABS },

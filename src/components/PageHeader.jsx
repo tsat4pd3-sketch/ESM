@@ -164,7 +164,8 @@ function HeaderSearch({ rootRef, tabKey }) {
    27/11 มาตรฐาน 7 ปุ่ม: รีเฟรช · ค้นหา · Export · Import · เพิ่ม · แก้ไข · ลบ — ลำดับตายตัวตาม `TOOL_ORDER`
    08/12 (คำสั่ง user เลือกข้อแรก "ซ่อนช่องที่หน้าไม่ใช้"): **ปุ่มที่หน้าไม่ส่งมา = ไม่วาด** (เลิกช่องจาง 7 ช่องของ 27/11)
    06/12 (คำสั่ง user "ถ้าต้องใช้มากกว่า Std ก็เพิ่มเรียงต่อกันตรงขวาบน"): ปุ่มที่ key ไม่อยู่ใน 7 ปุ่ม = ต่อท้ายขวาสุด
-   ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน** */
+   ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน**
+   09/12 (OEE รีเฟรชอัตโนมัติ): ปุ่มสลับสถานะส่ง `active:true/false` = กรอบ/พื้น accent + `aria-pressed` (ไม่ใช่สีตามชนิดปุ่ม) */
 const TOOL_ORDER = ['refresh', 'search', 'export', 'import', 'add', 'edit', 'delete'];
 const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--red)' };
@@ -182,9 +183,10 @@ function ToolBar({ tools, iconOnly = false }) {
       {list.map(t => (
         <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : (e) => { if (t.key === 'refresh') setSpinAt(Date.now()); t.onClick?.(e); }} disabled={!!t.disabled}
           title={tr(t.label || TOOL_LABEL[t.key]) + (t.disabled && t.why ? ` — ${tr(t.why)}` : '')} aria-label={tr(t.label || TOOL_LABEL[t.key])}
+          {...(typeof t.active === 'boolean' ? { 'aria-pressed': t.active } : null)}
           style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
-            border: `1px solid ${TOOL_TONE[t.key] || 'var(--border2)'}`, background: TOOL_DIM[t.key] || 'var(--card)',
-            color: TOOL_TONE[t.key] || 'var(--text)', opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
+            border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_DIM[t.key] || 'var(--card)'),
+            color: t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--text)'), opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
           {iconOnly
             ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key] || t.glyph || '📄'} size={16} /></span>
             : tr(t.label || TOOL_LABEL[t.key])}</button>
@@ -300,6 +302,21 @@ export default function PageHeader({
     ro.observe(root);
     return () => ro.disconnect();
   }, [sticky, !!detailItems, fullSticky]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* 📐 09/12 (user ทัก "ขอบขวาของ detail กับแถว header ไม่เท่ากัน"): เดิมรากเว้นขวา 52px กัน 🔔 **ตลอดเวลา** ที่เป็น sticky
+     ⇒ แถว 2 + แถบกรองสั้นกว่าเนื้อหาข้างล่าง 52px ทั้งที่ 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ได้ทับ
+     ⇒ เว้น 52px **เฉพาะตอนก้อนค้างบนจริง** (`stuck` — แถว 2 ขึ้นไปอยู่ระดับเดียวกับ 🔔 fixed top:10) · ไม่ค้าง = ขอบขวาตรงเนื้อหา
+     วัดจาก `getBoundingClientRect().top <= stickTop` ฟัง scroll แบบ capture (ตัวเลื่อนอาจเป็น window หรือ <main>) */
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!sticky) { setStuck(false); return undefined; }
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const check = () => setStuck(root.getBoundingClientRect().top <= stickTop + 0.5);
+    check();
+    document.addEventListener('scroll', check, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', check, { capture: true });
+  }, [sticky, stickTop]);
+  const bellInset = sticky && stuck && !(fullSticky && !isMobile);   // ก้อนค้างบนทับระดับ 🔔 ⇒ เว้นขวา 52
   const leafLabel = stripIcon(tr((activeGroup ? activeGroup.children : rawTabs).find(t => t.key === tab)?.label));
   const tabLabel = activeGroup ? [stripIcon(tr(activeGroup.label)), leafLabel].filter(Boolean).join(' › ') : leafLabel;
 
@@ -394,15 +411,15 @@ export default function PageHeader({
     <div data-ph-root="1" ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: stdOneRow ? 6 : 10, marginBottom: 'var(--ph-mb, 12px)',
       /* 📌 sticky: พื้นทึบกันเนื้อหาทะลุ · z ต่ำกว่าแผงเมนู (997+) / กระดิ่ง (1200) · เว้นขวาพ้น 🔔 ให้แถบแท็บ (ชื่อหน้าย้ายมาเว้นที่นี่แทน) */
       ...(sticky ? { position: 'sticky', top: stickTop, zIndex: 50, background: 'var(--bg)',
-        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar */
-        paddingRight: fullSticky && !isMobile ? 0 : 52,
+        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar · 09/12: เว้นเฉพาะตอนค้าง (`bellInset`) */
+        paddingRight: bellInset ? 52 : 0,
         ...(isMobile ? { paddingLeft: 50 } : null) } : null) }}>
       {!compact && crumbs}
 
       {(!inHub || sub || actions) && (
       <div className="ph-chrome" style={{
         display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center',
-        justifyContent: 'space-between', paddingRight: (inHub || sticky) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · sticky = รากเว้นให้แล้ว
+        justifyContent: 'space-between', paddingRight: (inHub || bellInset || (sticky && fullSticky)) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · ค้างบน = รากเว้นให้แล้ว (09/12)
       }}>
         <div style={{ minWidth: 0 }}>
           {!inHub && (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { storeOfMat } from '../utils/storeOps';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -40,7 +41,10 @@ import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบาย
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 16 };
 
-export default function StoreMonitor() {
+/* 🏬 09/12 (คำสั่ง user "Dashboard รายสโตร์ ใส่ไว้ก่อน") — ฝังเป็นแท็บ Dashboard ของหน่วยใน /line-stock
+   `mat` = ตู้ตามเลขพาร์ทของหน่วย (`STORE_UNITS[].mat`) · หน้าแม่ครอบ <Hub> (กรอบ/หัวเพจย่อเอง)
+   เรื่องที่ไม่มีเลขพาร์ท (เช่น รอบส่งเลยเวลา) ชี้หน่วยไม่ได้ ⇒ ไม่นับในหน่วย แต่ **เขียนบนจอว่ากันออกกี่เรื่อง** */
+export default function StoreMonitor({ mat = null }) {
   const { role, lineId, sections: scopeSecs, scopeIdx } = useContext(UserContext);
   const imgOf = usePartImages();   // 🖼️ รูปชิ้นงาน — การ์ดพาร์ททุกจอต้องมีเหมือนกัน (UI §6.23)
   const [prodLines, setProdLines] = useState([]); // production_lines (id/name/section/parent) — ใช้คิด scope
@@ -106,11 +110,16 @@ export default function StoreMonitor() {
   //    เหมือน line ว่าง — ไม่งั้น role ที่ถูกจำกัด sections/leader มองไม่เห็น shortage ของคลังกลางเลย
   //    ทั้งที่เป็นของส่วนกลางที่ทุกคนพึ่ง (QC flow-audit #33)
   const allProdNames = useMemo(() => new Set(prodLines.map(l => l.name)), [prodLines]);
-  const scoped = useMemo(
+  const matKey = mat ? mat.join(',') : '';
+  const scopedAll = useMemo(
     () => (scopeLineNames
       ? findings.filter(f => !f.line || !allProdNames.has(f.line) || scopeLineNames.has(f.line))
       : findings),
     [findings, scopeLineNames, allProdNames]);
+  const scoped = useMemo(
+    () => (matKey ? scopedAll.filter(f => f.mat && matKey.split(',').includes(storeOfMat(f.mat))) : scopedAll),
+    [scopedAll, matKey]);
+  const noMatHidden = matKey ? scopedAll.filter(f => !f.mat).length : 0;
 
   const lines = useMemo(() => [...new Set(scoped.map(f => f.line).filter(Boolean))].sort(lineNameCompare), [scoped]);
   /* จอนี้คาบ 2 ฝั่งโดยธรรมชาติ (เคส A/B เทียบ min-max ของทุกเลข MAT · E ใบสั่งซื้อค้าง)
@@ -134,6 +143,11 @@ export default function StoreMonitor() {
       <PageHeader title={tr('เฝ้าระวังสต๊อก & รอบส่ง (Abnormality Monitor)')} icon="🚨"
         sub={tr('จับความผิดปกติของสต๊อก/รอบส่ง แล้วสรุปเป็น จะขาด / ล้น (แนวคิด TEI-TEI ของ Toyota)')}
         tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */ />
+      {noMatHidden > 0 && (
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+          {tr('ไม่นับ')} {noMatHidden} {tr('เรื่องที่ไม่ระบุเลขพาร์ท (เช่น รอบส่งเลยเวลา) — ชี้หน่วยไม่ได้ · ดูครบที่เมนู เฝ้าระวังสต๊อก (Abnormal)')}
+        </div>
+      )}
 
 
       {/* UI-STANDARD 2026-09-24 — ไลน์ (ขอบเขต) ก่อน → ชนิดเรื่อง (Segmented) */}
