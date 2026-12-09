@@ -223,7 +223,10 @@ async function dr<T>(path: string, orderCol = 'id'): Promise<T[]> {
 type Sess = { id: string; work_date: string; line_name: string; shift: string; status: string; closed_at: string | null };
 type Ord  = { id: string; session_id: string; mat_no: string | null; part_name: string | null;
               status: string; opened_at: string | null; confirmed_at: string | null;
-              qty: number | null; qty_ok: number | null; qty_actual: number | null };
+              qty: number | null; qty_ok: number | null; qty_actual: number | null;
+              /* 📦 ใบนี้ยกยอดมาจากกะก่อนไหม (2026-12-08) — ใบยกยอดถูก "เปิด" ตอนเปิดกะ 08:00
+                 แต่หน้างานเริ่มเดินจริง 08:30-09:00 ⇒ เรียก QA ตอน 08:00 = เรียกตอนยังไม่ผลิต */
+              carry_over_from_session_id: string | null };
 type Prod = { mat_no: string | null; pair_mat_no: string | null; name: string | null;
               p_no: string | null; is_operation: boolean | null; op_parent_mat: string | null };
 
@@ -275,7 +278,7 @@ Deno.serve(async (req) => {
 
     const sIds = sessions.map(s => s.id);
     const orders = await dr<Ord>(
-      `prod_orders?select=id,session_id,mat_no,part_name,status,opened_at,confirmed_at,qty,qty_ok,qty_actual&session_id=in.(${sIds.join(',')})`);
+      `prod_orders?select=id,session_id,mat_no,part_name,status,opened_at,confirmed_at,qty,qty_ok,qty_actual,carry_over_from_session_id&session_id=in.(${sIds.join(',')})`);
     const products = await dr<Prod>('dr_products?select=mat_no,pair_mat_no,name,p_no,is_operation,op_parent_mat');
     /* เพดาน 1000 แถว: `dr()` อ่านทีละหน้าจนหมดแล้ว (13/11) — `truncated` เหลือไว้ให้รูปคำตอบเดิมไม่เปลี่ยน */
     const truncated: string[] = [];
@@ -396,7 +399,9 @@ Deno.serve(async (req) => {
 
     /* ── 3) แตกเป็น "run" ต่อ (กะ × รุ่น) ── */
     type Run = { sess: Sess; mat: string; mats: Set<string>; name: string;
-                 firstOpen: string; lastAct: string; allDone: boolean; list: Ord[] };
+                 firstOpen: string; lastAct: string; allDone: boolean; list: Ord[];
+                 /* ใบที่ `firstOpen` มาจาก = งานยกยอดจากกะก่อนไหม */
+                 firstIsCarry: boolean };
     const runs = new Map<string, Run>();
     const sessById = new Map(sessions.map(s => [s.id, s]));
     for (const o of orders) {
@@ -408,10 +413,11 @@ Deno.serve(async (req) => {
       const r = runs.get(key) ?? {
         sess, mat, mats: new Set<string>(), name: nameOf.get(mat) || o.part_name || '',
         firstOpen: o.opened_at, lastAct: o.opened_at, allDone: true, list: [],
+        firstIsCarry: !!o.carry_over_from_session_id,
       };
       r.list.push(o);
       r.mats.add(o.mat_no);
-      if (o.opened_at < r.firstOpen) r.firstOpen = o.opened_at;
+      if (o.opened_at < r.firstOpen) { r.firstOpen = o.opened_at; r.firstIsCarry = !!o.carry_over_from_session_id; }
       const act = o.confirmed_at || o.opened_at;
       if (act > r.lastAct) r.lastAct = act;
       if (o.status === 'open') r.allDone = false;          // ยังมีใบเปิดค้าง = รุ่นนี้ยังไม่จบ
@@ -497,8 +503,26 @@ Deno.serve(async (req) => {
     for (const [, list] of bySess) {
       list.sort((a, b) => a.firstOpen < b.firstOpen ? -1 : 1);
       list.forEach((r, i) => {
-        // first — รุ่นแรกของกะ = "เปลี่ยนกะ" · รุ่นถัดมา = "เปลี่ยนรุ่น"
-        add(r, 'first', i === 0 ? 'shift_start' : 'model_change', r.firstOpen, cfg.first_due_min);
+        /* first — รุ่นแรกของกะ = "เปลี่ยนกะ" · รุ่นถัดมา = "เปลี่ยนรุ่น"
+           📦 2026-12-08 · คำสั่ง user: "พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
+              ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"
+           ⇒ ใบ**ยกยอด**ที่เป็นรุ่นแรกของกะ เลื่อนจุดอ้างอิงออกไป `shift_start_grace_min` นาที
+             (ทะเบียน `qa_fme_config` · ตั้งที่เดียว ห้าม hardcode เลขนาทีที่นี่)
+           🔴 ทำไมไม่ใช้สัญญาณอื่น — วัดจริง 21 วัน (08/12):
+             · `confirmed_at` ของใบแรกของกะ ห่างจาก `opened_at` median **485 นาที** (~8 ชม.)
+               ⇒ ผูกกับ confirm = First ไปโผล่ตอนงานจบแล้ว กลายเป็นตรวจย้อนหลัง ไม่ใช่ชิ้นแรก
+             · `qty_actual` ระหว่างใบยังเปิด มีค่าจริงแค่ **8 จาก 51 ใบ** ⇒ "ยอดผลิตสด" เชื่อไม่ได้
+             · `qty_updated_at` ก็ช้า/ไม่ครบเหมือนกัน (median 207-562 นาที)
+             · ใบยกยอดในกะใหม่เป็น**แถวใหม่ status `open`** (สถานะ `carry_over` เป็นของแถวกะเก่า)
+               ⇒ ไม่มีสถานะไหนบอกว่า "เริ่มเดินแล้ว"
+             ⇒ เหลือทางเดียวที่ไม่ใช่การเดา: **ตัวเลขที่ QA ตั้งเองได้** (0 = ปิดกลไกนี้ = พฤติกรรมเดิม)
+           🔴 เลื่อนเฉพาะ "ใบยกยอด" — รุ่น**ใหม่**ที่เปิดตอนต้นกะยังเรียกทันทีเหมือนเดิม
+             (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ) · `model_change` กลางกะไม่แตะ */
+        const graceMin = r.firstIsCarry ? (Number(cfg.shift_start_grace_min) || 0) : 0;
+        const firstAt = graceMin > 0
+          ? new Date(new Date(r.firstOpen).getTime() + graceMin * 60_000).toISOString()
+          : r.firstOpen;
+        add(r, 'first', i === 0 ? 'shift_start' : 'model_change', firstAt, cfg.first_due_min);
 
         /* middle — คาบตาม "ยอดผลิตรายพาร์ท" คำนวณจาก lot_size (คำสั่ง user 2026-08-20)
            ไล่ใบตามเวลา สะสมยอด · ทุกครั้งที่ข้ามหลัก N ชิ้น = ถึงคิวตรวจ 1 ครั้ง
