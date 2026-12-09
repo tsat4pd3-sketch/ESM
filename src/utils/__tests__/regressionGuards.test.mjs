@@ -14303,3 +14303,47 @@ test('🛡️ machine-kind-perm-single-entry — สิทธิ์ "เพิ�
     + '   🔴 ด่านนี้อยู่ฝั่งจอเท่านั้น — machines/machine_types อยู่ DR ที่วิ่งด้วย anon\n'
     + '      (policy จริง = using(true)/check(true) ต่อ public) ⇒ RLS เช็คสิทธิ์ไม่ได้ เป็น known gap\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ spare-rank-rule-per-team (2026-12-08 · คำสั่ง user)
+   user: "spare part แยกตั้ง rank เอง เกณฑ์ไม่เท่ากัน อย่าง jig mtn rank a >45วัน แต่ mtn >60วัน"
+
+   เดิมเกณฑ์อยู่ `RANK_RULE` ก้อนเดียว (WI-JIG-010 ของทีม JIG) ⇒ ทุกทีมถูกตัดสินด้วยเกณฑ์ JIG
+   ตอนนี้แต่ละทีมทับได้ที่ `mtn_teams.rank_*` (DR · ว่าง = WI) อ่านผ่าน `rankRuleFor(team, rules)`
+
+   🔴 ด่านนี้กัน 2 อย่าง:
+     ① จอที่โชว์/ตัดสิน Rank ต้องส่ง `rules` เข้า `computeSpareRank` — ไม่ส่ง = ทุกทีมกลับไปใช้ WI
+        เงียบๆ (วัด 08/12: ทีม maintenance 26 ตัวที่ leadtime 46-60 วัน จะเพี้ยนกลับเป็น A)
+     ② ห้ามอ่าน `RANK_RULE.<ช่อง>` มาตัดสินเองในหน้า — ป้ายอธิบายใช้ได้ แต่ต้องผ่าน rankRuleFor
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ spare-rank-rule-per-team — จอที่คิด Rank ต้องส่งเกณฑ์รายทีมเข้าไปด้วย', () => {
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => !f.endsWith('utils/spareRank.js'));   // ไฟล์เจ้าของกฎ
+  const bad = [];
+  for (const full of files) {
+    const f = relative(ROOT, full);
+    const src = stripComments(readFileSync(full, 'utf8'));
+    /* ① ทุกการเรียก computeSpareRank ต้องมี `rules:` ใน opts
+       🔑 นับวงเล็บให้สมดุลเอง — regex แบบ non-greedy จะหยุดที่ `)` ของ `num(...)` ข้างใน
+          แล้วฟ้องผิดทุกครั้งที่ argument มีการเรียกฟังก์ชันซ้อน */
+    let at = src.indexOf('computeSpareRank(');
+    while (at >= 0) {
+      let i = src.indexOf('(', at), depth = 0, end = -1;
+      for (; i < src.length; i++) {
+        if (src[i] === '(') depth++;
+        else if (src[i] === ')') { depth--; if (depth === 0) { end = i; break; } }
+      }
+      if (end < 0) break;                       // วงเล็บไม่ปิด = ไฟล์พังอยู่แล้ว ปล่อยให้ lint ฟ้อง
+      const args = src.slice(at, end);
+      if (!/\brules\s*:/.test(args)) {
+        bad.push(`${f}: computeSpareRank(...) ไม่ได้ส่ง { rules } — ทุกทีมจะกลับไปใช้เกณฑ์ WI เงียบๆ`);
+      }
+      at = src.indexOf('computeSpareRank(', end);
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ Rank อะไหล่ไม่ได้ใช้เกณฑ์รายทีม:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้เป็น: computeSpareRank(part, usageRows, { rules: spareRankRules(pmTeamsSync()), rulesLoadFail })\n'
+    + '   เจ้าของกฎ: src/utils/spareRank.js (rankRuleFor / spareRankRules / rankRuleIsCustom)\n'
+    + '   ทะเบียน: mtn_teams.rank_usage_high / rank_usage_low / rank_lt_short / rank_lt_long / rank_window_months\n'
+    + '   (ว่าง = ค่าตั้งต้น WI-JIG-010 · migration 20261208g_spare_rank_rule_per_team_dr.sql)\n');
+});
