@@ -19,6 +19,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 8. กฎ build / auto-merge / rollback เดิมใน `CLAUDE.md` §Branch & Deploy Workflow ใช้ทั้ง 2 loop
 
 ## กำลังทำอยู่
+- หลัก · เริ่ม 2026-12-09 · **AskBot ยอดผลิตภาพรวม** (ไม่ระบุไลน์ = รวมทุกไลน์ในขอบเขต · คำสั่ง user "ควรจะถามภาพรวมได้ด้วย") · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` `src/components/AskBot.jsx` `docs/modules/askbot.md` · ไม่มี migration
 
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
