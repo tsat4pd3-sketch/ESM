@@ -489,7 +489,8 @@ export default function ShiftOrganize() {
             disabled={isSaving}>
             {isSaving ? tr("กำลังบันทึก...") : `${tr("บันทึก")} (${pendingCount} ${tr("รายการ")})`}
           </button>
-        ) : null} />
+        ) : null}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), disabled: pendingCount > 0, why: tr('มีรายการแก้ไขที่ยังไม่บันทึก — บันทึกก่อนรีเฟรช (รีเฟรชจะล้างรายการที่แก้ค้าง)'), onClick: () => { fetchLines(); fetchEmployees(); fetchMergeEvents(); fetchSchedules(); fetchOverrides(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */ />
 
       {/* ⚠️ ไม่มีสิทธิ์แก้ = ต้องบอกให้ชัด ห้ามโชว์ตารางเปล่าๆ แล้วปล่อยให้เดาเอง
           (feedback ทีมงาน 2026-08-20: "กำหนดกะในฐานข้อมูลแล้ว แต่ไม่มีปุ่มสลับกะ"
