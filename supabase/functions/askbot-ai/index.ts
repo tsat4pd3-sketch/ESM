@@ -48,8 +48,8 @@ function rebuild(g: Any) {
     systemInstruction: { parts: [{ text: sys }] },
     contents: [{ role: 'user', parts: [{ text: q }] }],
     tools: [{ functionDeclarations: clean }],
-    toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-    generationConfig: { temperature: 0 },
+    /* ไม่ตั้ง temperature/toolConfig (09/12): ใส่ temperature 0 แล้ว Gemini 3 ไม่ตอบใน 28 วิ ·
+       Google แนะนำให้คงค่า default (ต่ำกว่า = วนซ้ำ/ช้า) · ชุดที่เคยตอบได้จริง (agent บนคอม user) ไม่ตั้งทั้งคู่ */
   };
 }
 
