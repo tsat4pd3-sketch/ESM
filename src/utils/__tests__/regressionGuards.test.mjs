@@ -14347,3 +14347,45 @@ test('🛡️ spare-rank-rule-per-team — จอที่คิด Rank ต้�
     + '   ทะเบียน: mtn_teams.rank_usage_high / rank_usage_low / rank_lt_short / rank_lt_long / rank_window_months\n'
     + '   (ว่าง = ค่าตั้งต้น WI-JIG-010 · migration 20261208g_spare_rank_rule_per_team_dr.sql)\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ qa-fme-first-grace-from-config (2026-12-08 · คำสั่ง user)
+   user: "FME แจ้งเตือน Q ก่อนผลิตคอนเฟิร์ม ควรดึงจากการ confirm ปิด order แรกของกะ"
+     → ถามกลับ user อธิบายอาการจริง: "พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
+        ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"
+
+   วัดจริง (`qa_fme_obligations` 15/11-08/12): `first/shift_start` **expired 85 ใบ** ·
+     `first/model_change` expired 57 (done_ok 0) · `end/shift_end` expired 108 (done_ok 12)
+   เหตุ: `first` ผูกกับ `prod_orders.opened_at` ซึ่งใบยกยอดถูกเปิดตอนเปิดกะ (08:00)
+
+   แก้: ใบยกยอดที่เป็นรุ่นแรกของกะ เลื่อนจุดอ้างอิง `shift_start_grace_min` นาที
+     (ทะเบียน `qa_fme_config` · 0 = ปิดกลไก = พฤติกรรมเดิม)
+   🔴 ด่านนี้กัน 2 อย่าง:
+     ① **ห้าม hardcode เลขนาที** ในตัวสแกน — ต้องอ่านจากทะเบียนเสมอ (QA ปรับเองได้ไม่ต้อง deploy)
+     ② ต้อง select `carry_over_from_session_id` มาด้วย ไม่งั้น `firstIsCarry` เป็น false ทุกใบ
+        ⇒ กลไกเงียบสนิทโดยไม่มีใครรู้ (คลาสเดียวกับคิวรีที่ลืมต่อคอลัมน์ snapshot)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ qa-fme-first-grace-from-config — เวลาเรียก First ของงานยกยอด อ่านจากทะเบียน ห้าม hardcode', () => {
+  const FN = 'supabase/functions/qa-fme-scan/index.ts';
+  const raw = readFileSync(join(ROOT, FN), 'utf8');
+  const src = stripComments(raw);
+  const bad = [];
+
+  if (!/cfg\.shift_start_grace_min/.test(src)) {
+    bad.push(`${FN}: ไม่ได้อ่าน cfg.shift_start_grace_min — เลขนาทีต้องมาจากทะเบียน qa_fme_config`);
+  }
+  if (!/carry_over_from_session_id/.test(src)) {
+    bad.push(`${FN}: select ของ prod_orders ไม่มี carry_over_from_session_id ⇒ แยกใบยกยอดไม่ออก`);
+  }
+  /* ① ห้ามบวกนาทีคงที่เข้ากับจุดอ้างอิงของ first (ตัวเลขดิบ × 60_000 ที่ไม่ได้มาจาก cfg) */
+  for (const m of src.matchAll(/firstOpen[\s\S]{0,80}?\+\s*(\d+)\s*\*\s*60_?000/g)) {
+    bad.push(`${FN}: บวกนาทีคงที่ (${m[1]}) เข้ากับ firstOpen — ต้องมาจาก cfg.shift_start_grace_min`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ กลไกเลื่อนเวลาเรียก First เสียหาย:\n   ' + bad.join('\n   ') + '\n'
+    + '   ทะเบียน: qa_fme_config.shift_start_grace_min (migration 20261208h_..._main.sql · seed 30 นาที)\n'
+    + '   🔴 เลื่อนเฉพาะ "ใบยกยอด" (carry_over_from_session_id ไม่ว่าง) ที่เป็นรุ่นแรกของกะ\n'
+    + '      รุ่นใหม่ต้นกะยังเรียกทันที (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ) · model_change กลางกะไม่แตะ\n'
+    + '   🔴 ห้ามผูกกับ confirmed_at: วัด 21 วัน ใบแรกของกะห่าง opened_at median 485 นาที\n'
+    + '      ⇒ First จะไปโผล่ตอนงานจบแล้ว กลายเป็นตรวจย้อนหลัง · และ qty_actual สด เชื่อได้แค่ 8/51 ใบ\n');
+});
