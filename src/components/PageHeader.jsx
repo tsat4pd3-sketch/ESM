@@ -102,8 +102,9 @@ function findTabSearch(root) {
   const scope = root?.parentElement;
   if (!scope) return null;
   /* `data-tool-search` (28/11 · คำสั่ง user "ค้นหาไม่ต้องมีในหน้า ใช้ปุ่ม 🔍") = ช่องที่หน้าซ่อนไว้ ให้ปุ่ม 🔍 เป็นทางพิมพ์ทางเดียว ⇒ นับแม้มองไม่เห็น */
-  return [...scope.querySelectorAll(SEARCH_SEL)].find(el => !root.contains(el) && (el.offsetParent !== null || el.hasAttribute('data-tool-search'))
-    && !el.closest('[role="dialog"], .modal, .modal-overlay')) || null;
+  /* 09/12: ช่องที่ซ่อนไว้ให้ 🔍 (`data-tool-search`) มาก่อนเสมอ — รวมช่องในแถบกรองของหัวเพจเอง (`filters=`) · ไม่มี = ช่องแรกที่มองเห็นนอกหัวเพจ */
+  const all = [...scope.querySelectorAll(SEARCH_SEL)].filter(el => !el.closest('[role="dialog"], .modal, .modal-overlay'));
+  return all.find(el => el.hasAttribute('data-tool-search')) || all.find(el => !root.contains(el) && el.offsetParent !== null) || null;
 }
 function pushValue(el, v) {
   const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -140,7 +141,11 @@ function HeaderSearch({ rootRef, tabKey }) {
           <span className="search-ico" aria-hidden="true">🔍</span>
           <input type="search" autoFocus value={q} placeholder={ph} aria-label={ph}
             onChange={e => onChange(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
+            onKeyDown={e => {
+              if (e.key === 'Escape') { setOpen(false); return; }
+              /* 09/12 Enter ส่งต่อให้ช่องเป้าหมาย — ช่องที่รับเครื่องสแกน (ยิงรหัส + Enter) ยังทำงานเมื่อย้ายมาอยู่ 🔍 */
+              if (e.key === 'Enter') { const el = targetRef.current; if (el && el.isConnected) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })); }
+            }}
             style={{ paddingLeft: 30, paddingRight: 28 }} />
           {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => onChange('')}>✕</button> : null}
         </span>
@@ -291,13 +296,13 @@ export default function PageHeader({
      · ลำดับเรียงตาม `TOOL_ORDER` เสมอ ไม่ว่าหน้าส่งมาลำดับไหน (ผู้ใช้จำตำแหน่งได้ — คำสั่ง user) · ไม่ส่ง = ไม่มี */
   const rootRef = useRef(null);
   const ownSearch = !!(tools || []).some(t => t.key === 'search');   // หน้าส่งปุ่มค้นหาเอง = ไม่วาด 🔍 กลางซ้ำ
-  const headerSearch = compactSticky && !filters && !ownSearch ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
+  const headerSearch = compactSticky && !ownSearch ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
   /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
   const pageTools = useContext(PageToolsContext);
   const addToolHost = pageTools?.addHost;
   useEffect(() => (compactSticky && addToolHost ? addToolHost() : undefined), [compactSticky, addToolHost]);
   const addSearchHost = pageTools?.addSearchHost;
-  const hasHeaderSearch = compactSticky && !filters && !ownSearch;
+  const hasHeaderSearch = compactSticky && !ownSearch;   // 09/12 มี `filters=` ก็มี 🔍 (ช่องค้นหาในแถบกรองซ่อนแล้วพิมพ์ผ่าน 🔍 เหมือนกันหมด)
   useEffect(() => (hasHeaderSearch && addSearchHost ? addSearchHost() : undefined), [hasHeaderSearch, addSearchHost]);
   const ownToolKeys = new Set((tools || []).map(t => t.key));
   const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];

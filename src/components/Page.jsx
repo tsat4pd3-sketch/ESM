@@ -65,6 +65,10 @@ function usePageToolsHost() {
   const addSearchHost = useCallback(() => { setSearchHosts(n => n + 1); return () => setSearchHosts(n => Math.max(0, n - 1)); }, []);
   /* 🗂️ 09/12 แท็บชั้นแรกของหน้าขึ้นแถวเดียวกับ Tool Bar (คำสั่ง user "ตามแนะนำ" · UI §6.8.1) — หัวเพจใน hub ที่ส่ง `liftTabs`
      ฝากแท็บไว้ที่นี่ · หัวเพจเดี่ยวที่ไม่มีแถบแท็บของตัวเอง (`addTabHost`) วาดให้ในแถว 2 · ช่องเดียว: ตัวแรกที่ฝากได้ไป ตัวอื่นวาดที่เดิม */
+  /* 🔍 09/12 (user "ย้ายไปค้นหาที่แว่นขยายเหมือนกันหมด และตัดช่องค้นหาออก") — `<SearchInput>` ทุกตัวลงทะเบียนที่นี่ · ตัวแรก = เจ้าของปุ่ม 🔍
+     (ซ่อนตัวเองแล้วให้ 🔍 พิมพ์ลง) · ตัวถัดไปในแท็บเดียวกันยังวาดในหน้า (🔍 พิมพ์ได้ช่องเดียว — ซ่อนหมด = ช่องที่ 2 ค้นไม่ได้) */
+  const [searchBoxes, setSearchBoxes] = useState([]);
+  const addSearchBox = useCallback((id) => { setSearchBoxes(a => (a.includes(id) ? a : [...a, id])); return () => setSearchBoxes(a => a.filter(x => x !== id)); }, []);
   const [hubTabsReg, setHubTabsReg] = useState({});
   const [tabHosts, setTabHosts] = useState(0);
   const setHubTabs = useCallback((id, v) => setHubTabsReg(r => ({ ...r, [id]: v })), []);
@@ -72,8 +76,8 @@ function usePageToolsHost() {
   const addTabHost = useCallback(() => { setTabHosts(n => n + 1); return () => setTabHosts(n => Math.max(0, n - 1)); }, []);
   const hubTabs = useMemo(() => { const k = Object.keys(hubTabsReg)[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
   return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0,
-    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0 }),
-    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts]);
+    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null }),
+    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts, addSearchBox, searchBoxes]);
 }
 
 const WIDTHS = { wide: '', form: ' page-form', narrow: ' page-narrow', full: ' page-full' };

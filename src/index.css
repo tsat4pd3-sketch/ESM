@@ -224,7 +224,9 @@ body.esm-tv-shell .ph-chrome { display: none !important; }
 body.esm-tv-shell .page-content { max-width: none; }
 /* 📺 จอ TV กดไม่ได้ (UI §6.33): แถบกรองของหน้า (<FilterBar> · <TimeRangeBar>) = ช่องเลือกที่ไม่มีใครกด
    ค่าที่เลือกมาจาก /display-rotation และแถบบนของกรอบจอโชว์ไว้แล้ว (barChips) ⇒ ซ่อนทั้งแถบ */
-body.esm-tv-shell .filter-bar { display: none !important; }
+body.esm-tv-shell /* 🔍 09/12 ช่องค้นหาย้ายไปปุ่ม 🔍 ขวาบน ⇒ แถบกรองที่เหลือแต่ช่องซ่อน = ไม่วาดกล่องเปล่า (:has ไม่มีบน Cr94 = เห็นกล่องเปล่า ไม่พัง) */
+.filter-bar:not(:has(> :not([hidden]))) { display: none; }
+.filter-bar { display: none !important; }
 
 /* ─── Splash Screen ──────────────────────────────────────────── */
 #splash {
