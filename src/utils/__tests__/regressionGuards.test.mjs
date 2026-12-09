@@ -14220,6 +14220,23 @@ test('🛡️ mtn-pr-weekly-mirrors-js — ค่าคงที่ในไฟ�
   if (!jsPaths.length) bad.push('อ่าน REPAIR_PATHS ไม่ออก — โครง mtnPurchase.js เปลี่ยน ให้แก้ด่านนี้');
   else if (!same(jsPaths, edgePaths)) bad.push(`NEEDS_PR_PATHS: edge [${edgePaths}] ≠ JS [${jsPaths}]`);
 
+  /* ④ สถานะ "ใบขอซื้อยังเปิดอยู่" ฝั่งอะไหล่ (09/12) — ต้นฉบับ mtnPurchase.PR_OPEN_STATUSES
+     ใช้ตัดสินว่าอะไหล่ที่ติด Min "มีใบขอซื้อคลุมอยู่แล้วหรือยัง" (เดียวกับ openPrQtyByPart) */
+  const jsOpen = arrOf(pur, 'PR_OPEN_STATUSES');
+  const edgeOpen = arrOf(edge, 'PR_OPEN');
+  if (!jsOpen) bad.push('อ่าน PR_OPEN_STATUSES จาก mtnPurchase.js ไม่ได้ — ด่านนี้ตรวจไม่ได้');
+  else if (!same(jsOpen, edgeOpen)) bad.push(`PR_OPEN: edge [${edgeOpen}] ≠ JS [${jsOpen}]`);
+
+  /* ⑤ กฎ "ติด Min" ต้องตรงกับ mtnPurchase.isBelowMin — min ว่าง/≤0 = ไม่ได้ตั้ง ⇒ ไม่นับ
+     🔴 เผลอนับ min ว่างเป็น 0 = อะไหล่ทุกตัวที่ยังไม่ตั้ง Min กลายเป็น "ติด Min" ทั้งคลัง
+        (ของจริง 09/12: ตั้ง Min แค่ 170 จาก 321 ตัว ⇒ สรุปจะเฟ้อเกือบ 2 เท่า) */
+  if (!/min\s*<=\s*0\)\s*return false/.test(pur.slice(pur.indexOf('export function isBelowMin'), pur.indexOf('export function isBelowMin') + 400))) {
+    bad.push('isBelowMin ใน mtnPurchase.js ไม่มีด่าน "min <= 0 = ไม่ได้ตั้ง" แล้ว — สำเนาใน edge ต้องตามไปแก้');
+  }
+  if (!/min\)\s*\|\|\s*min\s*<=\s*0\)\s*continue/.test(edge) && !/!Number\.isFinite\(min\)\s*\|\|\s*min\s*<=\s*0\)\s*continue/.test(edge)) {
+    bad.push('edge ไม่ได้ข้ามอะไหล่ที่ยังไม่ตั้ง Min (min ว่าง/≤0) — สรุปจะเฟ้อ');
+  }
+
   assert.deepEqual(bad, [], '\n\n❌ กฎในไฟล์ edge กับฝั่ง JS ไม่ตรงกัน:\n   ' + bad.join('\n   ') + '\n'
     + '   แก้ค่าคงที่ใน supabase/functions/mtn-pr-weekly/index.ts ให้ตรง **แล้ว deploy ใหม่ด้วย**\n'
     + '   (แก้ไฟล์เฉยๆ ไม่พอ — edge ที่รันอยู่คือตัวที่ deploy ไว้)\n');
