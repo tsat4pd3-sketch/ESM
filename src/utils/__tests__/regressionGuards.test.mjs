@@ -14252,3 +14252,54 @@ test('🛡️ queue-mo-section-falls-back-to-line — ใบ MO ที่ dept_s
     + '   กฎ: ใบที่ชี้หน่วยงานได้จากข้อมูลที่มีอยู่แล้ว ห้ามปล่อยให้ตกจากคิวของทุกคน\n'
     + '   แต่ไลน์นอกทะเบียน = ยังชี้ไม่ได้ ห้ามเดา (จอเขียนบอกจำนวนที่เหลือ)\n');
 });
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ machine-kind-perm-single-entry (2026-12-08 · คำสั่ง user)
+   user: "ประเภทเครื่องจักร ตอนนี้ใครก็เพิ่มได้และกลายเป็นเพิ่มมั่ว · แยก equip ออกจาก machine
+          เฉพาะ admin กับทีมซ่อมบำรุงเท่านั้นที่จะเพิ่มเครื่องจักรของตัวเองได้"
+
+   วัดก่อนแก้ (08/12): `machines:create`/`edit` แจกถึง admin·dept_admin·manager·mtn·supervisor
+     ⇒ หัวหน้าทุกแผนกเพิ่มได้ · `machine_types` 41 แถว มี "QA ตรวจชิ้นงาน" · "Die Change" ·
+       "Tools" · พิมพ์ผิด "Tranformer"/"Tranfer" · sort_order ซ้ำ 3 คู่
+
+   เจ้าของกฎ = `src/utils/equipWriteGate.js` (pure · ห้าม import อะไรเลย)
+   🔴 ด่านนี้ตรวจ 3 อย่าง:
+     ① หน้าทะเบียนเครื่องจักรต้องเรียกของกลาง ห้ามเขียนเงื่อนไข role/ทีมเอง
+     ② ต้องเช็คซ้ำ "ในฟังก์ชันที่เขียน DB จริง" ไม่ใช่แค่ปิดปุ่ม (กฎสิทธิ์ 3 ชั้น)
+     ③ ไฟล์กฎต้องไม่ import อะไร — เผลอ import `mtnTeams.js` = ลาก `supabaseDR` เข้ามา
+        (ผ่าน `pmTeams.js`) ⇒ เทสเรียกตรงไม่ได้ และกฎจะพึ่งเครือข่าย
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ machine-kind-perm-single-entry — สิทธิ์ "เพิ่มเครื่องจักร" อ่านจาก equipWriteGate ที่เดียว', () => {
+  const GATE = 'src/utils/equipWriteGate.js';
+  const gateSrc = readFileSync(join(ROOT, GATE), 'utf8');
+  const bad = [];
+
+  /* ③ ไฟล์กฎต้อง pure */
+  for (const m of stripComments(gateSrc).matchAll(/^\s*import\s[^\n]*/gm)) {
+    bad.push(`${GATE}: ${m[0].trim()} — ไฟล์กฎต้องไม่ import อะไรเลย`);
+  }
+
+  const PAGE = 'src/pages/MachineDatabase.jsx';
+  const pageSrc = stripComments(readFileSync(join(ROOT, PAGE), 'utf8'));
+
+  /* ① ต้อง import ของกลาง */
+  if (!/from\s+'\.\.\/utils\/equipWriteGate'/.test(pageSrc)) {
+    bad.push(`${PAGE}: ไม่ได้ import utils/equipWriteGate`);
+  }
+  /* ① ห้ามเทียบชนิด machine กับ role/ทีม เองในหน้า */
+  if (/equipment_kind[\s\S]{0,120}\brole\s*===/.test(pageSrc) || /\brole\s*===\s*'mtn'/.test(pageSrc)) {
+    bad.push(`${PAGE}: เขียนเงื่อนไข role เรื่องชนิดเครื่องจักรเองในหน้า — ให้เรียก mayWriteMachineKind()`);
+  }
+  /* ② ด่านชั้น 2 ตอนบันทึก — ต้องมี kindNeedsMachinePerm ใน handleSave ก่อนคำสั่งเขียน DB */
+  const save = pageSrc.slice(pageSrc.indexOf('const handleSave = async () =>'));
+  const upto = save.slice(0, save.indexOf("from('machines')"));
+  if (!/kindNeedsMachinePerm\s*\(/.test(upto)) {
+    bad.push(`${PAGE}: handleSave เขียน machines โดยไม่เช็ค kindNeedsMachinePerm() ก่อน — ปิดปุ่มไม่ใช่ด่าน`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านสิทธิ์ "เพิ่มเครื่องจักร" ถูกเลี่ยง:\n   ' + bad.join('\n   ') + '\n'
+    + `   เจ้าของกฎ: ${GATE} (mayWriteMachineKind / mayManageMachineTypes / kindNeedsMachinePerm)\n`
+    + '   คีย์สิทธิ์: machines:kind_machine (seed: admin + mtn · migration 20261208f_..._main.sql)\n'
+    + '   🔴 ด่านนี้อยู่ฝั่งจอเท่านั้น — machines/machine_types อยู่ DR ที่วิ่งด้วย anon\n'
+    + '      (policy จริง = using(true)/check(true) ต่อ public) ⇒ RLS เช็คสิทธิ์ไม่ได้ เป็น known gap\n');
+});
