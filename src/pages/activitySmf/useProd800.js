@@ -2,12 +2,12 @@
    · DR (anon): production_sessions ของไลน์ในช่วง (กะที่ปิดแล้ว/รอปิด) → prod_orders / downtime_logs / defect_logs ผ่าน fetchByIds
    · OEE รายพาร์ท = `computeSessionOee().byProduct` ทีละกะ (ตัวเดียวกับ /oee-analytics — อาร์กิวเมนต์ชุดเดียวกับ `aggregateByProduct`)
    · มาตรฐานเปลี่ยนแม่พิมพ์ = `press_setup_rules` + `die_sets` → `setupMinutes()` (prod800.js)
-   · ช่วงยาวเกิน 31 วัน = ตัดเหลือ 31 วันล่าสุด + เขียนบอก (ต้องคิดทีละกะ · กฎจอซื่อสัตย์ ห้ามตัดเงียบ)
+   · 09/12 ถอดเพดาน 31 วัน — ใช้ช่วงที่ตัวกรองบอกเต็ม (user: ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน · ช้าได้ ห้ามตัด) · กะดึงครบทุกหน้า (fetchAllPages)
    · กะที่ยังเปิด = ไม่อยู่ในรายงาน Production-Summary / Summary Overall (ดูที่ Line Monitor OEE) + เขียนบอกจำนวน · BREAKDOWN รวมกะเปิดด้วย */
 import { useCallback, useState } from 'react';
 import { supabaseDR } from '../../supabaseClient';
 import { SESSION_STATUSES_REAL } from '../../utils/sessionStatus';
-import { fetchByIds } from '../../utils/fetchByIds';
+import { fetchAllPages, fetchByIds } from '../../utils/fetchByIds';
 import { loadBreakPolicies, loadCtKanban, loadCtProducts } from '../../utils/oeeMasters';
 import { loadAffectsLanes } from '../../utils/affectsLanes';
 import { loadLinesRes } from '../../utils/useProductionLines';
@@ -16,9 +16,7 @@ import { computeSessionOee, QBIN_EMBED } from '../../utils/oee';
 import { resolveSetupRule } from '../../utils/pressSetup';
 import { useLiveBoard } from '../../utils/useLiveBoard';
 import { useLatestRequest } from '../../utils/useLatestRequest';
-import { breakdownRows, clampRange, dieChangeRows, MAX_DAYS, summaryRows, timeSummary } from './prod800.js';
-
-export { MAX_DAYS };
+import { breakdownRows, dieChangeRows, sortRange, summaryRows, timeSummary } from './prod800.js';
 
 const SESS_COLS = 'id, line_name, work_date, shift, status, start_time, end_time, shift_min, ct_snapshot, break_snapshot, close_input_snapshot';
 const DT_COLS = 'id, session_id, started_at, ended_at, duration_min, machine_no, mat_no, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss)';
@@ -35,15 +33,15 @@ export default function useProd800({ lineName, from, to }) {
     if (!lineName) { setGot({ key: k, error: 'จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค' }); return; }
     const live = begin();
     const nowMs = Date.now();
-    const rg = clampRange(from, to);
+    const rg = sortRange(from, to);
     const notes = [];
-    if (rg.cut) notes.push(`ช่วงยาวเกิน ${MAX_DAYS} วัน — แสดง ${rg.from} ถึง ${rg.to}`);
-    const { data: sess, error: e1 } = await supabaseDR.from('production_sessions').select(SESS_COLS)
+    const sessR = await fetchAllPages(() => supabaseDR.from('production_sessions').select(SESS_COLS)
       .eq('line_name', lineName).gte('work_date', rg.from).lte('work_date', rg.to)
-      .in('status', SESSION_STATUSES_REAL).order('work_date').order('id');
+      .in('status', SESSION_STATUSES_REAL), { orderBy: ['work_date', 'id'], maxPages: 1000 });
     if (!live()) return;
-    if (e1) { setGot({ key: k, error: `โหลดกะผลิตไม่ได้: ${e1.message}` }); return; }
-    const all = sess || [];
+    if (sessR.error) { setGot({ key: k, error: `โหลดกะผลิตไม่ได้: ${sessR.error}` }); return; }
+    if (sessR.truncated) notes.push('กะผลิตเยอะเกินเพดาน — โหลดไม่ครบ');
+    const all = sessR.rows;
     const openN = all.filter(s => s.status === 'open').length;
     /* 08/12 user ตัดคำเตือน "กะที่ยังเปิด…" ออก — รายงานนับเฉพาะกะที่ปิดแล้ว (กะสดดูที่ Line Monitor OEE) · openN ยังส่งออกไปให้จออ่านได้ */
     const sessions = all.filter(s => s.status !== 'open');
@@ -104,8 +102,15 @@ export default function useProd800({ lineName, from, to }) {
     const sessById = new Map(all.map(s => [s.id, s]));
     const closedIds = new Set(sessions.map(s => s.id));
     const breakdown = breakdownRows({ downtimes: dtR.rows, sessById, products, nowMs });
+    /* 09/12 Summary Overall: ตารางสาเหตุ (loss) ต้องนับ "ชุดกะเดียวกับ" ตารางเวลา = กะที่คิด OEE ได้ (ปิดแล้ว + มีใบผลิต)
+       เดิมตารางเวลานับเฉพาะกะมีใบผลิต แต่ตาราง loss นับทุกกะที่ปิด ⇒ ตัวกรองเดียวกันได้ 2 ชุดข้อมูล
+       ใบ downtime ของกะที่ปิดแต่ไม่มีใบผลิต/คิดไม่ได้ = ไม่นับ + ส่งจำนวนออกไปให้จอเขียนบอก (ดูครบที่ BREAKDOWN) */
+    const oeeIds = new Set(results.map(r => r.session.id));
+    const breakdownOee = breakdown.filter(r => oeeIds.has(r.sessionId));
+    const skipped = breakdown.filter(r => closedIds.has(r.sessionId) && !oeeIds.has(r.sessionId));
+    const dtSkipped = { n: skipped.length, min: Math.round(skipped.reduce((a, r) => a + (r.min || 0), 0)) };
     setGot({ key: k, range: rg, rows: summaryRows(results, products), unknownQty, dies, rule, notes, sessionsN: sessions.length, openN, nowMs,
-      breakdown, breakdownClosed: breakdown.filter(r => closedIds.has(r.sessionId)), time: timeSummary(results) });
+      breakdown, breakdownOee, dtSkipped, time: timeSummary(results) });
   }, [lineName, from, to, begin]);
 
   useLiveBoard(load, { tables: ['production_sessions', 'prod_orders', 'downtime_logs', 'defect_logs'], topic: 'smf-prod800' });

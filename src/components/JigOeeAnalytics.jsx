@@ -81,10 +81,12 @@ function ShiftView({ sp, setParam }) {
     const id = ++trReq.current;
     if (!jigKey) { setTrend(null); return; }
     const [sid, tag] = jigKey.split('|');
-    const from = addDaysStr(wd, -7);
+    /* 🔴 09/12 — เดิมโหลด 8 วัน (wd-7 … wd = 16 กะ) แล้ว `.slice(0, 14)` ⇒ 2 กะของวันเก่าสุดหายเงียบ
+       (โหลดมาแล้วทิ้ง) · ⇒ โหลด 7 วันพอดี (14 กะ) แล้วโชว์ทั้งหมดที่โหลด ไม่ตัดเอง */
+    const from = addDaysStr(wd, -6);
     const r = await loadJigReport({ fromDate: from, toDate: wd });
     if (id !== trReq.current) return;
-    setTrend(r.rows.filter(x => x.sourceId === sid && x.tag === tag).slice(0, 14));
+    setTrend(r.rows.filter(x => x.sourceId === sid && x.tag === tag));
   }, [jigKey, wd]);
   usePolling(loadTrend, RATE.BOARD);
 
@@ -181,11 +183,12 @@ function ReportView({ setSp }) {
     if (overSec > 0) p.push({ key: 'break_over', state: 'break_over', min: overSec / 60, n: rows.filter(r => r.oee.loss?.breakOver > 0).length });
     return p.sort((a, b) => b.min - a.min);
   }, [data, pick, rows]);
+  /* 🔴 ตาราง "เทียบเครื่อง" ต้องทำตามชิปจิ๊กที่เลือกเหมือนก้อนอื่นของแท็บ (09/12 · เดิมใช้ data.rows ทุกจิ๊กเสมอ) */
   const byJig = useMemo(() => {
     const m = new Map();
-    for (const r of data?.rows || []) { const k = `${r.sourceId}|${r.tag}`; if (!m.has(k)) m.set(k, { j: r, rows: [] }); m.get(k).rows.push(r); }
+    for (const r of rows) { const k = `${r.sourceId}|${r.tag}`; if (!m.has(k)) m.set(k, { j: r, rows: [] }); m.get(k).rows.push(r); }
     return [...m.values()].map(x => ({ j: x.j, c: combineJigRows(x.rows) }));
-  }, [data]);
+  }, [rows]);
   const daily = useMemo(() => dailyCapacityRows(rows), [rows]);
   /* 🔎 กดแท่ง Pareto ⇒ รายครั้ง + ผูก ESM (ชุดเหตุการณ์เดียวกับที่นับในแท่ง) */
   const [drill, setDrill] = useState(null);

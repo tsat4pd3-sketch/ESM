@@ -6,7 +6,7 @@
    ⚠️ egress: เลือกคอลัมน์ · ช่วงหยุดดึงเฉพาะกรอบที่ถาม · ชิ้นดึงรายชั่วโมงผ่าน RPC · ย้อนหลังหลายกะใช้ rpc rollup */
 import { supabaseDR } from '../supabaseClient';
 import { fetchAllRows } from '../utils/fetchAllRows';
-import { fetchByIds } from '../utils/fetchByIds';
+import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { loadMachinesMaster } from '../utils/useMachines';
 import { loadCtProducts, loadCtKanban, loadBreakPolicies } from '../utils/oeeMasters';
 import { buildCtMap, defectQty, defectQtyAll, QBIN_EMBED, breakIntervalsIn } from '../utils/oee';
@@ -209,9 +209,17 @@ export async function loadJigReport({ lineNames = null, fromDate, toDate, nowMs 
   const fromMs = Date.parse(`${fromDate}T08:00:00+07:00`);
   const toMs = Math.min(Date.parse(`${toDate}T08:00:00+07:00`) + 24 * 3600000, nowMs);
   const srcIds = [...new Set(jigs.map(j => j.sourceId))];
+  /* 🔴 RPC ที่คืนเป็นชุดแถวโดนเพดาน PostgREST 1,000 แถว/คิวรีเหมือนตาราง (09/12)
+     รายชั่วโมง = 1 แถว/จิ๊ก/ชม. ⇒ ต้นทาง 1 ตัวที่มีจิ๊ก 1 ตัว ชนเพดานที่ ~41 วัน (1000 ÷ 24) แล้ว **ชม.ใหม่สุดหายเงียบ**
+     (RPC เรียง hour_at เก่า→ใหม่) ⇒ กะท้ายๆ ของช่วงไม่มีชิ้น/OEE · ช่วงหยุดรายกะก็โตตามจำนวนกะ×สถานะเหมือนกัน
+     ⇒ ดึงทุกหน้าด้วย `fetchAllPages` เรียงตามคีย์ group by ของ RPC (คีย์ไม่ซ้ำ ⇒ แบ่งหน้าไม่หล่น/ไม่ซ้ำ) */
+  const rpcAll = (fn, sid, orderBy) => fetchAllPages(
+    () => supabaseDR.rpc(fn, { p_source: sid, p_from: new Date(fromMs).toISOString(), p_to: new Date(toMs).toISOString() }),
+    { orderBy, maxPages: 1000 },
+  ).then(r => ({ sid, data: r.rows, error: r.error || (r.truncated ? 'truncated' : null) }));
   const [facts, hrs, od, ct, bk] = await Promise.all([
-    Promise.all(srcIds.map(sid => supabaseDR.rpc('fn_machine_shift_facts', { p_source: sid, p_from: new Date(fromMs).toISOString(), p_to: new Date(toMs).toISOString() }).then(r => ({ sid, ...r })))),
-    Promise.all(srcIds.map(sid => supabaseDR.rpc('fn_machine_counter_hourly', { p_source: sid, p_from: new Date(fromMs).toISOString(), p_to: new Date(toMs).toISOString() }).then(r => ({ sid, ...r })))),
+    Promise.all(srcIds.map(sid => rpcAll('fn_machine_shift_facts', sid, ['work_date', 'shift', 'machine_tag', 'state', 'is_minor']))),
+    Promise.all(srcIds.map(sid => rpcAll('fn_machine_counter_hourly', sid, ['hour_at', 'machine_tag']))),
     loadOrdersAndNg(jigs, { fromDate, toDate }),
     loadCtMapSafe(),
     loadBreakContext(srcIds),

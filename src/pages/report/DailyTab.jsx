@@ -1,6 +1,7 @@
 /* 📋 แท็บ `DailyTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
-import { useContext, useState, useEffect, useMemo } from 'react';
+import { useContext, useState, useEffect, useMemo, useRef } from 'react';
+import { logSectionOf, logTeamOf, logLineIdOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้ (`select('*')` ได้คอลัมน์ตรึงมาแล้ว)
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
@@ -18,7 +19,7 @@ import { urlPick } from '../../utils/urlInit';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, EmptyRow, Loader, SHIFT_SEG_ALL, StatusBadge, Thumb, downloadCSV, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
+import { CsvBtn, EmptyRow, Loader, SHIFT_SEG_ALL, StatusBadge, Thumb, downloadCSV, fetchAllRows, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
 
 export function DailyTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -61,18 +62,22 @@ export function DailyTab() {
 
   const dayTypeLabel = calLoaded ? DAY_TYPE_META[getDayType(date)].label : '';
 
+  const loadReq = useRef(0);   // stale guard — เปลี่ยนวัน/กะเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
   const load = async () => {
+    const rid = ++loadReq.current;
     setLoading(true);
-    const { data } = await supabase
+    /* 09/12 — แบ่งหน้า (เดิมคิวรีเดียว = เพดาน 1,000 แถวตัดเงียบ) · order unique (updated_at + id) ให้หน้าไม่สลับ */
+    const data = await fetchAllRows(() => supabase
       .from('daily_production_logs')
       .select('*, employees(name, employee_id_code, image_url, department, team, section, line_id)')
-      .eq('work_date', date).eq('is_present', true).order('updated_at');
+      .eq('work_date', date).eq('is_present', true).order('updated_at').order('id'), 1000, 10000000);
+    if (rid !== loadReq.current) return;
 
-    // filter by shift: use shift column if present, fallback to employee.team
-    const filtered = (data || []).filter(l => {
+    // filter by shift: use shift column if present, fallback to ทีม ณ วันนั้น (ตรึงบนแถว)
+    const filtered = (data || []).map(l => ({ ...l, _team: logTeamOf(l), _section: logSectionOf(l), _lineId: logLineIdOf(l) })).filter(l => {
       if (shift === 'all') return true;
       const s = l.shift;
-      const team = l.employees?.team;
+      const team = l._team;
       if (s) return s === shift;
       // fallback แถว legacy ที่ไม่มี shift: Team C = กะเช้าตลอด (ห้ามโผล่กะดึก) · A/B ไม่รู้รอบหมุนจริง
       // จึงแสดงทั้งสองกะ (คนไม่มี team เช่นกัน) — ดีกว่าเดาผิดครึ่งสัปดาห์
@@ -80,9 +85,7 @@ export function DailyTab() {
       if (shift === 'night') return team !== 'C';
       return true;
     });
-    // mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope (CLAUDE.md "Section/Line/Team Scoping")
-    const scoped = filtered.filter(l => scope.empOk(l.employees));   // 🔭 ของกลาง (hook ด้านบน)
-    setLogs(scoped);
+    setLogs(filtered);
     setLoading(false);
   };
 
@@ -93,16 +96,21 @@ export function DailyTab() {
     return scope.sectionsIn(all);
   }, [lines, orgSectionList, scope]);
 
+  /* 📸 09/12 — ส่วนงาน/ไลน์/ทีม = สังกัด ณ วันนั้น (checkinUnit) ตรงกับแท็บสรุปช่วงเวลา · แผนก (`department`)
+     ไม่มีค่าตรึงบนแถว ⇒ ยังอ่านทะเบียนวันนี้
+     mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope — ย้ายมาคิดที่นี่
+     (เดิมคิดตอนโหลด ⇒ ทะเบียนไลน์โหลดเสร็จทีหลังก็ไม่คิดใหม่) */
   const filteredLogs = useMemo(() => logs.filter(l => {
-    if (dailySection && l.employees?.section !== dailySection) return false;
+    if (!scope.empOk({ line_id: l._lineId, section: l._section })) return false;   // 🔭 ของกลาง (hook ด้านบน)
+    if (dailySection && l._section !== dailySection) return false;
     if (dailyDept && l.employees?.department !== dailyDept) return false;
     if (dailyLine) {
       const lineObj = lines.find(ln => String(ln.id) === String(dailyLine));
-      if (lineObj && String(l.employees?.line_id) !== String(lineObj.id)) return false;
+      if (lineObj && String(l._lineId) !== String(lineObj.id)) return false;
     }
-    if (dailyTeam && l.employees?.team !== dailyTeam) return false;
+    if (dailyTeam && l._team !== dailyTeam) return false;
     return true;
-  }), [logs, dailySection, dailyDept, dailyLine, dailyTeam, lines]);
+  }), [logs, scope, dailySection, dailyDept, dailyLine, dailyTeam, lines]);
 
   const handlePrintDaily = () => {
     const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -111,7 +119,7 @@ export function DailyTab() {
       <td style="border:1px solid #ccc;padding:3px 6px">${l.employees?.employee_id_code || ''}</td>
       <td style="border:1px solid #ccc;padding:3px 6px">${l.employees?.name || ''}</td>
       <td style="border:1px solid #ccc;padding:3px 6px">${l.employees?.department || ''}</td>
-      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${l.employees?.team || ''}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${l._team || ''}</td>
       <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${l.is_present ? '✓' : '✗'}</td>
       <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${l.has_helmet ? '✓' : '✗'}</td>
       <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${l.has_boots ? '✓' : '✗'}</td>
@@ -175,7 +183,7 @@ table{border-collapse:collapse;width:100%}
           `daily_${date}_${shift}.csv`,
           ['วันที่', 'ประเภทวัน', trI18n("กะ"), 'รหัสพนักงาน', 'ชื่อ', trI18n("แผนก"), 'ทีม', 'หมวก', 'รองเท้า', 'ถุงมือ', 'OT'],
           // fallback กะจาก team: C = กะเช้าตลอด · A/B หมุนกะ ไม่รู้รอบจริง = เว้นว่าง (เดิมเดา A=เช้า B=ดึกตายตัว — ผิดครึ่งสัปดาห์)
-          filteredLogs.map(l => [date, trI18n(DAY_TYPE_META[getDayType(date)]?.label) || '', l.shift || (l.employees?.team === 'C' ? 'day' : ''), l.employees?.employee_id_code, l.employees?.name, l.employees?.department || '', l.employees?.team || '', l.has_helmet ? '✓' : '✗', l.has_boots ? '✓' : '✗', l.has_gloves ? '✓' : '✗', l.has_ot ? '✓' : ''])
+          filteredLogs.map(l => [date, trI18n(DAY_TYPE_META[getDayType(date)]?.label) || '', l.shift || (l._team === 'C' ? 'day' : ''), l.employees?.employee_id_code, l.employees?.name, l.employees?.department || '', l._team || '', l.has_helmet ? '✓' : '✗', l.has_boots ? '✓' : '✗', l.has_gloves ? '✓' : '✗', l.has_ot ? '✓' : ''])
         )} />
       </FilterBar>
       {loading ? <Loader /> : (

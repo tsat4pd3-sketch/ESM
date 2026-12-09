@@ -7,7 +7,7 @@ import { techRepairMin } from '../utils/mtnVendor';
 import TimeRangeBar from './TimeRangeBar';
 import { ALL } from '../utils/filterLabels';
 import useTimeRange from '../utils/useTimeRange';
-import { rangeDays } from '../utils/timeRange';
+import { rangeDays, addDays } from '../utils/timeRange';
 import { urlParam } from '../utils/urlInit';
 import { tr as trI18n } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
@@ -56,8 +56,10 @@ export default function MtnKpiPanel({ orders = [], scopeLines = null, lineObjs =
   const rows = useMemo(() => {
     /* 🔴 ต้องยึด "ช่วงที่เลือกจริง" ไม่ใช่ "N วันนับถอยจากตอนนี้" — ไม่งั้นพอเลือกช่วงในอดีต
        จำนวนวันถูกแต่หน้าต่างเวลาผิด (ยังลากถึงวันนี้เสมอ) = ตัวเลขไม่ตรงกับที่จอบอก */
-    const since = new Date(`${tr.from}T00:00:00`);
-    const until = new Date(`${tr.to}T00:00:00`); until.setDate(until.getDate() + 1);
+    /* 🔴 ขอบ = **วันทำงาน** (08:00 ไทย → 08:00 ไทยของวันถัดจาก `to`) ชุดเดียวกับที่หน้าแม่ (QC7) ดึงใบมา (09/12)
+       เดิมตัดเที่ยงคืนเครื่อง ⇒ ใบกะดึกหลังเที่ยงคืนของวันสุดท้ายหลุดจากการ์ด ทั้งที่กราฟ QC7 นับ */
+    const since = new Date(`${tr.from}T08:00:00+07:00`);
+    const until = new Date(`${addDays(tr.to, 1)}T08:00:00+07:00`);
     // กางครอบครัวไลน์เหมือนลิสต์หลัก — เลือกไลน์แม่ต้องนับใบของไลน์ลูกด้วย (fam ว่าง = ถอยไปเทียบตรงตัว)
     const fam = line ? new Set(getLineFamilyNames(lineObjs, line)) : null;
     const inLine = (o) => !line || (fam?.size ? fam.has(o.line_name) : o.line_name === line);

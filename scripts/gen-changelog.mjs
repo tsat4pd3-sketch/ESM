@@ -23,9 +23,13 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = join(ROOT, 'public', 'changelog.json');
 /** ของใหม่น้อยกว่าของเดิมเกินเกณฑ์นี้ = สงสัยว่า clone ตื้น ⇒ ไม่เขียนทับ */
 const SHRINK_GUARD = 0.9;
-/** เพดานจำนวนรายการในไฟล์ — กันไฟล์โตไม่จำกัดเมื่อประวัติยาวขึ้นเรื่อยๆ
-    ตัดแล้ว **ต้องติดธง `truncated` ให้จอเขียนบอก** ห้ามตัดเงียบ (ปัจจุบันยังไม่ถึงเพดาน) */
-const MAX = 1500;
+/** 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): **เลิกตัดจำนวนรายการ**
+    — เดิมตัดที่ 1,500 commit ⇒ จอเลือก "ทั้งหมด"/ช่วง 60–120 วัน เห็นแค่ตั้งแต่ 17/10 (ป้ายเตือนก็ไม่พอ)
+    ทั้งประวัติ 09/12 = 4,216 commit ≈ 817 KB (gzip ≈ 220 KB) · โต ~700 commit/เดือน ≈ 135 KB/เดือน
+    ⇒ ไม่ตัด แต่ **เตือนใน log build** เมื่อไฟล์เกิน `SIZE_WARN` ให้คนตัดสินใจย่อรูปแบบไฟล์ (ห้ามกลับไปตัดรายการ)
+    `truncated` ยังอยู่ในไฟล์ (= false เสมอ) เพื่อให้จอเดิมอ่านได้ */
+const MAX = Infinity;
+const SIZE_WARN = 3 * 1024 * 1024;
 const SEP = '\u001f';            // ตัวคั่นฟิลด์ที่ไม่มีทางอยู่ในข้อความ commit
 
 const warn = (m) => console.warn(`[changelog] ⚠️  ${m}`);
@@ -86,6 +90,7 @@ function main() {
   const json = JSON.stringify(data);
   const same = existsSync(OUT) && readFileSync(OUT, 'utf8') === json;
   if (!same) writeFileSync(OUT, json);
+  if (Buffer.byteLength(json) > SIZE_WARN) warn(`ไฟล์ใหญ่ ${(Buffer.byteLength(json) / 1048576).toFixed(1)} MB — ควรย่อรูปแบบไฟล์ (ห้ามตัดรายการ)`);
   console.log(`[changelog] ${kept.length} commit · ${data.from} → ${data.to}`
     + `${truncated ? ` (ตัดจาก ${commits.length} · เก่าสุดใน git ${data.oldestInGit})` : ''}`
     + `${same ? ' (ไม่เปลี่ยน)' : ''} · ${(json.length / 1024).toFixed(0)} KB`);

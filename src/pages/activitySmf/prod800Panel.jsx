@@ -15,9 +15,9 @@ import { axisTick, tooltipProps } from '../../utils/chartAxis';
 import { chartAnim } from '../../utils/motion';
 import { csvText, downloadCsvDoc } from '../../utils/csvDoc';
 import { loadDocForms } from '../../utils/docForms';
-import useProd800, { MAX_DAYS } from './useProd800';
+import useProd800 from './useProd800';
 import { useSmfExport, useSmfQuery } from './smfTools';
-import { dieChangeSummary, filterRows, LOSS_TABS, lossTabCounts, lossTables, stdNote, summaryTotals, typeChips } from './prod800.js';
+import { dieChangeSummary, filterRows, LOSS_TABS, lossRowsInWindows, lossTabCounts, lossTables, stdNote, summaryTotals, timeFromRows, typeChips } from './prod800.js';
 import { pctTone } from './stdOee.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -45,7 +45,7 @@ function useRange() {
 export function RangeControls() {
   const rg = useRange();
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }} title={`${tr('สูงสุด')} ${MAX_DAYS} ${tr('วัน')}`}>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('Start date')}</span>
       <input type="date" value={rg.from} max={rg.to} onChange={e => rg.setFrom(e.target.value)} aria-label={tr('วันเริ่ม')} style={inp} />
       <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('End date')}</span>
@@ -389,13 +389,15 @@ export function SummaryOverallPanel({ site }) {
   const rg = useRange();
   const d = useProd800({ lineName: site.line_name, from: rg.from, to: rg.to });
   const q = useSmfQuery();   // 🔍 ปุ่มมาตรฐานบนหัวเพจ (08/12)
-  const src = useMemo(() => {
-    const s = String(q || '').trim().toUpperCase();
-    const list = d?.breakdownClosed || [];
-    return s ? list.filter(r => String(r.mat || '').toUpperCase().includes(s) || String(r.pNo || '').toUpperCase().includes(s)) : list;
-  }, [d, q]);
+  /* 09/12 ช่องค้นต้องกรอง "ทุกก้อน" ของหน้านี้ด้วยชุดเดียวกัน (user: ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน)
+     ค้นแล้ว = แถว Production-Summary ที่เจอ (filterRows ตัวเดียวกับหน้า Production-Summary)
+       → แถบ/ตารางเวลา = ผลรวมช่วงเวลาของพาร์ทที่เจอ · ตารางสาเหตุ = ใบ downtime ที่คาบช่วงเวลาเดียวกัน
+     ไม่ค้น = ทั้งไลน์ (กะที่คิด OEE ได้ชุดเดียวกันทั้ง 2 ก้อน — useProd800) */
+  const qOn = !!String(q || '').trim();
+  const hitRows = useMemo(() => (qOn ? filterRows(d?.rows || [], q) : null), [d, q, qOn]);
+  const src = useMemo(() => (hitRows ? lossRowsInWindows(d?.breakdownOee || [], hitRows) : d?.breakdownOee || []), [d, hitRows]);
   const lt = useMemo(() => lossTables(src), [src]);
-  const t = d?.time;
+  const t = useMemo(() => (hitRows ? timeFromRows(hitRows) : d?.time), [d, hitRows]);
   const bar = t && t.availMin > 0 ? [
     { k: 'run', label: 'เวลาที่ทำงานจริง (Operation Time)', v: t.runMin, c: 'var(--green)' },
     { k: 'plan', label: 'เวลาสูญเสียในแผน (Plan Loss Time)', v: t.planLossMin, c: 'var(--amber)' },
@@ -448,7 +450,9 @@ export function SummaryOverallPanel({ site }) {
           <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6 }}>
             {tr('ตารางสาเหตุ = นาทีเต็มของใบ downtime (เครื่องหยุดกี่นาที) · MTTR = นาที ÷ ครั้ง · ตารางเวลาในการทำงาน = ฐานเวลา OEE ของกะที่ปิดแล้ว')} ({t?.shifts || 0} {tr('กะ')})
             {' — '}{tr('หักช่วงพักไม่ซ้ำ จึงไม่เท่ากับผลรวมตารางสาเหตุ')}
-            {q && ` · ${tr('ค้น SAP No กรองเฉพาะตารางสาเหตุ (ตารางเวลาเป็นภาพรวมไลน์)')}`}
+            {d.dtSkipped?.n > 0 && ` · ${tr('ไม่นับ downtime ของกะที่ไม่มีใบผลิต')} ${d.dtSkipped.n} ${tr('ใบ')} (${fmt(d.dtSkipped.min)} ${tr('นาที')}) ${tr('— ดูครบที่ BREAKDOWN')}`}
+            {qOn && ` · ${tr('ค้นพาร์ท: ทุกตารางนับเฉพาะช่วงเวลาที่พาร์ทที่ค้นเจอเดิน (downtime ทุกใบที่คาบช่วงนั้น)')}`}
+            {qOn && t?.overlap && ` · ${tr('มีช่วงที่เดินพร้อมพาร์ทอื่น — นาทีช่วงคาบถูกนับให้ทุกพาร์ท')}`}
           </div>
         </>
       )}

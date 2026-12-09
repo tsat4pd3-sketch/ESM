@@ -20,6 +20,8 @@ import TimeRangeBar from './TimeRangeBar';
 import SearchInput from './SearchInput';
 import { ALL } from '../utils/filterLabels';
 import useTimeRange from '../utils/useTimeRange';
+import { fetchAllPages } from '../utils/fetchByIds';
+import { addDaysStr } from '../utils/workDate';
 
 import { tr as trI18n } from '../utils/i18n';
 const card = {
@@ -38,8 +40,6 @@ const chip = (on, color) => ({
 });
 const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const pad2 = (n) => String(n).padStart(2, '0');
-const dstr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
 /* คีย์/ป้ายรายวัน — ใช้เวลาท้องถิ่น ห้าม toISOString (กฎเหล็ก Date/Time ใน CLAUDE.md) */
 const dayKeyOf = (v) => {
   const d = new Date(v);
@@ -77,19 +77,25 @@ export default function OrderIntakeLog({ shipToMap, custLabel }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    // ขอบบนเป็นวันถัดไปตอนเที่ยงคืน เพื่อให้รวมทั้งวันของ `to` (uploaded_at เป็น timestamptz)
-    const lo = `${from}T00:00:00`;
-    const hiD = new Date(`${to}T00:00:00`); hiD.setDate(hiD.getDate() + 1);
-    const hi = `${dstr(hiD)}T00:00:00`;
+    /* ขอบวัน = เที่ยงคืน **เวลาไทย** (`+07:00`) — กลุ่มบนจอจัดตาม "วันที่อัพเข้าระบบ" ตามปฏิทินไทย
+       🔴 09/12: เดิมส่ง `${from}T00:00:00` ไม่มี offset ⇒ ฐานอ่านเป็น UTC = ขอบเลื่อนไป 07:00 ไทย
+          (ใบที่อัพ 00:00–06:59 ของวันแรกหลุด · ของ 00:00–06:59 วันถัดจาก `to` ติดมา)
+       ขอบบน = เที่ยงคืนของวันถัดจาก `to` (`uploaded_at` เป็น timestamptz) */
+    const lo = `${from}T00:00:00+07:00`;
+    const hi = `${addDaysStr(to, 1)}T00:00:00+07:00`;
+    /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิม `.limit(500)` ต่อแหล่ง
+       แล้วเอาไปรวมยอด/ชิปสรุป ⇒ ช่วงยาวยอดหายเงียบ · ดึงครบทุกหน้า (ยอมช้า) */
+    const all = (run) => fetchAllPages(run, { maxPages: 1000 })
+      .then(({ rows: data, error, truncated }) => ({ data, error: error ? { message: error } : (truncated ? { message: trI18n('ข้อมูลเกินเพดานการดึง — แสดงไม่ครบ') } : null) }));
     const [pull, edi, man] = await Promise.all([
-      supabaseDR.from('customer_pull_batches').select('*')
-        .gte('uploaded_at', lo).lt('uploaded_at', hi).order('uploaded_at', { ascending: false }).limit(500),
-      supabaseDR.from('demand_upload_batches').select('*')
-        .gte('uploaded_at', lo).lt('uploaded_at', hi).order('uploaded_at', { ascending: false }).limit(500),
-      supabaseDR.from('customer_shipping_orders')
+      all(() => supabaseDR.from('customer_pull_batches').select('*')
+        .gte('uploaded_at', lo).lt('uploaded_at', hi).order('uploaded_at', { ascending: false })),
+      all(() => supabaseDR.from('demand_upload_batches').select('*')
+        .gte('uploaded_at', lo).lt('uploaded_at', hi).order('uploaded_at', { ascending: false })),
+      all(() => supabaseDR.from('customer_shipping_orders')
         .select('id, customer, mat_no, customer_part_no, part_name, qty, due_date, ship_time, status, created_at, created_by_name')
         .eq('source', 'manual').gte('created_at', lo).lt('created_at', hi)
-        .order('created_at', { ascending: false }).limit(500),
+        .order('created_at', { ascending: false })),
     ]);
     // ⚠️ ห้ามกลืน error — บอกทีละแหล่งว่าอันไหนหาย (ตารางใหม่ยังไม่ apply = 42P01 · คอลัมน์ = 42703)
     const e = [];
@@ -98,10 +104,10 @@ export default function OrderIntakeLog({ shipToMap, custLabel }) {
     let manRows = man.data;
     if (man.error) {
       // ยังไม่มีคอลัมน์ created_by_name → ถอยไปดึงแบบเดิม (log ยังใช้ได้ แค่ไม่รู้ว่าใครคีย์)
-      const retry = await supabaseDR.from('customer_shipping_orders')
+      const retry = await all(() => supabaseDR.from('customer_shipping_orders')
         .select('id, customer, mat_no, customer_part_no, part_name, qty, due_date, ship_time, status, created_at')
         .eq('source', 'manual').gte('created_at', lo).lt('created_at', hi)
-        .order('created_at', { ascending: false }).limit(500);
+        .order('created_at', { ascending: false }));
       manRows = retry.data;
       if (retry.error) e.push(`${trI18n("คีย์มือ")}: ${retry.error.message}`);
       else e.push('คีย์มือ: ยังไม่ได้ apply migration — ไม่รู้ว่าใครเป็นคนคีย์ (ใบใหม่จะเก็บชื่อให้เอง)');

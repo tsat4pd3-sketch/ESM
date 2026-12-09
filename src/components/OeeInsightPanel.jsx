@@ -4,7 +4,8 @@ import { supabase, supabaseDR } from '../supabaseClient';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import LineSelect from './LineSelect';
 import { ALL } from '../utils/filterLabels';
-import { wavg, wLoad, buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES, dtCategoryOf } from '../utils/oee';
+import { wavg, wLoad, buildCtMap, groupLean, dtMinBySession, SIX_BIG_LOSSES, EIGHT_WASTES, dtCategoryOf, defectQtyAll } from '../utils/oee';
+import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import TimeRangeBar from './TimeRangeBar';
@@ -25,10 +26,19 @@ const dateStrAdd = (s, n) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/* ไลน์ที่เลือก + ไลน์ลูกทุกชั้น (สายล่างเท่านั้น) — ไม่รู้ผัง = ชื่อตรงตัว */
+const lineWithDescendants = (lines, name) => {
+  const out = [name], seen = new Set(out);
+  for (let i = 0; i < out.length; i++) {
+    for (const l of lines) {
+      if (l.parent_line_name === out[i] && !seen.has(l.name)) { seen.add(l.name); out.push(l.name); }
+    }
+  }
+  return out;
+};
 const DOW_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
 const DOW_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dowName = (i) => (getLang() === 'th' ? DOW_TH : DOW_EN)[i];
-const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 // เฉลี่ย OEE/A/P ข้ามกะ ต้องถ่วงด้วยเวลารับภาระ (กฎ OEE · util กลาง oeeAvg.js) — เดิม avg() ธรรมดา
 // ทำให้ insight อ้างตัวเลข "เฉลี่ยกะเช้า vs ดึก" ไม่ตรงกับ KPI ในหน้าเดียวกัน (แก้ 2026-08-05)
 const avgW = (ss, pick, plannedOf) => {
@@ -75,8 +85,11 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
        จำนวนวันถูกแต่หน้าต่างเวลาผิด (ยังลากถึงวันนี้เสมอ) = ตัวเลขไม่ตรงกับที่จอบอก */
       const to = tr.to;
       const from = tr.from;
-      const lineNames = selLine ? [selLine] : lines.map(l => l.name);
-      if (!lineNames.length) { setInsights([]); setLoading(false); return; }
+      /* 🔴 09/12 — เลือกไลน์แม่ต้องกางไลน์ลูกด้วย (สายล่างเท่านั้น ไม่ลากไลน์แม่/พี่น้อง) · เดิม `[selLine]`
+         ⇒ ได้แค่แถวของไลน์แม่ ซึ่งมักไม่มีกะเลย (กะเปิดที่ไลน์ลูก) แล้วแผงขึ้น "ข้อมูลไม่พอ"
+         · หน้า /oee-analytics ส่ง `lines` ที่ตัดตามขอบเขตของหน้ามาแล้ว (line='') ⇒ ใช้ชุดนั้นตรงๆ */
+      const lineNames = selLine ? lineWithDescendants(lines || [], selLine) : lines.map(l => l.name);
+      if (!lineNames.length) { setInsights([]); setLean(null); setMeta({ from, to, nSess: 0 }); setLoading(false); return; }
 
       /* 🔴 2 บั๊กซ้อนกัน (audit เพดาน 1,000 แถว · 11/11/26):
          ① ไม่แบ่งหน้า — กะปิดแล้ว 30 วัน = 968 แถว · 60 วัน = 1,406 ⇒ ชนเพดานทันทีที่กดย้อนหลัง
@@ -123,7 +136,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       const ctOf = (mat) => ctMapAll[mat] || 0;
       const prodNameOf = (mat) => kstd?.find(k => k.mat_no === mat)?.dr_products?.name || mat;
 
-      // ── ข้อมูลคนขาดจากฝั่ง Main (เช็คชื่อ) — ผูก line ผ่าน employees.line_id ──
+      // ── ข้อมูลคนขาดจากฝั่ง Main (เช็คชื่อ) — ผูกไลน์ด้วย "สังกัด ณ วันเช็คชื่อ" (`logLineIdOf` · checkinUnit.js) ──
       const lineIds = lines.filter(l => lineNames.includes(l.name)).map(l => l.id);
       let absentByDate = {}; // work_date -> จำนวนคนขาด (ของไลน์ใน scope)
       let absentOk = true;   // โหลดไม่ครบ = ห้ามสรุปว่า "คนขาดไม่กระทบ" (แผงนี้พูดแทนความเงียบไม่ได้)
@@ -133,18 +146,25 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
          (ค) ไม่แบ่งหน้า — ฐานจริง 90 วันมีแถวคนขาด **2,469 แถว** → ได้ 1,000
          (ง) ห่อ try/catch ที่จับอะไรไม่ได้ (supabase-js คืน {error} ไม่ throw) → พังแล้วเงียบสนิท
          ⇒ Insight #5 "คนขาด ↔ OEE" ไม่ขึ้น หรือขึ้นค่าต่างที่ผิด ทั้งที่แผงนี้มีไว้ชี้เป้าให้ไปแก้ */
-      {
-        const { data: emps, error: eEmp } = await supabase.from('employees')
-          .select('id, line_id').in('line_id', lineIds).eq('is_active', true);
-        if (eEmp) absentOk = false;
-        const empIds = (emps || []).map(e => e.id);
-        if (empIds.length) {
-          const r = await fetchByIds(empIds, (c) => supabase.from('daily_production_logs')
-            .select('id, work_date, employee_id, is_present').gte('work_date', from).lte('work_date', to)
-            .eq('is_present', false).in('employee_id', c));
-          if (r.error || r.truncated) absentOk = false;
-          r.rows.forEach(l => { absentByDate[l.work_date] = (absentByDate[l.work_date] || 0) + 1; });
-        }
+      /* 🔴 09/12 — เดิมหาคนจาก `employees.line_id` **ของวันนี้** (+ `is_active`) แล้วค่อยดึงแถวขาด
+         ⇒ คนที่ย้ายไลน์/ลาออกระหว่างช่วง ถูกนับผิดไลน์ (ขาดของเดือนก่อนย้ายตามคนไปไลน์ใหม่) · คนที่ออกไปแล้วหายจากวันที่เคยขาด
+         ⇒ ดึงแถวขาดในช่วงที่ "สังกัด ณ วันนั้น" อาจเป็นไลน์ในขอบเขต (ค่าที่ตรึง ∈ ไลน์ · หรือยังไม่ตรึง = ถอยไปทะเบียนสด)
+            แล้วตัดสินรายแถวด้วย `logLineIdOf()` ที่เดียว · แบ่งหน้าครบ (ห้ามตัด) */
+      if (lineIds.length) {
+        const idSet = new Set(lineIds.map(Number));
+        const r = await fetchAllPages(
+          () => supabase.from('daily_production_logs')
+            .select(`id, work_date, employee_id, is_present, ${CHECKIN_UNIT_COLS}, employees(line_id)`)
+            .gte('work_date', from).lte('work_date', to).eq('is_present', false)
+            .or(`emp_line_id.in.(${lineIds.join(',')}),emp_line_id.is.null`),
+          { orderBy: ['work_date', 'id'], maxPages: 1000 },
+        );
+        if (r.error || r.truncated) absentOk = false;
+        r.rows.forEach(l => {
+          const lid = logLineIdOf(l);
+          if (lid == null || !idSet.has(lid)) return;
+          absentByDate[l.work_date] = (absentByDate[l.work_date] || 0) + 1;
+        });
       }
       if (!absentOk) absentByDate = null;   // null = "ไม่รู้" ≠ "ไม่มีคนขาด" (ห้ามยุบเป็น {})
 
@@ -174,8 +194,10 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       sess.forEach(s => {
         const target = Number(s.target_qty) || 0;
         const actual = s.qty_ok ?? s.actual_qty ?? 0;
-        const sDts = (dts || []).filter(d => d.session_id === s.id && dtCategoryOf(d) !== 'planned');
-        const unplMin = sDts.reduce((a, d) => a + (Number(d.duration_min) || 0), 0);
+        /* 🔴 09/12 — นาทีหยุดนอกแผนที่ใช้แปลงเป็น "ชิ้นที่หาย" = ฐานเวลาเดียวกับ %A (`dtMinBySession`):
+           ตัดช่วงที่ทับเวลาพัก · หารเลนไลน์เครื่องขนาน · ส่วนเกินเพดานของ DT ในแผนนับเป็นนอกแผน
+           (เดิมรวม `duration_min` ดิบ ⇒ นาทีเกินจริง/ชิ้นที่โทษ downtime สูงกว่าแท็บอื่น) */
+        const unplMin = dtEffBy[s.id]?.unplanned || 0;
         dtMinUnpl += unplMin;
         if (target > 0 && actual < target) {
           nMiss += 1;
@@ -183,8 +205,9 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
           const ct = ctSess(s.id);
           if (ct > 0) dtPieces += Math.min(target - actual, (unplMin * 60) / ct);
           // NG ยึด defect_logs (คอลัมน์ session ไม่น่าเชื่อถือ — CLAUDE.md) ให้ตรงกับ insight ข้อ NG กระจุกประเภท
+          // ชิ้นที่ไม่ใช่ของดี (NG + สงสัย) = `defectQtyAll` ของกลาง — ชุดเดียวกับพาเรโต/รายการ
           ngPieces += (defs || []).filter(d => d.session_id === s.id)
-            .reduce((a, d) => a + (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0), 0);
+            .reduce((a, d) => a + defectQtyAll(d), 0);
         }
       });
       if (shortfall > 0) {
@@ -237,20 +260,22 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
           out.push({
             sev: Math.abs(gap) >= 10 ? 'high' : 'med', icon: worse === 'night' ? '🌙' : '☀️',
             title: `${trI18n("กะ")}${worse === 'night' ? trI18n('ดึก') : trI18n('เช้า')} OEE ${trI18n("ต่ำกว่าอีกกะเฉลี่ย")} ${Math.abs(gap).toFixed(1)} ${trI18n("จุด")}`,
-            detail: `${trI18n("เฉลี่ยกะเช้า")} ${avg(dayO).toFixed(1)} vs ${trI18n("กะดึก")} ${avg(nightO).toFixed(1)} (${dayO.length}/${nightO.length} ${trI18n("กะ) — ตัวต่างหลักคือ")} ${cause} · ${trI18n("ลองดูกำลังคน/การส่งมอบงานข้ามกะของกะ")}${worse === 'night' ? trI18n('ดึก') : trI18n('เช้า')} (${wSess.length} ${trI18n("กะ")})`,
+            /* 🔴 09/12 — ตัวเลขในบรรทัดนี้ต้องเป็นค่าเฉลี่ยถ่วงชุดเดียวกับหัวการ์ด (Σ÷Σ ด้วยเวลารับภาระ)
+               เดิม `avg()` ธรรมดา ⇒ 2 เลขในบรรทัดนี้ลบกันไม่เท่าส่วนต่างบนหัวการ์ด */
+            detail: `${trI18n("เฉลี่ยกะเช้า")} ${avgW(daySess, s => s.oee, plannedMinOf).toFixed(1)} vs ${trI18n("กะดึก")} ${avgW(nightSess, s => s.oee, plannedMinOf).toFixed(1)} (${dayO.length}/${nightO.length} ${trI18n("กะ) — ตัวต่างหลักคือ")} ${cause} · ${trI18n("ลองดูกำลังคน/การส่งมอบงานข้ามกะของกะ")}${worse === 'night' ? trI18n('ดึก') : trI18n('เช้า')} (${wSess.length} ${trI18n("กะ")})`,
             impact: Math.abs(gap) * 10,
           });
         }
       }
 
       /* ═ 4. วันไหนของสัปดาห์ Downtime หนักสุด ═ */
+      /* 🔴 09/12 — นาทีนอกแผนต่อกะจาก `dtMinBySession` (ฐานเดียวกับข้อ 1 และหัวแผง) ไม่ใช่ `duration_min` ดิบ */
       const dowMin = {};
-      (dts || []).forEach(d => {
-        if (dtCategoryOf(d) === 'planned') return;
-        const s = sessById[d.session_id];
-        if (!s) return;
+      sess.forEach(s => {
+        const m = dtEffBy[s.id]?.unplanned || 0;
+        if (!m) return;
         const dow = new Date(`${s.work_date}T00:00:00`).getDay();
-        (dowMin[dow] ||= []).push(Number(d.duration_min) || 0);
+        (dowMin[dow] ||= []).push(m);
       });
       const dowAvg = Object.entries(dowMin).map(([dow, arr]) => ({ dow: +dow, total: arr.reduce((a, v) => a + v, 0), n: new Set(sess.filter(s => new Date(`${s.work_date}T00:00:00`).getDay() === +dow).map(x => x.work_date)).size }))
         .filter(x => x.n >= 2).map(x => ({ ...x, perDay: x.total / x.n }));
@@ -300,15 +325,15 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
         const mats = [...new Set((orders || []).filter(o => o.session_id === s.id).map(o => o.mat_no))];
         if (mats.length !== 1) return; // เอาเฉพาะกะ product เดียว ชี้ตัวได้ชัด
         const pn = prodNameOf(mats[0]);
-        const c = slowByProd.get(pn) || { n: 0, ps: [] };
-        c.n += 1; c.ps.push(Number(s.oee_p));
+        const c = slowByProd.get(pn) || { n: 0, ss: [] };
+        c.n += 1; c.ss.push(s);
         slowByProd.set(pn, c);
       });
       [...slowByProd.entries()].filter(([, c]) => c.n >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, 2).forEach(([pn, c]) => {
         out.push({
           sev: 'med', icon: '🐢',
           title: `"${pn}" ${trI18n("วิ่งช้ากว่า CT มาตรฐานซ้ำๆ")}`,
-          detail: `P ${trI18n("ต่ำกว่า 75% ถึง")} ${c.n} ${trI18n("กะ (เฉลี่ย")} P ${avg(c.ps).toFixed(1)}) — ${trI18n("ถ้าหน้างานเร็วสุดได้เท่านี้จริง CT ใน Product Master อาจตั้งไว้เร็วเกิน หรือมี micro-stop ที่ไม่ได้บันทึก")}`,
+          detail: `P ${trI18n("ต่ำกว่า 75% ถึง")} ${c.n} ${trI18n("กะ (เฉลี่ย")} P ${avgW(c.ss, x => x.oee_p, plannedMinOf).toFixed(1)}) — ${trI18n("ถ้าหน้างานเร็วสุดได้เท่านี้จริง CT ใน Product Master อาจตั้งไว้เร็วเกิน หรือมี micro-stop ที่ไม่ได้บันทึก")}`,
           impact: c.n * 20,
         });
       });
@@ -318,7 +343,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
       (defs || []).forEach(d => {
         const k = d.dr_defect_types?.name_th || 'ไม่ระบุ';
         const c = ngByType.get(k) || { qty: 0, sids: new Set() };
-        c.qty += (d.qty_ng || 0) + (d.qty_suspect || 0); c.sids.add(d.session_id);
+        c.qty += defectQtyAll(d); c.sids.add(d.session_id);
         ngByType.set(k, c);
       });
       const ngTotal = [...ngByType.values()].reduce((a, c) => a + c.qty, 0);

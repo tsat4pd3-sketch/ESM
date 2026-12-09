@@ -64,8 +64,10 @@ export function QualityDashboard() {
   const [sessions, setSessions] = useState([]);
   const [orders, setOrders] = useState([]);            // prod_orders ในช่วง (ต่อ product)
   const [defects, setDefects] = useState([]);
-  const [ncrOpen, setNcrOpen] = useState(0);
-  const [capaOverdue, setCapaOverdue] = useState(0);
+  /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — เดิมการ์ด NCR/CAPA นับทั้งหมดไม่สนช่วง/ไลน์
+     ⇒ เก็บแถว (ไม่ใช่ตัวเลข) แล้วกรองไลน์ฝั่งจอ — `null` = โหลดไม่ได้ (การ์ดขึ้น —) */
+  const [ncrRows, setNcrRows] = useState([]);
+  const [capaRows, setCapaRows] = useState([]);
   /* ⚠️ คิวรีส่วนไหนล้ม/ไม่ครบ ต้องเขียนบนจอ — ห้ามโชว์ 0 เหมือน "ไม่มีของเสีย" (QC 05/10 · กฎความซื่อสัตย์ของจอ) */
   const [loadErr, setLoadErr] = useState([]);
 
@@ -134,15 +136,26 @@ export function QualityDashboard() {
       ]);
       const oo = ooRes.rows, dd = ddRes.rows;
       // นับ NCR ค้างให้ตรงกับ scope ของ leader (ตัวเลข KPI จะได้ตรงกับรายการในแท็บ NCR)
-      let ncrCountQ = supabase.from('qa_ncr').select('id', { count: 'exact', head: true }).not('status', 'in', QA_DONE_IN);
-      // 🔴 ใบไม่ระบุไลน์ต้องนับด้วย — ตรงกับรายการในแท็บ NCR (IN ไม่จับ NULL)
-      if (scopedLineNames) ncrCountQ = ncrCountQ.or(`line_name.is.null,line_name.in.(${scopedLineNames.map(n => `"${n.replace(/"/g, '\\"')}"`).join(',')})`);
-      const [{ count: nOpen, error: ncrErr }, { data: capas, error: capaErr }] = await Promise.all([
-        ncrCountQ,
+      /* 09/12 — ตามช่วงของแถบ: NCR = "วันที่พบ" (`report_date`) อยู่ในช่วง และยังไม่ปิด ณ ตอนนี้
+                 CAPA = "ครบกำหนด" (`due_date`) อยู่ในช่วง และเลยกำหนดแล้วยังไม่ปิด
+         ไลน์ = กรองฝั่งจอตามตัวเลือกไลน์ (useMemo ด้านล่าง) · พาร์ท = ใบไม่ได้ผูก MAT ⇒ ไม่กรอง + เขียนบนจอ */
+      const ncrQ = () => {
+        let q = supabase.from('qa_ncr').select('id, line_name, report_date').not('status', 'in', QA_DONE_IN)
+          .gte('report_date', from).lte('report_date', to);
+        // 🔴 ใบไม่ระบุไลน์ต้องนับด้วย — ตรงกับรายการในแท็บ NCR (IN ไม่จับ NULL)
+        if (scopedLineNames) q = q.or(`line_name.is.null,line_name.in.(${scopedLineNames.map(n => `"${n.replace(/"/g, '\\"')}"`).join(',')})`);
+        return q;
+      };
+      const [ncrPage, capaPage] = await Promise.all([
+        fetchAllPages(ncrQ, { maxPages: 1000 }),
         /* 🔴 ต้องกรองขอบเขตเหมือน NCR (เดิมนับทั้งโรงงาน = KPI ไม่ตรงรายการ) · ยกเลิก = ไม่ค้าง (qaDocStatus)
            ไลน์ของใบ = ของใบเอง → ถอยไปไลน์ของ NCR (เหมือน capaLineOf) · ไม่รู้ไลน์ = นับไว้ (ห้ามซ่อนใบเก่าที่ไม่ผูกไลน์) */
-        supabase.from('qa_capa').select('id, due_date, status, line_name, qa_ncr(line_name)').not('status', 'in', QA_DONE_IN),
+        fetchAllPages(() => supabase.from('qa_capa').select('id, due_date, status, line_name, qa_ncr(line_name)').not('status', 'in', QA_DONE_IN)
+          .gte('due_date', from).lte('due_date', to), { maxPages: 1000 }),
       ]);
+      const ncrErr = ncrPage.error ? { message: ncrPage.error } : (ncrPage.truncated ? { message: trI18n('โหลดไม่ครบ') } : null);
+      const capaErr = capaPage.error ? { message: capaPage.error } : (capaPage.truncated ? { message: trI18n('โหลดไม่ครบ') } : null);
+      const capas = capaPage.rows;
       if (!alive) return;
       const errs = [];
       if (ssErr) errs.push(`${trI18n("กะผลิต")}: ${ssErr.message}`);
@@ -155,17 +168,25 @@ export function QualityDashboard() {
       setSessions(ss || []);
       setOrders(oo || []);
       setDefects(dd || []);
-      setNcrOpen(ncrErr ? null : (nOpen || 0));
+      setNcrRows(ncrErr ? null : ncrPage.rows);
       const today = getWorkDate();
       const inScope = (c) => {
         const ln = c.line_name || c.qa_ncr?.line_name;
         return !scopedLineNames || !ln || scopedLineNames.includes(ln);
       };
-      setCapaOverdue(capaErr ? null : (capas || []).filter(c => inScope(c) && c.due_date && c.due_date < today).length);
+      setCapaRows(capaErr ? null : (capas || []).filter(c => inScope(c) && c.due_date && c.due_date < today));
       setLoading(false);
     })();
     return () => { alive = false; };
   }, [from, to, scopedLineNames]);
+
+  /* การ์ด NCR/CAPA ตามตัวเลือกไลน์ — เลือกไลน์แล้ว ใบที่ไม่ระบุไลน์/ไลน์อื่น ไม่ใช่ของไลน์นี้ */
+  const capaLine = (c) => c.line_name || c.qa_ncr?.line_name || '';
+  const ncrOpen = ncrRows == null ? null
+    : (lineFilter ? ncrRows.filter(n => n.line_name === lineFilter) : ncrRows).length;
+  const capaOverdue = capaRows == null ? null
+    : (lineFilter ? capaRows.filter(c => capaLine(c) === lineFilter) : capaRows).length;
+  const noPartNote = productFilter ? ` · ${trI18n('ไม่กรองตามชิ้นงาน (ใบไม่ได้ผูก MAT)')}` : '';
 
   const stat = useMemo(() => {
     const byDate = new Map(), byLine = new Map(), byType = new Map();
@@ -323,9 +344,9 @@ export function QualityDashboard() {
             : statusColor(stat.ftt >= 99 ? 'good' : stat.ftt >= 97 ? 'warn' : 'bad')}
           sub={`${trI18n('ผ่านรอบแรก ÷ ยอดผลิต')} · ${trI18n('เกณฑ์จอนี้: เขียว ≥ 99% · เหลือง ≥ 97%')}`} />
         <KpiCard label={trI18n('NCR เปิดค้าง')} value={ncrOpen} unit={trI18n("ใบ")}
-          color={statusColor(toneOf({ value: ncrOpen, zeroIsGood: true, over: 'warn' }))} sub={trI18n('ยังไม่ปิดรายการ')} />
+          color={statusColor(toneOf({ value: ncrOpen, zeroIsGood: true, over: 'warn' }))} sub={`${trI18n('พบในช่วงที่เลือก · ยังไม่ปิด')}${noPartNote}`} />
         <KpiCard label={trI18n('CAPA เกินกำหนด')} value={capaOverdue} unit={trI18n("ใบ")}
-          color={statusColor(toneOf({ value: capaOverdue, zeroIsGood: true }))} sub={trI18n('เลย due date')} />
+          color={statusColor(toneOf({ value: capaOverdue, zeroIsGood: true }))} sub={`${trI18n('ครบกำหนดในช่วงที่เลือก · เลยแล้วยังไม่ปิด')}${noPartNote}`} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 14 }}>

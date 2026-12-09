@@ -1,7 +1,7 @@
 /* 📑 Smart Factory → จุด OEE → Production-Summary / Dies Change Time Standard — กฎล้วน (06/12) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { breakdownRows, clampRange, dieChangeRows, lossTabCounts, lossTables, timeSummary, typeChips, dieChangeSummary, dieOfMat, filterRows, stdNote, summaryRows, summaryTotals } from '../prod800.js';
+import { breakdownRows, sortRange, dieChangeRows, lossRowsInWindows, timeFromRows, lossTabCounts, lossTables, timeSummary, typeChips, dieChangeSummary, dieOfMat, filterRows, stdNote, summaryRows, summaryTotals } from '../prod800.js';
 
 const T = (hm, d = '2026-12-05') => new Date(`${d}T${hm}:00`).getTime();
 const iso = (ms) => new Date(ms).toISOString();
@@ -85,9 +85,34 @@ test('dieChangeSummary: เทียบเฉพาะครั้งที่�
   assert.deepEqual(s, { n: 3, known: 2, over: 1, avgActual: 19, noMat: 1 });
 });
 
-test('clampRange: เกิน 31 วัน = ตัดเหลือ 31 วันล่าสุด · กลับด้านได้', () => {
-  assert.deepEqual(clampRange('2026-10-01', '2026-12-05'), { from: '2026-11-05', to: '2026-12-05', cut: true });
-  assert.deepEqual(clampRange('2026-12-05', '2026-12-01'), { from: '2026-12-01', to: '2026-12-05', cut: false });
+test('sortRange: ไม่ตัดช่วง (09/12 ถอดเพดาน 31 วัน) · กลับด้านได้', () => {
+  assert.deepEqual(sortRange('2026-06-01', '2026-12-05'), { from: '2026-06-01', to: '2026-12-05' });
+  assert.deepEqual(sortRange('2026-12-05', '2026-12-01'), { from: '2026-12-01', to: '2026-12-05' });
+});
+
+test('timeFromRows: ค้นพาร์ท = ผลรวมช่วงของแถวที่เจอ · พัก = null · นับกะไม่ซ้ำ · overlap ส่งต่อ', () => {
+  const rows = [
+    { sessionId: 1, totalMin: 200, plannedLossMin: 30, unplannedLossMin: 20, runMin: 150, overlap: false },
+    { sessionId: 1, totalMin: 100, plannedLossMin: 10, unplannedLossMin: 5, runMin: 85, overlap: true },
+    { sessionId: 2, totalMin: 60, plannedLossMin: 0, unplannedLossMin: 0, runMin: 60, overlap: false },
+  ];
+  const t = timeFromRows(rows);
+  assert.deepEqual(t, { availMin: 360, planLossMin: 40, breakMin: null, lossMin: 25, runMin: 295, shifts: 2, overlap: true });
+  assert.equal(t.runMin + t.planLossMin + t.lossMin, t.availMin);   // แถบเวลาปิดยอดเต็มช่วง
+});
+
+test('lossRowsInWindows: ใบ downtime ที่คาบช่วงพาร์ทในกะเดียวกันเท่านั้น (รวมใบไม่ระบุพาร์ท)', () => {
+  const M = 60000;
+  const rows = [{ sessionId: 1, start: 100 * M, end: 200 * M }];
+  const loss = [
+    { key: 'a', sessionId: 1, at: 150 * M, min: 10, mat: null },      // ใน + ไม่ระบุพาร์ท → นับ
+    { key: 'b', sessionId: 1, at: 90 * M, min: 20, mat: 'X' },       // คาบหัวช่วง → นับ
+    { key: 'c', sessionId: 1, at: 200 * M, min: 5, mat: 'A' },       // เริ่มตอนจบช่วงพอดี → ไม่นับ
+    { key: 'd', sessionId: 2, at: 150 * M, min: 5, mat: 'A' },       // คนละกะ → ไม่นับ
+    { key: 'e', sessionId: 1, at: null, min: 5 },                    // ไม่มีเวลา → ไม่นับ
+  ];
+  assert.deepEqual(lossRowsInWindows(loss, rows).map(r => r.key), ['a', 'b']);
+  assert.deepEqual(lossRowsInWindows(loss, []), []);
 });
 
 const dt = (id, at, min, name, loss, cat = 'unplanned', extra = {}) => ({ id, session_id: 1, started_at: at ? iso(T(at)) : null, duration_min: min,

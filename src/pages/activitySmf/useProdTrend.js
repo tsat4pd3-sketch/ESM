@@ -20,7 +20,7 @@ export default function useProdTrend(lineName, from, to) {
     if (!lineName) { setSt({ key: k, error: 'จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค' }); return () => { alive = false; }; }
     (async () => {
       const sess = await fetchAllPages(() => supabaseDR.from('production_sessions').select(SESS_COLS)
-        .eq('line_name', lineName).in('status', SESSION_STATUSES_REAL).gte('work_date', from).lte('work_date', to), { orderBy: 'id' });
+        .eq('line_name', lineName).in('status', SESSION_STATUSES_REAL).gte('work_date', from).lte('work_date', to), { orderBy: 'id', maxPages: 1000 });
       if (!alive) return;
       if (sess.error) { setSt({ key: k, error: `โหลดกะผลิตไม่ได้: ${sess.error}` }); return; }
       const notes = [];

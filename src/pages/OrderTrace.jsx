@@ -26,6 +26,7 @@ import { julianLabel, parseJulianTerm, toJulian } from '../utils/julianDate';
 import TimeRangeBar from '../components/TimeRangeBar';
 import ScanModal from '../components/ScanModal';
 import useTimeRange from '../utils/useTimeRange';
+import { fetchAllPages } from '../utils/fetchByIds';
 import { urlBool } from '../utils/urlInit';
 
 import NoticeBar from '../components/NoticeBar';
@@ -50,6 +51,8 @@ const STATUS_META = {
   imported: { label: 'ถูกยกไปกะถัดไป', color: 'var(--muted)' },
 };
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 16px' };
+/** ตารางผลค้นหาวาดทีละกี่ใบ (ยอดสรุปคิดจากทุกใบ) — ห้ามตัดเงียบ ต้องมี "แสดง X จาก Y" + ปุ่มดูเพิ่ม */
+const TABLE_ROWS = 300;
 /* ผลตรวจ PM/AM — นิยาม/กฎ "ห้ามเทียบด้วย regex" อยู่ที่ `src/utils/inspectionStatus.js` ที่เดียว */
 const inspVerdict = raw => {
   const m = inspMeta(raw);
@@ -129,10 +132,14 @@ export default function OrderTrace() {
   /* สรุปภาพรวมของ "ใบที่ค้นเจอ" — ให้เห็นข้อมูลก่อนคลิกเลือกใบ
      หมายเหตุ: เป็นผลรวมของรายการที่แสดง (list sum) ไม่ใช่ยอดผลิตภาพใหญ่ของโรงงาน
      จึงบวกตรงๆ ต่อใบ (ไม่ใช้ pairAwareTotal ซึ่งใช้กับจอสรุปยอดรวมภาพใหญ่) */
+  /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): ขา Julian ตั้งใจค้นข้ามช่วงวัน (เลขบนชิ้นงาน
+     มักเก่ากว่าช่วง) ⇒ ใบของวัน Julian ที่อยู่ **นอกช่วงที่เลือก** ยังโชว์ในตาราง แต่ **ห้ามรวมเข้ายอดสรุป**
+     ที่อยู่ใต้ตัวกรองช่วงวัน — นับแยกเป็น `outside` แล้วเขียนบนจอ */
   const sum = useMemo(() => {
-    const s = { count: results.length, target: 0, produced: 0, ng: 0, openCount: 0, lines: [], mats: [], days: [], capped: results.length >= 300 };
+    const inWin = results.filter(o => { const d = o.production_sessions?.work_date; return d && d >= from && d <= to; });
+    const s = { count: inWin.length, outside: results.length - inWin.length, target: 0, produced: 0, ng: 0, openCount: 0, lines: [], mats: [], days: [] };
     const lineSet = new Set(), matSet = new Set(), daySet = new Set();
-    results.forEach(o => {
+    inWin.forEach(o => {
       s.target += Number(o.qty_target ?? o.qty) || 0;
       s.produced += Number(o.status === 'confirmed' ? (o.qty_ok ?? o.qty) : o.qty_actual) || 0;
       s.ng += (Number(o.qty_ng) || 0) + (Number(o.qty_suspect) || 0);
@@ -144,7 +151,10 @@ export default function OrderTrace() {
     });
     s.lines = [...lineSet].sort(lineNameCompare); s.mats = [...matSet].sort(); s.days = [...daySet].sort();
     return s;
-  }, [results]);
+  }, [results, from, to]);
+  /* ตารางวาดทีละชุด (ยอดสรุปคิดจากทุกใบแล้ว) — ห้ามตัดเงียบ: เขียน "แสดง X จาก Y" + ปุ่มดูเพิ่ม */
+  const [rowCap, setRowCap] = useState(TABLE_ROWS);
+  useEffect(() => { setRowCap(TABLE_ROWS); }, [results]);
 
   /* ── ค้นหาใบผลิต (สแกน/พิมพ์ prod_no หรือ MAT/ชื่อชิ้นงาน) ──
      สอบกลับ = ทวนสอบย้อนหลัง "ของที่ออกจากไลน์ไปแล้ว" → default ตัดใบที่ยังผลิตอยู่ (status open) ออก
@@ -160,27 +170,34 @@ export default function OrderTrace() {
           (แถบใต้ช่องค้นหาบอกไว้แล้วว่าไม่สนช่วงวัน) */
     const j = julOf(q);
     const run = async (allowOpen) => {
-      let query = supabaseDR.from('prod_orders').select(ORDER_COLS)
-        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to)
-        .order('opened_at', { ascending: false }).limit(300);
-      if (!allowOpen) query = query.neq('status', 'open');
-      // ห่อค่าด้วย orIlike — คำค้นที่มี , ( ) (ชื่อชิ้นงาน "BRKT (RH), LOWER") เคยทำคิวรีล้ม (QC 05/10)
-      if (q) query = query.or(orIlike(['prod_no', 'mat_no', 'part_name'], q));
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []).filter(o => inScope(o.production_sessions?.line_name));
+      /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิม `.limit(300)` **ก่อน** กรองขอบเขต
+         ⇒ ยอดสรุปคิดจาก 300 ใบแรก · ผู้ใช้ที่ถูก scope ได้ต่ำกว่า 300 หลังกรอง ป้าย "ชนเพดาน" เลยไม่ขึ้น
+         ดึงครบทุกหน้า (ยอมช้า) แล้วค่อยกรองขอบเขต — ตารางแบ่งแสดงทีละชุดเองข้างล่าง */
+      const { rows: data, error } = await fetchAllPages(() => {
+        let query = supabaseDR.from('prod_orders').select(ORDER_COLS)
+          .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to)
+          .order('opened_at', { ascending: false });
+        if (!allowOpen) query = query.neq('status', 'open');
+        // ห่อค่าด้วย orIlike — คำค้นที่มี , ( ) (ชื่อชิ้นงาน "BRKT (RH), LOWER") เคยทำคิวรีล้ม (QC 05/10)
+        if (q) query = query.or(orIlike(['prod_no', 'mat_no', 'part_name'], q));
+        return query;
+      }, { maxPages: 1000 });
+      if (error) throw new Error(error);
+      return data.filter(o => inScope(o.production_sessions?.line_name));
     };
     const runJulian = async (allowOpen) => {
       if (!j) return [];
-      let query = supabaseDR.from('prod_orders').select(ORDER_COLS)
-        .eq('production_sessions.work_date', j.date)
-        .order('opened_at', { ascending: false }).limit(300);
-      // ตัวอักษรท้ายเลข = กะ (A กลางวัน / B กลางคืน) — ระบุมาก็แคบให้ตรงกะเลย
-      if (j.shift) query = query.eq('production_sessions.shift', j.shift);
-      if (!allowOpen) query = query.neq('status', 'open');
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []).filter(o => inScope(o.production_sessions?.line_name));
+      const { rows: data, error } = await fetchAllPages(() => {
+        let query = supabaseDR.from('prod_orders').select(ORDER_COLS)
+          .eq('production_sessions.work_date', j.date)
+          .order('opened_at', { ascending: false });
+        // ตัวอักษรท้ายเลข = กะ (A กลางวัน / B กลางคืน) — ระบุมาก็แคบให้ตรงกะเลย
+        if (j.shift) query = query.eq('production_sessions.shift', j.shift);
+        if (!allowOpen) query = query.neq('status', 'open');
+        return query;
+      }, { maxPages: 1000 });
+      if (error) throw new Error(error);
+      return data.filter(o => inScope(o.production_sessions?.line_name));
     };
     // ใบของวัน Julian ขึ้นก่อน (คนพิมพ์เลขนั้นมาเพราะอยากได้วันนั้น) แล้วค่อยต่อด้วยใบที่ชื่อ/เลขตรงคำค้น
     const both = async (allowOpen) => {
@@ -1120,12 +1137,12 @@ export default function OrderTrace() {
                 </div>
               ))}
               <div style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)', textAlign: 'right' }}>
-                {trI18n("รวมจาก")} {sum.count} {trI18n('ใบที่แสดง')}<br />👆 {trI18n("คลิกแถวเพื่อดูสอบกลับเต็ม")}
+                {trI18n("รวมจาก")} {sum.count} {trI18n('ใบในช่วงวันที่เลือก')}<br />👆 {trI18n("คลิกแถวเพื่อดูสอบกลับเต็ม")}
               </div>
             </div>
-            {sum.capped && (
+            {sum.outside > 0 && (
               <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--amber)' }}>
-                ⚠️ {trI18n("แสดง 300 ใบแรกเท่านั้น (มีมากกว่านี้) — แคบช่วงวันหรือระบุ MAT/PROD.NO ให้เจาะจงขึ้นเพื่อดูครบ")}
+                ℹ️ {trI18n("ใบจากเลข Julian ที่อยู่นอกช่วงวันที่เลือกอีก")} {sum.outside.toLocaleString()} {trI18n("ใบ — แสดงในตารางแต่ไม่รวมในยอดข้างบน")}
               </div>
             )}
           </div>
@@ -1138,7 +1155,7 @@ export default function OrderTrace() {
                 <th style={{ textAlign: 'right' }}>NG</th><th style={{ textAlign: 'right' }}>{trI18n('OEE กะ')}</th><th>{trI18n('ผู้เปิด / ปิด')}</th><th>{trI18n('สถานะ')}</th>
               </tr></thead>
               <tbody>
-                {results.map(o => {
+                {results.slice(0, rowCap).map(o => {
                   const s = o.production_sessions || {};
                   const tgt = Number(o.qty_target ?? o.qty) || 0;
                   const made = Number(o.status === 'confirmed' ? (o.qty_ok ?? o.qty) : o.qty_actual) || 0;
@@ -1188,6 +1205,15 @@ export default function OrderTrace() {
                 })}
               </tbody>
             </table>
+            {results.length > rowCap && (
+              <div style={{ padding: 10, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>
+                {trI18n('แสดง')} {rowCap.toLocaleString()} {trI18n('จาก')} {results.length.toLocaleString()} {trI18n('ใบ')}{' '}
+                <button onClick={() => setRowCap(c => c + TABLE_ROWS)}
+                  style={{ marginLeft: 6, padding: '3px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+                  {trI18n('แสดงเพิ่ม')}
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

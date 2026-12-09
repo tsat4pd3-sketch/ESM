@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { dayKeys, monthKeys, keyFn, oeeByPart, lossStack } from '../prodTrend.js';
 import { lineBuckets } from '../oeeLine.js';
 
-test('dayKeys รวมปลาย · กลับด้านได้ · ตัดเกิน 62 วัน', () => {
+test('dayKeys รวมปลาย · กลับด้านได้ · ไม่ตัดช่วง (09/12 ถอดเพดาน 62 วัน)', () => {
   assert.deepEqual(dayKeys('2026-12-01', '2026-12-03').keys, ['2026-12-01', '2026-12-02', '2026-12-03']);
   assert.deepEqual(dayKeys('2026-12-03', '2026-12-01').keys.length, 3);
   const r = dayKeys('2026-01-01', '2026-12-31');
-  assert.equal(r.cut, true); assert.equal(r.keys.length, 62); assert.equal(r.to, '2026-12-31');
+  assert.equal(r.keys.length, 365); assert.equal(r.from, '2026-01-01'); assert.equal(r.to, '2026-12-31');
 });
 
 test('monthKeys + keyFn', () => {

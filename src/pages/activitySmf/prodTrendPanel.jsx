@@ -21,7 +21,7 @@ import useProd800 from './useProd800';
 import { lineBuckets } from './oeeLine.js';
 import { LOSS_TABS } from './prod800.js';
 import useLineDays from './useLineDays';
-import { DAY_MAX, dayKeys, keyFn, lossStack, METRICS, monthKeys, oeeByPart, PERIODS } from './prodTrend.js';
+import { dayKeys, keyFn, lossStack, METRICS, monthKeys, oeeByPart, PERIODS } from './prodTrend.js';
 import { pctTone } from './stdOee.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -99,7 +99,7 @@ const pctCell = (k) => (r) => <span style={{ fontWeight: 700, color: toneVar(pct
 export default function ProdTrendPanel({ site }) {
   const p = useTrendParams();
   const per = p.per;
-  const rg = per === 'month' ? { from: `${p.y}-01-01`, to: `${p.y}-12-31`, keys: monthKeys(p.y), cut: false } : dayKeys(p.from, p.to);
+  const rg = per === 'month' ? { from: `${p.y}-01-01`, to: `${p.y}-12-31`, keys: monthKeys(p.y) } : dayKeys(p.from, p.to);
   const d = useProdTrend(site.line_name, rg.from, rg.to);
   /* 07/12 ปฏิทินไลน์: วันหยุดของไลน์ (ทับปฏิทินบริษัท) — ติดป้าย "หยุด" ที่ถังรายวัน */
   const ld = useLineDays(site.line_name, per === 'month' ? null : rg.from, per === 'month' ? null : rg.to);
@@ -138,9 +138,8 @@ export default function ProdTrendPanel({ site }) {
             <button className="pg-btn" onClick={() => { p.set('from', `${String(p.today).slice(0, 8)}01`); p.set('to', p.today); }}>{tr('เดือนนี้')}</button>
           </>
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{site.line_name}{per !== 'month' && ` · ${tr('สูงสุด')} ${DAY_MAX} ${tr('วัน')}`}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{site.line_name}</span>
       </div>
-      {rg.cut && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {tr('ช่วงยาวเกิน')} {DAY_MAX} {tr('วัน — แสดง')} {fmtDate(rg.from)} – {fmtDate(rg.to)}</div>}
       {per === 'day' && ld.err && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {tr('อ่านปฏิทินวันหยุดไม่ได้ — ยังไม่ติดป้ายวันหยุด')}: {tr(ld.err)}</div>}
       {per === 'day' && ld.off.size > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>🗓️ {tr('วันหยุดของไลน์ในช่วงนี้')} {ld.off.size} {tr('วัน (ปฏิทินบริษัท + ปฏิทินไลน์ · ตั้งที่ Setting › ปฏิทินไลน์)')}</div>}
       <Notes d={d} />
@@ -333,7 +332,7 @@ function OeeView({ res, rows }) {
   );
 }
 
-/* ── OEE รายพาร์ท (Summary Type · 1.16) — ใช้แถว Production-Summary (สูงสุด 31 วัน) ── */
+/* ── OEE รายพาร์ท (Summary Type · 1.16) — ใช้แถว Production-Summary (ช่วงเต็มตามตัวกรอง · 09/12 ถอดเพดาน 31 วัน) ── */
 function OeeByPartView({ site, from, to }) {
   const d = useProd800({ lineName: site.line_name, from, to });
   const parts = useMemo(() => oeeByPart(d?.rows || []), [d]);
@@ -351,7 +350,7 @@ function OeeByPartView({ site, from, to }) {
             { k: 'oee', label: '%OEE', render: (r) => <>{r.overlap && <span title={tr('เดินพร้อมพาร์ทอื่น')} style={{ color: 'var(--amber)' }}>⧉ </span>}{pctCell('oee')(r)}</> }]} />
       )}
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
-        {tr('สูตรกลางเดียวกับ Production-Summary · ตัวตั้งรวม ÷ ตัวหารรวมต่อพาร์ท · เรียง OEE น้อย→มาก · ช่วงสูงสุด 31 วัน')}
+        {tr('สูตรกลางเดียวกับ Production-Summary · ตัวตั้งรวม ÷ ตัวหารรวมต่อพาร์ท · เรียง OEE น้อย→มาก')}
       </div>
     </>
   );

@@ -20,6 +20,7 @@ import TimeRangeBar from '../components/TimeRangeBar';
 import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
 import useTimeRange from '../utils/useTimeRange';
+import { ALL_FROM } from '../utils/timeRange';
 import { useMergeParams } from '../utils/useTabParam';
 import { KINDS, USER_KINDS, kindOf, buildFeed, countByKind, limitFeed } from '../utils/changelog';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
@@ -43,7 +44,11 @@ const fmtStamp = (iso) => {
 };
 
 export default function ProgramUpdate() {
-  const tr = useTimeRange({ finest: 'day' });
+  const [data, setData] = useState(null);
+  /* "ทั้งหมด" = ตั้งแต่ commit แรกที่อยู่ในไฟล์ (09/12) — ประวัติเริ่ม 2026-05 เก่ากว่า ALL_FROM ของระบบผลิต
+     ไม่ส่ง = กด "ทั้งหมด" แล้ว commit เดือน พ.ค. หายไปเงียบๆ */
+  const allFrom = data?.from || ALL_FROM;
+  const tr = useTimeRange({ finest: 'day', allFrom });
   const { from, to } = tr;
   /* ชนิดที่กรองอยู่ต้องอยู่ใน URL ด้วย — มาตรฐานเดียวกับ `useTabParam`/`useTimeRange`:
      สิ่งที่ผู้ใช้เห็นว่า "กำลังดูอะไรอยู่" ต้องแชร์ลิงก์ได้ (เอาไปใส่สไลด์พรีเซนต์ได้เลย)
@@ -54,7 +59,6 @@ export default function ProgramUpdate() {
   const kind = rawKind === 'all' || KINDS.some(k => k.key === rawKind) ? rawKind : 'user';
   const setKind = (v) => merge({ kind: v === 'user' ? null : v }, { replace: true });
   const [q, setQ] = useState('');
-  const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
 
   useEffect(() => {
@@ -121,7 +125,7 @@ export default function ProgramUpdate() {
           : trI18n("รายการสิ่งที่เพิ่ม/แก้ไปในระบบ — อ่านจากประวัติการแก้จริง")}
         filters={(
           <TimeRangeBar
-            scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
+            scale={tr.scale} from={from} to={to} today={tr.today} scales={null} allFrom={allFrom}
             onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
             note={data?.truncated
               ? `${trI18n("เก็บได้ถึง")} ${fmtThaiDate(data.from)} · ${trI18n("เก่ากว่านั้นอยู่ในประวัติของระบบแต่ไม่อยู่ในไฟล์นี้")}`

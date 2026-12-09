@@ -1271,7 +1271,7 @@ export default function QualityBins({ mode = 'full' }) {
       <div style={{ fontSize: 12.5, color: 'var(--muted)', flex: '1 1 420px', minWidth: 0 }}>
         {loading ? trI18n("กำลังโหลด…") : `${splitByRange ? `${trI18n("ในช่วงที่เลือก")} ` : ''}${inRangeRows.length} ${trI18n("รายการ · รวม")} ${totalQty.toLocaleString(dateLocale())} ${trI18n("ชิ้น")}`}
         {!loading && splitByRange && outRangeRows.length > 0 && (
-          <span> · <b style={{ color: 'var(--amber)' }}>{trI18n('+ ค้างในสายจากก่อนช่วง (ณ ตอนนี้ · ไม่รวมในยอดข้างหน้า)')} {outRangeRows.length} {trI18n("รายการ")} {outRangeQty.toLocaleString(dateLocale())} {trI18n("ชิ้น")}</b></span>
+          <span> · <b style={{ color: 'var(--amber)' }}>{trI18n('+ ค้างในสายนอกช่วงที่เลือก (ณ ตอนนี้ · ไม่รวมในยอดข้างหน้า)')} {outRangeRows.length} {trI18n("รายการ")} {outRangeQty.toLocaleString(dateLocale())} {trI18n("ชิ้น")}</b></span>
         )}
         {!loading && splitByRange && (
           <span> · {trI18n('ค้างในสายทั้งหมด')} {pendOpen.length}</span>

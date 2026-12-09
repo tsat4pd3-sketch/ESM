@@ -5,6 +5,7 @@ import { supabase } from '../../supabaseClient';
 import TimeRangeBar from '../../components/TimeRangeBar';
 import useTimeRange from '../../utils/useTimeRange';
 import { fetchAllPages } from '../../utils/fetchByIds';
+import { addDaysStr } from '../../utils/workDate';
 import { ALL } from '../../utils/filterLabels';
 import { SLOT_AUDIT_TABLES, lineFamilyOf, describeSlotChanges, summarizeSlotChanges, SLOT_KIND_META } from '../../utils/manpowerBoard';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
@@ -13,7 +14,10 @@ import { dateLocale, tr as trI18n } from '../../utils/i18n';
    อ่าน audit_log ของ 3 ตารางค่าตั้งบอร์ด (ไม่มีตารางประวัติแยก) · ตัดตามส่วนงานที่เลือก ·
    แปลเป็นภาษาคน + สรุปรายเดือนผ่าน describeSlotChanges/summarizeSlotChanges (manpowerBoard.js · มีเทส)
    รายงานย้อนหลัง ⇒ โหลดเมื่อเปลี่ยนช่วง/ส่วนงานเท่านั้น ไม่ poll ไม่ realtime */
-const HISTORY_CAP = 3000;
+/* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เลิกเพดาน 3,000 แถว — เดิมเรียง id เก่า→ใหม่
+   แล้วหยุดที่ 3,000 ⇒ ช่วงยาว "ของใหม่ล่าสุด" หายไปทั้งที่อยู่ในช่วงที่เลือก (สรุปรายเดือนเดือนท้ายเป็น 0)
+   ดึงครบทุกหน้า (ยอมช้า) · เพดานหน้าใหญ่ไว้กันวนไม่จบเท่านั้น (ชนจริง = ป้ายเตือนข้างล่าง) */
+const HISTORY_MAX_PAGES = 1000;
 export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, employees, lineFam = [] }) {
   const tr = useTimeRange();
   const [rows, setRows] = useState([]);
@@ -27,8 +31,8 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
     fetchAllPages(() => supabase.from('audit_log')
       .select('id, table_name, action, actor, old_data, new_data, changed_at')
       .in('table_name', SLOT_AUDIT_TABLES)
-      .gte('changed_at', `${from}T00:00:00+07:00`).lte('changed_at', `${to}T23:59:59+07:00`),
-    { orderBy: 'id', maxPages: Math.ceil(HISTORY_CAP / 1000) })
+      .gte('changed_at', `${from}T00:00:00+07:00`).lt('changed_at', `${addDaysStr(to, 1)}T00:00:00+07:00`),
+    { orderBy: 'id', maxPages: HISTORY_MAX_PAGES })
       .then(({ rows: r, error, truncated }) => {
         if (!alive) return;
         setRows(r || []);
@@ -93,7 +97,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
         onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
         note={`${trI18n("ส่วนงาน")} ${section?.name || '–'}${deptParam ? ` · ${trI18n("แผนก")} ${dept?.name || trI18n('(ไม่อยู่ในส่วนงานนี้)')}` : ''} · ${trI18n("ช่องต่อทีม · คนต่อกะของจุดงาน · ช่างประจำไลน์ (จากบันทึกการแก้ไขของระบบ")})`} />
       {state.error && <div className="card" style={{ padding: 10, borderLeft: '4px solid var(--red)', fontSize: 13 }}>{trI18n('⚠️ โหลดประวัติไม่สำเร็จ —')} {state.error}</div>}
-      {state.truncated && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{trI18n('⚠️ แสดงได้ไม่เกิน')} {HISTORY_CAP.toLocaleString()} {trI18n('รายการ — ช่วงนี้มีมากกว่านั้น ให้ย่อช่วงวันที่')}</div>}
+      {state.truncated && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{trI18n('⚠️ แสดงได้ไม่เกิน')} {(HISTORY_MAX_PAGES * 1000).toLocaleString()} {trI18n('รายการ — ช่วงนี้มีมากกว่านั้น ให้ย่อช่วงวันที่')}</div>}
       {!state.loading && scoped.teamHidden > 0 && (
         <div style={{ fontSize: 12, color: 'var(--muted)' }}>🧩 {trI18n('กรองถึงไลน์ — ซ่อนการเปลี่ยนช่องรายทีม')} {scoped.teamHidden} {trI18n('รายการ (ช่องตำแหน่งตั้งรายทีม แยกลงไลน์ไม่ได้ · ล้างการกรองไลน์เพื่อดู)')}</div>
       )}

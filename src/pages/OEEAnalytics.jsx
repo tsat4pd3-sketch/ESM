@@ -506,9 +506,15 @@ export default function OEEAnalytics() {
   /* 🔴 ไลน์ที่ส่งให้แท็บ "เจาะลึก" ต้องเป็น array **ตัวเดิม** ตราบใดที่ค่ายังไม่เปลี่ยน
      เดิมเขียน `linesFull.filter(...)` ตรงใน JSX ⇒ array ใหม่ทุก render ⇒ `run` ในแผงนั้น
      เปลี่ยน identity ทุก render ⇒ ยิงคิวรีซ้ำไม่หยุด (กฎเหล็กการเขียน DB ข้อ 9 · QC 06/10) */
-  const insightLines = useMemo(
-    () => (tdSection ? linesFull.filter(l => l.section === tdSection) : linesFull),
-    [tdSection, linesFull]);
+  /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — แท็บวิเคราะห์สาเหตุต้องครอบไลน์ชุดเดียวกับแท็บวันนี้
+     (`tdScopeLines`: ไลน์ · แผนก/กลุ่มแม่+ลูก · แผนกผัง · ส่วนงาน) · เดิมกรองแค่ส่วนงาน แล้วส่ง `line={tdLine || tdDept}`
+     ⇒ เลือกไลน์แม่ได้แค่แถวของไลน์แม่ (ไม่รวมลูก) · เลือกแผนก (`tdUnit`) ถูกเมินทั้งก้อน
+     ⇒ ส่งรายชื่อที่ตัดแล้วเป็น `lines` + `line=''` ให้แผงใช้ทั้งชุด · แผนกที่ไม่มีไลน์ = ลิสต์ว่าง (แผงขึ้นข้อมูลไม่พอตามจริง) */
+  const insightLines = useMemo(() => {
+    if (!tdScopeLines) return linesFull;
+    const want = new Set(tdScopeLines);
+    return linesFull.filter(l => want.has(l.name));
+  }, [tdScopeLines, linesFull]);
 
   // ── Target ตาม scope ที่เลือก ──
   // กรุ๊ปของไลน์ = parent_line_name (ไลน์เดี่ยวไม่มีแม่ = ตัวมันเอง)
@@ -2303,7 +2309,7 @@ export default function OEEAnalytics() {
             {trI18n('ดู OEE ของชิ้นงานได้ที่แท็บ "ภาพรวมวันนี้" และ "แนวโน้ม/ประวัติ"')}
           </NoticeBar>
         )}
-        <OeeInsightPanel lines={insightLines} ccRates={ccRates} line={tdLine || tdDept}
+        <OeeInsightPanel lines={insightLines} ccRates={ccRates} line=""
           scopePicker={<LineScopeSelect lines={linesFull} sections={sectionOptions} section={tdSection}
             line={tdLine || tdDept} unit={tdUnit} pickDept index={orgIdx} onChange={scope.set} />} />
         </>
