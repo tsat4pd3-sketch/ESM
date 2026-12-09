@@ -57,6 +57,7 @@ const EN = {
   'Dashboard แผนก Store': 'Store Department Dashboard',
   'Store ส่วนกลาง': 'Central Store',   // 09/12 เมนู /line-stock (ส่วนที่ไม่ใช่ของสโตร์หน่วยใด)
   'Stock & ตรวจนับ': 'Stock & Count',
+  'กดปุ่ม ➕ ขวาบน (จ่ายพาร์ทเข้าไลน์) เพื่อเริ่ม': 'Press ➕ at the top right (issue parts to line) to start',
   'ค้นหา MAT / Part No. / ชื่อพาร์ท': 'Search MAT / Part No. / part name',
   /* 09/12 Store รายหน่วย · Store EDP › Inventory */
   'โหลดใบส่งชุบไม่สำเร็จ — ยอดด้านล่างอาจไม่ครบ': 'Could not load plating orders — totals below may be incomplete',
