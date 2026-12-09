@@ -400,8 +400,8 @@ Deno.serve(async (req) => {
     /* ── 3) แตกเป็น "run" ต่อ (กะ × รุ่น) ── */
     type Run = { sess: Sess; mat: string; mats: Set<string>; name: string;
                  firstOpen: string; lastAct: string; allDone: boolean; list: Ord[];
-                 /* ใบที่ `firstOpen` มาจาก = งานยกยอดจากกะก่อนไหม */
-                 firstIsCarry: boolean };
+                 /* ใบที่ `firstOpen` มาจาก = งานยกยอดจากกะก่อนไหม + confirm เมื่อไร (null = ยังไม่ปิด) */
+                 firstIsCarry: boolean; firstConfirm: string | null };
     const runs = new Map<string, Run>();
     const sessById = new Map(sessions.map(s => [s.id, s]));
     for (const o of orders) {
@@ -413,11 +413,15 @@ Deno.serve(async (req) => {
       const r = runs.get(key) ?? {
         sess, mat, mats: new Set<string>(), name: nameOf.get(mat) || o.part_name || '',
         firstOpen: o.opened_at, lastAct: o.opened_at, allDone: true, list: [],
-        firstIsCarry: !!o.carry_over_from_session_id,
+        firstIsCarry: !!o.carry_over_from_session_id, firstConfirm: o.confirmed_at || null,
       };
       r.list.push(o);
       r.mats.add(o.mat_no);
-      if (o.opened_at < r.firstOpen) { r.firstOpen = o.opened_at; r.firstIsCarry = !!o.carry_over_from_session_id; }
+      if (o.opened_at < r.firstOpen) {
+        r.firstOpen = o.opened_at;
+        r.firstIsCarry = !!o.carry_over_from_session_id;
+        r.firstConfirm = o.confirmed_at || null;
+      }
       const act = o.confirmed_at || o.opened_at;
       if (act > r.lastAct) r.lastAct = act;
       if (o.status === 'open') r.allDone = false;          // ยังมีใบเปิดค้าง = รุ่นนี้ยังไม่จบ
@@ -432,6 +436,9 @@ Deno.serve(async (req) => {
     const want: Want[] = [];
     // นับสิ่งที่ "ถูกตัดทิ้งเพราะเก่าเกินเกณฑ์" ไว้รายงาน — ไม่งั้น would_create = 0 แล้วอ่านไม่ออกว่าทำไม
     const skippedOld: Record<string, number> = {};
+    /* 🔴 ใบยกยอดที่ยังไม่ confirm = ยังไม่สร้างงานตรวจ — **ต้องรายงานออกมา ห้ามเงียบ**
+       ไม่งั้น would_create = 0 แล้วอ่านไม่ออกว่า "ไม่มีงาน" หรือ "รออยู่" */
+    const waitCarryConfirm = new Set<string>();
     const add = (r: Run, stage: string, reason: string, at: string, dueMin: number,
                  seq = 1, atQty: number | null = null) => {
       if (at < skipBefore) { skippedOld[stage] = (skippedOld[stage] ?? 0) + 1; return; }  // เก่าเกิน (เพิ่งเปิดสวิตช์)
@@ -504,25 +511,25 @@ Deno.serve(async (req) => {
       list.sort((a, b) => a.firstOpen < b.firstOpen ? -1 : 1);
       list.forEach((r, i) => {
         /* first — รุ่นแรกของกะ = "เปลี่ยนกะ" · รุ่นถัดมา = "เปลี่ยนรุ่น"
-           📦 2026-12-08 · คำสั่ง user: "พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
-              ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"
-           ⇒ ใบ**ยกยอด**ที่เป็นรุ่นแรกของกะ เลื่อนจุดอ้างอิงออกไป `shift_start_grace_min` นาที
-             (ทะเบียน `qa_fme_config` · ตั้งที่เดียว ห้าม hardcode เลขนาทีที่นี่)
-           🔴 ทำไมไม่ใช้สัญญาณอื่น — วัดจริง 21 วัน (08/12):
-             · `confirmed_at` ของใบแรกของกะ ห่างจาก `opened_at` median **485 นาที** (~8 ชม.)
-               ⇒ ผูกกับ confirm = First ไปโผล่ตอนงานจบแล้ว กลายเป็นตรวจย้อนหลัง ไม่ใช่ชิ้นแรก
-             · `qty_actual` ระหว่างใบยังเปิด มีค่าจริงแค่ **8 จาก 51 ใบ** ⇒ "ยอดผลิตสด" เชื่อไม่ได้
-             · `qty_updated_at` ก็ช้า/ไม่ครบเหมือนกัน (median 207-562 นาที)
-             · ใบยกยอดในกะใหม่เป็น**แถวใหม่ status `open`** (สถานะ `carry_over` เป็นของแถวกะเก่า)
-               ⇒ ไม่มีสถานะไหนบอกว่า "เริ่มเดินแล้ว"
-             ⇒ เหลือทางเดียวที่ไม่ใช่การเดา: **ตัวเลขที่ QA ตั้งเองได้** (0 = ปิดกลไกนี้ = พฤติกรรมเดิม)
-           🔴 เลื่อนเฉพาะ "ใบยกยอด" — รุ่น**ใหม่**ที่เปิดตอนต้นกะยังเรียกทันทีเหมือนเดิม
-             (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ) · `model_change` กลางกะไม่แตะ */
-        const graceMin = r.firstIsCarry ? (Number(cfg.shift_start_grace_min) || 0) : 0;
-        const firstAt = graceMin > 0
-          ? new Date(new Date(r.firstOpen).getTime() + graceMin * 60_000).toISOString()
-          : r.firstOpen;
-        add(r, 'first', i === 0 ? 'shift_start' : 'model_change', firstAt, cfg.first_due_min);
+
+           📦 2026-12-09 · คำสั่ง user (ย้ำรอบที่ 2 หลังผมเสนอทางอื่นแล้วไม่เอา):
+             *"ส่วน fme งานยกยอด ก็จะต้องเรียกตอน คอนเฟิมปิดออเดอร์ใบแรก"*
+           ต้นเรื่อง (08/12): *"พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
+             ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"*
+
+           ⇒ **ใบยกยอดที่เป็นรุ่นแรกของกะ: จุดอ้างอิง = `confirmed_at` ของใบนั้น**
+             (= จังหวะปิดงานยกยอดแล้วเริ่มรุ่นใหม่ของกะนี้จริง)
+           🔴 **ยังไม่ confirm = ยังไม่สร้างงานตรวจ** — ตัวสแกนรันทุก 5 นาที ⇒ พอ confirm แล้วงานจะโผล่เอง
+             (ไม่ใช่การทิ้งงาน · unique key เดิมกันซ้ำให้อยู่แล้ว)
+           🔴 เฉพาะ "ใบยกยอด" (`carry_over_from_session_id` ไม่ว่าง) — รุ่น**ใหม่**ที่เปิดต้นกะ
+             ยังเรียกทันทีที่ `opened_at` เหมือนเดิม (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ ·
+             เลื่อนออกไป = ยอมให้ผลิตก่อนอนุมัติชิ้นแรก) · `model_change` กลางกะไม่แตะ
+           🔴 ผลที่ยอมรับแล้ว: ใบยกยอดที่เดินทั้งกะไม่ถูก confirm = **กะนั้นไม่มี First**
+             (ยังมี `end/shift_end` ตามเดิม) — user เคาะทางนี้ ไม่ใช่ค่าที่โค้ดเดาเอง */
+        const carryFirst = i === 0 && r.firstIsCarry;
+        const firstAt = carryFirst ? r.firstConfirm : r.firstOpen;
+        if (firstAt) add(r, 'first', i === 0 ? 'shift_start' : 'model_change', firstAt, cfg.first_due_min);
+        else if (carryFirst) waitCarryConfirm.add(`${r.sess.line_name}|${r.mat}`);
 
         /* middle — คาบตาม "ยอดผลิตรายพาร์ท" คำนวณจาก lot_size (คำสั่ง user 2026-08-20)
            ไล่ใบตามเวลา สะสมยอด · ทุกครั้งที่ข้ามหลัก N ชิ้น = ถึงคิวตรวจ 1 ครั้ง
@@ -686,6 +693,10 @@ Deno.serve(async (req) => {
           /* ⚠️ would_create = 0 ต้องอธิบายได้เสมอ ห้ามให้เดาเอง
              เหตุที่พบบ่อยคือ "เหตุการณ์เก่ากว่า skip_older_min" ไม่ใช่ระบบไม่ทำงาน */
           skipped_old: skippedOld, skip_older_min: cfg.skip_older_min,
+          /* 📦 ใบยกยอดต้นกะที่ยัง "ไม่ confirm" ⇒ First ยังไม่ถูกสร้าง (คำสั่ง user 09/12)
+             ต้องเห็นเป็นตัวเลข ไม่งั้นแยกไม่ออกจาก "ไม่มีงานตรวจ" */
+          wait_carry_confirm: waitCarryConfirm.size,
+          wait_carry_confirm_keys: [...waitCarryConfirm],
           // ค่าดิบจาก kanban_standards ของ **ทุก mat ที่อยู่ในรอบจริง** (ไม่ผูกกับ would_create
           // ไม่งั้นรอบที่ไม่มีอะไรจะสร้าง = ดัมพ์ว่างเปล่า ซึ่งเป็นรอบที่อยากดูข้อมูลที่สุด)
           kanban_rows: [...new Set([...runs.values()].flatMap(r => [r.mat, ...r.mats]))]

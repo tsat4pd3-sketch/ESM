@@ -14390,43 +14390,60 @@ test('🛡️ spare-rank-rule-per-team — จอที่คิด Rank ต้�
 });
 
 /* ═══════════════════════════════════════════════════════════════════════════════
-   🛡️ qa-fme-first-grace-from-config (2026-12-08 · คำสั่ง user)
-   user: "FME แจ้งเตือน Q ก่อนผลิตคอนเฟิร์ม ควรดึงจากการ confirm ปิด order แรกของกะ"
-     → ถามกลับ user อธิบายอาการจริง: "พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
-        ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"
+   🛡️ qa-fme-carry-first-on-confirm (2026-12-09 · คำสั่ง user ย้ำรอบที่ 2)
+   user: *"ส่วน fme งานยกยอด ก็จะต้องเรียกตอน คอนเฟิมปิดออเดอร์ใบแรก"*
+   ต้นเรื่อง 08/12: *"พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
+     ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"*
 
-   วัดจริง (`qa_fme_obligations` 15/11-08/12): `first/shift_start` **expired 85 ใบ** ·
+   วัด `qa_fme_obligations` 15/11-08/12: `first/shift_start` **expired 85 ใบ** (done_ok 209) ·
      `first/model_change` expired 57 (done_ok 0) · `end/shift_end` expired 108 (done_ok 12)
    เหตุ: `first` ผูกกับ `prod_orders.opened_at` ซึ่งใบยกยอดถูกเปิดตอนเปิดกะ (08:00)
 
-   แก้: ใบยกยอดที่เป็นรุ่นแรกของกะ เลื่อนจุดอ้างอิง `shift_start_grace_min` นาที
-     (ทะเบียน `qa_fme_config` · 0 = ปิดกลไก = พฤติกรรมเดิม)
-   🔴 ด่านนี้กัน 2 อย่าง:
-     ① **ห้าม hardcode เลขนาที** ในตัวสแกน — ต้องอ่านจากทะเบียนเสมอ (QA ปรับเองได้ไม่ต้อง deploy)
-     ② ต้อง select `carry_over_from_session_id` มาด้วย ไม่งั้น `firstIsCarry` เป็น false ทุกใบ
-        ⇒ กลไกเงียบสนิทโดยไม่มีใครรู้ (คลาสเดียวกับคิวรีที่ลืมต่อคอลัมน์ snapshot)
+   ⚫ ของที่ลองแล้วถอน (08/12): `qa_fme_config.shift_start_grace_min` = เลื่อนเวลาออกไป N นาที
+      ผมเสนอเพราะวัดได้ว่า confirm ห่าง median 485 นาที — **user ไม่เอา ย้ำให้ผูกกับ confirm**
+      ⇒ ถอดคอลัมน์แล้ว (`20261209_qa_fme_drop_shift_start_grace_main.sql`) **ห้ามรื้อกลับโดยไม่ถาม user**
+
+   🔴 ด่านนี้กัน 3 อย่าง:
+     ① ใบยกยอดต้นกะต้องอ้าง `confirmed_at` — ห้ามกลับไปอ้าง `opened_at` หรือบวกนาทีคงที่
+     ② ต้อง select `carry_over_from_session_id` + `confirmed_at` มาด้วย
+        ไม่งั้นแยกใบยกยอด/หาเวลา confirm ไม่ได้ ⇒ กลไกเงียบสนิท
+     ③ ยังไม่ confirm = ไม่สร้างงาน **แต่ต้องรายงานเป็นตัวเลข** (`wait_carry_confirm`)
+        ไม่งั้นแยกไม่ออกระหว่าง "ไม่มีงานตรวจ" กับ "รอ confirm อยู่"
    ═══════════════════════════════════════════════════════════════════════════════ */
-test('🛡️ qa-fme-first-grace-from-config — เวลาเรียก First ของงานยกยอด อ่านจากทะเบียน ห้าม hardcode', () => {
+test('🛡️ qa-fme-carry-first-on-confirm — First ของงานยกยอดต้นกะ ผูกกับ confirmed_at', () => {
   const FN = 'supabase/functions/qa-fme-scan/index.ts';
   const raw = readFileSync(join(ROOT, FN), 'utf8');
   const src = stripComments(raw);
   const bad = [];
 
-  if (!/cfg\.shift_start_grace_min/.test(src)) {
-    bad.push(`${FN}: ไม่ได้อ่าน cfg.shift_start_grace_min — เลขนาทีต้องมาจากทะเบียน qa_fme_config`);
-  }
-  if (!/carry_over_from_session_id/.test(src)) {
-    bad.push(`${FN}: select ของ prod_orders ไม่มี carry_over_from_session_id ⇒ แยกใบยกยอดไม่ออก`);
-  }
-  /* ① ห้ามบวกนาทีคงที่เข้ากับจุดอ้างอิงของ first (ตัวเลขดิบ × 60_000 ที่ไม่ได้มาจาก cfg) */
-  for (const m of src.matchAll(/firstOpen[\s\S]{0,80}?\+\s*(\d+)\s*\*\s*60_?000/g)) {
-    bad.push(`${FN}: บวกนาทีคงที่ (${m[1]}) เข้ากับ firstOpen — ต้องมาจาก cfg.shift_start_grace_min`);
+  for (const [col, why] of [
+    ['carry_over_from_session_id', 'แยกใบยกยอดไม่ออก'],
+    ['confirmed_at', 'ไม่รู้เวลา confirm'],
+  ]) if (!new RegExp(`prod_orders\\?select=[^\`]*${col}`).test(src)) {
+    bad.push(`${FN}: select ของ prod_orders ไม่มี ${col} ⇒ ${why}`);
   }
 
-  assert.deepEqual(bad, [], '\n\n❌ กลไกเลื่อนเวลาเรียก First เสียหาย:\n   ' + bad.join('\n   ') + '\n'
-    + '   ทะเบียน: qa_fme_config.shift_start_grace_min (migration 20261208h_..._main.sql · seed 30 นาที)\n'
-    + '   🔴 เลื่อนเฉพาะ "ใบยกยอด" (carry_over_from_session_id ไม่ว่าง) ที่เป็นรุ่นแรกของกะ\n'
-    + '      รุ่นใหม่ต้นกะยังเรียกทันที (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ) · model_change กลางกะไม่แตะ\n'
-    + '   🔴 ห้ามผูกกับ confirmed_at: วัด 21 วัน ใบแรกของกะห่าง opened_at median 485 นาที\n'
-    + '      ⇒ First จะไปโผล่ตอนงานจบแล้ว กลายเป็นตรวจย้อนหลัง · และ qty_actual สด เชื่อได้แค่ 8/51 ใบ\n');
+  /* ① จุดอ้างอิงของ first ต้องมาจาก confirm ของใบยกยอด */
+  if (!/firstConfirm/.test(src)) bad.push(`${FN}: ไม่มี firstConfirm — First ของใบยกยอดไม่ได้ผูกกับ confirmed_at`);
+  if (!/carryFirst\s*\?\s*r\.firstConfirm/.test(src)) {
+    bad.push(`${FN}: ใบยกยอดต้นกะไม่ได้ใช้ r.firstConfirm เป็นจุดอ้างอิง`);
+  }
+  /* ห้ามกลับไปบวกนาทีคงที่เข้ากับจุดอ้างอิงของ first (กลไกที่ user ไม่เอา) */
+  for (const m of src.matchAll(/first(?:Open|Confirm)[\s\S]{0,80}?\+\s*(\d+)\s*\*\s*60_?000/g)) {
+    bad.push(`${FN}: บวกนาทีคงที่ (${m[1]}) เข้ากับจุดอ้างอิงของ First — user ไม่เอากลไกเลื่อนเวลา`);
+  }
+  if (/shift_start_grace_min/.test(src)) {
+    bad.push(`${FN}: ยังอ้าง shift_start_grace_min — คอลัมน์นี้ถอดจาก qa_fme_config แล้ว`);
+  }
+  /* ③ ยังไม่ confirm = ต้องรายงานเป็นตัวเลข ห้ามเงียบ */
+  if (!/wait_carry_confirm/.test(src)) {
+    bad.push(`${FN}: ไม่รายงาน wait_carry_confirm — แยกไม่ออกว่า "ไม่มีงาน" หรือ "รอ confirm"`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ กลไก First ของงานยกยอดเสียหาย:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบยกยอด (carry_over_from_session_id ไม่ว่าง) ที่เป็นรุ่นแรกของกะ\n'
+    + '       ⇒ triggered_at = confirmed_at ของใบนั้น · ยังไม่ confirm = ยังไม่สร้างงาน (สแกนทุก 5 นาที)\n'
+    + '   🔴 รุ่นใหม่ต้นกะยังอ้าง opened_at เหมือนเดิม (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ)\n'
+    + '   🔴 ผลที่ user ยอมรับแล้ว: ใบยกยอดที่เดินทั้งกะไม่ถูก confirm = กะนั้นไม่มี First\n'
+    + '   ⚫ ห้ามรื้อกลไก shift_start_grace_min กลับมาโดยไม่ถาม user (เสนอไปแล้ว 08/12 · ไม่เอา)\n');
 });
