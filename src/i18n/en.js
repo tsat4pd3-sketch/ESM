@@ -54,6 +54,8 @@ const EN = {
   'ของเสีย: ใบรายงาน · ถังเหลือง/แดง': 'Scrap: Report · Yellow/Red Bins',
   'สต๊อกในไลน์': 'Line Stock',
   'บอร์ดคัมบัง (ทุกสโตร์)': 'Kanban Board (All Stores)',
+  'Dashboard แผนก Store': 'Store Department Dashboard',
+  'ภาพรวมทุกสโตร์ · สัญญาณคัมบัง · ความผิดปกติของสต๊อก': 'All stores overview · kanban signals · stock abnormalities',
   'มอบหมายขนส่ง (Transport)': 'Transport Assignment',
   'เฝ้าระวังสต๊อก (Abnormal)': 'Stock Monitor (Abnormal)',
   'Monitoring แผน-สต๊อก': 'Plan-Stock Monitoring',
