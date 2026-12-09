@@ -17,14 +17,14 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "c4eec5108e4063fc5db33e823107ef0859374fc2" }
+            - { name: REF, value: "627d6e91a361df438d742322e9354fec7f908841" }
           command:
             - sh
             - -c
             - |
               set -e
               curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/07_realtime_schema.sql" -o /sql/07.sql
-              echo "e6406b3903068e4daabaf34f33dc2c076d9672be992c7eef896d365e4b0d5920  /sql/07.sql" | sha256sum -c
+              echo "1a2d67a308c5522d77c364436a83825864f6f0a2434893d27a5a577d11b5d412  /sql/07.sql" | sha256sum -c
           volumeMounts:
             - { name: sql, mountPath: /sql }
           resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
