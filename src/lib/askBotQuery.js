@@ -136,6 +136,32 @@ async function toolDowntime({ lineName, period, all, vis }) {
 async function toolProduction({ pick, period, all, vis, products }) {
   const nameOf = Object.fromEntries((products || []).map(p => [p.mat_no, p.name]));
   const opMap = await loadOpInfo();
+  /* 🏭 ภาพรวม (09/12 · คำสั่ง user "ควรจะถามภาพรวมได้ด้วย") — ไม่ระบุไลน์/พาร์ท = ทุกไลน์ในขอบเขตผู้ถาม
+     สูตรเดียวกับรายไลน์ (`productionTotals` · รวมกะที่กำลังเดิน) แล้วแตกรายไลน์ให้เห็นว่ายอดมาจากไหน */
+  if (!pick) {
+    const names = scopeNames(all, vis, null);
+    const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
+    if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
+    const sessions = [...closed.rows, ...open.rows];
+    const od = await fetchByIds(sessions.map(s => s.id), c => supabaseDR.from('prod_orders')
+      .select('id, session_id, mat_no, status, qty, qty_ok, qty_actual').in('session_id', c));
+    if (od.error || od.truncated) return fail('ใบผลิต', od.error || 'ข้อมูลเยอะเกินเพดาน — ลองช่วงสั้นลง หรือระบุไลน์');
+    const t = productionTotals(od.rows, opMap);
+    const lineOf = Object.fromEntries(sessions.map(s => [s.id, s.line_name || 'ไม่ระบุไลน์']));
+    const byLine = {};
+    for (const o of od.rows) (byLine[lineOf[o.session_id] || 'ไม่ระบุไลน์'] ||= []).push(o);
+    const lines = Object.entries(byLine).map(([line, rows]) => ({ line, qty: productionTotals(rows, opMap).total }))
+      .filter(r => r.qty > 0).sort((a, b) => b.qty - a.qty);
+    return {
+      source: `ยอดผลิต · ${whoText(null, vis)} · ${period.label} · ${sessions.length} กะ`,
+      text: `รวม ${fmtInt(t.total)} ชิ้น` + (lines.length ? '\n' + lines.slice(0, 5)
+        .map(r => `· ${r.line} — ${fmtInt(r.qty)} ชิ้น`).join('\n') : '')
+        + (lines.length > 5 ? `\n· อีก ${lines.length - 5} ไลน์` : ''),
+      notes: [liveNote(open.rows.length), t.noMat ? `ใบผลิตไม่ระบุ MAT ${fmtInt(t.noMat)} ชิ้น (รวมในยอดแล้ว)` : null,
+        'นับเป็น "ชิ้น" — งานคู่ RH/LH นับแยกทั้ง 2 ข้าง', 'ถามรายไลน์/พาร์ทได้ เช่น "ยอดผลิต HDF1 วันนี้"'].filter(Boolean),
+      link: '/oee-analytics',
+    };
+  }
   if (pick.kind === 'line') {
     const names = selfAndDescendants(all, pick.name).filter(n => !vis.names || vis.names.has(n));
     const { closed, open } = await closedAndOpen(period, names, 'id, line_name');

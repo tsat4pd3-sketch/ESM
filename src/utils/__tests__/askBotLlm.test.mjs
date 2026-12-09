@@ -14,11 +14,11 @@ test('ทุกเจตนาใน INTENTS มีเครื่องมื�
   assert.deepEqual(llmTools().map(t => t.function.name), LLM_TOOL_KEYS);
 });
 
-test('เครื่องมือ "สถานะตอนนี้" ไม่มีช่องช่วงเวลา · OEE/ยอดผลิต บังคับชื่อ', () => {
+test('เครื่องมือ "สถานะตอนนี้" ไม่มีช่องช่วงเวลา · OEE บังคับชื่อ · ยอดผลิตไม่บังคับ (ภาพรวม 09/12)', () => {
   const by = Object.fromEntries(llmTools().map(t => [t.function.name, t.function.parameters]));
   for (const k of ['down_now', 'mo_open', 'fourm_pending']) assert.equal(by[k].properties.period, undefined, k);
   assert.deepEqual(by.oee.required, ['subject']);
-  assert.deepEqual(by.production.required, ['subject']);
+  assert.deepEqual(by.production.required, []);
   assert.equal(by.oee_lowest.properties.subject, undefined);
 });
 
@@ -125,4 +125,11 @@ test('จำลองผล Edge Function → คำถามมาตรฐา�
   assert.equal(firstToolCall(aiCallsToMessage(null)), null);
   assert.equal(toolCallToQuestion(firstToolCall(aiCallsToMessage([{ name: 'drop_table', args: {} }])), { today: T }), null);
   assert.equal(toolCallToQuestion(firstToolCall(aiCallsToMessage([{ name: 'oee', args: {} }])), { today: T }), null);
+});
+
+test('ยอดผลิตภาพรวม (09/12): AI ไม่ใส่ชื่อ → "ยอดผลิต วันนี้" อ่านกลับเป็นยอดผลิตไม่มีชื่อ', () => {
+  const q = toolCallToQuestion(firstToolCall(aiCallsToMessage([{ name: 'production', args: { period: 'today' } }])), { today: T });
+  assert.equal(q.text, 'ยอดผลิต วันนี้');
+  const p = parseQuestion(q.text, T);
+  assert.deepEqual([p.intent, p.subject], ['production', '']);
 });

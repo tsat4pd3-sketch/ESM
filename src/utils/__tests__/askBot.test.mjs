@@ -362,3 +362,12 @@ test('เลข 0 นำหน้าไม่นับ: "060" ต้องเจ
   assert.equal(m.pick, null);
   assert.deepEqual(m.choices.map(c => c.kind).sort(), ['line', 'part']);
 });
+
+test('ยอดผลิตภาพรวม (09/12 · คำสั่ง user): "ทั้งหมด/รวม/ทั้งโรงงาน" ไม่ใช่ชื่อไลน์ · ชื่อไลน์ยังอ่านได้เหมือนเดิม', () => {
+  for (const s of ['วันนี้ผลิตงานได้ทั้งหมดกี่ชิ้นแล้ว', 'ยอดผลิตรวมทั้งโรงงานเดือนนี้', 'ยอดผลิต วันนี้']) {
+    const q = parseQuestion(s, T);
+    assert.deepEqual([q.intent, q.subject], ['production', ''], s);
+  }
+  assert.equal(parseQuestion('ยอดผลิต HDF1 วันนี้', T).subject, 'hdf1');
+  assert.equal(parseQuestion('downtime ทั้งหมด สัปดาห์นี้', T).subject, '');
+});
