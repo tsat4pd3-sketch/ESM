@@ -6,11 +6,11 @@
 -- รันซ้ำได้ · รันทั้ง 2 ฐาน (thai_summit_esm + thai_summit_2) แล้ว Restart rollout esm-realtime + esm-dr-realtime
 -- role dashboard_user: migration ของ realtime (restrict_realtime_schema) REVOKE จาก role นี้ ⇒ ไม่มี = 42704 แล้ว migration ค้าง
 -- nologin + ไม่ได้สิทธิ์อะไรเลย · มีไว้ให้ชื่อมันอ้างถึงได้เท่านั้น (Supabase จริงมี role นี้ไว้ให้จอ dashboard)
-do $ begin
+do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'dashboard_user') then
     create role dashboard_user nologin noinherit;
   end if;
-end $;
+end $$;
 create schema if not exists realtime authorization supabase_admin;
 grant usage on schema realtime to anon, authenticated, service_role;
 
