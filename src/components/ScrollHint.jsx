@@ -53,7 +53,10 @@ export default function ScrollHint() {
       // .m-scroll-host = กล่องเลื่อนข้างใน modal ที่ทำเอง (ติดเฉพาะมือถือ — จอคอมไม่มีคลาสนี้ ⇒ พฤติกรรมเดิม · 15/10)
       const modals = document.querySelectorAll('.overlay, .modal-scroll, .m-scroll-host');
       const top = modals.length ? modals[modals.length - 1] : null;
-      return top && top.scrollHeight > top.clientHeight + 1 ? top : pageScroller();
+      // 09/12 · มี modal เปิดอยู่แต่เนื้อหาพอดีจอ = ไม่มีอะไรให้เลื่อน ⇒ คืน null
+      //   ห้ามถอยไปจับหน้าเพจข้างหลัง — ชิปจะลอยทับ popup ทั้งที่ popup ไม่ได้เลื่อน (เจอจริง PickScanModal)
+      if (top) return top.scrollHeight > top.clientHeight + 1 ? top : null;
+      return pageScroller();
     };
 
     const check = () => {
