@@ -43,6 +43,7 @@ import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUs
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
 import StoreDashboard from './storeUsage/dashboard';
 import ShopTab from './storeUsage/shop';
+import ConfirmTab from './storeUsage/confirm';
 import { card, inp, th, td as suTd, fmt, fmtTs, linkStyle, Chip, DocChip, Notice, ItemLabel } from './storeUsage/suUi';
 import FilterBar from '../components/FilterBar';
 
@@ -71,8 +72,8 @@ function fireNotify(data) {
    · ลิงก์เดิม `?tab=stock|booking|request|store` = เด้งเข้า Edit Data ส่วนนั้น (replace) */
 const SECTIONS = {
   dashboard: [],   // 07/12 หน้าเดียว (storeUsage/dashboard.jsx) — รวม History เดิมเข้ามาแล้ว
-  in: [],          // 09/12 Receiving = นำเข้าไฟล์ Export จาก SAP (เดิมอยู่ในส่วน "สโตร์")
-  edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'booking', label: 'ใบจอง' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
+  in: [{ key: 'booking', label: 'ใบจอง' }, { key: 'confirm', label: 'ยืนยันยอด · รวมสั่งซื้อ', store: true }, { key: 'sap', label: 'นำเข้าจาก SAP', store: true }],   // 09/12 ค่ำ (user: Receiving = หน่วยงานจองตาม CC → สโตร์ยืนยันจำนวน → รวมยอดสั่งซื้อ) · ใบจองย้ายมาจาก Issuing
+  edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
   inv: [],         // 09/12 เย็น (user: "หน้านี้ต้องอยู่ใน Setting เพื่อเพิ่ม แก้ไข ลบ เพิ่มรูป") — Inventory = รายการวัสดุ + คงเหลือ **ดูอย่างเดียว** · งานแก้ทั้งหมดอยู่แท็บตั้งค่า
   setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
 };
@@ -99,9 +100,11 @@ export default function StoreUsage() {
   useEffect(() => {
     const rawSec = sp.get('sec');
     const oldInv = rawTab === 'inv' && INV_SECS.includes(rawSec);
-    if (!OLD_TABS.includes(rawTab) && rawTab !== 'history' && !oldInv) return;
+    const oldBook = rawTab === 'edit' && rawSec === 'booking';   // ใบจองย้ายไป Receiving (09/12 ค่ำ)
+    if (!OLD_TABS.includes(rawTab) && rawTab !== 'history' && !oldInv && !oldBook) return;
     const next = new URLSearchParams(sp);
     if (oldInv) next.set('tab', 'setting');
+    else if (oldBook || rawTab === 'booking') { next.set('tab', 'in'); next.set('sec', 'booking'); }
     else if (rawTab === 'history') { next.set('tab', 'dashboard'); next.delete('sec'); }   // แท็บ History ยุบเข้า Dashboard (07/12)
     else { next.set('tab', 'edit'); next.set('sec', rawTab); }
     setSp(next, { replace: true });
@@ -175,9 +178,9 @@ export default function StoreUsage() {
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
   /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
-  const needCc = tab === 'edit' ? sec !== 'store' : (tab === 'setting' && sec !== 'items');
+  const needCc = tab === 'edit' ? sec !== 'store' : tab === 'in' ? sec === 'booking' : (tab === 'setting' && sec !== 'items');
   const ccRequired = tab === 'setting' && sec === 'budget';
-  const showMonth = tab === 'edit' && (sec === 'booking' || sec === 'store');
+  const showMonth = (tab === 'edit' && sec === 'store') || (tab === 'in' && (sec === 'booking' || sec === 'confirm'));
   const showStatus = tab === 'edit' && sec === 'stock';
   const controls = (needCc || showMonth || showStatus) && (
     <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc']} onClear={stF ? () => setStF('') : undefined}>
@@ -190,7 +193,7 @@ export default function StoreUsage() {
       )}
       {showMonth && (
         <>
-          <span className="filter-label">{sec === 'store' ? tr('ใบจองของเดือน') : tr('จองของเดือน')}</span>
+          <span className="filter-label">{sec === 'booking' ? tr('จองของเดือน') : tr('ใบจองของเดือน')}</span>
           <input type="month" value={month} onChange={e => setMonth(e.target.value)} aria-label={tr('เดือน')} />
         </>
       )}
@@ -218,7 +221,7 @@ export default function StoreUsage() {
               canMove={canBook && ccRes.ok} moveBlock={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')}
               homeSection={homeSection} fullName={fullName} onNotify={fireNotify} onSent={() => setTick(t => t + 1)} />
             : <Notice tone="none">{tr('เลือก Cost Center ที่จะเบิกจากช่องด้านบนก่อน — แล้วหยิบสินค้าใส่ตะกร้า')}</Notice>)}
-          {tab === 'edit' && sec === 'booking' && (cc
+          {tab === 'in' && sec === 'booking' && (cc
             ? <BookingTab cc={cc} month={month} canWrite={canReq} canBudget={canBudget && ccRes.ok}
               block={reqBlockText(tr('จอง'))} homeSection={homeSection} fullName={fullName} />
             : <DocOverview kind="booking" month={month} onPick={setCc} />)}
@@ -227,8 +230,8 @@ export default function StoreUsage() {
             : <DocOverview kind="request" onPick={setCc} />)}
           {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
 
-          {tab === 'in' && (isStore ? <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />
-            : <Notice tone="bad">{tr('รับเข้า (นำเข้าไฟล์ Export จาก SAP) สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
+          {tab === 'in' && sec === 'confirm' && isStore && <ConfirmTab month={month} q={q} />}
+          {tab === 'in' && sec === 'sap' && isStore && <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />}
 
           {tab === 'inv' && <ItemsSetting viewOnly isStore={false} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
@@ -455,6 +458,9 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>Cost Element 64211010 · MvT 907</span>
         {bk && <DocChip st={bk.status} />}
         {bk?.sap_reserv_no && <span style={{ fontSize: 12 }}>SAP Reserv.No. <b>{bk.sap_reserv_no}</b></span>}
+        {bk?.status === 'approved' && (bk.confirmed_at
+          ? <Chip tone="good">{tr('สโตร์ยืนยันจำนวนแล้ว')} · {fmtTs(bk.confirmed_at)}</Chip>
+          : <Chip tone="warn">{tr('รอสโตร์ยืนยันจำนวน')}</Chip>)}
       </div>
       <KpiRow>
         <KpiTile label={tr('สถานะใบ')} value={bk === undefined ? null : bk ? tr(DOC_STATUS_META[bk.status]?.label || 'สถานะไม่รู้จัก') : tr('ยังไม่มีใบ')}
@@ -535,7 +541,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                   <th style={th}>{tr('รายการ')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={{ ...th, textAlign: 'right' }}>MIN</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th><th style={th}>{tr('ใช้งาน/เดือน')}</th>
-                  <th style={{ ...th, textAlign: 'right' }}>{tr('จำนวนสั่ง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือหลังรับ')}</th>
+                  <th style={{ ...th, textAlign: 'right' }}>{tr('จำนวนสั่ง')}</th>{bk?.confirmed_at && <th style={{ ...th, textAlign: 'right' }}>{tr('สโตร์ยืนยัน')}</th>}<th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือหลังรับ')}</th>
                   <th style={th}>EUn</th><th style={{ ...th, textAlign: 'right' }}>{tr('ราคา')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('รวม')}</th>
                   <th style={th}>{tr('หมายเหตุ')}</th>
                 </tr></thead>
@@ -550,6 +556,8 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                         {editable && v.sug != null && Number(v.qty) !== v.sug && (
                           <div><button className="pg-btn" style={{ height: 24, padding: '0 8px', fontSize: 11, marginTop: 3 }} onClick={() => setE(v.id, 'qty', String(v.sug))}>{tr('เสนอ')} {fmt(v.sug)}</button></div>)}
                       </td>
+                      {bk?.confirmed_at && <td style={num}>{fmt(v.qty_confirmed)}{v.qty_confirmed != null && Number(v.qty_confirmed) !== Number(v.qty) && (
+                        <div style={{ fontSize: 12, color: toneVar('warn'), maxWidth: 180, whiteSpace: 'normal' }}>{Number(v.qty_confirmed) === 0 ? tr('ตัดออก') : tr('ปรับลด')}{v.confirm_note ? ` — ${v.confirm_note}` : ''}</div>)}</td>}
                       <td style={num}>{fmt(v.st.after)}{v.st.flag === 'over_max' && <div><Chip tone="warn">{tr('เกิน MAX')}</Chip></div>}
                         {v.st.flag === 'under_min' && <div><Chip tone="bad">{tr('ยังต่ำกว่า MIN')}</Chip></div>}</td>
                       <td style={td}>{v.it.uom}</td>
@@ -628,30 +636,20 @@ function StoreTab({ month }) {
   const [tick, setTick] = useState(0);
   const [docs, setDocs] = useState(null);
   const [reqs, setReqs] = useState([]);
-  const [sum, setSum] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [reserv, setReserv] = useState({});
 
   useEffect(() => {
     let alive = true;
-    setDocs(null); setSum(null);
+    setDocs(null);
     (async () => {
-      const b = await supabase.from('su_bookings').select('id, cost_center, month, status, sap_reserv_no, created_by_name, approved_at, issued_at').eq('month', month).limit(1000);
+      const b = await supabase.from('su_bookings').select('id, cost_center, month, status, sap_reserv_no, created_by_name, approved_at, confirmed_at, issued_at').eq('month', month).limit(1000);
       const r = await supabase.from('su_requests').select('id, cost_center, reason, created_by_name, approved_at, su_request_lines(qty, su_items(mat_no, name, uom))').eq('status', 'approved').limit(200);
-      const ids = (b.data || []).filter(x => ['in_review', 'approved', 'issued'].includes(x.status)).map(x => x.id);
-      let ln = { data: [], error: null };
-      if (ids.length) ln = await fetchAllPages(() => supabase.from('su_booking_lines').select('id, booking_id, item_id, qty, su_items(mat_no, name, uom, unit_price, store_qty, pack_qty, order_rule)').in('booking_id', ids).gt('qty', 0));
       if (!alive) return;
-      const e = b.error || r.error || (ln.error ? { message: ln.error } : null);
+      const e = b.error || r.error;
       setErr(e ? e.message : '');
       setDocs(b.data || []); setReqs(r.data || []);
-      const agg = {};
-      for (const l of (ln.rows || ln.data || [])) {
-        const a = agg[l.item_id] || (agg[l.item_id] = { it: l.su_items || {}, qty: 0, ccs: new Set() });
-        a.qty += Number(l.qty) || 0; a.ccs.add(l.booking_id);
-      }
-      setSum(Object.values(agg).sort((x, y) => byName(x.it, y.it)));
     })();
     return () => { alive = false; };
   }, [month, tick]);
@@ -664,7 +662,7 @@ function StoreTab({ month }) {
   };
   const issue = async (kind, row) => {
     if (!await askConfirm({ title: `${tr('จ่ายของให้')} CC ${row.cost_center}`,
-      message: kind === 'booking' ? `${tr('ตามใบจองเดือน')} ${row.month} · ${tr('ตัดสต็อกสโตร์และเพิ่มสต็อกแผนกทั้งใบ (ขาดตัวไหน = ไม่จ่ายเลยทั้งใบ)')}`
+      message: kind === 'booking' ? `${tr('ตามใบจองเดือน')} ${row.month} · ${tr('จ่ายตามจำนวนที่สโตร์ยืนยัน')} · ${tr('ตัดสต็อกสโตร์และเพิ่มสต็อกแผนกทั้งใบ (ขาดตัวไหน = ไม่จ่ายเลยทั้งใบ)')}`
         : tr('ตามใบขอเบิก · ตัดสต็อกสโตร์และเพิ่มสต็อกแผนกทั้งใบ'), okLabel: tr('จ่ายของ') })) return;
     setBusy(true);
     const res = await supabase.rpc(kind === 'booking' ? 'su_issue_booking' : 'su_issue_request', { p_id: row.id });
@@ -676,14 +674,14 @@ function StoreTab({ month }) {
   const notBooked = (docs || []).filter(d => d.status === 'draft').length;
   const sent = (docs || []).filter(d => d.status !== 'draft');
   const waitIssue = sent.filter(d => d.status === 'approved').length;
-  const totalVal = (sum || []).reduce((s, a) => s + (a.it.unit_price != null ? a.it.unit_price * a.qty : 0), 0);
+  const waitConfirm = sent.filter(d => d.status === 'approved' && !d.confirmed_at).length;
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <KpiRow>
         <KpiTile label={tr('ใบจองที่ส่งแล้ว')} value={docs === null ? null : sent.length} unit={tr('ใบ')} note={docs === null ? ' ' : `${tr('ยังเป็นร่าง')} ${notBooked}`} />
         <KpiTile label={tr('อนุมัติแล้ว รอจ่าย')} value={docs === null ? null : waitIssue} unit={tr('ใบ')} note={tr('ใบจอง')} tone={waitIssue ? 'warn' : undefined} />
         <KpiTile label={tr('ใบขอเบิกรอจ่าย')} value={docs === null ? null : reqs.length} unit={tr('ใบ')} note={tr('หัวหน้าอนุมัติแล้ว')} tone={reqs.length ? 'warn' : undefined} />
-        <KpiTile label={tr('มูลค่ายอดจองรวม')} value={sum === null ? null : fmt(totalVal, 0)} unit={tr('บาท')} note={sum === null ? ' ' : `${sum.length} ${tr('รายการที่ต้องสั่ง')}`} />
+        <KpiTile label={tr('รอยืนยันจำนวนก่อนจ่าย')} value={docs === null ? null : waitConfirm} unit={tr('ใบ')} note={tr('ยืนยันที่ Receiving › ยืนยันยอด')} tone={waitConfirm ? 'warn' : undefined} />
       </KpiRow>
       {err && <Notice tone="bad">{tr('โหลดข้อมูลสโตร์ไม่สำเร็จ:')} {err}</Notice>}
 
@@ -702,7 +700,9 @@ function StoreTab({ month }) {
                       <input style={{ ...inp, width: 130 }} value={reserv[b.id] ?? b.sap_reserv_no ?? ''} onChange={e => setReserv(x => ({ ...x, [b.id]: e.target.value }))} />
                       <button className="pg-btn" onClick={() => setNo(b)}>{tr('บันทึก')}</button>
                     </span>) : '—'}</td>
-                  <td style={td}>{b.status === 'approved' && <button className="pg-btn sm" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</button>}
+                  <td style={td}>{b.status === 'approved' && (b.confirmed_at
+                    ? <button className="pg-btn sm" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</button>
+                    : <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('รอสโตร์ยืนยันจำนวนก่อน (Receiving › ยืนยันยอด)')}</span>)}
                     {b.status === 'issued' && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtTs(b.issued_at)}</span>}</td>
                 </tr>))}</tbody>
             </table>
@@ -724,26 +724,6 @@ function StoreTab({ month }) {
         </div>
       )}
 
-      <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <div style={{ padding: '8px 12px', fontWeight: 800 }}>{tr('รวมยอดจองทุก CC → ต้องสั่ง')} <span style={{ fontWeight: 600, color: 'var(--muted)', fontSize: 12 }}>
-          ({tr('นับใบที่ส่งแล้ว · มูลค่ารวม')} {fmt(totalVal)} {tr('บาท')})</span></div>
-        {sum === null ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-          : !sum.length ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มียอดจองของเดือนนี้')}</div>
-          : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr><th style={th}>{tr('รายการ')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ยอดจองรวม')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('จำนวนใบ')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('สโตร์มี')}</th>
-                <th style={th}>{tr('กติกาสั่งซื้อ')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('มูลค่า')}</th></tr></thead>
-              <tbody>{sum.map(a => (
-                <tr key={a.it.mat_no}>
-                  <td style={td}><ItemLabel it={a.it} /></td>
-                  <td style={num}>{fmt(a.qty)} {a.it.uom}</td><td style={num}>{a.ccs.size}</td><td style={num}>{fmt(a.it.store_qty)}</td>
-                  <td style={td}>{a.it.order_rule || (a.it.pack_qty > 1 ? `${tr('สั่งทีละ')} ${fmt(a.it.pack_qty)}` : '')}</td>
-                  <td style={num}>{fmt(lineValue(a.qty, a.it.unit_price))}</td>
-                </tr>))}</tbody>
-            </table>
-          )}
-      </div>
     </div>
   );
 }
