@@ -446,7 +446,7 @@ export const FULL_STICKY_GROUPS = ['กิจกรรม'];
 /* 📐 หมวดที่ใช้หัวเพจมาตรฐาน `std` (27/11 · คำสั่ง user "แผน สโตร์ และ กิจกรรม" — กวาดทีละหมวด)
    Detail Bar แถวเดียว ◀ ▶ มีเสมอ + Tool Bar 7 ปุ่มขวา (ไม่ใช้ = จาง) · แท็บเดิมของหน้า = Detail Bar (ยังอยู่ในหน้า)
    · PageHeader ตัดสินเอง · หมวดถัดไปเพิ่มที่นี่หลัง user เคาะรูป (UI §0.1) */
-export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, LOGISTIC_GROUPS.outbound, 'กิจกรรม'];   // 09/12 + จัดส่ง (user: ขยาย Std Tool Bar ทั้งระบบ ทีละหมวด)
+export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, LOGISTIC_GROUPS.outbound, 'กิจกรรม', 'พนักงาน & ทักษะ'];   // 09/12 + จัดส่ง (user: ขยาย Std Tool Bar ทั้งระบบ ทีละหมวด)
 
 // สรุปสิทธิ์เข้าหน้าของ role จากตารางสิทธิ์จริง (role_permissions) — ใช้โชว์ในหน้า จัดการผู้ใช้งาน
 // เพื่อไม่ต้อง hardcode รายชื่อโมดูลต่อ role (เคย hardcode แล้ว drift ตามโมดูลที่เพิ่มไม่ทัน)

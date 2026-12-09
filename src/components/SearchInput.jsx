@@ -1,4 +1,5 @@
 import { tr } from '../utils/i18n';
+import { useToolBarHosted } from './Page';
 /* ══ 🔍 SearchInput — ช่องค้นหาในรายการ (2026-09-24 · UI-STANDARD.md §4) ═══════════════
    เดิมมี ~60 แบบ: 🔍/🔎/ไม่มีไอคอน · "ค้นหา/ค้น/หา/พิมพ์" · "…"/"..."/"— … —" (audit 23/09)
    มาตรฐาน: ไอคอน 🔍 อยู่ในกรอบ (ไม่ใช่ในข้อความ) · placeholder = "ค้นหา <ช่องที่ค้นได้>"
@@ -16,7 +17,9 @@ const ICON_PAD = { paddingLeft: 30, paddingRight: 28 };
 export default function SearchInput({ value, onChange, fields, placeholder, grow = true, style, inputStyle, autoFocus, onKeyDown, ariaLabel, toToolBar = false }) {
   const ph = placeholder || (fields ? `${tr('ค้นหา')} ${tr(fields)}` : tr('ค้นหา'));   // 🌐 12/11: ป้าย + ช่องที่ค้นได้แปลผ่าน tr()
   /* 🧰 09/12 `toToolBar` (= ค่าที่ `usePageTools` คืน) — หน้ามีปุ่ม 🔍 ขวาบนแล้ว ⇒ ช่องในหน้าซ่อน · ปุ่ม 🔍 พิมพ์ลงช่องนี้ (data-tool-search) */
-  if (toToolBar) {
+  /* `toToolBar="auto"` (09/12) = ถามหัวเพจเอง — ใช้เมื่อคอมโพเนนต์ที่วาดช่องอยู่ "นอก" `<Page>` (ตัวหน้าเอง) เรียก `useToolBarHosted()` ไม่ได้ */
+  const barHosted = useToolBarHosted();
+  if (toToolBar === 'auto' ? barHosted : toToolBar) {
     return <input type="search" hidden data-tool-search="1" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
       onChange={e => onChange && onChange(e.target.value)} />;
   }
