@@ -872,6 +872,20 @@ const MOCK_DAY = (n) => {
 const TABLE_FIXED = {
   /* 📦 Store Usage ใบจอง (09/12 · ห้ามถอด) — ครบทุกกิ่งของ Receiving › ยืนยันยอด: รอเซ็น · เซ็นครบรอสโตร์ยืนยัน ·
      ยืนยันแล้ว (มีบรรทัดปรับลด + ตัดเป็น 0 พร้อมเหตุผล) · จ่ายแล้ว · ร่าง (ต้องไม่โผล่) · บรรทัดเกิน MAX + ไม่มีราคา */
+  /* 🛍️ ร้านเบิก (09/12 · ห้ามถอด) — ของ CC 214102 มีรูป/ไม่มีรูป · ทุกสถานะ (หมด · ต่ำกว่า MIN · ถึง MIN · ปกติ · เกิน MAX) · ไม่มีราคา */
+  su_cc_items: [
+    { id: 'ci-1', cost_center: '214102', item_id: 'it-g', max_qty: 240, min_qty: 24, on_hand: 0, dept_label: null, su_items: { mat_no: '30001001', name: 'ถุงมือผ้าเคลือบยาง (mock)', uom: 'PR', unit_price: 18, kind: 'consumable', pack_qty: 12, order_rule: 'สั่งทีละ 12', image_path: null } },
+    { id: 'ci-2', cost_center: '214102', item_id: 'it-m', max_qty: 100, min_qty: 20, on_hand: 12, dept_label: null, su_items: { mat_no: '30001002', name: 'หน้ากากกรองฝุ่น N95 (mock)', uom: 'PC', unit_price: 25, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-3', cost_center: '214102', item_id: 'it-t', max_qty: 24, min_qty: 6, on_hand: 6, dept_label: null, su_items: { mat_no: '30001003', name: 'เทปกาวผ้า 2 นิ้ว สีเงิน ม้วนใหญ่สำหรับงานซ่อมบำรุงทั่วไป (mock)', uom: 'ROL', unit_price: null, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-4', cost_center: '214102', item_id: 'it-e', max_qty: 50, min_qty: 10, on_hand: 30, dept_label: null, su_items: { mat_no: '30001004', name: 'ที่อุดหูโฟม (mock)', uom: 'PR', unit_price: 4.5, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-5', cost_center: '214102', item_id: 'it-c', max_qty: 20, min_qty: 5, on_hand: 35, dept_label: null, su_items: { mat_no: '30001005', name: 'ผ้าเช็ดมือ (mock)', uom: 'KG', unit_price: 60, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+  ],
+  su_members: [
+    { id: 'sm-1', cost_center: '214102', user_id: 'x', role: 'admin', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
+    { id: 'sm-2', cost_center: '214102', user_id: 'u-r1', role: 'requester', can_request: true, can_book: false, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
+    { id: 'sm-3', cost_center: '214103', user_id: 'u-r1', role: 'requester', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
+    { id: 'sm-4', cost_center: '214103', user_id: 'x', role: 'requester', can_request: false, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
+  ],
   su_bookings: [
     { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
     { id: 'bk-b', cost_center: '214102', month: '2026-12', status: 'approved', sap_reserv_no: '0012345678', created_by_name: 'mock ผู้จอง B', approved_at: '2026-12-04T03:00:00Z', confirmed_at: '2026-12-06T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: null, updated_at: '2026-12-06T02:00:00Z' },

@@ -145,17 +145,22 @@ export function lineValue(qty, unitPrice) {
 }
 
 /* ══ 👥 สิทธิ์ราย CC จาก su_members (06/12) — ตรรกะต้องตรงกับ su_can_request()/su_can_minmax() ฝั่ง DB (migration 20261206k) ══ */
+/** แถว su_members นี้เป็น "เจ้าหน้าที่ดูแล" ของ CC ไหม (บทบาทในทะเบียนสมาชิก — ไม่ใช่ role ผู้ใช้ระบบ) */
+export const isSuCcAdmin = (r) => r?.role === 'admin';
 /** สรุปสิทธิ์ของ "ฉัน" ใน CC จากแถว su_members (ฟังก์ชันล้วน — เทสได้) */
 export function memberRights(rows, uid) {
   const list = Array.isArray(rows) ? rows : [];
   const hasRequesters = list.some(r => r.role === 'requester');
   const hasAdmins = list.some(r => r.role === 'admin');
   const meAdmin = !!uid && list.some(r => r.role === 'admin' && r.user_id === uid);
-  const meListed = !!uid && list.some(r => r.user_id === uid);
+  const mine = uid ? list.filter(r => r.user_id === uid) : [];
+  /* 09/12 ผู้เบิกแยกติ๊ก เบิก/จอง (`can_request`/`can_book` · ไม่มีคอลัมน์ = true = พฤติกรรมเดิม) · เจ้าหน้าที่ดูแล (admin) = ได้ทั้งคู่ */
+  const has = (k) => mine.some(r => r.role === 'admin' || r[k] !== false);
   return {
     hasRequesters, hasAdmins, meAdmin,
-    /* ตรงกับ su_can_request(): ยังไม่ตั้งรายชื่อ = ผ่าน · ตั้งแล้ว = ต้องมีชื่อ (ผู้เบิก หรือ Admin ของ CC) */
-    canRequest: !hasRequesters || meListed,
+    /* ตรงกับ su_can_request() / su_can_book(): ยังไม่ตั้งรายชื่อผู้เบิก = ผ่าน · ตั้งแล้ว = ต้องเป็นเจ้าหน้าที่ดูแล หรือผู้เบิกที่ติ๊กสิทธิ์นั้น */
+    canRequest: !hasRequesters || has('can_request'),
+    canBook: !hasRequesters || has('can_book'),
   };
 }
 

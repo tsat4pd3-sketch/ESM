@@ -171,13 +171,13 @@ export default function ConfirmTab({ month, q }) {
                               <td style={num}>{b.status === 'approved'
                                 ? <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                                   <input type="number" min="0" max={v.l.qty} value={v.e.qty} onChange={e => setE(v.l.id, 'qty', e.target.value)} aria-label={tr('จำนวนยืนยัน')}
-                                    style={{ ...inp, width: 90, textAlign: 'right', borderColor: v.bad ? toneVar('bad') : v.changed ? toneVar('warn') : undefined }} />
+                                    style={{ ...inp, width: 90, textAlign: 'right', border: `1px solid ${v.bad ? toneVar('bad') : v.changed ? toneVar('warn') : 'var(--border2)'}` }} />
                                   <button className="pg-btn sm" onClick={() => setE(v.l.id, 'qty', '0')}>{tr('ตัดออก')}</button>
                                 </span> : '—'}
                                 {v.bad && <div style={{ fontSize: 12, color: toneVar('bad') }}>{tr('ต้องอยู่ระหว่าง 0 ถึง')} {fmt(v.l.qty)}</div>}</td>
                               <td style={td}>{b.status === 'approved' && v.changed
                                 ? <input value={v.e.note} onChange={e => setE(v.l.id, 'note', e.target.value)} placeholder={tr('เหตุผล (บังคับ)')} aria-label={tr('เหตุผลที่ปรับ/ตัด')}
-                                  style={{ ...inp, width: '100%', minWidth: 200, borderColor: v.needNote ? toneVar('bad') : undefined }} />
+                                  style={{ ...inp, width: '100%', minWidth: 200, border: `1px solid ${v.needNote ? toneVar('bad') : 'var(--border2)'}` }} />
                                 : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{b.status === 'approved' ? tr('ตามที่จอง') : ''}</span>}</td>
                             </tr>))}</tbody>
                         </table>
