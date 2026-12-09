@@ -20,7 +20,8 @@ import { getRoundStatus } from '../utils/deliveryRounds';
 import PageHeader from '../components/PageHeader';
 import Page, { Hub } from '../components/Page';
 import { storeOfMat } from '../utils/storeOps';
-import { STORE_UNITS, STORE_UNIT_KEYS, STORE_FN_LABEL, UNIT_BOARD, OTHER_SECTIONS, OTHER_BOARD, SAP_SECTIONS, legacyLineStockTarget } from '../utils/storeUnits';
+import { STORE_UNITS, STORE_UNIT_KEYS, UNIT_BOARD, OTHER_SECTIONS, OTHER_BOARD, SAP_SECTIONS, legacyLineStockTarget, storeUnitHref } from '../utils/storeUnits';
+import EdpInventory from '../components/EdpInventory';
 import SapPendingReport from '../components/SapPendingReport';
 import StockDiscrepancyReport from '../components/StockDiscrepancyReport';
 import TimeRangeBar from '../components/TimeRangeBar';
@@ -34,7 +35,7 @@ import { ALL, allOf } from '../utils/filterLabels';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import { LINE_STOCK_TABS } from '../utils/navSubTabs';
 import { useNavSubItems } from '../utils/navSubItems';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import WipBetweenSteps from '../components/WipBetweenSteps';
 import SapViewConsumption from '../components/SapViewConsumption';
 import LineRequestHistory from '../components/LineRequestHistory';   // 🧾 ประวัติเบิก-ส่ง (27/11)
@@ -119,7 +120,7 @@ const EMPTY_FORM = { line_name:'', mat_no:'', part_name:'', qty:'', type:'issue'
    ───────────────────────────────────────────────────────────────────────────── */
 /* 🏬 08/12 — `mat` = ตู้ตามเลขพาร์ทของหน่วย (`STORE_UNITS[].mat` · storeOfMat) · null = ทุกพาร์ท ("อื่นๆ › Stock ทั้งหมด")
    `navTab` = แท็บที่แขวนรายการพื้นที่ชั้น 3 ในแผงเมนู (null = ไม่แขวน — หน่วยใช้ชั้น 3 เป็น In/Location/Out แล้ว) */
-function StockTab({ role, scope, mat = null, navTab = null }) {
+function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-stock' }) {
   const { fullName, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
   /* 🔐 ขอบเขต "ที่แก้ได้" — คนละตัวกับ scopeNames ที่เป็นขอบเขต "ที่เห็น" (ดู utils/writeScope.js)
      คิวอนุมัติเดิมดึง pending ทั้งระบบ ⇒ แอดมินหน่วยงานอนุมัติยอดสต็อกของส่วนงานอื่นได้ (audit 15/10) */
@@ -532,7 +533,7 @@ function StockTab({ role, scope, mat = null, navTab = null }) {
   const areaActive = groupMode === 'sloc' && areaFilter && groups.some(g => g.key === areaFilter) ? areaFilter : '';
   // 📍 ประกาศรายชื่อพื้นที่ให้ Detail Bar ใต้ breadcrumb (PageHeader) — ชุดเดียวกับช่องเลือกพื้นที่บนจอ
   const areaNav = useMemo(() => (groupMode === 'sloc' ? groups.map(g => ({ key: g.key, label: g.title, short: g.code || undefined })) : null), [groupMode, groups]);
-  useNavSubItems('/line-stock', navTab || '_none', 'area', navTab ? areaNav : null);
+  useNavSubItems(navPath, navTab || '_none', 'area', navTab ? areaNav : null);
   const stockNeedle = stockQ.trim().toLowerCase();
   const shownGroups = useMemo(() => {
     let gs = areaActive ? groups.filter(g => g.key === areaActive) : groups;
@@ -1942,22 +1943,23 @@ function UnitBoard({ k, direction, stores }) {
   );
 }
 
-/* 🏬 หน่วย (Raw/Semi/Pur/EDP) → In / Location / Out (`?fn=`) */
-function UnitTab({ unit, role, scope }) {
+/* 🏬 เนื้อหาของหน้าสโตร์รายหน่วย (Store Raw/Semi/Purchase/EDP · `StoreUnit.jsx`) — แท็บ `fn` = dash|in|out|loc (09/12) */
+export function StoreUnitBody({ unit, fn }) {
+  const { role, lineId, sections } = useContext(UserContext);
+  const scope = useMemo(() => ({ role, lineId, sections }), [role, lineId, sections]);
   const u = STORE_UNITS.find(x => x.key === unit);
-  const fns = u.fns;
-  const fnTabs = useMemo(() => fns.map(f => ({ key: f, label: STORE_FN_LABEL[f] })), [fns]);
-  const [fn, setFn] = useTabParam(fns, fns[0], 'fn');
   const board = UNIT_BOARD[unit] || {};
+  if (!u) return null;
   return (
-    <Hub>
-      <PageHeader tabs={fnTabs} tab={fn} onTab={setFn} />
+    <>
       {fn === 'dash' && (u.mat.length
         ? <Suspense fallback={loadingBox}><StoreMonitor mat={u.mat} /></Suspense>
-        : <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ Issuing')}</div>)}
-      {fn === 'loc' && <StockTab role={role} scope={scope} mat={u.mat} />}
+        : <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — ยอดที่อยู่ร้านชุบดูที่ Inventory · งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ Issuing')}</div>)}
+      {fn === 'loc' && (unit === 'edp'
+        ? <EdpInventory />
+        : <StockTab role={role} scope={scope} mat={u.mat} navTab="loc" navPath={u.path} />)}
       {fn !== 'loc' && board[fn] && <UnitBoard k={`${unit}-${fn}`} direction={fn} stores={board[fn]} />}
-    </Hub>
+    </>
   );
 }
 
@@ -2004,25 +2006,29 @@ export default function LineStock() {
      ก่อน 08/12 (แท็บตามหน้าที่ `?tab=out|in|stock|count|sap…` &store=) → หน่วย×ขั้น (`legacyLineStockTarget`) */
   /* รันทุกครั้งที่ `?tab=` เปลี่ยน (ไม่ใช่แค่ตอนเปิดหน้า) — ลิงก์ในแอปที่ชี้แท็บเก่าขณะอยู่หน้านี้แล้วก็ต้องพาไปถูก */
   const [rootSp] = useSearchParams();
+  const navigate = useNavigate();
   const rawTab = rootSp.get('tab');
   const rawStore = rootSp.get('store');
+  const rawFn = rootSp.get('fn');
   useEffect(() => {
+    /* 09/12 หน่วย Raw/Semi/Purchase/EDP ย้ายไปเป็นเมนูของตัวเอง — `?tab=raw&fn=in` (ลิงก์ 08–09/12) พาไปหน้าสโตร์ */
+    if (STORE_UNIT_KEYS.includes(rawTab)) { navigate(storeUnitHref(rawTab, rawFn, rawStore), { replace: true }); return; }
     const to = legacyLineStockTarget(rawTab, rawStore);
+    if (to && STORE_UNIT_KEYS.includes(to.tab)) { navigate(storeUnitHref(to.tab, to.fn, to.store), { replace: true }); return; }
     if (to) mergeParams({ tab: to.tab, fn: to.fn, ...(to.store ? { store: to.store } : {}) }, { replace: true });
     else if (SETTING_TABS.some(x => x.key === rawTab)) mergeParams({ tab: 'settings', set: rawTab }, { replace: true });
-  }, [rawTab, rawStore]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rawTab, rawStore, rawFn]);   // eslint-disable-line react-hooks/exhaustive-deps
   // scope มาตรฐานส่งต่อให้ทุกแท็บ — dropdown ไลน์ต้องกรองด้วย ไม่ใช่แค่ query (CLAUDE.md)
   const scope = useMemo(() => ({ role, lineId, sections }), [role, lineId, sections]);
 
   return (
     <Page top="flush">
       <PageHeader
-        title={tr('Stock Management')} icon="📦"
-        sub={tr('แผนก Store › หน่วย Raw · Semi · Pur · EDP › In · Location · Out')}
+        title={tr('Store ส่วนกลาง')} icon="📦"
+        sub={tr('งานของแผนก Store ที่ไม่ใช่ของสโตร์ใดสโตร์หนึ่ง — Stock รวม · ตรวจนับ · SAP · ตั้งค่า (สโตร์รายหน่วยอยู่ที่เมนู Store Raw/Semi/Purchase/EDP)')}
         tabs={tabs} tab={activeTab} onTab={setActiveTab}
       />
 
-      {STORE_UNIT_KEYS.includes(activeTab) && <UnitTab key={activeTab} unit={activeTab} role={role} scope={scope} />}
       {activeTab === 'other'     && <OtherTab role={role} scope={scope} />}
       {activeTab === 'reqlog'    && <LineRequestHistory />}
       {activeTab === 'sap'       && <SapTab />}

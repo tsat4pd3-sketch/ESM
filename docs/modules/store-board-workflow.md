@@ -18,6 +18,12 @@ user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → R
   · Store Usage ย้ายเข้าหัวข้อ Store ในแผงเมนู (เลิกหัวข้อ Usage) · Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ
   · **Dashboard แผนก** = หน้า `/store-dashboard` (`StoreDashboard.jsx` ฝัง `/heijunka` + `/store-monitor` ทั้งดุ้น) แทนเมนูบอร์ดคัมบัง · ขนส่งคงเป็นงานกลาง
   · **Dashboard (`?fn=dash` แท็บแรก)** = `StoreMonitor mat=` (เฝ้าระวังสต๊อกกรองตามเลขพาร์ท · เรื่องไม่มีเลขพาร์ทไม่นับแต่เขียนบนจอ) · EDP ไม่มีเลขพาร์ทของตัวเอง ⇒ ข้อความบอกแทน
+- **09/12 รอบ 2 — เมนูรายสโตร์ "Store xxx"** (user: *"Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage"* · *"เติมคำว่า Store xxx ก่อนด้วย"*)
+  · แผงเมนู Store = Store Dashboard · **Store Raw `/store-raw` · Store Semi `/store-semi` · Store Purchase `/store-purchase` · Store EDP `/store-edp`** · Store Usage · Store Transport · **Store ส่วนกลาง** (`/line-stock` ท้ายสุด)
+  · 4 หน้ารายสโตร์ = `src/pages/StoreUnit.jsx` ตัวเดียว (หน่วยจาก `storeUnitByPath(pathname)`) · แท็บ `?tab=dash|in|out|loc` (ทะเบียน `storeUnitTabs()` → `NAV_SUB_TABS`) · เนื้อหา = `StoreUnitBody` ใน `LineStock.jsx` (บอร์ด/ด่านเดิม)
+  · สิทธิ์ piggyback `page:/line-stock` (`permissions.js`) · ลิงก์เก่า `/line-stock?tab=raw|…` และ `legacyLineStockTarget()` ที่ชี้หน่วย → `storeUnitHref()` (replace)
+  · **Store EDP › Inventory** = `src/components/EdpInventory.jsx` — ยอดค้างที่ร้านชุบจากใบ `plating_orders` ที่ยังเปิด (`outstandingByVendor()` · lead time จาก Supplier) อ่านอย่างเดียว
+  · `/line-stock` = **Store ส่วนกลาง** เหลือ Stock & ตรวจนับ (`other`) · ประวัติเบิก · SAP · ตั้งค่า
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 

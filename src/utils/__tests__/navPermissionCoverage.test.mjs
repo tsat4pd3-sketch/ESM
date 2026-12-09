@@ -13,6 +13,10 @@ const perm = readFileSync(`${ROOT}src/pages/PermissionsManagement.jsx`, 'utf8');
 /* หน้าที่ "piggyback" สิทธิ์หน้าอื่นใน canAccessPage (src/utils/permissions.js) — ไม่มีคีย์ของตัวเองโดยเจตนา */
 const PIGGYBACK = {
   '/equipment': 'ศูนย์ทะเบียนอุปกรณ์ — piggyback page:/machine-database|/die-registry|/fixture|/mtn-repair',
+  '/store-raw': 'Store Raw (09/12) — piggyback page:/line-stock',
+  '/store-semi': 'Store Semi (09/12) — piggyback page:/line-stock',
+  '/store-purchase': 'Store Purchase (09/12) — piggyback page:/line-stock',
+  '/store-edp': 'Store EDP (09/12) — piggyback page:/line-stock',
   '/store-dashboard': 'Dashboard แผนก Store (09/12) — piggyback page:/heijunka|/store-monitor',
 };
 
