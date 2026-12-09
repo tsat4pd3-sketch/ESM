@@ -9,17 +9,18 @@
 
 /** หน่วยของแผนก Store · `mat` = ตู้ตามเลขพาร์ท (`storeOfMat`) ที่ Location กรองให้ · `fns` = ขั้นที่หน่วยนี้มี */
 export const STORE_UNITS = [
-  { key: 'raw',  label: 'RAW',  hint: 'วัตถุดิบ 5xx',            mat: ['raw'],   fns: ['in', 'out', 'loc'] },
-  { key: 'semi', label: 'SEMI', hint: 'พาร์ทกึ่งสำเร็จ 2xx',      mat: ['child'], fns: ['in', 'out', 'loc'] },
-  { key: 'pur',  label: 'PURCHASE', hint: 'ของซื้อ 3xx / สโตร์ภายนอก', mat: ['ext'], fns: ['in', 'out', 'loc'] },
+  { key: 'raw',  label: 'RAW',  hint: 'วัตถุดิบ 5xx',            mat: ['raw'],   fns: ['dash', 'in', 'out', 'loc'] },
+  { key: 'semi', label: 'SEMI', hint: 'พาร์ทกึ่งสำเร็จ 2xx',      mat: ['child'], fns: ['dash', 'in', 'out', 'loc'] },
+  { key: 'pur',  label: 'PURCHASE', hint: 'ของซื้อ 3xx / สโตร์ภายนอก', mat: ['ext'], fns: ['dash', 'in', 'out', 'loc'] },
   /* EDP ยังไม่มีทะเบียนสต๊อกของตัวเอง — "ของที่อยู่ข้างนอก" = โซนรอรับกลับในบอร์ดงานชุบ (Out) ⇒ ไม่ทำ Location ปลอม */
-  { key: 'edp',  label: 'EDP',  hint: 'ชุบ/พ่นสีภายนอก',          mat: [],        fns: ['in', 'out'] },
+  { key: 'edp',  label: 'EDP',  hint: 'ชุบ/พ่นสีภายนอก',          mat: [],        fns: ['dash', 'in', 'out'] },
 ];
 export const STORE_UNIT_KEYS = STORE_UNITS.map(u => u.key);
 
 /* 09/12 ชื่อตามผัง Std ของ user (store_functions): Receiving · Issuing · Inventory — key ใน URL คงเดิม in/out/loc
-   (Dashboard รายสโตร์ · Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ — แท็บว่าง = จอโกหก) */
-export const STORE_FN_LABEL = { in: 'Receiving', out: 'Issuing', loc: 'Inventory' };
+   (Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ — แท็บว่าง = จอโกหก) */
+/* 09/12 user "Dashboard รายสโตร์ ใส่ไว้ก่อน" — `dash` = เฝ้าระวังสต๊อก (v_store_abnormal) กรองตามเลขพาร์ทของหน่วย */
+export const STORE_FN_LABEL = { dash: 'Dashboard', in: 'Receiving', out: 'Issuing', loc: 'Inventory' };
 
 /** ตู้ของบอร์ดสโตร์ที่แต่ละ หน่วย×ขั้น โชว์ (key จาก `STORE_TABS` ของ heijunkaKanban/shared.jsx)
  *  ⚠️ 'purchase' (จัดซื้อ) เป็นตู้เดียวทั้ง 3xx/5xx — โผล่ทั้ง Raw›In และ Pur›In (ใบเดียวกัน ไม่ใช่สำเนา) */

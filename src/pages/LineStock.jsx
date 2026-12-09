@@ -1900,6 +1900,7 @@ const SapStockCompare = lazy(() => import('../components/SapStockCompare'));   /
 /* 📉 16/11 (คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว") — ฝังหน้าเดิมทั้งดุ้นใน <Hub>
    หน้าลูกใช้ `?mon=` แทน `?tab=` (UI §6.8 ข้อ 2.4 · Monitoring.jsx อ่าน HubContext) */
 const Monitoring = lazy(() => import('./Monitoring'));
+const StoreMonitor = lazy(() => import('./StoreMonitor'));   // 🏬 Dashboard รายสโตร์ (09/12)
 /* ⚙️ 16/11 — แท็บตั้งค่า 5 แท็บยุบเป็น "ตั้งค่า" แท็บเดียว (แท็บย่อย `?set=`) · ลิงก์เก่า `?tab=zones` ฯลฯ พาเข้าแท็บย่อยให้ */
 const SETTING_TABS = [
   /* 📍 20/10 — ลูป "ผลิตเรียก → สโตร์เห็น" ตายที่ขั้น "ถึง min แล้วเสนอให้เบิก" เพราะไม่มีใครตั้งจุดเรียกเติม */
@@ -1951,6 +1952,9 @@ function UnitTab({ unit, role, scope }) {
   return (
     <Hub>
       <PageHeader tabs={fnTabs} tab={fn} onTab={setFn} />
+      {fn === 'dash' && (u.mat.length
+        ? <Suspense fallback={loadingBox}><StoreMonitor mat={u.mat} /></Suspense>
+        : <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ Issuing')}</div>)}
       {fn === 'loc' && <StockTab role={role} scope={scope} mat={u.mat} />}
       {fn !== 'loc' && board[fn] && <UnitBoard k={`${unit}-${fn}`} direction={fn} stores={board[fn]} />}
     </Hub>

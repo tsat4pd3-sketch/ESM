@@ -15,7 +15,8 @@ user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → R
 - บอร์ด/กฎ/ปุ่ม/ด่านเดิมทุกตัวไม่เปลี่ยน (ฝัง `HeijunkaKanban mode="ops"` เหมือนเดิม แค่แบ่งตู้ตามหน่วย)
 - **09/12 ผัง Std ของ user** — ส่วนงาน **Inbound** = Sale & Marketing · Planning · Store (Outbound = WH · DEL · Rack · ทำทีหลัง ⇒ ภาชนะพักใน "อื่นๆ")
   · ชื่อหน่วย RAW · SEMI · PURCHASE · EDP · ชื่อขั้น **Receiving (`in`) · Issuing (`out`) · Inventory (`loc`)** (key URL เดิม)
-  · Store Usage ย้ายเข้าหัวข้อ Store ในแผงเมนู (เลิกหัวข้อ Usage) · Dashboard รายสโตร์ / Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ
+  · Store Usage ย้ายเข้าหัวข้อ Store ในแผงเมนู (เลิกหัวข้อ Usage) · Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ
+  · **Dashboard (`?fn=dash` แท็บแรก)** = `StoreMonitor mat=` (เฝ้าระวังสต๊อกกรองตามเลขพาร์ท · เรื่องไม่มีเลขพาร์ทไม่นับแต่เขียนบนจอ) · EDP ไม่มีเลขพาร์ทของตัวเอง ⇒ ข้อความบอกแทน
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 
