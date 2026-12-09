@@ -181,7 +181,7 @@ export default function Transport() {
 
   return (
     <Page top="flush">
-      <PageHeader
+      <PageHeader layout="std"
         title={tr('Store Transport')} icon="🚚"
         sub={tr('มอบหมายคนขับ/ผู้ขน (carrier) ให้รอบส่งภายในของวันนี้ · ยึดรอบส่งที่ตั้งไว้แล้ว (📦 Line Stock → รอบจัดส่ง) · เฟส 1')}
         tabs={[
