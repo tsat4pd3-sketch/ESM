@@ -80,7 +80,7 @@ export default function OrderTrace() {
   const [lines, setLines] = useState([]);
   const [search, setSearch] = useState('');
   /* ⏱️ ช่วงวันงาน = แถบกลาง (UI §6.16) · หน้าสอบกลับไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
 
   /* 🗓 ค้นด้วย Julian date (คำขอ user 2026-09-15: "เพิ่มให้หาจาก julian date ด้วยได้มั้ย จะได้ง่ายขึ้น")
@@ -1032,7 +1032,7 @@ export default function OrderTrace() {
       {/* ── ค้นหา ── แถบเดียวกับช่วงวัน (UI-STANDARD 2026-09-24: ตัวกรองของหน้าเป็น children ของ TimeRangeBar) */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
           title={trI18n('สอบกลับ = ทวนสอบของที่ออกจากไลน์ไปแล้ว · ใบที่ยังผลิตอยู่จึงไม่แสดงโดยปริยาย')}>

@@ -5,6 +5,7 @@ import {
   presetRange, matchPreset, isoWeek, weekMonday, bucketKey, bucketLabel, scaleWarning, suggestScale,
   BUCKET_ORDER, TIME_PERIODS, autoBucket, capBucket, stepBucket, nextBucket,
   periodRange, matchPeriod, bkkHourKey, hourAxis, bucketAxis,
+  periodBounds, shiftPeriod, periodLabel, ALL_FROM,
 } from '../timeRange.js';
 
 /* ⏱️ มาตรฐานกลางของตัวกรองช่วงเวลา — ล็อกพฤติกรรมที่ทุกหน้าต้องเหมือนกัน (2026-09-23)
@@ -19,7 +20,7 @@ test('ขั้นบันไดมี 5 ระดับ เรียงละ�
   assert.equal(scaleOf('ไม่มีจริง'), null);
 });
 
-test('ปุ่มลัดย้อนหลัง = 30/60/90/120 วัน (ชุดที่ user ระบุ)', () => {
+test('ตัวเลข ?last=N (จอวนหน้า) ยังใช้ชุดเดิม — แถบไม่โชว์แล้ว (09/12)', () => {
   assert.deepEqual(LOOKBACK_DAYS, [30, 60, 90, 120]);
 });
 
@@ -115,9 +116,9 @@ test('suggestScale เลือกสเกลที่พอดีกับช�
 
 /* ══ 🪜 บันไดความละเอียด — "ดูช่วงไหน ⇒ แท่งเล็กกว่า 1 ขั้น" (2026-09-23 · คำสั่ง user) ══ */
 
-test('🪜 ปุ่มช่วงล็อกขนาดแท่งไว้ 1 ขั้นเสมอ (วัน→ชั่วโมง · สัปดาห์/เดือน→วัน · ปี→เดือน · หลายปี→ปี)', () => {
+test('🪜 ปุ่มช่วงล็อกขนาดแท่งไว้ 1 ขั้นเสมอ (วัน→ชั่วโมง · สัปดาห์/เดือน→วัน · ไตรมาส→สัปดาห์ · ปี→เดือน · ทั้งหมด→ตามความกว้าง)', () => {
   const m = Object.fromEntries(TIME_PERIODS.map(p => [p.key, p.bucket]));
-  assert.deepEqual(m, { day: 'hour', week: 'day', month: 'day', year: 'month', multi: 'year' });
+  assert.deepEqual(m, { day: 'hour', week: 'day', month: 'day', quarter: 'week', year: 'month', all: null });
 });
 
 test('🪜 ปุ่มช่วงตัดปลายที่ "วันนี้" ไม่ลากไปอนาคต (แท่งว่างอ่านเป็น "ผลิตได้ 0")', () => {
@@ -126,10 +127,29 @@ test('🪜 ปุ่มช่วงตัดปลายที่ "วันน�
   assert.deepEqual(periodRange('week', today), { from: '2026-09-21', to: today }, 'จันทร์ของสัปดาห์นี้');
   assert.deepEqual(periodRange('month', today), { from: '2026-09-01', to: today });
   assert.deepEqual(periodRange('year', today), { from: '2026-01-01', to: today });
-  assert.deepEqual(periodRange('multi', today), { from: '2024-01-01', to: today }, '3 ปีปฏิทิน');
+  assert.deepEqual(periodRange('quarter', today), { from: '2026-07-01', to: today });
+  assert.deepEqual(periodRange('all', today), { from: ALL_FROM, to: today }, 'ทั้งหมด = ตั้งแต่ระบบเริ่ม');
+  assert.deepEqual(periodRange('all', today, { allFrom: '2020-01-01' }), { from: '2020-01-01', to: today });
   assert.equal(periodRange('month', 'พัง'), null);
   assert.equal(matchPeriod('2026-09-01', today, today), 'month');
   assert.equal(matchPeriod('2026-09-02', today, today), null, 'ไม่ตรงเป๊ะ = ไม่ไฮไลต์ปุ่ม');
+  assert.equal(matchPeriod(ALL_FROM, today, today), 'all');
+});
+
+test('🗓️ ◀ ▶ เลื่อนทีละช่วงปฏิทิน · ถัดไปเลยวันนี้ = null · ช่วงเต็มที่ผ่านมาแล้วยังถูกจำได้', () => {
+  const today = '2026-12-09';
+  assert.deepEqual(shiftPeriod('month', '2026-12-01', -1, today), { from: '2026-11-01', to: '2026-11-30' });
+  assert.equal(matchPeriod('2026-11-01', '2026-11-30', today), 'month');
+  assert.deepEqual(shiftPeriod('month', '2026-11-01', 1, today), { from: '2026-12-01', to: today }, 'กลับมาช่วงปัจจุบันตัดที่วันนี้');
+  assert.equal(shiftPeriod('month', '2026-12-01', 1, today), null, 'ห้ามดูอนาคต');
+  assert.deepEqual(shiftPeriod('quarter', '2026-10-01', -1, today), { from: '2026-07-01', to: '2026-09-30' });
+  assert.equal(matchPeriod('2026-07-01', '2026-09-30', today), 'quarter');
+  assert.deepEqual(shiftPeriod('year', '2026-01-01', -1, today), { from: '2025-01-01', to: '2025-12-31' });
+  assert.deepEqual(shiftPeriod('week', '2026-12-07', -1, today), { from: '2026-11-30', to: '2026-12-06' });
+  assert.deepEqual(shiftPeriod('day', '2026-03-01', -1, today), { from: '2026-02-28', to: '2026-02-28' });
+  assert.deepEqual(periodBounds('quarter', '2024-02-29'), { from: '2024-01-01', to: '2024-03-31' });
+  assert.equal(matchPeriod('2026-11-03', '2026-11-30', today), null);
+  assert.equal(periodLabel('quarter', '2026-10-01'), 'Q4/69');
 });
 
 test('🪜 ช่วงที่พิมพ์วันเอง → autoBucket ตัดสินจากจำนวนวัน (7–60 แท่ง)', () => {

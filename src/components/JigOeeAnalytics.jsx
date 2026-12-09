@@ -143,7 +143,7 @@ function ShiftView({ sp, setParam }) {
 }
 
 function ReportView({ setSp }) {
-  const tr = useTimeRange({ defaultScale: 'day', defaultDays: 7, finest: 'day' });
+  const tr = useTimeRange({ finest: 'day' });
   const { from, to } = tr;
   const [data, setData] = useState(null);
   const [pick, setPick] = useState('');          // '' = ทุกจิ๊ก · ไม่งั้น sourceId|tag
@@ -213,7 +213,7 @@ function ReportView({ setSp }) {
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <TimeRangeBar scale={tr.scale} from={from} to={to} today={tr.today} finest="day"
-        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} onView={tr.setView} onReload={load} loading={!!data?.loading}>
+        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={load} loading={!!data?.loading}>
         {/* จิ๊กที่ต่อ Node-RED มีไม่กี่ตัว ⇒ ชิปกดเลือก (ตัวกรองการดู ไม่ใช่ช่องกรอกเลขเครื่อง) */}
         <div role="radiogroup" aria-label={trI18n("จิ๊ก/เครื่อง")} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {[{ k: '', label: trI18n("ทุกจิ๊ก") }, ...(data?.jigs || []).map(j => ({ k: `${j.sourceId}|${j.tag}`, label: j.machineNo }))].map(o => (

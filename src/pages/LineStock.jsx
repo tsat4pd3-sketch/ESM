@@ -315,7 +315,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
      เดิม = 100 แถวล่าสุดตายตัว · ตอนนี้ = ช่วงวันทำงาน (`<TimeRangeBar>` · ?from=&to=) ดึงครบทุกหน้า (fetchAllRows)
      · เพดาน TXN_MAX_DAYS กัน egress (ตารางนี้โตวันละหลายร้อยแถว) — เกินเพดาน = บอกบนจอ ไม่ดึง (ห้ามตัดเงียบ)
      · เลือกเฉพาะคอลัมน์ที่จอ/CSV ใช้ (กฎเหล็ก DB ข้อ 11) · ค้นหา = กรองในเครื่อง · export = ทุกแถวที่ผ่านตัวกรอง */
-  const txnTr = useTimeRange({ defaultDays: 7, finest: 'day' });
+  const txnTr = useTimeRange({ finest: 'day' });
   const txnDays = rangeDays(txnTr.from, txnTr.to);
   const [txnQ, setTxnQ] = useState('');
   const [txnShow, setTxnShow] = useState(TXN_PAGE);
@@ -963,7 +963,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           </div>
           <div style={{ padding:'10px 16px', borderBottom:'1px solid var(--border)' }}>
             <TimeRangeBar scale={txnTr.scale} from={txnTr.from} to={txnTr.to} today={txnTr.today} scales={null}
-              onFrom={txnTr.setFrom} onTo={txnTr.setTo} onPreset={txnTr.setPreset} onReload={loadTxns} loading={txnLoading}>
+              onFrom={txnTr.setFrom} onTo={txnTr.setTo} onView={txnTr.setView} onReload={loadTxns} loading={txnLoading}>
               <SearchInput value={txnQ} onChange={setTxnQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / หมายเหตุ / ผู้บันทึก")} ariaLabel={tr("ค้นหาประวัติ transaction")} />
               <button onClick={exportTxns} disabled={!txnRows.length} style={{ ...btn('var(--bg)', 'var(--text)'), border:'1px solid var(--border2)', fontSize:12 }}>Export CSV</button>
             </TimeRangeBar>

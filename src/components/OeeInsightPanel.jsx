@@ -56,7 +56,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) — เดิมเป็น dropdown "N วันล่าสุด" อย่างเดียว เลือกช่วงในอดีตไม่ได้
      · แผงนี้ฝังอยู่ในหน้าแม่ ⇒ ใช้ `?from=&to=` ร่วมกับแท็บอื่นของหน้าเดียวกัน (สลับแท็บแล้วช่วงไม่หาย)
      · `days` ยังคงไว้เพราะโค้ดคำนวณด้านล่างใช้ตัวเลขนี้ — แต่มาจากช่วงที่เลือกจริงแล้ว ไม่ใช่ค่าคงที่ */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const days = rangeDays(tr.from, tr.to) || 30;
   const [ownLine, setOwnLine] = useState(() => initLine || '');
   const controlled = !!scopePicker;
@@ -366,7 +366,7 @@ export default function OeeInsightPanel({ lines, ccRates = [], initLine = '', se
           ตัวเลือกไลน์เป็น children = แถบเดียว (UI-STANDARD 2026-09-24) */}
       <TimeRangeBar
         scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 12 }}
       >
         {/* picker กลาง (UI §5.1.2) — `lines` ถูกกรอง scope มาจากหน้าแม่แล้ว จึงไม่ส่ง role/sections ซ้ำ */}
         {sectionHint && !controlled && (

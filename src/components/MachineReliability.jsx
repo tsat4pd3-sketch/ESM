@@ -30,7 +30,7 @@ import SearchInput from './SearchInput';
 import Segmented from './Segmented';
 import { ALL } from '../utils/filterLabels';
 import useTimeRange from '../utils/useTimeRange';
-import { rangeDays } from '../utils/timeRange';
+import { rangeDays, addDays } from '../utils/timeRange';
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import NoticeBar from './NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
@@ -57,7 +57,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) — เดิมเป็น dropdown "N วันล่าสุด" อย่างเดียว เลือกช่วงในอดีตไม่ได้
      · แผงนี้ฝังอยู่ในหน้าแม่ ⇒ ใช้ `?from=&to=` ร่วมกับแท็บอื่นของหน้าเดียวกัน (สลับแท็บแล้วช่วงไม่หาย)
      · `days` ยังคงไว้เพราะโค้ดคำนวณด้านล่างใช้ตัวเลขนี้ — แต่มาจากช่วงที่เลือกจริงแล้ว ไม่ใช่ค่าคงที่ */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const days = rangeDays(tr.from, tr.to) || 30;
   // ?mline= ?mkind= ?mmode= ?idle= (จอวนหน้า · คนละคีย์กับแผง KPI ที่อยู่หน้าเดียวกัน)
   const [line, setLine] = useState(() => urlParam('mline') || '');
@@ -83,9 +83,11 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       setLoading(true); setLoadErr('');
     /* 🔴 ต้องยึด "ช่วงที่เลือกจริง" ไม่ใช่ "N วันนับถอยจากตอนนี้" — ไม่งั้นพอเลือกช่วงในอดีต
        จำนวนวันถูกแต่หน้าต่างเวลาผิด (ยังลากถึงวันนี้เสมอ) = ตัวเลขไม่ตรงกับที่จอบอก */
-      const since = new Date(`${tr.from}T00:00:00`).toISOString();
-      const until = new Date(`${tr.to}T00:00:00`); until.setDate(until.getDate() + 1);
-      const untilIso = until.toISOString();
+      /* 🔴 ขอบ downtime = **วันทำงาน** (08:00 ไทย → 08:00 ไทยของวันถัดจาก `to`) ให้ตรงกับกะที่ดึงด้วย `work_date`
+         (09/12 · เดิมตัดเที่ยงคืนปฏิทิน ⇒ หยุดช่วงกะดึกหลังเที่ยงคืนของวันสุดท้ายหาย แต่เวลาเดินของกะนั้นนับ
+          ⇒ MTBF สูงเกินจริง · ส่วน 00:00–07:59 ของวันแรก (กะดึกก่อนช่วง) เข้ามาโดยไม่มีเวลาเดินรองรับ) */
+      const since = new Date(`${tr.from}T08:00:00+07:00`).toISOString();
+      const untilIso = new Date(`${addDays(tr.to, 1)}T08:00:00+07:00`).toISOString();
       const [dtRes, sesRes] = await Promise.all([
         fetchAllRows(supabaseDR, 'downtime_logs',
           /* call_mtn_ack_at/fix_at = จังหวะ "ช่างรับงาน" และ "ซ่อมเสร็จ" — ใช้แยก MTTA ออกจากเวลาซ่อมจริง
@@ -184,7 +186,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
       {/* ⏱️ แถบกรองเวลามาตรฐาน (UI §6.16) — ใช้ `?from=&to=` ร่วมกับแท็บอื่นของหน้าแม่ */}
       <TimeRangeBar
         scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 12 }}
       >
         {/* ── ตัวกรอง — อยู่ในแถบเวลาแถบเดียว (UI-STANDARD 2026-09-24) ── */}
         <LineSelect lines={lineObjs} value={line} onChange={setLine} placeholder={ALL.line} />

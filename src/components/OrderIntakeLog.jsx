@@ -64,7 +64,7 @@ const PAGE = 40;   // แสดงทีละ 40 รายการ — ห้�
 
 export default function OrderIntakeLog({ shipToMap, custLabel }) {
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 14 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [kind, setKind] = useState('all');
   const [shipTo, setShipTo] = useState('');
@@ -145,7 +145,7 @@ export default function OrderIntakeLog({ shipToMap, custLabel }) {
       {/* ช่วงวัน + ลูกค้า + ค้นหา = แถบเดียว (UI-STANDARD 2026-09-24) · ปุ่มโหลดใหม่ = 🔄 ของแถบ */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} onReload={load} loading={loading}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={load} loading={loading}
       >
         <select value={shipTo} onChange={e => setShipTo(e.target.value)}>
           <option value="">{trI18n(ALL.customer)}</option>

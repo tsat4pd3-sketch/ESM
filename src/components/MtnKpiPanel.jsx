@@ -50,7 +50,7 @@ export default function MtnKpiPanel({ orders = [], scopeLines = null, lineObjs =
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) — เดิมเป็น dropdown "N วันล่าสุด" อย่างเดียว เลือกช่วงในอดีตไม่ได้
      · แผงนี้ฝังอยู่ในหน้าแม่ ⇒ ใช้ `?from=&to=` ร่วมกับแท็บอื่นของหน้าเดียวกัน (สลับแท็บแล้วช่วงไม่หาย)
      · `days` ยังคงไว้เพราะโค้ดคำนวณด้านล่างใช้ตัวเลขนี้ — แต่มาจากช่วงที่เลือกจริงแล้ว ไม่ใช่ค่าคงที่ */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const days = rangeDays(tr.from, tr.to) || 30;
 
   const rows = useMemo(() => {
@@ -124,7 +124,7 @@ export default function MtnKpiPanel({ orders = [], scopeLines = null, lineObjs =
       {/* ⏱️ แถบกรองเวลามาตรฐาน (UI §6.16) — ใช้ `?from=&to=` ร่วมกับแท็บอื่นของหน้าแม่ */}
       <TimeRangeBar
         scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 12 }}
       >
         {/* <LineSelect> — lineObjs ถูก scope จากหน้าแม่แล้ว · 2026-09-07 · อยู่ในแถบเวลาแถบเดียว (UI-STANDARD 2026-09-24) */}
         <LineSelect lines={lineObjs} value={line} onChange={setLine} placeholder={ALL.line} />

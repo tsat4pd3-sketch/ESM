@@ -82,7 +82,7 @@ import Segmented from './Segmented';
 import QualityPhotoField from './QualityPhotoField';
 import ImageLightbox from './ImageLightbox';   // 🔍 ฉากดูรูปของกลาง (ห้ามเปิดแท็บใหม่ ห้ามเขียนโมดัลเอง)
 import { uploadActionPhoto, removeActionImg } from '../utils/actionImage';
-import { LOOKBACK_DAYS, presetRange, addDays, rangeDays, normalizeRange } from '../utils/timeRange';
+import { addDays, rangeDays, normalizeRange } from '../utils/timeRange';
 import {
   OBEYA_AXES, PERIODS, periodRange, prevRange, statusColor, statusOf, statusWhy, gapToTarget,
   axisOee, axisSafety, axisQuality, axisDelivery, axisCost, axisMan, actionHealth, scopeActions, fillDays, round1,
@@ -1039,15 +1039,14 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           และมันคนละความหมายกับ "สเกล" ของหน้าอื่น (ดูคอมเมนต์ที่ state `custom`) */}
       {!board && (
         <TimeRangeBar
-          scale={null} scales={null} presets={LOOKBACK_DAYS}
+          scale={null} scales={null} periods={[]}
           from={from} to={to} today={today}
           onFrom={v => setCustomSide('from', v)}
           onTo={v => setCustomSide('to', v)}
-          onPreset={d => setCustom(presetRange(d, today))}
           style={{ margin: '8px 0 10px', flexShrink: 0 }}
           note={custom
             ? tr("📌 กำลังใช้กรอบเวลาที่กำหนดเอง — กดปุ่ม สัปดาห์นี้/เดือนนี้/ปีนี้ ในแถบด้านบนเพื่อกลับไปช่วงมาตรฐาน")
-            : tr("แก้วันที่หรือกดปุ่มย้อนหลัง เพื่อดูช่วงอื่นนอกเหนือจาก สัปดาห์นี้ / เดือนนี้ / ปีนี้")}
+            : tr("แก้วันที่ เพื่อดูช่วงอื่นนอกเหนือจาก สัปดาห์นี้ / เดือนนี้ / ปีนี้")}
         />
       )}
 

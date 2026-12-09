@@ -21,6 +21,7 @@ import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { stdCapacityOf } from '../utils/stdManpower';
 import { fetchAllPages } from '../utils/fetchByIds';
+import { CHECKIN_UNIT_COLS, logSectionOf, logTeamOf, logLineIdOf } from '../utils/checkinUnit';
 import { positionLabel, loadPositions } from '../utils/positions';
 import {
   summarizeOtMonth, otCoverage, daysOfMonth, prevMonthKey, projectTotal, monthDayStats,
@@ -145,7 +146,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · แท็บในหน้านี้ใช้ `?from=&to=` ร่วมกัน
      ⇒ สลับแท็บแล้วช่วงเวลาไม่หาย ซึ่งเป็นสิ่งที่คนคาดหวังอยู่แล้ว
      หน้านี้ไล่ข้อมูลรายวันตรงๆ ไม่ได้แบ่งถัง ⇒ `scales={null}` (ปุ่มตายแย่กว่าไม่มีปุ่ม) */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [shift, setShift] = useState('all');
   const [rows, setRows] = useState([]);
@@ -159,7 +160,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
     setLoading(true);
     const { rows: data, error, truncated } = await fetchAllPages(
       () => supabase.from('daily_production_logs')
-        .select('work_date, employee_id, is_present, leave_type, has_ot, shift')
+        .select(`work_date, employee_id, is_present, leave_type, has_ot, shift, ${CHECKIN_UNIT_COLS}`)
         .gte('work_date', from).lte('work_date', to),
       { orderBy: ['work_date', 'id'] },
     );
@@ -186,12 +187,30 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
   /* 🔴 กฎความซื่อสัตย์ของจอ — จอนี้นับ "กำลังคนของไลน์" ⇒ ช่าง/สายสนับสนุนถูกตัดออก
      (ไม่อยู่ใน `empById` เพราะคิวรีแม่ครอบ onlyShopfloorStaff) · **ต้องเขียนบนจอว่าตัดไปเท่าไหร่**
      ไม่งั้นคนอ่านเทียบกับใบเช็คชื่อ (ซึ่งเห็นครบทุกกลุ่มตั้งแต่ 14/10) แล้วตัวเลขไม่ตรง หาสาเหตุไม่ได้ */
+  /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): ตัวนับนี้ต้องทำตามขอบเขต/ส่วนงาน/กะ
+     เหมือนกราฟข้างๆ — เดิมนับทุกแถวทั้งโรงงาน (เลือก PD1 กะดึก ก็ยังบอกตัดช่างทั้งโรงงาน)
+     คนกลุ่มนี้ไม่อยู่ใน `empById` ⇒ สังกัดอ่านจากค่าที่ตรึงบนแถว (`checkinUnit.js`) เท่านั้น
+     ใบเก่าที่ยังไม่ตรึง = ตอบไม่ได้ว่าอยู่หน่วยไหน ⇒ นับแยกเป็น `unknown` แล้วเขียนบนจอ ห้ามเดา */
   const offLine = useMemo(() => {
-    const ids = new Set();
+    const ids = new Set(), unk = new Set();
     let n = 0;
-    rows.forEach(r => { if (!empById[r.employee_id]) { ids.add(r.employee_id); n++; } });
-    return { people: ids.size, logs: n };
-  }, [rows, empById]);
+    rows.forEach(r => {
+      if (empById[r.employee_id]) return;
+      if (shift !== 'all') {
+        if (r.shift) { if (r.shift !== shift) return; }
+        else if (shift === 'night' && logTeamOf(r) === 'C') return; // Team C กะเช้าตลอด
+      }
+      const unit = { section: logSectionOf(r), line_id: logLineIdOf(r) };
+      if (unit.section == null && unit.line_id == null) {
+        if (secFilter || !inScope(unit)) { unk.add(r.employee_id); return; }
+      } else {
+        if (!inScope(unit)) return;
+        if (secFilter && unit.section !== secFilter) return;
+      }
+      ids.add(r.employee_id); n++;
+    });
+    return { people: ids.size, logs: n, unknown: unk.size };
+  }, [rows, empById, inScope, secFilter, shift]);
 
   const daily = useMemo(() => {
     const m = {};
@@ -228,7 +247,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
       {/* ⏱️ แถบกรองเวลามาตรฐาน (UI §6.16) — วางเป็นแถวของตัวเองเหนือตัวกรองเฉพาะหน้า */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
         <Segmented value={shift} onChange={setShift} options={SHIFT_SEG} label={trI18n('กะ')} />
@@ -282,6 +301,9 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
                 {trI18n("ไม่นับช่าง/สายสนับสนุน")} {offLine.people} {trI18n('คน (')}{offLine.logs} {trI18n("แถวเช็คชื่อ")})
               </span> {trI18n('— จอนี้นับกำลังคนของไลน์เท่านั้น (ใบเช็คชื่อเห็นครบทุกกลุ่ม)')}</>
             )}
+            {offLine.unknown > 0 && (
+              <> · {trI18n("ช่าง/สายสนับสนุนอีก")} {offLine.unknown} {trI18n("คน ไม่รู้สังกัด ณ วันนั้น (ใบเก่าก่อนตรึงสังกัด) — ไม่ได้นับรวมข้างต้น")}</>
+            )}
           </div>
         </div>
       )}
@@ -313,7 +335,7 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · แท็บในหน้านี้ใช้ `?from=&to=` ร่วมกัน
      ⇒ สลับแท็บแล้วช่วงเวลาไม่หาย ซึ่งเป็นสิ่งที่คนคาดหวังอยู่แล้ว
      หน้านี้ไล่ข้อมูลรายวันตรงๆ ไม่ได้แบ่งถัง ⇒ `scales={null}` (ปุ่มตายแย่กว่าไม่มีปุ่ม) */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [raw, setRaw] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -388,7 +410,7 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
       {/* ⏱️ แถบกรองเวลามาตรฐาน (UI §6.16) — วางเป็นแถวของตัวเองเหนือตัวกรองเฉพาะหน้า */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
         <span className="spacer" />

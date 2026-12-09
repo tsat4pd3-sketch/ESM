@@ -5,8 +5,8 @@ import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
 import useLang from '../utils/useLang';   // 🌐 ป้ายช่วง/ย้อนหลัง/แท่งละ แปลที่จุดวาด
 import { unitDays } from '../utils/i18n';
 import {
-  TIME_SCALES, TIME_PERIODS, LOOKBACK_DAYS, scaleOf, matchPreset, matchPeriod,
-  rangeDays, scaleWarning, periodRange, presetRange, nextBucket, stepBucket, capBucket,
+  TIME_SCALES, TIME_PERIODS, ALL_FROM, scaleOf, matchPeriod, shiftPeriod, periodLabel,
+  rangeDays, scaleWarning, periodRange, nextBucket, stepBucket, capBucket,
   bucketIndex, autoBucket,
 } from '../utils/timeRange';
 
@@ -16,8 +16,10 @@ import { tr } from '../utils/i18n';
  * *"ระบบการกรองช่วงเวลา อยากไห้เป็นมาตรฐานเดียวกัน มีเหมือนกันทุกหน้า คือ เลือกสเกลที่จะดู
  *   รายวัน สัปดาห์ เดือน ปี และกรอบเวลา และ scope 30วันย้อนหลัง 60 90 120"*
  *
- * เรียงซ้าย→ขวาตามลำดับที่คนคิด: **ดูช่วงไหน → ย้อนหลังเท่าไหร่ → วันเป๊ะๆ → ของเฉพาะหน้า → โหลด**
- *   [วันนี้|สัปดาห์นี้|เดือนนี้|ปีนี้|หลายปี] [ย้อนหลัง… ▾] [จาก]–[ถึง] {children   (18/11: 30|60|90|120 ยุบเป็นช่องเดียว · 10 → 7 control)} [🔄]
+ * เรียงซ้าย→ขวาตามลำดับที่คนคิด: **ดูช่วงไหน → เลื่อนช่วง → วันเป๊ะๆ → ของเฉพาะหน้า → โหลด**
+ *   [วัน|สัปดาห์|เดือน|ไตรมาส|ปี|ทั้งหมด] [◀ «ธ.ค. 69» ▶] [จาก]–[ถึง] {children} [🔄]
+ *   🗓️ 09/12 (คำสั่ง user): ถอด "ย้อนหลัง 30/60/90/120" · เพิ่มไตรมาส + ทั้งหมด + ◀ ▶ · กดปุ่มที่เลือกอยู่ซ้ำ = ทั้งหมด
+ *      · ทุกหน้าเริ่มที่ "เดือน" (`useTimeRange`) · ทั้งหมดเปิดทุกหน้า (user เลือก "ยอมช้า") — หน้าต้องแบ่งหน้าดึงเอง
  *   แถวล่าง: แท่งละ [− ละเอียดขึ้น] «1 วัน» [หยาบลง +]   + คำเตือน/เพดานของจอนี้
  *
  * ── 🪜 บันไดความละเอียด (23/09) ────────────────────────────────────────────────────
@@ -27,8 +29,6 @@ import { tr } from '../utils/i18n';
  *   · **จอต้องเขียนว่าตอนนี้แท่งละอะไร** ไม่งั้นคนอ่านกราฟผิดโดยไม่รู้ตัว
  *   · `finest` = เพดานความละเอียดของ *ข้อมูลหน้านั้น* — จอที่ข้อมูลไม่มีเวลา (OEE = work_date+กะ)
  *     ส่ง `finest="day"` ⇒ ปุ่ม "วันนี้" ถูกซ่อน เพราะจะได้แท่งเดียว = กราฟหลอก
- *   · `multiYear` = เปิดปุ่ม "หลายปี" ได้**เฉพาะจอที่มี RPC rollup ฝั่งเซิร์ฟเวอร์แล้ว**
- *     (กฎเหล็ก CLAUDE.md: โหมดปีห้ามโหลดแถวดิบ · ปิดอยู่ = โชว์เทาพร้อมเหตุผล ไม่ใช่ซ่อน)
  *
  * ── กติกาที่ฝังไว้ อย่าไปรื้อ ────────────────────────────────────────────────────────
  * 1. **ปุ่มช่วง/ปุ่มย้อนหลังไม่ใช่ "โหมด"** — กดแล้วเติมวันลงช่อง จากนั้นคนแก้วันต่อได้ทันที
@@ -36,7 +36,7 @@ import { tr } from '../utils/i18n';
  *    **ห้ามทำเป็น state แยก** (จะเกิดคำถาม "ทำไมกดวันแล้วเด้งกลับ")
  * 2. **สเกลที่ไม่เข้ากับช่วง = เตือน ไม่บล็อก** (`scaleWarning`) — บางทีคนตั้งใจดูแท่งเดียว
  *    แต่ต้องเขียนบนจอ **ห้ามวาดกราฟแท่งเดียวเฉยๆ แล้วปล่อยให้เข้าใจว่านั่นคือแนวโน้ม**
- * 3. **ส่วนที่หน้านั้นไม่ได้ใช้ ให้ซ่อน** (`scales={null}` / `presets={[]}`) —
+ * 3. **ส่วนที่หน้านั้นไม่ได้ใช้ ให้ซ่อน** (`scales={null}`) —
  *    หน้าที่ไม่ได้แบ่งถังเวลา เอาปุ่มขนาดแท่งมาโชว์ = ปุ่มตาย ซึ่งแย่กว่าไม่มีปุ่ม
  * 4. ช่อง `<input type="date">` **ต้องกำหนด width เอง** — `index.css` ตั้ง `input{width:100%}`
  *    ทั้งแอป ไม่กำหนดแล้วมันกินเต็มแถวแล้วดันปุ่มแตกบรรทัด (กับดักที่เคยกัดหลายหน้า)
@@ -56,23 +56,21 @@ export default function TimeRangeBar({
   scale, from, to, today,
   onScale, onFrom, onTo, onPreset, onView,
   scales = TIME_SCALES.map(s => s.key),
-  presets = LOOKBACK_DAYS,
-  finest = 'day', coarsest = 'year', multiYear = false, multiYearNote,
+  finest = 'day', coarsest = 'year', allFrom = ALL_FROM,
   periods, onReload, loading = false, note, children, style,
   /* 🧹 ปุ่มล้างตัวกรอง — มากับแถบเองทุกหน้า (22/10 · คำสั่ง user) · กฎอยู่ utils/filterReset.js */
   clearKeep, onClear, noClear = false,
 }) {
   const days = rangeDays(from, to);
-  const active = useMemo(() => matchPreset(from, to, today, presets), [from, to, today, presets]);
   const showBucket = scales?.length > 0 && !!onView;
-  const curPeriod = useMemo(() => (onView ? matchPeriod(from, to, today) : null), [onView, from, to, today]);
+  const curPeriod = useMemo(() => matchPeriod(from, to, today, { allFrom }), [from, to, today, allFrom]);
   const warn = useMemo(() => (scales?.length ? scaleWarning(scale, from, to) : null), [scales, scale, from, to]);
 
   /* ปุ่มช่วงที่ "แท่งของมันละเอียดกว่าเพดานของจอนี้" = กดแล้วได้แท่งเดียว ⇒ ซ่อน ไม่ใช่โชว์ปุ่มหลอก
      (เช่น OEE ข้อมูลละเอียดสุดคือรายวัน ⇒ "วันนี้" ที่ควรได้ 24 แท่งชั่วโมง จะเหลือแท่งเดียว) */
-  const periodList = useMemo(() => (onView ? TIME_PERIODS.filter(p => (periods
+  const periodList = useMemo(() => TIME_PERIODS.filter(p => (periods
     ? periods.includes(p.key)
-    : bucketIndex(p.bucket) >= bucketIndex(finest))) : []), [onView, periods, finest]);
+    : (!showBucket || p.bucket == null || bucketIndex(p.bucket) >= bucketIndex(finest)))), [periods, finest, showBucket]);
 
   const on = (isOn) => ({
     ...btnBase,
@@ -83,6 +81,7 @@ export default function TimeRangeBar({
 
   /** เปลี่ยนช่วง → ขนาดแท่งตามบันได (ออโต้เฉพาะตอนที่ค่าเดิมยังเป็นค่าออโต้อยู่) */
   const applyRange = (nf, nt, period = null) => {
+    if (!nf || !nt) return;
     if (!onView) { if (nf !== from) onFrom?.(nf); if (nt !== to) onTo?.(nt); return; }
     const patch = { from: nf, to: nt };
     if (showBucket) {
@@ -112,35 +111,41 @@ export default function TimeRangeBar({
         {periodList.length > 0 && (
           <div style={{ display: 'flex', gap: 4 }} role="group" aria-label={tr('ช่วงที่ดู')}>
             {periodList.map(p => {
-              const locked = p.heavy && !multiYear;
+              const isOn = curPeriod === p.key;
+              /* กดปุ่มที่เลือกอยู่ซ้ำ = ยกเลิก = ดูทั้งหมด (user 09/12 "ไม่เลือกก็ดูทั้งหมด") */
+              const target = isOn && p.key !== 'all' ? 'all' : p.key;
               return (
-                <button key={p.key} disabled={locked}
-                  onClick={() => { const r = periodRange(p.key, today); if (r) applyRange(r.from, r.to, p.key); }}
-                  style={{ ...on(curPeriod === p.key), opacity: locked ? 0.45 : 1, cursor: locked ? 'not-allowed' : 'pointer' }}
-                  title={locked
-                    ? (multiYearNote || (tr('ยังไม่เปิด — จอนี้ยังไม่มีตัวสรุปฝั่งเซิร์ฟเวอร์') + ' (RPC rollup) ')
-                      + tr('การดึงข้อมูลดิบหลายปีลงเบราว์เซอร์ทำให้โควต้าข้อมูลบานปลาย'))
-                    : `${tr("ดู")}${tr(p.label)} — ${tr("แท่งละ")} 1 ${tr(scaleOf(capBucket(p.bucket, finest, coarsest))?.short)}`}>
-                  {locked ? `🔒 ${tr(p.label)}` : tr(p.label)}
+                <button key={p.key} aria-pressed={isOn}
+                  onClick={() => { const r = periodRange(target, today, { allFrom }); if (r) applyRange(r.from, r.to, target); }}
+                  style={on(isOn)}
+                  title={isOn && p.key !== 'all' ? tr('กดอีกครั้ง = ดูทั้งหมด') : `${tr('ดู')}${tr(p.label)}`}>
+                  {tr(p.label)}
                 </button>
               );
             })}
           </div>
         )}
 
-        {/* ↩️ ย้อนหลัง N วัน = ช่องเดียว (18/11 · audit กฎ Choice overload: แถบนี้กิน 10 control ทุกหน้า → 7)
-            เดิมเป็นปุ่ม 30|60|90|120 — ความหมายเดิมเป๊ะ: เลือกแล้ว "เติมวัน" ลงช่อง ไม่ใช่โหมด (กติกาข้อ 1)
-            · ค่าที่โชว์ = ตัวที่ช่วงตรงเป๊ะ (`matchPreset`) · แก้วันเอง ⇒ กลับเป็น "ย้อนหลัง…" เอง
-            · ปุ่มย้อนหลังก็ไล่บันไดเหมือนกัน (90 วัน → แท่งรายสัปดาห์) ⇒ period=null ให้ `autoBucket` ตัดสินจากจำนวนวัน */}
-        {presets?.length > 0 && (
-          <select value={presets.includes(active) ? String(active) : ''} aria-label={tr('ช่วงย้อนหลัง')} data-lookback="1"
-            title={tr('ตั้งกรอบเวลาเป็น N วันล่าสุด (นับถึงวันทำงานวันนี้) — แก้วันต่อได้')}
-            onChange={e => { const d = Number(e.target.value); if (!d) return; const r = presetRange(d, today); if (r && onView) applyRange(r.from, r.to); else onPreset?.(d); }}
-            style={{ width: 'auto', ...(presets.includes(active) ? { borderColor: 'var(--accent)', color: 'var(--accent)', fontWeight: 700 } : null) }}>
-            <option value="">{tr('ย้อนหลัง…')}</option>
-            {presets.map(d => <option key={d} value={d}>{tr('ย้อนหลัง')} {d} {unitDays(d)}</option>)}
-          </select>
-        )}
+        {/* ◀ ▶ เลื่อนทีละ 1 ช่วงของชนิดที่เลือกอยู่ (เดือนก่อน/ไตรมาสก่อน …) — ถัดไปเลยวันนี้ = ปิด */}
+        {curPeriod && curPeriod !== 'all' && (() => {
+          const prev = shiftPeriod(curPeriod, from, -1, today);
+          const next = shiftPeriod(curPeriod, from, 1, today);
+          const arrow = (r, label, aria) => (
+            <button disabled={!r} aria-label={aria} title={aria}
+              onClick={() => r && applyRange(r.from, r.to, curPeriod)}
+              style={{ ...btnBase, padding: '0 9px', background: 'var(--bg3)', color: 'var(--text)',
+                border: '1px solid var(--border2)', opacity: r ? 1 : 0.4, cursor: r ? 'pointer' : 'not-allowed' }}>{label}</button>
+          );
+          return (
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }} data-period-nav="1">
+              {arrow(prev, '◀', tr('ช่วงก่อนหน้า'))}
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', minWidth: 64, textAlign: 'center' }}>
+                {periodLabel(curPeriod, from, to)}
+              </span>
+              {arrow(next, '▶', tr('ช่วงถัดไป'))}
+            </div>
+          );
+        })()}
 
         {/* flexWrap: วันที่ 2 ช่อง (150px) + ป้าย + "(30 วัน)" ≈ 388px > จอ handheld 360px ⇒ ตัวนับวันโดนตัดขอบ (15/10) */}
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>

@@ -43,7 +43,7 @@ const fmtStamp = (iso) => {
 };
 
 export default function ProgramUpdate() {
-  const tr = useTimeRange({ defaultDays: 30, finest: 'day' });
+  const tr = useTimeRange({ finest: 'day' });
   const { from, to } = tr;
   /* ชนิดที่กรองอยู่ต้องอยู่ใน URL ด้วย — มาตรฐานเดียวกับ `useTabParam`/`useTimeRange`:
      สิ่งที่ผู้ใช้เห็นว่า "กำลังดูอะไรอยู่" ต้องแชร์ลิงก์ได้ (เอาไปใส่สไลด์พรีเซนต์ได้เลย)
@@ -122,7 +122,7 @@ export default function ProgramUpdate() {
         filters={(
           <TimeRangeBar
             scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-            onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+            onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
             note={data?.truncated
               ? `${trI18n("เก็บได้ถึง")} ${fmtThaiDate(data.from)} · ${trI18n("เก่ากว่านั้นอยู่ในประวัติของระบบแต่ไม่อยู่ในไฟล์นี้")}`
               : null}

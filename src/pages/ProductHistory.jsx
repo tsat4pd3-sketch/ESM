@@ -15,10 +15,11 @@ import LineSelect from '../components/LineSelect';
 import useProductionLines from '../utils/useProductionLines';
 import TimeRangeBar from '../components/TimeRangeBar';
 import useTimeRange from '../utils/useTimeRange';
+import { bucketAxis } from '../utils/timeRange';
 
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
-import { getWorkDate as todayStr, addDaysStr as addDays } from '../utils/workDate';
+import { getWorkDate as todayStr } from '../utils/workDate';
 // ประวัติผลิตราย Product — ดูย้อนหลังว่าสินค้าตัวหนึ่งผลิตที่ไลน์ไหน/กะไหน เท่าไหร่ เสียเท่าไหร่ (2026-07-24)
 // + ประวัติการแก้ master data ของสินค้านั้น (audit_log — ใครแก้ line_name/CT เมื่อไหร่)
 
@@ -55,7 +56,7 @@ export default function ProductHistory() {
   const toggleSet = (setter, key) => setter(prev => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · `defaultDays: 90` คงพฤติกรรมเดิมของหน้านี้
      หน้านี้แสดงรายเดือน/รายไลน์ ไม่ได้ให้เลือกขนาดถังเอง ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 90 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [orders, setOrders]     = useState([]);
   const [defects, setDefects]   = useState([]);
@@ -208,14 +209,16 @@ export default function ProductHistory() {
     rows.forEach(r => { if (!r.work_date) return; (m[r.work_date] = m[r.work_date] || { d: r.work_date, produced: 0, ng: 0 }); m[r.work_date].produced += r.produced || 0; m[r.work_date].ng += r.ng || 0; });
     const keys = Object.keys(m).sort();
     if (!keys.length) return [];
-    // เดินวันแรกที่มีข้อมูล → min(สิ้นช่วงที่เลือก, วันนี้) — เห็นวันหยุด/วันไม่ผลิตคาตา
+    /* แกนเริ่ม "วันเริ่มของตัวกรอง" → min(สิ้นช่วง, วันนี้) — เห็นวันหยุด/วันไม่ผลิตคาตา
+       🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิมเริ่มที่วันแรกที่มีข้อมูล
+          ⇒ เลือกเดือนนี้แต่เพิ่งผลิตวันที่ 20 = แกนเริ่ม 20 เหมือนช่วง 1–19 ไม่อยู่ในตัวกรอง
+          แกนมาจาก `bucketAxis()` ของกลาง (เติมถังว่างครบ ไม่ตัดเอง) */
     const t = todayStr();
     let end = to < t ? to : t;
     if (end < keys[keys.length - 1]) end = keys[keys.length - 1];
-    const out = [];
-    for (let d = keys[0]; d <= end && out.length < 400; d = addDays(d, 1)) out.push(m[d] || { d, produced: 0, ng: 0, empty: true });
-    return out;
-  }, [rows, to]);
+    const start = from < keys[0] ? from : keys[0];
+    return bucketAxis(start, end, 'day').map(d => m[d] || { d, produced: 0, ng: 0, empty: true });
+  }, [rows, from, to]);
   const dailyMax = Math.max(1, ...daily.map(d => (d.produced || 0) + (d.ng || 0)));
   /* ผลิตต่อวัน **แยกราย MAT** — ป้อนให้แผงเทียบความต้องการลูกค้า
      ⚠️ ห้ามยุบรวมข้าม mat: product เดียวกันที่แยกเลข SAP ตามปลายทางลูกค้า แลกของกันไม่ได้จริง
@@ -286,7 +289,7 @@ export default function ProductHistory() {
           เดิมช่องสูง 3 ขนาดในแถวเดียว + ช่องค้นหายืด 1074px) */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 12 }}
       >
         {/* <LineSelect> กลาง (ลำดับชั้น + scope + ตัดปลดระวาง) — เฉพาะไลน์ที่มีสินค้าจริง · ชื่อนอกทะเบียนแยก optgroup ห้ามซ่อน (2026-09-07) */}
         <LineSelect lines={lines.filter(l => lineGroups.inUse.has(l.name))} value={filterLine} onChange={setFilterLine}

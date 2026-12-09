@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { supabaseDR } from '../supabaseClient';
 import { noteSimilarity, clusterNotes, CLUSTER_THRESHOLD } from '../utils/textCluster';
@@ -6,6 +6,7 @@ import TimeRangeBar from './TimeRangeBar';
 import SearchInput from './SearchInput';
 import useTimeRange from '../utils/useTimeRange';
 import { machineKey, machineNoLikePattern } from '../utils/machineNo';
+import { fetchAllPages } from '../utils/fetchByIds';
 
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { localDateStr as ymd } from '../utils/workDate';
@@ -38,8 +39,12 @@ import { localDateStr as ymd } from '../utils/workDate';
    · ของเสียไม่มีช่องเครื่อง — ผูกผ่าน `prod_orders.machine_no` (มีเฉพาะไลน์เครื่องขนานที่เลือกเครื่องตอนเปิดใบ)
      ⇒ **จอต้องเขียนบอก** ว่าของเสียของไลน์ไหลทีละชิ้นไม่โผล่ในโหมดนี้ (ไม่ใช่ "ไม่มีของเสีย")   */
 
-const DEFAULT_BACK_DAYS = 90;
-const ROW_LIMIT = 500;              // ต่อชนิด — ชนเพดานต้องบอก ห้ามตัดเงียบ
+/* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิม `.limit(500)` ไม่มี order แล้วค่อยกรองขอบเขตไลน์
+   ⇒ ช่วงยาว/อาการกว้าง แถวในขอบเขตหลุดไปก่อนกรอง (ตัวนับ "เจอทั้งหมด" ไม่ตรงช่วงที่เลือก)
+   ⇒ ดึงครบทุกหน้า (order id คงที่) แล้วค่อยกรองขอบเขต · ชนเพดานหน้า = บอกบนจอ */
+const MAX_PAGES = 1000;
+const allRows = (build) => fetchAllPages(build, { maxPages: MAX_PAGES })
+  .then((r) => ({ data: r.rows, error: r.error ? { message: r.error } : null, truncated: r.truncated }));
 const MAX_PATTERNS = 8;             // .or() ยาวเกินไป = URL โดน proxy ตัด
 
 const todayWork = () => { const d = new Date(); if (d.getHours() < 8) d.setDate(d.getDate() - 1); return ymd(d); };
@@ -75,7 +80,7 @@ export function relevance(q, typeName, description) {
 export default function SymptomSearch({ inScope, onOpenOrder, machine = null, onClearMachine }) {
   const [q, setQ] = useState('');
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: DEFAULT_BACK_DAYS });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);      // null = ยังไม่เคยค้น (ต่างจาก [] = ค้นแล้วไม่เจอ)
@@ -89,14 +94,14 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
     const DT_COLS = 'id, machine_no, description, duration_min, started_at, downtime_type_id, session_id, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min), production_sessions!inner(work_date, line_name, shift)';
     const DEF_COLS = 'id, description, qty_ng, qty_suspect, logged_at, defect_type_id, prod_order_id, session_id, dr_defect_types(name_th), prod_orders!inner(prod_no, mat_no, part_name, machine_no), production_sessions!inner(work_date, line_name, shift)';
     const [dt, def] = await Promise.all([
-      supabaseDR.from('downtime_logs').select(DT_COLS).ilike('machine_no', pat)
-        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to).limit(ROW_LIMIT),
-      supabaseDR.from('defect_logs').select(DEF_COLS).ilike('prod_orders.machine_no', pat)
-        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to).limit(ROW_LIMIT),
+      allRows(() => supabaseDR.from('downtime_logs').select(DT_COLS).ilike('machine_no', pat)
+        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to)),
+      allRows(() => supabaseDR.from('defect_logs').select(DEF_COLS).ilike('prod_orders.machine_no', pat)
+        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to)),
     ]);
     if (dt.error) throw dt.error;
     if (def.error) throw def.error;
-    const hitCap = (dt.data || []).length >= ROW_LIMIT || (def.data || []).length >= ROW_LIMIT;
+    const hitCap = dt.truncated || def.truncated;
     const rows = [
       ...(dt.data || []).filter((r) => machineKey(r.machine_no) === k)
         .map((r) => ({ ...r, _kind: 'dt', _viaType: false, _type: r.dr_downtime_types?.name_th || '' })),
@@ -111,12 +116,16 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
     return { term: term || `${trI18n("เครื่อง")} ${machine}`, rows, hitCap, typeHits: 0, pats: [], machine };
   }
 
+  /* stale guard — ผลของการค้นรอบเก่า (ช่วง/ขอบเขตเดิม) ห้ามทับรอบใหม่ (กฎเขียน DB ข้อ 4) */
+  const reqId = useRef(0);
   const run = useCallback(async () => {
     const term = q.trim();
     if (!term && !machine) return;
+    const my = ++reqId.current;
+    const live = () => my === reqId.current;
     setBusy(true); setErr(null);
     try {
-      if (machine) { setRes(await runMachine(term)); return; }
+      if (machine) { const r = await runMachine(term); if (live()) setRes(r); return; }
       const pats = ilikePatterns(term);
       const orText = pats.map((p) => `description.ilike.%${p}%`).join(',');
 
@@ -134,22 +143,21 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
 
       const DT_COLS = 'id, machine_no, description, duration_min, started_at, downtime_type_id, session_id, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min), production_sessions!inner(work_date, line_name, shift)';
       const DEF_COLS = 'id, description, qty_ng, qty_suspect, logged_at, defect_type_id, prod_order_id, session_id, dr_defect_types(name_th), prod_orders(prod_no, mat_no, part_name), production_sessions!inner(work_date, line_name, shift)';
-      const inRange = (qb, cols) => qb.select(cols)
-        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to)
-        .limit(ROW_LIMIT);
+      const inRange = (tbl, cols, narrow) => allRows(() => narrow(supabaseDR.from(tbl).select(cols)
+        .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to)));
 
       // ยิง 4 ก้อน: (ประเภทตรง | ข้อความใกล้เคียง) × (downtime | defect)
       // แยกก้อนแทนการ .or() รวม เพราะ PostgREST ผสม .in() กับ .or() ในคิวรีเดียวแล้วอ่านยาก/พลาดง่าย
       const jobs = [
-        dtTypeIds.length ? inRange(supabaseDR.from('downtime_logs'), DT_COLS).in('downtime_type_id', dtTypeIds) : null,
-        orText ? inRange(supabaseDR.from('downtime_logs'), DT_COLS).or(orText) : null,
-        defTypeIds.length ? inRange(supabaseDR.from('defect_logs'), DEF_COLS).in('defect_type_id', defTypeIds) : null,
-        orText ? inRange(supabaseDR.from('defect_logs'), DEF_COLS).or(orText) : null,
+        dtTypeIds.length ? inRange('downtime_logs', DT_COLS, (b) => b.in('downtime_type_id', dtTypeIds)) : null,
+        orText ? inRange('downtime_logs', DT_COLS, (b) => b.or(orText)) : null,
+        defTypeIds.length ? inRange('defect_logs', DEF_COLS, (b) => b.in('defect_type_id', defTypeIds)) : null,
+        orText ? inRange('defect_logs', DEF_COLS, (b) => b.or(orText)) : null,
       ];
       const out = await Promise.all(jobs.map((j) => (j ? j : Promise.resolve({ data: [], error: null }))));
       const bad = out.find((r) => r.error);
       if (bad) throw bad.error;
-      const hitCap = out.some((r) => (r.data || []).length >= ROW_LIMIT);
+      const hitCap = out.some((r) => r.truncated);
 
       // รวม + ตัดซ้ำ (แถวเดียวมาได้ทั้ง 2 ทาง) + ให้คะแนน + กรอง scope
       const pack = (rows, kind, viaType) => (rows || []).map((r) => ({
@@ -176,12 +184,13 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
         .sort((a, b) => b._score - a._score
           || String(b.production_sessions?.work_date).localeCompare(String(a.production_sessions?.work_date)));
 
-      setRes({ term, rows: scored, hitCap, typeHits: dtTypeIds.length + defTypeIds.length, pats });
+      if (live()) setRes({ term, rows: scored, hitCap, typeHits: dtTypeIds.length + defTypeIds.length, pats });
     } catch (e) {
       console.error('[SymptomSearch]', e);
+      if (!live()) return;
       setErr(e?.message || String(e));
       setRes(null);
-    } finally { setBusy(false); }
+    } finally { if (live()) setBusy(false); }
   }, [q, from, to, inScope, machine]);   // eslint-disable-line react-hooks/exhaustive-deps -- runMachine อ่านค่าชุดเดียวกัน
 
   /* มาจากป้าย QR (`?machine=`) = ตั้งใจดูเครื่องนี้อยู่แล้ว ⇒ ค้นให้เลยครั้งเดียว (ไม่ต้องกดซ้ำ) · เปลี่ยน/ล้างเครื่อง = ล้างผลเก่า */
@@ -190,6 +199,18 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
     if (machine) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [machine]);
+
+  /* 09/12 — เปลี่ยนช่วงวัน/ขอบเขต = ผลค้นเก่า (ของช่วงเดิม) ใช้ไม่ได้แล้ว
+     เดิมผลค้างอยู่ใต้แถบที่บอกช่วงใหม่ ⇒ จอโกหก · ล้างผล + ตัดรอบที่ค้างอยู่ (เครื่องโหมด = ค้นใหม่ให้เลย) */
+  const filterKey = `${from}|${to}`;
+  const firstFilter = useRef(true);
+  useEffect(() => {
+    if (firstFilter.current) { firstFilter.current = false; return; }
+    reqId.current++;
+    setRes(null); setErr(null); setBusy(false);
+    if (machine) run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey, inScope]);
 
 
   /* สรุป + จัดกลุ่ม "แบบการเขียน" — บอกว่าอาการนี้ถูกบันทึกกี่สำนวน (ไว้ใช้เป็นคำค้นรอบหน้า) */
@@ -219,7 +240,7 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
       {/* ช่วงวัน + ช่องอาการ + ปุ่มค้น = แถบเดียว (UI-STANDARD 2026-09-24) */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
       >
         <SearchInput value={q} onChange={setQ} onKeyDown={(e) => { if (e.key === 'Enter') run(); }}
           fields={trI18n("อาการ เช่น ตัดไม่ขาด · นัทไม่มี · เป็นครีบ · โรบอทชนจิ๊ก")} />
@@ -300,7 +321,7 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
 
           {res.hitCap && (
             <div style={{ ...box, borderColor: '#f59e0b', color: 'var(--amber)', fontSize: 12.5 }}>
-              ⚠️ {trI18n("ผลค้นชนเพดาน")} {ROW_LIMIT} {trI18n("รายการต่อชนิด — ที่แสดงอาจไม่ครบ ให้แคบช่วงวันลงแล้วค้นใหม่")}
+              ⚠️ {trI18n("ผลค้นเยอะเกินเพดานการดึงข้อมูล — ที่แสดงอาจไม่ครบ ให้แคบช่วงวันลงแล้วค้นใหม่")}
             </div>
           )}
 

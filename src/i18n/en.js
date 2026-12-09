@@ -326,6 +326,8 @@ const EN = {
   'สัปดาห์นี้': 'This week',
   'เดือนนี้': 'This month',
   'ปีนี้': 'This year',
+  'ไตรมาส': 'quarter', 'ช่วงก่อนหน้า': 'Previous period', 'ช่วงถัดไป': 'Next period',   // 09/12 แถบใหม่
+  'กดอีกครั้ง = ดูทั้งหมด': 'Click again = view all', 'แท่งละ 1 วัน × กะ': '1 bar = 1 day × shift',
   'หลายปี': 'Multi-year',
   'ย้อนหลัง': 'Last',
   'ถึง': 'to',

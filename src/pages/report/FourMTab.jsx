@@ -104,7 +104,7 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · แผงนี้เป็นรายการใบ 4M ไม่ได้แบ่งถังเวลา ⇒ `scales={null}`
      ℹ️ deep-link เดิมส่ง `initFrom` มาจาก `?from=` ของ URL ซึ่งเป็น**พารามิเตอร์เดียวกับที่ hook อ่าน**
         ⇒ `useTimeRange` รับช่วงจาก deep-link ให้เองแล้ว ไม่ต้องเซ็ตซ้ำ (prop คงไว้เพื่อความเข้ากันได้) */
-  const tr = useTimeRange({ defaultDays: 7 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   /* ?scope= — แผนก: ชุดไลน์เติมผ่าน <LineScopeSelect onUnitLines> (20/10) · ไลน์ตั้งหลังโหลดทะเบียน ให้ครอบครัวไลน์ครบ */
   const pageScope = usePageScope();   // 🔗 เลือกแล้วเขียนลง URL ⇒ แท็บอื่น/กลับมาแท็บเดิม seed ต่อได้
@@ -586,7 +586,7 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
 
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 14 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 14 }}
       >
         {/* UI-STANDARD 2026-09-24 — ตัวกรองเป็น children ของแถบเวลา (แถบเดียว) · ช่องเดือน = พารามิเตอร์ของปุ่ม export อยู่หลัง spacer (§3.5) */}
         {(() => {

@@ -27,7 +27,7 @@ import usePageScope from '../utils/usePageScope';
 import useTimeRange from '../utils/useTimeRange';
 import LineSelect from './LineSelect';
 import { checkWriteRows } from '../utils/dbWrite';
-import { fetchByIds } from '../utils/fetchByIds';   // `.in(ids)` ยาว = URL เกินเพดาน proxy แล้วคืนค่าว่างเงียบ (กฎเขียน DB ข้อ 5)
+import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';   // `.in(ids)` ยาว = URL เกินเพดาน proxy แล้วคืนค่าว่างเงียบ (กฎเขียน DB ข้อ 5)
 import ProductSelect from './ProductSelect';
 import PersonSelect from './PersonSelect';
 import useColumnHistory from '../utils/useColumnHistory'; // 📜 ค่าที่เคยบันทึกใน quality_bin_records — ทะเบียนไม่มีก็ยังเลือกซ้ำได้ (2026-09-07)
@@ -180,7 +180,7 @@ export default function QualityBins({ mode = 'full' }) {
   const loadReq = useRef(0);   // stale-response guard — เปลี่ยนถัง/ช่วงเร็วๆ ผลเก่าห้ามทับผลใหม่ (กฎเขียน DB ข้อ 4)
   const [showWiReg, setShowWiReg] = useState(false);
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   /* 🔗 30/11 — ไลน์ที่กรอง = ขอบเขตของหน้าแม่ (URL ชุดกลาง) ไม่ใช่ state ของแผงนี้ */
   const pageScope = usePageScope();
@@ -256,9 +256,14 @@ export default function QualityBins({ mode = 'full' }) {
     /* 🟡 คิวรอพิจารณา — ยังไม่มีผล QA และยังไม่กลับเข้ากระบวนการ · ไม่กรองช่วงวันที่
        (ตั้งแท็กอัตโนมัติตั้งแต่ตอนบันทึกงานเสียแล้ว 05/11 ⇒ คิวนี้คือ "งานที่ต้องเคลียร์" ของ QA/หัวหน้า)
        🔴 โหลดก่อนทะเบียนเสมอ เพราะโหมดคิว (/qa) ใช้แค่ก้อนนี้ก้อนเดียว */
+    /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — ทุกคิวรีของแผงนี้ดึงครบทุกหน้า
+       (เดิม `.limit(300/500/200)` ⇒ ช่วงยาว แถวเก่าหาย ยอด "รวม X ชิ้น" + ใบพิมพ์ใช้ชุดที่ถูกตัด)
+       `fetchAllPages` ต่อ `.order('id')` ท้ายลำดับเดิม = ลำดับคงที่ข้ามหน้า */
+    const pagesOf = (build) => fetchAllPages(build, { maxPages: 1000 })
+      .then(r => ({ data: r.rows, error: r.error ? { message: r.error } : (r.truncated ? { message: 'ข้อมูลเยอะเกินเพดานการดึง — แสดงไม่ครบ' } : null) }));
     let pendIds = [];
     if (bin === 'yellow') {
-      let pq = supabaseDR.from('quality_bin_records')
+      const pq = () => { let b = supabaseDR.from('quality_bin_records')
         /* ชุดคอลัมน์เดียวกับทะเบียน — คิวนี้เป็นแหล่งหลักของตารางถังเหลือง (รวมเป็นชุดเดียว 16/11)
            และโมดัลรายละเอียดต้องเห็นผู้พิจารณา/ผู้ตรวจรับ/รูปหลังซ่อมด้วย */
         .select(BIN_COLS)
@@ -266,13 +271,14 @@ export default function QualityBins({ mode = 'full' }) {
         /* 🔴 ไม่กรองแค่ "ยังไม่มีผล" — ตัดสินแล้วแต่ยังไม่จบ (ซ่อมยังไม่กลับ/ขอใช้ไม่มีเลขใบ/ทำลายยังไม่ย้ายแดง)
            ต้องค้างในคิวด้วย (บั๊ก A 10/11) · ตัด "งานดี" ฝั่ง server เพราะปิดแน่นอน · ที่เหลือตัดสินด้วย pendingYellow() */
         .or('qa_decision.is.null,qa_decision.neq.good').is('return_date', null)
-        .order('work_date', { ascending: true }).limit(300);
-      if (inScope) pq = pq.or(inScope);
-      const { data: pd, error: pe } = await pq;
+        .order('work_date', { ascending: true });
+        if (inScope) b = b.or(inScope);
+        return b; };
+      const { data: pd, error: pe } = await pagesOf(pq);
       if (stale()) return;
       if (pe) { setPendErr(pe.message); setPendRows([]); }
       else {
-        setPendErr((pd || []).length >= 300 ? 'รอพิจารณาเกิน 300 รายการ — แสดง 300 รายการที่เก่าที่สุด' : '');
+        setPendErr('');
         setPendRows(pd || []);
         pendIds = (pd || []).map(r => r.id);
       }
@@ -291,45 +297,49 @@ export default function QualityBins({ mode = 'full' }) {
       return;
     }
 
-    let q = supabaseDR.from('quality_bin_records').select(BIN_COLS)
+    const q = () => { let b = supabaseDR.from('quality_bin_records').select(BIN_COLS)
       .eq('bin', bin).eq('is_active', true)
       .gte('work_date', from).lte('work_date', to)
-      .order('work_date', { ascending: false }).order('created_at', { ascending: false })
-      .limit(500);
-    if (inScope) q = q.or(inScope);
+      .order('work_date', { ascending: false }).order('created_at', { ascending: false });
+      if (inScope) b = b.or(inScope);
+      return b; };
     /* ⏱️ ของค้างเกินอายุแท็ก — คิวรีแยก ไม่ผูกช่วงวันที่ (ลงถังก่อน "วันนี้ − อายุแท็ก" และยังไม่ปิด)
        กรองฝั่ง server แค่เงื่อนไขปิดที่ชัด (แดง: ยังไม่มีใบ scrap · เหลือง: ยังไม่กลับเข้ากระบวนการ)
        ที่เหลือ (QA ว่างานดี/ขอใช้มีเลขใบ/ย้ายลงแดงแล้ว) ตัดสินด้วย binClosed() ตัวเดียวกับตาราง */
-    let oq = supabaseDR.from('quality_bin_records').select(BIN_COLS)
-      .eq('bin', bin).eq('is_active', true)
-      .lte('work_date', daysAgo((TAG_MAX_DAYS[bin] ?? 0) + 1))
-      .order('work_date', { ascending: true })
-      .limit(500);
+    let oqDraftIds = null;   // null = ถังเหลือง (ไม่ใช้ใบร่าง)
     /* 🔴 ถังแดง: ผูกใบที่ยังเป็น "ร่าง" = ยังไม่ได้ขออนุมัติ ⇒ ยังต้องนับอายุแท็ก (บั๊ก B 10/11)
        ดึง id ใบร่างก่อน (ใบร่างควรมีไม่กี่ใบ — เป็นสถานะชั่วคราว) · อ่านไม่ได้ = ถอยไปเงื่อนไขเดิม + เขียนบนจอ */
     let draftErr = '';
     if (bin === 'red') {
-      const { data: drafts, error: dErr } = await supabaseDR.from('scrap_reports')
-        .select('id').eq('status', SCRAP_DRAFT).limit(200);
+      const { data: drafts, error: dErr } = await pagesOf(() => supabaseDR.from('scrap_reports')
+        .select('id').eq('status', SCRAP_DRAFT));
       if (stale()) return;
-      const dIds = dErr ? [] : (drafts || []).map(d => d.id);
+      oqDraftIds = dErr ? [] : (drafts || []).map(d => d.id);
       if (dErr) draftErr = `${trI18n("อ่านใบรายงานของเสียที่ยังเป็นร่างไม่ได้")}: ${dErr.message} — ${trI18n("ของที่ผูกใบร่างอาจไม่ขึ้นเป็นของค้าง")}`;
-      else if ((drafts || []).length >= 200) draftErr = 'ใบรายงานของเสียที่ยังเป็นร่างเกิน 200 ใบ — ของที่ผูกใบร่างบางรายการอาจไม่ขึ้นเป็นของค้าง';
-      oq = dIds.length ? oq.or(`scrap_report_id.is.null,scrap_report_id.in.(${dIds.join(',')})`) : oq.is('scrap_report_id', null);
-    } else oq = oq.is('return_date', null);
-    if (inScope) oq = oq.or(inScope);
-    const [{ data, error }, ores] = await Promise.all([q, oq]);
+    }
+    const oq = () => {
+      let b = supabaseDR.from('quality_bin_records').select(BIN_COLS)
+        .eq('bin', bin).eq('is_active', true)
+        .lte('work_date', daysAgo((TAG_MAX_DAYS[bin] ?? 0) + 1))
+        .order('work_date', { ascending: true });
+      if (oqDraftIds) {
+        /* ⚠️ ใบร่างเยอะ = `.in()` ยาว — ใบร่างเป็นสถานะชั่วคราว ปกติไม่กี่ใบ (ถ้าเกิน URL proxy คิวรีจะ error และขึ้นเตือนบนจอ ไม่เงียบ) */
+        b = oqDraftIds.length ? b.or(`scrap_report_id.is.null,scrap_report_id.in.(${oqDraftIds.join(',')})`) : b.is('scrap_report_id', null);
+      } else b = b.is('return_date', null);
+      if (inScope) b = b.or(inScope);
+      return b;
+    };
+    const [{ data, error }, ores] = await Promise.all([pagesOf(q), pagesOf(oq)]);
     if (stale()) return;
     setLoading(false);
     if (ores.error) { setOverdueErr(ores.error.message); setOverdueRows([]); }
     else {
-      /* เพดาน 500 แถว (กฎเขียน DB ข้อ 5) — ชนเพดาน = ยอดค้างอาจมากกว่านี้ ต้องบอก */
-      setOverdueErr((ores.data || []).length >= 500 ? 'ของค้างเกิน 500 รายการ — แสดงเฉพาะ 500 รายการที่เก่าที่สุด' : draftErr);
+      setOverdueErr(draftErr);
       setOverdueRows(ores.data || []);
     }
     if (error) {
       // ยังไม่ apply migration = ต้องบอกให้ชัด ห้ามโชว์เป็น "ไม่มีข้อมูล"
-      toast.error(error.code === '42P01'
+      toast.error((error.code === '42P01' || /relation .* does not exist/i.test(error.message || ''))
         ? trI18n("ยังไม่ได้ติดตั้งตารางถังเหลือง/แดง — แจ้ง admin ให้ apply migration 20260819_quality_bin_records")
         : error.message);
       setRows([]);
@@ -806,7 +816,16 @@ export default function QualityBins({ mode = 'full' }) {
 
   const B = BINS.find(b => b.key === bin);
   const isY = bin === 'yellow';
-  const totalQty = filtered.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+  /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน · ห้ามแม้มีป้าย") — ตารางถังเหลืองรวมของค้างทุกวันที่ไว้ด้วย (B1 16/11)
+     ⇒ ยอด "รวม" ต้องไม่บวกของค้างนอกช่วงปนกับของในช่วง: แยกเป็น "ในช่วง" + "ค้างนอกช่วง (ณ ตอนนี้)" 2 ก้อน
+     โหมด "เฉพาะของค้าง" = ก้อนสดทั้งก้อน (ป้ายเขียนไว้แล้ว) ไม่ต้องแยก */
+  const inRangeRow = (r) => !!r.work_date && r.work_date >= from && r.work_date <= to;
+  const sumQty = (list) => list.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+  const splitByRange = isY && !overdueOnly;
+  const inRangeRows = splitByRange ? filtered.filter(inRangeRow) : filtered;
+  const outRangeRows = splitByRange ? filtered.filter(r => !inRangeRow(r)) : [];
+  const totalQty = sumQty(inRangeRows);
+  const outRangeQty = sumQty(outRangeRows);
 
   /* ═══ 🟡 คิวรอพิจารณา — "เคลียร์ว่ากลับมาดี หรือเสียแน่" (2026-11-05 · คำสั่ง user) ═══════
      ระบบตั้งแท็กเหลืองให้เองทุกครั้งที่ลงงานเสีย ⇒ ที่นี่คือจุดที่คน **ตัดสิน** และเคลียร์ออก
@@ -1218,7 +1237,7 @@ export default function QualityBins({ mode = 'full' }) {
       {/* UI-STANDARD 2026-09-24: ตัวกรองของหน้าเป็น children ของ TimeRangeBar = แถบเดียว (เดิมแยก 2 ชั้น) */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 14 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 14 }}
       >
         {/* เลือกถัง = ตัวเลือก 2 ตัวที่เท่ากัน ⇒ Segmented อยู่ในแถบเดียว (เดิมเป็นแถวปุ่มแยกเหนือแถบกรอง) · สีถัง = ความหมาย */}
         {/* B6 (16/11): ป้ายสั้น (ความหมายเต็มอยู่ใน title) — ป้ายยาว 2 อันกินแถบ ~330px จนตัวกรองตกบรรทัด */}
@@ -1250,9 +1269,12 @@ export default function QualityBins({ mode = 'full' }) {
           (อยู่ในแถบกรองแล้วดันแถบเป็น 2 บรรทัด) */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
       <div style={{ fontSize: 12.5, color: 'var(--muted)', flex: '1 1 420px', minWidth: 0 }}>
-        {loading ? trI18n("กำลังโหลด…") : `${filtered.length} ${trI18n("รายการ · รวม")} ${totalQty.toLocaleString(dateLocale())} ${trI18n("ชิ้น")}`}
-        {!loading && isY && !overdueOnly && (
-          <span> · <b style={{ color: 'var(--amber)' }}>{trI18n('ค้างในสาย')} {pendOpen.length}</b> {trI18n('(ทุกวันที่ ไม่ขึ้นกับช่วง) · ที่ปิดแล้วแสดงตามช่วงที่เลือก')}</span>
+        {loading ? trI18n("กำลังโหลด…") : `${splitByRange ? `${trI18n("ในช่วงที่เลือก")} ` : ''}${inRangeRows.length} ${trI18n("รายการ · รวม")} ${totalQty.toLocaleString(dateLocale())} ${trI18n("ชิ้น")}`}
+        {!loading && splitByRange && outRangeRows.length > 0 && (
+          <span> · <b style={{ color: 'var(--amber)' }}>{trI18n('+ ค้างในสายจากก่อนช่วง (ณ ตอนนี้ · ไม่รวมในยอดข้างหน้า)')} {outRangeRows.length} {trI18n("รายการ")} {outRangeQty.toLocaleString(dateLocale())} {trI18n("ชิ้น")}</b></span>
+        )}
+        {!loading && splitByRange && (
+          <span> · {trI18n('ค้างในสายทั้งหมด')} {pendOpen.length}</span>
         )}
         {scopeNames && <span> {trI18n('· เฉพาะส่วนงานของคุณ (')}{scopeNames.length} {trI18n("ไลน์")})</span>}
         {!loading && overdueCount > 0 && (

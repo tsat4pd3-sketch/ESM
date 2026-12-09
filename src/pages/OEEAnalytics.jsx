@@ -1146,7 +1146,7 @@ export default function OEEAnalytics() {
   /* 🪜 บันไดความละเอียด (23/09): 90 วัน → แท่งรายสัปดาห์ 13 แท่ง (เดิมรายเดือน = 4 แท่ง อ่านเทรนด์ไม่ออก)
      🔴 `finest: 'day'` — `production_sessions` เก็บแค่ `work_date` + กะ **ไม่มียอดผลิตรายชั่วโมง**
         ⇒ %P รายชั่วโมงจะเป็นตัวเลขที่เดาเอา · จอนี้จึงไม่มีปุ่ม "วันนี้" โดยตั้งใจ */
-  const tr = useTimeRange({ defaultScale: 'week', defaultDays: 90, finest: 'day' });
+  const tr = useTimeRange({ finest: 'day' });
   const { scale: period, from: dateFrom, to: dateTo } = tr;
   const [selShift,   setSelShift]   = useState(() => (['day', 'night'].includes(new URLSearchParams(window.location.search).get('shift')) ? new URLSearchParams(window.location.search).get('shift') : ''));
   /* ชื่อไลน์ใน sessions ที่ไม่ตรงทะเบียน (ไลน์ถูก rename/ลบ) — 2026-09-07 เคยเป็น optgroup ท้าย dropdown
@@ -2313,7 +2313,7 @@ export default function OEEAnalytics() {
           ของเฉพาะหน้า (ไลน์/กะ) ส่งเข้าไปเป็น children ห้ามวาดแถบเองใหม่ */}
       <TimeRangeBar
         scale={period} from={dateFrom} to={dateTo} today={tr.today} finest="day"
-        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo}
         onView={tr.setView} onReload={loadData} loading={loading} style={{ marginBottom: 12 }}
       >
         {/* 🔗 30/11 — ช่องขอบเขตตัวเดียวกับทุกแท็บของหน้านี้ (ทะเบียนไลน์ที่ scope แล้ว ผ่านของกลาง) */}

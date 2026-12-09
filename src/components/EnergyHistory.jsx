@@ -42,7 +42,7 @@ const tLabel = (ms) => new Date(ms).toLocaleString(dateLocale(), { timeZone: 'As
 
 export default function EnergyHistory() {
   const [sp, setSp] = useSearchParams();
-  const range = useTimeRange({ defaultScale: 'hour', defaultDays: 1, finest: 'hour' });
+  const range = useTimeRange({ finest: 'hour' });
   const { from, to, scale } = range;
   const [meters, setMeters] = useState(null);
   const [data, setData] = useState(null);
@@ -216,7 +216,7 @@ export default function EnergyHistory() {
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <TimeRangeBar scale={scale} from={from} to={to} today={today} finest="hour"
-        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onPreset={range.setPreset} onView={range.setView} onReload={load} loading={!!data?.loading}>
+        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onView={range.setView} onReload={load} loading={!!data?.loading}>
         <div role="radiogroup" aria-label={tr('เลือกตู้')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {(meters || []).map(m => {
             const on = !compare && names[0] === m.scope_name;

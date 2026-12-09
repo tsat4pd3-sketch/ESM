@@ -63,7 +63,7 @@ export default function LineRequestHistory() {
   const { role, lineId, sections, scopeIdx } = useContext(UserContext);
   const linesState = useProductionLinesState();
   const lines = useMemo(() => linesState.rows || [], [linesState.rows]);
-  const tr0 = useTimeRange({ defaultDays: 7, finest: 'day' });
+  const tr0 = useTimeRange({ finest: 'day' });
   const days = rangeDays(tr0.from, tr0.to);
   /* 🔗 30/11 — ไลน์ที่กรอง = ขอบเขตของหน้าแม่ (URL ชุดกลาง `usePageScope`) ไม่ใช่ state ของแผงนี้
      แผงนี้ฝังเป็นแท็บของ /line-stock ⇒ กรองไลน์ไว้ที่แท็บอื่นแล้วเข้ามา ต้องเห็นไลน์เดิม */
@@ -141,7 +141,7 @@ export default function LineRequestHistory() {
   return (
     <Hub>
       <TimeRangeBar scale={tr0.scale} from={tr0.from} to={tr0.to} today={tr0.today} scales={null}
-        onFrom={tr0.setFrom} onTo={tr0.setTo} onPreset={tr0.setPreset} onReload={load} loading={loading}>
+        onFrom={tr0.setFrom} onTo={tr0.setTo} onView={tr0.setView} onReload={load} loading={loading}>
         <LineSelect lines={lines} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lines)} role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx}
           placeholder={allOf('ไลน์')} />
         <SearchInput value={q} onChange={setQ} fields={tr('MAT / ชื่อพาร์ท / ไลน์ / ผู้ขอ / ผู้รับ')} ariaLabel={tr('ค้นหาประวัติเบิก-ส่ง')} />

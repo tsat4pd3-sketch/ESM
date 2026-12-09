@@ -128,7 +128,7 @@ export default function MtnAnalysis() {
   const assetAutoDone = useRef(false);
   /* ⏱️ แถบเวลามาตรฐาน — เดิมเป็น dropdown "ย้อนหลัง N วัน" อย่างเดียว เลือกช่วงเองไม่ได้
      ⇒ ดูเดือนที่แล้วย้อนหลังไม่ได้เลย ต้องเลือกช่วงกว้างแล้วกวาดตาหาเอง (UI §6.16) */
-  const tr = useTimeRange({ defaultScale: 'week', defaultDays: 90 });
+  const tr = useTimeRange();
   const days = rangeDays(tr.from, tr.to) || 90;
   const [src] = useState('mo');   // คงไว้เพื่อ unit/ป้ายข้อความ — ไม่มี UI สลับแล้ว
   const [team, setTeam] = useState(() => urlParam('team') || 'all');   // แผนกช่าง (แทน dropdown แหล่งข้อมูลเดิม) · ?team= (จอวนหน้า)
@@ -149,9 +149,11 @@ export default function MtnAnalysis() {
     const stale = () => rid !== loadReq.current;
     setLoading(true); setErr(null);
     /* ⚠️ ต้องมีขอบบนด้วย — ของเดิมมีแต่ `gte(since)` ⇒ เลือกช่วงในอดีตไม่ได้เลย (ลากถึงวันนี้เสมอ)
-       ขอบบน = สิ้นวันของ `to` (บวก 1 วันแล้วใช้ `lt`) เพื่อกินทั้งวันสุดท้ายรวมกะดึก */
-    const since = new Date(`${tr.from}T00:00:00`).toISOString();
-    const until = new Date(`${addDays(tr.to, 1)}T00:00:00`).toISOString();
+       🔴 ขอบ = **วันทำงาน** (08:00 ไทย → 08:00 ไทยของวันถัดจาก `to`) ให้ตรงกับการแบ่งถังด้วย `getWorkDate`
+       (09/12 · เดิมตัดเที่ยงคืนปฏิทิน ⇒ เหตุ 00:00–07:59 ของวันแรก (= กะดึกวันก่อนช่วง) หลุดเข้ามาใน KPI
+        แต่ไม่มีถังบนกราฟ · ส่วนกะดึกของวันสุดท้ายหลังเที่ยงคืนหายไปทั้งคู่) · +07:00 ไม่พึ่ง timezone เครื่อง */
+    const since = new Date(`${tr.from}T08:00:00+07:00`).toISOString();
+    const until = new Date(`${addDays(tr.to, 1)}T08:00:00+07:00`).toISOString();
     try {
       /* ทะเบียนเครื่อง = ตัวตัดสินชนิดสินทรัพย์ · เลขเครื่องซ้ำได้ในทะเบียน → ตัวแรกชนะ
          (ไม่ใช่การตัดสินใจเชิงธุรกิจ แค่ต้องคงที่ ไม่ให้แท็บเปลี่ยนไปมาระหว่างโหลด) */
@@ -442,7 +444,7 @@ export default function MtnAnalysis() {
       {tab === 'qc7' && (
         <TimeRangeBar
           scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} finest="hour"
-          onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+          onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo}
           onView={tr.setView} onReload={load} loading={loading} style={{ marginBottom: 12 }}
         >
           {/* dropdown = **แผนกช่าง** (เดิมเป็นเลือกแหล่งข้อมูล MO/Downtime — user เปลี่ยน 23/09)

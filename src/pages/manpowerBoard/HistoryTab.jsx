@@ -15,7 +15,7 @@ import { dateLocale, tr as trI18n } from '../../utils/i18n';
    รายงานย้อนหลัง ⇒ โหลดเมื่อเปลี่ยนช่วง/ส่วนงานเท่านั้น ไม่ poll ไม่ realtime */
 const HISTORY_CAP = 3000;
 export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, employees, lineFam = [] }) {
-  const tr = useTimeRange({ defaultDays: 120 });
+  const tr = useTimeRange();
   const [rows, setRows] = useState([]);
   const [state, setState] = useState({ loading: true, error: '', truncated: false });
   const from = tr.from, to = tr.to;
@@ -90,7 +90,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <TimeRangeBar scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
         note={`${trI18n("ส่วนงาน")} ${section?.name || '–'}${deptParam ? ` · ${trI18n("แผนก")} ${dept?.name || trI18n('(ไม่อยู่ในส่วนงานนี้)')}` : ''} · ${trI18n("ช่องต่อทีม · คนต่อกะของจุดงาน · ช่างประจำไลน์ (จากบันทึกการแก้ไขของระบบ")})`} />
       {state.error && <div className="card" style={{ padding: 10, borderLeft: '4px solid var(--red)', fontSize: 13 }}>{trI18n('⚠️ โหลดประวัติไม่สำเร็จ —')} {state.error}</div>}
       {state.truncated && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{trI18n('⚠️ แสดงได้ไม่เกิน')} {HISTORY_CAP.toLocaleString()} {trI18n('รายการ — ช่วงนี้มีมากกว่านั้น ให้ย่อช่วงวันที่')}</div>}

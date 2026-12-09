@@ -75,7 +75,7 @@ import fetchAllRows from '../utils/fetchAllRows';
 import { fetchAllPages } from '../utils/fetchByIds';
 import useIsMobile from '../utils/useIsMobile';
 /* วันทำงาน/กะ ของ "เวลาที่แจ้ง" — ของกลาง ห้ามเขียนกฎ 08:00/20:00 เองในหน้า */
-import { shiftOfTime, workDateOfTime, getWorkDate } from '../utils/workDate';
+import { shiftOfTime, workDateOfTime, getWorkDate, addDaysStr } from '../utils/workDate';
 import { ALL, SHIFT_OPTIONS, allOf } from '../utils/filterLabels';
 import { blameEmpty, ladderSteps } from '../utils/emptyFilterBlame';
 /* ป้ายถังขยะของ taxonomy — ของกลาง ห้ามเขียนสตริง "อื่นๆ" เองในหน้า (ดู unclassified.js) */
@@ -581,7 +581,7 @@ export default function MtnRepair() {
   /* ช่วงตั้งต้น 365 วัน = กว้างกว่าอายุข้อมูลทั้งหมด (ใบเก่าสุด 14/07/2026) ⇒ วันนี้ไม่ซ่อนอะไรเลย
      แต่ปีหน้าจะเริ่มซ่อน ⇒ **ต้องมีตัวนับ "ถูกซ่อนกี่ใบ" เสมอ** (ดู dateHidden ด้านล่าง)
      `finest='hour'` — ใบซ่อมมีเวลาเต็ม จึงกดปุ่ม "วันนี้" ได้จริง ไม่ใช่ปุ่มหลอก */
-  const tr = useTimeRange({ defaultDays: 365, finest: 'hour' });
+  const tr = useTimeRange({ finest: 'hour' });
   const [showReport, setShowReport] = useState(false);
   /* ⏳ ใบที่กำลัง "เพิ่มรายละเอียดย้อนหลัง" (13/11) — ใช้ฟอร์มแจ้งซ่อมตัวเดิม โหมดเขียนทับ */
   const [fillOrder, setFillOrder] = useState(null);
@@ -743,9 +743,13 @@ const HANDOFF_CAP = 2000;
          และตัวกรองช่วงวันที่ของหน้านี้ (`tr.from/tr.to`) เดิม **กรองฝั่งจอเท่านั้น** (`inRange`)
          ⇒ ย่อ/ขยายกรอบวันที่เท่าไหร่ก็ได้ของชุดเดิม 1,000 ใบ — ปุ่ม "ดูทั้งหมดตั้งแต่ …" จึงไม่เคยได้ผล
          ⇒ ดันช่วงวันที่ลงไปในคิวรี + แบ่งหน้าให้ครบ (ของกลาง `fetchAllPages`) */
+      /* 🔴 ขอบต้องตรงกับตัวกรองบนจอ (`inRange` = `work_date` ก่อน ถอยไปวันทำงานของ `report_at`) — 09/12
+         เดิม `${from}T00:00:00`…`${to}T23:59:59` ไม่มีโซนเวลา ⇒ PostgREST อ่านเป็น **UTC** (= 07:00 ไทย)
+         ⇒ ใบที่แจ้ง 07:00–07:59 ไทยของวันถัดจาก `to` (วันทำงาน = `to`) ไม่ถูกโหลด · ใบที่คนแก้ `work_date` เข้ามาในช่วงก็ไม่ถูกโหลด
+         ⇒ ดึง 2 ขา: `work_date` อยู่ในช่วง · หรือ `work_date` ว่างแล้ว `report_at` อยู่ในวันทำงานของช่วง (08:00 ไทย → 08:00 ไทยวันถัดจาก `to`) */
       fetchAllPages(
         () => supabaseDR.from('mtn_orders').select(MO_LIST_COLS)
-          .gte('report_at', `${tr.from}T00:00:00`).lte('report_at', `${tr.to}T23:59:59`),
+          .or(`and(work_date.gte.${tr.from},work_date.lte.${tr.to}),and(work_date.is.null,report_at.gte.${new Date(`${tr.from}T08:00:00+07:00`).toISOString()},report_at.lt.${new Date(`${addDaysStr(tr.to, 1)}T08:00:00+07:00`).toISOString()})`),
         { orderBy: ['report_at', 'id'], maxPages: 20 },
       ).then(r => ({ data: r.rows, error: r.error ? { message: r.error } : (r.truncated ? { message: 'ใบในช่วงนี้เยอะเกินกว่าจะโหลดครบ — ย่อช่วงวันที่' } : null) })),
       /* ใบที่ยังไม่ปิด — ทุกใบ ไม่จำกัดวัน (ชุดที่กระดิ่ง/คิวชี้มา ต้องอยู่ในนี้เสมอ)
@@ -957,13 +961,30 @@ const HANDOFF_CAP = 2000;
       test: o => isDetailsPending(o) === true },
   ], [fWait, fAck, fPr, prMatch, fDoc, fSign, signMe, prsForLabel]);
 
+  /* วันของใบ = `work_date` ที่กรอกไว้ก่อน (คนแก้มือได้) ถอยไปคำนวณจากเวลาที่แจ้งเมื่อว่าง
+     — กติกาเดียวกับ MatLabel: **ค่าที่อยู่ในแถวชนะค่าที่ระบบคำนวณ**
+     (วัดจริง 25/09: ตรงกัน 524 ใบ · ต่าง 5 ใบ · ว่าง 4 ใบ ⇒ ถอยแล้วครบ 100%) */
+  const inRange = useCallback((o) => {
+    const d = o.work_date || workDateOfTime(o.report_at);
+    return !d || (d >= tr.from && d <= tr.to);   // ไม่รู้วัน = ไม่ซ่อน (ห้ามหายเงียบ)
+  }, [tr.from, tr.to]);
+  /* 🛒 กรองงาน PR = "คิว" ⇒ ไม่ตัดด้วยช่วงวันที่ (ใบที่รอเลข PR ตั้งแต่เดือนก่อนต้องยังเห็น) — จอเขียนบอกข้างตัวนับ */
+  const prIgnoresDate = !!fPr && PR_FILTERS.some(x => x.v === fPr);
+  /* 🔴 ตัวนับในวงเล็บของ dropdown "รอขั้น" / "รอเพิ่มรายละเอียด" ต้องผ่านช่วงวันที่ชุดเดียวกับรายการ (09/12)
+     เดิมนับจาก `beforeWait` (ไม่กรองวัน) แต่เลือกแล้วรายการกรองวัน ⇒ วงเล็บบอก 12 กดแล้วเจอ 3
+     · ยกเว้นตอนกรองงาน PR อยู่ (`prIgnoresDate`) — ตอนนั้นรายการเองก็ไม่กรองวัน ⇒ นับไม่กรองวันเหมือนกัน
+     · ตัวนับงาน PR (`prCounts`) คงไม่กรองวันตามเดิม — เลือกตัวกรอง PR แล้วรายการไม่กรองวัน (เป็นคิว) ตรงกันอยู่แล้ว */
+  const beforeWaitDated = useMemo(
+    () => (prIgnoresDate ? beforeWait : beforeWait.filter(inRange)),
+    [beforeWait, inRange, prIgnoresDate]);
+
   /* ตัวนับ "รอเพิ่มรายละเอียด" — นับหลังตัวกรองอื่น (ยกเว้นตัวเอง) แบบเดียวกับ prCounts
      🔴 นับได้เฉพาะเมื่อคิวรีส่งธงมาจริง — `known:false` ⇒ ไม่โชว์เลข (ห้ามโชว์ 0 แล้วคนคิดว่าครบ) */
   const docPending = useMemo(() => {
     let known = false, n = 0;
-    beforeWait.forEach(o => { const v = isDetailsPending(o); if (v !== null) known = true; if (v === true) n++; });
+    beforeWaitDated.forEach(o => { const v = isDetailsPending(o); if (v !== null) known = true; if (v === true) n++; });
     return { known, n };
-  }, [beforeWait]);
+  }, [beforeWaitDated]);
 
   const shownNoDate = useMemo(() => {
     const on = queueFilters.filter(f => f.on);
@@ -975,24 +996,15 @@ const HANDOFF_CAP = 2000;
      · ขั้นที่ไม่มีใบค้าง = ไม่โผล่ · เรียงมาก→น้อย ให้กองใหญ่อยู่บน */
   const waitOpts = useMemo(() => {
     const m = new Map();
-    for (const o of beforeWait) {
+    for (const o of beforeWaitDated) {
       const { stage: st, meta } = moWaitMeta(o);
       if (!st) continue;
       const cur = m.get(st) || { stage: st, title: meta?.title || st, icon: meta?.icon || '🔧', n: 0 };
       cur.n += 1; m.set(st, cur);
     }
     return [...m.values()].sort((a, b) => b.n - a.n);
-  }, [beforeWait]);
+  }, [beforeWaitDated]);
 
-  /* วันของใบ = `work_date` ที่กรอกไว้ก่อน (คนแก้มือได้) ถอยไปคำนวณจากเวลาที่แจ้งเมื่อว่าง
-     — กติกาเดียวกับ MatLabel: **ค่าที่อยู่ในแถวชนะค่าที่ระบบคำนวณ**
-     (วัดจริง 25/09: ตรงกัน 524 ใบ · ต่าง 5 ใบ · ว่าง 4 ใบ ⇒ ถอยแล้วครบ 100%) */
-  const inRange = useCallback((o) => {
-    const d = o.work_date || workDateOfTime(o.report_at);
-    return !d || (d >= tr.from && d <= tr.to);   // ไม่รู้วัน = ไม่ซ่อน (ห้ามหายเงียบ)
-  }, [tr.from, tr.to]);
-  /* 🛒 กรองงาน PR = "คิว" ⇒ ไม่ตัดด้วยช่วงวันที่ (ใบที่รอเลข PR ตั้งแต่เดือนก่อนต้องยังเห็น) — จอเขียนบอกข้างตัวนับ */
-  const prIgnoresDate = !!fPr && PR_FILTERS.some(x => x.v === fPr);
   const shown = useMemo(() => (prIgnoresDate ? shownNoDate : shownNoDate.filter(inRange)), [shownNoDate, inRange, prIgnoresDate]);
   /* 🔴 กฎความซื่อสัตย์ของจอ — ตัวกรองวันที่ซ่อนใบไปกี่ใบ ต้องเขียนบนจอเสมอ
      (คิวงานที่ "ใบค้าง 29 วันหายไปเพราะ default 30 วัน" = จอโกหก · ปัจจุบันใบค้าง >7 วันมี 128 ใบ) */
@@ -1137,15 +1149,18 @@ const HANDOFF_CAP = 2000;
      (คำสั่ง user 2026-09-14: "เก็บเป็นประวัติไว้ว่าเข้าไป action ก่อนแล้วกี่ครั้ง ทำเองได้/ไม่ได้กี่ครั้ง")
      นับเฉพาะใบที่**ลงมือจริงแล้ว** (มี repair_done_at = ผ่านขั้น 3) — ใบที่ยังไม่มีใครแตะไม่ใช่ first-response
      ตัวหารจึงไม่รวมใบที่กำลังทำอยู่ ⇒ % ไม่แกว่งตามงานค้าง */
+  /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — เดิมนับจาก `orders` ทั้งก้อน
+     (= ช่วงที่โหลด ∪ ใบเปิดค้างทุกใบ · ไม่สนตัวกรองไลน์/ทีม/กะ/สถานะ/คำค้น) ⇒ % ไม่ขยับตามแถบกรองเลย
+     ⇒ นับจาก `shown` = ใบชุดเดียวกับรายการ · จอโชว์ % นี้เฉพาะแท็บรายการ (แท็บอื่นไม่มีแถบกรองนี้) */
   const firstResp = useMemo(() => {
-    const rows = orders.filter(o => teamKeyOf(o.mtn_dept || deptForItem(o.item_type)) === 'production'
+    const rows = shown.filter(o => teamKeyOf(o.mtn_dept || deptForItem(o.item_type)) === 'production'
       && (o.repair_done_at || o.status === 'transferred')
       && (!scopeLines || !o.line_name || scopeLines.has(o.line_name)));
     const passed = rows.filter(o => o.status !== 'transferred').length;   // ทำเองจนส่งมอบงานได้
     const sent   = rows.filter(o => o.status === 'transferred').length;   // เกินมือ ส่งต่อ
     const total  = passed + sent;
     return { passed, sent, total, pct: total ? Math.round((passed / total) * 100) : null };
-  }, [orders, scopeLines]);
+  }, [shown, scopeLines]);
   // ⚠️ hook นี้ต้องอยู่ก่อน `if (loading) return` ด้านล่าง — ไม่งั้น hook count เปลี่ยนตอน loading→loaded = React #310 (จอ error)
   // ไลน์ในฟอร์มแจ้งซ่อม = เฉพาะที่อยู่ใน scope ของผู้แจ้ง (กันเห็นไลน์ข้ามส่วนงาน — pattern มาตรฐาน)
   /* 🔴 ช่องเลือกไลน์ต้อง "ไม่ตาย" — ส่วนงานที่ไม่มีไลน์ผลิตสังกัดเลย (QA · Planning&Store · ฝั่งช่าง)
@@ -1178,7 +1193,7 @@ const HANDOFF_CAP = 2000;
       <PageHeader
         title={trI18n('แจ้งซ่อม MTN (MO)')} icon="🛠️"
         sub={<>{trI18n('ค้างดำเนินการ')} <b style={{ color: openCount ? 'var(--red)' : 'var(--green)' }}>{openCount}</b> {trI18n("ใบ")}
-          {firstResp.total > 0 && <> {trI18n('· ช่างฝ่ายผลิตแก้เองจบ')} <b style={{ color: firstResp.pct >= 60 ? 'var(--green)' : 'var(--amber)' }}>{firstResp.pct}%</b>
+          {tab === 'list' && firstResp.total > 0 && <> {trI18n('· ช่างฝ่ายผลิตแก้เองจบ')} <b style={{ color: firstResp.pct >= 60 ? 'var(--green)' : 'var(--amber)' }}>{firstResp.pct}%</b>
             <span style={{ color: 'var(--muted)' }}> ({firstResp.passed} {trI18n('ใบ · ส่งต่อช่างเฉพาะทาง')} {firstResp.sent} {trI18n("ใบ")})</span></>}</>}
         tabs={TAB_DEFS} tab={tab} onTab={setTab}
       />
@@ -1188,8 +1203,8 @@ const HANDOFF_CAP = 2000;
             ⚠️ ช่วงเวลาต้องเป็น <TimeRangeBar> ห้ามวาดปุ่ม/ช่องวันที่เอง (CLAUDE.md §ตัวกรองช่วงเวลา) */}
         <TimeRangeBar
           scale={tr.scale} from={tr.from} to={tr.to} today={tr.today}
-          onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} onView={tr.setView}
-          scales={null} periods={['day', 'week', 'month', 'year']} finest="hour"
+          onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
+          scales={null} finest="hour"
           note={<InfoMore id="mo-date-rule" label={trI18n('วันของใบ / กะ นับอย่างไร')}>{trI18n("วันของใบ")} = <b>{trI18n('วันทำงาน')}</b> ({trI18n("ก่อน 08:00 นับเป็นวันก่อนหน้า) · กะอนุมานจาก")}
             <b> {trI18n('เวลาที่กดแจ้ง')}</b> {trI18n('(เช้า 08:00–19:59 · ดึก 20:00–07:59) — ใบที่แจ้งย้อนหลังจะตกกะตามเวลาที่กด ไม่ใช่กะที่เครื่องเสียจริง')}</InfoMore>}
         >

@@ -53,7 +53,7 @@ export function QualityDashboard() {
         (นับหัวนับท้ายแล้วเกินไป 1) · หน้าอื่นอย่าง /workforce-insight ใช้ `daysAgoStr(29)` = 30 วันจริง
         ⇒ 2 จอเขียน "30 วัน" เหมือนกันแต่ดึงคนละช่วง · `presetRange()` ของกลางแก้ให้ตรงป้ายแล้ว
      · หน้านี้ไม่แบ่งถังเวลา (ไม่มีกราฟไล่ตามเวลา) ⇒ `scales={null}` ซ่อนปุ่มสเกล (ปุ่มตายแย่กว่าไม่มีปุ่ม) */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   /* 🔗 30/11 (คำสั่ง user "แก้ให้ลิ้งกันทั้งหมดเลย") — ไลน์ที่กรอง = ขอบเขตของหน้า (URL ชุดกลาง)
      แท็บของหน้านี้ unmount เมื่อสลับ ⇒ เดิมกรองไลน์ไว้แล้วสลับแท็บ = หาย ต้องเลือกใหม่ทุกครั้ง */
@@ -274,7 +274,7 @@ export function QualityDashboard() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
         /* 🧹 ตัวกรองไลน์/ชิ้นงานอยู่ใน state (ไม่ขึ้น URL) ⇒ ส่ง onClear ให้ปุ่มกลางล้างให้ด้วย
            เดิมวาดปุ่มของตัวเองไว้ในแถบ — ถอดออกแล้ว ใช้ปุ่มกลางตัวเดียว (22/10) */
         onClear={() => { pageScope.setLineName(''); setProductFilter(''); }}

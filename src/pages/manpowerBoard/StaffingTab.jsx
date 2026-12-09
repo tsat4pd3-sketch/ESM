@@ -17,17 +17,16 @@ import { SHIFT_TH } from './shared';
 /* ═════════════════════════ 📊 แผน vs มาจริงรายวัน (2026-10-08) ═════════════════════════
    ย้อนหลังรายวัน × กะ ว่าแต่ละแผนกขาดคนกี่คน และขาดเพราะอะไร — สูตรทั้งหมดอยู่ที่ staffingOfDept/summarizeStaffing
    🔴 ที่นั่งคิดจาก "ค่าตั้งบอร์ด + ทะเบียนพนักงานปัจจุบัน" (ยังไม่ย้อนค่าตามประวัติ) ⇒ ต้องเขียนข้อจำกัดนี้บนจอเสมอ
-   เพดาน 62 วัน (~7,500 แถวเช็คชื่อ) — เลือกยาวกว่านั้น = ตัดให้เหลือ 62 วันล่าสุดแล้วเขียนบอก ไม่บล็อก */
-const STAFFING_MAX_DAYS = 62;
+   🗓️ 09/12 (คำสั่ง user "ตัวกรองบอกช่วงไหน ทุกก้อนต้องช่วงนั้น"): ถอดเพดาน 62 วัน — ดึงครบทุกหน้าตามช่วงที่เลือก
+   (ช่วงยาว = โหลดนานขึ้น ยอมรับแล้ว) · ปลายช่วงยังตัดที่วันนี้ (อนาคตไม่มีเช็คชื่อ) */
+const PAGE_CAP = 1000;   // 1,000 หน้า × 1,000 แถว = เพดานกันลูปไม่จบ ไม่ใช่เพดานช่วง
 
 export function StaffingTab({ section, deptParam, today, nodes, employees, lines, slotPlans, lineTechs, stations, stationPlans, homeByEmp, actingPos, lineFam = [], lineName = '' }) {
   const lineIds = useMemo(() => new Set(lineFam.map(l => String(l.id))), [lineFam]);
   const lineStIds = useMemo(() => new Set(lineFam.length ? stationsOfLineFamily(lines, lineName, stations).map(st => String(st.id)) : []), [lineFam, lineName, lines, stations]);
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const to = tr.to > today ? today : tr.to;
-  const capFrom = addDaysStr(to, -(STAFFING_MAX_DAYS - 1));
-  const from = tr.from < capFrom ? capFrom : tr.from;
-  const clipped = from !== tr.from;
+  const from = tr.from;
   const [raw, setRaw] = useState({ logs: [], sched: [], borrowed: { byDate: {}, missing: 0 }, sessions: [] });
   const [state, setState] = useState({ loading: true, errors: [], truncated: false });
   const linesRef = useRef(lines); linesRef.current = lines;
@@ -39,13 +38,13 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
     setState(s0 => ({ ...s0, loading: true }));
     Promise.all([
       fetchAllPages(() => supabase.from('daily_production_logs').select('id, employee_id, work_date, shift, is_present, leave_type, assigned_line')
-        .gte('work_date', from).lte('work_date', to), { orderBy: 'id', maxPages: 10 }),
+        .gte('work_date', from).lte('work_date', to), { orderBy: 'id', maxPages: PAGE_CAP }),
       fetchAllPages(() => supabase.from('shift_schedules').select('id, work_date, line_id, dept_name, day_team')
-        .gte('work_date', from).lte('work_date', to), { orderBy: 'id', maxPages: 10 }),
+        .gte('work_date', from).lte('work_date', to), { orderBy: 'id', maxPages: PAGE_CAP }),
       loadBorrowedRange({ from, to, employees: empRef.current, lines: linesRef.current }),
       // 🔗 กะผลิตที่ปิดแล้ว (ฝั่ง DR) — ใช้ OEE ที่ stamp ตอนปิดกะเท่านั้น · select แบบผอม
       fetchAllPages(() => supabaseDR.from('production_sessions').select('id, line_name, work_date, shift, oee, oee_a, oee_p, shift_min')
-        .gte('work_date', from).lte('work_date', to).in('status', SESSION_STATUSES_DONE), { orderBy: 'id', maxPages: 10 }),
+        .gte('work_date', from).lte('work_date', to).in('status', SESSION_STATUSES_DONE), { orderBy: 'id', maxPages: PAGE_CAP }),
     ]).then(([a, s, b, ps]) => {
       if (!alive) return;
       setRaw({ logs: a.rows || [], sched: s.rows || [], borrowed: b, sessions: ps.rows || [] });
@@ -110,14 +109,13 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <TimeRangeBar scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
-        note={`${trI18n("ส่วนงาน")} ${section?.name || '–'}${deptParam ? ` · ${trI18n("แผนก")} ${summary[0]?.name || trI18n('(ไม่มีข้อมูลในช่วงนี้)')}` : ''} · ${trI18n("แท่งละ 1 วัน × กะ · ดูได้ครั้งละไม่เกิน")} ${STAFFING_MAX_DAYS} ${trI18n("วัน")}`} />
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
+        note={`${trI18n("ส่วนงาน")} ${section?.name || '–'}${deptParam ? ` · ${trI18n("แผนก")} ${summary[0]?.name || trI18n('(ไม่มีข้อมูลในช่วงนี้)')}` : ''} · ${trI18n("แท่งละ 1 วัน × กะ")}`} />
       <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
         ℹ️ <b>{trI18n('ขาด 2 ชนิด แยกกันคนละคอลัมน์')}</b> — <b>{trI18n('ขาดคน')}</b> = {trI18n("ลา + ขาดงาน + ยังไม่เช็ค + ถูกยืมออก − ยืมเข้า (เรื่องรายวัน หัวหน้าจัดการได้")}) ·
         <b>{trI18n('ช่องว่างอัตรากำลัง')}</b> = {trI18n("ตำแหน่งที่ยังไม่มีคน (เรื่องอัตรากำลัง/รับคน")}) · <b>{trI18n('มาจริง %')}</b> {trI18n('หารด้วย')}<b>{trI18n('คนในทะเบียนของกะนั้น')}</b> {trI18n("ไม่ใช่ที่นั่ง · ช่องว่างคิดเฉพาะกะที่")}<b>{trI18n('ยืนยันได้ว่าไลน์เดิน')}</b> {trI18n('(มีกะผลิตปิดแล้ว) และ')}<b>{trI18n('ไม่เกินกำลังคนตามผัง − คนที่มาจริง')}</b> ·
         {trI18n("คิดจาก")}<b>{trI18n('ค่าตั้งบอร์ด/std และทะเบียนพนักงานปัจจุบัน')}</b> ({trI18n("ตัดคนที่เริ่มงานหลังวันนั้น — คนที่ลาออกไปแล้วไม่อยู่ในตัวเลขย้อนหลัง) · กะที่ไม่มีใครในแผนกถูกเช็คชื่อเลย")} = <b>{trI18n('ไม่ได้เช็คชื่อ')}</b> {trI18n("ไม่นับเป็นขาด")}
       </div>
-      {clipped && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{trI18n('⚠️ ช่วงที่เลือกยาวเกิน')} {STAFFING_MAX_DAYS} {trI18n('วัน — แสดงเฉพาะ')} {from} {trI18n('ถึง')} {to}</div>}
       {state.errors.length > 0 && <div className="card" style={{ padding: 10, borderLeft: '4px solid var(--red)', fontSize: 13 }}>{trI18n('⚠️ โหลดไม่ครบ —')} {state.errors.join(' · ')} {trI18n('(ตัวเลขที่เห็นอาจขาดส่วนนี้)')}</div>}
       {state.truncated && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{trI18n('⚠️ ข้อมูลช่วงนี้เกินเพดานที่โหลดได้ — ย่อช่วงวันที่ ตัวเลขยังไม่ครบ')}</div>}
       {raw.borrowed.missing > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ℹ️ คนยืมตัว')} {raw.borrowed.missing} {trI18n('รายการไม่อยู่ในทะเบียนพนักงานปัจจุบัน (ลาออก/ไม่ใช่พนักงานหน้างาน) — ไม่ได้นับเป็นยืมเข้า')}</div>}

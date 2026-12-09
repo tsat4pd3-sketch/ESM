@@ -719,7 +719,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   const { role, fullName } = useContext(UserContext);
   const isMobile = useIsMobile();
   const sections = useOrgSections();
-  const range = useTimeRange({ defaultDays: 30, finest: 'day' });
+  const range = useTimeRange({ finest: 'day' });
   const [sp] = useSearchParams();
   const merge = useMergeParams();
   const dashId = sp.get('dash') || '';
@@ -791,7 +791,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   return (
     <div>
       <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
-        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onPreset={range.setPreset} onView={range.setView}
+        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onView={range.setView}
         onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading} style={{ marginBottom: 12 }}>
         {!editing && (
           <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>

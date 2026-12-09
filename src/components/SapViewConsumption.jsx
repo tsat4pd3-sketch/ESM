@@ -26,7 +26,7 @@ const td = { fontSize: 12.5, color: 'var(--text)', padding: '7px 8px', borderBot
 const VIEWS = [{ key: 'diff', label: 'เฉพาะที่ต่าง' }, { key: 'all', label: 'ทั้งหมด' }];
 
 export default function SapViewConsumption() {
-  const t = useTimeRange({ defaultDays: 7, finest: 'day' });
+  const t = useTimeRange({ finest: 'day' });
   const { from, to } = t;
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState('');
@@ -64,7 +64,7 @@ export default function SapViewConsumption() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <TimeRangeBar
         scale={t.scale} from={from} to={to} today={t.today} scales={null}
-        onFrom={t.setFrom} onTo={t.setTo} onPreset={t.setPreset} onReload={load} loading={loading}
+        onFrom={t.setFrom} onTo={t.setTo} onView={t.setView} onReload={load} loading={loading}
       >
         <Segmented value={view} onChange={setView} options={VIEWS.map(v => ({ value: v.key, label: tr(v.label) }))} />
         <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท")} />

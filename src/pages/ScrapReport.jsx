@@ -159,7 +159,7 @@ export default function ScrapReport() {
     [allLines, role, lineId, sections]);
   const [defectTypes, setDefectTypes] = useState([]);
   /* ผูกกับ URL `?from=&to=` เหมือนแท็บถัง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const listRange = useTimeRange({ defaultDays: 30 });
+  const listRange = useTimeRange();
   const { from: listFrom, to: listTo } = listRange;
   /* 🔎 C4 — กรองรายการใบที่โหลดมาแล้ว (ช่วงวันที่ยังกรองฝั่ง server ตามเดิม) · เป็น state ไม่ขึ้น URL
      ⇒ ส่ง `onClear` ให้ปุ่มล้างตัวกรองเฉพาะตอนมีตัวกรองค้าง (ปุ่มที่กดแล้วไม่เกิดอะไร = คนเลิกเชื่อปุ่ม) */
@@ -766,7 +766,7 @@ export default function ScrapReport() {
       {/* UI-STANDARD 2026-09-24: แถบกรองมาตรฐาน (ไม่ใส่ขนาด inline ในช่อง) */}
       <TimeRangeBar
         scale={listRange.scale} from={listFrom} to={listTo} today={listRange.today} scales={null}
-        onFrom={listRange.setFrom} onTo={listRange.setTo} onPreset={listRange.setPreset} style={{ marginBottom: 8 }}
+        onFrom={listRange.setFrom} onTo={listRange.setTo} onView={listRange.setView} style={{ marginBottom: 8 }}
         onClear={hasListFilter ? clearListFilters : undefined}
       >
         <Segmented label={tr('สถานะ')} value={stFilter} onChange={setStFilter}

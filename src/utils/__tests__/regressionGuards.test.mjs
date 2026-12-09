@@ -13154,6 +13154,27 @@ test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กร�
   assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
 });
 
+test('🔴 same-filter-same-data — แถบเวลาชุดใหม่ + ห้ามตัดช่วงเองใต้ตัวกรอง (09/12 · คำสั่ง user)', () => {
+  /* user: "ตั้งสโคป 120 กราฟบน 120 ข้อมูลล่างโชว์ 30 แบบนั้นห้าม" + "วัน สัปดาห์ เดือน ควอเตอ ปี ไม่เลือกก็ดูทั้งหมด"
+     ⇒ ① แถบไม่มีช่อง "ย้อนหลัง 30/60/90/120" แล้ว ② ค่าตั้งต้นทุกหน้าเดียวกัน (เดือนนี้) — ห้ามตั้งรายหน้า
+       (แท็บที่ใช้ ?from=&to= ร่วมกันแต่ค่าตั้งต้นต่างกัน = สลับแท็บแล้วช่วงเปลี่ยนเอง)
+       ③ เพดานช่วงเฉพาะหน้า (62 วัน staffing · 31 วัน ActivitySmf) ถอดแล้ว ห้ามกลับมา */
+  const bad = [];
+  const bar = stripComments(readSrc('src/components/TimeRangeBar.jsx'));
+  if (/data-lookback|presetRange\(/.test(bar)) bad.push('TimeRangeBar: ห้ามคืนช่อง "ย้อนหลัง N วัน" (user ถอดแล้ว 09/12)');
+  if (!/shiftPeriod\(/.test(bar)) bad.push('TimeRangeBar: ต้องมี ◀ ▶ (shiftPeriod)');
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel.includes('__tests__')) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    if (/useTimeRange\(\s*\{[^}]*\bdefault(Days|Scale)\b/.test(code)) bad.push(`${rel}: useTimeRange ห้ามตั้งค่าตั้งต้นรายหน้า (defaultDays/defaultScale) — ทุกหน้าเริ่มเดือนนี้`);
+    if (/\b(STAFFING_MAX_DAYS|PART_MAX_DAYS)\b/.test(code)) bad.push(`${rel}: ห้ามตัดช่วงวันเองใต้ตัวกรอง`);
+  }
+  const p800 = stripComments(readSrc('src/pages/activitySmf/prod800.js'));
+  if (/export const MAX_DAYS\s*=\s*\d/.test(p800)) bad.push('activitySmf/prod800.js: ห้ามกลับไปตัดช่วงเหลือ MAX_DAYS วัน');
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n   📄 docs/modules/time-range-filter.md §09/12\n`);
+});
+
 /* ── 🗺️ order-trace-stations-by-name (24/11 · user "แก้ OrderTrace ด้วย") ──────
    จุดงานไลน์ลูกผูกด้วย line_name (line_id = null) — หาด้วย line_id อย่างเดียว = สาย APRON ได้ 0 จุด */
 test('🛡️ order-trace-stations-by-name — สอบกลับใบผลิตต้องหาจุดงานด้วยชื่อไลน์ด้วย', () => {

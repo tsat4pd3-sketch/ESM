@@ -1,7 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { mergeParams } from './useTabParam';
-import { LOOKBACK_DAYS, TIME_SCALES, capBucket, normalizeRange, presetRange, isDateStr } from './timeRange';
+import {
+  LOOKBACK_DAYS, TIME_SCALES, ALL_FROM, capBucket, normalizeRange, presetRange, isDateStr,
+  periodRange, matchPeriod, periodOf, autoBucket,
+} from './timeRange';
 import { getWorkDate } from './workDate';
 
 /* ══ useTimeRange — ผูก "สเกล + กรอบเวลา" ของหน้ากับ URL (2026-09-23) ════════════════
@@ -23,12 +26,15 @@ import { getWorkDate } from './workDate';
  */
 export default function useTimeRange(opts = {}) {
   const {
-    defaultScale = 'day',
-    defaultDays = 30,          // ช่วงตั้งต้นเมื่อ URL ยังไม่มี from/to
+    /* 🗓️ 09/12 (คำสั่ง user): **ค่าตั้งต้นทุกหน้า = เดือนนี้** — เลิกให้แต่ละหน้าตั้ง 7/30/90/120 วันเอง
+       (แท็บในหน้าเดียวกันใช้ ?from=&to= ร่วมกัน แต่ค่าตั้งต้นต่างกัน ⇒ สลับแท็บแล้วช่วงเปลี่ยนเอง)
+       ขนาดแท่งตั้งต้น = ตามบันไดของช่วง (เดือน → รายวัน) ไม่ใช่ค่าที่หน้าตั้งเอง */
     /* เพดานความละเอียดของ "ข้อมูลหน้านี้" — ดูเหตุผลรายตาราง ใน `timeRange.js`
        ใช้ล้าง `?scale=` ที่แก้มือมาละเอียดเกินจริงด้วย (เช่น `?scale=hour` บนจอ OEE
        ซึ่ง `bucketKey` จะคืน null ⇒ ทุกแถวตกถังเดียวชื่อ "null" = กราฟแท่งเดียวที่ดูเหมือนจริง) */
     finest = 'hour', coarsest = 'year',
+    /* "ทั้งหมด" เริ่มวันไหน — หน้าที่มีข้อมูลเก่ากว่าระบบ (ทะเบียนพนักงาน/ลาออก) ส่งเอง */
+    allFrom = ALL_FROM,
     param = { scale: 'scale', from: 'from', to: 'to' },
   } = opts;
 
@@ -38,13 +44,14 @@ export default function useTimeRange(opts = {}) {
   /* `?last=N` = "ย้อนหลัง N วันนับจากวันนี้" แบบเลื่อนตามวัน (20/10) — จอวนหน้า (/display-rotation)
      ตั้ง from/to ตายตัวไม่ได้ (พรุ่งนี้ก็ล้าสมัย) ⇒ ใช้แทนช่วงตั้งต้นของหน้า · มี from/to ใน URL = from/to ชนะ */
   const rawLast = Number(sp.get('last'));
-  const days = Number.isInteger(rawLast) && rawLast >= 1 && rawLast <= 3660 ? rawLast : defaultDays;
-  const def = useMemo(() => presetRange(days, today) || { from: today, to: today },
-    [days, today]);
+  const last = Number.isInteger(rawLast) && rawLast >= 1 && rawLast <= 3660 ? rawLast : null;
+  const def = useMemo(() => (last ? presetRange(last, today) : periodRange('month', today))
+    || { from: today, to: today }, [last, today]);
 
-  const rawScale = sp.get(param.scale);
-  const scale = capBucket(TIME_SCALES.some(s => s.key === rawScale) ? rawScale : defaultScale,
-    finest, coarsest);
+  /** ขนาดแท่งตามบันไดของช่วง — ค่านี้ไม่เขียนลง URL (ลิงก์สะอาด) */
+  const autoScaleOf = useCallback((f, t) => capBucket(
+    periodOf(matchPeriod(f, t, today, { allFrom }))?.bucket || autoBucket(f, t), finest, coarsest),
+  [today, allFrom, finest, coarsest]);
 
   const rawFrom = sp.get(param.from);
   const rawTo = sp.get(param.to);
@@ -53,26 +60,38 @@ export default function useTimeRange(opts = {}) {
   const range = normalizeRange(isDateStr(rawFrom) ? rawFrom : def.from,
     isDateStr(rawTo) ? rawTo : def.to);
 
+  const rawScale = sp.get(param.scale);
+  const scale = TIME_SCALES.some(s => s.key === rawScale)
+    ? capBucket(rawScale, finest, coarsest)
+    : autoScaleOf(range.from, range.to);
+
   const set = useCallback((patch, o) => {
     setSp(prev => {
       const cur = new URLSearchParams(prev);
       const next = { ...patch };
+      const curFrom = isDateStr(cur.get(param.from)) ? cur.get(param.from) : def.from;
+      const curTo = isDateStr(cur.get(param.to)) ? cur.get(param.to) : def.to;
       if (next.from !== undefined || next.to !== undefined) {
         const n = normalizeRange(
-          next.from !== undefined ? next.from : (cur.get(param.from) || def.from),
-          next.to !== undefined ? next.to : (cur.get(param.to) || def.to));
+          next.from !== undefined ? next.from : curFrom,
+          next.to !== undefined ? next.to : curTo);
         next.from = n.from; next.to = n.to;
       }
       const out = {};
-      if (next.scale !== undefined) out[param.scale] = next.scale === defaultScale ? null : next.scale;
-      if (next.from !== undefined) out[param.from] = next.from === def.from ? null : next.from;
-      if (next.to !== undefined) out[param.to] = next.to === def.to ? null : next.to;
+      if (next.scale !== undefined) {
+        const f = next.from ?? curFrom, t = next.to ?? curTo;
+        out[param.scale] = next.scale === autoScaleOf(f, t) ? null : next.scale;
+      }
+      /* มี `?last=` อยู่ = ค่าตั้งต้นเป็นของ last ⇒ เขียน from/to ลง URL ตรงๆ (ห้ามละเพราะเท่าค่าตั้งต้น) */
+      const viaLast = !!cur.get('last');
+      if (next.from !== undefined) out[param.from] = !viaLast && next.from === def.from ? null : next.from;
+      if (next.to !== undefined) out[param.to] = !viaLast && next.to === def.to ? null : next.to;
       return mergeParams(cur, out);
     }, { replace: !!o?.replace });
-  }, [setSp, param.scale, param.from, param.to, defaultScale, def.from, def.to]);
+  }, [setSp, param.scale, param.from, param.to, def.from, def.to, autoScaleOf]);
 
   return {
-    scale, from: range.from, to: range.to, today,
+    scale, from: range.from, to: range.to, today, allFrom,
     setScale: (s) => set({ scale: s }),
     setFrom: (v) => set({ from: v }),
     setTo: (v) => set({ to: v }),
