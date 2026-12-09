@@ -11,9 +11,9 @@
    แต่ละหน่วยแตก In / Location / Out (`?fn=` · ทะเบียน `utils/storeUnits.js`) · ของที่ไม่เข้าหน่วยไหน = "อื่นๆ"
    · ลิงก์เก่า `?tab=out|in|stock|count|sap…` พาไปที่ใหม่ (`legacyLineStockTarget`) */
 export const LINE_STOCK_TABS = [
-  { key:'raw',        label: 'Raw',                     perm: 'page:/line-stock' },
-  { key:'semi',       label: 'Semi',                    perm: 'page:/line-stock' },
-  { key:'pur',        label: 'Pur',                     perm: 'page:/line-stock' },
+  { key:'raw',        label: 'RAW',                     perm: 'page:/line-stock' },   // 09/12 ชื่อตามผัง Std ของ user
+  { key:'semi',       label: 'SEMI',                    perm: 'page:/line-stock' },
+  { key:'pur',        label: 'PURCHASE',                  perm: 'page:/line-stock' },
   { key:'edp',        label: 'EDP',                     perm: 'page:/line-stock' },
   { key:'other',      label: 'อื่นๆ' },   // ไม่ใส่ perm = สิทธิ์หน้า (line-stock หรือ monitoring) · กรองรายส่วนข้างใน — คนที่มีแค่ Monitoring ยังเข้าได้เหมือนเดิม
   { key:'reqlog',     label: 'ประวัติเบิก-ส่ง',          perm: 'page:/line-stock' },   // ไลน์ขออะไร · สโตร์ส่งอะไร ย้อนหลังตามช่วงวัน (27/11)
