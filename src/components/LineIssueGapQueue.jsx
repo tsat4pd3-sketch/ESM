@@ -10,6 +10,7 @@ import { sortLineNames } from '../utils/lineHierarchy';
 import { ALL } from '../utils/filterLabels';
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import LineSelect from './LineSelect';
 import MatLabel from './MatLabel';
 import { tr, dateLocale } from '../utils/i18n';
@@ -103,6 +104,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
     setRejectFor(null); setReason(''); load();
   };
 
+  const hosted = useToolBarHosted();
   if (!rows.length && !loadErr && !embedded) return null;   // ไม่มีรายการค้าง = ไม่กินพื้นที่บอร์ด
 
   const th = { padding: '6px 8px', fontSize: 12, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
@@ -130,7 +132,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
         </>}
         <FilterBar>
           <LineSelect lines={lineRows} value={line} onChange={setLine} placeholder={ALL.line} />
-          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} />
+          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} toToolBar={hosted} />
           {canIssue && shown.length > 0 && (
             <button type="button" style={btn('go')} disabled={!!busy} onClick={confirmAll}>
               ✅ {tr('ยืนยันจ่ายทั้งหมดที่เห็น')} ({shown.length})

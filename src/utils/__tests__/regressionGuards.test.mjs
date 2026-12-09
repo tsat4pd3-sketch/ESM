@@ -1067,7 +1067,8 @@ const RULES = [
        + 'มีแค่ 57 แถว (11%) ที่ลูกมี BOM ต่อ ⇒ ~90% ถูกตรึงชั้นเดียว "แก้ชั้นไม่ได้" '
        + 'และตั้งแต่มีคอลัมน์ parent_mat แล้ว การเขียนเองจะ**มองข้ามชั้นที่คนตั้งไว้เงียบๆ**',
     fix: 'ใช้ buildBomIndex(rows, matOfProduct) จาก src/utils/bomTree.js แล้วอ่านผ่าน ix.bomOf / ix.parentOf',
-    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)' },
+    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)',
+      'src/components/RawForecastSection.jsx': 'ไม่ได้ประกอบต้นไม้ — จัดกลุ่ม "ทุกบรรทัด active ของใบพาร์ทลูก" ให้ตรงกับ trigger fn_explode_child_demand ที่ออกใบเบิกจริง (ไม่อ่าน parent_mat) · 09/12' },
   },
   {
     id: 'explode-bom-needs-sheetFor',

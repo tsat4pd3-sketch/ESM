@@ -21,17 +21,19 @@ import PageHeader from '../../components/PageHeader';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import SearchInput from '../../components/SearchInput';
+import { useToolBarHosted } from '../../components/Page';   // 🧰 09/12 หน้ามี 🔍 ขวาบน ⇒ ช่องค้นหาของบอร์ดซ่อน
 import { useLiveBoard } from '../../utils/useLiveBoard';
 import InfoMore from '../../components/InfoMore';
 import { storeBtn } from '../../utils/storeUi';
 import StatusZones from '../../components/StatusZones';
+import RawForecastSection from '../../components/RawForecastSection';   // ⏳ Store Raw: ตัวสะสม → ใบเบิกที่จะเกิด (09/12)
 import { tr } from '../../utils/i18n';
 import { CardsOrRows, LOT_STATUS, LOT_ZONES, PURCHASE_FILTERS, PURCHASE_STATUS, PUR_ZONES, QueueCard, RACK_STATUS, RAW_ZONES, STORE_TABS, WIP_STATUS, WIP_ZONES, isDoneRow, matchQ } from './shared';
 import { fmtDateTime } from '../../utils/dateFormat';
 import { rawStage, rawStoreOpen } from '../../utils/rawWithdrawStage';
 
 export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
-  lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null,
+  lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null, accumulator = null, lotSizeMap = null,
   leadFilters = null, kpiSlot = null, purpose = null }) {
 
   const { roundAlloc } = view;
@@ -39,6 +41,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
      แท็บย่อยจริง (ตัวเลขค้างบนแท็บ) → แถบกรองเดียว → แถบไลน์เรียกของ → ตัวเลขสรุป → ตาราง 1 แถว = 1 ใบ
      /heijunka (ไม่มี direction) = หน้าตาเดิมเป๊ะ · มือถือ = การ์ดเหมือนเดิม (แถวกว้างอ่านไม่ได้บนจอแคบ) */
   const pro = !!direction;
+  const searchHosted = useToolBarHosted();
   const isMobileBoard = useIsMobile();
   const zl = pro && !isMobileBoard ? 'table' : 'cards';
   /* ตัวเลขบนแท็บ "รอรับเข้า" — คิวโหลดในคอมโพเนนต์ของมันเองซึ่ง mount เฉพาะตอนเปิดแท็บ
@@ -474,6 +477,10 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr("ใบล็อตผลิต Semi Part (แตก BOM)") },
                   { k: tr("ใช้กับ"), v: r.lot_request_id ? parentLot?.child_mat_no || null : null },
+                  /* 🔧 09/12 (คำสั่ง user) — สถานะใบล็อตแม่ · ใบปิดเก่าโหลดแค่ล่าสุด 100 ใบ ⇒ ไม่เจอ = บอกตรงๆ ไม่เดา */
+                  { k: tr("ใบล็อต"), v: !r.lot_request_id ? null : parentLot
+                    ? `${tr(LOT_STATUS[parentLot.status]?.label || parentLot.status || '—')} · ${tr("ล็อต")} ${fmt(parentLot.lot_qty)}${parentLot.source_line ? ` · ${parentLot.source_line}` : ''}`
+                    : tr("ไม่อยู่ในรายการที่โหลด (ใบปิดไปนานแล้ว)") },
                   { k: tr("เปิดใบ"), v: opened },
                   { k: tr("🏬 จาก → ไป"), v: `${homeOf(r.raw_mat_no) || tr('ยังไม่ตั้งที่จัดเก็บหลัก')} → ${areaOf(parentLot?.source_line) || tr('ไลน์ยังไม่ผูกพื้นที่')}` },
                   { k: tr("หยิบแล้ว"), v: pickMeta || null },
@@ -482,6 +489,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                   { k: tr("ไลน์รับ"), v: recvMeta || null }]} />
             );
           }} />}
+        {accumulator && <RawForecastSection accumulator={accumulator} lotSizeMap={lotSizeMap} fmt={fmt} q={q} />}
       </>)}
 
       {store === 'rack' && (
@@ -558,7 +566,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         <FilterBar onClear={anyFilter ? clearFilters : undefined} clearKeep={['store']}>
 
           {leadFilters}
-          <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} />
+          <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
           {areaApplies && (() => {
           const lines = direction === 'out'
             ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]
@@ -613,7 +621,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
 
       {/* ── ค้นหา + สลับงานค้าง/ทั้งหมด (ใช้ได้ทุกแท็บ) ── */}
       <FilterBar bare style={{ marginBottom: 14 }}>
-        <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} />
+        <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
         {direction && (() => {
           const lines = direction === 'out'
             ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]

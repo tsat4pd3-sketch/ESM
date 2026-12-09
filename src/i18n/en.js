@@ -21592,6 +21592,20 @@ const EN = {
   'กำลังทำ (Do)': 'in progress (Do)',
   'วางแผน (Plan)': 'planning (Plan)',
 
+  // ⏳ Store Raw ตัวสะสม (09/12)
+  'กำลังสะสม → จะต้องจ่ายเร็วๆ นี้': 'Accumulating → to issue soon',
+  'ดูอย่างเดียว · ใบเบิกจะออกเองเมื่อใบล็อตครบ (จำนวน = lot × BOM)': 'View only · withdrawal slips are created when the lot completes (qty = lot × BOM)',
+  'กำลังโหลด BOM ของพาร์ทลูก...': 'Loading child-part BOM...',
+  'ยังสรุปไม่ได้ — อ่าน BOM ไม่สำเร็จ': 'Cannot summarize yet — failed to read BOM',
+  'ไม่มีใบล็อตที่กำลังสะสม (ที่ตั้ง lot และมี BOM)': 'No lots accumulating (with lot size and BOM)',
+  'ไม่ตรงกับคำค้น': 'No match for',
+  'รวมเมื่อครบทุกล็อต': 'total when all lots complete',
+  'พาร์ทลูกยังไม่ตั้ง lot_size (สะสมไปไม่มีวันออกใบ)': 'child parts have no lot_size (will never issue a lot)',
+  'พาร์ทลูกไม่มี BOM (ออกใบล็อตแต่ไม่มีใบเบิกวัตถุดิบ)': 'child parts have no BOM (lot issues without raw withdrawal)',
+  'ของซื้อ 3xx/5xx กำลังสะสม → ไปเป็นใบสั่งซื้อ (Receiving)': 'purchased 3xx/5xx accumulating → become purchase requests (Receiving)',
+  'BOM เยอะเกินเพดาน — โหลดได้ไม่ครบ': 'BOM exceeds limit — loaded incompletely',
+  'ใบล็อต': 'Lot slip',
+  'ไม่อยู่ในรายการที่โหลด (ใบปิดไปนานแล้ว)': 'Not in loaded list (closed long ago)',
 };
 
 export default EN;

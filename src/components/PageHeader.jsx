@@ -7,7 +7,7 @@ import { publishNavTabs } from '../utils/navTabsLive';   // 🗂️ 27/11 แท
 import { useMergeParams } from '../utils/useTabParam';
 import { NAV_SUB_TABS } from '../utils/navSubTabs';   // 🗂️ 24/11 หน้าที่แท็บย้ายไปเป็นข้อย่อยในแผงเมนู
 import useIsMobile from '../utils/useIsMobile';
-import { HubContext } from './Page';
+import { HubContext, PageToolsContext } from './Page';
 import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
 import useLang from '../utils/useLang';   // 🌐 ชื่อหน้า/คำอธิบาย/แท็บ/breadcrumb แปลที่จุดวาด (utils/i18n.js)
 import Icon, { stripIcon } from './Icon';   // ✒️ ไอคอนเส้นแทน emoji · แท็บตัด emoji นำหน้า (UI §6.36)
@@ -268,7 +268,17 @@ export default function PageHeader({
   const rootRef = useRef(null);
   const ownSearch = !!(tools || []).some(t => t.key === 'search');   // หน้าส่งปุ่มค้นหาเอง = ไม่วาด 🔍 กลางซ้ำ
   const headerSearch = compactSticky && !filters && !ownSearch ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
-  const toolBar = compactSticky && tools && tools.length ? <ToolBar tools={tools} iconOnly={isMobile || std} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
+  const pageTools = useContext(PageToolsContext);
+  const addToolHost = pageTools?.addHost;
+  useEffect(() => (compactSticky && addToolHost ? addToolHost() : undefined), [compactSticky, addToolHost]);
+  const addSearchHost = pageTools?.addSearchHost;
+  const hasHeaderSearch = compactSticky && !filters && !ownSearch;
+  useEffect(() => (hasHeaderSearch && addSearchHost ? addSearchHost() : undefined), [hasHeaderSearch, addSearchHost]);
+  const ownToolKeys = new Set((tools || []).map(t => t.key));
+  const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];
+  const allTools = [...(tools || []), ...childTools];
+  const toolBar = compactSticky && allTools.length ? <ToolBar tools={allTools} iconOnly={isMobile || std} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
   /* actions = ปุ่ม "คำสั่งระดับหน้า" เท่านั้น (บันทึก/เพิ่ม/พิมพ์/โหมด TV) — ห้ามใส่ตัวกรอง (select/วันที่/ขอบเขต/สเกล)
      ตัวกรองต้องอยู่ `filters` ⇒ ลงใต้แถบแท็บเสมอ (UI-STANDARD §2 ลำดับแนวตั้ง · stdsweep ตรวจ data-ph) */
   const actionsBox = actions ? <div data-ph="actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>{actions}</div> : null;

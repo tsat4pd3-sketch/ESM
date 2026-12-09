@@ -13,7 +13,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 usePageTools = ปุ่มนำเข้า/ส่งออก → Tool Bar ขวาบน
 import PageHeader from '../components/PageHeader';
 import CostCenterSelect from '../components/CostCenterSelect';
 import KpiTile from '../components/KpiTile';
@@ -35,7 +35,7 @@ import {
   STOCK_STATUS_META, DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
 } from '../utils/storeUsage';
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
-import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
+import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
 import { whichImport } from '../utils/importRegistry';
 import { useNavSubItems } from '../utils/navSubItems';
 import { STORE_USAGE_TABS } from '../utils/navSubTabs';
@@ -843,13 +843,14 @@ function ImportExport({ fullName, onDone }) {
       </div>
     </details>) : null;
 
+  const hosted = usePageTools([importTool('store_usage', () => fileRef.current?.click()), { key: 'export', label: 'ส่งออก Excel', onClick: () => exportXlsx(), disabled: busy }]);
   return (
     <div style={{ ...card, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>{tr('ไฟล์ Stock Usage (Excel)')}</b>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={onFile} />
-        <ImportButton k="store_usage" busy={busy} onClick={() => fileRef.current?.click()} />
-        <button className="pg-btn" disabled={busy} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>
+        {!hosted && <ImportButton k="store_usage" busy={busy} onClick={() => fileRef.current?.click()} />}
+        {!hosted && <button className="pg-btn" disabled={busy} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>}
         {prog && <span style={{ fontSize: 12 }}>{tr('กำลังนำเข้า')} {prog.done}/{prog.total}…</span>}
       </div>
       {!pv && <ImportInfo k="store_usage" />}

@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import TimeRangeBar from './TimeRangeBar';
 import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 หน้ามี 🔍 ขวาบน ⇒ ช่องค้นหาในหน้าซ่อน
 import Segmented from './Segmented';
 import NoticeBar from './NoticeBar';
 import MatLabel from './MatLabel';
@@ -60,6 +61,7 @@ export default function SapViewConsumption() {
   const nDiff = rows.filter(r => Math.abs((Number(r.esm_qty) || 0) - (Number(r.sap_qty) || 0)) > 1e-6).length;
   const hidden = (view === 'all' ? rows.length : nDiff) - list.length;
 
+  const searchHosted = useToolBarHosted();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <TimeRangeBar
@@ -67,7 +69,7 @@ export default function SapViewConsumption() {
         onFrom={t.setFrom} onTo={t.setTo} onPreset={t.setPreset} onReload={load} loading={loading}
       >
         <Segmented value={view} onChange={setView} options={VIEWS.map(v => ({ value: v.key, label: tr(v.label) }))} />
-        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท")} />
+        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท")} toToolBar={searchHosted} />
       </TimeRangeBar>
 
       <NoticeBar tone="info">
