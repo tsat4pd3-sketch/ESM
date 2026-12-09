@@ -13,8 +13,13 @@ import { tr } from '../utils/i18n';
    (เฉพาะช่องที่อยู่ในแถบกรอง ช่องนอกแถบไม่เป็น จึงหลุดตาตอนทำมาตรฐาน) · ตรวจซ้ำ `node audit/searchsweep.mjs` */
 const ICON_PAD = { paddingLeft: 30, paddingRight: 28 };
 
-export default function SearchInput({ value, onChange, fields, placeholder, grow = true, style, inputStyle, autoFocus, onKeyDown, ariaLabel }) {
+export default function SearchInput({ value, onChange, fields, placeholder, grow = true, style, inputStyle, autoFocus, onKeyDown, ariaLabel, toToolBar = false }) {
   const ph = placeholder || (fields ? `${tr('ค้นหา')} ${tr(fields)}` : tr('ค้นหา'));   // 🌐 12/11: ป้าย + ช่องที่ค้นได้แปลผ่าน tr()
+  /* 🧰 09/12 `toToolBar` (= ค่าที่ `usePageTools` คืน) — หน้ามีปุ่ม 🔍 ขวาบนแล้ว ⇒ ช่องในหน้าซ่อน · ปุ่ม 🔍 พิมพ์ลงช่องนี้ (data-tool-search) */
+  if (toToolBar) {
+    return <input type="search" hidden data-tool-search="1" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
+      onChange={e => onChange && onChange(e.target.value)} />;
+  }
   return (
     <div className={`search-input${grow ? ' grow' : ''}`} style={style}>
       <span className="search-ico" aria-hidden="true">🔍</span>

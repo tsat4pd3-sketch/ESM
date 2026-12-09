@@ -76,11 +76,11 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
       return { ...r, t: entry ? tco2eOf({ qty: Number(entry.qty), calc: a.calc, kgco2e: r.kgco2e, gwpCh4: r.gwpCh4, kg3: r.kg3 }) : null };
     });
   }, [data]);
-  const depts = useMemo(() => [...new Set(rows.map(r => r.department))].sort((a, b) => a.localeCompare(b)), [rows]);
+  const depts = useMemo(() => [...new Set(rows.map(r => r.department || ''))].sort((a, b) => a.localeCompare(b)), [rows]);
   const needle = q.trim().toLowerCase();
   const shown = rows.filter(r => (!scopeF || r.scope === scopeF) && (!dept || r.department === dept)
     && (!needle || `${r.department} ${r.name} ${r.detail || ''} ${r.source}`.toLowerCase().includes(needle)))
-    .sort((a, b) => (a.scope ?? 9) - (b.scope ?? 9) || a.scope_code.localeCompare(b.scope_code, 'en', { numeric: true }) || a.kind.localeCompare(b.kind) || a.department.localeCompare(b.department) || a.id - b.id);
+    .sort((a, b) => (a.scope ?? 9) - (b.scope ?? 9) || String(a.scope_code ?? '').localeCompare(String(b.scope_code ?? ''), 'en', { numeric: true }) || String(a.kind ?? '').localeCompare(String(b.kind ?? '')) || String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.id - b.id);
   const current = rows.find(r => r.id === pick) || null;
   const done = data ? data.entries.length : 0;
   const confirmed = data ? data.entries.filter(e => e.status === 'CONFIRMED').length : 0;
