@@ -50,6 +50,8 @@ export const TRANSPORT_TABS = [
    แท็บ Forecast Planner · คำนวณ Kanban · Monitoring ย้ายไปหน้า Planning (`/production-plan` ↓) ·
    ลิงก์เก่า `/planner-sales?tab=planner|kanban|monitoring` พาไปหน้าใหม่ให้เอง (`PLANNER_MOVED_TABS`) */
 export const PLANNER_SALES_TABS = [
+  /* 🏷️ 09/12 คำสั่ง user — หน่วยของ Sale & Marketing = กลุ่มลูกค้า (`?grp=` · `SalesGroupDashboard`) */
+  { key: 'dashboard',  label: 'Dashboard รายกลุ่มลูกค้า' },
   { key: 'upload',     label: 'อัพโหลด (Sales)' },
 ];
 /** แท็บเดิมของ /planner-sales → แท็บใหม่ใน /production-plan · ค่า = key ของ `PlannerSalesBody` */

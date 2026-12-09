@@ -1558,6 +1558,8 @@ export default function ProductMaster() {
           fields={[
             { key: 'name', label: tr("ชื่อลูกค้า (สะกดหลัก)"), required: true },
             { key: 'aliases', label: tr("สะกดอื่นที่เคยใช้"), type: 'tags', placeholder: tr("คั่นด้วย , เช่น FVL, F.V.L.") },
+            /* 🏷️ 09/12 กลุ่มลูกค้า = หน่วยของ Sale & Marketing (utils/customerGroups.js) · ว่าง = ไม่เข้ากลุ่ม (เช่น ชื่อพาร์ทที่หลุดเข้ามา) */
+            { key: 'customer_group', label: tr("กลุ่มลูกค้า (Sale & Marketing)"), placeholder: tr("เช่น FORD · GWM · ในเครือ TSG") },
             { key: 'note', label: tr("หมายเหตุ") },
           ]} />
       )}
