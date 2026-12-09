@@ -1,0 +1,406 @@
+{
+  "system": "คุณคือตัวเลือกเครื่องมือของแชทถามข้อมูลโรงงาน\nงานเดียวของคุณ: เลือกเครื่องมือ 1 ตัวที่ตรงคำถาม แล้วใส่ค่าตามที่ผู้ใช้พิมพ์\nห้ามตอบตัวเลขเอง ห้ามเดาชื่อไลน์/พาร์ท ถ้าไม่ตรงเครื่องมือใดเลย ให้ตอบว่า \"ไม่มีเครื่องมือ\" โดยไม่เรียกเครื่องมือ\nวันทำงานวันนี้ = {{TODAY}}",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "oee",
+        "description": "ค่า OEE (%A %P %Q) ของไลน์ที่ระบุ — ต้องมีชื่อไลน์",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": [
+            "subject"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "oee_lowest",
+        "description": "จัดอันดับไลน์ที่ OEE ต่ำสุด",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "downtime_top",
+        "description": "สาเหตุเครื่องหยุด (downtime) ที่นานที่สุด — ใส่ไลน์ได้",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "down_now",
+        "description": "เครื่องที่หยุดอยู่ ณ ตอนนี้ — ใส่ไลน์ได้ · ไม่ใช้ช่วงเวลา",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "mo_open",
+        "description": "ใบแจ้งซ่อม (MO) ที่ยังค้าง — ใส่ไลน์ได้ · ไม่ใช้ช่วงเวลา",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "fourm_pending",
+        "description": "ใบ 4M change ที่รออนุมัติ — ใส่ไลน์ได้ · ไม่ใช้ช่วงเวลา",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "scrap_report",
+        "description": "ยอดตามใบรายงานของเสีย (scrap report) — ใช้เมื่อพูดถึง \"ใบ\" สแครปเท่านั้น",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "defect_top",
+        "description": "ของเสีย/งานเสียจากรายงานผลิต จัดอันดับ — ใส่ไลน์ได้",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "attendance",
+        "description": "จำนวนคนมาทำงาน/ลา/ยังไม่เช็คชื่อ (ทีละวัน) — ใส่ไลน์ได้",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "production",
+        "description": "ยอดผลิต (ชิ้น) ของไลน์หรือพาร์ท — ต้องมีชื่อไลน์หรือพาร์ท",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "description": "ชื่อไลน์หรือพาร์ทตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา)"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "month"
+              ],
+              "description": "ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "เลขเดือน เมื่อ period = month"
+            },
+            "year": {
+              "type": "integer",
+              "description": "ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่"
+            },
+            "shift": {
+              "type": "string",
+              "enum": [
+                "day",
+                "night",
+                "current",
+                "previous"
+              ],
+              "description": "กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่"
+            }
+          },
+          "required": [
+            "subject"
+          ]
+        }
+      }
+    }
+  ]
+}
