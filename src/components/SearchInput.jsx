@@ -1,5 +1,6 @@
 import { tr } from '../utils/i18n';
-import { useToolBarHosted } from './Page';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { PageToolsContext } from './Page';
 /* ══ 🔍 SearchInput — ช่องค้นหาในรายการ (2026-09-24 · UI-STANDARD.md §4) ═══════════════
    เดิมมี ~60 แบบ: 🔍/🔎/ไม่มีไอคอน · "ค้นหา/ค้น/หา/พิมพ์" · "…"/"..."/"— … —" (audit 23/09)
    มาตรฐาน: ไอคอน 🔍 อยู่ในกรอบ (ไม่ใช่ในข้อความ) · placeholder = "ค้นหา <ช่องที่ค้นได้>"
@@ -14,19 +15,34 @@ import { useToolBarHosted } from './Page';
    (เฉพาะช่องที่อยู่ในแถบกรอง ช่องนอกแถบไม่เป็น จึงหลุดตาตอนทำมาตรฐาน) · ตรวจซ้ำ `node audit/searchsweep.mjs` */
 const ICON_PAD = { paddingLeft: 30, paddingRight: 28 };
 
-export default function SearchInput({ value, onChange, fields, placeholder, grow = true, style, inputStyle, autoFocus, onKeyDown, ariaLabel, toToolBar = false }) {
+export default function SearchInput({ value, onChange, fields, placeholder, grow = true, style, inputStyle, autoFocus, onKeyDown, ariaLabel, toToolBar = 'auto' }) {
   const ph = placeholder || (fields ? `${tr('ค้นหา')} ${tr(fields)}` : tr('ค้นหา'));   // 🌐 12/11: ป้าย + ช่องที่ค้นได้แปลผ่าน tr()
-  /* 🧰 09/12 `toToolBar` (= ค่าที่ `usePageTools` คืน) — หน้ามีปุ่ม 🔍 ขวาบนแล้ว ⇒ ช่องในหน้าซ่อน · ปุ่ม 🔍 พิมพ์ลงช่องนี้ (data-tool-search) */
-  /* `toToolBar="auto"` (09/12) = ถามหัวเพจเอง — ใช้เมื่อคอมโพเนนต์ที่วาดช่องอยู่ "นอก" `<Page>` (ตัวหน้าเอง) เรียก `useToolBarHosted()` ไม่ได้ */
-  const barHosted = useToolBarHosted();
-  if (toToolBar === 'auto' ? barHosted : toToolBar) {
-    return <input type="search" hidden data-tool-search="1" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
-      onChange={e => onChange && onChange(e.target.value)} />;
+  /* 🔍 09/12 (user "ย้ายไปค้นหาที่แว่นขยายเหมือนกันหมด และตัดช่องค้นหาออก") — **ค่าตั้งต้น = ซ่อนเองเมื่อหัวเพจมีปุ่ม 🔍 ขวาบน**
+     (ช่องซ่อน `data-tool-search` · ปุ่ม 🔍 พิมพ์ลงช่องนี้ + ส่ง Enter ต่อให้ `onKeyDown`) ⇒ ตัวกรองของหน้าทำงานเหมือนเดิมเป๊ะ
+     · ไม่ซ่อนเมื่อ: หัวเพจไม่มี 🔍 (มือถือนอกหมวด/hub ของหน้าอื่น) · อยู่ในโมดัล/ช่องเลือก (`autoFocus` หรืออยู่ใต้ role=dialog) ·
+       เป็นช่องที่ 2 ของแท็บ (🔍 พิมพ์ได้ช่องเดียว — ตัวแรกที่ลงทะเบียนเป็นเจ้าของ)
+     · `toToolBar={true|false}` = หน้าสั่งเองตรงๆ (แบบเดิม 09/12 รอบแรก) */
+  const ctx = useContext(PageToolsContext);
+  const boxId = useId();
+  const elRef = useRef(null);
+  const [inModal, setInModal] = useState(false);
+  const auto = toToolBar === 'auto';
+  const addSearchBox = ctx?.addSearchBox;
+  useLayoutEffect(() => {
+    if (!auto || autoFocus || !addSearchBox) return undefined;
+    const m = !!elRef.current?.closest('[role="dialog"], .modal, .modal-overlay');
+    setInModal(m);
+    return m ? undefined : addSearchBox(boxId);
+  }, [auto, autoFocus, addSearchBox, boxId]);
+  const hide = auto ? (!autoFocus && !inModal && !!ctx?.searchHosted && ctx.searchBoxOwner === boxId) : !!toToolBar;
+  if (hide) {
+    return <input ref={elRef} type="search" hidden data-tool-search="1" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
+      onKeyDown={onKeyDown} onChange={e => onChange && onChange(e.target.value)} />;
   }
   return (
     <div className={`search-input${grow ? ' grow' : ''}`} style={style}>
       <span className="search-ico" aria-hidden="true">🔍</span>
-      <input type="search" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
+      <input ref={elRef} type="search" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
         autoFocus={autoFocus} onKeyDown={onKeyDown}
         onChange={e => onChange && onChange(e.target.value)} style={{ ...ICON_PAD, ...inputStyle }} />
       {value ? (
