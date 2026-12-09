@@ -247,3 +247,16 @@ return d.toISOString().slice(0, 10);          // คืนค่าด้วย 
 **พลอยแก้: `src/components/CtReview.jsx:58`** — `since` คิดจาก `Date.now().toISOString()` (UTC)
 แต่ไปเทียบกับคอลัมน์ `work_date` ซึ่งเป็น **"วันทำงาน" ตัด 08:00** ⇒ คลาดช่วง 00:00–06:59 เวลาไทย
 → `addDaysStr(getWorkDate(), -DAYS_BACK)`
+
+## ผล audit 09/12 — ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน (แก้แล้ว)
+
+| กลุ่ม | ที่แก้ |
+|---|---|
+| ตัดช่วงเอง | staffing 62 วัน · ActivitySmf 31/62 วัน · changelog 1,500 คอมมิท (`gen-changelog.mjs` MAX=∞ — ต้องรันบนเครื่องที่มีประวัติ git เต็ม) · Energy จัดอันดับ 12 เดือนแต่โชว์ 6 |
+| ตัดแถว `.limit()` | SymptomSearch · QualityBins · OrderIntakeLog · OrderTrace · Obeya (Action/Improvement/Kaizen) · EventLog · ScrapReport · manpower HistoryTab · report DailyTab · Checkin export · RPC จิ๊กรายชั่วโมง/รายกะ · EnergyHistory ⇒ `fetchAllPages` |
+| ก้อนไม่ทำตามช่วง | Obeya ไม่มีขอบบน · Workforce ลาออก · QA NCR/CAPA · MtnRepair หัวเพจ % + ตัวนับรอขั้น · MorningMeeting ความพร้อม · ค้างส่ง 14 วัน · ProductHistory แกนกราฟ · ถังเหลืองแยกยอดของค้างนอกช่วง |
+| ขอบเขตไม่ตรงกัน | Insight ไลน์แม่/แผนก · Jig เทียบเครื่อง · report สังกัดตรึง (Range/Station/Daily) · 4M การ์ดหมวด · Obeya S/M = ชุดเดียวกับ C · Workforce ตัวนับช่าง · ActivitySmf ค้นหากรองแถบเวลาด้วย |
+| ขอบวัน/เวลา | QC7 + MTBF + MtnKpi = วันทำงาน 08:00 ไทย · MtnRepair UTC → ไทย · OrderIntakeLog UTC → ไทย |
+| คิดคนละวิธี | Insight เช้า/ดึก Σ÷Σ ทั้งหัวและบรรทัด · นาทีหยุดผ่าน `dtMinBySession` · โมดัลสาเหตุหยุดนับ `dtLineMin` + กะ/ทีม · เทรนด์ 10 วันคิดชุดเดียวกับหัว · WfDashboard พาเรโต = กะที่ปิดแล้วชุดเดียวกับการ์ด OEE · ActivitySmf loss = กะชุดเดียวกับแถบเวลา |
+
+**ยังไม่แก้ (รอ user ตัดสิน / นอกชุด):** FactoryMap (session อื่นจอง) · ตัวกรองพาร์ทแท็บวันนี้ของ OEE · DemandVsProduction (แผงมองอนาคต) · Heijunka สต๊อกย้อนวัน · Energy เหตุการณ์ถูกลบหลัง 30 วันที่ ingest · EventLog กรองวันที่ฝั่ง DB (`eventLog/EventList.jsx`)
