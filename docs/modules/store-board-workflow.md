@@ -13,6 +13,9 @@ user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → R
 - ตู้ 🛒 จัดซื้อ เป็นตู้เดียวทั้ง 3xx/5xx ⇒ โผล่ทั้ง Raw›In และ Pur›In (ใบเดียวกัน) · EDP ยังไม่มีทะเบียนสต๊อก ⇒ มีแค่ Out/In (ของที่อยู่ข้างนอก = โซนรอรับกลับในงานชุบ)
 - ลิงก์เก่า `?tab=out|in|stock|count|diff|wip|monitoring|sapview|sapstock` (&store=) → `legacyLineStockTarget()` · รันทุกครั้งที่ `?tab=` เปลี่ยน
 - บอร์ด/กฎ/ปุ่ม/ด่านเดิมทุกตัวไม่เปลี่ยน (ฝัง `HeijunkaKanban mode="ops"` เหมือนเดิม แค่แบ่งตู้ตามหน่วย)
+- **09/12 ผัง Std ของ user** — ส่วนงาน **Inbound** = Sale & Marketing · Planning · Store (Outbound = WH · DEL · Rack · ทำทีหลัง ⇒ ภาชนะพักใน "อื่นๆ")
+  · ชื่อหน่วย RAW · SEMI · PURCHASE · EDP · ชื่อขั้น **Receiving (`in`) · Issuing (`out`) · Inventory (`loc`)** (key URL เดิม)
+  · Store Usage ย้ายเข้าหัวข้อ Store ในแผงเมนู (เลิกหัวข้อ Usage) · Dashboard รายสโตร์ / Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 
