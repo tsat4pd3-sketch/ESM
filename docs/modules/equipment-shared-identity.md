@@ -78,6 +78,24 @@ supervisor ฝั่ง AM ตั้งค่า AM ให้เครื่อ�
 - `handleSave` เช็คซ้ำด้วย `kindNeedsMachinePerm()` **ก่อน** คำสั่งเขียน DB (ปิดปุ่มไม่ใช่ด่าน · กฎสิทธิ์ 3 ชั้น)
 - ด่าน `machine-kind-perm-single-entry` (`regressionGuards`) + เทส 8 เคส `src/utils/__tests__/equipWriteGate.test.mjs`
 
+### 🕳️ 09/12 — รูที่เจอตอนไล่ blast radius: **ทุกที่ที่เขียน `equipment_kind` ต้องผ่านด่าน**
+
+ด่านรอบแรก (08/12) คุมแค่ `MachineDatabase.jsx` ⇒ **เป็นด่านหลอก** เพราะ
+`src/components/FixtureClassify.jsx` (แท็บ "เปลี่ยนชนิด" ใน `/fixture-registry`) ตั้งชนิด**เป็นชุด**ด้วย
+`update({ equipment_kind }).in('id', ids)` โดยกันแค่ prop `canEdit` = `machines:edit`
+⇒ ใครที่ถือ `machines:edit` ไปตั้งชนิดเป็น `machine` ที่หน้านั้นแทนได้
+
+- ปิดแล้ว: หน้าแม่ `FixtureRegistry.jsx` คิดคำตัดสินด้วย `mayWriteMachineKind()` แล้วส่งลงแผงลูก
+  (`machineKindOk` / `machineKindBlockText`) — **แผงลูกห้ามคิดเงื่อนไข role/ทีมเอง** · ไม่ส่งมา = ค่าเดิม ไม่บล็อก
+  (กฎ "หน้าแม่ที่มีกฎแล้ว ต้องส่งกฎลงแผงลูก" ใน CLAUDE.md §สิทธิ์ 3 ชั้น)
+- ตัวเลือก "เครื่องจักร" ใน dropdown = `disabled` + 🔒 **ยังเห็นว่ามีอยู่ ห้ามซ่อนทิ้ง** · เช็คซ้ำใน `save()` ก่อนเขียน
+- ด่าน `machine-kind-perm-single-entry` ขยายข้อ ④: สแกน **ทุกไฟล์** ที่เขียน `equipment_kind`
+  🔑 **ต้องเจอ `kindNeedsMachinePerm()` ใน "ฟังก์ชันเดียวกัน" กับคำสั่งเขียน** ไม่ใช่ "มีคำนี้ที่ไหนก็ได้ในไฟล์"
+  — เขียนแบบหลังก่อนแล้วพิสูจน์ว่าเป็นด่านหลอก (ถอดด่านตอนบันทึกออกแต่ยังผ่าน เพราะไฟล์ยังเรียก
+  ฟังก์ชันนั้นที่ `<option>`) · พิสูจน์แล้วว่ารุ่นที่รัดแน่นจับได้ทั้ง `FixtureClassify` และ `MachineDatabase`
+- ✅ ตรวจแล้วว่าไม่มีที่อื่น: `MtnRepair.jsx` เขียน `machines` ด้วย `usabilityPatch()` ซึ่งมีแต่ช่องสถานะเครื่อง
+  ไม่มี `equipment_kind`
+
 ### 🔴🔴 known gap — ด่านนี้อยู่ฝั่งจอเท่านั้น
 `machines` / `machine_types` อยู่ **DR** ซึ่งทุกคำสั่งวิ่งด้วย role `anon` (ไม่มี JWT) ⇒ RLS เช็คสิทธิ์ไม่ได้
 policy จริงวันนี้คือ `using(true) / check(true)` ต่อ `public` **ทั้ง 2 ตาราง**

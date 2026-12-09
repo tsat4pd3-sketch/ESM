@@ -14314,6 +14314,30 @@ test('🛡️ machine-kind-perm-single-entry — สิทธิ์ "เพิ�
     bad.push(`${PAGE}: handleSave เขียน machines โดยไม่เช็ค kindNeedsMachinePerm() ก่อน — ปิดปุ่มไม่ใช่ด่าน`);
   }
 
+  /* ④ 🔴 **ทุกที่ที่เขียน `equipment_kind` ต้องผ่านด่าน** (09/12)
+     เจอตอนไล่ blast radius: `FixtureClassify.jsx` ตั้งชนิดเป็นชุดด้วย
+     `update({ equipment_kind }).in('id', ids)` ⇒ ตั้งเป็น `machine` ได้โดยไม่ผ่านด่านที่ MachineDatabase
+     = ด่านหลอก (เลี่ยงได้ด้วยการไปตั้งชนิดที่หน้าอื่น) */
+  for (const full of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const f = relative(ROOT, full);
+    if (f === GATE || f.includes('__tests__')) continue;
+    const src = stripComments(readFileSync(full, 'utf8'));
+    /* 🔑 ต้องเช็ค **ในฟังก์ชันที่เขียนจริง** ไม่ใช่ "มีคำนี้ที่ไหนก็ได้ในไฟล์"
+       (ครั้งแรกเขียนแบบหลังแล้วพิสูจน์ว่าด่านหลอก: ถอดด่านตอนบันทึกออกแต่ยังผ่าน
+        เพราะไฟล์ยังเรียก kindNeedsMachinePerm ที่ตัวเลือก <option>) */
+    for (const m of src.matchAll(/\bequipment_kind\b\s*:/g)) {
+      const at = m.index;
+      const head = src.lastIndexOf('= async', at);          // ต้นฟังก์ชันที่ครอบคำสั่งเขียนนี้
+      if (head < 0) continue;                                // ไม่ได้อยู่ในฟังก์ชัน async = ไม่ใช่การเขียน DB
+      const body = src.slice(head, at);
+      if (!/update\s*\(|insert\s*\(|upsert\s*\(/.test(src.slice(Math.max(0, at - 200), at + 200))) continue;
+      if (!/kindNeedsMachinePerm\s*\(/.test(body)) {
+        bad.push(`${f}: เขียน machines.equipment_kind โดยไม่เช็ค kindNeedsMachinePerm() ในฟังก์ชันเดียวกัน`
+          + ' — ด่านที่หน้าอื่นกลายเป็นด่านหลอก');
+      }
+    }
+  }
+
   assert.deepEqual(bad, [], '\n\n❌ ด่านสิทธิ์ "เพิ่มเครื่องจักร" ถูกเลี่ยง:\n   ' + bad.join('\n   ') + '\n'
     + `   เจ้าของกฎ: ${GATE} (mayWriteMachineKind / mayManageMachineTypes / kindNeedsMachinePerm)\n`
     + '   คีย์สิทธิ์: machines:kind_machine (seed: admin + mtn · migration 20261208f_..._main.sql)\n'
