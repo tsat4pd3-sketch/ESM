@@ -19,7 +19,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 8. กฎ build / auto-merge / rollback เดิมใน `CLAUDE.md` §Branch & Deploy Workflow ใช้ทั้ง 2 loop
 
 ## กำลังทำอยู่
-- หลัก · เริ่ม 2026-12-09 · **AskBot เครื่องมือค่าไฟ** (อ่าน DR `energy_monthly` · ทั้งโรงงาน/รายไลน์ · คำสั่ง user "ทำเรื่องค่าไฟก่อน") · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` `src/components/AskBot.jsx` `supabase/functions/askbot-ai/` `docs/modules/askbot.md` · ไม่มี migration
 
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
@@ -47,6 +46,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น · ✅ **smf01 ตอบ 05/12:** `color-mix()` จุดนั้น = style ของ popup คำอธิบายประกอบใน pdfjs (เราไม่ได้ใช้ · ค่าผิดแค่ถูกข้าม ไม่พัง) **ไม่ใช่ตัวปัญหา** — ตัวจริงคือ pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) / `structuredClone` (Cr98) ⇒ TV เปิด PDF ไม่ได้ (เดิมขึ้นว่า "ไฟล์เปิดไม่ได้") · แก้แล้ว: อัปโหลด = เรนเดอร์ทุกหน้าเป็น JPEG เก็บข้าง PDF · จอดูโหลดรูปก่อน (TV ไม่โหลด pdfjs เลย) · ไฟล์เก่าไม่มีรูป = ผู้มีสิทธิ์ `act_5s:manage` เปิดบนคอม 1 ครั้ง ระบบอัปรูปให้ · `src/utils/strategyPdf.js` (ลบเรื่องนี้ได้เมื่ออ่านแล้ว)
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-09 · หลัก · ⚡ **AskBot ค่าไฟ** — ถามค่าไฟ/หน่วยไฟรายเดือน (ทั้งโรงงาน/รายไลน์) จาก DR `energy_monthly` · บาท/หน่วยหลุดเกณฑ์ = เตือน ไม่โชว์เป็นยอดจริง · เครื่องมือ AI `electricity` (edge `askbot-ai` ALLOWED) · ไฟล์ `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` `src/components/AskBot.jsx` `supabase/functions/askbot-ai/index.ts` · ไม่มี migration · 📄 `askbot.md` §ค่าไฟ
 - 2026-12-09 · smf01 · Tool Bar ขวาบนหมวดแผน-สโตร์ (ปุ่มที่ใช้ได้จริงเท่านั้น): 🔄 รีเฟรชทุกหน้า · ➕ จ่ายพาร์ทเข้าไลน์ (Store xxx › Inventory · Store ส่วนกลาง) / เพิ่มคนขับ (Transport) · Export ประวัติ Transaction · Sale & Marketing หัวเพจ std · แก้บั๊กเดิม: Transport ✏️ คนขับที่ไม่มีชนิดรถ = จอพัง
 - 2026-12-09 · หลัก · 💬 AskBot หน้าแชท: ลบแถวปุ่มแนะนำเหนือช่องพิมพ์ · ข้อความ AI ตีความ/ถอย ย้ายเข้าไอคอน 🤖 (hover = tooltip · แตะ = เปิด/ปิด) · ไฟล์ `src/components/AskBot.jsx` · ไม่มี migration
 - 2026-12-09 · smf01 · หน้า Store (Raw/Semi/Purchase/EDP · ส่วนกลาง · Transport) ใช้หัวเพจ `layout="std"` — แท็บอยู่เมนูข้างอย่างเดียว (user: ซ้ำ Sub bar) · ช่องค้นหาสต๊อกในหน้า → ซ่อน (`data-tool-search`) ใช้ปุ่ม 🔍 ขวาบน

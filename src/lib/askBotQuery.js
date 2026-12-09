@@ -23,11 +23,12 @@ import { QBIN_EMBED } from '../utils/oee';
 import { dtOpenKind } from '../utils/downtimeRules';
 import { OPEN_MO_STATUSES } from '../utils/mtnStepPerm';
 import { canAccessPage } from '../utils/permissions';
+import { monthLabel, SOURCE_META } from '../utils/energy';
 import {
   INTENTS, parseQuestion, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
-  fmtInt, fmtPct, ASK_HINTS,
+  fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
 } from '../utils/askBot';
 
 const NOT_UNDERSTOOD = (extra = '', unanswered = 'not_understood') => ({
@@ -435,6 +436,57 @@ async function toolScrapReport({ lineName, period, all, vis, role }) {
   };
 }
 
+/* ── เครื่องมือ: ⚡ ค่าไฟ (09/12 · คำสั่ง user "ทำเรื่องค่าไฟก่อน") ─────────────────
+   แหล่ง = DR `energy_monthly` (หน้า /energy · กรอกรายเดือน) — ไม่ระบุไลน์ = แถว "บิลทั้งโรงงาน" (scope_kind 'plant')
+   · ระบุไลน์ = แถวรายไลน์ของไลน์นั้น + ไลน์ลูก (ในขอบเขต) · ข้อมูลเป็นรายเดือน ⇒ ช่วงที่ถามถูกขยายเป็นเดือนเต็ม (บอกบนจอ)
+   · ตาราง CFO `act08_elec_bill` ยังว่าง (09/12) — ยังไม่อ่าน */
+/* ช่วงที่ถามตรงเดือนเต็มไหม (ต้นเดือน → สิ้นเดือน) — ไม่ตรง = ต้องบอกว่าแสดงทั้งเดือน */
+const wholeMonths = (period) => {
+  const [y, m, d] = String(period.to).split('-').map(Number);
+  return String(period.from).endsWith('-01') && d === new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+async function toolElectricity({ lineName, period, all, vis, role }) {
+  if (!canAccessPage('/energy', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูหน้าพลังงานไฟฟ้า (/energy)' };
+  const months = monthKeysBetween(period.from, period.to);
+  if (!months.length) return { text: 'อ่านช่วงเวลาไม่ออก — ลองระบุเดือน เช่น "ค่าไฟ เดือน 10"' };
+  const names = lineName ? scopeNames(all, vis, lineName) : null;
+  if (names && !names.length) return { text: `ไลน์ ${lineName} อยู่นอกขอบเขตที่บัญชีนี้เห็น` };
+  const base = () => {
+    let q = supabaseDR.from('energy_monthly').select('scope_name, month_key, qty, cost, source').eq('utility', 'electric');
+    return names ? q.eq('scope_kind', 'line').in('scope_name', names) : q.eq('scope_kind', 'plant');
+  };
+  const { data, error } = await base().in('month_key', months);
+  if (error) return fail('ข้อมูลไฟฟ้า', error);
+  const rows = names ? (data || []).filter(r => names.includes(r.scope_name)) : (data || []);
+  const who = lineName ? `ไลน์ ${lineName}${names.length > 1 ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : ''}` : 'บิลทั้งโรงงาน';
+  const mLabel = months.length === 1 ? monthLabel(months[0]) : `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}`;
+  const source = `ค่าไฟ · ${who} · ${mLabel}`;
+  const sum = electricitySummary(rows);
+  if (sum.qty == null) {
+    /* ไม่มีข้อมูลเดือนที่ถาม — บอกเดือนล่าสุดที่มี (ห้ามตอบ 0) */
+    const last = await base().not('qty', 'is', null).order('month_key', { ascending: false }).limit(1);
+    const lastKey = last.error ? null : last.data?.[0]?.month_key;
+    return { source, link: '/energy',
+      text: `ยังไม่มีข้อมูลไฟฟ้าของ${mLabel}` + (lastKey ? `\nล่าสุดที่กรอกไว้: ${monthLabel(lastKey)} — ถาม "ค่าไฟ ${monthLabel(lastKey)}"` : '') };
+  }
+  const costLine = {
+    ok: `ค่าไฟรวม ${fmtInt(sum.cost)} บาท (${sum.rate} บาท/หน่วย)`,
+    none: 'ค่าไฟ (บาท): ยังไม่ได้กรอก',
+    partial: `ค่าไฟ (บาท): กรอกไม่ครบทุกเดือน/ทุกไลน์ — ยังรวมเป็นยอดเดียวไม่ได้`,
+    suspect: `ค่าไฟ (บาท): ⚠️ ช่องค่าไฟรวมกรอกไว้ ${sum.cost} บาท = ${sum.rate ?? '—'} บาท/หน่วย ผิดปกติ (ปกติ 3.5–5) — น่าจะกรอกผิดช่อง/ผิดหลัก จึงไม่แสดงเป็นยอดจริง แก้ได้ที่ /energy`,
+  }[sum.costState];
+  const missing = months.filter(m => !sum.months.includes(m));
+  const notes = [
+    /* ที่มาตามแถวจริง (manual/meter/estimated) — ห้ามให้ค่ากรอกมือดูเหมือนค่าวัด (energy.js SOURCE_META) */
+    `ที่มา: ${[...new Set(rows.map(r => SOURCE_META[r.source]?.label || r.source || 'ไม่ระบุ'))].join(' · ')} (รายเดือน · หน้า /energy)`,
+    wholeMonths(period) ? null : 'ข้อมูลไฟเป็นรายเดือน — แสดงยอดของเดือนที่ช่วงนี้แตะ (ไม่ใช่เฉพาะวันที่ถาม)',
+    missing.length ? `ยังไม่มีข้อมูล: ${missing.map(monthLabel).join(', ')}` : null,
+    period.shift ? 'ข้อมูลไฟไม่แยกกะ — แสดงทั้งเดือน' : null,
+  ].filter(Boolean);
+  return { source, link: '/energy', notes,
+    text: `ใช้ไฟ ${fmtInt(sum.qty)} kWh\n${costLine}` };
+}
+
 /**
  * ตอบคำถาม — คืน `{ text, source?, notes?, hints?, choices?, link? }`
  * @param {string} text  ข้อความที่พิมพ์
@@ -500,6 +552,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       case 'defect_top':    ans = await toolDefect({ lineName, period, all, vis }); break;
       case 'scrap_report':  ans = await toolScrapReport({ lineName, period, all, vis, role: ctx.role }); break;
       case 'attendance':    ans = await toolAttendance({ lineName, period, all, vis }); break;
+      case 'electricity':   ans = await toolElectricity({ lineName, period, all, vis, role: ctx.role }); break;
       default:              ans = await toolProduction({ pick, period, all, vis, products });
     }
   } catch (e) { return fail('ข้อมูล', e); }

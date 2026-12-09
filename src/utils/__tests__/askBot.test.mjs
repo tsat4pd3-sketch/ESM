@@ -371,3 +371,20 @@ test('ยอดผลิตภาพรวม (09/12 · คำสั่ง user)
   assert.equal(parseQuestion('ยอดผลิต HDF1 วันนี้', T).subject, 'hdf1');
   assert.equal(parseQuestion('downtime ทั้งหมด สัปดาห์นี้', T).subject, '');
 });
+
+test('⚡ ค่าไฟ (09/12): เจตนา/ช่วง/ชื่อ · ค่าไฟที่บาทต่อหน่วยผิดปกติ = suspect ไม่แสดงเป็นยอดจริง', async () => {
+  const { monthKeysBetween, electricitySummary } = await import('../askBot.js');
+  const a = parseQuestion('ค่าไฟเดือน10เท่าไหร่', T);
+  assert.deepEqual([a.intent, a.subject], ['electricity', '']);
+  assert.equal(parseQuestion('ค่าไฟ HDF1 เดือนนี้', T).subject, 'hdf1');
+  assert.equal(parseQuestion('ยอดใช้ไฟเดือนนี้', T).intent, 'electricity', '"ยอด" ต้องไม่ดึงไปเป็นยอดผลิต');
+  assert.equal(parseQuestion('ยอดผลิต HDF1 วันนี้', T).intent, 'production');
+  assert.deepEqual(monthKeysBetween('2026-11-30', '2027-01-02'), ['2026-11', '2026-12', '2027-01']);
+  assert.deepEqual(monthKeysBetween('', '2026-01-01'), []);
+  assert.equal(electricitySummary([{ month_key: '2026-10', qty: 617701.46, cost: 3.68 }]).costState, 'suspect');
+  const ok = electricitySummary([{ month_key: '2026-10', qty: 600000, cost: 2400000 }]);
+  assert.deepEqual([ok.costState, ok.rate], ['ok', 4]);
+  assert.equal(electricitySummary([{ month_key: '2026-10', qty: 1, cost: null }]).costState, 'none');
+  assert.equal(electricitySummary([{ month_key: '2026-10', qty: 100, cost: 400 }, { month_key: '2026-11', qty: 100, cost: null }]).costState, 'partial');
+  assert.equal(electricitySummary([]).qty, null, 'ไม่มีแถว = null ห้าม 0');
+});
