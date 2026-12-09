@@ -23,7 +23,7 @@ import InfoMore from '../components/InfoMore';   // ⓘ พับคำอธิ
 import useTabParam from '../utils/useTabParam';
 import { useStorageLocationsState } from '../utils/useStorageLocations';
 import { productionAreas, linesInArea, areaLabel } from '../utils/planAreas';   // 🏭 หน่วย = พื้นที่ผลิต P4xx (09/12)
-import { useNavSubItems } from '../utils/navSubItems';
+import { useNavSubItems, useDetailBarShown } from '../utils/navSubItems';
 import StorageLocSelect from '../components/StorageLocSelect';
 
 /* ══ 🧱 แถบ "ที่มาของตัวเลข" — ชิปสั้นๆ แทนย่อหน้า (2026-11-18 · user: "text เยอะมาก") ══════════
@@ -180,6 +180,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
   }, [sp, setSp]);
   const areaNav = useMemo(() => (areas.length ? areas.map(a => ({ key: a.code, label: areaLabel(a) })) : null), [areas]);
   useNavSubItems('/production-plan', ['plan', 'lots'].includes(tab) ? tab : '_none', 'area', ['plan', 'lots'].includes(tab) ? areaNav : null);
+  const areaInBar = useDetailBarShown('/production-plan', tab);   // 🧹 09/12 แถบพื้นที่บนหัวเพจวาดอยู่ ⇒ ไม่วาดช่องเลือกพื้นที่ซ้ำ
   const viewLines = useMemo(() => {
     const base = secFilter ? scopedLines.filter(l => l.section === secFilter) : scopedLines;
     return areaUnknown ? [] : linesInArea(area, base);
@@ -704,7 +705,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
         {sectionOpts.length > 1 && (
           <SectionScopeSelect lines={scopedLines} value={secFilter} onChange={s => setSecFilter(s)} only={sectionOpts} />
         )}
-        {(areas.length > 0 || areaParam) && (
+        {(areas.length > 0 || areaParam) && !areaInBar && (
           <StorageLocSelect kinds={['production']} allowFree={false} value={areaParam}
             onChange={(v) => setArea(v?.code || '')} placeholder={tr('ทุกพื้นที่ผลิต')} style={{ minWidth: 200 }} />
         )}

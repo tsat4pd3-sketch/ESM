@@ -34,7 +34,7 @@ import FilterBar from '../components/FilterBar';
 import { ALL, allOf } from '../utils/filterLabels';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import { LINE_STOCK_TABS } from '../utils/navSubTabs';
-import { useNavSubItems } from '../utils/navSubItems';
+import { useNavSubItems, useDetailBarShown } from '../utils/navSubItems';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import WipBetweenSteps from '../components/WipBetweenSteps';
 import SapViewConsumption from '../components/SapViewConsumption';
@@ -548,6 +548,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
   // 📍 ประกาศรายชื่อพื้นที่ให้ Detail Bar ใต้ breadcrumb (PageHeader) — ชุดเดียวกับช่องเลือกพื้นที่บนจอ
   const areaNav = useMemo(() => (groupMode === 'sloc' ? groups.map(g => ({ key: g.key, label: g.title, short: g.code || undefined })) : null), [groupMode, groups]);
   useNavSubItems(navPath, navTab || '_none', 'area', navTab ? areaNav : null);
+  const areaInBar = useDetailBarShown(navPath, navTab || '_none');   // 🧹 09/12 แถบพื้นที่บนหัวเพจวาดอยู่ ⇒ ไม่วาดช่องเลือกพื้นที่ซ้ำ
   const stockNeedle = stockQ.trim().toLowerCase();
   const shownGroups = useMemo(() => {
     let gs = areaActive ? groups.filter(g => g.key === areaActive) : groups;
@@ -617,7 +618,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           }} />
         <SideFilterChips value={sideFilter} onChange={setSideFilter} counts={sideCounts} unit={tr("รายการ")}
           labels={{ inbound: 'ของป้อนไลน์ (2xx·3xx·5xx)', outbound: 'FG รอส่ง (1xx)' }} />
-        {!showTxn && groupMode === 'sloc' && (
+        {!showTxn && groupMode === 'sloc' && !areaInBar && (
           <select value={areaActive} onChange={e => setAreaFilter(e.target.value)} aria-label={tr('เลือกพื้นที่ SAP')}>
             <option value="">{allOf('พื้นที่ SAP')}</option>
             {groups.map(g => <option key={g.key} value={g.key}>{g.title} ({g.parts.length})</option>)}
