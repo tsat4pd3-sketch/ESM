@@ -6,7 +6,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: esm-db-realtime-schema
+  name: esm-db-realtime-schema-2
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 300
@@ -17,14 +17,14 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "01e370613e8dccdd20a76e29e248f16e82e112b7" }
+            - { name: REF, value: "c4eec5108e4063fc5db33e823107ef0859374fc2" }
           command:
             - sh
             - -c
             - |
               set -e
               curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/07_realtime_schema.sql" -o /sql/07.sql
-              echo "24e7e27009f22b204002ee763a0b25b337cb9f3989cb33e228ff6c72796deaf6  /sql/07.sql" | sha256sum -c
+              echo "e6406b3903068e4daabaf34f33dc2c076d9672be992c7eef896d365e4b0d5920  /sql/07.sql" | sha256sum -c
           volumeMounts:
             - { name: sql, mountPath: /sql }
           resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }

@@ -11,7 +11,7 @@
 | ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · 🔁 **04/12: ชุดทดลองใช้ 2 ฐานแยกตามที่ INET copy ไว้** (§12) |
 | ของเดิม | **ห้ามแตะ** — รันต่อเหมือนเดิม · ชุด INET มีไว้ลองใช้ + ให้ผู้บริหารเห็นก่อนขออนุมัติย้าย |
 | ข้อมูล | ยกของเก่าไป**ครบ ไม่ตกหล่น** |
-| จอสดไม่ขยับเอง (ต้องกด back/forward ถึงเปลี่ยน) ทั้งที่ websocket 101 · log realtime `schema "realtime" does not exist` + `MigrationsFailedToRun` | realtime สร้างแค่ตาราง ไม่สร้าง schema `realtime` (Supabase จริง image postgres สร้างให้) | `plainpg/07_realtime_schema.sql` ผ่าน Job `7-realtime-schema.yaml` ทั้ง 2 ฐาน แล้ว Restart rollout esm-realtime + esm-dr-realtime (09/12) |
+| จอสดไม่ขยับเอง (ต้องกด back/forward ถึงเปลี่ยน) ทั้งที่ websocket 101 · log realtime `schema "realtime" does not exist` + `MigrationsFailedToRun` (รอบ 2: `role "dashboard_user" does not exist`) | realtime สร้างแค่ตาราง ไม่สร้าง schema `realtime` (Supabase จริง image postgres สร้างให้) | `plainpg/07_realtime_schema.sql` ผ่าน Job `7-realtime-schema.yaml` ทั้ง 2 ฐาน แล้ว Restart rollout esm-realtime + esm-dr-realtime (09/12) |
 
 🔴 **กฎ "ห้ามยุบ 2 project เป็น 1" ใน CLAUDE.md ยังใช้กับระบบเดิม** — การรวมเกิดเฉพาะ**ฐานใหม่บน INET**
 เมื่อ user สั่งสลับจริงค่อยแก้กฎใน CLAUDE.md ในคอมมิทเดียวกับการสลับ
