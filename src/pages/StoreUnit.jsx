@@ -20,7 +20,7 @@ export default function StoreUnit() {
   if (!u) return null;
   return (
     <Page top="flush">
-      <PageHeader title={tr(u.title)} icon={u.icon} sub={tr(u.hint)}
+      <PageHeader layout="std" title={tr(u.title)} icon={u.icon} sub={tr(u.hint)}
         tabs={tabs} tab={tab} onTab={setTab} />
       <Hub>
         <StoreUnitBody key={`${u.key}-${tab}`} unit={u.key} fn={tab} />

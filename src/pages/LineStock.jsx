@@ -610,7 +610,8 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           </select>
         )}
         {!showTxn && (
-          <SearchInput value={stockQ} onChange={setStockQ} fields={tr("MAT / Part No. / ชื่อพาร์ท")} ariaLabel={tr("ค้นหาพาร์ทในสต็อก")} grow={false} />
+          <input type="search" hidden data-tool-search="1" value={stockQ} onChange={e => setStockQ(e.target.value)}   /* 09/12 user: ซ้ำกับ 🔍 ขวาบน ⇒ ซ่อน · ปุ่ม 🔍 พิมพ์ลงช่องนี้ */
+            placeholder={tr('ค้นหา MAT / Part No. / ชื่อพาร์ท')} aria-label={tr('ค้นหาพาร์ทในสต็อก')} />
         )}
         <span className="spacer" />
         {(pendingMine.length > 0 || canApprove) && (
@@ -2023,7 +2024,7 @@ export default function LineStock() {
 
   return (
     <Page top="flush">
-      <PageHeader
+      <PageHeader layout="std"
         title={tr('Store ส่วนกลาง')} icon="📦"
         sub={tr('งานของแผนก Store ที่ไม่ใช่ของสโตร์ใดสโตร์หนึ่ง — Stock รวม · ตรวจนับ · SAP · ตั้งค่า (สโตร์รายหน่วยอยู่ที่เมนู Store Raw/Semi/Purchase/EDP)')}
         tabs={tabs} tab={activeTab} onTab={setActiveTab}
