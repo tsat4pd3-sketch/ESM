@@ -1980,16 +1980,19 @@ export default function PlannerSales() {
   const [sp] = useSearchParams();
   const moved = PLANNER_MOVED_TABS[sp.get('tab')];
   const [tab, setTab] = useTabParam(PLANNER_SALES_TABS.map(t => t.key), 'dashboard');
+  /* 🧰 09/12 Tool Bar แผน-สโตร์ (user "Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย" · เคาะ "ปุ่มที่ใช้ได้จริงเท่านั้น") — รีเฟรช = โหลดเนื้อหาใหม่ทั้งก้อน (remount) · แท็บอยู่เมนูข้าง (std) */
+  const [tick, setTick] = useState(0);
+  const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: () => { setTick(t => t + 1); toast.success(tr('รีเฟรชข้อมูลแล้ว')); } }];
   if (moved) return <Navigate to={`/production-plan?tab=${moved}`} replace />;
   return (
     <Page top="flush">
-      <PageHeader
+      <PageHeader layout="std"
         title={tr('Sale & Marketing — Forecast จากลูกค้า')} icon="📈"
         sub={tr('Sales อัพโหลด Forecast/Order จากลูกค้า → หน้า Planning วางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery')}
         tabs={PLANNER_SALES_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
-        tab={tab} onTab={setTab}
+        tab={tab} onTab={setTab} tools={tools}
       />
-      {tab === 'dashboard' ? <SalesGroupDashboard /> : <PlannerSalesBody tab={tab} />}
+      {tab === 'dashboard' ? <SalesGroupDashboard key={tick} /> : <PlannerSalesBody key={tick} tab={tab} />}
     </Page>
   );
 }

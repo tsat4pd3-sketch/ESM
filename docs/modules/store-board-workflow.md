@@ -24,6 +24,9 @@ user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → R
   · สิทธิ์ piggyback `page:/line-stock` (`permissions.js`) · ลิงก์เก่า `/line-stock?tab=raw|…` และ `legacyLineStockTarget()` ที่ชี้หน่วย → `storeUnitHref()` (replace)
   · **Store EDP › Inventory** = `src/components/EdpInventory.jsx` — ยอดค้างที่ร้านชุบจากใบ `plating_orders` ที่ยังเปิด (`outstandingByVendor()` · lead time จาก Supplier) อ่านอย่างเดียว
   · `/line-stock` = **Store ส่วนกลาง** เหลือ Stock & ตรวจนับ (`other`) · ประวัติเบิก · SAP · ตั้งค่า
+  · **09/12 รอบ 3 — หัวเพจ std + Tool Bar ขวาบนทั้งหมวดแผน-สโตร์** (user: *"แท็บมีอยู่ Sub bar แล้ว"* · *"ค้นหาซ้ำ ให้ใช้ Std ขวาบน"* · *"Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย"* · เคาะ **ปุ่มที่ใช้ได้จริงเท่านั้น** ไม่วาดปุ่มจาง)
+    — Store Raw/Semi/Purchase/EDP · Store ส่วนกลาง · Store Transport · Sale & Marketing = `layout="std"` (แท็บอยู่เมนูข้าง) · 🔍 ขวาบน (ช่องค้นหาสต๊อกในหน้า = `data-tool-search` ซ่อน)
+    — 🔄 รีเฟรชทุกหน้า (remount เนื้อหา) · ➕ = จ่ายพาร์ทเข้าไลน์ / เพิ่มคนขับ · Export = ประวัติ Transaction (ตอนเปิดดู) · ตารางสต๊อกส่งปุ่มขึ้นผ่าน `StockTab onTools` (ปุ่มในหน้าซ่อนเมื่อหน้าแม่รับ)
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 

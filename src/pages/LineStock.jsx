@@ -120,7 +120,7 @@ const EMPTY_FORM = { line_name:'', mat_no:'', part_name:'', qty:'', type:'issue'
    ───────────────────────────────────────────────────────────────────────────── */
 /* 🏬 08/12 — `mat` = ตู้ตามเลขพาร์ทของหน่วย (`STORE_UNITS[].mat` · storeOfMat) · null = ทุกพาร์ท ("อื่นๆ › Stock ทั้งหมด")
    `navTab` = แท็บที่แขวนรายการพื้นที่ชั้น 3 ในแผงเมนู (null = ไม่แขวน — หน่วยใช้ชั้น 3 เป็น In/Location/Out แล้ว) */
-function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-stock' }) {
+function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-stock', onTools = null }) {
   const { fullName, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
   /* 🔐 ขอบเขต "ที่แก้ได้" — คนละตัวกับ scopeNames ที่เป็นขอบเขต "ที่เห็น" (ดู utils/writeScope.js)
      คิวอนุมัติเดิมดึง pending ทั้งระบบ ⇒ แอดมินหน่วยงานอนุมัติยอดสต็อกของส่วนงานอื่นได้ (audit 15/10) */
@@ -465,6 +465,20 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
       [head.map(csvCell).join(','), ...body].join('\n'));
   };
 
+  /* 🧰 09/12 (user "Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย") — หน้าแม่ส่ง `onTools` = ปุ่ม เพิ่ม/Export ขึ้น Tool Bar ขวาบน (ปุ่มในหน้าถูกซ่อน)
+     · ส่งเฉพาะปุ่มที่ใช้ได้จริง: เพิ่ม = จ่ายพาร์ทเข้าไลน์ (สิทธิ์ line_stock:issue) · Export = ตอนดูประวัติ Transaction เท่านั้น */
+  const exportRef = useRef(exportTxns);
+  exportRef.current = exportTxns;
+  const toolKey = `${canIssue}|${showTxn}|${txnRows.length > 0}`;
+  useEffect(() => {
+    if (!onTools) return;
+    onTools([
+      ...(showTxn ? [{ key: 'export', label: 'Export CSV', onClick: () => exportRef.current(), disabled: !txnRows.length, why: 'ไม่มีรายการในช่วงนี้' }] : []),
+      ...(canIssue ? [{ key: 'add', label: 'จ่ายพาร์ทเข้าไลน์', onClick: () => { setForm({ ...EMPTY_FORM, type: 'issue', work_date: getToday() }); setShowForm(true); } }] : []),
+    ]);
+  }, [toolKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onTools?.([]), []);   // eslint-disable-line react-hooks/exhaustive-deps
+
   /* 🔐 คิวอนุมัติ = เรื่อง "แก้" ไม่ใช่ "ดู" ⇒ กรองด้วยขอบเขตที่แก้ได้ (ไม่ใช่ scopeNames)
      🔴 ไลน์ที่ไม่อยู่ในทะเบียน (คลัง STORE/FG WAREHOUSE) = ตัดสินไม่ได้ ⇒ **ไม่ซ่อน** (กติกาเดิมของจอนี้)
      🔴 ซ่อนแล้วต้องบอกว่าซ่อนกี่ใบ — "คิวว่าง" กับ "ไม่ใช่ของเรา" คนละเรื่อง (กฎความซื่อสัตย์ของจอ) */
@@ -626,7 +640,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
         <button onClick={() => setShowTxn(v => !v)} style={btn(showTxn ? 'var(--accent)' : 'var(--bg2)', showTxn ? 'var(--accent-ink)' : 'var(--text)')}>
           {showTxn ? tr('ดู Stock') : tr('ประวัติ Transaction')}
         </button>
-        {canIssue && (
+        {canIssue && !onTools && (
           <button onClick={() => { setForm({ ...EMPTY_FORM, type:'issue', work_date:getToday() }); setShowForm(true); }} style={btn('var(--accent)')}>
             + {tr("จ่ายพาร์ทเข้าไลน์")}
           </button>
@@ -797,7 +811,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             </div>
           ) : groups.length === 0 ? (
             <div style={{ ...card, padding:'40px 20px', textAlign:'center', color:'var(--muted)', fontSize:14 }}>
-              {tr("ยังไม่มีข้อมูล")} Stock{lineFilter ? ` ${tr("ในไลน์")} ${lineFilter}` : ''} — {tr("กด \"+ จ่ายพาร์ทเข้าไลน์\" เพื่อเริ่ม")}
+              {tr("ยังไม่มีข้อมูล")} Stock{lineFilter ? ` ${tr("ในไลน์")} ${lineFilter}` : ''} — {onTools ? tr("กดปุ่ม ➕ ขวาบน (จ่ายพาร์ทเข้าไลน์) เพื่อเริ่ม") : tr("กด \"+ จ่ายพาร์ทเข้าไลน์\" เพื่อเริ่ม")}
             </div>
           ) : (
             shownGroups.map((g, gi) => {
@@ -966,7 +980,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             <TimeRangeBar scale={txnTr.scale} from={txnTr.from} to={txnTr.to} today={txnTr.today} scales={null}
               onFrom={txnTr.setFrom} onTo={txnTr.setTo} onPreset={txnTr.setPreset} onReload={loadTxns} loading={txnLoading}>
               <SearchInput value={txnQ} onChange={setTxnQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / หมายเหตุ / ผู้บันทึก")} ariaLabel={tr("ค้นหาประวัติ transaction")} />
-              <button onClick={exportTxns} disabled={!txnRows.length} style={{ ...btn('var(--bg)', 'var(--text)'), border:'1px solid var(--border2)', fontSize:12 }}>Export CSV</button>
+              {!onTools && <button onClick={exportTxns} disabled={!txnRows.length} style={{ ...btn('var(--bg)', 'var(--text)'), border:'1px solid var(--border2)', fontSize:12 }}>Export CSV</button>}
             </TimeRangeBar>
             {txnErr && <div style={{ marginTop:8, fontSize:12.5, color:'var(--red)', fontWeight:700 }}>{txnErr}</div>}
           </div>
@@ -1945,7 +1959,7 @@ function UnitBoard({ k, direction, stores }) {
 }
 
 /* 🏬 เนื้อหาของหน้าสโตร์รายหน่วย (Store Raw/Semi/Purchase/EDP · `StoreUnit.jsx`) — แท็บ `fn` = dash|in|out|loc (09/12) */
-export function StoreUnitBody({ unit, fn }) {
+export function StoreUnitBody({ unit, fn, onTools = null }) {
   const { role, lineId, sections } = useContext(UserContext);
   const scope = useMemo(() => ({ role, lineId, sections }), [role, lineId, sections]);
   const u = STORE_UNITS.find(x => x.key === unit);
@@ -1958,21 +1972,21 @@ export function StoreUnitBody({ unit, fn }) {
         : <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — ยอดที่อยู่ร้านชุบดูที่ Inventory · งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ Issuing')}</div>)}
       {fn === 'loc' && (unit === 'edp'
         ? <EdpInventory />
-        : <StockTab role={role} scope={scope} mat={u.mat} navTab="loc" navPath={u.path} />)}
+        : <StockTab role={role} scope={scope} mat={u.mat} navTab="loc" navPath={u.path} onTools={onTools} />)}
       {fn !== 'loc' && board[fn] && <UnitBoard k={`${unit}-${fn}`} direction={fn} stores={board[fn]} />}
     </>
   );
 }
 
 /* ❔ อื่นๆ — ของที่ยังไม่เข้าหน่วยไหน (user 08/12 "ส่วนที่ยังไม่เข้าข่าย นายเพิ่มอื่นๆ มาก่อน") · กรองสิทธิ์รายส่วน */
-function OtherTab({ role, scope }) {
+function OtherTab({ role, scope, onTools = null }) {
   const secs = useMemo(() => OTHER_SECTIONS.filter(x => hasPermission(x.perm || 'page:/line-stock', role)), [role]);
   const keys = secs.map(x => x.key);
   const [sec, setSec] = useTabParam(keys, keys[0] || 'all', 'fn');
   return (
     <Hub>
       <PageHeader tabs={secs} tab={sec} onTab={setSec} />
-      {sec === 'all'   && <StockTab role={role} scope={scope} navTab="other" />}
+      {sec === 'all'   && <StockTab role={role} scope={scope} navTab="other" onTools={onTools} />}
       {sec === 'count' && <StockCountSheet role={role} scope={scope} />}
       {sec === 'diff'  && <StockDiscrepancyReport />}
       {sec === 'wip'   && <WipBetweenSteps />}
@@ -2003,6 +2017,10 @@ export default function LineStock() {
   const tabs = useMemo(() => TABS.filter(t => !t.perm || hasPermission(t.perm, role)), [role]);
   const [activeTab, setActiveTab] = useTabParam(tabs.map(t => t.key), tabs[0]?.key || 'stock');
   const mergeParams = useMergeParams();
+  /* 🧰 09/12 Tool Bar แผน-สโตร์ (user "Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย" · เคาะ "ปุ่มที่ใช้ได้จริงเท่านั้น") — รีเฟรช = โหลดเนื้อหาใหม่ทั้งก้อน (remount) */
+  const [tick, setTick] = useState(0);
+  const [childTools, setChildTools] = useState([]);   // เพิ่ม/Export จากตารางสต๊อก (Stock & ตรวจนับ › Stock ทั้งหมด)
+  const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: () => { setTick(t => t + 1); toast.success(tr('รีเฟรชข้อมูลแล้ว')); } }, ...childTools];
   /* ลิงก์เก่า: ก่อน 05/11 (`?tab=store|purchase|receipts`) · ก่อน 16/11 (`?tab=levels|zones|…`) ·
      ก่อน 08/12 (แท็บตามหน้าที่ `?tab=out|in|stock|count|sap…` &store=) → หน่วย×ขั้น (`legacyLineStockTarget`) */
   /* รันทุกครั้งที่ `?tab=` เปลี่ยน (ไม่ใช่แค่ตอนเปิดหน้า) — ลิงก์ในแอปที่ชี้แท็บเก่าขณะอยู่หน้านี้แล้วก็ต้องพาไปถูก */
@@ -2027,13 +2045,15 @@ export default function LineStock() {
       <PageHeader layout="std"
         title={tr('Store ส่วนกลาง')} icon="📦"
         sub={tr('งานของแผนก Store ที่ไม่ใช่ของสโตร์ใดสโตร์หนึ่ง — Stock รวม · ตรวจนับ · SAP · ตั้งค่า (สโตร์รายหน่วยอยู่ที่เมนู Store Raw/Semi/Purchase/EDP)')}
-        tabs={tabs} tab={activeTab} onTab={setActiveTab}
+        tabs={tabs} tab={activeTab} onTab={setActiveTab} tools={tools}
       />
 
-      {activeTab === 'other'     && <OtherTab role={role} scope={scope} />}
+      <div key={tick} style={{ display: 'contents' }}>
+      {activeTab === 'other'     && <OtherTab role={role} scope={scope} onTools={setChildTools} />}
       {activeTab === 'reqlog'    && <LineRequestHistory />}
       {activeTab === 'sap'       && <SapTab />}
       {activeTab === 'settings'  && <SettingsTab canEdit={canEdit} fullName={fullName} scope={scope} />}
+      </div>
     </Page>
   );
 }

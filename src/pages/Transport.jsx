@@ -191,7 +191,8 @@ export default function Transport() {
           { key: 'carriers', label: `👷 ${tr(TT.carriers)} (${carriers.filter(c => c.is_active).length})` },
         ]}
         tab={tab} onTab={setTab}
-        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */
+        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() },   /* Tool Bar มาตรฐาน (27/11) */
+          ...(tab === 'carriers' && canManage ? [{ key: 'add', label: 'เพิ่มคนขับ', onClick: () => setEditCarrier({ name: '', emp_code: '', shift: 'day', vehicles: [], section: '', is_active: true, note: '' }) }] : [])]}   /* 09/12 ปุ่มเพิ่มย้ายขึ้น Tool Bar */
       />
 
       <ReadOnlyNote show={!canManage} role={role} what={tr("มอบหมายคนขับ/แก้ทะเบียนยานพาหนะ")}
@@ -259,12 +260,6 @@ export default function Transport() {
         <div style={{ ...card }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)' }}>{tr('คนขับ / ผู้ขน')}</span>
-            {canManage && (
-              <button onClick={() => setEditCarrier({ name: '', emp_code: '', shift: 'day', vehicles: [], section: '', is_active: true, note: '' })}
-                style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}>
-                {tr('เพิ่มคนขับ')}
-              </button>
-            )}
           </div>
           {carriers.length === 0 ? (
             <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr("ยังไม่มีคนขับ — กด \"➕ เพิ่มคนขับ")}"</div>
@@ -680,7 +675,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
 const miniBtn = { padding: '2px 6px', borderRadius: 6, cursor: 'pointer', fontSize: 11, background: 'var(--card)', color: 'var(--text2)', border: '1px solid var(--border)', flex: '0 0 auto' };
 
 function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, onSaved }) {
-  const [f, setF] = useState({ ...carrier });
+  const [f, setF] = useState({ ...carrier, vehicles: Array.isArray(carrier.vehicles) ? carrier.vehicles : [] });   // 09/12 vehicles ว่าง (null) = ลิสต์ว่าง — เดิมกด ✏️ แล้วจอพัง
   const [saving, setSaving] = useState(false);
   const [empQ, setEmpQ] = useState('');
   // เลือกจากฐานพนักงานแล้ว = รหัสพนักงานล็อก (แก้ได้เฉพาะพิมพ์ชื่อเอง = คนขับ outsource) (2026-09-07 · ยังไม่มีคอลัมน์ employee_id — เฟส 1)
