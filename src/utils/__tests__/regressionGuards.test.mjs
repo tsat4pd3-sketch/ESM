@@ -14448,3 +14448,19 @@ test('🛡️ qa-fme-carry-first-on-confirm — First ของงานยก�
     + '   🔴 ผลที่ user ยอมรับแล้ว: ใบยกยอดที่เดินทั้งกะไม่ถูก confirm = กะนั้นไม่มี First\n'
     + '   ⚫ ห้ามรื้อกลไก shift_start_grace_min กลับมาโดยไม่ถาม user (เสนอไปแล้ว 08/12 · ไม่เอา)\n');
 });
+
+test('🛡️ filter-bar-hide-tv-only — กฎซ่อนแถบกรองต้องผูกกับจอ TV เท่านั้น', () => {
+  /* 09/12: แทรกกฎใหม่ "ก่อน `.filter-bar {`" แล้วไปผ่ากลาง `body.esm-tv-shell .filter-bar { display:none !important }`
+     ⇒ เหลือ `.filter-bar { display: none !important; }` ลอยๆ = แถบกรอง (เดือน/CC/วันที่) หายทุกหน้าบน production
+     · build/crashsweep/mobilesweep ผ่านหมด (ของหายไม่ใช่ของพัง) ⇒ ต้องจับที่ CSS ตรงๆ */
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const bad = [];
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    if (!/display\s*:\s*none\s*!important/.test(m[2])) continue;
+    for (const one of m[1].split(',').map(x => x.trim())) {
+      if (/^\.(filter-bar|search-input)$/.test(one)) bad.push(one + ' { display: none !important }');
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ src/index.css ซ่อนแถบกรอง/ช่องค้นหาแบบไม่มีเงื่อนไข: ' + bad.join(' · ') + '\n'
+    + '   แก้: ผูก selector กับบริบท เช่น `body.esm-tv-shell .filter-bar` — แทรกกฎใหม่อย่าผ่ากลาง selector เดิม\n');
+});
