@@ -25,7 +25,7 @@ import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCa
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 import { chartAnim } from '../utils/motion';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 ปุ่มนำเข้า → Tool Bar ขวาบน
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
@@ -41,7 +41,7 @@ import { downloadCsvDoc } from '../utils/csvDoc';
 import NoticeBar from '../components/NoticeBar';
 import { tr, dateLocale } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
-import { ImportButton, ImportInfo, WrongFileNote } from '../components/ImportKit';
+import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
 import { whichImport } from '../utils/importRegistry';
 import { askConfirm } from '../utils/askConfirm';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
@@ -894,6 +894,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
 
   const fields = FIELD_DEFS[kind].filter(f => !(kind === 'forecast' && wideMode && (f.key === 'period' || f.key === 'qty')));
 
+  const hosted = usePageTools(canUpload ? [importTool('edi', () => ediFileRef.current?.click())] : []);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {!canUpload && (
@@ -909,8 +910,8 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
             {[{ k: 'forecast', label: tr("Forecast ล่วงหน้า") }, { k: 'orders', label: tr("Order + รอบส่งงาน") }].map(t => (
               <button key={t.k} onClick={() => { setKind(t.k); setHeaders([]); setRows([]); setFileName(''); }} style={btn(kind === t.k)}>{tr(t.label)}</button>
             ))}
-            <ImportButton k="edi" onClick={() => ediFileRef.current?.click()}
-              title={tr('เลือกไฟล์ Excel/CSV (เลือกหลายไฟล์ได้)')} />
+            {!hosted && <ImportButton k="edi" onClick={() => ediFileRef.current?.click()}
+              title={tr('เลือกไฟล์ Excel/CSV (เลือกหลายไฟล์ได้)')} />}
             <input ref={ediFileRef} type="file" accept=".xlsx,.xlsm,.xlsb,.xls,.csv" multiple style={{ display: 'none' }}
               onChange={e => { mailRowsRef.current = []; handleFiles(e.target.files, kind); e.target.value = ''; }} />
             {fileName && <span style={{ alignSelf: 'center', fontSize: 12, color: 'var(--muted)' }}>{fileName} · {rows.length} {tr('แถว')}</span>}

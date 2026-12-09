@@ -21,6 +21,7 @@ import PageHeader from '../../components/PageHeader';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import SearchInput from '../../components/SearchInput';
+import { useToolBarHosted } from '../../components/Page';   // 🧰 09/12 หน้ามี 🔍 ขวาบน ⇒ ช่องค้นหาของบอร์ดซ่อน
 import { useLiveBoard } from '../../utils/useLiveBoard';
 import InfoMore from '../../components/InfoMore';
 import { storeBtn } from '../../utils/storeUi';
@@ -40,6 +41,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
      แท็บย่อยจริง (ตัวเลขค้างบนแท็บ) → แถบกรองเดียว → แถบไลน์เรียกของ → ตัวเลขสรุป → ตาราง 1 แถว = 1 ใบ
      /heijunka (ไม่มี direction) = หน้าตาเดิมเป๊ะ · มือถือ = การ์ดเหมือนเดิม (แถวกว้างอ่านไม่ได้บนจอแคบ) */
   const pro = !!direction;
+  const searchHosted = useToolBarHosted();
   const isMobileBoard = useIsMobile();
   const zl = pro && !isMobileBoard ? 'table' : 'cards';
   /* ตัวเลขบนแท็บ "รอรับเข้า" — คิวโหลดในคอมโพเนนต์ของมันเองซึ่ง mount เฉพาะตอนเปิดแท็บ
@@ -564,7 +566,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         <FilterBar onClear={anyFilter ? clearFilters : undefined} clearKeep={['store']}>
 
           {leadFilters}
-          <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} />
+          <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
           {areaApplies && (() => {
           const lines = direction === 'out'
             ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]
@@ -619,7 +621,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
 
       {/* ── ค้นหา + สลับงานค้าง/ทั้งหมด (ใช้ได้ทุกแท็บ) ── */}
       <FilterBar bare style={{ marginBottom: 14 }}>
-        <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} />
+        <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
         {direction && (() => {
           const lines = direction === 'out'
             ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]

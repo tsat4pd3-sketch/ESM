@@ -34,7 +34,7 @@ import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';   // �
 import { loadProductsMaster } from '../utils/useProducts';
 import { notifyEvent } from '../utils/notifyEvent';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 Export → Tool Bar ขวาบนของหน้าที่ฝัง
 import FilterBar from '../components/FilterBar';
 import FilterMore from '../components/FilterMore';
 import LineScopeSelect from '../components/LineScopeSelect';
@@ -1670,6 +1670,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       [head.join(','), ...lines].join('\n'));
   };
 
+  /* 🧰 09/12 ฝังใน Store Dashboard (Hub) ⇒ หัวเพจตัวเองไม่วาด Tool Bar — ส่ง Export ขึ้นหัวเพจจริง · ปุ่ม CSV ในแถบกรองซ่อนเมื่อขึ้นแล้ว */
+  const csvHosted = usePageTools(isOps ? [] : [{ key: 'export', label: 'Export CSV', onClick: () => exportCSV() }]);
   return (
     <Page width="full" top="flush">
       {/* 🔊📦 ไซเรน "ไลน์เรียกของ" — บอร์ดนี้คือจอทำงานของสโตร์ (24/10 · คำสั่ง user)
@@ -1741,10 +1743,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         ))}
         </FilterMore>
         <span className="spacer" />
-        <button onClick={exportCSV} style={{
+        {!csvHosted && <button onClick={exportCSV} style={{
           padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700,
           background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'var(--font-body)',
-        }}>CSV</button>
+        }}>CSV</button>}
       </FilterBar>
 
       {/* Summary — แถบเดียว ไม่ใช่การ์ดใหญ่ 4 ใบ (2026-08-25: หัวหน้าสโตร์ทักว่าหัวหน้าเพจกินครึ่งจอ

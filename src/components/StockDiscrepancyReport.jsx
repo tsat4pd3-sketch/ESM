@@ -21,6 +21,7 @@ import StepFlow from './StepFlow';
 import { toast } from './Toast';
 import MatLabel from './MatLabel';
 import SearchInput from './SearchInput';
+import { usePageTools, useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import Segmented from './Segmented';
 
 import { tr, dateLocale } from '../utils/i18n';
@@ -134,6 +135,8 @@ export default function StockDiscrepancyReport() {
     downloadCsvDoc('csv_stock_discrepancy', `stock_discrepancy_${month || 'all'}`, [head.map(csvCell).join(','), ...body].join('\n'));
   };
 
+  const hosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: () => exportCsv(), disabled: !list.length, why: 'ไม่มีรายการ' }]);
+  const searchHosted = useToolBarHosted();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...card, display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -147,7 +150,7 @@ export default function StockDiscrepancyReport() {
           <b> {tr('อีกฝ่าย (คนละคน) ยืนยัน')}</b> {tr("ยอดจึงออกจากคลังพัก · ใส่เลขเอกสาร SAP ที่ใช้ปรับได้")}
           {!sides.length && <div style={{ marginTop: 4, color: 'var(--muted)' }}>{tr('บัญชีนี้ดูได้อย่างเดียว (ไม่มีสิทธิ์ heijunka:operate / wip_request:receive)')}</div>}
         </div>
-        <button className="tbtn" onClick={load} style={btn(false)}>{tr('↻ รีเฟรช')}</button>
+        {!hosted && <button className="tbtn" onClick={load} style={btn(false)}>{tr('↻ รีเฟรช')}</button>}
       </div>
 
       {err && <div style={{ ...card, color: 'var(--red)', fontSize: 13 }}>{tr('โหลดไม่สำเร็จ —')} {err}</div>}
@@ -180,10 +183,10 @@ export default function StockDiscrepancyReport() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Segmented value={view} onChange={setView} label={tr('สถานะ')}
           options={[{ value: 'open', label: tr("ยังไม่เคลียร์") }, { value: 'done', label: tr("เคลียร์แล้ว") }, { value: 'all', label: tr("ทั้งหมด") }]} />
-        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / เลข SAP / หมายเหตุ")} grow={false} />
+        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / เลข SAP / หมายเหตุ")} grow={false} toToolBar={searchHosted} />
         {month && <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('เดือน')} {month} <button className="tbtn" onClick={() => setMonth('')} style={btn(false)}>{tr('✕ ทุกเดือน')}</button></span>}
         <div style={{ flex: 1 }} />
-        <button className="tbtn" onClick={exportCsv} disabled={!list.length} style={btn(false)}>⬇️ Export CSV</button>
+        {!hosted && <button className="tbtn" onClick={exportCsv} disabled={!list.length} style={btn(false)}>⬇️ Export CSV</button>}
       </div>
 
       <div style={card}>
