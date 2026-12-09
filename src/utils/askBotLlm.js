@@ -119,3 +119,26 @@ export function toolCallToQuestion(call, { today, shiftNow = null } = {}) {
   if (back.intent !== call.name) return null;
   return { text, intent: call.name };
 }
+
+/* ── 3) Gemini (ต้นแบบ 09/12 · คำสั่ง user "ใช้ gemini free" · admin เท่านั้น) ─────────────────────
+   เบราว์เซอร์ประกอบ body → Edge Function `askbot-ai` (Main · ถือคีย์) ส่งต่อ Gemini แล้วคืน "เฉพาะเครื่องมือที่เลือก"
+   🔴 ชื่อเครื่องมือที่ Edge Function ยอมรับ = `ALLOWED` ใน supabase/functions/askbot-ai/index.ts
+      ต้องตรงกับ LLM_TOOL_KEYS (เทสอ่านไฟล์เทียบ) · ข้อความที่ AI พิมพ์เอง Edge Function ทิ้งตั้งแต่ต้นทาง */
+
+/** body ของ Gemini generateContent — แปลงจาก llmTools()/llmMessages() ชุดเดียวกัน (ไม่มีนิยามชุดที่ 2) */
+export function geminiBody(question, { today, shiftNow = null } = {}) {
+  const [sys, user] = llmMessages(question, { today, shiftNow });
+  return {
+    systemInstruction: { parts: [{ text: sys.content }] },
+    contents: [{ role: 'user', parts: [{ text: user.content }] }],
+    tools: [{ functionDeclarations: llmTools().map(t => ({
+      name: t.function.name, description: t.function.description, parametersJsonSchema: t.function.parameters,
+    })) }],
+  };
+}
+
+/** ผลจาก Edge Function `{ calls: [{ name, args }] }` → รูป message ที่ firstToolCall() อ่าน */
+export function aiCallsToMessage(calls) {
+  if (!Array.isArray(calls)) return null;
+  return { tool_calls: calls.map(c => ({ function: { name: c?.name, arguments: c?.args ?? {} } })) };
+}

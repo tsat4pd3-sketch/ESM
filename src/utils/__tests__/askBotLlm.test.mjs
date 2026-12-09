@@ -91,3 +91,38 @@ test('ข้อความระบบมีวันที่/กะที่�
   assert.match(m[0].content, /กะดึก/);
   assert.equal(m[1].content.length, 300);
 });
+
+/* ── Gemini (ต้นแบบ 09/12) ───────────────────────────────────────────────── */
+import { readFileSync } from 'node:fs';
+import { geminiBody, aiCallsToMessage } from '../askBotLlm.js';
+
+test('Gemini body: เครื่องมือชุดเดียวกับ llmTools() · คำถามตัดที่ 300 ตัว · ไม่มีเครื่องมืออื่นแอบติด', () => {
+  const b = geminiBody('x'.repeat(500), { today: T, shiftNow: 'night' });
+  assert.equal(b.contents.length, 1);
+  assert.equal(b.contents[0].parts[0].text.length, 300);
+  assert.match(b.systemInstruction.parts[0].text, /2026-11-19/);
+  assert.equal(b.tools.length, 1);
+  assert.deepEqual(b.tools[0].functionDeclarations.map(d => d.name), LLM_TOOL_KEYS);
+  for (const d of b.tools[0].functionDeclarations) assert.equal(d.parametersJsonSchema.type, 'object');
+  assert.ok(b.systemInstruction.parts[0].text.length <= 1500, 'Edge Function ปัด system > 1500');
+});
+
+test('ALLOWED ใน Edge Function askbot-ai ตรงกับ LLM_TOOL_KEYS (เพิ่มเครื่องมือแล้วลืมฝั่ง server = ตก)', () => {
+  const src = readFileSync(new URL('../../../supabase/functions/askbot-ai/index.ts', import.meta.url), 'utf8');
+  const m = src.match(/const ALLOWED = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(m, 'หา ALLOWED ไม่เจอ');
+  const names = [...m[1].matchAll(/'([a-z_]+)'/g)].map(x => x[1]);
+  assert.deepEqual([...names].sort(), [...LLM_TOOL_KEYS].sort());
+});
+
+test('จำลองผล Edge Function → คำถามมาตรฐาน · ว่าง/ผิดรูป = null (ถอยไปจับคำ)', () => {
+  const msg = aiCallsToMessage([{ name: 'oee', args: { subject: 'HDF1', period: 'yesterday', shift: 'night' } }]);
+  const q = toolCallToQuestion(firstToolCall(msg), { today: T });
+  assert.equal(q.intent, 'oee');
+  assert.equal(parseQuestion(q.text, T).intent, 'oee');
+  assert.equal(firstToolCall(aiCallsToMessage([])), null);
+  assert.equal(aiCallsToMessage(undefined), null);
+  assert.equal(firstToolCall(aiCallsToMessage(null)), null);
+  assert.equal(toolCallToQuestion(firstToolCall(aiCallsToMessage([{ name: 'drop_table', args: {} }])), { today: T }), null);
+  assert.equal(toolCallToQuestion(firstToolCall(aiCallsToMessage([{ name: 'oee', args: {} }])), { today: T }), null);
+});
