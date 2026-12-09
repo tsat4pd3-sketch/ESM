@@ -2,7 +2,7 @@
 # 📄 docs/modules/deploy.md §Deploy ตาม merge + กันถี่
 # - push เข้า main → ถ้า deploy ล่าสุดเก่ากว่า MAX_WAIT นาที = deploy ทันที
 #   ไม่งั้นรอให้เงียบ QUIET นาที (push ใหม่ระหว่างรอ = ยกเลิกตัวเก่า เริ่มนับใหม่) แต่ไม่เกินครบ MAX_WAIT
-# - ไม่มีของใหม่ = ไม่ build · มีแค่ .md/.claude = เลื่อนตัวชี้ ไม่ build
+# - ไม่มีของใหม่ = ไม่ build · มีแค่ .md/.claude/.github/docs/inet = เลื่อนตัวชี้ ไม่ build (docs/ inet/ เพิ่ม 09/12)
 # - cron รายชั่วโมง = ตัวสำรอง (cron ของ GitHub ไม่การันตีเวลา — 13/10 ข้าม 3 รอบติด ห้ามพึ่งอย่างเดียว)
 # - 🕗 เวลาไทย 08:00-17:30 = พักไว้ ไม่ deploy (ไม่เลื่อน tag) ⇒ cron รอบหลังเลิกกะมาเก็บเอง
 # - ด่วน 2 ทาง: (ก) ใส่ `[deploy-now]` ใน **บรรทัดหัวเรื่อง** ของคอมมิท/merge = deploy ทันที
@@ -154,8 +154,11 @@ jobs:
 
           if [ "$EVENT" != "workflow_dispatch" ] && [ -n "$LAST" ]; then
             if [ "$LAST" = "$HEAD_SHA" ]; then echo "ไม่มีของใหม่ — ข้าม"; exit 0; fi
-            SITE=$(git diff --name-only "$LAST" "$HEAD_SHA" | grep -vE '\.md$|^\.claude/|^\.github/' || true)
-            if [ -z "$SITE" ]; then echo "มีแค่ .md/.claude/.github — เลื่อนตัวชี้ ไม่ build"; mark "$HEAD_SHA"; exit 0; fi
+            # 09/12 (คำสั่ง user): docs/ = เอกสาร · inet/ = ชุดติดตั้งบน OpenShift ของ INET (Render ไม่อ่าน)
+            #   ⇒ หน้าเว็บที่ build ออกมาเหมือนเดิมทุกไบต์ = เปลือง pipeline minutes เปล่า
+            #   🔴 ถ้าวันหนึ่ง vite/src เริ่ม import อะไรจาก docs/ หรือ inet/ ต้องถอดออกจากตัวกรองนี้
+            SITE=$(git diff --name-only "$LAST" "$HEAD_SHA" | grep -vE '\.md$|^\.claude/|^\.github/|^docs/|^inet/' || true)
+            if [ -z "$SITE" ]; then echo "มีแค่ .md/.claude/.github/docs/inet — เลื่อนตัวชี้ ไม่ build"; mark "$HEAD_SHA"; exit 0; fi
 
             # 🚀 ป้าย [deploy-now] ในข้อความคอมมิท = ข้ามทั้งหน้าต่างเวลาทำงานและการรอ (18/11 · คำสั่ง
             #    user "ให้ขึ้นเดี๋ยวนี้เลย") — ปุ่ม Run workflow ต้องใช้สิทธิ์ actions:write ซึ่ง token
