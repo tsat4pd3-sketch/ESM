@@ -63,8 +63,17 @@ function usePageToolsHost() {
   const dropTools = useCallback((id) => setReg(r => { if (!(id in r)) return r; const n = { ...r }; delete n[id]; return n; }), []);
   const addHost = useCallback(() => { setHosts(n => n + 1); return () => setHosts(n => Math.max(0, n - 1)); }, []);
   const addSearchHost = useCallback(() => { setSearchHosts(n => n + 1); return () => setSearchHosts(n => Math.max(0, n - 1)); }, []);
-  return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0 }),
-    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts]);
+  /* 🗂️ 09/12 แท็บชั้นแรกของหน้าขึ้นแถวเดียวกับ Tool Bar (คำสั่ง user "ตามแนะนำ" · UI §6.8.1) — หัวเพจใน hub ที่ส่ง `liftTabs`
+     ฝากแท็บไว้ที่นี่ · หัวเพจเดี่ยวที่ไม่มีแถบแท็บของตัวเอง (`addTabHost`) วาดให้ในแถว 2 · ช่องเดียว: ตัวแรกที่ฝากได้ไป ตัวอื่นวาดที่เดิม */
+  const [hubTabsReg, setHubTabsReg] = useState({});
+  const [tabHosts, setTabHosts] = useState(0);
+  const setHubTabs = useCallback((id, v) => setHubTabsReg(r => ({ ...r, [id]: v })), []);
+  const dropHubTabs = useCallback((id) => setHubTabsReg(r => { if (!(id in r)) return r; const n = { ...r }; delete n[id]; return n; }), []);
+  const addTabHost = useCallback(() => { setTabHosts(n => n + 1); return () => setTabHosts(n => Math.max(0, n - 1)); }, []);
+  const hubTabs = useMemo(() => { const k = Object.keys(hubTabsReg)[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
+  return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0,
+    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0 }),
+    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts]);
 }
 
 const WIDTHS = { wide: '', form: ' page-form', narrow: ' page-narrow', full: ' page-full' };

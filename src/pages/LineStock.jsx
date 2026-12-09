@@ -1985,7 +1985,7 @@ function OtherTab({ role, scope, onTools = null }) {
   const [sec, setSec] = useTabParam(keys, keys[0] || 'all', 'fn');
   return (
     <Hub>
-      <PageHeader tabs={secs} tab={sec} onTab={setSec} />
+      <PageHeader tabs={secs} tab={sec} onTab={setSec} liftTabs />
       {sec === 'all'   && <StockTab role={role} scope={scope} navTab="other" onTools={onTools} />}
       {sec === 'count' && <StockCountSheet role={role} scope={scope} />}
       {sec === 'diff'  && <StockDiscrepancyReport />}
