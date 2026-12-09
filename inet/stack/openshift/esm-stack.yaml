@@ -427,6 +427,9 @@ spec:
             - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
             - { name: SUPABASE_URL, value: "http://esm-gateway:8081" }
             - { name: DR_URL, value: "http://esm-gateway:8081" }
+            # ฟังก์ชัน DR ที่เช็คสิทธิ์/แจ้งเตือนผ่าน Main (demand-mail-file · energy-meter-admin · integration-admin · kanban-round-scan)
+            - { name: MAIN_URL, value: "http://esm-gateway:8080" }
+            - { name: MAIN_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
           resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
 ---
 # ───────────── หน้าเว็บ ─────────────

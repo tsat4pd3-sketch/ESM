@@ -19,7 +19,8 @@
             ตู้ต้องมีมิเตอร์อยู่บนบอร์ด · ว่าง = ล้างเป้า (การ์ดเขียน "ยังไม่ได้ตั้งเป้า") */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co';
+// INET ตั้ง MAIN_URL (gateway ของ Main ในคลัสเตอร์) · Supabase เดิมไม่มีตัวแปรนี้ = ค่าเดิมเป๊ะ
+const MAIN_URL = Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co';
 const COLS = 'scope_kind, scope_name, display_name, panel, parent_name, subtitle, limit_kw, limit_a, gauge_max_kw, idle_kw, sort_order, is_active, updated_at, updated_by';
 const CORS = {
   'access-control-allow-origin': '*',

@@ -21,8 +21,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 // Main project — เจ้าของ production_lines (ผังไลน์แม่-ลูก) + ตัวส่งแจ้งเตือน
-const MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co';
-const MAIN_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3aGRmcXdmd29maXZvanRzaXpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODA5NjYsImV4cCI6MjA5MjQ1Njk2Nn0.mGrLjRFmtNtpyAu3aBduKqixyb3AjQDCid06qpBzrxw';
+// INET ตั้ง MAIN_URL (gateway ของ Main ในคลัสเตอร์) · Supabase เดิมไม่มีตัวแปรนี้ = ค่าเดิมเป๊ะ
+const MAIN_URL = Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co';
+const MAIN_ANON = Deno.env.get('MAIN_ANON_KEY') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3aGRmcXdmd29maXZvanRzaXpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODA5NjYsImV4cCI6MjA5MjQ1Njk2Nn0.mGrLjRFmtNtpyAu3aBduKqixyb3AjQDCid06qpBzrxw';
 const NOTIFY_URL = `${MAIN_URL}/functions/v1/send-event-notification`;
 
 const num = (v: unknown) => Number(v) || 0;

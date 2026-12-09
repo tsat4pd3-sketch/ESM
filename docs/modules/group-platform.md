@@ -73,6 +73,21 @@
   materialized view · edge function ที่ใช้ service_role ทำงานแทนคนโรงงาน 2 (แถวจะลง P4) · storage bucket ·
   unique index ที่หมายถึง "ไม่ซ้ำในโรงงาน" (เช่นชื่อไลน์) ต้องเติม `plant_node_id` · แจ้งเตือนข้ามโรงงาน
 
+### ขั้น B+ — ทะเบียนช่องรั่ว (สำรวจจากฐานจริงแบบอ่านอย่างเดียว 09/12 · ฐาน INET = สำเนาโครงเดียวกัน)
+> user 09/12: *"ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง"* ⇒ ปิดรายการนี้ให้ครบก่อนขั้น D · ยังไม่เปิดให้โรงงานอื่นทดลอง
+
+| ช่องรั่ว | Main | DR | ทางปิด (สถานะ) |
+|---|---|---|---|
+| ฟังก์ชัน SECURITY DEFINER ที่ client เรียกได้ | 120 / 136 | 28 / 30 | ⬜ แยก 3 กอง: ① ตัวช่วยใน policy (คืน boolean/text · อ่านแค่สิทธิ์ของคนเรียก) = ไม่รั่ว คงเดิม ② ตัวคืนแถว/ยอดรวม (`*_rollup` · `pm_usage_daily*` · `mtn_orders_by_machine` · `esm_benefits_rollup` · `push_coverage` · `notif_rule_reach` · `list_mention_users` · `get_auth_users` …) = **รั่วข้ามโรงงาน** ③ ตัวเขียนที่รับ id จาก client (`su_*` · `wf_*` · `act02_*` · `mtn_stock_move` · `pm_issue_spares` …) = แก้แถวโรงงานอื่นได้ถ้ารู้ id · แถวที่ INSERT ใหม่ไม่รั่ว (ค่า default อ่านบัตรคนเรียกได้แม้อยู่ใน DEFINER) |
+| materialized view | 0 | 0 | ✅ ไม่มี |
+| วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
+| unique index ที่ไม่ใช่ pk | 133 | 82 | ⬜ คัดตัวที่หมายถึง "ไม่ซ้ำในโรงงาน" (ชื่อไลน์ · เลขเครื่อง · เลขใบ running) แล้วเติม `plant_node_id` · ตัวที่เป็น id/รหัสทั้งเครือคงเดิม |
+| storage bucket | 20 (public 14) | 6 (public 5) | ⬜ bucket public = ใครมีลิงก์ก็เปิดได้ (ไม่ใช่ RLS) · path ต้องขึ้นต้นด้วยรหัสโรงงาน + policy เขียนตามโรงงาน |
+| edge function ที่เขียนด้วย service_role | 23 / 30 | — | ⬜ ไม่มีบัตร = แถวลงโรงงานเดิม (P4) · ตัวที่ทำแทนคน (create-user · energy-meter-admin · integration-admin …) ต้องส่งต่อโรงงานของคนเรียก · ตัวสแกนตามเวลาต้องวนรายโรงงาน |
+| cron | 15 | 13 | ⬜ ยังไม่รันบน INET อยู่แล้ว · ตอนเปิดต้องวนรายโรงงาน (ข้อเดียวกับบรรทัดบน) |
+| แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | ⬜ ผู้รับต้องกรองโรงงานเดียวกับแถวต้นเรื่อง |
+| ฟังก์ชัน DR ชี้ Main ตายตัว (401 บน INET) | — | 4 ตัว | ✅ 09/12 อ่าน `MAIN_URL`/`MAIN_ANON_KEY` จาก env (INET ตั้งใน `esm-dr-functions` · Supabase ไม่ตั้ง = ค่าเดิม) |
+
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
 - ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
 - ทาง: เพิ่มคอลัมน์ id คู่กับ text เดิม (ฐาน INET) · ตัวอ่านขอบเขตกลาง (`sectionScope`/`writeScope`/`ccScope`/`orgScope`) อ่าน id ก่อน ถอย text
