@@ -1936,7 +1936,7 @@ function SettingsTab({ canEdit, fullName, scope }) {
   const [sub, setSub] = useTabParam(SETTING_TABS.map(t => t.key), SETTING_TABS[0].key, 'set');
   return (
     <Hub>
-      <PageHeader tabs={SETTING_TABS} tab={sub} onTab={setSub} />
+      <PageHeader tabs={SETTING_TABS} tab={sub} onTab={setSub} liftTabs />
       {sub === 'levels'    && <PartLevelCoveragePanel />}
       {/* 🏬 2 ทะเบียนคนละชั้น: รหัสคลัง (SAP SLoc — อ้างใน BOM) เหนือ โซนกองของบนผัง · ห้ามยุบรวม */}
       {sub === 'zones'     && <><StorageLocPanel /><StorageZonePanel /></>}
@@ -2002,7 +2002,7 @@ function SapTab() {
   const [sec, setSec] = useTabParam(keys, keys[0], 'fn');
   return (
     <Hub>
-      <PageHeader tabs={SAP_SECTIONS} tab={sec} onTab={setSec} />
+      <PageHeader tabs={SAP_SECTIONS} tab={sec} onTab={setSec} liftTabs />
       {sec === 'pending' && <SapPendingReport />}
       {sec === 'view'    && <SapViewConsumption />}
       {sec === 'mb52'    && <Suspense fallback={null}><SapStockCompare /></Suspense>}

@@ -559,7 +559,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
       <PageHeader
         tabs={visibleStores.map(t => ({ key: t.key, label: `${t.icon} ${tr(t.label)}`, title: tr(t.desc),
           badge: badgeOf(t.key) }))}
-        tab={store} onTab={setStore}
+        tab={store} onTab={setStore} liftTabs
       />
       {/* แถบกรองเดียว · ปุ่มล้างตัวกรอง = ของกลางใน FilterBar (ตัวกรองอยู่ใน state ⇒ ส่ง onClear เมื่อมีค่าค้าง) */}
       {!ownBar && (
