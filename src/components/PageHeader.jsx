@@ -320,7 +320,7 @@ export default function PageHeader({
      (ห้ามเดารายการให้หน้า) ⇒ ปุ่มค้นหาอยู่ใกล้มือเสมอตอนเลื่อนจอ · 08/12 ทุกหน้าเดี่ยว ไม่ผูกหมวดแล้ว · กลุ่มขวาว่าง = ไม่มีแถว */
   /* 🐞 05/12 แท็บย้ายไปเมนู (`tabsViaMenu`) = ในหน้าไม่มีแถบแท็บ ⇒ นับเป็น "ไม่มีแท็บ" ด้วย — เดิมเช็คแค่ `!topTabs.length`
      ⇒ 5S/CFO แท็บ Edit Data (ไม่มีรายการพื้นที่) ไม่มีแถวไหนถือ Tool Bar เลย ปุ่ม เพิ่ม/แก้ไข/ลบ หายทั้งแถว (ด่าน `tools-not-orphaned-when-tabs-via-menu`) */
-  const emptyDetailRow = compactSticky && !tabsInPage && !detailItems && !!row2Right;
+  const emptyDetailRow = compactSticky && (!topTabs.length || tabsViaMenu) && !lift && !detailItems && !!row2Right;
   const sticky = compactSticky && (tabsInPage || !!detailItems || fullSticky || emptyDetailRow);
   const [stickTop, setStickTop] = useState(0);
   useLayoutEffect(() => {
