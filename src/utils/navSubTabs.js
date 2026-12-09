@@ -79,7 +79,6 @@ export const STORE_USAGE_TABS = ACTIVITY_TABS;
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */
 export const NAV_SUB_TABS = {
   '/line-stock':      { param: 'tab',  tabs: LINE_STOCK_TABS },
-  '/heijunka':        { param: 'view', tabs: Object.entries(HEIJUNKA_VIEW_META).map(([key, m]) => ({ key, label: m.label })) },
   '/transport':       { param: 'tab',  tabs: TRANSPORT_TABS },
   '/planner-sales':   { param: 'tab',  tabs: PLANNER_SALES_TABS },
   '/production-plan': { param: 'tab',  tabs: PRODUCTION_PLAN_TABS },

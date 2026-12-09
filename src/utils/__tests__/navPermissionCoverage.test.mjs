@@ -13,6 +13,7 @@ const perm = readFileSync(`${ROOT}src/pages/PermissionsManagement.jsx`, 'utf8');
 /* หน้าที่ "piggyback" สิทธิ์หน้าอื่นใน canAccessPage (src/utils/permissions.js) — ไม่มีคีย์ของตัวเองโดยเจตนา */
 const PIGGYBACK = {
   '/equipment': 'ศูนย์ทะเบียนอุปกรณ์ — piggyback page:/machine-database|/die-registry|/fixture|/mtn-repair',
+  '/store-dashboard': 'Dashboard แผนก Store (09/12) — piggyback page:/heijunka|/store-monitor',
 };
 
 test('NAV_ITEMS ทุกหน้ามีแถวใน PAGE_GROUPS ของ /permissions', () => {
