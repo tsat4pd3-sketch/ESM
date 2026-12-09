@@ -32,7 +32,8 @@ const SERIES = [ACC, INFO, GOOD, WARN, 'var(--blue-line)', IDLE];
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)', minWidth: 0 };
 const KEEP_DAYS = 7;              // energy_readings เก็บ 7 วัน (ingest-energy READINGS_KEEP_DAYS)
 const MINUTE_MAX_DAYS = 3;        // เกินนี้ไม่ดึงรายนาที (egress) — ใช้ยอดรายวันแทน
-const EVENTS_MAX = 1000;
+/* เหตุการณ์ถูกลบเมื่อเก่ากว่า 30 วัน (ingest-energy `EVENTS_KEEP_DAYS`) — ช่วงที่เริ่มก่อนนั้นต้องเขียนบอก ห้ามดูเหมือน "ไม่มีเหตุการณ์" */
+const EVENTS_KEEP_DAYS = 30;
 const fmt = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? '—'
   : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
 /* ⏱️ ดูเฉพาะ N ชม. ล่าสุด (25/11 คำสั่ง user · แบบ Node-RED 1/6/24 ชม.) — `?hw=` · ใช้ได้เมื่อช่วงจบที่วันนี้ */
@@ -93,14 +94,16 @@ export default function EnergyHistory() {
         : Promise.resolve({ data: [], error: null }),
       fetchAllRows(supabaseDR, 'energy_daily', 'scope_name, day, kwh, peak_kw, peak_at',
         q => q.eq('scope_kind', 'zone').in('scope_name', ns).gte('day', from).lte('day', to).order('day').order('scope_name')),
-      supabaseDR.from('energy_events').select('source_id, scope_name, ev_time, level, kind, message')
-        .eq('scope_kind', 'zone').in('scope_name', ns).gte('ev_time', a).lt('ev_time', b).order('ev_time', { ascending: false }).limit(EVENTS_MAX),
+      /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิม `.limit(1000)` ⇒ ตัวนับ ทั้งหมด/เตือน/ปกติ
+         คิดจาก 1,000 แถวล่าสุดของช่วง ขณะที่กราฟ kWh ครอบทั้งช่วง · ดึงครบทุกหน้า (ยอมช้า) */
+      fetchAllRows(supabaseDR, 'energy_events', 'source_id, scope_name, ev_time, level, kind, message',
+        q => q.eq('scope_kind', 'zone').in('scope_name', ns).gte('ev_time', a).lt('ev_time', b).order('ev_time', { ascending: false }).order('source_id')),
     ]);
     if (id !== req.current) return;
     setData({
       names: ns, readings: rd.data || [], daily: dy.data || [], events: ev.data || [],
       errors: [rd.error && 'ค่ารายนาที', dy.error && 'ยอดรายวัน', ev.error && 'เหตุการณ์'].filter(Boolean),
-      evCapped: (ev.data || []).length >= EVENTS_MAX, at: nowMs, win,
+      at: nowMs, win,
     });
   }, [from, to, hm, compare, minuteWanted, meters, hw]); // eslint-disable-line react-hooks/exhaustive-deps
   usePolling(load, RATE.ANALYTIC);
@@ -315,8 +318,14 @@ export default function EnergyHistory() {
             </div>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 6 }}>
-            {tr('จาก Node-RED · เก็บย้อนหลัง 30 วัน')}{data.evCapped ? ` · ${tr('แสดง')} ${EVENTS_MAX.toLocaleString()} ${tr('รายการล่าสุด')}` : ''}
+            {tr('จาก Node-RED · เก็บย้อนหลัง 30 วัน')}
           </div>
+          {/* ข้อมูลเหตุการณ์ก่อนวันเก็บ = ถูกลบไปแล้ว ⇒ ช่วงนั้น "ไม่รู้" ไม่ใช่ "ไม่มีเหตุการณ์" (กราฟ kWh ยังครอบทั้งช่วง) */}
+          {from < addDays(today, -(EVENTS_KEEP_DAYS - 1)) && (
+            <NoticeBar tone="warn" style={{ marginBottom: 6 }}>
+              {tr('ช่วงที่เลือกเริ่มก่อนข้อมูลเหตุการณ์ที่ระบบเก็บไว้ — เหตุการณ์ก่อนวันที่')} {addDays(today, -(EVENTS_KEEP_DAYS - 1))} {tr('ถูกลบไปแล้ว (ไม่ใช่ว่าไม่มีเหตุการณ์) · ตัวนับด้านบนนับเฉพาะช่วงที่ยังมีข้อมูล')}
+            </NoticeBar>
+          )}
           {!events.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ไม่มีเหตุการณ์ในช่วงนี้')}</div> : (
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 2 }}>
               {events.map(e => {

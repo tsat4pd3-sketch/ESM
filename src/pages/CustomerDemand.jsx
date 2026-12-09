@@ -89,7 +89,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
   const [highlightId, setHighlightId] = useState(null);
   const [collapsedCust, setCollapsedCust] = useState({});  // ย่อแถวลูกค้า (ข้อมูลเยอะ) — ยังเห็นจุดสถานะแบบย่อ
   const [breakPolicies, setBreakPolicies] = useState([]);  // เงาเวลาพักบนชาร์ต (มาตรฐานเดียวกับบอร์ด Heijunka)
-  const [pastDue, setPastDue] = useState([]);              // ใบค้างส่งจากวันงานก่อนหน้า (ย้อน 14 วัน)
+  const [pastDue, setPastDue] = useState([]);              // ใบค้างส่งจากวันงานก่อนหน้า (ทุกวันก่อนหน้า · 09/12)
   /* 📋 (ship-to, MAT) ที่ e-SMART เคยยืนยัน — ใบ 862 pending ของพาร์ทพวกนี้ = "แผน" ไม่ใช่ order (27/10 · utils/shipPlan.js)
      โหลดไม่ได้ = ชุดว่าง = ทุกใบเป็น order แบบเดิม (ไม่ซ่อนอะไร) + เขียนบอกบนหัวชาร์ต */
   const [esmartManaged, setEsmartManaged] = useState(() => new Set());
@@ -233,18 +233,17 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const stale = () => dayRef.current !== reqDay;
     // วันงาน D = (D, เวลา ≥ 08:00 หรือไม่ระบุเวลา) + (D+1, เวลา < 08:00 = กะดึกข้ามคืน)
     const nd = nextDayOf(day);
-    const back = new Date(`${day}T12:00:00`);
-    back.setDate(back.getDate() - 14);
-    const [{ data: d1 }, { data: d2 }, { data: wfs }, { data: past }, { data: inflowRules }] = await Promise.all([
+    const [{ data: d1 }, { data: d2 }, { data: wfs }, { rows: past }, { data: inflowRules }] = await Promise.all([
       supabaseDR.from('customer_shipping_orders').select('*').eq('due_date', day),
       supabaseDR.from('customer_shipping_orders').select('*').eq('due_date', nd).not('ship_time', 'is', null).lt('ship_time', '08:00'),
       supabaseDR.from('shipping_workflow_steps').select('*').eq('is_active', true).order('step_no'),
-      // ใบค้างส่งจากวันงานก่อนหน้า (ย้อน 14 วัน) — เตือนบนหัวหน้า ไม่ให้ของเก่าหายเงียบตอนข้ามวัน
+      // ใบค้างส่งจากวันงานก่อนหน้า — เตือนบนหัวหน้า ไม่ให้ของเก่าหายเงียบตอนข้ามวัน
       // ⚠️ ใบกะดึกของวันงาน D-1 มี due_date = D + ship_time < 08:00 (กรอบวันงาน 08:00→08:00)
       //    เดิม .lt('due_date', day) อย่างเดียว → ใบกะดึกของวันงานที่เพิ่งจบหลุดจากตัวนับเงียบๆ
-      openOnly(supabaseDR.from('customer_shipping_orders').select('id, due_date, ship_time, customer, mat_no, source, status, pull_batch_id')
-        .gte('due_date', dateStr(back)))
-        .or(`due_date.lt.${day},and(due_date.eq.${day},ship_time.lt.08:00)`),
+      // 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิมย้อนแค่ 14 วัน ⇒ ใบที่ค้างนานกว่านั้น
+      //    หายจากตัวนับ "ค้างส่งจากวันก่อน" เงียบๆ ทั้งที่ยังไม่ได้ส่ง · นับครบทุกวันก่อนหน้า + แบ่งหน้าดึง
+      fetchAllPages(() => openOnly(supabaseDR.from('customer_shipping_orders').select('id, due_date, ship_time, customer, mat_no, source, status, pull_batch_id'))
+        .or(`due_date.lt.${day},and(due_date.eq.${day},ship_time.lt.08:00)`), { maxPages: 1000 }),
       // คลังปลายทางของ FG จากกฎรับเข้าอัตโนมัติ — "ของพร้อมส่ง" ต้องเป็นของในคลัง FG เท่านั้น
       // (ของใน STORE/มินิสโตร์ยังไม่ผ่านแพ็ค/รับเข้าคลัง ส่งลูกค้าไม่ได้ — กฎเดียวกับ RundownStock)
       supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, mode, is_active').eq('is_active', true),

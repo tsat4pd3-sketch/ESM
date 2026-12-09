@@ -141,7 +141,25 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     supabase.auth.getSession().then(({ data }) => { if (alive) setMyUid(data?.session?.user?.id || null); }).catch(() => {});
     return () => { alive = false; };
   }, []);
-  const [cpcMonth, setCpcMonth] = useState(today.slice(0, 7)); // YYYY-MM สำหรับ Export Changing Point Control
+  /* 📅 เดือนของใบ Changing Point — 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"):
+     เดิมเป็นช่องเดือนอิสระ (ตั้งต้นเดือนนี้) ไม่ผูกแถบเวลา ⇒ แถบบอกช่วงหนึ่ง ใบโชว์อีกเดือน
+     ตอนนี้เลือกได้เฉพาะเดือนที่อยู่ในช่วงของแถบ · ตั้งต้น = เดือนสุดท้ายของช่วง (ใบเป็นแบบฟอร์มรายเดือน — ช่วงไม่เต็มเดือนต้องเขียนบนจอ) */
+  const cpcMonths = useMemo(() => {
+    const out = [];
+    if (!from || !to || from > to) return out;
+    let [y, m] = from.slice(0, 7).split('-').map(Number);
+    const end = to.slice(0, 7);
+    for (let i = 0; i < 1200; i++) {
+      const k = `${y}-${String(m).padStart(2, '0')}`;
+      out.push(k);
+      if (k >= end) break;
+      m++; if (m > 12) { m = 1; y++; }
+    }
+    return out;
+  }, [from, to]);
+  const [cpcPick, setCpcPick] = useState('');
+  const cpcMonth = cpcMonths.includes(cpcPick) ? cpcPick : (cpcMonths[cpcMonths.length - 1] || '');
+  const cpcPartial = !!cpcMonth && (from > `${cpcMonth}-01` || to < `${cpcMonth}-${String(new Date(Number(cpcMonth.slice(0, 4)), Number(cpcMonth.slice(5, 7)), 0).getDate()).padStart(2, '0')}`);
   const [cpcExporting, setCpcExporting] = useState(false);
   // มุมมองแท็บ 4M: 'table' รายการใบ · 'sheet' ใบ Changing Point บนจอ (ไม่ต้องกด Export) — 2026-11-05
   const [fourMView, setFourMView] = useState(() => urlPick('view', ['table', 'sheet'], 'table'));
@@ -177,7 +195,9 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     loadCompanyCalendar();
   }, []);
 
-  useEffect(() => { load(); }, [from, to, line, cat, statusFilter, allowedLineNames]);
+  /* 09/12 — หมวด (`cat`) กรองฝั่งจอ ไม่ใช่ฝั่ง DB: การ์ดนับรายหมวดต้องนับจากชุดก่อนกรองหมวด
+     (เดิมกดการ์ดหมวดหนึ่ง → คิวรีกรองหมวด → การ์ดหมวดอื่นเป็น 0 ทั้งที่ช่วงนั้นมีใบ) */
+  useEffect(() => { load(); }, [from, to, line, statusFilter, allowedLineNames]);
 
   /* 🔴 `.limit(5000)` ใช้ไม่ได้จริง — PostgREST clamp ที่ 1000 (audit 2026-09-02)
      วัดฐานจริง: four_m_logs **1,139 แถว** และเรียง work_date desc ⇒ **ใบเก่าสุดตกไปก่อน**
@@ -192,20 +212,24 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
       .order('created_at', { ascending: false })
       .order('id');
     if (line)         q = q.in('line_name', lineFamilyOf(line)); // เลือกไลน์ = เห็นทั้งครอบครัวไลน์ (หลัก↔ย่อย)
-    if (cat)          q = q.eq('category', cat);
     if (statusFilter) q = q.eq('status', statusFilter);
     if (allowedLineNames) q = q.in('line_name', allowedLineNames.length ? allowedLineNames : ['__none__']);
     return q;
   };
 
+  const loadReq = useRef(0);   // stale guard — เปลี่ยนตัวกรองเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
   const load = async () => {
     /* 🔴 ยังไม่รู้ขอบเขต = **ยังไม่ยิงคิวรี** และคา loading ไว้ — ยิงไปก็ได้ 0 แถวแล้วจอโกหกว่าไม่มีใบ
        (effect มี allowedLineNames ใน deps ⇒ พอทะเบียนไลน์มาถึงจะวิ่งรอบใหม่เอง) */
     if (allowedLineNames === undefined) { setLoading(true); return; }
+    const rid = ++loadReq.current;
     setLoading(true);
-    const data = await fetchAllRows(buildQ);
+    const data = await fetchAllRows(buildQ, 1000, 10000000);   // maxRows ใหญ่พอสำหรับ "ทั้งหมด"
+    if (rid !== loadReq.current) return;
     setLogs(data || []);
-    setEngine(await loadFourMEngine((data || []).filter(l => ['pending', 'pending_qa'].includes(l.status)).map(l => l.id)));
+    const eng = await loadFourMEngine((data || []).filter(l => ['pending', 'pending_qa'].includes(l.status)).map(l => l.id));
+    if (rid !== loadReq.current) return;
+    setEngine(eng);
 
     const allIds = [...new Set((data || []).flatMap(l => [l.sv_approved_by, l.approved_by].filter(Boolean)))];
     if (allIds.length) {
@@ -469,14 +493,16 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   };
 
   // Filter logs by section: cross-reference line_name to lines array to get section
-  const fourMFilteredLogs = useMemo(() => {
+  const scopeLogs = useMemo(() => {
     if (fourMUnit.name) { const u = new Set(fourMUnit.lines); return logs.filter(l => u.has(l.line_name)); }
     if (!fourMSection) return logs;
     const sectionLineNames = new Set(lines.filter(l => l.section === fourMSection).map(l => l.name));
     return logs.filter(l => sectionLineNames.has(l.line_name));
   }, [logs, fourMSection, fourMUnit, lines]);
+  /* ตาราง/CSV/ตัวนับรอดำเนินการ = หลังกรองหมวด · การ์ดรายหมวด = ก่อนกรองหมวด (ตัวกรองอื่นครบเหมือนกัน) */
+  const fourMFilteredLogs = useMemo(() => (cat ? scopeLogs.filter(l => l.category === cat) : scopeLogs), [scopeLogs, cat]);
 
-  const kpi = Object.fromEntries(Object.keys(CAT_META).map(k => [k, fourMFilteredLogs.filter(l => l.category === k).length]));
+  const kpi = Object.fromEntries(Object.keys(CAT_META).map(k => [k, scopeLogs.filter(l => l.category === k).length]));
   const actionableCount = fourMFilteredLogs.filter(l => ['pending','pending_qa'].includes(l.status)).length;
 
   // ── deep-link: เลื่อนไปหาใบที่ถูกเน้น (ครั้งเดียวหลังโหลดเสร็จ) ─────────────────────────
@@ -629,7 +655,14 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
         <Segmented value={fourMView} onChange={setFourMView} label={trI18n('มุมมอง')}
           options={[{ value: 'table', label: trI18n("ตาราง") }, { value: 'sheet', label: trI18n("ใบ Changing Point") }]} />
         <span className="filter-label">{trI18n('เดือนของใบ')}</span>
-        <input type="month" value={cpcMonth} onChange={e => setCpcMonth(e.target.value)} />
+        {cpcMonths.length > 1
+          ? <select value={cpcMonth} onChange={e => setCpcPick(e.target.value)}>
+              {cpcMonths.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          : <span className="filter-label" style={{ fontWeight: 700 }}>{cpcMonth || '—'}</span>}
+        {fourMView === 'sheet' && cpcPartial && (
+          <span style={{ fontSize: 11, color: 'var(--amber)' }}>{trI18n('ใบนี้เป็นแบบฟอร์มรายเดือน — แสดงทั้งเดือน แม้ช่วงที่เลือกไม่เต็มเดือน')}</span>
+        )}
         {canExport && (
           <button onClick={handleExportChangePointPdf} disabled={cpcExporting}
             title={!line ? trI18n('ใบนี้ออกทีละ 1 ไลน์ — เลือกไลน์ในช่องขอบเขตก่อน') : trI18n('Export ใบบันทึกการเปลี่ยนแปลง (Changing Point Control Record)')}

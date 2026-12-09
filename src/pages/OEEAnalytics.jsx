@@ -47,6 +47,7 @@ import { visibleInterval } from '../utils/usePolling';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { spanDays } from '../utils/borrowDays';
 import { getWorkDate as getWorkDateStr } from '../utils/workDate';
+import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import LineScopeSelect, { deptLines } from '../components/LineScopeSelect';
 import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import useOrgScope from '../utils/useOrgScope';
@@ -233,6 +234,12 @@ const policyBreakMin = (row, policies) => policyBreakForShift({
 /* ⏱️ ตัวแบ่งถัง/ป้ายแกนเวลา ย้ายไป `src/utils/timeRange.js` ทั้งหมดแล้ว (23/09)
    — ของเดิมในหน้านี้ถูกลบทิ้ง **ห้ามเขียนกลับมาในหน้า** (จะกลายเป็นสูตรคนละชุดกับหน้าอื่นอีก) */
 const fmtThaiDate   = d => { if (!d) return '—'; const [y,m,dd] = d.split('-').map(Number); return `${dd} ${monthsShort()[m-1]} ${yearDisplay(y)}`; };
+
+/* ความยาวย้อนหลังของโมดัล "สาเหตุนี้เกิดซ้ำแค่ไหน" (แท็บวันนี้ไม่มีตัวกรองช่วง ⇒ คงที่ · เขียนช่วงบนหัวโมดัล) */
+const TD_HIST_DAYS = 30;
+/* ค่า/น้ำหนักของเทรนด์ 10 วัน + เทียบเฉลี่ย = ชุดเดียวกับ `tdKpi` (calc* + wLoad/wRun/wProd) · 09/12 */
+const TD_F = { oee: i => i.calcOEE, a: i => i.calcA, p: i => i.calcP, q: i => i.calcQ };
+const TD_W = { oee: wLoad, a: wLoad, p: wRun, q: wProd };
 
 function dateStrAdd(dateStr, deltaDays) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -442,7 +449,9 @@ export default function OEEAnalytics() {
   const [tdDowntimes, setTdDowntimes] = useState([]);
   const [tdLoadWarn,  setTdLoadWarn]  = useState(null);
   const [tdDefects,   setTdDefects]   = useState([]);
-  const [tdHistory,   setTdHistory]   = useState([]); // last 10 days, closed sessions, lightweight
+  /* 9 วันก่อนวันที่เลือก (กะที่ปิด/ประทับแล้ว + ใบหยุด/ของเสียของกะเหล่านั้น) — ป้อน `calcOEE` ตัวเดียวกับตัวเลขของวันนี้
+     ⇒ เส้นเทรนด์ 10 วันทุกจุดคิดแบบเดียวกัน (ค่าประทับ · ถ่วงด้วยเวลารับภาระที่หักหยุดตามแผนแล้ว) · 09/12 */
+  const [tdHistory,   setTdHistory]   = useState({ sessions: [], dts: [], defs: [], error: null });
   const [tdProductsByMat, setTdProductsByMat] = useState({}); // mat_no -> part name
   const [tdCtMap, setTdCtMap] = useState({});                 // mat_no -> cycle_time_sec (คำนวณ OEE สดของกะที่ยังไม่ปิด)
   /* ทะเบียนสินค้า/คัมบังของ MAT ที่เดินวันนี้ — ใช้คิด **OEE รายชิ้นงานของวันนี้** (ช่องกรองชิ้นงาน · 30/11)
@@ -640,20 +649,41 @@ export default function OEEAnalytics() {
     }
   }, [tdDate, tdShift, tdScopeLines, isScoped, beginToday]);
 
+  /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — เดิมโหลด 10 วันเฉพาะ `closed` แบบแถวเปล่า
+     (ไม่มีนาทีหยุดตามแผน ⇒ น้ำหนัก wLoad = เวลากะเต็ม) แล้วจุด "วันนี้" ไปผสมค่าสดอีกชุด ⇒ แท่งวันนี้ ≠ ตัวเลขหัว
+     และค่าเฉลี่ย 9 วันถ่วงคนละฐานกับตัวเลขวันนี้ · ไม่สนตัวกรองทีม · `const { data }` กลืน error
+     ⇒ โหลดเฉพาะ 9 วันก่อนหน้า (วันนี้ใช้ชุดเดียวกับตัวเลขหัว `tdKRows`) · สถานะชุดเดียวกับแท็บวันนี้
+       + ใบหยุด/ของเสีย ⇒ ป้อน `calcOEE` ตัวเดียวกัน · แบ่งหน้าครบ · อ่าน error
+     · ไม่อยู่ใน poll 60 วิแล้ว (วันที่ผ่านไปแล้วไม่เปลี่ยน · ลด egress) — โหลดใหม่เมื่อวัน/ขอบเขต/กะเปลี่ยน */
+  const tdHistReq = useRef(0);
   const loadTdHistory = useCallback(async () => {
-    if (isScoped && !(tdScopeLines || []).length) { setTdHistory([]); return; }
-    const startStr = dateStrAdd(tdDate, -9);
-    let q = supabaseDR.from('production_sessions')
-      .select('work_date, oee, oee_a, oee_p, oee_q, status, line_name, shift, shift_min, start_time, actual_qty, qty_ng')
-      .eq('status', 'closed')
-      .gte('work_date', startStr).lte('work_date', tdDate)
-      /* cap-ok: production_sessions 10 วัน = 255 แถว (วัด 20/10) */
-      .limit(3000);
-    if (tdScopeLines?.length === 1) q = q.eq('line_name', tdScopeLines[0]);
-    else if (tdScopeLines?.length > 1) q = q.in('line_name', tdScopeLines);
-    if (tdShift) q = q.eq('shift', tdShift);
-    const { data } = await q;
-    setTdHistory(data || []);
+    const rid = ++tdHistReq.current;
+    const stale = () => rid !== tdHistReq.current;
+    if (isScoped && !(tdScopeLines || []).length) { setTdHistory({ sessions: [], dts: [], defs: [], error: null }); return; }
+    const startStr = dateStrAdd(tdDate, -9), endStr = dateStrAdd(tdDate, -1);
+    const sp = await fetchAllPages(() => {
+      let q = supabaseDR.from('production_sessions')
+        .select('id, work_date, oee, oee_a, oee_p, oee_q, status, line_name, shift, shift_min, start_time, actual_qty, qty_ok, qty_ng')
+        .in('status', SESSION_STATUSES_REAL)
+        .gte('work_date', startStr).lte('work_date', endStr);
+      if (tdScopeLines?.length === 1) q = q.eq('line_name', tdScopeLines[0]);
+      else if (tdScopeLines?.length > 1) q = q.in('line_name', tdScopeLines);
+      if (tdShift) q = q.eq('shift', tdShift);
+      return q;
+    }, { orderBy: ['work_date', 'id'], maxPages: 1000 });
+    if (stale()) return;
+    if (sp.error || sp.truncated) { setTdHistory({ sessions: [], dts: [], defs: [], error: sp.error || 'truncated' }); return; }
+    // ใช้เฉพาะกะที่ประทับแล้ว (วันที่ผ่านไปแล้วไม่มีค่าสด) — ไม่ประทับ = ไม่มี OEE ให้ถ่วงอยู่แล้ว
+    const sessions = sp.rows.filter(r => r.oee != null);
+    const ids = sessions.map(r => r.id);
+    const [dtRes, defRes] = await Promise.all([
+      fetchByIds(ids, c => supabaseDR.from('downtime_logs')
+        .select('session_id, duration_min, started_at, ended_at, machine_no, dt_category, dt_planned_cap_min, dr_downtime_types(category, planned_cap_min)').in('session_id', c)),
+      fetchByIds(ids, c => supabaseDR.from('defect_logs').select('session_id, qty_ng').in('session_id', c)),
+    ]);
+    if (stale()) return;
+    const err = [dtRes, defRes].find(r => r.error || r.truncated);
+    setTdHistory({ sessions, dts: dtRes.rows, defs: defRes.rows, error: err ? (err.error || 'truncated') : null });
   }, [tdDate, tdShift, tdScopeLines, isScoped]);
 
   // ทีมตามตาราง shift_schedules (A/B สลับกันตามวัน, C กะเช้าตลอด) — best effort, ถ้าไม่มีข้อมูลจะไม่ระบุ
@@ -679,15 +709,52 @@ export default function OEEAnalytics() {
     return dayTeam === 'A' ? 'B' : 'A';
   }, [lineIdByName, shiftSchedMap]);
 
+  /* 👥 ตารางกะย้อนหลัง (09/12) — ตัวกรองทีมต้องมีผลกับเทรนด์ 10 วัน · เทียบเฉลี่ย 9 วัน · โมดัลย้อนหลัง 30 วันด้วย
+     ทีม A/B สลับกันรายวัน ⇒ ต้องอ่านตารางกะของ "วันนั้น" (ไม่ใช่ของวันที่เลือก) · โหลดเฉพาะตอนกรองทีม (egress)
+     · อ่านไม่ได้ = `error` ⇒ ก้อนย้อนหลังไม่แสดงค่า + เขียนบอก (ห้ามถอยไปโชว์ทุกทีมเงียบๆ) */
+  const [tdSchedHist, setTdSchedHist] = useState({ state: 'idle', rows: [] });
+  useEffect(() => {
+    if (!tdTeam || !tdDate) { setTdSchedHist({ state: 'idle', rows: [] }); return; }
+    let alive = true;
+    setTdSchedHist({ state: 'loading', rows: [] });
+    fetchAllPages(() => supabase.from('shift_schedules').select('id, work_date, line_id, dept_name, day_team')
+      .gte('work_date', dateStrAdd(tdDate, -(TD_HIST_DAYS - 1))).lte('work_date', tdDate),
+    { orderBy: ['work_date', 'id'], maxPages: 1000 })
+      .then(r => {
+        if (!alive) return;
+        if (r.error || r.truncated) { setTdSchedHist({ state: 'error', rows: [] }); return; }
+        setTdSchedHist({ state: 'ok', rows: r.rows });
+      });
+    return () => { alive = false; };
+  }, [tdTeam, tdDate]);
+  const tdSchedMapsByDate = useMemo(() => {
+    const g = {};
+    for (const r of tdSchedHist.rows) (g[r.work_date] ||= []).push(r);
+    const out = {};
+    for (const [d, rows] of Object.entries(g)) out[d] = buildScheduleMaps(rows, linesFull);
+    return out;
+  }, [tdSchedHist.rows, linesFull]);
+  /* ทีมของกะ ณ วันนั้น — กติกาเดียวกับ `resolveTeam` (C = กะเช้าตลอด · A/B สลับกะดึก) */
+  const teamOn = useCallback((lineName, shift, date) => {
+    const maps = tdSchedMapsByDate[date];
+    const dayTeam = maps ? (lineScheduleTeam(lineIdByName[lineName], maps) || undefined) : undefined;
+    if (!dayTeam) return null;
+    if (shift === 'day') return dayTeam;
+    if (dayTeam === 'C') return null;
+    return dayTeam === 'A' ? 'B' : 'A';
+  }, [tdSchedMapsByDate, lineIdByName]);
+  /* ก้อนย้อนหลังพร้อมกรองทีมไหม — ไม่กรองทีม = พร้อมเสมอ */
+  const tdTeamHistOk = !tdTeam || tdSchedHist.state === 'ok';
+
   useEffect(() => { loadToday(); }, [loadToday]);
   useEffect(() => { loadTdHistory(); }, [loadTdHistory]);
 
   // Auto refresh ทุก 60 วิ เฉพาะตอนอยู่ tab วันนี้ + เปิด auto refresh
   useEffect(() => {
     if (viewTab !== 'today' || !autoRefresh) return;
-    const stopPoll = visibleInterval(() => { loadToday(); loadTdHistory(); }, RATE.ANALYTIC);
+    const stopPoll = visibleInterval(() => { loadToday(); }, RATE.ANALYTIC);   // ย้อนหลัง 9 วันไม่ต้องโพล (ดู loadTdHistory)
     return () => stopPoll();
-  }, [viewTab, autoRefresh, loadToday, loadTdHistory]);
+  }, [viewTab, autoRefresh, loadToday]);
 
   const tdSessionsTeamFiltered = useMemo(() => {
     if (!tdTeam) return tdSessions;
@@ -825,47 +892,49 @@ export default function OEEAnalytics() {
     };
   }, [tdRows, tdLiveRows, tdDowntimesScoped, tdSessionsTeamFiltered, tdOrdersBySession, tdPairMat, breakPols, tdLaneBy, affectsLn]);
 
+  /* 🔴 ชุดแถวเดียวกับตัวเลขหัว (`tdKpi`): กะที่ประทับแล้ว = ค่าประทับ · กะที่ยังเดิน = ค่าสด */
+  const tdKRows = useMemo(() => tdRows.map(r => tdLiveRows[r.id] || r), [tdRows, tdLiveRows]);
+  /* 9 วันก่อนหน้า — `calcOEE` ตัวเดียวกับวันนี้ + กรองทีมด้วยตารางกะของวันนั้น · ไม่รู้ทีม = `null` (ห้ามเดา) */
+  const tdHistRows = useMemo(() => {
+    if (!tdTeamHistOk) return null;
+    const ss = tdTeam ? tdHistory.sessions.filter(r => teamOn(r.line_name, r.shift, r.work_date) === tdTeam) : tdHistory.sessions;
+    return calcOEE(ss, tdHistory.dts, tdHistory.defs, breakPols, flowByLine, affectsLn);
+  }, [tdTeamHistOk, tdTeam, tdHistory, teamOn, breakPols, flowByLine, affectsLn]);
+  /* ค่า/น้ำหนักชุดเดียวกับ `tdKpi` ทุกตัว (calc* + wLoad/wRun/wProd) ⇒ แท่งวันนี้ = ตัวเลขหัวเป๊ะ */
   const tdHistoryGrouped = useMemo(() => {
     const map = {};
-    for (const r of tdHistory) { (map[r.work_date] ||= []).push(r); }
-    // แท่งของวันที่เลือก = กะปิดแล้ว + กะที่กำลังเดิน (ค่าสด) — ไม่งั้นแท่งวันนี้ว่างตลอดจนปิดกะ
-    for (const lv of Object.values(tdLiveRows)) {
-      (map[tdDate] ||= []).push({ oee: lv.calcOEE, oee_a: lv.calcA, oee_p: lv.calcP, oee_q: lv.calcQ,
-        shift_min: lv.shift_min, plannedMin: lv.plannedMin, actual_qty: lv.totalQty, qty_ng: lv.ngQty });
-    }
+    for (const r of tdHistRows || []) { (map[r.work_date] ||= []).push(r); }
+    map[tdDate] = tdKRows;
     const days = [];
     for (let i = 9; i >= 0; i--) {
       const key = dateStrAdd(tdDate, -i);
       const items = map[key] || [];
       days.push({
         key, label: bucketLabel(key, 'day'),
-        oee: wavg(items, i => i.oee   != null ? +i.oee   : null, wLoad),
-        a:   wavg(items, i => i.oee_a != null ? +i.oee_a : null, wLoad),
-        p:   wavg(items, i => i.oee_p != null ? +i.oee_p : null, wRun),
-        q:   wavg(items, i => i.oee_q != null ? +i.oee_q : null, wProd),
+        oee: wavg(items, TD_F.oee, TD_W.oee),
+        a:   wavg(items, TD_F.a, TD_W.a),
+        p:   wavg(items, TD_F.p, TD_W.p),
+        q:   wavg(items, TD_F.q, TD_W.q),
       });
     }
     return days;
-  }, [tdHistory, tdDate, tdLiveRows]);
+  }, [tdHistRows, tdDate, tdKRows]);
 
   /* วันนี้เทียบ "ค่าเฉลี่ย 9 วันก่อนหน้า" — ตอบคำถามที่คนอ่านกราฟ 10 วันแล้วต้องกวาดตาเอาเอง
      ⚠️ ต้องถ่วงน้ำหนักด้วย wavg เหมือนทุกที่ (กฎ CLAUDE.md: ห้าม mean-of-percentages / mean-of-means
         — เฉลี่ยค่ารายวันตรงๆ จะทำให้วันที่ผลิตน้อยถ่วงเท่าวันที่ผลิตเยอะ)
-     ⚠️ ตัด "วันนี้" ออกจากตัวเฉลี่ยเสมอ ไม่งั้นเทียบกับตัวเอง */
+     ⚠️ `tdHistRows` ไม่มีวันนี้อยู่แล้ว (โหลดถึงเมื่อวาน) · ค่า/น้ำหนักชุดเดียวกับ `tdKpi` (09/12) */
   const tdVsAvg = useMemo(() => {
-    const past = tdHistory.filter(r => r.work_date !== tdDate);
+    const past = tdHistRows || [];
     const days = new Set(past.map(r => r.work_date)).size;
-    const W = { oee: wLoad, a: wLoad, p: wRun, q: wProd };
-    const F = { oee: i => (i.oee != null ? +i.oee : null), a: i => (i.oee_a != null ? +i.oee_a : null),
-                p: i => (i.oee_p != null ? +i.oee_p : null), q: i => (i.oee_q != null ? +i.oee_q : null) };
     const out = { days };
     for (const k of ['oee', 'a', 'p', 'q']) {
-      const avg = wavg(past, F[k], W[k]);
+      const avg = wavg(past, TD_F[k], TD_W[k]);
       const now = tdKpi[k];
       out[k] = { avg, now, diff: (avg != null && now != null) ? +(now - avg).toFixed(1) : null };
     }
     return out;
-  }, [tdHistory, tdDate, tdKpi]);
+  }, [tdHistRows, tdKpi]);
 
   // Live/latest session card
   const tdLiveSession = useMemo(() => {
@@ -1063,49 +1132,6 @@ export default function OEEAnalytics() {
     return arr.map(d => ({ ...d, min: +d.min.toFixed(1), pct: total > 0 ? +(d.min / total * 100).toFixed(1) : 0, barPct: max > 0 ? (d.min / max * 100) : 0 }));
   }, [tdDowntimesScoped, tdProductsByMat, tdLaneOfRow, affectsLn]);
 
-  /* "สาเหตุนี้เกิดซ้ำแค่ไหน" — ย้อนหลัง 30 วันของ downtime type ที่กดเจาะ
-     ⚠️ ยิงตอนเปิดโมดัลเท่านั้น (user กดเอง ไม่ใช่ polling) และกรองฝั่ง server ให้แคบที่สุด
-        — embed production_sessions!inner เพื่อกรองวัน/ไลน์ในคิวรีเดียว ไม่ดึง session ทั้งช่วงมากรองเอง
-     ⚠️ ไม่มี typeId (ข้อมูลเก่าไม่ผูก type) = ไม่ query ห้ามเดา */
-  const [tdDrillHist, setTdDrillHist] = useState(null);
-  useEffect(() => {
-    if (!tdDtDrill || tdDtDrill.kind !== 'cause' || !tdDtDrill.typeId) { setTdDrillHist(null); return; }
-    let dead = false;
-    setTdDrillHist({ loading: true });
-    (async () => {
-      const from = dateStrAdd(tdDate, -29);
-      let q = supabaseDR.from('downtime_logs')
-        .select('duration_min, production_sessions!inner(work_date, line_name)')
-        .eq('downtime_type_id', tdDtDrill.typeId)
-        .gte('production_sessions.work_date', from)
-        .lte('production_sessions.work_date', tdDate)
-        /* cap-ok: downtime_logs 30 วัน ต่อ 1 downtime_type สูงสุด 541 แถว (วัด 20/10 — ทุก type รวมกัน 3,275 แต่คิวรีนี้กรอง type เดียว) */
-        .limit(3000);
-      if (tdScopeLines?.length === 1) q = q.eq('production_sessions.line_name', tdScopeLines[0]);
-      else if (tdScopeLines?.length > 1) q = q.in('production_sessions.line_name', tdScopeLines);
-      const { data, error } = await q;
-      if (dead) return;
-      if (error) { setTdDrillHist({ error: error.message }); return; }   // ห้ามเงียบ
-      const byDay = {};
-      for (const r of data || []) {
-        const d = r.production_sessions?.work_date;
-        if (!d) continue;
-        byDay[d] = (byDay[d] || 0) + (r.duration_min || 0);
-      }
-      const days = [];
-      for (let i = 29; i >= 0; i--) {
-        const key = dateStrAdd(tdDate, -i);
-        days.push({ key, min: +(byDay[key] || 0).toFixed(1) });
-      }
-      const hitDays = days.filter(d => d.min > 0).length;
-      setTdDrillHist({
-        days, hitDays, count: (data || []).length,
-        total: +days.reduce((a, d) => a + d.min, 0).toFixed(1),
-        max: Math.max(...days.map(d => d.min), 1),
-      });
-    })();
-    return () => { dead = true; };
-  }, [tdDtDrill, tdDate, tdScopeLines]);
 
   /* รายการดิบของแถวที่กดในแผง 2.2 / 2.3 — ตอบ "ปัญหานี้เกิดที่ไหน เครื่องไหน กี่โมง ใครลง"
      ⚠️ ต้องกรองจาก tdDowntimesScoped (ชุดเดียวกับที่รวมยอดในแผง) ไม่งั้นตัวเลขในโมดัลไม่ตรงกับแถว
@@ -1121,6 +1147,80 @@ export default function OEEAnalytics() {
       .map(d => ({ ...d, _s: sMap[d.session_id] || null }))
       .sort((a, b) => (b.duration_min || 0) - (a.duration_min || 0));
   }, [tdDtDrill, tdDowntimesScoped, tdSessions, tdDtIdx]);
+
+  /* "สาเหตุนี้เกิดซ้ำแค่ไหน" — ย้อนหลัง `TD_HIST_DAYS` วันของสาเหตุที่กดเจาะ
+     ⚠️ ยิงตอนเปิดโมดัลเท่านั้น (user กดเอง ไม่ใช่ polling) · embed production_sessions!inner กรองวัน/ไลน์/กะในคิวรีเดียว
+     🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — เดิม (ก) ไม่สนกะ/ทีมที่หน้ากรองอยู่
+        (ข) รวม `duration_min` ดิบ ทั้งที่แถวที่กดนับ "นาทีที่ไลน์หยุด" (`dtLineMin` หารเลนไลน์ขนาน) ⇒ แท่งวันนี้ ≠ ตัวเลขแถว
+        (ค) กรองด้วยประเภทตัวเดียว ทั้งที่แถวคือ "ถัง" (`dtBucketName` — ใบประเภทกว้างแตกตามเครื่อง/เดาจากคำ)
+        (ง) `.limit(3000)` ⇒ ตอนนี้: กะ+ทีม (ตารางกะของแต่ละวัน)+สถานะกะชุดเดียวกับหน้า · `dtLineMin` · ถังเดียวกัน · แบ่งหน้าครบ
+     ⚠️ ไม่มีประเภทผูกเลย (ข้อมูลเก่า) = ไม่ query ห้ามเดา */
+  const tdDrillTypeKey = useMemo(
+    () => (tdDtDrill?.kind === 'cause'
+      ? [...new Set(tdDrillRows.map(d => d.downtime_type_id).filter(Boolean))].sort().join(',') : ''),
+    [tdDtDrill, tdDrillRows]);
+  /* deps ห้ามมี array/object (กฎเขียน DB ข้อ 9) ⇒ แปลงขอบเขตเป็นสตริง · ดึงแถวดิบใน effect แล้วคิดใน memo
+     (โพล 60 วิทำให้ชุดวันนี้เปลี่ยน identity ทุกนาที — ห้ามพาโมดัลยิงคิวรี 30 วันซ้ำตาม) */
+  const tdScopeKey = (tdScopeLines || []).join('|');
+  const tdDrillKind = tdDtDrill?.kind || '';
+  const [tdDrillRaw, setTdDrillRaw] = useState(null);
+  useEffect(() => {
+    if (tdDrillKind !== 'cause' || !tdDrillTypeKey) { setTdDrillRaw(null); return; }
+    let dead = false;
+    setTdDrillRaw({ loading: true });
+    (async () => {
+      const from = dateStrAdd(tdDate, -(TD_HIST_DAYS - 1));
+      const scopeNames = tdScopeKey ? tdScopeKey.split('|') : [];
+      const r = await fetchAllPages(() => {
+        let q = supabaseDR.from('downtime_logs')
+          .select('id, session_id, downtime_type_id, duration_min, started_at, ended_at, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, color), production_sessions!inner(work_date, line_name, shift, status)')
+          .in('downtime_type_id', tdDrillTypeKey.split(','))
+          .gte('production_sessions.work_date', from)
+          .lte('production_sessions.work_date', tdDate)
+          .in('production_sessions.status', SESSION_STATUSES_REAL);
+        if (scopeNames.length === 1) q = q.eq('production_sessions.line_name', scopeNames[0]);
+        else if (scopeNames.length > 1) q = q.in('production_sessions.line_name', scopeNames);
+        if (tdShift) q = q.eq('production_sessions.shift', tdShift);
+        return q;
+      }, { orderBy: 'id', maxPages: 1000 });
+      if (dead) return;
+      if (r.error || r.truncated) { setTdDrillRaw({ error: r.error || trI18n('ข้อมูลเยอะเกินกว่าจะโหลดครบ') }); return; }   // ห้ามเงียบ
+      setTdDrillRaw({ rows: r.rows, from, k: `${tdDrillTypeKey}|${tdDate}|${tdShift}|${tdScopeKey}` });
+    })();
+    return () => { dead = true; };
+  }, [tdDrillKind, tdDrillTypeKey, tdDate, tdShift, tdScopeKey]);
+  const tdDrillHist = useMemo(() => {
+    if (!tdDtDrill || !tdDrillRaw) return null;
+    if (tdDrillRaw.loading || tdDrillRaw.error) return tdDrillRaw;
+    // ผลของคำขอก่อนหน้า (เปลี่ยนสาเหตุ/วัน/กะ/ขอบเขตแล้วแต่ effect ยังไม่ได้ตั้ง loading) = ยังไม่ใช่ของชุดนี้
+    if (tdDrillRaw.k !== `${tdDrillTypeKey}|${tdDate}|${tdShift}|${tdScopeKey}`) return { loading: true };
+    if (!tdTeamHistOk) {
+      return tdSchedHist.state === 'error'
+        ? { error: trI18n('อ่านตารางกะย้อนหลังไม่สำเร็จ — กรองทีมย้อนหลังไม่ได้') } : { loading: true };
+    }
+    const laneOf = parallelNBySession(flowByLine || {});
+    const rows = tdDrillRaw.rows.filter(d => {
+      const ps = d.production_sessions;
+      if (!ps?.work_date) return false;
+      if (tdTeam && teamOn(ps.line_name, ps.shift, ps.work_date) !== tdTeam) return false;
+      return dtBucketName(d, tdDtIdx) === tdDtDrill.key;   // ถังเดียวกับแถวที่กด
+    });
+    const byDay = {};
+    for (const d of rows) {
+      const k = d.production_sessions.work_date;
+      byDay[k] = (byDay[k] || 0) + dtLineMin(d, laneOf(d.production_sessions), { affectsBy: affectsLn });
+    }
+    const days = [];
+    for (let i = TD_HIST_DAYS - 1; i >= 0; i--) {
+      const key = dateStrAdd(tdDate, -i);
+      days.push({ key, min: +(byDay[key] || 0).toFixed(1) });
+    }
+    return {
+      days, hitDays: days.filter(d => d.min > 0).length, count: rows.length, from: tdDrillRaw.from,
+      total: +days.reduce((a, d) => a + d.min, 0).toFixed(1),
+      max: Math.max(...days.map(d => d.min), 1),
+    };
+  }, [tdDtDrill, tdDrillRaw, tdDrillTypeKey, tdShift, tdScopeKey, tdTeamHistOk, tdSchedHist.state, tdTeam, teamOn, tdDtIdx, flowByLine, affectsLn, tdDate]);
 
   /* ══════════════════════════════════════════════════════════════════════
      TAB: TREND — historical range analytics (เดิม)
@@ -2043,11 +2143,17 @@ export default function OEEAnalytics() {
                 style={{ ...s.tab(false), color: 'var(--blue)', border: '1px solid var(--blue-line)', whiteSpace: 'nowrap' }}>
                 {trI18n('ดูย้อนหลังเต็ม (30 วัน)')}
               </button>
-              {/* ⚠️ ตัวกรองทีมมีผลกับตัวเลข "วันนี้" แต่ไม่มีผลกับค่าเฉลี่ยย้อนหลัง (ตารางกะโหลดมาแค่วันที่เลือก)
-                  — ห้ามปล่อยให้คนอ่านคิดว่าเทียบทีมเดียวกัน */}
-              {tdTeam && (
+              {/* 09/12 — ค่าเฉลี่ยย้อนหลังกรองทีมด้วยตารางกะของแต่ละวันแล้ว · อ่านตารางกะ/ย้อนหลังไม่ได้ = เขียนบอก (ไม่แสดงค่าแทนการเดา) */}
+              {(tdTeam && !tdTeamHistOk) && (
                 <div style={{ fontSize: 11, color: 'var(--amber)', maxWidth: 220, textAlign: 'right', lineHeight: 1.45 }}>
-                  ⚠ {trI18n("ค่าเฉลี่ยย้อนหลัง")} <b>{trI18n('ไม่ได้กรองทีม')} {tdTeam}</b> — {trI18n("เทียบกับทุกทีม")}
+                  ⚠ {tdSchedHist.state === 'error'
+                    ? trI18n('อ่านตารางกะย้อนหลังไม่สำเร็จ — กรองทีมย้อนหลังไม่ได้ จึงไม่แสดงค่าเฉลี่ยย้อนหลัง')
+                    : trI18n('กำลังโหลดตารางกะย้อนหลัง…')}
+                </div>
+              )}
+              {tdHistory.error && (
+                <div style={{ fontSize: 11, color: 'var(--red)', maxWidth: 220, textAlign: 'right', lineHeight: 1.45 }}>
+                  ⚠ {trI18n('โหลดข้อมูลย้อนหลังไม่ครบ — ค่าเฉลี่ยอาจคลาดเคลื่อน')}
                 </div>
               )}
             </div>
@@ -2213,12 +2319,19 @@ export default function OEEAnalytics() {
                     {tdDtDrill.kind === 'cause' && tdDrillHist && (
                       <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 12px', margin: '10px 0 4px' }}>
                         {tdDrillHist.loading ? (
-                          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('กำลังโหลดย้อนหลัง 30 วัน…')}</div>
+                          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('กำลังโหลดย้อนหลัง')} {TD_HIST_DAYS} {trI18n('วัน…')}</div>
                         ) : tdDrillHist.error ? (
                           <div style={{ fontSize: 12, color: 'var(--red)' }}>{trI18n('โหลดย้อนหลังไม่สำเร็จ —')} {tdDrillHist.error}</div>
                         ) : (<>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 7 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{trI18n('ย้อนหลัง 30 วัน')}</div>
+                            {/* 09/12 — หัวต้องบอกช่วงจริง + ว่ากรองอะไรอยู่ (แท็บวันนี้ไม่มีตัวกรองช่วง ⇒ ความยาวคงที่ TD_HIST_DAYS วัน) */}
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>
+                              {trI18n('ย้อนหลัง')} {TD_HIST_DAYS} {trI18n('วัน')} ({tdDrillHist.from} – {tdDate})
+                              <span style={{ fontWeight: 600, color: 'var(--muted)' }}>
+                                {' · '}{tdScopeLabel}{tdShift ? ` · ${tdShift === 'day' ? trI18n('กะเช้า') : trI18n('กะดึก')}` : ''}{tdTeam ? ` · Team ${tdTeam}` : ''}
+                                {' · '}{trI18n('นาทีที่ไลน์หยุด (นับแบบเดียวกับแถวที่กด)')}
+                              </span>
+                            </div>
                             <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
                               {trI18n("เกิด")} <b style={{ color: 'var(--text)' }}>{tdDrillHist.hitDays}</b> {trI18n('วัน ·')} <b style={{ color: 'var(--text)' }}>{tdDrillHist.count}</b> {trI18n("ครั้ง · รวม")} <b style={{ color: 'var(--blue)' }}>{Math.round(tdDrillHist.total).toLocaleString()}</b> {trI18n("นาที")}
                             </div>
@@ -2234,19 +2347,19 @@ export default function OEEAnalytics() {
                             ))}
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>
-                            <span>{dateStrAdd(tdDate, -29)}</span>
+                            <span>{tdDrillHist.from}</span>
                             <span style={{ color: 'var(--amber)' }}>{trI18n('■ วันที่เลือก')}</span>
                             <span>{tdDate}</span>
                           </div>
                           {tdDrillHist.hitDays >= 10 && (
                             <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 7, lineHeight: 1.5 }}>
-                              ⚠ {trI18n("เกิด")} {tdDrillHist.hitDays} {trI18n("วันจาก 30 วัน = ปัญหาเรื้อรัง ไม่ใช่เหตุการณ์เดียว — ควรเปิดโปรเจคปรับปรุงที่")} <b>/improvements</b> {trI18n("แทนการแก้ซ้ำทุกวัน")}
+                              ⚠ {trI18n("เกิด")} {tdDrillHist.hitDays} {trI18n("วันจาก")} {TD_HIST_DAYS} {trI18n("วัน = ปัญหาเรื้อรัง ไม่ใช่เหตุการณ์เดียว — ควรเปิดโปรเจคปรับปรุงที่")} <b>/improvements</b> {trI18n("แทนการแก้ซ้ำทุกวัน")}
                             </div>
                           )}
                         </>)}
                       </div>
                     )}
-                    {tdDtDrill.kind === 'cause' && !tdDtDrill.typeId && (
+                    {tdDtDrill.kind === 'cause' && !tdDrillTypeKey && (
                       <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '10px 0 4px' }}>
                         ({trI18n("รายการกลุ่มนี้ไม่ได้ผูกกับประเภท Downtime — ดูย้อนหลังให้ไม่ได้")})
                       </div>

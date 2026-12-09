@@ -49,7 +49,8 @@ import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
 import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
-import { checkWriteRows } from '../utils/dbWrite';   // RLS ปฏิเสธ UPDATE/DELETE = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
+import { checkWriteRows } from '../utils/dbWrite';
+import { fetchAllPages } from '../utils/fetchByIds';   // 09/12 รายการใบแบ่งหน้า (เพดาน 1,000 แถว/คิวรี)   // RLS ปฏิเสธ UPDATE/DELETE = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
 import useIsMobile from '../utils/useIsMobile';
 /* 🗑️ ถังเหลือง/แดง — **ชิ้นเดียวกับที่ /qa ใช้** embed ทั้งดุ้น ไม่แก้ของเดิม (pattern เดียวกับ /equipment)
    user 19/10: *"feature ถังเหลือง/แดง ควรจะอยู่กับผลิตนะ หลักๆ ผลิตจะเป็นคน input data มาจาก daily report
@@ -196,18 +197,28 @@ export default function ScrapReport() {
      `none` ไม่มีใบจริง · `scope0` บัญชีนี้ไม่มีไลน์ในขอบเขต (ไม่เคยยิงคิวรีเลย) ·
      `unknown` คิวรีถามว่า "นอกช่วงมีมั้ย" ล่ม ⇒ ตอบไม่ได้ว่าทั้งระบบมีใบหรือไม่ */
   const [emptyWhy, setEmptyWhy] = useState('none');
+  const listReq = useRef(0);   // stale guard — เปลี่ยนช่วงเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
   const loadReports = useCallback(async () => {
+    const rid = ++listReq.current;
+    const stale = () => rid !== listReq.current;
     if (scopedLineNames && scopedLineNames.length === 0) {   // ถูก scope แต่ไม่มีไลน์ → ไม่เคยยิงคิวรี
       setReports([]); setOutside(null); setEmptyWhy('scope0'); return;
     }
     /* 🔴 จอรายการเลือกเฉพาะคอลัมน์ที่ใช้ · ใบเต็มดึงตอนเปิดทีละใบ (egress · กฎเขียน DB ข้อ 11)
        หัวใบมี ~20 คอลัมน์ รวมชื่อผู้อนุมัติ 5 ช่อง ที่ตารางไม่ได้โชว์เลย */
-    let q = supabaseDR.from('scrap_reports')
-      .select('id, doc_no, report_date, line_name, status, product_categories')
-      .gte('report_date', listFrom).lte('report_date', listTo);
-    if (scopedLineNames) q = q.in('line_name', scopedLineNames);   // ดัน scope เข้า query
+    /* 09/12 — แบ่งหน้า (เดิมคิวรีเดียว = เพดาน 1,000 แถวตัดเงียบ ⇒ ช่วงปี/ทั้งหมด นับขาด) · `id` ปิดท้ายลำดับ */
+    const build = () => {
+      let q = supabaseDR.from('scrap_reports')
+        .select('id, doc_no, report_date, line_name, status, product_categories')
+        .gte('report_date', listFrom).lte('report_date', listTo);
+      if (scopedLineNames) q = q.in('line_name', scopedLineNames);   // ดัน scope เข้า query
+      return q.order('report_date', { ascending: false }).order('created_at', { ascending: false });
+    };
     // ⚠️ supabase-js ไม่ throw — ไม่อ่าน error = คิวรีล่มแล้วจอขึ้นเหมือน "ไม่มีข้อมูล" (กฎเหล็กข้อ 1)
-    const { data, error } = await q.order('report_date', { ascending: false }).order('created_at', { ascending: false });
+    const pg = await fetchAllPages(build, { maxPages: 1000 });
+    if (stale()) return;
+    const data = pg.rows;
+    const error = pg.error ? { message: pg.error } : (pg.truncated ? { message: 'ใบเยอะเกินเพดานการดึง — แสดงไม่ครบ' } : null);
     if (error) { setListErr(error.message); setReports([]); setOutside(null); return; }
     setListErr(null);
     setReports(data || []);
@@ -217,6 +228,7 @@ export default function ScrapReport() {
     let oq = supabaseDR.from('scrap_reports').select('report_date').order('report_date', { ascending: false }).limit(1);
     if (scopedLineNames) oq = oq.in('line_name', scopedLineNames);
     const { data: any1, error: oe } = await oq;
+    if (stale()) return;
     setOutside(!oe && any1?.length ? { latest: any1[0].report_date } : null);
     /* คิวรี probe ล่ม = **ไม่รู้** ห้ามอ่านเป็น "ทั้งระบบยังไม่มีใบเลย" */
     setEmptyWhy(oe ? 'unknown' : 'none');

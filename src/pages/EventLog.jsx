@@ -1,6 +1,7 @@
 import { useContext, useMemo, useState, useCallback, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
+import { fetchAllPages } from '../utils/fetchByIds';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import { can } from '../utils/permissions';
@@ -68,13 +69,17 @@ export default function EventLog() {
       scopedNames = sc.names;
       visibleLines = visibleLines.filter(l => okSet.has(norm(l.name)));
     }
-    let logQ = supabase.from('cqi15_event_logs')
-      .select(`*, cqi15_event_definitions(*), cqi15_event_approvals(*, profiles(full_name)), profiles!cqi15_event_logs_reported_by_fkey(full_name)`)
-      .order('created_at', { ascending: false });
-    if (scopedNames) logQ = scopedNames.length ? logQ.in('line_name', scopedNames) : logQ.eq('line_name', '__none__');
-    logQ = logQ.limit(200);
+    /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — เดิม `.limit(200)` ใบล่าสุด แล้วตัวกรองวันที่ + การ์ด KPI
+       กรองฝั่งจอจากชุดที่ถูกตัด ⇒ เลือกวันเก่ากว่า 200 ใบล่าสุด = "0 รายการ" ทั้งที่มีใบ · ตอนนี้ดึงครบทุกหน้า (ยอมช้า) */
+    const logQ = fetchAllPages(() => {
+      let q = supabase.from('cqi15_event_logs')
+        .select(`*, cqi15_event_definitions(*), cqi15_event_approvals(*, profiles(full_name)), profiles!cqi15_event_logs_reported_by_fkey(full_name)`)
+        .order('created_at', { ascending: false });
+      if (scopedNames) q = scopedNames.length ? q.in('line_name', scopedNames) : q.eq('line_name', '__none__');
+      return q;
+    }, { maxPages: 1000 }).then(r => ({ data: r.rows, error: r.error ? { message: r.error } : (r.truncated ? { message: tr('โหลดไม่ครบ') } : null) }));
     const [
-      { data: logData },
+      { data: logData, error: logErr },
       { data: defData },
       { data: chkData },
       { data: matData },
@@ -84,6 +89,8 @@ export default function EventLog() {
       supabase.from('cqi15_check_items').select('*').order('check_no'),
       supabase.from('cqi15_event_check_matrix').select('*'),
     ]);
+    // อ่านไม่สำเร็จ ≠ ไม่มีใบ (กฎเหล็กข้อ 1/12) — บอกบนจอ
+    if (logErr) toast.error(`${tr('โหลดรายการ Event ไม่สำเร็จ')}: ${logErr.message}`);
     // safety net: กรองซ้ำฝั่ง client เผื่อ line_name มีช่องว่าง/ตัวพิมพ์ต่าง (query .in เทียบ exact)
     let visibleLogs = logData || [];
     if (scopedNames) {
