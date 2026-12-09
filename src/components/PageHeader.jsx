@@ -302,6 +302,21 @@ export default function PageHeader({
     ro.observe(root);
     return () => ro.disconnect();
   }, [sticky, !!detailItems, fullSticky]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* 📐 09/12 (user ทัก "ขอบขวาของ detail กับแถว header ไม่เท่ากัน"): เดิมรากเว้นขวา 52px กัน 🔔 **ตลอดเวลา** ที่เป็น sticky
+     ⇒ แถว 2 + แถบกรองสั้นกว่าเนื้อหาข้างล่าง 52px ทั้งที่ 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ได้ทับ
+     ⇒ เว้น 52px **เฉพาะตอนก้อนค้างบนจริง** (`stuck` — แถว 2 ขึ้นไปอยู่ระดับเดียวกับ 🔔 fixed top:10) · ไม่ค้าง = ขอบขวาตรงเนื้อหา
+     วัดจาก `getBoundingClientRect().top <= stickTop` ฟัง scroll แบบ capture (ตัวเลื่อนอาจเป็น window หรือ <main>) */
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!sticky) { setStuck(false); return undefined; }
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const check = () => setStuck(root.getBoundingClientRect().top <= stickTop + 0.5);
+    check();
+    document.addEventListener('scroll', check, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', check, { capture: true });
+  }, [sticky, stickTop]);
+  const bellInset = sticky && stuck && !(fullSticky && !isMobile);   // ก้อนค้างบนทับระดับ 🔔 ⇒ เว้นขวา 52
   const leafLabel = stripIcon(tr((activeGroup ? activeGroup.children : rawTabs).find(t => t.key === tab)?.label));
   const tabLabel = activeGroup ? [stripIcon(tr(activeGroup.label)), leafLabel].filter(Boolean).join(' › ') : leafLabel;
 
@@ -396,15 +411,15 @@ export default function PageHeader({
     <div data-ph-root="1" ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: stdOneRow ? 6 : 10, marginBottom: 'var(--ph-mb, 12px)',
       /* 📌 sticky: พื้นทึบกันเนื้อหาทะลุ · z ต่ำกว่าแผงเมนู (997+) / กระดิ่ง (1200) · เว้นขวาพ้น 🔔 ให้แถบแท็บ (ชื่อหน้าย้ายมาเว้นที่นี่แทน) */
       ...(sticky ? { position: 'sticky', top: stickTop, zIndex: 50, background: 'var(--bg)',
-        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar */
-        paddingRight: fullSticky && !isMobile ? 0 : 52,
+        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar · 09/12: เว้นเฉพาะตอนค้าง (`bellInset`) */
+        paddingRight: bellInset ? 52 : 0,
         ...(isMobile ? { paddingLeft: 50 } : null) } : null) }}>
       {!compact && crumbs}
 
       {(!inHub || sub || actions) && (
       <div className="ph-chrome" style={{
         display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center',
-        justifyContent: 'space-between', paddingRight: (inHub || sticky) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · sticky = รากเว้นให้แล้ว
+        justifyContent: 'space-between', paddingRight: (inHub || bellInset || (sticky && fullSticky)) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · ค้างบน = รากเว้นให้แล้ว (09/12)
       }}>
         <div style={{ minWidth: 0 }}>
           {!inHub && (
