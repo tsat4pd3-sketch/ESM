@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
 import { PLANNER_SALES_TABS, PLANNER_MOVED_TABS } from '../utils/navSubTabs';
+import SalesGroupDashboard from '../components/SalesGroupDashboard';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -1978,7 +1979,7 @@ export function PlannerSalesBody({ tab }) {
 export default function PlannerSales() {
   const [sp] = useSearchParams();
   const moved = PLANNER_MOVED_TABS[sp.get('tab')];
-  const [tab, setTab] = useTabParam(PLANNER_SALES_TABS.map(t => t.key), 'upload');
+  const [tab, setTab] = useTabParam(PLANNER_SALES_TABS.map(t => t.key), 'dashboard');
   if (moved) return <Navigate to={`/production-plan?tab=${moved}`} replace />;
   return (
     <Page top="flush">
@@ -1988,7 +1989,7 @@ export default function PlannerSales() {
         tabs={PLANNER_SALES_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
         tab={tab} onTab={setTab}
       />
-      <PlannerSalesBody tab={tab} />
+      {tab === 'dashboard' ? <SalesGroupDashboard /> : <PlannerSalesBody tab={tab} />}
     </Page>
   );
 }
