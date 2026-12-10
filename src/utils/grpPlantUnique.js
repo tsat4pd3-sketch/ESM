@@ -13,7 +13,8 @@
    📄 docs/modules/group-platform.md §ขั้น B++ (ห้ามซ้ำในโรงงาน)
 
    รูปแบบ: 'db|ตาราง|ชื่อ index|คอลัมน์ตามลำดับใน index' · คอลัมน์ว่าง = index มี expression (upsert ชี้ไม่ได้อยู่แล้ว) */
-export const PLANT_UNIQUE = Object.freeze([
+// /* @__PURE__ */ + สร้างดัชนีตอนใช้ครั้งแรก ⇒ build ของระบบเดิม (IS_GROUP เท็จ) ตัดทั้งไฟล์ทิ้งจากบันเดิล
+export const PLANT_UNIQUE = /* @__PURE__ */ Object.freeze([
   'main|act02_area|act02_area_area_code_key|area_code',
   'main|act02_audit|act02_audit_audit_no_key|audit_no',
   'main|act02_checklist|act02_checklist_year_item_no_key|year,item_no',
@@ -125,22 +126,24 @@ export const PLANT_UNIQUE = Object.freeze([
 const setKey = (cols) => cols.split(',').map((c) => c.trim()).filter(Boolean).sort().join(',');
 
 /** ตาราง → ชุดคอลัมน์ (เรียงแล้ว) ที่ถูกแปลง · ชื่อตารางไม่ซ้ำข้าม 2 ฐาน (ด่านในเทส) ⇒ ไม่ต้องรู้ว่าคำขอไปฐานไหน */
-const INDEX = (() => {
-  const m = new Map();
+let INDEX = null;
+function index() {
+  if (INDEX) return INDEX;
+  INDEX = new Map();
   for (const row of PLANT_UNIQUE) {
     const [, table, , cols] = row.split('|');
     if (!cols) continue;
-    if (!m.has(table)) m.set(table, new Set());
-    m.get(table).add(setKey(cols));
+    if (!INDEX.has(table)) INDEX.set(table, new Set());
+    INDEX.get(table).add(setKey(cols));
   }
-  return m;
-})();
+  return INDEX;
+}
 
 /** on_conflict นี้ชี้ index ที่ถูกแปลงไหม (เทียบแบบชุด — ลำดับที่จอเขียนไม่ต้องตรงกับ index) */
 export function isPlantConflict(table, onConflict) {
   const k = setKey(String(onConflict || ''));
   if (!k || k.split(',').includes('plant_node_id')) return false;
-  return !!INDEX.get(table)?.has(k);
+  return !!index().get(table)?.has(k);
 }
 
 /** URL ของ PostgREST ที่ upsert ด้วย on_conflict ตรงรายการ ⇒ เติม plant_node_id ข้างหน้า · อื่นๆ คืน URL เดิมเป๊ะ */
