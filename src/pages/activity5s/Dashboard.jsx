@@ -11,6 +11,7 @@ import { monthsShort, yearDisplay, fmtDate } from '../../utils/dateFormat';
 import { fetchAllPages, fetchByIds } from '../../utils/fetchByIds';
 import { getWorkDate } from '../../utils/workDate';
 import StdBarChart from '../../components/StdBarChart';
+import Modal from '../../components/Modal';
 import { StrategyBook } from '../../components/StrategyBook';
 import PlanGantt from '../../components/PlanGantt';
 import TeamOrgChart from '../../components/TeamOrgChart';
@@ -327,12 +328,9 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {body}
       {picked && (
-        <div className="overlay">
-          <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '94vh', overflowY: 'auto' }}>
-            <h3 style={{ marginTop: 0, fontSize: 17, color: 'var(--text)' }}>{picked.code} {picked.name}</h3>
-            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
-              {tr('ทีม')} {picked.team} · {tr('แผน')} {picked.planned} · {tr('ตรวจจริง')} {picked.actual} · {f2(picked.percent)}%
-            </div>
+        <Modal title={<>{picked.code} {picked.name}</>} width={620} onClose={() => setPicked(null)}
+          sub={<>{tr('ทีม')} {picked.team} · {tr('แผน')} {picked.planned} · {tr('ตรวจจริง')} {picked.actual} · {f2(picked.percent)}%</>}
+          footer={<button className="pg-btn" onClick={() => setPicked(null)}>{tr('ปิด')}</button>}>
             <SimpleTable rows={picked.audits} rowKey={r => r.act_audit} empty={tr('ยังไม่มีประวัติการเข้าตรวจ')}
               cols={[
                 { key: 'd', label: tr("วันที่"), render: r => fmtDate(r.audited_at) },
@@ -341,11 +339,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
                 { key: 'p', label: '%', align: 'right', render: r => f2(r.percent_score) },
                 { key: 'r', label: tr("ผล"), render: r => (r.result ? <Chip tone={r.result === 'PASS' ? 'green' : 'red'}>{r.result}</Chip> : '-') },
               ]} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-              <button className="pg-btn" onClick={() => setPicked(null)}>{tr('ปิด')}</button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );

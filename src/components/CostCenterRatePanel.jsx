@@ -2,6 +2,7 @@ import { Fragment, useState, useEffect, useMemo, useCallback, useContext } from 
 import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import CollapseCard from './CollapseCard';
+import Modal from './Modal';
 import ReadOnlyNote from './ReadOnlyNote';
 import SimpleMasterPanel from './SimpleMasterPanel';
 import CostCenterSelect from './CostCenterSelect';
@@ -279,12 +280,18 @@ export default function CostCenterRatePanel({ nodes, lines }) {
 
         {/* modal ฟอร์ม rate — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5 */}
         {form && (
-          <div className="overlay">
-            <div className="modal" style={{ width: 'min(560px, 94vw)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>{form.id ? tr('✏️ แก้ Activity Rate') : tr('➕ เพิ่ม Activity Rate')}</h3>
-                <button onClick={() => setForm(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-              </div>
+          <Modal
+            title={form.id ? tr('✏️ แก้ Activity Rate') : tr('➕ เพิ่ม Activity Rate')}
+            onClose={() => setForm(null)}
+            busy={saving}
+            width={560}
+            footer={<>
+                  <button onClick={() => setForm(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
+                  <button onClick={handleSave} disabled={saving} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+                    {saving ? tr('กำลังบันทึก...') : tr('💾 บันทึก')}
+                  </button>
+            </>}
+          >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', flex: 1 }}>Cost Center *
@@ -345,15 +352,8 @@ export default function CostCenterRatePanel({ nodes, lines }) {
                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('หมายเหตุ')}
                   <input value={form.note || ''} onChange={e => setForm({ ...form, note: e.target.value })} placeholder={tr('เช่น rate ปี 2026 จากบัญชี')} style={{ marginTop: 4 }} />
                 </label>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                  <button onClick={() => setForm(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-                  <button onClick={handleSave} disabled={saving} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
-                    {saving ? tr('กำลังบันทึก...') : tr('💾 บันทึก')}
-                  </button>
-                </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
       </CollapseCard>
     </>

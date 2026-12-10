@@ -28,6 +28,7 @@ import { voidBlockReason, cleanVoidReason, SESSION_VOID, voidBadge, isVoidSessio
 import { tr, dateLocale } from '../../utils/i18n';
 import { toneVar, toneDim } from '../../utils/statusTone';
 import { askConfirm } from '../../utils/askConfirm';
+import Modal from '../../components/Modal';
 import { CAT_META, CHIP_N, cancelBtnStyle, fmtMin, saveBtnStyle, workDate } from './shared';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -774,12 +775,16 @@ export function HistoryTab({ role }) {
           else toast.success(`${tr("ออกใบ")} ${r.doc.doc_no} ${tr("แล้ว")}`);
         };
         return (
-          <div className="overlay" style={{ zIndex: 2200 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber-line)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(94vw,520px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--amber)' }}>{tr('ใบรายงานปัญหาการผลิต (ย้อนหลัง)')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-                {hs.line_name} · {hs.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(hs.work_date)}
-              </div>
+          <Modal title={tr('ใบรายงานปัญหาการผลิต (ย้อนหลัง)')} tone="amber" z={2200} width={520} busy={histSheet.busy}
+            sub={<>{hs.line_name} · {hs.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(hs.work_date)}</>}
+            onClose={() => setHistSheet(null)}
+            footer={<>
+                <button onClick={() => setHistSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                <button onClick={doPrint} disabled={histSheet.busy}
+                  style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: histSheet.busy ? 0.6 : 1 }}>
+                  {histSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
+                </button>
+            </>}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ปัญหา (หัวเรื่องบนหัวใบ)')}</label>
               <input value={histSheet.title} autoFocus
                 onChange={e => setHistSheet(v => ({ ...v, title: e.target.value }))}
@@ -790,15 +795,7 @@ export function HistoryTab({ role }) {
                 {tr("ออกใหม่ได้ทุกเมื่อ — ดึงจาก downtime/ของเสียที่บันทึกไว้ของกะนี้")} <b>{tr('ไม่ต้องเซฟไฟล์เก็บเอง')}</b>
                 <br />{tr('📌 ระบบ')} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — ครั้งต่อไปกดปุ่ม 🧾 เลขที่ใบ เพื่อพิมพ์ใบเดิมซ้ำ")}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button onClick={() => setHistSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={doPrint} disabled={histSheet.busy}
-                  style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: histSheet.busy ? 0.6 : 1 }}>
-                  {histSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         );
       })()}
     </div>

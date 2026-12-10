@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { checkWrite } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
@@ -53,22 +54,17 @@ function MarkModal({ people, onClose, onDone }) {
     onDone();
   };
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 520px)', maxWidth: 520, maxHeight: '94vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}>
-        <div style={{ flexShrink: 0, padding: '18px 24px 12px', borderBottom: '1px solid var(--border)', fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
-          {tr('บันทึกอบรม 5ส แล้ว')} · {people.length} {tr('คน')}
-        </div>
-        <div className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <Modal title={<>{tr('บันทึกอบรม 5ส แล้ว')} · {people.length} {tr('คน')}</>} width={520} busy={busy} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn primary" onClick={save} disabled={busy || !day}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 12, color: 'var(--text2)' }}>{people.map(p => `${p.employee_id_code} ${p.name || ''}`.trim()).join(' · ')}</div>
           <label><span style={lab}>{tr('วันที่อบรม')} *</span><input style={inp} type="date" value={day} max={getWorkDate()} onChange={e => setDay(e.target.value)} /></label>
           <label><span style={lab}>{tr('หมายเหตุ (หัวข้อ/รุ่น)')}</span><input style={inp} value={note} onChange={e => setNote(e.target.value)} /></label>
         </div>
-        <div className="m-stickfoot" style={{ flexShrink: 0, borderTop: '1px solid var(--border)', padding: '10px 24px 14px', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn primary" onClick={save} disabled={busy || !day}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -41,6 +41,7 @@ import { buildUserIssues, issueSummaryText, issueDef, SEV_FIX } from '../utils/u
 import SearchInput from '../components/SearchInput';
 import { ALL } from '../utils/filterLabels';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
@@ -1536,12 +1537,31 @@ export default function AddUser() {
 
       {/* Create / Edit Modal */}
       {showModal && (
-        <div className="overlay">
-          {/* จอ desktop: ขยายกว้าง 2 คอลัมน์ ห้ามทรงแคบสูงจนล้นจอ (UI-CONVENTIONS "ขยายกว้างก่อนยอมสูงเกินจอ") */}
-          <div className="modal" style={{ width: 'min(96vw, 920px)', maxWidth: 920, maxHeight: '94vh', overflowY: 'auto' }}>
-            <h3 style={{ marginTop: 0, marginBottom: 18, fontFamily: 'var(--font-display)', color: 'var(--text)', fontSize: 17 }}>
-              {modalMode === 'create' ? tr("➕ เพิ่มผู้ใช้ใหม่") : tr("✏️ แก้ไขข้อมูลผู้ใช้")}
-            </h3>
+        /* จอ desktop: ขยายกว้าง 2 คอลัมน์ ห้ามทรงแคบสูงจนล้นจอ (UI-CONVENTIONS "ขยายกว้างก่อนยอมสูงเกินจอ") */
+        <Modal title={modalMode === 'create' ? tr("➕ เพิ่มผู้ใช้ใหม่") : tr("✏️ แก้ไขข้อมูลผู้ใช้")}
+          width={920} busy={loading} onClose={() => setShowModal(false)}
+          footer={<>
+                {modalMode === 'edit' && form.role !== 'admin' && (
+                  <button type="button" onClick={() => handleDelete()} disabled={loading}
+                    title={tr('ลบบัญชีถาวร (ลบตัวเอง/บัญชี admin ไม่ได้)')}
+                    style={{ padding: '12px 16px', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: loading ? 'default' : 'pointer' }}>
+                    {tr('ลบผู้ใช้')}
+                  </button>
+                )}
+                <button
+                  onClick={modalMode === 'create' ? handleCreate : handleUpdate}
+                  disabled={loading}
+                  style={{ flex: 2, padding: 12, background: loading ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 14, cursor: loading ? 'default' : 'pointer' }}
+                >
+                  {loading ? tr('กำลังบันทึก...') : modalMode === 'create' ? tr('สร้าง Account') : tr('บันทึก')}
+                </button>
+                <button
+                  onClick={() => setShowModal(false)}
+                  style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}
+                >
+                  {tr('ยกเลิก')}
+                </button>
+          </>}>
 
             <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 13, alignItems: 'start' }}>
               {/* โซน 1: ตัวตน (ตำแหน่ง = แสดงผล) แยกชัดจากโซน 2: สิทธิ์ — เคยปนกันจน user งงว่าตำแหน่งคือสิทธิ์ */}
@@ -2343,32 +2363,8 @@ export default function AddUser() {
                   </div>
                 );
               })()}
-
-              <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, marginTop: 4 }}>
-                {modalMode === 'edit' && form.role !== 'admin' && (
-                  <button type="button" onClick={() => handleDelete()} disabled={loading}
-                    title={tr('ลบบัญชีถาวร (ลบตัวเอง/บัญชี admin ไม่ได้)')}
-                    style={{ padding: '12px 16px', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: loading ? 'default' : 'pointer' }}>
-                    {tr('ลบผู้ใช้')}
-                  </button>
-                )}
-                <button
-                  onClick={modalMode === 'create' ? handleCreate : handleUpdate}
-                  disabled={loading}
-                  style={{ flex: 2, padding: 12, background: loading ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 14, cursor: loading ? 'default' : 'pointer' }}
-                >
-                  {loading ? tr('กำลังบันทึก...') : modalMode === 'create' ? tr('สร้าง Account') : tr('บันทึก')}
-                </button>
-                <button
-                  onClick={() => setShowModal(false)}
-                  style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}
-                >
-                  {tr('ยกเลิก')}
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </Page>
   );

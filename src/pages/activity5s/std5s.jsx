@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { checkWrite } from '../../utils/dbWrite';
@@ -117,13 +118,20 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
   );
   const block = isNew ? newBlock : canHandle ? closeBlock : '';
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}>
-        <div style={{ flexShrink: 0, padding: '18px 24px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr(isNew ? 'แจ้งปัญหามาตรฐาน' : 'ปัญหามาตรฐาน')} {!isNew && <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{item.issue_no}</span>}</span>
-          {!isNew && <Chip st={item.status} />}
-        </div>
-        <div className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
+    <Modal width={760} busy={busy || !!crop} onClose={onClose}
+      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span>{tr(isNew ? 'แจ้งปัญหามาตรฐาน' : 'ปัญหามาตรฐาน')} {!isNew && <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{item.issue_no}</span>}</span>
+        {!isNew && <Chip st={item.status} />}
+      </span>}
+      footer={<>
+          <span style={{ fontSize: 12, color: 'var(--red)', marginRight: 'auto' }}>{block && (isNew || file || note.trim()) ? `⚠ ${block}` : ''}</span>
+            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(isNew || canHandle ? 'ยกเลิก' : 'ปิด')}</button>
+            {isNew && <button className="pg-btn primary" onClick={open} disabled={busy || !!newBlock} title={newBlock || undefined}>{busy ? tr('กำลังบันทึก…') : tr('แจ้งทีมมาตรฐาน')}</button>}
+            {canHandle && item.status === 'OPEN' && <button className="pg-btn" onClick={progress} disabled={busy}>🛠 {tr('รับเรื่อง (กำลังแก้)')}</button>}
+            {canHandle && <button className="pg-btn primary" onClick={close} disabled={busy || !!closeBlock} title={closeBlock || undefined}>✓ {tr('แก้แล้ว ปิดเรื่อง')}</button>}
+      </>}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {isNew ? (
             <>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('พบเอกสาร/จุดที่ยังไม่มีมาตรฐาน หรือมาตรฐานไม่ถูกต้อง — ถ่ายรูป 16:9 + พิมพ์รายละเอียด ส่งให้ทีมมาตรฐานอัปเดตหรือแก้ไข')}</div>
@@ -194,17 +202,7 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
               onCancel={() => setCrop(null)} onConfirm={(f) => { setCrop(null); if (!f) return; if (preview) URL.revokeObjectURL(preview); setFile(f); setPreview(URL.createObjectURL(f)); }} />
           )}
         </div>
-        <div className="m-stickfoot" style={{ flexShrink: 0, borderTop: '1px solid var(--border)', padding: '10px 24px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, color: 'var(--red)' }}>{block && (isNew || file || note.trim()) ? `⚠ ${block}` : ''}</span>
-          <span style={{ display: 'flex', gap: 8 }}>
-            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(isNew || canHandle ? 'ยกเลิก' : 'ปิด')}</button>
-            {isNew && <button className="pg-btn primary" onClick={open} disabled={busy || !!newBlock} title={newBlock || undefined}>{busy ? tr('กำลังบันทึก…') : tr('แจ้งทีมมาตรฐาน')}</button>}
-            {canHandle && item.status === 'OPEN' && <button className="pg-btn" onClick={progress} disabled={busy}>🛠 {tr('รับเรื่อง (กำลังแก้)')}</button>}
-            {canHandle && <button className="pg-btn primary" onClick={close} disabled={busy || !!closeBlock} title={closeBlock || undefined}>✓ {tr('แก้แล้ว ปิดเรื่อง')}</button>}
-          </span>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
