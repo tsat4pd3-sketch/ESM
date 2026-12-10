@@ -25,7 +25,7 @@
 | Line Balance + กราฟ CT vs TT | Line Balance | |
 | Yamazumi + Pareto NVA | Yamazumi | ใช้ `<ParetoChart>` กลาง |
 | Detail+ (คะแนน fix-first + คำแนะนำ 12 แบบ) | เจาะ Process | น้ำหนัก NVA 1 / NNVA 0.7 / VA 0.4 / อื่น 0.7 · factor NVA 1 อื่น 0.5 |
-| Standardwork (เดิน/เคลื่อนย้าย/คน/เครื่อง) | Standard Work | **ยังไม่มีปุ่มพิมพ์** — ต้อง register `/doc-forms` ก่อน |
+| Standardwork (เดิน/เคลื่อนย้าย/คน/เครื่อง) | Standard Work | 🖨️ พิมพ์ได้ (10/12) — ดู §ใบพิมพ์ |
 | Summary (เกณฑ์ LB 85/70 · VA 30/15 · OEE 85/60 · ใกล้ TT 0.9) | สรุป | |
 | VSM Map, Routing2, KANBAN, Store ฯลฯ | **ไม่ทำซ้ำ** | ESM มีแล้ว (`/vsm` เอกสาร+สด · Routing ใน Product Master · Kanban) |
 
@@ -38,4 +38,12 @@
 ## ข้อห้าม
 - ห้ามคิดสูตร Lean ในหน้า — เพิ่มที่ `leanTools.js` + เทส
 - ห้ามคำนวณ OEE เองจากข้อมูลผลิต — ตัวเลขจากระบบมาจาก "เอกสาร VSM" (ซึ่งมาจาก `oee.js`) เท่านั้น
-- เพิ่มปุ่มพิมพ์/ส่งออก = ต้อง register `/doc-forms` ก่อน (CLAUDE.md)
+- เพิ่มปุ่มพิมพ์/ส่งออกใหม่ = ต้อง register `/doc-forms` ก่อน (CLAUDE.md)
+
+## 🖨️ ใบพิมพ์ Standard Work (2026-12-10)
+- ปุ่ม "🖨️ พิมพ์ใบงานมาตรฐาน" ในส่วน Standard Work · พิมพ์ **process ที่เลือกอยู่** (ค่าบนจอ — ยังไม่บันทึกก็พิมพ์ได้ แต่ขึ้น toast บอก)
+- ตัวพิมพ์ `src/lib/leanStdWorkPrint.js` · แบ่งหน้า `swPages()` (`leanTools.js` · มีเทส) — **A4 แนวนอน · 1 หน้า ≤10 ขั้น · กลุ่มขนาน (3a/3b) ไม่ถูกตัดข้ามหน้า** · หัวกระดาษซ้ำทุกหน้า · สเกลแกนเวลาตามกติกา Excel (`swScale`)
+- ทะเบียน **`lean_standard_work`** (MAIN · migration `20261210c_doc_forms_lean_standard_work_main.sql` · apply แล้ว) — `form_code` ว่าง (ยังไม่มีเลขทางการ) · ช่องเซ็น Prepared/Checked/Approved · layout ล็อก
+  · ชื่อบนช่องเซ็น = `data.sign` ของงานศึกษา (ยังไม่มีช่องกรอกบนจอ) → ถอยไปชื่อประจำจากทะเบียน → ว่างให้เซ็นสด
+- 🔴 ใบไม่มี Takt = เขียน "ไม่มี Takt" ไม่วาดเส้น · ทะเบียนยังไม่ตั้งเลขฟอร์ม = เขียนบอกท้ายใบ
+- ต่างจาก Excel: ยังพิมพ์ทีละ process (Excel มีโหมด ALL ทุก process ต่อกัน)

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   detectType, rowCt, demandCalc, otCheck, processNames, processDetail, analyze, yamazumi, fixFirst,
-  standardWork, swKind, problems, oeeOf, emptyStudyData,
+  standardWork, swKind, problems, oeeOf, emptyStudyData, swPages,
 } from '../leanTools.js';
 
 /* ข้อมูลชุดจริงจาก LEANTOOLS.xlsm ของ user — ค่าคาดหวังทุกตัวด้านล่างถอดจากเซลล์ในไฟล์ (Line Balancing / Dashboard+ / Detail+ / standardwork) */
@@ -132,4 +132,20 @@ test('ปัญหาที่พบ: เรียงร้ายแรงก่
   assert.equal(p[0].sev, 3);
   assert.match(p[0].text, /คอขวด Leser/);
   for (let i = 1; i < p.length; i++) assert.ok(p[i - 1].sev >= p[i].sev);
+});
+
+test('ใบงานมาตรฐาน: หน้าละ ≤10 ขั้น · กลุ่มขนานไม่ถูกตัดข้ามหน้า', () => {
+  const mk = (nos) => nos.map(no => ({ no }));
+  assert.deepEqual(swPages([]), []);
+  const p1 = swPages(mk(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10a', '10b', '11']));
+  assert.deepEqual(p1.map(p => p.map(x => x.no)), [['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['10a', '10b', '11']]);
+  const big = swPages(mk(Array.from({ length: 12 }, (_, i) => `1${String.fromCharCode(97 + i)}`)));
+  assert.deepEqual(big.map(p => p.length), [10, 2]);
+  // ชุดจริงจาก Excel: ทุกหน้าของทุก process ≤ 10 และไม่หายสักแถว
+  const d = study();
+  for (const p of analyze(d).procs) {
+    const sw = standardWork(d, p.name), pages = swPages(sw.items);
+    assert.ok(pages.every(pg => pg.length <= 10), p.name);
+    assert.equal(pages.flat().length, sw.items.length, p.name);
+  }
 });
