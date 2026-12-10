@@ -48,6 +48,12 @@ do $d$ declare t text; begin
     execute format('grant all on public.%I to authenticated, service_role', t);
   end loop; end $d$;
 grant all on public.v_4m to authenticated; grant usage on all sequences in schema public to authenticated, service_role;
+create schema storage; grant usage on schema storage to authenticated, anon, service_role;
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+alter table storage.objects enable row level security;
+create policy objects_all on storage.objects for all to authenticated using (true) with check (true);
+grant all on storage.objects to authenticated, service_role;
+insert into storage.objects (bucket_id, name) values ('pm-images', 'old/legacy.jpg');
 insert into public.org_nodes values
  ('a0000000-0000-4000-8000-000000000001','company_group','TSG',null,true),
  ('a0000000-0000-4000-8000-000000002000','spg','AMF','a0000000-0000-4000-8000-000000000001',true),
@@ -114,7 +120,7 @@ create trigger t_audit after insert on public.four_m_logs for each row execute f
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -322,6 +328,22 @@ ok(!/service_header_plant/.test((await q(`select prosrc from pg_proc where prona
 await db.exec(load('20261210d_grp_service_plant_both.sql', 'thai_summit_esm'));
 ok(await svcIns({ role: 'service_role' }, P5, 'svc-again') === P5, 'รัน 10d ซ้ำหลัง rollback ได้');
 await db.exec(load('20261210_grp_service_plant.rollback_both.sql', 'thai_summit_esm'));
+
+// ── 10e: ไฟล์ storage แยกโรงงาน ──
+ok((await as('B', () => err(`insert into storage.objects (bucket_id, name) values ('pm-images', 'p5/b.jpg') returning *`))) === null, '10e: คน P5 อัปโหลดได้ (insert … returning แบบ storage-api)');
+ok((await q(`select grp.object_plant(id) p from storage.objects where name = 'p5/b.jpg'`))[0].p === P5, '10e: ไฟล์ใหม่ลงโรงงานคนอัปโหลด');
+ok((await q(`select grp.object_plant(id) p from storage.objects where name = 'old/legacy.jpg'`))[0].p === P4, '10e: ไฟล์เดิม (ไม่มีในทะเบียน) = โรงงานเดิม');
+ok((await as('A', () => q(`select name from storage.objects order by name`))).map((r) => r.name).join() === 'old/legacy.jpg', '10e: A (P4) ลิสต์เห็นแค่ไฟล์ P4');
+ok((await as('B', () => q(`select name from storage.objects order by name`))).map((r) => r.name).join() === 'p5/b.jpg', '10e: B (P5) ลิสต์เห็นแค่ไฟล์ P5');
+ok((await as('B', () => q(`delete from storage.objects where name = 'old/legacy.jpg' returning id`))).length === 0, '10e: B ลบไฟล์โรงงานเดิมไม่ได้ (0 แถว)');
+ok((await as('B', () => q(`update storage.objects set name = 'old/legacy.jpg' where name = 'old/legacy.jpg' returning id`))).length === 0, '10e: B ทับไฟล์โรงงานเดิมไม่ได้');
+ok((await as('A', () => q(`delete from storage.objects where name = 'p5/b.jpg' returning id`))).length === 0, '10e: A ลบไฟล์ P5 ไม่ได้');
+ok((await as('B', () => q(`delete from storage.objects where name = 'p5/b.jpg' returning id`))).length === 1
+  && (await q(`select count(*) n from grp.storage_object_plant`))[0].n == 0, '10e: B ลบไฟล์ตัวเองได้ · ทะเบียนหายตาม');
+for (let i = 0; i < 2; i++) await db.exec(load('20261210e_grp_storage_plant_both.sql', 'thai_summit_esm'));
+ok((await q(`select count(*) n from pg_policies where schemaname = 'storage' and policyname like 'grp_plant_%'`))[0].n == 3, '10e รันซ้ำได้ (ด่าน 3 ตัว)');
+const rbS = await db.exec(load('20261210_grp_storage_plant.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbS.at(-1).rows[0])[0]) === 0 && (await as('B', () => q(`select name from storage.objects`))).length === 1, 'rollback 10e: ถอดด่าน · B เห็นไฟล์เดิมเหมือนก่อน');
 
 const rbU = await db.exec(load('20261210_grp_plant_unique.rollback_both.sql', 'thai_summit_esm'));
 ok((await idef('production_lines_name_key')).includes('plant_node_id') && (await idef('su_items_mat_no_key')).includes('plant_node_id'),
