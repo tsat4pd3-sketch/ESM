@@ -70,7 +70,7 @@ export const PRODUCTION_PLAN_TABS = [
   { key: 'settings',   label: 'ตั้งค่า',                perm: 'page:/production-plan' },
 ];
 
-import { ACTIVITIES, ACTIVITY_TABS } from './activityPages.js';
+import { ACTIVITIES, ACTIVITY_TABS, LEAN_PATH, LEAN_TABS } from './activityPages.js';
 import { STORE_UNITS, storeUnitTabs } from './storeUnits.js';
 
 /* 🧰 /store-usage (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม") — ส่วนเดียวกับกิจกรรม + History · ส่วนย่อย ?sec= อยู่ในหน้า (pages/StoreUsage.jsx SECTIONS) */
@@ -93,6 +93,7 @@ export const NAV_SUB_TABS = {
   '/production-plan': { param: 'tab',  tabs: PRODUCTION_PLAN_TABS },
   /* 🎯 หมวดกิจกรรม (25/11) — 9 กิจกรรม × Dashboard · Edit Data · Setting (`src/utils/activityPages.js`) */
   ...Object.fromEntries(ACTIVITIES.map(a => [a.path, { param: 'tab', tabs: ACTIVITY_TABS }])),
+  [LEAN_PATH]: { param: 'tab', tabs: LEAN_TABS },   // 🧰 10/12 Lean มีเมนูย่อย VSM (ทับแถวบน · perm รายแท็บ)
   '/store-usage':    { param: 'tab',  tabs: STORE_USAGE_TABS },
   /* 🏬 หน้าสโตร์รายหน่วย (09/12) — Dashboard · Receiving · Issuing · Inventory */
   ...Object.fromEntries(STORE_UNITS.map(u => [u.path, { param: 'tab', tabs: storeUnitTabs(u) }])),

@@ -1,4 +1,5 @@
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
+import LEAN_FX from '../src/lib/__tests__/fixtures/leanToolsSample.json'   // 🎯 Lean Tools (10/12)
 
 /* 🧲 วันทำงาน "วันนี้" ของ harness — ใช้เฉพาะแถวที่ต้องอยู่ในกรอบที่จอกำลังดูจริงๆ
    (กฎเดียวกับ `getWorkDate()`: ก่อน 08:00 = วันก่อนหน้า) · แถวอื่นยังตรึงวันที่ไว้เหมือนเดิม */
@@ -271,6 +272,16 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* 🎯 Lean Tools (10/12 · ห้ามถอด) — `data` jsonb ของงานศึกษา ต้องมีแถวจับเวลาจริง ไม่งั้นทุกส่วน (Line Balance/
+     Yamazumi/เจาะ Process/Standard Work/สรุป) เดินแต่สาขา "ยังไม่มีข้อมูล" · ใช้ชุดจริงจาก LEANTOOLS.xlsm (fixture เทส)
+     · แถว NULLISH ให้ `data` = null (= งานเก่า/ว่าง ต้องไม่พัง) */
+  lean_studies: (r, i) => isNullish(r) ? { ...r, id: `ls-${i}`, data: null } : ({
+    ...r, id: `ls-${i}`, title: `งานศึกษา ${i}`, data: {
+      demand: { basis: 'week', value: 1200, mode: 'ot', workDaysMonth: 21 },
+      rows: LEAN_FX.rows.map(({ process, step, element, times, cls }) => ({ process, step, element, times, cls })),
+      procs: Object.fromEntries(Object.entries(LEAN_FX.oee).map(([k, v]) => [k, { a: v.a * 100, p: v.p * 100, q: v.q * 100, wipBefore: i % 2 ? 50 : null }])),
+    },
+  }),
   /* 🏭 Smart Factory จุดโปรเจค (06/12 smf01 · ห้ามถอด) — เดิม project_code ว่างทุกแถว ⇒ หมุด/จอ Std OEE/Setting › Layout
      เดินแต่สาขา "ยังไม่มีจุด" · แถว 1-3 = OEE (ผูกไลน์ + รูปไลน์) · Energy · Vision วางบนผังแล้ว · ที่เหลือยังไม่วาง */
   act03_site: (r, i) => isNullish(r) ? r : ({

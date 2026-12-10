@@ -120,7 +120,7 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 14 }}>
             {tr("เปิดหน้า VSM เลือกสินค้า")} <b>{matNo}</b> {tr("แล้วกด \"⚡ สร้างร่างจากข้อมูลจริง\" — ผังจะแตกเป็นหลายกล่องตาม routing นี้")}
           </div>
-          <Link to="/vsm" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', padding: '8px 18px', borderRadius: 6, textDecoration: 'none' }}>
+          <Link to="/activity-lean?tab=vsm" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', padding: '8px 18px', borderRadius: 6, textDecoration: 'none' }}>
             🗺️ {tr("ไปหน้า")} VSM
           </Link>
         </div>

@@ -99,7 +99,6 @@ const EventLog      = lazy(() => import('./pages/EventLog'));
 const DailyReport   = lazy(() => import('./pages/DailyReport'));
 const OEEAnalytics  = lazy(() => import('./pages/OEEAnalytics'));
 const ProductHistory = lazy(() => import('./pages/ProductHistory'));
-const VSM           = lazy(() => import('./pages/VSM'));
 const OrderTrace = lazy(() => import('./pages/OrderTrace'));
 const DeptHub       = lazy(() => import('./pages/DeptHub'));
 // 📺 จอเฝ้าระวังแขวนห้อง — เปลือกเต็มจอของ <MtnAndonBoard> (ดูหัวไฟล์ TvBoard.jsx · ไม่ใช่บอร์ดใบใหม่)
@@ -150,6 +149,7 @@ const NPI = lazy(() => import('./pages/NPI'));
 const NewModelBoard = lazy(() => import('./pages/NewModelBoard'));
 const Rfq = lazy(() => import('./pages/Rfq'));
 const Activity = lazy(() => import('./pages/Activity'));   // 🎯 หมวดกิจกรรม 9 หน้า (25/11)
+const ActivityLean = lazy(() => import('./pages/activityLean/ActivityLean'));   // 🧰 Lean + เมนูย่อย VSM / เครื่องมือ Lean (10/12)
 const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻️ 5S ต่อฐานข้อมูลแล้ว (27/11 · ยกจากระบบ Core · loop smf01)
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
@@ -234,7 +234,7 @@ export const NAV_ITEMS = [
   { to: '/production-plan', icon: '🗓️', label: 'Planning',      group: 'ฝ่ายผลิต', alsoIn: LOGISTIC_GROUPS.inbound, alsoInSub: 'Planning' },
   { to: '/oee-analytics',  icon: '📈', label: 'OEE',                group: 'วิเคราะห์ & รายงาน' },
   { to: '/product-history', icon: '📜', label: 'ประวัติผลิต (by Product)', group: 'วิเคราะห์ & รายงาน' },
-  { to: '/vsm',            icon: '🗺️', label: 'VSM สายธารคุณค่า',   group: 'วิเคราะห์ & รายงาน' },
+  // 🗺️ VSM ย้ายเข้า กิจกรรม › Lean › VSM (10/12 · คำสั่ง user) — /vsm เดิมเด้งไปที่ใหม่ (LegacyTabRedirect)
   { to: '/order-trace', icon: '🔎', label: 'สอบกลับ Order (Trace)', group: 'วิเคราะห์ & รายงาน' },
   { to: '/daily-checker',  icon: '✅', label: 'Daily Checker',       group: 'ฝ่ายผลิต' },  // ขมวด PM Daily + LPA + ระบบเช็คอื่น (แท็บใน DailyChecker)
   { to: '/improvements',   icon: '💡', label: 'Improvements',        group: 'ฝ่ายผลิต' },
@@ -2566,9 +2566,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/product-history" element={
                 <RoleRoute path="/product-history" userRole={role}><ProductHistory /></RoleRoute>
               } />
-              <Route path="/vsm" element={
-                <RoleRoute path="/vsm" userRole={role}><VSM /></RoleRoute>
-              } />
+              {/* 🗺️ 10/12 VSM ย้ายเข้า Lean › VSM — `?tab=doc|live` เดิมกลายเป็น `?sec=` (Detail Bar) · ?mat= ?state= ตามไปครบ */}
+              <Route path="/vsm" element={<LegacyTabRedirect to="/activity-lean" tab="vsm" subParam="sec" />} />
               <Route path="/daily-checker" element={
                 <RoleRoute path="/daily-checker" userRole={role}><DailyChecker /></RoleRoute>
               } />
@@ -2624,7 +2623,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>

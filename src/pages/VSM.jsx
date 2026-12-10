@@ -68,11 +68,15 @@ const WARN_STYLE = {
   info: { bg: 'var(--blue-dim)', bd: 'var(--blue)', icon: 'ℹ️' },
 };
 
-export default function VSM() {
+/* 🧰 10/12 (คำสั่ง user "ย้ายหน้า VSM เข้าไปอยู่ใน activity lean") — หน้านี้ฝังใน Lean › VSM (`pages/activityLean`)
+   แท็บ เอกสาร/สายธารสด เลือกที่ Detail Bar ของหน้าแม่ (`?sec=`) ⇒ หน้าแม่ส่ง `embedTab` มา · ไม่วาดแถบแท็บซ้ำ
+   (`?tab=` ของ URL เป็นของหน้าแม่ = `vsm`) · ไม่ส่ง prop = พฤติกรรมเดิมเป๊ะ */
+export default function VSM({ embedTab = null } = {}) {
   const { role, lineId, sections, fullName, scopeIdx } = useContext(UserContext);
   const scopeSecs = sections || [];
   const canManage = can('vsm', 'manage', role);
-  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'doc');
+  const [ownTab, setTab] = useTabParam(TABS.map(t => t.key), 'doc');
+  const tab = embedTab && TABS.some(t => t.key === embedTab) ? embedTab : ownTab;
 
   const [lines, setLines] = useState([]);
   const [products, setProducts] = useState([]);
@@ -508,7 +512,7 @@ export default function VSM() {
         sub={tab === 'live'
           ? tr("มุมมองสด: สถานะไลน์ · OEE กะปัจจุบัน · คงคลัง ▲ ปัจจุบัน — ไม่ใช่เอกสารทางการ")
           : tr("เลือกสินค้าสำเร็จรูป → ระบบดึง CT · %OEE · C/O · LOT · คงคลัง · TT จากข้อมูลจริงมาสร้างผังให้")}
-        tabs={TABS} tab={tab} onTab={setTab} />
+        {...(embedTab ? {} : { tabs: TABS, tab, onTab: setTab })} />
 
       <ReadOnlyNote show={!canManage} role={role} what={tr("สร้าง/แก้ใบ VSM")}
         permKey="vsm:manage" hint={tr('ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ')} />
