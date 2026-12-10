@@ -21634,6 +21634,15 @@ const EN = {
   'ผลตรวจ AM ที่ไม่ผ่าน': 'failed AM check results',
   'ผลตรวจ PM ที่ไม่ผ่าน': 'failed PM check results',
   'แหล่งจ่ายน้ำ/ลม/ไฟ (utility)': 'water/air/power supply (utility)',
+  // 🛡️ /factory-map แท็บ Safety device (10/12)
+  'ยังไม่ติ๊กหัวข้อ Safety device': 'No Safety device items flagged',
+  'ใบเลยรอบ': 'sheet overdue',
+  'โหลดสถานะ Safety device ไม่สำเร็จ': 'Could not load Safety device status',
+  'โหลดสถานะ Safety device ล่าสุดไม่สำเร็จ': 'Could not load latest Safety device status',
+  'สีที่เห็นเป็นของรอบก่อน': 'colors shown are from the previous load',
+  'ผลตรวจ Safety device โหลดไม่ครบ': 'Safety device results loaded incompletely',
+  'ข้อยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง': 'items not linked to a line — not shown on the map',
+  "ไปตั้ง 'ไลน์' ให้อุปกรณ์ที่ PM Setup — ตั้งแล้วจะขึ้นบนกรอบไลน์นั้นเอง": "Set the equipment 'line' in PM Setup — it will then appear on that line's frame",
 };
 
 export default EN;
