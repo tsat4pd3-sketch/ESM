@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-10 11:35 · **แตก `AddUser.jsx` เป็นโฟลเดอร์ย่อย** (ย้ายโค้ดล้วน พฤติกรรมไม่เปลี่ยน · ต่อจาก EventLog/AdoptionOutlook) · แตะ: `src/pages/AddUser.jsx` `src/pages/addUser/**`(ใหม่) `src/utils/__tests__/regressionGuards.test.mjs`(SPLIT_PAGES) `src/utils/__tests__/fixtures/colorBaseline.json` `docs/modules/file-structure.md` · 🙏 งานกวาด emoji ข้ามไฟล์นี้ไว้ก่อน
 - หลัก · เริ่ม 2026-12-10 · **Tpm: 3 ป็อปอัพ → `<Modal>` กลาง** (UI §6.51 · ต่อจากกวาด overlay) · แตะ: `src/pages/Tpm.jsx` (เฉพาะ 3 โมดัล) · ไม่มี migration · ไม่ merge จนกว่า user เคาะรูป
 - หลัก · เริ่ม 2026-12-10 11:40 · **บอร์ดสโตร์เลขค้าง: `HeijunkaKanban` ใช้ `useLiveBoard` (realtime+poll) + ยอดคงเหลือของ "ถึงจุดต้องปล่อยคัมบัง" โหลดใหม่หลัง `loadPull`** · แตะ: `src/pages/HeijunkaKanban.jsx` (เฉพาะส่วน loadPull/dueRef — ไม่แตะ popup/การ์ด) · `src/utils/realtimeTables.js` · migration `20261210_realtime_raw_withdrawal_dr.sql` (DR · publication เท่านั้น) · `docs/modules/store-board-workflow.md`
 - หลัก · เริ่ม 2026-12-10 · **แดชบอร์ดลากวาง เฟส 1: การ์ด "สร้างเอง"** (เลือกแหล่งข้อมูล กะผลิต/downtime/ของเสีย · จัดกลุ่ม · ตัวชี้วัด · รูปแบบกราฟ · ตัวกรอง) · แตะ: `src/components/WfDashboardTab.jsx` `src/utils/wfDash.js` `src/utils/wfDashCustom.js`(ใหม่) `audit/mockSupabase.js` `docs/modules/e-workflow.md` `src/i18n/en.js` · อ่าน DR อย่างเดียว · ไม่ merge จนกว่า user เคาะรูป
