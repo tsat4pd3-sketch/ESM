@@ -185,3 +185,59 @@ test('grp-edge: ไม่ตั้ง GRP_MODE (Supabase) = handler เดิม
     assert.equal(mod.grpAls, null);
   } finally { restore(); }
 });
+
+/* ⑥ บน INET ไม่ใช้ Telegram (user 10/12) — ทุกไฟล์ที่ยิง api.telegram.org ต้องมีบล็อกตัดเดียวกัน · webhook ปิดทั้งตัว */
+const TG_HEAD = '/* 🏭 ระบบกรุ๊ปบน INET ไม่ใช้ Telegram (user 10/12)';
+const cutTg = (s) => {
+  const a = s.indexOf(TG_HEAD);
+  if (a < 0) return null;
+  const end = ' as typeof fetch;\n}\n';
+  const b = s.indexOf(end, a);
+  return b < 0 ? null : s.slice(a, b + end.length);
+};
+test('grp-edge: ทุกไฟล์ที่ยิง Telegram มีบล็อกตัด (เหมือนกันทุกสำเนา) · webhook ปิดเมื่อ GRP_MODE', () => {
+  const users = fns.filter((f) => src(f).includes('api.telegram.org/'));
+  assert.ok(users.length >= 9, `เจอแค่ ${users.length} ไฟล์ — ด่านนับผิด?`);
+  const blocks = users.map((f) => cutTg(src(f)));
+  blocks.forEach((b, i) => assert.ok(b, `${users[i]} ยิง Telegram แต่ไม่มีบล็อกตัดของระบบกรุ๊ป`));
+  blocks.forEach((b, i) => assert.equal(b, blocks[0], `${users[i]} บล็อกตัด Telegram ไม่ตรงกับ ${users[0]}`));
+  for (const f of users) {
+    const s = src(f);
+    assert.ok(s.indexOf(TG_HEAD) < s.indexOf('api.telegram.org/bot'), `${f}: บล็อกตัดต้องอยู่ก่อนโค้ดที่ยิง Telegram`);
+  }
+  assert.match(src('telegram-webhook'), /Deno\.serve\(async \(req\) => \{\n[^\n]*\n  if \(Deno\.env\.get\('GRP_MODE'\) === '1'\) return new Response\('gone', \{ status: 410 \}\);/);
+});
+
+async function loadTgBlock(env, fetchStub) {
+  const { transform } = await import('rolldown/experimental');
+  const r = await transform('tg.ts', cutTg(src('send-notification')) + '\nexport {};\n', { lang: 'ts' });
+  assert.equal(r.errors.length, 0, JSON.stringify(r.errors));
+  const dir = mkdtempSync(join(tmpdir(), 'grptg-'));
+  const file = join(dir, `t${Math.random().toString(36).slice(2)}.mjs`);
+  writeFileSync(file, r.code);
+  const prevFetch = globalThis.fetch, prevDeno = globalThis.Deno;
+  globalThis.Deno = { env: { get: (k) => env[k] } };
+  globalThis.fetch = fetchStub;
+  try {
+    await import(pathToFileURL(file).href);
+    return { wrapped: globalThis.fetch, restore: () => { globalThis.fetch = prevFetch; globalThis.Deno = prevDeno; } };
+  } catch (e) { globalThis.fetch = prevFetch; globalThis.Deno = prevDeno; throw e; }
+}
+test('grp-edge: GRP_MODE ตัด api.telegram.org ไม่ออกเน็ต (ตอบ 403 แบบ Telegram) · ที่อื่นผ่าน · ไม่ตั้ง = fetch เดิมเป๊ะ', async () => {
+  const seen = [];
+  const stub = async (i) => { seen.push(typeof i === 'string' ? i : i.url ?? String(i)); return new Response('net'); };
+  const on = await loadTgBlock({ GRP_MODE: '1' }, stub);
+  try {
+    for (const u of ['https://api.telegram.org/botX/sendMessage', new URL('https://api.telegram.org/botX/sendPhoto'), new Request('https://api.telegram.org/botX/sendMediaGroup', { method: 'POST' })]) {
+      const r = await on.wrapped(u, { method: 'POST' });
+      assert.equal(r.status, 403);
+      const j = await r.json();
+      assert.equal(j.ok, false);
+    }
+    assert.equal(seen.length, 0, 'ห้ามออกเน็ตไป Telegram');
+    assert.equal(await (await on.wrapped('http://esm-gateway:8080/rest/v1/x')).text(), 'net');
+    assert.deepEqual(seen, ['http://esm-gateway:8080/rest/v1/x']);
+  } finally { on.restore(); }
+  const off = await loadTgBlock({}, stub);
+  try { assert.equal(off.wrapped, stub); } finally { off.restore(); }
+});

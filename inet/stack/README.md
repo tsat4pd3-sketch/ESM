@@ -41,7 +41,7 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
   ตรวจหลังเปิด: `select slot_name, database from pg_replication_slots;` ต้องเห็นคนละชื่อ คนละฐาน
 - ⚠️ **ยังไม่ทำงานในชุดทดลอง**: cron 26 งาน + แจ้งเตือน push/4M (ไม่มี pg_cron/pg_net — การบันทึกไม่พัง เพราะมีตัวดัก error) ·
   ฟังก์ชันฝั่ง DR 3 ตัว (`demand-mail-file` `energy-meter-admin` `integration-admin`) ตรวจ login กับ Supabase จริงแบบเขียนตายตัว ⇒ 401 ·
-  Telegram (ไม่ได้ใส่ secret)
+  🚫 Telegram = ไม่ใช้บน INET (user 10/12 · ตัดทั้งใน edge + ล้าง token ในฐาน · `20261210f`)
 - 🔌 **ทางเข้าฐาน = VIP `192.168.200.10` พอร์ต `5000` (อ่าน/เขียน)** · `5001` = อ่านอย่างเดียว ห้ามใช้กับระบบนี้ · account ที่ INET ให้: `thaisummit_admin` (ดูแลฐาน · ใช้กับ db-setup-job) /
   `thaisummit_app` (ไม่ได้ใช้ — บริการต่อด้วย role ใน 01_roles.sql) · ⚠️ ถ้าหลัง VIP เป็นคลัสเตอร์สลับเครื่องได้ (5000/5001 แบบ Patroni+HAProxy) ตอนสลับ slot ของ realtime อาจหาย = realtime สร้างใหม่เอง
 - 🔢 **ลำดับจริงที่ทำผ่านเว็บ:** ขั้น 4 (Secret esm-stack) → ขั้น 3 (db-setup roles) → ขั้น 5 → ขั้น 6 · ถ้า VIP ไม่ใช่ `192.168.200.1` ให้แก้ `DB_HOST` ใน ConfigMap `esm-stack-config` ให้ตรง
