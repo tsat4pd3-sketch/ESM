@@ -22,7 +22,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "927bed7dcf97c8b83be7bdd70d3dc0d09b756c81" }
+            - { name: REF, value: "9b638a9df23199693b777aef003e58a03e97f1ef" }
           command:
             - sh
             - -c
