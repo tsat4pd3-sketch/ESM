@@ -64,6 +64,7 @@ const SPLIT_PAGES = {
   'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
   'src/pages/EventLog.jsx': 'src/pages/eventLog',
   'src/pages/AdoptionOutlook.jsx': 'src/pages/adoptionOutlook',
+  'src/pages/AddUser.jsx': 'src/pages/addUser',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -6247,7 +6248,7 @@ test('🛡️ unlinked-account-queue — คิวบัญชีไม่ผู
     bad.push('identityMatch.js (ชั้น "ชื่อต้นตรง" ต้อง confident=false เสมอ)');
   if (!/e\.is_active !== false/.test(im)) bad.push('identityMatch.js (เสนอคนที่ลาออกแล้วได้)');
 
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   if (!/unlinkedTriage\(users, emps\)/.test(au)) bad.push('AddUser.jsx (ไม่ได้แยก 3 กองผ่าน unlinkedTriage)');
   if (!/tri\.queue\.map\(/.test(au)) bad.push('AddUser.jsx (คิวไม่ได้ลิสต์รายชื่อ — กลับไปเป็นข้อความเปล่า)');
   if (!/linkEmployee\(u, e\)/.test(au)) bad.push('AddUser.jsx (ไม่มีปุ่มผูกกับพนักงานในคิว)');
@@ -6348,7 +6349,7 @@ test('🛡️ cc-scope-layer — ชั้นสิทธิ์แกน Cost Ce
   const app = stripComments(readFileSync(join(ROOT, 'src/App.jsx'), 'utf8'));
   if (!/respCostCenters:/.test(app)) bad.push('src/App.jsx (UserContext ไม่ได้ส่ง respCostCenters)');
   if (!/resp_cost_centers/.test(app)) bad.push('src/App.jsx (ไม่ได้ select resp_cost_centers ตอนโหลดโปรไฟล์)');
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   if (!/resp_cost_centers:\s*form\.respCcs/.test(au)) bad.push('src/pages/AddUser.jsx (ไม่ได้บันทึก resp_cost_centers)');
   if (!/unknownRespCcs/.test(au)) bad.push('src/pages/AddUser.jsx (ไม่ได้รายงานรหัสที่ผังไม่รู้จัก — ค่าที่ตั้งไว้แล้วใช้ไม่ได้แบบเงียบ)');
 
@@ -7265,7 +7266,7 @@ test('stdsweep anchors — PageHeader/ReadOnlyNote ต้องคงป้า�
    (เขายืนเหนือชั้นแผนก — user: "ดุลยทรรศน์ เป็นผู้จัดการ เลือกแค่ส่วนพอ") · ตัดสินที่ `needsDepartment()` */
 test('🛡️ home-unit-vs-view-scope — บ้านจริงมาจากทะเบียนพนักงาน · ผู้จัดการไม่ต้องมีแผนก', () => {
   const bad = [];
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   if (/section:\s*form\.sections\[0\]/.test(au))
     bad.push('src/pages/AddUser.jsx — ยังบันทึก profiles.section จาก form.sections[0] (ช่อง "เห็นข้อมูลของใคร")');
   const saves = (au.match(/section:\s*homeSectionForSave\(\)/g) || []).length;
@@ -9194,7 +9195,7 @@ test('🪪 link-suggest-must-check-taken — คนที่ถูกผูก�
   assert.equal(free.confident, true, 'คนที่ยังไม่ถูกจอง ต้องยังเสนอ "ผูกได้เลย" เหมือนเดิม');
 
   /* ฝั่งจอ: เช็คก่อนเขียน + แปล error ดิบเป็นภาษาคน */
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   assert.match(au, /const holder = users\.find\(x => x\.employee_id === emp\.id && x\.id !== u\.id\)/,
     '🔴 ต้องเช็คก่อนเขียนว่าพนักงานคนนี้ถูกบัญชีอื่นถืออยู่ไหม');
   assert.match(au, /res\?\.error\?\.code === '23505'/,
@@ -9231,7 +9232,7 @@ test('🕵️ account-activity-never-vs-unknown — ห้ามบีบ "อ�
   assert.doesNotMatch(act, /Date\.now\(\)/,
     '🔴 ห้ามอ่านนาฬิกาในไฟล์กฎ — ต้องรับ now เข้ามา (ด่าน "นาฬิกา +400 วัน")');
 
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   assert.doesNotMatch(au, /last_sign_in_at:[^,\n]*\|\|\s*null/,
     '🔴 `last_sign_in_at: … || null` = undefined กลายเป็น "ไม่เคยเข้าใช้" ⇒ ชวนลบบัญชีที่ยังใช้อยู่');
   // 05/11 เกิดจริง: migration ที่เติมคอลัมน์ยังไม่ apply ⇒ RPC คืนแถวที่ "ไม่มีคีย์" ⇒ `?? null` ตีเป็น "ไม่เคยเข้า" ทั้งจอ
@@ -9388,7 +9389,7 @@ test('🔩 mtn-parts-before-stock — ตัดสต็อกอะไหล่
    2 ช่องที่ตอบคำถามเดียวกัน ("แก้ของใครได้") = ตั้งแล้วขัดกันเอง ⇒ `profiles.sections` ต้อง derive จาก CC
    ที่ติ๊ก (utils/scopePicker.js) — ห้ามมีช่องติ๊กส่วนงานแยกใน /add-user อีก */
 test('🧩 scope-picker-single-field — /add-user ห้ามมีช่องติ๊กส่วนงานแยกจากต้นไม้ CC', () => {
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   assert.doesNotMatch(au, /setF\('sections',\s*checked\s*\?/,
     '🔴 ช่องติ๊ก sections กลับมาแล้ว — ต้อง derive จาก CC ผ่าน scopePicker.js เท่านั้น');
   assert.match(au, /deriveSections\(ccIdxNodes/, 'sections ที่บันทึกต้องมาจาก effectiveSections() ของ scopePicker');
