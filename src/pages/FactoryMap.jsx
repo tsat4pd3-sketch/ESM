@@ -40,6 +40,8 @@ import { loadDailyAm, dailyAmLineStatus, amShiftInfo } from '../lib/dailyAmBoard
 import { DAILY_PM_WINDOW_MIN } from '../lib/pmDailyStatus';
 import { planDueBucket } from '../lib/pmSchedule';
 import { loadSafetyDeviceByLine } from '../lib/safetyDeviceLoad';   // 🛡️ แท็บ Safety device (10/12)
+import { loadBbsToday } from '../lib/bbsLineLoad';                   // 🦺 แท็บ Safety → BBS (10/12)
+import { bbsLineState, mergeBbsPeople } from '../utils/bbsLine';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { monthKeyOf, shiftMonth, monthLabel, monthRange, fmtKwh, fmtBaht, deltaPct, efFor, co2eKg, fmtTco2e, energyRollup, buildLiveBoard, liveForNames, dayForNames, meterLinesFrom, bucketByMeter, sparkForNames } from '../utils/energy';
 import { fetchReadingsSince } from '../lib/energyReadings';
@@ -144,6 +146,9 @@ CAT.nokpi = { color: CAT.idle.color, label: 'ยังไม่ตัดสิ�
 CAT.unset = { color: CAT.idle.color, label: 'ไม่ตั้งรอบ/ไม่เคยตรวจ' };
 /* 🛡️ ไลน์ที่ยังไม่มีหัวข้อตรวจที่ติ๊ก Safety device (10/12) — เทา แต่ป้ายต้องบอกตรงๆ ไม่ใช่ "ไม่มีแผน/ปิดกะ" */
 CAT.nosd = { color: CAT.idle.color, label: 'ยังไม่ติ๊กหัวข้อ Safety device' };
+/* 🦺 BBS (10/12) — เทา 2 แบบที่ต้องบอกตรงๆ: ยังไม่มีใบเดือนนี้ / วันหยุด-ไลน์ไม่เดินกะนี้ (ไม่ใช่ "ไม่มีแผน/ปิดกะ") */
+CAT.nobbs = { color: CAT.idle.color, label: 'ยังไม่มีใบ BBS เดือนนี้' };
+CAT.bbsoff = { color: CAT.idle.color, label: 'ไม่ได้เดินกะนี้ — ไม่ต้องตรวจ BBS' };
 
 // นิยาม metric แต่ละตัว — value(ค่าเรียงอันดับ) · text(บนกรอบ) · cat(หมวดสี) · worstFirst(เรียง side panel)
 /** % เปลี่ยนแปลงพลังงานเทียบเดือนก่อน — ต้องมีฐานจริงถึงจะเทียบ (0 = ไม่มีข้อมูล ไม่ใช่ "ไม่เปลี่ยน") */
@@ -377,7 +382,26 @@ const METRICS = {
   },
   /* ⏳ แท็บย่อยที่ยังไม่ต่อข้อมูล (08/12 · user เลือก "จัดโครงก่อน ของใหม่เทา") — ทุกกรอบเทา + บอกว่ายังไม่ต่อ
      ห้ามเดาสี · ต่อข้อมูลทีละตัวพร้อมเกณฑ์ที่ user เคาะ (📄 docs/modules/factory-master-map.md §08/12) */
-  bbs: pendingMetric('BBS', 'ใบ BBS รายเดือนต่อไลน์ (/daily-checker แท็บ BBS)'),
+  /* 🦺 BBS (10/12 · user เคาะ) — วันนี้ · เฉพาะคนกะปัจจุบัน · ✗ (ไม่ได้ตรวจ/ไม่มา) ไม่นับตัวหาร
+     สีตัดสินที่ utils/bbsLine.js (โหลด lib/bbsLineLoad.js) · แดง = มีคนไม่เหมาะสม · เหลือง = ยังมีคนยังไม่ตรวจ ·
+     เขียว = ตรวจครบ · เทา = ไม่มีใบเดือนนี้ / วันหยุด-ไลน์ไม่เดินกะนี้ / โหมดทบทวน (ข้อมูลเป็นของวันนี้เท่านั้น) */
+  bbs: {
+    label: 'BBS', worstFirst: true, desc: true, facilityNA: true,
+    value: s => (s.reviewMode || !s.bbs || !s.bbs.total ? null : s.bbs.unsafe * 1000 + s.bbs.wait * 10 + 1),
+    text: s => {
+      const b = s.bbs;
+      if (s.reviewMode) return tr('ดูได้เฉพาะวันนี้');
+      if (!b || b.cat === 'nobbs' || b.cat === 'bbsoff') return '';
+      const sh = s.bbsShift === 'night' ? tr('กะดึก') : tr('กะเช้า');
+      const parts = [b.total ? `✓ ${b.checked + b.unsafe}/${b.total} ${tr('คน')} (${sh})` : `${tr('ไม่มีคนกะนี้')} (${sh})`];
+      if (b.unsafe) parts.push(`⚠ ${tr('ไม่เหมาะสม')} ${b.unsafe}`);
+      if (b.absent) parts.push(`✗ ${b.absent}`);
+      if (b.noShift) parts.push(`${tr('ไม่รู้กะ')} ${b.noShift}`);
+      return parts.join(' · ');
+    },
+    cat: s => (s.reviewMode ? 'idle' : (s.bbs?.cat || 'nobbs')),
+    short: s => (s.reviewMode || !s.bbs?.total || s.bbs.cat === 'bbsoff' ? '' : s.bbs.unsafe ? `⚠ ${s.bbs.unsafe}` : `${s.bbs.checked + s.bbs.unsafe}/${s.bbs.total}`),
+  },
   /* 🛡️ Safety device (10/12 · user เลือก "ผลตรวจล่าสุดต่อข้อ") — หัวข้อตรวจ AM/PM ที่ติ๊ก `is_safety_device`
      สีตัดสินที่ utils/safetyDeviceLine.js (โหลด lib/safetyDeviceLoad.js) · แดง = ข้อใดผลล่าสุด NG ·
      เหลือง = ยังไม่เคยตรวจ/ไม่ได้ตอบ/ใบเลยรอบ · เขียว = ล่าสุด OK ทุกข้อ · เทา = ไลน์ยังไม่ติ๊กข้อไหนเลย */
@@ -555,6 +579,7 @@ const EMPTY_ST = { actual: 0, target: 0, onTimeTarget: 0, runN: 0, capN: 0, hasO
   amDTotal: 0, amDChecked: 0, amDNg: 0, amDLate: 0, amDWait: 0, amDIdle: 0, amDHasSession: false,
   pmNever: 0, pmNoCycle: 0, pmRunDay: 0, amNever: 0, amNoCycle: 0, amRunDay: 0,
   sdTotal: 0, sdNg: 0, sdWait: 0, sdOverdue: 0, sdNgText: '',   // 🛡️ Safety device (10/12)
+  bbs: null, bbsShift: null,   // 🦺 BBS (10/12) — ผล bbsLineState ของกรอบ
   supList: [], supAtRisk: false, supTemp: false };
 // รวมชื่อ utility ที่จ่ายไลน์นี้ (dedup ตามเลขเครื่อง) เอาที่กำลังซ่อม (atRisk) ก่อน
 // รวมชื่อ utility ที่จ่ายไลน์นี้ — dedup ตามเลขเครื่องก่อน แล้วยุบชื่อที่ซ้ำเป็น "ชื่อ ×N" (กันโชว์ชื่อเดียวซ้ำหลายรอบ)
@@ -585,6 +610,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   const [pmStatus, setPmStatus] = useState({});        // PM เครื่องจักร (DR)
   /* 🛡️ Safety device รายไลน์ (10/12) — `err` = โหลดรอบล่าสุดไม่ได้ (คงค่าเดิม + เขียนบนจอ ห้ามล้างเป็นว่าง) */
   const [safetyDev, setSafetyDev] = useState({ byLine: {}, orphan: { total: 0, ng: 0 }, err: '', loaded: false });
+  /* 🦺 BBS วันนี้ (10/12) — `err` = โหลดรอบล่าสุดไม่ได้ (คงค่าเดิม + เขียนบนจอ ห้ามล้างเป็น "ไม่มีใบ") */
+  const [bbsToday, setBbsToday] = useState({ byLine: {}, shift: null, isOff: false, runSet: null, err: '', loaded: false, truncated: false });
   const [pmOrphan, setPmOrphan] = useState({ total: 0, overdue: 0 });  // แผน PM ที่อุปกรณ์ยังไม่ผูกไลน์ — วางบนผังไม่ได้ แต่ห้ามหายเงียบ
   const [supplyStatus, setSupplyStatus] = useState({}); // supply route: line_name → { suppliers:[{no,name,atRisk}], atRisk } (DR)
   const [facilityZones, setFacilityZones] = useState([]); // ชื่อโซน MTN/facility (pm_facility_areas + facility machine line_names) — ตัวเลือกตีกรอบ
@@ -1504,6 +1531,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     setSafetyDev({ ...r.summary, err: '', loaded: true, truncated: r.truncated });
   }, []);
   usePolling(loadSafetyDev, RATE.SLOW, { enabled: metric === 'safetydev' });
+  /* 🦺 BBS — โหลดเฉพาะตอนดูแท็บนี้ · ล้ม = คงค่าเดิม + ป้าย err */
+  const loadBbs = useCallback(async () => {
+    const r = await loadBbsToday();
+    if (r.error) { setBbsToday(p => ({ ...p, err: r.error })); return; }
+    setBbsToday({ byLine: r.byLine, shift: r.shift, isOff: r.isOff, runSet: r.runSet, err: '', loaded: true, truncated: r.truncated });
+  }, []);
+  usePolling(loadBbs, RATE.SLOW, { enabled: metric === 'bbs' && !isReview });
 
   /* ── 🏭 AM รายวัน (DR: pm_daily_line_targets + inspections กะนี้ + prod_orders.opened_at) ──
      🔴 08/10 user: "AM ควรทำทุกวัน แต่สเตตัสไม่อัพเดท" — เดิมอ่านจาก pm_plans.next_due_date ซึ่งแผน AM รายวัน
@@ -2065,6 +2099,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       const sd = sdOfLine(n);   // 🛡️ Safety device — บวกทั้งครอบครัว (แม่-ลูก) · ไลน์ = jigs.line_name (ไม่ใช่ตารางกะ)
       if (sd) { agg.sdTotal += sd.total; agg.sdNg += sd.ng; agg.sdWait += sd.never + sd.blank; agg.sdOverdue += sd.overdue;
                if (sd.ng && agg.sdNgText.split(', ').filter(Boolean).length < 3) agg.sdNgText = [agg.sdNgText, ...sd.items.filter(i => i.verdict === 'ng').map(i => i.name)].filter(Boolean).slice(0, 3).join(', '); }
+      const bb = (bbsToday.byLine || {})[n];   // 🦺 BBS — เก็บรายใบไว้ก่อน รวมทีเดียวท้ายลูป (คนซ้ำแม่-ลูกนับครั้งเดียว)
+      if (bb) (agg.bbsParts = agg.bbsParts || []).push(bb);
       const ad = amDaily[n];   // 🏭 AM รายวัน — บวกทั้งครอบครัว (target ลงทะเบียนต่อไลน์ · เวลาเริ่มผลิตรวมแม่-ลูกมาแล้วใน loader)
       if (ad) { agg.amDTotal += ad.total; agg.amDChecked += ad.checked; agg.amDNg += ad.ngN; agg.amDLate += ad.late; agg.amDWait += ad.wait; agg.amDIdle += ad.notStarted; agg.amDHasSession = agg.amDHasSession || !!ad.hasSession; }
       /* ⚡ พลังงาน — กรอกได้ทุกชั้นแล้ว (ไลน์แม่ + ไลน์ลูก) จึง **ต้องกรองด้วย energyCounted ก่อนบวก**
@@ -2078,6 +2114,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         if (en.cost != null && (en.qty == null || useCur)) agg.kwhCost = (agg.kwhCost || 0) + en.cost;
       }
     });
+    /* 🦺 BBS — รวมใบทั้งครอบครัวโดยไม่นับคนซ้ำ · "กะนี้ไลน์เดินไหม" = ไลน์ใดในกรอบเปิดกะนี้ (อ่านไม่ได้ = null ไม่รู้) */
+    if (agg.bbsParts) {
+      const ran = bbsToday.runSet ? familyNames(name).some(n => bbsToday.runSet.has(n)) : null;
+      agg.bbs = bbsLineState(mergeBbsPeople(agg.bbsParts), { isOff: bbsToday.isOff, ran });
+    } else if (bbsToday.loaded) agg.bbs = bbsLineState(null);
+    agg.bbsShift = bbsToday.shift;
+    delete agg.bbsParts;
     // โซน facility เอง: Supply Route = เครื่องในโซนนี้ down (open MO) มั้ย (มุมมองต่างจากไลน์ผลิตที่เป็น "ถูกจ่าย")
     if (isFac(name)) {
       const fs = facilitySupply[name];
@@ -2169,7 +2212,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     const warn = all.filter(n => { const h = facHealth(stOf(n)); return h !== 'good' && h !== 'idle'; });
     return { all, warn };
     // facHealth อ่านสถานะปัจจุบันผ่าน stOf — ใส่ state ที่พึ่งพาเป็น deps แทน (pattern เดียวกับ ranked)
-  }, [regions, metric, editing, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, lineStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [regions, metric, editing, pmStatus, amDaily, safetyDev, bbsToday, supplyStatus, facilitySupply, dieZones, storeZones, lineStatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ⚙️ ซีรีส์ OEE รายวันต่อกรอบ (รวมครอบครัวไลน์) — คำนวณครั้งเดียวจาก oeeHistRaw ไม่คิดใน stOf (stOf ถูกเรียกถี่มาก)
      series = wavg รายวันถ่วง wLoad (สูตรบังคับ) เรียงเก่า→ใหม่ · prev = วันล่าสุดที่มีข้อมูล (ฐานเทียบ Δ ของวันนี้) */
@@ -2216,7 +2259,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       return tr(M.desc) ? bv - av : av - bv;
     });
     return arr;
-  }, [lineStatus, manpower, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, regions, metric, editing, showFac, topNames, parentOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lineStatus, manpower, pmStatus, amDaily, safetyDev, bbsToday, supplyStatus, facilitySupply, dieZones, storeZones, regions, metric, editing, showFac, topNames, parentOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── 🏛️ บอร์ดสถานะ OBEYA (สด) — แผงขวาโหมด `obeya` ────────────────────────────────
      2026-09-22 · คำขอ user: แผงขวาเดิม ("จัดอันดับตาม metric") พูดเรื่องเดียวกับป้ายบนผัง
@@ -2306,7 +2349,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
 
     const axes = [oee, s, q, d, c, m];
     return { axes, overall: boardOverall(axes), lineCount: names.length, openCount: openLines.length };
-  }, [lineStatus, manpower, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, regions, topNames, parentOf, lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lineStatus, manpower, pmStatus, amDaily, safetyDev, bbsToday, supplyStatus, facilitySupply, dieZones, storeZones, regions, topNames, parentOf, lines]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── สรุปทบทวนรายวัน: rollup ทั้งครอบครัว (แม่+ลูก) เหมือน stOf แต่อ่านจาก reviewStatus ──
   //    OEE ถ่วงน้ำหนักด้วยเวลารับภาระ (oeeWSum/oeeWLoad) — ห้าม mean-of-percentages · fallback = เฉลี่ยธรรมดา
@@ -2576,7 +2619,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       });
     return out;
     // stOf/regCat/lblText/facHidden อ่านสถานะปัจจุบัน — ใส่ state ที่มันพึ่งพาเป็น deps แทน (ตัวฟังก์ชันสร้างใหม่ทุก render)
-  }, [regions, autoHulls, childrenOf, wrapW, aspect, metric, editing, showFac, lineStatus, manpower, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, lblScale, energyLive, energyDay, isReview]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [regions, autoHulls, childrenOf, wrapW, aspect, metric, editing, showFac, lineStatus, manpower, pmStatus, amDaily, safetyDev, bbsToday, supplyStatus, facilitySupply, dieZones, storeZones, lblScale, energyLive, energyDay, isReview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── หาจุดที่จะวาง: แม่เหล็กจุดแรก > Shift ตั้งฉาก > ปกติ ── */
   const resolveDrawPoint = (p, shift) => {
@@ -2963,6 +3006,15 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             {safetyDev.err ? `⚠ ${tr('โหลดสถานะ Safety device ล่าสุดไม่สำเร็จ')}${safetyDev.loaded ? ` — ${tr('สีที่เห็นเป็นของรอบก่อน')}` : ''}`
               : safetyDev.truncated ? `⚠ ${tr('ผลตรวจ Safety device โหลดไม่ครบ')}`
               : `⚠ Safety device ${safetyDev.orphan.total} ${tr('ข้อยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง')}${safetyDev.orphan.ng ? ` · NG ${safetyDev.orphan.ng}` : ''}`}
+          </Link>
+        )}
+        {/* 🦺 BBS — โหลดไม่ได้/โหลดไม่ครบ ต้องเขียนบนจอ (ห้ามปล่อยทุกไลน์เทา "ไม่มีใบ") */}
+        {!editing && !isReview && metric === 'bbs' && (bbsToday.err || bbsToday.truncated) && (
+          <Link to="/daily-checker?tab=bbs" title={bbsToday.err ? `${tr('โหลดสถานะ BBS ไม่สำเร็จ')}: ${bbsToday.err}` : ''}
+            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: 6, padding: '3px 8px',
+              color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)' }}>
+            {bbsToday.err ? `⚠ ${tr('โหลดสถานะ BBS ล่าสุดไม่สำเร็จ')}${bbsToday.loaded ? ` — ${tr('สีที่เห็นเป็นของรอบก่อน')}` : ''}`
+              : `⚠ ${tr('ผล BBS วันนี้โหลดไม่ครบ')}`}
           </Link>
         )}
         {/* 🏭 AM รายวัน — บอกว่าตัดสินจากกะไหน · โหลดล้ม = เขียนบนจอ (ค่าที่เห็นเป็นของรอบก่อน ไม่ใช่ "ไม่มีจุดตรวจ") */}

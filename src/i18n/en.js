@@ -21813,6 +21813,16 @@ const EN = {
   "ติดขัด": "Jammed",
   "ชิ้นงาน/กลไก ติดค้าง เดินไม่สุด": "Part/mechanism stuck, incomplete stroke",
   "ต้องเขียนหมายเหตุว่าทำไมระบุไม่ได้": "A note explaining why is required",
+  // 🦺 /factory-map แท็บ Safety → BBS (10/12)
+  'ยังไม่มีใบ BBS เดือนนี้': 'No BBS sheet this month yet',
+  'ไม่ได้เดินกะนี้ — ไม่ต้องตรวจ BBS': 'Not running this shift — no BBS check needed',
+  'ดูได้เฉพาะวันนี้': 'Today only',
+  'ไม่มีคนกะนี้': 'No one on this shift',
+  'ไม่เหมาะสม': 'unsafe',
+  'ไม่รู้กะ': 'shift unknown',
+  'โหลดสถานะ BBS ไม่สำเร็จ': 'Could not load BBS status',
+  'โหลดสถานะ BBS ล่าสุดไม่สำเร็จ': 'Could not load latest BBS status',
+  'ผล BBS วันนี้โหลดไม่ครบ': "Today's BBS results loaded incompletely",
 };
 
 export default EN;
