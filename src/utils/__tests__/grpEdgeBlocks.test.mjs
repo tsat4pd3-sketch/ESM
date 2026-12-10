@@ -1,6 +1,6 @@
 /* ด่านระบบกรุ๊ป ฝั่ง edge function (10/12) — บล็อก GRP_MODE ที่ฝังซ้ำในหลายไฟล์ (deploy ทีละไฟล์ ⇒ ใช้ไฟล์กลางไม่ได้)
    ① ทุกสำเนาต้องเหมือนกันเป๊ะ ② ชุด on_conflict ตรงทะเบียน PLANT_UNIQUE ③ upsert ใน edge ที่ชี้ unique รายโรงงานต้องอยู่ในไฟล์ที่มีบล็อก
-   ④ รันบล็อกงานสแกนจริง (ถอด type ด้วย rolldown) — วนรายโรงงาน · กรองตาราง · view ไม่แยก = ว่าง · ไม่ตั้ง GRP_MODE = ของเดิมเป๊ะ
+   ④ รันบล็อกงานสแกนจริง (ถอด type ด้วย rolldown) — วนรายโรงงาน · กรองตาราง · view อ่านด้วยบัตรรายโรงงาน · ไม่ตั้ง GRP_MODE = ของเดิมเป๊ะ
    ⑤ ห้ามฝัง URL ตัวส่งของ Supabase ตายตัว (บน INET = แจ้งเตือนจากฐานสำเนาเด้งถึงคนใช้ระบบจริง)
    📄 docs/modules/group-platform.md §ขั้น B++ */
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHmac } from 'node:crypto';
 import { PLANT_UNIQUE } from '../grpPlantUnique.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -67,6 +68,19 @@ test('grp-edge: GRP_PLANT_CONFLICT ⊂ ทะเบียน PLANT_UNIQUE · ups
   }
 });
 
+test('grp-edge: view ที่งานสแกนอ่านต้องอยู่ใน GRP_RLS_VIEWS (ไม่งั้น service key อ่านทั้งก้อนข้ามโรงงาน)', () => {
+  const block = cut(src(SCANS[0]), SCAN_HEAD);
+  const listed = new Set([...block.match(/GRP_RLS_VIEWS = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]));
+  assert.ok(listed.size > 0, 'อ่านรายการ GRP_RLS_VIEWS ไม่ได้');
+  for (const f of SCANS) {
+    const body = src(f).replace(block, '');
+    const refs = [...body.matchAll(/(?:from\(|rest\/v1\/|dr(?:<[^>]*>)?\()['`]?(v_[a-z0-9_]+)/g)];
+    if (f === 'store-daily-scan') assert.ok(refs.some((m) => m[1] === 'v_store_abnormal'), 'ตัวจับชื่อ view ต้องเจอ v_store_abnormal');
+    for (const m of refs)
+      assert.ok(listed.has(m[1]), `${f} อ่าน ${m[1]} — เติมใน GRP_RLS_VIEWS ทุกสำเนา (หรือเติมคอลัมน์ plant_node_id ใน view)`);
+  }
+});
+
 test('grp-edge: ห้ามฝัง URL ตัวส่งของ Supabase ตายตัว (ต้องอ่าน MAIN_URL ก่อน)', () => {
   for (const f of fns) {
     const bad = src(f).split('\n').filter((l) => /'https:\/\/[a-z]+\.supabase\.co\/functions\/v1\//.test(l) && !/Deno\.env\.get\('MAIN_URL'\)/.test(l));
@@ -91,20 +105,21 @@ async function loadScanBlock(env, fetchStub) {
   } catch (e) { globalThis.fetch = prevFetch; globalThis.Deno = prevDeno; throw e; }
 }
 
+const SECRET = 'test-secret-ไม่ใช่ของจริง';
 const L = 'a0000000-0000-4000-8000-000000002140', P5 = 'a0000000-0000-4000-8000-000000002150';
 
-test('grp-edge: งานสแกนวนรายโรงงาน · กรองตาราง · view ไม่แยก = ว่างนอกโรงงานเดิม · on_conflict · body ตัวส่ง', async () => {
+test('grp-edge: งานสแกนวนรายโรงงาน · กรองตาราง · view อ่านด้วยบัตรรายโรงงาน · on_conflict · body ตัวส่ง', async () => {
   const seen = [];
   const stub = async (input, init) => {
     const req = new Request(input, init);
     const body = req.method === 'GET' ? null : await req.text();
-    seen.push({ url: req.url, plant: req.headers.get('x-esm-plant'), method: req.method, body });
+    seen.push({ url: req.url, plant: req.headers.get('x-esm-plant'), auth: req.headers.get('authorization'), method: req.method, body });
     if (new URL(req.url).pathname === '/rest/v1/') return new Response(JSON.stringify({ definitions: {
       t1: { properties: { id: {}, plant_node_id: {} } }, shared: { properties: { id: {} } },
       qa_fme_obligations: { properties: { plant_node_id: {} } } } }), { status: 200 });
     return new Response('[{"x":1}]', { status: 200 });
   };
-  const { mod, wrapped, restore } = await loadScanBlock({ GRP_MODE: '1', GRP_LEGACY_PLANT: L, GRP_PLANTS: `${L}, ${P5}` }, stub);
+  const { mod, wrapped, restore } = await loadScanBlock({ GRP_MODE: '1', GRP_LEGACY_PLANT: L, GRP_PLANTS: `${L}, ${P5}`, JWT_SECRET: SECRET }, stub);
   try {
     const got = {};
     const h = mod.grpScan(async () => {
@@ -130,10 +145,24 @@ test('grp-edge: งานสแกนวนรายโรงงาน · กร
     }
     const tg = seen.filter((s) => s.url.includes('telegram'));
     assert.ok(tg.length === 2 && tg.every((s) => s.plant === null && s.body === '{"text":"t"}'), 'ปลายทางภายนอก (Telegram) = ไม่แนบ header · ไม่แตะ body');
-    assert.equal(got[L], '[{"x":1}]', 'view ไม่แยก: โรงงานเดิมเห็นเหมือนเดิม');
-    assert.equal(got[P5], '[]', 'view ไม่แยก: โรงงานอื่น = ว่าง (ไม่รั่ว)');
+    for (const p of [L, P5]) {
+      const v = seen.find((s) => s.plant === p && s.url.includes('v_store_abnormal'));
+      assert.equal(v.url, 'https://db/rest/v1/v_store_abnormal?select=*', 'view: URL ไม่แตะ (ด่านในฐานกรองแทน)');
+      const [h, b, sig] = v.auth.replace(/^Bearer /, '').split('.');
+      assert.equal(createHmac('sha256', SECRET).update(`${h}.${b}`).digest('base64url'), sig, 'บัตรเซ็นด้วย JWT_SECRET');
+      const c = JSON.parse(Buffer.from(b, 'base64url').toString());
+      assert.deepEqual([c.role, c.grp.see, c.grp.write, c.grp.home], ['authenticated', [p], [], p], 'บัตร = เห็นโรงงานนี้ อย่างเดียว แก้ไม่ได้');
+      assert.ok(c.exp - c.iat <= 300 && !c.sub, 'บัตรอายุสั้น · ไม่มีตัวตนคน');
+      assert.ok(seen.filter((s) => s.plant === p && !s.url.includes('v_store_abnormal')).every((s) => s.auth !== v.auth), 'บัตรใช้กับ view เท่านั้น');
+    }
     assert.equal(seen.filter((s) => new URL(s.url).pathname === '/rest/v1/').length, 1, 'โครงตารางอ่านครั้งเดียวต่อฐาน');
 
+    seen.length = 0;
+    const noKey = await loadScanBlock({ GRP_MODE: '1', GRP_LEGACY_PLANT: L }, stub);
+    try {
+      const r0 = await noKey.mod.grpScan(async () => { await noKey.wrapped('https://db/rest/v1/v_kanban_round_due'); return new Response('ok'); })(new Request('https://fn/x'));
+      assert.equal(r0.status, 500, 'ไม่มี JWT_SECRET = ล้มรอบ (ไม่ปล่อยอ่าน view ทั้งก้อน)');
+    } finally { noKey.restore(); globalThis.fetch = wrapped; globalThis.Deno = { env: { get: (k) => ({ GRP_MODE: '1', GRP_LEGACY_PLANT: L, GRP_PLANTS: `${L}, ${P5}`, JWT_SECRET: SECRET })[k] } }; }
     seen.length = 0;
     const one = await mod.grpScan(async () => { await wrapped('https://db/rest/v1/t1'); return new Response('ok'); })(
       new Request('https://fn/x', { method: 'POST', body: JSON.stringify({ plant_node_id: P5 }) }));
