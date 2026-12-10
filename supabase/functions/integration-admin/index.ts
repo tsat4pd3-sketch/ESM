@@ -65,6 +65,17 @@ Deno.serve(async (req) => {
   if (!(p.ok && (await p.json()) === true)) return json({ error: 'ไม่มีสิทธิ์จัดการการเชื่อมต่อ (integration:manage)' }, 403);
   const who = String(user?.email || user?.id || '').slice(0, 120) || null;
 
+  /* 🏭 ระบบกรุ๊ปบน INET (GRP_MODE=1 เฉพาะ esm-functions บน INET · Supabase ไม่ตั้ง = ข้ามบล็อกนี้) — ช่วงนำร่อง
+     ทะเบียนการเชื่อมต่อยังไม่แยกโรงงาน ⇒ ตั้งค่าได้เฉพาะคนของโรงงานเดิม (`GRP_LEGACY_PLANT`) · ไม่รู้ = ปิด (fail-closed)
+     📄 docs/modules/group-platform.md §ขั้น B++ */
+  if (Deno.env.get('GRP_MODE') === '1') {
+    const legacy = Deno.env.get('GRP_LEGACY_PLANT') || '';
+    const pr = await fetch(`${MAIN_URL}/rest/v1/profiles?select=plant_node_id&id=eq.${encodeURIComponent(String(user?.id || ''))}`,
+      { headers: { apikey, authorization: `Bearer ${token}` } });
+    const mine = pr.ok ? ((await pr.json().catch(() => []))?.[0]?.plant_node_id ?? '') : '';
+    if (!legacy || !mine || mine !== legacy) return json({ error: 'ช่วงนำร่องระบบกรุ๊ป: ตั้งค่านี้ได้เฉพาะโรงงานเดิม' }, 403);
+  }
+
   let body: any;
   try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);

@@ -399,9 +399,11 @@ spec:
             - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
             - { name: SUPABASE_URL, value: "http://esm-gateway:8080" }
             - { name: DR_URL, value: "http://esm-gateway:8081" }
-            # 🏭 ระบบกรุ๊ป ขั้น B++ — แจ้งเตือนกรองผู้รับตามโรงงาน (send-event-notification · ต้องรัน 20261210b ก่อน)
-            #    เปิดวันนำร่องพร้อม env hook ของ esm-auth · rollback = ถอดบรรทัดนี้ก่อนรัน 20261210_grp_notify.rollback_main.sql
+            # 🏭 ระบบกรุ๊ป ขั้น B++ — ตัวส่งแจ้งเตือนแนบ header x-esm-plant · user admin เฉพาะโรงงานตัวเอง (ต้องรัน Job 8 ก่อน)
+            #    เปิดวันนำร่องพร้อม env hook ของ esm-auth · rollback = ถอด 2 บรรทัดนี้ (ทั้ง 2 deployment) ก่อนรัน Job 8 ACTION=rollback
+            #    GRP_LEGACY_PLANT = โรงงานเดิม (P4) — แจ้งเตือนที่ไม่รู้โรงงาน = ลงโรงงานนี้ (fail-closed)
             # - { name: GRP_MODE, value: "1" }
+            # - { name: GRP_LEGACY_PLANT, value: "a0000000-0000-4000-8000-000000002140" }
           resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }
 ---
 # ───────────── edge functions — ชุดของ DR ─────────────
@@ -433,6 +435,9 @@ spec:
             # ฟังก์ชัน DR ที่เช็คสิทธิ์/แจ้งเตือนผ่าน Main (demand-mail-file · energy-meter-admin · integration-admin · kanban-round-scan)
             - { name: MAIN_URL, value: "http://esm-gateway:8080" }
             - { name: MAIN_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            # 🏭 ระบบกรุ๊ป ขั้น B++ — integration-admin / energy-meter-admin ช่วงนำร่อง = เฉพาะคนโรงงานเดิม (เปิดพร้อมชุด Main ข้างบน)
+            # - { name: GRP_MODE, value: "1" }
+            # - { name: GRP_LEGACY_PLANT, value: "a0000000-0000-4000-8000-000000002140" }
           resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
 ---
 # ───────────── หน้าเว็บ ─────────────

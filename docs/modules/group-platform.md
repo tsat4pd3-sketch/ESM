@@ -83,9 +83,9 @@
 | วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
 | unique index ที่ไม่ใช่ pk | 133 | 82 | 🟡 **10c + เว็บ (เทส ✅ · รอรัน)** — แปลง 59 + 48 ตัวเป็น (plant_node_id, …) · upsert ของเว็บ INET เติม plant_node_id ใน on_conflict ที่ `guardedFetch` · ฟังก์ชัน DB ที่ `on conflict` ชี้ = แก้ให้ (Main `su_import` · DR `fn_child_lot_register_inflow`) · เลข running = ตัวนับร่วม ไม่ชนแค่เลขกระโดด |
 | storage bucket | 20 (public 14) | 6 (public 5) | ⬜ bucket public = ใครมีลิงก์ก็เปิดได้ (ไม่ใช่ RLS) · path ต้องขึ้นต้นด้วยรหัสโรงงาน + policy เขียนตามโรงงาน |
-| edge function ที่เขียนด้วย service_role | 23 / 30 | — | ⬜ ไม่มีบัตร = แถวลงโรงงานเดิม (P4) · ตัวที่ทำแทนคน (create-user · energy-meter-admin · integration-admin …) ต้องส่งต่อโรงงานของคนเรียก · ตัวสแกนตามเวลาต้องวนรายโรงงาน |
+| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · **ยังเหลือ:** ตัวสแกนตามเวลา (cron) ยังส่งถึงแค่โรงงานเดิม (ไม่มี header = P4) ต้องวนรายโรงงาน · แถวอื่นที่ edge INSERT ยังลง P4 |
 | cron | 15 | 13 | 🟡 ตัววน `grp.run_per_plant('public.fn_x(…)')` พร้อม (10a · เทส ✅) · ตอนเปิด cron บน INET ให้เรียกผ่านตัวนี้ทุกงานที่อ่านข้อมูลโรงงาน |
-| แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | 🟡 10a+10b + `send-event-notification` (เทส ✅ · รอรัน) — ฐานติด `plant_node_id` ใน body ของ net.http_post ทุกตัว (Main 7 ตัว) · edge ส่ง `p_plant` เมื่อ env `GRP_MODE=1` · ตัวกรองอยู่ overload `notify_recipients(…, p_plant)` · แถว notifications ลงโรงงานของผู้รับ (trigger) |
+| แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | 🟡 10a+10b + ตัวส่ง 5 ตัว (เทส ✅ · รอรัน) — trigger ตัดผู้รับคนละโรงงานกับ header `x-esm-plant` (service_role เท่านั้น) — ฐานติด `plant_node_id` ใน body ของ net.http_post ทุกตัว (Main 7 ตัว) · edge ส่ง `p_plant` เมื่อ env `GRP_MODE=1` · ตัวกรองอยู่ overload `notify_recipients(…, p_plant)` · แถว notifications ลงโรงงานของผู้รับ (trigger) |
 | ฟังก์ชัน DR ชี้ Main ตายตัว (401 บน INET) | — | 4 ตัว | ✅ 09/12 อ่าน `MAIN_URL`/`MAIN_ANON_KEY` จาก env (INET ตั้งใน `esm-dr-functions` · Supabase ไม่ตั้ง = ค่าเดิม) |
 
 ### ขั้น B++ — ไล่มือ + งานระบบวนรายโรงงาน + แจ้งเตือนไม่ข้ามโรงงาน (10/12 · ไฟล์ `20261210a` ทั้ง 2 ฐาน · `20261210b` Main · ยังไม่รัน)
@@ -100,6 +100,14 @@
   `send-event-notification` (env `GRP_MODE=1` เท่านั้น · Supabase ไม่ตั้ง = โค้ดเดิมเป๊ะ): โรงงาน = token ผู้เรียก (ตรวจกับ auth → profile) ชนะ ถอยไป body ·
   ส่ง `p_plant` ให้ overload `notify_recipients(…,uuid)` / `qa_line_recipients(…,uuid)` (เรียกได้เฉพาะ service_role) · หาไลน์ด้วยชื่อ = กรองโรงงานด้วย
   · ⚠️ ข้อจำกัดนำร่อง: director ที่ผูกเหนือโรงงาน profile อยู่แถวโรงงานเดิม ⇒ ได้แจ้งเตือนของโรงงานเดิมเท่านั้น
+  · **ตัวส่งเลือกผู้รับตาม role ทั้งฐาน ⇒ ตัดที่ DB ที่เดียว:** ตัวส่ง 5 ตัว (`send-notification` `send-mtn-notification` `send-store-notification`
+    `send-cqi15-notification` `send-event-notification`) ครอบ handler ด้วย `grpServe` + client `grpClient` (บล็อกเดียวกันทุกไฟล์ · inline เพราะ deploy ทีละไฟล์)
+    ⇒ ทุกคำขอเข้าฐานของรอบนั้นแนบ `x-esm-plant` = โรงงานของคนกด → `body.plant_node_id` → `GRP_LEGACY_PLANT` ·
+    trigger `grp_stamp_recipient` (10b): บัตร service_role + ผู้รับคนละโรงงานกับ header = **ไม่เขียนแถวนั้น** · ไม่มี header = ถือเป็นโรงงานเดิม (fail-closed) ·
+    คน login เขียนเอง/งานในฐาน = ไม่เข้าข้อนี้ · ⚠️ **ตัวสแกน cron 11 ตัวยังไม่แนบ header ⇒ แจ้งเตือนจากสแกนถึงแค่คนโรงงานเดิม** (นำร่องรับได้ · ทำตอนวนรายโรงงาน)
+- **edge ทำแทนคน (GRP_MODE เท่านั้น):** `create-user` = profile ใหม่ลงโรงงานของคนสร้าง (คนสร้างไม่มีโรงงาน = 403) · `delete-user`/`reset-user-password` =
+  คนเรียก·บัญชีเป้าหมาย·บัญชีรับโอน ต้องโรงงานเดียวกัน · `integration-admin`/`energy-meter-admin` (DR) = เฉพาะคนโรงงานเดิม เพราะทะเบียนยังไม่แยกโรงงาน ·
+  env: `GRP_MODE` + `GRP_LEGACY_PLANT` ใส่ทั้ง `esm-functions` และ `esm-dr-functions` (บรรทัด comment ใน esm-stack.yaml)
 - **ห้ามซ้ำภายในโรงงาน (`20261210c` ทั้ง 2 ฐาน):** ทะเบียนเดียว `PLANT_UNIQUE` ใน `src/utils/grpPlantUnique.js` = VALUES ใน SQL (ด่าน `grpPlantUnique.test.mjs`) ·
   คัด = unique ที่ไม่ใช่ pk บนตารางแยกโรงงาน ที่ไม่มีคอลัมน์ uuid/FK (มี = แม่อยู่โรงงานเดียวอยู่แล้ว ไม่ต้องแปลง) ·
   **ไม่แปลง (ตั้งใจ):** push endpoint · Telegram update_id · token/message_id อีเมล · index ที่ FK ชี้ (`doc_forms.doc_key` · DR `dr_products`/`lot_post_configs.mat_no` = ยังชนข้ามโรงงาน · ต้องรื้อ FK เป็นงานแยก) · ตารางทะเบียนกลาง

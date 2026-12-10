@@ -256,6 +256,21 @@ await db.exec(`set role service_role; insert into public.notifications (user_id,
 ok((await q(`select plant_node_id p from public.notifications where title='ถึง B'`))[0].p === P5, 'service_role เขียนแจ้งเตือนให้คน P5 = แถวลง P5');
 ok((await as('B', () => q(`select title from public.notifications`))).map((r) => r.title).join() === 'ถึง B', 'B เห็นกระดิ่งของตัวเอง ไม่เห็นของ P4');
 ok((await as('A', () => err(`insert into public.notifications (user_id, title) values ('${ids.B}', 'A แอบส่ง')`))) !== null, 'คน P4 เขียนแจ้งเตือนให้คน P5 ไม่ได้');
+// ③ ตัวส่งฝั่ง edge (service_role) — header x-esm-plant = โรงงานของเรื่อง · ผู้รับคนละโรงงาน = ไม่เขียน · ไม่มี header = โรงงานเดิม
+const svc = async (hdr, tag) => {
+  await db.exec(`set role service_role; select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+    select set_config('request.headers', '${hdr ? JSON.stringify({ 'x-esm-plant': hdr }) : ''}', false);
+    insert into public.notifications (user_id, title) values ('${ids.B}', '${tag}B'), ('${ids.A}', '${tag}A');
+    reset role; select set_config('request.jwt.claims', '', false); select set_config('request.headers', '', false);`);
+  return (await q(`select string_agg(title, ',' order by title) t from public.notifications where title like '${tag}%'`))[0].t;
+};
+ok(await svc(P5, 'h5-') === 'h5-B', 'edge ระบุเรื่องโรงงาน P5 = ส่งถึงแค่คน P5');
+ok(await svc(null, 'h0-') === 'h0-A', 'edge ไม่ระบุโรงงาน = ส่งถึงแค่โรงงานเดิม (ไม่หลุดไป P5)');
+ok(await svc('not-a-uuid', 'hx-') === 'hx-A', 'header เพี้ยน = ถือเป็นโรงงานเดิม');
+await as('A', () => db.exec(`select set_config('request.headers', '{"x-esm-plant":"${P5}"}', false)`));
+ok((await as('A', () => err(`insert into public.notifications (user_id, title) values ('${ids.A}', 'hA-self')`))) === null
+  && (await q(`select count(*) n from public.notifications where title='hA-self'`))[0].n == 1, 'คน login ส่ง header เองไม่มีผล (เฉพาะ service_role)');
+await db.exec(`select set_config('request.headers', '', false)`);
 for (let i = 0; i < 2; i++) await db.exec(load('20261210b_grp_notify_main.sql', 'thai_summit_esm'));
 ok(true, 'รัน 10b ซ้ำได้');
 const rbN = await db.exec(load('20261210_grp_notify.rollback_main.sql', 'thai_summit_esm'));
