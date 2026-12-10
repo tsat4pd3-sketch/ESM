@@ -8,6 +8,7 @@ import { useState, useContext } from 'react';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import { toast } from './Toast';
+import Modal from './Modal';
 import CustomerSelect from './CustomerSelect';
 import {
   sheetToGrid, parseFmeaSheet, parseCpSheet, parseCoverSheet, parseFormHeader,
@@ -192,12 +193,20 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
   const nothing = plan && !plan.ops.length;
 
   return (
-    <div className="overlay"><div className="modal" style={{ width: 'min(920px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>📥 {tr(importLabel('pe_form'))}</h3>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-      </div>
-
+    <Modal
+      title={<>📥 {tr(importLabel('pe_form'))}</>}
+      onClose={onClose}
+      busy={busy}
+      width={920}
+      footer={step === 'pick' ? <>
+          <button style={btn} onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button style={btnPrim} disabled={busy} onClick={analyse}>{busy ? tr('กำลังอ่านไฟล์...') : tr('🔍 อ่านไฟล์ & ดูสรุป')}</button>
+      </> : step === 'preview' && plan ? <>
+          <button style={btn} onClick={() => setStep('pick')}>{tr('← เลือกไฟล์ใหม่')}</button>
+          <button style={btn} onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button style={btnPrim} disabled={busy || nothing} onClick={apply}>{busy ? tr('กำลังนำเข้า...') : tr('✅ ยืนยันนำเข้า')}</button>
+      </> : undefined}
+    >
       {step === 'pick' && (<>
         <div style={{ marginBottom: 12 }}><ImportInfo k="pe_form" /></div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.6 }}>
@@ -215,10 +224,6 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
                 onChange={(e) => setFiles({ ...files, [f.key]: e.target.files?.[0] || null })} />
             </div>
           ))}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button style={btn} onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button style={btnPrim} disabled={busy} onClick={analyse}>{busy ? tr('กำลังอ่านไฟล์...') : tr('🔍 อ่านไฟล์ & ดูสรุป')}</button>
         </div>
       </>)}
 
@@ -311,13 +316,7 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
             )}
           </div>
         </>)}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-          <button style={btn} onClick={() => setStep('pick')}>{tr('← เลือกไฟล์ใหม่')}</button>
-          <button style={btn} onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button style={btnPrim} disabled={busy || nothing} onClick={apply}>{busy ? tr('กำลังนำเข้า...') : tr('✅ ยืนยันนำเข้า')}</button>
-        </div>
       </>)}
-    </div></div>
+    </Modal>
   );
 }

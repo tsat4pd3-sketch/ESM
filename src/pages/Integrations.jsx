@@ -13,6 +13,7 @@ import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';
 import EnergyMqttTopics from '../components/EnergyMqttTopics';
 import MachineFactsPanel from '../components/MachineFactsPanel';
 import IntegrationGuide from '../components/IntegrationGuide';
@@ -528,12 +529,13 @@ function KindModal({ mode, kind, onClose, onSaved }) {
   };
   const lbl = { display: 'grid', gap: 4, fontSize: 13 };
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — ฟอร์ม (UI §5) */}
-      <div className="modal" style={{ width: 'min(520px, 96vw)', display: 'grid', gap: 10 }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <b style={{ fontSize: 17 }}>{isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')}</b>
-          <button type="button" className="tbtn" aria-label={tr('ปิด')} onClick={onClose}>✕</button>
-        </div>
+    <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={520} busy={busy} onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" disabled={busy || (!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
+            {busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 10 }}>
         {builtin && <NoticeBar tone="info">{tr('ชนิดในตัว — ESM มีปลายทางรับเฉพาะ แก้ได้แค่ชื่อ ไอคอน และคำอธิบาย (ลบไม่ได้)')}</NoticeBar>}
         <label style={lbl}>{tr('รหัส (ใช้ในไฟล์ flow · a-z 0-9 _ ขึ้นต้นด้วยตัวอักษร)')}
           <input value={f.key} disabled={isEdit} placeholder={tr('เช่น temp · vibration')} onChange={e => set('key', e.target.value.toLowerCase().trim())} />
@@ -556,13 +558,8 @@ function KindModal({ mode, kind, onClose, onSaved }) {
         <label style={lbl}>{tr('คำอธิบาย')}
           <input value={f.help} maxLength={300} onChange={e => set('help', e.target.value)} />
         </label>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || (!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
-            {busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -608,12 +605,13 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
     finally { setBusy(false); }
   };
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — ฟอร์ม (UI §5) */}
-      <div className="modal" style={{ width: 'min(560px, 96vw)', display: 'grid', gap: 10 }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <b style={{ fontSize: 17 }}>{tr('เพิ่มการเชื่อมต่อ')}</b>
-          <button type="button" className="tbtn" aria-label={tr('ปิด')} onClick={onClose}>✕</button>
-        </div>
+    <Modal title={tr('เพิ่มการเชื่อมต่อ')} width={560} busy={busy} onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" disabled={busy || !codeOk || !name.trim() || !kinds.length} onClick={submit}>
+            {busy ? tr('กำลังสร้าง…') : tr('สร้าง + ออกรหัสลับ')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 10 }}>
         <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('รหัสต้นทาง (a-z 0-9 - _ · ใช้เป็นคำนำหน้า topic)')}
           <input value={code} onChange={e => setCode(e.target.value.toLowerCase().trim())} placeholder={tr('เช่น pd2-oee')} />
           {code && !codeOk && <span style={{ color: 'var(--red)', fontSize: 12 }}>{tr('ใช้ได้แค่ a-z 0-9 - _ ยาว 2-40 ตัว')}</span>}
@@ -626,13 +624,8 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
         </label>
         <div style={{ fontSize: 13 }}>{tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}</div>
         <KindChecks kinds={kindDefs} value={kinds} onChange={setKinds} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || !codeOk || !name.trim() || !kinds.length} onClick={submit}>
-            {busy ? tr('กำลังสร้าง…') : tr('สร้าง + ออกรหัสลับ')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -643,9 +636,13 @@ function KeyModal({ info, onClose }) {
     catch { toast.error(tr("คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง")); }
   };
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — รหัสแสดงครั้งเดียว */}
-      <div className="modal" style={{ width: 'min(560px, 96vw)', display: 'grid', gap: 10 }} onClick={e => e.stopPropagation()}>
-        <b style={{ fontSize: 17 }}>{tr('🔑 รหัสลับของต้นทาง')} {info.code}</b>
+    /* ไม่ปิดจาก backdrop / Esc / ✕ — รหัสแสดงครั้งเดียว ปิดได้จากปุ่มเท่านั้น */
+    <Modal title={<>{tr('🔑 รหัสลับของต้นทาง')} {info.code}</>} width={560} hideClose onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={copy}>{tr('📋 คัดลอกรหัส')}</button>
+          <button type="button" className="pg-btn primary" onClick={onClose}>{tr('จดไว้แล้ว ปิด')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 10 }}>
         <NoticeBar tone="warn">{tr('แสดง')}<b>{tr('ครั้งเดียว')}</b> — ESM {tr("เก็บไว้แค่ค่าที่ย้อนกลับไม่ได้ ปิดหน้าต่างนี้แล้วดูอีกไม่ได้ (ลืม = ออกรหัสใหม่")})</NoticeBar>
         <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14, background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 8, padding: 10, overflowWrap: 'anywhere', userSelect: 'all' }}>
           {info.key}
@@ -655,11 +652,7 @@ function KeyModal({ info, onClose }) {
           <li>{tr('ดาวน์โหลด flow จากหน้าต้นทาง แล้ว Import · เลือก DB ในโหนด mysql')}</li>
           <li>{tr('Deploy แล้วดูแถบสุขภาพการส่ง — ภายใน 1 นาทีควรเป็นสีเขียว')}</li>
         </ol>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="pg-btn" onClick={copy}>{tr('📋 คัดลอกรหัส')}</button>
-          <button type="button" className="pg-btn primary" onClick={onClose}>{tr('จดไว้แล้ว ปิด')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
