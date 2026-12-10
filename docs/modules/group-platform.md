@@ -92,7 +92,7 @@
 - **ไล่มือ 7 ตัว (Main):** `get_auth_users` → เห็นเฉพาะบัญชีที่ profile อยู่โรงงานที่ตัวเองเห็น (บัญชีค้างไม่มี profile = ของโรงงานเดิม) ·
   `fn_profile_reassign_refs` → ห้ามโอนประวัติไปบัญชีคนละโรงงาน · `fn_profile_ref_blockers` = เรียกได้เฉพาะ service_role (นับแถวของบัญชีเดียว) ไม่แก้ ·
   ตัวสแกน 4 ตัว (`fn_home_position_scan` `fn_lpa_mgmt_scan` `fn_lpa_missed_scan` `fn_shift_schedule_scan`) ติดแค่ `net.` ⇒ ให้ grp_definer ใช้ net แล้วย้ายเจ้าของ (DR ไม่มี pg_net = ข้าม) ·
-  `fn_lpa_mgmt_scan` บน INET ถอดสิทธิ์ anon/authenticated (⚠️ บน Supabase เดิม anon เรียกได้ = ยิงแจ้งเตือนรัวได้ · **ไม่แตะของเดิม รอ user สั่ง**)
+  `fn_lpa_mgmt_scan` บน INET ถอดสิทธิ์ anon/authenticated (บน Supabase เดิมปิดแล้วด้วย `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` · user สั่ง 10/12)
 - **แก้เนื้อฟังก์ชัน = เก็บ `pg_get_functiondef` เดิมใน `grp.fn_backup` ก่อนเสมอ** (คีย์ fn+kind) · ย้อน = `20261210_grp_system_jobs.rollback_both.sql` สั่ง definition เดิมกลับ
 - **งานระบบวนรายโรงงาน:** `grp.run_per_plant(call)` ตั้งบัตรชั่วคราวของแต่ละโรงงาน (`grp.as_plant` · role authenticated ⇒ `is_system()` = false) แล้วเรียกฟังก์ชัน ·
   โรงงานที่วน = `grp.active_plants()` (Main = โหนด plant ในผัง · DR = โรงงานที่มีเครื่องจักร ∪ โรงงานเดิม) · ผู้ใช้เรียกไม่ได้ · ฟังก์ชันที่ไม่ใช่ของ grp_definer = เตือน (ข้าม RLS)
@@ -133,6 +133,13 @@
   (ต้องก่อน + `grp.object_plant()` ต้อง volatile — storage-api ใช้ `insert … returning` ซึ่งเช็ค policy อ่านในคำสั่งเดียวกัน · เคยพังใน PGlite) · ลบไฟล์ = trigger หลัง DELETE ลบทะเบียน ·
   ไฟล์เดิมก่อนรัน = โรงงานเดิม · ด่าน RESTRICTIVE 3 ตัว (อ่าน/แก้/ลบ) ซ้อนบน policy เดิม · อัปโหลดใหม่ไม่จำกัด (ลงโรงงานตัวเองเสมอ) ·
   ⚠️ bucket public เปิดด้วยลิงก์ตรง ไม่ผ่าน RLS = เหมือนเดิม (กันได้แค่ลิสต์/ทับ/ลบ) · ยังไม่มี storage.objects (container ยังไม่ขึ้น) = ข้าม + รันซ้ำทีหลังได้
+- **🚫 INET ไม่ใช้ Telegram (user 10/12 · Supabase เดิมยังส่งเหมือนเดิม) — ปิด 3 ชั้น:**
+  ① edge 9 ไฟล์ที่ยิง `api.telegram.org` มีบล็อกตัด (`GRP_MODE=1` เท่านั้น · ตอบ 403 แบบ Telegram ⇒ โค้ดเดิมถือว่าส่งไม่สำเร็จ แจ้งเตือนในแอปเดินต่อ) ·
+  `telegram-webhook` ตอบ 410 ทั้งตัว (บน INET ไม่มี `TELEGRAM_WEBHOOK_SECRET` = เดิมใครก็ยิง update ปลอมเข้ามาเขียนฐานได้) · ด่าน `grpEdgeBlocks.test.mjs`
+  (ไฟล์ edge ใหม่ที่ยิง Telegram ไม่มีบล็อก = build ล่ม) ② `20261210f` (Main) ล้าง `notification_settings.bot_token` (ฐานสำเนามี token จริง ⇒ ส่งเข้ากลุ่มจริงได้
+  ทั้งที่ไม่ใส่ secret) · ปิดห้อง `telegram_channels` · ถอดสิทธิ์ `set_bot_token(text)` · **ไม่มีไฟล์ย้อนโดยตั้งใจ** ③ `esm-secret.template.yaml` ไม่มีช่อง `TELEGRAM_*` แล้ว
+  · ยังไม่ทำ: ซ่อนส่วนตั้งค่า Telegram บนหน้า `/notification-config` เมื่อ `IS_GROUP` (ตอนนี้กดบันทึก token = ขึ้น error ตามจริง)
+  · ⚠️ `vapid_private_key` (กุญแจ web push จริง) ติดมากับฐานสำเนาด้วย — push ไม่ออกเพราะ Job 6 ตัด URL แล้ว · ก่อนเปิด push บน INET ต้องออกกุญแจใหม่ + ล้าง `push_subscriptions` ของเดิม
 - ลำดับ rollback: `20261210_grp_storage_plant.rollback_both` → `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
 
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
