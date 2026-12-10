@@ -11,6 +11,7 @@ import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import { can } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
+import Modal from '../components/Modal';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import { allOf } from '../utils/filterLabels';
@@ -732,11 +733,35 @@ export default function PEDocs() {
 
       {/* ══ modal: ชุดเอกสาร ══ */}
       {setModal && (
-        <div className="overlay"><div className="modal" style={{ width: 'min(640px, 95vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{setModal.id ? tr('✏️ แก้ข้อมูลชุดเอกสาร') : tr('➕ ชุดเอกสารใหม่ (1 พาร์ท)')}</h3>
-            <button onClick={() => setSetModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-          </div>
+        <Modal title={setModal.id ? tr('✏️ แก้ข้อมูลชุดเอกสาร') : tr('➕ ชุดเอกสารใหม่ (1 พาร์ท)')} onClose={() => setSetModal(null)} width={640} busy={saving}
+          footer={<>
+              <button style={btnSm} onClick={() => setSetModal(null)}>{tr('ยกเลิก')}</button>
+              <button style={btnPrim} disabled={saving} onClick={async () => {
+                if (!setModal.part_no?.trim()) { toast.error(tr("กรอก Part No. ก่อน")); return; }
+                // MAT SAP ควรมีจริงใน Product Master (join key) — ตรวจเมื่อทะเบียนโหลดแล้วเท่านั้น ไม่งั้นบันทึกไม่ได้ทั้งที่ทะเบียนแค่ยังไม่มา
+                // 2026-09-07 เปลี่ยนจากบล็อกแข็งเป็น confirm (คำสั่ง user: ทะเบียนไม่มี → ยังใช้ค่าที่เคยบันทึก/พาร์ทที่ยังไม่ขึ้น master ได้ ห้ามบล็อกเงียบ)
+                const matIn = setModal.mat_no?.trim().toUpperCase();
+                if (matIn && prodMaster.length && !prodMaster.some(p => String(p.mat_no || '').trim().toUpperCase() === matIn)) {
+                  if (!await askConfirm(`MAT SAP ${matIn} ${tr("ไม่มีใน Product Master — ข้อมูลผลิต/VSM/สอบกลับจะยังโยงไม่ได้จนกว่าจะเพิ่มสินค้าที่ /products\\nใช้ค่านี้ต่อหรือไม่")}?`)) return;
+                }
+                const patch = {
+                  part_no: setModal.part_no.trim(), mat_no: setModal.mat_no?.trim() || null,
+                  part_name: setModal.part_name?.trim() || null, model: setModal.model?.trim() || null,
+                  customer: setModal.customer?.trim() || null, line_name: setModal.line_name || null,
+                  doc_no_pfc: setModal.doc_no_pfc?.trim() || null, doc_no_fmea: setModal.doc_no_fmea?.trim() || null,
+                  doc_no_cp: setModal.doc_no_cp?.trim() || null, status: setModal.status, remark: setModal.remark?.trim() || null,
+                };
+                if (!setModal.id) patch.created_by_name = fullName || null;
+                const row = await saveRow('pe_doc_sets', setModal, patch, null);
+                if (row) {
+                  await attachImage('pe_doc_sets', row, setImgFile, `set/${row.id}/product`);
+                  const { data } = await supabase.from('pe_doc_sets').select('*').order('part_no');
+                  setSets(data || []);
+                  if (!setModal.id) pickSet(row.id);
+                  setSetModal(null); setSetImgFile(null);
+                }
+              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+          </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>{tr('Part No. (ลูกค้า) *')}<input value={setModal.part_no} onChange={e => setSetModal({ ...setModal, part_no: e.target.value })} placeholder="MB3B-16E060-CH" style={{ marginTop: 4, fontFamily: 'monospace' }} /></label>
             {/* 🔴 mat_no = กุญแจ golden thread (peRouting / VSM / OrderTrace / NPI) → เลือกจาก Product Master เท่านั้น (ตรวจซ้ำตอนบันทึก · 2026-09-07) */}
@@ -774,35 +799,7 @@ export default function PEDocs() {
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-            <button style={btnSm} onClick={() => setSetModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!setModal.part_no?.trim()) { toast.error(tr("กรอก Part No. ก่อน")); return; }
-              // MAT SAP ควรมีจริงใน Product Master (join key) — ตรวจเมื่อทะเบียนโหลดแล้วเท่านั้น ไม่งั้นบันทึกไม่ได้ทั้งที่ทะเบียนแค่ยังไม่มา
-              // 2026-09-07 เปลี่ยนจากบล็อกแข็งเป็น confirm (คำสั่ง user: ทะเบียนไม่มี → ยังใช้ค่าที่เคยบันทึก/พาร์ทที่ยังไม่ขึ้น master ได้ ห้ามบล็อกเงียบ)
-              const matIn = setModal.mat_no?.trim().toUpperCase();
-              if (matIn && prodMaster.length && !prodMaster.some(p => String(p.mat_no || '').trim().toUpperCase() === matIn)) {
-                if (!await askConfirm(`MAT SAP ${matIn} ${tr("ไม่มีใน Product Master — ข้อมูลผลิต/VSM/สอบกลับจะยังโยงไม่ได้จนกว่าจะเพิ่มสินค้าที่ /products\\nใช้ค่านี้ต่อหรือไม่")}?`)) return;
-              }
-              const patch = {
-                part_no: setModal.part_no.trim(), mat_no: setModal.mat_no?.trim() || null,
-                part_name: setModal.part_name?.trim() || null, model: setModal.model?.trim() || null,
-                customer: setModal.customer?.trim() || null, line_name: setModal.line_name || null,
-                doc_no_pfc: setModal.doc_no_pfc?.trim() || null, doc_no_fmea: setModal.doc_no_fmea?.trim() || null,
-                doc_no_cp: setModal.doc_no_cp?.trim() || null, status: setModal.status, remark: setModal.remark?.trim() || null,
-              };
-              if (!setModal.id) patch.created_by_name = fullName || null;
-              const row = await saveRow('pe_doc_sets', setModal, patch, null);
-              if (row) {
-                await attachImage('pe_doc_sets', row, setImgFile, `set/${row.id}/product`);
-                const { data } = await supabase.from('pe_doc_sets').select('*').order('part_no');
-                setSets(data || []);
-                if (!setModal.id) pickSet(row.id);
-                setSetModal(null); setSetImgFile(null);
-              }
-            }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
-          </div>
-        </div></div>
+        </Modal>
       )}
 
       {/* ══ modal: นำเข้าจากไฟล์ Excel (ฟอร์ม TSAT ที่มีอยู่แล้ว) ══ */}
@@ -819,11 +816,28 @@ export default function PEDocs() {
 
       {/* ══ modal: process (OP) ══ */}
       {procModal && (
-        <div className="overlay"><div className="modal" style={{ width: 'min(640px, 95vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{procModal.id ? `✏️ ${tr("แก้")} OP ${procModal.op_no}` : tr("➕ เพิ่ม Process (OP)")}</h3>
-            <button onClick={() => setProcModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-          </div>
+        <Modal title={procModal.id ? `✏️ ${tr("แก้")} OP ${procModal.op_no}` : tr("➕ เพิ่ม Process (OP)")} onClose={() => setProcModal(null)} width={640} busy={saving}
+          footer={<>
+              <button style={btnSm} onClick={() => setProcModal(null)}>{tr('ยกเลิก')}</button>
+              <button style={btnPrim} disabled={saving} onClick={async () => {
+                if (!procModal.op_no?.trim() || !procModal.name?.trim()) { toast.error(tr("กรอกเลข OP และชื่อกระบวนการก่อน")); return; }
+                const patch = {
+                  set_id: procModal.set_id, op_no: procModal.op_no.trim(), seq: Number(procModal.seq) || 0,
+                  name: procModal.name.trim(), kind: procModal.kind, machine_no: procModal.machine_no?.trim() || null,
+                  line_name: procModal.line_name || null, child_parts: procModal.child_parts?.trim() || null,
+                  connector: procModal.connector?.trim() || null, special_class: procModal.special_class || null,
+                  sccaf_no: procModal.sccaf_no?.trim() || null, remark: procModal.remark?.trim() || null,
+                  master_process_id: procModal.master_process_id || null,
+                };
+                const row = await saveRow('pe_processes', procModal, patch, null);
+                if (row) loadMasters();   // จำนวนพาร์ทที่ใช้ master เปลี่ยน
+                if (row) {
+                  await attachImage('pe_processes', row, procImgFile, `set/${row.set_id}/op-${row.op_no.replace(/[^\w.-]/g, '')}`);
+                  loadDetail(setId);
+                  setProcModal(null); setProcImgFile(null);
+                }
+              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+          </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>{tr('เลข OP *')}<input value={procModal.op_no} onChange={e => setProcModal({ ...procModal, op_no: e.target.value })} placeholder={tr('130 หรือ 100.8')} style={{ marginTop: 4, fontFamily: 'monospace' }} /></label>
             <label style={lbl}>{tr('ลำดับ (เรียงผัง)')}<input type="number" step="any" value={procModal.seq} onChange={e => setProcModal({ ...procModal, seq: e.target.value })} style={{ marginTop: 4 }} /></label>
@@ -874,37 +888,34 @@ export default function PEDocs() {
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-            <button style={btnSm} onClick={() => setProcModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!procModal.op_no?.trim() || !procModal.name?.trim()) { toast.error(tr("กรอกเลข OP และชื่อกระบวนการก่อน")); return; }
-              const patch = {
-                set_id: procModal.set_id, op_no: procModal.op_no.trim(), seq: Number(procModal.seq) || 0,
-                name: procModal.name.trim(), kind: procModal.kind, machine_no: procModal.machine_no?.trim() || null,
-                line_name: procModal.line_name || null, child_parts: procModal.child_parts?.trim() || null,
-                connector: procModal.connector?.trim() || null, special_class: procModal.special_class || null,
-                sccaf_no: procModal.sccaf_no?.trim() || null, remark: procModal.remark?.trim() || null,
-                master_process_id: procModal.master_process_id || null,
-              };
-              const row = await saveRow('pe_processes', procModal, patch, null);
-              if (row) loadMasters();   // จำนวนพาร์ทที่ใช้ master เปลี่ยน
-              if (row) {
-                await attachImage('pe_processes', row, procImgFile, `set/${row.set_id}/op-${row.op_no.replace(/[^\w.-]/g, '')}`);
-                loadDetail(setId);
-                setProcModal(null); setProcImgFile(null);
-              }
-            }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
-          </div>
-        </div></div>
+        </Modal>
       )}
 
       {/* ══ modal: FMEA item ══ */}
       {fmeaModal && (
-        <div className="overlay"><div className="modal" style={{ width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{fmeaModal.id ? tr('✏️ แก้แถว FMEA') : tr('➕ เพิ่ม Failure Mode')}</h3>
-            <button onClick={() => setFmeaModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-          </div>
+        <Modal title={fmeaModal.id ? tr('✏️ แก้แถว FMEA') : tr('➕ เพิ่ม Failure Mode')} onClose={() => setFmeaModal(null)} width={860} busy={saving}
+          footer={<>
+              <button style={btnSm} onClick={() => setFmeaModal(null)}>{tr('ยกเลิก')}</button>
+              <button style={btnPrim} disabled={saving} onClick={async () => {
+                if (!fmeaModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
+                if (!fmeaModal.failure_mode?.trim()) { toast.error(tr("กรอก Failure Mode ก่อน")); return; }
+                const num = (v) => (v !== '' && v != null ? Number(v) : null);
+                const patch = {
+                  process_id: fmeaModal.process_id, seq: Number(fmeaModal.seq) || 0,
+                  item_function: fmeaModal.item_function?.trim() || null,
+                  requirement: fmeaModal.requirement?.trim() || null, failure_mode: fmeaModal.failure_mode.trim(),
+                  effects: fmeaModal.effects?.trim() || null, severity: num(fmeaModal.severity),
+                  classification: fmeaModal.classification || null, causes: fmeaModal.causes?.trim() || null,
+                  prevention: fmeaModal.prevention?.trim() || null, occurrence: num(fmeaModal.occurrence),
+                  detection_ctrl: fmeaModal.detection_ctrl?.trim() || null, detection: num(fmeaModal.detection),
+                  recommended_action: fmeaModal.recommended_action?.trim() || null,
+                  responsibility: fmeaModal.responsibility?.trim() || null, target_date: fmeaModal.target_date || null,
+                  action_taken: fmeaModal.action_taken?.trim() || null,
+                  new_severity: num(fmeaModal.new_severity), new_occurrence: num(fmeaModal.new_occurrence), new_detection: num(fmeaModal.new_detection),
+                };
+                if (await saveRow('pe_fmea_items', fmeaModal, patch, () => loadDetail(setId))) setFmeaModal(null);
+              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+          </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>Process (OP) *
               <SearchSelect value={String(fmeaModal.process_id || '')} placeholder={tr('ค้นหา OP…')} style={{ marginTop: 4 }}
@@ -940,38 +951,30 @@ export default function PEDocs() {
               RPN {tr("ใหม่")} = {(Number(fmeaModal.new_severity) || 0) * (Number(fmeaModal.new_occurrence) || 0) * (Number(fmeaModal.new_detection) || 0) || '—'}
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-            <button style={btnSm} onClick={() => setFmeaModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!fmeaModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
-              if (!fmeaModal.failure_mode?.trim()) { toast.error(tr("กรอก Failure Mode ก่อน")); return; }
-              const num = (v) => (v !== '' && v != null ? Number(v) : null);
-              const patch = {
-                process_id: fmeaModal.process_id, seq: Number(fmeaModal.seq) || 0,
-                item_function: fmeaModal.item_function?.trim() || null,
-                requirement: fmeaModal.requirement?.trim() || null, failure_mode: fmeaModal.failure_mode.trim(),
-                effects: fmeaModal.effects?.trim() || null, severity: num(fmeaModal.severity),
-                classification: fmeaModal.classification || null, causes: fmeaModal.causes?.trim() || null,
-                prevention: fmeaModal.prevention?.trim() || null, occurrence: num(fmeaModal.occurrence),
-                detection_ctrl: fmeaModal.detection_ctrl?.trim() || null, detection: num(fmeaModal.detection),
-                recommended_action: fmeaModal.recommended_action?.trim() || null,
-                responsibility: fmeaModal.responsibility?.trim() || null, target_date: fmeaModal.target_date || null,
-                action_taken: fmeaModal.action_taken?.trim() || null,
-                new_severity: num(fmeaModal.new_severity), new_occurrence: num(fmeaModal.new_occurrence), new_detection: num(fmeaModal.new_detection),
-              };
-              if (await saveRow('pe_fmea_items', fmeaModal, patch, () => loadDetail(setId))) setFmeaModal(null);
-            }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
-          </div>
-        </div></div>
+        </Modal>
       )}
 
       {/* ══ modal: CP item ══ */}
       {cpModal && (
-        <div className="overlay"><div className="modal" style={{ width: 'min(760px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{cpModal.id ? tr('✏️ แก้จุดควบคุม') : tr('➕ เพิ่มจุดควบคุม (Control Plan)')}</h3>
-            <button onClick={() => setCpModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-          </div>
+        <Modal title={cpModal.id ? tr('✏️ แก้จุดควบคุม') : tr('➕ เพิ่มจุดควบคุม (Control Plan)')} onClose={() => setCpModal(null)} width={760} busy={saving}
+          footer={<>
+              <button style={btnSm} onClick={() => setCpModal(null)}>{tr('ยกเลิก')}</button>
+              <button style={btnPrim} disabled={saving} onClick={async () => {
+                if (!cpModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
+                if (!cpModal.product_char?.trim() && !cpModal.process_char?.trim()) { toast.error(tr("กรอก characteristic อย่างน้อย 1 ช่อง")); return; }
+                const patch = {
+                  process_id: cpModal.process_id, char_no: cpModal.char_no !== '' && cpModal.char_no != null ? Number(cpModal.char_no) : null,
+                  sub_op: cpModal.sub_op?.trim() || null,
+                  seq: Number(cpModal.seq) || 0, product_char: cpModal.product_char?.trim() || null,
+                  process_char: cpModal.process_char?.trim() || null, special_class: cpModal.special_class || null,
+                  person: cpModal.person?.trim() || null, spec: cpModal.spec?.trim() || null,
+                  method: cpModal.method?.trim() || null, sample_size: cpModal.sample_size?.trim() || null,
+                  frequency: cpModal.frequency?.trim() || null, control_method: cpModal.control_method?.trim() || null,
+                  reaction_plan: cpModal.reaction_plan?.trim() || null,
+                };
+                if (await saveRow('pe_cp_items', cpModal, patch, () => loadDetail(setId))) setCpModal(null);
+              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+          </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>Process (OP) *
               <SearchSelect value={String(cpModal.process_id || '')} placeholder={tr('ค้นหา OP…')} style={{ marginTop: 4 }}
@@ -995,34 +998,29 @@ export default function PEDocs() {
             <label style={lbl}>{tr('ความถี่')}<input value={cpModal.frequency || ''} onChange={e => setCpModal({ ...cpModal, frequency: e.target.value })} placeholder="EVERY SHIFT / EVERY 2 HOUR" style={{ marginTop: 4 }} /></label>
             <label style={{ ...lbl, gridColumn: '1 / -1' }}>Reaction Plan<textarea rows={2} value={cpModal.reaction_plan || ''} onChange={e => setCpModal({ ...cpModal, reaction_plan: e.target.value })} placeholder="STOP PROCESS AND ADJUST MACHINE" style={{ marginTop: 4 }} /></label>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-            <button style={btnSm} onClick={() => setCpModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!cpModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
-              if (!cpModal.product_char?.trim() && !cpModal.process_char?.trim()) { toast.error(tr("กรอก characteristic อย่างน้อย 1 ช่อง")); return; }
-              const patch = {
-                process_id: cpModal.process_id, char_no: cpModal.char_no !== '' && cpModal.char_no != null ? Number(cpModal.char_no) : null,
-                sub_op: cpModal.sub_op?.trim() || null,
-                seq: Number(cpModal.seq) || 0, product_char: cpModal.product_char?.trim() || null,
-                process_char: cpModal.process_char?.trim() || null, special_class: cpModal.special_class || null,
-                person: cpModal.person?.trim() || null, spec: cpModal.spec?.trim() || null,
-                method: cpModal.method?.trim() || null, sample_size: cpModal.sample_size?.trim() || null,
-                frequency: cpModal.frequency?.trim() || null, control_method: cpModal.control_method?.trim() || null,
-                reaction_plan: cpModal.reaction_plan?.trim() || null,
-              };
-              if (await saveRow('pe_cp_items', cpModal, patch, () => loadDetail(setId))) setCpModal(null);
-            }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
-          </div>
-        </div></div>
+        </Modal>
       )}
 
       {/* ══ modal: revision ══ */}
       {revModal && (
-        <div className="overlay"><div className="modal" style={{ width: 'min(640px, 95vw)', maxHeight: '90vh', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{revModal.id ? tr('✏️ แก้ Revision') : tr('➕ ออก Revision ใหม่')}</h3>
-            <button onClick={() => setRevModal(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-          </div>
+        <Modal title={revModal.id ? tr('✏️ แก้ Revision') : tr('➕ ออก Revision ใหม่')} onClose={() => setRevModal(null)} width={640} busy={saving}
+          footer={<>
+              <button style={btnSm} onClick={() => setRevModal(null)}>{tr('ยกเลิก')}</button>
+              <button style={btnPrim} disabled={saving} onClick={async () => {
+                if (!revModal.content?.trim()) { toast.error(tr("กรอกเนื้อหาการแก้ไขก่อน")); return; }
+                const patch = {
+                  set_id: revModal.set_id, doc_type: revModal.doc_type,
+                  rev_no: revModal.rev_no !== '' && revModal.rev_no != null ? Number(revModal.rev_no) : null,
+                  rev_date: revModal.rev_date || null, suffix: revModal.suffix?.trim() || null,
+                  ecn_no: revModal.ecn_no?.trim() || null, content: revModal.content.trim(),
+                  ref_kind: revModal.ref_kind || null, ref_id: revModal.ref_id?.trim() || null,
+                  issued_by: revModal.issued_by?.trim() || null, checked_by: revModal.checked_by?.trim() || null,
+                  approved_by: revModal.approved_by?.trim() || null,
+                };
+                const saved = await saveRow('pe_doc_revisions', revModal, patch, () => loadDetail(setId));
+                if (saved) { setRevModal(null); if (saved.doc_type === 'fmea' && !revModal.id) autoPropose(saved.id); }
+              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+          </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>{tr('เอกสาร')}
               <select value={revModal.doc_type} onChange={e => setRevModal({ ...revModal, doc_type: e.target.value })} style={{ marginTop: 4 }}>
@@ -1048,24 +1046,7 @@ export default function PEDocs() {
             <div style={lbl}>{tr('ผู้ตรวจสอบ')}<PersonSelect value={revModal.checked_by || ''} history={checkedHist} style={{ marginTop: 4 }} onChange={r => setRevModal({ ...revModal, checked_by: r.name })} /></div>
             <div style={lbl}>{tr('ผู้รับรอง')}<PersonSelect value={revModal.approved_by || ''} history={approvedHist} style={{ marginTop: 4 }} onChange={r => setRevModal({ ...revModal, approved_by: r.name })} /></div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-            <button style={btnSm} onClick={() => setRevModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btnPrim} disabled={saving} onClick={async () => {
-              if (!revModal.content?.trim()) { toast.error(tr("กรอกเนื้อหาการแก้ไขก่อน")); return; }
-              const patch = {
-                set_id: revModal.set_id, doc_type: revModal.doc_type,
-                rev_no: revModal.rev_no !== '' && revModal.rev_no != null ? Number(revModal.rev_no) : null,
-                rev_date: revModal.rev_date || null, suffix: revModal.suffix?.trim() || null,
-                ecn_no: revModal.ecn_no?.trim() || null, content: revModal.content.trim(),
-                ref_kind: revModal.ref_kind || null, ref_id: revModal.ref_id?.trim() || null,
-                issued_by: revModal.issued_by?.trim() || null, checked_by: revModal.checked_by?.trim() || null,
-                approved_by: revModal.approved_by?.trim() || null,
-              };
-              const saved = await saveRow('pe_doc_revisions', revModal, patch, () => loadDetail(setId));
-              if (saved) { setRevModal(null); if (saved.doc_type === 'fmea' && !revModal.id) autoPropose(saved.id); }
-            }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
-          </div>
-        </div></div>
+        </Modal>
       )}
 
       {/* ══ 📚 คลัง PFMEA: ดึงเข้า OP / สร้างชุดใหม่จาก master ══ */}

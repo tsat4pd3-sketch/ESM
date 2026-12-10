@@ -1303,6 +1303,8 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
 | `plant` | `sale_total` · `sale_product` · `sale_trading` (ใหม่) · `cogs` · `days_in_month` | **คนกลางคนเดียว** ที่ขอบเขต ทั้งโรงงาน — ทุกสูตรของทุกหน่วยอ่านตัวเดียวกัน |
 | `unit` | `dl` · `oh` · `raw_material` · `inventory_baht` · `manpower` · `cost_100p` | หน่วยกรอก "ยอดเงิน" ที่ขอบเขตตัวเอง · ที่ ทั้งโรงงาน = ยอดรวมโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน) |
 
+> 💰 **08/12 `cost_100p` ที่ ทั้งโรงงาน = มาจากหน้า 100P & CR อัตโนมัติ** (trigger `act01_kpi_rollup` · แถว `created_by_name='act01-rollup'` · 100P + CR ภายใน + CR PUR เฉพาะเดือนที่มียอดขาย) ⇒ แผงตัวเลขฐาน**ล็อก 🔒** ช่องนี้เมื่อปีนั้นมีโปรเจค (`KpiBaseInputsPanel lockOf` · แบบเดียวกับ csat_*) · ยอดขาย `sale_product` ยังกรอกที่นี่ที่เดียว แล้วหน้า 100P อ่านไป · 📄 `activity-100p.md` §Single source
+
 **กติกา (`utils/kpiFormula.js` · pure · เทส `kpiFormula.test.mjs`):**
 - `applyFormulaEntries(defs, entries, buildBaseIndex(rows), org)` → นิยามที่ `provider='formula'` + `provider_config.formula` ได้ค่ารายเดือนจาก
   `evalFormula` · plant var อ่านจาก `plant` เสมอ · unit var อ่านจากขอบเขตของนิยาม (canonical แล้ว) **ไม่ถอยไปใช้ของโรงงาน**

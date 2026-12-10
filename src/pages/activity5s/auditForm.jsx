@@ -15,6 +15,7 @@ import { UserContext } from '../../App';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -241,12 +242,44 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
   };
 
   return (
-    <div className="overlay">
-      {/* 05/12 (user "เลื่อนแล้วฉากหลังทะลุ"): หัว · เนื้อหา (เลื่อนได้ส่วนเดียว) · แถบล่าง — เดิมทั้ง modal เลื่อน + แถบล่าง sticky
-          ค้างในขอบ padding 28px ⇒ รายการข้อโผล่ใต้/ข้างแถบ · ตอนนี้แถบล่างอยู่นอกกล่องที่เลื่อน ไม่มีอะไรวิ่งผ่าน */}
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}>
-        <div style={{ flexShrink: 0, padding: '18px 24px 12px', borderBottom: '1px solid var(--border)', fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr(edit ? 'แก้ไขใบตรวจ' : 'บันทึกใบตรวจ 5ส')} {edit ? <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted)' }}>{edit.audit_no}</span> : null}</div>
-        <div ref={bodyRef} className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>{/* ลูกทุกตัว flexShrink 0 — กล่องหมวดห้ามถูกบีบ (ข้อซ้อนกัน) */}
+    /* 05/12 (user "เลื่อนแล้วฉากหลังทะลุ"): หัว · เนื้อหา (เลื่อนได้ส่วนเดียว) · แถบล่าง — <Modal> ตรึงหัว/ท้ายให้แล้ว
+       busy || cropFor: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบตรวจทิ้ง */
+    <Modal width={760} busy={busy || !!cropFor} onClose={onClose}
+      title={<>{tr(edit ? 'แก้ไขใบตรวจ' : 'บันทึกใบตรวจ 5ส')} {edit ? <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted)' }}>{edit.audit_no}</span> : null}</>}
+      footer={<>
+        {/* แถบล่าง (footer ของ <Modal>) — ความคืบหน้า · ผลรวม · เหตุที่ยังบันทึกไม่ได้ · 05/12 user: "ต้องประเมินครบก่อนค่อยบันทึกได้" */}
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ height: 6, borderRadius: 999, background: 'var(--border)', overflow: 'hidden' }} aria-hidden="true">
+            <div style={{ width: `${sum.count ? (sum.done / sum.count) * 100 : 0}%`, height: '100%', background: sum.done === sum.count && sum.count ? 'var(--green)' : 'var(--amber)', transition: 'width .2s' }} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+              <span style={{ fontSize: 13, color: 'var(--text2)' }}>
+                {tr('ประเมินแล้ว')} <b style={{ color: 'var(--text)' }}>{sum.done}/{sum.count}</b> {tr('ข้อ')} · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{sum.total}/{sum.max}</b> · <b style={{ color: 'var(--text)' }}>{sum.percent.toFixed(2)}%</b>
+                {sum.result && sum.done === sum.count && <> · <b style={{ color: sum.result === 'PASS' ? 'var(--green)' : 'var(--red)' }}>{tr(sum.result === 'PASS' ? 'ผ่าน' : 'ต้องปรับปรุง')}</b></>}
+                <span style={{ color: 'var(--muted)' }}> ({tr('เกณฑ์')} {Number(passPct).toFixed(2)}%)</span>
+                {lowItems.length > 0 && <span style={{ color: 'var(--amber)' }}> · Issue {lowItems.length} {tr('ข้อ')}</span>}
+              </span>
+              {blockers.length > 0 && (
+                <span style={{ fontSize: 12, color: 'var(--red)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span>⚠ {blockers.join(' · ')}</span>
+                  {nextTodo && (
+                    <button type="button" className="pg-btn" style={{ padding: '2px 10px', fontSize: 12 }} onClick={() => jumpTo(nextTodo.act_checklist)}>
+                      {tr('ไปข้อ')} {nextTodo.item_no} ↓
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+            <span style={{ display: 'flex', gap: 8 }}>
+              <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+              <button className="pg-btn primary" onClick={save} disabled={busy || blockers.length > 0}
+                title={blockers.length ? blockers.join(' · ') : undefined}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลตรวจ')}</button>
+            </span>
+          </div>
+        </div>
+      </>}>
+        <div ref={bodyRef} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{/* ลูกทุกตัว flexShrink 0 — กล่องหมวดห้ามถูกบีบ (ข้อซ้อนกัน) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 10 }}>
           <label><span style={lab}>{tr('ประเภทการตรวจ')}</span>
             <select style={inp} value={type} onChange={e => { setType(e.target.value); setAuditors(new Set()); syncTeam(e.target.value, area, at); }} disabled={!!edit || !!kind}>
@@ -401,38 +434,6 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
 
         </div>
 
-        {/* แถบล่าง (นอกกล่องที่เลื่อน · `m-scroll-host`/`m-stickfoot` = ตัวชี้ให้ชิป "เลื่อนลงดูต่อ" ของมือถือจับกล่องนี้และยกตัวพ้นแถบ — ไม่มี CSS ผูก) — ความคืบหน้า · ผลรวม · เหตุที่ยังบันทึกไม่ได้ · 05/12 user: "ต้องประเมินครบก่อนค่อยบันทึกได้" */}
-        <div className="m-stickfoot" style={{ flexShrink: 0, borderTop: '1px solid var(--border)', padding: '10px 24px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ height: 6, borderRadius: 999, background: 'var(--border)', overflow: 'hidden' }} aria-hidden="true">
-            <div style={{ width: `${sum.count ? (sum.done / sum.count) * 100 : 0}%`, height: '100%', background: sum.done === sum.count && sum.count ? 'var(--green)' : 'var(--amber)', transition: 'width .2s' }} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-              <span style={{ fontSize: 13, color: 'var(--text2)' }}>
-                {tr('ประเมินแล้ว')} <b style={{ color: 'var(--text)' }}>{sum.done}/{sum.count}</b> {tr('ข้อ')} · {tr('รวม')} <b style={{ color: 'var(--text)' }}>{sum.total}/{sum.max}</b> · <b style={{ color: 'var(--text)' }}>{sum.percent.toFixed(2)}%</b>
-                {sum.result && sum.done === sum.count && <> · <b style={{ color: sum.result === 'PASS' ? 'var(--green)' : 'var(--red)' }}>{tr(sum.result === 'PASS' ? 'ผ่าน' : 'ต้องปรับปรุง')}</b></>}
-                <span style={{ color: 'var(--muted)' }}> ({tr('เกณฑ์')} {Number(passPct).toFixed(2)}%)</span>
-                {lowItems.length > 0 && <span style={{ color: 'var(--amber)' }}> · Issue {lowItems.length} {tr('ข้อ')}</span>}
-              </span>
-              {blockers.length > 0 && (
-                <span style={{ fontSize: 12, color: 'var(--red)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span>⚠ {blockers.join(' · ')}</span>
-                  {nextTodo && (
-                    <button type="button" className="pg-btn" style={{ padding: '2px 10px', fontSize: 12 }} onClick={() => jumpTo(nextTodo.act_checklist)}>
-                      {tr('ไปข้อ')} {nextTodo.item_no} ↓
-                    </button>
-                  )}
-                </span>
-              )}
-            </div>
-            <span style={{ display: 'flex', gap: 8 }}>
-              <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-              <button className="pg-btn primary" onClick={save} disabled={busy || blockers.length > 0}
-                title={blockers.length ? blockers.join(' · ') : undefined}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลตรวจ')}</button>
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
