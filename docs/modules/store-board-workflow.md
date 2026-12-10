@@ -36,7 +36,7 @@ user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → R
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 
-สิทธิ์ปุ่มบนบอร์ด = `can('heijunka','operate')` ทุกแท็บ · ข้อมูลโหลดจาก `loadPull` (ไม่มี realtime — โหลดตอนเปิด + หลังกดปุ่ม)
+สิทธิ์ปุ่มบนบอร์ด = `can('heijunka','operate')` ทุกแท็บ · ข้อมูลโหลดจาก `loadPull` · **10/12 มี realtime แล้ว** (`useLiveBoard` · DR `child_lot_requests`/`raw_withdrawal_requests`/`rack_requests` + Main `wip_replenish_requests` ผ่าน `mainTables`) · ยอดคงเหลือของแผง ⓪ "ถึงจุดต้องปล่อยคัมบัง" โหลดใหม่ตาม `line_stock_transactions` (เดิมโหลดครั้งเดียวต่อชุด MAT = เลขค้างหลัง + / −) · ⚠️ ตัวสะสม child · ภาชนะ · ใบสั่งซื้อ ยังไม่อยู่ใน publication = โหลดตอนเปิด/หลังกดปุ่ม/poll เท่านั้น (ตั้งใจ — งบ egress)
 
 | แท็บ | ขั้น → ขั้นถัดไป | ใครกด (ปุ่ม) | ส่งจาก → ถึง | เขียนอะไร |
 |---|---|---|---|---|
