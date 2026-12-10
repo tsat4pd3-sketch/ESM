@@ -25,6 +25,7 @@ import { toast } from './Toast';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const th = { padding: '7px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
 const td = { padding: '6px 10px', fontSize: 12, color: 'var(--text)', borderTop: '1px solid var(--border)' };
 const inp = { padding: '5px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12 };
@@ -142,7 +143,7 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
     <div style={{ background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 'var(--r-md)', padding: 12, marginBottom: 14 }}>
       <div onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--amber)' }}>
-          {open ? '▼' : '▶'} {tr('🔀 มีสต๊อกค้างอยู่ที่ “ไลน์แม่”')} {rows.length} {tr("พาร์ท — ระบบหักตอนผลิตไม่ได้")}
+          {open ? '▼' : '▶'} {<><Icon glyph="🔀" size="1em" /> {tr('มีสต๊อกค้างอยู่ที่ “ไลน์แม่”')}</>} {rows.length} {tr("พาร์ท — ระบบหักตอนผลิตไม่ได้")}
         </span>
         <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>
           {tr("ชี้ปลายทางชัดเจน")} {sureCount} {tr('· ต้องเลือกเอง')} {rows.length - sureCount}
@@ -155,7 +156,7 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
         <>
           <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7, margin: '8px 0 10px' }}>
             {tr("ระบบหักพาร์ทตอนคอนเฟิร์มจาก")}<b>{tr('ทุกไลน์ในพื้นที่ SAP เดียวกัน')}</b> — {tr("ไลน์แม่ที่อยู่พื้นที่เดียวกับลูก (เช่น LINE APRON ASSY = P411) ไม่ขึ้นที่นี่")}
-            <br />{tr("ที่เหลือในลิสต์นี้")} = <b>{tr('ไลน์แม่ที่ไม่ได้ผูกพื้นที่ หรือลูกแยกอยู่หลายพื้นที่')}</b> {tr("ระบบหาของที่ฝากไว้ที่ไลน์แม่ไม่เจอ → ยอดไม่ลด (แก้ได้ 2 ทาง: ย้ายของไปไลน์ลูกที่ใช้จริง หรือผูกไลน์แม่เข้าพื้นที่ที่แท็บ 🏬 พื้นที่")} SAP)
+            <br />{tr("ที่เหลือในลิสต์นี้")} = <b>{tr('ไลน์แม่ที่ไม่ได้ผูกพื้นที่ หรือลูกแยกอยู่หลายพื้นที่')}</b> {tr("ระบบหาของที่ฝากไว้ที่ไลน์แม่ไม่เจอ → ยอดไม่ลด (แก้ได้ 2 ทาง: ย้ายของไปไลน์ลูกที่ใช้จริง หรือผูกไลน์แม่เข้าพื้นที่ที่แท็บ พื้นที่")} SAP)
             <br />{tr('ปลายทางเป็นการ')} <b>{tr('เสนอลำดับ ไม่ใช่ข้อสรุป')}</b> {tr('— dropdown แสดง')}<b>{tr('ทุกไลน์ที่เป็นไปได้')}</b> {tr("พร้อมเหตุผลของแต่ละกลุ่ม (BOM ชี้ / ไลน์ขึ้นรูป / ไลน์ที่ผลิตพาร์ทนี้) พาร์ทที่ใช้หลายไลน์ต้องเลือก/แบ่งเอง")}
             <br />⚠️ <b>{tr('วัตถุดิบ (5xx) และงาน blank ต้องเข้าไลน์ขึ้นรูปก่อนเสมอ')}</b> — BOM {tr("ในระบบ“แบน” (5xx ผูกใต้ FG โดยตรง) และชั้น OP ไม่อยู่ใน BOM ⇒ BOM จะชี้ไป")} <b>{tr('ขั้นถัดไป')}</b> ({tr("เลเซอร์/ประกอบ) ไม่ใช่ที่รับวัตถุดิบ")}
             {wrongDept > 0 && (
@@ -212,7 +213,7 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
                         <button disabled={!canIssue || busy === r.key} onClick={() => move(r)}
                           style={{ padding: '5px 12px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 12, fontWeight: 700,
                             background: canIssue ? '#f59e0b' : 'var(--muted)', color: '#fff', cursor: canIssue ? 'pointer' : 'not-allowed' }}>
-                          {busy === r.key ? '...' : tr('🔀 ย้าย')}
+                          {busy === r.key ? '...' : <><Icon glyph="🔀" size="1em" /> {tr('ย้าย')}</>}
                         </button>
                       </td>
                     </tr>

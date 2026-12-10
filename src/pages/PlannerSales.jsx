@@ -46,6 +46,7 @@ import { whichImport } from '../utils/importRegistry';
 import { askConfirm } from '../utils/askConfirm';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import { localDateStr } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 /* ─── PLANNER & SALES — Forecast Planner + อัพโหลดไฟล์จากลูกค้า ──────────────
    Sales อัพโหลด Excel 2 แบบ: (1) Forecast ล่วงหน้าจากลูกค้า (2) Order + รอบเวลาส่งงาน
@@ -175,7 +176,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
       .update({ status: 'imported', batch_id: batchId, handled_by: fullName || null, handled_at: new Date().toISOString() })
       .in('id', ids).select('id');
     if (checkWrite(res, tr("ปิดคิวไฟล์จากเมล")) && (res.data?.length || 0) < ids.length)
-      toast.error(tr("นำเข้าแล้ว แต่ปิดแถวคิวเมลไม่ครบ — กด \"ข้าม\" ที่แผง 📬 เอง"));
+      toast.error(tr("นำเข้าแล้ว แต่ปิดแถวคิวเมลไม่ครบ — กด \"ข้าม\" ที่แผง เอง"));
     setMailKey(k => k + 1);
   };
 
@@ -496,7 +497,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
         });
         setHeaders([]); setRows([]); setFileName('');
         toast[kindGuess.sure ? 'success' : 'info'](
-          `📡 ${tr("ตรวจพบ")} EDI ${is862 ? '862 (Shipping Schedule)' : '830 (Forecast)'} — ${records.length} ${tr("รายการจาก")} ${ediFiles.length} ${tr("ไฟล์")}`
+          `${tr("ตรวจพบ")} EDI ${is862 ? '862 (Shipping Schedule)' : '830 (Forecast)'} — ${records.length} ${tr("รายการจาก")} ${ediFiles.length} ${tr("ไฟล์")}`
           + (kindGuess.sure ? '' : ` ⚠️ ${tr("ไม่ชัด โปรดยืนยันชนิดก่อนนำเข้า")}`));
         return;
       }
@@ -826,10 +827,10 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
       if (delLeft) toast.error(`⚠️ ${tr("ลงฉบับใหม่ครบแล้ว แต่ลบฉบับเดิมไม่ครบ")} ${delLeft} ${tr("รายการ")} (${delErr}) — ${tr("ยอดอาจซ้ำ ให้กดนำเข้าไฟล์นี้ซ้ำอีกครั้งเพื่อเคลียร์")}`);
       toast.success(`✅ ${tr("นำเข้า")} EDI ${edi.records.length} ${tr("รายการ — แทนที่เฉพาะชุด ship-to·dock·พาร์ทที่ไฟล์ส่งมา")}`
         + (keptCount ? ` · ${tr("เก็บของเดิม")} ${keptCount} ${tr("รายการ (ชุดที่ไฟล์นี้ไม่ได้ส่งมา = ไม่มีอัพเดท")})` : '')
-        + (coveredCount ? ` · ⏭ ${tr("ข้าม")} ${coveredCount} ${tr("รายการที่ e-SMART/หน้างานทำไปแล้ว (ไม่สร้างใบซ้ำ")})` : '')
+        + (coveredCount ? ` · ${tr("ข้าม")} ${coveredCount} ${tr("รายการที่ e-SMART/หน้างานทำไปแล้ว (ไม่สร้างใบซ้ำ")})` : '')
         + (pullCoveredCount ? ` · ${tr("ข้าม")} ${pullCoveredCount} ${tr("รายการในช่วงเวลาที่ e-SMART ยืนยันแล้ว (ใช้ยอด e-SMART แทนแผน")} 862)` : '')
-        + (fcCount ? ` · 📅 ${fcCount} ${tr("รายการไม่มีเวลาส่ง+เกิน")} ${FIRM_HORIZON_DAYS} ${tr("วัน ลงเป็นแผนระยะยาว ไม่ใช่ใบส่งของ")}` : '')
-        + (cumCount ? ` · 📊 ${cumCount} ${tr("รายการเป็นยอดค้างตาม Cum ของลูกค้า")} (${cumQty.toLocaleString()} ${tr("ชิ้น) ไม่สร้างเป็นใบส่ง — e-SMART ดึงตามจริง")}` : ''));
+        + (fcCount ? ` · ${fcCount} ${tr("รายการไม่มีเวลาส่ง+เกิน")} ${FIRM_HORIZON_DAYS} ${tr("วัน ลงเป็นแผนระยะยาว ไม่ใช่ใบส่งของ")}` : '')
+        + (cumCount ? ` · ${cumCount} ${tr("รายการเป็นยอดค้างตาม Cum ของลูกค้า")} (${cumQty.toLocaleString()} ${tr("ชิ้น) ไม่สร้างเป็นใบส่ง — e-SMART ดึงตามจริง")}` : ''));
       // จับคู่ MAT ไม่ได้ = ลง customer_forecasts ไม่ได้ (mat_no NOT NULL) — ต้องบอก ห้ามหายเงียบ
       if (fcSkipped) toast.error(`⚠️ ${tr("แผนระยะยาว")} ${fcSkipped} ${tr("รายการยังจับคู่ MAT ไม่ได้ จึงไม่ได้บันทึก — ผูก MAT ที่ตาราง \"จับคู่พาร์ท\" แล้วอัพไฟล์ซ้ำ")}`);
       // แจ้งห้อง Smart Logistic (best-effort — พังก็ไม่กระทบการนำเข้า)
@@ -970,7 +971,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
               </div>
               {edi.skipped > 0 && (
                 <div style={{ fontSize: 12, color: 'var(--amber)', marginBottom: 8 }}>
-                  ℹ️ {tr("ข้าม")} {edi.skipped} {tr("แถว — ส่วนใหญ่คือบรรทัดที่ลูกค้าส่งยอด 0 (ปกติของ EDI) · จะผิดก็ต่อเมื่อ “จับคู่พาร์ทได้” ด้านบนต่ำผิดปกติด้วย")}
+                  <Icon glyph="ℹ️" size="1em" /> {tr("ข้าม")} {edi.skipped} {tr("แถว — ส่วนใหญ่คือบรรทัดที่ลูกค้าส่งยอด 0 (ปกติของ EDI) · จะผิดก็ต่อเมื่อ “จับคู่พาร์ทได้” ด้านบนต่ำผิดปกติด้วย")}
                 </div>
               )}
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>
@@ -995,7 +996,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
               {ediKind === 'orders' && edi.catchUp?.length > 0 && (
                 <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8, padding: '8px 10px', borderRadius: 'var(--r-md)',
                   background: 'var(--blue-dim)', border: '1px solid var(--blue-line)' }}>
-                  📊 <strong>{tr('ยอดค้างตาม Cum ของลูกค้า')} {edi.catchUp.length} {tr('รายการ')}</strong> ({tr("แถววันออกไฟล์ที่ไม่มีเวลา = Cum ที่ลูกค้าต้องการ − Cum ที่ลูกค้ารับแล้ว")})
+                  <Icon glyph="📊" size="1em" /> <strong>{tr('ยอดค้างตาม Cum ของลูกค้า')} {edi.catchUp.length} {tr('รายการ')}</strong> ({tr("แถววันออกไฟล์ที่ไม่มีเวลา = Cum ที่ลูกค้าต้องการ − Cum ที่ลูกค้ารับแล้ว")})
                   — <strong>{tr('ไม่สร้างเป็นใบส่ง')}</strong> {tr('เพราะ')} {[...new Set(edi.catchUp.map(r => r.shipTo))].map(c => custLabel ? custLabel(c) : c).join(', ')} {tr("ใช้ e-SMART ดึงเป็นเที่ยวจริงอยู่แล้ว")}
                   <div style={{ marginTop: 4, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     {edi.catchUp.map((r, i) => (
@@ -1076,7 +1077,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
             {batches.map(b => (
               <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 12px', background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {b.kind === 'forecast' ? '📈' : '🚚'} <strong>{b.file_name || tr('(ไม่มีชื่อไฟล์)')}</strong>
+                  {b.kind === 'forecast' ? <><Icon glyph="📈" size="1em" /></> : <><Icon glyph="🚚" size="1em" /></>} <strong>{b.file_name || tr('(ไม่มีชื่อไฟล์)')}</strong>
                   <span style={{ color: 'var(--muted)' }}> · {b.row_count} {tr('แถว ·')} {b.uploaded_by} · {new Date(b.uploaded_at).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' })}</span>
                 </div>
                 {canUpload && (
@@ -1172,7 +1173,7 @@ function PlannerTab({ refreshKey, custLabel }) {
       <div style={card}>
         <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--text)', marginBottom: 10, fontFamily: 'var(--font-display)' }}>{tr('Forecast vs Order จริง (ชิ้น/เดือน)')}</div>
         {chartData.every(d => !d.Forecast && !d.Orders) ? (
-          <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีข้อมูลในช่วงนี้ — อัพโหลดที่แท็บ 📤 อัพโหลด')}</div>
+          <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีข้อมูลในช่วงนี้ — อัพโหลดที่แท็บ อัพโหลด')}</div>
         ) : (
           <div style={{ width: '100%', height: 260 }}>
             <ResponsiveContainer>
@@ -1208,7 +1209,7 @@ function PlannerTab({ refreshKey, custLabel }) {
             ...(noCtCount ? [{ label: tr("พาร์ทไม่มี cycle time"), value: noCtCount, icon: '⚠️', warn: true }] : []),
           ].map(c => (
             <div key={c.label} style={{ flex: '1 1 150px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--amber-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {tr(c.label)}</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph={c.icon} size="1em" /> {tr(c.label)}</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: c.warn ? 'var(--amber)' : 'var(--text)', fontFamily: 'var(--font-display)' }}>{c.value}</div>
             </div>
           ))}
@@ -1610,7 +1611,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
       if (failed) {
         toast.error(`${tr("จับคู่สำเร็จ")} ${pairs.length - failed}/${pairs.length} ${tr("พาร์ท")} — ${failed} ${tr("พาร์ทเขียนไม่ครบ กดจับคู่ซ้ำอีกครั้ง")}`);
       } else {
-        toast.success(`🔗 ${tr("จับคู่")} ${pairs.length} ${tr("พาร์ทเข้าเลข SAP แล้ว — Store/Planner จะ sync ตามเลขเดียวกัน")}`);
+        toast.success(`${tr("จับคู่")} ${pairs.length} ${tr("พาร์ทเข้าเลข SAP แล้ว — Store/Planner จะ sync ตามเลขเดียวกัน")}`);
         setMapModal(false); setMapSel({});
       }
       await load();
@@ -1699,14 +1700,14 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
 
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
         {calcType === 'production'
-          ? tr("📖 Production Kanban (คัมบังสั่งผลิต press). Vol/Day = ⌈forecast/วันทำงาน⌉ · Kanban(sys) = ⌈(Info+Process+Safety)/CT/pkg⌉ · Min = Safety · Max = Min + Kanban/Lot · แก้ param แล้วค่าคำนวณอัปเดตทันที · มีสรุปภาระการผลิต (%load) ด้านล่าง")
-          : tr("📖 Withdrawal Kanban (คัมบังเบิกถอน FG). Order/เดือน = ผลรวม forecast ของเดือนที่เลือก · แก้ param ในตารางแล้วค่าคำนวณอัปเดตทันที · Apply = เขียนเข้า kanban_standards (ระบบดึงใช้ต่อ)")}
+          ? <><Icon glyph="📖" size="1em" /> {tr("Production Kanban (คัมบังสั่งผลิต press). Vol/Day = ⌈forecast/วันทำงาน⌉ · Kanban(sys) = ⌈(Info+Process+Safety)/CT/pkg⌉ · Min = Safety · Max = Min + Kanban/Lot · แก้ param แล้วค่าคำนวณอัปเดตทันที · มีสรุปภาระการผลิต (%load) ด้านล่าง")}</>
+          : <><Icon glyph="📖" size="1em" /> {tr("Withdrawal Kanban (คัมบังเบิกถอน FG). Order/เดือน = ผลรวม forecast ของเดือนที่เลือก · แก้ param ในตารางแล้วค่าคำนวณอัปเดตทันที · Apply = เขียนเข้า kanban_standards (ระบบดึงใช้ต่อ)")}</>}
       </div>
 
       {/* CAP/ชม. ที่กรอก vs กำลังจริงจาก OEE — ไม่แทนค่าให้เอง แต่ต้องเห็นว่าห่างกันแค่ไหน */}
       {capGap.length > 0 && (
         <div style={{ ...card, marginBottom: 12, borderColor: 'var(--amber)', background: 'var(--amber-dim)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 22 }}>⚡</span>
+          <span style={{ fontSize: 22 }}><Icon glyph="⚡" size="1em" /></span>
           <div style={{ flex: 1, minWidth: 220 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--amber)' }}>{capGap.length} {tr('พาร์ท CAP/ชม. ที่กรอก ห่างจากกำลังจริง ≥ 20%')}</div>
             <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
@@ -1733,7 +1734,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
       )}
 
       {loading ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> :
-       rows.length === 0 ? <div style={{ ...card, textAlign: 'center', color: 'var(--muted)' }}>{tr('ไม่มี forecast ในเดือน')} {monthLabel(monthRange.start)} {tr('— อัปโหลด forecast ที่แท็บ 📤 ก่อน')}</div> : (
+       rows.length === 0 ? <div style={{ ...card, textAlign: 'center', color: 'var(--muted)' }}>{tr('ไม่มี forecast ในเดือน')} {monthLabel(monthRange.start)} {tr('— อัปโหลด forecast ที่แท็บ ก่อน')}</div> : (
         <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>
@@ -1841,7 +1842,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
           <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(760px,100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'var(--font-display)', marginBottom: 4 }}>{tr('จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน')}</div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
-              {tr("เลือกเลข SAP ภายในให้แต่ละพาร์ท → ระบบเขียน")} <b>p_no</b> {tr('ให้ Product Master (ใช้ auto-map รอบอัพโหลดถัดไป) และแก้ forecast เดิมให้ชี้เลข SAP ทันที ·')} <b>{Object.values(mapSel).filter(Boolean).length}</b> {tr("เลือกแล้ว · 💡 = ระบบแนะนำจาก base part (กดชิปเขียวเพื่อเติม")})
+              {tr("เลือกเลข SAP ภายในให้แต่ละพาร์ท → ระบบเขียน")} <b>p_no</b> {tr('ให้ Product Master (ใช้ auto-map รอบอัพโหลดถัดไป) และแก้ forecast เดิมให้ชี้เลข SAP ทันที ·')} <b>{Object.values(mapSel).filter(Boolean).length}</b> {tr("เลือกแล้ว · = ระบบแนะนำจาก base part (กดชิปเขียวเพื่อเติม")})
             </div>
             <div style={{ overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
@@ -1989,7 +1990,7 @@ export default function PlannerSales() {
     <Page top="flush">
       <PageHeader layout="std"
         title={tr('Sale & Marketing — Forecast จากลูกค้า')} icon="📈"
-        sub={tr('Sales อัพโหลด Forecast/Order จากลูกค้า → หน้า Planning วางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า 🚚 Delivery')}
+        sub={tr('Sales อัพโหลด Forecast/Order จากลูกค้า → หน้า Planning วางแผนภาระการผลิตล่วงหน้า · ติดตามรอบส่งงานรายวันที่หน้า Delivery')}
         tabs={PLANNER_SALES_TABS /* ทะเบียนกลาง navSubTabs.js (24/11) */}
         tab={tab} onTab={setTab} tools={tools}
       />

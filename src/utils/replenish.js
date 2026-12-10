@@ -172,7 +172,7 @@ export function minAlerts(levels = [], onHandOf = () => null, ownerLineOf = () =
     if (!where || where === String(line ?? '').trim()) return { tail: '', flag: {} };
     const when = el?.lastAt ? ` ${tr('ล่าสุด')} ${String(el.lastAt).slice(0, 10)}` : '';
     return {
-      tail: ` · 🔎 ${tr('ของตัวนี้ขยับจริงที่')} "${where}"${when} ⇒ ${tr('ทะเบียนน่าจะตั้ง min ผิดที่')}`,
+      tail: ` · ${tr('ของตัวนี้ขยับจริงที่')} "${where}"${when} ⇒ ${tr('ทะเบียนน่าจะตั้ง min ผิดที่')}`,
       flag: { wrongPlace: true, elsewhere: { line_name: where, lastAt: el?.lastAt ?? null, moves: num(el?.moves) } },
     };
   };

@@ -20,6 +20,7 @@ import { qtyText, splitPlanForSession, matchPlanToActual } from '../utils/planLo
 import { fetchAllPages } from '../utils/fetchByIds';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const shiftLabel = (sh) => (sh === 'night' ? tr("กะดึก") : tr("กะเช้า"));
 /* 🎨 25/11 สีดิบ → token · `pending` เดิมใช้ `--border2` **เป็นสีตัวอักษร** = #343b4b บนพื้นเข้ม
    (อ่านไม่ออกจริงๆ — วัดจากจอ 26 จุด) ⇒ ใช้ `--muted` ซึ่งเป็นสีข้อความรองจริง */
@@ -137,10 +138,10 @@ export default function PlannedLotQueue({ session, orders = [] }) {
       {(m.over.length > 0 || m.offPlan.length > 0) && (
         <div style={{ marginTop: 7, fontSize: 11.5, color: 'var(--text2)', display: 'grid', gap: 2 }}>
           {m.over.length > 0 && (
-            <div>➕ <b>{tr('ทำเกินกรอบ')}</b> {m.over.map(o => `${o.mat_no} +${qtyText(o.pcs)}`).join(' · ')} {tr('ชิ้น')}</div>
+            <div><Icon glyph="➕" size="1em" /> <b>{tr('ทำเกินกรอบ')}</b> {m.over.map(o => `${o.mat_no} +${qtyText(o.pcs)}`).join(' · ')} {tr('ชิ้น')}</div>
           )}
           {m.offPlan.length > 0 && (
-            <div>🆕 <b>{tr('ทำนอกแผน')}</b> {m.offPlan.map(o => `${o.mat_no} ${qtyText(o.pcs)}`).join(' · ')} {tr("ชิ้น")}
+            <div><Icon glyph="🆕" size="1em" /> <b>{tr('ทำนอกแผน')}</b> {m.offPlan.map(o => `${o.mat_no} ${qtyText(o.pcs)}`).join(' · ')} {tr("ชิ้น")}
               <span style={{ color: 'var(--muted)' }}> {tr('— ไม่ใช่ความผิด แต่วางแผนต้องรู้')}</span></div>
           )}
         </div>

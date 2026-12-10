@@ -423,3 +423,16 @@ test('📋 รอบ 3 (10/12): คำถามจริงจาก askbot_unan
   assert.equal(p('oee ต่ำสุด วันนี้').intent, 'oee_lowest');
   assert.equal(p('MO ค้าง').intent, 'mo_open');
 });
+
+test('🟡 ใกล้ขั้นต่ำ (user กำหนด 10/12) = เหนือ min แต่ไม่เกิน min × 1.2', async () => {
+  const { isNearMin, wantsNearMin, NEAR_MIN_RATIO } = await import('../askBot.js');
+  assert.equal(NEAR_MIN_RATIO, 1.2);
+  assert.equal(isNearMin(11, 10), true);
+  assert.equal(isNearMin(12, 10), true, 'ขอบบน 20% พอดี = ใกล้');
+  assert.equal(isNearMin(12.1, 10), false);
+  assert.equal(isNearMin(10, 10), false, 'ถึง min แล้ว = ไม่ใช่ "ใกล้" (อยู่กลุ่มถึง min)');
+  assert.equal(isNearMin(null, 10), false, 'ไม่รู้ยอด = ไม่ตัดสิน');
+  assert.equal(isNearMin(5, 0), false, 'ไม่ได้ตั้ง min = ไม่ตัดสิน');
+  assert.equal(wantsNearMin('รายการที่ใกล้ขั้นต่ำ'), true);
+  assert.equal(wantsNearMin('รายการที่ต่ำกว่าขั้นต่ำ'), false);
+});

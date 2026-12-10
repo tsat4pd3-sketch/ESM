@@ -291,7 +291,7 @@ export function auditBomDupes(rows = [], matOfProduct = {}, opts = {}) {
 /** ตัวเลือกตอนกด "ตรวจแล้ว" — 3 ทางที่ PE ใช้จริง (ไม่ใช่ทะเบียน: เป็นสถานะของ workflow) */
 export const DUP_DECISIONS = [
   { value: 'ok_both', label: '✅ ถูกทั้ง 2 ใบ (ปล่อยไว้)', hint: 'คนละรุ่น/คนละมุมมอง — ไม่ต้องแก้' },
-  { value: 'fixed',   label: '🔧 แก้ BOM แล้ว',           hint: 'แก้ใบใดใบหนึ่งเรียบร้อย' },
+  { value: 'fixed',   label: 'แก้ BOM แล้ว',           hint: 'แก้ใบใดใบหนึ่งเรียบร้อย' },
   { value: 'later',   label: '⏸ พักไว้ก่อน',              hint: 'ต้องถามคนอื่น / รอข้อมูล' },
 ];
 export const decisionLabel = (v) => DUP_DECISIONS.find(d => d.value === v)?.label || v || '';

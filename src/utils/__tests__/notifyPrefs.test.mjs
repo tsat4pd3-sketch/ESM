@@ -19,7 +19,7 @@ test('เห็นเฉพาะเรื่องที่ role ตัวเ�
   assert.deepEqual(myNotifyRows(RULES, 'qa'), [], 'role ที่ไม่อยู่ในผู้รับเรื่องไหนเลย = ไม่มีสวิตช์ให้กด');
 });
 
-test('🔒 can_mute=false = ล็อก แต่ยังต้องโชว์ (ซ่อน = คนงงว่าทำไมยังมีแจ้งเตือน)', () => {
+test('can_mute=false = ล็อก แต่ยังต้องโชว์ (ซ่อน = คนงงว่าทำไมยังมีแจ้งเตือน)', () => {
   const rows = myNotifyRows(RULES, 'mtn');
   const pr = rows.find(r => r.event_key === 'mtn_pr_waiting');
   assert.equal(pr.locked, true);
@@ -34,7 +34,7 @@ test('ยังไม่มีคอลัมน์ can_mute (undefined) = ป�
 test('จัดกลุ่มตามหมวด คงลำดับเดิมของทะเบียน', () => {
   const g = groupNotifyRows(myNotifyRows(RULES, 'mtn'));
   assert.deepEqual(g.map(x => x.category), ['production', 'maintenance']);
-  assert.equal(g[0].label, '🏭 Production');
+  assert.equal(g[0].label, 'Production');
   assert.equal(notifyCategoryLabel('ไม่รู้จัก'), 'ไม่รู้จัก', 'หมวดที่ไม่มีในแผนที่ = ใช้ชื่อดิบ ห้ามหาย');
   assert.equal(notifyCategoryLabel(''), 'อื่นๆ');
 });

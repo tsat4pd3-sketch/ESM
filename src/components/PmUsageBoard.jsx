@@ -9,6 +9,7 @@ import { membersBySet } from '../utils/dieRegistryExport';
 
 import { tr } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
+import Icon from './Icon';
 /* ══ 📊 ยอดผลิตสะสมรายอุปกรณ์ — แท็บใน /pm-forecast ══════════════════  2026-09-15
    คำสั่ง user: *"ดูหน้าไหนได้บ้างว่าเครื่องไหนผ่านการผลิตไปแล้วกี่ชิ้นงาน"*
    (ก่อนหน้านี้ **ไม่มีหน้าไหนดูได้เลย** — ยอดผลิตทุกจอเป็นราย "ไลน์" หรือราย "สินค้า")
@@ -189,7 +190,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                   {open[r.name] && (
                     <tr style={{ background: 'var(--bg2)' }}>
                       <td colSpan={8} style={{ padding: '6px 10px 10px 26px' }}>
-                        {!r.eq.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีอุปกรณ์ลงทะเบียนในระบบ (ตั้งได้ที่ ⚙️ ทะเบียนเครื่องจักร)')}</div> : (
+                        {!r.eq.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีอุปกรณ์ลงทะเบียนในระบบ (ตั้งได้ที่ ทะเบียนเครื่องจักร)')}</div> : (
                           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                             <thead>
                               <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
@@ -217,7 +218,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                                 return (
                                   <tr key={e.id} style={{ borderTop: '1px solid var(--border)' }}>
                                     <td style={{ padding: '5px 8px', color: 'var(--text)' }}>{e.machine_no} <span style={{ color: 'var(--muted)' }}>{e.machine_name}</span></td>
-                                    <td style={{ padding: '5px 8px', color: 'var(--text2)' }}>{kind.icon} {tr(kind.label)}</td>
+                                    <td style={{ padding: '5px 8px', color: 'var(--text2)' }}><Icon glyph={kind.icon} size="1em" /> {tr(kind.label)}</td>
                                     <td style={{ padding: '5px 8px', fontFamily: 'monospace' }}>
                                       {accum == null ? (
                                         <span style={{ color: 'var(--accent2)', fontFamily: 'inherit', fontSize: 12 }}>
@@ -244,7 +245,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                                       )}
                                     </td>
                                     <td style={{ padding: '5px 8px', color: eta.etaDate ? (eta.daysLeft <= 0 ? '#ef4444' : 'var(--text2)') : 'var(--muted)' }}>
-                                      {isDie && accum == null ? '—' : !prog.hasThreshold ? tr("ตั้งเกณฑ์ที่ ⚙️ ตั้งค่า PM") : eta.etaDate ? `${fmtThai(eta.etaDate)} (${tr("อีก")} ${eta.daysLeft} ${tr("วัน")})` : tr("ไลน์ยังไม่เดินงาน")}
+                                      {isDie && accum == null ? '—' : !prog.hasThreshold ? tr("ตั้งเกณฑ์ที่ ตั้งค่า PM") : eta.etaDate ? `${fmtThai(eta.etaDate)} (${tr("อีก")} ${eta.daysLeft} ${tr("วัน")})` : tr("ไลน์ยังไม่เดินงาน")}
                                     </td>
                                   </tr>
                                 );
@@ -263,7 +264,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
       )}
 
       <p style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6 }}>
-        * {tr("ยอด = ผลรวม")} <code>prod_orders.qty</code> {tr("ของใบที่ปิดแล้ว (รวมของเสีย — เครื่อง/แม่พิมพ์สึกตามจำนวนชิ้นที่ทำจริง) · ไลน์แม่-ไลน์ลูกนับรวมกัน · อัตรา/วัน หารด้วย")} <b>{tr('วันที่เดินงานจริง')}</b> {tr("ไม่ใช่วันปฏิทิน (เครื่องที่เดินสัปดาห์ละ 2 วันจะได้อัตราไม่เพี้ยน) · “ยอดตั้งแต่ PM ล่าสุด” ไม่นับยอดของวันที่ทำ PM · 🔨 แม่พิมพ์ = ยอดของ MAT ที่ชุดแม่พิมพ์ผูกไว้ (รวมชุดที่ยืมแม่พิมพ์ไปใช้) · shot คิดย้อนตามสายจากชิ้นเข้า/ออกราย")} OP
+        * {tr("ยอด = ผลรวม")} <code>prod_orders.qty</code> {tr("ของใบที่ปิดแล้ว (รวมของเสีย — เครื่อง/แม่พิมพ์สึกตามจำนวนชิ้นที่ทำจริง) · ไลน์แม่-ไลน์ลูกนับรวมกัน · อัตรา/วัน หารด้วย")} <b>{tr('วันที่เดินงานจริง')}</b> {tr("ไม่ใช่วันปฏิทิน (เครื่องที่เดินสัปดาห์ละ 2 วันจะได้อัตราไม่เพี้ยน) · “ยอดตั้งแต่ PM ล่าสุด” ไม่นับยอดของวันที่ทำ PM · แม่พิมพ์ = ยอดของ MAT ที่ชุดแม่พิมพ์ผูกไว้ (รวมชุดที่ยืมแม่พิมพ์ไปใช้) · shot คิดย้อนตามสายจากชิ้นเข้า/ออกราย")} OP
       </p>
     </div>
   );

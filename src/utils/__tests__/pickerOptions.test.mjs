@@ -21,7 +21,7 @@ const employees = [
 test('personOptions: prefer ขึ้นก่อน ไม่ตัดคนอื่น · strict ตัด', () => {
   const o = personOptions({ profiles, employees, source: 'both', section: 'STAMP' });
   assert.equal(o[0].label, 'สมหญิง ขยัน');
-  assert.equal(o[0].group, '🎯 ที่เกี่ยวข้อง');
+  assert.equal(o[0].group, 'ที่เกี่ยวข้อง');
   assert.equal(o.length, 4, '3 profiles + 2 employees − 1 คนซ้ำ (display role กรองที่ loader ไม่ใช่ที่นี่)');
   const s = personOptions({ profiles, employees, source: 'both', section: 'STAMP', strict: true });
   assert.equal(s.length, 1);
@@ -34,7 +34,7 @@ test('personOptions: profile + employee ชื่อเดียวกัน = �
   assert.equal(s[0].kind, 'profile');
   assert.equal(s[0].employee_code, '61001');
   assert.match(s[0].keywords, /61001/);
-  assert.equal(s[0].badge, '✍️');
+  assert.equal(s[0].badge, '');
 });
 
 test('personOptions: source=employees ไม่ดึง profile', () => {
@@ -66,8 +66,8 @@ test('machineOptions: ไลน์ที่เลือกขึ้นก่อ�
 test('machineOptions: groupByLine = จัดกลุ่มตามไลน์ (ไม่มีไลน์ = ท้ายสุด) — feedback หน้างาน 2026-09-08', () => {
   const g = machineOptions(machines, { groupByLine: true });
   // ทุกแถวต้องมีหัวกลุ่มเป็นไลน์ของตัวเอง — ไม่มีกลุ่ม = ลิสต์แบนอ่านไม่รู้เรื่อง (บั๊กที่หน้างานทัก)
-  assert.ok(g.every(o => String(o.group || '').startsWith('📍')), 'ทุกแถวต้องอยู่ในกลุ่ม 📍 ไลน์');
-  assert.ok(g.some(o => o.group === `📍 ${o.line_name}`), 'ชื่อกลุ่มต้องเป็นชื่อไลน์จริง');
+  assert.ok(g.every(o => String(o.group || '').startsWith('')), 'ทุกแถวต้องอยู่ในกลุ่ม ไลน์');
+  assert.ok(g.some(o => o.group === `${o.line_name}`), 'ชื่อกลุ่มต้องเป็นชื่อไลน์จริง');
   // แถวของไลน์เดียวกันต้องอยู่ติดกัน (ไม่งั้นหัวกลุ่มโผล่ซ้ำ)
   const seen = new Set(); let prev = null;
   for (const o of g) { if (o.group !== prev) { assert.ok(!seen.has(o.group), `กลุ่ม ${o.group} ถูกแบ่งเป็นหลายท่อน`); seen.add(o.group); prev = o.group; } }
@@ -110,7 +110,7 @@ test('buildPartOptions: กุญแจ = part_no (P/N) · รวม 3 แหล
 });
 
 import { appendHistoryOptions, HISTORY_GROUP } from '../pickerOptions.js';
-test('appendHistoryOptions: ค่าที่เคยบันทึก/ค่าปัจจุบันนอกทะเบียนยังเลือกได้ (กลุ่ม 📜) และไม่ซ้ำกับทะเบียน', () => {
+test('appendHistoryOptions: ค่าที่เคยบันทึก/ค่าปัจจุบันนอกทะเบียนยังเลือกได้ (กลุ่ม) และไม่ซ้ำกับทะเบียน', () => {
   const base = machineOptions(machines, {});
   const o = appendHistoryOptions(base, { history: ['rb-10', 'X-77', ' '], current: 'LEGACY-1', make: (v) => ({ machine_no: v }) });
   const hist = o.filter(x => x.history);
@@ -142,9 +142,9 @@ test('personOptions: teams = คนในทีมช่างของใบข
     roles: ['mtn', 'supervisor', 'manager'], teams: ['die_maintenance'],
   });
   assert.equal(opts[0].label.trim(), 'นายศรัณย์ธรณ์ ถาวรศิลป์');
-  assert.equal(opts[0].group, '👷 ทีมช่างของใบนี้');
-  assert.equal(opts[1].group, '🎯 ที่เกี่ยวข้อง');
-  assert.equal(opts[2].group, '🪪 พนักงาน');
+  assert.equal(opts[0].group, 'ทีมช่างของใบนี้');
+  assert.equal(opts[1].group, 'ที่เกี่ยวข้อง');
+  assert.equal(opts[2].group, 'พนักงาน');
 });
 
 test('levels (24/11 · ช่องผู้ตรวจ LPA): ตำแหน่งตรงขึ้นก่อน แต่ไม่ตัดคนอื่นทิ้ง', () => {

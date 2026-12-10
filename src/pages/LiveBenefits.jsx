@@ -25,9 +25,9 @@ import {
    📄 docs/modules/live-benefits.md */
 
 const TABS = [
-  { key: 'paper', label: '🧾 ไร้กระดาษ' },
+  { key: 'paper', label: 'ไร้กระดาษ' },
   { key: 'flow', label: '⏱ ลดขั้นตอน · ลดเวลา' },
-  { key: 'forms', label: '📋 ฟอร์มทั้งหมด (รายกะ / รายเดือน)' },
+  { key: 'forms', label: 'ฟอร์มทั้งหมด (รายกะ / รายเดือน)' },
 ];
 const MIN_KEY = 'live-benefits:min-per-entry';
 const fmt = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString());
@@ -138,7 +138,7 @@ function PaperTab({ model }) {
       {(model.unclassified.length > 0 || model.notCountable.length > 0) && (
         <NoticeBar tone="warn">
           {model.unclassified.length > 0 && <><b>{model.unclassified.length} {tr('ฟอร์มยังไม่จัดรอบการออกใบ')}</b> — {tr('ตั้งที่')} <a href="/doc-forms">/doc-forms</a> · </>}
-          {model.notCountable.length > 0 && <>{model.notCountable.length} {tr('ฟอร์มจัดแล้วแต่ยังนับสดไม่ได้ (ไม่รวมในยอด) — ดูแท็บ 📋')}</>}
+          {model.notCountable.length > 0 && <>{model.notCountable.length} {tr('ฟอร์มจัดแล้วแต่ยังนับสดไม่ได้ (ไม่รวมในยอด) — ดูแท็บ')}</>}
         </NoticeBar>
       )}
 

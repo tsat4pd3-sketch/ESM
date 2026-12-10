@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { explodeBom, checkBomFlow, uomLabel, itemNoLabel, slocLabel, sheetChildDiff } from '../utils/bomTree';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ═══ 🌳 BOM หลายชั้น — เทียบเคียงจอ SAP "Display Multilevel BOM" (CS12) ══════════
    user ส่งภาพจอ SAP มาให้ศึกษา 2026-09-02 แล้วสั่งยกระดับ feature BOM
 
@@ -120,7 +121,7 @@ export default function BomTreeView({ rootMat, rootName, bomOf, sheetFor, ownShe
               style={{ marginTop: 7, fontSize: 11.5, fontWeight: 800, padding: '6px 13px', borderRadius: 'var(--r-md)',
                 cursor: busy ? 'wait' : 'pointer', background: 'rgba(239,68,68,0.15)', color: TONE.crit,
                 border: `1px solid ${TONE.crit}`, fontFamily: 'var(--font-body)' }}>
-              🧹 {tr("ลบแถวชั้น 1 ที่นับซ้ำทั้งหมด")} ({delRows.length} {tr("รายการ")})
+              <Icon glyph="🧹" size="1em" /> {tr("ลบแถวชั้น 1 ที่นับซ้ำทั้งหมด")} ({delRows.length} {tr("รายการ")})
             </button>
           )}
           {onDeleteDupes && delRows.length < dupCount && (
@@ -239,7 +240,7 @@ export default function BomTreeView({ rootMat, rootName, bomOf, sheetFor, ownShe
                             style={{ fontSize: 11, fontWeight: 800, padding: '1px 7px', borderRadius: 'var(--r-md)',
                               cursor: busy ? 'wait' : 'pointer', background: 'rgba(239,68,68,0.15)',
                               color: TONE.crit, border: `1px solid ${TONE.crit}`, fontFamily: 'var(--font-body)' }}>
-                            🗑 {tr("ลบแถวนี้")}
+                            <Icon glyph="🗑" size="1em" /> {tr("ลบแถวนี้")}
                           </button>
                         )}
                       </div>

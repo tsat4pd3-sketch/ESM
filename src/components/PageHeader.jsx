@@ -111,6 +111,24 @@ function pushValue(el, v) {
   if (set) set.call(el, v); else el.value = v;
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
+/* 10/12 — "หน้านี้มีช่องให้ค้นจริงไหม" (ถามหลัง render + เฝ้าดู DOM เปลี่ยน)
+   ช่องอาจมาทีหลัง (โหลดข้อมูลเสร็จ / กางแผง / สลับแท็บ) ⇒ MutationObserver แทนการเช็คครั้งเดียว
+   🔴 ไม่มีช่อง = ไม่วาดปุ่ม 🔍 — เดิมวาดเสมอแล้วค่อยบอกว่าไม่มี = ปุ่มหลอก */
+function useHasSearchTarget(rootRef, enabled, tabKey) {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    if (!enabled) { setHas(false); return undefined; }
+    const scope = rootRef.current?.parentElement;
+    if (!scope) return undefined;
+    const check = () => setHas(!!findTabSearch(rootRef.current));
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-tool-search', 'style', 'class'] });
+    return () => mo.disconnect();
+  }, [rootRef, enabled, tabKey]);
+  return has;
+}
+
 function HeaderSearch({ rootRef, tabKey }) {
   const { tr } = useLang();
   const [open, setOpen] = useState(false);
@@ -138,7 +156,7 @@ function HeaderSearch({ rootRef, tabKey }) {
     <span data-ph="tab-search" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
       {open && (
         <span className="search-input" style={{ width: 240 }}>
-          <span className="search-ico" aria-hidden="true">🔍</span>
+          <span className="search-ico" aria-hidden="true"><Icon glyph="🔍" size="1em" /></span>
           <input type="search" autoFocus value={q} placeholder={ph} aria-label={ph}
             onChange={e => onChange(e.target.value)}
             onKeyDown={e => {
@@ -172,11 +190,21 @@ function HeaderSearch({ rootRef, tabKey }) {
    ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน**
    09/12 (OEE รีเฟรชอัตโนมัติ): ปุ่มสลับสถานะส่ง `active:true/false` = กรอบ/พื้น accent + `aria-pressed` (ไม่ใช่สีตามชนิดปุ่ม) */
 const TOOL_ORDER = ['refresh', 'search', 'export', 'import', 'add', 'edit', 'delete'];
-const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
+const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'ดาวน์โหลด', import: 'อัพโหลด', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--red)' };
 const TOOL_DIM  = { add: 'var(--green-dim)', edit: 'var(--amber-dim)', delete: 'var(--red-dim)' };
-const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '📤', import: '📥', add: '➕', edit: '📝', delete: '🗑️' };
+/* 🔼 10/12 (คำสั่ง user) — ลูกศรมองจาก "ฝั่งคนใช้" ไม่ใช่ฝั่งระบบ
+   เดิม import=📥 (ถาดลง) export=📤 (ถาดขึ้น) = มุมของระบบ (ข้อมูลไหลเข้า/ออก)
+   แต่คนหน้างานอ่าน 📥 ว่า "ดาวน์โหลด" ซึ่งตรงข้ามกับสิ่งที่เขากำลังทำ (เอาไฟล์ขึ้นให้ระบบ)
+   ⇒ อัพโหลด = ⬆️ · ดาวน์โหลด = ⬇️ (ตรงกับแอปทั่วไป) · ห้ามสลับกลับโดยไม่ถาม user */
+const TOOL_GLYPH = { refresh: '', search: '', export: '⬇️', import: '⬆️', add: '', edit: '', delete: '' };
 /* 📱 มือถือ (25/11 "เหมือนจอคอม"): ปุ่มเหลือไอคอน (ป้ายเต็มอยู่ใน title/aria-label) — ไม่งั้น 4 ปุ่มกินทั้งแถวจน Detail Bar เหลือ 0 */
+/* 🔴 10/12 (หน้างานแจ้งเช้า "ปุ่มอัพโหลดหาย" ที่ /customer-demand) — ไอคอนแทนข้อความได้เฉพาะปุ่มที่
+   **ความหมายตายตัวจากคีย์** (🔄 รีเฟรช · 🔍 ค้นหา · ➕ เพิ่ม · 📝 แก้ไข · 🗑️ ลบ) ที่เหมือนกันทุกหน้า
+   ปุ่มนำเข้า/ส่งออกเจาะจงไฟล์ ("นำเข้า e-SMART" · "นำเข้า EDI" · "นำเข้า SAP MB52" · "ส่งออก Excel")
+   ไอคอน 📥/📤 บอกไม่ได้ว่าไฟล์อะไร ⇒ หน้างานหาปุ่มไม่เจอ = เท่ากับปุ่มหาย (title ต้องชี้ค้างถึงจะรู้)
+   ⇒ **คงข้อความไว้เสมอบนจอคอม** แม้หมวดนั้นเป็น std · มือถือยังไอคอนล้วนเหมือนเดิม (แถวแคบจริง) */
+
 function ToolBar({ tools, iconOnly = false }) {
   const { tr } = useLang();
   /* 🔄 28/11 (คำสั่ง user "กดรีเฟรชแล้วไม่รู้ว่ากด"): ปุ่มรีเฟรชหมุน 1 รอบทุกครั้งที่กด (ทุกหน้า) */
@@ -189,6 +217,7 @@ function ToolBar({ tools, iconOnly = false }) {
         <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : (e) => { if (t.key === 'refresh') setSpinAt(Date.now()); t.onClick?.(e); }} disabled={!!t.disabled}
           title={tr(t.label || TOOL_LABEL[t.key]) + (t.disabled && t.why ? ` — ${tr(t.why)}` : '')} aria-label={tr(t.label || TOOL_LABEL[t.key])}
           {...(typeof t.active === 'boolean' ? { 'aria-pressed': t.active } : null)}
+          className={iconOnly ? 'tool-tip-host' : undefined} data-tip={iconOnly ? tr(t.label || TOOL_LABEL[t.key]) : undefined}
           style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
             border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_DIM[t.key] || 'var(--card)'),
             color: t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--text)'), opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
@@ -296,13 +325,17 @@ export default function PageHeader({
      · ลำดับเรียงตาม `TOOL_ORDER` เสมอ ไม่ว่าหน้าส่งมาลำดับไหน (ผู้ใช้จำตำแหน่งได้ — คำสั่ง user) · ไม่ส่ง = ไม่มี */
   const rootRef = useRef(null);
   const ownSearch = !!(tools || []).some(t => t.key === 'search');   // หน้าส่งปุ่มค้นหาเอง = ไม่วาด 🔍 กลางซ้ำ
-  const headerSearch = compactSticky && !ownSearch ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
+  /* 10/12 (user: หน้านี้ไม่มีอะไรให้ค้นหา แต่มีปุ่มค้นหา) — เดิมวาด 🔍 ทุกหน้าที่หัวเพจกะทัดรัด
+     แล้วค่อยไปหาช่องตอน *กด* (ไม่เจอ = ขึ้นข้อความ 2.5 วิ) ⇒ ปุ่มลอยในหน้าที่ค้นอะไรไม่ได้เลย
+     ⇒ ถาม DOM ก่อนว่ามีช่องเป้าหมายจริงไหม · ไม่มี = ไม่วาดปุ่ม */
+  const hasTarget = useHasSearchTarget(rootRef, compactSticky && !ownSearch, String(tab ?? ''));
+  const headerSearch = compactSticky && !ownSearch && hasTarget ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
   /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
   const pageTools = useContext(PageToolsContext);
   const addToolHost = pageTools?.addHost;
   useEffect(() => (compactSticky && addToolHost ? addToolHost() : undefined), [compactSticky, addToolHost]);
   const addSearchHost = pageTools?.addSearchHost;
-  const hasHeaderSearch = compactSticky && !ownSearch;   // 09/12 มี `filters=` ก็มี 🔍 (ช่องค้นหาในแถบกรองซ่อนแล้วพิมพ์ผ่าน 🔍 เหมือนกันหมด)
+  const hasHeaderSearch = compactSticky && !ownSearch && hasTarget;   // 09/12 มี `filters=` ก็มี 🔍 (ช่องค้นหาในแถบกรองซ่อนแล้วพิมพ์ผ่าน 🔍 เหมือนกันหมด)
   useEffect(() => (hasHeaderSearch && addSearchHost ? addSearchHost() : undefined), [hasHeaderSearch, addSearchHost]);
   const ownToolKeys = new Set((tools || []).map(t => t.key));
   const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];

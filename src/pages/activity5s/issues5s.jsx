@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { checkWrite } from '../../utils/dbWrite';
@@ -19,6 +20,7 @@ import { getWorkDate } from '../../utils/workDate';
 import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
 import { ISSUE_STATE, issueState } from './dash.js';
+import Icon from '../../components/Icon';
 
 const BUCKET = 'act-public';
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -104,13 +106,29 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
     <div style={{ width: 256, height: 144, border: `1px dashed var(--${tone})`, borderRadius: 'var(--r-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: `var(--${tone})`, background: 'var(--card)' }}>{text}</div>
   );
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}>
-        <div style={{ flexShrink: 0, padding: '18px 24px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>Issue <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{issue.issue_no}</span></span>
-          <StateChip st={st} />
-        </div>
-        <div className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
+    <Modal width={760} busy={busy || !!crop} onClose={onClose}
+      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span>Issue <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{issue.issue_no}</span></span>
+        <StateChip st={st} />
+      </span>}
+      footer={<>
+          <span style={{ fontSize: 12, color: 'var(--red)', marginRight: 'auto' }}>{canAct && changed && actBlock ? `⚠ ${actBlock}` : ''}</span>
+            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(canAct || canVerify ? 'ยกเลิก' : 'ปิด')}</button>
+            {canVerify && (
+              <>
+                <button type="button" className="pg-btn" onClick={() => verify(false)} disabled={busy || !note.trim()} title={note.trim() ? undefined : tr('พิมพ์เหตุผลในหมายเหตุก่อน')}>↩ {tr('ตีกลับ')}</button>
+                <button type="button" className="pg-btn primary" onClick={() => verify(true)} disabled={busy || changed}
+                  title={changed ? tr('มีการแก้ผลที่ยังไม่ได้ส่ง') : undefined}>✓ {tr('ยืนยัน ปิด Issue')}</button>
+              </>
+            )}
+            {canAct && (!canVerify || changed) && (
+              <button className="pg-btn primary" onClick={submit} disabled={busy || !!actBlock || !changed} title={actBlock || (!changed ? tr('ยังไม่มีอะไรเปลี่ยน') : undefined)}>
+                {busy ? tr('กำลังบันทึก…') : tr(issue.status === 'WAIT_VERIFY' ? 'ส่งผลแก้ไขใหม่' : 'ส่งผลแก้ไข')}
+              </button>
+            )}
+      </>}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
             <span>{tr('พื้นที่')}: <b style={{ color: 'var(--text)' }}>{areaName(issue.act_area)}</b></span>
             <span>{tr('ข้อ')} {issue.act02_checklist?.item_no}: <b style={{ color: 'var(--text)' }}>{issue.act02_checklist?.act_checklist_name || '-'}</b> · {tr('คะแนน')} <b style={{ color: 'var(--red)' }}>{Number(issue.score)}</b></span>
@@ -140,7 +158,7 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
                   : ph(tr(canAct ? 'ยังไม่มีรูปหลังแก้ไข (16:9)' : 'ยังไม่ได้ส่งผลแก้ไข'), canAct ? 'red' : 'muted')}
                 {canAct && (
                   <button type="button" className="pg-btn" style={{ marginTop: 6, width: '100%' }} onClick={() => fileRef.current?.click()} disabled={busy}>
-                    📷 {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปหลังแก้ไข')}
+                    <Icon glyph="📷" size="1em" /> {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปหลังแก้ไข')}
                   </button>
                 )}
               </div>
@@ -183,26 +201,7 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
               onCancel={() => setCrop(null)} onConfirm={(f) => { setCrop(null); if (!f) return; if (preview) URL.revokeObjectURL(preview); setFile(f); setPreview(URL.createObjectURL(f)); }} />
           )}
         </div>
-        <div className="m-stickfoot" style={{ flexShrink: 0, borderTop: '1px solid var(--border)', padding: '10px 24px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, color: 'var(--red)' }}>{canAct && changed && actBlock ? `⚠ ${actBlock}` : ''}</span>
-          <span style={{ display: 'flex', gap: 8 }}>
-            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(canAct || canVerify ? 'ยกเลิก' : 'ปิด')}</button>
-            {canVerify && (
-              <>
-                <button type="button" className="pg-btn" onClick={() => verify(false)} disabled={busy || !note.trim()} title={note.trim() ? undefined : tr('พิมพ์เหตุผลในหมายเหตุก่อน')}>↩ {tr('ตีกลับ')}</button>
-                <button type="button" className="pg-btn primary" onClick={() => verify(true)} disabled={busy || changed}
-                  title={changed ? tr('มีการแก้ผลที่ยังไม่ได้ส่ง') : undefined}>✓ {tr('ยืนยัน ปิด Issue')}</button>
-              </>
-            )}
-            {canAct && (!canVerify || changed) && (
-              <button className="pg-btn primary" onClick={submit} disabled={busy || !!actBlock || !changed} title={actBlock || (!changed ? tr('ยังไม่มีอะไรเปลี่ยน') : undefined)}>
-                {busy ? tr('กำลังบันทึก…') : tr(issue.status === 'WAIT_VERIFY' ? 'ส่งผลแก้ไขใหม่' : 'ส่งผลแก้ไข')}
-              </button>
-            )}
-          </span>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

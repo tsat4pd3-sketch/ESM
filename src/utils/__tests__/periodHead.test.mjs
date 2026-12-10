@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { periodHead, isTodayPeriod, startIndexForToday } from '../periodHead.js';
 
 test('ป้ายรายวัน: วันนี้/วันในสัปดาห์/ข้ามปีมีปีกำกับ', () => {
-  assert.deepEqual(periodHead('2026-10-08', { today: '2026-10-08' }), { top: '📍 วันนี้', bot: '8/10', isToday: true, weekend: false });
+  assert.deepEqual(periodHead('2026-10-08', { today: '2026-10-08' }), { top: 'วันนี้', bot: '8/10', isToday: true, weekend: false });
   assert.equal(periodHead('2026-10-10', { today: '2026-10-08' }).top, 'ส');
   assert.equal(periodHead('2026-10-10', { today: '2026-10-08' }).weekend, true);
   assert.equal(periodHead('2025-12-14', { today: '2026-10-08', seed: true }).bot, '14/12/25');
@@ -13,7 +13,7 @@ test('ป้ายรายวัน: วันนี้/วันในสั�
 test('รายสัปดาห์: วันนี้อยู่ในสัปดาห์ไหน = คอลัมน์นั้นคือวันนี้ (เดิมไม่เคยชี้)', () => {
   assert.equal(isTodayPeriod('2026-10-04', '2026-10-08', 'week'), true);
   assert.equal(isTodayPeriod('2026-10-11', '2026-10-08', 'week'), false);
-  assert.equal(periodHead('2026-10-04', { kind: 'week', today: '2026-10-08' }).top, '📍 วันนี้');
+  assert.equal(periodHead('2026-10-04', { kind: 'week', today: '2026-10-08' }).top, 'วันนี้');
   assert.equal(periodHead('2026-10-11', { kind: 'week', today: '2026-10-08' }).top, 'สัปดาห์');
 });
 

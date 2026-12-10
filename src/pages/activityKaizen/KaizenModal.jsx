@@ -9,6 +9,7 @@ import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import PersonSelect from '../../components/PersonSelect';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -19,6 +20,7 @@ import { useSignedUrls } from '../activityKyt/useKyt.js';
 import { BUCKET } from './labels.js';
 import { CATEGORIES, KINDS, checkKaizen, isPermanentCode, unitLabel } from './kaizen.js';
 import { notifyKaizenSubmitted } from './kaizenNotify.js';
+import Icon from '../../components/Icon';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -35,7 +37,7 @@ function PhotoPick({ label, url, onPick }) {
       {url
         ? <AttachImage url={url} maxHeight={170} title={label} />
         : <div style={{ aspectRatio: '16 / 9', display: 'grid', placeItems: 'center', background: 'var(--bg3)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีรูป (16:9)')}</div>}
-      <button type="button" className="pg-btn" onClick={() => ref.current?.click()}>📷 {tr(url ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>
+      <button type="button" className="pg-btn" onClick={() => ref.current?.click()}><Icon glyph="📷" size="1em" /> {tr(url ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>
       <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const x = await acceptImageFile(p, { allowGif: false }); if (x) onPick(x); }} />
     </div>
@@ -121,13 +123,18 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
   const photoUrl = (w) => previews[w] || (init[`${w}_path`] ? urls[init[`${w}_path`]] : null);
   const full = { gridColumn: '1 / -1' };
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 860px)', maxWidth: 860, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 17, color: 'var(--text)' }}>💡 {mode === 'add' ? tr('ส่ง Kaizen') : tr('แก้ไข Kaizen')}</h3>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('แบบฟอร์ม Kaizen · พนักงานประจำ 1 เรื่อง/คน/ปี · ส่ง → หัวหน้างานตรวจ → ผจก.ต้นสังกัดประเมิน · ช่อง * ต้องกรอก')}</div>
+    /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
+    <Modal title={<><Icon glyph="💡" size="1em" /> {mode === 'add' ? tr('ส่ง Kaizen') : tr('แก้ไข Kaizen')}</>} width={860} busy={busy || !!crop} onClose={onClose}
+      sub={tr('แบบฟอร์ม Kaizen · พนักงานประจำ 1 เรื่อง/คน/ปี · ส่ง → หัวหน้างานตรวจ → ผจก.ต้นสังกัดประเมิน · ช่อง * ต้องกรอก')}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
+            {busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่งให้หัวหน้างานตรวจ' : init.status === 'returned' ? 'บันทึก + ส่งใหม่' : 'บันทึก')}
+          </button>
+      </>}>
         {init.status === 'returned' && init.review_note && (
           <div style={{ fontSize: 13, padding: '8px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--blue)', color: 'var(--text)', marginBottom: 10 }}>
-            ↩️ {tr('ส่งกลับให้แก้')}: {init.review_note}
+            <Icon glyph="↩️" size="1em" /> {tr('ส่งกลับให้แก้')}: {init.review_note}
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
@@ -216,12 +223,6 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
             <textarea style={{ ...area, minHeight: 56 }} value={f.non_money_result || ''} onChange={e => set('non_money_result', e.target.value)} placeholder={tr('เช่น ลด Human Error · ขยายผลไปเอกสารอีก 4 ฟอร์ม')} />
           </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
-            {busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่งให้หัวหน้างานตรวจ' : init.status === 'returned' ? 'บันทึก + ส่งใหม่' : 'บันทึก')}
-          </button>
-        </div>
         {crop && (
           <ImageCropModal file={crop.file} aspect={16 / 9} outputSize={1280} webp allowGif={false}
             title={tr(crop.which === 'before' ? 'จัดรูปก่อนปรับปรุงให้อยู่ในกรอบ 16:9' : 'จัดรูปหลังปรับปรุงให้อยู่ในกรอบ 16:9')}
@@ -233,7 +234,6 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
               setPreviews(s => { if (s[w]) URL.revokeObjectURL(s[w]); return { ...s, [w]: URL.createObjectURL(x) }; });
             }} />
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

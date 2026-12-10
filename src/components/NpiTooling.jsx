@@ -1,25 +1,28 @@
 /* ═══ NpiTooling — แผนพัฒนาเครื่องมือ (แม่พิมพ์/จิ๊ก/CF/เกจ) เป็น Gantt ต่อพาร์ท ═══
    · สร้างแผน → ระบบเสนอขั้นงานจากแม่แบบ npi_tooling_step_templates (คนแก้/ลบ/เพิ่มได้)
-   · ไฟสี/ตำแหน่งแท่ง = utils/npi (stepLight/toolingRollup/ganttRange/barPos)
+   · ไฟสี = utils/npi (stepLight/toolingRollup — เจ้าของกฎ) · กราฟ = ของกลาง `<PlanGantt axis>` (08/12 · ตัวอย่างให้ user เคาะ)
+     คลิกแถว = เลือก → แถบปุ่ม [+ แผน tooling] [แก้ไข] ⋯ · ดับเบิลคลิก = แก้ไข (แบบแผนงานกิจกรรม) · ชี้แถว = การ์ดรายละเอียด (PlanTip)
    · transfer แล้วผูก die_set_code (die_sets ฝั่ง DR) — จากนั้น die maintenance รับช่วงต่อ */
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { npiBlockForPart } from '../utils/npiScope';
-import { fmtDate } from '../utils/dateFormat';
-import { TOOL_KIND, TOOL_STATUS, STEP_STATUS, LIGHT, toolingRollup, stepLight, ganttRange, barPos, proposeSteps } from '../utils/npi';
-import { inp, card, btn, ghost, Field, Pill, LightDot, MetaSelect, Modal } from './NpiUi';
+import { TOOL_KIND, TOOL_STATUS, STEP_STATUS, LIGHT, LIGHT_TONE, toolingRollup, stepLight, proposeSteps } from '../utils/npi';
+import { inp, card, btn, ghost, Field, MetaSelect, Modal } from './NpiUi';
 import PersonSelect from './PersonSelect';
 import SearchSelect from './SearchSelect';
 import SupplierSelect from './SupplierSelect'; // ผู้ทำ tooling = ทะเบียน DR suppliers (แม่พิมพ์/จิ๊ก · ผลิตเอง ขึ้นก่อน) — 2026-09-08
 import useColumnHistory from '../utils/useColumnHistory';
 import { appendHistoryOptions } from '../utils/pickerOptions';
 import { ALL } from '../utils/filterLabels';
-import { DeleteButton } from './IconButton';
+import PlanGantt from './PlanGantt';
+import OverflowMenu from './OverflowMenu';
+import { monthRange } from '../utils/planGantt.js';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSets, canEdit, today, onChanged, partWriteOf }) {
   /* 🔐 ชั้นที่ 3 — แผน tooling ผูกพาร์ท · ขั้นงานผูกแผน ⇒ ไล่หาไลน์ของพาร์ทแล้วตัดสิน (utils/npiScope.js)
      🔴 ย้ายแผนข้ามพาร์ทได้ (ช่อง "พาร์ท" ในโมดัล) ⇒ เช็คทั้งพาร์ทเดิมและพาร์ทที่เลือกใหม่ */
@@ -44,12 +47,42 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
   const dieCodeOf = (o) => (o.history ? o.label : o.id);
   const [stepModal, setStepModal] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [openIds, setOpenIds] = useState(() => new Set());
+  const [sel, setSel] = useState(null);   // แถวที่เลือก: 'p:<id>' แผน · 's:<id>' ขั้นงาน
   const [filterPart, setFilterPart] = useState('');
+  const navigate = useNavigate();
 
   const rows = useMemo(() => tooling.filter(t => !filterPart || t.part_id === filterPart), [tooling, filterPart]);
-  const range = useMemo(() => ganttRange([...tooling, ...steps], today), [tooling, steps, today]);
-  const todayPos = range ? barPos(today, today, range) : null;
+  /* แกน = เต็มเดือนที่ครอบทุกวันแผน/จริง + วันนี้ (ข้ามปีได้) */
+  const axis = useMemo(() => monthRange([...tooling, ...steps].flatMap(r => [r.plan_start, r.plan_end, r.actual_start, r.actual_end]), today), [tooling, steps, today]);
+  /* แถวของกราฟแผนงานกลาง: แผน = ข้อหลัก (ค่าของตัวเอง · % = toolingRollup) · ขั้นงาน = ข้อย่อย */
+  const gRows = useMemo(() => rows.flatMap((t, i) => {
+    const st = steps.filter(s => s.tooling_id === t.id).sort((a, b) => a.seq - b.seq);
+    const r = toolingRollup(t, st, today);
+    const kind = TOOL_KIND[t.tool_kind] || TOOL_KIND.other;
+    return [
+      { act_task: `p:${t.id}`, parent_id: null, sort_no: i + 1, title: `${t.tool_name}`, start_date: t.plan_start, end_date: t.plan_end,
+        actual_start: t.actual_start, done_on: t.actual_end, progress: r.pct, owner_name: t.owner_name, _light: r.light, _plan: t, _roll: r },
+      ...st.map((s, j) => ({ act_task: `s:${s.id}`, parent_id: `p:${t.id}`, sort_no: j + 1, title: s.name, start_date: s.plan_start, end_date: s.plan_end,
+        actual_start: s.actual_start, done_on: s.actual_end, progress: s.progress_pct, owner_name: s.responsible_name, note: s.note, _light: stepLight(s, today), _step: s })),
+    ];
+  }), [rows, steps, today]);
+  const statusOf = (g) => ({ tone: LIGHT_TONE[g._light] || 'muted',
+    text: g._roll?.delayed ? `${tr('ล่าช้า')} ${g._roll.delayed} ${tr('ขั้น')}` : (LIGHT[g._light] || LIGHT.grey).label });
+  const tipRows = (g) => {
+    if (g._step) return [[tr('แผน tooling'), tooling.find(t => t.id === g._step.tooling_id)?.tool_name || '—'], [tr('สถานะ'), tr(STEP_STATUS[g._step.status]?.label || '—')]];
+    const t = g._plan, p = parts.find(x => x.id === t.part_id), r = g._roll;
+    const die = t.die_set_code ? dieSets.find(d => d.set_code === t.die_set_code) : null;
+    return [
+      [tr('พาร์ท'), p ? `${p.part_no}${p.part_name ? ` · ${p.part_name}` : ''}` : '—'],
+      [tr('ชนิด'), tr((TOOL_KIND[t.tool_kind] || TOOL_KIND.other).label)],
+      [tr('ผู้ทำ'), `${t.maker_name || '—'} (${t.maker_kind === 'internal' ? tr('ภายใน') : tr('ภายนอก')})`],
+      [tr('สถานะแผน'), tr(TOOL_STATUS[t.status]?.label || '—')],
+      [tr('ขั้นงาน'), `${r.done}/${r.total}${r.delayed ? ` · ${tr('ล่าช้า')} ${r.delayed}` : ''}`],
+      ...(t.die_set_code ? [[tr('Die set'), die ? t.die_set_code : `${t.die_set_code} ${tr('(ไม่พบในทะเบียน)')}`]] : []),
+      ...(t.po_no ? [['P/O', t.po_no]] : []),
+    ];
+  };
+  const LEGEND = ['green', 'amber', 'red', 'grey'].map(k => ({ tone: LIGHT_TONE[k], label: LIGHT[k].label }));
 
   const savePlan = async () => {
     const m = planModal;
@@ -83,7 +116,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
     }
     setSaving(false);
     toast.success(tr("บันทึกแผนแล้ว")); setPlanModal(null);
-    setOpenIds(s => new Set(s).add(res.data.id));
+    setSel(`p:${res.data.id}`);
     onChanged();
   };
   const delPlan = async (t) => {
@@ -91,7 +124,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
     if (!await askConfirm(`${tr("ลบแผน")} "${t.tool_name}" ${tr("พร้อมขั้นงานทั้งหมด")}?`)) return;
     const { error } = await supabase.from('npi_tooling_plans').delete().eq('id', t.id);
     if (error) return toast.error(error.message);
-    onChanged();
+    setSel(null); onChanged();
   };
   const saveStep = async () => {
     const m = stepModal;
@@ -115,92 +148,61 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
     if (!await askConfirm(`${tr("ลบขั้น")} "${s.name}"?`)) return;
     const { error } = await supabase.from('npi_tooling_steps').delete().eq('id', s.id);
     if (error) return toast.error(error.message);
-    onChanged();
+    setSel(null); onChanged();
   };
 
-  const toggle = (id) => setOpenIds(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const openPlan = (t) => setPlanModal({ ...t, plan_start: t.plan_start || '', plan_end: t.plan_end || '', actual_start: t.actual_start || '', actual_end: t.actual_end || '', maker_name: t.maker_name || '', po_no: t.po_no || '', die_set_code: t.die_set_code || '', owner_name: t.owner_name || '', note: t.note || '' });
+  const openStep = (s) => setStepModal({ ...s, plan_start: s.plan_start || '', plan_end: s.plan_end || '', actual_start: s.actual_start || '', actual_end: s.actual_end || '', responsible_name: s.responsible_name || '', note: s.note || '' });
+  const newStep = (t) => {
+    const st = steps.filter(s => s.tooling_id === t.id).sort((a, b) => a.seq - b.seq);
+    setStepModal({ tooling_id: t.id, name: '', seq: (st[st.length - 1]?.seq || 0) + 10, plan_start: '', plan_end: '', actual_start: '', actual_end: '', progress_pct: 0, responsible_name: '', status: 'not_started', note: '' });
+  };
+  const cur = gRows.find(g => g.act_task === sel) || null;
+  const curPlan = cur ? (cur._plan || tooling.find(t => t.id === cur._step.tooling_id)) : null;
+  const curDie = curPlan?.die_set_code ? dieSets.find(d => d.set_code === curPlan.die_set_code) : null;
+  const edit = (g) => { if (!canEdit || !g) return; if (g._plan) openPlan(g._plan); else openStep(g._step); };
 
   return (
     <div style={card}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 14, fontWeight: 800 }}>{tr('แผนพัฒนาเครื่องมือ (')}{rows.length})</div>
-          <select value={filterPart} onChange={e => setFilterPart(e.target.value)} style={{ ...inp, width: 'auto', minWidth: 160 }}>
+          <select value={filterPart} onChange={e => { setFilterPart(e.target.value); setSel(null); }} style={{ ...inp, width: 'auto', minWidth: 160 }}>
             <option value="">{tr(ALL.part)}</option>{parts.map(p => <option key={p.id} value={p.id}>{tr(p.part_no)}</option>)}
           </select>
+          {cur && <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('เลือก')}: <b style={{ color: 'var(--text)' }}>{cur.title}</b></span>}
         </div>
-        {canEdit && <button style={btn()} onClick={() => setPlanModal({ part_id: filterPart || parts[0]?.id || '', tool_name: '', tool_kind: 'die', maker_name: '', maker_kind: 'external', po_no: '', die_set_code: '', plan_start: today, plan_end: '', actual_start: '', actual_end: '', status: 'planned', owner_name: '', note: '', _seedSteps: true })}>{tr('+ แผน tooling')}</button>}
+        {/* §6.35 ปุ่มตายตัว ≤ 2 + ⋯ · แก้ไข/ลบ ทำกับแถวที่เลือก (ดับเบิลคลิก = แก้ไข) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {canEdit && <button type="button" className="pg-btn primary" onClick={() => setPlanModal({ part_id: filterPart || parts[0]?.id || '', tool_name: '', tool_kind: 'die', maker_name: '', maker_kind: 'external', po_no: '', die_set_code: '', plan_start: today, plan_end: '', actual_start: '', actual_end: '', status: 'planned', owner_name: '', note: '', _seedSteps: true })}>{tr('+ แผน tooling')}</button>}
+          {canEdit && <button type="button" className="pg-btn" disabled={!cur} title={cur ? undefined : tr('เลือกแถวก่อน')} onClick={() => edit(cur)}>{tr('แก้ไข')}</button>}
+          <OverflowMenu items={[
+            { key: 'step', label: '+ ขั้นงาน (ในแผนที่เลือก)', onClick: () => curPlan && newStep(curPlan), hidden: !canEdit, disabled: !curPlan, title: curPlan ? undefined : tr('เลือกแผนก่อน') },
+            { key: 'die', label: 'เปิดทะเบียนแม่พิมพ์', badge: curPlan?.die_set_code || null, onClick: () => navigate('/equipment?tab=die'), hidden: !curDie },
+            { key: 'del', label: cur?._step ? 'ลบขั้นงานที่เลือก' : 'ลบแผนที่เลือก (พร้อมขั้นงาน)', danger: true, hidden: !canEdit, disabled: !cur,
+              onClick: () => cur && (cur._plan ? delPlan(cur._plan) : delStep(cur._step)) },
+          ]} />
+        </div>
       </div>
       {!parts.length && <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('เพิ่มพาร์ทในโปรเจคก่อน')}</div>}
       {parts.length > 0 && !rows.length && <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มีแผน tooling — กด + แผน tooling (ระบบเสนอขั้นงานตามชนิดให้)')}</div>}
 
-      {range && rows.length > 0 && (
-        <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6, display: 'flex', justifyContent: 'space-between' }}>
-          <span>{tr('ช่วงแสดง')} {fmtDate(range.start)} → {fmtDate(range.end)} ({range.days} {tr("วัน")})</span>
-          <span>▮ {tr("แผน · ▮ จริง · เส้นแดง = วันนี้")}</span>
-        </div>
+      {rows.length > 0 && (
+        <PlanGantt rows={gRows} axis={axis || Number(String(today).slice(0, 4))} today={today} derive={false} defaultClosed
+          ownerOf={(g) => g.owner_name || '-'} statusOf={statusOf} tipRows={tipRows} noDateText={tr('ยังไม่มีวันแผน')}
+          legend={LEGEND} legendNote={tr('แท่งบน (อ่อน) = แผน · แท่งล่าง (เข้ม) = ทำจริง เริ่มจริง → ส่งมอบ/วันนี้ · แดง = เลยแผน · เส้นแดง = วันนี้ · กด ▸ ดูขั้นงาน')}
+          selected={sel} onSelect={setSel} onOpen={canEdit ? edit : undefined} />
       )}
-
-      {rows.map(t => {
-        const st = steps.filter(s => s.tooling_id === t.id).sort((a, b) => a.seq - b.seq);
-        const r = toolingRollup(t, st, today);
-        const p = parts.find(x => x.id === t.part_id);
-        const open = openIds.has(t.id);
-        const kind = TOOL_KIND[t.tool_kind] || TOOL_KIND.other;
-        const die = t.die_set_code ? dieSets.find(d => d.set_code === t.die_set_code) : null;
-        return (
-          <div key={t.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', marginBottom: 8 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1.2fr) minmax(220px, 2fr) auto', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'var(--bg2)', borderRadius: 'var(--r-md)' }}>
-              <div onClick={() => toggle(t.id)} style={{ cursor: 'pointer', minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                  <LightDot light={r.light} /><span>{kind.icon}</span><span style={{ fontWeight: 800, fontSize: 13 }}>{t.tool_name}</span>
-                  <Pill label={tr(TOOL_STATUS[t.status]?.label)} color={TOOL_STATUS[t.status]?.color} small />
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                  {p?.part_no || '—'} · {tr(kind.label)} {tr('· ผู้ทำ')} {t.maker_name || '—'} ({t.maker_kind === 'internal' ? tr('ภายใน') : tr('ภายนอก')}) · {r.done}/{r.total} {tr('ขั้น ·')} {r.pct}%{r.delayed ? <span style={{ color: '#ef4444', fontWeight: 800 }}> {tr('· ล่าช้า')} {r.delayed}</span> : null}
-                  {t.die_set_code && <> · {die ? <Link to="/equipment?tab=die" style={{ color: '#4d9fff' }}>{t.die_set_code}</Link> : <span style={{ color: '#f59e0b' }} title={tr('ไม่พบใน die_sets')}>{t.die_set_code} {tr('(ไม่พบในทะเบียน)')}</span>}</>}
-                </div>
-              </div>
-              <GanttRow plan={[t.plan_start, t.plan_end]} actual={[t.actual_start, t.actual_end]} range={range} todayPos={todayPos} pct={r.pct} light={r.light} />
-              <div style={{ whiteSpace: 'nowrap' }}>
-                {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setPlanModal({ ...t, plan_start: t.plan_start || '', plan_end: t.plan_end || '', actual_start: t.actual_start || '', actual_end: t.actual_end || '', maker_name: t.maker_name || '', po_no: t.po_no || '', die_set_code: t.die_set_code || '', owner_name: t.owner_name || '', note: t.note || '' })}>✏️</button> <DeleteButton onClick={() => delPlan(t)} title={tr('ลบ')} /> </>}
-                <button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => toggle(t.id)}>{open ? '▲' : '▼'}</button>
-              </div>
-            </div>
-            {open && (
-              <div style={{ padding: '6px 10px 10px' }}>
-                {!st.length && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีขั้นงาน')}</div>}
-                {st.map(s => {
-                  const lt = stepLight(s, today);
-                  return (
-                    <div key={s.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1.2fr) minmax(220px, 2fr) auto', gap: 10, alignItems: 'center', padding: '4px 0', borderTop: '1px solid var(--border)' }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><LightDot light={lt} size={10} /><span style={{ fontSize: 12.5, fontWeight: 700 }}>{s.seq}. {s.name}</span><Pill label={`${s.progress_pct}%`} color={(LIGHT[lt] || LIGHT.grey).color} small /></div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('แผน')} {s.plan_start ? fmtDate(s.plan_start) : '—'}→{s.plan_end ? fmtDate(s.plan_end) : '—'} {tr('· จริง')} {s.actual_start ? fmtDate(s.actual_start) : '—'}→{s.actual_end ? fmtDate(s.actual_end) : '—'} · {s.responsible_name || '—'}{s.note ? ` · ${s.note}` : ''}</div>
-                      </div>
-                      <GanttRow plan={[s.plan_start, s.plan_end]} actual={[s.actual_start, s.actual_end]} range={range} todayPos={todayPos} pct={s.progress_pct} light={lt} thin />
-                      <div style={{ whiteSpace: 'nowrap' }}>
-                        {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setStepModal({ ...s, plan_start: s.plan_start || '', plan_end: s.plan_end || '', actual_start: s.actual_start || '', actual_end: s.actual_end || '', responsible_name: s.responsible_name || '', note: s.note || '' })}>✏️</button> <DeleteButton onClick={() => delStep(s)} title={tr('ลบ')} /></>}
-                      </div>
-                    </div>
-                  );
-                })}
-                {canEdit && <button style={{ ...ghost, marginTop: 6 }} onClick={() => setStepModal({ tooling_id: t.id, name: '', seq: (st[st.length - 1]?.seq || 0) + 10, plan_start: '', plan_end: '', actual_start: '', actual_end: '', progress_pct: 0, responsible_name: '', status: 'not_started', note: '' })}>{tr('+ ขั้นงาน')}</button>}
-              </div>
-            )}
-          </div>
-        );
-      })}
 
       {planModal && (
         <Modal title={planModal.id ? `${tr("แก้ไขแผน")} ${planModal.tool_name}` : tr("เพิ่มแผน tooling")} onClose={() => setPlanModal(null)} width={680}
-          footer={<><button style={ghost} onClick={() => setPlanModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePlan}>{saving ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setPlanModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePlan}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('พาร์ท *')}><select style={inp} value={planModal.part_id} onChange={e => setPlanModal({ ...planModal, part_id: e.target.value })}><option value="">—</option>{parts.map(p => <option key={p.id} value={p.id}>{p.part_no} · {p.part_name || ''}</option>)}</select></Field>
-            <Field label={tr('ชนิด')}><select style={inp} value={planModal.tool_kind} onChange={e => setPlanModal({ ...planModal, tool_kind: e.target.value })}>{Object.entries(TOOL_KIND).map(([k, m]) => <option key={k} value={k}>{m.icon} {tr(m.label)}</option>)}</select></Field>
+            <Field label={tr('ชนิด')}><select style={inp} value={planModal.tool_kind} onChange={e => setPlanModal({ ...planModal, tool_kind: e.target.value })}>{Object.entries(TOOL_KIND).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select></Field>
             <Field label={tr('ชื่อเครื่องมือ *')} span={2}><input style={inp} value={planModal.tool_name} onChange={e => setPlanModal({ ...planModal, tool_name: e.target.value })} placeholder="OP10 DRAW DIE / CHECKING FIXTURE RH" /></Field>
             {/* 2026-09-08: maker_name เก็บชื่อ text เหมือนเดิม (npi_* อยู่ Main · suppliers อยู่ DR — คนละ project ผูก FK ไม่ได้) */}
-            <Field label={tr('ผู้ทำ (maker)')} hint={tr('เลือกจากทะเบียน supplier (/products แท็บ 🏭) — พิมพ์เองได้พร้อมป้าย')}><SupplierSelect value={planModal.maker_name || ''} kinds={['tooling', 'internal']} onChange={r => setPlanModal({ ...planModal, maker_name: r.supplier })} inputStyle={inp} /></Field>
+            <Field label={tr('ผู้ทำ (maker)')} hint={tr('เลือกจากทะเบียน supplier (/products แท็บ) — พิมพ์เองได้พร้อมป้าย')}><SupplierSelect value={planModal.maker_name || ''} kinds={['tooling', 'internal']} onChange={r => setPlanModal({ ...planModal, maker_name: r.supplier })} inputStyle={inp} /></Field>
             <Field label={tr('ทำที่')}><select style={inp} value={planModal.maker_kind} onChange={e => setPlanModal({ ...planModal, maker_kind: e.target.value })}><option value="external">{tr('ภายนอก')}</option><option value="internal">{tr('ภายใน (JIG/DIE shop)')}</option></select></Field>
             <Field label="P/O"><input style={inp} value={planModal.po_no} onChange={e => setPlanModal({ ...planModal, po_no: e.target.value })} /></Field>
             <Field label={tr('สถานะ')}><MetaSelect value={planModal.status} onChange={v => setPlanModal({ ...planModal, status: v })} meta={TOOL_STATUS} /></Field>
@@ -244,24 +246,6 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
           </div>
         </Modal>
       )}
-    </div>
-  );
-}
-
-/** แถว Gantt: แท่งแผน (จาง) + แท่งจริง/ความคืบหน้า (เข้ม) + เส้นวันนี้ */
-function GanttRow({ plan, actual, range, todayPos, pct, light, thin }) {
-  if (!range) return <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยังไม่มีวันแผน')}</div>;
-  const pb = barPos(plan[0], plan[1], range);
-  const ab = barPos(actual[0], actual[1] || null, range);
-  const c = (LIGHT[light] || LIGHT.grey).color;
-  const h = thin ? 10 : 16;
-  return (
-    <div style={{ position: 'relative', height: h + 6, background: 'var(--bg)', borderRadius: 'var(--r-xs)', border: '1px solid var(--border)' }}>
-      {pb && <div title={`${tr("แผน")} ${plan[0] || ''} → ${plan[1] || ''}`} style={{ position: 'absolute', top: 3, height: h, left: `${pb.left}%`, width: `${pb.width}%`, background: `${c}44`, borderRadius: 'var(--r-xs)' }}>
-        {pct > 0 && <div style={{ height: '100%', width: `${Math.min(100, pct)}%`, background: c, borderRadius: 'var(--r-xs)', opacity: 0.9 }} />}
-      </div>}
-      {ab && <div title={`${tr("จริง")} ${actual[0] || ''} → ${actual[1] || tr('กำลังทำ')}`} style={{ position: 'absolute', top: 3 + h - 3, height: 3, left: `${ab.left}%`, width: `${ab.width}%`, background: 'var(--text)', borderRadius: 'var(--r-xs)' }} />}
-      {todayPos && <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${todayPos.left}%`, width: 2, background: '#ef4444' }} />}
     </div>
   );
 }

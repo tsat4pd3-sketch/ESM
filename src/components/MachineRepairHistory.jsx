@@ -19,6 +19,7 @@ import { teamKeyOf, deptNameOf } from '../utils/mtnTeams';
 import { toast } from './Toast';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 const fmtMin = (m) => (m == null ? '—' : m >= 60 ? `${(m / 60).toFixed(1)} ${tr("ชม.")}` : `${Math.round(m)} ${tr("นาที")}`);
 const fmtBaht = (v) => (v == null ? '—' : `${Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 0 })} ${tr("บาท")}`);
 
@@ -208,7 +209,7 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
                           </td>
                           <td style={td}>{r.techs.join(', ') || r.o.tech_main || '—'}</td>
                           <td style={{ ...td, fontFamily: 'monospace', fontSize: 11 }}>{r.prNos.join(', ') || ''}</td>
-                          <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtMin(r.techMin)}{r.vendor ? ' 📤' : ''}</td>
+                          <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtMin(r.techMin)}{r.vendor ? <><Icon glyph="📤" size="1em" /></> : ''}</td>
                           <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtBaht(r.cost)}</td>
                         </tr>
                       );

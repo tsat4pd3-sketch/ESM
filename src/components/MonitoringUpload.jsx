@@ -16,6 +16,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { checkWrite } from '../utils/dbWrite';
 import fetchAllRows from '../utils/fetchAllRows';
 import { parseMonitoringWorkbook, monitoringToRecords, sheetReport, stockAdjustPlan, stockSeedKept } from '../utils/monitoringSheet';
@@ -27,6 +28,7 @@ import { importLabel, whichImport } from '../utils/importRegistry';
 
 import { tr } from '../utils/i18n';
 import { getWorkDate } from '../utils/workDate';
+import Icon from './Icon';
 /* วันที่งาน (ตัด 08:00 — งานกะดึกข้ามวันนับเป็นวันก่อนหน้า)
    ⚠️ ห้ามใช้ toISOString() — คืน UTC ทำให้วันที่เพี้ยนสำหรับไทย (กฎ Date/Time ใน CLAUDE.md)
    (ยังไม่มี util กลางของ getWorkDate — ทุกหน้าประกาศเองเหมือนกันหมด) */
@@ -299,7 +301,8 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
   const body = (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={card}>
-        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>📥 {tr(importLabel('planner_monitoring'))}</div>
+        {/* โหมด modal: หัวเรื่องอยู่ที่ <Modal title> แล้ว */}
+        {!asModal && <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}><Icon glyph="📥" size="1em" /> {tr(importLabel('planner_monitoring'))}</div>}
         <div style={{ marginBottom: 10 }}><ImportInfo k="planner_monitoring" /></div>
         <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
           {tr("ไฟล์")} <b>{tr("1.Monitoring-<เดือน>.xlsx")}</b> {tr('— ลูกค้าที่ไม่ได้ส่ง EDI (TSPK · TSESA · TSLA · TSRA · GWM · Argen)')}<br />
@@ -337,16 +340,9 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
   /* 🔴 ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) — เผลอแตะพื้นหลังแล้วต้องเลือกไฟล์+ตรวจสรุปใหม่ทั้งชุด */
   if (!asModal) return body;
   return (
-    <div className="overlay">
-      <div className="modal" onClick={(e) => e.stopPropagation()}
-        style={{ width: 'min(900px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onClose} aria-label={tr('ปิด')} title={tr('ปิด')}
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: 2 }}>✕</button>
-        </div>
-        {body}
-      </div>
-    </div>
+    <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('planner_monitoring'))}</>} onClose={onClose} busy={busy} width={900}>
+      {body}
+    </Modal>
   );
 }
 
@@ -358,14 +354,14 @@ function PreviewPanel({ p, canBoard, onCancel, onConfirm, busy, card, warnBox })
   const boardMade = p.board?.made || [];
   const boardParts = boardMade.reduce((a, b) => a + b.parts.length, 0);
   const rows = [
-    ['🗂️ ตารางบอร์ด (13 ชีท)',
+    ['ตารางบอร์ด (13 ชีท)',
       canBoard ? `${boardMade.length} ${tr("บอร์ด")} · ${fmt(boardParts)} ${tr("พาร์ท")}` : '— ไม่มีสิทธิ์ ข้ามส่วนนี้',
       canBoard ? 'หน้า Monitoring แผน-สต๊อก — นำเข้าซ้ำ = อัพเดทบอร์ดเดิม' : 'ต้องมีสิทธิ์ monitoring:manage'],
-    ['📈 Forecast', `${rec.forecasts.length} ${tr("แถว")} · ${fmt(rec.forecasts.reduce((s, r) => s + r.qty, 0))} ${tr("ชิ้น")}`, `${tr("เดือน")} ${month} — ${tr("เขียนทับรอบก่อนของเดือนนี้")}`],
-    ['🚚 ออเดอร์ล่วงหน้า', `${future.length} ${tr("แถว")} · ${fmt(future.reduce((s, r) => s + r.qty, 0))} ${tr("ชิ้น")}`, 'ดิวตั้งแต่วันนี้ไป — เขียนทับรอบก่อน'],
-    ['📜 ประวัติการส่ง', `${histCount} ${tr("แถว")}`, 'ลงตารางประวัติ ไม่ใช่ใบส่งของ · อัพซ้ำไม่เกิดแถวซ้ำ'],
-    ['📉 MIN/MAX', `${rec.levels.length} ${tr("พาร์ท")}`, 'ต่อไลน์ — ทับค่าเดิมของพาร์ทนั้น'],
-    ['📦 ปรับยอดสต็อก', `${stockPlan.length} ${tr("รายการ")}`,
+    ['Forecast', `${rec.forecasts.length} ${tr("แถว")} · ${fmt(rec.forecasts.reduce((s, r) => s + r.qty, 0))} ${tr("ชิ้น")}`, `${tr("เดือน")} ${month} — ${tr("เขียนทับรอบก่อนของเดือนนี้")}`],
+    ['ออเดอร์ล่วงหน้า', `${future.length} ${tr("แถว")} · ${fmt(future.reduce((s, r) => s + r.qty, 0))} ${tr("ชิ้น")}`, 'ดิวตั้งแต่วันนี้ไป — เขียนทับรอบก่อน'],
+    ['ประวัติการส่ง', `${histCount} ${tr("แถว")}`, 'ลงตารางประวัติ ไม่ใช่ใบส่งของ · อัพซ้ำไม่เกิดแถวซ้ำ'],
+    ['MIN/MAX', `${rec.levels.length} ${tr("พาร์ท")}`, 'ต่อไลน์ — ทับค่าเดิมของพาร์ทนั้น'],
+    ['ปรับยอดสต็อก', `${stockPlan.length} ${tr("รายการ")}`,
       tr('ลงเป็นรายการ adjust (ไม่ลบของเก่า ย้อนได้) · ยอดจากชีทไลน์ปั๊มลงคลังตามกฎ (STORE ฯลฯ) ไม่ใช่ที่ไลน์')
       + ((p.stockKept || []).length ? ` · ${tr("ไม่ทับ")} ${p.stockKept.length} ${tr("พาร์ทที่คลังมียอดในระบบแล้ว")}` : '')
       + (rec.pressStockSkipped ? ` · ${tr("ข้าม")} ${rec.pressStockSkipped} ${tr("พาร์ท FG (ยอดคลัง FG มาจากชีทลูกค้า")})` : '')],
@@ -480,7 +476,7 @@ function PreviewPanel({ p, canBoard, onCancel, onConfirm, busy, card, warnBox })
         <div style={warnBox('#1e3a8a22', '#60a5fa')}>
           <b style={{ fontSize: 12 }}>{tr('เทียบกับทะเบียน kanban —')} <u>{tr('ระบบไม่แก้ให้')}</u></b>
           <div style={{ fontSize: 12, color: 'var(--text2)', margin: '4px 0 8px' }}>
-            {tr("ทะเบียน kanban ใช้ร่วมกับบัตรคานบัง · OEE · Heijunka · ป้าย QR — เขียนทับอัตโนมัติกระทบกว้างเกินไป ให้ไปแก้เองที่")} <b>/products → 🎴 Kanban Std</b> {tr("ถ้ายืนยันว่าค่าในไฟล์ถูกกว่า")}
+            {tr("ทะเบียน kanban ใช้ร่วมกับบัตรคานบัง · OEE · Heijunka · ป้าย QR — เขียนทับอัตโนมัติกระทบกว้างเกินไป ให้ไปแก้เองที่")} <b>/products → <Icon glyph="🎴" size="1em" /> Kanban Std</b> {tr("ถ้ายืนยันว่าค่าในไฟล์ถูกกว่า")}
           </div>
           <KbDiffTable
             title={`LOT size ${tr("ไม่ตรง")} ${kbDiff.lot.length} ${tr("พาร์ท")}`}
@@ -512,7 +508,7 @@ function PreviewPanel({ p, canBoard, onCancel, onConfirm, busy, card, warnBox })
       )}
       {!!past && (
         <div style={{ ...warnBox('var(--bg2)', 'var(--border)'), fontSize: 12, color: 'var(--text2)' }}>
-          ℹ️ {tr("ความต้องการที่ดิวเก่ากว่าวันนี้")} <b>{past} {tr('แถว')}</b> {tr('ถูกเก็บเป็น')}<b>{tr('ประวัติ')}</b> {tr("ไม่ใช่งานค้างส่ง — ไม่งั้นแผนรายวันจะขึ้น backlog ปลอมก้อนใหญ่ในวันแรก")}
+          <Icon glyph="ℹ️" size="1em" /> {tr("ความต้องการที่ดิวเก่ากว่าวันนี้")} <b>{past} {tr('แถว')}</b> {tr('ถูกเก็บเป็น')}<b>{tr('ประวัติ')}</b> {tr("ไม่ใช่งานค้างส่ง — ไม่งั้นแผนรายวันจะขึ้น backlog ปลอมก้อนใหญ่ในวันแรก")}
         </div>
       )}
 

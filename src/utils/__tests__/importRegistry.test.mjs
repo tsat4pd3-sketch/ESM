@@ -7,14 +7,15 @@ import EN from '../../i18n/en.js';
 
 const one = (rows) => [{ name: 'S1', rows }];
 
-test('ป้ายปุ่ม = "นำเข้า <ชื่อไฟล์>" · ทุกจุดมีคำแปล "Import …" + ข้อมูลหัวหน้าต่างครบ', () => {
-  assert.equal(importLabel('store_stock'), 'นำเข้า Stock_Store');
+/* 🔼 10/12 (คำสั่ง user) — คำที่หน้างานใช้จริงคือ "อัพโหลด" ไม่ใช่ "นำเข้า" (มุมของคนใช้ ไม่ใช่มุมของระบบ) */
+test('ป้ายปุ่ม = "อัพโหลด <ชื่อไฟล์>" · ทุกจุดมีคำแปล "Upload …" + ข้อมูลหัวหน้าต่างครบ', () => {
+  assert.equal(importLabel('store_stock'), 'อัพโหลด Stock_Store');
   for (const k of IMPORT_KEYS) {
     const d = IMPORTS[k];
     for (const f of ['name', 'file', 'from', 'cols', 'where', 'to']) assert.ok(d[f], `${k}.${f} ว่าง`);
     const en = EN[importLabel(k)];
     assert.ok(en, `ไม่มีคำแปล "${importLabel(k)}" ใน en.js`);
-    assert.match(en, /^Import /, `คำแปล ${k} ต้องขึ้นต้นด้วย Import`);
+    assert.match(en, /^Upload /, `คำแปล ${k} ต้องขึ้นต้นด้วย Upload`);
     for (const f of ['from', 'cols', 'where', 'file']) if (/[\u0E00-\u0E7F]/.test(d[f])) assert.ok(EN[d[f]], `ไม่มีคำแปล ${k}.${f}: "${d[f]}"`);
   }
 });

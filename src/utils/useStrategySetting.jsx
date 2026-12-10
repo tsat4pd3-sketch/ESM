@@ -10,6 +10,7 @@ import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { Book } from '../components/StrategyBook';
 import PdfPagePicker from '../components/PdfPagePicker';
+import Modal from '../components/Modal';
 import { tr } from './i18n';
 import { uploadOpts } from './storageUpload';
 import { checkWrite, checkWriteRows } from './dbWrite';
@@ -134,7 +135,7 @@ function useStrategySetting(code, title, canEdit) {
           </tr></thead>
           <tbody>
             {s.loading ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</td></tr>
-              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด ➕ เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
+              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
               : s.rows.map(r => {
                 const on = r.year === year;
                 return (
@@ -153,9 +154,11 @@ function useStrategySetting(code, title, canEdit) {
       </div>
       {row && <Book key={row.url} row={row} title={`${title} ${yearDisplay(row.year)}`} />}
       {ask && (
-        <div className="overlay">
-          <div className="modal" role="dialog" aria-label={tr(ask.label)} style={{ maxWidth: 380 }}>
-            <h3 style={{ margin: '0 0 12px' }}>{tr(ask.label)}</h3>
+        <Modal title={tr(ask.label)} width={380} onClose={() => setAsk(null)}
+          footer={<>
+              <button type="button" className="pg-btn" onClick={() => setAsk(null)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }} onClick={() => { const y = ask.year; setAsk(null); chooseFile(y, true); }}>{tr('เลือกไฟล์ PDF')}</button>
+          </>}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
               {tr('กลยุทธ์ของปี')}
               <select style={sel} value={ask.year} onChange={e => setAsk(a => ({ ...a, year: Number(e.target.value) }))}>
@@ -163,12 +166,7 @@ function useStrategySetting(code, title, canEdit) {
               </select>
             </label>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('PDF สัดส่วน 16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้า = เลือกหน้าที่จะใช้ (ไม่เกิน 5 หน้า)')}</div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-              <button type="button" className="pg-btn" onClick={() => setAsk(null)}>{tr('ยกเลิก')}</button>
-              <button type="button" className="pg-btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }} onClick={() => { const y = ask.year; setAsk(null); chooseFile(y, true); }}>{tr('เลือกไฟล์ PDF')}</button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );

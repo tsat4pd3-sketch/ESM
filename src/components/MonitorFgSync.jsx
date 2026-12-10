@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { checkWrite } from '../utils/dbWrite';
 import { fetchAllPages } from '../utils/fetchByIds';
 import { DEMAND_SKIP_STATUS } from '../utils/monitorSystem';
@@ -8,6 +9,7 @@ import { ROW_PRESETS, BOARD_DEFAULTS, boardKeyOfSheet, partRowKey, dedupeByKey }
 import { getWorkDate, addDaysStr } from '../utils/workDate';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ══ 📦 MonitorFgSync — สร้าง/อัพเดทบอร์ด "FG ทุกตัว" จากออเดอร์ลูกค้า (2026-10-06) ═══════
    คำขอ user: *"อยากไห้มอนิเตอร์ได้ทุก product FG ก็ได้ด้วยที่อัพจาก 862 830"*
 
@@ -168,16 +170,25 @@ export default function MonitorFgSync({ onClose, fullName, onSynced }) {
 
   return (
     /* ⚠️ ไม่ปิดจากการคลิกพื้นหลัง (UI-CONVENTIONS §5) — ปิดด้วยปุ่มเท่านั้น */
-    <div className="overlay">
-      <div className="modal" style={{ maxWidth: 760, width: 'min(96vw, 760px)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontFamily: 'var(--font-display)' }}>
-            {tr('สร้างบอร์ด FG จากออเดอร์ลูกค้า (EDI 862/830)')}
-          </h3>
-          <button type="button" onClick={onClose} aria-label={tr('ปิด')}
-            style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-
+    <Modal
+      title={tr('สร้างบอร์ด FG จากออเดอร์ลูกค้า (EDI 862/830)')}
+      onClose={onClose}
+      busy={busy && !!preview}
+      width={760}
+      footer={preview ? <>
+              <button type="button" onClick={onClose} disabled={busy}
+                style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
+                {tr('ยกเลิก')}
+              </button>
+              <button type="button" onClick={apply} disabled={busy || !preview.groups.length}
+                style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', fontWeight: 800, fontSize: 13,
+                  background: busy || !preview.groups.length ? 'var(--bg3)' : 'var(--accent)',
+                  color: busy || !preview.groups.length ? 'var(--muted)' : 'var(--accent-ink)',
+                  cursor: busy || !preview.groups.length ? 'default' : 'pointer' }}>
+                {busy ? tr('กำลังซิงก์…') : <><Icon glyph="📦" size="1em" /> {tr('สร้าง/อัพเดทบอร์ด')}</>}
+              </button>
+      </> : undefined}
+    >
         {err ? <div style={{ ...card, borderColor: '#ef4444', color: 'var(--red)', fontSize: FS + 1 }}>🔴 {err}</div> : null}
 
         {busy && !preview ? (
@@ -209,7 +220,7 @@ export default function MonitorFgSync({ onClose, fullName, onSynced }) {
                     <b>{g.customer}</b>
                     <span style={{ color: 'var(--muted)' }}>{fmt(g.mats.length)} {tr('พาร์ท · ออเดอร์')} {fmt(g.orderRows)} {tr('แถว')}</span>
                     <span style={{ marginLeft: 'auto', fontWeight: 800, color: g.fresh.length ? 'var(--accent)' : 'var(--muted)' }}>
-                      {g.board ? (g.fresh.length ? `+${fmt(g.fresh.length)} ${tr("พาร์ทใหม่")}` : tr("ครบแล้ว")) : tr("🆕 บอร์ดใหม่")}
+                      {g.board ? (g.fresh.length ? `+${fmt(g.fresh.length)} ${tr("พาร์ทใหม่")}` : tr("ครบแล้ว")) : <><Icon glyph="🆕" size="1em" /> {tr("บอร์ดใหม่")}</>}
                     </span>
                   </div>
                   {g.fresh.length ? (
@@ -226,23 +237,8 @@ export default function MonitorFgSync({ onClose, fullName, onSynced }) {
                 </div>
               ) : null}
             </div>
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-              <button type="button" onClick={onClose} disabled={busy}
-                style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
-                {tr('ยกเลิก')}
-              </button>
-              <button type="button" onClick={apply} disabled={busy || !preview.groups.length}
-                style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', fontWeight: 800, fontSize: 13,
-                  background: busy || !preview.groups.length ? 'var(--bg3)' : 'var(--accent)',
-                  color: busy || !preview.groups.length ? 'var(--muted)' : 'var(--accent-ink)',
-                  cursor: busy || !preview.groups.length ? 'default' : 'pointer' }}>
-                {busy ? tr('กำลังซิงก์…') : tr('📦 สร้าง/อัพเดทบอร์ด')}
-              </button>
-            </div>
           </>
         ) : null}
-      </div>
-    </div>
+    </Modal>
   );
 }

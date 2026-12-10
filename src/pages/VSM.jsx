@@ -46,6 +46,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
 import { getWorkDate } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 const monthKeyNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const monthBounds = mk => {
@@ -68,11 +69,15 @@ const WARN_STYLE = {
   info: { bg: 'var(--blue-dim)', bd: 'var(--blue)', icon: 'ℹ️' },
 };
 
-export default function VSM() {
+/* 🧰 10/12 (คำสั่ง user "ย้ายหน้า VSM เข้าไปอยู่ใน activity lean") — หน้านี้ฝังใน Lean › VSM (`pages/activityLean`)
+   แท็บ เอกสาร/สายธารสด เลือกที่ Detail Bar ของหน้าแม่ (`?sec=`) ⇒ หน้าแม่ส่ง `embedTab` มา · ไม่วาดแถบแท็บซ้ำ
+   (`?tab=` ของ URL เป็นของหน้าแม่ = `vsm`) · ไม่ส่ง prop = พฤติกรรมเดิมเป๊ะ */
+export default function VSM({ embedTab = null } = {}) {
   const { role, lineId, sections, fullName, scopeIdx } = useContext(UserContext);
   const scopeSecs = sections || [];
   const canManage = can('vsm', 'manage', role);
-  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'doc');
+  const [ownTab, setTab] = useTabParam(TABS.map(t => t.key), 'doc');
+  const tab = embedTab && TABS.some(t => t.key === embedTab) ? embedTab : ownTab;
 
   const [lines, setLines] = useState([]);
   const [products, setProducts] = useState([]);
@@ -508,7 +513,7 @@ export default function VSM() {
         sub={tab === 'live'
           ? tr("มุมมองสด: สถานะไลน์ · OEE กะปัจจุบัน · คงคลัง ▲ ปัจจุบัน — ไม่ใช่เอกสารทางการ")
           : tr("เลือกสินค้าสำเร็จรูป → ระบบดึง CT · %OEE · C/O · LOT · คงคลัง · TT จากข้อมูลจริงมาสร้างผังให้")}
-        tabs={TABS} tab={tab} onTab={setTab} />
+        {...(embedTab ? {} : { tabs: TABS, tab, onTab: setTab })} />
 
       <ReadOnlyNote show={!canManage} role={role} what={tr("สร้าง/แก้ใบ VSM")}
         permKey="vsm:manage" hint={tr('ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ')} />
@@ -546,7 +551,7 @@ export default function VSM() {
           </div>}
           {savedHidden > 0 && (
             <div style={{ fontSize: 12, color: 'var(--muted)', padding: '4px 8px' }}>
-              🔭 {tr("แสดงเฉพาะใบของไลน์ในขอบเขตของคุณ · ซ่อนใบของไลน์อื่น")} {savedHidden} {tr("ใบ")}
+              <Icon glyph="🔭" size="1em" /> {tr("แสดงเฉพาะใบของไลน์ในขอบเขตของคุณ · ซ่อนใบของไลน์อื่น")} {savedHidden} {tr("ใบ")}
             </div>
           )}
           {savedVisible.map(m => (
@@ -564,9 +569,9 @@ export default function VSM() {
 
       {!model && (
         <div style={{ ...S.card, textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 14 }}>
-          {tr("เลือกสินค้าสำเร็จรูปแล้วกด")} <b style={{ color: 'var(--text)' }}>{tr('⚡ สร้างร่างจากข้อมูลจริง')}</b>
+          {tr("เลือกสินค้าสำเร็จรูปแล้วกด")} <b style={{ color: 'var(--text)' }}>{<><Icon glyph="⚡" size="1em" /> {tr('สร้างร่างจากข้อมูลจริง')}</>}</b>
           <InfoMore label={tr('ลำดับกระบวนการมาจากไหน')} size={11.5} style={{ marginTop: 8 }}>
-            {tr("ลำดับกระบวนการ (ปั๊ม → ประกอบ → …) ตั้งที่")} <b>Product Master → 🔀 Routing</b> —
+            {tr("ลำดับกระบวนการ (ปั๊ม → ประกอบ → …) ตั้งที่")} <b>Product Master → <Icon glyph="🔀" size="1em" /> Routing</b> —
             {tr("ยังไม่ได้ตั้ง ระบบจะใช้ไลน์เดียวจาก Product Master ไปก่อนแล้วเตือนไว้")}
           </InfoMore>
         </div>
@@ -574,7 +579,7 @@ export default function VSM() {
 
       {model && showA3 && (
         <div style={{ ...S.card, marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('✍️ เนื้อหา A3 Report (Toyota / Denso)')}</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{<><Icon glyph="✍️" size="1em" /> {tr('เนื้อหา A3 Report (Toyota / Denso)')}</>}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
             {tr("ช่อง")} <b>{tr('② สภาพปัจจุบัน')}</b> {tr("ระบบสรุปข้อเท็จจริง + ผัง VSM ให้เอง — ที่เหลือเป็นการวิเคราะห์ของคน ระบบไม่เดาให้")}
           </div>
@@ -652,7 +657,7 @@ export default function VSM() {
                   const st = WARN_STYLE[g.level] || WARN_STYLE.info;
                   return (
                     <div key={i} style={{ background: st.bg, borderLeft: `3px solid ${st.bd}`, borderRadius: 'var(--r-md)', padding: '7px 12px', fontSize: 12.5, color: 'var(--text)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <span style={{ flex: '1 1 340px' }}>{st.icon} {g.text}</span>
+                      <span style={{ flex: '1 1 340px' }}><Icon glyph={st.icon} size="1em" /> {g.text}</span>
                       <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {g.actions.map((a, j) => a.to ? (
                           <Link key={j} to={a.to}
@@ -808,7 +813,7 @@ export default function VSM() {
             <div style={{ flex: '2 1 280px', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>
               {tr("ค่ามาตรฐานในกล่อง (C/T · C/O · %OEE · A/T) = ค่าเฉลี่ย")}<b style={{ color: 'var(--text)' }}>{tr('เดือนนี้')}</b> ·
               {tr("สถานะไลน์ / ยอดวันนี้ / คงคลัง")} ▲ = <b style={{ color: 'var(--accent)' }}>{tr('สด')}</b><br />
-              {tr("มุมมองนี้")}<b>{tr('ไม่บันทึก/ไม่พิมพ์')}</b> — {tr("เอกสาร VSM ทางการ (snapshot) อยู่แท็บ")} 📋
+              {tr("มุมมองนี้")}<b>{tr('ไม่บันทึก/ไม่พิมพ์')}</b> — {tr("เอกสาร VSM ทางการ (snapshot) อยู่แท็บ")} <Icon glyph="📋" size="1em" />
             </div>
             {liveRaw && <button onClick={loadLive} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('รีเฟรชตอนนี้')}</button>}
           </FilterBar>
@@ -883,7 +888,7 @@ export default function VSM() {
                 {liveData.summary.alarms.map((a, i) => (
                   <div key={i} style={{ fontSize: 12.5, color: 'var(--text)', padding: '2px 0' }}>
                     <b>{a.line}</b>{a.machineNo ? ` · ${a.machineNo}` : ''} — {a.typeName || tr("ไม่ระบุประเภท")}
-                    {a.description ? ` · 💬 ${a.description}` : ''}
+                    {a.description ? ` · ${a.description}` : ''}
                     {a.openMin != null && <span style={{ color: 'var(--red)', fontWeight: 700 }}> {tr('· ค้าง')} {a.openMin} {tr('นาที')}</span>}
                   </div>
                 ))}
@@ -896,7 +901,7 @@ export default function VSM() {
                 {liveModel.warnings.map((w, i) => {
                   const st = WARN_STYLE[w.level] || WARN_STYLE.info;
                   return <div key={i} style={{ background: st.bg, borderLeft: `3px solid ${st.bd}`, borderRadius: 'var(--r-md)', padding: '7px 12px', fontSize: 12.5, color: 'var(--text)' }}>
-                    {st.icon} {w.text}
+                    <Icon glyph={st.icon} size="1em" /> {w.text}
                   </div>;
                 })}
               </div>
@@ -965,7 +970,7 @@ export default function VSM() {
                 </div>
               ))}
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
-                {tr("คงคลัง WIP กลางทางระบบยังไม่เก็บ (กรอกได้ในแท็บ 📋) — PLT สดจึงอาจต่ำกว่าความจริง")}
+                {tr("คงคลัง WIP กลางทางระบบยังไม่เก็บ (กรอกได้ในแท็บ) — PLT สดจึงอาจต่ำกว่าความจริง")}
               </div>
             </div>
           </>}

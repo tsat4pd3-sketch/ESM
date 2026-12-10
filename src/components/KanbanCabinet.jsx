@@ -16,6 +16,7 @@ import { fetchAllPages } from '../utils/fetchByIds';
 import { CARD_STATES, nextCardState, canMoveCard, pickWalkOrder, cabinetSummary } from '../utils/kanbanCard';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 /* ══ 🎴 ตู้ e-Kanban — ใบคัมบังบนจอ แทนใบที่ต้องวนกลับสโตร์ (2026-11-25 · คำสั่ง user) ═══
    user: *"ไม่ต้องมีการส่งใบจริง ใช้การสแกนผ่านจอได้เลย"* · *"อยากลดการเดินของพนักงาน"*
@@ -56,7 +57,7 @@ function CardFace({ c, qr, onAct, acting, actLabel, canAct }) {
       {/* 🔴 ระบบเสนอ คนตัดสิน — ข้อเสนอขึ้นเป็นข้อความ ไม่เปลี่ยนสถานะให้เอง */}
       {c.suggested_at && c.state === 'at_line' && (
         <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}>
-          🤖 {tr('ระบบเสนอว่าน่าจะหมดแล้ว')}{c.suggest_reason ? ` · ${c.suggest_reason}` : ''}
+          <Icon glyph="🤖" size="1em" /> {tr('ระบบเสนอว่าน่าจะหมดแล้ว')}{c.suggest_reason ? ` · ${c.suggest_reason}` : ''}
         </div>
       )}
       {qr && <img src={qr} alt={`QR ${c.card_no}`} width={88} height={88} style={{ alignSelf: 'center' }} />}
@@ -176,15 +177,15 @@ export default function KanbanCabinet({ role }) {
     <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
       <div style={card}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>🎴 {tr('ตู้ e-Kanban')}</div>
+          <div style={{ fontSize: 15, fontWeight: 800 }}><Icon glyph="🎴" size="1em" /> {tr('ตู้ e-Kanban')}</div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" onClick={() => setView('store')}
               style={btn(view === 'store' ? 'var(--accent)' : 'var(--bg3)', view === 'store' ? '#fff' : 'var(--text)')}>
-              🏬 {tr('คิวหยิบของสโตร์')}{walk.rows.length ? ` (${walk.rows.length})` : ''}
+              <Icon glyph="🏬" size="1em" /> {tr('คิวหยิบของสโตร์')}{walk.rows.length ? ` (${walk.rows.length})` : ''}
             </button>
             <button type="button" onClick={() => setView('line')}
               style={btn(view === 'line' ? 'var(--accent)' : 'var(--bg3)', view === 'line' ? '#fff' : 'var(--text)')}>
-              🏭 {tr('ใบของไลน์')}
+              <Icon glyph="🏭" size="1em" /> {tr('ใบของไลน์')}
             </button>
           </div>
         </div>
@@ -201,7 +202,7 @@ export default function KanbanCabinet({ role }) {
       {view === 'store' ? (
         <div style={card}>
           <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 6 }}>
-            🏬 {tr('คิวหยิบ — เรียงตามโซนเพื่อเดินรอบเดียว')}
+            <Icon glyph="🏬" size="1em" /> {tr('คิวหยิบ — เรียงตามโซนเพื่อเดินรอบเดียว')}
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
             {tr('ใบรอหยิบ')} <b>{walk.rows.length}</b> {tr('ใบ')} · {tr('กระจาย')} <b>{walk.zones}</b> {tr('โซน')}
@@ -228,7 +229,7 @@ export default function KanbanCabinet({ role }) {
       ) : (
         <div style={card}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 }}>
-            <div style={{ fontSize: 14, fontWeight: 800 }}>🏭 {tr('ใบของไลน์')}</div>
+            <div style={{ fontSize: 14, fontWeight: 800 }}><Icon glyph="🏭" size="1em" /> {tr('ใบของไลน์')}</div>
             {/* 🔴 ช่องเลือกไลน์ = picker กลาง `<LineSelect>` ห้ามวาด <select> เอง (UI §5.1.2) */}
             <LineSelect
               lines={lines} value={lineFilter} onChange={setLineFilter} role={role}
@@ -246,7 +247,7 @@ export default function KanbanCabinet({ role }) {
             <>
               <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7, marginBottom: 10 }}>
                 {tr('ทั้งหมด')} <b>{lineCards.length}</b> {tr('ใบ')} · {tr('อยู่ในตู้รอสโตร์')} <b>{sum?.waiting ?? '—'}</b>
-                {sum?.suggested ? <> · 🤖 {tr('ระบบเสนอให้ถอด')} <b>{sum.suggested}</b> {tr('ใบ')}</> : null}
+                {sum?.suggested ? <> · <Icon glyph="🤖" size="1em" /> {tr('ระบบเสนอให้ถอด')} <b>{sum.suggested}</b> {tr('ใบ')}</> : null}
               </div>
               <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', alignContent: 'start' }}>
                 {lineCards.map(c => {

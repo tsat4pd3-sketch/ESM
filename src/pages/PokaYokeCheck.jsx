@@ -31,7 +31,8 @@ import { visibleInterval } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
 import { pokayokeShiftGate } from '../lib/pokayokeMonthly';
 import PokaYokeMonthly from '../components/PokaYokeMonthly';
-import { canWriteLine, writeBlockText } from '../utils/writeScope';   // 🔐 ชั้น ③ (19/11 · ออดิท check sheet)
+import { canWriteLine, writeBlockText } from '../utils/writeScope';
+import Icon from '../components/Icon';   // 🔐 ชั้น ③ (19/11 · ออดิท check sheet)
 
 /* ── Poka-Yoke Check — ทดสอบอุปกรณ์ error-proofing รายวัน/กะ (TPM · 2026-07-23) ──────
    ทะเบียนอุปกรณ์ต่อไลน์ (pokayoke_devices) + บันทึกทดสอบด้วยชิ้น master NG (pokayoke_checks)
@@ -265,7 +266,7 @@ export default function PokaYokeCheck() {
   const done = activeDevs.filter(d => checks[d.id]).length;
   const failN = activeDevs.filter(d => checks[d.id]?.result === 'fail').length;
 
-  const shiftChip = `📅 ${selDate} · ${tr(SHIFT_LABEL[selShift])}`;
+  const shiftChip = `${selDate} · ${tr(SHIFT_LABEL[selShift])}`;
 
   return (
     <Page>
@@ -286,12 +287,12 @@ export default function PokaYokeCheck() {
             <button onClick={() => setDEditing({ line_name: selLine, name: '', is_active: true, sort: (Math.max(0, ...devices.map(d => d.sort || 0)) + 1) })} style={btnAccent}>{tr('เพิ่มอุปกรณ์')}</button>
           </FilterBar>
           {selLine && !lineWrite.ok && (
-            <NoticeBar tone="warn" style={{ marginBottom: 10 }}>🔒 {writeBlockText(lineWrite, { what: `${tr("ทะเบียน Poka-Yoke ของไลน์")} ${selLine}`, unit: lines.find(l => l.name === selLine)?.section || '' })}</NoticeBar>
+            <NoticeBar tone="warn" style={{ marginBottom: 10 }}><Icon glyph="🔒" size="1em" /> {writeBlockText(lineWrite, { what: `${tr("ทะเบียน Poka-Yoke ของไลน์")} ${selLine}`, unit: lines.find(l => l.name === selLine)?.section || '' })}</NoticeBar>
           )}
           {loading ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
           ) : devices.length === 0 ? (
-            <div style={emptyBox}>{tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {tr("กด \"➕ เพิ่มอุปกรณ์\"")}</div>
+            <div style={emptyBox}>{tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {tr("กด \"เพิ่มอุปกรณ์\"")}</div>
           ) : (
             <div style={{ display: 'grid', gap: 8 }}>
               {/* ปิดใช้งานแล้วยังโชว์ (จาง) — เปิดกลับได้จากปุ่ม ✏️ (เดิมหายจากจอ ไม่มีทางเปิดกลับ) */}
@@ -303,11 +304,11 @@ export default function PokaYokeCheck() {
                       {!d.is_active && <span style={{ ...chip('var(--muted)'), marginLeft: 8, fontSize: 11 }}>{tr('ปิดใช้งาน')}</span>}
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                      {d.station ? `📍 ${d.station}` : ''}{d.test_method ? ` · ${tr("วิธี")}: ${d.test_method}` : ''}{d.master_ref ? ` · master NG: ${d.master_ref}` : ''}
+                      {d.station ? `${d.station}` : ''}{d.test_method ? ` · ${tr("วิธี")}: ${d.test_method}` : ''}{d.master_ref ? ` · master NG: ${d.master_ref}` : ''}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 4 }}>
-                    <button className="tbtn" onClick={() => setDEditing({ ...d })} style={{ ...btnGray, padding: '4px 8px', fontSize: 12 }}>✏️</button>
+                    <button className="tbtn" onClick={() => setDEditing({ ...d })} style={{ ...btnGray, padding: '4px 8px', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
                     <DeleteButton onClick={() => deleteDevice(d)} title={tr('ลบ')} />
                   </div>
                 </div>
@@ -339,7 +340,7 @@ export default function PokaYokeCheck() {
           )}
 
           {(canRecord || canManage) && selLine && !lineWrite.ok && (
-            <NoticeBar tone="warn" style={{ marginBottom: 10 }}>🔒 {writeBlockText(lineWrite, { what: `${tr("ใบ Poka-Yoke ของไลน์")} ${selLine}`, unit: lines.find(l => l.name === selLine)?.section || '' })}</NoticeBar>
+            <NoticeBar tone="warn" style={{ marginBottom: 10 }}><Icon glyph="🔒" size="1em" /> {writeBlockText(lineWrite, { what: `${tr("ใบ Poka-Yoke ของไลน์")} ${selLine}`, unit: lines.find(l => l.name === selLine)?.section || '' })}</NoticeBar>
           )}
 
           {/* 🔴 "ยังไม่ทดสอบ" กับ "กะนี้ไม่ได้ผลิต" คนละเรื่อง (utils/dailyCheckDay.js) */}
@@ -384,7 +385,7 @@ export default function PokaYokeCheck() {
                       <div style={{ flex: 1, minWidth: 200 }}>
                         <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{d.code ? `${d.code} · ` : ''}{d.name}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                          {d.station ? `📍 ${d.station}` : ''}{d.test_method ? ` · ${tr("วิธี")}: ${d.test_method}` : ''}{d.master_ref ? ` · master NG: ${d.master_ref}` : ''}
+                          {d.station ? `${d.station}` : ''}{d.test_method ? ` · ${tr("วิธี")}: ${d.test_method}` : ''}{d.master_ref ? ` · master NG: ${d.master_ref}` : ''}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -433,7 +434,7 @@ export default function PokaYokeCheck() {
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 560px)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{dEditing.id ? tr("✏️ แก้ไข") : tr("➕ เพิ่ม")}{tr('อุปกรณ์ Poka-Yoke —')} {dEditing.line_name}</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{dEditing.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}{tr('อุปกรณ์ Poka-Yoke —')} {dEditing.line_name}</div>
               <button onClick={() => setDEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -443,7 +444,7 @@ export default function PokaYokeCheck() {
               </div>
               <div><div style={lb}>{tr('จุดงาน/ตำแหน่ง')}</div>
                 {/* เลือกจาก workstations ของไลน์ (ทะเบียนสถานี) — "ระบุเอง" เฉพาะอุปกรณ์ที่ไม่อยู่ประจำสถานี · ค่าเก่าที่ไม่ตรงทะเบียนโชว์ในโหมดระบุเอง · 2026-09-07 */}
-                <SelectOrFree value={dEditing.station || ''} options={stations} placeholder={tr('— ไม่ระบุสถานี —')} freeLabel={tr("✏️ ระบุเอง (ไม่อยู่ประจำสถานี)")} freePlaceholder={tr("ระบุเอง (อุปกรณ์ที่ไม่ได้อยู่ประจำสถานี)")}
+                <SelectOrFree value={dEditing.station || ''} options={stations} placeholder={tr('— ไม่ระบุสถานี —')} freeLabel={tr("ระบุเอง (ไม่อยู่ประจำสถานี)")} freePlaceholder={tr("ระบุเอง (อุปกรณ์ที่ไม่ได้อยู่ประจำสถานี)")}
                   onChange={v => setDEditing(p => ({ ...p, station: v }))} style={{ width: '100%' }} />
               </div>
               <div><div style={lb}>{tr('วิธีทดสอบ')}</div><input value={dEditing.test_method || ''} onChange={e => setDEditing(p => ({ ...p, test_method: e.target.value }))} style={{ width: '100%' }} placeholder={tr('เช่น ใส่ชิ้น NG แล้วเครื่องต้อง alarm/ไม่ปล่อยผ่าน')} /></div>

@@ -9,6 +9,7 @@
  */
 import { tr } from '../utils/i18n';
 import { draftAgeText } from '../utils/useFormDraft';
+import Icon from './Icon';
 
 export default function DraftBar({ draft, onRestore, label = 'ข้อมูลที่กรอกค้างไว้' }) {
   if (!draft?.found) return null;
@@ -24,7 +25,7 @@ export default function DraftBar({ draft, onRestore, label = 'ข้อมูล
       }}
     >
       <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-        💾 {tr(label)}{age ? ` · ${tr(age)}` : ''}
+        <Icon glyph="💾" size="1em" /> {tr(label)}{age ? ` · ${tr(age)}` : ''}
       </span>
       <button
         type="button"

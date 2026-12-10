@@ -24,6 +24,7 @@ import {
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ═══ 🧪 งานชุบภายนอก — แท็บในตู้ Kanban รวม (/heijunka) · 2026-10-13 คำสั่ง user
 
    ลำดับงานจริง (user 13/10 · ตัวอย่าง GOR 297):
@@ -48,7 +49,7 @@ const inp = { minHeight: 40, padding: '6px 10px', borderRadius: 'var(--radius)',
 const warnTxt = { fontSize: 12, color: 'var(--amber)', fontWeight: 700 };
 const errTxt = { fontSize: 12, color: 'var(--red)', fontWeight: 700 };
 const ZONES = (withDone) => [
-  { key: 'late', statuses: ['late'], label: '⏰ เกิน lead time ของร้าน', color: 'var(--red)', hint: 'ส่งไปนานเกินกำหนดแล้ว — ตามร้าน' },
+  { key: 'late', statuses: ['late'], label: 'เกิน lead time ของร้าน', color: 'var(--red)', hint: 'ส่งไปนานเกินกำหนดแล้ว — ตามร้าน' },
   { key: 'vendor', statuses: ['vendor'], label: 'อยู่ที่ร้านชุบ · รอรับกลับ', color: '#06b6d4', hint: 'งานกลับมา → นับของจริงแล้วกดรับ · ทยอยรับได้' },
   ...(withDone ? [{ key: 'closed', statuses: ['closed'], label: '✅ ปิดแล้ว (ล่าสุด)', color: 'var(--green)', hint: '' }] : []),
 ];
@@ -146,7 +147,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
   const [busy, setBusy] = useState(null);
   const rpc = async (key, fn, args, okMsg) => {
     // ด่านชั้นเขียนจริง — ไม่พึ่งการซ่อนปุ่ม (monitor = ห้ามขยับยอดเด็ดขาด)
-    if (readOnly) { toast.error(tr("หน้านี้ดูอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง")); return null; }
+    if (readOnly) { toast.error(tr("หน้านี้ดูอย่างเดียว — ทำรายการที่ Stock Management › ส่งของเข้าไลน์ / รับของเข้าคลัง")); return null; }
     setBusy(key);
     const { data, error } = await supabaseDR.rpc(fn, args);
     setBusy(null);
@@ -191,7 +192,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
       }, null);
       if (res) ok += 1; else failed.push(l.after);
     }
-    if (ok) toast.success(`📤 ${tr("ส่งไป")} ${vendor.trim()} ${tr("แล้ว")} ${ok} ${tr("รายการ — การ์ดรอรับกลับอยู่ด้านล่าง")}`);
+    if (ok) toast.success(`${tr("ส่งไป")} ${vendor.trim()} ${tr("แล้ว")} ${ok} ${tr("รายการ — การ์ดรอรับกลับอยู่ด้านล่าง")}`);
     if (failed.length) toast.error(`${tr("ส่งไม่สำเร็จ")}: ${failed.join(', ')} — ${tr("รายการนี้ยังค้างในฟอร์ม")}`);
     setSendLines(ls => { const keep = ls.filter(l => failed.includes(l.after)); return keep.length ? keep : [blankLine()]; });
     if (!failed.length) { setDocNo(''); setSendOpen(false); }
@@ -277,7 +278,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
       {liveErr && <div style={errTxt}>{tr('⚠ โหลดใบส่งชุบ/ยอดคลังไม่ครบ —')} {liveErr} {tr('· ตัวเลขบนจออาจขาด')}</div>}
       {masterReady && !platList.length && (
         <div style={warnTxt}>
-          {tr("ยังไม่มีสินค้าหลังชุบ — ระบบนับสินค้าที่อยู่บน \"ไลน์ประเภท 🧪 จ้างนอก\" เป็นงานหลังชุบ · ตั้งประเภทไลน์ที่ /line-setup (เช่นไลน์ Coating) แล้วสร้างสินค้าหลังชุบไว้บนไลน์นั้นที่")} /products
+          {tr("ยังไม่มีสินค้าหลังชุบ — ระบบนับสินค้าที่อยู่บน \"ไลน์ประเภท จ้างนอก\" เป็นงานหลังชุบ · ตั้งประเภทไลน์ที่ /line-setup (เช่นไลน์ Coating) แล้วสร้างสินค้าหลังชุบไว้บนไลน์นั้นที่")} /products
         </div>
       )}
 
@@ -301,7 +302,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
         <button type="button" disabled={!canSend} onClick={() => setSendOpen(v => !v)}
           style={storeBtn(sendOpen ? 'secondary' : 'primary', { alignSelf: 'center', opacity: canSend ? 1 : 0.5 })}
           title={canSend ? '' : tr('ไม่มีสิทธิ์ส่งชุบ (plating:send)')}>
-          {sendOpen ? tr('▾ ปิดฟอร์มส่ง') : tr('📤 ส่งงานไปชุบ')}
+          {sendOpen ? tr('▾ ปิดฟอร์มส่ง') : <><Icon glyph="📤" size="1em" /> {tr('ส่งงานไปชุบ')}</>}
         </button>
       </div>
 
@@ -358,7 +359,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
             <button type="button" onClick={() => setSendLines(ls => [...ls, blankLine()])} style={storeBtn('secondary')}>{tr('+ เพิ่มรายการ')}</button>
             <button type="button" disabled={!!sendBlock || String(busy || '').startsWith('send|')} onClick={doSend}
               style={storeBtn('primary', { opacity: sendBlock ? 0.5 : 1 })}>
-              {String(busy || '').startsWith('send|') ? tr("กำลังบันทึก…") : `📤 ${tr("ส่ง")} ${filled.length} ${tr("รายการ")} · ${fmt(filled.reduce((a, l) => a + Number(l.qty || 0), 0))} ${tr("ชิ้น")}`}
+              {String(busy || '').startsWith('send|') ? tr("กำลังบันทึก…") : `${tr("ส่ง")} ${filled.length} ${tr("รายการ")} · ${fmt(filled.reduce((a, l) => a + Number(l.qty || 0), 0))} ${tr("ชิ้น")}`}
             </button>
             {sendBlock && filled.length > 0 && <span style={muted}>{sendBlock}</span>}
           </div>
@@ -386,7 +387,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
           const age = daysAgo(o.sent_at, now.getTime());
           return (
             <PartCard key={o.id} code={o.after_mat} name={o.part_name} img={imgOf(o.after_mat) || imgOf(o.before_mat)} alert={zone === 'late'}
-              status={isOpen ? (zone === 'late' ? { label: '⏰ เกินกำหนด', color: 'var(--red)' } : { label: 'ที่ร้าน', color: '#06b6d4' }) : { label: '✅ ปิดแล้ว', color: 'var(--green)' }}
+              status={isOpen ? (zone === 'late' ? { label: 'เกินกำหนด', color: 'var(--red)' } : { label: 'ที่ร้าน', color: '#06b6d4' }) : { label: '✅ ปิดแล้ว', color: 'var(--green)' }}
               metric={{ label: isOpen ? tr("ค้างที่ร้าน") : tr("รับกลับแล้ว"), value: fmt(isOpen ? open : o.qty_received), unit: tr("ชิ้น") }}
               aside={{ label: tr("ร้าน"), value: o.vendor }}
               dim={!isOpen}
@@ -427,7 +428,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                     {busy === `recv|${o.id}` ? tr("กำลังบันทึก…") : `✅ ${tr("นับแล้วครบ · รับ")} ${fmt(open)}`}
                   </button>
                   <button type="button" style={storeBtn('secondary')}
-                    onClick={() => { setDiffFor(o.id); setForm({ qty: String(open), reason: '', close: false }); }}>{tr('✏️ ไม่ครบ')}</button>
+                    onClick={() => { setDiffFor(o.id); setForm({ qty: String(open), reason: '', close: false }); }}>{<><Icon glyph="✏️" size="1em" /> {tr('ไม่ครบ')}</>}</button>
                 </div>
               )) : null} />
           );
@@ -486,7 +487,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
         {setupOpen && (
           <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
             <div style={muted}>
-              {tr("สินค้าหลังชุบ = สินค้าบนไลน์ประเภท 🧪 จ้างนอก")} ({outLines.length ? outLines.join(', ') : tr('ยังไม่มี — ตั้งที่ /line-setup')}) {tr("หรือที่ตั้งร้านไว้ · เลขก่อนชุบอ่านจาก BOM · ยังไม่ผูก = ระบบเสนอจาก P/N ตรงกัน (ส่งครั้งแรกจะผูกให้เอง หรือผูกล่วงหน้าที่นี่")})
+              {tr("สินค้าหลังชุบ = สินค้าบนไลน์ประเภท จ้างนอก")} ({outLines.length ? outLines.join(', ') : tr('ยังไม่มี — ตั้งที่ /line-setup')}) {tr("หรือที่ตั้งร้านไว้ · เลขก่อนชุบอ่านจาก BOM · ยังไม่ผูก = ระบบเสนอจาก P/N ตรงกัน (ส่งครั้งแรกจะผูกให้เอง หรือผูกล่วงหน้าที่นี่")})
             </div>
             {routes.map(r => (
               <div key={r.after} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, padding: '6px 0', borderTop: '1px solid var(--border)' }}>
@@ -515,7 +516,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
             ))}
             {canWriteoff && groups.length > 0 && (
               <div style={{ display: 'grid', gap: 6, marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: 13, fontWeight: 800 }}>{tr('✂️ ตัดยอดค้างร้าน (ปีละครั้ง · ต้องมีเหตุผล)')}</div>
+                <div style={{ fontSize: 13, fontWeight: 800 }}>{<><Icon glyph="✂️" size="1em" /> {tr('ตัดยอดค้างร้าน (ปีละครั้ง · ต้องมีเหตุผล)')}</>}</div>
                 {groups.map(g => (
                   <div key={g.vendor} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12.5, minWidth: 140 }}>{g.vendor} {tr('· ค้าง')} {fmt(g.open)}</span>
@@ -526,7 +527,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                         <button type="button" onClick={() => setWoFor(null)} style={storeBtn('secondary')}>{tr('ยกเลิก')}</button>
                       </>
                     ) : (
-                      <button type="button" onClick={() => { setWoFor(g.vendor); setWoReason(''); }} style={storeBtn('secondary')}>{tr('✂️ ตัดยอด…')}</button>
+                      <button type="button" onClick={() => { setWoFor(g.vendor); setWoReason(''); }} style={storeBtn('secondary')}>{<><Icon glyph="✂️" size="1em" /> {tr('ตัดยอด…')}</>}</button>
                     )}
                   </div>
                 ))}

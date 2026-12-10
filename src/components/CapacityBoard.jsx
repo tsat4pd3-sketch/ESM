@@ -17,6 +17,7 @@ import { jphTable, jphSummary } from '../utils/jph';
 
 import { tr } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
+import Icon from './Icon';
 /* ─── 📊 Capacity — แท็บใน /production-plan (2026-09-24) ────────────────────────
    user ส่งสไลด์ `Capacity_TSATP.4_update_June_26.pptx` มาพร้อมภาพหน้านี้ แล้วบอกว่า
    *"capacity โรงงานเราดูกันแบบนี้ แต่ในโปรแกรมเราเป็นแบบนี้ คนจะดูไม่เข้าใจ"*
@@ -43,8 +44,8 @@ const FLAG_META = {
   ok:         { label: '✅ เทียบได้',      color: '#22c55e' },
   mismatch:   { label: '⚠️ ไม่สอดคล้อง',   color: '#f59e0b' },
   ct_suspect: { label: '🔴 CT น่าจะผิด',    color: '#ef4444' },
-  no_ct:      { label: '➖ ไม่มี CT',       color: 'var(--muted)' },
-  no_actual:  { label: '➖ ไม่มีของจริง',   color: 'var(--muted)' },
+  no_ct:      { label: 'ไม่มี CT',       color: 'var(--muted)' },
+  no_actual:  { label: 'ไม่มีของจริง',   color: 'var(--muted)' },
 };
 const monthLabel = (mk) => {
   const [y, m] = mk.split('-');
@@ -204,7 +205,7 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
         </select>
         <span className="spacer" />
         <button style={btn('var(--bg3)', 'var(--text)')} onClick={() => setShowReg(v => !v)}>
-          {showReg ? tr('▲ ปิดทะเบียนรูปแบบกะ') : tr('⚙️ ทะเบียนรูปแบบกะ')}
+          {showReg ? tr('▲ ปิดทะเบียนรูปแบบกะ') : <><Icon glyph="⚙️" size="1em" /> {tr('ทะเบียนรูปแบบกะ')}</>}
         </button>
       </FilterBar>
 
@@ -294,7 +295,7 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
           {canEdit && !patErr && (
             <button style={{ ...btn('var(--accent)'), marginTop:10, opacity: saving || !Object.keys(draft).length ? 0.5 : 1 }}
               disabled={saving || !Object.keys(draft).length} onClick={saveReg}>
-              {saving ? tr("กำลังบันทึก…") : `💾 ${tr("บันทึก")} (${Object.keys(draft).length})`}
+              {saving ? tr("กำลังบันทึก…") : `${tr("บันทึก")} (${Object.keys(draft).length})`}
             </button>
           )}
         </div>
@@ -408,7 +409,7 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
           <br />
           🔴 <b>{tr('“ของจริง” นับจากใบผลิตที่ปิดจริงเท่านั้น')}</b> — {tr("พาร์ทที่ใบปิดยังไม่ถึง 3 กะ ระบบมีแต่ค่าที่คำนวณจาก CT×OEE ซึ่งเอามาเทียบกับ “ควรได้” ไม่ได้ (มันคือตัวเลขเดียวกัน) จึงขึ้นว่า")} <b>{tr('ไม่มีของจริง')}</b>
           <br />
-          🔴 <b>{tr('งานคู่ RH/LH ไม่คูณ 2')}</b> — CT {tr("คือเวลาต่อ 1 จังหวะ ชั่วโมงนั้นได้พาร์ทคู่อีกเท่าตัวพร้อมกัน (ติดป้าย 👯 ไว้")})
+          🔴 <b>{tr('งานคู่ RH/LH ไม่คูณ 2')}</b> — CT {tr("คือเวลาต่อ 1 จังหวะ ชั่วโมงนั้นได้พาร์ทคู่อีกเท่าตัวพร้อมกัน (ติดป้าย ไว้")})
         </div>
 
         {jph.sum && (
@@ -453,7 +454,7 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
                     <tr key={r.mat_no}>
                       <td style={{ ...td, textAlign:'left' }}>
                         <span style={{ fontFamily:'monospace', fontWeight:700 }}>{r.mat_no}</span>
-                        {r.paired && <span title={tr('งานคู่ RH/LH — 1 จังหวะได้ 2 ชิ้น')}> 👯</span>}
+                        {r.paired && <span title={tr('งานคู่ RH/LH — 1 จังหวะได้ 2 ชิ้น')}> <Icon glyph="👯" size="1em" /></span>}
                         {r.name && <div style={{ fontSize:11, color:'var(--muted)', whiteSpace:'normal' }}>{r.name}</div>}
                       </td>
                       <td style={{ ...td, textAlign:'left', color: r.customer ? 'var(--text2)' : 'var(--muted)' }}>

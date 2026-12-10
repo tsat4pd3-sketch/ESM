@@ -33,6 +33,7 @@ import ScanSheetPanel from '../components/ScanSheetPanel';
 
 import NoticeBar from '../components/NoticeBar';
 import { tr } from '../utils/i18n';
+import Icon from '../components/Icon';
 /* ชนิดป้าย ⇒ Segmented (UI-STANDARD §3 · เดิมเป็นชิปสีเอง)
    2026-10-06 · คำสั่ง user: แยกแท็บ 🔨 แม่พิมพ์ ออกจาก ⚙️ เครื่องจักร (เดิมแม่พิมพ์ปนอยู่ในแท็บเครื่องจักร
    และแท็บจิ๊กชื่อ "จิ๊ก/แม่พิมพ์" = คนพิมพ์ป้ายแม่พิมพ์ผิดแท็บ) · แท็บจิ๊ก = ทะเบียน PM (`jigs` · ESM:J)
@@ -215,7 +216,7 @@ export default function QrLabels() {
       const payload = linkLabels ? buildQrUrl(r._qr, r.id, origin) : buildQrPayload(r._qr, r.id);
       // margin:0 + errorCorrectionLevel M — ป้ายเล็กสแกนติดง่ายกว่าเมื่อ QR เต็มพื้นที่
       const svg = await QR.toString(payload, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
-      const no = isDp ? `🎯 ${nameOf(r)}` : (noOf(r) || '— ยังไม่มีเลข —');
+      const no = isDp ? `${nameOf(r)}` : (noOf(r) || '— ยังไม่มีเลข —');
       const nm = isDp ? (noOf(r) ? `${tr("รหัส")} ${noOf(r)} · ${tr("จุดส่งงาน")}` : 'จุดส่งงาน') : nameOf(r);
       cells.push(`<div class="lb">
         <div class="qr">${svg}</div>
@@ -318,7 +319,7 @@ export default function QrLabels() {
       </FilterBar>
       {kind === 'delivery' && (
         <div style={{ fontSize: 12.5, color: 'var(--text2)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '9px 12px', marginBottom: 12 }}>
-          {tr("ป้ายที่สโตร์สแกนตอนวางของถึงไลน์ (ลูปเรียกชิ้นส่วนขั้น 7) — ติดที่จุดวางของจริงหน้าไลน์ · ตั้ง/แก้จุดที่ ⚙️ ตั้งค่าผังไลน์ → 🎯 จุดส่งงาน · แนะนำขนาด")} <b>{tr('ใหญ่ 90×60')}</b> ({tr("สแกนจากระยะแร็ค")})
+          {tr("ป้ายที่สโตร์สแกนตอนวางของถึงไลน์ (ลูปเรียกชิ้นส่วนขั้น 7) — ติดที่จุดวางของจริงหน้าไลน์ · ตั้ง/แก้จุดที่ ตั้งค่าผังไลน์ → จุดส่งงาน · แนะนำขนาด")} <b>{tr('ใหญ่ 90×60')}</b> ({tr("สแกนจากระยะแร็ค")})
         </div>
       )}
       {kind === 'part' && (
@@ -326,37 +327,37 @@ export default function QrLabels() {
           {tr("ป้ายติดกล่อง/บัตรคัมบัง/ชั้นวางของพาร์ท — ส่องด้วยกล้องมือถือแล้วเปิดเมนูของพาร์ทนั้น")}:
           <b> {tr('✅ ตรวจชิ้นงาน (ใบตรวจ QA)')}</b> · {tr("ใบผลิตของพาร์ท · สโตร์ยิงป้ายนี้ตอนหยิบของได้เหมือนบาร์โค้ด MAT เดิม")}
           {' '}· <b>{tr('ไม่ต้องรื้อบาร์โค้ดเดิม')}</b> ({tr("ยังสแกนในแอปได้) — ติดเพิ่มเฉพาะจุดที่อยากส่องด้วยกล้องมือถือ")}
-          {opHidden > 0 && <><br />{tr('ℹ️ ไม่แสดง')} {opHidden} {tr('รายการ (ขั้นย่อย OP ที่ไม่มีคัมบังของตัวเอง หรือสินค้าที่ปิดใช้งาน)')}</>}
+          {opHidden > 0 && <><br />{<><Icon glyph="ℹ️" size="1em" /> {tr('ไม่แสดง')}</>} {opHidden} {tr('รายการ (ขั้นย่อย OP ที่ไม่มีคัมบังของตัวเอง หรือสินค้าที่ปิดใช้งาน)')}</>}
         </div>
       )}
       {kind === 'delivery' && !loading && !visible.length && (
         <NoticeBar tone="warn" style={{ marginBottom: 12 }}>
-          {tr("ยังไม่มีจุดส่งงานที่เปิดใช้ (ในขอบเขตที่คุณเห็น) — ให้หัวหน้าไลน์ตั้งที่ ⚙️ ตั้งค่าผังไลน์ ก่อน แล้วกลับมาพิมพ์")}
+          {tr("ยังไม่มีจุดส่งงานที่เปิดใช้ (ในขอบเขตที่คุณเห็น) — ให้หัวหน้าไลน์ตั้งที่ ตั้งค่าผังไลน์ ก่อน แล้วกลับมาพิมพ์")}
         </NoticeBar>
       )}
 
 
       {kind === 'jig' && shadowCount > 0 && (
         <div style={{ fontSize: 12.5, color: 'var(--text2)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '9px 12px', marginBottom: 12 }}>
-          ℹ️ {tr("ซ่อน")} {shadowCount} {tr('รายการในทะเบียน PM ที่เป็น')}<b>{tr('เงา')}</b>{tr("ของเครื่อง/จิ๊ก/แม่พิมพ์ในทะเบียนอุปกรณ์ (มีแผนตรวจ) — ป้ายของตัวจริงพิมพ์จากแถวหลักทางเดียว ไม่งั้นจะได้ QR 2 ใบคนละรหัสติดของชิ้นเดียวกัน")}
+          <Icon glyph="ℹ️" size="1em" /> {tr("ซ่อน")} {shadowCount} {tr('รายการในทะเบียน PM ที่เป็น')}<b>{tr('เงา')}</b>{tr("ของเครื่อง/จิ๊ก/แม่พิมพ์ในทะเบียนอุปกรณ์ (มีแผนตรวจ) — ป้ายของตัวจริงพิมพ์จากแถวหลักทางเดียว ไม่งั้นจะได้ QR 2 ใบคนละรหัสติดของชิ้นเดียวกัน")}
         </div>
       )}
       {kind === 'jig' && (
         <div style={{ fontSize: 12.5, color: 'var(--text2)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '9px 12px', marginBottom: 12 }}>
           {tr("แท็บนี้")} = <b>{tr('จิ๊กในทะเบียนอุปกรณ์')}</b> {tr('+ อุปกรณ์ที่มีแต่แผนตรวจ PM (ป้ายชิป')} <b>{tr('ทะเบียน PM')}</b>) ·
-          🔨 <b>{tr('ป้ายแม่พิมพ์อยู่แท็บ 🔨 แม่พิมพ์')}</b> ({tr("สแกนแล้วเด้งเข้าผังจัดเก็บได้")})
+          <Icon glyph="🔨" size="1em" /> <b>{tr('ป้ายแม่พิมพ์อยู่แท็บ แม่พิมพ์')}</b> ({tr("สแกนแล้วเด้งเข้าผังจัดเก็บได้")})
           {dupJigs.length > 0 && <><br />{tr('⚠️ ข้าม')} {dupJigs.length} {tr("รายการในทะเบียน PM ที่เลขซ้ำกับจิ๊กในทะเบียนอุปกรณ์")}
             ({dupJigs.map(j => j.jig_no).join(', ')}) — {tr("พิมพ์จากแถวจิ๊กแทน · ควรผูกแถว PM เข้ากับจิ๊กตัวนั้นที่หน้า")} PM Setup</>}
         </div>
       )}
       {kind === 'die' && !loading && !visible.length && (
         <NoticeBar tone="warn" style={{ marginBottom: 12 }}>
-          {tr("ไม่พบแม่พิมพ์")}{rows.length ? tr("ตามตัวกรอง/ขอบเขตไลน์ที่เห็นได้") : tr("ในทะเบียน")} — {tr("ลงทะเบียนที่ 🧰 ทะเบียนอุปกรณ์ → แท็บ 🔨 แม่พิมพ์ ก่อน แล้วกลับมาพิมพ์ป้ายได้ทันที")}
+          {tr("ไม่พบแม่พิมพ์")}{rows.length ? tr("ตามตัวกรอง/ขอบเขตไลน์ที่เห็นได้") : tr("ในทะเบียน")} — {tr("ลงทะเบียนที่ ทะเบียนอุปกรณ์ → แท็บ แม่พิมพ์ ก่อน แล้วกลับมาพิมพ์ป้ายได้ทันที")}
         </NoticeBar>
       )}
       {kind === 'jig' && !loading && !visible.length && (
         <NoticeBar tone="warn" style={{ marginBottom: 12 }}>
-          {tr("ยังไม่มีจิ๊ก — ลงทะเบียนที่ 🧰 ทะเบียนอุปกรณ์ → แท็บ JIG (หรือ PM Setup) ก่อน แล้วกลับมาพิมพ์ป้ายได้ทันที")}
+          {tr("ยังไม่มีจิ๊ก — ลงทะเบียนที่ ทะเบียนอุปกรณ์ → แท็บ JIG (หรือ PM Setup) ก่อน แล้วกลับมาพิมพ์ป้ายได้ทันที")}
         </NoticeBar>
       )}
       {missingNo > 0 && kind !== 'delivery' && (

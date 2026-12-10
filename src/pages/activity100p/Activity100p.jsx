@@ -1,10 +1,10 @@
 /* ══ 💰 กิจกรรม 100P & CR (act01 · /activity-100p) — 06/12 · loop smf01 · คำสั่ง user ══
    "แต่ละปีจะมีกิจกรรมลดต้นทุน จะมี TSAT-P4 เป็นโปรเจคที่ขึ้นทะเบียนในปีนั้นๆ ลดต้นทุนต่อเดือน · CR ภายใน คือกิจกรรมที่ทำแล้วลดครั้งเดียว
     ฉะนั้น Setting ต้องทำให้เพิ่ม แก้ไข ลบ กิจกรรมได้ · Edit Data คือ Excel หรือ CSV รูปแบบนี้จะมา import export ข้อมูลสรุปรายเดือน · Dashboard สรุปผล 100P&CR"
-   · Setting   = โปรเจค TSAT-P4 · โปรเจค CR ภายใน (เพิ่ม/แก้/ลบ · ตาราง/ฟอร์มของกลาง 5S) · ค่าตั้งต้น (เป้า %) · กลยุทธ์/แผนงาน/ทีม = ของกลาง
+   · Setting   = โปรเจค TSAT-P4 · โปรเจค CR ภายใน (เพิ่ม/แก้/ลบ · ตาราง/ฟอร์มของกลาง 5S) · เป้า (อ่านจาก KPI ทั้งโรงงาน · 08/12) · กลยุทธ์/แผนงาน/ทีม = ของกลาง
    · Edit Data = useEdit100p (ยอดลดรายเดือน · ยอดขาย+CR PUR · Import/Export ไฟล์สรุป)
    · Dashboard = Dashboard100p (สรุป 100P & CR · รายโปรเจค) · สูตร/ตัวแกะไฟล์ = p100.js
-   · ข้อมูล: act01_project · act01_saving · act01_month · act01_setting (MAIN · migration 20261206_act01_100p_main.sql) · เขียน = act_100p:manage
+   · ข้อมูล: act01_project · act01_saving · act01_month (CR PUR) · ยอดขาย/เป้า = KPI (kpi_base_inputs · kpi_definitions) (MAIN · migration 20261206_act01_100p_main.sql) · เขียน = act_100p:manage
    · กลยุทธ์/แผนงาน/ทีม ใช้สิทธิ์ act_5s:manage ตาม RLS ของ act_strategy/act_task/act_team (เหมือนหน้ากิจกรรมอื่น) */
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -34,6 +34,7 @@ import use100p from './use100p.js';
 import { exportXlsx } from './io.js';
 import useEdit100p from './useEdit100p';
 import Dashboard100p from './Dashboard100p';
+import Icon from '../../components/Icon';
 
 const THIS_YEAR = new Date().getFullYear();
 const TITLE = '100P & CR';
@@ -85,7 +86,7 @@ export default function Activity100p() {
   const cfg = tab === 'setting' && SECTIONS[sec] ? SECTIONS[sec] : null;
   const rows = useMemo(() => {
     if (!cfg || !data) return [];
-    if (cfg.virtual) return cfg.rows(data.settings);
+    if (cfg.virtual) return cfg.rows(data.kpiDef);
     return data.projects.filter(p => p.kind === cfg.kind);
   }, [cfg, data]);
   const shown = useMemo(() => {
@@ -110,11 +111,7 @@ export default function Activity100p() {
     const row = cfg.toRow(v, year);
     setBusy(true);
     let res;
-    if (cfg.virtual) {
-      res = row.value === ''
-        ? await supabase.from(cfg.dbTable).delete().eq('key', row.key).select('key')
-        : await supabase.from(cfg.dbTable).upsert([row], { onConflict: 'key' }).select('key');
-    } else {
+    {
       const full = { ...row, ...stamp() };
       res = form.mode === 'add'
         ? await supabase.from(cfg.dbTable).insert([full]).select('id')
@@ -122,18 +119,16 @@ export default function Activity100p() {
     }
     setBusy(false);
     const label = form.mode === 'add' ? tr('เพิ่ม') : tr('บันทึก');
-    /* ค่าตั้งต้นที่ยังไม่เคยตั้ง แล้วล้างค่า = ลบ 0 แถว (ถูกต้อง) ⇒ นับแถวเฉพาะแก้โปรเจค */
-    if (!(form.mode === 'edit' && !cfg.virtual ? checkWriteRows(res, label) : checkWrite(res, label))) return;
-    toast.success(`${label} ${cfg.virtual ? cfg.name(current || row) : cfg.name(row)} ${tr('แล้ว')}`);
+    if (!(form.mode === 'edit' ? checkWriteRows(res, label) : checkWrite(res, label))) return;
+    toast.success(`${label} ${cfg.name(row)} ${tr('แล้ว')}`);
     setForm(null);
-    setPicked(res.data?.[0]?.[cfg.key] ?? (cfg.virtual ? row.key : null));
+    setPicked(res.data?.[0]?.[cfg.key] ?? null);
     reload();
   };
 
   /* ลบโปรเจค: ยอดลดรายเดือนของโปรเจคถูกลบไปด้วย (FK cascade) ⇒ บอกจำนวนเดือนก่อนยืนยัน · อยากเก็บประวัติ = แก้สถานะเป็น "ปิด" */
   const remove = async () => {
     if (!current) return;
-    if (cfg.virtual) { setForm({ mode: 'edit', value: { ...cfg.toForm(current), value: '' }, id: current.key }); return; }
     const n = (data?.savings || []).filter(s => s.project_id === current.id).length;
     if (!await askConfirm(`${tr('ลบ')} "${cfg.name(current)}" ?${n ? ` — ${tr('ยอดลดรายเดือน')} ${n} ${tr('เดือนจะถูกลบไปด้วย (อยากเก็บไว้ให้แก้สถานะเป็น "ปิด" แทน)')}` : ''}`)) return;
     const res = await supabase.from('act01_project').delete().eq('id', current.id).select('id');
@@ -175,8 +170,8 @@ export default function Activity100p() {
     : [
       refresh,
       { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(cfg && !cfg.virtual && canEdit && data), why: cfg?.virtual ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : why },
-      { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(cfg && canEdit && current), why },
-      { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(cfg && canEdit && current), why },
+      { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(cfg && !cfg.readonly && canEdit && current), why: cfg?.readonly ? 'เป้าแก้ที่ KPI ทั้งโรงงาน' : why },
+      { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(cfg && !cfg.readonly && canEdit && current), why: cfg?.readonly ? 'เป้าแก้ที่ KPI ทั้งโรงงาน' : why },
     ];
 
   const plain = tab === 'dashboard' || planSec || teamSec;
@@ -196,9 +191,9 @@ export default function Activity100p() {
           <>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {cfg.yearly && yearPick}
-              {cfg.yearly && canEdit && (
+              {cfg.yearly && !cfg.readonly && canEdit && (
                 <button className="pg-btn" onClick={copyPrev} disabled={busy || !data} title={tr('คัดลอกโปรเจคที่ใช้งานของปีก่อนมาปีนี้ (ไม่รวมยอดลด · ที่มีแล้วข้าม)')}>
-                  📋 {tr('คัดลอกจากปีที่แล้ว')}
+                  <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </button>
               )}
               <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
@@ -207,7 +202,7 @@ export default function Activity100p() {
             {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ 100P & CR (สิทธิ์ "act_100p:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}</div>}
             {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
             <Table5s cfg={cfg} rows={shown} ctx={{ totals }} selected={picked} onSelect={setPicked}
-              onOpen={(r) => canEdit && openEdit(r)} empty={!data ? tr('กำลังโหลด…') : tr('ยังไม่มีรายการ')} />
+              onOpen={(r) => canEdit && !cfg.readonly && openEdit(r)} empty={!data ? tr('กำลังโหลด…') : tr('ยังไม่มีรายการ')} />
           </>
         )}
       </div>

@@ -32,6 +32,7 @@ import useStd5s from './std5s';
 import useTraining5s from './training5s';
 import { shiftYear, weekOfDate } from './dash.js';
 import { SECTIONS, missingField, stamp } from './sections';
+import Icon from '../../components/Icon';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -274,7 +275,7 @@ export default function Activity5s() {
               {copyDef && canEdit && (
                 <button className="pg-btn" onClick={copyPrev} disabled={busy || loading || !!err}
                   title={`${tr('คัดลอก')}${tr(copyDef.name)}${tr('ของปีก่อนมาปีนี้ (ที่มีแล้วข้าม)')}`}>
-                  📋 {tr('คัดลอกจากปีที่แล้ว')}
+                  <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </button>
               )}
               <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>

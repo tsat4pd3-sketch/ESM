@@ -1,5 +1,6 @@
 # Value Stream Mapping — `/vsm` (เฟส 1 · 2026-08-13)
 
+> 🔀 **2026-12-10: ย้ายเข้า กิจกรรม › Lean › VSM** (`/activity-lean?tab=vsm&sec=doc|live`) — `VSM.jsx` รับ prop `embedTab` (ไม่ส่ง = พฤติกรรมเดิม) · `/vsm` = redirect · เครื่องมือ Lean ข้างเคียง → `docs/modules/lean-tools.md`
 > ย้ายมาจาก `CLAUDE.md` (2026-09-03 — แยกไฟล์เพื่อลด context) · โหลด**เฉพาะเมื่อแตะโมดูลนี้** · แก้ไฟล์นี้แทน CLAUDE.md เมื่อกฎของโมดูลเปลี่ยน
 
 

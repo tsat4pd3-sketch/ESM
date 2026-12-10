@@ -11,6 +11,7 @@ import { fetchAllPages } from '../utils/fetchByIds';
 import { openOnly } from '../utils/shipStatus';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 /* ═══ 📦 WIP ระหว่างขั้น (เฟส 1 · 2026-08-18) — แท็บใน /line-stock ═══
    ยอดค้างทุก buffer ของสาย OP คำนวณจากใบผลิตที่บันทึกอยู่แล้ว (Σขั้น − Σปลายทาง)
    หน้างานไม่ต้องคีย์รับ-จ่าย · บัญชีภายในแผนก ไม่เกี่ยว SAP/สต็อกทางการ
@@ -164,7 +165,7 @@ export default function WipBetweenSteps() {
 
       {scopedChains.length === 0 && (
         <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>
-          {tr("ยังไม่มีสาย OP ที่ผูกพาร์ทจริง — ไปติ๊ก 🔩 รายการขั้นตอน + เลือก \"เป็นขั้นของพาร์ทจริง\" ที่ Product Master ก่อน แผงนี้จะขึ้นให้เอง")}
+          {tr("ยังไม่มีสาย OP ที่ผูกพาร์ทจริง — ไปติ๊ก รายการขั้นตอน + เลือก \"เป็นขั้นของพาร์ทจริง\" ที่ Product Master ก่อน แผงนี้จะขึ้นให้เอง")}
         </div>
       )}
 
@@ -273,7 +274,7 @@ export default function WipBetweenSteps() {
                         {canAdjust && (
                           <button onClick={() => { setCounting({ bufferKey: r.mat, label: `${r.mat}` }); setCountQty(''); setCountNote(''); }}
                             style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer' }}>
-                            📋 {tr("นับจริง")}
+                            <Icon glyph="📋" size="1em" /> {tr("นับจริง")}
                           </button>
                         )}
                       </td>
@@ -303,7 +304,7 @@ export default function WipBetweenSteps() {
                 style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
               <button disabled={saving} onClick={saveCount}
                 style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>
-                {saving ? tr('กำลังบันทึก…') : tr('💾 บันทึกยอดนับจริง')}
+                {saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึกยอดนับจริง')}</>}
               </button>
             </div>
           </div>

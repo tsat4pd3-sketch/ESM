@@ -10,6 +10,7 @@ import { loadProcessTypeRefs, processTypeBlockMessage } from '../utils/processTy
 import { tr } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 /* ── ProcessTypeSetup — ตัวจัดการ master กระบวนการผลิต (process_types, DR) ─────────────
    component เดียว ใช้ได้หลายจุด (Daily Report ⚙️ + หน้า /process-setup ในหมวดตั้งค่าฯ)
@@ -89,14 +90,14 @@ export default function ProcessTypeSetup({ role }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {items.map(it => (
           <div key={it.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', opacity: it.is_active !== false ? 1 : 0.45 }}>
-            <span style={{ fontSize: 20 }}>{it.icon || '🏭'}</span>
+            <span style={{ fontSize: 20 }}>{it.icon || <><Icon glyph="🏭" size="1em" /></>}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: it.color || 'var(--text)' }}>{tr(it.label)}</span>
               <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 8, fontFamily: 'monospace' }}>{it.key}</span>
               {it.is_active === false && <span style={{ fontSize: 11, color: 'var(--red)', marginLeft: 8 }}>{tr('ปิดใช้งาน')}</span>}
             </div>
             {canEdit && <>
-              <button onClick={() => openEdit(it)} className="tbtn" style={{ ...cancelBtnStyle, padding: '5px 12px' }}>✏️</button>
+              <button onClick={() => openEdit(it)} className="tbtn" style={{ ...cancelBtnStyle, padding: '5px 12px' }}><Icon glyph="✏️" size="1em" /></button>
               {/* ตรวจปลายทางก่อนลบเสมอ (fail-closed) — ระหว่างนับ ปิดปุ่มไว้ไม่ให้กดซ้ำ */}
               <DeleteButton onClick={() => handleDelete(it)} disabled={busyKey === it.key}
                 title={busyKey === it.key ? tr('กำลังตรวจว่ามีอะไรใช้กระบวนการนี้อยู่…') : tr('ลบกระบวนการนี้ (ตรวจการใช้งานก่อนเสมอ)')} />
@@ -108,7 +109,7 @@ export default function ProcessTypeSetup({ role }) {
       {editing && form && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 560px)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{editing === 'new' ? tr("➕ เพิ่มกระบวนการ") : `✏️ ${tr("แก้ไข")} ${form.label}`}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{editing === 'new' ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มกระบวนการ")}</> : `${tr("แก้ไข")} ${form.label}`}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
                 <Field label={tr('ชื่อกระบวนการ *')}>
@@ -136,7 +137,7 @@ export default function ProcessTypeSetup({ role }) {
               </label>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
                 <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={handleSave} disabled={saving} style={saveBtnStyle}>{saving ? '⏳...' : tr('💾 บันทึก')}</button>
+                <button onClick={handleSave} disabled={saving} style={saveBtnStyle}>{saving ? '⏳...' : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
               </div>
             </div>
           </div>

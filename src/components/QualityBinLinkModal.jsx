@@ -25,6 +25,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import PersonSelect from './PersonSelect';
 import useColumnHistory from '../utils/useColumnHistory';
 import { positionLabel } from '../utils/positions';
@@ -32,6 +33,7 @@ import { TAG_MAX_DAYS } from '../utils/qualityBin';
 import { notifyEvent } from '../utils/notifyEvent';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 const num = v => (v === '' || v == null ? 0 : (Number(v) || 0));
 
 const BINS = [
@@ -149,24 +151,36 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
   const repaired = num(defect?.qty_repair);
 
   return (
-    <div className="overlay" style={{ zIndex: 2200 }} /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */>
-      <div onClick={e => e.stopPropagation()} style={{
-        background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
-        padding: 20, width: 'min(96vw, 640px)', maxHeight: '90vh', overflowY: 'auto' }}>
-
-        <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginBottom: 3 }}>
-          {tr("ลงถังเหลือง / ถังแดง")}
-        </div>
-
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
+    /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕/Esc เท่านั้น) */
+    <Modal
+      title={tr("ลงถังเหลือง / ถังแดง")}
+      sub={<>
           {defectName}
           {/* ลำดับ Part No. → ชื่องาน → MAT (UI §6.21) */}
           {partNo && <> · <b style={{ fontFamily: 'monospace' }}>{partNo}</b></>}
           {defect?.prod_orders?.part_name && <> · {defect.prod_orders.part_name}</>}
           {matNo && <> · <span style={{ fontFamily: 'monospace', opacity: 0.85 }}>MAT {matNo}</span></>}
           {' · '}{session?.line_name} · {session?.work_date}
-        </div>
-
+      </>}
+      onClose={onClose}
+      busy={saving}
+      width={640}
+      z={2200}
+      footer={<>
+          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
+            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>
+            {created ? tr('ปิด') : tr('ยกเลิก')}</button>
+          {!created && (
+            <button onClick={save} disabled={saving || !picked.length} style={{
+              padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none',
+              background: picked.length ? '#e05252' : 'var(--border2)', color: '#fff',
+              fontSize: 13, fontWeight: 700, cursor: saving || !picked.length ? 'default' : 'pointer',
+              opacity: saving ? 0.6 : 1 }}>
+              {saving ? tr("กำลังบันทึก…") : `${tr("ลงถัง")} (${picked.length})`}
+            </button>
+          )}
+      </>}
+    >
         {!created && BINS.map(b => {
           const src = num(defect?.[b.from]);
           const had = num(existing?.[b.key]);
@@ -178,7 +192,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
               <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
                 <input type="checkbox" checked={r.on} onChange={e => set(b.key, { on: e.target.checked })}
                   style={{ width: 16, height: 16, accentColor: b.color }} />
-                <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}>{b.icon} {tr(b.name)}</span>
+                <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}><Icon glyph={b.icon} size="1em" /> {tr(b.name)}</span>
                 <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(b.sub)}</span>
               </label>
 
@@ -210,7 +224,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
 
         {!created && repaired > 0 && (
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.5 }}>
-            ℹ️ {tr("รายการนี้ลง “ซ่อม")} {repaired.toLocaleString(dateLocale())} {tr("ชิ้น” ไว้ด้วย — ถ้าของกลุ่มนั้นผ่านถังเหลืองมาแล้ว ให้ไปกรอกผลซ่อม (OK/NG) ที่ใบถังเหลืองใบเดิม อย่าสร้างใบใหม่ ไม่งั้นจำนวนจะซ้ำ")}
+            <Icon glyph="ℹ️" size="1em" /> {tr("รายการนี้ลง “ซ่อม")} {repaired.toLocaleString(dateLocale())} {tr("ชิ้น” ไว้ด้วย — ถ้าของกลุ่มนั้นผ่านถังเหลืองมาแล้ว ให้ไปกรอกผลซ่อม (OK/NG) ที่ใบถังเหลืองใบเดิม อย่าสร้างใบใหม่ ไม่งั้นจำนวนจะซ้ำ")}
           </div>
         )}
 
@@ -260,7 +274,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
             borderRadius: 'var(--r-md)', padding: 14, fontSize: 12.5, color: 'var(--text)', lineHeight: 1.7 }}>
             <b style={{ color: 'var(--green)', fontSize: 13.5 }}>{tr('✅ ลงถังเรียบร้อย')}</b>
             {created.map(c => (
-              <div key={c.key}>{c.icon} {c.name} — {c.qty.toLocaleString(dateLocale())} {tr('ชิ้น')}</div>
+              <div key={c.key}><Icon glyph={c.icon} size="1em" /> {c.name} — {c.qty.toLocaleString(dateLocale())} {tr('ชิ้น')}</div>
             ))}
             <div style={{ marginTop: 8, color: 'var(--muted)', fontSize: 11.5 }}>
               {tr("ช่องที่ยังไม่รู้ตอนนี้ (ผลพิจารณา QA · ผลการซ่อม OK/NG · วันนำกลับเข้ากระบวนการ) กรอกทีหลังได้ที่หน้าถังเหลือง/ถังแดง")}
@@ -268,26 +282,10 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
             <Link to="/qa?tab=bins" onClick={onClose}
               style={{ display: 'inline-block', marginTop: 10, padding: '7px 14px', borderRadius: 8,
                 background: '#22c55e', color: '#06230f', fontWeight: 800, fontSize: 12.5, textDecoration: 'none' }}>
-              🗑️ {tr("ไปดูใบในถัง")} →
+              <Icon glyph="🗑️" size="1em" /> {tr("ไปดูใบในถัง")} →
             </Link>
           </div>
         )}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
-            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>
-            {created ? tr('ปิด') : tr('ยกเลิก')}</button>
-          {!created && (
-            <button onClick={save} disabled={saving || !picked.length} style={{
-              padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none',
-              background: picked.length ? '#e05252' : 'var(--border2)', color: '#fff',
-              fontSize: 13, fontWeight: 700, cursor: saving || !picked.length ? 'default' : 'pointer',
-              opacity: saving ? 0.6 : 1 }}>
-              {saving ? tr("กำลังบันทึก…") : `${tr("ลงถัง")} (${picked.length})`}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * ประวัติการแก้คะแนนทักษะของพนักงาน 1 คน — อ่านจาก `audit_log` (Main)
  *
@@ -71,7 +72,7 @@ export default function SkillEditHistory({ employeeId, limit = 30 }) {
           display: 'flex', alignItems: 'center', gap: 6, width: 'auto',
         }}>
         <span style={{ fontSize: 11 }}>{open ? '▼' : '▶'}</span>
-        {tr('🕓 ประวัติการแก้คะแนน')}
+        {<><Icon glyph="🕓" size="1em" /> {tr('ประวัติการแก้คะแนน')}</>}
       </button>
 
       {open && (

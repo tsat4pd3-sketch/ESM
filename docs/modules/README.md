@@ -117,7 +117,8 @@
 | ⏱️ ตัวกรองช่วงเวลามาตรฐาน — ใช้เหมือนกันทุกหน้า (2026-09-23 · คำสั่ง user) | `docs/modules/time-range-filter.md` |
 | Traceability / Audit Log — ใครแก้อะไรเมื่อไหร่ (2026-07-24) | `docs/modules/traceability-audit-log.md` |
 | UI Standard sweep — ผล audit ก่อน/หลัง (2026-09-23 → 24) | `docs/modules/ui-standard-sweep.md` |
-| Value Stream Mapping — `/vsm` (เฟส 1 · 2026-08-13) | `docs/modules/vsm.md` |
+| Value Stream Mapping — ย้ายไป กิจกรรม › Lean › VSM (`/activity-lean?tab=vsm` · 10/12 · `/vsm` redirect) | `docs/modules/vsm.md` |
+| 🎯 Lean Tools — กิจกรรม › Lean › VSM: Takt · จับเวลา · Line Balance · Yamazumi · Standard Work · สรุป (จาก LEANTOOLS.xlsm · 2026-12-10) | `docs/modules/lean-tools.md` |
 | Workforce Insight — กำลังคน / เปลี่ยนจุดงาน / Turnover (`/workforce-insight` · 2026-09-02) | `docs/modules/workforce-insight.md` |
 
 ## ไฟล์ที่แยกออกจาก CLAUDE.md เพื่อลด context (2026-09-25..30)

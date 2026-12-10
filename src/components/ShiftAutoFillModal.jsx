@@ -2,9 +2,11 @@ import { fetchAllPages } from '../utils/fetchByIds';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { mondayOf, addDays, detectRotation, projectWeeks } from '../utils/shiftRotation';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * เติมตารางกะล่วงหน้าจาก "รอบสลับที่หัวหน้าตั้งไว้จริง"
  *
@@ -175,17 +177,31 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
   );
 
   return (
-    <div className="overlay" style={{ zIndex: 2300 }}>
-      <div onClick={e => e.stopPropagation()} style={{
-        background: 'var(--bg3)', border: '2px solid rgba(77,159,255,0.5)', borderRadius: 'var(--r-lg)',
-        padding: 22, width: 'min(96vw,860px)', maxHeight: '92vh', overflowY: 'auto',
-      }}>
-        <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--blue)' }}>{tr('เติมตารางกะล่วงหน้า')}</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.7 }}>
+    <Modal
+      title={tr('เติมตารางกะล่วงหน้า')}
+      sub={<span style={{ lineHeight: 1.7 }}>
           {tr("ระบบดูรอบสลับที่ตั้งไว้จริงย้อนหลัง แล้วต่อไปข้างหน้าให้")} — <b style={{ color: 'var(--text)' }}>{tr('เริ่มจากสัปดาห์ที่เปิดอยู่ (')}{weekStart})</b>
           {' '}· <b style={{ color: 'var(--text)' }}>{tr('ไม่ทับสัปดาห์ที่ตั้งไว้แล้ว')}</b> · {tr("เป็นค่าตั้งต้นให้ระบบมีอะไรใช้ ถ้าจริงๆ สลับต่างไป แก้ทับได้ตลอด")}
-        </div>
-
+        </span>}
+      onClose={onClose}
+      busy={saving}
+      width={860}
+      z={2300}
+      tone="blue"
+      footer={<>
+          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
+            {tr('ปิด')}
+          </button>
+          <button onClick={apply} disabled={saving || loading || !ready.length}
+            style={{
+              padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#4d9fff', color: '#fff',
+              fontSize: 13, fontWeight: 700, cursor: (saving || !ready.length) ? 'not-allowed' : 'pointer',
+              opacity: (saving || loading || !ready.length) ? 0.5 : 1,
+            }}>
+            {saving ? tr("กำลังเติม...") : `✓ ${tr("เติม")} ${rowCount} ${tr("แถว")}`}
+          </button>
+      </>}
+    >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
           <span style={{ fontSize: 12, fontWeight: 700 }}>{tr('เติมไปข้างหน้า')}</span>
           {WEEK_CHOICES.map(w => (
@@ -229,7 +245,7 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
                     {ready.map(r => (
                       <tr key={r.key}>
                         <td style={{ ...td, fontWeight: 600 }}>
-                          {r.kind === 'dept' ? '🏢 ' : ''}{tr(r.label)}
+                          {r.kind === 'dept' ? <><Icon glyph="🏢" size="1em" /></> : ''}{tr(r.label)}
                         </td>
                         <td style={{ ...td, color: 'var(--muted)', fontSize: 11.5, whiteSpace: 'nowrap' }}>
                           {tr("สลับทุก")} {r.rot.periodWeeks} {tr('สัปดาห์ · จาก')} {r.rot.weeksSeen} {tr("สัปดาห์ที่ตั้งไว้")}
@@ -259,7 +275,7 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
                 <div style={{ display: 'grid', gap: 3 }}>
                   {blocked.filter(b => !b.done).map(b => (
                     <div key={b.key} style={{ fontSize: 11.5, color: 'var(--text2)' }}>
-                      <b style={{ color: 'var(--text)' }}>{b.kind === 'dept' ? '🏢 ' : ''}{tr(b.label)}</b> — {b.reason}
+                      <b style={{ color: 'var(--text)' }}>{b.kind === 'dept' ? <><Icon glyph="🏢" size="1em" /></> : ''}{tr(b.label)}</b> — {b.reason}
                     </div>
                   ))}
                 </div>
@@ -273,22 +289,7 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
             )}
           </>
         )}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
-            {tr('ปิด')}
-          </button>
-          <button onClick={apply} disabled={saving || loading || !ready.length}
-            style={{
-              padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#4d9fff', color: '#fff',
-              fontSize: 13, fontWeight: 700, cursor: (saving || !ready.length) ? 'not-allowed' : 'pointer',
-              opacity: (saving || loading || !ready.length) ? 0.5 : 1,
-            }}>
-            {saving ? tr("กำลังเติม...") : `✓ ${tr("เติม")} ${rowCount} ${tr("แถว")}`}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

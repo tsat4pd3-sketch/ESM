@@ -10,6 +10,7 @@ import { ALL } from '../../utils/filterLabels';
 import { tr } from '../../utils/i18n';
 import { exportExcel, exportPDF } from './exportEventLog';
 import { CAT_META, ROLE_META, STATUS_META, calcDuration, getApprovedAt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ─── Event List ─────────────────────────────────────────────── */
 export function EventList({ logs, loading, onSelect, role, eventDefs }) {
@@ -154,7 +155,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
                       {cm && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: cm.bg, color: cm.color, whiteSpace: 'nowrap' }}>
-                            {cm.icon} Cat {cat}
+                            <Icon glyph={cm.icon} size="1em" /> Cat {cat}
                           </span>
                           <span style={{ fontSize: 11, color: 'var(--text2)' }}>#{def?.event_no}</span>
                         </div>
@@ -183,7 +184,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
                               background: a.status === 'approved' ? rm.bg : a.status === 'rejected' ? 'var(--red-dim)' : 'var(--bg3)',
                               color: a.status === 'approved' ? rm.color : a.status === 'rejected' ? 'var(--red)' : 'var(--muted)',
                               border: `1px solid ${a.status === 'approved' ? rm.color + '40' : 'transparent'}` }}>
-                              {icon} {a.role_key}
+                              <Icon glyph={icon} size="1em" /> {a.role_key}
                             </span>
                           );
                         })}

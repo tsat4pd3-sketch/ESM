@@ -24,7 +24,7 @@ import { OtTransportBookingTab } from './report/OtTransportBookingTab';
 /* 📂 แต่ละแท็บอยู่ไฟล์ของตัวเองใน `src/pages/report/` · ตัวช่วยร่วม `report/shared.jsx` (refactor รอบ D 2026-12-04) */
 
 // แท็บจองรถ: ตัดคำ "พรุ่งนี้" ออก — หน้าเลือกดูวันไหนก็ได้ (default = วันงานวันนี้)
-const TABS = ['รายวัน', 'รายพนักงาน', '📍 Log จุดงาน', 'สรุปช่วงเวลา', '🚨 4M Changes', '📊 Skill Matrix', '💰 ค่าฝีมือ', '📋 ใบบันทึก', '🏅 Multi-Skill Form', '🚐 จองรถ OT'];
+const TABS = ['รายวัน', 'รายพนักงาน', 'Log จุดงาน', 'สรุปช่วงเวลา', '4M Changes', 'Skill Matrix', 'ค่าฝีมือ', 'ใบบันทึก', 'Multi-Skill Form', 'จองรถ OT'];
 // ⚠️ ?tab= ของหน้านี้เป็น "เลข index ของ TABS" (สัญญาเดิม — bookmark/ลิงก์ข้างนอกอ้างเลขนี้)
 //    ⇒ **สลับลำดับ TABS = ลิงก์ข้างนอกพาไปผิดแท็บเงียบๆ** · ที่อ้างอยู่ตอนนี้: `?tab=4` (4M Changes)
 //    จาก /dept-dashboard (คิวอนุมัติ 4M) — ย้ายลำดับเมื่อไหร่ต้องตามแก้ที่นั่นด้วย

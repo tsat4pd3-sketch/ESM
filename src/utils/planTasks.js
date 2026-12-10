@@ -37,12 +37,13 @@ export function derive(parent, kids) {
   };
 }
 
-/** แผนงานเรียงเป็นต้นไม้ 2 ชั้น: [{ row (ข้อหลักที่คิดจากข้อย่อยแล้ว), kids }] */
-export function taskTree(rows) {
+/** แผนงานเรียงเป็นต้นไม้ 2 ชั้น: [{ row (ข้อหลักที่คิดจากข้อย่อยแล้ว), kids }]
+ *  `derive: false` = ข้อหลักใช้ค่าของตัวเอง (ผู้เรียกที่มีสูตรรวมของตัวเอง เช่น NPI `toolingRollup`) */
+export function taskTree(rows, { derive: doDerive = true } = {}) {
   const heads = rows.filter(r => !r.parent_id).sort((a, b) => num(a.sort_no) - num(b.sort_no));
   return heads.map(h => {
     const kids = rows.filter(r => r.parent_id === h.act_task).sort((a, b) => num(a.sort_no) - num(b.sort_no));
-    return { row: derive(h, kids), kids };
+    return { row: doDerive ? derive(h, kids) : h, kids };
   });
 }
 

@@ -3,6 +3,7 @@ import { markerScale } from '../utils/markerScale'
 import { cropBox } from '../utils/mapCrop'
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* Factory floor-map with equipment markers.
    Reuses the object-fit:contain letterbox math from LineSetup so markers (stored
    as % of the real image via pos_top/pos_left) stay pinned to the image at any
@@ -115,7 +116,7 @@ export default function MachineFloorMap({
       <div style={{ flex: 1, minHeight: 320, display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'var(--card-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-lg)', color: 'var(--muted)', textAlign: 'center', padding: 24 }}>
         <div>
-          <div style={{ fontSize: 34, marginBottom: 10 }}>🗺️</div>
+          <div style={{ fontSize: 34, marginBottom: 10 }}><Icon glyph="🗺️" size="1em" /></div>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('ยังไม่มีรูปผัง')}</div>
           <div style={{ fontSize: 12, marginTop: 4 }}>{editable ? tr('อัปโหลดรูปผังโซนก่อน') : tr('อัปโหลดรูปผังได้ที่หน้า “ตั้งค่าผังไลน์”')}</div>
         </div>
@@ -191,7 +192,7 @@ export default function MachineFloorMap({
                 {/* 👷 รูปคน (แท็บคนบนผังรวม · 16/10) — สถานะอยู่ที่ขอบวง (border สีสถานะ) แทนพื้นวง */}
                 {p.photo
                   ? <img src={p.photo} alt="" loading="lazy" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }} />
-                  : <span style={{ fontSize: iconFont, lineHeight: 1 }}>{p.icon || '⚙️'}</span>}
+                  : <span style={{ fontSize: iconFont, lineHeight: 1 }}>{p.icon || <><Icon glyph="⚙️" size="1em" /></>}</span>}
                 {p.badge != null && (
                   <span style={{ position: 'absolute', bottom: -5, right: -7, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 'var(--r-md)', background: '#111', border: `1.5px solid ${color}`, color: '#fff', fontSize: 11, fontWeight: 800, lineHeight: '13px', textAlign: 'center', pointerEvents: 'none' }}>{p.badge}</span>
                 )}
@@ -230,7 +231,7 @@ export default function MachineFloorMap({
           color: showPills ? 'var(--accent)' : '#cdd6ce',
           border: `1.5px solid ${showPills ? 'var(--accent)' : 'var(--border2)'}`,
         }}>
-        {showPills ? tr("🏷️ ซ่อนป้าย") : tr("🏷️ โชว์ป้าย")}
+        {showPills ? <><Icon glyph="🏷️" size="1em" /> {tr("ซ่อนป้าย")}</> : <><Icon glyph="🏷️" size="1em" /> {tr("โชว์ป้าย")}</>}
       </button>
     </div>
   )

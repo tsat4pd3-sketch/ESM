@@ -37,6 +37,7 @@ import { isSupportUnit } from '../utils/unitKind';
 import { useProductionLinesState } from '../utils/useProductionLines';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /** กรองไลน์ตาม scope มาตรฐาน — leader = ครอบครัวไลน์ตัวเอง · อื่น = ตาม sections
  *  คืน array เดิมเมื่อไม่ถูกจำกัด (admin / ไม่มี scope) */
 export function scopeLines(lines, { role, lineId, sections, scopeIdx = null } = {}) {
@@ -90,7 +91,7 @@ export function lineOptions(lines, { role, lineId, sections, scopeIdx = null, cu
        (คนละเหตุผล — บอกผิดแล้วคนไปตามหาสิทธิ์ทั้งที่เป็นเรื่องชนิดหน่วย) */
     /* 🔴 ยังโหลดทะเบียนไม่เสร็จ = **ยังไม่รู้** ห้ามฟันว่า "ไม่มีในทะเบียน" (จอโกหก) */
     const why = known
-      ? (known.is_active === false ? '⏸ ปลดระวาง' : isSupportUnit(known) ? '🗂️ หน่วยสนับสนุน' : '(นอกขอบเขตของคุณ)')
+      ? (known.is_active === false ? '⏸ ปลดระวาง' : isSupportUnit(known) ? 'หน่วยสนับสนุน' : '(นอกขอบเขตของคุณ)')
       : registryReady ? '⚠ ไม่มีในทะเบียนไลน์' : '(ยังโหลดทะเบียนไม่เสร็จ)';
     out.unshift({
       value: cur, depth: 0, retired: known?.is_active === false, pinned: true,
@@ -168,7 +169,7 @@ export default function LineSelect({
       {grouped.groups.map(g => {
         const items = g.options.map(o => <option key={o.value} value={o.value}>{indent(o)}</option>);
         // หัวกลุ่ม = ส่วนงาน · มีกลุ่มพิเศษ (คลัง ฯลฯ) แต่ส่วนงานเดียว ⇒ ยังต้องมีหัว "ไลน์ผลิต" กั้นจากกลุ่มพิเศษ
-        const label = g.label ? `📁 ${g.label}` : (hasExtra ? tr("🏭 ไลน์ผลิต") : null);   // 📁 = ไอคอนส่วนงานชุดเดียวกับผังองค์กร (SCOPE_KIND_META)
+        const label = g.label ? `${g.label}` : (hasExtra ? tr("ไลน์ผลิต") : null);   // 📁 = ไอคอนส่วนงานชุดเดียวกับผังองค์กร (SCOPE_KIND_META)
         return label ? <optgroup key={label} label={label}>{items}</optgroup> : items;
       })}
       {extraAt === 'end' && extraEls}
@@ -180,7 +181,7 @@ export default function LineSelect({
     <div style={{ display: 'flex', gap: 6, alignItems: 'stretch', width: style?.width || '100%' }}>
       {selectEl}
       <button type="button" onClick={() => setScanOpen(true)} aria-label={tr('สแกนป้ายไลน์')} title={tr('สแกนป้ายไลน์')}
-        style={{ flexShrink: 0, minWidth: 48, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontSize: 18, cursor: 'pointer' }}>📷</button>
+        style={{ flexShrink: 0, minWidth: 48, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontSize: 18, cursor: 'pointer' }}><Icon glyph="📷" size="1em" /></button>
       {scanOpen && (
         <ScanModal title={tr('สแกนป้ายไลน์')} hint={tr('ยิง QR ไลน์ที่หัวใบสแกนประจำไลน์ หรือป้ายชื่อไลน์')}
           onClose={() => setScanOpen(false)}

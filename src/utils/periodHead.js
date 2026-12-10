@@ -36,7 +36,7 @@ export function periodHead(date, { kind = 'day', today, seed = false, seedLabel 
   const sameYear = ok && String(today || '').slice(0, 4) === String(t.getUTCFullYear());
   const dm = ok ? `${t.getUTCDate()}/${t.getUTCMonth() + 1}${sameYear ? '' : `/${String(t.getUTCFullYear()).slice(2)}`}` : '–';
   const weekend = ok && kind !== 'week' && (t.getUTCDay() === 0 || t.getUTCDay() === 6);
-  const top = seed ? seedLabel : isToday ? tr("📍 วันนี้") : kind === 'week' ? 'สัปดาห์' : (ok ? weekdaysMin()[t.getUTCDay()] : '');
+  const top = seed ? seedLabel : isToday ? tr("วันนี้") : kind === 'week' ? 'สัปดาห์' : (ok ? weekdaysMin()[t.getUTCDay()] : '');
   return { top, bot: seed && seedBot ? seedBot : dm, isToday, weekend };
 }
 

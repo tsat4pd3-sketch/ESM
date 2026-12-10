@@ -19,6 +19,7 @@ import { lineChainIds } from '../../utils/lineHierarchy';
 import useIsMobile from '../../utils/useIsMobile';
 import { tr as trI18n } from '../../utils/i18n';
 import { STAFF_TEXT, STAFF_TONE, useAutoPage, useShiftOfEmp } from './shared';
+import Icon from '../../components/Icon';
 
 const FIT_DOT = { ok: 'var(--green)', gap: 'var(--amber)', noreq: STATUS_COLOR.none };
 const MARKER_MAX = 3;   // คนต่อจุดเกินนี้ = ยุบเป็น +N (ดูครบใน modal)
@@ -139,7 +140,7 @@ export function LineLayoutView({ board, depts, lines, attendance, maps, tv, stat
   const legend = (
     <span style={{ display: 'flex', gap: 12, fontSize: 12, flexWrap: 'wrap' }}>
       {Object.entries(SHIFT_META).map(([k, m]) => <span key={k} style={{ color: m.color, fontWeight: 700 }}>● {trI18n(m.label)}</span>)}
-      <span style={{ color: 'var(--muted)' }}>{trI18n("จาง = ลา/ขาด · ✳ = ย้ายมาวันนี้ · ↗ = วันนี้ไปจุดอื่น · วงประ + สีกะ = ขาดคนประจำกะนั้น")}</span>
+      <span style={{ color: 'var(--muted)' }}>{trI18n("จาง = ลา/ขาด · = ย้ายมาวันนี้ · ↗ = วันนี้ไปจุดอื่น · วงประ + สีกะ = ขาดคนประจำกะนั้น")}</span>
       {!tv && <span style={{ color: 'var(--muted)' }}>
         {trI18n("จุดมุมหมุด = ทักษะ")}: <b style={{ color: FIT_DOT.ok }}>●</b> {trI18n("ผ่าน")} · <b style={{ color: FIT_DOT.gap }}>●</b> {trI18n("ไม่ถึง")} · <b style={{ color: FIT_DOT.noreq }}>●</b> {trI18n("จุดยังไม่ตั้งทักษะ · กดหมุด = รายละเอียด")}
       </span>}
@@ -162,8 +163,8 @@ export function LineLayoutView({ board, depts, lines, attendance, maps, tv, stat
         {tv && legend}
       </FilterBar>
       {err && <div style={{ fontSize: 12, color: 'var(--red)' }}>⚠️ {err}</div>}
-      {autoLayout && <div style={{ fontSize: 12, color: 'var(--blue)' }}>ℹ️ {trI18n('แสดงผัง')} <b>{autoLayout.line_name}</b>{layouts.length > 1 ? ` ${trI18n('(ผังแรกจาก')} ${layouts.length} ${trI18n('ผังในขอบเขตนี้ — เลือกไลน์จากช่องด้านบนเพื่อดูผังอื่น)')}` : ''}</div>}
-      {viaParent && layout && <div style={{ fontSize: 12, color: 'var(--blue)' }}>ℹ️ {trI18n('ไลน์')} <b>{lline}</b> {trI18n('ไม่มีรูปผังของตัวเอง — แสดงผังของไลน์แม่')} <b>{viaParent}</b> {trI18n('(จุดงานของไลน์ลูกอยู่บนผังนี้)')}</div>}
+      {autoLayout && <div style={{ fontSize: 12, color: 'var(--blue)' }}><Icon glyph="ℹ️" size="1em" /> {trI18n('แสดงผัง')} <b>{autoLayout.line_name}</b>{layouts.length > 1 ? ` ${trI18n('(ผังแรกจาก')} ${layouts.length} ${trI18n('ผังในขอบเขตนี้ — เลือกไลน์จากช่องด้านบนเพื่อดูผังอื่น)')}` : ''}</div>}
+      {viaParent && layout && <div style={{ fontSize: 12, color: 'var(--blue)' }}><Icon glyph="ℹ️" size="1em" /> {trI18n('ไลน์')} <b>{lline}</b> {trI18n('ไม่มีรูปผังของตัวเอง — แสดงผังของไลน์แม่')} <b>{viaParent}</b> {trI18n('(จุดงานของไลน์ลูกอยู่บนผังนี้)')}</div>}
       {llineMissing ? (
         <div className="card" style={{ padding: 24, color: 'var(--amber)' }}>
           ⚠️ {trI18n('ไลน์')} <b>{lline}</b> {trI18n('ยังไม่มีรูปผังในส่วนงานนี้ — อัพโหลดที่ /line-setup หรือเลือกผังอื่นจากช่องด้านบน')}
@@ -344,7 +345,7 @@ function StationModal({ x, lineName, skills, fit, onClose }) {
                         <b style={{ fontSize: 13 }}>{p.emp.name}</b>
                         {p.emp.employee_id_code && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{p.emp.employee_id_code}</span>}
                         <span style={{ fontSize: 12, fontWeight: 700, color: am.color }}>{trI18n(am.label)}</span>
-                        {p.temp && <span style={{ fontSize: 12, color: 'var(--blue)' }}>{trI18n('✳ ย้ายมาวันนี้')}</span>}
+                        {p.temp && <span style={{ fontSize: 12, color: 'var(--blue)' }}>{trI18n('ย้ายมาวันนี้')}</span>}
                         {p.away && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('↗ วันนี้ไปยืนจุดอื่น')}</span>}
                       </div>
                       {pf ? (
@@ -397,7 +398,7 @@ function SkillGapTable({ gaps, defs }) {
         <tbody>
           {gaps.map(g => (
             <tr key={`${g.emp.id}-${g.station.id}`}>
-              <td style={{ ...td, fontWeight: 700 }}>{g.emp.name}{g.temp && <span title={trI18n('ย้ายมายืนจุดนี้วันนี้ (จุดประจำอยู่ที่อื่น)')} style={{ marginLeft: 6, color: 'var(--blue)' }}>{trI18n('✳ ย้ายมาวันนี้')}</span>}</td>
+              <td style={{ ...td, fontWeight: 700 }}>{g.emp.name}{g.temp && <span title={trI18n('ย้ายมายืนจุดนี้วันนี้ (จุดประจำอยู่ที่อื่น)')} style={{ marginLeft: 6, color: 'var(--blue)' }}>{trI18n('ย้ายมาวันนี้')}</span>}</td>
               <td style={td}>{g.station.station_name || '–'}</td>
               <td style={{ ...td, whiteSpace: 'nowrap', color: shiftMeta(g.shift).color }}>{trI18n(shiftMeta(g.shift).label)}</td>
               <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{g.fit.passed}/{g.fit.total}</td>
@@ -465,7 +466,7 @@ function LayoutMap({ layout, placed, reserve = 12, fit = null, focus = null, onO
                           {emp.image_url ? <img src={emp.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: c }}>{(emp.name || '?').slice(0, 1)}</div>}
                         </div>
-                        {(temp || away) && <span style={{ position: 'absolute', top: 0, right: 0, fontSize: 11, lineHeight: 1, background: 'rgba(0,0,0,.75)', color: '#fff', borderRadius: 'var(--r-md)', padding: '0 2px' }}>{temp ? '✳' : '↗'}</span>}
+                        {(temp || away) && <span style={{ position: 'absolute', top: 0, right: 0, fontSize: 11, lineHeight: 1, background: 'rgba(0,0,0,.75)', color: '#fff', borderRadius: 'var(--r-md)', padding: '0 2px' }}>{temp ? <><Icon glyph="✳" size="1em" /></> : '↗'}</span>}
                         {/* 🎯 จุดทักษะมุมล่างขวา — เฉพาะคนที่ยืนอยู่จริงวันนี้ (คนลา/ไปจุดอื่น ไม่ตัดสิน) */}
                         {fs && <span style={{ position: 'absolute', right: -1, bottom: -1, width: dot, height: dot, borderRadius: '50%', background: FIT_DOT[fs], border: '1.5px solid var(--bg)' }} />}
                       </div>

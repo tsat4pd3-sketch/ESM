@@ -8,6 +8,7 @@ import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import PersonSelect from '../../components/PersonSelect';
 import SectionScopeSelect from '../../components/SectionScopeSelect';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { yearDisplay } from '../../utils/dateFormat';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -42,9 +43,11 @@ function GroupModal({ value, onChange, onSave, onClose, busy, mode }) {
     set('members', [...members, { employee_code: p.employee_code, employee_name: p.name, role: members.length ? 'member' : 'leader' }]);
   };
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 14, fontSize: 17, color: 'var(--text)' }}>{mode === 'add' ? tr('เพิ่มทีม KYT') : tr('แก้ไขทีม KYT')}</h3>
+    <Modal title={mode === 'add' ? tr('เพิ่มทีม KYT') : tr('แก้ไขทีม KYT')} width={620} busy={busy} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={lab}>{tr('แผนก')} *</label>
@@ -85,12 +88,7 @@ function GroupModal({ value, onChange, onSave, onClose, busy, mode }) {
             <input style={inp} value={value.remark} onChange={e => set('remark', e.target.value)} />
           </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -191,12 +189,12 @@ export default function useGroupSetting({ year, yearPick, canEdit, data, q, relo
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {yearPick}
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('ทีม')}`}</span>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด 📥 คัดลอกทีมจากปีที่แล้ว')}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด คัดลอกทีมจากปีที่แล้ว')}</span>
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ตั้งทีม KYT (สิทธิ์ "act_kyt:manage")')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={shown} ctx={ctx} selected={pick} onSelect={setPick} onOpen={(g) => canEdit && openEdit(g)}
-        empty={!data ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีม KYT ของปีนี้ — กด ➕ เพิ่มทีม หรือคัดลอกจากปีที่แล้ว' : 'ยังไม่มีทีม KYT ของปีนี้')} />
+        empty={!data ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีม KYT ของปีนี้ — กด เพิ่มทีม หรือคัดลอกจากปีที่แล้ว' : 'ยังไม่มีทีม KYT ของปีนี้')} />
       {form && (
         <GroupModal mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: next }))} onSave={save} onClose={() => setForm(null)} />

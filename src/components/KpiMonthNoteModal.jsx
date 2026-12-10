@@ -17,6 +17,7 @@ import { DeleteButton } from './IconButton';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 export const NOTE_KINDS = [
   { key: 'remark', icon: '💬', label: 'Remark',  hint: 'เกิดอะไรขึ้นเดือนนี้' },
   { key: 'action', icon: '🛠', label: 'Action',  hint: 'ทำอะไรไปแล้ว / จะทำอะไร' },
@@ -80,7 +81,7 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
       <div style={box} onClick={e => e.stopPropagation()}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{icon} {title} · {monthText}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}><Icon glyph={icon} size="1em" /> {title} · {monthText}</div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ค่าเดือนนี้')} {valueText || '—'} {tr('· หมายเหตุ')} {notes.length} {tr('รายการ · ขอบเขต')} {ctx.scopeText}</div>
           </div>
           <button onClick={onClose} style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 18, color: 'var(--muted)' }} title={tr('ปิด')}>✕</button>
@@ -95,7 +96,7 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
             const m = noteKindMeta(n.kind);
             return (
               <div key={n.id} style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', borderLeft: `3px solid ${n.kind === 'action' ? '#f59e0b' : n.kind === 'note' ? '#38bdf8' : '#a78bfa'}` }}>
-                <div style={{ fontSize: 16, lineHeight: 1 }} title={tr(m.label)}>{m.icon}</div>
+                <div style={{ fontSize: 16, lineHeight: 1 }} title={tr(m.label)}><Icon glyph={m.icon} size="1em" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{n.text}</div>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr(m.label)} · {n.created_by_name || tr("ไม่ระบุผู้บันทึก")} · {fmtWhen(n.created_at)}</div>
@@ -116,7 +117,7 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {NOTE_KINDS.map(k => (
                 <button key={k.key} onClick={() => setKind(k.key)} title={tr(k.hint)}
-                  style={chip(kind === k.key, k.key === 'action' ? '#f59e0b' : k.key === 'note' ? '#38bdf8' : '#a78bfa')}>{k.icon} {tr(k.label)}</button>
+                  style={chip(kind === k.key, k.key === 'action' ? '#f59e0b' : k.key === 'note' ? '#38bdf8' : '#a78bfa')}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}</button>
               ))}
             </div>
             <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={noteKindMeta(kind).hint}

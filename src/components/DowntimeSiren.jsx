@@ -15,7 +15,8 @@ import { teamKeyOf, deptNameOf } from '../utils/mtnTeams'
 import useIsMobile from '../utils/useIsMobile';
 
 import { tr } from '../utils/i18n';
-import { publishSirenCount } from '../utils/sirenBus';   // 💬 แชท AskBot บนมือถือบังแถบนี้ ⇒ ประกาศจำนวนให้หัวกล่องแชทเขียนแทน (19/11)
+import { publishSirenCount } from '../utils/sirenBus';
+import Icon from './Icon';   // 💬 แชท AskBot บนมือถือบังแถบนี้ ⇒ ประกาศจำนวนให้หัวกล่องแชทเขียนแทน (19/11)
 /* เสียง+แถบเตือน downtime บนเว็บ — แยกตามหน้า (คำสั่ง user 2026-07-14):
      mode='call_mtn'   → ดังหน้า Maintenance (มีคนกดปุ่ม "เรียกช่าง")
      mode='open_15min' → ดังหน้า Production  (เครื่องเปิดค้างเกินเกณฑ์นาที · scanner mark open_alerted_at)
@@ -73,7 +74,7 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
     const m = META[mode === 'call_mtn' ? 'call' : mode === 'open_15min' ? 'open' : kindOf(d)]
     if (m !== META.call) return m
     const ct = teamKeyOf(d?.call_mtn_team)
-    return { ...m, label: ct ? `📞 ${tr("เรียก")} ${deptNameOf(ct)} ${tr("เข้าหน้างาน")}` : '📞 เรียกช่าง MTN เข้าหน้างาน (ไม่ระบุทีม)' }
+    return { ...m, label: ct ? `${tr("เรียก")} ${deptNameOf(ct)} ${tr("เข้าหน้างาน")}` : 'เรียกช่าง MTN เข้าหน้างาน (ไม่ระบุทีม)' }
   }
 
   const fetchAlerts = useCallback(async () => {
@@ -205,7 +206,7 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
         return (
         /* 📱 `andon-bar` — เหตุผลเดียวกับ StoreCallSiren (index.css · มือถือเท่านั้น) */
         <div key={a.id} className="dt-alarm-blink andon-bar" style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(20,10,10,0.96)', border: `2px solid ${m.color}`, borderRadius: 'var(--r-lg)', padding: '10px 14px', boxShadow: 'var(--shadow-float)' }}>
-          <span style={{ fontSize: 22 }}>{m.icon}</span>
+          <span style={{ fontSize: 22 }}><Icon glyph={m.icon} size="1em" /></span>
           <div className="andon-bar-msg" style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{tr(m.label)}</div>
             <div style={{ fontSize: 12, color: '#f0c9c2' }}>

@@ -6,6 +6,7 @@ import { mailsMissingFiles } from '../utils/mailInbox';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ─── 📬 ไฟล์จากเมลรอนำเข้า (2026-09-30) ─────────────────────────────────────
    แถวในคิว `demand_mail_inbox` (DR) เกิดจากสคริปต์ Outlook บนเครื่อง user
    (tools/outlook-mail-ingest) → Edge Function `ingest-demand-mail`
@@ -155,7 +156,7 @@ export default function DemandMailInbox({ refreshKey, onOpen, fullName }) {
             }}
               style={{ fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                 background: 'var(--accent)', color: 'var(--accent-ink)', border: '1px solid var(--accent)' }}>
-              {busy === r.id ? tr("กำลังเปิด…") : tr("📥 เปิดเพื่อนำเข้า")}
+              {busy === r.id ? tr("กำลังเปิด…") : <><Icon glyph="📥" size="1em" /> {tr("เปิดเพื่อนำเข้า")}</>}
             </button>
             <button type="button" onClick={() => skip(r)}
               style={{ fontSize: 12, padding: '6px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',

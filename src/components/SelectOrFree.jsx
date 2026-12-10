@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { tr } from '../utils/i18n';
 export default function SelectOrFree({
   value = '', onChange, options = [], disabled, readOnly,
-  placeholder = '— เลือก —', freeLabel = '✏️ ระบุเอง…', freePlaceholder = 'ระบุเอง',
+  placeholder = '— เลือก —', freeLabel = 'ระบุเอง…', freePlaceholder = 'ระบุเอง',
   allowFree = true, style, selectStyle, inputStyle, compact = false,
 }) {
   const [free, setFree] = useState(false);

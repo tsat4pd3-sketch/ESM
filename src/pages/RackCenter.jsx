@@ -288,7 +288,7 @@ export default function RackCenter() {
         form.note.trim() ? `📝 ${form.note.trim()}` : '',
       ],
     });
-    toast.success(tr("🔔 เรียกภาชนะแล้ว — รอ Rack Center เตรียม"));
+    toast.success(tr("เรียกภาชนะแล้ว — รอ Rack Center เตรียม"));
     setShowForm(false);
     setForm(EMPTY_FORM);
     load();
@@ -324,7 +324,7 @@ export default function RackCenter() {
     load();
   };
 
-  const ACTION_LABEL = { requested: '🔧 เริ่มเตรียม', preparing: '🚚 จัดส่งแล้ว', delivered: '✅ รับแล้ว' };
+  const ACTION_LABEL = { requested: 'เริ่มเตรียม', preparing: 'จัดส่งแล้ว', delivered: '✅ รับแล้ว' };
 
   return (
     <Page>
@@ -363,7 +363,7 @@ export default function RackCenter() {
             ? (scopedNames
               ? `⚠ ${tr("ขอบเขตไม่ชัด — แสดงเฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${reqScoped.hidden + pkgScoped.hidden} ${tr("ใบนอกขอบเขต")}`
               : tr("⚠ ตัดขอบเขตไม่ได้ — แสดงทั้งโรงงาน"))
-            : `🔭 ${tr("เฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${reqScoped.hidden} ${tr("ใบเรียกภาชนะ")}${pkgScoped.hidden ? ` + ${pkgScoped.hidden} ${tr("ใบเบิก")} packaging` : ''} ${tr("นอกขอบเขต")}`}
+            : `${tr("เฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${reqScoped.hidden} ${tr("ใบเรียกภาชนะ")}${pkgScoped.hidden ? ` + ${pkgScoped.hidden} ${tr("ใบเบิก")} packaging` : ''} ${tr("นอกขอบเขต")}`}
         </div>
       )}
 
@@ -551,7 +551,7 @@ export default function RackCenter() {
                 {r.note && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{r.note}</div>}
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
                   {r.requested_by || '-'} · {timeAgo(r.requested_at)}
-                  {r.delivered_by ? ` · 🚚 ${r.delivered_by}` : ''}{r.received_by ? ` · ✅ ${r.received_by}` : ''}
+                  {r.delivered_by ? ` · ${r.delivered_by}` : ''}{r.received_by ? ` · ✅ ${r.received_by}` : ''}
                 </div>
                 <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                   {canOperate && r.status !== 'received' && (

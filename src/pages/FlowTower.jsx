@@ -20,6 +20,7 @@ import { useWorkDate } from '../utils/useWorkDate';   // 📅 บอร์ดเ
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 /* ══ 🔗 Flow Control Tower — สายธารของ "ความต้องการ" ตั้งแต่ลูกค้าถึงวัตถุดิบ ═══════════
    ตอบคำถามเดียว: **ความต้องการของลูกค้าไหลย้อนกลับไปถึงต้นน้ำครบหรือยัง ตันตรงไหน**
@@ -277,7 +278,7 @@ export default function FlowTower() {
           </span>
         ) : usedDivs.map(dv => (
           <span key={dv.code} style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 'var(--r-pill)', color: dv.color, background: `${tint(dv.color, 'dim')}`, border: `1px solid ${tint(dv.color, 'line')}` }}>
-            {dv.icon} {tr(dv.name)}
+            <Icon glyph={dv.icon} size="1em" /> {tr(dv.name)}
           </span>
         ))}
         <button onClick={() => navigate('/org-setup')} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}>
@@ -306,7 +307,7 @@ export default function FlowTower() {
                     cursor: s.to ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 4,
                     opacity: 1,
                   }}>
-                  <div style={{ fontSize: 20, lineHeight: 1 }}>{s.icon}</div>
+                  <div style={{ fontSize: 20, lineHeight: 1 }}><Icon glyph={s.icon} size="1em" /></div>
                   <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, minHeight: 30 }}>{tr(s.name)}</div>
                   {s.lines.map(([a, b], j) => (
                     <div key={j}>
@@ -365,7 +366,7 @@ export default function FlowTower() {
                         <td style={{ padding: '7px 12px', maxWidth: 340 }}><MatLabel mat={b.mat_no} name={b.part_name} /></td>
                         <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 800, color: 'var(--red)' }}>{fmt(b.pending_qty)}</td>
                         <td style={{ padding: '7px 12px', fontSize: 11, color: 'var(--muted)' }}>
-                          {b.demand_kind === 'purchase' ? tr("🚛 สั่งซื้อ") : `🔨 ${tr("ผลิตเอง")}${b.maker_line ? ` · ${b.maker_line}` : ''}`}
+                          {b.demand_kind === 'purchase' ? <><Icon glyph="🚛" size="1em" /> {tr("สั่งซื้อ")}</> : `${tr("ผลิตเอง")}${b.maker_line ? ` · ${b.maker_line}` : ''}`}
                         </td>
                         <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 700 }}>{b.suggested_lot ? fmt(b.suggested_lot) : '—'}</td>
                         <td style={{ padding: '7px 12px' }}>

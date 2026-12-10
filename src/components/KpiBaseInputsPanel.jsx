@@ -19,6 +19,7 @@ import KpiCsatImportModal from './KpiCsatImportModal';   // 🤝 24/11 ไฟล
 
 import { tr, dateLocale } from '../utils/i18n';
 import { monthsShort } from '../utils/dateFormat';
+import Icon from './Icon';
 const fmt = (v) => (v == null ? '' : Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 2 }));
 
 function Cell({ value, auto, disabled, onCommit }) {
@@ -66,12 +67,33 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
     return () => { alive = false; };
   }, [year, rows.length]);
   const CSAT_KEYS = new Set(['csat_q_actual', 'csat_q_total', 'csat_d_actual', 'csat_d_total']);
+  /* 🔗 08/12 (user: "100P มันจะมีอยู่ใน kpi ค่าต้อง single source") — มีโปรเจค 100P & CR ของปีนี้ ⇒ `cost_100p` ระดับ ทั้งโรงงาน
+     = ค่าที่ trigger `act01_kpi_rollup` รวมจากหน้า 100P ให้ (100P + CR ภายใน + CR PUR · เฉพาะเดือนที่มียอดขาย) ⇒ อ่านอย่างเดียว
+     ค่าของหน่วย (ส่วนงาน/แผนก) ยังกรอกที่นี่ตามเดิม · อ่านไม่ได้ = ไม่ล็อก (ไม่บล็อกคนกลาง) แต่เขียนบอก */
+  const [p100N, setP100N] = useState(0);
+  const [p100Fail, setP100Fail] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const r = await supabase.from('act01_project').select('id', { count: 'exact', head: true }).eq('year', year);
+      if (!alive) return;
+      setP100Fail(!!r.error); setP100N(r.error ? 0 : (r.count || 0));
+    })();
+    return () => { alive = false; };
+  }, [year, rows.length]);
+  /** ตัวแปรที่ล็อก → เหตุผล (tooltip) · `sk` = ขอบเขตของช่อง — 100P ล็อกเฉพาะช่องทั้งโรงงาน */
+  const lockOf = (sk, key) => {
+    if (csatN > 0 && CSAT_KEYS.has(key)) return tr('รวมจากคะแนนรายลูกค้า (นำเข้าไฟล์ V5) — แก้ที่ไฟล์แล้วนำเข้าใหม่');
+    if (p100N > 0 && key === 'cost_100p' && sk === PLANT_BASE_KEY) return tr('รวมจากหน้า 100P & CR (ยอดลด 100P + CR ภายใน + CR PUR · เฉพาะเดือนที่มียอดขาย) — แก้ที่หน้า 100P');
+    return '';
+  };
   const mySk = baseScopeKeyOf(scope);
   const label = plant ? tr("ทั้งโรงงาน") : org.labelOf(scope.kind, scope.value);
   const [busy, setBusy] = useState('');
 
   const save = async (varKey, sk, month, raw) => {
     if (!canManage) { toast.error(blockText || tr("ไม่มีสิทธิ์กรอกตัวเลขฐานของขอบเขตนี้")); return; }
+    if (lockOf(sk, varKey)) { toast.error(`${lockOf(sk, varKey)}`); return; }
     const value = raw === '' ? null : Number(raw);
     if (raw !== '' && !Number.isFinite(value)) { toast.error(tr("กรอกเป็นตัวเลขเท่านั้น")); return; }
     const existing = base.row(sk, varKey, month);
@@ -104,6 +126,8 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
         fail++; continue;
       }
       const sk = lvl === 'plant' ? PLANT_BASE_KEY : mySk;
+      /* 🔒 ค่าที่ระบบรวมจากแหล่งอื่น (CSAT · 100P) ห้ามนำเข้าทับ — ข้ามแล้วบอก */
+      if (lockOf(sk, varKey)) { toast.error(`${tr('ข้าม')} ${varKey}: ${lockOf(sk, varKey)}`); continue; }
       const cols = lvl === 'plant' ? { scope_kind: 'plant', scope_value: '' } : baseScopeColumns(scope);
       for (const [m, value] of Object.entries(byMonth)) {
         const month = Number(m);
@@ -149,7 +173,7 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
   const th = { ...td, fontSize: 11, color: 'var(--muted)', fontWeight: 700, textAlign: 'center' };
   const nameTd = { ...td, textAlign: 'left', whiteSpace: 'normal', minWidth: 200, fontSize: 12 };
 
-  const block = (title, vars, sk, editable, hint, lockedKeys = null) => (
+  const block = (title, vars, sk, editable, hint) => (
     <div style={{ marginTop: 8 }}>
       <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {title}
@@ -163,10 +187,10 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
               <tr key={v.key}>
                 {/* 📐 25/11: แถวสูงเท่ากัน — "ใช้ในสูตร" และเหตุที่ล็อก ไปอยู่ tooltip ของชื่อตัวแปร (ⓘ/🔒 บอกว่ามีอะไรให้ hover) */}
                 <td style={{ ...nameTd, whiteSpace: 'nowrap', overflow: 'clip', textOverflow: 'ellipsis', maxWidth: 320 }}
-                  title={[formulasUsingVar(v.key).length ? `${tr('ใช้ในสูตร:')} ${formulasUsingVar(v.key).join(' · ')}` : '', lockedKeys?.has(v.key) ? `🔒 ${tr('รวมจากคะแนนรายลูกค้า (นำเข้าไฟล์ V5) — แก้ที่ไฟล์แล้วนำเข้าใหม่')}` : ''].filter(Boolean).join('\n') || undefined}>
+                  title={[formulasUsingVar(v.key).length ? `${tr('ใช้ในสูตร:')} ${formulasUsingVar(v.key).join(' · ')}` : '', lockOf(sk, v.key) ? `${lockOf(sk, v.key)}` : ''].filter(Boolean).join('\n') || undefined}>
                   <b>{tr(v.label)}</b> <span style={{ color: 'var(--muted)', fontSize: 11 }}>({v.unit})</span>
                   {formulasUsingVar(v.key).length > 0 && <span style={{ marginLeft: 4, fontSize: 11, color: 'var(--muted)' }}>ⓘ</span>}
-                  {lockedKeys?.has(v.key) && <span style={{ marginLeft: 4, fontSize: 11, color: 'var(--blue)' }}>🔒</span>}
+                  {!!lockOf(sk, v.key) && <span style={{ marginLeft: 4, fontSize: 11, color: 'var(--blue)' }}><Icon glyph="🔒" size="1em" /></span>}
                 </td>
                 {monthsShort().map((_, i) => {
                   const r = base.row(sk, v.key, i + 1);
@@ -175,7 +199,7 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
                   const autoV = r ? null : (base.src && base.src(sk, v.key, i + 1) === 'auto' ? base.get(sk, v.key, i + 1) : null);
                   return (
                     <td key={i} style={{ ...td, opacity: busy === k ? 0.5 : 1 }}>
-                      <Cell value={val} auto={autoV} disabled={!editable || !!lockedKeys?.has(v.key)} onCommit={raw => save(v.key, sk, i + 1, raw)} />
+                      <Cell value={val} auto={autoV} disabled={!editable || !!lockOf(sk, v.key)} onCommit={raw => save(v.key, sk, i + 1, raw)} />
                     </td>
                   );
                 })}
@@ -209,21 +233,21 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
       </summary>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 6 }}>
         <InfoMore id="kpi-base-howto" size={11.5} label={tr('ตัวเลขฐานใช้ยังไง')} style={{ flex: 1, minWidth: 280 }}>
-          KPI {tr("ที่ตั้ง \"ที่มาของตัวเลข = 🧮 คำนวณจากตัวเลขฐาน\" (ปุ่ม ✏️ ของแถว) จะไม่ต้องกรอก % เอง — ระบบเอายอดเงินของหน่วย ÷ ยอดขายกลางของโรงงานให้ทุกเดือน · ช่องว่าง = ยังไม่มีตัวเลข (ไม่ใช่ 0) · เดือนที่ขาดตัวแปรใดตัวแปรหนึ่ง แถว KPI จะเขียนบอกว่าขาดอะไร")} ·
+          KPI {tr("ที่ตั้ง \"ที่มาของตัวเลข = คำนวณจากตัวเลขฐาน\" (ปุ่ม ของแถว) จะไม่ต้องกรอก % เอง — ระบบเอายอดเงินของหน่วย ÷ ยอดขายกลางของโรงงานให้ทุกเดือน · ช่องว่าง = ยังไม่มีตัวเลข (ไม่ใช่ 0) · เดือนที่ขาดตัวแปรใดตัวแปรหนึ่ง แถว KPI จะเขียนบอกว่าขาดอะไร")} ·
           <b>≈ {tr("จาง = กำลังคนจากทะเบียนพนักงาน")}</b> ({tr("ยังไม่มีใครกรอก · ทะเบียนอาจไม่ครบ กรอกทับได้")})
         </InfoMore>
       </div>
       {csatOpen && <KpiCsatImportModal year={year} onSave={saveCsat} onClose={() => setCsatOpen(false)} />}
+      {p100Fail && plant && <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--amber)' }}>⚠ {tr('อ่านโปรเจค 100P & CR ไม่ได้ — ช่อง 100P + CR ทั้งโรงงานเปิดกรอกมือไว้ก่อน (ปกติระบบรวมจากหน้า 100P ให้)')}</div>}
       {csatFail && <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--amber)' }}>⚠ {tr('อ่านคะแนนรายลูกค้า (kpi_csat_scores) ไม่ได้ — ช่อง csat_* เปิดกรอกมือไว้ก่อน')}</div>}
       {importing && (
         <KpiBaseImportModal year={year} unitLabel={label} unitSk={mySk} base={base} canPlant={plant && canManage} canUnit={canManage}
           onSave={saveMany} onClose={() => setImporting(false)} />
       )}
-      {block(tr("🏭 ค่ากลางทั้งโรงงาน — คนกลางกรอกครั้งเดียว ทุกหน่วยใช้ตัวเดียวกัน"), BASE_VARS_BY_LEVEL.plant, PLANT_BASE_KEY, plant && canManage,
+      {block(tr("ค่ากลางทั้งโรงงาน — คนกลางกรอกครั้งเดียว ทุกหน่วยใช้ตัวเดียวกัน"), BASE_VARS_BY_LEVEL.plant, PLANT_BASE_KEY, plant && canManage,
         plant ? (canManage ? '' : (blockText || tr("ดูได้อย่างเดียว — ต้องมีสิทธิ์ kpi:manage + ใบผ่านทั้งโรงงาน")))
-          : <span>{tr('อ่านอย่างเดียวที่นี่ — กรอกที่ขอบเขต')} <b style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={onGoPlant}>{tr('ทั้งโรงงาน')}</b></span>,
-        csatN > 0 ? CSAT_KEYS : null)}
-      {block(plant ? tr("🏢 ยอดรวมทั้งโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน)") : `🏢 ${tr("ยอดเงินของ")} ${label} (${tr("กรอกยอดเงินอย่างเดียว ระบบหารให้")})`,
+          : <span>{tr('อ่านอย่างเดียวที่นี่ — กรอกที่ขอบเขต')} <b style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={onGoPlant}>{tr('ทั้งโรงงาน')}</b></span>)}
+      {block(plant ? tr("ยอดรวมทั้งโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน)") : `${tr("ยอดเงินของ")} ${label} (${tr("กรอกยอดเงินอย่างเดียว ระบบหารให้")})`,
         BASE_VARS_BY_LEVEL.unit, mySk, canManage, canManage ? '' : (blockText || tr("ดูได้อย่างเดียว")))}
     </details>
   );
