@@ -278,6 +278,24 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ยังไม่มีด่านใน `regressionGuards` ที่อ่านหน้านี้ แต่ลง `SPLIT_PAGES` แล้ว ⇒ ด่านใหม่ใช้ `readSrc` อ่านทั้งชุด · colorBaseline แตกเป็นรายไฟล์
 
+### `/add-user` → `src/pages/AddUser.jsx` + `src/pages/addUser/` (แตกไฟล์ใหญ่ 10/12)
+
+หน้าเป็นคอมโพเนนต์เดียว state ร่วมกันเยอะ ⇒ **ไม่แตกเป็นคอมโพเนนต์ลูก** · state · ตัวโหลด · ฟังก์ชันบันทึก/ลบ/ผูกตัวตน · แถบกรอง ยังอยู่ไฟล์เดิม
+ส่วนหน้าจอย้ายเป็น **ฟังก์ชัน `renderX({ …ค่าที่ใช้ })` เรียกตรงตำแหน่งเดิม** (ไม่ใช่ `<X/>`) ⇒ โครง React/state เหมือนเดิมทุกชั้น
+🔴 **ฟังก์ชัน `render*` ห้ามเรียก hook** (เป็นฟังก์ชันธรรมดา ไม่ใช่คอมโพเนนต์ · ด่าน lint `rules-of-hooks` จับ) · ใช้ค่าใหม่ใน JSX = เติมชื่อใน `{ … }` ทั้งที่เรียกและที่รับ
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ฟอร์มเพิ่ม/แก้ผู้ใช้ (Modal) | `src/pages/addUser/UserModal.jsx` (`renderUserModal`) |
+| ตารางผู้ใช้ + แถบ "ตารางถูกกรองด้วยเรื่อง…" | `src/pages/addUser/UserTable.jsx` (`renderUserTable` `renderTableIssueBanner`) |
+| 🪪 worklist ตัวตนบัญชี × ฐานพนักงาน | `src/pages/addUser/IdentityQueue.jsx` (`renderIdentityQueue`) |
+| 🩺 แถบสรุปงานค้าง | `src/pages/addUser/IssueSummary.jsx` (`renderIssueSummary`) |
+| 📋 คิวทบทวนสิทธิ์ | `src/pages/addUser/ScopeReviewQueue.jsx` (`renderScopeReview`) |
+| 📚 ตารางอ้างอิงชุดสิทธิ์ | `src/pages/addUser/RoleReference.jsx` (`renderRoleReference`) |
+| — | `src/pages/addUser/shared.jsx` (`ROLES` `ROLE_GROUPS` `RoleOptGroups` `REF_LABEL` `emptyForm` `TEAM_DESC` `labelSt` `isMtnTeamRole` `DEPT_ADMIN_ELIGIBLE` `posOpts` `nzThai`) |
+
+- ด่านที่อ่านหน้านี้ (6 จุดใน `regressionGuards`) อ่านรวมทั้งชุดผ่าน `readSrc('src/pages/AddUser.jsx')` · ลง `SPLIT_PAGES` แล้ว
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน
