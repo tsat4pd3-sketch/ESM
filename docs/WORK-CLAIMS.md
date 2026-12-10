@@ -22,6 +22,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
+- หลัก · เริ่ม 2026-12-10 · 🚨 **ปุ่มอัพโหลด e-SMART หายจากจอ Delivery** (หน้างานแจ้งเช้านี้) — `/customer-demand` อยู่ในหมวด outbound ที่เพิ่งเข้า `STD_LAYOUT_GROUPS` (09/12) ⇒ `iconOnly` ทำให้ปุ่ม "นำเข้า e-SMART" เหลือ 📥 เปล่าๆ ไม่มีข้อความ · แตะ: `src/pages/CustomerDemand.jsx` เท่านั้น (ไม่แตะ `PageHeader.jsx`/`Page.jsx`/มาตรฐาน Tool Bar) · ไม่มี migration
+
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-10 · **AskBot 10 คำถามที่ตอบไม่ได้** (ขั้นต่ำ 3 ชนิด · สถานการณ์วันนี้ · เมนู · ต่อคำถามเดิม "ของเมื่อวาน" · ค้นปัญหา downtime) + scheduled task ร่างเครื่องมือจาก `askbot_unanswered` · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` `src/components/AskBot.jsx` `supabase/functions/askbot-ai/` `docs/modules/askbot.md` · ไม่มี migration
 - smf01 · เริ่ม 2026-12-10 07:45 · **Store Usage Receiving ส่วนเสริม: แจ้งผู้จองในแอปเมื่อสโตร์ปรับ/ตัดจำนวน + export ยอดรวมสั่งซื้อ** · แตะ: `src/pages/storeUsage/confirm.jsx` `src/pages/StoreUsage.jsx` `docs/modules/store-usage.md` · migration MAIN ใหม่ (`su_confirm_booking` แจ้งเตือน · `notification_rules` · `doc_forms` แถวใหม่)
