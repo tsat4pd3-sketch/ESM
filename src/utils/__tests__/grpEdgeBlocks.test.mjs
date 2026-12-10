@@ -28,13 +28,16 @@ const cut = (s, head) => {
   return b < 0 ? null : s.slice(a, b + end.length);
 };
 const SCANS = ['daily-4m-summary', 'downtime-open-scan', 'downtime-qa-hold-scan', 'kanban-round-scan', 'mtn-daily-summary', 'mtn-pr-weekly',
-  'pm-daily-scan', 'pm-plan-reminder', 'qa-fme-scan', 'shipping-phase-scan', 'store-daily-scan'];
+  'pm-daily-scan', 'pm-plan-reminder', 'qa-fme-scan', 'shipping-phase-scan', 'store-daily-scan', 'sync-station-output'];
+// ตัวรับข้อมูลเข้า: บล็อกเดียวกัน แต่ไม่วนทุกโรงงาน — รันใต้ "โรงงานของต้นทาง" (grpAls.run) · เทสข้างล่าง
+const INGESTS = ['ingest-energy', 'ingest-demand-mail'];
+const SCAN_BLOCK_FILES = [...SCANS, ...INGESTS];
 const SENDERS = ['send-notification', 'send-mtn-notification', 'send-store-notification', 'send-cqi15-notification', 'send-event-notification'];
 
 test('grp-edge: บล็อกงานสแกนเหมือนกันทุกไฟล์ + handler ถูกครอบ', () => {
-  const blocks = SCANS.map((f) => cut(src(f), SCAN_HEAD));
-  blocks.forEach((b, i) => assert.ok(b, `${SCANS[i]} ไม่มีบล็อก grpScan`));
-  blocks.forEach((b, i) => assert.equal(b, blocks[0], `${SCANS[i]} บล็อกไม่ตรงกับ ${SCANS[0]} — แก้ทุกสำเนาพร้อมกัน`));
+  const blocks = SCAN_BLOCK_FILES.map((f) => cut(src(f), SCAN_HEAD));
+  blocks.forEach((b, i) => assert.ok(b, `${SCAN_BLOCK_FILES[i]} ไม่มีบล็อก grpScan`));
+  blocks.forEach((b, i) => assert.equal(b, blocks[0], `${SCAN_BLOCK_FILES[i]} บล็อกไม่ตรงกับ ${SCANS[0]} — แก้ทุกสำเนาพร้อมกัน`));
   for (const f of SCANS) assert.match(src(f), /\nDeno\.serve\(grpScan\(async \(/, `${f} ต้องครอบ handler ด้วย grpScan`);
 });
 
@@ -63,7 +66,7 @@ test('grp-edge: GRP_PLANT_CONFLICT ⊂ ทะเบียน PLANT_UNIQUE · ups
       if (!regTables.has(t)) continue;
       const hit = PLANT_UNIQUE.some((r) => { const [, tt, , c] = r.split('|'); return tt === t && c.split(',').sort().join() === oc.split(',').sort().join(); });
       if (!hit) continue;
-      assert.ok(SCANS.includes(f) && map[t], `${f}: upsert ${t} on_conflict=${oc} ชี้ unique ที่แปลงเป็นรายโรงงาน — ต้องอยู่ในงานที่มีบล็อก grpScan + GRP_PLANT_CONFLICT`);
+      assert.ok(SCAN_BLOCK_FILES.includes(f) && map[t], `${f}: upsert ${t} on_conflict=${oc} ชี้ unique ที่แปลงเป็นรายโรงงาน — ต้องอยู่ในงานที่มีบล็อก grpScan + GRP_PLANT_CONFLICT`);
     }
   }
 });
@@ -240,4 +243,24 @@ test('grp-edge: GRP_MODE ตัด api.telegram.org ไม่ออกเน็�
   } finally { on.restore(); }
   const off = await loadTgBlock({}, stub);
   try { assert.equal(off.wrapped, stub); } finally { off.restore(); }
+});
+
+test('grp-edge: ingest-energy รันใต้โรงงานของต้นทาง · secret กลางผูกโรงงานเดิม · Supabase ไม่ขอคอลัมน์ plant_node_id', () => {
+  const s = src('ingest-energy');
+  assert.ok(s.includes('    return grpAls!.run(src.plant, () => receive(sb, req, src));\n  }\n  return receive(sb, req, src);'),
+    'ต้องรันส่วนที่เหลือใต้ grpAls.run(src.plant) เมื่อ GRP_MODE');
+  assert.ok(s.includes("select(GRP_MODE ? 'id, is_paused, plant_node_id' : 'id, is_paused')"), 'Supabase (ไม่ตั้ง GRP_MODE) ต้องขอคอลัมน์ชุดเดิม');
+  assert.ok(s.includes("if (GRP_MODE) q = q.eq('plant_node_id', GRP_LEGACY);"), 'secret กลางต้องผูกโรงงานเดิม');
+  const head = s.slice(s.indexOf('Deno.serve('), s.indexOf('const src = await identify'));
+  assert.ok(!head.includes('grpAls!.run('), 'หาต้นทางต้องทำก่อนเข้าโรงงาน (ค้นทุกโรงงาน)');
+});
+
+test('grp-edge: ingest-demand-mail รันใต้โรงงานของ token · demand-mail-file หาแถวด้วยบัตรผู้ใช้ (GRP_MODE) · Supabase ทางเดิม', () => {
+  const m = src('ingest-demand-mail');
+  assert.ok(m.includes("select(GRP_MODE ? 'id, plant_node_id' : 'id')"), 'Supabase ต้องขอคอลัมน์ชุดเดิม');
+  assert.ok(m.includes('    return grpAls!.run(tok.plant_node_id, () => receive(sb, req));\n  }\n  return receive(sb, req);'), 'ต้องรันใต้โรงงานของ token');
+  const f = src('demand-mail-file');
+  assert.ok(f.includes("const rowDb = Deno.env.get('GRP_MODE') === '1'") && f.includes("await rowDb.from('demand_mail_inbox')"),
+    'GRP_MODE ต้องหาแถวด้วยบัตรผู้ใช้ (ไม่งั้นเปิดไฟล์โรงงานอื่นได้ด้วย id)');
+  assert.ok(f.includes(': sb;'), 'ไม่ตั้ง GRP_MODE = service key ตามเดิม');
 });

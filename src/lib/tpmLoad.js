@@ -50,7 +50,7 @@ export async function loadTpmSignals({ now = new Date() } = {}) {
     crit_assessed:    countOf(supabaseDR, 'machine_criticality', q => q.not('assessed_at', 'is', null)),
     mo_whywhy_90d:    countOf(supabaseDR, 'mtn_orders', q => q.not('why_why', 'is', null).gte('report_at', d90)),
     mo_90d:           countOf(supabaseDR, 'mtn_orders', q => q.gte('report_at', d90)),
-    mo_failure_90d:   countOf(supabaseDR, 'mtn_orders', q => q.not('failure_mode', 'is', null).gte('report_at', d90)),
+    mo_failure_90d:   countOf(supabaseDR, 'mtn_orders', q => q.not('failure_mode', 'is', null).neq('failure_mode', 'unknown').gte('report_at', d90)),   // ระบุไม่ได้ ไม่นับ (utils/failureModes.js)
     mo_quality_90d:   countOf(supabaseDR, 'mtn_orders', q => q.eq('quality_related', QA_RELATED).gte('report_at', d90)),
     pm_condition:     countOf(supabaseDR, 'pm_plans', q => q.eq('is_active', true).neq('plan_type', 'time')),
     sensor_machines:  countOf(supabaseDR, 'machine_tag_map', q => q.not('machine_id', 'is', null)),

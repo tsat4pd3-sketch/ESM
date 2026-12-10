@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { PLANT_UNIQUE, isPlantConflict, plantConflictUrl, withPlantConflict } from '../grpPlantUnique.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const SQL = 'inet/migrations/group/20261210c_grp_plant_unique_both.sql';
+const SQLS = ['inet/migrations/group/20261210c_grp_plant_unique_both.sql', 'inet/migrations/group/20261210g_grp_plant_pkey_both.sql'];
 
 test('grp-plant-unique: ทะเบียนเว็บ = VALUES ใน migration (ทุกตัว ไม่ขาดไม่เกิน)', () => {
-  const sql = readFileSync(join(root, SQL), 'utf8');
+  const sql = SQLS.map((f) => readFileSync(join(root, f), 'utf8')).join('\n');
   const fromSql = [...sql.matchAll(/\('(thai_summit_esm|thai_summit_2)', '([a-z0-9_]+)', '([a-z0-9_]+)'\)/g)]
     .map((m) => `${m[1] === 'thai_summit_esm' ? 'main' : 'dr'}|${m[2]}|${m[3]}`).sort();
   const fromJs = PLANT_UNIQUE.map((r) => r.split('|').slice(0, 3).join('|')).sort();
-  assert.deepEqual(fromSql, fromJs, `${SQL} กับ src/utils/grpPlantUnique.js ต้องมีรายการเดียวกัน`);
+  assert.deepEqual(fromSql, fromJs, `${SQLS.join(' + ')} กับ src/utils/grpPlantUnique.js ต้องมีรายการเดียวกัน`);
 });
 
 test('grp-plant-unique: ชื่อตารางไม่ซ้ำข้าม 2 ฐาน (ตัวเติม on_conflict ไม่รู้ว่าคำขอไปฐานไหน)', () => {

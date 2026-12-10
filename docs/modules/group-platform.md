@@ -4,6 +4,20 @@
 > ต่อจาก `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7 (ออกแบบไว้ 20/11 · ตอนนี้ **สั่งลงมือแล้ว เฉพาะบน INET**)
 > ระบบชุดที่ 2 บน INET → `docs/modules/inet-migration.md` · คู่มือขึ้นระบบ → `inet/stack/README.md`
 
+## ▶️ ทำต่อจากตรงนี้ (ส่งต่องาน 10/12/2026 · user ย้ายเครื่อง)
+- **สถานะ:** หลังบ้านขั้น A + B + B+ + B++ เขียนครบ · **ยังไม่รันบน INET สักไฟล์** (user 09/12 "ทำหลังบ้านให้พร้อมก่อน") · งานทั้งหมดอยู่ `main` แล้ว
+  · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `1827f0ef` · sha256 19 ไฟล์ · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
+  · ฝั่ง Supabase เดิม: รันแล้วอย่างเดียวคือ `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` (MAIN · ตรวจผลแล้ว)
+- **คิวถัดไป (เรียงตามที่ตกลง):**
+  1. ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` (ตอนนี้บันทึก token = error เพราะ 10f revoke `set_bot_token`)
+  2. ขั้น C (คีย์ขอบเขตชื่อ→id/CC · §ขั้น C ข้างล่าง)
+  3. ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา
+  4. copy ไฟล์ storage → INET + ตั้ง backup
+  5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · build `esm-functions` ใหม่ + apply `esm-stack.yaml` → ขั้น D นำร่อง
+- **ข้อจำกัดที่ตั้งใจ:** ตารางตั้งค่าแถวเดียว (`id=1`) ไม่แยกโรงงาน — โรงงาน 2 ใช้ค่าของโรงงานเดิม (หมายเหตุหัวไฟล์ `20261210g`)
+- **วิธีทดสอบ:** `node scripts/run-tests.mjs` (ทั้งโปรเจค) · ฐานจำลอง PGlite: copy `inet/migrations/group/tests/test-grp.mjs` ไปโฟลเดอร์ที่มี `@electric-sql/pglite` แล้ว `node test-grp.mjs <repo>/inet/migrations/group` (ล่าสุดผ่าน 144) · ด่าน edge `src/utils/__tests__/grpEdgeBlocks.test.mjs` (17 · บล็อก `GRP_MODE` ทุกฟังก์ชันต้องเหมือนกัน · ไม่ตั้ง env = ไม่มีผล)
+- **กฎที่ยังมีผล:** migration กรุ๊ปห้ามลง Supabase · ห้ามปิด RLS/ต่อฐานด้วย superuser · Supabase เดิมอ่านอย่างเดียวผ่าน MCP (ส่ง SQL เต็ม + ระบุ MAIN/Product DB) · ห้ามกด Restore ในหน้า Backups ของ Supabase · ข้อมูลบน INET = สำเนา ห้ามใช้จริงก่อนวันย้าย · งดอัปเดตระบบ (deploy freeze) 12/12 17:30 → เย็น 14/12 · ค้างจาก user: reset รหัสฐานข้อมูลบน Supabase ทั้ง 2 โปรเจค (หลัง 17:30) + ถาม INET ว่าใครเข้าเครื่อง 192.168.200.1 ได้บ้าง
+
 ## 1. เป้าหมาย + ทำไม
 
 - **เป้า:** เว็บบน INET เป็นระบบเดียวของทั้งกรุ๊ป — แต่ละโรงงานเห็น/แก้เฉพาะของตัวเอง ·
@@ -83,7 +97,7 @@
 | วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
 | unique index ที่ไม่ใช่ pk | 133 | 82 | 🟡 **10c + เว็บ (เทส ✅ · รอรัน)** — แปลง 59 + 48 ตัวเป็น (plant_node_id, …) · upsert ของเว็บ INET เติม plant_node_id ใน on_conflict ที่ `guardedFetch` · ฟังก์ชัน DB ที่ `on conflict` ชี้ = แก้ให้ (Main `su_import` · DR `fn_child_lot_register_inflow`) · เลข running = ตัวนับร่วม ไม่ชนแค่เลขกระโดด |
 | storage bucket | 20 (public 14) | 6 (public 5) | 🟡 10/12 `20261210e` (เทส ✅ · รอรัน) — ทะเบียนโรงงานของไฟล์ + ด่าน RESTRICTIVE บน storage.objects: ลิสต์/อ่านผ่าน API = โรงงานที่เห็น · ทับ/ลบ = โรงงานที่แก้ได้ · ไม่ต้องแก้ path/จอ · ⚠️ ลิงก์ public ตรงยังเปิดได้ทุกคนที่มีลิงก์ (เหมือนเดิม) |
-| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · งานสแกน 11 ตัววนรายโรงงาน (`grpScan` · `GRP_PLANTS`) · แถวที่ edge INSERT ลงโรงงานตาม header (10d) · **ยังเหลือ:** ฟังก์ชันอื่นที่ไม่ใช่สแกน/ตัวส่ง (telegram-webhook · sync-station-output · ingest-*) ยังเขียนลงโรงงานเดิม |
+| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · งานสแกน 11 ตัววนรายโรงงาน (`grpScan` · `GRP_PLANTS`) · แถวที่ edge INSERT ลงโรงงานตาม header (10d) · `sync-station-output` = งานสแกนตัวที่ 12 · ตัวรับเข้า `ingest-energy`/`ingest-demand-mail` รันใต้ "โรงงานของต้นทาง/token" (secret กลาง `INGEST_SECRET` = โรงงานเดิม) · `demand-mail-file` หาแถวด้วยบัตรผู้ใช้ · `telegram-webhook` ปิด (410) · ไม่ต้องแก้: `askbot-ai`/`cfo-bill-ocr` (บัตรผู้ใช้) · `send-push` (รายผู้ใช้) · `cleanup-orphan-photos` (ต้องมองทุกโรงงาน ไม่งั้นลบรูปที่โรงงานอื่นใช้) |
 | cron | 15 | 13 | 🟡 งานในฐาน: ตัววน `grp.run_per_plant('public.fn_x(…)')` พร้อม (10a · เทส ✅) · ตอนเปิด cron บน INET ให้เรียกผ่านตัวนี้ทุกงานที่อ่านข้อมูลโรงงาน · งานสแกนที่เป็น edge function = วนเองใน `grpScan` (cron ยิงครั้งเดียวพอ) |
 | แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | 🟡 10a+10b + ตัวส่ง 5 ตัว (เทส ✅ · รอรัน) — trigger ตัดผู้รับคนละโรงงานกับ header `x-esm-plant` (service_role เท่านั้น) — ฐานติด `plant_node_id` ใน body ของ net.http_post ทุกตัว (Main 7 ตัว) · edge ส่ง `p_plant` เมื่อ env `GRP_MODE=1` · ตัวกรองอยู่ overload `notify_recipients(…, p_plant)` · แถว notifications ลงโรงงานของผู้รับ (trigger) |
 | ฟังก์ชัน DR ชี้ Main ตายตัว (401 บน INET) | — | 4 ตัว | ✅ 09/12 อ่าน `MAIN_URL`/`MAIN_ANON_KEY` จาก env (INET ตั้งใน `esm-dr-functions` · Supabase ไม่ตั้ง = ค่าเดิม) |
@@ -140,7 +154,14 @@
   ทั้งที่ไม่ใส่ secret) · ปิดห้อง `telegram_channels` · ถอดสิทธิ์ `set_bot_token(text)` · **ไม่มีไฟล์ย้อนโดยตั้งใจ** ③ `esm-secret.template.yaml` ไม่มีช่อง `TELEGRAM_*` แล้ว
   · ยังไม่ทำ: ซ่อนส่วนตั้งค่า Telegram บนหน้า `/notification-config` เมื่อ `IS_GROUP` (ตอนนี้กดบันทึก token = ขึ้น error ตามจริง)
   · ⚠️ `vapid_private_key` (กุญแจ web push จริง) ติดมากับฐานสำเนาด้วย — push ไม่ออกเพราะ Job 6 ตัด URL แล้ว · ก่อนเปิด push บน INET ต้องออกกุญแจใหม่ + ล้าง `push_subscriptions` ของเดิม
-- ลำดับ rollback: `20261210_grp_storage_plant.rollback_both` → `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
+- **pk ที่เป็นคีย์ธุรกิจ (`20261210g` ทั้ง 2 ฐาน · ภาค 2 ของ 10c):** 10c แปลงแค่ unique index — ตารางที่ pk เป็นชื่อ/รหัส/วันที่ (37 ตัว · Main 11 · DR 26:
+  `station_output_rollup` · `company_calendar` · `customers`/`suppliers` · `energy_*` · `kanban_calc_params` · ตัวนับเลข `mtn_mo_counter`/`mtn_mo_seq`/`mtn_pr_seq` ฯลฯ) ยังห้ามซ้ำทั้งเครือ
+  ⇒ โรงงาน 2 ตั้งชื่อซ้ำ = ชนแถวโรงงานเดิม · ออกเลข MO/PR ไม่ได้ (แถวตัวนับเป็นของโรงงานเดิม) · ทำ: pk = (plant_node_id, <เดิม>) · ลงทะเบียน `grp.plant_unique` ร่วมกับ 10c
+  (เว็บเติม on_conflict ผ่าน `PLANT_UNIQUE` · edge ผ่าน `GRP_PLANT_CONFLICT` · ฟังก์ชันใน DB แก้ `on conflict` ให้ เก็บของเดิม kind `conflict_pk`)
+  · **ไม่แปลง (ตั้งใจ):** ตารางตั้งค่าแถวเดียว `id=1` (`notification_settings` · `qa_fme_config` · `kanban_calc_settings` · `transport_settings` · `dt_alert_config` ฯลฯ — แยกโรงงาน = 2 แถว
+    โค้ดที่ `.eq('id',1).maybeSingle()` พัง) ⇒ **โรงงาน 2 ใช้ค่าตั้งของโรงงานเดิม แก้ไม่ได้ (ด่าน RLS) = ข้อจำกัดนำร่อง** · ตัวตนระดับโลก · `su_budgets` (CC ไม่ซ้ำทั้งเครือ)
+  · 🔴 ย้อน: `20261210_grp_plant_pkey.rollback_both` **ก่อน** `20261210_grp_plant_unique.rollback_both` (ตัวหลังข้าม pk ที่ค้างได้แล้ว แต่ไม่คืนให้)
+- ลำดับ rollback: `20261210_grp_storage_plant.rollback_both` → `20261210_grp_plant_pkey.rollback_both` → `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
 
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
 - ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ

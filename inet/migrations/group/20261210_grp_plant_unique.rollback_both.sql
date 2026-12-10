@@ -20,7 +20,8 @@ begin
   end if;
   for r in select b.*, (select co.conname from pg_constraint co join pg_class i on i.oid = co.conindid
                           where i.relname = b.index_name and i.relnamespace = 'public'::regnamespace and co.contype = 'u') as con_name
-           from grp.unique_backup b loop
+           from grp.unique_backup b
+           where coalesce(b.con_def, '') not like 'PRIMARY KEY%' loop   -- pk ของ 20261210g = ไฟล์ย้อนของมันเอง (ค้างอยู่ = คืนไม่ได้ · ข้าม)
     begin
       if r.con_def is not null then
         if r.con_name is not null then

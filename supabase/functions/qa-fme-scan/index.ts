@@ -40,7 +40,14 @@ const GRP_MODE = Deno.env.get('GRP_MODE') === '1';
 const GRP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GRP_LEGACY = Deno.env.get('GRP_LEGACY_PLANT') || '';
 const GRP_RLS_VIEWS = new Set(['v_kanban_round_due', 'v_store_abnormal']);
-const GRP_PLANT_CONFLICT: Record<string, string> = { qa_fme_obligations: 'line_name,work_date,shift,mat_no,stage,seq' };
+const GRP_PLANT_CONFLICT: Record<string, string> = {
+  qa_fme_obligations: 'line_name,work_date,shift,mat_no,stage,seq',
+  station_output_rollup: 'work_date,line_name,shift',
+  energy_live: 'scope_kind,scope_name,field',
+  energy_readings: 'scope_kind,scope_name,bucket_at',
+  energy_daily: 'scope_kind,scope_name,day',
+  energy_topic_unmapped: 'topic',
+};
 const grpAls = GRP_MODE ? new (await import('node:async_hooks')).AsyncLocalStorage<string>() : null;
 const grpBaseFetch = globalThis.fetch;
 const grpB64 = (b: Uint8Array | string) => btoa(typeof b === 'string' ? unescape(encodeURIComponent(b)) : String.fromCharCode(...b))
