@@ -388,3 +388,38 @@ test('⚡ ค่าไฟ (09/12): เจตนา/ช่วง/ชื่อ · 
   assert.equal(electricitySummary([{ month_key: '2026-10', qty: 100, cost: 400 }, { month_key: '2026-11', qty: 100, cost: null }]).costState, 'partial');
   assert.equal(electricitySummary([]).qty, null, 'ไม่มีแถว = null ห้าม 0');
 });
+
+test('📋 รอบ 3 (10/12): คำถามจริงจาก askbot_unanswered ต้องไม่ตกเป็น "ไม่เข้าใจ"', async () => {
+  const { stockKindOf, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText } = await import('../askBot.js');
+  const p = (q) => parseQuestion(q, T, { shiftNow: 'day' });
+  /* ขั้นต่ำ: ไม่ระบุชนิด = null (ถามกลับ ห้ามเดา) · "stock งาน" ก็ถือว่าไม่ระบุ */
+  for (const q of ['รายการที่ใกล้ขั้นต่ำ', 'รายการที่ต่ำกว่าขั้นต่ำ', 'stock งาน รายการไหนน่าเป็นห่วงที่สุด']) {
+    assert.deepEqual([p(q).intent, p(q).stockKind, p(q).subject], ['stock_min', null, ''], q);
+  }
+  assert.equal(p('ต่ำกว่าขั้นต่ำ อะไหล่').stockKind, 'spare');
+  assert.deepEqual([p('ขั้นต่ำ คัมบัง HDF1').stockKind, p('ขั้นต่ำ คัมบัง HDF1').subject], ['kanban', 'hdf1']);
+  assert.equal(stockKindOf('อะไหล่ คัมบัง'), null, 'ชนิดชนกัน = ไม่เดา');
+  /* สถานการณ์ — ห้ามตกที่ยอดผลิต ("ไลน์ผลิต") */
+  assert.deepEqual([p('วันนี้สถานการณ์ไลน์ผลิตเป็นยังไงบ้าง').intent, p('วันนี้สถานการณ์ไลน์ผลิตเป็นยังไงบ้าง').subject], ['overview', '']);
+  assert.equal(p('สถานการณ์ HDF1').subject, 'hdf1');
+  /* พิมพ์ผิด downtime */
+  assert.deepEqual([p('รายละเอียด doentime ทั้งหมด').intent, p('รายละเอียด doentime ทั้งหมด').subject], ['downtime_top', '']);
+  /* ค้นปัญหา: คำค้นจากข้อความดิบ · "feeder" ต้องเจอ "Feed" */
+  assert.deepEqual([p('ปัญหา nut feeder').intent, p('ปัญหา nut feeder').keyword], ['dt_search', 'nut feeder']);
+  assert.equal(p('ปัญหา NF-56 เดือนนี้').keyword, 'nf-56');
+  const t = searchTerms('nut feeder');
+  assert.equal(dtMatchesTerms({ description: 'Nut ติดในราง Feed', machine_no: 'NF-56' }, t), true);
+  assert.equal(dtMatchesTerms({ description: 'Nut หลุด', machine_no: 'SW10' }, t), false, 'ทุกคำต้องเจอ');
+  assert.equal(dtMatchesTerms({ description: 'x' }, []), false, 'คำค้นว่าง = ไม่เจออะไร');
+  /* เมนู + ต่อคำถามเดิม */
+  assert.equal(isHelpQuestion('เมนู'), true);
+  assert.equal(isHelpQuestion('เมนูอาหาร'), false);
+  assert.equal(followUpText('ยอดผลิต HDF1 วันนี้', 'ของเมื่อวาน', T), 'ยอดผลิต hdf1 เมื่อวาน');
+  assert.equal(followUpText('oee HDF1 วันนี้', 'แล้วกะดึกล่ะ', T, { shiftNow: 'day' }), 'oee hdf1 กะดึก');
+  assert.equal(followUpText(null, 'ของเมื่อวาน', T), null, 'ไม่มีคำถามก่อนหน้า = ไม่เดา');
+  assert.equal(followUpText('ยอดผลิต HDF1 วันนี้', 'HDF2', T), null, 'มีชื่อใหม่ = ไม่ใช่คำถามต่อ');
+  /* ของเดิมไม่เปลี่ยน */
+  assert.equal(p('ยอดผลิต HDF1 วันนี้').intent, 'production');
+  assert.equal(p('oee ต่ำสุด วันนี้').intent, 'oee_lowest');
+  assert.equal(p('MO ค้าง').intent, 'mo_open');
+});

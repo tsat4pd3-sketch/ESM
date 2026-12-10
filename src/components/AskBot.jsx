@@ -29,6 +29,8 @@ export default function AskBot() {
   const [aiOpen, setAiOpen] = useState({})
   const listRef = useRef(null)
   const alive = useRef(true)
+  /* คำถามล่าสุดที่ตอบได้ — ให้ถามต่อแบบ "ของเมื่อวาน" ได้ (10/12) */
+  const lastAsked = useRef(null)
 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => subscribeSiren(setSiren), [])
@@ -54,13 +56,14 @@ export default function AskBot() {
       aiNote = r.note
       if (r.q) asked = r.q.text
     }
-    try { ans = await answerQuestion(asked, ctx, today, forced, { shiftNow }) }
+    try { ans = await answerQuestion(asked, ctx, today, forced, { shiftNow, prev: lastAsked.current }) }
     catch (e) { ans = { text: `⚠️ ${tr("ตอบไม่สำเร็จ")} — ${String(e?.message || e).slice(0, 120)}` } }
     /* 09/12 คำสั่ง user: ข้อความ "AI ตีความเป็น/ใช้ไม่ได้" ไม่เขียนเต็ม — เก็บไว้ใน 🤖 (วางเมาส์ = tooltip · แตะ = เปิด/ปิด) */
     if (aiNote) ans = { ...ans, ai: aiNote }
     /* ตอบไม่ได้ = เก็บคำถามไว้ดูว่าหน้างานพิมพ์อะไรจริง (ไม่รอ · ไม่กวนคนถาม) */
     if (ans?.unanswered) logUnanswered(s, ans.unanswered, ctx.role)
     if (!alive.current) return
+    if (ans?.asked) lastAsked.current = ans.asked
     setMsgs(m => [...m, { from: 'bot', ...ans }])
     setBusy(false)
   }
@@ -108,7 +111,7 @@ export default function AskBot() {
         <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!msgs.length && (
             <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.6 }}>
-              {tr('ถามได้: OEE ไลน์ · ไลน์ไหน OEE ต่ำสุด · downtime สูงสุด · เครื่องหยุดตอนนี้ · MO ค้าง · ของเสียสูงสุด · ใบสแครป · 4M ค้าง · มาทำงานกี่คน · ยอดผลิต (รวมทุกไลน์ / รายไลน์ / รายพาร์ท) · ค่าไฟรายเดือน')}<br />
+              {tr('ถามได้: OEE ไลน์ · ไลน์ไหน OEE ต่ำสุด · downtime สูงสุด · เครื่องหยุดตอนนี้ · MO ค้าง · ของเสียสูงสุด · ใบสแครป · 4M ค้าง · มาทำงานกี่คน · ยอดผลิต (รวมทุกไลน์ / รายไลน์ / รายพาร์ท) · ค่าไฟรายเดือน · สถานการณ์วันนี้ · ของต่ำกว่าขั้นต่ำ · ค้นปัญหา (เช่น ปัญหา nut feed) · พิมพ์ "เมนู" ดูทั้งหมด')}<br />
               {tr('ระบุช่วงได้: วันนี้ · เมื่อวาน · สัปดาห์นี้ · เดือนนี้ · เดือน 10 · ต.ค. 2569 · กะเช้า · กะดึก · กะนี้ · เมื่อกี้')}
             </div>
           )}
