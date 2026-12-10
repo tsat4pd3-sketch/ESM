@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 import { tr } from '../utils/i18n';
 /**
@@ -22,8 +22,9 @@ import { tr } from '../utils/i18n';
  *   (/report, /skills-report, ScrapReport, OjtTraining, LPA, QualityBins, VSM เอกสาร, PEDocs, BbsCheck)
  *   · ส่วนที่เป็น preview ของสิ่งที่จะพิมพ์ · ดู UI-CONVENTIONS §6.10
  *
- * ⚠️ ใช้ "กดเปิด" ไม่ใช่ hover tooltip — จอสัมผัส/จอ TV ไม่มีเมาส์ (UI-CONVENTIONS §6)
- *    `title=` ใช้ได้เฉพาะรายละเอียดที่ขาดไปก็ยังอ่านรู้เรื่อง
+ * 🖱️ 10/12 (คำสั่ง user): ปุ่ม = ⓘ ตัวเดียว ไม่มีข้อความ · hover = popup · กด = ปักค้าง
+ *    (จอสัมผัส/จอ TV ไม่มีเมาส์ — ยังต้องกดเปิดได้เสมอ · UI-CONVENTIONS §6.10)
+ *    `label` = หัวข้อใน popup + title ของ ⓘ · `id` รับไว้เฉยๆ (ไม่จำสถานะเปิดแล้ว)
  *
  * ใช้:
  *   <InfoMore lead="เลือกได้หลายส่วนงาน">ข้อความยาว…</InfoMore>
@@ -35,56 +36,77 @@ import { tr } from '../utils/i18n';
  *     เอามาใช้กับข้อความอธิบายเฉยๆ คนหน้างานจะเข้าใจผิดว่ามีปัญหา */
 export const MORE_MARK = 'ⓘ';
 
-const KEY = (id) => `infomore_${id}`;
-
 export default function InfoMore({
-  lead,                 // ข้อความสั้นที่เห็นตลอด (ไม่ใส่ก็ได้ — จะเหลือแค่ปุ่ม)
-  children,             // เนื้อหาที่พับไว้
-  label = 'อ่านเพิ่ม',
-  id,                   // ใส่แล้วจำสถานะเปิด/ปิดต่อเครื่อง (localStorage)
-  tone = 'muted',       // muted | info | warn — สีกล่องตอนกาง
+  lead,                 // ข้อความสั้นที่เห็นตลอด (ไม่ใส่ก็ได้ — จะเหลือแค่ ⓘ)
+  children,             // เนื้อหาใน popup
+  label = 'อ่านเพิ่ม',  // หัวข้อของ popup (ไม่โชว์บนปุ่มแล้ว · 10/12) + aria-label/title ของ ⓘ
+  id,                   // คงไว้ให้ของเดิมเรียกได้ — ไม่จำสถานะเปิดแล้ว (popup ค้างตอนโหลดหน้า = รก)
+  tone = 'muted',       // muted | info | warn — สีขอบ popup
   size = 11.5,
   style,
 }) {
-  const [open, setOpen] = useState(() => {
-    if (!id) return false;
-    try { return localStorage.getItem(KEY(id)) === '1'; } catch { return false; }
-  });
+  /* 🖱️ 10/12 (คำสั่ง user "ไม่อยากให้มีปุ่มกดเพื่อดูในทุก bar · เป็น tooltip hover สัญลักษณ์"):
+     ปุ่ม = ⓘ ตัวเดียว · เมาส์วาง = popup ขึ้น · กด = ปักค้าง (จอสัมผัส/จอ TV ไม่มีเมาส์ — §6.10 ยังต้องมีทางกดเปิด)
+     · hover นับเฉพาะเครื่องที่ hover ได้จริง (`(hover: hover)`) — บนจอสัมผัส mouseenter ยิงตอนแตะแล้วไม่มี mouseleave ⇒ ค้าง
+     · popup เป็น absolute ใต้ ⓘ · ชิดขอบขวาจอ = พลิกไปชิดขวาเอง · Esc/คลิกนอก = ปิดที่ปักไว้ */
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const wrapRef = useRef(null);
+  const popRef = useRef(null);
+  const open = pinned || hover;
+  const canHover = () => { try { return window.matchMedia('(hover: hover)').matches; } catch { return false; } };
 
-  const toggle = () => {
-    setOpen(o => {
-      const n = !o;
-      if (id) { try { localStorage.setItem(KEY(id), n ? '1' : '0'); } catch { /* โหมดส่วนตัว/บล็อก storage */ } }
-      return n;
-    });
-  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const pop = popRef.current;
+    if (pop) {
+      const r = pop.getBoundingClientRect();
+      setAlignRight(r.right > window.innerWidth - 8 && r.width < window.innerWidth - 16);
+    }
+    if (!pinned) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setPinned(false); };
+    const onDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setPinned(false); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+  }, [open, pinned]);
 
   const box = {
-    muted: { bg: 'var(--bg3)', bd: 'var(--border)' },
-    info: { bg: 'rgba(59,130,246,0.08)', bd: 'rgba(59,130,246,0.45)' },
-    warn: { bg: 'rgba(245,158,11,0.1)', bd: '#f59e0b' },
-  }[tone] || { bg: 'var(--bg3)', bd: 'var(--border)' };
+    muted: { bd: 'var(--border2)' },
+    info: { bd: 'rgba(59,130,246,0.45)' },
+    warn: { bd: '#f59e0b' },
+  }[tone] || { bd: 'var(--border2)' };
+  const fs = Math.max(11, size);
 
   return (
-    <div data-infomore="1" style={{ fontSize: size, color: 'var(--text2)', lineHeight: 1.65, ...style }}>
+    <span data-infomore="1" ref={wrapRef}
+      style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: size, color: 'var(--text2)', lineHeight: 1.65, ...style }}
+      onMouseEnter={() => canHover() && setHover(true)}
+      onMouseLeave={() => setHover(false)}>
       {lead}
-      <button type="button" onClick={toggle}
-        aria-expanded={open}
+      <button type="button" onClick={() => setPinned(o => !o)} aria-expanded={open} aria-label={tr(label)} title={tr(label)}
         style={{
-          marginLeft: lead ? 6 : 0, padding: '1px 7px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-          border: `1px solid var(--border2)`, background: 'var(--bg3-surf)',
-          color: 'var(--muted)', fontSize: Math.max(11, size - 1.5), fontWeight: 700,
-          whiteSpace: 'nowrap', verticalAlign: 'middle',
+          padding: 0, width: 18, height: 18, borderRadius: '50%', cursor: 'pointer', flexShrink: 0,
+          border: `1px solid ${pinned ? 'var(--accent)' : 'var(--border2)'}`, background: pinned ? 'var(--accent-dim)' : 'var(--bg3-surf)',
+          color: pinned ? 'var(--accent)' : 'var(--muted)', fontSize: 12, fontWeight: 700, lineHeight: 1,
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', verticalAlign: 'middle',
         }}>
-        {open ? tr('▴ ย่อ') : `${MORE_MARK} ${tr(label)}`}
+        {MORE_MARK}
       </button>
       {open && (
-        <div style={{
-          marginTop: 5, padding: '7px 10px', borderRadius: 'var(--r-md)',
-          background: box.bg, border: `1px solid ${box.bd}`, color: 'var(--text2)',
-        }}>{children}</div>
+        <div ref={popRef} role="tooltip" style={{
+          position: 'absolute', top: '100%', [alignRight ? 'right' : 'left']: 0, marginTop: 4, zIndex: 1200,
+          width: 'max-content', maxWidth: 'min(380px, calc(100vw - 32px))', padding: '8px 11px',
+          borderRadius: 'var(--r-md)', background: 'var(--card-surf)', border: `1px solid ${box.bd}`,
+          boxShadow: 'var(--shadow-float)', color: 'var(--text2)', fontSize: fs, lineHeight: 1.6, fontWeight: 400,
+          whiteSpace: 'normal', textAlign: 'left',
+        }}>
+          {label && label !== 'อ่านเพิ่ม' && <div style={{ fontWeight: 800, color: 'var(--text)', marginBottom: 3 }}>{tr(label)}</div>}
+          {children}
+        </div>
       )}
-    </div>
+    </span>
   );
 }
 

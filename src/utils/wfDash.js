@@ -8,7 +8,7 @@
 import { WF_STATUS } from './wfFlow.js';
 import { bkkDateStr } from './workDate.js';
 import { bucketAxis, bucketKey, bucketLabel } from './timeRange.js';
-import { CUSTOM_DEFAULT, customError, needsCustomDowntime } from './wfDashCustom.js';
+import { CUSTOM_DEFAULT, customError, needsCustomDowntime, isProdSrc, customWfDefKeys } from './wfDashCustom.js';
 
 /** สถานะที่ "ยังค้างอยู่" (รอคนลงมือ) */
 export const OPEN_STATUSES = ['in_progress', 'returned'];
@@ -25,17 +25,18 @@ export const DASH_CARDS = [
   /* 🏭 07/12 user "เพิ่มการ์ด OEE รายไลน์ กับ downtime" — ข้อมูลผลิต (DR) ไม่ใช่ใบงาน · สูตร `utils/wfDashProd.js` */
   { type: 'oee_line', icon: '🏭', label: 'OEE รายไลน์', hint: 'OEE · A · P · Q ของกะที่ปิดแล้วในช่วง', range: true, w: 2, prod: true },
   { type: 'dt_pareto', icon: '⏸️', label: 'Downtime พาเรโต', hint: 'นาทีที่เครื่องหยุด เรียงมาก→น้อย', range: true, w: 2, prod: true },
-  /* 🧩 10/12 user "คล้าย power bi เลือกตาราง เลือกกราฟ เลือกข้อมูล" — เฟส 1 · สูตร `utils/wfDashCustom.js` */
-  { type: 'custom', icon: '🧩', label: 'สร้างเอง (เลือกข้อมูล · กราฟ)', hint: 'เลือกแหล่งข้อมูล · แบ่งตาม · ตัวชี้วัด · รูปแบบกราฟ', range: true, w: 2, prod: true },
+  /* 🧩 10/12 user "คล้าย power bi เลือกตาราง เลือกกราฟ เลือกข้อมูล" — เฟส 1-2 · สูตร `utils/wfDashCustom.js`
+     · เป็นการ์ดผลิตเฉพาะเมื่อแหล่งข้อมูลเป็นข้อมูลผลิต (isProdCard ดู `src`) · แหล่งใบงาน/เซนเซอร์/KPI โหลดแยก */
+  { type: 'custom', icon: '🧩', label: 'สร้างเอง (เลือกข้อมูล · กราฟ)', hint: 'เลือกแหล่งข้อมูล · แบ่งตาม · ตัวชี้วัด/สูตร · รูปแบบกราฟ', range: true, w: 2, custom: true },
   /* 📈 07/12 user "สร้างแดชบอร์ดของ machine parameter" — ค่าเซนเซอร์ (DR sensor_readings/sensor_daily) · สูตร `utils/wfDashSensor.js` */
   { type: 'sensor_trend', icon: '🌡️', label: 'Machine Parameter', hint: 'ค่าเซนเซอร์เครื่องจักร (อุณหภูมิ/สั่น) · ค่าล่าสุด + แนวโน้ม', range: false, w: 3, sensor: true },
 ];
 /** การ์ดข้อมูลผลิต (ไม่ใช้ใบงาน e-Workflow) */
-export const isProdCard = (c) => !!cardMeta(c?.type)?.prod;
+export const isProdCard = (c) => (c?.type === 'custom' ? isProdSrc(c.src) : !!cardMeta(c?.type)?.prod);
 /** การ์ดค่าเซนเซอร์เครื่องจักร (ไม่ใช้ใบงาน · ไม่ใช่รายงานผลิต) */
 export const isSensorCard = (c) => !!cardMeta(c?.type)?.sensor;
 /** การ์ดที่ไม่ได้นับใบงาน e-Workflow */
-export const isDataCard = (c) => isProdCard(c) || isSensorCard(c);
+export const isDataCard = (c) => isProdCard(c) || isSensorCard(c) || c?.type === 'custom';
 export const cardMeta = (type) => DASH_CARDS.find(c => c.type === type) || null;
 export const DASH_FIELD_TYPES = ['select', 'yesno'];
 export const CARD_WIDTHS = [1, 2, 3];
@@ -46,8 +47,8 @@ export function newCard(type, { def = '', field = '' } = {}) {
   const m = cardMeta(type);
   if (!m) return null;
   seq += 1;
-  const base = { id: `c${Date.now().toString(36)}${seq}`, type, def: (m.prod || m.sensor) ? '' : def, field: m.field ? field : '', w: m.w, title: '' };
-  if (m.prod) Object.assign(base, { sec: '', line: '', lines: [] });   // ขอบเขตไลน์ ('' / [] = ทุกไลน์ผลิต)
+  const base = { id: `c${Date.now().toString(36)}${seq}`, type, def: (m.prod || m.sensor || m.custom) ? '' : def, field: m.field ? field : '', w: m.w, title: '' };
+  if (m.prod || m.custom) Object.assign(base, { sec: '', line: '', lines: [] });   // ขอบเขตไลน์ ('' / [] = ทุกไลน์ผลิต)
   if (type === 'dt_pareto') base.dtCat = 'all';
   if (type === 'custom') Object.assign(base, CUSTOM_DEFAULT);
   if (m.sensor) Object.assign(base, { kind: '', points: [], win: '8h', chart: 'line', warnHi: '', limHi: '', limLo: '', gMax: '' });   // points [] = ทุกจุดของชนิดนั้น
@@ -86,9 +87,10 @@ export function cardError(card, defs = [], versionOf = () => null) {
 /** การ์ดชุดนี้ต้องใช้ใบงานไหน (null = ทุกใบที่เห็น) · ใช้จำกัดคิวรี */
 export function defKeysNeeded(cards = []) {
   const wf = cards.filter(c => !isDataCard(c));
-  if (!wf.length) return [];                               // ไม่มีการ์ดใบงาน = ไม่ต้องโหลดใบเลย
-  if (wf.some(c => !c.def)) return null;
-  return [...new Set(wf.map(c => c.def))];
+  const own = !wf.length ? [] : wf.some(c => !c.def) ? null : wf.map(c => c.def);   // ไม่มีการ์ดใบงาน = ไม่ต้องโหลดใบเลย
+  const cus = customWfDefKeys(cards);                                                // 🧩 การ์ดสร้างเองแหล่ง "ใบงาน"
+  if (own === null || cus === null) return null;
+  return [...new Set([...own, ...cus])];
 }
 export const needsProd = (cards = []) => cards.some(isProdCard);
 export const needsDowntime = (cards = []) => cards.some(c => c.type === 'dt_pareto') || needsCustomDowntime(cards);
