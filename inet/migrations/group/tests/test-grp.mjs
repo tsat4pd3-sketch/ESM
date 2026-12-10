@@ -33,9 +33,16 @@ create table public.four_m_logs (id serial primary key, note text);
 create table public.role_permissions (id serial primary key, role text, perm text);
 create table public.no_rls_table (id int);
 create table public.notifications (id serial primary key, user_id uuid, title text);
+create table public.production_lines (id serial primary key, name text constraint production_lines_name_key unique);
+create table public.su_items (id serial primary key, mat_no text, name text);
+create unique index su_items_mat_no_key on public.su_items (mat_no);
+create table public.wip_replenish_requests (id serial primary key, line_name text, mat_no text, status text);
+create unique index wip_replenish_open_per_part_uniq on public.wip_replenish_requests (line_name, mat_no) where status = 'open';
+create table public.kpi_base_inputs (id serial primary key, year int, month int, scope_kind text, var_key text, scope_value text);
+create unique index kpi_base_inputs_uniq on public.kpi_base_inputs (year, month, scope_kind, var_key, coalesce(scope_value, ''));
 create view public.v_4m as select * from public.four_m_logs;
 do $d$ declare t text; begin
-  foreach t in array array['org_nodes','profiles','employees','org_assignments','four_m_logs','role_permissions','notifications'] loop
+  foreach t in array array['org_nodes','profiles','employees','org_assignments','four_m_logs','role_permissions','notifications','production_lines','su_items','wip_replenish_requests','kpi_base_inputs'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy allow_all on public.%I for all to authenticated using (true) with check (true)', t);
     execute format('grant all on public.%I to authenticated, service_role', t);
@@ -95,6 +102,10 @@ insert into public.doc_by (made_by) values ('${ids.B}');
 create function public.fn_profile_reassign_refs(p_from uuid, p_to uuid) returns table(tbl text, col text, n bigint)
   language plpgsql security definer set search_path = '' as $f$ begin return; end $f$;
 revoke execute on function public.fn_profile_reassign_refs(uuid,uuid) from public;
+create function public.su_import_x(p_mat text, p_name text) returns int language plpgsql security definer set search_path = '' as
+  $f$ begin insert into public.su_items (mat_no, name) values (p_mat, p_name)
+      ON CONFLICT ( mat_no ) do update set name = excluded.name; return 1; end $f$;
+grant execute on function public.su_import_x(text, text) to authenticated;
 create function public.notify_recipients(p_event text, p_section text default null, p_team text default null, p_line text default null)
   returns setof uuid language sql stable security definer set search_path = '' as $f$ select id from public.profiles $f$;
 create function public.fn_audit() returns trigger language plpgsql security definer set search_path = '' as
@@ -103,7 +114,7 @@ create trigger t_audit after insert on public.four_m_logs for each row execute f
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -250,6 +261,34 @@ ok(true, 'รัน 10b ซ้ำได้');
 const rbN = await db.exec(load('20261210_grp_notify.rollback_main.sql', 'thai_summit_esm'));
 ok(Number(Object.values(rbN.at(-1).rows[0])[0]) === 0 && !(await q(`select 1 from pg_trigger where tgname='grp_stamp_recipient'`)).length, 'rollback 10b ถอดหมด');
 ok(await err(`select * from public.notify_recipients('x')`) === null, 'หลัง rollback 10b ตัวเดิมยังเรียกได้');
+// ── ห้ามซ้ำภายในโรงงาน (20261210c) ──
+const idef = async (n) => (await q(`select pg_get_indexdef(oid) d from pg_class where relname='${n}'`))[0]?.d || '';
+ok((await idef('production_lines_name_key')).includes('(plant_node_id, name)'), 'constraint ชื่อไลน์ → (plant_node_id, name) ' + await idef('production_lines_name_key'));
+ok((await idef('wip_replenish_open_per_part_uniq')).match(/\(plant_node_id, line_name, mat_no\) WHERE/), 'partial index คง WHERE เดิม');
+ok((await idef('kpi_base_inputs_uniq')).includes('(plant_node_id, year, month'), 'expression index แปลงได้');
+ok((await q(`select count(*) n from pg_constraint where conname='production_lines_name_key' and contype='u'`))[0].n == 1, 'ยังเป็น constraint ชื่อเดิม');
+await as('A', () => db.query(`insert into public.production_lines (name) values ('QA')`));
+ok((await as('B', () => err(`insert into public.production_lines (name) values ('QA')`))) === null, 'โรงงาน P5 ตั้งไลน์ชื่อ QA ซ้ำกับ P4 ได้');
+ok((await as('B', () => err(`insert into public.production_lines (name) values ('QA')`))) !== null, 'ในโรงงานเดียวกันยังห้ามซ้ำ');
+ok((await as('B', () => err(`insert into public.su_items (mat_no, name) values ('M1', 'b1') on conflict (plant_node_id, mat_no) do update set name = excluded.name`))) === null, 'upsert ที่เว็บ INET ส่ง (on_conflict มี plant_node_id) ใช้ได้');
+ok((await as('B', () => err(`insert into public.su_items (mat_no, name) values ('M1', 'b2') on conflict (mat_no) do update set name = excluded.name`))) !== null, 'upsert คีย์เดิม (ไม่มี plant_node_id) = 42P10 — เหตุที่เว็บต้องเติม');
+const src = (await q(`select prosrc from pg_proc where proname='su_import_x'`))[0].prosrc;
+ok(/on conflict \(plant_node_id, /i.test(src), 'ฟังก์ชันที่ on conflict ชี้ index ที่แปลง ถูกแก้ให้');
+await as('A', () => db.query(`select public.su_import_x('M1', 'a1')`));
+await as('B', () => db.query(`select public.su_import_x('M1', 'b3')`));
+ok((await q(`select string_agg(name, ',' order by name) s from public.su_items where mat_no='M1'`))[0].s === 'a1,b3', 'MAT เดียวกันแยกแถวรายโรงงาน · ฟังก์ชันอัปเดตแถวของโรงงานตัวเอง');
+ok((await q(`select count(*) n from grp.conflict_targets()`))[0].n == 0, 'ไม่มีฟังก์ชันค้าง on conflict คีย์เดิม');
+for (let i = 0; i < 2; i++) await db.exec(load('20261210c_grp_plant_unique_both.sql', 'thai_summit_esm'));
+ok((await idef('production_lines_name_key')).match(/plant_node_id/g).length === 1, 'รัน 10c ซ้ำ ไม่เติมซ้ำ');
+const rbU = await db.exec(load('20261210_grp_plant_unique.rollback_both.sql', 'thai_summit_esm'));
+ok((await idef('production_lines_name_key')).includes('plant_node_id') && (await idef('su_items_mat_no_key')).includes('plant_node_id'),
+  'rollback: ข้อมูลซ้ำข้ามโรงงานแล้ว = คืนไม่ได้ ข้ามตัวนั้น (ไม่ล้มทั้งก้อน)');
+ok(!(await idef('kpi_base_inputs_uniq')).includes('plant_node_id'), 'rollback: ตัวที่ไม่มีข้อมูลซ้ำ คืนเป็น unique ทั้งฐาน');
+{ const p = (await q(`select prosrc from pg_proc where proname='su_import_x'`))[0].prosrc; ok(!/plant_node_id/.test(p), 'rollback: คืนเนื้อฟังก์ชันเดิม'); }
+await db.exec(`delete from public.production_lines where plant_node_id = '${P5}'; delete from public.su_items where plant_node_id = '${P5}'`);
+const rbU2 = await db.exec(load('20261210_grp_plant_unique.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbU2.at(-1).rows[0])[0]) === 0 && (await idef('production_lines_name_key')) === 'CREATE UNIQUE INDEX production_lines_name_key ON public.production_lines USING btree (name)',
+  'rollback รอบ 2 (หลังล้างของซ้ำ) คืนครบ ' + await idef('production_lines_name_key'));
 const rbDef = await db.exec(load('20261209_grp_definer.rollback_both.sql', 'thai_summit_esm'));
 ok(Number(Object.values(rbDef.at(-1).rows[0])[0]) === 0, 'rollback B+ คืนเจ้าของเดิมหมด ' + JSON.stringify(rbDef.at(-1).rows));
 ok(await owner('public.count_4m()') === 'postgres', 'count_4m กลับเป็นของ postgres');

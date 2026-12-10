@@ -81,7 +81,7 @@
 | ฟังก์ชัน SECURITY DEFINER ที่ client เรียกได้ | 120 / 136 | 28 / 30 | 🟡 **ไฟล์ `20261209a_grp_definer_both.sql` + เทส PGlite ✅ 09/12 · รอรันบน INET** — ย้ายเจ้าของไป role `grp_definer` (ไม่ข้าม RLS · ผ่าน policy เดิมด้วย permissive `grp_definer_all` = `true` ซึ่ง Postgres พับ OR ทิ้ง ⇒ policy เดิมไม่ถูกประเมิน ไม่วน) ⇒ ด่านโรงงานบังคับทุกครั้ง · ระบบเรียก (ไม่มีผู้ใช้/service_role) = `grp.is_system()` ผ่าน · จำลองกับฐานจริง: Main ย้าย 79 · คงเดิม 46 (ตัวช่วยสิทธิ์) + 11 (แตะ auth.users/net) · DR ย้าย 25 · คงเดิม 4 + 1 · **ต้องไล่มือ 7 ตัว (Main · คืนแถว+แตะ schema ระบบ):** `get_auth_users` `fn_profile_ref_blockers` `fn_profile_reassign_refs` `fn_home_position_scan` `fn_lpa_mgmt_scan` `fn_lpa_missed_scan` `fn_shift_schedule_scan` · กองตัวช่วยที่ยังวิ่งทั้งฐาน (งานระบบ): `fn_skill_exp_rebuild` `fn_weekly_skill_update` `fn_daily_skill_farm` · เลข running `mtn_assign_mo_no/pr_no` `su_next_doc_no` = ไปรวมข้อ unique index · เดิม: ① ตัวช่วยใน policy (คืน boolean/text · อ่านแค่สิทธิ์ของคนเรียก) = ไม่รั่ว คงเดิม ② ตัวคืนแถว/ยอดรวม (`*_rollup` · `pm_usage_daily*` · `mtn_orders_by_machine` · `esm_benefits_rollup` · `push_coverage` · `notif_rule_reach` · `list_mention_users` · `get_auth_users` …) = **รั่วข้ามโรงงาน** ③ ตัวเขียนที่รับ id จาก client (`su_*` · `wf_*` · `act02_*` · `mtn_stock_move` · `pm_issue_spares` …) = แก้แถวโรงงานอื่นได้ถ้ารู้ id · แถวที่ INSERT ใหม่ไม่รั่ว (ค่า default อ่านบัตรคนเรียกได้แม้อยู่ใน DEFINER) |
 | materialized view | 0 | 0 | ✅ ไม่มี |
 | วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
-| unique index ที่ไม่ใช่ pk | 133 | 82 | ⬜ คัดตัวที่หมายถึง "ไม่ซ้ำในโรงงาน" (ชื่อไลน์ · เลขเครื่อง · เลขใบ running) แล้วเติม `plant_node_id` · ตัวที่เป็น id/รหัสทั้งเครือคงเดิม |
+| unique index ที่ไม่ใช่ pk | 133 | 82 | 🟡 **10c + เว็บ (เทส ✅ · รอรัน)** — แปลง 59 + 48 ตัวเป็น (plant_node_id, …) · upsert ของเว็บ INET เติม plant_node_id ใน on_conflict ที่ `guardedFetch` · ฟังก์ชัน DB ที่ `on conflict` ชี้ = แก้ให้ (Main `su_import` · DR `fn_child_lot_register_inflow`) · เลข running = ตัวนับร่วม ไม่ชนแค่เลขกระโดด |
 | storage bucket | 20 (public 14) | 6 (public 5) | ⬜ bucket public = ใครมีลิงก์ก็เปิดได้ (ไม่ใช่ RLS) · path ต้องขึ้นต้นด้วยรหัสโรงงาน + policy เขียนตามโรงงาน |
 | edge function ที่เขียนด้วย service_role | 23 / 30 | — | ⬜ ไม่มีบัตร = แถวลงโรงงานเดิม (P4) · ตัวที่ทำแทนคน (create-user · energy-meter-admin · integration-admin …) ต้องส่งต่อโรงงานของคนเรียก · ตัวสแกนตามเวลาต้องวนรายโรงงาน |
 | cron | 15 | 13 | 🟡 ตัววน `grp.run_per_plant('public.fn_x(…)')` พร้อม (10a · เทส ✅) · ตอนเปิด cron บน INET ให้เรียกผ่านตัวนี้ทุกงานที่อ่านข้อมูลโรงงาน |
@@ -100,7 +100,15 @@
   `send-event-notification` (env `GRP_MODE=1` เท่านั้น · Supabase ไม่ตั้ง = โค้ดเดิมเป๊ะ): โรงงาน = token ผู้เรียก (ตรวจกับ auth → profile) ชนะ ถอยไป body ·
   ส่ง `p_plant` ให้ overload `notify_recipients(…,uuid)` / `qa_line_recipients(…,uuid)` (เรียกได้เฉพาะ service_role) · หาไลน์ด้วยชื่อ = กรองโรงงานด้วย
   · ⚠️ ข้อจำกัดนำร่อง: director ที่ผูกเหนือโรงงาน profile อยู่แถวโรงงานเดิม ⇒ ได้แจ้งเตือนของโรงงานเดิมเท่านั้น
-- ลำดับ rollback: `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
+- **ห้ามซ้ำภายในโรงงาน (`20261210c` ทั้ง 2 ฐาน):** ทะเบียนเดียว `PLANT_UNIQUE` ใน `src/utils/grpPlantUnique.js` = VALUES ใน SQL (ด่าน `grpPlantUnique.test.mjs`) ·
+  คัด = unique ที่ไม่ใช่ pk บนตารางแยกโรงงาน ที่ไม่มีคอลัมน์ uuid/FK (มี = แม่อยู่โรงงานเดียวอยู่แล้ว ไม่ต้องแปลง) ·
+  **ไม่แปลง (ตั้งใจ):** push endpoint · Telegram update_id · token/message_id อีเมล · index ที่ FK ชี้ (`doc_forms.doc_key` · DR `dr_products`/`lot_post_configs.mat_no` = ยังชนข้ามโรงงาน · ต้องรื้อ FK เป็นงานแยก) · ตารางทะเบียนกลาง
+  · 🔴 **upsert ที่ชี้ index ในรายการต้องเติม `plant_node_id` ใน on_conflict ไม่งั้น 42P10 (ไม่เขียนทั้งก้อน)** — เว็บ INET ทำที่ `guardedFetch` (IS_GROUP เท่านั้น · ระบบเดิม = ตัวเดิมเป๊ะ) ·
+    ฟังก์ชัน DB แก้ให้ (เก็บของเดิมใน `grp.fn_backup` kind `conflict`) · **edge function ยังไม่มีตัวไหน upsert ตารางในรายการ** — เพิ่มทีหลังต้องเติมเอง
+  · เลข running (`mtn_assign_mo_no/pr_no` · `su_next_doc_no`) ใช้ตัวนับ/ค่าสูงสุดทั้งฐาน (เจ้าของเดิม ข้าม RLS) ⇒ ไม่ชน แต่เลขของแต่ละโรงงานกระโดด (ยอมรับช่วงนำร่อง)
+  · lot-post (`lot_post_accumulations` pk = mat_no) ยังชนข้ามโรงงาน = งานแยก
+  · rollback: ข้อมูลซ้ำข้ามโรงงานแล้ว = คืน index นั้นไม่ได้ (ข้าม + warning ไม่ล้มทั้งก้อน)
+- ลำดับ rollback: `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
 
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
 - ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ

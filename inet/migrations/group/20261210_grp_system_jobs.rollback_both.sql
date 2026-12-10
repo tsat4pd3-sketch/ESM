@@ -33,7 +33,7 @@ begin
   drop function if exists grp.run_per_plant(text);
   drop function if exists grp.as_plant(uuid);
   drop function if exists grp.active_plants();
-  delete from grp.fn_backup;
+  delete from grp.fn_backup where kind in ('body', 'revoke', 'move');   -- kind 'conflict' เป็นของ 20261210c
   raise notice 'คืนเนื้อฟังก์ชัน % ตัว · คืนเจ้าของ % ตัว', n_body, n_move;
 end $$;
 select count(*) as "ฟังก์ชันที่ยังติด grp.home() ใน body ของ net (ต้อง 0)"
