@@ -11,6 +11,7 @@ import ToggleDot from '../components/ToggleDot';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';
 import Icon from '../components/Icon';
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
 import { chartAnim } from '../utils/motion';
@@ -3080,11 +3081,18 @@ export default function Management() {
 
       {/* ── Special Task Modal ── */}
       {specialModal && (
-        <div className="overlay">
-          <div className="modal" style={{ width: 'min(360px, 94vw)' }}>
-            <h3 style={{ marginTop: 0, color: '#f59e0b', fontFamily: 'var(--font-display)' }}>{tr('กำหนดงานนอกไลน์')}</h3>
-            <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: -10 }}>{specialModal.employees?.name}</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+        <Modal title={tr('กำหนดงานนอกไลน์')} sub={specialModal.employees?.name} tone="amber" width={360} onClose={() => setSpecialModal(null)}
+          footer={<>
+              <button onClick={() => assignSpecialTask(specialModal, specialTaskType)}
+                style={{ flex: 2, padding: 12, background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+                {tr('ยืนยัน')}
+              </button>
+              <button onClick={() => setSpecialModal(null)}
+                style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
+                {tr('ยกเลิก')}
+              </button>
+          </>}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {specialTaskOptions.map(t => (
                 <button key={t} onClick={() => setSpecialTaskType(t)}
                   style={{ padding: '10px 14px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer',
@@ -3095,18 +3103,7 @@ export default function Management() {
                 </button>
               ))}
             </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => assignSpecialTask(specialModal, specialTaskType)}
-                style={{ flex: 2, padding: 12, background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-                {tr('ยืนยัน')}
-              </button>
-              <button onClick={() => setSpecialModal(null)}
-                style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
-                {tr('ยกเลิก')}
-              </button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* ── Attach-doc modal ── */}
@@ -3198,10 +3195,17 @@ export default function Management() {
 
       {/* ── 4M Modal ── */}
       {show4MModal && (
-        <div className="overlay">
-          <div className="modal" style={{ width: 'min(420px, 94vw)' }}>
-            <h3 style={{ marginTop: 0, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>{tr('บันทึก 4M Change')}</h3>
-            <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: -10 }}>{tr('ไลน์:')} {show4MModal.lineName}</p>
+        <Modal title={tr('บันทึก 4M Change')} sub={<>{tr('ไลน์:')} {show4MModal.lineName}</>} width={420} busy={isSaving4M}
+          onClose={() => { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); }}
+          footer={<>
+                <button onClick={handleSave4MLog} disabled={isSaving4M} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 15, opacity: isSaving4M ? 0.6 : 1, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
+                  {isSaving4M ? tr('กำลังบันทึก...') : tr('บันทึก 4M Log')}
+                </button>
+                <button onClick={() => { if (!isSaving4M) { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); } }}
+                  style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 8, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
+                  {tr("ยกเลิก")}
+                </button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label style={labelSt}>{tr('ประเภทการเปลี่ยนแปลง')}</label>
@@ -3313,18 +3317,8 @@ export default function Management() {
                   </div>
                 );
               })()}
-              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                <button onClick={handleSave4MLog} disabled={isSaving4M} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 15, opacity: isSaving4M ? 0.6 : 1, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
-                  {isSaving4M ? tr('กำลังบันทึก...') : tr('บันทึก 4M Log')}
-                </button>
-                <button onClick={() => { if (!isSaving4M) { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); } }}
-                  style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 8, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
-                  {tr("ยกเลิก")}
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>{/* /แถว pool/ผัง */}
     </div>

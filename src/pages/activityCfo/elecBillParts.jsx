@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { AttachImage } from '../../components/ImageLightbox';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
@@ -95,10 +96,15 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
   const col = (k) => BILL_COLS.find(c => c.key === k);
   const opts = meters.filter(m => m.status === 'Active' || m.id === init?.meter_id);
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', flex: 1 }}>{tr(edit ? 'แก้ไขบิลค่าไฟ' : 'เพิ่มบิลค่าไฟ')}</div>
+    <Modal title={tr(edit ? 'แก้ไขบิลค่าไฟ' : 'เพิ่มบิลค่าไฟ')} width={760} busy={busy === 'save'} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy === 'save'}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn primary" onClick={save} disabled={!!busy || !meter || !!chk.error} title={chk.error ? tr(chk.error) : undefined}>
+            {busy === 'save' ? tr('กำลังบันทึก…') : tr('บันทึก')}
+          </button>
+      </>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           <button className="pg-btn" disabled={!!busy} onClick={() => fileRef.current?.click()} title={tr('ถ่าย/เลือกรูปบิลทั้งใบ — เก็บสัดส่วนเท่าบิลจริง ไม่ตัดขอบ')}>
             📎 {tr(busy === 'photo' ? 'กำลังเตรียมรูป…' : preview ? 'เปลี่ยนรูปบิล' : 'แนบรูปบิล')}
           </button>
@@ -131,16 +137,10 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
         {!meters.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทะเบียนมิเตอร์ — เพิ่มที่ Setting → มิเตอร์ไฟฟ้า ก่อน')}</div>}
         {meter && !chk.error && chk.warn && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⚠ {tr(chk.warn)}</div>}
         {meter && !meter.activity_id && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('มิเตอร์นี้ยังไม่ผูกกิจกรรม Scope 2 — kWh จะยังไม่ถูกลงบันทึกรายเดือน (ตั้งที่ Setting → มิเตอร์ไฟฟ้า)')}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy === 'save'}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn primary" onClick={save} disabled={!!busy || !meter || !!chk.error} title={chk.error ? tr(chk.error) : undefined}>
-            {busy === 'save' ? tr('กำลังบันทึก…') : tr('บันทึก')}
-          </button>
-        </div>
         <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
           onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p, { allowGif: false }); if (f) onPick(f); }} />
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -188,9 +188,12 @@ export function ImportModal({ meters, year, onClose, onDone }) {
     onDone();
   };
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 560px)', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr('นำเข้าบิลค่าไฟจาก Excel')}</div>
+    <Modal title={tr('นำเข้าบิลค่าไฟจาก Excel')} width={560} busy={busy} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
+          <button className="pg-btn primary" onClick={run} disabled={busy || !res?.rows.length}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
+      </>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <ImportInfo k="cfo_elec_bill" sample={{ label: 'ดาวน์โหลดแม่แบบ', onClick: template }} />
         <div style={{ fontSize: 12, color: 'var(--text2)' }}>
           {tr('ชีทแรก · สลับลำดับคอลัมน์ได้ · เลข CA ต้องอยู่ในทะเบียนมิเตอร์ · มิเตอร์+เดือนที่มีบิลแล้ว = ทับ · ไฟล์ที่ส่งออกจากหน้านี้นำเข้ากลับได้เลย')}
@@ -210,12 +213,8 @@ export function ImportModal({ meters, year, onClose, onDone }) {
             )}
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
-          <button className="pg-btn primary" onClick={run} disabled={busy || !res?.rows.length}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -18,6 +18,7 @@ import {
   Drama, MessageSquare, BellOff, LogOut, Folder, Menu, QrCode, ClipboardCheck, Star, UserRound, Plug,
   Pin, PanelLeftClose, FlaskConical, UserRoundCheck, Target, ArrowUp, Undo2, Handshake, Upload, Flag, Receipt, Hand, Trash2, Download,
   BatteryCharging, BrickWall, ShoppingCart,
+  TriangleAlert, RadioTower, Pencil, Save, LoaderCircle, Thermometer, CircleHelp, MapPin, Check, EyeOff,
 } from 'lucide-react';
 
 export const ICON_MAP = {
@@ -48,6 +49,8 @@ const LUCIDE = {
   Compass, Toolbox, Gamepad2, Camera, FolderOpen, Shield, ShieldCheck, PenLine, Globe, Drama, MessageSquare, BellOff,
   LogOut, Folder, Menu, QrCode, ClipboardCheck, Star, UserRound, Pin, PanelLeftClose,
   FlaskConical, UserRoundCheck, Target, ArrowUp, Undo2, Handshake, Upload, Flag, Receipt, Hand, Trash2, Download,
+  // 10/12 หน้า topic ค่าไฟ (EnergyMqttTopics) — แทน emoji ในเนื้อหา (คำสั่ง user "icon standard ที่ดูทางการ")
+  TriangleAlert, RadioTower, Pencil, Save, LoaderCircle, Thermometer, CircleHelp, MapPin, Check, EyeOff,
 };
 
 // emoji นำหน้าป้าย (ชุดเดียวกับ LEAD_RE ใน utils/i18n.js — รวม variation selector / ZWJ / ช่องว่าง)

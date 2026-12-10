@@ -214,6 +214,13 @@ export function stockKindOf(text) {
   if (/หน้าไลน์|ข้างไลน์|line\s*side|จุดเรียกเติม/.test(t)) hit.push('line');
   return hit.length === 1 ? hit[0] : null;
 }
+/* "ใกล้ขั้นต่ำ" (user กำหนด 10/12) = ยังเหนือ min แต่ไม่เกิน min × 1.2 · min ≤ 0/ไม่รู้ยอด = ไม่ตัดสิน */
+export const NEAR_MIN_RATIO = 1.2;
+export const isNearMin = (qty, min) => {
+  const q = Number(qty), m = Number(min);
+  return qty != null && min != null && Number.isFinite(q) && Number.isFinite(m) && m > 0 && q > m && q <= m * NEAR_MIN_RATIO;
+};
+export const wantsNearMin = (text) => /ใกล้/.test(String(text || ''));
 export const STOCK_KIND_HINTS = Object.values(STOCK_KINDS).map(k => `ต่ำกว่าขั้นต่ำ ${k.say}`);
 
 /* ── 🔎 คำค้นปัญหา (10/12) — เอาจากข้อความดิบ (ห้ามผ่าน THAI_FILLER: "ติด"/"เครื่อง" เป็นคำค้นได้) ── */

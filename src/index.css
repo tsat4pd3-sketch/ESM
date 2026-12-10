@@ -1121,6 +1121,8 @@ body.has-mnav { --mnav-h: calc(56px + env(safe-area-inset-bottom, 0px)); padding
   padding: 10px 0 12px; margin-bottom: -12px;
 }
 .m-modalfoot > button { min-height: 46px; flex: 1 1 auto; font-size: 15px !important; }
+/* <Modal> กลาง (08/12): ท้ายกรอบตรึงอยู่แล้ว · มือถือ/handheld = ปุ่มใหญ่กดง่ายแบบ .m-modalfoot เดิม (จอคอมไม่เปลี่ยน) */
+@media (max-width: 768px) { .modal-foot > button { min-height: 46px; flex: 1 1 auto; font-size: 15px !important; } }
 
 /* ─── 📱 แถบปุ่มบันทึกเกาะล่างจอ (มือถือ · ใช้ซ้ำได้ทุกหน้าที่เป็นฟอร์มยาว) ─────────────────── */
 .m-savebar {

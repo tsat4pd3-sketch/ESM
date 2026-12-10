@@ -10,20 +10,25 @@ import { loadProblemDocs, reprintProblemReport, docMatchesNow, issueProblemRepor
 import { isSharedAccount, can } from '../../utils/permissions';
 import { lineScope } from '../../utils/sectionScope';
 import ProblemFixModal from '../../components/ProblemFixModal';
-import { overlapMinutesWith, breakIntervalsIn, buildCtMap, shiftStartDate, dtCategoryOf, dtMinOutsideBreaks, strictOee, strictGap, STRICT_WARN_SHARE_PCT, matRawWindow, shiftFrameOf, clampWinToShift } from '../../utils/oee';
+import { overlapMinutesWith, breakIntervalsIn, buildCtMap, shiftStartDate, dtCategoryOf, dtMinOutsideBreaks, strictOee, strictGap, STRICT_WARN_SHARE_PCT, matRawWindow, shiftFrameOf, clampWinToShift, producedTotalCount, defectQtyAll } from '../../utils/oee';
 import ShiftGlyph from '../../components/ShiftGlyph';
 import NoticeBar from '../../components/NoticeBar';         // แถบแจ้งบรรทัดเดียว (UI §6.35)
 import FilterBar from '../../components/FilterBar';
 import { ALL } from '../../utils/filterLabels';
 import LineSelect from '../../components/LineSelect';
 import useProductionLines, { loadLinesRes } from '../../utils/useProductionLines';
-import MatLabel from '../../components/MatLabel';
+import MatLabel, { useMatIndex } from '../../components/MatLabel';
+import { matInfo } from '../../utils/matLabel';
+import ShiftDetailTimeline from '../../components/ShiftDetailTimeline';
+import { dtBucketName } from '../../utils/downtimeCategory';
+import useIsMobile from '../../utils/useIsMobile';
 import { BREAK_POLICY_COLS } from '../../utils/oeeMasters';
 import { checkWriteRows } from '../../utils/dbWrite';
 import { voidBlockReason, cleanVoidReason, SESSION_VOID, voidBadge, isVoidSession } from '../../utils/sessionStatus';
 import { tr, dateLocale } from '../../utils/i18n';
-import { toneVar, toneDim, toneLine } from '../../utils/statusTone';
+import { toneVar, toneDim } from '../../utils/statusTone';
 import { askConfirm } from '../../utils/askConfirm';
+import Modal from '../../components/Modal';
 import { CAT_META, CHIP_N, cancelBtnStyle, fmtMin, saveBtnStyle, workDate } from './shared';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -62,6 +67,9 @@ export function HistoryTab({ role }) {
      (ใบพิมพ์มีบรรทัด "⚠ ยังไม่ได้ลงวิธีแก้ไขในระบบ N รายการ" อยู่แล้ว — แต่บอกแล้วทำอะไรไม่ได้) */
   const [histFix, setHistFix] = useState(null);      // { kind, row, title, sessionId }
   const [histBreaks, setHistBreaks] = useState([]); // break_policies — หักพักตามนโยบายจากช่วงวิ่งของพาร์ท
+  const [focusRow, setFocusRow] = useState(null);   // 'dt-<id>' / 'df-<id>' — แถวที่กดมาจากไทม์ไลน์กะ
+  const isMobile = useIsMobile();
+  const matIndex = useMatIndex();
 
   const canDeleteSession = !isSharedAccount() && can('daily_report', 'delete_session', role);  // 🖥️ บัญชีกลางลบกะไม่ได้ (ดูคอมเมนต์ตัวแรกของไฟล์)
 
@@ -90,6 +98,61 @@ export function HistoryTab({ role }) {
     breakIntervalsIn({ policies: histBreaks, startMs, endMs, workDate: workDateStr, shift, processType, shiftEndMs, lineName });
   const histBreakOverlapMin = (startMs, endMs, workDateStr, shift, processType = null, shiftEndMs = null, lineName = null) =>
     histBreakIv(startMs, endMs, workDateStr, shift, processType, shiftEndMs, lineName).reduce((s2, [a, b]) => s2 + (b - a) / 60000, 0);
+
+  /* ── OEE จริง ของกะ — นับ Downtime "ในแผน" เป็นการสูญเสียด้วย (กันการติ๊กในแผนเพื่อดัน OEE)
+     ฐาน = เวลากะ − พักตามนโยบาย · ดู src/utils/oee.js · ยกมาจากบล็อกเดิมตรงตัว (redesign 10/12 ย้ายที่วางเท่านั้น)
+     คืน brkIvS ด้วย — ไทม์ไลน์กะวาดช่วงพักชุดเดียวกับที่หักออกจากฐาน */
+  const computeStrict = (s, dts) => {
+    const shiftStartMs = s.start_time ? new Date(`${shiftStartDate(s.work_date, s.start_time.slice(0, 5), s.shift)}T${s.start_time.slice(0, 5)}:00`).getTime() : null;
+    let shiftEndMs = s.end_time ? new Date(`${s.work_date}T${s.end_time.slice(0, 5)}:00`).getTime() : null;
+    if (shiftStartMs && shiftEndMs && shiftEndMs <= shiftStartMs) shiftEndMs += 86400000;
+    const brkIvS = shiftStartMs && shiftEndMs ? histBreakIv(shiftStartMs, shiftEndMs, s.work_date, s.shift, null, shiftEndMs, s.line_name) : [];
+    const breakMin = brkIvS.reduce((a, [x, y]) => a + (y - x) / 60000, 0);
+    // หยุดในแผนที่ทับช่วงพัก ถูกกันออกจากฐานไปแล้วรอบหนึ่ง — ห้ามหักซ้ำ (utils/oee §3.1)
+    const plannedDtMin = dts.filter(d => dtCategoryOf(d) === 'planned')
+      .reduce((a, d) => a + dtMinOutsideBreaks(d, brkIvS), 0);
+    const st = strictOee({ shiftMin: s.shift_min, breakMin, plannedDtMin, a: s.oee_a, p: s.oee_p, q: s.oee_q });
+    if (!st || st.oee == null) return null;
+    const gap = strictGap(s.oee, st.oee);
+    const warn = st.plannedSharePct >= STRICT_WARN_SHARE_PCT;
+    return { st, gap, warn, breakMin, plannedDtMin, brkIvS };
+  };
+
+  /* ── แยกตามชิ้นงาน (Per-MAT.NO) — ยกมาจากบล็อกเดิมตรงตัว · เพิ่มแค่คืน winStart/winEnd/partNo ให้ไทม์ไลน์ */
+  const computeMatRows = (s, orders, defects, dts) => {
+    const matNos = Array.from(new Set(orders.map(o => o.mat_no).filter(Boolean)));
+    return matNos.map(matNo => {
+      const matOrders = orders.filter(o => o.mat_no === matNo);
+      // ยอด "ผลิต" = confirmed เต็มเป้า + qty_actual ของ carry_over/cancelled — ให้ตรงกับ actual_qty
+      // ที่หัว session เสมอ (qty_actual ตอนนี้ต้องกรอกเองทุกครั้ง ไม่มี auto-estimate แล้ว จึงเชื่อถือได้)
+      const qty = matOrders.reduce((sum, o) => sum + (o.status === 'confirmed' ? (o.qty || 0) : (o.qty_actual || 0)), 0);
+      const orderIds = new Set(matOrders.map(o => o.id));
+      const ng = defects.filter(d => orderIds.has(d.prod_order_id)).reduce((sum, d) => sum + (d.qty_ng || 0) + (d.qty_suspect || 0), 0);
+      const dt = dts.filter(d => d.mat_no === matNo).reduce((sum, d) => sum + (d.duration_min || 0), 0);
+      // %P รายชิ้น (สูตรเดียวกับ modal ตรวจสอบคำขอปิดกะ): window ของพาร์ท − DT ทับซ้อน − พักนโยบาย
+      const rawH = matRawWindow(matOrders);
+      // 🔴 รัดช่วงของพาร์ทให้อยู่ในกะ — ใบที่ยืนยันย้อนหลังข้ามวันเคยทำ "ควรได้" พองเป็นพัน (utils/oee §7)
+      const sFrame = shiftFrameOf(s);
+      const { startMs: winStart, endMs: winEnd } = clampWinToShift(rawH.startMs, rawH.endMs, sFrame);
+      const ctSec = ctByMat[matNo] || 0;
+      let achievable = null, pPct = null, winLabel = null;
+      if (winStart && winEnd && winEnd > winStart) {
+        winLabel = `${fmtHm(winStart)}–${fmtHm(winEnd)}`;
+        if (ctSec > 0) {
+          // 🔚 กรอบคือช่วงที่พาร์ทวิ่ง — พักท้ายกะต้องยึด "ปลายกะ" ไม่ใช่ปลายช่วงของพาร์ท
+          const brkIvP = histBreakIv(winStart, winEnd, s.work_date, s.shift, null, sFrame?.endMs ?? null, s.line_name);
+          const runMin = Math.max(0, (winEnd - winStart) / 60000
+            - histDtOverlapMin(winStart, winEnd, dts, brkIvP)
+            - brkIvP.reduce((a2, [x, y]) => a2 + (y - x) / 60000, 0));
+          achievable = Math.floor(runMin * 60 / ctSec);
+          if (achievable > 0) pPct = Math.min(100, Math.round(qty / achievable * 100));
+        }
+      }
+      const mi = matInfo(matNo, matIndex, { name: matOrders[0]?.part_name });
+      const partNo = mi.lead === 'pno' ? mi.pNo : (mi.name || matNo);
+      return { matNo, partName: matOrders[0]?.part_name, partNo, qty, ng, dt, winLabel, winStart, winEnd, achievable, pPct };
+    }).sort((a, b) => b.qty - a.qty);
+  };
 
 
   /* 🚫 ทำกะเป็นโมฆะ — ทางเลือกที่ไม่ทำลายประวัติ แทนการ `delete` (คำสั่ง user 08/10)
@@ -359,21 +422,87 @@ export function HistoryTab({ role }) {
                   )}
                 </div>
               </div>
-              {expanded === s.id && (
-                <div style={{ borderTop: '1px solid var(--border)', padding: '12px 16px', background: 'var(--bg2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {detailErr[s.id] && (
+              {expanded === s.id && (() => {
+                /* 🧭 รายละเอียดกะ — redesign 2026-12-10 (คำขอ user "ตัวเลขชัด ปัญหาชัด ไทม์ไลน์ชัด")
+                   ลำดับ: ① ตัวเลขหลัก → ② หมายเหตุ/ใบที่ออกแล้ว → ③ ไทม์ไลน์กะ → ④ ปัญหาหลัก
+                          → ⑤ Downtime / ของเสีย รายรายการ (เวลาอยู่คอลัมน์แรก) → ⑥ แยกตามชิ้นงาน → ⑦ Prod Orders
+                   🔴 สูตรทุกตัวยกมาจากของเดิมตรงตัว (computeStrict/computeMatRows) — ย้ายที่วาง ไม่ได้แก้ตรรกะ */
+                const strict = s.oee != null ? computeStrict(s, dts) : null;
+                const matRows = computeMatRows(s, orders, defects, dts);
+                const frame = shiftFrameOf(s);
+                const unplannedMin = dts.filter(d => dtCategoryOf(d) !== 'planned').reduce((a, d) => a + (d.duration_min || 0), 0);
+                const plannedMin   = totalDT - unplannedMin;
+                const ngSum  = defects.reduce((a, d) => a + (Number(d.qty_ng) || 0), 0);
+                const susSum = defects.reduce((a, d) => a + (Number(d.qty_suspect) || 0), 0);
+                const repSum = defects.reduce((a, d) => a + (Number(d.qty_repair) || 0), 0);
+                const failed = !!detailErr[s.id];
+                // ปัญหาหลัก: หยุดนอกแผนรวมตามประเภท (นาทีเต็ม — คำถาม "เครื่องหยุดกี่นาที") · ของเสียรวมตามประเภท (defectQtyAll = ชุดรายการ/พาเรโต)
+                const topDt = Object.values(dts.filter(d => dtCategoryOf(d) !== 'planned').reduce((m, d) => {
+                  const k = dtBucketName(d);   // ถังขยะ "อื่นๆ/Alarm ไม่ระบุ" แตกตามเครื่อง (กฎ downtime-bucket)
+                  (m[k] ||= { name: k, min: 0, n: 0 }); m[k].min += d.duration_min || 0; m[k].n += 1; return m;
+                }, {})).sort((a, b) => b.min - a.min);
+                const topDf = Object.values(defects.reduce((m, d) => {
+                  const k = d.dr_defect_types?.name_th || tr('ไม่ระบุประเภท');
+                  (m[k] ||= { name: k, qty: 0, n: 0 }); m[k].qty += defectQtyAll(d); m[k].n += 1; return m;
+                }, {})).sort((a, b) => b.qty - a.qty);
+                const dfTotal = topDf.reduce((a, x) => a + x.qty, 0);
+                const pick = (key) => {
+                  setFocusRow(key);
+                  requestAnimationFrame(() => document.getElementById(`hist-${key}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+                };
+                const rowFocus = (key) => focusRow === key ? { outline: '2px solid var(--accent)', outlineOffset: 1 } : null;
+                const secTitle = (text, extra) => (
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{text}</span>
+                    {extra && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{extra}</span>}
+                  </div>
+                );
+                const timeCol = { fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: 'var(--text2)', width: 96, flexShrink: 0 };
+                return (
+                <div style={{ borderTop: '1px solid var(--border)', padding: '14px 16px', background: 'var(--bg2)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  {failed && (
                     <div style={{ fontSize: 12, color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
                       ⚠️ {tr("โหลดรายละเอียดกะนี้ไม่สำเร็จ")} ({detailErr[s.id]}) — Downtime/{tr("ของเสีย/ใบผลิตด้านล่างอาจว่างเพราะอ่านไม่ได้ ไม่ใช่เพราะไม่มี")} ·{' '}
                       <button onClick={e => { e.stopPropagation(); loadDetail(s.id, { force: true }); }} style={cancelBtnStyle}>{tr('ลองใหม่')}</button>
                     </div>
                   )}
-                  {/* หมายเหตุของหัวหน้ากลุ่ม (ผู้ขอปิดกะ) — เขียนตอนส่งขอปิดกะ */}
+
+                  {/* ① ตัวเลขหลักของกะ */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignContent: 'start' }}>
+                    <Tile big label="OEE" value={s.oee != null ? `${s.oee.toFixed(1)}%` : '—'} color={s.oee != null ? pctColor(s.oee) : 'var(--muted)'}
+                      sub={strict ? <>{tr('OEE จริง')} <b style={{ color: pctColor(strict.st.oee) }}>{strict.st.oee.toFixed(1)}%</b></> : null} />
+                    <Tile label="Availability" value={s.oee_a != null ? `${s.oee_a.toFixed(1)}%` : '—'} color={s.oee_a != null ? pctColor(s.oee_a) : 'var(--muted)'}
+                      sub={strict ? <>{tr('A จริง')} {strict.st.a.toFixed(1)}%</> : null} />
+                    <Tile label="Performance" value={s.oee_p != null ? `${s.oee_p.toFixed(1)}%` : '—'} color={s.oee_p != null ? pctColor(s.oee_p) : 'var(--muted)'} />
+                    <Tile label="Quality" value={s.oee_q != null ? `${s.oee_q.toFixed(1)}%` : '—'} color={s.oee_q != null ? pctColor(s.oee_q) : 'var(--muted)'} />
+                    <Tile label={tr('ยอดผลิต')} value={failed ? '—' : producedTotalCount(s.actual_qty, defects).toLocaleString()} color="var(--text)"
+                      sub={<>{tr('งานดี')} {(s.actual_qty || 0).toLocaleString()} {tr('ชิ้น')}</>} />
+                    <Tile label={tr('ของเสีย')} value={failed ? '—' : ngSum.toLocaleString()} color={ngSum > 0 ? 'var(--red)' : 'var(--text)'}
+                      sub={<>{tr('สงสัย')} {susSum} · {tr('ซ่อม')} {repSum}</>} />
+                    <Tile label="Downtime" value={failed ? '—' : fmtMin(totalDT)} color="var(--text)"
+                      sub={<><span style={{ color: unplannedMin > 0 ? 'var(--red)' : 'inherit' }}>{tr('นอกแผน')} {fmtMin(unplannedMin)}</span> · {tr('ในแผน')} {fmtMin(plannedMin)}</>} />
+                  </div>
+                  {/* OEE จริง — นับ Downtime "ในแผน" เป็นการสูญเสียด้วย (กันการติ๊กในแผนเพื่อดัน OEE) · ฐาน = เวลากะ − พักตามนโยบาย */}
+                  {strict && (
+                    <div style={{ marginTop: -8, fontSize: 11, color: strict.warn ? 'var(--amber)' : 'var(--muted)', lineHeight: 1.6,
+                      ...(strict.warn ? { background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '6px 10px' } : null) }}>
+                      <b>{tr('OEE จริง (นับหยุดในแผนเป็นการสูญเสีย)')}</b> · {tr("ฐาน = เวลากะ")} {s.shift_min} {tr('น. − พัก')} {Math.round(strict.breakMin)} {tr("น.")} = {strict.st.baseMin} {tr("น.")}
+                      {strict.plannedDtMin > 0 ? ` · ${tr("หยุดในแผน")} ${Math.round(strict.plannedDtMin)} ${tr("น. — สูตรมาตรฐานกันออกจากฐาน (เหลือ")} ${strict.st.loadMin} ${tr("น.) แต่ตัวนี้นับเป็นสูญเสีย")}` : tr(" · ไม่มีหยุดในแผน = เท่ากับ OEE")}
+                      {strict.gap > 0.05 && (
+                        <div>
+                          {strict.warn ? '⚠️ ' : ''}{tr('ต่ำกว่า OEE ที่รายงาน')} {strict.gap.toFixed(1)} {tr("จุด — มาจากหยุด \"ในแผน")}" {Math.round(strict.plannedDtMin)} {tr('นาที (')}{strict.st.plannedSharePct.toFixed(1)}% {tr("ของฐาน")})
+                          {strict.warn ? tr(" · ตรวจว่าประเภท Downtime เหล่านี้ควรเป็น \"ในแผน\" จริงหรือไม่") : ''}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ② หมายเหตุของหัวหน้ากลุ่ม (ผู้ขอปิดกะ) / ผู้อนุมัติปิดกะ */}
                   {s.close_request_note && (
                     <NoticeBar tone="info" style={{ marginBottom: 0 }}>
                       {tr("หมายเหตุหัวหน้ากลุ่ม")} ({s.close_requested_by_name || '—'}): <b>{s.close_request_note}</b>
                     </NoticeBar>
                   )}
-                  {/* หมายเหตุผู้อนุมัติปิดกะ (ถ้ามี — SV กรอกตอนกดอนุมัติ) */}
                   {s.close_approve_note && (
                     <NoticeBar tone="info" style={{ marginBottom: 0 }}>
                       {tr("หมายเหตุผู้อนุมัติ")} ({s.closed_by_name || '—'}): <b>{s.close_approve_note}</b>
@@ -381,8 +510,7 @@ export function HistoryTab({ role }) {
                   )}
                   {/* 🧾 ใบรายงานปัญหาที่ออกไปแล้วของกะนี้ + เตือนเมื่อข้อมูลปัจจุบัน "ไม่ตรงกับใบที่ยื่นไป"
                       🔴 กฎความซื่อสัตย์ของจอ: ใบเลขเดียวกันต้องเป็นเนื้อเดียวกัน — ข้อมูลต้นทางถูกแก้ทีหลัง
-                         ระบบจะยังพิมพ์ "ใบเดิม" ให้ (ถูกต้องตามเอกสารที่ยื่นไป) แต่ต้องบอกบนจอว่าต่างแล้ว
-                         ไม่ใช่เงียบ และไม่ใช่พิมพ์ของใหม่ทับเลขเดิม */}
+                         ระบบจะยังพิมพ์ "ใบเดิม" ให้ (ถูกต้องตามเอกสารที่ยื่นไป) แต่ต้องบอกบนจอว่าต่างแล้ว */}
                   {(probDocs[s.id] || []).length > 0 && (
                     <div style={{ fontSize: 11.5, color: 'var(--muted)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px', lineHeight: 1.6 }}>
                       <b style={{ color: 'var(--text)' }}>{tr('ใบรายงานปัญหาที่ออกไปแล้ว')}</b> (FM-PD1-019 · {tr("เก็บ 1 ปี")})
@@ -405,146 +533,177 @@ export function HistoryTab({ role }) {
                       })}
                     </div>
                   )}
-                  {/* OEE detail row */}
-                  {s.oee != null && (
-                    <div style={{ display: 'flex', gap: 20, padding: '8px 12px', background: toneDim(oeeTone), borderRadius: 'var(--r-md)', border: `1px solid ${toneLine(oeeTone)}`, flexWrap: 'wrap' }}>
-                      {[
-                        { label: 'Availability', value: s.oee_a },
-                        { label: 'Performance',  value: s.oee_p },
-                        { label: 'Quality',      value: s.oee_q },
-                      ].map(k => {
-                        const c = (k.value||0) >= 85 ? 'var(--green)' : (k.value||0) >= 65 ? 'var(--amber)' : 'var(--red)';
-                        return (
-                          <div key={k.label} style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr(k.label)}</div>
-                            <div style={{ fontSize: 16, fontWeight: 800, color: c }}>{k.value != null ? `${k.value.toFixed(1)}%` : '—'}</div>
+
+                  {/* ③ ไทม์ไลน์กะ */}
+                  {frame && (dts.length > 0 || defects.length > 0 || matRows.some(r => r.winStart)) && (
+                    <div>
+                      {secTitle(tr('ไทม์ไลน์กะ'), frame.endMs ? `${fmtHm(frame.startMs)} – ${fmtHm(frame.endMs)}` : null)}
+                      <ShiftDetailTimeline isMobile={isMobile} frame={frame}
+                        breaks={strict?.brkIvS || []}
+                        parts={matRows.map(r => ({ key: r.matNo, label: r.partNo || r.matNo, startMs: r.winStart, endMs: r.winEnd }))}
+                        downtimes={dts} defects={defects}
+                        onPickDowntime={d => pick(`dt-${d.id}`)} onPickDefect={d => pick(`df-${d.id}`)} />
+                    </div>
+                  )}
+
+                  {/* ④ ปัญหาหลักของกะ */}
+                  {(topDt.length > 0 || topDf.length > 0) && (
+                    <div>
+                      {secTitle(tr('ปัญหาหลักของกะ'), tr('เรียงจากมากไปน้อย'))}
+                      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 8, alignContent: 'start' }}>
+                        {[
+                          { title: 'หยุดนอกแผน', rows: topDt.slice(0, 3).map(x => ({ name: x.name, val: fmtMin(x.min), share: unplannedMin > 0 ? Math.round(x.min / unplannedMin * 100) : null, n: x.n })), more: topDt.length - 3, empty: 'ไม่มีหยุดนอกแผน' },
+                          { title: 'ของเสีย', rows: topDf.slice(0, 3).map(x => ({ name: x.name, val: x.qty, unit: 'ชิ้น', share: dfTotal > 0 ? Math.round(x.qty / dfTotal * 100) : null, n: x.n })), more: topDf.length - 3, empty: 'ไม่มีของเสีย' },
+                        ].map(box => (
+                          <div key={box.title} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{tr(box.title)}</div>
+                            {box.rows.length === 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(box.empty)}</div>}
+                            {box.rows.map((r, i) => (
+                              <div key={r.name} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '3px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
+                                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', width: 14 }}>{i + 1}</span>
+                                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', flex: 1, minWidth: 0 }}>{r.name}</span>
+                                <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{r.n} {tr('ครั้ง')}{r.share != null ? ` · ${r.share}%` : ''}</span>
+                                <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right' }}>{r.val}{r.unit ? ` ${tr(r.unit)}` : ''}</span>
+                              </div>
+                            ))}
+                            {box.more > 0 && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>+ {tr('อีก')} {box.more} {tr('ประเภท (ดูรายการด้านล่าง)')}</div>}
                           </div>
-                        );
-                      })}
-                      <div style={{ textAlign: 'center', marginLeft: 'auto' }}>
-                        <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>OEE</div>
-                        <div style={{ fontSize: 22, fontWeight: 900, color: oeeColor }}>{s.oee.toFixed(1)}%</div>
+                        ))}
                       </div>
                     </div>
                   )}
 
-                  {/* OEE จริง — นับ Downtime "ในแผน" เป็นการสูญเสียด้วย (กันการติ๊กในแผนเพื่อดัน OEE)
-                      ฐาน = เวลากะ − พักตามนโยบาย · ดู src/utils/oee.js */}
-                  {s.oee != null && (() => {
-                    const shiftStartMs = s.start_time ? new Date(`${shiftStartDate(s.work_date, s.start_time.slice(0, 5), s.shift)}T${s.start_time.slice(0, 5)}:00`).getTime() : null;
-                    let shiftEndMs = s.end_time ? new Date(`${s.work_date}T${s.end_time.slice(0, 5)}:00`).getTime() : null;
-                    if (shiftStartMs && shiftEndMs && shiftEndMs <= shiftStartMs) shiftEndMs += 86400000;
-                    const brkIvS = shiftStartMs && shiftEndMs ? histBreakIv(shiftStartMs, shiftEndMs, s.work_date, s.shift, null, shiftEndMs, s.line_name) : [];
-                    const breakMin = brkIvS.reduce((a, [x, y]) => a + (y - x) / 60000, 0);
-                    // หยุดในแผนที่ทับช่วงพัก ถูกกันออกจากฐานไปแล้วรอบหนึ่ง — ห้ามหักซ้ำ (utils/oee §3.1)
-                    const plannedDtMin = dts.filter(d => dtCategoryOf(d) === 'planned')
-                      .reduce((a, d) => a + dtMinOutsideBreaks(d, brkIvS), 0);
-                    const st = strictOee({ shiftMin: s.shift_min, breakMin, plannedDtMin, a: s.oee_a, p: s.oee_p, q: s.oee_q });
-                    if (!st || st.oee == null) return null;
-                    const gap = strictGap(s.oee, st.oee);
-                    const warn = st.plannedSharePct >= STRICT_WARN_SHARE_PCT;
-                    const c = st.oee >= 85 ? 'var(--green)' : st.oee >= 65 ? 'var(--amber)' : 'var(--red)';
-                    return (
-                      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', borderRadius: 'var(--r-md)',
-                        background: warn ? 'var(--amber-dim)' : 'var(--bg3)', border: `1px solid ${warn ? 'var(--amber-line)' : 'var(--border)'}` }}>
-                        <div>
-                          <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr('OEE จริง (นับหยุดในแผนเป็นการสูญเสีย)')}</div>
-                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                            {tr("ฐาน = เวลากะ")} {s.shift_min} {tr('น. − พัก')} {Math.round(breakMin)} {tr("น.")} = {st.baseMin} {tr("น.")}
-                            {plannedDtMin > 0 ? ` · ${tr("หยุดในแผน")} ${Math.round(plannedDtMin)} ${tr("น. — สูตรมาตรฐานกันออกจากฐาน (เหลือ")} ${st.loadMin} ${tr("น.) แต่ตัวนี้นับเป็นสูญเสีย")}` : tr(" · ไม่มีหยุดในแผน = เท่ากับ OEE")}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 16, marginLeft: 'auto', alignItems: 'center' }}>
-                          <div style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr('A จริง')}</div>
-                            <div style={{ fontSize: 15, fontWeight: 800, color: st.a >= 85 ? 'var(--green)' : st.a >= 65 ? 'var(--amber)' : 'var(--red)' }}>{st.a.toFixed(1)}%</div>
-                          </div>
-                          <div style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{tr('OEE จริง')}</div>
-                            <div style={{ fontSize: 22, fontWeight: 900, color: c }}>{st.oee.toFixed(1)}%</div>
-                          </div>
-                        </div>
-                        {gap > 0.05 && (
-                          <div style={{ width: '100%', fontSize: 11, color: warn ? 'var(--amber)' : 'var(--muted)' }}>
-                            {warn ? '⚠️ ' : ''}{tr('ต่ำกว่า OEE ที่รายงาน')} {gap.toFixed(1)} {tr("จุด — มาจากหยุด \"ในแผน")}" {Math.round(plannedDtMin)} {tr('นาที (')}{st.plannedSharePct.toFixed(1)}% {tr("ของฐาน")})
-                            {warn ? tr(" · ตรวจว่าประเภท Downtime เหล่านี้ควรเป็น \"ในแผน\" จริงหรือไม่") : ''}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* Per-MAT.NO breakdown */}
-                  {(() => {
-                    const matNos = Array.from(new Set(orders.map(o => o.mat_no).filter(Boolean)));
-                    if (!matNos.length) return null;
-                    const rows = matNos.map(matNo => {
-                      const matOrders = orders.filter(o => o.mat_no === matNo);
-                      // ยอด "ผลิต" = confirmed เต็มเป้า + qty_actual ของ carry_over/cancelled — ให้ตรงกับ actual_qty
-                      // ที่หัว session เสมอ (qty_actual ตอนนี้ต้องกรอกเองทุกครั้ง ไม่มี auto-estimate แล้ว จึงเชื่อถือได้)
-                      const qty = matOrders.reduce((sum, o) => sum + (o.status === 'confirmed' ? (o.qty || 0) : (o.qty_actual || 0)), 0);
-                      const orderIds = new Set(matOrders.map(o => o.id));
-                      const ng = defects.filter(d => orderIds.has(d.prod_order_id)).reduce((sum, d) => sum + (d.qty_ng || 0) + (d.qty_suspect || 0), 0);
-                      const dt = dts.filter(d => d.mat_no === matNo).reduce((sum, d) => sum + (d.duration_min || 0), 0);
-                      // %P รายชิ้น (สูตรเดียวกับ modal ตรวจสอบคำขอปิดกะ): window ของพาร์ท − DT ทับซ้อน − พักนโยบาย
-                      const rawH = matRawWindow(matOrders);
-                      // 🔴 รัดช่วงของพาร์ทให้อยู่ในกะ — ใบที่ยืนยันย้อนหลังข้ามวันเคยทำ "ควรได้" พองเป็นพัน (utils/oee §7)
-                      const sFrame = shiftFrameOf(s);
-                      const { startMs: winStart, endMs: winEnd } = clampWinToShift(rawH.startMs, rawH.endMs, sFrame);
-                      const ctSec = ctByMat[matNo] || 0;
-                      let achievable = null, pPct = null, winLabel = null;
-                      if (winStart && winEnd && winEnd > winStart) {
-                        const fmtT = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-                        winLabel = `${fmtT(winStart)}–${fmtT(winEnd)}`;
-                        if (ctSec > 0) {
-                          // 🔚 กรอบคือช่วงที่พาร์ทวิ่ง — พักท้ายกะต้องยึด "ปลายกะ" ไม่ใช่ปลายช่วงของพาร์ท
-                          const brkIvP = histBreakIv(winStart, winEnd, s.work_date, s.shift, null, sFrame?.endMs ?? null, s.line_name);
-                          const runMin = Math.max(0, (winEnd - winStart) / 60000
-                            - histDtOverlapMin(winStart, winEnd, dts, brkIvP)
-                            - brkIvP.reduce((a2, [x, y]) => a2 + (y - x) / 60000, 0));
-                          achievable = Math.floor(runMin * 60 / ctSec);
-                          if (achievable > 0) pPct = Math.min(100, Math.round(qty / achievable * 100));
-                        }
-                      }
-                      return { matNo, partName: matOrders[0]?.part_name, qty, ng, dt, winLabel, achievable, pPct };
-                    }).sort((a, b) => b.qty - a.qty);
-                    return (
-                      <div>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 6 }}>{tr('สรุปแยกตามชิ้นงาน (')}{rows.length} {tr('รายการ) — %P รายชิ้นคิดจากช่วงเวลาที่พาร์ทวิ่งจริง (หัก DT + พักนโยบาย)')}</div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {rows.map(r => (
-                            <div key={r.matNo} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', background: 'var(--card-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
-                              <MatLabel mat={r.matNo} name={r.partName} />
-                              {r.winLabel && <span style={{ fontSize: 11, color: 'var(--blue)' }}>{r.winLabel}</span>}
-                              <span style={{ flex: 1 }} />
-                              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)' }}>{tr('ผลิต')} {r.qty}</span>
-                              {r.achievable != null && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)' }}>{tr('ควรได้')} {r.achievable}</span>}
-                              {r.pPct != null && (
-                                <span style={{ fontSize: 11, fontWeight: 800, padding: '1px 8px', borderRadius: 'var(--r-pill)',
-                                  color: r.pPct >= 85 ? 'var(--green)' : r.pPct >= 70 ? 'var(--amber)' : 'var(--red)',
-                                  background: r.pPct >= 85 ? 'var(--green-dim)' : r.pPct >= 70 ? 'var(--amber-dim)' : 'var(--red-dim)' }}>
-                                  %P ≈ {r.pPct}%
-                                </span>
-                              )}
-                              {r.ng > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--red)' }}>NG {r.ng}</span>}
-                              {r.dt > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)' }}>DT {fmtMin(r.dt)}</span>}
+                  {/* ⑤ Downtime รายรายการ — เรียงตามเวลา · เวลาอยู่คอลัมน์แรก */}
+                  <div>
+                    {secTitle(`Downtime (${dts.length} ${tr("รายการ")})`, dts.length ? `${tr('รวม')} ${fmtMin(totalDT)}` : null)}
+                    {dts.length === 0 ? (
+                      <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ไม่มี Downtime')}</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {dts.map(d => {
+                          const cat = CAT_META[dtCategoryOf(d)] || CAT_META.unplanned;
+                          return (
+                            <div key={d.id} id={`hist-dt-${d.id}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '7px 10px', background: 'var(--card)', borderRadius: 'var(--r-md)', borderLeft: `3px solid ${d.dr_downtime_types?.color || 'var(--muted)'}`, flexWrap: isMobile ? 'wrap' : 'nowrap', ...rowFocus(`dt-${d.id}`) }}>
+                              <div style={timeCol}>
+                                {d.started_at ? fmtTime(new Date(d.started_at)) : '—'}
+                                {d.ended_at && <span style={{ color: 'var(--muted)' }}>–{fmtTime(new Date(d.ended_at))}</span>}
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: cat.bg, color: cat.color, fontWeight: 700 }}>{tr(cat.label)}</span>
+                                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{d.dr_downtime_types?.name_th}</span>
+                                </div>
+                                {d.description && <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{d.description}</div>}
+                                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>
+                                  {[d.machine_no && `${tr('เครื่อง')} ${d.machine_no}`, d.reported_by_name].filter(Boolean).join(' · ')}
+                                </div>
+                              </div>
+                              {d.mat_no && <span style={{ ...CHIP_N, alignSelf: 'center' }}>{d.mat_no}</span>}
+                              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right', alignSelf: 'center' }}>{fmtMin(d.duration_min)}</span>
+                              {/* 🛠 เกณฑ์เดียวกับแท็บ Live (นอกแผน ≥ PROBLEM_MIN_MINUTES) — ยังไม่ลง = ส้ม · ลงแล้ว = เขียวเงียบ */}
+                              <div style={{ width: 92, flexShrink: 0, alignSelf: 'center', textAlign: 'right' }}>
+                                {dtNeedsFix(d) && (() => {
+                                  const done = !!String(d.fix_action || '').trim();
+                                  return (
+                                    <button onClick={e => { e.stopPropagation(); setHistFix({ kind: 'downtime', row: d, sessionId: s.id,
+                                      title: `${d.dr_downtime_types?.name_th || 'Downtime'}${d.machine_no ? ` · ${d.machine_no}` : ''} · ${fmtMin(d.duration_min)}` }); }}
+                                      title={done
+                                        ? `${tr("ลงวิธีแก้ไขแล้ว")}${d.fix_by ? ` ${tr("โดย")} ${d.fix_by}` : ''}${String(d.followup_result || '').trim() ? tr(' · มีผลตรวจติดตาม') : tr(' — ยังไม่ลงผลตรวจติดตาม')}`
+                                        : `${tr("หยุดเกิน")} ${PROBLEM_MIN_MINUTES} ${tr("นาที — ลงวิธีแก้ไข + ผลตรวจติดตามย้อนหลังได้")}`}
+                                      style={fixBtnStyle(done)}>
+                                      {done ? tr("แก้ไขแล้ว") : tr("ลงวิธีแก้ไข")}
+                                    </button>
+                                  );
+                                })()}
+                              </div>
                             </div>
-                          ))}
-                        </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })()}
+                    )}
+                  </div>
 
-                  {/* Prod orders */}
+                  {/* ⑤ ของเสียรายรายการ */}
+                  {defects.length > 0 && (
+                    <div>
+                      {secTitle(`${tr('ของเสีย')} (${defects.length} ${tr("รายการ")})`, `NG ${ngSum} · ${tr('สงสัย')} ${susSum} · ${tr('ซ่อม')} ${repSum}`)}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {defects.map(d => (
+                          <div key={d.id} id={`hist-df-${d.id}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '7px 10px', background: 'var(--card)', borderRadius: 'var(--r-md)', borderLeft: `3px solid ${d.dr_defect_types?.color || 'var(--red)'}`, flexWrap: isMobile ? 'wrap' : 'nowrap', ...rowFocus(`df-${d.id}`) }}>
+                            <div style={timeCol}>{fmtTime(new Date(d.logged_at))}</div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{d.dr_defect_types?.name_th || '—'}</div>
+                              {d.description && <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{d.description}</div>}
+                              {d.reported_by_name && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{d.reported_by_name}</div>}
+                            </div>
+                            {d.prod_orders?.prod_no && (
+                              <span style={{ ...CHIP_N, fontFamily: 'monospace', alignSelf: 'center' }}>{d.prod_orders.prod_no}</span>
+                            )}
+                            <div style={{ display: 'flex', gap: 8, alignSelf: 'center', whiteSpace: 'nowrap', minWidth: 64, justifyContent: 'flex-end' }}>
+                              {d.qty_ng      > 0 && <span style={{ fontSize: 14, color: 'var(--red)', fontWeight: 800 }}>NG {d.qty_ng}</span>}
+                              {d.qty_suspect > 0 && <span style={{ fontSize: 12, color: 'var(--amber)', fontWeight: 700 }}>{tr('สงสัย')} {d.qty_suspect}</span>}
+                              {/* ซ่อม = ยังไม่รู้ผล (ไม่ดี ไม่เสีย) ⇒ ไม่ใช้สี */}
+                              {d.qty_repair  > 0 && <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>{tr('ซ่อม')} {d.qty_repair}</span>}
+                            </div>
+                            {/* ของเสียทุกรายการเข้าใบรายงานปัญหา (ไม่มีเกณฑ์เวลา) → ลงวิธีแก้ไขได้ทุกแถว */}
+                            <div style={{ width: 92, flexShrink: 0, alignSelf: 'center', textAlign: 'right' }}>
+                              {(() => {
+                                const done = !!String(d.fix_action || '').trim();
+                                return (
+                                  <button onClick={e => { e.stopPropagation(); setHistFix({ kind: 'defect', row: d, sessionId: s.id,
+                                    title: `${d.dr_defect_types?.name_th || tr('ของเสีย')} · NG ${d.qty_ng || 0}` }); }}
+                                    title={done
+                                      ? `${tr("ลงวิธีแก้ไขแล้ว")}${d.fix_by ? ` ${tr("โดย")} ${d.fix_by}` : ''}`
+                                      : tr("ลงวิธีแก้ไข + ผลตรวจติดตามย้อนหลัง (เติมลงใบรายงานปัญหาให้อัตโนมัติ)")}
+                                    style={fixBtnStyle(done)}>
+                                    {done ? tr("แก้ไขแล้ว") : tr("ลงวิธีแก้ไข")}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ⑥ แยกตามชิ้นงาน — %P รายชิ้นคิดจากช่วงเวลาที่พาร์ทวิ่งจริง (หัก DT + พักนโยบาย) */}
+                  {matRows.length > 0 && (
+                    <div>
+                      {secTitle(`${tr('แยกตามชิ้นงาน')} (${matRows.length} ${tr('รายการ')})`, tr('%P รายชิ้นคิดจากช่วงเวลาที่พาร์ทวิ่งจริง (หัก DT + พักนโยบาย)'))}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {matRows.map(r => (
+                          <div key={r.matNo} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 10px', background: 'var(--card-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
+                            {r.winLabel ? <span style={timeCol}>{r.winLabel}</span> : <span style={{ ...timeCol, color: 'var(--muted)' }}>—</span>}
+                            <MatLabel mat={r.matNo} name={r.partName} />
+                            <span style={{ flex: 1 }} />
+                            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ผลิต')} <b style={{ fontSize: 14, color: 'var(--text)' }}>{r.qty}</b>
+                              {r.achievable != null && <> / {tr('ควรได้')} <b style={{ color: 'var(--text2)' }}>{r.achievable}</b></>}</span>
+                            {r.pPct != null && (
+                              <span style={{ fontSize: 11, fontWeight: 800, padding: '1px 8px', borderRadius: 'var(--r-pill)',
+                                color: r.pPct >= 85 ? 'var(--green)' : r.pPct >= 70 ? 'var(--amber)' : 'var(--red)',
+                                background: r.pPct >= 85 ? 'var(--green-dim)' : r.pPct >= 70 ? 'var(--amber-dim)' : 'var(--red-dim)' }}>
+                                %P ≈ {r.pPct}%
+                              </span>
+                            )}
+                            {r.ng > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--red)' }}>NG {r.ng}</span>}
+                            {r.dt > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>DT {fmtMin(r.dt)}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ⑦ Prod orders (พับไว้เป็นค่าเริ่มต้น) */}
                   {orders.length > 0 && (() => {
                     const minimized = ordersMinimized[s.id] ?? true;
                     return (
                     <div>
                       <div
                         onClick={() => setOrdersMinimized(m => ({ ...m, [s.id]: !minimized }))}
-                        style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, userSelect: 'none' }}>
-                        <span style={{ fontSize: 11 }}>{minimized ? '▶' : '▼'}</span>
-                        📋 Prod Orders ({orders.length} {tr("ใบ")})
+                        style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, userSelect: 'none' }}>
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{minimized ? '▶' : '▼'}</span>
+                        Prod Orders ({orders.length} {tr("ใบ")})
                       </div>
                       {!minimized && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -571,104 +730,9 @@ export function HistoryTab({ role }) {
                     </div>
                     );
                   })()}
-
-                  {/* Defect logs */}
-                  {defects.length > 0 && (
-                    <div>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--red)', marginBottom: 6 }}>{tr('🔴 งานเสีย (')}{defects.length} {tr("รายการ")})</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {defects.map(d => (
-                          <div key={d.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 10px', background: 'var(--card)', borderRadius: 'var(--r-md)', borderLeft: `3px solid ${d.dr_defect_types?.color || 'var(--red)'}` }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', flex: 1 }}>{d.dr_defect_types?.name_th || '—'}</span>
-                              {d.prod_orders?.prod_no && (
-                                <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: 'var(--green-dim)', color: 'var(--green)', fontWeight: 700, fontFamily: 'monospace' }}>
-                                  {d.prod_orders.prod_no}
-                                </span>
-                              )}
-                              {d.qty_ng      > 0 && <span style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>NG {d.qty_ng}</span>}
-                              {d.qty_suspect > 0 && <span style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}>{tr('สงสัย')} {d.qty_suspect}</span>}
-                              {/* ซ่อม = ยังไม่รู้ผล (ไม่ดี ไม่เสีย) ⇒ ไม่ใช้สี — NG(แดง)/สงสัย(เหลือง = ถังเหลืองจริง) พอแล้ว */}
-                          {d.qty_repair  > 0 && <span style={{ fontSize: 11, color: 'var(--text2)', fontWeight: 700 }}>{tr('ซ่อม')} {d.qty_repair}</span>}
-                              {/* ของเสียทุกรายการเข้าใบรายงานปัญหา (ไม่มีเกณฑ์เวลา) → ลงวิธีแก้ไขได้ทุกแถว */}
-                              {(() => {
-                                const done = !!String(d.fix_action || '').trim();
-                                return (
-                                  <button onClick={e => { e.stopPropagation(); setHistFix({ kind: 'defect', row: d, sessionId: s.id,
-                                    title: `${d.dr_defect_types?.name_th || tr('ของเสีย')} · NG ${d.qty_ng || 0}` }); }}
-                                    title={done
-                                      ? `${tr("ลงวิธีแก้ไขแล้ว")}${d.fix_by ? ` ${tr("โดย")} ${d.fix_by}` : ''}`
-                                      : tr("ลงวิธีแก้ไข + ผลตรวจติดตามย้อนหลัง (เติมลงใบรายงานปัญหาให้อัตโนมัติ)")}
-                                    style={{ fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer',
-                                      borderRadius: 20, padding: '3px 10px',
-                                      color: done ? 'var(--green)' : '#fff',
-                                      background: done ? 'var(--green-dim)' : 'var(--amber)',
-                                      border: done ? '1px solid var(--green-line)' : 'none' }}>
-                                    {done ? tr("แก้ไขแล้ว") : tr("ลงวิธีแก้ไข")}
-                                  </button>
-                                );
-                              })()}
-                            </div>
-                            {d.description && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{d.description}</div>}
-                            <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                              {fmtTime(new Date(d.logged_at))}{d.reported_by_name && ` · ${d.reported_by_name}`}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Downtime logs */}
-                  <div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 6 }}>⏱ Downtime ({dts.length} {tr("รายการ")})</div>
-                    {dts.length === 0 ? (
-                      <div style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('ไม่มี Downtime')}</div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {dts.map(d => {
-                          const cat = CAT_META[dtCategoryOf(d)] || CAT_META.unplanned;
-                          return (
-                            <div key={d.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 10px', background: 'var(--card)', borderRadius: 'var(--r-md)', borderLeft: `3px solid ${d.dr_downtime_types?.color || 'var(--muted)'}` }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: cat.bg, color: cat.color, fontWeight: 700 }}>{tr(cat.label)}</span>
-                                <span style={{ fontSize: 12, color: 'var(--text)', flex: 1 }}>{d.dr_downtime_types?.name_th}</span>
-                                {d.machine_no && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· {d.machine_no}</span>}
-                                {d.mat_no && <span style={CHIP_N}>{d.mat_no}</span>}
-                                <span style={{ fontSize: 12, fontWeight: 700, color: d.dr_downtime_types?.color || 'var(--muted)' }}>{fmtMin(d.duration_min)}</span>
-                                {/* 🛠 เกณฑ์เดียวกับแท็บ Live (นอกแผน ≥ PROBLEM_MIN_MINUTES) — ยังไม่ลง = ส้ม · ลงแล้ว = เขียวเงียบ */}
-                                {dtNeedsFix(d) && (() => {
-                                  const done = !!String(d.fix_action || '').trim();
-                                  return (
-                                    <button onClick={e => { e.stopPropagation(); setHistFix({ kind: 'downtime', row: d, sessionId: s.id,
-                                      title: `${d.dr_downtime_types?.name_th || 'Downtime'}${d.machine_no ? ` · ${d.machine_no}` : ''} · ${fmtMin(d.duration_min)}` }); }}
-                                      title={done
-                                        ? `${tr("ลงวิธีแก้ไขแล้ว")}${d.fix_by ? ` ${tr("โดย")} ${d.fix_by}` : ''}${String(d.followup_result || '').trim() ? tr(' · มีผลตรวจติดตาม') : tr(' — ยังไม่ลงผลตรวจติดตาม')}`
-                                        : `${tr("หยุดเกิน")} ${PROBLEM_MIN_MINUTES} ${tr("นาที — ลงวิธีแก้ไข + ผลตรวจติดตามย้อนหลังได้")}`}
-                                      style={{ fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer',
-                                        borderRadius: 20, padding: '3px 10px',
-                                        color: done ? 'var(--green)' : '#fff',
-                                        background: done ? 'var(--green-dim)' : 'var(--amber)',
-                                        border: done ? '1px solid var(--green-line)' : 'none' }}>
-                                      {done ? tr("แก้ไขแล้ว") : tr("ลงวิธีแก้ไข")}
-                                    </button>
-                                  );
-                                })()}
-                              </div>
-                              {d.description && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{d.description}</div>}
-                              <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                {d.started_at && fmtTime(new Date(d.started_at))}
-                                {d.ended_at && ` – ${fmtTime(new Date(d.ended_at))}`}
-                                {d.reported_by_name && ` · ${d.reported_by_name}`}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           );
         })}
@@ -711,12 +775,16 @@ export function HistoryTab({ role }) {
           else toast.success(`${tr("ออกใบ")} ${r.doc.doc_no} ${tr("แล้ว")}`);
         };
         return (
-          <div className="overlay" style={{ zIndex: 2200 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber-line)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(94vw,520px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--amber)' }}>{tr('ใบรายงานปัญหาการผลิต (ย้อนหลัง)')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-                {hs.line_name} · {hs.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(hs.work_date)}
-              </div>
+          <Modal title={tr('ใบรายงานปัญหาการผลิต (ย้อนหลัง)')} tone="amber" z={2200} width={520} busy={histSheet.busy}
+            sub={<>{hs.line_name} · {hs.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(hs.work_date)}</>}
+            onClose={() => setHistSheet(null)}
+            footer={<>
+                <button onClick={() => setHistSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                <button onClick={doPrint} disabled={histSheet.busy}
+                  style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: histSheet.busy ? 0.6 : 1 }}>
+                  {histSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
+                </button>
+            </>}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ปัญหา (หัวเรื่องบนหัวใบ)')}</label>
               <input value={histSheet.title} autoFocus
                 onChange={e => setHistSheet(v => ({ ...v, title: e.target.value }))}
@@ -727,15 +795,7 @@ export function HistoryTab({ role }) {
                 {tr("ออกใหม่ได้ทุกเมื่อ — ดึงจาก downtime/ของเสียที่บันทึกไว้ของกะนี้")} <b>{tr('ไม่ต้องเซฟไฟล์เก็บเอง')}</b>
                 <br />{tr('📌 ระบบ')} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — ครั้งต่อไปกดปุ่ม 🧾 เลขที่ใบ เพื่อพิมพ์ใบเดิมซ้ำ")}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button onClick={() => setHistSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={doPrint} disabled={histSheet.busy}
-                  style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: histSheet.busy ? 0.6 : 1 }}>
-                  {histSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         );
       })()}
     </div>
@@ -747,6 +807,27 @@ function Stat({ label, value, color, small }) {
     <div style={{ textAlign: 'center' }}>
       <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase' }}>{label}</div>
       <div style={{ fontSize: small ? 12 : 16, fontWeight: 800, color }}>{value ?? 0}</div>
+    </div>
+  );
+}
+
+/* ── ของช่วยวาดของรายละเอียดกะ (redesign 2026-12-10) ── */
+const fmtHm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// เกณฑ์สีเดิมของแถว OEE/A/P/Q ในประวัติ (≥85 เขียว · ≥65 เหลือง · ต่ำกว่า = แดง) — ยกมาตรงตัว
+const pctColor = (v) => ((v || 0) >= 85 ? 'var(--green)' : (v || 0) >= 65 ? 'var(--amber)' : 'var(--red)');
+const fixBtnStyle = (done) => ({ fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer',
+  borderRadius: 20, padding: '3px 10px',
+  color: done ? 'var(--green)' : '#fff',
+  background: done ? 'var(--green-dim)' : 'var(--amber)',
+  border: done ? '1px solid var(--green-line)' : 'none' });
+
+function Tile({ label, value, sub, color, big }) {
+  return (
+    <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px', minWidth: 0,
+      ...(big ? { gridRow: 'span 1' } : null) }}>
+      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: big ? 28 : 22, fontWeight: 900, color, lineHeight: 1.15, whiteSpace: 'nowrap' }}>{value}</div>
+      {sub && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
     </div>
   );
 }

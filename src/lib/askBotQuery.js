@@ -32,7 +32,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  STOCK_KINDS, STOCK_KIND_HINTS, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText,
 } from '../utils/askBot';
 
 const NOT_UNDERSTOOD = (extra = '', unanswered = 'not_understood') => ({
@@ -499,8 +499,11 @@ async function toolElectricity({ lineName, period, all, vis, role }) {
 /* ── 📦 ของต่ำกว่าขั้นต่ำ — 3 ทะเบียน · กฎตัดสินอยู่ของกลางเดิมทุกตัว (ห้ามคิดใหม่ที่นี่)
    หน้าไลน์ = `loadMinAlerts()` (minDemandOps · ตัวเดียวกับแผนผลิต/Daily Report)
    คัมบัง = `releaseDueRows()` (ตัวเดียวกับบอร์ดคัมบัง /heijunka) · อะไหล่ = `stockState()` (ทะเบียนอะไหล่)
-   🔴 "ใกล้ขั้นต่ำ" ระบบยังไม่มีเกณฑ์ ⇒ ตอบเฉพาะ "ถึง/ต่ำกว่า" + เขียนบอก ห้ามตั้งเกณฑ์เอง */
-const nearNote = (t) => (/ใกล้/.test(t) ? 'ℹ️ ระบบยังไม่มีเกณฑ์ "ใกล้ขั้นต่ำ" — แสดงเฉพาะที่ถึง/ต่ำกว่าขั้นต่ำแล้ว' : null);
+   📏 "ใกล้ขั้นต่ำ" (user กำหนด 10/12) = เหนือ min แต่ไม่เกิน min × 1.2 (`isNearMin`) — แสดงเพิ่มเฉพาะคำถามที่มีคำว่า "ใกล้"
+      คัมบัง: ใช้ `releaseDueRows()` ตัวเดิมกับ min × 1.2 แล้วกันตัวที่ถึง min จริงออก (ไม่เขียนกติกาคลังชุดที่ 2) */
+const nearHead = (n) => `\n\n🟡 ใกล้ขั้นต่ำ (เหลือไม่เกิน ${Math.round((NEAR_MIN_RATIO - 1) * 100)}% เหนือ min) ${n} รายการ`;
+const nearPart = (want, rows, line) => (!want ? ''
+  : rows.length ? `${nearHead(rows.length)}\n${rows.slice(0, 8).map(line).join('\n')}${listMore(rows.length, 8)}` : `${nearHead(0)}`);
 const listMore = (n, shown) => (n > shown ? `\n· อีก ${n - shown} รายการ` : '');
 
 async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
@@ -509,6 +512,7 @@ async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
   }
   const names = scopeNames(all, vis, lineName);
   const inScope = inNames(names);
+  const want = wantsNearMin(raw);
   if (kind === 'spare') {
     /* แท็บคลังอะไหล่ใน /equipment ยืมสิทธิ์หน้า /mtn-repair (EquipmentHub) */
     if (!canAccessPage('/mtn-repair', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูคลังอะไหล่ (สิทธิ์หน้า /mtn-repair)' };
@@ -517,17 +521,18 @@ async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
       /* cap-ok: อะไหล่ที่ตั้งขั้นต่ำมีหลักร้อย (10/12 = 321 ตัว active) */
       .limit(1000);
     if (error) return fail('ทะเบียนอะไหล่', error);
+    const ratio = (p) => (Number(p.stock_qty) || 0) / Number(p.min_qty);
     const rows = (data || []).map(p => ({ ...p, st: stockState(p).key })).filter(p => p.st === 'out' || p.st === 'low')
-      .sort((a, b) => (Number(a.stock_qty) || 0) / Number(a.min_qty) - (Number(b.stock_qty) || 0) / Number(b.min_qty));
-    const source = `อะไหล่ช่างถึง/ต่ำกว่าขั้นต่ำ · ทุกทีม · ตั้งขั้นต่ำไว้ ${(data || []).length} ตัว`;
-    const notes = [nearNote(raw), lineName ? 'อะไหล่แยกตามทีมช่าง ไม่แยกไลน์ — แสดงทุกทีม' : null,
+      .sort((a, b) => ratio(a) - ratio(b));
+    const near = (data || []).filter(p => isNearMin(p.stock_qty, p.min_qty)).sort((a, b) => ratio(a) - ratio(b));
+    const line = (r) => `· ${r.code ? `${r.code} ` : ''}${r.name} — เหลือ ${fmtInt(Number(r.stock_qty) || 0)} / ขั้นต่ำ ${fmtInt(r.min_qty)} ${r.unit || ''}${r.team ? ` · ${r.team}` : ''}`;
+    const source = `อะไหล่ช่างถึง/${want ? 'ใกล้' : 'ต่ำกว่า'}ขั้นต่ำ · ทุกทีม · ตั้งขั้นต่ำไว้ ${(data || []).length} ตัว`;
+    const notes = [lineName ? 'อะไหล่แยกตามทีมช่าง ไม่แยกไลน์ — แสดงทุกทีม' : null,
       (data || []).length >= 1000 ? '⚠️ อ่านได้ 1,000 ตัวแรก — อาจไม่ครบ' : null].filter(Boolean);
-    if (!rows.length) return { source, text: '✅ ไม่มีอะไหล่ที่ถึงขั้นต่ำ', notes, link: '/equipment?tab=spare' };
     const out = rows.filter(r => r.st === 'out').length;
-    return { source, notes, link: '/equipment?tab=spare',
-      text: `ถึง/ต่ำกว่าขั้นต่ำ ${rows.length} ตัว${out ? ` (หมดแล้ว ${out})` : ''}\n`
-        + rows.slice(0, 8).map(r => `· ${r.code ? `${r.code} ` : ''}${r.name} — เหลือ ${fmtInt(Number(r.stock_qty) || 0)} / ขั้นต่ำ ${fmtInt(r.min_qty)} ${r.unit || ''}${r.team ? ` · ${r.team}` : ''}`).join('\n')
-        + listMore(rows.length, 8) };
+    const main = !rows.length ? '✅ ไม่มีอะไหล่ที่ถึงขั้นต่ำ'
+      : `ถึง/ต่ำกว่าขั้นต่ำ ${rows.length} ตัว${out ? ` (หมดแล้ว ${out})` : ''}\n${rows.slice(0, 8).map(line).join('\n')}${listMore(rows.length, 8)}`;
+    return { source, notes, link: '/equipment?tab=spare', text: main + nearPart(want, near, line) };
   }
   if (kind === 'line') {
     if (!canAccessPage('/production-plan', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูหน้าแผนผลิต (/production-plan) ที่แสดงของถึง min' };
@@ -537,15 +542,17 @@ async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
     const mine = (x) => inScope(x.ownerLine) || inScope(x.line_name);
     const scoped = r.rows.filter(mine);
     const at = scoped.filter(x => x.state === 'at_min');
+    const near = scoped.filter(x => x.state === 'ok' && isNearMin(x.onHand, x.min))
+      .sort((a, b) => a.onHand / a.min - b.onHand / b.min);
     const unknown = scoped.filter(x => x.state === 'unknown').length;
-    const source = `ของหน้าไลน์ถึง min · ${whoText(lineName, vis)} · ตั้ง min ไว้ ${scoped.length} คู่`;
-    const notes = [nearNote(raw),
+    const line = (x) => `· ${x.mat_no}${x.part_name ? ` ${x.part_name}` : ''} @${x.line_name} — เหลือ ${fmtInt(x.onHand)} / min ${fmtInt(x.min)}${x.refillPcs != null ? ` · เติม ${fmtInt(x.refillPcs)}` : ''}`;
+    const source = `ของหน้าไลน์ถึง${want ? '/ใกล้' : ''} min · ${whoText(lineName, vis)} · ตั้ง min ไว้ ${scoped.length} คู่`;
+    const notes = [
       unknown ? `ตอบไม่ได้ ${unknown} คู่ (ไม่มีบัญชี/บัญชีไม่ขยับนาน — เลข 0 ไม่ได้แปลว่าของหมด)` : null,
       r.rows.length - scoped.length ? `ซ่อน ${r.rows.length - scoped.length} คู่ที่อยู่นอกขอบเขต/ไลน์ที่ไม่ได้ถาม` : null].filter(Boolean);
-    if (!at.length) return { source, text: '✅ ไม่มีของหน้าไลน์ที่ถึง min', notes, link: '/production-plan' };
-    return { source, notes, link: '/production-plan',
-      text: `ถึง min ${at.length} คู่\n` + at.slice(0, 8).map(x => `· ${x.mat_no}${x.part_name ? ` ${x.part_name}` : ''} @${x.line_name} — เหลือ ${fmtInt(x.onHand)} / min ${fmtInt(x.min)}${x.refillPcs != null ? ` · เติม ${fmtInt(x.refillPcs)}` : ''}`).join('\n')
-        + listMore(at.length, 8) };
+    const main = !at.length ? '✅ ไม่มีของหน้าไลน์ที่ถึง min'
+      : `ถึง min ${at.length} คู่\n${at.slice(0, 8).map(line).join('\n')}${listMore(at.length, 8)}`;
+    return { source, notes, link: '/production-plan', text: main + nearPart(want, near, line) };
   }
   /* คัมบัง */
   if (!canAccessPage('/heijunka', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูบอร์ดคัมบัง (/heijunka)' };
@@ -570,16 +577,28 @@ async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
   const ok = (x) => (x.line_name ? inScope(x.line_name) : !names);
   const due = r.due.filter(ok), queued = r.alreadyQueued.filter(ok);
   const hidden = (r.due.length + r.alreadyQueued.length) - (due.length + queued.length);
-  const source = `คัมบังถึงขั้นต่ำ (ต้องปล่อยเข้าไลน์) · ${whoText(lineName, vis)}`;
-  const notes = [nearNote(raw),
+  /* ใกล้ขั้นต่ำ: ตัวเดิมกับ min × 1.2 → เหลือเฉพาะที่ยังเหนือ min จริง (min เดิมของแต่ละ MAT) */
+  let near = [], nearQueued = 0;
+  if (want) {
+    const minOf = new Map(std.rows.filter(s => s.min_qty != null).map(s => [s.mat_no, Number(s.min_qty)]));
+    const r2 = releaseDueRows({ stds: std.rows.map(s => (s.min_qty == null ? s : { ...s, min_qty: Number(s.min_qty) * NEAR_MIN_RATIO })),
+      products, rules: rr.data || [], openMats: openLotMats(lots.rows),
+      stockAt: (loc, mat) => (idx.has(`${loc}|${mat}`) ? idx.get(`${loc}|${mat}`) : null) });
+    const pick = (x) => ok(x) && isNearMin(x.have, minOf.get(x.mat_no));
+    near = r2.due.filter(pick).map(x => ({ ...x, min: minOf.get(x.mat_no) }));
+    nearQueued = r2.alreadyQueued.filter(pick).length;
+  }
+  const line = (x) => `· ${x.mat_no}${x.part_name ? ` ${x.part_name}` : ''}${x.line_name ? ` (${x.line_name})` : ''} — เหลือ ${fmtInt(x.have)} / min ${fmtInt(x.min)}`;
+  const source = `คัมบังถึง${want ? '/ใกล้' : ''}ขั้นต่ำ (ต้องปล่อยเข้าไลน์) · ${whoText(lineName, vis)}`;
+  const notes = [
+    nearQueued ? `ใกล้ขั้นต่ำแต่มีใบล็อตค้างอยู่แล้ว ${nearQueued} ตัว — ไม่แสดง` : null,
     queued.length ? `ถึงขั้นต่ำแต่มีใบล็อตค้างอยู่แล้ว ${queued.length} ตัว — ไม่นับเป็นต้องปล่อยเพิ่ม` : null,
     r.unknown.length ? `ไม่มีบัญชีคงเหลือ ${r.unknown.length} ตัว — ตอบไม่ได้` : null,
     r.noMin.length ? `ยังไม่ตั้ง min ${r.noMin.length} ตัว — ไม่ได้เฝ้า` : null,
     hidden ? `ซ่อน ${hidden} ตัวที่อยู่ไลน์นอกขอบเขต/ไม่ทราบไลน์` : null].filter(Boolean);
-  if (!due.length) return { source, text: '✅ ไม่มีพาร์ทคัมบังที่ถึงขั้นต่ำและยังไม่มีใบ', notes, link: '/heijunka' };
-  return { source, notes, link: '/heijunka',
-    text: `ต้องปล่อยคัมบัง ${due.length} ตัว\n` + due.slice(0, 8).map(x => `· ${x.mat_no}${x.part_name ? ` ${x.part_name}` : ''}${x.line_name ? ` (${x.line_name})` : ''} — เหลือ ${fmtInt(x.have)} / min ${fmtInt(x.min)}`).join('\n')
-      + listMore(due.length, 8) };
+  const main = !due.length ? '✅ ไม่มีพาร์ทคัมบังที่ถึงขั้นต่ำและยังไม่มีใบ'
+    : `ต้องปล่อยคัมบัง ${due.length} ตัว\n${due.slice(0, 8).map(line).join('\n')}${listMore(due.length, 8)}`;
+  return { source, notes, link: '/heijunka', text: main + nearPart(want, near, line) };
 }
 
 /* ── 🔎 ค้นปัญหาจากรายละเอียด downtime (กะที่ปิดแล้ว + กำลังเดิน · ในขอบเขต) ──

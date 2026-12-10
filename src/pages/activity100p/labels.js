@@ -20,13 +20,13 @@ export const SETTING_SECTIONS = [
   { key: 'strategy', label: 'กลยุทธ์' },     // 06/12 ลำดับมาตรฐาน (user "ตัวที่เป็น Std จะเริ่มจากซ้ายไปขวา")
   { key: 'p100',     label: 'โปรเจค TSAT-P4 (100P)' },
   { key: 'cr',       label: 'โปรเจค CR ภายใน' },
-  { key: 'config',   label: 'ค่าตั้งต้น' },
+  { key: 'config',   label: 'เป้า (จาก KPI)' },
   { key: 'plan',     label: 'แผนงาน' },
   { key: 'team',     label: 'ทีม' },
 ];
 export const EDIT_SECTIONS = [
   { key: 'saving', label: 'ยอดลดรายเดือน (รายโปรเจค)' },
-  { key: 'month',  label: 'ยอดขาย + CR PUR รายเดือน' },
+  { key: 'month',  label: 'ยอดขาย (จาก KPI) + CR PUR รายเดือน' },
 ];
 
 export const labelOf = (list, v) => list.find(x => x.value === v)?.label ?? v ?? '';

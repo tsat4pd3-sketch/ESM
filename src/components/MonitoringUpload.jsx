@@ -16,6 +16,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { checkWrite } from '../utils/dbWrite';
 import fetchAllRows from '../utils/fetchAllRows';
 import { parseMonitoringWorkbook, monitoringToRecords, sheetReport, stockAdjustPlan, stockSeedKept } from '../utils/monitoringSheet';
@@ -299,7 +300,8 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
   const body = (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={card}>
-        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>📥 {tr(importLabel('planner_monitoring'))}</div>
+        {/* โหมด modal: หัวเรื่องอยู่ที่ <Modal title> แล้ว */}
+        {!asModal && <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>📥 {tr(importLabel('planner_monitoring'))}</div>}
         <div style={{ marginBottom: 10 }}><ImportInfo k="planner_monitoring" /></div>
         <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
           {tr("ไฟล์")} <b>{tr("1.Monitoring-<เดือน>.xlsx")}</b> {tr('— ลูกค้าที่ไม่ได้ส่ง EDI (TSPK · TSESA · TSLA · TSRA · GWM · Argen)')}<br />
@@ -337,16 +339,9 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
   /* 🔴 ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) — เผลอแตะพื้นหลังแล้วต้องเลือกไฟล์+ตรวจสรุปใหม่ทั้งชุด */
   if (!asModal) return body;
   return (
-    <div className="overlay">
-      <div className="modal" onClick={(e) => e.stopPropagation()}
-        style={{ width: 'min(900px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onClose} aria-label={tr('ปิด')} title={tr('ปิด')}
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: 2 }}>✕</button>
-        </div>
-        {body}
-      </div>
-    </div>
+    <Modal title={<>📥 {tr(importLabel('planner_monitoring'))}</>} onClose={onClose} busy={busy} width={900}>
+      {body}
+    </Modal>
   );
 }
 

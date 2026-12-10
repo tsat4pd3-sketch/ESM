@@ -1,7 +1,7 @@
 /* 💰 100P & CR — ตัวแกะไฟล์สรุป 3 ชีท · สรุปรายเดือน · ส่งออกแล้วนำเข้ากลับได้ (06/12) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MONTH_HEAD, buildExport, matchKey, monthNo, parseWorkbook, planImport, savingRows, sheetKind, summarize, targetDef } from '../p100.js';
+import { MONTH_HEAD, buildExport, matchKey, monthNo, parseWorkbook, p100PlantDef, planImport, salesByMonth, savingRows, sheetKind, summarize } from '../p100.js';
 
 const M = (vals) => MONTH_HEAD.map((_, i) => (i in vals ? vals[i] : ''));
 const SHEET_100P = [
@@ -110,11 +110,21 @@ test('summarize: % = ยอดลด ÷ ยอดขาย · ทั้งปี
   assert.equal(ahead.crIn, 999);
   assert.deepEqual(ahead.months, [11]);
   assert.equal(summarize({}).total.pct100, null);
+  /* 🔗 08/12 ยอดรวม 100P + CR = ตัวตั้งของ KPI p100_pct · ทั้งปีนับเฉพาะเดือนที่มียอดขาย */
+  assert.equal(rows[0].all, 175);
+  assert.ok(Math.abs(rows[0].pctAll - 1.75) < 1e-9);
+  assert.equal(total.all, 475);
+  assert.ok(Math.abs(total.pctAll - 475 / 300) < 1e-9);
 });
 
-test('targetDef: ค่าตั้งต้นว่าง = เป้า 1% · Commitment ว่าง = null', () => {
-  assert.deepEqual(targetDef({}, '100P'), { direction: 'up', target_value: 1, commit_value: null });
-  assert.deepEqual(targetDef({ target_cr_pct: '1.2', commit_cr_pct: '1' }, 'CR'), { direction: 'up', target_value: 1.2, commit_value: 1 });
+test('p100PlantDef: นิยาม KPI ทั้งโรงงาน สูตร p100_pct (active) · ไม่มี = null (ห้ามเดาเป้า 1%)', () => {
+  const d = { scope_kind: 'plant', provider: 'formula', provider_config: { formula: 'p100_pct' }, is_active: true, target_value: 1 };
+  assert.equal(p100PlantDef([]), null);
+  assert.equal(p100PlantDef([{ ...d, scope_kind: 'section' }]), null);
+  assert.equal(p100PlantDef([{ ...d, is_active: false }]), null);
+  assert.equal(p100PlantDef([{ ...d, provider_config: { formula: 'rm_pct' } }]), null);
+  assert.equal(p100PlantDef([{ ...d, provider_config: '{"formula":"p100_pct"}' }])?.target_value, 1);
+  assert.equal(p100PlantDef([d]), d);
 });
 
 test('buildExport → parseWorkbook: ส่งออกแล้วนำเข้ากลับได้ครบ (โปรเจค · เดือน · ยอดขาย · CR PUR)', () => {
@@ -136,6 +146,19 @@ test('buildExport → parseWorkbook: ส่งออกแล้วนำเข�
   }
   assert.deepEqual(back.sales, src.sales);
   assert.deepEqual(back.crPur, src.crPur);
-  const status = out[0].aoa.find(r => r[1] === 'Status');
-  assert.equal(status[2], 'L');     // ม.ค. 100P 0 ÷ 10,000
+  /* Status มีแถวเดียว = ยอดรวม 100P + CR (เป้า KPI ทั้งโรงงาน) */
+  const status = out[0].aoa.filter(r => r[1] === 'Status');
+  assert.equal(status.length, 1);
+  const pct = out[0].aoa.filter(r => r[1] === '%');
+  assert.equal(status[0][2], pct[2][2] >= 1 ? 'J' : 'L');
+});
+
+/* 🔗 08/12 single source — ยอดขายมาจาก KPI ตัวเลขฐาน (sale_product · ทั้งโรงงาน) เท่านั้น */
+test('salesByMonth: ยอดขาย = KPI · CR PUR/หมายเหตุ = act01_month · KPI อ่านไม่ได้ = null (ไม่ถอยไปค่าเก่า)', () => {
+  const act = [{ month: 1, sales: 999, cr_pur: 10, remark: 'x' }, { month: 3, cr_pur: 5 }];
+  const kpi = [{ month: 1, value: '100' }, { month: 2, value: 200 }];
+  const r = salesByMonth(act, kpi);
+  assert.deepEqual(r.map(x => [x.month, x.sales, x.cr_pur]), [[1, 100, 10], [2, 200, null], [3, null, 5]]);
+  assert.equal(r[0].remark, 'x');
+  assert.deepEqual(salesByMonth(act, null).map(x => x.sales), [null, null]);
 });
