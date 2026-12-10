@@ -3,15 +3,20 @@
           ยืนยันจำนวนอีกครั้ง เช่น กรณีจำนวนมากอาจ reject"
    เคาะแล้ว: ผู้ยืนยัน = สโตร์ (su:store) · หลังเซ็นครบ 3 ขั้น · ปรับ/ตัดรายบรรทัด + เหตุผล · สายเซ็นคงเดิม
    🔒 ด่านจริง = RPC `su_confirm_booking` (ลดได้อย่างเดียว · ปรับแล้วต้องมีเหตุผล) · จ่ายของได้หลังยืนยันเท่านั้น (`su_issue_booking`)
-   🔴 "ยอดสั่งซื้อ" = ยอดที่ยืนยันแล้วเท่านั้น — ใบที่ยังรอเซ็น/รอยืนยัน แยกคอลัมน์ให้เห็น ห้ามบวกรวมเงียบๆ */
+   🔴 "ยอดสั่งซื้อ" = ยอดที่ยืนยันแล้วเท่านั้น — ใบที่ยังรอเซ็น/รอยืนยัน แยกคอลัมน์ให้เห็น ห้ามบวกรวมเงียบๆ
+   🔔 10/12 ยืนยันแล้วแจ้งผู้จองในแอป (`su_booking_confirmed` · ผู้รับ = created_by · ปรับ/ตัดบอกรายการ+เหตุผล · fire-and-forget)
+   📤 10/12 ส่งออก Excel ยอดรวมสั่งซื้อ (`xlsx_su_purchase_sum` · ทุกรายการไม่ขึ้นกับช่องค้นหา + ชีตรายใบ + คำอธิบาย) */
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { usePageTools } from '../../components/Page';
+import { notifyEvent } from '../../utils/notifyEvent';
+import { xlsxDocName } from '../../utils/csvDoc';
 import { supabase } from '../../supabaseClient';
 import KpiTile from '../../components/KpiTile';
 import { toast } from '../../components/Toast';
 import { checkWrite } from '../../utils/dbWrite';
 import { fetchAllPages } from '../../utils/fetchByIds';
 import { toneVar } from '../../utils/statusTone';
-import { lineValue } from '../../utils/storeUsage';
+import { lineValue, DOC_STATUS_META } from '../../utils/storeUsage';
 import { tr } from '../../utils/i18n';
 import { card, inp, th, td as suTd, fmt, fmtTs, Chip, DocChip, Notice, ItemLabel } from './suUi';
 
@@ -19,12 +24,27 @@ const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 const byName = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'th');
 const LINE_COLS = 'id, booking_id, item_id, qty, qty_confirmed, confirm_note, over_reason, on_hand_snap, max_snap, su_items(mat_no, name, uom, unit_price, store_qty, pack_qty, order_rule)';
-const BOOK_COLS = 'id, cost_center, month, status, sap_reserv_no, created_by_name, approved_at, confirmed_at, confirmed_by_name, issued_at';
+const BOOK_COLS = 'id, cost_center, month, status, sap_reserv_no, created_by, created_by_name, approved_at, confirmed_at, confirmed_by_name, issued_at';
 
 /** สถานะการยืนยันของใบ (ตัวตัดสิน = หัวใบ `confirmed_at` ไม่ใช่ค่าในบรรทัด) */
 const confirmState = (b) => (b.confirmed_at ? 'confirmed' : b.status === 'approved' ? 'wait_confirm' : b.status === 'in_review' ? 'wait_sign' : 'other');
 
-export default function ConfirmTab({ month, q }) {
+/** แจ้งผู้จองหลังสโตร์ยืนยัน — ปรับ/ตัด = บอกรายการ (สูงสุด 10) + เหตุผล · ไม่มีผู้จอง = ไม่ส่ง extra (ทะเบียนถอยไปหา role เอง) */
+function notifyBooker(b, view, actor) {
+  const adj = view.filter(v => v.changed);
+  const link = `/store-usage?tab=in&sec=booking&cc=${encodeURIComponent(b.cost_center)}&month=${b.month}`;
+  const lines = adj.slice(0, 10).map(v => `• ${v.l.su_items?.name || v.l.su_items?.mat_no || '-'}: ${tr('จอง')} ${fmt(v.l.qty)} → ${v.n === 0 ? tr('ตัดออก') : `${tr('ยืนยัน')} ${fmt(v.n)}`} ${v.l.su_items?.uom || ''} · ${v.e.note.trim()}`);
+  if (adj.length > 10) lines.push(`… ${tr('และอีก')} ${adj.length - 10} ${tr('รายการ')}`);
+  notifyEvent({
+    event: 'su_booking_confirmed', type: adj.length ? 'info' : 'success', ref_table: 'su_bookings', ref_id: b.id, actor, link,
+    extra_user_ids: b.created_by ? [b.created_by] : [],
+    title: adj.length ? `📦 ${tr('ใบจอง')} CC ${b.cost_center} ${b.month} — ${tr('สโตร์ปรับ/ตัด')} ${adj.length} ${tr('รายการ')}`
+      : `📦 ${tr('ใบจอง')} CC ${b.cost_center} ${b.month} — ${tr('สโตร์ยืนยันตามที่จองแล้ว')}`,
+    lines: [`${view.length} ${tr('รายการ')} · ${tr('ยืนยันโดย')} ${actor || '-'}`, ...lines],
+  });
+}
+
+export default function ConfirmTab({ month, q, fullName }) {
   const [tick, setTick] = useState(0);
   const [docs, setDocs] = useState(null);
   const [lines, setLines] = useState([]);
@@ -32,6 +52,7 @@ export default function ConfirmTab({ month, q }) {
   const [open, setOpen] = useState(null);     // id ใบที่กำลังตรวจ
   const [edits, setEdits] = useState({});     // { lineId: { qty, note } } ของใบที่เปิดอยู่
   const [busy, setBusy] = useState(false);
+  const [trunc, setTrunc] = useState(false);   // ดึงบรรทัดไม่ครบ (เกินเพดาน) — ไฟล์ส่งออกต้องเขียนบอก
 
   useEffect(() => {
     let alive = true;
@@ -44,7 +65,7 @@ export default function ConfirmTab({ month, q }) {
       if (!alive) return;
       const e = b.error || (ln.error ? { message: ln.error } : null);
       setErr(e ? (e.message || String(e)) : '');
-      setDocs(b.data || []); setLines(ln.rows || ln.data || []);
+      setDocs(b.data || []); setLines(ln.rows || ln.data || []); setTrunc(!!ln.truncated);
     })();
     return () => { alive = false; };
   }, [month, tick]);
@@ -59,8 +80,8 @@ export default function ConfirmTab({ month, q }) {
   }, [lines]);
   const docById = useMemo(() => Object.fromEntries((docs || []).map(d => [d.id, d])), [docs]);
 
-  /* รวมยอดต่อรายการ — แยก 3 กอง: ยืนยันแล้ว (= ยอดสั่งซื้อ) · รอยืนยัน (เซ็นครบแล้ว) · รอเซ็น */
-  const sum = useMemo(() => {
+  /* รวมยอดต่อรายการ — แยก 3 กอง: ยืนยันแล้ว (= ยอดสั่งซื้อ) · รอยืนยัน (เซ็นครบแล้ว) · รอเซ็น · `sum` = กรองตามช่องค้นหา (จอ) · ไฟล์ส่งออกใช้ `sumAll` */
+  const sumAll = useMemo(() => {
     const agg = {};
     for (const l of lines) {
       const d = docById[l.booking_id]; if (!d) continue;
@@ -71,9 +92,12 @@ export default function ConfirmTab({ month, q }) {
       else if (st === 'wait_confirm') a.wait += Number(l.qty) || 0;
       else if (st === 'wait_sign') a.sign += Number(l.qty) || 0;
     }
+    return Object.values(agg).sort((x, y) => byName(x.it, y.it));
+  }, [lines, docById]);
+  const sum = useMemo(() => {
     const kw = String(q || '').trim().toLowerCase();
-    return Object.values(agg).filter(a => !kw || `${a.it.name || ''} ${a.it.mat_no || ''}`.toLowerCase().includes(kw)).sort((x, y) => byName(x.it, y.it));
-  }, [lines, docById, q]);
+    return kw ? sumAll.filter(a => `${a.it.name || ''} ${a.it.mat_no || ''}`.toLowerCase().includes(kw)) : sumAll;
+  }, [sumAll, q]);
 
   const nWaitConfirm = sent.filter(d => confirmState(d) === 'wait_confirm').length;
   const nWaitSign = sent.filter(d => confirmState(d) === 'wait_sign').length;
@@ -109,9 +133,49 @@ export default function ConfirmTab({ month, q }) {
     const res = await supabase.rpc('su_confirm_booking', { p_id: b.id, p_lines: payload });
     setBusy(false);
     if (!checkWrite(res, tr('ยืนยันจำนวนใบจอง'))) return;
+    notifyBooker(b, curView, fullName);
     toast.success(`${tr('ยืนยันแล้ว')} CC ${b.cost_center} · ${res.data?.lines ?? curView.length} ${tr('รายการ')}${res.data?.adjusted ? ` · ${tr('ปรับ/ตัด')} ${res.data.adjusted}` : ''}`);
     setOpen(null); setTick(x => x + 1);
   };
+
+  /* 📤 ยอดรวมสั่งซื้อ (Excel) — ทุกรายการของเดือน (ไม่ขึ้นกับช่องค้นหา) · ราคาว่าง = ช่องว่าง ห้ามเป็น 0 */
+  const exportXlsx = async () => {
+    if (!docs) return;
+    setBusy(true);
+    try {
+      const XLSX = await import('xlsx');
+      const wb = XLSX.utils.book_new();
+      const head = ['Material', 'รายการ', 'หน่วย', 'จองรวม', 'ยอดสั่งซื้อ (ยืนยันแล้ว)', 'รอยืนยัน', 'รอเซ็น', 'จำนวนใบ', 'สโตร์มี', 'กติกาสั่งซื้อ', 'ราคา/หน่วย', 'มูลค่าสั่งซื้อ'];
+      const body = sumAll.map(a => [a.it.mat_no || '', a.it.name || '', a.it.uom || '', a.booked, a.ok, a.wait || null, a.sign || null, a.docs.size,
+        a.it.store_qty ?? null, a.it.order_rule || (a.it.pack_qty > 1 ? `สั่งทีละ ${a.it.pack_qty}` : ''), a.it.unit_price ?? null,
+        a.it.unit_price == null ? null : lineValue(a.ok, a.it.unit_price)]);
+      const tot = sumAll.reduce((x, a) => x + (a.it.unit_price != null ? a.it.unit_price * a.ok : 0), 0);
+      const ws = XLSX.utils.aoa_to_sheet([[`ยอดรวมสั่งซื้อ Store Usage — เดือน ${month}`], head, ...body, [], ['', 'รวมมูลค่าสั่งซื้อ (เฉพาะที่มีราคา)', '', '', '', '', '', '', '', '', '', tot]]);
+      ws['!cols'] = [12, 44, 8, 10, 14, 10, 10, 9, 9, 16, 11, 14].map(wch => ({ wch }));
+      XLSX.utils.book_append_sheet(wb, ws, 'ยอดสั่งซื้อ');
+      const det = [['CC', 'สถานะใบ', 'ผู้จอง', 'ยืนยันโดย', 'Material', 'รายการ', 'หน่วย', 'จอง', 'ยืนยัน', 'เหตุผลที่ปรับ/ตัด']];
+      for (const b of sent) for (const l of byBooking[b.id] || []) {
+        det.push([b.cost_center, DOC_STATUS_META[b.status]?.label || b.status, b.created_by_name || '', b.confirmed_by_name || '',
+          l.su_items?.mat_no || '', l.su_items?.name || '', l.su_items?.uom || '', Number(l.qty) || 0, b.confirmed_at ? (l.qty_confirmed ?? null) : null, l.confirm_note || '']);
+      }
+      const ws2 = XLSX.utils.aoa_to_sheet(det);
+      ws2['!cols'] = [10, 14, 20, 20, 12, 44, 8, 8, 8, 36].map(wch => ({ wch }));
+      XLSX.utils.book_append_sheet(wb, ws2, 'รายใบ');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['ยอดรวมสั่งซื้อ', `เดือน ${month} · ส่งออก ${fmtTs(new Date())} โดย ${fullName || '-'}`],
+        ['ยอดสั่งซื้อ', 'นับเฉพาะใบที่สโตร์ยืนยันจำนวนแล้ว (หลังเซ็นครบ 3 ขั้น) — ใช้จำนวนที่ยืนยัน ไม่ใช่จำนวนที่จอง'],
+        ['รอยืนยัน / รอเซ็น', `ยังไม่นับเป็นยอดสั่งซื้อ · ตอนส่งออกยังเหลือ ${nWaitConfirm} ใบรอยืนยัน · ${nWaitSign} ใบรอเซ็น`],
+        ['ช่องว่าง', 'ยังไม่มีข้อมูล (ไม่ใช่ 0) — ราคาว่าง = ยังไม่มีราคาในทะเบียน ไม่นับในมูลค่ารวม'],
+        ...(trunc ? [['⚠', 'ข้อมูลเกินเพดานการดึง — ไฟล์นี้ไม่ครบ']] : []),
+      ]), 'คำอธิบาย');
+      XLSX.writeFile(wb, xlsxDocName('xlsx_su_purchase_sum', `su_purchase_${month}`));
+    } catch (e) {
+      toast.error(`${tr('ส่งออก Excel ไม่สำเร็จ')}: ${e?.message || e}`);
+    }
+    setBusy(false);
+  };
+  const canExport = docs !== null && sumAll.length > 0;
+  const hosted = usePageTools([{ key: 'export', label: 'ส่งออก Excel', onClick: () => exportXlsx(), disabled: busy || !canExport }]);
 
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
@@ -200,8 +264,12 @@ export default function ConfirmTab({ month, q }) {
       </div>
 
       <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <div style={{ padding: '8px 12px', fontWeight: 800 }}>{tr('รวมยอดทุก CC → ยอดสั่งซื้อ')} <span style={{ fontWeight: 600, color: 'var(--muted)', fontSize: 12 }}>
-          ({tr('ยอดสั่งซื้อ = เฉพาะที่สโตร์ยืนยันแล้ว')}{nWaitConfirm + nWaitSign > 0 ? ` · ${tr('ยังมีใบที่ไม่ได้นับ')} ${nWaitConfirm + nWaitSign} ${tr('ใบ')}` : ''})</span></div>
+        <div style={{ padding: '8px 12px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 800 }}>{tr('รวมยอดทุก CC → ยอดสั่งซื้อ')} <span style={{ fontWeight: 600, color: 'var(--muted)', fontSize: 12 }}>
+            ({tr('ยอดสั่งซื้อ = เฉพาะที่สโตร์ยืนยันแล้ว')}{nWaitConfirm + nWaitSign > 0 ? ` · ${tr('ยังมีใบที่ไม่ได้นับ')} ${nWaitConfirm + nWaitSign} ${tr('ใบ')}` : ''})</span></span>
+          <span style={{ flex: 1 }} />
+          {!hosted && <button type="button" className="pg-btn sm" disabled={busy || !canExport} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>}
+        </div>
         {docs === null ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : !sum.length ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{q ? tr('ไม่พบรายการที่ค้นหา') : tr('ยังไม่มียอดจองของเดือนนี้')}</div>
           : (
