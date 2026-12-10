@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { fetchAllPages } from '../../utils/fetchByIds';
 
-export const MEMBER_COLS = 'id, cost_center, user_id, role, note, created_at, profiles(full_name, section, role)';
+export const MEMBER_COLS = 'id, cost_center, user_id, role, can_request, can_book, note, created_at, profiles(full_name, section, role)';
 
 export { memberRights, canEditMinMax } from '../../utils/storeUsage';
 

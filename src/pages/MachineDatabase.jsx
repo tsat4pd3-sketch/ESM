@@ -8,8 +8,10 @@ import { invalidateAffectsLanes } from '../utils/affectsLanes';
 import { UserContext } from '../App';
 import { invalidateTable } from '../utils/masterInvalidate';
 import { toast } from '../components/Toast';
-import { can, canDelete as canDeleteUtil } from '../utils/permissions';
+import { can, canDelete as canDeleteUtil, isActionSeeded } from '../utils/permissions';
 import { EQUIPMENT_KINDS, kindOf, kindLabel, kindIcon } from '../utils/equipmentKinds';   // แม่พิมพ์/จิ๊กไม่ใช่เครื่องจักร — กรองแยกกัน
+/* 🔒 ใครเพิ่ม/แก้ "เครื่องจักร" ได้ — ของกลางไฟล์เดียว (08/12 · คำสั่ง user) ห้ามเขียนเงื่อนไข role/ทีมซ้ำในหน้า */
+import { mayWriteMachineKind, mayManageMachineTypes, kindNeedsMachinePerm, PERM_KIND_MACHINE } from '../utils/equipWriteGate';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { getAncestorNames, getLineFamilyNames, lineNameCompare } from '../utils/lineHierarchy';
 import { loadMachineTraits, activeAutomationLevels, activeOperationModes, automationDisplay, operationDisplay } from '../utils/machineTraits';
@@ -76,9 +78,19 @@ const TYPE_COLORS  = ['#4d9fff', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#e
    MAIN PAGE
 ═══════════════════════════════════════════════════════════════ */
 export default function MachineDatabase() {
-  const { role, lineId: userLineId, sections: scopeSecs, scopeIdx } = useContext(UserContext);
+  const { role, lineId: userLineId, sections: scopeSecs, scopeIdx, mtnTeams } = useContext(UserContext);
   const canCreate = can('machines', 'create', role);
   const canEdit   = can('machines', 'edit', role);
+  /* 🔒 ชนิด `machine` = ของทีมซ่อมบำรุง (08/12 · คำสั่ง user "แยก equip ออกจาก machine")
+     deploy-safe: คีย์ยังไม่ seed ⇒ `fallback` = สิทธิ์เดิม (ไม่มีใครถูกล็อกออกระหว่างรอ migration) */
+  const mcGate = useMemo(() => mayWriteMachineKind({
+    role, teams: mtnTeams, seeded: isActionSeeded(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action),
+    hasPerm: can(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action, role), fallback: canCreate || canEdit,
+  }), [role, mtnTeams, canCreate, canEdit]);
+  const typeGate = useMemo(() => mayManageMachineTypes({
+    role, teams: mtnTeams, seeded: isActionSeeded(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action),
+    hasPerm: can(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action, role), fallback: canEdit,
+  }), [role, mtnTeams, canEdit]);
   /* 🖥️🔴 ต้องผ่าน `canDelete()` ของกลาง (utils/permissions.js) — เดิมประกาศตัวแปรชื่อ `canDelete`
      ทับ util แล้วเรียกแค่ `can(...)` ⇒ อ่านโค้ดเหมือนมีด่าน แต่ **ด่าน "บัญชีกลางห้ามลบ" ไม่ทำงาน**
      (ออดิท 13/10 เจอแบบนี้ 5 หน้า) · เปลี่ยนชื่อตัวแปรเป็น `mayDelete` + เรียก util ผ่าน alias
@@ -261,6 +273,11 @@ export default function MachineDatabase() {
     const isFac = editing.equipment_category && editing.equipment_category !== 'production';
     if (!editing.line_name)  { toast.error(isFac ? tr("กรอกชื่อระบบ/พื้นที่ facility") : tr("เลือกไลน์")); return; }
     if (!editing.machine_no.trim()) { toast.error(tr("กรอกหมายเลขเครื่อง")); return; }
+    /* 🔒 ด่านชั้น 2 — ปุ่มที่ปิดไว้ไม่ใช่ด่าน (โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / เรียกฟังก์ชันตรงได้)
+       ต้องเช็คในฟังก์ชันที่เขียน DB จริง ตามกฎโปรเจค §สิทธิ์ 3 ชั้น */
+    if (kindNeedsMachinePerm(kindOf(editing.equipment_kind)) && !mcGate.ok) {
+      toast.error(tr(mcGate.text)); return;
+    }
     setSaving(true);
     /* "เครื่องที่เดินเอง" = ชนิด machine + อยู่ไลน์ผลิต — เกณฑ์เดียวที่ใช้ทั้งฟอร์มและตอนบันทึก */
     const isRunningMachine = kindOf(editing.equipment_kind) === 'machine'
@@ -375,7 +392,8 @@ export default function MachineDatabase() {
             {/* ปุ่มตายตัว ≤2 (UI §6.35): [จัดการประเภท] [+ เพิ่มเครื่องจักร] · แยกยี่ห้อจากชื่อ → ⋯ (มี badge จำนวนที่ค้าง) */}
             <OverflowMenu items={[{ key: 'brand', icon: '🏷️', label: tr("แยกยี่ห้อจากชื่อ"), badge: brandTodo.length, onClick: () => setShowBrandReview(true),
               hidden: !(canEdit && hasBrandCol && brandTodo.length > 0) }]} />
-            {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}>{tr('จัดการประเภทเครื่องจักร')}</button>}
+            {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}
+              title={typeGate.ok ? undefined : typeGate.text}>{typeGate.ok ? tr('จัดการประเภทเครื่องจักร') : tr('🔒 ประเภทเครื่องจักร (ดูอย่างเดียว)')}</button>}
             {canCreate && <button type="button" className="pg-btn primary" onClick={() => openEdit()}>{tr('+ เพิ่มเครื่องจักร')}</button>}
           </>
         ) : null} />
@@ -512,12 +530,18 @@ export default function MachineDatabase() {
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {EQUIPMENT_KINDS.map(k => {
                     const on = kindOf(editing.equipment_kind) === k.key;
-                    return <button key={k.key} type="button" title={tr(k.desc)}
-                      onClick={() => setEditing(f => ({ ...f, equipment_kind: k.key }))}
-                      style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                    /* 🔒 ชนิด `machine` ต้องมีสิทธิ์ทีมซ่อมบำรุง — ปุ่มยังอยู่ (จาง + บอกเหตุผล)
+                       ห้ามซ่อนทิ้ง: คนจะไม่รู้ว่ามีชนิดนี้ แล้วไปยัดเครื่องจักรลงชนิดอื่นแทน */
+                    const locked = kindNeedsMachinePerm(k.key) && !mcGate.ok && !on;
+                    return <button key={k.key} type="button" title={locked ? mcGate.text : tr(k.desc)}
+                      disabled={locked}
+                      onClick={() => { if (locked) { toast.error(tr(mcGate.text)); return; } setEditing(f => ({ ...f, equipment_kind: k.key })); }}
+                      style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700,
+                        cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : 1,
                         border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
-                      {k.icon} {tr(k.label)}</button>;
+                      {locked ? '🔒 ' : ''}{k.icon} {tr(k.label)}</button>;
                   })}
+                  {!mcGate.ok && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 5, lineHeight: 1.5, flex: '1 1 100%' }}>🔒 {tr(mcGate.text)}</div>}
                 </div>
                 {kindOf(editing.equipment_kind) === 'die' && (
                   <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 5, lineHeight: 1.5 }}>
@@ -753,7 +777,8 @@ export default function MachineDatabase() {
       {showTypeManager && (
         <MachineTypeManager
           types={types}
-          canEdit={canEdit}
+          canEdit={typeGate.ok}
+          blockText={typeGate.text}
           onClose={() => setShowTypeManager(false)}
           onChange={load}
         />
@@ -819,7 +844,7 @@ function BrandReviewModal({ proposals, onClose, onDone }) {
 /* ═══════════════════════════════════════════════════════════════
    MACHINE TYPE MANAGER — user-defined taxonomy, no hardcoded enum
 ═══════════════════════════════════════════════════════════════ */
-function MachineTypeManager({ types, canEdit, onClose, onChange }) {
+function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange }) {
   const [form, setForm] = useState(emptyType);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -843,7 +868,7 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   const handleSave = async () => {
     /* ด่านชั้น 2 — ทะเบียนนี้เป็น "ของกลางทั้งโรงงาน" (ไม่มีเจ้าของรายหน่วย) ⇒ ด่าน = คีย์สิทธิ์
        ซ่อนปุ่มไม่ใช่ด่าน: โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / เรียกตรงได้ (QC audit §7.4 · 20/10) */
-    if (!canEdit) { toast.error(tr("แก้ทะเบียนประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
+    if (!canEdit) { toast.error(tr(blockText || "แก้ทะเบียนประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
     if (!form.label.trim()) { toast.error(tr("กรอกชื่อประเภท")); return; }
     setSaving(true);
     const payload = { label: form.label.trim(), color: form.color, icon: form.icon.trim() || null, sort_order: parseInt(form.sort_order) || 0, is_active: form.is_active,
@@ -859,7 +884,7 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   };
 
   const handleDelete = async (t) => {
-    if (!canEdit) { toast.error(tr("ลบประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
+    if (!canEdit) { toast.error(tr(blockText || "ลบประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
     if (!await askConfirm(`${tr("ลบประเภท")} "${t.label}" ?\n\n${tr("เครื่องจักรที่ใช้ประเภทนี้จะกลายเป็น \"ไม่ระบุประเภท")}"`)) return;
     // นับแถวที่ลบจริง (กฎเขียน DB ข้อ 2) — 0 แถวแล้วปิดเงียบ = ทะเบียนยังอยู่แต่จอบอกว่าลบแล้ว
     if (!checkWriteRows(await supabaseDR.from('machine_types').delete().eq('id', t.id).select('id'), tr("ลบประเภทเครื่องจักร"))) return;

@@ -18,7 +18,7 @@ spec:
   source:
     type: Git
     git:
-      uri: https://github.com/tsat4pd3-sketch/4Mmanagement.git
+      uri: https://github.com/tsat4pd3-sketch/ESM.git
       ref: claude/quirky-allen-yt4gsi
   strategy:
     type: Docker

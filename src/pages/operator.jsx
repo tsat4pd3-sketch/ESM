@@ -1094,6 +1094,7 @@ export default function Operator() {
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
         }))}
         tab={TAB_KEYS[tab]} onTab={(k) => setTab(TAB_KEYS.indexOf(k))}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => { fetchEmployees(); fetchLevelUpRequests(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         actions={(scopeSecs.length > 0 || (isLeader && myLineName)) ? (<>
         {scopeSecs.length > 0 && (
           <div style={{
@@ -1225,7 +1226,7 @@ export default function Operator() {
             </>); })()}
             {/* 🔎 ค้นชื่อ/รหัส — feedback หน้างาน 23/09: "พนักงานหลักร้อย เลื่อนหาแย่เลย"
                 ใช้ normSearch ของกลาง ⇒ ทนช่องว่างซ้อน/ขีด และการสะกดไทย (ธ/ธ์ · สระ/วรรณยุกต์) */}
-            <SearchInput value={empSearch} onChange={setEmpSearch} fields={tr("ชื่อ / รหัส / ตำแหน่ง")} />
+            <SearchInput value={empSearch} onChange={setEmpSearch} fields={tr("ชื่อ / รหัส / ตำแหน่ง")} toToolBar="auto" />
             <span className="spacer" />
             {empSearch && (
               <span className="filter-count" style={{ color: displayed.length ? 'var(--accent)' : 'var(--amber)', fontWeight: 700, whiteSpace: 'normal' }}>

@@ -10,6 +10,7 @@
 --   3. ทะเบียนกลาง: ไม่มีคอลัมน์โรงงาน · ทุกคนอ่านได้ตาม policy เดิม · แก้ได้เฉพาะคนที่แก้โรงงานเดิมได้ (grp.is_central)
 --   4. วิวทั้งหมดใน public = security_invoker (ไม่งั้นวิววิ่งด้วยสิทธิ์เจ้าของ = ข้ามด่านโรงงาน)
 -- service_role / postgres / supabase_admin ข้าม RLS อยู่แล้ว (edge function · cron · realtime) — ไม่กระทบ
+-- ทุกด่านมี `grp.is_system()` นำหน้า = ฟังก์ชัน DEFINER ของ grp_definer ที่ระบบเรียก (ไม่มีผู้ใช้) ผ่านได้ — 20261209a
 -- ย้อน = 20261208_grp_plant_scope.rollback_both.sql (ถอดด่าน · คงคอลัมน์ไว้)
 do $$
 begin
@@ -63,7 +64,7 @@ create or replace function grp.scope_table(p_tbl regclass) returns text
 language plpgsql set search_path = '' as $$
 declare
   t text := p_tbl::text;
-  w text := 'plant_node_id = any ((select grp.write())::uuid[])';
+  w text := '(select grp.is_system()) or plant_node_id = any ((select grp.write())::uuid[])';
 begin
   execute format('alter table %s add column if not exists plant_node_id uuid default %L', t, grp.legacy_plant());
   execute format('alter table %s alter column plant_node_id set default grp.default_plant()', t);
@@ -73,7 +74,7 @@ begin
   execute format('drop policy if exists grp_plant_ins on %s', t);
   execute format('drop policy if exists grp_plant_upd on %s', t);
   execute format('drop policy if exists grp_plant_del on %s', t);
-  execute format('create policy grp_plant_sel on %s as restrictive for select to public using (plant_node_id = any ((select grp.see())::uuid[]))', t);
+  execute format('create policy grp_plant_sel on %s as restrictive for select to public using ((select grp.is_system()) or plant_node_id = any ((select grp.see())::uuid[]))', t);
   execute format('create policy grp_plant_ins on %s as restrictive for insert to public with check (%s)', t, w);
   execute format('create policy grp_plant_upd on %s as restrictive for update to public using (%s) with check (%s)', t, w, w);
   execute format('create policy grp_plant_del on %s as restrictive for delete to public using (%s)', t, w);
@@ -88,9 +89,9 @@ begin
   execute format('drop policy if exists grp_central_ins on %s', t);
   execute format('drop policy if exists grp_central_upd on %s', t);
   execute format('drop policy if exists grp_central_del on %s', t);
-  execute format('create policy grp_central_ins on %s as restrictive for insert to public with check (grp.is_central())', t);
-  execute format('create policy grp_central_upd on %s as restrictive for update to public using (grp.is_central()) with check (grp.is_central())', t);
-  execute format('create policy grp_central_del on %s as restrictive for delete to public using (grp.is_central())', t);
+  execute format('create policy grp_central_ins on %s as restrictive for insert to public with check (grp.is_system() or grp.is_central())', t);
+  execute format('create policy grp_central_upd on %s as restrictive for update to public using (grp.is_system() or grp.is_central()) with check (grp.is_system() or grp.is_central())', t);
+  execute format('create policy grp_central_del on %s as restrictive for delete to public using (grp.is_system() or grp.is_central())', t);
   return t;
 end $$;
 revoke all on function grp.scope_table(regclass), grp.share_table(regclass) from public, anon, authenticated;
@@ -130,10 +131,10 @@ begin
     execute 'drop policy if exists grp_plant_sel on public.profiles';
     execute 'drop policy if exists grp_plant_upd on public.profiles';
     execute 'create policy grp_plant_sel on public.profiles as restrictive for select to public
-               using (id = (select auth.uid()) or plant_node_id = any ((select grp.see())::uuid[]))';
+               using ((select grp.is_system()) or id = (select auth.uid()) or plant_node_id = any ((select grp.see())::uuid[]))';
     execute 'create policy grp_plant_upd on public.profiles as restrictive for update to public
-               using (id = (select auth.uid()) or plant_node_id = any ((select grp.write())::uuid[]))
-               with check (id = (select auth.uid()) or plant_node_id = any ((select grp.write())::uuid[]))';
+               using ((select grp.is_system()) or id = (select auth.uid()) or plant_node_id = any ((select grp.write())::uuid[]))
+               with check ((select grp.is_system()) or id = (select auth.uid()) or plant_node_id = any ((select grp.write())::uuid[]))';
   end if;
 end $$;
 

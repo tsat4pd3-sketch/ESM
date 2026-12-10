@@ -17,6 +17,7 @@ import { rangeDays } from '../utils/timeRange';
 import FilterBar from './FilterBar';
 import LineSelect from './LineSelect';
 import SearchInput from './SearchInput';
+import { usePageTools, useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import Segmented from './Segmented';
 import NoticeBar from './NoticeBar';
 import MatLabel from './MatLabel';
@@ -138,14 +139,16 @@ export default function LineRequestHistory() {
       sub: sum.leadN ? `${tr('จาก')} ${sum.leadN} ${tr('ใบที่รับแล้ว')}` : tr('ยังไม่มีใบที่รับแล้วในช่วงนี้') },
   ];
 
+  const hosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: () => exportCsv(), disabled: !shown.length, why: 'ไม่มีรายการ' }]);
+  const searchHosted = useToolBarHosted();
   return (
     <Hub>
       <TimeRangeBar scale={tr0.scale} from={tr0.from} to={tr0.to} today={tr0.today} scales={null}
         onFrom={tr0.setFrom} onTo={tr0.setTo} onPreset={tr0.setPreset} onReload={load} loading={loading}>
         <LineSelect lines={lines} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lines)} role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx}
           placeholder={allOf('ไลน์')} />
-        <SearchInput value={q} onChange={setQ} fields={tr('MAT / ชื่อพาร์ท / ไลน์ / ผู้ขอ / ผู้รับ')} ariaLabel={tr('ค้นหาประวัติเบิก-ส่ง')} />
-        <button className="pg-btn" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
+        <SearchInput value={q} onChange={setQ} fields={tr('MAT / ชื่อพาร์ท / ไลน์ / ผู้ขอ / ผู้รับ')} toToolBar={searchHosted} ariaLabel={tr('ค้นหาประวัติเบิก-ส่ง')} />
+        {!hosted && <button className="pg-btn" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>}
       </TimeRangeBar>
 
       {err && <NoticeBar tone="bad" style={{ marginTop: 8 }}>{err}</NoticeBar>}

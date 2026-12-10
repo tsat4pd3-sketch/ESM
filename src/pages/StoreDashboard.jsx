@@ -1,4 +1,5 @@
-import { useContext, useMemo, Suspense, lazy } from 'react';
+import { useContext, useMemo, useState, Suspense, lazy } from 'react';
+import { toast } from '../components/Toast';
 import { UserContext } from '../App';
 import { canAccessPage } from '../utils/permissions';
 import useTabParam from '../utils/useTabParam';
@@ -31,14 +32,17 @@ export default function StoreDashboard() {
   const { role } = useContext(UserContext);
   const tabs = useMemo(() => TABS.filter(t => canAccessPage(t.page, role)), [role]);
   const [tab, setTab] = useTabParam(tabs.map(t => t.key), tabs[0]?.key || 'board');
+  /* 🧰 09/12 Tool Bar แผน-สโตร์ (user "Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย" · เคาะ "ปุ่มที่ใช้ได้จริงเท่านั้น") — รีเฟรช = โหลดเนื้อหาใหม่ทั้งก้อน (remount) */
+  const [tick, setTick] = useState(0);
+  const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: () => { setTick(t => t + 1); toast.success(tr('รีเฟรชข้อมูลแล้ว')); } }];
 
   return (
     <Page top="flush">
-      <PageHeader title={tr('Dashboard แผนก Store')} icon="📊"
+      <PageHeader title={tr('Store Dashboard')} icon="📊"
         sub={tr('ภาพรวมทุกสโตร์ · สัญญาณคัมบัง · ความผิดปกติของสต๊อก')}
-        tabs={tabs} tab={tab} onTab={setTab} />
+        tabs={tabs} tab={tab} onTab={setTab} tools={tools} />
       <Hub>
-        <Suspense fallback={loadingBox}>
+        <Suspense key={tick} fallback={loadingBox}>
           {tab === 'board'    && <HeijunkaKanban />}
           {tab === 'abnormal' && <StoreMonitor />}
         </Suspense>

@@ -93,7 +93,7 @@ RLS anon (แบบ DR เดิม) select/insert/update · ไม่ให้ 
 ### ตาราง/สิทธิ์ (09/12)
 | migration | ฝั่ง | สถานะ |
 |---|---|---|
-| `20261209_tpm_am_steps_dr.sql` | DR "Product DB" | ⚠️ เครื่องมือ apply ปฏิเสธ 2 ครั้ง — ส่ง SQL ให้ user รันใน SQL Editor |
+| `20261209_tpm_am_steps_dr.sql` | DR "Product DB" | ✅ user รันใน SQL Editor แล้ว 09/12 (เช็ค: มีตาราง · anon ลบไม่ได้ · policy 3) |
 | `20261209b_tpm_am_audit_perm_main.sql` | MAIN | ✅ apply แล้ว 09/12 |
 
 ### ยังไม่ทำ (รอ user)

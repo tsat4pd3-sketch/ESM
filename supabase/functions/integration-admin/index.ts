@@ -25,7 +25,8 @@
    ชนิดข้อมูลอ่านจากตาราง integration_kinds (27/11 · เดิม hardcode) — อ่านไม่ได้ = ไม่ให้บันทึก (fail-closed) */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co';
+// INET ตั้ง MAIN_URL (gateway ของ Main ในคลัสเตอร์) · Supabase เดิมไม่มีตัวแปรนี้ = ค่าเดิมเป๊ะ
+const MAIN_URL = Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, updated_at, updated_by';
 const CORS = {
   'access-control-allow-origin': '*',

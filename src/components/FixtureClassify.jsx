@@ -5,6 +5,7 @@ import { invalidateTable } from '../utils/masterInvalidate';
 import { toast } from '../components/Toast';
 import { suggestFixtureCandidates } from '../utils/fixturePoints';
 import { jigEquipTypeOf, EQUIPMENT_KINDS } from '../utils/equipmentKinds';
+import { kindNeedsMachinePerm } from '../utils/equipWriteGate';
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import { ALL } from '../utils/filterLabels';
@@ -34,7 +35,11 @@ const chip = (bg, bd) => ({
   padding: '1px 8px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
 });
 
-export default function FixtureClassify({ machines, mapKeys, canEdit, lines = [], onSaved }) {
+export default function FixtureClassify({ machines, mapKeys, canEdit,
+  /* 🔒 09/12 — ตั้งชนิดเป็น "เครื่องจักร" ต้องมีสิทธิ์ทีมซ่อมบำรุง (ของกลาง utils/equipWriteGate.js)
+     หน้าแม่ส่งคำตัดสินมา — ห้ามคิดเงื่อนไข role/ทีมเองในไฟล์นี้ · ไม่ส่งมา = ค่าเดิม (ไม่บล็อก) */
+  machineKindOk = true, machineKindBlockText = '',
+  lines = [], onSaved }) {
   const [picked, setPicked] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [kind, setKind]     = useState('jig');
@@ -74,6 +79,11 @@ export default function FixtureClassify({ machines, mapKeys, canEdit, lines = []
   const save = async () => {
     if (!picked.size) return;
     const ids = [...picked];
+    /* 🔒 ด่านชั้น 2 ตอนเขียน DB จริง — ปุ่ม/ตัวเลือกที่ปิดไว้ไม่ใช่ด่าน (กฎสิทธิ์ 3 ชั้น) */
+    if (kindNeedsMachinePerm(kind) && !machineKindOk) {
+      toast.error(tr(machineKindBlockText || 'ตั้งชนิดเป็น "เครื่องจักร" ได้เฉพาะแอดมินและทีมซ่อมบำรุง'));
+      return;
+    }
     const label = EQUIPMENT_KINDS.find(k => k.key === kind)?.label || kind;
     if (!await askConfirm(`${tr("ตั้ง")} ${ids.length} ${tr("รายการเป็น")} "${label}" ?\n\n${tr("การเปลี่ยนชนิดมีผลกับทะเบียน/ผัง/ตัวกรองทุกหน้า")}`)) return;
 
@@ -185,7 +195,12 @@ export default function FixtureClassify({ machines, mapKeys, canEdit, lines = []
           <select value={kind} onChange={e => setKind(e.target.value)}
                   style={{ width: 200, padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)',
                            background: 'var(--bg)', color: 'var(--text)', fontSize: 13 }}>
-            {EQUIPMENT_KINDS.map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}</option>)}
+            {/* 🔒 ไม่มีสิทธิ์ตั้งเป็น "เครื่องจักร" = ปิดตัวเลือกนั้น แต่ยังเห็นว่ามีอยู่ (ห้ามซ่อนทิ้ง) */}
+            {EQUIPMENT_KINDS.map(k => {
+              const locked = kindNeedsMachinePerm(k.key) && !machineKindOk;
+              return <option key={k.key} value={k.key} disabled={locked}>
+                {locked ? '🔒 ' : ''}{k.icon} {tr(k.label)}</option>;
+            })}
           </select>
           <button onClick={save} disabled={!picked.size || saving}
                   style={{ background: picked.size ? '#16a34a' : 'var(--bg2)', color: picked.size ? '#fff' : 'var(--muted)',

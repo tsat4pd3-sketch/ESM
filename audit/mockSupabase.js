@@ -870,6 +870,44 @@ const MOCK_DAY = (n) => {
 }
 
 const TABLE_FIXED = {
+  /* 📦 Store Usage ใบจอง (09/12 · ห้ามถอด) — ครบทุกกิ่งของ Receiving › ยืนยันยอด: รอเซ็น · เซ็นครบรอสโตร์ยืนยัน ·
+     ยืนยันแล้ว (มีบรรทัดปรับลด + ตัดเป็น 0 พร้อมเหตุผล) · จ่ายแล้ว · ร่าง (ต้องไม่โผล่) · บรรทัดเกิน MAX + ไม่มีราคา */
+  /* 🛍️ ร้านเบิก (09/12 · ห้ามถอด) — ของ CC 214102 มีรูป/ไม่มีรูป · ทุกสถานะ (หมด · ต่ำกว่า MIN · ถึง MIN · ปกติ · เกิน MAX) · ไม่มีราคา */
+  su_cc_items: [
+    { id: 'ci-1', cost_center: '214102', item_id: 'it-g', max_qty: 240, min_qty: 24, on_hand: 0, dept_label: null, su_items: { mat_no: '30001001', name: 'ถุงมือผ้าเคลือบยาง (mock)', uom: 'PR', unit_price: 18, kind: 'consumable', pack_qty: 12, order_rule: 'สั่งทีละ 12', image_path: null } },
+    { id: 'ci-2', cost_center: '214102', item_id: 'it-m', max_qty: 100, min_qty: 20, on_hand: 12, dept_label: null, su_items: { mat_no: '30001002', name: 'หน้ากากกรองฝุ่น N95 (mock)', uom: 'PC', unit_price: 25, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-3', cost_center: '214102', item_id: 'it-t', max_qty: 24, min_qty: 6, on_hand: 6, dept_label: null, su_items: { mat_no: '30001003', name: 'เทปกาวผ้า 2 นิ้ว สีเงิน ม้วนใหญ่สำหรับงานซ่อมบำรุงทั่วไป (mock)', uom: 'ROL', unit_price: null, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-4', cost_center: '214102', item_id: 'it-e', max_qty: 50, min_qty: 10, on_hand: 30, dept_label: null, su_items: { mat_no: '30001004', name: 'ที่อุดหูโฟม (mock)', uom: 'PR', unit_price: 4.5, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-5', cost_center: '214102', item_id: 'it-c', max_qty: 20, min_qty: 5, on_hand: 35, dept_label: null, su_items: { mat_no: '30001005', name: 'ผ้าเช็ดมือ (mock)', uom: 'KG', unit_price: 60, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+  ],
+  su_members: [
+    { id: 'sm-1', cost_center: '214102', user_id: 'x', role: 'admin', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
+    { id: 'sm-2', cost_center: '214102', user_id: 'u-r1', role: 'requester', can_request: true, can_book: false, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
+    { id: 'sm-3', cost_center: '214103', user_id: 'u-r1', role: 'requester', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
+    { id: 'sm-4', cost_center: '214103', user_id: 'x', role: 'requester', can_request: false, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
+  ],
+  su_bookings: [
+    { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by: 'u-bk-a', created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
+    { id: 'bk-b', cost_center: '214102', month: '2026-12', status: 'approved', sap_reserv_no: '0012345678', created_by: 'u-bk-b', created_by_name: 'mock ผู้จอง B', approved_at: '2026-12-04T03:00:00Z', confirmed_at: '2026-12-06T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: null, updated_at: '2026-12-06T02:00:00Z' },
+    { id: 'bk-c', cost_center: '214103', month: '2026-12', status: 'in_review', sap_reserv_no: null, created_by: 'u-bk-c', created_by_name: 'mock ผู้จอง C', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-03T03:00:00Z' },
+    { id: 'bk-d', cost_center: '214104', month: '2026-12', status: 'issued', sap_reserv_no: '0012345679', created_by: 'u-bk-d', created_by_name: 'mock ผู้จอง D', approved_at: '2026-12-02T03:00:00Z', confirmed_at: '2026-12-03T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: '2026-12-07T02:00:00Z', updated_at: '2026-12-07T02:00:00Z' },
+    { id: 'bk-e', cost_center: '214105', month: '2026-12', status: 'draft', sap_reserv_no: null, created_by: 'u-bk-e', created_by_name: 'mock ผู้จอง E', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-01T03:00:00Z' },
+  ],
+  su_booking_lines: (() => {
+    const IT = {
+      g: { mat_no: '30001001', name: 'ถุงมือผ้าเคลือบยาง (mock)', uom: 'PR', unit_price: 18, store_qty: 400, pack_qty: 12, order_rule: null },
+      m: { mat_no: '30001002', name: 'หน้ากากกรองฝุ่น N95 (mock)', uom: 'PC', unit_price: 25, store_qty: 120, pack_qty: 1, order_rule: 'สั่งขั้นต่ำ 100' },
+      t: { mat_no: '30001003', name: 'เทปกาวผ้า 2 นิ้ว (mock)', uom: 'ROL', unit_price: null, store_qty: null, pack_qty: 1, order_rule: null },
+    }
+    const L = (id, bk, k, qty, conf, note, onHand, max) => ({ id, booking_id: bk, item_id: 'it-' + k, qty, qty_confirmed: conf, confirm_note: note, use_note: null,
+      over_reason: onHand + qty > max ? 'งานเร่งปลายปี (mock)' : null, remark: null, on_hand_snap: onHand, max_snap: max, min_snap: 10, price_snap: IT[k].unit_price, su_items: IT[k] })
+    return [
+      L('ln-a1', 'bk-a', 'g', 600, null, null, 40, 240), L('ln-a2', 'bk-a', 'm', 50, null, null, 20, 100), L('ln-a3', 'bk-a', 't', 12, null, null, 2, 24),
+      L('ln-b1', 'bk-b', 'g', 300, 120, 'เกิน MAX มาก — ให้เท่าที่ใช้จริง 1 เดือน (mock)', 60, 240), L('ln-b2', 'bk-b', 'm', 80, 80, null, 10, 100), L('ln-b3', 'bk-b', 't', 30, 0, 'ของค้างสโตร์ยังพอ (mock)', 20, 24),
+      L('ln-c1', 'bk-c', 'g', 120, null, null, 30, 240), L('ln-c2', 'bk-c', 'm', 40, null, null, 5, 100),
+      L('ln-d1', 'bk-d', 'g', 100, 100, null, 20, 240),
+    ]
+  })(),
   /* 🔌 ทะเบียนชนิดข้อมูล (27/11 · ห้ามถอด) — ชนิดในตัวที่ DB แก้ชื่อ (energy_readings) + ชนิดเพิ่มเอง 2 ตัว
      (มีข้อมูล temp · ยังไม่มีข้อมูล vibration) ⇒ modal/การ์ด/ตารางค่าล่าสุด วาดครบทุกกิ่ง */
   integration_kinds: [
@@ -1315,6 +1353,21 @@ const TABLE_FIXED = {
      ② พาร์ท **ไม่มีใบของตัวเองเลย** แต่มีลูก        → 30047020 (ลูก 50027099 อยู่ในใบ id-1)
    ทั้ง 2 ตัวไม่แตะทรง "ซ้ำ 2 ใบ" ของ 10101002 (ไม่มีใบของตัวเอง/ใบว่าง = ไม่เข้าเงื่อนไขคู่) */
 const TABLE_EXTRA = {
+  /* 🔒 09/12 — คีย์สิทธิ์ `machines:kind_machine` (เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท)
+     🔴 **ต้องมีในม็อก ไม่งั้นสวีปไม่เคยแตะสถานะ "ถูกล็อก" เลย** — ด่านฝั่งจออ่าน
+        `isActionSeeded('machines','kind_machine')` · ไม่มีแถว = ถอยไปสิทธิ์เดิม (deploy-safe)
+        ⇒ จอหน้าตาเหมือนก่อนแก้เป๊ะ และ `uishot` ถ่าย before/after ได้รูปเดียวกัน
+     ให้เฉพาะ admin + mtn ตรงกับ migration `20261208f_machines_kind_machine_perm_main.sql`
+     ⇒ มุมมอง `ROLE=supervisor` จะเห็นปุ่ม/ตัวเลือก "เครื่องจักร" ถูกล็อกจริงในสวีป */
+  permission_catalog: [
+    { resource: 'machines', action: 'kind_machine',
+      label: 'เครื่องจักร: เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท (ทีมซ่อมบำรุง)',
+      group_name: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sort: 923 },
+  ],
+  role_permissions: [
+    { permission_key: 'machines:kind_machine', role: 'admin', allowed: true },
+    { permission_key: 'machines:kind_machine', role: 'mtn', allowed: true },
+  ],
   bom_items: [
     { id: 'bx-1', product_id: 'id-1', parent_mat: null, mat_no: '10101003', part_name: 'ชิ้นงาน 3 (ใบตัวเองว่าง)',
       qty_per_unit: 1, uom: 'PC', item_no: 70, is_active: true },
@@ -1322,6 +1375,18 @@ const TABLE_EXTRA = {
       qty_per_unit: 3, uom: 'PC', item_no: 80, is_active: true },
     { id: 'bx-3', product_id: 'id-1', parent_mat: '30047020', mat_no: '50027099', part_name: 'คอยล์ของตัวที่ไม่มีใบ',
       qty_per_unit: 0.45, uom: 'KG', item_no: 90, is_active: true },
+  ],
+  /* ⏳ child_demand_accumulator + lot_size (09/12) — ส่วน "กำลังสะสม → จะต้องจ่ายเร็วๆ นี้" ของ Store Raw (RawForecastSection)
+     เดิมแถวกลางไม่มี child_mat_no ⇒ ส่วนนี้ขึ้นแต่สาขาว่าง · ครบ 4 กอง: มีล็อต+BOM (id-2 = 10101002) · ยังไม่ตั้งล็อต · ไม่มี BOM · ของซื้อ 5xx — **ห้ามถอด** */
+  child_demand_accumulator: [
+    { id: 'acc-1', child_mat_no: '10101002', part_name: 'ชิ้นงาน 2 (มีล็อต+BOM)', pending_qty: 80, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-2', child_mat_no: '10101005', part_name: 'ยังไม่ตั้งล็อต', pending_qty: 999, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-3', child_mat_no: '20099999', part_name: 'ไม่มี BOM', pending_qty: 10, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-4', child_mat_no: '50027099', part_name: 'ของซื้อ', pending_qty: 40, updated_at: '2026-12-08T01:00:00Z' },
+  ],
+  kanban_standards: [
+    { id: 'ks-acc-1', mat_no: '10101002', lot_size: 100, min_qty: null, max_qty: null, is_active: true },
+    { id: 'ks-acc-3', mat_no: '20099999', lot_size: 50, min_qty: null, max_qty: null, is_active: true },
   ],
 }
 /* 📺 ?rot=<path>[,<path>] (20/10) — แผนจอวนหน้าของบัญชี display ใน harness (คู่กับ ?tvshell=1)

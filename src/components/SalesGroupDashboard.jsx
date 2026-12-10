@@ -5,7 +5,7 @@ import { fetchAllPages } from '../utils/fetchByIds';
 import { openOnly } from '../utils/shipStatus';
 import { useCustomersState } from '../utils/useCustomers';
 import { makeGroupOf, groupList } from '../utils/customerGroups';
-import { useNavSubItems } from '../utils/navSubItems';
+import { useNavSubItems, useDetailBarShown } from '../utils/navSubItems';
 import { getWorkDate, addDaysStr } from '../utils/workDate';
 import { monthsShort } from '../utils/dateFormat';
 import FilterBar from './FilterBar';
@@ -62,6 +62,7 @@ export default function SalesGroupDashboard() {
   const groups = useMemo(() => groupList(customers), [customers]);
   const navItems = useMemo(() => groups.length ? groups.map(g => ({ key: g, label: g })) : null, [groups]);
   useNavSubItems('/planner-sales', 'dashboard', 'grp', navItems, { all: true });
+  const grpInBar = useDetailBarShown('/planner-sales', 'dashboard');   // 🧹 09/12 แถบกลุ่มลูกค้าบนหัวเพจวาดอยู่ ⇒ ไม่วาดช่องเลือกกลุ่มซ้ำ
 
   /* รวมยอด: key แถว = กลุ่ม (มุมทั้งหมด) หรือ ชื่อลูกค้า (เลือกกลุ่มแล้ว) */
   const view = useMemo(() => {
@@ -110,11 +111,13 @@ export default function SalesGroupDashboard() {
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <FilterBar noClear>
+        {!grpInBar && <>
         <label style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('กลุ่มลูกค้า')}</label>
         <select value={grp} onChange={e => setGrp(e.target.value)}>
           <option value="">{allOf('กลุ่ม')}</option>
           {groups.map(g => <option key={g} value={g}>{g}</option>)}
         </select>
+        </>}
         <span className="spacer" />
         <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ตั้งกลุ่มที่ ทะเบียนลูกค้า (หน้า Product Master)')}</span>
       </FilterBar>
