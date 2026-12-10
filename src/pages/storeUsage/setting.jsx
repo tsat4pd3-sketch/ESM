@@ -1,8 +1,8 @@
 /* ══ ⚙️ Store Usage › Setting (06/12 คำสั่ง user "การตั้งค่าระบบ เช่น ปรับ Max Min สิทธิ์ ผู้เบิก") ══
    ส่วน (?sec=):
      items    วัสดุ + รูป       — ทะเบียน su_items · รูปอยู่ bucket `su-public` (su_items.image_path) · อัป/ลบรูป = su:store
-     minmax   MAX/MIN ราย CC   — Admin ของ CC (แต่งตั้งที่ส่วน "ผู้เบิก") + สโตร์ · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC (เดิม)
-     members  ผู้เบิก / Admin  — รายชื่อต่อ CC (`su_members`) · แต่งตั้ง Admin = su:setting · Admin ของ CC ตั้งผู้เบิกของ CC ตัวเองได้
+     minmax   MAX/MIN ราย CC   — เจ้าหน้าที่ดูแลของ CC (แต่งตั้งที่ส่วน "สมาชิก") + สโตร์ · CC ที่ยังไม่แต่งตั้ง = ผู้มี su:book ที่ CC อยู่ในขอบเขต
+     members  สมาชิก           — เจ้าหน้าที่ดูแล / ผู้เบิก (เบิก·จอง) ราย CC (`su_members`) · แต่งตั้งเจ้าหน้าที่ดูแล = su:setting · เจ้าหน้าที่ดูแลของ CC ตั้งผู้เบิกได้
      budget   งบ CC            — su_budgets รายเดือน · su:budget + ขอบเขต CC
    🔒 ด่านจริง = RLS/ฟังก์ชันฝั่ง DB (migration 20261206k_su_members_setting_main.sql) — จอแค่ซ่อนปุ่ม + บอกเหตุผล */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -292,7 +292,7 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {state.err && <Note tone="bad">{tr('โหลดรายการไม่สำเร็จ:')} {state.err}</Note>}
       {state.truncated && <Note tone="warn">{tr('ข้อมูลเยอะเกินเพดานการโหลด — เลือก Cost Center ด้านบนเพื่อดูให้ครบ')}</Note>}
-      {!loading && !anyEdit && rows.length > 0 && <Note>{tr('ดูอย่างเดียว — แก้ MAX/MIN ได้: สโตร์ · Admin ของ CC (Setting › ผู้เบิก) · CC ที่ยังไม่แต่งตั้ง Admin = ผู้มีสิทธิ์ su:book ที่ CC อยู่ในขอบเขต')}</Note>}
+      {!loading && !anyEdit && rows.length > 0 && <Note>{tr('ดูอย่างเดียว — แก้ MAX/MIN ได้: สโตร์ · เจ้าหน้าที่ดูแลของ CC (ตั้งค่า › สมาชิก) · CC ที่ยังไม่แต่งตั้งเจ้าหน้าที่ดูแล = ผู้มีสิทธิ์ su:book ที่ CC อยู่ในขอบเขต')}</Note>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={muted}>
           {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย 🔍 (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
@@ -336,51 +336,90 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
   );
 }
 
-/* ═════════════ ผู้เบิก / Admin (06/12 รอบ 2 · user "ผู้เบิก เลือก Costcenter สิทธิ์ผู้เบิก") ═════════════
-   ฟอร์มเพิ่ม = เลือก Cost Center · ชื่อ · สิทธิ์ (ผู้เบิก / Admin งาน) · ตาราง = ทุก CC (เลือก CC ด้านบน = กรอง)
-   ตั้งได้: su:setting ทุกสิทธิ์ทุก CC · Admin ของ CC ตั้ง "ผู้เบิก" ของ CC ตัวเอง */
-/* แถว Admin งานของ CC (คอลัมน์ su_members.role = ชนิดรายชื่อ ไม่ใช่ role ระบบ) */
+/* ═════════════ สมาชิก — เจ้าหน้าที่ดูแล · ผู้เบิก (06/12 · 09/12 รอบ 2) ═════════════
+   09/12 user: "usage จะต้องเพิ่ม เจ้าหน้าที่ดูแล, สมาชิก ผู้เบิก · รายการสมาชิกผู้เบิกอาจตั้งสิทธิ์ให้ เบิก จอง หลาย Costcenter ได้"
+   เคาะ: "เจ้าหน้าที่ดูแล" = ชื่อใหม่ของ Admin งาน (ค่าในฐาน `role='admin'` เดิม) · ผู้เบิกแยกติ๊ก เบิก/จอง ราย CC
+         (`can_request`/`can_book` · ด่านจริง `su_can_request`/`su_can_book`) · เพิ่มหลาย CC ทีเดียว = หลายแถว
+   ตั้งได้: su:setting ทุกสิทธิ์ทุก CC · เจ้าหน้าที่ดูแลของ CC ตั้ง "ผู้เบิก" ของ CC ตัวเองได้ (ด่าน RLS su_members_*)
+   มุมมอง: ตาม CC (เดิม) · ตามคน (คนนี้ถือ CC ไหนบ้าง) */
 const ROLE_ADMIN = 'admin';
 const isCcAdminRow = (r) => r.role === ROLE_ADMIN;
 const ROLE_META = {
-  requester: { label: 'ผู้เบิก', hint: 'เปิดใบจอง/ใบขอเบิกของ CC นั้นได้' },
-  admin: { label: 'Admin งาน', hint: 'แก้ MAX/MIN ของ CC นั้น + ตั้งรายชื่อผู้เบิก' },
+  requester: { label: 'ผู้เบิก', hint: 'ติ๊ก เบิก (ตะกร้า/ใบขอเบิก) และ/หรือ จอง (ใบจองรายเดือน) ของ CC ที่เลือก' },
+  admin: { label: 'เจ้าหน้าที่ดูแล', hint: 'ดูแล CC นั้น: แก้ MAX/MIN + ตั้งรายชื่อผู้เบิก + เบิก/จองได้' },
 };
+const chip = { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 4px 2px 9px', borderRadius: 'var(--r-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', fontSize: 12, fontWeight: 600 };
+const chipX = { border: 'none', background: 'none', color: 'var(--muted)', cursor: 'pointer', padding: '0 4px', fontSize: 13, lineHeight: 1 };
+/** ป้ายสิทธิ์ของแถว — เจ้าหน้าที่ดูแล = ป้ายเดียว · ผู้เบิก = เบิก / จอง ตามที่ติ๊ก */
+const rightsText = (r) => (isCcAdminRow(r) ? tr('เบิก + จอง (ในฐานะผู้ดูแล)')
+  : [r.can_request !== false && tr('เบิก'), r.can_book !== false && tr('จอง')].filter(Boolean).join(' · ') || tr('ไม่มีสิทธิ์ (ติ๊กอย่างน้อย 1)'));
+
 export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
-  const [form, setForm] = useState({ cc: cc || '', person: null, mk: 'requester' });
+  const [form, setForm] = useState({ ccs: cc ? [cc] : [], person: null, mk: 'requester', req: true, book: true });
+  const [pick, setPick] = useState('');
+  const [view, setView] = useState('cc');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (cc) setForm(f => ({ ...f, cc })); }, [cc]);
+  useEffect(() => { if (cc) setForm(f => (f.ccs.includes(cc) ? f : { ...f, ccs: [...f.ccs, cc] })); }, [cc]);
   const rows = all.rows;
   const adminOf = (c) => !!uid && rows.some(r => r.cost_center === c && isCcAdminRow(r) && r.user_id === uid);
   const canSet = (c, mk) => canSetting || (mk === 'requester' && adminOf(c));
   const canAddAny = canSetting || rows.some(r => isCcAdminRow(r) && r.user_id === uid);
   const shown = rows.filter(r => !cc || r.cost_center === cc)
-    .sort((a, b) => String(a.cost_center).localeCompare(String(b.cost_center)) || (a.role === b.role ? 0 : isCcAdminRow(a) ? -1 : 1)
+    .sort((a, b) => String(a.cost_center).localeCompare(String(b.cost_center), 'en', { numeric: true }) || (a.role === b.role ? 0 : isCcAdminRow(a) ? -1 : 1)
       || String(a.profiles?.full_name || '').localeCompare(String(b.profiles?.full_name || ''), 'th'));
+  const people = useMemo(() => {
+    const m = new Map();
+    for (const r of shown) {
+      const p = m.get(r.user_id) || { uid: r.user_id, name: r.profiles?.full_name || '', section: r.profiles?.section || '', rows: [] };
+      p.rows.push(r); m.set(r.user_id, p);
+    }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  }, [shown]);
   const ccsWithReq = new Set(rows.filter(r => r.role === 'requester').map(r => r.cost_center));
 
+  const addCc = (code) => { const c = String(code || '').trim(); if (c) setForm(f => (f.ccs.includes(c) ? f : { ...f, ccs: [...f.ccs, c] })); setPick(''); };
   const add = async () => {
-    const c = String(form.cc || '').trim(), p = form.person, mk = form.mk;
-    if (!c) { toast.error(tr('เลือก Cost Center ก่อน')); return; }
+    const p = form.person, mk = form.mk;
+    if (!form.ccs.length) { toast.error(tr('เลือก Cost Center อย่างน้อย 1 รหัส')); return; }
     if (!p?.uid) { toast.error(tr('เลือกชื่อจากทะเบียนผู้ใช้ก่อน (ต้องมีบัญชีเข้าระบบ)')); return; }
-    if (!canSet(c, mk)) { toast.error(mk === 'admin' ? tr('แต่งตั้ง Admin ได้เฉพาะผู้มีสิทธิ์ su:setting') : `${tr('คุณไม่ใช่ Admin ของ CC')} ${c}`); return; }
-    if (rows.some(r => r.cost_center === c && r.role === mk && r.user_id === p.uid)) { toast.error(`${p.name} ${tr('มีสิทธิ์นี้ใน CC')} ${c} ${tr('อยู่แล้ว')}`); return; }
-    if (mk === 'requester' && !ccsWithReq.has(c) && !await askConfirm({
-      title: `${tr('เริ่มจำกัดผู้เบิกของ CC')} ${c}`,
-      message: tr('นี่คือผู้เบิกคนแรกของ CC นี้ — หลังบันทึก CC นี้จะเบิกได้เฉพาะคนในรายชื่อ (ผู้เบิก + Admin) เท่านั้น'),
-      okLabel: tr('เพิ่มและเริ่มจำกัด'),
+    if (mk === 'requester' && !form.req && !form.book) { toast.error(tr('ติ๊ก เบิก หรือ จอง อย่างน้อย 1 อย่าง')); return; }
+    const denied = form.ccs.filter(c => !canSet(c, mk));
+    if (denied.length) { toast.error(mk === 'admin' ? tr('แต่งตั้งเจ้าหน้าที่ดูแลได้เฉพาะผู้มีสิทธิ์ su:setting') : `${tr('คุณไม่ใช่เจ้าหน้าที่ดูแลของ CC')} ${denied.join(', ')}`); return; }
+    const already = form.ccs.filter(c => rows.some(r => r.cost_center === c && r.role === mk && r.user_id === p.uid));
+    const todo = form.ccs.filter(c => !already.includes(c));
+    if (!todo.length) { toast.error(`${p.name} ${tr('มีสิทธิ์นี้ครบทุก CC ที่เลือกแล้ว — แก้ติ๊กในตารางแทน')}`); return; }
+    const firstReq = mk === 'requester' ? todo.filter(c => !ccsWithReq.has(c)) : [];
+    if (!await askConfirm({
+      title: `${tr('เพิ่ม')} ${p.name} ${tr('เป็น')} ${tr(ROLE_META[mk].label)} · ${todo.length} CC`,
+      message: [
+        `CC: ${todo.join(', ')}`,
+        mk === 'requester' ? `${tr('สิทธิ์')}: ${rightsText({ role: mk, can_request: form.req, can_book: form.book })}` : tr('ดูแล CC: แก้ MAX/MIN + ตั้งผู้เบิก + เบิก/จอง'),
+        already.length ? `${tr('ข้าม (มีอยู่แล้ว)')}: ${already.join(', ')}` : '',
+        firstReq.length ? `⚠ ${tr('CC เหล่านี้ยังไม่มีผู้เบิก — หลังบันทึกจะเบิก/จองได้เฉพาะคนในรายชื่อ')}: ${firstReq.join(', ')}` : '',
+      ].filter(Boolean).join('\n'),
+      okLabel: tr('เพิ่ม'),
     })) return;
     setBusy(true);
-    const res = await supabase.from('su_members').insert({ cost_center: c, user_id: p.uid, role: mk }).select('id');
+    const res = await supabase.from('su_members').insert(todo.map(c => ({ cost_center: c, user_id: p.uid, role: mk,
+      ...(mk === 'requester' ? { can_request: form.req, can_book: form.book } : {}) }))).select('id');
     setBusy(false);
     if (!checkWrite(res, tr('เพิ่มรายชื่อ'))) return;
-    toast.success(`${tr('เพิ่ม')} ${p.name} ${tr('เป็น')} ${tr(ROLE_META[mk].label)} CC ${c} ${tr('แล้ว')}`);
+    toast.success(`${tr('เพิ่ม')} ${p.name} ${tr('เป็น')} ${tr(ROLE_META[mk].label)} ${res.data?.length ?? todo.length} CC ${tr('แล้ว')}`);
     setForm(f => ({ ...f, person: null }));
+    onChanged();
+  };
+  const setFlag = async (r, k, v) => {
+    const other = k === 'can_request' ? 'can_book' : 'can_request';
+    if (!v && r[other] === false) { toast.error(tr('ต้องเหลืออย่างน้อย 1 สิทธิ์ — ถ้าไม่ให้ทั้งคู่ ให้กด เอาออก')); return; }
+    setBusy(true);
+    const res = await supabase.from('su_members').update({ [k]: v }).eq('id', r.id).select('id');
+    setBusy(false);
+    if (!checkWriteRows(res, tr('แก้สิทธิ์ผู้เบิก'))) return;
     onChanged();
   };
   const remove = async (r) => {
     const name = r.profiles?.full_name || r.user_id;
-    if (!await askConfirm({ title: `${tr('เอาออกจาก')} ${tr(ROLE_META[r.role].label)}`, message: `${name} · CC ${r.cost_center}`, okLabel: tr('เอาออก'), danger: true })) return;
+    if (!await askConfirm({ title: `${tr('เอาออกจาก')} ${tr(ROLE_META[r.role]?.label || r.role)}`, message: `${name} · CC ${r.cost_center}`, okLabel: tr('เอาออก'), danger: true })) return;
     setBusy(true);
     const res = await supabase.from('su_members').delete().eq('id', r.id).select('id');
     setBusy(false);
@@ -388,38 +427,90 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
     toast.success(`${tr('เอา')} ${name} ${tr('ออกแล้ว')}`);
     onChanged();
   };
+  const flagBoxes = (r) => {
+    if (isCcAdminRow(r)) return <span style={muted}>{rightsText(r)}</span>;
+    const ok = canSet(r.cost_center, r.role);
+    return (
+      <span style={{ display: 'inline-flex', gap: 12 }}>
+        {[['can_request', 'เบิก'], ['can_book', 'จอง']].map(([k, l]) => (
+          <label key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 13 }}>
+            <input type="checkbox" checked={r[k] !== false} disabled={!ok || busy} onChange={e => setFlag(r, k, e.target.checked)} />{tr(l)}
+          </label>))}
+      </span>
+    );
+  };
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {all.err && <Note tone="bad">{tr('อ่านรายชื่อไม่สำเร็จ:')} {all.err}</Note>}
-      <Note tone="info">{tr('CC ที่ยังไม่มีผู้เบิกในรายชื่อ = ทุกคนที่มีสิทธิ์ su:book และ CC อยู่ในขอบเขต เบิกได้ (ตามเดิม) · เพิ่มผู้เบิกคนแรกเมื่อไหร่ CC นั้นเริ่มจำกัดทันที · CC ที่ยังไม่แต่งตั้ง Admin = MAX/MIN แก้ได้ตามเดิม')}</Note>
+      <Note tone="info">{tr('CC ที่ยังไม่มีผู้เบิกในรายชื่อ = ทุกคนที่มีสิทธิ์ su:book และ CC อยู่ในขอบเขต เบิก/จองได้ (ตามเดิม) · เพิ่มผู้เบิกคนแรกของ CC = เริ่มจำกัดเฉพาะคนในรายชื่อ (ผู้เบิก + เจ้าหน้าที่ดูแล) · ผู้เบิกแยกติ๊กได้ว่า เบิก / จอง')}</Note>
       {canAddAny ? (
-        <div style={{ ...card, padding: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="filter-label">{tr('Cost Center')}</span>
-          <div style={{ minWidth: 220 }}><CostCenterSelect value={form.cc} onChange={({ code }) => setForm(f => ({ ...f, cc: code || '' }))} placeholder={tr('เลือก Cost Center')} /></div>
-          <span className="filter-label">{tr('ชื่อ')}</span>
-          <div style={{ minWidth: 260, flex: '0 1 320px' }}>
-            <PersonSelect source="profiles" allowFree={false} value={form.person?.name || ''} onChange={(p) => setForm(f => ({ ...f, person: p?.uid ? p : null }))} />
+        <div style={{ ...card, padding: 12, display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="filter-label">{tr('ชื่อ')}</span>
+            <div style={{ minWidth: 260, flex: '0 1 320px' }}>
+              <PersonSelect source="profiles" allowFree={false} value={form.person?.name || ''} onChange={(p) => setForm(f => ({ ...f, person: p?.uid ? p : null }))} />
+            </div>
+            <span className="filter-label">{tr('บทบาท')}</span>
+            <select style={{ width: 'auto' }} value={form.mk} onChange={e => setForm(f => ({ ...f, mk: e.target.value }))} aria-label={tr('บทบาท')}>
+              {Object.entries(ROLE_META).map(([k, m]) => <option key={k} value={k} disabled={k === 'admin' && !canSetting}>{tr(m.label)}</option>)}
+            </select>
+            {form.mk === 'requester' && [['req', 'เบิก'], ['book', 'จอง']].map(([k, l]) => (
+              <label key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 13 }}>
+                <input type="checkbox" checked={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.checked }))} />{tr(l)}
+              </label>))}
           </div>
-          <span className="filter-label">{tr('สิทธิ์')}</span>
-          <select style={{ width: 'auto' }} value={form.mk} onChange={e => setForm(f => ({ ...f, mk: e.target.value }))} aria-label={tr('สิทธิ์')}>
-            {Object.entries(ROLE_META).map(([k, m]) => <option key={k} value={k} disabled={k === 'admin' && !canSetting}>{tr(m.label)}</option>)}
-          </select>
-          <button className="pg-btn primary" disabled={busy || !form.cc || !form.person?.uid} onClick={add}>{tr('เพิ่ม')}</button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="filter-label">{tr('Cost Center')}</span>
+            <div style={{ minWidth: 240 }}><CostCenterSelect value={pick} onChange={({ code }) => addCc(code)} placeholder={tr('เพิ่ม CC — เลือกได้หลายรหัส')} /></div>
+            {form.ccs.map(c => (
+              <span key={c} style={chip}>{c}<button type="button" style={chipX} onClick={() => setForm(f => ({ ...f, ccs: f.ccs.filter(x => x !== c) }))} aria-label={`${tr('เอาออก')} ${c}`}>✕</button></span>))}
+            {!form.ccs.length && <span style={muted}>{tr('ยังไม่ได้เลือก CC')}</span>}
+            <span style={{ flex: 1 }} />
+            <button className="pg-btn primary" disabled={busy || !form.ccs.length || !form.person?.uid} onClick={add}>
+              {form.ccs.length > 1 ? `${tr('เพิ่ม')} ${form.ccs.length} CC` : tr('เพิ่ม')}</button>
+          </div>
           <span style={muted}>{tr(ROLE_META[form.mk].hint)}</span>
         </div>
-      ) : <Note>{tr('ดูอย่างเดียว — แต่งตั้ง Admin ได้เฉพาะผู้มีสิทธิ์ su:setting · Admin ของ CC ตั้งผู้เบิกของ CC ตัวเองได้')}</Note>}
-      <div style={muted}>{all.loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายชื่อ')}${cc ? ` · CC ${cc}` : ` · ${tr('ทุก Cost Center')}`}`}</div>
-      {!all.loading && !shown.length ? <div style={muted}>{cc ? tr('CC นี้ยังไม่ตั้งรายชื่อ') : tr('ยังไม่มีรายชื่อเลย')}</div> : (
+      ) : <Note>{tr('ดูอย่างเดียว — แต่งตั้งเจ้าหน้าที่ดูแลได้เฉพาะผู้มีสิทธิ์ su:setting · เจ้าหน้าที่ดูแลของ CC ตั้งผู้เบิกของ CC ตัวเองได้')}</Note>}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={muted}>{all.loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('สิทธิ์')} · ${people.length} ${tr('คน')}${cc ? ` · CC ${cc}` : ` · ${tr('ทุก Cost Center')}`}`}</span>
+        <span style={{ flex: 1 }} />
+        <span className="seg" role="group" aria-label={tr('มุมมอง')} style={{ display: 'inline-flex', gap: 4 }}>
+          {[['cc', 'ตาม CC'], ['person', 'ตามคน']].map(([k, l]) => (
+            <button key={k} type="button" className={`pg-btn sm${view === k ? ' primary' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{tr(l)}</button>))}
+        </span>
+      </div>
+      {!all.loading && !shown.length ? <div style={muted}>{cc ? tr('CC นี้ยังไม่ตั้งรายชื่อ') : tr('ยังไม่มีรายชื่อเลย')}</div> : view === 'cc' ? (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={th}>Cost Center</th><th style={th}>{tr('สิทธิ์')}</th><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('ส่วนงาน')}</th><th style={th} /></tr></thead>
+            <thead><tr><th style={th}>Cost Center</th><th style={th}>{tr('บทบาท')}</th><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('สิทธิ์')}</th><th style={th}>{tr('ส่วนงาน')}</th><th style={th} /></tr></thead>
             <tbody>{shown.map(r => (
               <tr key={r.id}>
                 <td style={{ ...td, fontWeight: 600 }}>{r.cost_center}</td>
                 <td style={{ ...td, fontWeight: 700, color: isCcAdminRow(r) ? 'var(--accent)' : 'var(--text)' }}>{tr(ROLE_META[r.role]?.label || r.role)}</td>
                 <td style={td}>{r.profiles?.full_name || <span style={muted}>{tr('ไม่พบชื่อในทะเบียน')}</span>}</td>
+                <td style={td}>{flagBoxes(r)}</td>
                 <td style={td}>{r.profiles?.section || '—'}</td>
                 <td style={{ ...td, textAlign: 'right' }}>{canSet(r.cost_center, r.role) && <button className="pg-btn" disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</button>}</td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('ส่วนงาน')}</th><th style={th}>{tr('Cost Center · บทบาท · สิทธิ์')}</th></tr></thead>
+            <tbody>{people.map(p => (
+              <tr key={p.uid}>
+                <td style={{ ...td, fontWeight: 600, verticalAlign: 'top' }}>{p.name || <span style={muted}>{tr('ไม่พบชื่อในทะเบียน')}</span>}
+                  <div style={muted}>{p.rows.length} CC</div></td>
+                <td style={{ ...td, verticalAlign: 'top' }}>{p.section || '—'}</td>
+                <td style={td}><div style={{ display: 'grid', gap: 6 }}>{p.rows.map(r => (
+                  <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <b style={{ minWidth: 70 }}>{r.cost_center}</b>
+                    <span style={{ fontWeight: 700, color: isCcAdminRow(r) ? 'var(--accent)' : 'var(--text2)', minWidth: 110 }}>{tr(ROLE_META[r.role]?.label || r.role)}</span>
+                    {flagBoxes(r)}
+                    {canSet(r.cost_center, r.role) && <button className="pg-btn sm" disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</button>}
+                  </div>))}</div></td>
               </tr>))}</tbody>
           </table>
         </div>

@@ -17,7 +17,6 @@ import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 usePage
 import PageHeader from '../components/PageHeader';
 import CostCenterSelect from '../components/CostCenterSelect';
 import KpiTile from '../components/KpiTile';
-import { ALL } from '../utils/filterLabels';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
 import { can } from '../utils/permissions';
@@ -32,7 +31,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import { getWorkDate } from '../utils/workDate';
 import { tr } from '../utils/i18n';
 import {
-  STOCK_STATUS_META, DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
+  DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
 } from '../utils/storeUsage';
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
 import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
@@ -42,7 +41,7 @@ import { STORE_USAGE_TABS } from '../utils/navSubTabs';
 import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUsage/useSuMembers';
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
 import StoreDashboard from './storeUsage/dashboard';
-import ShopTab from './storeUsage/shop';
+import ShopTab, { ShopCcPicker } from './storeUsage/shop';
 import ConfirmTab from './storeUsage/confirm';
 import { card, inp, th, td as suTd, fmt, fmtTs, linkStyle, Chip, DocChip, Notice, ItemLabel } from './storeUsage/suUi';
 import FilterBar from '../components/FilterBar';
@@ -75,7 +74,7 @@ const SECTIONS = {
   in: [{ key: 'booking', label: 'ใบจอง' }, { key: 'confirm', label: 'ยืนยันยอด · รวมสั่งซื้อ', store: true }, { key: 'sap', label: 'นำเข้าจาก SAP', store: true }],   // 09/12 ค่ำ (user: Receiving = หน่วยงานจองตาม CC → สโตร์ยืนยันจำนวน → รวมยอดสั่งซื้อ) · ใบจองย้ายมาจาก Issuing
   edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
   inv: [],         // 09/12 เย็น (user: "หน้านี้ต้องอยู่ใน Setting เพื่อเพิ่ม แก้ไข ลบ เพิ่มรูป") — Inventory = รายการวัสดุ + คงเหลือ **ดูอย่างเดียว** · งานแก้ทั้งหมดอยู่แท็บตั้งค่า
-  setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้เบิก' }, { key: 'budget', label: 'งบ CC' }],
+  setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'สมาชิก' }, { key: 'budget', label: 'งบ CC' }],
 };
 const INV_SECS = ['items', 'minmax'];   // ลิงก์ช่วงเช้า 09/12 ?tab=inv&sec=items|minmax → ตั้งค่า (ย้ายกลับ 09/12 เย็น)
 const OLD_TABS = ['stock', 'booking', 'request', 'store'];
@@ -136,15 +135,16 @@ export default function StoreUsage() {
     : ccRes.code === 'scope_unreadable' ? tr('อ่านผังองค์กรไม่สำเร็จ — ยังไม่ให้แก้ (โหลดหน้าใหม่)')
     : ccBlockText(ccRes, { what: tr('สต็อกของ CC นี้'), unitText: cc });
 
-  /* 👥 รายชื่อราย CC (ผู้เบิก/Admin) — ตรรกะเดียวกับ su_can_request / su_can_minmax ฝั่ง DB */
+  /* 👥 สมาชิกราย CC (เจ้าหน้าที่ดูแล / ผู้เบิก เบิก·จอง) — ตรรกะเดียวกับ su_can_request / su_can_minmax ฝั่ง DB */
   const [tick, setTick] = useState(0);
   const [memTick, setMemTick] = useState(0);
   const uid = useMyUid();
   const members = useSuMembers(cc, `${tick}|${memTick}`);
   const rights = useMemo(() => memberRights(members.rows, uid), [members.rows, uid]);
-  const reqBlock = !rights.canRequest ? `${tr('คุณไม่อยู่ในรายชื่อผู้เบิกของ CC')} ${cc} — ${tr('ให้ Admin ของ CC เพิ่มชื่อที่ Setting › ผู้เบิก')}` : '';
-  const canReq = canBook && ccRes.ok && rights.canRequest;
-  const reqBlockText = (what) => (!canBook ? `${tr('คุณไม่มีสิทธิ์')}${what} (su:book)` : ccBlock || reqBlock);
+  const memberBlock = (k) => `${tr('คุณไม่มีสิทธิ์')}${k === 'book' ? tr('จอง') : tr('เบิก')}${tr('ของ CC')} ${cc} — ${tr('ให้เจ้าหน้าที่ดูแลของ CC เพิ่มชื่อ/ติ๊กสิทธิ์ที่ ตั้งค่า › สมาชิก')}`;
+  const canReq = canBook && ccRes.ok && rights.canRequest;        // เบิก = ตะกร้า / ใบขอเบิก (su_can_request)
+  const canBookCc = canBook && ccRes.ok && rights.canBook;        // จอง = ใบจองรายเดือน (su_can_book · 09/12)
+  const reqBlockText = (what, k = 'request') => (!canBook ? `${tr('คุณไม่มีสิทธิ์')}${what} (su:book)` : ccBlock || ((k === 'book' ? rights.canBook : rights.canRequest) ? '' : memberBlock(k)));
   /* MAX/MIN ตัดสินรายแถว (CC ของแถว) — ตรรกะเดียวกับ su_can_minmax(): สโตร์ · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC */
   const allMembers = useAllSuMembers(`${tick}|${memTick}`, tab === 'setting' && (sec === 'minmax' || sec === 'members'));
   const canRow = useCallback((c) => {
@@ -174,16 +174,15 @@ export default function StoreUsage() {
   const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }];
 
   const [q, setQ] = useState('');
-  const [stF, setStF] = useState('');
   const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
   /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
-  const needCc = tab === 'edit' ? sec !== 'store' : tab === 'in' ? sec === 'booking' : (tab === 'setting' && sec !== 'items');
+  const needCc = tab === 'edit' ? (sec !== 'store' && sec !== 'stock') :   // เบิกสินค้า (09/12) = เลือก CC ในร้านเอง (การ์ด CC ก่อนเข้าร้าน)
+    tab === 'in' ? sec === 'booking' : (tab === 'setting' && sec !== 'items');
   const ccRequired = tab === 'setting' && sec === 'budget';
   const showMonth = (tab === 'edit' && sec === 'store') || (tab === 'in' && (sec === 'booking' || sec === 'confirm'));
-  const showStatus = tab === 'edit' && sec === 'stock';
-  const controls = (needCc || showMonth || showStatus) && (
-    <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc']} onClear={stF ? () => setStF('') : undefined}>
+  const controls = (needCc || showMonth) && (
+    <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc']}>
       {needCc && (
         <>
           <span className="filter-label">{tr('Cost Center')}</span>
@@ -196,12 +195,6 @@ export default function StoreUsage() {
           <span className="filter-label">{sec === 'booking' ? tr('จองของเดือน') : tr('ใบจองของเดือน')}</span>
           <input type="month" value={month} onChange={e => setMonth(e.target.value)} aria-label={tr('เดือน')} />
         </>
-      )}
-      {showStatus && (
-        <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
-          <option value="">{ALL.status}</option>
-          {Object.keys(STOCK_STATUS_META).map(k => <option key={k} value={k}>{tr(STOCK_STATUS_META[k].label)}</option>)}
-        </select>
       )}
       {cc && needCc && members.err && <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('อ่านรายชื่อผู้เบิกไม่ได้ — ระบบฝั่งฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</span>}
     </FilterBar>
@@ -217,13 +210,13 @@ export default function StoreUsage() {
           {tab === 'dashboard' && <StoreDashboard cc={cc} setCc={setCc} tick={tick} q={q} />}
 
           {tab === 'edit' && sec === 'stock' && (cc
-            ? <ShopTab key={cc} cc={cc} q={q} stF={stF} canReq={canReq} reqBlock={reqBlockText(tr('เบิก'))}
+            ? <ShopTab key={cc} cc={cc} q={q} onChangeCc={() => setCc('')} canReq={canReq} reqBlock={reqBlockText(tr('เบิก'))}
               canMove={canBook && ccRes.ok} moveBlock={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')}
               homeSection={homeSection} fullName={fullName} onNotify={fireNotify} onSent={() => setTick(t => t + 1)} />
-            : <Notice tone="none">{tr('เลือก Cost Center ที่จะเบิกจากช่องด้านบนก่อน — แล้วหยิบสินค้าใส่ตะกร้า')}</Notice>)}
+            : <ShopCcPicker uid={uid} respCostCenters={respCostCenters} onPick={setCc} />)}
           {tab === 'in' && sec === 'booking' && (cc
-            ? <BookingTab cc={cc} month={month} canWrite={canReq} canBudget={canBudget && ccRes.ok}
-              block={reqBlockText(tr('จอง'))} homeSection={homeSection} fullName={fullName} />
+            ? <BookingTab cc={cc} month={month} canWrite={canBookCc} canBudget={canBudget && ccRes.ok}
+              block={reqBlockText(tr('จอง'), 'book')} homeSection={homeSection} fullName={fullName} />
             : <DocOverview kind="booking" month={month} onPick={setCc} />)}
           {tab === 'edit' && sec === 'request' && (cc
             ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} onShop={() => goSec('edit', 'stock')} />
