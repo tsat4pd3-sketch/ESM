@@ -540,8 +540,8 @@ export function StdWorkSection({ s }) {
         <span>Cycle <b style={{ color: sw.tt && sw.cycle > sw.tt ? 'var(--red)' : 'var(--green)' }}>{fmtSec(sw.cycle)}</b></span>
         <span>{tr('ปริมาณ/เดือน')} <b>{n0(sw.volumeMonth)}</b></span>
         <span>{tr('เวลาทำงาน')} <b>{sw.workHrDay == null ? '—' : `${n1(sw.workHrDay)} ${tr('ชม./วัน')}`}</b></span>
-        <button type="button" className="pg-btn sm" onClick={() => doPrint(false)}>🖨️ {tr('พิมพ์ใบงานมาตรฐาน')}</button>
-        {a.procs.length > 1 && <button type="button" className="pg-btn sm" onClick={() => doPrint(true)}>🖨️ {tr('พิมพ์ทุก process')} ({a.procs.length})</button>}
+        <button type="button" className="pg-btn sm" onClick={() => doPrint(false)}><Icon glyph="🖨️" size="1em" /> {tr('พิมพ์ใบงานมาตรฐาน')}</button>
+        {a.procs.length > 1 && <button type="button" className="pg-btn sm" onClick={() => doPrint(true)}><Icon glyph="🖨️" size="1em" /> {tr('พิมพ์ทุก process')} ({a.procs.length})</button>}
         {Object.entries(KIND).map(([k, v]) => <span key={k} style={{ color: v.c }}>━ {tr(v.t)}</span>)}
       </div>
       <div style={{ overflowX: 'auto' }}>
