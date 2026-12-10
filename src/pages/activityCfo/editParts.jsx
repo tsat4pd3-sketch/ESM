@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { yearDisplay } from '../../utils/dateFormat';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -55,13 +56,16 @@ export function EntryForm({ row, ctx, year, month, onClose, onSaved }) {
   };
 
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 520px)', maxWidth: 520, maxHeight: '94vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr('บันทึกข้อมูลรายเดือน')}</div>
-          <div style={{ fontSize: 13, color: 'var(--text2)' }}>{row.department} · {row.name}{row.detail ? ` · ${row.detail}` : ''}</div>
+    <Modal title={tr('บันทึกข้อมูลรายเดือน')} width={520} busy={busy} onClose={onClose}
+      sub={<>
+          <div>{row.department} · {row.name}{row.detail ? ` · ${row.detail}` : ''}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{row.scope_code} · EF {row.source} = {f4(row.kgco2e)} kgCO₂e/{row.unit}{row.kg3 ? ` · 3-3 ${f4(row.kg3)}` : ''} · {tr(labelOf(CALCS, row.calc || ''))}</div>
-        </div>
+      </>}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn primary" onClick={save} disabled={busy || !!error || locked}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <label><span style={lab}>{tr('เดือน')}</span>
           <select style={inp} value={m} onChange={e => setM(Number(e.target.value))}>
             {monthsLong().map((n, i) => <option key={n} value={i + 1}>{n} {yearDisplay(year)}</option>)}
@@ -84,12 +88,8 @@ export function EntryForm({ row, ctx, year, month, onClose, onSaved }) {
           )}
         </div>
         {locked && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('เดือนนี้ยืนยันแล้ว — แก้ไม่ได้จนกว่าจะกด "เปิดให้แก้"')}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn primary" onClick={save} disabled={busy || !!error || locked}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

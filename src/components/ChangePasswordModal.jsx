@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 
 import { tr } from '../utils/i18n';
 export default function ChangePasswordModal({ open, onClose, userEmail }) {
@@ -59,29 +60,13 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
   const weak   = next.length > 0 && next.length < 6;
 
   return (
-    <div className="overlay">
-      <div
-        className="modal"
-        onClick={e => e.stopPropagation()}
-        style={{ width: 'min(440px, 94vw)' }}
-      >
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 20 }}>🔐</span>
-            <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>
-                {tr("เปลี่ยนรหัสผ่าน")}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{userEmail}</div>
-            </div>
-          </div>
-          <button
-            onClick={handleClose}
-            style={{ background: 'none', border: 'none', fontSize: 18, color: 'var(--muted)', cursor: 'pointer', padding: '0 4px' }}
-          >✕</button>
-        </div>
-
+    <Modal
+      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 20 }}>🔐</span>{tr("เปลี่ยนรหัสผ่าน")}</span>}
+      sub={userEmail}
+      onClose={handleClose}
+      busy={loading}
+      width={440}
+    >
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 
           {/* Current password */}
@@ -211,7 +196,6 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

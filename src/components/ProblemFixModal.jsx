@@ -14,6 +14,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import PersonSelect from './PersonSelect';
 import useColumnHistory from '../utils/useColumnHistory';
 /* 📕 ทะเบียน QRs ↔ WI การซ่อม (WI-PD3-069 §6) — กติกาการจับคู่อยู่ใน util กลาง (pure + มีเทส) */
@@ -124,16 +125,24 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
                 background: 'var(--bg2)', color: 'var(--text)', fontSize: 12.5 };
 
   return (
-    <div className="overlay" style={{ zIndex: 2200 }} /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */>
-      <div onClick={e => e.stopPropagation()} style={{
-        background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
-        padding: 20, width: 'min(96vw, 620px)', maxHeight: '90vh', overflowY: 'auto',
-      }}>
-        <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginBottom: 3 }}>
-          {tr("วิธีแก้ไข & ผลตรวจติดตาม")}
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{title}</div>
-
+    /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕/Esc เท่านั้น) */
+    <Modal
+      title={tr("วิธีแก้ไข & ผลตรวจติดตาม")}
+      sub={title}
+      onClose={() => onClose?.()}
+      busy={saving}
+      width={620}
+      z={2200}
+      footer={<>
+          <button onClick={onClose} style={{
+            padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
+            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
+          <button onClick={save} disabled={saving} style={{
+            padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: '#f59e0b',
+            color: '#fff', fontSize: 13, fontWeight: 700, cursor: saving ? 'default' : 'pointer',
+            opacity: saving ? 0.6 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}
+    >
         {/* ── วิธีแก้ไข ── */}
         <label style={lbl}>{tr('วิธีการแก้ไข')}</label>
         <textarea value={fix} onChange={e => setFix(e.target.value)} style={ta}
@@ -219,16 +228,6 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
           {tr("ข้อความนี้จะถูกเติมลงใบรายงานปัญหาการผลิตให้อัตโนมัติ — ไม่ต้องปริ้นมาเขียนมือ")}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button onClick={onClose} style={{
-            padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
-            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{
-            padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: '#f59e0b',
-            color: '#fff', fontSize: 13, fontWeight: 700, cursor: saving ? 'default' : 'pointer',
-            opacity: saving ? 0.6 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

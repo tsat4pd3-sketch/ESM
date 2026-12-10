@@ -30,6 +30,7 @@ import OrgTreeView from '../components/OrgTreeView';   // 🌳 มุมมอ�
 import Page from '../components/Page';
 import { IconButton, DeleteButton } from '../components/IconButton';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
@@ -603,11 +604,16 @@ export default function OrgSetup() {
       )}
 
       {modal && (
-        <div className="overlay">
-          <div className="modal" style={{ maxWidth: 420 }}>
-            <h3 style={{ marginTop: 0, marginBottom: 16, fontFamily: 'var(--font-display)', color: 'var(--text)', fontSize: 16 }}>
-              {modal.editing ? `✏️ ${tr("แก้ไข")} ${KIND_LABEL[modal.kind]}` : `➕ ${tr("เพิ่ม")} ${KIND_LABEL[modal.kind]}`}
-            </h3>
+        <Modal title={modal.editing ? `✏️ ${tr("แก้ไข")} ${KIND_LABEL[modal.kind]}` : `➕ ${tr("เพิ่ม")} ${KIND_LABEL[modal.kind]}`}
+          width={420} busy={saving} onClose={() => setModal(null)}
+          footer={<>
+                <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
+                  {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
+                </button>
+                <button type="button" className="pg-btn sm" onClick={() => setModal(null)} style={{ flex: 1 }}>
+                  {tr('ยกเลิก')}
+                </button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={labelSt}>{tr('ชื่อ')}</label>
@@ -717,17 +723,8 @@ export default function OrgSetup() {
                   </div>
                 );
               })()}
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
-                  {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-                </button>
-                <button type="button" className="pg-btn sm" onClick={() => setModal(null)} style={{ flex: 1 }}>
-                  {tr('ยกเลิก')}
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </Page>
   );
