@@ -18,6 +18,7 @@ import { classifyAbc } from '../../utils/pareto';
 import { tooltipProps, CELL_BAR_FILL, axisTick } from '../../utils/chartAxis';
 import { chartAnim } from '../../utils/motion';
 import { tr } from '../../utils/i18n';
+import { printStandardWork } from '../../lib/leanStdWorkPrint';
 import {
   TYPES, CLASSES, MAX_ROUNDS, analyze, yamazumi, processDetail, fixFirst, standardWork, problems, detectType, rowCt,
   oeeOf, demandCalc, vsmBoxes, jobFromVsm, fmtSec, fmtPct, grade, LEAN_THRESHOLDS,
@@ -522,6 +523,12 @@ export function StdWorkSection({ s }) {
   const sw = standardWork(s.data, pick || a.procs[0]?.name);
   if (!sw.proc) return <Card title="Standard Work"><Missing>{tr('ยังไม่มีข้อมูลจับเวลา — กรอกที่ "จับเวลา" ก่อน')}</Missing></Card>;
   const span = Math.max(sw.tt || 0, sw.cycle || 0, 10) * 1.08;
+  /* 🖨️ ใบพิมพ์ = process ที่เลือกอยู่ · พิมพ์ตามค่าบนจอ (ยังไม่บันทึกก็พิมพ์ได้ แต่บอกให้รู้) · ทะเบียน /doc-forms 'lean_standard_work' */
+  const doPrint = async () => {
+    if (s.dirty) toast.info(tr('ใบที่พิมพ์ใช้ค่าบนจอ ซึ่งยังไม่ได้บันทึก'));
+    const ok = await printStandardWork({ data: s.data, procName: sw.proc.name, title: s.title });
+    if (!ok) toast.error(tr('เปิดหน้าพิมพ์ไม่ได้ — เบราว์เซอร์บล็อกป็อปอัป'));
+  };
   const W = 640, rowH = 24, padL = 0;
   const x = (t) => padL + (t / span) * W;
   return (
@@ -533,6 +540,7 @@ export function StdWorkSection({ s }) {
         <span>Cycle <b style={{ color: sw.tt && sw.cycle > sw.tt ? 'var(--red)' : 'var(--green)' }}>{fmtSec(sw.cycle)}</b></span>
         <span>{tr('ปริมาณ/เดือน')} <b>{n0(sw.volumeMonth)}</b></span>
         <span>{tr('เวลาทำงาน')} <b>{sw.workHrDay == null ? '—' : `${n1(sw.workHrDay)} ${tr('ชม./วัน')}`}</b></span>
+        <button type="button" className="pg-btn sm" onClick={doPrint}>🖨️ {tr('พิมพ์ใบงานมาตรฐาน')}</button>
         {Object.entries(KIND).map(([k, v]) => <span key={k} style={{ color: v.c }}>━ {tr(v.t)}</span>)}
       </div>
       <div style={{ overflowX: 'auto' }}>
@@ -557,7 +565,7 @@ export function StdWorkSection({ s }) {
           </tbody>
         </table>
       </div>
-      <div style={muted}>{tr('ยังไม่มีใบพิมพ์ — เอกสารพิมพ์ใหม่ต้องลงทะเบียนเลขฟอร์มที่ /doc-forms ก่อน (เฟสถัดไป)')}</div>
+      <div style={muted}>{tr('ใบพิมพ์ A4 แนวนอน 1 หน้า = 10 ขั้นตอน · เลขฟอร์ม/Rev/ช่องเซ็นตั้งที่ทะเบียนเอกสาร (/doc-forms)')}</div>
     </Card>
   );
 }
