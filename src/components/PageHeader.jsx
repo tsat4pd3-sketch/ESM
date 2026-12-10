@@ -173,10 +173,14 @@ function HeaderSearch({ rootRef, tabKey }) {
    ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน**
    09/12 (OEE รีเฟรชอัตโนมัติ): ปุ่มสลับสถานะส่ง `active:true/false` = กรอบ/พื้น accent + `aria-pressed` (ไม่ใช่สีตามชนิดปุ่ม) */
 const TOOL_ORDER = ['refresh', 'search', 'export', 'import', 'add', 'edit', 'delete'];
-const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
+const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'ดาวน์โหลด', import: 'อัพโหลด', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--red)' };
 const TOOL_DIM  = { add: 'var(--green-dim)', edit: 'var(--amber-dim)', delete: 'var(--red-dim)' };
-const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '📤', import: '📥', add: '➕', edit: '📝', delete: '🗑️' };
+/* 🔼 10/12 (คำสั่ง user) — ลูกศรมองจาก "ฝั่งคนใช้" ไม่ใช่ฝั่งระบบ
+   เดิม import=📥 (ถาดลง) export=📤 (ถาดขึ้น) = มุมของระบบ (ข้อมูลไหลเข้า/ออก)
+   แต่คนหน้างานอ่าน 📥 ว่า "ดาวน์โหลด" ซึ่งตรงข้ามกับสิ่งที่เขากำลังทำ (เอาไฟล์ขึ้นให้ระบบ)
+   ⇒ อัพโหลด = ⬆️ · ดาวน์โหลด = ⬇️ (ตรงกับแอปทั่วไป) · ห้ามสลับกลับโดยไม่ถาม user */
+const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '⬇️', import: '⬆️', add: '➕', edit: '📝', delete: '🗑️' };
 /* 📱 มือถือ (25/11 "เหมือนจอคอม"): ปุ่มเหลือไอคอน (ป้ายเต็มอยู่ใน title/aria-label) — ไม่งั้น 4 ปุ่มกินทั้งแถวจน Detail Bar เหลือ 0 */
 /* 🔴 10/12 (หน้างานแจ้งเช้า "ปุ่มอัพโหลดหาย" ที่ /customer-demand) — ไอคอนแทนข้อความได้เฉพาะปุ่มที่
    **ความหมายตายตัวจากคีย์** (🔄 รีเฟรช · 🔍 ค้นหา · ➕ เพิ่ม · 📝 แก้ไข · 🗑️ ลบ) ที่เหมือนกันทุกหน้า
