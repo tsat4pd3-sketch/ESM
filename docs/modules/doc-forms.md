@@ -142,6 +142,7 @@ migration `20261008_doc_forms_csv_round2_main.sql` (MAIN · **apply แล้ว
 
 **เพิ่ม 05/11:** `xlsx_die_registry` — Excel ทะเบียนแม่พิมพ์ (`/equipment?tab=die` ปุ่ม 📥 · `DieRegistry.jsx` · แถว `src/utils/dieRegistryExport.js`) · migration `20261105b_doc_forms_xlsx_die_registry_main.sql` (MAIN · **apply แล้ว** · `form_code` ว่าง)
 
+**เพิ่ม 10/12:** `lean_standard_work` — ใบงานมาตรฐาน (Standardized Work Combination Table) · ปุ่ม 🖨️ ใน กิจกรรม › Lean › VSM › Standard Work · `src/lib/leanStdWorkPrint.js` · migration `20261210c_doc_forms_lean_standard_work_main.sql` (MAIN · **apply แล้ว** · `form_code` ว่าง · ช่องเซ็น Prepared/Checked/Approved) · 📄 `lean-tools.md`
 **16/11:** `qa_inspection_sheet` ตั้ง FM-QA-112 Rev. 01 (Effective 13/11/2020 · ช่องเซ็น Approved/Checked/Prepared) ตามใบจริง · เพิ่ม `csv_qa_inspection_data` (CSV ผล Inspection Data) — migration `20261116b_doc_forms_qa_inspection_data_main.sql`
 **เพิ่ม 05/11:** `qa_inspection_sheet` — ใบตรวจตามมาตรฐาน QA (ปุ่ม 🖨️ ใน `/qa` แท็บใบตรวจ · `src/lib/qaSheetPrint.js` · แถว `src/utils/qaPrintRows.js`)
 · migration `20261105_doc_forms_qa_inspection_sheet_main.sql` (MAIN · **apply แล้ว**) · `form_code` ว่าง — doc_control ตั้งเลข/ช่องเซ็นที่ `/doc-forms` (fallback ช่องเซ็น: ผู้ตรวจ · ผู้ทบทวน)
