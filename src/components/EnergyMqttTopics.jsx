@@ -272,7 +272,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                   <td style={{ ...td, textAlign: 'right' }}>
                     {canEdit && <span style={{ display: 'inline-flex', gap: 6 }}>
                       <button onClick={() => adoptTopic(u)} style={smallBtn}>{tr('+ ผูก')}</button>
-                      <button onClick={() => setIgnored(u, true)} style={{ ...smallBtn, color: 'var(--muted)' }}>{tr('🙈 ไม่ใช้')}</button>
+                      <button onClick={() => setIgnored(u, true)} style={{ ...smallBtn, color: 'var(--muted)' }}>{tr('ไม่ใช้')}</button>
                     </span>}
                   </td>
                 </tr>
@@ -286,7 +286,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
       {unmappedIgnored.length > 0 && (
         <div style={{ ...card, padding: '10px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)' }}>
-            <span>🙈 {tr('ซ่อน')} <b>{unmappedIgnored.length}</b> topic {tr('ที่ตั้งเป็น "ไม่ใช้"')}</span>
+            <span>{tr('ซ่อน')} <b>{unmappedIgnored.length}</b> topic {tr('ที่ตั้งเป็น "ไม่ใช้"')}</span>
             <button onClick={() => setShowIgnored(v => !v)} style={{ ...smallBtn, color: 'var(--text2)' }}>{showIgnored ? tr('ซ่อนรายการ') : tr('ดูรายการ')}</button>
           </div>
           {showIgnored && (
@@ -299,7 +299,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                     <td style={{ ...td, color: 'var(--muted)' }}>{u.ignored_by || '—'}</td>
                     <td style={{ ...td, color: 'var(--muted)' }}>{liveAgeMin(u.last_seen) != null ? `${liveAgeMin(u.last_seen)} ${tr("นาทีก่อน")}` : '—'}</td>
                     <td style={{ ...td, textAlign: 'right' }}>
-                      {canEdit && <button onClick={() => setIgnored(u, false)} style={smallBtn}>{tr('↩ เอากลับ')}</button>}
+                      {canEdit && <button onClick={() => setIgnored(u, false)} style={smallBtn}>{tr('เอากลับ')}</button>}
                     </td>
                   </tr>
                 ))}

@@ -174,7 +174,8 @@ export default function StoreUsage() {
   const tools = [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }];
 
   const [q, setQ] = useState('');
-  const [month, setMonth] = useState(() => bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
+  /* ?month=YYYY-MM = ลิงก์จากแจ้งเตือน (สโตร์ยืนยันใบจอง · 10/12) · รูปแบบผิด = ค่าเดิม */
+  const [month, setMonth] = useState(() => (/^\d{4}-\d{2}$/.test(sp.get('month') || '') ? sp.get('month') : null) || bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
   /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
   const needCc = tab === 'edit' ? (sec !== 'store' && sec !== 'stock') :   // เบิกสินค้า (09/12) = เลือก CC ในร้านเอง (การ์ด CC ก่อนเข้าร้าน)
@@ -223,7 +224,7 @@ export default function StoreUsage() {
             : <DocOverview kind="request" onPick={setCc} />)}
           {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
 
-          {tab === 'in' && sec === 'confirm' && isStore && <ConfirmTab month={month} q={q} />}
+          {tab === 'in' && sec === 'confirm' && isStore && <ConfirmTab month={month} q={q} fullName={fullName} />}
           {tab === 'in' && sec === 'sap' && isStore && <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />}
 
           {tab === 'inv' && <ItemsSetting viewOnly isStore={false} tick={tick} q={q} onLoaded={doneRefresh} />}
