@@ -111,6 +111,30 @@ export async function loadTpmSignals({ now = new Date() } = {}) {
     for (const r of amR.data || []) (amRowsByMachine[r.machine_id || `no:${r.machine_no}`] ||= []).push(r);
   }
 
+  /* ── AM รายวันต่อเครื่อง 30 วัน (inspections → jigs.machine_id) — คนละเรื่องกับ "ขั้น AM" ข้างบน ·
+        10/12 user ทัก "มีการตรวจ AM ทุกวัน ทำไมขึ้นไม่ตรวจ" ⇒ ตารางขั้น AM ต้องโชว์คู่กันให้เห็นว่าตรวจรายวันอยู่ ── */
+  let dailyAmByMachine = null, dailyAmError = null;
+  {
+    const [insR, jigR] = await Promise.all([
+      fetchAllRows(supabaseDR, 'inspections', 'id, jig_id, inspected_at, status', q => q.gte('inspected_at', d30).order('id')),
+      fetchAllRows(supabaseDR, 'jigs', 'id, machine_id', q => q.not('machine_id', 'is', null).order('id')),
+    ]);
+    if (insR.error || jigR.error) dailyAmError = errMsg(insR.error || jigR.error);
+    else {
+      const mOf = new Map((jigR.data || []).map(j => [j.id, j.machine_id]));
+      dailyAmByMachine = {};
+      for (const r of insR.data || []) {
+        const mid = mOf.get(r.jig_id);
+        if (!mid) continue;
+        const a = (dailyAmByMachine[mid] ||= { n: 0, ng: 0, last: null });
+        a.n += 1;
+        if (r.status === 'fail') a.ng += 1;
+        if (!a.last || r.inspected_at > a.last) a.last = r.inspected_at;
+      }
+    }
+    if (dailyAmError) errors.push(`AM รายวันต่อเครื่อง: ${dailyAmError}`);
+  }
+
   /* ── AM กะนี้ (ของกลางเดียวกับบอร์ดหน้างาน) — ไลน์ที่เปิดกะอยู่เท่านั้น ── */
   let am = null;
   try {
@@ -138,7 +162,7 @@ export async function loadTpmSignals({ now = new Date() } = {}) {
 
   const n = (k) => signals[k]?.n ?? null;
   return {
-    signals, amRowsByMachine, amTableMissing, today,
+    signals, amRowsByMachine, amTableMissing, dailyAmByMachine, dailyAmError, today,
     head: { am, pm, lti, ftagOpen: n('ftag_open'), moOpen: n('mo_open'), prOpen: n('pr_open') },
     errors,
   };

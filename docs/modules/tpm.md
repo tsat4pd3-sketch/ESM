@@ -89,11 +89,12 @@ RLS anon (แบบ DR เดิม) select/insert/update · ไม่ให้ 
    · ไม่มีการลบ · ยกเลิก = `cancelled_at` + เหตุผล (compare-and-swap `.is('cancelled_at', null)`)
    · สิทธิ์ `tpm:am_audit` (seed จากผู้ถือ `tpm:assess`) + ชั้น ③ `canWriteLine(ไลน์ของเครื่อง)`
    · ตารางยังไม่ลงฐาน ⇒ จอขึ้น "ยังไม่ได้ลงตาราง" (ไม่ใช่ "ยังไม่มีเครื่องที่ตรวจ")
+   · 🔴 **"ขั้น AM" (ประเมินรับรอง Jishu Hozen) ≠ "ตรวจ AM รายวัน" (`inspections`)** — 10/12 user ทัก *"มีการตรวจ AM ทุกวัน ทำไมขึ้นไม่ตรวจ"* ⇒ ตารางโชว์คอลัมน์ **AM รายวัน 30 วัน** (`inspections` → `jigs.machine_id` · `dailyAmByMachine` ใน `lib/tpmLoad.js`) คู่กันเสมอ · ป้ายของขั้นใช้คำว่า **"ประเมินขั้น"** ห้ามใช้ "ตรวจ" ลอยๆ
 
 ### ตาราง/สิทธิ์ (09/12)
 | migration | ฝั่ง | สถานะ |
 |---|---|---|
-| `20261209_tpm_am_steps_dr.sql` | DR "Product DB" | ✅ user รันใน SQL Editor แล้ว 09/12 (เช็ค: มีตาราง · anon ลบไม่ได้ · policy 3) |
+| `20261209_tpm_am_steps_dr.sql` | DR "Product DB" | ✅ user รันใน SQL Editor 10/12 (ตรวจกลับแล้ว: policy 3 · ลบไม่ได้ · trigger audit) |
 | `20261209b_tpm_am_audit_perm_main.sql` | MAIN | ✅ apply แล้ว 09/12 |
 
 ### ยังไม่ทำ (รอ user)
