@@ -58,6 +58,15 @@ create table public.notification_settings (id int primary key, bot_token text, v
 insert into public.notification_settings values (1, '123:REAL', 'pub');
 create table public.telegram_channels (id serial primary key, chat_id text, is_active boolean not null default true);
 insert into public.telegram_channels (chat_id, is_active) values ('-1001', true), ('-1002', false);
+create table public.station_output_rollup (work_date date not null, line_name text not null, shift text not null, qty_ok int default 0, primary key (work_date, line_name, shift));
+insert into public.station_output_rollup values ('2026-12-01', '060', 'day', 5);
+alter table public.station_output_rollup enable row level security;
+create policy allow_all on public.station_output_rollup for all to authenticated using (true) with check (true);
+grant all on public.station_output_rollup to authenticated, service_role;
+create function public.fn_put_rollup(p_line text, p_qty int) returns void language sql security definer set search_path = '' as $f$
+  insert into public.station_output_rollup (work_date, line_name, shift, qty_ok) values ('2026-12-01', p_line, 'day', p_qty)
+  on conflict (work_date, line_name, shift) do update set qty_ok = excluded.qty_ok $f$;
+grant execute on function public.fn_put_rollup(text, int) to authenticated;
 create function public.set_bot_token(p_token text) returns void language sql security definer as 'update public.notification_settings set bot_token = p_token';
 grant execute on function public.set_bot_token(text) to anon, authenticated;
 insert into public.org_nodes values
@@ -126,7 +135,7 @@ create trigger t_audit after insert on public.four_m_logs for each row execute f
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql', '20261210g_grp_plant_pkey_both.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -343,6 +352,25 @@ ok((await q(`select count(*) n from public.telegram_channels where is_active`))[
 ok((await q(`select has_function_privilege('authenticated', 'public.set_bot_token(text)', 'execute') x`))[0].x === false, '10f: ผู้ใช้ใส่ token กลับไม่ได้ (set_bot_token ถอดสิทธิ์)');
 ok(await db.exec(load('20261210f_grp_no_telegram_main.sql', 'thai_summit_2')).then(() => false, () => true), '10f: รันกับฐาน DR = ถูกปฏิเสธ');
 
+// ── 10g: pk ธุรกิจเป็นรายโรงงาน ──
+const pkdef = async () => (await q(`select pg_get_constraintdef(oid) d from pg_constraint where conname = 'station_output_rollup_pkey'`))[0].d;
+const rollup = async () => (await q(`select plant_node_id p, qty_ok from public.station_output_rollup where line_name = '060' order by qty_ok`))
+  .map((r) => `${r.p === P4 ? 'P4' : 'P5'}:${r.qty_ok}`).join();
+ok((await pkdef()) === 'PRIMARY KEY (plant_node_id, work_date, line_name, shift)', '10g: pk เติม plant_node_id นำหน้า');
+ok((await q(`select count(*) n from grp.fn_backup where kind = 'conflict_pk' and fn like '%fn_put_rollup%'`))[0].n == 1, '10g: on conflict ในฟังก์ชันถูกแก้ + เก็บของเดิม');
+ok((await as('B', () => err(`select public.fn_put_rollup('060', 9)`))) === null && (await rollup()) === 'P4:5,P5:9', '10g: P5 ลงไลน์ชื่อซ้ำโรงงานเดิมได้ · แถวโรงงานเดิมไม่ถูกทับ');
+ok((await as('B', () => err(`select public.fn_put_rollup('060', 11)`))) === null && (await rollup()) === 'P4:5,P5:11', '10g: upsert ซ้ำ = อัปเดตแถวโรงงานตัวเอง');
+const rbP1 = await db.exec(load('20261210_grp_plant_pkey.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbP1.at(-1).rows[0])[0]) === 1 && (await q(`select count(*) n from grp.plant_unique where index_name = 'station_output_rollup_pkey'`))[0].n == 1,
+  'rollback 10g: ข้อมูลซ้ำข้ามโรงงาน = คง pk รายโรงงาน + ทะเบียนไว้ (ไม่ล้มทั้งก้อน)');
+await db.exec(`delete from public.station_output_rollup where plant_node_id = '${P5}'`);
+const rbP2 = await db.exec(load('20261210_grp_plant_pkey.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbP2.at(-1).rows[0])[0]) === 0 && (await pkdef()) === 'PRIMARY KEY (work_date, line_name, shift)'
+  && (await q(`select count(*) n from grp.plant_unique where index_name = 'station_output_rollup_pkey'`))[0].n == 0, 'rollback 10g: คืน pk เดิม + ถอดจากทะเบียน');
+ok((await err(`select public.fn_put_rollup('061', 1)`)) === null, 'rollback 10g: ฟังก์ชันกลับเป็นของเดิม ใช้ได้');
+await db.exec(load('20261210g_grp_plant_pkey_both.sql', 'thai_summit_esm'));
+await as('B', () => q(`select public.fn_put_rollup('060', 9)`));   // ค้าง pk ที่คืนไม่ได้ไว้ ⇒ ย้อน 10c ต้องข้ามได้ไม่ล้ม
+
 // ── 10e: ไฟล์ storage แยกโรงงาน ──
 ok((await as('B', () => err(`insert into storage.objects (bucket_id, name) values ('pm-images', 'p5/b.jpg') returning *`))) === null, '10e: คน P5 อัปโหลดได้ (insert … returning แบบ storage-api)');
 ok((await q(`select grp.object_plant(id) p from storage.objects where name = 'p5/b.jpg'`))[0].p === P5, '10e: ไฟล์ใหม่ลงโรงงานคนอัปโหลด');
@@ -365,6 +393,9 @@ ok((await idef('production_lines_name_key')).includes('plant_node_id') && (await
 ok(!(await idef('kpi_base_inputs_uniq')).includes('plant_node_id'), 'rollback: ตัวที่ไม่มีข้อมูลซ้ำ คืนเป็น unique ทั้งฐาน');
 { const p = (await q(`select prosrc from pg_proc where proname='su_import_x'`))[0].prosrc; ok(!/plant_node_id/.test(p), 'rollback: คืนเนื้อฟังก์ชันเดิม'); }
 await db.exec(`delete from public.production_lines where plant_node_id = '${P5}'; delete from public.su_items where plant_node_id = '${P5}'`);
+ok(Number(Object.values(rbU.at(-1).rows[0])[0]) >= 1, 'ย้อน 10c ข้าม pk ของ 10g ที่ค้างได้ (ไม่ล้ม)');
+await db.exec(`delete from public.station_output_rollup where plant_node_id = '${P5}'`);
+await db.exec(load('20261210_grp_plant_pkey.rollback_both.sql', 'thai_summit_esm'));   // ลำดับจริง: ย้อน 10g ก่อน 10c
 const rbU2 = await db.exec(load('20261210_grp_plant_unique.rollback_both.sql', 'thai_summit_esm'));
 ok(Number(Object.values(rbU2.at(-1).rows[0])[0]) === 0 && (await idef('production_lines_name_key')) === 'CREATE UNIQUE INDEX production_lines_name_key ON public.production_lines USING btree (name)',
   'rollback รอบ 2 (หลังล้างของซ้ำ) คืนครบ ' + await idef('production_lines_name_key'));
