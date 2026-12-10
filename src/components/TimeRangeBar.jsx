@@ -164,6 +164,8 @@ export default function TimeRangeBar({
             {loading ? `⏳ ${tr('กำลังโหลด…')}` : `🔄 ${tr('โหลด')}`}
           </button>
         )}
+        {/* 10/12 (คำสั่ง user): note อยู่ท้ายแถวชิดขวา ไม่เปิดแถวใหม่เพื่อรองรับ ⓘ ตัวเดียว · ยาวค่อยตกบรรทัดเอง */}
+        {note && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>{note}</span>}
       </div>
 
       {showBucket && (
@@ -193,7 +195,6 @@ export default function TimeRangeBar({
       {warn && !isMobile && (
         <div style={{ fontSize: 11.5, color: 'var(--amber)', lineHeight: 1.6 }}>⚠️ {warn}</div>
       )}
-      {note && <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>{note}</div>}
   </>);
 
   if (isMobile) {
