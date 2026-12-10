@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 
+- หลัก · เริ่ม 2026-12-10 · **AskBot เกณฑ์ "ใกล้ขั้นต่ำ" = ไม่เกิน min×1.2** · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `docs/modules/askbot.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-10 · Daily Report › ประวัติ: redesign รายละเอียดกะที่กางดู (ตัวเลข/ปัญหา/ไทม์ไลน์ชัด) · แตะ: `src/pages/dailyReport/HistoryTab.jsx` เฉพาะบล็อก expanded detail (ไม่แตะโมดัลใบรายงานปัญหา) + component ใหม่ `src/components/ShiftDetailTimeline.jsx` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-10 · **ย้าย VSM เข้ากิจกรรม Lean (เมนูย่อยที่ 4) + เครื่องมือ Lean จาก LEANTOOLS.xlsm** (Demand/Takt · จับเวลา · Line Balance · Yamazumi · OEE · Standard Work · สรุป) · แตะ: `src/pages/activityLean/**` (ใหม่) `src/lib/leanTools.js` (ใหม่) `src/utils/activityPages.js` `src/utils/navSubTabs.js` `src/App.jsx` (เฉพาะเมนู/route VSM+Lean) `src/pages/VSM.jsx` (รับโหมดฝัง) · migration ใหม่ MAIN ตาราง `lean_studies` · ไม่แตะ `Activity.jsx`/`PageHeader.jsx`
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
