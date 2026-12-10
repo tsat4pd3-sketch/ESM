@@ -9,11 +9,103 @@
 // ⚠️ ส่งล้ม = ไม่คืน count (ไม่ยิงถี่ใส่ระบบที่ล่ม) แต่คืน error ใน response ให้เห็นใน cron log
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+/* 🏭 ระบบกรุ๊ปบน INET — env `GRP_MODE=1` เท่านั้น (Supabase ไม่ตั้ง ⇒ grpScan คืน handler เดิม · fetch ตัวเดิมเป๊ะ)
+   งานสแกนวนทีละโรงงาน (`GRP_PLANTS` คั่นจุลภาค · ไม่ตั้ง = `GRP_LEGACY_PLANT` · body ระบุ plant_node_id = โรงงานเดียว) — รอบของโรงงาน P:
+   ① อ่าน/แก้ /rest/v1/<ตาราง> ที่มีคอลัมน์ plant_node_id = เติม plant_node_id=eq.P (โครงตารางจาก OpenAPI ของฐานนั้น · อ่านไม่ได้ = ล้มทั้งรอบ)
+   ② view ที่ยังไม่แยกโรงงาน (`GRP_UNSPLIT`) = โรงงานเดิมเห็นทั้งก้อนเหมือนเดิม · โรงงานอื่นได้แถวว่าง (ไม่รั่ว · ยังไม่ได้แจ้งเตือนเรื่องนั้น)
+   ③ upsert ที่ชี้ unique ที่แปลงเป็นรายโรงงานแล้ว (`GRP_PLANT_CONFLICT` = ชุดเดียวกับ src/utils/grpPlantUnique.js · มีด่าน) = เติม plant_node_id ใน on_conflict
+   ④ ทุกคำขอแนบ header x-esm-plant (แถวใหม่ลงโรงงาน P · 20261210d · แจ้งเตือนตัดผู้รับคนละโรงงาน · 20261210b)
+   ⑤ เรียก /functions/v1/* = ใส่ plant_node_id ใน body (ตัวส่งปลายทางอ่านต่อ)
+   📄 docs/modules/group-platform.md §ขั้น B++ */
+const GRP_MODE = Deno.env.get('GRP_MODE') === '1';
+const GRP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GRP_LEGACY = Deno.env.get('GRP_LEGACY_PLANT') || '';
+const GRP_UNSPLIT = new Set(['v_kanban_round_due', 'v_store_abnormal']);
+const GRP_PLANT_CONFLICT: Record<string, string> = { qa_fme_obligations: 'line_name,work_date,shift,mat_no,stage,seq' };
+const grpAls = GRP_MODE ? new (await import('node:async_hooks')).AsyncLocalStorage<string>() : null;
+const grpBaseFetch = globalThis.fetch;
+const grpCols = new Map<string, Promise<Record<string, boolean>>>();
+const grpSameSet = (a: string, b: string) => a.split(',').map((s) => s.trim()).sort().join() === b.split(',').sort().join();
+function grpPlantCols(origin: string, h: Headers): Promise<Record<string, boolean>> {
+  let p = grpCols.get(origin);
+  if (!p) {
+    p = (async () => {
+      const r = await grpBaseFetch(`${origin}/rest/v1/`, { headers: { apikey: h.get('apikey') ?? '', authorization: h.get('authorization') ?? '', accept: 'application/openapi+json' } });
+      if (!r.ok) throw new Error(`grp: อ่านโครงตารางของ ${origin} ไม่ได้ (${r.status}) — หยุดรอบนี้ ไม่ปล่อยอ่านข้ามโรงงาน`);
+      // deno-lint-ignore no-explicit-any
+      const defs: Record<string, any> = (await r.json())?.definitions ?? {};
+      const out: Record<string, boolean> = {};
+      for (const [t, d] of Object.entries(defs)) out[t] = !!d?.properties?.plant_node_id;
+      return out;
+    })();
+    p.catch(() => grpCols.delete(origin));
+    grpCols.set(origin, p);
+  }
+  return p;
+}
+if (GRP_MODE) {
+  globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const plant = grpAls!.getStore();
+    if (!plant) return grpBaseFetch(input, init);
+    const req = new Request(input, init);
+    const url = new URL(req.url);
+    const headers = new Headers(req.headers);
+    if (['/rest/v1/', '/functions/v1/', '/storage/v1/'].some((p) => url.pathname.includes(p))) headers.set('x-esm-plant', plant);   // ภายนอก (Telegram) = ไม่แนบ
+    let body: string | null = req.method === 'GET' || req.method === 'HEAD' ? null : await req.text();
+    const m = url.pathname.match(/\/rest\/v1\/([A-Za-z0-9_]+)$/);
+    if (m && m[1] !== 'rpc') {
+      const t = m[1];
+      if (GRP_UNSPLIT.has(t)) {
+        if (plant !== GRP_LEGACY) return new Response('[]', { status: 200, headers: { 'content-type': 'application/json', 'content-range': '*/0' } });
+      } else {
+        const cols = await grpPlantCols(url.origin, headers);
+        if (cols[t] && req.method !== 'POST' && !url.searchParams.has('plant_node_id')) url.searchParams.append('plant_node_id', `eq.${plant}`);
+        const oc = url.searchParams.get('on_conflict');
+        if (req.method === 'POST' && oc && GRP_PLANT_CONFLICT[t] && grpSameSet(oc, GRP_PLANT_CONFLICT[t])) url.searchParams.set('on_conflict', `plant_node_id,${oc}`);
+      }
+    } else if (url.pathname.includes('/functions/v1/') && body) {
+      try {
+        const o = JSON.parse(body);
+        if (o && typeof o === 'object' && !Array.isArray(o) && !o.plant_node_id) body = JSON.stringify({ ...o, plant_node_id: plant });
+      } catch (_) { /* ไม่ใช่ JSON = ส่งตามเดิม */ }
+    }
+    return grpBaseFetch(url.toString(), { method: req.method, headers, body, redirect: req.redirect, signal: req.signal });
+  };
+}
+function grpPlants(): string[] {
+  const list = (Deno.env.get('GRP_PLANTS') || '').split(',').map((s) => s.trim()).filter((s) => GRP_UUID.test(s));
+  return list.length ? [...new Set(list)] : (GRP_UUID.test(GRP_LEGACY) ? [GRP_LEGACY] : []);
+}
+// deno-lint-ignore no-explicit-any
+function grpScan<H extends (req: Request, ...rest: any[]) => Response | Promise<Response>>(h: H): H {
+  if (!GRP_MODE) return h;
+  // deno-lint-ignore no-explicit-any
+  return (async (req: Request, ...rest: any[]) => {
+    const text = req.method === 'GET' || req.method === 'HEAD' ? '' : await req.text();
+    let one = '';
+    try { one = String(JSON.parse(text || '{}')?.plant_node_id ?? ''); } catch (_) { /* ไม่ใช่ JSON */ }
+    const plants = GRP_UUID.test(one) ? [one] : grpPlants();
+    const hdr = { 'content-type': 'application/json' };
+    if (!plants.length) return new Response(JSON.stringify({ error: 'GRP_MODE: ยังไม่ได้ตั้ง GRP_PLANTS / GRP_LEGACY_PLANT' }), { status: 500, headers: hdr });
+    const out: { plant: string; status: number; body: string }[] = [];
+    for (const p of plants) {
+      try {
+        const r = await grpAls!.run(p, () => h(new Request(req.url, { method: req.method, headers: req.headers, body: text || undefined }), ...rest));
+        out.push({ plant: p, status: r.status, body: (await r.text().catch(() => '')).slice(0, 2000) });
+      } catch (e) {
+        out.push({ plant: p, status: 500, body: String(e) });
+      }
+    }
+    const ok = out.every((o) => o.status < 400);
+    return new Response(JSON.stringify({ ok, plants: out }), { status: ok ? 200 : 500, headers: hdr });
+  }) as H;
+}
+
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-const NOTIFY_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-event-notification';
+const NOTIFY_URL = (Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co') + '/functions/v1/send-event-notification';
 // Main anon key (สาธารณะ · ตัวเดียวกับ downtime-open-scan)
-const NOTIFY_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3aGRmcXdmd29maXZvanRzaXpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODA5NjYsImV4cCI6MjA5MjQ1Njk2Nn0.mGrLjRFmtNtpyAu3aBduKqixyb3AjQDCid06qpBzrxw';
+const NOTIFY_KEY = Deno.env.get('MAIN_ANON_KEY') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3aGRmcXdmd29maXZvanRzaXpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODA5NjYsImV4cCI6MjA5MjQ1Njk2Nn0.mGrLjRFmtNtpyAu3aBduKqixyb3AjQDCid06qpBzrxw';
 
 const EVERY_MIN = 30;
 const MAX_RENOTIFY = 3;
@@ -24,7 +116,7 @@ const fmtHM = (iso: string | null) => {
   return p === '24:00' ? '00:00' : p;
 };
 
-Deno.serve(async () => {
+Deno.serve(grpScan(async () => {
   try {
     const now = Date.now();
     const { data: rows, error } = await db.from('downtime_logs')
@@ -81,4 +173,4 @@ Deno.serve(async () => {
   } catch (e) {
     return new Response(JSON.stringify({ error: String(e) }), { status: 500 });
   }
-});
+}));
