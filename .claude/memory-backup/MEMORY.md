@@ -1,5 +1,0 @@
-- [Windows guard failures are not noise](windows-guard-failures-not-noise.md) — check own files in test output before merge; red main = Render stuck
-- [Read design rules before UI](read-design-rules-first.md) — UI-CONVENTIONS §6.35 + UI-STANDARD; reuse KpiTile/NoticeBar/pg-btn, no local chips
-- [Reply in Thai](reply-in-thai.md) — every chat reply in Thai, always
-- [Show before/after side by side](show-before-after-side-by-side.md) — one labelled comparison page, not loose image windows
-- [Design skills installed](design-skills-installed.md) — 6 local, git-excluded skills; ESM conventions override them
