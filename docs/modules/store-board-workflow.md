@@ -1,6 +1,48 @@
 # 🏬 บอร์ดสโตร์ (`/heijunka` → UnifiedStoreBoard) — ใครทำอะไร ตอนไหน ส่งให้ใคร (audit 2026-10-05)
 
 
+## ▶️ ทำต่อจากตรงนี้ — "ยอดสต็อกไม่ขยับ" (ส่งต่องาน 2026-12-10 · user ย้ายเครื่อง)
+
+ที่มา: user 10/12 *"ยอดตัวเลขไม่เปลี่ยนเวลาเกิด transaction ทั้ง + และ −"* (หลัง smf01 แตก `/line-stock` เป็น Store Raw/Semi/Purchase/EDP + Store Usage)
+→ *"น้องบอก refresh ก็ไม่อัพเดท"* · ยังไม่ได้รูปหน้าจอ/ชื่อหน้าจากน้อง
+
+**1. ส่งขึ้น `main` แล้ว (3ca8763e8 · deploy หลัง 17:30 ตามด่าน)** — บอร์ด `HeijunkaKanban` (Receiving/Issuing ทุกหน่วย + `/store-dashboard`) ไม่มี realtime/poll เลย
+· `loadPull`/`loadDueRef` ผูก `useLiveBoard` (DR: `child_lot_requests` `raw_withdrawal_requests` `rack_requests` `line_stock_transactions` · Main: `wip_replenish_requests` ผ่าน option ใหม่ `mainTables`)
+· migration DR `20261210_realtime_raw_withdrawal_dr.sql` (publication) apply แล้ว · rollback โค้ด `git revert -m 1 3ca8763e8` · DB `alter publication supabase_realtime drop table public.raw_withdrawal_requests;`
+
+**2. ตรวจแล้วว่า "ไม่ใช่เรื่องรีเฟรช/แคช"** — ledger `line_stock_transactions` (DR) ถูกเขียนสดทั้งคนและ auto · `line_stock_summary` / `v_sloc_stock` / `v_store_abnormal` เป็น view ธรรมดา (ไม่ใช่ materialized) · RLS select เปิด · `StockTab` ไม่มีแคชฝั่ง client (localStorage แค่ `ls_group_by`/`ls_group_collapse`) · ปุ่มรีเฟรช `StoreUnit.jsx` = remount
+· Store Usage (Main) **ไม่เกี่ยว** — `su_requests` ว่าง · `su_bookings` 1 ใบ draft · `su_txns` มีแต่ count ตั้งแต่ 04/12 ⇒ ไม่มี transaction ให้เลขเปลี่ยน
+
+**3. 🔴 บั๊กตรรกะที่เจอจริง (น่าจะเป็นตัวที่น้องเห็น) — "ตัดซ้ำ 2 ที่" · ยังไม่แก้ · รอ user เคาะทาง** (เปลี่ยนกฎธุรกิจสต็อก)
+- ขา A — สโตร์สแกน **จ่ายวัตถุดิบล็อต** (`PickScanModal` `__kind==='raw'` → `HeijunkaKanban.jsx` `loadRawLocOf`/`splitRawConsume`/`rawSourceLocOf` ใน `utils/partRefStock.js`):
+  เขียน `consume` ที่ **คลังต้นทาง (STORE)** อย่างเดียว · **ไม่มี `issue` เข้าไลน์** (กฎ 12/10 "หักจากคลังที่ของอยู่จริง" · migration `20261012_relocate_lot_consume_dr.sql`)
+- ขา B — **คอนเฟิร์มใบผลิตของลูก** ที่ไลน์ → trigger DR `fn_explode_child_demand` (เฟส 2 · 09/11 · §🔩 ข้างล่าง) ตัด "ของที่ขั้นกิน" **ที่ไลน์ที่คอนเฟิร์ม** อีกครั้ง (`created_by='auto'`)
+- ของชิ้นเดียวกันถูกหัก 2 รอบ · ตัวอย่างจริง MAT **20059152** (Store Semi → ปั๊ม): 10/12 10:01–10:02 อัจฉรา สแกนจ่าย 3,000+3,000 → `consume STORE` (note "auto: ใช้ผลิต 20059076/20059261 (ล็อต · จ่ายวัตถุดิบ) · ใช้ที่ LINE B/A") · ปิดใบ P406/P407 → `consume LINE A/B` −500/ใบ ⇒ `line_stock_summary`: **LINE A −3,500 · LINE B −650 · STORE 0** (STORE มี issue 6,000/6,300 "รับ child เข้า STORE" 09/12)
+  · 50026850 STORE −31,065 คลาสเดียวกัน · บนจอจึงเห็น "จ่ายแล้วยอดไลน์ไม่ขึ้น" + "ยอดไลน์ลงเรื่อยๆ ไม่ตรงกับที่จ่าย"
+- 🔴 ข้อความใน popup (`PickScanModal.jsx` ~บรรทัด 133 สาขา raw) บอกว่า "ใช้ผลิตที่ LINE X −qty" แต่ ledger จริงตัดที่ STORE — ต้องแก้ให้ตรงไม่ว่าเลือกทางไหน
+- ทางเลือกให้ user เคาะ (ห้ามตัด 2 ที่):
+  **ก.** จ่ายวัตถุดิบล็อต = **ย้าย** (`consume STORE` + `issue ไลน์`) แล้วให้คอนเฟิร์มใบตัดที่ไลน์ตามเดิม — ตรงกับที่ `splitRawConsume` ออกแบบไว้ (ไลน์มียอดบวก = สโตร์จ่ายเข้ามาจริง) · แก้จุดเดียวใน `loadRawLocOf`/ตัวเขียน ledger ของขา A · *แนะนำทางนี้*
+  **ข.** คงตัดที่ STORE ตอนจ่าย แล้วให้ trigger ขา B ข้ามพาร์ทที่ถูกตัดไปแล้วตอนจ่าย — ต้องมีตัวผูก ใบล็อต ↔ ใบผลิต ที่ตอนนี้ไม่มี (ยาก · เสี่ยงตัดขาด)
+- หลังเคาะ: แก้ข้อมูลย้อนหลังด้วย **คู่ปรับยอด** (`type='adjust'`/`consume` ติดลบ + note) **ห้าม delete** · แนบคิวรีตรวจก่อน/หลัง (ด้านล่าง) · ยังไม่แน่ใจเริ่มตัดซ้ำตั้งแต่ 09/11 (เฟส 2) หรือ 08/12 (flow 3 ขั้นของ smf01) — ไล่ด้วยคิวรี A
+
+**4. ค้างอื่นที่ยังไม่แก้ (ไม่ด่วน):** `StockTab` (Inventory) โหลดครั้งเดียว ไม่มี realtime (เพดาน egress — `line_stock_summary` ทั้งก้อน) · Store Usage ไม่มีจอ "รับเข้าสโตร์" นอกจาก `su_import` · ตั้งใจไม่ผูก realtime `child_demand_accumulator`/`packaging_withdrawal_requests`/`purchase_requests`
+
+**5. ขอจากน้องก่อนลงมือ (ยังไม่ได้):** หน้า+แท็บ · MAT · ไลน์ · เวลา · กดอะไร (สแกนจ่าย/รับเข้า/ปิดกะ) · รูปหน้าจอ 1 รูป
+
+**6. คิวรีตรวจ (DR · "Product DB" `eyhclzkifitbhbljgoav`):**
+```sql
+-- A. ledger ของ MAT หนึ่งตัว 3 วัน (ดูคู่ consume STORE ตอนจ่าย vs consume ไลน์ตอนปิดใบ)
+select created_at at time zone 'Asia/Bangkok' t, line_name, type, qty, status, created_by, left(note,90) note
+from line_stock_transactions where mat_no = '20059152' and created_at > now() - interval '3 days' order by created_at;
+-- B. ยอดคงเหลือทุกคลังของ MAT
+select line_name, qty_on_hand from line_stock_summary where mat_no in ('20059152','50026850') order by 1;
+-- C. คลาสเดียวกันทั้งระบบ: MAT ที่มีทั้ง consume "ล็อต · จ่ายวัตถุดิบ" ที่ STORE และ consume auto ที่ไลน์ ภายใน 30 วัน
+select mat_no, sum(qty) filter (where line_name='STORE') store_q, sum(qty) filter (where line_name<>'STORE') line_q, count(*) n
+from line_stock_transactions where type='consume' and status='approved' and created_at > now() - interval '30 days'
+  and (note like 'auto: ใช้ผลิต %(ล็อต · จ่ายวัตถุดิบ)%' or created_by='auto')
+group by mat_no having count(distinct line_name) > 1 order by n desc;
+```
+
 ## 🏬 `/line-stock` จัดตามหน่วย (2026-12-08 · คำสั่ง user)
 
 user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → Raw · Semi · Pur · EDP → in · location · out* —
