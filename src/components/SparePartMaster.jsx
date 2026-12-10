@@ -29,6 +29,7 @@ import { pickUnusedColor } from '../utils/colorPick';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 // picker กลาง (single-source audit 2026-09-07) — ชั้นวางจากผังคลัง (mtn_rack_cells) · เครื่องจากทะเบียน
 import SearchSelect from './SearchSelect';
+import Modal from './Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import RowFold from './RowFold';
@@ -536,9 +537,14 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
   };
 
   return (
-    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(420px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: m.color, marginBottom: 3 }}>{tr(m.title)}</div>
+    /* ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51: ปุ่มตรึงท้ายกรอบ (แทน modal-scroll) */
+    <Modal title={<span style={{ color: m.color }}>{tr(m.title)}</span>} width={420} busy={saving} onClose={onClose}
+      footer={<>
+        <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+        <button onClick={save} disabled={!valid || notEnough || saving} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
+          {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
+        </button>
+      </>}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{part.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
           {part.code ? `${part.code} · ` : ''}{tr('คงเหลือปัจจุบัน')} <b style={{ color: 'var(--text)' }}>{fmtNum(cur)} {part.unit || ''}</b>
@@ -559,14 +565,7 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={!valid || notEnough || saving} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
-            {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -724,10 +723,14 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
   const g2 = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 };
   return (
     <>
-      <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16, overflow: 'auto' }}>
-        <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(760px, 96vw)', maxHeight: '92vh', overflow: 'auto' }}>
-          <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2 }}>{isNew ? <><Icon glyph="➕" size="1em" /> {tr('เพิ่มอะไหล่เข้าคลัง')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขอะไหล่')}</>}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('ตามฟอร์ม FM-JIG-009 Spare part list · Rank จัดอัตโนมัติตาม WI-JIG-010')}</div>
+      {/* ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI §5) · ระหว่างครอปรูป/บันทึก = ปิดไม่ได้ */}
+      <Modal title={isNew ? tr('เพิ่มอะไหล่เข้าคลัง') : tr('แก้ไขอะไหล่')}
+        sub={tr('ตามฟอร์ม FM-JIG-009 Spare part list · Rank จัดอัตโนมัติตาม WI-JIG-010')}
+        width={760} busy={saving || !!cropFile} onClose={onClose}
+        footer={<>
+          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+        </>}>
 
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="mgrid" style={g2}>
@@ -876,13 +879,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               </div>
             </div>
           </div>
-
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-            <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-            <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-          </div>
-        </div>
-      </div>
+      </Modal>
       {cropFile && <ImageCropModal file={cropFile} aspect={1} outputSize={480} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
     </>
   );
@@ -919,10 +916,9 @@ function HistoryModal({ part, usageRows, onClose }) {
 
   return (
     /* ประวัติอะไหล่ = popup แสดงผลอย่างเดียว ไม่มีช่องกรอก → ปิดจาก backdrop ได้ตามกฎ (UI-CONVENTIONS §5) */
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(660px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('ประวัติ ·')} {part.name}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('คงเหลือปัจจุบัน')} {fmtNum(part.stock_qty)} {part.unit || ''}</div>
+    <Modal title={<>{tr('ประวัติ ·')} {part.name}</>} sub={<>{tr('คงเหลือปัจจุบัน')} {fmtNum(part.stock_qty)} {part.unit || ''}</>}
+      width={660} closeOnBackdrop onClose={onClose}
+      footer={<button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button>}>
 
         <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent2)', marginBottom: 6 }}>
           {tr("การใช้ย้อนหลัง")} {RANK_RULE.windowMonths} {tr("เดือน (แทนคอลัมน์ PI/PO ในไฟล์เดิม")})
@@ -964,9 +960,7 @@ function HistoryModal({ part, usageRows, onClose }) {
             </tbody>
           </table>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}><button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button></div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1101,9 +1095,15 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
   }[a]);
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(820px, 96vw)', maxHeight: '92vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}><Icon glyph="📥" size="1em" /> {tr(importLabel('spare'))}</div>
+    /* ฟอร์มนำเข้า — ไม่ปิดจาก backdrop (UI §5) · กำลังนำเข้า = ปิดไม่ได้ */
+    <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('spare'))}</>} width={820} busy={busy} onClose={onClose}
+      footer={<>
+        <button onClick={onClose} disabled={busy} style={{ ...btnGhost, opacity: busy ? 0.5 : 1 }}>{tr('ปิด')}</button>
+        <button onClick={apply} disabled={busy || !parsed || !(stat.create + stat.update)}
+          style={{ ...btnPri, opacity: (busy || !parsed || !(stat.create + stat.update)) ? 0.5 : 1 }}>
+          {busy ? tr("กำลังทำงาน…") : `${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
+        </button>
+      </>}>
         <div style={{ marginBottom: 10 }}><ImportInfo k="spare" sample={{ label: tr("ดาวน์โหลดไฟล์ตัวอย่าง"), onClick: template }} /></div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>
           {tr("รองรับ .xlsx / .csv · หัวคอลัมน์ไทยหรืออังกฤษก็ได้")} · <b>{tr('อัพโหลดไฟล์เดิมซ้ำได้เรื่อยๆ')}</b> {tr("ระบบจะอัพเดททับตามคีย์ ไม่สร้างรายการซ้ำ")}
@@ -1201,16 +1201,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
             </div>
           </div>
         )}
-
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} disabled={busy} style={{ ...btnGhost, opacity: busy ? 0.5 : 1 }}>{tr('ปิด')}</button>
-          <button onClick={apply} disabled={busy || !parsed || !(stat.create + stat.update)}
-            style={{ ...btnPri, opacity: (busy || !parsed || !(stat.create + stat.update)) ? 0.5 : 1 }}>
-            {busy ? tr("กำลังทำงาน…") : `${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1263,9 +1254,9 @@ function RankRuleModal({ teams = [], canEdit, onClose }) {
   };
 
   return (
-    <div className="overlay" style={{ zIndex: 2100 }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(96vw,620px)', maxHeight: '86vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{<><Icon glyph="⚙️" size="1em" /> {tr('เกณฑ์จัด Rank อะไหล่ — แยกรายทีม')}</>}</div>
+    /* ฟอร์มกรอกเกณฑ์ — ไม่ปิดจาก backdrop (UI §5 · ของกลาง <Modal> §6.51) · busy = กำลังบันทึกห้ามปิด */
+    <Modal title={tr('เกณฑ์จัด Rank อะไหล่ — แยกรายทีม')} width={620} z={2100} busy={saving} onClose={onClose}
+      footer={<button type="button" onClick={onClose} style={{ ...btnGhost, padding: '0 16px' }}>{tr('ปิด')}</button>}>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.7 }}>
           {tr('ค่าตั้งต้นมาจาก')} <b>WI-JIG-010</b> ({tr('ใช้')} &gt;{RANK_RULE.usageHigh} / &lt;{RANK_RULE.usageLow} {tr('ชิ้นต่อเดือน')} · LT &gt;{RANK_RULE.ltLong} / &lt;{RANK_RULE.ltShort} {tr('วัน')} · {RANK_RULE.windowMonths} {tr('เดือน')})
           <br />🔴 <b>{tr('เว้นว่าง = ใช้ค่าตั้งต้น')}</b> {tr('— ไม่ใช่ 0 · Rank คำนวณสดทุกครั้ง เปลี่ยนเกณฑ์แล้วอะไหล่ของทีมนั้นคิดใหม่ทั้งหมดทันที')}
@@ -1304,11 +1295,7 @@ function RankRuleModal({ teams = [], canEdit, onClose }) {
             </div>
           );
         })}
-        <div style={{ textAlign: 'right', marginTop: 4 }}>
-          <button type="button" onClick={onClose} style={{ ...btnGhost, padding: '0 16px' }}>{tr('ปิด')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1329,10 +1316,10 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
     onSaved();
   };
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(560px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 2 }}>{tr('หมวดอะไหล่')}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>{tr("รหัสหมวดใช้จัดกลุ่มในคลัง — เพิ่ม/แก้ได้เอง ไม่ต้องแก้โค้ด · ตั้งทีมได้ถ้าหมวดนั้นใช้เฉพาะบางทีม (เช่น LP = Locating Pin ของ")} JIG)</div>
+    /* ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI §5) */
+    <Modal title={tr('หมวดอะไหล่')} width={560} onClose={onClose}
+      sub={<>{tr("รหัสหมวดใช้จัดกลุ่มในคลัง — เพิ่ม/แก้ได้เอง ไม่ต้องแก้โค้ด · ตั้งทีมได้ถ้าหมวดนั้นใช้เฉพาะบางทีม (เช่น LP = Locating Pin ของ")} JIG)</>}
+      footer={<button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button>}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
           <input value={n.key} onChange={e => setN(p => ({ ...p, key: e.target.value }))} placeholder={tr('รหัส (EE)')} style={{ ...inp, width: 90 }} />
           <input value={n.icon} onChange={e => setN(p => ({ ...p, icon: e.target.value }))} placeholder={tr('ไอคอน')} style={{ ...inp, width: 70 }} />
@@ -1356,8 +1343,6 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}><button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button></div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -39,6 +39,7 @@ import { kindLabel, kindOf } from '../utils/equipmentKinds';
 import { ALL } from '../utils/filterLabels';
 import { TpmOverview, TpmPillar, useTpmSignals } from './tpm/TpmPillars';
 import TpmAmSteps from './tpm/TpmAmSteps';
+import { useTpmTeamData, TpmTeamBoard, TpmCondBoard, TpmMlBoard } from './tpm/TpmTeams';
 import { askConfirm } from '../utils/askConfirm';
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
@@ -48,10 +49,16 @@ import {
   FTAG_COLORS, FTAG_STATE_META, FTAG_OPEN_STATES, ftagState, ftagActions, ftagAgeDays, noteOk, FTAG_NOTE_MIN,
 } from '../utils/tpm';
 
-/* แท็บ: ภาพรวม/เจาะลึก = ความพร้อมของระบบ 8 เสา (09/12) · ftag/crit/setup = เฟส 1 (27/11) · am = ขั้น AM รายเครื่อง (09/12) */
+/* แท็บ: ภาพรวม/เจาะลึก = ความพร้อมของระบบ 8 เสา (09/12) · mc/die/jig/cond/ml = แยกตามทีม (10/12 · pages/tpm/TpmTeams.jsx)
+   · ftag/crit/setup = เฟส 1 (27/11) · am = ขั้น AM รายเครื่อง (09/12) */
 const TABS = [
   { key: 'overview', label: 'ภาพรวม 8 เสาหลัก' },
   { key: 'pillar', label: 'เจาะลึกรายเสา' },
+  { key: 'mc', label: 'เครื่องจักร · MTN' },
+  { key: 'die', label: 'แม่พิมพ์ · Die MTN' },
+  { key: 'jig', label: 'JIG · JIG MTN' },
+  { key: 'cond', label: 'สภาพเครื่อง · ฝ่ายผลิต' },
+  { key: 'ml', label: 'ความพร้อม ML' },
   { key: 'ftag', label: 'F-Tag' },
   { key: 'crit', label: 'เกรดเครื่อง A/B/C' },
   { key: 'am', label: 'ขั้น AM รายเครื่อง' },
@@ -59,7 +66,8 @@ const TABS = [
 ];
 const TAB_KEYS = TABS.map(t => t.key);
 const PILLAR_KEYS = PILLARS.map(p => p.key);
-const FILTER_TABS = ['ftag', 'crit', 'am'];   // แท็บที่มีตัวกรองไลน์/ค้นหา
+const FILTER_TABS = ['ftag', 'crit', 'am', 'mc', 'die', 'jig', 'cond'];
+const TEAM_TABS = ['mc', 'die', 'jig', 'cond', 'ml'];   // แท็บที่มีตัวกรองไลน์/ค้นหา
 
 const FTAG_COLS = 'id, tag_no, color, machine_id, machine_no, line_name, type_key, detail, found_at, work_date, found_by_name, status, mo_id, closed_at, closed_by_name, close_note, cancel_reason';
 const MO_COLS = 'id, mo_no, status, current_step, approve_at, cost_mgr_at';
@@ -96,6 +104,7 @@ export default function Tpm() {
   const tpm = useTpmSignals(tab === 'overview' || tab === 'pillar' || tab === 'am');
   const { machines, failed: machinesFailed } = useMachines();
   const lines = useProductionLines();
+  const teamData = useTpmTeamData(TEAM_TABS.includes(tab), tab === 'ml', lines);
 
   /* ── ข้อมูล ───────────────────────────────────────────────────────── */
   const [tags, setTags] = useState(null);          // null = กำลังโหลด
@@ -186,6 +195,9 @@ export default function Tpm() {
       {machinesFailed && <NoticeBar tone="bad">{tr('อ่านทะเบียนเครื่องไม่สำเร็จ — เลือกเครื่อง/แสดงเกรดไม่ได้ ลองรีเฟรช')}</NoticeBar>}
       {tab === 'overview' && <TpmOverview data={tpm} onPillar={openPillar} />}
       {tab === 'pillar' && <TpmPillar data={tpm} pillarKey={pillarKey} onPillar={setPillarKey} />}
+      {(tab === 'mc' || tab === 'die' || tab === 'jig') && <TpmTeamBoard tabKey={tab} data={teamData} inScope={inScope} match={match} />}
+      {tab === 'cond' && <TpmCondBoard data={teamData} inScope={inScope} match={match} scoped={!!scope.names?.length} />}
+      {tab === 'ml' && <TpmMlBoard data={teamData} />}
       {tab === 'am' && (
         <TpmAmSteps data={tpm} machines={machines} machinesFailed={machinesFailed} lines={lines} inScope={inScope} match={match}
           canAudit={canAmAudit} lineGate={lineGate} fullName={fullName} />
