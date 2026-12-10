@@ -1401,3 +1401,28 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
 .app-sheet[data-zone="core"] th:last-child,
 .app-sheet[data-zone="core"] tfoot td:last-child,
 .app-sheet[data-zone="core"] tr[data-total] td:last-child { border-right: none !important; }
+
+/* ─── 🧰 Tool Bar tooltip (2026-12-10 · คำสั่ง user "เอาให้สะอาด … พอเอาเม้าไปวางก็จะขึ้น text") ───
+   ปุ่มบน Tool Bar เป็นไอคอนล้วน (ผังสะอาด) ⇒ ต้องมีป้ายบอกตอนชี้ค้าง ไม่งั้นหน้างานหาปุ่มไม่เจอ
+   (เคสจริง 10/12: ปุ่มอัพโหลด e-SMART เป็นไอคอนเปล่า หน้างานอัพไฟล์ไม่ได้ทั้งเช้า)
+   🔴 ใช้ `title` ของเบราว์เซอร์อย่างเดียวไม่พอ — หน่วงเกือบวินาทีและเล็กจนมองข้าม
+      `title` ยังอยู่ (ตัวช่วยอ่านหน้าจอ/ผู้ใช้คีย์บอร์ด) · ตัวนี้คือป้ายที่ "เห็นทันที"
+   🔴 เฉพาะอุปกรณ์ที่มีเมาส์จริง — จอสัมผัสไม่มี hover แล้วป้ายจะค้างติดจอ (UI §7)
+   🔴 ห้ามใช้ color-mix()/:has() ที่นี่ (เพดาน Chromium 94 ของจอ TV) */
+@media (hover: hover) and (pointer: fine) {
+  .tool-tip-host { position: relative; }
+  .tool-tip-host::after {
+    content: attr(data-tip);
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: var(--card); color: var(--text);
+    border: 1px solid var(--border2);
+    font-size: 11.5px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+    padding: 4px 8px; border-radius: var(--r-md);
+    box-shadow: var(--shadow-float);
+    opacity: 0; visibility: hidden; transform: translateY(-2px);
+    transition: opacity .12s ease, transform .12s ease, visibility .12s;
+    pointer-events: none; z-index: 60;
+  }
+  .tool-tip-host:hover::after,
+  .tool-tip-host:focus-visible::after { opacity: 1; visibility: visible; transform: translateY(0); }
+}
