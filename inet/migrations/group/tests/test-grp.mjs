@@ -160,6 +160,11 @@ const upd = await as('B', () => q(`update public.four_m_logs set note='hacked' w
 ok(upd.length === 0, 'B แก้แถว P4 ไม่ได้ (0 แถว)');
 ok((await as('B', () => err(`update public.four_m_logs set plant_node_id='${P4}' where note='B P5 row'`))) !== null, 'B ย้ายแถวตัวเองไป P4 ไม่ได้');
 ok((await as('A', () => q(`select * from public.v_4m`))).length === 1, 'วิวผ่านด่านโรงงาน (A เห็น 1)');
+// บัตรชั่วคราวของงานสแกน (edge grpScan · ไม่มี sub · เห็นโรงงานเดียว · แก้ไม่ได้) อ่าน view ที่ไม่มีคอลัมน์โรงงาน
+const scanTok = async (sql) => { await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify({ role: 'authenticated', grp: { v: 1, see: [P5], write: [], home: P5 } })}', false);`);
+  try { return await db.query(sql); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); } };
+ok((await scanTok(`select note from public.v_4m`)).rows.map((r) => r.note).join() === 'B P5 row', 'บัตรงานสแกน P5 อ่าน view = แถว P5 เท่านั้น');
+ok(await scanTok(`insert into public.four_m_logs (note) values ('scan try')`).then(() => false, () => true), 'บัตรงานสแกน (write ว่าง) เขียนไม่ได้');
 ok((await as('B', () => q(`select id from public.profiles order by full_name`))).length === 1, 'B เห็น profile แค่ของ P5 (ตัวเอง)');
 ok((await as('D', () => q(`select id from public.profiles where id='${ids.D}'`))).length === 1, 'D เห็น profile ตัวเอง (แม้ไม่ใช่โรงงานไหน)');
 ok((await as('B', () => err(`update public.employees set org_node_id='b0000000-0000-4000-8000-000000000041' where name='emp P5'`))) !== null, 'B ย้ายพนักงานไปโหนด P4 ไม่ได้');
