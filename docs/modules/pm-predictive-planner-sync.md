@@ -137,6 +137,7 @@
 |---|---|
 | `src/utils/maintenanceLevels.js` (pure · เทส `__tests__/maintenanceLevels.test.mjs`) | ประกอบ 3 ระดับต่ออุปกรณ์ + `RULES` คำแนะนำ + `summarizeItems`/`actionsOf` |
 | `src/pages/MaintenanceLevels.jsx` | จอ (แท็บใน `PmHub`) · แท็บย่อย `?view=todo\|equip` |
+| `src/lib/maintenanceLevelsData.js` | **โหลด + ประกอบ** (`loadMaintenanceLevelsRaw` · `buildLevelsFromRaw`) — ย้ายออกจากจอ 10/12 ให้ `/tpm` แท็บแยกตามทีมใช้ชุดเดียวกัน · ห้ามก๊อปคิวรีไปไว้ในหน้า |
 | `src/lib/pmSchedule.js` → `resolvePlanDue()` / `statusForDays()` | วันครบกำหนดแบบ pure (สตริง) — **กติกาเดียวกับ PMSchedule** · หน้าต่าง due_soon อยู่ที่ `statusForDays` จุดเดียว |
 | `src/utils/mtnMetrics.js` | MTBF/MTTR/ชั่วโมงเดิน (ของเดิม) + เพิ่ม `topCauseN` |
 
