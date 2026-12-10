@@ -82,8 +82,8 @@
 | materialized view | 0 | 0 | ✅ ไม่มี |
 | วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
 | unique index ที่ไม่ใช่ pk | 133 | 82 | 🟡 **10c + เว็บ (เทส ✅ · รอรัน)** — แปลง 59 + 48 ตัวเป็น (plant_node_id, …) · upsert ของเว็บ INET เติม plant_node_id ใน on_conflict ที่ `guardedFetch` · ฟังก์ชัน DB ที่ `on conflict` ชี้ = แก้ให้ (Main `su_import` · DR `fn_child_lot_register_inflow`) · เลข running = ตัวนับร่วม ไม่ชนแค่เลขกระโดด |
-| storage bucket | 20 (public 14) | 6 (public 5) | ⬜ bucket public = ใครมีลิงก์ก็เปิดได้ (ไม่ใช่ RLS) · path ต้องขึ้นต้นด้วยรหัสโรงงาน + policy เขียนตามโรงงาน |
-| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · งานสแกน 11 ตัววนรายโรงงาน (`grpScan` · `GRP_PLANTS`) · แถวที่ edge INSERT ลงโรงงานตาม header (10d) · **ยังเหลือ:** view 2 ตัวที่ยังไม่แยกโรงงาน (ดู §ขั้น B++) · ฟังก์ชันอื่นที่ไม่ใช่สแกน/ตัวส่ง (telegram-webhook · sync-station-output · ingest-*) ยังเขียนลงโรงงานเดิม |
+| storage bucket | 20 (public 14) | 6 (public 5) | 🟡 10/12 `20261210e` (เทส ✅ · รอรัน) — ทะเบียนโรงงานของไฟล์ + ด่าน RESTRICTIVE บน storage.objects: ลิสต์/อ่านผ่าน API = โรงงานที่เห็น · ทับ/ลบ = โรงงานที่แก้ได้ · ไม่ต้องแก้ path/จอ · ⚠️ ลิงก์ public ตรงยังเปิดได้ทุกคนที่มีลิงก์ (เหมือนเดิม) |
+| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · งานสแกน 11 ตัววนรายโรงงาน (`grpScan` · `GRP_PLANTS`) · แถวที่ edge INSERT ลงโรงงานตาม header (10d) · **ยังเหลือ:** ฟังก์ชันอื่นที่ไม่ใช่สแกน/ตัวส่ง (telegram-webhook · sync-station-output · ingest-*) ยังเขียนลงโรงงานเดิม |
 | cron | 15 | 13 | 🟡 งานในฐาน: ตัววน `grp.run_per_plant('public.fn_x(…)')` พร้อม (10a · เทส ✅) · ตอนเปิด cron บน INET ให้เรียกผ่านตัวนี้ทุกงานที่อ่านข้อมูลโรงงาน · งานสแกนที่เป็น edge function = วนเองใน `grpScan` (cron ยิงครั้งเดียวพอ) |
 | แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | 🟡 10a+10b + ตัวส่ง 5 ตัว (เทส ✅ · รอรัน) — trigger ตัดผู้รับคนละโรงงานกับ header `x-esm-plant` (service_role เท่านั้น) — ฐานติด `plant_node_id` ใน body ของ net.http_post ทุกตัว (Main 7 ตัว) · edge ส่ง `p_plant` เมื่อ env `GRP_MODE=1` · ตัวกรองอยู่ overload `notify_recipients(…, p_plant)` · แถว notifications ลงโรงงานของผู้รับ (trigger) |
 | ฟังก์ชัน DR ชี้ Main ตายตัว (401 บน INET) | — | 4 ตัว | ✅ 09/12 อ่าน `MAIN_URL`/`MAIN_ANON_KEY` จาก env (INET ตั้งใน `esm-dr-functions` · Supabase ไม่ตั้ง = ค่าเดิม) |
@@ -121,14 +121,19 @@
   cron ยิงครั้งเดียว → วนทีละโรงงานใน `GRP_PLANTS` (ไม่ตั้ง = `GRP_LEGACY_PLANT` · body ระบุ `plant_node_id` = รอบเดียว) · รอบไหนล้ม = ตอบ 500 ทั้งงาน ·
   รอบของโรงงาน P: คำขอ /rest/v1/<ตาราง> ที่มีคอลัมน์ `plant_node_id` (อ่านจาก OpenAPI ของฐานนั้น · อ่านไม่ได้ = ล้มรอบ ไม่ปล่อยอ่านข้ามโรงงาน) ถูกเติม `plant_node_id=eq.P`
   (GET/PATCH/DELETE · INSERT ใช้ค่า default ผ่าน 10d) · ทุกคำขอแนบ `x-esm-plant` · เรียกตัวส่ง = ใส่ `plant_node_id` ใน body ·
-  ⚠️ **view ที่ยังไม่แยกโรงงาน `v_kanban_round_due` `v_store_abnormal` (`GRP_UNSPLIT`):** โรงงานเดิมเห็นทั้งก้อนเหมือนเดิม (ถ้าโรงงานนำร่องมีรอบคัมบัง/สต็อก แถวนั้นจะโผล่ในแจ้งเตือนโรงงานเดิม) ·
-  โรงงานอื่นได้แถวว่าง ⇒ **ต้องเติม plant_node_id ใน 2 view นี้ก่อนเปิดคัมบัง/สโตร์ให้โรงงานนำร่อง** · Telegram ของงานสแกนส่ง 1 ข้อความต่อโรงงาน
+  **view ที่ไม่มีคอลัมน์โรงงาน (`GRP_RLS_VIEWS`: `v_kanban_round_due` `v_store_abnormal`)** = อ่านด้วยบัตรชั่วคราวของโรงงานนั้น (เซ็นด้วย `JWT_SECRET` ของ pod ·
+  role authenticated · `grp.see=[P]` · `write=[]` · ไม่มี sub · 5 นาที) ⇒ view เป็น security_invoker (08c) ⇒ ด่านโรงงานของตารางใต้ view กรองให้ (ยอดรวม/รายการคิดในโรงงานเดียว) ·
+  ไม่มี `JWT_SECRET` = ล้มรอบ · view ใหม่ที่งานสแกนอ่านและไม่มีคอลัมน์โรงงาน ⇒ **ต้องเติมชื่อใน `GRP_RLS_VIEWS` ทุกสำเนา** (ไม่เติม = service key อ่านทั้งก้อน = ข้ามโรงงาน) · Telegram ของงานสแกนส่ง 1 ข้อความต่อโรงงาน
 - **แถวที่ edge (service key) เขียนลงโรงงานของรอบนั้น (`20261210d` ทั้ง 2 ฐาน):** `grp.default_plant()` = บัตรผู้ใช้ → home · service_role + header `x-esm-plant` (uuid) → โรงงานนั้น ·
   อื่นๆ → โรงงานเดิมเหมือนเดิม · คน login ส่ง header เองไม่มีผล · ของเดิมเก็บใน `grp.fn_backup` kind `service_plant` (rollback 10a ไม่แตะ)
 - **🔴 URL ตัวส่งของ Supabase ฝังตายตัวใน 7 งานสแกน (แก้ 10/12 · มีผลทุกที่):** เดิม `'https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/…'` + anon key จริง ⇒ ถ้างานสแกนรันบน INET
   = **ข้อมูลฐานสำเนาเด้งแจ้งเตือนถึงคนใช้ระบบจริง** · ตอนนี้อ่าน `MAIN_URL`/`MAIN_ANON_KEY` ก่อน (Supabase ไม่ตั้ง = ค่าเดิมเป๊ะ · INET ตั้งทั้ง 2 deployment) · ด่านห้ามฝังใหม่
 - **คีย์อ่าน DR ฝั่ง server (`DR_ANON_KEY`) บน INET = SERVICE_ROLE_KEY** — Job 4 ปิด anon ของ DR ⇒ ใช้ anon = mtn-daily-summary/qa-fme-scan/telegram-webhook/sync-station-output อ่าน DR ไม่ได้ (คีย์อยู่ใน pod เท่านั้น)
-- ลำดับ rollback: `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
+- **ไฟล์ storage แยกโรงงาน (`20261210e` ทั้ง 2 ฐาน):** ทะเบียน `grp.storage_object_plant` (id ไฟล์ → โรงงาน) · trigger **ก่อน** INSERT ลงโรงงาน = `grp.default_plant()` ของคนอัปโหลด
+  (ต้องก่อน + `grp.object_plant()` ต้อง volatile — storage-api ใช้ `insert … returning` ซึ่งเช็ค policy อ่านในคำสั่งเดียวกัน · เคยพังใน PGlite) · ลบไฟล์ = trigger หลัง DELETE ลบทะเบียน ·
+  ไฟล์เดิมก่อนรัน = โรงงานเดิม · ด่าน RESTRICTIVE 3 ตัว (อ่าน/แก้/ลบ) ซ้อนบน policy เดิม · อัปโหลดใหม่ไม่จำกัด (ลงโรงงานตัวเองเสมอ) ·
+  ⚠️ bucket public เปิดด้วยลิงก์ตรง ไม่ผ่าน RLS = เหมือนเดิม (กันได้แค่ลิสต์/ทับ/ลบ) · ยังไม่มี storage.objects (container ยังไม่ขึ้น) = ข้าม + รันซ้ำทีหลังได้
+- ลำดับ rollback: `20261210_grp_storage_plant.rollback_both` → `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
 
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
 - ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
