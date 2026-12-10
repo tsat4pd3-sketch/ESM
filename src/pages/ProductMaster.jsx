@@ -1328,7 +1328,7 @@ export default function ProductMaster() {
               </div>
               <Field label={tr('ประเภทกระบวนการ *')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputSt}>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                 </select>
               </Field>
               <Field label={tr('รูปแบบขึ้นกัมบัง *')}>
@@ -1573,7 +1573,7 @@ export default function ProductMaster() {
           keyFrom={r => String(r.name || '').trim().toUpperCase().replace(/\s+/g, ' ')}
           fields={[
             { key: 'name', label: tr("ชื่อ Supplier"), required: true },
-            { key: 'kind', label: tr("ชนิด"), type: 'select', required: true, options: Object.entries(SUPPLIER_KINDS).map(([value, k]) => ({ value, label: `${k.icon} ${k.label}` })), width: 150 },
+            { key: 'kind', label: tr("ชนิด"), type: 'select', required: true, options: Object.entries(SUPPLIER_KINDS).map(([value, k]) => ({ value, label: `${k.label}` })), width: 150 },
             { key: 'contact', label: tr("ผู้ติดต่อ") },
             { key: 'phone', label: tr("โทร"), width: 120 },
             { key: 'lead_time_days', label: tr("Lead time (วัน)"), type: 'number', width: 100 },

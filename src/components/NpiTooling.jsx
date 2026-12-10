@@ -60,7 +60,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
     const r = toolingRollup(t, st, today);
     const kind = TOOL_KIND[t.tool_kind] || TOOL_KIND.other;
     return [
-      { act_task: `p:${t.id}`, parent_id: null, sort_no: i + 1, title: `${kind.icon} ${t.tool_name}`, start_date: t.plan_start, end_date: t.plan_end,
+      { act_task: `p:${t.id}`, parent_id: null, sort_no: i + 1, title: `${t.tool_name}`, start_date: t.plan_start, end_date: t.plan_end,
         actual_start: t.actual_start, done_on: t.actual_end, progress: r.pct, owner_name: t.owner_name, _light: r.light, _plan: t, _roll: r },
       ...st.map((s, j) => ({ act_task: `s:${s.id}`, parent_id: `p:${t.id}`, sort_no: j + 1, title: s.name, start_date: s.plan_start, end_date: s.plan_end,
         actual_start: s.actual_start, done_on: s.actual_end, progress: s.progress_pct, owner_name: s.responsible_name, note: s.note, _light: stepLight(s, today), _step: s })),
@@ -199,7 +199,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
           footer={<><button style={ghost} onClick={() => setPlanModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePlan}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('พาร์ท *')}><select style={inp} value={planModal.part_id} onChange={e => setPlanModal({ ...planModal, part_id: e.target.value })}><option value="">—</option>{parts.map(p => <option key={p.id} value={p.id}>{p.part_no} · {p.part_name || ''}</option>)}</select></Field>
-            <Field label={tr('ชนิด')}><select style={inp} value={planModal.tool_kind} onChange={e => setPlanModal({ ...planModal, tool_kind: e.target.value })}>{Object.entries(TOOL_KIND).map(([k, m]) => <option key={k} value={k}>{m.icon} {tr(m.label)}</option>)}</select></Field>
+            <Field label={tr('ชนิด')}><select style={inp} value={planModal.tool_kind} onChange={e => setPlanModal({ ...planModal, tool_kind: e.target.value })}>{Object.entries(TOOL_KIND).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select></Field>
             <Field label={tr('ชื่อเครื่องมือ *')} span={2}><input style={inp} value={planModal.tool_name} onChange={e => setPlanModal({ ...planModal, tool_name: e.target.value })} placeholder="OP10 DRAW DIE / CHECKING FIXTURE RH" /></Field>
             {/* 2026-09-08: maker_name เก็บชื่อ text เหมือนเดิม (npi_* อยู่ Main · suppliers อยู่ DR — คนละ project ผูก FK ไม่ได้) */}
             <Field label={tr('ผู้ทำ (maker)')} hint={tr('เลือกจากทะเบียน supplier (/products แท็บ) — พิมพ์เองได้พร้อมป้าย')}><SupplierSelect value={planModal.maker_name || ''} kinds={['tooling', 'internal']} onChange={r => setPlanModal({ ...planModal, maker_name: r.supplier })} inputStyle={inp} /></Field>

@@ -159,7 +159,7 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
       push(o.line_name, {
         // บล็อกแคบ (~40 นาทีบนกรอบ 24 ชม.) ใส่เลข MAT 8 หลักไม่ลง จะถูกตัดกลางเลขจนอ่านผิด
         // → โชว์ สเตจ+เวลา แล้วเลข MAT เต็มอยู่ใน tooltip/popup (หลักเดียวกับบอร์ดรอบส่งของ Store)
-        id: o.id, timeMin: tm, color, text: `${st.icon}${hhmm(tm)}`,
+        id: o.id, timeMin: tm, color, text: `${hhmm(tm)}`,
         title: `${o.line_name} · ${o.mat_no} · ${st.label}\n`
           + `${tr("เรียกตอน")} ${hhmm(tm)} · ${tr("ครบกำหนด")} ${hhmm(frameMinFromIso(o.due_at) ?? tm)}\n`
           + (isLate ? '⚠️ เกินเวลาแล้ว' : o.status === 'acked' ? 'กำลังตรวจ'

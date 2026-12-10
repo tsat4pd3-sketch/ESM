@@ -381,7 +381,7 @@ export default function TransportMapEditor() {
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text2)' }}>
               {tr('ชนิดจุด:')}
               <select value={addKind} onChange={e => setAddKind(e.target.value)} style={{ width: 150, padding: '5px 8px', borderRadius: 'var(--ctl-r)', fontSize: 12.5, background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--text)' }}>
-                {NODE_KINDS.map(n => <option key={n.key} value={n.key}>{n.icon} {tr(n.label)}</option>)}
+                {NODE_KINDS.map(n => <option key={n.key} value={n.key}>{tr(n.label)}</option>)}
               </select>
             </label>
           )}
@@ -508,7 +508,7 @@ export default function TransportMapEditor() {
               </FieldLbl>
               <FieldLbl t={tr("ชนิด")}>
                 <select value={selNode.kind} onChange={e => patchNode(selNode.id, { kind: e.target.value })} style={inp}>
-                  {NODE_KINDS.map(n => <option key={n.key} value={n.key}>{n.icon} {tr(n.label)}</option>)}
+                  {NODE_KINDS.map(n => <option key={n.key} value={n.key}>{tr(n.label)}</option>)}
                 </select>
               </FieldLbl>
               <FieldLbl t={tr("ผูกไลน์/สโตร์ (optional)")}>

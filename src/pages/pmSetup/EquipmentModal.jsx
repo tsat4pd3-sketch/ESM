@@ -914,7 +914,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                   border: `1px solid ${isCur ? (t?.color || deptColor) : 'var(--border2)'}`,
                   color: isCur ? (t?.color || deptColor) : 'var(--text2)',
                 }}>
-                  {t?.icon ? `${t.icon} ` : ''}{tr(t?.label) ?? d.department}
+                  {t?.icon ? `` : ''}{tr(t?.label) ?? d.department}
                   <b style={{ fontWeight: 800 }}>{d.checkpointCount} {tr('จุด')}</b>
                   {d.inspectionCount > 0 && <span style={{ color: 'var(--muted)', fontWeight: 600 }}>{tr('· ตรวจแล้ว')} {d.inspectionCount} {tr('ครั้ง')}</span>}
                   {isCur && <span style={{ color: 'var(--muted)', fontWeight: 600 }}>{tr('· กำลังแก้')}</span>}
@@ -968,7 +968,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                           <select value={moveTo} onChange={e => { setMoveTo(e.target.value); setError('') }} style={{ width: 'auto', minWidth: 150, fontSize: 12 }}>
                             <option value="">{tr('— เลือกแผนกปลายทาง —')}</option>
                             {okRows.map(t => (
-                              <option key={t.key} value={t.key}>{t.icon ? `${t.icon} ` : ''}{tr(t.label)}</option>
+                              <option key={t.key} value={t.key}>{t.icon ? `` : ''}{tr(t.label)}</option>
                             ))}
                           </select>
                           {/* กรองออกแล้วต้องบอก — ไม่งั้นดูเหมือนระบบมีแค่ไม่กี่ทีม */}
@@ -1213,7 +1213,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
               <select value={process} onChange={e => setProcess(e.target.value)} style={{ width: '100%' }}>
                 <option value="">{tr('— ไม่ระบุ —')}</option>
                 {process && !procTypes.some(p => p.key === process) && <option value={process}>⚠ {process} {tr('(ไม่มีในทะเบียนกระบวนการ)')}</option>}
-                {procTypes.map(p => <option key={p.key} value={p.key}>{p.icon ? `${p.icon} ` : ''}{tr(p.label)}</option>)}
+                {procTypes.map(p => <option key={p.key} value={p.key}>{p.icon ? `` : ''}{tr(p.label)}</option>)}
               </select>
             </div>
             <div><label style={S.label}>Model</label><input value={model} onChange={e => setModel(e.target.value)} placeholder="Model A" /></div>

@@ -190,10 +190,10 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
             /* ใบจากไลน์: ขั้น "ถึงไลน์" ต้องผ่านสแกนจุดส่งก่อน (เฟส 4 — DeliverScanModal) ปุ่มจึงต้องบอกล่วงหน้า
                · ใบที่ส่งแล้วโชว์ว่าผ่านด่านทางไหน (สแกน / ไลน์ยังไม่ตั้งจุด / ปลดบล็อก) ห้ามซ่อน override */
             const gate = w.status === 'delivered' && w.delivered_gate ? DELIVER_GATES[w.delivered_gate] : null;
-            const gateMeta = gate ? `${gate.icon} ${w.delivered_gate === 'scanned' ? (w.delivered_point_name || gate.label) : gate.label}${w.delivered_gate === 'override' && w.delivered_override_reason ? ` — ${w.delivered_override_reason}` : ''}` : '';
+            const gateMeta = gate ? `${w.delivered_gate === 'scanned' ? (w.delivered_point_name || gate.label) : gate.label}${w.delivered_gate === 'override' && w.delivered_override_reason ? ` — ${w.delivered_override_reason}` : ''}` : '';
             const nextLabel = w.status === 'preparing' ? tr("ถึงไลน์แล้ว · สแกนจุดส่ง") : w.status === 'pending' ? tr("เริ่มเตรียม · สแกนพาร์ท") : st.next;
             const pickMeta = w.picked_qty != null && w.status !== 'pending'
-              ? `${PICK_GATES[w.picked_gate]?.icon || ''} ${tr("หยิบ")} ${fmt(w.picked_qty)}${isCoilUom(w.uom) ? ' kg' : ''}${Number(w.picked_qty) < Number(w.request_qty) ? ` / ${fmt(w.request_qty)} (${tr("ไม่ครบ")})` : ''}${w.stock_txn_ids?.length ? tr(' · ตัดสต็อกแล้ว') : (w.stock_txn_note ? ` · ⚠ ${w.stock_txn_note}` : '')}` : '';
+              ? `${tr("หยิบ")} ${fmt(w.picked_qty)}${isCoilUom(w.uom) ? ' kg' : ''}${Number(w.picked_qty) < Number(w.request_qty) ? ` / ${fmt(w.request_qty)} (${tr("ไม่ครบ")})` : ''}${w.stock_txn_ids?.length ? tr(' · ตัดสต็อกแล้ว') : (w.stock_txn_note ? ` · ⚠ ${w.stock_txn_note}` : '')}` : '';
             return (
               <QueueCard key={w.id} code={code} showImg img={imgOf(w.mat_no)}
                 name={w.part_name || w.point_name || 'ไลน์ขอเบิกเข้าไลน์'}
@@ -463,9 +463,9 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
             const nextLabel = stage === 'pending' ? tr("เริ่มเตรียม · สแกนพาร์ท") : stage === 'preparing' ? tr("ถึงไลน์แล้ว · สแกนจุดส่ง") : null;
             const opened = r.created_at ? `${fmtDateTime(r.created_at)} ${tr("น.")}` : null;
             const gate = r.delivered_gate ? DELIVER_GATES[r.delivered_gate] : null;
-            const gateMeta = gate ? `${gate.icon} ${r.delivered_gate === 'scanned' ? (r.delivered_point_name || gate.label) : gate.label}${r.delivered_gate === 'override' && r.delivered_override_reason ? ` — ${r.delivered_override_reason}` : ''} · ${fmtDateTime(r.delivered_at)}` : (r.delivered_at ? fmtDateTime(r.delivered_at) : '');
+            const gateMeta = gate ? `${r.delivered_gate === 'scanned' ? (r.delivered_point_name || gate.label) : gate.label}${r.delivered_gate === 'override' && r.delivered_override_reason ? ` — ${r.delivered_override_reason}` : ''} · ${fmtDateTime(r.delivered_at)}` : (r.delivered_at ? fmtDateTime(r.delivered_at) : '');
             const pickMeta = r.picked_at
-              ? `${PICK_GATES[r.picked_gate]?.icon || ''} ${tr("หยิบ")} ${fmt(r.picked_qty ?? r.qty)}${r.picked_qty != null && Number(r.picked_qty) < Number(r.qty) ? ` / ${fmt(r.qty)} (${tr("ไม่ครบ")})` : ''}${tr(' · ตัดสต็อกแล้ว')} · ${fmtDateTime(r.picked_at)}${r.picked_by_name ? ` · ${r.picked_by_name}` : ''}` : '';
+              ? `${tr("หยิบ")} ${fmt(r.picked_qty ?? r.qty)}${r.picked_qty != null && Number(r.picked_qty) < Number(r.qty) ? ` / ${fmt(r.qty)} (${tr("ไม่ครบ")})` : ''}${tr(' · ตัดสต็อกแล้ว')} · ${fmtDateTime(r.picked_at)}${r.picked_by_name ? ` · ${r.picked_by_name}` : ''}` : '';
             const recvMeta = r.received_at
               ? `${fmtDateTime(r.received_at)}${r.received_by_name ? ` · ${r.received_by_name}` : ''}${r.received_qty != null && Number(r.received_qty) < Number(r.picked_qty ?? r.qty) ? ` · ⚠ ${tr("รับจริง")} ${fmt(r.received_qty)}${r.received_note ? ` (${r.received_note})` : ''}` : ''}` : '';
             return (
@@ -558,7 +558,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
   if (pro) return (
     <div>
       <PageHeader
-        tabs={visibleStores.map(t => ({ key: t.key, label: `${t.icon} ${tr(t.label)}`, title: tr(t.desc),
+        tabs={visibleStores.map(t => ({ key: t.key, label: `${tr(t.label)}`, title: tr(t.desc),
           badge: badgeOf(t.key) }))}
         tab={store} onTab={setStore} liftTabs
       />

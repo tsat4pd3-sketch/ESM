@@ -3542,7 +3542,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
               <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{machine.machine_name}</div>
             )}
             <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
-              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `${mtype.icon} ` : ''}{tr(mtype.label)}</span>}
+              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `` : ''}{tr(mtype.label)}</span>}
               {machine?.line_name && <span style={chipSt('#a78bfa')}>{machine.line_name}</span>}
               {machine?.process_type && <span style={chipSt('#4d9fff')}>{machine.process_type}</span>}
             </div>

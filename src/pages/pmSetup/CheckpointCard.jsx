@@ -48,7 +48,7 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
           <label style={S.label}>{tr('วิธีการตรวจสอบ')}</label>
           <select value={cp.checking_method ?? ''} onChange={e => onChange({ checking_method: e.target.value || null })}>
             <option value="">{tr('— ไม่ระบุ —')}</option>
-            {(methods ?? []).map(m => <option key={m.code} value={m.code}>{m.icon} {tr(m.label)}</option>)}
+            {(methods ?? []).map(m => <option key={m.code} value={m.code}>{tr(m.label)}</option>)}
           </select>
         </div>
       </div>

@@ -750,7 +750,7 @@ function AuditTab({ audits, isMobile, loading, onPick, onCopy }) {
 /* ── ชิ้นส่วน style เล็กๆ (เฉพาะหน้านี้ — ไม่ใช่ pattern ที่หน้าอื่นต้องใช้ตาม) ──────── */
 const pageLabel = (path) => {
   const p = (USAGE.pages || []).find(x => x.path === path);
-  return p?.label ? `${p.icon || ''} ${p.label}`.trim() : path;
+  return p?.label ? `${p.label}`.trim() : path;
 };
 const card = () => ({ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 12 });
 const sub = () => ({ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px' });

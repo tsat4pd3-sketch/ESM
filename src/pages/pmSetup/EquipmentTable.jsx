@@ -56,7 +56,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                       {r.cpCount}{r.hasPins && <span title={tr('ปักหมุดบนรูปแล้ว')} style={{ marginLeft: 4 }}><Icon glyph="📍" size="1em" /></span>}
                     </td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, color: st?.color ?? 'var(--muted)' }}>
-                      {st ? `${st.icon} ${tr(st.label)}` : tr("✓ พร้อม")}
+                      {st ? `${tr(st.label)}` : tr("✓ พร้อม")}
                       {r.status === 'am_pending' && <> · <Link to="/daily-checker?tab=pm" onClick={e => e.stopPropagation()} style={{ color: st.color, textDecoration: 'underline' }}>{tr('ลงทะเบียน')}</Link></>}
                     </td>
                     {canSetup && (

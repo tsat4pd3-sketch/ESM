@@ -1651,7 +1651,7 @@ export default function LineSetup({ embedded = false } = {}) {
                   <SearchSelect value={machineForm.machine_no || ''} placeholder={tr('-- ค้นหาเครื่องจักร (รหัส/ชื่อ) --')}
                     options={[
                       ...selectableMachines.filter(m => !m.machine_type_id).map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` - ${m.machine_name}` : ''}`, keywords: m.machine_name || '' })),
-                      ...machineTypes.flatMap(t => selectableMachines.filter(m => m.machine_type_id === t.id).map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` - ${m.machine_name}` : ''}`, group: `${t.icon || ''} ${t.label}`, keywords: m.machine_name || '' }))),
+                      ...machineTypes.flatMap(t => selectableMachines.filter(m => m.machine_type_id === t.id).map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` - ${m.machine_name}` : ''}`, group: `${t.label}`, keywords: m.machine_name || '' }))),
                     ]}
                     onChange={({ id }) => setMachineForm({ ...machineForm, machine_no: id })} />
                   {drMachines.filter(m => m.is_active).length === 0 ? (

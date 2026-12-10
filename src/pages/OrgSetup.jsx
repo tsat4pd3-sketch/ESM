@@ -689,7 +689,7 @@ export default function OrgSetup() {
                   <select value={formDivision} disabled={!canDivisions}
                     onChange={e => setFormDivision(e.target.value)}>
                     <option value="">{tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}</option>
-                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{d.icon} {tr(d.label)}</option>)}
+                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
                   </select>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("ใช้แยก “สกิลของฝ่ายไหน” — ติดที่ตัวบนสุดพอ ตัวลูกตกทอดเอง")}

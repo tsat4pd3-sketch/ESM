@@ -9,7 +9,7 @@ import { UserContext } from '../App';
 import { invalidateTable } from '../utils/masterInvalidate';
 import { toast } from '../components/Toast';
 import { can, canDelete as canDeleteUtil, isActionSeeded } from '../utils/permissions';
-import { EQUIPMENT_KINDS, kindOf, kindLabel, kindIcon } from '../utils/equipmentKinds';   // แม่พิมพ์/จิ๊กไม่ใช่เครื่องจักร — กรองแยกกัน
+import { EQUIPMENT_KINDS, kindOf, kindLabel } from '../utils/equipmentKinds';   // แม่พิมพ์/จิ๊กไม่ใช่เครื่องจักร — กรองแยกกัน
 /* 🔒 ใครเพิ่ม/แก้ "เครื่องจักร" ได้ — ของกลางไฟล์เดียว (08/12 · คำสั่ง user) ห้ามเขียนเงื่อนไข role/ทีมซ้ำในหน้า */
 import { mayWriteMachineKind, mayManageMachineTypes, kindNeedsMachinePerm, PERM_KIND_MACHINE } from '../utils/equipWriteGate';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
@@ -407,7 +407,7 @@ export default function MachineDatabase() {
           title={tr('ชนิดอุปกรณ์ — แม่พิมพ์กับจิ๊กไม่ใช่เครื่องจักร จึงแยกกันคนละลิสต์')}
           style={{ borderColor: filterKind === 'machine' ? undefined : 'var(--accent2)' }}>
           <option value="">{tr(ALL.kind)}</option>
-          {EQUIPMENT_KINDS.map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}</option>)}
+          {EQUIPMENT_KINDS.map(k => <option key={k.key} value={k.key}>{tr(k.label)}</option>)}
         </select>
         {/* หมวดอุปกรณ์ — เปลี่ยนหมวดแล้วล้างไลน์ที่เลือกค้าง (§5.3 cascade) */}
         <select value={filterCat} onChange={e => { setFilterCat(e.target.value); setFilterLine(''); }}>
@@ -427,7 +427,7 @@ export default function MachineDatabase() {
         )}
         <select value={filterType} onChange={e => setFilterType(e.target.value)}>
           <option value="">{tr(ALL.type)}</option>
-          {types.map(t => <option key={t.id} value={t.id}>{t.icon || ''} {tr(t.label)}</option>)}
+          {types.map(t => <option key={t.id} value={t.id}>{tr(t.label)}</option>)}
         </select>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
           <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} />
@@ -456,7 +456,7 @@ export default function MachineDatabase() {
             others.forEach(m => { const k = kindOf(m.equipment_kind); by[k] = (by[k] || 0) + 1; });
             return (
               <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 2 }}>
-                {tr("ซ่อนชนิดอื่น")} {Object.entries(by).map(([k, n]) => `${kindIcon(k)} ${kindLabel(k)} ${n}`).join(' · ')}
+                {tr("ซ่อนชนิดอื่น")} {Object.entries(by).map(([k, n]) => `${kindLabel(k)} ${n}`).join(' · ')}
               </div>
             );
           })()}
@@ -636,7 +636,7 @@ export default function MachineDatabase() {
                 <div style={{ display: 'flex', gap: 8 }}>
                   <select value={editing.machine_type_id} onChange={e => setEditing(f => ({ ...f, machine_type_id: e.target.value }))} style={inputStyle}>
                     <option value="">{tr('— ไม่ระบุ —')}</option>
-                    {types.map(t => <option key={t.id} value={t.id}>{t.icon || ''} {tr(t.label)}</option>)}
+                    {types.map(t => <option key={t.id} value={t.id}>{tr(t.label)}</option>)}
                   </select>
                   <button type="button" onClick={() => setShowTypeManager(true)}
                     style={{ ...cancelBtnStyle, padding: '8px 12px', whiteSpace: 'nowrap' }}>
@@ -654,13 +654,13 @@ export default function MachineDatabase() {
                     <Field label="Automation level">
                       <select value={editing.automation_level} onChange={e => setEditing(f => ({ ...f, automation_level: e.target.value }))} style={inputStyle}>
                         <option value="">— not set —</option>
-                        {activeAutomationLevels().map(a => <option key={a.key} value={a.key}>{a.icon || ''} {tr(a.label)}</option>)}
+                        {activeAutomationLevels().map(a => <option key={a.key} value={a.key}>{tr(a.label)}</option>)}
                       </select>
                     </Field>
                     <Field label="Operation mode">
                       <select value={editing.operation_mode} onChange={e => setEditing(f => ({ ...f, operation_mode: e.target.value, gang_count: e.target.value === 'gang' ? f.gang_count : '' }))} style={inputStyle}>
                         <option value="">— not set —</option>
-                        {activeOperationModes().map(o => <option key={o.key} value={o.key}>{o.icon || ''} {tr(o.label)}</option>)}
+                        {activeOperationModes().map(o => <option key={o.key} value={o.key}>{tr(o.label)}</option>)}
                       </select>
                     </Field>
                     {/* ⏱️ ช่วง shut height — ตัวแปรเวลาเปลี่ยนรุ่นงานปั๊ม (user 2026-09-24)

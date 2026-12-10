@@ -76,7 +76,7 @@ export function RfqFilesCard({ rfq, files, canEdit, canAssess, fullName, onReloa
         {canUpload && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <select value={kind} onChange={e => setKind(e.target.value)} style={{ ...inp, width: 'auto', fontSize: 12 }}>
-              {kinds.map(k => <option key={k} value={k}>{fileKindMeta(k).icon} {fileKindMeta(k).label}</option>)}
+              {kinds.map(k => <option key={k} value={k}>{fileKindMeta(k).label}</option>)}
             </select>
             <FilePickBase baseStyle={ghost} onFile={upload} disabled={busy} accept={`${ATTACH_ACCEPT},.zip,.step,.stp,.igs,.iges,.dwg,.dxf,.x_t`} label={tr("แนบไฟล์ (≤ 20MB)")} />
           </div>

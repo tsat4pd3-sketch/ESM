@@ -100,7 +100,7 @@ export default function DieStatusBoard({
       die_status: key || null,
       status_updated_at: new Date().toISOString(), status_updated_by_name: fullName || null,
     });
-    toast.success(`${dieStatusMeta(key || null).icon} ${tr("อัพเดทสถานะแล้ว")}`);
+    toast.success(`${tr("อัพเดทสถานะแล้ว")}`);
   };
   const editNote = async (d) => {
     const v = prompt('หมายเหตุสถานะ (เช่น ซ่อมคมตัด OP20 / ส่งบริษัท xxx)', d.ext?.status_note || '');
@@ -156,10 +156,10 @@ export default function DieStatusBoard({
             color: counts.mo ? '#ef4444' : 'var(--text)', border: counts.mo ? 'rgba(239,68,68,0.5)' : 'var(--border)',
             active: fStatus === 'mo', onClick: () => setFStatus(v => v === 'mo' ? '' : 'mo'),
           })}
-          {DIE_STATUSES.map(s => chip(`${s.icon} ${tr(s.label)}`, counts.per[s.key] || 0, {
+          {DIE_STATUSES.map(s => chip(`${tr(s.label)}`, counts.per[s.key] || 0, {
             color: s.color, active: fStatus === s.key, onClick: () => setFStatus(v => v === s.key ? '' : s.key),
           }))}
-          {chip(`${DIE_STATUS_UNSET.icon} ${tr("ยังไม่ระบุ")}`, counts.unset, {
+          {chip(`${tr("ยังไม่ระบุ")}`, counts.unset, {
             color: counts.unset ? '#f59e0b' : 'var(--text)', border: counts.unset ? 'rgba(245,158,11,0.5)' : 'var(--border)',
             active: fStatus === 'unset', onClick: () => setFStatus(v => v === 'unset' ? '' : 'unset'),
           })}
@@ -203,7 +203,7 @@ export default function DieStatusBoard({
                           onChange={ev => changeStatus(d, ev.target.value)}
                           style={{ ...inp, width: '100%', padding: '5px 7px', fontSize: 12, borderColor: meta.color, color: meta.color, fontWeight: 700 }}>
                           <option value="">{tr('❔ ยังไม่ระบุสถานะ')}</option>
-                          {DIE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.icon} {tr(s.label)}</option>)}
+                          {DIE_STATUSES.map(s => <option key={s.key} value={s.key}>{tr(s.label)}</option>)}
                         </select>
                       ) : (
                         <span style={{

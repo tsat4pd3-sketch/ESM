@@ -628,7 +628,7 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
             <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น ชั้นวาง A (ห้องอะไหล่ JIG)')} style={inp} /></div>
           <div><label style={lbl}>{tr('ทีมที่ดูแล')}</label>
             <select value={team} onChange={e => setTeam(e.target.value)} style={inp}>
-              {teams.map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+              {teams.map(t => <option key={t.key} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
             </select></div>
           <div><label style={lbl}>{tr('หน่วยงานเจ้าของ')}</label>
             <select value={sectionKeyOf(section)} onChange={e => setSection(e.target.value)} style={inp}>

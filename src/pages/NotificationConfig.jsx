@@ -414,7 +414,7 @@ export default function NotificationConfig() {
             <select value={room.team ?? ''} onChange={e => patchRoom(room.id, 'team', e.target.value || null)} title={tr('ห้องของทีมช่างซ่อมไหน (ใบแจ้งซ่อม MO จะเข้าห้องของทีมตามหน่วยงาน)')} style={{ ...inputStyle, width: 150, flex: '0 0 auto' }}>
               <option value="">{tr(ALL.team)}</option>
               {/* 2026-09-07: วนทีมจาก mtn_teams (pmTeamsSync — data-driven) · ค่าที่เก็บ = key เสมอ */}
-              {pmTeamsSync().map(t => <option key={t.key} value={t.key}>{tr('ทีม')} {t.icon ? `${t.icon} ` : ''}{deptNameOf(t.key)}</option>)}
+              {pmTeamsSync().map(t => <option key={t.key} value={t.key}>{tr('ทีม')} {t.icon ? `` : ''}{deptNameOf(t.key)}</option>)}
             </select>
             <button type="button" className="pg-btn sm primary" onClick={() => saveRoom(room)} disabled={busy === room.id}>{tr('บันทึก')}</button>
             <button type="button" className="pg-btn sm" onClick={() => testRoom(room)} disabled={busy === `test-${room.id}`}>{tr('ทดสอบ')}</button>
@@ -502,7 +502,7 @@ export default function NotificationConfig() {
                               background: on ? 'var(--bg2)' : 'transparent', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                               color: on ? 'var(--text)' : 'var(--muted)', borderRadius: 'var(--r-md)', padding: '3px 9px', userSelect: 'none' }}>
                             <input type="checkbox" checked={on} onChange={() => toggleRuleRole(rule, r.value)} style={{ flexShrink: 0 }} />
-                            {r.icon ? `${r.icon} ` : ''}{tr(r.label)}
+                            {r.icon ? `` : ''}{tr(r.label)}
                           </label>
                         )
                       })}

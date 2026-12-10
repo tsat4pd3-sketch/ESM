@@ -35,7 +35,7 @@ export function procDisplay(key) {
   if (!key) return tr('❔ ยังไม่กำหนดกระบวนการ');
   if (key === 'common') return 'ทุกกระบวนการ';
   const p = processTypesSync().find(x => x.key === key);
-  return p ? `${p.icon || ''} ${p.label}`.trim() : key;
+  return p ? `${p.label}`.trim() : key;
 }
 
 export function procColor(key, fallback = '#6b7280') {

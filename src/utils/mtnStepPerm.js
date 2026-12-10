@@ -326,7 +326,7 @@ export const stepLabel = (step, { withWho = true, mtnForm = false, toolTeam = fa
   if (Number(step) === 1) return `แจ้งซ่อม (ขั้น 1${withWho ? ' · ผู้แจ้ง' : ''})`;
   const m = stepMeta(step, { mtnForm, toolTeam });
   if (!m) return `ขั้น ${step}`;
-  return `${m.icon} ${m.title} (ขั้น ${step}${withWho ? ` · ${m.whoShort}` : ''})`;
+  return `${m.title} (ขั้น ${step}${withWho ? ` · ${m.whoShort}` : ''})`;
 };
 
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');

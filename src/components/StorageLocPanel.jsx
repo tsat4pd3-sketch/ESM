@@ -410,7 +410,7 @@ function LocForm({ init, isNew, onSave, onClose, rows, lines, noLineMap, role, l
             <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('ชนิดพื้นที่')}</label>
             <select style={inputSt} value={f.kind || ''} onChange={e => setF(v => ({ ...v, kind: e.target.value }))}>
               <option value="">{tr('— ยังไม่ระบุ —')}</option>
-              {Object.entries(SLOC_KINDS).map(([k, m]) => <option key={k} value={k}>{m.icon} {tr(m.label)}</option>)}
+              {Object.entries(SLOC_KINDS).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
             </select>
             {/* 💡 ระบบเสนอจากตัวอักษรนำหน้า **คนกดยืนยันเอง** ไม่เติมให้อัตโนมัติ */}
             {guess && guess !== f.kind && (

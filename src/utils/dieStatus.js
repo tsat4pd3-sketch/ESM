@@ -87,7 +87,7 @@ export function dieMarkerState(die, moMap) {
     };
   }
   const st = dieStatusMeta(die.ext?.die_status);
-  return { color: st.color, blink: false, label: `${st.icon} ${st.label}`, mos: [] };
+  return { color: st.color, blink: false, label: `${st.label}`, mos: [] };
 }
 
 /**

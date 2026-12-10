@@ -35,7 +35,7 @@ import { tr } from '../utils/i18n';
 
 const INDENT = '  ';   // en-space ×2 ต่อชั้น — `<option>` ไม่เคารพ CSS padding ในทุกเบราว์เซอร์
 
-function optionLabel(o, { withIcon = true } = {}) {
+function optionLabel(o, { withIcon = false } = {}) {   // 10/12 ไม่ใส่ emoji หน้าตัวเลือก (UI §6.36)
   const m = SCOPE_KIND_META[o.kind] || {};
   const icon = o.icon || m.icon || '';
   /* 🔗 `refShared` (06/10) = หน่วยนี้ **ใช้ไลน์ร่วมกับหน่วยอื่น** (ผังกับทะเบียนไลน์เป็น 2 แกน ไม่ได้ 1:1)
@@ -212,7 +212,7 @@ export default function OrgScopePicker({
     /* โหมดค้นหา: ช่องเดียวแต่แยก "กลุ่ม" ชัด + พิมพ์รหัส cc แล้วเจอหน่วยงานเจ้าของรหัส */
     const orgRows = [...(ghost ? [ghost] : []), ...opts].map(o => ({
       id: o.key,
-      label: o.kind === 'plant' ? `${SCOPE_KIND_META.plant.icon} ${plantLabel}` : optionLabel(o),
+      label: o.kind === 'plant' ? `${plantLabel}` : optionLabel(o),
       sub: o.kind === 'plant' || o.kind === 'division' ? '' : [
         index.pathOf(o.kind, o.value).join(' › ') || (SCOPE_KIND_META[o.kind]?.label || ''),
         o.cost_center ? `${o.cost_center}` : (o.cc_multi ? `${o.cc_multi} รหัส` : ''),
@@ -250,7 +250,7 @@ export default function OrgScopePicker({
     if (o.kind === 'plant') { flush(); groups.push({ label: null, items: [o] }); return; }
     if (o.kind === 'ccgroup') { flush(); cur = { label: `${o.label}`, items: [] }; return; }
     if (o.kind === 'cost_center') { if (!cur) cur = { label: null, items: [] }; cur.items.push(o); return; }   // แถวรหัสอยู่ใต้หัวกลุ่มของมัน (parentKey เป็น plant แต่ห้ามแตกกลุ่ม)
-    if (o.kind === 'division') { flush(); cur = { label: `${o.icon || ''} ${o.label}`, items: [], div: o }; return; }
+    if (o.kind === 'division') { flush(); cur = { label: `${o.label}`, items: [], div: o }; return; }
     if (o.parentKey === 'plant') { flush(); cur = { label: null, items: [o] }; return; }
     if (!cur) cur = { label: null, items: [] };
     cur.items.push(o);
@@ -266,7 +266,7 @@ export default function OrgScopePicker({
   };
   const render = (o) => (
     <option key={o.key} value={o.key} disabled={!canPick(o)}>
-      {o.kind === 'plant' ? `${SCOPE_KIND_META.plant.icon} ${plantLabel}` : o.kind === 'cost_center' ? ccLabel(o) : optionLabel(o)}
+      {o.kind === 'plant' ? `${plantLabel}` : o.kind === 'cost_center' ? ccLabel(o) : optionLabel(o)}
     </option>
   );
   return wrap(
@@ -280,7 +280,7 @@ export default function OrgScopePicker({
         ? (
           <optgroup key={i} label={tr(g.label)}>
             {g.div && (!kinds || kinds.includes('division')) && (
-              <option value={g.div.key} disabled={!canPick(g.div)}>{`${g.div.icon || ''} ${g.div.label} (${tr("ทั้งฝ่าย")})`}</option>
+              <option value={g.div.key} disabled={!canPick(g.div)}>{`${g.div.label} (${tr("ทั้งฝ่าย")})`}</option>
             )}
             {g.items.map(render)}
           </optgroup>

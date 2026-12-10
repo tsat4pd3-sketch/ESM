@@ -421,7 +421,7 @@ export default function FixtureRegistry() {
           🔴 prop ชื่อ `tab` ไม่ใช่ `activeTab` — เดิมส่งผิดชื่อ ⇒ **แท็บไม่เคยไฮไลต์เลยสักอัน**
              (PageHeader ไม่มี `activeTab` มันเลยอ่าน `tab` ได้ undefined เงียบๆ · แก้ 22/09) */}
       <PageHeader title="JIG / Fixture" icon="📐"
-        tabs={TABS.map(t => ({ key: tr(t.k), label: `${t.icon} ${tr(t.label)}` }))}
+        tabs={TABS.map(t => ({ key: tr(t.k), label: `${tr(t.label)}` }))}
         tab={tab} onTab={setTab}
       />
 
@@ -721,7 +721,7 @@ export default function FixtureRegistry() {
               <Field label={tr('ชนิดจุด')}>
                 <select value={tpl.kind} style={inp}
                         onChange={e => setTpl(t => ({ ...t, kind: e.target.value, prefix: e.target.value === 'locator_pin' ? 'L' : 'P' }))}>
-                  {kinds.map(k => <option key={k.code} value={k.code}>{k.icon} {tr(k.label)}</option>)}
+                  {kinds.map(k => <option key={k.code} value={k.code}>{tr(k.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('สร้างกี่จุด')} hint="1–60">
@@ -764,7 +764,7 @@ export default function FixtureRegistry() {
                     expected_life_cycles: p.id || p.expected_life_cycles !== '' ? p.expected_life_cycles : (k?.default_life_cycles ?? ''),
                   }));
                 }} style={inp}>
-                  {kinds.map(k => <option key={k.code} value={k.code}>{k.icon} {tr(k.label)}</option>)}
+                  {kinds.map(k => <option key={k.code} value={k.code}>{tr(k.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('คำอธิบายจุด')} hint={tr('ถ้ามี')}>

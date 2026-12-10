@@ -272,7 +272,7 @@ export default function WorldFactoryMap({
                 {hover.kind === 'country' ? `${o.meta.flag} ${o.meta.name}` : `${o.flag} ${o.code}`}
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 5 }}>
-                {hover.kind === 'country' ? `${o.list.length} ${tr("โรงงาน")}` : `${o.groupMeta?.icon} ${o.groupMeta?.short} · ${o.region}`}
+                {hover.kind === 'country' ? `${o.list.length} ${tr("โรงงาน")}` : `${o.groupMeta?.short} · ${o.region}`}
               </div>
               {[['OEE', o.oee == null ? '—' : o.oee + '%', col],
               [tr("ผลิต/เป้า"), `${fmt(o.actual)}/${fmt(o.target)}`, 'var(--text)'],
@@ -301,7 +301,7 @@ export default function WorldFactoryMap({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
         <span><b>{tr('ขนาดวง')}</b> = {tr("ยอดผลิตของวันนั้น")}</span>
         <span><b>{tr('สี:')}</b> <b style={{ color: 'var(--green)' }}>●</b> {tr('ตามเป้า')} <b style={{ color: 'var(--amber)' }}>●</b> {tr('เฝ้าระวัง')} <b style={{ color: 'var(--red)' }}>●</b> {tr('ต้องแก้')}</span>
-        {!!groups.length && <span><b>{tr('ไอคอนในหมุด:')}</b> {groups.map(g => `${g.icon} ${g.short}`).join(' · ')}</span>}
+        {!!groups.length && <span><b>{tr('ไอคอนในหมุด:')}</b> {groups.map(g => `${g.short}`).join(' · ')}</span>}
         <span>★ = {tr("บริษัทเรา (ข้อมูลจริง")})</span>
         <span>{tr("คลิกประเทศ = ซูมเข้า · คลิกหมุด = เลือกทางเข้า")}</span>
       </div>

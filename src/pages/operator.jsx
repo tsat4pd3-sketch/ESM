@@ -1637,7 +1637,7 @@ export default function Operator() {
                   <label style={labelSt}>{tr('ประเภทสกิล')}</label>
                   <select value={newSkill.category} onChange={e => setNewSkill({ ...newSkill, category: e.target.value })}>
                     {Object.entries(CAT_META).map(([k, m]) => (
-                      <option key={k} value={k}>{m.icon} {tr(m.label)}</option>
+                      <option key={k} value={k}>{tr(m.label)}</option>
                     ))}
                   </select>
                 </div>
@@ -1647,7 +1647,7 @@ export default function Operator() {
                   <select value={newSkill.scope_division}
                     onChange={e => setNewSkill({ ...newSkill, scope_division: e.target.value, scope_section: '' })}>
                     <option value="">{tr('— ทุกฝ่าย (สกิลกลาง) —')}</option>
-                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{d.icon} {tr(d.label)}</option>)}
+                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
                   </select>
                 </div>
                 <div>
@@ -1720,7 +1720,7 @@ export default function Operator() {
                       <select value={editingSkill.category || 'hard_skill'}
                         onChange={e => setEditingSkill({ ...editingSkill, category: e.target.value })}>
                         {Object.entries(SKILL_CAT_META_FULL).map(([k, m]) => (
-                          <option key={k} value={k}>{m.icon} {tr(m.label)}</option>
+                          <option key={k} value={k}>{tr(m.label)}</option>
                         ))}
                       </select>
                     </div>
@@ -1729,7 +1729,7 @@ export default function Operator() {
                       <select value={editingSkill.scope_division || ''}
                         onChange={e => setEditingSkill({ ...editingSkill, scope_division: e.target.value, scope_section: '' })}>
                         <option value="">{tr('— ทุกฝ่าย (สกิลกลาง) —')}</option>
-                        {divisionsSync().map(d => <option key={d.code} value={d.code}>{d.icon} {tr(d.label)}</option>)}
+                        {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
                       </select>
                     </div>
                     <div>
@@ -2175,7 +2175,7 @@ export default function Operator() {
                   onChange={e => setEditingEmp({ ...editingEmp, mtn_team: e.target.value || null })}>
                   <option value="">{tr('— ไม่ใช่ช่าง —')}</option>
                   {(mtnTeamRows.length ? mtnTeamRows : DEFAULT_TEAMS).map(t => (
-                    <option key={t.key} value={t.key}>{t.icon ? `${t.icon} ` : ''}{t.dept_name || tr(t.label) || t.key}</option>
+                    <option key={t.key} value={t.key}>{t.icon ? `` : ''}{t.dept_name || tr(t.label) || t.key}</option>
                   ))}
                 </select>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>

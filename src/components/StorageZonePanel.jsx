@@ -305,7 +305,7 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
           </label>
           <label style={lbl}>{tr('ชนิดโซน')}
             <select value={kind} onChange={e => setKind(e.target.value)}>
-              {ZONE_KINDS.map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}</option>)}
+              {ZONE_KINDS.map(k => <option key={k.key} value={k.key}>{tr(k.label)}</option>)}
             </select>
           </label>
           <label style={lbl}>{tr("ความจุ (จำนวนภาชนะ/กล่อง) — เว้นว่าง = ไม่รู้")}

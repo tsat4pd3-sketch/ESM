@@ -155,7 +155,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
                 fill={z.color} fillOpacity="0.12" stroke={z.color} strokeWidth="2.5" strokeDasharray="12 8" />
               <text x={x + 4} y={y - 10} fill={z.color} fontSize="20" fontWeight="800">{z.icon} {z.name}</text>
               <text x={x + 4 + (z.name.length * 11) + 40} y={y - 10} fill="#9fb0c0" fontSize="14" fontWeight="600">
-                {z.companies.length} {tr('บริษัท · OEE')} {z.oee == null ? '—' : z.oee + '%'} · {mixOf(z).map(m => `${m.g.icon}${m.n}`).join(' ')}
+                {z.companies.length} {tr('บริษัท · OEE')} {z.oee == null ? '—' : z.oee + '%'} · {mixOf(z).map(m => `${m.n}`).join(' ')}
               </text>
             </g>
           ))}
@@ -220,7 +220,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
       {/* legend — สีหมุด = สถานะ · ไอคอนในหมุด = กลุ่มธุรกิจ (2 มิติในหมุดเดียว) */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
         <span><b>{tr('สี:')}</b> <b style={{ color: 'var(--green)' }}>●</b> {tr('ตามเป้า')} <b style={{ color: 'var(--amber)' }}>●</b> {tr('เฝ้าระวัง')} <b style={{ color: 'var(--red)' }}>●</b> {tr('ต้องแก้')}</span>
-        <span><b>{tr('ไอคอน:')}</b> {groups.map(g => `${g.icon} ${g.short}`).join(' · ')}</span>
+        <span><b>{tr('ไอคอน:')}</b> {groups.map(g => `${g.short}`).join(' · ')}</span>
         <span>★ = {tr("บริษัทเรา (ข้อมูลจริง")})</span>
         <span>{tr("คลิกหมุด = ดูรายไลน์ · คลิกกรอบโซน = ดูบริษัทในโซน")}</span>
       </div>

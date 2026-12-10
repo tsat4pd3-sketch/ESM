@@ -95,7 +95,7 @@ export default function Transport() {
   }, []);
 
   const vehMap = useMemo(() => { const m = {}; vehicles.forEach(v => { m[v.code] = v; }); return m; }, [vehicles]);
-  const vehLabel = (code) => vehMap[code] ? `${vehMap[code].icon} ${vehMap[code].name}` : code;
+  const vehLabel = (code) => vehMap[code] ? `${vehMap[code].name}` : code;
   const carrierMap = useMemo(() => { const m = {}; carriers.forEach(c => { m[c.id] = c; }); return m; }, [carriers]);
   const assignMap = useMemo(() => { const m = {}; assigns.forEach(a => { m[a.round_id] = a; }); return m; }, [assigns]);
   const confirmedSet = useMemo(() => { const s = new Set(); deliveries.forEach(d => s.add(`${d.line_name}|${d.shift}|${d.round_no}`)); return s; }, [deliveries]);
@@ -542,7 +542,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13 }}><Icon glyph="🚗" size="1em" /></span>
                   <select value={vehCode} onChange={e => setVehCode(e.target.value)} style={{ flex: '1 1 110px', padding: '5px 7px', borderRadius: 'var(--ctl-r)', fontSize: 12, background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)' }}>
-                    {vehicles.map(v => <option key={v.code} value={v.code}>{v.icon} {v.name}</option>)}
+                    {vehicles.map(v => <option key={v.code} value={v.code}>{v.name}</option>)}
                   </select>
                   {canManage ? (
                     <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 4 }}>

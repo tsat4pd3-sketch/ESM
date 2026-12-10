@@ -151,7 +151,7 @@ export default function MoStalePanel({
               <span style={lbl}>{tr('ค้างที่ขั้น:')}</span>
               {byStage.filter(s => s.stale > 0).map(s => (
                 <Chip key={s.key} tone={staleTone(s.hard > 0 ? hardDays : days)}
-                  label={`${s.icon} ${s.title}`} sub={`${s.stale} ${tr("ใบ")}`}
+                  label={`${s.title}`} sub={`${s.stale} ${tr("ใบ")}`}
                   onClick={s.stage && onStage ? () => onStage(s.stage) : undefined}
                   title={[`${tr("ค้างเกิน")} ${days} ${tr("วัน")} ${s.stale} ${tr("ใบ (จากทั้งขั้น")} ${s.n} ${tr("ใบ)")}`,
                     s.hard > 0 && `${tr("เกิน")} ${hardDays} ${tr("วัน")} ${s.hard} ${tr("ใบ")}`,
@@ -185,7 +185,7 @@ export default function MoStalePanel({
                 <span style={lbl}>{tr('รอใครลงมือ:')}</span>
                 {chase.sides.map(s2 => (
                   <Chip key={s2.side} tone={s2.tone}
-                    label={`${s2.meta.icon} ${s2.meta.label}`}
+                    label={`${s2.meta.label}`}
                     sub={`${s2.n} ${tr("ใบ")}`}
                     onClick={() => setSide(side === s2.side ? '' : s2.side)}
                     title={[s2.meta.hint,

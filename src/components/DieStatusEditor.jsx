@@ -61,7 +61,7 @@ export default function DieStatusEditor({ die, canEdit, fullName, ready, onSaved
     <div style={{ display: 'grid', gap: 6 }}>
       <select value={status} onChange={e => setStatus(e.target.value)} style={{ ...inp, borderColor: dieStatusMeta(status || null).color }}>
         <option value="">{tr('❔ ยังไม่ระบุสถานะ')}</option>
-        {DIE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.icon} {tr(s.label)}</option>)}
+        {DIE_STATUSES.map(s => <option key={s.key} value={s.key}>{tr(s.label)}</option>)}
       </select>
       {!compact && (
         <div style={{ fontSize: 11, color: 'var(--muted)' }}>{dieStatusMeta(status || null).desc}</div>

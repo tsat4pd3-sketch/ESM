@@ -307,7 +307,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       <FilterBar>
         <select value={fTeam} onChange={e => setFTeam(e.target.value)}>
           <option value="">{tr(ALL.team)}</option>
-          {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+          {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
         </select>
         <select value={fSection} onChange={e => setFSection(e.target.value)}
           title={tr('คลังของหน่วยงานไหน — เลือกแล้วยังเห็นของกลางของทีมด้วยเสมอ')}>
@@ -317,7 +317,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         </select>
         <select value={fCat} onChange={e => setFCat(e.target.value)}>
           <option value="">{tr(ALL.category)}</option>
-          {teamCats.map((c, i) => <option key={`${c.key}-${i}`} value={c.key}>{c.icon || ''} {tr(c.label)}</option>)}
+          {teamCats.map((c, i) => <option key={`${c.key}-${i}`} value={c.key}>{tr(c.label)}</option>)}
         </select>
         <select value={fRank} onChange={e => setFRank(e.target.value)}>
           <option value="">{tr(ALL.rank)}</option>
@@ -737,7 +737,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               <Field label={tr('Part no. (ผู้ผลิต)')}><input value={f.part_no} onChange={e => set('part_no', e.target.value)} style={inp} /></Field>
               <Field label={tr('ทีมที่ดูแลคลัง')} required>
                 <select value={f.team} onChange={e => set('team', e.target.value)} style={inp}>
-                  {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+                  {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('หน่วยงานเจ้าของ')} hint={tr('ใครดูแล/เก็บที่ไหน — เว้นว่าง = ของกลางของทีม ทุกหน่วยงานใช้ร่วม')}>
@@ -766,7 +766,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               <Field label={tr('หมวดอะไหล่')}>
                 <select value={f.category} onChange={e => set('category', e.target.value)} style={inp}>
                   <option value="">{tr('— ไม่ระบุ —')}</option>
-                  {cats.map(c => <option key={c.key} value={c.key}>{c.icon || ''} {c.key} · {tr(c.label)}</option>)}
+                  {cats.map(c => <option key={c.key} value={c.key}>{c.key} · {tr(c.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('ตำแหน่งชั้นวาง')} hint={tr('เลือกช่องจากผังชั้นวาง (แท็บ ผังคลัง) — รหัสตรงกันทั้งคลัง หาของเจอเร็ว')}>
@@ -1350,7 +1350,7 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
               <select value={c.team || ''} onChange={e => upd(c.key, { team: e.target.value || null })}
                 title={tr('ทีมที่ใช้หมวดนี้')} style={{ ...inp, width: 165, flex: '0 0 auto' }}>
                 <option value="">{tr('ใช้ร่วมทุกทีม')}</option>
-                {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+                {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
               </select>
               <DeleteButton onClick={async () => await askConfirm(`${tr("ซ่อนหมวด")} ${c.key}?`) && upd(c.key, { is_active: false })} title={tr('ลบ')} />
             </div>

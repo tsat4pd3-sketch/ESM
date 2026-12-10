@@ -123,7 +123,7 @@ export function DefectTypeSetup({ role }) {
       {items.length === 0 && <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีประเภทงานเสีย')}</div>}
 
       {[
-        ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.icon || ''} ${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
+        ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
         { key: 'common',          label: tr("Common (ทุกกระบวนการ)"), color: 'var(--muted)' },
         { key: null,              label: tr("ยังไม่กำหนดกระบวนการ"),   color: 'var(--muted)' },
       ].map(pg => {
@@ -173,7 +173,7 @@ export function DefectTypeSetup({ role }) {
               <Field label={tr('กระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
                   <option value="">{tr('ยังไม่กำหนด (แสดงทุกไลน์)')}</option>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                   <option value="common">{tr('Common (ทุกกระบวนการ)')}</option>
                 </select>
               </Field>
@@ -570,7 +570,7 @@ function BreakPolicySetup({ role }) {
               <Field label={tr('ใช้กับกระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
                   <option value="common">{tr('ทุกกระบวนการ')}</option>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label} ${tr("เท่านั้น")}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label} ${tr("เท่านั้น")}`.trim()}</option>)}
                 </select>
               </Field>
               <Field label={tr('ลำดับ')}>
@@ -653,7 +653,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
   const canEdit = can('daily_report', 'setup', role);
 
   const processGroups = [
-    ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.icon || ''} ${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
+    ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
     { key: 'common',          label: 'Common (ทุกประเภท)', color: 'var(--muted)' },
   ];
 
@@ -786,7 +786,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
               <Field label={tr('ชื่ออังกฤษ')}><input value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} style={inputStyle} /></Field>
               <Field label={tr('กระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                   <option value="common">{tr('Common (ทุกกระบวนการ)')}</option>
                 </select>
               </Field>
@@ -815,13 +815,13 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
               <Field label={tr('6 Big Losses (TPM) — สำหรับวิเคราะห์ ไม่กระทบ OEE')}>
                 <select value={form.six_big_loss} onChange={e => setForm(f => ({ ...f, six_big_loss: e.target.value }))} style={inputStyle}>
                   <option value="">{tr('— ยังไม่จัดหมวด —')}</option>
-                  {SIX_BIG_LOSSES.map(l => <option key={l.key} value={l.key}>{l.icon} {tr(l.label)} {tr('(กระทบ')} {l.oee})</option>)}
+                  {SIX_BIG_LOSSES.map(l => <option key={l.key} value={l.key}>{tr(l.label)} {tr('(กระทบ')} {l.oee})</option>)}
                 </select>
               </Field>
               <Field label={tr('8 Wastes (Lean) — สำหรับวิเคราะห์ ไม่กระทบ OEE')}>
                 <select value={form.waste_type} onChange={e => setForm(f => ({ ...f, waste_type: e.target.value }))} style={inputStyle}>
                   <option value="">{tr('— ยังไม่จัดหมวด —')}</option>
-                  {EIGHT_WASTES.map(w => <option key={w.key} value={w.key}>{w.icon} {tr(w.label)}</option>)}
+                  {EIGHT_WASTES.map(w => <option key={w.key} value={w.key}>{tr(w.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('เกิดกับเครื่องประเภทไหน (กรองช่องเลือกเครื่องตอนลง Downtime · ไม่ติ๊ก = ทุกเครื่อง)')}>

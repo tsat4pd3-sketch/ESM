@@ -1284,7 +1284,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                             const meta = slocKindMeta(reg?.kind);
                             // รหัสที่ยังไม่ลงทะเบียน = ส้ม + ⚠ (ห้ามแสดงเหมือนรหัสปกติ อาจพิมพ์ผิด)
                             return (
-                              <span title={reg ? `${meta.icon} ${reg.name}` : tr("ยังไม่อยู่ในทะเบียนรหัสคลัง")}
+                              <span title={reg ? `${reg.name}` : tr("ยังไม่อยู่ในทะเบียนรหัสคลัง")}
                                 style={{ fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-md)', whiteSpace: 'nowrap',
                                   background: reg ? `${tint(meta.color, 'dim')}` : 'var(--amber-dim)',
                                   color: reg ? meta.color : 'var(--amber)' }}>

@@ -437,7 +437,7 @@ export default function GroupOverview() {
               cursor: onPick ? 'pointer' : 'default',
             }}>
               <span style={{ fontSize: 12, color: 'var(--muted)', width: 18 }}>#{i + 1}</span>
-              <span>{it.icon || it.flag}</span>
+              <span>{it.icon ? <Icon glyph={it.icon} size="1em" /> : it.flag}</span>
               <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.code || tr(it.name)}</span>
               {/* ป้ายจริง/จำลอง ใช้กับ "บริษัท" เท่านั้น — โซน/กลุ่มธุรกิจเป็นก้อนรวม (มีทั้งของจริงและจำลอง) */}
               {it.companies
@@ -493,7 +493,7 @@ export default function GroupOverview() {
           <span style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
             {crumbBtn(`${ORG.code}`, () => setSel(s => ({ axis: s.axis, node: null, comp: null })), !bizNode)}
             {bizNode && <><span style={{ color: 'var(--muted)' }}>›</span>
-              {crumbBtn(`${bizNode.icon} ${tr(bizNode.name)}`, () => setSel(s => ({ ...s, comp: null })), !compNode)}</>}
+              {crumbBtn(`${tr(bizNode.name)}`, () => setSel(s => ({ ...s, comp: null })), !compNode)}</>}
             {compNode && <><span style={{ color: 'var(--muted)' }}>›</span>
               {crumbBtn(`${compNode.flag} ${compNode.code}`, () => { }, true)}</>}
           </span>
@@ -672,7 +672,7 @@ export default function GroupOverview() {
                           border: `1px ${c.real ? 'solid var(--green)' : 'dashed var(--border2)'}`,
                           color: 'var(--text)',
                         }}>
-                          {sel.axis === 'map' ? c.groupMeta.icon : c.flag} {c.code}
+                          {sel.axis === 'map' ? <Icon glyph={c.groupMeta.icon} size="1em" /> : c.flag} {c.code}
                           <span style={{ color: oeeCol(c.oee), marginLeft: 5 }}>{c.oee == null ? '—' : c.oee}</span>
                         </button>
                       ))}
@@ -730,7 +730,7 @@ export default function GroupOverview() {
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 16, fontWeight: 800 }}>{c.code}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {sel.axis === 'map' ? `${c.groupMeta.icon} ${c.groupMeta.short} · ` : ''}{c.region}
+                          {sel.axis === 'map' ? `${c.groupMeta.short} · ` : ''}{c.region}
                         </div>
                       </div>
                       {c.real

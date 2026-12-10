@@ -1661,7 +1661,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     zs.forEach(z => {
       const fill = zoneFill(z, stock, pkgOf, stdOf);
       out[String(z.name || '').trim().toLowerCase()] = {
-        ...z, fill, cat: zoneHealth(fill), text: `${zoneKindMeta(z.kind).icon} ${zoneHealthText(fill)}`, nameMap,
+        ...z, fill, cat: zoneHealth(fill), text: `${zoneHealthText(fill)}`, nameMap,
       };
     });
     setStoreZones(out);
@@ -3308,7 +3308,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       <div style={{ fontSize: 11, fontWeight: 800, color: 'rgba(255,255,255,0.72)', letterSpacing: 0.3,
                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textTransform: 'uppercase', lineHeight: 1.25 }}>
                         {st.dtActive && <span className="dt-alarm-icon" style={{ color: 'var(--red)' }}>🔴 </span>}
-                        {st.isFac ? (st.storeZone ? `${zoneKindMeta(st.storeZone.kind).icon} ` : st.die ? <><Icon glyph="🔨" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>) : ''}{r.line_name}
+                        {st.isFac ? (st.storeZone ? `` : st.die ? <><Icon glyph="🔨" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>) : ''}{r.line_name}
                       </div>
                       {/* ⚡ มีมิเตอร์สด = ค่าสดเป็นตัวเลขหลัก (user 09/11) · ยอดเดือนย้ายไปแถวล่าง · แถวเท่าเดิม (KPI_H) */}
                       {st.day ? (<>
@@ -3381,7 +3381,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                     <div style={{ fontSize: 'clamp(11px,1vw,14px)', fontWeight: 800, color: '#fff', letterSpacing: 0.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3 }}>
                       {st.dtActive && metric !== 'breakdown' && <span className="dt-alarm-icon" style={{ color: 'var(--red)' }}>🔴 </span>}
                       {parent && <span title={`${tr("ไลน์ย่อยของ")} ${parent}`} style={{ color: 'rgba(255,255,255,0.5)', fontWeight: 700, marginRight: 2 }}>↳</span>}
-                      {st.isFac && (st.storeZone ? `${zoneKindMeta(st.storeZone.kind).icon} ` : st.die ? <><Icon glyph="🔨" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>)}{r.line_name}
+                      {st.isFac && (st.storeZone ? `` : st.die ? <><Icon glyph="🔨" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>)}{r.line_name}
                     </div>
                     {txt && <div style={{ fontSize: 'clamp(11px,0.9vw,12.5px)',   /* min ≥ 11px (ด่าน font-min-11) */ fontWeight: 800, color: meta.color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25, opacity: 0.95 }}>{txt}</div>}
                   </div>
@@ -4521,7 +4521,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 {newZoneType === 'store' && (
                   <>
                     <select value={newZoneKind} onChange={e => setNewZoneKind(e.target.value)} style={{ width: '100%', padding: '8px 12px', borderRadius: 'var(--ctl-r)', fontSize: 13 }}>
-                      {ZONE_KINDS.map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}</option>)}
+                      {ZONE_KINDS.map(k => <option key={k.key} value={k.key}>{tr(k.label)}</option>)}
                     </select>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ระบบจะสร้างทะเบียนโซนคลังให้เลย — ผูก MAT/ความจุต่อที่ /line-stock แท็บ โซนคลัง')}</div>
                   </>

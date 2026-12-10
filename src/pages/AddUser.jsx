@@ -63,7 +63,7 @@ const isMtnTeamRole = (r) => MTN_TEAM_ROLES.includes(r);
 // ชื่อ/สี/คำอธิบายชุดสิทธิ์ อ่านจาก src/utils/roleMeta.js ที่เดียว (ห้ามนิยามซ้ำในหน้า)
 // desc = "ลักษณะ/ขอบเขตอำนาจ" ของ role เท่านั้น — ห้ามพิมพ์รายชื่อโมดูล/หน้า
 // เพราะหน้าเข้าได้จริงเป็น data-driven จาก role_permissions (แสดงอัตโนมัติผ่าน accessSummaryForRole)
-const ROLES = ROLE_OPTIONS.map(r => ({ ...r, label: `${r.icon} ${r.label} (${r.en})` }));
+const ROLES = ROLE_OPTIONS.map(r => ({ ...r, label: `${r.label} (${r.en})` }));
 // จัดกลุ่ม role ตามแกน (ระดับสิทธิ์ / หน่วยงาน / อุปกรณ์) — ทำให้เห็นชัดว่า role ไม่ใช่ "ตำแหน่งงาน"
 //   เคสจริงที่เคยสับสน: "ส่วนวิศวกรรม" เป็นหน่วยงาน ไม่ใช่ตำแหน่งวิศวกร (วิศวกรแผนกช่างใช้ role ซ่อมบำรุง)
 const ROLE_GROUPS = groupRolesByAxis(ROLES);
@@ -1322,7 +1322,7 @@ export default function AddUser() {
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8, padding: '8px 12px',
             borderRadius: 'var(--r-md)', border: '1px solid var(--red-line)', background: 'var(--red-dim)', fontSize: 12.5 }}>
             <b>{tr('ตารางกรองเฉพาะ:')}</b>
-            <span>{def ? `${def.icon} ${def.what}` : tr("🔴 ทุกบัญชีที่ต้องแก้")}</span>
+            <span>{def ? `${def.what}` : tr("🔴 ทุกบัญชีที่ต้องแก้")}</span>
             <span style={{ color: left ? 'var(--red)' : 'var(--green)', fontWeight: 700 }}>
               {left ? `${tr("เหลือ")} ${left} ${tr("บัญชี")}` : tr("✓ เคลียร์ครบแล้ว")}
             </span>
@@ -2275,7 +2275,7 @@ export default function AddUser() {
                           <input type="checkbox" checked={checked}
                             onChange={() => setF('mtnTeams', checked ? form.mtnTeams.filter(x => teamKeyOf(x) !== t) : [...form.mtnTeams, t])}
                             style={{ margin: 0 }} />
-                          {team.icon ? `${team.icon} ` : ''}{deptNameOf(t)}
+                          {team.icon ? `` : ''}{deptNameOf(t)}
                         </label>
                       );
                     })}

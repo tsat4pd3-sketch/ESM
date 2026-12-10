@@ -23,7 +23,7 @@ const EMOJI_SUGGESTIONS = ['', '', '', '', '', '', '', '', '', '', '', '']
 // ชนิดอุปกรณ์สำหรับแท็กหมวด (equip_types) — ว่าง = หมวดกลาง โชว์ทุกชนิด
 // derive จาก registry กลาง utils/equipmentKinds (QC audit 2026-08-19 — เดิมนิยามซ้ำเป็นชุดที่ 3
 // เพิ่มชนิดใหม่ที่ master แล้ว modal นี้ตกหล่น) · l ใช้ label ไทยตาม master
-const EQUIP_TYPE_OPTS = EQUIPMENT_KINDS.map(k => ({ k: k.key, l: `${k.icon} ${k.label}` }))
+const EQUIP_TYPE_OPTS = EQUIPMENT_KINDS.map(k => ({ k: k.key, l: `${k.label}` }))
 
 export default function TaxonomyManagerModal({ table, title, extraField = 'color', withEquipTypes = false, teams = null, role = null, myTeams = [], allUnits = false, onClose, onChanged }) {
   const [rows, setRows] = useState([])
@@ -176,7 +176,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
                   <select value={form.team || ''} onChange={e => setForm(f => ({ ...f, team: e.target.value }))} style={inp}>
                     {(isBoss || unscoped) && <option value="">{tr('ใช้ร่วมทุกทีม')}</option>}
                     {teams.filter(t => isBoss || unscoped || myKeys.includes(teamKeyOf(t.key)))
-                      .map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+                      .map(t => <option key={t.key} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
                   </select>
                 </div>
               )}

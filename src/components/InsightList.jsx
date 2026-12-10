@@ -28,7 +28,7 @@ export default function InsightList({ k = 1, items = [], max = INSIGHT_SHOWN, li
   const boxRef = useRef(null);
   const [clipped, setClipped] = useState(false);
   const fs = (n) => Math.max(11, Math.round(n * k));
-  const sig = items.map((x) => `${x.icon}${x.text}`).join('¦');   // 🔴 dep ต้องเป็น primitive (array ใน deps = วัดใหม่ทุกเฟรม)
+  const sig = items.map((x) => `${x.text}`).join('¦');   // 🔴 dep ต้องเป็น primitive (array ใน deps = วัดใหม่ทุกเฟรม)
 
   /* ข้อที่โชว์ถูกตัดท้ายจริงไหม — วัดของที่วาดแล้ว ไม่เดาจากความยาวตัวอักษร (ความกว้างกล่องต่างกันทุกจอ) */
   useLayoutEffect(() => {
@@ -53,7 +53,7 @@ export default function InsightList({ k = 1, items = [], max = INSIGHT_SHOWN, li
       )}
       <div ref={boxRef} style={{ display: 'grid', gap: Math.max(2, Math.round(3 * k)), alignContent: 'start', minWidth: 0 }}>
         {shown.map((l, i) => (
-          <div key={`${l.icon}${i}`} title={l.text}
+          <div key={`${i}`} title={l.text}
             style={{ display: 'flex', gap: 6, fontSize: fs(11.5), lineHeight: 1.4, minWidth: 0 }}>
             <span style={{ flexShrink: 0 }}><Icon glyph={l.icon} size="1em" /></span>
             <span data-ins-txt="1" style={{

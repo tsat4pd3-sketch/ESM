@@ -856,7 +856,7 @@ export default function PEDocs() {
             </div>
             <label style={lbl}>{tr('ชนิด')}
               <select value={procModal.kind} onChange={e => setProcModal({ ...procModal, kind: e.target.value })} style={{ marginTop: 4 }}>
-                {Object.entries(KIND_META).map(([k, m]) => <option key={k} value={k}>{m.icon} {tr(m.label)}</option>)}
+                {Object.entries(KIND_META).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
               </select>
             </label>
             {/* machine_no ไหลต่อไป part_routings (PeRoutingSuggest) → กล่อง VSM — เลือกจากทะเบียน machines (DR) แทน datalist (2026-09-07) */}
