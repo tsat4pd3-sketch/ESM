@@ -887,11 +887,11 @@ const TABLE_FIXED = {
     { id: 'sm-4', cost_center: '214103', user_id: 'x', role: 'requester', can_request: false, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
   ],
   su_bookings: [
-    { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
-    { id: 'bk-b', cost_center: '214102', month: '2026-12', status: 'approved', sap_reserv_no: '0012345678', created_by_name: 'mock ผู้จอง B', approved_at: '2026-12-04T03:00:00Z', confirmed_at: '2026-12-06T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: null, updated_at: '2026-12-06T02:00:00Z' },
-    { id: 'bk-c', cost_center: '214103', month: '2026-12', status: 'in_review', sap_reserv_no: null, created_by_name: 'mock ผู้จอง C', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-03T03:00:00Z' },
-    { id: 'bk-d', cost_center: '214104', month: '2026-12', status: 'issued', sap_reserv_no: '0012345679', created_by_name: 'mock ผู้จอง D', approved_at: '2026-12-02T03:00:00Z', confirmed_at: '2026-12-03T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: '2026-12-07T02:00:00Z', updated_at: '2026-12-07T02:00:00Z' },
-    { id: 'bk-e', cost_center: '214105', month: '2026-12', status: 'draft', sap_reserv_no: null, created_by_name: 'mock ผู้จอง E', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-01T03:00:00Z' },
+    { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by: 'u-bk-a', created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
+    { id: 'bk-b', cost_center: '214102', month: '2026-12', status: 'approved', sap_reserv_no: '0012345678', created_by: 'u-bk-b', created_by_name: 'mock ผู้จอง B', approved_at: '2026-12-04T03:00:00Z', confirmed_at: '2026-12-06T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: null, updated_at: '2026-12-06T02:00:00Z' },
+    { id: 'bk-c', cost_center: '214103', month: '2026-12', status: 'in_review', sap_reserv_no: null, created_by: 'u-bk-c', created_by_name: 'mock ผู้จอง C', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-03T03:00:00Z' },
+    { id: 'bk-d', cost_center: '214104', month: '2026-12', status: 'issued', sap_reserv_no: '0012345679', created_by: 'u-bk-d', created_by_name: 'mock ผู้จอง D', approved_at: '2026-12-02T03:00:00Z', confirmed_at: '2026-12-03T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: '2026-12-07T02:00:00Z', updated_at: '2026-12-07T02:00:00Z' },
+    { id: 'bk-e', cost_center: '214105', month: '2026-12', status: 'draft', sap_reserv_no: null, created_by: 'u-bk-e', created_by_name: 'mock ผู้จอง E', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-01T03:00:00Z' },
   ],
   su_booking_lines: (() => {
     const IT = {
