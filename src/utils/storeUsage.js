@@ -109,6 +109,24 @@ export function budgetState(total, budget) {
  * ยอด = คงเหลือต้นเดือนถัดไป (= สั่งซื้อเดือนนี้ + คงเหลือหลังเบิก) · ไม่รู้ยอด = null (ห้ามตีเป็น Short)
  */
 export const STOCK_STATUS = Object.freeze(['over', 'short', 'risk', 'wait_pr', 'normal']);
+/** 🏷️ ป้าย + โทนของสถานะสต็อก — **ที่เดียวของโมดูล** (08/12 · เดิมประกาศซ้ำ 4 ไฟล์ในหน้า)
+ *  `label` = ป้ายไทย (แปลด้วย tr() ตอนวาด) · `file` = คำในไฟล์ Stock Usage ของสโตร์ · `tone` = statusTone */
+export const STOCK_STATUS_META = Object.freeze({
+  over: { label: 'เกิน MAX', file: 'Over', tone: 'warn' },
+  short: { label: 'หมด', file: 'Short', tone: 'bad' },
+  risk: { label: 'ต่ำกว่า MIN', file: 'Risk', tone: 'bad' },
+  wait_pr: { label: 'ถึง MIN รอ PR', file: 'Wait PR', tone: 'warn' },
+  normal: { label: 'ปกติ', file: 'Normal', tone: 'good' },
+});
+/** 🏷️ ป้าย + โทนของสถานะใบ (ใบจอง `su_bookings` · ใบขอเบิก `su_requests`) — ที่เดียวของโมดูล
+ *  🔴 `approved` = ยังไม่ได้ของ ⇒ เหลือง "อนุมัติแล้ว รอจ่าย" (เดิมหน้า Edit เขียว · Dashboard เหลือง — ยุบเป็นชุดเดียว 08/12) */
+export const DOC_STATUS_META = Object.freeze({
+  draft: { label: 'ร่าง', tone: 'none' },
+  in_review: { label: 'รอเซ็น', tone: 'warn' },
+  approved: { label: 'อนุมัติแล้ว รอจ่าย', tone: 'warn' },
+  issued: { label: 'จ่ายของแล้ว', tone: 'good' },
+  rejected: { label: 'ตีกลับ', tone: 'bad' },
+});
 export function stockStatus({ onHand, max, min } = {}) {
   if (onHand === '' || onHand == null || !Number.isFinite(Number(onHand))) return null;
   const q = Number(onHand);
@@ -127,17 +145,22 @@ export function lineValue(qty, unitPrice) {
 }
 
 /* ══ 👥 สิทธิ์ราย CC จาก su_members (06/12) — ตรรกะต้องตรงกับ su_can_request()/su_can_minmax() ฝั่ง DB (migration 20261206k) ══ */
+/** แถว su_members นี้เป็น "เจ้าหน้าที่ดูแล" ของ CC ไหม (บทบาทในทะเบียนสมาชิก — ไม่ใช่ role ผู้ใช้ระบบ) */
+export const isSuCcAdmin = (r) => r?.role === 'admin';
 /** สรุปสิทธิ์ของ "ฉัน" ใน CC จากแถว su_members (ฟังก์ชันล้วน — เทสได้) */
 export function memberRights(rows, uid) {
   const list = Array.isArray(rows) ? rows : [];
   const hasRequesters = list.some(r => r.role === 'requester');
   const hasAdmins = list.some(r => r.role === 'admin');
   const meAdmin = !!uid && list.some(r => r.role === 'admin' && r.user_id === uid);
-  const meListed = !!uid && list.some(r => r.user_id === uid);
+  const mine = uid ? list.filter(r => r.user_id === uid) : [];
+  /* 09/12 ผู้เบิกแยกติ๊ก เบิก/จอง (`can_request`/`can_book` · ไม่มีคอลัมน์ = true = พฤติกรรมเดิม) · เจ้าหน้าที่ดูแล (admin) = ได้ทั้งคู่ */
+  const has = (k) => mine.some(r => r.role === 'admin' || r[k] !== false);
   return {
     hasRequesters, hasAdmins, meAdmin,
-    /* ตรงกับ su_can_request(): ยังไม่ตั้งรายชื่อ = ผ่าน · ตั้งแล้ว = ต้องมีชื่อ (ผู้เบิก หรือ Admin ของ CC) */
-    canRequest: !hasRequesters || meListed,
+    /* ตรงกับ su_can_request() / su_can_book(): ยังไม่ตั้งรายชื่อผู้เบิก = ผ่าน · ตั้งแล้ว = ต้องเป็นเจ้าหน้าที่ดูแล หรือผู้เบิกที่ติ๊กสิทธิ์นั้น */
+    canRequest: !hasRequesters || has('can_request'),
+    canBook: !hasRequesters || has('can_book'),
   };
 }
 
@@ -147,4 +170,40 @@ export function canEditMinMax({ isStore, rights, legacyOk }) {
   if (rights?.meAdmin) return true;
   if (rights?.hasAdmins) return false;
   return !!legacyOk;
+}
+
+/* ══ 📋 วางรายการจาก Excel ลงใบจอง (08/12 · user: "เจ้าหน้าที่แต่ละแผนกมี Excel ก๊อปมาวางเลย" — แบบหน้า Create Reservation ของ SAP) ══
+   รับข้อความที่ก๊อปจาก Excel (คั่น Tab · แถวละ 1 รายการ) — คอลัมน์ไม่ต้องตรงตำแหน่ง:
+   หา MAT ที่อยู่ในใบ (`known`) ช่องแรกของแถว · จำนวน = ช่องตัวเลขแรก *หลัง* ช่อง MAT (ข้ามคำอธิบาย · Plnt/SLoc อยู่หลังจำนวนแบบ SAP)
+   🔴 ห้ามทิ้งเงียบ: MAT ที่ไม่อยู่ในใบ → `unknown` · จำนวนอ่านไม่ได้/ติดลบ → `bad` · MAT ซ้ำในที่วาง → รวมจำนวน + `dup`
+   · แถวไม่มีตัวเลขเลย (หัวตาราง/บรรทัดว่าง) → `skipped` (นับให้จอเขียน) */
+export const normMat = (v) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '').replace(/^0+(?=.)/, '');
+const numOf = (v) => {
+  const t = String(v ?? '').trim().replace(/,/g, '');
+  return t !== '' && /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+};
+export function parseUsagePaste(text, known) {
+  const keyOf = new Map();
+  for (const m of known || []) { const k = normMat(m); if (k && !keyOf.has(k)) keyOf.set(k, m); }
+  const qty = new Map(); const seen = new Map();
+  const unknown = []; const bad = []; const dup = new Set(); let skipped = 0;
+  const lines = String(text ?? '').replace(/\r/g, '').split('\n');
+  lines.forEach((raw, i) => {
+    const cells = raw.split('\t').map(c => c.trim());
+    const line = i + 1;
+    if (!cells.some(Boolean)) return;
+    const mi = cells.findIndex(c => c && keyOf.has(normMat(c)));
+    if (mi < 0) {
+      if (!cells.some(c => numOf(c) != null)) { skipped += 1; return; }   // หัวตาราง/ข้อความล้วน
+      unknown.push({ line, mat: cells.find(Boolean) });
+      return;
+    }
+    const mat = keyOf.get(normMat(cells[mi]));
+    const q = cells.slice(mi + 1).map(numOf).find(n => n != null);
+    if (q == null || q < 0) { bad.push({ line, mat, raw: raw.trim() }); return; }
+    if (seen.has(mat)) dup.add(mat);
+    seen.set(mat, true);
+    qty.set(mat, (qty.get(mat) || 0) + q);
+  });
+  return { qty, unknown, bad, dup: [...dup], skipped };
 }

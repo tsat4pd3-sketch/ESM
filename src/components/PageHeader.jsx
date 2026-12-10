@@ -1,13 +1,13 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { MoreMark } from './InfoMore';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NAV_ITEMS, STICKY_TAB_GROUPS, FULL_STICKY_GROUPS, STD_LAYOUT_GROUPS, inNavGroup } from '../App';
-import { useNavSubItemsStore, detailTab } from '../utils/navSubItems';
+import { useNavSubItemsStore, detailTab, setDetailBarShown } from '../utils/navSubItems';
 import { publishNavTabs } from '../utils/navTabsLive';   // 🗂️ 27/11 แท็บของทุกหน้า → ข้อย่อยในแผงเมนู   // 🗂️ Detail Bar = รายการที่หน้าประกาศตอนรัน (พื้นที่ SAP)
 import { useMergeParams } from '../utils/useTabParam';
 import { NAV_SUB_TABS } from '../utils/navSubTabs';   // 🗂️ 24/11 หน้าที่แท็บย้ายไปเป็นข้อย่อยในแผงเมนู
 import useIsMobile from '../utils/useIsMobile';
-import { HubContext } from './Page';
+import { HubContext, PageToolsContext } from './Page';
 import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
 import useLang from '../utils/useLang';   // 🌐 ชื่อหน้า/คำอธิบาย/แท็บ/breadcrumb แปลที่จุดวาด (utils/i18n.js)
 import Icon, { stripIcon } from './Icon';   // ✒️ ไอคอนเส้นแทน emoji · แท็บตัด emoji นำหน้า (UI §6.36)
@@ -102,14 +102,33 @@ function findTabSearch(root) {
   const scope = root?.parentElement;
   if (!scope) return null;
   /* `data-tool-search` (28/11 · คำสั่ง user "ค้นหาไม่ต้องมีในหน้า ใช้ปุ่ม 🔍") = ช่องที่หน้าซ่อนไว้ ให้ปุ่ม 🔍 เป็นทางพิมพ์ทางเดียว ⇒ นับแม้มองไม่เห็น */
-  return [...scope.querySelectorAll(SEARCH_SEL)].find(el => !root.contains(el) && (el.offsetParent !== null || el.hasAttribute('data-tool-search'))
-    && !el.closest('[role="dialog"], .modal, .modal-overlay')) || null;
+  /* 09/12: ช่องที่ซ่อนไว้ให้ 🔍 (`data-tool-search`) มาก่อนเสมอ — รวมช่องในแถบกรองของหัวเพจเอง (`filters=`) · ไม่มี = ช่องแรกที่มองเห็นนอกหัวเพจ */
+  const all = [...scope.querySelectorAll(SEARCH_SEL)].filter(el => !el.closest('[role="dialog"], .modal, .modal-overlay'));
+  return all.find(el => el.hasAttribute('data-tool-search')) || all.find(el => !root.contains(el) && el.offsetParent !== null) || null;
 }
 function pushValue(el, v) {
   const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
   if (set) set.call(el, v); else el.value = v;
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
+/* 10/12 — "หน้านี้มีช่องให้ค้นจริงไหม" (ถามหลัง render + เฝ้าดู DOM เปลี่ยน)
+   ช่องอาจมาทีหลัง (โหลดข้อมูลเสร็จ / กางแผง / สลับแท็บ) ⇒ MutationObserver แทนการเช็คครั้งเดียว
+   🔴 ไม่มีช่อง = ไม่วาดปุ่ม 🔍 — เดิมวาดเสมอแล้วค่อยบอกว่าไม่มี = ปุ่มหลอก */
+function useHasSearchTarget(rootRef, enabled, tabKey) {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    if (!enabled) { setHas(false); return undefined; }
+    const scope = rootRef.current?.parentElement;
+    if (!scope) return undefined;
+    const check = () => setHas(!!findTabSearch(rootRef.current));
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-tool-search', 'style', 'class'] });
+    return () => mo.disconnect();
+  }, [rootRef, enabled, tabKey]);
+  return has;
+}
+
 function HeaderSearch({ rootRef, tabKey }) {
   const { tr } = useLang();
   const [open, setOpen] = useState(false);
@@ -140,7 +159,11 @@ function HeaderSearch({ rootRef, tabKey }) {
           <span className="search-ico" aria-hidden="true">🔍</span>
           <input type="search" autoFocus value={q} placeholder={ph} aria-label={ph}
             onChange={e => onChange(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
+            onKeyDown={e => {
+              if (e.key === 'Escape') { setOpen(false); return; }
+              /* 09/12 Enter ส่งต่อให้ช่องเป้าหมาย — ช่องที่รับเครื่องสแกน (ยิงรหัส + Enter) ยังทำงานเมื่อย้ายมาอยู่ 🔍 */
+              if (e.key === 'Enter') { const el = targetRef.current; if (el && el.isConnected) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })); }
+            }}
             style={{ paddingLeft: 30, paddingRight: 28 }} />
           {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => onChange('')}>✕</button> : null}
         </span>
@@ -161,33 +184,43 @@ function HeaderSearch({ rootRef, tabKey }) {
 }
 
 /* ══ 🧰 Tool Bar — (2026-11-25 · คำสั่ง user "ต้องอยู่ตำแหน่งดังภาพตลอด") ══
-   27/11 มาตรฐาน 7 ปุ่ม: รีเฟรช · ค้นหา · Export · Import · เพิ่ม · แก้ไข · ลบ — `layout="std"` วาดครบ 7 ปุ่มเสมอ
-   ปุ่มที่หน้าไม่ส่งมา = จางกดไม่ได้ (ตำแหน่งปุ่มไม่ขยับระหว่างหน้า/แท็บ)
+   27/11 มาตรฐาน 7 ปุ่ม: รีเฟรช · ค้นหา · Export · Import · เพิ่ม · แก้ไข · ลบ — ลำดับตายตัวตาม `TOOL_ORDER`
+   08/12 (คำสั่ง user เลือกข้อแรก "ซ่อนช่องที่หน้าไม่ใช้"): **ปุ่มที่หน้าไม่ส่งมา = ไม่วาด** (เลิกช่องจาง 7 ช่องของ 27/11)
    06/12 (คำสั่ง user "ถ้าต้องใช้มากกว่า Std ก็เพิ่มเรียงต่อกันตรงขวาบน"): ปุ่มที่ key ไม่อยู่ใน 7 ปุ่ม = ต่อท้ายขวาสุด
-   ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน** */
+   ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน**
+   09/12 (OEE รีเฟรชอัตโนมัติ): ปุ่มสลับสถานะส่ง `active:true/false` = กรอบ/พื้น accent + `aria-pressed` (ไม่ใช่สีตามชนิดปุ่ม) */
 const TOOL_ORDER = ['refresh', 'search', 'export', 'import', 'add', 'edit', 'delete'];
-const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
+const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'ดาวน์โหลด', import: 'อัพโหลด', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--red)' };
 const TOOL_DIM  = { add: 'var(--green-dim)', edit: 'var(--amber-dim)', delete: 'var(--red-dim)' };
-const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '📤', import: '📥', add: '➕', edit: '📝', delete: '🗑️' };
+/* 🔼 10/12 (คำสั่ง user) — ลูกศรมองจาก "ฝั่งคนใช้" ไม่ใช่ฝั่งระบบ
+   เดิม import=📥 (ถาดลง) export=📤 (ถาดขึ้น) = มุมของระบบ (ข้อมูลไหลเข้า/ออก)
+   แต่คนหน้างานอ่าน 📥 ว่า "ดาวน์โหลด" ซึ่งตรงข้ามกับสิ่งที่เขากำลังทำ (เอาไฟล์ขึ้นให้ระบบ)
+   ⇒ อัพโหลด = ⬆️ · ดาวน์โหลด = ⬇️ (ตรงกับแอปทั่วไป) · ห้ามสลับกลับโดยไม่ถาม user */
+const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '⬇️', import: '⬆️', add: '➕', edit: '📝', delete: '🗑️' };
 /* 📱 มือถือ (25/11 "เหมือนจอคอม"): ปุ่มเหลือไอคอน (ป้ายเต็มอยู่ใน title/aria-label) — ไม่งั้น 4 ปุ่มกินทั้งแถวจน Detail Bar เหลือ 0 */
-function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
+/* 🔴 10/12 (หน้างานแจ้งเช้า "ปุ่มอัพโหลดหาย" ที่ /customer-demand) — ไอคอนแทนข้อความได้เฉพาะปุ่มที่
+   **ความหมายตายตัวจากคีย์** (🔄 รีเฟรช · 🔍 ค้นหา · ➕ เพิ่ม · 📝 แก้ไข · 🗑️ ลบ) ที่เหมือนกันทุกหน้า
+   ปุ่มนำเข้า/ส่งออกเจาะจงไฟล์ ("นำเข้า e-SMART" · "นำเข้า EDI" · "นำเข้า SAP MB52" · "ส่งออก Excel")
+   ไอคอน 📥/📤 บอกไม่ได้ว่าไฟล์อะไร ⇒ หน้างานหาปุ่มไม่เจอ = เท่ากับปุ่มหาย (title ต้องชี้ค้างถึงจะรู้)
+   ⇒ **คงข้อความไว้เสมอบนจอคอม** แม้หมวดนั้นเป็น std · มือถือยังไอคอนล้วนเหมือนเดิม (แถวแคบจริง) */
+
+function ToolBar({ tools, iconOnly = false }) {
   const { tr } = useLang();
   /* 🔄 28/11 (คำสั่ง user "กดรีเฟรชแล้วไม่รู้ว่ากด"): ปุ่มรีเฟรชหมุน 1 รอบทุกครั้งที่กด (ทุกหน้า) */
   const [spinAt, setSpinAt] = useState(0);
-  const byKey = Object.fromEntries(tools.map(t => [t.key, t]));
   const extra = tools.filter(t => !TOOL_ORDER.includes(t.key));
-  const list = full
-    ? [...TOOL_ORDER.map(k => byKey[k] || { key: k, label: TOOL_LABEL[k], disabled: true, why: tr('หน้านี้ไม่ใช้ปุ่มนี้') }), ...extra]
-    : [...tools.filter(t => TOOL_ORDER.includes(t.key)).sort((a, b) => TOOL_ORDER.indexOf(a.key) - TOOL_ORDER.indexOf(b.key)), ...extra];
+  const list = [...tools.filter(t => TOOL_ORDER.includes(t.key)).sort((a, b) => TOOL_ORDER.indexOf(a.key) - TOOL_ORDER.indexOf(b.key)), ...extra];
   return (
-    <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 8 }}>
-      {list.map(t => (t.key === 'search' && !byKey.search && searchSlot) ? <span key="search" data-tool="search" style={{ display: 'inline-flex' }}>{searchSlot}</span> : (
+    <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+      {list.map(t => (
         <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : (e) => { if (t.key === 'refresh') setSpinAt(Date.now()); t.onClick?.(e); }} disabled={!!t.disabled}
           title={tr(t.label || TOOL_LABEL[t.key]) + (t.disabled && t.why ? ` — ${tr(t.why)}` : '')} aria-label={tr(t.label || TOOL_LABEL[t.key])}
+          {...(typeof t.active === 'boolean' ? { 'aria-pressed': t.active } : null)}
+          className={iconOnly ? 'tool-tip-host' : undefined} data-tip={iconOnly ? tr(t.label || TOOL_LABEL[t.key]) : undefined}
           style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
-            border: `1px solid ${TOOL_TONE[t.key] || 'var(--border2)'}`, background: TOOL_DIM[t.key] || 'var(--card)',
-            color: TOOL_TONE[t.key] || 'var(--text)', opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
+            border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_DIM[t.key] || 'var(--card)'),
+            color: t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--text)'), opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
           {iconOnly
             ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key] || t.glyph || '📄'} size={16} /></span>
             : tr(t.label || TOOL_LABEL[t.key])}</button>
@@ -197,7 +230,7 @@ function ToolBar({ tools, iconOnly = false, full = false, searchSlot = null }) {
 }
 
 export default function PageHeader({
-  title, icon, sub, actions, tabs, tab, onTab, breadcrumb = true, filters, children, tools, layout,
+  title, icon, sub, actions, tabs, tab, onTab, breadcrumb = true, filters, children, tools, layout, liftTabs = false,
 }) {
   /* 📐 `layout="std"` (27/11 · ต้นแบบมาตรฐานบนหน้ากิจกรรม — รอ user เคาะรูปก่อนกวาดทั้งระบบ · UI §0.1)
      Header ชิดบน (คู่กับ <Page top="flush">) → Detail Bar แถวเดียว ◀ ▶ มีเสมอ + Tool Bar 7 ปุ่มขวา → การ์ด
@@ -222,7 +255,7 @@ export default function PageHeader({
   const topValue = activeGroup ? `grp:${activeGroup.key}` : tab;
   const onTop = (k) => { const g = String(k).startsWith('grp:') && rawTabs.find(t => Array.isArray(t.children) && `grp:${t.key}` === k); onTab && onTab(g ? g.children[0].key : k); };
   const tabList = topTabs;
-  const tabsInPage = !!tabList.length && !tabsViaMenu;   // แถบแท็บวาดในหน้าไหม
+  const ownTabsInPage = !!tabList.length && !tabsViaMenu;   // แถบแท็บของตัวเองวาดในหน้าไหม
   /* 📌 Detail bar ตรึงบน (24/11 · คำสั่ง user "ข้อมูลเยอะ สไลด์ขึ้นลงใช้เวลาหานาน") — เฉพาะหน้าในหมวด `STICKY_TAB_GROUPS` (App.jsx)
      · จอคอมเท่านั้น · หน้าเดี่ยวที่มีแท็บ และไม่มี `filters=` (ให้ค้างแค่แถบแท็บ ตามที่ user เลือก)
      · วิธี: ก้อนหัวเพจทั้งก้อนเป็น sticky แต่ `top` ติดลบเท่าความสูงส่วนเหนือแถบแท็บ ⇒ breadcrumb/ชื่อหน้าเลื่อนหายไป เหลือแท็บติดขอบบน
@@ -236,9 +269,36 @@ export default function PageHeader({
   /* 📱 25/11 (คำสั่ง user "ขยายผลไปขนาดหน้าจออื่น · มือถือเหมือนจอคอม") — หมวดใน `STICKY_TAB_GROUPS` (แผน-สโตร์ · กิจกรรม)
      ได้หัวเพจกะทัดรัดบนมือถือด้วย · หน้าอื่นบนมือถือยังไม่แตะ (ขอบเขตที่ user สั่ง) */
   const compact = !inHub && !!navItem && (!isMobile || inNavGroup(navItem, STICKY_TAB_GROUPS));
-  const compactSticky = compact && !filters;
-  /* 📐 std ตามหมวด (27/11 · `STD_LAYOUT_GROUPS`) — แท็บเดิมของหน้า = Detail Bar (แถวเดียว ◀ ▶ มีเสมอ) + Tool Bar 7 ปุ่มชิดขวา
-     ปุ่ม 🔍 ของ Tool Bar = ค้นหาในแท็บที่เปิดอยู่ (`HeaderSearch` ตัวเดิม) เมื่อหน้าไม่ได้ส่งปุ่มค้นหาเอง · ปุ่มอื่นที่หน้าไม่ส่ง = จาง */
+  /* 🗂️ 09/12 (คำสั่ง user "ตามแนะนำ" — แท็บชั้นแรกของหน้าอยู่แถวเดียวกับ Tool Bar · UI §6.8.1) — หน้าที่แท็บหลักย้ายไปเมนู
+     (`tabsViaMenu`) หรือไม่มีแท็บ ⇒ แท็บชั้นแรกที่เห็นในหน้า = แท็บของหัวเพจใน hub · หัวเพจใน hub ส่ง `liftTabs` = ฝากแท็บขึ้นแถว 2
+     ของหัวเพจจริง (ทะเบียนที่ `<Page>` · ช่องเดียว) · ไม่มีใครรับ (มือถือนอกหมวด/หัวเพจมีแท็บเอง) = วาดที่เดิมเป๊ะ · ชั้นลึกกว่านั้นไม่ส่ง = อยู่ในเนื้อหน้า */
+  const hubCtx = useContext(PageToolsContext);
+  const phId = useId();
+  const onTabRef = useRef(onTab);
+  onTabRef.current = onTab;
+  const wantLift = inHub && !!liftTabs && rawTabs.length > 0;
+  const liftSig = wantLift ? rawTabs.map(t => [t.key, t.label, t.badge ?? '', (t.children || []).map(c => `${c.key}:${c.label}:${c.badge ?? ''}`).join(',')].join('\u0001')).join('\u0002') + '\u0003' + String(tab ?? '') : null;
+  const setHubTabs = hubCtx?.setHubTabs;
+  const dropHubTabs = hubCtx?.dropHubTabs;
+  const addTabHost = hubCtx?.addTabHost;
+  useLayoutEffect(() => {
+    if (!setHubTabs) return;
+    if (wantLift) setHubTabs(phId, { tabs: rawTabs, tab, onTab: (k) => onTabRef.current?.(k) }); else dropHubTabs?.(phId);
+  }, [setHubTabs, dropHubTabs, phId, liftSig]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => () => dropHubTabs?.(phId), [dropHubTabs, phId]);
+  const canHostTabs = !inHub && compact && !ownTabsInPage;
+  useLayoutEffect(() => (canHostTabs && addTabHost ? addTabHost() : undefined), [canHostTabs, addTabHost]);
+  const lifted = wantLift && !!hubCtx?.tabHosted && hubCtx.hubTabs?.id === phId;   // (หัวเพจใน hub) แท็บของเราไปอยู่แถว 2 ของหัวเพจจริงแล้ว
+  const lift = canHostTabs ? (hubCtx?.hubTabs || null) : null;                       // (หัวเพจจริง) แท็บที่รับฝากมาวาด
+  const tabsInPage = ownTabsInPage || !!lift;   // แถว 2 มีแถบแท็บไหม
+  /* 🧩 08/12 (คำสั่ง user "row ใต้ header หลากหลายรูปแบบมาก อยากให้มีมาตรฐานกลาง" · เลือกข้อแรกทั้ง 3 ข้อ · UI §6.8.1):
+     **แถว 2 แบบเดียวทุกหน้าเดี่ยว** = [แท็บ (◀ ▶ เฉพาะตอนล้น)] … [🔍] [ปุ่มเครื่องมือที่หน้าส่งมาจริง] │ [ปุ่มคำสั่ง `actions`]
+     ① ปุ่มที่หน้าไม่ใช้ = ไม่วาด (เลิกช่องจาง 7 ช่อง + ◀ ▶ จางของ std 27/11)
+     ② `actions` ย้ายจากแถวชื่อหน้าลงท้ายแถว 2 (แถวชื่อหน้าไม่มีปุ่มอีก) — ยังติด `data-ph="actions"` ให้ stdsweep ตรวจ "ห้ามมีตัวกรอง"
+     ③ หน้าที่มี `filters=` ก็ตรึงด้วย — แถว 2 + แถบกรองค้างบนจอด้วยกัน (เดิม 26/11 ไม่ตรึงเลย) · 🔍 ไม่มีเมื่อมี filters (แถบกรองมีช่องค้นหาเอง)
+     · มือถือ (เฉพาะหมวดกะทัดรัด): แถว 2 ถือแท็บ + 🔍 · เครื่องมือ/ปุ่มคำสั่งลงแถวถัดไปชิดขวา (อยู่แถวเดียวกับแท็บ = แท็บเหลือกว้าง 0) */
+  const compactSticky = compact;
+  /* 📐 std ตามหมวด (27/11 · `STD_LAYOUT_GROUPS`) — เหลือแค่: ปุ่มเครื่องมือเป็นไอคอนทุกขนาดจอ · ชื่อหน้า+breadcrumb แถวเดียว · Detail Bar ขนาด sm (ดู stdOneRow/stdLine) */
   const std = stdExplicit || (compactSticky && inNavGroup(navItem, STD_LAYOUT_GROUPS));
   /* 🗂️ 26/11 (คำสั่ง user "แท็บอยู่ในหน้า · เมนูเป็นทางเข้า") — หน้าที่อยู่ในทะเบียน `NAV_SUB_TABS` **ยังวาดแถบแท็บในหน้าเสมอ**
      ข้อย่อยในแผงเมนูเป็น *ทางลัด* เข้าแท็บ (กดจากที่อื่นแล้วตกถึงแท็บนั้นเลย) ไม่ใช่ตัวสลับแท็บ
@@ -255,21 +315,53 @@ export default function PageHeader({
   const setUrl = useMergeParams();
   const detail = compactSticky ? (navLive[`${pathname}|${tab ?? ''}`] || null) : null;
   const detailItems = detail && detail.items.length ? detail.items : null;
+  const detailKey = detailItems ? `${pathname}|${tab ?? ''}` : null;
+  useEffect(() => { if (!detailKey) return undefined; setDetailBarShown(detailKey, true); return () => setDetailBarShown(detailKey, false); }, [detailKey]);   // 🧹 09/12 หน้าซ่อนตัวเลือกซ้ำในแถบกรอง (`useDetailBarShown`)
   const detailCur = detailItems ? (new URLSearchParams(search).get(detail.query) || '') : '';
   /* 📌 ค้างทั้งก้อน (25/11 หมวดกิจกรรม · `FULL_STICKY_GROUPS`) — Header + Detail Bar + Tool Bar ค้างที่ขอบบน top:0
      (ไม่ใช่ top ติดลบแบบ "ค้างเฉพาะแถบ") · ต้องอยู่ในโหมดกะทัดรัดอยู่แล้ว */
   const fullSticky = compactSticky && inNavGroup(navItem, FULL_STICKY_GROUPS);
-  /* 📍 25/11 ("บางหน้าไม่มี") — หน้าที่ไม่มีแท็บและไม่มีรายการ Detail Bar ก็ยังมีแถวค้างบนที่มีแค่ 🔍/Tool Bar ชิดขวา
-     (ห้ามเดารายการให้หน้า) ⇒ ปุ่มค้นหาอยู่ใกล้มือเสมอตอนเลื่อนจอ */
+  /* 🧰 Tool Bar (25/11) — ปุ่มคำสั่งชุดมาตรฐาน ตำแหน่งตายตัวขวาของแถว 2 · หน้าส่ง `tools=[{ key, label, onClick, disabled, glyph? }]`
+     · ลำดับเรียงตาม `TOOL_ORDER` เสมอ ไม่ว่าหน้าส่งมาลำดับไหน (ผู้ใช้จำตำแหน่งได้ — คำสั่ง user) · ไม่ส่ง = ไม่มี */
+  const rootRef = useRef(null);
+  const ownSearch = !!(tools || []).some(t => t.key === 'search');   // หน้าส่งปุ่มค้นหาเอง = ไม่วาด 🔍 กลางซ้ำ
+  /* 10/12 (user: หน้านี้ไม่มีอะไรให้ค้นหา แต่มีปุ่มค้นหา) — เดิมวาด 🔍 ทุกหน้าที่หัวเพจกะทัดรัด
+     แล้วค่อยไปหาช่องตอน *กด* (ไม่เจอ = ขึ้นข้อความ 2.5 วิ) ⇒ ปุ่มลอยในหน้าที่ค้นอะไรไม่ได้เลย
+     ⇒ ถาม DOM ก่อนว่ามีช่องเป้าหมายจริงไหม · ไม่มี = ไม่วาดปุ่ม */
+  const hasTarget = useHasSearchTarget(rootRef, compactSticky && !ownSearch, String(tab ?? ''));
+  const headerSearch = compactSticky && !ownSearch && hasTarget ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
+  /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
+  const pageTools = useContext(PageToolsContext);
+  const addToolHost = pageTools?.addHost;
+  useEffect(() => (compactSticky && addToolHost ? addToolHost() : undefined), [compactSticky, addToolHost]);
+  const addSearchHost = pageTools?.addSearchHost;
+  const hasHeaderSearch = compactSticky && !ownSearch && hasTarget;   // 09/12 มี `filters=` ก็มี 🔍 (ช่องค้นหาในแถบกรองซ่อนแล้วพิมพ์ผ่าน 🔍 เหมือนกันหมด)
+  useEffect(() => (hasHeaderSearch && addSearchHost ? addSearchHost() : undefined), [hasHeaderSearch, addSearchHost]);
+  const ownToolKeys = new Set((tools || []).map(t => t.key));
+  const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];
+  const allTools = [...(tools || []), ...childTools];
+  const toolBar = compactSticky && allTools.length ? <ToolBar tools={allTools} iconOnly={isMobile || std} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  /* actions = ปุ่ม "คำสั่งระดับหน้า" เท่านั้น (บันทึก/เพิ่ม/พิมพ์/โหมด TV) — ห้ามใส่ตัวกรอง (select/วันที่/ขอบเขต/สเกล)
+     ตัวกรองต้องอยู่ `filters` ⇒ ลงใต้แถบแท็บเสมอ (UI-STANDARD §2 ลำดับแนวตั้ง · stdsweep ตรวจ data-ph) */
+  const actionsBox = actions ? <div data-ph="actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>{actions}</div> : null;
+  /* กลุ่มขวาของแถว 2 (08/12): 🔍 → เครื่องมือ → เส้นคั่น → ปุ่มคำสั่ง · ว่างทั้งหมด = ไม่มี (ห้ามวาดแถวเปล่า) */
+  const row2Right = compactSticky && (headerSearch || toolBar || actionsBox) ? (
+    <span data-ph="row2-right" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
+      {headerSearch}{toolBar}
+      {actionsBox && (headerSearch || toolBar) && <span aria-hidden="true" style={{ width: 1, height: 20, background: 'var(--border2)', margin: '0 2px', flexShrink: 0 }} />}
+      {actionsBox}
+    </span>
+  ) : null;
+  const row2After = isMobile ? headerSearch : row2Right;   // ของท้ายแถบแท็บ/Detail Bar
+  const row2Below = compactSticky && isMobile && (toolBar || actionsBox) ? (
+    <div data-ph="toolbar-row" className="ph-chrome" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginTop: -4 }}>{toolBar}{actionsBox}</div>
+  ) : null;
+  /* 📍 25/11 ("บางหน้าไม่มี") — หน้าที่ไม่มีแท็บและไม่มีรายการ Detail Bar ก็ยังมีแถว 2 ที่ถือ 🔍/เครื่องมือ/ปุ่มคำสั่งชิดขวา
+     (ห้ามเดารายการให้หน้า) ⇒ ปุ่มค้นหาอยู่ใกล้มือเสมอตอนเลื่อนจอ · 08/12 ทุกหน้าเดี่ยว ไม่ผูกหมวดแล้ว · กลุ่มขวาว่าง = ไม่มีแถว */
   /* 🐞 05/12 แท็บย้ายไปเมนู (`tabsViaMenu`) = ในหน้าไม่มีแถบแท็บ ⇒ นับเป็น "ไม่มีแท็บ" ด้วย — เดิมเช็คแค่ `!topTabs.length`
      ⇒ 5S/CFO แท็บ Edit Data (ไม่มีรายการพื้นที่) ไม่มีแถวไหนถือ Tool Bar เลย ปุ่ม เพิ่ม/แก้ไข/ลบ หายทั้งแถว (ด่าน `tools-not-orphaned-when-tabs-via-menu`) */
-  const emptyDetailRow = compactSticky && (!topTabs.length || tabsViaMenu) && !detailItems && inNavGroup(navItem, STICKY_TAB_GROUPS);   // เฉพาะหมวดที่ user สั่ง
-  const sticky = compactSticky && (!!topTabs.length || !!detailItems || fullSticky || emptyDetailRow);
-  /* 🧰 Tool Bar (25/11) — ปุ่มคำสั่งชุดมาตรฐาน ตำแหน่งตายตัวขวาสุดของแถว Detail Bar (ลำดับ ค้นหา · เพิ่ม · แก้ไข · ลบ)
-     · หน้าส่ง `tools=[{ key:'search'|'add'|'edit'|'delete', label, onClick, disabled }]` · ไม่ส่ง = ไม่มี (ปุ่ม 🔍 แบบเดิม)
-     · ลำดับเรียงตาม `TOOL_ORDER` เสมอ ไม่ว่าหน้าส่งมาลำดับไหน (ผู้ใช้จำตำแหน่งได้ — คำสั่ง user) */
-  const rootRef = useRef(null);
-  const toolBar = compactSticky && ((tools && tools.length) || std) ? <ToolBar tools={tools || []} iconOnly={isMobile || std} full={std} searchSlot={std ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  const emptyDetailRow = compactSticky && (!topTabs.length || tabsViaMenu) && !lift && !detailItems && !!row2Right;
+  const sticky = compactSticky && (tabsInPage || !!detailItems || fullSticky || emptyDetailRow);
   const [stickTop, setStickTop] = useState(0);
   useLayoutEffect(() => {
     if (!sticky) return undefined;
@@ -282,28 +374,52 @@ export default function PageHeader({
     ro.observe(root);
     return () => ro.disconnect();
   }, [sticky, !!detailItems, fullSticky]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* 📐 09/12 (user ทัก "ขอบขวาของ detail กับแถว header ไม่เท่ากัน"): เดิมรากเว้นขวา 52px กัน 🔔 **ตลอดเวลา** ที่เป็น sticky
+     ⇒ แถว 2 + แถบกรองสั้นกว่าเนื้อหาข้างล่าง 52px ทั้งที่ 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ได้ทับ
+     ⇒ เว้น 52px **เฉพาะตอนก้อนค้างบนจริง** (`stuck` — แถว 2 ขึ้นไปอยู่ระดับเดียวกับ 🔔 fixed top:10) · ไม่ค้าง = ขอบขวาตรงเนื้อหา
+     วัดจาก `getBoundingClientRect().top <= stickTop` ฟัง scroll แบบ capture (ตัวเลื่อนอาจเป็น window หรือ <main>) */
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!sticky) { setStuck(false); return undefined; }
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const check = () => setStuck(root.getBoundingClientRect().top <= stickTop + 0.5);
+    check();
+    document.addEventListener('scroll', check, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', check, { capture: true });
+  }, [sticky, stickTop]);
+  const bellInset = sticky && stuck && !(fullSticky && !isMobile);   // ก้อนค้างบนทับระดับ 🔔 ⇒ เว้นขวา 52
   const leafLabel = stripIcon(tr((activeGroup ? activeGroup.children : rawTabs).find(t => t.key === tab)?.label));
   const tabLabel = activeGroup ? [stripIcon(tr(activeGroup.label)), leafLabel].filter(Boolean).join(' › ') : leafLabel;
 
   /* แท็บ = ของกลาง <TabBar audit> (06/11) — หน้าตาเดียวกับแถบในหน้าอื่นที่ใช้ TabBar · `audit` = data-tabbar/data-tab-ind ให้ stdsweep
      แถวลูกติด `data-subtab` = ของที่อนุญาตให้คั่นระหว่างแท็บกับแถบกรอง (stdsweep §2.1) */
-  const renderTabs = () => (
+  /* แท็บที่รับฝากมา (`lift`) ใช้กติกากลุ่มเดียวกับแท็บของตัวเอง */
+  const liftView = () => {
+    const raw = (lift.tabs || []).filter(Boolean);
+    const grp = raw.find(t => Array.isArray(t.children) && t.children.some(c => String(c.key) === String(lift.tab)));
+    return {
+      tabs: raw.map(t => Array.isArray(t.children)
+        ? { key: `grp:${t.key}`, label: t.label, badge: t.badge ?? sumBadge(t.children), title: t.title || t.children.map(c => stripIcon(tr(c.label))).join(' · ') }
+        : t),
+      value: grp ? `grp:${grp.key}` : lift.tab,
+      onChange: (k) => { const g = String(k).startsWith('grp:') && raw.find(t => Array.isArray(t.children) && `grp:${t.key}` === k); lift.onTab(g ? g.children[0].key : k); },
+      group: grp, cur: lift.tab, on: lift.onTab,
+    };
+  };
+  const renderTabs = () => { const v = lift ? liftView() : { tabs: topTabs, value: topValue, onChange: onTop, group: activeGroup, cur: tab, on: onTab }; return (
     <>
-      {/* 24/11: โหมดกะทัดรัด = แถวเดียว + ปุ่ม ◀ ▶ เมื่อล้น + ปุ่มค้นหาท้ายแถบ */}
-      <TabBar className="ph-chrome" tabs={topTabs} value={topValue} onChange={onTop} audit
-        {...(compact ? { scroller: true, ...(std ? { arrows: 'always', ...(isMobile ? null : { after: toolBar }) }
-          : (sticky ? { after: <HeaderSearch rootRef={rootRef} tabKey={String(tab)} /> } : null)) } : null)} />
-      {/* 📱 std บนมือถือ: Tool Bar ลงแถวถัดไปชิดขวา (แถวเดียวกับแท็บ = แท็บเหลือกว้าง 0) */}
-      {std && isMobile && toolBar && (
-        <div data-ph="toolbar-row" className="ph-chrome" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4 }}>{toolBar}</div>
-      )}
-      {activeGroup && (
+      {/* 24/11: โหมดกะทัดรัด = แถวเดียว + ปุ่ม ◀ ▶ เมื่อล้น · 08/12: กลุ่มขวา (🔍/เครื่องมือ/ปุ่มคำสั่ง) ท้ายแถบ */}
+      <TabBar className="ph-chrome" tabs={v.tabs} value={v.value} onChange={v.onChange} audit
+        {...(compact ? { scroller: true, after: row2After } : null)} />
+      {row2Below}
+      {v.group && (
         <div data-subtab="1" className="ph-chrome" style={{ marginTop: -4 }}>
-          <TabBar size="sm" tabs={activeGroup.children} value={tab} onChange={onTab} />
+          <TabBar size="sm" tabs={v.group.children} value={v.cur} onChange={v.on} />
         </div>
       )}
     </>
-  );
+  ); };
 
   /* 📱 มือถือ: แถบกรอง (`filters=`) ที่มีตัวกรอง ≥2 ตัว ⇒ พับเป็นแถบเดียว · ค้นหา/ของหลัง spacer/ปุ่ม hub โชว์เสมอ
      คืน null = ไม่พับ (จอคอม หรือมีตัวกรองตัวเดียว) ⇒ ผู้เรียก render แบบเดิมเป๊ะ (docs/MOBILE-UX-STANDARD.md §2 ข้อ 3) */
@@ -315,7 +431,7 @@ export default function PageHeader({
   };
 
   // ใน hub + ไม่มีอะไรให้โชว์ (ไม่มีคำอธิบาย/ปุ่ม/แท็บ) ⇒ ไม่วาดกล่องเปล่ากินที่ 12px
-  if (inHub && !actions && !tabList.length && !filters) return children ?? null;
+  if (inHub && !actions && (!tabList.length || lifted) && !filters) return children ?? null;
 
   /* ใน hub: หน้าแม่แสดงชื่อ+คำอธิบายของแท็บแล้ว ⇒ หน้าลูกไม่แสดง `sub` ซ้ำ และปุ่มคำสั่งไปอยู่ท้ายแถบกรอง
      ⇒ ลำดับใต้แท็บของแม่ = [แท็บย่อย] → [แถบกรอง … ปุ่มคำสั่ง] → เนื้อหา เหมือนหน้าเดี่ยวทุกหน้า
@@ -323,7 +439,7 @@ export default function PageHeader({
   if (inHub) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 'var(--ph-mb, 12px)' }}>
-        {!!tabList.length && renderTabs()}
+        {!!tabList.length && !lifted && renderTabs()}
         {(filters || actions) && (
           <div className="filter-bar ph-chrome" data-ph="filters" style={{ marginBottom: 0 }}>
             {mobileFold(filters, actions && <span key="hub-actions" data-ph="hub-actions" style={{ display: 'contents' }}>{actions}</span>) || <>
@@ -357,22 +473,18 @@ export default function PageHeader({
         </div>
   ) : null;
 
-  /* 📍 แถว Detail Bar รายการพื้นที่ (SAP) — std + แท็บในหน้า = แถวที่ 2 ใต้แท็บ (ไม่ถือ Tool Bar) */
+  /* 📍 แถว Detail Bar รายการพื้นที่ (SAP) — มีแท็บในหน้า = แถวถัดจากแท็บ (กลุ่มขวาอยู่ที่แถบแท็บแล้ว) · ไม่มีแท็บ = แถวนี้ถือกลุ่มขวาแทน */
   const detailRow = detailItems ? (
       <div data-detailbar="1" className="ph-chrome" style={stdLine ? { display: 'flex', alignItems: 'center', gap: 8 } : undefined}>
         <TabBar scroller
           tabs={[...(detail.all ? [{ key: '__all', label: tr('ทั้งหมด') }] : []), ...detailItems.map(it => detailTab(it))]}
           value={detailCur || (detail.all ? '__all' : String(detailItems[0].key))}
           onChange={(k) => setUrl({ [detail.query]: k === '__all' ? null : k }, { replace: true })}
-          arrows={std ? 'always' : undefined}
-          /* 28/11 (คำสั่ง user): std จอคอม = แท็บขนาด sm · เส้นใต้ลากเฉพาะช่วงแท็บ (◀ … ▶) **ไม่ลากใต้ Tool Bar** ⇒ Tool Bar แยกออกนอก TabBar (ดู stdLine) */
+          /* 28/11 (คำสั่ง user): std จอคอม = แท็บขนาด sm · เส้นใต้ลากเฉพาะช่วงแท็บ (◀ … ▶) **ไม่ลากใต้กลุ่มขวา** ⇒ กลุ่มขวาแยกออกนอก TabBar (ดู stdLine) */
           {...(stdLine ? { size: 'sm', style: { borderBottom: '1px solid var(--border)', flex: 1, minWidth: 0 } } : null)}
-          after={stdLine || (std && (isMobile || tabsInPage)) ? undefined : (toolBar || <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} />)} />
-        {stdLine && toolBar}
-        {/* 📱 std บนมือถือ: Tool Bar 7 ปุ่มไม่พอที่ในแถวเดียวกับ Detail Bar (Detail Bar เหลือกว้าง 0) ⇒ ลงแถวถัดไปชิดขวา ลำดับปุ่มเดิม */}
-        {std && isMobile && !tabsInPage && toolBar && (
-          <div data-ph="toolbar-row" style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 6 }}>{toolBar}</div>
-        )}
+          after={stdLine || tabsInPage ? undefined : row2After} />
+        {stdLine && row2After}
+        {!tabsInPage && row2Below}
       </div>
   ) : null;
 
@@ -384,15 +496,15 @@ export default function PageHeader({
     <div data-ph-root="1" ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: stdOneRow ? 6 : 10, marginBottom: 'var(--ph-mb, 12px)',
       /* 📌 sticky: พื้นทึบกันเนื้อหาทะลุ · z ต่ำกว่าแผงเมนู (997+) / กระดิ่ง (1200) · เว้นขวาพ้น 🔔 ให้แถบแท็บ (ชื่อหน้าย้ายมาเว้นที่นี่แทน) */
       ...(sticky ? { position: 'sticky', top: stickTop, zIndex: 50, background: 'var(--bg)',
-        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar */
-        paddingRight: fullSticky && !isMobile ? 0 : 52,
+        /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar · 09/12: เว้นเฉพาะตอนค้าง (`bellInset`) */
+        paddingRight: bellInset ? 52 : 0,
         ...(isMobile ? { paddingLeft: 50 } : null) } : null) }}>
       {!compact && crumbs}
 
       {(!inHub || sub || actions) && (
       <div className="ph-chrome" style={{
         display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center',
-        justifyContent: 'space-between', paddingRight: (inHub || sticky) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · sticky = รากเว้นให้แล้ว
+        justifyContent: 'space-between', paddingRight: (inHub || bellInset || (sticky && fullSticky)) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · ค้างบน = รากเว้นให้แล้ว (09/12)
       }}>
         <div style={{ minWidth: 0 }}>
           {!inHub && (
@@ -420,35 +532,25 @@ export default function PageHeader({
           )}
           {sub && !compact && <SubLine text={tr(sub)} marginTop={inHub ? 0 : 3} />}
         </div>
-        {/* actions = ปุ่ม "คำสั่งระดับหน้า" เท่านั้น (บันทึก/เพิ่ม/พิมพ์/โหมด TV) — ห้ามใส่ตัวกรอง (select/วันที่/ขอบเขต/สเกล)
-            ตัวกรองต้องอยู่ `filters` ⇒ ลงใต้แถบแท็บเสมอ (UI-STANDARD §2 ลำดับแนวตั้ง · stdsweep ตรวจ data-ph) */}
-        {actions && <div data-ph="actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>{actions}</div>}
-        {/* 🔍 หัวเพจกะทัดรัดที่ไม่มีแถบแท็บในหน้า = ปุ่มค้นหาอยู่ท้ายแถวชื่อหน้า (มีแถบแท็บ = อยู่ท้ายแถบแท็บ) */}
-        {compactSticky && !sticky && !detailItems && (toolBar || <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} />)}
+        {/* 08/12: หัวเพจกะทัดรัด = แถวชื่อหน้าไม่มีปุ่ม (ปุ่มคำสั่งอยู่กลุ่มขวาของแถว 2) · โหมดอื่น (มือถือหมวดทั่วไป) = ปุ่มคำสั่งท้ายแถวชื่อหน้าเหมือนเดิม */}
+        {!compactSticky && actionsBox}
       </div>
       )}
 
       {compact && !stdOneRow && crumbs}
 
-      {/* 📍 Detail Bar — ใต้ breadcrumb (ดูคอมเมนต์ `detail` ข้างบน) · "ทั้งหมด" = ล้างตัวกรอง */}
-      {emptyDetailRow && std && (
-        /* std: แถวว่างก็มี ◀ ▶ (จาง) + Tool Bar ตำแหน่งเดียวกับหน้าที่มีแท็บ */
-        <div data-detailbar="1" className="ph-chrome">
-          <TabBar scroller arrows="always" tabs={[]} value={null} onChange={() => {}} after={isMobile ? undefined : toolBar} />
-          {isMobile && toolBar && <div data-ph="toolbar-row" style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 6 }}>{toolBar}</div>}
-        </div>
-      )}
-      {emptyDetailRow && !std && (
+      {/* 📍 แถว 2 เมื่อไม่มีแท็บ/ไม่มีรายการ Detail Bar — ถือกลุ่มขวาอย่างเดียว (ไม่วาด ◀ ▶ จางแบบ std 27/11) · "ทั้งหมด" = ล้างตัวกรอง */}
+      {emptyDetailRow && (
         <div data-detailbar="1" className="ph-chrome" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
           minHeight: 36, paddingBottom: 2, borderBottom: '1px solid var(--border)' }}>
-          {toolBar || <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} />}
+          {row2After}
         </div>
       )}
-      {detailItems && !(std && tabsInPage) && detailRow}
+      {emptyDetailRow && row2Below}
 
       {tabsInPage && renderTabs()}
-      {/* 📐 std + แท็บอยู่ในหน้า (27/11): แท็บ = Detail Bar แถวแรก (ถือ Tool Bar) · รายการพื้นที่ SAP ตามมาเป็นแถวที่ 2 */}
-      {detailItems && std && tabsInPage && detailRow}
+      {/* 📍 Detail Bar รายการพื้นที่ SAP — ใต้แถบแท็บ (มีแท็บ) หรือเป็นแถว 2 เอง (ไม่มีแท็บ) */}
+      {detailItems && detailRow}
 
       {/* ── ลำดับแนวตั้งตายตัวทุกหน้า: breadcrumb → ชื่อหน้า|ปุ่มคำสั่ง → แท็บ → แถบกรอง → เนื้อหา ──
           (user 24/09: "ลำดับยังโดดไปมา เดี๋ยวแท็บมาก่อนช่องค้นหา บางหน้าค้นหาอยู่บนสุดก่อนแท็บ") */}

@@ -11,13 +11,19 @@
       → แถว field='sensor' + sensor_kind/sensor_point (ไม่ผูกไลน์/โซน) · ingest-energy v13 เขียนลง sensor_readings
       📄 docs/modules/integration-hub.md §ผูก topic → ชนิดเซนเซอร์
 
+   🙈 08/12 (คำสั่ง user "ทำปุ่ม ไม่ใช้ ในหน้า topic ด้วย"): topic ที่ต้นทางยังส่งแต่ไม่ต้องการ → ติดธง ignored_at
+      (ลบแล้วกลับมาในนาทีถัดไป) · ซ่อนจากกล่อง "ยังไม่ได้ผูก" แต่ต้องเขียนว่าซ่อนกี่ตัว + กดเอากลับได้
+      📄 docs/modules/integration-hub.md §ปุ่มไม่ใช้ topic
+
    ⚠️ สิทธิ์ใช้ `energy:record` เดิม ไม่สร้าง key ใหม่ — เลี่ยงกับดัก seed enum_range
       (role ที่เพิ่มทีหลังจะไม่มีแถว = เข้าไม่ได้แบบ fail-closed) · mtn/engineer มีอยู่แล้ว */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { UserContext } from '../App';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { MQTT_FIELDS, mqttField, LIVE_STALE_MIN, liveAgeMin } from '../utils/energy';
-import { DeleteButton } from './IconButton';
+import { DeleteButton, IconButton } from './IconButton';
+import Icon from './Icon';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
@@ -25,6 +31,7 @@ const inp = { width: '100%', padding: '7px 9px', borderRadius: 7, border: '1px s
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 };
 const th = { textAlign: 'left', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700, padding: '7px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
 const td = { padding: '6px 8px', borderBottom: '1px solid var(--border)', fontSize: 12.5 };
+const smallBtn = { padding: '3px 10px', borderRadius: 'var(--r-md)', fontSize: 11.5, fontWeight: 700, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--accent)', cursor: 'pointer' };
 const secTitle = { fontSize: 13, fontWeight: 800, color: 'var(--text)', margin: '0 0 8px' };
 const GOOD = '#22c55e', WARN = '#f59e0b', BAD = '#ef4444';
 
@@ -36,6 +43,7 @@ const sensorKeyOf = (v) => (String(v || '').startsWith(SENSOR_PREFIX) ? String(v
 const pointFromTopic = (t) => { const p = String(t || '').split('/').filter(Boolean); return p.length >= 3 ? p.slice(1, -1).join('/') : ''; };
 
 export default function EnergyMqttTopics({ points, canEdit }) {
+  const { fullName } = useContext(UserContext) || {};
   const [rows, setRows] = useState([]);
   const [live, setLive] = useState([]);
   const [unmapped, setUnmapped] = useState([]);
@@ -47,6 +55,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
   const [form, setForm] = useState(EMPTY);
   const [editId, setEditId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showIgnored, setShowIgnored] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,6 +148,21 @@ export default function EnergyMqttTopics({ points, canEdit }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   /* topic ที่ระบบเจอแต่ยังไม่มีใครผูก → กดแล้วเติมลงฟอร์มให้เลย (ไม่ต้องพิมพ์ตาม) */
+  /* 🙈 ไม่ใช้ / เอากลับ — ติดธงที่แถวเดิม (ingest upsert แค่ topic/sample/last_seen ⇒ ธงไม่ถูกทับ) */
+  const setIgnored = async (u, ignore) => {
+    if (ignore && !await askConfirm(`${tr("ตั้ง")} topic "${u.topic}" ${tr("เป็น \"ไม่ใช้\"?")}\n\n${tr("จะซ่อนจากรายการ topic ที่ยังไม่ได้ผูก (กดเอากลับได้ภายหลัง) · ค่าจาก topic นี้ยังไม่ถูกเก็บเหมือนเดิม")}`)) return;
+    const patch = ignore
+      ? { ignored_at: new Date().toISOString(), ignored_by: fullName || null }
+      : { ignored_at: null, ignored_reason: null, ignored_by: null };
+    const { data, error } = await supabaseDR.from('energy_topic_unmapped').update(patch).eq('topic', u.topic).select('topic');
+    if (error) return toast.error(error.message);
+    if (!(data || []).length) return toast.error(tr("บันทึกไม่สำเร็จ (ไม่มีแถวถูกแก้)"));
+    toast.success(ignore ? tr("ตั้งเป็นไม่ใช้แล้ว") : tr("เอากลับมาแล้ว"));
+    load();
+  };
+  const unmappedActive = unmapped.filter(u => !u.ignored_at);
+  const unmappedIgnored = unmapped.filter(u => u.ignored_at);
+
   const adoptTopic = (u) => {
     setEditId(null);
     setForm({ ...EMPTY, topic: u.topic, sensor_point: pointFromTopic(u.topic) });
@@ -152,11 +176,11 @@ export default function EnergyMqttTopics({ points, canEdit }) {
       {/* ⚠️ สถานะระบบ — เรื่องสำคัญที่สุดของหน้านี้ ต้องอยู่บนสุดและอ่านไม่ผิด */}
       {missing ? (
         <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid #ef4444', borderRadius: 'var(--r-md)', padding: '10px 12px', fontSize: 12.5 }}>
-          ⚠️ <b>{tr('ยังไม่ได้ apply migration')} <code>20260820_energy_mqtt_topics</code></b> — {tr("ยังเพิ่ม topic ไม่ได้ (แจ้ง")} admin)
+          <Icon name="TriangleAlert" size={14} style={{ color: BAD }} /> <b>{tr('ยังไม่ได้ apply migration')} <code>20260820_energy_mqtt_topics</code></b> — {tr("ยังเพิ่ม topic ไม่ได้ (แจ้ง")} admin)
         </div>
       ) : !bridgeAlive ? (
         <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: '10px 12px', fontSize: 12.5, lineHeight: 1.65 }}>
-          📡 <b>{tr('ยังไม่มีข้อมูลเข้ามาจากมิเตอร์')}</b>
+          <Icon name="RadioTower" size={14} style={{ color: WARN }} /> <b>{tr('ยังไม่มีข้อมูลเข้ามาจากมิเตอร์')}</b>
           {newestAge != null && <> {tr('(ล่าสุดเมื่อ')} {newestAge} {tr('นาทีที่แล้ว — เกิน')} {LIVE_STALE_MIN} {tr("นาที ถือว่าขาดการติดต่อ")})</>}
           <div style={{ marginTop: 4, color: 'var(--text2)' }}>
             <b>{tr('ตั้ง topic ไว้ล่วงหน้าที่นี่ได้เลย')}</b> {tr("แต่จะยังไม่มีค่าเข้ามาจนกว่าจะมีครบ 2 อย่าง")}:
@@ -166,14 +190,14 @@ export default function EnergyMqttTopics({ points, canEdit }) {
         </div>
       ) : (
         <div style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid #22c55e', borderRadius: 'var(--r-md)', padding: '10px 12px', fontSize: 12.5 }}>
-          ✅ <b>{tr('ระบบกำลังรับข้อมูลอยู่')}</b> {tr('— ค่าล่าสุดเข้ามาเมื่อ')} {newestAge} {tr("นาทีที่แล้ว")}
+          <Icon name="CircleCheck" size={14} style={{ color: GOOD }} /> <b>{tr('ระบบกำลังรับข้อมูลอยู่')}</b> {tr('— ค่าล่าสุดเข้ามาเมื่อ')} {newestAge} {tr("นาทีที่แล้ว")}
         </div>
       )}
 
       {/* ── ฟอร์มเพิ่ม/แก้ไข ── */}
       {canEdit && !missing && (
         <div style={{ ...card, background: 'var(--bg3)' }}>
-          <div style={secTitle}>{editId ? tr('✏️ แก้ไข topic') : tr('➕ เพิ่ม topic')}</div>
+          <div style={secTitle}><Icon name={editId ? 'Pencil' : 'Plus'} size={14} /> {editId ? tr('แก้ไข topic') : tr('เพิ่ม topic')}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <label style={{ fontSize: 11.5, color: 'var(--muted)', flex: '2 1 260px' }}>MQTT topic<br />
               <input value={form.topic} onChange={e => setForm(f => ({ ...f, topic: e.target.value }))}
@@ -217,7 +241,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
               <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} style={inp} /></label>
             <button onClick={save} disabled={busy}
               style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-              {busy ? '⏳' : editId ? tr('💾 บันทึก') : tr('+ เพิ่ม')}
+              {busy ? <Icon name="LoaderCircle" size={14} /> : editId ? <><Icon name="Save" size={14} /> {tr('บันทึก')}</> : tr('+ เพิ่ม')}
             </button>
             {editId && <button onClick={() => { setEditId(null); setForm(EMPTY); }}
               style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>}
@@ -225,35 +249,64 @@ export default function EnergyMqttTopics({ points, canEdit }) {
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, lineHeight: 1.6 }}>
             <b>{tr('payload เป็นตัวเลขล้วน')}</b> {tr('(เช่น')} <code>26.2</code>) → {tr("เว้นช่อง JSON ว่าง")} ·
             <b> {tr('payload เป็น JSON')}</b> {tr('(เช่น')} <code>{'{"data":{"activePower":26.2}}'}</code>) → {tr("ใส่")} <code>$.data.activePower</code><br />
-            🌡️ {tr("เลือกชนิดเซนเซอร์ (เช่น Vibration/Temp) = ค่าเก็บเป็นข้อมูลเซนเซอร์รายนาที ไม่ใช่ค่าไฟ · ต้องส่งจากต้นทางที่ลงทะเบียนในศูนย์เชื่อมต่อ")}<br />
-            📌 topic {tr("เดียวส่งได้หลายค่า — เพิ่มหลายแถวโดยใช้ topic เดิมแต่เปลี่ยน \"ค่าที่อ่าน\" (เช่น kW กับ kWh สะสม")})
+            <Icon name="Thermometer" size={12} /> {tr("เลือกชนิดเซนเซอร์ (เช่น Vibration/Temp) = ค่าเก็บเป็นข้อมูลเซนเซอร์รายนาที ไม่ใช่ค่าไฟ · ต้องส่งจากต้นทางที่ลงทะเบียนในศูนย์เชื่อมต่อ")}<br />
+            <Icon name="Pin" size={12} /> topic {tr("เดียวส่งได้หลายค่า — เพิ่มหลายแถวโดยใช้ topic เดิมแต่เปลี่ยน \"ค่าที่อ่าน\" (เช่น kW กับ kWh สะสม")})
           </div>
         </div>
       )}
 
       {/* ── topic ที่ระบบเจอแต่ยังไม่มีใครผูก — ห้ามหายเงียบ ── */}
-      {unmapped.length > 0 && (
+      {unmappedActive.length > 0 && (
         <div style={{ ...card, borderColor: WARN }}>
-          <div style={secTitle}>{tr('❓ topic ที่ระบบได้รับ แต่ยังไม่ได้ผูกกับจุดวัด (')}{unmapped.length})</div>
+          <div style={secTitle}><Icon name="CircleHelp" size={14} style={{ color: WARN }} /> {tr('topic ที่ระบบได้รับ แต่ยังไม่ได้ผูกกับจุดวัด (')}{unmappedActive.length})</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
             {tr("ค่าจาก topic พวกนี้")} <b>{tr('ยังไม่ถูกเก็บ')}</b> — {tr("กด \"ผูก\" เพื่อเติมลงฟอร์มด้านบน")}
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={th}>topic</th><th style={th}>{tr('ตัวอย่างค่า')}</th><th style={th}>{tr('เห็นล่าสุด')}</th><th style={th} /></tr></thead>
             <tbody>
-              {unmapped.map(u => (
+              {unmappedActive.map(u => (
                 <tr key={u.topic}>
                   <td style={{ ...td, fontFamily: 'monospace', fontSize: 11.5 }}>{u.topic}</td>
                   <td style={{ ...td, fontFamily: 'monospace', fontSize: 11, color: 'var(--muted)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.sample || '—'}</td>
                   <td style={{ ...td, color: 'var(--muted)' }}>{liveAgeMin(u.last_seen) != null ? `${liveAgeMin(u.last_seen)} ${tr("นาทีก่อน")}` : '—'}</td>
                   <td style={{ ...td, textAlign: 'right' }}>
-                    {canEdit && <button onClick={() => adoptTopic(u)}
-                      style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', fontSize: 11.5, fontWeight: 700, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--accent)', cursor: 'pointer' }}>{tr('+ ผูก')}</button>}
+                    {canEdit && <span style={{ display: 'inline-flex', gap: 6 }}>
+                      <button onClick={() => adoptTopic(u)} style={smallBtn}>{tr('+ ผูก')}</button>
+                      <button onClick={() => setIgnored(u, true)} style={{ ...smallBtn, color: 'var(--muted)' }}><Icon name="EyeOff" size={12} /> {tr('ไม่ใช้')}</button>
+                    </span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* ── topic ที่ตั้งเป็น "ไม่ใช้" — ซ่อนได้ แต่ต้องบอกว่าซ่อนกี่ตัว (ห้ามหายเงียบ) ── */}
+      {unmappedIgnored.length > 0 && (
+        <div style={{ ...card, padding: '10px 14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)' }}>
+            <span><Icon name="EyeOff" size={13} /> {tr('ซ่อน')} <b>{unmappedIgnored.length}</b> topic {tr('ที่ตั้งเป็น "ไม่ใช้"')}</span>
+            <button onClick={() => setShowIgnored(v => !v)} style={{ ...smallBtn, color: 'var(--text2)' }}>{showIgnored ? tr('ซ่อนรายการ') : tr('ดูรายการ')}</button>
+          </div>
+          {showIgnored && (
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
+              <thead><tr><th style={th}>topic</th><th style={th}>{tr('ตั้งไม่ใช้โดย')}</th><th style={th}>{tr('เห็นล่าสุด')}</th><th style={th} /></tr></thead>
+              <tbody>
+                {unmappedIgnored.map(u => (
+                  <tr key={u.topic}>
+                    <td style={{ ...td, fontFamily: 'monospace', fontSize: 11.5, color: 'var(--muted)' }}>{u.topic}</td>
+                    <td style={{ ...td, color: 'var(--muted)' }}>{u.ignored_by || '—'}</td>
+                    <td style={{ ...td, color: 'var(--muted)' }}>{liveAgeMin(u.last_seen) != null ? `${liveAgeMin(u.last_seen)} ${tr("นาทีก่อน")}` : '—'}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>
+                      {canEdit && <button onClick={() => setIgnored(u, false)} style={smallBtn}><Icon name="Undo2" size={12} /> {tr('เอากลับ')}</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 
@@ -287,8 +340,8 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                       {r.json_path && <div style={{ color: 'var(--muted)', fontSize: 11 }}>{r.json_path}</div>}
                       {r.note && <div style={{ color: 'var(--muted)', fontSize: 11, fontFamily: 'var(--font-body)' }}>{r.note}</div>}
                     </td>
-                    <td style={td}>{isSensor ? `🌡️ ${f.label}` : tr(f.label)}<span style={{ color: 'var(--muted)' }}>{f.unit ? ` (${f.unit})` : ''}</span></td>
-                    <td style={td}>{isSensor ? <span style={{ fontFamily: 'monospace', fontSize: 11.5 }}>📍 {r.sensor_point}</span> : <>{r.scope_kind === 'zone' ? '🔧' : '🏭'} {r.scope_name}</>}</td>
+                    <td style={td}>{isSensor ? <><Icon name="Thermometer" size={12} /> {f.label}</> : tr(f.label)}<span style={{ color: 'var(--muted)' }}>{f.unit ? ` (${f.unit})` : ''}</span></td>
+                    <td style={td}>{isSensor ? <span style={{ fontFamily: 'monospace', fontSize: 11.5 }}><Icon name="MapPin" size={12} /> {r.sensor_point}</span> : <><Icon name={r.scope_kind === 'zone' ? 'Wrench' : 'Factory'} size={12} /> {r.scope_name}</>}</td>
                     <td style={{ ...td, color: Number(r.scale) === 1 ? 'var(--muted)' : 'var(--text)' }}>×{r.scale}</td>
                     <td style={{ ...td, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                       {l?.value != null ? `${l.value}${f.unit ? ` ${f.unit}` : ''}` : <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}
@@ -296,8 +349,8 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                     <td style={{ ...td, fontSize: 11.5 }}>
                       {/* ⚠️ "ยังไม่เคยได้รับ" ≠ "ค่าเป็น 0" — ต้องแยกให้ขาด */}
                       {l == null ? <span style={{ color: 'var(--muted)' }}>{isSensor ? tr('ไม่มีค่าใน 60 นาทีล่าสุด') : tr('ยังไม่เคยได้รับข้อมูล')}</span>
-                        : stale ? <span style={{ color: WARN, fontWeight: 700 }}>{tr('⚠ ขาดการติดต่อ')} {age} {tr('นาที')}</span>
-                          : <span style={{ color: GOOD, fontWeight: 700 }}>✓ {age} {tr('นาทีก่อน')}</span>}
+                        : stale ? <span style={{ color: WARN, fontWeight: 700 }}><Icon name="TriangleAlert" size={12} /> {tr('ขาดการติดต่อ')} {age} {tr('นาที')}</span>
+                          : <span style={{ color: GOOD, fontWeight: 700 }}><Icon name="Check" size={12} /> {age} {tr('นาทีก่อน')}</span>}
                     </td>
                     {canEdit && (
                       <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -305,7 +358,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                           style={{ padding: '3px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, marginRight: 4, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: r.is_active ? GOOD : 'var(--muted)', cursor: 'pointer' }}>
                           {r.is_active ? tr('ใช้อยู่') : tr('ปิด')}
                         </button>
-                        <button onClick={() => editRow(r)} style={{ padding: '3px 8px', borderRadius: 'var(--r-md)', fontSize: 11, marginRight: 4, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>✏️</button>
+                        <IconButton onClick={() => editRow(r)} title={tr('แก้ไข')} style={{ marginRight: 4 }}><Icon name="Pencil" size={14} /></IconButton>
                         <DeleteButton onClick={() => del(r)} title={tr('ลบ')} />
                       </td>
                     )}
@@ -319,7 +372,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
 
       <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.7 }}>
         <b>{tr('สิ่งที่ต้องเตรียมฝั่งโรงงาน:')}</b> MQTT broker (Mosquitto {tr("ฟรี) · เครื่องเล็กๆ 1 เครื่องรัน bridge ตลอดเวลา · มิเตอร์/gateway ที่ publish ค่าได้")}<br />
-        ⚠️ <b>{tr('bridge ต้องสรุปค่าเป็นช่วง 15 นาทีก่อนส่ง ห้ามส่งทุก message')}</b> — {tr("มิเตอร์ publish ทุก 1-5 วินาที 20 ตัว = 1.7 ล้าน message/วัน เขียนลงฐานตรงๆ พื้นที่เต็มในไม่กี่สัปดาห์ (ดู")} `ENERGY_MONITORING_DESIGN.md` §14.2)
+        <Icon name="TriangleAlert" size={12} style={{ color: WARN }} /> <b>{tr('bridge ต้องสรุปค่าเป็นช่วง 15 นาทีก่อนส่ง ห้ามส่งทุก message')}</b> — {tr("มิเตอร์ publish ทุก 1-5 วินาที 20 ตัว = 1.7 ล้าน message/วัน เขียนลงฐานตรงๆ พื้นที่เต็มในไม่กี่สัปดาห์ (ดู")} `ENERGY_MONITORING_DESIGN.md` §14.2)
       </div>
     </div>
   );

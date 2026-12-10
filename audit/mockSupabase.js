@@ -1,4 +1,5 @@
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
+import LEAN_FX from '../src/lib/__tests__/fixtures/leanToolsSample.json'   // 🎯 Lean Tools (10/12)
 
 /* 🧲 วันทำงาน "วันนี้" ของ harness — ใช้เฉพาะแถวที่ต้องอยู่ในกรอบที่จอกำลังดูจริงๆ
    (กฎเดียวกับ `getWorkDate()`: ก่อน 08:00 = วันก่อนหน้า) · แถวอื่นยังตรึงวันที่ไว้เหมือนเดิม */
@@ -131,6 +132,8 @@ const ROW = (i) => ({
      เพื่อให้พฤติกรรม harness เท่าเดิมเป๊ะ แต่ยังพาโค้ดไปเดินทาง `dtCategoryOf` ที่อ่านค่าที่ตรึง
      ⚠️ แถว NULLISH ไม่มีคีย์นี้ (= null) = เคส "กะเก่าที่ยังไม่ตรึง" ต้องถอยไปทะเบียนสดได้ */
   dt_category: 'unplanned', dt_planned_cap_min: null,
+  /* 🛡️ ธง Safety device ของหัวข้อตรวจ AM/PM (08/12 · utils/safetyDevice.js) — ทุก 3 แถวเปิด ⇒ สวีปเดินสาขาป้าย/ช่องติ๊กจริง */
+  is_safety_device: i % 3 === 0,
   dr_defect_types: { name_th: DEF_NAMES[i % DEF_NAMES.length] },
   /* ⚠️ ต้องมี line_name ในตัว embed ด้วย (2026-09-15) — เดิมไม่มี ⇒ ทุกโค้ดที่ถามว่า
      "พาร์ทใบนี้ผูกกับไลน์ไหน" ผ่าน kanban_standards.dr_products.line_name ได้ undefined
@@ -269,6 +272,16 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* 🎯 Lean Tools (10/12 · ห้ามถอด) — `data` jsonb ของงานศึกษา ต้องมีแถวจับเวลาจริง ไม่งั้นทุกส่วน (Line Balance/
+     Yamazumi/เจาะ Process/Standard Work/สรุป) เดินแต่สาขา "ยังไม่มีข้อมูล" · ใช้ชุดจริงจาก LEANTOOLS.xlsm (fixture เทส)
+     · แถว NULLISH ให้ `data` = null (= งานเก่า/ว่าง ต้องไม่พัง) */
+  lean_studies: (r, i) => isNullish(r) ? { ...r, id: `ls-${i}`, data: null } : ({
+    ...r, id: `ls-${i}`, title: `งานศึกษา ${i}`, data: {
+      demand: { basis: 'week', value: 1200, mode: 'ot', workDaysMonth: 21 },
+      rows: LEAN_FX.rows.map(({ process, step, element, times, cls }) => ({ process, step, element, times, cls })),
+      procs: Object.fromEntries(Object.entries(LEAN_FX.oee).map(([k, v]) => [k, { a: v.a * 100, p: v.p * 100, q: v.q * 100, wipBefore: i % 2 ? 50 : null }])),
+    },
+  }),
   /* 🏭 Smart Factory จุดโปรเจค (06/12 smf01 · ห้ามถอด) — เดิม project_code ว่างทุกแถว ⇒ หมุด/จอ Std OEE/Setting › Layout
      เดินแต่สาขา "ยังไม่มีจุด" · แถว 1-3 = OEE (ผูกไลน์ + รูปไลน์) · Energy · Vision วางบนผังแล้ว · ที่เหลือยังไม่วาง */
   act03_site: (r, i) => isNullish(r) ? r : ({
@@ -567,6 +580,13 @@ const TABLE_ROWS = {
   improvements: (r, i) => ({ ...r, title: `ลดเวลาเครื่องหยุด Robot ครั้งที่ ${i}`, line_name: isNullish(r) || i % 5 === 0 ? null : LINE_NAME(i % 3),
     status: i % 4 === 0 ? 'done' : i % 7 === 0 ? 'cancelled' : 'monitoring', start_date: _recentDay(i % 20), do_started_at: i % 2 ? _recentDay(i % 10) : null,
     created_at: `${_recentDay(i % 20)}T08:00:00+07:00`, updated_at: `${_recentDay(i % 6)}T08:00:00+07:00`, problem_label: 'Robot (Alarm/Error)' }),
+  /* 📅 08/12 ขั้นงานโปรเจคปรับปรุง (PDCA 5 ขั้น) — ให้ปุ่ม "ดูแผนเต็ม" (PlanGantt ในป็อปอัพ) มีของให้วาด: เสร็จตรง/เสร็จช้า · กำลังทำ · เลยแผน · รอเริ่ม (ห้ามถอด) */
+  improvement_milestones: (r, i) => {
+    const k = i % 5, PH = ['plan', 'do', 'do', 'check', 'act'], T = ['วิเคราะห์สาเหตุ Robot Alarm', 'สั่งทำ JIG ใหม่', 'ติดตั้ง + ปรับตั้ง', 'เทียบผลก่อน/หลัง', 'ทำมาตรฐานงาน'];
+    const st = ['done', 'done', 'doing', 'todo', 'todo'][k];
+    return { ...r, improvement_id: `id-${Math.floor(i / 5)}`, sort_order: k, title: T[k], phase: PH[k], status: st, assignee: ['สมชาย ใจดี', 'ประยุทธ แสงทอง', 'วิไล ทองดี'][k % 3],
+      planned_start: _recentDay(40 - k * 12), planned_end: _recentDay(30 - k * 12), done_at: st === 'done' ? _recentDay(k === 1 ? 14 : 31) : null };
+  },
   /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
   act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
     status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
@@ -868,6 +888,83 @@ const MOCK_DAY = (n) => {
 }
 
 const TABLE_FIXED = {
+  /* 🚀 NPI Tooling (08/12 · ตัวอย่างของกลางแผนงาน) — แผนข้ามปี 21/05 → 19/01 แบบรูปที่ user ส่ง · ครบทุกไฟ (เสร็จ/ใกล้กำหนด/เลยกำหนด/ยังไม่เริ่ม)
+     + แผนที่ไม่มีขั้นงาน + ขั้นที่ไม่มีวันแผน ⇒ สาขา "ยังไม่มีวันแผน" ถูกวาด · ห้ามถอด */
+  npi_parts: [
+    { id: 'np-1', project_id: 'id-1', part_no: '61121-X7A00', part_name: 'REINF FRONT PILLAR RH', line_name: LINE_NAME(1), status: 'active' },
+    { id: 'np-2', project_id: 'id-1', part_no: '61122-X7A00', part_name: 'REINF FRONT PILLAR LH', line_name: LINE_NAME(1), status: 'active' },
+  ],
+  npi_tooling_plans: [
+    { id: 'nt-1', part_id: 'np-1', tool_name: 'OP10 DRAW DIE', tool_kind: 'die', maker_name: 'TSAT Die Shop', maker_kind: 'internal', po_no: 'PO-6905-114', die_set_code: 'DS-0123',
+      plan_start: '2026-05-21', plan_end: '2027-01-19', actual_start: '2026-05-25', actual_end: null, status: 'in_progress', owner_name: 'สมชาย ใจดี', note: null },
+    { id: 'nt-2', part_id: 'np-1', tool_name: 'CHECKING FIXTURE RH', tool_kind: 'checking_fixture', maker_name: 'ABC Gauge Co.', maker_kind: 'external', po_no: null, die_set_code: null,
+      plan_start: '2026-08-03', plan_end: '2026-11-30', actual_start: '2026-08-10', actual_end: null, status: 'in_progress', owner_name: 'วิไล ทองดี', note: 'รอแก้ไขตามผลวัด' },
+    { id: 'nt-3', part_id: 'np-2', tool_name: 'WELDING JIG LH', tool_kind: 'jig', maker_name: 'TSAT Jig Shop', maker_kind: 'internal', po_no: null, die_set_code: null,
+      plan_start: '2026-12-14', plan_end: '2027-02-26', actual_start: null, actual_end: null, status: 'planned', owner_name: null, note: null },
+    { id: 'nt-4', part_id: 'np-2', tool_name: 'OP20 TRIM DIE', tool_kind: 'die', maker_name: null, maker_kind: 'external', po_no: null, die_set_code: null,
+      plan_start: null, plan_end: null, actual_start: null, actual_end: null, status: 'planned', owner_name: null, note: null },
+  ],
+  npi_tooling_steps: [
+    { id: 'ns-1', tooling_id: 'nt-1', seq: 10, name: 'Design / Simulation', plan_start: '2026-05-21', plan_end: '2026-07-10', actual_start: '2026-05-25', actual_end: '2026-07-08', progress_pct: 100, status: 'completed', responsible_name: 'สมชาย ใจดี', note: null },
+    { id: 'ns-2', tooling_id: 'nt-1', seq: 20, name: 'Machining / Casting', plan_start: '2026-07-13', plan_end: '2026-10-16', actual_start: '2026-07-15', actual_end: '2026-10-28', progress_pct: 100, status: 'completed', responsible_name: 'ประยุทธ แสงทอง', note: null },
+    { id: 'ns-3', tooling_id: 'nt-1', seq: 30, name: 'Try-out T1–T3', plan_start: '2026-10-19', plan_end: '2026-12-11', actual_start: '2026-10-29', actual_end: null, progress_pct: 60, status: 'in_progress', responsible_name: 'ประยุทธ แสงทอง', note: 'T2 รอยย่นมุม R' },
+    { id: 'ns-4', tooling_id: 'nt-1', seq: 40, name: 'Buy-off / Transfer', plan_start: '2026-12-14', plan_end: '2027-01-19', actual_start: null, actual_end: null, progress_pct: 0, status: 'not_started', responsible_name: null, note: null },
+    { id: 'ns-5', tooling_id: 'nt-2', seq: 10, name: 'Design CF', plan_start: '2026-08-03', plan_end: '2026-09-04', actual_start: '2026-08-10', actual_end: '2026-09-11', progress_pct: 100, status: 'completed', responsible_name: 'วิไล ทองดี', note: null },
+    { id: 'ns-6', tooling_id: 'nt-2', seq: 20, name: 'Make + CMM', plan_start: '2026-09-07', plan_end: '2026-11-30', actual_start: '2026-09-14', actual_end: null, progress_pct: 70, status: 'in_progress', responsible_name: 'วิไล ทองดี', note: null },
+    { id: 'ns-7', tooling_id: 'nt-3', seq: 10, name: 'Design jig', plan_start: '2026-12-14', plan_end: '2027-01-15', actual_start: null, actual_end: null, progress_pct: 0, status: 'not_started', responsible_name: null, note: null },
+    { id: 'ns-8', tooling_id: 'nt-3', seq: 20, name: 'Make + Try', plan_start: null, plan_end: null, actual_start: null, actual_end: null, progress_pct: 0, status: 'not_started', responsible_name: null, note: null },
+  ],
+  /* 💰 100P & CR (08/12 · ตัวอย่างของกลางชิ้นสถานะ) — ยอดขาย 11 เดือน (ธ.ค. ยังไม่กรอก) · เดือนผ่าน/เฉียด/ไม่ผ่านปนกัน + โปรเจค CR มี progress */
+  act01_setting: [{ key: 'target_100p_pct', value: '1' }, { key: 'commit_100p_pct', value: '0.8' }, { key: 'target_cr_pct', value: '1' }],
+  act01_month: Array.from({ length: 11 }, (_, i) => ({ year: new Date().getFullYear(), month: i + 1, sales: 52e6 + i * 1.3e6, cr_pur: [210e3, 180e3, 260e3, 140e3, 300e3, 90e3, 220e3, 250e3, 120e3, 310e3, 200e3][i], remark: null, updated_at: null, updated_by_name: null })),
+  act01_project: [
+    ...[['1', 'ลดเวลา Setup เครื่อง SP-72', 'Productivity up'], ['2', 'ลด CT ไลน์ HYDROFORM', 'Reduce Cycle time'], ['3', 'ลดเศษคอยล์ Blank', 'Reduce Material'], ['4', 'ลดคนไลน์ Assy 1 คน', 'Reduce Manpower']]
+      .map(([g, n, gn], i) => ({ id: `p1-${i}`, year: new Date().getFullYear(), kind: '100P', grp_no: g, grp_name: gn, item_no: String(i + 1), name: n, material: null, material_name: null, owner: 'ทีม PE', department: 'PE', plan_month: null, detail: null, ptype: null, target: null, progress: null, registered: null, remark: null, sort_no: i, status: 'Active', updated_at: null, updated_by_name: null })),
+    ...[['ลดค่าไฟคอมเพรสเซอร์', 1.2e6, 0.82], ['ลดถุงมือ PPE', 3e5, 1.05], ['ลดน้ำมันไฮดรอลิก', 6e5, 0.35]]
+      .map(([n, t, pr], i) => ({ id: `cr-${i}`, year: new Date().getFullYear(), kind: 'CR', grp_no: null, grp_name: null, item_no: `C${i + 1}`, name: n, material: null, material_name: null, owner: 'MTN', department: 'MTN', plan_month: null, detail: null, ptype: null, target: t, progress: pr, registered: null, remark: null, sort_no: i, status: 'Active', updated_at: null, updated_by_name: null })),
+  ],
+  act01_saving: [
+    ...Array.from({ length: 11 }, (_, m) => [0, 1, 2, 3].map(p => ({ id: `s1-${m}-${p}`, project_id: `p1-${p}`, month: m + 1, amount: [140e3, 95e3, 160e3, 120e3][p] * [1.1, 0.7, 1.0, 1.2, 0.5, 0.9, 1.0, 1.15, 0.85, 1.05, 0.95][m] }))).flat(),
+    ...Array.from({ length: 11 }, (_, m) => [0, 1, 2].map(p => ({ id: `s2-${m}-${p}`, project_id: `cr-${p}`, month: m + 1, amount: [80e3, 25e3, 18e3][p] }))).flat(),
+  ],
+  /* 📦 Store Usage ใบจอง (09/12 · ห้ามถอด) — ครบทุกกิ่งของ Receiving › ยืนยันยอด: รอเซ็น · เซ็นครบรอสโตร์ยืนยัน ·
+     ยืนยันแล้ว (มีบรรทัดปรับลด + ตัดเป็น 0 พร้อมเหตุผล) · จ่ายแล้ว · ร่าง (ต้องไม่โผล่) · บรรทัดเกิน MAX + ไม่มีราคา */
+  /* 🛍️ ร้านเบิก (09/12 · ห้ามถอด) — ของ CC 214102 มีรูป/ไม่มีรูป · ทุกสถานะ (หมด · ต่ำกว่า MIN · ถึง MIN · ปกติ · เกิน MAX) · ไม่มีราคา */
+  su_cc_items: [
+    { id: 'ci-1', cost_center: '214102', item_id: 'it-g', max_qty: 240, min_qty: 24, on_hand: 0, dept_label: null, su_items: { mat_no: '30001001', name: 'ถุงมือผ้าเคลือบยาง (mock)', uom: 'PR', unit_price: 18, kind: 'consumable', pack_qty: 12, order_rule: 'สั่งทีละ 12', image_path: null } },
+    { id: 'ci-2', cost_center: '214102', item_id: 'it-m', max_qty: 100, min_qty: 20, on_hand: 12, dept_label: null, su_items: { mat_no: '30001002', name: 'หน้ากากกรองฝุ่น N95 (mock)', uom: 'PC', unit_price: 25, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-3', cost_center: '214102', item_id: 'it-t', max_qty: 24, min_qty: 6, on_hand: 6, dept_label: null, su_items: { mat_no: '30001003', name: 'เทปกาวผ้า 2 นิ้ว สีเงิน ม้วนใหญ่สำหรับงานซ่อมบำรุงทั่วไป (mock)', uom: 'ROL', unit_price: null, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-4', cost_center: '214102', item_id: 'it-e', max_qty: 50, min_qty: 10, on_hand: 30, dept_label: null, su_items: { mat_no: '30001004', name: 'ที่อุดหูโฟม (mock)', uom: 'PR', unit_price: 4.5, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+    { id: 'ci-5', cost_center: '214102', item_id: 'it-c', max_qty: 20, min_qty: 5, on_hand: 35, dept_label: null, su_items: { mat_no: '30001005', name: 'ผ้าเช็ดมือ (mock)', uom: 'KG', unit_price: 60, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
+  ],
+  su_members: [
+    { id: 'sm-1', cost_center: '214102', user_id: 'x', role: 'admin', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
+    { id: 'sm-2', cost_center: '214102', user_id: 'u-r1', role: 'requester', can_request: true, can_book: false, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
+    { id: 'sm-3', cost_center: '214103', user_id: 'u-r1', role: 'requester', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
+    { id: 'sm-4', cost_center: '214103', user_id: 'x', role: 'requester', can_request: false, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
+  ],
+  su_bookings: [
+    { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by: 'u-bk-a', created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
+    { id: 'bk-b', cost_center: '214102', month: '2026-12', status: 'approved', sap_reserv_no: '0012345678', created_by: 'u-bk-b', created_by_name: 'mock ผู้จอง B', approved_at: '2026-12-04T03:00:00Z', confirmed_at: '2026-12-06T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: null, updated_at: '2026-12-06T02:00:00Z' },
+    { id: 'bk-c', cost_center: '214103', month: '2026-12', status: 'in_review', sap_reserv_no: null, created_by: 'u-bk-c', created_by_name: 'mock ผู้จอง C', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-03T03:00:00Z' },
+    { id: 'bk-d', cost_center: '214104', month: '2026-12', status: 'issued', sap_reserv_no: '0012345679', created_by: 'u-bk-d', created_by_name: 'mock ผู้จอง D', approved_at: '2026-12-02T03:00:00Z', confirmed_at: '2026-12-03T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: '2026-12-07T02:00:00Z', updated_at: '2026-12-07T02:00:00Z' },
+    { id: 'bk-e', cost_center: '214105', month: '2026-12', status: 'draft', sap_reserv_no: null, created_by: 'u-bk-e', created_by_name: 'mock ผู้จอง E', approved_at: null, confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-01T03:00:00Z' },
+  ],
+  su_booking_lines: (() => {
+    const IT = {
+      g: { mat_no: '30001001', name: 'ถุงมือผ้าเคลือบยาง (mock)', uom: 'PR', unit_price: 18, store_qty: 400, pack_qty: 12, order_rule: null },
+      m: { mat_no: '30001002', name: 'หน้ากากกรองฝุ่น N95 (mock)', uom: 'PC', unit_price: 25, store_qty: 120, pack_qty: 1, order_rule: 'สั่งขั้นต่ำ 100' },
+      t: { mat_no: '30001003', name: 'เทปกาวผ้า 2 นิ้ว (mock)', uom: 'ROL', unit_price: null, store_qty: null, pack_qty: 1, order_rule: null },
+    }
+    const L = (id, bk, k, qty, conf, note, onHand, max) => ({ id, booking_id: bk, item_id: 'it-' + k, qty, qty_confirmed: conf, confirm_note: note, use_note: null,
+      over_reason: onHand + qty > max ? 'งานเร่งปลายปี (mock)' : null, remark: null, on_hand_snap: onHand, max_snap: max, min_snap: 10, price_snap: IT[k].unit_price, su_items: IT[k] })
+    return [
+      L('ln-a1', 'bk-a', 'g', 600, null, null, 40, 240), L('ln-a2', 'bk-a', 'm', 50, null, null, 20, 100), L('ln-a3', 'bk-a', 't', 12, null, null, 2, 24),
+      L('ln-b1', 'bk-b', 'g', 300, 120, 'เกิน MAX มาก — ให้เท่าที่ใช้จริง 1 เดือน (mock)', 60, 240), L('ln-b2', 'bk-b', 'm', 80, 80, null, 10, 100), L('ln-b3', 'bk-b', 't', 30, 0, 'ของค้างสโตร์ยังพอ (mock)', 20, 24),
+      L('ln-c1', 'bk-c', 'g', 120, null, null, 30, 240), L('ln-c2', 'bk-c', 'm', 40, null, null, 5, 100),
+      L('ln-d1', 'bk-d', 'g', 100, 100, null, 20, 240),
+    ]
+  })(),
   /* 🔌 ทะเบียนชนิดข้อมูล (27/11 · ห้ามถอด) — ชนิดในตัวที่ DB แก้ชื่อ (energy_readings) + ชนิดเพิ่มเอง 2 ตัว
      (มีข้อมูล temp · ยังไม่มีข้อมูล vibration) ⇒ modal/การ์ด/ตารางค่าล่าสุด วาดครบทุกกิ่ง */
   integration_kinds: [
@@ -1069,6 +1166,8 @@ const TABLE_FIXED = {
      · `summary_mode` ต้องมีทั้ง `average`/`sum`/`rate` ให้ครบ — แต่ละตัวเปิดสาขาคนละเส้นใน `summaryOf()`
        (`rate` = สาขาที่ต้องถอยมาเฉลี่ยแล้วติดป้าย ≈) · `decimals: 0` = สาขาที่ `||` จะตกค่า default */
   kpi_definitions: [
+    /* 💰 08/12 นิยาม KPI ทั้งโรงงาน 100P + CR (สูตร p100_pct) = เป้าของหน้า 100P & CR (ห้ามถอด) */
+    { id: 'kd-p100', year: new Date().getFullYear(), section: null, scope_kind: 'plant', scope_value: null, line_group: null, category: 'financial', seq: 9, name: '100P + Cost Reduction', source: 'manual', provider: 'formula', provider_config: { formula: 'p100_pct' }, unit: '%', target_value: 1, commit_value: 0.8, direction: 'up', weight: null, is_active: true, catalog_id: null, std_unit: null, std_item_id: null, kpi_catalog: null },
     { id: 'kd-1', year: 2026, section: null, scope_kind: 'plant', scope_value: null, line_group: null, category: 'financial', seq: 1, name: 'Raw Material Control', source: 'manual', target_value: 95, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-1', std_unit: 'Production', std_item_id: 'std-1', kpi_catalog: { id: 'kc-1', name: 'Raw Material Control', unit: '%', category: 'financial', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'plant', board_slot: 'rm' } },
     /* 🏭 30/09 ห้ามถอด: KPI แบบ "ค่าโรงงาน" ที่หน่วยงาน (PD1 = ส่วนงานของ user ใน harness) ถือด้วย — เปิดสาย sharedValueDef/แถวอ่านอย่างเดียวในแท็บ ⚙️ + note บนบอร์ด */
     { id: 'kd-7', year: 2026, section: 'PD1', scope_kind: 'section', scope_value: 'PD1', line_group: null, category: 'financial', seq: 1, name: 'Raw Material Control', source: 'manual', target_value: 96, direction: 'up', weight: 5, is_active: true, catalog_id: 'kc-1', std_unit: 'Production', std_item_id: 'std-1', kpi_catalog: { id: 'kc-1', name: 'Raw Material Control', unit: '%', category: 'financial', direction: 'up', decimals: 2, summary_mode: 'average', value_scope: 'plant', board_slot: 'rm' } },
@@ -1126,6 +1225,8 @@ const TABLE_FIXED = {
   /* 📝 หมายเหตุรายเดือน (30/09) — แผ่น %RM (slot rm) ที่ทั้งโรงงาน เดือน 3 มีโน้ต ⇒ เปิดสายเครื่องหมาย 📝 บนแท่ง + โมดัล (ห้ามถอด) */
   /* 🤝 Customer Satisfaction (Q&D) รางสูตร (24/11) — นิยามโรงงาน provider formula csat_qd_pct + นิยาม PD1 (ค่าโรงงาน value_scope plant) ⇒ แผ่น csat ของ PD1 คิดจาก kpi_base_inputs csat_* (ห้ามถอด) */
   kpi_base_inputs: [
+    /* 💰 08/12 ยอดขายทั้งโรงงาน (sale_product) = แหล่งเดียวของหน้า 100P & CR (ห้ามถอด · ม.ค.–พ.ย. เหมือน act01_month เดิม) */
+    ...Array.from({ length: 11 }, (_, i) => ({ id: `kb-sale-${i + 1}`, year: new Date().getFullYear(), month: i + 1, scope_kind: 'plant', scope_value: '', var_key: 'sale_product', value: 52e6 + i * 1.3e6, created_by_name: 'mock' })),
     ...[[1, 3, 3, 3, 3], [2, 4, 4, 3.5, 4], [3, 3, 4, 4, 4]].flatMap(([m, qa, qt, da, dt]) => [
       { id: `kb-csat-q-a-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_q_actual', value: qa, created_by_name: 'csat-rollup' },
       { id: `kb-csat-q-t-${m}`, year: 2026, month: m, scope_kind: 'plant', scope_value: '', var_key: 'csat_q_total', value: qt, created_by_name: 'csat-rollup' },
@@ -1313,6 +1414,21 @@ const TABLE_FIXED = {
      ② พาร์ท **ไม่มีใบของตัวเองเลย** แต่มีลูก        → 30047020 (ลูก 50027099 อยู่ในใบ id-1)
    ทั้ง 2 ตัวไม่แตะทรง "ซ้ำ 2 ใบ" ของ 10101002 (ไม่มีใบของตัวเอง/ใบว่าง = ไม่เข้าเงื่อนไขคู่) */
 const TABLE_EXTRA = {
+  /* 🔒 09/12 — คีย์สิทธิ์ `machines:kind_machine` (เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท)
+     🔴 **ต้องมีในม็อก ไม่งั้นสวีปไม่เคยแตะสถานะ "ถูกล็อก" เลย** — ด่านฝั่งจออ่าน
+        `isActionSeeded('machines','kind_machine')` · ไม่มีแถว = ถอยไปสิทธิ์เดิม (deploy-safe)
+        ⇒ จอหน้าตาเหมือนก่อนแก้เป๊ะ และ `uishot` ถ่าย before/after ได้รูปเดียวกัน
+     ให้เฉพาะ admin + mtn ตรงกับ migration `20261208f_machines_kind_machine_perm_main.sql`
+     ⇒ มุมมอง `ROLE=supervisor` จะเห็นปุ่ม/ตัวเลือก "เครื่องจักร" ถูกล็อกจริงในสวีป */
+  permission_catalog: [
+    { resource: 'machines', action: 'kind_machine',
+      label: 'เครื่องจักร: เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท (ทีมซ่อมบำรุง)',
+      group_name: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sort: 923 },
+  ],
+  role_permissions: [
+    { permission_key: 'machines:kind_machine', role: 'admin', allowed: true },
+    { permission_key: 'machines:kind_machine', role: 'mtn', allowed: true },
+  ],
   bom_items: [
     { id: 'bx-1', product_id: 'id-1', parent_mat: null, mat_no: '10101003', part_name: 'ชิ้นงาน 3 (ใบตัวเองว่าง)',
       qty_per_unit: 1, uom: 'PC', item_no: 70, is_active: true },
@@ -1320,6 +1436,18 @@ const TABLE_EXTRA = {
       qty_per_unit: 3, uom: 'PC', item_no: 80, is_active: true },
     { id: 'bx-3', product_id: 'id-1', parent_mat: '30047020', mat_no: '50027099', part_name: 'คอยล์ของตัวที่ไม่มีใบ',
       qty_per_unit: 0.45, uom: 'KG', item_no: 90, is_active: true },
+  ],
+  /* ⏳ child_demand_accumulator + lot_size (09/12) — ส่วน "กำลังสะสม → จะต้องจ่ายเร็วๆ นี้" ของ Store Raw (RawForecastSection)
+     เดิมแถวกลางไม่มี child_mat_no ⇒ ส่วนนี้ขึ้นแต่สาขาว่าง · ครบ 4 กอง: มีล็อต+BOM (id-2 = 10101002) · ยังไม่ตั้งล็อต · ไม่มี BOM · ของซื้อ 5xx — **ห้ามถอด** */
+  child_demand_accumulator: [
+    { id: 'acc-1', child_mat_no: '10101002', part_name: 'ชิ้นงาน 2 (มีล็อต+BOM)', pending_qty: 80, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-2', child_mat_no: '10101005', part_name: 'ยังไม่ตั้งล็อต', pending_qty: 999, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-3', child_mat_no: '20099999', part_name: 'ไม่มี BOM', pending_qty: 10, updated_at: '2026-12-08T01:00:00Z' },
+    { id: 'acc-4', child_mat_no: '50027099', part_name: 'ของซื้อ', pending_qty: 40, updated_at: '2026-12-08T01:00:00Z' },
+  ],
+  kanban_standards: [
+    { id: 'ks-acc-1', mat_no: '10101002', lot_size: 100, min_qty: null, max_qty: null, is_active: true },
+    { id: 'ks-acc-3', mat_no: '20099999', lot_size: 50, min_qty: null, max_qty: null, is_active: true },
   ],
 }
 /* 📺 ?rot=<path>[,<path>] (20/10) — แผนจอวนหน้าของบัญชี display ใน harness (คู่กับ ?tvshell=1)
@@ -1378,15 +1506,18 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
               { id: 'p2', type: 'dt_pareto', def: '', field: '', w: 3, title: '', sec: '', line: '', lines: [], dtCat: 'unplanned' }] },
           /* 🌡️ 07/12 การ์ด Machine Parameter — `?dash=wdb-3` (จุดหนึ่งเงียบไป 10 นาที = ป้าย "ไม่มีค่าใหม่") */
           { id: 'wdb-3', name: 'Machine Parameter HDF01', description: 'ค่าเซนเซอร์เครื่องจักร', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
-            cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h' },
+            cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h', chart: 'line', warnHi: '44', limHi: '48' },
               { id: 's2', type: 'sensor_trend', def: '', field: '', w: 2, title: '', kind: 'vibration', points: ['HDF01-MD1-TXTA221'], win: '1h' },
+              { id: 's4', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ (เกจ)', kind: 'temp', points: [], win: '1h', chart: 'gauge', warnHi: '42', limHi: '46' },
               { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {
             const b = new Date(t0 - m * 6e4).toISOString()
-            out.push({ kind_key: 'temp', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(38 + 4 * Math.sin(m / 25) + (m % 7) * 0.2).toFixed(2) })
-            if (m >= 10) out.push({ kind_key: 'temp', point: 'HDF01-MD3-TXTA221', bucket_at: b, value: +(36 + 3 * Math.cos(m / 30)).toFixed(2) })
+            /* ข้อมูลจริง HDF01 (08/12): ส่ง ~ทุก 6-7 นาที และแต่ละเครื่องคนละนาที ⇒ ห้ามทำ mock ทุกนาที (บังบั๊กเส้นขาด) · MD2 เงียบช่วง 90-120 นาที = ต้องเห็นเส้นขาด */
+            if (m % 7 === 0) out.push({ kind_key: 'temp', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(38 + 4 * Math.sin(m / 25) + (m % 3) * 0.2).toFixed(2) })
+            if (m % 6 === 2 && (m < 90 || m > 120)) out.push({ kind_key: 'temp', point: 'HDF01-MD2-TXTA221', bucket_at: b, value: +(40 + 1.5 * Math.sin(m / 18)).toFixed(2) })
+            if (m >= 10 && m % 6 === 4) out.push({ kind_key: 'temp', point: 'HDF01-MD3-TXTA221', bucket_at: b, value: +(36 + 3 * Math.cos(m / 30)).toFixed(2) })
             if (m < 60) out.push({ kind_key: 'vibration', point: 'HDF01-MD1-TXTA221', bucket_at: b, value: +(1.2 + 0.4 * Math.sin(m / 6)).toFixed(3) })
           }
           return out
@@ -1540,6 +1671,12 @@ const KPI_MTN_ROLL = () => ({
     { m: '2026-09', team: 'jig_maintenance', closed: 4, on_target: 2, no_target: 1 },
     { m: '2026-08', team: 'jig_maintenance', closed: 3, on_target: 3, no_target: 0 },
     { m: '2026-09', team: 'maintenance', closed: 17, on_target: 1, no_target: 1 },
+  ],
+  /* ⭐ 08/12 Internal Satisfaction จากใบ MO (sat[] · ห้ามถอด — สาย auto ตัวที่ 5 ต้องถูกรันใน harness) */
+  sat: [
+    { m: '2026-09', team: 'jig_maintenance', n: 4, score_sum: 54, full_sum: 60 },
+    { m: '2026-08', team: 'jig_maintenance', n: 2, score_sum: 27, full_sum: 30 },
+    { m: '2026-09', team: 'maintenance', n: 10, score_sum: 120, full_sum: 150 },
   ],
   dt: [
     { m: '2026-09', kind: 'jig', events: 42, breakdown_min: 502 },

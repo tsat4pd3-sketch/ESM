@@ -53,3 +53,26 @@ export const ACTIVITY_SAMPLE_SECTIONS = [
 ];
 
 export const activityByPath = (path) => ACTIVITIES.find(a => a.path === path) || null;
+
+/* 🧰 Lean (act07) มีเมนูย่อยที่ 4 = VSM (10/12 · คำสั่ง user "ย้ายหน้า VSM เข้าไปอยู่ใน activity lean ·
+   สร้างเครื่องมือ lean tools ใน sub menu ของ vsm") — หน้า `src/pages/activityLean/ActivityLean.jsx`
+   · `perm` รายแท็บ: 3 ส่วนเดิม = สิทธิ์หน้า Lean · VSM = สิทธิ์หน้า /vsm เดิม (piggyback ใน `canAccessPage` ไม่ seed คีย์ใหม่)
+   · Detail Bar ของ VSM (`?sec=`) = เอกสาร VSM · สายธารสด (หน้า VSM เดิมทั้งดุ้น) + เครื่องมือ Lean จาก LEANTOOLS.xlsm
+     (สูตร `src/lib/leanTools.js` · งานศึกษาเก็บ `lean_studies` MAIN · 📄 `docs/modules/lean-tools.md`) */
+export const LEAN_PATH = '/activity-lean';
+export const LEAN_TABS = [
+  ...ACTIVITY_TABS.map(t => ({ ...t, perm: 'page:/activity-lean' })),
+  { key: 'vsm', label: 'VSM', perm: 'page:/vsm' },
+];
+export const LEAN_VSM_SECTIONS = [
+  { key: 'doc',      label: 'เอกสาร VSM' },
+  { key: 'live',     label: 'สายธารสด' },
+  { key: 'takt',     label: 'Demand & Takt' },
+  { key: 'study',    label: 'จับเวลา' },
+  { key: 'proc',     label: 'ข้อมูล Process' },
+  { key: 'balance',  label: 'Line Balance' },
+  { key: 'yamazumi', label: 'Yamazumi' },
+  { key: 'detail',   label: 'เจาะ Process' },
+  { key: 'stdwork',  label: 'Standard Work' },
+  { key: 'summary',  label: 'สรุป' },
+];

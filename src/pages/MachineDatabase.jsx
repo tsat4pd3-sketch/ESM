@@ -8,8 +8,10 @@ import { invalidateAffectsLanes } from '../utils/affectsLanes';
 import { UserContext } from '../App';
 import { invalidateTable } from '../utils/masterInvalidate';
 import { toast } from '../components/Toast';
-import { can, canDelete as canDeleteUtil } from '../utils/permissions';
+import { can, canDelete as canDeleteUtil, isActionSeeded } from '../utils/permissions';
 import { EQUIPMENT_KINDS, kindOf, kindLabel, kindIcon } from '../utils/equipmentKinds';   // แม่พิมพ์/จิ๊กไม่ใช่เครื่องจักร — กรองแยกกัน
+/* 🔒 ใครเพิ่ม/แก้ "เครื่องจักร" ได้ — ของกลางไฟล์เดียว (08/12 · คำสั่ง user) ห้ามเขียนเงื่อนไข role/ทีมซ้ำในหน้า */
+import { mayWriteMachineKind, mayManageMachineTypes, kindNeedsMachinePerm, PERM_KIND_MACHINE } from '../utils/equipWriteGate';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { getAncestorNames, getLineFamilyNames, lineNameCompare } from '../utils/lineHierarchy';
 import { loadMachineTraits, activeAutomationLevels, activeOperationModes, automationDisplay, operationDisplay } from '../utils/machineTraits';
@@ -31,6 +33,7 @@ import { useNavigate } from 'react-router-dom';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import Modal from '../components/Modal';
 
 /* ─── shared little UI bits ─────────────────────────────────── */
 function Field({ label, hint, children }) {
@@ -76,9 +79,19 @@ const TYPE_COLORS  = ['#4d9fff', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#e
    MAIN PAGE
 ═══════════════════════════════════════════════════════════════ */
 export default function MachineDatabase() {
-  const { role, lineId: userLineId, sections: scopeSecs, scopeIdx } = useContext(UserContext);
+  const { role, lineId: userLineId, sections: scopeSecs, scopeIdx, mtnTeams } = useContext(UserContext);
   const canCreate = can('machines', 'create', role);
   const canEdit   = can('machines', 'edit', role);
+  /* 🔒 ชนิด `machine` = ของทีมซ่อมบำรุง (08/12 · คำสั่ง user "แยก equip ออกจาก machine")
+     deploy-safe: คีย์ยังไม่ seed ⇒ `fallback` = สิทธิ์เดิม (ไม่มีใครถูกล็อกออกระหว่างรอ migration) */
+  const mcGate = useMemo(() => mayWriteMachineKind({
+    role, teams: mtnTeams, seeded: isActionSeeded(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action),
+    hasPerm: can(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action, role), fallback: canCreate || canEdit,
+  }), [role, mtnTeams, canCreate, canEdit]);
+  const typeGate = useMemo(() => mayManageMachineTypes({
+    role, teams: mtnTeams, seeded: isActionSeeded(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action),
+    hasPerm: can(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action, role), fallback: canEdit,
+  }), [role, mtnTeams, canEdit]);
   /* 🖥️🔴 ต้องผ่าน `canDelete()` ของกลาง (utils/permissions.js) — เดิมประกาศตัวแปรชื่อ `canDelete`
      ทับ util แล้วเรียกแค่ `can(...)` ⇒ อ่านโค้ดเหมือนมีด่าน แต่ **ด่าน "บัญชีกลางห้ามลบ" ไม่ทำงาน**
      (ออดิท 13/10 เจอแบบนี้ 5 หน้า) · เปลี่ยนชื่อตัวแปรเป็น `mayDelete` + เรียก util ผ่าน alias
@@ -261,6 +274,11 @@ export default function MachineDatabase() {
     const isFac = editing.equipment_category && editing.equipment_category !== 'production';
     if (!editing.line_name)  { toast.error(isFac ? tr("กรอกชื่อระบบ/พื้นที่ facility") : tr("เลือกไลน์")); return; }
     if (!editing.machine_no.trim()) { toast.error(tr("กรอกหมายเลขเครื่อง")); return; }
+    /* 🔒 ด่านชั้น 2 — ปุ่มที่ปิดไว้ไม่ใช่ด่าน (โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / เรียกฟังก์ชันตรงได้)
+       ต้องเช็คในฟังก์ชันที่เขียน DB จริง ตามกฎโปรเจค §สิทธิ์ 3 ชั้น */
+    if (kindNeedsMachinePerm(kindOf(editing.equipment_kind)) && !mcGate.ok) {
+      toast.error(tr(mcGate.text)); return;
+    }
     setSaving(true);
     /* "เครื่องที่เดินเอง" = ชนิด machine + อยู่ไลน์ผลิต — เกณฑ์เดียวที่ใช้ทั้งฟอร์มและตอนบันทึก */
     const isRunningMachine = kindOf(editing.equipment_kind) === 'machine'
@@ -375,7 +393,8 @@ export default function MachineDatabase() {
             {/* ปุ่มตายตัว ≤2 (UI §6.35): [จัดการประเภท] [+ เพิ่มเครื่องจักร] · แยกยี่ห้อจากชื่อ → ⋯ (มี badge จำนวนที่ค้าง) */}
             <OverflowMenu items={[{ key: 'brand', icon: '🏷️', label: tr("แยกยี่ห้อจากชื่อ"), badge: brandTodo.length, onClick: () => setShowBrandReview(true),
               hidden: !(canEdit && hasBrandCol && brandTodo.length > 0) }]} />
-            {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}>{tr('จัดการประเภทเครื่องจักร')}</button>}
+            {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}
+              title={typeGate.ok ? undefined : typeGate.text}>{typeGate.ok ? tr('จัดการประเภทเครื่องจักร') : tr('🔒 ประเภทเครื่องจักร (ดูอย่างเดียว)')}</button>}
             {canCreate && <button type="button" className="pg-btn primary" onClick={() => openEdit()}>{tr('+ เพิ่มเครื่องจักร')}</button>}
           </>
         ) : null} />
@@ -501,23 +520,29 @@ export default function MachineDatabase() {
 
       {/* Add/Edit machine modal */}
       {editing && (
-        <div className="overlay" style={{ zIndex: 2000 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,420px)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)' }}>
-              {editing.id ? `${tr("แก้ไข")}${kindLabel(editing.equipment_kind)}` : tr("+ เพิ่มอุปกรณ์")}
-            </div>
+        <Modal title={editing.id ? `${tr("แก้ไข")}${kindLabel(editing.equipment_kind)}` : tr("+ เพิ่มอุปกรณ์")} onClose={() => setEditing(null)} width={420} busy={saving}
+          footer={<>
+            <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* ชนิดอุปกรณ์ — แกนคนละแกนกับ "หมวด" (ผลิต/facility) · แม่พิมพ์ไม่ใช่เครื่องจักร */}
               <Field label={tr('ชนิดอุปกรณ์')}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {EQUIPMENT_KINDS.map(k => {
                     const on = kindOf(editing.equipment_kind) === k.key;
-                    return <button key={k.key} type="button" title={tr(k.desc)}
-                      onClick={() => setEditing(f => ({ ...f, equipment_kind: k.key }))}
-                      style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                    /* 🔒 ชนิด `machine` ต้องมีสิทธิ์ทีมซ่อมบำรุง — ปุ่มยังอยู่ (จาง + บอกเหตุผล)
+                       ห้ามซ่อนทิ้ง: คนจะไม่รู้ว่ามีชนิดนี้ แล้วไปยัดเครื่องจักรลงชนิดอื่นแทน */
+                    const locked = kindNeedsMachinePerm(k.key) && !mcGate.ok && !on;
+                    return <button key={k.key} type="button" title={locked ? mcGate.text : tr(k.desc)}
+                      disabled={locked}
+                      onClick={() => { if (locked) { toast.error(tr(mcGate.text)); return; } setEditing(f => ({ ...f, equipment_kind: k.key })); }}
+                      style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700,
+                        cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : 1,
                         border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
-                      {k.icon} {tr(k.label)}</button>;
+                      {locked ? '🔒 ' : ''}{k.icon} {tr(k.label)}</button>;
                   })}
+                  {!mcGate.ok && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 5, lineHeight: 1.5, flex: '1 1 100%' }}>🔒 {tr(mcGate.text)}</div>}
                 </div>
                 {kindOf(editing.equipment_kind) === 'die' && (
                   <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 5, lineHeight: 1.5 }}>
@@ -741,19 +766,15 @@ export default function MachineDatabase() {
                 <span style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ใช้งานอยู่')}</span>
               </label>
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Machine type manager modal */}
       {showTypeManager && (
         <MachineTypeManager
           types={types}
-          canEdit={canEdit}
+          canEdit={typeGate.ok}
+          blockText={typeGate.text}
           onClose={() => setShowTypeManager(false)}
           onChange={load}
         />
@@ -788,38 +809,30 @@ function BrandReviewModal({ proposals, onClose, onDone }) {
     onDone();
   };
   return (
-    <div className="overlay" style={{ zIndex: 2100 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(95vw,640px)', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr('แยกยี่ห้อจากชื่อเครื่อง')}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.6 }}>
-          {tr("ระบบอ่านจาก")} <b>{tr('คำแรกของชื่อเครื่อง')}</b> {tr("เท่านั้น (ไม่เดาจากชื่อรุ่น) · ตรวจแล้วติ๊กออก/แก้ยี่ห้อได้ก่อนบันทึก · เครื่องที่ระบบอ่านไม่ออกไม่อยู่ในลิสต์นี้ — กรอกเองในฟอร์มเครื่อง")}
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', marginBottom: 10 }}>
-          {rows.map((r, i) => (
-            <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12.5, color: 'var(--text)' }}>
-              <input type="checkbox" checked={r.on} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, on: e.target.checked } : y))} />
-              <b style={{ fontFamily: 'monospace', minWidth: 90 }}>{r.no}</b>
-              <span style={{ flex: 1, minWidth: 0, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} · {r.line}</span>
-              <input value={r.brand} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, brand: e.target.value.toUpperCase() } : y))} style={{ ...inputStyle, width: 130, fontWeight: 700 }} />
-            </label>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={busy || !picked.length} style={{ ...saveBtnStyle, opacity: busy || !picked.length ? 0.6 : 1 }}>{busy ? tr("กำลังบันทึก…") : `${tr("บันทึกยี่ห้อ")} ${picked.length} ${tr("เครื่อง")}`}</button>
-        </div>
+    <Modal title={tr('แยกยี่ห้อจากชื่อเครื่อง')} onClose={onClose} width={640} z={2100} busy={busy}
+      sub={<>{tr("ระบบอ่านจาก")} <b>{tr('คำแรกของชื่อเครื่อง')}</b> {tr("เท่านั้น (ไม่เดาจากชื่อรุ่น) · ตรวจแล้วติ๊กออก/แก้ยี่ห้อได้ก่อนบันทึก · เครื่องที่ระบบอ่านไม่ออกไม่อยู่ในลิสต์นี้ — กรอกเองในฟอร์มเครื่อง")}</>}
+      footer={<>
+        <button onClick={onClose} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+        <button onClick={save} disabled={busy || !picked.length} style={{ ...saveBtnStyle, opacity: busy || !picked.length ? 0.6 : 1 }}>{busy ? tr("กำลังบันทึก…") : `${tr("บันทึกยี่ห้อ")} ${picked.length} ${tr("เครื่อง")}`}</button>
+      </>}>
+      <div style={{ flex: 1, overflowY: 'auto', marginBottom: 10 }}>
+        {rows.map((r, i) => (
+          <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12.5, color: 'var(--text)' }}>
+            <input type="checkbox" checked={r.on} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, on: e.target.checked } : y))} />
+            <b style={{ fontFamily: 'monospace', minWidth: 90 }}>{r.no}</b>
+            <span style={{ flex: 1, minWidth: 0, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} · {r.line}</span>
+            <input value={r.brand} onChange={e => setRows(x => x.map((y, j) => j === i ? { ...y, brand: e.target.value.toUpperCase() } : y))} style={{ ...inputStyle, width: 130, fontWeight: 700 }} />
+          </label>
+        ))}
       </div>
-    </div>
+    </Modal>
   );
 }
 
 /* ═══════════════════════════════════════════════════════════════
    MACHINE TYPE MANAGER — user-defined taxonomy, no hardcoded enum
 ═══════════════════════════════════════════════════════════════ */
-function MachineTypeManager({ types, canEdit, onClose, onChange }) {
+function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange }) {
   const [form, setForm] = useState(emptyType);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -843,7 +856,7 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   const handleSave = async () => {
     /* ด่านชั้น 2 — ทะเบียนนี้เป็น "ของกลางทั้งโรงงาน" (ไม่มีเจ้าของรายหน่วย) ⇒ ด่าน = คีย์สิทธิ์
        ซ่อนปุ่มไม่ใช่ด่าน: โมดัลเปิดค้างตอนสิทธิ์เปลี่ยน / เรียกตรงได้ (QC audit §7.4 · 20/10) */
-    if (!canEdit) { toast.error(tr("แก้ทะเบียนประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
+    if (!canEdit) { toast.error(tr(blockText || "แก้ทะเบียนประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
     if (!form.label.trim()) { toast.error(tr("กรอกชื่อประเภท")); return; }
     setSaving(true);
     const payload = { label: form.label.trim(), color: form.color, icon: form.icon.trim() || null, sort_order: parseInt(form.sort_order) || 0, is_active: form.is_active,
@@ -859,7 +872,7 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   };
 
   const handleDelete = async (t) => {
-    if (!canEdit) { toast.error(tr("ลบประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
+    if (!canEdit) { toast.error(tr(blockText || "ลบประเภทเครื่องจักรต้องมีสิทธิ์ machines:edit")); return; }
     if (!await askConfirm(`${tr("ลบประเภท")} "${t.label}" ?\n\n${tr("เครื่องจักรที่ใช้ประเภทนี้จะกลายเป็น \"ไม่ระบุประเภท")}"`)) return;
     // นับแถวที่ลบจริง (กฎเขียน DB ข้อ 2) — 0 แถวแล้วปิดเงียบ = ทะเบียนยังอยู่แต่จอบอกว่าลบแล้ว
     if (!checkWriteRows(await supabaseDR.from('machine_types').delete().eq('id', t.id).select('id'), tr("ลบประเภทเครื่องจักร"))) return;
@@ -867,69 +880,60 @@ function MachineTypeManager({ types, canEdit, onClose, onChange }) {
   };
 
   return (
-    <div className="overlay" style={{ zIndex: 2100 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,460px)', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr('ประเภทเครื่องจักร')}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 12 }}>
-          {tr("สร้างประเภทเองได้ไม่จำกัด เช่น แยก \"Robot\" ออกเป็น")} "Robot - Arc Welding" / "Robot - Handling"
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', marginBottom: 12 }}>
-          {types.map(t => (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: t.color, flexShrink: 0 }} />
-              <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}>{t.icon || ''} {tr(t.label)}
-                {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}</span>
-              {canEdit && (
-                <>
-                  <button type="button" className="pg-btn sm" onClick={() => startEdit(t)}>{tr('แก้ไข')}</button>
-                  <DeleteButton onClick={() => handleDelete(t)} title={tr('ลบรายการนี้')} />
-                </>
-              )}
-            </div>
-          ))}
-          {types.length === 0 && <div style={{ textAlign: 'center', padding: '12px 0', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีประเภทเครื่องจักร')}</div>}
-        </div>
-
-        {canEdit && (
-          editingId ? (
-            <div style={{ background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input autoFocus placeholder={tr('ชื่อประเภท เช่น Robot - Arc Welding')} value={form.label}
-                onChange={e => setForm(f => ({ ...f, label: e.target.value }))} style={inputStyle} />
-              {hasMoCol && (
-                <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชนิดอุปกรณ์ในใบแจ้งซ่อม (เลือก MC No. แล้วระบบเติมให้)')}
-                  <select value={form.mo_item_type || ''} onChange={e => setForm(f => ({ ...f, mo_item_type: e.target.value }))} style={{ ...inputStyle, marginTop: 3 }}>
-                    <option value="">{tr('— ไม่ผูก (ให้ผู้แจ้งเลือกเอง) —')}</option>
-                    {form.mo_item_type && !itemNames.includes(form.mo_item_type) && <option value={form.mo_item_type}>{form.mo_item_type} {tr('(ปิดใช้แล้ว)')}</option>}
-                    {itemNames.map(n => <option key={n} value={n}>{tr(n)}</option>)}
-                  </select>
-                </label>
-              )}
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <div style={{ width: 150 }}>
-                  <EmojiPicker value={form.icon} onChange={v => setForm(f => ({ ...f, icon: v }))} style={inputStyle} />
-                </div>
-                <div style={{ display: 'flex', gap: 5 }}>
-                  {/* สีที่สุ่มมาอาจอยู่นอก swatch ตายตัว — prepend ให้เห็น/เลือกกลับได้เสมอ */}
-                  {[...new Set([form.color, ...TYPE_COLORS])].map(c => (
-                    <button key={c} type="button" onClick={() => setForm(f => ({ ...f, color: c }))}
-                      style={{ width: 20, height: 20, borderRadius: 'var(--r-md)', background: c, border: form.color === c ? '2px solid var(--text)' : '2px solid transparent', cursor: 'pointer' }} />
-                  ))}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, flex: 1, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-                <button onClick={cancelEdit} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={startAdd} style={{ ...saveBtnStyle, width: '100%' }}>{tr('+ เพิ่มประเภทใหม่')}</button>
-          )
-        )}
+    <Modal title={tr('ประเภทเครื่องจักร')} onClose={onClose} width={460} z={2100} busy={saving}
+      sub={<>{tr("สร้างประเภทเองได้ไม่จำกัด เช่น แยก \"Robot\" ออกเป็น")} "Robot - Arc Welding" / "Robot - Handling"</>}>
+      <div style={{ flex: 1, overflowY: 'auto', marginBottom: 12 }}>
+        {types.map(t => (
+          <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: t.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}>{t.icon || ''} {tr(t.label)}
+              {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}</span>
+            {canEdit && (
+              <>
+                <button type="button" className="pg-btn sm" onClick={() => startEdit(t)}>{tr('แก้ไข')}</button>
+                <DeleteButton onClick={() => handleDelete(t)} title={tr('ลบรายการนี้')} />
+              </>
+            )}
+          </div>
+        ))}
+        {types.length === 0 && <div style={{ textAlign: 'center', padding: '12px 0', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีประเภทเครื่องจักร')}</div>}
       </div>
-    </div>
+
+      {canEdit && (
+        editingId ? (
+          <div style={{ background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <input autoFocus placeholder={tr('ชื่อประเภท เช่น Robot - Arc Welding')} value={form.label}
+              onChange={e => setForm(f => ({ ...f, label: e.target.value }))} style={inputStyle} />
+            {hasMoCol && (
+              <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชนิดอุปกรณ์ในใบแจ้งซ่อม (เลือก MC No. แล้วระบบเติมให้)')}
+                <select value={form.mo_item_type || ''} onChange={e => setForm(f => ({ ...f, mo_item_type: e.target.value }))} style={{ ...inputStyle, marginTop: 3 }}>
+                  <option value="">{tr('— ไม่ผูก (ให้ผู้แจ้งเลือกเอง) —')}</option>
+                  {form.mo_item_type && !itemNames.includes(form.mo_item_type) && <option value={form.mo_item_type}>{form.mo_item_type} {tr('(ปิดใช้แล้ว)')}</option>}
+                  {itemNames.map(n => <option key={n} value={n}>{tr(n)}</option>)}
+                </select>
+              </label>
+            )}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ width: 150 }}>
+                <EmojiPicker value={form.icon} onChange={v => setForm(f => ({ ...f, icon: v }))} style={inputStyle} />
+              </div>
+              <div style={{ display: 'flex', gap: 5 }}>
+                {/* สีที่สุ่มมาอาจอยู่นอก swatch ตายตัว — prepend ให้เห็น/เลือกกลับได้เสมอ */}
+                {[...new Set([form.color, ...TYPE_COLORS])].map(c => (
+                  <button key={c} type="button" onClick={() => setForm(f => ({ ...f, color: c }))}
+                    style={{ width: 20, height: 20, borderRadius: 'var(--r-md)', background: c, border: form.color === c ? '2px solid var(--text)' : '2px solid transparent', cursor: 'pointer' }} />
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, flex: 1, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+              <button onClick={cancelEdit} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={startAdd} style={{ ...saveBtnStyle, width: '100%' }}>{tr('+ เพิ่มประเภทใหม่')}</button>
+        )
+      )}
+    </Modal>
   );
 }

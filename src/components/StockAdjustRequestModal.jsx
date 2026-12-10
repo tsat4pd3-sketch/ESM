@@ -13,6 +13,7 @@ import { checkWriteRows } from '../utils/dbWrite';
 import { countDelta } from '../utils/stockCount';
 import { getWorkDate } from '../utils/workDate';
 import { toast } from './Toast';
+import Modal from './Modal';
 
 import { tr } from '../utils/i18n';
 const fmt = (v) => (v === null || v === undefined ? '–' : Number(v).toLocaleString());
@@ -50,16 +51,25 @@ export default function StockAdjustRequestModal({ req, by, onClose }) {
   const lbl = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 };
   return (
     /* ไม่ปิดจาก backdrop — มีช่องกรอก (UI §5) */
-    <div className="overlay">
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ width: 'min(460px, 94vw)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{tr('ขอปรับยอดคลัง —')} {mat}</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{partName || ' '}</div>
-          </div>
-          <button className="tbtn" onClick={onClose} aria-label={tr('ปิด')}
-            style={{ background: 'none', border: 'none', fontSize: 18, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal
+      title={<>{tr('ขอปรับยอดคลัง —')} {mat}</>}
+      sub={partName}
+      onClose={onClose}
+      busy={busy}
+      width={460}
+      footer={<>
+          <button type="button" onClick={onClose} disabled={busy}
+            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
+            {tr('ยกเลิก')}
+          </button>
+          <button type="button" onClick={submit} disabled={!canSend}
+            style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', fontWeight: 800, fontSize: 13,
+              background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? 'var(--accent-ink)' : 'var(--muted)',
+              cursor: canSend ? 'pointer' : 'default' }}>
+            {busy ? tr('กำลังส่ง…') : tr('ส่งคำขอ (รออนุมัติ)')}
+          </button>
+      </>}
+    >
         <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, marginBottom: 12 }}>
           {tr("ช่อง IN ของพาร์ทนี้ระบบเป็นเจ้าของแล้ว (คลังกดรับ / Daily Report ลงยอด) — แก้บนบอร์ดไม่ได้ ถ้าของจริงไม่ตรง ให้ส่งยอดที่นับได้ เข้าคิวอนุมัติของคลัง")}
         </div>
@@ -87,19 +97,6 @@ export default function StockAdjustRequestModal({ req, by, onClose }) {
             </div>
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button type="button" onClick={onClose} disabled={busy}
-            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
-            {tr('ยกเลิก')}
-          </button>
-          <button type="button" onClick={submit} disabled={!canSend}
-            style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', fontWeight: 800, fontSize: 13,
-              background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? 'var(--accent-ink)' : 'var(--muted)',
-              cursor: canSend ? 'pointer' : 'default' }}>
-            {busy ? tr('กำลังส่ง…') : tr('ส่งคำขอ (รออนุมัติ)')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -129,7 +129,7 @@
 
 | แท็บหลัก | แท็บย่อย (คีย์ metric) |
 |---|---|
-| Safety | BBS (`bbs`) ⏳ · Safety device (`safetydev`) ⏳ |
+| Safety | BBS (`bbs`) ⏳ · Safety device (`safetydev`) ✅ 10/12 |
 | Defects | Internal (`ng`) · External (`ngext`) ⏳ |
 | M/C status (**ค่าตั้งต้น**) | Breakdown (`breakdown`) · AM fails (`amfail`) ⏳ · PM fails (`pmfail`) ⏳ |
 | OEE | OEE (`oee`) · Productivity (`productivity`) |
@@ -139,7 +139,7 @@
 | Others | M&E (`mne`) ⏳ · Supply Route (`supply`) · พลังงาน (`energy`) |
 
 - ⏳ = **ยังไม่ต่อข้อมูล** (`pendingMetric()`) — ทุกกรอบเทา ป้าย "ยังไม่ต่อข้อมูล" + hover บอกว่ารอข้อมูลอะไร · **ห้ามเดาสี** ต่อทีละตัวพร้อมเกณฑ์ที่ user เคาะ · `?cycle=1` ข้ามแท็บ ⏳
-  · Safety device รอธง safety device รายหัวข้อตรวจ AM/PM (งานแยกอีก session · 08/12)
+  · **Safety device ต่อแล้ว (10/12)** — สีจาก `utils/safetyDeviceLine.js` (ผลตรวจล่าสุดต่อข้อที่ติ๊ก `is_safety_device`): แดง NG · เหลือง ยังไม่ตรวจ/ไม่ได้ตอบ/ใบเลยรอบ · เขียว ล่าสุด OK · เทา `nosd` = ไลน์ยังไม่ติ๊กหัวข้อไหน (ป้ายบอกตรงๆ ไม่ใช่ "ไม่มีแผน") · โหลดเฉพาะตอนเปิดแท็บ (`RATE.SLOW`) · ล้ม/ข้อไม่รู้ไลน์ = ชิปบนหัวผัง · 📄 `docs/modules/safety-device-check.md`
 - **ถอดแท็บ "ปกติ/ผิดปกติ" (`health`) แล้ว** (user: "แดงทั้งโรงงานแต่มันคนละเรื่อง") — `?metric=health` เดิมเปิดเป็น M/C status · ห้ามเติมกลับโดยไม่ถาม
 - **โซนสนับสนุน (คลังแม่พิมพ์ = ใบซ่อม MO · คลังสินค้า = สต็อก · utility)** เดิมมีสีเฉพาะแท็บ health ⇒ ย้ายมาขึ้นที่ M/C status (flag `facShow` บน `breakdown` · สีจาก `facHealthOf` เดิม) · แท็บอื่นยังซ่อนตามกฎ 25/08
 - "คน & จุดงาน" แยก: Attendance = อัตรามาทำงาน (+⚠PPE) · จุดงานเข้าประจำ = `station` ใต้ 4M (ยังไม่มี KPI ⇒ เทา) · `lineLens.js` เลนส์ผังจุดงานเดิม

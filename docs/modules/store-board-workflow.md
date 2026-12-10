@@ -1,5 +1,38 @@
 # 🏬 บอร์ดสโตร์ (`/heijunka` → UnifiedStoreBoard) — ใครทำอะไร ตอนไหน ส่งให้ใคร (audit 2026-10-05)
 
+
+## 🏬 `/line-stock` จัดตามหน่วย (2026-12-08 · คำสั่ง user)
+
+user ส่งผัง *Inbound → Sale & Marketing · Planning · Store → Raw · Semi · Pur · EDP → in · location · out* —
+*"เริ่มจาก Costcenter ส่วนงาน แผนก หน่วยงาน จากใหญ่ไปเล็ก"* · *"ส่วนที่ยังไม่เข้าข่าย นายเพิ่มอื่นๆ มาก่อน"*
+
+- แท็บ `?tab=` = **หน่วย** `raw · semi · pur · edp · other(อื่นๆ)` + ระดับแผนก `reqlog · sap · settings` · ขั้น `?fn=in|loc|out`
+- **ทะเบียนเดียว `src/utils/storeUnits.js`** — หน่วยไหนโชว์ตู้ไหน (`UNIT_BOARD`) · Location กรองพาร์ทด้วย `storeOfMat` (`STORE_UNITS[].mat`) ·
+  "อื่นๆ" (`OTHER_SECTIONS`: Stock ทั้งหมด · ตรวจนับ · คลังพัก · WIP ค้าง · ภาชนะ · ไลน์ใช้แล้วยังไม่ลงจ่าย · ใบไม่เข้ากลุ่ม · Monitoring)
+- 🔴 **ตู้ใหม่ในบอร์ด ops ต้องมีบ้านใน `UNIT_BOARD` หรือ `OTHER_BOARD`** (เทส `storeUnits.test.mjs` — ไม่มีบ้าน = ตู้หายจากจอ)
+- ตู้ 🛒 จัดซื้อ เป็นตู้เดียวทั้ง 3xx/5xx ⇒ โผล่ทั้ง Raw›In และ Pur›In (ใบเดียวกัน) · EDP ยังไม่มีทะเบียนสต๊อก ⇒ มีแค่ Out/In (ของที่อยู่ข้างนอก = โซนรอรับกลับในงานชุบ)
+- ลิงก์เก่า `?tab=out|in|stock|count|diff|wip|monitoring|sapview|sapstock` (&store=) → `legacyLineStockTarget()` · รันทุกครั้งที่ `?tab=` เปลี่ยน
+- บอร์ด/กฎ/ปุ่ม/ด่านเดิมทุกตัวไม่เปลี่ยน (ฝัง `HeijunkaKanban mode="ops"` เหมือนเดิม แค่แบ่งตู้ตามหน่วย)
+- **09/12 ผัง Std ของ user** — ส่วนงาน **Inbound** = Sale & Marketing · Planning · Store (Outbound = WH · DEL · Rack · ทำทีหลัง ⇒ ภาชนะพักใน "อื่นๆ")
+  · ชื่อหน่วย RAW · SEMI · PURCHASE · EDP · ชื่อขั้น **Receiving (`in`) · Issuing (`out`) · Inventory (`loc`)** (key URL เดิม)
+  · Store Usage ย้ายเข้าหัวข้อ Store ในแผงเมนู (เลิกหัวข้อ Usage) · Transfer ยังไม่มีของจริง ⇒ ยังไม่ทำแท็บ
+  · **Dashboard แผนก** = หน้า `/store-dashboard` (`StoreDashboard.jsx` ฝัง `/heijunka` + `/store-monitor` ทั้งดุ้น) แทนเมนูบอร์ดคัมบัง · ขนส่งคงเป็นงานกลาง
+  · **Dashboard (`?fn=dash` แท็บแรก)** = `StoreMonitor mat=` (เฝ้าระวังสต๊อกกรองตามเลขพาร์ท · เรื่องไม่มีเลขพาร์ทไม่นับแต่เขียนบนจอ) · EDP ไม่มีเลขพาร์ทของตัวเอง ⇒ ข้อความบอกแทน
+- **09/12 รอบ 2 — เมนูรายสโตร์ "Store xxx"** (user: *"Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage"* · *"เติมคำว่า Store xxx ก่อนด้วย"*)
+  · แผงเมนู Store = Store Dashboard · **Store Raw `/store-raw` · Store Semi `/store-semi` · Store Purchase `/store-purchase` · Store EDP `/store-edp`** · Store Usage · Store Transport · **Store ส่วนกลาง** (`/line-stock` ท้ายสุด)
+  · 4 หน้ารายสโตร์ = `src/pages/StoreUnit.jsx` ตัวเดียว (หน่วยจาก `storeUnitByPath(pathname)`) · แท็บ `?tab=dash|in|out|loc` (ทะเบียน `storeUnitTabs()` → `NAV_SUB_TABS`) · เนื้อหา = `StoreUnitBody` ใน `LineStock.jsx` (บอร์ด/ด่านเดิม)
+  · สิทธิ์ piggyback `page:/line-stock` (`permissions.js`) · ลิงก์เก่า `/line-stock?tab=raw|…` และ `legacyLineStockTarget()` ที่ชี้หน่วย → `storeUnitHref()` (replace)
+  · **Store EDP › Inventory** = `src/components/EdpInventory.jsx` — ยอดค้างที่ร้านชุบจากใบ `plating_orders` ที่ยังเปิด (`outstandingByVendor()` · lead time จาก Supplier) อ่านอย่างเดียว
+  · `/line-stock` = **Store ส่วนกลาง** เหลือ Stock & ตรวจนับ (`other`) · ประวัติเบิก · SAP · ตั้งค่า
+  · **09/12 รอบ 3 — หัวเพจ std + Tool Bar ขวาบนทั้งหมวดแผน-สโตร์** (user: *"แท็บมีอยู่ Sub bar แล้ว"* · *"ค้นหาซ้ำ ให้ใช้ Std ขวาบน"* · *"Function นี้ไปอยู่ที่ แผน-สโตร์ ด้วย"* · เคาะ **ปุ่มที่ใช้ได้จริงเท่านั้น** ไม่วาดปุ่มจาง)
+    — Store Raw/Semi/Purchase/EDP · Store ส่วนกลาง · Store Transport · Sale & Marketing = `layout="std"` (แท็บอยู่เมนูข้าง) · 🔍 ขวาบน (ช่องค้นหาสต๊อกในหน้า = `data-tool-search` ซ่อน)
+    — 🔄 รีเฟรชทุกหน้า (remount เนื้อหา) · ➕ = จ่ายพาร์ทเข้าไลน์ / เพิ่มคนขับ · Export = ประวัติ Transaction (ตอนเปิดดู) · ตารางสต๊อกส่งปุ่มขึ้นผ่าน `StockTab onTools` (ปุ่มในหน้าซ่อนเมื่อหน้าแม่รับ)
+  · **09/12 รอบ 4 — Store Raw › Issuing เห็นตู้สะสม + สถานะใบล็อต** (user: *"Store raw : สั่งผลิต (ตู้สะสม) , สถานะ Kanban มีไหม"* → เคาะทำทั้ง 2 ข้อ)
+    — การ์ดใบเบิกวัตถุดิบมีแถว **"ใบล็อต"** = สถานะใบล็อตแม่ (`LOT_STATUS`) · ขนาดล็อต · ไลน์ผลิต · ใบปิดเก่าที่ไม่ได้โหลด = เขียนบอก ไม่เดา
+    — ท้ายตู้ Raw: **⏳ กำลังสะสม → จะต้องจ่ายเร็วๆ นี้** (`components/RawForecastSection.jsx` · สูตร `utils/rawForecast.js` + เทส) ดูอย่างเดียว ไม่สร้างใบ
+      · จำนวน = `lot_size × qty_per_unit` ของทุกบรรทัด BOM active ของใบพาร์ทลูก = **ตรงกับ trigger `fn_explode_child_demand`** (ไม่ใช้ `buildBomIndex` โดยตั้งใจ · allow ในด่าน `bom-tree-via-buildBomIndex`)
+      · ตัดของซื้อ 3xx/5xx ออก (ตัวสะสมของมันไปเป็นใบสั่งซื้อ) · กองที่พยากรณ์ไม่ได้เขียนบอก: ยังไม่ตั้งล็อต · ไม่มี BOM · ของซื้อ · อ่าน BOM ไม่ได้ = "ยังสรุปไม่ได้"
+      · ข้อมูลมาจาก `accumulator`/`lotSizeMap` ที่ `loadPull` โหลดอยู่แล้ว (ไม่มีคิวรีตัวสะสมเพิ่ม) · BOM อ่านตอนเปิดตู้ Raw
 user: *"recheck work flow ทุก tab ให้ที ใครทำอะไร ตอนไหน กับใคร ใครส่งใครรับ หมวดนี้หลักๆ คือสโตร์ใช้
 และดูเรื่องรูปแบบด้วย เห็นมั้ยว่ามีบาง tab ไม่เหมือน tab อื่น"*
 
@@ -14,7 +47,7 @@ user: *"recheck work flow ทุก tab ให้ที ใครทำอะไ
 | | อยู่ที่ไลน์ผลิต → เข้าสโตร์แล้ว | สโตร์ "📥 รับของเข้าสโตร์" | ไลน์ → สโตร์ | CAS → ledger issue + consume ใบเบิกวัตถุดิบที่ยัง pending (ล้ม = คืนสถานะ) |
 | 🛒 จัดซื้อ (วิว `v_purchase_open_summary` = กลุ่มพาร์ท×สถานะ) | 🆕 รอสั่งซื้อ → 🚚 รอของเข้า | "🛒 สั่งซื้อแล้ว" (เจ้าของตามเอกสาร = วางแผน/จัดซื้อ) | ระบบ (ของไม่พอแผน) → จัดซื้อ | CAS `purchase_requests.status/ordered_*` |
 | | 🚚 รอของเข้า → ✅ รับเข้าแล้ว | สโตร์ "✅ รับเข้าสโตร์" / "รวม N ใบ" (PurchaseBulkModal) | ซัพพลายเออร์ → สโตร์ | CAS + ledger (`buildReceiptRows`) |
-| 🟫 Store Raw Mat (`raw_withdrawal_requests`) | รอจ่าย → จ่ายแล้ว | สโตร์ "จ่ายวัตถุดิบ" | สโตร์ → ไลน์ child | CAS pending→issued (นับแถว) + ledger `consume` ที่ `source_line` ของล็อต · ledger ล้ม = คืน pending · ล็อตของซื้อ (ไม่มี `source_line`) ไม่ตัด (แก้ตารางให้ตรงโค้ด 03/11 — พฤติกรรมเปลี่ยนตั้งแต่ 06/10 ดูข้อ 1) |
+| 🟫 Store Raw Mat (`raw_withdrawal_requests`) | รอจ่าย → กำลังเตรียม → ส่งถึงไลน์ → ไลน์รับ (**08/12** · เดิม รอจ่าย → จ่ายแล้ว) | สโตร์ "🔍 เริ่มเตรียม · สแกนพาร์ท" / "📍 ถึงไลน์แล้ว · สแกนจุดส่ง" · ไลน์กดรับ (`LineRawReceivePanel`) · ยกเลิกได้เฉพาะรอจ่าย (เหตุผลบังคับ) | สโตร์ → ไลน์ child | ขั้นหยิบ = CAS pending→issued + `picked_*` + ledger `consume` ที่ `source_line` ตามยอดหยิบจริง · ledger ล้ม = คืน pending + ล้างผลหยิบ · ส่งถึง/รับ ไม่เขียน ledger · 🔴 **`status` ยังเป็น pending/issued/cancelled — ขั้นย่อยดูจาก timestamp ผ่าน `rawStage()` (`src/utils/rawWithdrawStage.js`) เท่านั้น** · issued ไม่มี `picked_at` = ใบเก่า จบแล้ว · migration `20261208f_raw_withdrawal_3step_dr.sql` (DR) · ล็อตของซื้อ (ไม่มี `source_line`) ไม่ตัด |
 | 📦 ภาชนะ/แร็ค | เรียก → เตรียม → ส่ง → รับ | **อ่านอย่างเดียวที่นี่** · ตัวจริง `/rack-center` (`rack_center:operate`) | — | `rack_requests` / `packaging_withdrawal_requests` |
 | 🚚 Store FG (รอบส่ง · ซ่อนเมื่อไม่มีรอบ) | ยังไม่ยืนยัน → ยืนยันส่ง → รับครบ | สโตร์ "✅ ยืนยันส่งแล้ว" · "✔️ รับครบ" | สโตร์ → ไลน์ | `kanban_deliveries` + ledger issue |
 | 📥 รอรับเข้า (`/line-stock` · `stock_receipts`) | รอรับ/ค้าง → รับแล้ว | คลัง "✅ นับแล้วตรง · รับ N" / "✏️ ยอดไม่ตรง" (`line_stock:issue`) | ไลน์ปิดใบผลิต → คลัง | RPC `stock_receipt_confirm` (ใบเดี่ยว) · `stock_receipt_confirm_group` (ทั้งกอง · ค่าตั้งต้น 22/10) |
@@ -468,6 +501,17 @@ MAT ที่เพิ่ม (ตาม `dr_products.customer`): `20059949` `200
 ต้องเพิ่มกฎ MAT ให้ทีละตัวที่ `/line-stock` → กฎรับเข้าคลัง (หรือรวมชื่อลูกค้าให้เหลือชื่อเดียวก่อน)
 
 ---
+
+## ✏️ ใบล็อตผลิต Semi Part: "ยอดไม่ตรง" + ไม่โชว์ "รอปล่อยเข้าไลน์" (2026-12-08 · คำสั่ง user)
+
+`/line-stock?tab=in` แท็บย่อย "ใบล็อตผลิต Semi Part" (`UnifiedStoreBoard` · `store === 'lots'`)
+- **ปุ่ม ✏️ ยอดไม่ตรง** บนใบ "อยู่ที่ไลน์ผลิต" — กรอกยอดที่นับได้จริง + เหตุผล (บังคับเมื่อต่างจากขนาดล็อต) แล้วรับเข้า
+  · ส่งเข้า `advanceLot(lot, 'done', { qty, reason })` (`HeijunkaKanban.jsx`) — เปลี่ยน**เฉพาะแถว `issue` เข้าคลัง** เป็นยอดที่นับได้ ·
+  เหตุผลเก็บใน `note` ของ `line_stock_transactions` (ไม่มีคอลัมน์ใหม่) · ยอด 0 = ปิดใบไม่ลงสต็อก ·
+  **ตัดวัตถุดิบตามใบเบิกเหมือนเดิม** (ใช้ไปแล้วจริงไม่ว่าได้ของกี่ชิ้น)
+  · 🔴 โชว์เฉพาะใบที่ปุ่มนี้ลงสต็อกจริง (`byLot === true` = โหมด 🔧 ปิดล็อต + มี `source_line`) — โหมด 🟡 ยืนยันรับ ปรับยอดที่คิว "รอรับเข้า" อยู่แล้ว
+- **ไม่โชว์โซน "รอปล่อยเข้าไลน์"** (user: ลูปปล่อยงานเดินปกติอยู่แล้ว) · ตัวนับแท็บ = เฉพาะ `producing` ·
+  เขียนบนจอว่าไม่แสดงกี่ใบ (กฎความซื่อสัตย์) · ตู้ขาออก (`store === 'child'`) ยังโชว์ครบเหมือนเดิม
 
 ## 🔁 ขั้นสุดท้ายของใบล็อต มี 2 ความหมาย — แล้วแต่ "ของเข้าคลังทางไหน" (2026-10-27 · ข้อ A2)
 

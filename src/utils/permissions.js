@@ -108,6 +108,10 @@ export function canAccessPage(path, role) {
   }
   // 🗓️ Planning (03/12 · user ย้าย Forecast/Kanban/Monitoring จาก Planner & Sales เข้ามา) — เข้าได้ถ้ามีสิทธิ์หน้าเดิมหน้าใดหน้าหนึ่ง
   //    แท็บโผล่ตาม `perm` รายแท็บใน PRODUCTION_PLAN_TABS (navSubTabs.js) · ไม่ต้อง seed คีย์ใหม่
+  // 🧰 Lean (10/12) รับเมนูย่อย VSM (ย้ายมาจาก /vsm) — คนที่มีแค่ `page:/vsm` ยังเข้าได้ (เห็นเฉพาะแท็บ VSM · LEAN_TABS.perm)
+  if (path === '/activity-lean') {
+    return hasPermission('page:/activity-lean', role) || hasPermission('page:/vsm', role);
+  }
   if (path === '/production-plan') {
     return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
   }
@@ -168,15 +172,25 @@ export function canAccessPage(path, role) {
      ⇒ piggyback คีย์ action `wf:design` (pattern เดียวกับ /display-rotation) · ปุ่มแก้ในหน้าคุมด้วยคีย์เดียวกัน
      · ขอบเขต "ใบของส่วนงานไหน" ตัดสินฝั่ง DB (`wf_can_own`) */
   if (path === '/workflow-designer') {
-    return hasPermission('page:/workflow-designer', role) || hasPermission('wf:design', role) || hasPermission('wf:publish', role);
+    /* 08/12 แท็บ "ออกแบบแดชบอร์ด" ย้ายมาหน้านี้ ⇒ คนถือ wf:dash_design ต้องเข้าได้ (ไม่มีใครเสียทางสร้าง/จัดหน้าแดชบอร์ด) */
+    return hasPermission('page:/workflow-designer', role) || hasPermission('wf:design', role) || hasPermission('wf:publish', role) || hasPermission('wf:dash_design', role);
   }
-  /* 🔀 07/12 ออกแบบใบงานเป็นแท็บใน /workflows แล้ว ⇒ คนที่เข้าหน้าออกแบบได้ต้องเข้า /workflows ได้ด้วย (ไม่มีใครเสียทางเข้า) */
+  /* 🔀 07/12 เคยรวมออกแบบใบงานเป็นแท็บใน /workflows ⇒ คนออกแบบใบงานได้สิทธิ์เข้า /workflows ด้วย — 08/12 แยกกลับแล้ว
+     คงไว้ (ไม่ถอดทางเข้าใคร) · ห้ามใช้ canAccessPage('/workflow-designer') ตรงนี้ (จะลาก wf:dash_design มาขยายสิทธิ์ /workflows เงียบๆ) */
   if (path === '/workflows') {
-    return hasPermission('page:/workflows', role) || canAccessPage('/workflow-designer', role);
+    return hasPermission('page:/workflows', role) || hasPermission('page:/workflow-designer', role) || hasPermission('wf:design', role) || hasPermission('wf:publish', role);
   }
   /* 📦 Stock Management (16/11 · คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว")
      piggyback สิทธิ์ 2 หน้าเดิม — ไม่ seed คีย์ใหม่ ไม่มีใครได้/เสียสิทธิ์ (ทะเบียน 16/11: warehouse_delivery มีแค่ Monitoring ·
      document_control มีแค่สต๊อก) · แท็บใน LineStock.jsx กรองด้วย hasPermission ซ้ำอีกชั้น */
+  /* 📊 Dashboard แผนก Store (09/12) = บอร์ดคัมบัง + เฝ้าระวังสต๊อก — piggyback 2 หน้าเดิม ไม่ต้อง seed · แท็บกรองซ้ำใน StoreDashboard.jsx */
+  if (path === '/store-dashboard') {
+    return canAccessPage('/heijunka', role) || canAccessPage('/store-monitor', role);
+  }
+  /* 🏬 09/12 Store Raw/Semi/Purchase/EDP = หน่วยที่เคยเป็นแท็บใน /line-stock ⇒ สิทธิ์เดียวกับแท็บเดิม (page:/line-stock) · ไม่ต้อง seed */
+  if (path === '/store-raw' || path === '/store-semi' || path === '/store-purchase' || path === '/store-edp') {
+    return hasPermission('page:/line-stock', role);
+  }
   if (path === '/line-stock') {
     return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
   }

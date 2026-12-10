@@ -68,6 +68,7 @@ import { QR_KINDS, resolveTypeRow, normCode, resolveMachine } from '../utils/qrC
 import { SCAN_EVENT } from '../utils/scanWedge';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
+import Modal from '../components/Modal';   // 🪟 กรอบป็อปอัพกลาง (08/12)
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ คำสั่งอื่นๆ — ปุ่มตายตัว ≤2 (UI §6.35 · 04/11)
 import KpiTile from '../components/KpiTile';             // การ์ดตัวเลขโครงเดียว (UI §6.35)
 import NoticeBar from '../components/NoticeBar';         // แถบแจ้งบรรทัดเดียว (UI §6.35)
@@ -78,7 +79,7 @@ import MatLabel from '../components/MatLabel';
 import PlannedLotQueue from '../components/PlannedLotQueue';
 import { scopeMatRows } from '../utils/matScope';
 import { notifyEvent } from '../utils/notifyEvent';
-import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert, dtIsQaRelated, suspectDefectPrefill } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
+import { qaNotifyOnSave, qaPolicyMeta, qaPolicyOf, qaHoldState, qaCloseBlocked, qaRetroOnInsert, dtIsQaRelated, suspectDefectPrefill, qaTypeChangeNeedsReason, QA_TYPE_CHANGE_EVENT } from '../utils/dtQaPolicy';   // 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA (07/12)
 import useStaleSessions, { STALE_SESSION_DAYS, sessionAgeDays } from '../utils/staleSessions';
 import { prevSessionOfLine, carryDowntimesTo, nextOpenSessionOfLine } from '../lib/downtimeCarry';
 import { stampTypeFreeze } from '../lib/typeFreeze';   // 📸 ตรึงหมวด/เพดาน DT + ธงงานทดลองของเสีย ลงรายแถว (01/12)
@@ -410,6 +411,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
      เปลี่ยนประเภท DT / เปิดฟอร์มใหม่ = กลับไปกรองตามทะเบียน */
   const [dtTypeAll, setDtTypeAll] = useState(false);
   useEffect(() => { setDtTypeAll(false); }, [showDT, dtForm.downtime_type_id]);
+  /* 🔒 เหตุผลที่เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" (08/12) — ล้างทุกครั้งที่เปิด/สลับรายการ ห้ามค้างไปใบอื่น */
+  const [dtQaChangeNote, setDtQaChangeNote] = useState('');
+  useEffect(() => { setDtQaChangeNote(''); }, [showDT, dtForm.id]);
   /* 🔨 ทะเบียนชุดแม่พิมพ์ + แม่พิมพ์รายตัว→ชุด — โหลดตอนเปิดฟอร์ม Downtime เท่านั้น (เล็ก: ~92 + ~264 แถว)
      ใช้ขึ้น "แม่พิมพ์ของงานที่กำลังผลิต" บนสุดของลิสต์ (utils/dieCandidates.js · 08/11)
      โหลดไม่ได้ = เขียนบนจอ (ลิสต์ยังใช้ได้ตามเดิม แค่ไม่มีกลุ่มบน) ห้ามเงียบ */
@@ -1534,6 +1538,17 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       toast.error(tr("ดาวไทม์ประเภทนี้ต้องรอ QA ปล่อยก่อนปิด — แจ้ง QA ให้กดปล่อยที่หน้า Quality Control (แท็บดาวไทม์รอ QA ปล่อย) หรือส่งต่อกะถัดไปตอนปิดกะ"));
       return;
     }
+    /* 🔒 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" ได้ แต่ต้องพิมพ์เหตุผล + แจ้ง QA (08/12 · คำตัดสิน user ข้อ 3 แบบ ข)
+       ตัดสินที่ `qaTypeChangeNeedsReason()` · ด่านจริง = trigger DR `fn_dt_qa_hold` ('DT_QA_TYPE_CHANGE') */
+    const dtOrigRow = dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null;
+    const qaTypeChange = qaTypeChangeNeedsReason({
+      orig: dtOrigRow, newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+    });
+    const qaChangeNote = dtQaChangeNote.trim();
+    if (qaTypeChange && !qaChangeNote) {
+      toast.error(tr("รายการนี้รอ QA ปล่อยอยู่ — เปลี่ยนเป็นประเภทอื่นต้องพิมพ์เหตุผล (ระบบจะแจ้ง QA)"));
+      return;
+    }
 
     if (!canScan) { toast.error(tr("บัญชีนี้ไม่มีสิทธิ์บันทึก Downtime (ต้องมี daily_report:record)")); return; }
 
@@ -1548,6 +1563,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       machine_no:       dtForm.machine_no || null,
       mat_no:           dtForm.mat_no || null,
       description:      dtForm.description || null,
+      ...(qaTypeChange ? { qa_type_change_note: qaChangeNote, qa_type_change_by: fullName } : {}),
     };
     /* 🔔 ขอ id กลับมาด้วยตอนเพิ่มใหม่ — ให้กระดิ่งของ QA ลิงก์กลับแถวนี้ได้ (07/12) */
     const { data: savedRow, error } = dtForm.id
@@ -1597,6 +1613,32 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           description: [dtForm.description, orig.carried_from_id ? '(ต่อเนื่องจากกะก่อน)' : ''].filter(Boolean).join(' ') || null,
         }, 'downtime_recovered');
       }
+    }
+
+    /* 🔁 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" → แจ้ง QA พร้อมเหตุผล (08/12) · ผู้รับ = QC ประจำไลน์ (ทะเบียน) */
+    if (qaTypeChange && dtOrigRow) {
+      const oldName = dtTypes.find(t => t.id === dtOrigRow.downtime_type_id)?.name_th || '-';
+      const shiftLabel = selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก");
+      notifyEvent({
+        event: QA_TYPE_CHANGE_EVENT,
+        title: `🔁 ${tr("เปลี่ยนประเภทดาวไทม์ที่รอ QA ปล่อย")} — ${selSession.line_name}`,
+        line_name: selSession.line_name,
+        type: 'error',
+        actor: fullName,
+        ref_table: 'downtime_logs', ref_id: dtForm.id,
+        link: '/daily-report',
+        lines: [
+          `🔁 ${oldName} → ${dtType?.name_th || '-'}`,
+          `📝 ${tr("เหตุผล")}: ${qaChangeNote}`,
+          `🏭 ${tr("ไลน์")}: ${selSession.line_name} · ${shiftLabel} · 📅 ${selSession.work_date}`,
+          dtForm.machine_no ? `⚙️ ${tr("เครื่องจักร")}: ${dtForm.machine_no}${mcName ? ` (${mcName})` : ''}` : '',
+          `🙋 ${tr("ผู้เปลี่ยน")}: ${fullName}`,
+        ],
+        vars: {
+          line_name: selSession.line_name, shift_label: shiftLabel, work_date: selSession.work_date,
+          old_type: oldName, type_name: dtType?.name_th || '-', reason: qaChangeNote, reported_by: fullName,
+        },
+      });
     }
 
     /* 🔔 ดาวไทม์เกี่ยวคุณภาพ → แจ้ง QA ในแอป (07/12 · คำสั่ง user · เฟส 2)
@@ -5219,11 +5261,25 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
              ⇒ เผลอแตะนอกกรอบบนแท็บเล็ตหน้าไลน์ = ทีมที่เลือก + รูปที่ถ่ายหายหมด ต้องถ่ายใหม่
              ปิดด้วยปุ่ม "ยกเลิก" ด้านล่างเท่านั้น (ด่านเดิมจับแค่ `onClick={onClose}` จึงลอดมาได้) */
           return (
-          <div className="overlay" style={{ zIndex: 2100 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(95vw,420px)' }}>
-              <div style={{ fontSize: 15.5, fontWeight: 800, marginBottom: 6, color: 'var(--text)' }}>
-                {moDtPick.mode === 'call' ? tr("📞 เรียกช่างด่วน — เรียกทีมไหน?") : tr("📝 เปิดใบแจ้งซ่อม — แจ้งถึงทีมช่างไหน?")}
-              </div>
+          <Modal z={2100} width={420} onClose={() => setMoDtPick(null)} busy={moSaving}
+            title={moDtPick.mode === 'call' ? tr("📞 เรียกช่างด่วน — เรียกทีมไหน?") : tr("📝 เปิดใบแจ้งซ่อม — แจ้งถึงทีมช่างไหน?")}
+            footer={<>
+                <button onClick={() => setMoDtPick(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--muted)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
+                {/* ป๊อปอัพนี้เหลือทาง "เรียกช่าง" ทางเดียว — เปิดใบซ่อมย้ายไปฟอร์มเต็ม MoReportFromDowntime (08/11) */}
+                {/* 🔴 ยังไม่เลือกทีม = กดไม่ได้ (13/11 · คำสั่ง user "ให้บังคับต้องเลือก ไม่ออโต้ MTN")
+                    เดิมปุ่มกดได้เสมอ แล้ว handleCallMtn ถอยไป 'maintenance' เงียบๆ เมื่อเดาทีมไม่ออก
+                    ⇒ กดเร็วๆ = เรียก MTN ทั้งที่งานเป็นของ JIG/DIE · ตอนนี้ใบ MO ก็ถูกเปิดตามทีมนี้ด้วย */}
+                <button disabled={moSaving || !moDtPick.team} onClick={() => handleCallMtn(moDtPick.d, moDtPick.team)}
+                  style={{ flex: 2, padding: '10px 0', borderRadius: 'var(--r-md)', border: 'none',
+                           background: moDtPick.team ? pickColor : 'var(--bg2)',
+                           color: moDtPick.team ? '#fff' : 'var(--muted)', fontSize: 13, fontWeight: 800,
+                           cursor: moSaving ? 'wait' : (moDtPick.team ? 'pointer' : 'not-allowed'),
+                           opacity: moSaving ? 0.6 : 1 }}>
+                  {moSaving ? tr('กำลังเปิดใบ…')
+                    : !moDtPick.team ? tr('↑ เลือกทีมช่างก่อน')
+                    : `${moDtPick.mode === 'call' ? tr('เรียก') : tr('เปิดใบซ่อม →')} ${deptNameOf(moDtPick.team)}`}
+                </button>
+            </>}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
                 {selSession?.line_name} · {moDtPick.d.machine_no || tr("ไม่ระบุเครื่อง")} —{' '}
                 {moDtPick.mode === 'call'
@@ -5246,30 +5302,17 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   }}>{deptNameOf(t)}</button>
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => setMoDtPick(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--muted)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-                {/* ป๊อปอัพนี้เหลือทาง "เรียกช่าง" ทางเดียว — เปิดใบซ่อมย้ายไปฟอร์มเต็ม MoReportFromDowntime (08/11) */}
-                {/* 🔴 ยังไม่เลือกทีม = กดไม่ได้ (13/11 · คำสั่ง user "ให้บังคับต้องเลือก ไม่ออโต้ MTN")
-                    เดิมปุ่มกดได้เสมอ แล้ว handleCallMtn ถอยไป 'maintenance' เงียบๆ เมื่อเดาทีมไม่ออก
-                    ⇒ กดเร็วๆ = เรียก MTN ทั้งที่งานเป็นของ JIG/DIE · ตอนนี้ใบ MO ก็ถูกเปิดตามทีมนี้ด้วย */}
-                <button disabled={moSaving || !moDtPick.team} onClick={() => handleCallMtn(moDtPick.d, moDtPick.team)}
-                  style={{ flex: 2, padding: '10px 0', borderRadius: 'var(--r-md)', border: 'none',
-                           background: moDtPick.team ? pickColor : 'var(--bg2)',
-                           color: moDtPick.team ? '#fff' : 'var(--muted)', fontSize: 13, fontWeight: 800,
-                           cursor: moSaving ? 'wait' : (moDtPick.team ? 'pointer' : 'not-allowed'),
-                           opacity: moSaving ? 0.6 : 1 }}>
-                  {moSaving ? tr('กำลังเปิดใบ…')
-                    : !moDtPick.team ? tr('↑ เลือกทีมช่างก่อน')
-                    : `${moDtPick.mode === 'call' ? tr('เรียก') : tr('เปิดใบซ่อม →')} ${deptNameOf(moDtPick.team)}`}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         ); })()}
         {showOpen && (
-          <div className="overlay" style={{ zIndex: 2000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,480px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)' }}>{tr('เปิดกะผลิตใหม่')}</div>
+          <Modal width={480} title={tr('เปิดกะผลิตใหม่')} onClose={() => setShowOpen(false)} busy={openingSession}
+            footer={<>
+                <button onClick={() => setShowOpen(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                <button onClick={handleOpenSession} disabled={!openForm.line_name || openingSession || !openableLines.length}
+                  title={!openableLines.length ? tr('ยังไม่มีไลน์ให้เลือก — ดูเหตุผลข้างช่องไลน์การผลิต') : undefined}
+                  style={{ ...saveBtnStyle, opacity: (!openForm.line_name || openingSession || !openableLines.length) ? 0.5 : 1 }}>
+                  {openingSession ? tr('กำลังเปิดกะ...') : tr('เปิดกะ')}</button>
+            </>}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <Field label={tr('วันที่ผลิต')}>
                   <input type="date" value={openForm.work_date} onChange={e => setOpenForm(f => ({ ...f, work_date: e.target.value }))} style={inputStyle} />
@@ -5306,15 +5349,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   <TimeInput24 value={openForm.start_time} onChange={e => setOpenForm(f => ({ ...f, start_time: e.target.value }))} style={{ fontSize: 16 }} />
                 </Field>
               </div>
-              <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-                <button onClick={() => setShowOpen(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={handleOpenSession} disabled={!openForm.line_name || openingSession || !openableLines.length}
-                  title={!openableLines.length ? tr('ยังไม่มีไลน์ให้เลือก — ดูเหตุผลข้างช่องไลน์การผลิต') : undefined}
-                  style={{ ...saveBtnStyle, opacity: (!openForm.line_name || openingSession || !openableLines.length) ? 0.5 : 1 }}>
-                  {openingSession ? tr('กำลังเปิดกะ...') : tr('เปิดกะ')}</button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* ── CLOSE SHIFT / OEE modal ─────────────────────────── */}
@@ -5339,12 +5374,16 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             else toast.success(`${tr("ออกใบ")} ${r.doc.doc_no} ${tr("แล้ว — พิมพ์ซ้ำย้อนหลังได้ที่แท็บ 📋 ประวัติ")}`);
           };
           return (
-          <div className="overlay" style={{ zIndex: 2200 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber-line)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(94vw,520px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--amber)' }}>{tr('ใบรายงานปัญหาการผลิต')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-                {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}
-              </div>
+          <Modal z={2200} width={520} tone="amber" title={tr('ใบรายงานปัญหาการผลิต')}
+            sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+            onClose={() => setProblemSheet(null)} busy={!!problemSheet.busy}
+            footer={<>
+                <button onClick={() => setProblemSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                <button onClick={doPrint} disabled={problemSheet.busy}
+                  style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: problemSheet.busy ? 0.6 : 1 }}>
+                  {problemSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
+                </button>
+            </>}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ปัญหา (หัวเรื่องบนหัวใบ)')}</label>
               <input value={problemSheet.title} autoFocus
                 onChange={e => setProblemSheet(v => ({ ...v, title: e.target.value }))}
@@ -5355,38 +5394,26 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                 {tr("ระบบเสนอจากรายการที่กินเวลา/จำนวนมากสุดของกะนี้ — แก้ทับหรือล้างทิ้งได้ ช่องอื่นในใบดึงจากที่บันทึกไว้แล้วอัตโนมัติ")}
                 <br />{tr('📌 กดแล้วระบบ')} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — พิมพ์ซ้ำใบเดิมได้ที่แท็บ 📋 ประวัติ ไม่ต้องเก็บกระดาษเอง")}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button onClick={() => setProblemSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={doPrint} disabled={problemSheet.busy}
-                  style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: problemSheet.busy ? 0.6 : 1 }}>
-                  {problemSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
           );
         })()}
 
         {showRejectModal && selSession && (
-          <div className="overlay" style={{ zIndex: 2200 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--red-line)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(94vw,480px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--red)' }}>{tr('✕ ปฏิเสธคำขอปิดกะ')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-                {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)} {tr('· ขอโดย')} {selSession.close_requested_by_name || '—'}
-              </div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ระบุสิ่งที่ต้องกลับไปแก้ไข (remark) *')}</label>
-              <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} autoFocus rows={4}
-                placeholder={tr('เช่น ยอด NG ไม่ตรงกับที่บันทึก / ลืมปิด Downtime เครื่อง / เวลาปิดกะผิด — หัวหน้ากลุ่มจะเห็นข้อความนี้')}
-                style={{ width: '100%', marginTop: 6, marginBottom: 14, padding: '10px 12px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, fontFamily: 'inherit', resize: 'vertical', boxSizing: 'border-box' }} />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          <Modal z={2200} width={480} tone="red" title={tr('✕ ปฏิเสธคำขอปิดกะ')}
+            sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)} {tr('· ขอโดย')} {selSession.close_requested_by_name || '—'}</>}
+            onClose={() => { setShowRejectModal(false); setRejectReason(''); }} busy={savingReject}
+            footer={<>
                 <button onClick={() => { setShowRejectModal(false); setRejectReason(''); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
                 <button onClick={handleRejectClose} disabled={savingReject || !rejectReason.trim()}
                   style={{ ...saveBtnStyle, background: 'var(--red)', fontWeight: 700, opacity: (savingReject || !rejectReason.trim()) ? 0.5 : 1 }}>
                   {savingReject ? tr('กำลังส่ง...') : tr('ยืนยันปฏิเสธ + ส่งกลับแก้ไข')}
                 </button>
-              </div>
-            </div>
-          </div>
+            </>}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ระบุสิ่งที่ต้องกลับไปแก้ไข (remark) *')}</label>
+              <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} autoFocus rows={4}
+                placeholder={tr('เช่น ยอด NG ไม่ตรงกับที่บันทึก / ลืมปิด Downtime เครื่อง / เวลาปิดกะผิด — หัวหน้ากลุ่มจะเห็นข้อความนี้')}
+                style={{ width: '100%', marginTop: 6, marginBottom: 14, padding: '10px 12px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, fontFamily: 'inherit', resize: 'vertical', boxSizing: 'border-box' }} />
+          </Modal>
         )}
 
         {showApproveReview && selSession && (() => {
@@ -5398,12 +5425,17 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           // จอ landscape กว้าง → แผ่เนื้อหาเป็น 2 คอลัมน์แทนการยืดสูงจน scroll (layout อย่างเดียว ไม่แตะ logic)
           const twoCol = wide1100 && (defectLogs.length > 0 || dtLogs.length > 0) && prodOrders.length > 0;
           return (
-            <div className="overlay" style={{ zIndex: 2100 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(96vw,1500px)', maxHeight: '94vh', overflowY: 'auto' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--amber)' }}>{tr('ตรวจสอบคำขอปิดกะ')}</div>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
-                  {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}
-                </div>
+            <Modal z={2100} width={1500} tone="amber" title={tr('ตรวจสอบคำขอปิดกะ')}
+              sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+              onClose={() => setShowApproveReview(false)}
+              footer={<>
+                  <button onClick={() => setShowApproveReview(false)} style={cancelBtnStyle}>{tr('ปิด')}</button>
+                  <button onClick={() => { setShowApproveReview(false); setRejectReason(''); setShowRejectModal(true); }} style={{ ...cancelBtnStyle, borderColor: 'var(--red)', color: 'var(--red)', fontWeight: 700 }}>{tr('ปฏิเสธ')}</button>
+                  <input type="text" value={approveNote} onChange={e => setApproveNote(e.target.value)}
+                    placeholder={tr('หมายเหตุผู้อนุมัติ (ไม่บังคับ) — เช่น ข้อสังเกต/สิ่งที่ให้ไปแก้กะหน้า')}
+                    style={{ flex: '1 1 260px', fontSize: 12, padding: '8px 10px', borderRadius: 'var(--ctl-r)' }} />
+                  <button onClick={() => { setShowApproveReview(false); handleApproveClose(); }} style={{ ...saveBtnStyle, background: 'var(--green)', fontWeight: 700 }}>{tr('ยืนยันอนุมัติ')}</button>
+              </>}>
 
                 <div style={{ marginBottom: 14, padding: '10px 14px', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)' }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--amber)' }}>{tr('ขอโดย')} {selSession.close_requested_by_name || '—'}</div>
@@ -5698,17 +5730,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     </div>
                   </div>
                 )}
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button onClick={() => setShowApproveReview(false)} style={cancelBtnStyle}>{tr('ปิด')}</button>
-                  <button onClick={() => { setShowApproveReview(false); setRejectReason(''); setShowRejectModal(true); }} style={{ ...cancelBtnStyle, borderColor: 'var(--red)', color: 'var(--red)', fontWeight: 700 }}>{tr('ปฏิเสธ')}</button>
-                  <input type="text" value={approveNote} onChange={e => setApproveNote(e.target.value)}
-                    placeholder={tr('หมายเหตุผู้อนุมัติ (ไม่บังคับ) — เช่น ข้อสังเกต/สิ่งที่ให้ไปแก้กะหน้า')}
-                    style={{ flex: '1 1 260px', fontSize: 12, padding: '8px 10px', borderRadius: 'var(--ctl-r)' }} />
-                  <button onClick={() => { setShowApproveReview(false); handleApproveClose(); }} style={{ ...saveBtnStyle, background: 'var(--green)', fontWeight: 700 }}>{tr('ยืนยันอนุมัติ')}</button>
-                </div>
-              </div>
-            </div>
+            </Modal>
           );
         })()}
 
@@ -5734,11 +5756,16 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             return { d, carry, endStr, min, long: min != null && min > shiftMin / 2 };
           });
           return (
-            <div className="overlay" style={{ zIndex: 2100 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(94vw,720px)', maxHeight: '88vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--amber)', marginBottom: 2 }}>
-                  ⚠️ {tr("ทวน Downtime ที่ยังเปิดค้าง")} {rows.length} {tr("รายการ")}
-                </div>
+            <Modal z={2100} width={720} tone="amber" onClose={() => setDtCloseConfirm(null)}
+              title={<>⚠️ {tr("ทวน Downtime ที่ยังเปิดค้าง")} {rows.length} {tr("รายการ")}</>}
+              footer={<>
+                  <button onClick={() => setDtCloseConfirm(null)} style={cancelBtnStyle}>{tr('กลับไปแก้')}</button>
+                  <button
+                    onClick={() => { setDtCloseConfirm(null); handleCloseSession({ dtConfirmed: true }); }}
+                    style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 800 }}>
+                    {tr("ยืนยัน")} — {closeIsRequest ? tr("ส่งขอปิดกะ") : tr("ปิดกะ")}
+                  </button>
+              </>}>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.7 }}>
                   {tr("ปิดกะ")} <b style={{ color: 'var(--text)' }}>{selSession.line_name} · {selSession.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")} {fmtDate(selSession.work_date)}</b>
                   {' '}— {tr("ยืนยันว่าแต่ละรายการจะถูกจัดการแบบนี้")}
@@ -5770,17 +5797,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     )}
                   </div>
                 ))}
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
-                  <button onClick={() => setDtCloseConfirm(null)} style={cancelBtnStyle}>{tr('กลับไปแก้')}</button>
-                  <button
-                    onClick={() => { setDtCloseConfirm(null); handleCloseSession({ dtConfirmed: true }); }}
-                    style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 800 }}>
-                    {tr("ยืนยัน")} — {closeIsRequest ? tr("ส่งขอปิดกะ") : tr("ปิดกะ")}
-                  </button>
-                </div>
-              </div>
-            </div>
+            </Modal>
           );
         })()}
 
@@ -5792,11 +5809,22 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           const infos = closeRecheck.filter(c => c.level === 'info');
           const allTicked = must.every(c => recheckTicks[c.key]);
           return (
-            <div className="overlay" style={{ zIndex: 2100 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(94vw,760px)', maxHeight: '88vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--amber)', marginBottom: 2 }}>
-                  🛡️ {tr("รีเช็คก่อน")}{closeIsRequest ? tr("ส่งขอปิดกะ") : tr("ปิดกะ")} — {must.length} {tr("เรื่อง")}
-                </div>
+            <Modal z={2100} width={760} tone="amber" onClose={() => setCloseRecheck(null)}
+              title={<>🛡️ {tr("รีเช็คก่อน")}{closeIsRequest ? tr("ส่งขอปิดกะ") : tr("ปิดกะ")} — {must.length} {tr("เรื่อง")}</>}
+              footer={<>
+                  {!allTicked && (
+                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                      {tr("ติ๊กครบทุกข้อก่อน")} ({must.filter(c => recheckTicks[c.key]).length}/{must.length})
+                    </span>
+                  )}
+                  <button onClick={() => setCloseRecheck(null)} style={cancelBtnStyle}>{tr('กลับไปแก้')}</button>
+                  <button
+                    disabled={!allTicked}
+                    onClick={() => { setCloseRecheck(null); handleCloseSession({ dtConfirmed: true, recheckDone: true }); }}
+                    style={{ ...saveBtnStyle, background: allTicked ? 'var(--amber)' : 'var(--bg2)', fontWeight: 800, opacity: allTicked ? 1 : 0.55, cursor: allTicked ? 'pointer' : 'not-allowed' }}>
+                    {tr("ตรวจแล้ว")} — {closeIsRequest ? tr("ส่งขอปิดกะ") : tr("ปิดกะ")}
+                  </button>
+              </>}>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.7 }}>
                   <b style={{ color: 'var(--text)' }}>{selSession.line_name} · {selSession.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")} {fmtDate(selSession.work_date)}</b>
                   {' '}{tr('— ข้อมูลพวกนี้')}<b style={{ color: 'var(--amber)' }}>{tr('ขัดกันเอง')}</b> {tr("ปิดกะแล้วตัวเลขจะถูกบันทึกถาวร")}
@@ -5837,23 +5865,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     ))}
                   </div>
                 )}
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {!allTicked && (
-                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {tr("ติ๊กครบทุกข้อก่อน")} ({must.filter(c => recheckTicks[c.key]).length}/{must.length})
-                    </span>
-                  )}
-                  <button onClick={() => setCloseRecheck(null)} style={cancelBtnStyle}>{tr('กลับไปแก้')}</button>
-                  <button
-                    disabled={!allTicked}
-                    onClick={() => { setCloseRecheck(null); handleCloseSession({ dtConfirmed: true, recheckDone: true }); }}
-                    style={{ ...saveBtnStyle, background: allTicked ? 'var(--amber)' : 'var(--bg2)', fontWeight: 800, opacity: allTicked ? 1 : 0.55, cursor: allTicked ? 'pointer' : 'not-allowed' }}>
-                    {tr("ตรวจแล้ว")} — {closeIsRequest ? tr("ส่งขอปิดกะ") : tr("ปิดกะ")}
-                  </button>
-                </div>
-              </div>
-            </div>
+            </Modal>
           );
         })()}
 
@@ -5880,19 +5892,28 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           const hasOpenOrdersCol = twoCol && prodOrders.some(o => o.status === 'open');
           const hasOpenDTCol = twoCol && modalOpenDT.length > 0;
           return (
-            <div className="overlay" style={{ zIndex: 2000 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--red-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(96vw,1500px)', maxHeight: '94vh', overflowY: 'auto' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2, color: 'var(--red)' }}>
-                  {closeIsRequest ? tr("📋 ขอปิดกะ — สรุปผลและ OEE") : tr("🔒 ปิดกะ — สรุปผลและ OEE")}
-                </div>
+            <Modal width={1500} tone="red" busy={savingClose}
+              title={closeIsRequest ? tr("📋 ขอปิดกะ — สรุปผลและ OEE") : tr("🔒 ปิดกะ — สรุปผลและ OEE")}
+              sub={<>
                 {closeIsRequest && (
                   <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 600, marginBottom: 4 }}>
                     ⚠ {tr("กรอกข้อมูลให้ครบแล้วกด \"ส่งขอปิดกะ\" — SV จะอนุมัติขั้นสุดท้าย")}
                   </div>
                 )}
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
-                  {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)} {tr('· เริ่ม')} {selSession.start_time}
-                </div>
+                {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)} {tr('· เริ่ม')} {selSession.start_time}
+              </>}
+              onClose={() => { setShowCloseShift(false); setCarryOverDecisions({}); }}
+              footer={<>
+                  <button onClick={() => { setShowCloseShift(false); setCarryOverDecisions({}); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                  {/* 🔁 ปุ่มปิดกะรอเฉพาะ "ใบที่ทำไปบางส่วน" — ใบที่ยังไม่แตะระบบยกให้เอง (closeShiftOrders.js)
+                      เดิมรอทุกใบ ⇒ เปิดคัมบังไว้ 20 ใบแล้วทำไม่ทัน = ต้องกด 20 ครั้งก่อนปิดกะได้
+                      (นี่คือเหตุผลที่หน้างานเลือก "ทยอยเปิด" จนบอร์ดดูเหมือนไม่มีออเดอร์) */}
+                  <button onClick={() => handleCloseSession()} disabled={savingClose || splitCloseOrders(prodOrders.filter(o => o.status === 'open'), carryQtyActual).needDecision.some(o => !carryOverDecisions[o.id])}
+                    style={{ ...saveBtnStyle, background: 'var(--red)',
+                      opacity: (savingClose || prodOrders.filter(o => o.status === 'open').some(o => !carryOverDecisions[o.id])) ? 0.5 : 1 }}>
+                    {savingClose ? '...' : closeIsRequest ? tr('ส่งขอปิดกะ') : tr('ยืนยันปิดกะ')}
+                  </button>
+              </>}>
                 {/* 🔴 ของสงสัยที่ QA ยังไม่พิจารณา ไม่ถูกนับเข้า %Q (กฎ §7.1 ของ oee.js)
                     ⇒ คนที่กำลังจะปิดกะ **ต้องเห็นว่า %Q ที่กำลัง stamp นี้ยังไม่ใช่ตัวสรุป** ห้ามเงียบ */}
                 {(suspendPendingQty > 0 || reworkPendingN > 0) && (
@@ -6496,20 +6517,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     placeholder={tr('เช่น ยอดไม่ถึงเป้าเพราะรอ material ตั้งแต่ 14:00 · เครื่องเสียช่วงบ่าย รอช่าง')}
                     style={{ width: '100%', padding: '8px 10px', fontSize: 12.5, borderRadius: 'var(--ctl-r)', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', resize: 'vertical', fontFamily: 'inherit' }} />
                 </div>
-
-                <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'flex-end' }}>
-                  <button onClick={() => { setShowCloseShift(false); setCarryOverDecisions({}); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                  {/* 🔁 ปุ่มปิดกะรอเฉพาะ "ใบที่ทำไปบางส่วน" — ใบที่ยังไม่แตะระบบยกให้เอง (closeShiftOrders.js)
-                      เดิมรอทุกใบ ⇒ เปิดคัมบังไว้ 20 ใบแล้วทำไม่ทัน = ต้องกด 20 ครั้งก่อนปิดกะได้
-                      (นี่คือเหตุผลที่หน้างานเลือก "ทยอยเปิด" จนบอร์ดดูเหมือนไม่มีออเดอร์) */}
-                  <button onClick={() => handleCloseSession()} disabled={savingClose || splitCloseOrders(prodOrders.filter(o => o.status === 'open'), carryQtyActual).needDecision.some(o => !carryOverDecisions[o.id])}
-                    style={{ ...saveBtnStyle, background: 'var(--red)',
-                      opacity: (savingClose || prodOrders.filter(o => o.status === 'open').some(o => !carryOverDecisions[o.id])) ? 0.5 : 1 }}>
-                    {savingClose ? '...' : closeIsRequest ? tr('ส่งขอปิดกะ') : tr('ยืนยันปิดกะ')}
-                  </button>
-                </div>
-              </div>
-            </div>
+            </Modal>
           );
         })()}
 
@@ -6517,12 +6525,16 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         {showEditTimes && selSession && (() => {
           const matNos = Array.from(new Set(prodOrders.map(o => o.mat_no))).filter(Boolean);
           return (
-            <div className="overlay" style={{ zIndex: 2000 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--blue-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw, 900px)', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2, color: 'var(--blue)' }}>{tr('✏️ แก้เวลากะ + คำนวณ OEE ใหม่')}</div>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>
-                  {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}
-                </div>
+            <Modal width={900} tone="blue" title={tr('✏️ แก้เวลากะ + คำนวณ OEE ใหม่')}
+              sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+              onClose={() => { setShowEditTimes(false); setMatTimeOverride({}); }} busy={savingTimes}
+              footer={<>
+                  <button onClick={() => { setShowEditTimes(false); setMatTimeOverride({}); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                  <button onClick={handleSaveTimes} disabled={savingTimes}
+                    style={{ ...saveBtnStyle, background: 'var(--blue)', opacity: savingTimes ? 0.6 : 1 }}>
+                    {savingTimes ? '...' : tr('บันทึก + คำนวณ OEE ใหม่')}
+                  </button>
+              </>}>
                 <div style={{ fontSize: 11, color: 'var(--amber)', marginBottom: 16 }}>
                   ⚠ {tr("เวลาที่แก้ไม่เกี่ยวกับเวลาสแกนกัมบัง — ใช้เฉพาะคำนวณ %A, %P, OEE เท่านั้น")}
                 </div>
@@ -6587,16 +6599,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     </div>
                   </div>
                 )}
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                  <button onClick={() => { setShowEditTimes(false); setMatTimeOverride({}); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                  <button onClick={handleSaveTimes} disabled={savingTimes}
-                    style={{ ...saveBtnStyle, background: 'var(--blue)', opacity: savingTimes ? 0.6 : 1 }}>
-                    {savingTimes ? '...' : tr('บันทึก + คำนวณ OEE ใหม่')}
-                  </button>
-                </div>
-              </div>
-            </div>
+            </Modal>
           );
         })()}
 
@@ -6604,9 +6607,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             2 ทางเลือกเท่านั้น: สลับไปกะที่เดินอยู่ (ทางที่ควรเป็น) หรือยืนยันลงกะเดิม (ของค้างกะจริง)
             ยืนยันแล้ว = ไม่ถามซ้ำทั้งกะ แต่แถบเตือนบนหัวกะยังอยู่ (ห้ามเงียบ) */}
         {handoverAsk && (
-          <div className="overlay" style={{ zIndex: 2100 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber)', borderRadius: 'var(--r-lg)', padding: 28, width: 'min(95vw,460px)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--amber)' }}>🔁 {tr("กะนี้ถูกส่งต่อไปแล้ว")}</div>
+          <Modal z={2100} width={460} tone="amber" title={<>🔁 {tr("กะนี้ถูกส่งต่อไปแล้ว")}</>} onClose={() => setHandoverAsk(null)}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber)', borderRadius: 'var(--r-md)', padding: '12px 16px', fontSize: 13, color: 'var(--text)', whiteSpace: 'pre-line', lineHeight: 1.6 }}>
                 {handoverAsk.text}
               </div>
@@ -6624,14 +6626,14 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                 <button onClick={() => setHandoverAsk(null)} style={{ ...cancelBtnStyle, alignSelf: 'center' }}>{tr('ยกเลิก')}</button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
 
         {/* ── OVERFLOW CONFIRMATION modal ─────────────────────── */}
         {overflowInfo && (
-          <div className="overlay" style={{ zIndex: 2100 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--red-line)', borderRadius: 'var(--r-lg)', padding: 28, width: 'min(95vw,420px)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--red)' }}>{tr('⚠️ คิวผลิตเกินเวลากะนี้')}</div>
+          <Modal z={2100} width={420} tone="red" title={tr('⚠️ คิวผลิตเกินเวลากะนี้')} busy={savingProdOpen}
+            onClose={() => { setOverflowInfo(null); refocusScanOpen(); }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ background: 'var(--red-dim)', border: '1px solid var(--red-dim)', borderRadius: 'var(--r-md)', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 700 }}>
                   {overflowInfo.prodNo} · {overflowInfo.qty} {tr("ชิ้น")}
@@ -6690,18 +6692,25 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                 {tr('ยกเลิก')}
               </button>
             </div>
-          </div>
+          </Modal>
         )}
 
         {/* ── SCAN OPEN modal ─────────────────────────────────── */}
         {/* ── เปิดเป้า manual — ไลน์ไม่มี kanban card (เช่น HDF1 → LASER CUT 123) ── */}
         {showManualOpen && (
-          <div className="overlay" style={{ zIndex: 2000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--blue-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,460px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2, color: 'var(--blue)' }}>{tr('✍️ เปิดเป้าผลิต (ไม่มีบาร์โค้ด)')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
-                {tr("สำหรับไลน์ที่ SAP ไม่ gen order ให้สแกน — leader ตั้งเป้า แล้วพนักงาน")}<b>{tr('อัพเดทยอดสะสมทุกช่วงเบรค')}</b> {tr("ปิดใบด้วยยอดจริงตอนจบ")}
-              </div>
+          <Modal width={460} tone="blue" title={tr('✍️ เปิดเป้าผลิต (ไม่มีบาร์โค้ด)')}
+            sub={<>{tr("สำหรับไลน์ที่ SAP ไม่ gen order ให้สแกน — leader ตั้งเป้า แล้วพนักงาน")}<b>{tr('อัพเดทยอดสะสมทุกช่วงเบรค')}</b> {tr("ปิดใบด้วยยอดจริงตอนจบ")}</>}
+            onClose={() => setShowManualOpen(false)} busy={savingManual}
+            footer={<>
+                  <button disabled={savingManual} onClick={handleManualOpen}
+                    style={{ flex: 2, padding: 12, background: 'var(--blue)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: savingManual ? 0.6 : 1 }}>
+                    {savingManual ? tr('กำลังบันทึก...') : tr('เปิดเป้า')}
+                  </button>
+                  <button onClick={() => setShowManualOpen(false)}
+                    style={{ flex: 1, padding: 12, background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+                    {tr('ยกเลิก')}
+                  </button>
+            </>}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <Field label={tr('สินค้า (MAT.NO) — เฉพาะที่ register กับไลน์นี้ *')}>
                   {(() => {
@@ -6768,29 +6777,23 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       style={{ width: 140, display: 'block' }} />
                   </Field>
                 )}
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button disabled={savingManual} onClick={handleManualOpen}
-                    style={{ flex: 2, padding: 12, background: 'var(--blue)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: savingManual ? 0.6 : 1 }}>
-                    {savingManual ? tr('กำลังบันทึก...') : tr('เปิดเป้า')}
-                  </button>
-                  <button onClick={() => setShowManualOpen(false)}
-                    style={{ flex: 1, padding: 12, background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-                    {tr('ยกเลิก')}
-                  </button>
-                </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {showScanOpen && (
-          <div className="overlay" style={{ zIndex: 2000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--amber-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,460px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2, color: 'var(--amber)' }}>{tr('Scan เปิด Prod Order')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
-                {tr("สแกน PROD.NO → กด Enter → บันทึกอัตโนมัติ — ไม่ต้องคลิกปุ่ม")}
-              </div>
-
+          <Modal width={460} tone="amber" title={tr('Scan เปิด Prod Order')}
+            sub={tr("สแกน PROD.NO → กด Enter → บันทึกอัตโนมัติ — ไม่ต้องคลิกปุ่ม")}
+            onClose={() => { setShowScanOpen(false); }} busy={savingProdOpen}
+            footer={<>
+                <button onClick={() => { setShowScanOpen(false); }} style={cancelBtnStyle}>{tr('ปิด')}</button>
+                <button onClick={handleScanOpen}
+                  disabled={savingProdOpen || !openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time) || !!prodOrders.find(o => o.prod_no === openProdForm.prod_no)}
+                  style={{ ...saveBtnStyle, background: 'var(--amber)', color: '#000', fontSize: 14,
+                    opacity: (savingProdOpen || !openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time)) ? 0.5 : 1 }}>
+                  {savingProdOpen ? '...' : tr('เปิด Order')}
+                </button>
+            </>}>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <Field label={tr('PROD.NO (สแกน barcode ตัวล่าง Sender/ID บน Tag Card) *')}>
@@ -7020,28 +7023,21 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   {tr("เปิดในกะนี้แล้ว")} {prodOrders.filter(o => o.status === 'open').length} {tr('ใบ ·')} {prodOrders.filter(o => o.status === 'open').reduce((s, o) => s + o.qty, 0)} {tr("ชิ้น")}
                 </div>
               )}
-
-              <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'flex-end' }}>
-                <button onClick={() => { setShowScanOpen(false); }} style={cancelBtnStyle}>{tr('ปิด')}</button>
-                <button onClick={handleScanOpen}
-                  disabled={savingProdOpen || !openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time) || !!prodOrders.find(o => o.prod_no === openProdForm.prod_no)}
-                  style={{ ...saveBtnStyle, background: 'var(--amber)', color: '#000', fontSize: 14,
-                    opacity: (savingProdOpen || !openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time)) ? 0.5 : 1 }}>
-                  {savingProdOpen ? '...' : tr('เปิด Order')}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* ── SCAN CLOSE modal ────────────────────────────────── */}
         {showScanClose && (
-          <div className="overlay" style={{ zIndex: 2000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--green-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,460px)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2, color: 'var(--green)' }}>{tr('Scan ปิด / Confirm')}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
-                {tr("สแกน PROD.NO → Confirm อัตโนมัติทันที — ไม่ต้องคลิกปุ่ม")}
-              </div>
+          <Modal width={460} tone="green" title={tr('Scan ปิด / Confirm')}
+            sub={tr("สแกน PROD.NO → Confirm อัตโนมัติทันที — ไม่ต้องคลิกปุ่ม")}
+            onClose={() => { setShowScanClose(false); setCrossFind(null); }} busy={savingProdClose}
+            footer={<>
+                <button onClick={() => { setShowScanClose(false); setCrossFind(null); }} style={cancelBtnStyle}>{tr('ปิด')}</button>
+                <button onClick={handleScanClose} disabled={savingProdClose || !closeMatch}
+                  style={{ ...saveBtnStyle, background: 'var(--green)', fontSize: 14, opacity: (!closeMatch || savingProdClose) ? 0.5 : 1 }}>
+                  {savingProdClose ? '...' : tr('Confirm ปิด Order')}
+                </button>
+            </>}>
 
               <Field label={tr('PROD.NO (สแกน barcode ตัวล่าง Sender/ID บน Tag Card)')}>
                 <input ref={closeProdInputRef} autoFocus value={closeProdNo}
@@ -7169,16 +7165,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   </div>
                 </div>
               )}
-
-              <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'flex-end' }}>
-                <button onClick={() => { setShowScanClose(false); setCrossFind(null); }} style={cancelBtnStyle}>{tr('ปิด')}</button>
-                <button onClick={handleScanClose} disabled={savingProdClose || !closeMatch}
-                  style={{ ...saveBtnStyle, background: 'var(--green)', fontSize: 14, opacity: (!closeMatch || savingProdClose) ? 0.5 : 1 }}>
-                  {savingProdClose ? '...' : tr('Confirm ปิด Order')}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* ── DEFECT LOG MODAL ─────────────────────────────────── */}
@@ -7747,12 +7734,31 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       </Field>
                     );
                   })()}
+                  {/* 🔒 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" = ต้องพิมพ์เหตุผล · ระบบเก็บไว้ + แจ้ง QA (08/12) */}
+                  {qaTypeChangeNeedsReason({
+                    orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
+                    newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+                  }) && (
+                    <Field label={`${tr('เหตุผลที่เปลี่ยนประเภท')} *`}>
+                      <input type="text" value={dtQaChangeNote}
+                        onChange={e => setDtQaChangeNote(e.target.value)}
+                        placeholder={tr('เช่น เลือกประเภทผิดตอนลง')}
+                        style={dtQaChangeNote.trim() ? inputStyle : { ...inputStyle, borderColor: 'var(--amber)' }} />
+                      <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3, lineHeight: 1.5 }}>
+                        {tr('🔒 รายการนี้รอ QA ปล่อยอยู่ — เปลี่ยนเป็นประเภทที่ไม่ต้องรอ QA ได้ แต่ต้องบอกเหตุผล ระบบจะเก็บไว้และแจ้ง QA')}
+                      </div>
+                    </Field>
+                  )}
                 </div>
 
                 <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
                   <button onClick={() => setShowDT(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
                   {(() => {
-                    const dtInvalid = !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
+                    const dtNeedQaNote = qaTypeChangeNeedsReason({
+                      orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
+                      newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+                    }) && !dtQaChangeNote.trim();
+                    const dtInvalid = dtNeedQaNote || !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
                     return (
                       <button onClick={handleAddDT} disabled={savingDT || dtInvalid}
                         style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (dtInvalid || savingDT) ? 0.5 : 1 }}>

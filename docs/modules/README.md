@@ -57,6 +57,7 @@
 | ตั้งค่าผัง/Floorplan — แยก display ออกจาก setup (2026-07-16) | `docs/modules/floorplan-setup.md` |
 | 4M Approval Workflow — ประวัติเหตุการณ์ `[Auto]` ท่วมคิว | `docs/modules/four-m-workflow.md` |
 | Group Overview — 🏢 ภาพรวมกลุ่มบริษัท TSG (MOCKUP หลายบริษัท · 2026-08-05) | `docs/modules/group-overview.md` |
+| บัญชีตารางสำหรับงานหลายบริษัท (`company_id`) — 395 ตาราง Main+DR จัดหมวด G/M/F/T/S/X (2026-12-03 · ยังไม่แก้ฐาน) | `docs/modules/multi-company-table-inventory.md` |
 | Announcement Mockup — 📢 ประกาศ/ชี้แจงบริษัท Issue → Approve → Publish (MOCKUP · 2026-10-29) | `docs/modules/announcement-mockup.md` |
 | Overseas Travel Mockup — ✈️ เบิกเงินเดินทางต่างประเทศ 7 ขั้น 5 ฝ่าย (MOCKUP · 2026-10-29) | `docs/modules/overseas-travel-mockup.md` |
 | Improvements — โปรเจคปรับปรุง Kaizen (2026-07-12) | `docs/modules/improvements-kaizen.md` |
@@ -94,6 +95,7 @@
 | 📦 อัพเดทโปรแกรม — `/program-update` (2026-10-01 · คำสั่ง user) | `docs/modules/program-update.md` |
 | 🌐 ปุ่มสลับ ไทย/English — ชั้นภาษาโครงหลัก `tr()` (2026-11-02 · คำสั่ง user) | `docs/modules/i18n.md` |
 | 🦺 ข้อกำหนด PPE รายหน่วยงาน (4 ชั้น) + ผลตรวจรายคน (`/ppe-setup` · 2026-11-10 · คำสั่ง user) | `docs/modules/ppe-requirements.md` |
+| 🏛️ TPM — ภาพรวม 8 เสาหลัก + เจาะลึกรายเสา (ขั้น/ขาดอะไร) · ขั้น AM รายเครื่อง (09/12) · F-Tag · เกรดเครื่อง A/B/C · Why-Why บังคับปิด MO เครื่องเกรด A (27/11) — `/tpm` | `docs/modules/tpm.md` |
 | 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร — ต้นทาง · รหัสลับต่อต้นทาง · สุขภาพการส่ง · gen flow (`/integrations` · 2026-11-11) | `docs/modules/integration-hub.md` |
 | QA Inspection — setup → ใบตรวจ (ปิดช่องว่าง 2026-08-04) | `docs/modules/qa-inspection.md` |
 | ประวัติผล QC Audit (ตรวจ+แก้แล้ว — บันทึกกัน regress) | `docs/modules/qc-audit-history.md` |
@@ -115,7 +117,8 @@
 | ⏱️ ตัวกรองช่วงเวลามาตรฐาน — ใช้เหมือนกันทุกหน้า (2026-09-23 · คำสั่ง user) | `docs/modules/time-range-filter.md` |
 | Traceability / Audit Log — ใครแก้อะไรเมื่อไหร่ (2026-07-24) | `docs/modules/traceability-audit-log.md` |
 | UI Standard sweep — ผล audit ก่อน/หลัง (2026-09-23 → 24) | `docs/modules/ui-standard-sweep.md` |
-| Value Stream Mapping — `/vsm` (เฟส 1 · 2026-08-13) | `docs/modules/vsm.md` |
+| Value Stream Mapping — ย้ายไป กิจกรรม › Lean › VSM (`/activity-lean?tab=vsm` · 10/12 · `/vsm` redirect) | `docs/modules/vsm.md` |
+| 🎯 Lean Tools — กิจกรรม › Lean › VSM: Takt · จับเวลา · Line Balance · Yamazumi · Standard Work · สรุป (จาก LEANTOOLS.xlsm · 2026-12-10) | `docs/modules/lean-tools.md` |
 | Workforce Insight — กำลังคน / เปลี่ยนจุดงาน / Turnover (`/workforce-insight` · 2026-09-02) | `docs/modules/workforce-insight.md` |
 
 ## ไฟล์ที่แยกออกจาก CLAUDE.md เพื่อลด context (2026-09-25..30)
@@ -130,3 +133,4 @@
 - `qa-inspector-scopes.md` — QC ประจำไลน์ (`qa_inspector_scopes`) · แยก 3 แกน สังกัด/เห็น/ตรวจให้หน่วยไหน · กฎ `src/utils/qaScope.js`
 - `ux-laws-audit.md` — ผล audit กฎ UX 6 ข้อ (Closure · Figure-ground · Banner blindness · Parkinson · Connectedness · Choice overload) + ผลวัด modal ของจริง 225 ตัว (13/11/2026)
 - `equipment-spc.md` — 📈 SPC อุปกรณ์: ค่าตัวเลขจากใบ AM/PM + ค่าชิม · สูตรกลาง `utils/spcCalc.js` (26/11)
+- `safety-device-check.md` — 🛡️ ธง Safety device รายหัวข้อตรวจ AM/PM (`jig_checkpoints.is_safety_device`) · ติ๊กที่ PM Setup · ป้ายในใบตรวจ/ประวัติ (08/12)

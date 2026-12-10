@@ -25,6 +25,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import PersonSelect from './PersonSelect';
 import useColumnHistory from '../utils/useColumnHistory';
 import { positionLabel } from '../utils/positions';
@@ -149,24 +150,36 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
   const repaired = num(defect?.qty_repair);
 
   return (
-    <div className="overlay" style={{ zIndex: 2200 }} /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */>
-      <div onClick={e => e.stopPropagation()} style={{
-        background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
-        padding: 20, width: 'min(96vw, 640px)', maxHeight: '90vh', overflowY: 'auto' }}>
-
-        <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginBottom: 3 }}>
-          {tr("ลงถังเหลือง / ถังแดง")}
-        </div>
-
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
+    /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕/Esc เท่านั้น) */
+    <Modal
+      title={tr("ลงถังเหลือง / ถังแดง")}
+      sub={<>
           {defectName}
           {/* ลำดับ Part No. → ชื่องาน → MAT (UI §6.21) */}
           {partNo && <> · <b style={{ fontFamily: 'monospace' }}>{partNo}</b></>}
           {defect?.prod_orders?.part_name && <> · {defect.prod_orders.part_name}</>}
           {matNo && <> · <span style={{ fontFamily: 'monospace', opacity: 0.85 }}>MAT {matNo}</span></>}
           {' · '}{session?.line_name} · {session?.work_date}
-        </div>
-
+      </>}
+      onClose={onClose}
+      busy={saving}
+      width={640}
+      z={2200}
+      footer={<>
+          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
+            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>
+            {created ? tr('ปิด') : tr('ยกเลิก')}</button>
+          {!created && (
+            <button onClick={save} disabled={saving || !picked.length} style={{
+              padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none',
+              background: picked.length ? '#e05252' : 'var(--border2)', color: '#fff',
+              fontSize: 13, fontWeight: 700, cursor: saving || !picked.length ? 'default' : 'pointer',
+              opacity: saving ? 0.6 : 1 }}>
+              {saving ? tr("กำลังบันทึก…") : `${tr("ลงถัง")} (${picked.length})`}
+            </button>
+          )}
+      </>}
+    >
         {!created && BINS.map(b => {
           const src = num(defect?.[b.from]);
           const had = num(existing?.[b.key]);
@@ -272,22 +285,6 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
             </Link>
           </div>
         )}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
-            background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>
-            {created ? tr('ปิด') : tr('ยกเลิก')}</button>
-          {!created && (
-            <button onClick={save} disabled={saving || !picked.length} style={{
-              padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none',
-              background: picked.length ? '#e05252' : 'var(--border2)', color: '#fff',
-              fontSize: 13, fontWeight: 700, cursor: saving || !picked.length ? 'default' : 'pointer',
-              opacity: saving ? 0.6 : 1 }}>
-              {saving ? tr("กำลังบันทึก…") : `${tr("ลงถัง")} (${picked.length})`}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

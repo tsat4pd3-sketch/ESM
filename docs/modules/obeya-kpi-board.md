@@ -783,6 +783,13 @@ migration `20260924_kpi_unit_decimals_summary_main.sql` (**apply แล้ว**)
 
 ## ⚡ KPI ช่างคำนวณเองตามสูตรทางการ (2026-09-24 · user ส่ง KPI Guideline 2026 ซ้ำ)
 
+> ⭐ **08/12 ตัวที่ 5 — `Internal Satisfaction` (user: "internal sat ไม่ขึ้นใน kpi และไม่ถูกแยกตาม cc")** · เดิมเป็นช่องกรอกมือ ทั้งที่ผู้แจ้งให้คะแนน 5 ด้าน × 3 ในใบ MO ตอนรับมอบอยู่แล้ว
+> · สูตร = Σ คะแนนที่ให้ ÷ Σ คะแนนเต็ม × 100 (ด้านที่เว้นว่างไม่นับเป็นคะแนนเต็ม · ใบที่ไม่ให้คะแนนไม่เข้า) = กติกาเดียวกับ `satScore()` (`utils/mtnMoForm.js`) และแผง "ความพึงพอใจเฉลี่ย" ใน `/mtn-analysis` · ตรง "Actual Score ÷ Total Score × 100" ใน `docs/KPI-RAW-INPUT-DESIGN.md`
+> · ที่มา: RPC `kpi_mtn_rollup` เพิ่มก้อน `sat[] {m, team, n, score_sum, full_sum}` (เดือนของ `ho_at` · ทีม = `mtn_dept` · migration `20261208_kpi_mtn_rollup_satisfaction_dr.sql` · apply DR แล้ว) → `kpiAuto.mtnAutoSeries` คืน `internal_sat` + `sat_n/sat_score/sat_full` ต่อเดือน · จับคู่แถวนิยามด้วยชื่อ `/internal\s*sat/i` (`MTN_AUTO_KPIS` key `internal_sat`)
+> · **แยกตาม CC อัตโนมัติ** เพราะบอร์ดหา `mtnTeam` จากหน่วยของขอบเขต (section/department ↔ `mtn_teams.dept_name`) เหมือน 4 ตัวเดิม ⇒ JIG MTN เห็นเฉพาะใบของทีม jig_maintenance · MTN เห็น maintenance · DIE/Tooling เห็น die_maintenance · ขอบเขตที่ไม่ใช่ทีมช่าง = ไม่เข้าสาย auto (กรอกมือเหมือนเดิม)
+> · รายละเอียดต่อเดือนบนแผ่น: "ประเมิน N ใบ · score/full คะแนน" (`autoDetailText`) · เดือนไม่มีใบให้คะแนน = null (ค่ากรอกมือเติมได้ตามกติกา ✍️ เดิม) · เทส `kpiAuto.test.mjs` ⭐ 08/12
+
+
 - **สูตร = KPI Guideline 2026 หน้า 10 verbatim** (MO Closed on target · Machine Break Down · MTBF 730×n · MTTR) — `src/utils/kpiAuto.js` ที่เดียว · ที่มา/ข้อสมมติ → `docs/OBEYA-KPI-SOURCES.md §15.7`
 - **RPC `kpi_mtn_rollup` (DR · Σ ต่อ (เดือน, ทีม) และ (เดือน, ชนิดอุปกรณ์) · ห้ามคำนวณ KPI ใน SQL)** · ~2 KB/ปี แทน downtime_logs ดิบ ~1.5 MB
 - แท็บ ⚙️ (`KpiMonthly`): ขอบเขต = แผนกที่ตรง `mtn_teams.dept_name` ⇒ แถบ "⚡ ทีมช่าง …" + ใต้แถว KPI ที่ `autoKpiOfName()` จับคู่ได้ มีบรรทัด ⚡ 12 เดือน
@@ -1295,6 +1302,8 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
 |---|---|---|
 | `plant` | `sale_total` · `sale_product` · `sale_trading` (ใหม่) · `cogs` · `days_in_month` | **คนกลางคนเดียว** ที่ขอบเขต ทั้งโรงงาน — ทุกสูตรของทุกหน่วยอ่านตัวเดียวกัน |
 | `unit` | `dl` · `oh` · `raw_material` · `inventory_baht` · `manpower` · `cost_100p` | หน่วยกรอก "ยอดเงิน" ที่ขอบเขตตัวเอง · ที่ ทั้งโรงงาน = ยอดรวมโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน) |
+
+> 💰 **08/12 `cost_100p` ที่ ทั้งโรงงาน = มาจากหน้า 100P & CR อัตโนมัติ** (trigger `act01_kpi_rollup` · แถว `created_by_name='act01-rollup'` · 100P + CR ภายใน + CR PUR เฉพาะเดือนที่มียอดขาย) ⇒ แผงตัวเลขฐาน**ล็อก 🔒** ช่องนี้เมื่อปีนั้นมีโปรเจค (`KpiBaseInputsPanel lockOf` · แบบเดียวกับ csat_*) · ยอดขาย `sale_product` ยังกรอกที่นี่ที่เดียว แล้วหน้า 100P อ่านไป · 📄 `activity-100p.md` §Single source
 
 **กติกา (`utils/kpiFormula.js` · pure · เทส `kpiFormula.test.mjs`):**
 - `applyFormulaEntries(defs, entries, buildBaseIndex(rows), org)` → นิยามที่ `provider='formula'` + `provider_config.formula` ได้ค่ารายเดือนจาก

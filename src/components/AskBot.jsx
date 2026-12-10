@@ -12,9 +12,9 @@ import { UserContext } from '../App'
 import useIsMobile from '../utils/useIsMobile'
 import { tr } from '../utils/i18n'
 import { getWorkDate, getCurrentShift } from '../utils/workDate'
-import { canAccessPage } from '../utils/permissions'
-import { HINT_CHIPS } from '../utils/askBot'
+import { canAccessPage, canSeeded } from '../utils/permissions'
 import { answerQuestion, logUnanswered } from '../lib/askBotQuery'
+import { aiRoute } from '../lib/askBotAi'
 import { sirenCount, subscribeSiren } from '../utils/sirenBus'
 
 export default function AskBot() {
@@ -26,14 +26,22 @@ export default function AskBot() {
   const [msgs, setMsgs] = useState([])
   const [busy, setBusy] = useState(false)
   const [siren, setSiren] = useState(sirenCount())
+  const [aiOpen, setAiOpen] = useState({})
   const listRef = useRef(null)
   const alive = useRef(true)
+  /* คำถามล่าสุดที่ตอบได้ — ให้ถามต่อแบบ "ของเมื่อวาน" ได้ (10/12) */
+  const lastAsked = useRef(null)
 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => subscribeSiren(setSiren), [])
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight }, [msgs, busy, open])
 
-  const ask = async (q, forced = null, shown = null) => {
+  /* 🤖 โหมด AI (ต้นแบบ 09/12 · Gemini): คีย์ askbot:ai ยังไม่ seed = admin เท่านั้น · ใช้กับข้อความที่พิมพ์เองเท่านั้น
+     (ชิปคำแนะนำ/ปุ่มเลือกชื่อ = ประโยคมาตรฐานอยู่แล้ว) · AI แค่เลือกเครื่องมือ → ตัวเลขมาจาก answerQuestion() เดิม
+     · AI ใช้ไม่ได้/ไม่ผ่านด่าน = ถอยไปแบบจับคำ + เขียนบนจอว่าถอย */
+  const aiOn = canSeeded('askbot', 'ai', ctx.role)
+
+  const ask = async (q, forced = null, shown = null, typed = false) => {
     const s = String(q || '').trim()
     if (!s || busy) return
     setMsgs(m => [...m, { from: 'me', text: shown || s }])
@@ -41,11 +49,21 @@ export default function AskBot() {
     setBusy(true)
     let ans
     /* "กะนี้" ตัดสินจากนาฬิกาตอนกดส่ง — คู่กับวันทำงาน getWorkDate() (กะดึกหลังเที่ยงคืน = วันก่อนหน้า) */
-    try { ans = await answerQuestion(s, ctx, getWorkDate(), forced, { shiftNow: getCurrentShift() }) }
+    const today = getWorkDate(), shiftNow = getCurrentShift()
+    let aiNote = null, asked = s
+    if (aiOn && typed && !forced) {
+      const r = await aiRoute(s, { today, shiftNow })
+      aiNote = r.note
+      if (r.q) asked = r.q.text
+    }
+    try { ans = await answerQuestion(asked, ctx, today, forced, { shiftNow, prev: lastAsked.current }) }
     catch (e) { ans = { text: `⚠️ ${tr("ตอบไม่สำเร็จ")} — ${String(e?.message || e).slice(0, 120)}` } }
+    /* 09/12 คำสั่ง user: ข้อความ "AI ตีความเป็น/ใช้ไม่ได้" ไม่เขียนเต็ม — เก็บไว้ใน 🤖 (วางเมาส์ = tooltip · แตะ = เปิด/ปิด) */
+    if (aiNote) ans = { ...ans, ai: aiNote }
     /* ตอบไม่ได้ = เก็บคำถามไว้ดูว่าหน้างานพิมพ์อะไรจริง (ไม่รอ · ไม่กวนคนถาม) */
     if (ans?.unanswered) logUnanswered(s, ans.unanswered, ctx.role)
     if (!alive.current) return
+    if (ans?.asked) lastAsked.current = ans.asked
     setMsgs(m => [...m, { from: 'bot', ...ans }])
     setBusy(false)
   }
@@ -75,7 +93,7 @@ export default function AskBot() {
           borderBottom: '1px solid var(--border)', background: 'var(--bg2)' }}>
           <span style={{ fontSize: 18 }}>💬</span>
           <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 800, fontSize: 14 }}>{tr('ถามข้อมูลในระบบ')} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>🧪 {tr('ทดลอง')}</span></div>
+            <div style={{ fontWeight: 800, fontSize: 14 }}>{tr('ถามข้อมูลในระบบ')} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>🧪 {tr('ทดลอง')}</span>{aiOn && <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}> · 🤖 AI</span>}</div>
             <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ตอบจากข้อมูลจริงในระบบ · ไม่เข้าใจ = ไม่เดา')}</div>
           </div>
           {isMobile && <button onClick={() => setOpen(false)} aria-label={tr('ปิด')}
@@ -93,7 +111,7 @@ export default function AskBot() {
         <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!msgs.length && (
             <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.6 }}>
-              {tr('ถามได้: OEE ไลน์ · ไลน์ไหน OEE ต่ำสุด · downtime สูงสุด · เครื่องหยุดตอนนี้ · MO ค้าง · ของเสียสูงสุด · ใบสแครป · 4M ค้าง · มาทำงานกี่คน · ยอดผลิตของไลน์/พาร์ท')}<br />
+              {tr('ถามได้: OEE ไลน์ · ไลน์ไหน OEE ต่ำสุด · downtime สูงสุด · เครื่องหยุดตอนนี้ · MO ค้าง · ของเสียสูงสุด · ใบสแครป · 4M ค้าง · มาทำงานกี่คน · ยอดผลิต (รวมทุกไลน์ / รายไลน์ / รายพาร์ท) · ค่าไฟรายเดือน · สถานการณ์วันนี้ · ของต่ำกว่าขั้นต่ำ · ค้นปัญหา (เช่น ปัญหา nut feed) · พิมพ์ "เมนู" ดูทั้งหมด')}<br />
               {tr('ระบุช่วงได้: วันนี้ · เมื่อวาน · สัปดาห์นี้ · เดือนนี้ · เดือน 10 · ต.ค. 2569 · กะเช้า · กะดึก · กะนี้ · เมื่อกี้')}
             </div>
           )}
@@ -103,7 +121,12 @@ export default function AskBot() {
           ) : (
             <div key={i} style={{ alignSelf: 'flex-start', maxWidth: '92%', background: 'var(--bg2-surf)',
               border: '1px solid var(--border)', padding: '8px 11px', borderRadius: 12, fontSize: 13 }}>
-              {m.source && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>📎 {m.source}</div>}
+              {(m.source || m.ai) && <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
+                <span style={{ flex: 1 }}>{m.source ? `📎 ${m.source}` : ''}</span>
+                {m.ai && <button type="button" title={m.ai} aria-label={m.ai} onClick={() => setAiOpen(o => ({ ...o, [i]: !o[i] }))}
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, lineHeight: 1 }}>🤖</button>}
+              </div>}
+              {m.ai && aiOpen[i] && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{m.ai}</div>}
               <div style={{ whiteSpace: 'pre-line' }}>{m.text}</div>
               {!!m.notes?.length && <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'pre-line' }}>{m.notes.join('\n')}</div>}
               {m.choices && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -125,10 +148,7 @@ export default function AskBot() {
           {busy && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังดึงข้อมูล…')}</div>}
         </div>
 
-        <div style={{ padding: '8px 10px 4px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {HINT_CHIPS.map(h => <button key={h} onClick={() => setText(h)} style={chipBtn}>{tr(h)}</button>)}
-        </div>
-        <form onSubmit={e => { e.preventDefault(); ask(text) }} style={{ display: 'flex', gap: 6, padding: 10, borderTop: '1px solid var(--border)' }}>
+        <form onSubmit={e => { e.preventDefault(); ask(text, null, null, true) }} style={{ display: 'flex', gap: 6, padding: 10, borderTop: '1px solid var(--border)' }}>
           <input value={text} onChange={e => setText(e.target.value)} placeholder={tr('พิมพ์คำถาม เช่น oee HDF1 วันนี้')}
             style={{ flex: 1, minWidth: 0, background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
               color: 'var(--text)', padding: '8px 10px', fontSize: 13 }} />

@@ -25,7 +25,7 @@ export default function useProdTrend(lineName, from, to) {
       if (sess.error) { setSt({ key: k, error: `โหลดกะผลิตไม่ได้: ${sess.error}` }); return; }
       const notes = [];
       const openN = sess.rows.filter(s => s.status === 'open').length;
-      if (openN) notes.push(`กะที่ยังเปิด ${openN} กะ ยังไม่อยู่ในสรุป — ดูที่ Line Monitor OEE`);
+      /* 08/12 user ตัดคำเตือน "กะที่ยังเปิด…" ออก — รายงานนับเฉพาะกะที่ปิดแล้ว (กะสดดูที่ Line Monitor OEE) · openN ยังส่งออกไปให้จออ่านได้ */
       const sessions = sess.rows.filter(s => s.status !== 'open');
       const ids = sessions.map(s => s.id);
       const [dt, od, df, pairMap, master] = await Promise.all([

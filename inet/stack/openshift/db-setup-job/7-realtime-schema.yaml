@@ -1,0 +1,53 @@
+# ══ จอสดไม่ขยับ: สร้าง schema realtime ที่ตัว realtime ต้องมีก่อนเปิด · ดึงไฟล์จาก GitHub (09/12/2026) ══
+# อาการ: log esm-*-realtime ขึ้น schema "realtime" does not exist · websocket 101 แต่เลขไม่ขยับเอง
+# วางที่ Jobs → Create Job · ต้องมี Secret esm-db-admin · ไฟล์ตรึง commit + เช็ค sha256 · รันซ้ำได้
+# ผล: Logs ต้องเห็นเจ้าของ = supabase_admin ทั้ง 2 ฐาน → แล้ว Restart rollout esm-realtime + esm-dr-realtime
+# 📄 inet/stack/plainpg/07_realtime_schema.sql
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-realtime-schema-2
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "627d6e91a361df438d742322e9354fec7f908841" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/07_realtime_schema.sql" -o /sql/07.sql
+              echo "1a2d67a308c5522d77c364436a83825864f6f0a2434893d27a5a577d11b5d412  /sql/07.sql" | sha256sum -c
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: HOME, value: /tmp }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-db-realtime-schema
+              echo "════ Main · thai_summit_esm ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_esm -f /sql/07.sql
+              echo "════ DR · thai_summit_2 ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_2 -f /sql/07.sql
+              echo "🎉 เสร็จ"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }

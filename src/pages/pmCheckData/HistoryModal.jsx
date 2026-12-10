@@ -21,7 +21,7 @@ import { checkWriteRows } from '../../utils/dbWrite';
 import { tr } from '../../utils/i18n';
 import { loadEmployeeSigners, signatureOfPerson, resolveEmployeeSigner, inspectorForExport } from '../../utils/employeeSignature';
 import { confirmSign } from '../../utils/signConfirm';
-import { S, computeAvg, fmt, formatDate, getPublicUrl, inspNotifLink, measureStdText } from './shared';
+import { S, SafetyDeviceChip, computeAvg, fmt, formatDate, getPublicUrl, inspNotifLink, measureStdText } from './shared';
 
 /* ─── NG Recheck Panel ────────────────────────────────────────────────────────
    🔐 แผงนี้เขียน `inspection_results` (action ที่แก้ไข + ค่าวัดใหม่ + final_status)
@@ -316,7 +316,7 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
                 <div style={{ borderRadius: 'var(--r-md)', border: `1px solid ${c?.border ?? 'var(--border)'}`, background: c?.bg ?? 'var(--card)', padding: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <div>
-                      <p style={{ fontSize: 13, color: 'var(--text)', fontWeight: 600, margin: 0 }}>{cp.name}{cp.axis && <span style={{ marginLeft: 4, fontSize: 11, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 'var(--r-xs)', padding: '0 3px' }}>{cp.axis}</span>}</p>
+                      <p style={{ fontSize: 13, color: 'var(--text)', fontWeight: 600, margin: 0 }}>{cp.name}{cp.axis && <span style={{ marginLeft: 4, fontSize: 11, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 'var(--r-xs)', padding: '0 3px' }}>{cp.axis}</span>}<SafetyDeviceChip cp={cp} /></p>
                       {cp.type === 'variable' ? (
                         <p style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace', margin: '2px 0 0' }}>
                           {fmt(r.value_1)} / {fmt(r.value_2)} / {fmt(r.value_3)}

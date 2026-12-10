@@ -16,8 +16,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useMemo, useContext, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase, supabaseDR } from '../supabaseClient';
-import { RATE_COMPONENTS, lineCostCenter, rateFor, ratePerHour, fmtBaht } from '../utils/costSaving';
+import { fmtBaht } from '../utils/costSaving';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import LineSelect, { scopeLines as pickerLines } from '../components/LineSelect';
@@ -27,20 +26,18 @@ import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
 import { ALL } from '../utils/filterLabels';
-import fetchAllRows from '../utils/fetchAllRows';
 import useProductionLines from '../utils/useProductionLines';
 import useTabParam from '../utils/useTabParam';
 import { urlParam, urlPick, urlNum } from '../utils/urlInit';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getWorkDate } from '../utils/workDate';
-import { loadPmTeams, isAmTeam } from '../utils/pmTeams';
 import { EQUIPMENT_KINDS, KIND_META } from '../utils/equipmentKinds';
 import { fmtDur } from '../utils/mtnMetrics';
 import { STATUS_META } from '../lib/pmSchedule';
-import { loadPmSpareDemand } from '../lib/pmSpareData';
+import { loadMaintenanceLevelsRaw, buildLevelsFromRaw } from '../lib/maintenanceLevelsData';
 import {
-  buildMaintenanceLevels, summarizeItems, actionsOf, splitWindows,
+  summarizeItems, actionsOf,
   PRIORITY, TREND_META, THRESH, WINDOW,
 } from '../utils/maintenanceLevels';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
@@ -133,56 +130,20 @@ export default function MaintenanceLevels() {
 
   const todayStr = getWorkDate();
 
-  /* โหลดทุกอย่างครั้งเดียว (ไม่ผูกกับตัวกรอง — กรองในเครื่อง) · guard `alive` กันคำตอบเก่าทับ (กฎ DB ข้อ 4) */
+  /* โหลดทุกอย่างครั้งเดียว (ไม่ผูกกับตัวกรอง — กรองในเครื่อง) · guard `alive` กันคำตอบเก่าทับ (กฎ DB ข้อ 4)
+     📦 คิวรี/การประกอบย้ายไป `lib/maintenanceLevelsData.js` (10/12) — /tpm แท็บแยกตามทีมใช้ชุดเดียวกัน */
   useEffect(() => {
     let alive = true;
     (async () => {
       setLoading(true); setLoadErr('');
-      const { baseFrom } = splitWindows({ todayStr });
-      // ต้นวันทำงานแรก (08:00 ไทย) — ขอบล่างของ downtime · ขอบบนไม่ต้อง (ถึงปัจจุบัน)
-      const sinceIso = new Date(`${baseFrom}T08:00:00+07:00`).toISOString();
-      await loadPmTeams().catch(() => {});   // ให้ isAmTeam อ่าน mtn_teams.kind ได้จริงก่อนประกอบ 3 ระดับ
-      const sparePromise = loadPmSpareDemand({ todayStr });   // ยิงคู่กับชุดด้านล่าง ไม่ต่อคิว
-      /* 💰 rate บาท/ชม. ต่อ cost center (Main) — ตัวเดียวกับแกน C ของ SQDCM · ล้ม = ไม่โชว์บาท แต่บอกบนจอ */
-      const ratePromise = supabase.from('cost_center_rates').select('cost_center, effective_from, dl_rate, dp_rate, idp_rate, oh_rate');
-      const res = await Promise.all([
-        fetchAllRows(supabaseDR, 'machines', 'id, line_name, machine_no, machine_name, equipment_kind, is_active',
-          qq => qq.eq('is_active', true).order('sort_order').order('id')),
-        /* เฉพาะแถวที่ระบุเครื่อง — จอนี้เป็น "รายอุปกรณ์" (downtime ไม่ระบุเครื่องดูได้ที่ KPI ช่าง) */
-        fetchAllRows(supabaseDR, 'downtime_logs',
-          'id, session_id, machine_no, started_at, ended_at, duration_min, call_mtn_ack_at, fix_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)',
-          qq => qq.gte('started_at', sinceIso).not('machine_no', 'is', null).neq('machine_no', '').order('started_at').order('id')),
-        fetchAllRows(supabaseDR, 'production_sessions', 'id, line_name, work_date, shift, shift_min, start_time, end_time',
-          qq => qq.gte('work_date', baseFrom).lte('work_date', todayStr).order('work_date').order('id')),
-        fetchAllRows(supabaseDR, 'break_policies', 'shift, process_type, start_time, duration_min, ot_scope',
-          qq => qq.eq('is_active', true).order('start_time')),
-        fetchAllRows(supabaseDR, 'checklists', 'id, equipment_id, frequency, name, department',
-          qq => qq.eq('module', 'mtn').order('id')),
-        fetchAllRows(supabaseDR, 'jigs', 'id, name, jig_no, machine_id, machine_no, line_name, equipment_type',
-          qq => qq.order('id')),
-        fetchAllRows(supabaseDR, 'pm_plans', 'id, checklist_id, plan_type, interval_days, next_due_date, last_done_at, deferred_to, deferred_at, is_active, cycle_basis',
-          qq => qq.eq('is_active', true).order('id')),
-        fetchAllRows(supabaseDR, 'inspections', 'checklist_id, inspected_at',
-          qq => qq.neq('approval_status', 'rejected').order('inspected_at', { ascending: false }).order('id')),
-      ]);
-      /* 🔩 ความต้องการอะไหล่ของ PM ที่จะถึง (ตัวเดียวกับแถบในแท็บแผน PM/คลังอะไหล่) — ป้อนกฎ spare_short
-         ล้ม = กฎนี้ไม่ทำงาน แต่ต้องบอกบนจอ (ห้ามแปลว่า "อะไหล่พอ") */
-      const spareRes = await sparePromise;
+      const { raw: r, errors, rateError } = await loadMaintenanceLevelsRaw({ todayStr });
       if (!alive) return;
-      const NAMES = ['ทะเบียนเครื่อง', 'downtime', 'กะการผลิต', 'นโยบายพัก', 'ใบตรวจ PM', 'อุปกรณ์ PM', trI18n("แผน PM"), 'ผลตรวจ'];
-      const errs = res.map((r, i) => (r.error ? NAMES[i] : null)).filter(Boolean);
-      if (spareRes.error) errs.push(trI18n("อะไหล่ของแผน PM (คำแนะนำเรื่องอะไหล่ไม่ครบ)"));
-      if (errs.length) {
-        setLoadErr(`${trI18n("โหลดไม่สำเร็จ")}: ${errs.join(' · ')} — ${trI18n("ตัวเลขบนจอไม่ครบ")}`);
-        toast.error(`${trI18n("โหลดข้อมูลไม่ครบ")}: ${errs.join(' · ')}`);
+      if (errors.length) {
+        setLoadErr(`${trI18n("โหลดไม่สำเร็จ")}: ${errors.join(' · ')} — ${trI18n("ตัวเลขบนจอไม่ครบ")}`);
+        toast.error(`${trI18n("โหลดข้อมูลไม่ครบ")}: ${errors.join(' · ')}`);
       }
-      const [mc, dt, ss, bp, cl, jg, pl, ins] = res.map(r => r.data || []);
-      const lastInsp = {};
-      for (const i of ins) if (!lastInsp[i.checklist_id]) lastInsp[i.checklist_id] = i.inspected_at;
-      const rateRes = await ratePromise;
-      if (!alive) return;
-      if (rateRes.error) setLoadErr(e => `${e ? `${e} · ` : ''}${trI18n("โหลดอัตราต้นทุน (cost center) ไม่สำเร็จ — มูลค่าบาทไม่แสดง")}`);
-      setRaw({ machines: mc, downtimes: dt, sessions: ss, breakPolicies: bp, checklists: cl, jigs: jg, plans: pl, lastInsp, spare: spareRes.demand || null, rates: rateRes.data || [] });
+      if (rateError) setLoadErr(e => `${e ? `${e} · ` : ''}${trI18n("โหลดอัตราต้นทุน (cost center) ไม่สำเร็จ — มูลค่าบาทไม่แสดง")}`);
+      setRaw(r);
       setLoading(false);
     })();
     return () => { alive = false; };
@@ -190,25 +151,7 @@ export default function MaintenanceLevels() {
 
   const lineFamilyOf = useCallback((n) => (lines.length ? getLineFamilyNames(lines, n) : [n]), [lines]);
 
-  const built = useMemo(() => {
-    if (!raw) return null;
-    const sesLine = new Map(raw.sessions.map(s => [s.id, s.line_name]));
-    return buildMaintenanceLevels({
-      checklists: raw.checklists, jigs: raw.jigs, plans: raw.plans, lastInspByChecklist: raw.lastInsp,
-      machines: raw.machines, downtimes: raw.downtimes, sessions: raw.sessions, breakPolicies: raw.breakPolicies,
-      lineFamilyOf, sessionLineOf: (id) => sesLine.get(id) || '',
-      isAm: isAmTeam,   // AM ออกจากชั้น Preventive (audit 08/10)
-      spare: raw.spare,
-      // ทุกก้อน (DL/DP/IDP/OH) — นิยามเดียวกับ "ความสูญเสีย C" ของ SQDCM · rate ณ วันนี้
-      ratePerHourOfLine: (ln) => {
-        const cc = lineCostCenter(lines, ln);
-        const r = cc ? rateFor(raw.rates, cc, todayStr) : null;
-        const v = ratePerHour(r, RATE_COMPONENTS.map(c => c.key));
-        return v > 0 ? v : null;
-      },
-      todayStr, nowMs: Date.now(),
-    });
-  }, [raw, lineFamilyOf, lines, todayStr]);
+  const built = useMemo(() => buildLevelsFromRaw(raw, { lines, todayStr, nowMs: Date.now() }), [raw, lines, todayStr]);
 
   /* ขอบเขตไลน์ — เกณฑ์เดียวกับ /mtn-analysis และ /mtn-repair (ต้องแก้พร้อมกันทั้ง 3 ที่) */
   /* 🔭 ขอบเขตไลน์ — **ของกลาง `lineScope()` เท่านั้น** (QC audit 09/11)

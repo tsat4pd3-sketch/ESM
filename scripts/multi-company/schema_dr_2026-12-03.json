@@ -1,0 +1,1381 @@
+[
+{
+"t": "am_station_members",
+"n": 87,
+"cols": "id,station_id,jig_id,sort_order,created_at,updated_at,updated_by_name",
+"fks": "jig_id>jigs,station_id>am_stations",
+"cmt": ""
+},
+{
+"t": "am_stations",
+"n": 39,
+"cols": "id,name,line_name,note,is_active,sort_order,created_by,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "audit_log",
+"n": 103873,
+"cols": "id,table_name,row_pk,action,actor,changed_fields,old_data,new_data,changed_at,actor_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "audit_log_retention",
+"n": 4,
+"cols": "table_name,keep_days,note,updated_at,mode",
+"fks": null,
+"cmt": "อายุเก็บ audit_log รายตาราง · ไม่มีชื่อในนี้ = เก็บตลอดไป (fail-safe) · docs/modules/traceability-audit-log.md"
+},
+{
+"t": "bom_dup_reviews",
+"n": 0,
+"cols": "id,sheet_mat,component_mat,fingerprint,verdict,decision,note,reviewed_by_name,reviewed_at,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ผลตรวจคู่ \"นิยามไว้ 2 ใบ\" ของ BOM (แท็บ 🔁 ใน /products) — ตัวลิสต์คำนวณสดจาก bom_items ไม่เก็บที่นี่ · fingerprint ไม่ตร"
+},
+{
+"t": "bom_items",
+"n": 849,
+"cols": "id,product_id,mat_no,part_name,qty_per_unit,uom,supplier,note,is_active,created_by,created_at,updated_at,part_no,qty_per_pkg,source_line,item_no,storage_location,parent_mat,op_no,created_by_uid,prod_sloc",
+"fks": "product_id>dr_products",
+"cmt": ""
+},
+{
+"t": "bom_phantom_mats",
+"n": 0,
+"cols": "mat_no,note,seeded,created_at,created_by",
+"fks": null,
+"cmt": "ของลม (phantom assembly) — mat ที่ไม่มีวันถูกตัดสต็อกในฐานะตัวมันเอง · คอนเฟิมแม่แล้วให้ดึง\n   \"ลูกของมัน\" ในใบเดียวกันข"
+},
+{
+"t": "break_line_rules",
+"n": 0,
+"cols": "id,policy_id,line_name,duration_min,note,created_at,updated_at",
+"fks": "policy_id>break_policies",
+"cmt": "ข้อยกเว้นรายไลน์ของ break_policies — \"ไลน์นี้พักรายการนี้กี่นาที\" · ไลน์ลูกตกทอดจากไลน์แม่ (ไล่สายที่ src/utils/breakLin"
+},
+{
+"t": "break_policies",
+"n": 0,
+"cols": "id,name_th,name_en,shift,start_time,duration_min,process_type,is_active,sort_order,created_at,updated_at,ot_scope,anchor,offset_min,duration_min_holiday",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "capacity_shift_patterns",
+"n": 0,
+"cols": "key,label,hours_per_day,day_source,sort_order,color,is_active,note,created_at,updated_at",
+"fks": null,
+"cmt": "รูปแบบกะสำหรับเพดานกำลังผลิตรายเดือน (/production-plan?tab=capacity) — ศัพท์ตรงกับสไลด์ Capacity ของฝ่ายวางแผน"
+},
+{
+"t": "checklists",
+"n": 402,
+"cols": "id,equipment_id,department,module,frequency,name,created_by,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": "equipment_id>jigs",
+"cmt": ""
+},
+{
+"t": "child_demand_accumulator",
+"n": 185,
+"cols": "child_mat_no,pending_qty,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "child_demand_explosions",
+"n": 33678,
+"cols": "order_id,exploded_at",
+"fks": "order_id>prod_orders",
+"cmt": "marker กันระเบิด BOM ซ้ำ (1 แถว = 1 order_id) — เขียนโดย trigger fn_explode_child_demand เท่านั้น · RLS: INSERT อย่างเดี"
+},
+{
+"t": "child_lot_requests",
+"n": 877,
+"cols": "id,work_date,child_mat_no,part_name,source_line,lot_qty,status,triggered_by,source_prod_no,created_at,seq_no,triggered_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "container_categories",
+"n": 0,
+"cols": "code,name,note,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนประเภทภาชนะ — container_types.category เก็บ code (text ไม่ผูก FK) · จัดการที่ /products แท็บ Packaging → จัดการภา"
+},
+{
+"t": "container_types",
+"n": 0,
+"cols": "id,code,name,capacity,is_active,created_at,category,supplier,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "ct_proposals",
+"n": 0,
+"cols": "id,mat_no,product_name,line_name,ct_standard,ct_observed,sample_orders,dropped_orders,p25,p75,sample_from,sample_to,flags,status,reject_reason,decided_by,decided_at,created_by_name,created_at,updated_at",
+"fks": null,
+"cmt": "คิวข้อเสนอปรับ Cycle Time — ระบบเสนอจาก actual วิศวกรตัดสิน · สูตร OEE ไม่เคยอ่านตารางนี้ (%P หารด้วย dr_products.cycle_"
+},
+{
+"t": "customer_forecasts",
+"n": 3527,
+"cols": "id,batch_id,customer,mat_no,part_name,period_month,qty,note,created_at,customer_part_no,source",
+"fks": "batch_id>demand_upload_batches",
+"cmt": ""
+},
+{
+"t": "customer_pull_batches",
+"n": 315,
+"cols": "id,source,format_code,ship_to,file_name,window_start,window_end,work_date,ship_time,row_count,new_signals,orders_updated,orders_created,orders_skipped,uploaded_by,uploaded_at,note,dock_code,uploaded_by_uid",
+"fks": "format_code>customer_pull_formats",
+"cmt": ""
+},
+{
+"t": "customer_pull_formats",
+"n": 0,
+"cols": "code,name,ship_to_codes,detect_keywords,meta_map,col_map,part_join,qty_mode,ts_format,lead_min,is_active,note,updated_at,updated_by_name,kind,customer_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "customer_pull_rounds",
+"n": 0,
+"cols": "id,ship_to,dock_code,supplier_code,pattern,period_start,period_end,prepare_from,prepare_to,pickup_time,pickup_day_offset,delivery_time,sort_order,is_active,note,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ตารางรอบรับของลูกค้า (milk-run pickup schedule) — e-SMART ใช้หา ship_time ของรอบนั้น · แก้ได้จาก /customer-demand แท็บ S"
+},
+{
+"t": "customer_pull_signals",
+"n": 2802,
+"cols": "id,batch_id,source,ship_to,supplier_ref,customer_part_no,part_name,pulled_at,containers,qty_per_container,qty,dock_code,market_area,market_rack,lsa,lp,window_start,window_end,work_date,ship_time,mat_no,raw,created_at",
+"fks": "batch_id>customer_pull_batches",
+"cmt": ""
+},
+{
+"t": "customer_shipping_orders",
+"n": 4762,
+"cols": "id,batch_id,order_no,customer,mat_no,part_name,qty,due_date,ship_time,status,shipped_at,shipped_by,note,created_at,customer_part_no,source,dock_code,overdue_notified_at,plan_qty,confirm_source,confirmed_at,pull_batch_id,created_by_name,plan_ship_time,shipped_by_uid,created_by_uid,cancel_reason,cancelled_at,cancelled_by",
+"fks": "batch_id>demand_upload_batches",
+"cmt": ""
+},
+{
+"t": "customers",
+"n": 0,
+"cols": "code,name,aliases,note,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนลูกค้า — เจ้าของรายชื่อที่ทุกฟอร์มเลือก · คอลัมน์ customer ของตารางอื่นเก็บ name (text) เหมือนเดิม · code = คีย์ "
+},
+{
+"t": "defect_logs",
+"n": 427,
+"cols": "id,session_id,prod_order_id,defect_type_id,qty_ng,qty_suspect,qty_repair,description,reported_by_name,reported_by_uid,logged_at,is_trial,fix_action,fix_by,fix_at,followup_result,followup_by,followup_at,fix_by_uid,followup_by_uid,defect_img,child_mat_no,child_part_name,child_qty_per_fg,excl_from_q",
+"fks": "defect_type_id>dr_defect_types,prod_order_id>prod_orders,session_id>production_sessions",
+"cmt": ""
+},
+{
+"t": "demand_mail_inbox",
+"n": 22,
+"cols": "id,message_id,subject,sender,received_at,file_name,storage_path,size_bytes,status,batch_id,handled_by,handled_at,note,source_host,created_at,kind",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "demand_mail_tokens",
+"n": 0,
+"cols": "id,label,token_sha256,is_active,last_used_at,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "demand_upload_batches",
+"n": 20,
+"cols": "id,kind,file_name,row_count,uploaded_by,uploaded_at,uploaded_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "die_op_types",
+"n": 0,
+"cols": "key,label,sort_order,is_active,updated_at,updated_by_name,updated_by_uid,mo_item_type",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "die_press_lines",
+"n": 0,
+"cols": "code,name,tonnage,ref_production_line,note,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนกลุ่มเครื่องปั๊ม/ไลน์ของแม่พิมพ์ — คนละชุดกับ production_lines (ตั้งใจไม่ปนกัน) · die_sets/machines เก็บ name (te"
+},
+{
+"t": "die_set_kinds",
+"n": 0,
+"cols": "key,label,description,mo_item_type,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนรูปแบบชุดแม่พิมพ์ — die_sets.kind เก็บ key (text ไม่ผูก FK) · mo_item_type = ชนิดอุปกรณ์ที่ใบ MO เติมให้เมื่อเลือ"
+},
+{
+"t": "die_set_shared_dies",
+"n": 0,
+"cols": "die_set_id,machine_id,op_seq,note,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": "die_set_id>die_sets,machine_id>machines",
+"cmt": "common die — ชุดที่ยืมแม่พิมพ์ของชุดอื่น (บ้าน = equipment_die.die_set_id) · ห้ามยืมเข้าชุดบ้านของตัวเอง"
+},
+{
+"t": "die_sets",
+"n": 92,
+"cols": "id,set_code,part_no,part_name,model,line_name,kind,op_total,pieces_per_stroke,note,is_active,created_at,updated_at,updated_by_name,mat_no,updated_by_uid,mat_no_2,owner",
+"fks": null,
+"cmt": "ชุดแม่พิมพ์ — tandem = หลายตัวเรียง OP · progressive/transfer = ตัวเดียวหลาย station"
+},
+{
+"t": "die_storage_areas",
+"n": 0,
+"cols": "id,name,image_url,note,sort_order,is_active,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": "ผังพื้นที่จัดเก็บแม่พิมพ์ (DIE MTN) — รูปจริง + หมุดตำแหน่งแม่พิมพ์เป็น % ของรูป (equipment_die.area_id/pos_x/pos_y)"
+},
+{
+"t": "downtime_logs",
+"n": 21531,
+"cols": "id,session_id,downtime_type_id,started_at,ended_at,duration_min,machine_no,description,reported_by_name,reported_by_uid,created_at,mat_no,carry_over,carried_from_id,open_alerted_at,open_ack_at,call_mtn,call_mtn_at,call_mtn_by,call_mtn_ack_at,fix_action,fix_by,fix_at,followup_result,followup_by,followup_at,call_mtn_by_uid,fix_by_uid,followup_by_uid,call_mtn_team,dt_category,dt_planned_cap_min",
+"fks": "carried_from_id>downtime_logs,downtime_type_id>dr_downtime_types,session_id>production_sessions",
+"cmt": ""
+},
+{
+"t": "dr_defect_types",
+"n": 23,
+"cols": "id,name_th,color,sort_order,is_active,created_at,process_type,updated_at,updated_by_name,six_big_loss,waste_type,excl_from_q,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "dr_downtime_types",
+"n": 80,
+"cols": "id,name_th,name_en,category,color,sort_order,is_active,created_at,process_type,updated_at,updated_by_name,six_big_loss,waste_type,updated_by_uid,mo_problem_group,machine_type_ids,equipment_kinds,is_machine_breakdown,planned_cap_min",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "dr_products",
+"n": 260,
+"cols": "id,name,code,line_name,cycle_time_sec,target_per_shift,is_active,created_at,process_type,mat_no,p_no,customer,family_id,effective_from,superseded_at,superseded_by,image_url,pair_mat_no,posting_mode,lot_accumulate_threshold,updated_at,updated_by_name,is_operation,op_parent_mat,op_seq,updated_by_uid,outsource_vendor",
+"fks": "pair_mat_no>dr_products,superseded_by>dr_products",
+"cmt": ""
+},
+{
+"t": "dt_alert_config",
+"n": 0,
+"cols": "id,open_alert_min,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "edi_part_map",
+"n": 0,
+"cols": "id,ship_to,part_key,customer_part_no,mat_no,note,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": "คำตัดสินของคน: เลขพาร์ทลูกค้า (+ship-to) → MAT SAP · ตัวนำเข้า EDI ใช้ก่อนการเดาจาก p_no"
+},
+{
+"t": "energy_daily",
+"n": 260,
+"cols": "scope_kind,scope_name,day,kwh,peak_kw,peak_at,last_kwh_total,samples,resets,updated_at",
+"fks": null,
+"cmt": "ยอดรายวันจาก trigger ของ energy_readings · kWh = Σ ผลต่างบวกของเลขสะสม (ไม่นับเลขถอยหลัง)"
+},
+{
+"t": "energy_demand_15m",
+"n": 10391,
+"cols": "scope_kind,scope_name,window_start,kwh,covered_min,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "energy_emission_factors",
+"n": 0,
+"cols": "id,utility_key,kg_co2e,effective_from,source_ref,note,updated_by_name,created_at,updated_at",
+"fks": "utility_key>energy_utilities",
+"cmt": "ค่าการปล่อย (EF) แยกตามช่วงเวลา — ห้ามแก้ทับของเก่า (ตัวเลขที่รายงานไปแล้วต้องนิ่ง) · source_ref บังคับ"
+},
+{
+"t": "energy_events",
+"n": 77684,
+"cols": "source_id,scope_kind,scope_name,ev_time,level,code,kind,message,value,duration_s,received_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "energy_live",
+"n": 77,
+"cols": "scope_kind,scope_name,field,value,unit,read_at,received_at,topic",
+"fks": null,
+"cmt": "ค่าล่าสุดต่อจุดวัด — UPDATE ทับเสมอ ไม่ INSERT (ตารางไม่โต) · ไม่ผูก audit โดยตั้งใจ"
+},
+{
+"t": "energy_live_meters",
+"n": 0,
+"cols": "scope_kind,scope_name,panel,subtitle,limit_kw,limit_a,gauge_max_kw,sort_order,is_active,created_at,updated_at,parent_name,display_name,updated_by,idle_kw",
+"fks": null,
+"cmt": "ทะเบียนมิเตอร์บนบอร์ดค่าไฟสด (/energy แท็บ ค่าไฟสด) · ตู้/ลิมิต/สเกลเกจ"
+},
+{
+"t": "energy_meter_machines",
+"n": 0,
+"cols": "scope_kind,scope_name,machine_id,created_at",
+"fks": "machine_id>machines,scope_kind>energy_live_meters",
+"cmt": ""
+},
+{
+"t": "energy_meter_topics",
+"n": 0,
+"cols": "id,topic,field,scope_kind,scope_name,json_path,scale,note,is_active,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": "ทะเบียน MQTT topic → จุดวัดพลังงาน · ตั้งจากหน้า /energy แท็บ 📡 · ต้องมี bridge ถึงจะมีข้อมูลเข้า"
+},
+{
+"t": "energy_monthly",
+"n": 137,
+"cols": "id,scope_kind,scope_name,month_key,utility,qty,cost,source,note,updated_by_name,created_at,updated_at,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "energy_panel_settings",
+"n": 0,
+"cols": "panel,demand_target_kw,updated_at,updated_by,baseline_start,baseline_end",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "energy_points",
+"n": 0,
+"cols": "id,scope_kind,scope_name,is_metered,sort_order,note,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": "ชั้นของจุดวัดพลังงาน — is_metered = มีมิเตอร์อ่านได้จริง (นับเข้าผลรวมที่วัดได้) · ไม่มีแถว = ยังไม่มีมิเตอร์"
+},
+{
+"t": "energy_readings",
+"n": 83020,
+"cols": "scope_kind,scope_name,bucket_at,kw,kwh_total,v,a,received_at,kw_max,a_max,v1,v2,v3",
+"fks": null,
+"cmt": "ค่ามิเตอร์รายนาที (กราฟเส้น) · edge ingest-energy ลบแถวเก่ากว่า 7 วันเอง"
+},
+{
+"t": "energy_topic_unmapped",
+"n": 2,
+"cols": "topic,sample,hits,first_seen,last_seen",
+"fks": null,
+"cmt": "topic ที่ bridge เจอแต่ยังไม่ได้ผูกกับจุดวัด — ต้องโผล่ในหน้าจอให้คนกดผูก ห้ามหายเงียบ"
+},
+{
+"t": "energy_utilities",
+"n": 0,
+"cols": "key,label,unit,ghg_scope,icon,sort_order,is_active,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "equipment_die",
+"n": 276,
+"cols": "machine_id,die_set_id,op_seq,op_name,op_type,tonnage_ton,pieces_per_stroke,shot_total,regrind_count,regrind_limit,note,updated_at,updated_by_name,area_id,pos_x,pos_y,die_status,status_note,status_updated_at,status_updated_by_name,updated_by_uid,die_height_mm,die_no,feed_type,pieces_in_per_stroke,feed_pitch_mm,coil_width_mm,weight_kg,length_mm,width_mm",
+"fks": "area_id>die_storage_areas,die_set_id>die_sets,machine_id>machines,op_type>die_op_types",
+"cmt": "รายละเอียดเชิงลึกของแม่พิมพ์ — ตัวตนอยู่ที่ machines (1 อุปกรณ์ = 1 ตัวตน)"
+},
+{
+"t": "event_comments",
+"n": 157,
+"cols": "id,ref_kind,ref_id,author_id,author_name,body,mentions,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "facility_supply_links",
+"n": 182,
+"cols": "id,machine_id,line_name,utility_kind,note,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "fixture_point_kinds",
+"n": 0,
+"cols": "code,label,icon,color,sort_order,is_active,default_interval_days,default_interval_cycles,default_life_cycles,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "fixture_points",
+"n": 30,
+"cols": "id,machine_id,point_no,kind_code,name,checkpoint_id,baseline_shim_mm,baseline_at,baseline_by,current_shim_mm,max_shim_mm,interval_days,interval_cycles,expected_life_cycles,last_check_at,last_check_shot,last_replaced_at,last_replaced_shot,note,sort_order,is_active,created_at,updated_at,updated_by_name,x_pos,y_pos,image_id,label_dx,label_dy",
+"fks": "checkpoint_id>jig_checkpoints,image_id>jig_images,kind_code>fixture_point_kinds,machine_id>machines",
+"cmt": ""
+},
+{
+"t": "fixture_shim_events",
+"n": 0,
+"cols": "id,point_id,event_at,action,shim_before_mm,shim_after_mm,delta_mm,plates_text,measure_before,measure_after,measure_unit,reason,note,by_name,approved_by,approved_at,mtn_order_id,four_m_log_id,qa_ncr_id,shot_at_event,created_at,updated_at,updated_by_name,inspection_id,by_uid,approved_by_uid",
+"fks": "inspection_id>inspections,mtn_order_id>mtn_orders,point_id>fixture_points",
+"cmt": "บันทึกการใส่/ถอดชิมรายจุด — ค่ารวม (shim_after_mm) คือความจริง, delta เป็นแค่วิธีกรอก"
+},
+{
+"t": "guests",
+"n": 0,
+"cols": "id,name,relation,guest_type,side,status,phone,count,seat_table,notes,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "improvement_milestones",
+"n": 25,
+"cols": "id,improvement_id,title,assignee,planned_start,planned_end,status,done_at,sort_order,note,created_at,phase",
+"fks": "improvement_id>improvements",
+"cmt": ""
+},
+{
+"t": "improvements",
+"n": 0,
+"cols": "id,title,line_name,machine_no,mat_no,problem_source,problem_type_id,problem_label,description,action_taken,image_before_url,image_after_url,start_date,baseline_days,status,result_note,created_by_name,created_at,updated_at,invest_cost,target_mode,target_value,do_started_at,created_by_uid,a3",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "inspection_results",
+"n": 16963,
+"cols": "id,inspection_id,checkpoint_id,value_numeric,value_attribute,status,created_at,value_1,value_2,value_3,avg_value,action_text,recheck_value_1,recheck_value_2,recheck_value_3,recheck_avg,final_status,recheck_by,recheck_at,evidence_path",
+"fks": "checkpoint_id>jig_checkpoints,inspection_id>inspections",
+"cmt": ""
+},
+{
+"t": "inspections",
+"n": 2183,
+"cols": "id,jig_id,inspector_id,inspected_at,notes,status,created_at,approved_by,approved_at,exported_by,exported_at,checklist_id,approval_status,reject_reason,mo_waived_reason,mo_waived_by,mo_waived_at,inspector_code,am_part",
+"fks": "checklist_id>checklists,jig_id>jigs",
+"cmt": ""
+},
+{
+"t": "integration_hourly",
+"n": 984,
+"cols": "source_id,hour_at,ok_count,fail_count,saved_rows",
+"fks": "source_id>integration_sources",
+"cmt": ""
+},
+{
+"t": "integration_kinds",
+"n": 0,
+"cols": "key,label,icon,unit,help,is_builtin,sort_order,created_at,updated_at,updated_by",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "integration_sources",
+"n": 4,
+"cols": "id,code,name,note,kinds,key_hash,key_hint,legacy_secret,is_paused,last_seen_at,last_ok_at,last_error,last_result,created_at,updated_at,updated_by",
+"fks": null,
+"cmt": "ศูนย์เชื่อมต่อ: ทะเบียนต้นทาง (Node-RED ฯลฯ) · รหัสลับเก็บเป็น hash · เขียนผ่าน edge integration-admin/ingest-energy เท่"
+},
+{
+"t": "internal_delivery_sla",
+"n": 0,
+"cols": "kind,prepare_within_min,deliver_within_min,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "jig_checkpoints",
+"n": 6495,
+"cols": "id,jig_id,name,type,unit,nominal,lsl,usl,sort_order,created_at,lcl,ucl,x_pos,y_pos,axis,category,checklist_id,checking_method,group_name,group_order,description,image_path,image_id,updated_at,updated_by_name,updated_by_uid,label_dx,label_dy,calc,am_check_freq,spc_enabled,am_checker,am_checker_since",
+"fks": "checklist_id>checklists,image_id>jig_images,jig_id>jigs",
+"cmt": ""
+},
+{
+"t": "jig_images",
+"n": 1437,
+"cols": "id,jig_id,title,image_path,sort,is_spin_frame,created_at,department",
+"fks": "jig_id>jigs",
+"cmt": ""
+},
+{
+"t": "jigs",
+"n": 397,
+"cols": "id,name,description,image_path,created_by,created_at,module,jig_no,process,model,part_name,part_no,line_name,machine_no,equipment_type,machine_id,equipment_category,model_path,model_format,updated_at,updated_by_name,updated_by_uid",
+"fks": "machine_id>machines",
+"cmt": ""
+},
+{
+"t": "kanban_calc_params",
+"n": 126,
+"cols": "mat_no,part_name,customer,line_name,prep_time_min,fluctuation_pct,packaging,delivery_cycle,capacity_pc_hr,lot_size,safety_days,updated_by,updated_at,created_at,calc_type,process_count,lot_qty,setup_time_sec",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kanban_calc_settings",
+"n": 0,
+"cols": "id,working_days,efficiency_pct,updated_by,updated_at,hours_per_day,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kanban_card_events",
+"n": 0,
+"cols": "id,card_id,from_state,to_state,source,by_name,by_uid,note,ref_id,created_at",
+"fks": "card_id>kanban_cards",
+"cmt": "ledger การเปลี่ยนสถานะของใบ — ห้ามแก้/ลบแถวเดิม"
+},
+{
+"t": "kanban_cards",
+"n": 0,
+"cols": "id,card_no,mat_no,line_name,from_location,qty_per_card,seq,total_cards,state,state_at,state_by,suggested_at,suggest_reason,is_active,note,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": "ใบ e-kanban รายใบ = 1 กล่องที่หมุนในลูป · กฎสถานะอยู่ src/utils/kanbanCard.js (2026-11-25)"
+},
+{
+"t": "kanban_deliveries",
+"n": 75,
+"cols": "id,work_date,line_name,shift,round_no,confirmed_at,confirmed_by,notes,created_at,received_at,received_by,received_status,received_note,confirmed_by_uid,received_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kanban_delivery_rounds",
+"n": 114,
+"cols": "id,line_name,shift,round_no,cutoff_time,delivery_time,note,is_active,created_by,created_at,prep_minutes,points_count,time_per_point_min,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "kanban_round_alerts",
+"n": 148,
+"cols": "work_date,round_id,alerted_at,orders,parts,gross_qty,notified",
+"fks": "round_id>kanban_delivery_rounds",
+"cmt": ""
+},
+{
+"t": "kanban_scans",
+"n": 0,
+"cols": "id,target_id,session_id,scanned_value,mat_no,qty,scanned_by,scanned_at,scanned_by_uid",
+"fks": "target_id>kanban_targets",
+"cmt": ""
+},
+{
+"t": "kanban_standards",
+"n": 475,
+"cols": "id,mat_no,part_name,p_no,customer,qty_per_kanban,is_active,created_at,updated_at,product_id,updated_by,min_qty,max_qty,lot_size,total_kanban,updated_by_name,lot_mode,updated_by_uid",
+"fks": "product_id>dr_products",
+"cmt": ""
+},
+{
+"t": "kanban_targets",
+"n": 0,
+"cols": "id,session_id,mat_no,part_name,p_no,customer,qty_target,qty_confirmed,created_by,created_at,updated_at,updated_by_name,updated_by_uid,created_by_uid",
+"fks": "session_id>production_sessions",
+"cmt": ""
+},
+{
+"t": "line_delivery_points",
+"n": 0,
+"cols": "id,code,name,line_names,transport_node_id,note,sort_order,is_active,updated_by_name,created_at,updated_at,storage_location,updated_by_uid",
+"fks": "transport_node_id>transport_nodes",
+"cmt": "จุดส่งงานหน้าไลน์ — ป้าย QR (ESM:D:<id>) ที่สโตร์ยิงตอนวางของถึงไลน์ (ลูป Store⇄Production ขั้น 7) · 1 จุดหลายไลน์ได้ · "
+},
+{
+"t": "line_flow_links",
+"n": 0,
+"cols": "id,from_line,to_line,buffer_label,buffer_qty,note,is_active,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "line_part_levels",
+"n": 110,
+"cols": "id,line_name,mat_no,min_qty,max_qty,reorder_qty,note,is_active,updated_by_name,created_at,updated_at,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "line_stock_transactions",
+"n": 84287,
+"cols": "id,line_name,mat_no,part_name,qty,type,ref_session_id,ref_order_id,work_date,note,created_by,created_at,status,reviewed_by,reviewed_at,reject_reason,ref_shipment_id,storage_location,created_by_uid,reviewed_by_uid",
+"fks": "ref_session_id>production_sessions,ref_shipment_id>customer_shipping_orders",
+"cmt": ""
+},
+{
+"t": "lot_post_accumulations",
+"n": 0,
+"cols": "mat_no,accumulated_qty,updated_at",
+"fks": "mat_no>lot_post_configs",
+"cmt": ""
+},
+{
+"t": "lot_post_configs",
+"n": 0,
+"cols": "id,mat_no,lot_qty,is_active,created_by,created_at,updated_at,updated_by_name,updated_by_uid,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "lot_post_events",
+"n": 0,
+"cols": "id,mat_no,lot_qty,prod_order_id,triggered_at",
+"fks": "prod_order_id>prod_orders",
+"cmt": ""
+},
+{
+"t": "machine_automation_levels",
+"n": 0,
+"cols": "id,key,label,icon,color,sort_order,is_active,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "machine_counters",
+"n": 3860,
+"cols": "source_id,machine_tag,counted_at,delta,ng_delta,stroke_total,received_at",
+"fks": "source_id>integration_sources",
+"cmt": "ข้อมูลจากเครื่อง: ชิ้นต่อนาที · เฟสเดินคู่ ยังไม่เข้าสูตร OEE · เขียนโดย edge ingest-energy · เก็บ 90 วัน"
+},
+{
+"t": "machine_criticality",
+"n": 0,
+"cols": "id,machine_id,scores,note,assessed_at,assessed_by_name,assessed_by_uid,updated_by_name,updated_by_uid,created_at,updated_at",
+"fks": "machine_id>machines",
+"cmt": "TPM คะแนนความสำคัญเครื่อง (ดิบ) · เกรด A/B/C คิดสดที่ src/utils/tpm.js critGrade() ไม่เก็บในฐาน"
+},
+{
+"t": "machine_live_state",
+"n": 0,
+"cols": "source_id,machine_tag,state_code,state_text,since,alarm_text,onplan_text,unplan_text,production_enable,total_product,source_updated_at,received_at",
+"fks": "source_id>integration_sources",
+"cmt": "สถานะสดของเครื่อง 1 แถว/เครื่อง (ทับทุกนาที) · เขียนโดย edge ingest-energy · ข้อความตามต้นทาง"
+},
+{
+"t": "machine_operation_modes",
+"n": 0,
+"cols": "id,key,label,icon,color,sort_order,is_active,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "machine_reason_map",
+"n": 0,
+"cols": "id,source_id,reason_kind,reason_code,reason_text,downtime_type_id,confirmed_by,confirmed_at,is_break",
+"fks": "downtime_type_id>dr_downtime_types,source_id>integration_sources",
+"cmt": "เหตุผลหยุดของต้นทาง → dr_downtime_types · คนยืนยันผ่าน edge integration-admin · ยังไม่ถูกใช้เขียน downtime_logs"
+},
+{
+"t": "machine_state_events",
+"n": 5994,
+"cols": "source_id,machine_tag,started_at,ended_at,duration_sec,state,source_state,reason_code,reason_text,is_minor,received_at",
+"fks": "source_id>integration_sources",
+"cmt": "ข้อมูลจากเครื่อง: ช่วงหยุด (ศูนย์เชื่อมต่อ) · เฟสเดินคู่ ยังไม่เข้าสูตร OEE · เขียนโดย edge ingest-energy · เก็บ 90 วัน"
+},
+{
+"t": "machine_tag_map",
+"n": 0,
+"cols": "id,source_id,tag,machine_id,confirmed_by,confirmed_at",
+"fks": "machine_id>machines,source_id>integration_sources",
+"cmt": ""
+},
+{
+"t": "machine_types",
+"n": 32,
+"cols": "id,label,color,icon,sort_order,is_active,created_at,updated_at,updated_by_name,updated_by_uid,mo_item_type",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "machines",
+"n": 771,
+"cols": "id,line_name,machine_no,machine_name,process_type,is_active,sort_order,created_at,updated_at,machine_type_id,updated_by_name,automation_level,operation_mode,gang_count,equipment_category,equipment_kind,pieces_per_cycle,updated_by_uid,shut_height_min_mm,shut_height_max_mm,io_no,brand,affects_lanes,stops_whole_line,usability,usability_note,usability_at,usability_by",
+"fks": "machine_type_id>machine_types",
+"cmt": ""
+},
+{
+"t": "material_request_items",
+"n": 0,
+"cols": "id,request_id,seq,mat_no,description,qty,unit,qty_issued,produced_date,batch_no,updated_by_name,created_at,updated_at",
+"fks": "request_id>material_requests",
+"cmt": ""
+},
+{
+"t": "material_request_templates",
+"n": 0,
+"cols": "id,name,kind,move_code,requester_dept,dest_storage_location,order_no,cost_center,plant_code,storage_location,detail,line_name,items,is_active,created_by_name,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "material_requests",
+"n": 0,
+"cols": "id,doc_no,kind,move_code,requester_name,requester_dept,request_date,need_date,dest_storage_location,order_no,cost_center,plant_code,storage_location,detail,line_name,made_by_name,made_by_sig_url,made_by_date,approved_by_name,approved_by_sig_url,approved_by_date,received_by_name,received_by_sig_url,received_by_date,recorded_by_name,recorded_by_sig_url,recorded_by_date,checked_by_name,checked_by_sig_url,checked_by_date,status,updated_by_name,created_at,updated_at,requester_uid,made_by_uid,approved_by_uid,received_by_uid,recorded_by_uid,checked_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "monitor_board_parts",
+"n": 839,
+"cols": "id,board_id,mat_no,part_no,part_name,model,raw_mat,process,rack,lot_qty,packing,cost,ct_sec,fc,pieces_per_shot,kg_per_piece,spec,semi_part,sort_order,is_active,note,updated_by_name,created_at,updated_at,row_key",
+"fks": "board_id>monitor_boards",
+"cmt": "พาร์ทบนบอร์ด Monitoring + หัวตาราง - mat_no เป็น text ไม่ผูก FK โดยตั้งใจ (43 จาก 106 พาร์ทในไฟล์จริงยังไม่อยู่ใน dr_pro"
+},
+{
+"t": "monitor_boards",
+"n": 11,
+"cols": "id,board_key,name,kind,line_name,customer,period_kind,period_count,start_date,rows,sl_row,sl_includes_seed,sort_order,is_active,note,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": "นิยามบอร์ด Monitoring - 1 แถว = 1 ชีทในไฟล์ Excel ของทีมวางแผน"
+},
+{
+"t": "monitor_cells",
+"n": 19903,
+"cols": "id,board_part_id,row_key,period_key,qty,txt,updated_by_name,created_at,updated_at",
+"fks": "board_part_id>monitor_board_parts",
+"cmt": "ช่องที่คนกรอกบนบอร์ด Monitoring - เก็บเฉพาะช่องที่มีค่า (sparse) - แถวที่คำนวณได้ห้ามเก็บ"
+},
+{
+"t": "monitoring_shipments",
+"n": 2636,
+"cols": "id,mat_no,ship_date,qty,kind,sheet,source,batch_id,note,created_at,created_by_name",
+"fks": null,
+"cmt": "ประวัติการส่ง/ความต้องการที่ผ่านไปแล้ว จากไฟล์ Monitoring ของแพลนนิ่ง — ไม่ใช่ใบส่งของ ห้ามเอาไปนับเป็น KPI ส่งมอบ"
+},
+{
+"t": "mtn_gl_codes",
+"n": 0,
+"cols": "id,category,gl_code,name,note,is_default,is_active,sort_order,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_item_types",
+"n": 33,
+"cols": "id,name,is_active,sort_order,updated_at,updated_by_name,team,shared_teams,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_labor_rates",
+"n": 0,
+"cols": "id,name,unit,price,dept,is_active,sort_order,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_mo_counter",
+"n": 0,
+"cols": "ymd,last_seq",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_mo_seq",
+"n": 22,
+"cols": "team_code,last_seq,updated_at,updated_by_name",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_order_handoffs",
+"n": 0,
+"cols": "id,from_order_id,to_order_id,from_dept,to_dept,reason,handed_by,handed_at,created_at,handed_by_uid",
+"fks": "from_order_id>mtn_orders,to_order_id>mtn_orders",
+"cmt": "สายการส่งต่อใบซ่อมข้ามทีม (2026-09-14 รอบ 2) — 1 แถว = ใบเดิม(from) ถูกปิดเป็น transferred แล้วเปิดใบใหม่(to) ให้ทีมปลาย"
+},
+{
+"t": "mtn_order_labor",
+"n": 90,
+"cols": "id,order_id,seq,worker_name,rate_per_hour,hours,amount,logged_by,created_at,worker_uid,logged_by_uid",
+"fks": "order_id>mtn_orders",
+"cmt": ""
+},
+{
+"t": "mtn_order_parts",
+"n": 761,
+"cols": "id,order_id,part_id,part_name,qty,unit,tech,logged_at,logged_by,unit_price,amount,logged_by_uid",
+"fks": "order_id>mtn_orders,part_id>mtn_spare_parts",
+"cmt": ""
+},
+{
+"t": "mtn_orders",
+"n": 2560,
+"cols": "id,mo_no,mo_seq,status,current_step,report_at,work_date,repair_scope,want_at,dept_section,work_area,line_name,item_type,machine_no,cost_center,model,customer,code,before_img,problem_characteristic,problem_detail,report_note,is_sample,reporter_prod,reporter_qa,reported_by_name,reported_by_uid,source_downtime_id,accept_at,accepted_by,repair_type,assign_note,target_done_at,assigned_to,reject_reason,repair_done_at,after_img,root_cause,solution,tech_main,tech_secondary,check_at,check_result,check_note,quality_related,checker_name,checker_sign,qa_at,qa_img,qa_result,qa_note,qa_checker,qa_sign,ho_at,follow_up,ho_reporter,ho_checker,ho_sign,approve_at,approver_name,approve_sign,created_at,updated_at,mtn_dept,satisfaction,labor_cost,parts_cost,returned_at,returned_from_dept,first_report_at,bounce_count,problem_group,source_inspection_id,qa_skip_reason,qa_skipped_by,qa_skipped_at,occurred_at,transferred_from_mo,contact_phone,pr_no,io_no,purpose,repair_start_at,cause_category,cause_other,dept_manager_name,dept_manager_at,dept_manager_sign,plant_manager_name,plant_manager_at,plant_manager_sign,cost_owner_dept,cost_mgr_name,cost_mgr_at,cost_mgr_sign,extra_comment,satisfaction_by,mo_approved_by,mo_approved_at,mo_approve_sign,reporter_prod_uid,reporter_qa_uid,accepted_by_uid,tech_main_uid,tech_secondary_uid,checker_uid,qa_checker_uid,qa_skipped_by_uid,ho_reporter_uid,ho_checker_uid,approver_uid,dept_manager_uid,plant_manager_uid,cost_mgr_uid,satisfaction_by_uid,mo_approved_by_uid,supplier,vendor_sent_at,vendor_back_at,vendor_note,vendor_sent_by,vendor_back_by,mtn_head_name,mtn_head_uid,mtn_head_sign,mtn_head_at,snapshot,snapshot_at,assigned_techs,repair_path,mttr_hold_from,mttr_hold_to,mo_ack_at,details_pending,resubmitted_by,resubmitted_at,failure_mode,why_why,prevent_action,prevent_note,reporter_sign",
+"fks": "source_inspection_id>inspections",
+"cmt": ""
+},
+{
+"t": "mtn_outsource_parts",
+"n": 0,
+"cols": "id,order_id,part_id,part_name,qty,supplier,pr_no,repair_cost,sent_at,sent_by,expected_at,back_at,back_by,cancelled_at,cancel_reason,note,created_at,updated_at,updated_by_name",
+"fks": "order_id>mtn_orders,part_id>mtn_spare_parts",
+"cmt": "ของที่ถอดจากเครื่องแล้วส่งซ่อมภายนอกเพื่อเอากลับมาเป็นสแปร์ — ใบ MO ปิดได้โดยไม่ต้องรอของ (2026-10-26)"
+},
+{
+"t": "mtn_pr_seq",
+"n": 0,
+"cols": "key,prefix,reset,digits,period,last_no,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_problem_types",
+"n": 151,
+"cols": "id,characteristic,detail,is_active,sort_order,created_at,updated_at,updated_by_name,team,group_name,shared_teams,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_purchase_requests",
+"n": 29,
+"cols": "id,pr_no,source,order_id,part_id,item_name,qty,unit,unit_price,amount,gl_category,gl_code,supplier,team,section,status,note,requested_at,requested_by,requested_by_uid,ordered_at,ordered_by,po_no,received_at,received_by,received_qty,cancelled_at,cancelled_by,cancel_reason,updated_at,invoice_no,quote_img,quote_file_name,quote_deleted_at",
+"fks": "order_id>mtn_orders,part_id>mtn_spare_parts",
+"cmt": ""
+},
+{
+"t": "mtn_rack_cells",
+"n": 29,
+"cols": "id,rack_id,shelf_code,label,x,y,w,h,created_at,updated_at,updated_by_name",
+"fks": "rack_id>mtn_rack_maps",
+"cmt": ""
+},
+{
+"t": "mtn_rack_maps",
+"n": 2,
+"cols": "id,name,team,image_url,note,sort_order,is_active,created_at,updated_at,updated_by_name,section",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_repair_types",
+"n": 6,
+"cols": "id,name,prefix,is_active,sort_order,updated_at,updated_by_name,team,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_spare_categories",
+"n": 5,
+"cols": "key,label,icon,color,sort_order,is_active,created_at,updated_at,updated_by_name,team,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_spare_parts",
+"n": 326,
+"cols": "id,code,name,unit,stock_qty,is_active,sort_order,created_at,min_qty,updated_at,updated_by_name,team,mat_no,part_no,supplier,category,shelf,max_qty,unit_price,lead_time_days,rank_override,rank_note,note,image_url,used_with,section,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_spare_usage_monthly",
+"n": 288,
+"cols": "id,part_id,month_key,qty_in,qty_out,source,updated_at",
+"fks": "part_id>mtn_spare_parts",
+"cmt": "ประวัติรับเข้า/เบิกออกรายเดือน — แทนคอลัมน์ PI/PO ในไฟล์ Excel เดิม"
+},
+{
+"t": "mtn_stock_txns",
+"n": 1318,
+"cols": "id,part_id,type,qty,balance,ref_order_id,note,by_name,created_at,by_uid,ref_checklist_id",
+"fks": "part_id>mtn_spare_parts",
+"cmt": ""
+},
+{
+"t": "mtn_teams",
+"n": 0,
+"cols": "id,key,label,icon,equip_type,dept_name,color,sort_order,is_active,created_at,updated_at,updated_by_name,mo_code,kind,org_node_id",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "mtn_technicians",
+"n": 17,
+"cols": "id,name,is_active,sort_order,created_at,dept,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "notifications",
+"n": 0,
+"cols": "id,user_id,title,body,type,is_read,ref_table,ref_id,created_at",
+"fks": "user_id>auth.users",
+"cmt": ""
+},
+{
+"t": "oee_restamp_log",
+"n": 984,
+"cols": "id,session_id,reason,oee_a_before,oee_a_after,oee_p_before,oee_p_after,oee_q_before,oee_q_after,oee_before,oee_after,qty_before,qty_after,moved_min,note,created_at",
+"fks": "session_id>production_sessions",
+"cmt": ""
+},
+{
+"t": "packaging_withdrawal_requests",
+"n": 0,
+"cols": "id,work_date,product_mat_no,product_name,source_line,packaging_code,packaging_name,qty,status,source_prod_no,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "part_routings",
+"n": 0,
+"cols": "id,mat_no,seq,step_name,line_name,machine_no,process_type,ct_sec,setup_sec,lot_size,operators,is_outsourced,vendor_name,wip_label,wip_qty,note,is_active,updated_by_name,created_at,updated_at,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "parts_master",
+"n": 445,
+"cols": "id,mat_no,part_name,part_no,uom,qty_per_pkg,supplier,note,is_active,created_by,created_at,updated_at,image_url,material_cost,standard_cost,created_by_uid,home_sloc",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "plating_moves",
+"n": 0,
+"cols": "id,order_id,kind,qty,to_loc,note,by_name,created_at",
+"fks": "order_id>plating_orders",
+"cmt": ""
+},
+{
+"t": "plating_orders",
+"n": 39,
+"cols": "id,vendor,vendor_loc,before_mat,after_mat,part_name,qty_sent,qty_received,qty_written_off,status,from_loc,doc_no,note,sent_at,sent_by_name,closed_at,closed_reason,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_checking_methods",
+"n": 4,
+"cols": "id,code,label,icon,sort_order,is_active,created_at,updated_at,updated_by_name,team,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_checkpoint_categories",
+"n": 19,
+"cols": "id,code,label,color,sort_order,is_active,created_at,equip_types,updated_at,updated_by_name,team,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_coordination_plans",
+"n": 11,
+"cols": "id,title,machine_id,machine_no,machine_name,line_name,remark,pm_plan_id,status,created_by,created_at,updated_at,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_coordination_tasks",
+"n": 32,
+"cols": "id,plan_id,task_date,team,description,time_from,time_to,is_support,done,sort_order,created_at",
+"fks": "plan_id>pm_coordination_plans",
+"cmt": ""
+},
+{
+"t": "pm_daily_alerts",
+"n": 1430,
+"cols": "id,line_name,work_date,shift,color,sent_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_daily_line_targets",
+"n": 181,
+"cols": "id,line_name,jig_id,shift,is_active,sort_order,created_by,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": "jig_id>jigs",
+"cmt": "ทะเบียนจุดตรวจ AM รายวัน: ไลน์ × jig × กะ (null = ทุกกะ) · is_active=false = เอาออกแล้ว (เก็บประวัติ) · แผน AM ของจิ๊กตา"
+},
+{
+"t": "pm_facility_areas",
+"n": 0,
+"cols": "id,name,image_path,sort_order,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_facility_points",
+"n": 18,
+"cols": "id,area_id,jig_id,pos_top,pos_left,created_at",
+"fks": "area_id>pm_facility_areas,jig_id>jigs",
+"cmt": ""
+},
+{
+"t": "pm_org_nodes",
+"n": 0,
+"cols": "id,area_id,line_name,pos_top,pos_left,created_at",
+"fks": "area_id>pm_facility_areas",
+"cmt": ""
+},
+{
+"t": "pm_plan_deferrals",
+"n": 0,
+"cols": "id,plan_id,checklist_id,from_due,to_due,reason,agreed_with,by_name,by_uid,created_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "pm_plan_reminders",
+"n": 405,
+"cols": "id,plan_id,due_date,stage,sent_at",
+"fks": "plan_id>pm_plans",
+"cmt": ""
+},
+{
+"t": "pm_plan_spares",
+"n": 0,
+"cols": "id,checklist_id,part_id,qty_per_pm,note,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": "checklist_id>checklists,part_id>mtn_spare_parts",
+"cmt": ""
+},
+{
+"t": "pm_plans",
+"n": 427,
+"cols": "id,checklist_id,plan_type,interval_days,usage_metric,usage_threshold,usage_source_line,condition_rules,next_due_date,next_due_reason,health_score,last_done_at,last_inspection_id,is_active,created_at,pm_duration_hours,lead_time_days,buffer_margin_pct,deferred_to,defer_reason,defer_agreed_with,deferred_by,deferred_at,defer_count,updated_at,updated_by_name,updated_by_uid,deferred_by_uid,cycle_basis,max_idle_days",
+"fks": "checklist_id>checklists,last_inspection_id>inspections",
+"cmt": ""
+},
+{
+"t": "press_setup_rules",
+"n": 0,
+"cols": "id,scope_kind,scope_value,base_min,same_die_min,height_steps,note,is_active,created_at,updated_at,updated_by_name,updated_by_uid,per_mm_sec",
+"fks": null,
+"cmt": "กฎเวลาเปลี่ยนรุ่นของงานปั๊ม (sequence-dependent setup) — resolve เครื่อง → ไลน์ → global ใน src/utils/pressSetup.js · ตา"
+},
+{
+"t": "process_types",
+"n": 0,
+"cols": "key,label,icon,color,sort_order,is_active,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "prod_order_qty_updates",
+"n": 16854,
+"cols": "id,order_id,qty_accum,qty_delta,is_final,logged_at,logged_by,logged_by_uid",
+"fks": "order_id>prod_orders",
+"cmt": ""
+},
+{
+"t": "prod_orders",
+"n": 41826,
+"cols": "id,session_id,prod_no,mat_no,part_name,p_no,customer,qty,status,opened_by,opened_at,confirmed_by,confirmed_at,qty_ok,qty_ng,qty_suspect,qty_repair,carry_over_from_session_id,carry_over_note,qty_actual,is_backfill,paired_order_id,stopped_at,is_manual,qty_target,qty_updated_at,reopened_by,reopened_at,reopen_count,machine_no,opened_by_uid,confirmed_by_uid,reopened_by_uid,updated_by_name,updated_by_uid,closed_from_line,first_opened_at,carry_hops",
+"fks": "paired_order_id>prod_orders,session_id>production_sessions",
+"cmt": ""
+},
+{
+"t": "prod_problem_reports",
+"n": 0,
+"cols": "id,doc_no,session_id,work_date,line_name,shift,section,problem_title,snapshot,min_minutes,issued_by,issued_by_uid,issued_at,reprint_count,last_printed_at,note,is_active,updated_by_name,updated_by_uid,created_at,updated_at",
+"fks": "session_id>production_sessions",
+"cmt": ""
+},
+{
+"t": "product_packaging",
+"n": 0,
+"cols": "id,product_id,packaging_code,packaging_name,pcs_per_pkg,note,is_active,created_at,created_by,updated_at,updated_by_name,updated_by_uid,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "production_plan_lots",
+"n": 6,
+"cols": "id,work_date,shift,line_name,seq,mat_no,part_name,qty_plan,machine_no,die_no,status,prod_order_id,cancel_reason,due_date,source,setup_min_est,note,planned_by,planned_by_uid,created_at,updated_at,updated_by_name,updated_by_uid,est_min,trial_part_no,trial_part_name,trial_customer,trial_reason,requested_by,npi_part_id,start_offset_min",
+"fks": null,
+"cmt": "แผนสั่งงานรายล็อตที่ทีมวางแผนออกให้ฝ่ายผลิต (งาน lot size ที่ไม่ได้เดินตามคัมบัง) · หน้างานกด \"เริ่ม\" แล้วระบบสร้าง prod"
+},
+{
+"t": "production_sessions",
+"n": 3162,
+"cols": "id,work_date,line_name,shift,product_id,start_time,end_time,target_qty,actual_qty,qty_ng_rh,qty_ng_lh,status,opened_by_name,opened_by_uid,closed_by_name,closed_by_uid,closed_at,notes,created_at,section,shift_min,ng_qty,oee_a,oee_p,oee_q,oee,qty_ok,qty_ng,qty_suspect,qty_repair,close_requested_by_name,close_requested_by_uid,close_requested_at,close_reject_reason,close_reject_by_name,close_reject_at,close_approve_note,close_request_note,close_reject_by_uid,ct_snapshot,void_reason,voided_at,voided_by_name,break_snapshot,close_input_snapshot",
+"fks": "product_id>dr_products",
+"cmt": ""
+},
+{
+"t": "production_shots",
+"n": 0,
+"cols": "id,line_name,machine_no,work_date,shot_count,source,note,created_by,created_at",
+"fks": "created_by>auth.users",
+"cmt": "Historical/backfilled shot counts per line/machine/day for predictive wear calc, used when live prod_orders data is unav"
+},
+{
+"t": "profiles",
+"n": 0,
+"cols": "id,full_name,org_level,departments,created_at,updated_at",
+"fks": "id>auth.users",
+"cmt": ""
+},
+{
+"t": "purchase_requests",
+"n": 12968,
+"cols": "id,work_date,mat_no,part_name,qty,dest_line,supplier,source_prod_no,status,ordered_by,ordered_at,received_by,received_at,created_at,ordered_by_uid,received_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "quality_bin_records",
+"n": 285,
+"cols": "id,bin,work_date,line_name,mat_no,part_name,part_no,qty,cause,reported_by,qa_by,repair_date,repair_detail,repair_by,qty_ok,qty_ng,return_date,disposed_by,disposed_position,from_yellow_id,scrap_report_id,note,is_active,updated_by_name,created_at,updated_at,defect_log_id,updated_by_uid,reported_by_uid,qa_by_uid,repair_by_uid,disposed_by_uid,qa_decision,qa_decision_at,special_use_doc_no,found_img,repair_img,repair_accepted_by,repair_accepted_at,repair_reject_note,repair_reject_count",
+"fks": "defect_log_id>defect_logs,from_yellow_id>quality_bin_records",
+"cmt": ""
+},
+{
+"t": "rack_requests",
+"n": 0,
+"cols": "id,line_name,container_type_id,container_name,qty,status,note,requested_by,requested_at,prepared_by,prepared_at,delivered_by,delivered_at,received_by,received_at,cancelled_by,cancelled_at,requested_by_uid,prepared_by_uid,delivered_by_uid,received_by_uid,cancelled_by_uid",
+"fks": "container_type_id>container_types",
+"cmt": ""
+},
+{
+"t": "raw_withdrawal_requests",
+"n": 1473,
+"cols": "id,lot_request_id,raw_mat_no,part_name,qty,status,created_at",
+"fks": "lot_request_id>child_lot_requests",
+"cmt": ""
+},
+{
+"t": "repair_wi_registry",
+"n": 0,
+"cols": "code,part_name,symptom,wi_no,note,is_active,updated_by_name,updated_by_uid,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "sap_stock_compare",
+"n": 0,
+"cols": "id,upload_id,sloc,mat_no,part_name,bun,sap_qty,sap_qi,sap_blocked,sap_src_rows,esm_qty,esm_basis,hint_gap,hint_rcpt,hint_po",
+"fks": "upload_id>sap_stock_uploads",
+"cmt": ""
+},
+{
+"t": "sap_stock_uploads",
+"n": 0,
+"cols": "id,created_at,cutoff_at,report_date,file_name,slocs,sap_rows,qty_basis,uploaded_by,uploaded_by_uid,note",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "scrap_defect_types",
+"n": 0,
+"cols": "code,grp,label,sort_order,is_active,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "scrap_report_items",
+"n": 69,
+"cols": "id,report_id,seq,source,part_no,part_name,mat_no,model,code,bom_ref,qty,m_cause,stage,confirm_qty,defect_codes,src_defect_from_logs,created_at,src_request_item_id,src_op_mat,src_bin_id,defect_img",
+"fks": "report_id>scrap_reports,src_bin_id>quality_bin_records,src_request_item_id>material_request_items",
+"cmt": ""
+},
+{
+"t": "scrap_reports",
+"n": 44,
+"cols": "id,report_date,line_name,dept,section,division,other_note,product_categories,storage_location,doc_no,inspector_name,requester_name,approver_qa_name,approver_pd_name,approver_gm_name,sender_name,receiver_name,status,created_by,created_at,updated_at,inspector_uid,requester_uid,approver_qa_uid,approver_pd_uid,approver_gm_uid,sender_uid,receiver_uid,created_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "sensor_daily",
+"n": 0,
+"cols": "source_id,kind_key,point,day,n,v_sum,v_min,v_max,updated_at",
+"fks": "kind_key>integration_kinds,source_id>integration_sources",
+"cmt": ""
+},
+{
+"t": "sensor_readings",
+"n": 0,
+"cols": "source_id,kind_key,point,bucket_at,value,received_at",
+"fks": "kind_key>integration_kinds,source_id>integration_sources",
+"cmt": ""
+},
+{
+"t": "ship_to_plants",
+"n": 0,
+"cols": "code,customer_name,plant_name,note,is_active,updated_at,updated_by_name,updated_by_uid,sort_order",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "shipping_phase_alerts",
+"n": 2560,
+"cols": "order_id,step_id,notified_at",
+"fks": "order_id>customer_shipping_orders,step_id>shipping_workflow_steps",
+"cmt": ""
+},
+{
+"t": "shipping_workflow_steps",
+"n": 0,
+"cols": "id,customer,step_no,name,offset_min,requires_status,is_active,created_at,updated_at,updated_by_name,deducts_stock,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "stock_discrepancies",
+"n": 0,
+"cols": "id,created_at,source,ref_id,line_name,mat_no,part_name,sent_qty,received_qty,short_qty,work_date,reported_by,note,status,proposed_outcome,proposed_by,proposed_side,proposed_at,confirmed_by,confirmed_side,resolved_at,resolved_by,resolve_note,sap_doc",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "stock_inflow_rules",
+"n": 0,
+"cols": "id,match_type,match_value,dest_line_name,is_active,updated_at,updated_by_name,updated_by_uid,mode,stale_after_min",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "stock_outflow_rules",
+"n": 0,
+"cols": "id,match_type,match_value,src_line_name,is_active,note,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "stock_receipts",
+"n": 17943,
+"cols": "id,prod_order_id,prod_no,mat_no,part_name,qty_expected,dest_line_name,source_line,ref_session_id,work_date,partial_reason,status,qty_received,diff_reason,received_by,received_by_uid,received_at,stock_txn_id,cancel_reason,cancelled_by,cancelled_at,created_at,updated_at,updated_by_name,updated_by_uid,quality_bin_id",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "storage_locations",
+"n": 5,
+"cols": "code,name,kind,note,sort_order,is_active,created_at,updated_at,updated_by_name,line_names,updated_by_uid",
+"fks": null,
+"cmt": "ทะเบียนรหัสคลัง (SAP Storage Location) — ตัวอักษร 1-3 ตัว + เลข 3 หลัก · คนละเรื่องกับ storage_zones (โซนบนผัง)"
+},
+{
+"t": "storage_zones",
+"n": 0,
+"cols": "id,name,kind,capacity_pkg,mat_nos,note,sort_order,is_active,created_at,updated_at,updated_by_name,updated_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "suppliers",
+"n": 51,
+"cols": "code,name,kind,contact,phone,email,lead_time_days,note,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนผู้ขาย/ผู้รับจ้าง/แหล่งที่มา — คอลัมน์ supplier/vendor_name/maker_name ของตารางอื่นเก็บ name (text) เหมือนเดิม"
+},
+{
+"t": "tasks",
+"n": 50,
+"cols": "id,cat,name,priority,deadline,done,notes,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "tpm_crit_factors",
+"n": 0,
+"cols": "id,key,label,guide_1,guide_2,guide_3,weight,force_a,sort_order,is_active,updated_by_name,updated_by_uid,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "tpm_ftag_types",
+"n": 0,
+"cols": "id,key,label,sort_order,is_active,updated_by_name,updated_by_uid,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "tpm_ftags",
+"n": 0,
+"cols": "id,tag_no,color,machine_id,machine_no,line_name,type_key,detail,found_at,work_date,found_by_name,found_by_uid,status,mo_id,source_inspection_id,closed_at,closed_by_name,closed_by_uid,close_note,cancel_reason,updated_by_name,updated_by_uid,created_at,updated_at",
+"fks": "machine_id>machines,mo_id>mtn_orders",
+"cmt": "TPM F-Tag ใบแท็กความผิดปกติ (แดง=ช่าง · ขาว=ผู้ปฏิบัติงาน) · สถานะตัดสินที่ src/utils/tpm.js ftagState()"
+},
+{
+"t": "tpm_settings",
+"n": 0,
+"cols": "id,key,value,label,updated_by_name,updated_by_uid,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "transport_carriers",
+"n": 0,
+"cols": "id,name,emp_code,shift,vehicles,section,is_active,note,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "transport_edges",
+"n": 54,
+"cols": "id,a_node,b_node,bidir,weight,is_active,updated_by_name,created_at,updated_at",
+"fks": "a_node>transport_nodes,b_node>transport_nodes",
+"cmt": ""
+},
+{
+"t": "transport_nodes",
+"n": 48,
+"cols": "id,code,name,kind,x,y,line_name,is_active,note,updated_by_name,created_at,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "transport_round_assignments",
+"n": 121,
+"cols": "id,work_date,round_id,carrier_id,assigned_by,assigned_at,updated_by_name,assigned_by_uid",
+"fks": "carrier_id>transport_carriers,round_id>kanban_delivery_rounds",
+"cmt": ""
+},
+{
+"t": "transport_round_stops",
+"n": 12,
+"cols": "id,round_id,seq,node_id,updated_by_name,created_at,action",
+"fks": "node_id>transport_nodes,round_id>kanban_delivery_rounds",
+"cmt": ""
+},
+{
+"t": "transport_settings",
+"n": 0,
+"cols": "id,meters_per_unit,dwell_min,updated_by_name,updated_at",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "transport_vehicles",
+"n": 0,
+"cols": "code,name,icon,sort_order,is_active,created_at,speed_kmh,capacity_pkg",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "trial_reasons",
+"n": 0,
+"cols": "code,label,note,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนเหตุผลจองเครื่องทดลอง — production_plan_lots.trial_reason เก็บ label (text ไม่ผูก FK) · จัดการที่ /production-pla"
+},
+{
+"t": "uom_units",
+"n": 0,
+"cols": "code,name,aliases,note,sort_order,is_active,created_at,updated_at,updated_by_name",
+"fks": null,
+"cmt": "ทะเบียนหน่วยนับ (UOM) — parts_master.uom / bom_items.uom / material_request_items.unit เก็บ code (text ไม่ผูก FK) · alia"
+},
+{
+"t": "user_signatures",
+"n": 0,
+"cols": "id,user_id,signature_data,created_at,updated_at",
+"fks": "user_id>auth.users",
+"cmt": ""
+},
+{
+"t": "vsm_maps",
+"n": 0,
+"cols": "id,mat_no,title,state,period_from,period_to,effective_date,approved_by,checked_by,issued_by,data,status,generated_at,updated_by_name,created_at,updated_at,approved_by_uid,checked_by_uid,issued_by_uid",
+"fks": null,
+"cmt": ""
+},
+{
+"t": "wip_adjustments",
+"n": 0,
+"cols": "id,buffer_key,counted_qty,counted_at,note,updated_by_name,created_at",
+"fks": null,
+"cmt": ""
+}
+]

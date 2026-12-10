@@ -63,6 +63,7 @@ const SPLIT_PAGES = {
   'src/pages/PMSetup.jsx': 'src/pages/pmSetup',
   'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
   'src/pages/EventLog.jsx': 'src/pages/eventLog',
+  'src/pages/AdoptionOutlook.jsx': 'src/pages/adoptionOutlook',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -1067,7 +1068,8 @@ const RULES = [
        + 'มีแค่ 57 แถว (11%) ที่ลูกมี BOM ต่อ ⇒ ~90% ถูกตรึงชั้นเดียว "แก้ชั้นไม่ได้" '
        + 'และตั้งแต่มีคอลัมน์ parent_mat แล้ว การเขียนเองจะ**มองข้ามชั้นที่คนตั้งไว้เงียบๆ**',
     fix: 'ใช้ buildBomIndex(rows, matOfProduct) จาก src/utils/bomTree.js แล้วอ่านผ่าน ix.bomOf / ix.parentOf',
-    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)' },
+    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)',
+      'src/components/RawForecastSection.jsx': 'ไม่ได้ประกอบต้นไม้ — จัดกลุ่ม "ทุกบรรทัด active ของใบพาร์ทลูก" ให้ตรงกับ trigger fn_explode_child_demand ที่ออกใบเบิกจริง (ไม่อ่าน parent_mat) · 09/12' },
   },
   {
     id: 'explode-bom-needs-sheetFor',
@@ -5328,6 +5330,29 @@ test('🛡️ pptx-theme-r01 — ตัวสร้างเด็คห้า�
     + '   ทำไม: user สั่ง 12/10 ว่าเด็คทุกตัวต้องเป็น Revision 01 — พื้นขาวทุกหน้ารวมปก/ปิด · เขียว 068734 · ส้ม D95323\n'
     + '   แก้ยังไง: import tsg_theme จาก docs/meetings/roadshow_build/ (title_slide / agenda_slide / section_divider / closing_slide)\n'
     + '            เด็ค .pptx เก่าที่ไม่มีสคริปต์ → python3 docs/meetings/roadshow_build/retheme_r01.py <file>\n');
+});
+
+/* ── 🔴 เด็คต้องสร้างบนฐาน template จริง (08/12/2569 · user: "ยังไม่เหมือน template 100%") ──
+   เดิม tsg_theme.new_pres() = Presentation() เปล่าของ python-pptx ⇒ theme Calibri · footer วาดเอง
+   (Tahoma แทน Arial Rounded · เลื่อน x) · เลขหน้าเป็นข้อความตาย · ปกเลื่อนรูปไปขวา 2.5" — ตรวจพบด้วยการ dump template */
+test('🛡️ pptx-built-on-template — tsg_theme ต้องเปิดจากฐาน template และไม่วาด footer เอง', () => {
+  const theme = readFileSync(join(ROOT, 'docs/meetings/roadshow_build/tsg_theme.py'), 'utf8');
+  assert.match(theme, /return Presentation\(BASE\)/,
+    '\n\n❌ tsg_theme.new_pres() ไม่ได้เปิดจาก tsg_assets/tsg_template_r01_base.pptx — theme/master/footer จะไม่ตรง template\n'
+    + '   แก้: python3 docs/meetings/roadshow_build/build_base_template.py <Presentation_template_VX_R01.pptx> แล้วใช้ Presentation(BASE)\n');
+  assert.ok(!/"THAI SUMMIT GROUP", \{"sz"/.test(theme),
+    '\n\n❌ tsg_theme วาด "THAI SUMMIT GROUP" เอง — footer ต้องมาจาก layout ของ template (ฟอนต์ Arial Rounded)\n');
+});
+
+/* ── 🔴 Monthly Review .pptx ต้องใช้ slide master + field เลขหน้าแบบ template (08/12/2569 · user "export ออกมาไม่ได้แบบนี้") ──
+   เดิมวาด footer + เลขหน้าเป็น text ลอยทุกสไลด์ (เลข pageNo ตาย · ฟอนต์ Tahoma แทน Arial Rounded) ⇒ ไม่เหมือน template R01 */
+test('🛡️ monthly-review-pptx-master — footer/เลขหน้าของรายงานเดือนต้องมาจาก slide master', () => {
+  const code = stripComments(readFileSync(join(ROOT, 'src/lib/monthlyReviewPptx.js'), 'utf8'));
+  assert.match(code, /defineSlideMaster\(\{\s*title:\s*'TSG_R01_CONTENT'[\s\S]*?slideNumber:/,
+    '\n\n❌ monthlyReviewPptx ไม่มี master TSG_R01_CONTENT ที่มี slideNumber — เลขหน้าต้องเป็น field ใน master แบบ template\n');
+  assert.ok(!/\bpageNo\b/.test(code) && !/addText\('THAI SUMMIT GROUP'/.test(code),
+    '\n\n❌ monthlyReviewPptx กลับไปวาด footer/เลขหน้าเป็น text ลอยรายสไลด์ — ใช้ newSlide(kind) → masterName แทน\n'
+    + '   ทำไม: เลขหน้าที่เป็นข้อความตายไม่วิ่งเมื่อแทรก/ลบสไลด์ และไม่ตรง template R01 (📄 docs/modules/oee.md §Monthly Performance Review)\n');
 });
 
 /* ── 🔴 LOT size ≠ Packing — ห้ามยุบ 2 เรื่องเป็นรายการเดียว (12/10 · คำสั่ง user "แยกกันนะ") ──
@@ -9617,7 +9642,7 @@ test('🛡️ heijunka-monitor-only — /heijunka ดูอย่างเดี
   const hk = stripComments(readSrc('src/pages/HeijunkaKanban.jsx'));
   if (!/const canOperate = isOps && can\('heijunka', 'operate'/.test(hk)) bad.push('HeijunkaKanban: canOperate ไม่ผูกกับ isOps');
   if (!/HeijunkaKanban\(\{ mode = 'monitor'/.test(hk)) bad.push("HeijunkaKanban: ค่าเริ่มของ mode ต้องเป็น 'monitor'");
-  for (const n of ['advanceLot', 'advancePurchase', 'reorderLot', 'issueRaw', 'createStoreRequests', 'deductStockForPick', 'advanceWip', 'confirmRound', 'submitReceive']) {
+  for (const n of ['advanceLot', 'advancePurchase', 'reorderLot', 'issueRaw', 'cancelRaw', 'createStoreRequests', 'deductStockForPick', 'advanceWip', 'confirmRound', 'submitReceive']) {
     const m = hk.match(new RegExp(`const ${n} = async \\([^)]*\\) => \\{\\n([^\\n]*)`));
     if (!m) { bad.push(`HeijunkaKanban: หา ${n} ไม่เจอ (เปลี่ยนชื่อ? ต้องอัพเดทด่านนี้)`); continue; }
     if (!/opsGuard\(\)/.test(m[1])) bad.push(`HeijunkaKanban: ${n} ไม่เรียก opsGuard() เป็นบรรทัดแรก`);
@@ -11076,7 +11101,8 @@ test('🚪 alsoIn-allowlist — ทางลัดข้ามหมวดต้
     .filter(l => /^\s*\{\s*to:\s*'\//.test(l) && /\balsoIn:/.test(l))
     .map(l => (l.match(/to:\s*'([^']+)'/) || [])[1])
     .sort();
-  assert.deepEqual(found, ['/production-plan', '/store-monitor'],
+  /* 09/12 ถอด /store-monitor — ฝั่ง Inbound เข้าทางแท็บใน Dashboard แผนก Store แล้ว (ผัง Std ของ user) เมนูเหลือบ้านเดียวที่ Outbound */
+  assert.deepEqual(found, ['/production-plan'],
     '\n\n❌ ชุดเมนูที่มีทางลัดข้ามหมวด (`alsoIn`) เปลี่ยนไปจากที่ user เคาะไว้ 11/11\n'
     + `   เจอ: ${found.join(' · ') || '(ไม่มี)'}\n`
     + '   เพิ่มทางลัดใหม่ = ต้องถาม user ก่อน · ถอดออก = อัปเดตลิสต์ในด่านนี้พร้อมเหตุผล\n');
@@ -11346,6 +11372,7 @@ test('🚪 nav-route-reachable — route ที่ render หน้าจริ�
   // เข้าถึงทางอื่นโดยเจตนา — เติมได้ แต่ต้องเขียนเหตุผลว่า "หาเจอทางไหน"
   const OFF_MENU = {
     '/scan':      'ส่องป้าย QR หน้างาน (handheld) — ไม่ใช่เมนูจอคอม',
+    '/heijunka':  'แท็บ บอร์ดคัมบัง ใน /store-dashboard (09/12) — route เดิมคงไว้ให้จอ TV/ลิงก์ในแอป',
     '/remote':    'เมนูโปรไฟล์ (src/utils/profileMenu.js)',
     '/linesetup': 'ลิงก์จาก /layout-setup ตอนไม่มีสิทธิ์แก้ (ดูอย่างเดียว)',
     '/login':     'หน้า login',
@@ -12257,6 +12284,26 @@ test('🛡️ upload-needs-compress — ทุกจุด storage.upload() ต�
     + '     ถอดการบีบออกจริง = ห้าม (ทุกไบต์ที่ขึ้น Storage ถูกจ่าย egress ซ้ำทุกคนที่เปิดดู)\n');
 });
 
+/* 🖼️ image-std-single-source — มาตรฐานขนาดรูปกลาง (08/12 · user เคาะ "รูปคน/ของ 640px 1:1 · กิจกรรม 16:9 · หลักฐาน 16:9")
+   รูปคน/รูปของ (กรอบ 1:1) ต้องอ่านขนาดจาก `cropStd()` (src/utils/imageStd.js) — เดิมฝังเลขเองในหน้า ⇒ 480 บ้าง 640 บ้าง */
+const IMAGE_STD_ALLOW = {
+  'src/components/SparePartMaster.jsx': "loop หลักจองไฟล์อยู่ (MTN 3 เรื่อง 08/12) — ย้ายเข้า cropStd('item') เมื่อปลดจอง",
+};
+test('🛡️ image-std-single-source — <ImageCropModal> กรอบ 1:1 ต้องใช้ cropStd()', () => {
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    if (file.includes('__tests__')) continue;
+    const rel = relative(ROOT, file).split(String.fromCharCode(92)).join('/');
+    if (IMAGE_STD_ALLOW[rel] || rel === 'src/components/ImageCropModal.jsx') continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    const re = /<ImageCropModal\b[\s\S]*?\/?>/g;
+    let m;
+    while ((m = re.exec(code))) if (/aspect=\{1\}/.test(m[0])) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], "\n\n❌ รูปคน/รูปของ ฝังขนาดเองในหน้า:\n   • " + bad.join('\n   • ')
+    + "\n   แก้: <ImageCropModal {...cropStd('person'|'item')} …> (src/utils/imageStd.js)\n");
+});
+
 /* ═══════════════════════════════════════════════════════════════════════════════
    🔍 attach-image-zoomable — "รูปที่แนบไว้ ต้องกดขยายดูได้" (16/11 · คำสั่ง user)
 
@@ -13088,25 +13135,25 @@ test('🛡️ daily-checker-2411 — แผน/อนุมัติ/ลาย�
   assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n`);
 });
 
-test('🔴 part-oee-range-clamp-visible — ตัดช่วงให้สั้นลงแล้วต้องเขียนบนจอ', () => {
-  /* 24/11: แท็บ "รายพาร์ท" คิด `computeSessionOee()` **ทีละกะ** ⇒ ต้องมีเพดานช่วง (PART_MAX_DAYS)
-     🔴 กับดัก: ตัดช่วงเงียบๆ = คนเลือก "ปีนี้" แล้วอ่านเลขของ 31 วันโดยคิดว่าเป็นทั้งปี
-        (คลาสเดียวกับ `.slice(0,10)` ก่อนคิด % สะสมของพาเรโต — จอโกหกโดยไม่พัง)
-     ⇒ ไฟล์ที่ใช้เพดานตัดช่วง ต้องมีทั้งธง `clamped` และการ render ธงนั้น
-     + ตัวรวมหลายกะต้องมีชุดเดียว (`aggregateByProduct`) ห้ามเขียนลูปรวมชุดที่ 2 ในหน้า */
+test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กราฟ · การ์ด · ตารางรายพาร์ท ต้องเป็นเลขชุดเดียว', () => {
+  /* 09/12 (คำสั่ง user "แบบนี้ไม่ single truth"): เดิมกราฟ/การ์ดอ่านค่าที่ประทับ + เฉลี่ยถ่วง % รายกะ (wavg)
+     แต่ตารางรายพาร์ทคิดสด + ตัดเหลือ 31 วัน (PART_MAX_DAYS) + Σ÷Σ ⇒ BENDING E50 กราฟ ≈84 ตาราง 90.8
+     ⇒ user เคาะ: คิดสดทั้งหมด · ช่วงที่เลือกเต็ม · %P ตัด 100% ต่อกะ · รวมด้วย `sumOeeAgg()` (oee.js) ที่เดียว
+     (ด่านนี้แทน `part-oee-range-clamp-visible` เดิม — เพดาน 31 วันถูกถอดตามคำสั่ง user) */
   const rel = 'src/pages/OEEAnalytics.jsx';
-  const raw = readSrc(rel);
-  assert.match(raw, /PART_MAX_DAYS/, `\n\n❌ ${rel} ไม่มีเพดานช่วงของแท็บรายพาร์ท\n`);
-  assert.match(raw, /clamped:\s*true/, `\n\n❌ ${rel} ตัดช่วงแล้วไม่ตั้งธง clamped\n`);
-  assert.match(raw, /partWin\.clamped\s*&&/,
-    `\n\n❌ ${rel} มีเพดานช่วงแต่ไม่ render ธง clamped — ตัดช่วงเงียบ = จอโกหก\n`);
-  /* สูตร %A/%P/%Q ของ "รายพาร์ทรวมหลายกะ" ต้องมีชุดเดียว = ในตัวรวมกลาง */
-  const code = stripComments(raw);
-  assert.match(code, /function aggregateByProduct\(/,
-    `\n\n❌ ${rel} ไม่มีตัวรวมกลาง aggregateByProduct()\n`);
-  const hits = (code.match(/netAvailMin\s*>\s*0\s*\?/g) || []).length;
-  assert.equal(hits, 1,
-    `\n\n❌ ${rel} มีสูตร %A รายพาร์ท ${hits} ชุด — ต้องอยู่ที่ aggregateByProduct() ที่เดียว\n   (กฎการรวมหลายกะ: ตัวตั้งรวม ÷ ตัวหารรวม · ห้ามเฉลี่ย % รายกะ)\n`);
+  const code = stripComments(readSrc(rel));
+  const bad = [];
+  if (/PART_MAX_DAYS/.test(code)) bad.push('ห้ามกลับไปตัดช่วงของตารางรายพาร์ทแยกจากกราฟ (PART_MAX_DAYS)');
+  if (!/function aggregateByProduct\(/.test(code)) bad.push('ไม่มีตัวรวมรายพาร์ทกลาง aggregateByProduct()');
+  if (!/sumOeeAgg\(/.test(code)) bad.push('ตัวรวมหลายกะต้องผ่าน sumOeeAgg() (oee.js)');
+  if ((code.match(/netAvailMin\s*>\s*0\s*\?/g) || []).length) bad.push('มีสูตร %A รวมหลายกะเขียนเองในหน้า — ต้องอยู่ที่ sumOeeAgg() ที่เดียว');
+  /* กราฟ/การ์ดของแท็บแนวโน้มต้องรวมด้วย aggPct (→ sumOeeAgg) ไม่ใช่ wavg ค่า % รายกะ */
+  const grouped = code.slice(code.indexOf('const grouped = useMemo'), code.indexOf('const trTotalQty'));
+  if (!grouped || !/aggPct\(items\)/.test(grouped) || /wavg\(/.test(grouped)) bad.push('กราฟแนวโน้ม (grouped) ต้องรวมด้วย aggPct(items) ห้าม wavg');
+  const kpi = code.slice(code.indexOf('const kpi = useMemo'), code.indexOf('const sessById'));
+  if (!kpi || !/aggPct\(rows\)/.test(kpi) || /wavg\(rows/.test(kpi)) bad.push('การ์ด KPI แท็บแนวโน้มต้องรวมด้วย aggPct(rows) ห้าม wavg');
+  if (!/calc:\s*trCalc/.test(code)) bad.push('ตารางรายพาร์ทต้องใช้ผลคิดสดชุดเดียวกับกราฟ (calc: trCalc)');
+  assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
 });
 
 /* ── 🗺️ order-trace-stations-by-name (24/11 · user "แก้ OrderTrace ด้วย") ──────
@@ -13959,6 +14006,18 @@ test('🛡️ mo-approve-closes-drawer — signApproval เสร็จแล้
   if (!/const closeAfterSign = \(keepOpen = false\) =>/.test(src))
     bad.push('ไม่มี closeAfterSign(keepOpen) — กฎ "ปิดใบหลังเซ็น + ข้อยกเว้นคนถือ 2 ตำแหน่ง" หายไป');
 
+  /* 🚪 08/12 (user: *"งานอนุมัติปิด MO ที่ยืนยันแล้ว ปิด pop ทั้งหมดยังไม่แก้หรอ"*)
+     รอบ 04/12 ปิดใบให้เฉพาะปุ่ม "อนุมัติ/รับทราบ" ในแผงผู้จัดการ (`signApproval`)
+     แต่ **ป๊อปอัปขั้นเซ็น/ปิดใบ (`StepModal`) ยังปิดแค่ตัวเอง ใบ MO ค้างเปิด** ต้องกดปิดเองอีก
+     ⇒ StepModal ต้องบอกหน้าแม่ว่า "เซ็นจบงานแล้ว" (`signedOff`) แล้วหน้าแม่ปิด drawer ให้ */
+  if (!/onSaved\(\{ signedOff: !editMode && CLOSE_STAGES\.includes\(stage\) \}\)/.test(src))
+    bad.push('StepModal ไม่ได้ส่ง signedOff ให้หน้าแม่ — เซ็นปิดใบเสร็จแล้วใบยังค้างเปิด');
+  if (!/if \(info\?\.signedOff\) setDetail\(null\)/.test(src))
+    bad.push('หน้าแม่ไม่ได้ปิดใบ MO เมื่อ signedOff — ป๊อปอัปปิดแต่ใบยังค้าง');
+  /* 🔴 ขั้นทำงาน (รับงาน/ลงมือซ่อม/ตรวจรับ) + โหมดแก้ไข **ห้าม**ปิดใบให้ — คนมักทำต่อบนใบเดิม */
+  if (/onSaved\(\{ signedOff: true \}\)/.test(src))
+    bad.push('ปิดใบทุกขั้นแบบเหมา — ขั้นทำงาน/แก้ไขย้อนหลังต้องคงใบไว้');
+
   assert.deepEqual(bad, [], '\n\n❌ ด่านปิดใบหลังเซ็นพัง:\n   ' + bad.join('\n   ') + '\n'
     + '   กฎ: เซ็น/รับทราบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย (ผลบอกด้วย toast อยู่แล้ว)\n'
     + '   📄 docs/modules/mtn-work-order.md §ปิดใบหลังเซ็น\n');
@@ -14079,4 +14138,330 @@ test('🛡️ tick-1s-in-page — นาฬิกา/ตัวนับทุก
     + '   แก้ยังไง: แยกเป็น `function XxxClock()` ที่ tick เอง (ต้นแบบ `HubClock` ใน DeptHub.jsx · `LiveClock` ใน Dashboard.jsx)\n'
     + '            ตัวหน้าใช้ค่าระดับนาที · จำเป็นจริงให้เติม ALLOW พร้อมเหตุผล\n\n'
     + bad.map(b => '   • ' + b).join('\n') + '\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ compress-returns-blob-ext — ตัวบีบรูปคืน `{ blob, ext }` ห้ามรับเป็นตัวเดียว  08/12
+   ───────────────────────────────────────────────────────────────────────────────
+   บั๊กจริง (หน้างานแจ้ง *"รูป PR ดูไม่ได้"*): `uploadPrQuote()` เขียน
+     const blob = await compressToWebp(file)      ← ได้ **ออบเจ็กต์** ไม่ใช่ Blob
+   ⇒ supabase-js แปลงออบเจ็กต์เป็น JSON แล้วอัปขึ้น storage สำเร็จ **ไม่มี error ใดๆ**
+   ⇒ ไฟล์จริงบน bucket = **70-87 ไบต์ mimetype `application/json`** แทนรูป
+   วัดจริง 08/12 (DR `mtn-images/quotes/`): **12 ไฟล์ พังทั้งหมด** ตั้งแต่ 25/11
+   รูปต้นฉบับไม่เคยถูกอัป ⇒ **กู้ไม่ได้ ต้องให้คนแนบใหม่**
+
+   🔴 คลาสนี้เงียบสนิททุกชั้น: build ผ่าน · lint ผ่าน · ไม่มี error ตอนกด · toast ขึ้น "สำเร็จ"
+      เห็นได้ตอนเปิดรูปเท่านั้น ⇒ ต้องมีด่านที่ระดับโค้ด
+   ตัวบีบทุกตัวใน `utils/layoutImage.js` คืน `{ blob, ext }` เหมือนกันหมด
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ compress-returns-blob-ext — ผู้เรียกตัวบีบรูปต้องแกะ { blob, ext }', () => {
+  const FNS = ['compressToWebp', 'compressLayoutImage', 'compressPhotoImage', 'compressScreenshotImage'];
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => !f.endsWith('utils/layoutImage.js'));   // ไฟล์เจ้าของ = ตัวที่ประกาศ ไม่ใช่ผู้เรียก
+  const bad = [];
+  for (const full of files) {
+    const f = relative(ROOT, full);
+    /* 🔑 ตัดคอมเมนต์ก่อน (กติกาข้อ 3 ของไฟล์นี้) — คำอธิบายบั๊กใน `mtnImage.js` เขียน
+       pattern ต้องห้ามไว้ตรงๆ เพื่อเตือนคนอ่าน ⇒ ไม่ตัด = ด่านฟ้องคอมเมนต์ของตัวเอง */
+    const src = stripComments(readFileSync(full, 'utf8'));
+    for (const fn of FNS) {
+      /* จับรูปแบบ `const <ชื่อ> = await <fn>(` ที่ **ไม่ใช่** การแกะ `{ ... }` */
+      const re = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*await\\s+${fn}\\s*\\(`, 'g');
+      for (const m of src.matchAll(re)) {
+        /* รับทั้งก้อนแล้วใช้ `<ชื่อ>.blob` ต่อ = ถูกต้อง (แค่ไม่ได้ destructure ตอนรับ) */
+        if (new RegExp(`\\b${m[1]}\\.blob\\b`).test(src)) continue;
+        bad.push(`${f}: const ${m[1]} = await ${fn}(…) — ได้ออบเจ็กต์ ไม่ใช่ Blob`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ รับค่าตัวบีบรูปผิดชนิด:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้เป็น: const { blob, ext } = await compressXxx(file)\n'
+    + '   แล้วอัปด้วย blob + ตั้งนามสกุลด้วย ext (ห้ามใช้ imgExt กับออบเจ็กต์)\n'
+    + '   ส่งออบเจ็กต์เข้า .upload() = ได้ไฟล์ JSON 70-87 ไบต์แทนรูป โดยไม่มี error\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ mtn-pr-weekly-mirrors-js — สำเนากฎในไฟล์ edge ต้องตรงกับต้นฉบับฝั่ง JS   08/12
+   ───────────────────────────────────────────────────────────────────────────────
+   `supabase/functions/mtn-pr-weekly/index.ts` ตัดสินว่า "ใบนี้ลูป PR ยังไม่จบไหม"
+   ด้วยเกณฑ์เดียวกับ `moCloseGate()` แต่ **import จาก src/ ไม่ได้** (Deno คนละ runtime)
+   ⇒ ต้องคัดลอกค่าคงที่ 3 ชุด · ด่านนี้เทียบให้ทุกครั้งที่ build
+
+   🔴 แก้ฝั่งใดฝั่งหนึ่งแล้วไม่แก้อีกฝั่ง = สรุปรายสัปดาห์นับใบผิดเงียบๆ
+      (เพิ่มสถานะ PR ใหม่ / เพิ่มเส้นทางซ่อมใหม่ / เพิ่มสถานะจบของ MO = ต้องแก้ 2 ที่)
+   📄 docs/modules/mtn-work-order.md §สรุปรายสัปดาห์ใบติดลูป PR
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ mtn-pr-weekly-mirrors-js — ค่าคงที่ในไฟล์ edge ต้องตรงกับกฎฝั่ง JS', () => {
+  const edge = readFileSync(join(ROOT, 'supabase/functions/mtn-pr-weekly/index.ts'), 'utf8');
+  const bad = [];
+  /** อ่านอาร์เรย์สตริงของ `const <ชื่อ> = [...]` ออกมาเป็นชุดคำ */
+  const arrOf = (src, name) => {
+    const m = src.match(new RegExp(`${name}\\s*=\\s*\\[([^\\]]*)\\]`));
+    return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]).sort() : null;
+  };
+  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+
+  /* ① สถานะ "ใบ MO จบแล้ว" — ต้นฉบับ mtnStepPerm.MO_DONE_STATUSES */
+  const jsDone = arrOf(readFileSync(join(ROOT, 'src/utils/mtnStepPerm.js'), 'utf8'), 'MO_DONE_STATUSES');
+  const edgeDone = arrOf(edge, 'MO_DONE');
+  if (!same(jsDone, edgeDone)) bad.push(`MO_DONE: edge [${edgeDone}] ≠ JS [${jsDone}]`);
+
+  /* ② สถานะ PR ที่ถือว่า "จบลูปแล้ว" — ต้นฉบับ moChase.openPrRows (ตัด received/cancelled ออก) */
+  const chase = readFileSync(join(ROOT, 'src/utils/moChase.js'), 'utf8');
+  /* 🔑 อ่านเฉพาะตัว `openPrRows` — คำว่า `p.status !== 'cancelled'` โผล่ในสาขา no_pr ด้วย
+     (ไม่จำกัดขอบเขต = ได้ 'cancelled' มา 2 ครั้ง แล้วด่านฟ้องทั้งที่ค่าตรงกัน) */
+  const openFn = chase.slice(chase.indexOf('export const openPrRows'), chase.indexOf('export const openPrRows') + 300);
+  const jsClosed = [...new Set([...openFn.matchAll(/p\.status !== '([a-z_]+)'/g)].map(m => m[1]))].sort();
+  const edgeClosed = arrOf(edge, 'PR_CLOSED');
+  if (!same(jsClosed, edgeClosed)) bad.push(`PR_CLOSED: edge [${edgeClosed}] ≠ openPrRows [${jsClosed}]`);
+
+  /* ③ เส้นทางซ่อมที่บังคับเปิด PR — ต้นฉบับ mtnPurchase.REPAIR_PATHS[].needsPr */
+  const pur = readFileSync(join(ROOT, 'src/utils/mtnPurchase.js'), 'utf8');
+  const jsPaths = [...pur.matchAll(/key:\s*'([a-z_]+)'[^}]*needsPr:\s*true/g)].map(m => m[1]).sort();
+  const edgePaths = arrOf(edge, 'NEEDS_PR_PATHS');
+  if (!jsPaths.length) bad.push('อ่าน REPAIR_PATHS ไม่ออก — โครง mtnPurchase.js เปลี่ยน ให้แก้ด่านนี้');
+  else if (!same(jsPaths, edgePaths)) bad.push(`NEEDS_PR_PATHS: edge [${edgePaths}] ≠ JS [${jsPaths}]`);
+
+  /* ④ สถานะ "ใบขอซื้อยังเปิดอยู่" ฝั่งอะไหล่ (09/12) — ต้นฉบับ mtnPurchase.PR_OPEN_STATUSES
+     ใช้ตัดสินว่าอะไหล่ที่ติด Min "มีใบขอซื้อคลุมอยู่แล้วหรือยัง" (เดียวกับ openPrQtyByPart) */
+  const jsOpen = arrOf(pur, 'PR_OPEN_STATUSES');
+  const edgeOpen = arrOf(edge, 'PR_OPEN');
+  if (!jsOpen) bad.push('อ่าน PR_OPEN_STATUSES จาก mtnPurchase.js ไม่ได้ — ด่านนี้ตรวจไม่ได้');
+  else if (!same(jsOpen, edgeOpen)) bad.push(`PR_OPEN: edge [${edgeOpen}] ≠ JS [${jsOpen}]`);
+
+  /* ⑤ กฎ "ติด Min" ต้องตรงกับ mtnPurchase.isBelowMin — min ว่าง/≤0 = ไม่ได้ตั้ง ⇒ ไม่นับ
+     🔴 เผลอนับ min ว่างเป็น 0 = อะไหล่ทุกตัวที่ยังไม่ตั้ง Min กลายเป็น "ติด Min" ทั้งคลัง
+        (ของจริง 09/12: ตั้ง Min แค่ 170 จาก 321 ตัว ⇒ สรุปจะเฟ้อเกือบ 2 เท่า) */
+  if (!/min\s*<=\s*0\)\s*return false/.test(pur.slice(pur.indexOf('export function isBelowMin'), pur.indexOf('export function isBelowMin') + 400))) {
+    bad.push('isBelowMin ใน mtnPurchase.js ไม่มีด่าน "min <= 0 = ไม่ได้ตั้ง" แล้ว — สำเนาใน edge ต้องตามไปแก้');
+  }
+  if (!/min\)\s*\|\|\s*min\s*<=\s*0\)\s*continue/.test(edge) && !/!Number\.isFinite\(min\)\s*\|\|\s*min\s*<=\s*0\)\s*continue/.test(edge)) {
+    bad.push('edge ไม่ได้ข้ามอะไหล่ที่ยังไม่ตั้ง Min (min ว่าง/≤0) — สรุปจะเฟ้อ');
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ กฎในไฟล์ edge กับฝั่ง JS ไม่ตรงกัน:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้ค่าคงที่ใน supabase/functions/mtn-pr-weekly/index.ts ให้ตรง **แล้ว deploy ใหม่ด้วย**\n'
+    + '   (แก้ไฟล์เฉยๆ ไม่พอ — edge ที่รันอยู่คือตัวที่ deploy ไว้)\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ queue-mo-section-falls-back-to-line — ใบที่ไม่ระบุส่วนงาน ต้องถอยไปอ่านจากไลน์  08/12
+   ───────────────────────────────────────────────────────────────────────────────
+   หน้างานแจ้ง (แผงคิวของ ผจก. PD2): *"อีก 67 รายการระบุส่วนงานไม่ได้ จึงไม่เข้าคิวของใครเลย"*
+   วัดจริง 08/12 (DR): ใบ MO ที่ยังไม่ปิด **287 ใบ — 68 ใบ `dept_section` ว่าง
+   และ *ทั้ง 68 ใบมีชื่อไลน์*** ⇒ ชี้หน่วยงานได้อยู่แล้วจากทะเบียนไลน์ แต่ตกจากคิวของทุกคน
+
+   ตัวโหลดคิวทำแบบนี้ให้ `four_m_logs` / ถังเหลือง / ถังแดง / ใบตรวจ AM อยู่แล้ว (`secOfLine`)
+   — ขาดแค่ใบ MO · กฎเดียวกับ `checkinUnit.js`: **ค่าที่ตรึงบนแถวชนะ · ว่างเท่านั้นถึงถอยไปทะเบียน**
+   🔴 ไลน์นอกทะเบียน/ไม่มีชื่อไลน์ = ยังเป็น "ชี้ส่วนงานไม่ได้" เหมือนเดิม **ห้ามเดาให้**
+   📄 docs/modules/my-queue.md §ใบที่ชี้ส่วนงานไม่ได้
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ queue-mo-section-falls-back-to-line — ใบ MO ที่ dept_section ว่าง ต้องถอยไปใช้ไลน์', () => {
+  const src = stripComments(readFileSync(join(ROOT, 'src/components/MyQueuePanel.jsx'), 'utf8'));
+  const bad = [];
+  if (!/dept_section:\s*secOfLine\.get\(/.test(src))
+    bad.push('ใบ MO ไม่ได้ถอยไปอ่านส่วนงานจากทะเบียนไลน์ — ใบที่ไม่ระบุส่วนงานจะตกจากคิวของทุกคน');
+  /* ค่าที่ตรึงบนใบต้องชนะ — เขียนทับทุกใบ = ใบที่ระบุส่วนงานไว้เองถูกย้ายหน่วยเงียบๆ */
+  if (!/String\(o\.dept_section \|\| ''\)\.trim\(\) \? o/.test(src))
+    bad.push('เขียนทับ dept_section โดยไม่เช็คว่าใบระบุไว้แล้วหรือยัง — ค่าที่ตรึงบนใบต้องชนะทะเบียน');
+  if (!/'line_name'/.test(src))
+    bad.push("MO_COLS ไม่มี line_name — ถอยไปอ่านจากไลน์ไม่ได้");
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านชี้ส่วนงานของคิวงานพัง:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบที่ชี้หน่วยงานได้จากข้อมูลที่มีอยู่แล้ว ห้ามปล่อยให้ตกจากคิวของทุกคน\n'
+    + '   แต่ไลน์นอกทะเบียน = ยังชี้ไม่ได้ ห้ามเดา (จอเขียนบอกจำนวนที่เหลือ)\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ machine-kind-perm-single-entry (2026-12-08 · คำสั่ง user)
+   user: "ประเภทเครื่องจักร ตอนนี้ใครก็เพิ่มได้และกลายเป็นเพิ่มมั่ว · แยก equip ออกจาก machine
+          เฉพาะ admin กับทีมซ่อมบำรุงเท่านั้นที่จะเพิ่มเครื่องจักรของตัวเองได้"
+
+   วัดก่อนแก้ (08/12): `machines:create`/`edit` แจกถึง admin·dept_admin·manager·mtn·supervisor
+     ⇒ หัวหน้าทุกแผนกเพิ่มได้ · `machine_types` 41 แถว มี "QA ตรวจชิ้นงาน" · "Die Change" ·
+       "Tools" · พิมพ์ผิด "Tranformer"/"Tranfer" · sort_order ซ้ำ 3 คู่
+
+   เจ้าของกฎ = `src/utils/equipWriteGate.js` (pure · ห้าม import อะไรเลย)
+   🔴 ด่านนี้ตรวจ 3 อย่าง:
+     ① หน้าทะเบียนเครื่องจักรต้องเรียกของกลาง ห้ามเขียนเงื่อนไข role/ทีมเอง
+     ② ต้องเช็คซ้ำ "ในฟังก์ชันที่เขียน DB จริง" ไม่ใช่แค่ปิดปุ่ม (กฎสิทธิ์ 3 ชั้น)
+     ③ ไฟล์กฎต้องไม่ import อะไร — เผลอ import `mtnTeams.js` = ลาก `supabaseDR` เข้ามา
+        (ผ่าน `pmTeams.js`) ⇒ เทสเรียกตรงไม่ได้ และกฎจะพึ่งเครือข่าย
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ machine-kind-perm-single-entry — สิทธิ์ "เพิ่มเครื่องจักร" อ่านจาก equipWriteGate ที่เดียว', () => {
+  const GATE = 'src/utils/equipWriteGate.js';
+  const gateSrc = readFileSync(join(ROOT, GATE), 'utf8');
+  const bad = [];
+
+  /* ③ ไฟล์กฎต้อง pure */
+  for (const m of stripComments(gateSrc).matchAll(/^\s*import\s[^\n]*/gm)) {
+    bad.push(`${GATE}: ${m[0].trim()} — ไฟล์กฎต้องไม่ import อะไรเลย`);
+  }
+
+  const PAGE = 'src/pages/MachineDatabase.jsx';
+  const pageSrc = stripComments(readFileSync(join(ROOT, PAGE), 'utf8'));
+
+  /* ① ต้อง import ของกลาง */
+  if (!/from\s+'\.\.\/utils\/equipWriteGate'/.test(pageSrc)) {
+    bad.push(`${PAGE}: ไม่ได้ import utils/equipWriteGate`);
+  }
+  /* ① ห้ามเทียบชนิด machine กับ role/ทีม เองในหน้า */
+  if (/equipment_kind[\s\S]{0,120}\brole\s*===/.test(pageSrc) || /\brole\s*===\s*'mtn'/.test(pageSrc)) {
+    bad.push(`${PAGE}: เขียนเงื่อนไข role เรื่องชนิดเครื่องจักรเองในหน้า — ให้เรียก mayWriteMachineKind()`);
+  }
+  /* ② ด่านชั้น 2 ตอนบันทึก — ต้องมี kindNeedsMachinePerm ใน handleSave ก่อนคำสั่งเขียน DB */
+  const save = pageSrc.slice(pageSrc.indexOf('const handleSave = async () =>'));
+  const upto = save.slice(0, save.indexOf("from('machines')"));
+  if (!/kindNeedsMachinePerm\s*\(/.test(upto)) {
+    bad.push(`${PAGE}: handleSave เขียน machines โดยไม่เช็ค kindNeedsMachinePerm() ก่อน — ปิดปุ่มไม่ใช่ด่าน`);
+  }
+
+  /* ④ 🔴 **ทุกที่ที่เขียน `equipment_kind` ต้องผ่านด่าน** (09/12)
+     เจอตอนไล่ blast radius: `FixtureClassify.jsx` ตั้งชนิดเป็นชุดด้วย
+     `update({ equipment_kind }).in('id', ids)` ⇒ ตั้งเป็น `machine` ได้โดยไม่ผ่านด่านที่ MachineDatabase
+     = ด่านหลอก (เลี่ยงได้ด้วยการไปตั้งชนิดที่หน้าอื่น) */
+  for (const full of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const f = relative(ROOT, full);
+    if (f === GATE || f.includes('__tests__')) continue;
+    const src = stripComments(readFileSync(full, 'utf8'));
+    /* 🔑 ต้องเช็ค **ในฟังก์ชันที่เขียนจริง** ไม่ใช่ "มีคำนี้ที่ไหนก็ได้ในไฟล์"
+       (ครั้งแรกเขียนแบบหลังแล้วพิสูจน์ว่าด่านหลอก: ถอดด่านตอนบันทึกออกแต่ยังผ่าน
+        เพราะไฟล์ยังเรียก kindNeedsMachinePerm ที่ตัวเลือก <option>) */
+    for (const m of src.matchAll(/\bequipment_kind\b\s*:/g)) {
+      const at = m.index;
+      const head = src.lastIndexOf('= async', at);          // ต้นฟังก์ชันที่ครอบคำสั่งเขียนนี้
+      if (head < 0) continue;                                // ไม่ได้อยู่ในฟังก์ชัน async = ไม่ใช่การเขียน DB
+      const body = src.slice(head, at);
+      if (!/update\s*\(|insert\s*\(|upsert\s*\(/.test(src.slice(Math.max(0, at - 200), at + 200))) continue;
+      if (!/kindNeedsMachinePerm\s*\(/.test(body)) {
+        bad.push(`${f}: เขียน machines.equipment_kind โดยไม่เช็ค kindNeedsMachinePerm() ในฟังก์ชันเดียวกัน`
+          + ' — ด่านที่หน้าอื่นกลายเป็นด่านหลอก');
+      }
+    }
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านสิทธิ์ "เพิ่มเครื่องจักร" ถูกเลี่ยง:\n   ' + bad.join('\n   ') + '\n'
+    + `   เจ้าของกฎ: ${GATE} (mayWriteMachineKind / mayManageMachineTypes / kindNeedsMachinePerm)\n`
+    + '   คีย์สิทธิ์: machines:kind_machine (seed: admin + mtn · migration 20261208f_..._main.sql)\n'
+    + '   🔴 ด่านนี้อยู่ฝั่งจอเท่านั้น — machines/machine_types อยู่ DR ที่วิ่งด้วย anon\n'
+    + '      (policy จริง = using(true)/check(true) ต่อ public) ⇒ RLS เช็คสิทธิ์ไม่ได้ เป็น known gap\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ spare-rank-rule-per-team (2026-12-08 · คำสั่ง user)
+   user: "spare part แยกตั้ง rank เอง เกณฑ์ไม่เท่ากัน อย่าง jig mtn rank a >45วัน แต่ mtn >60วัน"
+
+   เดิมเกณฑ์อยู่ `RANK_RULE` ก้อนเดียว (WI-JIG-010 ของทีม JIG) ⇒ ทุกทีมถูกตัดสินด้วยเกณฑ์ JIG
+   ตอนนี้แต่ละทีมทับได้ที่ `mtn_teams.rank_*` (DR · ว่าง = WI) อ่านผ่าน `rankRuleFor(team, rules)`
+
+   🔴 ด่านนี้กัน 2 อย่าง:
+     ① จอที่โชว์/ตัดสิน Rank ต้องส่ง `rules` เข้า `computeSpareRank` — ไม่ส่ง = ทุกทีมกลับไปใช้ WI
+        เงียบๆ (วัด 08/12: ทีม maintenance 26 ตัวที่ leadtime 46-60 วัน จะเพี้ยนกลับเป็น A)
+     ② ห้ามอ่าน `RANK_RULE.<ช่อง>` มาตัดสินเองในหน้า — ป้ายอธิบายใช้ได้ แต่ต้องผ่าน rankRuleFor
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ spare-rank-rule-per-team — จอที่คิด Rank ต้องส่งเกณฑ์รายทีมเข้าไปด้วย', () => {
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => !f.endsWith('utils/spareRank.js'));   // ไฟล์เจ้าของกฎ
+  const bad = [];
+  for (const full of files) {
+    const f = relative(ROOT, full);
+    const src = stripComments(readFileSync(full, 'utf8'));
+    /* ① ทุกการเรียก computeSpareRank ต้องมี `rules:` ใน opts
+       🔑 นับวงเล็บให้สมดุลเอง — regex แบบ non-greedy จะหยุดที่ `)` ของ `num(...)` ข้างใน
+          แล้วฟ้องผิดทุกครั้งที่ argument มีการเรียกฟังก์ชันซ้อน */
+    let at = src.indexOf('computeSpareRank(');
+    while (at >= 0) {
+      let i = src.indexOf('(', at), depth = 0, end = -1;
+      for (; i < src.length; i++) {
+        if (src[i] === '(') depth++;
+        else if (src[i] === ')') { depth--; if (depth === 0) { end = i; break; } }
+      }
+      if (end < 0) break;                       // วงเล็บไม่ปิด = ไฟล์พังอยู่แล้ว ปล่อยให้ lint ฟ้อง
+      const args = src.slice(at, end);
+      if (!/\brules\s*:/.test(args)) {
+        bad.push(`${f}: computeSpareRank(...) ไม่ได้ส่ง { rules } — ทุกทีมจะกลับไปใช้เกณฑ์ WI เงียบๆ`);
+      }
+      at = src.indexOf('computeSpareRank(', end);
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ Rank อะไหล่ไม่ได้ใช้เกณฑ์รายทีม:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้เป็น: computeSpareRank(part, usageRows, { rules: spareRankRules(pmTeamsSync()), rulesLoadFail })\n'
+    + '   เจ้าของกฎ: src/utils/spareRank.js (rankRuleFor / spareRankRules / rankRuleIsCustom)\n'
+    + '   ทะเบียน: mtn_teams.rank_usage_high / rank_usage_low / rank_lt_short / rank_lt_long / rank_window_months\n'
+    + '   (ว่าง = ค่าตั้งต้น WI-JIG-010 · migration 20261208g_spare_rank_rule_per_team_dr.sql)\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ qa-fme-carry-first-on-confirm (2026-12-09 · คำสั่ง user ย้ำรอบที่ 2)
+   user: *"ส่วน fme งานยกยอด ก็จะต้องเรียกตอน คอนเฟิมปิดออเดอร์ใบแรก"*
+   ต้นเรื่อง 08/12: *"พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
+     ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"*
+
+   วัด `qa_fme_obligations` 15/11-08/12: `first/shift_start` **expired 85 ใบ** (done_ok 209) ·
+     `first/model_change` expired 57 (done_ok 0) · `end/shift_end` expired 108 (done_ok 12)
+   เหตุ: `first` ผูกกับ `prod_orders.opened_at` ซึ่งใบยกยอดถูกเปิดตอนเปิดกะ (08:00)
+
+   ⚫ ของที่ลองแล้วถอน (08/12): `qa_fme_config.shift_start_grace_min` = เลื่อนเวลาออกไป N นาที
+      ผมเสนอเพราะวัดได้ว่า confirm ห่าง median 485 นาที — **user ไม่เอา ย้ำให้ผูกกับ confirm**
+      ⇒ ถอดคอลัมน์แล้ว (`20261209_qa_fme_drop_shift_start_grace_main.sql`) **ห้ามรื้อกลับโดยไม่ถาม user**
+
+   🔴 ด่านนี้กัน 3 อย่าง:
+     ① ใบยกยอดต้นกะต้องอ้าง `confirmed_at` — ห้ามกลับไปอ้าง `opened_at` หรือบวกนาทีคงที่
+     ② ต้อง select `carry_over_from_session_id` + `confirmed_at` มาด้วย
+        ไม่งั้นแยกใบยกยอด/หาเวลา confirm ไม่ได้ ⇒ กลไกเงียบสนิท
+     ③ ยังไม่ confirm = ไม่สร้างงาน **แต่ต้องรายงานเป็นตัวเลข** (`wait_carry_confirm`)
+        ไม่งั้นแยกไม่ออกระหว่าง "ไม่มีงานตรวจ" กับ "รอ confirm อยู่"
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ qa-fme-carry-first-on-confirm — First ของงานยกยอดต้นกะ ผูกกับ confirmed_at', () => {
+  const FN = 'supabase/functions/qa-fme-scan/index.ts';
+  const raw = readFileSync(join(ROOT, FN), 'utf8');
+  const src = stripComments(raw);
+  const bad = [];
+
+  for (const [col, why] of [
+    ['carry_over_from_session_id', 'แยกใบยกยอดไม่ออก'],
+    ['confirmed_at', 'ไม่รู้เวลา confirm'],
+  ]) if (!new RegExp(`prod_orders\\?select=[^\`]*${col}`).test(src)) {
+    bad.push(`${FN}: select ของ prod_orders ไม่มี ${col} ⇒ ${why}`);
+  }
+
+  /* ① จุดอ้างอิงของ first ต้องมาจาก confirm ของใบยกยอด */
+  if (!/firstConfirm/.test(src)) bad.push(`${FN}: ไม่มี firstConfirm — First ของใบยกยอดไม่ได้ผูกกับ confirmed_at`);
+  if (!/carryFirst\s*\?\s*r\.firstConfirm/.test(src)) {
+    bad.push(`${FN}: ใบยกยอดต้นกะไม่ได้ใช้ r.firstConfirm เป็นจุดอ้างอิง`);
+  }
+  /* ห้ามกลับไปบวกนาทีคงที่เข้ากับจุดอ้างอิงของ first (กลไกที่ user ไม่เอา) */
+  for (const m of src.matchAll(/first(?:Open|Confirm)[\s\S]{0,80}?\+\s*(\d+)\s*\*\s*60_?000/g)) {
+    bad.push(`${FN}: บวกนาทีคงที่ (${m[1]}) เข้ากับจุดอ้างอิงของ First — user ไม่เอากลไกเลื่อนเวลา`);
+  }
+  if (/shift_start_grace_min/.test(src)) {
+    bad.push(`${FN}: ยังอ้าง shift_start_grace_min — คอลัมน์นี้ถอดจาก qa_fme_config แล้ว`);
+  }
+  /* ③ ยังไม่ confirm = ต้องรายงานเป็นตัวเลข ห้ามเงียบ */
+  if (!/wait_carry_confirm/.test(src)) {
+    bad.push(`${FN}: ไม่รายงาน wait_carry_confirm — แยกไม่ออกว่า "ไม่มีงาน" หรือ "รอ confirm"`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ กลไก First ของงานยกยอดเสียหาย:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบยกยอด (carry_over_from_session_id ไม่ว่าง) ที่เป็นรุ่นแรกของกะ\n'
+    + '       ⇒ triggered_at = confirmed_at ของใบนั้น · ยังไม่ confirm = ยังไม่สร้างงาน (สแกนทุก 5 นาที)\n'
+    + '   🔴 รุ่นใหม่ต้นกะยังอ้าง opened_at เหมือนเดิม (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ)\n'
+    + '   🔴 ผลที่ user ยอมรับแล้ว: ใบยกยอดที่เดินทั้งกะไม่ถูก confirm = กะนั้นไม่มี First\n'
+    + '   ⚫ ห้ามรื้อกลไก shift_start_grace_min กลับมาโดยไม่ถาม user (เสนอไปแล้ว 08/12 · ไม่เอา)\n');
+});
+
+test('🛡️ filter-bar-hide-tv-only — กฎซ่อนแถบกรองต้องผูกกับจอ TV เท่านั้น', () => {
+  /* 09/12: แทรกกฎใหม่ "ก่อน `.filter-bar {`" แล้วไปผ่ากลาง `body.esm-tv-shell .filter-bar { display:none !important }`
+     ⇒ เหลือ `.filter-bar { display: none !important; }` ลอยๆ = แถบกรอง (เดือน/CC/วันที่) หายทุกหน้าบน production
+     · build/crashsweep/mobilesweep ผ่านหมด (ของหายไม่ใช่ของพัง) ⇒ ต้องจับที่ CSS ตรงๆ */
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const bad = [];
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    if (!/display\s*:\s*none\s*!important/.test(m[2])) continue;
+    for (const one of m[1].split(',').map(x => x.trim())) {
+      if (/^\.(filter-bar|search-input)$/.test(one)) bad.push(one + ' { display: none !important }');
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ src/index.css ซ่อนแถบกรอง/ช่องค้นหาแบบไม่มีเงื่อนไข: ' + bad.join(' · ') + '\n'
+    + '   แก้: ผูก selector กับบริบท เช่น `body.esm-tv-shell .filter-bar` — แทรกกฎใหม่อย่าผ่ากลาง selector เดิม\n');
 });

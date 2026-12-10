@@ -30,6 +30,7 @@ import { loadStorageLocations } from '../utils/useStorageLocations';
 import { loadDeliveryPoints, deliveryPointsOfLine } from '../utils/useDeliveryPoints';
 import { loadProductsMaster } from '../utils/useProducts';
 import { toast } from './Toast';
+import LineRawReceivePanel from './LineRawReceivePanel';
 import { can } from '../utils/permissions';
 import { isLeafLine, getChildLineNames, getAncestorNames } from '../utils/lineHierarchy';
 import { notifyEvent } from '../utils/notifyEvent';
@@ -49,6 +50,7 @@ import { tr } from '../utils/i18n';
 import { fetchAllRows } from '../utils/fetchAllRows';   // 🏭 ของที่ไลน์ผลิตเอง อ้างยอดคลัง (2026-10-08) // 📜 MAT ที่เคยตั้งระดับไว้ — ทะเบียนไม่มีก็ยังเลือกซ้ำได้ (2026-09-07)
 import { askConfirm } from '../utils/askConfirm';
 import { STORE_NEG_NOTE } from '../utils/stockReceipt';   // 19/11 ข้อความ "STORE ติดลบ" ชุดเดียวกับฝั่งสโตร์
+import { fmtDateTime } from '../utils/dateFormat';
 
 /* 🙈 05/11 (คำสั่ง user "งงกับตั้งจุดเรียกเติม … เอาออกก่อน user งง") — ซ่อนทางเบิกแบบ MIN/MAX หน้าไลน์ทั้งชุด
    (ปุ่ม ⚙️ · โมดัล · ส่วน "ถึงจุดเรียกเติม" · "ยังไม่ตั้งจุดเรียกเติม" · "ยอดคลังต่ำกว่าขั้นต่ำ ต้องผลิตเติม")
@@ -77,9 +79,8 @@ const fmtQty = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const hhmm = (iso) => {
   if (!iso) return '—';
   const d = new Date(iso);
-  const t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay ? t : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${t}`;
+  /* 📅 08/12 user "อยากให้แสดง วัน/เดือน/ปี ด้วยเพื่อทราบวันเข้า" ⇒ โชว์วันที่ทุกใบ ไม่ใช่เฉพาะข้ามวัน */
+  return isNaN(d) ? '—' : fmtDateTime(d);
 };
 const agoMin = (iso) => (iso ? Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)) : null);
 
@@ -115,7 +116,16 @@ function useBomChildOptions(famNames, enabled = true) {
   return rows;
 }
 
-export default function LinePartCallPanel({ lineName, lines = [], role, fullName, alwaysShow = false }) {
+/* 🧱 08/12 — แผงรับวัตถุดิบของใบล็อตอยู่เหนือแผงเรียกชิ้นส่วนเสมอ (แผงหลักมีหลายกิ่ง return/ซ่อนตัวเอง
+   ⇒ ห่อไว้ข้างนอก ไม่แตะกิ่งเดิม) · ไม่มีใบรอรับ = แผงนี้ไม่วาด */
+export default function LinePartCallPanel(props) {
+  return (<>
+    <LineRawReceivePanel lineName={props.lineName} canReceive={can('wip_request', 'receive', props.role)} fullName={props.fullName} />
+    <LinePartCallPanelBody {...props} />
+  </>);
+}
+
+function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysShow = false }) {
   const [levels, setLevels] = useState([]);
   const [stock, setStock]   = useState([]);
   const [reqs, setReqs]     = useState([]);

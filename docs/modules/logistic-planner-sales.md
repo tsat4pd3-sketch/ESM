@@ -1,5 +1,12 @@
 # Logistic — Planner & Sales / Delivery / Rundown Stock (2026-07-10..11)
 
+> ### 🏷️ 09/12/2026 · หน่วยของ Sale & Marketing = กลุ่มลูกค้า (คำสั่ง user · ผัง Std Inbound · loop smf01)
+> - DR `customers.customer_group` (text · migration `20261209_customers_group_dr.sql`) ตั้งที่ `/products` › ทะเบียนลูกค้า — **ไม่มีตารางกลุ่มแยก**
+> - ถอดชื่อ/รหัส ship-to → กลุ่ม ผ่าน **`makeGroupOf()` (`src/utils/customerGroups.js`) ที่เดียว** (ชื่อ/รหัส/aliases → ถ้าไม่เจอถอด `ship_to_plants.customer_name` ก่อน)
+> - 🔴 ชี้กลุ่มไม่ได้ = แถว **"ไม่ระบุกลุ่ม"** + การ์ดยอดที่ชี้กลุ่มไม่ได้ — ห้ามหายจากยอดรวม
+> - แท็บ `?tab=dashboard` (ค่าตั้งต้น) = `SalesGroupDashboard` — Forecast 6 เดือนข้างหน้า + Order ที่ยังไม่ปิด (`openOnly`) รายกลุ่ม · `?grp=` = รายลูกค้าในกลุ่ม · ผลรวม qty ดิบ ไม่มีสูตรใหม่
+> - ชื่อพาร์ท/ไลน์ที่หลุดมาอยู่ในทะเบียนลูกค้า (1155B · ACS · Assy GOR297 · ASSY LWRBAR) = กลุ่มว่าง (user ยืนยัน 09/12) · MYANMAR = กลุ่มของตัวเอง
+
 > ### 🗂️ 03/12/2026 · ย้ายหน้า (คำสั่ง user · loop smf01)
 > - **`/planner-sales` = "Sale & Marketing"** (เดิม "Planner & Sales") — เหลือแท็บ **อัพโหลด (Sales)** อย่างเดียว
 > - **`/production-plan` = "Planning"** (เดิม "วางแผนการผลิต") = `src/pages/PlanningHub.jsx` — แท็บ: กำลังการผลิต · แผนสั่งงาน (ล็อต) ·

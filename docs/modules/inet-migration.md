@@ -11,6 +11,7 @@
 | ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · 🔁 **04/12: ชุดทดลองใช้ 2 ฐานแยกตามที่ INET copy ไว้** (§12) |
 | ของเดิม | **ห้ามแตะ** — รันต่อเหมือนเดิม · ชุด INET มีไว้ลองใช้ + ให้ผู้บริหารเห็นก่อนขออนุมัติย้าย |
 | ข้อมูล | ยกของเก่าไป**ครบ ไม่ตกหล่น** |
+| จอสดไม่ขยับเอง (ต้องกด back/forward ถึงเปลี่ยน) ทั้งที่ websocket 101 · log realtime `schema "realtime" does not exist` + `MigrationsFailedToRun` (รอบ 2: `role "dashboard_user" does not exist`) | realtime สร้างแค่ตาราง ไม่สร้าง schema `realtime` (Supabase จริง image postgres สร้างให้) | `plainpg/07_realtime_schema.sql` ผ่าน Job `7-realtime-schema.yaml` ทั้ง 2 ฐาน แล้ว Restart rollout esm-realtime + esm-dr-realtime (09/12) |
 
 🔴 **กฎ "ห้ามยุบ 2 project เป็น 1" ใน CLAUDE.md ยังใช้กับระบบเดิม** — การรวมเกิดเฉพาะ**ฐานใหม่บน INET**
 เมื่อ user สั่งสลับจริงค่อยแก้กฎใน CLAUDE.md ในคอมมิทเดียวกับการสลับ
@@ -251,3 +252,16 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 3. ติดตั้ง `pg_cron` + `pg_net` (รับปากไว้ 24/11 §10)
 4. container ใน project `cust-tsm-atp-01` ต่อถึง `192.168.200.1:5432` ได้ไหม (pg_hba + firewall) — หรือต้องย้ายไป project ในรั้ว (§6.1)
 5. ใครเข้าเครื่อง `192.168.200.1` ได้บ้าง (มีข้อมูลทั้งโรงงาน + รหัสผ่านผู้ใช้แบบเข้ารหัส)
+
+## 13. 🪤 กับดักที่เจอตอนขึ้นระบบจริงบน INET (08–09/12/2026)
+
+| อาการบนจอ | ต้นเหตุ | แก้ที่ |
+|---|---|---|
+| login ได้แต่ค้างหน้า loading · 403/401 `42501 permission denied for table profiles` | สำเนาฐานไม่พา GRANT ของ anon/authenticated มา | Job `esm-db-grants` (`inet/stack/plainpg/04_grants_*.sql`) — **รันซ้ำทุกครั้งที่ copy ฐานใหม่** |
+| แถบแดง "เชื่อมต่อฐานข้อมูลไม่ได้" เป็นพักๆ · log PostgREST `Failed listening … pgrst channel` ทุก ~30 วิ | HAProxy/PgBouncer ตัด connection ว่าง + LISTEN ใช้ไม่ได้ | env `PGRST_DB_CHANNEL_ENABLED=false` + `PGRST_DB_POOL_MAX_IDLETIME=10` (แก้ schema แล้วต้อง restart esm-rest เอง) |
+| `Failed to fetch` ที่คำขอ URL ยาว (`.in(ids)`) | URL เกิน `large_client_header_buffers` 8k ⇒ 414 ไม่มีหัว CORS | `large_client_header_buffers 4 64k` ใน `inet/stack/gateway/nginx.conf` |
+| **502 Bad Gateway** ที่คำขอ URL ~4 KB ขึ้นไป (ทั้งที่แบ่งชุดแล้ว) | PostgREST ตอบหัว `Content-Location` = URL ทั้งเส้น ⇒ หัวคำตอบเกิน `proxy_buffer_size` 4k | `proxy_buffer_size 64k` (ระดับ http ใน nginx.conf) |
+| CORS บล็อก `x-retry-count` ตอน supabase-js ยิงซ้ำ | หัวนี้ไม่อยู่ใน Allow-Headers ของประตู DR | เติมใน `add_header Access-Control-Allow-Headers` |
+| build ค้าง **New** · Events `exceeded quota` | BuildConfig ไม่ตั้ง resources = ได้ค่าเริ่ม 500m/1Gi เกินโควต้า project | ตั้ง `spec.resources.requests` ต่ำใน BuildConfig (`esm-stack.yaml`) · แก้ใน console = แก้บรรทัด `resources: {}` เดิม ห้ามเพิ่มซ้ำ |
+| esm-rest ต่อ 5002 แล้วพัง | PostgREST ต้องผ่าน PgBouncer (5000) · 5002 = ต่อ primary ตรง ใช้กับ auth/storage/realtime เท่านั้น | `DB_PORT` vs `DB_PORT_DIRECT` ใน ConfigMap `esm-stack-config` |
+| (ไม่มีอาการบนจอ — **รั่วเงียบ**) ทดสอบบน INET แล้ว push/แจ้งเตือนเด้งถึงคนใช้ระบบจริง | ฟังก์ชัน 7 ตัวในฐาน Main (`fn_notify_push` · `four_m_wf_notify` · `fn_*_scan` ฯลฯ) ฝัง URL `https://<project>.supabase.co/functions/v1/…` แล้วยิงด้วย pg_net | Job `esm-db-cut-cloud` (`inet/stack/plainpg/06_cut_cloud_http.sql`) เปลี่ยน host เป็น `127.0.0.1:9` — **รันทุกครั้งที่ copy ฐานใหม่** · 🔴 ตอนย้ายจริงต้องชี้ URL ไปบริการบน INET แทน (ไม่งั้นแจ้งเตือนเงียบทั้งระบบ) · รันแล้ว 09/12 = Main 7 ตัว / DR 0 |

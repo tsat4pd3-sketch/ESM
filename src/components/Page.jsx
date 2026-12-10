@@ -1,4 +1,4 @@
-import { createContext } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 /* ══ 📐 Page — กรอบหน้ามาตรฐาน (2026-09-24 · UI-STANDARD.md §1) ═══════════════════════
    เดิมแต่ละหน้าตั้ง padding/maxWidth เอง ได้ระยะขอบ 20+ แบบ · ความกว้างสูงสุด 12 ค่า
@@ -23,6 +23,63 @@ export function Hub({ children }) {
   return <HubContext.Provider value>{children}</HubContext.Provider>;
 }
 
+/* ══ 🧰 usePageTools — แผงลูกส่งปุ่มขึ้น Tool Bar ขวาบนของหน้า (2026-12-09 · คำสั่ง user
+   *"หน้ากิจกรรม มันมี Std Tool ทำไมไม่ขยายผลมา แผน-สโตร์ และไล่ขยายหน้าอื่นๆของฟังก์ชั่นนี้"*)
+   เดิมทางเดียวคือหน้าแม่ส่ง `onTools` ลงไปทีละชั้น (StockTab 09/12) ⇒ แผงที่ฝังลึก (Monitoring/SAP/คิว) ไม่มีทางส่ง
+   ⇒ `<Page>` ชั้นนอกสุดถือทะเบียนปุ่ม · `PageHeader` ที่วาด Tool Bar (หัวเพจเดี่ยวแบบกะทัดรัด) ประกาศตัวเป็น "เจ้าบ้าน"
+     แล้วต่อปุ่มของแผงลูกท้ายปุ่มของหน้า (คีย์ซ้ำ = ของหน้าชนะ)
+   · `const hosted = usePageTools([{ key:'import', label, onClick }, …])` — คืน `true` เมื่อหน้ามี Tool Bar จริง
+     ⇒ แผงลูก**ซ่อนปุ่ม/ช่องค้นหาในเนื้อหน้า**เฉพาะตอน hosted (ช่องค้นหาใช้ `<SearchInput toToolBar={hosted}>` = ช่องซ่อน
+       `data-tool-search` ที่ปุ่ม 🔍 ขวาบนพิมพ์ลง) · ไม่ hosted (ฝังในหน้าอื่น/hub/มือถือนอกหมวด) = หน้าตาเดิมเป๊ะ
+   · Page ซ้อน Page ใช้ทะเบียนของชั้นนอกสุด (หน้าฝัง = ปุ่มขึ้นหัวเพจจริงของหน้า)
+   · ปุ่มถอดเองตอนแผงลูก unmount (เปลี่ยนแท็บ) · คลิกเรียก onClick ล่าสุดเสมอ (ไม่ค้าง closure เก่า) */
+export const PageToolsContext = createContext(null);
+
+export function usePageTools(tools) {
+  const ctx = useContext(PageToolsContext);
+  const id = useId();
+  const ref = useRef(tools);
+  ref.current = tools;
+  const sig = (tools || []).filter(Boolean).map(t => [t.key, t.label, t.glyph || '', t.disabled ? 1 : 0, t.why || '', typeof t.active === 'boolean' ? String(t.active) : ''].join('\u0001')).join('\u0002');
+  const setTools = ctx?.setTools;
+  const dropTools = ctx?.dropTools;
+  useEffect(() => {
+    if (!setTools) return;
+    setTools(id, (ref.current || []).filter(Boolean).map(t => ({ ...t, onClick: (e) => (ref.current || []).find(x => x && x.key === t.key)?.onClick?.(e) })));
+  }, [setTools, id, sig]);
+  useEffect(() => () => dropTools?.(id), [dropTools, id]);
+  return !!ctx?.hosted;
+}
+
+/** ถาม "หัวเพจมีปุ่ม 🔍 ขวาบนไหม" — ใช้ตัดสินซ่อนช่องค้นหาในหน้า (`<SearchInput toToolBar>`)
+ *  🔴 คนละคำถามกับ `usePageTools` (มี Tool Bar) — หัวเพจที่มี `filters=` มี Tool Bar แต่ไม่มี 🔍 ⇒ ซ่อนช่อง = ค้นไม่ได้เลย */
+export const useToolBarHosted = () => !!useContext(PageToolsContext)?.searchHosted;
+
+function usePageToolsHost() {
+  const [reg, setReg] = useState({});
+  const [hosts, setHosts] = useState(0);
+  const [searchHosts, setSearchHosts] = useState(0);
+  const setTools = useCallback((id, list) => setReg(r => ({ ...r, [id]: list })), []);
+  const dropTools = useCallback((id) => setReg(r => { if (!(id in r)) return r; const n = { ...r }; delete n[id]; return n; }), []);
+  const addHost = useCallback(() => { setHosts(n => n + 1); return () => setHosts(n => Math.max(0, n - 1)); }, []);
+  const addSearchHost = useCallback(() => { setSearchHosts(n => n + 1); return () => setSearchHosts(n => Math.max(0, n - 1)); }, []);
+  /* 🗂️ 09/12 แท็บชั้นแรกของหน้าขึ้นแถวเดียวกับ Tool Bar (คำสั่ง user "ตามแนะนำ" · UI §6.8.1) — หัวเพจใน hub ที่ส่ง `liftTabs`
+     ฝากแท็บไว้ที่นี่ · หัวเพจเดี่ยวที่ไม่มีแถบแท็บของตัวเอง (`addTabHost`) วาดให้ในแถว 2 · ช่องเดียว: ตัวแรกที่ฝากได้ไป ตัวอื่นวาดที่เดิม */
+  /* 🔍 09/12 (user "ย้ายไปค้นหาที่แว่นขยายเหมือนกันหมด และตัดช่องค้นหาออก") — `<SearchInput>` ทุกตัวลงทะเบียนที่นี่ · ตัวแรก = เจ้าของปุ่ม 🔍
+     (ซ่อนตัวเองแล้วให้ 🔍 พิมพ์ลง) · ตัวถัดไปในแท็บเดียวกันยังวาดในหน้า (🔍 พิมพ์ได้ช่องเดียว — ซ่อนหมด = ช่องที่ 2 ค้นไม่ได้) */
+  const [searchBoxes, setSearchBoxes] = useState([]);
+  const addSearchBox = useCallback((id) => { setSearchBoxes(a => (a.includes(id) ? a : [...a, id])); return () => setSearchBoxes(a => a.filter(x => x !== id)); }, []);
+  const [hubTabsReg, setHubTabsReg] = useState({});
+  const [tabHosts, setTabHosts] = useState(0);
+  const setHubTabs = useCallback((id, v) => setHubTabsReg(r => ({ ...r, [id]: v })), []);
+  const dropHubTabs = useCallback((id) => setHubTabsReg(r => { if (!(id in r)) return r; const n = { ...r }; delete n[id]; return n; }), []);
+  const addTabHost = useCallback(() => { setTabHosts(n => n + 1); return () => setTabHosts(n => Math.max(0, n - 1)); }, []);
+  const hubTabs = useMemo(() => { const k = Object.keys(hubTabsReg)[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
+  return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0,
+    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null }),
+    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts, addSearchBox, searchBoxes]);
+}
+
 const WIDTHS = { wide: '', form: ' page-form', narrow: ' page-narrow', full: ' page-full' };
 
 /* `top="flush"` (27/11 · มาตรฐานหน้ากิจกรรม · คำสั่ง user "Header ขยับขึ้นตรงแถวค้นหา Main bar เพื่อเพิ่มพื้นที่")
@@ -31,9 +88,12 @@ export default function Page({ width = 'wide', top, className = '', style, child
   /* หน้าที่ตั้ง `gap` ที่ราก (flex column) ⇒ ระยะใต้ PageHeader = marginBottom 12 + gap = ซ้อน 2 ชั้น
      แถบกรองลงมาต่ำกว่าหน้าอื่น 12–15px (stdsweep 24/09) ⇒ ให้ gap เป็นตัวเว้นระยะตัวเดียว */
   const st = style && style.gap != null ? { '--ph-mb': '0px', ...style } : style;
-  return (
+  const parentTools = useContext(PageToolsContext);
+  const toolsHost = usePageToolsHost();
+  const box = (
     <div className={`page-content${WIDTHS[width] ?? ''}${top === 'flush' ? ' page-flush-top' : ''}${className ? ` ${className}` : ''}`} style={st}>
       {children}
     </div>
   );
+  return parentTools ? box : <PageToolsContext.Provider value={toolsHost}>{box}</PageToolsContext.Provider>;
 }

@@ -10,6 +10,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { proposeRoutingFromPfc, resolveMatForSet, toRoutingRows } from '../utils/peRouting';
 import LineSelect from './LineSelect';
 
@@ -101,11 +102,19 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
   };
 
   return (
-    <div className="overlay"><div className="modal" style={{ width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{tr('เสนอ routing เข้า VSM —')} {set.part_no}</h3>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-      </div>
+    <Modal
+      title={<>{tr('เสนอ routing เข้า VSM —')} {set.part_no}</>}
+      onClose={onClose}
+      busy={saving}
+      width={860}
+      footer={products != null && !done && matNo ? <>
+          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
+          <button onClick={confirm} disabled={saving || !included}
+            style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 800, cursor: 'pointer', opacity: (saving || !included) ? 0.5 : 1 }}>
+            {saving ? tr("⏳ กำลังบันทึก…") : `✅ ${tr("ยืนยันบันทึก")} ${included} ${tr("ขั้น")}`}
+          </button>
+      </> : undefined}
+    >
       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.6 }}>
         {tr("ระบบแปลงรายการ OP ของ PFC เป็นร่างลำดับกระบวนการ (ตาราง")} <b>part_routings</b> {tr("ที่ใบ VSM ใช้")}) —
         <b style={{ color: 'var(--text)' }}> {tr('ตรวจ/ติ๊กออก/แก้ชื่อ แล้วกดยืนยัน ระบบไม่บันทึกเองอัตโนมัติ')}</b> ·
@@ -120,7 +129,7 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 14 }}>
             {tr("เปิดหน้า VSM เลือกสินค้า")} <b>{matNo}</b> {tr("แล้วกด \"⚡ สร้างร่างจากข้อมูลจริง\" — ผังจะแตกเป็นหลายกล่องตาม routing นี้")}
           </div>
-          <Link to="/vsm" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', padding: '8px 18px', borderRadius: 6, textDecoration: 'none' }}>
+          <Link to="/activity-lean?tab=vsm" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', padding: '8px 18px', borderRadius: 6, textDecoration: 'none' }}>
             🗺️ {tr("ไปหน้า")} VSM
           </Link>
         </div>
@@ -208,14 +217,7 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
           </details>
         )}
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-          <button onClick={confirm} disabled={saving || !included}
-            style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 800, cursor: 'pointer', opacity: (saving || !included) ? 0.5 : 1 }}>
-            {saving ? tr("⏳ กำลังบันทึก…") : `✅ ${tr("ยืนยันบันทึก")} ${included} ${tr("ขั้น")}`}
-          </button>
-        </div>
       </>}
-    </div></div>
+    </Modal>
   );
 }

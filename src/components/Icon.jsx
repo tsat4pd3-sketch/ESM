@@ -17,7 +17,8 @@ import {
   Siren, Hammer, UsersRound, Compass, Toolbox, Gamepad2, Camera, FolderOpen, Shield, ShieldCheck, PenLine, Globe,
   Drama, MessageSquare, BellOff, LogOut, Folder, Menu, QrCode, ClipboardCheck, Star, UserRound, Plug,
   Pin, PanelLeftClose, FlaskConical, UserRoundCheck, Target, ArrowUp, Undo2, Handshake, Upload, Flag, Receipt, Hand, Trash2, Download,
-  BatteryCharging,
+  BatteryCharging, BrickWall, ShoppingCart,
+  TriangleAlert, RadioTower, Pencil, Save, LoaderCircle, Thermometer, CircleHelp, MapPin, Check, EyeOff,
 } from 'lucide-react';
 
 export const ICON_MAP = {
@@ -34,7 +35,11 @@ export const ICON_MAP = {
   '🔋': BatteryCharging, '📘': BookOpen,   // 29/11 กิจกรรม Energy · กลยุทธ์ แผน-สโตร์
   '🎯': Target,   // 25/11 หมวดกิจกรรม (Target import อยู่แล้ว)
   '🗑️': Trash2,
-  '📤': Upload, '📥': Download,   // 27/11 Tool Bar มาตรฐาน: Export / Import   // 25/11 Tool Bar ปุ่มลบ (มือถือแสดงไอคอน)
+  '🧱': BrickWall, '🛒': ShoppingCart, '🧪': FlaskConical,   // 09/12 เมนู Store Raw · Purchase · EDP
+  '📤': Upload, '📥': Download,   // 27/11 Tool Bar มาตรฐาน (ของเดิม — หน้าอื่นยังใช้อยู่)
+  /* 🔼 10/12 (คำสั่ง user) — Tool Bar ใช้ลูกศรมุม "คนใช้": อัพโหลด = ขึ้น · ดาวน์โหลด = ลง
+     เดิม import ส่ง '📥' ซึ่งแมปเป็นไอคอน Download ⇒ หน้างานอ่านว่า "โหลดลงเครื่อง" แล้วหาปุ่มอัพไฟล์ไม่เจอ */
+  '⬆️': Upload, '⬇️': Download,
 };
 const LUCIDE = {
   Recycle, Settings, Zap, CircleCheck, Plane, Plus, Sunrise, Kanban, Award, Landmark, House, Building2, Store, Factory,
@@ -44,6 +49,8 @@ const LUCIDE = {
   Compass, Toolbox, Gamepad2, Camera, FolderOpen, Shield, ShieldCheck, PenLine, Globe, Drama, MessageSquare, BellOff,
   LogOut, Folder, Menu, QrCode, ClipboardCheck, Star, UserRound, Pin, PanelLeftClose,
   FlaskConical, UserRoundCheck, Target, ArrowUp, Undo2, Handshake, Upload, Flag, Receipt, Hand, Trash2, Download,
+  // 10/12 หน้า topic ค่าไฟ (EnergyMqttTopics) — แทน emoji ในเนื้อหา (คำสั่ง user "icon standard ที่ดูทางการ")
+  TriangleAlert, RadioTower, Pencil, Save, LoaderCircle, Thermometer, CircleHelp, MapPin, Check, EyeOff,
 };
 
 // emoji นำหน้าป้าย (ชุดเดียวกับ LEAD_RE ใน utils/i18n.js — รวม variation selector / ZWJ / ช่องว่าง)

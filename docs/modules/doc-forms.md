@@ -142,6 +142,7 @@ migration `20261008_doc_forms_csv_round2_main.sql` (MAIN · **apply แล้ว
 
 **เพิ่ม 05/11:** `xlsx_die_registry` — Excel ทะเบียนแม่พิมพ์ (`/equipment?tab=die` ปุ่ม 📥 · `DieRegistry.jsx` · แถว `src/utils/dieRegistryExport.js`) · migration `20261105b_doc_forms_xlsx_die_registry_main.sql` (MAIN · **apply แล้ว** · `form_code` ว่าง)
 
+**เพิ่ม 10/12:** `lean_standard_work` — ใบงานมาตรฐาน (Standardized Work Combination Table) · ปุ่ม 🖨️ ใน กิจกรรม › Lean › VSM › Standard Work · `src/lib/leanStdWorkPrint.js` · migration `20261210c_doc_forms_lean_standard_work_main.sql` (MAIN · **apply แล้ว** · `form_code` ว่าง · ช่องเซ็น Prepared/Checked/Approved) · 📄 `lean-tools.md`
 **16/11:** `qa_inspection_sheet` ตั้ง FM-QA-112 Rev. 01 (Effective 13/11/2020 · ช่องเซ็น Approved/Checked/Prepared) ตามใบจริง · เพิ่ม `csv_qa_inspection_data` (CSV ผล Inspection Data) — migration `20261116b_doc_forms_qa_inspection_data_main.sql`
 **เพิ่ม 05/11:** `qa_inspection_sheet` — ใบตรวจตามมาตรฐาน QA (ปุ่ม 🖨️ ใน `/qa` แท็บใบตรวจ · `src/lib/qaSheetPrint.js` · แถว `src/utils/qaPrintRows.js`)
 · migration `20261105_doc_forms_qa_inspection_sheet_main.sql` (MAIN · **apply แล้ว**) · `form_code` ว่าง — doc_control ตั้งเลข/ช่องเซ็นที่ `/doc-forms` (fallback ช่องเซ็น: ผู้ตรวจ · ผู้ทบทวน)
@@ -250,3 +251,12 @@ user: *"หน้า QA พวกการตรวจสอบและทุ�
   `event` ต่อเรื่อง · `document` เอกสารควบคุม · `report` รายงาน/ส่งออก · `other` ป้าย/แม่แบบ · `null` = ยังไม่จัด (หน้า Live Benefits โชว์ ห้ามซ่อน)
 - แก้ได้ที่ modal แก้ไขของ `/doc-forms` · seed แรกจัดโดยผู้พัฒนาตามรูปฟอร์มพิมพ์ (migration `20261126_live_benefits_main.sql` · เติมเฉพาะแถวที่ว่าง)
 - **ฟอร์มใหม่ที่ลงทะเบียน ให้ตั้ง `paper_basis` ด้วย** (ไม่ตั้ง = ขึ้น "ยังไม่จัดรอบ" ที่ /live-benefits) · 📄 `live-benefits.md`
+
+## 📑 Excel สรุปผลการตรวจประเมินพื้นที่ 5ส โดยคณะกรรมการ (2026-12-08 · คำสั่ง user · loop smf01)
+
+| doc_key | ไฟล์คืออะไร | ปุ่มอยู่ไหน |
+|---|---|---|
+| `xlsx_5s_committee_summary` | ฟอร์มสรุป % Committee รายพื้นที่ × ครั้งที่ (สำนักงาน/โรงงาน) + ช่องลงนาม 2 ช่องพร้อมรูปลายเซ็น | `/activity-5s` › Dashboard › Tool Bar **Export** |
+
+· วาด `src/lib/fiveSCommitteeExcel.js` (exceljs) · ชื่อเอกสาร/เลขฟอร์ม/โลโก้ อ่านจากทะเบียน (ไม่มีแถว = ค่าในโค้ด) · ชื่อไฟล์ `xlsxDocName()`
+· migration `20261208_doc_forms_xlsx_5s_committee_main.sql` (MAIN · additive · `form_code` ว่าง) · **apply แล้ว 08/12** (ตรวจผล 1 แถว)

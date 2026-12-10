@@ -22,6 +22,7 @@ import { checkWriteRows } from '../utils/dbWrite';
 import SearchSelect from '../components/SearchSelect';
 import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';
 import Page from '../components/Page';
 import { DeleteButton } from '../components/IconButton';
 import { tr, dateLocale } from '../utils/i18n';
@@ -489,7 +490,8 @@ export default function ShiftOrganize() {
             disabled={isSaving}>
             {isSaving ? tr("กำลังบันทึก...") : `${tr("บันทึก")} (${pendingCount} ${tr("รายการ")})`}
           </button>
-        ) : null} />
+        ) : null}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), disabled: pendingCount > 0, why: tr('มีรายการแก้ไขที่ยังไม่บันทึก — บันทึกก่อนรีเฟรช (รีเฟรชจะล้างรายการที่แก้ค้าง)'), onClick: () => { fetchLines(); fetchEmployees(); fetchMergeEvents(); fetchSchedules(); fetchOverrides(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */ />
 
       {/* ⚠️ ไม่มีสิทธิ์แก้ = ต้องบอกให้ชัด ห้ามโชว์ตารางเปล่าๆ แล้วปล่อยให้เดาเอง
           (feedback ทีมงาน 2026-08-20: "กำหนดกะในฐานข้อมูลแล้ว แต่ไม่มีปุ่มสลับกะ"
@@ -918,11 +920,19 @@ export default function ShiftOrganize() {
 
       {/* Merge Event Modal */}
       {showMergeModal && (
-        <div className="overlay">
-          <div className="modal">
-            <h3 style={{ marginTop: 0, marginBottom: 18, fontFamily: 'var(--font-display)', color: 'var(--text)', fontSize: 16 }}>
-              {tr('⚡ สร้างเหตุการณ์ยุบกะ')}
-            </h3>
+        <Modal title={tr('⚡ สร้างเหตุการณ์ยุบกะ')} width={480} onClose={() => setShowMergeModal(false)}
+          footer={<>
+                <button type="button" className="pg-btn sm primary"
+                  onClick={handleAddMergeEvent}
+                  disabled={!(mrgScope === 'section' ? mrgSection : mrgLineId) || !mrgStart || !mrgEnd}
+                  style={{ flex: 2, opacity: !(mrgScope === 'section' ? mrgSection : mrgLineId) ? 0.5 : 1 }}>
+                  {tr('ยืนยันยุบกะ')}
+                </button>
+                <button type="button" className="pg-btn sm" onClick={() => setShowMergeModal(false)}
+                  style={{ flex: 1 }}>
+                  {tr('ยกเลิก')}
+                </button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={labelSt}>{tr('ขอบเขต')}</label>
@@ -997,31 +1007,23 @@ export default function ShiftOrganize() {
                   {tr("จะถูกย้ายเป็น")}{mrgShift === 'day' ? tr("กะเช้า") : tr("กะดึก")} {tr('ตั้งแต่')} {mrgStart} {tr('ถึง')} {mrgEnd}
                 </div>
               )}
-
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <button type="button" className="pg-btn sm primary"
-                  onClick={handleAddMergeEvent}
-                  disabled={!(mrgScope === 'section' ? mrgSection : mrgLineId) || !mrgStart || !mrgEnd}
-                  style={{ flex: 2, opacity: !(mrgScope === 'section' ? mrgSection : mrgLineId) ? 0.5 : 1 }}>
-                  {tr('ยืนยันยุบกะ')}
-                </button>
-                <button type="button" className="pg-btn sm" onClick={() => setShowMergeModal(false)}
-                  style={{ flex: 1 }}>
-                  {tr('ยกเลิก')}
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Override Modal */}
       {showOvrModal && (
-        <div className="overlay">
-          <div className="modal">
-            <h3 style={{ marginTop: 0, marginBottom: 18, fontFamily: 'var(--font-display)', color: 'var(--text)', fontSize: 16 }}>
-              {tr('เพิ่มรายการพิเศษรายบุคคล')}
-            </h3>
+        <Modal title={tr('เพิ่มรายการพิเศษรายบุคคล')} width={480} onClose={() => setShowOvrModal(false)}
+          footer={<>
+                <button type="button" className="pg-btn sm primary" onClick={handleAddOverride} disabled={!ovrEmpId}
+                  style={{ flex: 2 }}>
+                  {tr('บันทึก')}
+                </button>
+                <button type="button" className="pg-btn sm" onClick={() => setShowOvrModal(false)}
+                  style={{ flex: 1 }}>
+                  {tr('ยกเลิก')}
+                </button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={labelSt}>{tr('วันที่')}</label>
@@ -1049,19 +1051,8 @@ export default function ShiftOrganize() {
                 <label style={labelSt}>{tr('เหตุผล (ถ้ามี)')}</label>
                 <input type="text" placeholder={tr('เช่น ขอเปลี่ยนกะ')} value={ovrReason} onChange={e => setOvrReason(e.target.value)} />
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <button type="button" className="pg-btn sm primary" onClick={handleAddOverride} disabled={!ovrEmpId}
-                  style={{ flex: 2 }}>
-                  {tr('บันทึก')}
-                </button>
-                <button type="button" className="pg-btn sm" onClick={() => setShowOvrModal(false)}
-                  style={{ flex: 1 }}>
-                  {tr('ยกเลิก')}
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </Page>
   );

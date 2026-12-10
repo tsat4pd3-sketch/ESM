@@ -26,6 +26,7 @@ import { FormModal, Table5s } from './setting';
 import useStrategySetting from '../../utils/useStrategySetting';
 import usePlanSetting from '../../utils/usePlanSetting';
 import useEdit5s from './useEdit5s';
+import { exportCommitteeSummary } from './committeeExport';
 import useIssues5s, { useIssueRights } from './issues5s';
 import useStd5s from './std5s';
 import useTraining5s from './training5s';
@@ -226,8 +227,23 @@ export default function Activity5s() {
   const std = useStd5s({ active: stdSec, year, yearPick, areas, rights: rights5, seeReporter: canSeeded('act_5s', 'reporter_view', role), tick, q, onLoaded: stdSec ? doneRefresh : undefined });
   const trn = useTraining5s({ active: trainSec, rights: rights5, canEdit, tick, q, onLoaded: trainSec ? doneRefresh : undefined });
   const editHook = issueSec ? iss : stdSec ? std : trainSec ? trn : auditKind ? ed : null;
-  const tools = editHook ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...editHook.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
+  /* 📑 08/12 Export ฟอร์ม "สรุปผลการตรวจประเมินพื้นที่ 5ส โดยคณะกรรมการ" (Excel + ลายเซ็น) — ปุ่ม Export มาตรฐานของ Dashboard */
+  const [exporting, setExporting] = useState(false);
+  const exportCommittee = async () => {
+    setExporting(true);
+    try {
+      const r = await exportCommitteeSummary(year);
+      if (r.notes.length) toast.info(`${tr('ออกไฟล์แล้ว — มีหมายเหตุท้ายไฟล์')}: ${r.notes.join(' · ')}`);
+      else toast.success(tr('ออกไฟล์สรุปผลคณะกรรมการแล้ว'));
+    } catch (e) {
+      toast.error(`${tr('ออกไฟล์ไม่สำเร็จ')}: ${e?.message || e}`);
+    } finally { setExporting(false); }
+  };
+  const exportTool = tab === 'dashboard'
+    ? [{ key: 'export', label: 'Export สรุปผลคณะกรรมการ (Excel)', onClick: exportCommittee, disabled: exporting, why: 'กำลังออกไฟล์…' }] : [];
+  const tools = editHook ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...editHook.tools] : taskSec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }, ...exportTool, ...plan.tools] : strategySec ? [{ key: 'refresh', label: 'รีเฟรช', onClick: st.reload }, ...st.tools] : [
     { key: 'refresh', label: 'รีเฟรช', onClick: refresh },
+    ...exportTool,
     /* ปุ่มจาง = บอกเหตุผลที่ title เสมอ (28/11: user กดแล้วไม่รู้ว่าทำไมแก้ไม่ได้ — ที่จริงคือไม่มีสิทธิ์) */
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !(tableSec && secEdit), why: !tableSec ? 'ส่วนนี้ไม่มีตารางให้เพิ่ม' : noRight },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(tableSec && rowEdit(current)), why: !current ? 'คลิกเลือกแถวในตารางก่อน' : noRight },

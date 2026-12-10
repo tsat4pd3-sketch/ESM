@@ -12,6 +12,7 @@ import { invalidateTable } from '../utils/masterInvalidate';
 import { toast } from '../components/Toast';
 import { loadProcessTypes, procColor, procDisplay, activeProcessTypes } from '../utils/processTypes';
 import ImageCropModal from '../components/ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { can, canDelete as canDeleteUtil } from '../utils/permissions';
 import RoutingPanel from '../components/RoutingPanel';
 import useTabParam from '../utils/useTabParam';
@@ -1462,7 +1463,7 @@ export default function ProductMaster() {
                 </div>
               </Field>
               {cropFile && (
-                <ImageCropModal file={cropFile} aspect={1} shape="rect" outputSize={480}
+                <ImageCropModal file={cropFile} {...cropStd('item')}
                   title={tr('จัดตำแหน่งรูป Product ให้ตรงกรอบ')}
                   onCancel={() => setCropFile(null)}
                   onConfirm={f => { setImageFile(f); setCropFile(null); }} />
@@ -1557,6 +1558,8 @@ export default function ProductMaster() {
           fields={[
             { key: 'name', label: tr("ชื่อลูกค้า (สะกดหลัก)"), required: true },
             { key: 'aliases', label: tr("สะกดอื่นที่เคยใช้"), type: 'tags', placeholder: tr("คั่นด้วย , เช่น FVL, F.V.L.") },
+            /* 🏷️ 09/12 กลุ่มลูกค้า = หน่วยของ Sale & Marketing (utils/customerGroups.js) · ว่าง = ไม่เข้ากลุ่ม (เช่น ชื่อพาร์ทที่หลุดเข้ามา) */
+            { key: 'customer_group', label: tr("กลุ่มลูกค้า (Sale & Marketing)"), placeholder: tr("เช่น FORD · GWM · ในเครือ TSG") },
             { key: 'note', label: tr("หมายเหตุ") },
           ]} />
       )}

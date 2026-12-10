@@ -8,7 +8,7 @@ import { inflowDestOf } from '../utils/partRefStock';   // 19/11 คลังท
 import { FRAME_START, frameMin, breaksToFrame } from '../utils/timeFrame';
 import { mergeById } from '../utils/mergeRows';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
@@ -17,7 +17,7 @@ import { buildPnIndex, pickStockMat, stockLookupKeys, matIssueText } from '../ut
 import CustomerSelect from '../components/CustomerSelect';
 import ProductSelect from '../components/ProductSelect';
 import useProducts from '../utils/useProducts';
-import { ImportButton } from '../components/ImportKit';
+import { ImportButton, importTool } from '../components/ImportKit';
 const PullSignalUpload = lazy(() => import('../components/PullSignalUpload'));   // 📥 อัพโหลด e-SMART (ตัวอ่าน xlsx โหลดตอนเปิดเท่านั้น)
 const OrderIntakeLog = lazy(() => import('../components/OrderIntakeLog'));       // 📜 ประวัติ order เข้าระบบ (3 ทางเข้า)
 const PullRoundsPanel = lazy(() => import('../components/PullRoundsPanel'));
@@ -310,6 +310,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     } else { setFgStock({}); setMatMap({}); }
   }, [day]);
   useEffect(() => { load(); }, [load, refreshKey]);
+  /* 🧰 09/12 Tool Bar ขวาบน (หมวดจัดส่ง · UI §6.8.1): 🔄 รีเฟรช + 📥 e-SMART ขึ้นหัวเพจ · "เพิ่ม order ด่วน" = ปุ่มคำสั่งหลัก คงไว้ในแถบ */
+  const toolsHosted = usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }, canAdd && importTool('esmart', () => setShowPull(true))]);
 
   const shiftDay = (n) => {
     const d = new Date(`${day}T12:00:00`);
@@ -672,7 +674,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
             {tr('ค้างส่งจากวันก่อน')} {pastDueReal.length} {tr('ใบ — กดดู')}
           </button>
         )}
-        {canAdd && (
+        {canAdd && !toolsHosted && (
           /* 📥 e-SMART = ยอดยืนยันสุดท้ายก่อนส่งจากลูกค้า (ดู PullSignalUpload.jsx) — วางคู่ "เพิ่ม order ด่วน"
              เพราะเป็นทางเข้าของ order เหมือนกัน ต่างกันแค่ "คนคีย์" กับ "ลูกค้ายืนยันมาเป็นไฟล์" */
           <ImportButton k="esmart" onClick={() => setShowPull(true)} tone="quiet"
@@ -682,7 +684,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
         {canAdd && (
           <button onClick={() => { setAddForm({ ...emptyAdd, due_date: day >= workDateStr() ? day : workDateStr() }); setShowAdd(true); }}
             title={tr('ลูกค้าสั่งเพิ่มนอกไฟล์ EDI (สั่งด่วน/โทรสั่ง) — คีย์เข้าระบบได้ทันที ไม่ต้องรออัพโหลด 862')}
-            style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0 }}>
+            style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0, ...(toolsHosted ? { marginLeft: 'auto' } : null) }}>
             {tr("เพิ่ม order ด่วน")}
           </button>
         )}
@@ -1308,6 +1310,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
     setDraft({});
   }, []);
   useEffect(() => { load(); }, [load]);
+  usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]);   // 🧰 09/12 🔄 ขวาบน
 
   const save = async (code) => {
     const d = draft[code];

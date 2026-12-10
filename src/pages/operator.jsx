@@ -15,6 +15,7 @@ import { loadLinesRes, loadProductionLines } from '../utils/useProductionLines';
 import resizeImg from '../utils/resizeImage';
 import { fmtDateMedium } from '../utils/dateFormat';
 import ImageCropModal from '../components/ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { can, isActionSeeded, canDelete as canDeleteUtil, hasPermission } from '../utils/permissions';
 import { canWriteUnit, writeBlockText } from '../utils/writeScope';   // 🔐 ชั้นที่ 3 — ทะเบียนนิยามสกิลเป็นของส่วนงาน (20/10)
 import {
@@ -1093,6 +1094,7 @@ export default function Operator() {
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
         }))}
         tab={TAB_KEYS[tab]} onTab={(k) => setTab(TAB_KEYS.indexOf(k))}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => { fetchEmployees(); fetchLevelUpRequests(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         actions={(scopeSecs.length > 0 || (isLeader && myLineName)) ? (<>
         {scopeSecs.length > 0 && (
           <div style={{
@@ -1224,7 +1226,7 @@ export default function Operator() {
             </>); })()}
             {/* 🔎 ค้นชื่อ/รหัส — feedback หน้างาน 23/09: "พนักงานหลักร้อย เลื่อนหาแย่เลย"
                 ใช้ normSearch ของกลาง ⇒ ทนช่องว่างซ้อน/ขีด และการสะกดไทย (ธ/ธ์ · สระ/วรรณยุกต์) */}
-            <SearchInput value={empSearch} onChange={setEmpSearch} fields={tr("ชื่อ / รหัส / ตำแหน่ง")} />
+            <SearchInput value={empSearch} onChange={setEmpSearch} fields={tr("ชื่อ / รหัส / ตำแหน่ง")} toToolBar="auto" />
             <span className="spacer" />
             {empSearch && (
               <span className="filter-count" style={{ color: displayed.length ? 'var(--accent)' : 'var(--amber)', fontWeight: 700, whiteSpace: 'normal' }}>
@@ -2469,7 +2471,7 @@ export default function Operator() {
                 )}
               </div>
               {empCropFile && (
-                <ImageCropModal file={empCropFile} aspect={1} shape="circle" outputSize={480}
+                <ImageCropModal file={empCropFile} {...cropStd('person')}
                   title={tr('จัดตำแหน่งรูปพนักงานให้ตรงกรอบ')} allowGif={false} webp
                   onCancel={() => setEmpCropFile(null)}
                   onConfirm={f => { setEditingEmp(prev => ({ ...prev, newPhoto: f })); setEmpCropFile(null); }} />

@@ -21,6 +21,10 @@ import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import InfoMore from '../components/InfoMore';   // ⓘ พับคำอธิบายยาว (UI §6.10)
 import useTabParam from '../utils/useTabParam';
+import { useStorageLocationsState } from '../utils/useStorageLocations';
+import { productionAreas, linesInArea, areaLabel } from '../utils/planAreas';   // 🏭 หน่วย = พื้นที่ผลิต P4xx (09/12)
+import { useNavSubItems, useDetailBarShown } from '../utils/navSubItems';
+import StorageLocSelect from '../components/StorageLocSelect';
 
 /* ══ 🧱 แถบ "ที่มาของตัวเลข" — ชิปสั้นๆ แทนย่อหน้า (2026-11-18 · user: "text เยอะมาก") ══════════
    หน้านี้สะสมย่อหน้าอธิบายจากกฎ "ข้อมูลไม่พอ/มีเงื่อนไข ต้องเขียนบนจอ" ทีละรอบ จนกลายเป็น
@@ -161,7 +165,26 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
     const scoped = scopeSecs.length ? base.filter(s => inSectionScope(scopeSecs, s)) : base;
     return sortLike(scoped, orgSections);   // ลำดับตามผัง · ค่านอกผังต่อท้าย (listOrder.js)
   }, [scopedLines, orgSections, scopeSecs]);
-  const viewLines = useMemo(() => (secFilter ? scopedLines.filter(l => l.section === secFilter) : scopedLines), [scopedLines, secFilter]);
+  /* 🏭 09/12 (ผัง Std Inbound ของ user "Planning: ตามพื้นที่ผลิต") — หน่วย = พื้นที่ผลิต P4xx จากทะเบียนรหัสคลัง (`?area=`)
+     กรองที่ `viewLines` จุดเดียว ⇒ แท็บกำลังการผลิต + แผนสั่งงาน(ล็อต) ตามกันหมด · Forecast/Kanban/Monitoring/ตั้งค่า = ระดับแผนก (user เคาะ)
+     พื้นที่ที่ยังไม่ผูกไลน์ไม่เป็นหน่วย · เลือกมาทาง URL = เขียนบนจอ (ไม่ถอยไป "ทุกไลน์" เงียบๆ) */
+  const slocState = useStorageLocationsState();
+  const areas = useMemo(() => productionAreas(slocState.rows), [slocState.rows]);
+  const areaParam = sp.get('area') || '';
+  const area = useMemo(() => areas.find(a => a.code === areaParam) || null, [areas, areaParam]);
+  const areaUnknown = !!areaParam && !area && !slocState.loading;
+  const setArea = useCallback((code) => {
+    const next = new URLSearchParams(sp);
+    if (code) next.set('area', code); else next.delete('area');
+    setSp(next, { replace: true });
+  }, [sp, setSp]);
+  const areaNav = useMemo(() => (areas.length ? areas.map(a => ({ key: a.code, label: areaLabel(a) })) : null), [areas]);
+  useNavSubItems('/production-plan', ['plan', 'lots'].includes(tab) ? tab : '_none', 'area', ['plan', 'lots'].includes(tab) ? areaNav : null);
+  const areaInBar = useDetailBarShown('/production-plan', tab);   // 🧹 09/12 แถบพื้นที่บนหัวเพจวาดอยู่ ⇒ ไม่วาดช่องเลือกพื้นที่ซ้ำ
+  const viewLines = useMemo(() => {
+    const base = secFilter ? scopedLines.filter(l => l.section === secFilter) : scopedLines;
+    return areaUnknown ? [] : linesInArea(area, base);
+  }, [scopedLines, secFilter, area, areaUnknown]);
   const lineNameSet = useMemo(() => new Set(viewLines.map(l => l.name)), [viewLines]);
   // ทะเบียนไลน์ทั้งหมด (ไม่กรอง scope) — ใช้แยก "หลุดตัวกรอง" ออกจาก "ไลน์ไม่มีในทะเบียน"
   const allLineNameSet = useMemo(() => new Set(allLines.map(l => l.name)), [allLines]);
@@ -681,6 +704,16 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
       <FilterBar style={{ marginBottom: 0 }}>
         {sectionOpts.length > 1 && (
           <SectionScopeSelect lines={scopedLines} value={secFilter} onChange={s => setSecFilter(s)} only={sectionOpts} />
+        )}
+        {(areas.length > 0 || areaParam) && !areaInBar && (
+          <StorageLocSelect kinds={['production']} allowFree={false} value={areaParam}
+            onChange={(v) => setArea(v?.code || '')} placeholder={tr('ทุกพื้นที่ผลิต')} style={{ minWidth: 200 }} />
+        )}
+        {areaUnknown && (
+          <span style={{ fontSize: 12, color: 'var(--amber)' }}>
+            ⚠ {tr('พื้นที่')} {areaParam} {tr('ยังไม่ผูกไลน์ (ตั้งที่ Stock Management › ตั้งค่า › พื้นที่ SAP) — ไม่มีไลน์ให้แสดง')}
+            {' '}<button type="button" className="tbtn" onClick={() => setArea('')}>{tr('ดูทุกพื้นที่')}</button>
+          </span>
         )}
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
           title={tr('ระเบิด BOM ของพาร์ทที่ลูกค้าสั่ง เพื่อให้ไลน์ที่ทำพาร์ทลูกเห็นงานของตัวเองในแผนด้วย')}>

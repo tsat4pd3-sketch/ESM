@@ -64,3 +64,23 @@ test('pointsOfKind เรียงธรรมชาติ · fmtSensor', () => 
   assert.deepEqual(pointsOfKind(rows, 'temp'), ['MD2', 'MD10']);
   assert.equal(fmtSensor(null), '—'); assert.equal(fmtSensor(42.38), '42.4'); assert.equal(fmtSensor(1.2345), '1.23');
 });
+
+test('lines: จุดที่ส่งคนละนาทีได้เส้นของตัวเองไม่ขาด · เงียบเกิน SENSOR_GAP_MIN = แทรก null ตัดเส้น', () => {
+  const rows = [R('MD1', 40, 38), R('MD1', 33, 39), R('MD1', 5, 40), R('MD2', 38, 41), R('MD2', 31, 42)];
+  const s = sensorSeries({ type: 'sensor_trend', kind: 'temp', win: '1h' }, { minuteRows: rows, nowMs: NOW });
+  const md1 = s.lines.find(l => l.point === 'MD1').data, md2 = s.lines.find(l => l.point === 'MD2').data;
+  assert.deepEqual(md2.map(d => d.v), [41, 42]);                 // ไม่มี null คั่นจากนาทีของจุดอื่น
+  assert.deepEqual(md1.map(d => d.v), [38, 39, null, 40]);       // 33→5 นาที = ช่องว่าง 28 นาที > 15 ⇒ ตัดเส้น
+});
+
+test('sensorLevel: ไม่ตั้งเกณฑ์ = null (ไม่ตัดสิน) · เกินแดง/เตือนเหลือง/ต่ำกว่าเกณฑ์ล่าง = แดง', async () => {
+  const { sensorLevel, gaugeMax, hasLimits } = await import('../wfDashSensor.js');
+  assert.equal(sensorLevel(50, {}), null); assert.equal(hasLimits({ warnHi: '' }), false);
+  const c = { warnHi: '45', limHi: 60, limLo: '20' };
+  assert.equal(sensorLevel(40, c), 'ok'); assert.equal(sensorLevel(50, c), 'warn');
+  assert.equal(sensorLevel(61, c), 'alarm'); assert.equal(sensorLevel(10, c), 'alarm');
+  assert.equal(sensorLevel(null, c), null);
+  assert.equal(gaugeMax({ gMax: '100' }, null), 100);
+  assert.equal(gaugeMax({ limHi: 60 }, { max: 42 }), 80);   // 75 → ปัดขึ้น 80
+  assert.equal(gaugeMax({}, null), null);
+});

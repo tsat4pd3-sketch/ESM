@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { checkWriteRows } from '../../utils/dbWrite';
 import { stamp } from '../activity5s/sections';
@@ -99,9 +100,11 @@ export default function ReviewModal({ k, stage = 'eval', onClose, onSaved }) {
   };
 
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 900px)', maxWidth: 900, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 10, fontSize: 17, color: 'var(--text)' }}>{isCheck ? `🔎 ${tr('ตรวจ Kaizen (หัวหน้างาน)')}` : `✅ ${tr('ประเมิน Kaizen (ผจก.ต้นสังกัด)')}`}</h3>
+    <Modal title={isCheck ? `🔎 ${tr('ตรวจ Kaizen (หัวหน้างาน)')}` : `✅ ${tr('ประเมิน Kaizen (ผจก.ต้นสังกัด)')}`} width={900} busy={busy} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn" onClick={save} disabled={busy || !rv.decision} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(isCheck ? 'บันทึกผลตรวจ' : 'บันทึกผลประเมิน')}</button>
+      </>}>
         <KaizenSheet k={k} urls={urls} />
         <div style={{ borderTop: '1px solid var(--border)', marginTop: 14, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
@@ -197,11 +200,6 @@ export default function ReviewModal({ k, stage = 'eval', onClose, onSaved }) {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy || !rv.decision} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(isCheck ? 'บันทึกผลตรวจ' : 'บันทึกผลประเมิน')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

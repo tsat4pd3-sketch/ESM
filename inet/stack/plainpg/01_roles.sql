@@ -121,8 +121,10 @@ alter default privileges for role supabase_storage_admin in schema storage
 alter default privileges for role supabase_storage_admin in schema storage
   grant all on sequences to anon, authenticated, service_role;
 
--- realtime: ที่เก็บค่าของตัว realtime เอง (schema `realtime` ของมันสร้างเองตอนเปิดครั้งแรก)
+-- realtime: ที่เก็บค่าของตัว realtime เอง + schema `realtime` (realtime สร้างแค่ตาราง ไม่สร้าง schema · 09/12 · 07_realtime_schema.sql)
 create schema if not exists _realtime authorization supabase_admin;
+create schema if not exists realtime authorization supabase_admin;
+grant usage on schema realtime to anon, authenticated, service_role;
 
 -- ชื่อฐานนี้ (ไว้เช็คใน log ว่ารันครบ 2 ฐาน)
 select current_database() as "ตั้งเสร็จที่ฐาน", now();

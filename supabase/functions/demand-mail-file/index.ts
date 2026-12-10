@@ -13,7 +13,8 @@
    🔴 ฟังก์ชันนี้ไม่แกะไฟล์ — ตัวอ่าน 830/862 มีที่เดียวคือ PlannerSales.jsx */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co';
+// INET ตั้ง MAIN_URL (gateway ของ Main ในคลัสเตอร์) · Supabase เดิมไม่มีตัวแปรนี้ = ค่าเดิมเป๊ะ
+const MAIN_URL = Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',

@@ -13,7 +13,9 @@ test('กิจกรรมทุกตัวอยู่ใน NAV_ITEMS หม
   for (const a of ACTIVITIES) {
     assert.match(app, new RegExp(`to: '${a.path}'[^\\n]*group: '${ACTIVITY_GROUP}'`), `${a.path} ไม่อยู่ใน NAV_ITEMS หมวด ${ACTIVITY_GROUP}`);
     assert.ok(perm.includes(`'page:${a.path}'`), `${a.path} ไม่มีแถวใน PAGE_GROUPS (/permissions)`);
-    assert.deepEqual(NAV_SUB_TABS[a.path]?.tabs.map(t => t.key), ACTIVITY_TABS.map(t => t.key), `${a.path} ข้อย่อยไม่ครบ`);
+    // Lean (10/12) = 3 ส่วนเดิม + เมนูย่อย VSM ต่อท้าย (`LEAN_TABS`)
+    const want = [...ACTIVITY_TABS.map(t => t.key), ...(a.key === 'lean' ? ['vsm'] : [])];
+    assert.deepEqual(NAV_SUB_TABS[a.path]?.tabs.map(t => t.key), want, `${a.path} ข้อย่อยไม่ครบ`);
   }
   assert.deepEqual(ACTIVITY_TABS.map(t => t.label), ['Dashboard', 'Edit Data', 'Setting']);
 });

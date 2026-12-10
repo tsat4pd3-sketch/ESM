@@ -98,7 +98,8 @@ test('alsoIn ต้องเป็นชื่อหมวดจริง แล
   // จับคู่ (group, alsoIn) ที่อยู่ในรายการเดียวกัน — alsoIn เขียนต่อท้าย group เสมอ
   const re = new RegExp(String.raw`group:\s*(` + GROUP_TOKEN + String.raw`)\s*,\s*alsoIn:\s*(` + GROUP_TOKEN + ')', 'g');
   const pairs = [...m[1].matchAll(re)];
-  assert.ok(pairs.length >= 2, `เจอคู่ group+alsoIn แค่ ${pairs.length} รายการ — regex อ่านไม่ออกแล้วหรือเปล่า (เคยตรวจข้ามเงียบมาแล้ว)`);
+  /* 09/12 เหลือ alsoIn ตัวเดียว (/production-plan · /store-monitor ถอดตามผัง Std Inbound) ⇒ เกณฑ์ ≥ 1 — ด่าน alsoIn-allowlist ล็อกชุดจริงไว้แล้ว */
+  assert.ok(pairs.length >= 1, `เจอคู่ group+alsoIn แค่ ${pairs.length} รายการ — regex อ่านไม่ออกแล้วหรือเปล่า (เคยตรวจข้ามเงียบมาแล้ว)`);
   for (const mm of pairs) {
     const grp = resolveGroup(mm[1]), also = resolveGroup(mm[2]);
     assert.ok(order.has(also), `alsoIn "${also}" ไม่อยู่ใน NAV_GROUP_ORDER — เมนูจะไม่โผล่ในหมวดนั้น`);

@@ -6,6 +6,7 @@ import {
   QA_POLICIES, QA_POLICY_DB_VALUES, qaPolicyOf, qaPolicyValueForDb, qaPolicyMeta,
   notifiesQa, requiresQaRelease, countQaPolicyUnset,
 } from '../dtQaPolicy.js';
+import { qaTypeChangeNeedsReason, QA_TYPE_CHANGE_EVENT } from '../dtQaPolicy.js';
 
 test('อ่านนโยบายจากแถวทะเบียน — 3 ค่าในฐาน + null', () => {
   assert.equal(qaPolicyOf({ qa_policy: 'none' }), 'none');
@@ -150,4 +151,22 @@ test('เฟส 4 — แจ้งซ้ำทุก 30 นาที สูง�
   // edge ต้องใช้ค่าชุดเดียวกัน
   const edge = readFileSync(new URL('../../../supabase/functions/downtime-qa-hold-scan/index.ts', import.meta.url), 'utf8');
   assert.match(edge, /EVERY_MIN\s*=\s*30\b/); assert.match(edge, /MAX_RENOTIFY\s*=\s*3\b/);
+});
+
+test('🔒 เปลี่ยนประเภทออกจาก "รอ QA ปล่อย" ต้องมีเหตุผล — ตรงกับ trigger fn_dt_qa_hold (08/12)', () => {
+  const hold = { id: 'h1', qa_policy: 'hold' }, hold2 = { id: 'h2', qa_policy: 'hold' };
+  const none = { id: 'n1', qa_policy: 'none' }, unset = { id: 'u1', qa_policy: null };
+  const row = { downtime_type_id: 'h1', qa_policy_snap: 'hold', qa_release_at: null };
+  assert.equal(qaTypeChangeNeedsReason({ orig: row, newType: none }), true);
+  assert.equal(qaTypeChangeNeedsReason({ orig: row, newType: unset }), true);     // ยังไม่ตั้ง ≠ hold
+  assert.equal(qaTypeChangeNeedsReason({ orig: row, newType: hold2 }), false);    // ยังรอ QA อยู่
+  assert.equal(qaTypeChangeNeedsReason({ orig: row, newType: hold }), false);     // ไม่ได้เปลี่ยน
+  assert.equal(qaTypeChangeNeedsReason({ orig: { ...row, qa_release_at: '2026-12-08T01:00:00Z' }, newType: none }), false);
+  assert.equal(qaTypeChangeNeedsReason({ orig: { ...row, qa_policy_snap: null }, newType: none }), false);   // แถวก่อน 07/12
+  assert.equal(qaTypeChangeNeedsReason({ orig: null, newType: none }), false);
+  assert.equal(QA_TYPE_CHANGE_EVENT, 'downtime_qa_type_change');
+  // migration ฝั่ง DR ต้องมีเงื่อนไขชุดเดียวกัน
+  const mig = readFileSync(new URL('../../../supabase/migrations/20261208_dt_qa_type_change_reason_dr.sql', import.meta.url), 'utf8');
+  assert.match(mig, /old\.qa_policy_snap = 'hold' and old\.qa_release_at is null/);
+  assert.match(mig, /coalesce\(new\.qa_policy_snap, ''\) <> 'hold'/);
 });

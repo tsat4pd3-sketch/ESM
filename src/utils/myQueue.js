@@ -457,7 +457,16 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
   /* ✍️ คนที่ตัดสินได้ (QA · `qa:bin_decide`) = งานรอ "ตำแหน่งเรา" ทั้งโรงงาน — เหมือนช่องเซ็นของใบ MO
      🔴 เข้าชั้น `mine` เฉพาะคนที่ถือสิทธิ์จริง (ส่งมาจากตัวโหลด) — ไม่ใช่ทุกคนในโรงงาน (badge เด้งค้าง) */
   if (me?.canBinDecide) {
-    const qaRows = bins.filter(b => ownerOf(b) === 'qa');
+    /* 🔴 **นับเฉพาะใบที่คนนี้เปิดดูได้จริง** (08/12 · หน้างานแจ้ง "มีแจ้งเตือน แต่กดเข้าไปไม่เจออะไร")
+       เคสจริง: ผจก.ฝ่าย PD2 ถือคีย์ `qa:bin_decide` (ทะเบียน role ให้ manager ด้วย) ⇒ คิวขึ้น
+       "ถังเหลืองรอ QA 1 รายการ" แต่ใบจริงอยู่ไลน์ PD3 ⇒ หน้าถังกรองตามส่วนงานแล้วว่างเปล่า
+       ⇒ คิวบอกมีงานที่กดไม่ได้ = จอโกหก (คลาสเดียวกับ "กระดิ่งบอกมีงาน กดแล้วจอว่าง")
+       🔴 `binScopeNames == null` = ไม่จำกัด ⇒ พฤติกรรมเดิมเป๊ะ — **QA ตัวจริงไม่กระทบ**
+          (`sections` ของ QA ไม่ตรงไลน์ผลิตสักไลน์ ⇒ ตัวคำนวณขอบเขตคืน "ไม่จำกัด")
+       🔴 ใบที่ไม่มีชื่อไลน์ = ชี้ส่วนงานไม่ได้ ⇒ **ไม่ตัดทิ้ง** (ตกไปอยู่กองที่จอเขียนบอกอยู่แล้ว) */
+    const names = src.binScopeNames;
+    const inBinScope = (b) => !names || !b?.line_name || names.includes(b.line_name);
+    const qaRows = bins.filter(b => ownerOf(b) === 'qa' && inBinScope(b));
     if (qaRows.length) {
       const g = binAgg(qaRows);
       const nAccept = qaRows.filter(b => ncStep({ ...b, bin: 'yellow', is_active: true }).step === 4).length;

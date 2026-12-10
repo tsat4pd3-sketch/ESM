@@ -8,6 +8,8 @@ import { useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { ImportButton, ImportInfo, WrongFileNote } from '../../components/ImportKit';
+import Modal from '../../components/Modal';
+import ProgressBar from '../../components/ProgressBar';
 import { tr } from '../../utils/i18n';
 import { yearDisplay, monthsShort } from '../../utils/dateFormat';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
@@ -29,8 +31,10 @@ const isNum = (v) => String(v ?? '').trim() === '' || Number.isFinite(numOrNull(
 /* ── กรอกยอดลด 12 เดือนของโปรเจคเดียว ── */
 function SavingModal({ project, savings, onClose, onDone }) {
   const mine = savings.filter(s => s.project_id === project.id);
-  const [v, setV] = useState(() => MONTH_HEAD.map((_, i) => { const s = mine.find(x => Number(x.month) === i + 1); return s ? String(s.amount) : ''; }));
+  const [v0] = useState(() => MONTH_HEAD.map((_, i) => { const s = mine.find(x => Number(x.month) === i + 1); return s ? String(s.amount) : ''; }));
+  const [v, setV] = useState(v0);
   const [busy, setBusy] = useState(false);
+  const dirty = v.some((x, i) => x !== v0[i]);   // 12 ช่อง = ฟอร์มยาว ⇒ ✕/Esc ถามก่อนทิ้ง (UI §5)
   const total = v.reduce((t, x) => t + (numOrNull(x) || 0), 0);
   const save = async () => {
     if (!v.every(isNum)) { toast.error(tr('ช่องตัวเลขใส่ได้เฉพาะตัวเลข')); return; }
@@ -50,66 +54,76 @@ function SavingModal({ project, savings, onClose, onDone }) {
     toast.success(`${tr('บันทึกยอดลด')} ${project.name} ${tr('แล้ว')}`);
     onDone();
   };
+  const tgt = project.kind === 'CR' && Number(project.target) > 0 ? Number(project.target) : null;
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 6, fontSize: 17, color: 'var(--text)' }}>{tr('ยอดลดรายเดือน (บาท)')}</h3>
-        <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 12 }}>
-          {project.kind === 'CR' ? tr('CR ภายใน') : 'TSAT-P4'} · {project.item_no ? `${project.item_no} · ` : ''}{project.name}{project.material ? ` · ${project.material}` : ''}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
-          {monthsShort().map((m, i) => (
-            <div key={m}>
-              <label style={lab}>{m}</label>
-              <input style={{ ...inp, textAlign: 'right', borderColor: isNum(v[i]) ? undefined : 'var(--red)' }} inputMode="decimal" value={v[i]}
-                onChange={e => setV(a => a.map((x, j) => (j === i ? e.target.value : x)))} />
-            </div>
-          ))}
-        </div>
-        <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 10 }}>
-          {tr('รวมทั้งปี')} <b style={{ color: 'var(--text)' }}>{baht(total)}</b> {tr('บาท')} · {tr('ช่องว่าง/0 = ไม่มียอดลดเดือนนั้น')}
-          {project.kind === 'CR' && project.target != null ? <> · {tr('เป้า')} {baht(project.target)}</> : null}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
+    <Modal title={tr('ยอดลดรายเดือน (บาท)')} width={620} dirty={dirty} busy={busy} onClose={onClose}
+      sub={<>{project.kind === 'CR' ? tr('CR ภายใน') : 'TSAT-P4'} · {project.item_no ? `${project.item_no} · ` : ''}{project.name}{project.material ? ` · ${project.material}` : ''}</>}
+      footer={<>
+        <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+        <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
+        {monthsShort().map((m, i) => (
+          <div key={m}>
+            <label style={lab}>{m}</label>
+            <input style={{ ...inp, textAlign: 'right', borderColor: isNum(v[i]) ? undefined : 'var(--red)' }} inputMode="decimal" value={v[i]}
+              onChange={e => setV(a => a.map((x, j) => (j === i ? e.target.value : x)))} />
+          </div>
+        ))}
       </div>
-    </div>
+      <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 12 }}>
+        {tr('รวมทั้งปี')} <b style={{ color: 'var(--text)' }}>{baht(total)}</b> {tr('บาท')} · {tr('ช่องว่าง/0 = ไม่มียอดลดเดือนนั้น')}
+      </div>
+      {/* CR ภายในมีเป้า (บาท) ⇒ แถบเทียบเป้า · สีฟ้า = ข้อมูล (ตัวแถบไม่ตัดสินผ่าน/ไม่ผ่าน) */}
+      {tgt != null && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 13, color: 'var(--text2)' }}>
+          <span style={{ whiteSpace: 'nowrap' }}>{tr('เทียบเป้า')} {baht(tgt)}</span>
+          <ProgressBar value={(total / tgt) * 100} target={100} />
+        </div>
+      )}
+    </Modal>
   );
 }
 
 /* ── ยอดขาย + CR PUR ของ 1 เดือน ── */
 function MonthModal({ year, month, row, onClose, onDone }) {
-  const [f, setF] = useState({ sales: row?.sales ?? '', cr_pur: row?.cr_pur ?? '', remark: row?.remark ?? '' });
+  const [f, setF] = useState({ cr_pur: row?.cr_pur ?? '', remark: row?.remark ?? '' });
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    if (!isNum(f.sales) || !isNum(f.cr_pur)) { toast.error(tr('ช่องตัวเลขใส่ได้เฉพาะตัวเลข')); return; }
+    if (!isNum(f.cr_pur)) { toast.error(tr('ช่องตัวเลขใส่ได้เฉพาะตัวเลข')); return; }
     setBusy(true);
-    const res = await supabase.from('act01_month').upsert([{ year, month, sales: numOrNull(f.sales), cr_pur: numOrNull(f.cr_pur), remark: String(f.remark || '').trim() || null, ...stamp() }],
+    const res = await supabase.from('act01_month').upsert([{ year, month, cr_pur: numOrNull(f.cr_pur), remark: String(f.remark || '').trim() || null, ...stamp() }],
       { onConflict: 'year,month' }).select('month');
     setBusy(false);
     if (!checkWrite(res, tr('บันทึก'))) return;
     toast.success(`${tr('บันทึก')} ${monthsShort()[month - 1]} ${yearDisplay(year)} ${tr('แล้ว')}`);
     onDone();
   };
+  /* 3 ช่อง = ฟอร์มสั้น ⇒ ไม่ถามก่อนปิด (UI §5 ห้ามถามพร่ำเพรื่อ) · Esc/✕ ปิดได้เลย */
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 480px)', maxWidth: 480 }}>
-        <h3 style={{ marginTop: 0, marginBottom: 14, fontSize: 17, color: 'var(--text)' }}>{monthsShort()[month - 1]} {yearDisplay(year)}</h3>
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div><label style={lab}>{tr('Sales from Product (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.sales} onChange={e => setF({ ...f, sales: e.target.value })} /></div>
-          <div><label style={lab}>{tr('CR PUR (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.cr_pur} onChange={e => setF({ ...f, cr_pur: e.target.value })} /></div>
-          <div><label style={lab}>{tr('หมายเหตุ')}</label><input style={inp} value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })} /></div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
+    <Modal title={`${monthsShort()[month - 1]} ${yearDisplay(year)}`} width={480} busy={busy} onClose={onClose}
+      footer={<>
+        <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+        <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        {/* 🔗 08/12 ยอดขาย = KPI ตัวเลขฐาน (sale_product · ทั้งโรงงาน) แหล่งเดียว — ที่นี่อ่านอย่างเดียว */}
+        <div><label style={lab}>{tr('Sales from Product (บาท)')}</label>
+          <div style={{ ...inp, textAlign: 'right', color: row?.sales == null ? 'var(--muted)' : 'var(--text)', background: 'var(--bg3)' }}>{row?.sales == null ? tr('ยังไม่กรอก') : baht(row.sales)}</div>
+          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>{tr('มาจาก KPI → ตัวเลขฐาน (ทั้งโรงงาน) — แก้ที่นั่นที่เดียว')}</div></div>
+        <div><label style={lab}>{tr('CR PUR (บาท)')}</label><input style={{ ...inp, textAlign: 'right' }} inputMode="decimal" value={f.cr_pur} onChange={e => setF({ ...f, cr_pur: e.target.value })} /></div>
+        <div><label style={lab}>{tr('หมายเหตุ')}</label><input style={inp} value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })} /></div>
       </div>
-    </div>
+    </Modal>
   );
 }
+
+/** เดือนที่ยอดขายในไฟล์ ≠ ยอดขายจาก KPI (ต่างเกิน 1 บาท · ไฟล์ว่าง = ไม่เทียบ) */
+const salesDiff = (fileSales, months) => (fileSales || []).map((v, i) => {
+  if (v == null) return null;
+  const k = (months || []).find(r => Number(r.month) === i + 1)?.sales;
+  return k == null || Math.abs(Number(k) - Number(v)) > 1 ? i + 1 : null;
+}).filter(Boolean);
 
 /* ── นำเข้าไฟล์สรุป ── */
 function ImportModal({ year, data, onClose, onDone, onSample }) {
@@ -134,9 +148,9 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
   const run = async () => {
     if (!res) return;
     const { plan } = res;
-    const nSales = (res.sales || []).filter(v => v != null).length;
+    const nCrPur = (res.crPur || []).filter(v => v != null).length;
     if (res.fileYear && res.fileYear !== year && !await askConfirm(`${tr('ไฟล์นี้เป็นของปี')} ${yearDisplay(res.fileYear)} ${tr('แต่กำลังนำเข้าปี')} ${yearDisplay(year)} — ${tr('ทำต่อ')} ?`)) return;
-    if (!await askConfirm(`${tr('นำเข้าปี')} ${yearDisplay(year)}: ${tr('แก้โปรเจคเดิม')} ${plan.update.length} · ${tr('เพิ่มใหม่')} ${plan.insert.length}${nSales ? ` · ${tr('ยอดขาย/CR PUR')} ${nSales} ${tr('เดือน')}` : ''} — ${tr('ยอดลดรายเดือนของโปรเจคในไฟล์จะเป็นตามไฟล์')} ?`)) return;
+    if (!await askConfirm(`${tr('นำเข้าปี')} ${yearDisplay(year)}: ${tr('แก้โปรเจคเดิม')} ${plan.update.length} · ${tr('เพิ่มใหม่')} ${plan.insert.length}${nCrPur ? ` · CR PUR ${nCrPur} ${tr('เดือน')}` : ''} — ${tr('ยอดลดรายเดือนของโปรเจคในไฟล์จะเป็นตามไฟล์')} ?`)) return;
     setBusy(true);
     const s = stamp();
     const fields = (p) => {
@@ -176,23 +190,27 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
       const del = await supabase.from('act01_saving').delete().in('id', drop.slice(i, i + 200)).select('id');
       if (!checkWrite(del, tr('ล้างเดือนที่ไฟล์ว่าง'))) { setBusy(false); onDone(); return; }
     }
-    /* ④ ยอดขาย + CR PUR (เฉพาะเดือนที่ไฟล์มีตัวเลข) */
-    const mRows = MONTH_HEAD.map((_, i) => ({ year, month: i + 1, sales: res.sales?.[i] ?? null, cr_pur: res.crPur?.[i] ?? null }))
-      .filter(r => r.sales != null || r.cr_pur != null).map(r => ({ ...r, ...s }));
+    /* ④ CR PUR (เฉพาะเดือนที่ไฟล์มีตัวเลข) · 🔗 ยอดขายในไฟล์ไม่ลง — แหล่งเดียวคือ KPI ตัวเลขฐาน (พรีวิวบอกเดือนที่ไม่ตรง) */
+    const mRows = MONTH_HEAD.map((_, i) => ({ year, month: i + 1, cr_pur: res.crPur?.[i] ?? null }))
+      .filter(r => r.cr_pur != null).map(r => ({ ...r, ...s }));
     if (mRows.length) {
       const up = await supabase.from('act01_month').upsert(mRows, { onConflict: 'year,month' }).select('month');
-      if (!checkWrite(up, tr('ลงยอดขาย/CR PUR'))) { setBusy(false); onDone(); return; }
+      if (!checkWrite(up, tr('ลง CR PUR'))) { setBusy(false); onDone(); return; }
     }
     setBusy(false);
-    toast.success(`${tr('นำเข้าแล้ว')}: ${tr('โปรเจค')} ${pairs.length} · ${tr('ยอดลด')} ${rows.length} ${tr('เดือน-โปรเจค')}${mRows.length ? ` · ${tr('ยอดขาย')} ${mRows.length} ${tr('เดือน')}` : ''}`);
+    toast.success(`${tr('นำเข้าแล้ว')}: ${tr('โปรเจค')} ${pairs.length} · ${tr('ยอดลด')} ${rows.length} ${tr('เดือน-โปรเจค')}${mRows.length ? ` · CR PUR ${mRows.length} ${tr('เดือน')}` : ''}`);
     onDone(true);
   };
   const n100 = res?.projects.filter(p => p.kind === '100P').length || 0;
   const nCr = res?.projects.filter(p => p.kind === 'CR').length || 0;
+  /* พรีวิวผลอ่านไฟล์แล้ว = นับเป็นฟอร์ม (UI §5 "เลือกไว้เยอะ") ⇒ ✕/Esc ถามก่อนทิ้ง */
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 620px)', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr('นำเข้าไฟล์สรุป 100P & CR')} · {yearDisplay(year)}</div>
+    <Modal title={`${tr('นำเข้าไฟล์สรุป 100P & CR')} · ${yearDisplay(year)}`} width={620} dirty={!!res} busy={busy} onClose={onClose}
+      footer={<>
+        <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
+        <button className="pg-btn primary" onClick={run} disabled={busy || !res}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
+      </>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <ImportInfo k="p100_cr" sample={{ label: 'ดาวน์โหลดไฟล์ปีนี้ (ใช้เป็นแม่แบบ)', onClick: onSample }} />
         <div style={{ fontSize: 12, color: 'var(--text2)' }}>
           {tr('อ่านทุกชีทตามหัวคอลัมน์ (แถว/คอลัมน์ขยับได้) · CSV = ทีละชีท · โปรเจคจับคู่ด้วย ชนิด + Item + Material + ชื่อ — ตรง = แก้ · ไม่ตรง = เพิ่มใหม่ · โปรเจคที่ไม่อยู่ในไฟล์ไม่ถูกแตะ · แถว TOTAL / หัวหมวดไม่ถูกนำเข้า (ระบบรวมเอง)')}
@@ -208,16 +226,15 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
             <div style={{ color: 'var(--text2)' }}>{res.found.join(' · ')}</div>
             <div>TSAT-P4 <b>{n100}</b> · {tr('CR ภายใน')} <b>{nCr}</b> {tr('โปรเจค')} → {tr('แก้ของเดิม')} <b>{res.plan.update.length}</b> · {tr('เพิ่มใหม่')} <b style={{ color: 'var(--green)' }}>{res.plan.insert.length}</b>
               {res.plan.untouched ? <> · {tr('ในระบบแต่ไม่อยู่ในไฟล์ (ไม่แตะ)')} <b>{res.plan.untouched}</b></> : null}</div>
-            <div>{tr('ยอดขาย')} {(res.sales || []).filter(v => v != null).length} {tr('เดือน')} · CR PUR {(res.crPur || []).filter(v => v != null).length} {tr('เดือน')}{!res.sales ? ` (${tr('ไม่มีชีทสรุปในไฟล์ — ยอดขายไม่เปลี่ยน')})` : ''}</div>
+            <div>CR PUR {(res.crPur || []).filter(v => v != null).length} {tr('เดือน')}</div>
+            {salesDiff(res.sales, data.months).length > 0 && (
+              <div style={{ color: 'var(--amber)' }}>⚠ {tr('ยอดขายในไฟล์ไม่ตรงกับ KPI ตัวเลขฐาน')} {salesDiff(res.sales, data.months).map(m => monthsShort()[m - 1]).join(' · ')} — {tr('ระบบใช้ค่าใน KPI (ไม่ลงจากไฟล์) · ถ้าไฟล์ถูก ให้แก้ที่ KPI → ตัวเลขฐาน')}</div>
+            )}
             {res.fileYear && res.fileYear !== year && <div style={{ color: 'var(--amber)' }}>⚠ {tr('ไฟล์นี้เป็นของปี')} {yearDisplay(res.fileYear)} — {tr('เลือกปีให้ตรงก่อนนำเข้า')}</div>}
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
-          <button className="pg-btn primary" onClick={run} disabled={busy || !res}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -304,7 +321,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
   } else if (active && data && sec === 'month') {
     content = tbl(
       <>
-        <th style={th}>{tr('เดือน')}</th><th style={{ ...th, ...num }}>Sales from Product</th><th style={{ ...th, ...num }}>CR PUR</th>
+        <th style={th}>{tr('เดือน')}</th><th style={{ ...th, ...num }} title={tr('มาจาก KPI → ตัวเลขฐาน (ทั้งโรงงาน) — แก้ที่นั่นที่เดียว')}>Sales from Product 🔗 KPI</th><th style={{ ...th, ...num }}>CR PUR</th>
         <th style={th}>{tr('หมายเหตุ')}</th><th style={th}>{tr('แก้ล่าสุด')}</th>
       </>,
       <>
@@ -335,7 +352,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
           </select>
         )}
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {!data ? tr('กำลังโหลด…') : sec === 'saving' ? `${list.length} ${tr('โปรเจค')} · ${tr('ดับเบิลคลิกแถว = กรอกยอดลด 12 เดือน')}` : tr('ดับเบิลคลิกเดือน = กรอกยอดขาย / CR PUR')}
+          {!data ? tr('กำลังโหลด…') : sec === 'saving' ? `${list.length} ${tr('โปรเจค')} · ${tr('ดับเบิลคลิกแถว = กรอกยอดลด 12 เดือน')}` : tr('ดับเบิลคลิกเดือน = กรอก CR PUR · ยอดขายแก้ที่ KPI → ตัวเลขฐาน (ทั้งโรงงาน)')}
         </span>
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ 100P & CR (สิทธิ์ "act_100p:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}</div>}

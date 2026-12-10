@@ -1529,6 +1529,35 @@ export function qRatio(totalCount, scrapQty) {
   return Math.max(0, Math.min(1, (tc - (Number(scrapQty) || 0)) / tc));
 }
 
+/* ═══ 🧮 OEE รวมหลายกะ/หลายพาร์ท — ตัวตั้งรวม ÷ ตัวหารรวม (09/12 · คำสั่ง user "ต้อง single truth") ═══
+   `computeSessionOee()` คืน `agg` (ระดับกะ) และ `byProduct[].agg` (ระดับพาร์ท) ⇒ รวมด้วย `sumOeeAgg()` ตัวนี้ **ที่เดียว**
+   🔴 ห้ามเฉลี่ย % รายกะ (wavg) สำหรับค่าที่ต้องเทียบกับตารางรายพาร์ท — คนละวิธีรวม = คนละเลขทั้งที่กะชุดเดียวกัน
+   🔴 %P ตัดที่ 100% **ต่อกะ** ก่อนรวม (คำสั่ง user 09/12 ข้อ a) — กะที่ลงใบหยุดเกิน/CT ผิดจน %P ทะลุ
+      ห้ามดันค่ารวมของกะอื่น ⇒ `pStd = P(ตัดแล้ว) × pDen`
+   ค่าที่ขาด (A/P/Q = null) ⇒ ตัวตั้ง/ตัวหารของขานั้นเป็น 0 = ไม่ถ่วงขานั้น (ไม่ใช่นับเป็น 0%) */
+export function oeeAggOf({ aNet = 0, aRun = 0, pDen = 0, P = null, qBase = 0, ng = 0 } = {}) {
+  const net = Math.max(0, Number(aNet) || 0);
+  const den = Math.max(0, Number(pDen) || 0);
+  return {
+    aNet: net, aRun: Math.min(net, Math.max(0, Number(aRun) || 0)),
+    pDen: P == null ? 0 : den, pStd: P == null ? 0 : Math.min(1, P) * den,
+    qBase: Math.max(0, Number(qBase) || 0), ng: Math.max(0, Number(ng) || 0),
+  };
+}
+export function sumOeeAgg(list) {
+  const t = { aNet: 0, aRun: 0, pDen: 0, pStd: 0, qBase: 0, ng: 0 };
+  let n = 0;
+  for (const a of list || []) {
+    if (!a) continue;
+    n++;
+    for (const k of Object.keys(t)) t[k] += Number(a[k]) || 0;
+  }
+  const A = t.aNet > 0 ? Math.min(1, t.aRun / t.aNet) : null;
+  const P = t.pDen > 0 ? Math.min(1, t.pStd / t.pDen) : null;
+  const Q = t.qBase > 0 ? qRatio(t.qBase, t.ng) : null;
+  return { A, P, Q, oee: (A != null && P != null && Q != null) ? A * P * Q : null, n, ...t };
+}
+
 /**
  * 🔴 **จำนวนชิ้นที่เครื่องทำออกมาจริง แยกตาม MAT — ไว้บวกเข้า "ตัวเศษ" ของ %P**
  * (2026-10-04 · คำสั่ง user: *"ต้องเข้าหมดเพราะใช้เครื่องลองผลิต"*)
@@ -2184,6 +2213,7 @@ export function computeSessionOee({
   );
   const perMachineCt = flowModeOf(lineFlow.flow_mode) === 'parallel_machine';
   let P = null, pRawRatio = null, dtOverstateMin = null, stdMin = 0;
+  let pDenMin = 0;   // ตัวหารของ %P ที่ใช้จริง (นาที) — คืนไปใน `agg` ให้รวมหลายกะแบบ Σ÷Σ ได้ตรงกับรายกะ
   if (runSec > 0 && matPData.length > 0) {
     const totalStdSec = matPData.reduce((s, d) => s + d.qty * d.ctSec, 0);
     stdMin = totalStdSec / 60;                 // "เวลามาตรฐานของกะ" — คู่กับ stdMin ของ computeLiveOee
@@ -2194,7 +2224,9 @@ export function computeSessionOee({
         : rawDenom;
       pRawRatio = totalStdSec / denomSec;
       P = Math.min(1, pRawRatio);
+      pDenMin = denomSec / 60;
     } else {
+      pDenMin = runSec / 60;
       pRawRatio = totalStdSec / runSec;
       P = Math.min(1, pRawRatio);
       if (pRawRatio > 1.001) dtOverstateMin = Math.round(totalStdSec / 60 - runMin);
@@ -2210,6 +2242,12 @@ export function computeSessionOee({
   const qBaseQty = Math.max(qTotalCount(totalProduced, defects), totalProduced + ngQty);
   const Q = qRatio(qBaseQty, ngQty);
   const oee = (A != null && P != null && Q != null) ? A * P * Q : null;
+  /* 🧮 ตัวตั้ง/ตัวหารของกะ — `sumOeeAgg([agg])` = A/P/Q/OEE ของกะนี้เป๊ะ (ตัด %P ที่ 100% ในกะแล้ว) */
+  const sessionAgg = A == null && P == null && Q == null ? null : oeeAggOf({
+    aNet: totalNetAvailByMat > 0 ? totalNetAvailByMat : netAvail,
+    aRun: totalNetAvailByMat > 0 ? totalRunMinByMat : runMin,
+    pDen: pDenMin, P, qBase: qBaseQty, ng: ngQty,
+  });
 
   /* ── 📦 OEE รายพาร์ท (2026-11-20 · คำสั่ง user "oee by part/product ต้องการให้มีนะ") ──────
      🔴 **ไม่มีสูตรใหม่** — ใช้ของที่คิดไปแล้วข้างบนทั้งหมด:
@@ -2256,6 +2294,11 @@ export function computeSessionOee({
       pcs: pcsAll, good, ngQty: ngForQ, qBasePcs,
       winStart: g.ws, winEnd: g.we, overlap,
       A: gA, P: gP, Q: gQ,
+      /* 🧮 ตัวตั้ง/ตัวหารรายพาร์ทของกะนี้ — ใช้รวมหลายกะผ่าน `sumOeeAgg()` เท่านั้น (§OEE รวมช่วง)
+         🔴 กะที่ทำพาร์ทเดียว (และชี้ CT ได้ครบ) = ใช้ตัวตั้ง/ตัวหาร **ของกะ** ⇒ แถวรายพาร์ทเท่ากราฟระดับไลน์เป๊ะ
+            (ระดับกะหักใบหยุดที่อยู่นอกช่วงใบงาน/ไม่ลงเวลาด้วย · ระดับพาร์ทไม่ได้หัก) */
+      agg: (groupList.length === 1 && !unknownQty && sessionAgg) ? sessionAgg
+        : oeeAggOf({ aNet: g.netAvailMin, aRun: g.runMin, pDen: g.runMin, P: gP, qBase: qBasePcs, ng: ngForQ }),
       oee: (gA != null && gP != null && gQ != null) ? gA * gP * gQ : null,
     };
   }).sort((a, b) => (b.runMin - a.runMin) || (b.pcs - a.pcs));
@@ -2277,6 +2320,7 @@ export function computeSessionOee({
     totalProduced, ngQty, knownQty, unknownQty, ctUsed, ngInP, ngNoMatP, stdMin,
     loggedPlannedDT, loggedUnplannedDT, dtBreakOverlapMin, plannedOverMin,
     byProduct, byProductOverlap: byProduct.some(g => g.overlap), closeInputSnapshot,
+    agg: sessionAgg,
     pOver: pRawRatio != null && pRawRatio > 1.001,
     pRawPct: pRawRatio == null ? null : Math.round(pRawRatio * 1000) / 10,
     dtOverstateMin, loggedDtMin: Math.round(loggedPlannedDT + loggedUnplannedDT),

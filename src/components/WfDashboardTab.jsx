@@ -1,4 +1,4 @@
-/* ══ 📊 แดชบอร์ดใบงาน e-Workflow — /workflows?tab=dash (ชิ้น ③ · 2026-12-04) ═══════════════════════
+/* ══ 📊 แดชบอร์ดใบงาน e-Workflow — ดู /workflows?tab=dash · ออกแบบ /workflow-designer?tab=dash (ชิ้น ③ · 2026-12-04 · แยก 08/12) ═══════════════════════
    user: "ออกแบบหรือสร้าง dashboard เองได้ แบบ drag&drop low code nocode" → เคาะ: การ์ดใบงาน e-Workflow ก่อน ·
          สร้างแล้วแชร์ให้ role/ส่วนงาน · จัดหน้าบนคอม ดูบนมือถือได้ · แท็บใหม่ใน /workflows
    · ผัง = ตาราง `wf_dashboards` (Main) เก็บ "ผังการ์ด" เท่านั้น · ใครเห็น/แก้ = RLS (migration 20261204b)
@@ -11,11 +11,11 @@
      โหลดเต็มครั้งแรก แล้วดึง "เฉพาะแถวใหม่" ทุก RATE.METER (กัน egress — ห้ามโหลดทั้งหน้าต่างซ้ำทุกนาที)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import TimeRangeBar from './TimeRangeBar';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Segmented from './Segmented';
 import { btn, ghost, card, inp } from './NpiUi';
 import { toast } from './Toast';
@@ -23,7 +23,7 @@ import useTimeRange from '../utils/useTimeRange';
 import { useMergeParams } from '../utils/useTabParam';
 import useIsMobile from '../utils/useIsMobile';
 import { useOrgSections } from '../utils/useOrgSections';
-import { hasPermission } from '../utils/permissions';
+import { canAccessPage, hasPermission } from '../utils/permissions';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { askConfirm } from '../utils/askConfirm';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
@@ -46,7 +46,7 @@ import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS } from '../utils/wfDashProd';
-import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin } from '../utils/wfDashSensor';
+import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
 import { mergeKinds, kindOf, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
 import { usePolling } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
@@ -391,6 +391,29 @@ function CardBody({ c, ctx }) {
 const SENSOR_SERIES = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
 const hhmm = (ms) => new Date(ms).toLocaleTimeString(dateLocale(), { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
 const dayLbl = (ms) => new Date(ms).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' });
+/* ระดับเทียบเกณฑ์ — นิ่งทุกสี (ไฟสถานะบนบอร์ด ไม่ใช่ downtime เปิดค้าง · UI §2.1) · ไม่ตั้งเกณฑ์ = ไม่ตัดสิน */
+const LEVEL_COLOR = { ok: 'var(--green)', warn: 'var(--amber)', alarm: 'var(--red)' };
+const LEVEL_TEXT = { ok: 'ในเกณฑ์', warn: 'เตือน', alarm: 'เกินเกณฑ์' };
+/** เกจ 270° (แบบเดียวกับ EnergyLiveBoard) · ไม่รู้สเกล/ไม่มีค่า = วงเทาว่าง ไม่วาดเข็มที่ 0 · ขีดเกณฑ์บนวง */
+function SensorGauge({ value, max, color, unit, marks = [] }) {
+  const R = 46, C = 60, sweep = 270, start = 135;
+  const pt = (deg, r = R) => [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)];
+  const arc = (a0, a1) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a1); return `M ${x0} ${y0} A ${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+  const ratio = value != null && max ? Math.max(0, Math.min(1, value / max)) : null;
+  return (
+    <svg viewBox="0 0 120 120" style={{ width: 120, height: 120 }} role="img" aria-label={`${fmtSensor(value)} ${unit}`}>
+      <path d={arc(start, start + sweep)} stroke="var(--border)" strokeWidth="10" fill="none" strokeLinecap="round" />
+      {ratio != null && ratio > 0 && <path d={arc(start, start + sweep * ratio)} stroke={color} strokeWidth="10" fill="none" strokeLinecap="round" />}
+      {max ? marks.filter(m => m.v != null && m.v > 0 && m.v < max).map(m => {
+        const deg = start + sweep * (m.v / max); const [x0, y0] = pt(deg, R - 8), [x1, y1] = pt(deg, R + 8);
+        return <line key={m.key} x1={x0} y1={y0} x2={x1} y2={y1} stroke={m.color} strokeWidth="2.5" />;
+      }) : null}
+      <text x="60" y="62" textAnchor="middle" fill={color} fontSize="22" fontWeight="800">{fmtSensor(value)}</text>
+      <text x="60" y="80" textAnchor="middle" fill="var(--muted)" fontSize="12">{unit}</text>
+      <text x="60" y="112" textAnchor="middle" fill="var(--muted)" fontSize="11">{tr('สเกล 0–')}{max != null ? fmtSensor(max) : '?'}</text>
+    </svg>
+  );
+}
 function SensorBody({ c, ctx }) {
   const k = kindOf(c.kind, ctx.sensorKinds || []);
   const unit = k?.unit || '';
@@ -399,33 +422,58 @@ function SensorBody({ c, ctx }) {
   const colorOf = (p) => SENSOR_SERIES[Math.max(0, s.points.indexOf(p)) % SENSOR_SERIES.length];
   const tick = s.mode === 'minute' ? hhmm : dayLbl;
   const winLbl = SENSOR_WINDOWS.find(w => w.key === (c.win || DEFAULT_SENSOR_WIN))?.label || '';
+  const lim = sensorLimits(c), limOn = hasLimits(c);
+  const gauge = c.chart === 'gauge' && s.mode === 'minute';
+  const gMax = gauge ? gaugeMax(c, s.stat) : null;
+  const marks = [{ key: 'w', v: lim.warnHi, color: LEVEL_COLOR.warn }, { key: 'h', v: lim.limHi, color: LEVEL_COLOR.alarm }, { key: 'l', v: lim.limLo, color: LEVEL_COLOR.alarm }];
+  /* สีของค่าล่าสุด: ไม่มีค่าใหม่ = เทา (ห้ามตัดสินค่าเก่า) · ตั้งเกณฑ์ = สีตามระดับ · ไม่ตั้ง = สีเส้นของจุด */
+  const tone = (x) => { const lv = x.stale ? null : sensorLevel(x.value, c); return { lv, color: x.stale ? 'var(--muted)' : lv ? LEVEL_COLOR[lv] : colorOf(x.point) }; };
   return (
     <div>
-      {s.mode === 'minute' && s.latest.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
-          {s.latest.map(x => (
-            <div key={x.point} style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${colorOf(x.point)}`, borderRadius: 8, padding: '6px 10px', minWidth: 0 }}>
+      {gauge && s.latest.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
+          {s.latest.map(x => { const t = tone(x); return (
+            <div key={x.point} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px', textAlign: 'center', minWidth: 0 }}>
               <div style={{ ...muted, overflowWrap: 'anywhere' }}>{x.point}</div>
-              <div style={{ ...big, color: x.stale ? 'var(--muted)' : 'var(--text)' }}>{fmtSensor(x.value)} <span style={muted}>{unit}</span></div>
-              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : 'var(--muted)' }}>
-                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${tr('ล่าสุด')} ${hhmm(x.at)}`}
+              <SensorGauge value={x.value} max={gMax} color={t.color} unit={unit} marks={marks} />
+              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : t.lv ? t.color : 'var(--muted)', fontWeight: t.lv ? 700 : 400 }}>
+                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${t.lv ? `● ${tr(LEVEL_TEXT[t.lv])} · ` : ''}${tr('ล่าสุด')} ${hhmm(x.at)}`}
               </div>
             </div>
-          ))}
+          ); })}
+        </div>
+      )}
+      {!gauge && s.mode === 'minute' && s.latest.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 8 }}>
+          {s.latest.map(x => { const t = tone(x); return (
+            <div key={x.point} style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${colorOf(x.point)}`, borderRadius: 8, padding: '6px 10px', minWidth: 0 }}>
+              <div style={{ ...muted, overflowWrap: 'anywhere' }}>{x.point}</div>
+              <div style={{ ...big, color: x.stale ? 'var(--muted)' : t.lv ? t.color : 'var(--text)' }}>{fmtSensor(x.value)} <span style={muted}>{unit}</span></div>
+              <div style={{ fontSize: 11, color: x.stale ? 'var(--amber)' : t.lv ? t.color : 'var(--muted)', fontWeight: t.lv ? 700 : 400 }}>
+                {x.at == null ? tr('ไม่มีค่า') : x.stale ? `⚠️ ${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}` : `${t.lv ? `● ${tr(LEVEL_TEXT[t.lv])} · ` : ''}${tr('ล่าสุด')} ${hhmm(x.at)}`}
+              </div>
+            </div>
+          ); })}
         </div>
       )}
       {s.mode === 'daily' && s.stat && (
         <div style={big}>{fmtSensor(s.stat.avg)} <span style={muted}>{unit} {tr('เฉลี่ยทั้งช่วง')}</span></div>
       )}
-      {s.chart.length > 0 ? (
+      {gauge ? null : s.chart.length > 0 ? (
         <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={s.chart} margin={CHART_MARGIN}>
+          <LineChart margin={CHART_MARGIN}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={tick} tick={axisTick()} minTickGap={50} />
-            <YAxis width="auto" tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']} />
+            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={tick} tick={axisTick()} minTickGap={50} allowDuplicatedCategory={false} />
+            <YAxis dataKey="v" width="auto" tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']} />
             <Tooltip {...tooltipProps()} labelFormatter={(v) => (s.mode === 'minute' ? `${dayLbl(v)} ${hhmm(v)}` : dayLbl(v))} formatter={(v) => `${fmtSensor(v)} ${unit}`} />
             {s.points.length > 1 && <Legend wrapperStyle={{ fontSize: 11.5 }} />}
-            {s.points.map(p => <Line key={p} type="monotone" dataKey={p} name={p} stroke={colorOf(p)} dot={s.chart.length < 3} strokeWidth={1.6} connectNulls={false} {...chartAnim()} />)}
+            {/* เส้นละชุดข้อมูล — จุดต่างกันส่งคนละนาที รวมแถวเดียวกัน = เส้นขาดเป็นจุดๆ (07/12 ข้อมูลจริง HDF01) · null = ช่วงเงียบจริง */}
+            {/* เส้นเกณฑ์ (เส้นประ) — extendDomain ให้เห็นเส้นแม้ค่าจริงยังไม่ถึง */}
+            {marks.filter(m => m.v != null).map(m => (
+              <ReferenceLine key={m.key} y={m.v} stroke={m.color} strokeDasharray="6 4" ifOverflow="extendDomain"
+                label={{ value: `${tr(m.key === 'w' ? 'เตือน' : m.key === 'h' ? 'เกณฑ์บน' : 'เกณฑ์ล่าง')} ${fmtSensor(m.v)}`, position: 'insideTopRight', fill: m.color, fontSize: 11 }} />
+            ))}
+            {s.lines.map(l => <Line key={l.point} data={l.data} type="monotone" dataKey="v" name={l.point} stroke={colorOf(l.point)} dot={l.data.length < 3} strokeWidth={1.6} connectNulls={false} {...chartAnim()} />)}
           </LineChart>
         </ResponsiveContainer>
       ) : <div style={{ ...muted, padding: '8px 0' }}>{tr('ยังไม่มีข้อมูลในช่วงนี้')}</div>}
@@ -433,6 +481,8 @@ function SensorBody({ c, ctx }) {
         {s.mode === 'minute' ? `${tr('รายนาที ย้อนหลัง')} ${tr(winLbl)} · ${tr('อัปเดตทุก 1 นาที')}` : tr('ค่าเฉลี่ยรายวัน (รวมทุกนาทีของวัน ÷ จำนวนนาที)')}
         {s.stat ? ` · ${tr('ต่ำสุด')} ${fmtSensor(s.stat.min)} · ${tr('สูงสุด')} ${fmtSensor(s.stat.max)}${unit ? ` ${unit}` : ''}` : ''}
         {!unit && k ? ` · ${tr('ชนิดนี้ยังไม่ได้ตั้งหน่วย')}` : ''}
+        {!limOn ? ` · ${tr('ยังไม่ได้ตั้งเกณฑ์ (ไม่ตัดสินสี)')}` : ''}
+        {c.chart === 'gauge' && s.mode !== 'minute' ? ` · ${tr('เกจใช้กับช่วงรายนาทีเท่านั้น — รายวันแสดงเป็นกราฟเส้น')}` : ''}
         {!k && ctx.sensorKinds ? ` · ${tr('ไม่พบชนิดนี้ในทะเบียน')}` : ''}
         {missing.length > 0 ? ` · ${tr('ไม่มีข้อมูลในช่วงนี้')}: ${missing.join(', ')}` : ''}
       </div>
@@ -589,6 +639,17 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                   )}
                   <div style={label}>{tr('ช่วงที่แสดง')}</div>
                   <Segmented value={cur.win || DEFAULT_SENSOR_WIN} onChange={(v) => upCard({ win: v })} options={SENSOR_WINDOWS.map(w => ({ value: w.key, label: tr(w.key === 'range' ? 'รายวัน' : w.label) }))} label={tr('ช่วงที่แสดง')} />
+                  <div style={label}>{tr('รูปแบบกราฟ')}</div>
+                  <Segmented value={cur.chart || 'line'} onChange={(v) => upCard({ chart: v })} options={SENSOR_CHARTS.map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('รูปแบบกราฟ')} />
+                  <div style={label}>{tr('เกณฑ์สี (เว้นว่าง = ไม่ตัดสิน)')}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, alignContent: 'start' }}>
+                    {[['warnHi', 'เตือนเมื่อเกิน 🟡'], ['limHi', 'เกณฑ์บน 🔴'], ['limLo', 'เกณฑ์ล่าง 🔴'], ['gMax', 'สเกลเกจสูงสุด']].map(([f, l]) => (
+                      <label key={f} style={{ fontSize: 12, minWidth: 0 }}>{tr(l)}
+                        <input type="number" inputMode="decimal" value={cur[f] ?? ''} onChange={(e) => upCard({ [f]: e.target.value })} style={{ ...inp, width: '100%' }} />
+                      </label>
+                    ))}
+                  </div>
+                  <div style={{ ...muted, marginTop: 4 }}>{tr('เกณฑ์ตั้งรายการ์ด · กราฟเส้นแสดงเป็นเส้นประ · เกจไม่ใส่สเกล = ปัดจากเกณฑ์/ค่าสูงสุด ×1.25')}</div>
                 </>
               ) : isProdCard(cur) ? (
                 <>
@@ -646,7 +707,15 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
 }
 
 /* ── แท็บหลัก ───────────────────────────────────────────────────────────────────────────── */
-export default function WfDashboardTab({ me }) {
+/* `mode` (08/12 · e-Workflow แยกกลับ 2 เมนู — user เลือกข้อ 2):
+     'view'   = /workflows แท็บแดชบอร์ด — ดูอย่างเดียว · คนมีสิทธิ์ออกแบบเห็นปุ่มพาไป /workflow-designer?tab=dash
+     'design' = /workflow-designer แท็บออกแบบแดชบอร์ด — สร้าง/จัดหน้า/แชร์ (ตัวจัดหน้ามีที่นี่ที่เดียว)
+     'sensor' = /pm?tab=condition (user "ทำแท็บสภาพเครื่องใน PM") — อ่านอย่างเดียว
+   รายการ = เฉพาะแดชบอร์ดที่มีการ์ด Machine Parameter · โชว์เฉพาะการ์ดเซนเซอร์ (เขียนบอกว่าซ่อนกี่ใบ)
+   · จัดหน้า/สร้าง ทำที่ e-Workflow ที่เดียว (ห้ามมีตัวจัดหน้า 2 ที่) */
+export default function WfDashboardTab({ me, mode = 'view' }) {
+  const onlySensor = mode === 'sensor';
+  const designMode = mode === 'design';
   const { role, fullName } = useContext(UserContext);
   const isMobile = useIsMobile();
   const sections = useOrgSections();
@@ -670,8 +739,11 @@ export default function WfDashboardTab({ me }) {
     return () => { alive = false; };
   }, [listReload]);
 
-  const cur = list.rows.find(d => d.id === dashId) || (dashId ? null : list.rows[0]) || null;
-  const viewCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
+  const rows = useMemo(() => (onlySensor ? list.rows.filter(d => Array.isArray(d.cards) && d.cards.some(isSensorCard)) : list.rows), [list.rows, onlySensor]);
+  const cur = rows.find(d => d.id === dashId) || (dashId ? null : rows[0]) || null;
+  const allCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
+  const viewCards = useMemo(() => (onlySensor ? allCards.filter(isSensorCard) : allCards), [allCards, onlySensor]);
+  const hiddenCards = allCards.length - viewCards.length;
   const data = useDashData(viewCards, range.from, range.to, reload);
   const prod = useProdData(viewCards, range.from, range.to, reload);
   const sensor = useSensorData(viewCards, range.from, range.to, reload);
@@ -681,7 +753,7 @@ export default function WfDashboardTab({ me }) {
     sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
-  const canEditCur = !!cur && canDesign && cur.created_by === me;
+  const canEditCur = designMode && !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
 
   const save = async () => {
@@ -723,8 +795,8 @@ export default function WfDashboardTab({ me }) {
         onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading} style={{ marginBottom: 12 }}>
         {!editing && (
           <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>
-            {!list.rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
-            {list.rows.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            {!rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
+            {rows.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         )}
       </TimeRangeBar>
@@ -738,7 +810,10 @@ export default function WfDashboardTab({ me }) {
             {cur?.description && <div style={muted}>{cur.description}</div>}
             {cur && <div style={muted}>{tr('สร้างโดย')} {cur.created_by_name || '—'}{cur.share_roles?.length ? ` · ${tr('แชร์ role')}: ${cur.share_roles.map(roleLabel).join(', ')}` : ''}{cur.share_sections?.length ? ` · ${tr('แชร์ส่วนงาน')}: ${cur.share_sections.join(', ')}` : ''}</div>}
           </div>
-          {canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
+          {!designMode && canDesign && canAccessPage('/workflow-designer', role) && (
+            <Link to={`/workflow-designer?tab=dash${cur ? `&dash=${encodeURIComponent(cur.id)}` : ''}`} style={{ ...ghost, textDecoration: 'none' }}>{tr('✎ จัดหน้า/สร้างที่ ออกแบบ e-Workflow ↗')}</Link>
+          )}
+          {designMode && canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
           {canEditCur && <button type="button" style={btn()} onClick={() => setDraft({ id: cur.id, name: cur.name, description: cur.description || '', cards: Array.isArray(cur.cards) ? cur.cards : [], share_roles: cur.share_roles || [], share_sections: cur.share_sections || [] })}>{tr('✎ จัดหน้า')}</button>}
         </div>
       )}
@@ -763,19 +838,21 @@ export default function WfDashboardTab({ me }) {
 
       {!editing && !list.loading && !list.err && !cur && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
-          <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
-          <div style={muted}>{canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
+          <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : onlySensor ? tr('ยังไม่มีแดชบอร์ดค่าเซนเซอร์ (การ์ด Machine Parameter) ที่แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
+          <div style={muted}>{onlySensor ? tr('สร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วใส่การ์ด Machine Parameter + แชร์ให้ role/ส่วนงาน — จะขึ้นที่แท็บนี้เอง') : !designMode ? tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วแชร์ให้ role หรือส่วนงานของคุณ') : canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
         </div>
       )}
       {!editing && cur && (
         <>
           {!viewCards.length && <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('แดชบอร์ดนี้ยังไม่มีการ์ด')}</div>}
+          {hiddenCards > 0 && <div style={{ ...muted, marginBottom: 8 }}>{tr('ซ่อนการ์ดที่ไม่ใช่ค่าเซนเซอร์')} {hiddenCards} {tr('ใบ — ดูครบที่ ใบงานออนไลน์ → แดชบอร์ด')}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading || prod.loading ? 0.6 : 1 }}>
             {viewCards.map(c => <DashCard key={c.id} c={isMobile ? { ...c, w: 1 } : c} ctx={ctx} err={data.loading ? null : cardError(c, data.defs, versionOf)} />)}
           </div>
         </>
       )}
-      {(cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
+      {onlySensor && cur && <div style={{ ...muted, marginTop: 12 }}>{tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน) · เก็บรายนาที 7 วัน')}</div>}
+      {!onlySensor && (cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
     </div>
   );
 }

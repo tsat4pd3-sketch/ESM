@@ -3,6 +3,7 @@ import { setActor, getActor, actorFields, applyStepActors } from './utils/actorS
 import { makeDedupeFetch } from './utils/dedupeFetch'
 import { connFetch } from './utils/connGuard'
 import { IS_GROUP } from './appPlatform'
+import { withPlantConflict } from './utils/grpPlantUnique'
 
 /* 🔴 ยุบคำขอ GET ที่เหมือนกันและกำลังวิ่งพร้อมกัน (2026-10-13 · งานลด egress)
    วัดจริง 13/10: คำขอซ้ำบนตารางหลักห่างกัน **median 3-77 ms** = หลายแผงบนหน้าเดียวกัน
@@ -15,8 +16,11 @@ const dedupeFetch = makeDedupeFetch((...a) => fetch(...a))
    เปลี่ยนกะ = ทุกเครื่องกลับมาพร้อมกัน ⇒ ช่องต่อฐานข้อมูลเต็ม ⇒ 503 ทุกคำขอ
    แล้ว**ทุกจอยังยิงต่อจังหวะเดิม + คนกดรีเฟรชซ้ำ** ⇒ โหลดพุ่งตอนที่ฐานอ่อนแรงที่สุด ฟื้นเองไม่ได้
    ตัวนี้พัก GET ชั่วคราวให้ฐานฟื้น · **การเขียนผ่านเสมอ** · กติกาเต็มใน utils/connGuard.js
-   ⚠️ ต้องครอบ **นอก** dedupe และอยู่ที่ createClient ของทั้งสอง client เหมือนกัน */
-const guardedFetch = connFetch(dedupeFetch)
+   ⚠️ ต้องครอบ **นอก** dedupe และอยู่ที่ createClient ของทั้งสอง client เหมือนกัน
+   🏭 ระบบกรุ๊ปบน INET (`IS_GROUP` · 10/12): unique index "ห้ามซ้ำภายในโรงงาน" มี plant_node_id นำหน้า ⇒ upsert ที่ชี้
+   index เหล่านั้นต้องเติม plant_node_id ใน on_conflict (utils/grpPlantUnique.js · ทะเบียนตรงกับ migration)
+   ระบบเดิม: `IS_GROUP` เป็นเท็จ ⇒ ตัวเดิมเป๊ะ */
+const guardedFetch = IS_GROUP ? withPlantConflict(connFetch(dedupeFetch)) : connFetch(dedupeFetch)
 
 const supabaseUrl     = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -72,6 +76,8 @@ export const DR_AUDIT_TABLES = new Set([
   'die_set_shared_dies',   // common die — ชุดที่ยืมแม่พิมพ์ของชุดอื่น (05/11 · migration 20261105_die_registry_op_model_dr.sql)
   'part_routings',
   'quality_bin_records',
+  'tpm_crit_factors','tpm_settings','machine_criticality','tpm_ftag_types','tpm_ftags',   // TPM เฟส 1 (27/11 · มี updated_by_name/_uid แล้ว)
+  'tpm_am_steps',            // TPM ขั้น AM รายเครื่อง (09/12) — ผลตรวจรับรอง ต้องรู้ว่าใครบันทึก/ยกเลิก
   'repair_wi_registry',      // ทะเบียน QRs ↔ WI ซ่อม (WI-PD3-069 §6) — doc_control แก้เองได้ ต้องรู้ว่าใครแก้
   'edi_part_map',            // คำตัดสินคู่ พาร์ทลูกค้า→MAT (นำเข้า EDI) — ผิดคู่ = ออเดอร์เข้า MAT ผิดทั้งเดือน ต้องรู้ว่าใครเลือก
   'prod_problem_reports',    // ใบรายงานปัญหาการผลิต FM-PD1-019 (เก็บ 1 ปี) — เอกสารคุณภาพ ต้องสอบกลับได้

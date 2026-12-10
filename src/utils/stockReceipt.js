@@ -83,7 +83,10 @@ export function buildReceiptRows({ matNo, partName, slips = [], supplier, workDa
     part_name: txt(partName) || txt(slips.find(s => txt(s?.part_name))?.part_name) || null,
     qty,
     type: 'issue',
-    work_date: txt(slips.find(s => s?.work_date)?.work_date) || workDate,
+    /* 🔴 08/12 (user: "รับเข้า 400 คงเหลือถูก แต่แถวรับไม่ขึ้น"): วันของแถวนี้ = **วันที่รับของจริง** (`workDate`)
+       ไม่ใช่วันออกใบซื้อ — เดิมยึด `slip.work_date` ⇒ ของที่รับวันนี้ลงย้อนไปวันออกใบ (เช่น 18/11)
+       หลุดหน้าต่างบอร์ด Monitoring/ประวัติรับ-จ่าย ทั้งที่ยอดคงเหลือขยับแล้ว · ใบที่ไม่มีวัน → ใช้วันของใบแทน */
+    work_date: txt(workDate) || txt(slips.find(s => s?.work_date)?.work_date) || null,
     /* 🔴 หมายเหตุต้องบอก "ไลน์ไหนรอของ" ให้ครบ — สโตร์ใช้ตัดสินว่าจะจ่ายไปไหนก่อน
        และเป็นร่องรอยว่ายอดก้อนนี้มาจากใบซื้อกี่ใบ */
     note: `รับของซื้อเข้าคลัง · รวม ${slips.length} ใบ${supplier ? ` · ${supplier}` : ''}`

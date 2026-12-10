@@ -26,7 +26,7 @@ import { parallelUnitsOf, flowModeOf } from '../utils/lineTypes';
 import { lazy, Suspense } from 'react';
 import { defectUnitCost, fmtBaht, lineCostCenter, rateFor, ratePerHour, RATE_COMPONENTS } from '../utils/costSaving';
 import { loadAffectsLanes } from '../utils/affectsLanes';
-import { qRatio, computeSessionOee, computeLiveOee, shiftStartDate, LIVE_MIN_ELAPSED, strictOee, wavg, wLoad, wRun, wProd, policyBreakForShift, breakIntervalsIn, dtMinOutsideBreaks, laneWeightFn, parallelNBySession, dtLineMin, laneBySessionId, buildCtMap, sumDefectQty, splitDefectQty, ngByMatFrom, isTrialDefect, avgOeeTarget, QBIN_EMBED, defectQty, defectQtyAll, suspectPendingQty, dtCategoryOf } from '../utils/oee';
+import { computeSessionOee, computeLiveOee, shiftStartDate, LIVE_MIN_ELAPSED, strictOee, wavg, wLoad, wRun, wProd, policyBreakForShift, breakIntervalsIn, dtMinOutsideBreaks, laneWeightFn, parallelNBySession, dtLineMin, laneBySessionId, buildCtMap, sumDefectQty, splitDefectQty, ngByMatFrom, isTrialDefect, avgOeeTarget, QBIN_EMBED, defectQty, defectQtyAll, suspectPendingQty, dtCategoryOf, sumOeeAgg } from '../utils/oee';
 import { statusColor, statusOf, toneVar } from '../utils/statusTone';
 import OeeHeadline, { GaugeRing, METRIC_COLOR, oeeColor } from '../components/OeeHeadline';
 import LineLensMap from '../components/LineLensMap';     // 🗺️ ผังเครื่องจักรของไลน์ (ของกลางตัวเดียวกับ /factory-map)
@@ -46,7 +46,7 @@ import {fmtTime, monthsShort, yearDisplay } from '../utils/dateFormat';
 import { visibleInterval } from '../utils/usePolling';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { spanDays } from '../utils/borrowDays';
-import { addDaysStr, getWorkDate as getWorkDateStr } from '../utils/workDate';
+import { getWorkDate as getWorkDateStr } from '../utils/workDate';
 import LineScopeSelect, { deptLines } from '../components/LineScopeSelect';
 import usePageScope from '../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import useOrgScope from '../utils/useOrgScope';
@@ -99,24 +99,22 @@ TARGET.oee = Math.round(TARGET.a * TARGET.p * TARGET.q / 10000 * 10) / 10; // 80
    🔴 รวมด้วย **ตัวตั้งรวม ÷ ตัวหารรวม** ห้ามเฉลี่ย % ของแต่ละกะ (mean-of-means — กะที่ผลิตน้อย
       จะถ่วงเท่ากะที่ผลิตเยอะ · กฎเดียวกับ KPI รวมใน obeya-kpi-board)
    🔴 `overlap` = ไลน์เดินหลายพาร์ทพร้อมกัน ⇒ จอต้องเขียนว่า **บวกเป็นภาพรวมไลน์ไม่ได้** (UI §6.43) */
-/* 🔒 เพดานช่วงของแท็บ "รายพาร์ท" — ต้องคิด computeSessionOee ทีละกะ (ไม่ใช่อ่านค่าที่ประทับ)
-   ⇒ ช่วงยาวเกินนี้ = จอค้าง + egress บาน ⇒ ตัดให้เหลือ N วันล่าสุดของช่วง **แล้วเขียนบนจอว่าตัด**
-   (กฎจอซื่อสัตย์ — ห้ามตัดเงียบ) · 31 วัน = ครอบ 1 เดือน KPI */
-const PART_MAX_DAYS = 31;
-
-function aggregateByProduct({ sessions, ordersBySession, downtimes, defects, prods, kstds,
+/* 🧮 คิด OEE สดทีละกะ "ครั้งเดียว" แล้วให้ทุกก้อนในแท็บอ่านจากผลชุดนี้ (09/12 · คำสั่ง user "ต้อง single truth")
+   — กราฟแนวโน้ม · การ์ด KPI · ตารางเทียบทุกชิ้นงาน · หัวแดชบอร์ดรายชิ้นงาน ใช้ `computeSessionOee()` ชุดเดียวกัน
+   (เดิมกราฟ/การ์ดอ่านค่าที่ประทับตอนปิดกะ แต่ตารางคิดสด + ตัดเหลือ 31 วัน ⇒ กะชุดเดียวกันได้คนละเลข)
+   คืน map `session_id → ผลของ computeSessionOee` · กะที่ไม่มีใบงาน/คิดไม่ได้ = ไม่มีใน map (นับ `failed`) */
+function computeSessionsOee({ sessions, ordersBySession, downtimes, defects, prods, kstds,
   breakPols, flowByLine, affectsLn }) {
-  if (!prods?.length) return { rows: [], overlap: false, sessions: 0, unknownQty: 0, failed: 0 };
+  const out = {};
+  let failed = 0;
+  if (!prods?.length) return { bySession: out, failed };
   const bySess = (rows) => (rows || []).reduce((m, r) => ((m[r.session_id] ||= []).push(r), m), {});
   const dtBy = bySess(downtimes), defBy = bySess(defects);
-  const acc = new Map();
-  let overlap = false, nSess = 0, unknownQty = 0, failed = 0;
   for (const sess of sessions) {
     const os = ordersBySession[sess.id] || [];
     if (!os.length) continue;
-    let R;
     try {
-      R = computeSessionOee({
+      out[sess.id] = computeSessionOee({
         session: sess, orders: os,
         downtimes: dtBy[sess.id] || [], defects: defBy[sess.id] || [],
         products: prods, kanbanStds: kstds || [], breakPolicies: breakPols || [],
@@ -124,50 +122,54 @@ function aggregateByProduct({ sessions, ordersBySession, downtimes, defects, pro
         lineFlow: flowByLine?.[sess.line_name] || {}, affectsLanes: affectsLn,
         endTime: sess.end_time || null,
       });
-    } catch { failed++; continue; }
+    } catch { failed++; }
+  }
+  return { bySession: out, failed };
+}
+
+/* `calc` = ผลจาก `computeSessionsOee()` — ส่งมาได้เพื่อไม่ต้องคิดซ้ำ (แท็บแนวโน้มใช้ชุดเดียวกับกราฟ) */
+function aggregateByProduct({ sessions, ordersBySession, downtimes, defects, prods, kstds,
+  breakPols, flowByLine, affectsLn, calc = null }) {
+  if (!prods?.length) return { rows: [], overlap: false, sessions: 0, unknownQty: 0, failed: 0 };
+  const C = calc || computeSessionsOee({ sessions, ordersBySession, downtimes, defects, prods, kstds,
+    breakPols, flowByLine, affectsLn });
+  const acc = new Map();
+  let overlap = false, nSess = 0, unknownQty = 0;
+  for (const sess of sessions) {
+    const R = C.bySession[sess.id];
     if (!R?.byProduct?.length) continue;
     nSess++; unknownQty += Number(R.unknownQty) || 0;
     if (R.byProductOverlap) overlap = true;
     for (const g of R.byProduct) {
       const cur = acc.get(g.key) || { key: g.key, name: g.name, pNo: g.pNo, matNos: new Set(),
-        netAvailMin: 0, runMin: 0, stdMin: 0, pcs: 0, good: 0, ngQty: 0, qBasePcs: 0, shifts: 0,
+        runMin: 0, pcs: 0, good: 0, ngQty: 0, shifts: 0, aggs: [],
         overlap: false, lines: new Set(), byDay: new Map() };
       g.matNos.forEach(m => cur.matNos.add(m));
       cur.name ||= g.name; cur.pNo ||= g.pNo;
-      cur.netAvailMin += g.netAvailMin; cur.runMin += g.runMin; cur.stdMin += g.stdMin;
-      cur.pcs += g.pcs; cur.good += g.good; cur.ngQty += g.ngQty; cur.qBasePcs += g.qBasePcs || 0;
+      cur.runMin += g.runMin; cur.pcs += g.pcs; cur.good += g.good; cur.ngQty += g.ngQty;
+      cur.aggs.push(g.agg);
       cur.shifts += 1; cur.overlap = cur.overlap || g.overlap;
       cur.lines.add(sess.line_name);
-      /* 📅 สะสม "ตัวตั้ง/ตัวหาร" รายวันไว้ด้วย — หัวแดชบอร์ดของแท็บนี้ต้องวาดเทรนด์รายวันของพาร์ทที่เลือก
-         🔴 เก็บเป็นตัวตั้ง/ตัวหาร **ห้ามเก็บ %** แล้วมาเฉลี่ยทีหลัง (mean-of-means — กฎเดียวกับข้างล่าง) */
+      /* 📅 เก็บ "ตัวตั้ง/ตัวหาร" รายวันไว้ด้วย (หัวแดชบอร์ดวาดเทรนด์รายวันของพาร์ทที่เลือก)
+         🔴 เก็บ `agg` ห้ามเก็บ % แล้วมาเฉลี่ยทีหลัง (mean-of-means) */
       const dk = sess.work_date;
       if (dk) {
-        const d = cur.byDay.get(dk) || { netAvailMin: 0, runMin: 0, stdMin: 0, good: 0, ngQty: 0, qBasePcs: 0 };
-        d.netAvailMin += g.netAvailMin; d.runMin += g.runMin; d.stdMin += g.stdMin;
-        d.good += g.good; d.ngQty += g.ngQty; d.qBasePcs += g.qBasePcs || 0;
-        cur.byDay.set(dk, d);
+        if (!cur.byDay.has(dk)) cur.byDay.set(dk, []);
+        cur.byDay.get(dk).push(g.agg);
       }
       acc.set(g.key, cur);
     }
   }
-  /* 🔴 สูตรเดียวกันทั้ง "ทั้งช่วง" และ "รายวัน" — เขียนที่เดียวแล้วเรียกซ้ำ ห้ามก๊อป */
-  const apqOf = (r) => {
-    const A = r.netAvailMin > 0 ? Math.min(1, r.runMin / r.netAvailMin) : null;
-    const P = r.runMin > 0 ? Math.min(1, r.stdMin / r.runMin) : null;
-    /* 🔴 %Q = งานดี ÷ **ยอดผลิต** ผ่านสูตรกลาง `qRatio` (oee.js §7.2.2) ห้ามคิดเองที่นี่ —
-       `qBasePcs` = ฐานที่ `computeSessionOee` คิดมาแล้วรายพาร์ท (ตัดงานทดลองออก) */
-    const Q = qRatio(Math.max(r.qBasePcs, r.good + r.ngQty), r.ngQty);
-    return { A, P, Q, oee: (A != null && P != null && Q != null) ? A * P * Q : null };
-  };
+  /* 🔴 รวมด้วย `sumOeeAgg()` (oee.js) ตัวเดียวกับกราฟ/การ์ดระดับไลน์ — ห้ามเขียนสูตรรวมในหน้า */
+  const apqOf = (list) => { const t = sumOeeAgg(list); return { A: t.A, P: t.P, Q: t.Q, oee: t.oee, netAvailMin: t.aNet }; };
   const rows = [...acc.values()].map(r => {
-    /* เทรนด์รายวันของพาร์ทนี้ (เรียงวัน) — หัวแดชบอร์ดเอาไปวาดแท่ง A/P/Q
-       🔴 ไม่เติมวันที่ไม่มีกะ: "ไม่ได้ผลิต" ≠ "ผลิตแล้วได้ 0" (MiniTrend วาดตอเทาให้เองถ้าค่าเป็น null) */
+    /* 🔴 ไม่เติมวันที่ไม่มีกะ: "ไม่ได้ผลิต" ≠ "ผลิตแล้วได้ 0" (MiniTrend วาดตอเทาให้เองถ้าค่าเป็น null) */
     const days = [...r.byDay.entries()].sort((x, y) => x[0].localeCompare(y[0]))
-      .map(([date, d]) => ({ date, ...apqOf(d) }));
-    const { byDay, ...rest } = r;    // eslint-disable-line no-unused-vars -- Map ไม่ต้องไหลออกไปที่จอ
-    return { ...rest, matNos: [...r.matNos], lines: [...r.lines], days, ...apqOf(r) };
+      .map(([date, list]) => ({ date, ...apqOf(list) }));
+    const { byDay, aggs, ...rest } = r;    // eslint-disable-line no-unused-vars -- Map/agg ไม่ต้องไหลออกไปที่จอ
+    return { ...rest, matNos: [...r.matNos], lines: [...r.lines], days, ...apqOf(aggs) };
   }).sort((a, b) => (a.oee == null) - (b.oee == null) || (a.oee ?? 0) - (b.oee ?? 0));
-  return { rows, overlap, sessions: nSess, unknownQty, failed };
+  return { rows, overlap, sessions: nSess, unknownQty, failed: C.failed };
 }
 
 function calcOEE(sessions, downtimes, defects, breakPols = [], lines = null, affectsBy = null) {
@@ -1155,18 +1157,12 @@ export default function OEEAnalytics() {
     return lines.filter(n => !reg.has(String(n).trim().toLowerCase()));
   }, [lines, linesFull]);
 
-  /* ── 📦 แท็บ "รายพาร์ท" (รายช่วง) — โหลดข้อมูลของตัวเอง ────────────────────────────────
-     ไม่ยืมของแท็บแนวโน้ม: แท็บนั้นเอา **เฉพาะกะปิดแล้ว** (ค่าที่ประทับ) แต่แท็บนี้คิดสดทีละกะ
-     และต้องเห็นกะที่ยังไม่ปิดของวันนี้ด้วย · ยิงเฉพาะตอนเปิดแท็บนี้ (egress = ไบต์ · กฎ DB ข้อ 11) */
-  const [pbSessions, setPbSessions] = useState([]);
-  const [pbOrdersBy, setPbOrdersBy] = useState({});   // session_id -> prod_orders[]
-  const [pbDowntimes, setPbDowntimes] = useState([]);
-  const [pbDefects, setPbDefects] = useState([]);
-  const [pbProds, setPbProds] = useState([]);         // แถว dr_products ดิบ (CT/คู่ RH-LH/p_no)
-  const [pbKstds, setPbKstds] = useState([]);
-  const [pbLoading, setPbLoading] = useState(false);
-  const [pbWarn, setPbWarn] = useState(null);
-  const [pbLoaded, setPbLoaded] = useState(false);
+  /* ── 📦 ทะเบียนสินค้าของใบงานในช่วง (CT/คู่ RH-LH/p_no) — ใช้คิด OEE สดทีละกะ (09/12 · single truth)
+     เดิมตารางรายพาร์ทโหลดกะ/ใบหยุด/ของเสียชุดที่ 2 เอง (เพดาน 31 วัน + รวมกะที่ยังไม่ปิด)
+     ⇒ กะคนละชุดกับกราฟ · ตอนนี้ทั้งแท็บใช้ข้อมูลชุดเดียวจาก `loadData` */
+  const [trProds, setTrProds] = useState([]);
+  const [trKstds, setTrKstds] = useState([]);
+  const [trRegWarn, setTrRegWarn] = useState(null);
 
   /* ไลน์ที่แท็บแนวโน้ม/รายพาร์ทใช้กรองคิวรี — เลือกไลน์แม่ = รวมไลน์ลูกด้วย
      ไม่เลือก: role ที่ถูก scope → จำกัดที่ไลน์ใน scope เสมอ (linesFull ถูก scope แล้ว) · ไม่ scope → null = ทุกไลน์
@@ -1242,7 +1238,7 @@ export default function OEEAnalytics() {
       // ⚠️ เดิมแบ่งหน้าอย่างเดียวแต่ยัด id ทั้ง 800+ ตัวใน .in() → URL ยาวเกิน คืน 0 แถว
       //    แล้ว trTotalQty ถอยไปใช้ actual_qty เงียบๆ (ยอดที่เห็นเลยตรงกับ sum(actual_qty) เป๊ะ)
       const ordRes = await fetchByIds(sessionIds, c => supabaseDR.from('prod_orders')
-        .select('session_id, mat_no, status, qty, qty_ok, qty_actual').in('session_id', c));
+        .select('id, session_id, mat_no, status, opened_at, confirmed_at, stopped_at, qty, qty_target, qty_ok, qty_actual, qty_ng').in('session_id', c));
       if (!live()) return;
       setTrOrders(ordRes.rows);
       // โหลดไม่ครบ = ตัวเลขรวมต่ำกว่าจริง ต้องบอกบนจอ ห้ามเงียบ
@@ -1256,13 +1252,25 @@ export default function OEEAnalytics() {
       await loadOpInfo(); // map รายการขั้นตอน (OP) — ให้ trTotalQty ยุบขั้นซ้ำก่อนรวมยอด
       if (trMats.length) {
         const pm = {};
+        let prods = [], kstds = [], regErr = null;
         for (let i = 0; i < trMats.length; i += 300) {
-          const { data: pr } = await supabaseDR.from('dr_products').select('mat_no, pair_mat_no').in('mat_no', trMats.slice(i, i + 300));
-          (pr || []).forEach(p2 => { if (p2.pair_mat_no) pm[p2.mat_no] = p2.pair_mat_no; });
+          const chunk = trMats.slice(i, i + 300);
+          /* + CT/ชื่อ/p_no: คิด OEE สดทีละกะ (`computeSessionsOee`) · p_no = แกนจับกลุ่ม "พาร์ทจริง" */
+          const [pr, ks] = await Promise.all([
+            supabaseDR.from('dr_products').select('mat_no, pair_mat_no, cycle_time_sec, name, p_no').in('mat_no', chunk),
+            supabaseDR.from('kanban_standards').select('mat_no, dr_products(cycle_time_sec)').in('mat_no', chunk)
+              .then(r => r, () => ({ data: [], error: null })),
+          ]);
+          if (pr.error) regErr = pr.error;
+          prods = prods.concat(pr.data || []);
+          kstds = kstds.concat(ks?.data || []);
         }
         if (!live()) return;
-        setTrPairMat(pm);
-      } else setTrPairMat({});
+        prods.forEach(p2 => { if (p2.pair_mat_no) pm[p2.mat_no] = p2.pair_mat_no; });
+        setTrPairMat(pm); setTrProds(prods); setTrKstds(kstds);
+        /* อ่านทะเบียนไม่ได้ = CT หาย ⇒ OEE ทั้งแท็บผิด ต้องบอกบนจอ (เก็บเป็นข้อความ — object ลง state = จอขาว) */
+        setTrRegWarn(regErr ? `${trI18n('โหลดทะเบียนสินค้า (CT/คู่ RH-LH) ไม่สำเร็จ')}: ${regErr.message || regErr}` : null);
+      } else { setTrPairMat({}); setTrProds([]); setTrKstds([]); setTrRegWarn(null); }
 
       // dropdown ไลน์ของแท็บ trend มาจากชื่อไลน์ใน sessions — ต้องกรองตาม scope ด้วย
       const normLn = (s) => (s || '').trim().toLowerCase();
@@ -1278,99 +1286,26 @@ export default function OEEAnalytics() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  /* ช่วงที่คิดจริงของแท็บรายพาร์ท — ยาวเกินเพดาน = เอา N วันล่าสุดของช่วง (แล้วเขียนบนจอ) */
-  const partWin = useMemo(() => {
-    const asked = spanDays(dateFrom, dateTo);
-    if (asked == null) return { from: dateFrom, to: dateTo, days: null, asked: null, clamped: false };
-    if (asked <= PART_MAX_DAYS) return { from: dateFrom, to: dateTo, days: asked, asked, clamped: false };
-    const from = addDaysStr(dateTo, -(PART_MAX_DAYS - 1));
-    // แกะวันไม่ออก = ไม่ตัด (ห้ามเดาวัน · กฎ Date/Time)
-    return from ? { from, to: dateTo, days: PART_MAX_DAYS, asked, clamped: true }
-      : { from: dateFrom, to: dateTo, days: asked, asked, clamped: false };
-  }, [dateFrom, dateTo]);
+  /* 🧮 OEE สดทีละกะของแท็บแนวโน้ม — **ชุดเดียว** ที่กราฟ · การ์ด KPI · ตารางเทียบทุกชิ้นงาน อ่าน (09/12)
+     🔴 ห้ามกลับไปอ่าน `oee`/`oee_a`… ที่ประทับตอนปิดกะในแท็บนี้ — คำสั่ง user "คิดสดใหม่ทั้งหมด"
+        (กะที่ปิดก่อนตรึงหมวดหยุด ค่าที่ประทับไม่ตรงกับคิดใหม่ ⇒ กราฟกับตารางเคยต่างกัน 84 vs 91)
+     🔴 กะที่มี snapshot (CT/พัก/หมวดหยุด) `computeSessionOee` ใช้ snapshot เอง = เท่าค่าที่ประทับ */
+  const trOrdersBy = useMemo(() => {
+    const m = {};
+    trOrders.forEach(o => { (m[o.session_id] ||= []).push(o); });
+    return m;
+  }, [trOrders]);
+  const trCalc = useMemo(() => computeSessionsOee({
+    sessions, ordersBySession: trOrdersBy, downtimes, defects,
+    prods: trProds, kstds: trKstds, breakPols, flowByLine, affectsLn,
+  }), [sessions, trOrdersBy, downtimes, defects, trProds, trKstds, breakPols, flowByLine, affectsLn]);
 
-  /* deps ของ loader ต้องเป็น primitive (กฎ DB ข้อ 9 — object/array ใน deps = ยิงคิวรีซ้ำไม่หยุด) */
-  const pbFrom = partWin.from, pbTo = partWin.to;
-  const beginPart = useLatestRequest();   // เปลี่ยนช่วง/ไลน์ระหว่างโหลด = คำตอบเก่าห้ามทับจอ (กฎ DB ข้อ 4)
-  const loadPartOee = useCallback(async () => {
-    const live = beginPart();
-    if (isScoped && !(trScopeLines || []).length) {
-      setPbSessions([]); setPbOrdersBy({}); setPbDowntimes([]); setPbDefects([]); setPbLoaded(true); return;
-    }
-    setPbLoading(true); setPbWarn(null);
-    try {
-      /* `select('*')` ตั้งใจ — `computeSessionOee` อ่านหลายคอลัมน์รวม `ct_snapshot`/`break_snapshot`
-         ตัดคอลัมน์พลาด = คิด %A/%P ผิดเงียบ · จำนวนแถวถูกคุมด้วยเพดาน PART_MAX_DAYS แล้ว
-         ⚠️ ต้องแบ่งหน้า (PostgREST clamp 1000 แถวเงียบๆ) + order คงที่คู่ range */
-      const sessRes = await fetchAllPages(() => {
-        let q = supabaseDR.from('production_sessions')
-          .select('*')
-          .in('status', ['open', 'pending_close', 'closed'])
-          .gte('work_date', pbFrom).lte('work_date', pbTo);
-        if (trScopeLines?.length === 1) q = q.eq('line_name', trScopeLines[0]);
-        else if (trScopeLines?.length > 1) q = q.in('line_name', trScopeLines);
-        if (selShift) q = q.eq('shift', selShift);
-        return q;
-      }, { orderBy: ['work_date', 'id'] });
-      if (!live()) return;
-      const sess = sessRes.rows;
-      const ids = sess.map(x => x.id);
-      // ⚠️ ห้าม `.in('session_id', ids)` ตรงๆ — ช่วงยาว = URL เกินเพดาน proxy แล้วคืนว่างเงียบ (กฎ DB ข้อ 5)
-      const [dtRes, defRes, ordRes] = await Promise.all([
-        fetchByIds(ids, c => supabaseDR.from('downtime_logs')
-          .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, color)').in('session_id', c)),
-        fetchByIds(ids, c => supabaseDR.from('defect_logs')
-          .select(`id, session_id, prod_order_id, defect_type_id, qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, is_trial, fix_action, excl_from_q, dr_defect_types(name_th, color, excl_from_q), prod_orders(mat_no, part_name), ${QBIN_EMBED}`).in('session_id', c)),
-        /* 🔴 30/11 — ต้องมี `id` + **เวลาเปิด/ปิดใบ** ด้วย (`opened_at`/`confirmed_at`/`stopped_at`)
-           %A/%P รายพาร์ทคิดจาก "ช่วงเวลาที่พาร์ทนั้นเปิดใบอยู่" (`matRunMinMap` · oee.js §OEE รายพาร์ท)
-           ⇒ ไม่ดึงเวลามา = ทุก MAT ถูกข้าม ⇒ เดิน 0 น. · %A/%P/OEE เป็น "—" ทั้งตาราง (user ทัก 30/11
-           *"ดู OEE รายพาร์ท ... ยังดูไม่ได้เลย"*) · `id` = ใบที่ยังเปิดค้างต้องจับคู่กับผลพิจารณาได้ */
-        fetchByIds(ids, c => supabaseDR.from('prod_orders')
-          .select('id, session_id, mat_no, status, opened_at, confirmed_at, stopped_at, qty, qty_target, qty_ok, qty_actual, qty_ng')
-          .in('session_id', c)),
-      ]);
-      if (!live()) return;
-      const obs = {};
-      ordRes.rows.forEach(o => { (obs[o.session_id] || (obs[o.session_id] = [])).push(o); });
-      setPbSessions(sess); setPbOrdersBy(obs);
-      setPbDowntimes(dtRes.rows); setPbDefects(defRes.rows);
-
-      const mats = [...new Set(ordRes.rows.map(o => o.mat_no).filter(Boolean))];
-      let prods = [], kstds = [], regErr = null;
-      for (let i = 0; i < mats.length; i += 300) {
-        const chunk = mats.slice(i, i + 300);
-        // + p_no: แกนจับกลุ่ม "พาร์ทจริง" (CLAUDE.md §พาร์ทจริง — ห้ามจับด้วยชื่อ)
-        const [pr, ks] = await Promise.all([
-          supabaseDR.from('dr_products').select('mat_no, pair_mat_no, cycle_time_sec, name, p_no').in('mat_no', chunk),
-          supabaseDR.from('kanban_standards').select('mat_no, dr_products(cycle_time_sec)').in('mat_no', chunk)
-            .then(r => r, () => ({ data: [], error: null })),
-        ]);
-        if (!live()) return;
-        if (pr.error) regErr = pr.error;
-        prods = prods.concat(pr.data || []);
-        kstds = kstds.concat(ks?.data || []);
-      }
-      setPbProds(prods); setPbKstds(kstds);
-      /* อ่านทะเบียน/แถวลูกไม่ครบ = พาร์ทหาย/CT ผิด ⇒ ต้องบอกบนจอ ห้ามโชว์เลขเฉยๆ */
-      const bad = [sessRes, dtRes, defRes, ordRes].find(r => r.error || r.truncated);
-      /* เก็บเป็น "ข้อความ" เสมอ — ยัด object error ลง state แล้ว React render ไม่ได้ (จอขาว) */
-      setPbWarn(regErr ? `${trI18n('โหลดทะเบียนสินค้า (CT/คู่ RH-LH) ไม่สำเร็จ')}: ${regErr.message || regErr}`
-        : bad ? String(bad.error?.message || bad.error || trI18n('ข้อมูลบางส่วนถูกตัด (ช่วงยาวเกิน)')) : null);
-      setPbLoaded(true);
-    } finally {
-      if (live()) setPbLoading(false);
-    }
-  }, [pbFrom, pbTo, selShift, trScopeLines, isScoped, beginPart]);
-
-  /* โหลดเฉพาะตอนอยู่แท็บนี้ — แท็บอื่นไม่ต้องจ่าย egress ของใบหยุด/ของเสียชุดที่ 2 */
-  useEffect(() => { if (viewTab === 'trend') loadPartOee(); }, [viewTab, loadPartOee]);
-
-  /* 📦 OEE รายพาร์ทของช่วง — ตัวรวมอยู่ที่ `aggregateByProduct()` · สูตรอยู่ `oee.js` (ห้ามคิดในหน้า) */
+  /* 📦 OEE รายพาร์ทของช่วง — ตัวรวมอยู่ที่ `aggregateByProduct()` · สูตรอยู่ `oee.js` (ห้ามคิดในหน้า)
+     ใช้ผลคิดสดชุดเดียวกับกราฟ (`trCalc`) · ช่วงวัน = ช่วงที่เลือกเต็ม (ถอดเพดาน 31 วันแล้ว · 09/12) */
   const pbByProduct = useMemo(() => aggregateByProduct({
-    sessions: pbSessions, ordersBySession: pbOrdersBy,
-    downtimes: pbDowntimes, defects: pbDefects,
-    prods: pbProds, kstds: pbKstds, breakPols, flowByLine, affectsLn,
-  }), [pbSessions, pbOrdersBy, pbDowntimes, pbDefects, pbProds, pbKstds, breakPols, flowByLine, affectsLn]);
+    sessions, ordersBySession: trOrdersBy, downtimes, defects,
+    prods: trProds, kstds: trKstds, breakPols, flowByLine, affectsLn, calc: trCalc,
+  }), [sessions, trOrdersBy, downtimes, defects, trProds, trKstds, breakPols, flowByLine, affectsLn, trCalc]);
 
   /* ── 📊 หัวแดชบอร์ดของแท็บรายพาร์ท — "พาร์ทไหนที่กำลังดูอยู่" ───────────────────────────
      🔴 **ห้ามรวมทุกพาร์ทเป็นหัวเดียว** — `byProduct` มีกฎ `overlap` (ไลน์เดินหลายพาร์ทพร้อมกัน
@@ -1396,13 +1331,23 @@ export default function OEEAnalytics() {
     q: d.Q == null ? null : +(d.Q * 100).toFixed(1),
   })), [partPick]);
 
-  /* กะที่ยังไม่ปิดอยู่ในช่วง = ค่าสด (ยังขยับได้) — ต้องเขียนบนจอ ไม่ใช่ปนเงียบ */
-  const pbLiveCount = useMemo(
-    () => pbSessions.filter(x => x.status === 'open' || x.status === 'pending_close').length,
-    [pbSessions]);
-
   // ── Computed rows ──────────────────────────────────────────────
-  const rows = useMemo(() => calcOEE(sessions, downtimes, defects, breakPols, flowByLine, affectsLn), [sessions, downtimes, defects, breakPols, flowByLine, affectsLn]);
+  /* 🔴 A/P/Q/OEE ของทุกแถว = ผลคิดสด `trCalc` (ชุดเดียวกับตารางรายพาร์ท) **ไม่ใช่ค่าที่ประทับ** (09/12)
+     · `agg` = ตัวตั้ง/ตัวหารของกะ ⇒ กราฟ/การ์ดรวมด้วย `sumOeeAgg()` แบบเดียวกับตาราง
+     · กะที่คิดไม่ได้ (ไม่มีใบงาน/คิดล้ม) = null ห้ามถอยไปค่าที่ประทับ (จะกลายเป็น 2 ความจริงอีก) */
+  const rows = useMemo(() => {
+    const pct = v => (v == null ? null : +(v * 100).toFixed(1));
+    return calcOEE(sessions, downtimes, defects, breakPols, flowByLine, affectsLn).map(r => {
+      const R = trCalc.bySession[r.id];
+      return { ...r, calcA: pct(R?.A), calcP: pct(R?.P), calcQ: pct(R?.Q), calcOEE: pct(R?.oee), agg: R?.agg || null };
+    });
+  }, [sessions, downtimes, defects, breakPols, flowByLine, affectsLn, trCalc]);
+  /* รวมหลายกะเป็น % (1 ตำแหน่ง) — ตัวรวมกลาง `sumOeeAgg()` ที่เดียว ห้าม wavg กับค่าชุดนี้ */
+  const aggPct = useCallback((items) => {
+    const t = sumOeeAgg(items.map(i => i.agg));
+    const pct = v => (v == null ? null : +(v * 100).toFixed(1));
+    return { oee: pct(t.oee), a: pct(t.A), p: pct(t.P), q: pct(t.Q) };
+  }, []);
 
   /* ยอดผลิตจากใบงาน (pair-aware + op-aware) ของกลุ่ม session ใดๆ — ใช้ทั้ง KPI หัวแท็บ และตารางรายช่วง
      (QC audit 2026-08-20 · T3-12: เดิมตารางรายช่วงบวก actual_qty ดิบ → บวกกันแล้วไม่เท่า KPI หัวแท็บ
@@ -1436,10 +1381,7 @@ export default function OEEAnalytics() {
       return {
         key,
         label: bucketLabel(key, period),
-        oee:   wavg(items, i => i.calcOEE, wLoad),
-        a:     wavg(items, i => i.calcA, wLoad),
-        p:     wavg(items, i => i.calcP, wRun),
-        q:     wavg(items, i => i.calcQ, wProd),
+        ...aggPct(items),
         // pair+op aware ให้ตรงกับ KPI หัวแท็บ — ไม่มีใบงานค่อยถอยไปค่า stamp
         totalQty:   ordersProducedOf(new Set(items.map(i => i.id))) ?? items.reduce((s, i) => s + (i.totalQty || 0), 0),
         ngQty:      items.reduce((s, i) => s + (i.ngQty || 0), 0),
@@ -1470,7 +1412,7 @@ export default function OEEAnalytics() {
       });
     }
     return filled;
-  }, [rows, period, ordersProducedOf]);
+  }, [rows, period, ordersProducedOf, aggPct]);
 
   // ── Overall KPIs ───────────────────────────────────────────────
   // ผลิตรวมของช่วง — นับงานคู่ RH/LH เป็น 1 คู่/stroke (เหมือนแท็บภาพรวมวันนี้ · util pairAwareTotal)
@@ -1482,7 +1424,8 @@ export default function OEEAnalytics() {
   const kpi = useMemo(() => {
     // ถ่วงน้ำหนักตรงจากทุกกะใน scope (ไม่ใช่เฉลี่ยของค่าเฉลี่ยรายวันอีกชั้น — mean-of-means ทำให้
     // วันที่ผลิตน้อยถ่วงเท่าวันที่ผลิตเยอะ) · A/OEE ถ่วงเวลารับภาระ, P ถ่วงเวลาเดินเครื่อง, Q ถ่วงจำนวนผลิต
-    const oee = wavg(rows, r => r.calcOEE, wLoad);
+    const tot = aggPct(rows);
+    const oee = tot.oee;
     // ── ฐานเวลาสำหรับ OOE/TEEP — นับเฉพาะกะที่มี OEE (กะไม่มีผลผลิตไม่ถ่วง) ──
     const valid = rows.filter(r => r.calcOEE != null && (Number(r.shift_min) || 0) > 0);
     let sumNetAvail = 0, sumShift = 0, sumBreak = 0, sumPlanned = 0;
@@ -1538,8 +1481,7 @@ export default function OEEAnalytics() {
     const calMin = lineDays * 1440;
     const r1 = (v) => (v == null ? null : +v.toFixed(1));
     return {
-      oee, a: wavg(rows, r => r.calcA, wLoad),
-      p: wavg(rows, r => r.calcP, wRun), q: wavg(rows, r => r.calcQ, wProd),
+      oee, a: tot.a, p: tot.p, q: tot.q,
       // OOE/TEEP = OEE × สัดส่วนฐานเวลา → เรียง TEEP ≤ OOE ≤ OEE เสมอ และอธิบายได้ตรงๆ
       ooe:  oee != null && sumShift > 0 ? r1(oee * (sumNetAvail / sumShift)) : null,
       teep: oee != null && calMin  > 0 ? r1(oee * (sumNetAvail / calMin))   : null,
@@ -1554,13 +1496,13 @@ export default function OEEAnalytics() {
       sessions: rows.length, total: trTotalQty,
       // ── ที่มาของ A / P / Q — user 2026-08-20: "จะรู้ได้ไงว่า A เท่านี้มาจาก downtime กี่นาที
       //    ของ work time · Q เท่านั้นมาจากดี/เสียเท่าไหร่" → แนบตัวตั้ง/ตัวหารของแต่ละตัวไปเลย
-      //    ⚠️ เป็น "ตัวเลขอธิบาย" ไม่ใช่ตัวที่เอาไปคำนวณ A/P/Q ซ้ำ — ค่าจริงยังเป็นค่าที่ stamp ตอนปิดกะ
-      //       (รวมทั้งช่วงแบบนี้จะได้ค่าใกล้ๆ แต่ไม่เท่าเป๊ะ เพราะของจริงคิดรายกะแล้วถ่วงน้ำหนัก) ── */
+      //    ⚠️ เป็น "ตัวเลขอธิบาย" ไม่ใช่ตัวที่เอาไปคำนวณ A/P/Q ซ้ำ — A/P/Q จริงมาจาก `sumOeeAgg()` ของผลคิดสด
+      //       (ตัวเลขอธิบายนี้มาจากค่าดิบของกะ จึงใกล้ๆ แต่ไม่เท่าเป๊ะ) ── */
       unplannedMinTotal: Math.round(rows.reduce((a, r) => a + (Number(r.unplannedMin) || 0), 0)),
       okQtyTotal: rows.reduce((a, r) => a + (Number(r.okQty) || 0), 0),
       ngQtyTotal: rows.reduce((a, r) => a + (Number(r.ngQty) || 0), 0),
     };
-  }, [rows, breakPols, dateFrom, dateTo, trTotalQty, linesFull, parentChildrenMap]);
+  }, [rows, breakPols, dateFrom, dateTo, trTotalQty, linesFull, parentChildrenMap, aggPct]);
 
   // ── Downtime Pareto ────────────────────────────────────────────
   // แถวดิบสำหรับ Pareto + เจาะลึก (ParetoAbcChart รวมยอด/จัด ABC/เจาะมิติเอง)
@@ -1722,6 +1664,12 @@ export default function OEEAnalytics() {
           { key: 'machine', label: trI18n("รายเครื่อง (จากเครื่องจักร)") },
         ]}
         tab={viewTab} onTab={setViewTab}
+        /* 09/12 (คำสั่ง user): ปุ่ม 🔄 + รีเฟรชอัตโนมัติ ย้ายจากแถบกรองมาเป็น Tool Bar ของหัวเพจ · เฉพาะแท็บ "ภาพรวมวันนี้" เหมือนเดิม
+           (แท็บอื่นไม่มีปุ่ม — กฎ UI §6.8.1 "ห้ามผูกปุ่มที่ทำงานแค่บางแท็บ" ⇒ แท็บที่ไม่ใช่ = ไม่วาด ไม่ใช่กดแล้วไม่เกิดอะไร) */
+        tools={viewTab === 'today' ? [
+          { key: 'refresh', label: 'โหลดใหม่', onClick: () => { loadToday(); loadTdHistory(); } },
+          { key: 'auto', label: 'รีเฟรชอัตโนมัติ', glyph: '⏱️', active: autoRefresh, onClick: () => setAutoRefresh(v => !v) },
+        ] : undefined}
         actions={<>
           {canSetTarget && (
             <button type="button" className="pg-btn"
@@ -1786,12 +1734,6 @@ export default function OEEAnalytics() {
             <span className="filter-count">
               {trI18n("อัปเดตล่าสุด")} : {lastUpdate ? lastUpdate.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
             </span>
-            <button onClick={() => { loadToday(); loadTdHistory(); }} style={{ ...s.tab(false) }} title={trI18n('โหลดใหม่')}>🔄</button>
-            <button onClick={() => setAutoRefresh(v => !v)} style={s.tab(autoRefresh)}>
-              {/* จุดเขียวนิ่ง — กระพริบสงวนให้สถานะแดง (Andon) เท่านั้น ตาม UI-CONVENTIONS */}
-              <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: autoRefresh ? 'var(--green)' : 'var(--muted)', marginRight: 6, boxShadow: autoRefresh ? '0 0 5px 1px var(--green-line)' : 'none' }} />
-              {trI18n('รีเฟรชอัตโนมัติ')}
-            </button>
             {tdLoading && <span className="filter-count">{trI18n('กำลังโหลด...')}</span>}
           </FilterBar>
 
@@ -2856,25 +2798,16 @@ export default function OEEAnalytics() {
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
             <b style={{ fontSize: 15 }}>{trI18n('เทียบทุกชิ้นงานในขอบเขตนี้')}</b>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-              {partWin.from === partWin.to ? fmtThaiDate(partWin.from) : `${fmtThaiDate(partWin.from)} – ${fmtThaiDate(partWin.to)}`}
-              {partWin.days ? ` (${partWin.days} ${trI18n('วัน')})` : ''}
+              {dateFrom === dateTo ? fmtThaiDate(dateFrom) : `${fmtThaiDate(dateFrom)} – ${fmtThaiDate(dateTo)}`}
+              {spanDays(dateFrom, dateTo) ? ` (${spanDays(dateFrom, dateTo)} ${trI18n('วัน')})` : ''}
               {' · '}{trI18n('คิดจาก')} {pbByProduct.sessions} {trI18n('กะ')} · {pbByProduct.rows.length} {trI18n('พาร์ท')}
-              {pbLoading ? ` · ${trI18n('กำลังโหลด...')}` : ''}
+              {loading ? ` · ${trI18n('กำลังโหลด...')}` : ''}
             </span>
           </div>
 
-          {/* ช่วงถูกตัด = ต้องเขียนบนจอ ห้ามตัดเงียบ */}
-          {partWin.clamped && (
-            <NoticeBar tone="info">
-              {trI18n('ช่วงที่เลือกยาว')} {partWin.asked} {trI18n('วัน — แท็บนี้คิดสดทีละกะ จึงแสดงเฉพาะ')}{' '}
-              <b>{PART_MAX_DAYS} {trI18n('วันล่าสุดของช่วง')}</b> ({fmtThaiDate(partWin.from)} – {fmtThaiDate(partWin.to)}){' '}
-              — {trI18n('อยากดูเดือนก่อน ให้เลื่อนกรอบวันที่')}
-            </NoticeBar>
-          )}
-
-          {pbWarn && (
+          {trRegWarn && (
             <NoticeBar tone="bad">
-              <b>{trI18n('ตัวเลขบางส่วนโหลดไม่ครบ')}</b> — {pbWarn} · {trI18n('ลองย่อช่วงวันให้สั้นลงแล้วกดโหลดใหม่')}
+              <b>{trI18n('ตัวเลขบางส่วนโหลดไม่ครบ')}</b> — {trRegWarn} · {trI18n('ลองกดโหลดใหม่')}
             </NoticeBar>
           )}
 
@@ -2885,11 +2818,8 @@ export default function OEEAnalytics() {
               <div><b>{trI18n('⚠️ ไลน์เดินหลายพาร์ทพร้อมกัน')}</b> — {trI18n('นาทีที่เครื่องหยุด 1 นาที ถูกคิดให้ทุกพาร์ทที่ช่วงเวลาคาบกัน')}
                 {' '}<b>{trI18n('เทียบพาร์ทต่อพาร์ทได้ แต่บวกเป็นภาพรวมไลน์ไม่ได้')}</b></div>
             )}
-            <div>{trI18n('ตัวเลขนี้คิดสดจากใบผลิต/ใบหยุดของแต่ละกะ — อาจไม่ตรงกับ %A ที่ประทับตอนปิดกะ (ทะเบียน CT/หมวดหยุด/เวลาพัก เปลี่ยนหลังปิดกะได้)')}</div>
-            <div>{trI18n('%A/%P/%Q ของช่วง = ตัวตั้งรวม ÷ ตัวหารรวม (ไม่ใช่เฉลี่ยรายกะ) — กะที่ผลิตน้อยจึงไม่ถ่วงเท่ากะที่ผลิตเยอะ')}</div>
-            {pbLiveCount > 0 && (
-              <div>🟢 {trI18n('รวมค่าสดของ')} {pbLiveCount} {trI18n('กะที่ยังไม่ปิด — ตัวเลขยังขยับได้')}</div>
-            )}
+            <div>{trI18n('ทั้งแท็บนี้ (กราฟ · การ์ด · ตาราง) คิดสดจากใบผลิต/ใบหยุดของกะที่ปิดแล้วชุดเดียวกัน — กะที่ปิดก่อนมีการตรึงทะเบียน อาจไม่ตรงกับเลขที่ประทับตอนปิดกะในหน้าอื่น')}</div>
+            <div>{trI18n('%A/%P/%Q ของช่วง = ตัวตั้งรวม ÷ ตัวหารรวม (ไม่ใช่เฉลี่ยรายกะ) · %P ตัดที่ 100% ต่อกะก่อนรวม')}</div>
             {pbByProduct.unknownQty > 0 && (
               <div><b>{trI18n('ชี้ CT ไม่ได้')} {Math.round(pbByProduct.unknownQty).toLocaleString()} {trI18n('ชิ้น')}</b> — {trI18n('พาร์ทพวกนี้ไม่อยู่ในตาราง (ไม่รู้ CT = คิด %P ไม่ได้)')}</div>
             )}
@@ -2898,9 +2828,9 @@ export default function OEEAnalytics() {
 
           {pbByProduct.rows.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--muted)', padding: '20px 0', textAlign: 'center' }}>
-              {!pbLoaded || pbLoading ? trI18n('กำลังโหลด...')
-                : pbSessions.length === 0 ? trI18n('ไม่มีกะในช่วง/ขอบเขตที่เลือก')
-                : pbProds.length === 0 ? trI18n('ยังไม่มีข้อมูลใบผลิตในช่วงที่เลือก')
+              {loading ? trI18n('กำลังโหลด...')
+                : sessions.length === 0 ? trI18n('ไม่มีกะในช่วง/ขอบเขตที่เลือก')
+                : trProds.length === 0 ? trI18n('ยังไม่มีข้อมูลใบผลิตในช่วงที่เลือก')
                 : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')}
             </div>
           ) : (

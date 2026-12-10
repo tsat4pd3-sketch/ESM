@@ -19,6 +19,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { checkWrite } from '../utils/dbWrite';
@@ -478,23 +479,37 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
 
   return (
     /* ⚠️ ไม่ปิดจาก backdrop — เป็นฟอร์มที่ตั้งค่ารอบ/ลูกค้าไว้แล้ว เผลอแตะแล้วต้องอัพไฟล์ใหม่ทั้งชุด */
-    <div className="overlay" style={{ zIndex: 2400 }}>
-      <div style={{
-        background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
-        padding: 18, width: 'min(96vw, 1100px)', margin: 'auto',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
-          <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>
-            📥 {tr(importLabel('esmart'))} — {tr('ยืนยัน order จากลูกค้า')}
-          </span>
-          <button className="tbtn" onClick={() => { reset(); onClose?.(); }}
-            style={{ background: 'none', border: 'none', color: 'var(--text2)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12, lineHeight: 1.6 }}>
+    <Modal
+      title={<>📥 {tr(importLabel('esmart'))} — {tr('ยืนยัน order จากลูกค้า')}</>}
+      sub={<span style={{ lineHeight: 1.6 }}>
           {tr("ไฟล์จากพอร์ทัลลูกค้า")} = <b>{tr('ยอดยืนยันสุดท้ายก่อนส่ง')}</b> {tr('· ระบบอัพเดท')}<b>{tr('เฉพาะพาร์ทที่อยู่ในไฟล์')}</b> ·
           {tr("พาร์ทที่ไม่อยู่ในไฟล์ถือว่า")}<b>{tr('ตรงกับ 862 อยู่แล้ว ไม่ถูกแตะ')}</b>
-        </div>
-
+        </span>}
+      onClose={() => { reset(); onClose?.(); }}
+      busy={saving}
+      width={1100}
+      z={2400}
+      footer={parsed?.ok ? <>
+              <span style={{ fontSize: 12, color: 'var(--text2)', flex: '1 1 240px' }}>
+                {tr("จะเขียน")} <b style={{ color: 'var(--accent)' }}>{willWrite}</b> {tr("ใบ (อัพเดท")} {tally.update} {tr('· สร้างใหม่')} {tally.create})
+                {tally.same ? ` · ${tr("ตรงอยู่แล้ว")} ${tally.same}` : ''}
+                {tally.locked ? ` · ${tr("ทำไปแล้ว")} ${tally.locked}` : ''}
+                {tally.unresolved ? ` · ⚠ ${tr("จับคู่ไม่ได้")} ${tally.unresolved}` : ''}
+              </span>
+              <button onClick={() => { reset(); onClose?.(); }} style={{ ...inputSt, cursor: 'pointer', fontWeight: 700 }}>{tr('ยกเลิก')}</button>
+              <button onClick={apply} disabled={saving || !canImport || !shipTo || !shipTime || legs.some(l => !l.shipTime || !l.workDate) || blockedByDup || blockedByDate}
+                style={{
+                  padding: '9px 18px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 13, fontWeight: 800,
+                  cursor: saving || !willWrite ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
+                  background: willWrite && !blockedByDup ? 'var(--accent)' : 'var(--bg3)',
+                  color: willWrite && !blockedByDup ? '#08130a' : 'var(--muted)',
+                }}>
+                {saving ? tr("กำลังบันทึก…")
+                  : blockedByDup ? tr("🚨 ติ๊กรับทราบไฟล์ซ้ำก่อน")
+                  : `✅ ${tr("ยืนยันอัพเดท")} (${willWrite})`}
+              </button>
+      </> : undefined}
+    >
         <div style={{ marginBottom: 12 }}><ImportInfo k="esmart" /></div>
 
         {profileMissing && (
@@ -725,31 +740,9 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
                 </tbody>
               </table>
             </div>
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
-              <span style={{ fontSize: 12, color: 'var(--text2)', flex: '1 1 240px' }}>
-                {tr("จะเขียน")} <b style={{ color: 'var(--accent)' }}>{willWrite}</b> {tr("ใบ (อัพเดท")} {tally.update} {tr('· สร้างใหม่')} {tally.create})
-                {tally.same ? ` · ${tr("ตรงอยู่แล้ว")} ${tally.same}` : ''}
-                {tally.locked ? ` · ${tr("ทำไปแล้ว")} ${tally.locked}` : ''}
-                {tally.unresolved ? ` · ⚠ ${tr("จับคู่ไม่ได้")} ${tally.unresolved}` : ''}
-              </span>
-              <button onClick={() => { reset(); onClose?.(); }} style={{ ...inputSt, cursor: 'pointer', fontWeight: 700 }}>{tr('ยกเลิก')}</button>
-              <button onClick={apply} disabled={saving || !canImport || !shipTo || !shipTime || legs.some(l => !l.shipTime || !l.workDate) || blockedByDup || blockedByDate}
-                style={{
-                  padding: '9px 18px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 13, fontWeight: 800,
-                  cursor: saving || !willWrite ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
-                  background: willWrite && !blockedByDup ? 'var(--accent)' : 'var(--bg3)',
-                  color: willWrite && !blockedByDup ? '#08130a' : 'var(--muted)',
-                }}>
-                {saving ? tr("กำลังบันทึก…")
-                  : blockedByDup ? tr("🚨 ติ๊กรับทราบไฟล์ซ้ำก่อน")
-                  : `✅ ${tr("ยืนยันอัพเดท")} (${willWrite})`}
-              </button>
-            </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 

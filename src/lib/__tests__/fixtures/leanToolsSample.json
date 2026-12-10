@@ -1,0 +1,1522 @@
+{
+ "_source": "LEANTOOLS.xlsm (user 2026-12-10) ชีท Process Data + OEE Data — ใช้เทียบสูตร src/lib/leanTools.js",
+ "rows": [
+  {
+   "process": "Bending",
+   "step": 1,
+   "element": "RB57 จับชิ้นงานจาก AUTOLOAD04 ไปยัง BD04",
+   "times": [
+    11.45,
+    11.2,
+    11.31,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 11.32
+  },
+  {
+   "process": "Bending",
+   "step": 2,
+   "element": "เครื่อง BENDING (BD04) ทำงาน",
+   "times": [
+    29.88,
+    29.6,
+    29.65,
+    null,
+    null,
+    5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "VA",
+   "xlCt": 29.709999999999997
+  },
+  {
+   "process": "Bending",
+   "step": 3,
+   "element": "RB57 นำชิ้นงานจาก BD04 ไปยัง JIG1",
+   "times": [
+    18.25,
+    18.7,
+    18.68,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 18.543333333333333
+  },
+  {
+   "process": "Preform",
+   "step": 4,
+   "element": "RB55 จับชิ้นงานจาก JIG1 ไปยังเครื่อง PFH102",
+   "times": [
+    11.5,
+    11.8,
+    11.88,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 11.726666666666667
+  },
+  {
+   "process": "Preform",
+   "step": 5,
+   "element": "เครื่อง Preform (PFH102) ทำงาน",
+   "times": [
+    8.45,
+    9.01,
+    8.71,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "VA",
+   "xlCt": 8.723333333333334
+  },
+  {
+   "process": "Preform",
+   "step": 6,
+   "element": "RB128 จับชิ้นงานจาก PFH102 ไปวางที่ CENTERING HDF1",
+   "times": [
+    9.06,
+    9.43,
+    9.52,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NVA",
+   "xlCt": 9.336666666666668
+  },
+  {
+   "process": "Hydroform",
+   "step": 7,
+   "element": "RB129 จับชิ้นงานจาก CENTERING HDF1 ไปยังเครื่อง HDF01",
+   "times": [
+    14.95,
+    15,
+    14.9,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NVA",
+   "xlCt": 14.950000000000001
+  },
+  {
+   "process": "Hydroform",
+   "step": 8,
+   "element": "เครื่อง HYDROFORMING (HDF01) ทำงาน",
+   "times": [
+    30.3,
+    29.98,
+    29.97,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "VA",
+   "xlCt": 30.083333333333332
+  },
+  {
+   "process": "Hydroform",
+   "step": 9,
+   "element": "RB130 นำชิ้นงานออกจาก HDF01",
+   "times": [
+    5.91,
+    5.7,
+    5.95,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NVA",
+   "xlCt": 5.853333333333333
+  },
+  {
+   "process": "Hydroform",
+   "step": 10,
+   "element": "RB130 เป่าน้ำออกจากชิ้นงาน",
+   "times": [
+    7.46,
+    7.56,
+    7.75,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NVA",
+   "xlCt": 7.59
+  },
+  {
+   "process": "Hydroform",
+   "step": 11,
+   "element": "RB130 นำชิ้นงานขึ้นสายพาน",
+   "times": [
+    5.35,
+    5.94,
+    5.8,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 5.696666666666666
+  },
+  {
+   "process": "Leser",
+   "step": 12,
+   "element": "สายพานลำเลียงชิ้นงานไปยัง LS03 ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Conveyor",
+   "cls": "NNVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Leser",
+   "step": 13,
+   "element": "RB30 จับชิ้นงานจากสายพานลำเลียงเข้า JIGหมุน หน้าเครื่อง LS03",
+   "times": [
+    35.67,
+    37.2,
+    35.88,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 36.25
+  },
+  {
+   "process": "Leser",
+   "step": 14,
+   "element": "JIGหมุนชิ้นงาน เข้าเครื่อง LS03",
+   "times": [
+    2,
+    2,
+    3,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 2.3333333333333335
+  },
+  {
+   "process": "Leser",
+   "step": 15,
+   "element": "เครื่อง LS03 ทำงาน",
+   "times": [
+    172,
+    169,
+    177,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "VA",
+   "xlCt": 172.66666666666666
+  },
+  {
+   "process": "Leser",
+   "step": 16,
+   "element": "JIGหมุนชิ้นงาน ออกเครื่อง LS03 ",
+   "times": [
+    3,
+    2,
+    3,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 2.6666666666666665
+  },
+  {
+   "process": "Leser",
+   "step": 17,
+   "element": "RB30 จับชิ้นงานจาก JIGหมุน ไปยัง สายพานลำเลียงเพื่อลำเลียงไปที่ RB84 ปลายสายพาน",
+   "times": [
+    43.31,
+    41.55,
+    43.18,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 42.68
+  },
+  {
+   "process": "Leser",
+   "step": 18,
+   "element": "สายพานลำเลียงชิ้นงานมายังโซนกลาง",
+   "times": [
+    52.77,
+    41.31,
+    57.74,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Conveyor",
+   "cls": "NNVA",
+   "xlCt": 50.606666666666676
+  },
+  {
+   "process": "Leser",
+   "step": 19,
+   "element": "RB84 จับชิ้นงานมาวางที่ POKAYOKE JIG (เช็ครู)",
+   "times": [
+    17.7,
+    17.7,
+    17.45,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 17.616666666666664
+  },
+  {
+   "process": "Leser",
+   "step": 20,
+   "element": " POKAYOKE JIG ทำการเช็ครูจากการแทง",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Leser",
+   "step": 20,
+   "element": " POKAYOKE JIG ทำการเช็ครูจากการส่องกล้อง",
+   "times": [
+    15.52,
+    15.24,
+    15.34,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 15.366666666666665
+  },
+  {
+   "process": "Leser",
+   "step": 20,
+   "element": "RB140 จับชิ้นงานจาก POKAYOKE JIG ไปยังเครื่อง MARKING JIG RH",
+   "times": [
+    14.96,
+    15.41,
+    15.28,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "VA",
+   "xlCt": 15.216666666666667
+  },
+  {
+   "process": "Leser",
+   "step": 20,
+   "element": "เครื่อง MARKING ทำงาน",
+   "times": [
+    21.12,
+    21.13,
+    21.32,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "NNVA",
+   "xlCt": 21.19
+  },
+  {
+   "process": "Leser",
+   "step": 21,
+   "element": "RB132 จับชิ้นงานจาก MARKING JIG RH ไปยัง SP85 (เครื่องยิงนัท)",
+   "times": [
+    11.34,
+    11.08,
+    10.58,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 11
+  },
+  {
+   "process": "Leser",
+   "step": 22,
+   "element": "เครื่อง SP85ทำงาน *M8ไม่มีเกลียว จำนวน3point (3pointที่ท่อHDF)",
+   "times": [
+    30.02,
+    30.1,
+    29.47,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "NNVA",
+   "xlCt": 29.863333333333333
+  },
+  {
+   "process": "Leser",
+   "step": 23,
+   "element": "RB132 จับชิ้นงานจาก SP85 ไปยัง JIG1#60",
+   "times": [
+    7.98,
+    7.08,
+    8.65,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 7.903333333333333
+  },
+  {
+   "process": "Leser",
+   "step": 24,
+   "element": "RB114 จับชิ้นงานจาก JIG1#60 ไปยัง SP78",
+   "times": [
+    7.08,
+    6.85,
+    7.81,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 7.246666666666666
+  },
+  {
+   "process": "Leser",
+   "step": 25,
+   "element": "เครื่อง SP78 ทำงาน *M8มีเกลียว จำนวน3point (3pointที่ท่อHDF)",
+   "times": [
+    28.42,
+    30.47,
+    29.57,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "NNVA",
+   "xlCt": 29.486666666666668
+  },
+  {
+   "process": "Leser",
+   "step": 26,
+   "element": "RB114 จับชิ้นงานจาก SP78 เคลื่อนไปยัง กล้องเช็ค",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Leser",
+   "step": 27,
+   "element": "JIG กล้องตรวจเช็ค",
+   "times": [
+    10.18,
+    10.6,
+    10.03,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 10.270000000000001
+  },
+  {
+   "process": "Leser",
+   "step": 28,
+   "element": "RB114 นำชิ้นงานจาก กล้องเช็ค ไปวางยัง JIG4#60",
+   "times": [
+    12.68,
+    12.93,
+    13.06,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 12.89
+  },
+  {
+   "process": "Marking",
+   "step": 29,
+   "element": "RB116 เข้าหยิบชิ้นส่วนที่ TOWER จำนวน 2 ชิ้น",
+   "times": [
+    10.08,
+    10.28,
+    9.36,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 9.906666666666666
+  },
+  {
+   "process": "Marking",
+   "step": 30,
+   "element": "RB116 นำชิ้นส่วน 2 ชิ้น เข้าเครื่อง SP80 (เครื่องยิงนัท)",
+   "times": [
+    4.21,
+    4.33,
+    4.57,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 4.37
+  },
+  {
+   "process": "Marking",
+   "step": 31,
+   "element": "เครื่อง SP80 ทำงาน *M6มีเกลียว จำนวน3point  (1pointที่ท่อHDF)",
+   "times": [
+    4.78,
+    4.56,
+    4.73,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "NNVA",
+   "xlCt": 4.69
+  },
+  {
+   "process": "Marking",
+   "step": 32,
+   "element": "RB116 เข้าจับชิ้นงาน(ท่อ) ที่ JIG4#60 ไปยัง SP80 (เครื่องยิงนัท)",
+   "times": [
+    10.86,
+    10.06,
+    9.85,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 10.256666666666668
+  },
+  {
+   "process": "Marking",
+   "step": 33,
+   "element": "เครื่อง SP80 ทำงาน *M6มีเกลียว จำนวน3point (2pointที่part)",
+   "times": [
+    4.78,
+    4.98,
+    5.83,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "NNVA",
+   "xlCt": 5.196666666666667
+  },
+  {
+   "process": "Marking",
+   "step": 34,
+   "element": "RB116 นำชิ้นงานจาก SP80 ไปยัง JIG5#60",
+   "times": [
+    15.53,
+    16.23,
+    15.75,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 15.836666666666666
+  },
+  {
+   "process": "Marking",
+   "step": 35,
+   "element": "RB119 เข้าหยิบชิ้นส่วนที่ TOWER จำนวน 1 ชิ้น ",
+   "times": [
+    5.43,
+    5.3,
+    5.36,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 5.363333333333333
+  },
+  {
+   "process": "Marking",
+   "step": 36,
+   "element": "RB119 เข้าจับชิ้นงาน ที่ JIG5#60 ไปยัง SP81 (เครื่องยิงนัท)",
+   "times": [
+    1.9,
+    1.78,
+    1.3,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 1.66
+  },
+  {
+   "process": "Auto",
+   "step": 37,
+   "element": "เครื่อง SP81 *M6ไม่มีเกลียว จำนวน2point (2pointที่part)",
+   "times": [
+    2.73,
+    2.7,
+    3.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Machine",
+   "cls": "NNVA",
+   "xlCt": 2.8766666666666665
+  },
+  {
+   "process": "Auto",
+   "step": 38,
+   "element": "RB119 นำชิ้นงานออกจาก SP81 ไปยัง กล้องเช็ค",
+   "times": [
+    3.81,
+    4.35,
+    3.86,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "NNVA",
+   "xlCt": 4.006666666666667
+  },
+  {
+   "process": "Auto",
+   "step": 39,
+   "element": "JIG กล้องตรวจเช็ค",
+   "times": [
+    6.93,
+    7.66,
+    6.71,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 7.1000000000000005
+  },
+  {
+   "process": "Auto",
+   "step": 40,
+   "element": "RB119 นำชิ้นงานออกจาก กล้องเช็ค ไปยัง JIG6#60",
+   "times": [
+    12.2,
+    12.4,
+    11.45,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "VA",
+   "xlCt": 12.016666666666666
+  },
+  {
+   "process": "Auto",
+   "step": 41,
+   "element": "RB126/RB127 ทำการ เชื่อมชิ้นงาน ที่ JIG6#60",
+   "times": [
+    49.89,
+    48.45,
+    43.25,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Robot",
+   "cls": "VA",
+   "xlCt": 47.196666666666665
+  },
+  {
+   "process": "Auto",
+   "step": 42,
+   "element": "JIG6#60 หมุนออก ส่งไปยัง พนักงาน",
+   "times": [
+    5.55,
+    5.96,
+    7.16,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "JIG",
+   "cls": "NNVA",
+   "xlCt": 6.223333333333334
+  },
+  {
+   "process": "Auto",
+   "step": 43,
+   "element": "พนักงาน1 ทำการยกชิ้นงานออกจาก JIG6#60 ไปยัง JIG RIVET",
+   "times": [
+    4.33,
+    5.9,
+    5.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 5.1433333333333335
+  },
+  {
+   "process": "Auto",
+   "step": 44,
+   "element": "พนักงาน1 หมุนตัว 90 องศา",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Auto",
+   "step": 45,
+   "element": "พนักงาน1 ส่งชิ้นงานให้ พนักงาน2 รับ",
+   "times": [
+    1.48,
+    1.29,
+    1.5,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "VA",
+   "xlCt": 1.4233333333333331
+  },
+  {
+   "process": "Auto",
+   "step": 46,
+   "element": "พนักงาน2 นำชิ้นงานวางลงที่ รางไหล",
+   "times": [
+    2.46,
+    2.76,
+    2.78,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 2.6666666666666665
+  },
+  {
+   "process": "Auto",
+   "step": 47,
+   "element": "พนักงาน2 นำ rivet ใส่ชิ้นงาน จำนวน2ตัว",
+   "times": [
+    7.68,
+    8.4,
+    7.65,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "VA",
+   "xlCt": 7.909999999999999
+  },
+  {
+   "process": "Auto",
+   "step": 48,
+   "element": "พนักงาน2 ทำการใส่ rivet",
+   "times": [
+    12.51,
+    12.3,
+    12.03,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 12.280000000000001
+  },
+  {
+   "process": "Auto",
+   "step": 49,
+   "element": "พนักงาน2 ทำการปล่อยชิ้นงานไหลไปยัง INSPACTION60",
+   "times": [
+    4.66,
+    4.78,
+    4.37,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 4.603333333333334
+  },
+  {
+   "process": "Auto",
+   "step": 50,
+   "element": "พนักงาน3 นำชิ้นงานออกจาก รางไหล ไปวางยัง table",
+   "times": [
+    3.96,
+    4.26,
+    4.41,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 4.21
+  },
+  {
+   "process": "Auto",
+   "step": 51,
+   "element": "พนักงาน3 หมุนตัวไปยัง table",
+   "times": [
+    0.88,
+    1.43,
+    1.15,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 1.1533333333333333
+  },
+  {
+   "process": "Auto",
+   "step": 52,
+   "element": "พนักงาน3 วางชิ้นงานบน table",
+   "times": [
+    1.86,
+    2.76,
+    2.16,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "VA",
+   "xlCt": 2.2600000000000002
+  },
+  {
+   "process": "Auto",
+   "step": 53,
+   "element": "พนักงาน3 จับเครื่องมือ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "VA",
+   "xlCt": 1
+  },
+  {
+   "process": "Auto",
+   "step": 54,
+   "element": "พนักงาน3 ทำการตรวจเช็ค 13 ตำแหน่ง",
+   "times": [
+    31.55,
+    28.65,
+    39.12,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 33.10666666666666
+  },
+  {
+   "process": "Auto",
+   "step": 55,
+   "element": "พนักงาน3 วางเครื่องมือ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 56,
+   "element": "พนักงาน3 ยกชิ้นงานออกจาก table",
+   "times": [
+    1.24,
+    1.16,
+    1.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 1.2
+  },
+  {
+   "process": "Man",
+   "step": 57,
+   "element": "พนักงาน3 หมุนตัว 90 องศา",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 58,
+   "element": "พนักงาน3 วางชิ้นงานบน RACK",
+   "times": [
+    4.41,
+    3.78,
+    4.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 4.13
+  },
+  {
+   "process": "Man",
+   "step": 59,
+   "element": "พนักงาน4 หัน45องศา ไปวางยังโต๊ะตรวจสอบ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 60,
+   "element": "พนักงาน4 ทำการตรวจสอบ",
+   "times": [
+    50,
+    55,
+    50,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 51.666666666666664
+  },
+  {
+   "process": "Man",
+   "step": 61,
+   "element": "พนักงาน4 ยกชิ้นงานออกจากโต๊ะตรวจสอบ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 62,
+   "element": "พนักงาน4 หัน45องศา",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 63,
+   "element": "พนักงาน4 วางชิ้นงานบน Rack",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 64,
+   "element": "พนักงาน3 หมุนตัวไปยัง table",
+   "times": [
+    0.88,
+    1.43,
+    1.15,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1.1533333333333333
+  },
+  {
+   "process": "Man",
+   "step": 65,
+   "element": "พนักงาน3 วางชิ้นงานบน table",
+   "times": [
+    1.86,
+    2.76,
+    2.16,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 2.2600000000000002
+  },
+  {
+   "process": "Man",
+   "step": 66,
+   "element": "พนักงาน3 จับเครื่องมือ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 67,
+   "element": "พนักงาน3 ทำการตรวจเช็ค 13 ตำแหน่ง",
+   "times": [
+    31.55,
+    28.65,
+    39.12,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "VA",
+   "xlCt": 33.10666666666666
+  },
+  {
+   "process": "Man",
+   "step": 68,
+   "element": "พนักงาน3 วางเครื่องมือ",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 69,
+   "element": "พนักงาน3 ยกชิ้นงานออกจาก table",
+   "times": [
+    1.24,
+    1.16,
+    1.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 1.2
+  },
+  {
+   "process": "Man",
+   "step": 70,
+   "element": "พนักงาน3 หมุนตัว 90 องศา",
+   "times": [
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NVA",
+   "xlCt": 1
+  },
+  {
+   "process": "Man",
+   "step": 71,
+   "element": "พนักงาน3 วางชิ้นงานบน RACK",
+   "times": [
+    4.41,
+    3.78,
+    4.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "xlType": "Man",
+   "cls": "NNVA",
+   "xlCt": 4.13
+  }
+ ],
+ "oee": {
+  "Bending": {
+   "a": 0.03,
+   "p": 0.03,
+   "q": 0.12
+  },
+  "Preform": {
+   "a": 1,
+   "p": 1,
+   "q": 1
+  },
+  "Hydroform": {
+   "a": 1,
+   "p": 1,
+   "q": 1
+  },
+  "Leser": {
+   "a": 1,
+   "p": 1,
+   "q": 1
+  },
+  "Marking": {
+   "a": 1,
+   "p": 1,
+   "q": 1
+  },
+  "Auto": {
+   "a": 1,
+   "p": 1,
+   "q": 1
+  },
+  "Man": {
+   "a": 1,
+   "p": 1,
+   "q": 1
+  }
+ }
+}

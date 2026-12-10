@@ -41,6 +41,7 @@ import { visibleInterval } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { OPEN_MO_STATUSES } from '../utils/dieStatus';
+import { fetchByIds } from '../utils/fetchByIds';
 // วันงาน — ของกลาง (ตัด 08:00 · 12/10 เลิกก๊อปฟังก์ชันไว้ในไฟล์ตามกฎ CLAUDE.md)
 import { useWorkDate } from '../utils/useWorkDate';   // 📅 จอแขวนเปิดค้างข้ามวัน — ต้องอัปเดตวันงานเอง (12/11)
 import SectionScopeSelect from '../components/SectionScopeSelect';
@@ -166,10 +167,12 @@ export default function TvBoard({ onOpenMenu = null }) {
       if (planRes.error) throw planRes.error;
       const cls = clsRes.data || [];
       const eqIds = [...new Set(cls.map(c => c.equipment_id).filter(Boolean))];
-      const { data: jigs, error: jErr } = eqIds.length
-        ? await supabaseDR.from('jigs').select('id, name, jig_no, machine_no, line_name').in('id', eqIds)
-        : { data: [] };
-      if (jErr) throw jErr;   // ไม่รู้ชื่ออุปกรณ์ = แผน PM ขึ้นไม่ครบ ห้ามเงียบ
+      /* 08/12: เดิม `.in('id', eqIds)` ก้อนเดียว — อุปกรณ์หลายร้อยตัว = URL หลายสิบ KB
+         ⇒ proxy ตอบ 502 (INET) / ว่างเงียบ ⇒ แบ่งชุดผ่าน fetchByIds (กฎเขียน/อ่าน DB ข้อ 5) */
+      const { rows: jigs, error: jErr } = eqIds.length
+        ? await fetchByIds(eqIds, (part) => supabaseDR.from('jigs').select('id, name, jig_no, machine_no, line_name').in('id', part))
+        : { rows: [] };
+      if (jErr) throw new Error(jErr);   // ไม่รู้ชื่ออุปกรณ์ = แผน PM ขึ้นไม่ครบ ห้ามเงียบ
       setD({ mo: moRes.data || [], plans: planRes.data || [], cls, jigs: jigs || [], loadErr: false });
       setErr(null);
     } catch (e) { setErr(e?.message || 'โหลดข้อมูลไม่สำเร็จ'); }

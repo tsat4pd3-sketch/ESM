@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import { invalidateTable } from '../utils/masterInvalidate';
@@ -136,7 +137,6 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
   const t = plan?.totals;
   const body = (
     <div style={{ display: 'grid', gap: 12 }}>
-      <h3 style={{ margin: 0, fontSize: 17 }}>📥 {tr(importLabel('store_stock'))}</h3>
       <ImportInfo k="store_stock" />
       <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.6 }}>
         {tr('ไฟล์ Stock_Store.xlsm — 1 ชีท = 1 พื้นที่ (R401 · R402 · S401…S408) · คอลัมน์ Mat\'l SAP / Part Name / STD/PC / MAX / MIN')}<br />
@@ -203,27 +203,25 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
             <List rows={plan.dupAcross} render={d => <><b>{d.mat}</b> — {d.sheets.join(tr(" และ "))} ({tr("ขึ้นทั้ง 2 บอร์ด · ที่จัดเก็บหลักใช้ชีทแรก")})</>} />
           </Sec>
         )}
-
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <button type="button" onClick={onClose} style={storeBtn('secondary')}>{tr('ยกเลิก')}</button>
-          <button type="button" onClick={confirm} disabled={busy || !canEdit || loadErr.length > 0 || !plan.sheets.length}
-            style={storeBtn('primary', { opacity: busy || !canEdit || loadErr.length || !plan.sheets.length ? 0.5 : 1 })}>
-            {busy ? tr('กำลังบันทึก…') : `${tr('ยืนยันนำเข้า')} ${t.sheets} ${tr('บอร์ด')}`}
-          </button>
-        </div>
       </>)}
     </div>
   );
 
   return (
-    <div className="overlay">
-      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: 'min(900px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onClose} aria-label={tr('ปิด')} title={tr('ปิด')}
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: 2 }}>✕</button>
-        </div>
-        {body}
-      </div>
-    </div>
+    <Modal
+      title={<>📥 {tr(importLabel('store_stock'))}</>}
+      onClose={onClose}
+      busy={busy}
+      width={900}
+      footer={plan ? <>
+          <button type="button" onClick={onClose} style={storeBtn('secondary')}>{tr('ยกเลิก')}</button>
+          <button type="button" onClick={confirm} disabled={busy || !canEdit || loadErr.length > 0 || !plan.sheets.length}
+            style={storeBtn('primary', { opacity: busy || !canEdit || loadErr.length || !plan.sheets.length ? 0.5 : 1 })}>
+            {busy ? tr('กำลังบันทึก…') : `${tr('ยืนยันนำเข้า')} ${t.sheets} ${tr('บอร์ด')}`}
+          </button>
+      </> : undefined}
+    >
+      {body}
+    </Modal>
   );
 }

@@ -72,7 +72,16 @@ language sql stable set search_path = '' as $$
   select grp.legacy_plant() = any (grp.write())
 $$;
 
+-- "งานของระบบ" = ฟังก์ชัน DEFINER ที่ grp_definer เป็นเจ้าของ (20261209a) ถูกเรียกโดยไม่มีผู้ใช้
+-- (cron · trigger จาก service_role/GoTrue · edge function ด้วย service_role) ⇒ เห็น/แก้ทุกโรงงานเหมือนเดิม
+-- 🔴 ผูกกับ current_user = grp_definer เท่านั้น — คน login (authenticated/anon) ได้ false เสมอ ต่อให้บัตรหาย
+create or replace function grp.is_system() returns boolean
+language sql stable set search_path = '' as $$
+  select current_user = 'grp_definer'
+     and coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', 'service_role') = 'service_role'
+$$;
+
 grant execute on function grp.legacy_plant(), grp.claims(), grp.see(), grp.write(), grp.home(),
-  grp.default_plant(), grp.is_central() to anon, authenticated, service_role;
+  grp.default_plant(), grp.is_central(), grp.is_system() to anon, authenticated, service_role;
 
 select 'grp core พร้อม' as "ผล", grp.legacy_plant() as "โรงงานเดิม";
