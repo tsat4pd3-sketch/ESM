@@ -5,7 +5,7 @@
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
 # ACTION: apply   (Main: a→b→c→09a→10a→10b→10c · DR: a→c→09a→10a→10c · รันซ้ำได้)
 #         rollback (ต่อฐาน: 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
-#   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE ออกจาก esm-functions "ก่อน"
+#   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE/GRP_LEGACY_PLANT ออกจาก esm-functions + esm-dr-functions "ก่อน"
 # ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูคอลัมน์ "ต้องไล่มือ" ท้าย 09a / 10a / 10c
 # 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++
 apiVersion: batch/v1
@@ -22,7 +22,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "9b638a9df23199693b777aef003e58a03e97f1ef" }
+            - { name: REF, value: "c4a7b3ff4af0cdae114343dfd728d76269da76b2" }
           command:
             - sh
             - -c
@@ -43,10 +43,10 @@ spec:
               aeda5549446d5983e648b4c3760b47132ab4c6326f007cfbdf39f40729603553  20261208c_grp_plant_scope_both.sql
               65b287ad4591765e5ad967f81db09042e4ebcafcff150ef6accaa6d93eefec31  20261209a_grp_definer_both.sql
               066dc40206b134818f65c11686df7b5f6661207b6e905bba9a77d8cc54e40570  20261210a_grp_system_jobs_both.sql
-              68df0551f886cba6ecf7d5fe5b6f5d52ebd94c929edc77ce4aab5218a4309698  20261210b_grp_notify_main.sql
+              06fdb1142fadc8248063f2ed2e3a27daa7d0bade57c159a17abf03f49345a562  20261210b_grp_notify_main.sql
               8d2423c912eb5ab6a13f88940138620561c4e474129f99bda556c3aab1c6d303  20261210c_grp_plant_unique_both.sql
               39c3c2e9eee946379047d40f6e6dec472f12059cb0daf3daeba9a025aa5a5502  20261210_grp_plant_unique.rollback_both.sql
-              7b7309481e3b853e6f1a044e1029758d99f8bd0ee6b226ec061d3a103a7c5276  20261210_grp_notify.rollback_main.sql
+              af766410de8bc943fcbd9c816d298f1e655f1928155dcbc0cc198211faf0fef7  20261210_grp_notify.rollback_main.sql
               c0dc7a6d39ca0b39118c4b893cfe671eaa150135bfaf0918449dc1e457ad4c8f  20261210_grp_system_jobs.rollback_both.sql
               801783b7d2b4c7876e4e13f52264c02915098da09948d6731f3459c71a08efc8  20261209_grp_definer.rollback_both.sql
               40c428ec9668f3f652ebee8640751d2f62309c93e5e740d3a4e452a090674a7a  20261208_grp_plant_scope.rollback_both.sql
