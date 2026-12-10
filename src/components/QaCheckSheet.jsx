@@ -54,6 +54,7 @@ import { addDaysStr, getWorkDate, getCurrentShift } from '../utils/workDate';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 const STAGE = QA_STAGES;
 const RANK = { M: { label: 'M', color: '#f59e0b' }, SC: { label: 'SC', color: '#ef4444' } };
@@ -839,10 +840,10 @@ export default function QaCheckSheet({ canRecord }) {
         <div role="dialog" aria-modal="true" aria-label={tr('ใบ Inspection Data')}
           style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', flexDirection: 'column', padding: isMobile ? 0 : 16 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', background: 'var(--card)', borderBottom: '1px solid var(--border)' }}>
-            <b style={{ fontSize: 14 }}>📄 {tr('ใบ Inspection Data')}</b>
+            <b style={{ fontSize: 14 }}><Icon glyph="📄" size="1em" /> {tr('ใบ Inspection Data')}</b>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{sheet?.part_no} · {sheet?.work_date} · {sheet?.shift === 'night' ? tr('กะดึก') : tr('กะเช้า')} · {tr('รวมทุกรอบของกะ')}</span>
             <span style={{ flex: 1 }} />
-            <button type="button" className="tbtn" onClick={handlePrintView} style={{ fontWeight: 700 }}>{tr('🖨️ พิมพ์ / บันทึก PDF')}</button>
+            <button type="button" className="tbtn" onClick={handlePrintView} style={{ fontWeight: 700 }}>{<><Icon glyph="🖨️" size="1em" /> {tr('พิมพ์ / บันทึก PDF')}</>}</button>
             <button type="button" className="tbtn" onClick={handleCsv}>{tr('⬇ CSV')}</button>
             <button type="button" className="tbtn" onClick={() => setViewHtml('')} aria-label={tr('ปิด')}>✕</button>
           </div>
@@ -884,7 +885,7 @@ export default function QaCheckSheet({ canRecord }) {
                 ))}
               </select>
               <button type="button" onClick={() => setScanOpen(true)} title={tr('สแกนบาร์โค้ด MAT บนกล่อง/คัมบัง')}
-                style={{ flexShrink: 0, minWidth: 44, padding: '0 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}>📷</button>
+                style={{ flexShrink: 0, minWidth: 44, padding: '0 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}><Icon glyph="📷" size="1em" /></button>
             </div>
           </div>
           <div>
@@ -895,8 +896,8 @@ export default function QaCheckSheet({ canRecord }) {
           <div>
             <label style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{tr('กะ')}</label>
             <select style={inputSt} value={shift} onChange={e => setShift(e.target.value)}>
-              <option value="day">{tr('☀️ กะเช้า')}</option>
-              <option value="night">{tr('🌙 กะดึก')}</option>
+              <option value="day">{tr('กะเช้า')}</option>
+              <option value="night">{tr('กะดึก')}</option>
             </select>
           </div>
           <div>
@@ -932,14 +933,14 @@ export default function QaCheckSheet({ canRecord }) {
               {summary.na > 0 && <Chip label={`${tr("ข้าม")} ${summary.na}`} color={JUDGE.na.color} />}
               {sheet?.status === 'done'
                 ? <Chip label={sheet.result === 'pass' ? tr('✅ ปิดใบแล้ว — ผ่าน') : tr('⛔ ปิดใบแล้ว — ไม่ผ่าน')} color={sheet.result === 'pass' ? '#22c55e' : '#ef4444'} />
-                : <Chip label={sheet ? tr('📝 กำลังตรวจ') : tr('○ ยังไม่เริ่มตรวจ')} color={sheet ? '#4d9fff' : '#6b7280'} />}
+                : <Chip label={sheet ? tr('กำลังตรวจ') : tr('○ ยังไม่เริ่มตรวจ')} color={sheet ? '#4d9fff' : '#6b7280'} />}
               <span style={{ flex: 1 }} />
               {/* ใบปิดเองเมื่อตัวเดินกฎบอก "ยอมรับ" — ไม่มีปุ่มปิดใบ/ผ่านทั้งหมด (ตรวจทีละชิ้น 2026-09-07) */}
               <Chip label={`${tr("ชิ้นที่ตรวจแล้ว")} ${pieces.length}`} color="#6b7280" />
               <button type="button" className="tbtn" disabled={printing || !matchesKey(sheet)} onClick={handleView}
                 title={matchesKey(sheet) ? tr('ดูผลทั้งกะแบบใบ Inspection Data (ทุกรอบ/ทุกชิ้น) — พิมพ์/บันทึก PDF ได้จากหน้าที่เปิด') : tr('ยังไม่มีใบตรวจของรอบนี้')}
                 style={{ padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
-                {printing ? tr('กำลังเตรียม…') : tr('📄 ใบ Inspection Data')}
+                {printing ? tr('กำลังเตรียม…') : <><Icon glyph="📄" size="1em" /> {tr('ใบ Inspection Data')}</>}
               </button>
               <button type="button" className="tbtn" disabled={!matchesKey(sheet)} onClick={handleCsv}
                 title={tr('ดาวน์โหลดผลตรวจทั้งกะเป็น CSV (คอลัมน์เดียวกับใบ Inspection Data)')}
@@ -961,7 +962,7 @@ export default function QaCheckSheet({ canRecord }) {
               <button type="button" className="tbtn" disabled={csvBusy || !partId} onClick={exportResultsCsv}
                 title={tr('ผลตรวจทุกจุด ทุกรอบ ของพาร์ทนี้ในช่วงที่เลือก — เปิดใน Excel ได้ (ช่องว่าง = ไม่มีค่า ไม่ใช่ 0)')}
                 style={{ padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
-                {csvBusy ? tr('กำลังรวบรวม…') : tr('📥 CSV ผลตรวจ')}
+                {csvBusy ? tr('กำลังรวบรวม…') : <><Icon glyph="📥" size="1em" /> {tr('CSV ผลตรวจ')}</>}
               </button>
             </>
           )}
@@ -1018,7 +1019,7 @@ export default function QaCheckSheet({ canRecord }) {
                             <CalloutPin key={i.id} xPct={i.pos_x} yPct={i.pos_y} layerW={imgBox.w} layerH={imgBox.h}
                               size={BK} label={i.balloon_no} color={pinColor(i)} selected={selItemId === i.id}
                               hollow={!pinJudged(i)}
-                              offX={i.label_dx} offY={i.label_dy} badge={i.image_path ? '🔍' : null}
+                              offX={i.label_dx} offY={i.label_dy} badge={i.image_path ? '' : null}
                               title={`#${i.balloon_no} ${i.characteristic}${i.rank ? ` · ${i.rank}` : ''} — ${pinJudged(i) ? (tr(JUDGE[resById.get(i.id).judgement]?.label) || '') : tr('ยังไม่ตรวจ')}${i.image_path ? tr(' · แตะเพื่อดูรูปซูมจุดนี้') : ''}`}
                               onClick={() => focusItem(i.id)} />
                           ))}
@@ -1032,7 +1033,7 @@ export default function QaCheckSheet({ canRecord }) {
                         </span>
                         <span>🟢 {tr("ทึบเขียว = ผ่าน")}</span><span>🔴 {tr("ทึบแดง = ไม่ผ่าน")}</span><span>⚪ {tr("ทึบเทา = ข้าม")}</span>
                         <span>{tr('· แตะหมุดเพื่อไปที่จุดนั้น')}</span>
-                        {pinItems.some(i => i.image_path) && <span>· 🔍 = {tr("มีรูปซูมของจุด แตะหมุดเพื่อดู")}</span>}
+                        {pinItems.some(i => i.image_path) && <span>· <Icon glyph="🔍" size="1em" /> = {tr("มีรูปซูมของจุด แตะหมุดเพื่อดู")}</span>}
                       </div>
                     </div>
                   )}
@@ -1090,7 +1091,7 @@ export default function QaCheckSheet({ canRecord }) {
               return (
                 <button key={s.id} onClick={() => { setWorkDate(s.work_date); setShift(s.shift); setRoundNo(s.round_no); }}
                   style={{ ...ghostBtn, padding: '6px 10px', borderColor: cur ? 'var(--accent)' : `${color}55`, color, fontWeight: cur ? 800 : 600 }}>
-                  {s.work_date} · {s.shift === 'day' ? '☀️' : '🌙'} {tr('รอบ')} {s.round_no}
+                  {s.work_date} · {s.shift === 'day' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>} {tr('รอบ')} {s.round_no}
                   {s.status === 'done' ? (s.result === 'pass' ? ' ✓' : ' ✕') : ' …'}
                   {s.status === 'done' && s.approval_status === 'pending' ? ` · ${tr('รออนุมัติ')}` : ''}
                   {s.status === 'done' && s.approval_status === 'rejected' ? ` · ${tr('ตีกลับ')}` : ''}

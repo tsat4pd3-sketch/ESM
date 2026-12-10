@@ -6,6 +6,7 @@ import { tr } from '../../utils/i18n';
 import TabBar from '../../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { DIMENSIONS, lv, makeDemo } from './definitions';
 import { Badge, cardSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ป้ายระดับความสามารถ — ใช้ทั้งแท็บมิติและแท็บบันได ห้ามวาดเองซ้ำ */
 function LevelPill({ n, dim }) {
@@ -16,7 +17,7 @@ function LevelPill({ n, dim }) {
       display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700,
       color: dim ? 'var(--muted)' : col, border: `1px solid ${dim ? 'var(--border2)' : col}`,
       borderRadius: 'var(--r-pill)', padding: '2px 9px', whiteSpace: 'nowrap', opacity: dim ? 0.75 : 1,
-    }}>{L.icon} {tr(L.name)}</span>
+    }}><Icon glyph={L.icon} size="1em" /> {tr(L.name)}</span>
   );
 }
 
@@ -33,7 +34,7 @@ export function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
 
       {dims.map(dim => (
         <div key={dim.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 800, marginTop: 2 }}>{dim.icon} {tr(dim.label)}</div>
+          <div style={{ fontSize: 15.5, fontWeight: 800, marginTop: 2 }}><Icon glyph={dim.icon} size="1em" /> {tr(dim.label)}</div>
           {dim.qs.map((q, qi) => {
             const missing = q.chain.filter(s => !s.have(c)).length;
             const gained = q.full > q.now;
@@ -61,7 +62,7 @@ export function DimensionTab({ c, ents, demoOn, day, navigate, isMobile }) {
                           background: ok ? 'var(--green-dim)' : sim ? 'var(--blue-dim)' : 'transparent',
                           border: `1px ${ok ? 'solid' : 'dashed'} ${ok ? 'var(--green-line)' : sim ? 'var(--blue)' : 'var(--border2)'}`,
                         }}>
-                          {ok ? '✓' : sim ? '🧪' : '○'} {tr(s.l)}
+                          {ok ? '✓' : sim ? <><Icon glyph="🧪" size="1em" /></> : '○'} {tr(s.l)}
                           <span style={{ opacity: 0.65, marginLeft: 4 }}>· {tr(s.d)}</span>
                         </span>
                       </span>

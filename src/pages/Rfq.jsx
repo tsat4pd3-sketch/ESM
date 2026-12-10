@@ -35,6 +35,7 @@ import { DeleteButton } from '../components/IconButton';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 /* ═══════════════════════════════════════════════════════════════════════════
    💼 RFQ / เสนอราคา — Marketing (Q-neX เฟส 1) — /rfq · 2026-10-30
    แบบเต็ม: docs/MARKETING-QNEX-DESIGN.md · กฎโมดูล: docs/modules/mkt-rfq.md
@@ -233,7 +234,7 @@ export default function Rfq() {
     if (m.mode === 'create') {
       if (!m.name.trim()) { setSaving(false); return toast.error(tr("กรอกชื่อโปรเจค")); }
       const tpl = templates.find(t => t.id === m.template_id);
-      if (!tpl) { setSaving(false); return toast.error(tr("เลือกแม่แบบเฟส (ลูกค้า) — ยังไม่มีแม่แบบ ให้ไปตั้งที่ /npi แท็บ ⚙️")); }
+      if (!tpl) { setSaving(false); return toast.error(tr("เลือกแม่แบบเฟส (ลูกค้า) — ยังไม่มีแม่แบบ ให้ไปตั้งที่ /npi แท็บ")); }
       const resP = await supabase.from('npi_projects').insert({
         project_code: nextProjectCode(npiProjects.map(p => p.project_code), today),
         name: m.name.trim(), customer: m.customer || null, model: m.model || null, template_id: tpl.id,
@@ -355,7 +356,7 @@ export default function Rfq() {
       {rfqId && !rfq && !loading && <WarnBar color="var(--amber)">{tr('ไม่พบ RFQ ตามลิงก์นี้ (อาจถูกลบ หรือคุณไม่มีสิทธิ์เห็น) —')} <button style={ghost} onClick={() => setRfq('')}>{tr('กลับไปรายการ')}</button></WarnBar>}
 
       {rfqModal && (
-        <Modal title={rfqModal.id ? `✏️ ${rfqModal.rfq_no}` : tr("+ RFQ ใหม่")} onClose={() => setRfqModal(null)} width={760}
+        <Modal title={rfqModal.id ? `${rfqModal.rfq_no}` : tr("+ RFQ ใหม่")} onClose={() => setRfqModal(null)} width={760}
           footer={<><button style={ghost} onClick={() => setRfqModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveRfq}>{tr('บันทึก')}</button></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr('เลข RFQ')} hint={tr('ระบบออกให้ แก้ได้')}><input style={inp} value={rfqModal.rfq_no} onChange={e => setRfqModal({ ...rfqModal, rfq_no: e.target.value })} /></Field>
@@ -390,7 +391,7 @@ export default function Rfq() {
       )}
 
       {partModal && rfq && (
-        <Modal title={partModal.id ? `✏️ ${partModal.part_no}` : tr("+ พาร์ท / ชิ้นย่อย")} onClose={() => setPartModal(null)} width={720}
+        <Modal title={partModal.id ? `${partModal.part_no}` : tr("+ พาร์ท / ชิ้นย่อย")} onClose={() => setPartModal(null)} width={720}
           footer={<><button style={ghost} onClick={() => setPartModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePart}>{tr('บันทึก')}</button></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr('Part No. (ของลูกค้า)')} hint={tr('พาร์ทใหม่ ยังไม่มีในทะเบียน')}><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3C-2B614-AA" /></Field>
@@ -429,7 +430,7 @@ export default function Rfq() {
             ) : (<>
               <Field label={tr('แม่แบบเฟส (ลูกค้า)')}>
                 <select style={inp} value={npiModal.template_id} onChange={e => setNpiModal({ ...npiModal, template_id: e.target.value })}>
-                  {!templates.length && <option value="">{tr('ไม่มีแม่แบบ — ตั้งที่ /npi ⚙️')}</option>}
+                  {!templates.length && <option value="">{tr('ไม่มีแม่แบบ — ตั้งที่ /npi')}</option>}
                   {templates.map(t => <option key={t.id} value={t.id}>{tr(t.label)}{t.customer ? ` (${t.customer})` : ''}</option>)}
                 </select>
               </Field>
@@ -541,7 +542,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
                 {statusOptions.map(k => <option key={k} value={k}>{rfqStatusMeta(k).label}</option>)}
               </select>
             ) : <Pill label={tr(st.label)} color={statusColor(st.tone)} />}
-            {canEdit && <button style={ghost} onClick={onEdit}>✏️</button>}
+            {canEdit && <button style={ghost} onClick={onEdit}><Icon glyph="✏️" size="1em" /></button>}
             {canEdit && <DeleteButton onClick={onDel} title={tr('ลบ RFQ')} />}
           </div>
         </div>
@@ -556,7 +557,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
           ? <>{fmtN(rfq.model_life_years, 1)} {tr('ปี')} · {lifetimeVolume(rfq.annual_volume, rfq.model_life_years) != null ? `${fmtN(lifetimeVolume(rfq.annual_volume, rfq.model_life_years))} ${tr('ชิ้น')}` : <span style={{ color: statusColor('warn') }}>{tr('คิดยอดรวมไม่ได้ — ขาด volume/ปี')}</span>}</>
           : <span style={{ color: statusColor('warn') }}>{tr('ยังไม่ระบุ model life — ค่าแม่พิมพ์ต่อชิ้นคิดไม่ได้')}</span>)}
         {row('APW / MPW', `${fmtN(rfq.apw)} / ${fmtN(rfq.mpw)}`)}
-        {row(tr("🔒 ราคาเป้าหมายลูกค้า"), rfq.customer_target_price != null ? `${fmtN(rfq.customer_target_price, 2)} THB/pc` : '—')}
+        {row(tr("ราคาเป้าหมายลูกค้า"), rfq.customer_target_price != null ? `${fmtN(rfq.customer_target_price, 2)} THB/pc` : '—')}
         {row(tr("ผู้รับผิดชอบ"), rfq.owner_name)}
         {rfq.remark && row(tr("หมายเหตุ"), rfq.remark)}
       </div>
@@ -567,7 +568,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
         {rfq.npi_project_id ? (<>
           {row(tr("เลขที่ CRD"), rfq.crd_no)}
           {row(tr("วันส่ง CRD"), rfq.crd_sent_at ? fmtDate(rfq.crd_sent_at) : '—')}
-          {row(tr("โปรเจค NPI"), npi ? <Link to={`/npi?project=${rfq.npi_project_id}`}>🚀 {npi.project_code} · {npi.name}</Link> : <span style={{ color: statusColor('warn') }}>{tr('ผูกไว้แต่ไม่พบโปรเจค (ถูกลบ?)')}</span>)}
+          {row(tr("โปรเจค NPI"), npi ? <Link to={`/npi?project=${rfq.npi_project_id}`}><Icon glyph="🚀" size="1em" /> {npi.project_code} · {npi.name}</Link> : <span style={{ color: statusColor('warn') }}>{tr('ผูกไว้แต่ไม่พบโปรเจค (ถูกลบ?)')}</span>)}
           {npi && row(tr("สถานะ NPI"), `${npi.status || '—'} · SOP ${npi.sop_date ? fmtDate(npi.sop_date) : '—'}`)}
           {canEdit && <button style={{ ...ghost, marginTop: 6 }} onClick={onNpi}>{tr('แก้การผูก / เลข CRD')}</button>}
         </>) : (<>

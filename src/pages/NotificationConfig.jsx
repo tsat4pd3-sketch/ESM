@@ -17,6 +17,7 @@ import { UserContext } from '../App';
 import { tr } from '../utils/i18n';
 import { NOTIFY_CATEGORY_LABEL } from '../utils/notifyPrefs';   // 🔕 ป้ายหมวด — ของกลาง ใช้ร่วมกับโมดัลของผู้ใช้
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 const inputStyle = {
   width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)',
@@ -29,7 +30,7 @@ const targetSummary = (rule) => {
   const parts = []
   // 🎯 ตัวนี้ขึ้นก่อนเสมอ — มันเปลี่ยน "ใครได้รับ" มากกว่าตัวกรองอื่นทั้งหมดรวมกัน (2026-09-23)
   if (rule.inapp_cast === 'fallback') parts.push(tr("เจ้าของงานก่อน"))
-  if (rule.can_mute === false) parts.push(tr("🔒 ผู้ใช้ปิดเองไม่ได้"))
+  if (rule.can_mute === false) parts.push(tr("ผู้ใช้ปิดเองไม่ได้"))
   if (rule.inapp_match_section) parts.push(tr("เฉพาะส่วนงานที่เกิดเหตุ"))
   if (rule.inapp_scope_strict) parts.push(tr("ผู้บริหารก็ถูกกรองตามส่วนงาน"))
   if (rule.inapp_sections?.length) parts.push(`${tr("ส่วนงาน")}: ${rule.inapp_sections.join(', ')}`)
@@ -40,31 +41,31 @@ const targetSummary = (rule) => {
 // Starting point shown when an admin first customizes a message. NULL template
 // in the DB = the edge function keeps its rich built-in message.
 const DEFAULT_TEMPLATES = {
-  checkin_summary: '✅ เช็คชื่อเสร็จแล้ว\n🏭 ไลน์: {line_name} · {shift_label}\n📅 {work_date}\n👥 เข้างาน: {present}/{total} · OT {ot} · ลา {leave} · ขาด {absent}\n✍️ ตรวจโดย {checked_by}',
-  checkin_update: '🔄 อัพเดทกำลังคน (แก้ระหว่างวัน)\n🏭 ไลน์: {line_name} · {shift_label}\n📅 {work_date}\n👥 เข้างาน: {present}/{total} · OT {ot} · ลา {leave} · ขาด {absent}\n✏️ เปลี่ยน {changed_count} คน:\n{changed_names}\n✍️ แก้โดย {checked_by}',
-  ot_booking: '🚐 จองรถ OT\n🏭 ไลน์: {line_name} · {shift_label}\n📅 {date_label} ({work_date})\n👥 ทำ OT {count} คน:\n{items}\n✍️ จองโดย {booked_by}',
-  downtime: '🚨 เครื่องจักร DOWNTIME\n⚙️ {machine_no} {machine_name}\n🏭 {line_name} · {shift_label} · {work_date}\n🛑 {type_name}\n⏱ {duration_min} นาที\n🔩 {mat_no}\n📝 {description}\n👤 {reported_by}',
-  downtime_recovered: '✅ เครื่องกลับมารันได้แล้ว\n⚙️ {machine_no} {machine_name}\n🏭 {line_name} · {shift_label} · {work_date}\n⏱ หยุดรวม {duration_min} นาที\n👤 {reported_by}',
-  downtime_call_mtn: '📞🔧 เรียกช่าง MTN เข้าหน้างานด่วน\n⚙️ {machine_no} {machine_name}\n🏭 {line_name} · {shift_label} · {work_date}\n🛑 {type_name}\n🕐 เริ่มหยุด {start_time}\n📝 {description}\n🙋 {reported_by}',
-  downtime_open_15min: '🚨 เครื่องยังหยุด ยังไม่กลับมารัน — เกิน {open_min} นาที\n⚙️ {machine_no} {machine_name}\n🏭 {line_name} · {shift_label} · {work_date}\n🛑 {type_name}\n🕐 เริ่มหยุด {start_time}\n📝 {description}\n👤 {reported_by}',
-  prod_close: '{title}\n🏭 {line_name} · {shift_label} · {work_date}\n📦 ผลิตรวม {total_qty} · ✅ {qty_ok} ❌ NG {qty_ng}\n📊 OEE {oee}%\n👤 {actor}',
-  four_m_status: '🔔 {title}\n📅 {work_date} · {line_name}\n📋 {category}\n📝 {description}\n🔖 {status_label}\n👤 {creator}',
-  pm_daily_green: '🟢 ตรวจ Daily PM เรียบร้อย ทุกอย่างปกติ\n🏭 {line_name} · {shift_label}\n📅 {work_date}\n✅ ตรวจแล้ว {checked}/{total} เครื่อง',
-  pm_daily_orange: '🟠 ยังตรวจ Daily PM ไม่ครบ (เกินเวลา)\n🏭 {line_name} · {shift_label}\n📅 {work_date}\n✅ ตรวจแล้ว {checked}/{total} · ⏳ ขาด: {missing}',
-  pm_daily_red: '🔴 Daily PM พบความผิดปกติ\n🏭 {line_name} · {shift_label}\n📅 {work_date}\n⚠️ {ng}',
-  edi_import: '📡 นำเข้า EDI {kind_label}\n🏭 Ship-to: {ship_tos}\n🧾 {rows} รายการ · {files} ไฟล์\n📅 {date_from} → {date_to}\n👤 {uploaded_by}',
-  shipping_shipped: '🚚 ส่งงานลูกค้าแล้ว\n🕐 รอบ {ship_time} · {due_date}\n🏭 {customer} · Dock {dock_code}\n🔩 {mat_no} × {qty} ชิ้น\n👤 {shipped_by}',
+  checkin_summary: '✅ เช็คชื่อเสร็จแล้ว\nไลน์: {line_name} · {shift_label}\n{work_date}\nเข้างาน: {present}/{total} · OT {ot} · ลา {leave} · ขาด {absent}\nตรวจโดย {checked_by}',
+  checkin_update: 'อัพเดทกำลังคน (แก้ระหว่างวัน)\nไลน์: {line_name} · {shift_label}\n{work_date}\nเข้างาน: {present}/{total} · OT {ot} · ลา {leave} · ขาด {absent}\nเปลี่ยน {changed_count} คน:\n{changed_names}\nแก้โดย {checked_by}',
+  ot_booking: 'จองรถ OT\nไลน์: {line_name} · {shift_label}\n{date_label} ({work_date})\nทำ OT {count} คน:\n{items}\nจองโดย {booked_by}',
+  downtime: 'เครื่องจักร DOWNTIME\n{machine_no} {machine_name}\n{line_name} · {shift_label} · {work_date}\n{type_name}\n⏱ {duration_min} นาที\n{mat_no}\n{description}\n{reported_by}',
+  downtime_recovered: '✅ เครื่องกลับมารันได้แล้ว\n{machine_no} {machine_name}\n{line_name} · {shift_label} · {work_date}\n⏱ หยุดรวม {duration_min} นาที\n{reported_by}',
+  downtime_call_mtn: 'เรียกช่าง MTN เข้าหน้างานด่วน\n{machine_no} {machine_name}\n{line_name} · {shift_label} · {work_date}\n{type_name}\nเริ่มหยุด {start_time}\n{description}\n{reported_by}',
+  downtime_open_15min: 'เครื่องยังหยุด ยังไม่กลับมารัน — เกิน {open_min} นาที\n{machine_no} {machine_name}\n{line_name} · {shift_label} · {work_date}\n{type_name}\nเริ่มหยุด {start_time}\n{description}\n{reported_by}',
+  prod_close: '{title}\n{line_name} · {shift_label} · {work_date}\nผลิตรวม {total_qty} · ✅ {qty_ok} ❌ NG {qty_ng}\nOEE {oee}%\n{actor}',
+  four_m_status: '{title}\n{work_date} · {line_name}\n{category}\n{description}\n{status_label}\n{creator}',
+  pm_daily_green: '🟢 ตรวจ Daily PM เรียบร้อย ทุกอย่างปกติ\n{line_name} · {shift_label}\n{work_date}\n✅ ตรวจแล้ว {checked}/{total} เครื่อง',
+  pm_daily_orange: '🟠 ยังตรวจ Daily PM ไม่ครบ (เกินเวลา)\n{line_name} · {shift_label}\n{work_date}\n✅ ตรวจแล้ว {checked}/{total} · ⏳ ขาด: {missing}',
+  pm_daily_red: '🔴 Daily PM พบความผิดปกติ\n{line_name} · {shift_label}\n{work_date}\n⚠️ {ng}',
+  edi_import: 'นำเข้า EDI {kind_label}\nShip-to: {ship_tos}\n{rows} รายการ · {files} ไฟล์\n{date_from} → {date_to}\n{uploaded_by}',
+  shipping_shipped: 'ส่งงานลูกค้าแล้ว\nรอบ {ship_time} · {due_date}\n{customer} · Dock {dock_code}\n{mat_no} × {qty} ชิ้น\n{shipped_by}',
   shipping_overdue: '🔴 รอบส่งเลยเวลา {count} รอบ — วันงาน {work_date}\n{items}',
   shipping_phase_alert: '🟠 หลุดเฟสงานส่ง {total} รายการ — วันงาน {work_date}\n{items}',
-  mtn_reported: '🛠️ แจ้งซ่อม {dept}\nไลน์การผลิต: {line_name}\nชื่อรายการ: {item_type}\nปัญหา: {problem}\nPD ผู้แจ้ง: {reporter_prod}\nเป้าหมาย: {want_at}\nสถานะ: รอดำเนินการ',
-  mtn_assigned: '📋 รับงานซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nประเภทงานซ่อม: {repair_type}\nมอบหมายช่าง: {assigned_to}',
-  mtn_repaired: '🔧 สรุปผลซ่อม {dept}\nไลน์การผลิต: {line_name}\nชื่อรายการ: {item_type}\nปัญหา: {problem}\nเลขแจ้งซ่อม: {mo_no}\nช่างซ่อม: {tech_main}\nสาเหตุ: {root_cause}\nวิธีแก้ไข: {solution}',
-  mtn_checked: '🔎 ตรวจสอบหลังซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nผลงานหลังซ่อม: {check_result}\nเกี่ยวคุณภาพ: {quality_related}\nผู้ตรวจ: {checker_name}',
-  mtn_qa: '🧪 ยืนยันคุณภาพหลังซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nผลคุณภาพ: {qa_result}\nผู้ตรวจ QA: {qa_checker}',
-  mtn_handover: '🤝 รับมอบหลังซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nติดตามผล: {follow_up}\nผู้รับมอบ: {ho_checker}',
-  mtn_approved: '✍️ ผจก.แผนกที่แจ้งอนุมัติแล้ว {mo_no}\n{dept} · {line_name} · {item_type}\nผู้อนุมัติ: {cost_mgr}\nค่าใช้จ่ายของหน่วยงาน: {cost_owner_dept}\n⏳ รอ ผจก.ส่วนซ่อมบำรุงปิดจบ MO (ขั้น 8)',
+  mtn_reported: 'แจ้งซ่อม {dept}\nไลน์การผลิต: {line_name}\nชื่อรายการ: {item_type}\nปัญหา: {problem}\nPD ผู้แจ้ง: {reporter_prod}\nเป้าหมาย: {want_at}\nสถานะ: รอดำเนินการ',
+  mtn_assigned: 'รับงานซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nประเภทงานซ่อม: {repair_type}\nมอบหมายช่าง: {assigned_to}',
+  mtn_repaired: 'สรุปผลซ่อม {dept}\nไลน์การผลิต: {line_name}\nชื่อรายการ: {item_type}\nปัญหา: {problem}\nเลขแจ้งซ่อม: {mo_no}\nช่างซ่อม: {tech_main}\nสาเหตุ: {root_cause}\nวิธีแก้ไข: {solution}',
+  mtn_checked: 'ตรวจสอบหลังซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nผลงานหลังซ่อม: {check_result}\nเกี่ยวคุณภาพ: {quality_related}\nผู้ตรวจ: {checker_name}',
+  mtn_qa: 'ยืนยันคุณภาพหลังซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nผลคุณภาพ: {qa_result}\nผู้ตรวจ QA: {qa_checker}',
+  mtn_handover: 'รับมอบหลังซ่อม {mo_no}\n{dept} · {line_name} · {item_type}\nติดตามผล: {follow_up}\nผู้รับมอบ: {ho_checker}',
+  mtn_approved: 'ผจก.แผนกที่แจ้งอนุมัติแล้ว {mo_no}\n{dept} · {line_name} · {item_type}\nผู้อนุมัติ: {cost_mgr}\nค่าใช้จ่ายของหน่วยงาน: {cost_owner_dept}\n⏳ รอ ผจก.ส่วนซ่อมบำรุงปิดจบ MO (ขั้น 8)',
   mtn_closed: '✅ อนุมัติปิดแจ้งซ่อม\nไลน์การผลิต: {line_name}\nชื่อรายการ: {item_type}\nปัญหา: {problem}\nเลขแจ้งซ่อม: {mo_no}\nช่างซ่อม: {tech_main}\nวิธีแก้ไข: {solution}\nผู้อนุมัติ: {approver}',
-  morning_meeting: '🌅 สรุปประชุมแถวเช้า — {work_date}\n🏭 {scope_label}\n📦 ผลิตรวม {total_actual}/{total_target} ({achieve_pct}%)\n📊 OEE {oee_avg}% · ⏱️ DT {dt_total_min} นาที ({dt_count} ครั้ง) · ❌ NG {ng_total}\n📉 หลุดแผน {missed_count} รายการ\n{missed_list}\n📌 Action ค้าง {action_open}\n👤 {actor}',
+  morning_meeting: 'สรุปประชุมแถวเช้า — {work_date}\n{scope_label}\nผลิตรวม {total_actual}/{total_target} ({achieve_pct}%)\nOEE {oee_avg}% · ⏱️ DT {dt_total_min} นาที ({dt_count} ครั้ง) · ❌ NG {ng_total}\nหลุดแผน {missed_count} รายการ\n{missed_list}\nAction ค้าง {action_open}\n{actor}',
 }
 const COMMON_PH = ['line_name', 'shift_label', 'work_date']
 const PLACEHOLDERS = {
@@ -369,7 +370,7 @@ export default function NotificationConfig() {
           </div>
         )}
         <InfoMore label={tr('เรื่อง token')} size={11.5} style={{ flexBasis: '100%' }}>
-          🔒 token {tr("เก็บแบบเข้ารหัสฝั่ง server — บันทึกแล้วดูย้อนหลังไม่ได้ (โชว์แค่ 4 ตัวท้าย) · ถ้าไม่ตั้งที่นี่ ระบบใช้ token เดิมที่ตั้งไว้ในระบบ")}
+          <Icon glyph="🔒" size="1em" /> token {tr("เก็บแบบเข้ารหัสฝั่ง server — บันทึกแล้วดูย้อนหลังไม่ได้ (โชว์แค่ 4 ตัวท้าย) · ถ้าไม่ตั้งที่นี่ ระบบใช้ token เดิมที่ตั้งไว้ในระบบ")}
         </InfoMore>
       </div>
 
@@ -398,7 +399,7 @@ export default function NotificationConfig() {
       {/* ── Rooms ── */}
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ห้องแจ้งเตือน')}</div>
       <InfoMore style={{ marginBottom: 10 }} id="nc_rooms" label={tr('แจ้งซ่อมแยกทีม')}
-        lead={<>{tr('🔧 ตั้ง “ทีม” ให้ห้องได้ — ใบแจ้งซ่อมของทีมนั้นจะเข้าเฉพาะห้องของทีม')}</>}>
+        lead={<>{<><Icon glyph="🔧" size="1em" /> {tr('ตั้ง “ทีม” ให้ห้องได้ — ใบแจ้งซ่อมของทีมนั้นจะเข้าเฉพาะห้องของทีม')}</>}</>}>
         {tr("ใส่ chat_id ของกลุ่มทีมนั้น (JIG/DIE/MTN/PRODUCTION) → ใบแจ้งซ่อม MO ที่แจ้งถึงทีมนี้ จะเข้า")}<b>{tr('เฉพาะห้องของทีม')}</b>
         <br />{tr("ทีมที่ยังไม่มีห้องเฉพาะ = เข้าห้องรวม (ตามที่เลือกในกฎ maintenance ด้านล่าง")})
       </InfoMore>
@@ -413,7 +414,7 @@ export default function NotificationConfig() {
             <select value={room.team ?? ''} onChange={e => patchRoom(room.id, 'team', e.target.value || null)} title={tr('ห้องของทีมช่างซ่อมไหน (ใบแจ้งซ่อม MO จะเข้าห้องของทีมตามหน่วยงาน)')} style={{ ...inputStyle, width: 150, flex: '0 0 auto' }}>
               <option value="">{tr(ALL.team)}</option>
               {/* 2026-09-07: วนทีมจาก mtn_teams (pmTeamsSync — data-driven) · ค่าที่เก็บ = key เสมอ */}
-              {pmTeamsSync().map(t => <option key={t.key} value={t.key}>{tr('ทีม')} {t.icon ? `${t.icon} ` : ''}{deptNameOf(t.key)}</option>)}
+              {pmTeamsSync().map(t => <option key={t.key} value={t.key}>{tr('ทีม')} {t.icon ? `` : ''}{deptNameOf(t.key)}</option>)}
             </select>
             <button type="button" className="pg-btn sm primary" onClick={() => saveRoom(room)} disabled={busy === room.id}>{tr('บันทึก')}</button>
             <button type="button" className="pg-btn sm" onClick={() => testRoom(room)} disabled={busy === `test-${room.id}`}>{tr('ทดสอบ')}</button>
@@ -501,7 +502,7 @@ export default function NotificationConfig() {
                               background: on ? 'var(--bg2)' : 'transparent', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                               color: on ? 'var(--text)' : 'var(--muted)', borderRadius: 'var(--r-md)', padding: '3px 9px', userSelect: 'none' }}>
                             <input type="checkbox" checked={on} onChange={() => toggleRuleRole(rule, r.value)} style={{ flexShrink: 0 }} />
-                            {r.icon ? `${r.icon} ` : ''}{tr(r.label)}
+                            {r.icon ? `` : ''}{tr(r.label)}
                           </label>
                         )
                       })}
@@ -579,7 +580,7 @@ export default function NotificationConfig() {
                               <span>
                                 <b>{tr('ผู้ใช้ปิดแจ้งเตือนเรื่องนี้เองไม่ได้')}</b>
                                 <div style={{ color: 'var(--muted)', fontSize: 11, marginTop: 2, lineHeight: 1.6 }}>
-                                  {tr("ไม่ติ๊ก = ใครก็ปิดเรื่องนี้เองได้ที่")} <b>{tr('เมนูโปรไฟล์ → 🔕 ตั้งค่าแจ้งเตือนของฉัน')}</b> ({tr("ค่าเริ่มต้น) · ติ๊ก = เด้งเสมอ แม้เขาจะกดปิด — ใช้กับ")}<b>{tr('คิวงานที่มีของรอคนกลุ่มนี้ลงมือ')}</b>
+                                  {tr("ไม่ติ๊ก = ใครก็ปิดเรื่องนี้เองได้ที่")} <b>{tr('เมนูโปรไฟล์ → ตั้งค่าแจ้งเตือนของฉัน')}</b> ({tr("ค่าเริ่มต้น) · ติ๊ก = เด้งเสมอ แม้เขาจะกดปิด — ใช้กับ")}<b>{tr('คิวงานที่มีของรอคนกลุ่มนี้ลงมือ')}</b>
                                   {tr('(ใบรออนุมัติ · ใบซ่อมรอรับ · เรียกช่าง) ปิดแล้วงานค้างเงียบ')}
                                 </div>
                               </span>

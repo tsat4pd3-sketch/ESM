@@ -59,6 +59,7 @@ import { UnifiedStoreBoard } from './heijunkaKanban/UnifiedStoreBoard';
 import { StoreBoardView } from './heijunkaKanban/StoreBoardView';
 import { DeliveryRoundsPanel, DeliveryTimelineBoard } from './heijunkaKanban/DeliveryBoards';
 import { PullBoard } from './heijunkaKanban/PullBoard';
+import Icon from '../components/Icon';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -72,7 +73,7 @@ import { PullBoard } from './heijunkaKanban/PullBoard';
 /* 24/11 — มุมมองย้ายไปทะเบียนกลาง (แผงเมนูวาดเป็นข้อย่อย) · `src/utils/navSubTabs.js` */
 const VIEW_META = HEIJUNKA_VIEW_META;
 
-const SHIFT_LABEL = { day: '☀️ กะเช้า', night: '🌙 กะดึก' };
+const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 
 /* ประเภทพาร์ทจากเลขตัวแรกของ MAT — นิยามกลางที่ src/utils/matPrefix.js
    ⚠️ เดิมเทียบ 3 ตัวแรก ('200'/'300'/'500') ซึ่งพังเมื่อเลขรันทะลุช่วง
@@ -94,17 +95,17 @@ function OnDemandStrip({ wipRequests = [], nowMs, onGo }) {
     .sort((a, b) => b.min - a.min)[0];
   const tile = (icon, label, val, sub, color) => (
     <div style={{ flex: '1 1 150px', background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{icon} {label}</div>
+      <div style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph={icon} size="1em" /> {label}</div>
       <div style={{ fontSize: 20, fontWeight: 900, color: color || 'var(--text)', lineHeight: 1.1 }}>{val}</div>
       {sub && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
     </div>
   );
   return (
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12, alignItems: 'stretch' }}>
-      {tile('🚚', tr("โหมดส่งตามคำขอ"), tr("เบิกตอนไหนส่งตอนนั้น"), tr("ไม่มีไลน์ไหนใช้รอบ · คิวเรียงตามเวลาแจ้ง"))}
-      {tile('🔔', tr("รอหยิบ"), n('pending'), oldest ? `${tr("รอนานสุด")} ${oldest.min} ${tr("นาที")} · ${oldest.w.mat_no} → ${oldest.w.line_name}` : tr("ไม่มีใบรอ"), oldest && oldest.min > 60 ? 'var(--red)' : undefined)}
-      {tile('🔧', tr("กำลังเตรียม"), n('preparing'), tr("สแกนพาร์ทแล้ว · ตัดสต็อกแล้ว"))}
-      {tile('📍', tr("ส่งแล้ว รอไลน์รับ"), n('delivered'), tr("ไลน์กดรับใน Daily Report → ใบจบ"))}
+      {tile('', tr("โหมดส่งตามคำขอ"), tr("เบิกตอนไหนส่งตอนนั้น"), tr("ไม่มีไลน์ไหนใช้รอบ · คิวเรียงตามเวลาแจ้ง"))}
+      {tile('', tr("รอหยิบ"), n('pending'), oldest ? `${tr("รอนานสุด")} ${oldest.min} ${tr("นาที")} · ${oldest.w.mat_no} → ${oldest.w.line_name}` : tr("ไม่มีใบรอ"), oldest && oldest.min > 60 ? 'var(--red)' : undefined)}
+      {tile('', tr("กำลังเตรียม"), n('preparing'), tr("สแกนพาร์ทแล้ว · ตัดสต็อกแล้ว"))}
+      {tile('', tr("ส่งแล้ว รอไลน์รับ"), n('delivered'), tr("ไลน์กดรับใน Daily Report → ใบจบ"))}
       <button onClick={onGo} style={{ alignSelf: 'center', padding: '9px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
         {tr('เปิดตู้งานสโตร์')}
       </button>
@@ -194,7 +195,7 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
 
   const tile = (icon, label, value, sub, color) => (
     <div key={label} style={{ flex: '1 1 150px', minWidth: 150, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '10px 14px' }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{icon} {label}</div>
+      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph={icon} size="1em" /> {label}</div>
       <div style={{ fontSize: 20, fontWeight: 900, fontFamily: 'var(--font-display)', color: color || 'var(--text)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
     </div>
@@ -207,14 +208,14 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
           nextCut ? `${tr("อีก")} ${nextCutMins} ${tr("นาที")}` : isToday ? '—' : '—',
           nextCut ? `${nextCut.r.line_name} ${tr("รอบ")} ${nextCut.r.round_no} · ${tr("ตัดยอด")} ${nextCut.r.cutoff_time?.slice(0, 5)}` : (isToday ? tr("ไม่มีรอบที่รอตัดยอด") : tr("นอกกรอบวันงานที่เลือก")),
           nextCut && nextCutMins <= 15 ? 'var(--amber)' : 'var(--text)')}
-        {tile('⏭', tr("รอบส่งถัดไป"),
-          next ? (nextMins > 0 ? `${tr("อีก")} ${nextMins} ${tr("นาที")}` : tr("🚚 กำลังส่ง")) : isToday ? tr("ครบทุกรอบแล้ว") : '—',
+        {tile('', tr("รอบส่งถัดไป"),
+          next ? (nextMins > 0 ? `${tr("อีก")} ${nextMins} ${tr("นาที")}` : tr("กำลังส่ง")) : isToday ? tr("ครบทุกรอบแล้ว") : '—',
           next ? `${next.r.line_name} ${tr("รอบ")} ${next.r.round_no} · ${tr("ส่ง")} ${next.r.delivery_time?.slice(0, 5)}` : (isToday ? '' : tr("นอกกรอบวันงานที่เลือก")),
           next && nextMins <= 15 ? 'var(--amber)' : 'var(--text)')}
         {tile('🔴', tr("รอบค้างส่ง"), overdue.length,
           overdue.length ? overdue.slice(0, 2).map(r => `${r.line_name} ${tr("รอบ")} ${r.round_no}`).join(' · ') + (overdue.length > 2 ? ` +${overdue.length - 2}` : '') : tr("ไม่มี"),
           overdue.length ? 'var(--red)' : 'var(--green)')}
-        {tile('🎴', tr("การ์ดรอเตรียมส่ง"), cardsLeft, `${pending.length} ${tr("รอบที่ยังไม่ยืนยันส่ง")}`, cardsLeft > 0 ? 'var(--amber)' : 'var(--green)')}
+        {tile('', tr("การ์ดรอเตรียมส่ง"), cardsLeft, `${pending.length} ${tr("รอบที่ยังไม่ยืนยันส่ง")}`, cardsLeft > 0 ? 'var(--amber)' : 'var(--green)')}
         {tile('✅', tr("ยืนยันส่งแล้ว"), `${confirmedCount}/${rounds.length}`, isToday ? tr("รอบของวันนี้ทั้งหมด") : `${tr("รอบของ")} ${workDate} ${tr("ทั้งหมด")}`, confirmedCount === rounds.length ? 'var(--green)' : 'var(--text)')}
       </div>
       {warnings.length > 0 && (
@@ -282,7 +283,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   /* ด่านชั้นเขียนจริง (ไม่พึ่งการซ่อนปุ่ม) — ทุกฟังก์ชันที่ขยับสถานะ/ยอดในหน้านี้เรียกตัวนี้ก่อน (มีด่าน heijunka-monitor-only) */
   const opsGuard = () => {
     if (isOps) return true;
-    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง"));
+    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › ส่งของเข้าไลน์ / รับของเข้าคลัง"));
     return false;
   };   // ปลดบล็อกสแกนจุดส่ง — "ระดับหัวหน้า ไม่ใช่คนที่ถูกบล็อก" (§4.6 ข้อ 5)
   const [workDate, setWorkDate]   = useState(getWorkDate());
@@ -733,9 +734,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       // toast ตามจริง: เติมสต็อกเฉพาะเมื่อมี source_line (ผลิตเองแล้วของกลับเข้าสโตร์)
       /* ข้อความต้องตรงกับสิ่งที่เกิดขึ้นจริง — ปิดล็อตโดยไม่ลงสต็อก ห้ามขึ้นว่า "สต็อก +N" */
       toast.success(next === 'done'
-        ? (destLoc ? `📥 ${tr("รับเข้า")} ${destLoc} · ${lot.child_mat_no} ${tr("สต็อก")} +${recvQty}${recvQty !== lotQty ? ` (${tr("ล็อต")} ${lotQty})` : ''}`
+        ? (destLoc ? `${tr("รับเข้า")} ${destLoc} · ${lot.child_mat_no} ${tr("สต็อก")} +${recvQty}${recvQty !== lotQty ? ` (${tr("ล็อต")} ${lotQty})` : ''}`
           : `✅ ${tr("ปิดใบล็อต")} ${lot.child_mat_no} — ${tr("ของเข้าคลังทางคิว \"รอรับเข้า\" ไม่ลงสต็อกซ้ำที่นี่")}`)
-        : (next === 'producing' ? `📤 ${tr("ปล่อย")} ${lot.child_mat_no} ${tr("เข้าไลน์")} ${lot.source_line || ''} ${tr("แล้ว")}` : `${tr("อัปเดตล็อต")} ${lot.child_mat_no} → ${next}`));
+        : (next === 'producing' ? `${tr("ปล่อย")} ${lot.child_mat_no} ${tr("เข้าไลน์")} ${lot.source_line || ''} ${tr("แล้ว")}` : `${tr("อัปเดตล็อต")} ${lot.child_mat_no} → ${next}`));
       await loadPull();
       await load();
     } catch (err) { toast.error(err.message); }
@@ -788,7 +789,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       /* ⚠️ เดิม: `dest_line` ว่าง = ข้าม ไม่เติมสต็อกเลย (QC flow-audit #42) — ตอนนี้รับเข้าคลังได้เสมอ
          เพราะ "ไม่รู้ว่าไลน์ไหนจะใช้" ไม่ได้แปลว่า "ของไม่ได้มา" · ไลน์ที่รอของไปอยู่ในหมายเหตุแทน */
       toast.success(next === 'ordered'
-        ? `🛒 ${tr("บันทึกสั่งซื้อ")} ${pr.mat_no}`
+        ? `${tr("บันทึกสั่งซื้อ")} ${pr.mat_no}`
         : `✅ ${tr("รับเข้าคลัง")} ${pr.mat_no} +${pr.qty} — ${tr("ไลน์เบิกจากคลังอีกที")}`);
       await loadPull();
       await load();
@@ -832,7 +833,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         if (!upd?.length) { setDeliverModal(null); toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดคิวใหม่")); await loadPull(); setPullBusy(null); return; }
         if (gate.event) await logScanBlock(rawAsRequest(raw, lot0), gate.event, 'deliver');
         setDeliverModal(null);
-        toast.success(`🚚 ${tr("ส่ง")} ${raw.raw_mat_no} ${tr("แล้ว — รอไลน์")} ${lot0?.source_line || ''} ${tr("กดยืนยันรับ")}`);
+        toast.success(`${tr("ส่ง")} ${raw.raw_mat_no} ${tr("แล้ว — รอไลน์")} ${lot0?.source_line || ''} ${tr("กดยืนยันรับ")}`);
     await loadPull();
   };
   const issueRaw = async (raw, gate) => {
@@ -884,7 +885,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           : `ตัดสต็อกวัตถุดิบไม่สำเร็จ — คืนใบเบิก ${raw.raw_mat_no} เป็น "รอจ่าย" แล้ว ลองกดใหม่ (${ledgerErr.message})`);
       }
       setPickModal(null);
-      toast.success(`🔧 ${tr("เริ่มเตรียม")} ${raw.raw_mat_no} — ${tr("ตัดสต็อกให้แล้ว")} ${qty.toLocaleString()} · ${tr("ไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว\"")}`);
+      toast.success(`${tr("เริ่มเตรียม")} ${raw.raw_mat_no} — ${tr("ตัดสต็อกให้แล้ว")} ${qty.toLocaleString()} · ${tr("ไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว\"")}`);
       await loadPull();
     } catch (err) { toast.error(err.message); }
     setPullBusy(null);
@@ -964,13 +965,13 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       else if (error.code === '23505') dup++;
       else errs.push(`${it.mat_no}: ${error.message}`);
     }
-    if (ok) toast.success(`🚚 ${tr("สร้างใบส่ง")} ${ok} ${tr("รายการ เข้าตู้งานสโตร์แล้ว")}${dup ? ` · ${dup} ${tr("รายการมีใบค้างอยู่แล้ว")}` : ''}`);
+    if (ok) toast.success(`${tr("สร้างใบส่ง")} ${ok} ${tr("รายการ เข้าตู้งานสโตร์แล้ว")}${dup ? ` · ${dup} ${tr("รายการมีใบค้างอยู่แล้ว")}` : ''}`);
     else if (dup && !errs.length) toast.error(`${tr("ทุกรายการมีใบค้างอยู่ในคิวแล้ว")} (${dup}) — ${tr("ดูที่ตู้งานสโตร์ตามเลขพาร์ท")}`);
     if (errs.length) toast.error(`${tr("สร้างไม่สำเร็จ")} ${errs.length} ${tr("รายการ")}: ${errs[0]}`);
     if (fgSkip.length) toast.error(`${tr("ไม่ได้สร้างใบ")} ${fgSkip.length} ${tr("รายการ")} (${fgSkip.slice(0, 3).join(', ')}${fgSkip.length > 3 ? '…' : ''}) — ${FG_NO_LINE_REQUEST}`);
     if (noSourceCol) toast.error(tr("บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260907_wip_replenish_source (Main) — ใบไม่ถูกมาร์กว่ามาจากสโตร์"));
     if (noSlocCol) toast.error(tr("บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260908_wip_replenish_storage_location (Main) — ใบไม่ถูกแปะรหัสคลัง SAP"));
-    else if (ok && noSlocLines.size) toast.info(`ℹ️ ${[...noSlocLines].join(', ')} ${tr("ยังไม่ผูกรหัสคลัง SAP — ใบไม่มีมุม SAP (ผูกที่ 📦 Line Stock → แท็บ 🏬 โซนคลัง → ทะเบียนรหัสคลัง")})`);
+    else if (ok && noSlocLines.size) toast.info(`${[...noSlocLines].join(', ')} ${tr("ยังไม่ผูกรหัสคลัง SAP — ใบไม่มีมุม SAP (ผูกที่ Line Stock → แท็บ โซนคลัง → ทะเบียนรหัสคลัง")})`);
     await loadPull();
     if (ok) { setViewMode('unified'); setUnifiedStore(storeOfMat(items[0]?.mat_no)); }   // พาไปเห็นใบที่เพิ่งสร้าง — ทำงานต่อได้ทันที
     return ok > 0 || (dup > 0 && !errs.length);
@@ -1011,7 +1012,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     rows.push({ ...base, line_name: 'STORE', qty, type: 'consume', storage_location: storeSloc });
     if (stErr) note = `${tr("เช็คสต็อก STORE ไม่ได้")} (${stErr.message}) — ${tr("หัก STORE เต็มจำนวนแล้ว อาจติดลบ")}`;
     else if ((parseFloat(st?.qty_on_hand) || 0) < qty) note = `${STORE_NEG_NOTE} (${tr("มี")} ${(parseFloat(st?.qty_on_hand) || 0).toLocaleString()} ${tr("จ่าย")} ${Number(qty).toLocaleString()})`;
-    if (!lineSloc) note = `${note ? note + ' · ' : ''}${tr("ไลน์")} ${w.line_name} ${tr("ยังไม่ผูกรหัสคลัง SAP — ledger ไม่มีมุม SAP (ผูกที่ 📦 Line Stock → แท็บ 🏬 โซนคลัง → ทะเบียนรหัสคลัง")})`;
+    if (!lineSloc) note = `${note ? note + ' · ' : ''}${tr("ไลน์")} ${w.line_name} ${tr("ยังไม่ผูกรหัสคลัง SAP — ledger ไม่มีมุม SAP (ผูกที่ Line Stock → แท็บ โซนคลัง → ทะเบียนรหัสคลัง")})`;
     let { data: ins, error } = await supabaseDR.from('line_stock_transactions').insert(rows).select('id');
     // 42703 = ยังไม่ apply 20260908_storage_locations_line_map (DR) → ตัดสต็อกแบบไม่ tag (ห้ามให้การตัดสต็อกล้มเพราะชั้นบัญชี)
     if (error?.code === '42703') {
@@ -1100,11 +1101,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
          (เขียนเองด้วย = สต็อกโผล่ 2 ที่ เพราะตัดไปแล้วตอนสโตร์ยืนยันเตรียม ขั้น 5)
          ⇒ ต้องเตือนบนจอ ห้ามให้เข้าใจว่ายอดขยับให้แล้ว */
       toast.success(next === 'delivered'
-        ? `🚚 ${tr("ส่ง")} ${what} ${tr("แล้ว — รอไลน์")} ${w.line_name} ${tr("กดยืนยันรับ")}`
+        ? `${tr("ส่ง")} ${what} ${tr("แล้ว — รอไลน์")} ${w.line_name} ${tr("กดยืนยันรับ")}`
         : next === 'preparing'
           ? (deducted
-            ? `🔧 ${tr("เริ่มเตรียม")} ${what} — ${tr("ตัดสต็อกให้แล้ว หยิบเสร็จไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว")}"`
-            : `🔧 ${tr("เริ่มเตรียม")} ${what} — ⚠ ${tr("ยังไม่ได้ตัดสต็อก ระบบจะลองตัดอีกครั้งตอนกด \"ถึงไลน์แล้ว")}"`)
+            ? `${tr("เริ่มเตรียม")} ${what} — ${tr("ตัดสต็อกให้แล้ว หยิบเสร็จไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว")}"`
+            : `${tr("เริ่มเตรียม")} ${what} — ⚠ ${tr("ยังไม่ได้ตัดสต็อก ระบบจะลองตัดอีกครั้งตอนกด \"ถึงไลน์แล้ว")}"`)
           : `${tr("อัปเดต")} ${what} → ${next}`);
       await loadPull();
     } catch (err) { toast.error(err.message); }
@@ -1758,7 +1759,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           { label: 'Kanban NET', value: view.totalKanban, icon: '🎴' },
         ].map(c => (
           <span key={c.label} style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
-            {c.icon} {tr(c.label)} <b style={{ fontSize: 17, fontFamily: 'var(--font-display)', color: 'var(--text)', marginLeft: 2 }}>{c.value}</b>
+            <Icon glyph={c.icon} size="1em" /> {tr(c.label)} <b style={{ fontSize: 17, fontFamily: 'var(--font-display)', color: 'var(--text)', marginLeft: 2 }}>{c.value}</b>
           </span>
         ))}
         {view.noBom.length > 0 && (
@@ -1779,7 +1780,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               </span>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{tr('→ ไปเพิ่ม BOM ที่หน้า 📦 BOM ก่อน แล้วข้อมูลจะแตกให้อัตโนมัติ')}</div>
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{tr('→ ไปเพิ่ม BOM ที่หน้า BOM ก่อน แล้วข้อมูลจะแตกให้อัตโนมัติ')}</div>
         </div>
       )}
 
@@ -1806,14 +1807,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-pill)', whiteSpace: 'nowrap',
           background: viewAct ? 'var(--green-dim)' : 'rgba(148,163,184,0.14)',
           color: viewAct ? 'var(--green)' : 'var(--muted)',
-        }}>{viewAct ? tr('🖐 กดทำงานได้') : tr('👁️ ดูอย่างเดียว')}</span>
+        }}>{viewAct ? <><Icon glyph="🖐" size="1em" /> {tr('กดทำงานได้')}</> : <><Icon glyph="👁️" size="1em" /> {tr('ดูอย่างเดียว')}</>}</span>
         <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
           {isOps ? tr(VIEW_META[viewMode]?.purpose) : (tr(VIEW_META[viewMode]?.monitor) || tr(VIEW_META[viewMode]?.purpose))}
         </span>
         {/* 👁 04/11 — /heijunka ดูสัญญาณอย่างเดียว · บอกทางไปจอทำรายการทุกมุมมอง */}
         {!isOps && (
           <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{tr('📤 ส่งของเข้าไลน์')}</Link> · <Link to="/line-stock?tab=in">{tr('📥 รับของเข้าคลัง')}</Link>
+            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in">{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
           </span>
         )}
         {viewMode === 'demand' && (

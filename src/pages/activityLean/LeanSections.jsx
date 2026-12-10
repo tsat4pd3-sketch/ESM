@@ -23,6 +23,7 @@ import {
   TYPES, CLASSES, MAX_ROUNDS, analyze, yamazumi, processDetail, fixFirst, standardWork, problems, detectType, rowCt,
   oeeOf, demandCalc, vsmBoxes, jobFromVsm, fmtSec, fmtPct, grade, LEAN_THRESHOLDS,
 } from '../../lib/leanTools';
+import Icon from '../../components/Icon';
 
 export const CLS_COLOR = { VA: 'var(--green)', NNVA: 'var(--amber)', NVA: 'var(--red)', '': 'var(--muted)' };
 const SEV = { 3: { c: 'var(--red)', bg: 'var(--red-dim)', t: 'ปัญหา' }, 2: { c: 'var(--amber)', bg: 'var(--amber-dim)', t: 'เฝ้าระวัง' }, 1: { c: 'var(--green)', bg: 'var(--green-dim)', t: 'ดี' }, 0: { c: 'var(--blue)', bg: 'var(--blue-dim)', t: 'ข้อมูล' } };
@@ -99,7 +100,7 @@ export function TaktSection({ s }) {
       job: { ...x.job, ...Object.fromEntries(Object.entries(j.job).filter(([, v]) => v)) },
       demand: { ...x.demand, ...(j.perDay ? { basis: 'day', value: j.perDay, src: 'vsm' } : null), ...(j.workDaysMonth ? { workDaysMonth: j.workDaysMonth } : null) },
     }));
-    toast.success(j.perDay ? tr('ดึง Demand/วัน จากเอกสาร VSM แล้ว — กด 💾 บันทึก') : tr('เอกสาร VSM ใบนี้ยังไม่มี Order/วัน — ดึงได้แค่หัวงาน'));
+    toast.success(j.perDay ? tr('ดึง Demand/วัน จากเอกสาร VSM แล้ว — กด บันทึก') : tr('เอกสาร VSM ใบนี้ยังไม่มี Order/วัน — ดึงได้แค่หัวงาน'));
   };
 
   const row = (label, k, unit, fmt = n1) => (
@@ -127,7 +128,7 @@ export function TaktSection({ s }) {
           <label style={muted}>{tr('วันที่ศึกษา')}<input type="date" value={data.job.date || ''} disabled={!canEdit} onChange={e => setJob({ date: e.target.value || null })} style={{ width: '100%', marginTop: 4 }} /></label>
         </div>
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 700 }}>🔗 {tr('ดึงจากเอกสาร VSM ที่บันทึกไว้')}</div>
+          <div style={{ fontSize: 12.5, fontWeight: 700 }}><Icon glyph="🔗" size="1em" /> {tr('ดึงจากเอกสาร VSM ที่บันทึกไว้')}</div>
           {!mat ? <div style={muted}>{tr('เลือกพาร์ทก่อน แล้วระบบจะหาเอกสาร VSM ของพาร์ทนี้ให้')}</div>
             : maps == null ? <div style={muted}>{tr('กำลังโหลด…')}</div>
             : maps.err ? <div style={{ ...muted, color: 'var(--red)' }}>{tr('โหลดเอกสาร VSM ไม่สำเร็จ')}: {maps.err}</div>
@@ -151,7 +152,7 @@ export function TaktSection({ s }) {
           </select>
           <Num value={d.value} onChange={v => setDem({ value: v })} disabled={!canEdit} width={110} min={0} />
           <span style={muted}>{tr('ชิ้น')}</span>
-          {d.src === 'vsm' && <span style={{ fontSize: 11.5, color: 'var(--blue)' }}>🔗 {tr('จากเอกสาร VSM')}</span>}
+          {d.src === 'vsm' && <span style={{ fontSize: 11.5, color: 'var(--blue)' }}><Icon glyph="🔗" size="1em" /> {tr('จากเอกสาร VSM')}</span>}
         </div>
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5 }}>
           <label>{tr('วันทำงาน/สัปดาห์')} <Num value={d.daysPerWeek} onChange={v => setDem({ daysPerWeek: v })} disabled={!canEdit} width={60} min={1} /></label>
@@ -228,7 +229,7 @@ export function StudySection({ s }) {
     const rows = parsePaste(paste);
     if (!rows.length) { toast.error(tr('ไม่พบแถวข้อมูล — คัดลอกช่วง A:R จากชีท Process Data (ไม่ต้องมีหัวตาราง)')); return; }
     update(x => ({ ...x, rows: [...x.rows, ...rows] }));
-    toast.success(`${tr('เพิ่ม')} ${rows.length} ${tr('แถว — กด 💾 บันทึก')}`);
+    toast.success(`${tr('เพิ่ม')} ${rows.length} ${tr('แถว — กด บันทึก')}`);
     setPaste(null);
   };
   const unclassed = data.rows.filter(r => !CLASSES.includes(String(r.cls || '').toUpperCase()) && rowCt(r, rounds) > 0).length;
@@ -242,7 +243,7 @@ export function StudySection({ s }) {
         <span style={muted}>{tr('รอบที่เกินจำนวนนี้ ค่ายังเก็บไว้แต่ไม่นำมาคิด (เหมือน Excel)')}</span>
         <span style={{ flex: 1 }} />
         {unclassed > 0 && <span style={{ fontSize: 12, color: 'var(--amber)' }}>⚠️ {unclassed} {tr('แถวยังไม่ระบุ VA/NNVA/NVA — ไม่เข้า %VA')}</span>}
-        {canEdit && <button type="button" className="pg-btn sm" onClick={() => setPaste(paste == null ? '' : null)}>📋 {tr('วางจาก Excel')}</button>}
+        {canEdit && <button type="button" className="pg-btn sm" onClick={() => setPaste(paste == null ? '' : null)}><Icon glyph="📋" size="1em" /> {tr('วางจาก Excel')}</button>}
       </div>
       {paste != null && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -313,7 +314,7 @@ export function ProcSection({ s }) {
   return (
     <Card title={tr('ข้อมูล Process (OEE · C/O · WIP · คน/เครื่อง)')}
       sub={tr('OEE = A × P × Q (กรอก %) หรือกรอก %OEE ตรง · ช่องว่าง = ยังไม่รู้ (ไม่ตั้ง 100% ให้เอง) · WIP = ชิ้นที่ค้างรอก่อนเข้า process นี้')}>
-      {Array.isArray(boxes) && <div style={{ fontSize: 12, color: 'var(--blue)' }}>🔗 {tr('จับคู่ process กับกล่องในเอกสาร VSM เพื่อดึง %OEE (ถ่วงเวลารับภาระจากกะจริง) · C/O · คน')}</div>}
+      {Array.isArray(boxes) && <div style={{ fontSize: 12, color: 'var(--blue)' }}><Icon glyph="🔗" size="1em" /> {tr('จับคู่ process กับกล่องในเอกสาร VSM เพื่อดึง %OEE (ถ่วงเวลารับภาระจากกะจริง) · C/O · คน')}</div>}
       {boxes?.err && <div style={{ fontSize: 12, color: 'var(--red)' }}>{tr('โหลดกล่องจากเอกสาร VSM ไม่สำเร็จ')}: {boxes.err}</div>}
       <div style={{ overflowX: 'auto' }}>
         <table style={{ fontSize: 12.5 }}>
@@ -487,13 +488,13 @@ export function DetailSection({ s }) {
         {['Robot', 'Machine', 'Man', 'JIG'].map(t => <Kpi key={t} label={`${tr('ช้าสุด')} ${t}`} value={fmtSec(slowOf(t))} />)}
       </div>
       {ff && (
-        <Card title={`🎯 ${tr('แก้ตรงนี้ก่อน')}`} sub={tr('คะแนน = เวลา × น้ำหนัก (NVA 1.0 · NNVA 0.7 · VA 0.4 · ยังไม่ระบุ 0.7)')} style={{ borderLeft: '4px solid var(--accent)' }}>
+        <Card title={`${tr('แก้ตรงนี้ก่อน')}`} sub={tr('คะแนน = เวลา × น้ำหนัก (NVA 1.0 · NNVA 0.7 · VA 0.4 · ยังไม่ระบุ 0.7)')} style={{ borderLeft: '4px solid var(--accent)' }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('ขั้น')} {ff.row.step ?? '-'} · {ff.row.element} <span style={{ color: CLS_COLOR[ff.row.clsEff] }}>({ff.row.typeEff || '-'} · {ff.row.clsEff || tr('ยังไม่ระบุ')})</span></div>
           <div style={{ fontSize: 13 }}>
             {ff.row.clsEff === 'NVA' ? tr('ถ้าตัดขั้นตอนนี้ออกได้') : tr('ถ้าลดเวลาขั้นตอนนี้ลงครึ่งหนึ่ง')} ({tr('ลด')} {n1(ff.cut)} s) → {tr('CT ของ process เหลือประมาณ')} <b>{n1(ff.newCt)} s</b>{' '}
             {ff.meetsTakt == null ? null : ff.meetsTakt ? <b style={{ color: 'var(--green)' }}>● {tr('ทัน Takt Time')}</b> : <b style={{ color: 'var(--red)' }}>● {tr('ยังเกิน Takt อีก')} {n1(ff.overBy)} s</b>}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text2)' }}>💡 {ff.advice}</div>
+          <div style={{ fontSize: 13, color: 'var(--text2)' }}><Icon glyph="💡" size="1em" /> {ff.advice}</div>
         </Card>
       )}
       <Card title={tr('งานย่อยใน process')}>

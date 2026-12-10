@@ -4,6 +4,7 @@ import { classifyAbc, PARETO_CUTOFF, vagueShare } from '../utils/pareto';
 import ParetoChart from './ParetoChart';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ── Pareto + ABC Analysis + Drill-down (ใช้ร่วมทุกกราฟพาเรโต) — 2026-08-04 คำสั่ง user ────────
    1) ABC: จัดกลุ่มตาม % สะสม (A ≤80% ตัวหลัก · B ≤95% · C หางยาว) — สีตามกลุ่ม ไม่ใช่สีรายประเภท
    2) **ความหนาแท่งไม่เท่ากันตามกลุ่ม** — A หนา+ชื่อเต็ม · B บาง+ชื่อย่อ · C บางมาก (ในโหมดย่อ
@@ -218,7 +219,7 @@ export default function ParetoAbcChart({
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6, lineHeight: 1.55 }}>
           {tr("มูลค่ารวม")} <b style={{ color: '#fbbf24' }}>{fmt(recTotals.baht)} {tr('บาท')}</b>
           {recTotals.unpriced > 0 && (
-            <span style={{ color: '#f59e0b' }}> {tr('· ⚠ ตีมูลค่าไม่ได้')} {recTotals.unpriced} {tr("รายการ (ไลน์ยังไม่ตั้ง cost center / activity rate — ตั้งที่ ผังองค์กร")} → 💰 Activity Rate)</span>
+            <span style={{ color: '#f59e0b' }}> {tr('· ⚠ ตีมูลค่าไม่ได้')} {recTotals.unpriced} {tr("รายการ (ไลน์ยังไม่ตั้ง cost center / activity rate — ตั้งที่ ผังองค์กร")} → <Icon glyph="💰" size="1em" /> Activity Rate)</span>
           )}
           {money && <span> {tr('· กำลังเรียงตามเงิน — ลำดับและกลุ่ม ABC เปลี่ยนตามมูลค่า ไม่ใช่')}{unit}</span>}
         </div>
@@ -380,7 +381,7 @@ export default function ParetoAbcChart({
                   )}
                   {drillRows[0] && !drillRows[0]._noNote && drillRows[0]._pct >= 15 && (
                     <div style={{ marginTop: 5, color: 'var(--accent)', fontWeight: 700 }}>
-                      “{drillRows[0].name}{tr('” กิน')} {drillRows[0]._pct.toFixed(0)}{tr('% ของ “')}{drill}{tr('” — ควรตั้งเป็น')}<b>{tr('ประเภทของตัวเอง')}</b> (Daily Report → ⚙️ {tr("ตั้งค่า → ประเภท Downtime) รอบหน้าจะได้ไม่ตกไปกอง “อื่นๆ” อีก")}
+                      “{drillRows[0].name}{tr('” กิน')} {drillRows[0]._pct.toFixed(0)}{tr('% ของ “')}{drill}{tr('” — ควรตั้งเป็น')}<b>{tr('ประเภทของตัวเอง')}</b> (Daily Report → <Icon glyph="⚙️" size="1em" /> {tr("ตั้งค่า → ประเภท Downtime) รอบหน้าจะได้ไม่ตกไปกอง “อื่นๆ” อีก")}
                     </div>
                   )}
                 </div>

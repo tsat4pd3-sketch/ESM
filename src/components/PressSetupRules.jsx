@@ -17,6 +17,7 @@ import { resolveSetupRule, sequenceSetup, orderByDieHeight, setupDataReadiness }
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const COLS = 'id, scope_kind, scope_value, per_mm_sec, base_min, same_die_min, height_steps, note, is_active, updated_by_name, updated_at';
 const SCOPES = [
   { key: 'global', label: 'ทั้งโรงงาน (ค่าตั้งต้น)' },
@@ -196,7 +197,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
         {/* 2 คำถามคนละเรื่อง: จัดลำดับได้ (ไม่ต้องรู้เวลาฐาน) vs ตอบเวลารวมได้ (ต้องรู้) */}
         {!ready.canTotal && (
           <div style={{ color: 'var(--muted)' }}>
-            ℹ️ {tr("ยังไม่มีกฎไหนกรอก")} <b>{tr('เวลาฐาน')}</b> ⇒ {tr("จอจะบอก \"เวลารวมทั้งรอบ\" ไม่ได้ (แต่เทียบลำดับได้")})
+            <Icon glyph="ℹ️" size="1em" /> {tr("ยังไม่มีกฎไหนกรอก")} <b>{tr('เวลาฐาน')}</b> ⇒ {tr("จอจะบอก \"เวลารวมทั้งรอบ\" ไม่ได้ (แต่เทียบลำดับได้")})
           </div>
         )}
       </div>
@@ -345,7 +346,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
                 )}
                 {preview.sortedSeq.baseUnknown && (
                   <div style={{ color: 'var(--muted)' }}>
-                    ℹ️ {tr("ยังไม่รู้")} <b>{tr('เวลาฐาน')}</b> ({tr("ยกแม่พิมพ์ลง-ขึ้น-จูน) จึงบอก \"เวลารวมทั้งรอบ\" ไม่ได้ — แต่เทียบลำดับได้ เพราะทุกลำดับเปลี่ยนแม่พิมพ์")} {preview.sortedSeq.changeCount} {tr("ครั้งเท่ากัน เวลาฐานจึงหักกลบ")}
+                    <Icon glyph="ℹ️" size="1em" /> {tr("ยังไม่รู้")} <b>{tr('เวลาฐาน')}</b> ({tr("ยกแม่พิมพ์ลง-ขึ้น-จูน) จึงบอก \"เวลารวมทั้งรอบ\" ไม่ได้ — แต่เทียบลำดับได้ เพราะทุกลำดับเปลี่ยนแม่พิมพ์")} {preview.sortedSeq.changeCount} {tr("ครั้งเท่ากัน เวลาฐานจึงหักกลบ")}
                   </div>
                 )}
                 {tot != null && <div style={{ color: 'var(--text2)' }}>{tr("เวลารวมทั้งรอบ (รวมเวลาฐาน")}) = <b>{fmtMin(tot)}</b> {tr('นาที')}</div>}

@@ -17,6 +17,7 @@ import { createNotification } from '../lib/pmNotify';
 import { toneVar, toneDim, toneLine } from '../utils/statusTone';
 import { QA_APPROVAL, QA_REJECT_MIN, qaApprovalState, qaApproveVerdict, qaApproveText, qaApproveAssumedText, qaRejectReasonValid } from '../utils/qaApproval';
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 
 const fmtAt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '');
 export const sheetLabel = (s) => `${s.part_no || '—'} · ${s.work_date} ${s.shift === 'day' ? tr('กะเช้า') : tr('กะดึก')} ${tr("รอบ")} ${s.round_no}`;
@@ -97,7 +98,7 @@ export default function QaSheetApproval({ sheet, onChanged }) {
   return (
     <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: toneDim(meta.tone), border: `1px solid ${toneLine(meta.tone)}`,
       display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-      <b style={{ color: toneVar(meta.tone), fontSize: 13 }}>✍️ {tr(meta.label)}</b>
+      <b style={{ color: toneVar(meta.tone), fontSize: 13 }}><Icon glyph="✍️" size="1em" /> {tr(meta.label)}</b>
       {state !== 'pending' && (
         <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>
           {sheet.approved_by_name || '—'} · {fmtAt(sheet.approved_at)}
@@ -160,7 +161,7 @@ export function QaApprovalPendingBar({ scopedLineNames, onOpen, reloadKey }) {
     <div style={{ margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: toneDim('warn'), border: `1px solid ${toneLine('warn')}` }}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
         style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: toneVar('warn'), fontWeight: 800, fontSize: 13 }}>
-        ✍️ {tr('ใบตรวจรอหัวหน้า QA อนุมัติ')} {rows.length}{rows.length >= PENDING_CAP ? '+' : ''} {tr('ใบ')} {open ? '▴' : '▾'}
+        <Icon glyph="✍️" size="1em" /> {tr('ใบตรวจรอหัวหน้า QA อนุมัติ')} {rows.length}{rows.length >= PENDING_CAP ? '+' : ''} {tr('ใบ')} {open ? '▴' : '▾'}
       </button>
       {rows.length >= PENDING_CAP && <span style={{ fontSize: 12, color: 'var(--text2)', marginLeft: 8 }}>{tr(`แสดง ${PENDING_CAP} ใบล่าสุด`)}</span>}
       {open && (

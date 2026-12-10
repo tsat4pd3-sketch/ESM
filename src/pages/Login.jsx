@@ -48,11 +48,11 @@ export default function Login() {
       msg = ('❌ ' + tr('อีเมลหรือรหัสผ่านไม่ถูกต้อง — ตรวจตัวสะกดอีเมลอีกครั้ง'))
           + (' · ' + tr('ถ้าเพิ่งได้บัญชีใหม่ หรือลืมรหัสผ่าน ให้ติดต่อ') + ' admin');
     } else if (m.includes('email not confirmed')) {
-      msg = '📧 บัญชีนี้ยังไม่ถูกยืนยัน — ติดต่อ admin';
+      msg = 'บัญชีนี้ยังไม่ถูกยืนยัน — ติดต่อ admin';
     } else if (error.status === 429 || m.includes('too many') || m.includes('rate limit')) {
       msg = '⏳ ลองเข้าระบบผิดหลายครั้งเกินไป — พักสักครู่แล้วลองใหม่';
     } else if (m.includes('failed to fetch') || m.includes('network')) {
-      msg = '📡 เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+      msg = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
     } else {
       msg = (tr('เข้าสู่ระบบไม่สำเร็จ') + ': ') + error.message;
     }

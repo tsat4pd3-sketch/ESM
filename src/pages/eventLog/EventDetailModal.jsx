@@ -10,6 +10,7 @@ import { can, canDelete as canDeleteUtil } from '../../utils/permissions';
 import { tint } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
 import { CAT_META, ROLE_META, STATUS_META, calcDuration, fmtTime } from './shared';
+import Icon from '../../components/Icon';
 
 /* ─── Event Detail Modal ─────────────────────────────────────── */
 export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: roleProp, onClose, onRefresh }) {
@@ -172,7 +173,7 @@ export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: rol
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              {cm && <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: cm.bg, color: cm.color }}>{cm.icon} Category {cat} · {cm.labelTh}</span>}
+              {cm && <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: cm.bg, color: cm.color }}><Icon glyph={cm.icon} size="1em" /> Category {cat} · {cm.labelTh}</span>}
               <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: sm.bg, color: sm.color }}>{tr(sm.label)}</span>
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>Event #{def?.event_no} · {def?.name_th}</div>

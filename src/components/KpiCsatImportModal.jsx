@@ -10,6 +10,7 @@ import { ImportInfo, WrongFileNote } from './ImportKit';
 import { tr } from '../utils/i18n';
 import { monthsShort } from '../utils/dateFormat';
 import { toneVar } from '../utils/statusTone';
+import Icon from './Icon';
 
 const scoreTone = (s) => (s == null ? null : s >= 1 ? 'good' : s > 0 ? 'warn' : 'bad');
 const pct = (v) => (v == null ? '—' : `${Number(v).toFixed(2).replace(/\.?0+$/, '')} %`);
@@ -70,7 +71,7 @@ export default function KpiCsatImportModal({ year, onSave, onClose }) {
     <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)', width: 'min(1180px, 100%)', maxHeight: '92vh', overflow: 'auto', padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 14, color: 'var(--text)' }}>📥 {tr(importLabel('kpi_csat'))} — {tr('ปี')} {year + 543}</b>
+          <b style={{ fontSize: 14, color: 'var(--text)' }}><Icon glyph="📥" size="1em" /> {tr(importLabel('kpi_csat'))} — {tr('ปี')} {year + 543}</b>
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('คะแนนรายลูกค้า × ส่งมอบ/คุณภาพ × เดือน → ระบบรวมเป็น Customer Satisfaction (Q&D) ของทั้งโรงงานให้เอง')}</span>
           <span style={{ flex: 1 }} />
           <button type="button" className="pg-btn sm" onClick={onClose}>{tr('ปิด')}</button>
@@ -90,7 +91,7 @@ export default function KpiCsatImportModal({ year, onSave, onClose }) {
         </div>
         {err && <div style={{ marginTop: 8, color: 'var(--red)', fontSize: 12.5 }}>{err}</div>}
         {wrong && <div style={{ marginTop: 8 }}><WrongFileNote k={wrong} here="kpi_csat" onGo={onClose} /></div>}
-        {parsed?.warnings?.length > 0 && parsed.warnings.map((w, i) => <div key={i} style={{ marginTop: 6, fontSize: 12, color: 'var(--amber)' }}>ℹ️ {w}</div>)}
+        {parsed?.warnings?.length > 0 && parsed.warnings.map((w, i) => <div key={i} style={{ marginTop: 6, fontSize: 12, color: 'var(--amber)' }}><Icon glyph="ℹ️" size="1em" /> {w}</div>)}
         {parsed?.mismatch?.length > 0 && (
           <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>
             ⚠ {tr('ค่ารวมที่ระบบคิดไม่ตรงกับไฟล์')}: {parsed.mismatch.map(x => `${x.kind} ${monthsShort()[x.month - 1]} ${tr('ไฟล์')} ${pct(x.sheet)} / ${tr('ระบบ')} ${pct(x.computed)}`).join(' · ')}
@@ -136,7 +137,7 @@ export default function KpiCsatImportModal({ year, onSave, onClose }) {
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
           <button type="button" className="pg-btn sm" onClick={onClose}>{tr('ยกเลิก')}</button>
           <button type="button" className="pg-btn sm primary" disabled={!chosen.length || busy} onClick={doImport}>
-            {busy ? '⏳' : '📥'} {tr('บันทึก')} {chosen.length} {tr('แถว')} ({customers.length} {tr('ลูกค้า')} · {months.length} {tr('เดือน')})
+            {busy ? '⏳' : <><Icon glyph="📥" size="1em" /></>} {tr('บันทึก')} {chosen.length} {tr('แถว')} ({customers.length} {tr('ลูกค้า')} · {months.length} {tr('เดือน')})
           </button>
         </div>
       </div>

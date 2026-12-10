@@ -33,6 +33,7 @@ import { statusColor, tint } from '../../utils/statusTone';
 import { fetchAllPages } from '../../utils/fetchByIds';            // คิวรีที่ต้องการ shape เอง (bom_items)
 import { askConfirm } from '../../utils/askConfirm';
 import { PartsPickModal, TD, TH, btnPrimary, btnSecondary, inputSt } from './shared';
+import Icon from '../../components/Icon';
 
 /** คีย์ MAT มาตรฐานของหน้านี้ — ตัดช่องว่าง + ตัวพิมพ์ใหญ่ (ใช้ร่วมหลายฟังก์ชัน) */
 const upMat = (m) => String(m ?? '').trim().toUpperCase();
@@ -75,7 +76,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
     const res = await supabaseDR.from('bom_items').insert(rows).select('id');
     setBusy(false);
     if (!checkWriteRows(res, `${tr("ผูกของที่ขั้น")} ${op.mat_no} ${tr("กิน")}`)) return;
-    toast.success(`🔩 ${op.mat_no}: ${tr("ผูกของที่ขั้นนี้กิน")} ${rows.length} ${tr("รายการแล้ว")}`);
+    toast.success(`${op.mat_no}: ${tr("ผูกของที่ขั้นนี้กิน")} ${rows.length} ${tr("รายการแล้ว")}`);
     setAdding(null); setPick({});
     onChanged?.();
   };
@@ -91,7 +92,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
   const fmtQ = (q) => Number(q).toLocaleString(dateLocale(), { maximumFractionDigits: 3 });
   return (
     <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--blue-line)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 12 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>{tr('🔩 ขั้น OP ของพาร์ทนี้ (')}{ops.length})
+      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>{<><Icon glyph="🔩" size="1em" /> {tr('ขั้น OP ของพาร์ทนี้ (')}</>}{ops.length})
         <span style={{ fontWeight: 400, fontSize: 11.5, color: 'var(--muted)' }}> · {tr("ขั้นที่ SAP มองไม่เห็น — เปิดใบขั้นนี้ = เบิกของที่ขั้นกิน · เปิดใบ")} {parent.mat_no} = {tr("ไม่เบิกของที่ขั้นกินไปแล้วซ้ำ · BOM SAP ของแม่ไม่ถูกแก้")}</span>
       </div>
       {ops.map(op => {
@@ -102,7 +103,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
         return (
           <div key={op.id} style={{ marginTop: 8, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--card-surf)', border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
-              <b style={{ color: 'var(--blue)' }}>🔩 {op.mat_no}</b>
+              <b style={{ color: 'var(--blue)' }}><Icon glyph="🔩" size="1em" /> {op.mat_no}</b>
               <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{op.name || ''}{op.line_name ? ` · ${op.line_name}` : ''}{op._op.seq != null ? ` · ${tr("ลำดับ")} ${op._op.seq}` : ''}</span>
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
                 {canEdit && choices.length > 0 && adding !== op.id && (
@@ -145,7 +146,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
                   );
                 })}
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                  <button className="pg-btn" disabled={busy} onClick={() => save(op)}>{tr('💾 บันทึก')}</button>
+                  <button className="pg-btn" disabled={busy} onClick={() => save(op)}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
                   <button className="pg-btn" disabled={busy} onClick={() => { setAdding(null); setPick({}); }}>{tr('ยกเลิก')}</button>
                 </div>
               </div>
@@ -442,7 +443,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     if (!target) {
       setSapBusy(false);
       toast.error(fileMat
-        ? `${tr("ไฟล์นี้เป็น BOM ของ")} ${parsed.root.mat_no} — ${tr("ยังไม่มีใบ BOM ในระบบ กดปุ่ม \"➕ เปิดใบ BOM ให้พาร์ทจากทะเบียน\" ก่อน")}`
+        ? `${tr("ไฟล์นี้เป็น BOM ของ")} ${parsed.root.mat_no} — ${tr("ยังไม่มีใบ BOM ในระบบ กดปุ่ม \"เปิดใบ BOM ให้พาร์ทจากทะเบียน\" ก่อน")}`
         : tr("ไฟล์ไม่ได้บอกเลข Material ของหัวใบ — เลือกใบ BOM ปลายทางจากลิสต์ซ้ายก่อน แล้วนำเข้าใหม่"));
       return;
     }
@@ -639,7 +640,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
          ⚠️ เปิดเป็น "มุมมอง" เท่านั้น ไม่ใช่ใบ — ห้ามสร้างใบให้เองเงียบๆ (ใบใหม่ = ของจริงในฐาน PE ตัดสิน) */
       const where = bomIx.sheetsWithKidsOf(mat);
       if (where.length) { setPartView({ mat: upMat(mat), sheetId: where[0].sheetId, sheets: where }); return; }
-      toast.info(`${mat} ${tr("ยังไม่มีใบ BOM ของตัวเอง และยังไม่มีใบไหนกรอกลูกของมันไว้ — กด \"➕ เปิดใบ BOM ให้พาร์ทจากทะเบียน\" ได้")}`);
+      toast.info(`${mat} ${tr("ยังไม่มีใบ BOM ของตัวเอง และยังไม่มีใบไหนกรอกลูกของมันไว้ — กด \"เปิดใบ BOM ให้พาร์ทจากทะเบียน\" ได้")}`);
       return;
     }
     setPartView(null);
@@ -837,7 +838,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       const { error: pmErr } = await supabaseDR.from('parts_master')
         .upsert(newToRegister, { onConflict: 'mat_no', ignoreDuplicates: true });
       if (pmErr) toast.info(`${tr("เพิ่มใน BOM ได้ แต่ลงทะเบียนชิ้นส่วนไม่สำเร็จ")} (${pmErr.message}) — ${tr("ไปเพิ่มเองที่ แท็บ")} Material Master`);
-      else toast.info(`🗂 ${tr("ลงทะเบียนชิ้นส่วนให้")} ${newToRegister.length} ${tr("รายการ (พาร์ทผลิตเองที่ยังไม่อยู่ในทะเบียน")})`);
+      else toast.info(`${tr("ลงทะเบียนชิ้นส่วนให้")} ${newToRegister.length} ${tr("รายการ (พาร์ทผลิตเองที่ยังไม่อยู่ในทะเบียน")})`);
     }
     let { error } = await supabaseDR.from('bom_items').insert(rows);
     // ยังไม่ apply migration (42703) = เพิ่มพาร์ทได้ปกติ แค่ไม่มีเลขรายการ **ห้ามให้ทั้งใบพัง**
@@ -1028,7 +1029,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
         {/* UI-STANDARD 2026-09-24: 3 ตัวเลือกเท่ากัน → Segmented · "ทุก…" ซ้ายสุด */}
         <Segmented size="sm" label={tr('ชนิด')} value={kind} onChange={setKind} style={{ marginTop: 8 }}
           options={[{ value: 'all', label: ALL.kind }, { value: 'part', label: `${tr("พาร์ท")} (${products.length - opCount})` },
-            { value: 'op', label: `🔩 ${tr("ขั้นตอน")} (${opCount})` }]} />
+            { value: 'op', label: `${tr("ขั้นตอน")} (${opCount})` }]} />
         <div style={{ marginTop: 10, maxHeight: '65vh', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {filtered.map(p => {
             const active = selProduct?.id === p.id;
@@ -1037,7 +1038,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
               <div key={p.id} onClick={() => { setSelProduct(p); setBomBack([]); }} style={{ padding: '10px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: active ? 'rgba(61,214,92,0.1)' : 'var(--bg2)', border: `1px solid ${active ? 'rgba(61,214,92,0.4)' : 'var(--border)'}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: active ? 'var(--accent)' : 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {p._op && <span title={tr('รายการขั้นตอน (OP) — สูตรที่นี่คือ \'ขั้นนี้กินอะไรเข้าไป\' ใช้ตอนตัดของเสีย')} style={{ color: 'var(--blue)', marginRight: 4 }}>🔩</span>}
+                    {p._op && <span title={tr('รายการขั้นตอน (OP) — สูตรที่นี่คือ \'ขั้นนี้กินอะไรเข้าไป\' ใช้ตอนตัดของเสีย')} style={{ color: 'var(--blue)', marginRight: 4 }}><Icon glyph="🔩" size="1em" /></span>}
                     {p.name}
                   </span>
                   <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 'var(--r-md)', flexShrink: 0, background: n > 0 ? 'rgba(61,214,92,0.15)' : 'rgba(255,255,255,0.06)', color: n > 0 ? 'var(--accent)' : 'var(--muted)' }}>{n > 0 ? `${n} ${tr("พาร์ท")}` : tr("ยังไม่มี")}</span>
@@ -1087,7 +1088,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
               {parentsBar(partView.mat)}
               <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.7, margin: '8px 0' }}>
                 {tr("พาร์ทนี้")}<b>{tr('ยังไม่มีใบ BOM ของตัวเอง')}</b> {tr('— ลูกที่เห็นด้านล่างถูกกรอกไว้ในใบ')} <b>{sheetLabel(partView.sheetId)}</b>
-                <br />{tr('เพิ่ม/แก้ลูกของพาร์ทนี้ ต้องไปแก้ที่ใบนั้น · อยากให้มันมีใบของตัวเอง กด')} <b>{tr('“➕ เปิดใบ BOM ให้พาร์ทจากทะเบียน”')}</b> {tr("ทางซ้าย")}
+                <br />{tr('เพิ่ม/แก้ลูกของพาร์ทนี้ ต้องไปแก้ที่ใบนั้น · อยากให้มันมีใบของตัวเอง กด')} <b>{tr('“เปิดใบ BOM ให้พาร์ทจากทะเบียน”')}</b> {tr("ทางซ้าย")}
                 {partView.sheets?.length > 1 && (
                   <div style={{ marginTop: 5 }}>
                     ⚠️ <b>{tr('ลูกของพาร์ทนี้ถูกกรอกไว้')} {partView.sheets.length} {tr('ใบ')}</b> — {tr("เลือกดูทีละใบ (ระบบไม่รวมให้ รวม = นับซ้ำ")})
@@ -1134,11 +1135,11 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                 {/* กติกาการคีย์สูตรของขั้น — ผิดข้อนี้แล้วของเสียถูกตัดเบิ้ล (ดู scrapExplode.js ข้อ 1) */}
                 {selProduct._op && (
                   <div style={{ marginTop: 6, fontSize: 11.5, lineHeight: 1.6, padding: '7px 10px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)', color: 'var(--blue)', maxWidth: 620 }}>
-                    🔩 <b>{tr('รายการขั้นตอน (OP)')}</b>{selProduct._op.parent ? ` · ${tr("เป็นขั้นของ")} ${selProduct._op.parent}` : tr(" · ยังไม่ผูกพาร์ทจริง")}
+                    <Icon glyph="🔩" size="1em" /> <b>{tr('รายการขั้นตอน (OP)')}</b>{selProduct._op.parent ? ` · ${tr("เป็นขั้นของ")} ${selProduct._op.parent}` : tr(" · ยังไม่ผูกพาร์ทจริง")}
                     {selProduct._op.seq != null && ` · ${tr("ลำดับขั้น")} ${selProduct._op.seq}`}
                     <br />{tr("สูตรที่นี่")} = <b>{tr("ของที่ \"ขั้นนี้\" ใส่เข้าไป (delta) เท่านั้น — ห้ามคีย์แบบสะสม")}</b>
                     {' '}{tr("ขั้นก่อนหน้าในสายเดียวกัน (พาร์ทจริงเดียวกัน + ลำดับขั้นน้อยกว่า) ระบบไล่ให้เองตอนตัดของเสีย")}
-                    <br />{tr('ใช้ที่: ใบรายงานของเสีย')} <b>/scrap-report</b> → {tr("ปุ่ม 🧩 ระเบิดขั้นตอน (เลขขั้นไม่มีใน SAP ตัดสต๊อกไม่ได้")})
+                    <br />{tr('ใช้ที่: ใบรายงานของเสีย')} <b>/scrap-report</b> → {tr("ปุ่ม ระเบิดขั้นตอน (เลขขั้นไม่มีใน SAP ตัดสต๊อกไม่ได้")})
                   </div>
                 )}
               </div>
@@ -1283,7 +1284,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                             const meta = slocKindMeta(reg?.kind);
                             // รหัสที่ยังไม่ลงทะเบียน = ส้ม + ⚠ (ห้ามแสดงเหมือนรหัสปกติ อาจพิมพ์ผิด)
                             return (
-                              <span title={reg ? `${meta.icon} ${reg.name}` : tr("ยังไม่อยู่ในทะเบียนรหัสคลัง")}
+                              <span title={reg ? `${reg.name}` : tr("ยังไม่อยู่ในทะเบียนรหัสคลัง")}
                                 style={{ fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-md)', whiteSpace: 'nowrap',
                                   background: reg ? `${tint(meta.color, 'dim')}` : 'var(--amber-dim)',
                                   color: reg ? meta.color : 'var(--amber)' }}>
@@ -1299,7 +1300,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                         {(canEdit || mayDelete) && (
                           <TD>
                             <div style={{ display: 'flex', gap: 6 }}>
-                              {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEdit_(it)}>✏️</button>}
+                              {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEdit_(it)}><Icon glyph="✏️" size="1em" /></button>}
                               {mayDelete && <DeleteButton onClick={() => handleDelete(it)} title={tr('ลบ')} />}
                             </div>
                           </TD>
@@ -1326,7 +1327,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
           <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(700px,100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
             {/* header */}
             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 2 }}>{tr('➕ เพิ่มพาร์ทย่อยใน BOM')}</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 2 }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มพาร์ทย่อยใน BOM')}</>}</div>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>{selProduct?.name} · {tr("เลือกหลายรายการได้ แล้วกรอก QTY ก่อนกด \"เพิ่ม")}"</div>
               {/* 🌳 เลือกชั้นที่จะเพิ่มเข้าไป — mat เดียวกันอยู่ใต้ตัวแม่คนละตัวได้ (ตรงกับ SAP)
                   เคสจริง 21/09: คอยล์ 50027085 อยู่ใต้ทั้ง 20058490 (RH) และ 20058491 (LH) ข้างละ 0.321 KG */}
@@ -1431,7 +1432,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
       {showEdit && editItem && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(380px,100%)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 2 }}>{tr('✏️ แก้ไข BOM')}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 2 }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไข BOM')}</>}</div>
             {/* ลำดับ ชื่องาน → MAT (UI §6.21) */}
             <div style={{ fontSize: 12, color: 'var(--blue)', fontFamily: 'monospace', marginBottom: 12 }}>MAT {editItem.mat_no}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1518,7 +1519,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                     {/* ⚠ ต้องบอกทั้ง 2 กรณี: รูปแบบผิด (บันทึกไม่ได้) กับ ยังไม่ลงทะเบียน (บันทึกได้แต่ควรไปเพิ่ม) */}
                     {slocBadFormat && <div style={{ color: 'var(--red)', fontWeight: 700 }}>{tr('🔴 รูปแบบไม่ถูก —')} {SLOC_FORMAT_HINT}</div>}
                     {!slocBadFormat && slocUnregistered && (
-                      <div style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('⚠ รหัสนี้ยังไม่อยู่ในทะเบียน — บันทึกได้ แต่ควรไปเพิ่มที่ 📦 Line Stock → 🏬 โซนคลัง')}</div>
+                      <div style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('⚠ รหัสนี้ยังไม่อยู่ในทะเบียน — บันทึกได้ แต่ควรไปเพิ่มที่ Line Stock → โซนคลัง')}</div>
                     )}
                     <div style={{ color: 'var(--muted)' }}>{tr('ยังไม่ผูกกับการตัดสต็อก — ระบบยังเบิกตามไลน์เหมือนเดิม')}</div>
                   </div>
@@ -1561,7 +1562,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
           <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}
             onClick={() => !sapBusy && setSapImp(null)}>
             <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 880px)', maxHeight: '88vh', overflow: 'auto' }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>📥 {tr(importLabel('sap_bom'))}</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}><Icon glyph="📥" size="1em" /> {tr(importLabel('sap_bom'))}</div>
               <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 12px' }}>
                 {tr("หัวใบ")} <b style={{ color: 'var(--text)', fontFamily: 'monospace' }}>{parsed.root.mat_no || '—'}</b> {parsed.root.description}
                 {parsed.root.plant && ` · Plant ${parsed.root.plant}`} {tr('· รูปแบบไฟล์')} {parsed.layout === 'multilevel' ? 'Display Multilevel BOM' : 'BOM & Routing Report'}
@@ -1575,7 +1576,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                   {sapImp.noSheet?.length > 0 && <div>
                     <b style={{ color: 'var(--amber)' }}>{tr('ข้าม')} {sapImp.noSheet.length} {tr('ใบ — ยังไม่มีในทะเบียนสินค้า')}</b>{' '}
                     <span style={{ fontFamily: 'monospace' }}>{sapImp.noSheet.map(x => `${x.mat} (${x.n})`).join(' · ')}</span>
-                    {' '}{tr('· กด "➕ เปิดใบ BOM ให้พาร์ทจากทะเบียน" ก่อน แล้วนำเข้าไฟล์นี้ใหม่')}
+                    {' '}{tr('· กด "เปิดใบ BOM ให้พาร์ทจากทะเบียน" ก่อน แล้วนำเข้าไฟล์นี้ใหม่')}
                   </div>}
                   {(sapImp.conflicts || []).map(c => <div key={c.mat}>⚠️ {c.detail}</div>)}
                 </NoticeBar>
@@ -1585,7 +1586,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                   {sapImp.opDriftErr
                     ? <div>⚠️ {tr('ตรวจขั้น OP เทียบ BOM ใหม่ไม่ได้')} — {sapImp.opDriftErr}</div>
                     : <>
-                        <b style={{ color: 'var(--amber)' }}>🔩 {tr('ขั้น OP กินของที่ BOM SAP ใหม่ไม่มีแล้ว')} {sapImp.opDrift.length} {tr('รายการ')}</b>
+                        <b style={{ color: 'var(--amber)' }}><Icon glyph="🔩" size="1em" /> {tr('ขั้น OP กินของที่ BOM SAP ใหม่ไม่มีแล้ว')} {sapImp.opDrift.length} {tr('รายการ')}</b>
                         {sapImp.opDrift.map(d => (
                           <div key={`${d.sheet}|${d.op}|${d.mat}`} style={{ fontFamily: 'monospace' }}>
                             {d.sheet}{d.parent !== d.sheet ? ` (OP ${tr("ของ")} ${d.parent})` : ''}: {tr('ขั้น')} {d.op} {tr('กิน')} {d.mat}
@@ -1596,12 +1597,12 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                 </NoticeBar>
               )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-                {pill('rgba(61,214,92,0.10)', 'var(--accent)', `➕ ${tr("เพิ่ม")} ${diff.add.length}`)}
-                {pill('var(--amber-dim)', 'var(--amber)', `✏️ ${tr("แก้")} ${diff.update.length}`)}
+                {pill('rgba(61,214,92,0.10)', 'var(--accent)', `${tr("เพิ่ม")} ${diff.add.length}`)}
+                {pill('var(--amber-dim)', 'var(--amber)', `${tr("แก้")} ${diff.update.length}`)}
                 {pill('rgba(107,114,128,0.10)', 'var(--muted)', `= ${tr("เหมือนเดิม")} ${diff.same.length}`)}
-                {pill('var(--blue-dim)', 'var(--blue)', `🗂 ${tr("ลงทะเบียนพาร์ทใหม่")} ${miss.length}`)}
+                {pill('var(--blue-dim)', 'var(--blue)', `${tr("ลงทะเบียนพาร์ทใหม่")} ${miss.length}`)}
                 {diff.extra.length > 0 && pill('var(--red-dim)', 'var(--red)', `⚠ ESM ${tr("มี แต่ SAP ไม่มี")} ${diff.extra.length}`)}
-                {pnPicked > 0 && pill('var(--blue-dim)', 'var(--blue)', `🏷️ Part No. ${tr("ที่ติ๊กไว้")} ${pnPicked}`)}
+                {pnPicked > 0 && pill('var(--blue-dim)', 'var(--blue)', `Part No. ${tr("ที่ติ๊กไว้")} ${pnPicked}`)}
               </div>
               {/* 🏷️ SAP ไม่มีคอลัมน์ part no. — เบอร์ลูกค้าถูกพิมพ์ปนอยู่ใน Object description
                   ระบบถอดให้ดู **แต่ไม่เขียนเองจนกว่าจะติ๊ก** (user 05/10) */}
@@ -1635,7 +1636,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                 </div>
               )}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text2)', marginBottom: 6 }}>
-                <span><b>{tr('ติ๊กเลือกทีละบรรทัด')}</b> {tr('— แถวใหม่ติ๊กให้ · แถวที่ ESM เขียนไม่ตรง SAP (✏️) ไม่ติ๊ก ต้องเลือกเอง')}</span>
+                <span><b>{tr('ติ๊กเลือกทีละบรรทัด')}</b> {tr('— แถวใหม่ติ๊กให้ · แถวที่ ESM เขียนไม่ตรง SAP () ไม่ติ๊ก ต้องเลือกเอง')}</span>
                 <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
                   <button type="button" onClick={() => setAllPick(true)} style={{ ...btnSecondary, padding: '3px 10px', fontSize: 11 }}>{tr('เลือกทุกบรรทัด')}</button>
                   <button type="button" onClick={() => setAllPick(false)} style={{ ...btnSecondary, padding: '3px 10px', fontSize: 11 }}>{tr('ไม่เลือกเลย')}</button>
@@ -1649,7 +1650,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                       <th key={h} style={{ ...cell, textAlign: 'left', fontWeight: 700, color: 'var(--muted)' }}>{tr(h)}</th>)}
                   </tr></thead>
                   <tbody>
-                    {[...diff.add.map(r => ({ ...r, _k: '➕' })), ...diff.update.map(r => ({ ...r, _k: '✏️' }))].map((r, i) => (
+                    {[...diff.add.map(r => ({ ...r, _k: '' })), ...diff.update.map(r => ({ ...r, _k: '' }))].map((r, i) => (
                       <tr key={i} style={{ opacity: sapPick[pickKey(r)] ? 1 : 0.55 }}>
                         <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                           <label style={{ display: 'inline-flex', gap: 4, alignItems: 'center', cursor: 'pointer' }}>

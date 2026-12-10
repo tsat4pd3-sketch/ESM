@@ -16,6 +16,7 @@ import { canAccessPage, canSeeded } from '../utils/permissions'
 import { answerQuestion, logUnanswered } from '../lib/askBotQuery'
 import { aiRoute } from '../lib/askBotAi'
 import { sirenCount, subscribeSiren } from '../utils/sirenBus'
+import Icon from './Icon';
 
 export default function AskBot() {
   const ctx = useContext(UserContext)
@@ -74,7 +75,7 @@ export default function AskBot() {
         width: 52, height: 52, borderRadius: '50%', border: 'none', cursor: 'pointer',
         background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 22,
         boxShadow: 'var(--shadow-float)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {open ? '✕' : '💬'}
+      {open ? '✕' : <><Icon glyph="💬" size="1em" /></>}
     </button>
   )
   if (!open) return fab
@@ -91,9 +92,9 @@ export default function AskBot() {
         display: 'flex', flexDirection: 'column', overflow: 'hidden', color: 'var(--text)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px',
           borderBottom: '1px solid var(--border)', background: 'var(--bg2)' }}>
-          <span style={{ fontSize: 18 }}>💬</span>
+          <span style={{ fontSize: 18 }}><Icon glyph="💬" size="1em" /></span>
           <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 800, fontSize: 14 }}>{tr('ถามข้อมูลในระบบ')} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>🧪 {tr('ทดลอง')}</span>{aiOn && <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}> · 🤖 AI</span>}</div>
+            <div style={{ fontWeight: 800, fontSize: 14 }}>{tr('ถามข้อมูลในระบบ')} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph="🧪" size="1em" /> {tr('ทดลอง')}</span>{aiOn && <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}> · <Icon glyph="🤖" size="1em" /> AI</span>}</div>
             <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ตอบจากข้อมูลจริงในระบบ · ไม่เข้าใจ = ไม่เดา')}</div>
           </div>
           {isMobile && <button onClick={() => setOpen(false)} aria-label={tr('ปิด')}
@@ -104,7 +105,7 @@ export default function AskBot() {
           <button onClick={() => setOpen(false)} className="dt-alarm-banner"
             style={{ border: 'none', borderBottom: '1px solid var(--red-line)', background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 800, fontSize: 12.5,
               padding: '7px 12px', textAlign: 'left', cursor: 'pointer' }}>
-            🚨 {tr('มีเครื่องหยุด')} {siren} {tr('เครื่อง — แตะเพื่อปิดแชทไปดู')}
+            <Icon glyph="🚨" size="1em" /> {tr('มีเครื่องหยุด')} {siren} {tr('เครื่อง — แตะเพื่อปิดแชทไปดู')}
           </button>
         )}
 
@@ -122,9 +123,9 @@ export default function AskBot() {
             <div key={i} style={{ alignSelf: 'flex-start', maxWidth: '92%', background: 'var(--bg2-surf)',
               border: '1px solid var(--border)', padding: '8px 11px', borderRadius: 12, fontSize: 13 }}>
               {(m.source || m.ai) && <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
-                <span style={{ flex: 1 }}>{m.source ? `📎 ${m.source}` : ''}</span>
+                <span style={{ flex: 1 }}>{m.source ? `${m.source}` : ''}</span>
                 {m.ai && <button type="button" title={m.ai} aria-label={m.ai} onClick={() => setAiOpen(o => ({ ...o, [i]: !o[i] }))}
-                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, lineHeight: 1 }}>🤖</button>}
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, lineHeight: 1 }}><Icon glyph="🤖" size="1em" /></button>}
               </div>}
               {m.ai && aiOpen[i] && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{m.ai}</div>}
               <div style={{ whiteSpace: 'pre-line' }}>{m.text}</div>
@@ -132,7 +133,7 @@ export default function AskBot() {
               {m.choices && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                 {m.choices.map(c => (
                   <button key={`${c.kind}:${c.name || c.core}`} disabled={busy} onClick={() => ask(m.retext, c, `→ ${c.label}`)} style={chipBtn}>
-                    {c.kind === 'line' ? '🏭' : '🔩'} {c.label}{c.p_no ? ` · ${c.p_no}` : ''}
+                    {c.kind === 'line' ? <><Icon glyph="🏭" size="1em" /></> : <><Icon glyph="🔩" size="1em" /></>} {c.label}{c.p_no ? ` · ${c.p_no}` : ''}
                   </button>))}
                 {m.more > 0 && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>+{m.more} {tr('รายการ — พิมพ์ให้เจาะจงขึ้น')}</span>}
               </div>}

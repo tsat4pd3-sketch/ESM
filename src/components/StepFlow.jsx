@@ -21,7 +21,7 @@ function dotStyle(s) {
   if (s.state === 'skipped') return { background: 'var(--card)', color: statusColor('warn'), border: `2px solid ${statusColor('warn')}` };
   return { background: 'var(--card)', color: 'var(--muted)', border: '2px solid var(--border)' };
 }
-const MARK = { done: '✓', skipped: '⏭' };
+const MARK = { done: '✓', skipped: '' };
 
 export default function StepFlow({ steps = [], waiting = null, unknown = false, compact = false, style }) {
   const DOT = compact ? 18 : 26;

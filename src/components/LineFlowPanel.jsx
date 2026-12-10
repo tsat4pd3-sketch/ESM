@@ -8,6 +8,7 @@ import { DeleteButton } from './IconButton';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ═══ 🔗 สายการไหลระหว่างไลน์ — แผงใน /linesetup (2026-08-19) ═══
    ตอบ "ไลน์นี้ป้อนงานให้ใคร / รับของมาจากใคร" ซึ่งระบบเดิมไม่เคยเก็บไว้ที่ไหนเลย
    (machine_flow_links = ในไลน์เดียวกัน · part_routings = รายพาร์ท ยังลงไม่ครบ)
@@ -127,7 +128,7 @@ export default function LineFlowPanel({ lineName, lines = [], canEdit = false })
   return (
     /* พับด้วย CollapseCard ของกลาง — แผงขวาของ /layout-setup เคยมีปุ่มพับ 3 แบบในคอลัมน์เดียว (05/10) */
     <CollapseCard id="lineFlow" storePrefix="ls" defaultOpen={false} onOpenChange={setOpen}
-      title={<>{tr('🔗 สายการไหลระหว่างไลน์')} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>{tr('· ไลน์นี้ป้อนให้ใคร / รับของจากใคร')}</span></>}>
+      title={<>{<><Icon glyph="🔗" size="1em" /> {tr('สายการไหลระหว่างไลน์')}</>} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>{tr('· ไลน์นี้ป้อนให้ใคร / รับของจากใคร')}</span></>}>
       <>
         <div>
           {missing ? (
@@ -152,9 +153,9 @@ export default function LineFlowPanel({ lineName, lines = [], canEdit = false })
               {canEdit && !form && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                   <button onClick={() => setForm({ dir: 'down', other: '', buffer_label: '', buffer_qty: '' })}
-                    style={btnSt}>{tr('➕ ป้อนให้ไลน์…')}</button>
+                    style={btnSt}>{<><Icon glyph="➕" size="1em" /> {tr('ป้อนให้ไลน์…')}</>}</button>
                   <button onClick={() => setForm({ dir: 'up', other: '', buffer_label: '', buffer_qty: '' })}
-                    style={btnSt}>{tr('➕ รับของจากไลน์…')}</button>
+                    style={btnSt}>{<><Icon glyph="➕" size="1em" /> {tr('รับของจากไลน์…')}</>}</button>
                 </div>
               )}
 
@@ -197,7 +198,7 @@ export default function LineFlowPanel({ lineName, lines = [], canEdit = false })
                     <button onClick={() => setForm(null)} style={btnSt}>{tr('ยกเลิก')}</button>
                     <button onClick={save} disabled={saving}
                       style={{ ...btnSt, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', fontWeight: 800, opacity: saving ? 0.6 : 1 }}>
-                      {saving ? tr('กำลังบันทึก...') : tr('💾 บันทึก')}
+                      {saving ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
                     </button>
                   </div>
                 </div>

@@ -8,6 +8,7 @@ import { loadProductsMaster } from '../utils/useProducts';
 import { buildLineWip, WIP_STATUS } from '../utils/lineWipLedger';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * 📦 WIP ที่ไลน์ — แผงบนหน้า Daily Report ของไลน์ที่กำลังเปิดกะ
  *
@@ -254,10 +255,10 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
 
           {!firstIssueDate ? (
             <div style={{ ...card, background: 'var(--bg2)', padding: '10px 12px', fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
-              📭 <b>{tr("ไลน์นี้ยังไม่เคยมีบันทึก \"จ่ายพาร์ทเข้าไลน์\" ในระบบเลย")}</b> — {tr("ตอบไม่ได้ว่าค้างอยู่เท่าไหร่")}
+              <Icon glyph="📭" size="1em" /> <b>{tr("ไลน์นี้ยังไม่เคยมีบันทึก \"จ่ายพาร์ทเข้าไลน์\" ในระบบเลย")}</b> — {tr("ตอบไม่ได้ว่าค้างอยู่เท่าไหร่")}
               <div style={{ marginTop: 2 }}>
                 {tr("ตัวเลข \"ตัดเป็น FG\" ด้านล่างคำนวณจากใบผลิตได้ตามปกติ · ให้สโตร์บันทึกที่")}{' '}
-                <Link to="/line-stock" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('📦 Line Stock → + จ่ายพาร์ทเข้าไลน์')}</Link>{' '}
+                <Link to="/line-stock" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📦" size="1em" /> {tr('Line Stock → + จ่ายพาร์ทเข้าไลน์')}</>}</Link>{' '}
                 {tr("แล้วยอดค้างจะคำนวณได้เอง")}
               </div>
             </div>
@@ -271,7 +272,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
               นี่คือคำอธิบายว่าทำไมยอดค้างของไลน์ถึงน้อย/ติดลบ ทั้งที่สโตร์จ่ายมาแล้ว */}
           {SHOW_UP && stuckUp.length > 0 && (
             <div style={{ ...card, borderColor: 'rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.07)', padding: '9px 12px', marginBottom: 10, fontSize: 11.5, color: 'var(--text2)' }}>
-              🔀 <b style={{ color: TONE.warn }}>{tr('มีของค้างอยู่ที่ไลน์แม่')} {stuckUp.length} {tr('พาร์ท')}</b> — {tr("ยังไม่ถูกย้ายลงมาที่ไลน์นี้ จึงไม่นับรวมด้านล่าง")}
+              <Icon glyph="🔀" size="1em" /> <b style={{ color: TONE.warn }}>{tr('มีของค้างอยู่ที่ไลน์แม่')} {stuckUp.length} {tr('พาร์ท')}</b> — {tr("ยังไม่ถูกย้ายลงมาที่ไลน์นี้ จึงไม่นับรวมด้านล่าง")}
               <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                 {stuckUp.slice(0, 8).map(s => (
                   <span key={s.mat_no} style={{ padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', fontSize: 11 }}>
@@ -282,7 +283,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
               </div>
               <div style={{ marginTop: 4 }}>
                 {tr("ย้ายที่")}{' '}
-                <Link to="/line-stock" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('📦 Line Stock → 🔀 ย้ายเข้าไลน์ลูก')}</Link>
+                <Link to="/line-stock" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📦" size="1em" /> {tr('Line Stock → ย้ายเข้าไลน์ลูก')}</>}</Link>
               </div>
             </div>
           )}
@@ -303,7 +304,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
               { icon: '📦', label: tr("ค้างที่ไลน์"),       now: null,         all: t.shouldRemain, tone: t.shouldRemain < 0 ? TONE.crit : 'var(--accent)', note: tr("ส่งเข้า − ตัดเป็น FG") },
             ].map(k => (
               <div key={k.label} style={{ ...card, background: 'var(--bg2)', padding: '8px 11px' }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{k.icon} {tr(k.label)}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}</div>
                 <div style={{ fontSize: 20, fontWeight: 900, color: k.tone, fontFamily: 'var(--font-display)', lineHeight: 1.25 }}>
                   {fmt(k.now ?? k.all)}
                 </div>
@@ -345,7 +346,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
               const tone = TONE[meta.tone] || 'var(--muted)';
               return (
                 <div key={p.mat_no} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 11.5, padding: '1px 0' }}>
-                  <span style={{ width: 18 }} title={tr(meta.label)}>{meta.icon}</span>
+                  <span style={{ width: 18 }} title={tr(meta.label)}><Icon glyph={meta.icon} size="1em" /></span>
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {/* ครบ 3 ค่าผ่านของกลาง (30/09) */}
                     <MatLabel mat={p.mat_no} name={p.part_name} size={11} />
@@ -369,9 +370,9 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
           )}
 
           <div style={{ marginTop: 8, fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
-            📥 <b>{tr('รับเข้า')}</b> = {tr("บันทึกจริงจากสโตร์ (issue + ปรับยอด − คืน")}) ·
-            🏭 <b>{tr('ตัดเป็น FG')}</b> = <b>{tr('คำนวณ')}</b> {tr("จากยอดผลิต × BOM (ไม่ได้อ่านยอดตัดสต็อก เพราะ backflush ยังไม่ทำงาน")}) ·
-            📦 <b>{tr('ค้าง')}</b> = {tr("รับเข้า − ตัดเป็น FG · 📭 = ไลน์ใช้ของแล้วแต่ไม่มีบันทึกรับเข้า (สโตร์ยังไม่ได้ลงระบบ ไม่ใช่ของหมด")})
+            <Icon glyph="📥" size="1em" /> <b>{tr('รับเข้า')}</b> = {tr("บันทึกจริงจากสโตร์ (issue + ปรับยอด − คืน")}) ·
+            <Icon glyph="🏭" size="1em" /> <b>{tr('ตัดเป็น FG')}</b> = <b>{tr('คำนวณ')}</b> {tr("จากยอดผลิต × BOM (ไม่ได้อ่านยอดตัดสต็อก เพราะ backflush ยังไม่ทำงาน")}) ·
+            <Icon glyph="📦" size="1em" /> <b>{tr('ค้าง')}</b> = {tr("รับเข้า − ตัดเป็น FG · = ไลน์ใช้ของแล้วแต่ไม่มีบันทึกรับเข้า (สโตร์ยังไม่ได้ลงระบบ ไม่ใช่ของหมด")})
           </div>
         </div>
       )}

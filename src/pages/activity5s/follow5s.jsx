@@ -16,6 +16,7 @@ import { getWorkDate } from '../../utils/workDate';
 import { issueState, roundStats } from './dash.js';
 import { SINCE_KEY, sinceOf } from './training5s';
 import { DUE_STATE, stdKpi, trainKpi } from './kpiCut.js';
+import Icon from '../../components/Icon';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 };
 const th = { padding: '7px 9px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', background: 'var(--bg3)', textAlign: 'left' };
@@ -98,7 +99,7 @@ function CutHead({ k, year }) {
   const cutTxt = `10 ${monthsShort()[11]} ${yearDisplay(year)}`;
   return (
     <span style={{ fontSize: 12, color: left == null ? 'var(--muted)' : left < 0 ? 'var(--muted)' : left <= 30 ? 'var(--amber)' : 'var(--text2)', fontWeight: 700 }}>
-      📅 {tr('สรุป KPI')} {cutTxt} · {left == null ? '-' : left < 0 ? tr('สรุปรอบนี้แล้ว') : left === 0 ? tr('วันนี้') : `${tr('เหลือ')} ${left} ${tr('วัน')}`}
+      <Icon glyph="📅" size="1em" /> {tr('สรุป KPI')} {cutTxt} · {left == null ? '-' : left < 0 ? tr('สรุปรอบนี้แล้ว') : left === 0 ? tr('วันนี้') : `${tr('เหลือ')} ${left} ${tr('วัน')}`}
     </span>
   );
 }

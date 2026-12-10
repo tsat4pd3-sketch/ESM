@@ -21,6 +21,7 @@ import { NAV_GROUP_ORDER } from '../App';
 import { tr } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 // ชื่อ/สีชุดสิทธิ์อ่านจาก src/utils/roleMeta.js ที่เดียว (ห้ามนิยามซ้ำในหน้า)
 // PERMISSION_COLUMN_ROLES = base roles + คอลัมน์ 🛡️ แอดมินหน่วยงาน (bucket ของ flag is_dept_admin)
@@ -42,9 +43,9 @@ const PAGE_GROUPS = [
     group: 'ภาพรวม',
     pages: [
       { key: 'page:/',            label: 'หน้าหลัก' },
-      { key: 'page:/dept-dashboard', label: 'งานค้างของส่วนงาน (แท็บ 📌 ใน OBEYA)' },
+      { key: 'page:/dept-dashboard', label: 'งานค้างของส่วนงาน (แท็บ ใน OBEYA)' },
       { key: 'page:/factory-map', label: 'ผังรวมโรงงาน' },
-      { key: 'page:/remote',      label: 'รีโมทจอ (ไม่อยู่ในเมนูหมวด — เข้าจากแผงโปรไฟล์ 👤)' },
+      { key: 'page:/remote',      label: 'รีโมทจอ (ไม่อยู่ในเมนูหมวด — เข้าจากแผงโปรไฟล์)' },
       { key: 'page:/program-update', label: 'อัพเดทโปรแกรม (อ่านอย่างเดียว — รายการสิ่งที่เพิ่ม/แก้)' },
     ],
   },
@@ -92,7 +93,7 @@ const PAGE_GROUPS = [
   {
     group: 'พนักงาน & ทักษะ',
     pages: [
-      { key: 'page:/register',      label: 'เพิ่มพนักงาน (แท็บ ➕ ใน ฐานข้อมูลพนักงาน — ต้องมี employees:register ด้วยจึงเห็นแท็บ)' },
+      { key: 'page:/register',      label: 'เพิ่มพนักงาน (แท็บ ใน ฐานข้อมูลพนักงาน — ต้องมี employees:register ด้วยจึงเห็นแท็บ)' },
       { key: 'page:/operator',      label: 'ฐานข้อมูลพนักงาน' },
       { key: 'page:/ojt-training',  label: 'อบรมสอนงาน OJT' },
       { key: 'page:/skills-report', label: 'Skill Matrix & ค่าฝีมือ' },
@@ -383,7 +384,7 @@ export default function PermissionsManagement() {
             <th style={{ textAlign: 'left', padding: '8px 10px', color: 'var(--muted)', position: 'sticky', left: 0, background: 'var(--bg)' }}>{tr(firstColLabel)}</th>
             {cols.map(r => (
               <th key={r.value} style={{ textAlign: 'center', padding: '8px 4px', minWidth: 90 }} title={r.value}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: r.color }}>{r.icon} {tr(r.label)}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, color: r.color }}><Icon glyph={r.icon} size="1em" /> {tr(r.label)}</span>
                 <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>{r.en}</div>
               </th>
             ))}
@@ -493,7 +494,7 @@ export default function PermissionsManagement() {
       <div data-page-note="1" style={{ ...s.section, fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
         ⚠️ <strong>{tr('Admin เข้าถึงได้ทุกอย่างเสมอ')}</strong> ({tr("ล็อกไว้ กันกรณีตั้งค่าผิดจนตัวเองเข้าไม่ได้) — การเปลี่ยนแปลงมีผลกับทุกเครื่องที่เปิดระบบอยู่ทันที (sync อัตโนมัติ")})
         <div style={{ marginTop: 6 }}>
-          🛡️ <strong style={{ color: 'var(--amber)' }}>{tr('แอดมินหน่วยงาน')}</strong> = {tr("คอลัมน์พิเศษ (ไม่ใช่ role ที่เลือกให้ user) — เป็น \"สิทธิ์เพิ่ม\" ของคนที่ติ๊ก")}
+          <Icon glyph="🛡️" size="1em" /> <strong style={{ color: 'var(--amber)' }}>{tr('แอดมินหน่วยงาน')}</strong> = {tr("คอลัมน์พิเศษ (ไม่ใช่ role ที่เลือกให้ user) — เป็น \"สิทธิ์เพิ่ม\" ของคนที่ติ๊ก")}
           <strong> "{tr("เป็นแอดมินหน่วยงาน")}"</strong> {tr('ในหน้าจัดการผู้ใช้ · คนนั้นได้')} <strong>{tr('role เดิม + action ที่ติ๊กในคอลัมน์นี้')}</strong>
           {tr("เฉพาะในหน้าที่ role เดิมเข้าถึงได้ (จำกัด scope หน่วยงานตัวเองตามปกติ ไม่ใช่ admin ระบบ) · แนะนำตั้งเฉพาะแท็บ \"สิทธิ์การทำงาน")}"
         </div>
@@ -506,21 +507,21 @@ export default function PermissionsManagement() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 1, background: 'var(--border)' }}>
             {[
               { ic: '🔐', t: 'ชุดสิทธิ์ (role)', c: 'var(--accent)',
-                d: <>{tr('ตัวเดียวที่')}<b>{tr('ให้/ไม่ให้')}</b>{tr('ปุ่มกับหน้า — คือตารางข้างล่างนี้ · ตั้งที่แท็บ 📄 / 🛠️')}</> },
+                d: <>{tr('ตัวเดียวที่')}<b>{tr('ให้/ไม่ให้')}</b>{tr('ปุ่มกับหน้า — คือตารางข้างล่างนี้ · ตั้งที่แท็บ /')}</> },
               { ic: '🌳', t: 'ขอบเขต (ระดับการมองเห็น)', c: 'var(--blue)',
-                d: <>{tr('หุบว่า')}<b>{tr('เห็นข้อมูลของใคร')}</b> {tr('— ไม่เพิ่ม/ลดปุ่ม ·')} {SCOPE_DEPTHS.map(d => tr(SCOPE_DEPTH_META[d].short)).join(' → ')} {tr('· ตั้งรายคนที่ 🔑 จัดการผู้ใช้')}</> },
+                d: <>{tr('หุบว่า')}<b>{tr('เห็นข้อมูลของใคร')}</b> {tr('— ไม่เพิ่ม/ลดปุ่ม ·')} {SCOPE_DEPTHS.map(d => tr(SCOPE_DEPTH_META[d].short)).join(' → ')} {tr('· ตั้งรายคนที่ จัดการผู้ใช้')}</> },
               { ic: '🪪', t: 'ตำแหน่ง / ระดับ', c: 'var(--amber)',
                 d: <><b>{tr('ไม่ให้สิทธิ์')}</b> {tr('ใช้เป็นคำแนะนำ+ค่าตั้งต้นเท่านั้น —')} <b>{tr('ยกเว้นช่องเซ็นในใบ MO')}</b> {tr('(ขั้นผู้ตรวจสอบ/รับรอง/ผจก.) ที่ล็อกด้วยระดับจริง')}</> },
             ].map(x => (
               <div key={x.t} style={{ background: 'var(--card)', padding: '12px 14px' }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: x.c, marginBottom: 4 }}>{x.ic} {x.t}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: x.c, marginBottom: 4 }}><Icon glyph={x.ic} size="1em" /> {x.t}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.6 }}>{x.d}</div>
               </div>
             ))}
           </div>
           </InfoMore>
           <InfoMore label={tr('ระดับที่ล็อกช่องเซ็น MO')} size={11.5} style={{ padding: '9px 14px', borderTop: '1px solid var(--border)' }}>
-            🪪 <b>{tr('ระดับที่ล็อกช่องเซ็น MO:')}</b>{' '}
+            <Icon glyph="🪪" size="1em" /> <b>{tr('ระดับที่ล็อกช่องเซ็น MO:')}</b>{' '}
             {POSITION_LEVELS.filter(l => l.rank >= 40).map(l => `${tr(l.label)} (${l.rank})`).join(' · ')}
             {' '}— {tr("ช่องส่งมอบต้อง ≥40 · ผู้ตรวจสอบ/หัวหน้าช่าง ≥50 · อนุมัติ/ปิดค่าใช้จ่าย")} ≥60
           </InfoMore>
@@ -559,7 +560,7 @@ export default function PermissionsManagement() {
           )}
           <div style={{ marginTop: 4 }}>
             {/* ข้อเท็จจริง "admin ติ๊กเต็มเสมอ" ต้องเห็น (กันงงว่าทำไมติ๊กออกไม่ได้) · เหตุผล → ⓘ · 19/11 */}
-            🛡️ <b>{tr('ผู้ดูแลระบบ (admin) ติ๊กเต็มเสมอ')}</b>{' '}
+            <Icon glyph="🛡️" size="1em" /> <b>{tr('ผู้ดูแลระบบ (admin) ติ๊กเต็มเสมอ')}</b>{' '}
             <MoreMark text={tr('ล็อกไว้ในโค้ด ไม่ได้มาจากทะเบียน (กันตั้งค่าผิดจนไม่มีใครเข้าได้)')} />
           </div>
         </div>
@@ -578,7 +579,7 @@ export default function PermissionsManagement() {
                     const n = accounts ? (accounts[r.value] || 0) : null;
                     return (
                       <th key={r.value} style={{ textAlign: 'center', padding: '8px 4px', minWidth: 82 }} title={`${r.value}${r.desc ? ' — ' + tr(r.desc) : ''}`}>
-                        <div style={{ fontSize: 11, fontWeight: 800, color: r.color }}>{r.icon} {tr(r.label)}</div>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: r.color }}><Icon glyph={r.icon} size="1em" /> {tr(r.label)}</div>
                         <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>
                           {r.bucket ? tr("ธงเสริม") : n == null ? '—' : n > 0 ? `${n} ${tr("คน")}` : tr("ยังไม่มีใครถือ")}
                         </div>
@@ -598,7 +599,7 @@ export default function PermissionsManagement() {
                     {g.items.map(it => (
                       <tr key={it.key} style={{ borderTop: '1px solid var(--border)' }}>
                         <td style={{ padding: '6px 10px', color: 'var(--text)', fontWeight: 600, position: 'sticky', left: 0, background: 'var(--bg)', maxWidth: 420 }}>
-                          <span style={{ opacity: 0.65, marginRight: 5 }}>{it.type === 'page' ? '📄' : '🛠️'}</span>
+                          <span style={{ opacity: 0.65, marginRight: 5 }}>{it.type === 'page' ? <><Icon glyph="📄" size="1em" /></> : <><Icon glyph="🛠️" size="1em" /></>}</span>
                           {tr(it.label)}
                         </td>
                         {matrixCols.map(r => {
@@ -644,7 +645,7 @@ export default function PermissionsManagement() {
       {tab === 'pages' && (
         <>
           <div style={{ ...s.section, fontSize: 12, lineHeight: 1.6, borderColor: 'var(--amber-line)', background: 'var(--amber-dim)' }}>
-            🛡️ <strong style={{ color: 'var(--amber)' }}>{tr("แอดมินหน่วยงาน \"เปิดหน้า\" ให้ไม่ได้")}</strong> — {tr("คอลัมน์นั้นจึงไม่มีในแท็บนี้ (ระบบบล็อกไว้ในโค้ด ติ๊กไปก็ไม่มีผล")})
+            <Icon glyph="🛡️" size="1em" /> <strong style={{ color: 'var(--amber)' }}>{tr("แอดมินหน่วยงาน \"เปิดหน้า\" ให้ไม่ได้")}</strong> — {tr("คอลัมน์นั้นจึงไม่มีในแท็บนี้ (ระบบบล็อกไว้ในโค้ด ติ๊กไปก็ไม่มีผล")})
             <div style={{ marginTop: 4 }}>
               {tr("ต้องการให้ใครเข้าหน้าไหนได้ ให้ติ๊กที่")} <strong>{tr('role เดิมของเขา')}</strong> {tr("ในตารางนี้ · แล้วค่อยไปเพิ่มอำนาจ แก้/อนุมัติ ให้เขาที่แท็บ")} <strong>"{tr("สิทธิ์การทำงาน")}"</strong> {tr("คอลัมน์แอดมินหน่วยงาน")}
             </div>

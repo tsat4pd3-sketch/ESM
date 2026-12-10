@@ -17,7 +17,8 @@ import {
   IEC_TEAMS, CUSTOMERS, PROJECTS, SPTT_REQUIREMENTS, TMA_SPTT_DOCS, SOURCE_DATE,
 } from '../data/nmBoard737D';
 import { tr, dateLocale } from '../utils/i18n';
-import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { tint } from '../utils/statusTone';
+import Icon from '../components/Icon';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* ══ 🧭 บอร์ด New Model (IEC) — บอร์ด OBEYA ของงานพาร์ทรุ่นใหม่ในเวอร์ชันออนไลน์ ═════════
    ลำดับการเจาะ = work flow ที่ IEC ส่งมาเอง (Obeya_E_Board-V2.pptx · 2026-09-24):
@@ -79,7 +80,7 @@ function FreshChip({ iso }) {
   const color = f === 'bad' ? 'var(--red)' : f === 'warn' ? 'var(--amber)' : 'var(--muted)';
   return (
     <span style={{ fontSize: 11, color, whiteSpace: 'nowrap' }}>
-      {f === 'bad' ? '⏳ ' : f === 'warn' ? '⏳ ' : '🕒 '}{freshLabel(iso)}
+      {f === 'bad' ? '⏳ ' : f === 'warn' ? '⏳ ' : <><Icon glyph="🕒" size="1em" /></>}{freshLabel(iso)}
     </span>
   );
 }
@@ -195,7 +196,7 @@ function PanelNpiLink({ proj, panel }) {
   return (
     <div className="nmb-card" data-eva="G" style={{ ...CARD, marginTop: 12, padding: '10px 12px 10px 16px', borderRadius: 'var(--r-md)',
       '--nmb-color': 'var(--accent)', fontSize: 12.5, lineHeight: 1.55 }}>
-      🔗 <b>{tr('ของจริงของแผงนี้อยู่ใน NPI')}</b> — {link.what}
+      <Icon glyph="🔗" size="1em" /> <b>{tr('ของจริงของแผงนี้อยู่ใน NPI')}</b> — {link.what}
       {' · '}<a href={link.href} style={{ color: 'var(--accent)' }}>{tr('เปิด')} {tr(link.label)}{ref.code ? ` ${tr("ของ")} ${ref.code}` : ''} →</a>
     </div>
   );
@@ -235,10 +236,10 @@ function NpiLinkCard({ proj, isMobile }) {
   if (!sum) {
     return (
       <div className="nmb-card" data-eva="none" style={{ ...CARD, marginBottom: 12, padding: '12px 13px 12px 17px', borderRadius: 'var(--r-md)', fontSize: 12.5, lineHeight: 1.6 }}>
-        🔗 <b>{tr('รุ่นนี้ยังไม่ผูกกับโปรเจค NPI')}</b> — {tr("บอร์ดจึงแสดงได้แค่สิ่งที่ถอดจากบอร์ดกระดาษ")}
+        <Icon glyph="🔗" size="1em" /> <b>{tr('รุ่นนี้ยังไม่ผูกกับโปรเจค NPI')}</b> — {tr("บอร์ดจึงแสดงได้แค่สิ่งที่ถอดจากบอร์ดกระดาษ")}
         <div style={{ color: 'var(--text2)', marginTop: 4 }}>
-          {tr("ผูกที่")} <a href="/npi" style={{ color: 'var(--accent)' }}>{tr('พาร์ทใหม่ APQP / PPAP')}</a> {tr('→ เลือกโปรเจค →')} <b>{tr('✏️ โปรเจค')}</b> → {tr("ช่อง")}
-          <b> {tr('“🧭 รุ่นบนบอร์ด New Model”')}</b> {tr('→ เลือก')} <b>{proj.title}</b>
+          {tr("ผูกที่")} <a href="/npi" style={{ color: 'var(--accent)' }}>{tr('พาร์ทใหม่ APQP / PPAP')}</a> {tr('→ เลือกโปรเจค →')} <b>{<><Icon glyph="✏️" size="1em" /> {tr('โปรเจค')}</>}</b> → {tr("ช่อง")}
+          <b> {tr('“รุ่นบนบอร์ด New Model”')}</b> {tr('→ เลือก')} <b>{proj.title}</b>
           {linkable > 0 && <> {tr('· ผูกแล้ว')} <b>{linkable}</b> {tr('แผงบนบอร์ดนี้จะกดเข้าไปดูของจริงได้')}</>}
         </div>
       </div>
@@ -397,7 +398,7 @@ function LevelOverview({ data, go }) {
       <div style={{ display: 'grid', gap: 12, alignContent: 'start',
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(330px, 1fr))' }}>
         <div style={CARD}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tr('⏰ งานเลยกำหนด (')}{overdue.length})</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{<><Icon glyph="⏰" size="1em" /> {tr('งานเลยกำหนด (')}</>}{overdue.length})</div>
           {!overdue.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มี')}</div> : overdue.map((r, i) => (
             <button key={i} onClick={() => go({ cust: r.project.customer, proj: r.project.id, panel: r.panel.key })}
               style={{ background: 'none', border: 'none', borderBottom: '1px solid var(--border)', width: '100%',
@@ -442,7 +443,7 @@ function LevelCustomer({ cust, go }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <Dot eva={projectEva(p)} size={16} />
             <span style={{ fontSize: 15, fontWeight: 700 }}>{p.title}</span>
-            {p.focus && <span style={{ fontSize: 11, background: 'var(--bg3)', padding: '1px 7px', borderRadius: 'var(--r-pill)' }}>⭐ Focus</span>}
+            {p.focus && <span style={{ fontSize: 11, background: 'var(--bg3)', padding: '1px 7px', borderRadius: 'var(--r-pill)' }}><Icon glyph="⭐" size="1em" /> Focus</span>}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ด่านปัจจุบัน')} {p.stage} {tr('· สภาพชิ้นงาน')} {p.partCondition}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ส่งชิ้นงาน (PAD)')} {p.pad} {tr('· ปิด SPTT#2 ภายใน')} {p.targetSptt2}</div>
@@ -639,7 +640,7 @@ function ResponsibleCard({ proj, isMobile }) {
             <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 700 }}>{r.role}</div>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{r.name}</div>
             <a href={`tel:${r.tel}`} style={{ fontSize: 12.5, color: 'var(--text2)' }}>{r.tel}</a>
-            <a href={`mailto:${r.email}`} style={{ fontSize: 11.5, color: 'var(--text2)', wordBreak: 'break-all' }}>✉️ {r.email}</a>
+            <a href={`mailto:${r.email}`} style={{ fontSize: 11.5, color: 'var(--text2)', wordBreak: 'break-all' }}><Icon glyph="✉️" size="1em" /> {r.email}</a>
           </div>
         ))}
       </div>
@@ -718,7 +719,7 @@ function LevelProject({ proj, go }) {
                 <span style={{ fontSize: hot ? 15 : 13, fontWeight: hot ? 800 : 700, lineHeight: 1.3 }}>{tr(p.label)}</span>
                 <span className="nmb-go" style={{ marginLeft: 'auto', color: 'var(--text2)', fontSize: 14, flex: '0 0 auto' }}>›</span>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{kind.icon} {tr(kind.label)}</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph={kind.icon} size="1em" /> {tr(kind.label)}</div>
               <MetricBlock panel={p} />
               {p.evaNote
                 ? <div style={{ fontSize: hot ? 12.5 : 11.5, color: hot ? 'var(--text)' : 'var(--text2)', lineHeight: 1.45 }}>{p.evaNote}</div>
@@ -1071,7 +1072,7 @@ function LevelPanel({ proj, panel }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 12 }}>
         <EvaBadge big eva={panel.eva} label={tr(panel.label)} note={panel.evaNote} />
         <div style={{ ...CARD, fontSize: 11.5, color: 'var(--muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span>{kind.icon} {tr(kind.label)}</span>
+          <span><Icon glyph={kind.icon} size="1em" /> {tr(kind.label)}</span>
           <span>{tr(kind.hint)}</span>
           <FreshChip iso={panel.updated_at} />
         </div>
@@ -1497,13 +1498,13 @@ export default function NewModelBoard() {
           <button type="button" className="pg-btn" onClick={() => { setTvIndex(Math.max(0, data.projects.findIndex(p => p.id === proj.id))); go({ cust: cust.code, proj: proj.id, tv: '1' }); }}
             style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text)',
               borderRadius: 8, padding: '7px 13px', cursor: 'pointer', fontSize: 12.5 }}>
-            📺 {tr("เปิดโหมดจอ TV (70 นิ้ว")})
+            <Icon glyph="📺" size="1em" /> {tr("เปิดโหมดจอ TV (70 นิ้ว")})
           </button>
         ) : null} />
       <Trail items={trail} />
 
       <div style={{ ...CARD, borderLeft: '3px solid var(--accent2)', marginBottom: 12, fontSize: 12, lineHeight: 1.55 }}>
-        ℹ️ <b>{tr('เฟสดูภาพรวม')}</b> {tr('— ข้อมูลถอดจากรูปบอร์ดกระดาษ (')}{SOURCE_DATE}) {tr("ยังแก้ในจอไม่ได้ และยังไม่ต่อฐานข้อมูล · ลูกค้าที่ไม่มีโปรเจคในระบบขึ้นเป็นสีเทา")} <b>{tr('ไม่ใช่เขียว')}</b> {tr("เพราะยังไม่มีข้อมูลจริง · รายละเอียดการออกแบบอยู่ใน")} <code>docs/IEC-NEW-MODEL-OBEYA-DESIGN.md</code>
+        <Icon glyph="ℹ️" size="1em" /> <b>{tr('เฟสดูภาพรวม')}</b> {tr('— ข้อมูลถอดจากรูปบอร์ดกระดาษ (')}{SOURCE_DATE}) {tr("ยังแก้ในจอไม่ได้ และยังไม่ต่อฐานข้อมูล · ลูกค้าที่ไม่มีโปรเจคในระบบขึ้นเป็นสีเทา")} <b>{tr('ไม่ใช่เขียว')}</b> {tr("เพราะยังไม่มีข้อมูลจริง · รายละเอียดการออกแบบอยู่ใน")} <code>docs/IEC-NEW-MODEL-OBEYA-DESIGN.md</code>
       </div>
 
       {panel ? <LevelPanel proj={proj} panel={panel} />

@@ -22,7 +22,8 @@ import { filterPlanRows } from '../utils/pmPlanFilter'
 import useTabParam from '../utils/useTabParam'
 import PmUsageBoard from '../components/PmUsageBoard'
 import { urlParam, urlPick } from '../utils/urlInit'
-import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
+import InfoMore from '../components/InfoMore';
+import Icon from '../components/Icon';   // ⓘ คำอธิบายพับ (UI §6.10)
 
 // PM ล่วงหน้า (Planner) — เห็นวันที่จะต้อง PM ล่วงหน้า 1-2 สัปดาห์ + buffer ที่ต้องผลิตเผื่อ
 //   sync ให้วางแผน/ผลิตเตรียมตัวก่อนเครื่องหยุดทำ PM (ดู CLAUDE.md "PM Predictive & Planner Sync")
@@ -222,12 +223,12 @@ export default function PmForecast() {
 
       {prodErr && (
         <div role="alert" style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', color: 'var(--red)', fontSize: 12.5, fontWeight: 700 }}>
-          ⚠️ {tr("โหลดยอดผลิตย้อนหลังไม่สำเร็จ")} ({prodErr}) — {tr("ยอดสะสม / อัตราต่อวัน / buffer ด้านล่างไม่ใช่ค่าจริง (ต่ำกว่าจริง) กด 🔄 รีเฟรช")}
+          ⚠️ {tr("โหลดยอดผลิตย้อนหลังไม่สำเร็จ")} ({prodErr}) — {tr("ยอดสะสม / อัตราต่อวัน / buffer ด้านล่างไม่ใช่ค่าจริง (ต่ำกว่าจริง) กด รีเฟรช")}
         </div>
       )}
       {loadErr && (
         <div role="alert" style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', color: 'var(--red)', fontSize: 12.5, fontWeight: 700 }}>
-          ⚠️ {tr("โหลดแผน PM ไม่สำเร็จ")} ({loadErr}) — <u>{tr('ไม่ได้แปลว่าไม่มีแผน')}</u> {tr("ตารางว่างเพราะอ่านข้อมูลไม่ได้ กด 🔄 รีเฟรช")}
+          ⚠️ {tr("โหลดแผน PM ไม่สำเร็จ")} ({loadErr}) — <u>{tr('ไม่ได้แปลว่าไม่มีแผน')}</u> {tr("ตารางว่างเพราะอ่านข้อมูลไม่ได้ กด รีเฟรช")}
         </div>
       )}
       {partErr && !loadErr && (
@@ -275,7 +276,7 @@ export default function PmForecast() {
                   return (
                     <tr key={p.id} style={{ borderTop: '1px solid var(--border)', background: rowBg }}>
                       <td style={{ padding: '8px 10px' }}><b style={{ color: 'var(--text)' }}>{r.line}</b><div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.eqName}</div></td>
-                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{r.isUsage ? `📊 ${p.usage_metric || 'shot'}` : tr("🗓 เวลา")}</td>
+                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{r.isUsage ? `${p.usage_metric || 'shot'}` : <><Icon glyph="🗓" size="1em" /> {tr("เวลา")}</>}</td>
                       <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                         {r.isUsage
                           ? <span style={{ fontFamily: 'monospace' }}>{Number(r.accumUsage).toLocaleString()}/{Number(p.usage_threshold).toLocaleString()}<div style={{ fontSize: 11, color: 'var(--muted)' }}>~{Math.round(r.dailyRate).toLocaleString()}{tr('/วัน (')}{r.rateSource === 'forecast' ? 'forecast' : tr("จริง")})</div></span>

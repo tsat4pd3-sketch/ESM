@@ -10,6 +10,7 @@ import { buildStoreStockPlan, parseStoreStockSheet, storeSheetHeader } from '../
 import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 /* ══ 📥 StoreStockUpload — อัพโหลดไฟล์ทะเบียนพาร์ทของสโตร์ (Stock_Store.xlsm) (2026-11-23 · คำสั่ง user)
    แบบเดียวกับนำเข้า 862/830: เลือกไฟล์ → **ดูก่อนเขียนเสมอ** (เพิ่ม/ถอด/MAX-MIN เดิม→ใหม่) → กดยืนยัน
@@ -209,7 +210,7 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
 
   return (
     <Modal
-      title={<>📥 {tr(importLabel('store_stock'))}</>}
+      title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('store_stock'))}</>}
       onClose={onClose}
       busy={busy}
       width={900}

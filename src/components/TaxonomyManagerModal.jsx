@@ -8,6 +8,7 @@ import { EQUIPMENT_KINDS } from '../utils/equipmentKinds'
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 // Generic CRUD modal for a small taxonomy table (code + label + color|icon).
 // Used for pm_checkpoint_categories and pm_checking_methods, but table-agnostic.
 //
@@ -18,11 +19,11 @@ import { askConfirm } from '../utils/askConfirm';
 //   onClose  - close callback
 //   onChanged- called after any successful create/update/delete so the parent can refetch
 
-const EMOJI_SUGGESTIONS = ['👁', '👂', '✋', '📏', '📐', '🔧', '🔩', '⚙️', '🔍', '🧪', '🌡️', '⚡']
+const EMOJI_SUGGESTIONS = ['', '', '', '', '', '', '', '', '', '', '', '']
 // ชนิดอุปกรณ์สำหรับแท็กหมวด (equip_types) — ว่าง = หมวดกลาง โชว์ทุกชนิด
 // derive จาก registry กลาง utils/equipmentKinds (QC audit 2026-08-19 — เดิมนิยามซ้ำเป็นชุดที่ 3
 // เพิ่มชนิดใหม่ที่ master แล้ว modal นี้ตกหล่น) · l ใช้ label ไทยตาม master
-const EQUIP_TYPE_OPTS = EQUIPMENT_KINDS.map(k => ({ k: k.key, l: `${k.icon} ${k.label}` }))
+const EQUIP_TYPE_OPTS = EQUIPMENT_KINDS.map(k => ({ k: k.key, l: `${k.label}` }))
 
 export default function TaxonomyManagerModal({ table, title, extraField = 'color', withEquipTypes = false, teams = null, role = null, myTeams = [], allUnits = false, onClose, onChanged }) {
   const [rows, setRows] = useState([])
@@ -44,7 +45,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
     if (isBoss || unscoped) return true
     return r?.team ? myKeys.includes(teamKeyOf(r.team)) : false
   }
-  const teamLabel = (k) => (k ? (teams?.find(t => t.key === k)?.dept_name || k) : '🌐 ใช้ร่วมทุกทีม')
+  const teamLabel = (k) => (k ? (teams?.find(t => t.key === k)?.dept_name || k) : 'ใช้ร่วมทุกทีม')
   const lockNote = (r) => (r?.team
     ? `${tr("รายการนี้เป็นของทีม")} ${teamLabel(r.team)} — ${tr("แก้ได้เฉพาะทีมนั้นหรือหัวหน้า")}`
     : 'รายการนี้ทุกทีมใช้ร่วมกัน — แก้ได้เฉพาะหัวหน้า (แก้ทีเดียวกระทบทุกทีม)')
@@ -77,7 +78,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
         let t = form.team || null
         // กันคนทีมเดียวเผลอสร้าง/ย้ายเป็นของกลาง (กระทบทุกทีม)
         if (!isBoss && !unscoped && !myKeys.includes(teamKeyOf(t))) t = myKeys.length === 1 ? myKeys[0] : null
-        if (!isBoss && !unscoped && !t) { setSaving(false); toast.error(tr("เลือกทีมของรายการก่อน — สร้างรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า")); return }
+        if (!isBoss && !unscoped && !t) { setSaving(false); toast.error(tr("เลือกทีมของรายการก่อน — สร้างรายการ ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า")); return }
         payload.team = t
       }
       const { error } = editing === 'new'
@@ -124,12 +125,12 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
               {rows.map(r => (
                 <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--card-surf)', opacity: r.is_active ? 1 : 0.5 }}>
                   {extraField === 'color' && <span style={{ width: 14, height: 14, borderRadius: '50%', background: r.color, flexShrink: 0 }} />}
-                  {extraField === 'icon' && <span style={{ fontSize: 18, flexShrink: 0 }}>{r.icon}</span>}
+                  {extraField === 'icon' && <span style={{ fontSize: 18, flexShrink: 0 }}><Icon glyph={r.icon} size="1em" /></span>}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{tr(r.label)}</span>
                     <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6 }}>{r.code}</span>
                     {withEquipTypes && <span style={{ fontSize: 11, color: 'var(--accent2)', marginLeft: 6, fontWeight: 700 }}>{r.equip_types?.length ? r.equip_types.join('/') : tr('ทุกชนิด')}</span>}
-                    {withTeam && <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6, fontWeight: 700 }}>{r.team ? (teams.find(t => t.key === r.team)?.dept_name || r.team) : tr("🌐 ทุกทีม")}</span>}
+                    {withTeam && <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6, fontWeight: 700 }}>{r.team ? (teams.find(t => t.key === r.team)?.dept_name || r.team) : <><Icon glyph="🌐" size="1em" /> {tr("ทุกทีม")}</>}</span>}
                     {!r.is_active && <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6 }}>{tr('(ปิดใช้งาน)')}</span>}
                   </div>
                   {canEditRow(r) ? <>
@@ -163,7 +164,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
                     <input value={form.icon} onChange={e => setForm(f => ({ ...f, icon: e.target.value }))} style={{ ...inp, width: 60, textAlign: 'center', fontSize: 18 }} />
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {EMOJI_SUGGESTIONS.map(em => (
-                        <button key={em} onClick={() => setForm(f => ({ ...f, icon: em }))} style={{ width: 30, height: 30, borderRadius: 'var(--r-md)', border: `1px solid ${form.icon === em ? 'var(--accent)' : 'var(--border)'}`, background: form.icon === em ? 'var(--accent-dim)' : 'var(--bg2)', fontSize: 15, cursor: 'pointer' }}>{em}</button>
+                        <button key={em} onClick={() => setForm(f => ({ ...f, icon: em }))} style={{ width: 30, height: 30, borderRadius: 'var(--r-md)', border: `1px solid ${form.icon === em ? 'var(--accent)' : 'var(--border)'}`, background: form.icon === em ? 'var(--accent-dim)' : 'var(--bg2)', fontSize: 15, cursor: 'pointer' }}><Icon glyph={em} size="1em" /></button>
                       ))}
                     </div>
                   </div>
@@ -173,9 +174,9 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
                 <div><label style={lbl}>{tr('ทีมช่างที่ใช้ (ว่าง = ใช้ร่วมทุกทีม)')}</label>
                   {/* สร้าง/ย้ายเป็นของกลาง (🌐) ได้เฉพาะหัวหน้า — คนทีมเดียวตั้งได้แต่ของทีมตัวเอง */}
                   <select value={form.team || ''} onChange={e => setForm(f => ({ ...f, team: e.target.value }))} style={inp}>
-                    {(isBoss || unscoped) && <option value="">{tr('🌐 ใช้ร่วมทุกทีม')}</option>}
+                    {(isBoss || unscoped) && <option value="">{tr('ใช้ร่วมทุกทีม')}</option>}
                     {teams.filter(t => isBoss || unscoped || myKeys.includes(teamKeyOf(t.key)))
-                      .map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+                      .map(t => <option key={t.key} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
                   </select>
                 </div>
               )}

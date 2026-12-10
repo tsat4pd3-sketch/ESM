@@ -4,6 +4,7 @@
    · ค่า: form.failure_mode · form.why_why (array) · form.prevent_action · form.prevent_note */
 import { tr } from '../utils/i18n';
 import { PREVENT_ACTIONS, WHY_MIN, WHY_MAX, whyList } from '../utils/tpm';
+import Icon from './Icon';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
@@ -16,7 +17,7 @@ export default function WhyWhyFields({ form, set, gate, grade }) {
   return (
     <div style={{ border: `1px solid ${tone}`, borderRadius: 'var(--r-md)', padding: 10, display: 'grid', gap: 8 }}>
       <div style={{ fontSize: 13, fontWeight: 800 }}>
-        🔁 {tr('ป้องกันเกิดซ้ำ (Why-Why)')}
+        <Icon glyph="🔁" size="1em" /> {tr('ป้องกันเกิดซ้ำ (Why-Why)')}
         <span style={{ fontWeight: 600, fontSize: 12, color: gate?.required ? 'var(--red)' : 'var(--muted)', marginLeft: 6 }}>
           {grade.loading ? tr('กำลังอ่านเกรดเครื่อง…') : tr(gate?.why || '')}
         </span>

@@ -19,6 +19,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { ImportButton, ImportInfo, WrongFileNote, importTool } from './ImportKit';
 import { importLabel, whichImport, rowsFromText } from '../utils/importRegistry';
 import { decodeSapExport } from '../utils/sapBomImport';
+import Icon from './Icon';
 
 /* ═══ 📊 เทียบยอดคงคลัง SAP (MB52) กับระบบ — รายสัปดาห์ (2026-11-20 · คำสั่ง user)
    user: *"หน้างานจริงกับ SAP ไม่ตรงกัน … แต่ละส่วนงานจดสมุดลง Excel เอาไว้เทียบกับ SAP ปลายสัปดาห์/สิ้นเดือน
@@ -172,15 +173,15 @@ export default function SapStockCompare() {
         {canUpload && !hosted && <ImportButton k="sap_mb52" onClick={() => setShowUp(true)} />}
       </FilterBar>
 
-      {!canUpload && <div style={{ color: 'var(--amber)', fontSize: 13 }}>🔒 {tr('ดูอย่างเดียว — อัปโหลด/ลบรอบต้องมีสิทธิ์ line_stock:issue')}</div>}
+      {!canUpload && <div style={{ color: 'var(--amber)', fontSize: 13 }}><Icon glyph="🔒" size="1em" /> {tr('ดูอย่างเดียว — อัปโหลด/ลบรอบต้องมีสิทธิ์ line_stock:issue')}</div>}
       {upErr && <div style={{ color: 'var(--red)', fontSize: 13 }}>⚠ {tr('โหลดรายการรอบไม่สำเร็จ')}: {upErr}</div>}
-      {!upErr && !uploads.length && <div style={{ padding: 30, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีรอบเทียบ — กด')} 📥 {tr(importLabel('sap_mb52'))}</div>}
+      {!upErr && !uploads.length && <div style={{ padding: 30, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีรอบเทียบ — กด')} <Icon glyph="📥" size="1em" /> {tr(importLabel('sap_mb52'))}</div>}
 
       {cur && <>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13, color: 'var(--text2)' }}>
-          <span>📊 <b style={{ color: 'var(--text)' }}>{cur.file_name || tr('ไม่มีชื่อไฟล์')}</b></span>
+          <span><Icon glyph="📊" size="1em" /> <b style={{ color: 'var(--text)' }}>{cur.file_name || tr('ไม่มีชื่อไฟล์')}</b></span>
           <span>· {tr('วันที่ SAP')} {cur.report_date || '—'} · {tr('ตรึงยอดระบบ')} {when(cur.cutoff_at)} · {tr('โดย')} {cur.uploaded_by || '—'} · {fmt(cur.sap_rows)} {tr('บรรทัดในไฟล์')}</span>
-          {canUpload && <button type="button" style={{ ...storeBtn('secondary'), minHeight: 0, padding: '4px 10px', fontSize: 12, marginLeft: 'auto', color: 'var(--red)' }} onClick={() => remove(cur)}>🗑 {tr('ลบรอบนี้')}</button>}
+          {canUpload && <button type="button" style={{ ...storeBtn('secondary'), minHeight: 0, padding: '4px 10px', fontSize: 12, marginLeft: 'auto', color: 'var(--red)' }} onClick={() => remove(cur)}><Icon glyph="🗑" size="1em" /> {tr('ลบรอบนี้')}</button>}
         </div>
         {rowErr && <div style={{ color: 'var(--red)', fontSize: 13 }}>⚠ {tr('โหลดผลเทียบไม่สำเร็จ')}: {rowErr}</div>}
         {loadingRows && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
@@ -232,7 +233,7 @@ export default function SapStockCompare() {
 
       {/* 📤 หน้าต่างอัปโหลด — ตรรกะเดิม (แกะไฟล์ → ดูสรุป → บันทึกและเทียบ) */}
       {upload && canUpload && (
-        <Modal title={<>📥 {tr(importLabel('sap_mb52'))}</>} onClose={() => { setShowUp(false); setParsed(null); }} busy={busy} width={640}>
+        <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('sap_mb52'))}</>} onClose={() => { setShowUp(false); setParsed(null); }} busy={busy} width={640}>
           <div style={{ display: 'grid', gap: 10 }}>
             <ImportInfo k="sap_mb52" />
             <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.6 }}>
@@ -244,12 +245,12 @@ export default function SapStockCompare() {
               <div style={{ padding: 10, borderRadius: 8, background: parsed.ok ? 'var(--green-dim)' : 'var(--red-dim)', border: `1px solid ${parsed.ok ? 'var(--green-line)' : 'var(--red-line)'}` }}>
                 {parsed.ok ? <>
                   <div style={{ fontSize: 13 }}>
-                    📄 <b>{fileName}</b> · {tr('วันที่ในไฟล์')} {parsed.reportDate || tr('ไม่พบ')} · {tr('รหัสคลัง')} <b>{parsed.slocs.join(', ')}</b> ·{' '}
+                    <Icon glyph="📄" size="1em" /> <b>{fileName}</b> · {tr('วันที่ในไฟล์')} {parsed.reportDate || tr('ไม่พบ')} · {tr('รหัสคลัง')} <b>{parsed.slocs.join(', ')}</b> ·{' '}
                     {parsed.srcRows.toLocaleString()} {tr('บรรทัด')} → {parsed.rows.length.toLocaleString()} MAT · {tr('รวม Unrestr.')} {fmt(parsed.total)}
                   </div>
                   {parsed.warnings.map(w => <div key={w} style={{ fontSize: 12, color: 'var(--amber)' }}>⚠ {w}</div>)}
                   <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
-                    <button type="button" style={storeBtn('primary')} disabled={busy} onClick={async () => { if (await save()) setShowUp(false); }}>{busy ? '…' : `💾 ${tr('บันทึกและเทียบ')}`}</button>
+                    <button type="button" style={storeBtn('primary')} disabled={busy} onClick={async () => { if (await save()) setShowUp(false); }}>{busy ? '…' : `${tr('บันทึกและเทียบ')}`}</button>
                     <button type="button" style={storeBtn('secondary')} disabled={busy} onClick={() => setParsed(null)}>{tr('ยกเลิก')}</button>
                   </div>
                 </> : <>

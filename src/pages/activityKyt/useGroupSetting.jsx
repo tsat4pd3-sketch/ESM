@@ -189,12 +189,12 @@ export default function useGroupSetting({ year, yearPick, canEdit, data, q, relo
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {yearPick}
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('ทีม')}`}</span>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด 📥 คัดลอกทีมจากปีที่แล้ว')}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด คัดลอกทีมจากปีที่แล้ว')}</span>
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ตั้งทีม KYT (สิทธิ์ "act_kyt:manage")')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={shown} ctx={ctx} selected={pick} onSelect={setPick} onOpen={(g) => canEdit && openEdit(g)}
-        empty={!data ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีม KYT ของปีนี้ — กด ➕ เพิ่มทีม หรือคัดลอกจากปีที่แล้ว' : 'ยังไม่มีทีม KYT ของปีนี้')} />
+        empty={!data ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีม KYT ของปีนี้ — กด เพิ่มทีม หรือคัดลอกจากปีที่แล้ว' : 'ยังไม่มีทีม KYT ของปีนี้')} />
       {form && (
         <GroupModal mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: next }))} onSave={save} onClose={() => setForm(null)} />
