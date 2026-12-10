@@ -1,10 +1,10 @@
-# ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ฐาน INET ทั้ง 2 ฐาน (10/12/2026) ══
+# ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ไฟล์ storage · ฐาน INET ทั้ง 2 ฐาน (10/12/2026) ══
 # 🔴 ยังไม่รัน — user 09/12 "ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง" · รันเมื่อเคาะวันนำร่องเท่านั้น
 # ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions
 #        (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
-# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d · DR: a→c→09a→10a→10c→10d · รันซ้ำได้)
-#         rollback (ต่อฐาน: 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
+# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e · DR: a→c→09a→10a→10c→10d→10e · รันซ้ำได้)
+#         rollback (ต่อฐาน: 10e → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
 #   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE/GRP_LEGACY_PLANT/GRP_PLANTS ออกจาก esm-functions + esm-dr-functions "ก่อน"
 # ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูคอลัมน์ "ต้องไล่มือ" ท้าย 09a / 10a / 10c
 # 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++
@@ -22,7 +22,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "a62ba7fbad9ab733670ebc1a0c7ef80c1cb9e198" }
+            - { name: REF, value: "77fb0c8d35943228fe5bf763488e43aaacd45e8c" }
           command:
             - sh
             - -c
@@ -32,6 +32,7 @@ spec:
               for f in 20261208a_grp_core_both.sql 20261208b_grp_claims_main.sql 20261208c_grp_plant_scope_both.sql \
                        20261209a_grp_definer_both.sql 20261210a_grp_system_jobs_both.sql 20261210b_grp_notify_main.sql \
                        20261210c_grp_plant_unique_both.sql 20261210d_grp_service_plant_both.sql \
+                       20261210e_grp_storage_plant_both.sql 20261210_grp_storage_plant.rollback_both.sql \
                        20261210_grp_service_plant.rollback_both.sql 20261210_grp_plant_unique.rollback_both.sql \
                        20261210_grp_notify.rollback_main.sql 20261210_grp_system_jobs.rollback_both.sql \
                        20261209_grp_definer.rollback_both.sql 20261208_grp_plant_scope.rollback_both.sql; do
@@ -47,6 +48,8 @@ spec:
               06fdb1142fadc8248063f2ed2e3a27daa7d0bade57c159a17abf03f49345a562  20261210b_grp_notify_main.sql
               8d2423c912eb5ab6a13f88940138620561c4e474129f99bda556c3aab1c6d303  20261210c_grp_plant_unique_both.sql
               fc52c70a911a0c44f05276fd426281d5e4e53234e0834b8002e6e75bffd61ef6  20261210d_grp_service_plant_both.sql
+              eb60c9ac1a01a490d13d6eb8dbb56d2778114f3bedf0fae0ca0b29c34ea60fd8  20261210e_grp_storage_plant_both.sql
+              70d2f108640065731828e9a2d95dedba54b6ac12cfe77f017ab5954310ca819e  20261210_grp_storage_plant.rollback_both.sql
               d76f9febdafd559e837c4eaf7d2257e87a2c225bd615f6ac836be9543f8c7f07  20261210_grp_service_plant.rollback_both.sql
               39c3c2e9eee946379047d40f6e6dec472f12059cb0daf3daeba9a025aa5a5502  20261210_grp_plant_unique.rollback_both.sql
               af766410de8bc943fcbd9c816d298f1e655f1928155dcbc0cc198211faf0fef7  20261210_grp_notify.rollback_main.sql
@@ -88,9 +91,12 @@ spec:
                   run 20261210c_grp_plant_unique_both.sql thai_summit_2
                   run 20261210c_grp_plant_unique_both.sql thai_summit_esm
                   run 20261210d_grp_service_plant_both.sql thai_summit_2
-                  run 20261210d_grp_service_plant_both.sql thai_summit_esm ;;
+                  run 20261210d_grp_service_plant_both.sql thai_summit_esm
+                  run 20261210e_grp_storage_plant_both.sql thai_summit_2
+                  run 20261210e_grp_storage_plant_both.sql thai_summit_esm ;;
                 rollback)
                   for d in thai_summit_esm thai_summit_2; do
+                    run 20261210_grp_storage_plant.rollback_both.sql "$d"
                     run 20261210_grp_service_plant.rollback_both.sql "$d"
                     run 20261210_grp_plant_unique.rollback_both.sql "$d"
                     if [ "$d" = thai_summit_esm ]; then run 20261210_grp_notify.rollback_main.sql "$d"; fi
