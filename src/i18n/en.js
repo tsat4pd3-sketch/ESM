@@ -21624,6 +21624,25 @@ const EN = {
   'BOM เยอะเกินเพดาน — โหลดได้ไม่ครบ': 'BOM exceeds limit — loaded incompletely',
   'ใบล็อต': 'Lot slip',
   'ไม่อยู่ในรายการที่โหลด (ใบปิดไปนานแล้ว)': 'Not in loaded list (closed long ago)',
+  // 🗂️ /factory-map แท็บหลัก 8 หมวด (08/12)
+  'ยังไม่ต่อข้อมูล': 'not connected yet',
+  'แท็บย่อย': 'sub-tab',
+  'ของเสีย External': 'External defects',
+  'ใบ BBS รายเดือนต่อไลน์ (/daily-checker แท็บ BBS)': 'monthly BBS sheet per line (/daily-checker BBS tab)',
+  'ธง safety device รายหัวข้อตรวจ AM/PM (กำลังทำ)': 'safety-device flag per AM/PM check item (in progress)',
+  'เคลมลูกค้า (QA Claims)': 'customer claims (QA Claims)',
+  'ผลตรวจ AM ที่ไม่ผ่าน': 'failed AM check results',
+  'ผลตรวจ PM ที่ไม่ผ่าน': 'failed PM check results',
+  'แหล่งจ่ายน้ำ/ลม/ไฟ (utility)': 'water/air/power supply (utility)',
+  // 🛡️ /factory-map แท็บ Safety device (10/12)
+  'ยังไม่ติ๊กหัวข้อ Safety device': 'No Safety device items flagged',
+  'ใบเลยรอบ': 'sheet overdue',
+  'โหลดสถานะ Safety device ไม่สำเร็จ': 'Could not load Safety device status',
+  'โหลดสถานะ Safety device ล่าสุดไม่สำเร็จ': 'Could not load latest Safety device status',
+  'สีที่เห็นเป็นของรอบก่อน': 'colors shown are from the previous load',
+  'ผลตรวจ Safety device โหลดไม่ครบ': 'Safety device results loaded incompletely',
+  'ข้อยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง': 'items not linked to a line — not shown on the map',
+  "ไปตั้ง 'ไลน์' ให้อุปกรณ์ที่ PM Setup — ตั้งแล้วจะขึ้นบนกรอบไลน์นั้นเอง": "Set the equipment 'line' in PM Setup — it will then appear on that line's frame",
 };
 
 export default EN;

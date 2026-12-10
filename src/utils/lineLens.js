@@ -29,7 +29,8 @@ const SECTIONS_BY_METRIC = {
   oee: ['summary', 'shifts', 'dt', 'ng'],
   breakdown: ['dt', 'mo'],
   ng: ['ng', 'shifts'],
-  people: ['people', 'fourm'],
+  people: ['people'],   // 08/12: แท็บ Attendance = อัตรามาทำงาน
+  station: ['people', 'fourm'],   // 📍 จุดงาน (ย้ายมาใต้ 4M · 08/12)
   pm: ['pm', 'mo'],
   am: ['pm'],
   energy: ['energy'],
@@ -46,6 +47,7 @@ export function storySectionsFor(metric) {
 export function mapLensOf(metric) {
   /* 👷 คน = ผังจุดงาน + คนประจำจุด · 📦 ยอดผลิต = บอร์ด Heijunka ของไลน์ (ไม่ใช่ผัง — user 16/10) */
   if (metric === 'pm' || metric === 'am' || metric === 'breakdown' || metric === 'people' || metric === 'productivity') return metric;
+  if (metric === 'station') return 'people';   // จุดงาน = ผังจุดงานเดิม
   if (metric === 'health') return 'health';
   return null;
 }
