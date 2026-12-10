@@ -399,6 +399,9 @@ spec:
             - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
             - { name: SUPABASE_URL, value: "http://esm-gateway:8080" }
             - { name: DR_URL, value: "http://esm-gateway:8081" }
+            # 🏭 ระบบกรุ๊ป ขั้น B++ — แจ้งเตือนกรองผู้รับตามโรงงาน (send-event-notification · ต้องรัน 20261210b ก่อน)
+            #    เปิดวันนำร่องพร้อม env hook ของ esm-auth · rollback = ถอดบรรทัดนี้ก่อนรัน 20261210_grp_notify.rollback_main.sql
+            # - { name: GRP_MODE, value: "1" }
           resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }
 ---
 # ───────────── edge functions — ชุดของ DR ─────────────

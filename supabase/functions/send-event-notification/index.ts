@@ -88,6 +88,26 @@ function safeInternalPath(link?: string | null): string | null {
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/* 🏭 ระบบกรุ๊ปบน INET (env `GRP_MODE=1` ตั้งเฉพาะ esm-functions บน INET · Supabase ไม่ตั้ง = โค้ดส่วนนี้ไม่ทำงานเลย)
+   โรงงานของเรื่อง: คน login ที่เรียก (ตรวจ token กับ auth จริง → profiles.plant_node_id) ชนะ ·
+   ไม่มีคน (ฐานยิงจาก net.http_post · migration inet/migrations/group/20261210a) = `body.plant_node_id`
+   ⇒ ส่งต่อให้ `notify_recipients`/`qa_line_recipients` (ตัวกรองอยู่ใน DB ที่เดียว · 20261210b) · null = ทุกโรงงาน (เหมือนเดิม)
+   📄 docs/modules/group-platform.md §ขั้น B++ */
+const GRP_MODE = Deno.env.get('GRP_MODE') === '1';
+async function eventPlant(req: Request, body: Record<string, unknown>): Promise<string | null> {
+  if (!GRP_MODE) return null;
+  const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (tok && tok !== Deno.env.get('SUPABASE_ANON_KEY') && tok !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+    const { data: u } = await supabase.auth.getUser(tok);
+    if (u?.user?.id) {
+      const { data: p } = await supabase.from('profiles').select('plant_node_id').eq('id', u.user.id).maybeSingle();
+      if (p?.plant_node_id) return String(p.plant_node_id);
+    }
+  }
+  const b = String(body.plant_node_id ?? '');
+  return UUID_RE.test(b) ? b : null;
+}
+
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
 
@@ -101,17 +121,20 @@ Deno.serve(async (req) => {
     const rule = await loadRule(event);
     if (!rule) return json({ error: `unknown event: ${event} — ยังไม่ได้ลงทะเบียนใน notification_rules` }, 400);
     if (!rule.enabled) return json({ ok: true, skipped: 'ปิดไว้ที่ /notification-config' });
+    const plant = await eventPlant(req, body);           // GRP_MODE เท่านั้น · ไม่ตั้ง = null เสมอ
 
     // ── ส่วนงานของเหตุการณ์ (ใช้กับ inapp_match_section) ──
     let section: string | null = body.section ?? null;
     if (!section && body.line_name) {
       try {
-        const { data } = await supabase.from('production_lines')
-          .select('section, parent_line_name').eq('name', body.line_name).maybeSingle();
+        let lq = supabase.from('production_lines').select('section, parent_line_name').eq('name', body.line_name);
+        if (plant) lq = lq.eq('plant_node_id', plant);      // ชื่อไลน์ซ้ำได้ข้ามโรงงาน
+        const { data } = await lq.maybeSingle();
         section = (data?.section as string) ?? null;
         if (!section && data?.parent_line_name) {         // ไลน์ลูกไม่ได้ตั้ง section → ตกทอดจากไลน์แม่
-          const { data: p } = await supabase.from('production_lines')
-            .select('section').eq('name', data.parent_line_name).maybeSingle();
+          let pq = supabase.from('production_lines').select('section').eq('name', data.parent_line_name);
+          if (plant) pq = pq.eq('plant_node_id', plant);
+          const { data: p } = await pq.maybeSingle();
           section = (p?.section as string) ?? null;
         }
       } catch { /* หาไม่เจอ = ไม่กรอง ดีกว่าเงียบ */ }
@@ -172,7 +195,8 @@ Deno.serve(async (req) => {
            ไลน์ที่ยังไม่ตั้ง QC = ผู้รับเดิม · RPC ล้ม = ถอยไป notify_recipients (ห้ามเงียบ) */
         let done = false;
         if (rule.qaLine && line) {
-          const q = await supabase.rpc('qa_line_recipients', { p_event: event, p_section: section, p_line: line });
+          const q = await supabase.rpc('qa_line_recipients',
+            { p_event: event, p_section: section, p_line: line, ...(plant ? { p_plant: plant } : {}) });
           if (q.error) console.error('qa_line_recipients', q.error.message);
           else {
             ids = (q.data ?? []).map((r: unknown) =>
@@ -182,7 +206,7 @@ Deno.serve(async (req) => {
         }
         if (!done) {
           const res = await supabase.rpc('notify_recipients',
-            { p_event: event, p_section: section, p_team: team, p_line: line });
+            { p_event: event, p_section: section, p_team: team, p_line: line, ...(plant ? { p_plant: plant } : {}) });
           if (res.error) throw res.error;
           ids = res.data ?? [];
         }

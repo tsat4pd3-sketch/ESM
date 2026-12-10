@@ -4,6 +4,7 @@
    · คนในทีม = เลือกจากทะเบียน employees (<PersonSelect> · 28/11) เก็บรหัส + ชื่อ snapshot (ไม่ผูก FK — แถวเก่าที่คนไม่อยู่ในทะเบียนยังอยู่ได้) */
 import PersonSelect from '../../components/PersonSelect';
 import LineSelect from '../../components/LineSelect';
+import Modal from '../../components/Modal';
 import useProductionLines from '../../utils/useProductionLines';
 import useFitHeight from '../../utils/useFitHeight';
 import { tr } from '../../utils/i18n';
@@ -58,9 +59,11 @@ export function FormModal({ cfg, mode, value, onChange, onSave, onClose, busy, a
   const set = (k, v) => onChange({ ...value, [k]: v });
   const shown = cfg.fields.filter(f => !f.showIf || f.showIf(value));
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 560px)', maxWidth: 560, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 14, fontSize: 17, color: 'var(--text)' }}>{mode === 'add' ? tr('เพิ่ม') : tr('แก้ไข')}</h3>
+    <Modal title={mode === 'add' ? tr('เพิ่ม') : tr('แก้ไข')} width={560} busy={busy} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
           {shown.map(f => (
             <div key={f.key} style={f.wide ? { gridColumn: '1 / -1' } : undefined}>
@@ -100,11 +103,6 @@ export function FormModal({ cfg, mode, value, onChange, onSave, onClose, busy, a
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

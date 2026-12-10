@@ -10,6 +10,7 @@ import { toast } from '../../components/Toast';
 import PersonSelect from '../../components/PersonSelect';
 import ActivityRefField from '../../components/ActivityRefField';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { acceptImageFile } from '../../utils/acceptImageFile';
@@ -153,12 +154,19 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
   const idx = FORMS.findIndex(x => x.code === code);
   const full = { gridColumn: '1 / -1' };
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(98vw, 1180px)', maxWidth: 1180, maxHeight: '95vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <h3 style={{ margin: 0, fontSize: 17, color: 'var(--text)' }}>👥 {mode === 'add' ? tr('โครงการกลุ่ม QCC ใหม่') : `${p.group_name}${p.reg_no ? ` · ${p.reg_no}` : ''}`}</h3>
-          {mode !== 'add' && <StatusChip status={init.status} />}
-        </div>
+    /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดทั้งโครงการทิ้ง */
+    <Modal width={1180} busy={busy || !!crop} onClose={onClose}
+      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        👥 {mode === 'add' ? tr('โครงการกลุ่ม QCC ใหม่') : `${p.group_name}${p.reg_no ? ` · ${p.reg_no}` : ''}`}
+        {mode !== 'add' && <StatusChip status={init.status} />}
+      </span>}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(ro && mode !== 'review' ? 'ปิด' : 'ยกเลิก')}</button>
+          {!ro && <button className="pg-btn" onClick={() => save(false)} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'บันทึกร่าง' : 'บันทึก')}</button>}
+          {!ro && <button className="pg-btn" onClick={() => save(true)} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก + ส่งพิจารณา')}</button>}
+          {mode === 'review' && <button className="pg-btn" onClick={review} disabled={busy || !rv.status} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลพิจารณา')}</button>}
+      </>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {init.status === 'rejected' && init.review_note && (
           <div style={{ fontSize: 13, padding: '8px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', color: 'var(--text)' }}>
             ❌ {tr('ไม่ผ่าน')} ({init.reviewed_by_name || '-'}): {init.review_note}
@@ -225,13 +233,6 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(ro && mode !== 'review' ? 'ปิด' : 'ยกเลิก')}</button>
-          {!ro && <button className="pg-btn" onClick={() => save(false)} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'บันทึกร่าง' : 'บันทึก')}</button>}
-          {!ro && <button className="pg-btn" onClick={() => save(true)} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก + ส่งพิจารณา')}</button>}
-          {mode === 'review' && <button className="pg-btn" onClick={review} disabled={busy || !rv.status} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลพิจารณา')}</button>}
-        </div>
-
         <input ref={pickRef} type="file" accept="image/*" style={{ display: 'none' }}
           onChange={async (e) => { const x = e.target.files?.[0]; e.target.value = ''; const ok = await acceptImageFile(x, { allowGif: false }); if (ok) setCrop({ slot: slotRef.current, file: ok }); }} />
         {crop && (
@@ -245,6 +246,6 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
             }} />
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

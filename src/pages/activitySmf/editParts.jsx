@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { AttachImage } from '../../components/ImageLightbox';
 import PersonSelect from '../../components/PersonSelect';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { fmtDate, monthsShort } from '../../utils/dateFormat';
 import { checkWrite } from '../../utils/dbWrite';
@@ -98,13 +99,11 @@ export function IdeaView({ idea, images, evals, projName, onClose }) {
   const save = (a, b) => (a != null && b != null && Number(a) > 0 ? `${((1 - Number(b) / Number(a)) * 100).toFixed(2)}%` : '-');
   const box = { background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: 12 };
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 980px)', maxWidth: 980, maxHeight: '94vh', overflowY: 'auto' }}>
+    <Modal title={idea.project_name} sub={`Improvement Proposal · ${projName(idea.project_code)}`} width={980} onClose={onClose}
+      footer={<button className="pg-btn" onClick={onClose}>{tr('ปิด')}</button>}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Improvement Proposal · {projName(idea.project_code)}</div>
-            <h3 style={{ margin: '4px 0 0', fontSize: 19, color: 'var(--text)' }}>{idea.project_name}</h3>
-            <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>
+            <div style={{ fontSize: 13, color: 'var(--text2)' }}>
               {idea.full_name}{idea.department ? ` · ${idea.department}` : ''}{idea.team_name ? ` · ${idea.team_name}` : ''} · {fmtDate(idea.created_at)}
             </div>
             {idea.members?.length > 0 && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{tr('สมาชิก')}: {idea.members.join(', ')}</div>}
@@ -150,9 +149,7 @@ export function IdeaView({ idea, images, evals, projName, onClose }) {
             {evals.map(e => <div key={e.act_eval} style={{ fontSize: 12, color: 'var(--text2)' }}>{fmtDate(e.created_at)} · {e.evaluator_name || '-'} · {statusOf(e.evaluation_status).label}{e.evaluation_note ? ` · ${e.evaluation_note}` : ''}</div>)}
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}><button className="pg-btn" onClick={onClose}>{tr('ปิด')}</button></div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -179,9 +176,11 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
   const head = (t) => <div style={{ gridColumn: '1 / -1', fontWeight: 800, color: 'var(--accent)', marginTop: 6 }}>{tr(t)}</div>;
   const techs = wfTechOptions(value.project_code);
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, fontSize: 17, color: 'var(--text)' }}>{tr(mode === 'add' ? 'เพิ่มข้อเสนอ Work Flow Automation' : 'แก้ไขข้อเสนอ')}</h3>
+    <Modal title={tr(mode === 'add' ? 'เพิ่มข้อเสนอ Work Flow Automation' : 'แก้ไขข้อเสนอ')} width={760} busy={busy} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
           {head(tr("01 ผู้เสนอ / ทีม"))}
           <div style={{ gridColumn: '1 / -1' }}>
@@ -230,12 +229,7 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
           {field('admin_note', tr("หมายเหตุผู้ประเมิน"), { area: true, wide: true })}
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>{tr('รูป Before / After: แนบเพิ่มได้ในรอบถัดไป (รูปที่ย้ายมาจากเว็บเดิมยังอยู่ครบ)')}</div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
