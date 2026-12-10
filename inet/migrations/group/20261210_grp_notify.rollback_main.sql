@@ -8,6 +8,7 @@ begin
 end $$;
 drop trigger if exists grp_stamp_recipient on public.notifications;
 drop function if exists grp.stamp_plant_from_recipient();
+drop function if exists grp.service_event_plant();
 drop function if exists public.notify_recipients(text, text, text, text, uuid);
 drop function if exists public.qa_line_recipients(text, text, text, uuid);
 select count(*) as "ของ 10b ที่เหลือ (ต้อง 0)" from pg_proc

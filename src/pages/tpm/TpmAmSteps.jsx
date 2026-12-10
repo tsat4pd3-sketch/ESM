@@ -3,7 +3,9 @@
    🔴 ขั้นปัจจุบัน = `amStepOf()` · ด่าน "ต้องผ่านขั้นก่อนหน้า" = `amStepGate()` (utils/tpmPillars.js) — ห้ามคิดในหน้า
    🔴 สิทธิ์ 3 ชั้น: page:/tpm · can('tpm','am_audit') · ชั้น ③ lineGate(ไลน์ของเครื่อง)
    🔴 ไม่มีการลบ — บันทึกผิด = ยกเลิกพร้อมเหตุผล (CHECK ฝั่ง DB ≥ 5 ตัวอักษร) · ทุกการเขียนเช็คด้วย checkWriteRows
-   🔴 ตารางยังไม่ลงฐาน = บอกบนจอ (ไม่ใช่ "ยังไม่มีเครื่องที่ตรวจ") */
+   🔴 ตารางยังไม่ลงฐาน = บอกบนจอ (ไม่ใช่ "ยังไม่มีเครื่องที่ตรวจ")
+   🔴 "ขั้น AM" (ประเมินรับรอง) ≠ "ตรวจ AM รายวัน" (`inspections`) — 10/12 user ทัก "ตรวจทุกวัน ทำไมขึ้นไม่ตรวจ"
+      ⇒ โชว์คอลัมน์ AM รายวัน 30 วันคู่กัน + ป้ายใช้คำว่า "ประเมินขั้น" ห้ามใช้ "ตรวจ" ลอยๆ */
 import { useMemo, useState } from 'react';
 import NoticeBar from '../../components/NoticeBar';
 import Segmented from '../../components/Segmented';
@@ -13,7 +15,7 @@ import { checkWriteRows } from '../../utils/dbWrite';
 import { getWorkDate } from '../../utils/workDate';
 import { getActor } from '../../utils/actorStamp';
 import { kindOf } from '../../utils/equipmentKinds';
-import { fmtDate } from '../../utils/dateFormat';
+import { fmtDate, fmtDateTime } from '../../utils/dateFormat';
 import { AM_STEP_MAX, amStepOf, amStepGate } from '../../utils/tpmPillars';
 import { tr } from '../../utils/i18n';
 
@@ -44,6 +46,7 @@ function StepBar({ res }) {
 export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope, match, canAudit, lineGate, fullName }) {
   const d = t.data;
   const byMachine = d?.amRowsByMachine || null;
+  const daily = d?.dailyAmByMachine || null;
   const [view, setView] = useState('all');
   const [form, setForm] = useState(null);   // { m, rows, step, result, audited_on, note, cancelId, cancelReason }
   const [saving, setSaving] = useState(false);
@@ -52,8 +55,8 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
     .filter(m => m.is_active !== false && kindOf(m.equipment_kind) === 'machine')
     .map(m => {
       const list = byMachine ? (byMachine[m.id] || []) : [];
-      return { m, list, res: amStepOf(list) };
-    }), [machines, byMachine]);
+      return { m, list, res: amStepOf(list), day: daily ? (daily[m.id] || { n: 0, ng: 0, last: null }) : null };
+    }), [machines, byMachine, daily]);
   const scoped = rows.filter(r => inScope(r.m.line_name) && match(r.m.machine_no, r.m.machine_name, r.m.line_name));
   const shown = scoped.filter(r => (view === 'done' ? r.list.length > 0 : view === 'none' ? !r.list.length : true))
     .sort((a, b) => b.res.step - a.res.step || String(a.m.machine_no).localeCompare(String(b.m.machine_no), 'th', { numeric: true }));
@@ -116,12 +119,16 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {machinesFailed && <NoticeBar tone="bad">{tr('อ่านทะเบียนเครื่องไม่สำเร็จ — ลองรีเฟรช')}</NoticeBar>}
+      <NoticeBar tone="info">
+        <b>{tr('ขั้น AM')}</b> = {tr('กรรมการ TPM ประเมินรับรองว่าเครื่องผ่าน Jishu Hozen ขั้นไหน (1–7) — ไม่ใช่การตรวจ AM รายวัน')}
+        {' · '}{tr('ผลตรวจ AM รายวันดูคอลัมน์')} <b>{tr('AM รายวัน 30 วัน')}</b>{d.dailyAmError ? ` (${tr('อ่านไม่ได้')}: ${d.dailyAmError})` : ''}
+      </NoticeBar>
       {!canAudit && <NoticeBar tone="info">{tr('ดูอย่างเดียว — บันทึกผลตรวจต้องมีสิทธิ์ "TPM: บันทึกผลตรวจรับรองขั้น AM"')}</NoticeBar>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <Segmented label={tr('แสดง')} size="sm" value={view} onChange={setView} options={[
           { value: 'all', label: `${tr('ทุกเครื่อง')} (${scoped.length})` },
-          { value: 'done', label: `${tr('ตรวจรับรองแล้ว')} (${audited})` },
-          { value: 'none', label: `${tr('ยังไม่เคยตรวจ')} (${scoped.length - audited})` },
+          { value: 'done', label: `${tr('ประเมินขั้นแล้ว')} (${audited})` },
+          { value: 'none', label: `${tr('ยังไม่เคยประเมินขั้น')} (${scoped.length - audited})` },
         ]} />
         <span style={muted}>
           {tr('เครื่องจักรในทะเบียน')}{hidden > 0 ? ` · ${tr('ซ่อน')} ${hidden} ${tr('เครื่องที่อยู่นอกไลน์/คำค้นที่เลือก')}` : ''}
@@ -129,25 +136,30 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
         </span>
       </div>
       <div style={{ ...panel, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
           <thead><tr>
-            {[tr('เครื่อง'), tr('ไลน์'), tr('ขั้น AM'), '', tr('ตรวจล่าสุด'), ''].map((h, i) => <th key={i} style={th}>{h}</th>)}
+            {[tr('เครื่อง'), tr('ไลน์'), tr('AM รายวัน 30 วัน'), tr('ขั้น AM'), '', tr('ประเมินขั้นล่าสุด'), ''].map((h, i) => <th key={i} style={th}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {shown.slice(0, LIMIT).map(({ m, list, res }) => (
+            {shown.slice(0, LIMIT).map(({ m, list, res, day }) => (
               <tr key={m.id}>
                 <td style={td}><b>{m.machine_no}</b><div style={muted}>{m.machine_name || ''}</div></td>
                 <td style={td}>{m.line_name || '—'}</td>
+                <td style={{ ...td, whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                  {!day ? <span style={muted}>{tr('อ่านไม่ได้')}</span>
+                    : day.n ? <><b style={{ fontVariantNumeric: 'tabular-nums' }}>{day.n}</b> {tr('ครั้ง')}{day.ng ? <span style={{ color: 'var(--red)' }}> · NG {day.ng}</span> : ''}<div style={muted}>{tr('ล่าสุด')} {fmtDateTime(day.last)}</div></>
+                    : <span style={muted}>{tr('ไม่มีใน 30 วัน')}</span>}
+                </td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}><b style={{ fontVariantNumeric: 'tabular-nums' }}>{res.step}</b> <span style={muted}>/ {AM_STEP_MAX} · {tr(AM_STEP_SHORT[res.step])}</span>
                   {res.gap && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('มีผลผ่านขั้น')} {res.gap} {tr('แต่ขั้นก่อนหน้ายังไม่ผ่าน — ไม่นับ')}</div>}</td>
                 <td style={td}><StepBar res={res} /></td>
                 <td style={{ ...td, fontSize: 12, color: 'var(--text2)' }}>
                   {res.last ? <>{tr('ขั้น')} {res.last.step} · {res.last.result === 'pass' ? tr('ผ่าน') : <span style={{ color: 'var(--red)' }}>{tr('ไม่ผ่าน')}</span>} · {fmtDate(res.last.audited_on)}{res.last.auditor_name ? ` · ${res.last.auditor_name}` : ''}</>
-                    : <span style={muted}>{list.length ? '—' : tr('ยังไม่เคยตรวจ')}</span>}
+                    : <span style={muted}>{list.length ? '—' : tr('ยังไม่เคยประเมินขั้น')}</span>}
                 </td>
                 <td style={{ ...td, textAlign: 'right' }}>
                   {(canAudit || list.length > 0) && <button type="button" className="pg-btn sm" onClick={() => openForm({ m, list, res })}>
-                    {canAudit ? tr('บันทึกผลตรวจ') : tr('ดูประวัติ')}</button>}
+                    {canAudit ? tr('ประเมินขั้น') : tr('ดูประวัติ')}</button>}
                 </td>
               </tr>
             ))}

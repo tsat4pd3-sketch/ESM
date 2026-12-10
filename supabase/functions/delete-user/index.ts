@@ -39,6 +39,18 @@ Deno.serve(async (req) => {
     const { user_id, reassign_to } = await req.json()
     if (!user_id) return json({ error: 'ต้องระบุ user_id' }, 400)
     if (user_id === caller.id) return json({ error: 'ห้ามลบบัญชีของตัวเอง' }, 400)
+    /* 🏭 ระบบกรุ๊ปบน INET (env `GRP_MODE=1` · Supabase ไม่ตั้ง = ข้ามบล็อกนี้ = พฤติกรรมเดิม)
+       service role ข้าม RLS ⇒ แอดมินโรงงานหนึ่งแตะบัญชีอีกโรงงานได้ ⇒ ต้องเช็คที่นี่: ทุกบัญชีต้องอยู่โรงงานเดียวกับผู้เรียก
+       📄 docs/modules/group-platform.md §ขั้น B++ */
+    if (Deno.env.get('GRP_MODE') === '1') {
+      const ids = [caller.id, user_id, ...(reassign_to ? [reassign_to] : [])]
+      const { data: pl, error: plErr } = await admin.from('profiles').select('id, plant_node_id').in('id', ids)
+      const plantOf = new Map((pl ?? []).map((r: { id: string; plant_node_id: string | null }) => [r.id, r.plant_node_id]))
+      const mine = plantOf.get(caller.id)
+      if (plErr || !mine || ids.some((i: string) => plantOf.get(i) !== mine)) {
+        return json({ error: 'จัดการได้เฉพาะบัญชีในโรงงานของตัวเอง' }, 403)
+      }
+    }
 
     const { data: target } = await admin.from('profiles').select('role, full_name').eq('id', user_id).maybeSingle()
     if (target?.role === 'admin') {

@@ -114,7 +114,7 @@ create trigger t_audit after insert on public.four_m_logs for each row execute f
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -256,6 +256,21 @@ await db.exec(`set role service_role; insert into public.notifications (user_id,
 ok((await q(`select plant_node_id p from public.notifications where title='ถึง B'`))[0].p === P5, 'service_role เขียนแจ้งเตือนให้คน P5 = แถวลง P5');
 ok((await as('B', () => q(`select title from public.notifications`))).map((r) => r.title).join() === 'ถึง B', 'B เห็นกระดิ่งของตัวเอง ไม่เห็นของ P4');
 ok((await as('A', () => err(`insert into public.notifications (user_id, title) values ('${ids.B}', 'A แอบส่ง')`))) !== null, 'คน P4 เขียนแจ้งเตือนให้คน P5 ไม่ได้');
+// ③ ตัวส่งฝั่ง edge (service_role) — header x-esm-plant = โรงงานของเรื่อง · ผู้รับคนละโรงงาน = ไม่เขียน · ไม่มี header = โรงงานเดิม
+const svc = async (hdr, tag) => {
+  await db.exec(`set role service_role; select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+    select set_config('request.headers', '${hdr ? JSON.stringify({ 'x-esm-plant': hdr }) : ''}', false);
+    insert into public.notifications (user_id, title) values ('${ids.B}', '${tag}B'), ('${ids.A}', '${tag}A');
+    reset role; select set_config('request.jwt.claims', '', false); select set_config('request.headers', '', false);`);
+  return (await q(`select string_agg(title, ',' order by title) t from public.notifications where title like '${tag}%'`))[0].t;
+};
+ok(await svc(P5, 'h5-') === 'h5-B', 'edge ระบุเรื่องโรงงาน P5 = ส่งถึงแค่คน P5');
+ok(await svc(null, 'h0-') === 'h0-A', 'edge ไม่ระบุโรงงาน = ส่งถึงแค่โรงงานเดิม (ไม่หลุดไป P5)');
+ok(await svc('not-a-uuid', 'hx-') === 'hx-A', 'header เพี้ยน = ถือเป็นโรงงานเดิม');
+await as('A', () => db.exec(`select set_config('request.headers', '{"x-esm-plant":"${P5}"}', false)`));
+ok((await as('A', () => err(`insert into public.notifications (user_id, title) values ('${ids.A}', 'hA-self')`))) === null
+  && (await q(`select count(*) n from public.notifications where title='hA-self'`))[0].n == 1, 'คน login ส่ง header เองไม่มีผล (เฉพาะ service_role)');
+await db.exec(`select set_config('request.headers', '', false)`);
 for (let i = 0; i < 2; i++) await db.exec(load('20261210b_grp_notify_main.sql', 'thai_summit_esm'));
 ok(true, 'รัน 10b ซ้ำได้');
 const rbN = await db.exec(load('20261210_grp_notify.rollback_main.sql', 'thai_summit_esm'));
@@ -280,6 +295,29 @@ ok((await q(`select string_agg(name, ',' order by name) s from public.su_items w
 ok((await q(`select count(*) n from grp.conflict_targets()`))[0].n == 0, 'ไม่มีฟังก์ชันค้าง on conflict คีย์เดิม');
 for (let i = 0; i < 2; i++) await db.exec(load('20261210c_grp_plant_unique_both.sql', 'thai_summit_esm'));
 ok((await idef('production_lines_name_key')).match(/plant_node_id/g).length === 1, 'รัน 10c ซ้ำ ไม่เติมซ้ำ');
+// ── 10d: แถวที่ service_role เขียน ลงโรงงานตาม header x-esm-plant ──
+const svcIns = async (claims, hdr, note) => {
+  await db.exec(`set role ${claims.role === 'service_role' ? 'service_role' : 'authenticated'};
+    select set_config('request.jwt.claims', '${JSON.stringify(claims)}', false);
+    select set_config('request.headers', '${hdr ? JSON.stringify({ 'x-esm-plant': hdr }) : ''}', false);
+    insert into public.four_m_logs (note) values ('${note}');
+    reset role; select set_config('request.jwt.claims', '', false); select set_config('request.headers', '', false);`);
+  return (await q(`select plant_node_id p from public.four_m_logs where note = '${note}'`))[0]?.p;
+};
+ok(await svcIns({ role: 'service_role' }, P5, 'svc-p5') === P5, '10d: service_role + header P5 = แถวลง P5');
+ok(await svcIns({ role: 'service_role' }, null, 'svc-none') === P4, '10d: service_role ไม่มี header = โรงงานเดิม (เหมือนเดิม)');
+ok(await svcIns({ role: 'service_role' }, 'zzz', 'svc-bad') === P4, '10d: header เพี้ยน = โรงงานเดิม');
+const tokA = (await q(`select grp.compute('${ids.A}') c`))[0].c;
+ok(await svcIns({ role: 'authenticated', sub: ids.A, grp: tokA }, P5, 'usr-hdr') === P4, '10d: คน login ส่ง header เอง = ไม่มีผล (ใช้ home ของบัตร)');
+for (let i = 0; i < 2; i++) await db.exec(load('20261210d_grp_service_plant_both.sql', 'thai_summit_esm'));
+ok((await q(`select count(*) n from grp.fn_backup where fn = 'grp.default_plant()'`))[0].n == 1, '10d รันซ้ำ = ของเดิมที่เก็บไว้ไม่ถูกทับ');
+const rbD = await db.exec(load('20261210_grp_service_plant.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbD.at(-1).rows[0])[0]) === 0 && await svcIns({ role: 'service_role' }, P5, 'svc-after-rb') === P4, 'rollback 10d: header ไม่มีผลแล้ว (default เดิม)');
+ok(!/service_header_plant/.test((await q(`select prosrc from pg_proc where proname = 'default_plant'`))[0].prosrc), 'rollback 10d: เนื้อ default_plant กลับเป็นของ 08a');
+await db.exec(load('20261210d_grp_service_plant_both.sql', 'thai_summit_esm'));
+ok(await svcIns({ role: 'service_role' }, P5, 'svc-again') === P5, 'รัน 10d ซ้ำหลัง rollback ได้');
+await db.exec(load('20261210_grp_service_plant.rollback_both.sql', 'thai_summit_esm'));
+
 const rbU = await db.exec(load('20261210_grp_plant_unique.rollback_both.sql', 'thai_summit_esm'));
 ok((await idef('production_lines_name_key')).includes('plant_node_id') && (await idef('su_items_mat_no_key')).includes('plant_node_id'),
   'rollback: ข้อมูลซ้ำข้ามโรงงานแล้ว = คืนไม่ได้ ข้ามตัวนั้น (ไม่ล้มทั้งก้อน)');
