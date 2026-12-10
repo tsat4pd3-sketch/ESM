@@ -35,7 +35,10 @@ export const ICON_MAP = {
   '🎯': Target,   // 25/11 หมวดกิจกรรม (Target import อยู่แล้ว)
   '🗑️': Trash2,
   '🧱': BrickWall, '🛒': ShoppingCart, '🧪': FlaskConical,   // 09/12 เมนู Store Raw · Purchase · EDP
-  '📤': Upload, '📥': Download,   // 27/11 Tool Bar มาตรฐาน: Export / Import   // 25/11 Tool Bar ปุ่มลบ (มือถือแสดงไอคอน)
+  '📤': Upload, '📥': Download,   // 27/11 Tool Bar มาตรฐาน (ของเดิม — หน้าอื่นยังใช้อยู่)
+  /* 🔼 10/12 (คำสั่ง user) — Tool Bar ใช้ลูกศรมุม "คนใช้": อัพโหลด = ขึ้น · ดาวน์โหลด = ลง
+     เดิม import ส่ง '📥' ซึ่งแมปเป็นไอคอน Download ⇒ หน้างานอ่านว่า "โหลดลงเครื่อง" แล้วหาปุ่มอัพไฟล์ไม่เจอ */
+  '⬆️': Upload, '⬇️': Download,
 };
 const LUCIDE = {
   Recycle, Settings, Zap, CircleCheck, Plane, Plus, Sunrise, Kanban, Award, Landmark, House, Building2, Store, Factory,
