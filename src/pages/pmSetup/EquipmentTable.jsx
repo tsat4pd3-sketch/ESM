@@ -6,6 +6,7 @@ import { EQUIP_TYPE_LABEL } from '../../lib/pmSchedule';
 import { EQUIP_STATUS_META } from '../../utils/pmEquipList';
 import { tr } from '../../utils/i18n';
 import { S, getPublicUrl } from './shared';
+import Icon from '../../components/Icon';
 
 // ─── EquipmentTable ───────────────────────────────────────────────────────────
 /* 🗂️ อุปกรณ์ 1 ตัว = 1 บรรทัด จัดกลุ่มตามไลน์ (13/10 · UI §6.25 — JIG MTN 106 ตัว การ์ดเลื่อนหาไม่เจอ)
@@ -40,7 +41,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                     onKeyDown={canSetup ? e => { if (e.key === 'Enter') onEdit(j) } : undefined}>
                     <td style={{ padding: '4px 8px' }}>
                       <div style={{ width: 36, height: 36, borderRadius: 'var(--r-md)', background: 'var(--bg2)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, opacity: img ? 1 : 0.4 }}>
-                        {img ? <img src={img} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🔩'}
+                        {img ? <img src={img} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <><Icon glyph="🔩" size="1em" /></>}
                       </div>
                     </td>
                     <td style={{ fontWeight: 700, color: 'var(--text)', maxWidth: 340, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={j.name}>{j.name}</td>
@@ -49,10 +50,10 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                       <span style={S.tag(typeColor[j.equipment_type] ?? '#527855')}>{EQUIP_TYPE_LABEL[j.equipment_type] ?? j.equipment_type ?? '–'}</span>
                     </td>
                     <td style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>
-                      {j.machine_no || '–'}{j.machine_id && <span title={tr('เชื่อมกับ Machine Master')} style={{ color: 'var(--accent)', marginLeft: 4 }}>🔗</span>}
+                      {j.machine_no || '–'}{j.machine_id && <span title={tr('เชื่อมกับ Machine Master')} style={{ color: 'var(--accent)', marginLeft: 4 }}><Icon glyph="🔗" size="1em" /></span>}
                     </td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700, color: r.cpCount ? 'var(--accent)' : 'var(--muted)' }}>
-                      {r.cpCount}{r.hasPins && <span title={tr('ปักหมุดบนรูปแล้ว')} style={{ marginLeft: 4 }}>📍</span>}
+                      {r.cpCount}{r.hasPins && <span title={tr('ปักหมุดบนรูปแล้ว')} style={{ marginLeft: 4 }}><Icon glyph="📍" size="1em" /></span>}
                     </td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, color: st?.color ?? 'var(--muted)' }}>
                       {st ? `${st.icon} ${tr(st.label)}` : tr("✓ พร้อม")}

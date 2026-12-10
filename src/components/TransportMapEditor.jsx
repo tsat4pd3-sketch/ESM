@@ -13,6 +13,7 @@ import { WAREHOUSE_LOCATIONS } from '../utils/storageZones'
 
 import { tr } from '../utils/i18n';
 import { mapPool } from '../utils/mapPool';
+import Icon from './Icon';
 /* ─── TransportMapEditor — วาดกราฟถนน/ทางเดินรถบนผังใหญ่ (Store/AMR) ──────────
    ใช้รูปผังตัวเดียวกับ /factory-map (factory_map ฝั่ง Main) เป็นฉากหลัง
    node/edge เก็บฝั่ง DR (transport_nodes/transport_edges) พิกัด % 0-100
@@ -20,11 +21,11 @@ import { mapPool } from '../utils/mapPool';
    ดู docs/TRANSPORT_AMR_DESIGN.md · migration 20260731_transport_route_graph.sql   */
 
 const MODES = [
-  ['select', '✋ เลือก/ย้าย'],
-  ['draw',   '✏️ วาดถนนต่อเนื่อง'],
-  ['node',   '➕ เพิ่มจุดเดี่ยว'],
-  ['edge',   '🔗 เชื่อม 2 จุด'],
-  ['delete', '🗑 ลบ'],
+  ['select', 'เลือก/ย้าย'],
+  ['draw',   'วาดถนนต่อเนื่อง'],
+  ['node',   'เพิ่มจุดเดี่ยว'],
+  ['edge',   'เชื่อม 2 จุด'],
+  ['delete', 'ลบ'],
 ]
 const SNAP_PCT = 2.8   // ระยะ snap เข้าจุดเดิม (หน่วย % ของผัง)
 
@@ -386,8 +387,8 @@ export default function TransportMapEditor() {
           )}
           <button onClick={() => { setScaleMode(v => !v); setScalePts([]); setScaleMeters('') }}
             style={btn(scaleMode)}>{tr('มาตราส่วน')}</button>
-          <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy || busy} style={undoBtnStyle(hist.canUndo && !hist.busy && !busy)} title={tr('ย้อนกลับ (Ctrl+Z)')}>↩️ Undo</button>
-          <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy || busy} style={undoBtnStyle(hist.canRedo && !hist.busy && !busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}>↪️ Redo</button>
+          <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy || busy} style={undoBtnStyle(hist.canUndo && !hist.busy && !busy)} title={tr('ย้อนกลับ (Ctrl+Z)')}><Icon glyph="↩️" size="1em" /> Undo</button>
+          <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy || busy} style={undoBtnStyle(hist.canRedo && !hist.busy && !busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}><Icon glyph="↪️" size="1em" /> Redo</button>
           <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 'auto' }}>
             {nodes.length} {tr('จุด ·')} {edges.length} {tr('เส้น ·')} {graphStat.stops} {tr('จุดจอด')}{graphStat.isolated ? ` · ⚠ ${graphStat.isolated} ${tr("จุดยังไม่เชื่อมถนน")}` : ''}
             {mpu ? ` · 1 ${tr("หน่วย")} ≈ ${mpu.toFixed(2)} ${tr("ม.")}` : tr(" · ยังไม่ตั้งมาตราส่วน")}
@@ -404,12 +405,12 @@ export default function TransportMapEditor() {
       {canEdit && !scaleMode && (
         <div style={{ fontSize: 12, color: 'var(--text2)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '7px 11px' }}>
           {mode === 'draw' && (chainLast
-            ? tr("✏️ คลิกจุดถัดไปตามแนวถนน — ทางเลี้ยว/หัวโค้งให้คลิกตรงมุมทุกจุด เส้นจะหักตาม (ไม่ตัดทะลุ) · คลิกใกล้จุดเดิม = บรรจบ/สี่แยก · กด \"✓ จบเส้น\" หรือ Esc เพื่อขึ้นเส้นใหม่")
-            : tr("✏️ คลิกจุดเริ่มต้นบนแนวถนน แล้วคลิกไล่ไปตามถนน (คลิกทุกมุมที่เลี้ยว) ระบบวางจุด+ต่อเส้นให้อัตโนมัติ"))}
-          {mode === 'node' && tr("👉 คลิกบนผังเพื่อวางจุดเดี่ยว (เลือกชนิดจุดจาก dropdown)")}
-          {mode === 'edge' && (edgeFrom ? tr("👉 คลิกจุดปลายทางเพื่อเชื่อมถนน (คลิกจุดเดิมซ้ำ = ยกเลิก)") : tr("👉 คลิกจุดต้นทางเพื่อเริ่มเชื่อม 2 จุด"))}
-          {mode === 'select' && tr("👉 คลิกจุด/เส้นเพื่อแก้ไข · ลากจุดเพื่อย้าย")}
-          {mode === 'delete' && tr("👉 คลิกจุด (ลบจุด+ถนนที่ต่ออยู่) หรือคลิกเส้นเพื่อลบถนน")}
+            ? <><Icon glyph="✏️" size="1em" /> {tr("คลิกจุดถัดไปตามแนวถนน — ทางเลี้ยว/หัวโค้งให้คลิกตรงมุมทุกจุด เส้นจะหักตาม (ไม่ตัดทะลุ) · คลิกใกล้จุดเดิม = บรรจบ/สี่แยก · กด \"✓ จบเส้น\" หรือ Esc เพื่อขึ้นเส้นใหม่")}</>
+            : <><Icon glyph="✏️" size="1em" /> {tr("คลิกจุดเริ่มต้นบนแนวถนน แล้วคลิกไล่ไปตามถนน (คลิกทุกมุมที่เลี้ยว) ระบบวางจุด+ต่อเส้นให้อัตโนมัติ")}</>)}
+          {mode === 'node' && <><Icon glyph="👉" size="1em" /> {tr("คลิกบนผังเพื่อวางจุดเดี่ยว (เลือกชนิดจุดจาก dropdown)")}</>}
+          {mode === 'edge' && (edgeFrom ? <><Icon glyph="👉" size="1em" /> {tr("คลิกจุดปลายทางเพื่อเชื่อมถนน (คลิกจุดเดิมซ้ำ = ยกเลิก)")}</> : <><Icon glyph="👉" size="1em" /> {tr("คลิกจุดต้นทางเพื่อเริ่มเชื่อม 2 จุด")}</>)}
+          {mode === 'select' && <><Icon glyph="👉" size="1em" /> {tr("คลิกจุด/เส้นเพื่อแก้ไข · ลากจุดเพื่อย้าย")}</>}
+          {mode === 'delete' && <><Icon glyph="👉" size="1em" /> {tr("คลิกจุด (ลบจุด+ถนนที่ต่ออยู่) หรือคลิกเส้นเพื่อลบถนน")}</>}
         </div>
       )}
 
@@ -479,7 +480,7 @@ export default function TransportMapEditor() {
                   boxShadow: (isFrom || selected) ? '0 0 0 3px rgba(251,191,36,0.5)' : 'var(--shadow-float)',
                   cursor: canEdit ? (mode === 'select' ? 'grab' : 'pointer') : 'default', touchAction: 'none', zIndex: 2,
                 }}>
-                {n.kind !== 'junction' && <span style={{ pointerEvents: 'none' }}>{k.icon}</span>}
+                {n.kind !== 'junction' && <span style={{ pointerEvents: 'none' }}><Icon glyph={k.icon} size="1em" /></span>}
                 {n.name && (   /* ป้ายชื่อ: กว้างสุด NODE_PILL_W + … (ชื่อเต็มอยู่ใน title) · จุดใกล้ขอบ = ป้ายชิดขอบจุดฝั่งใน ไม่ตกกรอบผัง (UI §6 pillEdge · 20/10) */
                   <span style={{ position: 'absolute', top: '105%', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap', maxWidth: NODE_PILL_W, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11, fontWeight: 700, color: '#fff', background: 'rgba(9,11,18,0.82)', padding: '1px 5px', borderRadius: 'var(--r-xs)', pointerEvents: 'none', ...pillEdgeStyle(pillEdgeAlign(n.x, { pillW: NODE_PILL_W, mapW })) }}>{n.name}</span>
                 )}
@@ -494,14 +495,14 @@ export default function TransportMapEditor() {
             <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text2)', marginBottom: 8 }}>{tr('สัญลักษณ์')}</div>
             {NODE_KINDS.map(k => (
               <div key={k.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>
-                <span style={{ width: 15, height: 15, borderRadius: '50%', background: k.color, display: 'inline-block' }} /> {k.icon} {tr(k.label)}
+                <span style={{ width: 15, height: 15, borderRadius: '50%', background: k.color, display: 'inline-block' }} /> <Icon glyph={k.icon} size="1em" /> {tr(k.label)}
               </div>
             ))}
           </div>
 
           {canEdit && selNode && (
             <div style={{ background: 'var(--card-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: 12 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr('✏️ แก้ไขจุด')}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขจุด')}</>}</div>
               <FieldLbl t={tr("ชื่อจุด")}>
                 <input value={selNode.name || ''} onChange={e => patchNode(selNode.id, { name: e.target.value })} placeholder={tr('เช่น STORE-IN, แยก A')} style={inp} />
               </FieldLbl>
@@ -525,7 +526,7 @@ export default function TransportMapEditor() {
           )}
           {canEdit && selEdge && (
             <div style={{ background: 'var(--card-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', padding: 12 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr('✏️ แก้ไขถนน')}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขถนน')}</>}</div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
                 {(nById[selEdge.a_node]?.name || tr("จุด"))} ↔ {(nById[selEdge.b_node]?.name || tr("จุด"))}<br />
                 {tr("ระยะ (หน่วยผัง")}) ≈ {edgeWeight(selEdge, nById).toFixed(1)}

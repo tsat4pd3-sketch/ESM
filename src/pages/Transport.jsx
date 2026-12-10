@@ -17,6 +17,7 @@ import { useOrgSections } from '../utils/useOrgSections';
 
 import { tr } from '../utils/i18n';
 import { getWorkDate } from '../utils/workDate';
+import Icon from '../components/Icon';
 const TT = Object.fromEntries(TRANSPORT_TABS.map(t => [t.key, t.label]));
 /* ─── TRANSPORT — มอบหมายขนส่ง (Teiki-bin phase 1: ก) ─────────────────────────
    ชั้น carrier (คนขับ/ผู้ขน) + สกิลยานพาหนะ + มอบหมาย carrier ให้ "รอบส่ง" ที่มีอยู่
@@ -24,7 +25,7 @@ const TT = Object.fromEntries(TRANSPORT_TABS.map(t => [t.key, t.label]));
    ดู docs/TRANSPORT_AMR_DESIGN.md — เฟสถัดไป: Dispatch Board รวม / empty_return / KPI */
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 16 };
-const SHIFTS = [['day', '☀️ กะเช้า'], ['night', '🌙 กะดึก'], ['both', '🔄 ทั้งสองกะ']];
+const SHIFTS = [['day', 'กะเช้า'], ['night', 'กะดึก'], ['both', 'ทั้งสองกะ']];
 
 export default function Transport() {
   const { role, fullName } = useContext(UserContext);
@@ -183,12 +184,12 @@ export default function Transport() {
     <Page top="flush">
       <PageHeader layout="std"
         title={tr('Store Transport')} icon="🚚"
-        sub={tr('มอบหมายคนขับ/ผู้ขน (carrier) ให้รอบส่งภายในของวันนี้ · ยึดรอบส่งที่ตั้งไว้แล้ว (📦 Line Stock → รอบจัดส่ง) · เฟส 1')}
+        sub={tr('มอบหมายคนขับ/ผู้ขน (carrier) ให้รอบส่งภายในของวันนี้ · ยึดรอบส่งที่ตั้งไว้แล้ว (Line Stock → รอบจัดส่ง) · เฟส 1')}
         tabs={[
           /* ชื่อแท็บจากทะเบียนกลาง `navSubTabs.js` (24/11 — แผงเมนูวาดเป็นข้อย่อย) · ตัวนับต่อท้ายเฉพาะในหน้า */
-          { key: 'assign', label: `🗓️ ${tr(TT.assign)} (${nAssigned}/${nRounds})` },
-          { key: 'route', label: `🗺️ ${tr(TT.route)} (${nRoutes})` },
-          { key: 'carriers', label: `👷 ${tr(TT.carriers)} (${carriers.filter(c => c.is_active).length})` },
+          { key: 'assign', label: `${tr(TT.assign)} (${nAssigned}/${nRounds})` },
+          { key: 'route', label: `${tr(TT.route)} (${nRoutes})` },
+          { key: 'carriers', label: `${tr(TT.carriers)} (${carriers.filter(c => c.is_active).length})` },
         ]}
         tab={tab} onTab={setTab}
         tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() },   /* Tool Bar มาตรฐาน (27/11) */
@@ -201,7 +202,7 @@ export default function Transport() {
       {tab === 'assign' && (
         byLine.length === 0 ? (
           <div style={{ ...card, padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-            {tr("ยังไม่มีรอบจัดส่ง — ตั้งค่าที่ 📦 Line Stock → ⏰ รอบจัดส่ง")}
+            {tr("ยังไม่มีรอบจัดส่ง — ตั้งค่าที่ Line Stock → รอบจัดส่ง")}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -217,7 +218,7 @@ export default function Transport() {
                     return (
                       <div key={r.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 11, background: 'var(--bg2-surf)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
-                          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{r.shift === 'night' ? '🌙' : '☀️'} {tr('รอบ')} {r.round_no}</span>
+                          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>} {tr('รอบ')} {r.round_no}</span>
                           <span style={{ fontSize: 11, fontWeight: 700, color: st.color }}>{tr(st.label)}</span>
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
@@ -233,7 +234,7 @@ export default function Transport() {
                             </select>
                           ) : (
                             <div style={{ fontSize: 12.5, fontWeight: 700, color: carrier ? 'var(--text)' : 'var(--muted)' }}>
-                              {carrier ? `👷 ${carrier.name}` : tr("— ยังไม่มอบหมาย —")}
+                              {carrier ? `${carrier.name}` : tr("— ยังไม่มอบหมาย —")}
                             </div>
                           )}
                           {carrier && carrier.vehicles?.length > 0 && (
@@ -262,14 +263,14 @@ export default function Transport() {
             <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)' }}>{tr('คนขับ / ผู้ขน')}</span>
           </div>
           {carriers.length === 0 ? (
-            <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr("ยังไม่มีคนขับ — กด \"➕ เพิ่มคนขับ")}"</div>
+            <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr("ยังไม่มีคนขับ — กด \"เพิ่มคนขับ")}"</div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(min(260px, 100%), 1fr))', gap: 10 }}>
               {carriers.map(c => (
                 <div key={c.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, background: 'var(--bg2-surf)', opacity: c.is_active ? 1 : 0.5 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
                     <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{c.name}</span>
-                    {canManage && <button className="tbtn" onClick={() => setEditCarrier(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>✏️</button>}
+                    {canManage && <button className="tbtn" onClick={() => setEditCarrier(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>}
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
                     {c.emp_code ? `${c.emp_code} · ` : ''}{SHIFTS.find(s => s[0] === c.shift)?.[1] || tr("ทุกกะ")}{c.section ? ` · ${c.section}` : ''}{!c.is_active ? tr(" · ⛔ ปิด") : ''}
@@ -414,12 +415,12 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
     const cur = route.ok ? route.distance : Infinity;
     if (res.order.join() === stopIds.join() || res.distance >= cur - 1e-9) return toast.info(tr("ลำดับปัจจุบันสั้นที่สุดแล้ว ✅"));
     setOrder(res.order);
-    toast.success(`✨ ${tr("เรียงใหม่ให้สั้นสุด")}: ${cur === Infinity ? '—' : cur.toFixed(1)} → ${res.distance.toFixed(1)} ${tr("หน่วยผัง")}`);
+    toast.success(`${tr("เรียงใหม่ให้สั้นสุด")}: ${cur === Infinity ? '—' : cur.toFixed(1)} → ${res.distance.toFixed(1)} ${tr("หน่วยผัง")}`);
   };
 
   if (!hasGraph) return (
     <div style={{ ...card, padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-      {tr("ยังไม่มีถนน/จุดจอดบนผัง — วาดก่อนที่")} <b style={{ color: 'var(--text2)' }}>{tr('ตั้งค่าผัง/Floorplan → 📦 Store / AMR')}</b>
+      {tr("ยังไม่มีถนน/จุดจอดบนผัง — วาดก่อนที่")} <b style={{ color: 'var(--text2)' }}>{tr('ตั้งค่าผัง/Floorplan → Store / AMR')}</b>
     </div>
   );
 
@@ -435,7 +436,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
           <option value="">{tr('— เลือกรอบ —')}</option>
           {byLine.map(g => (
             <optgroup key={g.line} label={g.line}>
-              {g.rounds.map(r => <option key={r.id} value={r.id}>{r.shift === 'night' ? '🌙' : '☀️'} {tr('รอบ')} {r.round_no} {tr('· ส่ง')} {(r.delivery_time || '').slice(0, 5) || '—'} ({(stopsByRound[r.id] || []).length} {tr('จุด)')}</option>)}
+              {g.rounds.map(r => <option key={r.id} value={r.id}>{r.shift === 'night' ? '' : ''} {tr('รอบ')} {r.round_no} {tr('· ส่ง')} {(r.delivery_time || '').slice(0, 5) || '—'} ({(stopsByRound[r.id] || []).length} {tr('จุด)')}</option>)}
             </optgroup>
           ))}
         </select>
@@ -479,7 +480,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
                       );
                     })()}
                     <span style={{ flex: 1, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {k.icon} {n?.name || n?.line_name || tr("(จุดไม่มีชื่อ)")}
+                      <Icon glyph={k.icon} size="1em" /> {n?.name || n?.line_name || tr("(จุดไม่มีชื่อ)")}
                       {broken && <span style={{ color: 'var(--red)', fontSize: 11 }}> {tr('· ⚠ ถนนขาด')}</span>}
                     </span>
                     {canManage && <>
@@ -501,7 +502,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
               return (
                 <>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 5 }}>
-                    ➕ {tr("เพิ่มจุดจอด")}{addables.some(isOfLine) ? <span style={{ fontWeight: 400 }}> · 🎯 = {tr("จุดที่ผูกไลน์")} {round._line}</span> : ''}
+                    <Icon glyph="➕" size="1em" /> {tr("เพิ่มจุดจอด")}{addables.some(isOfLine) ? <span style={{ fontWeight: 400 }}> · <Icon glyph="🎯" size="1em" /> = {tr("จุดที่ผูกไลน์")} {round._line}</span> : ''}
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                     {addables.map(n => {
@@ -512,7 +513,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
                             background: mine ? 'var(--accent-dim, var(--green-dim))' : 'var(--bg2)',
                             color: mine ? 'var(--accent)' : 'var(--text2)',
                             border: `1px solid ${mine ? 'var(--accent)' : 'var(--border)'}` }}>
-                          {mine ? ' ' : ''}{nodeKind(n.kind).icon} {n.name || n.line_name || tr("จุด")}
+                          {mine ? ' ' : ''}<Icon glyph={nodeKind(n.kind).icon} size="1em" /> {n.name || n.line_name || tr("จุด")}
                         </button>
                       );
                     })}
@@ -539,7 +540,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
                     : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ตั้งมาตราส่วน (ตั้งที่ Store/AMR)')}</span>}
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 13 }}>🚗</span>
+                  <span style={{ fontSize: 13 }}><Icon glyph="🚗" size="1em" /></span>
                   <select value={vehCode} onChange={e => setVehCode(e.target.value)} style={{ flex: '1 1 110px', padding: '5px 7px', borderRadius: 'var(--ctl-r)', fontSize: 12, background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)' }}>
                     {vehicles.map(v => <option key={v.code} value={v.code}>{v.icon} {v.name}</option>)}
                   </select>
@@ -644,7 +645,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
                 style={{ position: 'absolute', left: `${simPos.x}%`, top: `${simPos.y}%`, transform: 'translate(-50%,-50%)', width: 28, height: 28, borderRadius: '50%',
                   background: simState.dwellAt ? 'var(--amber)' : '#22d3ee', border: '2px solid #fff',
                   boxShadow: simState.dwellAt ? '0 0 12px 3px var(--amber-line)' : '0 0 12px 3px rgba(34,211,238,0.7)',
-                  zIndex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{veh?.icon || '🚚'}</div>
+                  zIndex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{veh?.icon || <><Icon glyph="🚚" size="1em" /></>}</div>
             )}
           </div>
           {/* legend ใต้แผนที่ */}
@@ -665,7 +666,7 @@ function RouteTab({ byLine, stopsByRound, stopNodes, nById, nodes, edges, imageU
           </>
         ) : (
           <div style={{ ...card, padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-            {tr("ยังไม่มีรูปผัง — อัปโหลดที่ ตั้งค่าผัง/Floorplan → 🗺️ ภาพรวมโรงงาน (คำนวณระยะยังทำได้จากพิกัดจุด")})
+            {tr("ยังไม่มีรูปผัง — อัปโหลดที่ ตั้งค่าผัง/Floorplan → ภาพรวมโรงงาน (คำนวณระยะยังทำได้จากพิกัดจุด")})
           </div>
         )}
       </div>
@@ -716,7 +717,7 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
     // ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) · z ≥2000 กันกระดิ่งทับ (§7)
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(94vw, 440px)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>{isNew ? tr('➕ เพิ่มคนขับ') : tr('✏️ แก้ไขคนขับ')}</h3>
+        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>{isNew ? <><Icon glyph="➕" size="1em" /> {tr('เพิ่มคนขับ')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขคนขับ')}</>}</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
           <div style={{ position: 'relative' }}>
             <span style={lbl}>{tr('เลือกจากฐานพนักงาน')}</span>
@@ -760,7 +761,7 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
                     padding: '6px 11px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700,
                     background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)',
                     border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
-                  }}>{v.icon} {v.name}</button>
+                  }}><Icon glyph={v.icon} size="1em" /> {v.name}</button>
                 );
               })}
             </div>

@@ -21,6 +21,7 @@ import ReadOnlyNote from './ReadOnlyNote';
 import { ZONE_KINDS, zoneKindMeta, zoneFill, zoneHealth, zoneHealthText, WAREHOUSE_LOCATIONS } from '../utils/storageZones';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const CAT_COLOR = { good: 'var(--accent)', ok: 'var(--accent2)', bad: '#e5484d', idle: 'var(--muted)' };
 
 export default function StorageZonePanel() {
@@ -128,11 +129,11 @@ export default function StorageZonePanel() {
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
-          {tr("ทะเบียนโซนจัดเก็บในคลัง — เริ่มจาก")}<b>{tr('ระบบ setup แผนผัง')}</b>{tr("ก็ได้: วาดกรอบบนผังรวม → เลือก \"🏬 โซนคลังสินค้า\" ระบบสร้างทะเบียนให้เลย แล้วค่อยมาผูก MAT/ความจุที่นี่ (ผังคำนวณ เต็ม/ใกล้เต็ม/ต่ำกว่า Min จากสต็อกจริงให้เอง")})
+          {tr("ทะเบียนโซนจัดเก็บในคลัง — เริ่มจาก")}<b>{tr('ระบบ setup แผนผัง')}</b>{tr("ก็ได้: วาดกรอบบนผังรวม → เลือก \"โซนคลังสินค้า\" ระบบสร้างทะเบียนให้เลย แล้วค่อยมาผูก MAT/ความจุที่นี่ (ผังคำนวณ เต็ม/ใกล้เต็ม/ต่ำกว่า Min จากสต็อกจริงให้เอง")})
         </div>
         <div style={{ flex: 1 }} />
         <button onClick={() => navigate('/factory-map')} style={btnSec}>{tr('ไปผังรวมโรงงาน')}</button>
-        {canManage && !missing && <button onClick={() => setEdit({})} style={btnPri}>{tr('➕ เพิ่มโซน')}</button>}
+        {canManage && !missing && <button onClick={() => setEdit({})} style={btnPri}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มโซน')}</>}</button>}
       </div>
 
       {loading && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>}
@@ -141,11 +142,11 @@ export default function StorageZonePanel() {
       {!loading && !missing && canManage && unclaimedFrames.length > 0 && (
         <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 14px', fontSize: 13 }}>
           {tr("กรอบบนผังรวมที่")}<b>{tr('ยังไม่มีทะเบียนโซน')} {unclaimedFrames.length} {tr('กรอบ')}</b> —
-          {tr("ถ้ากรอบไหนคือพื้นที่คลัง กด ➕ ลงทะเบียนได้เลย (ชื่อตรงกัน = จับคู่กรอบเดิมอัตโนมัติ ไม่ต้องวาดใหม่")})
+          {tr("ถ้ากรอบไหนคือพื้นที่คลัง กด ลงทะเบียนได้เลย (ชื่อตรงกัน = จับคู่กรอบเดิมอัตโนมัติ ไม่ต้องวาดใหม่")})
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {unclaimedFrames.map(n => (
               <button key={n} onClick={() => setEdit({ name: n })} style={{ ...btnSec, fontSize: 12, padding: '4px 10px' }}>
-                ➕ {n}
+                <Icon glyph="➕" size="1em" /> {n}
               </button>
             ))}
           </div>
@@ -157,7 +158,7 @@ export default function StorageZonePanel() {
 
       {!loading && !missing && !zones.length && (
         <div style={{ background: 'var(--bg2-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: 18, fontSize: 13, color: 'var(--text2)' }}>
-          {tr("ยังไม่มีโซนจัดเก็บ — เริ่มจาก ➕ เพิ่มโซน (เช่น \"FG OUT LANE 1\", \"WIP APRON\", \"STORE SUB PART\") แล้วผูกว่า MAT ไหนเก็บโซนนั้น · ระบบไม่เดาผังคลังให้ (ตำแหน่งจัดเก็บเป็นความรู้หน้างาน")})
+          {tr("ยังไม่มีโซนจัดเก็บ — เริ่มจาก เพิ่มโซน (เช่น \"FG OUT LANE 1\", \"WIP APRON\", \"STORE SUB PART\") แล้วผูกว่า MAT ไหนเก็บโซนนั้น · ระบบไม่เดาผังคลังให้ (ตำแหน่งจัดเก็บเป็นความรู้หน้างาน")})
         </div>
       )}
 
@@ -171,7 +172,7 @@ export default function StorageZonePanel() {
           return (
             <div key={z.id} style={{ background: 'var(--card-surf)', border: `1px solid ${z.is_active ? CAT_COLOR[cat] : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '10px 12px', opacity: z.is_active ? 1 : 0.55, display: 'grid', gap: 6, alignContent: 'start' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                <b style={{ fontSize: 14 }}>{km.icon} {z.name}</b>
+                <b style={{ fontSize: 14 }}><Icon glyph={km.icon} size="1em" /> {z.name}</b>
                 <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(km.label)}</span>
                 <div style={{ flex: 1 }} />
                 <span style={{ fontSize: 12, color: CAT_COLOR[cat], fontWeight: 600 }}>{z.is_active ? zoneHealthText(f) : tr('ปิดใช้งาน')}</span>
@@ -195,7 +196,7 @@ export default function StorageZonePanel() {
                   ? <span style={{ fontSize: 11, color: 'var(--accent)' }}>{tr('✅ ตีกรอบบนผังแล้ว')}</span>
                   : <span style={{ fontSize: 11, color: 'var(--accent2)' }}>⚠ {tr("ยังไม่ตีกรอบบนผังรวม — วาดที่ /factory-map (ชื่อ")} "{z.name}")</span>}
                 <div style={{ flex: 1 }} />
-                {canManage && <button onClick={() => setEdit(z)} style={btnMini}>{tr('✏️ แก้ไข')}</button>}
+                {canManage && <button onClick={() => setEdit(z)} style={btnMini}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไข')}</>}</button>}
               </div>
             </div>
           );
@@ -297,7 +298,7 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
     <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       {/* ⚠️ ห้ามเติม onClick={onClose} ที่ backdrop — ฟอร์มมีข้อมูลค้าง เผลอแตะแล้วหาย (UI-CONVENTIONS §5) */}
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 18, display: 'grid', gap: 10, alignContent: 'start' }}>
-        <b style={{ fontSize: 15 }}>{zone ? `✏️ ${tr("แก้โซน")}: ${zone.name}` : tr("➕ เพิ่มโซนจัดเก็บ")}</b>
+        <b style={{ fontSize: 15 }}>{zone ? `${tr("แก้โซน")}: ${zone.name}` : <><Icon glyph="➕" size="1em" /> {tr("เพิ่มโซนจัดเก็บ")}</>}</b>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <label style={lbl}>{tr("ชื่อโซน (= ชื่อกรอบบนผังรวม")})
             <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น FG OUT LANE 1')} />
@@ -350,7 +351,7 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={btnSec} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button onClick={save} style={btnPri} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button>
+          <button onClick={save} style={btnPri} disabled={busy}>{busy ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
         </div>
       </div>
     </div>

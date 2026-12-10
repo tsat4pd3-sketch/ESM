@@ -34,6 +34,7 @@ import { DeleteButton } from './IconButton';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const inputSt = {
   width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)',
   background: 'var(--bg2)', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-body)',
@@ -176,7 +177,7 @@ export default function StorageLocPanel() {
     /* 🔴 13/10: trigger ฝั่ง DB เติม SLoc ได้แค่ "ตอน insert" ⇒ แถวที่เขียนก่อนวันลงทะเบียนค้างว่างต่อไป
        (เคยค้าง 602 แถวที่ไลน์ปั๊ม ตั้งแต่ลงทะเบียน 4 รหัสจนถึงรอบ backfill ถัดไป) ⇒ ผูกไลน์เสร็จต้องชวนกด ♻️ เลย
        ไม่แปะให้เองเพราะปุ่มนั้นเขียนทีเดียวทั้งทะเบียน (ต้องให้คนเห็นพรีวิว+ยืนยันก่อน) */
-    if (storedNames.length && untagged > 0) toast.info(`${tr("ยังมีรายการเก่า")} ${untagged.toLocaleString()} ${tr("แถวไม่มีมุม SAP — กด ♻️ แปะรหัสย้อนหลัง")}`);
+    if (storedNames.length && untagged > 0) toast.info(`${tr("ยังมีรายการเก่า")} ${untagged.toLocaleString()} ${tr("แถวไม่มีมุม SAP — กด แปะรหัสย้อนหลัง")}`);
     setEdit(null); load();
     return true;
   };
@@ -197,7 +198,7 @@ export default function StorageLocPanel() {
   const backfill = async () => {
     const active = rows.filter(r => r.is_active !== false);
     const plan = active.map(r => ({ code: slocLabel(r.code), names: coverOf(r) })).filter(p => p.names.length);
-    if (!plan.length) { toast.error(tr("ยังไม่มีรหัสคลังที่ผูกไลน์ไว้ — ผูกก่อน (กด ✏️ ที่รหัส)")); return; }
+    if (!plan.length) { toast.error(tr("ยังไม่มีรหัสคลังที่ผูกไลน์ไว้ — ผูกก่อน (กด ที่รหัส)")); return; }
     const preview = plan.map(p => `${p.code} ← ${p.names.length} ${tr("ไลน์")}`).join('\n');
     if (!await askConfirm(`${tr("แปะรหัสคลังให้รายการเก่าที่ยังไม่มีมุม")} SAP (${untagged ?? '?'} ${tr("แถว")})\n\n${preview}\n\n${tr("เฉพาะแถวที่ยังว่าง — ไม่ทับที่แปะแล้ว · ดำเนินการ")}?`)) return;
     setBusy(true);
@@ -236,14 +237,14 @@ export default function StorageLocPanel() {
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('พื้นที่ SAP · ทะเบียนรหัสคลัง (Storage Location)')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.5 }}>
             {tr("รหัสบัญชีคลังแบบ SAP ที่อ้างในทุกบรรทัดของ")} BOM · {SLOC_FORMAT_HINT}
-            <br />🔗 <b>{tr('ผูกไลน์แม่ครั้งเดียว ไลน์ลูกตกทอด')}</b> (P411 = {tr("ทั้ง Apron Assy) — ระบบแปะรหัสคลังให้ใบขอเติม / ledger / จุดส่ง เองตอนเขียน · ของยังนับที่ไลน์ย่อยที่สุดเหมือนเดิม (มุม SAP กับมุมไลน์คือรายการเดียวกัน) · คนละเรื่องกับ “โซนคลัง (ผัง)” ด้านล่าง")}
+            <br /><Icon glyph="🔗" size="1em" /> <b>{tr('ผูกไลน์แม่ครั้งเดียว ไลน์ลูกตกทอด')}</b> (P411 = {tr("ทั้ง Apron Assy) — ระบบแปะรหัสคลังให้ใบขอเติม / ledger / จุดส่ง เองตอนเขียน · ของยังนับที่ไลน์ย่อยที่สุดเหมือนเดิม (มุม SAP กับมุมไลน์คือรายการเดียวกัน) · คนละเรื่องกับ “โซนคลัง (ผัง)” ด้านล่าง")}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {canManage && !missing && !noLineMap && untagged > 0 && (
             <button onClick={backfill} disabled={busy} title={untaggedTip}
               style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid rgba(245,158,11,0.5)', cursor: busy ? 'wait' : 'pointer', background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontSize: 12.5, fontWeight: 800, fontFamily: 'var(--font-body)' }}>
-              {busy ? '…' : `🏷️ ${tr("แปะรหัสคลังย้อนหลัง")} (${untagged.toLocaleString()} ${tr("แถว")})`}
+              {busy ? '…' : `${tr("แปะรหัสคลังย้อนหลัง")} (${untagged.toLocaleString()} ${tr("แถว")})`}
             </button>
           )}
           {canManage && !missing && (
@@ -322,7 +323,7 @@ export default function StorageLocPanel() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{r.name}</div>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>
-                    {meta.icon} {tr(meta.label)}
+                    <Icon glyph={meta.icon} size="1em" /> {tr(meta.label)}
                     {!r.kind && <span style={{ color: '#f59e0b' }}> {tr('· ⚠ ยังไม่ระบุชนิด')}</span>}
                     {r.note && <span> · {r.note}</span>}
                     {!r.is_active && <span style={{ color: '#f59e0b' }}> {tr('· ปิดใช้งาน')}</span>}
@@ -341,7 +342,7 @@ export default function StorageLocPanel() {
                 {inUse && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', flexShrink: 0 }}>{tr('มีคนใช้อยู่')}</span>}
                 {canManage && (
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    <button className="tbtn" onClick={() => setEdit({ ...r, line_names: own })} style={{ padding: '4px 8px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12 }}>✏️</button>
+                    <button className="tbtn" onClick={() => setEdit({ ...r, line_names: own })} style={{ padding: '4px 8px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
                     {/* ลบได้เฉพาะตอน "นับการใช้งานได้ และไม่มีใครใช้" — นอกนั้นปิดไว้ (fail-closed)
                         ปุ่มยังอยู่ (ไม่ซ่อน) + title บอกเหตุผล ไม่งั้นดูเหมือนฟีเจอร์หาย */}
                     <DeleteButton onClick={() => remove(r)} disabled={countFailed || inUse}
@@ -385,7 +386,7 @@ function LocForm({ init, isNew, onSave, onClose, rows, lines, noLineMap, role, l
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(480px,100%)', maxHeight: '92vh', overflowY: 'auto' }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 14 }}>
-          {isNew ? tr("➕ เพิ่มรหัสคลัง") : `✏️ ${tr("แก้ไข")} ${init.code}`}
+          {isNew ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มรหัสคลัง")}</> : `${tr("แก้ไข")} ${init.code}`}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
@@ -459,7 +460,7 @@ function LocForm({ init, isNew, onSave, onClose, rows, lines, noLineMap, role, l
           <button onClick={onClose} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
           <button onClick={submit} disabled={busy || badFormat}
             style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: busy || badFormat ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: busy || badFormat ? 0.5 : 1 }}>
-            {busy ? '...' : tr('💾 บันทึก')}
+            {busy ? '...' : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
           </button>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ═══ RemoteReceiver — โหมด "จอตาม" (รับรีโมทจากมือถือ) ═══════════════════════
    ฝังที่ระดับ App → ใช้ได้ทุกหน้า ไม่ใช่แค่โหมดประชุม
    จับคู่ด้วยรหัส 6 หลักผ่าน Supabase Realtime broadcast (channel: esm-remote-<code>)
@@ -111,7 +112,7 @@ export default function RemoteReceiver({ code, onStop }) {
         background: 'var(--bg2-surf)', border: `1px solid ${connected ? 'var(--accent)' : 'var(--border2)'}`,
         borderRadius: 'var(--r-lg)', padding: '8px 14px', boxShadow: 'var(--shadow-float)',
       }}>
-        <span style={{ fontSize: 13 }}>📺</span>
+        <span style={{ fontSize: 13 }}><Icon glyph="📺" size="1em" /></span>
         <div>
           <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
             {tr("รับรีโมทอยู่")} {connected ? tr("· 🟢 เชื่อมต่อแล้ว") : tr("· รอมือถือใส่รหัส")}

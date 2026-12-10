@@ -25,8 +25,8 @@ import { linearFlow } from './stepFlow.js';
 
 /** สถานะใบขอซื้อ — สีตาม Andon (เหลือง = รอ · ฟ้า = กำลังมา · เขียว = จบ · เทา = ยกเลิก) */
 export const PR_STATUS_META = {
-  requested: { label: '📝 ขอซื้อแล้ว (รอสั่ง)', short: 'รอสั่ง', color: '#f59e0b' },
-  ordered:   { label: '🚚 สั่งแล้ว (รอของเข้า)', short: 'รอของ', color: '#0ea5e9' },
+  requested: { label: 'ขอซื้อแล้ว (รอสั่ง)', short: 'รอสั่ง', color: '#f59e0b' },
+  ordered:   { label: 'สั่งแล้ว (รอของเข้า)', short: 'รอของ', color: '#0ea5e9' },
   received:  { label: '✅ รับของแล้ว',          short: 'รับแล้ว', color: '#22c55e' },
   cancelled: { label: '✖ ยกเลิก',              short: 'ยกเลิก', color: '#94a3b8' },
 };
@@ -35,7 +35,7 @@ export const prStatusMeta = (s) => PR_STATUS_META[s] || { label: s || '—', sho
 export const isPrOpen = (pr) => PR_OPEN_STATUSES.includes(pr?.status);
 
 /** ที่มาของใบขอซื้อ */
-export const PR_SOURCE_LABEL = { mo: '🔧 จากใบ MO', spare_min: '🔩 อะไหล่ต่ำกว่า Min', manual: '✍️ เปิดเอง' };
+export const PR_SOURCE_LABEL = { mo: 'จากใบ MO', spare_min: 'อะไหล่ต่ำกว่า Min', manual: 'เปิดเอง' };
 
 /** เส้นทางงานซ่อม (`mtn_orders.repair_path`) — null = ยังไม่ระบุ (ใบเก่า · ไม่เดาให้) */
 /* 🔴🔴 4 เส้นทาง — แกนที่ชี้ขาดคือ **"ซ่อมได้ / ซ่อมไม่ได้"** ไม่ใช่ "ต้องเปิด PR ไหม" (02/11 · ทีม MTN)
@@ -47,9 +47,9 @@ export const PR_SOURCE_LABEL = { mo: '🔧 จากใบ MO', spare_min: '🔩
      (`vendor_sent_at`→`vendor_back_at` · union ใน `mttrHoldMin`) ติดซ้ำ = หักซ้อนกันโดยเปล่าประโยชน์
    ⚠️ `key` ห้ามเปลี่ยน (เก็บเป็น text ใน `mtn_orders.repair_path` · ใบเก่าอ้างอยู่) — ป้ายเปลี่ยนได้ */
 export const REPAIR_PATHS = [
-  { key: 'inhouse',    label: '🔧 ซ่อมเองได้ — จบงานเลย',                      needsPr: false, outsource: false, holdsMttr: false },
-  { key: 'inhouse_pr', label: '🛒 ซ่อมได้ — ตัดอะไหล่ใช้ แล้วเปิด PR ซื้อมาเติม', needsPr: true,  outsource: false, holdsMttr: false },
-  { key: 'outsource',  label: '📤 ซ่อมได้ — ส่งอุปกรณ์ซ่อมภายนอก (+PR ค่าซ่อม)', needsPr: true,  outsource: true,  holdsMttr: false },
+  { key: 'inhouse',    label: 'ซ่อมเองได้ — จบงานเลย',                      needsPr: false, outsource: false, holdsMttr: false },
+  { key: 'inhouse_pr', label: 'ซ่อมได้ — ตัดอะไหล่ใช้ แล้วเปิด PR ซื้อมาเติม', needsPr: true,  outsource: false, holdsMttr: false },
+  { key: 'outsource',  label: 'ซ่อมได้ — ส่งอุปกรณ์ซ่อมภายนอก (+PR ค่าซ่อม)', needsPr: true,  outsource: true,  holdsMttr: false },
   { key: 'blocked',    label: '⏳ ซ่อมไม่ได้ — รออะไหล่ / รอจ้าง Vendor',        needsPr: true,  outsource: false, holdsMttr: true  },
 ];
 export const repairPathMeta = (k) => REPAIR_PATHS.find(p => p.key === k) || null;
@@ -58,8 +58,8 @@ export const holdsMttrPath = (k) => !!repairPathMeta(k)?.holdsMttr;
 
 /** หมวด GL — คีย์คงที่ 2 ตัวที่ระบบรู้จัก · หมวดอื่นที่ทะเบียนเพิ่มเองยังใช้ได้ (ข้อความอิสระ) */
 export const GL_CATEGORIES = [
-  { key: 'service',    label: '🧑‍🔧 งานบริการ (จ้างภายนอก)' },
-  { key: 'spare_part', label: '🔩 อะไหล่โรงงาน' },
+  { key: 'service',    label: 'งานบริการ (จ้างภายนอก)' },
+  { key: 'spare_part', label: 'อะไหล่โรงงาน' },
 ];
 export const glCategoryLabel = (k) => GL_CATEGORIES.find(c => c.key === k)?.label || k || '—';
 
@@ -229,9 +229,9 @@ export function prQueueStateOf(order, prs = []) {
       🔑 เลข PR มาทันที = เหตุผลที่ขั้นนี้ต้องจบที่ **เลข PO** ไม่ใช่เลข PR (04/11) ไม่งั้นขั้นนี้ว่างตลอด
    ③ ป้ายเดิม "PR รอสั่ง/รอของ" = ยัด 2 ขั้นรวมกัน ⇒ แก้เป็น "สั่งแล้ว" ให้ตรงกับเงื่อนไขจริง (04/11) */
 export const PR_QUEUE_META = {
-  need:  { label: '🛒 รอเปิด PR', color: '#ef4444' },
-  no_no: { label: '📝 เปิด PR (กรอกเลข PR → รอสั่ง)', color: '#f59e0b' },
-  open:  { label: '🚚 สั่งแล้ว (มี PO) · รอของเข้า', color: '#0ea5e9' },
+  need:  { label: 'รอเปิด PR', color: '#ef4444' },
+  no_no: { label: 'เปิด PR (กรอกเลข PR → รอสั่ง)', color: '#f59e0b' },
+  open:  { label: 'สั่งแล้ว (มี PO) · รอของเข้า', color: '#0ea5e9' },
 };
 
 /* ── เลข PR บนใบ MO (ใบพิมพ์ FM-MTN-006) ─────────────────────────────────────────── */

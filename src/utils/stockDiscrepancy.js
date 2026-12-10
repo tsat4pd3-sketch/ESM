@@ -10,18 +10,18 @@ import { linearFlow } from './stepFlow.js';
 
 export const SUSPENSE_LOC = 'ผลต่างรอเคลียร์';
 export const RETURN_LOC = 'STORE';
-export const SIDE_LABEL = { store: '🏬 สโตร์', line: '🏭 ผลิต' };
-export const OUTCOME_LABEL = { returned: '↩️ คืน STORE', written_off: '🗑️ ตัดหาย' };
+export const SIDE_LABEL = { store: 'สโตร์', line: 'ผลิต' };
+export const OUTCOME_LABEL = { returned: 'คืน STORE', written_off: 'ตัดหาย' };
 /* 🧾 20/11 — เคส "สโตร์ยืนยันว่าไม่ได้จ่าย" (คิวไลน์ใช้ของแต่ยังไม่ลงจ่าย · RPC `line_issue_gap_reject` DR)
    ทิศกลับกับเคสรับไม่ครบ: คลังพัก **ติดลบ** = "ไลน์ใช้ไปแล้วแต่ไม่รู้ว่าของมาจากไหน"
    · returned = สุดท้ายพบว่าสโตร์จ่ายจริง → STORE − / คลังพัก + · written_off = ปรับยอดทิ้ง → คลังพัก + (adjust) */
 export const GAP_SOURCE = 'line_issue_gap';
-const GAP_OUTCOME_LABEL = { returned: '🏬 สโตร์จ่ายจริง (หัก STORE)', written_off: '🗑️ ปรับยอดทิ้ง' };
+const GAP_OUTCOME_LABEL = { returned: 'สโตร์จ่ายจริง (หัก STORE)', written_off: 'ปรับยอดทิ้ง' };
 /** ป้ายผลเคลียร์ตามชนิดเคส — ห้ามใช้ OUTCOME_LABEL ตรงๆ กับเคส line_issue_gap (ความหมายกลับทิศ) */
 export function outcomeLabel(outcome, d) {
   return (d?.source === GAP_SOURCE ? GAP_OUTCOME_LABEL : OUTCOME_LABEL)[outcome] || '';
 }
-export const STATUS_LABEL = { open: '⏳ รอเคลียร์', proposed: '🤝 รออีกฝ่ายยืนยัน', returned: '↩️ คืน STORE แล้ว', written_off: '🗑️ ตัดหายแล้ว' };
+export const STATUS_LABEL = { open: '⏳ รอเคลียร์', proposed: 'รออีกฝ่ายยืนยัน', returned: 'คืน STORE แล้ว', written_off: 'ตัดหายแล้ว' };
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 

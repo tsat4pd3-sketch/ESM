@@ -16,6 +16,7 @@ import { checkWrite } from '../utils/dbWrite';
 import { confirmSign } from '../utils/signConfirm';
 import { wfPeriodRange, roundKey, roundState, PERIOD_LABEL, signoffRows } from '../utils/wfBound';
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 
 const ACTIVE = ['in_progress', 'returned', 'approved'];
 const fmtD = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '');
@@ -122,7 +123,7 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
   return (
     <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 10 }}>
       <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>
-        ✍️ {tr('การเซ็นของรอบนี้')} <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)' }}>{tr('(e-Workflow · ตั้งความถี่/ผู้เซ็นที่หน้าออกแบบใบงาน)')}</span>
+        <Icon glyph="✍️" size="1em" /> {tr('การเซ็นของรอบนี้')} <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)' }}>{tr('(e-Workflow · ตั้งความถี่/ผู้เซ็นที่หน้าออกแบบใบงาน)')}</span>
       </div>
       {err && <div style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {tr('อ่านสถานะการเซ็นไม่สำเร็จ')}: {err}</div>}
       {rows == null && !err && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>}
@@ -141,7 +142,7 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
           <div key={r.def.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '6px 0', borderTop: '1px dashed var(--border)', fontSize: 12.5 }}>
             <b style={{ minWidth: 200 }}>{r.def.name}</b>
             <span style={{ color: 'var(--muted)' }}>{tr(PERIOD_LABEL[r.b.period]?.split(' ')[0] || '')} · {range}</span>
-            <span style={{ color: meta.color, fontWeight: 700 }}>{meta.icon} {tr(meta.text)}</span>
+            <span style={{ color: meta.color, fontWeight: 700 }}><Icon glyph={meta.icon} size="1em" /> {tr(meta.text)}</span>
             {st === 'signed' && signed && <span style={{ color: 'var(--muted)' }}>{tr('โดย')} {signed.actor_name} · {new Date(signed.acted_at).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>}
             {st === 'waiting' && <span style={{ color: 'var(--muted)' }}>{step?.label} · {tr('ผู้มีสิทธิ์')} {openN} {tr('คน')}</span>}
             {st === 'blocked' && <span style={{ color: 'var(--red)' }}>{r.inst.blocked_reason}</span>}

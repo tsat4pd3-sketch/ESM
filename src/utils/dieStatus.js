@@ -82,7 +82,7 @@ export function dieMarkerState(die, moMap) {
   if (mos.length) {
     return {
       color: '#ef4444', blink: mos.some(o => o.status === 'pending'),
-      label: mos.some(o => o.status === 'pending') ? '📣 ใบซ่อมรอรับงาน' : '🔧 มีใบซ่อมค้าง',
+      label: mos.some(o => o.status === 'pending') ? 'ใบซ่อมรอรับงาน' : 'มีใบซ่อมค้าง',
       mos,
     };
   }

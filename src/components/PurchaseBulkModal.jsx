@@ -4,6 +4,7 @@ import { toast } from './Toast';
 import { allocatePurchaseCount, buildReceiptRows, RECEIPT_LINE } from '../utils/stockReceipt';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ═══ 🛒 สั่งซื้อ/รับเข้า "รวมยอดทั้งพาร์ท" — คิวจัดซื้อ ═══════════════════════════
    ที่มา: `fn_explode_child_demand` ออกใบ **1 ใบต่อ 1 ล็อต** (เพดาน 50 ใบ/การปิดออเดอร์)
    ⇒ คิวจริง 2,211 ใบ = แค่ ~25 พาร์ท · ตัวอย่าง 30045438 = **384 ใบ** ของพาร์ทเดียว
@@ -246,7 +247,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
         toast.error(`${tr("เลื่อนได้")} ${done.length} ${tr("จาก")} ${picked.length} ${tr("ใบ — ที่เหลือถูกคนอื่นเลื่อน/ยกเลิกไปแล้ว")}`);
       } else {
         toast.success(next === 'ordered'
-          ? `🛒 ${tr("บันทึกสั่งซื้อ")} ${mat} · ${done.length} ${tr("ใบ รวม")} ${fmt(done.reduce((s, r) => s + (Number(r.qty) || 0), 0))} ${tr("ชิ้น")}`
+          ? `${tr("บันทึกสั่งซื้อ")} ${mat} · ${done.length} ${tr("ใบ รวม")} ${fmt(done.reduce((s, r) => s + (Number(r.qty) || 0), 0))} ${tr("ชิ้น")}`
           : `✅ ${tr("รับเข้า")} ${RECEIPT_LINE} · ${mat} · ${posted} ${tr("ใบ รวม")} ${fmt(done.reduce((s, r) => s + (Number(r.qty) || 0), 0))} ${tr("ชิ้น — ไลน์เบิกจากคลังอีกที")}`);
       }
       await onDone?.();
@@ -267,7 +268,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
         width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', padding: 18 }}>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{countMode ? `✏️ ${tr('ยอดไม่ตรง — รับเข้าตามที่นับได้จริง')}` : <>{nextLabel} {tr('— รวมยอดทั้งพาร์ท')}</>}</span>
+          <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{countMode ? `${tr('ยอดไม่ตรง — รับเข้าตามที่นับได้จริง')}` : <>{nextLabel} {tr('— รวมยอดทั้งพาร์ท')}</>}</span>
           <button onClick={onClose} disabled={busy}
             style={{ marginLeft: 'auto', fontSize: 12, padding: '4px 10px', borderRadius: 'var(--r-md)', cursor: busy ? 'not-allowed' : 'pointer',
               background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', fontFamily: 'var(--font-body)' }}>✕</button>
@@ -357,7 +358,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
           {noDest && next === 'received' && (
             <div style={{ ...box, borderColor: 'rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.07)',
               fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>
-              ⚠️ <b style={{ color: 'var(--amber)' }}>{fmt(noDest.slips)} {tr('ใบ ไม่ได้ระบุปลายทางสโตร์')}</b> — {tr("ใบจะถูกเลื่อนเป็นรับเข้า แต่")} <b>{tr('สต็อกส่วนนั้น (')}{fmt(noDest.qty)} {tr("ชิ้น) จะไม่ถูกเติม")}</b> {tr("ต้องไปบันทึกรับเข้าเองที่")} 📦 Line Stock
+              ⚠️ <b style={{ color: 'var(--amber)' }}>{fmt(noDest.slips)} {tr('ใบ ไม่ได้ระบุปลายทางสโตร์')}</b> — {tr("ใบจะถูกเลื่อนเป็นรับเข้า แต่")} <b>{tr('สต็อกส่วนนั้น (')}{fmt(noDest.qty)} {tr("ชิ้น) จะไม่ถูกเติม")}</b> {tr("ต้องไปบันทึกรับเข้าเองที่")} <Icon glyph="📦" size="1em" /> Line Stock
             </div>
           )}
 

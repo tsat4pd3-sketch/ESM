@@ -45,6 +45,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import { askConfirm } from '../utils/askConfirm';
 import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 import { localDateStr as todayStr, addDaysStr as addDays } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 /* ── เฟส PDCA ของขั้นงาน (คำสั่ง user 2026-08-19: แผนงานต้องเห็นชัดว่าขั้นไหนคือ P-D-C-A) ──
    เก็บเป็นคอลัมน์ `improvement_milestones.phase` (migration 20260819_improvement_milestone_phase_dr)
@@ -558,7 +559,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
     const rate = cc ? rateFor(ccRates, cc, imp.start_date) : null;
     const missing = [];
     if (!cc) missing.push(tr("ไลน์ยังไม่ตั้ง cost center — กรอกที่หน้าจัดการไลน์ (ไลน์แม่ ตกทอดถึงลูก)"));
-    else if (!rate) missing.push(`${tr("ยังไม่ตั้ง activity rate ของ")} cost center ${cc} — ${tr("ตั้งที่ผังองค์กร → แผง")} 💰 Activity Rate`);
+    else if (!rate) missing.push(`${tr("ยังไม่ตั้ง activity rate ของ")} cost center ${cc} — ${tr("ตั้งที่ผังองค์กร → แผง")} Activity Rate`);
     /* ไม่มี rate ที่มีผลก่อนวันเริ่มโปรเจค → rateFor ถอยไปใช้ rate เก่าสุดที่มี — ต้องบอกว่าเป็น rate ของวันไหน (QC 05/10) */
     else if (rateIsFallback(rate, imp.start_date)) missing.push(`${tr("ไม่มี activity rate ของ")} ${cc} ${tr("ที่มีผลก่อนวันเริ่ม")} ${imp.start_date} — ${tr("ใช้ rate ที่เริ่ม")} ${rate.effective_from} ${tr("แทน (เงินอาจคลาดจากจริง")})`);
     // ไม่มีกะปิดแล้วก่อนวันเริ่ม = ไม่มีฐานเทียบ — เดิม beforePerDay=0 ทำให้ขึ้น
@@ -606,7 +607,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
         }
       });
       if (!defectParts.length) computable = false;
-      if (defectNoCost.size) missing.push(`${tr("พาร์ทยังไม่ตั้งต้นทุน/ชิ้น")} (${[...defectNoCost].join(', ')}) — ${tr("กรอก standard/material cost ที่")} Product Master → 🗂 Material Master`);
+      if (defectNoCost.size) missing.push(`${tr("พาร์ทยังไม่ตั้งต้นทุน/ชิ้น")} (${[...defectNoCost].join(', ')}) — ${tr("กรอก standard/material cost ที่")} Product Master → Material Master`);
     }
 
     // ค่าซ่อมจริงเข้ายอดรวมเฉพาะเมื่อ toggle 'repair' เปิด (อาจทับซ้อนกับ IDP ของ SAP — ให้ผู้ใช้เลือกตามนโยบายบัญชี)
@@ -830,7 +831,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
           ],
         });
       }
-      toast.success(modal.id ? tr("บันทึกการแก้ไขแล้ว") : tr("สร้างโปรเจคปรับปรุงแล้ว — วางแผนขั้นงานใน 🗓 แผนงาน ได้เลย"));
+      toast.success(modal.id ? tr("บันทึกการแก้ไขแล้ว") : tr("สร้างโปรเจคปรับปรุงแล้ว — วางแผนขั้นงานใน แผนงาน ได้เลย"));
       setModal(null);
       setResults(prev => { const p = { ...prev }; delete p[row.id]; return p; }); // คำนวณผลใหม่
       setGanttOpen(prev => ({ ...prev, [row.id]: !modal.id ? true : prev[row.id] }));
@@ -855,7 +856,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
       .update({ status, result_note, updated_at: new Date().toISOString() }).eq('id', imp.id);
     if (error) { toast.error(error.message); return; }
     setItems(prev => prev.map(i => (i.id === imp.id ? { ...i, status, result_note } : i)));
-    toast.success(status === 'done' ? tr("ปิดโปรเจค — สำเร็จ 🎉") : status === 'cancelled' ? tr("ยกเลิกโปรเจคแล้ว") : tr("กลับมาติดตามผลต่อ"));
+    toast.success(status === 'done' ? tr("ปิดโปรเจค — สำเร็จ") : status === 'cancelled' ? tr("ยกเลิกโปรเจคแล้ว") : tr("กลับมาติดตามผลต่อ"));
   };
 
   /* ── 📋 ใบ A3 Report (PDCA / DMAIC) ────────────────────────────────────────
@@ -1044,7 +1045,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
             {/* เป้าหมายของโปรเจคที่ยังไม่ลงมือ — แยกบรรทัดให้ขาด ห้ามเอาไปปนกับยอดประหยัดจริง */}
             {planCnt > 0 && (
               <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 5, lineHeight: 1.6 }}>
-                🎯 <b>{tr('เป้าหมายที่ตั้งไว้')}</b> {tr('(ยังไม่ลงมือแก้ ·')} <b>{tr('ไม่นับรวมข้างบน')}</b>):{' '}
+                <Icon glyph="🎯" size="1em" /> <b>{tr('เป้าหมายที่ตั้งไว้')}</b> {tr('(ยังไม่ลงมือแก้ ·')} <b>{tr('ไม่นับรวมข้างบน')}</b>):{' '}
                 {planTarget > 0 ? <b style={{ color: 'var(--amber)' }}>~{fmtBaht(planTarget)}{tr('/เดือน')}</b> : <span style={{ color: 'var(--muted)' }}>{tr('ยังตีเป็นเงินไม่ได้')}</span>}
                 {' '}{tr('จาก')} {planCnt} {tr("โปรเจค")}
                 {planNoTarget > 0 && <span style={{ color: 'var(--amber)' }}> · ⚠ {planNoTarget} {tr('โปรเจคยังไม่ได้ตั้งเป้า (แก้ไขโปรเจคแล้วกรอกช่อง “เป้าหมาย”)')}</span>}
@@ -1066,7 +1067,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
 
       {visibleItems.length === 0 ? (
         <div style={{ textAlign: 'center', padding: 48, color: 'var(--muted)', fontSize: 13 }}>
-          {tr("ยังไม่มีโปรเจคปรับปรุง")}{canManage ? tr(" — กด \"➕ เพิ่มโปรเจคปรับปรุง\" เลือกปัญหาจากพาเรโต้ได้เลย") : ''}
+          {tr("ยังไม่มีโปรเจคปรับปรุง")}{canManage ? tr(" — กด \"เพิ่มโปรเจคปรับปรุง\" เลือกปัญหาจากพาเรโต้ได้เลย") : ''}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(360px, 100%), 1fr))', gap: 14, marginTop: 14, alignItems: 'stretch' }}>
@@ -1086,7 +1087,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                 {/* title + status */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', lineHeight: 1.3, minWidth: 0 }}>
-                    {projNo.get(imp.id) && <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent)', letterSpacing: 0.3 }} title={tr('เลขโปรเจค ชื่อย่อหน่วยงาน-ปี-ลำดับ')}>🆔 {projNo.get(imp.id)}</div>}
+                    {projNo.get(imp.id) && <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent)', letterSpacing: 0.3 }} title={tr('เลขโปรเจค ชื่อย่อหน่วยงาน-ปี-ลำดับ')}><Icon glyph="🆔" size="1em" /> {projNo.get(imp.id)}</div>}
                     {imp.title}
                   </div>
                   <span style={{ fontSize: 11, fontWeight: 800, color: st.color, background: st.bg, border: `1px solid ${tint(st.color, 'line')}`, borderRadius: 'var(--r-md)', padding: '2px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}>{tr(st.label)}</span>
@@ -1142,8 +1143,8 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>
                       {started
-                        ? <>{tr('📈 ผลจากข้อมูลจริง')} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{tr('(เริ่มแก้')} {fmtDate(imp.start_date)} {tr('· เทียบ')} {imp.baseline_days} {tr("วัน")})</span></>
-                        : <>{tr('📊 ระดับปัจจุบัน (ก่อนแก้)')} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{tr('(ย้อนหลัง')} {imp.baseline_days} {tr("วัน")})</span></>}
+                        ? <>{<><Icon glyph="📈" size="1em" /> {tr('ผลจากข้อมูลจริง')}</>} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{tr('(เริ่มแก้')} {fmtDate(imp.start_date)} {tr('· เทียบ')} {imp.baseline_days} {tr("วัน")})</span></>
+                        : <>{<><Icon glyph="📊" size="1em" /> {tr('ระดับปัจจุบัน (ก่อนแก้)')}</>} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{tr('(ย้อนหลัง')} {imp.baseline_days} {tr("วัน")})</span></>}
                     </span>
                     {started && pct != null && ((r?.afterDays || 0) < MIN_AFTER_DAYS
                       /* หลังแก้ยังไม่ถึงเกณฑ์ — % จากตัวอย่างเล็กหลอกตา (1 วัน 0 นาที = ▼100%) ห้ามโชว์เหมือนยืนยันแล้ว */
@@ -1195,7 +1196,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                     <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--border)', fontSize: 11.5, lineHeight: 1.65 }}>
                       {Number(imp.target_value) > 0 ? (
                         <div style={{ color: 'var(--text2)' }}>
-                          🎯 <b style={{ color: 'var(--amber)' }}>{tr('เป้าหมาย:')}</b>{' '}
+                          <Icon glyph="🎯" size="1em" /> <b style={{ color: 'var(--amber)' }}>{tr('เป้าหมาย:')}</b>{' '}
                           {imp.target_mode === 'per_day'
                             ? <>{tr('ลดลง')} <b>{Number(imp.target_value).toLocaleString()} {r?.unit || ''}{tr('/วัน')}</b></>
                             : <>{tr('ลด')} <b>{Number(imp.target_value)}%</b></>}
@@ -1232,7 +1233,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                     <div style={{ marginTop: 8, padding: 10, borderRadius: 'var(--r-md)', background: good ? 'var(--green-dim)' : 'var(--bg3)', border: `1px solid ${good ? 'var(--green-line)' : tooEarly ? 'var(--amber-line)' : 'var(--border)'}` }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>
-                          {tooEarly ? tr("💰 มูลค่าปัญหานี้ (ก่อนแก้)") : '💰 Cost Saving'}{' '}
+                          {tooEarly ? <><Icon glyph="💰" size="1em" /> {tr("มูลค่าปัญหานี้ (ก่อนแก้)")}</> : <><Icon glyph="💰" size="1em" /> {'Cost Saving'}</>}{' '}
                           <span style={{ fontWeight: 600, color: 'var(--muted)' }}>({tooEarly ? tr("จาก baseline ที่วัดแล้ว") : tr("ประมาณการจากผลจริง")}{cs.cc ? ` · CC ${cs.cc}` : ''}{cs.rate?.effective_from ? ` · rate ${tr("เริ่ม")} ${cs.rate.effective_from}` : ''})</span>
                         </span>
                         {/* เลือกก้อน rate ที่นับเป็น saving — นโยบายบัญชีบางที่ไม่นับ DP (sunk cost) · มีผลทุกการ์ด */}
@@ -1373,7 +1374,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                                   {PHASES[m.phase]
                                     ? <span title={tr(PHASES[m.phase].label)} style={{ width: 14, height: 14, borderRadius: 'var(--r-xs)', flexShrink: 0, fontSize: 11, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${tint(PHASES[m.phase].c, 'dim')}`, border: `1px solid ${PHASES[m.phase].c}`, color: PHASES[m.phase].c }}>{PHASES[m.phase].s}</span>
                                     : <span title={tr('ยังไม่ระบุเฟส PDCA')} style={{ width: 14, flexShrink: 0, fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>–</span>}
-                                  <span title={`${m.title}${m.assignee ? ` · ${m.assignee}` : ''}${m.phase === 'check' ? tr("\n🤖 ขั้นนี้ระบบเทียบผลก่อน/หลังจากข้อมูลจริงให้อัตโนมัติ (แผงผลบนการ์ด)") : ''}`} style={{ fontSize: 11, fontWeight: 700, color: overdue ? 'var(--red)' : 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: m.status === 'done' ? 'line-through' : 'none', opacity: m.status === 'done' ? 0.65 : 1 }}>{m.phase === 'check' ? ' ' : ''}{m.title}</span>
+                                  <span title={`${m.title}${m.assignee ? ` · ${m.assignee}` : ''}${m.phase === 'check' ? tr("\nขั้นนี้ระบบเทียบผลก่อน/หลังจากข้อมูลจริงให้อัตโนมัติ (แผงผลบนการ์ด)") : ''}`} style={{ fontSize: 11, fontWeight: 700, color: overdue ? 'var(--red)' : 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: m.status === 'done' ? 'line-through' : 'none', opacity: m.status === 'done' ? 0.65 : 1 }}>{m.phase === 'check' ? ' ' : ''}{m.title}</span>
                                 </button>
                                 {/* แถบ gantt ตามแผน */}
                                 <div style={{ flex: 1, position: 'relative', height: 16, background: 'var(--bg)', borderRadius: 'var(--r-xs)', overflow: 'hidden' }}>
@@ -1461,7 +1462,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
 
       {/* ── modal สร้าง/แก้ไข (ฟอร์ม — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) ── */}
       {modal && (
-        <Modal title={modal.id ? tr('✏️ แก้ไขโปรเจคปรับปรุง') : tr('➕ เพิ่มโปรเจคปรับปรุง')} onClose={() => setModal(null)} width={1150} busy={saving}
+        <Modal title={modal.id ? tr('แก้ไขโปรเจคปรับปรุง') : tr('เพิ่มโปรเจคปรับปรุง')} onClose={() => setModal(null)} width={1150} busy={saving}
           footer={<>
             <button type="button" className="pg-btn sm" onClick={() => setModal(null)}>{tr('ยกเลิก')}</button>
             <button type="button" className="pg-btn sm primary" disabled={saving} onClick={handleSave} style={{ opacity: saving ? 0.6 : 1 }}>
@@ -1513,10 +1514,10 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                       /* ค่าที่ตั้งไว้แต่ไม่มีในทะเบียน ต้องยังแสดงได้ — ไม่งั้นช่องโชว์ "ทั้งไลน์" ทั้งที่ state กรองรายเครื่องอยู่ */
                       ...(modal.machine_no && !mcListed(modal.machine_no) ? [{ id: modal.machine_no, label: `⚠ ${modal.machine_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนเครื่องของไลน์นี้)") }] : []),
                       /* เครื่องที่ "เคยเกิดปัญหาที่เลือก" ขึ้นก่อน พร้อมตัวเลขจากพาเรโต้ */
-                      ...mcHit.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, badge: `${Math.round(mcOfHit(m).value).toLocaleString()} ${hitUnit} · ${mcOfHit(m).count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเกิดปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: m.machine_name || '' })),
+                      ...mcHit.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, badge: `${Math.round(mcOfHit(m).value).toLocaleString()} ${hitUnit} · ${mcOfHit(m).count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: `${tr("เคยเกิดปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: m.machine_name || '' })),
                       ...mcUnreg.map(h => ({ id: h.machine_no, label: h.machine_no, badge: `${Math.round(h.value).toLocaleString()} ${hitUnit} · ${h.count} ${tr("ครั้ง")}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนเครื่อง' })),
                       ...mcRest.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: mcHit.length ? tr("เครื่องอื่นในไลน์") : tr("เครื่องจักร/จุดงานในไลน์"), keywords: m.machine_name || '' })),
-                      ...mcDie.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: '🔨 แม่พิมพ์', keywords: m.machine_name || '' })),
+                      ...mcDie.map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` · ${m.machine_name}` : ''}`, group: 'แม่พิมพ์', keywords: m.machine_name || '' })),
                     ]}
                     onChange={({ id }) => setModal({ ...modal, machine_no: id })} />
                 </label>
@@ -1524,7 +1525,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                   <SearchSelect value={modal.mat_no || ''} placeholder={`${ALL.product} — ${tr("พิมพ์ค้นหา MAT / ชื่อ")}`} style={{ marginTop: 4 }}
                     options={[
                       ...(modal.mat_no && !prodAll.some(p => p.mat_no === modal.mat_no) && !prodUnreg.includes(modal.mat_no) ? [{ id: modal.mat_no, label: `⚠ ${modal.mat_no}`, sub: tr("ตามที่บันทึกไว้ (ไม่มีในทะเบียนสินค้าของไลน์นี้)") }] : []),
-                      ...prodHit.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, badge: `${Math.round(matOfHit(p).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: `⭐ ${tr("เคยเสียด้วยปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: p.name || '' })),
+                      ...prodHit.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, badge: `${Math.round(matOfHit(p).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: `${tr("เคยเสียด้วยปัญหานี้")} (${modalDaysLabel(modal)})`, keywords: p.name || '' })),
                       ...prodUnreg.map(mat => ({ id: mat, label: mat, badge: `${Math.round(hitMat.get(mat).value).toLocaleString()} ${hitUnit}`, badgeColor: 'var(--amber)', group: '⚠ มีในบันทึก แต่ไม่มีในทะเบียนสินค้าของไลน์นี้' })),
                       ...prodRest.map(p => ({ id: p.mat_no, label: `${p.mat_no} · ${p.name}`, group: prodHit.length ? tr("สินค้าอื่นในไลน์") : tr("สินค้าในไลน์"), keywords: p.name || '' })),
                     ]}
@@ -1642,7 +1643,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                       }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {i + 1}. {tn}{row.machine_no ? ` · ⚙️${row.machine_no}` : ''}{row.mat_no ? ` · 📦${row.mat_no}` : ''}
+                            {i + 1}. {tn}{row.machine_no ? ` ·${row.machine_no}` : ''}{row.mat_no ? ` ·${row.mat_no}` : ''}
                             {row.planned && <span style={{ marginLeft: 5, fontSize: 11, fontWeight: 700, color: 'var(--muted)', background: 'rgba(148,163,184,0.15)', borderRadius: 'var(--r-xs)', padding: '0 5px' }}>{tr('ในแผน')}</span>}
                           </span>
                           <span style={{ color: barColor, flexShrink: 0 }}>{modal.problem_source === 'mtn' ? `${row.value} ${tr("ใบ")} · ${row.mins} ${tr("นาที")}` : `${row.value.toFixed(0)} ${modal.problem_source === 'defect' ? tr('ชิ้น') : tr('นาที')} · ${row.count} ${tr("ครั้ง")}`}</span>
@@ -1818,7 +1819,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10 }}>
               {a3Modal.loadingPe ? tr("กำลังดึงคำขอแก้เอกสาร PE ของโปรเจคนี้…")
                 : a3Modal.peErr ? `⚠ ${tr("ดึงคำขอแก้เอกสาร PE ไม่ได้")} (${a3Modal.peErr}) — ${tr("ใบจะพิมพ์ได้แต่ช่องมาตรฐานจะไม่มีรายการ")} PE`
-                : `📐 ${tr("คำขอแก้เอกสาร PE ที่จะพิมพ์ลงใบ")}: ${a3Modal.peReqs.length} ${tr("รายการ")}`}
+                : `${tr("คำขอแก้เอกสาร PE ที่จะพิมพ์ลงใบ")}: ${a3Modal.peReqs.length} ${tr("รายการ")}`}
             </div>
 
           </Modal>

@@ -25,6 +25,7 @@ import { fmtDateTime } from '../utils/dateFormat';
 import { toast } from './Toast';
 import SearchInput from './SearchInput';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 const LIMIT = 1000;   // เพดานคิวรี (กฎเหล็กข้อ 5)
 const COLS = `id, session_id, machine_no, mat_no, description, started_at, ended_at, duration_min, carry_over, reported_by_name, ${DT_QA_COLS}, dr_downtime_types(name_th), production_sessions(line_name, shift, work_date)`;
@@ -135,7 +136,7 @@ export default function QaDtRelease() {
   const table = (list, kind) => (
     <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
       <div style={{ padding: '10px 12px', fontSize: 13, fontWeight: 800, color: KIND[kind].color }}>
-        {KIND[kind].icon} {tr(KIND[kind].label)} · {list.length.toLocaleString()} {tr('รายการ')}
+        <Icon glyph={KIND[kind].icon} size="1em" /> {tr(KIND[kind].label)} · {list.length.toLocaleString()} {tr('รายการ')}
       </div>
       {list.length === 0 ? (
         <div style={{ padding: '0 12px 12px', fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการ')}</div>
@@ -223,7 +224,7 @@ export default function QaDtRelease() {
           style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
           onClick={() => !saving && setTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ ...card, marginBottom: 0, width: 'min(460px, 100%)', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>{KIND[target.kind].icon} {tr(KIND[target.kind].btn)}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}><Icon glyph={KIND[target.kind].icon} size="1em" /> {tr(KIND[target.kind].btn)}</div>
             <div style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 10 }}>
               <div>{tr('ไลน์')}: <b>{target.row.production_sessions?.line_name || '—'}</b> · {target.row.dr_downtime_types?.name_th || '—'}</div>
               {target.row.machine_no && <div>{tr('เครื่องจักร')}: {target.row.machine_no}</div>}

@@ -22,6 +22,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import SupplierSelect from './SupplierSelect'; // ผู้รับจ้าง = ทะเบียน DR suppliers (จ้างนอก/บริการขึ้นก่อน) — 2026-09-08
 import useColumnHistory from '../utils/useColumnHistory'; // 📜 เลขเครื่องที่เคยบันทึกใน routing — ทะเบียน machines ไม่มีก็ยังเลือกซ้ำได้ (2026-09-07)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 const BLANK = {
   step_name: '', line_name: '', machine_no: '', process_type: '',
@@ -218,7 +219,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
             {canEdit && <div style={{ display: 'flex', gap: 8 }}>
               {!steps.length && sel.line_name && (
                 <button onClick={seedFromProduct} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>
-                  {tr('⚡ สร้างขั้นตั้งต้นจากไลน์')}
+                  {<><Icon glyph="⚡" size="1em" /> {tr('สร้างขั้นตั้งต้นจากไลน์')}</>}
                 </button>
               )}
               <button onClick={openNew} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('+ เพิ่มขั้น')}</button>
@@ -267,7 +268,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                             style={{ background: 'none', border: 'none', cursor: i === 0 ? 'default' : 'pointer', opacity: i === 0 ? 0.3 : 1, fontSize: 13 }}>▲</button>
                           <button onClick={() => move(i, 1)} disabled={i === steps.length - 1} title={tr('เลื่อนลง')}
                             style={{ background: 'none', border: 'none', cursor: i === steps.length - 1 ? 'default' : 'pointer', opacity: i === steps.length - 1 ? 0.3 : 1, fontSize: 13 }}>▼</button>
-                          <button onClick={() => openEdit(r)} title={tr('แก้ไข')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>✏️</button>
+                          <button onClick={() => openEdit(r)} title={tr('แก้ไข')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>
                           <DeleteButton onClick={() => remove(r)} title={tr('ลบ')} />
                         </>}
                       </td>

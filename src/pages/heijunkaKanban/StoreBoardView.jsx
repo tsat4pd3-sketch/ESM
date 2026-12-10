@@ -7,6 +7,7 @@ import { storeBtn } from '../../utils/storeUi';
 import MatLabel from '../../components/MatLabel';
 import { tr } from '../../utils/i18n';
 import { LineBoardLink, OnDemandLineBlock } from './shared';
+import Icon from '../../components/Icon';
 
 export function StoreBoardView({ rounds, deliveries, view, kanbanStd, onConfirm, confirming, onReceive, fmt, lineMap, workDate, nowMs, canOperate, wipRequests, onGoChart, onGoQueue }) {
   const [expanded, setExpanded] = useState(null);
@@ -77,7 +78,7 @@ export function StoreBoardView({ rounds, deliveries, view, kanbanStd, onConfirm,
                     <div style={{ height: 4, background: status.top }} />
                     <div style={{ padding: '10px 14px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{r.shift === 'night' ? '🌙' : '☀️'} {tr('รอบ')} {r.round_no}</span>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>} {tr('รอบ')} {r.round_no}</span>
                         <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 'var(--r-md)', background: 'rgba(0,0,0,0.15)', color: status.color }}>{tr(status.label)}</span>
                       </div>
                       <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>
@@ -88,7 +89,7 @@ export function StoreBoardView({ rounds, deliveries, view, kanbanStd, onConfirm,
                         {r.points_count || 1} {tr('จุด ×')} {r.time_per_point_min || 10} {tr('น. · เสร็จ ~')}{finishTime}
                       </div>
                       <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(128,128,128,0.15)', fontSize: 12 }}>
-                        {alloc.parts.length} {tr('พาร์ท · 🎴')} <span style={{ fontWeight: 900, color: 'var(--amber)' }}>{alloc.totalKanban}</span> {tr('การ์ด')} <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('(รอบนี้)')}</span>
+                        {alloc.parts.length} {tr('พาร์ท ·')} <span style={{ fontWeight: 900, color: 'var(--amber)' }}>{alloc.totalKanban}</span> {tr('การ์ด')} <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('(รอบนี้)')}</span>
                       </div>
                       {confirmedBy && (
                         <div style={{ fontSize: 11, color: 'var(--green)', marginTop: 4 }}>✓ {confirmedBy}</div>

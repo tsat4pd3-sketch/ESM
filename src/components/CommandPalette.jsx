@@ -5,6 +5,7 @@ import { canAccessPage } from '../utils/permissions';
 import { topPaths } from '../utils/navRecent';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ══ ⌘K / Ctrl+K — ค้นหาเมนู 51 รายการใน 2 วินาที ═══════════════════════════════════════
    เมนูมี 8 หมวด 51 รายการ ของใหม่หายาก ต้องจำว่าอยู่หมวดไหน (ดู NAVIGATION-REVIEW §2.5)
    → พิมพ์คำเดียวแล้วเจอ ไม่ต้องไล่กางทีละหมวด
@@ -106,7 +107,7 @@ export default function CommandPalette({ open, onClose, role }) {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 16, flexShrink: 0 }}>🔎</span>
+          <span style={{ fontSize: 16, flexShrink: 0 }}><Icon glyph="🔎" size="1em" /></span>
           <input
             ref={inputRef} value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey}
             placeholder={tr('ค้นหาเมนู… (พิมพ์ชื่อหน้า/หมวด เช่น ซ่อม, oee, สต๊อก)')}
@@ -138,9 +139,9 @@ export default function CommandPalette({ open, onClose, role }) {
                   color: 'var(--text)', fontFamily: 'var(--font-body)',
                 }}
               >
-                <span style={{ fontSize: 17, flexShrink: 0 }}>{item.icon}</span>
+                <span style={{ fontSize: 17, flexShrink: 0 }}><Icon glyph={item.icon} size="1em" /></span>
                 <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 14, fontWeight: 700 }}>{tr(item.label)}</span>
-                {item.recent && <span style={{ fontSize: 11, color: 'var(--accent)', flexShrink: 0 }}>{tr('⭐ ใช้บ่อย')}</span>}
+                {item.recent && <span style={{ fontSize: 11, color: 'var(--accent)', flexShrink: 0 }}>{<><Icon glyph="⭐" size="1em" /> {tr('ใช้บ่อย')}</>}</span>}
                 <span style={{ fontSize: 11.5, color: 'var(--muted)', flexShrink: 0, maxWidth: '38%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {item.group}
                 </span>

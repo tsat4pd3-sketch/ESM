@@ -35,6 +35,7 @@ import {
   latestAssessment, nextAssessmentRound, assessmentMissing, isClosed,
 } from '../utils/mktRfq';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 export const MKT_BUCKET = 'mkt-files';
 const nowIso = () => new Date().toISOString();
@@ -71,13 +72,13 @@ export function RfqFilesCard({ rfq, files, canEdit, canAssess, fullName, onReloa
   return (
     <div style={{ ...card, gridColumn: '1 / -1' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-        <div style={{ fontWeight: 800 }}>📎 {tr("เอกสารแนบ")} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· {files.length} {tr("ไฟล์")}{!canEdit ? tr(" · ชนิดราคา (cost/ใบเสนอราคา) เห็นเฉพาะ Marketing") : ''}</span></div>
+        <div style={{ fontWeight: 800 }}><Icon glyph="📎" size="1em" /> {tr("เอกสารแนบ")} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· {files.length} {tr("ไฟล์")}{!canEdit ? tr(" · ชนิดราคา (cost/ใบเสนอราคา) เห็นเฉพาะ Marketing") : ''}</span></div>
         {canUpload && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <select value={kind} onChange={e => setKind(e.target.value)} style={{ ...inp, width: 'auto', fontSize: 12 }}>
               {kinds.map(k => <option key={k} value={k}>{fileKindMeta(k).icon} {fileKindMeta(k).label}</option>)}
             </select>
-            <FilePickBase baseStyle={ghost} onFile={upload} disabled={busy} accept={`${ATTACH_ACCEPT},.zip,.step,.stp,.igs,.iges,.dwg,.dxf,.x_t`} label={tr("📎 แนบไฟล์ (≤ 20MB)")} />
+            <FilePickBase baseStyle={ghost} onFile={upload} disabled={busy} accept={`${ATTACH_ACCEPT},.zip,.step,.stp,.igs,.iges,.dwg,.dxf,.x_t`} label={tr("แนบไฟล์ (≤ 20MB)")} />
           </div>
         )}
       </div>
@@ -85,7 +86,7 @@ export function RfqFilesCard({ rfq, files, canEdit, canAssess, fullName, onReloa
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8, alignContent: 'start' }}>
           {groups.map(g => (
             <div key={g.k} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px' }}>
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', marginBottom: 3 }}>{fileKindMeta(g.k).icon} {fileKindMeta(g.k).label} · {g.rows.length}</div>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', marginBottom: 3 }}><Icon glyph={fileKindMeta(g.k).icon} size="1em" /> {fileKindMeta(g.k).label} · {g.rows.length}</div>
               {g.rows.map(f => (
                 <div key={f.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, padding: '2px 0' }}>
                   <a href={f.file_url} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${f.file_name || ''} · ${fmtSize(f.size_bytes)} · ${f.uploaded_by_name || '—'} · ${fmtDateTime(f.created_at)}`}>
@@ -193,7 +194,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
   return (
     <div style={{ ...card, gridColumn: '1 / -1' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-        <div style={{ fontWeight: 800 }}>📐 {tr("ประเมินความเป็นไปได้")} (IEC)
+        <div style={{ fontWeight: 800 }}><Icon glyph="📐" size="1em" /> {tr("ประเมินความเป็นไปได้")} (IEC)
           {latest && <Pill label={`${tr("รอบ")} ${latest.round} · ${tr(ASSESS_STATUS[latest.status]?.label) || latest.status}`} color={statusColor(ASSESS_STATUS[latest.status]?.tone || 'none')} small />}
           {latest?.status === 'submitted' && latest.feasible && <Pill label={tr(FEASIBLE[latest.feasible]?.label) || latest.feasible} color={statusColor(FEASIBLE[latest.feasible]?.tone || 'none')} small />}
         </div>
@@ -223,7 +224,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
         <div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
             {tr("รอบ")} {latest.round} · {tr("ส่งมาโดย")} {latest.requested_by_name || 'Marketing'} {latest.requested_at ? fmtDateTime(latest.requested_at) : ''} · {tr("ชนิดงานที่ MKT ตั้ง")}: <b>{JOB_TYPES[rfq.job_type] || tr("ไม่ระบุ")}</b>
-            {rfq.customer_target_price != null && <> · 🔒 {tr("ราคาเป้าหมายลูกค้ามีอยู่ (MKT เห็นตัวเลข) — ต้องตอบว่าเป็นไปได้ไหม")}</>}
+            {rfq.customer_target_price != null && <> · <Icon glyph="🔒" size="1em" /> {tr("ราคาเป้าหมายลูกค้ามีอยู่ (MKT เห็นตัวเลข) — ต้องตอบว่าเป็นไปได้ไหม")}</>}
           </div>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr("ผลิตได้ไหม *")}>
@@ -281,8 +282,8 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
 
           {missingNow.length > 0 && <div style={{ fontSize: 12, color: statusColor('warn'), marginTop: 8 }}>{tr("ส่งผลได้เมื่อครบ")}: {missingNow.join(' · ')}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <button style={ghost} disabled={busy} onClick={() => persist(false)}>💾 {tr("บันทึกร่าง")}</button>
-            <button style={btn()} disabled={busy || missingNow.length > 0} onClick={() => persist(true)}>📤 {tr("ส่งผลประเมินให้")} Marketing</button>
+            <button style={ghost} disabled={busy} onClick={() => persist(false)}><Icon glyph="💾" size="1em" /> {tr("บันทึกร่าง")}</button>
+            <button style={btn()} disabled={busy || missingNow.length > 0} onClick={() => persist(true)}><Icon glyph="📤" size="1em" /> {tr("ส่งผลประเมินให้")} Marketing</button>
           </div>
         </div>
       )}

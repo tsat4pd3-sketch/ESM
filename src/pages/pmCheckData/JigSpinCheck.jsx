@@ -8,6 +8,7 @@ import useImgBox from '../../utils/useImgBox';
 import CalloutPin from '../../components/CalloutPin';
 import { tr } from '../../utils/i18n';
 import { SHIM_PIN_COLOR, computeAvg, getPublicUrl, measureStatus } from './shared';
+import Icon from '../../components/Icon';
 
 // สีหมุด = สถานะการตรวจ (dynamic) — เขียวผ่าน / แดง NG / เหลืองเฝ้าระวัง / ยังไม่ตรวจ = สีหมวด
 const PIN_STATUS_COLOR = { ok: '#3dd65c', ng: '#e05c4a', warning: '#f59a3f' }
@@ -126,7 +127,7 @@ export function JigSpinCheck({ frames, checkpoints, results, activeCpId, onPinCl
           <div style={{ position: 'absolute', left: 8, top: 8, display: 'flex', gap: 6, alignItems: 'center', zIndex: 3 }}>
             <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 999,
                            background: 'var(--accent)', color: 'var(--accent-ink)' }}>
-              🔍 {tr("รูปของข้อ")} {(cpIndex[activeCp.id] ?? 0) + 1}
+              <Icon glyph="🔍" size="1em" /> {tr("รูปของข้อ")} {(cpIndex[activeCp.id] ?? 0) + 1}
             </span>
             {frames.length > 0 && (
               <button type="button" onPointerDown={e => e.stopPropagation()} onClick={() => setShowCpPhoto(false)}
@@ -142,7 +143,7 @@ export function JigSpinCheck({ frames, checkpoints, results, activeCpId, onPinCl
             style={{ position: 'absolute', left: 8, top: 8, zIndex: 3, fontSize: 11, fontWeight: 700, padding: '3px 9px',
                      borderRadius: 999, cursor: 'pointer', border: '1px solid var(--accent)',
                      background: 'var(--card)', color: 'var(--accent)' }}>
-            {tr('🔍 ดูรูปของข้อ')} {(cpIndex[activeCp.id] ?? 0) + 1}
+            {<><Icon glyph="🔍" size="1em" /> {tr('ดูรูปของข้อ')}</>} {(cpIndex[activeCp.id] ?? 0) + 1}
           </button>
         )}
         {/* layer = กล่องรูปจริง (หัก letterbox) — pin ใช้ % ของ layer นี้
@@ -157,7 +158,7 @@ export function JigSpinCheck({ frames, checkpoints, results, activeCpId, onPinCl
                 <CalloutPin key={c.id} xPct={c.x_pos * 100} yPct={c.y_pos * 100} layerW={imgBox.rw} layerH={imgBox.rh} size={PK}
                   offX={c.label_dx} offY={c.label_dy}
                   label={cpIndex[c.id] + 1} color={col} selected={active} hollow={!st}
-                  badge={c.image_path ? '🔍' : null}
+                  badge={c.image_path ? '' : null}
                   title={`${cpIndex[c.id] + 1}. ${c.name} — ${st ? st.toUpperCase() : tr('ยังไม่ตรวจ')}${c.image_path ? tr(' · แตะเพื่อดูรูปซูมจุดนี้') : ''}`}
                   onClick={e => {
                     e.stopPropagation()

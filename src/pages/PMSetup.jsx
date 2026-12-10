@@ -32,6 +32,7 @@ import { deleteMode } from '../utils/sharedEquipment';
 import { S } from './pmSetup/shared';
 import { EquipmentTable } from './pmSetup/EquipmentTable';
 import { EquipmentModal } from './pmSetup/EquipmentModal';
+import Icon from '../components/Icon';
 // picker กลาง (single-source audit 2026-09-07) — ไลน์/เครื่อง/พาร์ท/กระบวนการ อ่านจากทะเบียน ไม่พิมพ์เอง
 // 🧩 ชิ้นส่วนกลางของ "ตั้งค่าจุดตรวจ" — ใช้ร่วมกับ QA /qa-setup (ระบบเดียว เรียนครั้งเดียว · 15/10)
 
@@ -331,7 +332,7 @@ export default function PMSetup() {
       )}
       {droppedNoLine > 0 && fStatus !== 'no_line' && (
         <div style={{ marginBottom: 10, fontSize: 12, color: 'var(--muted)' }}>
-          ℹ️ {tr("มีอีก")} <b>{droppedNoLine}</b> {tr("อุปกรณ์ที่ตรงคำค้น/สถานะ แต่ช่องไลน์ว่างหรือชื่อไม่ตรงทะเบียน จึงไม่อยู่ในผลกรองไลน์")} —
+          <Icon glyph="ℹ️" size="1em" /> {tr("มีอีก")} <b>{droppedNoLine}</b> {tr("อุปกรณ์ที่ตรงคำค้น/สถานะ แต่ช่องไลน์ว่างหรือชื่อไม่ตรงทะเบียน จึงไม่อยู่ในผลกรองไลน์")} —
           <button type="button" onClick={() => setFStatus('no_line')} style={{ ...S.jumpBtn, marginLeft: 6 }}>{tr('ดูรายการนี้')}</button>
         </div>
       )}
@@ -342,7 +343,7 @@ export default function PMSetup() {
         </div>
       ) : jigs.length === 0 && !loadErr ? (
         <div style={S.empty}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>🔩</div>
+          <div style={{ fontSize: 40, marginBottom: 12 }}><Icon glyph="🔩" size="1em" /></div>
           <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr('ยังไม่มีอุปกรณ์')}</p>
           <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 20 }}>{tr("กดปุ่ม \"เพิ่มอุปกรณ์\" เพื่อเริ่มต้น")}</p>
           {canSetup && <button onClick={openCreate} style={S.primaryBtn}>{tr('+ เพิ่มอุปกรณ์')}</button>}

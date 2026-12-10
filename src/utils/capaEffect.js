@@ -39,7 +39,7 @@ export const VERDICTS = {
   too_early:     { label: 'ยังวัดไม่ได้ — ข้อมูลหลังยังน้อย', short: '⏳ ยังวัดไม่ได้', color: '#6b7280', ok: null },
   no_baseline:   { label: 'ไม่มีฐานเทียบก่อนแก้',    short: '❔ ไม่มีฐานเทียบ', color: '#6b7280', ok: null },
   no_data:       { label: 'ไม่มีข้อมูลการผลิตในช่วงนี้', short: '❔ ไม่มีข้อมูล',  color: '#6b7280', ok: null },
-  no_pivot:      { label: 'ยังไม่ได้ระบุวันที่มาตรการมีผล', short: '⚙️ ยังไม่ตั้งค่า', color: '#6b7280', ok: null },
+  no_pivot:      { label: 'ยังไม่ได้ระบุวันที่มาตรการมีผล', short: 'ยังไม่ตั้งค่า', color: '#6b7280', ok: null },
 };
 
 /* ── date helpers (local time — ห้าม toISOString ตามกฎโปรเจค) ───────────── */

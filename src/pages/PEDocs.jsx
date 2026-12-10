@@ -47,6 +47,7 @@ import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from '../utils/imageFileKin
 import { checkWriteRows } from '../utils/dbWrite';   // 🔴 ลบ/เปลี่ยนไฟล์ storage ได้หลัง "นับแถวที่โดนจริง" เท่านั้น
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 /* ═══ PE Core Tools — Process Flow / PFMEA / Control Plan (2026-08-13) ═══
    โมดูลของทีม Process Engineering — โครงถอดจากเอกสารจริง TSAT (PFC/FMEA/CNP-P703-01):
@@ -335,14 +336,14 @@ export default function PEDocs() {
     const opts = { setId, by: fullName || null, pendingSourceIds: pendingSrc };
     const rows = it.master_item_id ? improvementProposals([it], masterById, opts) : newItemProposals([it], procs, masterItems, opts);
     if (!rows.length) { toast.error(it.master_item_id ? tr("ยังไม่เข้าเกณฑ์เสนอ — ต้องมี Action taken + S/O/D ใหม่ครบ และ RPN ใหม่ต่ำกว่า master") : tr("failure mode นี้มีใน master แล้ว หรือ OP ยังไม่ผูกกระบวนการมาตรฐาน")); return; }
-    if (await insertProposals(rows, 'เสนอเข้า master')) toast.success(tr("ส่งข้อเสนอเข้าคลัง PFMEA แล้ว — PE ตัดสินที่แท็บ 📚"));
+    if (await insertProposals(rows, 'เสนอเข้า master')) toast.success(tr("ส่งข้อเสนอเข้าคลัง PFMEA แล้ว — PE ตัดสินที่แท็บ"));
   };
   /* ออก revision PFMEA แล้ว → กวาดทั้งชุดหาแถวที่ดีกว่า master / failure mode ใหม่ → เสนอ (ไม่อัพเดทเอง) */
   const autoPropose = async (revisionId) => {
     const opts = { setId, revisionId, by: fullName || null, pendingSourceIds: pendingSrc };
     const rows = [...improvementProposals(fmea, masterById, opts), ...newItemProposals(fmea, procs, masterItems, opts)];
     const n = await insertProposals(rows, 'เสนออัพเดท master อัตโนมัติ');
-    if (n) toast.info(`${tr("ระบบเสนออัพเดทคลัง")} PFMEA ${n} ${tr("รายการจาก revision นี้ — PE ตัดสินที่แท็บ")} 📚`);
+    if (n) toast.info(`${tr("ระบบเสนออัพเดทคลัง")} PFMEA ${n} ${tr("รายการจาก revision นี้ — PE ตัดสินที่แท็บ")}`);
   };
 
   if (loading) return <Page><div style={{ color: 'var(--muted)', textAlign: 'center', padding: 40 }}>{tr('กำลังโหลด...')}</div></Page>;
@@ -358,12 +359,12 @@ export default function PEDocs() {
         sub={tr('เอกสารวิศวกรรมกระบวนการ ยึดเลข Process (OP) ร่วมกันทั้ง 3 เอกสาร — ข้อมูลชุดเดียว 3 มุมมอง')}
         tabs={[
           ...(curSet ? [
-            { key: 'flow', label: `🗺️ Flow (${procs.length} OP)` },
+            { key: 'flow', label: `Flow (${procs.length} OP)` },
             { key: 'fmea', label: `⚠️ PFMEA (${fmea.length})${highRpn ? ` · 🔴${highRpn}` : ''}` },
             { key: 'cp',   label: `✅ Control Plan (${cp.length})` },
-            { key: 'rev',  label: `🕘 Revisions (${revs.length})` },
+            { key: 'rev',  label: `Revisions (${revs.length})` },
           ] : []),
-          { key: 'master', label: `📚 ${tr("คลัง")} PFMEA (${masters.length})${pendingCount ? ` · 📬${pendingCount}` : ''}` },
+          { key: 'master', label: `${tr("คลัง")} PFMEA (${masters.length})${pendingCount ? ` ·${pendingCount}` : ''}` },
         ]}
         tab={tab} onTab={setTab} />
 
@@ -390,7 +391,7 @@ export default function PEDocs() {
         )}
         {curSet && (
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-            {curSet.model ? `Model ${curSet.model} · ` : ''}{curSet.line_name ? `🏭 ${curSet.line_name} · ` : ''}
+            {curSet.model ? `Model ${curSet.model} · ` : ''}{curSet.line_name ? `${curSet.line_name} · ` : ''}
             {curSet.doc_no_pfc || '—'} / {curSet.doc_no_fmea || '—'} / {curSet.doc_no_cp || '—'}
           </span>
         )}
@@ -410,7 +411,7 @@ export default function PEDocs() {
 
       {exportNotes && (
         <div style={{ margin: '0 0 10px', padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--amber)55', background: 'var(--amber)14', fontSize: 12, color: 'var(--text2)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-          <span style={{ fontSize: 14 }}>ℹ️</span>
+          <span style={{ fontSize: 14 }}><Icon glyph="ℹ️" size="1em" /></span>
           <div style={{ flex: 1 }}>
             <b style={{ color: 'var(--text)' }}>{tr('ไฟล์ที่ได้ต่างจากต้นฉบับตรงไหนบ้าง')}</b>
             {exportNotes.map((n, i) => <div key={i} style={{ marginTop: 3 }}>· {n}</div>)}
@@ -427,7 +428,7 @@ export default function PEDocs() {
       ) : !curSet ? (
         <div style={{ textAlign: 'center', padding: 48, color: 'var(--muted)', fontSize: 13 }}>
           {/* จอว่าง — สิ่งที่ต้องลงมืออยู่บนจอ · นิยาม "1 ชุด" พับได้ · 19/11 */}
-          {tr("เลือกพาร์ทด้านบน")}{canEdit ? tr(" หรือกด \"➕ ชุดเอกสารใหม่\" เพื่อเริ่มพาร์ทแรก") : ''}{' '}
+          {tr("เลือกพาร์ทด้านบน")}{canEdit ? tr(" หรือกด \"ชุดเอกสารใหม่\" เพื่อเริ่มพาร์ทแรก") : ''}{' '}
           <MoreMark text={tr('1 ชุด = PFC + PFMEA + Control Plan ของพาร์ทนั้น')} />
         </div>
       ) : detailLoading ? (
@@ -472,7 +473,7 @@ export default function PEDocs() {
               {tab === 'fmea' && canEdit && <button style={btnSm} onClick={() => setPullOpen(procFilter || '')} title={tr('ดึง failure mode มาตรฐานจากคลังเข้า OP ที่ผูกกระบวนการมาตรฐานไว้')}>{tr('เติมจาก master')}</button>}
               {tab === 'fmea' && fmea.length > 0 && (
                 <span style={{ fontSize: 11, color: 'var(--muted)', display: 'flex', gap: 6, flexWrap: 'wrap' }} title={tr('สถานะเทียบคลัง PFMEA กลาง')}>
-                  {['same', 'behind', 'better', 'diverged', 'unlinked'].filter(k => mSum[k]).map(k => <span key={k} style={{ color: CMP_META[k].color, fontWeight: 700 }}>{CMP_META[k].icon} {mSum[k]}</span>)}
+                  {['same', 'behind', 'better', 'diverged', 'unlinked'].filter(k => mSum[k]).map(k => <span key={k} style={{ color: CMP_META[k].color, fontWeight: 700 }}><Icon glyph={CMP_META[k].icon} size="1em" /> {mSum[k]}</span>)}
                 </span>
               )}
             </FilterBar>
@@ -542,7 +543,7 @@ export default function PEDocs() {
                       return (
                         <tr key={p.id}>
                           <td style={{ ...tdSt, fontWeight: 800, fontFamily: 'monospace', color: 'var(--text)' }}>{p.op_no}</td>
-                          <td style={tdSt}>{km.icon} {tr(km.label)}</td>
+                          <td style={tdSt}><Icon glyph={km.icon} size="1em" /> {tr(km.label)}</td>
                           <td style={{ ...tdSt, fontWeight: 700, color: 'var(--text)' }}>{p.name}{p.remark ? <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{p.remark}</div> : null}</td>
                           <td style={tdSt}>{p.image_url
                             ? <img src={p.image_url} alt="" loading="lazy" onClick={() => setImgView(p.image_url)} style={{ width: 36, height: 36, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', cursor: 'zoom-in' }} />
@@ -556,7 +557,7 @@ export default function PEDocs() {
                           <td style={tdSt}><button style={{ ...btnSm, color: nc ? 'var(--accent)' : 'var(--muted)' }} onClick={() => { setProcFilter(p.id); setTab('cp'); }}>{nc} {tr('จุด')}</button></td>
                           <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                             {canEdit && <>
-                              <button style={btnSm} onClick={() => { setProcImgFile(null); setProcModal({ ...p }); }}>✏️</button>{' '}
+                              <button style={btnSm} onClick={() => { setProcImgFile(null); setProcModal({ ...p }); }}><Icon glyph="✏️" size="1em" /></button>{' '}
                               <DeleteButton onClick={() => deleteRow('pe_processes', p.id, ` OP ${p.op_no} (FMEA/CP ${tr("ของ OP นี้จะถูกลบด้วย")})`, () => loadDetail(setId), p.image_url)} title={tr('ลบ')} />
                             </>}
                           </td>
@@ -601,13 +602,13 @@ export default function PEDocs() {
                           const meta = CMP_META[c.state];
                           const extra = c.state === 'better' ? ` ${c.rpnItem} < ${c.rpnMaster}` : c.state === 'behind' ? ` → v${mItem?.version}` : c.state === 'diverged' ? ` (master ${c.rpnMaster ?? '—'})` : '';
                           return <>
-                            <span title={`${tr(meta.label)}${mItem ? ` · master v${mItem.version} RPN ${c.rpnMaster ?? '—'}` : ''}`} style={{ fontSize: 11, fontWeight: 800, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}`, borderRadius: 'var(--r-xs)', padding: '1px 6px', whiteSpace: 'nowrap' }}>{meta.icon} {tr(meta.label)}{extra}</span>
+                            <span title={`${tr(meta.label)}${mItem ? ` · master v${mItem.version} RPN ${c.rpnMaster ?? '—'}` : ''}`} style={{ fontSize: 11, fontWeight: 800, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}`, borderRadius: 'var(--r-xs)', padding: '1px 6px', whiteSpace: 'nowrap' }}><Icon glyph={meta.icon} size="1em" /> {tr(meta.label)}{extra}</span>
                             {pendingSrc.has(it.id) ? <span style={{ fontSize: 11, color: 'var(--blue)', fontWeight: 700 }}>{tr('เสนอแล้ว')}</span>
                               : canEdit && (c.state === 'better' || c.state === 'unlinked') && <button style={btnSm} onClick={() => proposeOne(it)}>{c.state === 'better' ? tr('เสนอเข้า master') : tr('เสนอเป็นรายการใหม่')}</button>}
                           </>;
                         })()}
                         {canEdit && <>
-                          <button style={btnSm} onClick={() => setFmeaModal({ ...it, target_date: it.target_date || '' })}>✏️</button>
+                          <button style={btnSm} onClick={() => setFmeaModal({ ...it, target_date: it.target_date || '' })}><Icon glyph="✏️" size="1em" /></button>
                           <DeleteButton onClick={() => deleteRow('pe_fmea_items', it.id, 'แถว FMEA นี้', () => loadDetail(setId))} title={tr('ลบ')} />
                         </>}
                       </div>
@@ -671,7 +672,7 @@ export default function PEDocs() {
                           <td style={{ ...tdSt, fontSize: 11 }}>{multiline(it.reaction_plan)}</td>
                           <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                             {canEdit && <>
-                              <button style={btnSm} onClick={() => setCpModal({ ...it })}>✏️</button>{' '}
+                              <button style={btnSm} onClick={() => setCpModal({ ...it })}><Icon glyph="✏️" size="1em" /></button>{' '}
                               <DeleteButton onClick={() => deleteRow('pe_cp_items', it.id, 'จุดควบคุมนี้', () => loadDetail(setId))} title={tr('ลบ')} />
                             </>}
                           </td>
@@ -712,7 +713,7 @@ export default function PEDocs() {
                         <td style={{ ...tdSt, fontSize: 11 }}>{[r.issued_by, r.checked_by, r.approved_by].filter(Boolean).join(' / ') || '—'}</td>
                         <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                           {canApprove && <>
-                            <button style={btnSm} onClick={() => setRevModal({ ...r, rev_date: r.rev_date || '' })}>✏️</button>{' '}
+                            <button style={btnSm} onClick={() => setRevModal({ ...r, rev_date: r.rev_date || '' })}><Icon glyph="✏️" size="1em" /></button>{' '}
                             <DeleteButton onClick={() => deleteRow('pe_doc_revisions', r.id, `revision ${r.rev_no ?? ''}`, () => loadDetail(setId))} title={tr('ลบ')} />
                           </>}
                         </td>
@@ -733,7 +734,7 @@ export default function PEDocs() {
 
       {/* ══ modal: ชุดเอกสาร ══ */}
       {setModal && (
-        <Modal title={setModal.id ? tr('✏️ แก้ข้อมูลชุดเอกสาร') : tr('➕ ชุดเอกสารใหม่ (1 พาร์ท)')} onClose={() => setSetModal(null)} width={640} busy={saving}
+        <Modal title={setModal.id ? tr('แก้ข้อมูลชุดเอกสาร') : tr('ชุดเอกสารใหม่ (1 พาร์ท)')} onClose={() => setSetModal(null)} width={640} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setSetModal(null)}>{tr('ยกเลิก')}</button>
               <button style={btnPrim} disabled={saving} onClick={async () => {
@@ -816,7 +817,7 @@ export default function PEDocs() {
 
       {/* ══ modal: process (OP) ══ */}
       {procModal && (
-        <Modal title={procModal.id ? `✏️ ${tr("แก้")} OP ${procModal.op_no}` : tr("➕ เพิ่ม Process (OP)")} onClose={() => setProcModal(null)} width={640} busy={saving}
+        <Modal title={procModal.id ? `${tr("แก้")} OP ${procModal.op_no}` : tr("เพิ่ม Process (OP)")} onClose={() => setProcModal(null)} width={640} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setProcModal(null)}>{tr('ยกเลิก')}</button>
               <button style={btnPrim} disabled={saving} onClick={async () => {
@@ -851,7 +852,7 @@ export default function PEDocs() {
                 const sg = suggestMaster(procModal.name, procModal.kind, masters);
                 return sg.master ? <div onClick={() => setProcModal({ ...procModal, master_process_id: sg.master.id })} style={{ fontSize: 11, color: 'var(--blue)', marginTop: 3, cursor: 'pointer' }}>{tr('ชื่อ')}{sg.exact ? tr("ตรงกับ") : tr("คล้าย")} "{sg.master.name}" — {tr("คลิกเพื่อผูก")}</div> : null;
               })()}
-              {procModal.master_process_id && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('ผูกแล้วดึง failure mode มาตรฐานได้ที่แท็บ PFMEA → 📚 เติมจาก master')}</div>}
+              {procModal.master_process_id && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('ผูกแล้วดึง failure mode มาตรฐานได้ที่แท็บ PFMEA → เติมจาก master')}</div>}
             </div>
             <label style={lbl}>{tr('ชนิด')}
               <select value={procModal.kind} onChange={e => setProcModal({ ...procModal, kind: e.target.value })} style={{ marginTop: 4 }}>
@@ -893,7 +894,7 @@ export default function PEDocs() {
 
       {/* ══ modal: FMEA item ══ */}
       {fmeaModal && (
-        <Modal title={fmeaModal.id ? tr('✏️ แก้แถว FMEA') : tr('➕ เพิ่ม Failure Mode')} onClose={() => setFmeaModal(null)} width={860} busy={saving}
+        <Modal title={fmeaModal.id ? tr('แก้แถว FMEA') : tr('เพิ่ม Failure Mode')} onClose={() => setFmeaModal(null)} width={860} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setFmeaModal(null)}>{tr('ยกเลิก')}</button>
               <button style={btnPrim} disabled={saving} onClick={async () => {
@@ -956,7 +957,7 @@ export default function PEDocs() {
 
       {/* ══ modal: CP item ══ */}
       {cpModal && (
-        <Modal title={cpModal.id ? tr('✏️ แก้จุดควบคุม') : tr('➕ เพิ่มจุดควบคุม (Control Plan)')} onClose={() => setCpModal(null)} width={760} busy={saving}
+        <Modal title={cpModal.id ? tr('แก้จุดควบคุม') : tr('เพิ่มจุดควบคุม (Control Plan)')} onClose={() => setCpModal(null)} width={760} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setCpModal(null)}>{tr('ยกเลิก')}</button>
               <button style={btnPrim} disabled={saving} onClick={async () => {
@@ -1003,7 +1004,7 @@ export default function PEDocs() {
 
       {/* ══ modal: revision ══ */}
       {revModal && (
-        <Modal title={revModal.id ? tr('✏️ แก้ Revision') : tr('➕ ออก Revision ใหม่')} onClose={() => setRevModal(null)} width={640} busy={saving}
+        <Modal title={revModal.id ? tr('แก้ Revision') : tr('ออก Revision ใหม่')} onClose={() => setRevModal(null)} width={640} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setRevModal(null)}>{tr('ยกเลิก')}</button>
               <button style={btnPrim} disabled={saving} onClick={async () => {

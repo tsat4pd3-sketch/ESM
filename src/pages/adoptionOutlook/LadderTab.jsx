@@ -3,6 +3,7 @@
 import { tr } from '../../utils/i18n';
 import { DIMENSIONS, LEVELS } from './definitions';
 import { Badge, cardSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ── แท็บ: 4 ระดับความสามารถ ────────────────────────────────────────────────────────────
    ตอบคำถาม "predictive / prescriptive ต้องมีอะไรก่อน" ด้วยการนับคำถามจริงในแท็บมิติ */
@@ -24,7 +25,7 @@ export function LadderTab({ c, navigate, isMobile }) {
         return (
           <div key={L.n} style={{ ...cardSt, borderLeft: `4px solid ${c0}` }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 3 }}>
-              <span style={{ fontSize: 22 }}>{L.icon}</span>
+              <span style={{ fontSize: 22 }}><Icon glyph={L.icon} size="1em" /></span>
               <span style={{ fontSize: 16, fontWeight: 800 }}>{tr('ระดับ')} {L.n} · {tr(L.name)}</span>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>{L.en}</span>
             </div>
@@ -37,7 +38,7 @@ export function LadderTab({ c, navigate, isMobile }) {
                 </div>
                 {nowAt.length
                   ? <ul style={{ margin: 0, paddingLeft: 17, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {nowAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}>{q.dim.icon} {tr(q.q)}</li>)}
+                    {nowAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}><Icon glyph={q.dim.icon} size="1em" /> {tr(q.q)}</li>)}
                   </ul>
                   : <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('— ยังไม่มีคำถามไหนอยู่ระดับนี้')}</div>}
               </div>
@@ -47,7 +48,7 @@ export function LadderTab({ c, navigate, isMobile }) {
                 </div>
                 {fullAt.length
                   ? <ul style={{ margin: 0, paddingLeft: 17, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {fullAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}>{q.dim.icon} {tr(q.q)}</li>)}
+                    {fullAt.map((q, i) => <li key={i} style={{ fontSize: 11.5, lineHeight: 1.5 }}><Icon glyph={q.dim.icon} size="1em" /> {tr(q.q)}</li>)}
                   </ul>
                   : <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>—</div>}
               </div>

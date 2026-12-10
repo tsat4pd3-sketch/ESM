@@ -29,6 +29,7 @@ import {
 } from '../utils/moTvBoard';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /** เพดานแถว — ใบเปิดทั้งโรงงาน ~400 ใบ (13/10) · ชนเพดาน = จอเขียนบอกว่าอาจไม่ครบ */
 const CAP = 1000;
 
@@ -66,7 +67,7 @@ export default function MoTvBoard({ inScope, isMobile = false }) {
   }), [rows, group, team, inScope, now]);
 
   const g = moTvGroupMeta(group);
-  const title = g ? `${g.icon} ${g.label}` : tr("🧾 ใบแจ้งซ่อม MO ที่ยังไม่ปิด · ทุกขั้น");
+  const title = g ? `${g.icon} ${g.label}` : tr("ใบแจ้งซ่อม MO ที่ยังไม่ปิด · ทุกขั้น");
   const teamLabel = team ? deptNameOf(team) : tr("ทุกทีมช่าง");
 
   const boxRef = useRef(null);
@@ -114,7 +115,7 @@ export default function MoTvBoard({ inScope, isMobile = false }) {
                 background: on ? 'var(--accent)' : 'var(--bg3)', color: on ? 'var(--accent-ink)' : 'var(--text)',
                 border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`,
               }}>
-              {x.icon} {tr(x.label)} · {rows ? n : '…'}
+              <Icon glyph={x.icon} size="1em" /> {tr(x.label)} · {rows ? n : '…'}
             </button>
           );
         })}
@@ -186,7 +187,7 @@ function MoCard({ r, tv, fz, showStage }) {
       </div>
       <div style={{ fontSize: fz(12, 22), color: 'var(--text2)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <span>{deptNameOf(o.mtn_dept) || '–'}</span>
-        {showStage && <span style={{ fontWeight: 800, color: 'var(--text)' }}>{r.waitIcon} {r.waitTitle}</span>}
+        {showStage && <span style={{ fontWeight: 800, color: 'var(--text)' }}><Icon glyph={r.waitIcon} size="1em" /> {r.waitTitle}</span>}
         {!showStage && r.waitWho && <span>{tr('รอ:')} {r.waitWho}</span>}
         {techs ? <span>{techs}</span> : (reporter && <span>{tr('ผู้แจ้ง:')} {reporter}</span>)}
         {r.group === 'other' && <span>{moStatusLabel(o)}</span>}

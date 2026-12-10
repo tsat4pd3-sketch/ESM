@@ -71,8 +71,8 @@ const TABS = [
 const qcTab = (k) => { const t = TABS.find(x => x.key === k); return { key: t.key, label: `${t.icon} ${t.label}` }; };
 const QC_TAB_GROUPS = [
   qcTab('dashboard'), qcTab('fme'), qcTab('sheet'),
-  { key: 'queue',   label: '🔔 งานรอตรวจ',     children: ['morepair', 'dtrelease', 'bins', 'matreq'].map(qcTab) },
-  { key: 'problem', label: '🚨 ของเสีย / ปัญหา', children: ['ncr', 'claims', 'capa'].map(qcTab) },
+  { key: 'queue',   label: 'งานรอตรวจ',     children: ['morepair', 'dtrelease', 'bins', 'matreq'].map(qcTab) },
+  { key: 'problem', label: 'ของเสีย / ปัญหา', children: ['ncr', 'claims', 'capa'].map(qcTab) },
   qcTab('spc'), qcTab('instruments'),
 ];
 

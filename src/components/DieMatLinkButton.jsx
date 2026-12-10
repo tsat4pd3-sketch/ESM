@@ -49,7 +49,7 @@ export default function DieMatLinkButton({ set, mat, role, onDone }) {
     <button type="button" onClick={link} disabled={busy}
       style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: busy ? 'default' : 'pointer',
         background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
-      {busy ? tr("กำลังผูก…") : `🔗 ${tr("ยืนยัน: ชุด")} ${set.set_code} ${tr("ทำ")} MAT ${m}`}
+      {busy ? tr("กำลังผูก…") : `${tr("ยืนยัน: ชุด")} ${set.set_code} ${tr("ทำ")} MAT ${m}`}
     </button>
   );
 }

@@ -11,6 +11,7 @@ import PartCard from '../../components/PartCard';
 import { RowTable } from '../../components/StatusZones';
 import { tr } from '../../utils/i18n';
 import { rawStage } from '../../utils/rawWithdrawStage';
+import Icon from '../../components/Icon';
 
 /* ─── HEIJUNKA KANBAN — Subcomponent Part Demand ──────────────────────────
    แตกความต้องการพาร์ทย่อยจากแผนผลิตรายวัน (production_sessions + prod_orders)
@@ -64,7 +65,7 @@ export function OnDemandLineBlock({ lineName, lineMap, wipRequests = [], onGoCha
         : <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ยังไม่มีใบส่งค้าง')}</span>}
       <span style={{ flex: 1 }} />
       {onGoChart && linkBtn(tr("☑ เลือกพาร์ทไปส่ง → Store Time Chart"), onGoChart)}
-      {onGoQueue && linkBtn(tr("🔄 ใบเบิก-ส่งเข้าไลน์"), onGoQueue)}
+      {onGoQueue && linkBtn(tr("ใบเบิก-ส่งเข้าไลน์"), onGoQueue)}
     </div>
   );
 }
@@ -166,8 +167,8 @@ export function AccumulatorGroups({ groups, fmt }) {
       ตามใบเบิก** ⇒ เป็นเหตุการณ์ของสโตร์เต็มตัว คำว่า "รับของเข้าสโตร์" จึงตรงกับของจริง
    🔴 ห้ามเปลี่ยนกลับไปใช้คำฝั่งผลิตโดยไม่ถาม user — ไลน์ผลิตเป็นคนทำของ แต่**สโตร์เป็นคนบันทึก** */
 export const LOT_STATUS = {
-  pending:   { label: 'รอปล่อยเข้าไลน์', color: 'var(--amber)', bg: 'var(--amber-dim)',  border: 'var(--amber-line)', next: 'producing', nextLabel: '📤 ปล่อยเข้าไลน์' },
-  producing: { label: 'อยู่ที่ไลน์ผลิต',  color: 'var(--blue)', bg: 'var(--blue-dim)',  border: 'var(--blue-line)', next: 'done',      nextLabel: '📥 รับของเข้าสโตร์' },
+  pending:   { label: 'รอปล่อยเข้าไลน์', color: 'var(--amber)', bg: 'var(--amber-dim)',  border: 'var(--amber-line)', next: 'producing', nextLabel: 'ปล่อยเข้าไลน์' },
+  producing: { label: 'อยู่ที่ไลน์ผลิต',  color: 'var(--blue)', bg: 'var(--blue-dim)',  border: 'var(--blue-line)', next: 'done',      nextLabel: 'รับของเข้าสโตร์' },
   done:      { label: 'รับเข้าสโตร์แล้ว', color: 'var(--green)', bg: 'var(--green-dim)',   border: 'var(--green-line)', next: null,        nextLabel: null },
 };
 /* ── ⓪ ถึงจุดต้องปล่อยคัมบัง — สต็อก ≤ ขั้นต่ำ (2026-10-26 · feedback สโตร์) ──────────────
@@ -179,7 +180,7 @@ export function ReleaseDueSection({ due, fmt }) {
   if (due === null) return (
     <div style={{ marginBottom: 22 }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 6, fontFamily: 'var(--font-display)' }}>
-        ⓪ 📉 {tr("ถึงจุดต้องปล่อยคัมบัง (สต็อก ≤ ขั้นต่ำ")})
+        ⓪ <Icon glyph="📉" size="1em" /> {tr("ถึงจุดต้องปล่อยคัมบัง (สต็อก ≤ ขั้นต่ำ")})
       </div>
       <div style={sub}>{tr('กำลังอ่านยอดคงเหลือ… หรืออ่านไม่สำเร็จ —')} <b>{tr('ยังสรุปไม่ได้ว่าต้องปล่อยอะไรบ้าง')}</b> {tr('(ไม่ใช่ว่าไม่มี)')}</div>
     </div>
@@ -194,7 +195,7 @@ export function ReleaseDueSection({ due, fmt }) {
   return (
     <div style={{ marginBottom: 22 }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 6, fontFamily: 'var(--font-display)' }}>
-        ⓪ 📉 {tr("ถึงจุดต้องปล่อยคัมบัง (สต็อก ≤ ขั้นต่ำ")}) <span style={{ color: 'var(--muted)', fontWeight: 600 }}>· {rows.length} {tr('พาร์ท')}</span>
+        ⓪ <Icon glyph="📉" size="1em" /> {tr("ถึงจุดต้องปล่อยคัมบัง (สต็อก ≤ ขั้นต่ำ")}) <span style={{ color: 'var(--muted)', fontWeight: 600 }}>· {rows.length} {tr('พาร์ท')}</span>
       </div>
       {rows.length === 0 ? (
         <div style={sub}>{tr('ยังไม่มีพาร์ทไหนถึงขั้นต่ำ')}</div>
@@ -211,7 +212,7 @@ export function ReleaseDueSection({ due, fmt }) {
                   {tr("เหลือ")} {fmt(r.have)} {tr('/ ขั้นต่ำ')} {fmt(r.min)}{r.shortage > 0 ? ` · ${tr("ขาด")} ${fmt(r.shortage)}` : ''}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                  {r.line_name ? <>🏭 {r.line_name} · </> : null}{tr('📍 ยอดที่')} {r.loc}
+                  {r.line_name ? <><Icon glyph="🏭" size="1em" /> {r.line_name} · </> : null}{<><Icon glyph="📍" size="1em" /> {tr('ยอดที่')}</>} {r.loc}
                   {r.suggestQty != null ? <> {tr('· เสนอปล่อย')} <b>{fmt(r.suggestQty)}</b></> : <> · <i>{tr('ยังไม่ตั้งสูงสุด/ขนาดล็อต')}</i></>}
                 </div>
               </div>
@@ -259,7 +260,7 @@ export const STORE_TABS = [
 ];
 // ของซื้อจาก supplier (300 child ซื้อ / 500 raw) — 2 สเต็ป: สั่งซื้อ → รับเข้า (เติม stock)
 export const PURCHASE_STATUS = {
-  pending:  { label: 'รอสั่งซื้อ',  color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)', next: 'ordered',  nextLabel: '🛒 สั่งซื้อแล้ว' },
+  pending:  { label: 'รอสั่งซื้อ',  color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)', next: 'ordered',  nextLabel: 'สั่งซื้อแล้ว' },
   ordered:  { label: 'รอของเข้า',   color: 'var(--blue)', bg: 'var(--blue-dim)', border: 'var(--blue-line)', next: 'received', nextLabel: '✅ รับเข้าสโตร์' },
   received: { label: 'รับเข้าแล้ว',  color: 'var(--green)', bg: 'var(--green-dim)',  border: 'var(--green-line)',  next: null,       nextLabel: null },
   // ใบที่ถูกยกเลิก (เช่นล้างใบขยะจากบั๊ก lot_size) — ปกติถูกกรองออกตั้งแต่ query แล้ว
@@ -272,7 +273,7 @@ export const PURCHASE_FILTERS = [
   { key: '5', label: 'Raw Mat (5xxxxxxx)' },
 ];
 export const WIP_STATUS = {
-  pending:   { label: 'เรียกแล้ว',   color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)', next: '🔧 เริ่มเตรียม' },
+  pending:   { label: 'เรียกแล้ว',   color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)', next: 'เริ่มเตรียม' },
   preparing: { label: 'กำลังเตรียม', color: 'var(--blue)', bg: 'var(--blue-dim)', border: 'var(--blue-line)', next: '✅ ส่งเติมแล้ว' },
   delivered: { label: 'เติมแล้ว',    color: 'var(--green)', bg: 'var(--green-dim)',  border: 'var(--green-line)', next: null },
 };
@@ -337,8 +338,8 @@ export function QueueCard({ code, name, qty, unit, qtyLabel = 'จำนวน',
   );
 }
 export const RACK_STATUS = {
-  requested: { label: 'เรียกแล้ว', color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)', next: '🔧 เริ่มเตรียม' },
-  preparing: { label: 'กำลังเตรียม', color: 'var(--blue)', bg: 'var(--blue-dim)', border: 'var(--blue-line)', next: '🚚 จัดส่งแล้ว' },
+  requested: { label: 'เรียกแล้ว', color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-line)', next: 'เริ่มเตรียม' },
+  preparing: { label: 'กำลังเตรียม', color: 'var(--blue)', bg: 'var(--blue-dim)', border: 'var(--blue-line)', next: 'จัดส่งแล้ว' },
   delivered: { label: 'จัดส่งแล้ว', color: 'var(--blue)', bg: 'var(--blue-dim)', border: 'var(--blue-line)', next: '✅ ยืนยันรับ' },
   received:  { label: 'รับแล้ว', color: 'var(--green)', bg: 'var(--green-dim)', border: 'var(--green-line)', next: null },
 };

@@ -22,6 +22,7 @@ import DraftRestoreBar from './DraftRestoreBar';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ─── 📋 ตรวจนับ / เฟิร์มยอด — แท็บใน /line-stock (2026-09-23) ─────────────────
    เกิดจาก feedback หน้างาน (แพลนนิ่ง): "Stock บางตัวไม่ตรง" + "ให้ PD คีย์ผลิต
    แล้วเฟิร์มยอดให้เลยได้มั้ย"
@@ -274,13 +275,13 @@ export default function StockCountSheet({ role, scope }) {
     const { ok: txns, blocked } = splitPendingBlocked(all, pendMap);
     if (blocked.length) {
       toast.error(`⏳ ${tr('กันไว้')} ${blocked.length} ${tr('พาร์ทที่มีใบปรับยอดค้างรออนุมัติ')} — `
-        + `${tr('ยอดในจอยังไม่รวมใบนั้น นับซ้ำจะหักซ้ำ')} · ${tr('ให้อนุมัติ/ตีกลับใบเดิมที่แท็บ')} 📦 Stock ${tr('ก่อน')}`);
+        + `${tr('ยอดในจอยังไม่รวมใบนั้น นับซ้ำจะหักซ้ำ')} · ${tr('ให้อนุมัติ/ตีกลับใบเดิมที่แท็บ')} Stock ${tr('ก่อน')}`);
     }
     if (!txns.length) { toast.info(blocked.length ? tr("ไม่มีแถวที่บันทึกได้ในรอบนี้") : tr("ยังไม่มีแถวที่ยอดต่างจากระบบ")); return; }
     const approved = approveNow && canApprove;
     if (!await askConfirm(
       `${tr("บันทึกผลตรวจนับ")} ${txns.length} ${tr("รายการที่")} ${lineFilter}?`
-      + `\n📈 ${tr("เพิ่ม")} ${summary.up} ${tr("พาร์ท")} (${n0(summary.upQty)} ${tr("ชิ้น) · ลด")} ${summary.down} ${tr("พาร์ท")} (${n0(summary.downQty)} ${tr("ชิ้น")})`
+      + `\n${tr("เพิ่ม")} ${summary.up} ${tr("พาร์ท")} (${n0(summary.upQty)} ${tr("ชิ้น) · ลด")} ${summary.down} ${tr("พาร์ท")} (${n0(summary.downQty)} ${tr("ชิ้น")})`
       + (approved ? tr("\n\n✅ มีผลกับยอดคงเหลือทันที (คุณมีสิทธิ์อนุมัติ)") : tr("\n\n⏳ เข้าคิวรออนุมัติจากสโตร์ก่อนมีผล")))) return;
     setSaving(true);
     let ok = true;
@@ -293,7 +294,7 @@ export default function StockCountSheet({ role, scope }) {
     if (!ok) return;
     toast[approved ? 'success' : 'info'](approved
       ? `✅ ${tr("เฟิร์มยอดแล้ว")} ${txns.length} ${tr("รายการ")}`
-      : `⏳ ${tr("ส่งผลตรวจนับ")} ${txns.length} ${tr("รายการ — รอสโตร์อนุมัติที่แท็บ")} 📦 Stock`);
+      : `⏳ ${tr("ส่งผลตรวจนับ")} ${txns.length} ${tr("รายการ — รอสโตร์อนุมัติที่แท็บ")} Stock`);
     setCounts({}); setNote('');
     if (scDraftKey) clearDraft(scDraftKey);
     load();
@@ -315,7 +316,7 @@ export default function StockCountSheet({ role, scope }) {
           พับเป็นค่าเริ่มต้น — ห้ามดันตารางนับ (งานหลัก) ตกจอ (กฎลำดับแผงของหน้านี้) */}
       <div style={card}>
         <div style={{ display:'flex', flexWrap:'wrap', gap:10, alignItems:'center', justifyContent:'space-between' }}>
-          <div style={{ fontSize:15, fontWeight:800 }}>🧭 {tr('รอบนับตั้งต้น — นับที่ไลน์ปลายทาง')}</div>
+          <div style={{ fontSize:15, fontWeight:800 }}><Icon glyph="🧭" size="1em" /> {tr('รอบนับตั้งต้น — นับที่ไลน์ปลายทาง')}</div>
           {!!roundRows?.length && (
             <button type="button" onClick={() => setShowRound(!roundOpen)} style={btn('var(--bg3)', 'var(--text)')}>
               {roundOpen ? tr('ซ่อนรายไลน์') : `${tr('ดูรายไลน์')} (${roundRows.length})`}
@@ -357,7 +358,7 @@ export default function StockCountSheet({ role, scope }) {
             )}
             {roundHidden > 0 && (
               <div style={{ fontSize:12, color:'var(--muted)', marginTop:8 }}>
-                🔒 {tr('ซ่อน')} {roundHidden} {tr('ไลน์ที่อยู่นอกขอบเขตของคุณ')}
+                <Icon glyph="🔒" size="1em" /> {tr('ซ่อน')} {roundHidden} {tr('ไลน์ที่อยู่นอกขอบเขตของคุณ')}
               </div>
             )}
 
@@ -409,7 +410,7 @@ export default function StockCountSheet({ role, scope }) {
       <div style={card}>
         <div style={{ fontSize:15, fontWeight:800, marginBottom:6 }}>{tr('ตรวจนับ / เฟิร์มยอด')}</div>
         <div style={{ fontSize:12, color:'var(--muted)', lineHeight:1.65, marginBottom:12 }}>
-          {tr("กรอก")} <b>{tr('ยอดที่นับได้จริง')}</b> ({tr("ไม่ใช่ผลต่าง) ระบบคิดส่วนต่างให้เอง แล้วบันทึกเป็นรายการ 🔧 ปรับยอดทีเดียวทั้งคลัง · เว้นว่าง = ยังไม่นับ ไม่แตะยอดเดิม · กรอก 0 = นับแล้วไม่มีของ")}
+          {tr("กรอก")} <b>{tr('ยอดที่นับได้จริง')}</b> ({tr("ไม่ใช่ผลต่าง) ระบบคิดส่วนต่างให้เอง แล้วบันทึกเป็นรายการ ปรับยอดทีเดียวทั้งคลัง · เว้นว่าง = ยังไม่นับ ไม่แตะยอดเดิม · กรอก 0 = นับแล้วไม่มีของ")}
         </div>
 
         <DraftRestoreBar draft={pendingDraft} what={`${tr("ใบนับ")} ${lineFilter}`}
@@ -438,7 +439,7 @@ export default function StockCountSheet({ role, scope }) {
         {pendHereCount > 0 && (
           <NoticeBar tone="warn" style={{ marginBottom:12 }}>
             <b>{n0(pendHereCount)} {tr('พาร์ทมีใบปรับยอดค้างรออนุมัติ')}</b>
-            {' · '}{tr('ยอดในจอยังไม่รวมใบนั้น — กรอกไม่ได้จนกว่าจะอนุมัติ/ตีกลับที่แท็บ')} 📦 Stock
+            {' · '}{tr('ยอดในจอยังไม่รวมใบนั้น — กรอกไม่ได้จนกว่าจะอนุมัติ/ตีกลับที่แท็บ')} <Icon glyph="📦" size="1em" /> Stock
           </NoticeBar>
         )}
         {!lineFilter ? (
@@ -459,7 +460,7 @@ export default function StockCountSheet({ role, scope }) {
                   return (
                     <div key={r.mat_no} className={`sc-card${typed ? ' sc-typed' : ''}`}>
                       <MatLabel mat={r.mat_no} name={r.part_name} />
-                      {r.fromLevels && <div style={{ fontSize:11, color:'var(--muted)' }}>🆕 {tr('ทะเบียนตั้งไว้ที่ไลน์นี้ · ยังไม่เคยมีรายการ')}</div>}
+                      {r.fromLevels && <div style={{ fontSize:11, color:'var(--muted)' }}><Icon glyph="🆕" size="1em" /> {tr('ทะเบียนตั้งไว้ที่ไลน์นี้ · ยังไม่เคยมีรายการ')}</div>}
                       {pend && <div style={{ fontSize:11, color:'var(--amber)', fontWeight:700 }}>
                         ⏳ {tr('มีใบค้างรออนุมัติ')} {pend.qty > 0 ? '+' : ''}{n0(pend.qty)}{pend.by ? ` · ${pend.by}` : ''}</div>}
                       <div className="sc-row">
@@ -495,7 +496,7 @@ export default function StockCountSheet({ role, scope }) {
                       <tr key={r.mat_no}>
                         <td style={{ ...td, maxWidth:320 }}>
                           <MatLabel mat={r.mat_no} name={r.part_name} />
-                          {r.fromLevels && <div style={{ fontSize:11, color:'var(--muted)' }}>🆕 {tr('ทะเบียนตั้งไว้ที่ไลน์นี้ · ยังไม่เคยมีรายการ')}</div>}
+                          {r.fromLevels && <div style={{ fontSize:11, color:'var(--muted)' }}><Icon glyph="🆕" size="1em" /> {tr('ทะเบียนตั้งไว้ที่ไลน์นี้ · ยังไม่เคยมีรายการ')}</div>}
                           {pend && <div style={{ fontSize:11, color:'var(--amber)', fontWeight:700 }}>
                             ⏳ {tr('มีใบค้างรออนุมัติ')} {pend.qty > 0 ? '+' : ''}{n0(pend.qty)}{pend.by ? ` · ${pend.by}` : ''}
                             {' · '}{tr('กรอกไม่ได้จนกว่าจะอนุมัติ/ตีกลับ')}</div>}
@@ -563,7 +564,7 @@ export default function StockCountSheet({ role, scope }) {
               {canCount ? (
                 <button style={{ ...btn('var(--accent)'), opacity: saving || !summary.changed ? 0.5 : 1 }}
                   disabled={saving || !summary.changed} onClick={save}>
-                  {saving ? tr("กำลังบันทึก…") : `💾 ${tr("บันทึกผลตรวจนับ")} (${summary.changed})`}
+                  {saving ? tr("กำลังบันทึก…") : `${tr("บันทึกผลตรวจนับ")} (${summary.changed})`}
                 </button>
               ) : (
                 <span style={{ fontSize:12, color:'var(--muted)' }}>{tr('ดูอย่างเดียว — ต้องมีสิทธิ์ line_stock:issue จึงบันทึกได้')}</span>
@@ -587,7 +588,7 @@ export default function StockCountSheet({ role, scope }) {
           <div style={{ marginLeft:'auto', display:'flex', flexWrap:'wrap', gap:8 }}>
             {canCount && !!shipGap.open.length && (
               <button style={{ ...btn('#ef4444'), opacity: cutting ? 0.6 : 1 }} disabled={cutting} onClick={postMissingCuts}>
-                {cutting ? tr("กำลังหัก…") : `🚚 ${tr("หักย้อนหลัง")} ${shipGap.open.length} ${tr("ใบ")} (${n0(openQty)} ${tr("ชิ้น")})`}
+                {cutting ? tr("กำลังหัก…") : `${tr("หักย้อนหลัง")} ${shipGap.open.length} ${tr("ใบ")} (${n0(openQty)} ${tr("ชิ้น")})`}
               </button>
             )}
             {!!(shipGap.open.length || shipGap.unresolved.length) && (
@@ -598,7 +599,7 @@ export default function StockCountSheet({ role, scope }) {
           </div>
         </div>
         <div style={{ fontSize:12, color:'var(--muted)', lineHeight:1.65, marginBottom:10 }}>
-          {tr("หน้า 🚚 Delivery หักสต็อกให้อัตโนมัติตอนกด “ส่งแล้ว” — ใบที่หักไม่ได้ (จับคู่เลข SAP ไม่ได้ หรือของไม่เคยถูกบันทึกเข้าคลัง) จะเตือนบนจอครั้งเดียวแล้วหายไป ยอดคงเหลือจึงค้างสูงกว่าจริง")}
+          {tr("หน้า Delivery หักสต็อกให้อัตโนมัติตอนกด “ส่งแล้ว” — ใบที่หักไม่ได้ (จับคู่เลข SAP ไม่ได้ หรือของไม่เคยถูกบันทึกเข้าคลัง) จะเตือนบนจอครั้งเดียวแล้วหายไป ยอดคงเหลือจึงค้างสูงกว่าจริง")}
           <br />
           🔴 {tr("ใบที่ส่ง")} <b>{tr('ก่อน')}</b> {tr("รอบตรวจนับล่าสุดของพาร์ทนั้นถูกกันออกแล้ว")}
           {shipGap.closedByCount.length > 0 && <> ({shipGap.closedByCount.length} {tr("ใบ")})</>} —
@@ -607,7 +608,7 @@ export default function StockCountSheet({ role, scope }) {
 
         {!fgDest ? (
           <div style={{ fontSize:13, color: 'var(--amber)' }}>
-            ⚠️ {tr("ยังไม่มีกฎรับเข้าอัตโนมัติของ FG (เลขขึ้นต้น 1) — ตั้งที่แท็บ ⚙️ รับเข้าอัตโนมัติ ก่อน ระบบจึงจะรู้ว่าต้องหักออกจากคลังไหน")}
+            ⚠️ {tr("ยังไม่มีกฎรับเข้าอัตโนมัติของ FG (เลขขึ้นต้น 1) — ตั้งที่แท็บ รับเข้าอัตโนมัติ ก่อน ระบบจึงจะรู้ว่าต้องหักออกจากคลังไหน")}
           </div>
         ) : !shipGap.open.length && !shipGap.unresolved.length ? (
           <div style={{ fontSize:13, color:'var(--accent)' }}>{tr('✅ ไม่มีใบค้าง — ยอดขาออกตรงกับ ledger ทั้งหมด')}</div>

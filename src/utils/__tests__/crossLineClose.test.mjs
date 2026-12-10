@@ -76,8 +76,8 @@ test('🔴 ไม่รู้ชื่อไลน์เจ้าของใบ
 });
 
 test('ป้ายกะอ่านออก', () => {
-  assert.equal(crossLineWhen(R('A1', SESS('s', { shift: 'night', work_date: '2026-10-30' }))), '🌙 กะดึก 30/10/26');
-  assert.equal(crossLineWhen(R('A1', SESS('s', { shift: 'day', work_date: '2026-07-05' }))), '☀️ กะเช้า 05/07/26');
+  assert.equal(crossLineWhen(R('A1', SESS('s', { shift: 'night', work_date: '2026-10-30' }))), 'กะดึก 30/10/26');
+  assert.equal(crossLineWhen(R('A1', SESS('s', { shift: 'day', work_date: '2026-07-05' }))), 'กะเช้า 05/07/26');
 });
 
 test('ทุกสถานะที่ปิดไม่ได้ ต้องมีข้อความบอกเหตุผล (ห้ามเงียบ)', () => {

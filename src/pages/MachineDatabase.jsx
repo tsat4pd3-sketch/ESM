@@ -34,6 +34,7 @@ import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import Modal from '../components/Modal';
+import Icon from '../components/Icon';
 
 /* ─── shared little UI bits ─────────────────────────────────── */
 function Field({ label, hint, children }) {
@@ -394,7 +395,7 @@ export default function MachineDatabase() {
             <OverflowMenu items={[{ key: 'brand', icon: '🏷️', label: tr("แยกยี่ห้อจากชื่อ"), badge: brandTodo.length, onClick: () => setShowBrandReview(true),
               hidden: !(canEdit && hasBrandCol && brandTodo.length > 0) }]} />
             {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}
-              title={typeGate.ok ? undefined : typeGate.text}>{typeGate.ok ? tr('จัดการประเภทเครื่องจักร') : tr('🔒 ประเภทเครื่องจักร (ดูอย่างเดียว)')}</button>}
+              title={typeGate.ok ? undefined : typeGate.text}>{typeGate.ok ? tr('จัดการประเภทเครื่องจักร') : <><Icon glyph="🔒" size="1em" /> {tr('ประเภทเครื่องจักร (ดูอย่างเดียว)')}</>}</button>}
             {canCreate && <button type="button" className="pg-btn primary" onClick={() => openEdit()}>{tr('+ เพิ่มเครื่องจักร')}</button>}
           </>
         ) : null} />
@@ -491,7 +492,7 @@ export default function MachineDatabase() {
                     {item.io_no && <span style={{ fontSize: 11, color: 'var(--text2)', fontFamily: 'monospace' }}>I/O {item.io_no}</span>}
                     {item.machine_types && (
                       <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-pill)', background: `${tint(item.machine_types.color, 'dim')}`, color: item.machine_types.color, fontWeight: 700 }}>
-                        {item.machine_types.icon || ''} {tr(item.machine_types.label)}
+                        <Icon glyph={item.machine_types.icon || ''} size="1em" /> {tr(item.machine_types.label)}
                       </span>
                     )}
                     {item.automation_level && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)', color: 'var(--text2)', fontWeight: 700 }}>{automationDisplay(item.automation_level)}</span>}
@@ -540,9 +541,9 @@ export default function MachineDatabase() {
                       style={{ flex: '1 1 110px', padding: '7px 6px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700,
                         cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : 1,
                         border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent)' : 'var(--bg2)', color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
-                      {locked ? '🔒 ' : ''}{k.icon} {tr(k.label)}</button>;
+                      {locked ? <><Icon glyph="🔒" size="1em" /></> : ''}<Icon glyph={k.icon} size="1em" /> {tr(k.label)}</button>;
                   })}
-                  {!mcGate.ok && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 5, lineHeight: 1.5, flex: '1 1 100%' }}>🔒 {tr(mcGate.text)}</div>}
+                  {!mcGate.ok && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 5, lineHeight: 1.5, flex: '1 1 100%' }}><Icon glyph="🔒" size="1em" /> {tr(mcGate.text)}</div>}
                 </div>
                 {kindOf(editing.equipment_kind) === 'die' && (
                   <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 5, lineHeight: 1.5 }}>
@@ -715,7 +716,7 @@ export default function MachineDatabase() {
                         );
                       }
                       return (
-                        <Field label={laneN > 1 ? `🔀 ${tr("หยุดแล้วกระทบกี่เลน (ไลน์นี้มี")} ${laneN} ${tr("เลน")})` : tr("🏭 ของกลางของสาย")}>
+                        <Field label={laneN > 1 ? `${tr("หยุดแล้วกระทบกี่เลน (ไลน์นี้มี")} ${laneN} ${tr("เลน")})` : tr("ของกลางของสาย")}>
                           <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', marginBottom: laneN > 1 ? 6 : 0 }}>
                             <input type="checkbox" checked={editing.stops_whole_line === true}
                               onChange={e => setEditing(f => ({ ...f, stops_whole_line: e.target.checked }))} />
@@ -886,7 +887,7 @@ function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange 
         {types.map(t => (
           <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
             <span style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: t.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}>{t.icon || ''} {tr(t.label)}
+            <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}><Icon glyph={t.icon || ''} size="1em" /> {tr(t.label)}
               {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}</span>
             {canEdit && (
               <>

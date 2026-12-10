@@ -15,6 +15,7 @@
 import { useState } from 'react';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* กรอบแผนที่ (lon/lat) + สเกล → viewBox 1000 × H
    ซูมไว้ที่ "แนวโรงงานจริง" (สมุทรปราการ → ระยอง) ไม่กินพื้นที่ว่างทางเหนือ */
 const B = { lon0: 99.90, lon1: 102.15, lat0: 12.42, lat1: 14.15 };
@@ -108,7 +109,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
                 background: on ? 'var(--accent)' : 'var(--bg3)', color: on ? 'var(--accent-ink)' : 'var(--text)',
                 border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`,
               }}>
-                {g.icon} {tr(g.short)}
+                <Icon glyph={g.icon} size="1em" /> {tr(g.short)}
                 {g.key && <span style={{ marginLeft: 5, opacity: 0.75 }}>
                   {zones.reduce((a, z) => a + z.companies.filter(c => c.groupMeta?.key === g.key).length, 0)}
                 </span>}
@@ -175,7 +176,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
                 {c.real && <circle cx={x} cy={y} r={r + 7} fill="none" stroke="#22c55e" strokeWidth="2" opacity="0.55" />}
                 <circle cx={x} cy={y} r={r} fill={col} stroke="#fff" strokeWidth={c.real ? 3.5 : 2.5} />
                 {/* ไอคอน = กลุ่มธุรกิจ (ทุกโซนมีหลายกลุ่มคละกัน ต้องดูออกจากหมุดเลย) */}
-                <text x={x} y={y + 5} textAnchor="middle" fontSize={c.real ? 15 : 12}>{c.groupMeta?.icon || '🏭'}</text>
+                <text x={x} y={y + 5} textAnchor="middle" fontSize={c.real ? 15 : 12}>{c.groupMeta?.icon || ''}</text>
                 {/* ★ = บริษัทเรา (ข้อมูลจริง) */}
                 {c.real && <>
                   <circle cx={x + r - 1} cy={y - r + 1} r="8" fill="#22c55e" stroke="#fff" strokeWidth="1.5" />

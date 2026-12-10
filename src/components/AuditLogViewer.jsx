@@ -134,7 +134,7 @@ export default function AuditLogViewer({ client, tables, limit = 300, intro, fmt
                 <div>
                   <span style={{ color: 'var(--muted)' }}>{tr('ยอดเข้า:')}</span>{' '}
                   <b>{r.new_data?.owner_line || tr('(ไม่รู้ไลน์)')}</b>
-                  {r.new_data?.shift ? ` · ${r.new_data.shift === 'night' ? tr('🌙 กะดึก') : tr('☀️ กะเช้า')}` : ''}
+                  {r.new_data?.shift ? ` · ${r.new_data.shift === 'night' ? tr('กะดึก') : tr('กะเช้า')}` : ''}
                   {r.new_data?.work_date ? ` · ${String(r.new_data.work_date).slice(0, 10)}` : ''}
                   {r.new_data?.qty_ok != null ? ` · ${r.new_data.qty_ok} ${tr("ชิ้น")}` : ''}
                 </div>

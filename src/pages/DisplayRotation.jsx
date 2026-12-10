@@ -238,7 +238,7 @@ export default function DisplayRotation() {
     const res = await supabase.from('display_rotations').upsert(payload, { onConflict: 'user_id' }).select('user_id');
     setSaving(false);
     if (!checkWriteRows(res, tr("บันทึกรอบจอ"), { zeroMsg: tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์ตั้งจอนี้ (นอกส่วนงานที่ดูแล หรือไม่มีสิทธิ์ “จอวนหน้า”)") })) return;
-    toast.success(online ? tr("บันทึกแล้ว — กด 🔄 รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที") : tr("บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)"));
+    toast.success(online ? tr("บันทึกแล้ว — กด รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที") : tr("บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)"));
     setDirty(false);
     setReloadKey(k => k + 1);
   };
@@ -286,7 +286,7 @@ export default function DisplayRotation() {
         </div>
         {loaded && screens.length === 0 && (
           <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {tr("ยังไม่มีบัญชีจอ (role 📺 จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่")} /add-user
+            {tr("ยังไม่มีบัญชีจอ (role จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่")} /add-user
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' }}>

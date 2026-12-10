@@ -19,6 +19,7 @@ import LineSelect from './LineSelect';
 import { loadPmTeams, pmTeamsSync } from '../utils/pmTeams';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 export default function ViewAsModal({ current, onClose, onApply }) {
   const [role, setRole] = useState(current?.role || 'leader');
   const [deptAdmin, setDeptAdmin] = useState(!!current?.deptAdmin);
@@ -73,7 +74,7 @@ export default function ViewAsModal({ current, onClose, onApply }) {
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', padding: 4 }}>✕</button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 12 }}>
-          {tr("ดูระบบเหมือนที่ user role นั้นเห็น (เมนู/ปุ่ม/ขอบเขตข้อมูล) — เฉพาะแท็บนี้ · ออกได้จากป้าย 🎭 ล่างจอ")}
+          {tr("ดูระบบเหมือนที่ user role นั้นเห็น (เมนู/ปุ่ม/ขอบเขตข้อมูล) — เฉพาะแท็บนี้ · ออกได้จากป้าย ล่างจอ")}
         </div>
         <div style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', marginBottom: 14, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', fontSize: 11.5, color: 'var(--amber)', lineHeight: 1.55 }}>
           ⚠️ {tr("จำลองเฉพาะ \"การมองเห็น\" ฝั่งจอ — ถ้ากดบันทึก ระบบยังบันทึกด้วยสิทธิ์จริงของบัญชี admin (ฝั่งฐานข้อมูลไม่ได้ถูกจำลอง) จึงควรใช้ดูอย่างเดียว")}
@@ -90,7 +91,7 @@ export default function ViewAsModal({ current, onClose, onApply }) {
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--amber)', marginBottom: 12, cursor: 'pointer' }}>
             <input type="checkbox" checked={deptAdmin} onChange={e => setDeptAdmin(e.target.checked)}
               style={{ width: 16, height: 16, accentColor: '#eab308' }} />
-            {tr('🛡️ เป็นแอดมินหน่วยงานด้วย (ได้ action เพิ่มตามคอลัมน์ในหน้าจัดการสิทธิ์)')}
+            {<><Icon glyph="🛡️" size="1em" /> {tr('เป็นแอดมินหน่วยงานด้วย (ได้ action เพิ่มตามคอลัมน์ในหน้าจัดการสิทธิ์)')}</>}
           </label>
         )}
 

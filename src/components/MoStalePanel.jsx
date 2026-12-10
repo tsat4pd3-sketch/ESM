@@ -30,6 +30,7 @@ import { chaseSideMeta } from '../utils/moChase';
 import { handoffGapMeta } from '../utils/moHandoffGaps';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const FIRST_ROWS = 8;   // โชว์ก่อน 8 ใบ ที่เหลือพับ + บอกจำนวนที่พับ (§5.5 "ห้ามตัดข้อมูลเงียบ")
 
 /** ชิปตัวเลข — กดได้ = ปุ่ม (ตัวกรองของหน้าแม่) · กดไม่ได้ = span (ขั้นที่ไม่ใช่ stage เช่นใบตีกลับ) */
@@ -133,7 +134,7 @@ export default function MoStalePanel({
       )}
       {approx > 0 && (
         <div style={{ fontSize: 11.5, color: 'var(--text2)', marginBottom: 6 }}>
-          ℹ️ <b>{approx} {tr('ใบไม่มีเวลาเข้าขั้น')}</b> {tr('จึงนับจากวันแจ้งไปก่อน — ตัวเลขของใบเหล่านี้')}<b>{tr('เก่ากว่าความจริง')}</b>
+          <Icon glyph="ℹ️" size="1em" /> <b>{approx} {tr('ใบไม่มีเวลาเข้าขั้น')}</b> {tr('จึงนับจากวันแจ้งไปก่อน — ตัวเลขของใบเหล่านี้')}<b>{tr('เก่ากว่าความจริง')}</b>
         </div>
       )}
 
@@ -209,7 +210,7 @@ export default function MoStalePanel({
                 if (!sel) return null;
                 return (<>
                   <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 4, lineHeight: 1.5 }}>
-                    {sel.meta.icon} <b>{tr(sel.meta.label)}</b> — {tr(sel.meta.hint)}
+                    <Icon glyph={sel.meta.icon} size="1em" /> <b>{tr(sel.meta.label)}</b> — {tr(sel.meta.hint)}
                   </div>
                   <div style={{ display: 'grid', gap: 3, alignContent: 'start' }}>
                     {sel.targets.map(t => {
@@ -255,7 +256,7 @@ export default function MoStalePanel({
                 }}>
                 <b style={{ color: toneInk(o._tone), minWidth: 62 }}>{o._stale.days} {tr('วัน')}</b>
                 <b style={{ color: 'var(--text)' }}>{o.mo_no || tr('(ยังไม่ออกเลข MO)')}</b>
-                <span>· {o._stale.icon} {tr('รอ')}{o._stale.title}</span>
+                <span>· <Icon glyph={o._stale.icon} size="1em" /> {tr('รอ')}{o._stale.title}</span>
                 <span>· {teamName(o.mtn_dept) || tr("(ไม่ระบุทีม)")}</span>
                 {o.line_name && <span>· {o.line_name}</span>}
                 {o.machine_no && <span>· {o.machine_no}</span>}
@@ -299,7 +300,7 @@ export default function MoStalePanel({
       ) : gaps && gaps.total > 0 && (
         <div style={{ marginTop: 10, borderTop: '1px dashed var(--border2)', paddingTop: 9 }}>
           <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 6 }}>
-            🔗 {tr("ส่งต่อแล้วแต่ปลายทางไม่มีใครทำ")} · <b style={{ color: statusColor('bad') }}>{gaps.total} {tr('ใบ')}</b>
+            <Icon glyph="🔗" size="1em" /> {tr("ส่งต่อแล้วแต่ปลายทางไม่มีใครทำ")} · <b style={{ color: statusColor('bad') }}>{gaps.total} {tr('ใบ')}</b>
             <div style={{ fontSize: 11.5, fontWeight: 400, color: 'var(--text2)', marginTop: 2 }}>
               {tr("ใบต้นทางปิดไปแล้ว (ส่งต่อ = จบที่ทีมนั้น) — ใบพวกนี้")}<b>{tr('ไม่อยู่ในกองค้างข้างบน')}</b> {tr("และไม่อยู่ในคิวของใคร")}
             </div>
@@ -313,7 +314,7 @@ export default function MoStalePanel({
             {gaps.groups.map(g => (
               <div key={g.key}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: statusColor(g.tone) }}>
-                  {g.icon} {tr(g.label)} · {g.n} {tr("ใบ")}
+                  <Icon glyph={g.icon} size="1em" /> {tr(g.label)} · {g.n} {tr("ใบ")}
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text2)', marginBottom: 4 }}>{tr(g.hint)}</div>
                 <div style={{ display: 'grid', gap: 4, alignContent: 'start' }}>

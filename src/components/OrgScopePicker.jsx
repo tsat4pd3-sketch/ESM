@@ -124,11 +124,11 @@ export default function OrgScopePicker({
   const ccHint = useMemo(() => {
     if (!index || !ccAllowed || isCc || isPlant(value)) return null;
     const { code, multi } = index.ccOf(value.kind, value.value);
-    if (multi) return { text: `💰 ${multi} ${tr("รหัส")}`, title: 'ไลน์ในกลุ่มนี้ใช้ cost center คนละรหัส — เลือกทีละรหัสที่ช่อง 💰', code: null };
+    if (multi) return { text: `${multi} ${tr("รหัส")}`, title: 'ไลน์ในกลุ่มนี้ใช้ cost center คนละรหัส — เลือกทีละรหัสที่ช่อง', code: null };
     if (!code) return null;
     const pickable = ccOpts.some(o => o.value === code);
     return {
-      text: `💰 ${code}`, code: pickable ? code : null,
+      text: `${code}`, code: pickable ? code : null,
       title: pickable ? `cost center ${tr("ของหน่วยนี้ — กดเพื่อดูตามรหัสนี้แทน")}` : `cost center ${tr("ของหน่วยนี้")} (${code})`,
     };
   }, [index, value, ccAllowed, isCc, ccOpts]);
@@ -140,7 +140,7 @@ export default function OrgScopePicker({
     const mine = inside ? ccOpts.filter(o => inside.has(o.value)) : [];
     const rest = inside ? ccOpts.filter(o => !inside.has(o.value)) : ccOpts;
     const groups = [];
-    if (mine.length) groups.push({ label: `📍 ${tr("ใน")} ${index.labelOf(value.kind, value.value)}`, items: mine });
+    if (mine.length) groups.push({ label: `${tr("ใน")} ${index.labelOf(value.kind, value.value)}`, items: mine });
     let cur = null;
     rest.forEach((o) => {
       const g = o.cc_group || 'รหัสที่ผังยังไม่ผูกหน่วย';
@@ -159,7 +159,7 @@ export default function OrgScopePicker({
       /* "ทุกรหัส" ตอนกรองด้วย cc อยู่ = ถอยไปหน่วยเจ้าของ (ไม่ใช่กระโดดไปทั้งโรงงาน) */
       onChange={e => (e.target.value ? emit(e.target.value) : emit(ownerKey || 'plant'))}
       style={{ width: 210, fontSize: 13, ...inputStyle, ...(isCc ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : null) }}>
-      <option value="">💰 {allOf('รหัส Cost Center')}</option>
+      <option value="">{allOf('รหัส Cost Center')}</option>
       {/* รหัสที่เลือกไว้แต่ไม่อยู่ในตัวเลือก (ผังเปลี่ยน/นอกขอบเขต) ต้องไม่หายเงียบ */}
       {ghost && isCc && <option value={ghost.key}>⚠ {tr(ghost.label)}</option>}
       {ccGroups.map(g => (
@@ -215,7 +215,7 @@ export default function OrgScopePicker({
       label: o.kind === 'plant' ? `${SCOPE_KIND_META.plant.icon} ${plantLabel}` : optionLabel(o),
       sub: o.kind === 'plant' || o.kind === 'division' ? '' : [
         index.pathOf(o.kind, o.value).join(' › ') || (SCOPE_KIND_META[o.kind]?.label || ''),
-        o.cost_center ? `💰 ${o.cost_center}` : (o.cc_multi ? `💰 ${o.cc_multi} รหัส` : ''),
+        o.cost_center ? `${o.cost_center}` : (o.cc_multi ? `${o.cc_multi} รหัส` : ''),
       ].filter(Boolean).join(' · '),
       group: o.kind === 'plant' ? '' : (SCOPE_KIND_META[o.kind]?.label || ''),
       // 🔴 รหัส cc อยู่ใน keywords ⇒ พิมพ์ "2140462000" เจอ "PD3" (คำสั่ง user 23/09)
@@ -223,11 +223,11 @@ export default function OrgScopePicker({
     }));
     const ccRows = ccGroups.flatMap(g => g.items.map(o => ({
       id: o.key,
-      label: `💰 ${o.value}${o.cc_name ? ` · ${o.cc_name}` : ''}`,
+      label: `${o.value}${o.cc_name ? ` · ${o.cc_name}` : ''}`,
       sub: (o.owners || []).length
         ? `${tr("ผูกกับ")} ${(o.owners || []).map(w => index.labelOf(w.kind, w.value)).join(' · ')}`
         : 'ผังยังไม่มีหน่วยไหนผูกรหัสนี้',
-      group: `💰 ${g.label}`,
+      group: `${g.label}`,
       keywords: [o.cc_name, ...(o.owners || []).map(w => w.value)].filter(Boolean).join(' '),
     })));
     const sOpts = ccAllowed ? [...orgRows, ...ccRows] : orgRows;
@@ -248,9 +248,9 @@ export default function OrgScopePicker({
   const flush = () => { if (cur && cur.items.length) groups.push(cur); cur = null; };
   opts.forEach((o) => {
     if (o.kind === 'plant') { flush(); groups.push({ label: null, items: [o] }); return; }
-    if (o.kind === 'ccgroup') { flush(); cur = { label: `💰 ${o.label}`, items: [] }; return; }
+    if (o.kind === 'ccgroup') { flush(); cur = { label: `${o.label}`, items: [] }; return; }
     if (o.kind === 'cost_center') { if (!cur) cur = { label: null, items: [] }; cur.items.push(o); return; }   // แถวรหัสอยู่ใต้หัวกลุ่มของมัน (parentKey เป็น plant แต่ห้ามแตกกลุ่ม)
-    if (o.kind === 'division') { flush(); cur = { label: `${o.icon || '🏢'} ${o.label}`, items: [], div: o }; return; }
+    if (o.kind === 'division') { flush(); cur = { label: `${o.icon || ''} ${o.label}`, items: [], div: o }; return; }
     if (o.parentKey === 'plant') { flush(); cur = { label: null, items: [o] }; return; }
     if (!cur) cur = { label: null, items: [] };
     cur.items.push(o);
@@ -262,7 +262,7 @@ export default function OrgScopePicker({
   const ccLabel = (o) => {
     const nm = o.cc_name || (o.owners?.[0] ? index.labelOf(o.owners[0].kind, o.owners[0].value) : '');
     const n = index?.lineNamesOf ? index.lineNamesOf('cost_center', o.value).length : 0;
-    return `💰 ${o.value}${nm ? ` · ${nm}` : ''}${n > 1 ? ` (${n} ${tr("ไลน์")})` : ''}`;
+    return `${o.value}${nm ? ` · ${nm}` : ''}${n > 1 ? ` (${n} ${tr("ไลน์")})` : ''}`;
   };
   const render = (o) => (
     <option key={o.key} value={o.key} disabled={!canPick(o)}>
@@ -280,7 +280,7 @@ export default function OrgScopePicker({
         ? (
           <optgroup key={i} label={tr(g.label)}>
             {g.div && (!kinds || kinds.includes('division')) && (
-              <option value={g.div.key} disabled={!canPick(g.div)}>{`${g.div.icon || '🏢'} ${g.div.label} (${tr("ทั้งฝ่าย")})`}</option>
+              <option value={g.div.key} disabled={!canPick(g.div)}>{`${g.div.icon || ''} ${g.div.label} (${tr("ทั้งฝ่าย")})`}</option>
             )}
             {g.items.map(render)}
           </optgroup>

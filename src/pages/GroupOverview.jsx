@@ -23,6 +23,7 @@ import InfoMore from '../components/InfoMore';
 import { tr, dateLocale } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { getWorkDate, addDaysStr as shiftDate } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 /* ══ 🏢 ภาพรวมกลุ่มบริษัท TSG (Group Overview) — MOCKUP หลายโรงงาน · 2026-08-05 ══════════
    โจทย์ผู้บริหาร: "ระบบนี้ตอนนี้คุมโรงงานเราโรงเดียว ถ้าจะดูภาพรวมหลายบริษัทในกลุ่มทำได้มั้ย"
@@ -155,7 +156,7 @@ const LTYPES = [
    (ถ้าจะยุบทั้งระบบจริง ต้องแก้ LINE_TYPES ใน src/utils/lineTypes.js + migrate ข้อมูลไลน์ที่เป็น hydroform) */
 const LT_MERGE = { hydroform: 'stamping' };
 const normLt = (v) => (v ? (LT_MERGE[v] || v) : null);
-const ltLabel = (v) => LTYPES.find(t => t.value === v)?.label || tr("📦 ไม่ระบุประเภท");
+const ltLabel = (v) => LTYPES.find(t => t.value === v)?.label || tr("ไม่ระบุประเภท");
 const ltShort = (v) => (ltLabel(v).split(' / ')[0] || '').trim();
 
 const SHIFT_MIN_FALLBACK = 570;
@@ -490,7 +491,7 @@ export default function GroupOverview() {
         sub={<>
           {/* breadcrumb: TSG › กลุ่มธุรกิจ › บริษัท */}
           <span style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-            {crumbBtn(`🏢 ${ORG.code}`, () => setSel(s => ({ axis: s.axis, node: null, comp: null })), !bizNode)}
+            {crumbBtn(`${ORG.code}`, () => setSel(s => ({ axis: s.axis, node: null, comp: null })), !bizNode)}
             {bizNode && <><span style={{ color: 'var(--muted)' }}>›</span>
               {crumbBtn(`${bizNode.icon} ${tr(bizNode.name)}`, () => setSel(s => ({ ...s, comp: null })), !compNode)}</>}
             {compNode && <><span style={{ color: 'var(--muted)' }}>›</span>
@@ -533,7 +534,7 @@ export default function GroupOverview() {
                 key: t.value ?? '', label: `${tr(t.label)}${t.extra ? ' *' : ''}`, badge: t.value ? tree.typeCount[t.value] : undefined,
                 title: t.extra ? tr("ยังไม่มีใน master ประเภทไลน์ปัจจุบัน (ต้องเพิ่มถ้าทำ multi-company จริง)") : undefined }))} />
             <InfoMore size={11.5}>
-              {tr("ประเภทไลน์ของ")} <b>TSAT4</b> {tr("มาจากที่ตั้งไว้ในหน้า ⚙️ ตั้งค่าผังไลน์")} ·
+              {tr("ประเภทไลน์ของ")} <b>TSAT4</b> {tr("มาจากที่ตั้งไว้ในหน้า ตั้งค่าผังไลน์")} ·
               <b> {tr("ไฮโดรฟอร์มนับรวมใน \"ปั๊มขึ้นรูป")} / Metal Forming"</b> ({tr("งานขึ้นรูปโลหะเหมือนกัน — รวมเฉพาะการแสดงผลหน้านี้) · * = ประเภทที่โรงงานเรายังไม่มี (เราเป็นงานโลหะ) ต้องเพิ่มเมื่อเปิดใช้หลายบริษัทจริง")}
             </InfoMore>
           </div>
@@ -564,7 +565,7 @@ export default function GroupOverview() {
         {/* ── KPI ของขอบเขตที่กำลังดู ── */}
         <div style={{ display: 'grid', gap: 10, gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))' }}>
           <Kpi
-            label={compNode ? tr('🏭 ไลน์ผลิต') : bizNode ? tr('🏢 บริษัทใน') + (sel.axis === 'map' ? tr('โซนนี้') : tr('กลุ่มธุรกิจ')) : (sel.axis === 'map' ? tr('🗺️ โซนพื้นที่') : tr('🗂️ กลุ่มธุรกิจ'))}
+            label={compNode ? tr('ไลน์ผลิต') : bizNode ? tr('บริษัทใน') + (sel.axis === 'map' ? tr('โซนนี้') : tr('กลุ่มธุรกิจ')) : (sel.axis === 'map' ? tr('โซนพื้นที่') : tr('กลุ่มธุรกิจ'))}
             /* 📏 ใส่หน่วยกำกับเสมอ — เลขนับลอยๆ ตอบไม่ได้ว่านับอะไร (UI §6.18 ข้อ 4) */
             value={compNode ? `${compNode.lines.length} ${tr("ไลน์")}`
               : bizNode ? `${bizNode.companies.length} ${tr("บริษัท")}`
@@ -629,7 +630,7 @@ export default function GroupOverview() {
                 }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                      <span style={{ fontSize: 24 }}>{g.icon}</span>
+                      <span style={{ fontSize: 24 }}><Icon glyph={g.icon} size="1em" /></span>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 16, fontWeight: 700 }}>{tr(g.name)}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(g.desc)}</div>
@@ -694,7 +695,7 @@ export default function GroupOverview() {
           {sel.axis === 'map' && bizNode.thaiMap && (
             <div style={card}>
               <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
-                {bizNode.icon} {tr(bizNode.name)} — {tr("แผนที่พื้นที่")}
+                <Icon glyph={bizNode.icon} size="1em" /> {tr(bizNode.name)} — {tr("แผนที่พื้นที่")}
               </div>
               <ThailandZoneMap
                 zones={[bizNode]}
@@ -708,7 +709,7 @@ export default function GroupOverview() {
           )}
 
           <div style={card}>
-            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{tr('เทียบผลการผลิตรายบริษัท —')} {bizNode.icon} {tr(bizNode.name)}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{tr('เทียบผลการผลิตรายบริษัท —')} <Icon glyph={bizNode.icon} size="1em" /> {tr(bizNode.name)}</div>
             <RankBars items={bizNode.companies} onPick={(c) => setPickComp(c)} />
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 9 }}>
               {tr("เรียงตาม")} OEE · <b>{tr('คลิกชื่อบริษัทเพื่อดูรายไลน์')}</b>
@@ -844,7 +845,7 @@ export default function GroupOverview() {
                   const lp = +(l.actual / l.target * 100).toFixed(1);
                   return (
                     <tr key={`${l.comp?.key}-${l.line}-${i}`}>
-                      {!compNode && <td style={TD}>{l.comp?.groupMeta?.icon} {tr(l.comp?.groupMeta?.short)}</td>}
+                      {!compNode && <td style={TD}><Icon glyph={l.comp?.groupMeta?.icon} size="1em" /> {tr(l.comp?.groupMeta?.short)}</td>}
                       {!compNode && (
                         <td style={TD}>
                           <button onClick={() => setPickComp(l.comp)} style={{
@@ -891,7 +892,7 @@ export default function GroupOverview() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 19, fontWeight: 800 }}>{pickComp.code}</div>
                 <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                  {pickComp.groupMeta.icon} {tr(pickComp.groupMeta.short)} · {pickComp.region}
+                  <Icon glyph={pickComp.groupMeta.icon} size="1em" /> {tr(pickComp.groupMeta.short)} · {pickComp.region}
                 </div>
               </div>
               {pickComp.real
@@ -959,7 +960,7 @@ export default function GroupOverview() {
           background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: 0,
           fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left',
         }}>
-          <span>{showHow ? '▼' : '▶'}</span> {tr('🛠️ ถ้าจะรองรับหลายบริษัทในกลุ่มจริง ต้องทำอะไรบ้าง')}
+          <span>{showHow ? '▼' : '▶'}</span> {<><Icon glyph="🛠️" size="1em" /> {tr('ถ้าจะรองรับหลายบริษัทในกลุ่มจริง ต้องทำอะไรบ้าง')}</>}
           <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>{tr('(สรุปเชิงเทคนิค)')}</span>
         </button>
         {showHow && (

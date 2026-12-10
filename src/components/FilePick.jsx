@@ -11,7 +11,7 @@ const DEFAULT_STYLE = {
   background: 'var(--bg2)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
 };
 
-export default function FilePick({ onFile, accept = ATTACH_ACCEPT, label = '📎 แนบไฟล์', disabled, baseStyle }) {
+export default function FilePick({ onFile, accept = ATTACH_ACCEPT, label = 'แนบไฟล์', disabled, baseStyle }) {
   const [busy, setBusy] = useState(false);
   return (
     <label style={{ ...(baseStyle || DEFAULT_STYLE), display: 'inline-block', opacity: disabled || busy ? 0.6 : 1 }}>

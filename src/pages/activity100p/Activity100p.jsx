@@ -34,6 +34,7 @@ import use100p from './use100p.js';
 import { exportXlsx } from './io.js';
 import useEdit100p from './useEdit100p';
 import Dashboard100p from './Dashboard100p';
+import Icon from '../../components/Icon';
 
 const THIS_YEAR = new Date().getFullYear();
 const TITLE = '100P & CR';
@@ -192,7 +193,7 @@ export default function Activity100p() {
               {cfg.yearly && yearPick}
               {cfg.yearly && !cfg.readonly && canEdit && (
                 <button className="pg-btn" onClick={copyPrev} disabled={busy || !data} title={tr('คัดลอกโปรเจคที่ใช้งานของปีก่อนมาปีนี้ (ไม่รวมยอดลด · ที่มีแล้วข้าม)')}>
-                  📋 {tr('คัดลอกจากปีที่แล้ว')}
+                  <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </button>
               )}
               <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>

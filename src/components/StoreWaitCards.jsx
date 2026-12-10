@@ -178,7 +178,7 @@ function RequestCard({ c, img, onClick }) {
       alert={c.status === 'pending' && c.waitMin != null && c.waitMin >= 60}
       rows={[
         { k: c.status === 'pending' ? tr("รอมาแล้ว") : tr("ไลน์เรียกเมื่อ"), v: wt ? `${wt}` : tr("ไม่ทราบเวลา") },
-        { k: tr("ที่มา"), v: c.kind === 'raw' ? tr("🧱 ไลน์ child ขอวัตถุดิบ") : c.source === 'store' ? tr("🏬 สโตร์ส่งตามแผนผลิต") : tr("📦 ไลน์ขอเบิก") },
+        { k: tr("ที่มา"), v: c.kind === 'raw' ? tr("ไลน์ child ขอวัตถุดิบ") : c.source === 'store' ? tr("สโตร์ส่งตามแผนผลิต") : tr("ไลน์ขอเบิก") },
         { k: tr("ใช้ทำ"), v: c.useFor || null },
         { k: tr("หยิบแล้ว"), v: c.pickedQty != null ? fmtQty(c.pickedQty) : null },
         { k: tr("⚠️ เลข MAT"), v: c.fgWarn ? tr("เป็น FG (1xxx) — สโตร์ตัดจ่ายไม่ได้ ถามไลน์ว่าต้องการเลข 2xxx/3xxx/5xxx ตัวไหน") : null },
