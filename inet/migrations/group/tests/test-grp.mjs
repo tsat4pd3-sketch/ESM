@@ -26,15 +26,16 @@ await db.exec(`
 create or replace function auth.uid() returns uuid language sql stable as $f$ select (nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'sub')::uuid $f$;
 grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;
 create table public.org_nodes (id uuid primary key, kind text, name text, parent_id uuid, is_active boolean default true);
-create table public.profiles (id uuid primary key, org_node_id uuid, full_name text);
+create table public.profiles (id uuid primary key, org_node_id uuid, full_name text, role text);
 create table public.employees (id serial primary key, org_node_id uuid, name text);
 create table public.org_assignments (id serial primary key, profile_id uuid, org_node_id uuid, kind text default 'head', starts_on date, ends_on date);
 create table public.four_m_logs (id serial primary key, note text);
 create table public.role_permissions (id serial primary key, role text, perm text);
 create table public.no_rls_table (id int);
+create table public.notifications (id serial primary key, user_id uuid, title text);
 create view public.v_4m as select * from public.four_m_logs;
 do $d$ declare t text; begin
-  foreach t in array array['org_nodes','profiles','employees','org_assignments','four_m_logs','role_permissions'] loop
+  foreach t in array array['org_nodes','profiles','employees','org_assignments','four_m_logs','role_permissions','notifications'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy allow_all on public.%I for all to authenticated using (true) with check (true)', t);
     execute format('grant all on public.%I to authenticated, service_role', t);
@@ -57,8 +58,8 @@ insert into public.employees (org_node_id, name) values ('b0000000-0000-4000-800
 insert into public.four_m_logs (note) values ('old P4 row');
 insert into public.role_permissions (role, perm) values ('admin','x');
 -- ฟังก์ชัน DEFINER แบบที่มีในฐานจริง (ขั้น B+ · 20261209a)
-create table auth.users (id uuid primary key, email text);
-insert into auth.users values ('${ids.A}','a@x'),('${ids.B}','b@x');
+create table auth.users (id uuid primary key, email text, created_at timestamptz default now(), last_sign_in_at timestamptz);
+insert into auth.users (id, email) values ('${ids.A}','a@x'),('${ids.B}','b@x'),('${ids.D}','d@x'),('99999999-0000-4000-8000-000000000009','orphan@x');
 create table public.audit_log (id serial primary key, note text);
 alter table public.audit_log enable row level security;
 create policy read_own on public.audit_log for select to authenticated using (true);
@@ -69,15 +70,40 @@ create function public.rename_4m(p_note text, p_new text) returns jsonb language
   $f$ declare k int; begin update public.four_m_logs set note = p_new where note = p_note; get diagnostics k = row_count; return jsonb_build_object('n', k); end $f$;
 create function public.can_x() returns boolean language sql stable security definer set search_path = '' as
   $f$ select exists (select 1 from public.role_permissions) $f$;
-create function public.get_auth_users() returns table(id uuid, email text) language sql stable security definer set search_path = '' as
-  $f$ select id, email from auth.users $f$;
+create function public.get_auth_users() returns table(id uuid, email text, created_at timestamp with time zone, last_sign_in_at timestamp with time zone)
+  language plpgsql security definer set search_path = '' as
+  $f$ begin
+    if not exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin') then raise exception 'forbidden: admin only'; end if;
+    return query select u.id, u.email::text, u.created_at, u.last_sign_in_at from auth.users u order by u.created_at;
+  end $f$;
+-- ขั้น B++ (20261210a): pg_net จำลอง + ตัวสแกนแจ้งเตือน + ตัวโอนประวัติ
+create schema net;
+create table net.calls (id serial primary key, url text, body jsonb);
+create function net.http_post(url text, headers jsonb default '{}'::jsonb, body jsonb default '{}'::jsonb) returns bigint
+  language sql security definer as $f$ insert into net.calls (url, body) values (url, body) returning id::bigint $f$;
+create function public.fn_scan() returns jsonb language plpgsql security definer set search_path = '' as
+  $f$ declare k int; begin
+    select count(*) into k from public.four_m_logs;
+    perform net.http_post(url := 'http://127.0.0.1:9/x', headers := '{}'::jsonb, body := jsonb_build_object('event', 'scan', 'n', k));
+    return jsonb_build_object('n', k);
+  end $f$;
+create function public.fn_lpa_mgmt_scan(p_shift text, p_force boolean, p_dry boolean) returns jsonb language sql security definer set search_path = '' as
+  $f$ select '{}'::jsonb $f$;
+grant execute on function public.fn_lpa_mgmt_scan(text,boolean,boolean) to anon, authenticated;
+create table public.doc_by (id serial primary key, made_by uuid references public.profiles(id));
+insert into public.doc_by (made_by) values ('${ids.B}');
+create function public.fn_profile_reassign_refs(p_from uuid, p_to uuid) returns table(tbl text, col text, n bigint)
+  language plpgsql security definer set search_path = '' as $f$ begin return; end $f$;
+revoke execute on function public.fn_profile_reassign_refs(uuid,uuid) from public;
+create function public.notify_recipients(p_event text, p_section text default null, p_team text default null, p_line text default null)
+  returns setof uuid language sql stable security definer set search_path = '' as $f$ select id from public.profiles $f$;
 create function public.fn_audit() returns trigger language plpgsql security definer set search_path = '' as
   $f$ begin insert into public.audit_log (note) values ('audit ' || new.note); return new; end $f$;
 create trigger t_audit after insert on public.four_m_logs for each row execute function public.fn_audit();
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -171,6 +197,59 @@ ok((await as('B', () => q(`select public.can_x() v`)))[0].v === true, 'ตัว
 await db.exec(`insert into public.four_m_logs (note) values ('system insert')`);
 ok((await q(`select count(*) n from public.audit_log where note='audit system insert'`))[0].n == 1, 'ระบบ insert (ไม่มีผู้ใช้) → trigger DEFINER ยังเขียน audit ได้');
 ok((await as('M', () => err(`select public.rename_4m('x','y')`))) === null, 'บัญชีไม่ผูกโหนดเรียกได้ แต่ไม่เห็นอะไร (ไม่ error)');
+// ── ขั้น B++ : ไล่มือ + งานระบบวนรายโรงงาน + แจ้งเตือนติดรหัสโรงงาน ──
+await db.exec(`update public.profiles set role = 'admin' where id in ('${ids.A}', '${ids.B}', '${ids.D}')`);
+const emails = async (k) => (await as(k, () => q(`select email from public.get_auth_users() order by email`))).map((r) => r.email).join();
+ok(await emails('B') === 'b@x', 'get_auth_users: แอดมิน P5 เห็นอีเมลแค่คน P5 ' + await emails('B'));
+ok(await emails('A') === 'a@x,d@x,orphan@x', 'get_auth_users: แอดมิน P4 เห็นคน P4 (profile ของ director ผูกเหนือโรงงานอยู่แถว P4) + บัญชีค้างไม่มี profile ' + await emails('A'));
+ok(await emails('D') === 'a@x,b@x,d@x,orphan@x', 'get_auth_users: director เห็นทั้ง 2 โรงงาน + ตัวเอง ' + await emails('D'));
+await db.exec(`update public.profiles set role = 'viewer' where id = '${ids.B}'`);
+ok((await as('B', () => err(`select * from public.get_auth_users()`)))?.includes('admin only'), 'get_auth_users: ไม่ใช่แอดมิน = ยังโดนปฏิเสธเหมือนเดิม');
+ok(await owner('public.fn_scan()') === 'grp_definer', 'ตัวสแกนที่ติดแค่ net → ย้ายไป grp_definer');
+ok(await owner('public.get_auth_users()') !== 'grp_definer', 'get_auth_users ยังเป็นเจ้าของเดิม (แตะ auth.users)');
+ok((await q(`select has_function_privilege('anon', 'public.fn_lpa_mgmt_scan(text,boolean,boolean)', 'execute') x`))[0].x === false, 'fn_lpa_mgmt_scan: anon เรียกไม่ได้แล้ว');
+const rx = await err(`select public.fn_profile_reassign_refs('${ids.B}', '${ids.A}')`);
+ok(rx?.includes('คนละโรงงาน'), 'reassign: โอนประวัติคน P5 ไปบัญชี P4 ไม่ได้ ' + rx);
+ok((await err(`select public.fn_profile_reassign_refs('${ids.B}', '${ids.D}')`))?.includes('คนละโรงงาน'), 'reassign: โอนไป director (ไม่มีโรงงาน) ไม่ได้');
+await db.exec(`delete from net.calls`);
+const per = (await q(`select grp.run_per_plant('public.fn_scan()') r`))[0].r;
+const p4n = Number((await as('A', () => q(`select count(*) n from public.four_m_logs`)))[0].n);
+ok(per[P4]?.n === p4n && per[P5]?.n === 2, 'run_per_plant: แต่ละรอบเห็นแค่ข้อมูลโรงงานนั้น ' + JSON.stringify(per));
+const calls = (await q(`select body from net.calls order by id`)).map((r) => r.body);
+ok(calls.length === 2 && calls.some((b) => b.plant_node_id === P4 && b.n === p4n) && calls.some((b) => b.plant_node_id === P5 && b.n === 2),
+  'แจ้งเตือนแต่ละรอบติดรหัสโรงงานของรอบนั้น ' + JSON.stringify(calls));
+ok((await q(`select current_setting('request.jwt.claims', true) c`))[0].c === '', 'run_per_plant คืนบัตรเดิม (ว่าง) หลังจบ');
+ok((await as('A', () => err(`select grp.run_per_plant('public.fn_scan()')`))) !== null, 'run_per_plant: ผู้ใช้เรียกไม่ได้');
+await db.exec(`delete from net.calls`);
+await as('B', () => db.query(`select public.fn_scan()`));
+ok((await q(`select body from net.calls`))[0]?.body.plant_node_id === P5, 'คน P5 เป็นต้นเรื่อง = แจ้งเตือนติด P5');
+await db.exec(`delete from net.calls; select public.fn_scan()`);
+ok((await q(`select body from net.calls`))[0]?.body.plant_node_id === null, 'ระบบเรียกตรง (ไม่มีบัตร) = plant_node_id null = ทุกโรงงานเหมือนเดิม');
+for (let i = 0; i < 2; i++) await db.exec(load('20261210a_grp_system_jobs_both.sql', 'thai_summit_esm'));
+ok(((await q(`select prosrc from pg_proc where proname = 'fn_scan'`))[0].prosrc.match(/plant_node_id/g) || []).length === 1, 'รัน 10a ซ้ำ ไม่ติดรหัสซ้ำ');
+const rb10 = await db.exec(load('20261210_grp_system_jobs.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rb10.at(-1).rows[0])[0]) === 0, 'rollback B++ คืนเนื้อฟังก์ชันเดิมหมด ' + JSON.stringify((await q(`select proname, prosrc from pg_proc where prosrc like '%grp.home()%' and pronamespace='public'::regnamespace`))));
+ok(await owner('public.fn_scan()') !== 'grp_definer', 'rollback B++ คืนเจ้าของตัวสแกน');
+ok((await q(`select has_function_privilege('anon', 'public.fn_lpa_mgmt_scan(text,boolean,boolean)', 'execute') x`))[0].x === true, 'rollback B++ คืนสิทธิ์เรียก');
+await db.exec(`update public.profiles set role = 'admin' where id = '${ids.B}'`);
+ok(await emails('B') === 'a@x,b@x,d@x,orphan@x', 'rollback B++ get_auth_users กลับเป็นแบบเดิม (ทั้งฐาน)');
+await db.exec(load('20261210a_grp_system_jobs_both.sql', 'thai_summit_esm'));
+ok(await emails('B') === 'b@x', 'รัน B++ ซ้ำหลัง rollback ได้');
+await db.exec(load('20261210_grp_system_jobs.rollback_both.sql', 'thai_summit_esm'));
+// ── แจ้งเตือนไม่ข้ามโรงงาน (20261210b) ──
+const rcp = async (plant) => (await q(`select count(*) n from public.notify_recipients('x', null, null, null${plant ? `, '${plant}'::uuid` : ''})`))[0].n;
+ok(Number(await rcp(P5)) === 1, 'notify_recipients ระบุ P5 = ได้แค่คน P5');
+ok(Number(await rcp(null)) === Number((await q(`select count(*) n from public.profiles`))[0].n), 'notify_recipients 4 ช่องเดิม = ผู้รับเหมือนเดิม (ทุกคน)');
+ok((await q(`select has_function_privilege('authenticated', 'public.notify_recipients(text,text,text,text,uuid)', 'execute') x`))[0].x === false, 'ตัวระบุโรงงานเรียกได้เฉพาะ service_role');
+await db.exec(`set role service_role; insert into public.notifications (user_id, title) values ('${ids.B}', 'ถึง B'), ('${ids.A}', 'ถึง A'); reset role;`);
+ok((await q(`select plant_node_id p from public.notifications where title='ถึง B'`))[0].p === P5, 'service_role เขียนแจ้งเตือนให้คน P5 = แถวลง P5');
+ok((await as('B', () => q(`select title from public.notifications`))).map((r) => r.title).join() === 'ถึง B', 'B เห็นกระดิ่งของตัวเอง ไม่เห็นของ P4');
+ok((await as('A', () => err(`insert into public.notifications (user_id, title) values ('${ids.B}', 'A แอบส่ง')`))) !== null, 'คน P4 เขียนแจ้งเตือนให้คน P5 ไม่ได้');
+for (let i = 0; i < 2; i++) await db.exec(load('20261210b_grp_notify_main.sql', 'thai_summit_esm'));
+ok(true, 'รัน 10b ซ้ำได้');
+const rbN = await db.exec(load('20261210_grp_notify.rollback_main.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbN.at(-1).rows[0])[0]) === 0 && !(await q(`select 1 from pg_trigger where tgname='grp_stamp_recipient'`)).length, 'rollback 10b ถอดหมด');
+ok(await err(`select * from public.notify_recipients('x')`) === null, 'หลัง rollback 10b ตัวเดิมยังเรียกได้');
 const rbDef = await db.exec(load('20261209_grp_definer.rollback_both.sql', 'thai_summit_esm'));
 ok(Number(Object.values(rbDef.at(-1).rows[0])[0]) === 0, 'rollback B+ คืนเจ้าของเดิมหมด ' + JSON.stringify(rbDef.at(-1).rows));
 ok(await owner('public.count_4m()') === 'postgres', 'count_4m กลับเป็นของ postgres');
