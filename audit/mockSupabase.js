@@ -1516,7 +1516,18 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
               { id: 'u2', type: 'custom', def: '', field: '', w: 2, title: 'OEE ตามวัน', sec: '', line: '', lines: [], src: 'session', dim: 'time', measure: 'oee', chart: 'line', shift: '', topN: 10 },
               { id: 'u3', type: 'custom', def: '', field: '', w: 2, title: 'นาทีหยุดตามเครื่อง', sec: '', line: '', lines: [], src: 'downtime', dim: 'machine', measure: 'dt_min', chart: 'pareto', shift: '', topN: 10 },
               { id: 'u4', type: 'custom', def: '', field: '', w: 1, title: 'ยอดผลิตรายไลน์ (กะเช้า)', sec: '', line: '', lines: [], src: 'session', dim: 'line', measure: 'produced', chart: 'bar', shift: 'day', topN: 10 },
-              { id: 'u5', type: 'custom', def: '', field: '', w: 3, title: 'ของเสียตามประเภท', sec: '', line: '', lines: [], src: 'defect', dim: 'defect_type', measure: 'ng_qty', chart: 'table', shift: '', topN: 10 }] }],
+              { id: 'u5', type: 'custom', def: '', field: '', w: 3, title: 'ของเสียตามประเภท', sec: '', line: '', lines: [], src: 'defect', dim: 'defect_type', measure: 'ng_qty', chart: 'table', shift: '', topN: 10 }] },
+          /* 🧩 10/12 การ์ดสร้างเอง (เฟส 2) — `?dash=wdb-5` แหล่ง ใบงาน/เซนเซอร์/KPI + สูตร (ดู KPI เต็มปี: &scale=month&from=2026-01-01) */
+          { id: 'wdb-5', name: 'สร้างเอง เฟส 2 (ตัวอย่าง)', description: 'ใบงาน · เซนเซอร์ · KPI · สูตร', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 'v1', type: 'custom', def: '', field: '', w: 1, title: 'ใบงานตามสถานะ', sec: '', line: '', lines: [], src: 'wf', dim: 'wf_status', measure: 'wf_count', chart: 'bar', shift: '', topN: 10 },
+              { id: 'v2', type: 'custom', def: '', field: '', w: 1, title: 'เวลาเดินใบตามใบงาน', sec: '', line: '', lines: [], src: 'wf', dim: 'wf_def', measure: 'wf_lead', chart: 'table', shift: '', topN: 10 },
+              { id: 'v3', type: 'custom', def: '', field: '', w: 1, title: 'อุณหภูมิเฉลี่ยรายจุด', sec: '', line: '', lines: [], src: 'sensor', kind: 'temp', points: [], dim: 'point', measure: 's_avg', chart: 'bar', shift: '', topN: 10 },
+              { id: 'v4', type: 'custom', def: '', field: '', w: 1, title: 'KPI ตามผลเทียบเป้า', sec: '', line: '', lines: [], src: 'kpi', kpi: '', dim: 'kpi_status', measure: 'kpi_n', chart: 'bar', shift: '', topN: 10 },
+              { id: 'v5', type: 'custom', def: '', field: '', w: 2, title: 'Rework Rate PD1 รายเดือน', sec: '', line: '', lines: [], src: 'kpi', kpi: 'kd-12', dim: 'kpi_month', measure: 'kpi_value', chart: 'line', shift: '', topN: 10 },
+              { id: 'v6', type: 'custom', def: '', field: '', w: 2, title: 'ยอดผลิตต่อกะ รายไลน์', sec: '', line: '', lines: [], src: 'session', dim: 'line', measure: 'calc', chart: 'table', shift: '', topN: 10,
+                calc: { a: 'produced', op: '/', b: 'shifts', k: '', label: 'ยอดผลิตต่อกะ', unit: 'ชิ้น/กะ' } },
+              { id: 'v7', type: 'custom', def: '', field: '', w: 1, title: 'นาทีต่อครั้งที่หยุด', sec: '', line: '', lines: [], src: 'downtime', dim: 'machine', measure: 'calc', chart: 'bar', shift: '', topN: 10,
+                calc: { a: 'dt_min', op: '/', b: 'dt_count', k: '', label: 'นาทีต่อครั้ง (MTTR อย่างง่าย)', unit: 'นาที' } }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {

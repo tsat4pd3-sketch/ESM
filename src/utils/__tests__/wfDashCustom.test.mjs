@@ -110,3 +110,116 @@ test('ประเภท downtime: ถังขยะที่รู้เคร
   assert.equal(r.notes.vague, 1); assert.equal(r.notes.vagueValue, 10);
   assert.deepEqual(customParetoRows(r).map(x => x.value), [30, 20]);
 });
+
+/* ── เฟส 2 (10/12): แหล่ง ใบงาน · เซนเซอร์ · KPI + สูตร + drill-down ───────────────────────────── */
+import { applyOp, drillTable, calcText, customWfDefKeys, customSensorKinds, kpiEntryStatus, isProdSrc } from '../wfDashCustom.js';
+import { statusCounts, leadTime } from '../wfDash.js';
+import { scoreDef } from '../kpiSetup.js';
+
+const wfRows = [
+  { id: 'w1', def_id: 'D1', status: 'approved', created_at: '2026-12-01T02:00:00Z', closed_at: '2026-12-01T12:00:00Z', doc_no: 'A-1' },
+  { id: 'w2', def_id: 'D1', status: 'in_progress', created_at: '2026-12-02T02:00:00Z', closed_at: null, doc_no: 'A-2' },
+  { id: 'w3', def_id: 'D2', status: 'approved', created_at: '2026-11-20T02:00:00Z', closed_at: '2026-12-02T02:00:00Z', doc_no: 'B-1' },
+  { id: 'w4', def_id: 'D2', status: 'rejected', created_at: '2026-12-03T02:00:00Z', closed_at: '2026-12-03T05:00:00Z', doc_no: 'B-2' },
+];
+const wfData = { wfRows, from: '2026-12-01', to: '2026-12-03', scale: 'day', defIdOf: (k) => ({ f1: 'D1', f2: 'D2' }[k] || null), defName: (id) => ({ D1: 'ใบ 1', D2: 'ใบ 2' }[id] || null) };
+
+test('ใบงาน: ใบที่เปิดในช่วง = statusCounts · เวลาเดินใบ = leadTime เฉลี่ย (ตามวันอนุมัติ) · กรองใบงานของการ์ด', () => {
+  const n = customAggregate({ src: 'wf', dim: 'wf_status', measure: 'wf_count', chart: 'bar' }, wfData);
+  assert.equal(n.total, statusCounts(wfRows, wfData).total);
+  const lead = customAggregate({ src: 'wf', dim: 'none', measure: 'wf_lead', chart: 'kpi' }, wfData);
+  assert.equal(lead.total, Math.round(leadTime(wfRows, wfData).avg * 10) / 10);
+  const one = customAggregate({ src: 'wf', def: 'f1', dim: 'wf_def', measure: 'wf_count', chart: 'bar' }, wfData);
+  assert.deepEqual(one.rows.map(x => [x.label, x.value]), [['ใบ 1', 2]]);
+  assert.equal(customAggregate({ src: 'wf', def: 'gone', dim: 'none', measure: 'wf_count', chart: 'kpi' }, wfData).total, null);
+  assert.equal(isProdSrc('wf'), false);
+  assert.deepEqual(customWfDefKeys([{ type: 'custom', src: 'wf', def: 'f1' }]), ['f1']);
+  assert.equal(customWfDefKeys([{ type: 'custom', src: 'wf', def: '' }]), null);
+  assert.deepEqual(customWfDefKeys([{ type: 'custom', src: 'session' }]), []);
+  assert.deepEqual(defKeysNeeded([{ type: 'custom', src: 'wf', def: 'f1' }, { type: 'status_count', def: 'f2' }]).sort(), ['f1', 'f2']);
+  assert.equal(isProdCard({ type: 'custom', src: 'wf' }), false);
+});
+
+const sDaily = [
+  { kind_key: 'temp', point: 'P2', day: '2026-12-01', n: 60, v_sum: 600, v_min: 5, v_max: 20 },
+  { kind_key: 'temp', point: 'P1', day: '2026-12-01', n: 30, v_sum: 900, v_min: 25, v_max: 35 },
+  { kind_key: 'temp', point: 'P1', day: '2026-12-02', n: 90, v_sum: 2700, v_min: 28, v_max: 40 },
+  { kind_key: 'vib', point: 'P1', day: '2026-12-02', n: 10, v_sum: 10, v_min: 1, v_max: 1 },
+  { kind_key: 'temp', point: 'P1', day: '2026-11-30', n: 10, v_sum: 9999, v_min: 0, v_max: 999 },
+];
+test('เซนเซอร์: เฉลี่ยถ่วงนาที (Σv_sum ÷ Σn) · สูงสุด/ต่ำสุด · กรองชนิด/จุด/ช่วง · ต้องเลือกชนิด', () => {
+  const d = { sensorDaily: sDaily, from: '2026-12-01', to: '2026-12-02', scale: 'day', sensorUnit: '°C' };
+  const avg = customAggregate({ src: 'sensor', kind: 'temp', dim: 'point', measure: 's_avg', chart: 'bar' }, d);
+  assert.deepEqual(avg.rows.map(x => [x.label, x.value]), [['P1', 30], ['P2', 10]]);
+  assert.equal(avg.total, Math.round((4200 / 180) * 100) / 100);
+  assert.equal(avg.unit, '°C');
+  assert.equal(customAggregate({ src: 'sensor', kind: 'temp', points: ['P1'], dim: 'none', measure: 's_max', chart: 'kpi' }, d).total, 40);
+  assert.equal(customAggregate({ src: 'sensor', kind: 'temp', dim: 'none', measure: 's_min', chart: 'kpi' }, d).total, 5);
+  const t = customAggregate({ src: 'sensor', kind: 'temp', dim: 'time', measure: 's_avg', chart: 'line' }, { ...d, to: '2026-12-03' });
+  assert.equal(t.rows[2].value, null);   // วันไม่มีค่า = null ไม่ใช่ 0
+  assert.match(customError({ src: 'sensor', dim: 'none', measure: 's_avg', chart: 'kpi' }), /ชนิดข้อมูล/);
+  assert.deepEqual(customSensorKinds([{ type: 'custom', src: 'sensor', kind: 'vib' }, { type: 'custom', src: 'sensor', kind: '' }]), ['vib']);
+});
+
+const kDefs = [
+  { id: 'k1', year: 2026, name: 'Claim', unit: 'Case', scope_value: 'QA', direction: 'down', target_value: 0, target_compare: '<=', commit_value: 1, commit_compare: '<=' },
+  { id: 'k2', year: 2026, name: 'Saving', unit: 'บาท', scope_value: 'MTN', direction: 'up', target_value: 100, target_compare: '>=' },
+  { id: 'k3', year: 2026, name: 'ไม่มีค่า', scope_value: 'QA' },
+];
+const kEnt = [
+  { kpi_id: 'k1', month: 10, value: 0 }, { kpi_id: 'k1', month: 11, value: 1 }, { kpi_id: 'k1', month: 12, value: 3 },
+  { kpi_id: 'k2', month: 11, value: 150 }, { kpi_id: 'k2', month: 9, value: 10 }, { kpi_id: 'k2', month: 12, value: null },
+];
+test('KPI: ค่าที่กรอกในช่วงเดือน · สีจาก scoreDef · ค่าจริงต้องเลือก KPI ตัวเดียว · นับ KPI ที่ไม่มีค่า', () => {
+  const d = { kpiDefs: kDefs, kpiEntries: kEnt, kpiPlans: {}, from: '2026-10-01', to: '2026-12-31', scale: 'month' };
+  const st = customAggregate({ src: 'kpi', dim: 'kpi_status', measure: 'kpi_n', chart: 'bar' }, d);
+  assert.equal(st.total, 4);   // k2 เดือน 9 นอกช่วง · ค่า null ไม่นับ
+  const exp = {};
+  for (const e of kEnt.filter(x => x.value != null && x.month >= 10)) { const s = scoreDef(e.value, kDefs.find(k => k.id === e.kpi_id)).status; exp[s] = (exp[s] || 0) + 1; }
+  assert.deepEqual(Object.fromEntries(st.rows.map(x => [x.key, x.value])), exp);
+  assert.equal(st.notes.kpiNoValue, 1);
+  assert.equal(kpiEntryStatus(kDefs[0], { month: 12, value: 3 }), scoreDef(3, kDefs[0]).status);
+  assert.match(customError({ src: 'kpi', dim: 'kpi_month', measure: 'kpi_value', chart: 'line' }), /KPI ตัวเดียว/);
+  assert.match(customError({ src: 'kpi', kpi: 'k1', dim: 'kpi_unit', measure: 'kpi_value', chart: 'bar' }), /เดือน/);
+  const v = customAggregate({ src: 'kpi', kpi: 'k1', dim: 'kpi_month', measure: 'kpi_value', chart: 'line' }, d);
+  assert.deepEqual(v.rows.map(x => [x.key, x.value]), [['2026-10', 0], ['2026-11', 1], ['2026-12', 3]]);
+  assert.equal(v.total, 3);   // เดือนล่าสุด
+  assert.equal(v.unit, 'Case');
+});
+
+test('สูตร: A op B คิดหลังรวมกลุ่ม · ยอดรวม = สูตรของยอดรวม · หาร 0 = null · กลุ่มที่มีแค่ฝั่ง B ไม่หาย', () => {
+  assert.equal(applyOp(6, '/', 0), null); assert.equal(applyOp(null, '+', 1), null); assert.equal(applyOp(6, '*', 2), 12);
+  const card = normalizeCustom({ src: 'session', dim: 'line', measure: 'calc', chart: 'table', calc: { a: 'produced', op: '/', b: 'shifts' } });
+  assert.equal(customError(card), null);
+  const r = customAggregate(card, base);
+  const prod = customAggregate({ ...card, measure: 'produced' }, base);
+  const sh = customAggregate({ ...card, measure: 'shifts' }, base);
+  for (const x of r.rows) assert.equal(x.value, Math.round((prod.rows.find(y => y.key === x.key).value / sh.rows.find(y => y.key === x.key).value) * 100) / 100);
+  assert.equal(r.total, Math.round((prod.total / sh.total) * 100) / 100);
+  assert.equal(r.notes.notClosed, 1);
+  const k = customAggregate(normalizeCustom({ src: 'session', dim: 'none', measure: 'calc', chart: 'kpi', calc: { a: 'oee', op: '-', k: '100' } }), base);
+  assert.equal(k.total, Math.round((axisOee({ sessions: sessions.filter(s => s.oee != null) }).value - 100) * 100) / 100);
+  assert.match(customError({ src: 'session', dim: 'line', measure: 'calc', chart: 'bar', calc: { a: 'produced', op: '/' } }), /ค่าคงที่/);
+  assert.match(customError({ src: 'session', dim: 'line', measure: 'calc', chart: 'bar', calc: { a: 'dt_min', op: '/', k: 1 } }), /ตัวชี้วัดตัวแรก/);
+  assert.ok(!chartsFor({ dim: 'line', measure: 'calc' }).includes('pareto'));
+  assert.equal(calcText(card), 'ยอดผลิต (ชิ้น) ÷ จำนวนกะ');
+  /* ไลน์ที่มี downtime 0 ใบ ยังอยู่ในสูตร dt_min ÷ dt_count (B ฝั่งเดียว) */
+  const dts = [{ id: 'd1', session_id: 's1', duration_min: 30, ended_at: 'x', machine_no: 'M1' }];
+  const dc = customAggregate(normalizeCustom({ src: 'downtime', dim: 'line', measure: 'calc', chart: 'table', calc: { a: 'dt_min', op: '/', b: 'dt_count' } }), { ...base, downtimes: dts });
+  assert.deepEqual(dc.rows.map(x => [x.key, x.value]), [['L-01', 30]]);
+});
+
+test('drill-down: รายการของกลุ่ม = รายการที่ใช้คิดแท่ง · ผลรวมตรงกับแท่ง · ตัดที่ DRILL_MAX', () => {
+  const r = customAggregate({ src: 'session', dim: 'line', measure: 'shifts', chart: 'bar' }, base);
+  const g = r.rows.find(x => x.key === 'L-01');
+  const t = drillTable({ src: 'session' }, g.items);
+  assert.equal(t.total, g.value); assert.equal(t.rows.length, 2);
+  assert.deepEqual(t.cols.slice(0, 3), ['วันที่', 'ไลน์', 'กะ']);
+  assert.equal(t.rows[0][0], '2026-12-02');   // ล่าสุดก่อน
+  const w = customAggregate({ src: 'wf', dim: 'wf_def', measure: 'wf_count', chart: 'bar' }, wfData);
+  const wt = drillTable({ src: 'wf' }, w.rows.find(x => x.key === 'D1').items, { defName: wfData.defName });
+  assert.equal(wt.rows.length, 2); assert.equal(wt.rows[0][2], 'ใบ 1');
+  const many = Array.from({ length: 350 }, (_, i) => ({ r: { day: '2026-12-01', point: `P${i}`, n: 1, v_sum: 1, v_min: 1, v_max: 1 }, d: '2026-12-01' }));
+  const mt = drillTable({ src: 'sensor' }, many);
+  assert.equal(mt.total, 350); assert.equal(mt.shown, 300);
+});
