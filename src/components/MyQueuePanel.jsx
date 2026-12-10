@@ -25,6 +25,7 @@ import { UserContext } from '../App';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { getActor } from '../utils/actorStamp';
 import { loadProductionLines } from '../utils/useProductionLines';
+import { lineScope } from '../utils/sectionScope';   // ขอบเขตไลน์ชุดเดียวกับหน้าถังเหลือง (08/12)
 import { OPEN_MO_STATUSES, actorSideOf } from '../utils/mtnStepPerm';
 import { isAmTeam } from '../utils/pmTeams';
 import { amApproveAllowed } from '../utils/amApproval';
@@ -183,7 +184,16 @@ export async function loadMyQueue(me) {
     to: t.wf_instances?.subject_kind === 'four_m' ? '/report?tab=4&status=pending' : null }));
 
   const moRows = ok(moR);
-  const mo = moRows?.filter(o => !DEAD.includes(String(o.status || '')));
+  /* 🏷️ **ใบที่ `dept_section` ว่าง ให้ถอยไปอ่านส่วนงานจากทะเบียนไลน์** (08/12 · หน้างานแจ้ง
+     *"อีก 67 รายการระบุส่วนงานไม่ได้ จึงไม่เข้าคิวของใครเลย"*)
+     วัดจริง 08/12: ใบ MO ที่ยังไม่ปิด 287 ใบ — **68 ใบ `dept_section` ว่าง และ *ทั้ง 68 ใบมีชื่อไลน์***
+     ⇒ ตกจากคิวของทุกคนทั้งที่ชี้หน่วยงานได้อยู่แล้วจากไลน์ (ตัวที่บอกว่าเครื่องอยู่ที่ไหน)
+     🔴 **ค่าที่ตรึงบนใบชนะเสมอ · ว่างเท่านั้นถึงถอยไปทะเบียน** (หลักเดียวกับ `checkinUnit.js`)
+     🔴 ไลน์ที่ไม่อยู่ในทะเบียน/ใบไม่มีชื่อไลน์ = **ยังเป็น "ชี้ส่วนงานไม่ได้" เหมือนเดิม ห้ามเดาให้**
+        (จอยังเขียนบอกจำนวนที่เหลืออยู่ — ตัวเลขจะลดลงเพราะชี้ได้จริง ไม่ใช่เพราะกลืนหาย) */
+  const mo = moRows?.filter(o => !DEAD.includes(String(o.status || '')))
+    .map(o => (String(o.dept_section || '').trim() ? o
+      : { ...o, dept_section: secOfLine.get(String(o.line_name || '').trim().toLowerCase()) }));
   /* 🔴 ชนเพดาน = โหลดไม่ครบ ไม่ใช่ "ไม่มีงาน" — ต้องติด `partial` ให้จอเขียนบอก
      (เดิม `partial` ติดเฉพาะตอนคิวรี **ล่ม** ⇒ ตัดแถวทิ้งเงียบๆ แล้วจอยืนยันว่าเคลียร์หมด) */
   const moTruncated = Array.isArray(moRows) && moRows.length >= LIMIT;
@@ -216,7 +226,18 @@ export async function loadMyQueue(me) {
     (moPrR?.data || []).forEach(r => { (by[r.order_id] || (by[r.order_id] = [])).push(r); });
     return by;
   })();
-  return buildQueue({ mo, moAll: mo, moAllCapped: moTruncated, moTruncated,
+  /* 🏷️ ขอบเขต "ถังเหลืองที่คนนี้เปิดดูได้จริง" — **ต้องเป็นกฎเดียวกับหน้าถัง** (08/12 · หน้างานแจ้ง)
+     เคสจริง: ผจก.ฝ่าย PD2 (ถือ `qa:bin_decide` ตามทะเบียน role) เห็นคิว "ถังเหลืองรอ QA 1 รายการ"
+     แต่กดเข้าไปหน้ากรองตามส่วนงานแล้วว่างเปล่า — ใบจริงอยู่ PD3 (HDF2) ⇒ คิวบอกมีงานที่กดไม่ได้
+     🔴 QA ตัวจริงต้องไม่กระทบ: `sections` ของ QA ไม่ตรงไลน์ผลิตสักไลน์ ⇒ `lineScope` คืน
+        `unlimited` (reason `sections_unmatched`) ⇒ `null` = ไม่กรอง = พฤติกรรมเดิมเป๊ะ
+     🔴 อ่านทะเบียนไลน์ไม่ได้ = `unlimited` เช่นกัน (ไม่รู้ ⇒ ไม่กรอง ไม่ใช่ซ่อนงาน) */
+  /* 🔴 ไม่ส่ง `scopeIdx` (แกน cost center) โดยตั้งใจ — แกนนั้นมาแบบ async และ**ทำให้ขอบเขตกว้างขึ้น**
+     เท่านั้น ⇒ ไม่ส่ง = กรองแคบกว่าความจริงไม่ได้ (ทางที่ปลอดภัย: ไม่ซ่อนงานของใคร) */
+  const binScope = lineScope({ role: me.role, lineId: me.lineId || null, sections: me.sections || [], lines: lines || [] });
+  const binScopeNames = binScope.unlimited ? null : binScope.names;
+
+  return buildQueue({ mo, moAll: mo, moAllCapped: moTruncated, moTruncated, binScopeNames,
     prOf: moPrByOrder ? (o) => (moPrByOrder[o.id] || []) : null,
     sessions: ok(sesR), fourM, actions: ok(actR), summaries, levelUps, bins, binsTruncated, redBins, redBinsTruncated, rfqAssess,
     amPending, amPendingTruncated, wfTasks }, me);
@@ -327,7 +348,7 @@ export function invalidateMyQueue() {
 }
 
 export function useMyQueue(open = false) {
-  const { sections, fullName, role, position, mtnTeams } = useContext(UserContext);
+  const { sections, fullName, role, position, mtnTeams, lineId } = useContext(UserContext);
   const [q, setQ] = useState(shared.q);
   const [busy, setBusy] = useState(false);
   const secKey = (sections || []).join('|');        // 🔴 array ใน deps = ยิงซ้ำฟรีๆ → แปลงเป็น string
@@ -355,7 +376,7 @@ export function useMyQueue(open = false) {
         const myTeamKeys = new Set(teams.map(teamKeyOf));
         return await loadMyQueue({
           uid: actor.uid, name: actor.name || fullName || null,
-          sections: secs,
+          sections: secs, role, lineId: lineId || null,
           /* ✍️ เกณฑ์ "ช่องเซ็นที่ตำแหน่งเราเซ็นได้คนเดียว" (13/10) — ชุดเดียวกับ DetailDrawer ใน /mtn-repair
              (actorSideOf + positionRank + สิทธิ์ mtn_repair) ⇒ ใบที่ขึ้นว่า "รอคุณเซ็น" = ใบที่กดเซ็นได้จริง */
           actorSide: actorSideOf({ mtnTeams: teams, role, sections: secs, isAm: isAmTeam }),

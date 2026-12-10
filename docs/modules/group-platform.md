@@ -68,10 +68,25 @@
   · hook พัง = ใส่ `err` + see ว่าง **ไม่ทำ login ล่ม** · บัตรอายุ 1 ชม. ⇒ ย้ายโหนด/มอบหมายใหม่ มีผลเมื่อ token ต่ออายุ
 - **ไม่มีบัตร** (service_role · cron · token เก่าก่อนเปิด hook) ⇒ เห็น/แก้ผ่าน RLS ไม่ได้ (service_role ข้าม RLS อยู่แล้ว) · แถวใหม่ = P4
 - **ไม่แก้ policy เดิมสักตัว** — ด่านโรงงานซ้อนเป็น AS RESTRICTIVE · ตารางใหม่ในอนาคต: `select grp.scope_table('public.x')`
-- **ลำดับบน INET:** a → b (Main) → a → c (DR) → c (Main) → เปิด env hook ใน esm-auth (บรรทัด comment ใน `esm-stack.yaml`) → login ใหม่
+- **ลำดับบน INET:** a → b (Main) → a → c (DR) → c (Main) → **09a ทั้ง 2 ฐาน (ขั้น B+)** → เปิด env hook ใน esm-auth (บรรทัด comment ใน `esm-stack.yaml`) → login ใหม่
 - 🔴 **ช่องที่ยังรั่ว ต้องไล่ก่อนนำร่อง (ขั้น D):** ฟังก์ชัน SECURITY DEFINER (RPC rollup ฯลฯ — วิ่งด้วยสิทธิ์เจ้าของ ข้ามด่าน) ·
   materialized view · edge function ที่ใช้ service_role ทำงานแทนคนโรงงาน 2 (แถวจะลง P4) · storage bucket ·
   unique index ที่หมายถึง "ไม่ซ้ำในโรงงาน" (เช่นชื่อไลน์) ต้องเติม `plant_node_id` · แจ้งเตือนข้ามโรงงาน
+
+### ขั้น B+ — ทะเบียนช่องรั่ว (สำรวจจากฐานจริงแบบอ่านอย่างเดียว 09/12 · ฐาน INET = สำเนาโครงเดียวกัน)
+> user 09/12: *"ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง"* ⇒ ปิดรายการนี้ให้ครบก่อนขั้น D · ยังไม่เปิดให้โรงงานอื่นทดลอง
+
+| ช่องรั่ว | Main | DR | ทางปิด (สถานะ) |
+|---|---|---|---|
+| ฟังก์ชัน SECURITY DEFINER ที่ client เรียกได้ | 120 / 136 | 28 / 30 | 🟡 **ไฟล์ `20261209a_grp_definer_both.sql` + เทส PGlite ✅ 09/12 · รอรันบน INET** — ย้ายเจ้าของไป role `grp_definer` (ไม่ข้าม RLS · ผ่าน policy เดิมด้วย permissive `grp_definer_all` = `true` ซึ่ง Postgres พับ OR ทิ้ง ⇒ policy เดิมไม่ถูกประเมิน ไม่วน) ⇒ ด่านโรงงานบังคับทุกครั้ง · ระบบเรียก (ไม่มีผู้ใช้/service_role) = `grp.is_system()` ผ่าน · จำลองกับฐานจริง: Main ย้าย 79 · คงเดิม 46 (ตัวช่วยสิทธิ์) + 11 (แตะ auth.users/net) · DR ย้าย 25 · คงเดิม 4 + 1 · **ต้องไล่มือ 7 ตัว (Main · คืนแถว+แตะ schema ระบบ):** `get_auth_users` `fn_profile_ref_blockers` `fn_profile_reassign_refs` `fn_home_position_scan` `fn_lpa_mgmt_scan` `fn_lpa_missed_scan` `fn_shift_schedule_scan` · กองตัวช่วยที่ยังวิ่งทั้งฐาน (งานระบบ): `fn_skill_exp_rebuild` `fn_weekly_skill_update` `fn_daily_skill_farm` · เลข running `mtn_assign_mo_no/pr_no` `su_next_doc_no` = ไปรวมข้อ unique index · เดิม: ① ตัวช่วยใน policy (คืน boolean/text · อ่านแค่สิทธิ์ของคนเรียก) = ไม่รั่ว คงเดิม ② ตัวคืนแถว/ยอดรวม (`*_rollup` · `pm_usage_daily*` · `mtn_orders_by_machine` · `esm_benefits_rollup` · `push_coverage` · `notif_rule_reach` · `list_mention_users` · `get_auth_users` …) = **รั่วข้ามโรงงาน** ③ ตัวเขียนที่รับ id จาก client (`su_*` · `wf_*` · `act02_*` · `mtn_stock_move` · `pm_issue_spares` …) = แก้แถวโรงงานอื่นได้ถ้ารู้ id · แถวที่ INSERT ใหม่ไม่รั่ว (ค่า default อ่านบัตรคนเรียกได้แม้อยู่ใน DEFINER) |
+| materialized view | 0 | 0 | ✅ ไม่มี |
+| วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
+| unique index ที่ไม่ใช่ pk | 133 | 82 | ⬜ คัดตัวที่หมายถึง "ไม่ซ้ำในโรงงาน" (ชื่อไลน์ · เลขเครื่อง · เลขใบ running) แล้วเติม `plant_node_id` · ตัวที่เป็น id/รหัสทั้งเครือคงเดิม |
+| storage bucket | 20 (public 14) | 6 (public 5) | ⬜ bucket public = ใครมีลิงก์ก็เปิดได้ (ไม่ใช่ RLS) · path ต้องขึ้นต้นด้วยรหัสโรงงาน + policy เขียนตามโรงงาน |
+| edge function ที่เขียนด้วย service_role | 23 / 30 | — | ⬜ ไม่มีบัตร = แถวลงโรงงานเดิม (P4) · ตัวที่ทำแทนคน (create-user · energy-meter-admin · integration-admin …) ต้องส่งต่อโรงงานของคนเรียก · ตัวสแกนตามเวลาต้องวนรายโรงงาน |
+| cron | 15 | 13 | ⬜ ยังไม่รันบน INET อยู่แล้ว · ตอนเปิดต้องวนรายโรงงาน (ข้อเดียวกับบรรทัดบน) |
+| แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | ⬜ ผู้รับต้องกรองโรงงานเดียวกับแถวต้นเรื่อง |
+| ฟังก์ชัน DR ชี้ Main ตายตัว (401 บน INET) | — | 4 ตัว | ✅ 09/12 อ่าน `MAIN_URL`/`MAIN_ANON_KEY` จาก env (INET ตั้งใน `esm-dr-functions` · Supabase ไม่ตั้ง = ค่าเดิม) |
 
 ### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
 - ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ

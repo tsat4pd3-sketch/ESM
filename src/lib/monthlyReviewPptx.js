@@ -71,11 +71,13 @@ const C = {
   barOrange: 'E2772E',  // แท่งกราฟ (กลางช่วง ramp ของ template)
   amber: 'C88A00',      // สถานะ ON GOING (ศัพท์สถานะ TSG: watch)
   tint: 'F2F2F2',       // แถวสลับตาราง (อยู่ใน prompt palette ทางการ)
-  border: 'D9D9D9',
-  grey: '555555',
+  border: '80BF9B',     // เขียวอ่อนใน palette template (เดิม D9D9D9 อยู่นอก palette · 08/12)
+  grey: '0D0D0D',       // ข้อความรอง = "อื่น" ใน palette template (เดิม 555555 อยู่นอก palette · 08/12)
   white: 'FFFFFF',
 };
 const FONT = 'Tahoma';
+/* inset กล่องข้อความของ template จริง (lIns/rIns 91425 · tIns/bIns 45700 EMU) — pptxgenjs margin = pt */
+const TPL_M = [7.2, 7.2, 3.6, 3.6];
 
 const r1 = v => (v == null || Number.isNaN(v) ? null : Math.round(v * 10) / 10);
 const pct = v => (v == null ? '—' : `${Number(v).toFixed(1)}%`);
@@ -1214,6 +1216,19 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
   const { default: PptxGen } = await import('pptxgenjs');
   const pres = new PptxGen();
   pres.layout = 'LAYOUT_WIDE'; // 13.33 × 7.5 in
+  pres.theme = { headFontFace: FONT, bodyFontFace: FONT };
+  /* 🧩 footer อยู่ใน slide master เหมือน template จริง (08/12 · user "export ออกมาไม่ได้แบบนี้")
+     เดิมวาด footer + เลขหน้าเป็น text ลอยทุกสไลด์ ⇒ เลขหน้าไม่ใช่ field (แทรก/ลบสไลด์แล้วเลขไม่วิ่ง)
+     · CONTENT = โลโก้ + THAI SUMMIT GROUP (Arial Rounded 20B) + เลขหน้า field slidenum (Tahoma 12 ขวา)
+     · CLOSING = footer แต่ไม่มีเลขหน้า (template หน้าปิด) · PLAIN = ปก/divider ไม่มี footer */
+  const FOOTER_OBJS = [
+    ...(logoDataUrl ? [{ image: { x: 0.273, y: 7.052, w: 0.26, h: 0.26, data: logoDataUrl } }] : []),
+    { text: { text: 'THAI SUMMIT GROUP', options: { x: 0.505, y: 6.948, w: 3.667, h: 0.438, fontFace: 'Arial Rounded', fontSize: 20, bold: true, color: C.green, align: 'left', valign: 'top', margin: TPL_M } } },
+  ];
+  pres.defineSlideMaster({ title: 'TSG_R01_CONTENT', background: { color: C.white }, objects: FOOTER_OBJS,
+    slideNumber: { x: 10.282, y: 7.148, w: 3.0, h: 0.399, fontFace: FONT, fontSize: 12, color: C.green, align: 'right', valign: 'middle', margin: [3.6, 7.2, 3.6, 7.2] } });
+  pres.defineSlideMaster({ title: 'TSG_R01_CLOSING', background: { color: C.white }, objects: FOOTER_OBJS });
+  pres.defineSlideMaster({ title: 'TSG_R01_PLAIN', background: { color: C.white }, objects: [] });
 
   /* 📷 โหลดรูปหลักฐาน (MO ก่อน/หลังซ่อม + Kaizen) เป็น dataURL — best-effort: โหลดไม่ได้ = ข้ามรูปนั้น เด็คห้ามพัง */
   const imgData = async (url) => {
@@ -1244,7 +1259,6 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
   }
   const MON = monthLabel(data.monthKey);
   const NEXT = nextMonthLabel(data.monthKey);
-  let pageNo = 0;
 
   /* เพดานล่างของเนื้อหาทุกสไลด์ — footer เริ่ม 6.948 ห้ามมีอะไรเลยเส้นนี้ (กฎ layout ข้อ 2) */
   const SAFE_BOTTOM = 6.85;
@@ -1271,16 +1285,13 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
   };
 
   /* ── ตำแหน่งตายตัวตาม template R01 (กฎ: ห้ามขยับข้ามหน้า) ── */
-  const footer = (s) => {
-    if (logoDataUrl) s.addImage({ data: logoDataUrl, x: 0.273, y: 7.052, w: 0.26, h: 0.26 });
-    // x จริงของ template = 0.505 แต่กล่องนั้นมี inset ภายใน — เราตั้ง margin 0 จึงขยับ x ให้เท่า "จุดที่ตัวอักษรเริ่มจริง" (ไม่งั้นทับโลโก้)
-    s.addText('THAI SUMMIT GROUP', { x: 0.62, y: 6.948, w: 3.55, h: 0.438, fontFace: FONT, fontSize: 20, bold: true, color: C.green, align: 'left', valign: 'middle', margin: 0 });
-    s.addText(String(pageNo), { x: 10.28, y: 7.12, w: 2.75, h: 0.32, fontFace: FONT, fontSize: 12, color: C.green, align: 'right', valign: 'top', margin: 0 });
-  };
+  /* footer + เลขหน้าอยู่ใน slide master แล้ว (ดู defineSlideMaster ด้านบน) — คงชื่อไว้เป็น no-op ให้จุดเรียกเดิม */
+  const footer = () => {};
   // หัวเรื่อง/หัวข้อย่อย — ย่อขนาดฟอนต์เองให้จบบรรทัดเดียวเสมอ (fit:'shrink' ใช้ไม่ได้จริง ดูกฎ layout ข้อ 1)
   const head = (s, title, subtitle) => {
-    s.addText(title, { x: 0.28, y: 0.28, w: 12.5, h: 0.71, fontFace: FONT, fontSize: fitOneLine(title, 12.5, 36, 18), bold: true, color: C.green, align: 'left', valign: 'top', margin: 0 });
-    if (subtitle) s.addText(subtitle, { x: 0.42, y: 1.05, w: 12.3, h: 0.44, fontFace: FONT, fontSize: fitOneLine(subtitle, 12.3, 20, 11), bold: true, color: C.green, align: 'left', valign: 'top', margin: 0 });
+    // กล่อง/inset ตาม template หน้า 2–4 (0.28,0.28 · 11.54×0.71 · inset 7.2/3.6pt) — ความกว้างที่ใช้วัด = กล่อง − inset
+    s.addText(title, { x: 0.28, y: 0.28, w: 11.54, h: 0.71, fontFace: FONT, fontSize: fitOneLine(title, 11.34, 36, 18), bold: true, color: C.green, align: 'left', valign: 'top', margin: TPL_M });
+    if (subtitle) s.addText(subtitle, { x: 0.42, y: 1.05, w: 12.3, h: 0.44, fontFace: FONT, fontSize: fitOneLine(subtitle, 12.1, 20, 11), bold: true, color: C.green, align: 'left', valign: 'top', margin: TPL_M });
   };
   // Headline box ตาม template: พื้นเขียวเข้ม 0D3D14 ตัวขาว Tahoma 20 Bold
   const headline = (s, text, x, y, w = 2.6) => {
@@ -1371,19 +1382,20 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
     s.addText(text, { x, y: yy, w, h, fontFace: FONT, fontSize: fs, italic, color, align: 'left', valign: 'top', margin: 0 });
     return yy + h;
   };
-  // สไลด์ divider ตาม template: รูปเต็มฝั่งขวา + ระนาบขาวขอบเฉียง + หัวข้อเขียว 40 Bold ฝั่งซ้าย (ไม่มี footer)
-  const divider = (s, title, photo) => {
-    if (photo) s.addImage({ data: photo, x: 5.92, y: 0, w: 7.41, h: 7.5, sizing: { type: 'cover', w: 7.41, h: 7.5 } });
-    s.addShape('rect', { x: -0.05, y: 0, w: 6.1, h: 7.5, fill: { color: C.white } });
-    s.addShape('rtTriangle', { x: 6.05, y: 0, w: 1.31, h: 7.5, flipV: true, fill: { color: C.white } });
-    // กล่องแคบกว่า template เล็กน้อย (6.3 แทน 7.27) — หัวข้อของเรายาวกว่า "Agenda : xxx" ต้องไม่ชนขอบเฉียง
-    s.addText(title, { x: 0.1, y: 2.98, w: 6.3, h: 0.77, fontFace: FONT, fontSize: fitOneLine(title, 6.2, 36, 16), bold: true, color: C.green, align: 'center', valign: 'middle', margin: 0 });
+  /* สไลด์ divider ตาม template หน้า 7 (08/12): รูป (5.92,0) 7.41×7.51 · ระนาบขาว flowChartManualInput
+     (−0.05,0.05) 7.51×7.41 หมุน 90° flipH · หัวข้อ (0,2.976) 7.27×0.774 40B กลาง · ไม่มี footer (master PLAIN)
+     tplCrop = รูปของ template เอง → ครอปล่าง 5.569% แบบต้นฉบับ · รูปอื่น = cover เต็มกรอบ */
+  const divider = (s, title, photo, tplCrop = false) => {
+    if (photo && tplCrop) s.addImage({ data: photo, x: 5.92, y: 0, w: 7.414, h: 7.512 / 0.94431, sizing: { type: 'crop', x: 0, y: 0, w: 7.414, h: 7.512 } });
+    else if (photo) s.addImage({ data: photo, x: 5.92, y: 0, w: 7.41, h: 7.5, sizing: { type: 'cover', w: 7.41, h: 7.5 } });
+    s.addShape('flowChartManualInput', { x: -0.049, y: 0.049, w: 7.511, h: 7.414, rotate: 90, flipH: true, fill: { color: C.white }, line: { type: 'none' } });
+    s.addText(title, { x: 0, y: 2.976, w: 7.27, h: 0.774, fontFace: FONT, fontSize: fitOneLine(title, 7.07, 40, 16), bold: true, color: C.green, align: 'center', valign: 'top', margin: TPL_M });
   };
-  const newSlide = () => { pageNo += 1; return pres.addSlide(); };
+  const newSlide = (kind = 'CONTENT') => pres.addSlide({ masterName: `TSG_R01_${kind}` });
 
   /* 📷 แถบหลักฐาน ก่อน → หลัง (≤3 คู่) — ใช้ทั้งสไลด์ระดับส่วนงานและสไลด์เจาะรายไลน์ */
   const photoStrip = (s, pairs, stripY, cov) => {
-    s.addText(`${tr("หลักฐานการแก้ไข ก่อน → หลัง (รูปจากใบซ่อม MO / Kaizen ที่หน้างานแนบ) · countermeasures")} ${cov.fixed}/${cov.total} ${tr("รายการ")}`,
+    s.addText(`BEFORE → AFTER EVIDENCE (PHOTOS FROM MO WORK ORDERS / KAIZEN) · COUNTERMEASURES ${cov.fixed}/${cov.total}`,
       { x: 0.6, y: stripY, w: 12.1, h: 0.26, fontFace: FONT, fontSize: 10.5, bold: true, color: C.green, align: 'left', margin: 0 });
     pairs.slice(0, 3).forEach((p, i) => {
       const px = 0.6 + i * 4.15;
@@ -1416,9 +1428,9 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
   /* ที่มาของเป้าต้องอ่านออกบนสไลด์ — 3 กรณีคนละเรื่องกัน ห้ามเขียนรวมเป็นอันเดียว */
   const targetNote = (tg) => {
     if (tg.isDefault || tg.configured === false) return data.targets?.failed
-      ? tr(" · ⚠ อ่านเป้าจากระบบไม่สำเร็จ ใช้ค่ามาตรฐาน")
-      : tr(" · ค่ามาตรฐาน ยังไม่ได้ตั้งเป้า");
-    if (tg.missing?.length) return ` · ${tg.missing.map(k => k.toUpperCase()).join('/')} ${tr("ยังไม่ได้ตั้ง ใช้ค่ามาตรฐานแทน")}`;
+      ? ' · ⚠ TARGET READ FAILED — DEFAULT USED'
+      : ' · DEFAULT (TARGET NOT SET)';
+    if (tg.missing?.length) return ` · ${tg.missing.map(k => k.toUpperCase()).join('/')} NOT SET — DEFAULT USED`;
     return '';
   };
   /** OEE ของไตรมาส (q=1..4) หรือทั้งปี (q=null) — ถ่วงน้ำหนักด้วยเวลารับภาระ ห้าม mean-of-percentages */
@@ -1432,36 +1444,40 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
 
   /* ── Slide 1: Title (R01 — พื้นขาว โลโก้บนกลาง แถบรูปท้ายสไลด์) ── */
   {
-    const s = newSlide();
+    const s = newSlide('PLAIN');
     if (logoDataUrl) s.addImage({ data: logoDataUrl, x: 5.92, y: 0.28, w: 1.25, h: 1.25 });
     const coverTitle = `MONTHLY PERFORMANCE REVIEW ${MON}`;
     /* ⚠️ 2026-09-09 (user: "หน้าแรกยังเพี้ยน"): กล่องหัวเรื่อง 1.72 สูง 0.77 = ก้น 2.49
        แต่บรรทัด FULL DATA เคยวางที่ 2.42 → **ทับกัน 0.07"** (ตัวตรวจ overlap ตั้งเกณฑ์ 0.12" จึงรอด)
        และหัวเรื่องยังตกบรรทัดเพราะ fitOneLine คำนวณพอดีเป๊ะ ไม่เผื่อกรณีเครื่องปลายทาง
        ไม่มีฟอนต์ Tahoma แล้ว substitute ฟอนต์ที่กว้างกว่า ⇒ ย่นกล่องหัวเรื่อง + วาง FULL DATA ต่อจากก้นจริง */
-    s.addText(coverTitle, { x: 0.6, y: 1.66, w: 12.13, h: 0.70, fontFace: FONT, fontSize: fitOneLine(coverTitle, 12.13, 40, 20), bold: true, color: C.green, align: 'center', valign: 'middle', margin: 0 });
-    if (FULL) s.addText(`${tr("FULL DATA — เจาะรายไลน์ (")}${data.depts.reduce((a, d) => a + d.lines.length, 0)} ${tr("ไลน์) ·")} ${YEAR}`,
-      { x: 0.6, y: 2.40, w: 12.13, h: 0.28, fontFace: FONT, fontSize: 13, bold: true, color: C.orange, align: 'center', valign: 'middle', margin: 0 });
+    // 08/12: กล่องตาม template หน้า 1 (1.646,1.723 · 10.04×0.774 · inset) — FULL DATA ต่อใต้ก้นจริง 2.497 ไม่ทับ
+    s.addText(coverTitle, { x: 1.646, y: 1.723, w: 10.04, h: 0.774, fontFace: FONT, fontSize: fitOneLine(coverTitle, 9.84, 40, 20), bold: true, color: C.green, align: 'center', valign: 'top', margin: TPL_M });
+    if (FULL) s.addText(`FULL DATA — LINE DRILL-DOWN (${data.depts.reduce((a, d) => a + d.lines.length, 0)} LINES) · ${YEAR}`,
+      { x: 1.646, y: 2.50, w: 10.04, h: 0.26, fontFace: FONT, fontSize: 13, bold: true, color: C.orange, align: 'center', valign: 'middle', margin: 0 });
     const who = [presenter, position].filter(Boolean).join(', ');
     s.addText([
       ...(who ? [T(who, { breakLine: true })] : []),
       T([orgLine, MON].filter(Boolean).join(', '), {}),
-    ], { x: 3.03, y: 2.76, w: 7.27, h: 0.95, fontFace: FONT, fontSize: 18, color: C.green, align: 'center', valign: 'top', margin: 0 });
-    s.addText('My Quality Declaration', { x: 5.07, y: 4.33, w: 3.16, h: 0.4, fontFace: FONT, fontSize: 18, bold: true, italic: true, color: C.green, align: 'center', margin: 0 });
-    s.addText('“I will not accept, produce and deliver non-quality work”', { x: 2.30, y: 5.10, w: 9.12, h: 0.4, fontFace: FONT, fontSize: 18, color: C.green, align: 'center', margin: 0 });
+    ], { x: 3.03, y: 2.76, w: 7.27, h: 0.95, fontFace: FONT, fontSize: 18, color: C.green, align: 'center', valign: 'top', margin: TPL_M });
+    s.addText('My Quality Declaration', { x: 5.07, y: 4.33, w: 3.16, h: 0.4, fontFace: FONT, fontSize: 18, bold: true, italic: true, color: C.green, align: 'center', margin: TPL_M });
+    s.addText('“I will not accept, produce and deliver non-quality work”', { x: 2.30, y: 5.10, w: 9.12, h: 0.4, fontFace: FONT, fontSize: 18, color: C.green, align: 'center', margin: TPL_M });
     const declTh = tr("“ผมจะไม่รับ, ไม่ทำและไม่ส่งมอบงานที่ไม่มีคุณภาพ”");
-    s.addText(declTh, { x: 3.78, y: 5.64, w: 5.78, h: 0.4, fontFace: FONT, fontSize: fitOneLine(declTh, 5.7, 18, 11), color: C.green, align: 'center', margin: 0 });
+    s.addText(declTh, { x: 3.78, y: 5.64, w: 5.78, h: 0.4, fontFace: FONT, fontSize: fitOneLine(declTh, 5.58, 18, 11), color: C.green, align: 'center', margin: TPL_M });
     /* แถบรูปท้ายสไลด์ปก
        ⚠️ 2026-09-08 (user: "ภาพตก"): ใบที่ 4 เคยอยู่ x=12.69 กว้าง 2.02 → ขอบขวา 14.71
           บนสไลด์กว้าง 13.33 = **โผล่ให้เห็นแค่ 0.64" หายไปนอกจอ 68%** และห่างจากใบที่ 3
           ถึง 1.44" ทั้งที่ใบ 1→2→3 ห่างกัน ~2.2" เท่ากัน (เลขหลุดตอนถอดสเปคจาก template)
           ⇒ วางเป็นระยะเท่ากันจากใบที่ 3 แล้วบลีดพ้นขอบแค่เล็กน้อยตามต้นฉบับ */
+    /* 08/12: ตำแหน่ง/ขนาดตาม template หน้า 1 เป๊ะ (ยืดเต็มกรอบแบบต้นฉบับ) · ใบที่ 3 ครอปขวา 30.36% เหมือน template
+       strip ต้องส่งมาเรียงตามช่อง (ช่องที่โหลดไม่ได้ = null ข้ามช่องนั้น ห้ามเลื่อนรูปถัดไปมาแทน) */
     const strip = photos?.strip || [];
     const POSN = [
-      { x: 4.85, y: 6.10, w: 2.10, h: 1.27 }, { x: 7.08, y: 6.10, w: 2.03, h: 1.26 },
-      { x: 9.23, y: 6.07, w: 2.02, h: 1.30 }, { x: 11.38, y: 6.10, w: 2.02, h: 1.27 },
+      { x: 2.300, y: 6.100, w: 2.097, h: 1.272 }, { x: 4.529, y: 6.103, w: 2.031, h: 1.263 },
+      { x: 6.677, y: 6.072, w: 2.022 / (1 - 0.3036), h: 1.296, sizing: { type: 'crop', x: 0, y: 0, w: 2.022, h: 1.296 } },
+      { x: 8.826, y: 6.072, w: 2.022, h: 1.272 },
     ];
-    POSN.forEach((p, i) => { if (strip[i]) s.addImage({ data: strip[i], ...p, sizing: { type: 'cover', w: p.w, h: p.h } }); });
+    POSN.forEach((p, i) => { if (strip[i]) s.addImage({ data: strip[i], ...p }); });
   }
 
   /* ── Slide 2: Agenda (R01 — ลิสต์เลขสีเขียว ไม่มีวงกลมส้มแล้ว) ── */
@@ -1471,7 +1487,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
     // ชื่อไลน์ในวาระ: ยาวเกิน 6 ไลน์ ให้ย่อเป็น "+อีก N ไลน์" (เลือกทั้งโรงงาน = 26 ไลน์ ไม่งั้นล้นหน้า)
     const lineBrief = (d) => {
       const nm = d.lines.map(l => l.name);
-      return nm.length > 6 ? `${nm.slice(0, 6).join(' / ')} ${tr("+ อีก")} ${nm.length - 6} ${tr("ไลน์")}` : nm.join(' / ');
+      return nm.length > 6 ? `${nm.slice(0, 6).join(' / ')} + ${nm.length - 6} MORE LINES` : nm.join(' / ');
     };
     const items = [
       `EXECUTIVE SUMMARY : ${data.depts.map(d => d.code).join(' <> ')} OEE / A / P / Q`,
@@ -1480,8 +1496,8 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       ...data.depts.map(d => {
         const hasLean = (data.lean?.byDept?.[d.code]?.totalMin || 0) > 0;
         return FULL
-          ? `${d.code} ${tr("REVIEW : Overall → เจาะรายไลน์")} ${d.lines.length} ${tr("ไลน์ (OEE ทั้งปี · Capacity · Downtime · Problem/Action)")}${hasLean ? tr(" → Loss Analysis (บาท)") : ''} → Tag Yellow → Man Power → Issue & Action`
-          : `${d.code} REVIEW : Overall → ${lineBrief(d)}${hasLean ? tr(" → Loss Analysis (บาท)") : ''} → Issue & Action`;
+          ? `${d.code} REVIEW : Overall → ${d.lines.length} Line Drill-downs (Full-year OEE · Capacity · Downtime · Problem/Action)${hasLean ? ' → Loss Analysis (Baht)' : ''} → Tag Yellow → Man Power → Issue & Action`
+          : `${d.code} REVIEW : Overall → ${lineBrief(d)}${hasLean ? ' → Loss Analysis (Baht)' : ''} → Issue & Action`;
       }),
       `ISSUE & ACTION SUMMARY : ${NEXT.toUpperCase()} FOCUS`,
     ];
@@ -1710,16 +1726,17 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
   data.depts.forEach((d, di) => {
     // Divider (R01) — รูปโรงงานสลับกันต่อส่วนงาน · ไม่มี footer ตาม template
     {
-      const s = newSlide();
-      const dv = photos?.dividers?.length ? photos.dividers[di % photos.dividers.length] : null;
-      divider(s, `Agenda : ${d.code} REVIEW`, dv);
+      const s = newSlide('PLAIN');
+      const dvi = photos?.dividers?.length ? di % photos.dividers.length : -1;
+      const dv = dvi >= 0 ? photos.dividers[dvi] : null;
+      divider(s, `Agenda : ${d.code} REVIEW`, dv, dvi === 0 && !!photos?.dividerIsTemplate);
     }
     // Overview
     {
       const s = newSlide();
       const tgD = deptTarget(d);
       head(s, `${d.code} REVIEW : OVERALL OEE / A / P / Q`,
-        `${d.code} ${tr("OVERVIEW — เป้า OEE")} ${pct(tgD.oee)} = A ${tgD.a}% × P ${tgD.p}% × Q ${tgD.q}%${targetNote(tgD)}`);
+        `${d.code} OVERVIEW — OEE TARGET ${pct(tgD.oee)} = A ${tgD.a}% × P ${tgD.p}% × Q ${tgD.q}%${targetNote(tgD)}`);
       [['OEE', d.oee, tgD.oee], ['A', d.a, tgD.a], ['P', d.p, tgD.p], ['Q', d.q, tgD.q]].forEach(([lb, v, tv], i) => {
         stat(s, 0.6 + i * 3.05, 1.7, pct(v), lb === 'OEE' ? `Overall ${d.code}` : lb === 'A' ? 'Availability' : lb === 'P' ? 'Performance' : 'Quality', 2.9,
           deltaChip(d.code, lb === 'OEE' ? 'oee' : lb.toLowerCase()));
@@ -1756,7 +1773,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── 1) OEE ทั้งปี: แท่ง A/P/Q + เส้น OEE + เส้นเป้า (เส้นเป้าคือสิ่งที่โหมด focus OEE ไม่มีเลย) ── */
       {
         const s = newSlide();
-        head(s, `OEE : ${l.name}`, `${YEAR} ${tr("— A / P / Q vs TARGET (เป้า OEE")} ${pct(tg.oee)} = A ${tg.a}% × P ${tg.p}% × Q ${tg.q}%${targetNote(tg)})`);
+        head(s, `OEE : ${l.name}`, `${YEAR} — A / P / Q vs TARGET (OEE TARGET ${pct(tg.oee)} = A ${tg.a}% × P ${tg.p}% × Q ${tg.q}%${targetNote(tg)})`);
         s.addChart([
           { type: pres.ChartType.bar, data: [
             { name: 'A', labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'a')) },
@@ -1783,8 +1800,8 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── 2) Capacity รายเดือน (กะเช้า/กะดึก) + Downtime แยกประเภททั้งปี (% ของเวลารับภาระ) ── */
       {
         const s = newSlide();
-        head(s, `CAPACITY & DOWNTIME : ${l.name}`, `${YEAR} ${tr("— ยอดผลิตแยกกะ · เวลาหยุดนอกแผนแยกประเภท")}`);
-        headline(s, tr("CAPACITY (ชิ้น)"), 0.5, 1.62, 3.0);
+        head(s, `CAPACITY & DOWNTIME : ${l.name}`, `${YEAR} — OUTPUT BY SHIFT · UNPLANNED DOWNTIME BY TYPE`);
+        headline(s, 'CAPACITY (PCS)', 0.5, 1.62, 3.0);
         s.addChart([
           { type: pres.ChartType.bar, data: [
             { name: tr("กะเช้า"), labels: [YM_LABELS], values: YM.map(mk => vAt(mk, 'outDay')) },
@@ -1800,7 +1817,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           valGridLine: { style: 'solid', color: C.border, size: 0.5 }, catGridLine: { style: 'none' },
           showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 9, showTitle: false,
         });
-        headline(s, tr("DOWNTIME (% เวลารับภาระ)"), 6.9, 1.62, 4.2);
+        headline(s, 'DOWNTIME (% LOADING TIME)', 6.9, 1.62, 4.2);
         // 6 ประเภทที่กินเวลามากสุดของทั้งปี — เกินนั้นอ่านไม่ออกบนจอประชุม
         const totByType = {};
         rows.forEach(r => Object.entries(r.byType || {}).forEach(([k, v]) => { totByType[k] = (totByType[k] || 0) + v; }));
@@ -1826,10 +1843,10 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── 3) OEE รายไตรมาส + โดนัท A/P/Q เดือนนี้ + Capacity รายวันของเดือน ── */
       {
         const s = newSlide();
-        head(s, `WEEKLY & ${MON} : ${l.name}`, `${tr("OEE รายสัปดาห์ของเดือน · A / P / Q เดือนนี้ · ยอดผลิตรายวัน")}`);
+        head(s, `WEEKLY & ${MON} : ${l.name}`, 'WEEKLY OEE · A / P / Q THIS MONTH · DAILY OUTPUT');
         // W1-W4 ของ "เดือนรายงาน" — โครงเดียวกับเด็คที่วิศวกรทำมือ (ไม่ใช่ไตรมาสปฏิทิน)
         const wk = (l.weekly || []).map(w => (w.nSess > 0 ? r1(w.oee) : null));
-        headline(s, `${tr("OEE รายสัปดาห์ —")} ${MON}`, 0.5, 1.62, 3.4);
+        headline(s, `WEEKLY OEE — ${MON}`, 0.5, 1.62, 3.4);
         s.addChart(pres.ChartType.bar, [{
           name: 'OEE %', labels: [['W1', 'W2', 'W3', 'W4', `${tr("ทั้งเดือน")}`, tr("เป้า")]],
           values: [...wk, r1(l.oee), tg.oee],
@@ -1846,7 +1863,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           showValue: true, dataLabelColor: C.white, dataLabelFontFace: FONT, dataLabelFontSize: 11, dataLabelFormatCode: '0.0"%"',
           showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 10, showTitle: false,
         });
-        headline(s, `${tr("ยอดผลิตรายวัน —")} ${MON}`, 8.6, 1.62, 3.6);
+        headline(s, `DAILY OUTPUT — ${MON}`, 8.6, 1.62, 3.6);
         const daily = l.daily || [];
         if (daily.length) {
           s.addChart([
@@ -1869,7 +1886,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── 4) PROBLEM / ACTION รายไลน์ + ผลเทียบเดือนก่อน (แบบ "Downtime ลดลง 88.40%" ในเด็คเดิม) ── */
       {
         const s = newSlide();
-        head(s, `PROBLEM & ACTION : ${l.name}`, `${MON} ${tr("— เวลาหยุดนอกแผน")} ${l.dtHr}${tr("h · ลงวิธีแก้")} ${l.fixCov?.fixed ?? 0}/${l.fixCov?.total ?? 0} ${tr("รายการ")}`);
+        head(s, `PROBLEM & ACTION : ${l.name}`, `${MON} — UNPLANNED DOWNTIME ${l.dtHr}h · COUNTERMEASURES ${l.fixCov?.fixed ?? 0}/${l.fixCov?.total ?? 0}`);
         const pairs = (l.photoPairs || [])
           .map(pp => ({ ...pp, beforeData: photoUrlMap[pp.before] || null, afterData: photoUrlMap[pp.after] || null }))
           .filter(pp => pp.beforeData || pp.afterData);
@@ -1885,7 +1902,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
             { t: mom, color: prev == null || prev === 0 ? C.grey : (g.min <= prev ? C.green : C.orange), bold: true }];
         });
         if (!gr.length) gr.push(['—', tr("ไม่มีการหยุดนอกแผนในเดือนนี้"), '—', '—']);
-        const tb = tsgTable(s, [tr("Loss / เวลาสูญเสีย"), tr("รายละเอียด + การแก้ไข (จากหน้างาน + ใบซ่อม MO)"), tr("ลงวิธีแก้"), tr("vs เดือนก่อน")], gr,
+        const tb = tsgTable(s, ['Loss', 'Detail & Countermeasure (Shopfloor + MO)', 'Fixed', 'vs Last Month'], gr,
           { y: 1.72, rowH: pairs.length ? 1.15 : 1.4, headRowH: 0.32, colW: [2.3, 7.6, 1.1, 1.3], fontSize: 9.5, leftCols: [1], bottom: pairs.length ? 4.9 : 6.0 });
         const cutG = Math.max(0, (l.dtGroups || []).length - (pairs.length ? 2 : 3)) + tb.hidden;
         let yy = tb.bottom + 0.06;
@@ -1914,7 +1931,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       if (!rows.length) rows.push(['—', 'No unplanned downtime recorded this month', '—']);
       // มีแถบรูป = ตารางต้องจบก่อน 4.95 (แถบรูปสูง ~1.55 + หัวข้อ) · ไม่มีรูป = ใช้พื้นที่ถึง 6.0
       const tabBottom = pairs.length ? 4.95 : 6.0;
-      const tLoss = tsgTable(s, [tr("Loss / เวลาสูญเสีย"), tr("รายละเอียดปัญหา + การแก้ไข (จากหน้างาน + ใบซ่อม MO)"), tr("ลงวิธีแก้")], rows,
+      const tLoss = tsgTable(s, ['Loss', 'Problem Detail & Countermeasure (Shopfloor + MO)', 'Fixed'], rows,
         { y: 1.72, rowH: pairs.length ? 1.2 : 1.42, headRowH: 0.32, colW: [2.3, 8.9, 1.1], fontSize: 9.5, minFontSize: 8, leftCols: [1], bottom: tabBottom });
       const cov = d.fixCov;
       // นับทั้งกลุ่มที่ถูก slice ทิ้งก่อนเข้าตาราง (nGroups) และแถวที่ layout ตัด — ไม่งั้นบอกไม่ครบ
@@ -1945,7 +1962,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
         return [`${g.name}\n${num(g.qty)} ${tr("ชิ้น /")} ${g.count} ${tr("ครั้ง")}`, detail || '—'];
       });
       // เดิมวาง bullet ที่ y=6.2 ตายตัว ทั้งที่ตาราง 4 แถว × 1.05 จบที่ 6.24 → ทับกันทุกครั้งที่มี 4 ประเภท
-      const tq = tsgTable(s, [tr("Defect / จำนวน"), tr("ตัวอย่างปัญหา + การแก้ไข (จากหน้างาน)")], rows,
+      const tq = tsgTable(s, ['Defect / Qty', 'Example & Countermeasure (Shopfloor)'], rows,
         { y: 1.72, rowH: 1.0, headRowH: 0.32, colW: [2.9, 9.4], fontSize: 9.5, leftCols: [1], bottom: 5.9 });
       let yq = tq.bottom + 0.1;
       const cutDef = Math.max(0, d.defGroups.length - DEF_CAP) + tq.hidden;
@@ -1961,7 +1978,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       /* ── TAG YELLOW / TAG RED — ถังเหลือง 4 สถานะ (quality_bin_records) ── */
       {
         const s = newSlide();
-        head(s, `TAG YELLOW : ${d.code}`, `${YEAR} ${tr("รายเดือน +")} ${MON} ${tr("รายสัปดาห์ — ซ่อมเสร็จภายในวัน · ซ่อมย้อนหลัง · ค้างซ่อม")}`);
+        head(s, `TAG YELLOW : ${d.code}`, `${YEAR} MONTHLY + ${MON} WEEKLY — REPAIRED SAME DAY · REPAIRED LATE · PENDING`);
         const series = data.full.bins?.[d.code] || null;
         const binWarn = data.full.warns.find(w => /ถังเหลือง|quality_bin/i.test(w));
         if (!series || binWarn) {
@@ -1970,7 +1987,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           noteLine(s, tr("ลงข้อมูลได้ที่ /qa แท็บ 🟡 ถังเหลือง / 🔴 ถังแดง — ลงแล้วสไลด์นี้ขึ้นเองอัตโนมัติ"), 4.1, { size: 10 });
         } else {
           const val = (k) => YM.map((mk, i) => (series[i]?.[k] ?? 0));
-          headline(s, tr("รายเดือน (ชิ้น)"), 0.5, 1.62, 3.0);
+          headline(s, 'MONTHLY (PCS)', 0.5, 1.62, 3.0);
           s.addChart(pres.ChartType.bar, [
             { name: tr("ซ่อมเสร็จภายในวัน"), labels: [YM_LABELS], values: val('sameDay') },
             { name: tr("ซ่อมย้อนหลัง"), labels: [YM_LABELS], values: val('late') },
@@ -1983,7 +2000,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
             valGridLine: { style: 'solid', color: C.border, size: 0.5 }, catGridLine: { style: 'none' },
             showLegend: true, legendPos: 'b', legendColor: C.green, legendFontFace: FONT, legendFontSize: 9, showTitle: false,
           });
-          headline(s, `${tr("รายสัปดาห์ —")} ${MON} ${tr("(ชิ้น)")}`, 8.7, 1.62, 3.6);
+          headline(s, `WEEKLY — ${MON} (PCS)`, 8.7, 1.62, 3.6);
           const wRows = data.full.binWeeks?.[d.code] || [1, 2, 3, 4].map(w => ({ w }));
           const WK = [['W1', 'W2', 'W3', 'W4']];
           s.addChart(pres.ChartType.bar, [
@@ -2019,23 +2036,23 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           .sort((a, b) => String(a.line).localeCompare(String(b.line), 'th', { numeric: true }));
         const totSt = mps.reduce((a, m) => a + m.stations.length, 0);
         const totVac = mps.reduce((a, m) => a + m.vacant, 0);
-        head(s, `MAN POWER : ${d.code}`, `${tr("จุดงานประจำ")} ${num(totSt - totVac)}/${num(totSt)} ${tr("จุด · ว่าง")} ${num(totVac)} ${tr("จุด")}`);
+        head(s, `MAN POWER : ${d.code}`, `STAFFED STATIONS ${num(totSt - totVac)}/${num(totSt)} · VACANT ${num(totVac)}`);
         const mpWarn = data.full.warns.find(w => /ผังกำลังคน/.test(w));
         if (!mps.length) {
           s.addText(mpWarn || tr("ยังไม่ได้ตั้งสถานีงาน (workstations) ของไลน์ในส่วนงานนี้"),
             { x: 0.6, y: 3.2, w: 12.1, h: 0.8, fontFace: FONT, fontSize: 14, bold: true, color: mpWarn ? C.orange : C.grey, align: 'center', valign: 'middle', margin: 0 });
           noteLine(s, tr("ตั้งสถานี + ลากคนลงจุดประจำได้ที่ /management แล้วสไลด์นี้ขึ้นเองอัตโนมัติ"), 4.1, { size: 10 });
         } else {
-          stat(s, 0.6, 1.66, num(totSt), tr("จุดงานทั้งหมด"), 2.9);
-          stat(s, 3.65, 1.66, num(totSt - totVac), tr("มีคนประจำ"), 2.9);
-          stat(s, 6.70, 1.66, num(totVac), tr("⚠ ว่าง (ไม่มีคนประจำ)"), 2.9);
-          stat(s, 9.75, 1.66, totSt ? `${Math.round(((totSt - totVac) / totSt) * 100)}%` : '—', tr("ความครบของจุดงาน"), 2.9);
+          stat(s, 0.6, 1.66, num(totSt), 'Total Stations', 2.9);
+          stat(s, 3.65, 1.66, num(totSt - totVac), 'Staffed', 2.9);
+          stat(s, 6.70, 1.66, num(totVac), '⚠ Vacant', 2.9);
+          stat(s, 9.75, 1.66, totSt ? `${Math.round(((totSt - totVac) / totSt) * 100)}%` : '—', 'Station Coverage', 2.9);
           const rows = mps.map(m => [
             m.line, num(m.stations.length), num(m.stations.length - m.vacant),
             { t: num(m.vacant), color: m.vacant ? C.orange : C.green, bold: true },
             cut(m.stations.filter(x => !x.worker).map(x => x.station_name || '—').join(' · ') || tr("ครบทุกจุด"), 120),
           ]);
-          const tm = tsgTable(s, [tr("ไลน์"), tr("จุดงาน"), tr("มีคนประจำ"), tr("ว่าง"), tr("จุดที่ยังว่าง")], rows,
+          const tm = tsgTable(s, ['Line', 'Stations', 'Staffed', 'Vacant', 'Vacant Stations'], rows,
             { y: 2.95, rowH: 0.36, colW: [2.6, 1.2, 1.4, 1.0, 6.1], fontSize: 10.5, leftCols: [4], bottom: SAFE_BOTTOM - 0.5 });
           let ym = tm.bottom + 0.08;
           if (tm.hidden) ym = noteLine(s, `${tr("+ อีก")} ${tm.hidden} ${tr("ไลน์ — ดูครบที่ /management")}`, ym, { size: 9.5 }) + 0.02;
@@ -2052,13 +2069,13 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       const LN = data.lean?.byDept?.[d.code];
       if (LN && LN.totalMin > 0) {
         const s = newSlide();
-        head(s, `LOSS ANALYSIS : ${d.code}`, `${MON} ${tr("— 6 Big Losses (TPM) · 8 Wastes (Lean) · แปลงเวลาที่เสียเป็นเงิน")}`);
-        stat(s, 0.6, 1.62, `${num(Math.round(LN.totalMin))} ${tr("น.")}`, tr("เวลาสูญเปล่ารวม (นอกแผน)"), 2.9);
-        stat(s, 3.65, 1.62, LN.baht != null ? `${num(LN.baht)} ${tr("฿")}` : '—', LN.baht != null ? tr("คิดเป็นเงิน") : tr("ยังตีเป็นเงินไม่ได้"), 2.9);
+        head(s, `LOSS ANALYSIS : ${d.code}`, `${MON} — 6 BIG LOSSES (TPM) · 8 WASTES (LEAN) · LOSS IN BAHT`);
+        stat(s, 0.6, 1.62, `${num(Math.round(LN.totalMin))} min`, 'Total Unplanned Loss', 2.9);
+        stat(s, 3.65, 1.62, LN.baht != null ? `${num(LN.baht)} ${tr("฿")}` : '—', LN.baht != null ? 'Loss Value' : 'Not Yet Valued', 2.9);
         const topL = LN.losses.find(b => b.key);
         stat(s, 6.70, 1.62, topL ? `${Math.round((topL.min / LN.totalMin) * 100)}%` : '—',
-          topL ? cut(topL.meta?.label || topL.key, 26) : tr("ไม่มีข้อมูล"), 2.9);
-        stat(s, 9.75, 1.62, num(LN.uncategorizedMin), tr("⚠ ยังไม่จัดหมวด (นาที)"), 2.9);
+          topL ? cut(topL.meta?.label || topL.key, 26) : 'No Data', 2.9);
+        stat(s, 9.75, 1.62, num(LN.uncategorizedMin), '⚠ Uncategorized (min)', 2.9);
 
         headline(s, '6 BIG LOSSES (TPM)', 0.5, 2.62, 3.2);
         const lossRows = LN.losses.slice(0, 6).map(b => [
@@ -2068,7 +2085,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           b.baht ? `${num(b.baht)} ${tr("฿")}` : '—',
           cut(b.types.map(t => `${t.name} ${num(t.min)}${tr("น.")}`).join(' · '), 70),
         ]);
-        const tL = tsgTable(s, [tr("ประเภทความสูญเปล่า"), tr("กระทบ"), tr("นาที"), tr("ครั้ง"), tr("บาท"), tr("ตัวที่กินเวลามากสุดในหมวด")], lossRows,
+        const tL = tsgTable(s, ['Loss Category', 'Affects', 'Min', 'Times', 'Baht', 'Top Contributors'], lossRows,
           { y: 3.16, rowH: 0.34, headRowH: 0.32, colW: [2.9, 0.8, 0.9, 0.8, 1.5, 5.4], fontSize: 10, leftCols: [5], bottom: 5.0 });
 
         headline(s, '8 WASTES (Lean)', 0.5, tL.bottom + 0.12, 3.2);
@@ -2077,7 +2094,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
           num(b.min), num(b.count), b.baht ? `${num(b.baht)} ${tr("฿")}` : '—',
           cut(b.types.map(t => `${t.name} ${num(t.min)}${tr("น.")}`).join(' · '), 80),
         ]);
-        const tW = tsgTable(s, [tr("ประเภทความสูญเปล่า (Lean)"), tr("นาที"), tr("ครั้ง"), tr("บาท"), tr("ตัวที่กินเวลามากสุดในหมวด")],
+        const tW = tsgTable(s, ['Waste Category (Lean)', 'Min', 'Times', 'Baht', 'Top Contributors'],
           wasteRows.length ? wasteRows : [[tr("ยังไม่ได้จัดหมวด Lean ให้ประเภท Downtime/ของเสีย"), '—', '—', '—', tr("ตั้งได้ที่ Daily Report → ⚙️ ตั้งค่า → ประเภท Downtime")]],
           { y: tL.bottom + 0.66, rowH: 0.34, headRowH: 0.32, colW: [3.7, 0.9, 0.8, 1.5, 5.4], fontSize: 10, leftCols: [4], bottom: SAFE_BOTTOM - 0.28 });
 
@@ -2103,7 +2120,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       const rows = allRows.slice(0, 9).map(rw => [
         rw.issue, cut(rw.action, 150), STATUS_CELL[rw.status] || rw.status,
       ]);
-      const ti = tsgTable(s, [tr("Issue (จากการวิเคราะห์ข้อมูล)"), tr("Action (จากหน้างาน + MO + ประชุมเช้า + Kaizen)"), 'Status'], rows,
+      const ti = tsgTable(s, ['Issue (From Data Analysis)', 'Action (Shopfloor + MO + Morning Meeting + Kaizen)', 'Status'], rows,
         { y: 1.72, rowH: 0.5, headRowH: 0.32, colW: [4.6, 6.5, 1.2], fontSize: 9.5, leftCols: [1], bottom: SAFE_BOTTOM - 0.3 });
       const restN = allRows.length - (rows.length - ti.hidden);
       noteLine(s, `${tr("Issue คำนวณจากบันทึกจริงทั้งเดือน · Action คือข้อความที่หัวหน้างาน/ช่างลงในระบบ — แถว OPEN = ยังไม่มีใครลงวิธีแก้ ต้องมอบหมายในที่ประชุมนี้")}${restN > 0 ? ` ${tr("· + อีก")} ${restN} ${tr("ประเด็นดูในระบบ")}` : ''}`,
@@ -2122,7 +2139,7 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
       allGroups[g.name].min += g.min; allGroups[g.name].count += g.count;
     }));
     const top = Object.values(allGroups).sort((a, b) => b.min - a.min).slice(0, 3);
-    top.forEach((g, i) => stat(s, 0.6 + i * 4.1, 1.62, `${hr1(g.min)}h`, `${g.name} (${g.count} ${tr("ครั้ง)")}`, 3.9));
+    top.forEach((g, i) => stat(s, 0.6 + i * 4.1, 1.62, `${hr1(g.min)}h`, `${g.name} (${g.count}x)`, 3.9));
     // แถวสรุป: หยิบ 2 issue แรกของแต่ละส่วนงาน (lever + top DT) — เกิน 8 แถวตัด แล้วชี้ไปสไลด์รายส่วน
     const sumAll = data.depts.flatMap(d => issueRowsOf(d, NEXT, data.trend).slice(0, 2).map(rw => [
       d.code, rw.issue, cut(rw.action, 120), STATUS_CELL[rw.status] || rw.status,
@@ -2146,8 +2163,8 @@ export async function generateMonthlyReviewPptx(data, { logoDataUrl, photos, pre
 
   /* ── Closing (R01 — พื้นขาว คำขวัญเขียว 36 Bold + footer) ── */
   {
-    const s = newSlide();
-    s.addText('Before We Build Parts, We Build People', { x: 0.9, y: 3.04, w: 11.54, h: 0.71, fontFace: FONT, fontSize: 36, bold: true, color: C.green, align: 'center', valign: 'middle', margin: 0 });
+    const s = newSlide('CLOSING'); // template หน้าปิด: มี footer ไม่มีเลขหน้า
+    s.addText('Before We Build Parts, We Build People', { x: 0.9, y: 3.04, w: 11.54, h: 0.71, fontFace: FONT, fontSize: 36, bold: true, color: C.green, align: 'center', valign: 'top', margin: TPL_M });
     if (docForm?.form_code) s.addText([docForm.form_code, docForm.rev].filter(Boolean).join(' '), { x: 10.6, y: 6.6, w: 2.45, h: 0.3, fontFace: FONT, fontSize: 9, color: C.grey, align: 'right', margin: 0 });
     footer(s);
   }

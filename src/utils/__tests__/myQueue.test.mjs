@@ -787,3 +787,39 @@ test('✍️ งาน e-Workflow ที่รอฉัน (25/11) — บรร
   assert.equal(buildQueue({ ...base }, { uid: 'u1', sections: [] }, now).missing.includes('wfTasks'), false);
   assert.ok(buildQueue({ ...base, wfTasks: null }, { uid: 'u1', sections: [] }, now).missing.includes('wfTasks'));
 });
+
+/* ══ 🟡 ถังเหลืองรอ QA — นับเฉพาะใบที่คนนั้นเปิดดูได้จริง (08/12 · หน้างานแจ้ง) ═══════════
+ * เคสจริง: ผจก.ฝ่าย PD2 (ถือ `qa:bin_decide` เพราะทะเบียน role ให้ manager ด้วย)
+ * เห็นคิว "ถังเหลืองรอ QA 1 รายการ" แต่กดเข้าไปหน้าถังว่างเปล่า — ใบจริงอยู่ไลน์ PD3
+ * ⇒ คิวกับหน้าต้องใช้ขอบเขตชุดเดียวกัน · QA ตัวจริง (`binScopeNames == null`) ต้องไม่กระทบ */
+const yBin = (over = {}) => ({
+  id: over.id || Math.random().toString(36).slice(2), bin: 'yellow', is_active: true,
+  work_date: '2026-12-07', qty: 1, line_name: 'HDF2', section: 'PD3', ...over,
+});
+const qaMe = { canBinDecide: true, sections: [] };
+
+test('🟡 ไม่ส่งขอบเขต (QA ตัวจริง) = นับทั้งโรงงานเหมือนเดิม', () => {
+  const q = buildQueue({ bins: [yBin(), yBin({ line_name: 'LASER-789' })] }, qaMe);
+  const row = q.mine.find(r => r.key === 'binqa_mine');
+  assert.ok(row, 'QA ต้องยังเห็นแถว "ถังเหลืองรอ QA"');
+  assert.equal(row.count, 2, 'ไม่จำกัดขอบเขต = นับทุกใบ');
+});
+
+test('🔴 ถือสิทธิ์แต่ขอบเขตเป็น PD2 — ใบของ PD3 ต้องไม่ขึ้นเป็นงานของเรา', () => {
+  const q = buildQueue({ bins: [yBin({ line_name: 'HDF2' })], binScopeNames: ['LINE 060', 'LINE 061'] }, qaMe);
+  assert.equal(q.mine.find(r => r.key === 'binqa_mine'), undefined,
+    'คิวบอกมีงานที่กดไม่ได้ = จอโกหก (เคส ผจก. PD2 เห็นใบ PD3)');
+});
+
+test('🟡 ขอบเขตตรงกัน = ยังนับตามปกติ', () => {
+  const q = buildQueue({ bins: [yBin({ line_name: 'HDF2' }), yBin({ line_name: 'LASER-789' })],
+    binScopeNames: ['HDF2'] }, qaMe);
+  const row = q.mine.find(r => r.key === 'binqa_mine');
+  assert.equal(row?.count, 1, 'นับเฉพาะใบในขอบเขต');
+});
+
+test('🔴 ใบที่ไม่มีชื่อไลน์ = ชี้ส่วนงานไม่ได้ ห้ามตัดทิ้งเงียบ', () => {
+  const q = buildQueue({ bins: [yBin({ line_name: null })], binScopeNames: ['HDF2'] }, qaMe);
+  assert.equal(q.mine.find(r => r.key === 'binqa_mine')?.count, 1,
+    'ตัดทิ้ง = ใบหายจากคิวทุกคนโดยไม่มีใครรู้');
+});

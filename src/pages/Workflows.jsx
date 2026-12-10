@@ -2,14 +2,14 @@
    📄 docs/E-WORKFLOW-DESIGN.md · docs/modules/e-workflow.md
    แท็บ: รอฉัน (inbox) · ใบของฉัน (mine) · เปิดใบใหม่ (new) · ใบตรวจแบบตาราง (grid · 01/12 → components/WfGridPicker.jsx)
          · แดชบอร์ด (dash · 04/12 → components/WfDashboardTab.jsx)
-         · 🔀 07/12 (คำสั่ง user "รวมเป็นหน้าเดียว") ออกแบบใบงาน 3 แท็บ list/edit/review = หน้า WorkflowDesigner ฝัง (`embedded`)
-           โชว์เฉพาะคนที่ `canAccessPage('/workflow-designer')` · รอเผยแพร่ เฉพาะ `wf:publish` · /workflow-designer เด้งเข้าที่นี่
+         · 🔀 08/12 (user เลือกข้อ 2 "แยก 2 เมนู") ฝั่งออกแบบ (ใบงาน · รอเผยแพร่ · ออกแบบแดชบอร์ด) กลับไปอยู่ /workflow-designer
+           (หมวดตั้งค่า) · ลิงก์เก่า `/workflows?tab=list|edit|review` เด้งไปที่นั่นพร้อม param เดิม · แท็บแดชบอร์ดที่นี่ = ดูอย่างเดียว
    🔴 ทุกการเปลี่ยนสถานะผ่าน RPC (wf_start / wf_act / wf_resubmit / wf_cancel) — ตารางเขียนตรงไม่ได้
    🔴 ปุ่มอนุมัติ/รับทราบถามยืนยันผ่าน `confirmSign` · ตีกลับ/ส่งกลับมีช่องเหตุผลแล้ว ไม่ถามซ้ำ
    🔴 กดซ้อน/ใบเปลี่ยนระหว่างเปิด = RPC ปฏิเสธ (step_rev) แล้วจอโหลดใหม่
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import Page from '../components/Page';
@@ -18,7 +18,7 @@ import StepFlow from '../components/StepFlow';
 import WfFormFields from '../components/WfFormFields';
 import { Modal, WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
-import useTabParam, { useMergeParams } from '../utils/useTabParam';
+import useTabParam from '../utils/useTabParam';
 import { hasPermission, canAccessPage } from '../utils/permissions';
 import { checkWrite } from '../utils/dbWrite';
 import { confirmSign } from '../utils/signConfirm';
@@ -27,7 +27,7 @@ import { checkData, RECORD_DEF_KEYS } from '../utils/wfSchema';
 import { wfFlow, WF_STATUS } from '../utils/wfFlow';
 import WfGridPicker from '../components/WfGridPicker';
 import WfDashboardTab from '../components/WfDashboardTab';
-import WorkflowDesigner, { DESIGN_TABS } from './WorkflowDesigner';
+import { DESIGN_TABS } from './WorkflowDesigner';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
 
@@ -60,15 +60,10 @@ const DESIGN_KEYS = DESIGN_TABS.map(t => t.key);
 
 export default function Workflows() {
   const { role } = useContext(UserContext);
-  const canDesignPage = canAccessPage('/workflow-designer', role);
-  const canDesign = hasPermission('wf:design', role);
-  const canPublish = hasPermission('wf:publish', role);
-  const allTabs = useMemo(() => [...TABS, ...(canDesignPage ? DESIGN_TABS.filter(t => t.key !== 'review' || canPublish) : [])], [canDesignPage, canPublish]);
-  const [tab, setTab] = useTabParam(allTabs.map(t => t.key), 'inbox');
+  /* แท็บออกแบบเดิม (list/edit/review) ยังอยู่ในรายการ key ให้ useTabParam ไม่ทับ ?tab= ก่อนเด้งไป /workflow-designer */
+  const [tab, setTab] = useTabParam([...TABS.map(t => t.key), ...DESIGN_KEYS], 'inbox');
   const isDesignTab = DESIGN_KEYS.includes(tab);
-  const merge = useMergeParams();
   const [params] = useSearchParams();
-  const [pendingPub, setPendingPub] = useState(0);
   const [me, setMe] = useState(null);
   const [defs, setDefs] = useState([]);
   const [versions, setVersions] = useState({});
@@ -141,23 +136,20 @@ export default function Workflows() {
   }), [defs, versions]);
   const refresh = useCallback(() => setReload(x => x + 1), []);
 
-  /* แท็บออกแบบ: def ติดไปเฉพาะแท็บ edit (เหมือนหน้าเดิม) · แท็บอื่นล้าง def ทิ้ง */
-  const onTab = (k) => {
-    if (DESIGN_KEYS.includes(k) || DESIGN_KEYS.includes(tab)) merge({ tab: k === 'inbox' ? null : k, def: k === 'edit' ? (params.get('def') || null) : null });
-    else setTab(k);
-  };
   const header = (
     <PageHeader title={tr('ใบงานออนไลน์ (e-Workflow)')} icon="✍️"
-      sub={canDesignPage ? tr('เปิดใบ · อนุมัติ · ติดตามสถานะ · ออกแบบแบบฟอร์มและสายอนุมัติที่แท็บ "ออกแบบ"') : tr('เปิดใบ · อนุมัติ · ติดตามสถานะ')}
-      tabs={allTabs.map(t => ({ ...t, label: t.key === 'inbox' && inbox.length ? `${tr(t.label)} (${inbox.length})` : t.key === 'review' && pendingPub ? `${tr(t.label)} (${pendingPub})` : tr(t.label) }))} tab={tab} onTab={onTab}
-      actions={isDesignTab && canDesign ? <button type="button" className="pg-btn" onClick={() => merge({ tab: 'edit', def: null })}>{tr('+ ใบงานใหม่')}</button> : null} />
+      sub={canAccessPage('/workflow-designer', role) ? tr('เปิดใบ · อนุมัติ · ติดตามสถานะ · ออกแบบใบงาน/แดชบอร์ดที่เมนู "ออกแบบ e-Workflow" (หมวดตั้งค่า)') : tr('เปิดใบ · อนุมัติ · ติดตามสถานะ')}
+      tabs={TABS.map(t => ({ ...t, label: t.key === 'inbox' && inbox.length ? `${tr(t.label)} (${inbox.length})` : tr(t.label) }))} tab={tab} onTab={setTab} />
   );
+
+  /* 🔀 ลิงก์เก่าสมัยรวมหน้า (07/12) `?tab=list|edit|review&def=` → หน้าออกแบบ พา param เดิมไปครบ */
+  if (isDesignTab) return <Navigate to={`/workflow-designer?${params.toString()}`} replace />;
 
   return (
     <Page>
       {header}
       {loadErr && <WarnBar>{loadErr}</WarnBar>}
-      {loading && !loadErr && tab !== 'grid' && !isDesignTab && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
+      {loading && !loadErr && tab !== 'grid' && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
 
       {!loading && tab === 'inbox' && (
         <ListTable empty={tr('ไม่มีใบรอคุณ')} rows={inbox.map(x => ({ ...x.inst, defName: defById[x.inst.def_id]?.name, flow: versions[x.inst.version_id]?.flow_schema }))} onOpen={setOpenId} showCreator />
@@ -166,8 +158,7 @@ export default function Workflows() {
         <ListTable empty={tr('คุณยังไม่เคยเปิดใบ')} rows={mine.map(x => ({ ...x, defName: defById[x.def_id]?.name, flow: versions[x.version_id]?.flow_schema }))} onOpen={setOpenId} />
       )}
       {tab === 'grid' && <WfGridPicker />}
-      {tab === 'dash' && <WfDashboardTab me={me} />}
-      {canDesignPage && isDesignTab && <WorkflowDesigner embedded onPending={setPendingPub} />}
+      {tab === 'dash' && <WfDashboardTab me={me} mode="view" />}
       {!loading && tab === 'new' && (
         <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
           {!startable.length && <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>

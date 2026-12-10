@@ -1,0 +1,53 @@
+# ══ ตัดสายที่ฐานสำเนาบน INET ยิงกลับไปหา Supabase ตัวจริง · ดึงไฟล์จาก GitHub (09/12/2026) ══
+# ทำไม: trigger แจ้งเตือนที่ copy มาฝัง URL ของ Supabase จริง ⇒ ทดสอบบน INET = push/แจ้งเตือนเด้งถึงคนใช้ระบบจริง
+# วางที่ Jobs → Create Job · ต้องมี Secret esm-db-admin · ไฟล์ตรึง commit + เช็ค sha256
+# ผล: Logs ต้องเห็น "ยังชี้ Supabase อยู่ (ต้อง 0)" = 0 ทั้ง 2 ฐาน · รันซ้ำได้
+# 📄 inet/stack/plainpg/06_cut_cloud_http.sql
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-cut-cloud
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "0b73700984568bc77a1f3e67b10cfb83526083bd" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/06_cut_cloud_http.sql" -o /sql/06.sql
+              echo "53931d5e0c5aafdd6091b5594a09d1592dafeadfb15b33105b256849a929345e  /sql/06.sql" | sha256sum -c
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: HOME, value: /tmp }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-db-cut-cloud
+              echo "════ Main · thai_summit_esm ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_esm -f /sql/06.sql
+              echo "════ DR · thai_summit_2 ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_2 -f /sql/06.sql
+              echo "🎉 เสร็จ"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }

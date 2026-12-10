@@ -11,6 +11,7 @@
  *
  * กติกา UI: modal มีฟอร์ม → ไม่ปิดจาก backdrop (§5) · zIndex 2300 (ScanModal ซ้อนบนที่ 2400)
  */
+import InfoBoxes, { MODAL_W } from './InfoBoxes';
 import { useState, useMemo, useCallback } from 'react';
 import ScanModal from './ScanModal';
 import { resolveDeliveryPoint } from '../utils/qrCode';
@@ -82,31 +83,19 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
       {/* ไม่ปิดจาก backdrop — โมดัลมีช่องกรอกเหตุผล (UI-CONVENTIONS §5) */}
       <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
         <div onClick={e => e.stopPropagation()} className="modal-scroll"
-          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(520px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
+          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: MODAL_W, maxHeight: '92vh', overflowY: 'auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>{tr('ถึงไลน์แล้ว — สแกนจุดส่งก่อนปิดใบ')}</h3>
             <button onClick={onClose} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>✕</button>
           </div>
 
           {/* ใบที่กำลังทำ — พาร์ท + จำนวน + ปลายทาง ต้องเห็นชัด (กันกดผิดใบในลิสต์) */}
-          <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, alignItems: 'start' }}>
-            <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('พาร์ท')}</div>
-              {/* ลำดับ ชื่องาน → MAT (UI §6.21 · 2026-09-30) */}
-              {request?.part_name
-                ? <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)' }}>{request.part_name}</div>
-                : null}
-              <div style={{ fontSize: request?.part_name ? 11 : 15, fontWeight: request?.part_name ? 400 : 900, fontFamily: 'monospace', color: request?.part_name ? 'var(--muted)' : 'var(--text)', wordBreak: 'break-all' }}>MAT {request?.mat_no || '—'}</div>
-            </div>
-            <div style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('จำนวนที่ขอ')}</div>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)' }}>{fmt(request?.request_qty)}</div>
-            </div>
-            <div style={{ background: 'rgba(59,130,246,0.12)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 11, color: 'var(--blue)' }}>{tr('ปลายทาง')}</div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--blue)' }}>➜ {request?.line_name || '—'}</div>
-            </div>
-          </div>
+          {/* 📐 08/12 — กล่องข้อมูลมาตรฐาน (InfoBoxes): ชื่อพาร์ทเต็มแถว · จำนวน/ปลายทาง 2 คอลัมน์เท่ากัน */}
+          <InfoBoxes style={{ marginTop: 12 }} items={[
+            { label: 'พาร์ท', value: request?.part_name || `MAT ${request?.mat_no || '—'}`, sub: request?.part_name ? `MAT ${request?.mat_no || '—'}` : null, wide: true },
+            { label: 'จำนวนที่ขอ', value: fmt(request?.request_qty), big: true },
+            { label: 'ปลายทาง', value: `➜ ${request?.line_name || '—'}`, tone: 'blue' },
+          ]} />
 
           {/* 🧾 ตัดจ่ายใน SAP ไม่ได้ — จดยอดค้างตัด (ไม่ขยับสต็อกใน ESM) */}
           <div style={{ marginTop: 12, padding: '8px 10px', borderRadius: 'var(--r-md)', border: `1px solid ${sapOn ? 'var(--amber)' : 'var(--border)'}`, background: sapOn ? 'var(--amber-dim)' : 'transparent' }}>

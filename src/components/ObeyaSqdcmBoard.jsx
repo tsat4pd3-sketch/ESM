@@ -1375,7 +1375,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                 <textarea value={closing.result} rows={3} onChange={e => setClosing({ ...closing, result: e.target.value })}
                   style={{ marginTop: 3, fontSize: 13.5 }} placeholder={tr('เช่น เปลี่ยนตัวจับชิ้นงานเป็นแบบ quick clamp · เวลาเปลี่ยนรุ่นลดจาก 25 → 14 นาที')} />
               </label>
-              <QualityPhotoField label={tr('รูปหลักฐาน (ไม่บังคับ)')} url={closing.a.result_img || null} file={closing.file}
+              <QualityPhotoField std="evidence" label={tr('รูปหลักฐาน (ไม่บังคับ)')} url={closing.a.result_img || null} file={closing.file}
                 hint={tr('ถ่ายสิ่งที่แก้ไปจริง — เดือนหน้าปัญหาเดิมกลับมาจะได้ย้อนดูได้')}
                 onPick={(f) => setClosing({ ...closing, file: f })} />
             </div>

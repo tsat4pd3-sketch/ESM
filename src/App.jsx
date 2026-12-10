@@ -1,9 +1,10 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo, lazy, Suspense, useCallback } from 'react';
+import { cropStd } from './utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { fmtDateTime } from './utils/dateFormat';
 import { motion } from 'framer-motion';
 import TabBody from './components/TabBody';   // 24/11: เปลี่ยนหน้าแบบมีจังหวะ (รีล CRM V10)
 import Skeleton from './components/Skeleton';
-import { railPill, markView } from './utils/motion';   // 18/11: pill เมนู "ไหล" ไปตำแหน่งใหม่ (นิ่งเองบน TV / reduced-motion)
+import { railPill, markView, motionOff } from './utils/motion';   // 18/11: pill เมนู "ไหล" ไปตำแหน่งใหม่ (นิ่งเองบน TV / reduced-motion)
 import tsLogo from './assets/TS logo transparent.png';   // splash: พื้นโปร่งใส (06/11)
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from './supabaseClient';
@@ -85,6 +86,8 @@ const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
 const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
+const StoreDashboard = lazy(() => import('./pages/StoreDashboard'));
+const StoreUnit      = lazy(() => import('./pages/StoreUnit'));   // 🏬 Store Raw/Semi/Purchase/EDP (09/12)   // 📊 Dashboard แผนก Store (09/12)
 const StoreUsage     = lazy(() => import('./pages/StoreUsage'));   // 📦 วัสดุสิ้นเปลือง + PPE ราย CC · ใบจองล่วงหน้า 1 เดือน (04/12)
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
@@ -155,11 +158,13 @@ const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      
 const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
+const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน + แดชบอร์ด (08/12 แยกกลับเป็นเมนูตั้งค่า)
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
 const Integrations = lazy(() => import('./pages/Integrations'));
 const MtnRepair = lazy(() => import('./pages/MtnRepair'));
+const Tpm = lazy(() => import('./pages/Tpm'));
 const FactoryMap = lazy(() => import('./pages/FactoryMap'));
 const LineOeeBoard = lazy(() => import('./pages/LineOeeBoard'));
 const RemoteControl = lazy(() => import('./pages/RemoteControl'));
@@ -240,15 +245,23 @@ export const NAV_ITEMS = [
      นิยามฝั่ง + การจัดฝั่งจากเลข MAT อยู่ที่ src/utils/logisticSide.js จุดเดียว */
   /* 📦 16/11 (คำสั่ง user) รวม "สต๊อกในไลน์" + "Monitoring แผน-สต๊อก" เป็นหน้าเดียว — /monitoring พาไปแท็บ ?tab=monitoring */
   /* 🗂️ 24/11 (คำสั่ง user): Sub Bar หมวดนี้แบ่ง 3 หัวข้อ Sale & Marketing → Planning → Store (ลำดับ = `NAV_SUB_ORDER`) */
-  { to: '/line-stock',      icon: '📦', label: 'Stock Management',         group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/heijunka',       icon: '🎴', label: 'บอร์ดคัมบัง (ทุกสโตร์)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/transport',       icon: '🚚', label: 'มอบหมายขนส่ง (Transport)',   group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  /* 📊 09/12 (ผัง Std Inbound ของ user) — บอร์ดคัมบัง + เฝ้าระวังสต๊อก รวมเป็น Dashboard แผนก · route `/heijunka` `/store-monitor` ยังเปิดได้ (จอ TV/ลิงก์เดิม) */
+  /* 🏬 09/12 (คำสั่ง user "Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage · เติมคำว่า Store xxx ก่อน")
+     สโตร์รายหน่วย = เมนูของตัวเอง (หน้า StoreUnit.jsx · ทะเบียน STORE_UNITS) · `/line-stock` = Store ส่วนกลาง */
+  { to: '/store-dashboard', icon: '📊', label: 'Store Dashboard',          group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-raw',       icon: '🧱', label: 'Store Raw',                group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-semi',      icon: '⚙️', label: 'Store Semi',               group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-purchase',  icon: '🛒', label: 'Store Purchase',           group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/store-edp',       icon: '🧪', label: 'Store EDP',                group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์
+     06/12 หัวข้อย่อย Usage ของตัวเอง → 09/12 (ผัง Std ของ user: Store › RAW · SEMI · PURCHASE · EDP · Usage) ย้ายเข้าหัวข้อ Store ต่อจาก Stock Management */
+  { to: '/store-usage',     icon: '🧰', label: 'Store Usage', group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/transport',       icon: '🚚', label: 'Store Transport',          group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  { to: '/line-stock',      icon: '📦', label: 'Store ส่วนกลาง',            group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   // เฝ้าระวังสต๊อกจับทั้ง 2 ฝั่ง (A/B เทียบ min-max ของทุกเลข · E ใบสั่งซื้อค้าง) → โผล่ทั้งสองหมวด
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
-  /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์
-     06/12 (คำสั่ง user "แผน-สโตร์ : Usage ต่อจากหมวด Store") — ย้ายเป็นหัวข้อย่อย Usage ของตัวเอง */
-  { to: '/store-usage',     icon: '🧰', label: 'Store Usage', group: LOGISTIC_GROUPS.inbound, sub: 'Usage' },
-  { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.inbound, alsoIn: LOGISTIC_GROUPS.outbound, sub: 'Store' },
+  /* 09/12 ฝั่ง Inbound เข้าทาง Dashboard แผนก Store แล้ว (แท็บ เฝ้าระวังสต๊อก) ⇒ เมนูนี้เหลือบ้านเดียวที่ Outbound (เคส E ใบสั่งซื้อค้าง/ขาออก) */
+  { to: '/store-monitor',   icon: '🚨', label: 'เฝ้าระวังสต๊อก (Abnormal)',  group: LOGISTIC_GROUPS.outbound },
   // 🔴 หมวดแผนงานยุบเข้ามาที่นี่ (30/09 · คำสั่ง user — planner + store = หน่วยเดียว ดู logisticSide.js)
   { to: '/planner-sales',   icon: '📈', label: 'Sale & Marketing',           group: LOGISTIC_GROUPS.inbound, sub: 'Sale & Marketing' },
   /* 📘 29/11 (คำสั่ง user "แผน-สโตร์ เพิ่ม กลยุทธ์ ก่อน Sale & Marketing") — PDF e-book แบบกลยุทธ์กิจกรรม (act_strategy รหัส act90) */
@@ -263,6 +276,8 @@ export const NAV_ITEMS = [
   // ⚠️ 4 เมนู PM เดิมขึ้นต้นด้วยคำชุดเดียวกัน ("...อุปกรณ์เครื่องจักร") จนแยกไม่ออกว่าอันไหนทำอะไร
   //    ชื่อใหม่บอกการกระทำ: บันทึกผล / ดูปฏิทิน / ดูว่าจะครบกำหนด / ตั้งจุดที่ต้องตรวจ (nav audit 2026-08-27)
   { to: '/mtn-repair',  icon: '🛠️', label: 'แจ้งซ่อม MTN (MO)',                group: 'การตรวจสอบและซ่อมบำรุง' },
+  /* 🏛️ TPM (27/11 เฟส 1 F-Tag · เกรดเครื่อง → 09/12 ภาพรวม 8 เสา + เจาะลึกรายเสา + ขั้น AM) · 📄 docs/modules/tpm.md */
+  { to: '/tpm',         icon: '🏷️', label: 'TPM (8 เสาหลัก · F-Tag · เกรดเครื่อง)', group: 'การตรวจสอบและซ่อมบำรุง' },
   // 🔧 ศูนย์ PM — ยุบ 5 หน้า (ตรวจ/แผน/ล่วงหน้า/ประสานงาน/ตั้งค่า) เป็นแท็บใน PmHub
   //    route เดิมทั้ง 5 redirect เข้าแท็บ · ไม่อยู่ในเมนู (pattern เดียวกับ Daily Checker)
   //    ⭐ วิธีนี้แก้ปัญหา "4 เมนู PM ชื่อขึ้นต้นเหมือนกันจนแยกไม่ออก" ได้แรงกว่าการเปลี่ยนชื่อ
@@ -346,7 +361,8 @@ export const NAV_ITEMS = [
   { to: '/add-user',    icon: '🔑', label: 'จัดการผู้ใช้งาน',     group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 📺 ตั้งว่าบัญชีจอไหนเปิดหน้าอะไรวนบ้าง (2026-10-09) · ตัววนอยู่ที่ components/DisplayRotator.jsx
   { to: '/display-rotation', icon: '🔁', label: 'ตั้งค่าจอวนหน้า', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
-  // 🧩 e-Workflow ออกแบบใบงาน — 07/12 ยุบเป็นแท็บ "ออกแบบ" ใน /workflows (คำสั่ง user "รวมเป็นหน้าเดียว") · 📄 docs/modules/e-workflow.md
+  // 🧩 e-Workflow ฝั่งออกแบบ — 08/12 แยกกลับจาก /workflows (คำสั่ง user เลือกข้อ 2): ออกแบบใบงาน · รอเผยแพร่ · ออกแบบแดชบอร์ด · 📄 docs/modules/e-workflow.md
+  { to: '/workflow-designer', icon: '🗂️', label: 'ออกแบบ e-Workflow (ใบงาน · แดชบอร์ด)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/notification-config', icon: '🔔', label: 'ตั้งค่าการแจ้งเตือน', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร (2026-11-11) · 📄 docs/modules/integration-hub.md
   { to: '/integrations', icon: '🔌', label: 'การเชื่อมต่อ Node-RED / เครื่องจักร', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
@@ -411,7 +427,7 @@ export const navSubOf = (item, group) => (isNavGuest(item, group) ? item.alsoInS
 /* ลำดับหัวข้อย่อยต่อหมวด — หมวดที่ไม่อยู่ในนี้ = ลำดับตาม NAV_ITEMS เดิมเป๊ะ
    แถวที่ไม่มีหัวข้อในหมวดที่มีลำดับ = ไปท้ายสุด (ไม่หาย) · 24/11 คำสั่ง user */
 export const NAV_SUB_ORDER = {
-  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store', 'Usage'],   // 29/11 กลยุทธ์มาก่อน · 06/12 Usage ต่อจาก Store (คำสั่ง user)
+  [LOGISTIC_GROUPS.inbound]: ['กลยุทธ์', 'Sale & Marketing', 'Planning', 'Store'],   // 29/11 กลยุทธ์มาก่อน · 09/12 Usage ยุบเข้า Store (ผัง Std Inbound ของ user)
 };
 export function orderNavItems(items, group) {
   const order = NAV_SUB_ORDER[group];
@@ -430,7 +446,7 @@ export const FULL_STICKY_GROUPS = ['กิจกรรม'];
 /* 📐 หมวดที่ใช้หัวเพจมาตรฐาน `std` (27/11 · คำสั่ง user "แผน สโตร์ และ กิจกรรม" — กวาดทีละหมวด)
    Detail Bar แถวเดียว ◀ ▶ มีเสมอ + Tool Bar 7 ปุ่มขวา (ไม่ใช้ = จาง) · แท็บเดิมของหน้า = Detail Bar (ยังอยู่ในหน้า)
    · PageHeader ตัดสินเอง · หมวดถัดไปเพิ่มที่นี่หลัง user เคาะรูป (UI §0.1) */
-export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, 'กิจกรรม'];
+export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, LOGISTIC_GROUPS.outbound, 'กิจกรรม', 'พนักงาน & ทักษะ'];   // 09/12 + จัดส่ง (user: ขยาย Std Tool Bar ทั้งระบบ ทีละหมวด)
 
 // สรุปสิทธิ์เข้าหน้าของ role จากตารางสิทธิ์จริง (role_permissions) — ใช้โชว์ในหน้า จัดการผู้ใช้งาน
 // เพื่อไม่ต้อง hardcode รายชื่อโมดูลต่อ role (เคย hardcode แล้ว drift ตามโมดูลที่เพิ่มไม่ทัน)
@@ -605,6 +621,35 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   const [panel, setPanel] = useState(null);
   /* 🗂️ ข้อย่อยในแผง (24/11 · คำสั่ง user): กาง/ซ่อนรายเมนู · ไม่เคยกด = กางเฉพาะเมนู/แท็บของหน้าที่เปิดอยู่ */
   const [subOpen, setSubOpen] = useState({});
+  /* 🖱️ 08/12 (user: "เมาส์ชี้ แถบเงาไม่วิ่งตามหัวข้อที่ชี้"): แถบไฮไลต์ "ไหล" ตามแถวที่เมาส์ชี้ในแผงหมวด
+     ชิ้นเดียวทั้งแผง (เดิม hover = พื้นกะพริบติด/ดับรายแถว) · เฉพาะเมาส์ (`hover:hover`) · นิ่งบน TV/reduced-motion
+     แถวที่ไหลถึงได้ = `.nav-link` และข้อย่อย `.nav-sub` ภายใน `[data-hov-row]` */
+  /* 09/12 (user: "แถบเงายังสะดุด ดีดไปมา"): ขยับแถบด้วย DOM ตรงๆ (ref) ไม่ผ่าน state ⇒ ไม่ re-render Sidebar ทุกครั้งที่เมาส์ขยับ
+     · เลื่อนด้วย transform (ไม่ใช่ top/left ที่บังคับ layout) · เมาส์อยู่ในร่องระหว่างแถว/หัวกลุ่ม = ค้างที่แถวเดิม ไม่ดับแล้วติดใหม่
+     · โผล่ครั้งแรก = วางที่แถวนั้นเลยแล้วค่อยจางขึ้น (เดิมวิ่งมาจากมุมบน) · เลื่อนล้อเมาส์ = คำนวณแถวใต้เมาส์ใหม่ */
+  const hovRef = useRef(null);
+  const hovPt = useRef(null);
+  const hovPlace = (box, target) => {
+    const el = hovRef.current;
+    const row = target?.closest?.('.nav-link, .nav-sub');
+    if (!el || !row || !box.contains(row) || !row.closest('[data-hov-row]')) return;
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const top = Math.round(r.top - b.top + box.scrollTop), left = Math.round(r.left - b.left);
+    const key = top + '|' + left + '|' + Math.round(r.height) + '|' + Math.round(r.width);
+    if (el.dataset.k === key && el.style.opacity === '1') return;
+    const fresh = el.style.opacity !== '1';
+    const ease = 'cubic-bezier(.22,1,.36,1)';
+    el.style.transition = motionOff() ? 'none' : fresh ? 'opacity .12s linear'
+      : `transform .16s ${ease}, height .16s ${ease}, width .16s ${ease}, opacity .12s linear`;
+    el.dataset.k = key;
+    el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    el.style.width = r.width + 'px';
+    el.style.height = r.height + 'px';
+    el.style.opacity = '1';
+  };
+  const onHovMove = (e) => { hovPt.current = [e.clientX, e.clientY]; hovPlace(e.currentTarget, e.target); };
+  const onHovScroll = (e) => { const p = hovPt.current; if (p) hovPlace(e.currentTarget, document.elementFromPoint(p[0], p[1])); };
+  const onHovLeave = () => { hovPt.current = null; const el = hovRef.current; if (el) { el.style.transition = motionOff() ? 'none' : 'opacity .15s linear'; el.style.opacity = '0'; } };
   /* คิวงานของฉัน — โหลดที่นี่เพราะ **badge ต้องมีเลขแม้แผงปิดอยู่** (กฎอยู่ MyQueuePanel.jsx) */
   const myQueue = useMyQueue(panel === '__me');
   const pinnedRef = useRef(pinned);
@@ -801,7 +846,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         {/* 🚫 รูปคนไม่รับ GIF (กฎเดียวกับรูปพนักงานที่ /operator · /register) — เดิมไม่ส่ง allowGif
             ⇒ GIF ถึง 2MB ถูกอัปเป็น `avatar_*.jpg` + contentType image/jpeg (นามสกุลโกหกเนื้อไฟล์)
             และโผล่บน sidebar ทุกหน้าทุกเครื่อง (QC audit 20/10) */}
-        <ImageCropModal file={avatarFile} aspect={1} shape="circle" outputSize={480} allowGif={false} webp
+        <ImageCropModal file={avatarFile} {...cropStd('person')} allowGif={false} webp
           title={tr("จัดตำแหน่งรูปโปรไฟล์")} onCancel={() => setAvatarFile(null)}
           onConfirm={async (blob) => {
             setAvatarFile(null);
@@ -930,7 +975,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               const label = tr(t.label);
               return (
                 <Link key={t.key} to={`${item.to}?${reg.param}=${encodeURIComponent(t.key)}`} onClick={onPick} title={label}
-                  aria-current={on ? 'page' : undefined} style={subLinkStyle(on)}>{label}</Link>
+                  aria-current={on ? 'page' : undefined} className="nav-sub" style={subLinkStyle(on)}>{label}</Link>
               );
             })}
           </div>
@@ -1125,9 +1170,15 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               <span title={panelMeta.title} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{panelMeta.title}</span>
             </div>
 
-            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={onHovLeave} onScroll={onHovScroll}
+              style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative' }}>
+              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย · ตำแหน่ง/ขนาดตั้งผ่าน hovRef (ห้ามใส่ใน style ตรงนี้ — React จะเขียนทับ) */}
+              <span ref={hovRef} aria-hidden="true" className="nav-hov-slide" style={{
+                position: 'absolute', top: 0, left: 0, zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
+                opacity: 0, willChange: 'transform',
+              }} />
               {panelItems && panelItems.map((item, i) => (
-                <div key={item.to}>
+                <div key={item.to} data-hov-row style={{ position: 'relative', zIndex: 1 }}>
                   {/* หัวข้อย่อยในหมวด (`sub`) — คั่นเฉพาะตอนเปลี่ยนกลุ่ม ไม่เพิ่มหมวดบนแถบไอคอน */}
                   {navSubOf(item, panel) && navSubOf(item, panel) !== (i ? navSubOf(panelItems[i - 1], panel) : null) && (
                     <div style={{
@@ -2584,13 +2635,30 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/wi-builder" element={
                 <RoleRoute path="/wi-builder" userRole={role}><WiBuilder /></RoleRoute>
               } />
-              {/* 🔀 07/12 ออกแบบใบงานยุบเป็นแท็บใน /workflows — ลิงก์เก่า `?tab=edit&def=` ใช้ต่อได้ (key แท็บไม่ชนกัน) · ไม่มี tab = แท็บ list */}
-              <Route path="/workflow-designer" element={<LegacyTabRedirect to="/workflows" keepTab="list" />} />
+              {/* 🔀 08/12 แยกกลับเป็นหน้าของตัวเอง (ออกแบบใบงาน + แดชบอร์ด) · /workflows?tab=list|edit|review เด้งมาที่นี่ (Workflows.jsx) */}
+              <Route path="/workflow-designer" element={
+                <RoleRoute path="/workflow-designer" userRole={role}><WorkflowDesigner /></RoleRoute>
+              } />
               <Route path="/products"   element={
                 <RoleRoute path="/products" userRole={role}><ProductMaster /></RoleRoute>
               } />
               <Route path="/line-stock" element={
                 <RoleRoute path="/line-stock" userRole={role}><LineStock /></RoleRoute>
+              } />
+              <Route path="/store-raw" element={
+                <RoleRoute path="/store-raw" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-semi" element={
+                <RoleRoute path="/store-semi" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-purchase" element={
+                <RoleRoute path="/store-purchase" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-edp" element={
+                <RoleRoute path="/store-edp" userRole={role}><StoreUnit /></RoleRoute>
+              } />
+              <Route path="/store-dashboard" element={
+                <RoleRoute path="/store-dashboard" userRole={role}><StoreDashboard /></RoleRoute>
               } />
               <Route path="/heijunka"  element={
                 <RoleRoute path="/heijunka" userRole={role}><HeijunkaKanban /></RoleRoute>
@@ -2649,6 +2717,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/fixture" element={<LegacyTabRedirect to="/equipment" tab="jig" subParam="fx" />} />
               <Route path="/equipment" element={
                 <RoleRoute path="/equipment" userRole={role}><EquipmentHub /></RoleRoute>
+              } />
+              <Route path="/tpm" element={
+                <RoleRoute path="/tpm" userRole={role}><Tpm /></RoleRoute>
               } />
               <Route path="/mtn-repair" element={
                 <RoleRoute path="/mtn-repair" userRole={role}><MtnRepair /></RoleRoute>

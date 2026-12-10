@@ -82,6 +82,21 @@ test('stockStatus — ตรงสูตร Status ในไฟล์ Stock Usag
 
 /* 👥 ผู้เบิก / Admin ราย CC (06/12) — ต้องตรงกับ su_can_request() / su_can_minmax() ฝั่ง DB */
 import { memberRights, canEditMinMax } from '../storeUsage.js';
+test('memberRights: ผู้เบิกแยกสิทธิ์ เบิก/จอง (09/12) · เจ้าหน้าที่ดูแล = ได้ทั้งคู่ · ไม่มีคอลัมน์ = true', () => {
+  const rows = [
+    { role: 'requester', user_id: 'r1', can_request: true, can_book: false },
+    { role: 'requester', user_id: 'b1', can_request: false, can_book: true },
+    { role: 'requester', user_id: 'old' },
+    { role: 'admin', user_id: 'a1', can_request: false, can_book: false },
+  ];
+  assert.deepEqual([memberRights(rows, 'r1').canRequest, memberRights(rows, 'r1').canBook], [true, false]);
+  assert.deepEqual([memberRights(rows, 'b1').canRequest, memberRights(rows, 'b1').canBook], [false, true]);
+  assert.deepEqual([memberRights(rows, 'old').canRequest, memberRights(rows, 'old').canBook], [true, true], 'แถวเดิมไม่มีคอลัมน์ = ได้ทั้งคู่');
+  assert.deepEqual([memberRights(rows, 'a1').canRequest, memberRights(rows, 'a1').canBook], [true, true], 'เจ้าหน้าที่ดูแลได้ทั้งคู่เสมอ');
+  assert.deepEqual([memberRights(rows, 'x').canRequest, memberRights(rows, 'x').canBook], [false, false]);
+  assert.equal(memberRights([], 'x').canBook, true, 'ยังไม่ตั้งผู้เบิก = จองได้ตามเดิม');
+});
+
 test('memberRights: CC ยังไม่ตั้งผู้เบิก = เบิกได้ตามเดิม · ตั้งแล้ว = ต้องมีชื่อ (ผู้เบิก หรือ Admin)', () => {
   assert.equal(memberRights([], 'u1').canRequest, true);
   const rows = [{ role: 'requester', user_id: 'u1' }, { role: 'admin', user_id: 'u2' }];

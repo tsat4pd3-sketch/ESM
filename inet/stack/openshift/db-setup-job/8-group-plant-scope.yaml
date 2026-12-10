@@ -1,0 +1,83 @@
+# ══ ระบบกรุ๊ป ขั้น B + B+ — ด่านโรงงานทุกตาราง + ฟังก์ชัน DEFINER ผ่านด่าน · ฐาน INET ทั้ง 2 ฐาน (09/12/2026) ══
+# 🔴 ยังไม่รัน — user 09/12 "ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง" · รันเมื่อเคาะวันนำร่องเท่านั้น
+# ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
+# วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
+# ACTION: apply (Main: a→b→c→09a · DR: a→c→09a · รันซ้ำได้) · rollback (09 rollback → ถอดด่าน ทั้ง 2 ฐาน)
+#   🔴 rollback ฐาน Main: ถอด env hook ออกจาก esm-auth "ก่อน"
+# ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูตาราง "ต้องไล่มือ" ท้าย 09a
+# 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-grp-plant-scope
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "23364c3f4251cdf3c2a0a0aba576b519ba9e65cc" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/migrations/group"
+              for f in 20261208a_grp_core_both.sql 20261208b_grp_claims_main.sql 20261208c_grp_plant_scope_both.sql \
+                       20261209a_grp_definer_both.sql 20261209_grp_definer.rollback_both.sql 20261208_grp_plant_scope.rollback_both.sql; do
+                curl -fsSL "$base/$f" -o "/sql/$f"
+              done
+              cd /sql
+              cat > /tmp/sums <<'EOF'
+              15287148f8e2eedb719b5243f0cdb3b7e78f0c38020579650784c8b23b0247f9  20261208a_grp_core_both.sql
+              480a7a8305c99b7ba656553fe75fb70925db5512d57735e0ec43807a1345d904  20261208b_grp_claims_main.sql
+              aeda5549446d5983e648b4c3760b47132ab4c6326f007cfbdf39f40729603553  20261208c_grp_plant_scope_both.sql
+              65b287ad4591765e5ad967f81db09042e4ebcafcff150ef6accaa6d93eefec31  20261209a_grp_definer_both.sql
+              801783b7d2b4c7876e4e13f52264c02915098da09948d6731f3459c71a08efc8  20261209_grp_definer.rollback_both.sql
+              40c428ec9668f3f652ebee8640751d2f62309c93e5e740d3a4e452a090674a7a  20261208_grp_plant_scope.rollback_both.sql
+              EOF
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: ACTION, value: "apply" }          # apply / rollback
+            - { name: HOME, value: /tmp }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-grp-plant-scope
+              run() { echo "──── $1 @ $2"; psql -X -v ON_ERROR_STOP=1 -x -d "$2" -f "/sql/$1"; }
+              case "$ACTION" in
+                apply)
+                  run 20261208a_grp_core_both.sql        thai_summit_esm
+                  run 20261208b_grp_claims_main.sql      thai_summit_esm
+                  run 20261208a_grp_core_both.sql        thai_summit_2
+                  run 20261208c_grp_plant_scope_both.sql thai_summit_2
+                  run 20261208c_grp_plant_scope_both.sql thai_summit_esm
+                  run 20261209a_grp_definer_both.sql     thai_summit_2
+                  run 20261209a_grp_definer_both.sql     thai_summit_esm ;;
+                rollback)
+                  for d in thai_summit_esm thai_summit_2; do
+                    run 20261209_grp_definer.rollback_both.sql    "$d"
+                    run 20261208_grp_plant_scope.rollback_both.sql "$d"
+                  done ;;
+                *) echo "❌ ACTION ต้องเป็น apply หรือ rollback"; exit 1 ;;
+              esac
+              echo "🎉 เสร็จ ($ACTION)"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }

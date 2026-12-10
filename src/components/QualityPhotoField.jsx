@@ -21,10 +21,14 @@ import { acceptImageFile } from '../utils/acceptImageFile';
 import { QUALITY_IMG_ASPECT } from '../utils/qualityImage';
 
 import { tr } from '../utils/i18n';
+import { cropStd } from '../utils/imageStd';
 const lbl = { fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 3 };
 
 export default function QualityPhotoField({
   label, url = null, file = null, onPick, readOnly = false, hint = null,
+  /* 🖼️ 08/12 (user เคาะมาตรฐานรูป) — `std="evidence"` = รูปหลักฐานงานที่ดูบนจอ (action/หมายเหตุ KPI) ⇒ กรอบ 16:9 1280px ให้คนจัดเอง
+     ไม่ส่ง = รูปของเสีย (ใบปัญหาการผลิต/scrap ออก PDF ช่อง 4:3) คงกติกาเดิมทุกอย่าง (4:3 · เริ่มที่ "ใช้ทั้งรูป") */
+  std = null,
 }) {
   const [cropFile, setCropFile] = useState(null);
   /* รูปที่ยังไม่ได้อัปโหลด (File ใน state) ต้องเห็นพรีวิวด้วย ไม่งั้นแนบแล้วเหมือนไม่มีอะไรเกิดขึ้น
@@ -77,9 +81,11 @@ export default function QualityPhotoField({
 
       {cropFile && (
         <ImageCropModal
-          file={cropFile} aspect={QUALITY_IMG_ASPECT} outputSize={1024} quality={0.8} webp
-          allowFull fullDefault fullHint={tr("เก็บทั้งภาพไว้ — ค่าแนะนำสำหรับรูปหลักฐาน")}
-          title={tr('จัดกรอบรูปหลักฐานของเสีย')}
+          file={cropFile} quality={0.8} webp
+          {...(std ? cropStd(std) : { aspect: QUALITY_IMG_ASPECT, outputSize: 1024 })}
+          allowFull={!std} fullDefault={!std}
+          fullHint={std ? '' : tr("เก็บทั้งภาพไว้ — ค่าแนะนำสำหรับรูปหลักฐาน")}
+          title={std ? tr('จัดรูปหลักฐานให้อยู่ในกรอบ 16:9') : tr('จัดกรอบรูปหลักฐานของเสีย')}
           onCancel={() => setCropFile(null)}
           onConfirm={(cropped) => { onPick(cropped); setCropFile(null); }}
         />

@@ -41,6 +41,9 @@ import { buildMoStaleBoard } from '../utils/mtnStale';
 import { buildMoChaseBoard, PR_CLOSE_STAGES, moCloseGate, moCloseGateText, moPrBlocked, moPrGateApplies, MO_PR_HOLD_NOTE, MO_LABEL_WAIT_PR } from '../utils/moChase';
 import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
+import WhyWhyFields from '../components/WhyWhyFields';
+import useTpmGrade from '../utils/useTpmGrade';
+import { closeGate, whyList, preventLabel } from '../utils/tpm';
 import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf } from '../utils/mtnTeams';
 import { VENDOR_STATUS, canSendVendor, canReceiveVendor, techRepairMin, grossRepairMin, mttrHoldMin, vendorHoldLabel } from '../utils/mtnVendor';
 import { isAmTeam, loadPmTeams, pmTeamsSync, DEFAULT_TEAMS } from '../utils/pmTeams';
@@ -112,7 +115,7 @@ import { DeleteButton } from '../components/IconButton';
 import { MtnPrPanel, MtnGlMaster } from '../components/MtnPurchase';
 import MtnOutsourcePanel from '../components/MtnOutsource';
 import MachineRepairHistory from '../components/MachineRepairHistory';
-import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS } from '../utils/mtnPurchase';
+import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS , prCostSummary } from '../utils/mtnPurchase';
 import { ioNoOf, buildIoIndex } from '../utils/moIoNo';   // 💳 "ใบนี้ลง I/O ไหน" ตอบที่เดียว (18/11)
 import { purgeMoQuotes } from '../lib/moQuotes';          // 🧾 ปิดใบสมบูรณ์ = ลบไฟล์ใบเสนอราคา (18/11)
 import { MACHINE_USABILITY, machineUsability, usabilityNeedsNote, usabilityNeedsAsk, usabilityPatch } from '../utils/machineUsability';   // 🔌 ปุ่มเปิด-ปิดเครื่อง (19/11)
@@ -1404,8 +1407,12 @@ const HANDOFF_CAP = 2000;
         onClose={() => setFillOrder(null)}
         onSaved={() => { setFillOrder(null); reloadAll(); }} />}
       {stepModal && <StepModal {...cp} step={stepModal.step} order={stepModal.order} editMode={stepModal.editMode} skipQa={!!stepModal.skipQa}
-        onClose={() => setStepModal(null)} onSaved={() => {
-          setStepModal(null); reloadAll();
+        onClose={() => setStepModal(null)} onSaved={(info) => {
+          setStepModal(null);
+          /* 🚪 เซ็นขั้นอนุมัติ/ปิดใบเสร็จ = ปิดใบ MO ที่เปิดค้างอยู่ด้วย (08/12 · คำสั่ง user)
+             เกณฑ์ตัดสินอยู่ใน StepModal (`signedOff`) — หน้านี้แค่ทำตาม ห้ามเดาจากเลขขั้นซ้ำ */
+          if (info?.signedOff) setDetail(null);
+          reloadAll();
           /* 🔄 เซ็นขั้นเสร็จ = ใบนี้ออกจาก "คิวรอคุณ" แล้ว — ถ้าไม่เคลียร์ แถวจะคาอยู่ในแผงจนครบ
              STALE_MIN (5 นาที) · คนเซ็นเลยแยกไม่ออกว่าอันไหนทำไปแล้ว แล้วเผลอกดซ้ำ (22/10 · user แจ้ง) */
           invalidateMyQueue();
@@ -3702,6 +3709,10 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
           </StepBox>
           <StepBox n={3} done={o.current_step >= 3}>
             <Row k={trI18n("ซ่อมเสร็จเมื่อ")} v={o.repair_done_at && fmtDateTime(o.repair_done_at)} /><Row k={trI18n("สาเหตุ")} v={o.root_cause} /><Row k={trI18n("วิธีแก้ไข")} v={o.solution} />
+            {/* 🔁 TPM — Why-Why (27/11) · ว่าง = ไม่แสดง (ใบเก่า/เครื่องที่ไม่บังคับ) */}
+            {o.failure_mode && <Row k={trI18n("อาการเสีย")} v={o.failure_mode} />}
+            {whyList(o.why_why).filter(Boolean).length > 0 && <Row k={trI18n("ทำไม-ทำไม")} v={whyList(o.why_why).filter(Boolean).join(" → ")} />}
+            {o.prevent_action && <Row k={trI18n("ป้องกันเกิดซ้ำ")} v={`${trI18n(preventLabel(o.prevent_action))}${o.prevent_note ? ` — ${o.prevent_note}` : ""}`} />}
             <Row k={trI18n("ช่างหลัก / รอง")} v={[o.tech_main, o.tech_secondary].filter(Boolean).join(' / ')} />
             {!!dparts.length && <Row k={trI18n("อะไหล่ที่ใช้")} v={dparts.map(p => `${p.part_name} ×${p.qty}${p.unit || ''}`).join(', ')} />}
             {(o.labor_cost != null || o.parts_cost != null) && <Row k={trI18n("ค่าใช้จ่าย")} v={`${trI18n("ค่าแรง")} ${(Number(o.labor_cost) || 0).toLocaleString()} + ${trI18n("อะไหล่")} ${(Number(o.parts_cost) || 0).toLocaleString()} = ${((Number(o.labor_cost) || 0) + (Number(o.parts_cost) || 0)).toLocaleString()} ${trI18n("บาท")}`} />}
@@ -4018,7 +4029,18 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
     /* ✏️ แก้ข้อมูลแจ้งซ่อมย้อนหลัง (ขั้น 1) — เปิดแค่ 3 ช่องนี้ (25/10 · คำสั่ง user)
        ไลน์/เครื่อง/ลักษณะปัญหา/ผู้แจ้ง **ล็อกไว้** — ใบออกเลข MO แล้วแก้ = สอบกลับเพี้ยน */
     problem_detail: o.problem_detail || '', report_note: o.report_note || '',
+    /* 🔁 TPM ข้อ 5 — ปิดวงจรซ่อม (27/11) · บังคับเฉพาะเครื่องเกรด A ผ่าน closeGate() (utils/tpm.js) */
+    failure_mode: o.failure_mode || '', why_why: whyList(o.why_why), prevent_action: o.prevent_action || '', prevent_note: o.prevent_note || '',
   }));
+  /* เกรดเครื่องของใบนี้ (คิดสดจากคะแนนใน /tpm) — ไม่รู้เกรด = ไม่บังคับ แต่ช่องบอกเหตุผล */
+  const tpmGrade = useTpmGrade(o.machine_no);
+  const tpmGate = closeGate({ gradeRes: tpmGrade.res, mo: f, critLoadFailed: tpmGrade.failed });
+  /* ค่าที่บันทึกลงใบ — ว่าง = null (ใบเดิมที่ไม่มีข้อมูลไม่ถูกเติมสตริงว่าง) */
+  const tpmFields = () => {
+    const whys = whyList(f.why_why).filter(Boolean);
+    return { failure_mode: f.failure_mode.trim() || null, why_why: whys.length ? whys : null,
+      prevent_action: f.prevent_action || null, prevent_note: f.prevent_note.trim() || null };
+  };
   const [beforeFile, setBeforeFile] = useState(null);
   const beforeUrl = useObjectUrl(beforeFile);
   const [afterFile, setAfterFile] = useState(null);
@@ -4093,15 +4115,20 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
      🔴 ตอนกดบันทึกจะ **ถามใหม่สดๆ** อีกรอบ (ชั้น 2) — ระหว่างเปิดโมดัลอยู่ อีกเครื่องอาจรับของ
         หรือเปิด PR ใบใหม่ไปแล้ว ⇒ ตัดสินด้วยค่าที่โหลดตอนเปิด = บล็อกผิด/ปล่อยผิด */
   const prGateOn = PR_CLOSE_STAGES.includes(stageOf(step, { mtnForm: isMtnForm }));
+  /* 💰 **โหลดใบขอซื้อที่ "ทุกขั้นที่โชว์ค่าใช้จ่าย" ไม่ใช่แค่ 2 ขั้นที่มีด่าน** (08/12 · คำสั่ง user)
+     ขั้น 6/7 (หัวหน้าแผนกช่าง · ผจก.ช่าง) ก็เห็นกล่องค่าใช้จ่ายและเซ็นรับรองยอดเหมือนกัน
+     ⇒ ไม่โหลด = 2 ขั้นนั้นเห็นยอดไม่ครบ (ยอด PR หาย) · ด่านปิดใบยังคุมแค่ 2 ขั้นเดิม */
+  const prNeeded = CLOSE_STAGES.includes(stageOf(step, { mtnForm: isMtnForm }));
   /* 🔴 3 สถานะ ห้ามยุบ: `loading` (ยังไม่รู้ ห้ามพูดว่าอ่านไม่ได้) · `ok` (รู้แล้ว) · `error` (อ่านไม่ได้) */
-  const [prq, setPrq] = useState({ state: prGateOn ? 'loading' : 'off', rows: [] });
+  const [prq, setPrq] = useState({ state: prNeeded ? 'loading' : 'off', rows: [] });
   const fetchOpenPrs = useCallback(async () => {
+    /* 💰 `amount` มาด้วยเพื่อสรุปค่าใช้จ่าย (`prCostSummary`) — คอลัมน์เดียว ไม่กระทบด่าน */
     const { data, error } = await supabaseDR.from('mtn_purchase_requests')
-      .select('id, pr_no, status').eq('order_id', o.id);
+      .select('id, pr_no, status, amount').eq('order_id', o.id);
     return error ? null : (data || []);
   }, [o.id]);
   useEffect(() => {
-    if (!prGateOn) { setPrq({ state: 'off', rows: [] }); return () => {}; }
+    if (!prNeeded) { setPrq({ state: 'off', rows: [] }); return () => {}; }
     let alive = true;
     setPrq({ state: 'loading', rows: [] });
     fetchOpenPrs().then(rows => {
@@ -4109,7 +4136,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
       setPrq(rows ? { state: 'ok', rows } : { state: 'error', rows: [] });
     });
     return () => { alive = false; };
-  }, [prGateOn, fetchOpenPrs]);
+  }, [prNeeded, fetchOpenPrs]);
   /* `loading` ⇒ ส่ง [] (ยังไม่ต้องเตือนอะไร) · `error` ⇒ ส่ง null ⇒ gate = unknown = ไม่บล็อก + เขียนบนจอ */
   /* 🔴 ต้องส่ง `o.repair_path` ด้วย — ไม่ส่ง = ด่าน "เส้นทางต้องเปิด PR แต่ไม่มีใบเลย" เงียบ
      (26/11 · `repair_path` อยู่ใน MO_LIST_COLS แล้ว · ด่าน `mo-close-gate-needs-path`) */
@@ -4273,6 +4300,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
             orderNo: o.mo_no || o.id, actor: fullName || '—', as: trI18n("ผู้ตัดสินว่าไม่เกี่ยวกับคุณภาพ"),
             effect: trI18n("ใบข้ามขั้น QA ไปขั้นถัดไปทันที"),
           })) { setSaving(false); return; }
+        } else if ((_stage === 'close' || _stage === 'cost_mgr_close') && !editMode && (tpmGrade.loading || (tpmGate.required && !tpmGate.ok))) {
+          /* 🔁 TPM ข้อ 5 (27/11 · คำสั่ง user "บังคับเฉพาะเครื่องเกรด A") — ปิดใบเครื่องเกรด A ต้องมี Why-Why ครบ
+             กฎอยู่ closeGate() ที่เดียว · ไม่รู้เกรด/อ่านทะเบียนไม่ได้ = ไม่บังคับ (ช่องบนฟอร์มบอกเหตุผล) */
+          setSaving(false);
+          return toast.error(tpmGrade.loading
+            ? trI18n('กำลังอ่านเกรดเครื่องของใบนี้ — รอสักครู่แล้วกดอีกครั้ง')
+            : `${trI18n('เครื่องเกรด A — ต้องกรอก Why-Why ก่อนปิดใบ')}: ${tpmGate.missing.map(m => trI18n(m)).join(' · ')}`);
         } else if (needsSignConfirm(_stage)) {
           /* 🛒 **ด่าน: ปิดใบได้ต่อเมื่อลูป PR จบ** (10/11 · คำสั่ง user *"บล็อกเลย"*
              — เดิมเป็นเพียงคำเตือน · คำสั่งเดิม "ผจก.ฝ่ายแจ้งจะอนุมัติได้ก็ต่อเมื่อ loop pr จบ")
@@ -4378,7 +4412,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         // เวลารับงาน → ใบหยุดเครื่อง (ได้ MTTA) · ตีกลับไม่นับว่ารับงาน
         if (!isReject && upd.accept_at) await syncDowntimeTimes(o, { call_mtn_ack_at: upd.accept_at }, o.report_at || upd.accept_at);
       } else if (stage === 'service') {
-        Object.assign(upd, { root_cause: f.root_cause, solution: f.solution, tech_main: f.tech_main, tech_secondary: f.tech_secondary,
+        Object.assign(upd, tpmFields(), { root_cause: f.root_cause, solution: f.solution, tech_main: f.tech_main, tech_secondary: f.tech_secondary,
           labor_cost: f.labor_cost === '' ? null : Number(f.labor_cost), parts_cost: f.parts_cost === '' ? null : Number(f.parts_cost) });
         if (!editMode) { upd.status = 'repaired'; upd.current_step = step; upd.repair_done_at = new Date().toISOString(); }
         /* ฟอร์ม MTN: วันที่เริ่ม/เสร็จ เป็นคนละจังหวะกับ "รับงาน" — ไม่กรอก = ถือว่าเริ่มตอนรับงาน
@@ -4547,13 +4581,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         /* ขั้น 8 ของใบ MTN = **ผจก.ฝ่ายที่แจ้งอนุมัติ = ปิดใบ** (ช่อง "ผู้จัดการ" ท้ายใบ = cost_mgr_*)
            ลายเซ็นจุดสุดท้ายของ 7 จุดตาม WI — ปิดแล้วสถานะเป็น closed */
         const s = await resolveSign('cost_mgr_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็น ผจก.ฝ่ายที่แจ้ง")); }
-        Object.assign(upd, { cost_mgr_name: f.cost_mgr_name || fullName || null, cost_mgr_sign: s, extra_comment: f.extra_comment || null });
+        Object.assign(upd, tpmFields(), { cost_mgr_name: f.cost_mgr_name || fullName || null, cost_mgr_sign: s, extra_comment: f.extra_comment || null });
         if (!editMode) { upd.status = 'closed'; upd.current_step = step; upd.cost_mgr_at = new Date().toISOString(); }
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
           if (eUpdN) { setSaving(false); return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + eUpdN.message); } }
       } else if (stage === 'close') {
         const s = await resolveSign('approve_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็นผู้อนุมัติ")); }
-        Object.assign(upd, { approver_name: f.approver_name, approve_sign: s });
+        Object.assign(upd, tpmFields(), { approver_name: f.approver_name, approve_sign: s });
         if (!editMode) { upd.status = 'closed'; upd.current_step = step; upd.approve_at = new Date().toISOString(); }
         // ไม่เช็คผล = ขึ้น "บันทึกแล้ว" ทั้งที่ใบยังอยู่ขั้นเดิม + ยิง Telegram ด้วยแถวเก่า (audit 2026-09-02)
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
@@ -4610,7 +4644,14 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         if (prHold) toast.info(trI18n(MO_PR_HOLD_NOTE));
         else if (ev) notifyMtn(fresh, ev);
       }
-      setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว")); onSaved();
+      setSaving(false); toast.success(editMode ? trI18n("แก้ไขแล้ว") : trI18n("บันทึกแล้ว"));
+      /* 🚪 **เซ็นขั้นอนุมัติ/ปิดใบเสร็จ = งานของคนนี้บนใบนี้จบ ⇒ ปิดใบให้เลย** (08/12 · คำสั่ง user
+         *"งานอนุมัติปิด MO ที่ยืนยันแล้ว ปิด pop ทั้งหมด"* — เดิมปิดแค่ป๊อปอัปขั้น ใบยังค้างเปิด
+         ต้องกดปิดเองอีกรอบ · กติกาเดียวกับ `closeAfterSign()` ของปุ่มอนุมัติในแผงผู้จัดการ 04/12)
+         🔴 **เฉพาะขั้นเซ็น (`CLOSE_STAGES`) และต้องไม่ใช่โหมดแก้ไข** — ขั้นทำงาน (รับงาน/ลงมือซ่อม/
+            ตรวจรับ) คนมักทำต่อบนใบเดิม ปิดให้ = แย่งงานเขา · แก้ไขย้อนหลังก็ไม่ใช่การจบงาน
+         🔴 ตีกลับที่ขั้นเซ็นก็จบงานของคนเซ็นเหมือนกัน ⇒ ปิดด้วย (ผู้แจ้งได้กระดิ่งอยู่แล้ว) */
+      onSaved({ signedOff: !editMode && CLOSE_STAGES.includes(stage) });
     } catch (e) { setSaving(false); toast.error(e.message || trI18n("บันทึกไม่สำเร็จ")); }
   };
 
@@ -4716,6 +4757,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           </>}
           <Field label={trI18n('สาเหตุปัญหาที่เกิด')}><textarea value={f.root_cause} onChange={e => set('root_cause', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
           <Field label={trI18n('วิธีการแก้ไข')}><textarea value={f.solution} onChange={e => set('solution', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} />
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Field label={trI18n('ช่างซ่อมหลัก')}><select value={f.tech_main} onChange={e => set('tech_main', e.target.value)} style={inp}><option value="">—</option>{techOpts}</select></Field>
             <Field label={trI18n('ช่างซ่อมรอง')}><select value={f.tech_secondary} onChange={e => set('tech_secondary', e.target.value)} style={inp}><option value="">—</option>{techOpts}</select></Field>
@@ -4903,11 +4945,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         {modalStage === 'cost_mgr_close' && <>
           <Field label={trI18n('ชื่อ ผจก. ของฝ่ายที่แจ้ง (ช่องเซ็นที่ 7 — ช่อง “ผู้จัดการ” ท้ายใบ)')}><PersonSelect value={f.cost_mgr_name} source="profiles" roles={DEPT_HEAD_ROLES} lines={orderFam} section={o.dept_section} onChange={res => set('cost_mgr_name', res.name)} inputStyle={{ background: 'var(--bg)' }} placeholder={trI18n('ค้นชื่อผู้จัดการ')} /></Field>
           <Field label={trI18n('ความคิดเห็นเพิ่มเติม (ท้ายใบ)')}><textarea value={f.extra_comment} onChange={e => set('extra_comment', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} />
           {!editMode && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ลายเซ็นจุดสุดท้ายของใบ — อนุมัติแล้วสถานะจะเป็น')} <b style={{ color: 'var(--green)' }}>Close MO</b></div>}
         </>}
         {modalStage === 'close' && <>
           {/* ผู้อนุมัติปิดใบ = <PersonSelect> profiles role supervisor/manager ของฝ่ายที่แจ้งขึ้นก่อน · 2026-09-07 */}
           <Field label={trI18n('ชื่อผู้อนุมัติ (หัวหน้าแผนก/ส่วน/ผจก. ฝ่ายที่แจ้ง)')}><PersonSelect value={f.approver_name} source="profiles" roles={DEPT_HEAD_ROLES} lines={orderFam} section={o.dept_section} history={approverHist} onChange={res => set('approver_name', res.name)} inputStyle={{ background: 'var(--bg)' }} /></Field>
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} />
           {!editMode && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('อนุมัติแล้วสถานะจะเป็น')} <b style={{ color: 'var(--green)' }}>Close MO</b></div>}
         </>}
         {/* 💰 สรุปค่าใช้จ่ายในขั้นเซ็นอนุมัติ/ปิดใบ — อ่านอย่างเดียว  (22/10 · MTN แจ้ง)
@@ -4925,6 +4969,34 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
               {trI18n("ค่าแรง")} <b>{o.labor_cost == null ? '—' : Number(o.labor_cost).toLocaleString()}</b> {trI18n('+ อะไหล่')} <b>{o.parts_cost == null ? '—' : Number(o.parts_cost).toLocaleString()}</b>
               {(o.labor_cost != null || o.parts_cost != null) && <> = <b style={{ color: 'var(--accent2)' }}>{((Number(o.labor_cost) || 0) + (Number(o.parts_cost) || 0)).toLocaleString()}</b></>} {trI18n("บาท")}
             </div>
+            {/* 🛒 **ยอดใบขอซื้อ (PR) ต้องอยู่ในกล่องนี้ด้วย** (08/12 · คำสั่ง user จากใบ O-MTN.2026/11-26)
+                ใบที่ส่งซ่อมนอก ค่าซ่อมทั้งก้อนอยู่ในใบขอซื้อ ไม่ได้อยู่ที่ `labor_cost`/`parts_cost` เลย
+                ⇒ เดิมคนเซ็นเห็นแค่ค่าแรง = เซ็นอนุมัติค่าใช้จ่ายโดยเห็นไม่ครบ
+                🔴 สูตรอยู่ `prCostSummary()` ที่เดียว ห้ามบวกเองในหน้า
+                🔴 โหลดไม่ได้ = เขียนบอก ห้ามโชว์ 0 (ลิสต์ว่าง 2 ความหมาย) */}
+            {prq.state === 'loading' && <div style={{ color: 'var(--muted)' }}>{trI18n('กำลังโหลดใบขอซื้อ…')}</div>}
+            {prq.state === 'error' && <div style={{ color: 'var(--red)' }}>{trI18n('โหลดใบขอซื้อไม่สำเร็จ — ยอดข้างบนยังไม่รวมค่าใช้จ่ายจากใบขอซื้อ')}</div>}
+            {prq.state === 'ok' && (() => {
+              const c = prCostSummary(prq.rows);
+              if (!c.n) return <div style={{ color: 'var(--muted)' }}>{trI18n('ไม่มีใบขอซื้อในใบนี้')}</div>;
+              const grand = (Number(o.labor_cost) || 0) + (Number(o.parts_cost) || 0) + c.total;
+              return (
+                <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px dashed var(--border2)' }}>
+                  <div>
+                    🛒 {trI18n('ใบขอซื้อ (PR)')} <b>{c.n}</b> {trI18n('ใบ')} = <b>{c.total.toLocaleString()}</b> {trI18n('บาท')}
+                    <span style={{ color: 'var(--muted)' }}> ({trI18n('รับของแล้ว')} {c.actual.toLocaleString()} · {trI18n('ยังไม่รับของ')} {c.committed.toLocaleString()})</span>
+                  </div>
+                  {c.noPrice > 0 && (
+                    <div style={{ color: 'var(--accent2)' }}>
+                      ⚠️ {trI18n('ยังไม่ลงราคา')} <b>{c.noPrice}</b> {trI18n('ใบ — ยอดรวมยังไม่ครบ')}
+                    </div>
+                  )}
+                  <div style={{ marginTop: 2, fontWeight: 800 }}>
+                    {trI18n('รวมทั้งใบ')} <b style={{ color: 'var(--accent2)' }}>{grand.toLocaleString()}</b> {trI18n('บาท')}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
         {needSign && <Field label={trI18n('ลายเซ็น')} required><SignField signatureUrl={signatureUrl} existing={o[SIGN_COL[modalStage]]} onChange={v => { touch(); setSig(v); }} /></Field>}

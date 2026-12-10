@@ -12,10 +12,11 @@ import { parseMb52, parseMb52File, diffOf, summarizeBySloc, hintsOf, ESM_BASIS_L
 import { storeBtn } from '../utils/storeUi';
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
+import { usePageTools, useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import MatLabel from './MatLabel';
 import InfoMore from './InfoMore';
 import { tr, dateLocale } from '../utils/i18n';
-import { ImportButton, ImportInfo, WrongFileNote } from './ImportKit';
+import { ImportButton, ImportInfo, WrongFileNote, importTool } from './ImportKit';
 import { importLabel, whichImport, rowsFromText } from '../utils/importRegistry';
 import { decodeSapExport } from '../utils/sapBomImport';
 
@@ -147,6 +148,8 @@ export default function SapStockCompare() {
   const upload = parsed !== null || showUp;
   const slocOpts = summary.map(x => x.sloc);
   const anyFilter = !!sloc || !onlyDiff || !!q;
+  const hosted = usePageTools(canUpload ? [importTool('sap_mb52', () => setShowUp(true))] : []);
+  const searchHosted = useToolBarHosted();
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <FilterBar onClear={anyFilter ? () => { setSloc(''); setOnlyDiff(true); setQ(''); } : undefined}>
@@ -161,12 +164,12 @@ export default function SapStockCompare() {
         <label style={{ fontSize: 13, display: 'flex', gap: 4, alignItems: 'center' }}>
           <input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> {tr('เฉพาะที่ต่าง')}
         </label>
-        <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} />
+        <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} toToolBar={searchHosted} />
         <span className="spacer" />
         <InfoMore label={tr('วิธีใช้')}>
           {tr('อัปโหลดไฟล์ MB52 ที่ SAP export (.xls หรือ .xlsx) ทีละคลังหรือหลายคลังก็ได้ — ระบบเทียบเฉพาะรหัสคลังที่อยู่ในไฟล์ · ยอดฝั่งระบบตรึง ณ เวลาที่กดบันทึก (ดูย้อนหลังได้ ตัวเลขไม่ขยับ) · ต่าง = ระบบเรา − SAP · เทียบกับ Unrestr. (QI/Blocked โชว์ข้าง)')}
         </InfoMore>
-        {canUpload && <ImportButton k="sap_mb52" onClick={() => setShowUp(true)} />}
+        {canUpload && !hosted && <ImportButton k="sap_mb52" onClick={() => setShowUp(true)} />}
       </FilterBar>
 
       {!canUpload && <div style={{ color: 'var(--amber)', fontSize: 13 }}>🔒 {tr('ดูอย่างเดียว — อัปโหลด/ลบรอบต้องมีสิทธิ์ line_stock:issue')}</div>}

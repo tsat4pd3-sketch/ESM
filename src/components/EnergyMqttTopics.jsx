@@ -11,9 +11,14 @@
       → แถว field='sensor' + sensor_kind/sensor_point (ไม่ผูกไลน์/โซน) · ingest-energy v13 เขียนลง sensor_readings
       📄 docs/modules/integration-hub.md §ผูก topic → ชนิดเซนเซอร์
 
+   🙈 08/12 (คำสั่ง user "ทำปุ่ม ไม่ใช้ ในหน้า topic ด้วย"): topic ที่ต้นทางยังส่งแต่ไม่ต้องการ → ติดธง ignored_at
+      (ลบแล้วกลับมาในนาทีถัดไป) · ซ่อนจากกล่อง "ยังไม่ได้ผูก" แต่ต้องเขียนว่าซ่อนกี่ตัว + กดเอากลับได้
+      📄 docs/modules/integration-hub.md §ปุ่มไม่ใช้ topic
+
    ⚠️ สิทธิ์ใช้ `energy:record` เดิม ไม่สร้าง key ใหม่ — เลี่ยงกับดัก seed enum_range
       (role ที่เพิ่มทีหลังจะไม่มีแถว = เข้าไม่ได้แบบ fail-closed) · mtn/engineer มีอยู่แล้ว */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { UserContext } from '../App';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { MQTT_FIELDS, mqttField, LIVE_STALE_MIN, liveAgeMin } from '../utils/energy';
@@ -25,6 +30,7 @@ const inp = { width: '100%', padding: '7px 9px', borderRadius: 7, border: '1px s
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 };
 const th = { textAlign: 'left', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700, padding: '7px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
 const td = { padding: '6px 8px', borderBottom: '1px solid var(--border)', fontSize: 12.5 };
+const smallBtn = { padding: '3px 10px', borderRadius: 'var(--r-md)', fontSize: 11.5, fontWeight: 700, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--accent)', cursor: 'pointer' };
 const secTitle = { fontSize: 13, fontWeight: 800, color: 'var(--text)', margin: '0 0 8px' };
 const GOOD = '#22c55e', WARN = '#f59e0b', BAD = '#ef4444';
 
@@ -36,6 +42,7 @@ const sensorKeyOf = (v) => (String(v || '').startsWith(SENSOR_PREFIX) ? String(v
 const pointFromTopic = (t) => { const p = String(t || '').split('/').filter(Boolean); return p.length >= 3 ? p.slice(1, -1).join('/') : ''; };
 
 export default function EnergyMqttTopics({ points, canEdit }) {
+  const { fullName } = useContext(UserContext) || {};
   const [rows, setRows] = useState([]);
   const [live, setLive] = useState([]);
   const [unmapped, setUnmapped] = useState([]);
@@ -47,6 +54,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
   const [form, setForm] = useState(EMPTY);
   const [editId, setEditId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showIgnored, setShowIgnored] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,6 +147,21 @@ export default function EnergyMqttTopics({ points, canEdit }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   /* topic ที่ระบบเจอแต่ยังไม่มีใครผูก → กดแล้วเติมลงฟอร์มให้เลย (ไม่ต้องพิมพ์ตาม) */
+  /* 🙈 ไม่ใช้ / เอากลับ — ติดธงที่แถวเดิม (ingest upsert แค่ topic/sample/last_seen ⇒ ธงไม่ถูกทับ) */
+  const setIgnored = async (u, ignore) => {
+    if (ignore && !await askConfirm(`${tr("ตั้ง")} topic "${u.topic}" ${tr("เป็น \"ไม่ใช้\"?")}\n\n${tr("จะซ่อนจากรายการ topic ที่ยังไม่ได้ผูก (กดเอากลับได้ภายหลัง) · ค่าจาก topic นี้ยังไม่ถูกเก็บเหมือนเดิม")}`)) return;
+    const patch = ignore
+      ? { ignored_at: new Date().toISOString(), ignored_by: fullName || null }
+      : { ignored_at: null, ignored_reason: null, ignored_by: null };
+    const { data, error } = await supabaseDR.from('energy_topic_unmapped').update(patch).eq('topic', u.topic).select('topic');
+    if (error) return toast.error(error.message);
+    if (!(data || []).length) return toast.error(tr("บันทึกไม่สำเร็จ (ไม่มีแถวถูกแก้)"));
+    toast.success(ignore ? tr("ตั้งเป็นไม่ใช้แล้ว") : tr("เอากลับมาแล้ว"));
+    load();
+  };
+  const unmappedActive = unmapped.filter(u => !u.ignored_at);
+  const unmappedIgnored = unmapped.filter(u => u.ignored_at);
+
   const adoptTopic = (u) => {
     setEditId(null);
     setForm({ ...EMPTY, topic: u.topic, sensor_point: pointFromTopic(u.topic) });
@@ -232,28 +255,57 @@ export default function EnergyMqttTopics({ points, canEdit }) {
       )}
 
       {/* ── topic ที่ระบบเจอแต่ยังไม่มีใครผูก — ห้ามหายเงียบ ── */}
-      {unmapped.length > 0 && (
+      {unmappedActive.length > 0 && (
         <div style={{ ...card, borderColor: WARN }}>
-          <div style={secTitle}>{tr('❓ topic ที่ระบบได้รับ แต่ยังไม่ได้ผูกกับจุดวัด (')}{unmapped.length})</div>
+          <div style={secTitle}>{tr('❓ topic ที่ระบบได้รับ แต่ยังไม่ได้ผูกกับจุดวัด (')}{unmappedActive.length})</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
             {tr("ค่าจาก topic พวกนี้")} <b>{tr('ยังไม่ถูกเก็บ')}</b> — {tr("กด \"ผูก\" เพื่อเติมลงฟอร์มด้านบน")}
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={th}>topic</th><th style={th}>{tr('ตัวอย่างค่า')}</th><th style={th}>{tr('เห็นล่าสุด')}</th><th style={th} /></tr></thead>
             <tbody>
-              {unmapped.map(u => (
+              {unmappedActive.map(u => (
                 <tr key={u.topic}>
                   <td style={{ ...td, fontFamily: 'monospace', fontSize: 11.5 }}>{u.topic}</td>
                   <td style={{ ...td, fontFamily: 'monospace', fontSize: 11, color: 'var(--muted)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.sample || '—'}</td>
                   <td style={{ ...td, color: 'var(--muted)' }}>{liveAgeMin(u.last_seen) != null ? `${liveAgeMin(u.last_seen)} ${tr("นาทีก่อน")}` : '—'}</td>
                   <td style={{ ...td, textAlign: 'right' }}>
-                    {canEdit && <button onClick={() => adoptTopic(u)}
-                      style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', fontSize: 11.5, fontWeight: 700, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--accent)', cursor: 'pointer' }}>{tr('+ ผูก')}</button>}
+                    {canEdit && <span style={{ display: 'inline-flex', gap: 6 }}>
+                      <button onClick={() => adoptTopic(u)} style={smallBtn}>{tr('+ ผูก')}</button>
+                      <button onClick={() => setIgnored(u, true)} style={{ ...smallBtn, color: 'var(--muted)' }}>{tr('ไม่ใช้')}</button>
+                    </span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* ── topic ที่ตั้งเป็น "ไม่ใช้" — ซ่อนได้ แต่ต้องบอกว่าซ่อนกี่ตัว (ห้ามหายเงียบ) ── */}
+      {unmappedIgnored.length > 0 && (
+        <div style={{ ...card, padding: '10px 14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)' }}>
+            <span>{tr('ซ่อน')} <b>{unmappedIgnored.length}</b> topic {tr('ที่ตั้งเป็น "ไม่ใช้"')}</span>
+            <button onClick={() => setShowIgnored(v => !v)} style={{ ...smallBtn, color: 'var(--text2)' }}>{showIgnored ? tr('ซ่อนรายการ') : tr('ดูรายการ')}</button>
+          </div>
+          {showIgnored && (
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
+              <thead><tr><th style={th}>topic</th><th style={th}>{tr('ตั้งไม่ใช้โดย')}</th><th style={th}>{tr('เห็นล่าสุด')}</th><th style={th} /></tr></thead>
+              <tbody>
+                {unmappedIgnored.map(u => (
+                  <tr key={u.topic}>
+                    <td style={{ ...td, fontFamily: 'monospace', fontSize: 11.5, color: 'var(--muted)' }}>{u.topic}</td>
+                    <td style={{ ...td, color: 'var(--muted)' }}>{u.ignored_by || '—'}</td>
+                    <td style={{ ...td, color: 'var(--muted)' }}>{liveAgeMin(u.last_seen) != null ? `${liveAgeMin(u.last_seen)} ${tr("นาทีก่อน")}` : '—'}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>
+                      {canEdit && <button onClick={() => setIgnored(u, false)} style={smallBtn}>{tr('เอากลับ')}</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 

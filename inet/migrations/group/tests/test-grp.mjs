@@ -56,14 +56,34 @@ insert into public.profiles values ('${ids.A}','b0000000-0000-4000-8000-00000000
 insert into public.employees (org_node_id, name) values ('b0000000-0000-4000-8000-000000000041','emp P4'),('b0000000-0000-4000-8000-000000000051','emp P5');
 insert into public.four_m_logs (note) values ('old P4 row');
 insert into public.role_permissions (role, perm) values ('admin','x');
+-- ฟังก์ชัน DEFINER แบบที่มีในฐานจริง (ขั้น B+ · 20261209a)
+create table auth.users (id uuid primary key, email text);
+insert into auth.users values ('${ids.A}','a@x'),('${ids.B}','b@x');
+create table public.audit_log (id serial primary key, note text);
+alter table public.audit_log enable row level security;
+create policy read_own on public.audit_log for select to authenticated using (true);
+grant select on public.audit_log to authenticated;
+create function public.count_4m() returns table(n bigint) language sql stable security definer set search_path = '' as
+  $f$ select count(*) from public.four_m_logs $f$;
+create function public.rename_4m(p_note text, p_new text) returns jsonb language plpgsql security definer set search_path = '' as
+  $f$ declare k int; begin update public.four_m_logs set note = p_new where note = p_note; get diagnostics k = row_count; return jsonb_build_object('n', k); end $f$;
+create function public.can_x() returns boolean language sql stable security definer set search_path = '' as
+  $f$ select exists (select 1 from public.role_permissions) $f$;
+create function public.get_auth_users() returns table(id uuid, email text) language sql stable security definer set search_path = '' as
+  $f$ select id, email from auth.users $f$;
+create function public.fn_audit() returns trigger language plpgsql security definer set search_path = '' as
+  $f$ begin insert into public.audit_log (note) values ('audit ' || new.note); return new; end $f$;
+create trigger t_audit after insert on public.four_m_logs for each row execute function public.fn_audit();
+grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-for (const f of ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql']) {
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql'];
+for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
 }
 // รันซ้ำต้องไม่พัง
-for (const f of ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql']) {
+for (const f of FILES) {
   try { await db.exec(load(f, 'thai_summit_esm')); ok(true, `รันซ้ำ ${f}`); } catch (e) { ok(false, `รันซ้ำ ${f}: ${e.message}`); }
 }
 // บัญชีใหม่หลัง backfill ไม่ผูกโหนด
@@ -115,8 +135,51 @@ ok((await as('B', () => q(`select * from public.role_permissions`))).length === 
 await db.exec(`set role service_role; insert into public.four_m_logs (note) values ('cron row'); reset role;`);
 ok((await q(`select plant_node_id from public.four_m_logs where note='cron row'`))[0].plant_node_id === P4, 'ไม่มีบัตร (cron/service) = แถวลง P4');
 
+// ── ขั้น B+ : ฟังก์ชัน DEFINER ผ่านด่านโรงงาน ──
+const owner = async (fn) => (await q(`select o.rolname r from pg_proc p join pg_roles o on o.oid=p.proowner where p.oid='${fn}'::regprocedure`))[0].r;
+ok(await owner('public.count_4m()') === 'grp_definer', 'ตัวคืนยอดรวม → ย้ายเจ้าของไป grp_definer');
+ok(await owner('public.rename_4m(text,text)') === 'grp_definer', 'ตัวเขียนรับค่าจาก client → ย้าย');
+ok(await owner('public.fn_audit()') === 'grp_definer', 'trigger DEFINER → ย้าย');
+ok(await owner('public.can_x()') !== 'grp_definer', 'ตัวช่วยสิทธิ์ boolean → คงเดิม (กัน policy วน)');
+ok(await owner('public.get_auth_users()') !== 'grp_definer', 'แตะ auth.users → คงเดิม');
+const keepList = (await q(`select string_agg(fn, ',') s from grp.definer_owners where not moved and why <> 'ตัวช่วยสิทธิ์ค่าเดี่ยว'`))[0].s;
+ok(keepList.includes('get_auth_users'), 'ตัวที่คงเดิมและคืนแถว ขึ้นรายการ "ต้องไล่มือ"');
+const total = Number((await q(`select count(*) n from public.four_m_logs`))[0].n);
+const seen = async (k) => Number((await as(k, () => q(`select count(*) n from public.four_m_logs`)))[0].n);
+const via = async (k) => Number((await as(k, () => q(`select n from public.count_4m()`)))[0].n);
+ok(await via('A') === await seen('A') && await via('A') < total, 'A เรียกยอดรวม = เท่าที่ A เห็นเอง (P4) ไม่ใช่ทั้งฐาน');
+ok(await via('B') === 1, 'B เรียกยอดรวม = เห็นแค่ P5');
+ok(await via('D') === total, 'D (director) เรียกยอดรวม = 2 โรงงาน');
+ok(Number((await q(`select n from public.count_4m()`))[0].n) === total, 'ระบบเรียก (ไม่มีผู้ใช้) = เห็นทุกแถวเหมือนเดิม');
+await db.exec(`set role service_role; select set_config('request.jwt.claims', '{"role":"service_role"}', false);`);
+ok(Number((await q(`select n from public.count_4m()`))[0].n) === total, 'service_role เรียก = เห็นทุกแถว');
+await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`);
+// policy เดิมที่เรียกฟังก์ชันซ้อน (เสี่ยงวน) ต้องไม่ถูกประเมินเมื่อ grp_definer อ่าน — permissive (true) พับทั้ง OR ทิ้ง
+await db.exec(`create function public.boom() returns boolean language plpgsql as $b$ begin raise exception 'policy เดิมถูกประเมิน'; end $b$;
+  create policy zz_boom on public.four_m_logs for select to public using (public.boom());`);
+ok((await as('A', () => err(`select n from public.count_4m()`))) === null, 'grp_definer ไม่ประเมิน policy เดิม (กัน policy เรียกฟังก์ชันวนไม่จบ)');
+await db.exec(`drop policy zz_boom on public.four_m_logs; drop function public.boom();`);
+const hack = await as('B', () => q(`select public.rename_4m('old P4 row', 'hacked by B') r`));
+ok(hack[0].r.n === 0, 'B ใช้ฟังก์ชันเขียนแก้แถว P4 ไม่ได้ (0 แถว)');
+const own = await as('B', () => q(`select public.rename_4m('B P5 row', 'B P5 row') r`));
+ok(own[0].r.n === 1, 'B ใช้ฟังก์ชันเขียนแก้แถวตัวเองได้ (หน้าที่เดิมไม่พัง)');
+await as('B', () => db.query(`insert into public.four_m_logs (note) values ('B second')`));
+const au = (await q(`select plant_node_id p from public.audit_log where note='audit B second'`))[0];
+ok(au?.p === P5, 'trigger DEFINER เขียน audit ได้ + แถวลงโรงงานของคนกด (P5)');
+ok((await as('A', () => q(`select note from public.audit_log where note='audit B second'`))).length === 0, 'A ไม่เห็น audit ของ P5');
+ok((await as('B', () => q(`select public.can_x() v`)))[0].v === true, 'ตัวช่วยสิทธิ์ยังตอบได้เหมือนเดิม');
+await db.exec(`insert into public.four_m_logs (note) values ('system insert')`);
+ok((await q(`select count(*) n from public.audit_log where note='audit system insert'`))[0].n == 1, 'ระบบ insert (ไม่มีผู้ใช้) → trigger DEFINER ยังเขียน audit ได้');
+ok((await as('M', () => err(`select public.rename_4m('x','y')`))) === null, 'บัญชีไม่ผูกโหนดเรียกได้ แต่ไม่เห็นอะไร (ไม่ error)');
+const rbDef = await db.exec(load('20261209_grp_definer.rollback_both.sql', 'thai_summit_esm'));
+ok(Number(Object.values(rbDef.at(-1).rows[0])[0]) === 0, 'rollback B+ คืนเจ้าของเดิมหมด ' + JSON.stringify(rbDef.at(-1).rows));
+ok(await owner('public.count_4m()') === 'postgres', 'count_4m กลับเป็นของ postgres');
+await db.exec(load('20261209a_grp_definer_both.sql', 'thai_summit_esm'));
+ok(await owner('public.count_4m()') === 'grp_definer', 'รัน B+ ซ้ำหลัง rollback ได้');
+
 const rb = await db.exec(load('20261208_grp_plant_scope.rollback_both.sql', 'thai_summit_esm'));
+ok(await owner('public.count_4m()') === 'postgres', 'rollback ขั้น B คืนเจ้าของฟังก์ชันให้ด้วย (ไม่ทิ้งฟังก์ชันเห็นตารางว่าง)');
 ok(rb.at(-1).rows[0]['ด่าน grp ที่เหลือ (ต้อง 0)'] === 0, 'rollback ถอดด่านหมด');
-ok((await rows('B')).length === 3, 'หลัง rollback กลับเป็นพฤติกรรมเดิม (เห็นทุกแถว)');
+ok((await rows('B')).length === Number((await q(`select count(*) n from public.four_m_logs`))[0].n), 'หลัง rollback กลับเป็นพฤติกรรมเดิม (เห็นทุกแถว)');
 console.log(fails ? `\n⛔ ไม่ผ่าน ${fails} ข้อ` : '\n🎉 ผ่านทุกข้อ');
 process.exit(fails ? 1 : 0);

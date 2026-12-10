@@ -15,6 +15,7 @@ import { summarizeSapPending } from '../utils/sapPending';
 import { toast } from './Toast';
 import MatLabel from './MatLabel';
 import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import Segmented from './Segmented';
 
 import { tr, dateLocale } from '../utils/i18n';
@@ -66,6 +67,7 @@ export default function SapPendingReport() {
     load();
   };
 
+  const hosted = useToolBarHosted();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...card, display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -77,7 +79,7 @@ export default function SapPendingReport() {
         <div style={{ fontSize: 12, color: 'var(--text2)', flex: 1, minWidth: 240 }}>
           {tr("ใบที่สโตร์ส่งถึงไลน์แล้ว แต่")} <b>{tr('ตัดจ่ายใน SAP ไม่ได้')}</b> ({tr("ติ๊ก 🧾 ในป๊อปอัป \"ถึงไลน์แล้ว\") — ตัดใน SAP เสร็จแล้วกด \"✔ ตัดใน SAP แล้ว\" · ยอดสต็อกในระบบนี้ขยับไปตั้งแต่ตอนส่งแล้ว ไม่เปลี่ยนอีก")}
         </div>
-        <button className="tbtn" onClick={load} style={{ padding: '7px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12.5 }}>{tr('↻ รีเฟรช')}</button>
+        {!hosted && <button className="tbtn" onClick={load} style={{ padding: '7px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12.5 }}>{tr('↻ รีเฟรช')}</button>}
       </div>
 
       {err && <div style={{ ...card, color: 'var(--red)', fontSize: 13 }}>{tr('โหลดไม่สำเร็จ —')} {err}</div>}
@@ -85,7 +87,7 @@ export default function SapPendingReport() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Segmented value={view} onChange={setView} label={tr('สถานะ')}
           options={[{ value: 'open', label: `${tr("ยังค้าง")} (${sum.open.length})` }, { value: 'cleared', label: `${tr("เคลียร์แล้ว")} (${rows.length - sum.open.length})` }]} />
-        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / สาเหตุ")} grow={false} />
+        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / สาเหตุ")} grow={false} toToolBar={hosted} />
       </div>
 
       {view === 'open' && parts.length > 0 && (

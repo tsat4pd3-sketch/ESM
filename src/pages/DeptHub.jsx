@@ -20,6 +20,7 @@ import { stagger } from '../utils/motion';
 import { buildStatusLine } from '../utils/statusLine';   // การ์ดตัวเลขโครงเดียว (UI §6.35 · 04/11)
 import { uploadMyAvatar } from '../utils/profileSelf';
 import ImageCropModal from '../components/ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import SignatureModal from '../components/SignatureModal';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 const NotifyPrefsModal = lazy(() => import('../components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
@@ -727,7 +728,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setCropFile(f); }} />
       {cropFile && (
         /* 🚫 รูปคนไม่รับ GIF + บันทึกเป็น webp — สเปคเดียวกับ /operator · /register · sidebar */
-        <ImageCropModal file={cropFile} aspect={1} shape="circle" outputSize={480} allowGif={false} webp
+        <ImageCropModal file={cropFile} {...cropStd('person')} allowGif={false} webp
           title={tr('จัดตำแหน่งรูปโปรไฟล์')} onCancel={() => setCropFile(null)} onConfirm={onAvatarCropped} />
       )}
       <SignatureModal open={sigOpen} onClose={() => setSigOpen(false)}

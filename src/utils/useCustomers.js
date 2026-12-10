@@ -11,7 +11,7 @@ import { supabaseDR } from '../supabaseClient';
 import { cachedMaster, invalidateMaster } from './masterCache';
 import useMasterRows from './useMasterRows.js';
 
-const KEY = 'customers:master';
+const KEY = 'customers:master:v2';   // v2 (09/12) = + customer_group — เปลี่ยนชุดคอลัมน์ต้อง bump คีย์
 const normKey = (s) => String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
 
 async function loadDerived() {
@@ -40,7 +40,7 @@ async function loadDerived() {
 export async function loadCustomers() {
   return cachedMaster(KEY, async () => {
     const { data, error } = await supabaseDR.from('customers')
-      .select('code, name, aliases, note, sort_order, is_active').order('sort_order').order('name');
+      .select('code, name, aliases, note, sort_order, is_active, customer_group').order('sort_order').order('name');
     if (error || !data?.length) return loadDerived();   // 42P01 ยังไม่ apply / ตารางว่าง
     return data.map(r => ({ ...r, aliases: r.aliases || [] }));
   });

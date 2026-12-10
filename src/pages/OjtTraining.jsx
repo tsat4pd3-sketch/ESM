@@ -966,7 +966,8 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
             style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>
             {tr('สร้างใบอบรม')}
           </button>
-        ) : null} />
+        ) : null}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */ />
 
       {filesOff && (
         <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)', borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>

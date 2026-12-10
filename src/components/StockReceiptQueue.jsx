@@ -23,6 +23,7 @@ import {
 import { mergeById } from '../utils/mergeRows';
 
 import { tr } from '../utils/i18n';
+import { fmtDateTime } from '../utils/dateFormat';
 /* ═══ 📥 คิวรอรับเข้าคลัง — ของที่ปิดใบผลิตแล้ว รอคนนับของจริงแล้วกดรับ (2026-10-02 · คำสั่ง user)
 
    ใครทำอะไร:  ไลน์ผลิตสแกนปิดใบ (ผู้ส่ง) → ใบเข้าคิวนี้อัตโนมัติ → คลังปลายทางนับของจริง (ผู้รับ)
@@ -48,7 +49,7 @@ const ZONES = (withDone) => [
 ];
 const hhmm = (iso) => {
   const d = iso ? new Date(iso) : null;
-  return d && !isNaN(d) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${tr("น.")}` : null;
+  return d && !isNaN(d) ? `${fmtDateTime(d)} ${tr("น.")}` : null;   /* 📅 08/12 — วว/ดด/ปป ด้วย (ใบค้างข้ามวัน) */
 };
 const fmt = (n) => Number(n || 0).toLocaleString();
 

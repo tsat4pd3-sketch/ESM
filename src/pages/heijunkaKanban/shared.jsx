@@ -10,6 +10,7 @@ import MatLabel from '../../components/MatLabel';
 import PartCard from '../../components/PartCard';
 import { RowTable } from '../../components/StatusZones';
 import { tr } from '../../utils/i18n';
+import { rawStage } from '../../utils/rawWithdrawStage';
 
 /* ─── HEIJUNKA KANBAN — Subcomponent Part Demand ──────────────────────────
    แตกความต้องการพาร์ทย่อยจากแผนผลิตรายวัน (production_sessions + prod_orders)
@@ -296,9 +297,12 @@ export const PUR_ZONES = (withDone) => [
   zoneOf(PURCHASE_STATUS.pending, ['pending'], 'ของในสโตร์ไม่พอต่อแผนผลิต → จัดซื้อสั่งแล้วกดสั่งซื้อแล้ว'),
   ...(withDone ? [zoneOf(PURCHASE_STATUS.received, ['received'], 'ของเข้าสโตร์แล้ว')] : []),
 ];
+/* 🧱 08/12 (คำสั่ง user "ทำงานเหมือนด้านบน") — ใบเบิกวัตถุดิบของใบล็อต 3 ขั้นเหมือนใบเบิก-ส่งเข้าไลน์
+   โซนตาม `rawStage()` (utils/rawWithdrawStage.js) · statusOf ของ StatusZones ต้องส่ง rawStage */
 export const RAW_ZONES = (withDone) => [
-  { key: 'pending', statuses: ['pending'], label: 'รอจ่าย', color: 'var(--amber)', hint: 'จ่ายวัตถุดิบเข้าการผลิต child' },
-  ...(withDone ? [{ key: 'issued', statuses: ['issued'], label: 'จ่ายแล้ว', color: 'var(--green)', hint: '' }] : []),
+  zoneOf(WIP_STATUS.preparing, ['preparing'], 'หยิบแล้ว · ตัดสต็อกแล้ว → ถึงไลน์แล้วสแกนจุดส่ง'),
+  zoneOf(WIP_STATUS.pending, ['pending'], 'ล็อตเปิดแล้ว → กดเริ่มเตรียม สแกนวัตถุดิบ'),
+  ...(withDone ? [{ key: 'delivered', statuses: ['delivered', 'done'], label: 'ส่งถึงไลน์แล้ว / จ่ายแล้ว', color: 'var(--green)', hint: '' }] : []),
 ];
 /* ═══ QueueCard — การ์ดคิวงานสโตร์ = `<PartCard>` + คำศัพท์ของคิว (2026-09-25)
 
@@ -348,7 +352,7 @@ export const RACK_STATUS = {
 export const isDoneRow = {
   child:    (r) => r.status === 'done',
   purchase: (r) => r.status === 'received',
-  raw:      (r) => r.status === 'issued',
+  raw:      (r) => ['delivered', 'done'].includes(rawStage(r)),   // 08/12 — ส่งถึงไลน์แล้ว = จบฝั่งสโตร์ (เหมือน wip)
   wip:      (r) => r.status === 'delivered',
   rack:     (r) => r.status === 'received',
   pkg:      (r) => r.status === 'issued',

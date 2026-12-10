@@ -3,7 +3,8 @@ import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
-import { can } from '../utils/permissions';
+import { can, isActionSeeded } from '../utils/permissions';
+import { mayWriteMachineKind, PERM_KIND_MACHINE } from '../utils/equipWriteGate';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { normMat, baseOfPart } from '../utils/matResolve';
@@ -80,11 +81,18 @@ const emptyPoint = {
 };
 
 export default function FixtureRegistry() {
-  const { role, lineId: userLineId, sections: scopeSecs, fullName, scopeIdx } = useContext(UserContext);
+  const { role, lineId: userLineId, sections: scopeSecs, fullName, scopeIdx, mtnTeams } = useContext(UserContext);
   const canManage = can('fixture_point', 'manage', role);
   const canRecord = can('fixture_shim', 'record', role);
   const canApprove = can('fixture_shim', 'approve', role);
   const canClassify = can('machines', 'edit', role);
+  /* 🔒 09/12 — แท็บ "เปลี่ยนชนิด" เขียน `machines.equipment_kind` เป็นชุด ⇒ ตั้งเป็น `machine` ได้
+     ต้องผ่านด่านเดียวกับหน้าทะเบียนเครื่องจักร (ของกลาง `utils/equipWriteGate.js`)
+     ไม่งั้นด่านที่ MachineDatabase เป็นด่านหลอก — เลี่ยงได้ด้วยการมาตั้งชนิดที่หน้านี้แทน */
+  const mcGate = useMemo(() => mayWriteMachineKind({
+    role, teams: mtnTeams, seeded: isActionSeeded(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action),
+    hasPerm: can(PERM_KIND_MACHINE.resource, PERM_KIND_MACHINE.action, role), fallback: canClassify,
+  }), [role, mtnTeams, canClassify]);
   /* ⚠️ param ชื่อ `fx` ไม่ใช่ `tab` — หน้านี้ถูก embed เป็นแท็บใน `/equipment` (2026-09-22)
      ซึ่งกิน `?tab=` ไปแล้ว · แท็บซ้อนแท็บต้องคนละ param (UI-CONVENTIONS §6.8)
      ลิงก์เก่า `/fixture?tab=shim` ยังใช้ได้ — App.jsx แปลงให้ตอน redirect */
@@ -478,6 +486,7 @@ export default function FixtureRegistry() {
         <>
           <ReadOnlyNote show={!canClassify} role={role} what={tr("เปลี่ยนชนิดอุปกรณ์")} permKey="machines:edit" />
           <FixtureClassify machines={machines} mapKeys={mapKeys} canEdit={canClassify}
+                           machineKindOk={mcGate.ok} machineKindBlockText={mcGate.text}
                            lines={lines} onSaved={load} />
         </>
       ) : tab === 'status' ? (

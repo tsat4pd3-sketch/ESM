@@ -70,7 +70,9 @@ export default function useSiren(active, { pattern = SIREN_PATTERN_ALARM, everyM
     const ac = acRef.current;
     const beep = () => {
       if (!ac) return;
-      try { ac.resume(); } catch { /* ignore */ }
+      /* 🐞 09/12 resume() คืน promise — context ที่ยังไม่ถูกปลดล็อก (ยังไม่มีคนแตะจอ) promise ค้างอยู่ แล้วโดน reject ตอน close() (ออกจากหน้า/กด 🔄)
+         ⇒ ต้องมีตัวรับ ไม่งั้น = unhandled rejection "AudioContext is closed" ทุกครั้งที่ออกจากบอร์ดสโตร์ */
+      try { ac.resume().catch(() => {}); } catch { /* ignore */ }
       const now = ac.currentTime;
       patRef.current.forEach(([f, dt]) => {
         const o = ac.createOscillator(); const g = ac.createGain();

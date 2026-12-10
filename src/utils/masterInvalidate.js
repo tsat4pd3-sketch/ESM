@@ -41,7 +41,7 @@ export const KEYS_BY_TABLE = {
     'dr_products:qa',            // QAInspectionSetup
     'dr_products:heijunka',      // HeijunkaKanban (CT)
     'dr_products:pno',           // PlannerSales (เลขลูกค้า)
-    'customers:master',          // useCustomers — รายชื่อลูกค้าดึงมาจาก dr_products.customer ด้วย
+    'customers:master:v2', 'customers:master',   // useCustomers (v2 09/12 = +customer_group) — รายชื่อลูกค้าดึงมาจาก dr_products.customer ด้วย
   ],
   machines: [
     'machines:picker',           // useMachines (picker กลาง)

@@ -57,6 +57,7 @@
 | ตั้งค่าผัง/Floorplan — แยก display ออกจาก setup (2026-07-16) | `docs/modules/floorplan-setup.md` |
 | 4M Approval Workflow — ประวัติเหตุการณ์ `[Auto]` ท่วมคิว | `docs/modules/four-m-workflow.md` |
 | Group Overview — 🏢 ภาพรวมกลุ่มบริษัท TSG (MOCKUP หลายบริษัท · 2026-08-05) | `docs/modules/group-overview.md` |
+| บัญชีตารางสำหรับงานหลายบริษัท (`company_id`) — 395 ตาราง Main+DR จัดหมวด G/M/F/T/S/X (2026-12-03 · ยังไม่แก้ฐาน) | `docs/modules/multi-company-table-inventory.md` |
 | Announcement Mockup — 📢 ประกาศ/ชี้แจงบริษัท Issue → Approve → Publish (MOCKUP · 2026-10-29) | `docs/modules/announcement-mockup.md` |
 | Overseas Travel Mockup — ✈️ เบิกเงินเดินทางต่างประเทศ 7 ขั้น 5 ฝ่าย (MOCKUP · 2026-10-29) | `docs/modules/overseas-travel-mockup.md` |
 | Improvements — โปรเจคปรับปรุง Kaizen (2026-07-12) | `docs/modules/improvements-kaizen.md` |
@@ -94,6 +95,7 @@
 | 📦 อัพเดทโปรแกรม — `/program-update` (2026-10-01 · คำสั่ง user) | `docs/modules/program-update.md` |
 | 🌐 ปุ่มสลับ ไทย/English — ชั้นภาษาโครงหลัก `tr()` (2026-11-02 · คำสั่ง user) | `docs/modules/i18n.md` |
 | 🦺 ข้อกำหนด PPE รายหน่วยงาน (4 ชั้น) + ผลตรวจรายคน (`/ppe-setup` · 2026-11-10 · คำสั่ง user) | `docs/modules/ppe-requirements.md` |
+| 🏛️ TPM — ภาพรวม 8 เสาหลัก + เจาะลึกรายเสา (ขั้น/ขาดอะไร) · ขั้น AM รายเครื่อง (09/12) · F-Tag · เกรดเครื่อง A/B/C · Why-Why บังคับปิด MO เครื่องเกรด A (27/11) — `/tpm` | `docs/modules/tpm.md` |
 | 🔌 ศูนย์เชื่อมต่อ Node-RED / เครื่องจักร — ต้นทาง · รหัสลับต่อต้นทาง · สุขภาพการส่ง · gen flow (`/integrations` · 2026-11-11) | `docs/modules/integration-hub.md` |
 | QA Inspection — setup → ใบตรวจ (ปิดช่องว่าง 2026-08-04) | `docs/modules/qa-inspection.md` |
 | ประวัติผล QC Audit (ตรวจ+แก้แล้ว — บันทึกกัน regress) | `docs/modules/qc-audit-history.md` |

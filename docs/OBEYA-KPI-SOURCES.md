@@ -1154,6 +1154,9 @@ OEE/PPM "มาจากโปรแกรมภายใน" ⇒ **ช่อง
 
 ### 15.2 ทะเบียนมาตรฐานของหน่วยงานที่ ESM เกี่ยวข้อง (คัดจากหน้า 8-11)
 
+> ⭐ 08/12 — **Internal Satisfaction ของทีมช่าง (MTN · JIG MTN · Tooling/DIE) = ระบบคำนวณแล้ว** จากคะแนน 5 ด้าน × 3 ที่ผู้แจ้งให้ในใบ MO ตอนรับมอบ
+> (Σ คะแนน ÷ Σ เต็ม × 100 · แยกทีมด้วย `mtn_dept` = แยกตาม CC ของทีม) · 📄 `docs/modules/obeya-kpi-board.md` §⚡ KPI ช่าง (ตัวที่ 5) · ไม่ใช่สูตรในหน้า 10 ของ Guideline — นิยามตาม `KPI-RAW-INPUT-DESIGN.md` (Actual Score ÷ Total Score)
+
 **`Production`** — Fixed: `Raw Material Control` · `DL&OH` · `Customer Satisfaction (Q&D)` · `Safety`
 · `DSI` · **`Internal Quality Rate` = (Defect/Total Production) × 1,000,000** · **`OEE` = A × P × Q**
 · `Annual Sale Per Head` · `TS Academy` · `QCC` · `Engineering Day`

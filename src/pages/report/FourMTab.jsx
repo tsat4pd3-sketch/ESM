@@ -33,6 +33,8 @@ import Segmented from '../../components/Segmented';
 import { ALL } from '../../utils/filterLabels';
 import useTimeRange from '../../utils/useTimeRange';
 import { acceptImageFile } from '../../utils/acceptImageFile';
+import ImageCropModal from '../../components/ImageCropModal';
+import { cropStd } from '../../utils/imageStd';   // 🖼️ 08/12 รูปหลักฐาน 16:9 (user เคาะ)
 import { urlPick } from '../../utils/urlInit';
 import StepFlow from '../../components/StepFlow';
 import { fourMSelfBlock, fourMFlow } from '../../utils/fourMFlow';
@@ -129,6 +131,7 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   const [profileMap,   setProfileMap]   = useState({});
   const [qaApproveModal,  setQaApproveModal]  = useState(null); // log waiting for QA image
   const [qaImageFile,     setQaImageFile]     = useState(null);
+  const [qaCropFile,      setQaCropFile]      = useState(null);   // 🖼️ รอจัดกรอบ 16:9 ก่อนเป็นรูปยืนยัน
   const [qaImagePreview,  setQaImagePreview]  = useState(null);
   const [isApprovingSaving, setIsApprovingSaving] = useState(false);
   /* 🚫 ผู้ดูคือใคร — ใช้กันอนุมัติใบตัวเอง (`fourMSelfBlock` · คู่กับ trigger ฝั่ง DB · 13/11) */
@@ -535,15 +538,24 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                   e.target.value = '';   // เลือกไฟล์เดิมซ้ำต้องยิง change อีกครั้ง (หลังแนบล้มแล้วลองรูปเดิม)
                   const img = await acceptImageFile(f);   // ด่านรับรูปจุดเดียว (HEIC → JPEG · ไม่ใช่รูป = toast)
                   if (!img) return;
-                  setQaImageFile(img);
-                  const reader = new FileReader();
-                  reader.onload = ev => setQaImagePreview(ev.target.result);
-                  reader.readAsDataURL(img);
+                  setQaCropFile(img);   // 🖼️ 08/12 — จัดกรอบ 16:9 ก่อน (มาตรฐานรูปหลักฐาน · คนเลือกส่วนที่ต้องการเอง)
                 }} />
               {qaImagePreview
                 ? <img src={qaImagePreview} style={{ maxHeight: 140, maxWidth: '100%', borderRadius: 6, objectFit: 'contain' }} />
                 : <div style={{ color: 'var(--muted)', fontSize: 13 }}>{trI18n('แตะเพื่อเลือกรูปยืนยัน')}</div>}
             </div>
+            {qaCropFile && (
+              <ImageCropModal file={qaCropFile} {...cropStd('evidence')} allowGif={false}
+                title={trI18n('จัดรูปยืนยันคุณภาพให้อยู่ในกรอบ 16:9')}
+                onCancel={() => setQaCropFile(null)}
+                onConfirm={(cropped) => {
+                  setQaCropFile(null);
+                  setQaImageFile(cropped);
+                  const reader = new FileReader();
+                  reader.onload = ev => setQaImagePreview(ev.target.result);
+                  reader.readAsDataURL(cropped);
+                }} />
+            )}
             {qaImageFile && (
               <button type="button" onClick={() => { setQaImageFile(null); setQaImagePreview(null); }}
                 style={{ marginTop: 4, fontSize: 11, color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>

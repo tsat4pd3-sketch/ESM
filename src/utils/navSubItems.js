@@ -20,6 +20,20 @@ export function useNavSubItemsStore() {
   return useSyncExternalStore(fn => { subs.add(fn); return () => subs.delete(fn); }, () => state, () => state);
 }
 
+/* 🧹 09/12 (user ทัก Store Raw › Inventory: ช่อง "ทุกพื้นที่ SAP" ในแถบกรองซ้ำกับ Detail Bar) — หัวเพจบอกว่า "ตอนนี้วาด Detail Bar ของคีย์ไหนอยู่"
+   ⇒ หน้าซ่อนตัวเลือกเดียวกันในแถบกรอง **เฉพาะตอนแถบถูกวาดจริง** (มือถือนอกหมวด/ฝังใน hub ของหน้าอื่น = ไม่มีแถบ ⇒ ช่องเดิมยังอยู่) */
+let shown = null;
+const shownSubs = new Set();
+export function setDetailBarShown(k, on) {
+  const next = on ? k : (shown === k ? null : shown);
+  if (next === shown) return;
+  shown = next; shownSubs.forEach(fn => fn());
+}
+export function useDetailBarShown(path, tab) {
+  const cur = useSyncExternalStore(fn => { shownSubs.add(fn); return () => shownSubs.delete(fn); }, () => shown, () => shown);
+  return cur === `${path}|${tab}`;
+}
+
 /* `items` ต้องเป็นค่าที่ useMemo แล้ว · ส่ง null = ไม่มีชั้นที่ 3 ตอนนี้ */
 export function useNavSubItems(path, tab, query, items, opts) {
   const sig = items ? items.map(i => `${i.key}\u0001${i.label}`).join('\u0002') : null;

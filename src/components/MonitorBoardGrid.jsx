@@ -10,6 +10,8 @@ import { matText } from '../utils/matLabel';
 import { supabaseDR } from '../supabaseClient';
 import PartThumb from './PartThumb';
 import { tr } from '../utils/i18n';
+import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 หน้ามี 🔍 ขวาบน ⇒ ช่องค้นหาในหน้าซ่อน
 import { loadPartImages, partImageOf } from '../utils/partImages';   // 🖼️ รูปชิ้นงาน (12/10 · user "รูปยังไม่ขึ้น")
 import { periodHead, isTodayPeriod, startIndexForToday, periodTone } from '../utils/periodHead';   // 🗓️ หัวคอลัมน์ชุดเดียวทุกตาราง (08/10)
 
@@ -56,6 +58,7 @@ export default function MonitorBoardGrid({
   const rows = useMemo(() => rowDefs(board), [board]);
   const [winStart, setWinStart] = useState(0);
   const [q, setQ] = useState('');
+  const toolSearch = useToolBarHosted();
   const [onlyProblem, setOnlyProblem] = useState(false);
   const [edit, setEdit] = useState(null);          // { partId, rowKey, periodKey, value }
   const inputRef = useRef(null);
@@ -122,7 +125,10 @@ export default function MonitorBoardGrid({
     return list;
   }, [parts, q, onlyProblem, grid, balKey, breaches]);
 
-  useEffect(() => { if (edit && inputRef.current) inputRef.current.select(); }, [edit]);
+  /* 🔴 08/12 (user: "พิมพ์ 1 แล้วพิมพ์ 2 ได้ 2 ไม่ใช่ 12"): เลือกข้อความเฉพาะตอน "เปิดช่องใหม่" เท่านั้น
+     เดิมผูกกับ `edit` ทั้งก้อน ⇒ ทุกครั้งที่พิมพ์ (value เปลี่ยน) ระบบเลือกทั้งช่องใหม่ ตัวถัดไปเลยพิมพ์ทับ = ได้ทีละหลัก */
+  const editCellKey = edit ? `${edit.partId}|${edit.rowKey}|${edit.periodKey}` : '';
+  useEffect(() => { if (editCellKey && inputRef.current) inputRef.current.select(); }, [editCellKey]);
 
   const startEdit = useCallback((partId, rowKey, periodKey, cur) => {
     if (!editable) return;
@@ -201,14 +207,8 @@ export default function MonitorBoardGrid({
       ) : null}
 
       {/* ── แถบกรอง ─────────────────────────────────────────────────────────────── */}
-      <div className="filter-bar" style={{ fontSize: FS + 0.5 }}>
-        <div className="search-input grow">
-          <span className="search-ico" aria-hidden="true">🔍</span>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} aria-label={tr('ค้นหาพาร์ทในบอร์ด')}
-            style={{ paddingLeft: 30 }} />
-          {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
-        </div>
+      <div className="filter-bar" style={{ fontSize: FS + 0.5, ...(toolSearch && !balKey && !canPage ? { display: 'none' } : null) }}>   {/* 🧰 09/12 ค้นหาไป 🔍 ขวาบน + ไม่มีตัวกรองอื่น = ไม่วาดแถบเปล่า */}
+        <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} ariaLabel={tr('ค้นหาพาร์ทในบอร์ด')} toToolBar={toolSearch} />
         {balKey ? (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={onlyProblem} onChange={(e) => setOnlyProblem(e.target.checked)} />
@@ -267,7 +267,9 @@ export default function MonitorBoardGrid({
               <th style={{ ...thSticky, width: HEAD_W, minWidth: HEAD_W, textAlign: 'left' }}>
                 {tr('พาร์ท')} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>({shown.length}/{parts.length})</span>
               </th>
-              <th style={{ ...thBase, minWidth: 108, textAlign: 'left' }}>{tr('แถว')}</th>
+              {/* 08/12 (user "ตารางแถวใช้พื้นที่เปลืองมาก"): ช่อง "แถว" กว้างเท่าข้อความ (`width:1%` + nowrap) ·
+                  ที่ว่างที่เหลือ (ตารางยืดเต็มจอเมื่อ ≥ 6 คอลัมน์) ไปอยู่ที่คอลัมน์วันแทน */}
+              <th style={{ ...thBase, minWidth: 108, width: '1%', whiteSpace: 'nowrap', textAlign: 'left' }}>{tr('แถว')}</th>
               {win.map((p) => {
                 /* 🗓️ ป้าย + สี มาจาก utils/periodHead.js — ตัวเดียวกับตาราง Balance FG (RundownStock) */
                 const isSeed = p.key === seed?.key;
@@ -275,7 +277,7 @@ export default function MonitorBoardGrid({
                 const tone = periodTone({ isToday: h.isToday, seed: isSeed && !h.isToday, weekend: h.weekend });
                 return (
                   <th key={p.key} style={{
-                    ...thBase, minWidth: COL_W, width: COL_W,
+                    ...thBase, minWidth: COL_W,
                     background: tone.bg || 'var(--bg2)',
                     borderLeft: tone.edge || thBase.borderLeft,
                     borderRight: h.isToday ? tone.edge : undefined,
@@ -332,9 +334,12 @@ export default function MonitorBoardGrid({
                 <tr key={`${part.id}|${row.key}`} style={{ background: rowBg }}>
                   {ri === 0 ? (
                     <td rowSpan={rows.length} style={{ ...tdSticky, width: HEAD_W, verticalAlign: 'top', background: pi % 2 ? 'var(--bg2)' : 'var(--card)' }}>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                        <PartThumb url={partImageOf(imgMap, part.mat_no)} alt={part.part_name || part.mat_no || ''} size={44} />
+                      {/* 08/12 (user ชี้จอจริง): ข้อความหัวพาร์ทตัวใหญ่ขึ้น · รูปย้ายไปกลางใต้ข้อความ ขยายใหญ่ (ใช้ที่ว่างใต้หัวที่สูงเท่า 7 แถว) */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         <PartHead part={part} board={board} shortAt={shortAt} racks={racks} raw={raw} level={levelOf ? levelOf(part) : null} />
+                        <div style={{ display: 'flex', justifyContent: 'center' }}>
+                          <PartThumb url={partImageOf(imgMap, part.mat_no)} alt={part.part_name || part.mat_no || ''} size={112} radius={10} />
+                        </div>
                       </div>
                     </td>
                   ) : null}
@@ -380,7 +385,7 @@ export default function MonitorBoardGrid({
                           : c?.src === 'ledger' ? tr("🔗 ยอดคงเหลือจริงในคลัง (ledger) ณ ตอนนี้ — ไม่ใช่สูตร · ยอดไม่ตรงของจริงให้ตรวจนับที่ /line-stock?tab=count") : undefined)}
                         style={{
                           ...tdBase, textAlign: 'right', cursor: (c?.editable && editable) ? 'cell' : (c?.src === 'locked' && onLockedCell ? 'pointer' : 'default'),
-                          minWidth: COL_W, width: COL_W, padding: editing ? 0 : tdBase.padding,
+                          minWidth: COL_W, padding: editing ? 0 : tdBase.padding,
                           borderLeft: isToday ? '2px solid var(--accent)'
                             : (isSeed || ci === 1 ? '2px solid var(--border2)' : tdBase.borderLeft),
                           borderRight: isToday ? '2px solid var(--accent)' : undefined,
@@ -469,22 +474,22 @@ function PartHead({ part, board, shortAt, racks = null, raw = null, level = null
        ไปทับช่องตัวเลขช่องแรก (วัดจริง 13/10 @390px: กล่อง 222 เนื้อหา 242 · mobilesweep "ล้นปัดไม่ได้")
        `anywhere` เพราะเลข MAT/ชื่อพาร์ทเป็นคำยาวไม่มีช่องว่างให้เบรก */
     <div style={{
-      display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, maxWidth: HEAD_W - 16 - 52,
+      display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, maxWidth: HEAD_W - 16,
       whiteSpace: 'normal', overflowWrap: 'anywhere',
     }}>
       {/* 🔴 `matText(mat, index, row)` — อาร์กิวเมนต์แรกคือ "เลข MAT" ไม่ใช่ทั้งแถว
           เดิมส่ง `matText(part)` ⇒ หัวพาร์ททุกแถวขึ้น `MAT [object Object]` แทนเลขจริง (แก้ 05/10)
           ชื่อพาร์ทวาดเป็นบรรทัดของตัวเองข้างล่าง (clamp 2 บรรทัด) จึงไม่ส่ง `name` เข้ามาซ้ำ */}
-      <div style={{ fontWeight: 700, fontSize: FS + 0.5 }}>
+      <div style={{ fontWeight: 700, fontSize: FS + 3 }}>
         {matText(part.mat_no, null, { pNo: part.part_no }) || part.mat_no || tr("(ไม่มีเลข)")}
       </div>
       {part.part_name ? (
         <div style={{
           color: 'var(--text2)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-          overflow: 'hidden', fontSize: FS - 0.5,
+          overflow: 'hidden', fontSize: FS + 1.5,
         }} title={part.part_name}>{part.part_name}</div>
       ) : null}
-      {sub.length ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }}>{sub.join(' · ')}</div> : null}
+      {sub.length ? <div style={{ color: 'var(--muted)', fontSize: FS + 0.5 }}>{sub.join(' · ')}</div> : null}
       {part.spec ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }} title={part.spec}>{String(part.spec).slice(0, 40)}</div> : null}
       {part.mat_after ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }}>{tr('หลังชุบ:')} {part.mat_after}</div> : null}
       {racks !== null ? <div style={{ color: 'var(--muted)', fontSize: FS - 1 }}>≈ {fmtN(racks, 1)} {tr('แร็ค')}</div> : null}

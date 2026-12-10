@@ -343,6 +343,7 @@ export default function RackCenter() {
             <button type="button" className="pg-btn primary" onClick={() => { setForm({ ...EMPTY_FORM, line_name: lineFilter }); setShowForm(true); }}>{tr('เรียกภาชนะ')}</button>
           </>
         ) : null}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         tabs={VIEW_TABS} tab={view} onTab={setView} />
       <FilterBar>
         <LineSelect lines={scopedLineList} value={lineFilter} onChange={setLineFilter} {...scope}

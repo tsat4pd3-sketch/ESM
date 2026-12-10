@@ -59,8 +59,17 @@ export const QUOTE_DIR = 'quotes';
 /** บีบ + อัปโหลดใบเสนอราคา → `{ url, fileName }` · null = ไม่มีไฟล์ · โยน error ถ้าอัปล้ม */
 export async function uploadPrQuote(file, prId) {
   if (!file) return null;
-  const blob = await compressToWebp(file);
-  const url = await uploadMtnImg(blob, `${QUOTE_DIR}/${prId}-${Date.now()}.${imgExt(blob)}`);
+  /* 🔴🔴 `compressToWebp()` คืน **`{ blob, ext }`** ไม่ใช่ Blob — ห้ามรับเป็นตัวแปรเดียว (08/12)
+     บั๊กจริงที่เพิ่งเจอ: เขียน `const blob = await compressToWebp(file)` ⇒ ส่ง **ออบเจ็กต์** เข้า
+     ตัวอัปโหลดของ storage ⇒ supabase-js แปลงเป็น JSON ⇒ ได้ไฟล์ **70-87 ไบต์ `application/json`**
+     (⚠️ ห้ามเขียนชื่อเมธอดอัปโหลดเต็มๆ ในคอมเมนต์นี้ — ด่าน `storageUpload.test.mjs` อ่านทีละบรรทัด
+      โดยไม่ตัดคอมเมนต์ ⇒ คอมเมนต์ที่พูดถึงมันจะถูกฟ้องว่าเป็นจุดอัปโหลดที่ไม่ผ่าน `uploadOpts()`)
+     ขึ้น storage แทนรูป · ไม่มี error ใดๆ ทั้ง client และ server (อัปสำเร็จจริง แค่ผิดเนื้อ)
+     ⇒ ใบเสนอราคาที่แนบมา **ทุกใบตั้งแต่ 18/11 เปิดดูไม่ได้ และรูปต้นฉบับไม่เคยถูกเก็บ (กู้ไม่ได้)**
+     ตัวบีบตัวอื่นในระบบ (`compressLayoutImage`/`compressPhotoImage`/`compressScreenshotImage`)
+     ทุกจุดแกะ `{ blob, ext }` ถูกหมด — ที่นี่ที่เดียวที่พลาด · ด่าน `compress-returns-blob-ext` */
+  const { blob, ext } = await compressToWebp(file);
+  const url = await uploadMtnImg(blob, `${QUOTE_DIR}/${prId}-${Date.now()}.${ext}`);
   /* เก็บชื่อไฟล์ที่คนเลือกมา — หลังลบไฟล์แล้ว ชื่อนี้คือหลักฐานเดียวที่เหลือว่าเคยมีใบเสนอราคา */
   return { url, fileName: String(file.name || '').slice(0, 120) || 'ใบเสนอราคา' };
 }

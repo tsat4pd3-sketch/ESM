@@ -144,6 +144,41 @@ export const NEEDS_PR_PATHS = () => REPAIR_PATHS.filter(p => p.needsPr).map(p =>
  * 🔴 ใบที่ยกเลิกทั้งหมด = คนตัดสินใจแล้วว่าไม่ซื้อ ⇒ `false`
  * 🔴 อ่าน PR ไม่ได้ (`prs == null`) = **ไม่รู้ ⇒ `false`** (ไม่รู้ ≠ ไม่มี — ห้ามปลดล็อกจากความไม่รู้)
  */
+/**
+ * 💰 **ยอดเงินของใบขอซื้อในใบ MO นี้** — ให้ป๊อปอัปขั้นเซ็น/ปิดใบโชว์ค่าใช้จ่ายให้ครบ  (2026-12-08)
+ *
+ * 🔴 ที่มา (คำสั่ง user จากใบจริง O-MTN.2026/11-26 · เส้นทาง `outsource`):
+ *    *"ดู popup อนุมัติ ปิด ทำไมค่าใช้จ่ายไม่รวมยอด PR มาโชว์ด้วย"*
+ *    กล่องค่าใช้จ่ายเดิมโชว์แค่ `labor_cost` + `parts_cost` (อะไหล่ที่เบิกจากคลัง)
+ *    ⇒ ใบที่ **ส่งซ่อมนอก** ค่าซ่อมทั้งก้อนอยู่ในใบขอซื้อ ไม่ได้อยู่ 2 ช่องนั้นเลย
+ *    ⇒ ผจก.เซ็นอนุมัติ "150 บาท" ทั้งที่ของจริงมีค่าซ่อม vendor อีกก้อน = **เซ็นโดยเห็นไม่ครบ**
+ *
+ * 🔴 กฎของยอดนี้:
+ *    · **ใบที่ยกเลิกไม่นับ** (ตัดสินใจแล้วว่าไม่ซื้อ) — เกณฑ์เดียวกับที่ใช้ทั้งโมดูล
+ *    · แยก **"รับของแล้ว" (ค่าใช้จ่ายจริง)** กับ **"ยังไม่รับของ" (ผูกพันแล้ว แต่ของยังไม่มา)**
+ *      — คนเซ็นต้องแยกออกว่าอันไหนเกิดขึ้นแล้ว อันไหนกำลังจะเกิด
+ *    · 🔴 **`amount` ว่าง = "ยังไม่ลงราคา" ไม่ใช่ 0** ⇒ คืนจำนวนใบไว้ให้จอเขียนบอก
+ *      (บวกเป็น 0 เงียบๆ = ยอดรวมต่ำกว่าจริง แล้วคนเซ็นอนุมัติไปโดยไม่รู้ว่าขาดอะไร)
+ *
+ * @param {Array|null} prs แถวใบขอซื้อของใบนี้ (ต้อง select `status` และ `amount` มาด้วย)
+ * @returns {{ known:boolean, n:number, total:number, actual:number, committed:number, noPrice:number }}
+ *   `known:false` = ไม่ได้ส่ง/อ่านไม่ได้ ⇒ **จอต้องเขียนว่าไม่รู้ ห้ามโชว์ 0**
+ */
+export function prCostSummary(prs) {
+  if (!Array.isArray(prs)) return { known: false, n: 0, total: 0, actual: 0, committed: 0, noPrice: 0 };
+  const rows = prs.filter(p => p && String(p.status) !== 'cancelled');
+  let actual = 0; let committed = 0; let noPrice = 0;
+  for (const p of rows) {
+    /* 🔴 `Number(null)` = **0** ไม่ใช่ NaN — เช็ค null/undefined/'' ก่อนเสมอ
+       (เทสจับได้จริงรอบนี้: ใบที่ยังไม่ลงราคาถูกบวกเป็น 0 เงียบๆ แล้วไม่ขึ้นคำเตือน) */
+    const raw = p.amount;
+    const amt = (raw === null || raw === undefined || raw === '') ? NaN : Number(raw);
+    if (!Number.isFinite(amt)) { noPrice += 1; continue; }
+    if (String(p.status) === 'received') actual += amt; else committed += amt;
+  }
+  return { known: true, n: rows.length, total: actual + committed, actual, committed, noPrice };
+}
+
 export function needsPrNoPr(order, prs) {
   if (!repairPathMeta(order?.repair_path)?.needsPr) return false;
   if (prs == null) return false;
