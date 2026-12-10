@@ -4,6 +4,7 @@ import CalloutPin from './CalloutPin'
 import { acceptImageFile } from '../utils/acceptImageFile';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* 📍 ตัวปักหมุดจุดตรวจบนรูปอ้างอิง — **ตัวกลางของ "ตั้งค่าจุดตรวจ" ทุกระบบ**
    (2026-10-15 · คำสั่ง user: *"ใช้หลักการเดียวกันในการสร้าง — ต่างกันแค่อุปกรณ์ vs ชิ้นงาน
     กับรายละเอียดที่ต้องตรวจ · user เรียนระบบเดียวแล้วทำเป็นทั้งคู่"*)
@@ -133,7 +134,7 @@ export default function SpinAnnotator({
                 {pins.map(p => (
                   <CalloutPin key={p.key} xPct={p.x * 100} yPct={p.y * 100} layerW={imgBox.rw} layerH={imgBox.rh} size={PK}
                     offX={p.label_dx} offY={p.label_dy}
-                    label={tr(p.label)} color={p.color || 'var(--accent)'} badge={pinHasDetail[p.key] ? '🔍' : null}
+                    label={tr(p.label)} color={p.color || 'var(--accent)'} badge={pinHasDetail[p.key] ? '' : null}
                     /* 🔴 "หมุดที่กำลังเลือก" ต้องต่างที่ **วงไฮไลต์** ไม่ใช่แค่เปลี่ยนสี (23/09 · audit หมุดทั้งโปรเจค)
                        สีประเภทจุดตรวจตั้งเองได้ในทะเบียน — ประเภทสีเขียวจะหน้าตาเหมือนหมุดที่กำลังวางเป๊ะ */
                     selected={p.selected} hollow={p.hollow}
@@ -162,12 +163,12 @@ export default function SpinAnnotator({
       {/* แถบซูม — ทุกจอที่ปักหมุดได้ซูมแบบเดียวกัน (เดิม PM ไม่มี) */}
       {cur && !isPdf && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button type="button" style={tinyBtn} onClick={() => setZoom(z => Math.max(1, +(z - 0.5).toFixed(2)))} disabled={zoom <= 1} title={tr('ซูมออก')} aria-label={tr('ซูมออก')}>➖</button>
+          <button type="button" style={tinyBtn} onClick={() => setZoom(z => Math.max(1, +(z - 0.5).toFixed(2)))} disabled={zoom <= 1} title={tr('ซูมออก')} aria-label={tr('ซูมออก')}><Icon glyph="➖" size="1em" /></button>
           <span style={{ fontSize: 12, fontWeight: 800, minWidth: 46, textAlign: 'center', color: 'var(--text)' }}>{Math.round(zoom * 100)}%</span>
-          <button type="button" style={tinyBtn} onClick={() => setZoom(z => Math.min(ZOOM_MAX, +(z + 0.5).toFixed(2)))} disabled={zoom >= ZOOM_MAX || !fit} title={tr('ซูมเข้า')} aria-label={tr('ซูมเข้า')}>➕</button>
+          <button type="button" style={tinyBtn} onClick={() => setZoom(z => Math.min(ZOOM_MAX, +(z + 0.5).toFixed(2)))} disabled={zoom >= ZOOM_MAX || !fit} title={tr('ซูมเข้า')} aria-label={tr('ซูมเข้า')}><Icon glyph="➕" size="1em" /></button>
           {zoom > 1 && <button type="button" style={tinyBtn} onClick={() => setZoom(1)}>{tr('↺ พอดีกรอบ')}</button>}
           <span style={{ fontSize: 11, color: arming && zoom > 1 ? 'var(--accent)' : 'var(--muted)', fontWeight: arming && zoom > 1 ? 700 : 400 }}>
-            {arming && zoom > 1 ? tr("📍 แตะที่รูปเพื่อวางตำแหน่ง") : zoom > 1 ? tr("เลื่อนดูส่วนอื่นในกรอบได้") : tr("ซูมเข้าเพื่อวางจุดเล็กๆ ให้แม่น")}
+            {arming && zoom > 1 ? <><Icon glyph="📍" size="1em" /> {tr("แตะที่รูปเพื่อวางตำแหน่ง")}</> : zoom > 1 ? tr("เลื่อนดูส่วนอื่นในกรอบได้") : tr("ซูมเข้าเพื่อวางจุดเล็กๆ ให้แม่น")}
           </span>
         </div>
       )}
@@ -187,7 +188,7 @@ export default function SpinAnnotator({
                   : <img src={f._preview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                 {!readOnlyFrames && onRemoveFrame && <button onClick={e => { e.stopPropagation(); onRemoveFrame(f._key) }} title={tr('ลบรูปนี้')} aria-label={tr('ลบรูปนี้')}
                   style={{ position: 'absolute', top: -1, right: -1, width: 16, height: 16, borderRadius: '0 0 0 5px', background: '#e05c4a', color: '#fff', fontSize: 11, lineHeight: '16px', textAlign: 'center', border: 'none', cursor: 'pointer', padding: 0 }}>×</button>}
-                <span style={{ position: 'absolute', bottom: 0, left: 0, background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 11, padding: '0 4px', borderRadius: '0 4px 0 0' }}>{cnt ? `${i + 1}·${cnt}📍` : i + 1}</span>
+                <span style={{ position: 'absolute', bottom: 0, left: 0, background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 11, padding: '0 4px', borderRadius: '0 4px 0 0' }}>{cnt ? `${i + 1}·${cnt}` : i + 1}</span>
               </div>
               {f.title && <span style={{ fontSize: 11, fontWeight: active ? 800 : 600, color: active ? 'var(--accent)' : 'var(--muted)', maxWidth: 92, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.title}</span>}
             </div>
@@ -210,7 +211,7 @@ export default function SpinAnnotator({
       {!readOnlyFrames && cur && (onRenameFrame || onReplaceFrame) && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{cur.title || `${tr("รูปที่")} ${frameIdx + 1}`}</span>
-          {onRenameFrame && <button type="button" style={tinyBtn} onClick={() => onRenameFrame(cur._key)}>{tr('✏️ ตั้งชื่อ')}</button>}
+          {onRenameFrame && <button type="button" style={tinyBtn} onClick={() => onRenameFrame(cur._key)}>{<><Icon glyph="✏️" size="1em" /> {tr('ตั้งชื่อ')}</>}</button>}
           {onReplaceFrame && (
             <>
               <input ref={replaceRef} type="file" hidden accept={acceptPdf ? 'image/*,application/pdf' : 'image/*'} onChange={async e => {
@@ -229,13 +230,13 @@ export default function SpinAnnotator({
 
       {!readOnlyFrames && <div style={{ fontSize: 11, color: 'var(--muted)' }}>
         {spinnable
-          ? (spin ? tr("🔄 หลายมุม — ลากรูปซ้าย/ขวาปัดดูรอบเครื่อง · หมุดผูกกับรูปที่วาง") : frames.length === 1 ? tr("🖼️ รูปเดียว — เพิ่มรูป (+) หลายมุมเพื่อปัดดูรอบเครื่องได้ (ไม่บังคับจำนวน)") : tr("เพิ่มรูปหลายมุม (+) — 1 รูป = ปกติ, ตั้งแต่ 2 รูปปัดดูรอบเครื่องได้"))
-          : tr("🖼️ หลายแผ่น/มุมมอง — แตะรูปย่อเพื่อสลับ · หมุดผูกกับแผ่นที่วาง")}
+          ? (spin ? <><Icon glyph="🔄" size="1em" /> {tr("หลายมุม — ลากรูปซ้าย/ขวาปัดดูรอบเครื่อง · หมุดผูกกับรูปที่วาง")}</> : frames.length === 1 ? <><Icon glyph="🖼️" size="1em" /> {tr("รูปเดียว — เพิ่มรูป (+) หลายมุมเพื่อปัดดูรอบเครื่องได้ (ไม่บังคับจำนวน)")}</> : tr("เพิ่มรูปหลายมุม (+) — 1 รูป = ปกติ, ตั้งแต่ 2 รูปปัดดูรอบเครื่องได้"))
+          : <><Icon glyph="🖼️" size="1em" /> {tr("หลายแผ่น/มุมมอง — แตะรูปย่อเพื่อสลับ · หมุดผูกกับแผ่นที่วาง")}</>}
       </div>}
       {/* ⚠️ วิธีใช้ที่ถูก (feedback หน้างาน 2026-08-21) — รูปมุมแคบอย่าอัปเป็นเฟรมแยก
          เพราะคนตรวจจะไม่รู้ว่ามันอยู่ตรงไหนของเครื่อง */}
       {!readOnlyFrames && <div style={{ fontSize: 11, color: 'var(--text2)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '7px 10px', lineHeight: 1.65 }}>
-        💡 <b>{tr("รูปตรงนี้ = “แผนที่” ให้เห็น")}{subject === 'part' ? tr("ทั้งชิ้นงาน") : tr("ทั้งเครื่อง")}{tr('แล้วปักหมุด')}</b> — {tr("ส่วนรูปโคลสอัพของแต่ละจุด ให้แนบที่ช่อง")} <b>{tr('รูปจุด')}</b> {tr("ในการ์ดจุดตรวจ (หมุดจะขึ้น 🔍 · คนตรวจแตะหมุดแล้วซูมเข้าไปดูจุดนั้นได้")})
+        <Icon glyph="💡" size="1em" /> <b>{tr("รูปตรงนี้ = “แผนที่” ให้เห็น")}{subject === 'part' ? tr("ทั้งชิ้นงาน") : tr("ทั้งเครื่อง")}{tr('แล้วปักหมุด')}</b> — {tr("ส่วนรูปโคลสอัพของแต่ละจุด ให้แนบที่ช่อง")} <b>{tr('รูปจุด')}</b> {tr("ในการ์ดจุดตรวจ (หมุดจะขึ้น · คนตรวจแตะหมุดแล้วซูมเข้าไปดูจุดนั้นได้")})
         {subject !== 'part' && <div style={{ marginTop: 3, opacity: 0.85 }}>{tr("อัปรูปโคลสอัพเป็นเฟรมแยกตรงนี้ = คนตรวจไม่รู้ว่าอยู่ตรงไหนของเครื่อง")}</div>}
         {/* 📐 บอกตรงจุดอัป (user 23/09) — คนอัปคือคนเดียวที่แก้เรื่องนี้ได้ ตอนถ่ายเท่านั้น
             ตัวจำกัดขนาดรูปบนมือถือคือ "ความสูง" ⇒ แนวนอน 4:3/16:9 เต็มความกว้างพอดี */}

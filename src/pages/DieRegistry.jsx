@@ -40,6 +40,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import NoticeBar from '../components/NoticeBar';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 /* ═══════════════════════════════════════════════════════════════
    ทะเบียนแม่พิมพ์ & DIE MAINTENANCE — /die-registry
 
@@ -183,7 +184,7 @@ function SetPairNote({ set, products, role, onDone, prodLines = [] }) {
   const color = r.state === 'mismatch' ? 'var(--red)' : 'var(--amber)';
   return (
     <div style={{ marginTop: 4, fontSize: 11, color }}>
-      {r.state === 'mismatch' ? '⚠️ ' : 'ℹ️ '}{msg}
+      {r.state === 'mismatch' ? '⚠️ ' : <><Icon glyph="ℹ️" size="1em" /></>}{msg}
       {canPair ? (
         <button type="button" className="pg-btn sm" onClick={setPair} disabled={busy}
           style={{ marginLeft: 6 }}>
@@ -616,7 +617,7 @@ export default function DieRegistry() {
         tabs={[
           { key: 'registry', label: tr("ทะเบียน") },
           { key: 'layout', label: tr("ผังจัดเก็บ") },
-          { key: 'status', label: tr("สถานะ"), badge: moDieCount ? `🔧 ${moDieCount}` : null },
+          { key: 'status', label: tr("สถานะ"), badge: moDieCount ? `${moDieCount}` : null },
         ]}
         tab={tab} onTab={setTab}
       />
@@ -748,7 +749,7 @@ export default function DieRegistry() {
 
       {rows.length === 0 && (
         <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-          {todoOnly ? tr("ไม่มีชุดที่ต้องแก้แล้ว 🎉") : tr("ไม่พบชุดแม่พิมพ์ตามเงื่อนไข")}
+          {todoOnly ? tr("ไม่มีชุดที่ต้องแก้แล้ว") : tr("ไม่พบชุดแม่พิมพ์ตามเงื่อนไข")}
         </div>
       )}
 
@@ -805,7 +806,7 @@ export default function DieRegistry() {
                     )}
                     {canEdit && (
                       <button onClick={(e) => { e.stopPropagation(); setEditSet({ ...emptySet, ...s, op_total: s.op_total ?? '' }); }}
-                        style={{ ...cancelBtnStyle, padding: '4px 10px', fontSize: 11.5 }}>✏️</button>
+                        style={{ ...cancelBtnStyle, padding: '4px 10px', fontSize: 11.5 }}><Icon glyph="✏️" size="1em" /></button>
                     )}
                   </div>
 
@@ -872,7 +873,7 @@ export default function DieRegistry() {
                                   </td>
                                   {canEdit && (
                                     <td style={{ padding: '5px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                      <button onClick={() => openDie(d)} style={{ ...cancelBtnStyle, padding: '2px 8px', fontSize: 11 }}>✏️</button>
+                                      <button onClick={() => openDie(d)} style={{ ...cancelBtnStyle, padding: '2px 8px', fontSize: 11 }}><Icon glyph="✏️" size="1em" /></button>
                                       {isShared && (
                                         <button onClick={() => removeShare(s, d)} title={tr('เลิกใช้ร่วมในชุดนี้ (แม่พิมพ์ยังอยู่ชุดบ้าน)')}
                                           style={{ ...cancelBtnStyle, padding: '2px 8px', fontSize: 11, marginLeft: 4 }}>✕</button>
@@ -1017,7 +1018,7 @@ export default function DieRegistry() {
                   ตั้งใจแยกจาก production_lines · ชื่อเก่าที่ชุด/แม่พิมพ์ใช้อยู่แต่ยังไม่ลงทะเบียนยังเลือกซ้ำได้ (กันสะกดต่างจน
                   inScope()/ฟิลเตอร์/MO แตกเป็นคนละไลน์) · "✏️ ระบุใหม่" เฉพาะกรณีจริงที่ยังไม่มีในทะเบียน */}
               <SelectOrFree value={editSet.line_name || ''} options={setLineOptions} placeholder={tr('— เลือกจากทะเบียนกลุ่มเครื่องปั๊ม —')}
-                freeLabel={tr("✏️ ระบุใหม่ (ยังไม่มีในทะเบียน die_press_lines)")} freePlaceholder={tr("เช่น LINE A ( 800 Ton )")} style={inputStyle} inputStyle={inputStyle}
+                freeLabel={tr("ระบุใหม่ (ยังไม่มีในทะเบียน die_press_lines)")} freePlaceholder={tr("เช่น LINE A ( 800 Ton )")} style={inputStyle} inputStyle={inputStyle}
                 onChange={v => setEditSet(f => ({ ...f, line_name: v }))} />
             </Field>
             <Field label={tr('รูปแบบชุด')}>
@@ -1029,7 +1030,7 @@ export default function DieRegistry() {
               </select>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>
                 {editSet.kind ? setKinds.find(k => k.key === editSet.kind)?.desc : tr("ยังไม่ระบุ — ใบแจ้งซ่อมจะเติมชนิดอุปกรณ์จากรูปแบบชุดไม่ได้ (ถ้าแม่พิมพ์ไม่มีประเภท OP ผู้แจ้งต้องเลือกเอง)")}
-                {canEdit && <> {tr('· ไม่มีแบบที่ต้องการ? เพิ่มได้ที่แผง ⚙️ รูปแบบชุดแม่พิมพ์ ท้ายแท็บนี้')}</>}
+                {canEdit && <> {tr('· ไม่มีแบบที่ต้องการ? เพิ่มได้ที่แผง รูปแบบชุดแม่พิมพ์ ท้ายแท็บนี้')}</>}
               </div>
             </Field>
             <Field label={tr('จำนวน OP ทั้งชุด')}>

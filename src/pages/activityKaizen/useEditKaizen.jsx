@@ -46,7 +46,7 @@ export function useKaizenGate(canManage, canSubmit, canApprove, canCheck = false
 
 function ViewModal({ k, onClose }) {
   return (
-    <Modal title={`💡 Kaizen${k.reg_no ? ` · ${k.reg_no}` : ''}`} width={900} onClose={onClose}
+    <Modal title={`Kaizen${k.reg_no ? ` · ${k.reg_no}` : ''}`} width={900} onClose={onClose}
       footer={<button className="pg-btn" onClick={onClose}>{tr('ปิด')}</button>}>
         <ViewBody k={k} />
     </Modal>

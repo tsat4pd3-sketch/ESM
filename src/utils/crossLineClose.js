@@ -79,7 +79,7 @@ export function crossLineWhen(row) {
   if (!s) return '';
   const d = String(s.work_date || '').slice(0, 10);
   const th = d ? d.split('-').reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join('/') : '';
-  const sh = s.shift === 'night' ? '🌙 กะดึก' : s.shift === 'day' ? tr("☀️ กะเช้า") : '';
+  const sh = s.shift === 'night' ? 'กะดึก' : s.shift === 'day' ? tr("กะเช้า") : '';
   return [sh, th].filter(Boolean).join(' ');
 }
 

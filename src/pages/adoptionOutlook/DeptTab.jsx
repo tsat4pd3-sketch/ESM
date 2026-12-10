@@ -4,6 +4,7 @@ import { tr } from '../../utils/i18n';
 import { fmtNum, pct } from './data';
 import { DEPTS } from './definitions';
 import { Badge, cardSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* แถบความครบ 1 ตัวชี้วัด — ไม่มีตัวหาร (total=null) ก็ยังบอกจำนวนได้ ห้ามซ่อน */
 function SignalRow({ s, navigate }) {
@@ -60,7 +61,7 @@ export function DeptTab({ c, navigate, isMobile }) {
                 textAlign: 'left', cursor: 'pointer', background: 'var(--bg3-surf)',
                 border: `1px solid var(--border2)`, borderLeft: `4px solid ${col}`, borderRadius: 'var(--r-md)', padding: '9px 11px', color: 'var(--text)',
               }}>
-                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{r.icon} {tr(r.label)}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}><Icon glyph={r.icon} size="1em" /> {tr(r.label)}</div>
                 <div style={{ fontSize: 25, fontWeight: 800, color: col, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
                   {r.ready == null ? '—' : `${r.ready.toFixed(0)}%`}
                 </div>
@@ -78,7 +79,7 @@ export function DeptTab({ c, navigate, isMobile }) {
       {rows.map(r => (
         <div key={r.key} style={cardSt}>
           <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
-            <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.icon} {tr(r.label)}</span>
+            <span style={{ fontSize: 15.5, fontWeight: 700 }}><Icon glyph={r.icon} size="1em" /> {tr(r.label)}</span>
             <button onClick={() => navigate(r.to)} style={{
               fontSize: 11.5, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
               background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)',

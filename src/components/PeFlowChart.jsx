@@ -267,7 +267,7 @@ export default function PeFlowChart({ procs = [], onPick, mode = 'dark', highlig
               <text key={i} x={cx} y={ty + 16 + i * 13} textAnchor="middle" fontSize={11} fill={theme.text}>{ln}</text>
             ))}
             {n.proc.machine_no && !isTri && (
-              <text x={cx} y={ty + 16 + nameLines.length * 13} textAnchor="middle" fontSize={11} fill={theme.muted}>🔧 {n.proc.machine_no}</text>
+              <text x={cx} y={ty + 16 + nameLines.length * 13} textAnchor="middle" fontSize={11} fill={theme.muted}>{n.proc.machine_no}</text>
             )}
             {n.proc.special_class && (
               <>

@@ -294,7 +294,7 @@ export function buildExport({ year, projects = [], savings = [], months = [], pa
     ['', '100P + CR', ...rows.map(r => cell(r.all)), cell(total.all)],
     ['', '%', ...rows.map(r => pc(r.pctAll)), pc(total.pctAll)],
     ['', 'Status', ...rows.map(r => pass(r.pctAll)), pass(total.pctAll)],
-    [], ['หมายเหตุ: % = ยอดลด ÷ ยอดขาย × 100 · เป้า = KPI ทั้งโรงงาน 100P + CR · Status J = ผ่านเป้า (☺) · K = ถึง Commitment (😐) · L = ไม่ผ่าน (☹) · 100P / CR ภายใน = รวมจากรายโปรเจค'],
+    [], ['หมายเหตุ: % = ยอดลด ÷ ยอดขาย × 100 · เป้า = KPI ทั้งโรงงาน 100P + CR · Status J = ผ่านเป้า () · K = ถึง Commitment () · L = ไม่ผ่าน () · 100P / CR ภายใน = รวมจากรายโปรเจค'],
   ];
 
   const p100 = projects.filter(p => p.kind === '100P').sort((a, b) => a.sort_no - b.sort_no || a.id - b.id);

@@ -29,6 +29,7 @@ import Page from '../components/Page';
 import { tr, dateLocale } from '../utils/i18n';
 import { useWorkDate } from '../utils/useWorkDate';   // 📅 จอเปิดค้างข้ามวัน (12/11)
 import { addDaysStr as dayAdd } from '../utils/workDate';
+import Icon from '../components/Icon';
 /* 🚨 จอเฝ้าระวัง (MtnAndonBoard) ย้ายไปหน้า `/tv` แล้ว (nav audit 2026-08-28)
    หน้านี้ = "คิวงานที่กดไปทำ" · `/tv` = "จอแขวน" — mount บอร์ดเดียวกัน 2 ที่คือทางเข้าซ้ำ */
 
@@ -122,7 +123,7 @@ function ActionList({ items, empty = '✅ ไม่มีงานค้าง',
           display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', cursor: onPick ? 'pointer' : 'default',
           background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '7px 10px', color: 'var(--text)',
         }}>
-          <span style={{ fontSize: 15 }}>{it.icon}</span>
+          <span style={{ fontSize: 15 }}><Icon glyph={it.icon} size="1em" /></span>
           <span style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
             <b>{it.title}</b>
             {it.detail && <span style={{ color: 'var(--muted)' }}> · {it.detail}</span>}
@@ -412,7 +413,7 @@ function ProductionView({ d, ctx }) {
       sectionStyle={cardSt} emptyText={tr('ไม่มี downtime นอกแผนใน 7 วัน')} />
 
     <Section title={tr('ทางลัด')}>
-      <Links navigate={navigate} items={[['/daily-report', '📊 Daily Report'], ['/factory-map', tr("🗺️ ผังรวมโรงงาน")], ['/oee-analytics', '📈 OEE'], ['/morning-meeting', tr("🌅 ประชุมเช้า")], ['/management', tr("🔄 จัดการไลน์")]]} />
+      <Links navigate={navigate} items={[['/daily-report', 'Daily Report'], ['/factory-map', tr("ผังรวมโรงงาน")], ['/oee-analytics', 'OEE'], ['/morning-meeting', tr("ประชุมเช้า")], ['/management', tr("จัดการไลน์")]]} />
     </Section>
   </>);
 }
@@ -588,7 +589,7 @@ function MaintenanceView({ d, ctx }) {
     </Section>
 
     <Section title={tr('ทางลัด')}>
-      <Links navigate={navigate} items={[['/tv?dept=maintenance', tr("📺 Andon Board (จอแขวน)"), callMtn.length || null], ['/mtn-repair', tr("🛠️ แจ้งซ่อม MO"), scopedMo.length], ['/pm?tab=plan', ("📅 " + tr("แผน PM")), overdue.length], ['/pm?tab=forecast', tr("🔧 PM ล่วงหน้า")], ['/daily-checker', '✅ Daily Checker'], ['/mtn-layout', tr("🗺️ ผังเครื่องจักร")]]} />
+      <Links navigate={navigate} items={[['/tv?dept=maintenance', tr("Andon Board (จอแขวน)"), callMtn.length || null], ['/mtn-repair', tr("แจ้งซ่อม MO"), scopedMo.length], ['/pm?tab=plan', ("" + tr("แผน PM")), overdue.length], ['/pm?tab=forecast', tr("PM ล่วงหน้า")], ['/daily-checker', '✅ Daily Checker'], ['/mtn-layout', tr("ผังเครื่องจักร")]]} />
     </Section>
   </>);
 }
@@ -704,7 +705,7 @@ function StoreView({ d, ctx }) {
     </Section>
 
     <Section title={tr('ทางลัด')}>
-      <Links navigate={navigate} items={[['/line-stock', '📦 Store'], ['/store-monitor', tr("🚨 เฝ้าระวังสต๊อก"), under.length], ['/heijunka', '🎴 Kanban'], ['/customer-demand', '🚚 Delivery'], ['/rundown-stock', '📉 Rundown']]} />
+      <Links navigate={navigate} items={[['/line-stock', 'Store'], ['/store-monitor', tr("เฝ้าระวังสต๊อก"), under.length], ['/heijunka', 'Kanban'], ['/customer-demand', 'Delivery'], ['/rundown-stock', 'Rundown']]} />
     </Section>
   </>);
 }
@@ -857,11 +858,11 @@ function QaView({ d, ctx }) {
     <div style={KPI_GRID(isMobile)}>
       {/* 🧪 งานทดลอง/ของสงสัยที่กันออกจาก PPM **ต้องเห็นบนจอ** ห้ามหายเงียบ (oee.js §7 · §7.1) */}
       <Kpi label={tr('ของเสีย 7 วัน')} value={fmtNum(ng7)} unit={tr("ชิ้น")} color={ng7 ? 'var(--red)' : 'var(--green)'}
-        sub={`${tr("ผลิตดี")} ${fmtNum(ok7)} ${tr("ชิ้น")}${trial7 ? ` · 🧪 ${tr("งานทดลองอีก")} ${fmtNum(trial7)} (${tr("ไม่นับ")})` : ''}${pend7 ? ` · ⏳ ${tr("รอ")} QA ${fmtNum(pend7)}` : ''}`} />
+        sub={`${tr("ผลิตดี")} ${fmtNum(ok7)} ${tr("ชิ้น")}${trial7 ? ` · ${tr("งานทดลองอีก")} ${fmtNum(trial7)} (${tr("ไม่นับ")})` : ''}${pend7 ? ` · ⏳ ${tr("รอ")} QA ${fmtNum(pend7)}` : ''}`} />
       <Kpi label={tr('PPM (7 วัน)')} value={fmtPpm(ppm)} color={ppm == null ? undefined : ppm > 5000 ? 'var(--red)' : ppm > 1000 ? 'var(--amber)' : 'var(--green)'}
         sub={ppm == null && ng7 > 0 ? tr('คิดไม่ได้ — มีของเสียแต่ยังไม่มียอดผลิต 7 วันนี้')
           : `${tr('เสีย ÷ ยอดที่ผลิตทั้งหมด (ดี+เสีย) × 1,000,000')}${unsure7 ? ` · ⚠️ ${tr("แยกงานทดลองไม่ได้")} ${fmtNum(unsure7)} ${tr("ชิ้น")}` : ''}${pend7 ? tr(' · ค่าชั่วคราว (รอ QA ตัดสิน)') : ''}`} />
-      <Kpi label={tr('✍️ ไลน์ที่บันทึกของเสียวันนี้')} value={`${ranLines.length - noLog.length}/${ranLines.length}`}
+      <Kpi label={tr('ไลน์ที่บันทึกของเสียวันนี้')} value={`${ranLines.length - noLog.length}/${ranLines.length}`}
         color={noLog.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ไลน์ที่เดินกะวันนี้')} />
       <Kpi label={tr('4M รออนุมัติ QA')} value={d.fourM.length} unit={tr("ใบ")} color={d.fourM.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ค้างที่ QA')} />
       <Kpi label={tr('LPA พบปัญหา')} value={lpaIssues.length} unit={tr("ข้อ")} color={lpaIssues.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ตอบ N/T ใน 30 วัน')} />
@@ -887,11 +888,11 @@ function QaView({ d, ctx }) {
       sectionStyle={cardSt} emptyText={tr('ไม่มีบันทึกของเสียใน 7 วัน — ตรวจสอบว่าลงบันทึกครบหรือยัง')} />
 
     <Section title={tr('ทางลัด')}>
-      <Links navigate={navigate} items={[['/qa', '🔍 Quality Control'],
+      <Links navigate={navigate} items={[['/qa', 'Quality Control'],
         // คิวอนุมัติ 4M ทั้งก้อน — from = ใบเก่าสุด (d.fourM เรียงวันจากเก่าไปใหม่) ให้เห็นครบทุกใบที่ค้าง
-        [`${FOURM_TAB}&status=pending_qa${d.fourM.length ? `&from=${d.fourM[0].work_date}` : ''}`, tr("📝 4M รออนุมัติ"), d.fourM.length],
-        ['/qa?tab=claims', tr("📮 เคลมลูกค้า"), claimOpen.length], ['/qa?tab=capa', '🛠 8D / CAPA', capaOpen.length], ['/pe-docs', '📐 PFMEA / Control Plan', d.crOpen],
-        ['/qa-setup', tr("📐 มาตรฐานการตรวจ")], ['/daily-checker?tab=lpa', '📋 LPA', lpaIssues.length], ['/scrap-report', tr("♻️ ใบรายงานของเสีย")], ['/event-log', '⚡ CQI-15']]} />
+        [`${FOURM_TAB}&status=pending_qa${d.fourM.length ? `&from=${d.fourM[0].work_date}` : ''}`, tr("4M รออนุมัติ"), d.fourM.length],
+        ['/qa?tab=claims', tr("เคลมลูกค้า"), claimOpen.length], ['/qa?tab=capa', '8D / CAPA', capaOpen.length], ['/pe-docs', 'PFMEA / Control Plan', d.crOpen],
+        ['/qa-setup', tr("มาตรฐานการตรวจ")], ['/daily-checker?tab=lpa', 'LPA', lpaIssues.length], ['/scrap-report', tr("ใบรายงานของเสีย")], ['/event-log', 'CQI-15']]} />
     </Section>
   </>);
 }
@@ -1012,7 +1013,7 @@ export default function DeptDashboard({ embedded = false, tabs, tab: hubTab, onT
           filters={view === 'now' ? (<>
             <span className="filter-label">{tr('มุมมอง')}</span>
             <Segmented label={tr('มุมมองฝ่าย')} value={dept} onChange={setDept}
-              options={DEPTS.map(t => ({ value: t.key, label: `${t.icon} ${tr(t.label)}` }))} />
+              options={DEPTS.map(t => ({ value: t.key, label: `${tr(t.label)}` }))} />
             <span className="spacer" />
             {/* 📺 จอเฝ้าระวังย้ายไปหน้า `/tv` แล้ว (nav audit 2026-08-28) — ปุ่มนี้คงทางเข้าเดิมไว้ (ห้ามตัดทางออกของใคร) */}
             <button className="ctl-btn" onClick={() => navigate(`/tv?dept=${dept === 'store' ? 'store' : dept === 'production' ? 'production' : 'maintenance'}`)}

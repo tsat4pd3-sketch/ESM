@@ -121,7 +121,7 @@ export function sectionsFor() {
       ],
       rows: (def) => [
         { key: 'target', label: 'เป้า 100P + CR (% ของยอดขาย)', value: def?.target_value == null ? tr('ยังไม่ตั้ง') : `${def.target_value}%`,
-          hint: def ? `KPI ทั้งโรงงาน · ${def.name}` : 'ตั้งที่ KPI → ขอบเขต ทั้งโรงงาน · ที่มาของตัวเลข = 🧮 สูตร 100P %' },
+          hint: def ? `KPI ทั้งโรงงาน · ${def.name}` : 'ตั้งที่ KPI → ขอบเขต ทั้งโรงงาน · ที่มาของตัวเลข = สูตร 100P %' },
         { key: 'commit', label: 'Commitment (ขั้นเหลือง)', value: def?.commit_value == null ? '-' : `${def.commit_value}%`, hint: def?.commit_value == null ? 'ว่าง = ไม่มีขั้นเหลือง' : '' },
         { key: 'plan', label: 'ตัดสินแบบสะสมตามแผน', value: def?.score_by_plan ? tr('ใช่') : '-',
           hint: def?.score_by_plan ? 'หน้านี้ไม่มีแผนรายเดือนให้เทียบ — ดูผลผ่าน/ไม่ผ่านที่ KPI' : '' },

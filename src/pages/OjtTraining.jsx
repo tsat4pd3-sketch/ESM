@@ -33,6 +33,7 @@ import { ojtFlow } from '../utils/stepFlow';
 import { tr } from '../utils/i18n';
 import { pickSignerPatch, isSelfName } from '../utils/selfSign';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 /* ══════════════════════════════════════════════════════════════
    📖 OJT Training — ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน (ON THE JOB TRAINING)
    Paperless ของฟอร์มกระดาษ FM-HRM-004: บันทึกการอบรมในระบบ + พนักงานเซ็นชื่อบนจอ
@@ -124,7 +125,7 @@ function SignPadModal({ title, onCancel, onDone }) {
   return (
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 620px)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>✍️ {title}</div>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}><Icon glyph="✍️" size="1em" /> {title}</div>
         <SignCanvas ref={pad} />
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ล้าง')}</button>
@@ -164,7 +165,7 @@ function SignQueueModal({ queue, onCancel, onDone }) {
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 660px)' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 2 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('✍️ ส่งแท็บเล็ตให้เซ็นทีละคน')}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งแท็บเล็ตให้เซ็นทีละคน')}</>}</div>
           <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{tr('คนที่')} {pos + 1} / {total} {tr('· เซ็นแล้ว')} {done.size}</div>
         </div>
         {/* ชื่อใหญ่ — คนที่รับแท็บเล็ตต่อต้องรู้ทันทีว่าช่องนี้ของตัวเองหรือเปล่า */}
@@ -934,7 +935,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
       {editing[sigKey] && <img src={editing[sigKey]} alt="" style={{ height: 30, marginTop: 4, background: '#fff', borderRadius: 4, padding: 2 }} />}
       {!editing[sigKey] && editing[nameKey] && (isSelfName(editing[nameKey], fullName)
         ? (mySigOjt
-            ? <button onClick={() => setEditing(prev => ({ ...prev, [sigKey]: mySigOjt }))} style={{ marginTop: 4, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 11 }}>✍️ {tr("เซ็นเป็น")}{label}</button>
+            ? <button onClick={() => setEditing(prev => ({ ...prev, [sigKey]: mySigOjt }))} style={{ marginTop: 4, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 11 }}><Icon glyph="✍️" size="1em" /> {tr("เซ็นเป็น")}{label}</button>
             : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{tr("โปรไฟล์ของคุณยังไม่มีลายเซ็น — อัปโหลดที่เมนูโปรไฟล์ก่อน")}</div>)
         : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{tr("รอ")} {editing[nameKey]} login {tr("มาเซ็นเอง")}</div>)}
     </div>
@@ -1012,7 +1013,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                     </button>
                     {canRecord && (
                       <button onClick={() => openEdit(t)}
-                        style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', marginRight: 6 }}>✏️</button>
+                        style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', marginRight: 6 }}><Icon glyph="✏️" size="1em" /></button>
                     )}
                     {canRemoveSheet(t) && (
                       <DeleteButton onClick={() => handleDelete(t)}
@@ -1022,7 +1023,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 </tr>
               ))}
               {visibleTrainings.length === 0 && (
-                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 30, fontSize: 13 }}>{tr("ยังไม่มีใบอบรม — กด \"➕ สร้างใบอบรม\" เพื่อเริ่ม")}</td></tr>
+                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 30, fontSize: 13 }}>{tr("ยังไม่มีใบอบรม — กด \"สร้างใบอบรม\" เพื่อเริ่ม")}</td></tr>
               )}
             </tbody>
           </table>
@@ -1136,7 +1137,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                         <a href={f.file_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
                           {isImageAttachment(f.file_url)
                             ? <img src={f.file_url} alt={f.file_name || ''} style={{ width: '100%', height: 86, objectFit: 'cover', borderRadius: 6, background: '#fff', display: 'block' }} />
-                            : <div style={{ height: 86, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, background: 'var(--bg)', borderRadius: 'var(--r-md)' }}>📄</div>}
+                            : <div style={{ height: 86, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, background: 'var(--bg)', borderRadius: 'var(--r-md)' }}><Icon glyph="📄" size="1em" /></div>}
                           <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, wordBreak: 'break-word', lineHeight: 1.35 }}>
                             {f.file_name || attachFileName(f.file_url)}
                           </div>

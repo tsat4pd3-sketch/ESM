@@ -167,7 +167,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
             {n ? `${tr('เลือกทั้งหมดที่ค้นเจอ')} (${hit.length})` : tr('เลือกทั้งหมด')}
           </button>
           {picked.size > 0 && <button className="pg-btn" disabled={busy} onClick={() => setPicked(new Set())}>{tr('ล้างที่เลือก')}</button>}
-          <span style={muted}>{tr('เช่น ค้นคำว่า "ถุงมือ" ด้วยปุ่ม 🔍 → เลือกทั้งหมดที่ค้นเจอ → อัปรูปครั้งเดียว · รูปผูกกับรายการวัสดุ ทุก CC ที่ใช้รายการนั้นเห็นรูปเดียวกัน')}</span>
+          <span style={muted}>{tr('เช่น ค้นคำว่า "ถุงมือ" ด้วยปุ่ม → เลือกทั้งหมดที่ค้นเจอ → อัปรูปครั้งเดียว · รูปผูกกับรายการวัสดุ ทุก CC ที่ใช้รายการนั้นเห็นรูปเดียวกัน')}</span>
         </div>
       )}
       {cur && (
@@ -185,7 +185,7 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
         </div>
       )}
       <div style={muted}>
-        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการวัสดุ (ไม่ซ้ำ · 1 แถว = 1 MAT)')}${ccCount != null ? ` · ${tr('ใช้อยู่ใน')} ${ccCount} Cost Center${noCc ? ` · ${tr('ยังไม่ผูก CC')} ${noCc}` : ''}` : ''} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา 🔍 เพื่อหาที่เหลือ')}` : ''}`}
+        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการวัสดุ (ไม่ซ้ำ · 1 แถว = 1 MAT)')}${ccCount != null ? ` · ${tr('ใช้อยู่ใน')} ${ccCount} Cost Center${noCc ? ` · ${tr('ยังไม่ผูก CC')} ${noCc}` : ''}` : ''} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา เพื่อหาที่เหลือ')}` : ''}`}
         {isStore ? ` · ${tr('ติ๊กช่องหน้าแถวเพื่อเลือกหลายรายการ · กดแถวเพื่อดู/เปลี่ยนรูปทีละรายการ')}` : ''}
       </div>
       <div style={{ overflowX: 'auto' }}>
@@ -295,7 +295,7 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
       {!loading && !anyEdit && rows.length > 0 && <Note>{tr('ดูอย่างเดียว — แก้ MAX/MIN ได้: สโตร์ · เจ้าหน้าที่ดูแลของ CC (ตั้งค่า › สมาชิก) · CC ที่ยังไม่แต่งตั้งเจ้าหน้าที่ดูแล = ผู้มีสิทธิ์ su:book ที่ CC อยู่ในขอบเขต')}</Note>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={muted}>
-          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย 🔍 (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
+          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
           {dirty.length ? ` · ${tr('แก้ค้าง')} ${dirty.length}` : ''}
         </span>
         {anyEdit && <button className="pg-btn primary" disabled={busy || !dirty.length} onClick={save}>{tr('บันทึก MAX/MIN')}</button>}

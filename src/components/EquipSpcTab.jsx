@@ -17,6 +17,7 @@ import FilterBar from './FilterBar'
 import Segmented from './Segmented'
 import SearchInput from './SearchInput'
 import EquipSpcChart from './EquipSpcChart'
+import Icon from './Icon';
 
 const SRC_OPTS = [{ value: 'insp', label: 'ค่าจากใบตรวจ' }, { value: 'shim', label: 'ค่าชิม (Shim Record)' }]
 const norm = (s) => String(s || '').toLowerCase()
@@ -130,7 +131,7 @@ export default function EquipSpcTab() {
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 14, minHeight: 200 }}>
           {!sel ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('เลือกข้อทางซ้ายเพื่อดูกราฟ')}</div>
             : <>
-                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 2 }}>📈 {sel.title}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 2 }}><Icon glyph="📈" size="1em" /> {sel.title}</div>
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{sel.sub}{sel.line ? ` · ${sel.line}` : ''}</div>
                 {series.id !== sel.id || series.loading ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>
                   : series.err ? <div style={{ color: 'var(--amber)', fontSize: 13 }}>⚠ {tr('อ่านค่าวัดไม่สำเร็จ')} ({series.err})</div>

@@ -39,6 +39,7 @@ import { tr } from '../utils/i18n';
 import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from '../utils/imageFileKind';   // ตัวตรวจชนิดไฟล์ + เพดาน GIF = จุดเดียว
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 /* ลำดับแท็บมาตรฐานทั้งระบบ: คน → เครื่องจักร (ตามลำดับ 4M: Man, Machine) ให้ตรงกับปุ่ม filter
    MAN/MACHINE ที่หน้า Management — UI-CONVENTIONS §1
@@ -80,7 +81,7 @@ export default function LineSetup({ embedded = false } = {}) {
     const { support } = splitUnitKinds(lines);
     if (!support.length) return [];
     const opts = lineOptions(support, { includeSupport: true }).map(o => ({ value: o.value, label: lineOptionLabel(o) }));
-    return [{ label: '🗂️ หน่วยสนับสนุน (ไม่โผล่ในจอผลิต)', options: opts }];
+    return [{ label: 'หน่วยสนับสนุน (ไม่โผล่ในจอผลิต)', options: opts }];
   }, [lines]);
   const [selectedLine, setSelectedLine] = useState('');
   const [newLineName, setNewLineName] = useState('');
@@ -258,7 +259,7 @@ export default function LineSetup({ embedded = false } = {}) {
   const selectLine = async (name) => {
     if (name === selectedLine) return;
     if (mpDirty && !await askConfirm(
-      `⚙️ "${tr("ตั้งค่าไลน์\" ของ")} ${selectedLine} ${tr("ยังมีการแก้ไขที่ยังไม่ได้กด 💾 บันทึก\\n\\nเปลี่ยนไปไลน์")} ${name} ${tr("ตอนนี้ = ค่าที่แก้ไว้หายไป\\n\\nเปลี่ยนไลน์ต่อไหม")}?`
+      `"${tr("ตั้งค่าไลน์\" ของ")} ${selectedLine} ${tr("ยังมีการแก้ไขที่ยังไม่ได้กด บันทึก\\n\\nเปลี่ยนไปไลน์")} ${name} ${tr("ตอนนี้ = ค่าที่แก้ไว้หายไป\\n\\nเปลี่ยนไลน์ต่อไหม")}?`
     )) return;
     setSelectedLine(name); setTempPos(null); setFormData({ id: null, name: '', requirements: {} });
   };
@@ -1165,7 +1166,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     }}
                     title={canEdit ? tr('คลิกเพื่อแก้ไข — ลากเพื่อย้ายตำแหน่ง') : st.station_name}
                   >
-                    <span style={{ fontSize: pinIconSz, lineHeight: 1 }}>📍</span>
+                    <span style={{ fontSize: pinIconSz, lineHeight: 1 }}><Icon glyph="📍" size="1em" /></span>
                     {(stationPillsOn || isSelected) && (
                     <div style={{ ...pillStackSt, ...pillEdgeStyle(pillEdgeAlign(left, { pillW: pillMaxW, mapW: imgBox?.rw || 0 })) }}>   {/* หมุดใกล้ขอบ: ป้ายชิดขอบหมุด ไม่ตกกรอบผัง */}
                       <div style={{ ...pillSt, color: isSelected ? 'var(--green)' : '#fff' }}>
@@ -1235,7 +1236,7 @@ export default function LineSetup({ embedded = false } = {}) {
                       zIndex: isDragging ? 15 : 5, opacity: isDragging ? 0.85 : 1,
                     }}
                   >
-                    <span style={{ fontSize: subPinIconSz, lineHeight: 1 }}>⚙️</span>
+                    <span style={{ fontSize: subPinIconSz, lineHeight: 1 }}><Icon glyph="⚙️" size="1em" /></span>
                     {(pillsOn || isSelected || isConnectSource) && (
                       <div style={{ ...pillStackSt, ...pillEdgeStyle(pillEdgeAlign(left, { pillW: subPillMaxW, mapW: imgBox?.rw || 0 })) }}>
                         <div style={{ ...subPillSt, color: isConnectSource ? 'var(--amber)' : isSelected ? 'var(--green)' : '#fff' }}>
@@ -1274,7 +1275,7 @@ export default function LineSetup({ embedded = false } = {}) {
               <p style={{ color: 'var(--muted)', marginBottom: 12 }}>{tr('ยังไม่มีรูปผังไลน์')} {selectedLine}</p>
               {canEdit && (
                 <label style={uploadBtnSt}>
-                  {isUploading ? tr("อัปโหลด...") : tr("➕ อัปโหลดรูป")}
+                  {isUploading ? tr("อัปโหลด...") : <><Icon glyph="➕" size="1em" /> {tr("อัปโหลดรูป")}</>}
                   <input type="file" hidden onChange={handleUploadImage} disabled={isUploading} />
                 </label>
               )}
@@ -1401,7 +1402,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     <>
                       <button onClick={e => { e.stopPropagation(); setEditingLineId(l.id); setEditingLineName(l.name); }}
                         style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 12, padding: '0 2px', lineHeight: 1, flexShrink: 0, cursor: 'pointer' }}
-                        title={tr('เปลี่ยนชื่อ')}>✏️</button>
+                        title={tr('เปลี่ยนชื่อ')}><Icon glyph="✏️" size="1em" /></button>
                       <select
                         value={l.section || ''}
                         onClick={e => e.stopPropagation()}
@@ -1427,8 +1428,8 @@ export default function LineSetup({ embedded = false } = {}) {
                 </div>
               );
               return [
-                ...(prodRows.length ? [groupHead(`🏭 ${tr("ไลน์ผลิต")} (${nProd})`), ...prodRows.map(renderRow)] : []),
-                ...(supRows.length ? [groupHead(`🗂️ ${tr("หน่วยสนับสนุน")} (${nSup}) — ${tr("ไม่โผล่ในจอผลิต")}`), ...supRows.map(renderRow)] : []),
+                ...(prodRows.length ? [groupHead(`${tr("ไลน์ผลิต")} (${nProd})`), ...prodRows.map(renderRow)] : []),
+                ...(supRows.length ? [groupHead(`${tr("หน่วยสนับสนุน")} (${nSup}) — ${tr("ไม่โผล่ในจอผลิต")}`), ...supRows.map(renderRow)] : []),
               ];
             })()}
             {lines.length === 0 && (
@@ -1487,7 +1488,7 @@ export default function LineSetup({ embedded = false } = {}) {
                 </button>
               )}
               <label style={{ fontSize: 12, color: 'var(--blue)', cursor: 'pointer' }}>
-                {isUploading ? tr("อัปโหลด...") : tr("🔄 เปลี่ยนรูปภาพ")}
+                {isUploading ? tr("อัปโหลด...") : <><Icon glyph="🔄" size="1em" /> {tr("เปลี่ยนรูปภาพ")}</>}
                 <input type="file" hidden onChange={handleUploadImage} disabled={isUploading} />
               </label>
             </div>
@@ -1495,7 +1496,7 @@ export default function LineSetup({ embedded = false } = {}) {
           {activeTab === 'stations' && <>
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, marginBottom: 10 }}>
             <h4 style={{ margin: '0 0 10px', color: 'var(--text)', fontSize: 14, fontFamily: 'var(--font-display)' }}>
-              {formData.id ? tr("📝 แก้ไขจุดงาน") : tr("📍 เพิ่มจุดงาน")}
+              {formData.id ? <><Icon glyph="📝" size="1em" /> {tr("แก้ไขจุดงาน")}</> : <><Icon glyph="📍" size="1em" /> {tr("เพิ่มจุดงาน")}</>}
             </h4>
             {(tempPos || formData.id) ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg2)', padding: 14, borderRadius: 'var(--r-md)' }}>
@@ -1518,7 +1519,7 @@ export default function LineSetup({ embedded = false } = {}) {
                       return (
                         <div key={catKey}>
                           <div style={{ marginBottom: 4, paddingBottom: 3, borderBottom: `1px solid ${tint(catMeta.color, 'dim')}`, display: 'flex', alignItems: 'baseline', gap: 7 }}>
-                            <span style={{ fontSize: 11, fontWeight: 800, color: catMeta.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{catMeta.icon} {tr(catMeta.label)}</span>
+                            <span style={{ fontSize: 11, fontWeight: 800, color: catMeta.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}><Icon glyph={catMeta.icon} size="1em" /> {tr(catMeta.label)}</span>
                             {catMeta.desc && <span style={{ fontSize: 11, color: catMeta.color, opacity: 0.7 }}>{tr(catMeta.desc)}</span>}
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -1588,7 +1589,7 @@ export default function LineSetup({ embedded = false } = {}) {
               </div>
             ) : (
               <div style={{ textAlign: 'center', padding: '16px', border: '2px dashed var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', fontSize: 12 }}>
-                {canEdit ? <>{tr('คลิกบนรูปภาพเพื่อเพิ่มจุดงาน')}<br />{tr('หรือคลิกที่จุดเดิมเพื่อแก้ไข')}</> : tr("👁️ โหมดดูอย่างเดียว — ไม่มีสิทธิ์แก้ไข")}
+                {canEdit ? <>{tr('คลิกบนรูปภาพเพื่อเพิ่มจุดงาน')}<br />{tr('หรือคลิกที่จุดเดิมเพื่อแก้ไข')}</> : <><Icon glyph="👁️" size="1em" /> {tr("โหมดดูอย่างเดียว — ไม่มีสิทธิ์แก้ไข")}</>}
               </div>
             )}
           </div>
@@ -1642,7 +1643,7 @@ export default function LineSetup({ embedded = false } = {}) {
 
               {/* ── วางจุดเครื่องจักรบนผัง ── */}
               <h4 style={{ margin: '0 0 10px', color: 'var(--text)', fontSize: 14, fontFamily: 'var(--font-display)' }}>
-                {machineForm.id ? tr("📝 แก้ไขจุดเครื่องจักร") : tr("⚙️ เพิ่มจุดเครื่องจักร")}
+                {machineForm.id ? <><Icon glyph="📝" size="1em" /> {tr("แก้ไขจุดเครื่องจักร")}</> : <><Icon glyph="⚙️" size="1em" /> {tr("เพิ่มจุดเครื่องจักร")}</>}
               </h4>
               {(machineTempPos || machineForm.id) ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg2)', padding: 14, borderRadius: 'var(--r-md)', marginBottom: 14 }}>
@@ -1650,11 +1651,11 @@ export default function LineSetup({ embedded = false } = {}) {
                   <SearchSelect value={machineForm.machine_no || ''} placeholder={tr('-- ค้นหาเครื่องจักร (รหัส/ชื่อ) --')}
                     options={[
                       ...selectableMachines.filter(m => !m.machine_type_id).map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` - ${m.machine_name}` : ''}`, keywords: m.machine_name || '' })),
-                      ...machineTypes.flatMap(t => selectableMachines.filter(m => m.machine_type_id === t.id).map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` - ${m.machine_name}` : ''}`, group: `${t.icon || ''} ${t.label}`, keywords: m.machine_name || '' }))),
+                      ...machineTypes.flatMap(t => selectableMachines.filter(m => m.machine_type_id === t.id).map(m => ({ id: m.machine_no, label: `${m.machine_no}${m.machine_name ? ` - ${m.machine_name}` : ''}`, group: `${t.label}`, keywords: m.machine_name || '' }))),
                     ]}
                     onChange={({ id }) => setMachineForm({ ...machineForm, machine_no: id })} />
                   {drMachines.filter(m => m.is_active).length === 0 ? (
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยังไม่มีเครื่องจักรในทะเบียนของไลน์นี้ — เพิ่มได้ที่ 🏭 ฐานข้อมูลเครื่องจักร ด้านบน')}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยังไม่มีเครื่องจักรในทะเบียนของไลน์นี้ — เพิ่มได้ที่ ฐานข้อมูลเครื่องจักร ด้านบน')}</div>
                   ) : selectableMachines.length === 0 && (
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เครื่องจักรทุกเครื่องของไลน์นี้ถูกวางบนผังแล้ว — ลบจุดเดิมก่อนถ้าต้องการวางใหม่')}</div>
                   )}
@@ -1684,7 +1685,7 @@ export default function LineSetup({ embedded = false } = {}) {
                 </div>
               ) : (
                 <div style={{ textAlign: 'center', padding: '16px', border: '2px dashed var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', fontSize: 12, marginBottom: 14 }}>
-                  {canEdit ? <>{tr('คลิกบนรูปภาพเพื่อเพิ่มจุดเครื่องจักร')}<br />{tr('หรือคลิกที่จุดเดิมเพื่อแก้ไข')}</> : tr("👁️ โหมดดูอย่างเดียว — ไม่มีสิทธิ์แก้ไข")}
+                  {canEdit ? <>{tr('คลิกบนรูปภาพเพื่อเพิ่มจุดเครื่องจักร')}<br />{tr('หรือคลิกที่จุดเดิมเพื่อแก้ไข')}</> : <><Icon glyph="👁️" size="1em" /> {tr("โหมดดูอย่างเดียว — ไม่มีสิทธิ์แก้ไข")}</>}
                 </div>
               )}
               <CollapseCard id="machinePoints" storePrefix="ls" title={tr('รายการจุดเครื่องจักร')} count={machinePoints.length} defaultOpen={machinePoints.length > 0}>
@@ -1765,7 +1766,7 @@ export default function LineSetup({ embedded = false } = {}) {
               แต่ข้างในมีคุณสมบัติไลน์ (ประเภท/โหมดไหลงาน/เครื่องขนาน) ด้วย user ทักว่าสับสน (2026-08-06)
               🔴 ปุ่ม 💾 อยู่ที่หัวการ์ด — เดิมอยู่ท้ายฟอร์มที่ยาว ~500px ต้องเลื่อนหา และไม่มีอะไรบอกว่ามีของค้าง */}
           <CollapseCard id="lineSettings" storePrefix="ls" defaultOpen={false}
-            title={<>{tr('⚙️ ตั้งค่าไลน์')} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>{tr('· กำลังคน + คุณสมบัติไลน์')}</span></>}
+            title={<>{<><Icon glyph="⚙️" size="1em" /> {tr('ตั้งค่าไลน์')}</>} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>{tr('· กำลังคน + คุณสมบัติไลน์')}</span></>}
             right={canEdit && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                 {mpDirty && <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--amber)' }}>{tr('● ยังไม่บันทึก')}</span>}
@@ -1815,7 +1816,7 @@ export default function LineSetup({ embedded = false } = {}) {
                   <>
                     {tr("ไลน์แม่")} <strong style={{ color: 'var(--text)' }}>{parentLineObj.name}</strong> {tr("ตั้งกำลังคน")}
                     <strong style={{ color: 'var(--text)' }}> {tr('ของทั้งกลุ่ม')}</strong> {tr("ไว้แล้ว")}
-                    (☀️ {parentLineObj.std_day_shift || 0} · {parentLineObj.std_night_shift || 0} {tr("คน) — ระบบใช้ตัวเลขนั้นเป็นยอดกลุ่ม ตัวเลขในช่องนี้จะ")}<strong style={{ color: 'var(--text)' }}>{tr('ไม่ถูกนับซ้ำ')}</strong>
+                    (<Icon glyph="☀️" size="1em" /> {parentLineObj.std_day_shift || 0} · {parentLineObj.std_night_shift || 0} {tr("คน) — ระบบใช้ตัวเลขนั้นเป็นยอดกลุ่ม ตัวเลขในช่องนี้จะ")}<strong style={{ color: 'var(--text)' }}>{tr('ไม่ถูกนับซ้ำ')}</strong>
                     {((parseInt(stdDay) || 0) > 0 || (parseInt(stdNight) || 0) > 0) &&
                       tr(" · ถ้าอยากให้นับแยกรายไลน์จริง ต้องล้างตัวเลขที่ไลน์แม่ให้เป็น 0 แล้วกรอกทุกไลน์ย่อยแทน")}
                   </>
@@ -1847,7 +1848,7 @@ export default function LineSetup({ embedded = false } = {}) {
                 {lineHeads.rows.length ? (
                   <>
                     <div style={{ display: 'grid', gap: 4 }}>
-                      {[['day', ("🌞 " + tr("กะเช้า"))], ['night', tr("🌙 กะดึก")], ['unknown', tr("❔ ยังไม่รู้กะ")]].map(([k, label]) => (
+                      {[['day', ("" + tr("กะเช้า"))], ['night', tr("กะดึก")], ['unknown', tr("❔ ยังไม่รู้กะ")]].map(([k, label]) => (
                         lineHeads.byShift[k].length ? (
                           <div key={k} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 13 }}>
                             <span style={{ color: 'var(--muted)', minWidth: 78 }}>{label}</span>
@@ -1910,7 +1911,7 @@ export default function LineSetup({ embedded = false } = {}) {
                   🔴 ใช้ได้แค่ "คนเดียว" ⇒ เป็นทางหนี ไม่ใช่ทางหลัก — เขียนบอกให้ชัด */}
               <details style={{ marginTop: 6 }} open={!!signerHead && lineHeads.legacyInRegistry === false}>
                 <summary style={{ fontSize: 12, color: 'var(--muted)', cursor: 'pointer' }}>
-                  ✏️ {tr("ชื่อที่พิมพ์ทับ (ของเดิม · ใส่ได้คนเดียว")}){signerHead ? ` — ${signerHead}` : tr(" — ยังไม่ได้ตั้ง")}
+                  <Icon glyph="✏️" size="1em" /> {tr("ชื่อที่พิมพ์ทับ (ของเดิม · ใส่ได้คนเดียว")}){signerHead ? ` — ${signerHead}` : tr(" — ยังไม่ได้ตั้ง")}
                 </summary>
                 <div style={{ marginTop: 6 }}>
                   <PersonSelect value={signerHead} onChange={({ name }) => setSignerHead(name)} disabled={!canEdit}
@@ -2024,7 +2025,7 @@ export default function LineSetup({ embedded = false } = {}) {
               = ตั้งค่าตอนเซ็ตอัพไลน์ใหม่ไม่ได้เลย (หน้างานถามตรงๆ ว่า "ตั้งจุดเรียกเติมยังไง")
               ⇒ ยืมแผงเดิมทั้งใบ (โหลด/สูตรชุดเดียวกัน ห้ามก๊อป) + `alwaysShow` ให้โผล่แม้ยังว่าง */}
           <CollapseCard id="partLevels" storePrefix="ls" defaultOpen={false}
-            title={<>{tr('📦 จุดเรียกเติมชิ้นส่วน')} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400 }}>{tr('· min/max ต่อพาร์ท — ถึง min แล้วระบบเสนอให้เบิกจากสโตร์')}</span></>}>
+            title={<>{<><Icon glyph="📦" size="1em" /> {tr('จุดเรียกเติมชิ้นส่วน')}</>} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400 }}>{tr('· min/max ต่อพาร์ท — ถึง min แล้วระบบเสนอให้เบิกจากสโตร์')}</span></>}>
             <LinePartCallPanel lineName={selectedLine} lines={lines} role={role} fullName={fullName} alwaysShow />
           </CollapseCard>
 

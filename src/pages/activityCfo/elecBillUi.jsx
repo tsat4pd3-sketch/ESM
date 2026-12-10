@@ -213,7 +213,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
         </table>
       )}</FillBox>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · 📎 แนบรูปบิล ในฟอร์ม = เก็บรูปบิลทั้งใบไว้อ้างอิง · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}
+        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · แนบรูปบิล ในฟอร์ม = เก็บรูปบิลทั้งใบไว้อ้างอิง · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}
       </div>
       {form && data && (
         <BillForm key={form.id || `new-${form.meter_id}`} init={form.id ? form : form.meter_id ? { meter_id: form.meter_id, month: mk } : null}

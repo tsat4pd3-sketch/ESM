@@ -4,6 +4,7 @@ import {
 } from '../utils/qc7';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ══ QC 7 Tools — ชิ้นส่วนกราฟที่ใช้ซ้ำได้ (2026-09-22) ═══════════════════════════════════
    สูตรทั้งหมดอยู่ `src/utils/qc7.js` (pure + มีเทส) — ที่นี่วาดอย่างเดียว ห้ามคิดเลขเอง
    (บทเรียนเดียวกับ ParetoAbcChart ที่สูตรเคยฝังใน .jsx แล้วไม่เคยถูกเทสเลย)
@@ -28,7 +29,7 @@ export function NotEnough({ reason, hint }) {
       fontSize: 12, color: 'var(--muted)', background: 'var(--bg2-surf)', border: '1px dashed var(--border2)',
       borderRadius: 'var(--r-md)', padding: '14px 12px', textAlign: 'center', lineHeight: 1.7,
     }}>
-      📭 <b style={{ color: 'var(--text2)' }}>{tr('ยังวิเคราะห์ไม่ได้')}</b>
+      <Icon glyph="📭" size="1em" /> <b style={{ color: 'var(--text2)' }}>{tr('ยังวิเคราะห์ไม่ได้')}</b>
       <div>{reason}</div>
       {hint && <div style={{ fontSize: 11, marginTop: 3 }}>{hint}</div>}
     </div>
@@ -191,7 +192,7 @@ export function Fishbone({ records, categoryOf, textOf, labelOf, effect = 'ป�
                 background: on ? 'var(--bg3)' : 'var(--bg2)', color: 'var(--text)',
                 border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 10px',
               }}>
-              <div style={{ fontSize: 12.5, fontWeight: 800 }}>{b.icon} {tr(b.label)}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 800 }}><Icon glyph={b.icon} size="1em" /> {tr(b.label)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                 <div style={{ flex: 1, height: 8, background: 'var(--bg3)', borderRadius: 'var(--r-xs)', overflow: 'hidden' }}>
                   <div style={{ width: `${(b.count / max) * 100}%`, height: '100%', background: b.key === 'unknown' ? '#6b7280' : 'var(--accent)' }} />

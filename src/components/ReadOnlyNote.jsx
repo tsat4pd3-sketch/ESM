@@ -1,6 +1,7 @@
 import { roleLabel } from '../utils/roleMeta';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * 🔒 แถบ "ทำไมปุ่มหาย" — ใช้ทุกหน้าที่ซ่อนปุ่ม/คอลัมน์ตามสิทธิ์
  *
@@ -37,7 +38,7 @@ export default function ReadOnlyNote({ show = true, role, what, permKey, hint, c
       padding: compact ? '7px 10px' : '10px 12px', marginBottom: compact ? 10 : 14,
       fontSize: compact ? 12 : 12.5, lineHeight: 1.65, ...style,
     }}>
-      🔒 <b>{tr('โหมดดูอย่างเดียว')}{what ? ` — ${tr("บัญชีนี้ยังไม่มีสิทธิ์")}${what}` : ''}</b>
+      <Icon glyph="🔒" size="1em" /> <b>{tr('โหมดดูอย่างเดียว')}{what ? ` — ${tr("บัญชีนี้ยังไม่มีสิทธิ์")}${what}` : ''}</b>
       {!compact && <> {tr('จึงไม่เห็นปุ่ม/คอลัมน์สำหรับแก้ไข')}</>}
       {!compact && (
         <div style={{ color: 'var(--text2)', marginTop: 3 }}>

@@ -29,11 +29,11 @@ export default function PeMasterPullModal({ procs, fmea, masters, masterItems, i
 
   return (
     <Modal title={tr('เติม failure mode จาก master')} onClose={onClose} width={760}
-      footer={<><button style={ghost} onClick={onClose}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving || !chosen.length} onClick={run}>{saving ? tr("กำลังเพิ่ม…") : `➕ ${tr("เพิ่ม")} ${chosen.length} ${tr("รายการ")}`}</button></>}>
-      {!linked.length ? <WarnBar color="#f59e0b">{tr("ยังไม่มี OP ไหนผูกกระบวนการมาตรฐาน — ไปที่แท็บ Flow → ✏️ OP → เลือก \"กระบวนการมาตรฐาน\" ก่อน")}</WarnBar> : (
+      footer={<><button style={ghost} onClick={onClose}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving || !chosen.length} onClick={run}>{saving ? tr("กำลังเพิ่ม…") : `${tr("เพิ่ม")} ${chosen.length} ${tr("รายการ")}`}</button></>}>
+      {!linked.length ? <WarnBar color="#f59e0b">{tr("ยังไม่มี OP ไหนผูกกระบวนการมาตรฐาน — ไปที่แท็บ Flow → OP → เลือก \"กระบวนการมาตรฐาน\" ก่อน")}</WarnBar> : (
         <>
           <select style={{ ...inp, marginBottom: 8 }} value={procId} onChange={e => { setProcId(e.target.value); setPicked(null); }}>
-            {linked.map(p => <option key={p.id} value={p.id}>OP {p.op_no} · {p.name} → 📚 {(masters || []).find(m => m.id === p.master_process_id)?.name || '?'}</option>)}
+            {linked.map(p => <option key={p.id} value={p.id}>OP {p.op_no} · {p.name} → {(masters || []).find(m => m.id === p.master_process_id)?.name || '?'}</option>)}
           </select>
           {master && !master.confirmed_at && <WarnBar color="#f59e0b">{tr('กระบวนการมาตรฐานนี้ยังไม่ผ่านการยืนยันจาก PE (seed จากชื่อ OP) — ดึงได้ แต่ควรตรวจว่าใช่กระบวนการเดียวกันจริง')}</WarnBar>}
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 6 }}>
@@ -51,7 +51,7 @@ export default function PeMasterPullModal({ procs, fmea, masters, masterItems, i
                       <b style={{ fontSize: 12.5 }}>{r.failure_mode}</b>{r.classification && <Pill label={r.classification} color={r.classification === 'CC' ? '#ef4444' : '#f59e0b'} small />}
                       <span style={{ fontSize: 11, color: 'var(--muted)' }}>S{r.severity ?? '—'}·O{r.occurrence ?? '—'}·D{r.detection ?? '—'} · RPN {rpnOf(r) ?? '—'} · v{r.master_version}</span>
                     </div>
-                    {(r.prevention || r.detection_ctrl) && <div style={{ fontSize: 11, color: 'var(--text2)' }}>{r.prevention ? `🛡 ${r.prevention} ` : ''}{r.detection_ctrl ? `🔍 ${r.detection_ctrl}` : ''}</div>}
+                    {(r.prevention || r.detection_ctrl) && <div style={{ fontSize: 11, color: 'var(--text2)' }}>{r.prevention ? `${r.prevention} ` : ''}{r.detection_ctrl ? `${r.detection_ctrl}` : ''}</div>}
                     {r.recommended_action && <div style={{ fontSize: 11, color: 'var(--green)' }}>✔ best practice: {r.recommended_action}</div>}
                   </div>
                 </label>

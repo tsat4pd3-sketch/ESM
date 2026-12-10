@@ -9,6 +9,7 @@ import {
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ═══════════════════════════════════════════════════════════════
    🔧 บันทึกการใส่/ถอดชิม — หัวใจของโมดูล
 
@@ -287,7 +288,7 @@ export default function FixtureShimPanel({
                                  color: preview.after != null ? '#fff' : 'var(--muted)', border: 'none',
                                  borderRadius: 'var(--r-md)', padding: '9px 22px', fontSize: 13, fontWeight: 700,
                                  cursor: saving || preview.after == null ? 'not-allowed' : 'pointer' }}>
-                  {saving ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}
+                  {saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
                 </button>
               </div>
             </div>

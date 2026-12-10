@@ -5,7 +5,8 @@ import { toast } from '../components/Toast';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import { tr } from '../utils/i18n';
-import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { tint } from '../utils/statusTone';
+import Icon from '../components/Icon';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* ═══ RemoteControl (🎮 รีโมทจอ) — มือถือคุมจอ TV/โปรเจคเตอร์ที่เปิด "รับรีโมท" ═══
    คู่กับ RemoteReceiver (ฝังระดับ App บนจอ) ผ่าน Supabase Realtime — ใช้ได้ทุกหน้า
@@ -44,7 +45,7 @@ export default function RemoteControl() {
 
   const join = () => {
     const c = code.trim();
-    if (!/^\d{6}$/.test(c)) return toast.error(tr("ใส่รหัส 6 หลักที่โชว์บนจอ (ป้าย 📺 มุมล่างซ้าย)"));
+    if (!/^\d{6}$/.test(c)) return toast.error(tr("ใส่รหัส 6 หลักที่โชว์บนจอ (ป้าย มุมล่างซ้าย)"));
     localStorage.setItem('esm-remote-last-code', c);
     const ch = supabase.channel(`esm-remote-${c}`, { config: { broadcast: { self: false } } });
     ch.on('broadcast', { event: 'cmd' }, ({ payload: p }) => { if (p?.type === 'pong') setLinkOk(true); });
@@ -161,7 +162,7 @@ export default function RemoteControl() {
               {pages.map(p => (
                 <button key={p.to} onClick={() => send({ type: 'nav', to: p.to })}
                   style={{ fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text2)', cursor: 'pointer' }}>
-                  {p.icon} {tr(p.label)}
+                  <Icon glyph={p.icon} size="1em" /> {tr(p.label)}
                 </button>
               ))}
             </div>

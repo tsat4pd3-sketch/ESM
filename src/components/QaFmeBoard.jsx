@@ -31,6 +31,7 @@ import { visibleInterval } from '../utils/usePolling';
 
 import { tr } from '../utils/i18n';
 import { getWorkDate } from '../utils/workDate';
+import Icon from './Icon';
 const STAGE = {
   first:  { label: 'ชิ้นแรก',      icon: '1️⃣' },
   middle: { label: 'ระหว่างผลิต',  icon: '2️⃣' },
@@ -158,10 +159,10 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
       push(o.line_name, {
         // บล็อกแคบ (~40 นาทีบนกรอบ 24 ชม.) ใส่เลข MAT 8 หลักไม่ลง จะถูกตัดกลางเลขจนอ่านผิด
         // → โชว์ สเตจ+เวลา แล้วเลข MAT เต็มอยู่ใน tooltip/popup (หลักเดียวกับบอร์ดรอบส่งของ Store)
-        id: o.id, timeMin: tm, color, text: `${st.icon}${hhmm(tm)}`,
+        id: o.id, timeMin: tm, color, text: `${hhmm(tm)}`,
         title: `${o.line_name} · ${o.mat_no} · ${st.label}\n`
           + `${tr("เรียกตอน")} ${hhmm(tm)} · ${tr("ครบกำหนด")} ${hhmm(frameMinFromIso(o.due_at) ?? tm)}\n`
-          + (isLate ? '⚠️ เกินเวลาแล้ว' : o.status === 'acked' ? '📝 กำลังตรวจ'
+          + (isLate ? '⚠️ เกินเวลาแล้ว' : o.status === 'acked' ? 'กำลังตรวจ'
             : o.status === 'cancelled' ? 'ยกเลิก' : o.status === 'expired' ? '⌛ หมดเวลา — ข้ามกะแล้วไม่ได้ตรวจ'
             : o.status?.startsWith('done') ? 'ตรวจแล้ว' : 'รอตรวจ'),
         data: { kind: 'ob', o, isLate },
@@ -261,7 +262,7 @@ export default function QaFmeBoard({ scopedLineNames, onOpen }) {
                 ) : (
                   <>
                     <b style={{ fontSize: 13 }}>{o.line_name} · {o.mat_no}</b>
-                    <div>{(STAGE[o.stage] || STAGE.first).icon} {(STAGE[o.stage] || STAGE.first).label}
+                    <div><Icon glyph={(STAGE[o.stage] || STAGE.first).icon} size="1em" /> {(STAGE[o.stage] || STAGE.first).label}
                       {' · '}{o.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")}</div>
                     <div style={{ color: 'var(--muted)' }}>
                       {tr("เรียกตอน")} {hhmm(frameMinFromIso(o.triggered_at))} {tr('· ครบกำหนด')} {hhmm(frameMinFromIso(o.due_at))}

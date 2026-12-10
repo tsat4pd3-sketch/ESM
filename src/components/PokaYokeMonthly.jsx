@@ -24,6 +24,7 @@ import { loadDocForms } from '../utils/docForms';
 import { xlsxDocName } from '../utils/csvDoc';
 import { buildPokayokeMonthly, pokayokeMonthlyAoa, daysOfMonth, PY_RESULT_META } from '../lib/pokayokeMonthly';
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 
 const SHIFT_OPTIONS = [{ value: 'day', label: 'กะเช้า' }, { value: 'night', label: 'กะดึก' }];
 const metaOf = (s) => CHECK_DAY_META[s];
@@ -139,7 +140,7 @@ export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) 
         {rep && <span className="filter-count">{rep.rows.length} {tr('อุปกรณ์')}</span>}
         <button type="button" onClick={exportXlsx} disabled={!rep || exporting || !rep.rows.length}
           style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
-          {exporting ? tr('⏳ กำลังส่งออก…') : '📥 Excel'}
+          {exporting ? tr('⏳ กำลังส่งออก…') : <><Icon glyph="📥" size="1em" /> {'Excel'}</>}
         </button>
       </FilterBar>
 
@@ -193,7 +194,7 @@ export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) 
                         <div style={{ fontWeight: 700, color: r.device.is_active ? 'var(--text)' : 'var(--muted)' }}>
                           {r.device.code ? `${r.device.code} · ` : ''}{r.device.name}{!r.device.is_active ? ` (${tr('ปิดใช้งาน')})` : ''}
                         </div>
-                        {r.device.station && <div style={{ fontSize: 11, color: 'var(--muted)' }}>📍 {r.device.station}</div>}
+                        {r.device.station && <div style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph="📍" size="1em" /> {r.device.station}</div>}
                       </td>
                       {r.cells.map(c => {
                         const m = metaOf(c.state);

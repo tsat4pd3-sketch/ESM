@@ -19,6 +19,7 @@ import { ImportButton, ImportInfo, WrongFileNote } from '../../components/Import
 import { stamp } from '../activity5s/sections';
 import { BILL_COLS, checkBill, parseImport } from './elecBill.js';
 import { inp, lab } from './editUtil.js';
+import Icon from '../../components/Icon';
 
 export const BUCKET = 'act-cfo';
 /* path รูปบิล: bill/<ปี>/<มิเตอร์>-<YYYY-MM>-<เวลา>.<นามสกุลจากชนิดที่ได้จริง> (ไม่ทับไฟล์เดิม — แทนรูป = ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) */
@@ -106,7 +107,7 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           <button className="pg-btn" disabled={!!busy} onClick={() => fileRef.current?.click()} title={tr('ถ่าย/เลือกรูปบิลทั้งใบ — เก็บสัดส่วนเท่าบิลจริง ไม่ตัดขอบ')}>
-            📎 {tr(busy === 'photo' ? 'กำลังเตรียมรูป…' : preview ? 'เปลี่ยนรูปบิล' : 'แนบรูปบิล')}
+            <Icon glyph="📎" size="1em" /> {tr(busy === 'photo' ? 'กำลังเตรียมรูป…' : preview ? 'เปลี่ยนรูปบิล' : 'แนบรูปบิล')}
           </button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: preview ? 'minmax(0, 1fr) 240px' : '1fr', gap: 12 }}>

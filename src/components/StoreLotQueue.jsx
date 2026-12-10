@@ -10,6 +10,7 @@ import ReadOnlyNote from './ReadOnlyNote';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /**
  * 🔩 คิวสั่งผลิตจากสโตร์ — แผงบนหน้า Daily Report ของ "ไลน์ที่ต้องปั๊มพาร์ทลูก"
  *
@@ -47,7 +48,7 @@ const chip = (bg, color) => ({
 });
 
 const LOT_META = {
-  pending:   { label: '🆕 รอผลิต',    color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.35)' },
+  pending:   { label: 'รอผลิต',    color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.35)' },
   producing: { label: 'กำลังผลิต', color: '#0ea5e9', bg: 'rgba(14,165,233,0.12)', border: 'rgba(14,165,233,0.35)' },
 };
 
@@ -284,12 +285,12 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
         <div onClick={() => setOpen(o => !o)}
           style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: '#c084fc', cursor: 'pointer', userSelect: 'none' }}>
           <span style={{ fontSize: 11, color: 'var(--muted)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', display: 'inline-block' }}>▶</span>
-          🔩 {tr("คิวสั่งผลิตจากสโตร์")} ({head.parts} {tr('พาร์ท ·')} {lots.length} {tr('ล็อต ·')} {fmt(totalPcs)} {tr("ชิ้น")})
+          <Icon glyph="🔩" size="1em" /> {tr("คิวสั่งผลิตจากสโตร์")} ({head.parts} {tr('พาร์ท ·')} {lots.length} {tr('ล็อต ·')} {fmt(totalPcs)} {tr("ชิ้น")})
         </div>
         {/* ⬇ ตัวเลขหลักต้องเห็น**แม้พับ** — user 2026-09-10 "ถ้า default ยุบก็ไม่เห็นอะไรเลย"
             พับแล้วยังตอบได้ว่า "มีงานรออยู่ไหม · ติดวัตถุดิบไหม" โดยไม่ต้องกด */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginRight: 'auto' }}>
-          {head.pending   > 0 && <span style={chip(LOT_META.pending.bg,   LOT_META.pending.color)}>{tr('🆕 รอผลิต')} {head.pending}</span>}
+          {head.pending   > 0 && <span style={chip(LOT_META.pending.bg,   LOT_META.pending.color)}>{<><Icon glyph="🆕" size="1em" /> {tr('รอผลิต')}</>} {head.pending}</span>}
           {head.producing > 0 && <span style={chip(LOT_META.producing.bg, LOT_META.producing.color)}>{tr('กำลังผลิต')} {head.producing}</span>}
           {head.upLines.length > 0 && <span style={chip('rgba(14,165,233,0.14)', '#0ea5e9')} title={`${tr("ของที่ต้องใช้ บางตัวมาจากไลน์")}: ${head.upLines.join(' · ')}`}>{tr('ต่อจากไลน์อื่น')} {head.upLines.length}</span>}
           {head.noRoute.length > 0 && <span style={chip('rgba(245,158,11,0.14)', '#f59e0b')} title={`${tr("เบอร์ 2 = ผลิตภายใน แต่ยังไม่มีแถวใน")} Product Master:\n${head.noRoute.join(' · ')}\n\n${tr("ระบบจึงไม่รู้ว่าไลน์ไหนทำ → ใบสั่งผลิตของพาร์ทพวกนี้ถูกสร้างโดยไม่มีไลน์ปลายทาง (ใบกำพร้า ไม่โผล่บนจอไลน์ไหนเลย")})`}>{tr('❓ routing ยังไม่ตั้ง')} {head.noRoute.length}</span>}
@@ -333,7 +334,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
                     <span style={{ fontSize: 12.5, fontWeight: 800, fontFamily: 'monospace', color: 'var(--text)' }}>{g.mat}</span>
                     <span style={{ fontSize: 12, color: 'var(--text2)', flex: 1, minWidth: 120 }}>{g.part_name || '—'}</span>
                     <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>{fmt(g.qty)} <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>{tr('ชิ้นรวม')}</span></span>
-                    {g.pending.length > 0 && <span style={chip(LOT_META.pending.bg,   LOT_META.pending.color)}>{tr('🆕 รอผลิต')} {g.pending.length}</span>}
+                    {g.pending.length > 0 && <span style={chip(LOT_META.pending.bg,   LOT_META.pending.color)}>{<><Icon glyph="🆕" size="1em" /> {tr('รอผลิต')}</>} {g.pending.length}</span>}
                     {g.producing     > 0 && <span style={chip(LOT_META.producing.bg, LOT_META.producing.color)}>{tr('กำลังผลิต')} {g.producing}</span>}
                     {canOperate && g.pending.length > 0 && (
                       <button onClick={() => takeGroup(g)} disabled={busy === `g:${g.mat}`}
@@ -392,7 +393,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
                         const ls = LOT_META[lot.status] || LOT_META.pending;
                         return (
                           <div key={lot.id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 11, color: 'var(--muted)', minWidth: 0 }}>
-                            <span style={{ color: ls.color, fontWeight: 700 }}>{lot.status === 'pending' ? '🆕' : '🔧'}</span>
+                            <span style={{ color: ls.color, fontWeight: 700 }}>{lot.status === 'pending' ? <><Icon glyph="🆕" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>}</span>
                             <span style={{ fontWeight: 700, color: 'var(--text2)' }}>{fmt(lot.lot_qty)} {tr('ชิ้น')}</span>
                             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                               title={lot.source_prod_no || ''}>
@@ -427,7 +428,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
             </div>
             {openBlocks && (<>
             <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.6, marginBottom: 6 }}>
-              {tr("ยังไม่ได้ตั้ง")} <b>{tr('ขนาดล็อต (lot size)')}</b> {tr("ของพาร์ทเหล่านี้ ความต้องการจึงสะสมไว้เฉยๆ ไม่กลายเป็นใบสั่ง — ตั้งค่าที่")} <b>Product Master → 🎴 Kanban Std</b> {tr("แล้วใบสั่งจะออกเองรอบถัดไป")}
+              {tr("ยังไม่ได้ตั้ง")} <b>{tr('ขนาดล็อต (lot size)')}</b> {tr("ของพาร์ทเหล่านี้ ความต้องการจึงสะสมไว้เฉยๆ ไม่กลายเป็นใบสั่ง — ตั้งค่าที่")} <b>Product Master → <Icon glyph="🎴" size="1em" /> Kanban Std</b> {tr("แล้วใบสั่งจะออกเองรอบถัดไป")}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               {blocks.slice(0, 8).map(b => (
@@ -440,7 +441,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
                     : b.suggested_lot > 0 && <span style={{ color: 'var(--muted)' }}>{tr('· เสนอล็อตละ')} {fmt(b.suggested_lot)}</span>}
                 </div>
               ))}
-              {blocks.length > 8 && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('… อีก')} {blocks.length - 8} {tr('พาร์ท (ดูทั้งหมดที่ 🔗 สายธารความต้องการ)')}</div>}
+              {blocks.length > 8 && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('… อีก')} {blocks.length - 8} {tr('พาร์ท (ดูทั้งหมดที่ สายธารความต้องการ)')}</div>}
             </div>
             </>)}
           </div>
@@ -450,7 +451,7 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
         {lots.length > 0 && (
           <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)' }}
             title={tr("การปิดล็อตเขียนสต็อกจริง และหน้า Daily Report ก็เขียนสต็อกอยู่แล้วตอนสแกนปิดใบ\nกดทั้งสองที่สำหรับของก้อนเดียวกัน = สต็อกโผล่ซ้ำสองที่คนละชื่อ")}>
-            ℹ️ {tr("ที่นี่กด")} <b>{tr('รับงาน')}</b> {tr('ได้อย่างเดียว ·')} <b>{tr('ปิดล็อต')}</b> {tr('ทำที่')}{' '}
+            <Icon glyph="ℹ️" size="1em" /> {tr("ที่นี่กด")} <b>{tr('รับงาน')}</b> {tr('ได้อย่างเดียว ·')} <b>{tr('ปิดล็อต')}</b> {tr('ทำที่')}{' '}
             <Link to="/heijunka" style={{ color: '#c084fc', fontWeight: 700 }}>{tr('บอร์ดสโตร์ (Heijunka)')}</Link> {tr("ที่เดียว")}
           </div>
         )}

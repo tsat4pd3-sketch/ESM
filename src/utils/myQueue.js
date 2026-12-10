@@ -371,7 +371,7 @@ export function buildQueue(src = {}, me = {}, now = new Date()) {
     /* 🔴 ใช้ `signWaitsOnMe()` ตัวเดียวกับตัวกรอง `?sign=` ในหน้า MO — ห้ามเขียนเงื่อนไขซ้ำที่นี่
        (27/11: ป้ายกับลิสต์ที่ป้ายพาไปเคยใช้คนละกฎ ⇒ ป้ายบอก 4 กดเข้าไปเจอ 14) */
     if (signWaitsOnMe(o, me, src.prOf ? src.prOf(o) : null)) {
-      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: tr('✍️ รอคุณเซ็น') });
+      mine.push({ ...moItem(o, w, TIER.MINE), sign: true, tag: tr('รอคุณเซ็น') });
       /* สะสมไว้ทำ "ป้ายคาไว้" บรรทัดเดียวต่อขั้น (คำสั่ง user 22/10) — ดู signRollup ข้างล่าง */
       const sk = w.meta.stage || `step${w.step}`;
       const cur = signByStage.get(sk) || { stage: sk, meta: w.meta, count: 0, oldest: null };
@@ -737,9 +737,9 @@ export const EMPTY_TEXT = {
 };
 
 export const TIER_TITLE = {
-  [TIER.MINE]: '🙋 รอคุณโดยตรง',
-  [TIER.UNIT]: '🏭 คิวของหน่วยงานคุณ',
-  [TIER.FLOOR]: '🗂 ค้างทั้งโรงงาน (ยังไม่มีเจ้าภาพ)',
+  [TIER.MINE]: 'รอคุณโดยตรง',
+  [TIER.UNIT]: 'คิวของหน่วยงานคุณ',
+  [TIER.FLOOR]: 'ค้างทั้งโรงงาน (ยังไม่มีเจ้าภาพ)',
 };
 
 /** ชื่อคนแบบย่อสำหรับป้ายกำกับ — ใช้ตัวเทียบชุดเดียวกับทั้งระบบ */

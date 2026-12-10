@@ -8,6 +8,7 @@ import {
 } from '../utils/monitorBoards';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ══ 📗 MonitorImport — ยกไฟล์ Excel ของทีมวางแผนเข้าเป็นบอร์ด (2026-10-01) ═══════════════
    🔴 กติกาเดียวกับจอนำเข้าตัวอื่นในระบบ (MonitoringUpload 23/09 วางมาตรฐานไว้แล้ว):
    1. **ดูก่อนเขียนเสมอ** — เลือกไฟล์แล้วขึ้นสรุปว่าจะสร้าง/อัพเดทอะไรกี่แถว ต้องกดยืนยันอีกที
@@ -213,7 +214,7 @@ export function BoardPlanPreview({ made = [], skipped = [] }) {
           <b>{tr('ชีทที่ไม่ได้ยกเป็นบอร์ด')} {skipped.length} {tr('ชีท')}</b>
           {skipped.map((s) => (
             <div key={s.name} style={{ color: s.intentional ? 'var(--muted)' : '#f87171' }}>
-              {s.intentional ? '⏭' : '🔴'} <b>{s.name}</b> — {s.why}
+              {s.intentional ? <><Icon glyph="⏭" size="1em" /></> : '🔴'} <b>{s.name}</b> — {s.why}
             </div>
           ))}
           {skipped.some((s) => !s.intentional) ? (
@@ -225,7 +226,7 @@ export function BoardPlanPreview({ made = [], skipped = [] }) {
       ) : null}
 
       <div style={{ fontSize: FS - 0.5, color: 'var(--muted)', lineHeight: 1.8, background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
-        ℹ️ {tr("ช่อง")} <b>{tr('UNBOUND / BALANCE / ค้างที่ร้านชุบ')}</b> {tr("เก็บเฉพาะ “ยอดยกมา” ของคอลัมน์แรก — ช่องที่เหลือระบบคำนวณใหม่ทุกครั้งด้วยสูตรเดียวกับในไฟล์ จึงไม่มีทางขัดกันเอง · ส่วนนี้")} <b>{tr('ไม่แตะทะเบียนสินค้า คัมบัง หรือออเดอร์ลูกค้า')}</b> — {tr("ยกผิดก็ลบบอร์ดทิ้งได้")}
+        <Icon glyph="ℹ️" size="1em" /> {tr("ช่อง")} <b>{tr('UNBOUND / BALANCE / ค้างที่ร้านชุบ')}</b> {tr("เก็บเฉพาะ “ยอดยกมา” ของคอลัมน์แรก — ช่องที่เหลือระบบคำนวณใหม่ทุกครั้งด้วยสูตรเดียวกับในไฟล์ จึงไม่มีทางขัดกันเอง · ส่วนนี้")} <b>{tr('ไม่แตะทะเบียนสินค้า คัมบัง หรือออเดอร์ลูกค้า')}</b> — {tr("ยกผิดก็ลบบอร์ดทิ้งได้")}
       </div>
     </div>
   );

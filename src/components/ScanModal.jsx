@@ -20,6 +20,7 @@ import { parseQrPayload } from '../utils/qrCode';
 import useIsMobile from '../utils/useIsMobile';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const hasNativeDetector = () => typeof window !== 'undefined' && 'BarcodeDetector' in window;
 
 export default function ScanModal({
@@ -225,7 +226,7 @@ export default function ScanModal({
             {isMobile && !kbd && (
               <button type="button" className="tbtn" onClick={() => { inputRef.current?.blur(); setKbd(true); setTimeout(() => inputRef.current?.focus(), 30); }}
                 style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', flexShrink: 0 }}>
-                {tr('⌨️ พิมพ์เอง')}
+                {<><Icon glyph="⌨️" size="1em" /> {tr('พิมพ์เอง')}</>}
               </button>
             )}
             <button onClick={submitTyped} className="tbtn"

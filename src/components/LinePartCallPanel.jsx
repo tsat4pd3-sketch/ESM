@@ -51,6 +51,7 @@ import { fetchAllRows } from '../utils/fetchAllRows';   // 🏭 ของที�
 import { askConfirm } from '../utils/askConfirm';
 import { STORE_NEG_NOTE } from '../utils/stockReceipt';   // 19/11 ข้อความ "STORE ติดลบ" ชุดเดียวกับฝั่งสโตร์
 import { fmtDateTime } from '../utils/dateFormat';
+import Icon from './Icon';
 
 /* 🙈 05/11 (คำสั่ง user "งงกับตั้งจุดเรียกเติม … เอาออกก่อน user งง") — ซ่อนทางเบิกแบบ MIN/MAX หน้าไลน์ทั้งชุด
    (ปุ่ม ⚙️ · โมดัล · ส่วน "ถึงจุดเรียกเติม" · "ยังไม่ตั้งจุดเรียกเติม" · "ยอดคลังต่ำกว่าขั้นต่ำ ต้องผลิตเติม")
@@ -109,7 +110,7 @@ function useBomChildOptions(famNames, enabled = true) {
       // 🌳 19/11: ไลน์นี้ใช้แค่ "ลูกตรง" ของสินค้าที่ผลิต — หลานถูกใช้ที่ไลน์ของลูก (กติกา SAP · bomTree.directSheetRows)
       setRows(directSheetRows(boms || [], prods).filter(b => b.mat_no && !seen.has(b.mat_no) && seen.add(b.mat_no))
         .map(b => ({ mat_no: b.mat_no, name: b.part_name, p_no: b.part_no,
-                     sub: [b.part_no, b.part_name].filter(Boolean).join(' · '), group: '🧩 พาร์ทลูก BOM ของไลน์นี้' })));
+                     sub: [b.part_no, b.part_name].filter(Boolean).join(' · '), group: 'พาร์ทลูก BOM ของไลน์นี้' })));
     })();
     return () => { alive = false; };
   }, [famKey, enabled]);
@@ -397,7 +398,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
         `📊 ${tr("ในไลน์เหลือ")} ${fmtQty(s.have)} / ${tr("จุดเรียกเติม")} ${fmtQty(s.min)}`,
       ],
     });
-    toast.success(`📦 ${tr("แจ้งสโตร์แล้ว")} — ${s.mat_no} ${qty.toLocaleString()} ${tr("ชิ้น")}`);
+    toast.success(`${tr("แจ้งสโตร์แล้ว")} — ${s.mat_no} ${qty.toLocaleString()} ${tr("ชิ้น")}`);
     load();
   };
 
@@ -417,7 +418,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
     const text = syncSummaryText(r);
     if (r.error || r.writeErrors?.length) toast.error(`${what} — ${text}`);
     else if (r.inserted || r.raised) {
-      toast.success(`📦 ${what} — ${text}`);
+      toast.success(`${what} — ${text}`);
       notifyEvent({ event: 'wip_request_placed', type: 'info', ref_table: 'wip_replenish_requests', line_name: lineName, actor: fullName,
         lines: [`🏭 ${tr("ไลน์")}: ${lineName}`, `🔁 ${what}`, ...r.rows.filter(x => x.action === 'insert' || x.action === 'raise').slice(0, 5).map(x => `🔩 ${x.mat_no} × ${fmtQty(x.qty)}`)] });
     } else toast.info(`${what} — ${text}`);
@@ -464,7 +465,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
     if (!adhocKnown && !await askConfirm(`"${mat}" ${tr("ไม่อยู่ในทะเบียนสินค้า/BOM ของไลน์นี้\\n\\nยืนยันว่าจะขอเบิกพาร์ทนี้")}?`)) return;
     setBusy(`adhoc:${mat}`);
     /* 🔁 05/11 — หลักการเดียวกับเปิดใบผลิต: รวมกับความต้องการที่มีอยู่ เทียบยอดหน้าไลน์ ปัดเต็มกล่อง */
-    const r = await confirmAndSyncLineDemand({ lineName, role, focus: [mat], title: `➕ ${tr("ขอเบิก")} ${mat}${adhocName ? ` · ${adhocName}` : ''} ${tr("เพิ่ม")} ${qty.toLocaleString()}:`,
+    const r = await confirmAndSyncLineDemand({ lineName, role, focus: [mat], title: `${tr("ขอเบิก")} ${mat}${adhocName ? ` · ${adhocName}` : ''} ${tr("เพิ่ม")} ${qty.toLocaleString()}:`,
       extra: [{ mat_no: mat, part_name: adhocName || null, need: qty }] });
     setBusy(null);
     reportSync(r, `${tr("ขอเพิ่ม")} ${mat} × ${qty.toLocaleString()}`);
@@ -505,7 +506,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
       line_name: lineName, actor: fullName,
       lines: [`🏭 ${tr("ไลน์")}: ${lineName}`, `🔩 ${r.mat_no} · ${tr("ขอเบิก")} ${fmtQty(r.request_qty)} ${tr("ชิ้น")}`, '↩ ปลดจากที่พักไว้'],
     });
-    toast.success(tr("📦 แจ้งสโตร์แล้ว"));
+    toast.success(tr("แจ้งสโตร์แล้ว"));
     load();
   };
 
@@ -574,8 +575,8 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
         ? ` · ${tr("ยอดเข้าไลน์")} +${fmtQty(issued)} ${tr("ตั้งแต่สโตร์เตรียมของแล้ว")}${short > 0 ? ` (${tr("ส่วนที่ไม่ได้รับ")} ${fmtQty(short)} ${tr("ย้ายไปคลังพัก รอผลิต+สโตร์เคลียร์")})` : ''}`
         : tr(" · ⚠ ใบนี้ยังไม่ถูกตัดสต็อก — ยอดในไลน์ไม่เปลี่ยน แจ้งสโตร์")));
     // ใบเก่า (ก่อน 19/11) = "ไม่หัก STORE" · ใบใหม่ = หักเต็มแล้วติดลบ (STORE_NEG_NOTE)
-    if (r.stock_txn_note && /ไม่หัก STORE/.test(r.stock_txn_note)) toast.info(tr("ℹ️ ฝั่งสโตร์ยังไม่ถูกหักยอด เพราะ STORE ไม่มียอดตั้งต้นของพาร์ทนี้ — สโตร์ต้องลงรับเข้า STORE ก่อน"));
-    else if (r.stock_txn_note && r.stock_txn_note.includes(STORE_NEG_NOTE)) toast.info(`ℹ️ ${STORE_NEG_NOTE}`);
+    if (r.stock_txn_note && /ไม่หัก STORE/.test(r.stock_txn_note)) toast.info(tr("ฝั่งสโตร์ยังไม่ถูกหักยอด เพราะ STORE ไม่มียอดตั้งต้นของพาร์ทนี้ — สโตร์ต้องลงรับเข้า STORE ก่อน"));
+    else if (r.stock_txn_note && r.stock_txn_note.includes(STORE_NEG_NOTE)) toast.info(`${STORE_NEG_NOTE}`);
     load();
   };
 
@@ -616,7 +617,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
 
   const syncNow = async () => {
     setBusy('order-sync');
-    const r = await confirmAndSyncLineDemand({ lineName, role, title: `🔁 ${lineName} — ${tr("ความต้องการจากใบผลิตที่เปิดอยู่")}:` });
+    const r = await confirmAndSyncLineDemand({ lineName, role, title: `${lineName} — ${tr("ความต้องการจากใบผลิตที่เปิดอยู่")}:` });
     setBusy(null);
     reportSync(r, 'คำนวณจากใบผลิตที่เปิดอยู่');
   };
@@ -639,7 +640,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
         )}
         {(canDecide || canReceive || canSetLv) && (
           <button disabled={!!busy} onClick={syncNow} style={{ marginLeft: 'auto', ...btn('var(--bg2)', 'var(--blue)', 'var(--blue)') }}>
-            {busy === 'order-sync' ? '…' : tr('🔁 คำนวณ + แจ้งสโตร์')}
+            {busy === 'order-sync' ? '…' : <><Icon glyph="🔁" size="1em" /> {tr('คำนวณ + แจ้งสโตร์')}</>}
           </button>
         )}
       </div>
@@ -648,7 +649,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
       {plan?.noBom?.length > 0 && (
         <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--red)', lineHeight: 1.7 }}>
           ⚠ <b>{tr('ใบผลิต')} {plan.noBom.length} {tr('ตัวไม่มีลูกใน BOM — แตกไม่ได้ ระบบจึงไม่รู้ว่าต้องเบิกอะไร:')}</b>{' '}
-          {plan.noBom.slice(0, 5).map(x => `${x.mat_no} × ${fmtQty(x.qty)}`).join(' · ')} — {tr("แจ้ง PE ตั้ง BOM (/products) หรือกด ➕ ขอเบิกเอง")}
+          {plan.noBom.slice(0, 5).map(x => `${x.mat_no} × ${fmtQty(x.qty)}`).join(' · ')} — {tr("แจ้ง PE ตั้ง BOM (/products) หรือกด ขอเบิกเอง")}
         </div>
       )}
       {/* 🔩 08/11 — ใบขั้น OP ที่ยังไม่ผูกว่ากินอะไร (แม่มีลูกหลายตัว ระบบไม่เดา) ต้องบอก */}
@@ -656,7 +657,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
         <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--red)', lineHeight: 1.7 }}>
           ⚠ <b>{tr('ใบขั้น OP')} {plan.opUnset.length} {tr('ตัวยังไม่ได้ผูกว่ากินอะไร — ระบบไม่เดา จึงไม่ได้ขอของให้:')}</b>{' '}
           {plan.opUnset.slice(0, 5).map(x => `${x.mat_no}${x.parent ? ` (${tr("แม่")} ${x.parent} ${tr("ลูก")} ${x.parentKids} ${tr("ตัว")})` : ''} × ${fmtQty(x.qty)}`).join(' · ')}
-          {' '}— {tr("ตั้งที่ /products แท็บ BOM ใบของแม่ → แผง 🔩 ขั้น OP (PE / supervisor ขึ้นไป")})
+          {' '}— {tr("ตั้งที่ /products แท็บ BOM ใบของแม่ → แผง ขั้น OP (PE / supervisor ขึ้นไป")})
         </div>
       )}
       {plan && !plan.error && plan.orders > 0 && !planRows.length && !plan.noBom?.length && !plan.opUnset?.length && (
@@ -664,7 +665,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
       )}
       {planSend.length > 0 && (
         <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.7 }}>
-          {tr("ครบกล่องแล้วแต่ยังไม่ได้แจ้ง (ใบผลิตเปิดก่อนมีระบบนี้ หรือเพิ่งเพิ่มยอด) — กด 🔁 เพื่อแจ้งสโตร์")}:{' '}
+          {tr("ครบกล่องแล้วแต่ยังไม่ได้แจ้ง (ใบผลิตเปิดก่อนมีระบบนี้ หรือเพิ่งเพิ่มยอด) — กด เพื่อแจ้งสโตร์")}:{' '}
           {planSend.slice(0, 6).map(x => `${x.mat_no} × ${fmtQty(x.qty)}${x.coil ? ' kg' : ''}`).join(' · ')}{planSend.length > 6 ? ` · +${planSend.length - 6}` : ''}
         </div>
       )}
@@ -676,7 +677,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
       )}
       {planNoPkg.length > 0 && (
         <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--red)', lineHeight: 1.7 }}>
-          📦 <b>{tr('ยังไม่ตั้ง packing std')} {planNoPkg.length} {tr('พาร์ท — ระบบไม่แจ้งสโตร์ให้')}</b> {tr('(ตั้งขนาดกล่องที่ทะเบียนพาร์ท หรือกด ➕ ขอเบิกเอง):')}{' '}
+          <Icon glyph="📦" size="1em" /> <b>{tr('ยังไม่ตั้ง packing std')} {planNoPkg.length} {tr('พาร์ท — ระบบไม่แจ้งสโตร์ให้')}</b> {tr('(ตั้งขนาดกล่องที่ทะเบียนพาร์ท หรือกด ขอเบิกเอง):')}{' '}
           {planNoPkg.slice(0, 6).map(x => `${x.mat_no} ${tr("ขาด")} ${fmtQty(x.short)}`).join(' · ')}{planNoPkg.length > 6 ? ` · +${planNoPkg.length - 6}` : ''}
         </div>
       )}
@@ -689,12 +690,12 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
     <div style={{ marginBottom: 12 }}>
       {!adhocOpen ? (
         <button onClick={() => setAdhocOpen(true)} style={btn('rgba(34,197,94,0.1)', '#22c55e', 'rgba(34,197,94,0.35)')}>
-          {tr('➕ ขอเบิกพาร์ทนี้เลย')}
+          {<><Icon glyph="➕" size="1em" /> {tr('ขอเบิกพาร์ทนี้เลย')}</>}
         </button>
       ) : (
         <div style={{ background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--green)', marginBottom: 6 }}>
-            ➕ {tr("ขอเบิกพาร์ทนี้เลย")} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>· {tr("เลือกพาร์ทที่ไลน์นี้ผลิต = ใส่ยอดที่จะผลิต ระบบแตก BOM เป็นชิ้นส่วนที่ต้องเบิกให้")}</span>
+            <Icon glyph="➕" size="1em" /> {tr("ขอเบิกพาร์ทนี้เลย")} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>· {tr("เลือกพาร์ทที่ไลน์นี้ผลิต = ใส่ยอดที่จะผลิต ระบบแตก BOM เป็นชิ้นส่วนที่ต้องเบิกให้")}</span>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {/* ช่องรับรหัสพาร์ทต้องเป็น picker กลาง ห้าม input เปล่า (UI-CONVENTIONS §5.1.2) */}
@@ -796,7 +797,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
             ))}
             {stuckUp.length > 8 && <span style={{ fontSize: 11, color: 'var(--muted)', alignSelf: 'center' }}>{tr('+ อีก')} {stuckUp.length - 8}</span>}
           </div>
-          <div style={{ marginTop: 5, color: 'var(--muted)' }}>{tr('ย้ายลงไลน์ย่อยที่')} <b>{tr('Line Stock → แท็บ Stock → 🔀 ย้ายเข้าไลน์ลูก')}</b></div>
+          <div style={{ marginTop: 5, color: 'var(--muted)' }}>{tr('ย้ายลงไลน์ย่อยที่')} <b>{tr('Line Stock → แท็บ Stock → ย้ายเข้าไลน์ลูก')}</b></div>
         </div>
       )}
 
@@ -841,7 +842,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
           )}
           {split.produceNoStd.length > 0 && (
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-              ⚪ {tr("ไลน์นี้ผลิตอีก")} {split.produceNoStd.length} {tr("พาร์ทที่ยังไม่ตั้งขั้นต่ำในแท็บ 🎴 คำนวณ Kanban — ระบบไม่เฝ้าพาร์ทพวกนี้")}
+              ⚪ {tr("ไลน์นี้ผลิตอีก")} {split.produceNoStd.length} {tr("พาร์ทที่ยังไม่ตั้งขั้นต่ำในแท็บ คำนวณ Kanban — ระบบไม่เฝ้าพาร์ทพวกนี้")}
               ({split.produceNoStd.slice(0, 6).map(s => s.mat_no).join(' · ')}{split.produceNoStd.length > 6 ? ' …' : ''})
             </div>
           )}
@@ -905,7 +906,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
                 background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderLeft: `3px solid ${meta.color}`, borderRadius: 'var(--r-md)' }}>
                 <MatLabel mat={r.mat_no} name={r.part_name} size={12.5} />
                 <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                  {r.source === 'store_forecast' ? `🏬 ${tr("สโตร์ส่งตามแผนผลิต")} ${fmtQty(r.request_qty)} ${qtyUnit(r.uom)} · ${tr("เปิด")} ${hhmm(r.requested_at)}` : `${tr("ขอ")} ${fmtQty(r.request_qty)} ${qtyUnit(r.uom)} · ${tr("แจ้ง")} ${hhmm(r.requested_at)}${r.source === 'line_adhoc' ? tr(' · ➕ ขอเอง') : ''}`}
+                  {r.source === 'store_forecast' ? `${tr("สโตร์ส่งตามแผนผลิต")} ${fmtQty(r.request_qty)} ${qtyUnit(r.uom)} · ${tr("เปิด")} ${hhmm(r.requested_at)}` : `${tr("ขอ")} ${fmtQty(r.request_qty)} ${qtyUnit(r.uom)} · ${tr("แจ้ง")} ${hhmm(r.requested_at)}${r.source === 'line_adhoc' ? tr(' · ขอเอง') : ''}`}
                 </span>
                 <span style={{ fontSize: 11.5, fontWeight: 800, color: meta.color }}>{tr(meta.label)}</span>
                 {wait != null && (
@@ -922,7 +923,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
                   <span title={r.delivered_override_reason || ''} style={{ fontSize: 11, fontWeight: 700, color: DELIVER_GATES[r.delivered_gate].color }}>
                     {/* 🔴 ป้ายนี้คือ "ตอนส่งผ่านด่านทางไหน" (ประวัติ) ไม่ใช่สถานะทะเบียนวันนี้ —
                         ไลน์ที่เพิ่งตั้งจุดส่งทีหลัง ใบเก่ายังขึ้น "ยังไม่ตั้งจุดส่ง" ตลอดไป ต้องเขียนให้ชัด */}
-                    {DELIVER_GATES[r.delivered_gate].icon} {r.delivered_gate === 'scanned' ? (r.delivered_point_name || tr(DELIVER_GATES.scanned.label)) : `${tr(DELIVER_GATES[r.delivered_gate].label)} ${tr("ตอนส่ง")}`}
+                    <Icon glyph={DELIVER_GATES[r.delivered_gate].icon} size="1em" /> {r.delivered_gate === 'scanned' ? (r.delivered_point_name || tr(DELIVER_GATES.scanned.label)) : `${tr(DELIVER_GATES[r.delivered_gate].label)} ${tr("ตอนส่ง")}`}
                   </span>
                 )}
                 {/* 📭 05/11 — ส่งแล้วยังไม่กดรับ ต้องเห็นว่าค้างมานานแค่ไหน (`unreceivedAge` · replenishGate.js) */}
@@ -944,7 +945,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
       {/* ── worklist: ไลน์ยังไม่ตั้ง "จุดส่งงาน" — สโตร์ส่งได้ แต่ระบบตรวจไม่ได้ว่าวางถูกจุดไหม (เฟส 4 · ไม่รู้ = ห้ามบล็อก แต่ห้ามเงียบ) ── */}
       {!hasDeliveryPoint && (
         <div style={{ marginTop: 10, fontSize: 11, color: 'var(--amber)' }}>
-          {tr("ไลน์นี้ยังไม่ตั้งจุดส่งงาน — สโตร์ยิง QR ยืนยันจุดวางของไม่ได้ · ตั้งที่")} <b>{tr('ตั้งค่าผังไลน์ → 🎯 จุดส่งงาน')}</b> {tr("แล้วพิมพ์ป้ายที่ 🏷️ พิมพ์ป้าย")} QR
+          {tr("ไลน์นี้ยังไม่ตั้งจุดส่งงาน — สโตร์ยิง QR ยืนยันจุดวางของไม่ได้ · ตั้งที่")} <b>{tr('ตั้งค่าผังไลน์ → จุดส่งงาน')}</b> {tr("แล้วพิมพ์ป้ายที่ พิมพ์ป้าย")} QR
         </div>
       )}
 
@@ -1069,7 +1070,7 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>
             {tr("เหลือถึง")} <b>min</b> {tr('เมื่อไหร่ ระบบจะเสนอให้เบิก ·')} <b>max</b> {tr("ใช้คำนวณว่าเบิกเท่าไหร่ (เติมให้เต็ม")})
             <br />{tr("ไม่กรอก")} min = <b>{tr('ไม่เฝ้าพาร์ทนั้น')}</b> {tr("ระบบจะไม่เตือนเลย — คนที่ยืนหน้าไลน์เป็นคนรู้ว่าควรตั้งเท่าไหร่")}
-            <br />{tr('🏭 พาร์ทที่')} <b>{tr('ไลน์นี้ผลิตเอง')}</b> {tr('เทียบกับ')}<b>{tr('ยอดคลัง')}</b> ({tr("เบอร์ 1 = FG WAREHOUSE · เบอร์ 2 = STORE ตามกฎรับเข้า) แล้วเตือนให้")}<b>{tr('ผลิตเติม')}</b> — {tr("ไม่ใช่เบิก · ขั้นต่ำ/สูงสุดของพาร์ทพวกนี้")} <b>{tr('แก้ที่ /planner-sales แท็บ 🎴 คำนวณ Kanban')}</b> {tr("ที่เดียว (ที่นี่อ่านอย่างเดียว")})
+            <br />{<><Icon glyph="🏭" size="1em" /> {tr('พาร์ทที่')}</>} <b>{tr('ไลน์นี้ผลิตเอง')}</b> {tr('เทียบกับ')}<b>{tr('ยอดคลัง')}</b> ({tr("เบอร์ 1 = FG WAREHOUSE · เบอร์ 2 = STORE ตามกฎรับเข้า) แล้วเตือนให้")}<b>{tr('ผลิตเติม')}</b> — {tr("ไม่ใช่เบิก · ขั้นต่ำ/สูงสุดของพาร์ทพวกนี้")} <b>{tr('แก้ที่ /planner-sales แท็บ คำนวณ Kanban')}</b> {tr("ที่เดียว (ที่นี่อ่านอย่างเดียว")})
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {/* ⚠️ input ใน flex row ต้องกำหนด width เอง — index.css ตั้ง input{width:100%} จะดันปุ่มแตกแถว */}
@@ -1103,7 +1104,7 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
                     </td>
                     <td style={{ textAlign: 'right', color: 'var(--muted)', paddingRight: 10 }}>
                       {r.have == null ? <span title={tr('ไม่มีแถวสต็อก — ยังเช็คไม่ได้ ไม่ใช่ของหมด')}>—</span> : fmtQty(r.have)}
-                      <div style={{ fontSize: 11, color: r.loc ? '#38bdf8' : 'var(--muted)' }}>{r.loc ? `🏭 ${r.loc}` : tr("หน้าไลน์")}</div>
+                      <div style={{ fontSize: 11, color: r.loc ? '#38bdf8' : 'var(--muted)' }}>{r.loc ? `${r.loc}` : tr("หน้าไลน์")}</div>
                     </td>
                     {r.std ? (
                       <td colSpan={3} style={{ padding: '3px 4px 3px 0', fontSize: 11.5, color: 'var(--text2)' }}>

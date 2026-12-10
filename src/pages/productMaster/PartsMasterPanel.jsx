@@ -26,6 +26,7 @@ import { tr } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สีสถานะชุดเดียวทั้งระบบ (ห้ามตั้ง hex เอง)
 import { askConfirm } from '../../utils/askConfirm';
 import { btnPrimary, btnSecondary, inputSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ═══════════════════════════════════════════════════════════════
    MATERIAL MASTER PANEL — ฐานข้อมูลกลางของพาร์ทย่อย
@@ -293,7 +294,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
             <tbody>
               {filtered.length === 0 && (
                 <tr><td colSpan={canEdit ? 13 : 12} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-                  {parts.length === 0 ? tr("ยังไม่มีข้อมูล — กด ➕ เพิ่มพาร์ท เพื่อเริ่มต้น") : tr("ไม่พบรายการที่ตรงเงื่อนไข")}
+                  {parts.length === 0 ? tr("ยังไม่มีข้อมูล — กด เพิ่มพาร์ท เพื่อเริ่มต้น") : tr("ไม่พบรายการที่ตรงเงื่อนไข")}
                 </td></tr>
               )}
               {filtered.map(p => (
@@ -317,7 +318,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
                       if (e.supersededByMat) return (
                         <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 2, fontWeight: 700 }}
                           title={`${tr("ทำ EC ที่แท็บ")} Production${e.supersededAt ? ` · ${tr("มีผล")} ${e.supersededAt}` : ''}`}>
-                          🔄 {tr("ถูกแทนโดย")} <span style={{ fontFamily: 'monospace' }}>{e.supersededByMat}</span>
+                          <Icon glyph="🔄" size="1em" /> {tr("ถูกแทนโดย")} <span style={{ fontFamily: 'monospace' }}>{e.supersededByMat}</span>
                           {e.supersededAt && ` · ${e.supersededAt}`}
                           {e.latestMat && e.latestMat !== e.supersededByMat &&
                             <> {tr('· ล่าสุด')} <span style={{ fontFamily: 'monospace' }}>{e.latestMat}</span></>}
@@ -348,10 +349,10 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
                   {canEdit && (
                     <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <button className="tbtn" onClick={() => openEdit(p)} style={{ ...btnSecondary, padding: '4px 10px', fontSize: 12 }}>✏️</button>
+                        <button className="tbtn" onClick={() => openEdit(p)} style={{ ...btnSecondary, padding: '4px 10px', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
                         <button onClick={() => toggleActive(p)} title={p.is_active ? tr('ปิดใช้งาน') : tr('เปิดใช้งาน')}
                           style={{ ...btnSecondary, padding: '4px 10px', fontSize: 12, color: p.is_active ? 'var(--red)' : 'var(--green)' }}>
-                          {p.is_active ? '🚫' : '✅'}
+                          {p.is_active ? <><Icon glyph="🚫" size="1em" /></> : '✅'}
                         </button>
                       </div>
                     </td>
@@ -372,7 +373,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(560px,100%)', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 16 }}>
-              {editPart ? tr("✏️ แก้ไขพาร์ท") : tr("➕ เพิ่มพาร์ทใหม่")}
+              {editPart ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขพาร์ท")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่มพาร์ทใหม่")}</>}
             </div>
 
             {/* prefix hint */}
@@ -397,7 +398,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
                   {form.mat_no.trim() && !isSapMat(form.mat_no) && (
                     <div style={{ fontSize: 11, color: 'var(--accent2)', marginTop: 4 }}>
                       ⚠ {tr("ไม่ใช่รูปแบบเลข MAT SAP (ตัวเลขล้วน 8 หลัก) — บันทึกได้ แต่ระบบจะไม่ติดป้ายประเภทวัสดุให้")}
-                      {' '}· {tr("ถ้าเป็นขั้นตอนการผลิต ให้ไปติ๊ก 🔩 รายการขั้นตอน ที่ฟอร์มสินค้า ไม่ใช่เพิ่มในทะเบียนนี้")}
+                      {' '}· {tr("ถ้าเป็นขั้นตอนการผลิต ให้ไปติ๊ก รายการขั้นตอน ที่ฟอร์มสินค้า ไม่ใช่เพิ่มในทะเบียนนี้")}
                     </div>
                   )}
                 </div>
