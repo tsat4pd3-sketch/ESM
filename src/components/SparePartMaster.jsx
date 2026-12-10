@@ -29,6 +29,7 @@ import { pickUnusedColor } from '../utils/colorPick';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 // picker กลาง (single-source audit 2026-09-07) — ชั้นวางจากผังคลัง (mtn_rack_cells) · เครื่องจากทะเบียน
 import SearchSelect from './SearchSelect';
+import Modal from './Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import RowFold from './RowFold';
@@ -1262,9 +1263,9 @@ function RankRuleModal({ teams = [], canEdit, onClose }) {
   };
 
   return (
-    <div className="overlay" style={{ zIndex: 2100 }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(96vw,620px)', maxHeight: '86vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{tr('⚙️ เกณฑ์จัด Rank อะไหล่ — แยกรายทีม')}</div>
+    /* ฟอร์มกรอกเกณฑ์ — ไม่ปิดจาก backdrop (UI §5 · ของกลาง <Modal> §6.51) · busy = กำลังบันทึกห้ามปิด */
+    <Modal title={tr('⚙️ เกณฑ์จัด Rank อะไหล่ — แยกรายทีม')} width={620} z={2100} busy={saving} onClose={onClose}
+      footer={<button type="button" onClick={onClose} style={{ ...btnGhost, padding: '0 16px' }}>{tr('ปิด')}</button>}>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.7 }}>
           {tr('ค่าตั้งต้นมาจาก')} <b>WI-JIG-010</b> ({tr('ใช้')} &gt;{RANK_RULE.usageHigh} / &lt;{RANK_RULE.usageLow} {tr('ชิ้นต่อเดือน')} · LT &gt;{RANK_RULE.ltLong} / &lt;{RANK_RULE.ltShort} {tr('วัน')} · {RANK_RULE.windowMonths} {tr('เดือน')})
           <br />🔴 <b>{tr('เว้นว่าง = ใช้ค่าตั้งต้น')}</b> {tr('— ไม่ใช่ 0 · Rank คำนวณสดทุกครั้ง เปลี่ยนเกณฑ์แล้วอะไหล่ของทีมนั้นคิดใหม่ทั้งหมดทันที')}
@@ -1303,11 +1304,7 @@ function RankRuleModal({ teams = [], canEdit, onClose }) {
             </div>
           );
         })}
-        <div style={{ textAlign: 'right', marginTop: 4 }}>
-          <button type="button" onClick={onClose} style={{ ...btnGhost, padding: '0 16px' }}>{tr('ปิด')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
