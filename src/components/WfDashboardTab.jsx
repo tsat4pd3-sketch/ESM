@@ -46,6 +46,9 @@ import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS } from '../utils/wfDashProd';
+import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, sourceOf, chartsFor, normalizeCustom,
+  customAggregate, customParetoRows, fmtCustom, needsCustomDefects } from '../utils/wfDashCustom';
+import { ALL } from '../utils/filterLabels';
 import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
 import { mergeKinds, kindOf, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
 import { usePolling } from '../utils/usePolling';
@@ -114,14 +117,17 @@ function useDashData(cards, from, to, reload) {
 }
 
 /* ── ข้อมูลผลิต (DR) ของการ์ด OEE/Downtime — โหลดเฉพาะเมื่อมีการ์ดชนิดนั้น ─────────────────────────── */
-const SESS_COLS = 'id, work_date, line_name, shift, status, shift_min, oee, oee_a, oee_p, oee_q, actual_qty, qty_ng';
+const SESS_COLS = 'id, work_date, line_name, shift, status, shift_min, oee, oee_a, oee_p, oee_q, actual_qty, qty_ng, qty_suspect, qty_repair';
+/* 🧩 การ์ดสร้างเอง แหล่ง "ของเสีย" — ชิ้น = defectQtyAll (ไม่คิด %Q/PPM จากแถวพวกนี้ ⇒ ไม่ต้อง QBIN_EMBED) */
+const DFT_COLS = 'id, session_id, qty_ng, qty_suspect, qty_repair, description, dr_defect_types(name_th), prod_orders(mat_no)';
 const DT_COLS = `id, session_id, started_at, ended_at, duration_min, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)`;
 function useProdData(cards, from, to, reload) {
-  const [st, setSt] = useState({ loading: false, err: '', sessions: [], downtimes: [], at: 0, truncated: false });
+  const [st, setSt] = useState({ loading: false, err: '', sessions: [], downtimes: [], defects: [], at: 0, truncated: false });
   const want = needsProd(cards);
   const withDt = needsDowntime(cards);
+  const withDef = needsCustomDefects(cards);
   useEffect(() => {
-    if (!want) { setSt({ loading: false, err: '', sessions: [], downtimes: [], at: 0, truncated: false }); return undefined; }
+    if (!want) { setSt({ loading: false, err: '', sessions: [], downtimes: [], defects: [], at: 0, truncated: false }); return undefined; }
     let alive = true;
     setSt(s => ({ ...s, loading: true }));
     (async () => {
@@ -137,10 +143,17 @@ function useProdData(cards, from, to, reload) {
         if (b.error) { setSt(s => ({ ...s, loading: false, err: b.error })); return; }
         downtimes = b.rows; dtTrunc = !!b.truncated;
       }
-      setSt({ loading: false, err: '', sessions: a.rows, downtimes, at: Date.now(), truncated: !!a.truncated || dtTrunc });
+      let defects = [], defTrunc = false;
+      if (withDef) {
+        const f = await fetchByIds(a.rows.map(x => x.id), (ids) => supabaseDR.from('defect_logs').select(DFT_COLS).in('session_id', ids));
+        if (!alive) return;
+        if (f.error) { setSt(s => ({ ...s, loading: false, err: f.error })); return; }
+        defects = f.rows; defTrunc = !!f.truncated;
+      }
+      setSt({ loading: false, err: '', sessions: a.rows, downtimes, defects, at: Date.now(), truncated: !!a.truncated || dtTrunc || defTrunc });
     })();
     return () => { alive = false; };
-  }, [want, withDt, from, to, reload]);
+  }, [want, withDt, withDef, from, to, reload]);
   return st;
 }
 
@@ -383,8 +396,84 @@ function CardBody({ c, ctx }) {
       if (!c.kind) return null;
       return <SensorBody c={c} ctx={ctx} />;
     }
+    case 'custom': {
+      if (ctx.prodErr) return null;
+      return <CustomBody c={c} ctx={ctx} />;
+    }
     default: return null;
   }
+}
+
+/* 🧩 การ์ดสร้างเอง — ตัวเลข/แท่ง/เส้น/พาเรโต/ตาราง · ค่าทั้งหมดจาก customAggregate() (ไฟล์นี้ห้ามนับเอง) */
+function CustomBody({ c, ctx }) {
+  const r = customAggregate(c, { sessions: ctx.sessions, downtimes: ctx.downtimes, defects: ctx.defects, lines: ctx.lines,
+    from: ctx.from, to: ctx.to, scale: ctx.scale, nowMs: ctx.prodAt || null });
+  const m = CUSTOM_MEASURES[c.measure];
+  const dim = CUSTOM_DIMS[c.dim];
+  if (r.notes.timeUnsupported) return <div style={{ ...muted, padding: '8px 0' }}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
+  const unit = tr(m?.unit || '');
+  const fmt = (v) => (c.measure === 'dt_min' ? (v == null ? '—' : fmtMin(v)) : fmtCustom(v, m?.unit === '%' ? '%' : unit));
+  const data = r.rows.map(x => ({ ...x, label: (x.vague || c.dim === 'shift' || c.dim === 'dt_cat') ? tr(x.label) : x.label }));   // ป้ายคงที่แปลได้ · ข้อมูลจริง (ชื่อไลน์/เครื่อง) ไม่แปล
+  const notes = [
+    dim?.time ? `${tr('แท่งละ')} 1 ${tr(scaleOf(ctx.scale)?.short || ctx.scale)}` : null,
+    r.kind === 'ratio' ? tr('ค่าที่บันทึกตอนปิดกะ ถ่วงน้ำหนักตามเวลา/จำนวนผลิต') : null,
+    c.measure === 'dt_min' ? tr('นาทีที่เครื่องหยุดเต็ม (ไม่หักเวลาพัก)') : null,
+    c.measure === 'ng_qty' ? tr('นับของเสีย + ของสงสัย (ยังไม่หักผล QA) — %Q ดูจากแหล่ง "กะผลิต"') : null,
+    r.notes.notClosed > 0 ? `${tr('กะที่ยังไม่ปิด')} ${r.notes.notClosed} ${tr('กะ ยังไม่นับ')}` : null,
+    r.notes.openDt > 0 ? `${tr('ใบที่ยังไม่ปิด')} ${r.notes.openDt} ${tr('ใบ นับถึงตอนโหลด')}` : null,
+    r.notes.vague > 0 ? `${tr('ชี้เป้าไม่ได้ (อื่นๆ/ไม่ระบุ)')} ${r.notes.vague} ${tr('รายการ')}${r.kind === 'sum' ? ` · ${fmt(r.notes.vagueValue)}` : ''}${c.chart === 'pareto' ? ` · ${tr('ไม่อยู่ในพาเรโต')}` : ` · ${tr('อยู่ท้ายลิสต์')}`}` : null,
+    r.hidden > 0 ? `${tr('แสดง')} ${r.rows.length} ${tr('อันดับแรก · ซ่อนอีก')} ${r.hidden} ${tr('รายการ')}` : null,
+  ].filter(Boolean);
+  const head = (
+    <div style={big}>{fmt(r.total)} <span style={muted}>{tr(m?.label || '')}{r.kind === 'ratio' ? ` · ${tr('รวมทั้งการ์ด')}` : ` · ${tr('รวม')}`}</span></div>
+  );
+  let body = null;
+  if (r.total == null && !r.rows.some(x => x.n > 0)) body = <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มีข้อมูลในช่วงนี้')}</div>;
+  else if (c.chart === 'bar' || c.chart === 'line') {
+    const many = data.length > 6 && !dim?.time;
+    const Chart = c.chart === 'line' ? LineChart : BarChart;
+    body = (
+      <ResponsiveContainer width="100%" height={many ? 260 : 220}>
+        <Chart data={data} margin={CHART_MARGIN}>
+          <CartesianGrid stroke="var(--border)" vertical={false} />
+          <XAxis dataKey="label" tick={axisTick()} interval={dim?.time ? 'preserveStartEnd' : 0} minTickGap={dim?.time ? 8 : 0} tickLine={false}
+            axisLine={{ stroke: 'var(--border2)' }} angle={many ? -35 : 0} textAnchor={many ? 'end' : 'middle'} height={many ? 70 : 30} />
+          <YAxis width="auto" tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={fmtAxis} domain={m?.unit === '%' ? [0, 100] : undefined} />
+          <Tooltip {...tooltipProps()} formatter={(v) => [fmt(v), tr(m?.label || '')]} />
+          {c.chart === 'line'
+            ? <Line {...chartAnim()} dataKey="value" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
+            : <Bar {...chartAnim()} dataKey="value" fill="var(--accent)" fillOpacity={0.35} stroke="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={40} />}
+        </Chart>
+      </ResponsiveContainer>
+    );
+  } else if (c.chart === 'pareto') {
+    const pr = customParetoRows(r);
+    body = pr.length ? <ParetoChart rows={pr} unit={unit} height={280} maxBars={10} showTailToggle={false} />
+      : <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มีรายการที่ชี้เป้าได้ในช่วงนี้')}</div>;
+  } else if (c.chart === 'table') {
+    const th = { textAlign: 'right', padding: '4px 6px', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 };
+    const td = { textAlign: 'right', padding: '4px 6px', fontSize: 12.5, borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' };
+    body = (
+      <div style={{ overflowX: 'auto', marginTop: 8 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr><th style={{ ...th, textAlign: 'left' }}>{tr(dim?.label || '')}</th><th style={th}>{tr(m?.label || '')}</th><th style={th}>{tr(sourceOf(c.src)?.key === 'session' ? 'กะ' : 'รายการ')}</th></tr></thead>
+          <tbody>{data.map(x => (
+            <tr key={x.key || '_'}>
+              <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere', color: x.vague ? 'var(--muted)' : undefined }}>{x.label}</td>
+              <td style={{ ...td, fontWeight: 800 }}>{fmt(x.value)}</td><td style={td}>{x.n}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    );
+  }
+  return (
+    <div>
+      {head}
+      {body}
+      {notes.length > 0 && <div style={{ ...muted, marginTop: 6 }}>{notes.join(' · ')}</div>}
+    </div>
+  );
 }
 
 /* 🌡️ Machine Parameter — ค่าล่าสุดต่อจุด + เส้นแนวโน้ม (สีต่อจุดคงที่ตามลำดับชื่อ) */
@@ -496,7 +585,7 @@ function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
   const sensor = isSensorCard(c);
   const sKind = sensor ? kindOf(c.kind, ctx.sensorKinds || []) : null;
   const defName = sensor ? `${sKind ? tr(sKind.label) : (c.kind || '—')} · ${c.points?.length ? c.points.join(', ') : tr('ทุกจุด')}`
-    : prod ? lineScopeLabel(c) : c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
+    : prod ? `${c.type === 'custom' ? `${tr(sourceOf(c.src)?.label || '—')} · ` : ''}${lineScopeLabel(c)}${c.type === 'custom' && c.shift ? ` · ${tr(c.shift === 'day' ? 'กะเช้า' : 'กะดึก')}` : ''}` : c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
   const badge = sensor ? (isMinuteWin(c) ? `${tr('ล่าสุด')} ${tr(SENSOR_WINDOWS.find(w => w.key === (c.win || DEFAULT_SENSOR_WIN))?.label || '')}` : tr('ตามช่วงที่เลือก'))
     : m?.range ? tr('ตามช่วงที่เลือก') : tr('ณ ตอนนี้');
   return (
@@ -656,6 +745,37 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                   <div style={label}>{tr('ไลน์ (เว้นว่าง = ทุกไลน์ผลิต)')}</div>
                   <LineScopeSelect lines={ctx.lines} section={cur.sec || ''} line={cur.line || ''} width="100%"
                     onChange={(sec, line, info) => upCard({ sec: sec || '', line: line || '', lines: (sec || line) ? (info?.lines || []) : [] })} />
+                  {cur.type === 'custom' && (() => {
+                    const src = sourceOf(cur.src) || CUSTOM_SOURCES[0];
+                    const setC = (patch) => upCard(normalizeCustom({ ...cur, ...patch }));
+                    const charts = chartsFor(cur);
+                    return (
+                      <>
+                        <div style={label}>{tr('① แหล่งข้อมูล')}</div>
+                        <Segmented value={src.key} onChange={(v) => setC({ src: v })} options={CUSTOM_SOURCES.map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('แหล่งข้อมูล')} />
+                        <div style={{ ...muted, marginTop: 3 }}>{tr(src.hint)}</div>
+                        <div style={label}>{tr('② แบ่งตาม')}</div>
+                        <select value={cur.dim} onChange={e => setC({ dim: e.target.value })} style={inp} aria-label={tr('แบ่งตาม')}>
+                          {src.dims.map(k => <option key={k} value={k}>{tr(CUSTOM_DIMS[k].label)}</option>)}
+                        </select>
+                        <div style={label}>{tr('③ ตัวชี้วัด')}</div>
+                        <select value={cur.measure} onChange={e => setC({ measure: e.target.value })} style={inp} aria-label={tr('ตัวชี้วัด')}>
+                          {src.measures.map(k => <option key={k} value={k}>{tr(CUSTOM_MEASURES[k].label)}</option>)}
+                        </select>
+                        <div style={label}>{tr('④ รูปแบบกราฟ')}</div>
+                        <Segmented value={cur.chart} onChange={(v) => setC({ chart: v })} options={CUSTOM_CHARTS.filter(x => charts.includes(x.key)).map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('รูปแบบกราฟ')} />
+                        <div style={label}>{tr('กะ')}</div>
+                        <Segmented value={cur.shift || ''} onChange={(v) => setC({ shift: v })} options={CUSTOM_SHIFTS.map(k => ({ value: k, label: k ? tr(k === 'day' ? 'กะเช้า' : 'กะดึก') : ALL.shift }))} label={tr('กะ')} />
+                        {(cur.chart === 'bar' || cur.chart === 'table') && !CUSTOM_DIMS[cur.dim]?.time && (
+                          <>
+                            <div style={label}>{tr('แสดงกี่อันดับ')}</div>
+                            <Segmented value={String(cur.topN ?? 10)} onChange={(v) => setC({ topN: Number(v) })} options={CUSTOM_TOPN.map(n => ({ value: String(n), label: n ? `${n}` : tr('ทั้งหมด') }))} label={tr('แสดงกี่อันดับ')} />
+                          </>
+                        )}
+                        <div style={{ ...muted, marginTop: 6 }}>{tr('ตัวชี้วัดใช้สูตรกลางของระบบ (ค่าตรงกับหน้า OEE/Downtime) — เลือกได้ แต่แก้สูตรไม่ได้')}</div>
+                      </>
+                    );
+                  })()}
                   {cur.type === 'dt_pareto' && (
                     <>
                       <div style={label}>{tr('หมวด downtime')}</div>
@@ -749,7 +869,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   const sensor = useSensorData(viewCards, range.from, range.to, reload);
   const { rows: lineRows } = useProductionLinesState();
   const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0,   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
-    sessions: prod.sessions, downtimes: prod.downtimes, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
+    sessions: prod.sessions, downtimes: prod.downtimes, defects: prod.defects, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
     sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
@@ -852,7 +972,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
         </>
       )}
       {onlySensor && cur && <div style={{ ...muted, marginTop: 12 }}>{tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน) · เก็บรายนาที 7 วัน')}</div>}
-      {!onlySensor && (cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
+      {!onlySensor && (cur || editing) && <div style={{ ...muted, marginTop: 12 }}>🔒 {tr('ตัวเลขนับเฉพาะใบที่คุณมีสิทธิ์เห็น — คนอื่นดูแดชบอร์ดเดียวกันอาจเห็นเลขต่างกัน')}{viewCards.some(isProdCard) ? ` · ${tr('การ์ด OEE/Downtime/สร้างเอง = ข้อมูลรายงานผลิตของไลน์ที่ตั้งในการ์ด (เหมือนหน้า OEE)')}` : ''}{viewCards.some(isSensorCard) ? ` · ${tr('การ์ด Machine Parameter = ค่าเซนเซอร์เครื่องจักร (ทุกคนเห็นเลขเดียวกัน)')}` : ''}</div>}
     </div>
   );
 }
