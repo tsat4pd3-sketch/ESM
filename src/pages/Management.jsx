@@ -529,7 +529,7 @@ export default function Management() {
     }
     /* 🔴 เขียนได้ไม่ครบ = ลำดับบนฐานครึ่งๆ ⇒ ต้องบอก ไม่ใช่โหลดใหม่เงียบแล้วให้คนงงว่าทำไมไม่ขยับ */
     if (okRows < changed.length) toast.error(`${tr("จัดลำดับสำเร็จ")} ${okRows}/${changed.length} ${tr("ล็อต — รีเฟรชแล้วลองใหม่")}`);
-    else toast.success(`🧲 ${tr("จัดลำดับกรอบแผนกะ")}${shiftKey === 'night' ? tr('ดึก') : tr('เช้า')}${tr("แล้ว")} (${changed.length} ${tr("ล็อตขยับ")})`);
+    else toast.success(`${tr("จัดลำดับกรอบแผนกะ")}${shiftKey === 'night' ? tr('ดึก') : tr('เช้า')}${tr("แล้ว")} (${changed.length} ${tr("ล็อตขยับ")})`);
     fetchLineProd(viewLineNames, selectedLine);
   }, [lineProdData, fetchLineProd, viewLineNames, selectedLine]);
 
@@ -1219,7 +1219,7 @@ export default function Management() {
       >
         {worker.employees?.image_url
           ? <img src={worker.employees.image_url} style={{ width: isMobile ? 44 : POOL_PHOTO_SZ, height: isMobile ? 44 : POOL_PHOTO_SZ, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--amber-line)', flexShrink: 0 }} />
-          : <div style={{ width: isMobile ? 44 : POOL_PHOTO_SZ, height: isMobile ? 44 : POOL_PHOTO_SZ, borderRadius: '50%', background: 'var(--amber-dim)', border: '2px solid var(--amber-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>👤</div>
+          : <div style={{ width: isMobile ? 44 : POOL_PHOTO_SZ, height: isMobile ? 44 : POOL_PHOTO_SZ, borderRadius: '50%', background: 'var(--amber-dim)', border: '2px solid var(--amber-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>
         }
         {/* 📱 overflow hidden + เว้นขวาให้ปุ่ม ✕ — มือถือ 390px ชื่อยาวดันการ์ดล้น 366→369px (mobilesweep 24/09) */}
         <div style={{ flex: isMobile ? 1 : undefined, minWidth: 0, overflow: 'hidden', paddingRight: isMobile ? 22 : undefined, width: isMobile ? undefined : '100%' }}>
@@ -1277,7 +1277,7 @@ export default function Management() {
         {/* photo */}
         {worker.employees?.image_url
           ? <img src={worker.employees.image_url} style={{ width: POOL_PHOTO_SZ, height: POOL_PHOTO_SZ, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: `3px solid ${isSelected ? 'var(--blue)' : 'var(--blue-line)'}`, boxShadow: isSelected ? '0 0 10px var(--blue-line)' : 'none', flexShrink: 0, display: 'block' }} />
-          : <div style={{ width: POOL_PHOTO_SZ, height: POOL_PHOTO_SZ, borderRadius: '50%', background: 'var(--blue-dim)', border: '3px solid var(--blue-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0 }}>👤</div>
+          : <div style={{ width: POOL_PHOTO_SZ, height: POOL_PHOTO_SZ, borderRadius: '50%', background: 'var(--blue-dim)', border: '3px solid var(--blue-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>
         }
         {/* header: name */}
         <div style={{ width: '100%', fontSize: 11, fontWeight: 700, color: isSelected ? 'var(--blue)' : '#c8c8d0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center', flexShrink: 0 }}>
@@ -1301,7 +1301,7 @@ export default function Management() {
           <button onClick={(e) => { e.stopPropagation(); setSpecialModal(worker); setSpecialTaskType('5ส'); }}
             title={tr('กำหนดงานนอกไลน์')}
             style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'var(--amber-line)', border: '1px solid rgba(0,0,0,0.3)', color: '#fff', fontSize: 11, lineHeight: '22px', textAlign: 'center', cursor: 'pointer', padding: 0 }}>
-            🏷
+            <Icon glyph="🏷" size="1em" />
           </button>
         )}
       </div>
@@ -1393,7 +1393,7 @@ export default function Management() {
             cursor: 'pointer', boxShadow: 'var(--shadow-sm)', outline: 'none',
           }}
         >
-          {f.icon}
+          <Icon glyph={f.icon} size="1em" />
           {f.count > 0 && (
             <span style={{
               position: 'absolute', top: -4, right: -4,
@@ -1424,7 +1424,7 @@ export default function Management() {
         }}
       >
         {/* ⚠️ ปุ่มไอคอนล้วน — ห้ามตัด 🏷️ ออก (09/11: กวาด "ตัด emoji บนปุ่ม" e839b388 ลบไปแล้วปุ่มเหลือกล่องเปล่า user ถามว่าคืออะไร) */}
-        🏷️
+        <Icon glyph="🏷️" size="1em" />
         <ToggleDot on={showPills} />
       </button>
     </div>
@@ -1577,7 +1577,7 @@ export default function Management() {
                               <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
                                 {w.image_url
                                   ? <img loading="lazy" src={w.image_url} alt="" style={{ width: 20, height: 20, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', flexShrink: 0 }} />
-                                  : <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--bg3)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 11 }}>👤</span>}
+                                  : <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--bg3)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 11 }}><Icon glyph="👤" size="1em" /></span>}
                                 <span style={{ minWidth: 0, color: 'var(--text)', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.name || '—'}</span>
                                 {w.station && <span style={{ color: 'var(--muted)', marginLeft: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>{w.station}</span>}
                               </div>
@@ -1710,7 +1710,7 @@ export default function Management() {
         )}
         {autoManAlert && (
           <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'var(--blue-line)', color: '#fff', padding: '8px 18px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 600, zIndex: 200, boxShadow: 'var(--shadow-float)', whiteSpace: 'nowrap' }}>
-            🆕 Man Change: {autoManAlert.name} {tr('— ประจำ')} {autoManAlert.station} {tr("เป็นครั้งแรก")}
+            <Icon glyph="🆕" size="1em" /> Man Change: {autoManAlert.name} {tr('— ประจำ')} {autoManAlert.station} {tr("เป็นครั้งแรก")}
           </div>
         )}
         {/* มือถือ: ไม่มี rail ขวา → แถบปุ่มกรองแนวนอนชิดขวาบนแทน */}
@@ -1925,7 +1925,7 @@ export default function Management() {
                 });
               });
               if (!remainCards) return;
-              const sLabel = shift === 'day' ? '☀️' : '🌙';
+              const sLabel = shift === 'day' ? '' : '';
               if (isHistorical) {
                 chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
                 return;
@@ -1941,7 +1941,7 @@ export default function Management() {
                 if (projEndMs <= DAY_REG_END) {
                   chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
                 } else if (projEndMs <= DAY_OT_END) {
-                  chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ⏰ ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
+                  chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
                 } else {
                   chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
                 }
@@ -1955,9 +1955,9 @@ export default function Management() {
                 } else {
                   const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
                   if (otFinish <= FRAME_END) {
-                    chips.push({ color: 'var(--amber)', text: `${sLabel} ⏰ ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
+                    chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
                   } else {
-                    chips.push({ color: 'var(--red)', text: `${sLabel} 🚨 ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
+                    chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
                   }
                 }
                 return;
@@ -2025,7 +2025,7 @@ export default function Management() {
                           background: anyOpen ? 'var(--green-dim)' : 'rgba(128,128,128,0.12)',
                           color: anyOpen ? 'var(--green)' : '#888' }}>
                           {multi && <span style={{ fontWeight: 800 }}>{ln} · </span>}
-                          {list.map(sx => `${sx.shift === 'day' ? '☀️' : '🌙'}${sx.status === 'open' ? '●' : '✓'}`).join(' ')}
+                          {list.map(sx => `${sx.shift === 'day' ? '' : ''}${sx.status === 'open' ? '●' : '✓'}`).join(' ')}
                           {anyOpen ? ' Live' : tr(" ปิด")}
                         </span>
                       );
@@ -2034,7 +2034,7 @@ export default function Management() {
                   {isMobile && (
                     <button className="tbtn" onClick={() => setShowLegendMobile(v => !v)} title={tr('สัญลักษณ์สถานะการ์ด')}
                       style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: showLegendMobile ? 'var(--accent-dim)' : 'var(--bg)', border: `1px solid ${showLegendMobile ? 'var(--accent)' : 'var(--border)'}`, color: showLegendMobile ? 'var(--accent)' : 'var(--text2)' }}>
-                      ℹ️
+                      <Icon glyph="ℹ️" size="1em" />
                     </button>
                   )}
                 </div>
@@ -2063,7 +2063,7 @@ export default function Management() {
                   { c: 'var(--red)', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
                 ].map(item => (
                   <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.2px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: item.c, flexShrink: 0 }}>{item.icon}</span>
+                    <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.2px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: item.c, flexShrink: 0 }}><Icon glyph={item.icon} size="1em" /></span>
                     <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr(item.label)}</span>
                   </div>
                 ))}
@@ -2154,7 +2154,7 @@ export default function Management() {
                             return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown }, oi) => {
                             if (leftPct >= 100) return null;
                             const sc = isLateDone ? '#f97316' : o.isDone ? '#22c55e' : isDelayed ? '#ef4444' : o.isCarry ? '#f59e0b' : o.is_backfill ? '#6b7280' : '#4d9fff';
-                            const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_backfill ? '⏪' : o.is_manual ? '✍️' : '▶';
+                            const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_backfill ? '' : o.is_manual ? '' : '▶';
                             const doneQty = o.isDone ? (o.qty_ok ?? o.qty ?? 0) : (o.qty_actual ?? 0);
                             // fill ต่อเนื่องตามแกนเวลาทั้งใบ — ใบคร่อม 2 กะห้ามคิด % แยกต่อท่อน (ท่อนเช้าต้องเต็มก่อนค่อยไหลเข้าท่อนดึก)
                             const fillFrac  = (o.qty || 0) > 0 ? Math.min(doneQty / o.qty, 1) : (o.isDone ? 1 : 0);
@@ -2177,7 +2177,7 @@ export default function Management() {
                             return (
                               <Fragment key={o.prod_no || oi}>
                               <div
-                                title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${o.is_backfill ? tr(' ⏪ยิงย้อนหลัง') : isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs - realEndMs) / 60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
+                                title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${o.is_backfill ? tr('ยิงย้อนหลัง') : isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs - realEndMs) / 60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
                                 style={{
                                   position: 'absolute', top: 3, bottom: 3, left: `${leftPct}%`, width: `${widthPct}%`, minWidth: 2,
                                   background: `${tint(sc, 'dim')}`, border: `1.5px solid ${sc}${o.isDone && !isLateDone ? 'cc' : (isDelayed || isLateDone) ? 'dd' : '88'}`,
@@ -2198,7 +2198,7 @@ export default function Management() {
                                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 2px', overflow: 'hidden' }}>
                                   {/* fill เข้มของใบ manual ทำสีเดิมจม — เกินครึ่งสลับตัวหนังสือเป็นขาว */}
                                   <div style={{ fontSize: 11, fontWeight: 800, color: o.is_manual && !o.isDone && pctBlock >= 45 ? '#fff' : sc, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                    {icon} {o.prod_no || (oi + 1)}
+                                    <Icon glyph={icon} size="1em" /> {o.prod_no || (oi + 1)}
                                   </div>
                                   {/* ใบ manual ที่ยังเปิด: ยอดสะสม/เป้า — ใบสแกน/ปิดแล้ว: จำนวนตามเดิม */}
                                   <div style={{ fontSize: 11, color: o.is_manual && !o.isDone && pctBlock >= 45 ? 'rgba(255,255,255,0.85)' : 'var(--muted)', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.is_manual && !o.isDone ? `${o.qty_actual ?? 0}/${o.qty_target ?? o.qty}` : o.qty}{tr('ชิ้น')}{isOverCap && <span style={{ color: 'var(--red)', fontWeight: 800 }}> {tr('🔴ล้น+')}{(overMs / 3600000).toFixed(1)}{tr('ชม.')}</span>}</div>
@@ -2230,7 +2230,7 @@ export default function Management() {
                             <div className="now-line" style={{ left: `${(nowMs - half.startMs) * pctPerMs}%` }} />
                           )}
                           {/* ป้ายกะมุมซ้ายของแถบ — บอกว่าแถบนี้คือช่วงเช้าหรือดึก */}
-                          <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: 11, opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? '☀️' : '🌙'}</span>
+                          <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: 11, opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}</span>
                   </div>
                 );
                 return (
@@ -2250,7 +2250,7 @@ export default function Management() {
                         const t = new Date(nowMs);
                         return (
                           <div className="now-chip" style={{ left: `calc(${LEFT_W}px + (100% - ${LEFT_W}px) * ${(nowMs - curHalf.startMs) / (12 * 3600000)})` }}>
-                            {curHalf.key === 'am' ? '☀️' : '🌙'} {String(t.getHours()).padStart(2, '0')}:{String(t.getMinutes()).padStart(2, '0')}
+                            {curHalf.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>} {String(t.getHours()).padStart(2, '0')}:{String(t.getMinutes()).padStart(2, '0')}
                           </div>
                         );
                       })()}
@@ -2353,13 +2353,13 @@ export default function Management() {
         {ppeAlertsInView.length > 0 && (
           <div className="dt-alarm-banner" style={{ border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 8, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: 'var(--red)' }}>
-              <span className="dt-alarm-icon">⛑</span> {tr('PPE ไม่ครบ')} {ppeAlertsInView.length} {tr("คน — ห้ามเข้าไลน์จนกว่าจะครบ")}
+              <span className="dt-alarm-icon"><Icon glyph="⛑" size="1em" /></span> {tr('PPE ไม่ครบ')} {ppeAlertsInView.length} {tr("คน — ห้ามเข้าไลน์จนกว่าจะครบ")}
             </span>
             {ppeAlertsInView.map(p => (
               <span key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 8px', borderRadius: 'var(--r-md)', background: 'rgba(0,0,0,0.25)', border: '1px solid var(--red-line)' }}>
                 {p.employees?.image_url
                   ? <img loading="lazy" src={p.employees.image_url} className="person-alarm-red" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--red)' }} />
-                  : <span className="person-alarm-red" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid var(--red)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>👤</span>}
+                  : <span className="person-alarm-red" style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid var(--red)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}><Icon glyph="👤" size="1em" /></span>}
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)' }}>{p.employees?.name?.split(' ')[0] || '?'}</span>
                 <span style={{ fontSize: 11, color: '#fca5a5' }}>{tr('ขาด:')} {ppeMissingList(p).join(', ')}</span>
               </span>
@@ -2532,12 +2532,12 @@ export default function Management() {
                         fontSize: Math.max(14, Math.round(MK * (isPulse ? 0.4 : 0.5))), fontWeight: 300, lineHeight: 1,
                         transition: 'background-color 0.18s, border-color 0.18s',
                       }}>
-                        {isPulse ? '👆' : '+'}
+                        {isPulse ? <><Icon glyph="👆" size="1em" /></> : '+'}
                       </div>
                     )}
                   {/* top-left: home position */}
                   {workerAtStation?.employee_id && homePositions[workerAtStation.employee_id] === String(st.id) && (
-                    <span title={tr('ตำแหน่งประจำ')} style={chipStyle({ top: -4, left: -4 })}>🏠</span>
+                    <span title={tr('ตำแหน่งประจำ')} style={chipStyle({ top: -4, left: -4 })}><Icon glyph="🏠" size="1em" /></span>
                   )}
                   {/* top-right: pending OJT doc */}
                   {(pendingDocByLine[st.line_name]?.length > 0) && (() => {
@@ -2663,8 +2663,8 @@ export default function Management() {
                       const elapsed = firstAlarm ? dtElapsedMin(firstAlarm) : null;
                       const ongoing = firstAlarm && !firstAlarm.ended_at && firstAlarm.duration_min == null;
                       const title = alarms
-                        ? `🚨 ${p.machine_no} ${mc?.machine_name || ''} — DOWNTIME\n${alarms.map(d => `${d.dr_downtime_types?.name_th || 'Downtime'}${d.description ? ` — ${d.description}` : ''}`).join('\n')}`
-                        : `${isJig ? '🗜️' : '⚙️'} ${p.machine_no} ${mc?.machine_name || ''}${isJig ? tr("\nJig/Fixture · ทีม JIG MTN") : kindUnknown ? tr("\n⚠️ ไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด — ตั้งชนิดที่ /equipment") : ''}`;
+                        ? `${p.machine_no} ${mc?.machine_name || ''} — DOWNTIME\n${alarms.map(d => `${d.dr_downtime_types?.name_th || 'Downtime'}${d.description ? ` — ${d.description}` : ''}`).join('\n')}`
+                        : `${isJig ? '' : ''} ${p.machine_no} ${mc?.machine_name || ''}${isJig ? tr("\nJig/Fixture · ทีม JIG MTN") : kindUnknown ? tr("\n⚠️ ไม่อยู่ในทะเบียนเครื่อง/ไม่ระบุชนิด — ตั้งชนิดที่ /equipment") : ''}`;
                       return (
                         <div key={`mc-${p.id}`} title={title}
                           onClick={(e) => { e.stopPropagation(); openMachineDetail(p); }}
@@ -2680,7 +2680,7 @@ export default function Management() {
                               backgroundColor: alarms ? 'var(--red-line)' : 'rgba(0,0,0,0.78)',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                               fontSize: Math.max(13, Math.round(MKS * 0.44)), lineHeight: 1,
-                            }}>{alarms ? '🚨' : isJig ? '🗜️' : '⚙️'}</div>
+                            }}>{alarms ? <><Icon glyph="🚨" size="1em" /></> : isJig ? <><Icon glyph="🗜️" size="1em" /></> : <><Icon glyph="⚙️" size="1em" /></>}</div>
                           {/* ป้าย: โชว์เมื่อเปิดป้าย (auto/บังคับ) หรือมี downtime ค้าง — alarm ต้องเห็นเสมอ */}
                           {(pillsOn || alarms) && (
                           <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 2 }}>
@@ -2713,7 +2713,7 @@ export default function Management() {
             </div>
           ) : (
             <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 24, padding: 32 }}>
-              <div style={{ fontSize: 48, opacity: 0.25 }}>🏭</div>
+              <div style={{ fontSize: 48, opacity: 0.25 }}><Icon glyph="🏭" size="1em" /></div>
               <div style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
                 {tr("ยังไม่มีผังไลน์")} —{' '}
                 <span style={{ color: 'var(--accent)', fontWeight: 600, cursor: 'default' }}>{tr('ตั้งค่าที่หน้า ตั้งค่าผังไลน์')}</span>
@@ -2752,7 +2752,7 @@ export default function Management() {
                       <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
                         {w.employees?.image_url
                           ? <img loading="lazy" src={w.employees.image_url} style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', flexShrink: 0 }} />
-                          : <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>👤</div>
+                          : <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>
                         }
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.employees?.name?.split(' ')[0] || '?'}</div>
@@ -2782,7 +2782,7 @@ export default function Management() {
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
           title={tr('บันทึก 4M')}
-        >🚨</button>
+        ><Icon glyph="🚨" size="1em" /></button>
       )}
 
       {/* ── Radar skill modal (portal → renders at body to escape stacking context) ── */}
@@ -2792,7 +2792,7 @@ export default function Management() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
               {radarWorker.employees?.image_url
                 ? <img loading="lazy" src={radarWorker.employees.image_url} style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--border2)', flexShrink: 0 }} />
-                : <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>👤</div>}
+                : <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{radarWorker.employees?.name}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{radarWorker.employees?.employee_id_code}</div>
@@ -2874,7 +2874,7 @@ export default function Management() {
             <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 16 }}>
               {detailSheet.worker.employees?.image_url
                 ? <img loading="lazy" src={detailSheet.worker.employees.image_url} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: `3px solid ${fitColor(detailSheet.fit.score)}`, flexShrink: 0 }} />
-                : <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, flexShrink: 0 }}>👤</div>
+                : <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>
               }
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{detailSheet.worker.employees?.name}</div>
@@ -2982,7 +2982,7 @@ export default function Management() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     {workerHere.employees?.image_url
                       ? <img loading="lazy" src={workerHere.employees.image_url} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: `2px solid ${fitColor(fitHere.score)}`, flexShrink: 0 }} />
-                      : <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>👤</div>
+                      : <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>
                     }
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{workerHere.employees?.name}</div>
@@ -3026,7 +3026,7 @@ export default function Management() {
                     return (
                       <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <div style={{ flex: 1, minWidth: 160, fontSize: 12, color: 'var(--text2)' }}>
-                          🏠 {tr('ยืนจุดนี้')} <b>{homeSug.days}</b> {tr('วันทำงานติดกัน')} — {tr('เสนอเป็นตำแหน่งประจำ')}
+                          <Icon glyph="🏠" size="1em" /> {tr('ยืนจุดนี้')} <b>{homeSug.days}</b> {tr('วันทำงานติดกัน')} — {tr('เสนอเป็นตำแหน่งประจำ')}
                           <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เกณฑ์')} {HOME_SUGGEST_DAYS} {tr('วัน · ไม่นับวันหยุด/วันที่ไม่มา/วันที่ไม่ได้วางจุด')}</div>
                         </div>
                         {canAssignManpower && (
@@ -3060,12 +3060,12 @@ export default function Management() {
                     >
                       {w.employees?.image_url
                         ? <img loading="lazy" src={w.employees.image_url} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: `2px solid ${fc}`, flexShrink: 0 }} />
-                        : <div style={{ width: 40, height: 40, borderRadius: '50%', background: `${tint(fc, 'dim')}`, border: `2px solid ${fc}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>👤</div>
+                        : <div style={{ width: 40, height: 40, borderRadius: '50%', background: `${tint(fc, 'dim')}`, border: `2px solid ${fc}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>
                       }
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 5 }}>
                           {w.employees?.name}
-                          {isHome && <span style={{ fontSize: 11 }} title={tr('ตำแหน่งประจำ')}>🏠</span>}
+                          {isHome && <span style={{ fontSize: 11 }} title={tr('ตำแหน่งประจำ')}><Icon glyph="🏠" size="1em" /></span>}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>{w.employees?.employee_id_code}{w.employees?.team ? ` · Team ${w.employees.team}` : ''}</div>
                       </div>
@@ -3381,7 +3381,7 @@ function WorkerHoverCard({ card, skillDefs }) {
           <div style={{ position: 'relative' }}>
             {emp?.image_url
               ? <img src={emp.image_url} style={{ width: photoW, height: photoW * 1.35, borderRadius: 10, objectFit: 'cover', objectPosition: 'top', border: `2px solid ${fc}`, boxShadow: `0 0 14px ${tint(fc, 'line')}`, display: 'block' }} />
-              : <div style={{ width: photoW, height: photoW * 1.35, borderRadius: 'var(--r-md)', background: 'var(--bg3)', border: `2px solid ${fc}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>👤</div>
+              : <div style={{ width: photoW, height: photoW * 1.35, borderRadius: 'var(--r-md)', background: 'var(--bg3)', border: `2px solid ${fc}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}><Icon glyph="👤" size="1em" /></div>
             }
             {fit && (
               <div style={{ position: 'absolute', top: -16, left: 4, background: fc, color: '#fff', fontSize: 18, fontWeight: 900, fontFamily: 'var(--font-display)', lineHeight: 1, borderRadius: 'var(--r-md)', padding: '3px 8px', boxShadow: 'var(--shadow-float)' }}>
@@ -3533,7 +3533,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
 
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-          <div style={{ fontSize: 26, lineHeight: 1.2, flexShrink: 0 }}>{alarms ? '🚨' : '⚙️'}</div>
+          <div style={{ fontSize: 26, lineHeight: 1.2, flexShrink: 0 }}>{alarms ? <><Icon glyph="🚨" size="1em" /></> : <><Icon glyph="⚙️" size="1em" /></>}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
               {point.machine_no}
@@ -3542,7 +3542,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
               <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{machine.machine_name}</div>
             )}
             <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
-              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `${mtype.icon} ` : ''}{tr(mtype.label)}</span>}
+              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `` : ''}{tr(mtype.label)}</span>}
               {machine?.line_name && <span style={chipSt('#a78bfa')}>{machine.line_name}</span>}
               {machine?.process_type && <span style={chipSt('#4d9fff')}>{machine.process_type}</span>}
             </div>

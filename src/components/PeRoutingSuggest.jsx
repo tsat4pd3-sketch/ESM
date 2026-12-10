@@ -16,8 +16,9 @@ import LineSelect from './LineSelect';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const inp = { fontSize: 12, padding: '4px 7px', borderRadius: 5, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)' };
-const KIND_TH = { process: '🔧 ขั้นผลิต', inspection: '🔍 จุดตรวจ' };
+const KIND_TH = { process: 'ขั้นผลิต', inspection: 'จุดตรวจ' };
 
 export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
   const [products, setProducts] = useState(null);   // dr_products (DR) — ใช้ resolve MAT + ให้ VSM หาต่อ
@@ -127,10 +128,10 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
         <div style={{ padding: 24, textAlign: 'center' }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)', marginBottom: 8 }}>{tr('✅ บันทึก routing แล้ว')}</div>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 14 }}>
-            {tr("เปิดหน้า VSM เลือกสินค้า")} <b>{matNo}</b> {tr("แล้วกด \"⚡ สร้างร่างจากข้อมูลจริง\" — ผังจะแตกเป็นหลายกล่องตาม routing นี้")}
+            {tr("เปิดหน้า VSM เลือกสินค้า")} <b>{matNo}</b> {tr("แล้วกด \"สร้างร่างจากข้อมูลจริง\" — ผังจะแตกเป็นหลายกล่องตาม routing นี้")}
           </div>
           <Link to="/activity-lean?tab=vsm" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', padding: '8px 18px', borderRadius: 6, textDecoration: 'none' }}>
-            🗺️ {tr("ไปหน้า")} VSM
+            <Icon glyph="🗺️" size="1em" /> {tr("ไปหน้า")} VSM
           </Link>
         </div>
       ) : !matNo ? (
@@ -146,7 +147,7 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
               ))}
             </div>
           </> : <>
-            ⚠️ {tr("ชุดเอกสารนี้ยังไม่ผูกเลข MAT SAP และเทียบเลขพาร์ท")} ({set.part_no}) {tr("กับ p_no ใน Product Master ไม่เจอ — routing ต้องผูกกับ MAT ถึงจะโยงข้อมูลผลิตได้")} · <b>{tr("กรอก \"MAT SAP\" ที่ปุ่ม ✏️ แก้ข้อมูลชุด ก่อน")}</b>
+            ⚠️ {tr("ชุดเอกสารนี้ยังไม่ผูกเลข MAT SAP และเทียบเลขพาร์ท")} ({set.part_no}) {tr("กับ p_no ใน Product Master ไม่เจอ — routing ต้องผูกกับ MAT ถึงจะโยงข้อมูลผลิตได้")} · <b>{tr("กรอก \"MAT SAP\" ที่ปุ่ม แก้ข้อมูลชุด ก่อน")}</b>
             ({tr("หรือตั้ง p_no ของสินค้าที่ Product Master ให้ตรงกับ")} {set.part_no})
           </>}
         </div>

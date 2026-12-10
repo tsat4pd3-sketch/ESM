@@ -22,7 +22,8 @@ import { ORG_PARENT_KIND, orgSaveBlockReason, filterParentOptions } from '../uti
 import { orgNodeCompare } from '../utils/listOrder';
 import SearchInput from './SearchInput';
 import { tr } from '../utils/i18n';
-import { printOrgChart } from '../lib/orgChartPrint';   // 🖨️ ใบผังองค์กร FM-HRM-I-001
+import { printOrgChart } from '../lib/orgChartPrint';
+import Icon from './Icon';   // 🖨️ ใบผังองค์กร FM-HRM-I-001
 
 /** ชั้นในผัง ↔ "เลเวล" ที่โรงงานใช้ (= หลักที่ 5 ของรหัส CC · ดู utils/roleMeta.js ORG_LEVELS)
  *  🔴 ป้ายอ่านอย่างเดียว — ระบบไม่เคยตัดสินชั้นจากตัวเลข */
@@ -176,7 +177,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap',
             padding: '5px 8px', marginLeft: depth * 22, borderLeft: depth ? '2px solid var(--border2)' : 'none',
             background: 'var(--bg3)', borderRadius: 'var(--r-md)', marginBottom: 2 }}>
-            <span style={{ fontSize: 13 }}>{meta.icon}</span>
+            <span style={{ fontSize: 13 }}><Icon glyph={meta.icon} size="1em" /></span>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{n.name}</span>
             {n.code && n.code !== n.name && (
               <span title={tr('รหัสในทะเบียนกลุ่ม (SAP / Com Code)')} style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace' }}>({n.code})</span>
@@ -187,7 +188,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
               {tr(meta.th)} · {tr("เลเวล")} {meta.level}
             </span>
             {deepCount === null
-              ? <span style={{ fontSize: 11, color: 'var(--muted)' }}>👤 …</span>
+              ? <span style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph="👤" size="1em" /> …</span>
               : up > 0 && <span title={tr('จำนวนพนักงานทั้งสาย (รวมหน่วยลูก)')} style={{ fontSize: 11, color: 'var(--text2)' }}>{up}</span>}
           </div>
           {(kids.get(n.id) || []).map(k => <Row key={k.id} n={k} depth={depth + 1} />)}
@@ -208,7 +209,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
           padding: '5px 8px', marginLeft: depth * 22, borderLeft: depth ? '2px solid var(--border2)' : 'none',
           background: (depth === 0 || n.kind === 'section') ? 'var(--bg3)' : 'transparent', borderRadius: 'var(--r-md)', marginBottom: 2,
           opacity: n.is_active === false ? 0.55 : 1 }}>
-          <span style={{ fontSize: 13 }}>{meta.icon}</span>
+          <span style={{ fontSize: 13 }}><Icon glyph={meta.icon} size="1em" /></span>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{n.name}</span>
           {n.code && n.code !== n.name && (
             <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace' }}>({n.code})</span>
@@ -228,7 +229,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
               style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>{tr('⚠ ไม่มีรหัส CC')}</span>
           )}
           {deepCount === null
-            ? <span style={{ fontSize: 11, color: 'var(--muted)' }}>👤 …</span>
+            ? <span style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph="👤" size="1em" /> …</span>
             : cnt > 0 && <span title={tr('จำนวนพนักงานทั้งสาย (รวมหน่วยลูก)')} style={{ fontSize: 11, color: 'var(--text2)' }}>{cnt}</span>}
           {n.is_active === false && <span style={{ fontSize: 11, fontWeight: 700, color: '#ef4444' }}>{tr('⛔ ปิดใช้งาน')}</span>}
           {n.inherit_scope === false && (
@@ -266,7 +267,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
                       ? tr("ให้ขอบเขตของหน่วยแม่ครอบหน่วยนี้ตามปกติ")
                       : tr("หน่วยนี้มาฝากไว้ใต้หน่วยแม่ — ไม่ให้หน่วยแม่มีสิทธิ์แก้ข้อมูล")}
                     style={{ fontSize: 11, padding: '2px 8px' }}>
-                    {n.inherit_scope === false ? tr('🔓 ให้ตกทอด') : tr('🔒 ไม่ตกทอด')}
+                    {n.inherit_scope === false ? <><Icon glyph="🔓" size="1em" /> {tr('ให้ตกทอด')}</> : <><Icon glyph="🔒" size="1em" /> {tr('ไม่ตกทอด')}</>}
                   </button>
                 )}
                 <button type="button" className="tbtn" onClick={() => setMoving(n.id)} disabled={busy}
@@ -305,7 +306,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
       )}
       {empCount === undefined && (
         <div style={{ fontSize: 11.5, color: '#f59e0b', marginBottom: 6 }}>
-          ⚠ {tr("อ่านจำนวนพนักงานไม่สำเร็จ — ตัวเลข 👤 จะไม่ขึ้น (ไม่ได้แปลว่าหน่วยนั้นไม่มีคน")})
+          ⚠ {tr("อ่านจำนวนพนักงานไม่สำเร็จ — ตัวเลข จะไม่ขึ้น (ไม่ได้แปลว่าหน่วยนั้นไม่มีคน")})
         </div>
       )}
       <div style={{ display: 'grid', alignContent: 'start', gap: 2 }}>

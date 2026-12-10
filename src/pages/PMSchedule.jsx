@@ -36,6 +36,7 @@ import { resolveJig } from '../utils/qrCode'
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
+import Icon from '../components/Icon';
 // role ที่ควรขึ้นก่อนตอนเลือก "ผู้ที่ตกลงเลื่อนด้วย" (prefer ไม่ restrict — ตกลงทางโทรศัพท์กับใครก็พิมพ์ได้)
 const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 
@@ -365,7 +366,7 @@ export default function PMSchedule() {
         filters={<>
           {/* ทีม = ตัวเลือกแรกของแถบกรอง (UI-STANDARD: ชื่อ → แท็บ → แถบกรอง → เนื้อหา · เดิมเป็นแถวปุ่มใต้หัวเพจ) */}
           <Segmented label={tr('ทีม')} value={department} onChange={setDept}
-            options={teams.map(d => ({ value: d.key, label: `${d.icon ? `${d.icon} ` : ''}${d.label}` }))} />
+            options={teams.map(d => ({ value: d.key, label: `${d.icon ? `` : ''}${d.label}` }))} />
           <LineScopeSelect lines={lines} section={fScope.section} line={fScope.line}
             onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
           <select value={fStatus} onChange={e => setFStatus(e.target.value)} aria-label={tr('สถานะ')}>
@@ -410,7 +411,7 @@ export default function PMSchedule() {
       {!loading && runDayRows.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 16, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)' }}>
           <span style={{ fontSize: 13, color: 'var(--text2)', flex: '1 1 320px', lineHeight: 1.6 }}>
-            🏃 <b style={{ color: 'var(--text)' }}>{runDayRows.length}</b> {tr('รายการนับรอบจาก')} <b>{tr('วันที่เดินเครื่อง')}</b> —
+            <Icon glyph="🏃" size="1em" /> <b style={{ color: 'var(--text)' }}>{runDayRows.length}</b> {tr('รายการนับรอบจาก')} <b>{tr('วันที่เดินเครื่อง')}</b> —
             {tr("วันที่ไลน์ไม่ได้เปิดใบผลิตจะไม่นับและไม่ขึ้นค้าง")}
             {idleRows.length > 0 && <> {tr('· วันนี้')} <b style={{ color: 'var(--text)' }}>{idleRows.length}</b> {tr('รายการไม่ได้ผลิต (กันออกจากคิวและจาก %ความครบถ้วน)')}</>}
           </span>
@@ -477,7 +478,7 @@ export default function PMSchedule() {
         </div>
       ) : rows.length === 0 ? (
         <div style={{ background: 'var(--card-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--radius-lg)', padding: '48px 24px', textAlign: 'center' }}>
-          <div style={{ fontSize: 36, marginBottom: 12 }}>📅</div>
+          <div style={{ fontSize: 36, marginBottom: 12 }}><Icon glyph="📅" size="1em" /></div>
           <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr('ยังไม่มีแผน PM')}</p>
           <p style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ตั้งค่าอุปกรณ์ใน PM Setup ก่อน')}</p>
         </div>
@@ -537,13 +538,13 @@ export default function PMSchedule() {
                           </>}
                       {isDeferred && (
                         <div style={{ fontSize: 11, color: '#4a90e0', marginTop: 2 }}>
-                          ⏭ {tr("เลื่อนแผน")}{deferReason ? ` · ${deferReason}` : ''}{deferCount > 1 ? ` · ${tr("เลื่อนมา")} ${deferCount} ${tr("ครั้ง")}` : ''}
+                          <Icon glyph="⏭" size="1em" /> {tr("เลื่อนแผน")}{deferReason ? ` · ${deferReason}` : ''}{deferCount > 1 ? ` · ${tr("เลื่อนมา")} ${deferCount} ${tr("ครั้ง")}` : ''}
                         </div>
                       )}
                       {isUsage && (
                         <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: 11, fontWeight: 700, color: reason === 'usage' ? '#4aa3e0' : 'var(--muted)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-xs)', padding: '1px 5px' }}>
-                            {reason === 'usage' ? tr("📈 ตามการใช้งาน") : tr("🗓️ ตามเวลา")}
+                            {reason === 'usage' ? <><Icon glyph="📈" size="1em" /> {tr("ตามการใช้งาน")}</> : <><Icon glyph="🗓️" size="1em" /> {tr("ตามเวลา")}</>}
                           </span>
                           {health != null && (
                             <span title={tr('สุขภาพ (ยิ่งต่ำยิ่งใกล้ครบตามยอดผลิต)')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -807,7 +808,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
   return (
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(440px,96vw)' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('⏭ เลื่อนแผน PM')}</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{<><Icon glyph="⏭" size="1em" /> {tr('เลื่อนแผน PM')}</>}</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 14 }}>{eqName}{row.eq?.line_name ? ` · ${row.eq.line_name}` : ''} {tr('· ครบกำหนดเดิม')} {curDue ? new Date(curDue).toLocaleDateString(dateLocale()) : '—'}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลื่อนไปวันที่')}
@@ -873,7 +874,7 @@ function TimelineView({ rows, today, onCheck }) {
                พับกลับเข้าใน แทนการไล่เพิ่มตัวเลข minWidth ให้ถูกทุกครั้งที่ layout ขยับ */
             <div key={m} style={{ position: 'absolute', left: `${(m / RANGE) * 100}%`, top: 0, bottom: 0, borderLeft: '1px dashed var(--border2)', display: 'flex', alignItems: 'center',
               ...(m === RANGE ? { paddingRight: 4, transform: 'translateX(-100%)' } : { paddingLeft: 4 }) }}>
-              <span style={{ fontSize: 11, color: m === 0 ? 'var(--accent)' : 'var(--muted)', fontWeight: m === 0 ? 700 : 400, whiteSpace: 'nowrap' }}>{m === 0 ? tr("📍 วันนี้") : `+${m} ${tr("วัน")}`}</span>
+              <span style={{ fontSize: 11, color: m === 0 ? 'var(--accent)' : 'var(--muted)', fontWeight: m === 0 ? 700 : 400, whiteSpace: 'nowrap' }}>{m === 0 ? <><Icon glyph="📍" size="1em" /> {tr("วันนี้")}</> : `+${m} ${tr("วัน")}`}</span>
             </div>
           ))}
         </div>
@@ -891,7 +892,7 @@ function TimelineView({ rows, today, onCheck }) {
               <div style={{ width: 200, flexShrink: 0, padding: '7px 12px', borderRight: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name ?? '—'}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {r.eq.line_name ?? '—'} · {r.runDay ? `🏃 ${tr("ทุก")} ${r.cycle || '—'} ${tr("วันเดิน")}` : r.cycleText}
+                  {r.eq.line_name ?? '—'} · {r.runDay ? `${tr("ทุก")} ${r.cycle || '—'} ${tr("วันเดิน")}` : r.cycleText}
                 </div>
               </div>
               <div style={{ flex: 1, position: 'relative', minHeight: 40, minWidth: 320 }}>
@@ -1057,7 +1058,7 @@ function DayModal({ sel, onClose, onCheck }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {sel.done.map(x => (
                 <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 9, borderLeft: `3px solid ${x.meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 12px' }}>
-                  <span style={{ fontSize: 14 }}>{x.meta.icon}</span>
+                  <span style={{ fontSize: 14 }}><Icon glyph={x.meta.icon} size="1em" /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.eqName}</div>
                     <div style={{ fontSize: 11, color: x.meta.color, fontWeight: 700 }}>{tr(x.meta.label)}</div>
@@ -1126,7 +1127,7 @@ function BucketView({ rows, today, onCheck }) {
                   <div key={r.cl.id} onClick={() => onCheck(r.cl.equipment_id)}
                     style={{ borderLeft: `3px solid ${meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px', cursor: 'pointer' }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name ?? '—'}</div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{r.eq.line_name ?? '—'} · {r.runDay ? `🏃 ${tr("ทุก")} ${r.cycle || '—'} ${tr("วันเดิน")}` : r.cycleText}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{r.eq.line_name ?? '—'} · {r.runDay ? `${tr("ทุก")} ${r.cycle || '—'} ${tr("วันเดิน")}` : r.cycleText}</div>
                     <div style={{ fontSize: 11, color: r.status === 'idle_skip' ? 'var(--muted)' : meta.color, fontWeight: 700, marginTop: 3 }}>
                       {r.runDay ? runDayText(r.runDay) : d == null ? (r.cycle ? tr("มีรอบแต่ยังไม่เคยตรวจ") : tr("ยังไม่ตั้งรอบ")) : d < 0 ? `${tr("เกิน")} ${Math.abs(d)} ${tr("วัน")}` : d === 0 ? tr("ครบวันนี้") : `${tr("อีก")} ${d} ${tr("วัน")} · ${fmtDay(r.nextDue)}`}
                     </div>

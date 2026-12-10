@@ -30,6 +30,7 @@ import { toneVar, toneDim } from '../../utils/statusTone';
 import { askConfirm } from '../../utils/askConfirm';
 import Modal from '../../components/Modal';
 import { CAT_META, CHIP_N, cancelBtnStyle, fmtMin, saveBtnStyle, workDate } from './shared';
+import Icon from '../../components/Icon';
 
 /* ═══════════════════════════════════════════════════════════════
    HISTORY TAB
@@ -385,7 +386,7 @@ export function HistoryTab({ role }) {
                         docMatchesNow(doc, { downtimes: dts, defects: defs }) === true);
                       if (same && !await askConfirm(
                         `${tr("กะนี้ออกใบ")} ${same.doc_no} ${tr("ไปแล้ว และเนื้อใบยังเหมือนเดิมทุกอย่าง")}\n\n`
-                        + tr("ถ้าแค่อยากได้กระดาษอีกแผ่น ให้กดปุ่ม 🧾 เลขที่ใบ (พิมพ์ซ้ำใบเดิม) แทน\n")
+                        + tr("ถ้าแค่อยากได้กระดาษอีกแผ่น ให้กดปุ่ม เลขที่ใบ (พิมพ์ซ้ำใบเดิม) แทน\n")
                         + tr('กด ตกลง = ออกใบใหม่อีกเลขหนึ่ง'))) return;
                       setHistSheet({ session: s, title: R.headline || '', dts, defs });
                     }}
@@ -525,7 +526,7 @@ export function HistoryTab({ role }) {
                             {!!doc.reprint_count && ` · ${tr("พิมพ์ซ้ำ")} ${doc.reprint_count} ${tr("ครั้ง")}`}
                             {match === false && (
                               <div style={{ color: 'var(--amber)', fontWeight: 700 }}>
-                                ⚠ {tr("ข้อมูลของกะนี้ถูกแก้หลังออกใบ — ปุ่ม 🧾 จะพิมพ์")} <u>{tr('ใบเดิมที่ยื่นไป')}</u> {tr("ไม่ใช่ข้อมูลล่าสุด (อยากได้ใบตามข้อมูลใหม่ ให้กด 📝 ออกใบรายงานปัญหา = ได้เลขที่ใบใหม่")})
+                                ⚠ {tr("ข้อมูลของกะนี้ถูกแก้หลังออกใบ — ปุ่ม จะพิมพ์")} <u>{tr('ใบเดิมที่ยื่นไป')}</u> {tr("ไม่ใช่ข้อมูลล่าสุด (อยากได้ใบตามข้อมูลใหม่ ให้กด ออกใบรายงานปัญหา = ได้เลขที่ใบใหม่")})
                               </div>
                             )}
                           </div>
@@ -771,7 +772,7 @@ export function HistoryTab({ role }) {
           if (!r.ok) { setHistSheet(v => v && { ...v, busy: false }); toast.error(r.reason); return; }
           setHistSheet(null);
           setProbDocs(m => ({ ...m, [hs.id]: [r.doc, ...(m[hs.id] || [])] }));
-          if (!r.printed) toast.error(`${tr("บันทึกใบ")} ${r.doc.doc_no} ${tr("แล้ว แต่เบราว์เซอร์บล็อก popup — กดปุ่ม")} 🧾 ${r.doc.doc_no} ${tr("เพื่อพิมพ์ซ้ำ")}`);
+          if (!r.printed) toast.error(`${tr("บันทึกใบ")} ${r.doc.doc_no} ${tr("แล้ว แต่เบราว์เซอร์บล็อก popup — กดปุ่ม")} ${r.doc.doc_no} ${tr("เพื่อพิมพ์ซ้ำ")}`);
           else toast.success(`${tr("ออกใบ")} ${r.doc.doc_no} ${tr("แล้ว")}`);
         };
         return (
@@ -793,7 +794,7 @@ export function HistoryTab({ role }) {
                 style={{ width: '100%', marginTop: 6, padding: '10px 12px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, fontFamily: 'inherit', boxSizing: 'border-box' }} />
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, marginBottom: 14, lineHeight: 1.6 }}>
                 {tr("ออกใหม่ได้ทุกเมื่อ — ดึงจาก downtime/ของเสียที่บันทึกไว้ของกะนี้")} <b>{tr('ไม่ต้องเซฟไฟล์เก็บเอง')}</b>
-                <br />{tr('📌 ระบบ')} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — ครั้งต่อไปกดปุ่ม 🧾 เลขที่ใบ เพื่อพิมพ์ใบเดิมซ้ำ")}
+                <br />{<><Icon glyph="📌" size="1em" /> {tr('ระบบ')}</>} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — ครั้งต่อไปกดปุ่ม เลขที่ใบ เพื่อพิมพ์ใบเดิมซ้ำ")}
               </div>
           </Modal>
         );

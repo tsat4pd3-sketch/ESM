@@ -37,7 +37,7 @@ export default function WorldFactoryMap({
     const m = {};
     comps.forEach(c => {
       const o = m[c.cc] || (m[c.cc] = {
-        cc: c.cc, meta: countries.find(x => x.cc === c.cc) || { cc: c.cc, name: c.cc, flag: '🏳️' },
+        cc: c.cc, meta: countries.find(x => x.cc === c.cc) || { cc: c.cc, name: c.cc, flag: '' },
         list: [], actual: 0, target: 0, dtMin: 0, ng: 0, oeeW: 0, oeeWSum: 0,
       });
       o.list.push(c);
@@ -239,7 +239,7 @@ export default function WorldFactoryMap({
                 <circle cx={x} cy={y} r={r * 2.1} fill={col} fillOpacity="0.16" filter="url(#wf-glow)" />
                 {c.real && <circle cx={x} cy={y} r={r + 5 * k} fill="none" stroke="#22c55e" strokeWidth={1.6 * k} opacity="0.6" />}
                 <circle cx={x} cy={y} r={r} fill={col} stroke="#fff" strokeWidth={(c.real ? 2.6 : 2) * k} />
-                <text x={x} y={y + 3.6 * k} textAnchor="middle" fontSize={11 * k}>{c.groupMeta?.icon || '🏭'}</text>
+                <text x={x} y={y + 3.6 * k} textAnchor="middle" fontSize={11 * k}>{c.groupMeta?.icon || ''}</text>
                 {c.real && <>
                   <circle cx={x + r} cy={y - r} r={6 * k} fill="#22c55e" stroke="#fff" strokeWidth={1.2 * k} />
                   <text x={x + r} y={y - r + 3 * k} textAnchor="middle" fill="#08120a" fontSize={11 * k} fontWeight="900">★</text>
@@ -272,7 +272,7 @@ export default function WorldFactoryMap({
                 {hover.kind === 'country' ? `${o.meta.flag} ${o.meta.name}` : `${o.flag} ${o.code}`}
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 5 }}>
-                {hover.kind === 'country' ? `${o.list.length} ${tr("โรงงาน")}` : `${o.groupMeta?.icon} ${o.groupMeta?.short} · ${o.region}`}
+                {hover.kind === 'country' ? `${o.list.length} ${tr("โรงงาน")}` : `${o.groupMeta?.short} · ${o.region}`}
               </div>
               {[['OEE', o.oee == null ? '—' : o.oee + '%', col],
               [tr("ผลิต/เป้า"), `${fmt(o.actual)}/${fmt(o.target)}`, 'var(--text)'],
@@ -294,14 +294,14 @@ export default function WorldFactoryMap({
           position: 'absolute', left: 10, top: 10, fontSize: 12, fontWeight: 700,
           background: 'rgba(5,13,24,0.78)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 10px', color: 'var(--text)',
         }}>
-          {zoomCc ? `${byCc.find(c => c.cc === zoomCc)?.meta.flag} ${byCc.find(c => c.cc === zoomCc)?.meta.name} · ${plants.length} ${tr("โรงงาน")}` : `🌏 ${tr("ทั้งโลก")} · ${comps.length} ${tr("โรงงาน")} · ${byCc.length} ${tr("ประเทศ")}`}
+          {zoomCc ? `${byCc.find(c => c.cc === zoomCc)?.meta.flag} ${byCc.find(c => c.cc === zoomCc)?.meta.name} · ${plants.length} ${tr("โรงงาน")}` : `${tr("ทั้งโลก")} · ${comps.length} ${tr("โรงงาน")} · ${byCc.length} ${tr("ประเทศ")}`}
         </div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
         <span><b>{tr('ขนาดวง')}</b> = {tr("ยอดผลิตของวันนั้น")}</span>
         <span><b>{tr('สี:')}</b> <b style={{ color: 'var(--green)' }}>●</b> {tr('ตามเป้า')} <b style={{ color: 'var(--amber)' }}>●</b> {tr('เฝ้าระวัง')} <b style={{ color: 'var(--red)' }}>●</b> {tr('ต้องแก้')}</span>
-        {!!groups.length && <span><b>{tr('ไอคอนในหมุด:')}</b> {groups.map(g => `${g.icon} ${g.short}`).join(' · ')}</span>}
+        {!!groups.length && <span><b>{tr('ไอคอนในหมุด:')}</b> {groups.map(g => `${g.short}`).join(' · ')}</span>}
         <span>★ = {tr("บริษัทเรา (ข้อมูลจริง")})</span>
         <span>{tr("คลิกประเทศ = ซูมเข้า · คลิกหมุด = เลือกทางเข้า")}</span>
       </div>

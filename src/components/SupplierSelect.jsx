@@ -16,7 +16,7 @@ const up = (s) => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
 
 export default function SupplierSelect({
   value = '', onChange, kinds, strict = false, allowFree = true, history = [],
-  placeholder = 'ค้นชื่อผู้ขาย / ผู้รับจ้าง…', freeHint = 'ผู้ขายรายใหม่ — เพิ่มเข้าทะเบียนได้ที่ /products แท็บ 🏭 Supplier',
+  placeholder = 'ค้นชื่อผู้ขาย / ผู้รับจ้าง…', freeHint = 'ผู้ขายรายใหม่ — เพิ่มเข้าทะเบียนได้ที่ /products แท็บ Supplier',
   disabled, inputStyle, style,
 }) {
   const { rows, failed, stale } = useSuppliersState();
@@ -32,7 +32,7 @@ export default function SupplierSelect({
       kind: r.kind, _pref: pref.size ? pref.has(r.kind) : false,
     }));
     tagged.sort((a, b) => (b._pref - a._pref) || a.label.localeCompare(b.label, 'th'));
-    const base = tagged.map(o => ({ ...o, group: pref.size ? (o._pref ? tr('🎯 ชนิดที่เกี่ยวข้อง') : tr('🏷️ ชนิดอื่น')) : undefined }));
+    const base = tagged.map(o => ({ ...o, group: pref.size ? (o._pref ? tr('ชนิดที่เกี่ยวข้อง') : tr('ชนิดอื่น')) : undefined }));
     return appendHistoryOptions(base, { history, current: value, keyOf: up, make: (v) => ({ kind: null, code: null }) });
   }, [rows, kinds, strict, value, history]);
   const sel = useMemo(() => options.find(o => o.key === up(value)) || null, [options, value]);

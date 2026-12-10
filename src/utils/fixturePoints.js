@@ -35,11 +35,11 @@ export const SHIM_REASONS = [
 ];
 
 export const SHIM_ACTIONS = [
-  { key: 'add',           label: '➕ ใส่ชิมเพิ่ม' },
-  { key: 'remove',        label: '➖ ถอดชิมออก' },
-  { key: 'replace_set',   label: '🔁 เปลี่ยนชุดชิม' },
-  { key: 'recount',       label: '🔢 ตรวจนับจริง' },
-  { key: 'part_replaced', label: '🔧 เปลี่ยนชิ้นส่วน (รีเซ็ต tool life)' },
+  { key: 'add',           label: 'ใส่ชิมเพิ่ม' },
+  { key: 'remove',        label: 'ถอดชิมออก' },
+  { key: 'replace_set',   label: 'เปลี่ยนชุดชิม' },
+  { key: 'recount',       label: 'ตรวจนับจริง' },
+  { key: 'part_replaced', label: 'เปลี่ยนชิ้นส่วน (รีเซ็ต tool life)' },
 ];
 
 const num = (v) => {

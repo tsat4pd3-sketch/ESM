@@ -24,6 +24,7 @@ import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { tr } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { Field, TimeInput24, cancelBtnStyle, inputStyle, saveBtnStyle } from './shared';
+import Icon from '../../components/Icon';
 
 /* ═══════════════════════════════════════════════════════════════
    SETUP TAB
@@ -122,7 +123,7 @@ export function DefectTypeSetup({ role }) {
       {items.length === 0 && <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีประเภทงานเสีย')}</div>}
 
       {[
-        ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.icon || ''} ${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
+        ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
         { key: 'common',          label: tr("Common (ทุกกระบวนการ)"), color: 'var(--muted)' },
         { key: null,              label: tr("ยังไม่กำหนดกระบวนการ"),   color: 'var(--muted)' },
       ].map(pg => {
@@ -172,7 +173,7 @@ export function DefectTypeSetup({ role }) {
               <Field label={tr('กระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
                   <option value="">{tr('ยังไม่กำหนด (แสดงทุกไลน์)')}</option>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                   <option value="common">{tr('Common (ทุกกระบวนการ)')}</option>
                 </select>
               </Field>
@@ -199,7 +200,7 @@ export function DefectTypeSetup({ role }) {
                 </label>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.6 }}>
                   {tr("ติ๊กแล้ว ของเสียประเภทนี้จะไม่ถูกนับใน %Q ของ OEE ทุกจอ แต่ยังนับใน \"มูลค่าของเสียทั้งหมด")}"
-                  <br />{tr("ประเภททั่วไปไม่ต้องติ๊ก — พนักงานติ๊ก 🧪 รายครั้งในฟอร์มบันทึกงานเสียได้อยู่แล้ว")}
+                  <br />{tr("ประเภททั่วไปไม่ต้องติ๊ก — พนักงานติ๊ก รายครั้งในฟอร์มบันทึกงานเสียได้อยู่แล้ว")}
                 </div>
               </div>
             </div>
@@ -268,7 +269,7 @@ function BreakLineRules({ policy, lines, canEdit, onClose }) {
       sub={<>
           <strong style={{ color: 'var(--text2)' }}>{policy.name_th}</strong> {tr('· ค่ากลาง')}{' '}
           <strong style={{ color: 'var(--green)' }}>{centralMin} {tr('นาที')}</strong> {tr("ใช้กับทุกไลน์ที่ไม่ได้ตั้งไว้ที่นี่")}
-          <br />{tr('💡 ตั้งที่')} <strong style={{ color: 'var(--text2)' }}>{tr('ไลน์แม่')}</strong> {tr("ครั้งเดียว ไลน์ลูกใต้มันได้ตามกันหมด — ถ้าไลน์ลูกตั้งเองไว้ ตัวเองชนะแม่")}
+          <br />{<><Icon glyph="💡" size="1em" /> {tr('ตั้งที่')}</>} <strong style={{ color: 'var(--text2)' }}>{tr('ไลน์แม่')}</strong> {tr("ครั้งเดียว ไลน์ลูกใต้มันได้ตามกันหมด — ถ้าไลน์ลูกตั้งเองไว้ ตัวเองชนะแม่")}
       </>}
       footer={<button onClick={onClose} style={cancelBtnStyle}>{tr('ปิด')}</button>}>
 
@@ -428,7 +429,7 @@ function BreakPolicySetup({ role }) {
      ตั้งผิด = หักพักซ้ำ → %A ของทุกจอเพี้ยน (เคสจริง 2026-09-14) · ดู migration 20260914_break_policies_ot_scope
      🔚 20/10 — พักที่ "เลื่อนตามเวลาเลิกกะ" (5ส.) ใช้ anchor='shift_end' แทนการแตกแถวตาม ot_scope
         (แตกแถวไม่ครอบวันหยุดมาโอ 8 ชม. · ดู migration 20261020_break_policies_shift_end_anchor_dr) */
-  const OT_LABEL = { always: '', ot: '🕕 เฉพาะวันทำโอ', no_ot: '🚫 เฉพาะวันไม่ทำโอ' };
+  const OT_LABEL = { always: '', ot: 'เฉพาะวันทำโอ', no_ot: 'เฉพาะวันไม่ทำโอ' };
   const PROC_LABEL = new Proxy({}, { get: (_, k) => procDisplay(k) }); // data-driven — master กระบวนการ
 
   return (
@@ -538,7 +539,7 @@ function BreakPolicySetup({ role }) {
                 </Field>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: -4, lineHeight: 1.55 }}>
-                🏖️ <strong style={{ color: 'var(--text2)' }}>{tr('วันหยุด (นาที)')}</strong> = {tr("ใช้เมื่อ")}<strong style={{ color: 'var(--text2)' }}>{tr('ปฏิทินบริษัท')}</strong>{tr("บอกว่าวันนั้นไม่ใช่วันทำงาน (เสาร์-อาทิตย์ที่ไม่ได้มาร์คว่าทำงาน · วันที่มาร์ค OT×1.5 / OT×2 / ม.75) — เช่น พักเที่ยงปกติ 50 วันหยุดใส่")} 60
+                <Icon glyph="🏖️" size="1em" /> <strong style={{ color: 'var(--text2)' }}>{tr('วันหยุด (นาที)')}</strong> = {tr("ใช้เมื่อ")}<strong style={{ color: 'var(--text2)' }}>{tr('ปฏิทินบริษัท')}</strong>{tr("บอกว่าวันนั้นไม่ใช่วันทำงาน (เสาร์-อาทิตย์ที่ไม่ได้มาร์คว่าทำงาน · วันที่มาร์ค OT×1.5 / OT×2 / ม.75) — เช่น พักเที่ยงปกติ 50 วันหยุดใส่")} 60
                 <br />{tr("เว้นว่าง = ใช้เท่ากันทุกวันเหมือนเดิม · ไลน์ที่ตั้งนาทีของตัวเองไว้ที่")} <strong style={{ color: 'var(--text2)' }}>{tr('ข้อยกเว้นรายไลน์')}</strong> {tr("ยังชนะค่านี้")}
               </div>
               {form.anchor === 'shift_end' && (
@@ -563,13 +564,13 @@ function BreakPolicySetup({ role }) {
                 </select>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>
                   {tr("ใช้กับพักที่มี 2 รอบสลับกันระหว่างวันทำโอ/ไม่ทำโอ เช่น พักเบรค OT — ตั้งไว้แล้วระบบจะหักแค่รอบที่เกิดจริง ไม่นับซ้ำ")}
-                  <br />{tr('💡 ถ้าพักนั้น')}<strong style={{ color: 'var(--text2)' }}>{tr('เลื่อนตามเวลาเลิกกะ')}</strong> ({tr("เช่น 5ส.) ให้ใช้ \"ยึดเวลาจาก → ท้ายกะ\" แทน จะได้ไม่ต้องแตกหลายแถว และครอบวันหยุดด้วย")}
+                  <br />{<><Icon glyph="💡" size="1em" /> {tr('ถ้าพักนั้น')}</>}<strong style={{ color: 'var(--text2)' }}>{tr('เลื่อนตามเวลาเลิกกะ')}</strong> ({tr("เช่น 5ส.) ให้ใช้ \"ยึดเวลาจาก → ท้ายกะ\" แทน จะได้ไม่ต้องแตกหลายแถว และครอบวันหยุดด้วย")}
                 </div>
               </Field>
               <Field label={tr('ใช้กับกระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
                   <option value="common">{tr('ทุกกระบวนการ')}</option>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label} ${tr("เท่านั้น")}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label} ${tr("เท่านั้น")}`.trim()}</option>)}
                 </select>
               </Field>
               <Field label={tr('ลำดับ')}>
@@ -652,7 +653,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
   const canEdit = can('daily_report', 'setup', role);
 
   const processGroups = [
-    ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.icon || ''} ${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
+    ...activeProcessTypes().map(pt => ({ key: pt.key, label: `${pt.label}`.trim(), color: pt.color || 'var(--muted)' })),
     { key: 'common',          label: 'Common (ทุกประเภท)', color: 'var(--muted)' },
   ];
 
@@ -665,7 +666,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
           {item.name_en && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{item.name_en}</div>}
         </div>
         <div style={{ fontSize: 11, color: 'var(--muted)', background: item.category === 'unplanned' ? 'var(--red-dim)' : 'var(--blue-dim)', borderRadius: 'var(--r-xs)', padding: '2px 6px' }}>
-          {item.category === 'unplanned' ? tr("⚠ นอกแผน") : tr("📋 ในแผน")}
+          {item.category === 'unplanned' ? tr("⚠ นอกแผน") : <><Icon glyph="📋" size="1em" /> {tr("ในแผน")}</>}
         </div>
         {/* 🔧 ธง "ของช่างไหม" (13/11) — ต้องเห็นจากลิสต์ ไม่ต้องเปิดทีละใบ
             🔴 "ยังไม่ระบุ" ต้องเด่นกว่า 2 อันแรก เพราะมันคือ "งานที่ยังไม่ได้ทำ" ไม่ใช่ค่าปกติ
@@ -679,7 +680,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
             <div title={tr(mbFlagMeta(fl).hint)}
               style={{ fontSize: 11, fontWeight: fl === 'unset' ? 800 : 600, color: meta.fg, background: meta.bg,
                        borderRadius: 'var(--r-xs)', padding: '2px 6px', whiteSpace: 'nowrap' }}>
-              {meta.ic} {tr(mbFlagMeta(fl).short)}
+              <Icon glyph={meta.ic} size="1em" /> {tr(mbFlagMeta(fl).short)}
             </div>
           );
         })()}
@@ -691,7 +692,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
             <div title={tr(qaPolicyMeta(qp).hint)}
               style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', background: 'var(--blue-dim)',
                        borderRadius: 'var(--r-xs)', padding: '2px 6px', whiteSpace: 'nowrap' }}>
-              {qaPolicyMeta(qp).icon} {tr(qaPolicyMeta(qp).short)}
+              <Icon glyph={qaPolicyMeta(qp).icon} size="1em" /> {tr(qaPolicyMeta(qp).short)}
             </div>
           );
         })()}
@@ -785,7 +786,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
               <Field label={tr('ชื่ออังกฤษ')}><input value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} style={inputStyle} /></Field>
               <Field label={tr('กระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                   <option value="common">{tr('Common (ทุกกระบวนการ)')}</option>
                 </select>
               </Field>
@@ -814,13 +815,13 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
               <Field label={tr('6 Big Losses (TPM) — สำหรับวิเคราะห์ ไม่กระทบ OEE')}>
                 <select value={form.six_big_loss} onChange={e => setForm(f => ({ ...f, six_big_loss: e.target.value }))} style={inputStyle}>
                   <option value="">{tr('— ยังไม่จัดหมวด —')}</option>
-                  {SIX_BIG_LOSSES.map(l => <option key={l.key} value={l.key}>{l.icon} {tr(l.label)} {tr('(กระทบ')} {l.oee})</option>)}
+                  {SIX_BIG_LOSSES.map(l => <option key={l.key} value={l.key}>{tr(l.label)} {tr('(กระทบ')} {l.oee})</option>)}
                 </select>
               </Field>
               <Field label={tr('8 Wastes (Lean) — สำหรับวิเคราะห์ ไม่กระทบ OEE')}>
                 <select value={form.waste_type} onChange={e => setForm(f => ({ ...f, waste_type: e.target.value }))} style={inputStyle}>
                   <option value="">{tr('— ยังไม่จัดหมวด —')}</option>
-                  {EIGHT_WASTES.map(w => <option key={w.key} value={w.key}>{w.icon} {tr(w.label)}</option>)}
+                  {EIGHT_WASTES.map(w => <option key={w.key} value={w.key}>{tr(w.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('เกิดกับเครื่องประเภทไหน (กรองช่องเลือกเครื่องตอนลง Downtime · ไม่ติ๊ก = ทุกเครื่อง)')}>
@@ -834,7 +835,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
                           const cur = f.equipment_kinds || [];
                           return { ...f, equipment_kinds: on ? cur.filter(x => x !== k.key) : [...cur, k.key] };
                         })} />
-                        {k.icon} {tr(k.label)} {tr('(ทั้งชนิด)')}
+                        <Icon glyph={k.icon} size="1em" /> {tr(k.label)} {tr('(ทั้งชนิด)')}
                       </label>
                     );
                   })}
@@ -899,7 +900,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
                                  borderRadius: 'var(--ctl-r)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                                  background: on ? 'var(--accent-dim)' : 'var(--card)',
                                  color: on ? 'var(--accent-ink)' : 'var(--text2)' }}>
-                        {qp.icon} {tr(qp.label)}
+                        <Icon glyph={qp.icon} size="1em" /> {tr(qp.label)}
                       </button>
                     );
                   })}

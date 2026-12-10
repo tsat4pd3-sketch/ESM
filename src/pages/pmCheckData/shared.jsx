@@ -8,7 +8,8 @@ import { dateLocale, tr } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
 import { AM_FREQ_META } from '../../utils/amCheckFreq';
 import { tint } from '../../utils/statusTone';
-import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';
+import Icon from '../../components/Icon';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* 🔩 จุดชิมของ fixture บนใบตรวจ PM (2026-09-08 · คำสั่ง user "shim record กับการตรวจใช้กลไกเดียวกัน")
    ข้อมูลแยกตาราง (fixture_points/fixture_shim_events) แต่ "รูป + หมุด" ชุดเดียวกับจุดตรวจ PM:
@@ -208,7 +209,7 @@ export function AmNotDueBar({ notDue = [], err = '', shown = false, onToggle }) 
   const fmt = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—')
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '7px 12px', marginBottom: 8, borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', fontSize: 12.5, color: 'var(--text2)' }}>
-      <span>🗓️ <b>{tr('ยังไม่ถึงรอบ')} {notDue.length} {tr('ข้อ')}</b> — {notDue.slice(0, 4).map(x => `${x.cp.name} (${tr(AM_FREQ_META[x.freq]?.label || x.freq)} · ${tr('ตรวจแล้ว')} ${fmt(x.lastDate)})`).join(' · ')}{notDue.length > 4 ? ' …' : ''}</span>
+      <span><Icon glyph="🗓️" size="1em" /> <b>{tr('ยังไม่ถึงรอบ')} {notDue.length} {tr('ข้อ')}</b> — {notDue.slice(0, 4).map(x => `${x.cp.name} (${tr(AM_FREQ_META[x.freq]?.label || x.freq)} · ${tr('ตรวจแล้ว')} ${fmt(x.lastDate)})`).join(' · ')}{notDue.length > 4 ? ' …' : ''}</span>
       <span style={{ flex: 1 }} />
       <button type="button" onClick={onToggle} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--card)', color: 'var(--text)', cursor: 'pointer' }}>
         {shown ? tr('ซ่อนข้อที่ยังไม่ถึงรอบ') : tr('แสดงเพื่อตรวจเพิ่ม')}
@@ -222,7 +223,7 @@ export function AmNotDueBar({ notDue = [], err = '', shown = false, onToggle }) 
 /* 🛡️ ป้าย Safety device ต่อหัวข้อตรวจ (08/12 · utils/safetyDevice.js) — ป้ายอย่างเดียว ไม่เปลี่ยนวิธีตรวจ */
 export function SafetyDeviceChip({ cp }) {
   if (!isSafetyDevice(cp)) return null
-  return <span title={tr(SAFETY_DEVICE_HINT)} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0 5px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>🛡 {SAFETY_DEVICE_LABEL}</span>
+  return <span title={tr(SAFETY_DEVICE_HINT)} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0 5px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}><Icon glyph="🛡" size="1em" /> {SAFETY_DEVICE_LABEL}</span>
 }
 
 export const pmHasInput = (results, notes) => !!(notes && String(notes).trim())

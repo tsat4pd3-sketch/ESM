@@ -130,7 +130,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล 5S')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={cfg} rows={rows} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)}
-        empty={data ? tr(canEdit ? 'ยังไม่มีใบตรวจตามตัวกรอง — กด ➕ เพิ่ม' : 'ยังไม่มีใบตรวจตามตัวกรอง') : tr('กำลังโหลด…')} />
+        empty={data ? tr(canEdit ? 'ยังไม่มีใบตรวจตามตัวกรอง — กด เพิ่ม' : 'ยังไม่มีใบตรวจตามตัวกรอง') : tr('กำลังโหลด…')} />
       {form && data && (
         <AuditForm year={year} edit={form.edit} kind={kind} rights={rights}
           ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}

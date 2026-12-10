@@ -66,7 +66,7 @@ export const kindOf = (key, kinds = INTEGRATION_KINDS) => kinds.find(k => k.key 
 /** ชนิดที่ไม่รู้จัก ไม่ทิ้งเงียบ — คืนป้าย "ไม่รู้จัก" ให้จอเขียน */
 export function kindLabel(key, kinds = INTEGRATION_KINDS) {
   const k = kindOf(key, kinds);
-  return k ? `${k.icon} ${tr(k.label)}` : `❓ ${key} ${tr('(ไม่รู้จัก)')}`;
+  return k ? `${tr(k.label)}` : `❓ ${key} ${tr('(ไม่รู้จัก)')}`;
 }
 
 /** สถานะต้นทางจากเวลารับล่าสุด — 'paused' | 'never' | 'online' | 'stale'

@@ -10,6 +10,7 @@ import useColumnHistory from '../../utils/useColumnHistory';
 import { tint } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
 import { CAT_META, ROLE_META } from './shared';
+import Icon from '../../components/Icon';
 
 /* ─── TimeInput24 — native time picker (spinner arrows + clock UI) ─── */
 function TimeInput24({ value = '', onChange, style = {} }) {
@@ -114,7 +115,7 @@ export function CreateEventForm({ form, setForm, groupedEvents, lines, matrix, c
 
         {catMeta && (
           <div style={{ padding: '10px 14px', borderRadius: 'var(--r-md)', background: catMeta.bg, border: `1px solid ${tint(catMeta.color, 'line')}`, display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ fontSize: 20 }}>{catMeta.icon}</span>
+            <span style={{ fontSize: 20 }}><Icon glyph={catMeta.icon} size="1em" /></span>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: catMeta.color }}>Category {selectedEvent.category} · {catMeta.labelTh}</div>
               <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{selectedEvent.name_th}</div>

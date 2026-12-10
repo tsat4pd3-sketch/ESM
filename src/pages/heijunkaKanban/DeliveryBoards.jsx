@@ -9,6 +9,7 @@ import { halfDayBreakIntervals, halfDayBreakBands, breakBandTitle } from '../../
 import { tr } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { LineBoardLink, card, chip } from './shared';
+import Icon from '../../components/Icon';
 
 /* ─── Delivery Timeline Board — 24h heijunka-style view of delivery rounds ── */
 export function DeliveryTimelineBoard({ rounds, deliveries, view, kanbanStd, fmt, lineMap, workDate, breakPolicies, nowMs }) {
@@ -52,7 +53,7 @@ export function DeliveryTimelineBoard({ rounds, deliveries, view, kanbanStd, fmt
 
   if (!Object.keys(byLine).length) return (
     <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-      {tr("วันนี้ยังไม่มีไลน์ที่มีแผนผลิต — ไลน์ที่ส่งตามคำขอ (ไม่ใช้รอบ) ดูเวลาที่จะขาดของได้ที่")} 🕐 Store Time Chart
+      {tr("วันนี้ยังไม่มีไลน์ที่มีแผนผลิต — ไลน์ที่ส่งตามคำขอ (ไม่ใช้รอบ) ดูเวลาที่จะขาดของได้ที่")} <Icon glyph="🕐" size="1em" /> Store Time Chart
     </div>
   );
 
@@ -168,7 +169,7 @@ export function DeliveryTimelineBoard({ rounds, deliveries, view, kanbanStd, fmt
               }}>
               {/* ⚠️ ต้องพิมพ์ "เวลาส่งจริง" บนบล็อกเสมอ — จอกับข้อมูลจะได้ไม่มีทางเถียงกันเงียบๆ อีก */}
               <div style={{ fontSize: 11, fontWeight: 800, color: status.top, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {hitBreak ? '⚠' : '🎴'}{hhmm}{cards > 0 ? ` · ${cards}${tr("ใบ")}` : ''}
+                {hitBreak ? '⚠' : <><Icon glyph="🎴" size="1em" /></>}{hhmm}{cards > 0 ? ` · ${cards}${tr("ใบ")}` : ''}
               </div>
             </div>
           );
@@ -192,7 +193,7 @@ export function DeliveryTimelineBoard({ rounds, deliveries, view, kanbanStd, fmt
           { c: 'var(--red)', icon: '🔴', label: tr("ค้างส่ง") },
         ].map(item => (
           <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.5px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}>{item.icon}</span>
+            <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', background: `${tint(item.c, 'dim')}`, border: `1.5px solid ${tint(item.c, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}><Icon glyph={item.icon} size="1em" /></span>
             <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr(item.label)}</span>
           </div>
         ))}
@@ -235,7 +236,7 @@ export function DeliveryTimelineBoard({ rounds, deliveries, view, kanbanStd, fmt
               return (
                 <div key={expandKey} style={{ borderTop: '1px solid var(--border2)', padding: '10px 14px', background: 'var(--bg)' }}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>
-                    {r.shift === 'night' ? '🌙' : '☀️'} {tr('รอบ')} {r.round_no} {tr('— ตัดยอด')} {(r.cutoff_time||'').slice(0,5) || '—'} {tr('· ส่ง')} {(r.delivery_time||'').slice(0,5)} · {alloc.totalKanban} {tr('การ์ด ·')} {getRoundStatus(r, confirmedSet, receivedMap, workDate, nowMs).label}
+                    {r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>} {tr('รอบ')} {r.round_no} {tr('— ตัดยอด')} {(r.cutoff_time||'').slice(0,5) || '—'} {tr('· ส่ง')} {(r.delivery_time||'').slice(0,5)} · {alloc.totalKanban} {tr('การ์ด ·')} {getRoundStatus(r, confirmedSet, receivedMap, workDate, nowMs).label}
                   </div>
                   {alloc.parts.length === 0 ? (
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มี demand พาร์ทย่อยที่ตกในรอบนี้')}</div>
@@ -290,7 +291,7 @@ export function DeliveryRoundsPanel({ rounds, deliveries, onConfirm, confirming,
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', marginBottom: collapsed ? 0 : 16 }}
         onClick={() => setCollapsed(v => !v)}>
         <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>
-          ⏰ {tr("รอบจัดส่ง")}{(() => { const { startMs, endMs } = dayFrameMs(workDate); return nowMs >= startMs && nowMs < endMs ? tr("วันนี้") : ` ${workDate}`; })()} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>({rounds.length} {tr("รอบ")})</span>
+          <Icon glyph="⏰" size="1em" /> {tr("รอบจัดส่ง")}{(() => { const { startMs, endMs } = dayFrameMs(workDate); return nowMs >= startMs && nowMs < endMs ? tr("วันนี้") : ` ${workDate}`; })()} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>({rounds.length} {tr("รอบ")})</span>
         </div>
         <span style={{ color: 'var(--muted)', fontSize: 14 }}>{collapsed ? '▶' : '▼'}</span>
       </div>
@@ -313,7 +314,7 @@ export function DeliveryRoundsPanel({ rounds, deliveries, onConfirm, confirming,
                   return (
                     <div key={r.id} style={{ background: 'var(--card-surf)', borderRadius: 'var(--r-md)', padding: '8px 10px', border: `1px solid ${status.border}`, opacity: isConf ? 0.8 : 1 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>{r.shift === 'night' ? '🌙' : '☀️'} {tr('รอบ')} {r.round_no}</div>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>} {tr('รอบ')} {r.round_no}</div>
                         <span style={chip(status.bg, status.color)}>{tr(status.label)}</span>
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>
@@ -325,7 +326,7 @@ export function DeliveryRoundsPanel({ rounds, deliveries, onConfirm, confirming,
                         return (
                           <div style={{ fontSize: 11, marginTop: 2, color: tp.trips > 1 ? 'var(--amber)' : 'var(--muted)', fontWeight: tp.trips > 1 ? 700 : 400 }}
                             title={tp.assigned ? tr('คิดจากรถของคนขับที่มอบหมายรอบนี้ (หน้า มอบหมายขนส่ง)') : (tp.capFallback ? tr('รถของคนขับที่มอบหมายยังไม่ตั้งความจุ — คิดจากคันจุมากสุดในระบบแทน (ตั้งจุที่หน้า มอบหมายขนส่ง)') : tr('ยังไม่มอบหมายคนขับ — คิดจากรถที่จุมากสุด'))}>
-                            {tp.veh.icon} {alloc.totalKanban} {tr('กล่อง ÷ จุ')} {tp.cap} = <b>{tp.trips} {tr('เที่ยว')}</b>{tp.assigned ? '' : (tp.capFallback ? tr(" (รถคนขับยังไม่ตั้งจุ)") : tr(" (ยังไม่มอบหมายรถ)"))}
+                            <Icon glyph={tp.veh.icon} size="1em" /> {alloc.totalKanban} {tr('กล่อง ÷ จุ')} {tp.cap} = <b>{tp.trips} {tr('เที่ยว')}</b>{tp.assigned ? '' : (tp.capFallback ? tr(" (รถคนขับยังไม่ตั้งจุ)") : tr(" (ยังไม่มอบหมายรถ)"))}
                           </div>
                         );
                       })()}

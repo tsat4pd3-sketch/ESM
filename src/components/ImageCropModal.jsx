@@ -5,6 +5,7 @@ import { looksLikeImage, isGifFile, extOf, GIF_MAX_BYTES } from '../utils/imageF
 import Segmented from './Segmented';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ─── ImageCropModal ───────────────────────────────────────────────────────
    Crop/reposition + zoom รูปก่อนอัปโหลด ให้เห็นกรอบจริงที่จะถูกใช้แสดงผล
    ป้องกันรูปตกขอบ/ล้นกรอบ — ใช้ร่วมกันได้ทุกหน้าที่มีการอัปโหลดรูป
@@ -270,14 +271,14 @@ export default function ImageCropModal({
         )}
         {!useFull && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
-            <span style={{ fontSize: 13 }}>🔍</span>
+            <span style={{ fontSize: 13 }}><Icon glyph="🔍" size="1em" /></span>
             <input type="range" min={minScale * 0.4} max={minScale * 4} step={0.01} value={scale}
               onChange={e => onScaleChange(Number(e.target.value))} style={{ flex: 1 }} />
           </div>
         )}
         <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginTop: 6 }}>
           {isGif
-            ? tr("🎞️ รูปขยับ (GIF) จะถูกใช้ทั้งภาพเพื่อคงการเคลื่อนไหว — การ crop/ซูมในกรอบนี้ไม่มีผลกับไฟล์จริง")
+            ? <><Icon glyph="🎞️" size="1em" /> {tr("รูปขยับ (GIF) จะถูกใช้ทั้งภาพเพื่อคงการเคลื่อนไหว — การ crop/ซูมในกรอบนี้ไม่มีผลกับไฟล์จริง")}</>
             : useFull
               ? (fullHint || tr("เก็บทั้งภาพไว้ ไม่ตัดอะไรทิ้ง"))
               : tr("ลากรูปเพื่อขยับตำแหน่ง • เลื่อนแถบเพื่อซูม — กรอบนี้คือพื้นที่จริงที่จะแสดงผล")}

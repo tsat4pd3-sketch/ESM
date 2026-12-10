@@ -7,6 +7,7 @@ import { getWorkDate, addDaysStr } from '../utils/workDate';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import { tr } from '../utils/i18n';
 import { bookingWindow, suggestOrderQty, lineValue, topUpQty, usageLineState, budgetState } from '../utils/storeUsage';
+import Icon from '../components/Icon';
 
 /* ══ 📦 Store Usage — MOCKUP ใบจองใช้ล่วงหน้า 1 เดือน (2026-12-04 · คำสั่ง user) ══════════════════
    "หน่วยงานต้องจองล่วงหน้า 1 เดือน เพื่อให้ store usage สั่งของเข้ามาเติมสต็อกให้เหมาะสมกับความต้องการ"
@@ -18,8 +19,8 @@ import { bookingWindow, suggestOrderQty, lineValue, topUpQty, usageLineState, bu
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
 const TABS = [
-  { key: 'booking', label: '📝 ใบสั่ง Asset Usage (แผนก)' },
-  { key: 'summary', label: '📊 รวมยอดจอง → สั่งซื้อ (สโตร์)' },
+  { key: 'booking', label: 'ใบสั่ง Asset Usage (แผนก)' },
+  { key: 'summary', label: 'รวมยอดจอง → สั่งซื้อ (สโตร์)' },
 ];
 
 /* ทะเบียนตัวอย่าง — avg3 = ใช้จริงเฉลี่ย 3 เดือน (null = ยังไม่มีประวัติ) */
@@ -243,7 +244,7 @@ function SummaryTab({ win }) {
         <div style={{ ...card, background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', fontSize: 13 }}>
           ⚠️ <b>{notBooked.length} CC ยังไม่ส่งใบจอง</b> ({notBooked.map(c => `${c.cc} ${c.name}`).join(' · ')})
           — ยอดจองรวมด้านล่าง<b>ยังไม่นับ</b> CC เหล่านี้ · ระบบไม่เดายอดแทน ให้ตามจองหรือสั่งเผื่อเอง
-          <button style={{ ...btn(false), marginLeft: 10, padding: '4px 10px' }} onClick={() => toast.info('ตัวอย่าง: ส่งแจ้งเตือนในแอปถึงหัวหน้า CC ที่ยังไม่จอง')}>🔔 แจ้งเตือน CC ที่ยังไม่จอง</button>
+          <button style={{ ...btn(false), marginLeft: 10, padding: '4px 10px' }} onClick={() => toast.info('ตัวอย่าง: ส่งแจ้งเตือนในแอปถึงหัวหน้า CC ที่ยังไม่จอง')}><Icon glyph="🔔" size="1em" /> แจ้งเตือน CC ที่ยังไม่จอง</button>
         </div>
       )}
 
@@ -252,7 +253,7 @@ function SummaryTab({ win }) {
           <b style={{ fontSize: 15 }}>ยอดจองรวม เทียบคงคลัง</b>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>ต้องสั่ง = จองรวม + Min − คงคลัง − PR ค้างรับ (ปัดขึ้นตามแพ็ค)</span>
           <span style={{ flex: 1 }} />
-          <button style={btn(true)} onClick={() => toast.success(`ตัวอย่าง: สร้างใบขอซื้อ ${toOrder.length} รายการ`)}>🛒 สร้างใบขอซื้อ (PR) {toOrder.length} รายการ</button>
+          <button style={btn(true)} onClick={() => toast.success(`ตัวอย่าง: สร้างใบขอซื้อ ${toOrder.length} รายการ`)}><Icon glyph="🛒" size="1em" /> สร้างใบขอซื้อ (PR) {toOrder.length} รายการ</button>
         </div>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>

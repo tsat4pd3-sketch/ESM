@@ -33,6 +33,7 @@ import { TAG_MAX_DAYS } from '../utils/qualityBin';
 import { notifyEvent } from '../utils/notifyEvent';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 const num = v => (v === '' || v == null ? 0 : (Number(v) || 0));
 
 const BINS = [
@@ -191,7 +192,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
               <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
                 <input type="checkbox" checked={r.on} onChange={e => set(b.key, { on: e.target.checked })}
                   style={{ width: 16, height: 16, accentColor: b.color }} />
-                <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}>{b.icon} {tr(b.name)}</span>
+                <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}><Icon glyph={b.icon} size="1em" /> {tr(b.name)}</span>
                 <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(b.sub)}</span>
               </label>
 
@@ -223,7 +224,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
 
         {!created && repaired > 0 && (
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.5 }}>
-            ℹ️ {tr("รายการนี้ลง “ซ่อม")} {repaired.toLocaleString(dateLocale())} {tr("ชิ้น” ไว้ด้วย — ถ้าของกลุ่มนั้นผ่านถังเหลืองมาแล้ว ให้ไปกรอกผลซ่อม (OK/NG) ที่ใบถังเหลืองใบเดิม อย่าสร้างใบใหม่ ไม่งั้นจำนวนจะซ้ำ")}
+            <Icon glyph="ℹ️" size="1em" /> {tr("รายการนี้ลง “ซ่อม")} {repaired.toLocaleString(dateLocale())} {tr("ชิ้น” ไว้ด้วย — ถ้าของกลุ่มนั้นผ่านถังเหลืองมาแล้ว ให้ไปกรอกผลซ่อม (OK/NG) ที่ใบถังเหลืองใบเดิม อย่าสร้างใบใหม่ ไม่งั้นจำนวนจะซ้ำ")}
           </div>
         )}
 
@@ -273,7 +274,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
             borderRadius: 'var(--r-md)', padding: 14, fontSize: 12.5, color: 'var(--text)', lineHeight: 1.7 }}>
             <b style={{ color: 'var(--green)', fontSize: 13.5 }}>{tr('✅ ลงถังเรียบร้อย')}</b>
             {created.map(c => (
-              <div key={c.key}>{c.icon} {c.name} — {c.qty.toLocaleString(dateLocale())} {tr('ชิ้น')}</div>
+              <div key={c.key}><Icon glyph={c.icon} size="1em" /> {c.name} — {c.qty.toLocaleString(dateLocale())} {tr('ชิ้น')}</div>
             ))}
             <div style={{ marginTop: 8, color: 'var(--muted)', fontSize: 11.5 }}>
               {tr("ช่องที่ยังไม่รู้ตอนนี้ (ผลพิจารณา QA · ผลการซ่อม OK/NG · วันนำกลับเข้ากระบวนการ) กรอกทีหลังได้ที่หน้าถังเหลือง/ถังแดง")}
@@ -281,7 +282,7 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
             <Link to="/qa?tab=bins" onClick={onClose}
               style={{ display: 'inline-block', marginTop: 10, padding: '7px 14px', borderRadius: 8,
                 background: '#22c55e', color: '#06230f', fontWeight: 800, fontSize: 12.5, textDecoration: 'none' }}>
-              🗑️ {tr("ไปดูใบในถัง")} →
+              <Icon glyph="🗑️" size="1em" /> {tr("ไปดูใบในถัง")} →
             </Link>
           </div>
         )}

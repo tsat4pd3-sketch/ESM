@@ -6,6 +6,7 @@ import { tr } from '../../utils/i18n';
 import { Badge, cardSt } from './shared';
 import { EQUIP_SYN, fourMOf } from './deepDiveData';
 import { fmtNum } from './data';
+import Icon from '../../components/Icon';
 
 /* ── หน้าหลัก ─────────────────────────────────────────────────────────────────────────── */
 /* ── 🔬 เจาะปัญหา 1 กะจริง ─────────────────────────────────────────────────────────────── */
@@ -16,7 +17,7 @@ const StepHead = ({ n, icon, title, sub, tone }) => (
       background: tone || 'var(--accent)', color: tone ? '#08120a' : 'var(--accent-ink)', fontWeight: 800, fontSize: 13,
     }}>{n}</div>
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 15, fontWeight: 800 }}>{icon} {title}</div>
+      <div style={{ fontSize: 15, fontWeight: 800 }}><Icon glyph={icon} size="1em" /> {title}</div>
       {sub && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, lineHeight: 1.55 }}>{sub}</div>}
     </div>
   </div>
@@ -136,7 +137,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
         lines: [
           topFails[0] ? `✅ “${topFails[0].dt_type}” มีใน FMEA · S=${D.n('s1', 6, 8)} O=${D.n('o1', 3, 5)} D=${D.n('d1', 7, 9)} → RPN ${D.n('r1', 150, 280)} (เกินเกณฑ์ 100)` : null,
           topDef ? `✅ “${topDef.def_type}” มีใน FMEA · แต่ action ที่เขียนไว้ยัง “ยังไม่ดำเนินการ”` : null,
-          topFails[2] ? `🆕 “${topFails[2].dt_type}” ${'—'} ไม่มีใน FMEA เลย = ต้อง revise เพิ่ม failure mode ใหม่` : null,
+          topFails[2] ? `“${topFails[2].dt_type}” ${'—'} ไม่มีใน FMEA เลย = ต้อง revise เพิ่ม failure mode ใหม่` : null,
         ].filter(Boolean),
       }),
     },
@@ -215,14 +216,14 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
           borderRadius: 'var(--r-md)', padding: '8px 10px', marginBottom: 10,
         }}>
           ✅ {tr("จัดกลุ่มจาก")}<b>{tr('ค่าที่หัวหน้าตั้งไว้เองใน master')}</b> ({tr("ประเภท")} Downtime → 6 Big Losses)
-          <b> {tr('ไม่ใช่การเดาจากข้อความ')}</b> — {tr("แก้การจัดหมวดได้ที่ Daily Report → ⚙️ ตั้งค่า")}
+          <b> {tr('ไม่ใช่การเดาจากข้อความ')}</b> — {tr("แก้การจัดหมวดได้ที่ Daily Report → ตั้งค่า")}
         </div>
 
         <div style={gcol(isMobile ? 1 : 2)}>
           {known.map(g => (
             <div key={g.key} style={{ background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '10px 11px', borderLeft: `3px solid ${g.meta.color}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 800 }}>{g.meta.icon} {tr(g.meta.label)}</span>
+                <span style={{ fontSize: 13, fontWeight: 800 }}><Icon glyph={g.meta.icon} size="1em" /> {tr(g.meta.label)}</span>
                 <span style={{ fontSize: 15, fontWeight: 800, color: g.meta.color }}>
                   {g.min > 0 ? `${fmtNum(g.min)} ${tr("นาที")}` : `${fmtNum(g.qty)} ${tr("ชิ้น")}`}
                 </span>
@@ -261,7 +262,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
           }}>
             ⚪ <b style={{ color: 'var(--text2)' }}>{tr('ยังไม่จัดหมวด')} {fmtNum(unknownLoss.min)} {tr('นาที')}</b> ({unknownLoss.count} {tr('รายการ:')}{' '}
             {unknownLoss.types.map(t => `“${t.name}”`).join(' · ')}) —
-            {tr("ไปติ๊ก 6 Big Losses ให้ประเภทนี้ที่ ⚙️ ตั้งค่า แล้วภาพข้างบนจะครบขึ้นเอง")}
+            {tr("ไปติ๊ก 6 Big Losses ให้ประเภทนี้ที่ ตั้งค่า แล้วภาพข้างบนจะครบขึ้นเอง")}
           </div>
         )}
 
@@ -271,7 +272,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
             marginTop: 9, fontSize: 12.5, lineHeight: 1.6, background: 'rgba(245,154,63,.09)',
             border: '1px solid var(--accent2)', borderRadius: 'var(--r-md)', padding: '8px 10px',
           }}>
-            🔗 <b>{tr('ต่อกลับชั้นที่ 1 ได้ทันที')}</b> — A {tr("ที่ตกไป อธิบายได้ด้วยเครื่องเสีย + ตั้งเครื่อง รวม")} <b>{fmtNum(aMin)} {tr('นาที')}</b> · {tr("ส่วน P กับ Q มีก้อนของตัวเองแยกกันชัดเจน")}
+            <Icon glyph="🔗" size="1em" /> <b>{tr('ต่อกลับชั้นที่ 1 ได้ทันที')}</b> — A {tr("ที่ตกไป อธิบายได้ด้วยเครื่องเสีย + ตั้งเครื่อง รวม")} <b>{fmtNum(aMin)} {tr('นาที')}</b> · {tr("ส่วน P กับ Q มีก้อนของตัวเองแยกกันชัดเจน")}
           </div>
         )}
 
@@ -281,7 +282,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
             marginTop: 9, fontSize: 12.5, lineHeight: 1.6, background: 'var(--red-dim)',
             border: '1px solid var(--red)', borderRadius: 'var(--r-md)', padding: '8px 10px',
           }}>
-            🔎 <b>{m} {tr('เสีย')} {n} {tr('ครั้งในกะเดียว')}</b> {tr('— คนละอาการกัน (')}{machRows.filter(d => d.machine_no === m).map(d => d.description?.trim() || d.dt_type).join(' / ')})
+            <Icon glyph="🔎" size="1em" /> <b>{m} {tr('เสีย')} {n} {tr('ครั้งในกะเดียว')}</b> {tr('— คนละอาการกัน (')}{machRows.filter(d => d.machine_no === m).map(d => d.description?.trim() || d.dt_type).join(' / ')})
             <div style={{ color: 'var(--muted)', marginTop: 3 }}>
               {tr("เสียหลายจุดในกะเดียว = มักเป็นเรื่องสภาพเครื่องโดยรวม ไม่ใช่อุบัติเหตุรายครั้ง — นี่คือจุดที่ควรถามต่อว่า “เคยคาดไว้ใน FMEA มั้ย")}”
             </div>
@@ -317,7 +318,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
             marginTop: 9, fontSize: 12.5, lineHeight: 1.6, background: 'rgba(236,72,153,0.08)',
             border: '1px solid #ec4899', borderRadius: 'var(--r-md)', padding: '8px 10px',
           }}>
-            🔗 <b>{tr('4M · Machine — เวลาที่หาย กับ ของเสีย ชี้ไปที่ “')}{equip}{tr('” ตัวเดียวกัน')}</b>
+            <Icon glyph="🔗" size="1em" /> <b>{tr('4M · Machine — เวลาที่หาย กับ ของเสีย ชี้ไปที่ “')}{equip}{tr('” ตัวเดียวกัน')}</b>
             <div style={{ marginTop: 3 }}>
               {tr("ฝั่งเครื่องหยุด")}: “{machRows.map(r => r.description?.trim()).filter(Boolean)[0] || machRows[0]?.dt_type}” ·
               {tr("ฝั่งของเสีย")}: “{(f.description || f.def_type || '').trim()}” ({fmtNum(f.qty)} {tr("ชิ้น")})
@@ -392,10 +393,10 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
                 border: sim ? '1px dashed var(--blue)' : '1px solid var(--border)',
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, fontWeight: 800 }}>{d.icon} {d.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: 800 }}><Icon glyph={d.icon} size="1em" /> {d.name}</span>
                   {d.n == null ? <Badge>{tr('โหลดไม่ได้')}</Badge>
                     : has ? <Badge tone="real">{fmtNum(d.n)} {tr('แถว')}</Badge>
-                      : sim ? <Badge tone="sim">{tr('🧪 จำลอง')}</Badge> : <Badge tone="guess">{tr('0 แถว')}</Badge>}
+                      : sim ? <Badge tone="sim">{<><Icon glyph="🧪" size="1em" /> {tr('จำลอง')}</>}</Badge> : <Badge tone="guess">{tr('0 แถว')}</Badge>}
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '5px 0 7px', lineHeight: 1.55 }}>{tr(d.q)}</div>
 
@@ -436,7 +437,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
         <div style={{ display: 'grid', gap: 7, fontSize: 12.5, lineHeight: 1.65 }}>
           <div>
             <b>{tr('ตัวฉุดหลัก:')}</b> {worstK ? `${worstK} (${(+apq.find(a => a.k === worstK).v).toFixed(0)}%)` : '—'}
-            {known[0] ? <> {tr('· ความสูญเสียหลักคือ')} <b>{known[0].meta.icon} {tr(known[0].meta.label)}</b> ({fmtNum(known[0].min)} {tr("นาที")})</> : null}
+            {known[0] ? <> {tr('· ความสูญเสียหลักคือ')} <b><Icon glyph={known[0].meta.icon} size="1em" /> {tr(known[0].meta.label)}</b> ({fmtNum(known[0].min)} {tr("นาที")})</> : null}
           </div>
           {ngTotal > 0 && <div><b>{tr('ฝั่งคุณภาพ:')}</b> {tr('ของเสีย')} {fmtNum(ngTotal)} {tr('ชิ้น —')} {dd.def.map(f => f.def_type).join(' · ')}</div>}
           <div style={{ color: 'var(--muted)' }}>
@@ -445,7 +446,7 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 7 }}>
             <b>{tr('ที่ยังตอบไม่ได้')}</b> {tr("คือชั้น 3 — ต้องมี 2 อย่าง")}:
             <div style={{ marginTop: 4, display: 'grid', gap: 3, color: 'var(--text2)' }}>
-              <div>{tr('① เพิ่ม')}<b>{tr('ช่อง 4M ที่ประเภท Downtime')}</b> {tr('เพื่อเลิกเดาจากข้อความ (แก้ที่ Daily Report → ⚙️ ตั้งค่า)')}</div>
+              <div>{tr('① เพิ่ม')}<b>{tr('ช่อง 4M ที่ประเภท Downtime')}</b> {tr('เพื่อเลิกเดาจากข้อความ (แก้ที่ Daily Report → ตั้งค่า)')}</div>
               <div>
                 ② {tr("ลง")}<b>{tr('เอกสาร Flow / PFMEA / Control Plan')}</b> {tr("ให้ครอบคลุมพาร์ทที่ผลิตจริง — หน้าจอมีแล้วที่")} <b>/pe-docs</b> {tr('ตอนนี้ลงไป')} {fmtNum(dd.pe.totalSets)} {tr("พาร์ท")}
                 {peSet ? tr(" (รวมพาร์ทของกะนี้แล้ว)") : tr(" แต่ยังไม่มีพาร์ทของกะนี้")}
@@ -455,11 +456,11 @@ export function DeepDiveTab({ dd, err, demoOn, navigate, isMobile }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
           {[
-            { l: '🔎 เปิดกะนี้ใน Daily Report', to: '/daily-report' },
-            { l: '📊 ดู OEE ย้อนหลังไลน์นี้', to: '/oee-analytics' },
-            { l: '🧠 วิเคราะห์สาเหตุ (Lean)', to: '/oee-analytics?tab=insight' },
-            { l: '📐 Flow / PFMEA / Control Plan', to: peLink },
-            { l: '🔧 ใบแจ้งซ่อม', to: '/mtn-repair' },
+            { l: 'เปิดกะนี้ใน Daily Report', to: '/daily-report' },
+            { l: 'ดู OEE ย้อนหลังไลน์นี้', to: '/oee-analytics' },
+            { l: 'วิเคราะห์สาเหตุ (Lean)', to: '/oee-analytics?tab=insight' },
+            { l: 'Flow / PFMEA / Control Plan', to: peLink },
+            { l: 'ใบแจ้งซ่อม', to: '/mtn-repair' },
           ].map(b => (
             <button key={b.to} onClick={() => navigate(b.to)} style={{
               fontSize: 12, fontWeight: 700, padding: '7px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',

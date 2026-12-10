@@ -54,6 +54,7 @@ import { chartAnim } from '../utils/motion';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { monthsShort, MONTHS_SHORT_TH } from '../utils/dateFormat';
+import Icon from './Icon';
 /* ═══ 📑 KPI รายเดือน (เฟส 1 · 2026-08-24 — เฟส 2 กรอกมือ + Excel 3 ชีท + drill-down · คำสั่ง user) ═══
    แทน "แพ็คกระดาษรายเดือน" ที่ปริ้นเซ็นกัน (Internal Defect Report ราย section + OEE รายเดือน)
    ซึ่งเป็นหลักฐานเบื้องหลังฟอร์ม KPI Monitoring FM-HRM-6-024
@@ -851,7 +852,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
        🔴 เส้นประ + ไม่มีจุดสีคะแนน: ขาไม่มีคะแนนของตัวเอง (คะแนน 1/0.5/0 มาจากค่ารวมตัวเดียวเท่านั้น)
        ค่าโรงงาน (value_scope=plant): ขาอยู่ที่นิยามเดียวกับค่ารวม ⇒ หา id ผ่าน valueDefOf เหมือนช่องกรอก */
     extra: formulaPartSeries(fInfo[(valueDefOf(d2) || d2).id])
-      .map(pt => ({ key: pt.key, label: `🔬 ${pt.label}`, vals: Array.from({ length: 12 }, (_, i) => pt.months[i + 1] ?? null) }))
+      .map(pt => ({ key: pt.key, label: `${pt.label}`, vals: Array.from({ length: 12 }, (_, i) => pt.months[i + 1] ?? null) }))
       .filter(x => x.vals.some(v => v != null)),
   });
 
@@ -1153,7 +1154,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     if (isInherited(d2)) { toast.error(`"${defName(d2)}" ${tr("ตกทอดมาจาก")} ${defScopeTag(d2)} — ${tr("ปิดใช้งานได้ที่ขอบเขตนั้นเท่านั้น (ถ้าไม่อยากให้โชว์ที่นี่ ให้ตั้งแถวของระดับนี้เอง")})`); return; }
     const sharedWarn = valueScopeOf(d2) === 'plant' && isPlant(scope)
       ? '\n\n⚠️ KPI นี้เป็น "ค่าโรงงาน" — ทุกหน่วยที่ถือ KPI นี้จะไม่มีตัวเลขโชว์ทันทีที่ปิด' : '';
-    if (!await askConfirm(`${tr("ปิดใช้งาน")} KPI "${defName(d2)}"?\n${tr("ค่าที่กรอกไว้ยังอยู่ (soft delete) — เปิดคืนได้ที่แผง \"🗄️ ปิดใช้งานอยู่\" ใต้แถบปุ่มของตารางนี้")}${sharedWarn}`)) return;
+    if (!await askConfirm(`${tr("ปิดใช้งาน")} KPI "${defName(d2)}"?\n${tr("ค่าที่กรอกไว้ยังอยู่ (soft delete) — เปิดคืนได้ที่แผง \"ปิดใช้งานอยู่\" ใต้แถบปุ่มของตารางนี้")}${sharedWarn}`)) return;
     const { data: r, error } = await supabase.from('kpi_definitions').update({ is_active: false }).eq('id', d2.id).select('id');
     if (error || !r?.length) { toast.error(tr('ปิดใช้งานไม่สำเร็จ') + (error ? ': ' + error.message : tr(" (ไม่มีสิทธิ์)"))); return; }
     loadDefs();
@@ -1227,7 +1228,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                             )}
                             {fInfo[(valueDefOf(d2) || d2).id] && (() => { const fi = fInfo[(valueDefOf(d2) || d2).id]; const missN = Object.keys(fi.missing).filter(m => !fi.usedManual.includes(Number(m))).length; return (
                               <span title={formulaSummaryText(fi)} style={{ marginLeft: 5, fontSize: 11, color: missN ? '#f59e0b' : '#38bdf8' }}>
-                                {tr("คำนวณจากตัวเลขฐาน")}{missN ? ` · ${tr("ขาดตัวเลขฐาน")} ${missN} ${tr("เดือน")}` : ''}{fi.usedManual.length ? ` · ✍️ ${fi.usedManual.length} ${tr("เดือนยังใช้ค่ากรอกมือ")}` : ''}
+                                {tr("คำนวณจากตัวเลขฐาน")}{missN ? ` · ${tr("ขาดตัวเลขฐาน")} ${missN} ${tr("เดือน")}` : ''}{fi.usedManual.length ? ` · ${fi.usedManual.length} ${tr("เดือนยังใช้ค่ากรอกมือ")}` : ''}
                               </span>); })()}
                             {defScopeTag(d2) && <span title={tr('นิยามระดับแม่ที่ตกทอดมา — แก้ไขที่ขอบเขตนั้น')} style={{ marginLeft: 5, fontSize: 11, color: 'var(--muted)' }}>({defScopeTag(d2)})</span>}
                             {plantKpi && vDef && (
@@ -1247,7 +1248,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                             {plantKpi && (!vDef || vDef.id !== d2.id) && Object.values(entries[d2.id] || {}).filter(v => v != null).length > 0 && (
                               <span title={tr('ค่าเหล่านี้ถูกกรอกไว้ที่แถวของหน่วยก่อนทะเบียนเปลี่ยนเป็นค่าโรงงาน — บอร์ดไม่ใช้ค่าชุดนี้ · ถ้าเป็นตัวเลขโรงงานจริง ให้แอดมินย้ายไปแถวระดับ ทั้งโรงงาน')}
                                 style={{ marginLeft: 5, fontSize: 11, color: '#ef4444' }}>
-                                ✍️ {tr("หน่วยนี้เคยกรอกไว้")} {Object.values(entries[d2.id] || {}).filter(v => v != null).length} {tr("เดือน (ซ่อนอยู่ — ไม่ใช่ค่าโรงงาน")})
+                                <Icon glyph="✍️" size="1em" /> {tr("หน่วยนี้เคยกรอกไว้")} {Object.values(entries[d2.id] || {}).filter(v => v != null).length} {tr("เดือน (ซ่อนอยู่ — ไม่ใช่ค่าโรงงาน")})
                               </span>
                             )}
                             {/* 🧾 16/11: กติกาเป็นประโยคเดียว + เตือนเกณฑ์ที่ขัดกัน (user: "งงเรื่อง plan และผ่าน/ตก") — ข้อความจาก kpiSetup ไม่คิดเองในหน้า */}
@@ -1256,7 +1257,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                               const iss = defIssues(d2, { plans: plansOf(d2) });
                               return (
                                 <div style={{ fontSize: 11, color: rule.ok ? 'var(--text2)' : 'var(--muted)', lineHeight: 1.4 }}>
-                                  <span title={tr('กติกาที่ใช้ตัดสิน ○△✗ ของแถวนี้ — แก้ที่ ✏️ นิยาม')}>🎯 {rule.text}</span>
+                                  <span title={tr('กติกาที่ใช้ตัดสิน ○△✗ ของแถวนี้ — แก้ที่ นิยาม')}><Icon glyph="🎯" size="1em" /> {rule.text}</span>
                                   {iss.length > 0 && (
                                     <span title={iss.map(i => '• ' + i.text).join('\n')} style={{ marginLeft: 6, color: 'var(--red)', fontWeight: 800, cursor: 'help' }}>⚠ {tr("เกณฑ์ขัดกัน")} {iss.length}</span>
                                   )}
@@ -1274,12 +1275,12 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                                 {fInfo[(vDef || d2).id] && formulaMonthMode(fInfo[(vDef || d2).id], i + 1) === 'computed' ? (() => { const fi = fInfo[(vDef || d2).id]; return (
                                   <div title={formulaNoteText(fi, i + 1, { labelOf: skLabel, def: d2 })}
                                     style={{ width: 64, padding: '3px 5px', fontSize: 12, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: v == null ? 'var(--muted)' : 'var(--text)', display: 'inline-block' }}>
-                                    {v == null ? '–' : fmtKpi(v, d2)}<span style={{ fontSize: 11, marginLeft: 2, color: '#38bdf8' }}>🧮</span>
+                                    {v == null ? '–' : fmtKpi(v, d2)}<span style={{ fontSize: 11, marginLeft: 2, color: '#38bdf8' }}><Icon glyph="🧮" size="1em" /></span>
                                   </div>); })()
                                   : (() => { const fi = fInfo[(vDef || d2).id]; return (   /* ✍️ นิยามสูตรแต่เดือนนี้ตัวเลขฐานยังไม่ครบ ⇒ ยังกรอกมือได้ (ช่วงเปลี่ยนผ่าน · formulaMonthMode) */
                                   <span title={fi ? `${formulaNoteText(fi, i + 1, { labelOf: skLabel, def: d2 })} · ${tr("กรอกมือไปก่อนได้ เมื่อตัวเลขฐานครบ ระบบจะใช้สูตรแทนค่านี้")}` : undefined} style={{ display: 'inline-flex', alignItems: 'center' }}>
                                     <CellInput value={v} disabled={!canManage || sharedRO || (plantKpi && !vDef)} onCommit={raw => saveCell((vDef || d2).id, i + 1, raw)} />
-                                    {fi && <span style={{ fontSize: 11, marginLeft: 2, color: '#f59e0b' }}>✍️</span>}
+                                    {fi && <span style={{ fontSize: 11, marginLeft: 2, color: '#f59e0b' }}><Icon glyph="✍️" size="1em" /></span>}
                                   </span>); })()}
                                 {cv != null
                                   ? <div title={`${tr("บอร์ดใช้ค่า")}${childRoll.combine === 'sum' ? tr('รวม') : tr('เฉลี่ย')}${tr("จาก")} ${childRoll.n} ${tr("หน่วยลูก")} (${childRoll.children.map(c => c.label).join(' · ')}) ${tr("เพราะระดับนี้ยังไม่กรอกเดือนนี้ · กรอกเองเมื่อไหร่ ค่าของระดับนี้ชนะ ไม่บวกซ้ำ")}`}
@@ -1314,8 +1315,8 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                           {canManage && (
                             <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                               {isInherited(d2)
-                                ? <button disabled title={`${tr("ตกทอดจาก")} ${defScopeTag(d2)} — ${tr('แก้เป้า/น้ำหนักที่ขอบเขตนั้น')}`} style={{ background: 'none', border: 'none', fontSize: 13, opacity: 0.35, cursor: 'not-allowed' }}>✏️</button>
-                                : <button onClick={() => setEditDef(d2)} title={tr('แก้นิยาม KPI')} style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>✏️</button>}
+                                ? <button disabled title={`${tr("ตกทอดจาก")} ${defScopeTag(d2)} — ${tr('แก้เป้า/น้ำหนักที่ขอบเขตนั้น')}`} style={{ background: 'none', border: 'none', fontSize: 13, opacity: 0.35, cursor: 'not-allowed' }}><Icon glyph="✏️" size="1em" /></button>
+                                : <button onClick={() => setEditDef(d2)} title={tr('แก้นิยาม KPI')} style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>}
                               {isInherited(d2)
                                 ? <DeleteButton disabled title={`${tr("ตกทอดจาก")} ${defScopeTag(d2)} — ${tr("ปิดใช้งานได้ที่ขอบเขตนั้นเท่านั้น")}`} style={{ opacity: 0.35, cursor: 'not-allowed' }} />
                                 : <DeleteButton onClick={() => removeDef(d2)} title={tr('ปิดใช้งาน')} />}
@@ -1329,8 +1330,8 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                           return (
                             <tr style={{ background: d2.score_by_plan ? 'var(--accent-dim)' : 'var(--bg2)' }}>
                               <td style={{ ...tdSt, textAlign: 'left', whiteSpace: 'normal', fontSize: 11.5, color: 'var(--text2)' }}
-                                title={d2.score_by_plan ? tr('แถวนี้ = เป้าของแต่ละเดือน (○△✗ ของเดือนนั้นเทียบค่านี้) · เดือนที่เว้นว่าง = เทียบเป้าปีแทน') : tr('แผนประกอบ — ใช้วาดเส้นประและป้าย ▲▼ เท่านั้น ไม่มีผลกับ ○△✗ (ถ้าต้องการให้มีผล เลือก "เทียบแผนของเดือนนั้น" ใน ✏️ นิยาม)')}>
-                                {d2.score_by_plan ? <b style={{ color: 'var(--text)' }}>📅 {tr("แผนของเดือน = เป้าเดือน")}</b> : tr("แผนประกอบ (ไม่มีผลกับ ○△✗)")}
+                                title={d2.score_by_plan ? tr('แถวนี้ = เป้าของแต่ละเดือน (○△✗ ของเดือนนั้นเทียบค่านี้) · เดือนที่เว้นว่าง = เทียบเป้าปีแทน') : tr('แผนประกอบ — ใช้วาดเส้นประและป้าย ▲▼ เท่านั้น ไม่มีผลกับ ○△✗ (ถ้าต้องการให้มีผล เลือก "เทียบแผนของเดือนนั้น" ใน นิยาม)')}>
+                                {d2.score_by_plan ? <b style={{ color: 'var(--text)' }}><Icon glyph="📅" size="1em" /> {tr("แผนของเดือน = เป้าเดือน")}</b> : tr("แผนประกอบ (ไม่มีผลกับ ○△✗)")}
                                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{d2.score_by_plan ? tr("เว้นว่าง = เดือนนั้นเทียบเป้าปี") : tr("เว้นว่าง = เดือนนั้นยังไม่ตั้งแผน")}</div>
                               </td>
                               {Array.from({ length: 12 }, (_, i) => (
@@ -1367,7 +1368,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                           <tr style={{ background: 'var(--bg2)' }}>
                             <td style={{ ...tdSt, textAlign: 'left', whiteSpace: 'normal', fontSize: 11, color: 'var(--accent)' }}
                               title={`${ak.formula}\n${ak.note}`}>
-                              ⚡ {tr("ระบบคำนวณ")} · {ak.formula}
+                              <Icon glyph="⚡" size="1em" /> {tr("ระบบคำนวณ")} · {ak.formula}
                               <div style={{ fontSize: 11, color: 'var(--muted)' }}>{ak.note}</div>
                             </td>
                             {autoVals.map((v, i) => {
@@ -1449,7 +1450,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
       {/* ขอบเขตที่ไม่มีไลน์ผลิต (แผนกช่าง/สโตร์/QA) — บอกตรงๆ ห้ามโชว์ตาราง 0 (กฎความซื่อสัตย์ของจอ) */}
       {scopeNoLines && !loading && (
         <div style={{ ...card, fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.6 }}>
-          ℹ️ <b>{org.labelOf(scope.kind, scope.value)}</b> {tr("ไม่มีไลน์ผลิตในผัง — ตัวเลขอัตโนมัติ (ยอดผลิต · ของเสีย · PPM · OEE · Downtime) ไม่มีให้คำนวณ")}
+          <Icon glyph="ℹ️" size="1em" /> <b>{org.labelOf(scope.kind, scope.value)}</b> {tr("ไม่มีไลน์ผลิตในผัง — ตัวเลขอัตโนมัติ (ยอดผลิต · ของเสีย · PPM · OEE · Downtime) ไม่มีให้คำนวณ")}
           · <b>{tr('KPI กรอกมือ')}</b> {tr("ด้านล่างใช้ได้ตามปกติ (ใบ KPI ของหน่วยงานสนับสนุนเป็นแบบนี้ทั้งใบ เช่น")} JIG MTN = MTBF/MTTR/PM)
         </div>
       )}
@@ -1500,12 +1501,12 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                     <td style={{ ...tdSt, whiteSpace: 'nowrap', textAlign: 'center' }}>
                       {r.key === 'oee' ? (
                         /* ⚠️ เป้า OEE มีแหล่งเดียวคือ `oee_targets` — ตั้งซ้ำที่นี่ = เป้า 2 ชุด drift */
-                        <span title={tr('เป้า OEE ใช้ร่วมทั้งระบบ (จอผัง · OEE Analytics · OBEYA) ตั้งที่ปุ่ม 🎯 ในหน้า OEE Analytics')}
+                        <span title={tr('เป้า OEE ใช้ร่วมทั้งระบบ (จอผัง · OEE Analytics · OBEYA) ตั้งที่ปุ่ม ในหน้า OEE Analytics')}
                           style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ทะเบียนเป้า OEE')}</span>
                       ) : (
                         <button onClick={() => setAutoTgt(r)} title={tr('ตั้งเป้า / ทิศทาง / commitment ของ KPI ตัวนี้')}
                           style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>
-                          {r.target != null ? '🎯' : '＋🎯'}
+                          {r.target != null ? <><Icon glyph="🎯" size="1em" /></> : '＋'}
                         </button>
                       )}
                     </td>
@@ -1517,7 +1518,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>
             {tr("จากกะที่ปิดแล้ว")} {months.tot.n.toLocaleString()} {tr("กะ")}
             {months.tot.costMissQty > 0 && (
-              <span data-warn="1" style={{ color: '#f59e0b' }}> {tr('· ⚠ ของเสีย')} {months.tot.costMissQty.toLocaleString()} {tr("ชิ้นยังตีมูลค่าไม่ได้ (กรอกต้นทุน/ชิ้นที่ Product Master → 🗂 Material Master) — Cost of defect ต่ำกว่าจริง")}</span>
+              <span data-warn="1" style={{ color: '#f59e0b' }}> {tr('· ⚠ ของเสีย')} {months.tot.costMissQty.toLocaleString()} {tr("ชิ้นยังตีมูลค่าไม่ได้ (กรอกต้นทุน/ชิ้นที่ Product Master → Material Master) — Cost of defect ต่ำกว่าจริง")}</span>
             )}
           </div>
         </div>
@@ -1573,7 +1574,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           </NoticeBar>);
         if (dupGroups.length) notices.push(
           <NoticeBar key="dup" tone="bad" action={{ label: showDup ? tr('ซ่อน') : tr('ดูรายละเอียด'), onClick: () => setShowDup(v => !v) }}>
-            <b>{tr('เจอ KPI ซ้ำในขอบเขตเดียวกัน')} {dupGroups.length} {tr('ชุด')}</b> — {tr('บอร์ดขึ้น 2 แผ่น · น้ำหนักนับซ้ำ · ระบบไม่ลบให้ (ปิดตัวที่ไม่ใช้ด้วย 🗑 ในตาราง)')}
+            <b>{tr('เจอ KPI ซ้ำในขอบเขตเดียวกัน')} {dupGroups.length} {tr('ชุด')}</b> — {tr('บอร์ดขึ้น 2 แผ่น · น้ำหนักนับซ้ำ · ระบบไม่ลบให้ (ปิดตัวที่ไม่ใช้ด้วย ในตาราง)')}
           </NoticeBar>);
         missingPlant.forEach(m => notices.push(
           <NoticeBar key={`mp-${m.key}`} tone="warn"
@@ -1581,7 +1582,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
               ? { label: tr('สร้างนิยามโรงงาน →'), onClick: () => createPlantDef(m) }
               : { label: tr('ไปที่ ทั้งโรงงาน →'), onClick: () => setScope({ ...PLANT }) }}>
             <b>{m.name}</b> {tr('เป็น KPI ค่าโรงงาน แต่ปี')} {year + 543} {tr('ยังไม่มีนิยามระดับโรงงาน')} — {tr('หน่วยที่ถือ')}: {m.unitDefs.map(d2 => d2.scope_value || d2.section).filter(Boolean).join(' · ')}
-            {m.hiddenEntries > 0 ? ` · ✍️ ${tr('ค่าที่หน่วยกรอกไว้ถูกซ่อน')} ${m.hiddenEntries} ${tr('ช่อง')}` : ''}
+            {m.hiddenEntries > 0 ? ` · ${tr('ค่าที่หน่วยกรอกไว้ถูกซ่อน')} ${m.hiddenEntries} ${tr('ช่อง')}` : ''}
           </NoticeBar>));
         return (
           <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1668,8 +1669,8 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                 {tr('DL/OH % · Satisfaction · Safety · HR — กรอกแล้วบันทึกทันทีตอนออกจากช่อง')}
                 {!isPlant(scope) && <span title={tr('แถวที่ติดป้ายในวงเล็บ = นิยามระดับแม่/โรงงานที่ตกทอดมา — แก้ที่ขอบเขตนั้น')}> · {tr('แถวติดป้าย (…) = ตกทอดจากระดับแม่')}</span>}
                 {mtnTeam && (
-                  <span style={{ color: 'var(--accent)' }} title={`${tr("ที่มา: mtn_orders (ทีม")} ${mtnTeam.key}) · downtime_logs ${tr("นอกแผนที่ปิดแล้ว ของอุปกรณ์ชนิด")} ${mtnTeam.equip_type || tr('ทุกชนิด')} · ${HOURS_PER_MONTH} ${tr("ชม./เครื่อง/เดือนตามเอกสาร")} · ${tr('MO Closed on target · Machine Break Down · MTBF · MTTR ระบบคำนวณตามสูตร')} ${tr('KPI Guideline 2026 หน้า 10')} — ${tr("แถวที่จับคู่ได้มีบรรทัด ⚡ = ค่าที่บอร์ด 📋 ใช้จริง (เดือนที่ระบบไม่มีค่า บอร์ดใช้ค่าที่กรอกมือ")})`}>
-                    {' '}· ⚡ {tr("ทีมช่าง")} <b>{tr(mtnTeam.label)}</b> {tr('— แถว ⚡ คำนวณจากระบบ')}
+                  <span style={{ color: 'var(--accent)' }} title={`${tr("ที่มา: mtn_orders (ทีม")} ${mtnTeam.key}) · downtime_logs ${tr("นอกแผนที่ปิดแล้ว ของอุปกรณ์ชนิด")} ${mtnTeam.equip_type || tr('ทุกชนิด')} · ${HOURS_PER_MONTH} ${tr("ชม./เครื่อง/เดือนตามเอกสาร")} · ${tr('MO Closed on target · Machine Break Down · MTBF · MTTR ระบบคำนวณตามสูตร')} ${tr('KPI Guideline 2026 หน้า 10')} — ${tr("แถวที่จับคู่ได้มีบรรทัด = ค่าที่บอร์ด ใช้จริง (เดือนที่ระบบไม่มีค่า บอร์ดใช้ค่าที่กรอกมือ")})`}>
+                    {' '}· <Icon glyph="⚡" size="1em" /> {tr("ทีมช่าง")} <b>{tr(mtnTeam.label)}</b> {tr('— แถว คำนวณจากระบบ')}
                     {autoSeries ? ` (${tr("เครื่อง")} ${autoSeries.machines} ${tr("ตัว · มีข้อมูล")} ${autoSeries.months.filter(m => m.hasData).length} ${tr("เดือน")})` : mtnRoll ? tr(" (โหลดไม่ได้)") : tr(" (กำลังโหลด…)")}
                   </span>
                 )}
@@ -1724,7 +1725,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
             <div style={{ margin: '2px 0 10px', background: 'var(--bg3-surf)', border: '1px solid var(--border2)',
                           borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
               <LineStopBar
-                title={`🔧 ${tr('ชั่วโมงเดียวกันนี้ เป็นเครื่องเสียของช่างเท่าไหร่')} (${tr('ปี')} ${year + 543})`}
+                title={`${tr('ชั่วโมงเดียวกันนี้ เป็นเครื่องเสียของช่างเท่าไหร่')} (${tr('ปี')} ${year + 543})`}
                 total={mtnOwner.totalHr}
                 parts={[
                   { key: 'yes', label: tr("ของช่าง (เครื่องเสีย)"), hr: mtnOwner.yesHr, color: 'var(--red)' },
@@ -1750,8 +1751,8 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                               border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '6px 9px' }}>
               <summary style={{ cursor: 'pointer', color: 'var(--amber)' }}>
                 {!mtnGap.known
-                  ? tr("🕳️ ชั่วโมงที่ชี้เจ้าของไม่ได้ — ยังไม่รู้ (ฐานข้อมูลยังไม่ได้อัปเดตตัวรวมยอด)")
-                  : `🕳️ ${tr("ชั่วโมงเครื่องหยุดที่ยังชี้ไม่ได้ว่าเป็นของทีมไหน ปี")} ${year}: ${mtnGap.totalHr.toLocaleString(dateLocale(), { maximumFractionDigits: 1 })} ${tr("ชม. — ยังไม่เข้า KPI ของทีมใดเลย (ยอดรวมทั้งโรงงาน")})`}
+                  ? <><Icon glyph="🕳️" size="1em" /> {tr("ชั่วโมงที่ชี้เจ้าของไม่ได้ — ยังไม่รู้ (ฐานข้อมูลยังไม่ได้อัปเดตตัวรวมยอด)")}</>
+                  : `${tr("ชั่วโมงเครื่องหยุดที่ยังชี้ไม่ได้ว่าเป็นของทีมไหน ปี")} ${year}: ${mtnGap.totalHr.toLocaleString(dateLocale(), { maximumFractionDigits: 1 })} ${tr("ชม. — ยังไม่เข้า KPI ของทีมใดเลย (ยอดรวมทั้งโรงงาน")})`}
               </summary>
               {mtnGap.known && (
                 <div style={{ marginTop: 6, lineHeight: 1.7 }}>
@@ -1804,7 +1805,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           {canManageKpi && !scopeWrite.ok && (
             <div className="card" style={{ padding: '8px 10px', marginBottom: 8, fontSize: 12.5,
               borderLeft: '4px solid #eab308', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-              <span>🔒</span>
+              <span><Icon glyph="🔒" size="1em" /></span>
               <span>{writeBlockText(scopeWrite, {
                 what: `KPI ${tr("ของ")} "${scopePathText(org, scope)}"`, unit: scopeOwner })}</span>
             </div>
@@ -1853,7 +1854,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           {childOnly.length > 0 && (
             <div style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px', background: 'var(--bg2-surf)' }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
-                ⬆ KPI {tr("ที่หน่วยลูกถือ แต่")} {isPlant(scope) ? tr("ระดับโรงงาน") : org.labelOf(scope.kind, scope.value)} {tr('ยังไม่ตั้ง — บอร์ด 📋 แสดงค่ารวมจากลูก (')}{childOnly.length} {tr("ตัว")})
+                ⬆ KPI {tr("ที่หน่วยลูกถือ แต่")} {isPlant(scope) ? tr("ระดับโรงงาน") : org.labelOf(scope.kind, scope.value)} {tr('ยังไม่ตั้ง — บอร์ด แสดงค่ารวมจากลูก (')}{childOnly.length} {tr("ตัว")})
               </div>
               <InfoMore id="kpi-child-ro" size={11} lead={tr("อ่านอย่างเดียว (แก้ค่าที่ขอบเขตลูก)")} style={{ marginBottom: 6 }}>
                 {tr("ผลรวม = KPI แบบรวมปี · ≈ เฉลี่ยไม่ถ่วงน้ำหนัก = KPI แบบ % · ตั้ง KPI นี้ที่ระดับนี้แล้ว ค่าที่กรอกเองจะชนะเป็นรายเดือน")}
@@ -1892,9 +1893,9 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
           </InfoMore>
           <InfoMore id="kpi-monthly-howto" size={11} lead={tr("กรอกแล้วบันทึกทันทีตอนออกจากช่อง")} label={tr('วิธีกรอก · ความหมายสัญลักษณ์')} style={{ marginTop: 8 }}>
             (Enter/{tr("คลิกที่อื่น) · ลบค่า = เว้นว่าง")} ·
-            <b>○ △ ✗</b> = {tr("ถึง Target · ถึงแค่ Commitment · ไม่ถึง — กติกาของแต่ละแถวเขียนไว้ใต้ชื่อ KPI (🎯) ตั้งที่ ✏️ นิยาม 4 ข้อ: ทิศทาง → Target → Commitment → ตัดสินรายเดือนยังไง")} ·
-            <b>{tr('เทียบเป้าเดียวกันทุกเดือน')}</b> = {tr("ค่าเดือนเทียบ Target ตรงๆ (KPI ส่วนใหญ่")}) · <b>{tr('เทียบแผนของเดือนนั้น')}</b> = {tr("แถว 📅 แผนเปิดให้เอง ช่องแผน = เป้าของเดือนนั้น (KPI สะสม/budget รายเดือน")}) ·
-            <b>{tr('แผนประกอบ')}</b> ({tr("ปุ่มบนแถบ) = เส้นประ + ▲▼ ของ KPI อื่น")} <b>{tr('ไม่ใช่คะแนน')}</b> · ⚠ {tr("เกณฑ์ขัดกัน = ตั้งค่าขัดกันเอง (เช่น Commit เข้มกว่า Target) ต้องแก้ที่")} ✏️
+            <b>○ △ ✗</b> = {tr("ถึง Target · ถึงแค่ Commitment · ไม่ถึง — กติกาของแต่ละแถวเขียนไว้ใต้ชื่อ KPI () ตั้งที่ นิยาม 4 ข้อ: ทิศทาง → Target → Commitment → ตัดสินรายเดือนยังไง")} ·
+            <b>{tr('เทียบเป้าเดียวกันทุกเดือน')}</b> = {tr("ค่าเดือนเทียบ Target ตรงๆ (KPI ส่วนใหญ่")}) · <b>{tr('เทียบแผนของเดือนนั้น')}</b> = {tr("แถว แผนเปิดให้เอง ช่องแผน = เป้าของเดือนนั้น (KPI สะสม/budget รายเดือน")}) ·
+            <b>{tr('แผนประกอบ')}</b> ({tr("ปุ่มบนแถบ) = เส้นประ + ▲▼ ของ KPI อื่น")} <b>{tr('ไม่ใช่คะแนน')}</b> · ⚠ {tr("เกณฑ์ขัดกัน = ตั้งค่าขัดกันเอง (เช่น Commit เข้มกว่า Target) ต้องแก้ที่")} <Icon glyph="✏️" size="1em" />
           </InfoMore>
         </div>
       )}
@@ -1980,7 +1981,7 @@ function AutoTargetModal({ row, def, year, scopeText, deep, onClose, onSave }) {
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('ตั้งเป้า —')} {f.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, marginBottom: 12, lineHeight: 1.6 }}>
           {scope}<br />
-          <b style={{ color: 'var(--accent)' }}>{tr('⚡ ค่ารายเดือนระบบคำนวณให้เอง')}</b> — {tr("ที่ตั้งตรงนี้คือ \"เกณฑ์ตัดสิน ○△✗\" เท่านั้น")}
+          <b style={{ color: 'var(--accent)' }}>{<><Icon glyph="⚡" size="1em" /> {tr('ค่ารายเดือนระบบคำนวณให้เอง')}</>}</b> — {tr("ที่ตั้งตรงนี้คือ \"เกณฑ์ตัดสิน ○△✗\" เท่านั้น")}
           {deep ? '' : tr(" · เลือกขอบเขตที่หัวเพจก่อน ถ้าอยากตั้งเป้าแยกรายส่วนงาน/แผนก/กลุ่มไลน์")}
         </div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignContent: 'start' }}>
@@ -2079,8 +2080,8 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.6 }}>
           {tr("ชื่อ")} + <b>{tr('ค่าตั้งต้น')}</b> ({tr("หน่วย · ทศนิยม · ทิศทาง · วิธีรวม 12 เดือน) ของ KPI แต่ละตัว")} —
           <b>{tr('ทุกช่องที่นี่มีผลทุกปี ทุกส่วนงาน')}</b> · {tr("เพิ่มชื่อใหม่ทำตอนกด ＋ เพิ่ม KPI แล้วพิมพ์ชื่อที่ยังไม่มี")}
-          <br />🔓 {tr("หน่วย/ทศนิยม แต่ละแถวตั้งทับได้ในโมดัลนิยาม (ว่าง = ตามที่นี่")}) ·
-          🔒 <b>{tr('วิธีรวม 12 เดือน ตั้งทับรายแถวไม่ได้')}</b> — {tr("แผนกหนึ่งเฉลี่ย อีกแผนกรวม แล้วเอาเลขมาเทียบกันไม่ได้")}
+          <br /><Icon glyph="🔓" size="1em" /> {tr("หน่วย/ทศนิยม แต่ละแถวตั้งทับได้ในโมดัลนิยาม (ว่าง = ตามที่นี่")}) ·
+          <Icon glyph="🔒" size="1em" /> <b>{tr('วิธีรวม 12 เดือน ตั้งทับรายแถวไม่ได้')}</b> — {tr("แผนกหนึ่งเฉลี่ย อีกแผนกรวม แล้วเอาเลขมาเทียบกันไม่ได้")}
         </div>
         <input style={inp} value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหาชื่อ KPI…')} />
         <div style={{ overflowY: 'auto', marginTop: 10, flex: 1 }}>
@@ -2128,7 +2129,7 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
                           {tr('ค่าเป็นของ')}
                           <select style={{ ...mini, width: 150 }} value={valueScopeOf({ kpi_catalog: r })} disabled={!canManage || busy === r.id}
                             onChange={e => patch(r, 'value_scope', e.target.value, 'ค่าเป็นของ')}>
-                            {KPI_VALUE_SCOPES.map(m => <option key={m.key} value={m.key}>{m.key === 'plant' ? tr('🏭 ค่าโรงงาน (ใช้ร่วมทุกหน่วย)') : tr('หน่วยงานเอง')}</option>)}
+                            {KPI_VALUE_SCOPES.map(m => <option key={m.key} value={m.key}>{m.key === 'plant' ? tr('ค่าโรงงาน (ใช้ร่วมทุกหน่วย)') : tr('หน่วยงานเอง')}</option>)}
                           </select>
                         </label>
                         <label style={miniLbl} title={tr('KPI นี้ขึ้นแผ่นไหนบนบอร์ด OBEYA (8 แผ่นหลัก) — ชื่อทางการต่างจากชื่อบนบอร์ดก็จับคู่ได้ (เช่น DSI = Inventory Balance · TS Academy = Training) · ไม่เลือก = ขึ้นเป็นแผ่นแยกของหน่วย (def:<id>)')}>
@@ -2191,9 +2192,9 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
                     {canManage && (
                       <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
                         <button disabled={busy === r.id} onClick={() => rename(r)} title={tr('เปลี่ยนชื่อ (มีผลทุกปี)')}
-                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>✏️</button>
+                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>
                         <button disabled={busy === r.id} onClick={() => toggle(r)} title={r.is_active ? tr('ปิดใช้งาน') : tr('เปิดใช้งานคืน')}
-                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>{r.is_active ? '🗑' : '♻️'}</button>
+                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>{r.is_active ? <><Icon glyph="🗑" size="1em" /></> : <><Icon glyph="♻️" size="1em" /></>}</button>
                       </td>
                     )}
                   </tr>
@@ -2280,7 +2281,7 @@ function DefModal({ init, year, scope, org, orgFailed = '', scopeSet, userSectio
     <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
       <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>
-          {f.id ? tr("✏️ แก้นิยาม KPI") : tr("＋ เพิ่ม KPI กรอกมือ")} {tr('— ปี')} {year + 543}
+          {f.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้นิยาม KPI")}</> : tr("＋ เพิ่ม KPI กรอกมือ")} {tr('— ปี')} {year + 543}
         </div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignContent: 'start' }}>
           <div style={{ gridColumn: '1 / -1' }}>
@@ -2348,8 +2349,8 @@ function DefModal({ init, year, scope, org, orgFailed = '', scopeSet, userSectio
                 <div style={lbl}>{tr('ที่มาของตัวเลขรายเดือน')}</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   <select style={{ ...inp, width: 'auto' }} value={f.provider} onChange={e => set('provider', e.target.value)}>
-                    <option value="manual">{tr('✍️ กรอกมือรายเดือน')}</option>
-                    <option value="formula">{tr('🧮 คำนวณจากตัวเลขฐาน (บัญชี/SAP กรอกยอดเงิน ระบบหารให้)')}</option>
+                    <option value="manual">{tr('กรอกมือรายเดือน')}</option>
+                    <option value="formula">{tr('คำนวณจากตัวเลขฐาน (บัญชี/SAP กรอกยอดเงิน ระบบหารให้)')}</option>
                   </select>
                   {f.provider === 'formula' && (
                     <select style={{ ...inp, width: 'auto' }} value={f.formula} onChange={e => set('formula', e.target.value)}>
@@ -2361,7 +2362,7 @@ function DefModal({ init, year, scope, org, orgFailed = '', scopeSet, userSectio
                 {f.provider === 'formula' && formulaOf(f.formula) && (
                   <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.5 }}>
                     {tr("ตัวแปร")}: {formulaOf(f.formula).vars.map(v => `${(baseVarOf(v)?.label || v).split(' (')[0]} (${baseVarOf(v)?.level === 'plant' ? tr('ค่ากลางทั้งโรงงาน') : tr('ของหน่วยนี้')})`).join(' · ')}
-                    {' '}— {tr("กรอกที่แผง 💰 ตัวเลขฐาน · ช่องรายเดือนของแถวนี้จะเป็นค่าคำนวณ (แก้มือไม่ได้ · เดือนที่ขาดตัวแปรจะเขียนบอก")})
+                    {' '}— {tr("กรอกที่แผง ตัวเลขฐาน · ช่องรายเดือนของแถวนี้จะเป็นค่าคำนวณ (แก้มือไม่ได้ · เดือนที่ขาดตัวแปรจะเขียนบอก")})
                   </div>
                 )}
               </div>

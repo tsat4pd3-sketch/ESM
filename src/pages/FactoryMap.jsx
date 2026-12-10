@@ -71,6 +71,7 @@ import NoticeBar from '../components/NoticeBar';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
+import Icon from '../components/Icon';
 /* ── ผังรวมโรงงาน (Factory Master Map) — polygon อิสระ + เลือก metric, 2026-07-16 ──────
    รูปผังใหญ่ทั้งโรงงาน 1 รูป + วาด polygon ล้อมแต่ละไลน์ (L/U ได้) ระบายสีตาม metric ที่เลือก
    metric: ยอดผลิต / OEE / Downtime / ของเสีย — เลือกดูได้ · มี side panel จัดอันดับไลน์ (ใช้พื้นที่ข้าง)
@@ -160,14 +161,14 @@ const facHealthOf = (st) => {
 };
 const facHealthTextOf = (st) => {
   if (st.storeZone) return st.storeZone.text;
-  if (st.die) return st.die.mo ? `⚠ ${tr("แม่พิมพ์ใบซ่อมค้าง")} ${st.die.mo} ${tr("ตัว")}` : `🔨 ${tr("แม่พิมพ์")} ${st.die.total} ${tr("ตัว")}`;
+  if (st.die) return st.die.mo ? `⚠ ${tr("แม่พิมพ์ใบซ่อมค้าง")} ${st.die.mo} ${tr("ตัว")}` : `${tr("แม่พิมพ์")} ${st.die.total} ${tr("ตัว")}`;
   if (st.supAtRisk) return '⚠ เครื่องซ่อมอยู่';
   if (st.dtActive) return '🔴 หยุด';
   /* 🟡 แก้เบื้องต้นแล้ว รอของมาเปลี่ยน — ไม่ใช่ "เสี่ยง" แต่ห้ามหายเป็นเขียว (19/11 · user ทัก) */
   if (st.supTemp) return '🟡 เครื่องใช้ได้ชั่วคราว';
   if (st.pmOverdue) return `⚠ PM ${tr("เกิน")} ${st.pmOverdue}`;
   if (st.pmDueSoon) return `PM ${tr("ใกล้ครบ")} ${st.pmDueSoon}`;
-  return tr("🔧 ปกติ");
+  return tr("ปกติ");
 };
 /* 🛠️ PM ช่าง — ข้อความจากถังของ planDueBucket (lib/pmSchedule.js)
    🔴 "ปกติ" เขียนได้ต่อเมื่อทุกแผน **มีวันครบกำหนดและยังไม่ถึง** เท่านั้น · ไม่เคยตรวจ/ไม่ตั้งรอบ = ต้องเห็น ไม่ใช่เขียว (08/10) */
@@ -236,13 +237,13 @@ const METRICS = {
     /* ⚡ กรอบที่มีมิเตอร์สด (s.live · liveForNames) — ป้ายเล็ก/แผงข้างต้องโชว์ค่าสดด้วย ไม่ใช่แค่การ์ดใหญ่
        (09/11 · จอมือถือที่ไม่มีที่วางการ์ด ย่อเป็นป้ายเล็กแล้วเห็นแต่ยอดเดือน) · สีกรอบยังตัดสินจากยอดเดือนเหมือนเดิม */
     text: s => {
-      if (s.day) return `📅 ${fmtKwh(s.day.kwh)} kWh (${tr("มิเตอร์")} ${s.day.date.slice(8)}/${s.day.date.slice(5, 7)})${s.day.sharedWith.length ? ` ${tr("รวม")} ${s.day.sharedWith.join(', ')}` : ''}`;
-      const lv = s.live ? (s.live.kw == null ? 'สด: ขาดการติดต่อ' : `⚡ ${tr("สด")} ${s.live.kw.toFixed(1)} kW${s.live.sharedWith.length ? ` (${tr("รวม")} ${s.live.sharedWith.join(', ')})` : ''}`) : '';
+      if (s.day) return `${fmtKwh(s.day.kwh)} kWh (${tr("มิเตอร์")} ${s.day.date.slice(8)}/${s.day.date.slice(5, 7)})${s.day.sharedWith.length ? ` ${tr("รวม")} ${s.day.sharedWith.join(', ')}` : ''}`;
+      const lv = s.live ? (s.live.kw == null ? 'สด: ขาดการติดต่อ' : `${tr("สด")} ${s.live.kw.toFixed(1)} kW${s.live.sharedWith.length ? ` (${tr("รวม")} ${s.live.sharedWith.join(', ')})` : ''}`) : '';
       if (s.kwh == null) return lv || 'ยังไม่กรอก';
       const d = energyDelta(s);
       return `${lv ? `${lv} · ${tr("เดือนนี้")} ` : ''}${fmtKwh(s.kwh)} kWh${d != null ? ` · ${d > 0 ? '+' : ''}${d}%` : ''}`;
     },
-    short: s => (s.day ? `📅${fmtKwh(s.day.kwh)}` : s.live?.kw != null ? `⚡${Math.round(s.live.kw)} kW` : s.kwh == null ? '' : `${fmtKwh(s.kwh)}`),
+    short: s => (s.day ? `${fmtKwh(s.day.kwh)}` : s.live?.kw != null ? `${Math.round(s.live.kw)} kW` : s.kwh == null ? '' : `${fmtKwh(s.kwh)}`),
     cat: s => (s.kwh != null || s.live || s.day ? 'nokpi' : 'idle'),   // 04/12: ยังไม่มี KPI พลังงานรายไลน์ ⇒ เทา (เดิมเทียบเดือนก่อน — เกณฑ์ที่จอคิดเอง)
     kpiNote: s => (s.kwh != null || s.live || s.day ? NO_KPI_NOTE() : null),
   },
@@ -337,7 +338,7 @@ const METRICS = {
     /* 07/12 (คำสั่ง user): แดง = มีรอบแต่เลยกำหนด · เหลือง = ใกล้ถึงรอบ · เขียว = ตรวจแล้วอยู่ในรอบ ·
        ไม่ตั้งรอบ/ไม่เคยตรวจล้วน = เทา (`unset`) — อันดับเรียงก็ตามนี้ (ใกล้ครบ ด่วนกว่า ไม่มีรอบ) */
     value: s => s.pmBusy ? 2000 + s.pmBusy : (s.pmTotal ? s.pmOverdue * 1000 + s.pmDueSoon * 50 + s.pmNever * 2 + s.pmNoCycle : null),
-    text: s => s.pmBusy ? `🔧 ${tr("กำลังทำ PM วันนี้")}${s.pmBusyText ? ` · ${s.pmBusyText}` : ''}` : pmPlanText(s),
+    text: s => s.pmBusy ? `${tr("กำลังทำ PM วันนี้")}${s.pmBusyText ? ` · ${s.pmBusyText}` : ''}` : pmPlanText(s),
     cat: s => {
       if (s.pmBusy) return 'busy';
       if (!s.pmTotal) return 'idle';
@@ -346,7 +347,7 @@ const METRICS = {
       const okN = s.pmTotal - s.pmNever - s.pmNoCycle - (s.pmRunDay || 0);
       return okN > 0 ? 'good' : 'unset';
     },
-    short: s => s.pmBusy ? '🔧 PM' : !s.pmTotal ? '' : s.pmOverdue ? `⚠ ${s.pmOverdue}` : s.pmDueSoon ? `~${s.pmDueSoon}` : s.pmNever ? `? ${s.pmNever}` : s.pmNoCycle ? `? ${s.pmNoCycle}` : '',
+    short: s => s.pmBusy ? 'PM' : !s.pmTotal ? '' : s.pmOverdue ? `⚠ ${s.pmOverdue}` : s.pmDueSoon ? `~${s.pmDueSoon}` : s.pmNever ? `? ${s.pmNever}` : s.pmNoCycle ? `? ${s.pmNoCycle}` : '',
   },
   /* 🏭 AM — ผลิตตรวจเครื่องเองทุกต้นกะ · ตัดสินจาก "กะนี้ตรวจแล้วหรือยัง" (`amDaily*` จาก lib/dailyAmBoard.js)
      แยกแท็บจาก PM เพราะเป็นคนละงาน คนละคนรับผิดชอบ — เอามารวมนับก็ตอบไม่ได้ว่าใครต้องไปทำ
@@ -1660,7 +1661,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     zs.forEach(z => {
       const fill = zoneFill(z, stock, pkgOf, stdOf);
       out[String(z.name || '').trim().toLowerCase()] = {
-        ...z, fill, cat: zoneHealth(fill), text: `${zoneKindMeta(z.kind).icon} ${zoneHealthText(fill)}`, nameMap,
+        ...z, fill, cat: zoneHealth(fill), text: `${zoneHealthText(fill)}`, nameMap,
       };
     });
     setStoreZones(out);
@@ -2642,7 +2643,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         if (ze.code === '23505') toast.info(`"${target}" ${tr("มีทะเบียนโซนคลังอยู่แล้ว — กรอบจับคู่ให้อัตโนมัติ")}`);
         else toast.error(`${tr("ตีกรอบแล้ว แต่สร้างทะเบียนโซนคลังไม่สำเร็จ")} (${ze.message}) — ${tr("สร้างเองที่ /line-stock แท็บโซนคลัง")}`);
       } else {
-        toast.success(`${tr("ตีกรอบ + สร้างทะเบียนโซนคลัง")} "${target}" ${tr("แล้ว — ไปผูก MAT/ความจุ ที่ /line-stock แท็บ 🏬 โซนคลัง")}`);
+        toast.success(`${tr("ตีกรอบ + สร้างทะเบียนโซนคลัง")} "${target}" ${tr("แล้ว — ไปผูก MAT/ความจุ ที่ /line-stock แท็บ โซนคลัง")}`);
         loadStoreZones();
         return;
       }
@@ -2788,10 +2789,10 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   return (
     <Page width="full">
       <PageHeader title={tr('ผังรวมโรงงาน')} icon="🗺️"
-        sub={<>{tr('ทุกไลน์บนผังเดียว — เลือกดูได้หลายมุมมอง ·')} <b>{tr('วางเม้าส์ดูสรุป · คลิกเปิดผังไลน์พร้อมพนักงาน')}</b> {tr('· อัปเดตสดอัตโนมัติ ·')} <b>{tr('สวิตช์ ⚡ Live / 📅 ทบทวนรายวัน คุมทั้งผัง แผงขวา และรายละเอียดที่คลิก')}</b> · hover/{tr("คลิก = เฉพาะเรื่องของแท็บที่เลือก")}</>}
+        sub={<>{tr('ทุกไลน์บนผังเดียว — เลือกดูได้หลายมุมมอง ·')} <b>{tr('วางเม้าส์ดูสรุป · คลิกเปิดผังไลน์พร้อมพนักงาน')}</b> {tr('· อัปเดตสดอัตโนมัติ ·')} <b>{tr('สวิตช์ Live / ทบทวนรายวัน คุมทั้งผัง แผงขวา และรายละเอียดที่คลิก')}</b> · hover/{tr("คลิก = เฉพาะเรื่องของแท็บที่เลือก")}</>}
         actions={<>
           {/* 🏭 ผังเดียวกันในกิจกรรม Smart Factory — หมุดจุดโปรเจค OEE · TPM · VISION → Dashboard ย่อย (05/12 · loop smf01) */}
-          {!editing && <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}>🏭 {tr('โปรเจค Smart Factory')}</button>}
+          {!editing && <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}><Icon glyph="🏭" size="1em" /> {tr('โปรเจค Smart Factory')}</button>}
           {canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>}
         </>} />
       {partial && (
@@ -2829,7 +2830,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       )}
       {!editing && isReview && (
         <div className="tv-hide" style={{ marginBottom: 10, padding: '7px 12px', borderRadius: 'var(--r-md)', fontSize: 12, background: 'var(--accent-dim)', border: '1px solid var(--accent)', color: 'var(--text2)' }}>
-          📅 <b style={{ color: 'var(--text)' }}>{tr('โหมดทบทวน')} {fmtThaiDate(reviewDate)}</b> — {tr("ยอดผลิต / OEE / Downtime / ของเสีย / คน บนผังเป็นยอดทั้งวันของวันนั้น")} ·
+          <Icon glyph="📅" size="1em" /> <b style={{ color: 'var(--text)' }}>{tr('โหมดทบทวน')} {fmtThaiDate(reviewDate)}</b> — {tr("ยอดผลิต / OEE / Downtime / ของเสีย / คน บนผังเป็นยอดทั้งวันของวันนั้น")} ·
           <b> {tr('แท็บ PM / AM / Supply Route ยังเป็นสถานะปัจจุบัน')}</b> ({tr("ไม่มีประวัติย้อนหลังรายวัน")}) ·
           <b> {tr('พลังงาน:')}</b> {tr("กรอบที่มีมิเตอร์ = kWh ของวันนั้น (ตัด 00:00–24:00) · ที่เหลือ = รายเดือนกรอกมือ")}
           {reviewOpenN > 0 && <> · <b style={{ color: 'var(--amber)' }}>{tr('⚠ มี')} {reviewOpenN} {tr('กะที่ยังไม่ปิด — OEE ในโหมดนี้นับเฉพาะกะที่ปิดแล้ว (ค่าสดดูที่โหมดสด)')}</b></>}
@@ -2855,7 +2856,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 30, fontWeight: 900, color: 'var(--text)', lineHeight: 1.15 }}>{tr(groupOfMetric(metric).label)} · {tr(METRICS[metric]?.label)}</span>
               <span style={{ fontSize: 22, fontWeight: 800, color: isReview ? 'var(--accent)' : 'var(--green)' }}>
-                {isReview ? `📅 ${tr("ยอดทั้งวัน")} ${fmtThaiDate(reviewDate)}` : tr("⚡ สดวันนี้")}
+                {isReview ? `${tr("ยอดทั้งวัน")} ${fmtThaiDate(reviewDate)}` : <><Icon glyph="⚡" size="1em" /> {tr("สดวันนี้")}</>}
               </span>
               {cycleList.length > 1 && cycleOn && (
                 <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--muted)' }}>{tr('เรื่องที่')} {cycleList.indexOf(metric) + 1}/{cycleList.length}</span>
@@ -2893,13 +2894,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           <span title={`${energyMonth ? monthLabel(energyMonth) : tr('ยังไม่มีข้อมูล')} · ${tr("กรอกมือรายเดือน · สีกรอบ = เทียบเดือนก่อน (ลดลง = เขียว")})${energyEf ? '' : tr(' · ยังไม่ตั้งค่าการปล่อย → ไม่มี tCO2e')}`}
             style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, whiteSpace: 'nowrap' }}>
             <b style={{ color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 6, padding: '3px 8px' }}>
-              {energyMonth ? monthLabel(energyMonth) : tr("ยังไม่มีข้อมูล")} · ✍️ {tr("กรอกมือรายเดือน")}
+              {energyMonth ? monthLabel(energyMonth) : tr("ยังไม่มีข้อมูล")} · <Icon glyph="✍️" size="1em" /> {tr("กรอกมือรายเดือน")}
             </b>
             <span style={{ color: 'var(--muted)' }}>
               {energyMonth && energyMonth !== monthKeyOf() && <b style={{ color: 'var(--amber)' }}>{tr('เดือนล่าสุดที่มีข้อมูล ·')} </b>}
               {tr("สีกรอบ = เทียบเดือนก่อน (ลดลง = เขียว")})
               {energyLive && <> · <b style={{ color: 'var(--green)' }}>{tr("การ์ด \"kW · สด\" = ค่ามิเตอร์ตอนนี้ (อัปเดตทุก 1 นาที")})</b></>}
-              {!energyEf && <> · <span title={tr('ตั้งค่าที่ /energy แท็บ ⚙️')}>{tr('ยังไม่ตั้งค่าการปล่อย → ไม่มี tCO2e')}</span></>}
+              {!energyEf && <> · <span title={tr('ตั้งค่าที่ /energy แท็บ')}>{tr('ยังไม่ตั้งค่าการปล่อย → ไม่มี tCO2e')}</span></>}
             </span>
           </span>
         )}
@@ -2923,7 +2924,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
               color: viewScope?.unsure ? 'var(--amber)' : 'var(--accent)', background: viewScope?.unsure ? 'var(--amber)1a' : 'var(--accent-dim)',
               border: `1px solid ${viewScope?.unsure ? 'var(--amber)55' : 'var(--accent)55'}` }}>
-            {viewScope?.unsure ? tr("⚠ ตัดขอบเขตไม่ได้ — แสดงทั้งโรงงาน") : `🔭 ${tr("เฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${scopeHidden} ${tr("ไลน์นอกขอบเขต")}`}
+            {viewScope?.unsure ? tr("⚠ ตัดขอบเขตไม่ได้ — แสดงทั้งโรงงาน") : `${tr("เฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${scopeHidden} ${tr("ไลน์นอกขอบเขต")}`}
           </span>
         )}
         {/* 🫥 โซนสนับสนุนถูกซ่อนตาม metric ที่กด — สัญญาณผิดปกติยุบเป็นตัวนับ ⚠ บนชิป (ไม่หายเงียบ) · กดชิปเปิดดูชั่วคราว */}
@@ -2936,7 +2937,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               background: showFac ? 'var(--bg3)' : facZones.warn.length ? 'var(--amber)1a' : 'transparent',
               border: `1px solid ${showFac ? 'var(--border2)' : facZones.warn.length ? 'var(--amber)55' : 'var(--border)'}`,
               color: facZones.warn.length ? 'var(--amber)' : 'var(--muted)' }}>
-            {showFac ? <>{tr('👁 กำลังแสดงโซนสนับสนุน')}<span className="tv-hide"> {tr('— แตะเพื่อซ่อน')}</span></>
+            {showFac ? <>{<><Icon glyph="👁" size="1em" /> {tr('กำลังแสดงโซนสนับสนุน')}</>}<span className="tv-hide"> {tr('— แตะเพื่อซ่อน')}</span></>
               : <>{`${tr("ซ่อนโซนสนับสนุน")} ${facZones.all.length} ${tr("โซน")}${facZones.warn.length ? ` · ⚠ ${facZones.warn.length} ${tr("มีสัญญาณ")}` : ''}`}<span className="tv-hide"> {tr('— แตะเพื่อดู')}</span></>}
           </button>
         )}
@@ -3022,13 +3023,13 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       {editing && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 14px', marginBottom: 12 }}>
           <label style={{ ...btn(false), display: 'inline-flex', alignItems: 'center', gap: 6, cursor: uploading ? 'default' : 'pointer' }}>
-            {uploading ? tr("⏳ กำลังอัปโหลด...") : (imageUrl ? tr("🖼️ เปลี่ยนรูปผัง") : tr("🖼️ อัปโหลดรูปผังโรงงาน"))}
+            {uploading ? tr("⏳ กำลังอัปโหลด...") : (imageUrl ? <><Icon glyph="🖼️" size="1em" /> {tr("เปลี่ยนรูปผัง")}</> : <><Icon glyph="🖼️" size="1em" /> {tr("อัปโหลดรูปผังโรงงาน")}</>)}
             <input type="file" accept="image/*" onChange={handleUpload} disabled={uploading} style={{ display: 'none' }} />
           </label>
-          {imageUrl && !drawing && <button onClick={() => { setDrawing(true); setDraft([]); }} style={btn(false)}>{tr('วาดกรอบใหม่ (ไลน์ / 🏬 โซนคลัง / 🔧 facility)')}</button>}
+          {imageUrl && !drawing && <button onClick={() => { setDrawing(true); setDraft([]); }} style={btn(false)}>{tr('วาดกรอบใหม่ (ไลน์ / โซนคลัง / facility)')}</button>}
           {!drawing && <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title={tr('ย้อนกลับ (Ctrl+Z)')}>Undo</button>}
           {!drawing && <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}>Redo</button>}
-          {!drawing && regions.length > 0 && <button onClick={straightenAll} disabled={hist.busy} style={btn(false)} title={`${tr("ขอบที่เอียงไม่เกิน")} ${AXIS_TOL_DEG}° ${tr("ดีดเข้าแนวตั้ง/นอน · ขอบเฉียงจริงไม่แตะ · Undo ได้")}`}>{tr('📐 จัดให้ตรง')}</button>}
+          {!drawing && regions.length > 0 && <button onClick={straightenAll} disabled={hist.busy} style={btn(false)} title={`${tr("ขอบที่เอียงไม่เกิน")} ${AXIS_TOL_DEG}° ${tr("ดีดเข้าแนวตั้ง/นอน · ขอบเฉียงจริงไม่แตะ · Undo ได้")}`}>{<><Icon glyph="📐" size="1em" /> {tr('จัดให้ตรง')}</>}</button>}
           {!drawing && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr("ลากมุม = คงมุมฉาก (กด")} <b>Alt</b> {tr("ค้าง = อิสระ) · ลากวงกลมกลางขอบ = ดันทั้งด้าน")}</span>}
           {drawing && (
             <>
@@ -3047,7 +3048,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
       ) : !imageUrl ? (
         <div style={{ padding: 48, textAlign: 'center', color: 'var(--muted)', background: 'var(--card-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-lg)' }}>
-          {tr("ยังไม่มีรูปผังโรงงาน")} — {canEdit ? tr("กด \"✏️ แก้ผัง\" แล้วอัปโหลดรูป") : tr("ให้ผู้ดูแลอัปโหลดรูปผังก่อน")}
+          {tr("ยังไม่มีรูปผังโรงงาน")} — {canEdit ? tr("กด \"แก้ผัง\" แล้วอัปโหลดรูป") : tr("ให้ผู้ดูแลอัปโหลดรูปผังก่อน")}
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -3307,7 +3308,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       <div style={{ fontSize: 11, fontWeight: 800, color: 'rgba(255,255,255,0.72)', letterSpacing: 0.3,
                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textTransform: 'uppercase', lineHeight: 1.25 }}>
                         {st.dtActive && <span className="dt-alarm-icon" style={{ color: 'var(--red)' }}>🔴 </span>}
-                        {st.isFac ? (st.storeZone ? `${zoneKindMeta(st.storeZone.kind).icon} ` : st.die ? '🔨 ' : '🔧 ') : ''}{r.line_name}
+                        {st.isFac ? (st.storeZone ? `` : st.die ? <><Icon glyph="🔨" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>) : ''}{r.line_name}
                       </div>
                       {/* ⚡ มีมิเตอร์สด = ค่าสดเป็นตัวเลขหลัก (user 09/11) · ยอดเดือนย้ายไปแถวล่าง · แถวเท่าเดิม (KPI_H) */}
                       {st.day ? (<>
@@ -3380,7 +3381,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                     <div style={{ fontSize: 'clamp(11px,1vw,14px)', fontWeight: 800, color: '#fff', letterSpacing: 0.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3 }}>
                       {st.dtActive && metric !== 'breakdown' && <span className="dt-alarm-icon" style={{ color: 'var(--red)' }}>🔴 </span>}
                       {parent && <span title={`${tr("ไลน์ย่อยของ")} ${parent}`} style={{ color: 'rgba(255,255,255,0.5)', fontWeight: 700, marginRight: 2 }}>↳</span>}
-                      {st.isFac && (st.storeZone ? `${zoneKindMeta(st.storeZone.kind).icon} ` : st.die ? '🔨 ' : '🔧 ')}{r.line_name}
+                      {st.isFac && (st.storeZone ? `` : st.die ? <><Icon glyph="🔨" size="1em" /></> : <><Icon glyph="🔧" size="1em" /></>)}{r.line_name}
                     </div>
                     {txt && <div style={{ fontSize: 'clamp(11px,0.9vw,12.5px)',   /* min ≥ 11px (ด่าน font-min-11) */ fontWeight: 800, color: meta.color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25, opacity: 0.95 }}>{txt}</div>}
                   </div>
@@ -3521,11 +3522,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 const axisDrill = (ax, meta) => (
                   <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--border2)' }}>
                     <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text2)', marginBottom: 5 }}>
-                      {meta?.icon} {tr(meta?.label)} — {tr("ไลน์ที่ต้องดู")}
+                      <Icon glyph={meta?.icon} size="1em" /> {tr(meta?.label)} — {tr("ไลน์ที่ต้องดู")}
                     </div>
                     {!ax.live ? (
                       <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>
-                        <Link to="/obeya?tab=sqdcm" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}>{tr('🏛️ เปิดห้อง OBEYA →')}</Link>
+                        <Link to="/obeya?tab=sqdcm" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}>{<><Icon glyph="🏛️" size="1em" /> {tr('เปิดห้อง OBEYA →')}</>}</Link>
                       </div>
                     ) : ax.problems.length === 0 ? (
                       <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>
@@ -3582,7 +3583,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             {dot(ax.status, 11)}
                             <div style={{ minWidth: 0, flex: 1, fontSize: 12.5, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {meta?.icon} {tr(meta?.label)} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{meta?.en}</span>
+                              <Icon glyph={meta?.icon} size="1em" /> {tr(meta?.label)} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{meta?.en}</span>
                             </div>
                             <div style={{ fontSize: 15, fontWeight: 800, color: col, whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{ax.value ?? '—'}</div>
                             <span className="tv-hide" style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0 }}>{on ? '▾' : '▸'}</span>
@@ -3703,15 +3704,15 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               boxShadow: 'var(--shadow-lg)', padding: '12px 14px', color: 'var(--text)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: zm.color, flexShrink: 0 }} />
-                <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{km.icon} {hoverLine}</div>
+                <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><Icon glyph={km.icon} size="1em" /> {hoverLine}</div>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 10, marginLeft: 19 }}>
                 {tr("โซนคลังสินค้า")} · {tr(km.label)} — <span style={{ color: zm.color, fontWeight: 700 }}>{zoneHealthText(f)}</span>
               </div>
               <div style={{ display: 'grid', gap: 6 }}>
-                {row(tr("📦 ของในโซน"), f.mats.length ? `${f.totQty.toLocaleString()} ${tr("ชิ้น")} · ${f.unknownPkg ? `${f.totPkgs}+?` : f.totPkgs} ${tr("กล่อง")}` : tr("ยังไม่ผูก MAT"), f.mats.length ? undefined : 'var(--muted)')}
-                {row(tr("🧺 ความจุ"), z.capacity_pkg ? `${z.capacity_pkg} ${tr("กล่อง")}${f.fillPct != null ? ` · ${tr("ใช้ไป")} ${f.fillPct}%` : ''}` : tr("ยังไม่กรอก"), z.capacity_pkg ? undefined : 'var(--muted)')}
-                {row(tr("🏷 MAT ที่ผูก"), `${f.mats.length} ${tr("รายการ")}`)}
+                {row(tr("ของในโซน"), f.mats.length ? `${f.totQty.toLocaleString()} ${tr("ชิ้น")} · ${f.unknownPkg ? `${f.totPkgs}+?` : f.totPkgs} ${tr("กล่อง")}` : tr("ยังไม่ผูก MAT"), f.mats.length ? undefined : 'var(--muted)')}
+                {row(tr("ความจุ"), z.capacity_pkg ? `${z.capacity_pkg} ${tr("กล่อง")}${f.fillPct != null ? ` · ${tr("ใช้ไป")} ${f.fillPct}%` : ''}` : tr("ยังไม่กรอก"), z.capacity_pkg ? undefined : 'var(--muted)')}
+                {row(tr("MAT ที่ผูก"), `${f.mats.length} ${tr("รายการ")}`)}
                 {f.shortCount > 0 && row(tr("🟥 ต่ำกว่า Min"), `${f.shortCount} ${tr("รายการ")}`, 'var(--red)')}
                 {f.overMaxCount > 0 && row(tr("⚠ เกิน Max"), `${f.overMaxCount} ${tr("รายการ")}`, 'var(--amber)')}
               </div>
@@ -3770,7 +3771,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       {k === 'energy' && st.kwh != null && (
                         <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginTop: 1 }}>
                           {st.kwhCost ? `${fmtBaht(st.kwhCost)} ${tr("บาท")} · ` : ''}
-                          {st.kwhCo2 != null ? `🌱 ${fmtTco2e(st.kwhCo2)} tCO2e · ` : ''}
+                          {st.kwhCo2 != null ? `${fmtTco2e(st.kwhCo2)} tCO2e · ` : ''}
                           {energyMonth ? monthLabel(energyMonth) : ''}
                         </span>
                       )}
@@ -3788,12 +3789,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             </div>
             {st.isFac && M.facilityNA && M.facShow && (
               <div style={{ fontSize: 12.5, fontWeight: 800, color: CAT[facHealth(st)].color }}>
-                {st.die ? tr("🔨 โซนคลังแม่พิมพ์") : tr("🔧 โซนระบบสนับสนุน")} · {facHealthText(st) || '—'}
+                {st.die ? <><Icon glyph="🔨" size="1em" /> {tr("โซนคลังแม่พิมพ์")}</> : <><Icon glyph="🔧" size="1em" /> {tr("โซนระบบสนับสนุน")}</>} · {facHealthText(st) || '—'}
               </div>
             )}
             {st.isFac && M.facilityNA && !M.facShow && (
               <div style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700 }}>
-                {st.die ? tr("🔨 โซนคลังแม่พิมพ์") : tr("🔧 โซนระบบสนับสนุน")} {tr('— ไม่ใช่ไลน์ผลิต จึงไม่มีเรื่อง')} {tr(M.label)}
+                {st.die ? <><Icon glyph="🔨" size="1em" /> {tr("โซนคลังแม่พิมพ์")}</> : <><Icon glyph="🔧" size="1em" /> {tr("โซนระบบสนับสนุน")}</>} {tr('— ไม่ใช่ไลน์ผลิต จึงไม่มีเรื่อง')} {tr(M.label)}
               </div>
             )}
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.4 }}>
@@ -3889,7 +3890,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const s = story;
         const pct = s && s.totTarget > 0 ? Math.round(s.totProduced / s.totTarget * 100) : null;
         const kids = childrenOf[storyLine] || [];
-        const sh = (v) => v === 'day' ? tr("☀️ กะเช้า") : v === 'night' ? tr("🌙 กะดึก") : (v || '—');
+        const sh = (v) => v === 'day' ? tr("กะเช้า") : v === 'night' ? tr("กะดึก") : (v || '—');
         /* 🔎 แท็บที่เลือก = เลนส์ (2026-10-16 · user "คลิกไลน์ ควรโชว์เรื่องที่เกี่ยวกับ tab ที่เลือก + คู่กับผังเลย์เอาต์")
            หัวข้อ/เลนส์ผังตัดสินที่ utils/lineLens.js · ซ่อนแล้วต้องบอกบนหัว + ปุ่มดูทุกเรื่อง (ห้ามหายเงียบ) */
         const sections = storySectionsFor(metric);
@@ -3905,7 +3906,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)' }}>{storyLine}</div>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
                     {storyDate === getWorkDate()
-                      ? <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('⚡ วันนี้ (สด)')}</span>
+                      ? <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="⚡" size="1em" /> {tr('วันนี้ (สด)')}</>}</span>
                       : tr("สรุปทั้งวัน")} · {fmtThaiDate(storyDate)}{kids.length ? ` · ${tr("รวม")} ${kids.length} ${tr("ไลน์ย่อย")}` : ''}{s?.sessionCount ? ` · ${s.sessionCount} ${tr("กะ")}` : ''}
                   </div>
                   {(
@@ -4033,7 +4034,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                                   <td style={{ padding: '6px 7px' }}>{fmtNum(p.target)}</td>
                                   <td style={{ padding: '6px 7px' }}>{fmtNum(p.produced)}</td>
                                   <td style={{ padding: '6px 7px', color: pctCol(pp), fontWeight: 700 }}>{pp != null ? `${pp}%` : '—'}</td>
-                                  <td style={{ padding: '6px 7px', color: 'var(--muted)' }}>{p.orders}{p.manual ? ` (✍️${p.manual})` : ''}</td>
+                                  <td style={{ padding: '6px 7px', color: 'var(--muted)' }}>{p.orders}{p.manual ? ` (${p.manual})` : ''}</td>
                                 </tr>
                               );
                             })}
@@ -4077,7 +4078,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                           </div>
                         )}
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          {tr("ตั้งสายการไหลที่ หน้าจัดการไลน์ → 🔗 สายการไหลระหว่างไลน์")}
+                          {tr("ตั้งสายการไหลที่ หน้าจัดการไลน์ → สายการไหลระหว่างไลน์")}
                         </div>
                       </div>
                     </StorySection>
@@ -4086,7 +4087,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   {/* Downtime + เหตุผล */}
                   {s.sessionCount > 0 && (<>
                   {sec('dt') && <StorySection title={`Downtime ${tr("นอกแผน")} (${s.dtUnplanned.length} ${tr("ครั้ง")} · ${fmtNum(s.dtUnplannedMin)} ${tr("นาที")})`}>
-                    {s.dtUnplanned.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มี — ไม่มีเครื่องหยุดนอกแผน 👍')}</div> : (
+                    {s.dtUnplanned.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มี — ไม่มีเครื่องหยุดนอกแผน')}</div> : (
                       <div style={{ display: 'grid', gap: 5 }}>
                         {s.dtUnplanned.map(d => (
                           <div key={d.id} style={{ background: 'var(--bg3-surf)', borderLeft: `3px solid ${d.open ? 'var(--red)' : 'var(--amber)'}`, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
@@ -4111,7 +4112,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
 
                   {/* ของเสีย */}
                   {sec('ng') && <StorySection title={`${tr("ของเสีย")} (${fmtNum(s.ngTotal)} ${tr("ชิ้น")})`}>
-                    {s.defects.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีของเสีย 👍')}</div> : (
+                    {s.defects.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีของเสีย')}</div> : (
                       <div style={{ display: 'grid', gap: 5 }}>
                         {s.defects.map(d => (
                           <div key={d.type} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
@@ -4234,7 +4235,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                               ) : <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>{tr('ยังไม่มีข้อมูลเช็คชื่อ')}</div>}
                             </div>}
                             {sec('energy') && <div>
-                              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>{tr('⚡ ไฟฟ้า')}{energyMonth ? ` · ${monthLabel(energyMonth)}` : ''}</div>
+                              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>{<><Icon glyph="⚡" size="1em" /> {tr('ไฟฟ้า')}</>}{energyMonth ? ` · ${monthLabel(energyMonth)}` : ''}</div>
                               {st.kwh != null ? (
                                 <div style={{ fontSize: 12.5, color: 'var(--text)', marginTop: 3, fontWeight: 700 }}>
                                   {fmtKwh(st.kwh)} kWh
@@ -4443,7 +4444,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => setStoreZoneModal(null)}>
             <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: `1px solid ${stColor}`, borderRadius: 'var(--r-lg)', padding: '20px 22px', width: '100%', maxWidth: 640, maxHeight: '88vh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 4 }}>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>{km.icon} {z.name}</div>
+                <div style={{ fontSize: 16, fontWeight: 800 }}><Icon glyph={km.icon} size="1em" /> {z.name}</div>
                 <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(km.label)}</span>
                 <div style={{ flex: 1 }} />
                 <span style={{ fontSize: 13, fontWeight: 700, color: stColor }}>{zoneHealthText(f)}</span>
@@ -4507,7 +4508,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               <div style={{ marginBottom: 16, display: 'grid', gap: 8 }}>
                 {/* โซนใหม่เป็นอะไร — 'store' = สร้างทะเบียน storage_zones ให้ในขั้นเดียว (setup จบในจอแผนผัง) */}
                 <div style={{ display: 'flex', gap: 6 }}>
-                  {[['fac', tr("🔧 โซน MTN / Facility")], ['store', tr("🏬 โซนคลังสินค้า (WMS)")]].map(([v, lb]) => (
+                  {[['fac', tr("โซน MTN / Facility")], ['store', tr("โซนคลังสินค้า (WMS)")]].map(([v, lb]) => (
                     <button key={v} onClick={() => setNewZoneType(v)}
                       style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${newZoneType === v ? 'var(--accent)' : 'var(--border2)'}`, background: newZoneType === v ? 'var(--green-dim)' : 'var(--bg3)', color: newZoneType === v ? 'var(--accent)' : 'var(--text2)' }}>
                       {lb}
@@ -4520,9 +4521,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 {newZoneType === 'store' && (
                   <>
                     <select value={newZoneKind} onChange={e => setNewZoneKind(e.target.value)} style={{ width: '100%', padding: '8px 12px', borderRadius: 'var(--ctl-r)', fontSize: 13 }}>
-                      {ZONE_KINDS.map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}</option>)}
+                      {ZONE_KINDS.map(k => <option key={k.key} value={k.key}>{tr(k.label)}</option>)}
                     </select>
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ระบบจะสร้างทะเบียนโซนคลังให้เลย — ผูก MAT/ความจุต่อที่ /line-stock แท็บ 🏬 โซนคลัง')}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ระบบจะสร้างทะเบียนโซนคลังให้เลย — ผูก MAT/ความจุต่อที่ /line-stock แท็บ โซนคลัง')}</div>
                   </>
                 )}
                 {newZoneType === 'fac' && (

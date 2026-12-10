@@ -16,6 +16,7 @@ import { DeleteButton } from './IconButton';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
+import Icon from './Icon';
 /* ═══ 💰 Activity Rate ต่อ Cost Center — แผงใน /org-setup (2026-08-11) ═══
    rate ที่บัญชีคำนวณ ต่อ cost center (ก้อนตาม RATE_COMPONENTS) — ใช้แปลงผล Improvement เป็น cost saving
    ลิสต์ cost center = union จากผังองค์กร (org_nodes.cost_center) + ไลน์ผลิต (production_lines.cost_center)
@@ -155,13 +156,13 @@ export default function CostCenterRatePanel({ nodes, lines }) {
             { key: 'note', label: tr("หมายเหตุ") },
           ]}
           help={tr('รหัสจากบัญชี · ไลน์/ผัง/rate เก็บรหัสนี้เป็น text · เพิ่มรหัสใหม่ที่นี่ก่อนแล้วค่อยไปตั้งที่ไลน์/ผัง')}
-          emptyText={tr('ยังไม่มีรหัสในทะเบียน — กด + เพิ่ม (รหัสที่ไลน์/ผังใช้อยู่แล้วยังเลือกได้จากกลุ่ม 📜)')} />
+          emptyText={tr('ยังไม่มีรหัสในทะเบียน — กด + เพิ่ม (รหัสที่ไลน์/ผังใช้อยู่แล้วยังเลือกได้จากกลุ่ม)')} />
       </CollapseCard>
       <CollapseCard id="cc_rates" storePrefix="orgsetup" count={groupList.length}
         title={<span>{tr('Activity Rate ต่อ Cost Center')} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>({RATE_COMPONENTS.map(c => tr(c.label)).join('/')} {tr("บาท/ชม. — ใช้คิด cost saving ในโปรเจคปรับปรุง")})</span></span>}>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
           rate {tr("เป็นของ")} <b>{tr('รหัส Cost Center')}</b> {tr('(ไม่ได้ผูกกับไลน์) — ปกติบัญชีตั้งที่')} <b>{tr('ชั้นกลุ่ม')}</b> {tr("แล้วชั้นแผนก/ส่วนรวมขึ้นเองตามลำดับชั้นในผัง")}
-          · <b>{tr("บัญชีส่ง rate รอบใหม่ = กด “＋ rate ใหม่")}”</b> ({tr("ประวัติเดิมคงไว้ โปรเจคเก่าคำนวณด้วย rate ณ ช่วงนั้น) — ปุ่ม ✏️ ไว้แก้เฉพาะตอนกรอกตัวเลขผิด")}
+          · <b>{tr("บัญชีส่ง rate รอบใหม่ = กด “＋ rate ใหม่")}”</b> ({tr("ประวัติเดิมคงไว้ โปรเจคเก่าคำนวณด้วย rate ณ ช่วงนั้น) — ปุ่ม ไว้แก้เฉพาะตอนกรอกตัวเลขผิด")}
           {noRateUsed > 0 && <span style={{ color: 'var(--amber)', fontWeight: 700 }}> {tr('· ⚠ มี')} {noRateUsed} {tr('รหัสที่ไลน์ใช้อยู่แต่ยังไม่ตั้ง rate')}</span>}
           {otherCount > 0 && (
             <span> {tr('· ซ่อนรหัสระดับส่วน/แผนก')} {otherCount} {tr('รหัส')}{' '}
@@ -214,7 +215,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
                         {orgGroup.length > 0 && <span>▦ {orgGroup.join(', ')}</span>}
                         {orgGroup.length > 0 && lns.length > 0 && ' · '}
                         {lns.length > 0 && <span>{lns.join(', ')}</span>}
-                        {orgOther.length > 0 && <span style={{ opacity: 0.7 }}>{(orgGroup.length || lns.length) ? ' · ' : ''}🏛️ {orgOther.join(', ')}</span>}
+                        {orgOther.length > 0 && <span style={{ opacity: 0.7 }}>{(orgGroup.length || lns.length) ? ' · ' : ''}<Icon glyph="🏛️" size="1em" /> {orgOther.join(', ')}</span>}
                         {!orgGroup.length && !lns.length && !orgOther.length && <span style={{ opacity: 0.6 }}>{tr('— ไม่มีในผัง/ไลน์แล้ว (ประวัติ)')}</span>}
                       </td>
                       {RATE_COMPONENTS.map(c => (
@@ -240,8 +241,8 @@ export default function CostCenterRatePanel({ nodes, lines }) {
                             style={{ background: 'none', border: '1px solid var(--accent)', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 800, color: 'var(--accent)', padding: '2px 9px' }}>{tr('＋ rate ใหม่')}</button>
                           {cur && <button onClick={() => setForm({ ...emptyForm(), ...cur, id: cur.id })}
                             title={tr('แก้ตัวเลขที่กรอกผิดของแถวนี้ — ไม่ใช่สำหรับ rate รอบใหม่ (ใช้ ＋ rate ใหม่ แทน)')}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, opacity: 0.55, marginLeft: 6 }}>✏️</button>}
-                        </>) : <span style={{ fontSize: 11, color: 'var(--muted)' }}>🔒</span>}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, opacity: 0.55, marginLeft: 6 }}><Icon glyph="✏️" size="1em" /></button>}
+                        </>) : <span style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph="🔒" size="1em" /></span>}
                       </td>
                     </tr>
                     {open && hist.map(r => (
@@ -255,7 +256,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
                         <td style={{ padding: '4px 10px' }} />
                         <td style={{ padding: '4px 10px', whiteSpace: 'nowrap', textAlign: 'right' }}>
                           {canEdit && <>
-                            <button onClick={() => setForm({ ...emptyForm(), ...r })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12 }}>✏️</button>
+                            <button onClick={() => setForm({ ...emptyForm(), ...r })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
                             <DeleteButton onClick={() => handleDelete(r)} title={tr('ลบ')} />
                           </>}
                         </td>
@@ -269,7 +270,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
         </div>
         {canEdit ? (
           <button onClick={() => setForm({ ...emptyForm() })} style={{ marginTop: 8, padding: '6px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-            {tr('➕ เพิ่ม rate (เลือกรหัสจากผัง/ไลน์)')}
+            {<><Icon glyph="➕" size="1em" /> {tr('เพิ่ม rate (เลือกรหัสจากผัง/ไลน์)')}</>}
           </button>
         ) : (
           /* ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล — UI-CONVENTIONS §6.9 */
@@ -281,14 +282,14 @@ export default function CostCenterRatePanel({ nodes, lines }) {
         {/* modal ฟอร์ม rate — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5 */}
         {form && (
           <Modal
-            title={form.id ? tr('✏️ แก้ Activity Rate') : tr('➕ เพิ่ม Activity Rate')}
+            title={form.id ? tr('แก้ Activity Rate') : tr('เพิ่ม Activity Rate')}
             onClose={() => setForm(null)}
             busy={saving}
             width={560}
             footer={<>
                   <button onClick={() => setForm(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
                   <button onClick={handleSave} disabled={saving} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
-                    {saving ? tr('กำลังบันทึก...') : tr('💾 บันทึก')}
+                    {saving ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
                   </button>
             </>}
           >
@@ -320,7 +321,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
                       onChange={e => setForm({ ...form, effective_from: e.target.value })}
                       onKeyDown={e => { if (dateLocked) e.preventDefault(); }}
                       onClick={e => { if (dateLocked) { e.preventDefault(); e.currentTarget.blur(); } }}
-                      title={dateLocked ? tr('ล็อกกันแก้พลาด — กด 🔓 ถ้าต้องแก้วันจริงๆ') : ''}
+                      title={dateLocked ? tr('ล็อกกันแก้พลาด — กด ถ้าต้องแก้วันจริงๆ') : ''}
                       style={{ marginTop: 4, width: 145, display: 'block', opacity: dateLocked ? 0.75 : 1, cursor: dateLocked ? 'not-allowed' : 'auto' }} />
                   </label>
                 </div>
@@ -328,7 +329,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
                   <div style={{ fontSize: 11, color: 'var(--muted)', background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '6px 9px', lineHeight: 1.6 }}>
                     {dateLocked ? (
                       <>
-                        🔒 {tr("วัน Effective ล็อกกันแก้พลาด")} — <b>{tr('ปรับ rate รอบใหม่ให้กด ＋ rate ในตาราง')}</b> ({tr("แถวเดิมเก็บเป็นประวัติ โปรเจคที่เริ่มก่อนหน้ายังคิดด้วย rate เดิม")})
+                        <Icon glyph="🔒" size="1em" /> {tr("วัน Effective ล็อกกันแก้พลาด")} — <b>{tr('ปรับ rate รอบใหม่ให้กด ＋ rate ในตาราง')}</b> ({tr("แถวเดิมเก็บเป็นประวัติ โปรเจคที่เริ่มก่อนหน้ายังคิดด้วย rate เดิม")})
                         <button onClick={unlockDate} style={{ marginLeft: 6, background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', color: 'var(--accent)', fontSize: 11, fontWeight: 800, cursor: 'pointer', padding: '1px 7px' }}>{tr('แก้วันที่')}</button>
                       </>
                     ) : (

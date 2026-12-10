@@ -1,6 +1,7 @@
 import { calcOf, calcFormula, CALC_OP } from '../../utils/inspectCalc'
 
 import { tr } from '../../utils/i18n';
+import Icon from '../Icon';
 /* 🧮 ช่องตั้งสูตร "จุดคำนวณ" ในการ์ดจุดตรวจ — ตัวเดียวทั้ง PM และ QA (2026-10-19)
    ติ๊กแล้วเลือกจุด A กับจุด B → ตอนตรวจระบบเติมค่า A − B ให้เอง (คนตรวจไม่ต้องพิมพ์)
    `options` = จุดที่อ้างได้ [{ key, label }] — ตัวเรียกกรองเฉพาะจุดวัดตัวเลขที่ไม่ใช่จุดคำนวณ และไม่ใช่ตัวเอง
@@ -16,7 +17,7 @@ export default function CalcFormulaField({ calc, onChange, options = [], problem
       background: on ? 'rgba(77,159,255,0.08)' : 'transparent', border: on ? '1px solid rgba(77,159,255,0.35)' : 'none' }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: on ? '#4d9fff' : 'var(--text2)', cursor: 'pointer' }}>
         <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked ? { op: CALC_OP, a: '', b: '', abs: false } : null)} style={{ width: 'auto' }} />
-        {tr('🧮 คำนวณจากจุดอื่น (ผลต่าง A − B) — ตอนตรวจไม่ต้องพิมพ์ ระบบคิดให้')}
+        {<><Icon glyph="🧮" size="1em" /> {tr('คำนวณจากจุดอื่น (ผลต่าง A − B) — ตอนตรวจไม่ต้องพิมพ์ ระบบคิดให้')}</>}
       </label>
       {on && (
         <>

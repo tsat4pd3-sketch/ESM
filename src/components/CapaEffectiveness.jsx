@@ -22,6 +22,7 @@ import {
 import { ALL } from '../utils/filterLabels';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const inputSt = { width: '100%', padding: '6px 9px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12 };
 const btn = (bg, fg = '#08130a') => ({ padding: '5px 11px', borderRadius: 7, border: 'none', background: bg, color: fg, fontSize: 11.5, fontWeight: 700, cursor: 'pointer' });
 
@@ -272,13 +273,13 @@ export default function CapaEffectiveness({ capa, onChange, canEdit, canWriteRes
           </Note>
         )}
         {!capa.part_no && capa.line_name && pivot && (
-          <Note>{tr('ℹ️ ไม่ได้ระบุเลขพาร์ท — ระบบนับของเสียของ')}<b>{tr('ทั้งไลน์')}</b> {tr('อาจถูกรบกวนจากพาร์ทอื่น (กรอกเลขพาร์ทเพื่อให้แคบลง)')}</Note>
+          <Note>{<><Icon glyph="ℹ️" size="1em" /> {tr('ไม่ได้ระบุเลขพาร์ท — ระบบนับของเสียของ')}</>}<b>{tr('ทั้งไลน์')}</b> {tr('อาจถูกรบกวนจากพาร์ทอื่น (กรอกเลขพาร์ทเพื่อให้แคบลง)')}</Note>
         )}
 
         {/* ใบเก่าที่ปิดก่อนมีระบบวัด — ไม่มีค่า stamp ให้อ่าน ต้องบอกว่าเลขนี้คำนวณสด "ตอนนี้"
             ห้ามให้เข้าใจผิดว่าเป็นค่าที่บันทึกไว้ตอนปิดใบ */}
         {closed && !capa.eff_verdict && (
-          <Note>{tr('ℹ️ ใบนี้ปิดไปก่อนที่ระบบจะมีการวัดประสิทธิผล —')} {pivot ? <>{tr('ตัวเลขข้างล่าง')}<b>{tr('คำนวณสด ณ ตอนนี้')}</b> {tr('ไม่ใช่ค่าที่บันทึกไว้ตอนปิดใบ')}</> : <>{tr('และไม่ได้ระบุวันที่มาตรการมีผล จึงย้อนวัดให้ไม่ได้')}</>}</Note>
+          <Note>{<><Icon glyph="ℹ️" size="1em" /> {tr('ใบนี้ปิดไปก่อนที่ระบบจะมีการวัดประสิทธิผล —')}</>} {pivot ? <>{tr('ตัวเลขข้างล่าง')}<b>{tr('คำนวณสด ณ ตอนนี้')}</b> {tr('ไม่ใช่ค่าที่บันทึกไว้ตอนปิดใบ')}</> : <>{tr('และไม่ได้ระบุวันที่มาตรการมีผล จึงย้อนวัดให้ไม่ได้')}</>}</Note>
         )}
         {typesErr && <Note tone="warn">{tr('⚠️ โหลดรายการ')} <b>{tr('ประเภทของเสีย')}</b> {tr("ไม่สำเร็จ — ตอนนี้วัดแบบ \"ทุกประเภท\" เลือกเจาะจงประเภทไม่ได้")}</Note>}
         {noTrial && <Note tone="warn">{tr('⚠️ ฐานข้อมูลยังไม่มีธง')} <b>{tr('งานทดลอง (try-out)')}</b> {tr('— ตัวเลขนี้จึงรวมของเสียตอนลองแม่พิมพ์/ลองงานใหม่เข้ามาด้วย (apply migration 20260817_defect_trial_flag แล้วจะแยกให้อัตโนมัติ)')}</Note>}
@@ -299,7 +300,7 @@ export default function CapaEffectiveness({ capa, onChange, canEdit, canWriteRes
             </div>
             {m.afterTotal > 0 && judged.verdict !== 'too_early' && (
               <Note tone={judged.verdict === 'effective' ? 'muted' : 'warn'}>
-                {judged.verdict === 'effective' ? 'ℹ️' : '⚠️'} {tr('หลังมาตรการยัง')}<b>{tr('เกิดซ้ำ')} {m.afterTotal} {tr('ชิ้น')}</b> ({m.afterCount} {tr("ครั้ง")})
+                {judged.verdict === 'effective' ? <><Icon glyph="ℹ️" size="1em" /></> : '⚠️'} {tr('หลังมาตรการยัง')}<b>{tr('เกิดซ้ำ')} {m.afterTotal} {tr('ชิ้น')}</b> ({m.afterCount} {tr("ครั้ง")})
                 {typeLabel ? ` ${tr("ในประเภท")} "${typeLabel}"` : ''} — {tr("ถ้าเป็นอาการเดียวกับที่ลูกค้าเคลม ยังปิดไม่ได้จริง")}
               </Note>
             )}
@@ -314,7 +315,7 @@ export default function CapaEffectiveness({ capa, onChange, canEdit, canWriteRes
             </Note>
           ) : data.matched < data.raw ? (
             <Note>
-              ℹ️ {tr("กรองเฉพาะพาร์ท")} {capa.part_no}{tr(': นับ')} <b>{data.matched}</b> {tr('จากของเสียทั้งไลน์')} {data.raw} {tr("รายการ")}
+              <Icon glyph="ℹ️" size="1em" /> {tr("กรองเฉพาะพาร์ท")} {capa.part_no}{tr(': นับ')} <b>{data.matched}</b> {tr('จากของเสียทั้งไลน์')} {data.raw} {tr("รายการ")}
               {data.pnRes?.status === 'ambiguous' && <> {tr('· เลขนี้จับคู่ MAT SAP ได้หลายตัว (')}{data.pnRes.candidates.join(', ')}{tr(') — นับรวมทุกตัว (พาร์ทเดียวกันแยกเลขตามปลายทาง)')}</>}
               {data.pnRes?.status === 'mapped' && <> {tr('· จับคู่เป็นเลข SAP')} {data.pnRes.mat}</>}
             </Note>
@@ -328,7 +329,7 @@ export default function CapaEffectiveness({ capa, onChange, canEdit, canWriteRes
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button style={btn('#4d9fff', '#fff')} onClick={() => onChange({
               effectiveness: [capa.effectiveness?.trim(), effectSummaryText(m, judged, { pivot, windowDays: win, typeLabel })].filter(Boolean).join('\n\n'),
-            })}>{tr('📌 เติมตัวเลขนี้ลงช่องประสิทธิผล')}</button>
+            })}>{<><Icon glyph="📌" size="1em" /> {tr('เติมตัวเลขนี้ลงช่องประสิทธิผล')}</>}</button>
           </div>
         )}
 

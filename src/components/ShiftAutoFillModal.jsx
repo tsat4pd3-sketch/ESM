@@ -6,6 +6,7 @@ import Modal from './Modal';
 import { mondayOf, addDays, detectRotation, projectWeeks } from '../utils/shiftRotation';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * เติมตารางกะล่วงหน้าจาก "รอบสลับที่หัวหน้าตั้งไว้จริง"
  *
@@ -244,7 +245,7 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
                     {ready.map(r => (
                       <tr key={r.key}>
                         <td style={{ ...td, fontWeight: 600 }}>
-                          {r.kind === 'dept' ? '🏢 ' : ''}{tr(r.label)}
+                          {r.kind === 'dept' ? <><Icon glyph="🏢" size="1em" /></> : ''}{tr(r.label)}
                         </td>
                         <td style={{ ...td, color: 'var(--muted)', fontSize: 11.5, whiteSpace: 'nowrap' }}>
                           {tr("สลับทุก")} {r.rot.periodWeeks} {tr('สัปดาห์ · จาก')} {r.rot.weeksSeen} {tr("สัปดาห์ที่ตั้งไว้")}
@@ -274,7 +275,7 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
                 <div style={{ display: 'grid', gap: 3 }}>
                   {blocked.filter(b => !b.done).map(b => (
                     <div key={b.key} style={{ fontSize: 11.5, color: 'var(--text2)' }}>
-                      <b style={{ color: 'var(--text)' }}>{b.kind === 'dept' ? '🏢 ' : ''}{tr(b.label)}</b> — {b.reason}
+                      <b style={{ color: 'var(--text)' }}>{b.kind === 'dept' ? <><Icon glyph="🏢" size="1em" /></> : ''}{tr(b.label)}</b> — {b.reason}
                     </div>
                   ))}
                 </div>

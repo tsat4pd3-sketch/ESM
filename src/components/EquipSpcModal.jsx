@@ -6,6 +6,7 @@ import { tr } from '../utils/i18n'
 import { loadSpcSeries } from '../lib/equipSpcLoad'
 import { equipSpc } from '../utils/equipSpc'
 import EquipSpcChart from './EquipSpcChart'
+import Icon from './Icon';
 
 export default function EquipSpcModal({ cp, jigName = '', onClose }) {
   const [st, setSt] = useState({ id: null, loading: true, rows: [], err: '' })
@@ -22,7 +23,7 @@ export default function EquipSpcModal({ cp, jigName = '', onClose }) {
       <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 820, maxHeight: '92vh', overflowY: 'auto', borderRadius: 12, background: 'var(--bg2-surf)', border: '1px solid var(--border2)', boxShadow: 'var(--shadow-lg)', padding: '14px 18px' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--text)' }}>📈 SPC · {cp?.name}</div>
+            <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="📈" size="1em" /> SPC · {cp?.name}</div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{jigName}{jigName ? ' · ' : ''}{tr('ย้อนหลัง 180 วัน')}</div>
           </div>
           <button type="button" onClick={onClose} aria-label={tr('ปิด')} style={{ fontSize: 16, padding: '2px 10px', borderRadius: 8, border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>✕</button>

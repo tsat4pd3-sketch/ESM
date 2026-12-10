@@ -19,6 +19,7 @@ import { stamp } from '../activity5s/sections';
 import { MONTH_HEAD, numOrNull, parseWorkbook, planImport, savingRows } from './p100.js';
 import { baht } from './sections.js';
 import { exportCsv, exportXlsx } from './io.js';
+import Icon from '../../components/Icon';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '8px 10px', textAlign: 'left', whiteSpace: 'nowrap', zIndex: 1 };
@@ -321,7 +322,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
   } else if (active && data && sec === 'month') {
     content = tbl(
       <>
-        <th style={th}>{tr('เดือน')}</th><th style={{ ...th, ...num }} title={tr('มาจาก KPI → ตัวเลขฐาน (ทั้งโรงงาน) — แก้ที่นั่นที่เดียว')}>Sales from Product 🔗 KPI</th><th style={{ ...th, ...num }}>CR PUR</th>
+        <th style={th}>{tr('เดือน')}</th><th style={{ ...th, ...num }} title={tr('มาจาก KPI → ตัวเลขฐาน (ทั้งโรงงาน) — แก้ที่นั่นที่เดียว')}>Sales from Product <Icon glyph="🔗" size="1em" /> KPI</th><th style={{ ...th, ...num }}>CR PUR</th>
         <th style={th}>{tr('หมายเหตุ')}</th><th style={th}>{tr('แก้ล่าสุด')}</th>
       </>,
       <>

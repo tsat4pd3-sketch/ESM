@@ -50,7 +50,7 @@ export function getRoundStatus(r, confirmedSet, receivedMap, workDate, nowMs) {
       return { label: '✔️ รับครบแล้ว', color: '#22c55e', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.3)', top: '#22c55e', d: recv };
     if (recv?.received_status === 'partial')
       return { label: '⚠️ รับไม่ครบ', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.3)', top: '#f59e0b', d: recv };
-    return { label: '📦 ส่งแล้ว · รอรับ', color: '#0ea5e9', bg: 'rgba(14,165,233,0.1)', border: 'rgba(14,165,233,0.3)', top: '#0ea5e9', d: recv };
+    return { label: 'ส่งแล้ว · รอรับ', color: '#0ea5e9', bg: 'rgba(14,165,233,0.1)', border: 'rgba(14,165,233,0.3)', top: '#0ea5e9', d: recv };
   }
   const { startMs, endMs } = dayFrameMs(workDate);
   if (nowMs < startMs) return { ...ST_WAIT, d: null };      // วันงานยังไม่เริ่ม

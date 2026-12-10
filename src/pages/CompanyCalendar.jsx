@@ -12,6 +12,7 @@ import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import { weekdaysShort } from '../utils/dateFormat';
+import Icon from '../components/Icon';
 const MONTH_NAMES = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const DAY_TYPES = ['working', 'ot15', 'ot2', 'shutdown75'];
 
@@ -182,7 +183,7 @@ export default function CompanyCalendar() {
 
       {canEdit && (
         <InfoMore size={11} style={{ marginBottom: 14 }} id="cal_help"
-          lead={<>{tr('💡 คลิกตัวเลขวันที่เพื่อสลับสถานะ —')} <b>{tr("ยังไม่บันทึกจนกว่าจะกด \"บันทึก")}"</b></>}>
+          lead={<>{<><Icon glyph="💡" size="1em" /> {tr('คลิกตัวเลขวันที่เพื่อสลับสถานะ —')}</>} <b>{tr("ยังไม่บันทึกจนกว่าจะกด \"บันทึก")}"</b></>}>
           {tr("ลำดับที่สลับ: วันทำงาน → OT×1.5 → OT×2 → หยุดจ่าย 75% → วันทำงาน")}
           <br /><b>{tr('หยุดจ่าย 75% (ม.75)')}</b> = {tr("หยุดชั่วคราวเหตุลูกค้าลด order — หยุดได้ค่าจ้าง 75% · มาทำงาน = ค่าแรงปกติ (ไม่ใช่ OT วันหยุด")})
         </InfoMore>

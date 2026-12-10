@@ -26,6 +26,7 @@ import { FALLBACK_EDI_DICT } from '../utils/ediDetect';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ช่องที่ระบบอ่านได้ — 3 ตัวแรกขาดไม่ได้ (ไม่มี = ประกอบความต้องการไม่ได้เลย) */
 const FIELDS = [
   { key: 'part', label: 'เลขพาร์ท', required: true },
@@ -200,7 +201,7 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
           </div>
 
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button disabled={busy} onClick={save} style={btn('var(--accent)')}>{busy ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button>
+            <button disabled={busy} onClick={save} style={btn('var(--accent)')}>{busy ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
             <button disabled={busy} onClick={() => { setDraft(null); setAdding(false); }} style={btn('var(--bg2)', 'var(--text)')}>{tr('ยกเลิก')}</button>
           </div>
         </div>

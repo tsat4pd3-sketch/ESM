@@ -18,6 +18,7 @@ import { DeleteButton } from './IconButton';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const DWG_KIND = { '2d': '2D', '3d': '3D', spec: 'Spec', other: 'อื่นๆ' };
 const DWG_STATUS = { draft: { label: 'ร่าง', color: 'var(--muted)' }, released: { label: 'ปล่อยแล้ว', color: 'var(--green)' }, obsolete: { label: 'ยกเลิก', color: 'var(--muted)' } };
 
@@ -187,7 +188,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                     <td style={tdSt}>{dw.released_by ? `${dw.released_by} · ${fmtDate(dw.released_at)}` : '—'}</td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                       {canApprove && dw.status !== 'released' && <button style={{ ...btn('#22c55e'), padding: '3px 8px', fontSize: 11 }} disabled={saving} onClick={() => releaseDrawing(dw)}>{tr('✅ ปล่อย')}</button>}{' '}
-                      {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDwModal({ ...dw, rev_date: dw.rev_date || '', eci_no: dw.eci_no || '', description: dw.description || '', external_url: dw.external_url || '' })}>✏️</button> <DeleteButton onClick={() => delDrawing(dw)} title={tr('ลบ')} /></>}
+                      {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDwModal({ ...dw, rev_date: dw.rev_date || '', eci_no: dw.eci_no || '', description: dw.description || '', external_url: dw.external_url || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delDrawing(dw)} title={tr('ลบ')} /></>}
                     </td>
                   </tr>
                 ))}
@@ -226,7 +227,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                       </td>
                       <td style={{ ...tdSt, color: late ? '#ef4444' : undefined, fontWeight: late ? 800 : 400 }}>{e.target_date ? fmtDate(e.target_date) : '—'}{e.effective_date ? <div style={{ fontSize: 11, color: 'var(--green)' }}>{tr('มีผล')} {fmtDate(e.effective_date)}</div> : null}</td>
                       <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                        {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setEciModal({ ...blankEci(), ...e, _orig_status: e.status, requested_date: e.requested_date || '', target_date: e.target_date || '', effective_date: e.effective_date || '', drawing_revision_id: e.drawing_revision_id || '', pe_change_request_id: e.pe_change_request_id || '', four_m_log_id: e.four_m_log_id || '', tooling_plan_id: e.tooling_plan_id || '', reject_reason: e.reject_reason || '', part_id: e.part_id || '' })}>✏️</button> <DeleteButton onClick={() => delEci(e)} title={tr('ลบ')} /></>}
+                        {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setEciModal({ ...blankEci(), ...e, _orig_status: e.status, requested_date: e.requested_date || '', target_date: e.target_date || '', effective_date: e.effective_date || '', drawing_revision_id: e.drawing_revision_id || '', pe_change_request_id: e.pe_change_request_id || '', four_m_log_id: e.four_m_log_id || '', tooling_plan_id: e.tooling_plan_id || '', reject_reason: e.reject_reason || '', part_id: e.part_id || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delEci(e)} title={tr('ลบ')} /></>}
                       </td>
                     </tr>
                   );
@@ -239,7 +240,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
 
       {dwModal && (
         <Modal title={dwModal.id ? `${tr("แก้ไขแบบ")} Rev ${dwModal.rev}` : tr("เพิ่ม revision แบบ")} onClose={() => setDwModal(null)} width={600}
-          footer={<><button style={ghost} onClick={() => setDwModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveDrawing}>{saving ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setDwModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveDrawing}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชนิด')}><select style={inp} value={dwModal.kind} onChange={e => setDwModal({ ...dwModal, kind: e.target.value })}>{Object.entries(DWG_KIND).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>
             <Field label="Rev *"><input style={inp} value={dwModal.rev} onChange={e => setDwModal({ ...dwModal, rev: e.target.value })} placeholder="A / Rev.03 / -CH" /></Field>
@@ -261,7 +262,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
             <Field label={tr('รายละเอียดการเปลี่ยน')} span={2}><textarea style={{ ...inp, minHeight: 56 }} value={dwModal.description || ''} onChange={e => setDwModal({ ...dwModal, description: e.target.value })} /></Field>
             <Field label={tr('ไฟล์ (PDF/รูป ≤20MB)')} hint={tr('3D ไม่เก็บไฟล์ — ใส่ลิงก์')}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <FilePick onFile={async f => setDwModal(m => ({ ...m, _file: f }))} accept=".pdf,image/*" label={dwModal._file ? `📎 ${dwModal._file.name.slice(0, 20)}` : (dwModal.file_url ? tr("↻ เปลี่ยนไฟล์") : tr("📎 เลือกไฟล์"))} />
+                <FilePick onFile={async f => setDwModal(m => ({ ...m, _file: f }))} accept=".pdf,image/*" label={dwModal._file ? `${dwModal._file.name.slice(0, 20)}` : (dwModal.file_url ? tr("↻ เปลี่ยนไฟล์") : tr("เลือกไฟล์"))} />
                 {dwModal.file_url && !dwModal._file && <a href={dwModal.file_url} target="_blank" rel="noreferrer" style={{ fontSize: 11.5, color: 'var(--blue)' }}>{tr('ไฟล์เดิม')}</a>}
               </div>
             </Field>
@@ -282,7 +283,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                 <button style={btn('#22c55e')} disabled={saving} onClick={() => saveEci('implemented')} title={tr('ต้องผูกของจริงครบทุกขาที่ติ๊กว่ากระทบ')}>{tr('✅ ปิดงาน (implemented)')}</button>
               </>
             )}
-            <button style={btn()} disabled={saving} onClick={() => saveEci()}>{saving ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button>
+            <button style={btn()} disabled={saving} onClick={() => saveEci()}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
           </>}>
           {/* 🪜 ถึงขั้นไหน — กฎ eciFlow() (utils/npi.js) · UI §6.30 · วาดตามสถานะที่เลือกอยู่ (เห็นผลก่อนบันทึก) */}
           {eciModal.id && (() => { const f = eciFlow(eciModal); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
@@ -330,7 +331,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                   <option value="">{tr('— เลือกแผน tooling ของพาร์ท —')}</option>
                   {eciPartTooling.map(t => <option key={t.id} value={t.id}>{t.tool_name} ({t.status})</option>)}
                 </select>
-                {eciModal.affects_tooling && !eciPartTooling.length && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('พาร์ทนี้ยังไม่มีแผน tooling — เพิ่มที่แท็บ 🔧 Tooling')}</div>}
+                {eciModal.affects_tooling && !eciPartTooling.length && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('พาร์ทนี้ยังไม่มีแผน tooling — เพิ่มที่แท็บ Tooling')}</div>}
               </Leg>
             </div>
             <Field label={tr('บันทึกผลกระทบ / สิ่งที่ต้องทำ')}><textarea style={{ ...inp, minHeight: 44, marginTop: 8 }} value={eciModal.impact_note || ''} onChange={e => setEciModal({ ...eciModal, impact_note: e.target.value })} /></Field>

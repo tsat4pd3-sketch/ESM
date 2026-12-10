@@ -1,4 +1,5 @@
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ══ แถบ "นาทีที่หายไปของกะ" — งาน / หยุดตามแผน / เสียนอกแผน / อธิบายไม่ได้ ═══════════
    ที่มา (user 2026-09-16): "จะรู้ได้ยังไงว่าตอนนี้ดีเลย์ไปแล้วกี่ใบ และต้อง recover ยังไง"
 
@@ -63,7 +64,7 @@ export default function ShiftTimeSplit({ split, compact = false }) {
           const hot = tr(s.k) === 'unknownMin' && v > 0;
           return (
             <span key={tr(s.k)} title={tr(s.label)} style={{ fontSize: fs, color: hot ? 'var(--text)' : 'var(--muted)', fontWeight: hot ? 800 : 600 }}>
-              {s.icon} {tr(s.label)} <span style={{ color: s.c, fontWeight: 800 }}>{v}</span> {tr("น.")}
+              <Icon glyph={s.icon} size="1em" /> {tr(s.label)} <span style={{ color: s.c, fontWeight: 800 }}>{v}</span> {tr("น.")}
             </span>
           );
         })}

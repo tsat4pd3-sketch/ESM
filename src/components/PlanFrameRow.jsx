@@ -24,6 +24,7 @@ import MatLabel, { useMatIndex } from './MatLabel';
 import { matText } from '../utils/matLabel';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* 🎨 25/11 — เดิมเป็นสีดิบ (#22c55e/#4d9fff/#f59e0b/#a78bfa) ⇒ เขียว/ฟ้าคนละเฉดกับทั้งแอป
    และธีมสว่างไม่เปลี่ยนตาม ⇒ ใช้ token พาเลต 5 สีเท่านั้น (UI §6.17)
    🔴 **ห้ามเอา `var(--x)` ไปต่อ alpha-hex** (`${c}14`) — `var(--green)14` parse ไม่ได้ =
@@ -33,8 +34,8 @@ const FRAME = { c: 'var(--muted)', dim: 'var(--bg2-surf)', line: 'var(--border2)
 const ST = {
   done:    { c: 'var(--green)', dim: 'var(--green-dim)', line: 'var(--green-line)', mark: '✓',  label: 'ครบตามกรอบแล้ว' },
   partial: { c: 'var(--blue)',  dim: 'var(--blue-dim)',  line: 'var(--blue-line)',  mark: '▶',  label: 'เปิดใบแล้วบางส่วน' },
-  pending: { c: 'var(--amber)', dim: 'var(--amber-dim)', line: 'var(--amber-line)', mark: '🔲', label: 'ยังไม่มีใบคัมบังเลย' },
-  trial:   { c: 'var(--muted)', dim: 'var(--bg3)',       line: 'var(--border2)',    mark: '🧪', label: 'ใบจองเครื่องทดลอง — ไม่มี MAT ให้จับคู่' },
+  pending: { c: 'var(--amber)', dim: 'var(--amber-dim)', line: 'var(--amber-line)', mark: '', label: 'ยังไม่มีใบคัมบังเลย' },
+  trial:   { c: 'var(--muted)', dim: 'var(--bg3)',       line: 'var(--border2)',    mark: '', label: 'ใบจองเครื่องทดลอง — ไม่มี MAT ให้จับคู่' },
 };
 
 /** @param lotsByShift  { day: [...], night: [...] }
@@ -87,13 +88,13 @@ export default function PlanFrameRow({
           if (left >= 100) return null;
           const qty = Number(b.lot.qty_plan) || 0;
           const tip = [
-            `${tr("🧾 กรอบแผน ·")} ${b.lot.mat_no ? matText(b.lot.mat_no, matIdx, { name: b.lot.part_name }) : tr("(ใบจองเครื่องทดลอง)")}`,
+            `${tr("กรอบแผน ·")} ${b.lot.mat_no ? matText(b.lot.mat_no, matIdx, { name: b.lot.part_name }) : tr("(ใบจองเครื่องทดลอง)")}`,
             `${tr("วางแผน")} ${qty.toLocaleString()} ${tr("ชิ้น · ลำดับที่")} ${b.seq}`,
             st.label,
             b.noCt ? tr("⚠ ไม่รู้ CT ของพาร์ทนี้ — กล่องนี้ไม่ได้สเกลกับเวลา (ตำแหน่งเป็นลำดับ ไม่ใช่เวลาจริง)") : null,
             b.afterUnknown && !b.noCt ? tr("⚠ มีล็อตที่คำนวณเวลาไม่ได้อยู่ก่อนหน้า — เวลาของกล่องนี้เชื่อไม่ได้") : null,
             tr("— กรอบ ไม่ใช่ใบผลิต · ไม่นับเป็นยอดที่ทำได้"),
-            canDrag ? tr("🧲 ลากเพื่อสลับลำดับ (ที่เหลือขยับตามเอง) · ข้ามกะไม่ได้") : null,
+            canDrag ? tr("ลากเพื่อสลับลำดับ (ที่เหลือขยับตามเอง) · ข้ามกะไม่ได้") : null,
           ].filter(Boolean).join('\n');
           const dropHere = canDrag && drag?.shiftKey === shiftKey && overIdx === boxIndex;
           return (
@@ -149,7 +150,7 @@ export default function PlanFrameRow({
           {tr("แพลนนิ่งตีไว้")} {totalLots} {tr("ล็อต")}
         </div>
         <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.3 }}>
-          {canDrag ? tr('🧲 ลากสลับลำดับได้') : tr('ยังไม่ใช่ใบผลิต')}
+          {canDrag ? <><Icon glyph="🧲" size="1em" /> {tr('ลากสลับลำดับได้')}</> : tr('ยังไม่ใช่ใบผลิต')}
         </div>
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
