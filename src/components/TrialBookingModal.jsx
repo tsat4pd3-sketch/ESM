@@ -18,6 +18,7 @@ import CustomerSelect from './CustomerSelect';
 import PersonSelect from './PersonSelect';
 import MachineSelect from './MachineSelect';
 import { toast } from './Toast';
+import Modal from './Modal';
 import { useTrialReasonsState, trialReasonLabels, DEFAULT_TRIAL_REASONS } from '../utils/useTrialReasons'; // 🧪 ทะเบียน (05/11)
 import { registryFailText } from '../utils/useMasterRows.js';
 
@@ -61,27 +62,26 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
   };
 
   return (
-    /* 🔴 ไม่ปิดจาก backdrop — ห้ามใส่ onClick={onClose} ที่ชั้นนี้ (UI-CONVENTIONS §5)
-       เผลอแตะพื้นหลังแล้วที่กรอกไว้ทั้งฟอร์มหายหมด · ปิดได้จากปุ่ม ✕ / ยกเลิก เท่านั้น
-       ⚠️ ใช้ className="overlay" + "modal" ของกลาง ห้ามวาง position:fixed / สีพื้นเอง
-          (วางเองแล้วหน้าตาไม่เหมือน modal ตัวอื่นในระบบ — ความทึบพื้นหลัง ขอบ ระยะใน ต่างกันหมด) */
-    <div className="overlay">
-      <div className="modal" onClick={e => e.stopPropagation()}
-        style={{ width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', display: 'grid', gap: 12 }}>
-
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('จองเครื่องทดลองงานใหม่')}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-              {lineName} · {tr("งานนี้จะไปกินเวลาบนไทม์ไลน์เหมือนงานผลิตจริง เพื่อให้กะอื่นเห็นว่าเครื่องถูกจอง")}
-            </div>
-          </div>
-          {/* ปิดได้จาก ✕ / ยกเลิก เท่านั้น (ชั้น backdrop ไม่รับคลิก — ดูคอมเมนต์ด้านบน) */}
-          <button type="button" onClick={onClose} aria-label={tr('ปิด')} title={tr('ปิด')}
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18,
-              cursor: 'pointer', lineHeight: 1, padding: 2, flexShrink: 0 }}>✕</button>
-        </div>
-
+    /* 🔴 ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) — เผลอแตะพื้นหลังแล้วที่กรอกไว้ทั้งฟอร์มหายหมด
+       · ปิดได้จากปุ่ม ✕ / ยกเลิก / Esc เท่านั้น · ใช้ <Modal> กลาง ห้ามวาง overlay/position:fixed เอง */
+    <Modal
+      title={tr('จองเครื่องทดลองงานใหม่')}
+      sub={<>{lineName} · {tr("งานนี้จะไปกินเวลาบนไทม์ไลน์เหมือนงานผลิตจริง เพื่อให้กะอื่นเห็นว่าเครื่องถูกจอง")}</>}
+      onClose={onClose}
+      width={680}
+      footer={<>
+          <span style={{ fontSize: 11.5, color: estMin > 0 ? 'var(--text2)' : '#f59e0b', marginRight: 'auto' }}>
+            {estMin > 0
+              ? `${tr("จะจองเวลาเครื่อง")} ${Math.floor(estMin / 60)}:${String(estMin % 60).padStart(2, '0')} ${tr("ชม. ต่อท้ายคิว")}`
+              : tr("⚠️ ยังไม่ได้ระบุเวลา — วางลงไทม์ไลน์ไม่ได้")}
+          </span>
+          <button onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button onClick={submit} style={{ background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800 }}>
+            {tr('+ เข้าแผน')}
+          </button>
+      </>}
+    >
+      <div style={{ display: 'grid', gap: 12 }}>
         <div style={row}>
           <div>
             <label style={label}>{tr('Part No. ของลูกค้า')}</label>
@@ -163,18 +163,7 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
             placeholder={tr('เช่น ต้องมี QA ยืนดูด้วย / ใช้เหล็กล็อตพิเศษ')} style={{ width: '100%' }} />
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, alignItems: 'center' }}>
-          <span style={{ fontSize: 11.5, color: estMin > 0 ? 'var(--text2)' : '#f59e0b', marginRight: 'auto' }}>
-            {estMin > 0
-              ? `${tr("จะจองเวลาเครื่อง")} ${Math.floor(estMin / 60)}:${String(estMin % 60).padStart(2, '0')} ${tr("ชม. ต่อท้ายคิว")}`
-              : tr("⚠️ ยังไม่ได้ระบุเวลา — วางลงไทม์ไลน์ไม่ได้")}
-          </span>
-          <button onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button onClick={submit} style={{ background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800 }}>
-            {tr('+ เข้าแผน')}
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

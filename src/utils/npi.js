@@ -123,6 +123,8 @@ export const LIGHT = {
   red:   { label: 'เลยกำหนด/ตีกลับ', color: '#ef4444' },
   grey:  { label: 'ยังไม่เริ่ม',    color: '#94a3b8' },
 };
+/** ไฟ NPI → tone ของกราฟแผนงานกลาง `<PlanGantt statusOf>` (08/12) — ไฟยังตัดสินที่ stepLight/toolingRollup ในไฟล์นี้ที่เดียว */
+export const LIGHT_TONE = { green: 'green', amber: 'amber', red: 'red', grey: 'muted' };
 
 /** จำนวนวันจาก a → b (string 'YYYY-MM-DD') · null ถ้าขาดค่า */
 export function daysBetween(a, b) {

@@ -13,6 +13,7 @@ import { QA_POLICIES, qaPolicyOf, qaPolicyValueForDb, qaPolicyMeta, countQaPolic
 import { EQUIPMENT_KINDS } from '../../utils/equipmentKinds';
 import { pickUnusedColor } from '../../utils/colorPick';
 import CollapseCard from '../../components/CollapseCard';
+import Modal from '../../components/Modal';
 import NoticeBar from '../../components/NoticeBar';         // แถบแจ้งบรรทัดเดียว (UI §6.35)
 import LineSelect from '../../components/LineSelect';
 import useProductionLines from '../../utils/useProductionLines';
@@ -158,11 +159,12 @@ export function DefectTypeSetup({ role }) {
       })}
 
       {editing && (
-        <div className="overlay" style={{ zIndex: 2000 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,380px)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)' }}>
-              {editing === 'new' ? tr("+ เพิ่มประเภทงานเสีย") : tr("แก้ไขประเภทงานเสีย")}
-            </div>
+        <Modal title={editing === 'new' ? tr("+ เพิ่มประเภทงานเสีย") : tr("แก้ไขประเภทงานเสีย")} width={380} busy={saving}
+          onClose={() => setEditing(null)}
+          footer={<>
+            <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label={tr('ชื่อประเภท *')}>
                 <input autoFocus value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} placeholder={tr('เช่น มิติไม่ได้')} style={inputStyle} />
@@ -201,12 +203,7 @@ export function DefectTypeSetup({ role }) {
                 </div>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
@@ -267,14 +264,13 @@ function BreakLineRules({ policy, lines, canEdit, onClose }) {
 
   const chip = { fontSize: 11, padding: '2px 7px', borderRadius: 20, fontWeight: 700 };
   return (
-    <div className="overlay" style={{ zIndex: 2100 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(96vw,560px)', maxHeight: '88vh', overflowY: 'auto' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{tr('ไลน์ไหนพักไม่เท่าค่ากลาง')}</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4, lineHeight: 1.6 }}>
+    <Modal title={tr('ไลน์ไหนพักไม่เท่าค่ากลาง')} width={560} z={2100} onClose={onClose}
+      sub={<>
           <strong style={{ color: 'var(--text2)' }}>{policy.name_th}</strong> {tr('· ค่ากลาง')}{' '}
           <strong style={{ color: 'var(--green)' }}>{centralMin} {tr('นาที')}</strong> {tr("ใช้กับทุกไลน์ที่ไม่ได้ตั้งไว้ที่นี่")}
           <br />{tr('💡 ตั้งที่')} <strong style={{ color: 'var(--text2)' }}>{tr('ไลน์แม่')}</strong> {tr("ครั้งเดียว ไลน์ลูกใต้มันได้ตามกันหมด — ถ้าไลน์ลูกตั้งเองไว้ ตัวเองชนะแม่")}
-        </div>
+      </>}
+      footer={<button onClick={onClose} style={cancelBtnStyle}>{tr('ปิด')}</button>}>
 
         {err && (
           <NoticeBar tone="bad" style={{ marginTop: 12, marginBottom: 0 }}>
@@ -341,12 +337,7 @@ function BreakLineRules({ policy, lines, canEdit, onClose }) {
             </div>
           </div>
         )}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
-          <button onClick={onClose} style={cancelBtnStyle}>{tr('ปิด')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -504,11 +495,12 @@ function BreakPolicySetup({ role }) {
       )}
 
       {editing && (
-        <div className="overlay" style={{ zIndex: 2000 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,440px)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)' }}>
-              {editing === 'new' ? tr("+ เพิ่มนโยบายหยุดพัก") : tr("แก้ไขนโยบาย")}
-            </div>
+        <Modal title={editing === 'new' ? tr("+ เพิ่มนโยบายหยุดพัก") : tr("แก้ไขนโยบาย")} width={440} busy={saving}
+          onClose={() => setEditing(null)}
+          footer={<>
+            <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label={tr('ชื่อภาษาไทย *')}><input autoFocus value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} placeholder={tr('เช่น พักกินข้าว')} style={inputStyle} /></Field>
               <Field label={tr('ชื่อภาษาอังกฤษ')}><input value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} placeholder={tr('เช่น Lunch Break')} style={inputStyle} /></Field>
@@ -588,12 +580,7 @@ function BreakPolicySetup({ role }) {
                 <span style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ใช้งานอยู่')}</span>
               </label>
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
@@ -787,9 +774,12 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
       })}
 
       {editing && (
-        <div className="overlay" style={{ zIndex: 2000 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,440px)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)' }}>{editing === 'new' ? tr('+ เพิ่มประเภท Downtime') : tr('แก้ไขประเภท')}</div>
+        <Modal title={editing === 'new' ? tr('+ เพิ่มประเภท Downtime') : tr('แก้ไขประเภท')} width={440} busy={saving}
+          onClose={() => setEditing(null)}
+          footer={<>
+            <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label={tr('ชื่อไทย *')}><input value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} style={inputStyle} /></Field>
               <Field label={tr('ชื่ออังกฤษ')}><input value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} style={inputStyle} /></Field>
@@ -934,12 +924,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
                 <span style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ใช้งานอยู่')}</span>
               </label>
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

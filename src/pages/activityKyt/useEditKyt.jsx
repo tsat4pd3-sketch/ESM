@@ -11,6 +11,7 @@ import { UserContext } from '../../App';
 import { toast } from '../../components/Toast';
 import PersonSelect from '../../components/PersonSelect';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { monthsShort, fmtDate } from '../../utils/dateFormat';
@@ -114,10 +115,12 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
 
   const photoUrl = preview || (init.photo_path ? urls[init.photo_path] : null);
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 680px)', maxWidth: 680, maxHeight: '94vh', overflowY: 'auto' }}>
-        <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 17, color: 'var(--text)' }}>🛡️ {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</h3>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')}</div>
+    /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
+    <Modal title={<>🛡️ {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} width={680} busy={busy || !!crop} onClose={onClose}
+      footer={<>
+          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</button>
+      </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
           <div>
             <label style={lab}>{tr('ทีม KYT (แผนก · ชื่อกลุ่ม)')} *</label>
@@ -177,16 +180,11 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
             <input style={inp} value={f.remark || ''} onChange={e => set('remark', e.target.value)} />
           </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</button>
-        </div>
         {crop && (
           <ImageCropModal file={crop} aspect={16 / 9} outputSize={1280} webp allowGif={false} title={tr('จัดรูปแสดงการทำงานให้อยู่ในกรอบ 16:9')}
             onCancel={() => setCrop(null)} onConfirm={(x) => { setCrop(null); if (!x) return; if (preview) URL.revokeObjectURL(preview); setPhoto(x); setPreview(URL.createObjectURL(x)); }} />
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 

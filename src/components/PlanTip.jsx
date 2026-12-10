@@ -15,7 +15,9 @@ const Row = ({ k, children }) => (
   </div>
 );
 
-/** @param {{ tip: { x: number, y: number, row: any, owner: string, no: string, tone: string, status: string, color: string } | null }} p */
+/** `tip.rows` = [[ป้าย, ค่า]] แถวเพิ่มของโมดูล (NPI: พาร์ท · ผู้ทำ · Die set) — 08/12 ของกลางแผนงาน
+ *  `row.actual_start` (NPI) = ช่วงทำจริง "เริ่ม – เสร็จ/กำลังทำ" · กิจกรรมไม่มีคอลัมน์นี้ ⇒ บรรทัดเดิม "เสร็จจริง"
+ * @param {{ tip: { x: number, y: number, row: any, owner: string, no: string, tone: string, status: string, color: string, rows?: [string, any][] } | null }} p */
 export default function PlanTip({ tip }) {
   if (!tip) return null;
   const { row, tone } = tip;
@@ -43,7 +45,9 @@ export default function PlanTip({ tip }) {
         {row.start_date && row.end_date && (
           <Row k={tr("แผน")}>{fmtDate(row.start_date)} – {fmtDate(row.end_date)} <span style={{ color: 'var(--muted)' }}>({daysOf(row.start_date, row.end_date)} {tr('วัน')})</span></Row>
         )}
-        {row.done_on && <Row k={tr("เสร็จจริง")}>{fmtDate(row.done_on)}</Row>}
+        {row.actual_start && <Row k={tr("ทำจริง")}>{fmtDate(row.actual_start)} – {row.done_on ? fmtDate(row.done_on) : tr('กำลังทำ')}</Row>}
+        {!row.actual_start && row.done_on && <Row k={tr("เสร็จจริง")}>{fmtDate(row.done_on)}</Row>}
+        {(tip.rows || []).map(([k, v]) => <Row key={k} k={k}>{v}</Row>)}
         {row.note && <Row k={tr("หมายเหตุ")}><span style={{ whiteSpace: 'pre-wrap' }}>{row.note}</span></Row>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

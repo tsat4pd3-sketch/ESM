@@ -6,6 +6,7 @@ import { useContext, useMemo, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
 import { toast } from '../../components/Toast';
+import Modal from '../../components/Modal';
 import { tr } from '../../utils/i18n';
 import { fmtDate } from '../../utils/dateFormat';
 import { getWorkDate } from '../../utils/workDate';
@@ -45,12 +46,10 @@ export function useKaizenGate(canManage, canSubmit, canApprove, canCheck = false
 
 function ViewModal({ k, onClose }) {
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 900px)', maxWidth: 900, maxHeight: '94vh', overflowY: 'auto' }}>
+    <Modal title={`💡 Kaizen${k.reg_no ? ` · ${k.reg_no}` : ''}`} width={900} onClose={onClose}
+      footer={<button className="pg-btn" onClick={onClose}>{tr('ปิด')}</button>}>
         <ViewBody k={k} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}><button className="pg-btn" onClick={onClose}>{tr('ปิด')}</button></div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 function ViewBody({ k }) {
