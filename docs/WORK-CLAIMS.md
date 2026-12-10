@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-10 · /factory-map **ต่อ Safety → BBS** (วันนี้ · เฉพาะกะปัจจุบัน · ✗ ไม่นับตัวหาร · วันไม่เดิน = เทา) · แตะ: `src/pages/FactoryMap.jsx` `src/utils/bbsLine.js`(ใหม่) `src/lib/bbsLineLoad.js`(ใหม่) `src/i18n/en.js` `docs/modules/factory-master-map.md` `docs/modules/bbs-safety.md` · อ่าน `wf_grid_*` อย่างเดียว · ไม่มี migration
 - หลัก · เริ่ม 2026-12-10 · **แดชบอร์ดลากวาง เฟส 2: การ์ด "สร้างเอง"** (แหล่งเพิ่ม ใบงาน e-Workflow · เซนเซอร์ · KPI Obeya + สูตรจากตัวชี้วัด + drill-down) · แตะ: `src/components/WfDashboardTab.jsx` `src/utils/wfDashCustom.js` `src/utils/wfDash.js` `audit/mockSupabase.js` `docs/modules/e-workflow.md` · อ่านอย่างเดียว ไม่มี migration · ไม่ merge จนกว่า user เคาะรูป
 - หลัก · เริ่ม 2026-12-10 · **DailyReport: ป็อปอัพ Downtime + งานเสีย → `<Modal>` + แก้ Esc ของ ScanModal** (Esc ในตัวสแกนเคยปิดฟอร์มข้างใต้ไปด้วย) · แตะ: `src/pages/DailyReport.jsx` (เฉพาะ 2 โมดัล) `src/components/ScanModal.jsx` `docs/UI-CONVENTIONS.md` §6.51 · ไม่มี migration
 - หลัก · เริ่ม 2026-12-10 11:35 · **แตก `AddUser.jsx` เป็นโฟลเดอร์ย่อย** (ย้ายโค้ดล้วน พฤติกรรมไม่เปลี่ยน · ต่อจาก EventLog/AdoptionOutlook) · แตะ: `src/pages/AddUser.jsx` `src/pages/addUser/**`(ใหม่) `src/utils/__tests__/regressionGuards.test.mjs`(SPLIT_PAGES) `src/utils/__tests__/fixtures/colorBaseline.json` `docs/modules/file-structure.md` · 🙏 งานกวาด emoji ข้ามไฟล์นี้ไว้ก่อน
