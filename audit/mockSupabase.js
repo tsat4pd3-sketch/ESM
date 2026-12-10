@@ -1509,7 +1509,14 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
             cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h', chart: 'line', warnHi: '44', limHi: '48' },
               { id: 's2', type: 'sensor_trend', def: '', field: '', w: 2, title: '', kind: 'vibration', points: ['HDF01-MD1-TXTA221'], win: '1h' },
               { id: 's4', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ (เกจ)', kind: 'temp', points: [], win: '1h', chart: 'gauge', warnHi: '42', limHi: '46' },
-              { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] }],
+              { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] },
+          /* 🧩 10/12 การ์ดสร้างเอง (เฟส 1) — `?dash=wdb-4` ครบ 3 แหล่ง × 5 รูปแบบ */
+          { id: 'wdb-4', name: 'สร้างเอง (ตัวอย่าง)', description: 'การ์ดเลือกข้อมูล/กราฟเอง', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 'u1', type: 'custom', def: '', field: '', w: 1, title: 'OEE รวม', sec: '', line: '', lines: [], src: 'session', dim: 'none', measure: 'oee', chart: 'kpi', shift: '', topN: 10 },
+              { id: 'u2', type: 'custom', def: '', field: '', w: 2, title: 'OEE ตามวัน', sec: '', line: '', lines: [], src: 'session', dim: 'time', measure: 'oee', chart: 'line', shift: '', topN: 10 },
+              { id: 'u3', type: 'custom', def: '', field: '', w: 2, title: 'นาทีหยุดตามเครื่อง', sec: '', line: '', lines: [], src: 'downtime', dim: 'machine', measure: 'dt_min', chart: 'pareto', shift: '', topN: 10 },
+              { id: 'u4', type: 'custom', def: '', field: '', w: 1, title: 'ยอดผลิตรายไลน์ (กะเช้า)', sec: '', line: '', lines: [], src: 'session', dim: 'line', measure: 'produced', chart: 'bar', shift: 'day', topN: 10 },
+              { id: 'u5', type: 'custom', def: '', field: '', w: 3, title: 'ของเสียตามประเภท', sec: '', line: '', lines: [], src: 'defect', dim: 'defect_type', measure: 'ng_qty', chart: 'table', shift: '', topN: 10 }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {
@@ -1532,6 +1539,8 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
           machine_no: `M-0${(i % 4) + 1}`, description: '', dt_category: null, dt_planned_cap_min: null,
           dr_downtime_types: [{ name_th: 'เครื่องเสีย', category: 'unplanned' }, { name_th: 'รอชิ้นงาน', category: 'unplanned' }, { name_th: 'เปลี่ยนแม่พิมพ์', category: 'planned' },
             { name_th: 'JIG มีปัญหา', category: 'unplanned' }, { name_th: 'อื่นๆ (นอกแผน)', category: 'unplanned' }][i % 5] })),
+        defect_logs: Array.from({ length: 14 }, (_, i) => ({ id: `df-${i}`, session_id: `ps-${i % 18}`, qty_ng: 1 + (i % 4), qty_suspect: i % 3 ? 0 : 2, qty_repair: 0, description: '',
+          dr_defect_types: [{ name_th: 'รอยบุบ' }, { name_th: 'ขนาดไม่ได้' }, { name_th: 'รอยขีดข่วน' }, { name_th: 'อื่นๆ' }, null][i % 5], prod_orders: { mat_no: `MAT-0${(i % 3) + 1}` } })),
         wf_defs: [{ id: 'wfd-4m', key: 'four_m_demo', name: 'ใบ 4M (ตัวอย่าง)', current_version_id: 'wfv-4m' }, { id: 'wfd-pm', key: 'pm_req', name: 'ขอ PM', current_version_id: 'wfv-pm' }],
         wf_versions: [{ id: 'wfv-4m', def_id: 'wfd-4m', flow_schema: { steps }, form_schema: { fields: [{ key: 'change_type', type: 'select', label: 'ประเภทการเปลี่ยน', options: ['เปลี่ยนคน', 'เปลี่ยนเครื่อง', 'เปลี่ยนวิธี', 'เปลี่ยนวัสดุ'] }] } },
           { id: 'wfv-pm', def_id: 'wfd-pm', flow_schema: { steps: [{ key: 'mt', label: 'หัวหน้าช่าง', kind: 'approve' }] }, form_schema: { fields: [] } }],
