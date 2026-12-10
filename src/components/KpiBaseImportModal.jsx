@@ -14,6 +14,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { monthsShort } from '../utils/dateFormat';
+import Icon from './Icon';
 const fmt = (v) => (v == null ? '–' : Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 2 }));
 const memKey = (sheet) => `esm.kpiBaseImport.${sheet}`;
 const loadMem = (sheet) => { try { return JSON.parse(localStorage.getItem(memKey(sheet)) || 'null'); } catch { return null; } };
@@ -130,7 +131,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
     <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)', width: 'min(1180px, 100%)', maxHeight: '92vh', overflow: 'auto', padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 14, color: 'var(--text)' }}>📥 {tr(importLabel('kpi_acct'))} — {tr('ปี')} {year + 543}</b>
+          <b style={{ fontSize: 14, color: 'var(--text)' }}><Icon glyph="📥" size="1em" /> {tr(importLabel('kpi_acct'))} — {tr('ปี')} {year + 543}</b>
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ค่ากลาง → ทั้งโรงงาน · ยอดเงินของหน่วย →')} {unitLabel}</span>
           <span style={{ flex: 1 }} />
           <button onClick={onClose} style={{ ...inp, cursor: 'pointer' }}>{tr('ปิด')}</button>
@@ -160,7 +161,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
         {err && <div style={{ marginTop: 8, color: 'var(--red)', fontSize: 12.5 }}>{err}</div>}
         {wrong && <div style={{ marginTop: 8 }}><WrongFileNote k={wrong} here="kpi_acct" onGo={onClose} /></div>}
         {wb && monthInfo?.subRow != null && (
-          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue)' }}>{tr('ℹ️ หัวเดือนคร่อมบล็อก PLAN | Rolling | ACTUAL — ใช้คอลัมน์')} <b>ACTUAL → Amount</b> {tr('ของแต่ละเดือน (แถว')} {monthInfo.subRow + 1})</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue)' }}>{<><Icon glyph="ℹ️" size="1em" /> {tr('หัวเดือนคร่อมบล็อก PLAN | Rolling | ACTUAL — ใช้คอลัมน์')}</>} <b>ACTUAL → Amount</b> {tr('ของแต่ละเดือน (แถว')} {monthInfo.subRow + 1})</div>
         )}
         {wb && rollingM.length > 0 && (
           <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--amber)' }}>{tr('⚠ เดือน')} {rollingM.map(m => monthsShort()[m - 1]).join(' · ')} {tr('ไม่มีคอลัมน์ ACTUAL — ใช้')} <b>Rolling</b> {tr("แทน (เดือนที่ยังไม่ปิด Rolling = แผน) · ลด \"ถึงเดือน\" ถ้าไม่ใช่ตัวเลขจริง")}</div>
@@ -168,7 +169,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
         {wb && magWarn && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--amber)' }}>{magWarn}</div>}
         {wb && zeroWarn && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>{zeroWarn} <button type="button" onClick={() => setMaxMonth(closedM)} style={{ ...inp, cursor: 'pointer', marginLeft: 6 }}>{tr('ตั้งเป็น')} {monthsShort()[closedM - 1]}</button></div>}
         {wb && grid && sheetKind(grid, sheet) === 'inventory' && (
-          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>ℹ️ {tr("ชีทสต็อก — จับให้เฉพาะ \"มูลค่าสินค้าคงคลัง\" (แถว Inventory Balance All) · COGS/RM/ยอดขายในชีทนี้เป็นคนละฐานกับ PL Summary จึงไม่จับอัตโนมัติ (เลือกเองได้ถ้าบัญชียืนยัน")})</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}><Icon glyph="ℹ️" size="1em" /> {tr("ชีทสต็อก — จับให้เฉพาะ \"มูลค่าสินค้าคงคลัง\" (แถว Inventory Balance All) · COGS/RM/ยอดขายในชีทนี้เป็นคนละฐานกับ PL Summary จึงไม่จับอัตโนมัติ (เลือกเองได้ถ้าบัญชียืนยัน")})</div>
         )}
         {wb && !Object.keys(monthInfo?.cols || {}).length && (
           <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--amber)' }}>⚠ {tr("ยังหาแถวหัวเดือนไม่เจอ (ต้องมีช่อง Jan/Feb… หรือ ม.ค./ก.พ.… หรือเลข 1–12 อย่างน้อย 6 ช่อง) — เลือกแถวเองจากช่อง \"แถวหัวเดือน")}"</div>
@@ -230,7 +231,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
           <button onClick={onClose} style={{ ...inp, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
           <button onClick={doImport} disabled={busy || !nCells}
             style={{ ...inp, cursor: nCells ? 'pointer' : 'not-allowed', background: nCells ? 'var(--accent)' : 'var(--bg2)', color: nCells ? 'var(--accent-ink)' : 'var(--muted)', fontWeight: 700 }}>
-            {busy ? tr("⏳ กำลังบันทึก…") : `💾 ${tr("นำเข้า")} ${nCells} ${tr("ค่า")} (${chosen.length} ${tr("ตัวแปร")})`}
+            {busy ? tr("⏳ กำลังบันทึก…") : `${tr("นำเข้า")} ${nCells} ${tr("ค่า")} (${chosen.length} ${tr("ตัวแปร")})`}
           </button>
         </div>
       </div>

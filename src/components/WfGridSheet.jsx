@@ -36,6 +36,7 @@ import { RATE } from '../utils/refreshRates';
 import { loadRoundSignoff } from '../lib/wfSignoff';
 import { printGridSheet } from '../lib/gridPrint';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 const ck = (row, col) => `${row}|${col}`;
 const pad = (n) => String(n).padStart(2, '0');
@@ -434,7 +435,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
     <>
       {header}
       {filters}
-      {canRecord && lineObj && !lineWrite.ok && <NoticeBar tone="warn" style={{ marginBottom: 12 }}>🔒 {writeBlockText(lineWrite, { what: `${def?.name || ''} ${lineObj.name}`, unit: lineObj.section || '' })}</NoticeBar>}
+      {canRecord && lineObj && !lineWrite.ok && <NoticeBar tone="warn" style={{ marginBottom: 12 }}><Icon glyph="🔒" size="1em" /> {writeBlockText(lineWrite, { what: `${def?.name || ''} ${lineObj.name}`, unit: lineObj.section || '' })}</NoticeBar>}
       {loadWarn && <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{loadWarn} {tr('— ตัวเลขบนหน้านี้อาจไม่ครบ')}</NoticeBar>}
       <WfRoundPanel subject="grid" defKey={defKey} line={lineObj?.name || ''} date={from}
         hasData={sheet ? Object.keys(cells).length > 0 : false} openOnlyWithData
@@ -500,7 +501,7 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
                   const nk = groupNoteKey(g);
                   return [
                     <tr key={`h:${g.key}`}><td colSpan={days + 1 + (cfg?.rowNote ? 1 : 0)} style={{ ...td, textAlign: 'left', paddingLeft: 8, background: 'var(--bg3)', fontWeight: 800, height: 30 }}>
-                      {g.title}{canRecord && !gc.ok && <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)', marginLeft: 8 }}>🔒 {tr(gc.why)}</span>}
+                      {g.title}{canRecord && !gc.ok && <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--muted)', marginLeft: 8 }}><Icon glyph="🔒" size="1em" /> {tr(gc.why)}</span>}
                     </td></tr>,
                     ...(g.rows || []).map((r, i) => {
                       const rk = `${g.key}.${r.key}`;

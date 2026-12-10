@@ -199,7 +199,7 @@ export default function FixtureClassify({ machines, mapKeys, canEdit,
             {EQUIPMENT_KINDS.map(k => {
               const locked = kindNeedsMachinePerm(k.key) && !machineKindOk;
               return <option key={k.key} value={k.key} disabled={locked}>
-                {locked ? '🔒 ' : ''}{k.icon} {tr(k.label)}</option>;
+                {locked ? '' : ''}{tr(k.label)}</option>;
             })}
           </select>
           <button onClick={save} disabled={!picked.size || saving}

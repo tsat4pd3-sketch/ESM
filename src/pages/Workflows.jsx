@@ -30,13 +30,14 @@ import WfDashboardTab from '../components/WfDashboardTab';
 import { DESIGN_TABS } from './WorkflowDesigner';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from '../components/Icon';
 
 const TABS = [
-  { key: 'inbox', label: '📥 รอฉัน' },
-  { key: 'mine', label: '📄 ใบของฉัน' },
-  { key: 'new', label: '➕ เปิดใบใหม่' },
-  { key: 'grid', label: '📋 ใบตรวจแบบตาราง' },   // 01/12 ใบตารางที่ออกแบบเอง (เดิมมีจอเฉพาะ BBS)
-  { key: 'dash', label: '📊 แดชบอร์ด' },          // 04/12 ชิ้น ③ dashboard ลากวาง → components/WfDashboardTab.jsx
+  { key: 'inbox', label: 'รอฉัน' },
+  { key: 'mine', label: 'ใบของฉัน' },
+  { key: 'new', label: 'เปิดใบใหม่' },
+  { key: 'grid', label: 'ใบตรวจแบบตาราง' },   // 01/12 ใบตารางที่ออกแบบเอง (เดิมมีจอเฉพาะ BBS)
+  { key: 'dash', label: 'แดชบอร์ด' },          // 04/12 ชิ้น ③ dashboard ลากวาง → components/WfDashboardTab.jsx
 ];
 const fmt = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const ACTION_LABEL = { submit: 'ยื่นใบ', approve: 'อนุมัติ', reject: 'ตีกลับ', return: 'ส่งกลับให้แก้', resubmit: 'ส่งใหม่', cancel: 'ยกเลิก' };
@@ -165,7 +166,7 @@ export default function Workflows() {
             {tr('ยังไม่มีใบงานที่คุณเปิดได้')} — {tr('ใบงานต้องเผยแพร่แล้ว และ role ของคุณต้องถูกเลือกให้เปิดใบได้')}
           </div>}
           {autoOpened.length > 0 && <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-            ℹ️ {tr('ใบที่ระบบเปิดให้เอง ไม่ต้องเปิดที่นี่')} ({autoOpened.map(d => d.name).join(' · ')}) — {tr('งานที่ต้องเซ็นจะขึ้นที่แท็บ "รอฉัน" · ใบตรวจแบบตารางกรอกที่แท็บ "ใบตรวจแบบตาราง"')}
+            <Icon glyph="ℹ️" size="1em" /> {tr('ใบที่ระบบเปิดให้เอง ไม่ต้องเปิดที่นี่')} ({autoOpened.map(d => d.name).join(' · ')}) — {tr('งานที่ต้องเซ็นจะขึ้นที่แท็บ "รอฉัน" · ใบตรวจแบบตารางกรอกที่แท็บ "ใบตรวจแบบตาราง"')}
           </div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, alignContent: 'start' }}>
             {startable.map(d => (
@@ -330,13 +331,13 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
       {/* 📘 ใบ WI การใช้โปรแกรม (01/12) — ตัวเอกสารอยู่ที่ /wi-builder · ผู้ตรวจสอบ/ผู้อนุมัติต้องเห็นเนื้อหาก่อนกด */}
       {inst.subject_kind === 'wi_doc' && inst.subject_key && (
         <div style={{ marginBottom: 10 }}>
-          <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📘 {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
+          <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}><Icon glyph="📘" size="1em" /> {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
         </div>
       )}
       {/* 📦 ใบจอง/ใบขอเบิก Store Usage (04/12) — ตัวใบอยู่ที่ /store-usage */}
       {(inst.subject_kind === 'su_booking' || inst.subject_kind === 'su_request') && (
         <div style={{ marginBottom: 10 }}>
-          <Link to={`/store-usage?tab=${inst.subject_kind === 'su_booking' ? 'booking' : 'request'}`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📦 {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
+          <Link to={`/store-usage?tab=${inst.subject_kind === 'su_booking' ? 'booking' : 'request'}`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}><Icon glyph="📦" size="1em" /> {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
           {inst.data?.cost_center && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>CC {inst.data.cost_center}{inst.data.month ? ` · ${inst.data.month}` : ''}</span>}
         </div>
       )}

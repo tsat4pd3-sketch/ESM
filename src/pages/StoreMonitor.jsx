@@ -21,7 +21,8 @@ import PartCard, { partCardGrid } from '../components/PartCard';
 import usePartImages from '../utils/usePartImages';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
-import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
+import InfoMore from '../components/InfoMore';
+import Icon from '../components/Icon';   // ⓘ คำอธิบายพับ (UI §6.10)
 
 /* ─── STORE MONITOR — เฝ้าระวังสต๊อก/รอบส่ง (Abnormality Monitor) ─────────────
    ถอดจากตาราง "Abnormality case of TEI-TEI system" (17 เคส) ของ Toyota TPS
@@ -178,7 +179,7 @@ export default function StoreMonitor({ mat = null }) {
           { icon: '📊', label: tr("รายการทั้งหมด"), value: scoped.length, tone: 'var(--text)' },
         ].map(c => (
           <div key={c.label} style={{ flex: '1 1 140px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {tr(c.label)}</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph={c.icon} size="1em" /> {tr(c.label)}</div>
             <div style={{ fontSize: 22, fontWeight: 900, color: c.warn && c.value > 0 ? c.tone : 'var(--text)', fontFamily: 'var(--font-display)' }}>{c.value}</div>
           </div>
         ))}
@@ -226,7 +227,7 @@ export default function StoreMonitor({ mat = null }) {
       )}
 
       <InfoMore label={tr('แหล่งข้อมูลและขอบเขต')} size={11.5} style={{ marginTop: 16 }}>
-        {tr("แหล่งข้อมูล: on-hand (line_stock_summary) เทียบ Min/Max (kanban_standards จาก 🎴 คำนวณ Kanban) · รอบส่ง (kanban_delivery_rounds/kanban_deliveries) · สั่งซื้อ (purchase_requests) · เคส \"ผิดกล่อง/pattern/pallet\" ในตาราง TPS 17 เคส ต้องมีการสแกนคัมบัง/leveling pattern ก่อน = เฟสถัดไป")}
+        {tr("แหล่งข้อมูล: on-hand (line_stock_summary) เทียบ Min/Max (kanban_standards จาก คำนวณ Kanban) · รอบส่ง (kanban_delivery_rounds/kanban_deliveries) · สั่งซื้อ (purchase_requests) · เคส \"ผิดกล่อง/pattern/pallet\" ในตาราง TPS 17 เคส ต้องมีการสแกนคัมบัง/leveling pattern ก่อน = เฟสถัดไป")}
       </InfoMore>
     </Page>
   );

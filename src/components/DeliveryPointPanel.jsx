@@ -32,6 +32,7 @@ import LineSelect from './LineSelect';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const inputSt = {
   width: '100%', padding: '8px 11px', borderRadius: 8, border: '1px solid var(--border)',
   background: 'var(--bg2)', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-body)',
@@ -144,7 +145,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
   return (
     /* พับด้วย CollapseCard ของกลาง (05/10) — ปุ่ม "+ เพิ่มจุดส่ง" อยู่หัวการ์ด เห็นแม้พับอยู่ */
     <CollapseCard id="deliveryPoints" storePrefix="ls" defaultOpen={false} onOpenChange={setOpen}
-      title={<>{tr('🎯 จุดส่งงานหน้าไลน์')}{open && rows.length > 0 && <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400, marginLeft: 8 }}>{active.length} {tr('จุด')}{inactive.length ? ` · ${tr("ปิดแล้ว")} ${inactive.length}` : ''}</span>}</>}
+      title={<>{<><Icon glyph="🎯" size="1em" /> {tr('จุดส่งงานหน้าไลน์')}</>}{open && rows.length > 0 && <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400, marginLeft: 8 }}>{active.length} {tr('จุด')}{inactive.length ? ` · ${tr("ปิดแล้ว")} ${inactive.length}` : ''}</span>}</>}
       right={open && canManage && isLeaf && !form && !missing && (
         <button onClick={() => setForm(emptyForm(lineName))} style={{ ...btnSt('var(--accent)', 'var(--accent-ink)'), flexShrink: 0 }}>{tr('+ เพิ่มจุดส่ง')}</button>
       )}>
@@ -167,7 +168,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
               ⇒ ให้ปุ่มตั้งจุดเดียวที่ติ๊กไลน์ลูกครบให้เลย (แก้ออกได้) 05/10 */}
           {!isLeaf && !missing && !form && (
             <div style={{ fontSize: 12.5, color: 'var(--text2)', background: 'var(--bg3-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
-              🏢 <b>{lineName}</b> {tr('เป็นไลน์แม่ (มีไลน์ย่อย')} {kids.length} {tr("ไลน์) — ของถูกส่งเข้าไลน์ย่อยเสมอ จุดส่งจึงผูกกับ")}<b>{tr('ไลน์ย่อย')}</b>: <span>{kids.join(' · ')}</span>
+              <Icon glyph="🏢" size="1em" /> <b>{lineName}</b> {tr('เป็นไลน์แม่ (มีไลน์ย่อย')} {kids.length} {tr("ไลน์) — ของถูกส่งเข้าไลน์ย่อยเสมอ จุดส่งจึงผูกกับ")}<b>{tr('ไลน์ย่อย')}</b>: <span>{kids.join(' · ')}</span>
               {/* 🔴 14/10: ปุ่มนี้เคยเด่นค้างไว้แม้ไลน์ย่อยมีจุดครบแล้ว = จอชวนกดซ้ำ → ได้จุดซ้ำซ้อน
                   (เกิดจริงที่ GOR: Assy GOR + Laser GOR มีจุดของตัวเองแล้ว แต่ปุ่มยังเชียร์ให้ตั้งจุดรวม)
                   ⇒ ไลน์ย่อยที่ยังไม่มีจุด = ตัวตัดสินว่าจะเชียร์หรือแค่บอก · **ห้ามซ่อนปุ่มทิ้ง**
@@ -225,19 +226,19 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
                     {!r.storage_location && (
                       <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3, lineHeight: 1.45 }}>
                         {tr("ด่าน \"ส่งถูกพื้นที่ไหม\" ยังไม่ทำงานกับจุดนี้ — ลงทะเบียนพื้นที่ของไลน์ที่")}
-                        <Link to="/line-stock?tab=settings&set=zones" style={{ color: 'var(--amber)', fontWeight: 800 }}> {tr('📦 Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง”')}</Link> {tr("แล้วกด ✏️ แก้ + บันทึกจุดนี้ซ้ำ")}
+                        <Link to="/line-stock?tab=settings&set=zones" style={{ color: 'var(--amber)', fontWeight: 800 }}> {<><Icon glyph="📦" size="1em" /> {tr('Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง”')}</>}</Link> {tr("แล้วกด แก้ + บันทึกจุดนี้ซ้ำ")}
                       </div>
                     )}
                     {others.length > 0 && (
                       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>
-                        {viaChild ? tr("📍 ของไลน์ย่อย: ") : tr("🔀 ใช้ร่วมกับ ")}{others.join(' · ')}
+                        {viaChild ? <><Icon glyph="📍" size="1em" /> {tr("ของไลน์ย่อย: ")}</> : <><Icon glyph="🔀" size="1em" /> {tr("ใช้ร่วมกับ ")}</>}{others.join(' · ')}
                       </div>
                     )}
                     {r.note && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>{r.note}</div>}
                     {canManage && (
                       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                         <button onClick={() => setForm({ id: r.id, code: r.code || '', name: r.name || '', line_names: Array.isArray(r.line_names) ? r.line_names : [lineName], note: r.note || '', is_active: r.is_active !== false })}
-                          style={btnSt('var(--bg3)', 'var(--text)', 'var(--border2)')}>{tr('✏️ แก้')}</button>
+                          style={btnSt('var(--bg3)', 'var(--text)', 'var(--border2)')}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้')}</>}</button>
                         <button onClick={() => toggleActive(r)} style={btnSt('transparent', off ? '#22c55e' : '#f59e0b', off ? 'rgba(34,197,94,0.5)' : 'rgba(245,158,11,0.5)')}>
                           {off ? tr('▶ เปิดใช้งาน') : tr('⏸ ปิดใช้งาน')}
                         </button>
@@ -251,14 +252,14 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
 
           {active.length > 0 && (
             <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 10 }}>
-              {tr("พิมพ์ป้าย QR ไปติดหน้างานที่")} <Link to="/qr-labels?kind=delivery" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('พิมพ์ป้าย QR → 🎯 จุดส่งงาน')}</Link>
+              {tr("พิมพ์ป้าย QR ไปติดหน้างานที่")} <Link to="/qr-labels?kind=delivery" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('พิมพ์ป้าย QR → จุดส่งงาน')}</Link>
             </div>
           )}
 
           {/* ฟอร์มเพิ่ม/แก้ — draft + ปุ่มบันทึก (§5.4) */}
           {form && (
             <div style={{ marginTop: 12, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 12, background: 'var(--bg3-surf)' }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{form.id ? tr('✏️ แก้จุดส่ง') : tr('+ จุดส่งใหม่')}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{form.id ? <><Icon glyph="✏️" size="1em" /> {tr('แก้จุดส่ง')}</> : tr('+ จุดส่งใหม่')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px,100%), 1fr))', gap: 10, alignItems: 'start' }}>
                 <label style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ชื่อจุด *')}
                   <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={tr("เช่น \"จุดรับของหน้า OP10\"")} style={inputSt} />
@@ -293,9 +294,9 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
                     {codes.length > 1
                       ? <>{tr('🔴 ไลน์ที่เลือกอยู่คนละพื้นที่ SAP (')}{codes.join(' / ')}) — {tr("แยกเป็นคนละจุด")}</>
                       : codes.length === 1
-                        ? <>{tr('🏬 พื้นที่ SAP:')} <b style={{ fontFamily: 'monospace' }}>{codes[0]}</b>{info.find(i => i.s)?.s.via !== info.find(i => i.s)?.n ? ` (${tr("ตกทอดจาก")} ${info.find(i => i.s).s.via})` : ''}</>
+                        ? <>{<><Icon glyph="🏬" size="1em" /> {tr('พื้นที่ SAP:')}</>} <b style={{ fontFamily: 'monospace' }}>{codes[0]}</b>{info.find(i => i.s)?.s.via !== info.find(i => i.s)?.n ? ` (${tr("ตกทอดจาก")} ${info.find(i => i.s).s.via})` : ''}</>
                         : null}
-                    {unmapped.length > 0 && <span style={{ color: 'var(--amber)' }}>{codes.length ? ' · ' : ''}⚠ {unmapped.join(', ')} {tr('ยังไม่ผูกรหัสคลัง SAP (ผูกที่ 📦 Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง” กด ✏️ ที่รหัสแล้วติ๊กไลน์)')}</span>}
+                    {unmapped.length > 0 && <span style={{ color: 'var(--amber)' }}>{codes.length ? ' · ' : ''}⚠ {unmapped.join(', ')} {tr('ยังไม่ผูกรหัสคลัง SAP (ผูกที่ Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง” กด ที่รหัสแล้วติ๊กไลน์)')}</span>}
                   </div>
                 );
               })()}
@@ -304,7 +305,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
               </label>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
                 <button onClick={() => setForm(null)} disabled={saving} style={btnSt('transparent', 'var(--muted)', 'var(--border2)')}>{tr('ยกเลิก')}</button>
-                <button onClick={save} disabled={saving} style={btnSt('var(--accent)', 'var(--accent-ink)')}>{saving ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button>
+                <button onClick={save} disabled={saving} style={btnSt('var(--accent)', 'var(--accent-ink)')}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
               </div>
             </div>
           )}

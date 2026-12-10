@@ -27,6 +27,7 @@ import { checkWrite } from '../utils/dbWrite';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const inp = { padding: '5px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', width: '100%' };
 const btn = (bg, color = '#fff') => ({ padding: '5px 10px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', background: bg, color, border: '1px solid var(--border)', whiteSpace: 'nowrap' });
 
@@ -186,7 +187,7 @@ export default function SimpleMasterPanel({
                       ))}
                       {canManage && (
                         <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                          {d && <button onClick={() => saveRow(r)} disabled={busy} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), marginRight: 4 }}>💾</button>}
+                          {d && <button onClick={() => saveRow(r)} disabled={busy} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), marginRight: 4 }}><Icon glyph="💾" size="1em" /></button>}
                           <button onClick={() => toggle(r)} style={{ ...btn('transparent', 'var(--text2)'), marginRight: 4 }}>{r.is_active === false ? tr('เปิดใช้') : tr('ปิดใช้')}</button>
                           <button onClick={() => remove(r)} style={btn('transparent', '#ef4444')}>{tr('ลบ')}</button>
                         </td>

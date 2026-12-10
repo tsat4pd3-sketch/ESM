@@ -20,6 +20,7 @@ import { getWorkDate } from '../../utils/workDate';
 import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
 import { ISSUE_STATE, issueState } from './dash.js';
+import Icon from '../../components/Icon';
 
 const BUCKET = 'act-public';
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -157,7 +158,7 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
                   : ph(tr(canAct ? 'ยังไม่มีรูปหลังแก้ไข (16:9)' : 'ยังไม่ได้ส่งผลแก้ไข'), canAct ? 'red' : 'muted')}
                 {canAct && (
                   <button type="button" className="pg-btn" style={{ marginTop: 6, width: '100%' }} onClick={() => fileRef.current?.click()} disabled={busy}>
-                    📷 {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปหลังแก้ไข')}
+                    <Icon glyph="📷" size="1em" /> {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปหลังแก้ไข')}
                   </button>
                 )}
               </div>

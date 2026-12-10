@@ -288,7 +288,7 @@ return msg;` },
         x: 300, y: y - 40, wires: [] },
       { id: id(1), type: 'inject', name: 'ทุก 1 นาที', props: [], repeat: '60', crontab: '', once: true, onceDelay: '45', topic: '', x: 140, y, wires: [[id(2)]] },
       { id: id(2), type: 'function', name: `→ sensors (${k})`, outputs: 1, x: 380, y, wires: [[id(3)]], func:
-`// 🔧 แทนที่ตัวอย่างนี้ด้วยค่าจริงของเซนเซอร์ (เช่น จาก global/flow context หรือโหนดอ่านค่า)
+`// แทนที่ตัวอย่างนี้ด้วยค่าจริงของเซนเซอร์ (เช่น จาก global/flow context หรือโหนดอ่านค่า)
 const points = [
   // { point: 'M01', value: global.get('${k}_M01') },
 ];

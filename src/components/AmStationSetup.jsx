@@ -15,6 +15,7 @@ import { buildStationIndex, validateStation } from '../utils/amStations'
 import { tr } from '../utils/i18n'
 import { storeBtn } from '../utils/storeUi'
 import { fetchByIds } from '../utils/fetchByIds'
+import Icon from './Icon';
 
 const inputSt = { width: '100%', padding: '7px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text)' }
 
@@ -205,7 +206,7 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
         {lineStations.map(s => (
           <div key={s.id} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <b style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}>🧩 {s.name}</b>
+              <b style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}><Icon glyph="🧩" size="1em" /> {s.name}</b>
               {canManage && <button type="button" onClick={() => startEdit(s)} disabled={busy} style={storeBtn('secondary', { padding: '8px 14px' })}>{tr('แก้')}</button>}
               {canManage && <button type="button" onClick={() => remove(s)} disabled={busy} style={storeBtn('secondary', { padding: '8px 14px', color: 'var(--red)', borderColor: 'var(--red)' })}>{tr('ลบ')}</button>}
             </div>

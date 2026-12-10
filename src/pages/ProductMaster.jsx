@@ -57,6 +57,7 @@ import { PackagingPanel } from './productMaster/PackagingPanel';
 import { PartsMasterPanel } from './productMaster/PartsMasterPanel';
 import { KanbanStdPanel } from './productMaster/KanbanStdPanel';
 import { ExportPanel } from './productMaster/ExportPanel';
+import Icon from '../components/Icon';
 // ทะเบียนลูกค้า/Supplier (DR customers · suppliers — 2026-09-08 single-source audit): แผง CRUD กลาง + picker กลาง
 loadProcessTypes(); // master กระบวนการ data-driven
 
@@ -164,8 +165,8 @@ function MatSearchField({ value, onChange, options, placeholder, hint }) {
 function RelatedLinks({ matNo, productId }) {
   return (
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-      <Link to="/heijunka" title={tr('ดู Heijunka Kanban demand')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--amber-dim)', color: 'var(--amber)', textDecoration: 'none', fontWeight: 700 }}>🎴 Kanban</Link>
-      <Link to="/daily-report" title={tr('บันทึกการผลิต')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--blue-dim)', color: 'var(--blue)', textDecoration: 'none', fontWeight: 700 }}>📊 Daily Report</Link>
+      <Link to="/heijunka" title={tr('ดู Heijunka Kanban demand')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--amber-dim)', color: 'var(--amber)', textDecoration: 'none', fontWeight: 700 }}><Icon glyph="🎴" size="1em" /> Kanban</Link>
+      <Link to="/daily-report" title={tr('บันทึกการผลิต')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--blue-dim)', color: 'var(--blue)', textDecoration: 'none', fontWeight: 700 }}><Icon glyph="📊" size="1em" /> Daily Report</Link>
     </div>
   );
 }
@@ -190,7 +191,7 @@ function ReadyChips({ ready, onGo, compact }) {
             style={{ fontSize: 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 8px', borderRadius: 'var(--r-md)',
               background: c.bg, color: c.fg, border: `1px solid ${tint(c.fg, 'dim')}`, cursor: go ? 'pointer' : 'default',
               fontFamily: 'var(--font-body)', lineHeight: 1.5 }}>
-            {st.icon} {compact ? '' : tr(st.label) + ' '}{c.mark}{tr(st.hint) ? '*' : ''}
+            <Icon glyph={st.icon} size="1em" /> {compact ? '' : tr(st.label) + ' '}{c.mark}{tr(st.hint) ? '*' : ''}
           </button>
         );
       })}
@@ -488,8 +489,8 @@ export default function ProductMaster() {
                   note: `EC ${tr("ต่อจาก")} ${ecSource.mat_no || ecSource.name} · ${tr("มีผล")} ${effDate}` + (oldPm ? ' · สืบทอด uom/จำนวนต่อกล่อง/supplier จากเลขเดิม — ต้นทุนให้บัญชีเติม' : ''),
                 });
                 if (pmErr) toast.error((tr('ลงทะเบียน Material Master ไม่สำเร็จ') + ': ') + pmErr.message + (' — ' + tr('ไปเพิ่มเองที่ แท็บ') + ' Material Master'));
-                else if (oldPm) toast.info(tr("🗂 ลงทะเบียน MAT ใหม่ใน Material Master แล้ว (สืบทอดข้อมูลจากเลขเดิม · ต้นทุนให้บัญชีเติม)"));
-                else if (!oldPmUnread) toast.info(tr("🗂 ลงทะเบียน MAT ใหม่ใน Material Master แล้ว — เลขเดิมไม่มีในทะเบียน ไปเติม จำนวนต่อกล่อง/supplier/ต้นทุน ที่ แท็บ Material Master"));
+                else if (oldPm) toast.info(tr("ลงทะเบียน MAT ใหม่ใน Material Master แล้ว (สืบทอดข้อมูลจากเลขเดิม · ต้นทุนให้บัญชีเติม)"));
+                else if (!oldPmUnread) toast.info(tr("ลงทะเบียน MAT ใหม่ใน Material Master แล้ว — เลขเดิมไม่มีในทะเบียน ไปเติม จำนวนต่อกล่อง/supplier/ต้นทุน ที่ แท็บ Material Master"));
               }
               /* ฝากรอยไว้ที่แถวทะเบียนของเลขเดิม (นอกเงื่อนไขข้างบน — ดูคอมเมนต์ 🔴)
                  ไม่ปิด `is_active`: ของ rev เก่ายังไหลอยู่ในคลัง/รอบส่งช่วงเปลี่ยนผ่าน การเลิกใช้เป็นการตัดสินใจของคน
@@ -558,7 +559,7 @@ export default function ProductMaster() {
           checkWriteRows(await supabaseDR.from('parts_master').update({ image_url: imageUrl }).eq('id', pmRows[0].id).select('id'), tr("sync รูปไปทะเบียนกลาง"));
         }
       }
-      toast.success(ecSource ? tr("🔄 Engineering Change บันทึกสำเร็จ") : tr("บันทึกสำเร็จ"));
+      toast.success(ecSource ? tr("Engineering Change บันทึกสำเร็จ") : tr("บันทึกสำเร็จ"));
       setEditing(null); setEcSource(null);
       load();
     } catch (err) {
@@ -826,7 +827,7 @@ export default function ProductMaster() {
     <Page>
       <ReadOnlyNote show={!canEdit && !canCreate} role={role} what={tr("แก้ข้อมูลหลักสินค้า")}
         permKey="products:edit, products:create"
-        hint={tr('แอดมินหน่วยงาน (dept_admin) ก็เปิดสิทธิ์นี้ได้ — ติ๊กที่ /add-user แล้วเปิด action ให้ bucket 🛡️ ที่ /permissions')} />
+        hint={tr('แอดมินหน่วยงาน (dept_admin) ก็เปิดสิทธิ์นี้ได้ — ติ๊กที่ /add-user แล้วเปิด action ให้ bucket ที่ /permissions')} />
       {/* ── หัวเพจ + แท็บ (UI-STANDARD 2026-09-24 — เดิมแถบแท็บวาดเองวางเหนือชื่อหน้า และชื่อโผล่เฉพาะแท็บ Products) ──
           🔢 เรียงแท็บตาม **ลำดับงานจริง** ที่ user วางไว้ (21/09) — ไม่ใช่ตามที่ทำฟีเจอร์มาก่อนหลัง
             1️⃣ ทะเบียนชิ้นส่วน → 2️⃣ ประกอบ BOM → 3️⃣ เปิดเป็นสินค้าที่ผลิต
@@ -982,7 +983,7 @@ export default function ProductMaster() {
             <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 700 }}>{tr('ครบ')} {full}</span>
             <InfoMore label={tr('ลำดับที่ต้องทำ')} size={11.5}>
               {tr("ลำดับที่ต้องทำ")}: Material Master → BOM → Production → Routing → Packaging → Kanban
-              {' '}· <b>{tr('Routing / 🧳 Packaging ยังไม่บังคับวันนี้')}</b> ({tr("อนาคตบังคับ) · กดชิปบนการ์ดเพื่อไปเติมได้เลย")}
+              {' '}· <b>{tr('Routing / Packaging ยังไม่บังคับวันนี้')}</b> ({tr("อนาคตบังคับ) · กดชิปบนการ์ดเพื่อไปเติมได้เลย")}
             </InfoMore>
           </div>
         );
@@ -1025,7 +1026,7 @@ export default function ProductMaster() {
                           {procDisplay(item.process_type)}
                         </span>
                         <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: item.posting_mode === 'lot_accumulate' ? 'var(--blue-dim)' : 'var(--blue-dim)', color: item.posting_mode === 'lot_accumulate' ? 'var(--blue)' : 'var(--blue)' }}>
-                          {item.posting_mode === 'lot_accumulate' ? `📥 ${tr("สะสม")} Lot ≥${item.lot_accumulate_threshold ?? '?'}` : tr("📌 มีกัมบังก็ผลิต")}
+                          {item.posting_mode === 'lot_accumulate' ? `${tr("สะสม")} Lot ≥${item.lot_accumulate_threshold ?? '?'}` : <><Icon glyph="📌" size="1em" /> {tr("มีกัมบังก็ผลิต")}</>}
                         </span>
                         {members.length > 1 && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }}>{members.length} revisions</span>}
                         {!active && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'rgba(107,114,128,0.15)', color: 'var(--muted)', fontWeight: 700 }}>{tr('ปิดใช้งาน')}</span>}
@@ -1052,7 +1053,7 @@ export default function ProductMaster() {
                       {members.length > 1 && indented && <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }}>{members.length} rev</span>}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {[item.line_name && `📍 ${item.line_name}`, item.cycle_time_sec && `CT ${item.cycle_time_sec}s`, item.target_per_shift && `Target ${item.target_per_shift}${tr("/กะ")}`, !indented && item.effective_from && `${tr("ใช้ตั้งแต่")} ${item.effective_from}`].filter(Boolean).join(' · ')}
+                      {[item.line_name && `${item.line_name}`, item.cycle_time_sec && `CT ${item.cycle_time_sec}s`, item.target_per_shift && `Target ${item.target_per_shift}${tr("/กะ")}`, !indented && item.effective_from && `${tr("ใช้ตั้งแต่")} ${item.effective_from}`].filter(Boolean).join(' · ')}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       {/* 3 สถานะ ห้ามยุบ: ผลิตแล้ว N / ยังไม่เคยผลิต / อ่านไม่ได้ (เดิม `totalQty > 0 &&` ซ่อน 2 อันหลัง) */}
@@ -1162,14 +1163,14 @@ export default function ProductMaster() {
                         {procDisplay(repItem.process_type)}
                       </span>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: repItem.posting_mode === 'lot_accumulate' ? 'var(--blue-dim)' : 'var(--blue-dim)', color: repItem.posting_mode === 'lot_accumulate' ? 'var(--blue)' : 'var(--blue)' }}>
-                        {repItem.posting_mode === 'lot_accumulate' ? `📥 ${tr("สะสม")} Lot ≥${repItem.lot_accumulate_threshold ?? '?'}` : tr("📌 มีกัมบังก็ผลิต")}
+                        {repItem.posting_mode === 'lot_accumulate' ? `${tr("สะสม")} Lot ≥${repItem.lot_accumulate_threshold ?? '?'}` : <><Icon glyph="📌" size="1em" /> {tr("มีกัมบังก็ผลิต")}</>}
                       </span>
                       <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }}>{nameFamilies.length} {tr('ลูกค้า')}</span>
                       {totalBomAll > 0 && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'rgba(61,214,92,0.1)', color: 'var(--accent)', fontWeight: 700 }}>BOM: {totalBomAll}</span>}
                       <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: stds.filter(s => s.is_active).length > 0 ? 'var(--amber-dim)' : 'rgba(107,114,128,0.08)', color: stds.filter(s => s.is_active).length > 0 ? 'var(--amber)' : 'var(--muted)', fontWeight: 700 }}>Kanban: {stds.filter(s => s.is_active).length > 0 ? `${stds.filter(s => s.is_active).length} mat` : tr("ยังไม่มี")}</span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {[repItem.line_name && `📍 ${repItem.line_name}`, repItem.cycle_time_sec && `CT ${repItem.cycle_time_sec}s`, repItem.target_per_shift && `Target ${repItem.target_per_shift}${tr("/กะ")}`].filter(Boolean).join(' · ')}
+                      {[repItem.line_name && `${repItem.line_name}`, repItem.cycle_time_sec && `CT ${repItem.cycle_time_sec}s`, repItem.target_per_shift && `Target ${repItem.target_per_shift}${tr("/กะ")}`].filter(Boolean).join(' · ')}
                     </div>
                     <RelatedLinks matNo={repItem.mat_no} productId={repItem.id} />
                   </div>
@@ -1264,7 +1265,7 @@ export default function ProductMaster() {
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${ecSource ? 'var(--blue-line)' : 'var(--border2)'}`, borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,560px)', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>
-              {ecSource ? '🔄 Engineering Change' : editing === 'new' ? tr("+ เพิ่มสินค้า") : tr("แก้ไขสินค้า")}
+              {ecSource ? <><Icon glyph="🔄" size="1em" /> {'Engineering Change'}</> : editing === 'new' ? tr("+ เพิ่มสินค้า") : tr("แก้ไขสินค้า")}
             </div>
             {ecSource && (
               <div style={{ fontSize: 12, color: 'var(--blue)', marginBottom: 16, padding: '8px 12px', background: 'var(--blue-dim)', borderRadius: 'var(--r-md)', border: '1px solid var(--blue-dim)' }}>
@@ -1281,7 +1282,7 @@ export default function ProductMaster() {
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input value={form.mat_no} onChange={e => setForm(f => ({ ...f, mat_no: e.target.value.toUpperCase() }))} placeholder={form.is_operation ? tr('เช่น 332 ขับนัท M6') : tr('เช่น 10100399')} style={{ ...inputSt, flex: 1, minWidth: 0, fontFamily: 'monospace', fontWeight: 700, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
                     <button type="button" onClick={() => setPartsPickFor('product')} title={tr('เลือกจากทะเบียนกลาง Material Master')}
-                      style={{ ...btnSecondary, padding: '6px 10px', flexShrink: 0 }}>🗂</button>
+                      style={{ ...btnSecondary, padding: '6px 10px', flexShrink: 0 }}><Icon glyph="🗂" size="1em" /></button>
                   </div>
                   {/* คำใบ้เคส OP (user ขอ 2026-08-17): SAP ไม่มีตัวตนของขั้น — ตั้งชื่อเอง ห้ามใช้เลขพาร์ทจริงซ้ำ */}
                   {form.is_operation && (
@@ -1327,7 +1328,7 @@ export default function ProductMaster() {
               </div>
               <Field label={tr('ประเภทกระบวนการ *')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputSt}>
-                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.icon || ''} ${pt.label}`.trim()}</option>)}
+                  {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                 </select>
               </Field>
               <Field label={tr('รูปแบบขึ้นกัมบัง *')}>
@@ -1387,17 +1388,17 @@ export default function ProductMaster() {
                           const real = items.filter(i => i.mat_no && i.id !== editing && i.is_active && !i.is_operation)
                             .map(i => ({ mat_no: i.mat_no, name: i.name,
                               rank: i.line_name === form.line_name ? 0 : bomMats.has(norm(i.mat_no)) ? 1 : 2,
-                              tag: i.line_name === form.line_name ? tr("🏭ไลน์นี้") : bomMats.has(norm(i.mat_no)) ? tr("📦BOMไลน์นี้") : null }));
+                              tag: i.line_name === form.line_name ? tr("ไลน์นี้") : bomMats.has(norm(i.mat_no)) ? tr("BOMไลน์นี้") : null }));
                           const seen = new Set(real.map(o => norm(o.mat_no)));
                           const bought = pmParts
                             .filter(p => p.mat_no && !seen.has(norm(p.mat_no)))
                             .map(p => ({ mat_no: p.mat_no, name: `${p.part_name || ''} ${tr("· ทะเบียน/ซื้อนอก")}`,
                               rank: bomMats.has(norm(p.mat_no)) ? 1 : 3,
-                              tag: bomMats.has(norm(p.mat_no)) ? tr("📦BOMไลน์นี้") : tr("🗂ทะเบียน") }));
+                              tag: bomMats.has(norm(p.mat_no)) ? tr("BOMไลน์นี้") : tr("ทะเบียน") }));
                           return [...real, ...bought];
                         })()}
                         placeholder={tr('พิมพ์เลข MAT หรือชื่อพาร์ทจริง เพื่อค้นหา… (ว่าง = ไม่มีพาร์ทจริงให้ยอดไปซ้ำ)')}
-                        hint={tr('ชิ้นงานเดียวกันถูกนับ 2 รอบ (ใบของขั้น + ใบของพาร์ทจริง) — ชี้ว่าไปซ้ำกับตัวไหน ระบบจะยุบยอดขั้นเข้าพาร์ทนั้น · **ปลายทางต้องเป็นพาร์ทจริงที่มีใบผลิต (1xxx FG / 2xxx ผลิตเอง)** · เป็น sub ของ sub = ชี้ไปที่ขั้นอื่นก่อนได้ แต่สุดท้ายต้องจบที่ 1xxx/2xxx · ของซื้อนอก (3xxx) / วัตถุดิบ (5xxx) ไม่มีใบผลิต ⇒ ผูกไปก็ไม่มีผล · ไม่มีตัวให้ซ้ำ = ปล่อยว่าง (ถูกแล้ว ไม่ใช่กรอกไม่ครบ) · เรียง: 🏭ไลน์นี้ → 📦ตาม BOM ของไลน์ → ที่เหลือ')} />
+                        hint={tr('ชิ้นงานเดียวกันถูกนับ 2 รอบ (ใบของขั้น + ใบของพาร์ทจริง) — ชี้ว่าไปซ้ำกับตัวไหน ระบบจะยุบยอดขั้นเข้าพาร์ทนั้น · **ปลายทางต้องเป็นพาร์ทจริงที่มีใบผลิต (1xxx FG / 2xxx ผลิตเอง)** · เป็น sub ของ sub = ชี้ไปที่ขั้นอื่นก่อนได้ แต่สุดท้ายต้องจบที่ 1xxx/2xxx · ของซื้อนอก (3xxx) / วัตถุดิบ (5xxx) ไม่มีใบผลิต ⇒ ผูกไปก็ไม่มีผล · ไม่มีตัวให้ซ้ำ = ปล่อยว่าง (ถูกแล้ว ไม่ใช่กรอกไม่ครบ) · เรียง:ไลน์นี้ →ตาม BOM ของไลน์ → ที่เหลือ')} />
                     </Field>
                     <Field label={tr('ลำดับขั้น (เลข OP ตาม Process Flow เช่น 190, 200 — ไม่รู้ปล่อยว่าง ห้ามเดา)')}>
                       <input type="number" min="0" value={form.op_seq} onChange={e => setForm(f => ({ ...f, op_seq: e.target.value }))} placeholder={tr('เช่น 190')} style={inputSt} />
@@ -1572,7 +1573,7 @@ export default function ProductMaster() {
           keyFrom={r => String(r.name || '').trim().toUpperCase().replace(/\s+/g, ' ')}
           fields={[
             { key: 'name', label: tr("ชื่อ Supplier"), required: true },
-            { key: 'kind', label: tr("ชนิด"), type: 'select', required: true, options: Object.entries(SUPPLIER_KINDS).map(([value, k]) => ({ value, label: `${k.icon} ${k.label}` })), width: 150 },
+            { key: 'kind', label: tr("ชนิด"), type: 'select', required: true, options: Object.entries(SUPPLIER_KINDS).map(([value, k]) => ({ value, label: `${k.label}` })), width: 150 },
             { key: 'contact', label: tr("ผู้ติดต่อ") },
             { key: 'phone', label: tr("โทร"), width: 120 },
             { key: 'lead_time_days', label: tr("Lead time (วัน)"), type: 'number', width: 100 },

@@ -23,6 +23,7 @@ import { loadSpareParts, loadPmSpareDemand } from '../lib/pmSpareData'
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const fmtN = (n) => (n == null ? '—' : Number(n).toLocaleString(dateLocale(), { maximumFractionDigits: 2 }))
 const fmtYmd = (ymd) => {
   if (!ymd) return '—'
@@ -247,9 +248,9 @@ export function SpareDemandBanner({ todayStr, reloadKey = 0, onOpenPlan }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 16, borderRadius: 'var(--r-md)', border: `1px solid ${c}55`, background: `${c}12` }}>
         <span style={{ fontSize: 13, color: 'var(--text)', flex: '1 1 280px' }}>
-          🔩 <b>{tr('อะไหล่สำหรับ PM')} {s.horizonDays} {tr('วันข้างหน้า')}</b>{' '}
+          <Icon glyph="🔩" size="1em" /> <b>{tr('อะไหล่สำหรับ PM')} {s.horizonDays} {tr('วันข้างหน้า')}</b>{' '}
           {state.error ? <span style={{ color: '#ef4444' }}>— {state.error} {tr('(ตัวเลขไม่ครบ)')}</span>
-            : !s.parts && !s.noDuePlans ? <span style={{ color: 'var(--muted)' }}>{tr('— ยังไม่มีแผน PM ไหนผูกอะไหล่ (กดปุ่ม 🔩 ในมุมมองตาราง)')}</span>
+            : !s.parts && !s.noDuePlans ? <span style={{ color: 'var(--muted)' }}>{tr('— ยังไม่มีแผน PM ไหนผูกอะไหล่ (กดปุ่ม ในมุมมองตาราง)')}</span>
               : <span style={{ color: 'var(--muted)' }}>
                   — {tr("ต้องใช้")} {s.parts} {tr("รายการ")}
                   {bad && <> · <b style={{ color: '#ef4444' }}>{tr('ขาด')} {tr(s.short)}</b></>}
@@ -323,7 +324,7 @@ function SpareDemandModal({ demand, error, onClose, onOpenPlan }) {
       </div>
       {demand.noDue.length > 0 && (
         <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', border: '1px solid #f59a3f55', background: '#f59a3f12', fontSize: 12.5, color: 'var(--text2)' }}>
-          ⚠️ <b>{demand.noDue.length} {tr('แผนผูกอะไหล่แล้ว แต่ยังไม่มีวัน PM ครั้งถัดไป')}</b> — {tr("ระบบคาดความต้องการของแผนเหล่านี้ไม่ได้ (ตั้งรอบ/วัน PM ที่ปุ่ม")} 📅): {demand.noDue.map(p => p.name).join(' · ')}
+          ⚠️ <b>{demand.noDue.length} {tr('แผนผูกอะไหล่แล้ว แต่ยังไม่มีวัน PM ครั้งถัดไป')}</b> — {tr("ระบบคาดความต้องการของแผนเหล่านี้ไม่ได้ (ตั้งรอบ/วัน PM ที่ปุ่ม")} <Icon glyph="📅" size="1em" />): {demand.noDue.map(p => p.name).join(' · ')}
         </div>
       )}
       <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6 }}>

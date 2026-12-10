@@ -55,6 +55,7 @@ import { dieSetMats, dieSetsForMat, matSlotFor } from '../utils/dieSetMats';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
+import Icon from './Icon';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
@@ -114,7 +115,7 @@ function DieMatLinkNote({ lot, dies, role, mayWrite, onDone }) {
     <button type="button" onClick={link} disabled={busy}
       style={{ marginTop: 2, fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-md)', cursor: busy ? 'default' : 'pointer',
         background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
-      {busy ? tr("กำลังผูก…") : `🔗 ${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
+      {busy ? tr("กำลังผูก…") : `${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
     </button>
   );
 }
@@ -464,7 +465,7 @@ export default function ProdLotPlanner({
             </button>
             <button onClick={save} disabled={saving || !dirty}
               style={{ background: dirty ? 'var(--accent)' : undefined, color: dirty ? 'var(--accent-ink)' : undefined, fontWeight: 800 }}>
-              {saving ? tr('กำลังบันทึก…') : dirty ? tr('💾 บันทึกแผน') : tr('บันทึกแล้ว')}
+              {saving ? tr('กำลังบันทึก…') : dirty ? <><Icon glyph="💾" size="1em" /> {tr('บันทึกแผน')}</> : tr('บันทึกแล้ว')}
             </button>
           </>
         )}
@@ -477,7 +478,7 @@ export default function ProdLotPlanner({
 
       {!mayWrite && (
         <div style={{ ...card, borderColor: '#f59e0b66', fontSize: 12.5, color: 'var(--text2)' }}>
-          👁️ <b>{tr('โหมดดูอย่างเดียว')}</b> {tr('— role ของคุณยังไม่มีสิทธิ์')} <code>production_plan:write</code> ({tr("ปรับได้ที่หน้า")} /permissions)
+          <Icon glyph="👁️" size="1em" /> <b>{tr('โหมดดูอย่างเดียว')}</b> {tr('— role ของคุณยังไม่มีสิทธิ์')} <code>production_plan:write</code> ({tr("ปรับได้ที่หน้า")} /permissions)
         </div>
       )}
 
@@ -564,7 +565,7 @@ export default function ProdLotPlanner({
       {!(rec.rows.length > 0 && frame.startMs) && (
         <div style={card}>
           <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>
-            🧲 {tr('ไทม์ไลน์จัดแผน (ลากสลับก่อนหลัง)')}
+            <Icon glyph="🧲" size="1em" /> {tr('ไทม์ไลน์จัดแผน (ลากสลับก่อนหลัง)')}
           </div>
           <NoticeBar tone="info" style={{ marginBottom: 0 }}>
             {!frame.startMs
@@ -763,7 +764,7 @@ export default function ProdLotPlanner({
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12 }}>
             {[...rec.over.map(o => ({ ...o, kind: 'over' })), ...rec.offPlan.map(o => ({ ...o, kind: 'off' }))].slice(0, 15).map(o => (
               <span key={`${o.kind}-${o.mat_no}`} style={{ color: 'var(--text2)' }}>
-                {o.kind === 'over' ? '➕' : '🆕'} <MatLabel mat={o.mat_no} size={11.5} />{' '}
+                {o.kind === 'over' ? <><Icon glyph="➕" size="1em" /></> : <><Icon glyph="🆕" size="1em" /></>} <MatLabel mat={o.mat_no} size={11.5} />{' '}
                 <span style={{ color: 'var(--muted)' }}>
                   {qtyText(o.pcs)} {tr('ชิ้น ·')} {o.orders} {tr('ใบ')}{o.kind === 'over' ? tr(" (เกินกรอบ)") : tr(" (ไม่มีในแผน)")}
                 </span>
@@ -773,7 +774,7 @@ export default function ProdLotPlanner({
           {/* ป้าย ➕/🆕 ต้องแปลได้บนจอ (ไม่งั้นอ่านชิปข้างบนไม่ออก) · ประโยคตีความ → tooltip · user 18/11 */}
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}
             title={tr('ไม่ใช่ความผิดของหน้างาน แต่วางแผนต้องรู้')}>
-            ➕ {tr('ทำเกินยอดที่วางไว้')} · 🆕 {tr('ไม่มีในแผน')}{' '}
+            <Icon glyph="➕" size="1em" /> {tr('ทำเกินยอดที่วางไว้')} · <Icon glyph="🆕" size="1em" /> {tr('ไม่มีในแผน')}{' '}
             <MoreMark text={tr('ไม่ใช่ความผิดของหน้างาน แต่วางแผนต้องรู้')} />
           </div>
         </div>

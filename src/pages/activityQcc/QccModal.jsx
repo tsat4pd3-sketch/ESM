@@ -23,6 +23,7 @@ import QccFormBody from './QccForms';
 import { FORMS, PHOTO_SLOTS, STATUS, checkHeader, checkReview, checkSubmit, costTotal, fromMonthInput, isPermanentCode, monthsBetween,
   normalizeForms, progressPct, toMonthInput, unitLabel } from './qcc.js';
 import { notifyQccResult, notifyQccSubmitted } from './qccNotify.js';
+import Icon from '../../components/Icon';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -157,7 +158,7 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดทั้งโครงการทิ้ง */
     <Modal width={1180} busy={busy || !!crop} onClose={onClose}
       title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        👥 {mode === 'add' ? tr('โครงการกลุ่ม QCC ใหม่') : `${p.group_name}${p.reg_no ? ` · ${p.reg_no}` : ''}`}
+        <Icon glyph="👥" size="1em" /> {mode === 'add' ? tr('โครงการกลุ่ม QCC ใหม่') : `${p.group_name}${p.reg_no ? ` · ${p.reg_no}` : ''}`}
         {mode !== 'add' && <StatusChip status={init.status} />}
       </span>}
       footer={<>

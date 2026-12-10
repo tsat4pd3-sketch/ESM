@@ -9,6 +9,7 @@ import { ROW_PRESETS, BOARD_DEFAULTS, boardKeyOfSheet, partRowKey, dedupeByKey }
 import { getWorkDate, addDaysStr } from '../utils/workDate';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ══ 📦 MonitorFgSync — สร้าง/อัพเดทบอร์ด "FG ทุกตัว" จากออเดอร์ลูกค้า (2026-10-06) ═══════
    คำขอ user: *"อยากไห้มอนิเตอร์ได้ทุก product FG ก็ได้ด้วยที่อัพจาก 862 830"*
 
@@ -184,7 +185,7 @@ export default function MonitorFgSync({ onClose, fullName, onSynced }) {
                   background: busy || !preview.groups.length ? 'var(--bg3)' : 'var(--accent)',
                   color: busy || !preview.groups.length ? 'var(--muted)' : 'var(--accent-ink)',
                   cursor: busy || !preview.groups.length ? 'default' : 'pointer' }}>
-                {busy ? tr('กำลังซิงก์…') : tr('📦 สร้าง/อัพเดทบอร์ด')}
+                {busy ? tr('กำลังซิงก์…') : <><Icon glyph="📦" size="1em" /> {tr('สร้าง/อัพเดทบอร์ด')}</>}
               </button>
       </> : undefined}
     >
@@ -219,7 +220,7 @@ export default function MonitorFgSync({ onClose, fullName, onSynced }) {
                     <b>{g.customer}</b>
                     <span style={{ color: 'var(--muted)' }}>{fmt(g.mats.length)} {tr('พาร์ท · ออเดอร์')} {fmt(g.orderRows)} {tr('แถว')}</span>
                     <span style={{ marginLeft: 'auto', fontWeight: 800, color: g.fresh.length ? 'var(--accent)' : 'var(--muted)' }}>
-                      {g.board ? (g.fresh.length ? `+${fmt(g.fresh.length)} ${tr("พาร์ทใหม่")}` : tr("ครบแล้ว")) : tr("🆕 บอร์ดใหม่")}
+                      {g.board ? (g.fresh.length ? `+${fmt(g.fresh.length)} ${tr("พาร์ทใหม่")}` : tr("ครบแล้ว")) : <><Icon glyph="🆕" size="1em" /> {tr("บอร์ดใหม่")}</>}
                     </span>
                   </div>
                   {g.fresh.length ? (

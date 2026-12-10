@@ -26,6 +26,7 @@ import { stamp } from '../activity5s/sections';
 import { BUCKET } from './labels.js';
 import { assertKytVideo, checkKyt, defaultAttendees, unitLabel, videoExt } from './kyt.js';
 import { useSignedUrls } from './useKyt.js';
+import Icon from '../../components/Icon';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -116,7 +117,7 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
   const photoUrl = preview || (init.photo_path ? urls[init.photo_path] : null);
   return (
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
-    <Modal title={<>🛡️ {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} width={680} busy={busy || !!crop} onClose={onClose}
+    <Modal title={<><Icon glyph="🛡️" size="1em" /> {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} width={680} busy={busy || !!crop} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
           <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</button>
@@ -150,7 +151,7 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
             <label style={lab}>{tr('รูปแสดงการทำงาน')}</label>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               {photoUrl && <AttachImage url={photoUrl} maxHeight={110} title={tr('รูปแสดงการทำงาน')} />}
-              <button type="button" className="pg-btn" onClick={() => photoRef.current?.click()}>📷 {tr(photoUrl ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>
+              <button type="button" className="pg-btn" onClick={() => photoRef.current?.click()}><Icon glyph="📷" size="1em" /> {tr(photoUrl ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>
             </div>
             <input ref={photoRef} type="file" accept="image/*" style={{ display: 'none' }}
               onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const x = await acceptImageFile(p, { allowGif: false }); if (x) setCrop(x); }} />
@@ -170,7 +171,7 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={lab}>{tr('วิดีโอการทำ KYT ของกลุ่ม')} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>({tr('ไม่เกิน 10 MB')})</span></label>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)' }}>
-              <button type="button" className="pg-btn" onClick={() => videoRef.current?.click()}>🎬 {tr(video || init.video_path ? 'เปลี่ยนวิดีโอ' : 'เพิ่มวิดีโอ')}</button>
+              <button type="button" className="pg-btn" onClick={() => videoRef.current?.click()}><Icon glyph="🎬" size="1em" /> {tr(video || init.video_path ? 'เปลี่ยนวิดีโอ' : 'เพิ่มวิดีโอ')}</button>
               {video ? <span>{video.name} · {mb(video.size)}</span> : init.video_path ? <span>✅ {tr('มีวิดีโอแล้ว')} {mb(init.video_bytes)}</span> : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่มีวิดีโอ')}</span>}
             </div>
             <input ref={videoRef} type="file" accept="video/*" style={{ display: 'none' }} onChange={(e) => { const v = e.target.files?.[0]; e.target.value = ''; pickVideo(v); }} />
@@ -197,7 +198,7 @@ const CFG = {
     { key: 'group', label: 'ชื่อกลุ่ม', render: (r, c) => c.group.get(r.group_id)?.name || '-' },
     { key: 'r3', label: 'R3 KYT Keyword', render: (r) => r.r3_keyword },
     { key: 'n', label: 'ผู้เข้าร่วม', align: 'right', width: 80, render: (r) => (r.attendees || []).length },
-    { key: 'files', label: 'รูป / วิดีโอ', width: 90, render: (r) => `${r.photo_path ? '📷' : '-'} ${r.video_path ? '🎬' : '-'}` },
+    { key: 'files', label: 'รูป / วิดีโอ', width: 90, render: (r) => `${r.photo_path ? '' : '-'} ${r.video_path ? '' : '-'}` },
     { key: 'by', label: 'แก้ล่าสุด', render: (r) => r.updated_by_name || '-' },
   ],
 };

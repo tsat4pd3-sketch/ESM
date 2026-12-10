@@ -81,7 +81,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
       }
       const res = await supabase.from('kpi_definitions').insert(payload);
       if (res.error?.code === '23505') {
-        toast.error(`"${it.topic}" ${tr("มีอยู่ในใบนี้แล้ว (อาจอยู่ในสถานะปิดใช้งาน — ดูแผง 🗄️ ปิดใช้งานอยู่ ที่ตารางแล้วกด เปิดคืน")})`);
+        toast.error(`"${it.topic}" ${tr("มีอยู่ในใบนี้แล้ว (อาจอยู่ในสถานะปิดใช้งาน — ดูแผง ปิดใช้งานอยู่ ที่ตารางแล้วกด เปิดคืน")})`);
         return;
       }
       const ok = checkWrite(res, `${tr("หยิบ")} "${it.topic}" ${tr("เข้าใบ")}`);

@@ -28,8 +28,8 @@ export const UNIT_PRODUCTION = 'production';
 export const UNIT_SUPPORT    = 'support';
 
 export const UNIT_KINDS = [
-  { key: UNIT_PRODUCTION, label: '🏭 ไลน์ผลิต',      desc: 'มีแผนผลิต · เปิดกะ · คิด OEE · ต้องตรวจรายวัน (AM/LPA/Poka-Yoke)' },
-  { key: UNIT_SUPPORT,    label: '🗂️ หน่วยสนับสนุน', desc: 'สำนักงาน/งานสนับสนุน — ใช้เช็คชื่อ + ผังองค์กรได้ แต่ไม่โผล่ในจอผลิต' },
+  { key: UNIT_PRODUCTION, label: 'ไลน์ผลิต',      desc: 'มีแผนผลิต · เปิดกะ · คิด OEE · ต้องตรวจรายวัน (AM/LPA/Poka-Yoke)' },
+  { key: UNIT_SUPPORT,    label: 'หน่วยสนับสนุน', desc: 'สำนักงาน/งานสนับสนุน — ใช้เช็คชื่อ + ผังองค์กรได้ แต่ไม่โผล่ในจอผลิต' },
 ];
 
 export const unitKindLabel = (k) => (k === UNIT_SUPPORT ? UNIT_KINDS[1].label : UNIT_KINDS[0].label);

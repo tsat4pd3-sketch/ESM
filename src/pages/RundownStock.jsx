@@ -13,6 +13,7 @@ import { tr } from '../utils/i18n';
 import { periodHead, periodTone } from '../utils/periodHead';   // 🗓️ หัวคอลัมน์ชุดเดียวกับบอร์ด Monitoring (08/10)
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { localDateStr } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 /* ─── RUNDOWN STOCK — Balance FG รายวัน (แบบไฟล์ rundown stock ของหน้างาน) ────
    หน้าคู่กับ 📈 Sale & Marketing: sale อัพโหลด order (EDI 862) → หน้านี้จำลองว่า
@@ -168,7 +169,7 @@ export default function RundownStock() {
         {view.length > 0 && (
           <div className="filter-bar" style={{ fontSize: 12 }}>
             <div className="search-input grow">
-              <span className="search-ico" aria-hidden="true">🔍</span>
+              <span className="search-ico" aria-hidden="true"><Icon glyph="🔍" size="1em" /></span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
                 placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} aria-label={tr('ค้นหาพาร์ท')} style={{ paddingLeft: 30 }} />
               {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
@@ -190,7 +191,7 @@ export default function RundownStock() {
             ...(untracked ? [{ icon: '❔', label: tr("ยังเช็ค stock ไม่ได้ (เลขยังไม่จับคู่ MAT SAP)"), value: untracked, warn: true }] : []),
           ].map(c => (
             <div key={c.label} style={{ flex: '1 1 160px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.icon} {tr(c.label)}</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph={c.icon} size="1em" /> {tr(c.label)}</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: c.warn && c.value > 0 ? 'var(--red)' : 'var(--text)', fontFamily: 'var(--font-display)' }}>{c.value}</div>
             </div>
           ))}
@@ -198,7 +199,7 @@ export default function RundownStock() {
 
         {view.length === 0 ? (
           <div style={{ ...card, padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-            {tr("ไม่มี order ค้างส่งใน")} {HORIZON} {tr("วันข้างหน้า — อัพโหลด Order (EDI 862) ที่หน้า")} 📈 Sale & Marketing
+            {tr("ไม่มี order ค้างส่งใน")} {HORIZON} {tr("วันข้างหน้า — อัพโหลด Order (EDI 862) ที่หน้า")} <Icon glyph="📈" size="1em" /> Sale & Marketing
           </div>
         ) : (
           <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
@@ -249,7 +250,7 @@ export default function RundownStock() {
                         <div style={{ fontSize: 11, color: 'var(--muted)', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.part_name || ''}{r.customers.size ? ` · ${[...r.customers].map(custLabel).join(', ')}` : ''}
                         </div>
-                        {r.overdue > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>{tr('⏰ ค้างส่ง')} {fmt(r.overdue)} {tr('ชิ้น (รวมในวันนี้แล้ว)')}</div>}
+                        {r.overdue > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>{<><Icon glyph="⏰" size="1em" /> {tr('ค้างส่ง')}</>} {fmt(r.overdue)} {tr('ชิ้น (รวมในวันนี้แล้ว)')}</div>}
                       </td>
                       <td title={r.issue || ''} style={{ padding: '7px 10px', textAlign: 'right', fontSize: 13, fontWeight: 900, color: r.tracked ? 'var(--text)' : 'var(--amber)',
                         background: periodTone({ seed: true }).bg, borderLeft: periodTone({ seed: true }).edge, borderRight: periodTone({ seed: true }).edge }}>
@@ -274,7 +275,7 @@ export default function RundownStock() {
               </table>
             </div>
             <InfoMore label={tr('Balance คิดยังไง')} size={11.5} style={{ padding: '8px 14px', borderTop: '1px solid var(--border2)' }}>
-              Balance = stock {tr("พร้อมส่งตอนนี้ − ยอด order ที่ยังไม่ส่งสะสมรายวัน · stock เดินเองอัตโนมัติ (สแกนปิดออเดอร์ = รับเข้า · กด \"ส่งแล้ว\" = หักออก) จึงเป็นภาพ ณ ปัจจุบันเสมอ ไม่ต้องรอปิดกะ · นับเฉพาะของใน")}<b>{tr('คลัง FG')}</b>{fgDest ? ` (${fgDest})` : ''} — {tr("ของที่ยังอยู่ mini-store ของไลน์ / STORE ก่อนแพ็ค ยังส่งลูกค้าไม่ได้ จึงไม่นับ · แถวที่ขึ้น ❔ คือ")}<b>{tr('เลขบน order ยังจับคู่ MAT SAP ไม่ได้')}</b> ({tr("ไม่ได้แปลว่าไม่มีของ) — ตั้ง p_no ที่ Product Master หรือกดปุ่ม 🔗 จับคู่เลข SAP ในหน้า 📈 Sale & Marketing แล้วจะคำนวณให้ทันที")}
+              Balance = stock {tr("พร้อมส่งตอนนี้ − ยอด order ที่ยังไม่ส่งสะสมรายวัน · stock เดินเองอัตโนมัติ (สแกนปิดออเดอร์ = รับเข้า · กด \"ส่งแล้ว\" = หักออก) จึงเป็นภาพ ณ ปัจจุบันเสมอ ไม่ต้องรอปิดกะ · นับเฉพาะของใน")}<b>{tr('คลัง FG')}</b>{fgDest ? ` (${fgDest})` : ''} — {tr("ของที่ยังอยู่ mini-store ของไลน์ / STORE ก่อนแพ็ค ยังส่งลูกค้าไม่ได้ จึงไม่นับ · แถวที่ขึ้น ❔ คือ")}<b>{tr('เลขบน order ยังจับคู่ MAT SAP ไม่ได้')}</b> ({tr("ไม่ได้แปลว่าไม่มีของ) — ตั้ง p_no ที่ Product Master หรือกดปุ่ม จับคู่เลข SAP ในหน้า Sale & Marketing แล้วจะคำนวณให้ทันที")}
             </InfoMore>
           </div>
         )}

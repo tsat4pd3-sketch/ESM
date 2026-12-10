@@ -7,6 +7,7 @@ import { normKey } from '../utils/ediMerge';
 import { isFgMat } from '../utils/matPrefix';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ─── 🔗 แก้คำเตือนจับคู่พาร์ท EDI บนจอ preview (2026-10-01 · คำสั่ง user) ──────────────
    user: *"แจ้ง error มาก็ไม่รู้จะไปแก้ยังไง · แจ้งให้เช็คว่าจับคู่ถูกมั้ย แล้วตัดสินใจอะไรได้"*
 
@@ -80,7 +81,7 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
     <button key={`s-${c.mat_no}`} type="button" disabled={!!busy} style={soldBtn}
       title={`${c.name || ''}${c.customer ? ` · ${tr("ลูกค้า")} ${c.customer}` : ''}\n${tr("ที่มา")}: ${c.why}`}
       onClick={() => save(shipTo, part, c.mat_no, note || `${tr("ตัวขาย")} (${c.why})`)}>
-      🏷️ {c.mat_no}{c.customer ? ` · ${c.customer}` : ''}
+      <Icon glyph="🏷️" size="1em" /> {c.mat_no}{c.customer ? ` · ${c.customer}` : ''}
     </button>
   ));
   const matLabel = (c) => (
@@ -124,7 +125,7 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
           <div style={head('#ef4444')}>🔴 {ambRows.length} {tr('คู่ (พาร์ท × ship-to) มีหลาย MAT — เลือกว่าปลายทางนี้ใช้ MAT ไหน')}</div>
           <div style={hint}>
             {tr("ถ้าไม่เลือก ระบบจะใส่ MAT ตัวแรกให้ทุกปลายทาง")} ⇒ <b>{tr('MAT ที่เหลือดูเหมือนไม่มีใครสั่ง')}</b> ·
-            {tr("กดปุ่ม MAT ที่ถูกต้อง ระบบจำไว้ใช้ครั้งต่อไปเลย · ปุ่มเขียว")} 🏷️ = <b>{tr('ตัวขาย (1xx)')}</b> {tr("ที่ระบบหาจาก BOM · โชว์เฉพาะ 1xx — ความต้องการ 2xx มาจาก BOM ของ 1xx ไม่ต้องผูกที่นี่")}
+            {tr("กดปุ่ม MAT ที่ถูกต้อง ระบบจำไว้ใช้ครั้งต่อไปเลย · ปุ่มเขียว")} <Icon glyph="🏷️" size="1em" /> = <b>{tr('ตัวขาย (1xx)')}</b> {tr("ที่ระบบหาจาก BOM · โชว์เฉพาะ 1xx — ความต้องการ 2xx มาจาก BOM ของ 1xx ไม่ต้องผูกที่นี่")}
           </div>
           {list('amb', ambRows).map(a => (
             <div key={`${a.part}|${a.st}`} style={row}>

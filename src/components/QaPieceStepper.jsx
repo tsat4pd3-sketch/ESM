@@ -24,6 +24,7 @@ import { calcOf, calcFormula, qaCalcDraft } from '../utils/inspectCalc';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { pointType, TYPE_ORDER } from '../utils/qaDataSheet';
+import Icon from './Icon';
 const JUDGE = {
   ok: { label: 'ผ่าน', color: '#22c55e' },
   ng: { label: 'ไม่ผ่าน', color: '#ef4444' },
@@ -182,7 +183,7 @@ export default function QaPieceStepper({
       {/* ป้ายสถานะจากตัวเดินกฎ */}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
         <span style={{ fontWeight: 800, fontSize: 14 }}>
-          {state === 'accepted' ? tr("✅ ยอมรับแล้ว") : state === 'await_action' ? tr("🚨 รอ action แก้ไข") : `🔩 ${tr("ชิ้นที่")} ${seq?.nextPiece ?? 1}`}
+          {state === 'accepted' ? tr("✅ ยอมรับแล้ว") : state === 'await_action' ? <><Icon glyph="🚨" size="1em" /> {tr("รอ action แก้ไข")}</> : `${tr("ชิ้นที่")} ${seq?.nextPiece ?? 1}`}
         </span>
         <Chip label={`${tr("รอบที่")} ${seq?.round ?? 1}`} color="#6b7280" />
         {seq?.alarmCount > 0 && <Chip label={`alarm ${seq.alarmCount} ${tr("ครั้ง")}`} color="#ef4444" />}

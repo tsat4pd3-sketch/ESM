@@ -25,7 +25,7 @@ const TZ = { timezoneId: 'Asia/Bangkok' }
 const OUT = process.env.OUT || 'audit/handheld-report.json'
 const BTN_CAP = Number(process.env.BTN_CAP || 25)
 // ข้ามปุ่มพิมพ์/ดาวน์โหลด (เปิด print dialog ที่ปิดไม่ได้ — เหตุผลเดียวกับ crashsweep)
-const SKIP_RE = /🖨|⬇️|📤|ดาวน์โหลด|ส่งออก|Export|(?<!นำเข้า\s?)(?:Excel|PDF|CSV)|ออกจากระบบ|ลบ|🗑/
+const SKIP_RE = /🖨|⬇️|📤|พิมพ์|Print|ดาวน์โหลด|ส่งออก|Export|(?<!นำเข้า\s?)(?:Excel|PDF|CSV)|ออกจากระบบ|ลบ|🗑/
 
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const p0 = await b.newPage({ ...TZ }); await p0.goto('http://localhost:5199/audit/index.html'); await p0.waitForTimeout(1200)

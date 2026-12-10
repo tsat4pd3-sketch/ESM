@@ -36,6 +36,7 @@ import useIsMobile from '../utils/useIsMobile';
    re-export ต่อ ⇒ ที่ `import { normSearch } from '../components/SearchSelect'` ยังใช้ได้เหมือนเดิม */
 import { normSearch } from '../utils/thaiText';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 export { normSearch };   // 🔴 ต้อง import เข้ามาด้วย — ไฟล์นี้เรียกใช้เองในตัวกรองลิสต์
 
 export default function SearchSelect({
@@ -202,7 +203,7 @@ export default function SearchSelect({
         {shown
           ? <button type="button" onClick={clear} disabled={disabled} title={tr('ล้าง')}
               style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 15, cursor: 'pointer', padding: '2px 6px', lineHeight: 1 }}>✕</button>
-          : <span style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', fontSize: 12, pointerEvents: 'none' }}>🔎</span>}
+          : <span style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', fontSize: 12, pointerEvents: 'none' }}><Icon glyph="🔎" size="1em" /></span>}
       </div>
   );
 
@@ -215,7 +216,7 @@ export default function SearchSelect({
           </div>
           <button type="button" onClick={() => setScanOpen(true)} title={`${tr("สแกน")}${scan === true ? '' : scan}`} aria-label={`${tr("สแกน")}${scan === true ? '' : scan}`}
             style={{ flexShrink: 0, minWidth: 48, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontSize: 18, cursor: 'pointer' }}>
-            📷
+            <Icon glyph="📷" size="1em" />
           </button>
         </div>
       ) : inputBox}

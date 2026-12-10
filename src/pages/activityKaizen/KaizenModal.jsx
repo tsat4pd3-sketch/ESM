@@ -20,6 +20,7 @@ import { useSignedUrls } from '../activityKyt/useKyt.js';
 import { BUCKET } from './labels.js';
 import { CATEGORIES, KINDS, checkKaizen, isPermanentCode, unitLabel } from './kaizen.js';
 import { notifyKaizenSubmitted } from './kaizenNotify.js';
+import Icon from '../../components/Icon';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -36,7 +37,7 @@ function PhotoPick({ label, url, onPick }) {
       {url
         ? <AttachImage url={url} maxHeight={170} title={label} />
         : <div style={{ aspectRatio: '16 / 9', display: 'grid', placeItems: 'center', background: 'var(--bg3)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีรูป (16:9)')}</div>}
-      <button type="button" className="pg-btn" onClick={() => ref.current?.click()}>📷 {tr(url ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>
+      <button type="button" className="pg-btn" onClick={() => ref.current?.click()}><Icon glyph="📷" size="1em" /> {tr(url ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>
       <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const x = await acceptImageFile(p, { allowGif: false }); if (x) onPick(x); }} />
     </div>
@@ -123,7 +124,7 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
   const full = { gridColumn: '1 / -1' };
   return (
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
-    <Modal title={<>💡 {mode === 'add' ? tr('ส่ง Kaizen') : tr('แก้ไข Kaizen')}</>} width={860} busy={busy || !!crop} onClose={onClose}
+    <Modal title={<><Icon glyph="💡" size="1em" /> {mode === 'add' ? tr('ส่ง Kaizen') : tr('แก้ไข Kaizen')}</>} width={860} busy={busy || !!crop} onClose={onClose}
       sub={tr('แบบฟอร์ม Kaizen · พนักงานประจำ 1 เรื่อง/คน/ปี · ส่ง → หัวหน้างานตรวจ → ผจก.ต้นสังกัดประเมิน · ช่อง * ต้องกรอก')}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
@@ -133,7 +134,7 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
       </>}>
         {init.status === 'returned' && init.review_note && (
           <div style={{ fontSize: 13, padding: '8px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--blue)', color: 'var(--text)', marginBottom: 10 }}>
-            ↩️ {tr('ส่งกลับให้แก้')}: {init.review_note}
+            <Icon glyph="↩️" size="1em" /> {tr('ส่งกลับให้แก้')}: {init.review_note}
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>

@@ -46,7 +46,8 @@ import { fetchByIds } from '../utils/fetchByIds';
 import { useWorkDate } from '../utils/useWorkDate';   // 📅 จอแขวนเปิดค้างข้ามวัน — ต้องอัปเดตวันงานเอง (12/11)
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
-import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import TabBar from '../components/TabBar';
+import Icon from '../components/Icon';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 
 const DEPTS = [
@@ -199,7 +200,7 @@ export default function TvBoard({ onOpenMenu = null }) {
           ph-chrome = กรอบจอ TV ซ่อน (แถบบนของกรอบบอกชื่อ/มุมมอง/วันงานแทน · index.css) */}
       <div className="ph-chrome" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 16, fontWeight: 900, fontFamily: 'var(--font-display)', color: 'var(--text)' }}>
-          {cur.icon} Andon Board · {tr(cur.label)}
+          <Icon glyph={cur.icon} size="1em" /> Andon Board · {tr(cur.label)}
         </span>
         <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
           {tr(cur.sub)} {tr('· วันงาน')} {workDate}
@@ -226,7 +227,7 @@ export default function TvBoard({ onOpenMenu = null }) {
           {dept === 'mo' && <>
             <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
             {[{ key: '', icon: '🧾', label: tr("ทุกขั้น") }, ...MO_TV_GROUPS].map(x => (
-              <button key={x.key || 'all'} onClick={() => setParam('mo', x.key)} style={btn((sp.get('mo') || '') === x.key)}>{x.icon} {tr(x.label)}</button>
+              <button key={x.key || 'all'} onClick={() => setParam('mo', x.key)} style={btn((sp.get('mo') || '') === x.key)}><Icon glyph={x.icon} size="1em" /> {tr(x.label)}</button>
             ))}
           </>}
           <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
@@ -234,7 +235,7 @@ export default function TvBoard({ onOpenMenu = null }) {
           {/* จอสโตร์เงียบเป็นค่าเริ่มต้น (เสียงเรียกช่างไม่ใช่งานสโตร์ · 12/10) — เปิดได้ด้วย `?sound=all` */}
           {/* มุมมองสโตร์ส่ง/รับ: ไม่มีเสียงเครื่องหยุด (ไม่ mount <DowntimeSiren>) · เสียงเดียวคือ "ไลน์เรียกของ" ⇒ ปุ่มนี้ไม่มีผล ไม่โชว์ */}
           {dept === 'storeq'
-            ? <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('🔔 ดังเมื่อไลน์เรียกของ (ยังไม่มีใครรับทราบ)')}</span>
+            ? <span style={{ fontSize: 12, color: 'var(--text2)' }}>{<><Icon glyph="🔔" size="1em" /> {tr('ดังเมื่อไลน์เรียกของ (ยังไม่มีใครรับทราบ)')}</>}</span>
             : <button onClick={() => setParam('sound', sp.get('sound') === 'all' ? '' : 'all')} style={btn(sp.get('sound') === 'all')}>
             {sp.get('sound') === 'all' ? tr('ดังทุกเครื่องหยุด') : dept === 'store' ? tr('ไม่มีเสียง') : tr('ดังเฉพาะเรียกช่าง')}
           </button>}

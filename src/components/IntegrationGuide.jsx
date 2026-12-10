@@ -5,6 +5,7 @@
    · ไฟล์นี้แสดงอย่างเดียว ไม่เขียน DB · ไม่ใช่เอกสาร export (ไม่ต้องลง /doc-forms จนกว่าจะมีปุ่มพิมพ์) */
 import { SOURCE_STALE_MIN } from '../utils/integrationKinds';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 16, boxShadow: 'var(--shadow-sm)', minWidth: 0 };
 const code = { fontFamily: 'ui-monospace, monospace', background: 'var(--bg2)', borderRadius: 4, padding: '1px 6px', fontSize: 12.5 };
@@ -18,21 +19,21 @@ const STEPS = [
       'ใส่รหัสต้นทาง (a-z 0-9 - _ ยาว 2–40 ตัว เช่น hdf) · ชื่อที่แสดง · หมายเหตุ (IP · PLC · ฐานข้อมูล)',
       'เลือกชนิดข้อมูลที่ต้นทางนี้ส่ง (ค่าไฟรายนาที · เหตุการณ์ · ยอดรายวัน · ช่วงหยุดเครื่อง · ชิ้นงาน · สถานะสด)',
     ],
-    tip: 'รหัสต้นทางเปลี่ยนภายหลังไม่ได้ — อยู่ในชื่อ topic ของมิเตอร์ (เช่น hdf/MDB-07/kw) · ชื่อที่แสดงกับหมายเหตุแก้ได้ด้วยปุ่ม "✏️ แก้ชื่อ / หมายเหตุ"',
+    tip: 'รหัสต้นทางเปลี่ยนภายหลังไม่ได้ — อยู่ในชื่อ topic ของมิเตอร์ (เช่น hdf/MDB-07/kw) · ชื่อที่แสดงกับหมายเหตุแก้ได้ด้วยปุ่ม "แก้ชื่อ / หมายเหตุ"',
   },
   {
     title: 'เก็บรหัสลับของต้นทาง', who: 'ผู้ดูแลระบบ ESM',
     lines: [
       'หลังกดสร้าง ระบบโชว์รหัสลับ (ขึ้นต้น esm_) ให้เห็นครั้งเดียว — คัดลอกส่งให้คนดูแล Node-RED ทันที',
-      'ระบบเก็บแค่ค่าแฮช ดูรหัสเดิมซ้ำไม่ได้ · ทำหายให้กด "🔑 เปลี่ยนรหัสลับ" ในหน้าต้นทาง',
+      'ระบบเก็บแค่ค่าแฮช ดูรหัสเดิมซ้ำไม่ได้ · ทำหายให้กด "เปลี่ยนรหัสลับ" ในหน้าต้นทาง',
     ],
     tip: 'เปลี่ยนรหัสลับแล้ว รหัสเดิมใช้ไม่ได้ทันที — Node-RED จะส่งไม่เข้าจนกว่าจะตั้งรหัสใหม่ · ห้ามส่งรหัสลงกลุ่มแชท/อีเมลที่คนนอกเห็น',
   },
   {
     title: 'ดาวน์โหลด flow แล้ว import เข้า Node-RED', who: 'คนดูแล Node-RED หน้างาน',
     lines: [
-      'หน้าต้นทาง → "⬇ ดาวน์โหลด flow" (หรือ "📋 คัดลอก flow")',
-      'Node-RED เมนู ☰ → Import → เลือกไฟล์ / วาง → Import',
+      'หน้าต้นทาง → "⬇ ดาวน์โหลด flow" (หรือ "คัดลอก flow")',
+      'Node-RED เมนู → Import → เลือกไฟล์ / วาง → Import',
       'flow ของ ESM เป็นกลุ่มแยก ไม่ทับ flow เดิม · อ่าน MySQL อย่างเดียว (SELECT) ไม่เขียนกลับฐานของหน้างาน',
     ],
     tip: 'import ทับของเดิมได้เมื่อ ESM ปรับ flow (เช่น เพิ่มค่ารายเฟส / แก้ชื่อ Alarm) — ลบกลุ่ม flow ESM เก่าออกก่อน กันส่งซ้ำ',
@@ -57,13 +58,13 @@ const STEPS = [
   {
     title: 'ผูกข้อมูลเข้ากับของในระบบ', who: 'ผู้ดูแลระบบ ESM / ผู้รับผิดชอบพลังงาน · เครื่องจักร',
     groups: [
-      { head: '⚡ ค่าไฟ', lines: [
+      { head: 'ค่าไฟ', lines: [
         'หน้าต้นทาง → กล่อง "topic ที่ระบบได้รับ แต่ยังไม่ได้ผูกกับจุดวัด" → กด "ผูก" แล้วเลือกจุดวัด (ไลน์/โซน) + ค่าที่อ่าน (kW · kWh สะสม · V · A)',
         'ค่ารายเฟส (v1-v3 · a1-a3) ไม่ต้องผูกเอง — เข้าตู้เดียวกันอัตโนมัติเมื่อ topic อื่นของตู้นั้นผูกแล้ว',
         'ค่าเซนเซอร์ (Vibration · Temp ฯลฯ ชนิดที่เพิ่มเอง) ส่งเป็น topic ละค่าได้ — กด "ผูก" แล้วเลือกชนิดในกลุ่ม "เซนเซอร์" ของช่องค่าที่อ่าน + ใส่ชื่อจุดวัด (เติมจากชื่อ topic ให้แล้ว) → เก็บเป็นข้อมูลเซนเซอร์รายนาที ไม่ใช่ค่าไฟ',
         'จะให้ตู้ขึ้น "บอร์ดค่าไฟสด" + ผังจ่ายไฟหลายชั้น ต้องลงทะเบียนตู้และตู้แม่ — ตอนนี้ยังไม่มีหน้าจอ แจ้งผู้ดูแลระบบ ESM',
       ] },
-      { head: '🏭 เครื่องจักร (OEE รายจิ๊ก)', lines: [
+      { head: 'เครื่องจักร (OEE รายจิ๊ก)', lines: [
         'หน้าต้นทาง → แผง "ข้อมูลจากเครื่อง" → ผูกรหัสเครื่องของต้นทาง (tag) กับเครื่องในทะเบียน ESM',
         'ผูกเหตุผลหยุด (หยุดตามแผน · หยุดนอกแผน · Alarm) กับประเภท downtime ของ ESM — Alarm ใช้รหัส AlarmMaster จาก PLC · หยุดนอกแผนใช้ UnplanMaster ที่พนักงานกดจาก HMI',
         'ใบผลิตต้องเลือกเครื่อง/จิ๊กให้ตรง — OEE รายจิ๊กหา CT จากพาร์ทในใบที่อยู่บนจิ๊กนั้น',
@@ -87,7 +88,7 @@ export default function IntegrationGuide() {
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <div style={{ ...card, display: 'grid', gap: 6 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>📘 {tr('คู่มือการเชื่อมต่อ (WI)')}</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="📘" size="1em" /> {tr('คู่มือการเชื่อมต่อ (WI)')}</div>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {tr('หลักการ: ต้นทาง (Node-RED / PLC) ส่ง "ข้อเท็จจริง" อย่างเดียว · สูตร OEE / ค่าไฟ / การตัดสินอยู่ที่ ESM · คน = เหตุผล (ทำไมหยุด / ของเสีย)')}
         </div>
@@ -113,7 +114,7 @@ export default function IntegrationGuide() {
       ))}
 
       <div style={{ ...card, display: 'grid', gap: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>🛠 {tr('ปัญหาที่เจอบ่อย')}</div>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🛠" size="1em" /> {tr('ปัญหาที่เจอบ่อย')}</div>
         {FAQ.map(([q, a]) => (
           <div key={q} style={{ display: 'grid', gap: 2, padding: '8px 10px', background: 'var(--bg2)', borderRadius: 6 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{tr(q)}</div>

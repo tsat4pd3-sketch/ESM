@@ -9,6 +9,7 @@ import { classifyAbc } from '../../utils/pareto';
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
 import { CRITERIA, FISH, STEPS, SURVEY_DAYS, costTotal, daySum, monthsBetween, paretoRows, paybackMonths, targetMet, topicScore } from './qcc.js';
+import Icon from '../../components/Icon';
 
 const inp = { width: '100%', padding: '6px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const area = { ...inp, minHeight: 64, resize: 'vertical' };
@@ -33,7 +34,7 @@ export function PhotoSlot({ label, url, ro, onPick }) {
       <label style={lab}>{tr(label)}</label>
       {url ? <AttachImage url={url} maxHeight={180} title={tr(label)} />
         : <div style={{ aspectRatio: '16 / 9', maxHeight: 180, display: 'grid', placeItems: 'center', background: 'var(--bg3)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)', fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีรูป (16:9)')}</div>}
-      {!ro && <button type="button" className="pg-btn" onClick={onPick}>📷 {tr(url ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>}
+      {!ro && <button type="button" className="pg-btn" onClick={onPick}><Icon glyph="📷" size="1em" /> {tr(url ? 'เปลี่ยนรูป' : 'เพิ่มรูป')}</button>}
     </div>
   );
 }

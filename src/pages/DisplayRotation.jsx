@@ -166,7 +166,7 @@ export default function DisplayRotation() {
     const ok = PAGE_OPTIONS.filter(p => canAccessPage(p.to, targetRole));
     return {
       pageOptions: ok.map(p => ({
-        id: p.to, label: `${p.icon} ${p.label}`, code: p.to, sub: p.group, group: p.group, keywords: p.to,
+        id: p.to, label: `${p.label}`, code: p.to, sub: p.group, group: p.group, keywords: p.to,
         badge: DISPLAY_PAGE_PARAMS[p.to] ? 'มีตัวกรอง' : null, badgeColor: 'var(--accent)',
       })),
       hiddenPages: PAGE_OPTIONS.length - ok.length,
@@ -238,7 +238,7 @@ export default function DisplayRotation() {
     const res = await supabase.from('display_rotations').upsert(payload, { onConflict: 'user_id' }).select('user_id');
     setSaving(false);
     if (!checkWriteRows(res, tr("บันทึกรอบจอ"), { zeroMsg: tr("บันทึกไม่สำเร็จ — ไม่มีสิทธิ์ตั้งจอนี้ (นอกส่วนงานที่ดูแล หรือไม่มีสิทธิ์ “จอวนหน้า”)") })) return;
-    toast.success(online ? tr("บันทึกแล้ว — กด 🔄 รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที") : tr("บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)"));
+    toast.success(online ? tr("บันทึกแล้ว — กด รีโหลดจอ เพื่อให้จอใช้รอบใหม่ทันที") : tr("บันทึกแล้ว — จอจะใช้รอบใหม่ตอนวนครบรอบ (หรือเปิดจอใหม่)"));
     setDirty(false);
     setReloadKey(k => k + 1);
   };
@@ -286,7 +286,7 @@ export default function DisplayRotation() {
         </div>
         {loaded && screens.length === 0 && (
           <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {tr("ยังไม่มีบัญชีจอ (role 📺 จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่")} /add-user
+            {tr("ยังไม่มีบัญชีจอ (role จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่")} /add-user
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' }}>
@@ -552,7 +552,7 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
           border: '1px solid var(--border2)', background: 'var(--bg2-surf)', minWidth: 0 }}>
         <b style={{ width: 22, textAlign: 'center', fontSize: 13 }}>{i + 1}</b>
-        <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>{meta ? `${meta.icon} ${tr(meta.label)}` : (it.path || tr("— ยังไม่เลือกหน้า —"))}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>{meta ? `${tr(meta.label)}` : (it.path || tr("— ยังไม่เลือกหน้า —"))}</span>
         <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {summary.join(' · ')}
         </span>

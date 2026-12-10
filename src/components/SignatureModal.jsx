@@ -7,6 +7,7 @@ import { acceptImageFile } from '../utils/acceptImageFile';
 import { luma, pickPaperCutoff, clipPaperToWhite, inkRatioOk } from '../utils/signatureImage';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * ✍️ วาด/อัปโหลดลายเซ็น — ค่าเริ่มต้น = ลายเซ็นของ "บัญชีที่ login อยู่" (profiles.signature_url)
  * 🆕 03/11 (ประชุม 02/11 C1): ใช้กับ **ลายเซ็นพนักงาน** ได้ด้วย โดยส่ง
@@ -237,7 +238,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
           borderBottom: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{title || tr('✍️ จัดการลายเซ็น')}</div>
+          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{title || <><Icon glyph="✍️" size="1em" /> {tr('จัดการลายเซ็น')}</>}</div>
           <button onClick={onClose} style={{
             background: 'none', border: 'none', cursor: 'pointer',
             color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '2px 6px',
@@ -261,7 +262,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
           {/* Tabs */}
           <div style={{ display: 'flex', gap: 0, marginBottom: 14, borderRadius: 'var(--r-md)', overflow: 'hidden', border: '1px solid var(--border)' }}>
             {[
-              { key: 'draw', label: tr("✏️ วาดลายเซ็น") },
+              { key: 'draw', label: tr("วาดลายเซ็น") },
               { key: 'upload', label: tr("อัปโหลดรูป") },
             ].map(t => (
               <button key={t.key} onClick={() => setTab(t.key)} style={{
@@ -324,7 +325,7 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
               border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
               opacity: saving ? 0.7 : 1, fontSize: 13,
             }}>
-              {saving ? tr('กำลังบันทึก...') : tr('💾 บันทึกลายเซ็น')}
+              {saving ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึกลายเซ็น')}</>}
             </button>
             <button onClick={onClose} style={{
               flex: 1, padding: '10px 0', background: 'var(--bg3-surf)',

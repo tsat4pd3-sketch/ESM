@@ -30,6 +30,7 @@ import { buildPnIndex, pickStockMat } from '../utils/matResolve';
 import { openOnly } from '../utils/shipStatus';
 
 import { tr } from '../utils/i18n';
+import Icon from '../components/Icon';
 /* 🔴 จุดอัพโหลดไฟล์ Monitoring มี **จุดเดียวทั้งระบบ** (08/10 คำสั่ง user) — ตัวเดียวกับที่
    `/planner-sales?tab=monitoring` ใช้ · กดที่ไหนก็ลงครบทุกชั้นในครั้งเดียว ห้ามแยกกลับเป็น 2 ตัว */
 const MonitoringUpload = lazy(() => import('../components/MonitoringUpload'));
@@ -686,7 +687,7 @@ export default function Monitoring() {
      ⇒ ปุ่มนำเข้า/สร้างบอร์ด FG ขึ้นขวาบน · ปุ่มในหน้าซ่อน · เปิดเดี่ยว/ไม่มี Tool Bar = ปุ่มในหน้าเหมือนเดิม */
   const fgSyncTool = { key: 'fg-sync', glyph: '📦', label: 'สร้างบอร์ด FG จากออเดอร์', onClick: () => setShowFgSync(true) };
   const toolsHosted = usePageTools(!canEdit ? [] : groupDef.key === 'store'
-    ? [importTool('store_stock', () => setShowStoreUp(true)), importTool('planner_monitoring', () => setShowImport(true), 'import-plan', '📋'), fgSyncTool]
+    ? [importTool('store_stock', () => setShowStoreUp(true)), importTool('planner_monitoring', () => setShowImport(true), 'import-plan', ''), fgSyncTool]
     : [importTool('planner_monitoring', () => setShowImport(true)), fgSyncTool]);
   const countOf = (kinds) => boards.filter(b => kinds.includes(b.kind)).length;
   const groupTabs = BOARD_GROUPS.map(g => ({ key: g.key, label: tr(g.label) }));
@@ -755,7 +756,7 @@ export default function Monitoring() {
             <NoteLine text={isFg
               ? (bCust
                 ? `${tr("ผูกลูกค้า")} ${bCust} ⇒ ${tr("ยอดยกมา = ของพร้อมส่งในคลัง FG · ลูกค้าสั่งจาก EDI 862/830 (รวมใบค้างส่งไว้คอลัมน์แรก) · ผลิตเข้านับจากใบผลิตทุกไลน์")}${sysNote ? ` · ${sysNote}` : ''}`
-                : tr("⚠️ บอร์ด FG ใบนี้ยังไม่ผูกลูกค้า ⇒ ระบบดึงยอดลูกค้าสั่งให้ไม่ได้ — กด \"📦 สร้างบอร์ด FG จากออเดอร์\" ใหม่อีกครั้ง"))
+                : tr("⚠️ บอร์ด FG ใบนี้ยังไม่ผูกลูกค้า ⇒ ระบบดึงยอดลูกค้าสั่งให้ไม่ได้ — กด \"สร้างบอร์ด FG จากออเดอร์\" ใหม่อีกครั้ง"))
               : isGreat
                 ? `${tr("ส่งเกรท (รายสัปดาห์) ⇒ ระบบเติมของเข้าให้ · ส่งลูกค้ากรอกเอง")}${sysNote ? ` · ${sysNote}` : ''}${lockNote}`
               : board?.line_name
@@ -780,7 +781,7 @@ export default function Monitoring() {
         <div data-subtab="1" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
           {[
             { k: 'rundown', t: 'ของจะขาดวันไหน', s: 'อัตโนมัติล้วน · เรียงตัวที่จะขาดก่อน · ครอบ FG ทุกตัวที่มีออเดอร์' },
-            { k: 'board', t: '✏️ บอร์ดแก้มือ (ต่อลูกค้า)', s: 'พิมพ์ทับยอดได้ · เห็นผลิตเข้า/ขั้นต่ำในตารางเดียว' },
+            { k: 'board', t: 'บอร์ดแก้มือ (ต่อลูกค้า)', s: 'พิมพ์ทับยอดได้ · เห็นผลิตเข้า/ขั้นต่ำในตารางเดียว' },
           ].map(v => (
             <button key={v.k} type="button" onClick={() => setFgView(v.k)}
               aria-current={fgView === v.k ? 'true' : undefined}
@@ -806,7 +807,7 @@ export default function Monitoring() {
         <div style={{ ...card, fontSize: FS + 1, lineHeight: 1.9 }}>
           {tr("ยังไม่มีบอร์ดในหมวดนี้")} ({subDef.kinds.map(k => tr(BOARD_TABS.find(t => t.key === k)?.sheets)).filter(Boolean).join(' · ')})
           {canEdit
-            ? <> {tr('— กด')} <b>📥 {tr(importLabel('planner_monitoring'))}</b> {tr('แล้วเลือกไฟล์')} <code>1.Monitoring-&lt;เดือน&gt;.xlsx</code> {tr('ระบบจะสร้างบอร์ดให้ตามชีทในไฟล์')}</>
+            ? <> {tr('— กด')} <b><Icon glyph="📥" size="1em" /> {tr(importLabel('planner_monitoring'))}</b> {tr('แล้วเลือกไฟล์')} <code>1.Monitoring-&lt;เดือน&gt;.xlsx</code> {tr('ระบบจะสร้างบอร์ดให้ตามชีทในไฟล์')}</>
             : tr(" — ต้องมีสิทธิ์จัดการบอร์ดจึงจะนำเข้าได้")}
         </div>
       ) : loading && !parts.length ? (

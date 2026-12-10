@@ -36,8 +36,8 @@ export async function loadFamilyQtyTotals() {
       (ด่าน `status-palette-single-source`) · อ่านไม่ได้ = `warn` (เหลือง = มีอะไรไม่ปกติ)
       ยังไม่เคยผลิต = `none` (เทา = ไม่มีค่าให้ตัดสิน · **ห้ามเขียว**) */
 export function familyQtyChip(totals, familyId, fail = false) {
-  if (fail) return { text: tr('📦 อ่านยอดสะสมไม่ได้'), tone: 'warn' };
+  if (fail) return { text: tr('อ่านยอดสะสมไม่ได้'), tone: 'warn' };
   const n = totals?.[familyId];
-  if (!(Number(n) > 0)) return { text: tr('📦 ยังไม่เคยผลิต'), tone: 'none' };
-  return { text: `📦 ${tr('ยอดสะสม')} ${Number(n).toLocaleString()} ${tr('ชิ้น')}`, tone: 'good' };
+  if (!(Number(n) > 0)) return { text: tr('ยังไม่เคยผลิต'), tone: 'none' };
+  return { text: `${tr('ยอดสะสม')} ${Number(n).toLocaleString()} ${tr('ชิ้น')}`, tone: 'good' };
 }

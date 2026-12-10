@@ -27,6 +27,7 @@ import Page from '../components/Page';
 import { DeleteButton } from '../components/IconButton';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 function getWeekDates(refDate) {
   const d = new Date(refDate);
   const day = d.getDay();
@@ -499,7 +500,7 @@ export default function ShiftOrganize() {
            คนเลยเข้าใจว่าระบบพัง/ทำไม่เสร็จ = ความล้มเหลวแบบเงียบ) */}
       {!canEdit && canEditDept && (
         <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 14, fontSize: 12.5, lineHeight: 1.65 }}>
-          🏢 <b>{tr('บัญชีนี้แก้ได้เฉพาะตาราง “หน่วยงานสนับสนุน”')}</b>{myUnit ? <> {tr('— เฉพาะหน่วยงาน')} <b>{mySection}</b></> : ''} ({tr("ตารางล่าง) — ตารางกะไลน์ผลิตด้านบนดูได้อย่างเดียว")}
+          <Icon glyph="🏢" size="1em" /> <b>{tr('บัญชีนี้แก้ได้เฉพาะตาราง “หน่วยงานสนับสนุน”')}</b>{myUnit ? <> {tr('— เฉพาะหน่วยงาน')} <b>{mySection}</b></> : ''} ({tr("ตารางล่าง) — ตารางกะไลน์ผลิตด้านบนดูได้อย่างเดียว")}
           <div style={{ color: 'var(--text2)', marginTop: 3 }}>
             {!myUnit && <>{tr("ยังไม่ได้ตั้ง “หน่วยงาน” ให้บัญชีนี้ → แก้ได้ทุกหน่วยงานที่เห็น · ถ้าต้องการจำกัดเฉพาะหน่วยงานตัวเอง ให้ admin ตั้งช่องส่วนงานที่")} <b>/add-user</b><br /></>}
             {tr("ถ้าต้องแก้กะไลน์ผลิต/override รายคน/ยุบกะด้วย ให้ admin เปิดสิทธิ์")}{' '}
@@ -668,7 +669,7 @@ export default function ShiftOrganize() {
 
       {canEdit && (
         <InfoMore size={11} style={{ marginBottom: 24, padding: '0 4px' }} id="so_help"
-          lead={<>{tr('กด ⇄ สลับ แล้วกด 💾 บันทึก — มีผลทุกวันในสัปดาห์ (จันทร์–อาทิตย์)')}</>}>
+          lead={<>{tr('กด ⇄ สลับ แล้วกด บันทึก — มีผลทุกวันในสัปดาห์ (จันทร์–อาทิตย์)')}</>}>
           <b>{tr('ตั้งกะที่ไลน์แม่แล้วไลน์ลูกวิ่งตามอัตโนมัติ')}</b> (↳ {tr("ตามไลน์แม่")})
           <br />{tr("สลับกะที่ไลน์ลูกเอง = ✎ แก้เอง (ไม่ตามแม่แล้ว) · กด \"↳ ตามแม่\" เพื่อกลับไปตามไลน์แม่")}
         </InfoMore>
@@ -684,7 +685,7 @@ export default function ShiftOrganize() {
             {tr("พนักงานที่ไม่ได้ผูกกับไลน์ผลิต (ช่างซ่อมบำรุง · QA · คลัง) หมุน A/B พร้อมกันทั้งแผนก")}
             {deptNoLineTotal > 0 && <> {tr('· ตอนนี้มี')} <b style={{ color: 'var(--amber)' }}>{deptNoLineTotal} {tr('คน')}</b> {tr('ที่ยังไม่มีกะเพราะไม่ได้ผูกไลน์')}</>}
             {' '}{tr('· คนที่ไม่หมุนกะให้ตั้งเป็น')} <b>Team C</b> ({tr("เข้ากะเช้าตลอด")})
-            {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>{tr('บัญชีนี้แก้ได้เฉพาะ 🏠')} {mySection}</b> {tr('หน่วยงานอื่นดูได้อย่างเดียว')}</>}
+            {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>{tr('บัญชีนี้แก้ได้เฉพาะ')} {mySection}</b> {tr('หน่วยงานอื่นดูได้อย่างเดียว')}</>}
           </div>
           <div className="card table-sticky" style={{ marginBottom: 24, overflowX: 'auto' }}>
             <table>
@@ -829,7 +830,7 @@ export default function ShiftOrganize() {
                     background: o.shift === 'day' ? 'var(--amber-dim)' : 'var(--blue-dim)',
                     color: o.shift === 'day' ? 'var(--amber)' : 'var(--blue)',
                   }}>
-                    {o.shift === 'day' ? tr("☀️ เช้า") : tr("🌙 ดึก")}
+                    {o.shift === 'day' ? <><Icon glyph="☀️" size="1em" /> {tr("เช้า")}</> : <><Icon glyph="🌙" size="1em" /> {tr("ดึก")}</>}
                   </span>
                 </td>
                 <td style={{ fontSize: 12, color: 'var(--muted)' }}>{o.reason || '—'}</td>
@@ -847,7 +848,7 @@ export default function ShiftOrganize() {
       {/* Shift Merge Events */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 28 }}>
         <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text2)' }}>
-          {tr('⚡ เหตุการณ์ยุบกะ (Shift Merge)')}
+          {<><Icon glyph="⚡" size="1em" /> {tr('เหตุการณ์ยุบกะ (Shift Merge)')}</>}
         </h3>
         {canEdit && (
           <button type="button" className="pg-btn sm danger"
@@ -899,7 +900,7 @@ export default function ShiftOrganize() {
                       background: evt.target_shift === 'day' ? 'var(--amber-dim)' : 'var(--blue-dim)',
                       color: evt.target_shift === 'day' ? 'var(--amber)' : 'var(--blue)',
                     }}>
-                      {evt.target_shift === 'day' ? tr("☀️ กะเช้า") : tr("🌙 กะดึก")}
+                      {evt.target_shift === 'day' ? <><Icon glyph="☀️" size="1em" /> {tr("กะเช้า")}</> : <><Icon glyph="🌙" size="1em" /> {tr("กะดึก")}</>}
                     </span>
                   </td>
                   <td style={{ fontSize: 12, color: 'var(--muted)' }}>{evt.reason || '—'}</td>
@@ -920,7 +921,7 @@ export default function ShiftOrganize() {
 
       {/* Merge Event Modal */}
       {showMergeModal && (
-        <Modal title={tr('⚡ สร้างเหตุการณ์ยุบกะ')} width={480} onClose={() => setShowMergeModal(false)}
+        <Modal title={tr('สร้างเหตุการณ์ยุบกะ')} width={480} onClose={() => setShowMergeModal(false)}
           footer={<>
                 <button type="button" className="pg-btn sm primary"
                   onClick={handleAddMergeEvent}
@@ -980,7 +981,7 @@ export default function ShiftOrganize() {
               <div>
                 <label style={labelSt}>{tr('เปลี่ยนทุกคนใน scope นี้เป็น')}</label>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  {[['day', tr("☀️ กะเช้า")], ['night', tr("🌙 กะดึก")]].map(([val, label]) => (
+                  {[['day', tr("กะเช้า")], ['night', tr("กะดึก")]].map(([val, label]) => (
                     <button key={val} onClick={() => setMrgShift(val)}
                       style={{
                         flex: 1, padding: '10px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',

@@ -18,6 +18,7 @@ import { tr } from '../utils/i18n';
 import MatLabel from './MatLabel';
 import InfoMore from './InfoMore';
 import { toneVar, toneDim, toneLine } from '../utils/statusTone';
+import Icon from './Icon';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -40,7 +41,7 @@ export default function MinDemandPanel({
       borderRadius: 'var(--r-md)', padding: '10px 12px', display: 'grid', gap: 8,
     }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 12.5, color: toneVar('warn') }}>🔔 {tr(title)}</b>
+        <b style={{ fontSize: 12.5, color: toneVar('warn') }}><Icon glyph="🔔" size="1em" /> {tr(title)}</b>
         <span style={{ fontSize: 11.5, color: 'var(--text2)' }}>
           {loading ? tr('กำลังโหลด…') : `${at.length} ${tr('พาร์ท')}`}
           {!loading && summary?.lines ? ` · ${summary.lines} ${tr('ไลน์')}` : ''}
@@ -108,7 +109,7 @@ export default function MinDemandPanel({
           {/* 🔴 ตัวเลข "กี่พาร์ท" ห้ามพับ (กฎความซื่อสัตย์) · คำอธิบาย/วิธีแก้ยาวเกิน 1 บรรทัด → InfoMore (UI §6.10)
               เดิมเป็นข้อความ 123 ตัวอักษรวางนิ่ง — `audit/textsweep.mjs` จับได้ 23/11 */}
           <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>
-            🔎 <b>{wrong.length}</b> {tr('พาร์ท — ทะเบียนตั้ง min ผิดที่')}
+            <Icon glyph="🔎" size="1em" /> <b>{wrong.length}</b> {tr('พาร์ท — ทะเบียนตั้ง min ผิดที่')}
             <InfoMore id="min-wrongplace" label={tr('แก้ยังไง')}>
               {tr('บัญชีที่ไลน์ในทะเบียนนิ่ง แต่ของขยับจริงที่อื่น — ย้ายทะเบียนที่')}{' '}
               <code style={{ fontSize: 11 }}>/line-stock</code> {tr('แล้วสัญญาณจะเดินเอง')}

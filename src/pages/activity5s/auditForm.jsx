@@ -26,6 +26,7 @@ import { stamp } from './sections';
 import { auditPrefix, auditWindow, dueByNextPlan, issueState, nextAuditNo, planEnd, planRangeText, planStart, scoreSummary } from './dash.js';
 import { ISSUE_COLS, IssueModal, StateChip, useIssueRights } from './issues5s';
 import { getWorkDate } from '../../utils/workDate';
+import Icon from '../../components/Icon';
 
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
@@ -304,7 +305,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
         </div>
         {area && (
           <div style={{ fontSize: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', flexShrink: 0, color: !checkWin || win.ok ? 'var(--text2)' : 'var(--red)' }}>
-            <span>📅 {!checkWin ? tr('ใบเดิม — ไม่ได้เปลี่ยนวันที่ (ไม่ตรวจช่วงแผนซ้ำ)')
+            <span><Icon glyph="📅" size="1em" /> {!checkWin ? tr('ใบเดิม — ไม่ได้เปลี่ยนวันที่ (ไม่ตรวจช่วงแผนซ้ำ)')
               : win.ok ? (type === 'COMMITTEE'
                 ? `${tr('ตรงแผนรอบ')} ${win.plan?.round ?? '-'} · ${planRangeText(win.plan)} · ${tr('ทีม')} ${win.plan?.team || '-'}`
                 : win.plan ? `${tr('ก่อนรอบ')} ${win.plan.round ?? ''} ${tr('เริ่ม')} ${planRangeText(win.plan).split('–')[0]} ✓` : tr('ไม่มีรอบตรวจถัดไปในแผน'))
@@ -397,7 +398,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
                             </div>
                           )}
                           <button type="button" className="pg-btn" style={{ marginTop: 6, width: '100%' }} onClick={() => choosePhoto(i.act_checklist)} disabled={busy}>
-                            📷 {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปปัญหา')}
+                            <Icon glyph="📷" size="1em" /> {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปปัญหา')}
                           </button>
                         </div>
                         <label style={{ flex: 1, minWidth: 200 }}>

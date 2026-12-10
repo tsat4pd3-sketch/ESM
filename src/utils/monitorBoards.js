@@ -13,21 +13,21 @@ import { addDays } from './planHorizon.js';
 
 /** แท็บของหน้า /monitoring — เรียงตามลำดับที่ทีมวางแผนใช้งานจริง (ไลน์ปั๊มเป็นงานประจำวัน) */
 export const BOARD_TABS = [
-  { key: 'line',   label: '🏭 ไลน์ปั๊ม',        sheets: '110T · 300T · 250T · 800T · 600T' },
-  { key: 'rack',   label: '📦 FG รายแร็ค',      sheets: 'TSPK · TSESA+LA' },
-  { key: 'great',  label: '📅 ความต้องการรายสัปดาห์', sheets: 'Argen' },
-  { key: 'raw',    label: '🧱 เหล็ก coil (กก.)',  sheets: 'mat (R402)' },   // 18/11 อยู่ในแท็บย่อย Raw Mat (BOARD_GROUPS)
-  { key: 'vendor', label: '🔗 งานส่งชุบ',        sheets: 'RA · 824-825' },
+  { key: 'line',   label: 'ไลน์ปั๊ม',        sheets: '110T · 300T · 250T · 800T · 600T' },
+  { key: 'rack',   label: 'FG รายแร็ค',      sheets: 'TSPK · TSESA+LA' },
+  { key: 'great',  label: 'ความต้องการรายสัปดาห์', sheets: 'Argen' },
+  { key: 'raw',    label: 'เหล็ก coil (กก.)',  sheets: 'mat (R402)' },   // 18/11 อยู่ในแท็บย่อย Raw Mat (BOARD_GROUPS)
+  { key: 'vendor', label: 'งานส่งชุบ',        sheets: 'RA · 824-825' },
   /* 📦 FG ทุกตัวที่ลูกค้าสั่งจริง — ไม่ได้มาจากไฟล์ Excel แต่มาจาก EDI 862/830 ที่นำเข้าทุกวัน
      (คำขอ user 06/10: "อยากให้มอนิเตอร์ได้ทุก product FG ด้วย ที่อัพจาก 862 830")
      🔴 บอร์ดชนิดนี้ผูก **ลูกค้า** (`monitor_boards.customer`) ไม่ใช่ไลน์ */
-  { key: 'fg',     label: '📦 FG ทุกตัว (862/830)', sheets: 'สร้างจากออเดอร์ลูกค้า ไม่ใช่จากไฟล์ Excel' },  /* 🏬 บอร์ดสโตร์ (16/11 · แบบที่สโตร์ส่งมา + ไฟล์ Stock_Store.xlsm) — 1 แท็บ = ชนิดสโตร์ · 1 บอร์ด = 1 รหัสพื้นที่ (SLoc)
+  { key: 'fg',     label: 'FG ทุกตัว (862/830)', sheets: 'สร้างจากออเดอร์ลูกค้า ไม่ใช่จากไฟล์ Excel' },  /* 🏬 บอร์ดสโตร์ (16/11 · แบบที่สโตร์ส่งมา + ไฟล์ Stock_Store.xlsm) — 1 แท็บ = ชนิดสโตร์ · 1 บอร์ด = 1 รหัสพื้นที่ (SLoc)
      แถว รับ/จ่าย/คงเหลือ/SAP/Diff · รับ/จ่าย/คงเหลือมาจาก ledger ที่ `STORE` · MIN/MAX จาก `kanban_standards` (ที่เดียวกับหน้า Stock) */
-  { key: 'st_raw',      label: '🧱 Raw Mat',        sheets: 'R401 · R402', store: true },
-  { key: 'st_semi',     label: '🔧 Semi Part',      sheets: 'S401 · S406', store: true },
-  { key: 'st_purchase', label: '🏪 Purchase Part',  sheets: 'S402 · S407', store: true },
-  { key: 'st_before',   label: '🧪 Before Coating', sheets: 'S403',        store: true },
-  { key: 'st_after',    label: '✨ After Coating',  sheets: 'S405',        store: true },
+  { key: 'st_raw',      label: 'Raw Mat',        sheets: 'R401 · R402', store: true },
+  { key: 'st_semi',     label: 'Semi Part',      sheets: 'S401 · S406', store: true },
+  { key: 'st_purchase', label: 'Purchase Part',  sheets: 'S402 · S407', store: true },
+  { key: 'st_before',   label: 'Before Coating', sheets: 'S403',        store: true },
+  { key: 'st_after',    label: 'After Coating',  sheets: 'S405',        store: true },
   { key: 'st_blank',    label: '⬜ Blank',          sheets: 'S408',        store: true },
 ];
 /* 🗂️ 18/11 (คำสั่ง user "tab มันมั่ว · แตกเยอะ · ควร group เป็น tab หลัก") — จัด 12 ชนิดเหลือ 3 กลุ่ม
@@ -36,18 +36,18 @@ export const BOARD_TABS = [
    · งานชุบ = ก่อนชุบ (S403) → ที่ร้านชุบ (RA · 824-825) → หลังชุบ (S405) เรียงตามสายงาน — user: "เอาเลย"
    🔴 ชนิดบอร์ดใหม่ต้องอยู่ในแท็บย่อยใดแท็บย่อยหนึ่งเสมอ (มีเทสล็อก) ไม่งั้นบอร์ดหายจากจอ */
 export const BOARD_GROUPS = [
-  { key: 'plan',  label: '🏭 แผนผลิต', subs: [
+  { key: 'plan',  label: 'แผนผลิต', subs: [
     { key: 'line',  kinds: ['line'] },
     { key: 'great', kinds: ['great'] },
   ] },
-  { key: 'store', label: '🏬 สโตร์', subs: [
-    { key: 'st_raw',      label: '🧱 Raw Mat',   kinds: ['st_raw', 'raw'] },
+  { key: 'store', label: 'สโตร์', subs: [
+    { key: 'st_raw',      label: 'Raw Mat',   kinds: ['st_raw', 'raw'] },
     { key: 'st_semi',     kinds: ['st_semi'] },
     { key: 'st_purchase', kinds: ['st_purchase'] },
-    { key: 'plating',     label: '🧪 งานชุบ',    kinds: ['st_before', 'vendor', 'st_after'] },
+    { key: 'plating',     label: 'งานชุบ',    kinds: ['st_before', 'vendor', 'st_after'] },
     { key: 'st_blank',    kinds: ['st_blank'] },
   ] },
-  { key: 'wh',    label: '🚚 คลังสินค้า FG', subs: [
+  { key: 'wh',    label: 'คลังสินค้า FG', subs: [
     { key: 'rack', kinds: ['rack'] },
     { key: 'fg',   kinds: ['fg'] },
   ] },
