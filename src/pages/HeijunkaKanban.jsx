@@ -7,6 +7,7 @@ import { canWriteUnit, writeBlockText } from '../utils/writeScope';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabaseDR, supabase } from '../supabaseClient';
+import { useLiveBoard } from '../utils/useLiveBoard';   // 📡 10/12 บอร์ดสโตร์ต้องสด — เดิมไม่มี realtime/poll เลย เลขค้างจนกว่าจะเปิดหน้าใหม่
 import { loadLinesRes } from '../utils/useProductionLines';
 import { loadStorageLocations } from '../utils/useStorageLocations';
 import { loadDeliveryPoints } from '../utils/useDeliveryPoints';
@@ -551,30 +552,33 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const stdSig = useMemo(
     () => stdRows.filter(r => r?.min_qty != null).map(r => r.mat_no).sort().join('|'),
     [stdRows]);
-  useEffect(() => {
+  /* 📡 10/12 (user: "ยอดตัวเลขไม่เปลี่ยนเวลาเกิด transaction ทั้ง + และ −") — เดิมโหลดครั้งเดียวต่อชุด MAT
+     ⇒ ปิดล็อต/จ่ายของแล้ว "คงเหลือ" ของแผง ⓪ ค้างจนกว่าจะเปิดหน้าใหม่ · ตอนนี้ผูก realtime กับ
+     `line_stock_transactions` (คิวรีเล็ก: เฉพาะ MAT ที่ตั้ง min · ไม่ใช่ loadPull ทั้งก้อน — งบ egress)
+     · ผลรอบเก่าทับรอบใหม่กันด้วย request id (กฎเหล็กเขียน DB ข้อ 4) */
+  const dueReq = useRef(0);
+  const loadDueRef = useCallback(async () => {
+    const my = ++dueReq.current;
     const mats = stdSig ? stdSig.split('|') : [];
-    if (!mats.length) { setDueRef({ products: [], rules: [], stockIdx: new Map() }); return undefined; }
-    let alive = true;
-    (async () => {
-      const [products, rr, st] = await Promise.all([
-        loadProductsMaster().catch(() => null),
-        supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, is_active, mode').eq('is_active', true),
-        /* ยอดคงเหลือของ MAT ที่เฝ้าอยู่ — ทุกคลัง (STORE / FG WAREHOUSE / ไลน์) แล้วค่อยให้
-           `refStockOf` เลือกว่าอ่านคลังไหน · แบ่งก้อนเสมอ (`.in()` ยาว = URL เกินเพดาน · ข้อ 5) */
-        fetchByIds(mats, (part) => supabaseDR.from('line_stock_summary')
-          .select('line_name, mat_no, qty_on_hand').in('mat_no', part), { orderBy: 'mat_no' }),
-      ]);
-      if (!alive) return;
-      if (!products || rr.error || st.error || st.truncated) {
-        setDueRef({ failed: products ? (rr.error?.message || st.error?.message || tr('ยอดคงเหลือโหลดได้ไม่ครบ')) : tr('อ่านทะเบียนสินค้าไม่ได้') });
-        return;
-      }
-      const idx = new Map();
-      for (const r of st.rows || []) idx.set(`${r.line_name}|${r.mat_no}`, Number(r.qty_on_hand) || 0);
-      setDueRef({ products, rules: rr.data || [], stockIdx: idx });
-    })();
-    return () => { alive = false; };
+    if (!mats.length) { setDueRef({ products: [], rules: [], stockIdx: new Map() }); return; }
+    const [products, rr, st] = await Promise.all([
+      loadProductsMaster().catch(() => null),
+      supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, is_active, mode').eq('is_active', true),
+      /* ยอดคงเหลือของ MAT ที่เฝ้าอยู่ — ทุกคลัง (STORE / FG WAREHOUSE / ไลน์) แล้วค่อยให้
+         `refStockOf` เลือกว่าอ่านคลังไหน · แบ่งก้อนเสมอ (`.in()` ยาว = URL เกินเพดาน · ข้อ 5) */
+      fetchByIds(mats, (part) => supabaseDR.from('line_stock_summary')
+        .select('line_name, mat_no, qty_on_hand').in('mat_no', part), { orderBy: 'mat_no' }),
+    ]);
+    if (my !== dueReq.current) return;
+    if (!products || rr.error || st.error || st.truncated) {
+      setDueRef({ failed: products ? (rr.error?.message || st.error?.message || tr('ยอดคงเหลือโหลดได้ไม่ครบ')) : tr('อ่านทะเบียนสินค้าไม่ได้') });
+      return;
+    }
+    const idx = new Map();
+    for (const r of st.rows || []) idx.set(`${r.line_name}|${r.mat_no}`, Number(r.qty_on_hand) || 0);
+    setDueRef({ products, rules: rr.data || [], stockIdx: idx });
   }, [stdSig]);
+  useLiveBoard(loadDueRef, { tables: ['line_stock_transactions'], topic: 'heijunka-release-due' });
 
   /* พาร์ทที่ "ของเข้าคลังทางปิดล็อตทางเดียว" — null = อ่านกฎไม่ได้ ⇒ การ์ดต้องเขียนว่ายังตอบไม่ได้ */
   const lotMats = useMemo(() => (inflowRules ? lotMatsOf(inflowRules) : null), [inflowRules]);
@@ -1266,7 +1270,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   }, [transport]);
 
   useEffect(() => { loadDeliveries(); }, [loadDeliveries]);
-  useEffect(() => { loadPull(); }, [loadPull]);
+  /* 📡 10/12 — คิวใบล็อต/ใบเบิกวัตถุดิบ/แร็ค (DR) + ใบเบิก-ส่งเข้าไลน์ (Main) ที่เครื่องอื่นแตะ = บอร์ดนี้โหลดใหม่เอง
+     (เพดาน LIVE.BOARD · poll กันเหนียวข้ามรอบเมื่อไม่มี event · เดิม = โหลดตอนเปิด + หลังกดปุ่มของตัวเองเท่านั้น)
+     ⚠️ ตั้งใจ**ไม่**ผูก child_demand_accumulator / packaging_withdrawal_requests / purchase_requests
+        (ไม่อยู่ใน publication · ตัวสะสมขยับทุกครั้งที่ปิดใบผลิต = loadPull 11 คิวรีซ้ำทั้งวัน) — 3 คิวนี้ยังพึ่งปุ่ม/รีเฟรช/poll */
+  useLiveBoard(loadPull, { tables: ['child_lot_requests', 'raw_withdrawal_requests', 'rack_requests'], mainTables: ['wip_replenish_requests'], topic: 'heijunka-pull' });
 
   const confirmRound = async (r, parts) => {
     if (!opsGuard()) return;   // 🔴 /heijunka = monitor · เขียนได้เฉพาะโหมด ops (/line-stock)

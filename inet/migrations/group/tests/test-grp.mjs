@@ -54,6 +54,12 @@ alter table storage.objects enable row level security;
 create policy objects_all on storage.objects for all to authenticated using (true) with check (true);
 grant all on storage.objects to authenticated, service_role;
 insert into storage.objects (bucket_id, name) values ('pm-images', 'old/legacy.jpg');
+create table public.notification_settings (id int primary key, bot_token text, vapid_public_key text);
+insert into public.notification_settings values (1, '123:REAL', 'pub');
+create table public.telegram_channels (id serial primary key, chat_id text, is_active boolean not null default true);
+insert into public.telegram_channels (chat_id, is_active) values ('-1001', true), ('-1002', false);
+create function public.set_bot_token(p_token text) returns void language sql security definer as 'update public.notification_settings set bot_token = p_token';
+grant execute on function public.set_bot_token(text) to anon, authenticated;
 insert into public.org_nodes values
  ('a0000000-0000-4000-8000-000000000001','company_group','TSG',null,true),
  ('a0000000-0000-4000-8000-000000002000','spg','AMF','a0000000-0000-4000-8000-000000000001',true),
@@ -120,7 +126,7 @@ create trigger t_audit after insert on public.four_m_logs for each row execute f
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -328,6 +334,14 @@ ok(!/service_header_plant/.test((await q(`select prosrc from pg_proc where prona
 await db.exec(load('20261210d_grp_service_plant_both.sql', 'thai_summit_esm'));
 ok(await svcIns({ role: 'service_role' }, P5, 'svc-again') === P5, 'รัน 10d ซ้ำหลัง rollback ได้');
 await db.exec(load('20261210_grp_service_plant.rollback_both.sql', 'thai_summit_esm'));
+
+// ── 10f: บน INET ไม่ใช้ Telegram ──
+ok((await q(`select bot_token, vapid_public_key from public.notification_settings`))[0].bot_token === null
+  && (await q(`select vapid_public_key from public.notification_settings`))[0].vapid_public_key === 'pub', '10f: ล้าง bot token · ช่องอื่นไม่แตะ');
+ok((await q(`select count(*) n from public.telegram_channels where is_active`))[0].n == 0
+  && (await q(`select count(*) n from public.telegram_channels`))[0].n == 2, '10f: ปิดห้อง Telegram ทุกห้อง (แถวยังอยู่)');
+ok((await q(`select has_function_privilege('authenticated', 'public.set_bot_token(text)', 'execute') x`))[0].x === false, '10f: ผู้ใช้ใส่ token กลับไม่ได้ (set_bot_token ถอดสิทธิ์)');
+ok(await db.exec(load('20261210f_grp_no_telegram_main.sql', 'thai_summit_2')).then(() => false, () => true), '10f: รันกับฐาน DR = ถูกปฏิเสธ');
 
 // ── 10e: ไฟล์ storage แยกโรงงาน ──
 ok((await as('B', () => err(`insert into storage.objects (bucket_id, name) values ('pm-images', 'p5/b.jpg') returning *`))) === null, '10e: คน P5 อัปโหลดได้ (insert … returning แบบ storage-api)');

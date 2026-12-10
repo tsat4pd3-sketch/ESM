@@ -9,10 +9,11 @@
  * 🔴 ความซื่อสัตย์ของใบ: ไม่มี Takt = เขียนว่าไม่มี (ไม่วาดเส้น) · ทะเบียนยังไม่ตั้งเลขฟอร์ม = บอกท้ายใบ
  */
 import { getDocForm, fullCode, withDocFoot, sigAt, pageCss } from '../utils/docForms';
-import { standardWork, swPages } from './leanTools';
+import { analyze, standardWork, swPages } from './leanTools';
 import tsLogoUrl from '../assets/TS logo.png';
 
 export const LEAN_SW_DOC_KEY = 'lean_standard_work';
+export const ALL_PROCS = '__all__';   // ค่า procName ของโหมดพิมพ์ทุก process
 const FALLBACK = { title: 'STANDARDIZED WORK SHEET · ใบงานมาตรฐาน', sig_blocks: ['Prepared', 'Checked', 'Approved'] };
 const SIGN_KEYS = ['prepared', 'checked', 'approved'];   // ช่องที่ i ↔ data.sign (ลำดับเดียวกับ fallback)
 
@@ -78,30 +79,41 @@ function axisSvg({ W, gmax, tick, tt }) {
   return `<svg width="${W}" height="28" viewBox="0 0 ${W} 28" style="display:block">${ticks.join('')}${ttMark}</svg>`;
 }
 
+/** ชื่อ process ทั้งหมดของงานศึกษา ตามลำดับไลน์ (ตัวเดียวกับ dropdown บนจอ) — ใช้กับโหมดพิมพ์ทุก process */
+export function swProcNames(data) {
+  return analyze(data).procs.map(p => p.name);
+}
+
 /**
  * @param {object} p
  * @param {object} p.data      `lean_studies.data` (หลัง normalize)
- * @param {string} p.procName  process ที่จะพิมพ์ (ตัวที่เลือกบนจอ)
+ * @param {string} p.procName  process ที่จะพิมพ์ (ตัวที่เลือกบนจอ) · `ALL_PROCS` = ทุก process ต่อกัน (โหมด ALL ของ Excel)
  * @param {string} [p.title]   ชื่องานศึกษา
  * @returns {Promise<boolean>} false = ป็อปอัปถูกบล็อก / ไม่มีข้อมูล
  */
 export async function printStandardWork({ data, procName, title = '' }) {
-  const sw = standardWork(data, procName);
-  if (!sw.proc || !sw.items.length) return false;
+  /* โหมด ALL: ทุก process ต่อกันตามลำดับไลน์ · process ละหน้าใหม่ · เลขหน้านับต่อเนื่องทั้งชุด (PAGE x / ทั้งชุด)
+     · สเกลแกนเวลา/Cycle/สรุปท้าย = ของแต่ละ process (หน้าของ process เดียวกันกับโหมดพิมพ์ทีละตัว) */
+  const names = procName === ALL_PROCS ? swProcNames(data) : [procName];
+  const blocks = names.map(n => standardWork(data, n)).filter(sw => sw.proc && sw.items.length);
+  if (!blocks.length) return false;
+  const sw0 = blocks[0];
   const df = await getDocForm(LEAN_SW_DOC_KEY, FALLBACK);
   const logo = await urlToDataUrl(df.logo_url || tsLogoUrl);
   const code = fullCode(df);
   const job = data?.job || {}, sign = data?.sign || {};
-  const pages = swPages(sw.items, 10);
-  const { gmax, tick } = swScale(sw.tt, sw.cycle);
+  const pages = blocks.flatMap(sw => {
+    const ps = swPages(sw.items, 10);
+    return ps.map((rows, i) => ({ sw, rows, last: i === ps.length - 1 }));
+  });
   const W = 520, H = 22;
-  const over = sw.tt && sw.cycle > sw.tt;
-  const cycleTxt = `${n1(sw.cycle)} s`;
   const sigs = [0, 1, 2].map(i => ({ ...sigAt(df, i), val: sign[SIGN_KEYS[i]] || '' }));
   const cell = (k, v) => `<td class="k">${k}</td><td class="v">${esc(v || '—')}</td>`;
 
-  const pageHtml = (rows, pi) => {
-    const last = pi === pages.length - 1;
+  const pageHtml = ({ sw, rows, last }, pi) => {
+    const { gmax, tick } = swScale(sw.tt, sw.cycle);
+    const over = sw.tt && sw.cycle > sw.tt;
+    const cycleTxt = `${n1(sw.cycle)} s`;
     const tot = { man: 0, auto: 0, walk: 0, move: 0 };
     for (const it of rows) tot[it.kind] += it.sec;
     return `<section class="pg">
@@ -142,7 +154,7 @@ export async function printStandardWork({ data, procName, title = '' }) {
   };
 
   const html = `<!doctype html><html lang="th"><head><meta charset="utf-8">
-<title>Standard Work ${esc(sw.proc.name)}</title>
+<title>Standard Work ${esc(blocks.length > 1 ? 'ALL' : sw0.proc.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   @page { size: ${pageCss(df, 'A4 landscape')}; margin: 7mm; }

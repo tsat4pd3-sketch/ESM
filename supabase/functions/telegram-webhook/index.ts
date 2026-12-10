@@ -17,6 +17,21 @@
 //   AI_INTAKE_CHAT_IDS       chat_id ที่ให้แปลทุกข้อความ (คั่น comma) — กลุ่มอื่นใช้ /dt เท่านั้น
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+/* 🏭 ระบบกรุ๊ปบน INET ไม่ใช้ Telegram (user 10/12) — env `GRP_MODE=1` เท่านั้น (Supabase ไม่ตั้ง ⇒ ส่ง Telegram เหมือนเดิมเป๊ะ)
+   ตัดทุก request ไป api.telegram.org ก่อนออกเน็ต — ฐานสำเนามี bot_token จริงติดมา (ล้างใน 20261210f ด้วย) · ตอบ 403 แบบที่ Telegram ตอบ
+   ⇒ โค้ดเดิมถือว่า "ส่งไม่สำเร็จ" ตามทางปกติ แจ้งเตือนในแอปเดินต่อ · 📄 docs/modules/group-platform.md §ขั้น B++ */
+if (Deno.env.get('GRP_MODE') === '1') {
+  const grpTgBase = globalThis.fetch;
+  globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (u.startsWith('https://api.telegram.org/')) {
+      return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 403, description: 'Telegram ปิดบนระบบกรุ๊ป (INET)' }),
+        { status: 403, headers: { 'content-type': 'application/json' } }));
+    }
+    return grpTgBase(input, init);
+  }) as typeof fetch;
+}
+
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const WEBHOOK_SECRET = Deno.env.get('TELEGRAM_WEBHOOK_SECRET') || '';
 const DR_URL = (Deno.env.get('DR_URL') || '').replace(/\/$/, '');
@@ -218,6 +233,8 @@ async function handleCallback(cb: Record<string, any>) {
 
 /* ── Handler ── */
 Deno.serve(async (req) => {
+  // 🏭 ระบบกรุ๊ปบน INET ไม่ใช้ Telegram — ปิดทั้งตัว (ไม่มี TELEGRAM_WEBHOOK_SECRET บน INET = ใครก็ยิง update ปลอมเข้ามาเขียนฐานได้)
+  if (Deno.env.get('GRP_MODE') === '1') return new Response('gone', { status: 410 });
   // ยืนยันว่ามาจาก Telegram จริง (secret ที่ตั้งตอน setWebhook) — ไม่ตรง = ทิ้งเงียบ
   if (WEBHOOK_SECRET && req.headers.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) {
     return new Response('forbidden', { status: 403 });

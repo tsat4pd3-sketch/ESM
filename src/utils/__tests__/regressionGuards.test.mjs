@@ -4001,7 +4001,7 @@ test('🛡️ realtime-table-registered — ตารางที่ subscribe �
     const code = stripComments(readFileSync(file, 'utf8'));
     code.split('\n').forEach((ln, i) => {
       const found = [];
-      for (const m of ln.matchAll(/\btables:\s*\[([^\]]*)\]/g))
+      for (const m of ln.matchAll(/\b(?:tables|mainTables):\s*\[([^\]]*)\]/g))   // mainTables = ตารางฝั่ง Main ของ useLiveBoard (10/12)
         for (const q of m[1].matchAll(/['"]([a-z0-9_]+)['"]/g)) found.push(q[1]);
       for (const m of ln.matchAll(/\btable:\s*['"]([a-z0-9_]+)['"]/g)) found.push(m[1]);
       for (const t of found) {
