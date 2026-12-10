@@ -4,6 +4,20 @@
 > ต่อจาก `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7 (ออกแบบไว้ 20/11 · ตอนนี้ **สั่งลงมือแล้ว เฉพาะบน INET**)
 > ระบบชุดที่ 2 บน INET → `docs/modules/inet-migration.md` · คู่มือขึ้นระบบ → `inet/stack/README.md`
 
+## ▶️ ทำต่อจากตรงนี้ (ส่งต่องาน 10/12/2026 · user ย้ายเครื่อง)
+- **สถานะ:** หลังบ้านขั้น A + B + B+ + B++ เขียนครบ · **ยังไม่รันบน INET สักไฟล์** (user 09/12 "ทำหลังบ้านให้พร้อมก่อน") · งานทั้งหมดอยู่ `main` แล้ว
+  · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `1827f0ef` · sha256 19 ไฟล์ · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
+  · ฝั่ง Supabase เดิม: รันแล้วอย่างเดียวคือ `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` (MAIN · ตรวจผลแล้ว)
+- **คิวถัดไป (เรียงตามที่ตกลง):**
+  1. ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` (ตอนนี้บันทึก token = error เพราะ 10f revoke `set_bot_token`)
+  2. ขั้น C (คีย์ขอบเขตชื่อ→id/CC · §ขั้น C ข้างล่าง)
+  3. ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา
+  4. copy ไฟล์ storage → INET + ตั้ง backup
+  5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · build `esm-functions` ใหม่ + apply `esm-stack.yaml` → ขั้น D นำร่อง
+- **ข้อจำกัดที่ตั้งใจ:** ตารางตั้งค่าแถวเดียว (`id=1`) ไม่แยกโรงงาน — โรงงาน 2 ใช้ค่าของโรงงานเดิม (หมายเหตุหัวไฟล์ `20261210g`)
+- **วิธีทดสอบ:** `node scripts/run-tests.mjs` (ทั้งโปรเจค) · ฐานจำลอง PGlite: copy `inet/migrations/group/tests/test-grp.mjs` ไปโฟลเดอร์ที่มี `@electric-sql/pglite` แล้ว `node test-grp.mjs <repo>/inet/migrations/group` (ล่าสุดผ่าน 144) · ด่าน edge `src/utils/__tests__/grpEdgeBlocks.test.mjs` (17 · บล็อก `GRP_MODE` ทุกฟังก์ชันต้องเหมือนกัน · ไม่ตั้ง env = ไม่มีผล)
+- **กฎที่ยังมีผล:** migration กรุ๊ปห้ามลง Supabase · ห้ามปิด RLS/ต่อฐานด้วย superuser · Supabase เดิมอ่านอย่างเดียวผ่าน MCP (ส่ง SQL เต็ม + ระบุ MAIN/Product DB) · ห้ามกด Restore ในหน้า Backups ของ Supabase · ข้อมูลบน INET = สำเนา ห้ามใช้จริงก่อนวันย้าย · งดอัปเดตระบบ (deploy freeze) 12/12 17:30 → เย็น 14/12 · ค้างจาก user: reset รหัสฐานข้อมูลบน Supabase ทั้ง 2 โปรเจค (หลัง 17:30) + ถาม INET ว่าใครเข้าเครื่อง 192.168.200.1 ได้บ้าง
+
 ## 1. เป้าหมาย + ทำไม
 
 - **เป้า:** เว็บบน INET เป็นระบบเดียวของทั้งกรุ๊ป — แต่ละโรงงานเห็น/แก้เฉพาะของตัวเอง ·
