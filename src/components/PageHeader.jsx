@@ -14,6 +14,7 @@ import Icon, { stripIcon } from './Icon';   // ✒️ ไอคอนเส้�
 import TabBar from './TabBar';
 
 import { tr } from '../utils/i18n';
+import { toolShowsLabel } from '../utils/toolBarLabel';
 /* ══ 🧭 PageHeader — หัวหน้าเพจมาตรฐาน (breadcrumb + ชื่อหน้า + ปุ่ม + แท็บ) ══════════════
    ทุกหน้าควรขึ้นด้วย component นี้ ห้ามวาดหัวเรื่อง/แถบแท็บเอง
    (ดู docs/NAVIGATION-REVIEW.md — เดิมมีหัวเรื่องแค่ 22 จาก 56 หน้า และแท็บมุมโค้ง 7/8/12 ปนกัน)
@@ -177,7 +178,13 @@ const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--re
 const TOOL_DIM  = { add: 'var(--green-dim)', edit: 'var(--amber-dim)', delete: 'var(--red-dim)' };
 const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '📤', import: '📥', add: '➕', edit: '📝', delete: '🗑️' };
 /* 📱 มือถือ (25/11 "เหมือนจอคอม"): ปุ่มเหลือไอคอน (ป้ายเต็มอยู่ใน title/aria-label) — ไม่งั้น 4 ปุ่มกินทั้งแถวจน Detail Bar เหลือ 0 */
-function ToolBar({ tools, iconOnly = false }) {
+/* 🔴 10/12 (หน้างานแจ้งเช้า "ปุ่มอัพโหลดหาย" ที่ /customer-demand) — ไอคอนแทนข้อความได้เฉพาะปุ่มที่
+   **ความหมายตายตัวจากคีย์** (🔄 รีเฟรช · 🔍 ค้นหา · ➕ เพิ่ม · 📝 แก้ไข · 🗑️ ลบ) ที่เหมือนกันทุกหน้า
+   ปุ่มนำเข้า/ส่งออกเจาะจงไฟล์ ("นำเข้า e-SMART" · "นำเข้า EDI" · "นำเข้า SAP MB52" · "ส่งออก Excel")
+   ไอคอน 📥/📤 บอกไม่ได้ว่าไฟล์อะไร ⇒ หน้างานหาปุ่มไม่เจอ = เท่ากับปุ่มหาย (title ต้องชี้ค้างถึงจะรู้)
+   ⇒ **คงข้อความไว้เสมอบนจอคอม** แม้หมวดนั้นเป็น std · มือถือยังไอคอนล้วนเหมือนเดิม (แถวแคบจริง) */
+
+function ToolBar({ tools, iconOnly = false, keepLabels = false }) {
   const { tr } = useLang();
   /* 🔄 28/11 (คำสั่ง user "กดรีเฟรชแล้วไม่รู้ว่ากด"): ปุ่มรีเฟรชหมุน 1 รอบทุกครั้งที่กด (ทุกหน้า) */
   const [spinAt, setSpinAt] = useState(0);
@@ -189,10 +196,10 @@ function ToolBar({ tools, iconOnly = false }) {
         <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : (e) => { if (t.key === 'refresh') setSpinAt(Date.now()); t.onClick?.(e); }} disabled={!!t.disabled}
           title={tr(t.label || TOOL_LABEL[t.key]) + (t.disabled && t.why ? ` — ${tr(t.why)}` : '')} aria-label={tr(t.label || TOOL_LABEL[t.key])}
           {...(typeof t.active === 'boolean' ? { 'aria-pressed': t.active } : null)}
-          style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
+          style={{ height: 30, padding: toolShowsLabel(t.key, iconOnly, keepLabels) ? '0 12px' : '0 8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
             border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_DIM[t.key] || 'var(--card)'),
             color: t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--text)'), opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
-          {iconOnly
+          {!toolShowsLabel(t.key, iconOnly, keepLabels)
             ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key] || t.glyph || '📄'} size={16} /></span>
             : tr(t.label || TOOL_LABEL[t.key])}</button>
       ))}
@@ -307,7 +314,7 @@ export default function PageHeader({
   const ownToolKeys = new Set((tools || []).map(t => t.key));
   const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];
   const allTools = [...(tools || []), ...childTools];
-  const toolBar = compactSticky && allTools.length ? <ToolBar tools={allTools} iconOnly={isMobile || std} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  const toolBar = compactSticky && allTools.length ? <ToolBar tools={allTools} iconOnly={isMobile || std} keepLabels={!isMobile} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
   /* actions = ปุ่ม "คำสั่งระดับหน้า" เท่านั้น (บันทึก/เพิ่ม/พิมพ์/โหมด TV) — ห้ามใส่ตัวกรอง (select/วันที่/ขอบเขต/สเกล)
      ตัวกรองต้องอยู่ `filters` ⇒ ลงใต้แถบแท็บเสมอ (UI-STANDARD §2 ลำดับแนวตั้ง · stdsweep ตรวจ data-ph) */
   const actionsBox = actions ? <div data-ph="actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>{actions}</div> : null;
