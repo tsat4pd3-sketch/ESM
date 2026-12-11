@@ -50,7 +50,8 @@ function BasisChip({ basis }) {
 }
 
 export default function LiveBenefits() {
-  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'paper');
+  /* 🧭 หน้านี้เป็นแท็บ ② ของ /esm-overview (11/12) — หน้าแม่ใช้ `?tab=` ⇒ แท็บของหน้านี้ใช้ `?lb=` (UI §6.8 ข้อ 2.4) */
+  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'paper', 'lb');
   const [state, setState] = useState({ loading: true, forms: [], paperRows: [], flowRows: [], errs: [] });
   const [minPerEntry, setMinPerEntry] = useState(() => {
     try { const v = Number(localStorage.getItem(MIN_KEY)); return v > 0 ? v : 1; } catch { return 1; }

@@ -203,6 +203,8 @@ const PAGE_GROUPS = [
     group: 'ผู้บริหาร & เดโม',
     pages: [
       { key: 'page:/flow-tower', label: 'สายธารความต้องการ (Flow Tower)' },
+      /* 🧭 /esm-overview piggyback สิทธิ์ 2 หน้าด้านล่าง (permissions.js) — ติ๊กแถวนี้ = เปิดเฉพาะแท็บ ① ESM คืออะไร + ④ ทัวร์ (แท็บ ② ③ ยังตามสิทธิ์หน้าเดิม) */
+      { key: 'page:/esm-overview', label: 'ESM Overview — หน้าหลักนำเสนอ (แท็บ ② ③ ตามสิทธิ์ 2 แถวล่าง)' },
       { key: 'page:/group-overview', label: 'ภาพรวมกลุ่มโรงงาน (Mockup)' },
       { key: 'page:/live-benefits', label: 'ประโยชน์จาก ESM (Live) — กระดาษที่ทดแทน + เวลาที่ลด' },
       { key: 'page:/adoption-outlook', label: 'ภาพเมื่อข้อมูลเชื่อมกัน' },

@@ -1,5 +1,8 @@
 # Group Overview — 🏢 ภาพรวมกลุ่มบริษัท TSG (MOCKUP หลายบริษัท · 2026-08-05)
 
+> **11/12 — เป็นแท็บ ③ "ภาพอนาคต" ของ `/esm-overview`** (route `/group-overview` redirect → `?tab=future`) ·
+> ในฮับ PageHeader ซ่อนหัวเรื่อง ⇒ ชิป MOCKUP + breadcrumb ย้ายไปเป็น children (`inHub`) — **ห้ามถอดชิป MOCKUP** (ข้อมูลหลายบริษัทเป็นตัวอย่าง)
+
 > ย้ายมาจาก `CLAUDE.md` (2026-09-03 — แยกไฟล์เพื่อลด context) · โหลด**เฉพาะเมื่อแตะโมดูลนี้** · แก้ไฟล์นี้แทน CLAUDE.md เมื่อกฎของโมดูลเปลี่ยน
 
 
