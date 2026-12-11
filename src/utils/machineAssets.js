@@ -26,11 +26,53 @@ export const ASSET_KIND_MACHINE = 'machine';
  * · เหลือ 0 แถวหลังกรอง = **ถูกต้องแล้ว** ให้ผู้เรียกถอยไปดู "สินค้าที่กำลังผลิต" ตามลูกโซ่เดิม
  *   **ห้ามถอยกลับไปนับแม่พิมพ์/จิ๊ก** (= กลับไปเป็นบั๊กเดิม)
  */
-export function machineAssetsOnly(rows) {
+export function machineAssetsOnly(rows, types) {
+  return splitMachineAssets(rows, types).machines;
+}
+
+/**
+ * 🏭 ชั้นที่ 2 — "ประเภทนี้เป็นเครื่องจักรจริงไหม" (2026-12-11 · คำสั่ง user)
+ *
+ * `equipment_kind` ตั้งรายเครื่อง ⇒ ตั้งผิดทีเดียว อุปกรณ์ทั่วไปหลุดเข้าสูตร
+ * MTTR/MTBF/MTTA/TPM breakdown ทันที โดยไม่มีอะไรทัดทาน
+ * ⇒ ทะเบียนประเภทมีธง `machine_types.counts_as_machine` เป็นตาข่ายชั้น 2
+ *
+ * 🔴 **ไม่ส่ง `types` มา = พฤติกรรมเดิมเป๊ะ** (กรองด้วย kind อย่างเดียว) — ผู้เรียกเดิมไม่ต้องแก้
+ * 🔴 **ทะเบียนยังไม่มีคอลัมน์** (ยังไม่ apply migration) = ไม่กรองด้วยธง ไม่เปลี่ยนเงียบ
+ * 🔴 **ตัดออกแล้วต้องเขียนบนจอ** — คืน `excluded` มาให้นับ ห้ามตัดเงียบ (กฎความซื่อสัตย์ของจอ)
+ *
+ * @param rows  แถว `machines` (ต้องมี `equipment_kind` · `machine_type_id` ถ้าจะใช้ธง)
+ * @param types แถว `machine_types` (ต้องมี `id` · `counts_as_machine`)
+ * @returns { machines, excluded, typeFlagKnown }
+ */
+export function splitMachineAssets(rows, types) {
   const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
   const kindKnown = list.some(m => m.equipment_kind != null);
-  if (!kindKnown) return list;
-  return list.filter(m => m.equipment_kind === ASSET_KIND_MACHINE);
+  const byKind = kindKnown ? list.filter(m => m.equipment_kind === ASSET_KIND_MACHINE) : list;
+
+  const tl = Array.isArray(types) ? types.filter(Boolean) : [];
+  const typeFlagKnown = tl.some(t => t.counts_as_machine != null);
+  if (!typeFlagKnown) return { machines: byKind, excluded: [], typeFlagKnown: false };
+
+  /* เฉพาะประเภทที่ "ติดธงว่าไม่นับ" เท่านั้นที่ตัด — ประเภทที่ยังไม่รู้จัก/ไม่ได้ผูกประเภท = นับต่อ
+     (ห้าม fail-closed: เครื่องที่ยังไม่ผูกประเภทจะหายจากสูตรทั้งก้อนโดยไม่มีใครรู้) */
+  const notMachine = new Set(tl.filter(t => t.counts_as_machine === false).map(t => String(t.id)));
+  if (!notMachine.size) return { machines: byKind, excluded: [], typeFlagKnown: true };
+
+  const machines = [], excluded = [];
+  for (const m of byKind) {
+    (m.machine_type_id != null && notMachine.has(String(m.machine_type_id)) ? excluded : machines).push(m);
+  }
+  return { machines, excluded, typeFlagKnown: true };
+}
+
+/** ประเภทนี้ตั้งชนิดเป็น "เครื่องจักร" ได้ไหม — ใช้เป็นด่านตอนบันทึกทะเบียนเครื่อง
+ *  🔴 ไม่รู้จักประเภท / ทะเบียนไม่มีคอลัมน์ = **อนุญาต** (ห้ามบล็อกเพราะข้อมูลไม่ครบ) */
+export function typeAllowsMachineKind(typeId, types) {
+  const tl = Array.isArray(types) ? types.filter(Boolean) : [];
+  if (typeId == null) return true;
+  const t = tl.find(x => String(x.id) === String(typeId));
+  return !t || t.counts_as_machine !== false;
 }
 
 /**

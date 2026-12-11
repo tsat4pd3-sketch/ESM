@@ -106,3 +106,28 @@ policy จริงวันนี้คือ `using(true) / check(true)` ต�
 41 แถวเดิม **ไม่แตะ** (user เลือก "คุมสิทธิ์ + ส่งลิสต์ให้ทีมซ่อมเคาะ" 08/12)
 ลบ/ยุบแถวทะเบียนที่จับคู่ด้วย **ข้อความ** ต้องไล่นับปลายทางก่อน (`machines.machine_type_id` เป็น FK แต่
 `mo_item_type` เป็น text) — นับไม่ครบ = ห้ามลบ (fail-closed · กฎเดียวกับ `utils/masterRefs.js`)
+
+## 🏭 ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" (2026-12-11 · คำสั่ง user)
+
+**คำถามจาก user:** *"ประเภทเครื่องจักรตอนนี้มีหมวดหมู่ให้เลือกหรือยัง ว่าอันไหนเป็นเครื่องจักรจริง ที่จะคำนวณ MTTR MTBF MTTA TPM breakdown อันไหนเป็นแค่อุปกรณ์ทั่วไป ไม่คำนวณ"*
+
+**สิทธิ์แยกชนิดมี 2 ชั้น:**
+
+| ชั้น | อยู่ที่ | ตัดสินอะไร |
+|---|---|---|
+| ① รายเครื่อง | `machines.equipment_kind` (`machine`/`die`/`jig`/`facility`) | ตัวกรองหลัก — ของเดิม |
+| ② รายประเภท | **`machine_types.counts_as_machine`** (DR · 11/12) | ตาข่ายชั้น 2 กันตั้งชนิดผิด |
+
+**เจ้าของกฎ: `src/utils/machineAssets.js`**
+- `splitMachineAssets(rows, types)` → `{ machines, excluded, typeFlagKnown }` — **คืน `excluded` มาให้จอเขียนว่าตัดกี่ตัว ห้ามตัดเงียบ**
+- `machineAssetsOnly(rows, types)` = wrapper บาง (ผู้เรียกเดิมที่ไม่ส่ง `types` ได้พฤติกรรมเดิมเป๊ะ)
+- `typeAllowsMachineKind(typeId, types)` = ด่านตอนตั้งชนิดเป็น `machine` ที่ `MachineDatabase.handleSave`
+
+🔴 **fail-open ทุกทาง โดยตั้งใจ** — ไม่ส่งทะเบียน / ทะเบียนยังไม่มีคอลัมน์ / ประเภทไม่รู้จัก / ยังไม่ผูกประเภท = **ยังนับ**
+   (fail-closed = เครื่องหายจากสูตรทั้งก้อนโดยไม่มีใครรู้ — แย่กว่าอุปกรณ์หลุดเข้ามา 1 ตัว)
+🔴 **default `true` ทุกแถว** ⇒ migration ลงแล้วพฤติกรรมวันนี้ไม่เปลี่ยนเลย · การตัดออกเป็น opt-in ที่ทีมซ่อมกดเอง
+🔴 ฟอร์มทะเบียนประเภทอ่านคอลัมน์แบบ tolerant (`hasCountsCol`) — ยังไม่ apply migration = ไม่โชว์ช่อง
+   (ส่งคอลัมน์ที่ไม่มี = บันทึกล้มทั้งแถว — กับดักเดียวกับ `mo_item_type`)
+
+ข้อมูล ณ 11/12: `machine` 265 (active 260) · `die` 276 · `jig` 218 · `facility` 13 — **ไม่มีแถวไหน `equipment_kind` ว่าง**
+· migration `supabase/migrations/20261211_machine_types_counts_as_machine_dr.sql` · ด่าน `src/utils/__tests__/machineTypeCountsFlag.test.mjs`

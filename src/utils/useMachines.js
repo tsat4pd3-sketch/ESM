@@ -12,8 +12,11 @@ import { supabaseDR } from '../supabaseClient';
 import { cachedMaster, invalidateMaster } from './masterCache';
 import { fetchAllRows } from './fetchAllRows';
 
-const KEY = 'machines:picker';
-export const MACHINE_COLUMNS = 'id, machine_no, machine_name, line_name, process_type, equipment_kind, equipment_category, is_active, sort_order';
+/* 🔑 เพิ่มคอลัมน์ = ต้อง bump คีย์ cache ด้วย ไม่งั้นเครื่องที่เปิดค้างอ่านชุดเก่าที่ไม่มีคอลัมน์ใหม่ */
+const KEY = 'machines:picker:v2';
+/* 🏭 11/12 `machine_type_id` — ใช้คู่กับธง `machine_types.counts_as_machine` ตอบว่า
+   "เครื่องตัวนี้เข้าสูตร MTTR/MTBF/MTTA/TPM ไหม" (ของกลาง `utils/machineAssets.js`) */
+export const MACHINE_COLUMNS = 'id, machine_no, machine_name, line_name, process_type, equipment_kind, equipment_category, machine_type_id, is_active, sort_order';
 
 export async function loadMachinesMaster() {
   return cachedMaster(KEY, async () => {

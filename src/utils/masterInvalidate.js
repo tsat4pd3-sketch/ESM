@@ -44,7 +44,7 @@ export const KEYS_BY_TABLE = {
     'customers:master:v2', 'customers:master',   // useCustomers (v2 09/12 = +customer_group) — รายชื่อลูกค้าดึงมาจาก dr_products.customer ด้วย
   ],
   machines: [
-    'machines:picker',           // useMachines (picker กลาง)
+    'machines:picker:v2',        // useMachines (picker กลาง · v2 = เพิ่ม machine_type_id 11/12)
     'machines:idline:v2',        // FactoryMap loadPM (05/10 แบ่งหน้า + โยนเมื่อล้ม)
     'machines:idline',           // FactoryMap loadManpower/loadPM
     'machines:kind',             // MtnAndonBoard

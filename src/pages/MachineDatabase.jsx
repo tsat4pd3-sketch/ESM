@@ -12,6 +12,7 @@ import { can, canDelete as canDeleteUtil, isActionSeeded } from '../utils/permis
 import { EQUIPMENT_KINDS, kindOf, kindLabel } from '../utils/equipmentKinds';   // แม่พิมพ์/จิ๊กไม่ใช่เครื่องจักร — กรองแยกกัน
 /* 🔒 ใครเพิ่ม/แก้ "เครื่องจักร" ได้ — ของกลางไฟล์เดียว (08/12 · คำสั่ง user) ห้ามเขียนเงื่อนไข role/ทีมซ้ำในหน้า */
 import { mayWriteMachineKind, mayManageMachineTypes, kindNeedsMachinePerm, PERM_KIND_MACHINE } from '../utils/equipWriteGate';
+import { typeAllowsMachineKind } from '../utils/machineAssets';
 import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionScope';
 import { getAncestorNames, getLineFamilyNames, lineNameCompare } from '../utils/lineHierarchy';
 import { loadMachineTraits, activeAutomationLevels, activeOperationModes, automationDisplay, operationDisplay } from '../utils/machineTraits';
@@ -73,7 +74,7 @@ const EQUIP_CATS = [
 ];
 // utility เดิม (ก่อน apply migration รวมหมวด) → นับเป็น facility ทุกที่ · ค่าว่าง = production
 const normCat = (c) => (c === 'utility' ? 'facility' : (c || 'production'));
-const emptyType    = { id: null, label: '', color: 'var(--blue)', icon: '', sort_order: 0, is_active: true };
+const emptyType    = { id: null, label: '', color: 'var(--blue)', icon: '', sort_order: 0, is_active: true, counts_as_machine: true };
 const TYPE_COLORS  = ['#4d9fff', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#ec4899', '#06b6d4', '#84cc16', '#6b7280'];
 
 /* ═══════════════════════════════════════════════════════════════
@@ -279,6 +280,15 @@ export default function MachineDatabase() {
        ต้องเช็คในฟังก์ชันที่เขียน DB จริง ตามกฎโปรเจค §สิทธิ์ 3 ชั้น */
     if (kindNeedsMachinePerm(kindOf(editing.equipment_kind)) && !mcGate.ok) {
       toast.error(tr(mcGate.text)); return;
+    }
+    /* 🏭 11/12 (คำสั่ง user) — ประเภทที่ทะเบียนติดธง "ไม่ใช่เครื่องจักร" ตั้งชนิดเป็น `machine` ไม่ได้
+       เหตุ: ชนิดรายเครื่องตั้งผิดทีเดียว = อุปกรณ์ทั่วไปหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที
+       🔴 ไม่รู้จักประเภท/ทะเบียนยังไม่มีคอลัมน์ = ปล่อยผ่าน (ห้ามบล็อกเพราะข้อมูลไม่ครบ) */
+    if (kindOf(editing.equipment_kind) === 'machine'
+        && !typeAllowsMachineKind(editing.machine_type_id || null, types)) {
+      const tLabel = types.find(t => String(t.id) === String(editing.machine_type_id))?.label || '';
+      toast.error(`${tr('ประเภท')} "${tLabel}" ${tr('ถูกตั้งไว้ว่าไม่ใช่เครื่องจักร จึงตั้งชนิดเป็น "เครื่องจักร" ไม่ได้ — เปลี่ยนประเภท หรือปลดธงที่ "จัดการประเภทเครื่องจักร" ก่อน')}`);
+      return;
     }
     setSaving(true);
     /* "เครื่องที่เดินเอง" = ชนิด machine + อยู่ไลน์ผลิต — เกณฑ์เดียวที่ใช้ทั้งฟอร์มและตอนบันทึก */
@@ -840,6 +850,8 @@ function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange 
   /* 🔗 ชนิดอุปกรณ์ในใบแจ้งซ่อม (20/10 · ข้อ 6) — เลือก MC No. ในใบ MO แล้วระบบเติมชนิดนี้ให้ (utils/mtnItemSuggest.js)
      คอลัมน์ `mo_item_type` มาจาก migration — ยังไม่รัน = ไม่โชว์ช่อง (ส่งคอลัมน์ที่ไม่มี = บันทึกล้มทั้งแถว) */
   const hasMoCol = types.some(t => Object.prototype.hasOwnProperty.call(t, 'mo_item_type'));
+  /* 🏭 11/12 ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" — ยังไม่ apply migration = ไม่โชว์ช่อง (ส่งคอลัมน์ที่ไม่มี = บันทึกล้มทั้งแถว) */
+  const hasCountsCol = types.some(t => Object.prototype.hasOwnProperty.call(t, 'counts_as_machine'));
   const [itemNames, setItemNames] = useState([]);
   useEffect(() => {
     if (!hasMoCol) return undefined;
@@ -851,7 +863,7 @@ function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange 
 
   // สร้างใหม่ default สีที่ยังไม่ซ้ำกับประเภทที่มี (ผู้ใช้เปลี่ยนทับได้)
   const startAdd = () => { setForm({ ...emptyType, color: pickUnusedColor(types.map(t => t.color)), sort_order: types.length + 1 }); setEditingId('new'); };
-  const startEdit = (t) => { setForm({ id: t.id, label: t.label, color: t.color, icon: t.icon || '', sort_order: t.sort_order, is_active: t.is_active, mo_item_type: t.mo_item_type || '' }); setEditingId(t.id); };
+  const startEdit = (t) => { setForm({ id: t.id, label: t.label, color: t.color, icon: t.icon || '', sort_order: t.sort_order, is_active: t.is_active, mo_item_type: t.mo_item_type || '', counts_as_machine: t.counts_as_machine !== false }); setEditingId(t.id); };
   const cancelEdit = () => { setEditingId(null); setForm(emptyType); };
 
   const handleSave = async () => {
@@ -861,7 +873,8 @@ function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange 
     if (!form.label.trim()) { toast.error(tr("กรอกชื่อประเภท")); return; }
     setSaving(true);
     const payload = { label: form.label.trim(), color: form.color, icon: form.icon.trim() || null, sort_order: parseInt(form.sort_order) || 0, is_active: form.is_active,
-      ...(hasMoCol ? { mo_item_type: (form.mo_item_type || '').trim() || null } : {}) };
+      ...(hasMoCol ? { mo_item_type: (form.mo_item_type || '').trim() || null } : {}),
+      ...(hasCountsCol ? { counts_as_machine: form.counts_as_machine !== false } : {}) };
     const { error } = editingId === 'new'
       ? await supabaseDR.from('machine_types').insert(payload)
       : await supabaseDR.from('machine_types').update(payload).eq('id', editingId);
@@ -888,7 +901,10 @@ function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange 
           <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
             <span style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: t.color, flexShrink: 0 }} />
             <span style={{ fontSize: 13, color: 'var(--text)', flex: 1 }}><Icon glyph={t.icon || ''} size="1em" /> {tr(t.label)}
-              {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}</span>
+              {hasMoCol && <span style={{ fontSize: 11, color: t.mo_item_type ? 'var(--text2)' : 'var(--muted)', marginLeft: 6 }}>{t.mo_item_type ? `→ ${tr("ใบ")} MO: ${t.mo_item_type}` : tr("· ยังไม่ผูกชนิดในใบ MO")}</span>}
+              {hasCountsCol && t.counts_as_machine === false && (
+                <span style={{ fontSize: 11, color: 'var(--amber)', marginLeft: 6 }}>{tr('· อุปกรณ์ทั่วไป (ไม่คิด MTTR/MTBF)')}</span>
+              )}</span>
             {canEdit && (
               <>
                 <button type="button" className="pg-btn sm" onClick={() => startEdit(t)}>{tr('แก้ไข')}</button>
@@ -912,6 +928,21 @@ function MachineTypeManager({ types, canEdit, blockText = '', onClose, onChange 
                   {form.mo_item_type && !itemNames.includes(form.mo_item_type) && <option value={form.mo_item_type}>{form.mo_item_type} {tr('(ปิดใช้แล้ว)')}</option>}
                   {itemNames.map(n => <option key={n} value={n}>{tr(n)}</option>)}
                 </select>
+              </label>
+            )}
+            {/* 🏭 11/12 (คำสั่ง user) — ธงที่ตัดสินว่าประเภทนี้เข้าสูตรความน่าเชื่อถือไหม
+                เปิด = เครื่องจักรจริง (MTTR/MTBF/MTTA/TPM breakdown นับด้วย) · ปิด = อุปกรณ์ทั่วไป ไม่คิด */}
+            {hasCountsCol && (
+              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={form.counts_as_machine !== false}
+                  onChange={e => setForm(f => ({ ...f, counts_as_machine: e.target.checked }))}
+                  style={{ marginTop: 2, flexShrink: 0 }} />
+                <span>
+                  {tr('นับเป็นเครื่องจักรจริง')}
+                  <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
+                    {tr('ติ๊ก = เข้าสูตร MTTR / MTBF / MTTA / TPM breakdown · ไม่ติ๊ก = อุปกรณ์ทั่วไป ไม่คิด และตั้งชนิดเป็น "เครื่องจักร" ไม่ได้')}
+                  </span>
+                </span>
               </label>
             )}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
