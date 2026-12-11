@@ -21737,7 +21737,6 @@ const EN = {
   'พบในช่วงที่เลือก · ยังไม่ปิด': "Found in selected range · still open",
   'ครบกำหนดในช่วงที่เลือก · เลยแล้วยังไม่ปิด': "Due in selected range · overdue and still open",
   'ไม่กรองตามชิ้นงาน (ใบไม่ได้ผูก MAT)': "Not filtered by part (records have no MAT)",
-  'โหลดไม่ครบ': "Not fully loaded",
   'แถวเช็คชื่อที่ไม่ระบุจุดงาน/ไลน์': "Attendance rows without station/line",
   'แถวสรุป': "Summary row",
   'ไม่ได้นับ (นับเฉพาะเมื่อดู ทั้งโรงงาน)': "not counted (counted only when viewing the whole plant)",
