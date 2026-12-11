@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-11 · แจ้งเตือน SPC อุปกรณ์หลุดการควบคุม (สรุปวันละครั้ง · QA+supervisor) · แตะ: edge ใหม่ `spc-equip-scan` (DR) + cron · `src/utils/equipSpc.js` · **Main** `notification_rules` (+`equip_spc_ooc`) · **DR** `pm_daily_alerts` (color `spc`)
 - หลัก · เริ่ม 2026-12-10 · **DailyReport: ป็อปอัพ Downtime + งานเสีย → `<Modal>` + แก้ Esc ของ ScanModal** (Esc ในตัวสแกนเคยปิดฟอร์มข้างใต้ไปด้วย) · แตะ: `src/pages/DailyReport.jsx` (เฉพาะ 2 โมดัล) `src/components/ScanModal.jsx` `docs/UI-CONVENTIONS.md` §6.51 · ไม่มี migration
 - หลัก · เริ่ม 2026-12-10 11:35 · **แตก `AddUser.jsx` เป็นโฟลเดอร์ย่อย** (ย้ายโค้ดล้วน พฤติกรรมไม่เปลี่ยน · ต่อจาก EventLog/AdoptionOutlook) · แตะ: `src/pages/AddUser.jsx` `src/pages/addUser/**`(ใหม่) `src/utils/__tests__/regressionGuards.test.mjs`(SPLIT_PAGES) `src/utils/__tests__/fixtures/colorBaseline.json` `docs/modules/file-structure.md` · 🙏 งานกวาด emoji ข้ามไฟล์นี้ไว้ก่อน
 - หลัก · เริ่ม 2026-12-09 · **ตัวกรองเดียวกัน ข้อมูลต้องชุดเดียวกัน (ทั้งระบบ)** + แถบเวลาใหม่ วัน/สัปดาห์/เดือน/ไตรมาส/ปี/ทั้งหมด + ◀ ▶ (ถอดย้อนหลัง 30/60/90/120 · ค่าตั้งต้น = เดือนนี้) · แตะ: `src/utils/timeRange.js` `useTimeRange.js` `src/components/TimeRangeBar.jsx` + ทุกหน้าที่ใช้แถบ + หน้าที่ตัดช่วง/ตัดแถวเอง (OEE · MTN · QualityBins · Obeya SQDCM · report/* · ScrapReport · WorkforceInsight · OrderTrace · Checkin · Energy · MorningMeeting · activitySmf/** ฯลฯ) · **ไม่แตะ FactoryMap.jsx** · ไม่มี migration
