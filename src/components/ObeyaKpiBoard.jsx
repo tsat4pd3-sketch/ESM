@@ -204,6 +204,12 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
     if (!scope || isPlant(scope)) return null;
     const normTeam = (v) => String(v || '').toLowerCase().replace(/[\s\-_]+/g, '');
     const units = (org.unitsOf ? org.unitsOf(scope.kind, scope.value) : [scope]).filter(u => ['department', 'section'].includes(u.kind));
+    /* 🔗 11/12 (user: "internal satisfaction ขึ้นแค่ jig กับ die แต่ MTN 2140456000 ไม่ขึ้น") — ทีม MTN ตั้ง dept_name = "MTN"
+       แต่หน่วยในผังชื่อ "Maintenance" ⇒ จับคู่ด้วยชื่อไม่เจอ = สาย ⚡ ทั้ง 5 ตัวไม่ติดทั้งที่ทะเบียน mtn_teams ผูก org_node_id ไว้แล้ว
+       ⇒ จับด้วย org_node_id ก่อน (ผ่าน option.node_id ของ orgScope) · ไม่มี id ค่อยถอยไปชื่อแบบเดิม */
+    const ids = new Set(units.map(u => org.optionOf?.(u.kind, u.value)?.node_id).filter(Boolean));
+    const byId = ids.size ? (pmTeams || []).find(x => x.org_node_id && ids.has(x.org_node_id)) : null;
+    if (byId) return byId;
     for (const u of units) {
       const t = (pmTeams || []).find(x => normTeam(x.dept_name) === normTeam(u.value) || normTeam(x.label) === normTeam(u.value));
       if (t) return t;

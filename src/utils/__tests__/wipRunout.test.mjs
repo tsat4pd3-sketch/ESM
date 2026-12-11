@@ -46,13 +46,23 @@ test('🔴 ไม่มีแถวสต็อก = unknown ห้ามกล�
   assert.equal(r.parts[0].wipNow, null);
 });
 
-test('🔴 WIP = 0 จริง (มีแถว) = ขาดแล้ว ต่างจาก unknown', () => {
+test('🔢 WIP = 0 (มีแถว) = เช็คสต็อก (unreconciled) ไม่ใช่ "ขาดแล้ว" — กติกา user 11/12 (≤0 เทา) · ต่างจาก unknown', () => {
   const r = forecastRunout(mk({
     orders: [{ matNo: 'A', qty: 100, openedAt: '2026-08-31T01:00:00Z' }],
     wipOf: () => 0,
   }));
-  assert.equal(r.parts[0].reason, 'out');
-  assert.equal(r.parts[0].runoutMs, T0);
+  assert.equal(r.parts[0].reason, 'unreconciled');
+  assert.equal(r.parts[0].runoutMs, null);
+  assert.equal(r.parts[0].wipLedger, 0);   // ความจริงในบัญชียังอยู่ (ไม่ใช่ null = ไม่มีแถว)
+});
+
+test('🔴 มีของแต่หมดทันทีที่เริ่มใบแรก (เศษเล็กมาก) = ยังเตือนขาด (ไม่ถูกกลืนเป็นเช็คสต็อก)', () => {
+  const r = forecastRunout(mk({
+    orders: [{ matNo: 'A', qty: 100, openedAt: '2026-08-31T01:00:00Z' }],
+    wipOf: () => 0.001,
+  }));
+  assert.ok(['out', 'soon'].includes(r.parts[0].reason));
+  assert.ok(Math.abs(r.parts[0].runoutMs - T0) < 1000);
 });
 
 test('🔴 หัก WIP ด้วยของที่ผลิตไปแล้ววันนี้ (backflush แบบคำนวณ)', () => {
@@ -124,12 +134,12 @@ test('ใบไม่มีเวลาสแกน (kanban_targets) ไปท�
       { matNo: 'B', qty: 60, openedAt: null },                     // ไม่รู้เวลา → ท้ายสุด
       { matNo: 'A', qty: 60, openedAt: '2026-08-31T01:00:00Z' },
     ],
-    wipOf: (m) => (m === 'X' ? 0 : 0),
+    wipOf: () => 0.001,                                              // เศษเล็กมาก (0 พอดี = เช็คสต็อก ไม่พลอตเวลา · 11/12)
   }));
   const x = r.parts.find(p => p.mat_no === 'X');
   const y = r.parts.find(p => p.mat_no === 'Y');
-  assert.equal(x.runoutMs, T0);              // ใบ A ทำก่อน → X ขาดตั้งแต่ต้น
-  assert.equal(y.runoutMs, T0 + HOUR);       // ใบ B ต่อจาก A (A ใช้ 1 ชม.)
+  assert.ok(Math.abs(x.runoutMs - T0) < 1000);              // ใบ A ทำก่อน → X ขาดตั้งแต่ต้น
+  assert.ok(Math.abs(y.runoutMs - (T0 + HOUR)) < 1000);     // ใบ B ต่อจาก A (A ใช้ 1 ชม.)
 });
 
 test('byUrgency — ใครขาดก่อนไปก่อน · ไม่มีเวลาไปท้าย', () => {
@@ -173,13 +183,13 @@ test('🔴 ปิดโหมด (default) = พฤติกรรมเดิ�
   assert.deepEqual(explicit.parts, off.parts);
 });
 
-test('🔴 WIP = 0 จริง (มีแถว) ยังเป็น "ขาดแล้ว" แม้เปิดโหมด — ห้ามถูกกลืนเป็น assumed', () => {
+test('🔴 WIP = 0 (มีแถว) แม้เปิดโหมด assume — เป็น "เช็คสต็อก" ห้ามถูกกลืนเป็น assumed', () => {
   const r = forecastRunout(mk({
     orders: [{ matNo: 'A', qty: 100, openedAt: '2026-08-31T01:00:00Z' }],
     wipOf: () => 0,
     assumeZeroWip: true,
   }));
-  assert.equal(r.parts[0].reason, 'out');
+  assert.equal(r.parts[0].reason, 'unreconciled');
   assert.equal(r.parts[0].assumed, false);
   assert.equal(r.parts[0].wipLedger, 0);
 });

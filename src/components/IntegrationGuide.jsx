@@ -3,7 +3,9 @@
    🔴 เนื้อหาต้องตรงพฤติกรรมจริงของระบบ — แก้ flow/edge/หน้าต้นทางแล้วต้องตามมาแก้ไฟล์นี้ด้วย
       (ชื่อ env = envVarName() ใน utils/nodeRedFlow.js · เกณฑ์ขาดการติดต่อ = SOURCE_STALE_MIN · กฎรหัส = edge integration-admin)
    · ไฟล์นี้แสดงอย่างเดียว ไม่เขียน DB · ไม่ใช่เอกสาร export (ไม่ต้องลง /doc-forms จนกว่าจะมีปุ่มพิมพ์) */
+import { useState } from 'react';
 import { SOURCE_STALE_MIN } from '../utils/integrationKinds';
+import useIsMobile from '../utils/useIsMobile';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 
@@ -30,7 +32,7 @@ const STEPS = [
     tip: 'เปลี่ยนรหัสลับแล้ว รหัสเดิมใช้ไม่ได้ทันที — Node-RED จะส่งไม่เข้าจนกว่าจะตั้งรหัสใหม่ · ห้ามส่งรหัสลงกลุ่มแชท/อีเมลที่คนนอกเห็น',
   },
   {
-    title: 'ดาวน์โหลด flow แล้ว import เข้า Node-RED', who: 'คนดูแล Node-RED หน้างาน',
+    title: 'ดาวน์โหลด flow แล้ว import เข้า Node-RED', who: 'คนดูแล Node-RED หน้างาน', site: true,
     lines: [
       'หน้าต้นทาง → "⬇ ดาวน์โหลด flow" (หรือ "คัดลอก flow")',
       'Node-RED เมนู → Import → เลือกไฟล์ / วาง → Import',
@@ -39,7 +41,7 @@ const STEPS = [
     tip: 'import ทับของเดิมได้เมื่อ ESM ปรับ flow (เช่น เพิ่มค่ารายเฟส / แก้ชื่อ Alarm) — ลบกลุ่ม flow ESM เก่าออกก่อน กันส่งซ้ำ',
   },
   {
-    title: 'ตั้งรหัสลับ + เลือกฐานข้อมูล แล้ว Deploy', who: 'คนดูแล Node-RED หน้างาน',
+    title: 'ตั้งรหัสลับ + เลือกฐานข้อมูล แล้ว Deploy', who: 'คนดูแล Node-RED หน้างาน', site: true,
     lines: [
       'ตั้ง environment variable ของ Node-RED ชื่อ ESM_SOURCE_KEY = รหัสลับจากขั้นที่ 2 (ต้นทางเก่าที่ยังใช้รหัสกลางจะเป็น INGEST_SECRET — หน้าต้นทางบอกชื่อที่ต้องใช้)',
       'เปิดโหนด mysql ทุกตัวในกลุ่ม ESM → เลือกฐานของเครื่องนี้ (เช่น db_user02 / db_user04)',
@@ -85,6 +87,8 @@ const FAQ = [
 ];
 
 export default function IntegrationGuide() {
+  const isMobile = useIsMobile();
+  const [sel, setSel] = useState(0);   // ขั้นที่เปิดรายละเอียดอยู่
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <div style={{ ...card, display: 'grid', gap: 6 }}>
@@ -95,23 +99,47 @@ export default function IntegrationGuide() {
         <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ใช้กับต้นทางใหม่ทุกตัว และตอนเปลี่ยนเครื่อง / ย้าย Node-RED')}</div>
       </div>
 
-      {STEPS.map((s, i) => (
-        <div key={tr(s.title)} style={{ ...card, display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr)', gap: 12 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--accent)', color: 'var(--bg)', display: 'grid', placeItems: 'center', fontSize: 17, fontWeight: 800 }}>{i + 1}</div>
-          <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr(s.title)}</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ผู้ทำ:')} {tr(s.who)}</div>
-            {tr(s.lines) && <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, fontSize: 13, color: 'var(--text2)' }}>{s.lines.map(l => <li key={l}>{tr(l)}</li>)}</ul>}
+      {/* 11/12 คำสั่ง user "ทำเป็น flow diagram" — ขั้นตอนเป็นกล่องต่อกันด้วยลูกศร · สีกล่อง = ใครทำ
+          (เขียว = ฝั่ง ESM · ฟ้า = หน้างาน Node-RED) · กดกล่อง = เปิดรายละเอียดของขั้นนั้นด้านล่าง */}
+      <div style={{ ...card, display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', gap: 6 }}>
+          {STEPS.map((s, i) => {
+            const c = s.site ? 'var(--blue)' : 'var(--accent)';
+            const on = i === sel;
+            return (
+              <div key={s.title} style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', gap: 6, flex: '1 1 0', minWidth: 0 }}>
+                <button type="button" onClick={() => setSel(i)} aria-pressed={on}
+                  style={{ flex: 1, alignSelf: 'stretch', minWidth: 0, display: 'grid', gap: 6, alignContent: 'start', textAlign: 'left', cursor: 'pointer',
+                    padding: '10px 12px', borderRadius: 'var(--r-md)', background: on ? 'var(--bg3)' : 'var(--bg2)',
+                    border: `1px solid ${on ? c : 'var(--border)'}`, borderTop: `3px solid ${c}`, color: 'var(--text)' }}>
+                  <span style={{ width: 26, height: 26, borderRadius: 999, background: c, color: 'var(--bg)', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 800 }}>{i + 1}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.35 }}>{tr(s.title)}</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(s.who)}</span>
+                </button>
+                {i < STEPS.length - 1 && <span style={{ color: 'var(--muted)', display: 'grid', placeItems: 'center' }}><Icon name={isMobile ? 'ArrowDown' : 'ArrowRight'} size={16} /></span>}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--muted)' }}>
+          <span><b style={{ color: 'var(--accent)' }}>■</b> {tr('ฝั่ง ESM')}</span>
+          <span><b style={{ color: 'var(--blue)' }}>■</b> {tr('หน้างาน Node-RED')}</span>
+          <span>{tr('กดกล่องเพื่อดูรายละเอียด')}</span>
+        </div>
+        {(() => { const s = STEPS[sel]; return (
+          <div style={{ display: 'grid', gap: 6, minWidth: 0, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{sel + 1}. {tr(s.title)}</div>
+            {s.lines && <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, fontSize: 13, color: 'var(--text2)' }}>{s.lines.map(l => <li key={l}>{tr(l)}</li>)}</ul>}
             {s.groups && s.groups.map(g => (
-              <div key={tr(g.head)} style={{ display: 'grid', gap: 4 }}>
+              <div key={g.head} style={{ display: 'grid', gap: 4 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>{tr(g.head)}</div>
                 <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, fontSize: 13, color: 'var(--text2)' }}>{g.lines.map(l => <li key={l}>{tr(l)}</li>)}</ul>
               </div>
             ))}
-            {tr(s.tip) && <div style={{ fontSize: 12.5, color: 'var(--text2)', borderLeft: '3px solid var(--amber)', background: 'var(--bg2)', borderRadius: 4, padding: '6px 10px' }}>⚠️ {tr(s.tip)}</div>}
+            {s.tip && <div style={{ fontSize: 12.5, color: 'var(--text2)', borderLeft: '3px solid var(--amber)', background: 'var(--bg2)', borderRadius: 4, padding: '6px 10px' }}>⚠️ {tr(s.tip)}</div>}
           </div>
-        </div>
-      ))}
+        ); })()}
+      </div>
 
       <div style={{ ...card, display: 'grid', gap: 8 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🛠" size="1em" /> {tr('ปัญหาที่เจอบ่อย')}</div>

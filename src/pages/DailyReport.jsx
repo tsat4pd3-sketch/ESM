@@ -7171,15 +7171,20 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
         {/* ── DEFECT LOG MODAL ─────────────────────────────────── */}
         {showDefect && selSession && (
-          <div className="overlay" style={{ zIndex: 2000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--red-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,480px)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--red)' }}>🔴 {defectForm.id ? tr("แก้ไขงานเสีย") : tr("บันทึกงานเสีย")}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'right' }}>
-                  <div style={{ color: 'var(--blue)', fontWeight: 700 }}>{selSession.line_name}</div>
-                  <div>{selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</div>
-                </div>
-              </div>
+          /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 · ตัวสแกนซ้อนบนนี้กด Esc ปิดแค่ตัวสแกน (ScanModal 10/12) */
+          /* dirty: เดิมเป็น overlay เปล่า Esc ไม่ทำอะไร · ย้ายมา <Modal> แล้ว ✕/Esc ต้องถามก่อนทิ้งของที่กรอก (UI §5) */
+          <Modal width={480} tone="red" busy={savingDefect} onClose={() => setShowDefect(false)}
+            dirty={!!(defectForm.defect_type_id || defectForm.description || defectForm.defect_img
+              || Number(defectForm.qty_ng) || Number(defectForm.qty_suspect) || Number(defectForm.qty_repair))}
+            title={<>🔴 {defectForm.id ? tr("แก้ไขงานเสีย") : tr("บันทึกงานเสีย")}</>}
+            sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+            footer={<>
+                <button onClick={() => setShowDefect(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                <button onClick={handleAddDefectLog} disabled={savingDefect || !defectForm.defect_type_id}
+                  style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (!defectForm.defect_type_id || savingDefect) ? 0.5 : 1 }}>
+                  {savingDefect ? '...' : (defectForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึกงานเสีย'))}
+                </button>
+            </>}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
                 {tr("บันทึกได้ตลอดเวลา แยกตามประเภทของเสีย")}
               </div>
@@ -7371,16 +7376,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   );
                 })()}
               </div>
-
-              <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-                <button onClick={() => setShowDefect(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={handleAddDefectLog} disabled={savingDefect || !defectForm.defect_type_id}
-                  style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (!defectForm.defect_type_id || savingDefect) ? 0.5 : 1 }}>
-                  {savingDefect ? '...' : (defectForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึกงานเสีย'))}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* Add downtime modal */}
@@ -7485,16 +7481,26 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           const fmtDateLabel = (dt) => { if (!dt) return ''; return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}`; };
           const workDate = new Date(`${fmtDate(selSession.work_date)}T12:00:00`);
           const isNextDay = (dt) => dt && dt.toDateString() !== workDate.toDateString();
+          /* ปุ่มบันทึกถูกปิดเมื่อไหร่ — คิดครั้งเดียวให้ footer (เดิมคิดใน IIFE ท้ายฟอร์ม) */
+          const dtNeedQaNote = qaTypeChangeNeedsReason({
+            orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
+            newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+          }) && !dtQaChangeNote.trim();
+          const dtInvalid = dtNeedQaNote || !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
           return (
-            <div className="overlay" style={{ zIndex: 2000 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,500px)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>⏱ {dtForm.id ? tr("แก้ไข Downtime") : tr("บันทึก Downtime")}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'right' }}>
-                    <div style={{ color: 'var(--blue)', fontWeight: 700 }}>{selSession.line_name}</div>
-                    <div>{selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</div>
-                  </div>
-                </div>
+            /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 · ตัวสแกนเครื่องซ้อนบนนี้กด Esc ปิดแค่ตัวสแกน (ScanModal 10/12) */
+            <Modal width={500} busy={savingDT} onClose={() => setShowDT(false)}
+              dirty={!!(dtForm.downtime_type_id || dtForm.description || dtForm.duration_min || dtForm.start_time
+                || dtForm.end_time || dtForm.machine_no || dtForm.mat_no)}
+              title={<>⏱ {dtForm.id ? tr("แก้ไข Downtime") : tr("บันทึก Downtime")}</>}
+              sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+              footer={<>
+                  <button onClick={() => setShowDT(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                  <button onClick={handleAddDT} disabled={savingDT || dtInvalid}
+                    style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (dtInvalid || savingDT) ? 0.5 : 1 }}>
+                    {savingDT ? '...' : (dtForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึก Downtime'))}
+                  </button>
+              </>}>
 
                 {/* Mode selector */}
                 <div style={{ display: 'flex', gap: 4, background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 4, marginBottom: 16 }}>
@@ -7751,23 +7757,6 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     </Field>
                   )}
                 </div>
-
-                <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-                  <button onClick={() => setShowDT(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                  {(() => {
-                    const dtNeedQaNote = qaTypeChangeNeedsReason({
-                      orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
-                      newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
-                    }) && !dtQaChangeNote.trim();
-                    const dtInvalid = dtNeedQaNote || !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
-                    return (
-                      <button onClick={handleAddDT} disabled={savingDT || dtInvalid}
-                        style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (dtInvalid || savingDT) ? 0.5 : 1 }}>
-                        {savingDT ? '...' : (dtForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึก Downtime'))}
-                      </button>
-                    );
-                  })()}
-                </div>
                 {dtScanOpen && (
                   <ScanModal
                     title={tr('สแกนเครื่องจักร')}
@@ -7792,8 +7781,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     onClose={() => setDtScanOpen(false)}
                   />
                 )}
-              </div>
-            </div>
+            </Modal>
           );
         })()}
       </div>

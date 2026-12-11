@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractPlanSeries, PLAN_ROWS, monthOfHeader, detectMonthColumns, detectVarRows, parseNum, extractValues, rowLabels } from '../kpiBaseImport.js';
+import { sheetScope, extractPlanSeries, PLAN_ROWS, monthOfHeader, detectMonthColumns, detectVarRows, parseNum, extractValues, rowLabels } from '../kpiBaseImport.js';
 
 const grid = [
   ['TSAT Monthly Report FY2026', null, null],
@@ -252,3 +252,20 @@ test('📅 extractPlanSeries: หยิบคอลัมน์ Plan ของ�
   const noPlan = [['x'], hdr, ['', '', 'Rolling', 'Actual', '', 'Rolling', 'Actual', '', 'Rolling', 'Actual', ''], ['Sale All / Head (All)', '', 1, 2, '', 3, 4, '', 5, 6, '']];
   assert.equal(extractPlanSeries(noPlan, { labelRe: PLAN_ROWS.sale_per_head }), null, 'ไม่มี Plan = null ห้ามเดา Rolling');
 });
+
+test('⭐ 11/12 sheetScope: ชีท P&L รวม (มียอดขาย/COGS) = ระดับโรงงาน · ชื่อชีทมีชื่อหน่วย = ระดับหน่วย · ไม่รู้ = unknown', () => {
+  const pl = [
+    ['No.', 'Particulars', 'Jan', 'Feb', 'Mar'],
+    [1, 'Sales from Product', 100, 110, 120],
+    [2, 'Total Sales', 130, 140, 150],
+    [3, 'Direct Labour', 10, 11, 12],
+    [4, 'Overhead Expenses', 20, 21, 22],
+  ];
+  assert.equal(sheetScope(pl, '2.PL Summary.', { unitNames: ['PD3'] }).level, 'plant');
+  assert.equal(sheetScope(pl, 'PL PD3', { unitNames: ['PD3'] }).level, 'unit');          // ชื่อชีทระบุหน่วยชนะ
+  const bySection = [['Particulars', 'Jan', 'Feb'], ['Direct Labour', 5, 6], ['Overhead Expenses', 7, 8]];
+  assert.equal(sheetScope(bySection, '6.BY Section', { unitNames: ['PD3'] }).level, 'unknown');
+  assert.equal(sheetScope([], '', {}).level, 'unknown');
+  assert.equal(sheetScope(pl, 'x', { unitNames: ['plant'] }).level, 'plant');            // 'plant' ไม่ใช่ชื่อหน่วย
+});
+

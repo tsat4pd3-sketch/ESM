@@ -324,6 +324,23 @@ export function extractPlanSeries(grid, { labelRe, monthRow = null } = {}) {
   return { row: ri, months, how };
 }
 
+/* 🏭 ระดับของชีท — "ชีทนี้เป็นยอดของใคร" (2026-12-11 · user: "ทำไมดึงไม่ตรง")
+   เคสจริง: เปิดตัวนำเข้าตอนดูขอบเขต PD3 แล้วเลือกชีท "2.PL Summary." (P&L ทั้งโรงงาน) ⇒ แถว DL/OH/RM ของ**ทั้งโรงงาน**
+   (DL 3.88M · OH 13.95M) ถูกเสนอให้เขียนทับค่าของ PD3 (DL 1.80M · OH 1.41M) เพราะตัวแปรระดับหน่วยถูกชี้ไปที่ "หน่วยที่ดูอยู่" เสมอ
+   กติกา: ชีทที่มีแถวยอดขาย/COGS (P&L รวม) = ระดับโรงงาน · ชื่อชีทที่มีชื่อหน่วย (เช่น "PL PD3") = ระดับหน่วยนั้น · นอกนั้นไม่รู้ (ปล่อยให้คนเลือก)
+   ⇒ ตัวแปรระดับหน่วย (dl/oh/raw_material/…) จากชีทระดับโรงงานต้องไม่ไหลเข้าหน่วยย่อย — โมดัลปิดช่อง + เขียนบอก */
+export function sheetScope(grid, name = '', { unitNames = [] } = {}) {
+  const nm = norm(name);
+  const units = (unitNames || []).map(u => norm(u)).filter(u => u && u !== 'plant');
+  const hit = units.find(u => nm.includes(u));
+  if (hit) return { level: 'unit', reason: `ชื่อชีทระบุหน่วย "${hit}"` };
+  if (!Array.isArray(grid) || !grid.length) return { level: 'unknown', reason: '' };
+  const rows = detectVarRows(grid, { sheetName: name });
+  const plantRows = ['sale_total', 'sale_product', 'cogs'].filter(k => rows[k] != null);
+  if (plantRows.length) return { level: 'plant', reason: 'ชีทนี้มีแถวยอดขาย/COGS = งบรวมทั้งโรงงาน' };
+  return { level: 'unknown', reason: '' };
+}
+
 export const IMPORT_MULTIPLIERS = [
   { value: 1, label: 'บาท (×1)' }, { value: 1000, label: 'พันบาท (×1,000)' }, { value: 1_000_000, label: 'ล้านบาท (×1,000,000)' },
 ];

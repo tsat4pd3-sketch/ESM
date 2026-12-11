@@ -9,7 +9,9 @@
   · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `1827f0ef` · sha256 19 ไฟล์ · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
   · ฝั่ง Supabase เดิม: รันแล้วอย่างเดียวคือ `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` (MAIN · ตรวจผลแล้ว)
 - **คิวถัดไป (เรียงตามที่ตกลง):**
-  1. ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` (ตอนนี้บันทึก token = error เพราะ 10f revoke `set_bot_token`)
+  1. ✅ 11/12 ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` — `TG_ON = !IS_GROUP` ใน `NotificationConfig.jsx`:
+     ไม่วาดช่อง Bot Token · ส่วนห้อง · ชิปห้องรายเรื่อง · ไม่ยิง `telegram_channels`/`bot_token_status` · แถบ info บอก "แจ้งในแอปเท่านั้น" ·
+     ข้อความที่อ้าง Telegram เปลี่ยนตาม · ระบบเดิมเหมือนเดิม (ด่านใน `appPlatformGate.test.mjs`)
   2. ขั้น C (คีย์ขอบเขตชื่อ→id/CC · §ขั้น C ข้างล่าง)
   3. ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา
   4. copy ไฟล์ storage → INET + ตั้ง backup

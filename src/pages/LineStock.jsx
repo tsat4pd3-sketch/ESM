@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import { stockLevel, UNRECONCILED } from '../utils/stockTrust';
 import { MoreMark } from '../components/InfoMore';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -296,13 +297,14 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
     setPartNoMap(pn);
   }, []);
 
-  // สถานะ stock ตาม min/max จริง (kanban_standards) — ถ้าไม่มี min ตั้งไว้ fallback < 10
+  /* สถานะ stock — นับเป็นกล่องตาม Packing std (`ks.std` = ชิ้นต่อกล่อง) เทียบ Min/Max (11/12 · คำสั่ง user)
+     ≤0 เทา เช็คสต็อก · 1 กล่อง แดง · ≤Min เหลือง · ≤Max เขียว · >Max ฟ้า ล้น — กติกาอยู่ utils/stockTrust.js ที่เดียว */
   const stockStatus = useCallback((qty, mat_no) => {
-    const min = ksMap[mat_no]?.min;
-    if (qty <= 0) return { label: 'หมด/ติดลบ', color:'var(--red)', bg:'var(--red-dim)', low:true };
-    if (min != null && qty <= min) return { label:`🟡 ${tr("ต่ำกว่า")} min (${min})`, color:'var(--amber)', bg:'var(--amber-dim)', low:true };
-    if (min == null && qty < 10)   return { label: 'เหลือน้อย', color:'var(--amber)', bg:'var(--amber-dim)', low:true };
-    return { label: tr("ปกติ"), color:'var(--green)', bg:'var(--green-dim)', low:false };
+    const ks = ksMap[mat_no];
+    const lv = stockLevel({ qty, pack: ks?.std, min: ks?.min, max: ks?.max });
+    const boxTxt = lv.boxes != null && !lv.noPack && qty > 0 ? ` · ${lv.boxes.toLocaleString()} ${tr('กล่อง')}` : '';
+    return { label: `${lv.icon} ${tr(lv.label)}${boxTxt}`, color: lv.color, bg: lv.bg, low: lv.low, unreconciled: lv.key === 'check',
+      title: lv.key === 'check' ? tr(UNRECONCILED.hint) : (lv.noPack ? tr('ยังไม่ตั้ง Packing std — เทียบเป็นชิ้นแทนกล่อง') : undefined) };
   }, [ksMap]);
 
   // on-hand ปัจจุบันของ line+mat (จาก stock ที่โหลดมา) — ใช้โชว์ในฟอร์ม + กันติดลบ
@@ -897,7 +899,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                               </td>
                               <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:16, fontWeight:900, color: st.color }}>{qty.toLocaleString()}</td>
                               <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)' }}>
-                                <span style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background: st.bg, color: st.color }}>{tr(st.label)}</span>
+                                <span title={st.title} style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background: st.bg, color: st.color, whiteSpace:'nowrap' }}>{st.label}</span>
                               </td>
                               {canIssue && (
                                 <td style={{ padding:'8px 14px', borderTop:'1px solid var(--border)' }}>
