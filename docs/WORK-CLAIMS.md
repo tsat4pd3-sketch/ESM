@@ -27,6 +27,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-11 · **AskBot คนมา/ขาด รอบ 4** (ค้นตามส่วนงาน · ค้นชื่อคน · ขาดงานบ่อยเกินค่าเฉลี่ย) · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` `supabase/functions/askbot-ai/index.ts` `src/utils/__tests__/askBot.test.mjs` `docs/modules/askbot.md` · ไม่มี migration
+- หลัก · เริ่ม 2026-12-11 · **/pm?tab=forecast แถบกรองมาตรฐาน + ตาราง rec-list + แก้ forecast period_month** (ตามรูป user) · แตะ: `src/pages/PmForecast.jsx` · `src/components/PmUsageBoard.jsx`
 - หลัก · เริ่ม 2026-12-11 · **รูปอะไหล่ → `cropStd('item')`** (ตามโน้ต smf01 08/12) · แตะ: `src/components/SparePartMaster.jsx` (บรรทัดครอปรูปบรรทัดเดียว) `src/utils/__tests__/regressionGuards.test.mjs` (ถอด allowlist + ทะเบียนอัปโหลด) `docs/modules/storage-images.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-11 · นำเข้า Monthly report: ชีท PL Summary (ยอดทั้งโรงงาน) ห้ามเขียน DL/OH/RM ทับหน่วยย่อย (PD3) · แตะ: `src/utils/kpiBaseImport.js` · `src/components/KpiBaseImportModal.jsx` · `src/utils/__tests__/kpiBaseImport.test.mjs` · `docs/modules/obeya-kpi-board.md`
 - หลัก · เริ่ม 2026-12-10 11:35 · **แตก `AddUser.jsx` เป็นโฟลเดอร์ย่อย** (ย้ายโค้ดล้วน พฤติกรรมไม่เปลี่ยน · ต่อจาก EventLog/AdoptionOutlook) · แตะ: `src/pages/AddUser.jsx` `src/pages/addUser/**`(ใหม่) `src/utils/__tests__/regressionGuards.test.mjs`(SPLIT_PAGES) `src/utils/__tests__/fixtures/colorBaseline.json` `docs/modules/file-structure.md` · 🙏 งานกวาด emoji ข้ามไฟล์นี้ไว้ก่อน
