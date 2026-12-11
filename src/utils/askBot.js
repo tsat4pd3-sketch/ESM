@@ -263,6 +263,18 @@ export function followUpText(prev, text, today, { shiftNow = null } = {}) {
   return base ? `${base} ${t.replace(/^(ของ|แล้ว)|ล่ะ$|ละ$/g, '').trim()}` : null;
 }
 
+/* 🔁 ถามแค่ช่วงเวลาเดี่ยวๆ ("ของเมื่อวาน") ไม่มีคำถามก่อนหน้าให้ต่อ ⇒ ถามกลับว่าเรื่องไหน (user เคาะ 11/12 · ห้ามเดาเรื่อง)
+   คืนรายการปุ่มให้แตะ หรือ null = ไม่ใช่คำถามแบบนี้ */
+export const PERIOD_ONLY_TOPICS = ['ยอดผลิต', 'oee', 'downtime สูงสุด', 'ของเสียสูงสุด', 'มาทำงานกี่คน'];
+export function periodOnlyHints(text, today, { shiftNow = null } = {}) {
+  const t = String(text || '').toLowerCase().trim();
+  const q = parseQuestion(t, today, { shiftNow });
+  if (q.intent || q.subject.replace(/แล้ว|ล่ะ|ละ/g, '').trim()) return null;
+  if (!periodFromText(t, today) && !shiftFromText(t, shiftNow, today)) return null;
+  const when = t.replace(/^(ของ|แล้ว)|ล่ะ$|ละ$/g, '').trim();
+  return when ? PERIOD_ONLY_TOPICS.map(k => `${k} ${when}`) : null;
+}
+
 /** ค่าตั้งต้นของช่วง (เมื่อคำถามไม่ได้บอก) — จอต้องเขียนว่า "ไม่ได้ระบุช่วง ใช้…" */
 export function defaultPeriod(key, today) {
   const p = periodFromText(key === 'today' ? tr("วันนี้") : key === 'week' ? 'สัปดาห์นี้' : 'เดือนนี้', today);
