@@ -193,7 +193,7 @@
 - **E1 จอ `/group-admin` (12/12):** `src/pages/GroupAdmin.jsx` · ทางเข้า = **เมนูโปรไฟล์** (ไม่อยู่ `NAV_ITEMS` · ไม่ seed `page:`)
   โผล่เฉพาะบัตร grp มี `su` หรือ `adm` (`utils/grpAdminClaims.js` แกะบัตร · `utils/grpAdmin.js` hook) · route/lazy หลัง `IS_GROUP`
   · 🔴 **ด่านจริง = RPC ฝั่งฐาน** (จอแค่ซ่อนปุ่ม) · มอบ/ถอดมีผลเมื่อผู้นั้น login ใหม่ หรือ ≤ ~1 ชม. (อายุบัตร)
-  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `97a219e8`
+  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `71ace4af` (รวม E2)
 - **E2 สิทธิ์ต่อไซต์ (13/12):** `20261213a` (Main) — `role_permissions.scope_node_id` (null = แม่แบบกรุ๊ป · แถวเดิมทั้งหมด) + `scope_key` (generated)
   ⇒ unique ใหม่ `(scope_key, role, permission_key)` (ถอด unique เดิม) · ตัวตัดสินแหล่งเดียว **`grp.perm_for(uid, key)`** = ไซต์ของคนนั้นก่อน ไม่มีแถวไซต์ = แม่แบบ
   (`has_perm` + `wf_profile_has_perm` เรียกตัวนี้ · เนื้อเดิมเก็บ `grp.fn_backup` kind `site_perm`) · role admin/บัญชีกลาง/bucket dept_admin กติกาเดิม
