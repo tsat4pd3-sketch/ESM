@@ -2,16 +2,16 @@
 // เคสจริง 11/12: 115 คู่ไลน์+พาร์ท ติดลบรวม −325,018 ชิ้น ทั้งที่ของจริงบนชั้นไม่ได้หมด
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isUnreconciled, UNRECONCILED } from '../stockTrust.js'
+import { isUnreconciled, UNRECONCILED, stockLevel } from '../stockTrust.js'
 import { forecastRunout, RUNOUT_REASON } from '../wipRunout.js'
 import { minAlerts, refillNeed, minAlertSummary } from '../replenish.js'
 import { zoneFill, zoneHealth } from '../storageZones.js'
 import { splitLevels } from '../partRefStock.js'
 
-test('isUnreconciled — ติดลบเท่านั้น · 0/บวก/อ่านไม่ออก = false', () => {
+test('isUnreconciled — ≤ 0 (ติดลบ/ศูนย์ต้องเช็ค) · บวก/อ่านไม่ออก = false', () => {
   assert.equal(isUnreconciled(-1), true)
   assert.equal(isUnreconciled('-2077'), true)
-  assert.equal(isUnreconciled(0), false)
+  assert.equal(isUnreconciled(0), true)
   assert.equal(isUnreconciled(5), false)
   assert.equal(isUnreconciled(null), false)
   assert.equal(isUnreconciled(''), false)
@@ -21,8 +21,8 @@ test('isUnreconciled — ติดลบเท่านั้น · 0/บวก/
 test('wipRunout — WIP ติดลบ ไม่ใช่ "ขาดแล้ว" แต่เป็น unreconciled (ไม่พลอตเวลา)', () => {
   const r = forecastRunout({
     orders: [{ matNo: 'FG1', qty: 100, qtyActual: 0, openedAt: '2026-12-11T01:00:00Z' }],
-    bomOf: () => [{ mat_no: 'C1', qty_per_unit: 1 }, { mat_no: 'C2', qty_per_unit: 1 }],
-    wipOf: (m) => (m === 'C1' ? -2077 : 0),
+    bomOf: () => [{ mat_no: 'C1', qty_per_unit: 1 }, { mat_no: 'C2', qty_per_unit: 1 }, { mat_no: 'C3', qty_per_unit: 1 }],
+    wipOf: (m) => (m === 'C1' ? -2077 : m === 'C2' ? 0 : 50),
     ctOf: () => 10,
     nowMs: Date.parse('2026-12-11T02:00:00Z'),
   })
@@ -31,8 +31,9 @@ test('wipRunout — WIP ติดลบ ไม่ใช่ "ขาดแล้�
   assert.equal(c1.reason, 'unreconciled')
   assert.equal(c1.runoutMs, null)
   assert.equal(RUNOUT_REASON.unreconciled.tone, 'muted')
-  assert.equal(c2.reason, 'out')            // 0 พอดียังเป็นสัญญาณเดิม
-  assert.equal(r.counts.unreconciled, 1)
+  assert.equal(c2.reason, 'unreconciled')   // 0 = ต้องเช็คว่าหมดจริง (11/12)
+  assert.equal(r.parts.find(p => p.mat_no === 'C3').reason, 'soon')   // ของที่มีแล้วหมดระหว่างแผน = ยังเตือนได้
+  assert.equal(r.counts.unreconciled, 2)
 })
 
 test('replenish — ติดลบเข้ากองตอบไม่ได้ + ธง · refillNeed ไม่เสนอเติมเกิน', () => {
@@ -69,5 +70,26 @@ test('splitLevels — ของที่ผลิตเองยอดติด�
   assert.equal(out.produceDue.length, 0)
   assert.equal(out.produceUnknown.length, 1)
   assert.equal(out.produceUnknown[0].unreconciled, true)
-  assert.equal(splitLevels([], ctx, () => 0).produceDue.length, 1)   // 0 พอดียังเป็นสัญญาณเดิม
+  assert.equal(splitLevels([], ctx, () => 50).produceDue.length, 1)   // มีของแต่ถึง Min = ยังต้องผลิตเติม
+})
+
+test('stockLevel — นับเป็นกล่อง: ≤0 เทา · 1 กล่อง แดง · ≤Min เหลือง · ≤Max เขียว · >Max ฟ้า', () => {
+  const S = { pack: 400, min: 1200, max: 6000 }              // ทะเบียนจริง 20058484 (Min 3 กล่อง · Max 15 กล่อง)
+  assert.equal(stockLevel({ ...S, qty: -50 }).key, 'check')
+  assert.equal(stockLevel({ ...S, qty: 0 }).key, 'check')
+  assert.equal(stockLevel({ ...S, qty: 1 }).key, 'one')        // เศษกล่อง = 1 กล่อง
+  assert.equal(stockLevel({ ...S, qty: 400 }).key, 'one')
+  assert.equal(stockLevel({ ...S, qty: 401 }).key, 'low')      // 2 กล่อง
+  assert.equal(stockLevel({ ...S, qty: 1200 }).key, 'low')     // = Min (3 กล่อง) ยังเหลือง
+  assert.equal(stockLevel({ ...S, qty: 1201 }).key, 'ok')
+  assert.equal(stockLevel({ ...S, qty: 6000 }).key, 'ok')
+  assert.equal(stockLevel({ ...S, qty: 6001 }).key, 'over')
+  assert.equal(stockLevel({ ...S, qty: 1201 }).boxes, 4)
+  // ไม่รู้ Packing std = เทียบเป็นชิ้น + ธง (ห้ามเดาขนาดกล่อง)
+  const np = stockLevel({ qty: 1, min: 1200, max: 6000 })
+  assert.equal(np.noPack, true)
+  assert.equal(np.key, 'low')
+  // ไม่ได้ตั้ง Min/Max แต่รู้กล่อง: 1 กล่อง ยังแดง · มากกว่านั้น = ยังไม่ตั้ง
+  assert.equal(stockLevel({ qty: 100, pack: 400 }).key, 'one')
+  assert.equal(stockLevel({ qty: 900, pack: 400 }).key, 'noStd')
 })

@@ -1,5 +1,5 @@
 import { tr } from './i18n.js';
-import { isUnreconciled } from './stockTrust.js';   // 🔢 ยอดติดลบ = ยังไม่ตรง ไม่ใช่ต่ำกว่า Min (11/12)
+import { stockLevel } from './stockTrust.js';   // 📦 สีตามกล่อง: ≤0 เช็คสต็อก · 1 กล่อง แดง · ≤Min เหลือง (11/12)
 /**
  * 🏬 storageZones — สูตรกลางของ "โซนจัดเก็บในคลัง" (WMS เฟส 1 · 2026-08-25)
  *
@@ -52,9 +52,11 @@ export function zoneFill(zone, stockByMat = {}, pkgOf = () => null, stdOf = () =
       mat_no: m, qty,
       pkgs: pkg > 0 ? Math.ceil(qty / pkg) : null,  // ไม่รู้ขนาดกล่อง = null ห้ามเดา
       min, max,
-      unreconciled: isUnreconciled(qty),
-      short: min != null && min > 0 && qty < min && !isUnreconciled(qty),
-      over: max != null && max > 0 && qty > max,
+      ...(() => {
+        const lv = stockLevel({ qty, pack: pkg, min, max });
+        return { level: lv.key, unreconciled: lv.key === 'check', oneBox: lv.key === 'one',
+          short: lv.key === 'one' || lv.key === 'low', over: lv.key === 'over' };
+      })(),
     };
   });
   const totQty = mats.reduce((a, x) => a + Math.max(0, x.qty), 0);   // ยอดติดลบไม่หักกล่องของตัวอื่น
@@ -68,6 +70,7 @@ export function zoneFill(zone, stockByMat = {}, pkgOf = () => null, stdOf = () =
     shortCount: mats.filter(x => x.short).length,
     overMaxCount: mats.filter(x => x.over).length,
     unreconciledCount: mats.filter(x => x.unreconciled).length,
+    oneBoxCount: mats.filter(x => x.oneBox).length,
   };
 }
 
@@ -78,18 +81,20 @@ export function zoneFill(zone, stockByMat = {}, pkgOf = () => null, stdOf = () =
  */
 export function zoneHealth(f) {
   if (!f || !f.mats.length) return 'idle';
-  if (f.shortCount) return 'bad';
+  /* 📦 11/12 แดง = มีพาร์ทเหลือ 1 กล่อง หรือโซนล้นความจุ · ถึง Min (> 1 กล่อง) = เหลือง · ยอด ≤0 ไม่ตัดสิน (เช็คสต็อก) */
+  if (f.oneBoxCount) return 'bad';
   if (f.fillPct != null && f.fillPct >= 100) return 'bad';
-  if ((f.fillPct != null && f.fillPct >= 85) || f.overMaxCount) return 'ok';
+  if (f.shortCount || (f.fillPct != null && f.fillPct >= 85) || f.overMaxCount) return 'ok';
   return 'good';
 }
 
 export function zoneHealthText(f) {
   if (!f || !f.mats.length) return ("" + tr("ยังไม่ผูก MAT"));
-  if (f.shortCount) return `🟥 ต่ำกว่า Min ${f.shortCount} รายการ`;
+  if (f.oneBoxCount) return `🔴 เหลือ 1 กล่อง ${f.oneBoxCount} รายการ`;
+  if (f.shortCount) return `🟡 ถึง Min ${f.shortCount} รายการ`;
   if (f.fillPct != null && f.fillPct >= 100) return `⚠ ล้นความจุ ${f.fillPct}%`;
   const boxes = f.unknownPkg ? `${f.totPkgs}+? กล่อง` : `${f.totPkgs} กล่อง`;
-  if (f.unreconciledCount) return `${boxes} · 🔢 ${tr('ยอดยังไม่ตรง')} ${f.unreconciledCount} ${tr('รายการ — นับสต็อก')}`;
+  if (f.unreconciledCount) return `${boxes} · 🔢 ${tr('เช็คสต็อก')} ${f.unreconciledCount} ${tr('รายการ (ยอด ≤ 0)')}`;
   if (f.fillPct != null) return `${boxes} · ${f.fillPct}%${f.fillPct >= 85 ? ' ใกล้เต็ม' : ''}`;
   if (f.overMaxCount) return `${boxes} · เกิน Max ${f.overMaxCount} รายการ`;
   return boxes;

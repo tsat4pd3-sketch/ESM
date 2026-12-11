@@ -31,12 +31,18 @@ test('ไม่กรอก capacity → fill% null แม้รู้ pkg ค�
   assert.equal(zoneHealth(f), 'good');
 });
 
-test('ต่ำกว่า Min → bad (แดงนิ่ง) · min ที่ null ไม่นับเป็น 0', () => {
+test('📦 นับเป็นกล่อง (11/12): เหลือ 1 กล่อง → bad · ถึง Min (>1 กล่อง) → ok(เหลือง) · ยอด 0 = เช็คสต็อก ไม่ใช่ short', () => {
   const f = zoneFill({ capacity_pkg: 100, mat_nos: ['A', 'B'] }, { A: 50, B: 0 }, pkgOf, stdOf);
-  assert.equal(f.mats[0].short, true);   // 50 < min 200
-  assert.equal(f.mats[1].short, false);  // B ไม่มี min — Number(null)=0 ต้องไม่หลอกว่า short
+  assert.equal(f.mats[0].short, true);   // 50 ชิ้น = 1 กล่อง (กล่องละ 100)
+  assert.equal(f.mats[0].oneBox, true);
+  assert.equal(f.mats[1].short, false);  // B = 0 → เช็คสต็อก (และไม่มี min — Number(null)=0 ต้องไม่หลอกว่า short)
+  assert.equal(f.mats[1].unreconciled, true);
   assert.equal(zoneHealth(f), 'bad');
-  assert.match(zoneHealthText(f), /ต่ำกว่า Min 1/);
+  assert.match(zoneHealthText(f), /เหลือ 1 กล่อง 1/);
+  const y = zoneFill({ capacity_pkg: 100, mat_nos: ['A'] }, { A: 150 }, pkgOf, stdOf);   // 2 กล่อง ≤ Min 2 กล่อง
+  assert.equal(y.mats[0].short, true);
+  assert.equal(zoneHealth(y), 'ok');
+  assert.match(zoneHealthText(y), /ถึง Min 1/);
 });
 
 test('ล้นความจุ ≥100% → bad · ใกล้เต็ม ≥85% → ok · เกิน Max → ok', () => {

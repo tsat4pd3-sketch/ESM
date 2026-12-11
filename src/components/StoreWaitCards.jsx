@@ -21,7 +21,7 @@
    ⚠️ อ่านอย่างเดียว — การ์ดกดแล้วพาไปบอร์ดสโตร์ที่ลงมือจริง ไม่มีปุ่มเขียนข้อมูล (จอ kiosk · kioskRoutes.js)
    ══════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { isUnreconciled, UNRECONCILED } from '../utils/stockTrust';
+import { stockLevel, UNRECONCILED } from '../utils/stockTrust';
 import PartCard, { partCardGrid } from './PartCard';
 import MatLabel from './MatLabel';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -59,6 +59,7 @@ export function useStoreTv({ enabled, inScope, scoped, knownLines }) {
   const [raw, setRaw] = useState([]);
   const [lotById, setLotById] = useState({});
   const [matRows, setMatRows] = useState([]);
+  const [packOf, setPackOf] = useState({});   // mat_no → ชิ้นต่อกล่อง (Packing std.)
   const [err, setErr] = useState(null);       // เคส A–E (วิว)
   const [reqErr, setReqErr] = useState(null); // คิวคำขอจากไลน์
   const [loaded, setLoaded] = useState(false);
@@ -107,11 +108,15 @@ export function useStoreTv({ enabled, inScope, scoped, knownLines }) {
     /* พาร์ทต่ำกว่า Min → ไลน์ไหนถือ/ใช้พาร์ทนั้น (แถวสต็อก + ทะเบียน min/max ต่อไลน์) เพื่อคัดตามส่วนงาน */
     const aMats = [...new Set((abnRes.data || []).filter(r => r.code === 'A').map(r => r.mat_no).filter(Boolean))];
     if (aMats.length) {
-      const [st, lv] = await Promise.all([
+      const [st, lv, ks] = await Promise.all([
         fetchByIds(aMats, (part) => supabaseDR.from('line_stock_summary').select('mat_no, line_name').in('mat_no', part), { orderBy: 'mat_no' }),
         fetchByIds(aMats, (part) => supabaseDR.from('line_part_levels').select('mat_no, line_name').eq('is_active', true).in('mat_no', part), { orderBy: 'mat_no' }),
+        /* 📦 11/12 Packing std. — สีแถวนับเป็นกล่อง (utils/stockTrust.js) · อ่านไม่ได้ = เทียบเป็นชิ้น (stockLevel ติดธง noPack) */
+        fetchByIds(aMats, (part) => supabaseDR.from('kanban_standards').select('mat_no, qty_per_kanban').eq('is_active', true).in('mat_no', part), { orderBy: 'mat_no' }),
       ]);
       if (st.error || lv.error) setErr(`${tr("ผูกพาร์ทจะขาดเข้าไลน์ไม่ได้")}: ${st.error || lv.error}`);
+      const pk = {}; (ks.rows || []).forEach(r => { if (r.mat_no && r.qty_per_kanban > 0) pk[r.mat_no] = r.qty_per_kanban; });
+      setPackOf(pk);
       setMatRows([...(st.rows || []), ...(lv.rows || [])]);
     } else setMatRows([]);
   }, []);
@@ -162,7 +167,7 @@ export function useStoreTv({ enabled, inScope, scoped, knownLines }) {
     return m;
   }, [reqLines, waiting]);
 
-  return { loaded, err, reqErr, req, reqLines, waiting, short, poPending, lineMap };
+  return { loaded, err, reqErr, req, reqLines, waiting, short, poPending, lineMap, packOf };
 }
 
 /** การ์ดคำขอ 1 ใบ = `<PartCard>` มาตรฐาน (UI §6.23) — ห้ามวาดหน้าตาการ์ดเองที่นี่ */
@@ -194,7 +199,7 @@ const SHORT_SHOW = 8;
 
 export default function StoreWaitCards({ data, navigate, big = 1 }) {
   const imgOf = usePartImages();
-  const { loaded, err, reqErr, req, reqLines, waiting, short, poPending } = data;
+  const { loaded, err, reqErr, req, reqLines, waiting, short, poPending, packOf = {} } = data;
   const nLines = Object.keys(reqLines).length;
   const goQueue = () => navigate?.('/heijunka');
 
@@ -285,16 +290,16 @@ export default function StoreWaitCards({ data, navigate, big = 1 }) {
         </div>
       )}
       {short.rows.slice(0, SHORT_SHOW).map((r, i) => {
-        /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง ไม่ใช่ "หมด" (utils/stockTrust.js) — เทา + บอกให้นับ */
-        const unrec = isUnreconciled(r.qty_on_hand);
-        const out = !unrec && Number(r.qty_on_hand) <= 0;
+        /* 📦 11/12 สีตามกล่อง (utils/stockTrust.js): ≤0 เทา เช็คสต็อก · 1 กล่อง แดง · ≤Min เหลือง */
+        const lvl = stockLevel({ qty: r.qty_on_hand, pack: packOf[r.mat_no], min: r.min_qty });
+        const unrec = lvl.key === 'check';
         return (
           <div key={`${r.mat_no}-${i}`} onClick={() => navigate?.('/line-stock')}
             style={{ cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderTop: '1px solid var(--border)' }}>
             {/* ครบ 3 ค่าผ่านของกลาง — รหัสไม่ถูกตัด ชื่อตัดได้ตัวเดียว */}
             <MatLabel mat={r.mat_no} name={r.part_name} size={12} style={{ minWidth: 0, flex: 1 }} />
-            <span style={{ width: 120, flexShrink: 0, textAlign: 'right', fontSize: 13, fontWeight: 900, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: unrec ? UNRECONCILED.color : out ? '#ef4444' : '#facc15' }} title={unrec ? tr(UNRECONCILED.hint) : undefined}>
-              {unrec ? `${UNRECONCILED.icon} ${tr(UNRECONCILED.short)}` : out ? tr("หมด") : fmtQty(r.qty_on_hand)}
+            <span style={{ width: 120, flexShrink: 0, textAlign: 'right', fontSize: 13, fontWeight: 900, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: lvl.color }} title={unrec ? tr(UNRECONCILED.hint) : undefined}>
+              {unrec ? `${UNRECONCILED.icon} ${tr(UNRECONCILED.short)}` : fmtQty(r.qty_on_hand)}
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}> / {fmtQty(r.min_qty)}</span>
             </span>
           </div>
