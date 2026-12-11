@@ -51,20 +51,20 @@ export function scopeLabel(kind, value) {
    ⚠️ `deepest` = ระดับลึกสุดที่ข้อมูลไปถึงจริง **วัดจาก DB ไม่ใช่ความหวัง** — ตั้ง KPI ลึกกว่านี้
       จอต้องเขียนว่า "ข้อมูลไปไม่ถึงระดับนี้" ไม่ใช่โชว์ค่าว่างหรือ 0 (กฎความซื่อสัตย์ของจอ) */
 export const KPI_PROVIDERS = [
-  { key: 'manual',       kind: 'manual',  label: '✍️ กรอกมือ',              deepest: 'line',        unit: null,   note: 'ระบุเจ้าของตัวเลขที่ช่อง "ที่มา"' },
-  { key: 'formula',      kind: 'formula', label: '🧮 สูตรจากตัวแปรฐาน',     deepest: 'cost_center', unit: null,   note: 'เลือกสูตรใน provider_config.formula' },
-  { key: 'oee',          kind: 'auto',    label: '⚙️ OEE (A×P×Q)',          deepest: 'line',        unit: '%',    note: 'production_sessions · ผ่าน src/utils/oee.js เท่านั้น' },
-  { key: 'ppm',          kind: 'auto',    label: '🎯 PPM ของเสียภายใน',      deepest: 'line',        unit: 'PPM',  note: '(ของเสีย ÷ ยอดผลิต) × 1e6 — ยืนยัน 3 แหล่ง §10.3' },
-  { key: 'defect_cost',  kind: 'auto',    label: '💸 มูลค่าของเสีย',          deepest: 'line',        unit: 'บาท',  note: 'defect_logs × defectUnitCost' },
+  { key: 'manual',       kind: 'manual',  label: 'กรอกมือ',              deepest: 'line',        unit: null,   note: 'ระบุเจ้าของตัวเลขที่ช่อง "ที่มา"' },
+  { key: 'formula',      kind: 'formula', label: 'สูตรจากตัวแปรฐาน',     deepest: 'cost_center', unit: null,   note: 'เลือกสูตรใน provider_config.formula' },
+  { key: 'oee',          kind: 'auto',    label: 'OEE (A×P×Q)',          deepest: 'line',        unit: '%',    note: 'production_sessions · ผ่าน src/utils/oee.js เท่านั้น' },
+  { key: 'ppm',          kind: 'auto',    label: 'PPM ของเสียภายใน',      deepest: 'line',        unit: 'PPM',  note: '(ของเสีย ÷ ยอดผลิต) × 1e6 — ยืนยัน 3 แหล่ง §10.3' },
+  { key: 'defect_cost',  kind: 'auto',    label: 'มูลค่าของเสีย',          deepest: 'line',        unit: 'บาท',  note: 'defect_logs × defectUnitCost' },
   { key: 'downtime_min', kind: 'auto',    label: '⏱️ นาทีเครื่องหยุด',        deepest: 'line',        unit: 'นาที', note: 'downtime_logs (duration_min เต็ม ไม่ใช่ตัวหักฐานเวลา)' },
-  { key: 'mtbf',         kind: 'auto',    label: '🔧 MTBF',                  deepest: 'line',        unit: 'ชม.',  note: 'ผ่าน src/utils/oee.js · ⚠️ ใบ JIG ใช้ "นาที" เด็คใช้ "ชม." — ตั้งหน่วยให้ตรงใบ' },
-  { key: 'mttr',         kind: 'auto',    label: '🔧 MTTR',                  deepest: 'line',        unit: 'ชม.',  note: 'เหมือน MTBF' },
-  { key: 'pm_percent',   kind: 'auto',    label: '🛠️ PM ตามแผน',            deepest: 'line',        unit: '%',    note: 'โมดูล PM' },
-  { key: 'mo_on_target', kind: 'auto',    label: '📋 ใบ MO ปิดตามเป้า',       deepest: 'department',  unit: '%',    note: 'mtn_orders (JIG: 455/456)' },
-  { key: 'safety_case',  kind: 'auto',    label: '🦺 เหตุความปลอดภัย',        deepest: 'section',     unit: 'Case', note: 'safety_events · line_name เป็น optional ⇒ ลึกกว่าส่วนงานอาจไม่ครบ' },
-  { key: 'produced_qty', kind: 'auto',    label: '📦 ยอดผลิต',               deepest: 'line',        unit: 'ชิ้น', note: 'prod_orders ผ่าน orderTotal' },
-  { key: 'manpower',     kind: 'auto',    label: '🧑‍🏭 กำลังคนเฉลี่ย',        deepest: 'line',        unit: 'คน',   note: 'daily_production_logs.assigned_line' },
-  { key: 'training_pct', kind: 'auto',    label: '🎓 TS Academy (% อบรม)',   deepest: 'department',  unit: '%',    note: 'ojt_training_attendees ÷ employees · ⚠️ ต้องตกลงเกณฑ์ "ผ่าน" ก่อน' },
+  { key: 'mtbf',         kind: 'auto',    label: 'MTBF',                  deepest: 'line',        unit: 'ชม.',  note: 'ผ่าน src/utils/oee.js · ⚠️ ใบ JIG ใช้ "นาที" เด็คใช้ "ชม." — ตั้งหน่วยให้ตรงใบ' },
+  { key: 'mttr',         kind: 'auto',    label: 'MTTR',                  deepest: 'line',        unit: 'ชม.',  note: 'เหมือน MTBF' },
+  { key: 'pm_percent',   kind: 'auto',    label: 'PM ตามแผน',            deepest: 'line',        unit: '%',    note: 'โมดูล PM' },
+  { key: 'mo_on_target', kind: 'auto',    label: 'ใบ MO ปิดตามเป้า',       deepest: 'department',  unit: '%',    note: 'mtn_orders (JIG: 455/456)' },
+  { key: 'safety_case',  kind: 'auto',    label: 'เหตุความปลอดภัย',        deepest: 'section',     unit: 'Case', note: 'safety_events · line_name เป็น optional ⇒ ลึกกว่าส่วนงานอาจไม่ครบ' },
+  { key: 'produced_qty', kind: 'auto',    label: 'ยอดผลิต',               deepest: 'line',        unit: 'ชิ้น', note: 'prod_orders ผ่าน orderTotal' },
+  { key: 'manpower',     kind: 'auto',    label: 'กำลังคนเฉลี่ย',        deepest: 'line',        unit: 'คน',   note: 'daily_production_logs.assigned_line' },
+  { key: 'training_pct', kind: 'auto',    label: 'TS Academy (% อบรม)',   deepest: 'department',  unit: '%',    note: 'ojt_training_attendees ÷ employees · ⚠️ ต้องตกลงเกณฑ์ "ผ่าน" ก่อน' },
 ];
 
 export const providerOf = (key) => KPI_PROVIDERS.find(p => p.key === key) || null;
@@ -711,10 +711,10 @@ export const KPI_TOTAL_WEIGHT = 50;
    คีย์ต้องตรงกับ `kpi_standard_items.perspective` และ `kpi_definitions.category` เป๊ะ
    ⚠️ เคยเขียนลิสต์นี้ซ้ำในหน้า — ย้ายมาที่เดียว 2026-09-23 (แก้ป้ายที่นี่ที่เดียวพอ) */
 export const KPI_PERSPECTIVES = [
-  { key: 'financial', label: '💰 Financial' },
-  { key: 'customer',  label: '🤝 Customer' },
-  { key: 'internal',  label: '🏭 Internal Process' },
-  { key: 'learning',  label: '📚 Learning & Growth' },
+  { key: 'financial', label: 'Financial' },
+  { key: 'customer',  label: 'Customer' },
+  { key: 'internal',  label: 'Internal Process' },
+  { key: 'learning',  label: 'Learning & Growth' },
 ];
 export const perspectiveLabel = (k) => KPI_PERSPECTIVES.find(c => c.key === k)?.label || k || '';
 

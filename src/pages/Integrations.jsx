@@ -13,6 +13,7 @@ import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';
 import EnergyMqttTopics from '../components/EnergyMqttTopics';
 import MachineFactsPanel from '../components/MachineFactsPanel';
 import IntegrationGuide from '../components/IntegrationGuide';
@@ -24,12 +25,13 @@ import { RATE } from '../utils/refreshRates';
 import { can } from '../utils/permissions';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { energyPointOptions, energyZonesFrom } from '../utils/energy';
-import { mergeKinds, kindOf, kindLabel, sourceStatus, healthBars, SOURCE_STALE_MIN, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
+import { mergeKinds, kindOf, kindLabel, sourceStatus, healthBars, SOURCE_STALE_MIN } from '../utils/integrationKinds';
 import { buildNodeRedFlow, envVarName } from '../utils/nodeRedFlow';
 import { bkkDateStr } from '../utils/workDate';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, last_result, updated_at, updated_by';
 const INGEST_URL = `${DR_BASE_URL}/functions/v1/ingest-energy`;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)' };
@@ -289,7 +291,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
             <span style={{ marginLeft: 10, fontSize: 12, fontWeight: 700, color: m.color, border: `1px solid ${m.color}`, borderRadius: 999, padding: '1px 10px', verticalAlign: 'middle' }}>● {tr(m.label)}</span>
             {canManage && (
               <button type="button" className="pg-btn" style={{ marginLeft: 8, verticalAlign: 'middle' }} disabled={!!busy}
-                onClick={() => setEdit({ name: src.name || '', note: src.note || '', kinds: [...(src.kinds || [])] })}>✏️ {tr('แก้ชื่อ / หมายเหตุ / ชนิดข้อมูล')}</button>
+                onClick={() => setEdit({ name: src.name || '', note: src.note || '', kinds: [...(src.kinds || [])] })}><Icon glyph="✏️" size="1em" /> {tr('แก้ชื่อ / หมายเหตุ / ชนิดข้อมูล')}</button>
             )}
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{src.code}{src.note ? ` · ${src.note}` : ''} {tr('· ไม่มีค่าใหม่เกิน')} {SOURCE_STALE_MIN} {tr("นาที = ขาดการติดต่อ")}</div>
@@ -299,13 +301,13 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
 
       <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <button type="button" className="pg-btn primary" onClick={download} disabled={!flow.nodes.length}>{tr('⬇ ดาวน์โหลด flow')}</button>
-        <button type="button" className="pg-btn" onClick={copyFlow} disabled={!flow.nodes.length}>{tr('📋 คัดลอก flow')}</button>
+        <button type="button" className="pg-btn" onClick={copyFlow} disabled={!flow.nodes.length}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</>}</button>
         {canManage && <>
           <button type="button" className="pg-btn" disabled={!!busy}
             onClick={() => act('rotate', 'ออกรหัสใหม่', src.key_hint
               ? 'ออกรหัสใหม่แล้ว รหัสเดิมจะใช้ไม่ได้ทันที — Node-RED ที่ใช้รหัสเดิมจะส่งไม่เข้าจนกว่าจะเปลี่ยน ยืนยัน?'
               : 'ออกรหัสของต้นทางนี้ (secret กลางเดิมยังใช้ได้จนกว่าจะกด "เลิกใช้รหัสกลาง") ยืนยัน?')}>
-            🔑 {src.key_hint ? tr("เปลี่ยนรหัสลับ") : tr("ออกรหัสของต้นทางนี้")}</button>
+            <Icon glyph="🔑" size="1em" /> {src.key_hint ? tr("เปลี่ยนรหัสลับ") : tr("ออกรหัสของต้นทางนี้")}</button>
           {src.legacy_secret && src.key_hint && (
             <button type="button" className="pg-btn" disabled={!!busy}
               onClick={() => act('legacy_off', 'เลิกใช้รหัสกลาง', 'ยืนยันว่า Node-RED เปลี่ยนไปใช้ ESM_SOURCE_KEY แล้ว? หลังกด รหัสกลางเดิมจะส่งเข้าต้นทางนี้ไม่ได้')}>
@@ -404,29 +406,28 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
   const custom = kinds.filter(k => k.custom);
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-        <div style={{ fontSize: 12.5, color: 'var(--text2)', flex: '1 1 320px' }}>
-          {tr('ชนิดในตัว = ESM มีปลายทางเฉพาะ (แก้ได้แค่ชื่อ/ไอคอน/คำอธิบาย) · ชนิดที่เพิ่มเอง = ค่าเซนเซอร์ทั่วไป (อุณหภูมิ · การสั่นสะเทือน ฯลฯ) เก็บรายนาที')} {SENSOR_KEEP_DAYS} {tr('วัน + สรุปรายวัน')}
-        </div>
-        {canManage && <button type="button" className="pg-btn primary" onClick={() => setModal({ mode: 'create' })}>{tr('+ เพิ่มชนิดข้อมูล')}</button>}
-      </div>
+      {/* 11/12 คำสั่ง user ตัดบรรทัดอธิบายด้านบนออก */}
+      {canManage && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="button" className="pg-btn primary" onClick={() => setModal({ mode: 'create' })}>{tr('+ เพิ่มชนิดข้อมูล')}</button>
+      </div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10, alignContent: 'start' }}>
         {kinds.map(k => {
           const users = sources.filter(s => (s.kinds || []).includes(k.key));
           return (
             <div key={k.key} style={{ ...card, display: 'grid', gap: 4, alignContent: 'start' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', flex: 1, minWidth: 0 }}>{k.icon} {tr(k.label)}{k.unit ? <span style={{ fontSize: 12, color: 'var(--muted)' }}> ({k.unit})</span> : null}</div>
-                {canManage && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}>✏️ {tr('แก้')}</button>}
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', flex: 1, minWidth: 0 }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}{k.unit ? <span style={{ fontSize: 12, color: 'var(--muted)' }}> ({k.unit})</span> : null}</div>
+                {canManage && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}><Icon glyph="✏️" size="1em" /> {tr('แก้')}</button>}
                 {canManage && k.custom && <button type="button" className="pg-btn" onClick={() => remove(k)}>{tr('ลบ')}</button>}
               </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
+              {/* 11/12 คำสั่ง user "ไม่เอา text เยอะ" — หน้าการ์ดเหลือ สถานะ + จำนวนต้นทาง + คำอธิบาย 1 บรรทัด
+                  รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน title ชี้แล้วเห็น */}
+              <div title={`${k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · ${k.key}\n${tr('ปลายทาง:')} ${k.dest}`}
+                style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
                 {k.status === 'live' ? tr("● ESM รับได้แล้ว") : tr("○ ออกแบบไว้ — ยังไม่มีปลายทางรับ")}
-                <span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · <code>{k.key}</code></span>
+                <span title={users.map(s => s.name).join('\n') || undefined} style={{ fontWeight: 400, color: 'var(--muted)' }}> · {tr('ต้นทางที่ส่ง:')} {users.length ? `${users.length} ${tr('ระบบ')}` : '—'}</span>
               </div>
-              {k.help && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>{tr(k.help)}</div>}
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ปลายทาง:')} {k.dest}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ต้นทางที่ส่ง:')} {users.length ? users.map(s => s.name).join(', ') : '—'}</div>
+              {k.help && <div title={tr(k.help)} style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(k.help)}</div>}
             </div>
           );
         })}
@@ -488,7 +489,7 @@ function SensorLatest({ kinds, sources }) {
                   const k = kinds.find(x => x.key === r.kind);
                   return (
                     <tr key={`${r.sid}|${r.kind}|${r.point}`}>
-                      <td style={td}>{k?.icon} {k?.label || r.kind}</td>
+                      <td style={td}><Icon glyph={k?.icon} size="1em" /> {k?.label || r.kind}</td>
                       <td style={{ ...td, fontWeight: 700 }}>{r.point}</td>
                       <td style={td}>{srcName(r.sid)}</td>
                       <td style={{ ...td, fontWeight: 800 }}>{r.last ? `${fmt(r.last.value)} ${k?.unit || ''}` : <span style={{ color: 'var(--amber)' }}>{tr('ไม่มีค่าใน 15 นาที')}</span>}</td>
@@ -528,12 +529,13 @@ function KindModal({ mode, kind, onClose, onSaved }) {
   };
   const lbl = { display: 'grid', gap: 4, fontSize: 13 };
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — ฟอร์ม (UI §5) */}
-      <div className="modal" style={{ width: 'min(520px, 96vw)', display: 'grid', gap: 10 }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <b style={{ fontSize: 17 }}>{isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')}</b>
-          <button type="button" className="tbtn" aria-label={tr('ปิด')} onClick={onClose}>✕</button>
-        </div>
+    <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={520} busy={busy} onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" disabled={busy || (!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
+            {busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 10 }}>
         {builtin && <NoticeBar tone="info">{tr('ชนิดในตัว — ESM มีปลายทางรับเฉพาะ แก้ได้แค่ชื่อ ไอคอน และคำอธิบาย (ลบไม่ได้)')}</NoticeBar>}
         <label style={lbl}>{tr('รหัส (ใช้ในไฟล์ flow · a-z 0-9 _ ขึ้นต้นด้วยตัวอักษร)')}
           <input value={f.key} disabled={isEdit} placeholder={tr('เช่น temp · vibration')} onChange={e => set('key', e.target.value.toLowerCase().trim())} />
@@ -545,7 +547,7 @@ function KindModal({ mode, kind, onClose, onSaved }) {
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: builtin ? '1fr' : '1fr 1fr', gap: 8 }}>
           <label style={lbl}>{tr('ไอคอน (emoji)')}
-            <input value={f.icon} maxLength={8} placeholder="🌡️" onChange={e => set('icon', e.target.value)} />
+            <input value={f.icon} maxLength={8} placeholder="" onChange={e => set('icon', e.target.value)} />
           </label>
           {!builtin && (
             <label style={lbl}>{tr('หน่วย')}
@@ -556,13 +558,8 @@ function KindModal({ mode, kind, onClose, onSaved }) {
         <label style={lbl}>{tr('คำอธิบาย')}
           <input value={f.help} maxLength={300} onChange={e => set('help', e.target.value)} />
         </label>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || (!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
-            {busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -574,7 +571,7 @@ function KindChecks({ kinds, value, onChange }) {
       {kinds.map(k => (
         <label key={k.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, opacity: k.status === 'live' ? 1 : 0.6 }}>
           <input type="checkbox" checked={value.includes(k.key)} disabled={k.status !== 'live'} onChange={() => toggle(k.key)} />
-          <span>{k.icon} {tr(k.label)}{k.unit ? ` (${k.unit})` : ''}{k.status !== 'live' && <span style={{ color: 'var(--amber)' }}> {tr('(ยังไม่มีปลายทางรับ)')}</span>}</span>
+          <span><Icon glyph={k.icon} size="1em" /> {tr(k.label)}{k.unit ? ` (${k.unit})` : ''}{k.status !== 'live' && <span style={{ color: 'var(--amber)' }}> {tr('(ยังไม่มีปลายทางรับ)')}</span>}</span>
         </label>
       ))}
     </div>
@@ -608,12 +605,13 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
     finally { setBusy(false); }
   };
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — ฟอร์ม (UI §5) */}
-      <div className="modal" style={{ width: 'min(560px, 96vw)', display: 'grid', gap: 10 }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <b style={{ fontSize: 17 }}>{tr('เพิ่มการเชื่อมต่อ')}</b>
-          <button type="button" className="tbtn" aria-label={tr('ปิด')} onClick={onClose}>✕</button>
-        </div>
+    <Modal title={tr('เพิ่มการเชื่อมต่อ')} width={560} busy={busy} onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" disabled={busy || !codeOk || !name.trim() || !kinds.length} onClick={submit}>
+            {busy ? tr('กำลังสร้าง…') : tr('สร้าง + ออกรหัสลับ')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 10 }}>
         <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('รหัสต้นทาง (a-z 0-9 - _ · ใช้เป็นคำนำหน้า topic)')}
           <input value={code} onChange={e => setCode(e.target.value.toLowerCase().trim())} placeholder={tr('เช่น pd2-oee')} />
           {code && !codeOk && <span style={{ color: 'var(--red)', fontSize: 12 }}>{tr('ใช้ได้แค่ a-z 0-9 - _ ยาว 2-40 ตัว')}</span>}
@@ -626,13 +624,8 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
         </label>
         <div style={{ fontSize: 13 }}>{tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}</div>
         <KindChecks kinds={kindDefs} value={kinds} onChange={setKinds} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || !codeOk || !name.trim() || !kinds.length} onClick={submit}>
-            {busy ? tr('กำลังสร้าง…') : tr('สร้าง + ออกรหัสลับ')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -643,23 +636,23 @@ function KeyModal({ info, onClose }) {
     catch { toast.error(tr("คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง")); }
   };
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — รหัสแสดงครั้งเดียว */}
-      <div className="modal" style={{ width: 'min(560px, 96vw)', display: 'grid', gap: 10 }} onClick={e => e.stopPropagation()}>
-        <b style={{ fontSize: 17 }}>{tr('🔑 รหัสลับของต้นทาง')} {info.code}</b>
+    /* ไม่ปิดจาก backdrop / Esc / ✕ — รหัสแสดงครั้งเดียว ปิดได้จากปุ่มเท่านั้น */
+    <Modal title={<>{<><Icon glyph="🔑" size="1em" /> {tr('รหัสลับของต้นทาง')}</>} {info.code}</>} width={560} hideClose onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={copy}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอกรหัส')}</>}</button>
+          <button type="button" className="pg-btn primary" onClick={onClose}>{tr('จดไว้แล้ว ปิด')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 10 }}>
         <NoticeBar tone="warn">{tr('แสดง')}<b>{tr('ครั้งเดียว')}</b> — ESM {tr("เก็บไว้แค่ค่าที่ย้อนกลับไม่ได้ ปิดหน้าต่างนี้แล้วดูอีกไม่ได้ (ลืม = ออกรหัสใหม่")})</NoticeBar>
         <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14, background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 8, padding: 10, overflowWrap: 'anywhere', userSelect: 'all' }}>
           {info.key}
         </div>
         <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, display: 'grid', gap: 4, color: 'var(--text2)' }}>
-          <li>{tr('Node-RED › เมนู ☰ › Settings › Environment (หรือไฟล์ settings.js) เพิ่มตัวแปร')} <code>ESM_SOURCE_KEY</code> = {tr("รหัสนี้")}</li>
+          <li>{tr('Node-RED › เมนู › Settings › Environment (หรือไฟล์ settings.js) เพิ่มตัวแปร')} <code>ESM_SOURCE_KEY</code> = {tr("รหัสนี้")}</li>
           <li>{tr('ดาวน์โหลด flow จากหน้าต้นทาง แล้ว Import · เลือก DB ในโหนด mysql')}</li>
           <li>{tr('Deploy แล้วดูแถบสุขภาพการส่ง — ภายใน 1 นาทีควรเป็นสีเขียว')}</li>
         </ol>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="pg-btn" onClick={copy}>{tr('📋 คัดลอกรหัส')}</button>
-          <button type="button" className="pg-btn primary" onClick={onClose}>{tr('จดไว้แล้ว ปิด')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -3,6 +3,7 @@ import { setActor, getActor, actorFields, applyStepActors } from './utils/actorS
 import { makeDedupeFetch } from './utils/dedupeFetch'
 import { connFetch } from './utils/connGuard'
 import { IS_GROUP } from './appPlatform'
+import { withPlantConflict } from './utils/grpPlantUnique'
 
 /* 🔴 ยุบคำขอ GET ที่เหมือนกันและกำลังวิ่งพร้อมกัน (2026-10-13 · งานลด egress)
    วัดจริง 13/10: คำขอซ้ำบนตารางหลักห่างกัน **median 3-77 ms** = หลายแผงบนหน้าเดียวกัน
@@ -15,8 +16,11 @@ const dedupeFetch = makeDedupeFetch((...a) => fetch(...a))
    เปลี่ยนกะ = ทุกเครื่องกลับมาพร้อมกัน ⇒ ช่องต่อฐานข้อมูลเต็ม ⇒ 503 ทุกคำขอ
    แล้ว**ทุกจอยังยิงต่อจังหวะเดิม + คนกดรีเฟรชซ้ำ** ⇒ โหลดพุ่งตอนที่ฐานอ่อนแรงที่สุด ฟื้นเองไม่ได้
    ตัวนี้พัก GET ชั่วคราวให้ฐานฟื้น · **การเขียนผ่านเสมอ** · กติกาเต็มใน utils/connGuard.js
-   ⚠️ ต้องครอบ **นอก** dedupe และอยู่ที่ createClient ของทั้งสอง client เหมือนกัน */
-const guardedFetch = connFetch(dedupeFetch)
+   ⚠️ ต้องครอบ **นอก** dedupe และอยู่ที่ createClient ของทั้งสอง client เหมือนกัน
+   🏭 ระบบกรุ๊ปบน INET (`IS_GROUP` · 10/12): unique index "ห้ามซ้ำภายในโรงงาน" มี plant_node_id นำหน้า ⇒ upsert ที่ชี้
+   index เหล่านั้นต้องเติม plant_node_id ใน on_conflict (utils/grpPlantUnique.js · ทะเบียนตรงกับ migration)
+   ระบบเดิม: `IS_GROUP` เป็นเท็จ ⇒ ตัวเดิมเป๊ะ */
+const guardedFetch = IS_GROUP ? withPlantConflict(connFetch(dedupeFetch)) : connFetch(dedupeFetch)
 
 const supabaseUrl     = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -62,7 +66,7 @@ export const DR_BASE_URL = supabaseDrUrl
 export const DR_AUDIT_TABLES = new Set([
   'dr_products','kanban_standards','checklists','jig_checkpoints','jigs','pm_plans','machines',
   'dr_defect_types','dr_downtime_types','machine_types','process_types','container_types',
-  'mtn_technicians','mtn_spare_parts','mtn_spare_categories','mtn_problem_types','mtn_repair_types','mtn_labor_rates','mtn_item_types',
+  'mtn_technicians','mtn_spare_parts','mtn_spare_categories','mtn_problem_types','mtn_repair_types','mtn_failure_modes','mtn_labor_rates','mtn_item_types',
   'pm_daily_line_targets','pm_facility_areas','pm_checking_methods','pm_checkpoint_categories',
   'ship_to_plants','shipping_workflow_steps','dt_alert_config','stock_inflow_rules','lot_post_configs',
   'kanban_calc_settings','kanban_targets','product_packaging','scrap_defect_types',

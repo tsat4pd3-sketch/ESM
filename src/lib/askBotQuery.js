@@ -23,11 +23,16 @@ import { QBIN_EMBED } from '../utils/oee';
 import { dtOpenKind } from '../utils/downtimeRules';
 import { OPEN_MO_STATUSES } from '../utils/mtnStepPerm';
 import { canAccessPage } from '../utils/permissions';
+import { monthLabel, SOURCE_META } from '../utils/energy';
+import { loadMinAlerts } from './minDemandOps';
+import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';
+import { stockState } from '../utils/spareRank';
 import {
   INTENTS, parseQuestion, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
-  fmtInt, fmtPct, ASK_HINTS,
+  fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText,
 } from '../utils/askBot';
 
 const NOT_UNDERSTOOD = (extra = '', unanswered = 'not_understood') => ({
@@ -81,7 +86,9 @@ const openNote = (n) => (n ? `⏳ มีกะที่ยังไม่ปิ�
 
 /* ── เครื่องมือ 1: OEE ไลน์ ───────────────────────────────────────────── */
 async function toolOee({ lineName, period, all, vis }) {
-  const names = selfAndDescendants(all, lineName).filter(n => !vis.names || vis.names.has(n));
+  /* ไม่ระบุไลน์ (ใช้จาก "สถานการณ์" · 10/12) = ทุกไลน์ในขอบเขต · สูตรเดียวกัน */
+  const names = lineName ? selfAndDescendants(all, lineName).filter(n => !vis.names || vis.names.has(n))
+    : (vis.names ? [...vis.names] : null);
   const { closed, open } = await closedAndOpen(period, names,
     'id, work_date, line_name, shift, status, start_time, oee, oee_a, oee_p, oee_q, shift_min, actual_qty, qty_ng');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
@@ -94,13 +101,14 @@ async function toolOee({ lineName, period, all, vis }) {
   if (dt.error || dt.truncated) return fail('รายการ downtime', dt.error || 'ข้อมูลเยอะเกินเพดาน — ลองช่วงสั้นลง');
   if (breaks == null) return fail('นโยบายเวลาพัก', 'โหลดไม่ได้ — คิดน้ำหนักกะไม่ได้ (ห้ามถือว่าไม่มีพัก)');
   const s = oeeSummary(closed.rows, dt.rows, breaks, { lines: all, affectsBy });
-  const kids = names.length > 1 ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : '';
+  const kids = lineName && names.length > 1 ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : '';
+  const who = lineName ? `ไลน์ ${lineName}${kids}` : whoText(null, vis);
   const notes = [openNote(open.rows.length),
     s.noStamp ? `กะปิดแล้วแต่ยังไม่มีค่า OEE ${s.noStamp} กะ — ไม่นับ` : null,
     affectsLanesLoadFail() ? '⚠️ อ่านทะเบียน "เครื่องที่หยุดทั้งไลน์" ไม่ได้ — น้ำหนักกะของไลน์เครื่องขนานอาจเพี้ยนเล็กน้อย' : null].filter(Boolean);
-  if (!s.n) return { source: `OEE ไลน์ ${lineName}${kids} · ${period.label}`, text: 'ยังไม่มีกะที่ปิดแล้วในช่วงนี้ — ยังคิด OEE ไม่ได้', notes, link: '/oee-analytics' };
+  if (!s.n) return { source: `OEE ${who} · ${period.label}`, text: 'ยังไม่มีกะที่ปิดแล้วในช่วงนี้ — ยังคิด OEE ไม่ได้', notes, link: '/oee-analytics' };
   return {
-    source: `OEE ไลน์ ${lineName}${kids} · ${period.label} · กะที่ปิดแล้ว ${s.n} กะ`,
+    source: `OEE ${who} · ${period.label} · กะที่ปิดแล้ว ${s.n} กะ`,
     text: `OEE ${fmtPct(s.oee)}\nA ${fmtPct(s.a)} · P ${fmtPct(s.p)} · Q ${fmtPct(s.q)}`,
     notes, link: '/oee-analytics',
   };
@@ -435,6 +443,221 @@ async function toolScrapReport({ lineName, period, all, vis, role }) {
   };
 }
 
+/* ── เครื่องมือ: ⚡ ค่าไฟ (09/12 · คำสั่ง user "ทำเรื่องค่าไฟก่อน") ─────────────────
+   แหล่ง = DR `energy_monthly` (หน้า /energy · กรอกรายเดือน) — ไม่ระบุไลน์ = แถว "บิลทั้งโรงงาน" (scope_kind 'plant')
+   · ระบุไลน์ = แถวรายไลน์ของไลน์นั้น + ไลน์ลูก (ในขอบเขต) · ข้อมูลเป็นรายเดือน ⇒ ช่วงที่ถามถูกขยายเป็นเดือนเต็ม (บอกบนจอ)
+   · ตาราง CFO `act08_elec_bill` ยังว่าง (09/12) — ยังไม่อ่าน */
+/* ช่วงที่ถามตรงเดือนเต็มไหม (ต้นเดือน → สิ้นเดือน) — ไม่ตรง = ต้องบอกว่าแสดงทั้งเดือน */
+const wholeMonths = (period) => {
+  const [y, m, d] = String(period.to).split('-').map(Number);
+  return String(period.from).endsWith('-01') && d === new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+async function toolElectricity({ lineName, period, all, vis, role }) {
+  if (!canAccessPage('/energy', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูหน้าพลังงานไฟฟ้า (/energy)' };
+  const months = monthKeysBetween(period.from, period.to);
+  if (!months.length) return { text: 'อ่านช่วงเวลาไม่ออก — ลองระบุเดือน เช่น "ค่าไฟ เดือน 10"' };
+  const names = lineName ? scopeNames(all, vis, lineName) : null;
+  if (names && !names.length) return { text: `ไลน์ ${lineName} อยู่นอกขอบเขตที่บัญชีนี้เห็น` };
+  const base = () => {
+    let q = supabaseDR.from('energy_monthly').select('scope_name, month_key, qty, cost, source').eq('utility', 'electric');
+    return names ? q.eq('scope_kind', 'line').in('scope_name', names) : q.eq('scope_kind', 'plant');
+  };
+  const { data, error } = await base().in('month_key', months);
+  if (error) return fail('ข้อมูลไฟฟ้า', error);
+  const rows = names ? (data || []).filter(r => names.includes(r.scope_name)) : (data || []);
+  const who = lineName ? `ไลน์ ${lineName}${names.length > 1 ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : ''}` : 'บิลทั้งโรงงาน';
+  const mLabel = months.length === 1 ? monthLabel(months[0]) : `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}`;
+  const source = `ค่าไฟ · ${who} · ${mLabel}`;
+  const sum = electricitySummary(rows);
+  if (sum.qty == null) {
+    /* ไม่มีข้อมูลเดือนที่ถาม — บอกเดือนล่าสุดที่มี (ห้ามตอบ 0) */
+    const last = await base().not('qty', 'is', null).order('month_key', { ascending: false }).limit(1);
+    const lastKey = last.error ? null : last.data?.[0]?.month_key;
+    return { source, link: '/energy',
+      text: `ยังไม่มีข้อมูลไฟฟ้าของ${mLabel}` + (lastKey ? `\nล่าสุดที่กรอกไว้: ${monthLabel(lastKey)} — ถาม "ค่าไฟ ${monthLabel(lastKey)}"` : '') };
+  }
+  const costLine = {
+    ok: `ค่าไฟรวม ${fmtInt(sum.cost)} บาท (${sum.rate} บาท/หน่วย)`,
+    none: 'ค่าไฟ (บาท): ยังไม่ได้กรอก',
+    partial: `ค่าไฟ (บาท): กรอกไม่ครบทุกเดือน/ทุกไลน์ — ยังรวมเป็นยอดเดียวไม่ได้`,
+    suspect: `ค่าไฟ (บาท): ⚠️ ช่องค่าไฟรวมกรอกไว้ ${sum.cost} บาท = ${sum.rate ?? '—'} บาท/หน่วย ผิดปกติ (ปกติ 3.5–5) — น่าจะกรอกผิดช่อง/ผิดหลัก จึงไม่แสดงเป็นยอดจริง แก้ได้ที่ /energy`,
+  }[sum.costState];
+  const missing = months.filter(m => !sum.months.includes(m));
+  const notes = [
+    /* ที่มาตามแถวจริง (manual/meter/estimated) — ห้ามให้ค่ากรอกมือดูเหมือนค่าวัด (energy.js SOURCE_META) */
+    `ที่มา: ${[...new Set(rows.map(r => SOURCE_META[r.source]?.label || r.source || 'ไม่ระบุ'))].join(' · ')} (รายเดือน · หน้า /energy)`,
+    wholeMonths(period) ? null : 'ข้อมูลไฟเป็นรายเดือน — แสดงยอดของเดือนที่ช่วงนี้แตะ (ไม่ใช่เฉพาะวันที่ถาม)',
+    missing.length ? `ยังไม่มีข้อมูล: ${missing.map(monthLabel).join(', ')}` : null,
+    period.shift ? 'ข้อมูลไฟไม่แยกกะ — แสดงทั้งเดือน' : null,
+  ].filter(Boolean);
+  return { source, link: '/energy', notes,
+    text: `ใช้ไฟ ${fmtInt(sum.qty)} kWh\n${costLine}` };
+}
+
+/* ══ รอบ 3 (10/12 · 10 คำถามจริงที่ตอบไม่ได้จาก askbot_unanswered) ═══════════════ */
+
+/* ── 📦 ของต่ำกว่าขั้นต่ำ — 3 ทะเบียน · กฎตัดสินอยู่ของกลางเดิมทุกตัว (ห้ามคิดใหม่ที่นี่)
+   หน้าไลน์ = `loadMinAlerts()` (minDemandOps · ตัวเดียวกับแผนผลิต/Daily Report)
+   คัมบัง = `releaseDueRows()` (ตัวเดียวกับบอร์ดคัมบัง /heijunka) · อะไหล่ = `stockState()` (ทะเบียนอะไหล่)
+   📏 "ใกล้ขั้นต่ำ" (user กำหนด 10/12) = เหนือ min แต่ไม่เกิน min × 1.2 (`isNearMin`) — แสดงเพิ่มเฉพาะคำถามที่มีคำว่า "ใกล้"
+      คัมบัง: ใช้ `releaseDueRows()` ตัวเดิมกับ min × 1.2 แล้วกันตัวที่ถึง min จริงออก (ไม่เขียนกติกาคลังชุดที่ 2) */
+const nearHead = (n) => `\n\n🟡 ใกล้ขั้นต่ำ (เหลือไม่เกิน ${Math.round((NEAR_MIN_RATIO - 1) * 100)}% เหนือ min) ${n} รายการ`;
+const nearPart = (want, rows, line) => (!want ? ''
+  : rows.length ? `${nearHead(rows.length)}\n${rows.slice(0, 8).map(line).join('\n')}${listMore(rows.length, 8)}` : `${nearHead(0)}`);
+const listMore = (n, shown) => (n > shown ? `\n· อีก ${n - shown} รายการ` : '');
+
+async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
+  if (!kind) {
+    return { text: 'ขั้นต่ำของอะไร? ในระบบมี 3 ทะเบียนแยกกัน — เลือกได้เลย:', hints: STOCK_KIND_HINTS };
+  }
+  const names = scopeNames(all, vis, lineName);
+  const inScope = inNames(names);
+  const want = wantsNearMin(raw);
+  if (kind === 'spare') {
+    /* แท็บคลังอะไหล่ใน /equipment ยืมสิทธิ์หน้า /mtn-repair (EquipmentHub) */
+    if (!canAccessPage('/mtn-repair', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูคลังอะไหล่ (สิทธิ์หน้า /mtn-repair)' };
+    const { data, error } = await supabaseDR.from('mtn_spare_parts')
+      .select('code, name, unit, stock_qty, min_qty, team').eq('is_active', true).gt('min_qty', 0)
+      /* cap-ok: อะไหล่ที่ตั้งขั้นต่ำมีหลักร้อย (10/12 = 321 ตัว active) */
+      .limit(1000);
+    if (error) return fail('ทะเบียนอะไหล่', error);
+    const ratio = (p) => (Number(p.stock_qty) || 0) / Number(p.min_qty);
+    const rows = (data || []).map(p => ({ ...p, st: stockState(p).key })).filter(p => p.st === 'out' || p.st === 'low')
+      .sort((a, b) => ratio(a) - ratio(b));
+    const near = (data || []).filter(p => isNearMin(p.stock_qty, p.min_qty)).sort((a, b) => ratio(a) - ratio(b));
+    const line = (r) => `· ${r.code ? `${r.code} ` : ''}${r.name} — เหลือ ${fmtInt(Number(r.stock_qty) || 0)} / ขั้นต่ำ ${fmtInt(r.min_qty)} ${r.unit || ''}${r.team ? ` · ${r.team}` : ''}`;
+    const source = `อะไหล่ช่างถึง/${want ? 'ใกล้' : 'ต่ำกว่า'}ขั้นต่ำ · ทุกทีม · ตั้งขั้นต่ำไว้ ${(data || []).length} ตัว`;
+    const notes = [lineName ? 'อะไหล่แยกตามทีมช่าง ไม่แยกไลน์ — แสดงทุกทีม' : null,
+      (data || []).length >= 1000 ? '⚠️ อ่านได้ 1,000 ตัวแรก — อาจไม่ครบ' : null].filter(Boolean);
+    const out = rows.filter(r => r.st === 'out').length;
+    const main = !rows.length ? '✅ ไม่มีอะไหล่ที่ถึงขั้นต่ำ'
+      : `ถึง/ต่ำกว่าขั้นต่ำ ${rows.length} ตัว${out ? ` (หมดแล้ว ${out})` : ''}\n${rows.slice(0, 8).map(line).join('\n')}${listMore(rows.length, 8)}`;
+    return { source, notes, link: '/equipment?tab=spare', text: main + nearPart(want, near, line) };
+  }
+  if (kind === 'line') {
+    if (!canAccessPage('/production-plan', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูหน้าแผนผลิต (/production-plan) ที่แสดงของถึง min' };
+    const r = await loadMinAlerts();
+    if (r.error) return fail('ของถึง min หน้าไลน์', r.error);
+    /* ขอบเขต = ไลน์เจ้าของงาน หรือไลน์ที่ของกอง (ตัวใดตัวหนึ่งอยู่ในขอบเขต) */
+    const mine = (x) => inScope(x.ownerLine) || inScope(x.line_name);
+    const scoped = r.rows.filter(mine);
+    const at = scoped.filter(x => x.state === 'at_min');
+    const near = scoped.filter(x => x.state === 'ok' && isNearMin(x.onHand, x.min))
+      .sort((a, b) => a.onHand / a.min - b.onHand / b.min);
+    const unknown = scoped.filter(x => x.state === 'unknown').length;
+    const line = (x) => `· ${x.mat_no}${x.part_name ? ` ${x.part_name}` : ''} @${x.line_name} — เหลือ ${fmtInt(x.onHand)} / min ${fmtInt(x.min)}${x.refillPcs != null ? ` · เติม ${fmtInt(x.refillPcs)}` : ''}`;
+    const source = `ของหน้าไลน์ถึง${want ? '/ใกล้' : ''} min · ${whoText(lineName, vis)} · ตั้ง min ไว้ ${scoped.length} คู่`;
+    const notes = [
+      unknown ? `ตอบไม่ได้ ${unknown} คู่ (ไม่มีบัญชี/บัญชีไม่ขยับนาน — เลข 0 ไม่ได้แปลว่าของหมด)` : null,
+      r.rows.length - scoped.length ? `ซ่อน ${r.rows.length - scoped.length} คู่ที่อยู่นอกขอบเขต/ไลน์ที่ไม่ได้ถาม` : null].filter(Boolean);
+    const main = !at.length ? '✅ ไม่มีของหน้าไลน์ที่ถึง min'
+      : `ถึง min ${at.length} คู่\n${at.slice(0, 8).map(line).join('\n')}${listMore(at.length, 8)}`;
+    return { source, notes, link: '/production-plan', text: main + nearPart(want, near, line) };
+  }
+  /* คัมบัง */
+  if (!canAccessPage('/heijunka', role)) return { text: 'บัญชีนี้ไม่มีสิทธิ์ดูบอร์ดคัมบัง (/heijunka)' };
+  const [std, lots, rr] = await Promise.all([
+    fetchAllPages(() => supabaseDR.from('kanban_standards').select('id, mat_no, lot_size, min_qty, max_qty').eq('is_active', true)),
+    fetchAllPages(() => supabaseDR.from('child_lot_requests').select('id, child_mat_no, status').in('status', ['pending', 'producing'])),
+    supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, is_active, mode').eq('is_active', true),
+  ]);
+  if (std.error || std.truncated) return fail('ทะเบียนคัมบัง', std.error || 'เยอะเกินเพดาน');
+  if (lots.error || lots.truncated) return fail('ใบล็อตค้าง', lots.error || 'เยอะเกินเพดาน');
+  if (rr.error) return fail('กฎรับเข้าคลัง', rr.error);
+  let products;
+  try { products = await loadProductsMaster(); } catch (e) { return fail('ทะเบียนสินค้า', e); }
+  const mats = [...new Set(std.rows.filter(s => s.min_qty != null).map(s => s.mat_no).filter(Boolean))];
+  const st = await fetchByIds(mats, part => supabaseDR.from('line_stock_summary')
+    .select('line_name, mat_no, qty_on_hand').in('mat_no', part), { orderBy: ['line_name', 'mat_no'] });
+  if (st.error || st.truncated) return fail('ยอดคงเหลือ', st.error || 'โหลดได้ไม่ครบ');
+  const idx = new Map((st.rows || []).map(r => [`${r.line_name}|${r.mat_no}`, Number(r.qty_on_hand) || 0]));
+  const r = releaseDueRows({ stds: std.rows, products, rules: rr.data || [], openMats: openLotMats(lots.rows),
+    stockAt: (loc, mat) => (idx.has(`${loc}|${mat}`) ? idx.get(`${loc}|${mat}`) : null) });
+  /* ขอบเขต: ไลน์ผลิตของพาร์ท · ไม่รู้ไลน์ = แสดงเฉพาะตอนถามทั้งโรงงาน (ขอบเขตไม่จำกัด) */
+  const ok = (x) => (x.line_name ? inScope(x.line_name) : !names);
+  const due = r.due.filter(ok), queued = r.alreadyQueued.filter(ok);
+  const hidden = (r.due.length + r.alreadyQueued.length) - (due.length + queued.length);
+  /* ใกล้ขั้นต่ำ: ตัวเดิมกับ min × 1.2 → เหลือเฉพาะที่ยังเหนือ min จริง (min เดิมของแต่ละ MAT) */
+  let near = [], nearQueued = 0;
+  if (want) {
+    const minOf = new Map(std.rows.filter(s => s.min_qty != null).map(s => [s.mat_no, Number(s.min_qty)]));
+    const r2 = releaseDueRows({ stds: std.rows.map(s => (s.min_qty == null ? s : { ...s, min_qty: Number(s.min_qty) * NEAR_MIN_RATIO })),
+      products, rules: rr.data || [], openMats: openLotMats(lots.rows),
+      stockAt: (loc, mat) => (idx.has(`${loc}|${mat}`) ? idx.get(`${loc}|${mat}`) : null) });
+    const pick = (x) => ok(x) && isNearMin(x.have, minOf.get(x.mat_no));
+    near = r2.due.filter(pick).map(x => ({ ...x, min: minOf.get(x.mat_no) }));
+    nearQueued = r2.alreadyQueued.filter(pick).length;
+  }
+  const line = (x) => `· ${x.mat_no}${x.part_name ? ` ${x.part_name}` : ''}${x.line_name ? ` (${x.line_name})` : ''} — เหลือ ${fmtInt(x.have)} / min ${fmtInt(x.min)}`;
+  const source = `คัมบังถึง${want ? '/ใกล้' : ''}ขั้นต่ำ (ต้องปล่อยเข้าไลน์) · ${whoText(lineName, vis)}`;
+  const notes = [
+    nearQueued ? `ใกล้ขั้นต่ำแต่มีใบล็อตค้างอยู่แล้ว ${nearQueued} ตัว — ไม่แสดง` : null,
+    queued.length ? `ถึงขั้นต่ำแต่มีใบล็อตค้างอยู่แล้ว ${queued.length} ตัว — ไม่นับเป็นต้องปล่อยเพิ่ม` : null,
+    r.unknown.length ? `ไม่มีบัญชีคงเหลือ ${r.unknown.length} ตัว — ตอบไม่ได้` : null,
+    r.noMin.length ? `ยังไม่ตั้ง min ${r.noMin.length} ตัว — ไม่ได้เฝ้า` : null,
+    hidden ? `ซ่อน ${hidden} ตัวที่อยู่ไลน์นอกขอบเขต/ไม่ทราบไลน์` : null].filter(Boolean);
+  const main = !due.length ? '✅ ไม่มีพาร์ทคัมบังที่ถึงขั้นต่ำและยังไม่มีใบ'
+    : `ต้องปล่อยคัมบัง ${due.length} ตัว\n${due.slice(0, 8).map(line).join('\n')}${listMore(due.length, 8)}`;
+  return { source, notes, link: '/heijunka', text: main + nearPart(want, near, line) };
+}
+
+/* ── 🔎 ค้นปัญหาจากรายละเอียด downtime (กะที่ปิดแล้ว + กำลังเดิน · ในขอบเขต) ──
+   คำค้นทุกคำต้องเจอ (รายละเอียด หรือ เลขเครื่อง) · คำอังกฤษยอมรากศัพท์ ("feeder" เจอ "Feed") */
+async function toolDtSearch({ keyword, period, all, vis }) {
+  if (!keyword) return { text: 'ค้นปัญหาเรื่องอะไร? พิมพ์คำต่อท้าย เช่น "ปัญหา nut feed" หรือ "ปัญหา NF-56"' };
+  const terms = searchTerms(keyword);
+  const names = scopeNames(all, vis, null);
+  const { closed, open } = await closedAndOpen(period, names, 'id, line_name, work_date');
+  if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
+  const sess = new Map([...closed.rows, ...open.rows].map(s => [s.id, s]));
+  /* กรองฝั่งฐานด้วยคำที่ยาวสุด (ลดไบต์) แล้วกรองครบทุกคำฝั่งเบราว์เซอร์ */
+  const lead = [...terms].sort((a, b) => b[b.length - 1].length - a[a.length - 1].length)[0];
+  const pat = lead[lead.length - 1].replace(/[%_,()*]/g, '');
+  const dt = await fetchByIds([...sess.keys()], c => supabaseDR.from('downtime_logs')
+    .select('id, session_id, machine_no, description, duration_min, started_at')
+    .in('session_id', c).or(`description.ilike.%${pat}%,machine_no.ilike.%${pat}%`));
+  if (dt.error || dt.truncated) return fail('รายการ downtime', dt.error || 'เยอะเกินเพดาน — ลองช่วงสั้นลง');
+  const rows = dt.rows.filter(d => dtMatchesTerms(d, terms)).map(d => ({ ...d, s: sess.get(d.session_id) }));
+  const source = `ค้นปัญหา "${keyword}" · ${whoText(null, vis)} · ${period.label}`;
+  if (!rows.length) return { source, text: `ไม่พบรายการ downtime ที่มีคำว่า "${keyword}" ในช่วงนี้`,
+    notes: ['ค้นจากรายละเอียดที่คนพิมพ์ + เลขเครื่อง — ลองคำสั้นลง หรือขยายช่วง เช่น "เดือนที่แล้ว"'], link: '/oee-analytics' };
+  const min = rows.reduce((t, d) => t + (Number(d.duration_min) || 0), 0);
+  const byM = {};
+  rows.forEach(d => { const k = d.machine_no || 'ไม่ระบุเครื่อง'; byM[k] = (byM[k] || 0) + 1; });
+  const topM = Object.entries(byM).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const recent = [...rows].sort((a, b) => String(b.started_at || b.s?.work_date).localeCompare(String(a.started_at || a.s?.work_date))).slice(0, 5);
+  return { source, link: '/oee-analytics',
+    text: `เจอ ${rows.length} ครั้ง · รวม ${fmtInt(min)} นาที\nเครื่องที่เจอบ่อย: ${topM.map(([m, n]) => `${m} (${n})`).join(' · ')}\nล่าสุด:\n`
+      + recent.map(d => `· ${d.s?.work_date || ''} ${d.s?.line_name || ''} ${d.machine_no || ''} — ${String(d.description || '').slice(0, 50)}${d.duration_min != null ? ` (${fmtInt(d.duration_min)} น.)` : ' (ยังไม่ปิด)'}`).join('\n'),
+    notes: [open.rows.length ? `รวมกะที่ยังไม่ปิด ${open.rows.length} กะ` : null].filter(Boolean) };
+}
+
+/* ── 🧭 สถานการณ์ (user เคาะ 10/12: ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง)
+   เรียกเครื่องมือเดิม 5 ตัว — ตัวไหนอ่านไม่ได้ เขียนเฉพาะส่วนนั้น ส่วนอื่นยังตอบ */
+async function toolOverview({ pick, lineName, period, all, vis, products, nowMs, today }) {
+  const parts = [
+    ['🏭 ยอดผลิต', () => toolProduction({ pick: pick?.kind === 'line' ? pick : null, period, all, vis, products })],
+    ['🔴 เครื่องหยุดตอนนี้', () => toolDownNow({ lineName, all, vis, nowMs })],
+    ['📈 OEE', () => toolOee({ lineName, period, all, vis })],
+    ['🔧 MO ค้าง', () => toolMoOpen({ lineName, all, vis, nowMs })],
+    ['📝 4M ค้าง', () => toolFourM({ lineName, all, vis, today })],
+  ];
+  const res = await Promise.all(parts.map(([, f]) => f().catch(e => fail('ข้อมูล', e))));
+  if (!lineName) {
+    /* ภาพรวมทั้งโรงงาน: OEE ต่ำสุด 1 อันดับ ช่วยชี้เป้า (ไม่ใช่ตัวเลขใหม่ — มาจาก toolOeeLowest) */
+    const low = await toolOeeLowest({ lineName: null, period, all, vis }).catch(() => null);
+    const first = low?.text && /^1\. /.test(low.text) ? low.text.split('\n')[0].replace(/^1\. /, '') : null;
+    if (first) res[2] = { ...res[2], text: `${res[2].text}\nต่ำสุด: ${first}` };
+  }
+  return {
+    source: `สถานการณ์ · ${lineName ? `ไลน์ ${lineName}` : whoText(null, vis)} · ${period.label}`,
+    text: parts.map(([h], i) => `${h}\n${res[i].text}`).join('\n\n'),
+    notes: ['เครื่องหยุด/MO/4M = สถานะ ณ ตอนนี้ · ยอดผลิต/OEE = ตามช่วงที่ถาม · OEE นับเฉพาะกะที่ปิดแล้ว',
+      ...res.flatMap((r, i) => (r.notes || []).map(n => `${parts[i][0].split(' ')[0]} ${n}`))],
+    link: '/dashboard',
+  };
+}
+
 /**
  * ตอบคำถาม — คืน `{ text, source?, notes?, hints?, choices?, link? }`
  * @param {string} text  ข้อความที่พิมพ์
@@ -442,9 +665,18 @@ async function toolScrapReport({ lineName, period, all, vis, role }) {
  * @param {string} today วันทำงาน (`getWorkDate()`) — ส่งเข้ามาเพื่อให้เทสตรึงได้
  * @param {object} [forced] ตัวเลือกที่คนกดเลือกจากรอบก่อน (ไลน์/พาร์ท) — ข้ามขั้นค้นชื่อ
  */
-export async function answerQuestion(text, ctx, today, forced = null, { shiftNow = null } = {}) {
+export async function answerQuestion(text, ctx, today, forced = null, { shiftNow = null, prev = null } = {}) {
+  if (isHelpQuestion(text)) return { text: 'ถามได้แบบนี้ (แตะเพื่อลอง):', hints: ASK_HINTS };
   const q = parseQuestion(text, today, { shiftNow });
-  if (!q.intent) return NOT_UNDERSTOOD();
+  if (!q.intent) {
+    /* "ของเมื่อวาน" — ต่อคำถามก่อนหน้าด้วยช่วงใหม่ (10/12) · ไม่ใช่คำถามต่อ = ไม่เข้าใจเหมือนเดิม */
+    const f = followUpText(prev, text, today, { shiftNow });
+    if (f) {
+      const a = await answerQuestion(f, ctx, today, null, { shiftNow });
+      return a.unanswered ? a : { ...a, notes: [`↪️ ต่อจากคำถามก่อนหน้า = "${f}"`, ...(a.notes || [])] };
+    }
+    return NOT_UNDERSTOOD();
+  }
   if (q.error) return { text: q.error };
   const meta = INTENTS.find(i => i.key === q.intent);
   /* คำถาม "สถานะตอนนี้" (เครื่องหยุด/MO/4M) ไม่มีช่วงเวลา — พิมพ์ช่วงมาก็ไม่ใช้ แต่ต้องบอก */
@@ -462,7 +694,8 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   const vis = visibleSet(ctx, all);
 
   let pick = forced;
-  if (!pick && q.subject) {
+  /* ค้นปัญหา: คำที่เหลือคือ "คำค้น" ไม่ใช่ชื่อไลน์ — ข้ามขั้นค้นชื่อ */
+  if (!pick && q.subject && q.intent !== 'dt_search') {
     const kinds = q.intent === 'production' ? ['line', 'part'] : ['line'];
     if (kinds.includes('part')) {
       try { products = await loadProductsMaster(); } catch (e) { return fail('ทะเบียนสินค้า', e); }
@@ -474,7 +707,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   }
   /* ยอดผลิตต้องมีชื่อพาร์ทกำกับ MAT — กดเลือกจากปุ่ม (forced) จะข้ามขั้นค้นชื่อที่โหลดทะเบียนไว้
      โหลดไม่ได้ = ยังตอบยอดได้ แค่ไม่มีชื่อกำกับ (ยอดมาจากใบผลิต ไม่ได้พึ่งทะเบียนสินค้า) */
-  if (q.intent === 'production' && !products.length) {
+  if ((q.intent === 'production' || q.intent === 'overview') && !products.length) {
     try { products = await loadProductsMaster(); } catch { products = []; }
   }
 
@@ -500,6 +733,10 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       case 'defect_top':    ans = await toolDefect({ lineName, period, all, vis }); break;
       case 'scrap_report':  ans = await toolScrapReport({ lineName, period, all, vis, role: ctx.role }); break;
       case 'attendance':    ans = await toolAttendance({ lineName, period, all, vis }); break;
+      case 'electricity':   ans = await toolElectricity({ lineName, period, all, vis, role: ctx.role }); break;
+      case 'stock_min':     ans = await toolStockMin({ kind: q.stockKind, lineName, all, vis, role: ctx.role, raw: String(text).toLowerCase() }); break;
+      case 'dt_search':     ans = await toolDtSearch({ keyword: q.keyword, period, all, vis }); break;
+      case 'overview':      ans = await toolOverview({ pick, lineName, period, all, vis, products, nowMs, today }); break;
       default:              ans = await toolProduction({ pick, period, all, vis, products });
     }
   } catch (e) { return fail('ข้อมูล', e); }
@@ -507,7 +744,8 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
     q.viaScrap ? 'ℹ️ "สแครป" = ของเสียจากรายงานผลิต · ตัวเลขตามใบ scrap report พิมพ์ "ใบสแครป"' : null,
     q.shift && q.intent === 'scrap_report' ? 'ใบรายงานของเสียเป็นรายวัน ไม่แยกกะ — แสดงทั้งวัน' : null,
     vis.unsure ? '⚠️ ระบบตัดขอบเขตไลน์ของบัญชีนี้ได้ไม่ชัด — ตัวเลขอาจรวมไลน์นอกขอบเขต' : null].filter(Boolean);
-  return { ...ans, notes };
+  /* `asked` = คำถามที่ตอบได้ ให้จอจำไว้ต่อคำถาม "ของเมื่อวาน" */
+  return { ...ans, notes, asked: text };
 }
 
 /**

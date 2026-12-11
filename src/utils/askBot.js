@@ -14,6 +14,7 @@ import { dtTypeName } from './downtimeCategory.js';
 import { isVague } from './unclassified.js';
 import { OPEN_MO_STATUSES, MO_STATUS_LABEL } from './mtnStepPerm.js';
 import { buildScheduleMaps, resolveAssignedShift } from './shiftAssign.js';
+import { bahtPerUnit, RATE_SANE_MIN, RATE_SANE_MAX } from './energy.js';
 import { addDaysStr } from './workDate.js';
 import { dtBucketName, buildDtIndex, dtTrashStats } from './downtimeCategory.js';
 import { collapseOps } from './pairTotals.js';
@@ -89,10 +90,14 @@ export function periodFromText(text, today) {
 /* ลำดับสำคัญ: OEE → downtime → ยอดผลิต ("oee ผลิต" = ถาม OEE ไม่ใช่ยอด) */
 export const INTENTS = [
   /* "ต่ำสุด" มาก่อน "oee" เฉยๆ · "ตอนนี้" มาก่อน "downtime สูงสุด" — ลำดับคือความหมาย ห้ามสลับ */
+  /* 📦 ของต่ำกว่าขั้นต่ำ (10/12 · คำถามจริงใน askbot_unanswered) — 3 ทะเบียนคนละเรื่อง ⇒ ไม่ระบุชนิด = ถามกลับ (user เคาะ "ให้ระบุว่าถามถึงอะไร")
+     มาก่อนทุกตัว: "stock งาน รายการไหนน่าเป็นห่วงที่สุด" ห้ามไปตกที่อื่น */
+  { key: 'stock_min', re: /ขั้นต่ำ|ต่ำกว่า\s*min|ถึง\s*min|ใกล้หมด|ของจะหมด|น่าเป็นห่วง|safety\s*stock|below\s*min/, defaultPeriod: null, needSubject: null },
   { key: 'oee_lowest', re: /(oee|โออีอี|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง).*(ต่ำ|แย่|น้อย)(สุด|ที่สุด)|(ต่ำ|แย่|น้อย)(สุด|ที่สุด).*(oee|โออีอี|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง)|lowest|worst/, defaultPeriod: 'today', needSubject: null },
   { key: 'oee', re: /oee|โออีอี|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง/, defaultPeriod: 'today', needSubject: 'line' },
   { key: 'down_now', re: /((down\s*time|ดาว(น์)?\s*ไทม์|หยุด|เครื่องเสีย|เครื่องพัง|ดาวน์).*(ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|now))|((ตอนนี้|ขณะนี้|now).*(down\s*time|ดาว(น์)?\s*ไทม์|หยุด|เครื่องเสีย|เครื่องพัง|ดาวน์))|(ไลน์|เครื่อง)ไหน(หยุด|ดาวน์|เสีย|พัง)/, defaultPeriod: null, needSubject: null },
-  { key: 'downtime_top', re: /down\s*time|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุ(ที่)?หยุด/, defaultPeriod: 'week', needSubject: null },
+  /* d[o0]w?e?n time = พิมพ์ผิดที่เจอจริง ("doentime" · 30/11) */
+  { key: 'downtime_top', re: /down\s*time|d[o0]w?e?n\s*t[iy]me?|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุ(ที่)?หยุด/, defaultPeriod: 'week', needSubject: null },
   { key: 'mo_open', re: /(^|[^a-z])mo([^a-z]|$)|แจ้งซ่อม|ใบซ่อม|งานซ่อม|รอช่าง|ช่างยังไม่มา/, defaultPeriod: null, needSubject: null },
   { key: 'fourm_pending', re: /4\s*m|โฟร์เอ็ม|changing\s*point/, defaultPeriod: null, needSubject: null },
   /* 🧾 "ใบสแครป" = ใบรายงานของเสีย FM-PD2-002 (`/scrap-report`) — ต้องมาก่อน defect_top ("ใบรายงานของเสีย" มีคำว่า ของเสีย) */
@@ -101,6 +106,12 @@ export const INTENTS = [
   { key: 'defect_top', re: /ของเสีย|งานเสีย|ชิ้นงานเสีย|เสียอะไร|ของไม่ผ่าน|งานไม่ผ่าน|สแครป|defect|reject|scrap|(^|[^a-z])ng([^a-z]|$)/, defaultPeriod: 'week', needSubject: null },
   { key: 'attendance', re: /มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|คนมา|ใครลา|กำลังคน|คนครบ|attendance/, defaultPeriod: 'today', needSubject: null },
   /* "ยอด" เดี่ยวๆ = ยอดผลิต แต่ "ยอดขาย" ไม่ใช่ (ยังไม่มีเครื่องมือ ⇒ ต้องตอบว่าไม่เข้าใจ) */
+  /* ⚡ ค่าไฟ (09/12 · คำสั่ง user) — ข้อมูลรายเดือนจาก /energy (DR energy_monthly) · ต้องมาก่อน production ("ยอดใช้ไฟ") */
+  { key: 'electricity', re: /ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|kwh|electric|energy/, defaultPeriod: 'month', needSubject: null },
+  /* 🔎 ค้นปัญหาจากรายละเอียด downtime (10/12 · "ปัญหา nut feeder") — คำที่เหลือ = คำค้น ไม่ใช่ชื่อไลน์ */
+  { key: 'dt_search', re: /^\s*(ปัญหา|อาการ|ประวัติปัญหา|ค้นปัญหา)/, defaultPeriod: 'month', needSubject: null },
+  /* 🧭 สถานการณ์รวม (10/12 · user เคาะ 4 อย่าง: ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง) — มาก่อน production ("ไลน์ผลิต") */
+  { key: 'overview', re: /สถานการณ์|เป็นยังไงบ้าง|เป็นไงบ้าง|overview|สรุปวันนี้/, defaultPeriod: 'today', needSubject: null },
   /* ไม่ระบุไลน์/พาร์ท = รวมทุกไลน์ในขอบเขตผู้ถาม (09/12 · คำสั่ง user "ควรจะถามภาพรวมได้ด้วย") */
   { key: 'production', re: /ยอดผลิต|ผลิต|กี่ชิ้น|ทำได้(กี่|เท่า)|ยอด(?!ขาย)|output|production/, defaultPeriod: 'month', needSubject: null },
 ];
@@ -109,8 +120,8 @@ export const INTENTS = [
    🔴 ภาษาไทยไม่มีเว้นวรรค ("ขอยอดผลิตงาน apron…") ⇒ ฝั่งไทยต้องตัดแบบ "ข้อความย่อย"
       แต่ฝั่งอังกฤษ/ตัวเลขตัดแบบ **ทั้งคำเท่านั้น** — ชื่อไลน์/พาร์ทส่วนใหญ่เป็นอักษรละติน
       ตัดแบบข้อความย่อยฝั่งนั้น = "TOPPER" เหลือ "PER" แล้วค้นผิดตัว */
-const THAI_FILLER = /ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
-const LATIN_FILLER = /\b(scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
+const THAI_FILLER = /สถานการณ์|เป็นยังไงบ้าง|เป็นไงบ้าง|ยังไง|สรุป|รายละเอียด|ต่ำกว่าขั้นต่ำ|ใกล้ขั้นต่ำ|ถึงขั้นต่ำ|ขั้นต่ำ|ใกล้หมด|ของจะหมด|น่าเป็นห่วงที่สุด|น่าเป็นห่วง|รายการที่|รายการ|ต่ำกว่า|หน้าไลน์|ข้างไลน์|อะไหล่|คัมบัง|สต็อก|สต๊อก|ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ|ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
+const LATIN_FILLER = /\b(overview|stock|kanban|spares?|safety|below|min|line\s*side|d[o0]w?e?n\s*t[iy]me?|kwh|electric|energy|scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
 const THAI_RUN = /([฀-๿]+)/;
 /* 🔴 ห้ามตัดคำกลางพยางค์ — "ที" ใน "ชุดที่" ตามด้วยไม้เอก ⇒ ไม่ใช่คำว่า "ที" (เคสจริงตอนลองถาม 19/11)
    ⇒ ตัดได้เฉพาะเมื่อตัวถัดไป **ไม่ใช่** สระบน/ล่าง/วรรณยุกต์ (อักขระประกอบของพยางค์เดียวกัน) */
@@ -181,8 +192,72 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
   if (p?.error || sh?.error) return { intent: it.key, period: null, periodDefault: null, subject, shift: null, error: p?.error || sh.error };
   return { intent: it.key, period: p, periodDefault: p ? null : it.defaultPeriod, subject,
     shift: sh ? { key: sh.shift, label: sh.label } : null,
+    stockKind: it.key === 'stock_min' ? stockKindOf(t) : null,
+    keyword: it.key === 'dt_search' ? keywordOf(t) : null,
     /* ถามว่า "สแครป" แต่ได้ของเสียจากรายงานผลิต — จอต้องบอกว่าไม่ใช่ตัวเลขตามใบ scrap report (user เลือก 20/11) */
     viaScrap: it.key === 'defect_top' && /สแครป|scrap/.test(t) };
+}
+
+/* ── 📦 ขั้นต่ำ: ชนิดทะเบียน (10/12) ─────────────────────────────────────────
+   3 ทะเบียนคนละเรื่อง — หน้าไลน์ `line_part_levels` · อะไหล่ช่าง `mtn_spare_parts` · คัมบัง `kanban_standards`
+   🔴 ไม่ระบุ/กำกวม ("stock งาน" · "สโตร์") = `null` ⇒ ถามกลับ ห้ามเดา (user เคาะ 10/12) */
+export const STOCK_KINDS = {
+  line:   { label: 'หน้าไลน์ (จุดเรียกเติม)', say: 'หน้าไลน์' },
+  spare:  { label: 'อะไหล่ช่าง', say: 'อะไหล่' },
+  kanban: { label: 'คัมบัง (พาร์ทที่ต้องปล่อยเข้าไลน์)', say: 'คัมบัง' },
+};
+export function stockKindOf(text) {
+  const t = String(text || '').toLowerCase();
+  const hit = [];
+  if (/อะไหล่|spare/.test(t)) hit.push('spare');
+  if (/คัมบัง|kanban/.test(t)) hit.push('kanban');
+  if (/หน้าไลน์|ข้างไลน์|line\s*side|จุดเรียกเติม/.test(t)) hit.push('line');
+  return hit.length === 1 ? hit[0] : null;
+}
+/* "ใกล้ขั้นต่ำ" (user กำหนด 10/12) = ยังเหนือ min แต่ไม่เกิน min × 1.2 · min ≤ 0/ไม่รู้ยอด = ไม่ตัดสิน */
+export const NEAR_MIN_RATIO = 1.2;
+export const isNearMin = (qty, min) => {
+  const q = Number(qty), m = Number(min);
+  return qty != null && min != null && Number.isFinite(q) && Number.isFinite(m) && m > 0 && q > m && q <= m * NEAR_MIN_RATIO;
+};
+export const wantsNearMin = (text) => /ใกล้/.test(String(text || ''));
+export const STOCK_KIND_HINTS = Object.values(STOCK_KINDS).map(k => `ต่ำกว่าขั้นต่ำ ${k.say}`);
+
+/* ── 🔎 คำค้นปัญหา (10/12) — เอาจากข้อความดิบ (ห้ามผ่าน THAI_FILLER: "ติด"/"เครื่อง" เป็นคำค้นได้) ── */
+function keywordOf(t) {
+  return stripPeriodWords(t).replace(/^\s*(ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ)\s*(เรื่อง|ของ)?/, ' ')
+    .replace(/[?？!\u0022\u0027]/g, ' ').replace(/\s*(มี)?(อะไร)?(บ้าง|ไหม|มั้ย|ครับ|ค่ะ|คะ)\s*$/, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+/** คำค้น → ชุดคำ (ทุกคำต้องเจอ) · แต่ละคำยอมรากศัพท์อังกฤษ ("feeder" เจอ "Feed") */
+export function searchTerms(keyword) {
+  return String(keyword || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4).map(w => {
+    const v = new Set([w]);
+    const stem = w.replace(/(ers|er|ing|es|s)$/, '');
+    if (/^[a-z0-9-]+$/.test(w) && stem.length >= 3) v.add(stem);
+    return [...v];
+  });
+}
+/** แถว downtime ตรงคำค้นไหม (ดูรายละเอียด + เลขเครื่อง) */
+export const dtMatchesTerms = (d, terms) => {
+  const hay = `${d?.description || ''} ${d?.machine_no || ''}`.toLowerCase();
+  return terms.length > 0 && terms.every(vs => vs.some(v => hay.includes(v)));
+};
+
+/* ── 💬 เมนู / ต่อคำถามเดิม (10/12) ───────────────────────────────────────── */
+export const isHelpQuestion = (text) => /^\s*(เมนู|menu|help|ช่วยเหลือ|วิธีใช้|ถามอะไรได้(บ้าง)?|ทำอะไรได้(บ้าง)?)\s*[?？]?\s*$/i.test(String(text || ''));
+/**
+ * "ของเมื่อวาน" / "แล้วกะดึกล่ะ" — ไม่มีเจตนา ไม่มีชื่อ มีแค่ช่วง/กะ ⇒ ถามคำถามก่อนหน้าซ้ำด้วยช่วงใหม่
+ * คืนประโยคใหม่ หรือ `null` (ไม่ใช่คำถามต่อ / ไม่มีคำถามก่อนหน้า) — ไม่มีการเดาเจตนา
+ */
+export function followUpText(prev, text, today, { shiftNow = null } = {}) {
+  if (!prev) return null;
+  const t = String(text || '').toLowerCase().trim();
+  const q = parseQuestion(t, today, { shiftNow });
+  if (q.intent || q.subject.replace(/แล้ว|ล่ะ|ละ/g, '').trim()) return null;
+  if (!periodFromText(t, today) && !shiftFromText(t, shiftNow, today)) return null;
+  const base = stripPeriodWords(String(prev).toLowerCase()).replace(/\s+/g, ' ').trim();
+  return base ? `${base} ${t.replace(/^(ของ|แล้ว)|ล่ะ$|ละ$/g, '').trim()}` : null;
 }
 
 /** ค่าตั้งต้นของช่วง (เมื่อคำถามไม่ได้บอก) — จอต้องเขียนว่า "ไม่ได้ระบุช่วง ใช้…" */
@@ -507,7 +582,44 @@ export const fmtPct = (n) => (n == null ? '—' : `${(+n).toFixed(1)}%`);
 /** ปุ่มลัดใต้กล่องแชท — 3 ปุ่มพอ (user ทัก 20/11 "รกเกินไป") · รายการเต็มอยู่ใน ASK_HINTS ตอนตอบว่าไม่เข้าใจ */
 export const HINT_CHIPS = ['oee HDF1 วันนี้', 'downtime สูงสุด สัปดาห์นี้', 'ยอดผลิต HDF1 วันนี้'];
 
+/* ── ⚡ ค่าไฟ (09/12) ─────────────────────────────────────────────────────────
+   เดือนที่ช่วงคำถามแตะ (energy_monthly เก็บรายเดือน 'YYYY-MM') */
+export function monthKeysBetween(from, to) {
+  const out = [];
+  let [y, m] = String(from || '').slice(0, 7).split('-').map(Number);
+  const [y2, m2] = String(to || '').slice(0, 7).split('-').map(Number);
+  if (!y || !m || !y2 || !m2) return out;
+  while ((y < y2 || (y === y2 && m <= m2)) && out.length < 24) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}
+
+/**
+ * รวมแถว energy_monthly ของคำตอบ — kWh รวม + ค่าไฟ (บาท) **เฉพาะเมื่อเชื่อได้**
+ * 🔴 ค่าไฟที่คิดเป็นบาท/หน่วยนอกช่วง RATE_SANE (ตัวเดียวกับจอ /energy) = ไม่แสดงเป็นยอดจริง
+ *    (เจอจริง 09/12: ช่องค่าไฟรวมทั้งโรงงานกรอก 3.68 — น่าจะเป็นบาท/หน่วย) · ไม่คูณ/เดาแทน
+ * @returns {{ qty:number|null, cost:number|null, rate:number|null, costState:'ok'|'none'|'partial'|'suspect', months:string[] }}
+ */
+export function electricitySummary(rows = []) {
+  let qty = 0, nq = 0, cost = 0, nc = 0;
+  const months = new Set();
+  for (const r of rows) {
+    if (r?.qty != null && Number.isFinite(Number(r.qty))) { qty += Number(r.qty); nq++; months.add(r.month_key); }
+    if (r?.cost != null && Number.isFinite(Number(r.cost))) { cost += Number(r.cost); nc++; }
+  }
+  const q = nq ? qty : null;
+  const c = nc ? cost : null;
+  const rate = bahtPerUnit(c, q);
+  const costState = c == null ? 'none'
+    : nc < nq ? 'partial'
+    : (rate == null || rate < RATE_SANE_MIN || rate > RATE_SANE_MAX) ? 'suspect' : 'ok';
+  return { qty: q, cost: c, rate, costState, months: [...months].sort() };
+}
+
 export const ASK_HINTS = [
   'oee HDF1 วันนี้', 'oee ต่ำสุด วันนี้', 'downtime สูงสุด สัปดาห์นี้', 'เครื่องหยุดตอนนี้',
-  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'ยอดผลิต HDF1 เดือนนี้',
+  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'ยอดผลิต HDF1 เดือนนี้', 'ค่าไฟ เดือนที่แล้ว',
+  'สถานการณ์วันนี้', 'ต่ำกว่าขั้นต่ำ หน้าไลน์', 'ปัญหา nut feed',
 ];

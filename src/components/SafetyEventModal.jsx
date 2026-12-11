@@ -8,6 +8,7 @@ import LineSelect from './LineSelect';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ══ 🛡️ บันทึกเหตุการณ์ความปลอดภัย (OBEYA แกน S) · 2026-08-27 ═══════════════════
    ระบบเดิม "ไม่มีที่เก็บอุบัติเหตุเลย" — ตรวจ 2026-08-27: ไม่มีตาราง accident/incident/injury
    ตัวนี้คือทางเข้าเดียวของตาราง safety_events
@@ -134,7 +135,7 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(720px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12, gap: 8 }}>
           <b style={{ fontSize: 15, color: 'var(--text)' }}>
-            {editing ? tr("✏️ แก้ไขเหตุการณ์ความปลอดภัย") : tr("🛡️ บันทึกเหตุการณ์ความปลอดภัย")}
+            {editing ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขเหตุการณ์ความปลอดภัย")}</> : <><Icon glyph="🛡️" size="1em" /> {tr("บันทึกเหตุการณ์ความปลอดภัย")}</>}
           </b>
           <button onClick={close} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer' }}>✕</button>
         </div>
@@ -156,7 +157,7 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
           <div style={{ gridColumn: '1 / -1' }}>
             <div style={lbl}>{tr('ระดับเหตุการณ์ *')}</div>
             <select style={inp} value={f.kind} onChange={e => set('kind', e.target.value)}>
-              {kindList.map(k => <option key={k.key} value={k.key}>{k.icon} {tr(k.label)}</option>)}
+              {kindList.map(k => <option key={k.key} value={k.key}>{tr(k.label)}</option>)}
             </select>
             <div style={{ fontSize: 11, color: kindMeta.resetsStreak ? '#ef4444' : 'var(--muted)', marginTop: 3 }}>
               {kindMeta.resetsStreak
@@ -237,7 +238,7 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
           </button>
           <button onClick={save} disabled={busy}
             style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', fontSize: 13 }}>
-            {busy ? tr('กำลังบันทึก...') : tr('💾 บันทึก')}
+            {busy ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
           </button>
         </div>
       </div>

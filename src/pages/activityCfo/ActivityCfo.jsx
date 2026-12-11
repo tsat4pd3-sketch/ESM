@@ -30,6 +30,7 @@ import { sectionsFor } from './sections.js';
 import DashboardCfo from './Dashboard';
 import useEditCfo from './useEditCfo';
 import useElecBill from './elecBillUi';
+import Icon from '../../components/Icon';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -235,7 +236,7 @@ export default function ActivityCfo() {
               {cfg.yearly && yearPick}
               {sec === 'team' && canEdit && (
                 <button className="pg-btn" onClick={copyPrevTeam} disabled={busy || loading} title={tr('คัดลอกคนที่ใช้งานของปีก่อนมาปีนี้ (ที่มีแล้วข้าม)')}>
-                  📋 {tr('คัดลอกจากปีที่แล้ว')}
+                  <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </button>
               )}
               <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>

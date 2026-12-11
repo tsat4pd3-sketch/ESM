@@ -262,6 +262,22 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
 
 - ด่านอ่านรวมทั้งชุดผ่าน `readSrc('src/pages/EventLog.jsx')` (`scope-copies-swept`)
 
+### `/adoption-outlook` → `src/pages/AdoptionOutlook.jsx` + `src/pages/adoptionOutlook/` (แตกไฟล์ใหญ่ 10/12)
+
+หน้าหลัก `AdoptionOutlook` (สลับแท็บ · โหมดสาธิต `?demo=` · เรียกตัวโหลด · คอมเมนต์ออกแบบของหน้า) ยังอยู่ไฟล์เดิม · ย้ายข้อความมาตรงตัว:
+
+| ชิ้น | ไฟล์ |
+|---|---|
+| ค่าคงที่ + ตัวนับ + ตัวโหลดภาพรวม (`loadAll` · `WINDOW_DAYS` `DEFAULT_RATE` `DEFAULT_CUT_PCT` · `cnt` `inChunks` `dtMinOf` `fmtNum` `pct`) | `src/pages/adoptionOutlook/data.js` |
+| ตัวโหลดแท็บเจาะ 1 กะ (`loadDeepDive` · `pickDeepSession` · `fourMOf` `FOUR_M_WORDS` `EQUIP_SYN` `DEEP_DAYS`) | `src/pages/adoptionOutlook/deepDiveData.js` |
+| นิยาม (`DEPTS` · `LEVELS` `lv` · `DIMENSIONS` · `makeDemo`) | `src/pages/adoptionOutlook/definitions.js` |
+| แท็บมิติ (`DimensionTab` · `LevelPill`) | `src/pages/adoptionOutlook/DimensionTab.jsx` |
+| แท็บเจาะ 1 กะ (`DeepDiveTab` · `StepHead` `ApqBar`) | `src/pages/adoptionOutlook/DeepDiveTab.jsx` |
+| แท็บ 4 ระดับ (`LadderTab`) · รายแผนก (`DeptTab` · `SignalRow`) · ROI (`RoiTab`) | `src/pages/adoptionOutlook/LadderTab.jsx` `DeptTab.jsx` `RoiTab.jsx` |
+| — | `src/pages/adoptionOutlook/shared.jsx` (`cardSt` `Badge`) |
+
+- ยังไม่มีด่านใน `regressionGuards` ที่อ่านหน้านี้ แต่ลง `SPLIT_PAGES` แล้ว ⇒ ด่านใหม่ใช้ `readSrc` อ่านทั้งชุด · colorBaseline แตกเป็นรายไฟล์
+
 - 🔴 ด่านที่เคยอ่าน `Report.jsx`/`DailyReport.jsx` "ทั้งหน้า" อ่านรวมทั้งชุดผ่าน `readReport()` / `readDaily()` / `readSrc()` ใน `regressionGuards.test.mjs` — **เพิ่มด่านใหม่ของหน้านี้ให้ใช้ตัวนี้** (อ่านไฟล์เดียว = ด่านแบบ "ต้องไม่มี X" ผ่านเปล่า)
 - ข้อยกเว้น/ทะเบียนรายไฟล์ (allow · upload · lightbox · staffKind · colorBaseline) ชี้ไฟล์แท็บที่ของนั้นอยู่จริงแล้ว
 - 🔴 **ด่านที่ตัดเนื้อฟังก์ชันด้วย "ตัวแรกที่เจอ" (`indexOf`/`match`) เปราะกับการแตกไฟล์** — ชุดไฟล์ต่อกันใหม่ (หน้าหลักก่อน แล้วไฟล์ย่อยเรียงชื่อ) ⇒ ลำดับเปลี่ยน และฟังก์ชันที่ย้ายได้ `export ` นำหน้า · ขอบท้ายแบบ `'\nfunction '` ต้องรับ `export` (`/\n(export )?function /`) ไม่งั้นด่านตัดยาวเกินจนหลวมเงียบ (เจอ 07/12 ที่ `NgRecheckPanel`) · แตกแล้วให้เทียบข้อความที่ด่านตัดได้ ก่อน/หลัง ว่าตรงกัน

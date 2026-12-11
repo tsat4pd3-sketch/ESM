@@ -2,6 +2,19 @@
 -- 🔴 ฐาน Main: ถอด env GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_* ออกจาก esm-auth "ก่อน" รันไฟล์นี้
 --    (ไฟล์นี้ไม่ลบฟังก์ชัน hook — แต่ถอด env ก่อนเสมอ เผื่อรันไฟล์ลบ schema ตามทีหลัง)
 -- รันได้ทั้ง 2 ฐาน INET · รันซ้ำได้
+-- ขั้น B+ (20261209a) ต้องคืนเจ้าของฟังก์ชันก่อนถอด policy grp_definer_all — ทำให้ในตัวที่นี่ (ซ้ำกับไฟล์ rollback ของมันได้ ไม่พัง)
+do $$
+declare r record;
+begin
+  if current_database() not in ('thai_summit_esm', 'thai_summit_2') or to_regclass('grp.definer_owners') is null then return; end if;
+  for r in select d.fn, d.old_owner from grp.definer_owners d
+           where d.moved and to_regprocedure(d.fn) is not null
+             and (select o.rolname from pg_proc p join pg_roles o on o.oid = p.proowner where p.oid = to_regprocedure(d.fn)) = 'grp_definer'
+  loop
+    execute format('alter function %s owner to %I', r.fn, r.old_owner);
+  end loop;
+  delete from grp.definer_owners;
+end $$;
 do $$
 declare r record; n int := 0;
 begin

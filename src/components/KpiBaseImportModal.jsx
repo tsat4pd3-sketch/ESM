@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from './Toast';
 import { KPI_BASE_VARS, baseVarOf } from '../utils/kpiSetup';
-import { detectMonthColumns, detectVarRows, extractValues, rowLabels, IMPORT_MULTIPLIERS, limitMonths, rollingMonths, bestSheet, magnitudeWarning, monthFromFileName, sheetKind, lastClosedMonth } from '../utils/kpiBaseImport';
+import { detectMonthColumns, detectVarRows, extractValues, rowLabels, IMPORT_MULTIPLIERS, limitMonths, rollingMonths, bestSheet, magnitudeWarning, monthFromFileName, sheetKind, lastClosedMonth, sheetScope } from '../utils/kpiBaseImport';
 import { getWorkDate } from '../utils/workDate';
 import { PLANT_BASE_KEY } from '../utils/kpiFormula';
 
@@ -14,6 +14,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { monthsShort } from '../utils/dateFormat';
+import Icon from './Icon';
 const fmt = (v) => (v == null ? '–' : Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 2 }));
 const memKey = (sheet) => `esm.kpiBaseImport.${sheet}`;
 const loadMem = (sheet) => { try { return JSON.parse(localStorage.getItem(memKey(sheet)) || 'null'); } catch { return null; } };
@@ -101,7 +102,12 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
     setOn(Object.fromEntries(Object.keys(next).map(k => [k, true])));
   }, [grid, sheet, labels, fileMonth]);
 
-  const writable = (v) => (v.level === 'plant' ? canPlant : canUnit);
+  /* 🏭 11/12 (user: "ทำไมดึงไม่ตรง") — ชีท P&L รวม (2.PL Summary) เป็นยอดทั้งโรงงาน แต่ตัวแปรระดับหน่วย (DL/OH/RM) เคยถูกชี้ไป
+     "หน่วยที่ดูอยู่" เสมอ ⇒ ดูขอบเขต PD3 แล้วนำเข้า = DL/OH ของทั้งโรงงานเขียนทับค่าของ PD3 · ตอนนี้ชีทระดับโรงงาน + ดูหน่วยย่อย = ปิดช่องพวกนี้ + เขียนบอก */
+  const scopeHint = useMemo(() => (grid ? sheetScope(grid, sheet, { unitNames: [unitLabel] }) : { level: 'unknown', reason: '' }), [grid, sheet, unitLabel]);
+  const plantSheetOnUnit = unitSk !== PLANT_BASE_KEY && scopeHint.level === 'plant';
+  const unitBlocked = (v) => v.level === 'unit' && plantSheetOnUnit;
+  const writable = (v) => (v.level === 'plant' ? canPlant : (canUnit && !unitBlocked(v)));
   const targetOf = (v) => (v.level === 'plant' ? tr("ทั้งโรงงาน") : unitLabel);
   const skOf = (v) => (v.level === 'plant' ? PLANT_BASE_KEY : unitSk);
   const chosen = KPI_BASE_VARS.filter(v => on[v.key] && values[v.key] && writable(v));
@@ -130,7 +136,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
     <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)', width: 'min(1180px, 100%)', maxHeight: '92vh', overflow: 'auto', padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 14, color: 'var(--text)' }}>📥 {tr(importLabel('kpi_acct'))} — {tr('ปี')} {year + 543}</b>
+          <b style={{ fontSize: 14, color: 'var(--text)' }}><Icon glyph="📥" size="1em" /> {tr(importLabel('kpi_acct'))} — {tr('ปี')} {year + 543}</b>
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ค่ากลาง → ทั้งโรงงาน · ยอดเงินของหน่วย →')} {unitLabel}</span>
           <span style={{ flex: 1 }} />
           <button onClick={onClose} style={{ ...inp, cursor: 'pointer' }}>{tr('ปิด')}</button>
@@ -160,15 +166,18 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
         {err && <div style={{ marginTop: 8, color: 'var(--red)', fontSize: 12.5 }}>{err}</div>}
         {wrong && <div style={{ marginTop: 8 }}><WrongFileNote k={wrong} here="kpi_acct" onGo={onClose} /></div>}
         {wb && monthInfo?.subRow != null && (
-          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue)' }}>{tr('ℹ️ หัวเดือนคร่อมบล็อก PLAN | Rolling | ACTUAL — ใช้คอลัมน์')} <b>ACTUAL → Amount</b> {tr('ของแต่ละเดือน (แถว')} {monthInfo.subRow + 1})</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue)' }}>{<><Icon glyph="ℹ️" size="1em" /> {tr('หัวเดือนคร่อมบล็อก PLAN | Rolling | ACTUAL — ใช้คอลัมน์')}</>} <b>ACTUAL → Amount</b> {tr('ของแต่ละเดือน (แถว')} {monthInfo.subRow + 1})</div>
         )}
         {wb && rollingM.length > 0 && (
           <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--amber)' }}>{tr('⚠ เดือน')} {rollingM.map(m => monthsShort()[m - 1]).join(' · ')} {tr('ไม่มีคอลัมน์ ACTUAL — ใช้')} <b>Rolling</b> {tr("แทน (เดือนที่ยังไม่ปิด Rolling = แผน) · ลด \"ถึงเดือน\" ถ้าไม่ใช่ตัวเลขจริง")}</div>
         )}
         {wb && magWarn && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--amber)' }}>{magWarn}</div>}
         {wb && zeroWarn && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>{zeroWarn} <button type="button" onClick={() => setMaxMonth(closedM)} style={{ ...inp, cursor: 'pointer', marginLeft: 6 }}>{tr('ตั้งเป็น')} {monthsShort()[closedM - 1]}</button></div>}
+        {wb && grid && plantSheetOnUnit && (
+          <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⛔ {tr('ชีทนี้เป็นยอดรวมทั้งโรงงาน')} ({tr(scopeHint.reason)}) — {tr('ยอดเงินของหน่วย (ค่าแรงทางตรง/โสหุ้ย/วัตถุดิบ ฯลฯ) จะไม่ถูกนำเข้าเป็นค่าของ')} {unitLabel} · {tr('ต้องใช้ชีทที่เป็นของหน่วยนั้น หรือเปิดตัวนำเข้าตอนดู ทั้งโรงงาน')}</div>
+        )}
         {wb && grid && sheetKind(grid, sheet) === 'inventory' && (
-          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>ℹ️ {tr("ชีทสต็อก — จับให้เฉพาะ \"มูลค่าสินค้าคงคลัง\" (แถว Inventory Balance All) · COGS/RM/ยอดขายในชีทนี้เป็นคนละฐานกับ PL Summary จึงไม่จับอัตโนมัติ (เลือกเองได้ถ้าบัญชียืนยัน")})</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}><Icon glyph="ℹ️" size="1em" /> {tr("ชีทสต็อก — จับให้เฉพาะ \"มูลค่าสินค้าคงคลัง\" (แถว Inventory Balance All) · COGS/RM/ยอดขายในชีทนี้เป็นคนละฐานกับ PL Summary จึงไม่จับอัตโนมัติ (เลือกเองได้ถ้าบัญชียืนยัน")})</div>
         )}
         {wb && !Object.keys(monthInfo?.cols || {}).length && (
           <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--amber)' }}>⚠ {tr("ยังหาแถวหัวเดือนไม่เจอ (ต้องมีช่อง Jan/Feb… หรือ ม.ค./ก.พ.… หรือเลข 1–12 อย่างน้อย 6 ช่อง) — เลือกแถวเองจากช่อง \"แถวหัวเดือน")}"</div>
@@ -197,7 +206,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
                       </td>
                       <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', minWidth: 190 }}>
                         <b>{tr(v.label)}</b> <span style={{ color: 'var(--muted)' }}>({tr(v.unit)})</span>
-                        <div style={{ fontSize: 11, color: ok ? 'var(--muted)' : '#f59e0b' }}>→ {targetOf(v)}{!ok ? (v.level === 'plant' ? tr(" · นำเข้าได้เฉพาะตอนดู ทั้งโรงงาน") : tr(" · ไม่มีสิทธิ์เขียนขอบเขตนี้")) : ''}</div>
+                        <div style={{ fontSize: 11, color: ok ? 'var(--muted)' : '#f59e0b' }}>→ {targetOf(v)}{!ok ? (unitBlocked(v) ? ` · ${tr('ชีทนี้เป็นยอดรวมทั้งโรงงาน — ไม่ใช่ยอดของ')} ${unitLabel} ${tr('(ใช้ชีทรายหน่วย หรือกรอกมือ)')}` : v.level === 'plant' ? tr(" · นำเข้าได้เฉพาะตอนดู ทั้งโรงงาน") : tr(" · ไม่มีสิทธิ์เขียนขอบเขตนี้")) : ''}</div>
                       </td>
                       <td style={{ ...td, textAlign: 'left' }}>
                         <select style={{ ...inp, maxWidth: 260 }} value={row ?? ''} onChange={e => setVarRows(p => ({ ...p, [v.key]: e.target.value === '' ? null : Number(e.target.value) }))}>
@@ -230,7 +239,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
           <button onClick={onClose} style={{ ...inp, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
           <button onClick={doImport} disabled={busy || !nCells}
             style={{ ...inp, cursor: nCells ? 'pointer' : 'not-allowed', background: nCells ? 'var(--accent)' : 'var(--bg2)', color: nCells ? 'var(--accent-ink)' : 'var(--muted)', fontWeight: 700 }}>
-            {busy ? tr("⏳ กำลังบันทึก…") : `💾 ${tr("นำเข้า")} ${nCells} ${tr("ค่า")} (${chosen.length} ${tr("ตัวแปร")})`}
+            {busy ? tr("⏳ กำลังบันทึก…") : `${tr("นำเข้า")} ${nCells} ${tr("ค่า")} (${chosen.length} ${tr("ตัวแปร")})`}
           </button>
         </div>
       </div>

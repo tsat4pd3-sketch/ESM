@@ -44,6 +44,8 @@ import { getLineFamilyNames } from '../utils/lineHierarchy';
 import WhyWhyFields from '../components/WhyWhyFields';
 import useTpmGrade from '../utils/useTpmGrade';
 import { closeGate, whyList, preventLabel } from '../utils/tpm';
+import { failureRequired, failureGate, failureLabel } from '../utils/failureModes';
+import { useFailureModes } from '../lib/failureModesData';
 import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf } from '../utils/mtnTeams';
 import { VENDOR_STATUS, canSendVendor, canReceiveVendor, techRepairMin, grossRepairMin, mttrHoldMin, vendorHoldLabel } from '../utils/mtnVendor';
 import { isAmTeam, loadPmTeams, pmTeamsSync, DEFAULT_TEAMS } from '../utils/pmTeams';
@@ -113,6 +115,7 @@ import { uploadOpts } from '../utils/storageUpload';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { DeleteButton } from '../components/IconButton';
 import { MtnPrPanel, MtnGlMaster } from '../components/MtnPurchase';
+import FailureModeMaster from '../components/FailureModeMaster';
 import MtnOutsourcePanel from '../components/MtnOutsource';
 import MachineRepairHistory from '../components/MachineRepairHistory';
 import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS , prCostSummary } from '../utils/mtnPurchase';
@@ -2801,6 +2804,7 @@ function MachineUsabilityPanel({ order, machines, fullName, canEdit, affectedLin
 }
 
 function DetailDrawer({ order, role, allUnits = false, parts = [], machines = null, mtnDepts = MTN_DEPTS, fullName, signatureUrl, improvements, supplyByMachineNo, userTeams = [], reporterScope = null, onOpenImprovement, onClose, onStep, onReload, onFillDetails }) {
+  const fmReg = useFailureModes();   // ป้ายอาการเสีย (key → ชื่อ) · อ่านไม่ได้ = โชว์ค่าดิบ
   const isMobile = useIsMobile();   // 📱 ปุ่ม "ขั้นถัดไป" เกาะล่างของใบ (15/10)
   /* 🔒 ฝั่ง + ระดับตำแหน่งของคนกด — ใช้ล็อกช่องเซ็นในลูป MO (2026-10-04 · คำสั่ง user)
      🔴 ตัดสินจากข้อมูลที่บันทึกไว้จริงเท่านั้น (mtn_teams / role / sections / position)
@@ -3725,7 +3729,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
           <StepBox n={3} done={o.current_step >= 3}>
             <Row k={trI18n("ซ่อมเสร็จเมื่อ")} v={o.repair_done_at && fmtDateTime(o.repair_done_at)} /><Row k={trI18n("สาเหตุ")} v={o.root_cause} /><Row k={trI18n("วิธีแก้ไข")} v={o.solution} />
             {/* 🔁 TPM — Why-Why (27/11) · ว่าง = ไม่แสดง (ใบเก่า/เครื่องที่ไม่บังคับ) */}
-            {o.failure_mode && <Row k={trI18n("อาการเสีย")} v={o.failure_mode} />}
+            {o.failure_mode && <Row k={trI18n("อาการเสีย")} v={`${trI18n(failureLabel(o.failure_mode, fmReg.modes || []))}${o.failure_mode_note ? ` — ${o.failure_mode_note}` : ''}`} />}
             {whyList(o.why_why).filter(Boolean).length > 0 && <Row k={trI18n("ทำไม-ทำไม")} v={whyList(o.why_why).filter(Boolean).join(" → ")} />}
             {o.prevent_action && <Row k={trI18n("ป้องกันเกิดซ้ำ")} v={`${trI18n(preventLabel(o.prevent_action))}${o.prevent_note ? ` — ${o.prevent_note}` : ""}`} />}
             <Row k={trI18n("ช่างหลัก / รอง")} v={[o.tech_main, o.tech_secondary].filter(Boolean).join(' / ')} />
@@ -4045,16 +4049,26 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
        ไลน์/เครื่อง/ลักษณะปัญหา/ผู้แจ้ง **ล็อกไว้** — ใบออกเลข MO แล้วแก้ = สอบกลับเพี้ยน */
     problem_detail: o.problem_detail || '', report_note: o.report_note || '',
     /* 🔁 TPM ข้อ 5 — ปิดวงจรซ่อม (27/11) · บังคับเฉพาะเครื่องเกรด A ผ่าน closeGate() (utils/tpm.js) */
-    failure_mode: o.failure_mode || '', why_why: whyList(o.why_why), prevent_action: o.prevent_action || '', prevent_note: o.prevent_note || '',
+    failure_mode: o.failure_mode || '', failure_mode_note: o.failure_mode_note || '', why_why: whyList(o.why_why), prevent_action: o.prevent_action || '', prevent_note: o.prevent_note || '',
   }));
   /* เกรดเครื่องของใบนี้ (คิดสดจากคะแนนใน /tpm) — ไม่รู้เกรด = ไม่บังคับ แต่ช่องบอกเหตุผล */
   const tpmGrade = useTpmGrade(o.machine_no);
   const tpmGate = closeGate({ gradeRes: tpmGrade.res, mo: f, critLoadFailed: tpmGrade.failed });
+  /* 🔧 อาการเสียจากทะเบียน (10/12 · คำสั่ง user "1+3") — บังคับเมื่อประเภทงานติ๊กไว้ หรือเครื่องเกรด A
+     กฎอยู่ utils/failureModes.js ที่เดียว · บังคับที่ขั้นช่างลงผลซ่อม (service) · ผู้ปิดใบแก้ได้ */
+  const fmReg = useFailureModes();
+  const fmGate = failureGate({
+    req: failureRequired({ repairType: f.repair_type || o.repair_type, repairTypes, gradeRes: tpmGrade.failed ? null : tpmGrade.res }),
+    mo: f, modes: fmReg.modes, modesFailed: fmReg.failed && !fmReg.loading, gradeLoading: tpmGrade.loading || fmReg.loading,
+  });
+  const fm = { gate: fmGate, modes: fmReg.modes, failed: fmReg.failed, loading: fmReg.loading, message: fmReg.message };
   /* ค่าที่บันทึกลงใบ — ว่าง = null (ใบเดิมที่ไม่มีข้อมูลไม่ถูกเติมสตริงว่าง) */
   const tpmFields = () => {
     const whys = whyList(f.why_why).filter(Boolean);
     return { failure_mode: f.failure_mode.trim() || null, why_why: whys.length ? whys : null,
-      prevent_action: f.prevent_action || null, prevent_note: f.prevent_note.trim() || null };
+      prevent_action: f.prevent_action || null, prevent_note: f.prevent_note.trim() || null,
+      /* คอลัมน์ใหม่ (migration 20261210d) — ส่งเฉพาะตอนทะเบียนอ่านได้ (= migration ลงแล้ว) ไม่งั้นใบซ่อมบันทึกไม่ได้ทั้งใบ */
+      ...(fmReg.failed ? {} : { failure_mode_note: f.failure_mode === 'unknown' ? (f.failure_mode_note.trim() || null) : null }) };
   };
   const [beforeFile, setBeforeFile] = useState(null);
   const beforeUrl = useObjectUrl(beforeFile);
@@ -4322,6 +4336,12 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           return toast.error(tpmGrade.loading
             ? trI18n('กำลังอ่านเกรดเครื่องของใบนี้ — รอสักครู่แล้วกดอีกครั้ง')
             : `${trI18n('เครื่องเกรด A — ต้องกรอก Why-Why ก่อนปิดใบ')}: ${tpmGate.missing.map(m => trI18n(m)).join(' · ')}`);
+        } else if (_stage === 'service' && !editMode && (fmGate.pending || (fmGate.required && !fmGate.ok))) {
+          /* 🔧 ด่านอาการเสีย (10/12) — กฎ failureGate() · อ่านทะเบียนไม่ได้ = ไม่บังคับ (ช่องบนฟอร์มบอกเหตุผล) */
+          setSaving(false);
+          return toast.error(fmGate.pending
+            ? trI18n('กำลังอ่านเกรดเครื่อง/ทะเบียนอาการเสีย — รอสักครู่แล้วกดอีกครั้ง')
+            : `${trI18n(fmGate.why)}: ${fmGate.missing.map(m => trI18n(m)).join(' · ')}`);
         } else if (needsSignConfirm(_stage)) {
           /* 🛒 **ด่าน: ปิดใบได้ต่อเมื่อลูป PR จบ** (10/11 · คำสั่ง user *"บล็อกเลย"*
              — เดิมเป็นเพียงคำเตือน · คำสั่งเดิม "ผจก.ฝ่ายแจ้งจะอนุมัติได้ก็ต่อเมื่อ loop pr จบ")
@@ -4772,7 +4792,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
           </>}
           <Field label={trI18n('สาเหตุปัญหาที่เกิด')}><textarea value={f.root_cause} onChange={e => set('root_cause', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
           <Field label={trI18n('วิธีการแก้ไข')}><textarea value={f.solution} onChange={e => set('solution', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
-          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} />
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} />
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Field label={trI18n('ช่างซ่อมหลัก')}><select value={f.tech_main} onChange={e => set('tech_main', e.target.value)} style={inp}><option value="">—</option>{techOpts}</select></Field>
             <Field label={trI18n('ช่างซ่อมรอง')}><select value={f.tech_secondary} onChange={e => set('tech_secondary', e.target.value)} style={inp}><option value="">—</option>{techOpts}</select></Field>
@@ -4960,13 +4980,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         {modalStage === 'cost_mgr_close' && <>
           <Field label={trI18n('ชื่อ ผจก. ของฝ่ายที่แจ้ง (ช่องเซ็นที่ 7 — ช่อง “ผู้จัดการ” ท้ายใบ)')}><PersonSelect value={f.cost_mgr_name} source="profiles" roles={DEPT_HEAD_ROLES} lines={orderFam} section={o.dept_section} onChange={res => set('cost_mgr_name', res.name)} inputStyle={{ background: 'var(--bg)' }} placeholder={trI18n('ค้นชื่อผู้จัดการ')} /></Field>
           <Field label={trI18n('ความคิดเห็นเพิ่มเติม (ท้ายใบ)')}><textarea value={f.extra_comment} onChange={e => set('extra_comment', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
-          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} />
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} />
           {!editMode && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ลายเซ็นจุดสุดท้ายของใบ — อนุมัติแล้วสถานะจะเป็น')} <b style={{ color: 'var(--green)' }}>Close MO</b></div>}
         </>}
         {modalStage === 'close' && <>
           {/* ผู้อนุมัติปิดใบ = <PersonSelect> profiles role supervisor/manager ของฝ่ายที่แจ้งขึ้นก่อน · 2026-09-07 */}
           <Field label={trI18n('ชื่อผู้อนุมัติ (หัวหน้าแผนก/ส่วน/ผจก. ฝ่ายที่แจ้ง)')}><PersonSelect value={f.approver_name} source="profiles" roles={DEPT_HEAD_ROLES} lines={orderFam} section={o.dept_section} history={approverHist} onChange={res => set('approver_name', res.name)} inputStyle={{ background: 'var(--bg)' }} /></Field>
-          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} />
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} />
           {!editMode && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('อนุมัติแล้วสถานะจะเป็น')} <b style={{ color: 'var(--green)' }}>Close MO</b></div>}
         </>}
         {/* 💰 สรุปค่าใช้จ่ายในขั้นเซ็นอนุมัติ/ปิดใบ — อ่านอย่างเดียว  (22/10 · MTN แจ้ง)
@@ -5046,6 +5066,7 @@ const AUDIT_TABLES = {
   mtn_item_types:      '⚙️ ชนิดอุปกรณ์',
   mtn_problem_types:   '🛑 ลักษณะปัญหา',
   mtn_repair_types:    '🔧 ประเภทงานซ่อม',
+  mtn_failure_modes:   '🩺 อาการเสีย',
   mtn_spare_categories:'🏷️ หมวดอะไหล่',
   mtn_spare_parts:     '🔩 อะไหล่',
   mtn_technicians:     '👷 ช่าง',
@@ -5518,12 +5539,13 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
   return (
     <div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {[['tech', trI18n("👷 ช่าง (ทุกทีม)")], ['labor', trI18n("💰 ค่าแรงมาตรฐาน")], ['mo', trI18n("🔢 เลขรัน MO")], ['gl', trI18n("💳 รหัส GL")], ['prob', trI18n("🛑 ลักษณะปัญหา")], ['item', trI18n("⚙️ ชนิดอุปกรณ์")], ['repair', trI18n("🔧 ประเภทงานซ่อม")], ['audit', trI18n("📜 ประวัติการแก้ไข")]].map(([k, t]) =>
+        {[['tech', trI18n("👷 ช่าง (ทุกทีม)")], ['labor', trI18n("💰 ค่าแรงมาตรฐาน")], ['mo', trI18n("🔢 เลขรัน MO")], ['gl', trI18n("💳 รหัส GL")], ['prob', trI18n("🛑 ลักษณะปัญหา")], ['item', trI18n("⚙️ ชนิดอุปกรณ์")], ['repair', trI18n("🔧 ประเภทงานซ่อม")], ['fmode', trI18n("🩺 อาการเสีย")], ['audit', trI18n("📜 ประวัติการแก้ไข")]].map(([k, t]) =>
           <button key={k} onClick={() => setSub(k)} style={{ ...(sub === k ? btnPri : btnGhost), padding: '7px 14px', fontSize: 12.5 }}>{t}</button>)}
       </div>
       {sub === 'tech' && TechList()}
       {sub === 'labor' && LaborList()}
       {sub === 'mo' && MoSeqList()}
+      {sub === 'fmode' && <FailureModeMaster canEdit={can('mtn_repair', 'manage_master', role)} repairTypes={repairTypes} onReload={reload} />}
       {sub === 'gl' && <MtnGlMaster canEdit={can('mtn_repair', 'manage_master', role)} fullName={fullName} />}
       {sub === 'audit' && <MasterAuditLog teams={mtnTeams.length ? mtnTeams : DEFAULT_TEAMS} />}
       {sub === 'prob' && <SimpleList table="mtn_problem_types" items={problemTypes} addLabel={trI18n("เพิ่มปัญหา")} shared

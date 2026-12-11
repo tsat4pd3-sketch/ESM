@@ -49,6 +49,7 @@ import { amBadgeGate } from '../utils/amApproval';
 import { findByBadge, normBadgeCode } from '../utils/badgeCheckin';
 import { resolveEmployeeSigner } from '../utils/employeeSignature';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 /* ══════════════════════════════════════════════════════════════
    📋 Layer Process Audit (LPA) — paperless แทนฟอร์มกระดาษ 2 ใบ:
    1) Layer Process Audit Plan   — แผนตรวจรายเดือน ต่อไลน์+กะ (สถานีรายวัน + ชั้นผู้ตรวจ ○●⊗)
@@ -1265,7 +1266,7 @@ ${issuesHtml}
               {/* 🕗 Leader = วันนี้เท่านั้น (ไม่มีช่องเลือก) · ชั้นอื่น = ย้อนได้ในรอบ (min/max จาก lpaAuditGate) */}
               {auditLayer === 'leader'
                 ? <span style={{ display: 'inline-block', padding: '6px 10px', fontSize: 13, fontWeight: 800, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 'var(--ctl-r)', background: 'var(--accent-dim)' }}>
-                    📅 {thDate(auditGate.cur.date)} · {tr('วันนี้')}
+                    <Icon glyph="📅" size="1em" /> {thDate(auditGate.cur.date)} · {tr('วันนี้')}
                   </span>
                 : <input type="date" value={auditDate} min={auditGate.minDate || undefined} max={auditGate.maxDate}
                     onChange={e => e.target.value && setAuditDate(e.target.value)} style={{ width: 150, padding: '6px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }} />}
@@ -1674,7 +1675,7 @@ ${issuesHtml}
                       ) : (
                         // ข้อ common (มุมมองทุกไลน์) หรือข้อเฉพาะไลน์ → แก้/ปิด/ลบเต็มที่
                         <>
-                          <button className="tbtn" onClick={() => setQEditing({ ...q })} style={{ ...btnGray, padding: '4px 10px', fontSize: 12 }}>✏️</button>
+                          <button className="tbtn" onClick={() => setQEditing({ ...q })} style={{ ...btnGray, padding: '4px 10px', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
                           <button className="tbtn" onClick={() => toggleQuestion(q)} style={{ ...btnGray, padding: '4px 10px', fontSize: 12 }}>{q.is_active ? '⏸' : '▶'}</button>
                           <DeleteButton onClick={() => deleteQuestion(q)} disabled={qBusy} title={q.line_name ? `${tr("ลบข้อเฉพาะไลน์")} ${q.line_name}` : tr("ลบข้อของส่วนรวม (ทุกไลน์)")} />
                         </>
@@ -1693,7 +1694,7 @@ ${issuesHtml}
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 640px)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{qEditing.id ? tr("✏️ แก้ไข") : tr("➕ เพิ่ม")}{tr('คำถาม')}</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{qEditing.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}{tr('คำถาม')}</div>
               <button onClick={() => setQEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

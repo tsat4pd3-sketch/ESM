@@ -17,6 +17,7 @@ import { useProductionLinesState, invalidateProductionLines } from '../utils/use
 import { registryFailText } from '../utils/useMasterRows';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 export default function LineRegistryAlert() {
   const { failed, stale, message, loading, reload } = useProductionLinesState();
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,7 @@ export default function LineRegistryAlert() {
         padding: '5px 11px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
         border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)',
         cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1,
-      }}>{busy ? tr('กำลังโหลด…') : tr('🔄 โหลดทะเบียนไลน์ใหม่')}</button>
+      }}>{busy ? tr('กำลังโหลด…') : <><Icon glyph="🔄" size="1em" /> {tr('โหลดทะเบียนไลน์ใหม่')}</>}</button>
     </div>
   );
 }

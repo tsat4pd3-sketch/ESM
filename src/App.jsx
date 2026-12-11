@@ -99,7 +99,6 @@ const EventLog      = lazy(() => import('./pages/EventLog'));
 const DailyReport   = lazy(() => import('./pages/DailyReport'));
 const OEEAnalytics  = lazy(() => import('./pages/OEEAnalytics'));
 const ProductHistory = lazy(() => import('./pages/ProductHistory'));
-const VSM           = lazy(() => import('./pages/VSM'));
 const OrderTrace = lazy(() => import('./pages/OrderTrace'));
 const DeptHub       = lazy(() => import('./pages/DeptHub'));
 // 📺 จอเฝ้าระวังแขวนห้อง — เปลือกเต็มจอของ <MtnAndonBoard> (ดูหัวไฟล์ TvBoard.jsx · ไม่ใช่บอร์ดใบใหม่)
@@ -150,6 +149,7 @@ const NPI = lazy(() => import('./pages/NPI'));
 const NewModelBoard = lazy(() => import('./pages/NewModelBoard'));
 const Rfq = lazy(() => import('./pages/Rfq'));
 const Activity = lazy(() => import('./pages/Activity'));   // 🎯 หมวดกิจกรรม 9 หน้า (25/11)
+const ActivityLean = lazy(() => import('./pages/activityLean/ActivityLean'));   // 🧰 Lean + เมนูย่อย VSM / เครื่องมือ Lean (10/12)
 const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻️ 5S ต่อฐานข้อมูลแล้ว (27/11 · ยกจากระบบ Core · loop smf01)
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
@@ -234,7 +234,7 @@ export const NAV_ITEMS = [
   { to: '/production-plan', icon: '🗓️', label: 'Planning',      group: 'ฝ่ายผลิต', alsoIn: LOGISTIC_GROUPS.inbound, alsoInSub: 'Planning' },
   { to: '/oee-analytics',  icon: '📈', label: 'OEE',                group: 'วิเคราะห์ & รายงาน' },
   { to: '/product-history', icon: '📜', label: 'ประวัติผลิต (by Product)', group: 'วิเคราะห์ & รายงาน' },
-  { to: '/vsm',            icon: '🗺️', label: 'VSM สายธารคุณค่า',   group: 'วิเคราะห์ & รายงาน' },
+  // 🗺️ VSM ย้ายเข้า กิจกรรม › Lean › VSM (10/12 · คำสั่ง user) — /vsm เดิมเด้งไปที่ใหม่ (LegacyTabRedirect)
   { to: '/order-trace', icon: '🔎', label: 'สอบกลับ Order (Trace)', group: 'วิเคราะห์ & รายงาน' },
   { to: '/daily-checker',  icon: '✅', label: 'Daily Checker',       group: 'ฝ่ายผลิต' },  // ขมวด PM Daily + LPA + ระบบเช็คอื่น (แท็บใน DailyChecker)
   { to: '/improvements',   icon: '💡', label: 'Improvements',        group: 'ฝ่ายผลิต' },
@@ -446,7 +446,7 @@ export const FULL_STICKY_GROUPS = ['กิจกรรม'];
 /* 📐 หมวดที่ใช้หัวเพจมาตรฐาน `std` (27/11 · คำสั่ง user "แผน สโตร์ และ กิจกรรม" — กวาดทีละหมวด)
    Detail Bar แถวเดียว ◀ ▶ มีเสมอ + Tool Bar 7 ปุ่มขวา (ไม่ใช้ = จาง) · แท็บเดิมของหน้า = Detail Bar (ยังอยู่ในหน้า)
    · PageHeader ตัดสินเอง · หมวดถัดไปเพิ่มที่นี่หลัง user เคาะรูป (UI §0.1) */
-export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, 'กิจกรรม'];
+export const STD_LAYOUT_GROUPS = [LOGISTIC_GROUPS.inbound, LOGISTIC_GROUPS.outbound, 'กิจกรรม', 'พนักงาน & ทักษะ'];   // 09/12 + จัดส่ง (user: ขยาย Std Tool Bar ทั้งระบบ ทีละหมวด)
 
 // สรุปสิทธิ์เข้าหน้าของ role จากตารางสิทธิ์จริง (role_permissions) — ใช้โชว์ในหน้า จัดการผู้ใช้งาน
 // เพื่อไม่ต้อง hardcode รายชื่อโมดูลต่อ role (เคย hardcode แล้ว drift ตามโมดูลที่เพิ่มไม่ทัน)
@@ -624,16 +624,32 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   /* 🖱️ 08/12 (user: "เมาส์ชี้ แถบเงาไม่วิ่งตามหัวข้อที่ชี้"): แถบไฮไลต์ "ไหล" ตามแถวที่เมาส์ชี้ในแผงหมวด
      ชิ้นเดียวทั้งแผง (เดิม hover = พื้นกะพริบติด/ดับรายแถว) · เฉพาะเมาส์ (`hover:hover`) · นิ่งบน TV/reduced-motion
      แถวที่ไหลถึงได้ = `.nav-link` และข้อย่อย `.nav-sub` ภายใน `[data-hov-row]` */
-  const [hov, setHov] = useState(null);
-  const onHovMove = (e) => {
-    const box = e.currentTarget;
-    const row = e.target.closest?.('.nav-link, .nav-sub');
-    if (!row || !box.contains(row) || !row.closest('[data-hov-row]')) { if (hov) setHov(null); return; }
+  /* 09/12 (user: "แถบเงายังสะดุด ดีดไปมา"): ขยับแถบด้วย DOM ตรงๆ (ref) ไม่ผ่าน state ⇒ ไม่ re-render Sidebar ทุกครั้งที่เมาส์ขยับ
+     · เลื่อนด้วย transform (ไม่ใช่ top/left ที่บังคับ layout) · เมาส์อยู่ในร่องระหว่างแถว/หัวกลุ่ม = ค้างที่แถวเดิม ไม่ดับแล้วติดใหม่
+     · โผล่ครั้งแรก = วางที่แถวนั้นเลยแล้วค่อยจางขึ้น (เดิมวิ่งมาจากมุมบน) · เลื่อนล้อเมาส์ = คำนวณแถวใต้เมาส์ใหม่ */
+  const hovRef = useRef(null);
+  const hovPt = useRef(null);
+  const hovPlace = (box, target) => {
+    const el = hovRef.current;
+    const row = target?.closest?.('.nav-link, .nav-sub');
+    if (!el || !row || !box.contains(row) || !row.closest('[data-hov-row]')) return;
     const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
-    const top = r.top - b.top + box.scrollTop, left = r.left - b.left;
-    if (hov && hov.top === top && hov.left === left && hov.h === r.height && hov.w === r.width) return;
-    setHov({ top, left, h: r.height, w: r.width });
+    const top = Math.round(r.top - b.top + box.scrollTop), left = Math.round(r.left - b.left);
+    const key = top + '|' + left + '|' + Math.round(r.height) + '|' + Math.round(r.width);
+    if (el.dataset.k === key && el.style.opacity === '1') return;
+    const fresh = el.style.opacity !== '1';
+    const ease = 'cubic-bezier(.22,1,.36,1)';
+    el.style.transition = motionOff() ? 'none' : fresh ? 'opacity .12s linear'
+      : `transform .16s ${ease}, height .16s ${ease}, width .16s ${ease}, opacity .12s linear`;
+    el.dataset.k = key;
+    el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    el.style.width = r.width + 'px';
+    el.style.height = r.height + 'px';
+    el.style.opacity = '1';
   };
+  const onHovMove = (e) => { hovPt.current = [e.clientX, e.clientY]; hovPlace(e.currentTarget, e.target); };
+  const onHovScroll = (e) => { const p = hovPt.current; if (p) hovPlace(e.currentTarget, document.elementFromPoint(p[0], p[1])); };
+  const onHovLeave = () => { hovPt.current = null; const el = hovRef.current; if (el) { el.style.transition = motionOff() ? 'none' : 'opacity .15s linear'; el.style.opacity = '0'; } };
   /* คิวงานของฉัน — โหลดที่นี่เพราะ **badge ต้องมีเลขแม้แผงปิดอยู่** (กฎอยู่ MyQueuePanel.jsx) */
   const myQueue = useMyQueue(panel === '__me');
   const pinnedRef = useRef(pinned);
@@ -723,7 +739,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
         ) : (assignOverlay?.applied?.filter(a => !a.skipped).length ? (
           <div style={{ fontSize: 11, color: 'var(--accent2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
             title={assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}${a.ends_on ? ` ${tr("(ถึง")} ${a.ends_on})` : ''}`).join(' · ')}>
-            🔄 {assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}`).join(' · ')}
+            <Icon glyph="🔄" size="1em" /> {assignOverlay.applied.filter(a => !a.skipped).map(a => `${assignKindLabel(a.kind)} ${a.nodeName}`).join(' · ')}
           </div>
         ) : null)}
       </div>
@@ -747,7 +763,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       }}>
         {userRole?.toUpperCase() ?? 'ADMIN'}
       </div>
-      {clickable && !footerOpen && remoteCode && <span style={{ fontSize: 12, flexShrink: 0 }} title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`}>📺</span>}
+      {clickable && !footerOpen && remoteCode && <span style={{ fontSize: 12, flexShrink: 0 }} title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`}><Icon glyph="📺" size="1em" /></span>}
       {clickable && <span style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0 }}>{footerOpen ? '▾' : '▸'}</span>}
     </div>
   );
@@ -1091,7 +1107,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 <span style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', color: 'var(--text2)', display: 'block' }}><AvatarSilhouette /></span>
               )}
               {remoteCode && (
-                <span title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`} style={{ position: 'absolute', right: -3, top: -3, fontSize: 12 }}>📺</span>
+                <span title={`${tr("รับรีโมทอยู่ ·")} ${remoteCode}`} style={{ position: 'absolute', right: -3, top: -3, fontSize: 12 }}><Icon glyph="📺" size="1em" /></span>
               )}
               {/* เลข "รอคุณโดยตรง" — **นับเฉพาะชั้นนั้น** (badgeCount ใน myQueue.js)
                   0 = ไม่วาดเลย · โหลดไม่ครบก็ไม่วาด (เลขที่อาจผิดแย่กว่าไม่มีเลข) */}
@@ -1154,13 +1170,12 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               <span title={panelMeta.title} style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{panelMeta.title}</span>
             </div>
 
-            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={() => setHov(null)}
+            <div className="nav-hov-box" onMouseMove={onHovMove} onMouseLeave={onHovLeave} onScroll={onHovScroll}
               style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative' }}>
-              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย */}
-              <span aria-hidden="true" className="nav-hov-slide" style={{
-                position: 'absolute', zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
-                top: hov?.top ?? 0, left: hov?.left ?? 0, width: hov?.w ?? 0, height: hov?.h ?? 0, opacity: hov ? 1 : 0,
-                transition: motionOff() ? 'none' : 'top .2s cubic-bezier(.2,.8,.2,1), height .2s cubic-bezier(.2,.8,.2,1), left .2s, width .2s, opacity .15s',
+              {/* แถบที่ไหลตามเมาส์ — อยู่ใต้แถว (แถวยก zIndex 1) · ไม่มีเมาส์ชี้ = จางหาย · ตำแหน่ง/ขนาดตั้งผ่าน hovRef (ห้ามใส่ใน style ตรงนี้ — React จะเขียนทับ) */}
+              <span ref={hovRef} aria-hidden="true" className="nav-hov-slide" style={{
+                position: 'absolute', top: 0, left: 0, zIndex: 0, pointerEvents: 'none', borderRadius: 'var(--radius)', background: 'var(--accent-dim)',
+                opacity: 0, willChange: 'transform',
               }} />
               {panelItems && panelItems.map((item, i) => (
                 <div key={item.to} data-hov-row style={{ position: 'relative', zIndex: 1 }}>
@@ -1231,7 +1246,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName || 'Unknown'}</span>
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {positionLabel(userPosition) || tr('โปรไฟล์ & อุปกรณ์')}{remoteCode ? ' · 📺' : ''}
+                    {positionLabel(userPosition) || tr('โปรไฟล์ & อุปกรณ์')}{remoteCode ? ' ·' : ''}
                   </span>
                 </span>
                 <span aria-hidden="true" style={{ color: 'var(--muted)', fontSize: 15, flexShrink: 0 }}>⋯</span>
@@ -1282,7 +1297,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
           <input
             value={navQ} onChange={e => setNavQ(e.target.value)}
             onKeyDown={e => { if (e.key === 'Escape') setNavQ(''); }}
-            placeholder={`🔎 ${tr('ค้นหาเมนู…  (Ctrl+K)')}`}
+            placeholder={`${tr('ค้นหาเมนู…  (Ctrl+K)')}`}
             style={{
               width: '100%', padding: '7px 26px 7px 10px', fontSize: 12.5, borderRadius: 8,
               background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text)',
@@ -1322,7 +1337,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* ⭐ ใช้บ่อย — คนหน้างานวนอยู่ 3-5 หน้าเดิมทั้งวัน ยกขึ้นบนสุดไม่ต้องไล่หาในหมวด
                 (แนวคิดเดียวกับปุ่ม ⭐ บน rail ของ desktop · ไม่มีสถิติ = ไม่โชว์บล็อกเปล่า) */}
             {starItems.length > 0 && (<>
-              <div style={{ padding: '4px 9px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.03em' }}>{tr("⭐ ใช้บ่อย")}</div>
+              <div style={{ padding: '4px 9px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.03em' }}>{<><Icon glyph="⭐" size="1em" /> {tr("ใช้บ่อย")}</>}</div>
               {starItems.slice(0, 5).map(item => (
                 <Link
                   key={`star-${item.to}`} to={item.to} className="nav-link"
@@ -1555,7 +1570,7 @@ export function NotificationBell({ userId, role }) {
     if (!userId) return undefined;
     return onPushResubscribeRequest(async (msg) => {
       const r = await handlePushResubscribe(userId, msg);
-      if (r === 'rebound') toast.info(tr("ระบบต่ออายุการแจ้งเตือนเข้ามือถือให้แล้ว 📲"));
+      if (r === 'rebound') toast.info(tr("ระบบต่ออายุการแจ้งเตือนเข้ามือถือให้แล้ว"));
       else if (r === 'error') toast.error(tr("ต่ออายุการแจ้งเตือนเข้ามือถือไม่สำเร็จ — เปิดกระดิ่งแล้วกด \"เปิด\" ใหม่"));
       refreshPush();
     });
@@ -1567,7 +1582,7 @@ export function NotificationBell({ userId, role }) {
       const ok = await subscribePush(userId);
       if (!ok && Notification.permission === 'denied') toast.error(tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์"));
       else if (!ok) toast.info(tr("ยังไม่ได้อนุญาตการแจ้งเตือน — กด \"อนุญาต\" ในกล่องที่เบราว์เซอร์ถาม"));
-      else toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
+      else toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว — กด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
     } catch (e) { toast.error(e.message || tr("เปิดไม่สำเร็จ")); }
     finally { setPushBusy(false); refreshPush(); }
   };
@@ -1642,7 +1657,7 @@ export function NotificationBell({ userId, role }) {
         }}
         title={mineN > 0 ? `${tr("มีงานรอคุณ")} ${mineN} ${tr("รายการ")}` : unread > 0 ? `${tr("แจ้งเตือนทั่วไปยังไม่อ่าน")} ${unread}` : tr("แจ้งเตือน")}
       >
-        🔔
+        <Icon glyph="🔔" size="1em" />
         {/* เลขแดง = งานที่รอคุณโดยตรงเท่านั้น · แจ้งเตือนทั่วไปที่ยังไม่อ่าน = จุดเล็กสีเทา (ไม่แย่งความสนใจ) */}
         {mineN > 0 ? (
           <span style={{
@@ -1672,11 +1687,11 @@ export function NotificationBell({ userId, role }) {
           maxHeight: '70vh', display: 'flex', flexDirection: 'column',
         }}>
           <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 700, fontSize: 13 }}>{tr("🔔 แจ้งเตือน")}</span>
+            <span style={{ fontWeight: 700, fontSize: 13 }}>{<><Icon glyph="🔔" size="1em" /> {tr("แจ้งเตือน")}</>}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <button onClick={toggleMute} title={muted ? tr("เปิดเสียงแจ้งเตือน") : tr("ปิดเสียงแจ้งเตือน")}
                 style={{ fontSize: 14, background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1, opacity: muted ? 0.5 : 1 }}>
-                {muted ? '🔕' : '🔔'}
+                {muted ? <><Icon glyph="🔕" size="1em" /></> : <><Icon glyph="🔔" size="1em" /></>}
               </button>
               {curTab === 'feed' && unread > 0 && (
                 <button onClick={markAllRead} style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
@@ -1691,7 +1706,7 @@ export function NotificationBell({ userId, role }) {
             <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border)', fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: 'var(--bg2)' }}>
               {pushState === 'subscribed' ? (
                 <>
-                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{tr("📲 เปิดแจ้งเตือนเข้ามือถือแล้ว")}</span>
+                  <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{<><Icon glyph="📲" size="1em" /> {tr("เปิดแจ้งเตือนเข้ามือถือแล้ว")}</>}</span>
                   <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button onClick={testPush} disabled={pushBusy} title={tr("ส่งแจ้งเตือนทดสอบถึงตัวเอง เพื่อเช็คว่าเด้งถึงเครื่องนี้")}
                       style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'none', border: '1px solid var(--accent)', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>
@@ -1716,12 +1731,12 @@ export function NotificationBell({ userId, role }) {
                     style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>{tr("ลองใหม่")}</button>
                 </>
               ) : pushState === 'denied' ? (
-                <span style={{ color: 'var(--accent2)' }}>{tr("🔕 เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์ก่อน")}</span>
+                <span style={{ color: 'var(--accent2)' }}>{<><Icon glyph="🔕" size="1em" /> {tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์ก่อน")}</>}</span>
               ) : pushState === 'ios-need-install' ? (
-                <span style={{ color: 'var(--muted)' }}>{tr("📲 iPhone: กด “แชร์ → เพิ่มไปยังหน้าจอโฮม” แล้วเปิดจากไอคอนก่อน จึงเปิดแจ้งเตือนได้")}</span>
+                <span style={{ color: 'var(--muted)' }}>{<><Icon glyph="📲" size="1em" /> {tr("iPhone: กด “แชร์ → เพิ่มไปยังหน้าจอโฮม” แล้วเปิดจากไอคอนก่อน จึงเปิดแจ้งเตือนได้")}</>}</span>
               ) : (
                 <>
-                  <span style={{ color: 'var(--text2)' }}>{tr("📲 เด้งแจ้งเตือนเข้ามือถือแม้ปิดแอป")}</span>
+                  <span style={{ color: 'var(--text2)' }}>{<><Icon glyph="📲" size="1em" /> {tr("เด้งแจ้งเตือนเข้ามือถือแม้ปิดแอป")}</>}</span>
                   <button onClick={enablePush} disabled={pushBusy}
                     style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, color: 'var(--accent-ink)', background: 'var(--accent)', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>
                     {pushBusy ? tr("กำลังเปิด…") : tr("เปิด")}
@@ -1734,8 +1749,8 @@ export function NotificationBell({ userId, role }) {
           {/* แท็บ: 🎯 รอคุณ (สถานะงานจริงตอนนี้) · 📢 แจ้งเตือนทั่วไป (ฟีดเหตุการณ์ของส่วนงาน) */}
           <div role="tablist" style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
             {[
-              { k: 'mine', label: tr("🎯 รอคุณ"), n: mineN, hot: mineN > 0 },
-              { k: 'feed', label: tr("📢 แจ้งเตือนทั่วไป"), n: unread, hot: false },
+              { k: 'mine', label: tr("รอคุณ"), n: mineN, hot: mineN > 0 },
+              { k: 'feed', label: tr("แจ้งเตือนทั่วไป"), n: unread, hot: false },
             ].map(t => (
               <button key={t.k} role="tab" aria-selected={curTab === t.k} onClick={() => setTab(t.k)}
                 style={{
@@ -1764,12 +1779,12 @@ export function NotificationBell({ userId, role }) {
                   style={{ padding: '9px 14px', borderBottom: '1px solid var(--border)', cursor: it.to ? 'pointer' : 'default',
                     background: it.sign ? 'var(--accent-dim)' : 'transparent', borderLeft: it.sign ? '4px solid #ef4444' : '4px solid transparent' }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                    <span style={{ fontSize: 13 }}>{it.icon}</span>
+                    <span style={{ fontSize: 13 }}><Icon glyph={it.icon} size="1em" /></span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{it.title}</div>
                       {it.detail && <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.detail}</div>}
                       <div style={{ fontSize: 11, color: it.age != null && it.age >= OLD_DAYS ? '#ef4444' : 'var(--muted)', marginTop: 2 }}>
-                        {it.sign ? tr("✍️ ช่องนี้รอคุณเซ็น · ") : ''}{it.age != null ? `${tr("ค้าง")} ${it.age} ${tr("วัน")}` : ''}
+                        {it.sign ? <><Icon glyph="✍️" size="1em" /> {tr("ช่องนี้รอคุณเซ็น · ")}</> : ''}{it.age != null ? `${tr("ค้าง")} ${it.age} ${tr("วัน")}` : ''}
                       </div>
                     </div>
                     {it.to && <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 14, color: 'var(--muted)' }}>›</span>}
@@ -1778,7 +1793,7 @@ export function NotificationBell({ userId, role }) {
               ))}
               {myQueue.q && myQueue.q.counts.unit > 0 && (
                 <div style={{ padding: '8px 14px', fontSize: 11, color: 'var(--muted)' }}>
-                  {tr("🏭 คิวของหน่วยงานคุณอีก")} {myQueue.q.counts.unit} {tr("รายการ (ไม่ได้รอคุณโดยตรง) — ดูที่เมนูบัญชี › คิวงานของฉัน")}
+                  {<><Icon glyph="🏭" size="1em" /> {tr("คิวของหน่วยงานคุณอีก")}</>} {myQueue.q.counts.unit} {tr("รายการ (ไม่ได้รอคุณโดยตรง) — ดูที่เมนูบัญชี › คิวงานของฉัน")}
                 </div>
               )}
             </div>
@@ -1850,7 +1865,7 @@ function ToggleBtn({ isOpen, onClick }) {
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      ☰
+      <Icon glyph="☰" size="1em" />
     </button>
   );
 }
@@ -2014,7 +2029,7 @@ function ShiftEndBanner({ minLeft }) {
     <div role="alert" onClick={() => setHiddenAbove(minLeft > 5 ? 5 : 0)}
       style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 2300, padding: '8px 14px', cursor: 'pointer',
         background: '#b45309', color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.45, textAlign: 'center' }}>
-      {tr("⏰ อีก")} {minLeft} {tr("นาที ระบบจะออกจากระบบเอง (หมดกะ) — กดบันทึกงานที่กรอกค้างก่อน")}
+      {<><Icon glyph="⏰" size="1em" /> {tr("อีก")}</>} {minLeft} {tr("นาที ระบบจะออกจากระบบเอง (หมดกะ) — กดบันทึกงานที่กรอกค้างก่อน")}
       <span style={{ fontWeight: 500, opacity: 0.9 }}> {tr("· แตะเพื่อซ่อน")}</span>
     </div>
   );
@@ -2150,7 +2165,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
       fontSize: 12.5, fontWeight: 700, backdropFilter: 'blur(6px)', boxShadow: 'var(--shadow-float)',
       maxWidth: '92vw', flexWrap: 'wrap', justifyContent: 'center',
     }}>
-      <span>{tr("🎭 กำลังดูในมุมมอง:")} {roleLabel(viewAs.role)}{viewAs.deptAdmin ? tr(" + 🛡️ แอดมินหน่วยงาน") : ''}{viewAs.mtnTeams?.length ? ` + 🔧 ${viewAs.mtnTeams.length} ${tr("ทีมช่าง")}` : ''}</span>
+      <span>{<><Icon glyph="🎭" size="1em" /> {tr("กำลังดูในมุมมอง:")}</>} {roleLabel(viewAs.role)}{viewAs.deptAdmin ? tr(" + แอดมินหน่วยงาน") : ''}{viewAs.mtnTeams?.length ? ` + ${viewAs.mtnTeams.length} ${tr("ทีมช่าง")}` : ''}</span>
       <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11 }}>{tr("การบันทึกยังเป็นสิทธิ์จริงของ admin")}</span>
       <button onClick={() => onApplyViewAs(null)}
         style={{ padding: '4px 12px', borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: 'pointer', background: '#a855f7', color: '#fff', border: 'none', whiteSpace: 'nowrap' }}>
@@ -2551,9 +2566,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/product-history" element={
                 <RoleRoute path="/product-history" userRole={role}><ProductHistory /></RoleRoute>
               } />
-              <Route path="/vsm" element={
-                <RoleRoute path="/vsm" userRole={role}><VSM /></RoleRoute>
-              } />
+              {/* 🗺️ 10/12 VSM ย้ายเข้า Lean › VSM — `?tab=doc|live` เดิมกลายเป็น `?sec=` (Detail Bar) · ?mat= ?state= ตามไปครบ */}
+              <Route path="/vsm" element={<LegacyTabRedirect to="/activity-lean" tab="vsm" subParam="sec" />} />
               <Route path="/daily-checker" element={
                 <RoleRoute path="/daily-checker" userRole={role}><DailyChecker /></RoleRoute>
               } />
@@ -2609,7 +2623,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>

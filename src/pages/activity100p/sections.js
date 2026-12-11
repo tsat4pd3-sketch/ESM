@@ -4,7 +4,7 @@
    · `toForm(r)` = แปลงแถวฐาน → ค่าในฟอร์ม (เช่น progress สัดส่วน → %) · ctx.totals = ยอดลดรวมทั้งปีต่อโปรเจค */
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
-import { GROUPS_100P, SETTING_KEYS } from './p100.js';
+import { GROUPS_100P } from './p100.js';
 import { STATUS, labelOf } from './labels.js';
 
 const txt = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
@@ -110,24 +110,22 @@ export function sectionsFor() {
       search: (r) => `${r.item_no || ''} ${r.name} ${r.ptype || ''} ${r.owner || ''} ${r.department || ''} ${r.detail || ''} ${r.remark || ''}`,
     },
 
-    /* ค่าตั้งต้น: 1 แถว = 1 คีย์ใน act01_setting · ว่าง = ลบคีย์ (ใช้ค่าเดิมของระบบ) */
+    /* 🔗 08/12 เป้า = นิยาม KPI ระดับ ทั้งโรงงาน (100P + CR · สูตร p100_pct) แหล่งเดียว — ที่นี่อ่านอย่างเดียว · act01_setting เลิกใช้
+       (user: "ปกติ เป้าหมาย จะเป็น 100P+CR ระดับโรงงาน" · "ค่าต้อง single source") */
     config: {
-      dbTable: 'act01_setting', key: 'key', yearly: false, virtual: true,
+      key: 'key', yearly: true, virtual: true, readonly: true,
       columns: [
         { key: 'label', label: 'รายการ', render: (r) => tr(r.label) },
-        { key: 'value', label: 'ค่า', render: (r) => (r.value === '' ? `${r.def || '-'} (${tr('ค่าเดิมของระบบ')})` : r.value) },
+        { key: 'value', label: 'ค่า', render: (r) => r.value },
         { key: 'hint', label: 'หมายเหตุ', render: (r) => (r.hint ? tr(r.hint) : '') },
       ],
-      fields: [{ key: 'value', label: 'ค่า (%)', wide: true, placeholder: 'ว่าง = ค่าเดิมของระบบ' }],
-      rows: (settings) => SETTING_KEYS.map(k => ({ ...k, value: settings[k.key] ?? '' })),
-      toForm,
-      toRow: (f) => ({ key: f.key, value: String(f.value ?? '').trim() }),
-      check: (f) => {
-        const v = String(f.value ?? '').trim();
-        if (v === '') return null;
-        const n = Number(v);
-        return !Number.isFinite(n) || n < 0 || n > 100 ? 'ใส่เป็น % ระหว่าง 0–100' : null;
-      },
+      rows: (def) => [
+        { key: 'target', label: 'เป้า 100P + CR (% ของยอดขาย)', value: def?.target_value == null ? tr('ยังไม่ตั้ง') : `${def.target_value}%`,
+          hint: def ? `KPI ทั้งโรงงาน · ${def.name}` : 'ตั้งที่ KPI → ขอบเขต ทั้งโรงงาน · ที่มาของตัวเลข = สูตร 100P %' },
+        { key: 'commit', label: 'Commitment (ขั้นเหลือง)', value: def?.commit_value == null ? '-' : `${def.commit_value}%`, hint: def?.commit_value == null ? 'ว่าง = ไม่มีขั้นเหลือง' : '' },
+        { key: 'plan', label: 'ตัดสินแบบสะสมตามแผน', value: def?.score_by_plan ? tr('ใช่') : '-',
+          hint: def?.score_by_plan ? 'หน้านี้ไม่มีแผนรายเดือนให้เทียบ — ดูผลผ่าน/ไม่ผ่านที่ KPI' : '' },
+      ],
       name: (r) => tr(r.label),
       search: (r) => `${r.label} ${r.value}`,
     },

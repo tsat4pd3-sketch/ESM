@@ -15,6 +15,7 @@
       ห้ามแสดงความต้องการ = 0 (จะอ่านเป็น "ลูกค้าไม่สั่ง" แล้วสั่งชะลอผลิตผิด) */
 
 import { useState, useEffect, useMemo } from 'react';
+import { isUnreconciled, UNRECONCILED } from '../utils/stockTrust';
 import { supabaseDR } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
 import DailyBars from './DailyBars';
@@ -23,6 +24,7 @@ import {
 } from '../utils/demandSupply';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const dLabel = (s) => { const [, m, d] = s.split('-'); return `${+d}/${+m}`; };
 const normK = (v) => String(v ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -96,14 +98,15 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       let sim = null;
       if (dDays.length) {
         const start = dDays[0] < addDay(today, -30) ? addDay(today, -30) : dDays[0];
-        let opening = stock ?? 0;
+        /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) ⇒ ไม่ใช้เป็นยอดตั้งต้น · ทั้งชุดวาดเทา ไม่ตัดสินวันขาด */
+        let opening = isUnreconciled(stock) ? 0 : (stock ?? 0);
         for (let d = start; d <= today; d = addDay(d, 1)) {
           opening -= (Number(pbd[d]) || 0) - demandOf(D.byDay[d]);
         }
         sim = simulate({ from: start, to: addDay(today, horizon), prodByDay: pbd, demByDay: D.byDay, openingStock: opening, today });
       }
       const rate = prodRate(pbd);
-      return { p, D, stock, pbd, sim, rate, adv: advise(sim, rate), keys };
+      return { p, D, stock, unrec: isUnreconciled(stock), pbd, sim, rate, adv: advise(sim, rate), keys };
     });
   }, [raw, mats, prodByDay, today, horizon]);
 
@@ -133,7 +136,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
         <div style={{ color: 'var(--muted)', marginTop: 4 }}>
           {tr("ออเดอร์จากลูกค้าอ้าง")} <b>{tr('เลขพาร์ทลูกค้า')}</b> {tr('แต่ยอดผลิตอ้าง')} <b>{tr('เลข SAP')}</b> {tr('— ต้องมี')} <code>P/N</code> {tr("ตรงกับที่ลูกค้าใช้ ระบบถึงจับคู่ได้")}
           {pn ? <> {tr('· ตอนนี้ตั้งไว้เป็น')} <b>{pn}</b></> : <> · <b>{tr('ตอนนี้ยังไม่ได้ตั้ง P/N เลย')}</b></>}
-          <br />{tr('แก้ที่')} <b>{tr('Product Master → ช่อง P/N')}</b> {tr("หรือปุ่ม 🔗 จับคู่เลข SAP ในหน้า")} Planner &amp; Sales
+          <br />{tr('แก้ที่')} <b>{tr('Product Master → ช่อง P/N')}</b> {tr("หรือปุ่ม จับคู่เลข SAP ในหน้า")} Planner &amp; Sales
         </div>
       </div>
     );
@@ -148,7 +151,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
   }));
   const stockRows = (focus.sim?.days || []).map((x) => ({
     key: x.d, label: dLabel(x.d),
-    segs: [{ v: Math.max(0, x.stock), color: x.stock < 0 ? '#ef4444' : x.future ? '#4d9fff' : 'var(--accent)', name: 'สต็อกคงเหลือ' }],
+    segs: [{ v: Math.max(0, x.stock), color: focus.unrec ? UNRECONCILED.color : x.stock < 0 ? '#ef4444' : x.future ? '#4d9fff' : 'var(--accent)', name: 'สต็อกคงเหลือ' }],
   }));
 
   return (
@@ -169,7 +172,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
               {/* ⚠️ ห้ามบอกว่า "รวมกลุ่มแล้วพอ" — สลับขายข้ามเลข SAP ไม่ได้ในทางปฏิบัติ */}
               {shortList.length > 0 && excessList.length > 0 && (
                 <div style={{ marginTop: 5, padding: '6px 9px', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)', border: '1px dashed var(--border2)', color: 'var(--muted)' }}>
-                  ℹ️ {tr("ในกลุ่มมีเลขที่ของเหลืออยู่")} ({excessList.map((x) => x.p.mat_no).join(' · ')}) —
+                  <Icon glyph="ℹ️" size="1em" /> {tr("ในกลุ่มมีเลขที่ของเหลืออยู่")} ({excessList.map((x) => x.p.mat_no).join(' · ')}) —
                   <b> {tr('โอนมาใช้แทนกันได้เฉพาะกรณีฉุกเฉิน และต้องปรับยอดใน SAP ด้วย')}</b> {tr("ระบบจึงไม่นับรวมให้")}
                 </div>
               )}
@@ -194,9 +197,9 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
                     <td style={{ padding: '7px 8px', textAlign: 'right' }}>{x.stock == null ? <span style={{ color: 'var(--muted)' }}>—</span> : fmt(x.stock)}</td>
                     <td style={{ padding: '7px 8px', textAlign: 'right', color: '#f59e0b', fontWeight: 700 }}>{x.sim ? fmt(x.sim.cumDem) : '—'}</td>
                     <td style={{ padding: '7px 8px', textAlign: 'right', color: 'var(--accent)' }}>{x.sim ? fmt(x.sim.cumProd) : fmt(Object.values(x.pbd).reduce((a, b) => a + b, 0))}</td>
-                    <td style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 800, color: x.sim ? (x.sim.endStock < 0 ? '#ef4444' : 'var(--accent)') : 'var(--muted)' }}>{x.sim ? fmt(x.sim.endStock) : '—'}</td>
+                    <td style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 800, color: x.unrec ? UNRECONCILED.color : x.sim ? (x.sim.endStock < 0 ? '#ef4444' : 'var(--accent)') : 'var(--muted)' }}>{x.sim ? fmt(x.sim.endStock) : '—'}{x.unrec && <div title={tr(UNRECONCILED.hint)} style={{ fontSize: 11, fontWeight: 600 }}>{UNRECONCILED.icon} {tr(UNRECONCILED.short)}</div>}</td>
                     <td style={{ padding: '7px 8px', color: x.adv.color, fontWeight: 700 }}>
-                      {x.sim ? <>{x.adv.icon} {tr(x.adv.label)}</> : <span style={{ color: 'var(--muted)' }}>{tr('❔ ไม่มีออเดอร์ผูกกับเลขนี้')}</span>}
+                      {x.sim ? <><Icon glyph={x.adv.icon} size="1em" /> {tr(x.adv.label)}</> : <span style={{ color: 'var(--muted)' }}>{tr('❔ ไม่มีออเดอร์ผูกกับเลขนี้')}</span>}
                     </td>
                   </tr>
                 ))}
@@ -212,14 +215,14 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
               ห้ามซ่อน: ถ้ามีเลขเดียวในกลุ่มที่มีออเดอร์ ต้องเตือนให้ไปตรวจก่อนเร่งผลิต */}
           {withDemand.length === 1 && perMat.length > 1 && (
             <div style={{ marginTop: 6, fontSize: 11, lineHeight: 1.7, color: '#f59e0b', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
-              🔎 <b>{tr('ทั้งกลุ่มมีออเดอร์อยู่เลขเดียว')}</b> — {tr("ถ้าจริงๆ มีลูกค้าเจ้าอื่นสั่งพาร์ทนี้ด้วย แปลว่าตอนนำเข้า EDI ระบบยัง")}<b>{tr('แยกปลายทางลูกค้าไม่ออก')}</b> {tr("แล้วยกออเดอร์มากองที่เลขเดียว")}
-              <div style={{ marginTop: 2, opacity: 0.9 }}>{tr('แก้: 🚚 Delivery → ⚙️ Ship-to Plant Config ตั้งชื่อลูกค้าให้ code ปลายทาง (เช่น GRBNA → AAT) แล้วอัพไฟล์ EDI ใหม่')}</div>
+              <Icon glyph="🔎" size="1em" /> <b>{tr('ทั้งกลุ่มมีออเดอร์อยู่เลขเดียว')}</b> — {tr("ถ้าจริงๆ มีลูกค้าเจ้าอื่นสั่งพาร์ทนี้ด้วย แปลว่าตอนนำเข้า EDI ระบบยัง")}<b>{tr('แยกปลายทางลูกค้าไม่ออก')}</b> {tr("แล้วยกออเดอร์มากองที่เลขเดียว")}
+              <div style={{ marginTop: 2, opacity: 0.9 }}>{tr('แก้: Delivery → Ship-to Plant Config ตั้งชื่อลูกค้าให้ code ปลายทาง (เช่น GRBNA → AAT) แล้วอัพไฟล์ EDI ใหม่')}</div>
             </div>
           )}
         </>
       ) : (
         <div style={{ padding: '11px 13px', borderRadius: 'var(--r-md)', border: `1px solid ${focus.adv.color}66`, background: `${focus.adv.color}14` }}>
-          <div style={{ fontSize: 13.5, fontWeight: 900, color: focus.adv.color }}>{focus.adv.icon} {tr(focus.adv.label)}</div>
+          <div style={{ fontSize: 13.5, fontWeight: 900, color: focus.adv.color }}><Icon glyph={focus.adv.icon} size="1em" /> {tr(focus.adv.label)}</div>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 3, lineHeight: 1.6 }}>{focus.adv.text}</div>
         </div>
       )}
@@ -227,21 +230,21 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       {/* ออเดอร์ที่อ้างเลขลูกค้าล้วน — ไม่เดาว่าเป็นของ mat ไหน แต่ต้องบอก */}
       {unassigned.qty > 0 && (
         <div style={{ padding: '8px 11px', borderRadius: 'var(--r-md)', border: '1px dashed #f59e0b66', fontSize: 11.5, color: '#f59e0b', lineHeight: 1.7 }}>
-          ℹ️ {tr("มีออเดอร์อีก")} {unassigned.n} {tr('รอบ (')}{fmt(unassigned.qty)} {tr("ชิ้น) ที่บันทึกด้วยเลข")} <b>{unassigned.keys.join(', ')}</b> {tr("ซึ่งยังไม่ผูกกับเลข SAP ตัวไหน")} —
+          <Icon glyph="ℹ️" size="1em" /> {tr("มีออเดอร์อีก")} {unassigned.n} {tr('รอบ (')}{fmt(unassigned.qty)} {tr("ชิ้น) ที่บันทึกด้วยเลข")} <b>{unassigned.keys.join(', ')}</b> {tr("ซึ่งยังไม่ผูกกับเลข SAP ตัวไหน")} —
           <b> {tr('ระบบไม่เดาให้ว่าเป็นของเลขไหน')}</b> {tr("ตั้ง P/N ให้ตรงที่ Product Master แล้วจะถูกนับเข้าเอง")}
         </div>
       )}
 
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <Stat label={group ? `${tr("สต็อก")} ${focus.p.mat_no}` : tr("สต็อกตอนนี้")} value={focus.stock == null ? '—' : fmt(focus.stock)} unit={tr("ชิ้น")}
-          sub={focus.stock == null ? tr('ไม่มีข้อมูลสต็อกของเลขนี้') : tr('จากคลัง FG')} color={focus.stock == null ? 'var(--muted)' : undefined} />
+          sub={focus.stock == null ? tr('ไม่มีข้อมูลสต็อกของเลขนี้') : focus.unrec ? `${UNRECONCILED.icon} ${tr(UNRECONCILED.label)}` : tr('จากคลัง FG')} color={focus.stock == null || focus.unrec ? 'var(--muted)' : undefined} />
         <Stat label={tr('ต้องส่ง (ในช่วงที่ดู)')} value={fmt(focus.sim?.cumDem)} unit={tr("ชิ้น")}
           sub={focus.D.hasOrder ? `${tr("ออเดอร์จริง")}${focus.D.hasForecast ? ' + forecast' : ''}` : tr("forecast เท่านั้น (ยังไม่มีออเดอร์)")} color="#f59e0b" />
         <Stat label={tr('ผลิตได้ (ในช่วงที่ดู)')} value={fmt(focus.sim?.cumProd)} unit={tr("ชิ้น")} color="var(--accent)"
           sub={focus.rate ? `${tr("เฉลี่ย")} ${fmt(focus.rate)} ${tr("ชิ้น/วันผลิต")}` : tr("ยังไม่มีการผลิตในช่วงนี้")} />
         <Stat label={tr('ปลายช่วงเหลือ')} value={fmt(focus.sim?.endStock)} unit={tr("ชิ้น")}
-          color={focus.sim?.endStock < 0 ? '#ef4444' : focus.sim?.endStock > 0 ? 'var(--accent)' : undefined}
-          sub={(focus.sim?.days || []).some((x) => x.stock < 0) ? tr('⚠️ มีวันที่ของไม่พอ') : tr('ไม่มีวันที่ของขาด')} />
+          color={focus.unrec ? 'var(--muted)' : focus.sim?.endStock < 0 ? '#ef4444' : focus.sim?.endStock > 0 ? 'var(--accent)' : undefined}
+          sub={focus.unrec ? tr('ยอดตั้งต้นยังไม่ตรง — นับสต็อกก่อนจึงตัดสินวันขาดได้') : (focus.sim?.days || []).some((x) => x.stock < 0) ? tr('⚠️ มีวันที่ของไม่พอ') : tr('ไม่มีวันที่ของขาด')} />
         <div style={{ flex: '0 0 auto' }}>
           <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 4 }}>{tr('มองไปข้างหน้า')}</div>
           <select value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}

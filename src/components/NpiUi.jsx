@@ -4,6 +4,7 @@
 import { LIGHT } from '../utils/npi';
 import { uploadAttachment, removeAttachment, attachFileName } from '../utils/fileAttach';
 import FilePickBase from './FilePick';
+import CentralModal from './Modal';
 
 import { tr } from '../utils/i18n';
 export const inp = {
@@ -61,19 +62,7 @@ export function MetaSelect({ value, onChange, meta, disabled, style, exclude = [
 
 /** Modal ฟอร์ม — ⚠️ ไม่ปิดจาก backdrop (UI-CONVENTIONS §5: เผลอแตะแล้วข้อมูลหายทั้งฟอร์ม) */
 export function Modal({ title, onClose, children, width = 640, footer }) {
-  return (
-    <div className="overlay" /* ไม่ปิดจาก backdrop — ห้ามใส่ onClick={onClose} ที่ชั้นนี้ */>
-      <div className="modal" onClick={e => e.stopPropagation()}
-        style={{ width: `min(${width}px, 96vw)`, maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{title}</h3>
-          <button className="tbtn" onClick={onClose} aria-label={tr('ปิด')} style={{ ...ghost, padding: '4px 9px' }}>✕</button>
-        </div>
-        {children}
-        {footer && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>{footer}</div>}
-      </div>
-    </div>
-  );
+  return <CentralModal title={title} onClose={onClose} width={width} footer={footer}>{children}</CentralModal>;
 }
 
 /** แถบเตือนโหลดไม่ได้/ยังไม่ apply migration — ห้ามเงียบ */

@@ -38,6 +38,7 @@ import { DeleteButton } from '../components/IconButton';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 /* ═══════════════════════════════════════════════════════════════════════════
    🚀 NPI — พาร์ทใหม่: APQP / PPAP / Drawing Rev / ECI / Tooling Plan — /npi
    2026-09-07 · แบบเต็ม + กฎ: docs/modules/npi-apqp.md
@@ -306,8 +307,8 @@ export default function NPI() {
       });
       const e1 = phaseRows.length ? (await supabase.from('npi_part_phases').insert(phaseRows)).error : null;
       const e2 = delivRows.length ? (await supabase.from('npi_deliverables').insert(delivRows)).error : null;
-      if (e1 || e2) toast.error(`${tr("สร้างพาร์ทแล้ว แต่สร้างเฟส/รายการเอกสารจากแม่แบบไม่ครบ")}: ${(e1 || e2).message} — ${tr("กด 🔄 sync แม่แบบ ในแผงพาร์ท")}`);
-      else if (!template?.phases?.length) toast.info(tr("แม่แบบนี้ยังไม่มีเฟส — ไปตั้งที่แท็บ ⚙️ แม่แบบ แล้วกด 🔄 sync"));
+      if (e1 || e2) toast.error(`${tr("สร้างพาร์ทแล้ว แต่สร้างเฟส/รายการเอกสารจากแม่แบบไม่ครบ")}: ${(e1 || e2).message} — ${tr("กด sync แม่แบบ ในแผงพาร์ท")}`);
+      else if (!template?.phases?.length) toast.info(tr("แม่แบบนี้ยังไม่มีเฟส — ไปตั้งที่แท็บ แม่แบบ แล้วกด sync"));
     }
     setSaving(false);
     toast.success(tr("บันทึกพาร์ทแล้ว"));
@@ -365,7 +366,7 @@ export default function NPI() {
         <ReadOnlyNote role={role} what={tr("อนุมัติเอกสารส่งมอบ/PPAP · ปล่อยแบบ · ตัดสิน ECI")} permKey="npi:approve" compact />
       )}
       <InfoMore id="npi_help" lead={tr("ต้นน้ำของ ESM: ติดตามพาร์ทรุ่นใหม่ตั้งแต่รับงานจนถึง SOP")}>
-        {tr("เฟสและรายการเอกสารส่งมอบมาจาก")} <b>{tr('แม่แบบต่อลูกค้า')}</b> (APQP 5 {tr("เฟส + PPAP 18 elements · Toyota SPTT0–4) — เพิ่มลูกค้าใหม่ที่แท็บ ⚙️ แม่แบบ ไม่ต้องแก้โค้ด · พาร์ทจะได้สำเนาเฟส/รายการ ณ วันสร้าง (แม่แบบเปลี่ยนทีหลังไม่ย้อนแก้ — กด 🔄 sync เพื่อเติมรายการที่ขาด) · ไฟสี: 🟢 อนุมัติ/ตามแผน · 🟡 กำลังทำ/รออนุมัติ/เหลือ ≤7 วัน · 🔴 เลยกำหนด/ตีกลับ/เฟสเลยวันแผน · ผูกพาร์ทกับชุด PFC/FMEA/CP (`/pe-docs`) และมาตรฐานตรวจ QA (`/qa-setup`) เพื่อให้เอกสารตอน SOP เป็นชุดเดียวกับ mass production · ECI ปิดได้ต่อเมื่อทุกขาที่ติ๊กว่ากระทบมีของจริงผูก (แบบ rev ใหม่ / คำขอแก้ PE / ใบ 4M / แผน tooling) · ยังไม่ทำ: supplier portal (เฟส 4) · การแจ้งเตือนอัตโนมัติเมื่อเอกสารเลยกำหนด")}
+        {tr("เฟสและรายการเอกสารส่งมอบมาจาก")} <b>{tr('แม่แบบต่อลูกค้า')}</b> (APQP 5 {tr("เฟส + PPAP 18 elements · Toyota SPTT0–4) — เพิ่มลูกค้าใหม่ที่แท็บ แม่แบบ ไม่ต้องแก้โค้ด · พาร์ทจะได้สำเนาเฟส/รายการ ณ วันสร้าง (แม่แบบเปลี่ยนทีหลังไม่ย้อนแก้ — กด sync เพื่อเติมรายการที่ขาด) · ไฟสี: 🟢 อนุมัติ/ตามแผน · 🟡 กำลังทำ/รออนุมัติ/เหลือ ≤7 วัน · 🔴 เลยกำหนด/ตีกลับ/เฟสเลยวันแผน · ผูกพาร์ทกับชุด PFC/FMEA/CP (`/pe-docs`) และมาตรฐานตรวจ QA (`/qa-setup`) เพื่อให้เอกสารตอน SOP เป็นชุดเดียวกับ mass production · ECI ปิดได้ต่อเมื่อทุกขาที่ติ๊กว่ากระทบมีของจริงผูก (แบบ rev ใหม่ / คำขอแก้ PE / ใบ 4M / แผน tooling) · ยังไม่ทำ: supplier portal (เฟส 4) · การแจ้งเตือนอัตโนมัติเมื่อเอกสารเลยกำหนด")}
       </InfoMore>
 
       {loading ? <div style={{ color: 'var(--muted)', padding: 30 }}>{tr('กำลังโหลด…')}</div> : (
@@ -550,11 +551,11 @@ function PartsTable({ parts, rollByPart, partId, onPick, canEdit, onAdd, onEdit,
                     <td style={{ ...tdSt, textAlign: 'right', whiteSpace: 'nowrap' }}>{r.done ?? 0}/{r.total ?? 0} <span style={{ color: 'var(--muted)' }}>({r.pct ?? 0}%)</span>{r.overdue ? <span style={{ color: 'var(--red)', fontWeight: 800 }}> {tr('· เลย')} {r.overdue}</span> : null}</td>
                     <td style={tdSt}><Pill label={`${tr(PPAP_STATUS[p.ppap_status]?.label) || p.ppap_status} ${r.ppap ? `${r.ppap.done}/${r.ppap.total}` : ''}`} color={PPAP_STATUS[p.ppap_status]?.color} /></td>
                     <td style={tdSt} onClick={e => e.stopPropagation()}>
-                      {p.pe_set_id ? <Link to={`/pe-docs?set=${p.pe_set_id}`} style={{ color: 'var(--blue)', fontSize: 12 }}>📐 {peSets.find(s => s.id === p.pe_set_id)?.part_no || tr("เปิด")}</Link> : <span style={{ color: 'var(--amber)', fontSize: 11.5 }} title={tr('ยังไม่ผูกชุด PFC/FMEA/CP')}>{tr('ยังไม่ผูก')}</span>}
+                      {p.pe_set_id ? <Link to={`/pe-docs?set=${p.pe_set_id}`} style={{ color: 'var(--blue)', fontSize: 12 }}><Icon glyph="📐" size="1em" /> {peSets.find(s => s.id === p.pe_set_id)?.part_no || tr("เปิด")}</Link> : <span style={{ color: 'var(--amber)', fontSize: 11.5 }} title={tr('ยังไม่ผูกชุด PFC/FMEA/CP')}>{tr('ยังไม่ผูก')}</span>}
                     </td>
                     <td style={tdSt}><Pill label={tr(PART_STATUS[p.status]?.label) || p.status} color={PART_STATUS[p.status]?.color} /></td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
-                      {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => onEdit(p)}>✏️</button> <DeleteButton onClick={() => onDel(p)} title={tr('ลบ')} /></>}
+                      {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => onEdit(p)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => onDel(p)} title={tr('ลบ')} /></>}
                     </td>
                   </tr>
                 );
@@ -603,7 +604,7 @@ function Board({ projects, rollByProject, templates, project, tplPhases, parts, 
               <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 12.5, flexWrap: 'wrap' }}>
                 <span>{r.parts} {tr('พาร์ท')}</span>
                 <span>{r.done}/{r.total} ({r.pct}%)</span>
-                {r.overdue > 0 && <span style={{ color: 'var(--red)', fontWeight: 800 }}>{tr('⏰ เลย')} {r.overdue}</span>}
+                {r.overdue > 0 && <span style={{ color: 'var(--red)', fontWeight: 800 }}>{<><Icon glyph="⏰" size="1em" /> {tr('เลย')}</>} {r.overdue}</span>}
                 <span style={{ color: left != null && left < 0 ? 'var(--red)' : 'var(--text2)' }}>SOP {pj.sop_date ? fmtDate(pj.sop_date) : '—'}{left != null ? ` (${left >= 0 ? `${tr("อีก")} ${left} ${tr("วัน")}` : `${tr("เลย")} ${-left} ${tr("วัน")}`})` : ''}</span>
               </div>
               <div style={{ height: 6, background: 'var(--bg2)', borderRadius: 'var(--r-xs)', marginTop: 8, overflow: 'hidden' }}>
@@ -628,8 +629,8 @@ function Board({ projects, rollByProject, templates, project, tplPhases, parts, 
 
           <div style={{ ...card }}>
             <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>{tr('พาร์ท × เฟส —')} {project.name}</div>
-            {!parts.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr("ยังไม่มีพาร์ท — เพิ่มที่แท็บ 📦 พาร์ท")} & PPAP</div>
-              : !tplPhases.length ? <div style={{ color: 'var(--amber)', fontSize: 12.5, fontWeight: 700 }}>{tr('แม่แบบของโปรเจคนี้ยังไม่มีเฟส — ตั้งที่แท็บ ⚙️ แม่แบบ')}</div> : (
+            {!parts.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr("ยังไม่มีพาร์ท — เพิ่มที่แท็บ พาร์ท")} & PPAP</div>
+              : !tplPhases.length ? <div style={{ color: 'var(--amber)', fontSize: 12.5, fontWeight: 700 }}>{tr('แม่แบบของโปรเจคนี้ยังไม่มีเฟส — ตั้งที่แท็บ แม่แบบ')}</div> : (
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr>

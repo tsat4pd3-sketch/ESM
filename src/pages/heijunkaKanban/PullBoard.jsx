@@ -46,7 +46,7 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
       {/* ① ตัวสะสม demand — จัดกลุ่มตาม "ต้องทำอะไรต่อ" ไม่ใช่กองรวมเรียงตามจำนวน
           (30/09 · user: "หน้านี้พังมาก" — เดิม 98 การ์ดปูเต็มจอ ดันแผง ② ตกใต้จอ
            และของที่ครบล็อตจริง 3 ใบกระจายอยู่กลางกำแพง หาไม่เจอ) */}
-      <Section title={tr('① 📈 ตัวสะสม Demand (รอครบล็อต)')}>
+      <Section title={tr('① ตัวสะสม Demand (รอครบล็อต)')}>
         {accumulator.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มี demand สะสม')}</div>
         ) : (
@@ -55,7 +55,7 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
       </Section>
 
       {/* ② ใบสั่งผลิตล็อต + ใบเบิกวัตถุดิบ — จัดกลุ่มตามไลน์ + เรียงคิวผลิต */}
-      <Section title={tr('② 🏭 ใบสั่งผลิตล็อต + คิวผลิต (Production Child part)')}>
+      <Section title={tr('② ใบสั่งผลิตล็อต + คิวผลิต (Production Child part)')}>
         {lotRequests.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีใบสั่งผลิต — demand สะสมยังไม่ครบล็อต')}</div>
         ) : Object.keys(lotsByLine).sort().map(lineName => {

@@ -1,6 +1,64 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+/* 🏭 ระบบกรุ๊ปบน INET ไม่ใช้ Telegram (user 10/12) — env `GRP_MODE=1` เท่านั้น (Supabase ไม่ตั้ง ⇒ ส่ง Telegram เหมือนเดิมเป๊ะ)
+   ตัดทุก request ไป api.telegram.org ก่อนออกเน็ต — ฐานสำเนามี bot_token จริงติดมา (ล้างใน 20261210f ด้วย) · ตอบ 403 แบบที่ Telegram ตอบ
+   ⇒ โค้ดเดิมถือว่า "ส่งไม่สำเร็จ" ตามทางปกติ แจ้งเตือนในแอปเดินต่อ · 📄 docs/modules/group-platform.md §ขั้น B++ */
+if (Deno.env.get('GRP_MODE') === '1') {
+  const grpTgBase = globalThis.fetch;
+  globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (u.startsWith('https://api.telegram.org/')) {
+      return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 403, description: 'Telegram ปิดบนระบบกรุ๊ป (INET)' }),
+        { status: 403, headers: { 'content-type': 'application/json' } }));
+    }
+    return grpTgBase(input, init);
+  }) as typeof fetch;
+}
+
+/* 🏭 ระบบกรุ๊ปบน INET — env `GRP_MODE=1` ตั้งเฉพาะ esm-functions บน INET · Supabase ไม่ตั้ง ⇒ grpServe/grpClient คืนของเดิมเป๊ะ
+   ทุกคำขอเข้าฐานของรอบนี้แนบ header `x-esm-plant` = โรงงานของเรื่อง ⇒ trigger ของ notifications ตัดผู้รับที่อยู่คนละโรงงานทิ้ง
+   (inet/migrations/group/20261210b) · โรงงานของเรื่อง = โรงงานของคนกด (ตรวจ token กับ auth จริง) → `body.plant_node_id`
+   (งานในฐานแนบให้ · 20261210a) → ไม่รู้ = `GRP_LEGACY_PLANT` (โรงงานเดิม · fail-closed ไม่หลุดไปโรงงานอื่น)
+   📄 docs/modules/group-platform.md §ขั้น B++ */
+const GRP_MODE = Deno.env.get('GRP_MODE') === '1';
+const GRP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const grpAls = GRP_MODE ? new (await import('node:async_hooks')).AsyncLocalStorage<string | null>() : null;
+const grpFetch: typeof fetch = (input, init) => {
+  const p = grpAls?.getStore();
+  if (!p) return fetch(input, init);
+  const h = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  h.set('x-esm-plant', p);
+  return fetch(input, { ...init, headers: h });
+};
+function grpClient(url: string, key: string) {
+  return GRP_MODE ? createClient(url, key, { global: { fetch: grpFetch } }) : createClient(url, key);
+}
+async function grpPlantOf(req: Request): Promise<string | null> {
+  try {
+    const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (tok && tok !== Deno.env.get('SUPABASE_ANON_KEY') && tok !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+      const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const { data: u } = await admin.auth.getUser(tok);
+      if (u?.user?.id) {
+        const { data: p } = await admin.from('profiles').select('plant_node_id').eq('id', u.user.id).maybeSingle();
+        if (p?.plant_node_id) return String(p.plant_node_id);
+      }
+    }
+    const b = req.method === 'POST' ? await req.clone().json().catch(() => null) : null;
+    const s = String(b?.plant_node_id ?? '');
+    if (GRP_UUID.test(s)) return s;
+  } catch (_) { /* อ่านไม่ได้ = โรงงานเดิม */ }
+  const legacy = Deno.env.get('GRP_LEGACY_PLANT') ?? '';
+  return GRP_UUID.test(legacy) ? legacy : null;
+}
+// deno-lint-ignore no-explicit-any
+function grpServe<H extends (req: Request, ...rest: any[]) => Response | Promise<Response>>(h: H): H {
+  if (!GRP_MODE) return h;
+  // deno-lint-ignore no-explicit-any
+  return (async (req: Request, ...rest: any[]) => grpAls!.run(await grpPlantOf(req), () => h(req, ...rest))) as H;
+}
+
 const TELEGRAM_BOT_TOKEN   = Deno.env.get('TELEGRAM_BOT_TOKEN')        ?? ''
 const TELEGRAM_CHAT_ID     = Deno.env.get('TELEGRAM_CHAT_ID')          ?? ''
 const SUPABASE_URL         = Deno.env.get('SUPABASE_URL')              ?? ''
@@ -76,7 +134,7 @@ const CORS_HEADERS = {
 }
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
-serve(async (req) => {
+serve(grpServe(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS })
@@ -86,7 +144,7 @@ serve(async (req) => {
     const body = await req.json()
     const { event, log, event_def, roles_needed, log_id, role_key, status, approver } = body
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+    const supabase = grpClient(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
     // ── NEW EVENT ─────────────────────────────────────────────────────────────
     if (event === 'new_event') {
@@ -280,4 +338,4 @@ serve(async (req) => {
       headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
     })
   }
-})
+}))

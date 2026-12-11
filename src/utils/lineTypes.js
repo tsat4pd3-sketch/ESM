@@ -5,14 +5,14 @@
    หมายเหตุ: คนละตัวกับ process_type (dr_products/machines ฝั่ง DR: metal_forming/welding_assembly/common)
    ซึ่งใช้กรองประเภท downtime/ของเสีย — line_type คือป้ายประเภทของ "ตัวไลน์" ที่หัวหน้ากำหนดเอง */
 export const LINE_TYPES = [
-  { value: 'stamping',         label: '🔩 ปั๊ม / Stamping' },
-  { value: 'hydroform',        label: '💧 ไฮโดรฟอร์ม' },
-  { value: 'laser',            label: '✂️ เลเซอร์' },
-  { value: 'welding_assembly', label: '🔥 เชื่อมประกอบ' },
-  { value: 'other',            label: '📦 อื่นๆ' },
+  { value: 'stamping',         label: 'ปั๊ม / Stamping' },
+  { value: 'hydroform',        label: 'ไฮโดรฟอร์ม' },
+  { value: 'laser',            label: 'เลเซอร์' },
+  { value: 'welding_assembly', label: 'เชื่อมประกอบ' },
+  { value: 'other',            label: 'อื่นๆ' },
   /* 🧪 จ้างนอก (2026-10-13) — "ไลน์" ที่จริงคือร้านภายนอก (ชุบ/ทำสี) · สินค้าบนไลน์นี้ = สินค้าหลังชุบ
      ที่สโตร์ส่งงานก่อนชุบออกไปแล้วรับคืน (แท็บ 🧪 งานชุบ ในตู้ Kanban รวม · `utils/plating.js`) */
-  { value: 'outsource',        label: '🧪 จ้างนอก (ชุบ/ทำสี)' },
+  { value: 'outsource',        label: 'จ้างนอก (ชุบ/ทำสี)' },
 ];
 
 
@@ -21,8 +21,8 @@ export const LINE_TYPES = [
    one_piece_flow  = สายเดียวไหลทีละชิ้น → 1 เลน เรียงคิวต่อกัน (ดีฟอลต์ = พฤติกรรมเดิม)
    parallel_machine = เครื่อง stand-alone หลายตัว วิ่งพร้อมกันคนละรายการ → N เลนขนาน เริ่มพร้อมกัน */
 export const FLOW_MODES = [
-  { value: 'one_piece_flow',  label: '🔁 One-piece flow (เรียงคิวทีละใบ)', short: '🔁 สายเดียว' },
-  { value: 'parallel_machine', label: '⚙️ เครื่องขนาน (วิ่งพร้อมกันหลายเครื่อง)', short: '⚙️ เครื่องขนาน' },
+  { value: 'one_piece_flow',  label: 'One-piece flow (เรียงคิวทีละใบ)', short: 'สายเดียว' },
+  { value: 'parallel_machine', label: 'เครื่องขนาน (วิ่งพร้อมกันหลายเครื่อง)', short: 'เครื่องขนาน' },
 ];
 export const flowModeOf = (v) => v === 'parallel_machine' ? 'parallel_machine' : 'one_piece_flow';
 export const isParallelLine = (v) => flowModeOf(v) === 'parallel_machine';

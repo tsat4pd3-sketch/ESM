@@ -63,6 +63,7 @@ const SPLIT_PAGES = {
   'src/pages/PMSetup.jsx': 'src/pages/pmSetup',
   'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
   'src/pages/EventLog.jsx': 'src/pages/eventLog',
+  'src/pages/AdoptionOutlook.jsx': 'src/pages/adoptionOutlook',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -1067,7 +1068,8 @@ const RULES = [
        + 'มีแค่ 57 แถว (11%) ที่ลูกมี BOM ต่อ ⇒ ~90% ถูกตรึงชั้นเดียว "แก้ชั้นไม่ได้" '
        + 'และตั้งแต่มีคอลัมน์ parent_mat แล้ว การเขียนเองจะ**มองข้ามชั้นที่คนตั้งไว้เงียบๆ**',
     fix: 'ใช้ buildBomIndex(rows, matOfProduct) จาก src/utils/bomTree.js แล้วอ่านผ่าน ix.bomOf / ix.parentOf',
-    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)' },
+    allow: { 'src/utils/bomTree.js': 'ตัว helper เอง (นิยาม parentOf อยู่ที่นี่)',
+      'src/components/RawForecastSection.jsx': 'ไม่ได้ประกอบต้นไม้ — จัดกลุ่ม "ทุกบรรทัด active ของใบพาร์ทลูก" ให้ตรงกับ trigger fn_explode_child_demand ที่ออกใบเบิกจริง (ไม่อ่าน parent_mat) · 09/12' },
   },
   {
     id: 'explode-bom-needs-sheetFor',
@@ -3999,7 +4001,7 @@ test('🛡️ realtime-table-registered — ตารางที่ subscribe �
     const code = stripComments(readFileSync(file, 'utf8'));
     code.split('\n').forEach((ln, i) => {
       const found = [];
-      for (const m of ln.matchAll(/\btables:\s*\[([^\]]*)\]/g))
+      for (const m of ln.matchAll(/\b(?:tables|mainTables):\s*\[([^\]]*)\]/g))   // mainTables = ตารางฝั่ง Main ของ useLiveBoard (10/12)
         for (const q of m[1].matchAll(/['"]([a-z0-9_]+)['"]/g)) found.push(q[1]);
       for (const m of ln.matchAll(/\btable:\s*['"]([a-z0-9_]+)['"]/g)) found.push(m[1]);
       for (const t of found) {
@@ -14241,6 +14243,23 @@ test('🛡️ mtn-pr-weekly-mirrors-js — ค่าคงที่ในไฟ�
   if (!jsPaths.length) bad.push('อ่าน REPAIR_PATHS ไม่ออก — โครง mtnPurchase.js เปลี่ยน ให้แก้ด่านนี้');
   else if (!same(jsPaths, edgePaths)) bad.push(`NEEDS_PR_PATHS: edge [${edgePaths}] ≠ JS [${jsPaths}]`);
 
+  /* ④ สถานะ "ใบขอซื้อยังเปิดอยู่" ฝั่งอะไหล่ (09/12) — ต้นฉบับ mtnPurchase.PR_OPEN_STATUSES
+     ใช้ตัดสินว่าอะไหล่ที่ติด Min "มีใบขอซื้อคลุมอยู่แล้วหรือยัง" (เดียวกับ openPrQtyByPart) */
+  const jsOpen = arrOf(pur, 'PR_OPEN_STATUSES');
+  const edgeOpen = arrOf(edge, 'PR_OPEN');
+  if (!jsOpen) bad.push('อ่าน PR_OPEN_STATUSES จาก mtnPurchase.js ไม่ได้ — ด่านนี้ตรวจไม่ได้');
+  else if (!same(jsOpen, edgeOpen)) bad.push(`PR_OPEN: edge [${edgeOpen}] ≠ JS [${jsOpen}]`);
+
+  /* ⑤ กฎ "ติด Min" ต้องตรงกับ mtnPurchase.isBelowMin — min ว่าง/≤0 = ไม่ได้ตั้ง ⇒ ไม่นับ
+     🔴 เผลอนับ min ว่างเป็น 0 = อะไหล่ทุกตัวที่ยังไม่ตั้ง Min กลายเป็น "ติด Min" ทั้งคลัง
+        (ของจริง 09/12: ตั้ง Min แค่ 170 จาก 321 ตัว ⇒ สรุปจะเฟ้อเกือบ 2 เท่า) */
+  if (!/min\s*<=\s*0\)\s*return false/.test(pur.slice(pur.indexOf('export function isBelowMin'), pur.indexOf('export function isBelowMin') + 400))) {
+    bad.push('isBelowMin ใน mtnPurchase.js ไม่มีด่าน "min <= 0 = ไม่ได้ตั้ง" แล้ว — สำเนาใน edge ต้องตามไปแก้');
+  }
+  if (!/min\)\s*\|\|\s*min\s*<=\s*0\)\s*continue/.test(edge) && !/!Number\.isFinite\(min\)\s*\|\|\s*min\s*<=\s*0\)\s*continue/.test(edge)) {
+    bad.push('edge ไม่ได้ข้ามอะไหล่ที่ยังไม่ตั้ง Min (min ว่าง/≤0) — สรุปจะเฟ้อ');
+  }
+
   assert.deepEqual(bad, [], '\n\n❌ กฎในไฟล์ edge กับฝั่ง JS ไม่ตรงกัน:\n   ' + bad.join('\n   ') + '\n'
     + '   แก้ค่าคงที่ใน supabase/functions/mtn-pr-weekly/index.ts ให้ตรง **แล้ว deploy ใหม่ด้วย**\n'
     + '   (แก้ไฟล์เฉยๆ ไม่พอ — edge ที่รันอยู่คือตัวที่ deploy ไว้)\n');
@@ -14272,4 +14291,198 @@ test('🛡️ queue-mo-section-falls-back-to-line — ใบ MO ที่ dept_s
   assert.deepEqual(bad, [], '\n\n❌ ด่านชี้ส่วนงานของคิวงานพัง:\n   ' + bad.join('\n   ') + '\n'
     + '   กฎ: ใบที่ชี้หน่วยงานได้จากข้อมูลที่มีอยู่แล้ว ห้ามปล่อยให้ตกจากคิวของทุกคน\n'
     + '   แต่ไลน์นอกทะเบียน = ยังชี้ไม่ได้ ห้ามเดา (จอเขียนบอกจำนวนที่เหลือ)\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ machine-kind-perm-single-entry (2026-12-08 · คำสั่ง user)
+   user: "ประเภทเครื่องจักร ตอนนี้ใครก็เพิ่มได้และกลายเป็นเพิ่มมั่ว · แยก equip ออกจาก machine
+          เฉพาะ admin กับทีมซ่อมบำรุงเท่านั้นที่จะเพิ่มเครื่องจักรของตัวเองได้"
+
+   วัดก่อนแก้ (08/12): `machines:create`/`edit` แจกถึง admin·dept_admin·manager·mtn·supervisor
+     ⇒ หัวหน้าทุกแผนกเพิ่มได้ · `machine_types` 41 แถว มี "QA ตรวจชิ้นงาน" · "Die Change" ·
+       "Tools" · พิมพ์ผิด "Tranformer"/"Tranfer" · sort_order ซ้ำ 3 คู่
+
+   เจ้าของกฎ = `src/utils/equipWriteGate.js` (pure · ห้าม import อะไรเลย)
+   🔴 ด่านนี้ตรวจ 3 อย่าง:
+     ① หน้าทะเบียนเครื่องจักรต้องเรียกของกลาง ห้ามเขียนเงื่อนไข role/ทีมเอง
+     ② ต้องเช็คซ้ำ "ในฟังก์ชันที่เขียน DB จริง" ไม่ใช่แค่ปิดปุ่ม (กฎสิทธิ์ 3 ชั้น)
+     ③ ไฟล์กฎต้องไม่ import อะไร — เผลอ import `mtnTeams.js` = ลาก `supabaseDR` เข้ามา
+        (ผ่าน `pmTeams.js`) ⇒ เทสเรียกตรงไม่ได้ และกฎจะพึ่งเครือข่าย
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ machine-kind-perm-single-entry — สิทธิ์ "เพิ่มเครื่องจักร" อ่านจาก equipWriteGate ที่เดียว', () => {
+  const GATE = 'src/utils/equipWriteGate.js';
+  const gateSrc = readFileSync(join(ROOT, GATE), 'utf8');
+  const bad = [];
+
+  /* ③ ไฟล์กฎต้อง pure */
+  for (const m of stripComments(gateSrc).matchAll(/^\s*import\s[^\n]*/gm)) {
+    bad.push(`${GATE}: ${m[0].trim()} — ไฟล์กฎต้องไม่ import อะไรเลย`);
+  }
+
+  const PAGE = 'src/pages/MachineDatabase.jsx';
+  const pageSrc = stripComments(readFileSync(join(ROOT, PAGE), 'utf8'));
+
+  /* ① ต้อง import ของกลาง */
+  if (!/from\s+'\.\.\/utils\/equipWriteGate'/.test(pageSrc)) {
+    bad.push(`${PAGE}: ไม่ได้ import utils/equipWriteGate`);
+  }
+  /* ① ห้ามเทียบชนิด machine กับ role/ทีม เองในหน้า */
+  if (/equipment_kind[\s\S]{0,120}\brole\s*===/.test(pageSrc) || /\brole\s*===\s*'mtn'/.test(pageSrc)) {
+    bad.push(`${PAGE}: เขียนเงื่อนไข role เรื่องชนิดเครื่องจักรเองในหน้า — ให้เรียก mayWriteMachineKind()`);
+  }
+  /* ② ด่านชั้น 2 ตอนบันทึก — ต้องมี kindNeedsMachinePerm ใน handleSave ก่อนคำสั่งเขียน DB */
+  const save = pageSrc.slice(pageSrc.indexOf('const handleSave = async () =>'));
+  const upto = save.slice(0, save.indexOf("from('machines')"));
+  if (!/kindNeedsMachinePerm\s*\(/.test(upto)) {
+    bad.push(`${PAGE}: handleSave เขียน machines โดยไม่เช็ค kindNeedsMachinePerm() ก่อน — ปิดปุ่มไม่ใช่ด่าน`);
+  }
+
+  /* ④ 🔴 **ทุกที่ที่เขียน `equipment_kind` ต้องผ่านด่าน** (09/12)
+     เจอตอนไล่ blast radius: `FixtureClassify.jsx` ตั้งชนิดเป็นชุดด้วย
+     `update({ equipment_kind }).in('id', ids)` ⇒ ตั้งเป็น `machine` ได้โดยไม่ผ่านด่านที่ MachineDatabase
+     = ด่านหลอก (เลี่ยงได้ด้วยการไปตั้งชนิดที่หน้าอื่น) */
+  for (const full of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const f = relative(ROOT, full);
+    if (f === GATE || f.includes('__tests__')) continue;
+    const src = stripComments(readFileSync(full, 'utf8'));
+    /* 🔑 ต้องเช็ค **ในฟังก์ชันที่เขียนจริง** ไม่ใช่ "มีคำนี้ที่ไหนก็ได้ในไฟล์"
+       (ครั้งแรกเขียนแบบหลังแล้วพิสูจน์ว่าด่านหลอก: ถอดด่านตอนบันทึกออกแต่ยังผ่าน
+        เพราะไฟล์ยังเรียก kindNeedsMachinePerm ที่ตัวเลือก <option>) */
+    for (const m of src.matchAll(/\bequipment_kind\b\s*:/g)) {
+      const at = m.index;
+      const head = src.lastIndexOf('= async', at);          // ต้นฟังก์ชันที่ครอบคำสั่งเขียนนี้
+      if (head < 0) continue;                                // ไม่ได้อยู่ในฟังก์ชัน async = ไม่ใช่การเขียน DB
+      const body = src.slice(head, at);
+      if (!/update\s*\(|insert\s*\(|upsert\s*\(/.test(src.slice(Math.max(0, at - 200), at + 200))) continue;
+      if (!/kindNeedsMachinePerm\s*\(/.test(body)) {
+        bad.push(`${f}: เขียน machines.equipment_kind โดยไม่เช็ค kindNeedsMachinePerm() ในฟังก์ชันเดียวกัน`
+          + ' — ด่านที่หน้าอื่นกลายเป็นด่านหลอก');
+      }
+    }
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ ด่านสิทธิ์ "เพิ่มเครื่องจักร" ถูกเลี่ยง:\n   ' + bad.join('\n   ') + '\n'
+    + `   เจ้าของกฎ: ${GATE} (mayWriteMachineKind / mayManageMachineTypes / kindNeedsMachinePerm)\n`
+    + '   คีย์สิทธิ์: machines:kind_machine (seed: admin + mtn · migration 20261208f_..._main.sql)\n'
+    + '   🔴 ด่านนี้อยู่ฝั่งจอเท่านั้น — machines/machine_types อยู่ DR ที่วิ่งด้วย anon\n'
+    + '      (policy จริง = using(true)/check(true) ต่อ public) ⇒ RLS เช็คสิทธิ์ไม่ได้ เป็น known gap\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ spare-rank-rule-per-team (2026-12-08 · คำสั่ง user)
+   user: "spare part แยกตั้ง rank เอง เกณฑ์ไม่เท่ากัน อย่าง jig mtn rank a >45วัน แต่ mtn >60วัน"
+
+   เดิมเกณฑ์อยู่ `RANK_RULE` ก้อนเดียว (WI-JIG-010 ของทีม JIG) ⇒ ทุกทีมถูกตัดสินด้วยเกณฑ์ JIG
+   ตอนนี้แต่ละทีมทับได้ที่ `mtn_teams.rank_*` (DR · ว่าง = WI) อ่านผ่าน `rankRuleFor(team, rules)`
+
+   🔴 ด่านนี้กัน 2 อย่าง:
+     ① จอที่โชว์/ตัดสิน Rank ต้องส่ง `rules` เข้า `computeSpareRank` — ไม่ส่ง = ทุกทีมกลับไปใช้ WI
+        เงียบๆ (วัด 08/12: ทีม maintenance 26 ตัวที่ leadtime 46-60 วัน จะเพี้ยนกลับเป็น A)
+     ② ห้ามอ่าน `RANK_RULE.<ช่อง>` มาตัดสินเองในหน้า — ป้ายอธิบายใช้ได้ แต่ต้องผ่าน rankRuleFor
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ spare-rank-rule-per-team — จอที่คิด Rank ต้องส่งเกณฑ์รายทีมเข้าไปด้วย', () => {
+  const files = walk(join(ROOT, 'src'), ['.js', '.jsx'])
+    .filter(f => !f.endsWith('utils/spareRank.js'));   // ไฟล์เจ้าของกฎ
+  const bad = [];
+  for (const full of files) {
+    const f = relative(ROOT, full);
+    const src = stripComments(readFileSync(full, 'utf8'));
+    /* ① ทุกการเรียก computeSpareRank ต้องมี `rules:` ใน opts
+       🔑 นับวงเล็บให้สมดุลเอง — regex แบบ non-greedy จะหยุดที่ `)` ของ `num(...)` ข้างใน
+          แล้วฟ้องผิดทุกครั้งที่ argument มีการเรียกฟังก์ชันซ้อน */
+    let at = src.indexOf('computeSpareRank(');
+    while (at >= 0) {
+      let i = src.indexOf('(', at), depth = 0, end = -1;
+      for (; i < src.length; i++) {
+        if (src[i] === '(') depth++;
+        else if (src[i] === ')') { depth--; if (depth === 0) { end = i; break; } }
+      }
+      if (end < 0) break;                       // วงเล็บไม่ปิด = ไฟล์พังอยู่แล้ว ปล่อยให้ lint ฟ้อง
+      const args = src.slice(at, end);
+      if (!/\brules\s*:/.test(args)) {
+        bad.push(`${f}: computeSpareRank(...) ไม่ได้ส่ง { rules } — ทุกทีมจะกลับไปใช้เกณฑ์ WI เงียบๆ`);
+      }
+      at = src.indexOf('computeSpareRank(', end);
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ Rank อะไหล่ไม่ได้ใช้เกณฑ์รายทีม:\n   ' + bad.join('\n   ') + '\n'
+    + '   แก้เป็น: computeSpareRank(part, usageRows, { rules: spareRankRules(pmTeamsSync()), rulesLoadFail })\n'
+    + '   เจ้าของกฎ: src/utils/spareRank.js (rankRuleFor / spareRankRules / rankRuleIsCustom)\n'
+    + '   ทะเบียน: mtn_teams.rank_usage_high / rank_usage_low / rank_lt_short / rank_lt_long / rank_window_months\n'
+    + '   (ว่าง = ค่าตั้งต้น WI-JIG-010 · migration 20261208g_spare_rank_rule_per_team_dr.sql)\n');
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   🛡️ qa-fme-carry-first-on-confirm (2026-12-09 · คำสั่ง user ย้ำรอบที่ 2)
+   user: *"ส่วน fme งานยกยอด ก็จะต้องเรียกตอน คอนเฟิมปิดออเดอร์ใบแรก"*
+   ต้นเรื่อง 08/12: *"พวกงานยกยอดจะมาตั้งแต่ 8.00 แต่ผลิตจริงอาจจะ 8.30-9.00
+     ทำไห้แจ้งเตือน qa ทั้งที่ยังไม่ผลิตงาน"*
+
+   วัด `qa_fme_obligations` 15/11-08/12: `first/shift_start` **expired 85 ใบ** (done_ok 209) ·
+     `first/model_change` expired 57 (done_ok 0) · `end/shift_end` expired 108 (done_ok 12)
+   เหตุ: `first` ผูกกับ `prod_orders.opened_at` ซึ่งใบยกยอดถูกเปิดตอนเปิดกะ (08:00)
+
+   ⚫ ของที่ลองแล้วถอน (08/12): `qa_fme_config.shift_start_grace_min` = เลื่อนเวลาออกไป N นาที
+      ผมเสนอเพราะวัดได้ว่า confirm ห่าง median 485 นาที — **user ไม่เอา ย้ำให้ผูกกับ confirm**
+      ⇒ ถอดคอลัมน์แล้ว (`20261209_qa_fme_drop_shift_start_grace_main.sql`) **ห้ามรื้อกลับโดยไม่ถาม user**
+
+   🔴 ด่านนี้กัน 3 อย่าง:
+     ① ใบยกยอดต้นกะต้องอ้าง `confirmed_at` — ห้ามกลับไปอ้าง `opened_at` หรือบวกนาทีคงที่
+     ② ต้อง select `carry_over_from_session_id` + `confirmed_at` มาด้วย
+        ไม่งั้นแยกใบยกยอด/หาเวลา confirm ไม่ได้ ⇒ กลไกเงียบสนิท
+     ③ ยังไม่ confirm = ไม่สร้างงาน **แต่ต้องรายงานเป็นตัวเลข** (`wait_carry_confirm`)
+        ไม่งั้นแยกไม่ออกระหว่าง "ไม่มีงานตรวจ" กับ "รอ confirm อยู่"
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ qa-fme-carry-first-on-confirm — First ของงานยกยอดต้นกะ ผูกกับ confirmed_at', () => {
+  const FN = 'supabase/functions/qa-fme-scan/index.ts';
+  const raw = readFileSync(join(ROOT, FN), 'utf8');
+  const src = stripComments(raw);
+  const bad = [];
+
+  for (const [col, why] of [
+    ['carry_over_from_session_id', 'แยกใบยกยอดไม่ออก'],
+    ['confirmed_at', 'ไม่รู้เวลา confirm'],
+  ]) if (!new RegExp(`prod_orders\\?select=[^\`]*${col}`).test(src)) {
+    bad.push(`${FN}: select ของ prod_orders ไม่มี ${col} ⇒ ${why}`);
+  }
+
+  /* ① จุดอ้างอิงของ first ต้องมาจาก confirm ของใบยกยอด */
+  if (!/firstConfirm/.test(src)) bad.push(`${FN}: ไม่มี firstConfirm — First ของใบยกยอดไม่ได้ผูกกับ confirmed_at`);
+  if (!/carryFirst\s*\?\s*r\.firstConfirm/.test(src)) {
+    bad.push(`${FN}: ใบยกยอดต้นกะไม่ได้ใช้ r.firstConfirm เป็นจุดอ้างอิง`);
+  }
+  /* ห้ามกลับไปบวกนาทีคงที่เข้ากับจุดอ้างอิงของ first (กลไกที่ user ไม่เอา) */
+  for (const m of src.matchAll(/first(?:Open|Confirm)[\s\S]{0,80}?\+\s*(\d+)\s*\*\s*60_?000/g)) {
+    bad.push(`${FN}: บวกนาทีคงที่ (${m[1]}) เข้ากับจุดอ้างอิงของ First — user ไม่เอากลไกเลื่อนเวลา`);
+  }
+  if (/shift_start_grace_min/.test(src)) {
+    bad.push(`${FN}: ยังอ้าง shift_start_grace_min — คอลัมน์นี้ถอดจาก qa_fme_config แล้ว`);
+  }
+  /* ③ ยังไม่ confirm = ต้องรายงานเป็นตัวเลข ห้ามเงียบ */
+  if (!/wait_carry_confirm/.test(src)) {
+    bad.push(`${FN}: ไม่รายงาน wait_carry_confirm — แยกไม่ออกว่า "ไม่มีงาน" หรือ "รอ confirm"`);
+  }
+
+  assert.deepEqual(bad, [], '\n\n❌ กลไก First ของงานยกยอดเสียหาย:\n   ' + bad.join('\n   ') + '\n'
+    + '   กฎ: ใบยกยอด (carry_over_from_session_id ไม่ว่าง) ที่เป็นรุ่นแรกของกะ\n'
+    + '       ⇒ triggered_at = confirmed_at ของใบนั้น · ยังไม่ confirm = ยังไม่สร้างงาน (สแกนทุก 5 นาที)\n'
+    + '   🔴 รุ่นใหม่ต้นกะยังอ้าง opened_at เหมือนเดิม (ของใหม่ = มีชิ้นแรกจริงให้ตรวจ)\n'
+    + '   🔴 ผลที่ user ยอมรับแล้ว: ใบยกยอดที่เดินทั้งกะไม่ถูก confirm = กะนั้นไม่มี First\n'
+    + '   ⚫ ห้ามรื้อกลไก shift_start_grace_min กลับมาโดยไม่ถาม user (เสนอไปแล้ว 08/12 · ไม่เอา)\n');
+});
+
+test('🛡️ filter-bar-hide-tv-only — กฎซ่อนแถบกรองต้องผูกกับจอ TV เท่านั้น', () => {
+  /* 09/12: แทรกกฎใหม่ "ก่อน `.filter-bar {`" แล้วไปผ่ากลาง `body.esm-tv-shell .filter-bar { display:none !important }`
+     ⇒ เหลือ `.filter-bar { display: none !important; }` ลอยๆ = แถบกรอง (เดือน/CC/วันที่) หายทุกหน้าบน production
+     · build/crashsweep/mobilesweep ผ่านหมด (ของหายไม่ใช่ของพัง) ⇒ ต้องจับที่ CSS ตรงๆ */
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const bad = [];
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    if (!/display\s*:\s*none\s*!important/.test(m[2])) continue;
+    for (const one of m[1].split(',').map(x => x.trim())) {
+      if (/^\.(filter-bar|search-input)$/.test(one)) bad.push(one + ' { display: none !important }');
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ src/index.css ซ่อนแถบกรอง/ช่องค้นหาแบบไม่มีเงื่อนไข: ' + bad.join(' · ') + '\n'
+    + '   แก้: ผูก selector กับบริบท เช่น `body.esm-tv-shell .filter-bar` — แทรกกฎใหม่อย่าผ่ากลาง selector เดิม\n');
 });

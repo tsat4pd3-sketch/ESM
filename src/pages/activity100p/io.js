@@ -1,25 +1,26 @@
 /* ══ 💰 100P & CR — ส่งออก Excel (3 ชีท) / CSV (ชีทเดียว) + ตัวตัดสินสถานะ (06/12 · loop smf01) ══
    · รูปแบบเดียวกับไฟล์สรุปเดิม ⇒ ส่งออกแล้วนำเข้ากลับได้ · ทะเบียนเอกสาร xlsx_100p_cr · csv_100p_cr (/doc-forms)
-   · สถานะ J/L/K = สัญลักษณ์เดิมของไฟล์ (ฟอนต์ Wingdings ☺/☹/😐) — ตัดสินผ่าน scoreDef() เท่านั้น */
+   · สถานะ J/L/K = สัญลักษณ์เดิมของไฟล์ (ฟอนต์ Wingdings ☺/☹/😐) — ตัดสินผ่าน scoreDef() เท่านั้น
+   · 🔗 08/12 เป้า = นิยาม KPI ทั้งโรงงาน (100P + CR · สูตร p100_pct) — `data.kpiDef` จาก use100p */
 import { scoreDef } from '../../utils/kpiSetup';
 import { downloadCsvDoc, xlsxDocName } from '../../utils/csvDoc';
 import { loadDocForms } from '../../utils/docForms';
-import { buildExport, targetDef } from './p100.js';
+import { buildExport } from './p100.js';
 
 const MARK = { good: 'J', warn: 'K', bad: 'L', unknown: '' };
 
-/** ตัวตัดสิน % → 'good' | 'warn' | 'bad' | 'unknown' ตามค่าตั้งต้นของชนิดนั้น */
-export const judge = (settings, kind) => {
-  const def = targetDef(settings, kind);
-  return (pct) => (pct == null || def.target_value == null ? 'unknown' : scoreDef(pct, def).status);
-};
+/** ตัวตัดสิน % ของ 100P + CR → 'good' | 'warn' | 'bad' | 'unknown' ด้วยนิยาม KPI ทั้งโรงงาน (`p100PlantDef`) แหล่งเดียว
+ *  ไม่มีนิยาม/ไม่มีเป้า = unknown · 🔴 นิยามที่ตัดสิน "สะสมตามแผน" (score_by_plan) = unknown — หน้านี้ไม่มีแผนรายเดือนให้เทียบ
+ *  (เทียบเป้าทั้งปีตรงๆ = แดงทุกเดือนทั้งที่เดินตามแผน · kpiSetup §5.2) ⇒ จอเขียนบอกให้ดูที่ KPI */
+export const judge = (def) => (pct) => (pct == null || !def || def.target_value == null || def.score_by_plan ? 'unknown' : scoreDef(pct, def).status);
 
 function sheets(data, year) {
-  const j100 = judge(data.settings, '100P'), jCr = judge(data.settings, 'CR');
+  const j = judge(data.kpiDef);
+  const t = data.kpiDef?.target_value;
   return buildExport({
     year, projects: data.projects, savings: data.savings, months: data.months,
-    targetPct: { '100P': targetDef(data.settings, '100P').target_value, CR: targetDef(data.settings, 'CR').target_value },
-    pass: (pct, kind) => MARK[(kind === 'CR' ? jCr : j100)(pct)],
+    targetPct: t == null || t === '' ? null : Number(t),
+    pass: (pct) => MARK[j(pct)],
   });
 }
 

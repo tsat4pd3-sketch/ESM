@@ -16,18 +16,20 @@ import ReadOnlyNote from './ReadOnlyNote';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
 import { can, canDelete, isSharedAccount } from '../utils/permissions';
-import { pmTeamsSync } from '../utils/pmTeams';
+import { pmTeamsSync, pmTeamsLoadFailed, clearPmTeamsCache, loadPmTeams } from '../utils/pmTeams';
 import { teamKeyOf, filterByTeam, teamRowOwner, teamRowLockNote } from '../utils/mtnTeams';
 import { loadSpareSections, spareSectionsSync, sectionOptions, inSectionScope, sectionLabel, sectionKeyOf, guessSectionFromCode, COMMON_SECTION_LABEL } from '../utils/spareSection';
 import { docFormSync, fullCode, withDocFoot } from '../utils/docForms';
 import { xlsxDocName } from '../utils/csvDoc';
-import { computeSpareRank, safetyStockIssue, stockState, RANK_META, RANK_RULE, monthKeysBack } from '../utils/spareRank';
+import { computeSpareRank, safetyStockIssue, stockState, RANK_META, RANK_RULE, monthKeysBack,
+  spareRankRules, rankRuleFor, rankRuleIsCustom, RANK_RULE_COLS } from '../utils/spareRank';
 import ImageCropModal from './ImageCropModal';
 import { parseSpareSheet, matchExisting, TEMPLATE_HEADERS } from '../utils/spareImport';
 import { pickUnusedColor } from '../utils/colorPick';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 // picker กลาง (single-source audit 2026-09-07) — ชั้นวางจากผังคลัง (mtn_rack_cells) · เครื่องจากทะเบียน
 import SearchSelect from './SearchSelect';
+import Modal from './Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import RowFold from './RowFold';
@@ -41,6 +43,7 @@ import { SpareDemandBanner } from './PmSpares';
 import { tr, dateLocale } from '../utils/i18n';
 import { localDateStr } from '../utils/workDate'; // วันปฏิทินเดียวกับแท็บแผน PM (ymd(new Date())) — ไม่ใช่วันทำงานตัด 08:00
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 // ต่อท้ายลิสต์คั่นด้วย , โดยไม่ซ้ำ (used_with ยังเก็บเป็น text — คอลัมน์ id ยังไม่มี)
 const appendCsv = (cur, v) => {
@@ -100,6 +103,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
   const [movePart, setMovePart] = useState(null);   // { part, type }
   const [histPart, setHistPart] = useState(null);
   const [showCats, setShowCats] = useState(false);
+  const [showRankRule, setShowRankRule] = useState(false);   // ⚙️ เกณฑ์ Rank รายทีม (08/12)
   const [showImport, setShowImport] = useState(false);
 
   /* 🔩 `spare_master` = คีย์แยกเฉพาะ "ทะเบียนอะไหล่" (2026-10-14 · คำสั่ง user)
@@ -131,6 +135,10 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       || (canSpareMaster && !isSharedAccount()))   // บัญชีกลางลบไม่ได้ ไม่ว่าถือคีย์อะไร (กฎ 13/10)
     && ownOf(p).ok;
   const teams = pmTeamsSync();
+  /* 🔩 เกณฑ์ Rank แยกรายทีม (08/12 · คำสั่ง user "jig mtn rank a >45วัน แต่ mtn >60วัน")
+     ทะเบียนอยู่ `mtn_teams.rank_*` (DR) · ว่าง = ค่าตั้งต้น WI-JIG-010 · อ่านไม่ได้ = เขียนบนจอ */
+  const rankRules = useMemo(() => spareRankRules(teams), [teams]);
+  const rulesLoadFail = pmTeamsLoadFailed();
 
   // default ทีม = ทีมของ user ถ้าสังกัดทีมเดียว (เห็นคลังตัวเองก่อน) — เปลี่ยนเป็น "ทุกทีม" ได้
   const didInitTeam = useRef(false);
@@ -185,7 +193,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
 
   // รวม Rank + สถานะสต็อกไว้ล่วงหน้า (ใช้ทั้งกรอง/เรียง/สรุป)
   const rows = useMemo(() => parts.map(p => {
-    const rk = computeSpareRank(p, usage[p.id] || []);
+    const rk = computeSpareRank(p, usage[p.id] || [], { rules: rankRules, rulesLoadFail });
     return { ...p, _rank: rk, _state: stockState(p), _safety: safetyStockIssue(rk.rank, p.min_qty) };
   }), [parts, usage]);
 
@@ -300,7 +308,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       <FilterBar>
         <select value={fTeam} onChange={e => setFTeam(e.target.value)}>
           <option value="">{tr(ALL.team)}</option>
-          {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+          {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
         </select>
         <select value={fSection} onChange={e => setFSection(e.target.value)}
           title={tr('คลังของหน่วยงานไหน — เลือกแล้วยังเห็นของกลางของทีมด้วยเสมอ')}>
@@ -310,7 +318,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         </select>
         <select value={fCat} onChange={e => setFCat(e.target.value)}>
           <option value="">{tr(ALL.category)}</option>
-          {teamCats.map((c, i) => <option key={`${c.key}-${i}`} value={c.key}>{c.icon || ''} {tr(c.label)}</option>)}
+          {teamCats.map((c, i) => <option key={`${c.key}-${i}`} value={c.key}>{tr(c.label)}</option>)}
         </select>
         <select value={fRank} onChange={e => setFRank(e.target.value)}>
           <option value="">{tr(ALL.rank)}</option>
@@ -328,7 +336,9 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         <button onClick={printList} style={{ ...btnGhost, padding: '0 13px', fontSize: 12.5 }}>{tr('พิมพ์')}</button>
         {canEdit && <ImportButton k="spare" tone="quiet" onClick={() => setShowImport(true)} style={{ fontSize: 12.5 }} />}
         {canEdit && <button onClick={() => setShowCats(true)} style={{ ...btnGhost, padding: '0 13px', fontSize: 12.5 }}>{tr('หมวด')}</button>}
-        {canEdit && <button onClick={() => setEditPart('new')} style={{ ...btnPri, padding: '0 15px', fontSize: 12.5 }}>{tr('➕ เพิ่มอะไหล่')}</button>}
+        {canEdit && <button onClick={() => setShowRankRule(true)} style={{ ...btnGhost, padding: '0 13px', fontSize: 12.5 }}
+          title={tr('เกณฑ์จัด Rank A/B/C ของแต่ละทีม')}>{tr('เกณฑ์ Rank')}</button>}
+        {canEdit && <button onClick={() => setEditPart('new')} style={{ ...btnPri, padding: '0 15px', fontSize: 12.5 }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มอะไหล่')}</>}</button>}
       </FilterBar>
 
       {/* 🔩 อะไหล่ที่ PM ที่จะถึงต้องใช้ (2026-10-08) — ตัวเดียวกับแท็บแผน PM ⇒ ฝั่งคลัง/ฝั่งช่างเห็นเลขชุดเดียวกัน
@@ -396,7 +406,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
                   <td style={td}>
                     {p.image_url
                       ? <img loading="lazy" src={p.image_url} alt="" style={{ width: 34, height: 34, objectFit: 'cover', borderRadius: 5, border: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => window.open(p.image_url, '_blank')} />
-                      : <div style={{ width: 34, height: 34, borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: '1px dashed var(--border)', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)' }}>🔩</div>}
+                      : <div style={{ width: 34, height: 34, borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: '1px dashed var(--border)', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)' }}><Icon glyph="🔩" size="1em" /></div>}
                   </td>
                   <td style={td}>
                     <div style={{ fontWeight: 700 }}>{p.name}</div>
@@ -404,7 +414,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
                       {/* หน่วยงานเจ้าของ — ตอบ "ของใคร/ใครดูแล" ซึ่งเป็นโจทย์ของ feedback ต้องเห็นทุกแถว */}
                       {p.section
                         ? <span title={tr('หน่วยงานเจ้าของ')} style={{ padding: '0 6px', borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', fontWeight: 700, whiteSpace: 'nowrap' }}>{sectionKeyOf(p.section)}</span>
-                        : <span title={tr('ไม่ได้ระบุหน่วยงาน = ของกลางของทีม ทุกหน่วยงานใช้ร่วม')} style={{ color: 'var(--muted)' }}>🌐</span>}
+                        : <span title={tr('ไม่ได้ระบุหน่วยงาน = ของกลางของทีม ทุกหน่วยงานใช้ร่วม')} style={{ color: 'var(--muted)' }}><Icon glyph="🌐" size="1em" /></span>}
                       <span>{p.code ? `${p.code} · ` : ''}{p.used_with ? `${tr("ใช้กับ")} ${p.used_with}` : ''}</span>
                     </div>
                   </td>
@@ -414,7 +424,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
                     <div style={{ color: 'var(--muted)' }}>{p.mat_no ? `MAT ${p.mat_no}` : ''}</div>
                   </td>
                   <td style={td}>
-                    {c ? <span style={{ fontSize: 11.5, padding: '1px 7px', borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: `1px solid ${c.color || 'var(--border)'}`, color: c.color || 'var(--text)', fontWeight: 700, whiteSpace: 'nowrap' }}>{c.icon || ''} {c.key}</span>
+                    {c ? <span style={{ fontSize: 11.5, padding: '1px 7px', borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: `1px solid ${c.color || 'var(--border)'}`, color: c.color || 'var(--text)', fontWeight: 700, whiteSpace: 'nowrap' }}><Icon glyph={c.icon || ''} size="1em" /> {c.key}</span>
                       : <span style={{ color: 'var(--muted)', fontSize: 11.5 }}>—</span>}
                   </td>
                   <td style={{ ...td, fontWeight: 700, whiteSpace: 'nowrap' }}>{p.shelf || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
@@ -437,15 +447,15 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
                   <td style={{ ...td, textAlign: 'right' }}>{p.unit_price != null ? `${tr("฿")}${fmtNum(p.unit_price, 2)}` : '—'}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>
                     {canMove && <>
-                      <button className="tbtn" onClick={() => setMovePart({ part: p, type: 'in' })} title={tr('รับเข้า')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, color: 'var(--green)' }}>➕</button>
-                      <button className="tbtn" onClick={() => setMovePart({ part: p, type: 'issue' })} title={tr('เบิกออก')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, color: 'var(--amber)', marginLeft: 4 }}>➖</button>
-                      <button className="tbtn" onClick={() => setMovePart({ part: p, type: 'adjust' })} title={tr('ปรับยอด (นับจริง)')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, marginLeft: 4 }}>⚖</button>
+                      <button className="tbtn" onClick={() => setMovePart({ part: p, type: 'in' })} title={tr('รับเข้า')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, color: 'var(--green)' }}><Icon glyph="➕" size="1em" /></button>
+                      <button className="tbtn" onClick={() => setMovePart({ part: p, type: 'issue' })} title={tr('เบิกออก')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, color: 'var(--amber)', marginLeft: 4 }}><Icon glyph="➖" size="1em" /></button>
+                      <button className="tbtn" onClick={() => setMovePart({ part: p, type: 'adjust' })} title={tr('ปรับยอด (นับจริง)')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, marginLeft: 4 }}><Icon glyph="⚖" size="1em" /></button>
                     </>}
-                    <button className="tbtn" onClick={() => setHistPart(p)} title={tr('ประวัติเคลื่อนไหว')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, marginLeft: 4 }}>📜</button>
+                    <button className="tbtn" onClick={() => setHistPart(p)} title={tr('ประวัติเคลื่อนไหว')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, marginLeft: 4 }}><Icon glyph="📜" size="1em" /></button>
                     {canEdit && (ownOf(p).ok
-                      ? <button className="tbtn" onClick={() => setEditPart(p)} title={tr('แก้ไข')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, marginLeft: 4 }}>✏️</button>
+                      ? <button className="tbtn" onClick={() => setEditPart(p)} title={tr('แก้ไข')} style={{ ...btnGhost, padding: '5px 9px', fontSize: 12, marginLeft: 4 }}><Icon glyph="✏️" size="1em" /></button>
                       /* ห้ามซ่อนเงียบ — ต้องบอกว่าทำไมกดไม่ได้ (กฎความซื่อสัตย์ของจอ) */
-                      : <span title={teamRowLockNote(p, ownOf(p).code)} style={{ marginLeft: 6, fontSize: 12, color: 'var(--muted)', cursor: 'help' }}>🔒</span>)}
+                      : <span title={teamRowLockNote(p, ownOf(p).code)} style={{ marginLeft: 6, fontSize: 12, color: 'var(--muted)', cursor: 'help' }}><Icon glyph="🔒" size="1em" /></span>)}
                     {mayDeleteRow(p) && <DeleteButton style={{ marginLeft: 4 }} onClick={() => doDelete(p)} title={tr('ลบ')} />}
                   </td>
                 </tr>
@@ -453,18 +463,30 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
             }}</RowFold>
             {!filtered.length && !loading && (
               <tr><td colSpan={13} style={{ ...td, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
-                {parts.length ? tr("ไม่พบอะไหล่ตามเงื่อนไขที่กรอง") : tr("ยังไม่มีอะไหล่ในคลัง — กด \"➕ เพิ่มอะไหล่\"")}
+                {parts.length ? tr("ไม่พบอะไหล่ตามเงื่อนไขที่กรอง") : tr("ยังไม่มีอะไหล่ในคลัง — กด \"เพิ่มอะไหล่\"")}
               </td></tr>
             )}
           </tbody>
         </table>
       </div>
 
+      {/* 📘 ป้ายอธิบาย Rank — ต้องโชว์เกณฑ์ "ของทีมที่กรองอยู่" ไม่ใช่ค่าตั้งต้นตายตัว (08/12)
+           ไม่ได้กรองทีม = บอกว่าแต่ละทีมใช้เกณฑ์ต่างกันได้ + ชี้ที่ตั้งค่า (ห้ามโชว์เลขเดียวแล้วเงียบ) */}
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, lineHeight: 1.7 }}>
-        📘 <b>{tr('Rank ตาม WI-JIG-010')}</b> {tr('(คำนวณอัตโนมัติจากการใช้จริงย้อนหลัง')} {RANK_RULE.windowMonths} {tr("เดือน + leadtime · ✎ = กำหนดเอง")}):
-        <span style={{ color: RANK_META.A.color, fontWeight: 700 }}> A</span> {tr("ใช้")} &gt;{RANK_RULE.usageHigh} {tr("ชิ้น/เดือน หรือ")} LT &gt;{RANK_RULE.ltLong} {tr('วัน —')} {tr(RANK_META.A.desc)} ·
-        <span style={{ color: RANK_META.B.color, fontWeight: 700 }}> B</span> — {tr(RANK_META.B.desc)} ·
-        <span style={{ color: RANK_META.C.color, fontWeight: 700 }}> C</span> {tr("ใช้")} &lt;{RANK_RULE.usageLow} {tr("ชิ้น/เดือน และ")} LT &lt;{RANK_RULE.ltShort} {tr('วัน —')} {tr(RANK_META.C.desc)}
+        {(() => {
+          const rule = rankRuleFor(fTeam, rankRules);
+          const own = fTeam && rankRuleIsCustom(rule);
+          return <>
+            <Icon glyph="📘" size="1em" /> <b>{own ? `${tr('เกณฑ์ Rank ของ')} ${teams.find(t => t.key === fTeam)?.dept_name || fTeam}` : tr('Rank ตาม WI-JIG-010')}</b>
+            {' '}{tr('(คำนวณอัตโนมัติจากการใช้จริงย้อนหลัง')} {rule.windowMonths} {tr("เดือน + leadtime · ✎ = กำหนดเอง")}):
+            <span style={{ color: RANK_META.A.color, fontWeight: 700 }}> A</span> {tr("ใช้")} &gt;{rule.usageHigh} {tr("ชิ้น/เดือน หรือ")} LT &gt;{rule.ltLong} {tr('วัน —')} {tr(RANK_META.A.desc)} ·
+            <span style={{ color: RANK_META.B.color, fontWeight: 700 }}> B</span> — {tr(RANK_META.B.desc)} ·
+            <span style={{ color: RANK_META.C.color, fontWeight: 700 }}> C</span> {tr("ใช้")} &lt;{rule.usageLow} {tr("ชิ้น/เดือน และ")} LT &lt;{rule.ltShort} {tr('วัน —')} {tr(RANK_META.C.desc)}
+            {own && <span style={{ color: 'var(--amber)', fontWeight: 700 }}> · {tr('ทีมนี้ตั้งเกณฑ์เอง (ต่างจากค่าตั้งต้น WI)')}</span>}
+            {!fTeam && <span> · {tr('แต่ละทีมตั้งเกณฑ์เองได้ที่ปุ่ม')} <b>{tr('เกณฑ์ Rank')}</b> — {tr('กรองทีมเพื่อดูเกณฑ์จริงของทีมนั้น')}</span>}
+            {rulesLoadFail && <span style={{ color: 'var(--red)', fontWeight: 700 }}> · ⚠ {tr('อ่านทะเบียนเกณฑ์รายทีมไม่สำเร็จ — กำลังแสดงด้วยค่าตั้งต้น')}</span>}
+          </>;
+        })()}
       </div>
 
       {movePart && <StockMoveModal {...movePart} fullName={fullName} onClose={() => setMovePart(null)} onDone={reloadAll} />}
@@ -474,6 +496,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         usageRows={editPart === 'new' ? [] : (usage[editPart.id] || [])} count={parts.length}
         onClose={() => setEditPart(null)} onSaved={reloadAll} />}
       {showCats && <CategoryModal cats={cats} teams={teams} onClose={() => setShowCats(false)} onSaved={loadAux} />}
+      {showRankRule && <RankRuleModal teams={teams} canEdit={canEdit} onClose={() => setShowRankRule(false)} />}
       {showImport && <ImportModal parts={parts} cats={cats} teams={teams} fullName={fullName} ownOf={ownOf}
         secOpts={secOpts} orgSecs={orgSecs} defSection={fSection || mySection} defTeam={defTeam}
         onClose={() => setShowImport(false)} onDone={reloadAll} />}
@@ -485,8 +508,8 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
    รับเข้า / เบิก / ปรับยอด — ผ่าน RPC เท่านั้น
    ══════════════════════════════════════════════════════════════════════════ */
 const MOVE_META = {
-  in: { title: '➕ รับเข้าคลัง', label: 'จำนวนที่รับเข้า', color: 'var(--green)', note: 'เช่น รับของจากผู้ขาย / คืนของที่ไม่ได้ใช้' },
-  issue: { title: '➖ เบิกออก', label: 'จำนวนที่เบิก', color: 'var(--amber)', note: 'เบิกไปใช้นอกใบซ่อม (ถ้าเบิกในใบ MO ระบบหักให้เองตอนบันทึกขั้นซ่อม)' },
+  in: { title: 'รับเข้าคลัง', label: 'จำนวนที่รับเข้า', color: 'var(--green)', note: 'เช่น รับของจากผู้ขาย / คืนของที่ไม่ได้ใช้' },
+  issue: { title: 'เบิกออก', label: 'จำนวนที่เบิก', color: 'var(--amber)', note: 'เบิกไปใช้นอกใบซ่อม (ถ้าเบิกในใบ MO ระบบหักให้เองตอนบันทึกขั้นซ่อม)' },
   adjust: { title: 'ปรับยอด (นับจริง)', label: 'ยอดคงเหลือที่นับได้จริง', color: 'var(--accent2)', note: 'ใช้ตอนตรวจนับสต๊อก — ระบบจะบันทึกส่วนต่างให้เอง' },
 };
 function StockMoveModal({ part, type, fullName, onClose, onDone }) {
@@ -514,9 +537,14 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
   };
 
   return (
-    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(420px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: m.color, marginBottom: 3 }}>{tr(m.title)}</div>
+    /* ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51: ปุ่มตรึงท้ายกรอบ (แทน modal-scroll) */
+    <Modal title={<span style={{ color: m.color }}>{tr(m.title)}</span>} width={420} busy={saving} onClose={onClose}
+      footer={<>
+        <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+        <button onClick={save} disabled={!valid || notEnough || saving} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
+          {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
+        </button>
+      </>}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{part.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
           {part.code ? `${part.code} · ` : ''}{tr('คงเหลือปัจจุบัน')} <b style={{ color: 'var(--text)' }}>{fmtNum(cur)} {part.unit || ''}</b>
@@ -537,14 +565,7 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={!valid || notEnough || saving} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
-            {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -593,15 +614,22 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
     const legacy = shelfOpts.filter(s => !known.has(s)).map(s => ({
       id: `legacy:${s}`, label: s, group: '⚠ รหัสที่ใช้อยู่ แต่ยังไม่อยู่ในผังชั้นวาง', badge: 'ยังไม่วางผัง', badgeColor: '#f59e0b',
     }));
-    return [...cells.map(c => ({ ...c, group: c._pref ? tr('🎯 ชั้นวางของทีมนี้') : tr('🏭 ชั้นวางทีมอื่น') })), ...legacy];
+    return [...cells.map(c => ({ ...c, group: c._pref ? tr('ชั้นวางของทีมนี้') : tr('ชั้นวางทีมอื่น') })), ...legacy];
   }, [rackCells, shelfOpts, f.team]);
   const shelfSel = shelfOptions.find(o => o.label === f.shelf) || null;
   // ช่องค้นเครื่องสำหรับปุ่ม "เพิ่มเครื่อง" ใน used_with — ข้อความค้นค้างไว้จนกว่าจะเลือก
   const [usedQ, setUsedQ] = useState('');
 
+  /* 🔩 เกณฑ์ Rank ของ "ทีมที่เลือกในฟอร์ม" — เปลี่ยนทีมแล้ว preview ต้องคิดใหม่
+     (เกณฑ์ผูกกับทีม ไม่ใช่กับหน้า · ทะเบียน `mtn_teams.rank_*`) */
+  const rankRules = useMemo(() => spareRankRules(teams), [teams]);
+  const rulesLoadFail = pmTeamsLoadFailed();
+  const myRule = useMemo(() => rankRuleFor(f.team || part?.team, rankRules), [f.team, part, rankRules]);
+
   // ── ยอดใช้ย้อนหลังที่คีย์เอง (source='manual') — ใช้ตอนย้ายข้อมูลจาก Excel (คอลัมน์ PI/PO)
   //    เพื่อให้จัด Rank ได้ทันที ไม่ต้องรอสะสม ledger 6 เดือน
-  const months = useMemo(() => monthKeysBack(RANK_RULE.windowMonths), []);
+  /* 🔴 หน้าต่างย้อนหลังต้องตามเกณฑ์ของทีม (ไม่ใช่ WI ตายตัว) ไม่งั้นช่องกรอกยอดกับตัวคิดคนละจำนวนเดือน */
+  const months = useMemo(() => monthKeysBack(myRule.windowMonths), [myRule.windowMonths]);
   const [manual, setManual] = useState(() => {
     const m = {};
     for (const r of usageRows) if (r.source === 'manual') m[r.month_key] = String(r.qty_out ?? '');
@@ -621,8 +649,9 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
 
   // Rank ที่คำนวณได้จาก leadtime + ยอดใช้ที่กำลังพิมพ์ (preview สดในฟอร์ม)
   const preview = useMemo(
-    () => computeSpareRank({ ...part, lead_time_days: num(f.lead_time_days), rank_override: null, created_at: part?.created_at }, previewRows),
-    [f.lead_time_days, previewRows, part]);
+    () => computeSpareRank({ ...part, team: f.team || part?.team, lead_time_days: num(f.lead_time_days), rank_override: null, created_at: part?.created_at },
+      previewRows, { rules: rankRules, rulesLoadFail }),
+    [f.lead_time_days, f.team, previewRows, part, rankRules, rulesLoadFail]);
 
   const onPick = (e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); e.target.value = ''; };
   const onCropped = async (blob) => {
@@ -694,10 +723,14 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
   const g2 = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 };
   return (
     <>
-      <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16, overflow: 'auto' }}>
-        <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(760px, 96vw)', maxHeight: '92vh', overflow: 'auto' }}>
-          <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2 }}>{isNew ? tr('➕ เพิ่มอะไหล่เข้าคลัง') : tr('✏️ แก้ไขอะไหล่')}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('ตามฟอร์ม FM-JIG-009 Spare part list · Rank จัดอัตโนมัติตาม WI-JIG-010')}</div>
+      {/* ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI §5) · ระหว่างครอปรูป/บันทึก = ปิดไม่ได้ */}
+      <Modal title={isNew ? tr('เพิ่มอะไหล่เข้าคลัง') : tr('แก้ไขอะไหล่')}
+        sub={tr('ตามฟอร์ม FM-JIG-009 Spare part list · Rank จัดอัตโนมัติตาม WI-JIG-010')}
+        width={760} busy={saving || !!cropFile} onClose={onClose}
+        footer={<>
+          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
+          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+        </>}>
 
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="mgrid" style={g2}>
@@ -707,7 +740,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               <Field label={tr('Part no. (ผู้ผลิต)')}><input value={f.part_no} onChange={e => set('part_no', e.target.value)} style={inp} /></Field>
               <Field label={tr('ทีมที่ดูแลคลัง')} required>
                 <select value={f.team} onChange={e => set('team', e.target.value)} style={inp}>
-                  {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+                  {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
                 </select>
               </Field>
               <Field label={tr('หน่วยงานเจ้าของ')} hint={tr('ใครดูแล/เก็บที่ไหน — เว้นว่าง = ของกลางของทีม ทุกหน่วยงานใช้ร่วม')}>
@@ -736,20 +769,20 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               <Field label={tr('หมวดอะไหล่')}>
                 <select value={f.category} onChange={e => set('category', e.target.value)} style={inp}>
                   <option value="">{tr('— ไม่ระบุ —')}</option>
-                  {cats.map(c => <option key={c.key} value={c.key}>{c.icon || ''} {c.key} · {tr(c.label)}</option>)}
+                  {cats.map(c => <option key={c.key} value={c.key}>{c.key} · {tr(c.label)}</option>)}
                 </select>
               </Field>
-              <Field label={tr('ตำแหน่งชั้นวาง')} hint={tr('เลือกช่องจากผังชั้นวาง (แท็บ 🗺️ ผังคลัง) — รหัสตรงกันทั้งคลัง หาของเจอเร็ว')}>
+              <Field label={tr('ตำแหน่งชั้นวาง')} hint={tr('เลือกช่องจากผังชั้นวาง (แท็บ ผังคลัง) — รหัสตรงกันทั้งคลัง หาของเจอเร็ว')}>
                 {/* <SearchSelect> จาก mtn_rack_cells แทน datalist ค่าเก่า — พิมพ์เองได้แต่ติดป้าย (ช่องที่ยังไม่วางผัง) · 2026-09-07 */}
                 <SearchSelect value={shelfSel ? shelfSel.id : ''} text={f.shelf} options={shelfOptions} allowFree
-                  placeholder={tr('ค้นรหัสชั้น / ชื่อชั้นวาง…')} freeHint={tr("(ยังไม่มีช่องนี้ในผังชั้นวาง — วางผังที่แท็บ 🗺️)")}
-                  emptyText={tr('ไม่พบช่องชั้นวาง — วางผังที่แท็บ 🗺️ ผังคลังก่อน')}
+                  placeholder={tr('ค้นรหัสชั้น / ชื่อชั้นวาง…')} freeHint={tr("(ยังไม่มีช่องนี้ในผังชั้นวาง — วางผังที่แท็บ)")}
+                  emptyText={tr('ไม่พบช่องชั้นวาง — วางผังที่แท็บ ผังคลังก่อน')}
                   onChange={({ text }) => set('shelf', text)} inputStyle={{ background: 'var(--bg)' }} />
               </Field>
               <Field label={tr('ใช้กับ (เครื่อง/จิ๊ก)')} hint={tr('พิมพ์ได้ · หรือเลือกจากทะเบียนเครื่องให้เลขตรงกัน (คั่นด้วย ,)')}>
                 <input value={f.used_with} onChange={e => set('used_with', e.target.value)} placeholder={tr('เช่น RB-104, จิ๊ก APRON')} style={inp} />
                 {/* ตัวช่วยเติมเลขเครื่องจาก <MachineSelect> — เลือกแล้วต่อท้ายลิสต์ (ยังเก็บเป็น text ตาม schema เดิม) · 2026-09-07 */}
-                <MachineSelect value={usedQ} groupByLine placeholder={tr('➕ เพิ่มเครื่อง/จิ๊กจากทะเบียน…')} style={{ marginTop: 6 }}
+                <MachineSelect value={usedQ} groupByLine placeholder={tr('เพิ่มเครื่อง/จิ๊กจากทะเบียน…')} style={{ marginTop: 6 }}
                   inputStyle={{ background: 'var(--bg)', fontSize: 12, padding: '6px 30px 6px 10px' }}
                   onChange={res => { if (res.opt) { set('used_with', appendCsv(f.used_with, res.machine_no)); setUsedQ(''); } else setUsedQ(res.machine_no || ''); }} />
               </Field>
@@ -760,7 +793,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10 }}>
                 {isNew
                   ? <Field label={tr('ยอดยกมา')} hint={tr('บันทึกเป็นรายการ \'รับเข้า\'')}><input type="number" min="0" value={f.stock_qty} onChange={e => set('stock_qty', e.target.value)} style={inp} /></Field>
-                  : <Field label={tr('คงเหลือ')} hint={tr('แก้ผ่านปุ่ม ➕ ➖ ⚖ เท่านั้น')}><input value={fmtNum(part.stock_qty)} disabled style={{ ...inp, opacity: 0.6 }} /></Field>}
+                  : <Field label={tr('คงเหลือ')} hint={tr('แก้ผ่านปุ่ม เท่านั้น')}><input value={fmtNum(part.stock_qty)} disabled style={{ ...inp, opacity: 0.6 }} /></Field>}
                 <Field label={tr('หน่วย')}><input value={f.unit} onChange={e => set('unit', e.target.value)} style={inp} /></Field>
                 <Field label={tr('ขั้นต่ำ (Safety)')}><input type="number" min="0" value={f.min_qty} onChange={e => set('min_qty', e.target.value)} style={inp} /></Field>
                 <Field label={tr('สูงสุด')}><input type="number" min="0" value={f.max_qty} onChange={e => set('max_qty', e.target.value)} style={inp} /></Field>
@@ -846,13 +879,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               </div>
             </div>
           </div>
-
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-            <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-            <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-          </div>
-        </div>
-      </div>
+      </Modal>
       {cropFile && <ImageCropModal file={cropFile} aspect={1} outputSize={480} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
     </>
   );
@@ -889,10 +916,9 @@ function HistoryModal({ part, usageRows, onClose }) {
 
   return (
     /* ประวัติอะไหล่ = popup แสดงผลอย่างเดียว ไม่มีช่องกรอก → ปิดจาก backdrop ได้ตามกฎ (UI-CONVENTIONS §5) */
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(660px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('ประวัติ ·')} {part.name}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('คงเหลือปัจจุบัน')} {fmtNum(part.stock_qty)} {part.unit || ''}</div>
+    <Modal title={<>{tr('ประวัติ ·')} {part.name}</>} sub={<>{tr('คงเหลือปัจจุบัน')} {fmtNum(part.stock_qty)} {part.unit || ''}</>}
+      width={660} closeOnBackdrop onClose={onClose}
+      footer={<button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button>}>
 
         <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent2)', marginBottom: 6 }}>
           {tr("การใช้ย้อนหลัง")} {RANK_RULE.windowMonths} {tr("เดือน (แทนคอลัมน์ PI/PO ในไฟล์เดิม")})
@@ -934,9 +960,7 @@ function HistoryModal({ part, usageRows, onClose }) {
             </tbody>
           </table>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}><button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button></div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1071,9 +1095,15 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
   }[a]);
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(820px, 96vw)', maxHeight: '92vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>📥 {tr(importLabel('spare'))}</div>
+    /* ฟอร์มนำเข้า — ไม่ปิดจาก backdrop (UI §5) · กำลังนำเข้า = ปิดไม่ได้ */
+    <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('spare'))}</>} width={820} busy={busy} onClose={onClose}
+      footer={<>
+        <button onClick={onClose} disabled={busy} style={{ ...btnGhost, opacity: busy ? 0.5 : 1 }}>{tr('ปิด')}</button>
+        <button onClick={apply} disabled={busy || !parsed || !(stat.create + stat.update)}
+          style={{ ...btnPri, opacity: (busy || !parsed || !(stat.create + stat.update)) ? 0.5 : 1 }}>
+          {busy ? tr("กำลังทำงาน…") : `${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
+        </button>
+      </>}>
         <div style={{ marginBottom: 10 }}><ImportInfo k="spare" sample={{ label: tr("ดาวน์โหลดไฟล์ตัวอย่าง"), onClick: template }} /></div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>
           {tr("รองรับ .xlsx / .csv · หัวคอลัมน์ไทยหรืออังกฤษก็ได้")} · <b>{tr('อัพโหลดไฟล์เดิมซ้ำได้เรื่อยๆ')}</b> {tr("ระบบจะอัพเดททับตามคีย์ ไม่สร้างรายการซ้ำ")}
@@ -1171,22 +1201,104 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
             </div>
           </div>
         )}
-
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} disabled={busy} style={{ ...btnGhost, opacity: busy ? 0.5 : 1 }}>{tr('ปิด')}</button>
-          <button onClick={apply} disabled={busy || !parsed || !(stat.create + stat.update)}
-            style={{ ...btnPri, opacity: (busy || !parsed || !(stat.create + stat.update)) ? 0.5 : 1 }}>
-            {busy ? tr("กำลังทำงาน…") : `${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
    จัดการหมวดอะไหล่ (data-driven)
    ══════════════════════════════════════════════════════════════════════════ */
+/* ═══ ⚙️ เกณฑ์จัด Rank A/B/C แยกรายทีม (2026-12-08 · คำสั่ง user) ═════════════════════════
+   user: "spare part แยกตั้ง rank เอง เกณฑ์ไม่เท่ากัน อย่าง jig mtn rank a >45วัน แต่ mtn >60วัน"
+
+   ทะเบียน = คอลัมน์ `mtn_teams.rank_*` (DR) · **ว่าง = ใช้ค่าตั้งต้น WI-JIG-010 ทีละช่อง**
+   🔴 ช่องว่าง ≠ 0 — ล้างช่องคือ "กลับไปใช้ค่าตั้งต้น" ไม่ใช่ "ตั้งเป็น 0"
+      (0 ทำให้ทุกตัวในคลังเป็น Rank A เงียบๆ · CHECK ฝั่ง DB กันค่า ≤ 0 ไว้อีกชั้น)
+   🔴 Rank ไม่ได้เก็บลงแถวอะไหล่ (คำนวณสดทุกครั้ง) ⇒ เปลี่ยนเกณฑ์แล้วทั้งคลังคิดใหม่เอง
+      ไม่ต้อง backfill — แต่ **ต้องเตือนก่อนบันทึก** ว่ากระทบอะไหล่ของทีมนั้นทั้งหมด
+   ═══════════════════════════════════════════════════════════════════════════════════════ */
+const RANK_RULE_FIELDS = [
+  { col: 'rank_usage_high',    label: 'ใช้ > n ชิ้น/เดือน = A',       unit: 'ชิ้น/เดือน' },
+  { col: 'rank_usage_low',     label: 'ใช้ < n ชิ้น/เดือน = แถวล่าง', unit: 'ชิ้น/เดือน' },
+  { col: 'rank_lt_short',      label: 'Leadtime < n วัน = ซ้าย',      unit: 'วัน' },
+  { col: 'rank_lt_long',       label: 'Leadtime > n วัน = A',         unit: 'วัน' },
+  { col: 'rank_window_months', label: 'หน้าต่างเฉลี่ยการใช้',          unit: 'เดือน' },
+];
+
+function RankRuleModal({ teams = [], canEdit, onClose }) {
+  const [rows, setRows] = useState(() => teams.map(t => ({ ...t })));
+  const [saving, setSaving] = useState(false);
+  const set = (key, col, v) => setRows(p => p.map(r => (r.key === key ? { ...r, [col]: v } : r)));
+
+  const save = async (row) => {
+    /* ด่านชั้น 2 — ปุ่มที่ซ่อนไม่ใช่ด่าน (โมดัลเปิดค้างตอนสิทธิ์เปลี่ยนได้) */
+    if (!canEdit) { toast.error(tr('ไม่มีสิทธิ์แก้เกณฑ์ Rank')); return; }
+    const patch = {};
+    for (const f of RANK_RULE_FIELDS) {
+      const raw = row[f.col];
+      if (raw === '' || raw === null || raw === undefined) { patch[f.col] = null; continue; }
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0) { toast.error(`${tr(f.label)}: ${tr('ต้องเป็นจำนวนมากกว่า 0 (เว้นว่าง = ใช้ค่าตั้งต้น)')}`); return; }
+      patch[f.col] = Math.round(n);
+    }
+    setSaving(true);
+    /* 🔴 นับแถวที่เขียนจริง — RLS ปฏิเสธ UPDATE = "สำเร็จ 0 แถว ไม่มี error" (กฎเขียน DB ข้อ 2) */
+    const res = await supabaseDR.from('mtn_teams').update(patch).eq('key', row.key).select('key');
+    const ok = checkWriteRows(res, tr('บันทึกเกณฑ์ Rank'));
+    setSaving(false);
+    if (!ok) return;
+    clearPmTeamsCache();
+    await loadPmTeams();
+    toast.success(`${tr('บันทึกเกณฑ์ Rank ของ')} ${row.dept_name || row.key} ${tr('แล้ว — Rank ของอะไหล่ทีมนี้คิดใหม่ทั้งหมด')}`);
+    onClose();
+  };
+
+  return (
+    /* ฟอร์มกรอกเกณฑ์ — ไม่ปิดจาก backdrop (UI §5 · ของกลาง <Modal> §6.51) · busy = กำลังบันทึกห้ามปิด */
+    <Modal title={tr('เกณฑ์จัด Rank อะไหล่ — แยกรายทีม')} width={620} z={2100} busy={saving} onClose={onClose}
+      footer={<button type="button" onClick={onClose} style={{ ...btnGhost, padding: '0 16px' }}>{tr('ปิด')}</button>}>
+        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.7 }}>
+          {tr('ค่าตั้งต้นมาจาก')} <b>WI-JIG-010</b> ({tr('ใช้')} &gt;{RANK_RULE.usageHigh} / &lt;{RANK_RULE.usageLow} {tr('ชิ้นต่อเดือน')} · LT &gt;{RANK_RULE.ltLong} / &lt;{RANK_RULE.ltShort} {tr('วัน')} · {RANK_RULE.windowMonths} {tr('เดือน')})
+          <br />🔴 <b>{tr('เว้นว่าง = ใช้ค่าตั้งต้น')}</b> {tr('— ไม่ใช่ 0 · Rank คำนวณสดทุกครั้ง เปลี่ยนเกณฑ์แล้วอะไหล่ของทีมนั้นคิดใหม่ทั้งหมดทันที')}
+        </div>
+        {rows.map(t => {
+          const rule = rankRuleFor(t.key, spareRankRules(rows.map(r => ({
+            ...r, ...Object.fromEntries(RANK_RULE_FIELDS.map(f => [f.col, r[f.col] === '' ? null : r[f.col]])),
+          }))));
+          return (
+            <div key={t.key} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, marginBottom: 10, background: 'var(--card-surf)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                <b style={{ fontSize: 13 }}>{t.icon || <><Icon glyph="🔧" size="1em" /></>} {t.dept_name || t.key}</b>
+                {rankRuleIsCustom(rule)
+                  ? <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber)', borderRadius: 'var(--ctl-r)', padding: '1px 7px' }}>{tr('ใช้เกณฑ์ของทีมเอง')}</span>
+                  : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ใช้ค่าตั้งต้น WI ทุกช่อง')}</span>}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {RANK_RULE_FIELDS.map(f => (
+                  <label key={f.col} style={{ fontSize: 11, color: 'var(--muted)', flex: '1 1 110px', minWidth: 110 }}>
+                    {tr(f.label)}
+                    <input type="number" min="1" value={t[f.col] ?? ''} disabled={!canEdit}
+                      onChange={e => set(t.key, f.col, e.target.value)}
+                      placeholder={String(RANK_RULE[RANK_RULE_COLS[f.col]])}
+                      style={{ width: '100%', marginTop: 3, padding: '5px 7px', fontSize: 12.5, fontFamily: 'inherit',
+                        background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border2)', borderRadius: 'var(--ctl-r)' }} />
+                  </label>
+                ))}
+              </div>
+              {canEdit && (
+                <div style={{ marginTop: 9, textAlign: 'right' }}>
+                  <button type="button" disabled={saving} onClick={() => save(t)}
+                    style={{ padding: '5px 14px', borderRadius: 'var(--ctl-r)', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 800, fontFamily: 'inherit', background: 'var(--accent)', color: 'var(--accent-ink)', opacity: saving ? 0.6 : 1 }}>
+                    {saving ? '...' : tr('บันทึกทีมนี้')}</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+    </Modal>
+  );
+}
+
 function CategoryModal({ cats, teams = [], onClose, onSaved }) {
   // ฟอร์มเพิ่มหมวดใหม่ default สีที่ยังไม่ซ้ำกับหมวดที่มี (ผู้ใช้เปลี่ยนทับได้)
   const [n, setN] = useState(() => ({ key: '', label: '', icon: '', color: pickUnusedColor(cats.map(c => c.color)) }));
@@ -1204,10 +1316,10 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
     onSaved();
   };
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(560px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 2 }}>{tr('หมวดอะไหล่')}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>{tr("รหัสหมวดใช้จัดกลุ่มในคลัง — เพิ่ม/แก้ได้เอง ไม่ต้องแก้โค้ด · ตั้งทีมได้ถ้าหมวดนั้นใช้เฉพาะบางทีม (เช่น LP = Locating Pin ของ")} JIG)</div>
+    /* ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI §5) */
+    <Modal title={tr('หมวดอะไหล่')} width={560} onClose={onClose}
+      sub={<>{tr("รหัสหมวดใช้จัดกลุ่มในคลัง — เพิ่ม/แก้ได้เอง ไม่ต้องแก้โค้ด · ตั้งทีมได้ถ้าหมวดนั้นใช้เฉพาะบางทีม (เช่น LP = Locating Pin ของ")} JIG)</>}
+      footer={<button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button>}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
           <input value={n.key} onChange={e => setN(p => ({ ...p, key: e.target.value }))} placeholder={tr('รหัส (EE)')} style={{ ...inp, width: 90 }} />
           <input value={n.icon} onChange={e => setN(p => ({ ...p, icon: e.target.value }))} placeholder={tr('ไอคอน')} style={{ ...inp, width: 70 }} />
@@ -1224,15 +1336,13 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
               <input type="color" defaultValue={c.color || '#94a3b8'} onBlur={e => e.target.value !== c.color && upd(c.key, { color: e.target.value })} style={{ ...inp, width: 46, padding: 3 }} />
               <select value={c.team || ''} onChange={e => upd(c.key, { team: e.target.value || null })}
                 title={tr('ทีมที่ใช้หมวดนี้')} style={{ ...inp, width: 165, flex: '0 0 auto' }}>
-                <option value="">{tr('🌐 ใช้ร่วมทุกทีม')}</option>
-                {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+                <option value="">{tr('ใช้ร่วมทุกทีม')}</option>
+                {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
               </select>
               <DeleteButton onClick={async () => await askConfirm(`${tr("ซ่อนหมวด")} ${c.key}?`) && upd(c.key, { is_active: false })} title={tr('ลบ')} />
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}><button onClick={onClose} style={btnGhost}>{tr('ปิด')}</button></div>
-      </div>
-    </div>
+    </Modal>
   );
 }

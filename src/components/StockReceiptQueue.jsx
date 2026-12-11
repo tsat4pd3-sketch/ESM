@@ -24,6 +24,7 @@ import { mergeById } from '../utils/mergeRows';
 
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
+import Icon from './Icon';
 /* ═══ 📥 คิวรอรับเข้าคลัง — ของที่ปิดใบผลิตแล้ว รอคนนับของจริงแล้วกดรับ (2026-10-02 · คำสั่ง user)
 
    ใครทำอะไร:  ไลน์ผลิตสแกนปิดใบ (ผู้ส่ง) → ใบเข้าคิวนี้อัตโนมัติ → คลังปลายทางนับของจริง (ผู้รับ)
@@ -43,7 +44,7 @@ const COLS = 'id, prod_order_id, prod_no, mat_no, part_name, qty_expected, dest_
   + 'partial_reason, status, qty_received, diff_reason, received_by, received_at, created_at';
 
 const ZONES = (withDone) => [
-  { key: 'stale', statuses: ['stale'], label: '⏰ ค้างเกินกำหนด', color: 'var(--red)', hint: 'ปิดใบผลิตนานแล้วยังไม่มีใครรับ — ตามของก่อน' },
+  { key: 'stale', statuses: ['stale'], label: 'ค้างเกินกำหนด', color: 'var(--red)', hint: 'ปิดใบผลิตนานแล้วยังไม่มีใครรับ — ตามของก่อน' },
   { key: 'pending', statuses: ['pending'], label: 'รอรับเข้า', color: 'var(--amber)', hint: 'นับของจริง → ตรงกดรับ · ไม่ตรงกรอกยอดที่นับได้' },
   ...(withDone ? [{ key: 'received', statuses: ['received'], label: '✅ รับแล้ว (วันนี้)', color: 'var(--green)', hint: '' }] : []),
 ];
@@ -191,7 +192,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
         <SearchInput value={q} onChange={setQ} fields={tr("เลขใบผลิต / MAT / ชื่อพาร์ท / ไลน์")} grow={false} onKeyDown={onSearchKey} />
         <button type="button" onClick={() => { setByGroup(v => !v); setDiffFor(null); setOpenKey(null); }}
           style={storeBtn(byGroup ? 'primary' : 'secondary', { minHeight: 36, padding: '6px 12px', fontSize: 12.5 })}>
-          {byGroup ? tr('🧺 รวมเป็นกอง') : tr('📄 ทีละใบ')}
+          {byGroup ? <><Icon glyph="🧺" size="1em" /> {tr('รวมเป็นกอง')}</> : <><Icon glyph="📄" size="1em" /> {tr('ทีละใบ')}</>}
         </button>
         {!byGroup && (
           <button type="button" onClick={() => setShowDone(v => !v)} style={storeBtn('secondary', { minHeight: 36, padding: '6px 12px', fontSize: 12.5 })}>
@@ -200,7 +201,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
         )}
         <span className="spacer" />
         <InfoMore label={tr('วิธีรับของ')}>
-          {tr('📥 ไลน์สแกนปิดใบผลิตแล้ว ของถูกส่งมาที่คลังปลายทาง —')} <b>{tr('นับของจริงก่อน')}</b> {tr('ตรงกดรับ · ไม่ตรงกรอกยอดที่นับได้พร้อมเหตุผล ·')}
+          {<><Icon glyph="📥" size="1em" /> {tr('ไลน์สแกนปิดใบผลิตแล้ว ของถูกส่งมาที่คลังปลายทาง —')}</>} <b>{tr('นับของจริงก่อน')}</b> {tr('ตรงกดรับ · ไม่ตรงกรอกยอดที่นับได้พร้อมเหตุผล ·')}
           {tr('สต็อกเข้าตามที่กดรับเท่านั้น')}
           {byGroup && <> · {tr('ยุบเป็น')} <b>{groups.length} {tr('กอง')}</b> {tr('(พาร์ท × ต้นทาง × ปลายทาง) — กดรับทั้งกองได้ แต่ระบบยังปิดใบรายตัวให้ครบ')}</>}
         </InfoMore>
@@ -245,7 +246,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
             const nPart = prev ? prev.parts.filter(x => x.alloc > 0 && x.alloc < x.expected).length : 0;
             return (
               <PartCard key={g.key} code={g.mat_no} name={g.part_name} img={imgOf(g.mat_no)} alert={stale}
-                status={stale ? { label: tr('⏰ ค้าง'), color: toneVar('bad') } : { label: tr('📥 รอรับ'), color: toneVar('warn') }}
+                status={stale ? { label: tr('ค้าง'), color: toneVar('bad') } : { label: tr('รอรับ'), color: toneVar('warn') }}
                 metric={{ label: tr("ยอดตามใบผลิตรวม"), value: fmt(g.expected), unit: tr("ชิ้น") }}
                 aside={{ label: tr("เข้าคลัง"), value: g.dest_line_name }}
                 rows={[
@@ -289,7 +290,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
                         </button>
                         <button type="button" style={storeBtn('secondary')}
                           onClick={() => { setDiffFor(g.key); setForm({ qty: String(g.expected), reason: '' }); }}>
-                          ✏️ {tr("ยอดไม่ตรง")}
+                          <Icon glyph="✏️" size="1em" /> {tr("ยอดไม่ตรง")}
                         </button>
                       </div>
                     ))}
@@ -328,7 +329,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
             return (
               <PartCard key={r.id} code={r.mat_no} name={r.part_name} img={imgOf(r.mat_no)} alert={stale}
                 status={pending
-                  ? (stale ? { label: '⏰ ค้าง', color: 'var(--red)' } : { label: 'รอรับ', color: 'var(--amber)' })
+                  ? (stale ? { label: 'ค้าง', color: 'var(--red)' } : { label: 'รอรับ', color: 'var(--amber)' })
                   : { label: '✅ รับแล้ว', color: 'var(--green)' }}
                 metric={{ label: pending ? tr("ยอดตามใบผลิต") : tr("รับเข้าจริง"), value: fmt(pending ? r.qty_expected : r.qty_received), unit: tr("ชิ้น") }}
                 aside={{ label: tr("เข้าคลัง"), value: r.dest_line_name }}
@@ -370,7 +371,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
                     </button>
                     <button type="button" style={storeBtn('secondary')}
                       onClick={() => { setDiffFor(r.id); setForm({ qty: String(r.qty_expected), reason: '' }); }}>
-                      ✏️ {tr("ยอดไม่ตรง")}
+                      <Icon glyph="✏️" size="1em" /> {tr("ยอดไม่ตรง")}
                     </button>
                   </div>
                 )) : null} />

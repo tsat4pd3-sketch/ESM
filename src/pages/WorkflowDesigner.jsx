@@ -38,11 +38,12 @@ import { askConfirm } from '../utils/askConfirm';
 import useProductionLines from '../utils/useProductionLines';
 import useIsMobile from '../utils/useIsMobile';
 import { productionUnits } from '../utils/unitKind';
+import Icon from '../components/Icon';
 
 export const DESIGN_TABS = [
-  { key: 'list', label: '📋 ใบงานทั้งหมด' },
+  { key: 'list', label: 'ใบงานทั้งหมด' },
   { key: 'edit', label: '✎ ออกแบบ' },
-  { key: 'review', label: '🛂 รอเผยแพร่' },
+  { key: 'review', label: 'รอเผยแพร่' },
 ];
 const VSTATUS = { draft: 'ร่าง', pending_publish: 'รอ admin เผยแพร่', published: 'เผยแพร่แล้ว' };
 const DSTATUS = { draft: 'ยังไม่เคยเผยแพร่', active: 'ใช้งาน', retired: 'เลิกใช้' };
@@ -56,7 +57,7 @@ function fire(res) {
 }
 
 const TABS = DESIGN_TABS;
-const DASH_TAB = { key: 'dash', label: '📊 ออกแบบแดชบอร์ด' };
+const DASH_TAB = { key: 'dash', label: 'ออกแบบแดชบอร์ด' };
 
 /** `embedded` = ฝังเป็นแท็บใน /workflows (หน้าแม่วาดหัวเพจ/แถบแท็บ/ปุ่ม "+ ใบงานใหม่") · `onPending(n)` = จำนวนรอเผยแพร่ให้หน้าแม่ติดป้ายแท็บ */
 export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
@@ -137,7 +138,7 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
 
       {tab === 'edit' && isMobile && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
-          <div style={{ fontSize: 32 }}>🖥️</div>
+          <div style={{ fontSize: 32 }}><Icon glyph="🖥️" size="1em" /></div>
           <div style={{ fontSize: 15, fontWeight: 800, marginTop: 8 }}>{tr('ฟีเจอร์นี้ไม่รองรับมือถือ')}</div>
           <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>{tr('กรุณาเปิดใช้งานบนคอมพิวเตอร์')}</div>
         </div>
@@ -349,7 +350,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13 }}>{tr('เริ่มจากแม่แบบ:')}</span>
           <button type="button" style={ghost} onClick={() => up({ name: tr(TEMPLATE_4M.name), fields: TEMPLATE_4M.form.fields, steps: TEMPLATE_4M.flow.steps, onReturn: TEMPLATE_4M.flow.onReturn, startRoles: TEMPLATE_4M.startRoles })}>
-            {tr('🧪 4M Change (ทดลอง)')}
+            {<><Icon glyph="🧪" size="1em" /> {tr('4M Change (ทดลอง)')}</>}
           </button>
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ใบทดลองในตัวสร้าง — ไม่ใช่ใบ 4M จริงที่หน้า /report')}</span>
         </div>
@@ -423,7 +424,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         {errList(errsAt('roles'))}
       </div>}
 
-      <CollapseCard id="wf-designer-advanced" storePrefix="wfd" title={tr("⚙️ ตั้งค่าขั้นสูง (รหัสใบ · เลขที่ใบ · ผูกกับเอกสารในระบบ)")}
+      <CollapseCard id="wf-designer-advanced" storePrefix="wfd" title={tr("ตั้งค่าขั้นสูง (รหัสใบ · เลขที่ใบ · ผูกกับเอกสารในระบบ)")}
         defaultOpen={!!s.binding || sectionHasErr('advanced') || sectionHasErr('binding')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, alignItems: 'end' }}>
           <Field label={tr('รหัสใบงาน (ระบบตั้งให้)')} hint={tr('ใช้ภายในระบบ ไม่ใช่เลข Revision · เปลี่ยนไม่ได้หลังเผยแพร่')}>
@@ -435,7 +436,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         {/* 🔗 25/11 ผูกใบงานกับเอกสารในระบบ ⇒ 1 ใบ = 1 รอบ (ไลน์ × ช่วงวัน × กะ) · ระบบเปิดใบเอง · เซ็นครบ = ล็อกข้อมูลรอบนั้น
             (ย้ายมาอยู่ตั้งค่าขั้นสูง 30/11 · พฤติกรรมเดิมเป๊ะ) */}
         {!record && <>
-        <div style={{ fontWeight: 800, margin: '14px 0 4px', fontSize: 13 }}>🔗 {tr('ผูกกับเอกสารในระบบ (ใบรอบ)')}</div>
+        <div style={{ fontWeight: 800, margin: '14px 0 4px', fontSize: 13 }}><Icon glyph="🔗" size="1em" /> {tr('ผูกกับเอกสารในระบบ (ใบรอบ)')}</div>
         {hint(tr('ไม่ผูก = ใบฟอร์มทั่วไป (คนกดเปิดใบเอง) · ผูก = ระบบเปิดใบให้ทุกรอบตามความถี่ แล้วส่งให้ผู้เซ็นตามขั้นด้านบน'))}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8, alignItems: 'end' }}>
           <Field label={tr('เอกสาร')}>
@@ -456,7 +457,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
             const dk = BOUND_SUBJECTS.find(b => b.subject === s.binding.subject)?.docKey || s.fields.find(f => f.type === 'checkgrid')?.docKey;
             return (
               <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--muted)' }}>
-                📄 {tr('ทะเบียนเอกสาร')}: {dk
+                <Icon glyph="📄" size="1em" /> {tr('ทะเบียนเอกสาร')}: {dk
                   ? <><a href="/doc-forms">{dk}</a> · {tr('เลขฟอร์ม/Rev/โลโก้ แก้ที่ /doc-forms · ช่องเซ็นบนใบพิมพ์ = ขั้นในสายอนุมัติด้านบน')}</>
                   : tr('เอกสารนี้ยังไม่มีใบพิมพ์ในทะเบียน')}
               </div>
@@ -464,7 +465,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
           })()}
           {s.binding && s.steps.length > 0 && (
             <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 6 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>✍️ {tr('ชื่อช่องเซ็นบนใบพิมพ์ (ว่าง = ใช้ชื่อขั้น)')}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}><Icon glyph="✍️" size="1em" /> {tr('ชื่อช่องเซ็นบนใบพิมพ์ (ว่าง = ใช้ชื่อขั้น)')}</div>
               {s.steps.map((st, i) => (
                 <Field key={i} label={`${tr('ขั้นที่')} ${i + 1} · ${st.label || '—'}`}>
                   <input value={st.sig_label || ''} disabled={readOnly} placeholder={tr('เช่น ตรวจสอบโดย')} onChange={e => setStep(i, { sig_label: e.target.value || undefined })} style={inp} /></Field>
@@ -525,7 +526,7 @@ function RecordRolloutCard({ canPublish, sampleSec, onSample }) {
   };
   return (
     <div style={card}>
-      <div style={{ fontWeight: 800, marginBottom: 4 }}>🔗 {tr('ใบงานระบบ: สายอนุมัติใบ 4M')}</div>
+      <div style={{ fontWeight: 800, marginBottom: 4 }}><Icon glyph="🔗" size="1em" /> {tr('ใบงานระบบ: สายอนุมัติใบ 4M')}</div>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
         {tr('ตัวใบ 4M ยังอยู่ที่ /report แท็บ 4M เหมือนเดิม — หน้านี้ตั้งแค่ "ใครอนุมัติ" · ระบบเปิดใบงานเองเมื่อใบ 4M เข้าคิวรออนุมัติ · เปิดใช้ทีละส่วนงาน')}
       </div>
@@ -579,7 +580,7 @@ function StepPreview({ step, section }) {
   const names = (res.names || []).join(', ');
   return (
     <div style={{ fontSize: 12.5, color: 'var(--green)', marginTop: 6 }}>
-      👥 {tr('ส่งถึง')} {res.count} {tr('คน')}{names ? `: ${names}${res.count > (res.names || []).length ? ' …' : ''}` : ''}
+      <Icon glyph="👥" size="1em" /> {tr('ส่งถึง')} {res.count} {tr('คน')}{names ? `: ${names}${res.count > (res.names || []).length ? ' …' : ''}` : ''}
       {res.note && <span style={{ color: 'var(--muted)' }}> · {res.note}</span>}
     </div>
   );

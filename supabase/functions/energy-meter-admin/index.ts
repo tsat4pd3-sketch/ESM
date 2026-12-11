@@ -19,7 +19,8 @@
             ตู้ต้องมีมิเตอร์อยู่บนบอร์ด · ว่าง = ล้างเป้า (การ์ดเขียน "ยังไม่ได้ตั้งเป้า") */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co';
+// INET ตั้ง MAIN_URL (gateway ของ Main ในคลัสเตอร์) · Supabase เดิมไม่มีตัวแปรนี้ = ค่าเดิมเป๊ะ
+const MAIN_URL = Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co';
 const COLS = 'scope_kind, scope_name, display_name, panel, parent_name, subtitle, limit_kw, limit_a, gauge_max_kw, idle_kw, sort_order, is_active, updated_at, updated_by';
 const CORS = {
   'access-control-allow-origin': '*',
@@ -52,6 +53,17 @@ Deno.serve(async (req) => {
   });
   if (!(p.ok && (await p.json()) === true)) return json({ error: 'ไม่มีสิทธิ์ตั้งค่าพลังงาน (energy:record)' }, 403);
   const who = String(user?.email || user?.id || '').slice(0, 120) || null;
+
+  /* 🏭 ระบบกรุ๊ปบน INET (GRP_MODE=1 เฉพาะ esm-functions บน INET · Supabase ไม่ตั้ง = ข้ามบล็อกนี้) — ช่วงนำร่อง
+     ทะเบียนมิเตอร์พลังงานยังไม่แยกโรงงาน ⇒ ตั้งค่าได้เฉพาะคนของโรงงานเดิม (`GRP_LEGACY_PLANT`) · ไม่รู้ = ปิด (fail-closed)
+     📄 docs/modules/group-platform.md §ขั้น B++ */
+  if (Deno.env.get('GRP_MODE') === '1') {
+    const legacy = Deno.env.get('GRP_LEGACY_PLANT') || '';
+    const pr = await fetch(`${MAIN_URL}/rest/v1/profiles?select=plant_node_id&id=eq.${encodeURIComponent(String(user?.id || ''))}`,
+      { headers: { apikey, authorization: `Bearer ${token}` } });
+    const mine = pr.ok ? ((await pr.json().catch(() => []))?.[0]?.plant_node_id ?? '') : '';
+    if (!legacy || !mine || mine !== legacy) return json({ error: 'ช่วงนำร่องระบบกรุ๊ป: ตั้งค่านี้ได้เฉพาะโรงงานเดิม' }, 403);
+  }
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }

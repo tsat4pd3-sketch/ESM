@@ -120,10 +120,10 @@ const DEPT_CSS = `
      กันทับหัวข้อ (desktop ไม่เปลี่ยน: media ไม่ match) */
   @media (max-width: 768px) {
     .hub-topbar { position: static !important; align-self: flex-end; margin-bottom: 4px; }
-    /* 📱 มือถือ/handheld (15/10 · docs/MOBILE-UX-STANDARD.md §2 ข้อ 1 "งานของฉันมาก่อน ตกแต่งทีหลัง")
+    /* มือถือ/handheld (15/10 · docs/MOBILE-UX-STANDARD.md §2 ข้อ 1 "งานของฉันมาก่อน ตกแต่งทีหลัง")
        เดิมจอแรกของ 360×640 = แบนเนอร์ INDUSTRY 5.0 + ชื่อระบบตัวใหญ่ + นาฬิกา + วันที่ + ตัวเลข 4 ช่อง
        ⇒ ปุ่มเข้าเมนูเริ่มที่จอ 2 · มือถือมีนาฬิกา/วันที่อยู่แล้ว · ชื่อระบบไม่ใช่สิ่งที่คนมาทำ
-       ลำดับมือถือ: ค้นหาเมนู + กะ → ⭐ ใช้บ่อย (ปุ่มใหญ่ 2 คอลัมน์) → ตัวเลขสด → หมวดเมนู · จอคอมไม่แตะ */
+       ลำดับมือถือ: ค้นหาเมนู + กะ → ใช้บ่อย (ปุ่มใหญ่ 2 คอลัมน์) → ตัวเลขสด → หมวดเมนู · จอคอมไม่แตะ */
     .hub-banner, .hub-title, .hub-sub, .hub-clock, .hub-date, .hub-foot { display: none !important; }
     .hub-head { order: 1; margin-bottom: 14px !important; gap: 8px !important; }
     .hub-head .hub-search { margin-top: 0 !important; min-height: 46px; font-size: 15px; }
@@ -203,7 +203,7 @@ function HubClock() {
         ⏱ {clock}
       </span>
       <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, color: isDayShift ? 'var(--amber)' : 'var(--blue)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 12px' }}>
-        {tr(isDayShift ? '☀️ กะเช้า 08:00–20:00' : '🌙 กะดึก 20:00–08:00')}
+        {tr(isDayShift ? 'กะเช้า 08:00–20:00' : 'กะดึก 20:00–08:00')}
       </span>
       <span className="hub-date" style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 600, color: 'var(--text2)', background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 12px' }}>
         {thaiDate}
@@ -530,7 +530,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
           color: 'var(--text)', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, letterSpacing: '0.04em',
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
         }}>
-          <span aria-hidden="true">🌐</span>{langToggleLabel(lang)}
+          <span aria-hidden="true"><Icon glyph="🌐" size="1em" /></span>{langToggleLabel(lang)}
         </button>
         {onToggleTheme && (
           <button onClick={onToggleTheme} title={tr('สลับธีม')} style={{
@@ -539,7 +539,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
             color: 'var(--text)', cursor: 'pointer', fontSize: 16,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            {theme === 'dark' ? '☀️' : '🌙'}
+            {theme === 'dark' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}
           </button>
         )}
       </div>
@@ -562,7 +562,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
         {onOpenSearch && (
           <button type="button" className="hub-search" onClick={onOpenSearch}
             style={{ maxWidth: 460, marginTop: 14 }}>
-            <span style={{ fontSize: 15 }}>🔎</span>
+            <span style={{ fontSize: 15 }}><Icon glyph="🔎" size="1em" /></span>
             <span style={{ flex: 1 }}>{tr('ค้นหาเมนู… (เช่น ซ่อม, oee, สต๊อก)')}</span>
             <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>
               Ctrl K
@@ -590,7 +590,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
           }} title={wholeFactory
               ? (MAINTENANCE_ROLES.includes(userRole) ? tr("หน่วยงานช่างดูแลเครื่องจักรทุกไลน์ จึงเห็นทั้งโรงงาน") : tr("บัญชีนี้ไม่ได้จำกัดส่วนงาน"))
               : `${tr("นับเฉพาะไลน์")}: ${(scopeNames || []).join(', ')}`}>
-            {wholeFactory ? tr('🏭 ทั้งโรงงาน') : `👥 ${tr("ส่วนงานของฉัน")} (${(scopeNames || []).length} ${tr("ไลน์")})`}
+            {wholeFactory ? <><Icon glyph="🏭" size="1em" /> {tr('ทั้งโรงงาน')}</> : `${tr("ส่วนงานของฉัน")} (${(scopeNames || []).length} ${tr("ไลน์")})`}
           </span>
           <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('อัปเดตทุก 60 วินาที')}</span>
@@ -629,7 +629,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
         <div className="hub-fav" style={{ width: '100%', maxWidth: 'min(97vw, 2400px)', marginBottom: 'clamp(18px, 2.4vw, 26px)', animation: 'hub-fade-up 0.6s ease 0.1s both' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text2)' }}>
-              ⭐ {tr('ใช้บ่อย')}
+              <Icon glyph="⭐" size="1em" /> {tr('ใช้บ่อย')}
             </span>
             <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
             <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('เครื่องนี้')}</span>

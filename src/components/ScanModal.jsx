@@ -20,6 +20,7 @@ import { parseQrPayload } from '../utils/qrCode';
 import useIsMobile from '../utils/useIsMobile';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const hasNativeDetector = () => typeof window !== 'undefined' && 'BarcodeDetector' in window;
 
 export default function ScanModal({
@@ -153,10 +154,18 @@ export default function ScanModal({
   }, [stopCam]);
 
   // Esc = ปิด (ไม่ใช่การคลิกพื้นหลัง — ยังกันข้อมูลหายตามกฎ §5)
+  /* 10/12: ฟังที่ document แบบ capture + preventDefault — ScanModal มักเปิดซ้อนบน <Modal> (ฟอร์ม downtime/ของเสีย)
+     ซึ่งฟัง Esc ที่ document ขาออก ⇒ ถ้าเราฟังทีหลัง (window ขาออก เดิม) Esc ครั้งเดียวปิด**ฟอร์มข้างใต้**ไปด้วย
+     ข้อมูลที่กรอกหาย · ลำดับ: ConfirmHost (window capture) → ตัวนี้ → <Modal> (document bubble)
+     · กล่องยืนยันเปิดค้างอยู่ (defaultPrevented) = ปล่อยให้กล่องยืนยันตอบอย่างเดียว ไม่ปิดตัวสแกน */
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose?.();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
   const submitTyped = () => {
@@ -225,7 +234,7 @@ export default function ScanModal({
             {isMobile && !kbd && (
               <button type="button" className="tbtn" onClick={() => { inputRef.current?.blur(); setKbd(true); setTimeout(() => inputRef.current?.focus(), 30); }}
                 style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', flexShrink: 0 }}>
-                {tr('⌨️ พิมพ์เอง')}
+                {<><Icon glyph="⌨️" size="1em" /> {tr('พิมพ์เอง')}</>}
               </button>
             )}
             <button onClick={submitTyped} className="tbtn"

@@ -10,8 +10,11 @@ import { matText } from '../utils/matLabel';
 import { supabaseDR } from '../supabaseClient';
 import PartThumb from './PartThumb';
 import { tr } from '../utils/i18n';
+import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 หน้ามี 🔍 ขวาบน ⇒ ช่องค้นหาในหน้าซ่อน
 import { loadPartImages, partImageOf } from '../utils/partImages';   // 🖼️ รูปชิ้นงาน (12/10 · user "รูปยังไม่ขึ้น")
-import { periodHead, isTodayPeriod, startIndexForToday, periodTone } from '../utils/periodHead';   // 🗓️ หัวคอลัมน์ชุดเดียวทุกตาราง (08/10)
+import { periodHead, isTodayPeriod, startIndexForToday, periodTone } from '../utils/periodHead';
+import Icon from './Icon';   // 🗓️ หัวคอลัมน์ชุดเดียวทุกตาราง (08/10)
 
 /* ══ 📉 MonitorBoardGrid — ตารางบอร์ด Monitoring (พาร์ท × ช่วงเวลา × แถว) ════════════════
    ใช้ร่วมทุกแท็บ (ไลน์ปั๊ม · FG รายแร็ค · Argen · วัตถุดิบ · งานส่งชุบ) — ชุดแถวมาจาก
@@ -56,6 +59,7 @@ export default function MonitorBoardGrid({
   const rows = useMemo(() => rowDefs(board), [board]);
   const [winStart, setWinStart] = useState(0);
   const [q, setQ] = useState('');
+  const toolSearch = useToolBarHosted();
   const [onlyProblem, setOnlyProblem] = useState(false);
   const [edit, setEdit] = useState(null);          // { partId, rowKey, periodKey, value }
   const inputRef = useRef(null);
@@ -204,14 +208,8 @@ export default function MonitorBoardGrid({
       ) : null}
 
       {/* ── แถบกรอง ─────────────────────────────────────────────────────────────── */}
-      <div className="filter-bar" style={{ fontSize: FS + 0.5 }}>
-        <div className="search-input grow">
-          <span className="search-ico" aria-hidden="true">🔍</span>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} aria-label={tr('ค้นหาพาร์ทในบอร์ด')}
-            style={{ paddingLeft: 30 }} />
-          {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
-        </div>
+      <div className="filter-bar" style={{ fontSize: FS + 0.5, ...(toolSearch && !balKey && !canPage ? { display: 'none' } : null) }}>   {/* 🧰 09/12 ค้นหาไป 🔍 ขวาบน + ไม่มีตัวกรองอื่น = ไม่วาดแถบเปล่า */}
+        <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} ariaLabel={tr('ค้นหาพาร์ทในบอร์ด')} toToolBar={toolSearch} />
         {balKey ? (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={onlyProblem} onChange={(e) => setOnlyProblem(e.target.checked)} />
@@ -246,7 +244,7 @@ export default function MonitorBoardGrid({
         background: 'var(--bg2)',
       }}>
         {editable ? (
-          <>✏️ <b>{tr('แก้ตัวเลขได้เลย — คลิกที่ช่องแล้วพิมพ์ทับ')}</b>
+          <><Icon glyph="✏️" size="1em" /> <b>{tr('แก้ตัวเลขได้เลย — คลิกที่ช่องแล้วพิมพ์ทับ')}</b>
             <span style={{ color: 'var(--muted)' }}>
               {' · '}<b>Enter</b> {tr('ลงช่องล่าง')}{' · '}<b>Tab</b> {tr('ไปช่องขวา')}{' · '}<b>Esc</b> {tr("ยกเลิก")}
               {' · '}{tr('แถวที่ติดป้าย')} <b>{tr('ƒ สูตร')}</b> ({tr("พื้นเทา ตัวเอียง) ระบบคำนวณให้ พิมพ์ทับไม่ได้")}
@@ -254,7 +252,7 @@ export default function MonitorBoardGrid({
             </span>
           </>
         ) : (
-          <>👁️ <b>{tr('อ่านอย่างเดียว')}</b>
+          <><Icon glyph="👁️" size="1em" /> <b>{tr('อ่านอย่างเดียว')}</b>
             <span style={{ color: 'var(--muted)' }}> {tr('— บัญชีนี้ยังไม่มีสิทธิ์')} <code>monitoring:manage</code> {tr('จึงแก้ตัวเลขในบอร์ดไม่ได้ (ขอสิทธิ์ที่หน้า /permissions)')}</span>
           </>
         )}
@@ -351,7 +349,7 @@ export default function MonitorBoardGrid({
                     color: isCalc ? 'var(--muted)' : 'var(--text)',
                   }}>
                     {tr(row.label)}
-                    {row.kind === 'system' ? <span title={tr('ระบบดึงให้เอง — กรอกทับได้')} style={{ color: 'var(--muted)' }}> ⚙</span> : null}
+                    {row.kind === 'system' ? <span title={tr('ระบบดึงให้เอง — กรอกทับได้')} style={{ color: 'var(--muted)' }}> <Icon glyph="⚙" size="1em" /></span> : null}
                     {isCalc ? (
                       <span title={tr('ระบบคำนวณจากแถวอื่น — พิมพ์ทับไม่ได้')}
                         style={{
@@ -384,8 +382,8 @@ export default function MonitorBoardGrid({
                         }}
                         title={lvSt ? `${lvSt === 'low' ? tr('ต่ำกว่า MIN') : lvSt === 'high' ? tr('เกิน MAX') : tr('อยู่ในช่วง MIN–MAX')} (MIN ${fmtN(levelOf(part)?.min)} · MAX ${fmtN(levelOf(part)?.max)})`
                           : br ? `${tr("ต่ำกว่า")} MIN ${fmtN(br.short)} ${tr("ชิ้น")} (MIN ${fmtN(br.min)})` : (c?.src === 'system' ? tr("ระบบดึงจากใบผลิต/สต๊อก — กดเพื่อกรอกทับ")
-                          : c?.src === 'locked' ? `🔒 ${tr("ระบบเป็นเจ้าของ (คลังกดรับแล้ว) — แก้บนบอร์ดไม่ได้")}${onLockedCell ? tr(' · กดเพื่อขอปรับยอดคลัง') : ''}`
-                          : c?.src === 'ledger' ? tr("🔗 ยอดคงเหลือจริงในคลัง (ledger) ณ ตอนนี้ — ไม่ใช่สูตร · ยอดไม่ตรงของจริงให้ตรวจนับที่ /line-stock?tab=count") : undefined)}
+                          : c?.src === 'locked' ? `${tr("ระบบเป็นเจ้าของ (คลังกดรับแล้ว) — แก้บนบอร์ดไม่ได้")}${onLockedCell ? tr(' · กดเพื่อขอปรับยอดคลัง') : ''}`
+                          : c?.src === 'ledger' ? tr("ยอดคงเหลือจริงในคลัง (ledger) ณ ตอนนี้ — ไม่ใช่สูตร · ยอดไม่ตรงของจริงให้ตรวจนับที่ /line-stock?tab=count") : undefined)}
                         style={{
                           ...tdBase, textAlign: 'right', cursor: (c?.editable && editable) ? 'cell' : (c?.src === 'locked' && onLockedCell ? 'pointer' : 'default'),
                           minWidth: COL_W, padding: editing ? 0 : tdBase.padding,
@@ -452,7 +450,7 @@ export default function MonitorBoardGrid({
         {showSl ? <><b>Total SL</b> {tr('ของบอร์ดนี้นับจากแถว')} <b>{rows.find((r) => r.key === (board.sl_row || 'out'))?.label || board.sl_row}</b>
         {board.sl_includes_seed ? tr(" + ยอดยกมา") : ''} {tr('(ข้ามคอลัมน์ยอดยกมาในการรวม)')}</> : null}
         {' · '}<b>{tr('ƒ สูตร')}</b> = {tr("แถวที่ระบบคำนวณจากคอลัมน์ก่อนหน้า (พื้นเทา · ตัวเอียง) พิมพ์ทับไม่ได้")}
-        {' · '}<b>⚙</b> = {tr("ระบบดึงจากใบผลิต/สต๊อกให้ กรอกทับได้ (ค่าที่คนกรอกชนะเสมอ")})
+        {' · '}<b><Icon glyph="⚙" size="1em" /></b> = {tr("ระบบดึงจากใบผลิต/สต๊อกให้ กรอกทับได้ (ค่าที่คนกรอกชนะเสมอ")})
         {' · '}<b>–</b> = {tr("ข้อมูลไม่พอให้คิด (ไม่ใช่")} 0)
         {!editable ? <> · <b>{tr('อ่านอย่างเดียว')}</b> {tr('(ไม่มีสิทธิ์แก้บอร์ดนี้)')}</> : null}
       </div>

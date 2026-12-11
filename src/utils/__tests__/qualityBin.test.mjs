@@ -95,7 +95,7 @@ const DEF = (o = {}) => ({
 
 /* 🔧 25/11 (คำสั่ง user) — เดิม "ซ่อมไม่นับ" เพราะคิดว่า `qty_repair` = ซ่อมเสร็จแล้ว
    แต่หน้างานใช้แปลว่า **ส่งซ่อม/รอซ่อม** ⇒ ของก้อนนั้นไม่เคยเข้าถัง ไม่มีใครตัดสินผลซ่อม
-   ⇒ ผลซ่อมไม่เคยไหลกลับไปแก้ %Q ของกะที่ทำมันออกมา (📄 docs/modules/oee.md §งานซ่อม) */
+   ⇒ ผลซ่อมไม่เคยไหลกลับไปแก้ %Q ของกะที่ทำมันออกมา (docs/modules/oee.md §งานซ่อม) */
 test('🟡 ของที่ต้องพิจารณา = NG + สงสัย + ซ่อม (ซ่อม = รอผล ไม่ใช่ซ่อมเสร็จ)', () => {
   assert.equal(binPiecesOf(DEF()), 12);
   assert.equal(binPiecesOf({ qty_ng: 4 }), 4);
@@ -119,9 +119,9 @@ test('🟡 แปลงบันทึกงานเสีย → แถวถ�
   assert.equal(y.qa_decision, undefined);
 });
 
-test('🧪 งานทดลองต้องติดป้ายในสาเหตุ (ของจริงยังต้องกำจัด แต่ QA ต้องรู้ที่มา)', () => {
+test('งานทดลองต้องติดป้ายในสาเหตุ (ของจริงยังต้องกำจัด แต่ QA ต้องรู้ที่มา)', () => {
   const y = yellowRowFromDefect(DEF({ is_trial: true }), SESS, {});
-  assert.ok(y.cause.includes('🧪 งานทดลอง'));
+  assert.ok(y.cause.includes('งานทดลอง'));
 });
 
 test('🔴 ไม่มีของให้พิจารณา (0 ชิ้น) หรือไม่มี id = ไม่ตั้งแท็ก (คืน null)', () => {
@@ -176,7 +176,7 @@ test('🔴 บั๊ก A — ตัดสินแล้วแต่ยัง�
   assert.equal(yellowStuckReason(rows[4]), null);
 });
 
-test('🔢 ncStep — ขั้นแบบใบ MO คำนวณจากข้อเท็จจริงในแถว', () => {
+test('ncStep — ขั้นแบบใบ MO คำนวณจากข้อเท็จจริงในแถว', () => {
   const Y = (o) => ({ bin: 'yellow', is_active: true, ...o });
   assert.deepEqual([ncStep(Y({})).step, ncStep(Y({})).owner], [2, 'qa']);
   assert.deepEqual([ncStep(Y({ qa_decision: 'repair' })).step, ncStep(Y({ qa_decision: 'repair' })).owner], [3, 'prod']);

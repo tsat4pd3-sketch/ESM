@@ -14,6 +14,7 @@ import { OPEN_MO_STATUSES, QA_RELATED } from '../utils/mtnStepPerm';
 import { PR_OPEN_STATUSES } from '../utils/mtnPurchase';
 import { daysWithoutLti } from '../utils/obeya';
 import { SIGNALS } from '../utils/tpmPillars';
+import { loadAmByMachine } from './tpmTeamLoad';
 
 const errMsg = (e) => (e ? (e.message || String(e)) : null);
 
@@ -49,7 +50,7 @@ export async function loadTpmSignals({ now = new Date() } = {}) {
     crit_assessed:    countOf(supabaseDR, 'machine_criticality', q => q.not('assessed_at', 'is', null)),
     mo_whywhy_90d:    countOf(supabaseDR, 'mtn_orders', q => q.not('why_why', 'is', null).gte('report_at', d90)),
     mo_90d:           countOf(supabaseDR, 'mtn_orders', q => q.gte('report_at', d90)),
-    mo_failure_90d:   countOf(supabaseDR, 'mtn_orders', q => q.not('failure_mode', 'is', null).gte('report_at', d90)),
+    mo_failure_90d:   countOf(supabaseDR, 'mtn_orders', q => q.not('failure_mode', 'is', null).neq('failure_mode', 'unknown').gte('report_at', d90)),   // ระบุไม่ได้ ไม่นับ (utils/failureModes.js)
     mo_quality_90d:   countOf(supabaseDR, 'mtn_orders', q => q.eq('quality_related', QA_RELATED).gte('report_at', d90)),
     pm_condition:     countOf(supabaseDR, 'pm_plans', q => q.eq('is_active', true).neq('plan_type', 'time')),
     sensor_machines:  countOf(supabaseDR, 'machine_tag_map', q => q.not('machine_id', 'is', null)),
@@ -111,6 +112,16 @@ export async function loadTpmSignals({ now = new Date() } = {}) {
     for (const r of amR.data || []) (amRowsByMachine[r.machine_id || `no:${r.machine_no}`] ||= []).push(r);
   }
 
+  /* ── AM รายวันต่อเครื่อง 30 วัน (inspections → jigs.machine_id) — คนละเรื่องกับ "ขั้น AM" ข้างบน ·
+        10/12 user ทัก "มีการตรวจ AM ทุกวัน ทำไมขึ้นไม่ตรวจ" ⇒ ตารางขั้น AM ต้องโชว์คู่กันให้เห็นว่าตรวจรายวันอยู่ ── */
+  let dailyAmByMachine = null, dailyAmError = null;
+  {
+    /* เฉพาะใบตรวจของทีม AM — inspections มี PM ของช่างปนอยู่ (10/12 วัด: 55 จาก 2,819 ครั้ง) · ของกลาง lib/tpmTeamLoad.js */
+    const r = await loadAmByMachine(d30);
+    if (r.error) { dailyAmError = r.error; errors.push(`AM รายวันต่อเครื่อง: ${r.error}`); }
+    else dailyAmByMachine = Object.fromEntries(r.byMachine);
+  }
+
   /* ── AM กะนี้ (ของกลางเดียวกับบอร์ดหน้างาน) — ไลน์ที่เปิดกะอยู่เท่านั้น ── */
   let am = null;
   try {
@@ -138,7 +149,7 @@ export async function loadTpmSignals({ now = new Date() } = {}) {
 
   const n = (k) => signals[k]?.n ?? null;
   return {
-    signals, amRowsByMachine, amTableMissing, today,
+    signals, amRowsByMachine, amTableMissing, dailyAmByMachine, dailyAmError, today,
     head: { am, pm, lti, ftagOpen: n('ftag_open'), moOpen: n('mo_open'), prOpen: n('pr_open') },
     errors,
   };

@@ -16,6 +16,7 @@ import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
+import Modal from '../components/Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
 import LineScopeSelect from '../components/LineScopeSelect';
@@ -39,6 +40,7 @@ import { kindLabel, kindOf } from '../utils/equipmentKinds';
 import { ALL } from '../utils/filterLabels';
 import { TpmOverview, TpmPillar, useTpmSignals } from './tpm/TpmPillars';
 import TpmAmSteps from './tpm/TpmAmSteps';
+import { useTpmTeamData, TpmTeamBoard, TpmCondBoard, TpmMlBoard } from './tpm/TpmTeams';
 import { askConfirm } from '../utils/askConfirm';
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
@@ -48,10 +50,16 @@ import {
   FTAG_COLORS, FTAG_STATE_META, FTAG_OPEN_STATES, ftagState, ftagActions, ftagAgeDays, noteOk, FTAG_NOTE_MIN,
 } from '../utils/tpm';
 
-/* แท็บ: ภาพรวม/เจาะลึก = ความพร้อมของระบบ 8 เสา (09/12) · ftag/crit/setup = เฟส 1 (27/11) · am = ขั้น AM รายเครื่อง (09/12) */
+/* แท็บ: ภาพรวม/เจาะลึก = ความพร้อมของระบบ 8 เสา (09/12) · mc/die/jig/cond/ml = แยกตามทีม (10/12 · pages/tpm/TpmTeams.jsx)
+   · ftag/crit/setup = เฟส 1 (27/11) · am = ขั้น AM รายเครื่อง (09/12) */
 const TABS = [
   { key: 'overview', label: 'ภาพรวม 8 เสาหลัก' },
   { key: 'pillar', label: 'เจาะลึกรายเสา' },
+  { key: 'mc', label: 'เครื่องจักร · MTN' },
+  { key: 'die', label: 'แม่พิมพ์ · Die MTN' },
+  { key: 'jig', label: 'JIG · JIG MTN' },
+  { key: 'cond', label: 'สภาพเครื่อง · ฝ่ายผลิต' },
+  { key: 'ml', label: 'ความพร้อม ML' },
   { key: 'ftag', label: 'F-Tag' },
   { key: 'crit', label: 'เกรดเครื่อง A/B/C' },
   { key: 'am', label: 'ขั้น AM รายเครื่อง' },
@@ -59,7 +67,8 @@ const TABS = [
 ];
 const TAB_KEYS = TABS.map(t => t.key);
 const PILLAR_KEYS = PILLARS.map(p => p.key);
-const FILTER_TABS = ['ftag', 'crit', 'am'];   // แท็บที่มีตัวกรองไลน์/ค้นหา
+const FILTER_TABS = ['ftag', 'crit', 'am', 'mc', 'die', 'jig', 'cond'];
+const TEAM_TABS = ['mc', 'die', 'jig', 'cond', 'ml'];   // แท็บที่มีตัวกรองไลน์/ค้นหา
 
 const FTAG_COLS = 'id, tag_no, color, machine_id, machine_no, line_name, type_key, detail, found_at, work_date, found_by_name, status, mo_id, closed_at, closed_by_name, close_note, cancel_reason';
 const MO_COLS = 'id, mo_no, status, current_step, approve_at, cost_mgr_at';
@@ -96,6 +105,7 @@ export default function Tpm() {
   const tpm = useTpmSignals(tab === 'overview' || tab === 'pillar' || tab === 'am');
   const { machines, failed: machinesFailed } = useMachines();
   const lines = useProductionLines();
+  const teamData = useTpmTeamData(TEAM_TABS.includes(tab), tab === 'ml', lines);
 
   /* ── ข้อมูล ───────────────────────────────────────────────────────── */
   const [tags, setTags] = useState(null);          // null = กำลังโหลด
@@ -186,6 +196,9 @@ export default function Tpm() {
       {machinesFailed && <NoticeBar tone="bad">{tr('อ่านทะเบียนเครื่องไม่สำเร็จ — เลือกเครื่อง/แสดงเกรดไม่ได้ ลองรีเฟรช')}</NoticeBar>}
       {tab === 'overview' && <TpmOverview data={tpm} onPillar={openPillar} />}
       {tab === 'pillar' && <TpmPillar data={tpm} pillarKey={pillarKey} onPillar={setPillarKey} />}
+      {(tab === 'mc' || tab === 'die' || tab === 'jig') && <TpmTeamBoard tabKey={tab} data={teamData} inScope={inScope} match={match} />}
+      {tab === 'cond' && <TpmCondBoard data={teamData} inScope={inScope} match={match} scoped={!!scope.names?.length} />}
+      {tab === 'ml' && <TpmMlBoard data={teamData} />}
       {tab === 'am' && (
         <TpmAmSteps data={tpm} machines={machines} machinesFailed={machinesFailed} lines={lines} inScope={inScope} match={match}
           canAudit={canAmAudit} lineGate={lineGate} fullName={fullName} />
@@ -513,9 +526,13 @@ function CritSetup({ factors, settings, canEdit, onSaved }) {
 function NewTagModal({ form, setForm, types, machines, lines, saving, onClose, onSave }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   return (
-    <div className="overlay">{/* ไม่ปิดจาก backdrop — ฟอร์ม (UI §5) */}
-      <div className="modal" style={{ width: 'min(560px, 96vw)', display: 'grid', gap: 12 }} onClick={e => e.stopPropagation()}>
-        <h3 style={{ margin: 0 }}>🏷️ {tr('ติดแท็กความผิดปกติ')}</h3>
+    /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 */
+    <Modal title={<>🏷️ {tr('ติดแท็กความผิดปกติ')}</>} width={640} busy={saving} onClose={onClose}
+      footer={<>
+        <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
+        <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('ติดแท็ก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 12 }}>
         <div>
           <span style={lbl}>{tr('สีแท็ก')}</span>
           <Segmented label={tr('สีแท็ก')} value={form.color} onChange={v => set('color', v)}
@@ -533,12 +550,8 @@ function NewTagModal({ form, setForm, types, machines, lines, saving, onClose, o
         <label><span style={lbl}>{tr('สิ่งที่พบ')} *</span>
           <textarea value={form.detail} onChange={e => set('detail', e.target.value)} style={{ ...inp, minHeight: 80 }}
             placeholder={tr('เช่น น้ำมันรั่วที่ข้อต่อสายไฮดรอลิกด้านซ้าย')} /></label>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('ติดแท็ก')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -546,9 +559,13 @@ function TagActionModal({ act, setAct, saving, canReportMo, typeLabel, onClose, 
   const { kind, tag } = act;
   const title = { close: tr('ปิดแท็ก'), cancel: tr('ยกเลิกแท็ก'), mo: tr('เปิดใบซ่อม MO จากแท็ก'), recolor: tr('เปลี่ยนสีแท็ก') }[kind];
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(520px, 96vw)', display: 'grid', gap: 12 }} onClick={e => e.stopPropagation()}>
-        <h3 style={{ margin: 0 }}>{title} — {tag.tag_no}</h3>
+    /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 */
+    <Modal title={<>{title} — {tag.tag_no}</>} width={520} busy={saving} onClose={onClose}
+      footer={<>
+        <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ปิดหน้าต่าง')}</button>
+        <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving || (kind === 'mo' && !canReportMo)}>{saving ? tr('กำลังบันทึก…') : tr('ยืนยัน')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{tag.machine_no} · {tag.line_name || '—'} · {tr(typeLabel(tag.type_key))}<br />{tag.detail}</div>
         {(kind === 'close' || kind === 'cancel') && (
           <label><span style={lbl}>{kind === 'close' ? tr('แก้ไขอย่างไร') : tr('เหตุผลที่ยกเลิก')} * ({tr('อย่างน้อย')} {FTAG_NOTE_MIN} {tr('ตัวอักษร')})</span>
@@ -563,12 +580,8 @@ function TagActionModal({ act, setAct, saving, canReportMo, typeLabel, onClose, 
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ใบซ่อมเปิดที่ขั้น 1 (แจ้งซ่อม) ในนามคุณ · แท็กจะปิดเองเมื่อใบซ่อมปิด')}</div>
         </>)}
         {kind === 'recolor' && <div style={{ fontSize: 13 }}>{tag.color === 'red' ? tr('เปลี่ยนเป็นแท็กขาว (ผู้ปฏิบัติงานแก้เองได้)?') : tr('เปลี่ยนเป็นแท็กแดง (ต้องใช้ช่าง)?')}</div>}
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ปิดหน้าต่าง')}</button>
-          <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving || (kind === 'mo' && !canReportMo)}>{saving ? tr('กำลังบันทึก…') : tr('ยืนยัน')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -577,9 +590,13 @@ function AssessModal({ assess, setAssess, factors, th, saving, onClose, onSave }
   const res = critGrade(assess.scores, factors, th);
   const m = assess.machine;
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(640px, 96vw)', display: 'grid', gap: 12 }} onClick={e => e.stopPropagation()}>
-        <h3 style={{ margin: 0 }}>{tr('ประเมินระดับความสำคัญ')} — {m.machine_no}</h3>
+    /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 */
+    <Modal title={<>{tr('ประเมินระดับความสำคัญ')} — {m.machine_no}</>} width={640} busy={saving} onClose={onClose}
+      footer={<>
+        <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
+        <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+      </>}>
+      <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{m.machine_name || ''} · {m.line_name || '—'}</div>
         {act.map(f => (
           <div key={f.key} style={{ display: 'grid', gap: 4 }}>
@@ -593,11 +610,7 @@ function AssessModal({ assess, setAssess, factors, th, saving, onClose, onSave }
         <label><span style={lbl}>{tr('หมายเหตุ')}</span>
           <input value={assess.note} onChange={e => setAssess(a => ({ ...a, note: e.target.value }))} style={inp} /></label>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><GradeChip res={res} /><span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr(critReasonText(res, factors))}</span></div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

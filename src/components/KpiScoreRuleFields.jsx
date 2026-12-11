@@ -7,6 +7,7 @@
 import { useMemo } from 'react';
 import { scoreRuleText, defIssues, fmtBar, summaryModeLabel } from '../utils/kpiSetup';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 /**
  * @param f        ฟอร์ม { direction, target_value, commit_value, score_by_plan }
@@ -30,7 +31,7 @@ export default function KpiScoreRuleFields({ f, set, unit = '', summaryMode = 'a
   const radio = (on) => ({ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, cursor: 'pointer', padding: '6px 8px', borderRadius: 'var(--r-sm)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent-dim)' : 'var(--card)' });
   return (
     <div style={box}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>🎯 {tr('เกณฑ์ตัดสิน ○△✗')}
+      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🎯" size="1em" /> {tr('เกณฑ์ตัดสิน ○△✗')}
         <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--muted)', marginLeft: 8 }}>
           {auto ? tr('ค่ารายเดือนระบบคำนวณเอง — ตั้งแค่ว่า "เท่าไหร่ถึงผ่าน"') : tr('ค่ารายเดือนกรอกที่ตาราง — ตั้งแค่ว่า "เท่าไหร่ถึงผ่าน"')}
         </span>
@@ -64,13 +65,13 @@ export default function KpiScoreRuleFields({ f, set, unit = '', summaryMode = 'a
           </label>
           <label style={radio(!!f.score_by_plan)}>
             <input type="radio" name="score_mode" checked={!!f.score_by_plan} onChange={() => set('score_by_plan', true)} style={{ marginTop: 2 }} />
-            <span><b>{tr('เทียบ "แผนของเดือนนั้น"')}</b> — {tr('กรอกแถว 📅 แผน 12 ช่องในตาราง (เปิดให้เองเมื่อเลือกข้อนี้) · ○ = ถึงแผนเดือนนั้น · △ = ถึงแผน×สัดส่วน Commit/Target · เดือนที่ยังไม่กรอกแผน = เทียบเป้าปีตามเดิม · ใช้กับ KPI สะสม (ยอดขาย/หัว · 100P · TS Academy) และ KPI ที่ budget ไม่เท่ากันทุกเดือน (DL/OH)')}</span>
+            <span><b>{tr('เทียบ "แผนของเดือนนั้น"')}</b> — {tr('กรอกแถว แผน 12 ช่องในตาราง (เปิดให้เองเมื่อเลือกข้อนี้) · ○ = ถึงแผนเดือนนั้น · △ = ถึงแผน×สัดส่วน Commit/Target · เดือนที่ยังไม่กรอกแผน = เทียบเป้าปีตามเดิม · ใช้กับ KPI สะสม (ยอดขาย/หัว · 100P · TS Academy) และ KPI ที่ budget ไม่เท่ากันทุกเดือน (DL/OH)')}</span>
           </label>
         </div>
       </div>
       <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
         <span style={{ color: 'var(--muted)' }}>{tr('⑤ สรุปทั้งปีรวมด้วย')}</span> <b>{summaryModeLabel(summaryMode)}</b>
-        <span style={{ color: 'var(--muted)' }}> {tr('(ตั้งที่ 📘 ทะเบียนชื่อ KPI — เป็นของตัวตน KPI ทุกหน่วยเหมือนกัน)')}</span>
+        <span style={{ color: 'var(--muted)' }}> {tr('(ตั้งที่ ทะเบียนชื่อ KPI — เป็นของตัวตน KPI ทุกหน่วยเหมือนกัน)')}</span>
       </div>
       <div style={{ padding: '8px 10px', borderRadius: 'var(--r-sm)', background: 'var(--card-surf)', border: `1px solid ${rule.ok ? 'var(--border2)' : 'var(--amber)'}`, fontSize: 12.5, color: 'var(--text)', lineHeight: 1.5 }}>
         <span style={{ color: 'var(--muted)' }}>{tr('กติกาที่จะใช้:')}</span> {rule.text}

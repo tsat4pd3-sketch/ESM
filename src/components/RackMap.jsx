@@ -14,16 +14,17 @@ import { acceptImageFile } from '../utils/acceptImageFile';   // ด่านร
 import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from '../utils/imageFileKind';   // 🔴 ห้ามเช็ค type === 'image/gif' เองในหน้า
 import { compressLayoutImage } from '../utils/layoutImage';
 import { toast } from './Toast';
-import { pmTeamsSync } from '../utils/pmTeams';
+import { pmTeamsSync, pmTeamsLoadFailed } from '../utils/pmTeams';
 import { teamKeyOf } from '../utils/mtnTeams';
 import { loadSpareSections, sectionOptions, sectionKeyOf, COMMON_SECTION_LABEL } from '../utils/spareSection';
-import { stockState, computeSpareRank, RANK_META, RANK_RULE, monthKeysBack } from '../utils/spareRank';
+import { stockState, computeSpareRank, RANK_META, RANK_RULE, monthKeysBack, spareRankRules } from '../utils/spareRank';
 import { checkWriteRows } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
+import Icon from './Icon';
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
@@ -68,6 +69,9 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
   const dragRef = useRef(null);
   const moveRef = useRef(null);
   const teams = pmTeamsSync();
+  /* 🔩 เกณฑ์ Rank แยกรายทีม (`mtn_teams.rank_*`) — ผังชั้นวางต้องโชว์ Rank เดียวกับหน้าคลัง */
+  const rankRules = useMemo(() => spareRankRules(teams), [teams]);
+  const rulesLoadFail = pmTeamsLoadFailed();
   useEffect(() => { loadSpareSections().then(setOrgSecs); }, []);
   const secOpts = useMemo(() => sectionOptions(racks, orgSecs), [racks, orgSecs]);
 
@@ -316,10 +320,10 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
           style={{ ...inp, width: 340, flex: '1 1 240px' }} />
         {canEdit && <>
           <button onClick={() => { setEdit(v => !v); setSelCell(null); }} style={{ ...(edit ? btnPri : btnGhost), padding: '8px 14px', fontSize: 12.5 }}>
-            {edit ? tr('✓ เสร็จแล้ว') : tr('✏️ แก้ผัง')}
+            {edit ? tr('✓ เสร็จแล้ว') : <><Icon glyph="✏️" size="1em" /> {tr('แก้ผัง')}</>}
           </button>
-          <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}>{tr('➕ ผังใหม่')}</button>
-          {rack && <button onClick={() => setShowRackForm({ mode: 'edit', rack })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}>⚙️</button>}
+          <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}>{<><Icon glyph="➕" size="1em" /> {tr('ผังใหม่')}</>}</button>
+          {rack && <button onClick={() => setShowRackForm({ mode: 'edit', rack })} style={{ ...btnGhost, padding: '8px 13px', fontSize: 12.5 }}><Icon glyph="⚙️" size="1em" /></button>}
         </>}
       </div>
 
@@ -336,10 +340,10 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
 
       {edit && (
         <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid #f59e0b', borderRadius: 'var(--r-md)', padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
-          ✏️ <b>{tr('โหมดแก้ผัง')}</b> {tr('— ลากบน')}<b>{tr('พื้นที่ว่าง')}</b>{tr('เพื่อสร้างช่องใหม่ · ลาก')}<b>{tr('ตัวช่อง')}</b>{tr('เพื่อย้าย · ลาก')}<b>{tr('มุมขวาล่าง')}</b>{tr("เพื่อปรับขนาด · กดช่องแล้วเปลี่ยนรหัส/ลบได้ที่แผงขวา")}
+          <Icon glyph="✏️" size="1em" /> <b>{tr('โหมดแก้ผัง')}</b> {tr('— ลากบน')}<b>{tr('พื้นที่ว่าง')}</b>{tr('เพื่อสร้างช่องใหม่ · ลาก')}<b>{tr('ตัวช่อง')}</b>{tr('เพื่อย้าย · ลาก')}<b>{tr('มุมขวาล่าง')}</b>{tr("เพื่อปรับขนาด · กดช่องแล้วเปลี่ยนรหัส/ลบได้ที่แผงขวา")}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-            <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title="Ctrl+Z">↩️ {tr('เลิกทำ')}</button>
-            <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title="Ctrl+Y">↪️ {tr('ทำซ้ำ')}</button>
+            <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title="Ctrl+Z"><Icon glyph="↩️" size="1em" /> {tr('เลิกทำ')}</button>
+            <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title="Ctrl+Y"><Icon glyph="↪️" size="1em" /> {tr('ทำซ้ำ')}</button>
             {rack && <button onClick={() => setShowGrid(true)} style={{ ...btnGhost, padding: '6px 11px', fontSize: 12 }}>{tr('⊞ สร้างตารางอัตโนมัติ')}</button>}
           </div>
         </div>
@@ -347,13 +351,13 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
 
       {!racks.length ? (
         <div style={{ background: 'var(--card-surf)', border: '1px dashed var(--border)', borderRadius: 'var(--r-md)', padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
-          <div style={{ fontSize: 34, marginBottom: 8 }}>🗺️</div>
+          <div style={{ fontSize: 34, marginBottom: 8 }}><Icon glyph="🗺️" size="1em" /></div>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{tr('ยังไม่มีผังชั้นวาง')}</div>
           <div style={{ fontSize: 12.5, lineHeight: 1.8 }}>
             {tr("ถ่ายรูป")}<b>{tr('ด้านหน้า')}</b>{tr('ของชั้นวางอะไหล่ → สร้างผังใหม่ → อัปโหลดรูป → ตีช่องแต่ละชั้น แล้วใส่รหัสชั้นวางให้ตรงกับที่กรอกในอะไหล่')}<br />
             {tr("จากนั้นค้นชื่ออะไหล่แล้วระบบจะบอกว่าอยู่ช่องไหนบนผัง")}
           </div>
-          {canEdit && <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnPri, marginTop: 14 }}>{tr('➕ สร้างผังชั้นวาง')}</button>}
+          {canEdit && <button onClick={() => setShowRackForm({ mode: 'new' })} style={{ ...btnPri, marginTop: 14 }}>{<><Icon glyph="➕" size="1em" /> {tr('สร้างผังชั้นวาง')}</>}</button>}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 12, alignItems: 'start' }} className="mgrid">
@@ -435,7 +439,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                 </div>
                 {edit && (
                   <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                    <button onClick={() => renameCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12 }}>{tr('✏️ เปลี่ยนรหัส')}</button>
+                    <button onClick={() => renameCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12 }}>{<><Icon glyph="✏️" size="1em" /> {tr('เปลี่ยนรหัส')}</>}</button>
                     <button onClick={() => delCell(selCell)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: 'var(--red)' }}>{tr('ลบช่อง')}</button>
                   </div>
                 )}
@@ -447,7 +451,7 @@ export default function RackMap({ parts = [], canEdit, myTeams = [], mySection =
                   return <div style={{ display: 'grid', gap: 6 }}>
                     {ps.map(p => {
                       const st = stockState(p);
-                      const rk = computeSpareRank(p, usage[p.id] || []);
+                      const rk = computeSpareRank(p, usage[p.id] || [], { rules: rankRules, rulesLoadFail });
                       return (
                         <div key={p.id} style={{ background: 'var(--bg3-surf)', border: `1px solid ${st.color}`, borderRadius: 'var(--r-md)', padding: '7px 9px' }}>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -618,13 +622,13 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
   return (
     <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
       <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? tr('➕ สร้างผังชั้นวาง') : tr('⚙️ แก้ไขผังชั้นวาง')}</div>
+        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? <><Icon glyph="➕" size="1em" /> {tr('สร้างผังชั้นวาง')}</> : <><Icon glyph="⚙️" size="1em" /> {tr('แก้ไขผังชั้นวาง')}</>}</div>
         <div style={{ display: 'grid', gap: 10 }}>
           <div><label style={lbl}>{tr('ชื่อผัง')} <span style={{ color: 'var(--red)' }}>*</span></label>
             <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น ชั้นวาง A (ห้องอะไหล่ JIG)')} style={inp} /></div>
           <div><label style={lbl}>{tr('ทีมที่ดูแล')}</label>
             <select value={team} onChange={e => setTeam(e.target.value)} style={inp}>
-              {teams.map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || tr(t.label)}</option>)}
+              {teams.map(t => <option key={t.key} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
             </select></div>
           <div><label style={lbl}>{tr('หน่วยงานเจ้าของ')}</label>
             <select value={sectionKeyOf(section)} onChange={e => setSection(e.target.value)} style={inp}>

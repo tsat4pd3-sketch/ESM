@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
+import Modal from '../../components/Modal';
 import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { checkWrite } from '../../utils/dbWrite';
@@ -20,6 +21,7 @@ import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
 import { getWorkDate } from '../../utils/workDate';
 import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
+import Icon from '../../components/Icon';
 
 const BUCKET = 'act-public';
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -112,22 +114,29 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
   const picker = (label) => (
     <div style={{ width: 256, flexShrink: 0 }}>
       {preview ? <AttachImage url={preview} title={tr(label)} alt={tr(label)} maxHeight={144} imgStyle={img16} lazy={false} /> : ph(`${tr(label)} (16:9)`, 'red')}
-      <button type="button" className="pg-btn" style={{ marginTop: 6, width: '100%' }} onClick={() => fileRef.current?.click()} disabled={busy}>📷 {tr(preview ? 'เปลี่ยนรูป' : 'แนบรูป')}</button>
+      <button type="button" className="pg-btn" style={{ marginTop: 6, width: '100%' }} onClick={() => fileRef.current?.click()} disabled={busy}><Icon glyph="📷" size="1em" /> {tr(preview ? 'เปลี่ยนรูป' : 'แนบรูป')}</button>
     </div>
   );
   const block = isNew ? newBlock : canHandle ? closeBlock : '';
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 'min(96vw, 760px)', maxWidth: 760, maxHeight: '94vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}>
-        <div style={{ flexShrink: 0, padding: '18px 24px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tr(isNew ? 'แจ้งปัญหามาตรฐาน' : 'ปัญหามาตรฐาน')} {!isNew && <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{item.issue_no}</span>}</span>
-          {!isNew && <Chip st={item.status} />}
-        </div>
-        <div className="m-scroll-host" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
+    <Modal width={760} busy={busy || !!crop} onClose={onClose}
+      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span>{tr(isNew ? 'แจ้งปัญหามาตรฐาน' : 'ปัญหามาตรฐาน')} {!isNew && <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{item.issue_no}</span>}</span>
+        {!isNew && <Chip st={item.status} />}
+      </span>}
+      footer={<>
+          <span style={{ fontSize: 12, color: 'var(--red)', marginRight: 'auto' }}>{block && (isNew || file || note.trim()) ? `⚠ ${block}` : ''}</span>
+            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(isNew || canHandle ? 'ยกเลิก' : 'ปิด')}</button>
+            {isNew && <button className="pg-btn primary" onClick={open} disabled={busy || !!newBlock} title={newBlock || undefined}>{busy ? tr('กำลังบันทึก…') : tr('แจ้งทีมมาตรฐาน')}</button>}
+            {canHandle && item.status === 'OPEN' && <button className="pg-btn" onClick={progress} disabled={busy}><Icon glyph="🛠" size="1em" /> {tr('รับเรื่อง (กำลังแก้)')}</button>}
+            {canHandle && <button className="pg-btn primary" onClick={close} disabled={busy || !!closeBlock} title={closeBlock || undefined}>✓ {tr('แก้แล้ว ปิดเรื่อง')}</button>}
+      </>}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {isNew ? (
             <>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('พบเอกสาร/จุดที่ยังไม่มีมาตรฐาน หรือมาตรฐานไม่ถูกต้อง — ถ่ายรูป 16:9 + พิมพ์รายละเอียด ส่งให้ทีมมาตรฐานอัปเดตหรือแก้ไข')}</div>
-              <div style={{ fontSize: 12, color: 'var(--green)' }}>🔒 {tr('ไม่เปิดเผยชื่อผู้แจ้ง — ทีม 5ส และทีมมาตรฐานไม่เห็นว่าใครแจ้ง (ระบบเก็บไว้ให้ผู้ดูแลระบบเท่านั้น)')}</div>
+              <div style={{ fontSize: 12, color: 'var(--green)' }}><Icon glyph="🔒" size="1em" /> {tr('ไม่เปิดเผยชื่อผู้แจ้ง — ทีม 5ส และทีมมาตรฐานไม่เห็นว่าใครแจ้ง (ระบบเก็บไว้ให้ผู้ดูแลระบบเท่านั้น)')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
                 <label><span style={{ ...lab, color: title.trim() ? 'var(--muted)' : 'var(--red)' }}>{tr('เรื่อง / รายการเอกสาร')} *</span>
                   <input style={inp} value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('เช่น เอกสาร A ไม่มีมาตรฐาน')} />
@@ -152,7 +161,7 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
                 <span>{tr('เรื่อง')}: <b style={{ color: 'var(--text)' }}>{item.title}</b></span>
                 <span>{tr('พื้นที่')}: <b style={{ color: 'var(--text)' }}>{item.act_area ? areaName(item.act_area) : '-'}</b></span>
-                <span>{tr('ผู้แจ้ง')}: {reporter ? <b style={{ color: 'var(--text)' }}>🔓 {reporter}</b> : <span style={{ color: 'var(--muted)' }}>🔒 {tr('ไม่เปิดเผย')}</span>} · {fmtAt(item.reported_at)}</span>
+                <span>{tr('ผู้แจ้ง')}: {reporter ? <b style={{ color: 'var(--text)' }}><Icon glyph="🔓" size="1em" /> {reporter}</b> : <span style={{ color: 'var(--muted)' }}><Icon glyph="🔒" size="1em" /> {tr('ไม่เปิดเผย')}</span>} · {fmtAt(item.reported_at)}</span>
               </div>
               <div style={box}>
                 <b style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ปัญหาที่แจ้ง')}</b>
@@ -194,17 +203,7 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
               onCancel={() => setCrop(null)} onConfirm={(f) => { setCrop(null); if (!f) return; if (preview) URL.revokeObjectURL(preview); setFile(f); setPreview(URL.createObjectURL(f)); }} />
           )}
         </div>
-        <div className="m-stickfoot" style={{ flexShrink: 0, borderTop: '1px solid var(--border)', padding: '10px 24px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, color: 'var(--red)' }}>{block && (isNew || file || note.trim()) ? `⚠ ${block}` : ''}</span>
-          <span style={{ display: 'flex', gap: 8 }}>
-            <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(isNew || canHandle ? 'ยกเลิก' : 'ปิด')}</button>
-            {isNew && <button className="pg-btn primary" onClick={open} disabled={busy || !!newBlock} title={newBlock || undefined}>{busy ? tr('กำลังบันทึก…') : tr('แจ้งทีมมาตรฐาน')}</button>}
-            {canHandle && item.status === 'OPEN' && <button className="pg-btn" onClick={progress} disabled={busy}>🛠 {tr('รับเรื่อง (กำลังแก้)')}</button>}
-            {canHandle && <button className="pg-btn primary" onClick={close} disabled={busy || !!closeBlock} title={closeBlock || undefined}>✓ {tr('แก้แล้ว ปิดเรื่อง')}</button>}
-          </span>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -268,7 +267,7 @@ export default function useStd5s({ active, year, yearPick, areas, rights, seeRep
       { key: 'reported_at', label: 'วันที่แจ้ง', width: 100, render: (r) => fmtAt(r.reported_at) },
       { key: 'title', label: 'เรื่อง / รายการเอกสาร' },
       { key: 'act_area', label: 'พื้นที่', render: (r) => (r.act_area ? areaName(r.act_area) : '-') },
-      ...(data?.who ? [{ key: '_who', label: '🔓 ผู้แจ้ง (เฉพาะผู้พัฒนา)', render: (r) => whoOf(r) || '-' }] : []),
+      ...(data?.who ? [{ key: '_who', label: 'ผู้แจ้ง (เฉพาะผู้พัฒนา)', render: (r) => whoOf(r) || '-' }] : []),
       ...(data?.mine ? [{ key: '_mine', label: 'ของฉัน', width: 70, render: (r) => (data.mine.has(r.act_std_issue) ? '✓' : '') }] : []),
       { key: 'status', label: 'สถานะ', width: 100, render: (r) => <Chip st={r.status} /> },
       { key: 'closed_at', label: 'ปิดเมื่อ', width: 100, render: (r) => fmtAt(r.closed_at) },
@@ -297,7 +296,7 @@ export default function useStd5s({ active, year, yearPick, areas, rights, seeRep
         </span>
       </div>
       <div style={{ fontSize: 12, color: data?.who ? 'var(--amber)' : 'var(--muted)' }}>
-        {data?.who ? `🔓 ${tr('คุณเห็นชื่อผู้แจ้งเพราะมีสิทธิ์ผู้พัฒนา — ห้ามเปิดเผยให้ทีม')}` : `🔒 ${tr('ไม่เปิดเผยชื่อผู้แจ้ง — ผู้แจ้งเห็นเฉพาะเรื่องของตัวเอง (คอลัมน์ "ของฉัน")')}`}
+        {data?.who ? `${tr('คุณเห็นชื่อผู้แจ้งเพราะมีสิทธิ์ผู้พัฒนา — ห้ามเปิดเผยให้ทีม')}` : `${tr('ไม่เปิดเผยชื่อผู้แจ้ง — ผู้แจ้งเห็นเฉพาะเรื่องของตัวเอง (คอลัมน์ "ของฉัน")')}`}
       </div>
       {data?.mineErr && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านรายการ "ของฉัน" ไม่ได้')}: {data.mineErr}</div>}
       {data?.whoErr && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านชื่อผู้แจ้งไม่ได้')}: {data.whoErr}</div>}

@@ -108,6 +108,10 @@ export function canAccessPage(path, role) {
   }
   // 🗓️ Planning (03/12 · user ย้าย Forecast/Kanban/Monitoring จาก Planner & Sales เข้ามา) — เข้าได้ถ้ามีสิทธิ์หน้าเดิมหน้าใดหน้าหนึ่ง
   //    แท็บโผล่ตาม `perm` รายแท็บใน PRODUCTION_PLAN_TABS (navSubTabs.js) · ไม่ต้อง seed คีย์ใหม่
+  // 🧰 Lean (10/12) รับเมนูย่อย VSM (ย้ายมาจาก /vsm) — คนที่มีแค่ `page:/vsm` ยังเข้าได้ (เห็นเฉพาะแท็บ VSM · LEAN_TABS.perm)
+  if (path === '/activity-lean') {
+    return hasPermission('page:/activity-lean', role) || hasPermission('page:/vsm', role);
+  }
   if (path === '/production-plan') {
     return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
   }

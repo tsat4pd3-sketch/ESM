@@ -217,7 +217,7 @@ export function parseSapBom(text, opts = {}) {
   if (noQty) warnings.push(`${noQty} แถวไม่มีจำนวน — ต้องเติมเองก่อนใช้คำนวณความต้องการวัตถุดิบ`);
   /* 📏 หน่วยที่ไม่อยู่ในทะเบียน = เตือน ไม่บล็อก (ค่าเดิมยังเข้า ESM ตามที่ SAP ส่งมา · เพิ่มที่ /products แท็บ 📏 หน่วยนับ) */
   const badUom = unknownUoms(rows.map(r => r.uom), opts.uomIndex);
-  if (badUom.length) warnings.push(`หน่วยที่ยังไม่อยู่ในทะเบียนหน่วยนับ: ${badUom.join(', ')} — นำเข้าได้ แต่ควรเพิ่มในแท็บ 📏 หน่วยนับ (หรือใส่เป็นสะกดอื่นของหน่วยเดิม)`);
+  if (badUom.length) warnings.push(`หน่วยที่ยังไม่อยู่ในทะเบียนหน่วยนับ: ${badUom.join(', ')} — นำเข้าได้ แต่ควรเพิ่มในแท็บ หน่วยนับ (หรือใส่เป็นสะกดอื่นของหน่วยเดิม)`);
   return { root, rows, warnings, layout };
 }
 

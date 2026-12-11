@@ -51,6 +51,7 @@ import { confirmSign } from '../utils/signConfirm';
    ⚠️ ห้าม hardcode 5/1 วัน หรือรายชื่อผลพิจารณาซ้ำในหน้านี้ (2026-09-25) */
 import { TAG_MAX_DAYS, QA_DECISIONS, decisionOf, binTagAge, binClosed, overdueBins, pendingYellow, SPECIAL_USE_FORM, SCRAP_DRAFT, ncStep, ncFlow } from '../utils/qualityBin';
 import StepFlow from './StepFlow';
+import Modal from './Modal';
 import SimpleMasterPanel from './SimpleMasterPanel';
 import { masterDeleteGuard } from '../utils/masterRefs'; // ด่านนับปลายทางก่อนลบทะเบียนที่จับคู่ด้วยข้อความ — 2026-10-18
 /* 📷 รูปหลักฐานของเสีย — ช่องแนบ + ตัวบีบ/อัปโหลด เป็นของกลาง ห้ามเขียนเองในหน้า (2026-10-12) */
@@ -1004,26 +1005,29 @@ export default function QualityBins({ mode = 'full' }) {
 
   /* ↩️ โมดัลกรอกเหตุผลตีกลับงานซ่อม (แทน window.prompt) — มีช่องกรอก ⇒ ห้ามปิดจากคลิกพื้นหลัง */
   const renderRejectModal = () => rejecting && (
-    <div className="overlay" /* ไม่ปิดจาก backdrop — มีช่องกรอก (UI-CONVENTIONS §5) */
-      style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 20, width: 'min(96vw, 460px)' }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{trI18n('↩️ ตีกลับงานซ่อม (ขั้น 4)')}</h3>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
+    /* ไม่ปิดจาก backdrop — มีช่องกรอก (UI-CONVENTIONS §5) */
+    <Modal
+      title={trI18n('↩️ ตีกลับงานซ่อม (ขั้น 4)')}
+      sub={<>
           {binDocLabel(rejecting.row)} · {trI18n('ซ่อมดี')} {rejecting.row.qty_ok ?? 0} · {trI18n('ไม่ได้')} {rejecting.row.qty_ng ?? 0}
           {rejecting.row.repair_detail ? ` · ${rejecting.row.repair_detail}` : ''}
-        </div>
-        <label style={lbl}>{trI18n('เหตุผลที่ตีกลับ * (เช่น ยังมีครีบ / ขนาดไม่ได้)')}</label>
-        <textarea autoFocus rows={3} value={rejecting.reason}
-          onChange={e => setRejecting(f => ({ ...f, reason: e.target.value }))} style={{ ...inp, resize: 'vertical' }} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+      </>}
+      onClose={() => setRejecting(null)}
+      busy={!!deciding}
+      width={460}
+      z={2100}
+      footer={<>
           <button onClick={() => setRejecting(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
           <button disabled={!!deciding || !rejecting.reason.trim()} onClick={() => rejectRepair(rejecting.row, rejecting.reason)}
             style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--amber)', color: '#1a1205', cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: (!!deciding || !rejecting.reason.trim()) ? 0.5 : 1 }}>
             {trI18n('ตีกลับให้ฝ่ายผลิตซ่อมใหม่')}
           </button>
-        </div>
-      </div>
-    </div>
+      </>}
+    >
+        <label style={lbl}>{trI18n('เหตุผลที่ตีกลับ * (เช่น ยังมีครีบ / ขนาดไม่ได้)')}</label>
+        <textarea autoFocus rows={3} value={rejecting.reason}
+          onChange={e => setRejecting(f => ({ ...f, reason: e.target.value }))} style={{ ...inp, resize: 'vertical' }} />
+    </Modal>
   );
 
   /* ═══ 🏭 โหมดคิว (/qa) — "งานค้างอนุมัติของแผนก" เท่านั้น ไม่ใช่ทะเบียนเอกสาร ════════════
@@ -1034,13 +1038,17 @@ export default function QualityBins({ mode = 'full' }) {
   /* 🔧 ขั้น 3 — โมดัลลงผลซ่อม (ฝ่ายผลิต) · ดี + ไม่ได้ ต้องรวมเท่าจำนวนในใบ */
   const renderRepairModal = () => repairing && (
     /* ห้ามปิดด้วยคลิกพื้นหลัง — มีช่องกรอก (ด่าน backdrop-close-form-modal) */
-    <div className="overlay"
-      style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 20, width: 'min(96vw, 460px)' }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{trI18n('🔧 ลงผลซ่อม (ขั้น 3)')}</h3>
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
-          {binDocLabel(repairing.row)} · {Number(repairing.row.qty) || 0} {trI18n("ชิ้น — บันทึกแล้วส่งให้ QA ตรวจรับ (ขั้น")} 4)
-        </div>
+    <Modal
+      title={trI18n('🔧 ลงผลซ่อม (ขั้น 3)')}
+      sub={<>{binDocLabel(repairing.row)} · {Number(repairing.row.qty) || 0} {trI18n("ชิ้น — บันทึกแล้วส่งให้ QA ตรวจรับ (ขั้น")} 4)</>}
+      onClose={() => setRepairing(null)}
+      busy={!!deciding}
+      width={460}
+      footer={<>
+          <button onClick={() => setRepairing(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
+          <button disabled={!!deciding} onClick={saveRepair} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{trI18n('บันทึกผลซ่อม → ส่ง QA')}</button>
+      </>}
+    >
         {repairing.row.repair_reject_note && (
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--red)', marginBottom: 10 }}>{trI18n('↩️ QA ตีกลับรอบก่อน:')} {repairing.row.repair_reject_note}</div>
         )}
@@ -1053,12 +1061,7 @@ export default function QualityBins({ mode = 'full' }) {
             <input value={repairing.detail} onChange={e => setRepairing(f => ({ ...f, detail: e.target.value }))} style={inp} /></div>
         </div>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>{trI18n('ผู้ซ่อม:')} {fullName || '—'} {trI18n('· วันที่')} {today()} {trI18n('· แนบรูปหลังซ่อมได้ที่ ✏️ แก้ไขรายการ')}</div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-          <button onClick={() => setRepairing(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-          <button disabled={!!deciding} onClick={saveRepair} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{trI18n('บันทึกผลซ่อม → ส่ง QA')}</button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 
   /* ── modal บันทึก/แก้ไข — ใช้ทั้ง 2 โหมด (บั๊ก 13/11: โหมดคิว /qa คืนค่าก่อนถึง modal นี้ ⇒

@@ -1,0 +1,123 @@
+# ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ไฟล์ storage · ไม่ใช้ Telegram · ฐาน INET ทั้ง 2 ฐาน (10/12/2026) ══
+# 🔴 ยังไม่รัน — user 09/12 "ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง" · รันเมื่อเคาะวันนำร่องเท่านั้น
+# ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions
+#        (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
+# วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
+# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e→10f→10g · DR: a→c→09a→10a→10c→10d→10e→10g · รันซ้ำได้)
+#         rollback (10f ไม่มีไฟล์ย้อนโดยตั้งใจ = token Telegram ไม่คืน · ต่อฐาน: 10e → 10g → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
+#   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE/GRP_LEGACY_PLANT/GRP_PLANTS ออกจาก esm-functions + esm-dr-functions "ก่อน"
+# ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูคอลัมน์ "ต้องไล่มือ" ท้าย 09a / 10a / 10c
+# 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-grp-plant-scope
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "1827f0ef58c91e83f8f62fe851f5ef634bd95d96" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/migrations/group"
+              for f in 20261208a_grp_core_both.sql 20261208b_grp_claims_main.sql 20261208c_grp_plant_scope_both.sql \
+                       20261209a_grp_definer_both.sql 20261210a_grp_system_jobs_both.sql 20261210b_grp_notify_main.sql \
+                       20261210c_grp_plant_unique_both.sql 20261210d_grp_service_plant_both.sql \
+                       20261210e_grp_storage_plant_both.sql 20261210_grp_storage_plant.rollback_both.sql \
+                       20261210f_grp_no_telegram_main.sql \
+                       20261210g_grp_plant_pkey_both.sql 20261210_grp_plant_pkey.rollback_both.sql \
+                       20261210_grp_service_plant.rollback_both.sql 20261210_grp_plant_unique.rollback_both.sql \
+                       20261210_grp_notify.rollback_main.sql 20261210_grp_system_jobs.rollback_both.sql \
+                       20261209_grp_definer.rollback_both.sql 20261208_grp_plant_scope.rollback_both.sql; do
+                curl -fsSL "$base/$f" -o "/sql/$f"
+              done
+              cd /sql
+              cat > /tmp/sums <<'EOF'
+              15287148f8e2eedb719b5243f0cdb3b7e78f0c38020579650784c8b23b0247f9  20261208a_grp_core_both.sql
+              480a7a8305c99b7ba656553fe75fb70925db5512d57735e0ec43807a1345d904  20261208b_grp_claims_main.sql
+              aeda5549446d5983e648b4c3760b47132ab4c6326f007cfbdf39f40729603553  20261208c_grp_plant_scope_both.sql
+              65b287ad4591765e5ad967f81db09042e4ebcafcff150ef6accaa6d93eefec31  20261209a_grp_definer_both.sql
+              066dc40206b134818f65c11686df7b5f6661207b6e905bba9a77d8cc54e40570  20261210a_grp_system_jobs_both.sql
+              06fdb1142fadc8248063f2ed2e3a27daa7d0bade57c159a17abf03f49345a562  20261210b_grp_notify_main.sql
+              8d2423c912eb5ab6a13f88940138620561c4e474129f99bda556c3aab1c6d303  20261210c_grp_plant_unique_both.sql
+              fc52c70a911a0c44f05276fd426281d5e4e53234e0834b8002e6e75bffd61ef6  20261210d_grp_service_plant_both.sql
+              eb60c9ac1a01a490d13d6eb8dbb56d2778114f3bedf0fae0ca0b29c34ea60fd8  20261210e_grp_storage_plant_both.sql
+              684d0560690d909cf23ae504f79c8e26e05d3a0db8336fcc6eb0f59bcf64af89  20261210f_grp_no_telegram_main.sql
+              571400f134452c6229bbd8b238d9c1417bee2f841eb4e85cf5fd95c8aa1b11b7  20261210g_grp_plant_pkey_both.sql
+              65cde03c2877b9b899d344ff2875fa583343a23c1663c831a9e027ae903eea6c  20261210_grp_plant_pkey.rollback_both.sql
+              70d2f108640065731828e9a2d95dedba54b6ac12cfe77f017ab5954310ca819e  20261210_grp_storage_plant.rollback_both.sql
+              d76f9febdafd559e837c4eaf7d2257e87a2c225bd615f6ac836be9543f8c7f07  20261210_grp_service_plant.rollback_both.sql
+              f1bd57c867481a6e7f06d34950323c1425bbebc61037e7a1709df274d6886c7a  20261210_grp_plant_unique.rollback_both.sql
+              af766410de8bc943fcbd9c816d298f1e655f1928155dcbc0cc198211faf0fef7  20261210_grp_notify.rollback_main.sql
+              c0dc7a6d39ca0b39118c4b893cfe671eaa150135bfaf0918449dc1e457ad4c8f  20261210_grp_system_jobs.rollback_both.sql
+              801783b7d2b4c7876e4e13f52264c02915098da09948d6731f3459c71a08efc8  20261209_grp_definer.rollback_both.sql
+              40c428ec9668f3f652ebee8640751d2f62309c93e5e740d3a4e452a090674a7a  20261208_grp_plant_scope.rollback_both.sql
+              EOF
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: ACTION, value: "apply" }          # apply / rollback
+            - { name: HOME, value: /tmp }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-grp-plant-scope
+              run() { echo "──── $1 @ $2"; psql -X -v ON_ERROR_STOP=1 -x -d "$2" -f "/sql/$1"; }
+              case "$ACTION" in
+                apply)
+                  run 20261208a_grp_core_both.sql         thai_summit_esm
+                  run 20261208b_grp_claims_main.sql       thai_summit_esm
+                  run 20261208a_grp_core_both.sql         thai_summit_2
+                  run 20261208c_grp_plant_scope_both.sql  thai_summit_2
+                  run 20261208c_grp_plant_scope_both.sql  thai_summit_esm
+                  run 20261209a_grp_definer_both.sql      thai_summit_2
+                  run 20261209a_grp_definer_both.sql      thai_summit_esm
+                  run 20261210a_grp_system_jobs_both.sql  thai_summit_2
+                  run 20261210a_grp_system_jobs_both.sql  thai_summit_esm
+                  run 20261210b_grp_notify_main.sql       thai_summit_esm
+                  run 20261210c_grp_plant_unique_both.sql thai_summit_2
+                  run 20261210c_grp_plant_unique_both.sql thai_summit_esm
+                  run 20261210d_grp_service_plant_both.sql thai_summit_2
+                  run 20261210d_grp_service_plant_both.sql thai_summit_esm
+                  run 20261210e_grp_storage_plant_both.sql thai_summit_2
+                  run 20261210e_grp_storage_plant_both.sql thai_summit_esm
+                  run 20261210f_grp_no_telegram_main.sql  thai_summit_esm
+                  run 20261210g_grp_plant_pkey_both.sql   thai_summit_2
+                  run 20261210g_grp_plant_pkey_both.sql   thai_summit_esm ;;
+                rollback)
+                  for d in thai_summit_esm thai_summit_2; do
+                    run 20261210_grp_storage_plant.rollback_both.sql "$d"
+                    run 20261210_grp_plant_pkey.rollback_both.sql "$d"
+                    run 20261210_grp_service_plant.rollback_both.sql "$d"
+                    run 20261210_grp_plant_unique.rollback_both.sql "$d"
+                    if [ "$d" = thai_summit_esm ]; then run 20261210_grp_notify.rollback_main.sql "$d"; fi
+                    run 20261210_grp_system_jobs.rollback_both.sql  "$d"
+                    run 20261209_grp_definer.rollback_both.sql      "$d"
+                    run 20261208_grp_plant_scope.rollback_both.sql  "$d"
+                  done ;;
+                *) echo "❌ ACTION ต้องเป็น apply หรือ rollback"; exit 1 ;;
+              esac
+              echo "🎉 เสร็จ ($ACTION)"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }

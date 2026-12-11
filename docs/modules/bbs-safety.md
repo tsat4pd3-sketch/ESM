@@ -189,3 +189,9 @@ migration `20260821_bbs_safety_observation.sql` (**apply แล้ว 2026-08-21
   ด่านจอ `bbsCellGate()` (`utils/checkGrid.js` · เทสใน `checkGrid.test.mjs`) ↔ DB trigger `trg_wf_grid_cells_bbs_today` (ผูก def_key `bbs_grid` เท่านั้น — ใบตารางอื่นไม่โดน)
 · **ผู้ตรวจสแกนบัตรก่อนติ๊ก** — `amBadgeGate` ตัวเดียวกับ AM/Poka-Yoke/LPA · ช่องที่ติ๊กเก็บ `updated_by_name` = คนตามบัตร + `updated_by_code` = รหัสบัตร · สแกนครั้งเดียวใช้ทั้งวัน (ข้ามวัน = ว่างเอง)
 · หมายเหตุท้ายแถว (`wf_grid_row_notes`) ไม่ได้ล็อกวัน (เป็นของทั้งเดือน)
+
+## 🗺️ ผังโรงงาน /factory-map แท็บ Safety → BBS (2026-12-10 · user เคาะ)
+อ่าน `wf_grid_*` (ใบงาน `bbs_grid`) อย่างเดียว · **วันนี้ (วันงาน) · เฉพาะคนกะปัจจุบัน** · ตัวหาร = ✓ + ไม่เหมาะสม + m + ยังไม่ตรวจ (**✗ ไม่นับ**)
+· แดง = มีคนไม่เหมาะสม · เหลือง = ยังมีคนยังไม่ตรวจ · เขียว = ครบ · เทา = ไม่มีใบเดือนนี้ / วันหยุด-ไลน์ไม่เปิดกะนี้
+· รายชื่อ = ครอบครัวไลน์ของใบ (ชุดเดียวกับ `WfGridSheet`) · กะรายคน = `resolveAssignedShift` · ไม่รู้กะ = ไม่เดา เขียนบนป้าย
+· ตัดสิน `src/utils/bbsLine.js` (+เทส) · โหลด `src/lib/bbsLineLoad.js` · 📄 `factory-master-map.md` §แท็บหลัก 8 หมวด

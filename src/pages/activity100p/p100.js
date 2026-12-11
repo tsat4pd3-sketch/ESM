@@ -19,13 +19,8 @@ export const GROUPS_100P = [
   { value: '3', label: 'Reduce Material' },
   { value: '4', label: 'Reduce Manpower' },
 ];
-/* ค่าตั้งต้น (act01_setting) · ว่าง = ค่าเดิมของระบบ */
-export const SETTING_KEYS = [
-  { key: 'target_100p_pct', label: '100P: เป้า % ของยอดขาย', def: '1', hint: 'ไฟล์เดิม Target 1% for Sales' },
-  { key: 'commit_100p_pct', label: '100P: Commitment % (ขั้นเหลือง)', def: '', hint: 'ว่าง = ไม่มีขั้นเหลือง' },
-  { key: 'target_cr_pct',   label: 'CR: เป้า % ของยอดขาย', def: '1', hint: 'ไฟล์เดิม Target 1% for Sales' },
-  { key: 'commit_cr_pct',   label: 'CR: Commitment % (ขั้นเหลือง)', def: '', hint: 'ว่าง = ไม่มีขั้นเหลือง' },
-];
+/* 🔗 08/12 เป้า/Commitment = นิยาม KPI ระดับ ทั้งโรงงาน สูตร p100_pct (= (100P + CR) ÷ ยอดขาย) แหล่งเดียว
+   (user: "ปกติ เป้าหมาย จะเป็น 100P+CR ระดับโรงงาน") — `act01_setting` เลิกใช้ · 100P / CR แยก = โชว์ยอดและ % ไม่ตัดสิน */
 
 const s = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const low = (v) => s(v).toLowerCase();
@@ -213,7 +208,9 @@ export function summarize({ months = [], projects = [], savings = [] }) {
     const crIn = sum.CR[i];
     const crPur = numOrNull(mm?.cr_pur);
     const crSum = crIn == null && crPur == null ? null : (crIn || 0) + (crPur || 0);
-    return { month: i + 1, sales, p100, pct100: pct(p100 ?? (sales > 0 ? 0 : null), sales), crPur, crIn, crSum, pctCr: pct(crSum ?? (sales > 0 ? 0 : null), sales) };
+    const all = p100 == null && crSum == null ? null : (p100 || 0) + (crSum || 0);   // 🔗 100P + CR = ตัวตั้งของ KPI p100_pct (cost_100p)
+    return { month: i + 1, sales, p100, pct100: pct(p100 ?? (sales > 0 ? 0 : null), sales), crPur, crIn, crSum, pctCr: pct(crSum ?? (sales > 0 ? 0 : null), sales),
+      all, pctAll: pct(all ?? (sales > 0 ? 0 : null), sales) };
   });
   /* ทั้งปี = เฉพาะ "เดือนที่มียอดขาย" (ไฟล์เดิมลงยอด CR ล่วงหน้าเดือนที่ยังไม่ปิดได้ — ไม่นับเข้าผล แต่แยกโชว์เป็น `ahead`)
      · % ทั้งปี = ยอดลดรวม ÷ ยอดขายรวม (ไม่เฉลี่ย % รายเดือน) */
@@ -221,15 +218,32 @@ export function summarize({ months = [], projects = [], savings = [] }) {
   const noSales = rows.filter(r => !(r.sales > 0));
   const add = (list, key) => { const v = list.filter(r => r[key] != null); return v.length ? v.reduce((t, r) => t + r[key], 0) : null; };
   const salesT = add(withSales, 'sales');
-  const p100T = add(withSales, 'p100'), crSumT = add(withSales, 'crSum');
+  const p100T = add(withSales, 'p100'), crSumT = add(withSales, 'crSum'), allT = add(withSales, 'all');
   const total = {
     sales: salesT, p100: p100T, crPur: add(withSales, 'crPur'), crIn: add(withSales, 'crIn'), crSum: crSumT,
     pct100: pct(withSales.length ? p100T || 0 : null, salesT), pctCr: pct(withSales.length ? crSumT || 0 : null, salesT),
+    all: allT, pctAll: pct(withSales.length ? allT || 0 : null, salesT),
     monthsWithSales: withSales.length,
   };
   const ahead = { p100: add(noSales, 'p100'), crIn: add(noSales, 'crIn'), crPur: add(noSales, 'crPur'),
     months: noSales.filter(r => r.p100 != null || r.crIn != null || r.crPur != null).map(r => r.month) };
   return { rows, total, ahead };
+}
+
+/** 🔗 ยอดขายรายเดือน = KPI ตัวเลขฐาน `sale_product` ระดับ ทั้งโรงงาน (แหล่งเดียว · 08/12) ประกบ CR PUR/หมายเหตุ ของ `act01_month`
+ *  `kpiRows` = แถว { month, value } ของ kpi_base_inputs · null = อ่านไม่ได้ ⇒ ยอดขาย null ทุกเดือน (จอเขียนบอกจาก err · ห้ามถอยไปค่าเก่าใน act01_month)
+ *  คืนเฉพาะเดือนที่มีอย่างใดอย่างหนึ่ง — รูปเดียวกับ `months` ที่ summarize()/buildExport() รับ */
+export function salesByMonth(actRows = [], kpiRows = []) {
+  const act = new Map((actRows || []).map(r => [Number(r.month), r]));
+  /* กันแถวตัวแปรอื่นหลุดมา (คิวรีกรอง var_key แล้ว · ด่านซ้ำราคาถูก) */
+  const kpi = new Map((kpiRows || []).filter(r => !r.var_key || r.var_key === 'sale_product').map(r => [Number(r.month), numOrNull(r.value)]));
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const a = act.get(m), sales = kpi.get(m) ?? null;
+    if (!a && sales == null) continue;
+    out.push({ ...(a || { month: m, cr_pur: null, remark: null }), month: m, sales });
+  }
+  return out;
 }
 
 /** ยอดรวมรายโปรเจค (ทั้งปี) */
@@ -239,20 +253,19 @@ export function projectTotals(savings = []) {
   return m;
 }
 
-/** เป้า/Commitment จากค่าตั้งต้น → def ของ scoreDef (ยิ่งมากยิ่งดี) */
-export function targetDef(settings = {}, kind = '100P') {
-  const k = kind === 'CR' ? 'cr' : '100p';
-  const t = numOrNull(settings[`target_${k}_pct`] ?? SETTING_KEYS.find(x => x.key === `target_${k}_pct`)?.def);
-  const c = numOrNull(settings[`commit_${k}_pct`]);
-  return { direction: 'up', target_value: t, commit_value: c };
+/** 🔗 นิยาม KPI ทั้งโรงงานที่เป็น "100P + CR" — provider formula · สูตร p100_pct · active (เลือกตัวแรก · ไม่มี = null = ยังไม่ตั้งเป้า) */
+export function p100PlantDef(defs = []) {
+  const cfgOf = (d) => { let c = d?.provider_config; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = null; } } return c; };
+  return (defs || []).find(d => d && d.is_active !== false && d.scope_kind === 'plant' && d.provider === 'formula' && cfgOf(d)?.formula === 'p100_pct') || null;
 }
 
 /**
  * ส่งออก 3 ชีท รูปแบบเดียวกับไฟล์ต้นแบบ (นำเข้ากลับได้) — คืน [{ name, aoa }]
- * `targetPct` = เป้า % ต่อชนิด (จากค่าตั้งต้น) · `pass(pct, kind)` = ตัวตัดสินจากจอ (scoreDef) → 'J' ผ่าน / 'L' ไม่ผ่าน / '' ไม่รู้ — สัญลักษณ์เดิมของไฟล์ (Wingdings ☺/☹)
+ * `targetPct` = เป้า % ของ 100P + CR (นิยาม KPI ทั้งโรงงาน · null = ยังไม่ตั้ง) · `pass(pct)` = ตัวตัดสินจากจอ (scoreDef) → 'J' ผ่าน / 'K' / 'L' ไม่ผ่าน / '' ไม่รู้ — สัญลักษณ์เดิมของไฟล์ (Wingdings ☺/😐/☹)
+ * 🔗 08/12 เป้าอยู่ที่ยอดรวม 100P + CR ระดับโรงงานเท่านั้น ⇒ ส่วน 100P / Cost Reduction ไม่มีแถว Target/Status แยกแล้ว
  */
-export function buildExport({ year, projects = [], savings = [], months = [], pass = () => '', targetPct = { '100P': 1, CR: 1 } }) {
-  const tgt = (v, k) => (v == null || targetPct[k] == null ? null : v * targetPct[k] / 100);
+export function buildExport({ year, projects = [], savings = [], months = [], pass = () => '', targetPct = null }) {
+  const tgt = (v) => (v == null || targetPct == null ? null : v * targetPct / 100);
   const sv = new Map();
   for (const x of savings) sv.set(`${x.project_id}|${x.month}`, Number(x.amount));
   const mOf = (id) => MONTH_HEAD.map((_, i) => sv.get(`${id}|${i + 1}`) ?? '');
@@ -265,20 +278,23 @@ export function buildExport({ year, projects = [], savings = [], months = [], pa
     [`RegionII FY${year}`], ['100P'],
     ['TSAT-P4', 'Item', ...MONTH_HEAD, 'Total'],
     ['100P', 'Sales from Product', ...rows.map(r => cell(r.sales)), cell(total.sales)],
-    ['', 'Target % for Sales', ...rows.map(r => cell(tgt(r.sales, '100P'))), cell(tgt(total.sales, '100P'))],
     ['', '100P', ...rows.map(r => cell(r.p100)), cell(total.p100)],
     ['', '%', ...rows.map(r => pc(r.pct100)), pc(total.pct100)],
-    ['', 'Status', ...rows.map(r => pass(r.pct100, '100P')), pass(total.pct100, '100P')],
     [], ['Cost Reduction'],
     ['TSAT-P4', 'Item', ...MONTH_HEAD, 'Total'],
     ['Cost Reduction', 'Sales from Product', ...rows.map(r => cell(r.sales)), cell(total.sales)],
-    ['', 'Target % for Sales', ...rows.map(r => cell(tgt(r.sales, 'CR'))), cell(tgt(total.sales, 'CR'))],
     ['', 'CR PUR', ...rows.map(r => cell(r.crPur)), cell(total.crPur)],
     ['', 'CR ภายใน', ...rows.map(r => cell(r.crIn)), cell(total.crIn)],
     ['', 'SUM CR', ...rows.map(r => cell(r.crSum)), cell(total.crSum)],
     ['', '%', ...rows.map(r => pc(r.pctCr)), pc(total.pctCr)],
-    ['', 'Status', ...rows.map(r => pass(r.pctCr, 'CR')), pass(total.pctCr, 'CR')],
-    [], ['หมายเหตุ: % = ยอดลด ÷ ยอดขาย × 100 · Status J = ผ่านเป้า (☺) · L = ไม่ผ่าน (☹) · 100P / CR ภายใน = รวมจากรายโปรเจค'],
+    [], ['100P + CR'],
+    ['TSAT-P4', 'Item', ...MONTH_HEAD, 'Total'],
+    ['100P + CR', 'Sales from Product (100P + CR)', ...rows.map(r => cell(r.sales)), cell(total.sales)],
+    ['', `Target ${targetPct == null ? '(ยังไม่ตั้งใน KPI)' : `${targetPct}%`} for Sales`, ...rows.map(r => cell(tgt(r.sales))), cell(tgt(total.sales))],
+    ['', '100P + CR', ...rows.map(r => cell(r.all)), cell(total.all)],
+    ['', '%', ...rows.map(r => pc(r.pctAll)), pc(total.pctAll)],
+    ['', 'Status', ...rows.map(r => pass(r.pctAll)), pass(total.pctAll)],
+    [], ['หมายเหตุ: % = ยอดลด ÷ ยอดขาย × 100 · เป้า = KPI ทั้งโรงงาน 100P + CR · Status J = ผ่านเป้า () · K = ถึง Commitment () · L = ไม่ผ่าน () · 100P / CR ภายใน = รวมจากรายโปรเจค'],
   ];
 
   const p100 = projects.filter(p => p.kind === '100P').sort((a, b) => a.sort_no - b.sort_no || a.id - b.id);

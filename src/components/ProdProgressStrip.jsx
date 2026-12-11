@@ -10,6 +10,7 @@ import { SESSION_STATUSES_REAL, SESSION_STATUSES_DONE } from '../utils/sessionSt
 import { countsInProgress, orderTargetQty, orderMadeQty, lineVerdict, PROGRESS_COLOR } from '../utils/prodProgress';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ═══ 📤 สั่งผลิตไปไลน์ไหน · ผลิตได้ตามที่มอบหมายไหม (แถบสรุปสำหรับฝั่ง Store) ═══
    ที่มา (user 2026-08-24): "สโตร์ควรเห็นทั้ง มอนิเตอร์ kanban ของสต๊อกที่กำลังจะต้องสั่งผลิต
    กับ kanban board ของฝ่ายผลิต ว่าสั่งผลิตอะไรไปไลน์ไหนบ้างเท่าไหร่ ผลิตได้ตามเป้าที่มอบหมายมั้ย"
@@ -127,7 +128,7 @@ export default function ProdProgressStrip({ workDate, scopeNames = null, onOpenL
     <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 12 }}>
       <div onClick={toggle} style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', cursor: 'pointer', marginBottom: open && d.lines.length ? 8 : 0 }}>
         <span style={{ fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-display)' }}>
-          {open ? '▾' : '▸'} 🏭 {tr("ยอดผลิตวันนี้ เทียบใบสั่งผลิต")}
+          {open ? '▾' : '▸'} <Icon glyph="🏭" size="1em" /> {tr("ยอดผลิตวันนี้ เทียบใบสั่งผลิต")}
         </span>
         {totPct != null && (
           <span style={{ fontSize: 12, fontWeight: 800, color: totColor }}>

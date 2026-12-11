@@ -10,11 +10,13 @@ import { sortLineNames } from '../utils/lineHierarchy';
 import { ALL } from '../utils/filterLabels';
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
+import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import LineSelect from './LineSelect';
 import MatLabel from './MatLabel';
 import { tr, dateLocale } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi';
 import InfoMore from './InfoMore';
+import Icon from './Icon';
 
 /* ═══ 🧾 คิว "ของที่ไลน์ใช้แต่สโตร์ยังไม่ลงจ่าย" (2026-11-20 · คำสั่ง user ทาง 1)
 
@@ -99,10 +101,11 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
     const { error } = await supabaseDR.rpc('line_issue_gap_reject', { p_line: r.line_name, p_mat: r.mat_no, p_reason: reason.trim(), ...by() });
     setBusy(null);
     if (error) { toast.error(`${tr("บันทึกไม่สำเร็จ")} — ${error.message}`); load(); return; }
-    toast.success(`🚫 ${tr("บันทึกว่าไม่ได้จ่าย")} ${r.mat_no} — ${tr("ยอด")} ${fmt(r.gap)} ${tr("ย้ายไปคลังพัก เปิดเคสที่แท็บ \"คลังพัก/ผลต่าง\" แล้ว")}`);
+    toast.success(`${tr("บันทึกว่าไม่ได้จ่าย")} ${r.mat_no} — ${tr("ยอด")} ${fmt(r.gap)} ${tr("ย้ายไปคลังพัก เปิดเคสที่แท็บ \"คลังพัก/ผลต่าง\" แล้ว")}`);
     setRejectFor(null); setReason(''); load();
   };
 
+  const hosted = useToolBarHosted();
   if (!rows.length && !loadErr && !embedded) return null;   // ไม่มีรายการค้าง = ไม่กินพื้นที่บอร์ด
 
   const th = { padding: '6px 8px', fontSize: 12, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
@@ -114,41 +117,41 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
   return (
     <div style={embedded ? { display: 'grid', gap: 10 } : { background: 'var(--card-surf)', border: `1px solid ${overdueN ? 'var(--red)' : 'var(--border)'}`, borderRadius: 10, padding: 12, marginBottom: 12, boxShadow: 'var(--shadow-sm)' }}>
       {!embedded && <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', cursor: 'pointer' }} onClick={() => setOpen(o => !o)}>
-        <b style={{ fontSize: 15 }}>🧾 {tr('ไลน์ใช้ของแล้ว แต่สโตร์ยังไม่ลงจ่าย')}</b>
+        <b style={{ fontSize: 15 }}><Icon glyph="🧾" size="1em" /> {tr('ไลน์ใช้ของแล้ว แต่สโตร์ยังไม่ลงจ่าย')}</b>
         <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: 'var(--amber-dim)', color: 'var(--amber)' }}>{rows.length} {tr('รายการ')}</span>
-        {overdueN > 0 && <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: 'var(--red-dim)', color: 'var(--red)' }}>⏰ {tr('เกิน 1 กะ')} {overdueN}</span>}
+        {overdueN > 0 && <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: 'var(--red-dim)', color: 'var(--red)' }}><Icon glyph="⏰" size="1em" /> {tr('เกิน 1 กะ')} {overdueN}</span>}
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--muted)' }}>{open ? '▲' : '▼'}</span>
       </div>}
       {show && <>
         {!embedded && <div style={{ fontSize: 12, color: 'var(--muted)', margin: '6px 0 8px' }}>
-          {tr('ไลน์ถูกตัดตอนปิดใบผลิตจนติดลบ ขณะที่ STORE ในระบบยังมีของ = สโตร์ยื่นของให้แล้วแต่ไม่ได้ลงจ่าย · จ่ายไปแล้วจริงกด ✅ · ไม่ได้จ่ายกด 🚫 แล้วใส่เหตุผล (ยอดไปคลังพักให้ 2 ฝ่ายเคลียร์)')}
+          {tr('ไลน์ถูกตัดตอนปิดใบผลิตจนติดลบ ขณะที่ STORE ในระบบยังมีของ = สโตร์ยื่นของให้แล้วแต่ไม่ได้ลงจ่าย · จ่ายไปแล้วจริงกด ✅ · ไม่ได้จ่ายกด แล้วใส่เหตุผล (ยอดไปคลังพักให้ 2 ฝ่ายเคลียร์)')}
         </div>}
         {/* แท็บย่อย: คำเตือนลงใต้แถบกรอง (ลำดับ แท็บ → แถบกรอง → เนื้อหา) */}
         {!embedded && <>
         {loadErr && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 6 }}>⚠ {tr('โหลดคิวไม่สำเร็จ')}: {loadErr}</div>}
-        {!canIssue && <div style={{ color: 'var(--amber)', fontSize: 13, marginBottom: 6 }}>🔒 {tr('ดูอย่างเดียว — ยืนยัน/ปฏิเสธต้องมีสิทธิ์ลงจ่ายพาร์ทเข้าไลน์ (line_stock:issue)')}</div>}
+        {!canIssue && <div style={{ color: 'var(--amber)', fontSize: 13, marginBottom: 6 }}><Icon glyph="🔒" size="1em" /> {tr('ดูอย่างเดียว — ยืนยัน/ปฏิเสธต้องมีสิทธิ์ลงจ่ายพาร์ทเข้าไลน์ (line_stock:issue)')}</div>}
         </>}
         <FilterBar>
           <LineSelect lines={lineRows} value={line} onChange={setLine} placeholder={ALL.line} />
-          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} />
+          <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} toToolBar={hosted} />
           {canIssue && shown.length > 0 && (
             <button type="button" style={btn('go')} disabled={!!busy} onClick={confirmAll}>
               ✅ {tr('ยืนยันจ่ายทั้งหมดที่เห็น')} ({shown.length})
             </button>
           )}
           {embedded && <><span className="spacer" /><InfoMore label={tr('หน้านี้ทำอะไร')}>
-            {tr('ไลน์ถูกตัดตอนปิดใบผลิตจนติดลบ ขณะที่ STORE ในระบบยังมีของ = สโตร์ยื่นของให้แล้วแต่ไม่ได้ลงจ่าย · จ่ายไปแล้วจริงกด ✅ · ไม่ได้จ่ายกด 🚫 แล้วใส่เหตุผล (ยอดไปคลังพักให้ 2 ฝ่ายเคลียร์)')}
+            {tr('ไลน์ถูกตัดตอนปิดใบผลิตจนติดลบ ขณะที่ STORE ในระบบยังมีของ = สโตร์ยื่นของให้แล้วแต่ไม่ได้ลงจ่าย · จ่ายไปแล้วจริงกด ✅ · ไม่ได้จ่ายกด แล้วใส่เหตุผล (ยอดไปคลังพักให้ 2 ฝ่ายเคลียร์)')}
           </InfoMore></>}
         </FilterBar>
         {embedded && banner}
         {embedded && <>
         {loadErr && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 6 }}>⚠ {tr('โหลดคิวไม่สำเร็จ')}: {loadErr}</div>}
-        {!canIssue && <div style={{ color: 'var(--amber)', fontSize: 13, marginBottom: 6 }}>🔒 {tr('ดูอย่างเดียว — ยืนยัน/ปฏิเสธต้องมีสิทธิ์ลงจ่ายพาร์ทเข้าไลน์ (line_stock:issue)')}</div>}
+        {!canIssue && <div style={{ color: 'var(--amber)', fontSize: 13, marginBottom: 6 }}><Icon glyph="🔒" size="1em" /> {tr('ดูอย่างเดียว — ยืนยัน/ปฏิเสธต้องมีสิทธิ์ลงจ่ายพาร์ทเข้าไลน์ (line_stock:issue)')}</div>}
         </>}
         {embedded && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 13 }}>
             <span style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--amber-dim)', color: 'var(--amber)', fontWeight: 700 }}>{tr('ค้าง')} {rows.length} {tr('รายการ')}</span>
-            {overdueN > 0 && <span style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700 }}>⏰ {tr('เกิน 1 กะ')} {overdueN}</span>}
+            {overdueN > 0 && <span style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700 }}><Icon glyph="⏰" size="1em" /> {tr('เกิน 1 กะ')} {overdueN}</span>}
           </div>
         )}
         {embedded && !rows.length && !loadErr && <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีรายการค้าง — ไลน์ไม่ติดลบ หรือ STORE ในระบบไม่มีของให้ย้าย')}</div>}
@@ -170,12 +173,12 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
                     <td style={{ ...td, textAlign: 'right', color: 'var(--red)', fontWeight: 600 }}>−{fmt(r.gap)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmt(r.store_qty)}{Number(r.movable) < Number(r.gap) && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('ย้ายได้')} {fmt(r.movable)}</div>}</td>
                     <td style={td}>
-                      <span style={{ color: r.overdue ? 'var(--red)' : 'var(--text2)' }}>{r.overdue ? '⏰ ' : ''}{when(r.since)}</span>
+                      <span style={{ color: r.overdue ? 'var(--red)' : 'var(--text2)' }}>{r.overdue ? <><Icon glyph="⏰" size="1em" /></> : ''}{when(r.since)}</span>
                     </td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
                       {canIssue && rejectFor !== k && <>
                         <button type="button" style={btn('go')} disabled={!!busy} onClick={() => confirmOne(r)}>{busy === k ? '…' : `✅ ${tr('จ่ายไปแล้ว')}`}</button>{' '}
-                        <button type="button" style={btn('sub')} disabled={!!busy} onClick={() => { setRejectFor(k); setReason(''); }}>🚫 {tr('ไม่ได้จ่าย')}</button>
+                        <button type="button" style={btn('sub')} disabled={!!busy} onClick={() => { setRejectFor(k); setReason(''); }}><Icon glyph="🚫" size="1em" /> {tr('ไม่ได้จ่าย')}</button>
                       </>}
                       {canIssue && rejectFor === k && (
                         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>

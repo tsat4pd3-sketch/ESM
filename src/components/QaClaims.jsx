@@ -28,6 +28,7 @@ import { isOpenQaDoc, qaDocInFilter, QA_CANCELLED, claimFlow } from '../utils/qa
 import StepFlow from './StepFlow';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const STATUS = {
   open: { label: 'รับเรื่องแล้ว', color: '#ef4444' },
   investigating: { label: 'กำลังสอบสวน', color: '#f59e0b' },
@@ -220,10 +221,10 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       {/* ── สรุปสั้น: ตัวเลขที่ผู้จัดการถามก่อนเสมอ ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
         {[
-          [tr("📮 เคลมที่ยังไม่ปิด"), openList.length, openList.length ? '#f59e0b' : '#22c55e', tr("ทั้งหมดในทะเบียน")],
-          [tr("⏰ เลยกำหนดตอบ"), overdue.length, overdue.length ? '#ef4444' : '#22c55e', tr("ยังไม่ได้ตอบลูกค้า")],
-          [tr("🔁 เคลมซ้ำ"), sureIds.size, sureIds.size ? '#ef4444' : '#22c55e', maybeIds.size ? `+ ${tr("อาจซ้ำอีก")} ${maybeIds.size} ${tr("ใบ (ใน")} ${REPEAT_MONTHS} ${tr("เดือน")})` : `${tr("พาร์ท+อาการเดิมใน")} ${REPEAT_MONTHS} ${tr("เดือน")}`],
-          [tr("🛠 ผูก 8D แล้ว"), scoped.filter((c) => c.capa_id).length, undefined, `${tr("จากทั้งหมด")} ${scoped.length} ${tr("ใบ")}`],
+          [tr("เคลมที่ยังไม่ปิด"), openList.length, openList.length ? '#f59e0b' : '#22c55e', tr("ทั้งหมดในทะเบียน")],
+          [tr("เลยกำหนดตอบ"), overdue.length, overdue.length ? '#ef4444' : '#22c55e', tr("ยังไม่ได้ตอบลูกค้า")],
+          [tr("เคลมซ้ำ"), sureIds.size, sureIds.size ? '#ef4444' : '#22c55e', maybeIds.size ? `+ ${tr("อาจซ้ำอีก")} ${maybeIds.size} ${tr("ใบ (ใน")} ${REPEAT_MONTHS} ${tr("เดือน")})` : `${tr("พาร์ท+อาการเดิมใน")} ${REPEAT_MONTHS} ${tr("เดือน")}`],
+          [tr("ผูก 8D แล้ว"), scoped.filter((c) => c.capa_id).length, undefined, `${tr("จากทั้งหมด")} ${scoped.length} ${tr("ใบ")}`],
         ].map(([label, val, color, sub]) => (
           <div key={label} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '10px 13px' }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
@@ -236,7 +237,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       {(sureIds.size > 0 || maybeIds.size > 0) && (
         <div style={{ padding: '9px 13px', borderRadius: 'var(--r-md)', border: `1px solid ${sureIds.size ? '#ef444466' : '#f59e0b66'}`, background: sureIds.size ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.10)', fontSize: 12.5, lineHeight: 1.6 }}>
           {sureIds.size > 0 && <div style={{ color: '#ef4444' }}>
-            🔁 <b>{tr('เคลมซ้ำ')} {sureIds.size} {tr('ใบ')}</b> {tr('— พาร์ทเดิม อาการเดิม กลับมาภายใน')} {REPEAT_MONTHS} {tr("เดือน")}
+            <Icon glyph="🔁" size="1em" /> <b>{tr('เคลมซ้ำ')} {sureIds.size} {tr('ใบ')}</b> {tr('— พาร์ทเดิม อาการเดิม กลับมาภายใน')} {REPEAT_MONTHS} {tr("เดือน")}
             <span style={{ color: 'var(--text2)' }}> {tr('· มาตรการจาก 8D ครั้งก่อน')}<b>{tr('ยังไม่ได้ผลจริง')}</b> {tr('— ทบทวนของเดิม อย่าเปิด 8D ใบใหม่ด้วยวิธีเดิม (IATF §10.2.3)')}</span>
           </div>}
           {maybeIds.size > 0 && <div style={{ color: '#f59e0b', marginTop: sureIds.size ? 5 : 0 }}>
@@ -316,11 +317,11 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           return (
             <div style={{ marginBottom: 14, padding: '10px 13px', borderRadius: 'var(--r-md)', border: `1px solid ${sure.length ? '#ef444466' : '#f59e0b66'}`, background: sure.length ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.10)', fontSize: 12.5, lineHeight: 1.65 }}>
               <b style={{ color: sure.length ? '#ef4444' : '#f59e0b' }}>
-                {sure.length ? `🔁 ${tr("เคลมซ้ำ — พาร์ทนี้เคยถูกเคลมด้วยอาการเดียวกันมาแล้ว")} ${sure.length} ${tr("ครั้ง")}` : `❓ ${tr("พาร์ทนี้เคยถูกเคลมเรื่องชิ้นส่วนเดียวกัน")} ${repeats.length} ${tr("ครั้ง — ตรวจดูว่าอาการเดียวกันไหม")}`}
+                {sure.length ? `${tr("เคลมซ้ำ — พาร์ทนี้เคยถูกเคลมด้วยอาการเดียวกันมาแล้ว")} ${sure.length} ${tr("ครั้ง")}` : `❓ ${tr("พาร์ทนี้เคยถูกเคลมเรื่องชิ้นส่วนเดียวกัน")} ${repeats.length} ${tr("ครั้ง — ตรวจดูว่าอาการเดียวกันไหม")}`}
               </b>
               <div style={{ color: 'var(--text2)', marginTop: 4 }}>
                 {repeats.slice(0, 4).map((r) => (
-                  <div key={r.id}>{r._sure ? '🔁' : '❓'} {r.claim_date} · {r.claim_no} — {(r.defect_desc || '').slice(0, 60)}</div>
+                  <div key={r.id}>{r._sure ? <><Icon glyph="🔁" size="1em" /></> : '❓'} {r.claim_date} · {r.claim_no} — {(r.defect_desc || '').slice(0, 60)}</div>
                 ))}
               </div>
               {sure.length > 0 && (
@@ -402,7 +403,7 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
             <button style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
               if (!detail.reply_note?.trim()) { toast.error(tr("กรอกสรุปที่ตอบลูกค้าก่อน")); return; }
               save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
-            }}>{tr('📤 บันทึกว่าตอบลูกค้าแล้ว')}</button>
+            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</button>
           )}
           {canManage && detail.id && isOpenQaDoc(detail) && (
             <button style={btnSt('#22c55e')} disabled={busy} onClick={() => {

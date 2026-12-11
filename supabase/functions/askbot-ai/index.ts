@@ -13,8 +13,8 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 /* ต้องตรงกับ LLM_TOOL_KEYS ใน src/utils/askBotLlm.js — เทส askBotLlm.test.mjs อ่านไฟล์นี้เทียบ */
-const ALLOWED = new Set(['oee', 'oee_lowest', 'downtime_top', 'down_now', 'mo_open', 'fourm_pending', 'scrap_report', 'defect_top', 'attendance', 'production']);
-const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
+const ALLOWED = new Set(['oee', 'oee_lowest', 'downtime_top', 'down_now', 'mo_open', 'fourm_pending', 'scrap_report', 'defect_top', 'attendance', 'electricity', 'stock_min', 'dt_search', 'overview', 'production']);
+const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';   // 09/12 ลองจริง: 3.8-flash ค้าง/503 · 3.5-flash-lite ~1 วิ
 const MAX_Q = 300, MAX_SYS = 1500, MAX_BODY = 20_000;
 /* ⏱️ 09/12 ลองจริงครั้งแรก 15 วิ ไม่พอ (Gemini ยังไม่ตอบ) ⇒ 28 วิ + log เวลา/โทเคนคิด (ไม่ log ข้อความคำถาม) */
 

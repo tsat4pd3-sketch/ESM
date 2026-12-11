@@ -8,6 +8,7 @@ import CalcFormulaField from '../../components/inspect/CalcFormulaField';
 import { tr } from '../../utils/i18n';
 import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';   // 🛡️ 08/12
 import { S } from './shared';
+import Icon from '../../components/Icon';
 
 // ─── CheckpointCard ───────────────────────────────────────────────────────────
 export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onCpImage, isPinning, onPinToggle, onUnpin, hasImage, categories, allCategories, methods, calcOptions, calcIssues, isAm = false }) {
@@ -47,14 +48,14 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
           <label style={S.label}>{tr('วิธีการตรวจสอบ')}</label>
           <select value={cp.checking_method ?? ''} onChange={e => onChange({ checking_method: e.target.value || null })}>
             <option value="">{tr('— ไม่ระบุ —')}</option>
-            {(methods ?? []).map(m => <option key={m.code} value={m.code}>{m.icon} {tr(m.label)}</option>)}
+            {(methods ?? []).map(m => <option key={m.code} value={m.code}>{tr(m.label)}</option>)}
           </select>
         </div>
       </div>
       {/* 🛡️ Safety device (08/12 · utils/safetyDevice.js) — ทุกชนิดหัวข้อ ทั้งใบ AM/PM · ป้ายอย่างเดียว ไม่เปลี่ยนวิธีตรวจ */}
       <label title={tr(SAFETY_DEVICE_HINT)} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', marginBottom: 10, cursor: 'pointer' }}>
         <input type="checkbox" checked={isSafetyDevice(cp)} onChange={e => onChange({ is_safety_device: e.target.checked })} />
-        🛡 {SAFETY_DEVICE_LABEL} <span style={{ color: 'var(--muted)' }}>{tr('(หัวข้อนี้ตรวจอุปกรณ์ความปลอดภัย)')}</span>
+        <Icon glyph="🛡" size="1em" /> {SAFETY_DEVICE_LABEL} <span style={{ color: 'var(--muted)' }}>{tr('(หัวข้อนี้ตรวจอุปกรณ์ความปลอดภัย)')}</span>
       </label>
       {/* 📈 SPC อุปกรณ์ (26/11 · utils/equipSpc.js) — ข้อตัวเลขขึ้นกราฟอัตโนมัติ · ปิดได้สำหรับตัวนับ/ข้อที่ไม่ใช่ค่ากระบวนการ */}
       {(cp.type === 'variable' || cp.type === 'measure') && (
@@ -79,7 +80,7 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
             {AM_CHECKERS.map(k => (
               <button key={k} type="button" onClick={() => onChange({ am_checker: k })} style={S.freqBtn(amCheckerOf(cp) === k)}
                 title={k === 'tech' ? tr('ช่างของฝ่ายผลิตตรวจ — ไม่อยู่ในใบพนักงาน · บันทึกที่แท็บ "งานช่าง AM" (บัตรต้องเป็นช่าง)') : tr('พนักงานตรวจในใบ AM ปกติ')}>
-                {AM_CHECKER_META[k].icon} {tr(AM_CHECKER_META[k].label)}
+                <Icon glyph={AM_CHECKER_META[k].icon} size="1em" /> {tr(AM_CHECKER_META[k].label)}
               </button>
             ))}
           </div>
@@ -89,7 +90,7 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
       <div style={{ display: 'flex', gap: 6, marginBottom: (isVar || cp.type === 'measure') ? 10 : 0, flexWrap: 'wrap' }}>
         {['variable', 'measure', 'attribute', 'note'].map(t => {
           const colors = { variable: 'var(--blue)', measure: 'var(--green)', attribute: '#9b8de8', note: '#f59a3f' }
-          const lbl = { variable: '📏 Variable', measure: '📊 ค่าวัด', attribute: '✅ OK/NG', note: 'Note' }
+          const lbl = { variable: 'Variable', measure: 'ค่าวัด', attribute: '✅ OK/NG', note: 'Note' }
           return (
             <button key={t} onClick={() => onChange(t === 'variable' ? { type: t } : { type: t, calc: null })} style={S.typeBtn(cp.type === t, colors[t])}>{lbl[t]}</button>
           )

@@ -783,6 +783,7 @@ migration `20260924_kpi_unit_decimals_summary_main.sql` (**apply แล้ว**)
 
 ## ⚡ KPI ช่างคำนวณเองตามสูตรทางการ (2026-09-24 · user ส่ง KPI Guideline 2026 ซ้ำ)
 
+> 🔗 **11/12 จับคู่ทีมช่างกับขอบเขตด้วย `org_node_id` ก่อนชื่อ** (user: "internal satisfaction ขึ้นแค่ jig กับ die แต่ MTN 2140456000 ไม่ขึ้น") — ทีม `maintenance` ตั้ง `dept_name='MTN'` แต่หน่วยในผังชื่อ "Maintenance" ⇒ `mtnTeam` ของบอร์ดจับคู่ด้วยชื่อไม่เจอ = สาย ⚡ ไม่ติดทั้ง 5 ตัวสำหรับ CC 2140456000 (JIG/DIE ติดเพราะชื่อตรง) · แก้: `orgScope` ใส่ `node_id` ในตัวเลือกส่วนงาน/แผนก → `ObeyaKpiBoard.mtnTeam` หา `mtn_teams.org_node_id` ที่ตรงกับหน่วยของขอบเขตก่อน แล้วค่อยถอยไปชื่อ · ทีมที่ไม่ผูก org_node_id ใน `/pm-teams` ยังต้องตั้งชื่อให้ตรง
 > ⭐ **08/12 ตัวที่ 5 — `Internal Satisfaction` (user: "internal sat ไม่ขึ้นใน kpi และไม่ถูกแยกตาม cc")** · เดิมเป็นช่องกรอกมือ ทั้งที่ผู้แจ้งให้คะแนน 5 ด้าน × 3 ในใบ MO ตอนรับมอบอยู่แล้ว
 > · สูตร = Σ คะแนนที่ให้ ÷ Σ คะแนนเต็ม × 100 (ด้านที่เว้นว่างไม่นับเป็นคะแนนเต็ม · ใบที่ไม่ให้คะแนนไม่เข้า) = กติกาเดียวกับ `satScore()` (`utils/mtnMoForm.js`) และแผง "ความพึงพอใจเฉลี่ย" ใน `/mtn-analysis` · ตรง "Actual Score ÷ Total Score × 100" ใน `docs/KPI-RAW-INPUT-DESIGN.md`
 > · ที่มา: RPC `kpi_mtn_rollup` เพิ่มก้อน `sat[] {m, team, n, score_sum, full_sum}` (เดือนของ `ho_at` · ทีม = `mtn_dept` · migration `20261208_kpi_mtn_rollup_satisfaction_dr.sql` · apply DR แล้ว) → `kpiAuto.mtnAutoSeries` คืน `internal_sat` + `sat_n/sat_score/sat_full` ต่อเดือน · จับคู่แถวนิยามด้วยชื่อ `/internal\s*sat/i` (`MTN_AUTO_KPIS` key `internal_sat`)
@@ -1303,6 +1304,8 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
 | `plant` | `sale_total` · `sale_product` · `sale_trading` (ใหม่) · `cogs` · `days_in_month` | **คนกลางคนเดียว** ที่ขอบเขต ทั้งโรงงาน — ทุกสูตรของทุกหน่วยอ่านตัวเดียวกัน |
 | `unit` | `dl` · `oh` · `raw_material` · `inventory_baht` · `manpower` · `cost_100p` | หน่วยกรอก "ยอดเงิน" ที่ขอบเขตตัวเอง · ที่ ทั้งโรงงาน = ยอดรวมโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน) |
 
+> 💰 **08/12 `cost_100p` ที่ ทั้งโรงงาน = มาจากหน้า 100P & CR อัตโนมัติ** (trigger `act01_kpi_rollup` · แถว `created_by_name='act01-rollup'` · 100P + CR ภายใน + CR PUR เฉพาะเดือนที่มียอดขาย) ⇒ แผงตัวเลขฐาน**ล็อก 🔒** ช่องนี้เมื่อปีนั้นมีโปรเจค (`KpiBaseInputsPanel lockOf` · แบบเดียวกับ csat_*) · ยอดขาย `sale_product` ยังกรอกที่นี่ที่เดียว แล้วหน้า 100P อ่านไป · 📄 `activity-100p.md` §Single source
+
 **กติกา (`utils/kpiFormula.js` · pure · เทส `kpiFormula.test.mjs`):**
 - `applyFormulaEntries(defs, entries, buildBaseIndex(rows), org)` → นิยามที่ `provider='formula'` + `provider_config.formula` ได้ค่ารายเดือนจาก
   `evalFormula` · plant var อ่านจาก `plant` เสมอ · unit var อ่านจากขอบเขตของนิยาม (canonical แล้ว) **ไม่ถอยไปใช้ของโรงงาน**
@@ -1329,6 +1332,9 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
 - %RM ระดับโรงงาน (`value_scope='plant'`) ใช้ `raw_material` ที่ ทั้งโรงงาน · ข้อย่อย DL/OH แยก (`dl_pct`/`oh_pct`) ตั้งเพิ่มได้ทันที
 
 ### 📥 นำเข้าจาก Excel ของบัญชี + 👥 กำลังคนอัตโนมัติ (2026-10-15 · user: "บัญชีส่งไฟล์ excel ทุกเดือน ทำหน้าอัพโหลดให้อ่านเลย" · "จำนวนคน sale/head อีก")
+- 🏭 **11/12 ชีทระดับโรงงาน ห้ามไหลเข้าหน่วยย่อย (user: "ทำไมดึงไม่ตรง")** — เคสจริง: เปิดตัวนำเข้าตอนดู PD3 แล้วเลือก "2.PL Summary." (P&L รวม) ⇒ แถว Direct Labour/Overhead/RM ของ**ทั้งโรงงาน** (DL 3.88M · OH 13.95M) ถูกเสนอให้เขียนทับค่าของ PD3 (1.80M · 1.41M) เพราะตัวแปร `level:'unit'` ชี้ไป "หน่วยที่ดูอยู่" เสมอ (ยอดขาย/COGS ไม่กระทบเพราะเป็น `level:'plant'`)
+  ⇒ `sheetScope(grid, name, { unitNames })` (`utils/kpiBaseImport.js` · เทส): ชีทที่จับแถวยอดขาย/COGS ได้ = **ระดับโรงงาน** · ชื่อชีทมีชื่อหน่วย = ระดับหน่วย · อื่น = unknown · โมดัล: ชีทระดับโรงงาน + ดูหน่วยย่อย = ปิดช่องตัวแปรระดับหน่วย + แบนเนอร์แดง "ยอดเงินของหน่วยจะไม่ถูกนำเข้าเป็นค่าของ PD3" · ดู ทั้งโรงงาน ยังนำเข้า DL/OH ของโรงงานได้ตามเดิม
+  · ยังไม่มีชีทรายส่วนงานของ DL/OH/RM ในไฟล์บัญชีที่เห็น (6.BY Section = กำลังคน) ⇒ ค่าของหน่วยต้องมาจากไฟล์/ชีทที่บัญชีแยกให้ หรือกรอกมือ
 - **ยังไม่เห็นไฟล์จริงของบัญชี** ⇒ `KpiBaseImportModal` เป็นแบบ "เดาแล้วให้คนยืนยัน": `utils/kpiBaseImport.js` (pure · เทส) หาแถวตัวแปรจากคำในป้าย
   (`VAR_SYNONYMS` ไทย/อังกฤษ · ตัวเจาะจงจองก่อน: Sales from product ก่อน Total Sales) · หาคอลัมน์เดือนจากหัวตาราง (Jan/ม.ค./Date/เลข 1–12 ≥ 6 ช่อง) ·
   `parseNum` รับ "1,234.50" · "(5,000)" = ลบ · "-" = ไม่มี (**ไม่เขียนทับด้วย 0**) · ตัวคูณหน่วย บาท/พันบาท/ล้านบาท (กำลังคน/วันไม่คูณ)

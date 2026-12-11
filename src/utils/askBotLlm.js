@@ -17,6 +17,8 @@ import { INTENTS, parseQuestion } from './askBot.js';
 const PERIODS = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'month'];
 const SHIFTS = ['day', 'night', 'current', 'previous'];
 
+/* ชนิดทะเบียนของ stock_min → คำที่ stockKindOf() อ่านออก */
+const KIND_TEXT = { line: 'หน้าไลน์', spare: 'อะไหล่', kanban: 'คัมบัง' };
 /* คำอธิบายเครื่องมือ (ให้ AI อ่าน) + ประโยคมาตรฐานที่ parseQuestion จับเจตนาได้แน่ */
 const TOOL_DEFS = {
   oee:           { say: 'oee',                desc: 'ค่า OEE (%A %P %Q) ของไลน์ที่ระบุ — ต้องมีชื่อไลน์', subject: 'line', needSubject: true },
@@ -28,6 +30,10 @@ const TOOL_DEFS = {
   scrap_report:  { say: 'ใบสแครป',             desc: 'ยอดตามใบรายงานของเสีย (scrap report) — ใช้เมื่อพูดถึง "ใบ" สแครปเท่านั้น', subject: 'line' },
   defect_top:    { say: 'ของเสียสูงสุด',        desc: 'ของเสีย/งานเสียจากรายงานผลิต จัดอันดับ — ใส่ไลน์ได้', subject: 'line' },
   attendance:    { say: 'มาทำงานกี่คน',         desc: 'จำนวนคนมาทำงาน/ลา/ยังไม่เช็คชื่อ (ทีละวัน) — ใส่ไลน์ได้', subject: 'line' },
+  electricity:   { say: 'ค่าไฟ',               desc: 'ค่าไฟ/หน่วยไฟฟ้าที่ใช้ (kWh · บาท) รายเดือน — ไม่ระบุไลน์ = ทั้งโรงงาน', subject: 'line' },
+  stock_min:     { say: 'ต่ำกว่าขั้นต่ำ',       desc: 'ของที่ถึง/ต่ำกว่าขั้นต่ำ (min) — kind: line=ของหน้าไลน์ spare=อะไหล่ช่าง kanban=คัมบัง · ผู้ใช้ไม่บอกชนิด = ไม่ต้องใส่ kind', subject: 'line', timeless: true, kind: true },
+  dt_search:     { say: 'ปัญหา',               desc: 'ค้นประวัติปัญหา/เครื่องหยุดจากคำในรายละเอียดหรือเลขเครื่อง เช่น "ปัญหา nut feed"', subject: 'keyword', needSubject: true },
+  overview:      { say: 'สถานการณ์',            desc: 'สรุปสถานการณ์รวม (ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง) — ใส่ไลน์ได้', subject: 'line' },
   production:    { say: 'ยอดผลิต',             desc: 'ยอดผลิต (ชิ้น) ของไลน์หรือพาร์ท — ไม่ระบุชื่อ = ยอดรวมทุกไลน์ (ภาพรวม/ทั้งหมด/ทั้งโรงงาน)', subject: 'any' },
 };
 
@@ -42,9 +48,11 @@ export function llmTools() {
     const props = {};
     const required = [];
     if (d.subject) {
-      props.subject = { type: 'string', description: d.subject === 'any' ? 'ชื่อไลน์หรือพาร์ทตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ถามรวม/ทั้งหมด = ไม่ต้องใส่' : 'ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต' };
+      props.subject = { type: 'string', description: d.subject === 'any' ? 'ชื่อไลน์หรือพาร์ทตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ถามรวม/ทั้งหมด = ไม่ต้องใส่'
+        : d.subject === 'keyword' ? 'คำค้นตามที่ผู้ใช้พิมพ์ (ห้ามแปล)' : 'ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต' };
       if (d.needSubject) required.push('subject');
     }
+    if (d.kind) props.kind = { type: 'string', enum: Object.keys(KIND_TEXT), description: 'ชนิดทะเบียน · ไม่ได้บอก = ไม่ต้องใส่' };
     if (!d.timeless) {
       props.period = { type: 'string', enum: PERIODS, description: 'ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่' };
       props.month = { type: 'integer', minimum: 1, maximum: 12, description: 'เลขเดือน เมื่อ period = month' };
@@ -98,6 +106,10 @@ export function toolCallToQuestion(call, { today, shiftNow = null } = {}) {
   const subject = d.subject ? cleanSubject(a.subject) : '';
   if (d.needSubject && !subject) return null;          // ไม่มีชื่อ = ให้ทางเดิมถามกลับเอง
   if (subject) parts.push(subject);
+  if (d.kind && a.kind != null) {
+    if (!KIND_TEXT[a.kind]) return null;
+    parts.push(KIND_TEXT[a.kind]);
+  }
 
   if (!d.timeless) {
     if (a.period != null && !PERIODS.includes(a.period)) return null;

@@ -21,10 +21,12 @@ import StepFlow from './StepFlow';
 import { toast } from './Toast';
 import MatLabel from './MatLabel';
 import SearchInput from './SearchInput';
+import { usePageTools, useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import Segmented from './Segmented';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const COLS = 'id, created_at, source, ref_id, line_name, mat_no, part_name, sent_qty, received_qty, short_qty, work_date, reported_by, note, status, proposed_outcome, proposed_by, proposed_side, proposed_at, confirmed_by, confirmed_side, resolved_at, resolved_by, resolve_note, sap_doc';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const dt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -80,7 +82,7 @@ export default function StockDiscrepancyReport() {
       sap_doc: sapDoc.trim() || null, resolve_note: note.trim() || null,
     }).eq('id', d.id).eq('status', 'open').select('id'), tr("เสนอผลเคลียร์"), { zeroMsg: tr("เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช") });
     setBusy(null);
-    if (ok) { toast.success(`🤝 ${tr("เสนอ")} "${outcomeLabel(outcome, d)}" ${tr("แล้ว — รออีกฝ่ายยืนยัน")}`); setForm(null); }
+    if (ok) { toast.success(`${tr("เสนอ")} "${outcomeLabel(outcome, d)}" ${tr("แล้ว — รออีกฝ่ายยืนยัน")}`); setForm(null); }
     load();
   };
 
@@ -134,6 +136,8 @@ export default function StockDiscrepancyReport() {
     downloadCsvDoc('csv_stock_discrepancy', `stock_discrepancy_${month || 'all'}`, [head.map(csvCell).join(','), ...body].join('\n'));
   };
 
+  const hosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: () => exportCsv(), disabled: !list.length, why: 'ไม่มีรายการ' }]);
+  const searchHosted = useToolBarHosted();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...card, display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -147,7 +151,7 @@ export default function StockDiscrepancyReport() {
           <b> {tr('อีกฝ่าย (คนละคน) ยืนยัน')}</b> {tr("ยอดจึงออกจากคลังพัก · ใส่เลขเอกสาร SAP ที่ใช้ปรับได้")}
           {!sides.length && <div style={{ marginTop: 4, color: 'var(--muted)' }}>{tr('บัญชีนี้ดูได้อย่างเดียว (ไม่มีสิทธิ์ heijunka:operate / wip_request:receive)')}</div>}
         </div>
-        <button className="tbtn" onClick={load} style={btn(false)}>{tr('↻ รีเฟรช')}</button>
+        {!hosted && <button className="tbtn" onClick={load} style={btn(false)}>{tr('↻ รีเฟรช')}</button>}
       </div>
 
       {err && <div style={{ ...card, color: 'var(--red)', fontSize: 13 }}>{tr('โหลดไม่สำเร็จ —')} {err}</div>}
@@ -180,10 +184,10 @@ export default function StockDiscrepancyReport() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Segmented value={view} onChange={setView} label={tr('สถานะ')}
           options={[{ value: 'open', label: tr("ยังไม่เคลียร์") }, { value: 'done', label: tr("เคลียร์แล้ว") }, { value: 'all', label: tr("ทั้งหมด") }]} />
-        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / เลข SAP / หมายเหตุ")} grow={false} />
+        <SearchInput value={q} onChange={setQ} fields={tr("MAT / ชื่อพาร์ท / ไลน์ / เลข SAP / หมายเหตุ")} grow={false} toToolBar={searchHosted} />
         {month && <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('เดือน')} {month} <button className="tbtn" onClick={() => setMonth('')} style={btn(false)}>{tr('✕ ทุกเดือน')}</button></span>}
         <div style={{ flex: 1 }} />
-        <button className="tbtn" onClick={exportCsv} disabled={!list.length} style={btn(false)}>⬇️ Export CSV</button>
+        {!hosted && <button className="tbtn" onClick={exportCsv} disabled={!list.length} style={btn(false)}>⬇️ Export CSV</button>}
       </div>
 
       <div style={card}>
@@ -244,7 +248,7 @@ export default function StockDiscrepancyReport() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(480px, 96vw)', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
-              {form.mode === 'propose' ? tr("🤝 เสนอผลเคลียร์") : tr("✔ ยืนยันผลเคลียร์")}
+              {form.mode === 'propose' ? <><Icon glyph="🤝" size="1em" /> {tr("เสนอผลเคลียร์")}</> : tr("✔ ยืนยันผลเคลียร์")}
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
               <MatLabel mat={form.d.mat_no} name={form.d.part_name} /> · {form.d.line_name} {tr('· ขาด')} <b>{fmt(form.d.short_qty)}</b>

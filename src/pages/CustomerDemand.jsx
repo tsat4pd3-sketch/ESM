@@ -8,7 +8,7 @@ import { inflowDestOf } from '../utils/partRefStock';   // 19/11 คลังท
 import { FRAME_START, frameMin, breaksToFrame } from '../utils/timeFrame';
 import { mergeById } from '../utils/mergeRows';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
@@ -17,7 +17,7 @@ import { buildPnIndex, pickStockMat, stockLookupKeys, matIssueText } from '../ut
 import CustomerSelect from '../components/CustomerSelect';
 import ProductSelect from '../components/ProductSelect';
 import useProducts from '../utils/useProducts';
-import { ImportButton } from '../components/ImportKit';
+import { ImportButton, importTool } from '../components/ImportKit';
 const PullSignalUpload = lazy(() => import('../components/PullSignalUpload'));   // 📥 อัพโหลด e-SMART (ตัวอ่าน xlsx โหลดตอนเปิดเท่านั้น)
 const OrderIntakeLog = lazy(() => import('../components/OrderIntakeLog'));       // 📜 ประวัติ order เข้าระบบ (3 ทางเข้า)
 const PullRoundsPanel = lazy(() => import('../components/PullRoundsPanel'));
@@ -34,6 +34,7 @@ import { storeBtn } from '../utils/storeUi'; // วันงาน + รอบ �
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 /* ─── DELIVERY — Shipping Time Chart + Ship-to Config (Logistic) ──────────
    ติดตามรอบส่งงานลูกค้ารายวัน (walkback 4 activity, FG stock, ranking ดิว)
@@ -60,9 +61,9 @@ const workDateStr = () => { const d = new Date(); if (d.getHours() < 8) d.setDat
 /* ─── Shipping Time Chart Tab (Logistic) ──────────────────────────────────── */
 const SHIP_STATUS = {
   pending:   { label: 'รอยืนยัน',    color: 'var(--amber)', next: 'confirmed', nextLabel: '✔️ ยืนยันออเดอร์แล้ว' },
-  confirmed: { label: 'ยืนยันแล้ว',  color: 'var(--blue)', next: 'prepared',  nextLabel: '📦 เตรียมของแล้ว' },
-  prepared:  { label: 'เตรียมแล้ว',  color: 'var(--blue)', next: 'loaded',    nextLabel: '🚛 โหลดขึ้นรถแล้ว' },
-  loaded:    { label: 'โหลดแล้ว',    color: 'var(--blue)', next: 'shipped',   nextLabel: '🚚 ส่งถึงลูกค้าแล้ว' },
+  confirmed: { label: 'ยืนยันแล้ว',  color: 'var(--blue)', next: 'prepared',  nextLabel: 'เตรียมของแล้ว' },
+  prepared:  { label: 'เตรียมแล้ว',  color: 'var(--blue)', next: 'loaded',    nextLabel: 'โหลดขึ้นรถแล้ว' },
+  loaded:    { label: 'โหลดแล้ว',    color: 'var(--blue)', next: 'shipped',   nextLabel: 'ส่งถึงลูกค้าแล้ว' },
   shipped:   { label: 'ส่งแล้ว',     color: 'var(--green)', next: null,        nextLabel: null },
   /* ปิดใบโดยไม่ได้ส่ง (ลูกค้ายกเลิก / ใบผี / นำเข้าผิด) — ไม่มี next ไม่นับเป็นงานค้าง
      ⚠️ ไม่มีใน SHIP_RANK ตั้งใจ: มันไม่ใช่ "ขั้นหนึ่งของ workflow" แต่เป็นทางออกข้างทาง */
@@ -140,7 +141,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     if (!addForm.due_date) { toast.error(tr("เลือกวันที่ส่ง")); return; }
     // ship-to นอกทะเบียน ship_to_plants (active) → ถามยืนยัน (2026-09-07 เดิมบล็อกแข็ง) — ป้าย/workflow ต่อลูกค้าจะไม่ครบจนกว่าจะตั้งที่แท็บ ⚙️ Ship-to Config
     if (addForm.customer && !(shipToCodes || []).includes(addForm.customer)
-      && !await askConfirm(`Ship-to ${addForm.customer} ${tr("ไม่มีในทะเบียน — ชาร์ต/workflow ต่อลูกค้าจะไม่ครบจนกว่าจะตั้งค่าที่แท็บ ⚙️ Ship-to Config · ใช้ค่านี้ต่อหรือไม่")}?`)) return;
+      && !await askConfirm(`Ship-to ${addForm.customer} ${tr("ไม่มีในทะเบียน — ชาร์ต/workflow ต่อลูกค้าจะไม่ครบจนกว่าจะตั้งค่าที่แท็บ Ship-to Config · ใช้ค่านี้ต่อหรือไม่")}?`)) return;
     setAddSaving(true);
     const rec = {
       customer: addForm.customer.trim() || null,
@@ -163,7 +164,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     }
     setAddSaving(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(`➕ ${tr("เพิ่ม")} order ${mat} × ${fmt(qty)} ${tr("แล้ว")}`);
+    toast.success(`${tr("เพิ่ม")} order ${mat} × ${fmt(qty)} ${tr("แล้ว")}`);
     setShowAdd(false);
     setAddForm(emptyAdd);
     if (addForm.due_date !== day && addForm.due_date >= workDateStr()) setDay(addForm.due_date);
@@ -213,7 +214,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
       return;
     }
     if (!upd || upd.length === 0) { toast.error(tr("ยกเลิกไม่สำเร็จ — มีคนเลื่อนสถานะใบนี้ไปก่อนแล้ว")); await load(); return; }
-    toast.success(`🚫 ${tr("ยกเลิกใบ")} ${o.mat_no} ${tr("แล้ว")}`);
+    toast.success(`${tr("ยกเลิกใบ")} ${o.mat_no} ${tr("แล้ว")}`);
     setPopup(null);
     await load();
   };
@@ -309,6 +310,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     } else { setFgStock({}); setMatMap({}); }
   }, [day]);
   useEffect(() => { load(); }, [load, refreshKey]);
+  /* 🧰 09/12 Tool Bar ขวาบน (หมวดจัดส่ง · UI §6.8.1): 🔄 รีเฟรช + 📥 e-SMART ขึ้นหัวเพจ · "เพิ่ม order ด่วน" = ปุ่มคำสั่งหลัก คงไว้ในแถบ */
+  const toolsHosted = usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }, canAdd && importTool('esmart', () => setShowPull(true))]);
 
   const shiftDay = (n) => {
     const d = new Date(`${day}T12:00:00`);
@@ -671,7 +674,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
             {tr('ค้างส่งจากวันก่อน')} {pastDueReal.length} {tr('ใบ — กดดู')}
           </button>
         )}
-        {canAdd && (
+        {canAdd && !toolsHosted && (
           /* 📥 e-SMART = ยอดยืนยันสุดท้ายก่อนส่งจากลูกค้า (ดู PullSignalUpload.jsx) — วางคู่ "เพิ่ม order ด่วน"
              เพราะเป็นทางเข้าของ order เหมือนกัน ต่างกันแค่ "คนคีย์" กับ "ลูกค้ายืนยันมาเป็นไฟล์" */
           <ImportButton k="esmart" onClick={() => setShowPull(true)} tone="quiet"
@@ -681,7 +684,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
         {canAdd && (
           <button onClick={() => { setAddForm({ ...emptyAdd, due_date: day >= workDateStr() ? day : workDateStr() }); setShowAdd(true); }}
             title={tr('ลูกค้าสั่งเพิ่มนอกไฟล์ EDI (สั่งด่วน/โทรสั่ง) — คีย์เข้าระบบได้ทันที ไม่ต้องรออัพโหลด 862')}
-            style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0 }}>
+            style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0, ...(toolsHosted ? { marginLeft: 'auto' } : null) }}>
             {tr("เพิ่ม order ด่วน")}
           </button>
         )}
@@ -706,7 +709,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(94vw, 460px)', maxHeight: '92vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('➕ เพิ่ม order ด่วน (คีย์มือ)')}</span>
+              <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่ม order ด่วน (คีย์มือ)')}</>}</span>
               <button onClick={() => setShowAdd(false)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>✕</button>
             </div>
             <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -766,7 +769,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
 
       {orders.length === 0 ? (
         <div style={{ ...card, padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-          {tr("ไม่มีรอบส่งงานในวันงาน")} {day} (08:00 → 08:00 {tr("วันถัดไป) — อัพโหลด Order ที่แท็บ 📤 อัพโหลด")}
+          {tr("ไม่มีรอบส่งงานในวันงาน")} {day} (08:00 → 08:00 {tr("วันถัดไป) — อัพโหลด Order ที่แท็บ อัพโหลด")}
         </div>
       ) : (
         <>
@@ -917,7 +920,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                   <div style={{ padding: '10px 14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)' }}>{(o.ship_time ? o.ship_time.slice(0, 5) : tr('⏳ ไม่ระบุเวลา'))}</span>
-                      <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'rgba(0,0,0,0.15)', color: plan ? '#94a3b8' : od ? '#ef4444' : pl ? '#f97316' : st.color }}>{plan ? tr('📋 แผน 862 · รอ e-SMART') : od ? tr('🔴 เลยเวลา') : pl ? tr('🟠 หลุดเฟส') : statusLabel(o)}</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'rgba(0,0,0,0.15)', color: plan ? '#94a3b8' : od ? '#ef4444' : pl ? '#f97316' : st.color }}>{plan ? <><Icon glyph="📋" size="1em" /> {tr('แผน 862 · รอ e-SMART')}</> : od ? tr('🔴 เลยเวลา') : pl ? tr('🟠 หลุดเฟส') : statusLabel(o)}</span>
                     </div>
                     {plan && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr('ลูกค้ายืนยันรอบจริงด้วย e-SMART — อัพไฟล์แล้วใบนี้จะถูกแทนด้วยยอดจริง')}</div>}
                     <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', marginTop: 2 }}>{custLabel ? custLabel(o.customer) : o.customer}{o.due_date !== day ? ` · ${tr("ส่งเช้า")} ${o.due_date}` : ''}</div>
@@ -982,14 +985,14 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         <button className="tbtn" onClick={() => cancelOrder(o)} disabled={busy === o.id}
                           title={tr('ยกเลิกใบนี้ (ลูกค้ายกเลิก / ใบผี) — ต้องระบุเหตุผล · ใบที่หักสต็อกไปแล้วยกเลิกไม่ได้')}
                           style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'rgba(148,163,184,0.12)', color: 'var(--muted)', border: '1px solid rgba(148,163,184,0.35)', fontFamily: 'var(--font-body)' }}>
-                          🚫
+                          <Icon glyph="🚫" size="1em" />
                         </button>
                       )}
                       {canAdd && o.source === 'manual' && o.status === 'pending' && (
                         <button className="tbtn" onClick={() => deleteManualOrder(o)}
                           title={tr('ลบได้เฉพาะใบคีย์มือที่ยังไม่เริ่ม workflow')}
                           style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
-                          🗑
+                          <Icon glyph="🗑" size="1em" />
                         </button>
                       )}
                     </div>
@@ -1004,7 +1007,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
           <FilterBar bare style={{ marginBottom: 0 }}>
             <Segmented value={cardFilter} onChange={setCardFilter} label={tr('สถานะรอบส่ง')} options={[
               { value: 'all',     label: ALL.status },
-              { value: 'todo',    label: `🕐 ${tr("ต้องทำ")} (${orders.filter(o => isOpenOrder(o) && !isPlan(o)).length})` },
+              { value: 'todo',    label: `${tr("ต้องทำ")} (${orders.filter(o => isOpenOrder(o) && !isPlan(o)).length})` },
               { value: 'overdue', label: `🔴 ${tr("เลยเวลา")} (${overdueCount})` },
               { value: 'shipped', label: `✅ ${tr("ส่งแล้ว")} (${shippedCount})` },
             ]} />
@@ -1052,9 +1055,9 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                   <PartCard
                     code={sap} name={o.part_name}
                     img={imgOf(sap)}
-                    status={{ label: plan ? '📋 แผน 862 · รอ e-SMART' : od ? ("🔴 " + tr("เลยเวลา")) : pl ? '🟠 หลุดเฟส' : statusLabel(o), color: cardColor }}
+                    status={{ label: plan ? 'แผน 862 · รอ e-SMART' : od ? ("🔴 " + tr("เลยเวลา")) : pl ? '🟠 หลุดเฟส' : statusLabel(o), color: cardColor }}
                     metric={{ label: tr("จำนวนส่ง"), value: fmt(o.qty), unit: tr("ชิ้น") }}
-                    aside={{ label: tr("รอบส่ง"), value: `🕐 ${o.ship_time ? o.ship_time.slice(0, 5) : tr('ไม่ระบุเวลา')}${o.due_date !== day ? ` (${tr('เช้า')} ${(o.due_date || '').slice(5)})` : ''} · ${o.customer ? (custLabel ? custLabel(o.customer) : o.customer) : '—'}` }}
+                    aside={{ label: tr("รอบส่ง"), value: `${o.ship_time ? o.ship_time.slice(0, 5) : tr('ไม่ระบุเวลา')}${o.due_date !== day ? ` (${tr('เช้า')} ${(o.due_date || '').slice(5)})` : ''} · ${o.customer ? (custLabel ? custLabel(o.customer) : o.customer) : '—'}` }}
                     rows={[
                       { k: tr("เลขลูกค้า"), v: o.customer_part_no && o.customer_part_no !== sap ? o.customer_part_no : null },
                       { k: 'PO / Dock', v: [o.order_no && `PO ${o.order_no}`, o.dock_code && `Dock ${o.dock_code}`].filter(Boolean).join(' · ') || null },
@@ -1199,11 +1202,11 @@ function WorkflowSection({ canEdit }) {
       </div>
       {/* ⭐ 2 กติกาที่คนตั้งค่าต้องเห็น ไม่งั้นตั้งแล้วไม่รู้ว่าจะเกิดอะไรขึ้นหน้างาน */}
       <div style={{ fontSize: 12, color: 'var(--text2)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 12px', marginBottom: 12, lineHeight: 1.65 }}>
-        🏁 <strong>{tr("เฟสท้ายสุด = จบงาน")}</strong> — {tr("พอกดถึงเฟสล่างสุดของตาราง ระบบปิดรอบส่งให้เลย ไม่มีปุ่มให้กดต่อ")}
+        <Icon glyph="🏁" size="1em" /> <strong>{tr("เฟสท้ายสุด = จบงาน")}</strong> — {tr("พอกดถึงเฟสล่างสุดของตาราง ระบบปิดรอบส่งให้เลย ไม่มีปุ่มให้กดต่อ")}
         {lastStep && <> {tr('(ตอนนี้คือ')} <strong style={{ color: 'var(--blue)' }}>{lastStep.name}</strong>)</>}
         {lastStep && lastStep.requires_status !== 'shipped' && <> {tr('· เหมาะกับลูกค้าที่')}<strong>{tr('เอารถ milk run มารับเอง')}</strong> {tr('— ของขึ้นรถแล้วงานของเราจบตรงนั้น')}</>}
         <br />
-        📦 <strong>{tr('หักสต็อก')}</strong> — {tr("ติ๊กเฟสที่ของถูกตัดออกจาก warehouse จริง (ให้ตรงกับ SAP ที่ตัดตั้งแต่ย้ายของไปพื้นที่ shipping area ก่อนขึ้นรถ")})
+        <Icon glyph="📦" size="1em" /> <strong>{tr('หักสต็อก')}</strong> — {tr("ติ๊กเฟสที่ของถูกตัดออกจาก warehouse จริง (ให้ตรงกับ SAP ที่ตัดตั้งแต่ย้ายของไปพื้นที่ shipping area ก่อนขึ้นรถ")})
         {' '}{tr('ตอนนี้หักตอน')} <strong style={{ color: 'var(--blue)' }}>{cutStep ? cutStep.name : tr('จบงาน (ค่าเริ่มต้น — ยังไม่ติ๊กเฟสไหน)')}</strong> · {tr("หักครั้งเดียวต่อรอบส่งเสมอ ติ๊กหลายเฟสจะยึดเฟสแรกสุด")}
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -1226,7 +1229,7 @@ function WorkflowSection({ canEdit }) {
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
           <thead><tr style={{ background: 'var(--bg2)' }}>
-            {[tr("ลำดับ"), tr("ชื่อเฟส"), tr("ก่อนเวลาส่ง (นาที)"), tr("ต้องถึงสถานะ"), tr("📦 หักสต็อก"), ''].map(h => (
+            {[tr("ลำดับ"), tr("ชื่อเฟส"), tr("ก่อนเวลาส่ง (นาที)"), tr("ต้องถึงสถานะ"), tr("หักสต็อก"), ''].map(h => (
               <th key={h} style={{ padding: '8px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>{tr(h)}</th>
             ))}
           </tr></thead>
@@ -1249,7 +1252,7 @@ function WorkflowSection({ canEdit }) {
                         onChange={e => setVal(r, 'deducts_stock', e.target.checked)} style={{ width: 'auto', margin: 0 }} />
                       {tr('หักที่เฟสนี้')}
                     </label>
-                  ) : <span style={{ fontSize: 12 }}>{r.deducts_stock ? tr('📦 หักที่เฟสนี้') : '—'}</span>}
+                  ) : <span style={{ fontSize: 12 }}>{r.deducts_stock ? <><Icon glyph="📦" size="1em" /> {tr('หักที่เฟสนี้')}</> : '—'}</span>}
                   {r.id === cutStep?.id && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: 'var(--blue)' }}>{tr('← จุดหักจริง')}</span>}
                 </td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
@@ -1307,6 +1310,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
     setDraft({});
   }, []);
   useEffect(() => { load(); }, [load]);
+  usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]);   // 🧰 09/12 🔄 ขวาบน
 
   const save = async (code) => {
     const d = draft[code];
@@ -1348,7 +1352,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
       <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--text)', marginBottom: 4, fontFamily: 'var(--font-display)' }}>Ship-to Plant Config</div>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
         {tr("ตั้งชื่อลูกค้าให้ code ปลายทางจากไฟล์ EDI (เช่น GRBNA → AAT) — ชื่อนี้จะแสดงแทน code ในทุกหน้าจอ · code ใหม่จากไฟล์ EDI จะถูกเพิ่มเข้าลิสต์นี้อัตโนมัติ")}
-        · 🔒 <b>{tr('ลำดับในชาร์ต')}</b> = {tr("แถวลูกค้าบน Shipping Time Chart (เลขน้อยอยู่บน · ล็อกตายตัวทุกวัน · ว่าง = ต่อท้าย")})
+        · <Icon glyph="🔒" size="1em" /> <b>{tr('ลำดับในชาร์ต')}</b> = {tr("แถวลูกค้าบน Shipping Time Chart (เลขน้อยอยู่บน · ล็อกตายตัวทุกวัน · ว่าง = ต่อท้าย")})
         <div style={{ marginTop: 5, color: 'var(--amber)' }}>
           ⚠️ {tr("ชื่อนี้ถูกใช้เป็น")}<b>{tr('กุญแจแยกออเดอร์')}</b> {tr("ตอนนำเข้า EDI — เลขพาร์ทลูกค้าตัวเดียวมีได้หลายเลข SAP ต่างกันที่ลูกค้าปลายทาง")}
           <b> {tr("ต้องสะกดตรงกับช่อง \"ลูกค้า\" ใน")} Product Master</b> {tr("ไม่งั้นแยกไม่ออก แล้วออเดอร์ทุกเจ้าจะไปกองที่เลขเดียว")}
@@ -1439,7 +1443,7 @@ export default function CustomerDemand() {
     <Page>
       <PageHeader
         title={tr('Delivery — ติดตามการส่งงานลูกค้า')} icon="🚚"
-        sub={tr('Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า 📈 Sale & Marketing')}
+        sub={tr('Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า Sale & Marketing')}
         tabs={[
           { key: 'shipping', label: 'Shipping Chart' },
           { key: 'log', label: tr("ประวัติ order เข้าระบบ") },

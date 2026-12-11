@@ -13,6 +13,7 @@ import { useOrgTeams } from '../utils/useOrgSections';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ═══════════════════════════════════════════════════════════════════════════════════════
    ⚙️ ตั้งค่า Manpower Control Board ของส่วนงาน (2026-10-06 · คำสั่ง user "ทำส่วนที่ยังไม่ได้ทำต่อ")
    2 เรื่อง — ตาราง Main (migration 20261006b) · สิทธิ์ `manpower_board:edit` (RLS has_perm คีย์เดียวกัน)
@@ -248,7 +249,7 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
         <section style={{ marginBottom: 18 }}>
           <div style={{ fontWeight: 800, marginBottom: 4 }}>{tr('1. จำนวนช่องตำแหน่งต่อทีม')}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
-            {tr("ช่องว่าง = จำนวนที่ตั้ง − พนักงานในทะเบียนของทีมนั้น")} · <b>{tr("เว้นว่าง = ใช้คนมาตรฐานของไลน์")} (std)</b> {tr("ตามกะของทีมวันนี้ · กด Enter หรือ 💾 เพื่อบันทึก")}
+            {tr("ช่องว่าง = จำนวนที่ตั้ง − พนักงานในทะเบียนของทีมนั้น")} · <b>{tr("เว้นว่าง = ใช้คนมาตรฐานของไลน์")} (std)</b> {tr("ตามกะของทีมวันนี้ · กด Enter หรือ เพื่อบันทึก")}
           </div>
           {!depts.length ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ส่วนงานนี้ยังไม่มีแผนกในผังองค์กร')}</div> : (
             <div style={{ overflowX: 'auto' }}>
@@ -271,7 +272,7 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
                                 onChange={e => setDraft(x => ({ ...x, [key]: e.target.value }))}
                                 onKeyDown={e => { if (e.key === 'Enter') saveSlot(d.id, t); }}
                                 style={{ width: 72, textAlign: 'center' }} />
-                              {dirty && <button type="button" className="icon-btn tbtn" disabled={busy} onClick={() => saveSlot(d.id, t)} title={tr('บันทึก')}>💾</button>}
+                              {dirty && <button type="button" className="icon-btn tbtn" disabled={busy} onClick={() => saveSlot(d.id, t)} title={tr('บันทึก')}><Icon glyph="💾" size="1em" /></button>}
                             </div>
                           </td>
                         );
@@ -367,7 +368,7 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
         </section>
 
         <section style={{ marginTop: 18 }}>
-          <div style={{ fontWeight: 800, marginBottom: 4 }}>{tr('4. 🏃 คนวิ่งข้ามแผนก (ไปช่วยประจำ)')}</div>
+          <div style={{ fontWeight: 800, marginBottom: 4 }}>{tr('4. คนวิ่งข้ามแผนก (ไปช่วยประจำ)')}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
             {tr("คนที่สังกัดแผนกหนึ่งแต่ไปช่วยอีกแผนกเป็นประจำ — ผูกไว้แล้วการ์ดจะขึ้นบนบอร์ดของแผนกที่ไปช่วยด้วย")} ·
             <b> {tr('ไม่ย้ายสังกัด · cost center ไม่เปลี่ยน · ไม่นับเป็นกำลังคน/ช่องว่างของแผนกที่ไปช่วย')}</b>
@@ -405,10 +406,10 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
         </section>
 
         <section style={{ marginTop: 18 }}>
-          <div style={{ fontWeight: 800, marginBottom: 4 }}>{tr('5. 🎖️ รักษาการ (ดูแลหน่วยที่ไม่ใช่สังกัดจริง)')}</div>
+          <div style={{ fontWeight: 800, marginBottom: 4 }}>{tr('5. รักษาการ (ดูแลหน่วยที่ไม่ใช่สังกัดจริง)')}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
             {tr("คนที่ตำแหน่งในผังจริงอยู่หน่วยหนึ่ง แต่")}<b>{tr('รักษาการเป็นหัวหน้าของอีกหน่วย')}</b> —
-            {tr("ผูกไว้แล้วจะขึ้น")} <b>{tr('หัวผังของหน่วยนั้น')}</b> {tr("พร้อมป้าย 🎖️ รักษาการ + ชื่อหน่วยและ cost center ของหน่วยต้นสังกัด")} ·
+            {tr("ผูกไว้แล้วจะขึ้น")} <b>{tr('หัวผังของหน่วยนั้น')}</b> {tr("พร้อมป้าย รักษาการ + ชื่อหน่วยและ cost center ของหน่วยต้นสังกัด")} ·
             <b> {tr('ไม่ย้ายสังกัด · cost center ไม่เปลี่ยน · ไม่นับเป็นกำลังคน')}</b>
             {' '}· {tr("ถ้าย้ายมาสังกัดจริงแล้ว ให้แก้สังกัดที่ทะเบียนพนักงานแล้วลบแถวนี้ทิ้ง")}
           </div>

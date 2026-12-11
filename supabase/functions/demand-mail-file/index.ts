@@ -13,7 +13,8 @@
    🔴 ฟังก์ชันนี้ไม่แกะไฟล์ — ตัวอ่าน 830/862 มีที่เดียวคือ PlannerSales.jsx */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co';
+// INET ตั้ง MAIN_URL (gateway ของ Main ในคลัสเตอร์) · Supabase เดิมไม่มีตัวแปรนี้ = ค่าเดิมเป๊ะ
+const MAIN_URL = Deno.env.get('MAIN_URL') || 'https://ewhdfqwfwofivojtsizn.supabase.co';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',
@@ -51,7 +52,12 @@ Deno.serve(async (req) => {
   if (!id) return json({ error: 'id required' }, 400);
 
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: row, error: rErr } = await sb.from('demand_mail_inbox')
+  // 🏭 ระบบกรุ๊ปบน INET (env GRP_MODE=1): หาแถวด้วยบัตรของผู้ใช้ ⇒ ด่านโรงงานของ DR กรองให้ (id ของโรงงานอื่น = 404)
+  //    INET ใช้ JWT secret ชุดเดียวทั้ง 2 ฐาน · Supabase เดิมไม่ตั้ง = service key ตามเดิมเป๊ะ
+  const rowDb = Deno.env.get('GRP_MODE') === '1'
+    ? createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { authorization: `Bearer ${token}` } } })
+    : sb;
+  const { data: row, error: rErr } = await rowDb.from('demand_mail_inbox')
     .select('storage_path, file_name').eq('id', id).maybeSingle();
   if (rErr) return json({ error: rErr.message }, 500);
   if (!row) return json({ error: 'ไม่พบไฟล์ในคิว' }, 404);

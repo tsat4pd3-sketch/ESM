@@ -395,10 +395,22 @@ spec:
             - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             - { name: SUPABASE_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
             - { name: SUPABASE_SERVICE_ROLE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
-            - { name: DR_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            # DR_ANON_KEY = คีย์ที่ฟังก์ชันใช้อ่านฐาน DR ฝั่ง server (mtn-daily-summary · qa-fme-scan · telegram-webhook · sync-station-output)
+            #   ใช้ SERVICE_ROLE_KEY เพราะ Job 4 ปิดสิทธิ์ anon ของ DR (anon = อ่านไม่ได้ทั้งก้อน) · คีย์อยู่ใน pod เท่านั้น ไม่ออกไปถึงเว็บ
+            - { name: DR_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
             - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
             - { name: SUPABASE_URL, value: "http://esm-gateway:8080" }
             - { name: DR_URL, value: "http://esm-gateway:8081" }
+            # 🏭 ระบบกรุ๊ป ขั้น B++ — ตัวส่งแจ้งเตือนแนบ header x-esm-plant · user admin เฉพาะโรงงานตัวเอง (ต้องรัน Job 8 ก่อน)
+            #    เปิดวันนำร่องพร้อม env hook ของ esm-auth · rollback = ถอด 2 บรรทัดนี้ (ทั้ง 2 deployment) ก่อนรัน Job 8 ACTION=rollback
+            #    GRP_LEGACY_PLANT = โรงงานเดิม (P4) — แจ้งเตือนที่ไม่รู้โรงงาน = ลงโรงงานนี้ (fail-closed)
+            # - { name: GRP_MODE, value: "1" }
+            # - { name: GRP_LEGACY_PLANT, value: "a0000000-0000-4000-8000-000000002140" }
+            #    GRP_PLANTS = โรงงานที่งานสแกนตามเวลาวนให้ (คั่นจุลภาค · ไม่ตั้ง = โรงงานเดิมอย่างเดียว) — เติม uuid โรงงานนำร่องวันเปิด
+            # - { name: GRP_PLANTS, value: "a0000000-0000-4000-8000-000000002140" }
+            # งานสแกนฝั่ง Main เรียกตัวส่งผ่าน MAIN_URL (ไม่ตั้ง = โค้ดถอยไป URL Supabase จริง)
+            - { name: MAIN_URL, value: "http://esm-gateway:8080" }
+            - { name: MAIN_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
           resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }
 ---
 # ───────────── edge functions — ชุดของ DR ─────────────
@@ -423,10 +435,20 @@ spec:
             - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: esm-stack, key: JWT_SECRET } } }
             - { name: SUPABASE_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
             - { name: SUPABASE_SERVICE_ROLE_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
-            - { name: DR_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            # DR_ANON_KEY = คีย์ที่ฟังก์ชันใช้อ่านฐาน DR ฝั่ง server (mtn-daily-summary · qa-fme-scan · telegram-webhook · sync-station-output)
+            #   ใช้ SERVICE_ROLE_KEY เพราะ Job 4 ปิดสิทธิ์ anon ของ DR (anon = อ่านไม่ได้ทั้งก้อน) · คีย์อยู่ใน pod เท่านั้น ไม่ออกไปถึงเว็บ
+            - { name: DR_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: SERVICE_ROLE_KEY } } }
             - { name: FUNCTIONS_VERIFY_JWT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: FUNCTIONS_VERIFY_JWT } } }
             - { name: SUPABASE_URL, value: "http://esm-gateway:8081" }
             - { name: DR_URL, value: "http://esm-gateway:8081" }
+            # ฟังก์ชัน DR ที่เช็คสิทธิ์/แจ้งเตือนผ่าน Main (demand-mail-file · energy-meter-admin · integration-admin · kanban-round-scan)
+            - { name: MAIN_URL, value: "http://esm-gateway:8080" }
+            - { name: MAIN_ANON_KEY, valueFrom: { secretKeyRef: { name: esm-stack, key: ANON_KEY } } }
+            # 🏭 ระบบกรุ๊ป ขั้น B++ — งานสแกน DR วนรายโรงงาน · integration-admin / energy-meter-admin ช่วงนำร่อง = เฉพาะคนโรงงานเดิม
+            #    เปิดพร้อมชุด Main ข้างบน (ค่าเดียวกันทั้ง 3 บรรทัด)
+            # - { name: GRP_MODE, value: "1" }
+            # - { name: GRP_LEGACY_PLANT, value: "a0000000-0000-4000-8000-000000002140" }
+            # - { name: GRP_PLANTS, value: "a0000000-0000-4000-8000-000000002140" }
           resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
 ---
 # ───────────── หน้าเว็บ ─────────────

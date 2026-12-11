@@ -17,6 +17,7 @@ import { buildBoardCards, boardFrame, cardState, cardMade, groupBoardRows, CARD_
 import PlanSlipBar from './PlanSlipBar';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 const fmtMs = (ms) => (ms == null ? '—' : new Date(ms).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }));
 const ORDER_COLS = 'id, session_id, status, qty, qty_ok, qty_actual, qty_target, is_manual, is_backfill, prod_no, mat_no, machine_no, opened_at, confirmed_at';
 
@@ -118,7 +119,7 @@ export default function LineOrderBoard({ lineName, family, date, lines, onSelect
                 <div key={r.key} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                     {r.img ? <img src={r.img} alt="" loading="lazy" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: 6, background: 'var(--bg2)', flexShrink: 0 }} />
-                      : <span style={{ width: 36, height: 36, borderRadius: 'var(--r-md)', background: 'var(--bg2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>📦</span>}
+                      : <span style={{ width: 36, height: 36, borderRadius: 'var(--r-md)', background: 'var(--bg2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon glyph="📦" size="1em" /></span>}
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tr(r.label)}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.mat_no}{r.line ? ` · ${r.line}` : ''}</div>
@@ -137,7 +138,7 @@ export default function LineOrderBoard({ lineName, family, date, lines, onSelect
                             border: `1.5px solid ${m.color}`, boxShadow: on ? `0 0 0 2px var(--text)` : 'none', color: 'var(--text)' }}>
                           <div style={{ fontSize: 11, fontWeight: 800, color: m.color, whiteSpace: 'nowrap' }}>{tr(m.label).split(' ')[0]}</div>
                           <div style={{ fontSize: 11.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{c._made}/{c.qty ?? '—'}</div>
-                          <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{c.shift === 'night' ? '🌙' : '☀️'} {c.orderStartMs ? fmtMs(c.orderStartMs) : tr("รอเปิด")}</div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{c.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>} {c.orderStartMs ? fmtMs(c.orderStartMs) : tr("รอเปิด")}</div>
                         </button>
                       );
                     })}

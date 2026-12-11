@@ -23,6 +23,7 @@ import { dateLocale, tr } from '../utils/i18n';
 import { WI_STATUS, wiEditable, normalizeSteps, blankStep, newKey, totalMinutes, fmtMin, symText, submitProblems, unplacedMarks, wiSignRows } from '../utils/wiDoc';
 import { printWi } from '../lib/wiPrint';
 import tsLogo from '../assets/TS logo.png';
+import Icon from '../components/Icon';
 
 /* ══ 📘 WI การใช้โปรแกรม (`/wi-builder` · 2026-12-01 · คำสั่ง user) ═══════════════════════════════════════
    ต้นแบบ = ใบ WORK INSTRUCTION "ขั้นตอนการบันทึก Check PM เครื่องจักรผ่าน Application ESM" (Hydroform)
@@ -36,9 +37,9 @@ import tsLogo from '../assets/TS logo.png';
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
 const TABS = [
-  { key: 'list', label: '📚 ทะเบียน WI' },
-  { key: 'edit', label: '✏️ แก้ไขขั้นตอน' },
-  { key: 'preview', label: '🖨️ ตัวอย่างใบ / พิมพ์' },
+  { key: 'list', label: 'ทะเบียน WI' },
+  { key: 'edit', label: 'แก้ไขขั้นตอน' },
+  { key: 'preview', label: 'ตัวอย่างใบ / พิมพ์' },
 ];
 const LIST_COLS = 'id, title, wi_code, rev, section, unit, status, created_by, created_by_name, updated_at, approved_at, prev_id';
 const BUCKET = 'wi-images';
@@ -123,7 +124,7 @@ function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, o
           {s.image
             ? <ShotWithMarks step={s} no={no} editable={!ro} height={360} onAddBox={addBox} />
             : <button type="button" style={{ ...btn, width: '100%', height: 160, borderStyle: 'dashed', color: 'var(--muted)' }} disabled={ro || uploading} onClick={onPickImage}>
-                {uploading ? tr("กำลังอัปโหลด…") : ro ? tr("ไม่มีรูป") : tr("📷 เพิ่มรูปหน้าจอ")}</button>}
+                {uploading ? tr("กำลังอัปโหลด…") : ro ? tr("ไม่มีรูป") : <><Icon glyph="📷" size="1em" /> {tr("เพิ่มรูปหน้าจอ")}</>}</button>}
           {s.image && !ro && (
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <button type="button" style={btn} disabled={uploading} onClick={onPickImage}>{uploading ? tr("กำลังอัปโหลด…") : tr("เปลี่ยนรูป")}</button>
@@ -417,10 +418,10 @@ export default function WiBuilder() {
   const actions = (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       {tab === 'list' && canEditPerm && <button type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ สร้าง WI ใหม่')}</button>}
-      {needDoc && doc && !ro && <button type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? tr("💾 บันทึก") : tr("บันทึกแล้ว")}</button>}
-      {needDoc && doc && !ro && <button type="button" style={btnPrimary} disabled={busy} onClick={submit}>{tr('✍️ ส่งเซ็น')}</button>}
+      {needDoc && doc && !ro && <button type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? <><Icon glyph="💾" size="1em" /> {tr("บันทึก")}</> : tr("บันทึกแล้ว")}</button>}
+      {needDoc && doc && !ro && <button type="button" style={btnPrimary} disabled={busy} onClick={submit}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งเซ็น')}</>}</button>}
       {needDoc && doc && doc.status === 'approved' && canEditPerm && <button type="button" style={btn} disabled={busy} onClick={newRev}>{tr('ออก Rev ใหม่')}</button>}
-      {needDoc && doc && <button type="button" style={btn} disabled={busy} onClick={doPrint}>{tr('🖨️ พิมพ์')}</button>}
+      {needDoc && doc && <button type="button" style={btn} disabled={busy} onClick={doPrint}>{<><Icon glyph="🖨️" size="1em" /> {tr('พิมพ์')}</>}</button>}
       {needDoc && doc && !ro && doc.status === 'draft' && !doc.wf_instance_id && <button type="button" style={{ ...btn, color: 'var(--red)' }} disabled={busy} onClick={removeDraft}>{tr('ลบร่าง')}</button>}
     </div>
   );

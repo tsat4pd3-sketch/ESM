@@ -18,6 +18,7 @@ import { toast } from './Toast';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const partLabel = (p) => p?.part_no || p?.part_name || 'ชิ้นงาน';
 const rowSt = (on, dim) => ({
   display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, cursor: dim ? 'not-allowed' : 'pointer',
@@ -91,10 +92,10 @@ export default function QaCopyPointsModal({ part, itemCount, parts, lines, wctx,
     <InspectEditorModal title={`${tr("คัดลอกจุดตรวจของ")} ${partLabel(part)} ${tr("ไปพาร์ทอื่น")}`}
       subtitle={`${itemCount} ${tr("จุด · สเปค/Rank/Stage/ความถี่ไปครบ · รูปโคลสอัพคัดลอกไปด้วย")}`}
       onClose={onClose} onSave={run} saving={busy}
-      saveLabel={picked.length ? `📋 ${tr("คัดลอกไป")} ${picked.length} ${tr("พาร์ท")}` : tr("เลือกพาร์ทปลายทาง")}>
+      saveLabel={picked.length ? `${tr("คัดลอกไป")} ${picked.length} ${tr("พาร์ท")}` : tr("เลือกพาร์ทปลายทาง")}>
       <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
         {tr("ใช้กับพาร์ทพี่น้องที่สเปคเหมือนกัน (เช่น RH/LH · ต่างลูกค้า) — ตั้งพาร์ทเดียวแล้วคัดลอก ไม่ต้องพิมพ์ซ้ำ")}
-        <br />📍 <b>{tr('หมุด')}</b>: {tr("พาร์ทปลายทางใช้แบบคนละแผ่น ⇒ หมุดถูกถอดออก จุดตรวจขึ้นเป็น \"ยังไม่วางตำแหน่ง\" ให้ปักใหม่ใน")} 🎯
+        <br /><Icon glyph="📍" size="1em" /> <b>{tr('หมุด')}</b>: {tr("พาร์ทปลายทางใช้แบบคนละแผ่น ⇒ หมุดถูกถอดออก จุดตรวจขึ้นเป็น \"ยังไม่วางตำแหน่ง\" ให้ปักใหม่ใน")} <Icon glyph="🎯" size="1em" />
       </div>
 
       <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, cursor: 'pointer' }}>

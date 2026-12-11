@@ -39,6 +39,16 @@ Deno.serve(async (req) => {
       return json({ error: 'เฉพาะ admin เท่านั้นที่สร้างผู้ใช้ได้' }, 403)
     }
 
+    /* 🏭 ระบบกรุ๊ปบน INET (env `GRP_MODE=1` · Supabase ไม่ตั้ง = grpPlant เป็น null = พฤติกรรมเดิม)
+       service role ไม่มีบัตรโรงงาน ⇒ โปรไฟล์ใหม่จะลงโรงงานเดิมเสมอ ⇒ ใส่โรงงานของแอดมินที่สร้างให้ตรงๆ
+       (ผูกโหนดผังภายหลัง = trigger ฝั่ง DB ปรับตามโหนดเอง) · 📄 docs/modules/group-platform.md §ขั้น B++ */
+    let grpPlant: string | null = null
+    if (Deno.env.get('GRP_MODE') === '1') {
+      const { data: me } = await admin.from('profiles').select('plant_node_id').eq('id', caller.id).maybeSingle()
+      grpPlant = (me?.plant_node_id as string | null) ?? null
+      if (!grpPlant) return json({ error: 'บัญชีผู้สร้างไม่ได้อยู่โรงงานใด — สร้างผู้ใช้ไม่ได้' }, 403)
+    }
+
     const { email, password, role, full_name, position, section, sections, team, line_id, notify_email } = await req.json()
 
     if (!email || !password) return json({ error: 'ต้องระบุ Email และรหัสผ่าน' }, 400)
@@ -81,6 +91,7 @@ Deno.serve(async (req) => {
         team:         team || null,
         line_id:      line_id ? Number(line_id) : null,
         notify_email: notify_email || null,
+        ...(grpPlant ? { plant_node_id: grpPlant } : {}),
       })
       if (profileError) {
         // insert พลาด — ลบบัญชี auth ทิ้ง ไม่ทิ้งบัญชีค้างครึ่งทาง
