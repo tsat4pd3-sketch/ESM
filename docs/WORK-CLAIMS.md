@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-11 · **กดดูใบตรวจ PM/AM ที่ผิดปกติได้ตรงจาก popup วันในแผน + สรุปรายเดือน** (ลิงก์ลึก `?insp=` เปิดประวัติใบนั้นเลย ไม่ต้องไล่หาเครื่อง) · แตะ: `src/utils/inspLink.js` (ใหม่) `src/pages/pmCheckData/shared.jsx` `src/pages/PMCheckData.jsx` `src/pages/PMSchedule.jsx` `src/components/PmMonthlyReport.jsx` `src/lib/pmMonthlySignoff.js` · ไม่แตะ DailyChecker/DailyPM/AmMonthlyReport · ไม่มี migration
 - หลัก · เริ่ม 2026-12-11 · **รูปอะไหล่ → `cropStd('item')`** (ตามโน้ต smf01 08/12) · แตะ: `src/components/SparePartMaster.jsx` (บรรทัดครอปรูปบรรทัดเดียว) `src/utils/__tests__/regressionGuards.test.mjs` (ถอด allowlist + ทะเบียนอัปโหลด) `docs/modules/storage-images.md` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-11 · **ตัวปลุก deploy ตรงช่วงพัก** (cron GitHub รันแค่วันละ 1–3 ครั้ง ⇒ งานพักไว้ค้าง) — pg_cron ฝั่ง DR ยิง `repository_dispatch` ตอนเริ่มช่วงพัก · แตะ: `.github/workflows/scheduled-deploy.yml` `supabase/migrations/20261211_deploy_tick_cron_dr.sql` `docs/modules/deploy.md`
 - หลัก · เริ่ม 2026-12-11 · จอ TV: การ์ด PartCard ใหญ่ขึ้น 3 คอลัมน์ × 2 แถว + หมุนหน้าเอง (ของกลาง `TvCardGrid`) — เริ่มที่แท็บ Shipping · **รอ user เคาะตัวอย่าง** · แตะ: `src/components/TvCardGrid.jsx` (ใหม่) `src/pages/CustomerDemand.jsx` (กริดการ์ดแท็บ shipping) `docs/UI-CONVENTIONS.md`
