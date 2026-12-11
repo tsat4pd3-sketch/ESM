@@ -436,3 +436,45 @@ test('🟡 ใกล้ขั้นต่ำ (user กำหนด 10/12) = เ�
   assert.equal(wantsNearMin('รายการที่ใกล้ขั้นต่ำ'), true);
   assert.equal(wantsNearMin('รายการที่ต่ำกว่าขั้นต่ำ'), false);
 });
+
+
+test('👥 รอบ 4 (11/12) — ส่วนงาน · ชื่อคน · ขาดงานบ่อย', async () => {
+  const m = await import('../askBot.js');
+  const T = '2026-12-11';
+  const p = (q) => m.parseQuestion(q, T, { shiftNow: 'day' });
+  /* คำถามจริงจาก askbot_unanswered */
+  assert.equal(p('สุวิทชัยมาทำงานมั้ย').intent, 'attendance');
+  assert.equal(p('สุวิทชัยมาทำงานมั้ย').subject, 'สุวิทชัย');
+  assert.equal(p('Pd2มาทำงานกี่คน').subject, 'pd2');
+  assert.equal(p('ขอชื่อพนักงานที่ขาดงานบ่อย').intent, 'absent_top');
+  assert.equal(p('ขอชื่อพนักงานที่ขาดงานบ่อย').subject, '');
+  assert.equal(p('ขอชื่อพนักงานที่ขาดงานบ่อย').period, null);          // ไม่บอกช่วง ⇒ ผู้เรียกถามกลับ
+  assert.equal(p('ใครลาบ่อย เดือนนี้').intent, 'absent_top');
+  assert.equal(p('ใครขาดงานมากที่สุด').intent, 'absent_top');
+  assert.equal(p('ใครลาวันนี้').intent, 'attendance');                  // ไม่มี "บ่อย" = ยังเป็นนับคน
+  /* ส่วนงาน: ตรงเป๊ะเท่านั้น */
+  const lines = [{ name: 'L1', section: 'PD2' }, { name: 'L2', section: 'PD2' }, { name: 'L3', section: 'PD3' }];
+  assert.deepEqual(m.sectionOfSubject(lines, 'pd2'), { section: 'PD2', names: ['L1', 'L2'] });
+  assert.equal(m.sectionOfSubject(lines, 'pd'), null);
+  /* ชื่อคน: ทุกคำต้องอยู่ในชื่อ หรือรหัสตรง */
+  const emps = [{ id: 1, name: 'สุวิทชัย ใจดี', employee_id_code: 'T001' }, { id: 2, name: 'สมชาย สุวิทชัย', employee_id_code: 'T002' }];
+  assert.deepEqual(m.matchEmployees(emps, 'สุวิทชัย').map(e => e.id), [1, 2]);
+  assert.deepEqual(m.matchEmployees(emps, 'สุวิทชัย ใจดี').map(e => e.id), [1]);
+  assert.deepEqual(m.matchEmployees(emps, 't002').map(e => e.id), [2]);
+  /* ขาดงานบ่อย: นับวันไม่ซ้ำ · เกินค่าเฉลี่ยของคนที่ไม่มา · ลาบางช่วงนับ 1 วันแต่บอก */
+  const rows = [
+    { employee_id: 1, work_date: 'd1' }, { employee_id: 1, work_date: 'd1' }, { employee_id: 1, work_date: 'd2', leave_type: 'ลาป่วย' },
+    { employee_id: 1, work_date: 'd3', leave_type: 'ลากิจ', leave_duration: 'half' }, { employee_id: 1, work_date: 'd4' }, { employee_id: 1, work_date: 'd5' },
+    { employee_id: 2, work_date: 'd1', leave_type: 'ลาพักร้อน' }, { employee_id: 3, work_date: 'd2' },
+  ];
+  const r = m.absentRanking(rows, { top: 10 });
+  assert.equal(r.people, 3);
+  assert.equal(r.total, 7);                       // 5 + 1 + 1
+  assert.ok(Math.abs(r.mean - 7 / 3) < 1e-9);
+  assert.equal(r.above, 1);
+  assert.equal(r.top[0].employee_id, 1);
+  assert.equal(r.top[0].days, 5);
+  assert.equal(r.top[0].partial, 1);
+  assert.deepEqual(r.top[0].kinds[0], ['ขาด/ไม่ระบุ', 3]);
+  assert.equal(m.absentRanking([]).mean, null);
+});

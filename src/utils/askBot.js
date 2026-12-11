@@ -104,6 +104,9 @@ export const INTENTS = [
   { key: 'scrap_report', re: /ใบ\s*(สแครป|scrap)|scrap\s*report|ใบ\s*รายงาน\s*ของเสีย/, defaultPeriod: 'month', needSubject: null },
   /* "งานเสีย" = คำที่หน้างานพิมพ์จริง (user ทัก 19/11: "วันนี้มีงานเสียอะไรบ้าง" ตอบไม่ได้) */
   { key: 'defect_top', re: /ของเสีย|งานเสีย|ชิ้นงานเสีย|เสียอะไร|ของไม่ผ่าน|งานไม่ผ่าน|สแครป|defect|reject|scrap|(^|[^a-z])ng([^a-z]|$)/, defaultPeriod: 'week', needSubject: null },
+  /* 🗓️ ขาดงานบ่อย (11/12 · คำถามจริง "ขอชื่อพนักงานที่ขาดงานบ่อย") — มาก่อน attendance ("ขาดงาน")
+     user เคาะ: นับทุกแบบที่ไม่มาทำงาน · เกณฑ์ = เกินค่าเฉลี่ยของคนที่ไม่มา · 10 อันดับ · ไม่บอกช่วง = ถามกลับ */
+  { key: 'absent_top', re: /(ขาด(งาน)?|ลา(งาน)?|ไม่มา(ทำงาน)?)\s*บ่อย|(ขาด(งาน)?|ลา(งาน)?)\s*(มาก|เยอะ)\s*(ที่)?สุด|absent/, defaultPeriod: 'month', needSubject: null },
   { key: 'attendance', re: /มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|คนมา|ใครลา|กำลังคน|คนครบ|attendance/, defaultPeriod: 'today', needSubject: null },
   /* "ยอด" เดี่ยวๆ = ยอดผลิต แต่ "ยอดขาย" ไม่ใช่ (ยังไม่มีเครื่องมือ ⇒ ต้องตอบว่าไม่เข้าใจ) */
   /* ⚡ ค่าไฟ (09/12 · คำสั่ง user) — ข้อมูลรายเดือนจาก /energy (DR energy_monthly) · ต้องมาก่อน production ("ยอดใช้ไฟ") */
@@ -120,8 +123,8 @@ export const INTENTS = [
    🔴 ภาษาไทยไม่มีเว้นวรรค ("ขอยอดผลิตงาน apron…") ⇒ ฝั่งไทยต้องตัดแบบ "ข้อความย่อย"
       แต่ฝั่งอังกฤษ/ตัวเลขตัดแบบ **ทั้งคำเท่านั้น** — ชื่อไลน์/พาร์ทส่วนใหญ่เป็นอักษรละติน
       ตัดแบบข้อความย่อยฝั่งนั้น = "TOPPER" เหลือ "PER" แล้วค้นผิดตัว */
-const THAI_FILLER = /สถานการณ์|เป็นยังไงบ้าง|เป็นไงบ้าง|ยังไง|สรุป|รายละเอียด|ต่ำกว่าขั้นต่ำ|ใกล้ขั้นต่ำ|ถึงขั้นต่ำ|ขั้นต่ำ|ใกล้หมด|ของจะหมด|น่าเป็นห่วงที่สุด|น่าเป็นห่วง|รายการที่|รายการ|ต่ำกว่า|หน้าไลน์|ข้างไลน์|อะไหล่|คัมบัง|สต็อก|สต๊อก|ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ|ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
-const LATIN_FILLER = /\b(overview|stock|kanban|spares?|safety|below|min|line\s*side|d[o0]w?e?n\s*t[iy]me?|kwh|electric|energy|scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
+const THAI_FILLER = /ขอชื่อพนักงาน|ชื่อพนักงาน|พนักงาน|ขอชื่อ|รายชื่อ|ไม่มาทำงาน|ลางาน|สถานการณ์|เป็นยังไงบ้าง|เป็นไงบ้าง|ยังไง|สรุป|รายละเอียด|ต่ำกว่าขั้นต่ำ|ใกล้ขั้นต่ำ|ถึงขั้นต่ำ|ขั้นต่ำ|ใกล้หมด|ของจะหมด|น่าเป็นห่วงที่สุด|น่าเป็นห่วง|รายการที่|รายการ|ต่ำกว่า|หน้าไลน์|ข้างไลน์|อะไหล่|คัมบัง|สต็อก|สต๊อก|ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ|ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
+const LATIN_FILLER = /\b(absent|overview|stock|kanban|spares?|safety|below|min|line\s*side|d[o0]w?e?n\s*t[iy]me?|kwh|electric|energy|scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
 const THAI_RUN = /([฀-๿]+)/;
 /* 🔴 ห้ามตัดคำกลางพยางค์ — "ที" ใน "ชุดที่" ตามด้วยไม้เอก ⇒ ไม่ใช่คำว่า "ที" (เคสจริงตอนลองถาม 19/11)
    ⇒ ตัดได้เฉพาะเมื่อตัวถัดไป **ไม่ใช่** สระบน/ล่าง/วรรณยุกต์ (อักขระประกอบของพยางค์เดียวกัน) */
@@ -140,7 +143,7 @@ function stripPeriodWords(t) {
 }
 
 /* คำไทยสั้นที่ตัดแบบข้อความย่อยไม่ได้ ("ใบ"/"คน" อยู่ในคำอื่นเยอะ) ⇒ ตัดเฉพาะตอนยืนเดี่ยวเป็นคำ */
-const SOLO_THAI = new Set(['ใบ', 'คน', 'ลา', 'ช่าง', 'ซ่อม', 'ครบ', 'ไม่ผ่าน']);
+const SOLO_THAI = new Set(['ที่', 'ใบ', 'คน', 'ลา', 'ช่าง', 'ซ่อม', 'ครบ', 'ไม่ผ่าน']);
 
 function subjectOf(t) {
   return stripPeriodWords(t).split(THAI_RUN)
@@ -620,6 +623,59 @@ export function electricitySummary(rows = []) {
 
 export const ASK_HINTS = [
   'oee HDF1 วันนี้', 'oee ต่ำสุด วันนี้', 'downtime สูงสุด สัปดาห์นี้', 'เครื่องหยุดตอนนี้',
-  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'ยอดผลิต HDF1 เดือนนี้', 'ค่าไฟ เดือนที่แล้ว',
+  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'มาทำงานกี่คน PD2', 'ขาดงานบ่อย เดือนนี้', 'ยอดผลิต HDF1 เดือนนี้', 'ค่าไฟ เดือนที่แล้ว',
   'สถานการณ์วันนี้', 'ต่ำกว่าขั้นต่ำ หน้าไลน์', 'ปัญหา nut feed',
 ];
+
+
+/* ══ รอบ 4 (11/12 · คำถามจริง) — คนมา/ขาด: ส่วนงาน · ชื่อคน · ขาดงานบ่อย ══════════════════ */
+
+/** คำที่ถามตรงกับ "ส่วนงาน" (เช่น PD2) — ตรงเป๊ะ (ไม่สนตัวพิมพ์/ช่องว่าง) เท่านั้น ห้ามเดาจากคำบางส่วน
+ *  คืน `{ section, names }` (ชื่อไลน์ทั้งหมดในส่วนงาน) หรือ `null` */
+export function sectionOfSubject(all = [], subject = '') {
+  const k = normKey(subject);
+  if (!k) return null;
+  const hit = all.filter(l => l?.section && normKey(l.section) === k);
+  if (!hit.length) return null;
+  return { section: hit[0].section, names: hit.map(l => l.name).filter(Boolean) };
+}
+
+/** ค้นพนักงานจากชื่อ/รหัส — ทุกคำต้องอยู่ในชื่อ หรือรหัสตรงเป๊ะ (ไม่เดาชื่อใกล้เคียง) */
+export function matchEmployees(emps = [], subject = '') {
+  const tokens = String(subject || '').toLowerCase().split(/\s+/).map(normKey).filter(Boolean);
+  if (!tokens.length) return [];
+  const whole = tokens.join('');
+  return emps.filter(e => normKey(e?.employee_id_code) === whole
+    || tokens.every(t => normKey(e?.name).includes(t)));
+}
+
+/** ประเภทการไม่มาของแถวเช็คชื่อ (`is_present=false`) — ไม่มีประเภทลา = "ขาด/ไม่ระบุ" */
+export const absentKindOf = (log) => String(log?.leave_type || '').trim() || 'ขาด/ไม่ระบุ';
+/** ไม่มาแค่บางช่วง (ครึ่งวัน/รายชั่วโมง) — นับเป็น 1 วันที่ไม่มา แต่ต้องบอก */
+export const isPartialAbsent = (log) => ['half', 'hours'].includes(String(log?.leave_duration || ''));
+
+/**
+ * 🗓️ ขาดงานบ่อย — user เคาะ 11/12: **นับทุกแบบที่ไม่มาทำงาน** (ลาทุกประเภท + ขาด) ·
+ *   เกณฑ์ = **เกินค่าเฉลี่ยของคนที่ไม่มาในช่วงนั้น** · แสดง 10 อันดับ
+ * @param rows แถวเช็คชื่อที่ `is_present=false` (employee_id, work_date, leave_type, leave_duration)
+ * 🔴 "ยังไม่ได้เช็คชื่อ" ไม่อยู่ในนี้ — แยกไม่ออกว่าหยุดตามกะ/วันหยุด หรือขาด (ห้ามเดา)
+ */
+export function absentRanking(rows = [], { top = 10 } = {}) {
+  const by = new Map();
+  for (const r of rows) {
+    if (r?.employee_id == null || !r.work_date) continue;
+    const e = by.get(r.employee_id) || { employee_id: r.employee_id, dates: new Set(), partial: 0, kinds: new Map() };
+    if (e.dates.has(r.work_date)) continue;
+    e.dates.add(r.work_date);
+    if (isPartialAbsent(r)) e.partial++;
+    const k = absentKindOf(r);
+    e.kinds.set(k, (e.kinds.get(k) || 0) + 1);
+    by.set(r.employee_id, e);
+  }
+  const people = [...by.values()].map(e => ({ employee_id: e.employee_id, days: e.dates.size, partial: e.partial,
+    kinds: [...e.kinds.entries()].sort((a, b) => b[1] - a[1]) }));
+  const total = people.reduce((n, p) => n + p.days, 0);
+  const mean = people.length ? total / people.length : null;
+  const above = people.filter(p => p.days > mean).sort((a, b) => b.days - a.days);
+  return { people: people.length, total, mean, above: above.length, top: above.slice(0, top) };
+}

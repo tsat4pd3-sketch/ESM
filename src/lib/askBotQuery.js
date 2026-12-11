@@ -27,12 +27,14 @@ import { monthLabel, SOURCE_META } from '../utils/energy';
 import { loadMinAlerts } from './minDemandOps';
 import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';
 import { stockState } from '../utils/spareRank';
+import { CHECKIN_UNIT_COLS, logLineIdOf, logSectionOf } from '../utils/checkinUnit';
 import {
   INTENTS, parseQuestion, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
+  sectionOfSubject, matchEmployees, absentRanking, absentKindOf, isPartialAbsent,
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, SHIFT_LABEL,
 } from '../utils/askBot';
 
 const NOT_UNDERSTOOD = (extra = '', unanswered = 'not_understood') => ({
@@ -237,6 +239,8 @@ const scopeNames = (all, vis, lineName) => (lineName
 const whoText = (lineName, vis) => (lineName ? `ไลน์ ${lineName}`
   : vis.names ? `ทุกไลน์ในขอบเขตของคุณ (${vis.names.size} ไลน์)` : 'ทุกไลน์');
 const inNames = (names) => (ln) => !names || names.includes(ln);
+/** ไลน์ของส่วนงาน ∩ ขอบเขตผู้ถาม (รอบ 4 · 11/12) */
+const sectionScopeNames = (section, vis) => section.names.filter(n => !vis.names || vis.names.has(n));
 
 /* ── ไลน์ไหน OEE ต่ำสุด ── */
 async function toolOeeLowest({ lineName, period, all, vis }) {
@@ -359,15 +363,19 @@ async function toolDefect({ lineName, period, all, vis }) {
 }
 
 /* ── มาทำงานกี่คน (สูตรเดียวกับ /dept-dashboard: พนักงาน active × บันทึกเช็คชื่อของวันนั้น) ── */
-async function toolAttendance({ lineName, period, all, vis }) {
+async function toolAttendance({ lineName, section = null, period, all, vis }) {
   if (period.from !== period.to) return { text: `ถามจำนวนคนได้ทีละวัน — เช่น "มาทำงานกี่คน วันนี้" หรือ "เมื่อวาน"` };
-  const names = scopeNames(all, vis, lineName);
+  /* ส่วนงาน (11/12 · "Pd2มาทำงานกี่คน") = ทุกไลน์ในส่วนงาน ∩ ขอบเขตผู้ถาม */
+  const names = section ? sectionScopeNames(section, vis) : scopeNames(all, vis, lineName);
   const nameSet = names ? new Set(names) : null;
   const idToName = Object.fromEntries(all.map(l => [l.id, l.name]));
+  /* คนในส่วนงานที่ยังไม่ผูกไลน์ — นับเฉพาะผู้ถามที่เห็นทั้งโรงงาน (ไม่รู้ไลน์ = ตัดขอบเขตรายไลน์ไม่ได้) */
+  const SEC_NOLINE = '__sec_noline';
+  if (section && !vis.names) idToName[SEC_NOLINE] = `${section.section} (ยังไม่ผูกไลน์)`;
   const d = period.to;
   /* แยกกะ (20/11 · คำสั่ง user): กะของแต่ละคนใช้ข้อมูล 3 ชุดเดียวกับจอเช็คชื่อ — ตารางกะ · สลับกะรายคน · รวมกะ */
   const [emps, logs, hlp, sch, ovr, mrg] = await Promise.all([
-    fetchAllPages(() => supabase.from('employees').select('id, line_id, team, department').eq('is_active', true)),
+    fetchAllPages(() => supabase.from('employees').select('id, line_id, team, department, section').eq('is_active', true)),
     fetchAllPages(() => supabase.from('daily_production_logs').select('id, employee_id, is_present').eq('work_date', d)),
     /* ยืมคนข้ามไลน์ — นับที่ไลน์ปลายทางเหมือน /checkin (20/11) · ระบุกะ = เฉพาะแถวของกะนั้น */
     supabase.from('line_helpers').select('employee_id, to_line_id, shift').eq('work_date', d),   // ทั้งวัน — applyHelpers กรองกะเอง
@@ -382,11 +390,14 @@ async function toolAttendance({ lineName, period, all, vis }) {
   /* อ่านทะเบียนยืมคนไม่ได้ = นับที่ต้นสังกัดทั้งหมด + เขียนบอก (ห้ามเงียบ · ไม่บล็อกคำตอบ) */
   const hp = hlp.error ? { emps: emps.rows, moved: 0, split: 0, otherShift: new Set() } : applyHelpers(emps.rows, hlp.data || [], { shift: period.shift || null });
   const shiftOf = period.shift ? makeShiftOf({ schedules: sch.data || [], overrides: ovr.data || [], merges: mrg.data || [], lines: all }) : null;
-  const lineOf = (id) => { const n = idToName[id]; return n && (!nameSet || nameSet.has(n)) ? n : null; };
-  const r = attendanceSummary(hp.emps, logs.rows, lineOf, { shift: period.shift || null, shiftOf });
+  const lineOf = (id) => { const n = idToName[id]; return n && (id === SEC_NOLINE || !nameSet || nameSet.has(n)) ? n : null; };
+  const secNoLine = section ? hp.emps.filter(e => e.line_id == null && e.section === section.section) : [];
+  const empsIn = section && !vis.names ? hp.emps.map(e => (e.line_id == null && e.section === section.section ? { ...e, line_id: SEC_NOLINE } : e)) : hp.emps;
+  const r = attendanceSummary(empsIn, logs.rows, lineOf, { shift: period.shift || null, shiftOf });
   /* คนที่ถูกยืมเฉพาะอีกกะ แต่ตารางกะต้นสังกัดให้อยู่กะนี้ = ถูกนับในกะนี้ด้วย (เหมือน /checkin) — นับเฉพาะที่อยู่ในคำตอบนี้จริง */
   const dupOther = period.shift ? hp.emps.filter(e => hp.otherShift.has(e.id) && lineOf(e.line_id) && shiftOf(e) === period.shift).length : 0;
-  const source = `เช็คชื่อ · ${whoText(lineName, vis)} · ${period.label}`;
+  const who = section ? `ส่วนงาน ${section.section}${vis.names ? ' (เฉพาะไลน์ในขอบเขตของคุณ)' : ''}` : whoText(lineName, vis);
+  const source = `เช็คชื่อ · ${who} · ${period.label}`;
   const shiftNotes = period.shift ? [
     r.unknownShift ? `⚠️ ยังไม่รู้กะของพนักงาน ${r.unknownShift} คน (ไลน์ยังไม่ตั้งตารางกะ/ทีมไม่รู้กติกา) — ไม่นับในกะนี้${r.unknownIn ? ` · ในนี้เช็คชื่อมาแล้ว ${r.unknownIn} คน` : ''}` : null,
   ] : [];
@@ -399,9 +410,108 @@ async function toolAttendance({ lineName, period, all, vis }) {
   if (!r.head) return { source, text: period.shift ? `ไม่พบพนักงานที่เข้า${period.shift === 'day' ? 'กะเช้า' : 'กะดึก'}ในขอบเขตนี้` : 'ไม่พบพนักงานที่ผูกกับไลน์ในขอบเขตนี้', notes: [...shiftNotes, ...helperNotes].filter(Boolean), link: '/checkin' };
   return {
     source,
-    text: `พนักงาน ${r.head} คน — มา ${r.in} · แจ้งว่าไม่มา ${r.out} · ยังไม่ได้เช็ค ${r.none}`
-      + (!lineName && r.lines.length > 1 ? '\n' + r.lines.slice(0, 6).map(l => `· ${l.line} — มา ${l.in}/${l.head}${l.out ? ` · ไม่มา ${l.out}` : ''}${l.none ? ` · ยังไม่เช็ค ${l.none}` : ''}`).join('\n') : ''),
-    notes: [period.shift ? null : '"ยังไม่ได้เช็ค" ≠ ขาดงาน — อาจเป็นคนกะดึกที่ยังไม่เข้ากะ', ...shiftNotes, ...helperNotes].filter(Boolean),
+    /* 11/12 user: "มาทำงาน 10 จาก 15 คน · ขาดกำลังคน 5" — ขาดกำลังคน = คนที่ยังไม่อยู่หน้างาน (แจ้งไม่มา + ยังไม่เช็ค) แยกให้เห็นทั้ง 2 กอง */
+    text: `มาทำงาน ${r.in} จาก ${r.head} คน · ขาดกำลังคน ${r.head - r.in} คน`
+      + (r.head - r.in ? ` (แจ้งว่าไม่มา ${r.out} · ยังไม่ได้เช็คชื่อ ${r.none})` : '')
+      + (!lineName && r.lines.length > 1 ? '\n' + r.lines.slice(0, 8).map(l => `· ${l.line} — มา ${l.in}/${l.head}${l.head - l.in ? ` · ขาด ${l.head - l.in}` : ''}`).join('\n') : ''),
+    notes: [period.shift ? null : '"ยังไม่ได้เช็คชื่อ" อาจเป็นคนกะดึกที่ยังไม่เข้ากะ — ระบุ "กะเช้า"/"กะดึก" เพื่อดูทีละกะ',
+      section && vis.names && secNoLine.length ? `พนักงานส่วนงาน ${section.section} ที่ยังไม่ผูกไลน์ ${secNoLine.length} คน ไม่นับ (ตัดขอบเขตรายไลน์ไม่ได้)` : null,
+      ...shiftNotes, ...helperNotes].filter(Boolean),
+    link: '/checkin',
+  };
+}
+
+/* ══ รอบ 4 (11/12) — ชื่อคน · ขาดงานบ่อย ══ ข้อมูลส่วนบุคคล ⇒ ต้องมีสิทธิ์หน้าเช็คชื่อ + อยู่ในขอบเขตไลน์ของผู้ถาม */
+const CHECKIN_DENY = { text: 'บัญชีนี้ไม่มีสิทธิ์ดูหน้าเช็คชื่อ (/checkin) — ถามรายชื่อ/สถานะรายคนไม่ได้' };
+/** ไลน์ (ชื่อ) ของพนักงาน อยู่ในขอบเขตที่ผู้ถามเห็นไหม — ไม่ผูกไลน์ = เห็นเฉพาะคนที่เห็นทั้งโรงงาน */
+const empVisible = (lineId, idToName, vis) => (!vis.names ? true : lineId != null && vis.names.has(idToName[lineId]));
+const cleanLike = (s) => String(s || '').replace(/[,()%*\\]/g, '').trim();
+
+/* ── 👤 คนนี้มาทำงานไหม ("สุวิทชัยมาทำงานมั้ย") ── */
+async function toolPerson({ subject, period, all, vis, role }) {
+  if (!canAccessPage('/checkin', role)) return CHECKIN_DENY;
+  const tokens = String(subject || '').split(/\s+/).map(cleanLike).filter(Boolean);
+  if (!tokens.length) return null;
+  const key = tokens.reduce((a, b) => (b.length > a.length ? b : a));
+  const res = await fetchAllPages(() => supabase.from('employees').select('id, employee_id_code, name, line_id, section')
+    .eq('is_active', true).or(`name.ilike.%${key}%,employee_id_code.ilike.%${key}%`));
+  if (res.error || res.truncated) return fail('ทะเบียนพนักงาน', res.error || 'ข้อมูลเยอะเกินเพดาน');
+  const idToName = Object.fromEntries(all.map(l => [l.id, l.name]));
+  const hits = matchEmployees(res.rows, subject);
+  if (!hits.length) return null;                                   // ไม่ใช่ชื่อคน → ผู้เรียกตอบ "ไม่พบ"
+  const seen = hits.filter(e => empVisible(e.line_id, idToName, vis));
+  const hidden = hits.length - seen.length;
+  const hideNote = hidden ? `ซ่อน ${hidden} คนที่อยู่นอกขอบเขตของคุณ` : null;
+  if (!seen.length) return { text: `พบชื่อ "${subject}" แต่อยู่นอกขอบเขตที่บัญชีนี้เห็น`, notes: [] };
+  if (seen.length > 8) return { text: `ชื่อ "${subject}" ตรง ${seen.length} คน — พิมพ์ชื่อ-นามสกุลหรือรหัสพนักงานให้ชัดขึ้น`, notes: [hideNote].filter(Boolean) };
+  const logs = await fetchAllPages(() => supabase.from('daily_production_logs')
+    .select('employee_id, work_date, is_present, leave_type, leave_duration')
+    .in('employee_id', seen.map(e => e.id)).gte('work_date', period.from).lte('work_date', period.to), { orderBy: ['work_date', 'id'] });
+  if (logs.error || logs.truncated) return fail('บันทึกเช็คชื่อ', logs.error || 'ข้อมูลเยอะเกินเพดาน — ลองช่วงสั้นลง');
+  const one = period.from === period.to;
+  const lines = seen.map(e => {
+    const mine = logs.rows.filter(l => l.employee_id === e.id);
+    const who = `${e.name}${e.employee_id_code ? ` (${e.employee_id_code})` : ''} · ${idToName[e.line_id] || e.section || 'ไม่ผูกไลน์'}`;
+    if (one) {
+      const l = mine.find(x => x.is_present) || mine[0];
+      const st = !l ? 'ยังไม่ได้เช็คชื่อ' : l.is_present ? 'มาทำงาน ✅' : `ไม่มา — ${absentKindOf(l)}${isPartialAbsent(l) ? ' (บางช่วง)' : ''}`;
+      return `· ${who} — ${st}`;
+    }
+    const days = new Map();
+    mine.forEach(l => { if (!days.has(l.work_date) || l.is_present) days.set(l.work_date, l); });
+    const ins = [...days.values()].filter(l => l.is_present).length;
+    const outs = [...days.values()].filter(l => !l.is_present);
+    const kinds = {}; outs.forEach(l => { const k = absentKindOf(l); kinds[k] = (kinds[k] || 0) + 1; });
+    return `· ${who} — มา ${ins} วัน · ไม่มา ${outs.length} วัน${outs.length ? ` (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(' · ')})` : ''}`;
+  });
+  return {
+    source: `เช็คชื่อรายคน · ${period.label}`,
+    text: lines.join('\n'),
+    notes: [hideNote, one ? null : 'วันที่ไม่มีบันทึกเช็คชื่อไม่นับ (แยกไม่ออกว่าวันหยุด/หยุดตามกะ หรือขาด)'].filter(Boolean),
+    link: '/checkin',
+  };
+}
+
+/* ── 🗓️ ขาดงานบ่อย — นับทุกแบบที่ไม่มา · เกินค่าเฉลี่ยของคนที่ไม่มา · 10 อันดับ (user เคาะ 11/12) ── */
+async function toolAbsentTop({ lineName, section = null, period, all, vis, role }) {
+  if (!canAccessPage('/checkin', role)) return CHECKIN_DENY;
+  const names = section ? sectionScopeNames(section, vis) : scopeNames(all, vis, lineName);
+  const nameSet = names ? new Set(names) : null;
+  const idToName = Object.fromEntries(all.map(l => [l.id, l.name]));
+  const logs = await fetchAllPages(() => supabase.from('daily_production_logs')
+    .select(`id, employee_id, work_date, leave_type, leave_duration, ${CHECKIN_UNIT_COLS}`)
+    .eq('is_present', false).gte('work_date', period.from).lte('work_date', period.to), { orderBy: ['work_date', 'id'] });
+  if (logs.error || logs.truncated) return fail('บันทึกเช็คชื่อ', logs.error || 'ข้อมูลเยอะเกินเพดาน — ลองช่วงสั้นลง');
+  /* ขอบเขต = สังกัด ณ วันนั้น (ค่าที่ตรึงบนแถว ชนะทะเบียนสด · checkinUnit.js) — ไม่ตรึง = ถอยไปทะเบียนสด */
+  const noStamp = logs.rows.filter(l => logLineIdOf(l) == null && !logSectionOf(l)).map(l => l.employee_id);
+  const live = noStamp.length ? await fetchByIds([...new Set(noStamp)], c => supabase.from('employees').select('id, line_id, section').in('id', c)) : { rows: [] };
+  if (live.error) return fail('ทะเบียนพนักงาน', live.error);
+  const liveBy = Object.fromEntries(live.rows.map(e => [e.id, e]));
+  const inScope = (l) => {
+    const emb = { ...l, employees: liveBy[l.employee_id] };
+    const lid = logLineIdOf(emb), ln = lid != null ? idToName[lid] : null;
+    if (section) return ln ? nameSet.has(ln) : (!vis.names && logSectionOf(emb) === section.section);
+    if (!nameSet) return true;                                     // เห็นทั้งโรงงาน
+    return !!ln && nameSet.has(ln);
+  };
+  const rows = logs.rows.filter(inScope);
+  const r = absentRanking(rows, { top: 10 });
+  const who = section ? `ส่วนงาน ${section.section}` : whoText(lineName, vis);
+  const source = `ไม่มาทำงาน (ลาทุกประเภท + ขาด) · ${who} · ${period.label}`;
+  if (!r.people) return { source, text: 'ไม่มีบันทึกว่าไม่มาทำงานในช่วงนี้', notes: [], link: '/checkin' };
+  const emps = await fetchByIds(r.top.map(p => p.employee_id), c => supabase.from('employees').select('id, name, employee_id_code, line_id').in('id', c));
+  if (emps.error) return fail('ทะเบียนพนักงาน', emps.error);
+  const eBy = Object.fromEntries(emps.rows.map(e => [e.id, e]));
+  const mean = Math.round(r.mean * 10) / 10;
+  return {
+    source,
+    text: `คนที่ไม่มาทำงานในช่วงนี้ ${r.people} คน · เฉลี่ย ${mean} วัน/คน — เกินค่าเฉลี่ย ${r.above} คน${r.above > r.top.length ? ` (แสดง ${r.top.length} อันดับแรก)` : ''}`
+      + (r.top.length ? '\n' + r.top.map((p, i) => {
+        const e = eBy[p.employee_id];
+        return `${i + 1}. ${e?.name || `พนักงาน #${p.employee_id}`}${e?.employee_id_code ? ` (${e.employee_id_code})` : ''} · ${idToName[e?.line_id] || '-'} — ${p.days} วัน (${p.kinds.map(([k, n]) => `${k} ${n}`).join(' · ')})${p.partial ? ` · ในนี้ลาบางช่วง ${p.partial}` : ''}`;
+      }).join('\n') : '\nไม่มีใครเกินค่าเฉลี่ย (ทุกคนไม่มาเท่าๆ กัน)'),
+    notes: ['นับวันที่บันทึกว่าไม่มา (ลาทุกประเภท + ขาด) · วันที่ไม่มีบันทึกเช็คชื่อไม่นับ (แยกไม่ออกว่าวันหยุด/หยุดตามกะ หรือขาด)',
+      `เกณฑ์ "บ่อย" = เกินค่าเฉลี่ย ${mean} วัน ของคนที่ไม่มาในช่วงเดียวกัน`].filter(Boolean),
     link: '/checkin',
   };
 }
@@ -693,17 +803,39 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   if (!all?.length) return fail('ทะเบียนไลน์', 'ทะเบียนว่าง');
   const vis = visibleSet(ctx, all);
 
+  /* 🗓️ ขาดงานบ่อย ไม่บอกช่วง = ถามกลับ (user เคาะ 11/12 "ถามกลับว่าเอาช่วงเวลาไหน") — "บ่อย" ไม่มีความหมายถ้าไม่รู้ช่วง */
+  if (q.intent === 'absent_top' && !q.period) {
+    const base = String(text || '').trim();
+    return { text: 'ต้องการดูช่วงไหน?', hints: [`${base} สัปดาห์นี้`, `${base} เดือนนี้`, `${base} เดือนที่แล้ว`] };
+  }
+
   let pick = forced;
+  /* รอบ 4 (11/12): คำถามเรื่องคน — คำที่เหลืออาจเป็น "ส่วนงาน" (PD2) หรือ "ชื่อคน" ไม่ใช่ชื่อไลน์
+     ลำดับ: ส่วนงาน (ตรงเป๊ะ) → ไลน์ → (เฉพาะ attendance) ชื่อพนักงาน */
+  const PEOPLE = q.intent === 'attendance' || q.intent === 'absent_top';
+  const section = !pick && q.subject && PEOPLE ? sectionOfSubject(all, q.subject) : null;
+  if (section && vis.names && !sectionScopeNames(section, vis).length) {
+    return { text: `ส่วนงาน ${section.section} อยู่นอกขอบเขตที่บัญชีนี้เห็น — ถามได้เฉพาะไลน์ในขอบเขต (ตั้งที่ /add-user)` };
+  }
+  let personSubject = null;
   /* ค้นปัญหา: คำที่เหลือคือ "คำค้น" ไม่ใช่ชื่อไลน์ — ข้ามขั้นค้นชื่อ */
-  if (!pick && q.subject && q.intent !== 'dt_search') {
+  if (!pick && !section && q.subject && q.intent !== 'dt_search') {
     const kinds = q.intent === 'production' ? ['line', 'part'] : ['line'];
     if (kinds.includes('part')) {
       try { products = await loadProductsMaster(); } catch (e) { return fail('ทะเบียนสินค้า', e); }
     }
     const m = matchSubject(q.subject, { lines: all, products, kinds });
     if (m.choices.length) return { text: `"${q.subject}" ตรงหลายรายการ — เลือกตัวที่หมายถึง:`, choices: m.choices, more: m.more, retext: text };
-    if (!m.pick) return NOT_UNDERSTOOD(`ไม่พบ${kinds.includes('part') ? 'ไลน์หรือพาร์ท' : 'ไลน์'}ชื่อ "${q.subject}"`, 'not_found');
-    pick = m.pick;
+    if (!m.pick && q.intent === 'attendance') personSubject = q.subject;
+    else if (!m.pick) return NOT_UNDERSTOOD(`ไม่พบ${kinds.includes('part') ? 'ไลน์หรือพาร์ท' : PEOPLE ? 'ไลน์หรือส่วนงาน' : 'ไลน์'}ชื่อ "${q.subject}"`, 'not_found');
+    else pick = m.pick;
+  }
+  /* "มาทำงานกี่คน" วันนี้ ไม่บอกกะ = กะนี้ (user 11/12 "มาทำงาน 10 จาก 15 คนของกะนี้") — ถามรายคนไม่ตัดกะ */
+  let attendPeriod = period, attendNote = null;
+  if (q.intent === 'attendance' && !personSubject && !q.shift && (shiftNow === 'day' || shiftNow === 'night')
+      && period.from === today && period.to === today) {
+    attendPeriod = { ...period, label: `${period.label} · กะนี้ (${SHIFT_LABEL[shiftNow]})`, shift: shiftNow };
+    attendNote = `ไม่ได้ระบุกะ — นับเฉพาะกะนี้ (${SHIFT_LABEL[shiftNow]}) · ดูอีกกะพิมพ์ "กะเช้า"/"กะดึก"`;
   }
   /* ยอดผลิตต้องมีชื่อพาร์ทกำกับ MAT — กดเลือกจากปุ่ม (forced) จะข้ามขั้นค้นชื่อที่โหลดทะเบียนไว้
      โหลดไม่ได้ = ยังตอบยอดได้ แค่ไม่มีชื่อกำกับ (ยอดมาจากใบผลิต ไม่ได้พึ่งทะเบียนสินค้า) */
@@ -732,7 +864,10 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       case 'fourm_pending': ans = await toolFourM({ lineName, all, vis, today }); break;
       case 'defect_top':    ans = await toolDefect({ lineName, period, all, vis }); break;
       case 'scrap_report':  ans = await toolScrapReport({ lineName, period, all, vis, role: ctx.role }); break;
-      case 'attendance':    ans = await toolAttendance({ lineName, period, all, vis }); break;
+      case 'attendance':    ans = personSubject
+        ? await toolPerson({ subject: personSubject, period, all, vis, role: ctx.role })
+        : await toolAttendance({ lineName, section, period: attendPeriod, all, vis }); break;
+      case 'absent_top':    ans = await toolAbsentTop({ lineName, section, period, all, vis, role: ctx.role }); break;
       case 'electricity':   ans = await toolElectricity({ lineName, period, all, vis, role: ctx.role }); break;
       case 'stock_min':     ans = await toolStockMin({ kind: q.stockKind, lineName, all, vis, role: ctx.role, raw: String(text).toLowerCase() }); break;
       case 'dt_search':     ans = await toolDtSearch({ keyword: q.keyword, period, all, vis }); break;
@@ -740,7 +875,8 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       default:              ans = await toolProduction({ pick, period, all, vis, products });
     }
   } catch (e) { return fail('ข้อมูล', e); }
-  const notes = [...(ans.notes || []), periodNote,
+  if (!ans) return NOT_UNDERSTOOD(`ไม่พบไลน์ ส่วนงาน หรือพนักงานชื่อ "${q.subject}"`, 'not_found');
+  const notes = [...(ans.notes || []), periodNote, attendNote,
     q.viaScrap ? 'ℹ️ "สแครป" = ของเสียจากรายงานผลิต · ตัวเลขตามใบ scrap report พิมพ์ "ใบสแครป"' : null,
     q.shift && q.intent === 'scrap_report' ? 'ใบรายงานของเสียเป็นรายวัน ไม่แยกกะ — แสดงทั้งวัน' : null,
     vis.unsure ? '⚠️ ระบบตัดขอบเขตไลน์ของบัญชีนี้ได้ไม่ชัด — ตัวเลขอาจรวมไลน์นอกขอบเขต' : null].filter(Boolean);
