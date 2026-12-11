@@ -7172,7 +7172,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         {/* ── DEFECT LOG MODAL ─────────────────────────────────── */}
         {showDefect && selSession && (
           /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 · ตัวสแกนซ้อนบนนี้กด Esc ปิดแค่ตัวสแกน (ScanModal 10/12) */
+          /* dirty: เดิมเป็น overlay เปล่า Esc ไม่ทำอะไร · ย้ายมา <Modal> แล้ว ✕/Esc ต้องถามก่อนทิ้งของที่กรอก (UI §5) */
           <Modal width={480} tone="red" busy={savingDefect} onClose={() => setShowDefect(false)}
+            dirty={!!(defectForm.defect_type_id || defectForm.description || defectForm.defect_img
+              || Number(defectForm.qty_ng) || Number(defectForm.qty_suspect) || Number(defectForm.qty_repair))}
             title={<>🔴 {defectForm.id ? tr("แก้ไขงานเสีย") : tr("บันทึกงานเสีย")}</>}
             sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
             footer={<>
@@ -7487,6 +7490,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           return (
             /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 · ตัวสแกนเครื่องซ้อนบนนี้กด Esc ปิดแค่ตัวสแกน (ScanModal 10/12) */
             <Modal width={500} busy={savingDT} onClose={() => setShowDT(false)}
+              dirty={!!(dtForm.downtime_type_id || dtForm.description || dtForm.duration_min || dtForm.end_time)}
               title={<>⏱ {dtForm.id ? tr("แก้ไข Downtime") : tr("บันทึก Downtime")}</>}
               sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
               footer={<>
