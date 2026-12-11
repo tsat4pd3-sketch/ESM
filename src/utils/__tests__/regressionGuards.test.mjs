@@ -11374,6 +11374,7 @@ test('🚪 nav-route-reachable — route ที่ render หน้าจริ�
     '/scan':      'ส่องป้าย QR หน้างาน (handheld) — ไม่ใช่เมนูจอคอม',
     '/heijunka':  'แท็บ บอร์ดคัมบัง ใน /store-dashboard (09/12) — route เดิมคงไว้ให้จอ TV/ลิงก์ในแอป',
     '/remote':    'เมนูโปรไฟล์ (src/utils/profileMenu.js)',
+    '/group-admin': 'เมนูโปรไฟล์ (src/utils/profileMenu.js · เฉพาะ INET IS_GROUP + ผู้ดูแลกรุ๊ป/ไซต์) — route ไม่มีบน Render',
     '/linesetup': 'ลิงก์จาก /layout-setup ตอนไม่มีสิทธิ์แก้ (ดูอย่างเดียว)',
     '/login':     'หน้า login',
   };

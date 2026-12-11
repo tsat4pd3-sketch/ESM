@@ -16,7 +16,7 @@
  *   - รายการที่ host ไม่ได้ส่ง handler มาให้ (เช่นหน้าไหนยังไม่รองรับ) จะถูกตัดออกเอง
  */
 
-export function buildProfileMenu({ realRole, canRemote = false, remoteCode = null, theme = 'dark', lang = 'th', on = {} } = {}) {
+export function buildProfileMenu({ realRole, canRemote = false, remoteCode = null, theme = 'dark', lang = 'th', groupAdmin = false, on = {} } = {}) {
   const items = [];
   // ไม่มี handler และไม่ใช่ลิงก์ = host นั้นยังไม่รองรับ → ไม่ต้องโชว์ (กันปุ่มกดแล้วไม่มีอะไรเกิดขึ้น)
   const push = (it) => { if (it.onClick || it.to) items.push(it); };
@@ -28,6 +28,12 @@ export function buildProfileMenu({ realRole, canRemote = false, remoteCode = nul
   //    🔴 ของส่วนตัว ไม่มีคีย์สิทธิ์ — ทุกคนตั้งของตัวเองได้ · "งานที่รอเรา" ล็อกไว้ในทะเบียน
   push({ key: 'notifyPrefs', icon: '🔕', label: 'ตั้งค่าแจ้งเตือนของฉัน', onClick: on.notifyPrefs });
   push({ key: 'feedback',  icon: '💬', label: 'แจ้งปัญหา / ข้อเสนอแนะ', onClick: on.feedback });
+
+  // 🏛️ ศูนย์ผู้ดูแลกรุ๊ป (ขั้น E1 · 12/12) — เฉพาะ build INET (`IS_GROUP`) + บัตรบอกว่าเป็น super user/admin ไซต์
+  //    host ส่ง `groupAdmin` จาก `isGrpAdmin(useGrpAdmin())` (utils/grpAdmin.js) · ระบบเดิมเป็นเท็จเสมอ ⇒ เมนูเดิมเป๊ะ
+  if (groupAdmin) {
+    push({ key: 'groupAdmin', icon: '🏛️', label: 'ผู้ดูแลกรุ๊ป (ไซต์ · super user)', to: '/group-admin' });
+  }
 
   // 🎭 จำลองมุมมอง role — ยึด "role จริง" เสมอ (อยู่ในโหมดจำลองแล้วยังต้องสลับ/ออกได้)
   if (realRole === 'admin') {
