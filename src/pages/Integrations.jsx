@@ -422,13 +422,14 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
                 {canManage && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}><Icon glyph="✏️" size="1em" /> {tr('แก้')}</button>}
                 {canManage && k.custom && <button type="button" className="pg-btn" onClick={() => remove(k)}>{tr('ลบ')}</button>}
               </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
+              {/* 11/12 คำสั่ง user "ไม่เอา text เยอะ" — หน้าการ์ดเหลือ สถานะ + จำนวนต้นทาง + คำอธิบาย 1 บรรทัด
+                  รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน title ชี้แล้วเห็น */}
+              <div title={`${k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · ${k.key}\n${tr('ปลายทาง:')} ${k.dest}`}
+                style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
                 {k.status === 'live' ? tr("● ESM รับได้แล้ว") : tr("○ ออกแบบไว้ — ยังไม่มีปลายทางรับ")}
-                <span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · <code>{k.key}</code></span>
+                <span title={users.map(s => s.name).join('\n') || undefined} style={{ fontWeight: 400, color: 'var(--muted)' }}> · {tr('ต้นทางที่ส่ง:')} {users.length ? `${users.length} ${tr('ระบบ')}` : '—'}</span>
               </div>
-              {k.help && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>{tr(k.help)}</div>}
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ปลายทาง:')} {k.dest}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ต้นทางที่ส่ง:')} {users.length ? users.map(s => s.name).join(', ') : '—'}</div>
+              {k.help && <div title={tr(k.help)} style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(k.help)}</div>}
             </div>
           );
         })}
