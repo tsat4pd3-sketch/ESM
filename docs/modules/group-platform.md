@@ -183,7 +183,13 @@
 - ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
   ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
 
-### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · ร่างฉบับ 2 รอเคาะ D1–D6)
+### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ฐาน ✅ ไฟล์+เทส รอรัน)
+- **E1 ลงแล้ว (12/12):** `20261212a` (ทั้ง 2 ฐาน: `grp.is_super/admin_sites/can_admin` · `is_central` อ่านช่อง `central` ในบัตร) ·
+  `20261212b` (Main: `grp.site_of` · ทะเบียน `grp.super_users`/`grp.site_admins`/`grp.admin_log` · hook บัตร v2 · backfill role admin P4 → admin ไซต์ P4 ·
+  RPC `public.grp_*` = ตัวห่อ INVOKER ⇒ 09a รันซ้ำไม่ย้าย) · ย้อน `20261212_grp_site_admin.rollback_both.sql` · Job 8 ตรึง `4a1c9f5d`
+  · 🔴 **`can_admin(ไซต์)` = ตรงตัว ไม่ไล่ลงลูก** (TSAT ≠ P4) · super user ไม่ได้เห็นข้อมูลงานเพิ่ม · ถอด super คนสุดท้ายไม่ได้
+  · ⏳ ทะเบียน super user ว่าง = แก้ทะเบียนกลางตามกติกานำร่องเดิม · ลงชื่อ: `select grp.super_seed('<อีเมล>')` (Main · คนรันฐาน)
+  · 🔴 รัน 08b ซ้ำเดี่ยวๆ = hook กลับเป็น v1 (ไม่มีใครเป็นผู้ดูแล · fail-closed) ⇒ รันผ่าน Job 8 ทั้งชุดเสมอ
 - 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
 - user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
 - 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·
