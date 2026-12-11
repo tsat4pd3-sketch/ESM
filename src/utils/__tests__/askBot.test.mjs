@@ -478,3 +478,10 @@ test('👥 รอบ 4 (11/12) — ส่วนงาน · ชื่อคน �
   assert.deepEqual(r.top[0].kinds[0], ['ขาด/ไม่ระบุ', 3]);
   assert.equal(m.absentRanking([]).mean, null);
 });
+
+test('⌨️ คิวคำถามค้าง (11/12) — "ไลน์" พิมพ์ผิดแป้น Shift (ไลฯื) ต้องไม่กลายเป็นชื่อไลน์', () => {
+  const r = parseQuestion('วันนี้สถานการณ์ไลฯืผลิตเป็นยังไงบ้าง', '2026-12-11');
+  assert.equal(r.intent, 'overview');
+  assert.equal(r.subject, '', 'ไลฯื = ไลน์ (ฯ/ื อยู่แป้นเดียวกับ น/์ คนละ Shift) ⇒ ไม่ใช่ชื่อไลน์');
+  assert.equal(parseQuestion('วันนี้สถานการณ์ไลน์ผลิตเป็นยังไงบ้าง', '2026-12-11').subject, '');
+});
