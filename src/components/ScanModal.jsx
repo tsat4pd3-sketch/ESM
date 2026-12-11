@@ -154,10 +154,18 @@ export default function ScanModal({
   }, [stopCam]);
 
   // Esc = ปิด (ไม่ใช่การคลิกพื้นหลัง — ยังกันข้อมูลหายตามกฎ §5)
+  /* 10/12: ฟังที่ document แบบ capture + preventDefault — ScanModal มักเปิดซ้อนบน <Modal> (ฟอร์ม downtime/ของเสีย)
+     ซึ่งฟัง Esc ที่ document ขาออก ⇒ ถ้าเราฟังทีหลัง (window ขาออก เดิม) Esc ครั้งเดียวปิด**ฟอร์มข้างใต้**ไปด้วย
+     ข้อมูลที่กรอกหาย · ลำดับ: ConfirmHost (window capture) → ตัวนี้ → <Modal> (document bubble)
+     · กล่องยืนยันเปิดค้างอยู่ (defaultPrevented) = ปล่อยให้กล่องยืนยันตอบอย่างเดียว ไม่ปิดตัวสแกน */
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose?.();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
   const submitTyped = () => {
