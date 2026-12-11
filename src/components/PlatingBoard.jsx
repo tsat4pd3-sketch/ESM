@@ -15,7 +15,8 @@ import usePartImages from '../utils/usePartImages';
 import useSuppliers from '../utils/useSuppliers';
 import ProductSelect from './ProductSelect';
 import SupplierSelect from './SupplierSelect';
-import PartCard, { partCardGrid } from './PartCard';
+import PartCard from './PartCard';
+import TvCardGrid from './TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import StatusZones, { RowTable } from './StatusZones';
 import {
   platingProducts, platingRoutes, beforeCandidatesOf, autoBeforeOf, outstandingByVendor, toWhTargets,
@@ -472,7 +473,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
             });
             return table
               ? <div style={{ marginTop: 8 }}><RowTable>{items}</RowTable></div>
-              : <div style={{ ...partCardGrid(), marginTop: 8 }}>{items}</div>;
+              : <TvCardGrid style={{ marginTop: 8 }} dataKey={`plating|${items.length}`}>{items}</TvCardGrid>;
           })()}
         </div>
       )}

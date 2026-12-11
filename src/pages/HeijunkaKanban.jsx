@@ -46,7 +46,8 @@ import MatLabel from '../components/MatLabel';
 import { openPlusHistory, fetchByIds } from '../utils/fetchByIds';
 import { halfDayBreakBands, breakBandName } from '../utils/oee';
 import { SPENT_STATUSES } from '../utils/shiftCapacity';
-import PartCard, { partCardGrid } from '../components/PartCard';
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import PartThumb from '../components/PartThumb';
 import { partImageOf, loadPartImages } from '../utils/partImages';
 import { loadDocForms } from '../utils/docForms';
@@ -237,7 +238,7 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
 function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
   if (!rowList.length) return null;
   return (
-    <div style={{ ...partCardGrid(), padding: 16 }}>
+    <TvCardGrid style={{ padding: 16 }} dataKey={`kb|${rowList.length}`}>
       {rowList.map(r => {
         const per = kanbanStd[r.mat_no];
         const covered = r.netTotal === 0;
@@ -261,7 +262,7 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
             dim={covered} />
         );
       })}
-    </div>
+    </TvCardGrid>
   );
 }
 
