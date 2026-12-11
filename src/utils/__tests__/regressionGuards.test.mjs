@@ -13165,6 +13165,9 @@ test('🔴 same-filter-same-data — แถบเวลาชุดใหม่ 
   const bar = stripComments(readSrc('src/components/TimeRangeBar.jsx'));
   if (/data-lookback|presetRange\(/.test(bar)) bad.push('TimeRangeBar: ห้ามคืนช่อง "ย้อนหลัง N วัน" (user ถอดแล้ว 09/12)');
   if (!/shiftPeriod\(/.test(bar)) bad.push('TimeRangeBar: ต้องมี ◀ ▶ (shiftPeriod)');
+  /* 11/12 user เลือกแบบ ข "ไม่ต้องการปุ่มเยอะๆ" — ช่วงที่ดู = <select> ช่องเดียว ห้ามกลับไปวาดปุ่มรายช่วง */
+  if (!/data-period-select/.test(bar) || /periodList\.map\([^)]*\)\s*=>\s*\{?[\s\S]{0,200}<button/.test(bar))
+    bad.push('TimeRangeBar: ช่วงที่ดูต้องเป็นช่องเลือกช่องเดียว (data-period-select) ห้ามกลับไปเป็นปุ่มรายช่วง (user 11/12)');
   for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
     const rel = relative(ROOT, file).replace(/\\/g, '/');
     if (rel.includes('__tests__')) continue;

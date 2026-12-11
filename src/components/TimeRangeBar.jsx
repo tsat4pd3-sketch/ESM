@@ -71,13 +71,9 @@ export default function TimeRangeBar({
   const periodList = useMemo(() => TIME_PERIODS.filter(p => (periods
     ? periods.includes(p.key)
     : (!showBucket || p.bucket == null || bucketIndex(p.bucket) >= bucketIndex(finest)))), [periods, finest, showBucket]);
-
-  const on = (isOn) => ({
-    ...btnBase,
-    background: isOn ? 'var(--accent)' : 'var(--bg3)',
-    color: isOn ? 'var(--accent-ink)' : 'var(--text)',
-    border: `1px solid ${isOn ? 'var(--accent)' : 'var(--border2)'}`,
-  });
+  /* ค่าในช่องเลือก — ช่วงที่ตรงกับตัวเลือกที่จอนี้ซ่อน (เช่น OEE ไม่มี "วัน") = "กำหนดเอง"
+     ไม่งั้น <select> โชว์ตัวเลือกแรกเงียบๆ = จอบอกช่วงที่ไม่ได้ดูอยู่จริง */
+  const selPeriod = periodList.some(p => p.key === curPeriod) ? curPeriod : '';
 
   /** เปลี่ยนช่วง → ขนาดแท่งตามบันได (ออโต้เฉพาะตอนที่ค่าเดิมยังเป็นค่าออโต้อยู่) */
   const applyRange = (nf, nt, period = null) => {
@@ -108,22 +104,16 @@ export default function TimeRangeBar({
   const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—');
   const rows = (kids) => (<>
       <div className="trb-row">
+        {/* 11/12 (คำสั่ง user "ไม่ต้องการปุ่มเยอะๆ" · เทียบรูป ก/ข แล้วเลือก ข): ช่วงที่ดู = ช่องเลือกช่องเดียว
+            ไม่ใช่ปุ่ม 6 ปุ่ม — ปุ่มกว้างจนหน้าที่ตัวกรองเยอะตกเป็น 2 แถว · ขนาดช่องมาจาก `.filter-bar select` (token)
+            · ช่วงที่พิมพ์วันเอง (ไม่ตรงช่วงไหน) = ตัวเลือก "กำหนดเอง" ห้ามโชว์ช่วงที่ไม่ได้ดูอยู่จริง */}
         {periodList.length > 0 && (
-          <div style={{ display: 'flex', gap: 4 }} role="group" aria-label={tr('ช่วงที่ดู')}>
-            {periodList.map(p => {
-              const isOn = curPeriod === p.key;
-              /* กดปุ่มที่เลือกอยู่ซ้ำ = ยกเลิก = ดูทั้งหมด (user 09/12 "ไม่เลือกก็ดูทั้งหมด") */
-              const target = isOn && p.key !== 'all' ? 'all' : p.key;
-              return (
-                <button key={p.key} aria-pressed={isOn}
-                  onClick={() => { const r = periodRange(target, today, { allFrom }); if (r) applyRange(r.from, r.to, target); }}
-                  style={on(isOn)}
-                  title={isOn && p.key !== 'all' ? tr('กดอีกครั้ง = ดูทั้งหมด') : `${tr('ดู')}${tr(p.label)}`}>
-                  {tr(p.label)}
-                </button>
-              );
-            })}
-          </div>
+          <select value={selPeriod} aria-label={tr('ช่วงที่ดู')} data-period-select="1"
+            onChange={e => { const k = e.target.value; const r = k && periodRange(k, today, { allFrom }); if (r) applyRange(r.from, r.to, k); }}
+            style={{ fontWeight: 700 }}>
+            {!selPeriod && <option value="">{tr('กำหนดเอง')}</option>}
+            {periodList.map(p => <option key={p.key} value={p.key}>{tr(p.label)}</option>)}
+          </select>
         )}
 
         {/* ◀ ▶ เลื่อนทีละ 1 ช่วงของชนิดที่เลือกอยู่ (เดือนก่อน/ไตรมาสก่อน …) — ถัดไปเลยวันนี้ = ปิด */}
