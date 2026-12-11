@@ -21862,6 +21862,14 @@ const EN = {
   // 📅 /factory-map โหมดทบทวน — รายชื่อแท็บสร้างจาก METRICS[].review (11/12)
   'บนผังเป็นยอดทั้งวันของวันนั้น': 'on the map are full-day totals of that date',
   'ยังเป็นสถานะปัจจุบัน': 'still show the current status',
+  // 11/12 — กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน": OEE แท็บวันนี้ · Heijunka ย้อนวัน · แผงผลิตเทียบความต้องการ
+  'เฉพาะ OEE / A / P / Q ด้านบนเป็นของชิ้นงานที่เลือก': 'Only the OEE / A / P / Q above are for the selected part',
+  'การ์ด ผัง และ Downtime ด้านล่างเป็นภาพรวมไลน์ (เวลาหยุดเครื่องแยกรายชิ้นงานไม่ได้)': 'the cards, map and downtime below are line-level (downtime cannot be split per part)',
+  'สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น': 'stock / NET to issue use current stock, not stock as of that date',
+  'สต็อก = ปัจจุบัน': 'stock = current',
+  '"ช่วงที่ดู" ของแผงนี้ =': 'This panel\'s "period" =',
+  'วันล่าสุด + มองไปข้างหน้า': 'recent days + looking ahead',
+  'ไม่ขึ้นกับแถบเวลาด้านบน — สต็อกเป็นยอดปัจจุบัน': 'not tied to the time bar above — stock is the current on-hand',
   // 🦺 /factory-map แท็บ Safety → BBS (10/12)
   'ยังไม่มีใบ BBS เดือนนี้': 'No BBS sheet this month yet',
   'ไม่ได้เดินกะนี้ — ไม่ต้องตรวจ BBS': 'Not running this shift — no BBS check needed',

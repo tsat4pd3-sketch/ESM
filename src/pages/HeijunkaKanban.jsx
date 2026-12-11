@@ -1196,8 +1196,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       // 3) BOM ของ product ที่เกี่ยวข้อง + kanban standards ของพาร์ทย่อย
       const productIds = [...new Set(dem.map(d => d.product?.id).filter(Boolean))];
       if (productIds.length === 0) { setBomMap({}); setLoading(false); return; }
-      const { data: bomsRaw } = await supabaseDR.from('bom_items')
+      const { data: bomsRaw, error: bomErr } = await supabaseDR.from('bom_items')
         .select('*').in('product_id', productIds).eq('is_active', true);
+      // 11/12 — อ่าน BOM/สต็อกไม่ได้ ≠ ไม่มีลูก/สต็อก 0 (กฎเหล็ก DB ข้อ 12) · เดิมกลืน ⇒ NET = ยอดเต็ม เงียบๆ
+      if (bomErr) throw new Error(`BOM: ${bomErr.message}`);
       // 🌳 19/11: ใบผลิตของสินค้าใช้แค่ "ลูกตรง" (กติกาเดียวกับตอน confirm) — หลานให้ใบของลูกเรียกเอง
       //    ไม่กรอง = 100→200→500 ขอ 500 ตามใบของ 100 อีกรอบ (ซ้ำ + qty ต่อ 1 ลูก ไม่ใช่ต่อ 1 แม่)
       const boms = directSheetRows(bomsRaw || [], dem.map(d => d.product).filter(Boolean));
@@ -1210,10 +1212,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       //   คนละตัวกับ stock ในไลน์: stock ในไลน์ = หักออกจาก demand · stock ในสโตร์ = ของที่จะหยิบไปส่ง
       const lineNames = [...new Set([...(sess || []).map(s => s.line_name), 'STORE'])];
       if (childMats.length) {
-        const [{ data: stds }, { data: stockRows }] = await Promise.all([
+        const [{ data: stds, error: stdErr }, { data: stockRows, error: stockErr }] = await Promise.all([
           supabaseDR.from('kanban_standards').select('mat_no, qty_per_kanban').in('mat_no', childMats).eq('is_active', true),
           supabaseDR.from('line_stock_summary').select('line_name, mat_no, qty_on_hand').in('mat_no', childMats).in('line_name', lineNames),
         ]);
+        if (stdErr) throw new Error(`kanban_standards: ${stdErr.message}`);
+        if (stockErr) throw new Error(`${tr('สต็อก')}: ${stockErr.message}`);
         const ks = {};
         (stds || []).forEach(s => { ks[s.mat_no] = s.qty_per_kanban; });
         setKanbanStd(ks);
@@ -1707,6 +1711,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)',
             }}>
               {tr("กำลังดูวันที่")} {workDate} ({tr("ไม่ใช่วันงานปัจจุบัน")})
+              {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — สต็อกอ่านจาก line_stock_summary = ยอด "ตอนนี้"
+                  ไม่มียอด ณ สิ้นวันนั้น ⇒ คอลัมน์สต็อก/ต้องเบิก (NET)/จำนวนคัมบัง ของวันเก่า คิดด้วยสต็อกวันนี้ ต้องเขียนบอก */}
+              <span style={{ fontWeight: 600 }}>· {tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}</span>
               <button onClick={() => setWorkDate(liveWorkDate)} style={{
                 padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
                 fontFamily: 'var(--font-body)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
@@ -1855,10 +1862,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
                 options={[{ value: 'all', label: ALL.shift }, { value: 'day', label: tr(SHIFT_LABEL.day) }, { value: 'night', label: tr(SHIFT_LABEL.night) }]} />
               {isBackDate && (
-                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')}
+                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}`}
                   style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
                     borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  ⚠ {tr("ดูวันที่")} {workDate} · ⟳ {tr("กลับวันนี้")}
+                  ⚠ {tr("ดูวันที่")} {workDate} · {tr("สต็อก = ปัจจุบัน")} · ⟳ {tr("กลับวันนี้")}
                 </button>
               )}
             </>) : null}

@@ -1,4 +1,7 @@
-import { useContext, useMemo, useState, useCallback, useEffect } from 'react';
+import { useContext, useMemo, useState, useCallback, useEffect, useRef } from 'react';
+import TimeRangeBar from '../components/TimeRangeBar';
+import useTimeRange from '../utils/useTimeRange';
+import { getWorkDate } from '../utils/workDate';
 import { supabase } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { fetchAllPages } from '../utils/fetchByIds';
@@ -31,12 +34,13 @@ export default function EventLog() {
   const [loading, setLoading]     = useState(true);
   const [selectedLog, setSelectedLog] = useState(null);  // for detail modal
 
-  // Create form state — work_date ตามกฎ getWorkDate(): local time + ก่อน 08:00 นับเป็นวันก่อนหน้า
-  const today = (() => {
-    const d = new Date();
-    if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })();
+  /* ⏱️ 11/12 แถบเวลามาตรฐาน (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — เดิมดึงทุกใบทั้งประวัติ แล้วกรอง "วันเดียว"
+     ฝั่งจอ ⇒ ไม่ใช่แถบกลาง + โหลดโตไม่มีเพดาน · ตอนนี้ช่วง work_date ดันเข้าคิวรี · การ์ด/ตาราง/export = ชุดเดียวกัน */
+  const trg = useTimeRange({ finest: 'day' });
+  const loadSeq = useRef(0);   // กันคำตอบเก่าทับช่วงใหม่ (กฎข้อ 4)
+
+  // Create form state — work_date = getWorkDate() ของกลาง (ก่อน 08:00 นับเป็นวันก่อนหน้า)
+  const today = getWorkDate();
   const [form, setForm] = useState({
     work_date: today,
     event_time: new Date().toTimeString().slice(0,5),
@@ -52,7 +56,9 @@ export default function EventLog() {
 
   const canCreate = can('event_log', 'create', role);
 
+  const { from: rFrom, to: rTo } = trg;
   const fetchAll = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     const norm = (s) => (s || '').trim().toLowerCase();
     // ดึงไลน์ก่อน เพื่อคิดขอบเขต (family/section) แล้ว "ดัน scope เข้า query" ก่อน limit —
@@ -75,6 +81,8 @@ export default function EventLog() {
       let q = supabase.from('cqi15_event_logs')
         .select(`*, cqi15_event_definitions(*), cqi15_event_approvals(*, profiles(full_name)), profiles!cqi15_event_logs_reported_by_fkey(full_name)`)
         .order('created_at', { ascending: false });
+      if (rFrom) q = q.gte('work_date', rFrom);
+      if (rTo) q = q.lte('work_date', rTo);
       if (scopedNames) q = scopedNames.length ? q.in('line_name', scopedNames) : q.eq('line_name', '__none__');
       return q;
     }, { maxPages: 1000 }).then(r => ({ data: r.rows, error: r.error ? { message: r.error } : (r.truncated ? { message: tr('โหลดไม่ครบ') } : null) }));
@@ -89,6 +97,7 @@ export default function EventLog() {
       supabase.from('cqi15_check_items').select('*').order('check_no'),
       supabase.from('cqi15_event_check_matrix').select('*'),
     ]);
+    if (seq !== loadSeq.current) return;   // ผู้ใช้เลื่อนช่วงไปแล้ว — คำตอบนี้เก่า
     // อ่านไม่สำเร็จ ≠ ไม่มีใบ (กฎเหล็กข้อ 1/12) — บอกบนจอ
     if (logErr) toast.error(`${tr('โหลดรายการ Event ไม่สำเร็จ')}: ${logErr.message}`);
     // safety net: กรองซ้ำฝั่ง client เผื่อ line_name มีช่องว่าง/ตัวพิมพ์ต่าง (query .in เทียบ exact)
@@ -104,7 +113,7 @@ export default function EventLog() {
     setLines(visibleLines);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scopeKey (string) แทน scopeSecs
-  }, [role, userLineId, scopeKey]);
+  }, [role, userLineId, scopeKey, rFrom, rTo]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -238,14 +247,17 @@ export default function EventLog() {
           matrix={matrix} checkItems={checkItems} eventDefs={eventDefs}
           onSubmit={handleSubmit} submitting={submitting}
         />
-      ) : (
+      ) : (<>
+        <TimeRangeBar scale={trg.scale} from={trg.from} to={trg.to} today={trg.today} scales={null}
+          onFrom={trg.setFrom} onTo={trg.setTo} onView={trg.setView} onReload={fetchAll} loading={loading}
+          style={{ marginBottom: 12 }} />
         <EventList
           logs={logs} loading={loading}
           onSelect={setSelectedLog}
           role={role}
           eventDefs={eventDefs}
         />
-      )}
+      </>)}
 
       {selectedLog && (
         <EventDetailModal

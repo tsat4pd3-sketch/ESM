@@ -27,6 +27,8 @@ import { tr } from '../utils/i18n';
 import Icon from './Icon';
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const dLabel = (s) => { const [, m, d] = s.split('-'); return `${+d}/${+m}`; };
+/** ย้อนกี่วันเพื่อคิดสต็อกตั้งต้น — หน้าแม่ต้องป้อน `prodByDay` ครบช่วงนี้เสมอ (ProductHistory import ไปใช้) */
+export const DEMAND_BACK_DAYS = 30;
 const normK = (v) => String(v ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
 function Stat({ label, value, unit, color, sub }) {
@@ -97,7 +99,8 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       const dDays = Object.keys(D.byDay).sort();
       let sim = null;
       if (dDays.length) {
-        const start = dDays[0] < addDay(today, -30) ? addDay(today, -30) : dDays[0];
+        const back = addDay(today, -DEMAND_BACK_DAYS);
+        const start = dDays[0] < back ? back : dDays[0];
         /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) ⇒ ไม่ใช้เป็นยอดตั้งต้น · ทั้งชุดวาดเทา ไม่ตัดสินวันขาด */
         let opening = isUnreconciled(stock) ? 0 : (stock ?? 0);
         for (let d = start; d <= today; d = addDay(d, 1)) {
@@ -252,6 +255,12 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
             {[14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} {tr('วัน')}</option>)}
           </select>
         </div>
+      </div>
+      {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — แผงนี้ยึด "วันนี้" (สต็อกปัจจุบัน + ความต้องการข้างหน้า)
+          ไม่ตามแถบเวลาของหน้า ⇒ ต้องเขียนบอกช่วงของตัวเอง ไม่งั้น "ในช่วงที่ดู" ถูกอ่านเป็นช่วงของแถบ */}
+      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: -4 }}>
+        <Icon glyph="ℹ️" size="1em" /> {tr('"ช่วงที่ดู" ของแผงนี้ =')} {dLabel(addDay(today, -DEMAND_BACK_DAYS))} → {dLabel(addDay(today, horizon))}
+        {' '}({DEMAND_BACK_DAYS} {tr('วันล่าสุด + มองไปข้างหน้า')} {horizon} {tr('วัน')}) · {tr('ไม่ขึ้นกับแถบเวลาด้านบน — สต็อกเป็นยอดปัจจุบัน')}
       </div>
 
       <div>

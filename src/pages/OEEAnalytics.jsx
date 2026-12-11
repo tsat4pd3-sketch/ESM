@@ -1875,6 +1875,15 @@ export default function OEEAnalytics() {
                 </div>
               ) : null}
             />
+            {/* 📦 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — เลือกชิ้นงาน: เฉพาะวงแหวน/A/P/Q บนนี้เป็นของชิ้นงาน
+                ส่วนที่เหลือของแท็บ (OOE/TEEP · กะที่กำลังผลิต · ผัง · เทียบ 9 วัน · Downtime) ยังเป็นภาพรวมไลน์
+                เพราะเวลาหยุดแยกรายชิ้นงานไม่ได้ (กฎ overlap oee.js) ⇒ ต้องเขียนบนจอ ห้ามปล่อยให้เข้าใจว่ากรองให้แล้ว */}
+            {tdPartPick && (
+              <NoticeBar tone="info" style={{ marginTop: 10 }}>
+                {trI18n('เฉพาะ OEE / A / P / Q ด้านบนเป็นของชิ้นงานที่เลือก')} —{' '}
+                {trI18n('การ์ด ผัง และ Downtime ด้านล่างเป็นภาพรวมไลน์ (เวลาหยุดเครื่องแยกรายชิ้นงานไม่ได้)')}
+              </NoticeBar>
+            )}
 
             {/* ── OOE / TEEP วันนี้ — ต่างจาก OEE ที่ "ฐานเวลา" (2026-08-04) ── */}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
