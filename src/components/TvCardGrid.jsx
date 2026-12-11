@@ -17,9 +17,9 @@ import useTvPager from '../utils/useTvPager';
 import TvPagerBar from './TvPagerBar';
 import { partCardGrid, PART_CARD_MIN } from './PartCard';
 
-export const TV_CARD_SCALE = 1.35;    // ขยาย 1.35 เท่า ⇒ การ์ดสูง ~445px ⇒ จอ 1080 เห็น 2 แถว
+export const TV_CARD_SCALE = 1.8;     // ขยาย 1.8 เท่า (11/12 user เลือกแบบคงชาร์ตไว้ + "ขยายการ์ดให้สูงขึ้น") ⇒ 1 แถวเต็มที่ว่างใต้ชาร์ต
 export const TV_CARD_COL_MIN = 560;   // คอลัมน์กว้างขั้นต่ำ ⇒ จอ 1920 ได้ 3 คอลัมน์ (เดิม 5)
-export const TV_CARD_FLIP_SEC = 15;   // หมุนหน้าทุก 15 วิ
+export const TV_CARD_FLIP_SEC = 8;    // หมุนหน้าทุก 8 วิ (user: 15 ช้าไป · 5 = อ่านการ์ด 3 ใบไม่ทัน)
 
 export default function TvCardGrid({ children, dataKey = '', scale = TV_CARD_SCALE, colMin = TV_CARD_COL_MIN, intervalSec = TV_CARD_FLIP_SEC }) {
   const tv = useTvShell();
