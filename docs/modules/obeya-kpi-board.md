@@ -1376,6 +1376,16 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
     · migration `20261020_notif_rule_kpi_acct_import_main.sql` (apply แล้ว) · 🔴 ห้ามขยาย `inapp_roles` เป็น supervisor/manager ทั้งโรงงาน (= 44 คน · บทเรียน `notify-inapp-audit.md`)
   · **dry-run ทดสอบ secrets ได้แม้คิวว่าง** — ตัวรันเช็ค `count` ทั้ง DR (`demand_mail_inbox`) และ MAIN (`kpi_base_inputs`) ก่อนเสมอ · secret ผิด = `::error` exit 2
   · ⚠️ **GitHub App ของ Claude กด Run workflow ไม่ได้ (403 `actions:write`)** — user กดเองที่ Actions → Accounting import → Run workflow
+  · 🔴 **สถานะจริง 11/12 (user ถาม "เสร็จรึยัง")** — ท่อ**ยังไม่เคยส่งค่าถึง KPI กลางเลย** 2 สาเหตุ:
+    (1) หัวเรื่องเมลจริง = `TSAT P4 Monthly Report: Nov 2026` ไม่ตรง `Report\s*Monthly\s*FS` ⇒ Outlook script ตกทุกฉบับ คิว `kind=acct` = 0 แถว
+        → แก้ default เป็น `Report\s*Monthly\s*FS|Monthly\s*Report` (ด่านจริง = ชื่อไฟล์แนบ) · **เครื่อง user ต้องทับสคริปต์ใหม่ + `restart.bat`** (หรือ override ใน `config.ini`)
+    (2) **secrets 4 ตัวใน GitHub ยังไม่ได้ตั้ง** — Actions รันทุกวัน 10-21 สำเร็จ (เขียว) แต่ log = `::warning ยังไม่ได้ตั้ง secrets … ข้ามรอบนี้` ทุกครั้ง
+        → user ตั้งที่ GitHub → Settings → Secrets and variables → Actions: `DR_SUPABASE_URL` `DR_SUPABASE_SERVICE_KEY` `MAIN_SUPABASE_URL` `MAIN_SUPABASE_SERVICE_KEY`
+        (service_role key อ่านจาก Supabase → Project Settings → API ของแต่ละ project · AI ห้ามขอ/ห้ามวางคีย์ในแชท)
+    · ครบ 2 ข้อแล้วรอบถัดไป (09:17 ไทย) จะหยิบไฟล์ ต.ค.+พ.ย. (ย้อนหลัง 45 วัน) เขียน `kpi_base_inputs` ทั้งโรงงาน + แจ้งในแอป admin · ทดสอบก่อนได้ด้วย Run workflow ติ๊ก dry_run
+    · 🛑 **ได้ข้อมูลแล้วต้องหยุด (11/12 · คำสั่ง user "ไม่ใช่ทำซ้ำจนถึงวันที่ 20")** — `run_queue.mjs` เช็คก่อนทุกรอบ: มีแถว `kind=acct status=imported` ที่ `handled_at` อยู่ในเดือนปฏิทินนี้ (เวลาไทย) = log "เดือนนี้นำเข้าแล้ว" แล้ว exit 0 ไม่หยิบคิว
+      · ไฟล์ที่เข้าคิวหลังจากนั้น (ฉบับแก้) ค้าง pending + `::warning` บอกจำนวน (ไม่เงียบ) · จะนำเข้าทับต้องกด Run workflow ติ๊ก **force** (`FORCE=1` · ฉบับล่าสุดชนะเหมือนเดิม)
+      · เดือนแรกหลังซ่อม: ต.ค.+พ.ย. อยู่คิวพร้อมกัน → รอบเดียวหยิบทั้งคู่ (limit 10) แล้วค่อยหยุด
   · **ใครกรอก:** 63 แถวที่นำเข้าจากเว็บ 19/10 `created_by` ว่างหมด → `KpiBaseInputsPanel` stamp `created_by`/`created_by_name` ตั้งแต่ 20/10 · ตัวอัตโนมัติเขียน `created_by_name='acct-import'`
   · ยังไม่ทำ: อ่าน M365 ตรง (ต้อง Azure app จาก IT) — ตอนนี้พึ่งเครื่อง user เปิดอยู่เหมือน EDI
 - **ยอดขาย/หัว = ตัวตั้งสะสม YTD** (19/10 ใบ 5.Manpower แถว "Sale All / Head (All)": เม.ย. = Accumulate Total Sale 706.43 ÷ Head count (All) 392 = 1.802 · ทั้งปี 2,118.70 ÷ 386 = 5.489 = เป้า)

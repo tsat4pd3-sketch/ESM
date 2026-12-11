@@ -28,7 +28,7 @@ const cut = (s, head) => {
   return b < 0 ? null : s.slice(a, b + end.length);
 };
 const SCANS = ['daily-4m-summary', 'downtime-open-scan', 'downtime-qa-hold-scan', 'kanban-round-scan', 'mtn-daily-summary', 'mtn-pr-weekly',
-  'pm-daily-scan', 'pm-plan-reminder', 'qa-fme-scan', 'shipping-phase-scan', 'store-daily-scan', 'sync-station-output'];
+  'pm-daily-scan', 'pm-plan-reminder', 'qa-fme-scan', 'shipping-phase-scan', 'store-daily-scan', 'sync-station-output', 'spc-equip-scan'];
 // ตัวรับข้อมูลเข้า: บล็อกเดียวกัน แต่ไม่วนทุกโรงงาน — รันใต้ "โรงงานของต้นทาง" (grpAls.run) · เทสข้างล่าง
 const INGESTS = ['ingest-energy', 'ingest-demand-mail'];
 const SCAN_BLOCK_FILES = [...SCANS, ...INGESTS];

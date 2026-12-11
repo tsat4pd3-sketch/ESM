@@ -27,7 +27,8 @@ import { liveChannel } from '../utils/liveChannel';
 import { openPlusHistory } from '../utils/fetchByIds';
 import { LIVE } from '../utils/refreshRates';
 import { coalesce } from '../utils/liveRefresh';
-import PartCard, { partCardGrid } from '../components/PartCard';
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import { storeBtn } from '../utils/storeUi';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
@@ -379,7 +380,7 @@ export default function RackCenter() {
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--amber)', marginBottom: 10, fontFamily: 'var(--font-display)' }}>
               {tr("ใบเบิก Packaging จากการผลิต")} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>({pending.length} {tr("รายการ")})</span>
             </div>
-            <div style={partCardGrid()}>
+            <TvCardGrid dataKey={`pkg|${pending.length}`}>
               {pending.map(p => (
                 /* 📦 packaging = ภาชนะ ไม่ใช่ชิ้นงาน ⇒ showImg=false (ไม่มีรูปในทะเบียนพาร์ท)
                    แต่โครงการ์ด/ปุ่ม/ระยะ ใช้ของกลางตัวเดียวกับคิวสโตร์ (UI §6.23) */
@@ -400,7 +401,7 @@ export default function RackCenter() {
                       </button>
                     ) : null} />
               ))}
-            </div>
+            </TvCardGrid>
           </div>
         );
       })()}

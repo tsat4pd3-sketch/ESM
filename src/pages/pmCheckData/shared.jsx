@@ -3,6 +3,7 @@
 import { supabaseDR } from '../../supabaseClient';
 import { STATUS_COLOR, getSpcStatus } from '../../lib/spc';
 import { isAmTeam } from '../../utils/pmTeams';
+import { inspLink } from '../../utils/inspLink';
 import NoticeBar from '../../components/NoticeBar';
 import { dateLocale, tr } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
@@ -195,10 +196,7 @@ export async function stampPlansAfterCheck(checklistId) {
    ใบ AM → หน้าบันทึกผลตรวจ AM ใน Daily Checker · ใบ PM → หน้าตรวจของช่าง · เปิดเครื่องนั้นให้เลย (?equip=)
    แยกด้วย isAmTeam() (mtn_teams.kind) เท่านั้น · ไม่รู้ทีม = ไม่ส่ง link (ถอยไป map ref_table เดิม) */
 export function inspNotifLink(dept, jigId) {
-  if (!dept) return undefined
-  const q = new URLSearchParams({ dept: String(dept) })
-  if (jigId) q.set('equip', String(jigId))
-  return isAmTeam(dept) ? `/daily-checker?tab=amcheck&${q.toString()}` : `/pm?tab=check&${q.toString()}`
+  return inspLink(dept, jigId)   // 🔗 ของกลาง utils/inspLink.js (11/12) — รูปแบบลิงก์เดิมเป๊ะ
 }
 
 /* 🗓️ แถบ "ข้อที่ยังไม่ถึงรอบ" ของใบ AM (26/11 · utils/amCheckFreq.js) — ใช้ทั้งใบเดี่ยวและใบรวมสถานี

@@ -329,3 +329,14 @@ React จึง unmount กล่องเดิมทิ้งทุกคร�
 >     — ไลน์แม่หลายตัวไม่เคยเปิดกะในชื่อตัวเอง ⇒ ชุดนี้เป็นประตูของงานตรวจ (`utils/prodRoutine.js`) = **งานตรวจหายเงียบ**
 > · **ทะเบียนรายวัน ⇒ แผน AM = run_day อัตโนมัติชั้น DB** (`pm_am_plan_follow_registry`) —
 >   **ห้ามเขียน `next_due_date` ลงแผน run_day** จากจอใด · เอาออกจากทะเบียน = `is_active=false` ห้าม delete · AM ไม่นับในชั้น Preventive ของช่าง
+
+## 🔗 กดเปิดใบตรวจจาก popup วัน / สรุปรายเดือน (2026-12-11 · คำสั่ง user)
+> *"ไม่สามารถกดเข้าไปดูสิ่งผิดปกติจากการตรวจได้ ต้องไปเปิดแท็บตรวจอุปกรณ์แล้วไล่หาจิ๊ก ดูประวัติ"*
+- ลิงก์กลาง **`inspLink(dept, jigId, inspId)`** (`src/utils/inspLink.js`) → `/pm?tab=check&dept=&equip=&insp=` (ทีม AM → `/daily-checker?tab=amcheck…`)
+  · `inspNotifLink()` (แจ้งเตือน) เรียกตัวนี้ — รูปแบบลิงก์เดิมเป๊ะ
+- ปลายทาง `PMCheckData.jsx` อ่าน `?insp=` → เลือกเครื่องแล้วเปิด **HistoryModal ตัวเดิม** ทันที (สิทธิ์อนุมัติ/แก้คิดที่หน้านั้นที่เดียว)
+  · 🔴 ใบต้องเป็นของเครื่องที่เลือก (`inspections.jig_id`) ไม่ตรง/หาไม่เจอ = toast บอก ห้ามเปิดใบผิดเครื่อง · เปิดแล้วล้าง `insp` ออกจาก URL
+  · ฐานจริง 11/12: `inspections.jig_id` = `checklists.equipment_id` ทุกใบ (3,456/3,456)
+- **popup วันในแผน** (`PMSchedule.jsx` · `DayModal`) — แถว "ตรวจจริงวันนี้" กดได้ (`equipId` มาจาก `checklists.equipment_id`)
+- **สรุปรายเดือน PM** (`PmMonthlyReport.jsx` · `/pm?tab=monthly`) — เลข NG (หัวทีม + รายส่วนงาน) กดแล้วกางรายการใบ NG → กดใบเปิดดู
+  · ชื่อเครื่องมาจาก `loadPmMonthInspections().nameOfJig` (`lib/pmMonthlySignoff.js`) · ใบ AM รายเดือน (`AmMonthlyReport.jsx`) ยังไม่ทำ (ไฟล์ถูกจองโดยงาน AM รอบ 4)
