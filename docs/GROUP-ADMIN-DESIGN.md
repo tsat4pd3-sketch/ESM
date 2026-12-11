@@ -1,6 +1,6 @@
 # 🏛️ ขั้น E — ชั้นผู้ดูแล + ค่าตั้งต่อบริษัท/โรงงาน (ระบบกรุ๊ปบน INET) — เอกสารออกแบบ
 
-> สถานะ: **user เคาะครบ D1–D6 ตามข้อเสนอ (12/12) · E1 ฝั่งฐานลงไฟล์แล้ว (`20261212a/b` · เทส PGlite ✅ · รอรัน Job 8) · รอชื่อ super user (D2)** · ใช้เฉพาะ build `IS_GROUP` + ฐาน INET · ระบบเดิม (Render + Supabase) ไม่เปลี่ยน
+> สถานะ: **user เคาะครบ D1–D6 ตามข้อเสนอ (12/12) · E1 ฝั่งฐานลงไฟล์แล้ว (`20261212a/b` · เทส PGlite ✅ · รอรัน Job 8) + จอ `/group-admin` (เมนูโปรไฟล์) ✅ · รอชื่อ super user (D2)** · ใช้เฉพาะ build `IS_GROUP` + ฐาน INET · ระบบเดิม (Render + Supabase) ไม่เปลี่ยน
 > ต่อจาก `docs/modules/group-platform.md` §ขั้น E · ผังกรุ๊ป/ขอบเขต → `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7
 >
 > user 11/12: *"โปรแกรมเวอร์ชัน INET จะต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*

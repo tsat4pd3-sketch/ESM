@@ -9738,6 +9738,7 @@ const EN = {
   'ผูกกับพนักงานในฐานข้อมูล': 'Linked to an employee in the database',
   'ผู้ขาย/ผู้รับจ้าง': 'Vendor/contractor',
   'ผู้ดูแลระบบ': 'System admin',
+  'ผู้ดูแลกรุ๊ป': 'Group administrators',
   'ผู้ติดต่อ': 'Contact',
   'ผู้ทดลองใช้ (ดูอย่างเดียว)': 'Trial user (view only)',
   'ผู้รับทราบ': 'Acknowledged by',
