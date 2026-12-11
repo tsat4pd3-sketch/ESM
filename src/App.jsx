@@ -57,6 +57,8 @@ import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResu
 import { loadPositions, positionLabel } from './utils/positions';   // ตำแหน่งเก็บเป็น key — แสดงต้องแปลงเป็นชื่อ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
+import { IS_GROUP } from './appPlatform';
+import { useGrpAdmin, isGrpAdmin } from './utils/grpAdmin';   // 🏛️ ผู้ดูแลกรุ๊ป (INET เท่านั้น · ระบบเดิม = ไม่ใช่ผู้ดูแลเสมอ)
 import useLang, { langToggleLabel, langToggleTitle } from './utils/useLang';   // 🌐 สลับ ไทย/English — ป้ายโครงหลักผ่าน tr() (utils/i18n.js)             // รายการเมนูโปรไฟล์ — จุดเดียว ใช้ร่วมกับหน้า Home
 import { uploadMyAvatar } from './utils/profileSelf';               // อัปโหลดรูปโปรไฟล์ (ใช้ร่วมกับหน้า Home)
 import { liveChannel } from './utils/liveChannel';
@@ -162,6 +164,9 @@ const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
+/* 🏛️ ศูนย์ผู้ดูแลกรุ๊ป (ขั้น E1 · 12/12) — มีเฉพาะ build INET (`IS_GROUP`) · ไม่อยู่ใน NAV_ITEMS (เข้าจากเมนูโปรไฟล์)
+   ระบบเดิม: ค่านี้เป็น null + route ไม่ถูกวาด ⇒ ไม่มี chunk/เมนู/สิทธิ์ใหม่ · ด่านจริงอยู่ RPC ฝั่งฐาน (ไม่ใช่ RoleRoute) */
+const GroupAdmin = IS_GROUP ? lazy(() => import('./pages/GroupAdmin')) : null;
 const Integrations = lazy(() => import('./pages/Integrations'));
 const MtnRepair = lazy(() => import('./pages/MtnRepair'));
 const Tpm = lazy(() => import('./pages/Tpm'));
@@ -592,6 +597,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   const { assignOverlay } = useContext(UserContext);
   const location = useLocation();
   const navTabsLive = useNavTabsLive();   // 🗂️ 27/11
+  const grpAdm = useGrpAdmin();           // 🏛️ ระบบเดิม = ค่าคงที่ "ไม่ใช่ผู้ดูแล" (ไม่แตะ auth)
   const isMobile = useIsMobile();
   const [sigModalOpen,  setSigModalOpen]  = useState(false);
   const [fbOpen, setFbOpen] = useState(false);   // 💬 กล่องรับ feedback หน้างาน
@@ -774,6 +780,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
      ที่นี่รับผิดชอบแค่ "หน้าตา" ของแถวเมนู · JSX ชุดนี้ใช้ทั้ง drawer มือถือ + แผง '__me' desktop */
   const profileItems = buildProfileMenu({
     realRole, canRemote: canAccessPage('/remote', userRole), remoteCode, theme, lang,
+    groupAdmin: IS_GROUP && isGrpAdmin(grpAdm),
     on: {
       toggleLang,
       avatar:       () => avatarRef.current?.click(),
@@ -2528,6 +2535,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/notification-config" element={
                 <RoleRoute path="/notification-config" userRole={role}><NotificationConfig /></RoleRoute>
               } />
+              {/* 🏛️ INET เท่านั้น — ใครเปิดได้ตัดสินที่ RPC ฝั่งฐาน (ไม่ใช่ผู้ดูแล = จอบอกเหตุผล) */}
+              {IS_GROUP && <Route path="/group-admin" element={<GroupAdmin />} />}
               <Route path="/integrations" element={
                 <RoleRoute path="/integrations" userRole={role}><Integrations /></RoleRoute>
               } />

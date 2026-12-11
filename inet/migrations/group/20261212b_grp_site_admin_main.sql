@@ -233,7 +233,7 @@ begin
       ) x
       where su or x.site = p_site
       order by x.full_name
-      limit 50
+      limit 3000                      -- จอกรองเองในช่องค้นหา · super user = ทั้งกลุ่ม (ทะเบียน profiles ทั้งเครือหลักพัน)
     ) y), '[]'::jsonb);
 end $$;
 
