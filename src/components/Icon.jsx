@@ -44,7 +44,7 @@ export const ICON_MAP = {
   '⬆️': Upload, '⬇️': Download,
 };
 const LUCIDE = {
-  Recycle, Settings, Zap, CircleCheck, Plane, Plus, Sunrise, Kanban, Award, Landmark, House, Building2, Store, Factory,
+  ArrowRight, ArrowDown, Recycle, Settings, Zap, CircleCheck, Plane, Plus, Sunrise, Kanban, Award, Landmark, House, Building2, Store, Factory,
   Tag, Users, HardHat, Lightbulb, Briefcase, FileText, Calendar, TrendingUp, TrendingDown, ChartColumn, ClipboardList,
   Ruler, BookOpen, Scroll, FilePenLine, Gauge, Megaphone, Package, Tv, Repeat, RefreshCw, Search, Lock, KeyRound, Bell,
   Link, Wrench, Bolt, Sparkles, Archive, Database, CalendarDays, Anvil, Map, Rocket, Truck, Siren, Hammer, UsersRound,
