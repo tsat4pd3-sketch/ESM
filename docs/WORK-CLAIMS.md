@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-11 · จอ TV: การ์ด PartCard ใหญ่ขึ้น 3 คอลัมน์ × 2 แถว + หมุนหน้าเอง (ของกลาง `TvCardGrid`) — เริ่มที่แท็บ Shipping · **รอ user เคาะตัวอย่าง** · แตะ: `src/components/TvCardGrid.jsx` (ใหม่) `src/pages/CustomerDemand.jsx` (กริดการ์ดแท็บ shipping) `docs/UI-CONVENTIONS.md`
 - หลัก · เริ่ม 2026-12-11 · **สีสต็อกนับเป็นกล่อง (Packing std)**: ≤0 เทา(เช็คสต็อก) · 1 กล่อง แดง · ≤Min เหลือง · ≤Max เขียว · >Max ฟ้า(ล้น) · แตะ: `src/utils/stockTrust.js` `wipRunout.js` `replenish.js` `storageZones.js` `partRefStock.js` `src/pages/LineStock.jsx` `RundownStock.jsx` `src/components/StoreWaitCards.jsx` `DemandVsProduction.jsx` · ไม่มี migration
 - หลัก · เริ่ม 2026-12-11 · นำเข้า Monthly report: ชีท PL Summary (ยอดทั้งโรงงาน) ห้ามเขียน DL/OH/RM ทับหน่วยย่อย (PD3) · แตะ: `src/utils/kpiBaseImport.js` · `src/components/KpiBaseImportModal.jsx` · `src/utils/__tests__/kpiBaseImport.test.mjs` · `docs/modules/obeya-kpi-board.md`
 - หลัก · เริ่ม 2026-12-11 · แจ้งเตือน SPC อุปกรณ์หลุดการควบคุม (สรุปวันละครั้ง · QA+supervisor) · แตะ: edge ใหม่ `spc-equip-scan` (DR) + cron · `src/utils/equipSpc.js` · **Main** `notification_rules` (+`equip_spc_ooc`) · **DR** `pm_daily_alerts` (color `spc`)
