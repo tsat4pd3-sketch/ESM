@@ -1,0 +1,19 @@
+{
+  // Deno เฉพาะ Edge Functions — เปิดทั้งโปรเจกต์ = ตัวตรวจ Deno ไปจับโค้ด React/Vite ผิด
+  "deno.enablePaths": ["supabase/functions"],
+  "deno.lint": true,
+
+  // ESLint ใช้ eslint.config.js (flat config) ที่รากโปรเจกต์
+  "eslint.useFlatConfig": true,
+  "eslint.validate": ["javascript", "javascriptreact"],
+
+  // ไม่มี Prettier ในโปรเจกต์ — ห้าม format อัตโนมัติทั้งไฟล์ (diff บวมชนงาน loop อื่น)
+  "editor.formatOnSave": false,
+  "files.insertFinalNewline": true,
+
+  "search.exclude": {
+    "dist": true,
+    "dist-nm": true,
+    "**/node_modules": true
+  }
+}

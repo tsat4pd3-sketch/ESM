@@ -21,6 +21,7 @@
    ⚠️ อ่านอย่างเดียว — การ์ดกดแล้วพาไปบอร์ดสโตร์ที่ลงมือจริง ไม่มีปุ่มเขียนข้อมูล (จอ kiosk · kioskRoutes.js)
    ══════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isUnreconciled, UNRECONCILED } from '../utils/stockTrust';
 import PartCard, { partCardGrid } from './PartCard';
 import MatLabel from './MatLabel';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -284,14 +285,16 @@ export default function StoreWaitCards({ data, navigate, big = 1 }) {
         </div>
       )}
       {short.rows.slice(0, SHORT_SHOW).map((r, i) => {
-        const out = Number(r.qty_on_hand) <= 0;
+        /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง ไม่ใช่ "หมด" (utils/stockTrust.js) — เทา + บอกให้นับ */
+        const unrec = isUnreconciled(r.qty_on_hand);
+        const out = !unrec && Number(r.qty_on_hand) <= 0;
         return (
           <div key={`${r.mat_no}-${i}`} onClick={() => navigate?.('/line-stock')}
             style={{ cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderTop: '1px solid var(--border)' }}>
             {/* ครบ 3 ค่าผ่านของกลาง — รหัสไม่ถูกตัด ชื่อตัดได้ตัวเดียว */}
             <MatLabel mat={r.mat_no} name={r.part_name} size={12} style={{ minWidth: 0, flex: 1 }} />
-            <span style={{ width: 120, flexShrink: 0, textAlign: 'right', fontSize: 13, fontWeight: 900, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: out ? '#ef4444' : '#facc15' }}>
-              {out ? tr("หมด") : fmtQty(r.qty_on_hand)}
+            <span style={{ width: 120, flexShrink: 0, textAlign: 'right', fontSize: 13, fontWeight: 900, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: unrec ? UNRECONCILED.color : out ? '#ef4444' : '#facc15' }} title={unrec ? tr(UNRECONCILED.hint) : undefined}>
+              {unrec ? `${UNRECONCILED.icon} ${tr(UNRECONCILED.short)}` : out ? tr("หมด") : fmtQty(r.qty_on_hand)}
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}> / {fmtQty(r.min_qty)}</span>
             </span>
           </div>

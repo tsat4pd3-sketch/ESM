@@ -34,6 +34,7 @@
 อัพเดท 2026-09-25: ใหม่ §6.22 รูปชิ้นงาน = `<PartThumb>` + `utils/partImages.js` (ไม่มีรูปต้องบอก ห้ามเว้นว่าง)
 อัพเดท 2026-11-28: §6.8.1 เส้นใต้ Detail Bar เฉพาะช่วงแท็บ · กลยุทธ์ PDF ทุกกิจกรรม (StrategyBook / useStrategySetting)
 อัพเดท 2026-12-03: §6.8.1 ป้าย Detail Bar "รหัส · ชื่อ" โชว์แค่รหัส + ชี้ค้างเห็นชื่อเต็ม (`detailTab()`)
+อัพเดท 2026-12-10: §6.51 ป็อปอัพซ้อนบน `<Modal>` ต้องจับ Esc ก่อน (document capture) — `ScanModal` เคยปิดฟอร์มข้างใต้ไปด้วย
 อัพเดท 2026-12-08: ใหม่ §6.51 `<Modal>` กลาง (กวาด overlay ทั้งระบบ) · §6.52 `<ProgressBar>` · §6.53 `<PassFace>` · §6.9.1 `PlanGantt` แท่งสีกลาง + แกนช่วงวัน (NPI Tooling) — user เคาะจากรูป 08/12
 อัพเดท 2026-12-03: §6.9.1 แผนงาน Master Plan + แผนรายทีม (`planTabs` ใน usePlanSetting · 5S)
 อัพเดท 2026-11-28: §6.8.1 ปุ่มรีเฟรชหมุนตอนกด · ช่องค้นหาซ่อน `data-tool-search`
@@ -3776,6 +3777,7 @@ node audit/dupfilter.mjs          # คู่ช่องที่ตัวเ�
 - กติกา §5 รวมไว้ที่ตัวนี้: ฟอร์ม**ไม่ปิดจาก backdrop** (ดูอย่างเดียวส่ง `closeOnBackdrop`) · `dirty` = ✕/Esc ถามก่อนทิ้ง (`askConfirm`) · `busy` = ปิดไม่ได้กลางคันบันทึก
 - **Esc ปิดเฉพาะชั้นบนสุด** (สแต็กในตัว) · เปิดทับ modal อื่นส่ง `z={2100}` · `tone` = กรอบ/หัวสี amber|red|blue|green (ใบเตือน/ปฏิเสธ/แก้ไข) · `hideClose` = ต้องตอบด้วยปุ่มท้ายเท่านั้น
 - ใช้: `<Modal title sub width dirty busy onClose footer={<>…ปุ่ม…</>}>…</Modal>` · ต้นแบบ `activity100p/useEdit100p.jsx`
+- 🔴 **ป็อปอัพที่ไม่ใช่ `<Modal>` (กล้องสแกน `ScanModal` ฯลฯ) แต่เปิดซ้อนบน `<Modal>` — ต้องฟัง Esc ที่ `document` แบบ capture + `preventDefault()` + ข้ามเมื่อ `defaultPrevented`** (10/12) · `<Modal>` ฟังที่ document ขาออก ⇒ ตัวซ้อนที่ฟังทีหลัง (window ขาออก) = Esc ครั้งเดียว**ปิดฟอร์มข้างใต้ด้วย ข้อมูลที่กรอกหาย** · ต้นแบบ `ScanModal.jsx` (ฟอร์ม Downtime/งานเสีย ใน DailyReport)
 
 ## 6.52 ▬ แถบความคืบหน้า = `<ProgressBar>` (2026-12-08 · user เคาะจากรูป 100P)
 
@@ -3788,3 +3790,11 @@ node audit/dupfilter.mjs          # คู่ช่องที่ตัวเ�
 `src/components/PassFace.jsx` — หน้า SVG เส้นเดียว `currentColor` + คำ (`statusLabel()`) ⇒ ไม่สื่อด้วยสีอย่างเดียว · แทนตัวอักษร ☺ 😐 ☹ ที่ขนาดไม่เท่ากัน
 - `level` = ผลจาก `scoreDef().status` / `statusOf()` เท่านั้น (unknown = none = ขีดเทา) **ห้ามตัดสินในตัวนี้** · `compact` = หน้าเปล่า + tooltip (ช่องตารางแคบ)
 - ไฟล์ส่งออก (Excel ฟอนต์ Wingdings) ยังใช้ J/K/L เดิม — ตัวนี้สำหรับจอเท่านั้น
+
+## 6.54 🔢 ยอดสต็อกติดลบ = "ยอดยังไม่ตรง — นับสต็อก" (เทา) ห้ามวาดแดง/หมด/ขาด (2026-12-11 · คำสั่ง user ก่อน TCM 14/12)
+user: *"ไม่อยากให้มีสต็อกชิ้นงานโชว์แดงจากระบบ เพราะของจริงมันไม่แดง — ปัญหาจากโปรแกรมกับ user ที่ยังไม่ align กัน"*
+- ยอดคงเหลือติดลบเป็นไปไม่ได้ทางกายภาพ = **ปัญหาข้อมูล** (ระบบตัดตาม BOM มากกว่ายอดรับเข้า/ยอดยกมาที่ไม่เคยตั้ง)
+- ตัดสินผ่าน **`isUnreconciled()` + ป้าย `UNRECONCILED`** (`src/utils/stockTrust.js`) เท่านั้น — ห้ามเขียน `qty < 0 ? red` เองในหน้า
+- ใช้แล้วที่: `wipRunout.js` (reason `unreconciled` · ไม่พลอตเวลาของหมด) · `replenish.js` (`minAlerts`/`refillNeed` → กองตอบไม่ได้ + ธง) ·
+  `storageZones.js` (ไม่นับต่ำกว่า Min · โซนไม่แดง) · `partRefStock.js` `splitLevels` · `LineStock` · `RundownStock` · `DemandVsProduction` · `StoreWaitCards`
+- 🔴 **ห้ามบีบติดลบเป็น 0 แล้วตัดสินว่าหมด · ห้ามซ่อนแถว** (ต้องเห็นว่ามีกี่รายการที่ต้องนับ) · ยอด 0 พอดี / ต่ำกว่า Min ที่ไม่ติดลบ = สัญญาณเดิม

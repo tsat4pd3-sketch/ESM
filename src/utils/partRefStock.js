@@ -1,3 +1,4 @@
+import { isUnreconciled } from './stockTrust.js';
 /* ═══ 📍 จุดเรียกเติม "อ้างยอดคลังไหน" — ของที่ไลน์ผลิตเอง vs ของที่ไลน์ใช้ (2026-10-08 · feedback Planning&Store)
 
    หน้างาน (คุณอัจฉรา 07/10): *"ตั้งจุดเรียกเติม ให้อ้างอิงจาก stock FG WAREHOUSE และ STORE ...
@@ -166,6 +167,8 @@ export function splitLevels(levels = [], ctx = {}, haveAt = () => null) {
     const max = num(std?.max_qty);
     const have = haveAt(ref.loc, mat);
     if (have == null) { out.produceUnknown.push({ mat_no: mat, loc: ref.loc, min, max }); continue; }
+    /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) ⇒ เข้ากองเช็คไม่ได้ + ธง ห้ามขึ้น "หมดแล้ว" */
+    if (isUnreconciled(have)) { out.produceUnknown.push({ mat_no: mat, loc: ref.loc, min, max, have, unreconciled: true }); continue; }
     if (have > min) { out.produceOk += 1; continue; }
     const qty = max != null ? Math.max(0, max - have) : null;
     out.produceDue.push({ mat_no: mat, loc: ref.loc, have, min, max, suggestQty: qty ? Math.round(qty) : null });
