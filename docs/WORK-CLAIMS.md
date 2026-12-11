@@ -23,6 +23,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 
+- หลัก · เริ่ม 2026-12-11 · **/tv แท็บใบแจ้งซ่อม MO: จอคอม = ตาราง rec-list (จอแขวน/มือถือ = การ์ดเดิม)** (คำสั่ง user) · แตะ: `src/components/MoTvBoard.jsx`
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
