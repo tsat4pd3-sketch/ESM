@@ -697,18 +697,10 @@ export default function Monitoring() {
     return { key: full.key, label: `${full.label}${n ? ` (${n})` : ''}` };
   });
 
-  return (
-    <Page>
-      <PageHeader
-        title={tr('Monitoring ติดตามแผน-สต๊อก')} icon="📉"
-        sub={tr('บอร์ดแทนไฟล์ Excel ของทีมวางแผน — PLAN กรอกเอง · ของเข้า/ออก/ขั้นต่ำ ระบบเติมให้')}
-        tabs={groupTabs} tab={groupDef.key} onTab={(g) => setTab(BOARD_GROUPS.find(x => x.key === g)?.subs[0]?.key || MON_SUBS[0].key)}
-      />
-      {/* แท็บย่อย + แถบกรอง — ครอบ <Hub> ให้ PageHeader วาดเฉพาะแท็บ/กรอง (ไม่มีชื่อหน้าซ้ำ) · ลำดับ กลุ่ม → แท็บย่อย → แถบกรอง */}
-      <Hub>
-      <PageHeader
-        tabs={subTabs} tab={tab} onTab={setTab}
-        actions={canEdit && !toolsHosted ? (
+  /* ปุ่มคำสั่งของหัวเพจ — แท็บ FG มุมมอง "ของจะขาด" ส่งลงไปให้ RundownStock วาดท้ายแถบกรองของมัน
+     (เดิมวาดที่นี่ ⇒ ได้แถบที่มีแต่ปุ่ม แล้วแถบกรองจริงอยู่อีกแถบข้างล่าง · 11/12) */
+  const fgRundown = tab === 'fg' && fgView === 'rundown';
+  const monActions = canEdit && !toolsHosted ? (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {/* 📦 บอร์ด FG ไม่ได้มาจากไฟล์ Excel — ปุ่มจึงแยกจาก "นำเข้าจากไฟล์" ตั้งแต่หัวเพจ
                 (ปุ่มเดียวกันแล้วเดาจากแท็บ = คนกดผิดแล้วงงว่าทำไมไม่ขอไฟล์) */}
@@ -729,7 +721,20 @@ export default function Monitoring() {
             <OverflowMenu items={[{ key: 'fg-sync', icon: '📦', label: tr('สร้างบอร์ด FG จากออเดอร์'),
               onClick: () => setShowFgSync(true), hidden: groupDef.key !== 'store' }]} />
           </div>
-        ) : null}
+        ) : null;
+
+  return (
+    <Page>
+      <PageHeader
+        title={tr('Monitoring ติดตามแผน-สต๊อก')} icon="📉"
+        sub={tr('บอร์ดแทนไฟล์ Excel ของทีมวางแผน — PLAN กรอกเอง · ของเข้า/ออก/ขั้นต่ำ ระบบเติมให้')}
+        tabs={groupTabs} tab={groupDef.key} onTab={(g) => setTab(BOARD_GROUPS.find(x => x.key === g)?.subs[0]?.key || MON_SUBS[0].key)}
+      />
+      {/* แท็บย่อย + แถบกรอง — ครอบ <Hub> ให้ PageHeader วาดเฉพาะแท็บ/กรอง (ไม่มีชื่อหน้าซ้ำ) · ลำดับ กลุ่ม → แท็บย่อย → แถบกรอง */}
+      <Hub>
+      <PageHeader
+        tabs={subTabs} tab={tab} onTab={setTab}
+        actions={fgRundown ? null : monActions}
         filters={(tab !== 'fg' || fgView === 'board') && tabBoards.length ? (
           <FilterBar>
             {/* 🔴 ชื่อไลน์จริงยาวมาก ("LINE APRON ASSY (HYDROFORM) ชุดที่ 1") ⇒ บนมือถือ 390px
@@ -801,7 +806,7 @@ export default function Monitoring() {
       {tab === 'fg' && fgView === 'rundown' ? (
         <Suspense fallback={<div style={{ ...card, fontSize: FS + 1, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}>
           {/* embed ทั้งดุ้น — ต้องครอบ <Hub> เสมอ ไม่งั้นหัวเรื่องซ้อน 2 ชั้น (มีด่าน · UI-STANDARD §2) */}
-          <Hub><RundownStock /></Hub>
+          <Hub><RundownStock actions={monActions} /></Hub>
         </Suspense>
       ) : !tabBoards.length ? (
         <div style={{ ...card, fontSize: FS + 1, lineHeight: 1.9 }}>

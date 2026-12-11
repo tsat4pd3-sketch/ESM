@@ -2833,11 +2833,29 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     <Page width="full">
       <PageHeader title={tr('ผังรวมโรงงาน')} icon="🗺️"
         sub={<>{tr('ทุกไลน์บนผังเดียว — เลือกดูได้หลายมุมมอง ·')} <b>{tr('วางเม้าส์ดูสรุป · คลิกเปิดผังไลน์พร้อมพนักงาน')}</b> {tr('· อัปเดตสดอัตโนมัติ ·')} <b>{tr('สวิตช์ Live / ทบทวนรายวัน คุมทั้งผัง แผงขวา และรายละเอียดที่คลิก')}</b> · hover/{tr("คลิก = เฉพาะเรื่องของแท็บที่เลือก")}</>}
-        actions={<>
+        actions={!editing && <>
           {/* 🏭 ผังเดียวกันในกิจกรรม Smart Factory — หมุดจุดโปรเจค OEE · TPM · VISION → Dashboard ย่อย (05/12 · loop smf01) */}
-          {!editing && <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}><Icon glyph="🏭" size="1em" /> {tr('โปรเจค Smart Factory')}</button>}
+          <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}><Icon glyph="🏭" size="1em" /> {tr('โปรเจค Smart Factory')}</button>
+          {/* ปุ่ม "แก้ผัง" อยู่หัวเพจเฉพาะตอนดู · ตอนแก้ ปุ่ม "เสร็จ" ย้ายไปหัวแถบเครื่องมือแก้ผัง (11/12 — เดิมได้แถบที่มีแต่ปุ่มเดียว) */}
           {canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>}
-        </>} />
+        </>}
+        /* ⚡/📅 สวิตช์เดียวคุมทั้งหน้า — ผัง + แผงขวา + กล่องรายละเอียดที่คลิก ใช้ช่วงเวลาเดียวกันเสมอ (2026-10-16)
+           11/12 · อยู่ในแถบกรองของหัวเพจ (เดิมแถวแยกใต้หัว ⇒ ใน /layout-setup · /mtn-layout ได้แถบปุ่มเปล่าซ้อน) · จอ TV ซ่อนแถบกรองอยู่แล้ว */
+        filters={!editing && (<>
+          <Segmented label={tr('ช่วงเวลาของทั้งหน้า')} value={viewMode} onChange={setViewMode} options={[
+            { value: 'live', label: tr("Live (วันนี้สด)"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ข้อมูลสดของวันนี้") },
+            { value: 'review', label: tr("ทบทวนรายวัน"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ยอดทั้งวันของวันที่เลือก") },
+          ]} />
+          {isReview && (<>
+            <button onClick={() => setReviewDate(d => shiftDate(d, -1))} style={navBtn}>◀</button>
+            <input type="date" value={reviewDate} max={getWorkDate()} onChange={e => e.target.value && setReviewDate(e.target.value)}
+              style={{ width: 150, padding: '6px 8px', borderRadius: 'var(--ctl-r)', fontSize: 13, textAlign: 'center' }} />
+            <button onClick={() => setReviewDate(d => (d < getWorkDate() ? shiftDate(d, 1) : d))} disabled={reviewDate >= getWorkDate()} style={{ ...navBtn, opacity: reviewDate >= getWorkDate() ? 0.4 : 1 }}>▶</button>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{fmtThaiDate(reviewDate)}</span>
+            {reviewLoading && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
+            {reviewError && <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>⚠ {tr("โหลดยอดของวันนี้ไม่สำเร็จ — ผังเป็น 0 ไม่ใช่ \"ไม่มีการผลิต")}"</span>}
+          </>)}
+        </>)} />
       {partial && (
         <NoticeBar tone="bad" style={{ marginBottom: 10 }}>
           {partial}
@@ -2853,24 +2871,6 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         </NoticeBar>
       )}
 
-      {/* ⚡/📅 สวิตช์เดียวคุมทั้งหน้า — ผัง + แผงขวา + กล่องรายละเอียดที่คลิก ใช้ช่วงเวลาเดียวกันเสมอ (2026-10-16) */}
-      {!editing && (
-        <div className="tv-hide" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-          <Segmented label={tr('ช่วงเวลาของทั้งหน้า')} value={viewMode} onChange={setViewMode} options={[
-            { value: 'live', label: tr("Live (วันนี้สด)"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ข้อมูลสดของวันนี้") },
-            { value: 'review', label: tr("ทบทวนรายวัน"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ยอดทั้งวันของวันที่เลือก") },
-          ]} />
-          {isReview && (<>
-            <button onClick={() => setReviewDate(d => shiftDate(d, -1))} style={navBtn}>◀</button>
-            <input type="date" value={reviewDate} max={getWorkDate()} onChange={e => e.target.value && setReviewDate(e.target.value)}
-              style={{ width: 150, padding: '6px 8px', borderRadius: 'var(--ctl-r)', fontSize: 13, textAlign: 'center' }} />
-            <button onClick={() => setReviewDate(d => (d < getWorkDate() ? shiftDate(d, 1) : d))} disabled={reviewDate >= getWorkDate()} style={{ ...navBtn, opacity: reviewDate >= getWorkDate() ? 0.4 : 1 }}>▶</button>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{fmtThaiDate(reviewDate)}</span>
-            {reviewLoading && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
-            {reviewError && <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>⚠ {tr("โหลดยอดของวันนี้ไม่สำเร็จ — ผังเป็น 0 ไม่ใช่ \"ไม่มีการผลิต")}"</span>}
-          </>)}
-        </div>
-      )}
       {!editing && isReview && (
         <div className="tv-hide" style={{ marginBottom: 10, padding: '7px 12px', borderRadius: 'var(--r-md)', fontSize: 12, background: 'var(--accent-dim)', border: '1px solid var(--accent)', color: 'var(--text2)' }}>
           <Icon glyph="📅" size="1em" /> <b style={{ color: 'var(--text)' }}>{tr('โหมดทบทวน')} {fmtThaiDate(reviewDate)}</b> — {tr("ยอดผลิต / OEE / Downtime / ของเสีย / คน บนผังเป็นยอดทั้งวันของวันนั้น")} ·
@@ -3074,6 +3074,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
 
       {editing && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 14px', marginBottom: 12 }}>
+          {canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>}
           <label style={{ ...btn(false), display: 'inline-flex', alignItems: 'center', gap: 6, cursor: uploading ? 'default' : 'pointer' }}>
             {uploading ? tr("⏳ กำลังอัปโหลด...") : (imageUrl ? <><Icon glyph="🖼️" size="1em" /> {tr("เปลี่ยนรูปผัง")}</> : <><Icon glyph="🖼️" size="1em" /> {tr("อัปโหลดรูปผังโรงงาน")}</>)}
             <input type="file" accept="image/*" onChange={handleUpload} disabled={uploading} style={{ display: 'none' }} />
