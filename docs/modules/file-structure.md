@@ -46,8 +46,9 @@ supabase/
 └── functions/         # 11 ตัว (ซอร์สอยู่ใน repo ครบ) — รายชื่อ/กติการายตัว ดู docs/modules/edge-functions.md
                        #   ที่ต้องรู้ข้าม session: create-user/delete-user/reset-user-password = admin-only
                        #   (กันลบตัวเอง/ลบ admin · validate role กับ enum ผ่าน RPC get_user_roles ห้าม hardcode)
-                       #   · หน้า Login แยก "ไม่พบบัญชี" vs "รหัสผิด" ผ่าน RPC login_email_exists
-                       #     (anon เรียกได้ — enumeration trade-off ที่ตั้งใจ ดู migration 20260714)
+                       #   · หน้า Login **ไม่แยก** "ไม่พบบัญชี" vs "รหัสผิด" (RPC login_email_exists ถอด 12/10 ·
+                       #     ด่าน login-no-email-oracle) · 11/12 เพิ่มตรวจ "รูปแบบ" x@y ไม่มีเว้นวรรค ฝั่งจอ
+                       #     (ไม่ถาม DB) ⇒ ผิดรูป = "ไม่มีชื่อผู้ใช้นี้" · รูปถูกแต่ล้ม = ข้อความรวมเหมือนเดิม
 
 docs/                  # บังคับอ่าน: ENGINEERING-PRINCIPLES.md (ทุกงาน) · UI-CONVENTIONS.md (งาน UI) ·
                        #   PERMISSIONS-DESIGN.md (สิทธิ์/role) · OBEYA-KPI-SOURCES.md (ก่อนแตะ KPI)
