@@ -63,6 +63,7 @@ docs/                  # บังคับอ่าน: ENGINEERING-PRINCIPLES.
                        #       มอบอำนาจ/เอา flow เดิมเข้า) ยังห้ามหยิบเองจนกว่า user สั่ง · ตาราง wf_* ต้องอยู่ Main
                        #     MARKETING-QNEX-DESIGN (ต้นน้ำ Marketing → NM → โรงงาน · ตาราง mkt_* ต้องอยู่ Main ·
                        #       ชุดตัวอย่าง FORD มีราคา/PO — อยู่นอก git · flowchart ของ Marketing อยู่ docs/marketing/)
+                       #     GROUP-ADMIN-DESIGN (11/12 · ชั้นผู้ดูแล + ค่าตั้งต่อบริษัท บน INET เท่านั้น — รอ user เคาะ D1–D6 ก่อน)
                        #   ⚠️ ไฟล์ *-DESIGN.md ที่ "ทำแล้ว" = เหตุผลเบื้องหลัง · ของจริงอยู่ docs/modules/
 ```
 
