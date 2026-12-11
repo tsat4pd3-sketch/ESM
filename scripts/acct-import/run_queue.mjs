@@ -4,6 +4,7 @@
      1. อ่านคิว pending kind=acct (เก่าสุดก่อน) 2. โหลดไฟล์ด้วย service role ของ DR 3. importBook() ชุดเดียวกับ CLI/เว็บ
      4. เขียน kpi_base_inputs (MAIN) 5. ปิดแถวคิว imported + สรุปใน note · อ่านไม่ได้/เขียนล้ม = failed + เหตุผล (ไม่ค้าง pending เงียบ)
    env: DR_SUPABASE_URL · DR_SUPABASE_SERVICE_KEY (คิว+ไฟล์) · SUPABASE_URL · SUPABASE_SERVICE_KEY (MAIN · kpi_base_inputs)
+   · FORCE=1 = หยิบคิวแม้เดือนนี้นำเข้าไปแล้ว (ปกติ: เดือนนี้มีแถว imported แล้ว = หยุด ไม่วนซ้ำถึงวันที่ 20 · 11/12 คำสั่ง user)
    · DRY_RUN=1 = ไม่เขียน ไม่ปิดคิว ไม่แจ้ง (ไว้ทดสอบ) — แต่ยัง "ทดสอบเชื่อมต่อ" ทั้ง 2 project ให้ (secret ผิด = เห็นตั้งแต่คิวว่าง)
    🔔 แจ้งผลในแอป (20/10 · user: "โฟกัสระบบแจ้งเตือนในแอพ ไม่ใช้ Telegram ละ"): อ่านกฎ `notification_rules.kpi_acct_import` (MAIN)
       → ผู้รับ = profiles ที่ role ∈ inapp_roles (+ section ∈ inapp_sections ถ้าตั้ง) → แถว `notifications` · ปรับผู้รับที่ /notification-config
@@ -50,6 +51,27 @@ async function notifyInApp({ title, body, type }) {
   if (nErr) { console.log(`::warning::เขียน notifications ไม่ได้ (${nErr.message})`); return 0; }
   console.log(`🔔 แจ้งในแอป ${who.length} คน (role ${roles.join(',')}${secs.length ? ' · section ' + secs.join(',') : ''})`);
   return who.length;
+}
+
+// ── 🛑 เดือนนี้นำเข้าแล้ว = หยุด (11/12 · user: "ได้ข้อมูลแล้วต้องหยุด ไม่ใช่ทำซ้ำจนถึงวันที่ 20") ──
+//    บัญชีส่งเดือนละฉบับ ⇒ มีแถว imported ที่ปิดในเดือนปฏิทินนี้ (เวลาไทย) แล้ว = จบรอบ ไม่หยิบคิวต่อจนเดือนหน้า
+//    · ฉบับแก้ที่ส่งตามมาจะค้าง pending และขึ้น ::warning บอกจำนวน (ไม่เงียบ) · กดเองที่ Actions ติ๊ก force (FORCE=1) ถึงจะหยิบ
+const FORCE = process.env.FORCE === '1';
+{
+  const bkk = new Date(Date.now() + 7 * 3600e3);                                   // เวลาไทย (ไม่พึ่ง timezone เครื่อง runner)
+  const monthStartIso = new Date(Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), 1) - 7 * 3600e3).toISOString();
+  const { data: done, error: dErr } = await dr.from('demand_mail_inbox')
+    .select('file_name, handled_at').eq('kind', 'acct').eq('status', 'imported')
+    .gte('handled_at', monthStartIso).order('handled_at', { ascending: false }).limit(1);
+  if (dErr) { console.error('::error::เช็ครอบเดือนไม่ได้: ' + dErr.message); process.exit(2); }
+  if (done?.length && !FORCE) {
+    const d = done[0];
+    console.log(`✅ เดือนนี้นำเข้าแล้ว (${d.file_name} · ${new Date(d.handled_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}) — หยุดจนรอบเดือนหน้า`);
+    const { count } = await dr.from('demand_mail_inbox').select('id', { count: 'exact', head: true }).eq('kind', 'acct').eq('status', 'pending');
+    if (count) console.log(`::warning::มี ${count} ไฟล์บัญชีรอในคิวที่ไม่ได้หยิบ (บัญชีส่งฉบับแก้?) — ถ้าต้องการนำเข้าทับ: Actions → Accounting import → Run workflow ติ๊ก force`);
+    process.exit(0);
+  }
+  if (done?.length && FORCE) console.log(`⚠️ force: เดือนนี้นำเข้าแล้ว (${done[0].file_name}) แต่สั่งหยิบคิวต่อ — ค่าซ้ำจะถูกเขียนทับ (ฉบับล่าสุดชนะ)`);
 }
 
 const { data: rows, error } = await dr.from('demand_mail_inbox')
