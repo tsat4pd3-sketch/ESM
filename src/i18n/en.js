@@ -21859,6 +21859,9 @@ const EN = {
   "ติดขัด": "Jammed",
   "ชิ้นงาน/กลไก ติดค้าง เดินไม่สุด": "Part/mechanism stuck, incomplete stroke",
   "ต้องเขียนหมายเหตุว่าทำไมระบุไม่ได้": "A note explaining why is required",
+  // 📅 /factory-map โหมดทบทวน — รายชื่อแท็บสร้างจาก METRICS[].review (11/12)
+  'บนผังเป็นยอดทั้งวันของวันนั้น': 'on the map are full-day totals of that date',
+  'ยังเป็นสถานะปัจจุบัน': 'still show the current status',
   // 🦺 /factory-map แท็บ Safety → BBS (10/12)
   'ยังไม่มีใบ BBS เดือนนี้': 'No BBS sheet this month yet',
   'ไม่ได้เดินกะนี้ — ไม่ต้องตรวจ BBS': 'Not running this shift — no BBS check needed',

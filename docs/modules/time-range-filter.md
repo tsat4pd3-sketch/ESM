@@ -264,4 +264,6 @@ return d.toISOString().slice(0, 10);          // คืนค่าด้วย 
 | ขอบวัน/เวลา | QC7 + MTBF + MtnKpi = วันทำงาน 08:00 ไทย · MtnRepair UTC → ไทย · OrderIntakeLog UTC → ไทย |
 | คิดคนละวิธี | Insight เช้า/ดึก Σ÷Σ ทั้งหัวและบรรทัด · นาทีหยุดผ่าน `dtMinBySession` · โมดัลสาเหตุหยุดนับ `dtLineMin` + กะ/ทีม · เทรนด์ 10 วันคิดชุดเดียวกับหัว · WfDashboard พาเรโต = กะที่ปิดแล้วชุดเดียวกับการ์ด OEE · ActivitySmf loss = กะชุดเดียวกับแถบเวลา |
 
-**ยังไม่แก้ (รอ user ตัดสิน / นอกชุด):** FactoryMap (session อื่นจอง) · ตัวกรองพาร์ทแท็บวันนี้ของ OEE · DemandVsProduction (แผงมองอนาคต) · Heijunka สต๊อกย้อนวัน · Energy เหตุการณ์ถูกลบหลัง 30 วันที่ ingest · EventLog กรองวันที่ฝั่ง DB (`eventLog/EventList.jsx`)
+**FactoryMap (11/12 · ทำแล้ว):** ผังเป็น "วันเดียว" (Live/ทบทวนรายวัน) ไม่ใช่ช่วง ⇒ ไม่ใส่ `<TimeRangeBar>` · แก้จุดที่โกหกแทน: ทุก metric ประกาศ `review:` + แถบแจ้งสร้างจากค่านั้น · จุดงานตอนย้อนวันขึ้น "ดูได้เฉพาะวันนี้" (📄 `factory-master-map.md` §Live/ทบทวน)
+
+**ยังไม่แก้ (รอ user ตัดสิน / นอกชุด):** ตัวกรองพาร์ทแท็บวันนี้ของ OEE · DemandVsProduction (แผงมองอนาคต) · Heijunka สต๊อกย้อนวัน · Energy เหตุการณ์ถูกลบหลัง 30 วันที่ ingest · EventLog กรองวันที่ฝั่ง DB (`eventLog/EventList.jsx`)

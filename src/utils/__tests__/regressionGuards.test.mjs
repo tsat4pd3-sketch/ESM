@@ -13156,6 +13156,29 @@ test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กร�
   assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
 });
 
+test('📅 factory-map-review-kind — ทุกแท็บของผังต้องประกาศว่าตอนดูย้อนวันแสดงอะไร (11/12)', () => {
+  /* โหมดทบทวน (ดูย้อนวัน) ของ /factory-map: บางแท็บเป็นยอดของวันที่เลือก บางแท็บเป็นสถานะปัจจุบัน
+     เดิมแถบแจ้งเขียนชื่อตายตัว "PM / AM / Supply Route" ⇒ เพิ่ม Safety device/BBS/จุดงาน แล้วแถบตกรุ่นเงียบ
+     และแท็บจุดงานเป็นเทาว่าง (ดูเหมือน "ไม่มีคน") ⇒ ทุก metric ต้องมี `review:` · แถบต้องสร้างจาก reviewMetricLabels() */
+  const code = stripComments(readSrc('src/pages/FactoryMap.jsx'));
+  const start = code.indexOf('const METRICS = {');
+  const end = code.indexOf('\n};', start);
+  assert.ok(start > 0 && end > start, 'หา const METRICS ใน FactoryMap.jsx ไม่เจอ — ปรับด่านนี้ตามโครงใหม่');
+  const body = code.slice(start, end);
+  const keys = [...body.matchAll(/^ {2}([a-z]+):\s*(\{|pendingMetric\()/gm)];
+  const bad = [];
+  keys.forEach((m, i) => {
+    if (m[2].startsWith('pendingMetric')) return;   // pendingMetric ตั้ง review: 'none' ให้เอง
+    const seg = body.slice(m.index, i + 1 < keys.length ? keys[i + 1].index : body.length);
+    if (!/\breview:\s*'(day|now|today|mixed|none)'/.test(seg)) bad.push(`METRICS.${m[1]} ไม่มี review: 'day'|'now'|'today'|'mixed'`);
+  });
+  if (keys.length < 10) bad.push(`อ่าน METRICS ได้แค่ ${keys.length} ตัว — โครงเปลี่ยน ด่านอาจตรวจไม่ครบ`);
+  if (!/pendingMetric = [^\n]*\n[^\n]*review:\s*'none'/.test(code)) bad.push("pendingMetric ต้องตั้ง review: 'none'");
+  if (/แท็บ PM \/ AM \/ Supply Route/.test(code)) bad.push('แถบโหมดทบทวนกลับไปเขียนชื่อแท็บตายตัว — ใช้ reviewMetricLabels()');
+  if (!/reviewMetricLabels\('now'\)/.test(code)) bad.push("แถบโหมดทบทวนต้องสร้างรายชื่อจาก reviewMetricLabels('now')");
+  assert.deepEqual(bad, [], `\n\n❌ src/pages/FactoryMap.jsx\n   ${bad.join('\n   ')}\n   📄 docs/modules/factory-master-map.md §โหมดทบทวน\n`);
+});
+
 test('🔴 same-filter-same-data — แถบเวลาชุดใหม่ + ห้ามตัดช่วงเองใต้ตัวกรอง (09/12 · คำสั่ง user)', () => {
   /* user: "ตั้งสโคป 120 กราฟบน 120 ข้อมูลล่างโชว์ 30 แบบนั้นห้าม" + "วัน สัปดาห์ เดือน ควอเตอ ปี ไม่เลือกก็ดูทั้งหมด"
      ⇒ ① แถบไม่มีช่อง "ย้อนหลัง 30/60/90/120" แล้ว ② ค่าตั้งต้นทุกหน้าเดียวกัน (เดือนนี้) — ห้ามตั้งรายหน้า
