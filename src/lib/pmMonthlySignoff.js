@@ -45,10 +45,12 @@ export async function loadPmMonthInspections(month) {
   const rows = ins.rows.map(r => ({ ...r, team: deptOf.get(r.checklist_id) || null })).filter(r => r.team)
   const jigIds = [...new Set(rows.map(r => r.jig_id).filter(v => v != null))]
   const jr = jigIds.length
-    ? await fetchByIds(jigIds, chunk => supabaseDR.from('jigs').select('id, line_name').in('id', chunk))
+    ? await fetchByIds(jigIds, chunk => supabaseDR.from('jigs').select('id, line_name, machine_no, name').in('id', chunk))
     : { rows: [], error: null }
   if (jr.error) return { ok: false, rows: [], lineOfJig: new Map(), error: `อ่านทะเบียนเครื่องไม่ได้: ${jr.error}` }
-  return { ok: true, rows, lineOfJig: new Map((jr.rows || []).map(j => [j.id, j.line_name || null])), error: null }
+  // 🔗 nameOfJig = ป้ายเครื่องในรายการใบ NG ที่กดเปิดได้ (11/12)
+  return { ok: true, rows, lineOfJig: new Map((jr.rows || []).map(j => [j.id, j.line_name || null])),
+    nameOfJig: new Map((jr.rows || []).map(j => [j.id, [j.machine_no, j.name].filter(Boolean).join(' - ') || null])), error: null }
 }
 
 /** ผังองค์กร + มอบหมายของบัญชีนี้ — ใช้ตัดสินว่า "ครอบหน่วยไหม" (อ่านไม่ได้ = ok:false ⇒ ห้ามเซ็น) */

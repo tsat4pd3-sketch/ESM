@@ -17,6 +17,7 @@ import { UserContext } from '../App'
 import { can } from '../utils/permissions'
 import { toast } from '../components/Toast'
 import { loadPmTeams, pmTeamsSync } from '../utils/pmTeams'
+import { inspLink } from '../utils/inspLink'   // 🔗 เปิดใบตรวจจาก popup วัน (11/12)
 import { inspMeta } from '../utils/inspectionStatus'
 import { checkWrite } from '../utils/dbWrite';
 import { tr, dateLocale } from '../utils/i18n';
@@ -264,9 +265,10 @@ export default function PMSchedule() {
        "เตือนแล้วไม่ทำ · ไม่มี input กลับมาว่าผลทำเป็นยังไง")
        เดิมดึง inspections มาแล้วใช้แค่ตัวล่าสุดต่อ checklist — ที่เหลือถูกทิ้ง
        ทำให้ปฏิทินเป็น "แผนล้วน" ไม่มีร่องรอยว่าวันไหนทำจริง/ผลเป็นยังไง */
-    const eqNameByCl = {}
-    checklists.forEach(c => { eqNameByCl[c.id] = jigMap[c.equipment_id]?.name ?? '—' })
-    setInsps((inspections ?? []).map(i => ({ ...i, eqName: eqNameByCl[i.checklist_id] ?? '—' })))
+    const eqNameByCl = {}, eqIdByCl = {}
+    checklists.forEach(c => { eqNameByCl[c.id] = jigMap[c.equipment_id]?.name ?? '—'; eqIdByCl[c.id] = c.equipment_id ?? null })
+    // 🔗 equipId = ลิงก์ลึกไปเปิดใบนั้นที่หน้าตรวจอุปกรณ์ (11/12 · utils/inspLink.js) — checklists.equipment_id = inspections.jig_id
+    setInsps((inspections ?? []).map(i => ({ ...i, eqName: eqNameByCl[i.checklist_id] ?? '—', equipId: eqIdByCl[i.checklist_id] ?? null })))
     setRows(built)
     // จำนวนอะไหล่ที่ผูกต่อแผน — ล้ม = ไม่โชว์ตัวเลขบนปุ่ม (ปุ่มยังเปิดโมดัลได้ และโมดัลบอก error เอง)
     /* 🔴 ผ่าน fetchByIds (08/10) — เดิม `.in()` ดิบกับ checklist ทุกตัวของแผนก (300+ uuid
@@ -318,6 +320,7 @@ export default function PMSchedule() {
   const deptColor = teamMeta?.color ?? DEPT_COLORS[department] ?? '#3dd65c'
   const today = atMidnight(new Date())
   const goCheck = (equipId) => navigate(`/pm?tab=check&dept=${department}&equip=${equipId}`)
+  const openInsp = (x) => { const to = inspLink(department, x.equipId, x.id); if (to) navigate(to) }   // 🔗 กดใบใน popup วัน (11/12)
 
   /* 📷 สแกนป้ายเครื่อง → แสดงเฉพาะแผนของเครื่องนั้น (`?focus=<jigs.id>` · 2026-10-19 · งานค้างใน qr-equipment-scan.md)
      ป้ายเครื่อง (ESM:M) เด้งไปแถวเงาใน jigs ผ่าน resolveJig ตัวเดิม · ตัวกรองนี้ = มุมมอง ไม่แตะตัวนับสรุปด้านบน */
@@ -585,7 +588,7 @@ export default function PMSchedule() {
       ) : view === 'timeline' ? (
         <TimelineView rows={shownRows} today={today} onCheck={goCheck} />
       ) : view === 'calendar' ? (
-        <CalendarView rows={shownRows} insps={insps} today={today} onCheck={goCheck} />
+        <CalendarView rows={shownRows} insps={insps} today={today} onCheck={goCheck} onOpenInsp={openInsp} />
       ) : (
         <BucketView rows={shownRows} today={today} onCheck={goCheck} />
       )}
@@ -934,7 +937,7 @@ function TimelineView({ rows, today, onCheck }) {
 }
 
 // ── ปฏิทินรายเดือน ──
-function CalendarView({ rows, insps = [], today, onCheck }) {
+function CalendarView({ rows, insps = [], today, onCheck, onOpenInsp }) {
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
   const [daySel, setDaySel] = useState(null)
   const navBtn = { width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }
@@ -1017,13 +1020,14 @@ function CalendarView({ rows, insps = [], today, onCheck }) {
           )
         })}
       </div>
-      {daySel && <DayModal sel={daySel} onClose={() => setDaySel(null)} onCheck={onCheck} />}
+      {daySel && <DayModal sel={daySel} onClose={() => setDaySel(null)} onCheck={onCheck}
+        onOpenInsp={onOpenInsp} />}
     </div>
   )
 }
 
 // popup รายการอุปกรณ์ครบกำหนดในวันนั้น (display-only → ปิดจากคลิกนอก/✕ ได้)
-function DayModal({ sel, onClose, onCheck }) {
+function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
   return (
     /* DayModal = ดูรายการ PM ของวันนั้นอย่างเดียว ไม่มีช่องกรอก → ปิดจาก backdrop ได้ตามกฎ (UI-CONVENTIONS §5) */
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -1056,8 +1060,11 @@ function DayModal({ sel, onClose, onCheck }) {
           <>
             <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', margin: '14px 0 6px' }}>{tr('✅ ตรวจจริงวันนี้ (')}{sel.done.length})</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {/* 🔗 กดแถว = เปิดใบตรวจนั้นที่หน้าตรวจอุปกรณ์เลย (11/12 · คำสั่ง user — เดิมต้องไปไล่หาเครื่อง→ประวัติเอง) */}
               {sel.done.map(x => (
-                <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 9, borderLeft: `3px solid ${x.meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 12px' }}>
+                <button type="button" key={x.id} disabled={!x.equipId} onClick={() => onOpenInsp?.(x)}
+                  title={x.equipId ? tr('เปิดใบตรวจนี้ (ดูผลรายข้อ/สิ่งผิดปกติ)') : tr('หาเครื่องของใบนี้ไม่เจอ — เปิดจากแท็บตรวจอุปกรณ์แทน')}
+                  style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: x.equipId ? 'pointer' : 'default', border: 'none', borderLeft: `3px solid ${x.meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 12px' }}>
                   <span style={{ fontSize: 14 }}><Icon glyph={x.meta.icon} size="1em" /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.eqName}</div>
@@ -1066,7 +1073,8 @@ function DayModal({ sel, onClose, onCheck }) {
                   <span style={{ flexShrink: 0, fontSize: 11, color: 'var(--muted)' }}>
                     {new Date(x.inspected_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
                   </span>
-                </div>
+                  {x.equipId && <span style={{ flexShrink: 0, fontSize: 12, color: 'var(--muted)' }}>›</span>}
+                </button>
               ))}
             </div>
           </>
