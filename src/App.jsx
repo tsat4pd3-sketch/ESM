@@ -2089,12 +2089,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   const isTV     = !useIsMobile(1919);   // จอ ≥1920 (TV) — reactive แทน innerWidth ครั้งเดียว
   useEffect(() => { purgeOldDrafts(); }, []);   // 📝 ร่างฟอร์มหมดอายุ (utils/formDraft.js)
   const [isOpen, setIsOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth > 768);
-  /* 📺 เมนูบนจอ /tv (13/10 · feedback user "เข้ามาแล้วกลับออกไปหน้าอื่นไม่ได้") — state แยกจาก `isOpen`
-     ⇒ เปิดจอ TV มาต้องปิดเสมอ (ไม่รับค่าค้างจากหน้าก่อน) · ปิดเองเมื่อเปลี่ยนหน้า */
-  const [tvNavOpen, setTvNavOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  useEffect(() => { setTvNavOpen(false); }, [location.pathname]);
   /* 📈 อนิเมชันกราฟเล่นครั้งเดียวต่อ "สิ่งที่ดู" (utils/motion.js chartAnim) — URL เปลี่ยน = เปิดหน้าต่างใหม่ · รีเฟรชข้อมูล = ไม่เล่นซ้ำ
      ทำระหว่าง render (ไม่ใช่ useEffect) เพื่อให้กราฟที่วาดในรอบเดียวกันเห็นหน้าต่างใหม่ทันที · idempotent ต่อ URL */
   const viewKeyRef = useRef(null);
@@ -2281,37 +2277,15 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   /* 📺 จอ TV (`/tv`) — แสดงเต็มจอ ไม่มี sidebar / rail / กระดิ่ง / RemoteReceiver / CommandPalette
      จอนี้ "แขวนไว้อย่างเดียว" ไม่มีคนกด → chrome ทุกชิ้นคือ DOM ที่เปลืองเปล่าบนเบราว์เซอร์สมาร์ททีวี
      และพื้นที่แนวตั้งที่ผังต้องการ (บทเรียน 2026-08-26) · ยังผ่าน canAccessPage ตามปกติ */
-  if (location.pathname === '/tv') {
+  /* 11/12 (คำสั่ง user "UX แปลกที่สุด มีมุมเปิดปิดเมนูขวาบน") — เปลือกเต็มจอเฉพาะกรอบจอ TV (`isTvShell`:
+     บัญชี display / `?tvshell=1`) · เปิดจากคอม/มือถือ = ผ่านเลย์เอาต์ปกติ (route `/tv` ใน <Routes> ข้างล่าง) */
+  if (location.pathname === '/tv' && tvShell) {
     if (!canAccessPage('/tv', role)) return <Navigate to="/" replace />;
     return (
       <UserContext.Provider value={userCtx}>
         <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
-          {/* บัญชีจอแขวน (role display) = ไม่มีคนกด ⇒ ไม่มีปุ่มเมนู (คงหน้าโล่งตามเดิม) */}
-          <TvBoard onOpenMenu={tvShell ? null : () => setTvNavOpen(true)} />
+          <TvBoard shell />
         </Suspense>
-        {!tvShell && (
-          <Sidebar
-            isOpen={tvNavOpen}
-            onClose={() => setTvNavOpen(false)}
-            onLogout={handleLogout}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-            userRole={role}
-            userLineId={userLineId}
-            userPosition={userPosition}
-            userEmail={userEmail}
-            userFullName={userFullName}
-            userSignatureUrl={userSignatureUrl}
-            userAvatarUrl={userAvatarUrl}
-            remoteCode={remoteCode}
-            onToggleRemote={onToggleRemote}
-            onOpenPalette={() => setPaletteOpen(true)}
-            pinned={false}
-            realRole={realRole}
-            onOpenViewAs={realRole === 'admin' ? () => setViewAsOpen(true) : undefined}
-            onAvatarSaved={onAvatarSaved}
-          />
-        )}
         {rotator}
         {viewAsBanner}
         {viewAsModal}
@@ -2544,6 +2518,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               } />
               <Route path="/audit-log" element={
                 <RoleRoute path="/audit-log" userRole={role}><AuditLog /></RoleRoute>
+              } />
+              <Route path="/tv" element={
+                <RoleRoute path="/tv" userRole={role}><TvBoard /></RoleRoute>
               } />
               <Route path="/display-rotation" element={
                 <RoleRoute path="/display-rotation" userRole={role}><DisplayRotation /></RoleRoute>
