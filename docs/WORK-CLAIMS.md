@@ -23,7 +23,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 
-- หลัก · เริ่ม 2026-12-11 · **/tv แท็บใบแจ้งซ่อม MO: จอคอม = ตาราง rec-list (จอแขวน/มือถือ = การ์ดเดิม)** (คำสั่ง user) · แตะ: `src/components/MoTvBoard.jsx`
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
@@ -53,6 +52,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น · ✅ **smf01 ตอบ 05/12:** `color-mix()` จุดนั้น = style ของ popup คำอธิบายประกอบใน pdfjs (เราไม่ได้ใช้ · ค่าผิดแค่ถูกข้าม ไม่พัง) **ไม่ใช่ตัวปัญหา** — ตัวจริงคือ pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) / `structuredClone` (Cr98) ⇒ TV เปิด PDF ไม่ได้ (เดิมขึ้นว่า "ไฟล์เปิดไม่ได้") · แก้แล้ว: อัปโหลด = เรนเดอร์ทุกหน้าเป็น JPEG เก็บข้าง PDF · จอดูโหลดรูปก่อน (TV ไม่โหลด pdfjs เลย) · ไฟล์เก่าไม่มีรูป = ผู้มีสิทธิ์ `act_5s:manage` เปิดบนคอม 1 ครั้ง ระบบอัปรูปให้ · `src/utils/strategyPdf.js` (ลบเรื่องนี้ได้เมื่ออ่านแล้ว)
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-11 หลัก · ลง main: `/tv` แท็บใบแจ้งซ่อม MO บนจอคอม = ตาราง `rec-list` กดแถวเปิด `/mtn-repair?mo=` · จอแขวน/มือถือ = การ์ดเดิม (หมุนหน้าเอง) · 📄 dept-dashboard-tv.md · ไม่มี migration
 - 2026-12-11 หลัก · ลง main: รูปอะไหล่ → `cropStd('item')` 640px · `/pm?tab=forecast` แถบกรองมาตรฐาน 2 แท็บ + ตาราง rec-list (forecast period_month ยังค้าง รอ user เคาะ source · 📄 pm-predictive-planner-sync.md) · `/tv` เปิดจากคอม = หน้าปกติ จอแขวนคงเต็มจอ (📄 dept-dashboard-tv.md) · ไม่มี migration
 - 2026-12-11 หลัก · AskBot คนมา/ขาด รอบ 4 — ค้นตามส่วนงาน (PD2) · ค้นชื่อคน (สิทธิ์ /checkin + ขอบเขตไลน์) · "มาทำงาน X จาก Y · ขาดกำลังคน" (วันนี้ไม่บอกกะ = กะนี้) · ขาดงานบ่อย (ทุกแบบที่ไม่มา · เกินค่าเฉลี่ย · 10 อันดับ · ไม่บอกช่วง = ถามกลับ) · edge askbot-ai v8 (+absent_top) · ไม่มี migration · 📄 askbot.md §รอบ 4
 
