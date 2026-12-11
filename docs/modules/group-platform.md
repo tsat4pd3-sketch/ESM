@@ -193,7 +193,7 @@
 - **E1 จอ `/group-admin` (12/12):** `src/pages/GroupAdmin.jsx` · ทางเข้า = **เมนูโปรไฟล์** (ไม่อยู่ `NAV_ITEMS` · ไม่ seed `page:`)
   โผล่เฉพาะบัตร grp มี `su` หรือ `adm` (`utils/grpAdminClaims.js` แกะบัตร · `utils/grpAdmin.js` hook) · route/lazy หลัง `IS_GROUP`
   · 🔴 **ด่านจริง = RPC ฝั่งฐาน** (จอแค่ซ่อนปุ่ม) · มอบ/ถอดมีผลเมื่อผู้นั้น login ใหม่ หรือ ≤ ~1 ชม. (อายุบัตร)
-  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `499f8445`
+  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `97a219e8`
 - 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
 - user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
 - 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·
