@@ -24,6 +24,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
+- หลัก · เริ่ม 2026-12-11 · **สต็อกติดลบ = "ยอดยังไม่ตรง ต้องนับ" ไม่ใช่แดง/ขาด** (ก่อน TCM 14/12 · ต้อง merge ก่อน 12/12 17:30) · แตะ: `src/utils/stockTrust.js`(ใหม่) `src/utils/wipRunout.js` `src/utils/replenish.js` `src/utils/storageZones.js` `src/pages/LineStock.jsx` `src/pages/RundownStock.jsx` `src/components/DemandVsProduction.jsx` (+ จอสต็อกที่เจอเพิ่มจะเติมบรรทัดนี้) · ไม่แตะ FactoryMap.jsx · ไม่มี migration
 - หลัก · เริ่ม 2026-12-11 · นำเข้า Monthly report: ชีท PL Summary (ยอดทั้งโรงงาน) ห้ามเขียน DL/OH/RM ทับหน่วยย่อย (PD3) · แตะ: `src/utils/kpiBaseImport.js` · `src/components/KpiBaseImportModal.jsx` · `src/utils/__tests__/kpiBaseImport.test.mjs` · `docs/modules/obeya-kpi-board.md`
 - หลัก · เริ่ม 2026-12-11 · แจ้งเตือน SPC อุปกรณ์หลุดการควบคุม (สรุปวันละครั้ง · QA+supervisor) · แตะ: edge ใหม่ `spc-equip-scan` (DR) + cron · `src/utils/equipSpc.js` · **Main** `notification_rules` (+`equip_spc_ooc`) · **DR** `pm_daily_alerts` (color `spc`)
 - หลัก · เริ่ม 2026-12-10 · **DailyReport: ป็อปอัพ Downtime + งานเสีย → `<Modal>` + แก้ Esc ของ ScanModal** (Esc ในตัวสแกนเคยปิดฟอร์มข้างใต้ไปด้วย) · แตะ: `src/pages/DailyReport.jsx` (เฉพาะ 2 โมดัล) `src/components/ScanModal.jsx` `docs/UI-CONVENTIONS.md` §6.51 · ไม่มี migration
