@@ -12205,7 +12205,7 @@ const UPLOAD_SITES = {
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
   'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
   'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
-  'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
+  'src/components/SparePartMaster.jsx': { n: 1, via: "ImageCropModal cropStd('item') 640px (รูปอะไหล่)", tokens: ['ImageCropModal'] },
   'src/pages/activity5s/std5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (แจ้งปัญหามาตรฐาน 5ส · รูปปัญหา/รูปหลังแก้ · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/activity5s/issues5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปหลังแก้ Issue 5ส · เจ้าของพื้นที่ · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/storeUsage/setting.jsx': { n: 1, via: 'ImageCropModal 1:1 640px webp (รูปวัสดุ Store Usage › Setting · bucket su-public · 06/12)', tokens: ['ImageCropModal'] },
@@ -12287,7 +12287,7 @@ test('🛡️ upload-needs-compress — ทุกจุด storage.upload() ต�
 /* 🖼️ image-std-single-source — มาตรฐานขนาดรูปกลาง (08/12 · user เคาะ "รูปคน/ของ 640px 1:1 · กิจกรรม 16:9 · หลักฐาน 16:9")
    รูปคน/รูปของ (กรอบ 1:1) ต้องอ่านขนาดจาก `cropStd()` (src/utils/imageStd.js) — เดิมฝังเลขเองในหน้า ⇒ 480 บ้าง 640 บ้าง */
 const IMAGE_STD_ALLOW = {
-  'src/components/SparePartMaster.jsx': "loop หลักจองไฟล์อยู่ (MTN 3 เรื่อง 08/12) — ย้ายเข้า cropStd('item') เมื่อปลดจอง",
+  /* ว่าง — SparePartMaster ย้ายเข้า cropStd('item') แล้ว 11/12 */
 };
 test('🛡️ image-std-single-source — <ImageCropModal> กรอบ 1:1 ต้องใช้ cropStd()', () => {
   const bad = [];

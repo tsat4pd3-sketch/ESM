@@ -343,7 +343,7 @@
 | กลุ่ม | ค่า | ใช้ที่ |
 |---|---|---|
 | `person` | 640px 1:1 วงกลม | รูปพนักงาน (Register · operator · โปรไฟล์ App.jsx · DeptHub) |
-| `item` | 640px 1:1 | สินค้า · พาร์ท · วัสดุ Store Usage · (อะไหล่ = รอย้าย — ไฟล์ติดจอง loop หลัก) |
+| `item` | 640px 1:1 | สินค้า · พาร์ท · วัสดุ Store Usage · อะไหล่ (`SparePartMaster` · ย้ายแล้ว 11/12 — เดิม 480px) |
 | `activity` | 1280px 16:9 | 5ส · Kaizen · QCC · KYT (ค่าตรงอยู่แล้ว ยังไม่ได้ย้ายมาอ่าน `cropStd` — ไฟล์อยู่ใน branch `<Modal>` ของหลัก) |
 | `evidence` | 1280px 16:9 · คนจัดกรอบเอง | ✅ รูปยืนยัน QA (`FourMTab` · เพิ่มขั้นจัดกรอบ) · รูปปิด action Obeya + รูปแนบหมายเหตุ KPI (`QualityPhotoField std="evidence"` · `resizeActionImage` 1280) · ⏳ รูปหลักฐาน 4M/OJT (`Management.jsx`) + รูปก่อน/หลังไคเซ็น (`Improvements.jsx`) = รอ branch `<Modal>` ของหลัก merge ก่อน (ไฟล์ชน) · 🔴 **ยกเว้นงานที่ออก PDF: ใบ MO / ใบ scrap / ใบปัญหาการผลิต คง 4:3 + เริ่มที่ "ใช้ทั้งรูป"** (user เคาะ 08/12 · กฎ 16/11 ข้างล่างยังจริง) |
 
