@@ -1,6 +1,6 @@
 # 🏛️ ขั้น E — ชั้นผู้ดูแล + ค่าตั้งต่อบริษัท/โรงงาน (ระบบกรุ๊ปบน INET) — เอกสารออกแบบ
 
-> สถานะ: **user เคาะครบ D1–D6 ตามข้อเสนอ (12/12) · E1 ฝั่งฐานลงไฟล์แล้ว (`20261212a/b` · เทส PGlite ✅ · รอรัน Job 8) + จอ `/group-admin` (เมนูโปรไฟล์) ✅ · รอชื่อ super user (D2)** · ใช้เฉพาะ build `IS_GROUP` + ฐาน INET · ระบบเดิม (Render + Supabase) ไม่เปลี่ยน
+> สถานะ: **user เคาะครบ D1–D6 ตามข้อเสนอ (12/12) · E1 ฝั่งฐานลงไฟล์แล้ว (`20261212a/b` · เทส PGlite ✅ · รอรัน Job 8) + จอ `/group-admin` (เมนูโปรไฟล์) ✅ · **E2 สิทธิ์ต่อไซต์ ✅ (`20261213a` + `/permissions` เลือกไซต์ · รอรัน Job 8)** · รอชื่อ super user (D2)** · ใช้เฉพาะ build `IS_GROUP` + ฐาน INET · ระบบเดิม (Render + Supabase) ไม่เปลี่ยน
 > ต่อจาก `docs/modules/group-platform.md` §ขั้น E · ผังกรุ๊ป/ขอบเขต → `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7
 >
 > user 11/12: *"โปรแกรมเวอร์ชัน INET จะต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
@@ -76,6 +76,8 @@
 ### 2.2 ตัวตัดสิน
 - `has_perm(key)` (DB) ไล่ **2 ชั้น**: ไซต์ของฉัน → แม่แบบ · เขียนใหม่บน INET เท่านั้น (เก็บ definition เดิมใน `grp.fn_backup` แบบ 10a)
 - `loadPermissions()` (จอ) ใน `IS_GROUP` ขอผ่าน RPC `grp.my_permissions()` ที่คืนชุดที่ resolve แล้วของบัตรนี้ ⇒ `hasPermission()`/`can()` **ไม่ต้องแก้** (ยังอ่าน Map เดิม)
+- **ลงจริง 13/12**: ตัวตัดสิน = `grp.perm_for(uid, key)` (ไม่อ่านไซต์จากบัตร — ไล่ผังสด · ย้ายโหนดแล้วมีผลทันที) · RPC จริงชื่อ `grp_my_permissions` · `su_only` เป็นทะเบียน `grp.perm_su_only` (ไม่เพิ่มคอลัมน์ใน catalog) เริ่ม 3 คีย์: `notification:set_token` `org:manage_divisions` `grades:manage`
+  · admin ไซต์แก้แถวไซต์ได้โดยไม่ต้องถือ `permissions:manage` (ผู้ถือ `permissions:manage` ที่ไม่ใช่ admin ไซต์ = แก้แถวไซต์ไม่ได้)
 - `permission_catalog` = ของกลาง (โค้ดเป็นคนนิยามคีย์) แก้ได้เฉพาะ super user
 
 ### 2.3 กติกาความปลอดภัย

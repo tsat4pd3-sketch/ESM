@@ -34,7 +34,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, SHIFT_LABEL,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
 } from '../utils/askBot';
 
 const NOT_UNDERSTOOD = (extra = '', unanswered = 'not_understood') => ({
@@ -785,6 +785,8 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       const a = await answerQuestion(f, ctx, today, null, { shiftNow });
       return a.unanswered ? a : { ...a, notes: [`↪️ ต่อจากคำถามก่อนหน้า = "${f}"`, ...(a.notes || [])] };
     }
+    const ph = periodOnlyHints(text, today, { shiftNow });
+    if (ph) return { text: 'ต้องการดูเรื่องไหนของช่วงนี้? (แตะเพื่อเลือก)', hints: ph };
     return NOT_UNDERSTOOD();
   }
   if (q.error) return { text: q.error };

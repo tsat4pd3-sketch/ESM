@@ -478,3 +478,20 @@ test('👥 รอบ 4 (11/12) — ส่วนงาน · ชื่อคน �
   assert.deepEqual(r.top[0].kinds[0], ['ขาด/ไม่ระบุ', 3]);
   assert.equal(m.absentRanking([]).mean, null);
 });
+
+test('⌨️ คิวคำถามค้าง (11/12) — "ไลน์" พิมพ์ผิดแป้น Shift (ไลฯื) ต้องไม่กลายเป็นชื่อไลน์', () => {
+  const r = parseQuestion('วันนี้สถานการณ์ไลฯืผลิตเป็นยังไงบ้าง', '2026-12-11');
+  assert.equal(r.intent, 'overview');
+  assert.equal(r.subject, '', 'ไลฯื = ไลน์ (ฯ/ื อยู่แป้นเดียวกับ น/์ คนละ Shift) ⇒ ไม่ใช่ชื่อไลน์');
+  assert.equal(parseQuestion('วันนี้สถานการณ์ไลน์ผลิตเป็นยังไงบ้าง', '2026-12-11').subject, '');
+});
+
+test('🔁 ถามแค่ช่วงเวลา (11/12) — "ของเมื่อวาน" ไม่มีคำถามก่อนหน้า ⇒ ถามกลับว่าเรื่องไหน ห้ามเดา', async () => {
+  const m = await import('../askBot.js');
+  const h = m.periodOnlyHints('ของเมื่อวาน', '2026-12-11');
+  assert.ok(Array.isArray(h) && h.length === m.PERIOD_ONLY_TOPICS.length);
+  assert.ok(h.includes('ยอดผลิต เมื่อวาน'));
+  for (const x of h) assert.ok(m.parseQuestion(x, '2026-12-11').intent, `ปุ่ม "${x}" ต้องอ่านออก`);
+  assert.equal(m.periodOnlyHints('oee เมื่อวาน', '2026-12-11'), null, 'มีเรื่องแล้ว = ไม่ถามกลับ');
+  assert.equal(m.periodOnlyHints('สวัสดี', '2026-12-11'), null, 'ไม่มีช่วงเวลา = ไม่ใช่เคสนี้');
+});

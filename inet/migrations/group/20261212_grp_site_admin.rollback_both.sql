@@ -7,6 +7,10 @@ begin
   if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
     raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  -- ขั้น E2 (13a) ใช้ grp.can_admin ในด่าน role_permissions — ย้อนครึ่งทาง = ด่านพัง
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'role_permissions' and policyname = 'grp_rp_site_admin') then
+    raise exception 'ขั้น E2 ยังติดตั้งอยู่ — รัน 20261213_grp_site_perms.rollback_main.sql ก่อน';
+  end if;
 end $$;
 
 create or replace function grp.is_central() returns boolean
