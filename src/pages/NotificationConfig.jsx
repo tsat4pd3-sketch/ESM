@@ -18,6 +18,14 @@ import { tr } from '../utils/i18n';
 import { NOTIFY_CATEGORY_LABEL } from '../utils/notifyPrefs';   // 🔕 ป้ายหมวด — ของกลาง ใช้ร่วมกับโมดัลของผู้ใช้
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import NoticeBar from '../components/NoticeBar';
+import { IS_GROUP } from '../appPlatform';
+
+/* 🏭 ระบบกรุ๊ปบน INET ไม่ส่ง Telegram (user 10/12 "ตอนย้าย INET ไม่มีการแจ้ง Telegram")
+   ฐาน INET ล้าง token + ปิดห้อง + ถอดสิทธิ์ `set_bot_token` แล้ว (inet/migrations/group/20261210f)
+   ⇒ วาดช่อง token/ห้อง/ชิปห้อง = ปุ่มที่กดแล้วขึ้น error หรือตั้งค่าที่ไม่มีผล ⇒ ไม่วาดเลย + เขียนบอกบนจอ
+   · ระบบเดิม (Render + Supabase): `TG_ON` จริงเสมอ ⇒ หน้าตาเดิมเป๊ะ · 📄 docs/modules/group-platform.md */
+const TG_ON = !IS_GROUP
 
 const inputStyle = {
   width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)',
@@ -158,9 +166,9 @@ export default function NotificationConfig() {
     setLoading(true)
     // dt_alert_config อยู่ฝั่ง DR (supabaseDR = anon เสมอ) — แยก client จากตารางแจ้งเตือนฝั่ง Main
     const [{ data: rm }, { data: rl }, { data: ts }, { data: dcfg }] = await Promise.all([
-      supabase.from('telegram_channels').select('*').order('sort_order'),
+      TG_ON ? supabase.from('telegram_channels').select('*').order('sort_order') : Promise.resolve({ data: [] }),
       supabase.from('notification_rules').select('*').order('sort_order'),
-      supabase.rpc('bot_token_status'),
+      TG_ON ? supabase.rpc('bot_token_status') : Promise.resolve({ data: null }),
       supabaseDR.from('dt_alert_config').select('open_alert_min').eq('id', 1).maybeSingle(),
     ])
     setRooms(rm ?? [])
@@ -334,17 +342,24 @@ export default function NotificationConfig() {
           วันนี้หน้านี้คุม 3 อย่าง: เครื่องที่รับเข้ามือถือ · กติกาผู้รับในแอป (`notification_rules`) · ห้อง Telegram
           ⇒ ชื่อเดิมตีกรอบแคบกว่าของจริง และขัดนโยบาย "แจ้งเตือนใหม่ = ในแอป" (คำสั่ง user 24/09 · ย้ำ 20/10) */}
       <PageHeader title={tr('ตั้งค่าการแจ้งเตือน')} icon="🔔"
-        sub={tr('เครื่องที่รับเข้ามือถือ · ใครได้รับเรื่องไหน (ในแอป) · ห้อง Telegram')} />
-      <InfoMore label={tr('วิธีจัดห้อง')} size={11.5} style={{ marginBottom: 22 }}>
-        1 {tr("บอทยิงได้หลายห้อง · สร้าง/ลบห้องได้เอง · เลือกได้ว่าเรื่องไหนเข้าห้องไหน · ห้องที่ยังไม่ใส่ chat_id จะไปเข้ากลุ่มเดิม")} (fallback)
-      </InfoMore>
+        sub={TG_ON ? tr('เครื่องที่รับเข้ามือถือ · ใครได้รับเรื่องไหน (ในแอป) · ห้อง Telegram') : tr('เครื่องที่รับเข้ามือถือ · ใครได้รับเรื่องไหน (ในแอป)')} />
+      {TG_ON ? (
+        <InfoMore label={tr('วิธีจัดห้อง')} size={11.5} style={{ marginBottom: 22 }}>
+          1 {tr("บอทยิงได้หลายห้อง · สร้าง/ลบห้องได้เอง · เลือกได้ว่าเรื่องไหนเข้าห้องไหน · ห้องที่ยังไม่ใส่ chat_id จะไปเข้ากลุ่มเดิม")} (fallback)
+        </InfoMore>
+      ) : (
+        <NoticeBar tone="info" style={{ marginBottom: 22 }}>
+          {tr('ระบบนี้ไม่ส่ง Telegram — แจ้งเตือนเข้าแอปเท่านั้น (กระดิ่ง + เสียง + เด้งเข้ามือถือ) · จึงไม่มีส่วนตั้ง Bot Token และห้อง Telegram')}
+        </NoticeBar>
+      )}
 
       {/* ── 📲 เครื่องที่รับแจ้งเตือนเข้ามือถือ (2026-10-20 · feedback "มือถือไม่มีแจ้งเตือนใบซ่อม") ──
           วางไว้บนสุดโดยเจตนา: ตัวกั้นใหญ่สุดของการแจ้งเตือนไม่ใช่กติกา/ห้อง Telegram
           แต่เป็น "คนไม่มีเครื่องผูกไว้เลย" ซึ่งเดิมไม่มีจอไหนมองเห็น */}
       <PushCoveragePanel />
 
-      {/* ── Bot token ── */}
+      {/* ── Bot token ── (ระบบกรุ๊ป: ไม่วาด · TG_ON) */}
+      {TG_ON && (<>
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>Bot Token</div>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 26, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
         <div style={{ fontSize: 12, color: tokenStatus.is_set ? 'var(--accent)' : 'var(--accent2)', minWidth: 150 }}>
@@ -373,6 +388,7 @@ export default function NotificationConfig() {
           <Icon glyph="🔒" size="1em" /> token {tr("เก็บแบบเข้ารหัสฝั่ง server — บันทึกแล้วดูย้อนหลังไม่ได้ (โชว์แค่ 4 ตัวท้าย) · ถ้าไม่ตั้งที่นี่ ระบบใช้ token เดิมที่ตั้งไว้ในระบบ")}
         </InfoMore>
       </div>
+      </>)}
 
       {/* ── Downtime open-alert threshold ── */}
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>{tr('เครื่องเปิดค้าง — เกณฑ์แจ้งเตือน')}</div>
@@ -390,13 +406,14 @@ export default function NotificationConfig() {
           {busy === 'openmin' ? tr('บันทึก...') : tr('บันทึก')}
         </button>
         <InfoMore size={11} style={{ flexBasis: '100%' }} id="nc_dtopen"
-          lead={<>{tr('เปิดค้างนานเกินเวลานี้ → ส่ง Telegram + เตือนเสียงหน้า Production')}</>}>
+          lead={<>{TG_ON ? tr('เปิดค้างนานเกินเวลานี้ → ส่ง Telegram + เตือนเสียงหน้า Production') : tr('เปิดค้างนานเกินเวลานี้ → เตือนเสียงหน้า Production')}</>}>
           {tr("บันทึก Downtime ใหม่จะ")}<b>{tr('ไม่แจ้งทันที')}</b> ({tr("ปิดรายการแล้ว → สรุปตอนปิดกะ")})
           <br />{tr("ปุ่ม “เรียกช่าง MTN” ในหน้า Daily Report แจ้งทันทีเสมอ (เตือนเสียงหน้า")} Maintenance)
         </InfoMore>
       </div>
 
-      {/* ── Rooms ── */}
+      {/* ── Rooms ── (ระบบกรุ๊ป: ไม่วาด · TG_ON) */}
+      {TG_ON && (<>
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ห้องแจ้งเตือน')}</div>
       <InfoMore style={{ marginBottom: 10 }} id="nc_rooms" label={tr('แจ้งซ่อมแยกทีม')}
         lead={<>{<><Icon glyph="🔧" size="1em" /> {tr('ตั้ง “ทีม” ให้ห้องได้ — ใบแจ้งซ่อมของทีมนั้นจะเข้าเฉพาะห้องของทีม')}</>}</>}>
@@ -432,10 +449,15 @@ export default function NotificationConfig() {
         <input value={newRoom.chat_id} onChange={e => setNewRoom(n => ({ ...n, chat_id: e.target.value }))} placeholder={tr('chat_id (ใส่ทีหลังได้)')} style={{ ...monoStyle, flex: 1, minWidth: 170 }} />
         <button type="button" className="pg-btn sm" onClick={addRoom} disabled={busy === 'new'}>{tr('+ เพิ่มห้อง')}</button>
       </div>
+      </>)}
 
       {/* ── Rules ── */}
+      {TG_ON ? (<>
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('รายการแจ้งเตือน — เลือกว่าเรื่องไหนเข้าห้องไหน')}</div>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('กดเลือกห้องได้')} <b>{tr('หลายห้อง')}</b> {tr("ต่อหนึ่งเรื่อง · ไม่เลือกห้องเลย = เข้ากลุ่มเดิม")} (fallback)</div>
+      </>) : (
+      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>{tr('รายการแจ้งเตือน — เลือกว่าเรื่องไหนแจ้งใคร')}</div>
+      )}
       {/* 📏 พับเป็นหมวด (2026-10-13 · ด่าน lengthsweep) — ฐานจริง 13/10: **65 เรื่อง × 8 ห้อง**
           ⇒ กางทุกหมวดพร้อมกัน = หน้ายาว ~12 เท่าของจอ หาเรื่องที่จะแก้ไม่เจอ (ไม่ใช่ของ mock)
           · หัวหมวดโชว์จำนวนเรื่องเสมอ · จำสถานะที่กด/พับไว้ใน localStorage (CollapseCard)
@@ -457,11 +479,12 @@ export default function NotificationConfig() {
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', flex: '1 1 200px', minWidth: 150 }}>
                     <input type="checkbox" checked={rule.is_enabled} onChange={async e => {
                       // ยืนยันเฉพาะตอน "ปิด" การแจ้งเตือนทั้งหมวด (เปิดไม่ต้องถาม)
-                      if (!e.target.checked && !await askConfirm(`${tr("ปิดการแจ้งเตือน")} "${rule.label}" ?\n\n${tr("เรื่องนี้จะไม่ส่งเข้า Telegram จนกว่าจะเปิดใหม่")}`)) return
+                      if (!e.target.checked && !await askConfirm(`${tr("ปิดการแจ้งเตือน")} "${rule.label}" ?\n\n${TG_ON ? tr("เรื่องนี้จะไม่ส่งเข้า Telegram จนกว่าจะเปิดใหม่") : tr("เรื่องนี้จะไม่แจ้งเตือนจนกว่าจะเปิดใหม่")}`)) return
                       updateRule(rule.event_key, { is_enabled: e.target.checked })
                     }} style={{ flexShrink: 0 }} />
                     <span style={{ fontSize: 13, fontWeight: 600, color: rule.is_enabled ? 'var(--text)' : 'var(--muted)' }}>{tr(rule.label)}</span>
                   </label>
+                  {TG_ON && (<>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', flex: '1 1 300px', minWidth: 0, opacity: rule.is_enabled ? 1 : 0.5 }}>
                     {rooms.map(room => {
                       const on = selected.includes(room.id)
@@ -487,11 +510,14 @@ export default function NotificationConfig() {
                       ⚠️ {tr("ห้องที่เลือกยังไม่ใส่ chat_id → ตอนนี้จะไปเข้า")}<b>{tr('กลุ่มเดิม')}</b> {tr("ไม่ใช่ห้องนี้ (ไปเติม chat_id ที่ส่วน “ห้องแจ้งเตือน” ด้านบน")})
                     </div>
                   )}
+                  </>)}
 
                   {/* ── ผู้รับในแอป (กระดิ่ง+เสียง+push) ตาม role ── */}
                   <div style={{ flexBasis: '100%', borderTop: '1px dashed var(--border)', paddingTop: 8, marginTop: 2 }}>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 5 }}>
-                      {tr("แจ้งในแอปด้วย (กระดิ่ง + เสียง + เด้งเข้ามือถือ) — เลือก role ผู้รับ · ไม่เลือก = เข้าแค่")} Telegram
+                      {TG_ON
+                        ? <>{tr("แจ้งในแอปด้วย (กระดิ่ง + เสียง + เด้งเข้ามือถือ) — เลือก role ผู้รับ · ไม่เลือก = เข้าแค่")} Telegram</>
+                        : tr("แจ้งในแอป (กระดิ่ง + เสียง + เด้งเข้ามือถือ) — เลือก role ผู้รับ · ไม่เลือก = ไม่แจ้งตาม role")}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {ROLE_OPTIONS.filter(r => r.value !== 'display').map(r => {
@@ -675,7 +701,9 @@ export default function NotificationConfig() {
                     {editingTpl === rule.event_key && (
                       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          {tr("คลิกตัวแปรเพื่อแทรก · รองรับ HTML tag ของ")} Telegram: <code>&lt;b&gt;ตัวหนา&lt;/b&gt;</code>
+                          {TG_ON
+                            ? <>{tr("คลิกตัวแปรเพื่อแทรก · รองรับ HTML tag ของ")} Telegram: <code>&lt;b&gt;ตัวหนา&lt;/b&gt;</code></>
+                            : tr("คลิกตัวแปรเพื่อแทรก")}
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                           {(PLACEHOLDERS[rule.event_key] ?? []).map(ph => (
