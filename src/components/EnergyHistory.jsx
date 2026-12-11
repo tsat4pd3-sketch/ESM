@@ -32,8 +32,12 @@ const SERIES = [ACC, INFO, GOOD, WARN, 'var(--blue-line)', IDLE];
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)', minWidth: 0 };
 const KEEP_DAYS = 7;              // energy_readings เก็บ 7 วัน (ingest-energy READINGS_KEEP_DAYS)
 const MINUTE_MAX_DAYS = 3;        // เกินนี้ไม่ดึงรายนาที (egress) — ใช้ยอดรายวันแทน
-/* เหตุการณ์ถูกลบเมื่อเก่ากว่า 30 วัน (ingest-energy `EVENTS_KEEP_DAYS`) — ช่วงที่เริ่มก่อนนั้นต้องเขียนบอก ห้ามดูเหมือน "ไม่มีเหตุการณ์" */
+/* เหตุการณ์ถูกลบเมื่อเก่ากว่า 30 วัน (ingest-energy `EVENTS_KEEP_DAYS`) — ช่วงที่เริ่มก่อนนั้นต้องเขียนบอก ห้ามดูเหมือน "ไม่มีเหตุการณ์"
+   📦 11/12 (คำสั่ง user "ทำสรุปรายวันเก็บไว้"): ยอดนับรายวันเก็บถาวรที่ `energy_event_daily` (trigger บน energy_events ·
+   migration 20261211c) ⇒ ตัวนับ = แถวดิบของวันที่ยังเก็บครบ + ยอดสรุปของวันก่อนหน้า · รายการข้อความยังดูได้ 30 วัน */
 const EVENTS_KEEP_DAYS = 30;
+/** "ปกติแล้ว" — 🔴 ต้องตรงกับ fn_energy_event_daily_roll() ฝั่ง DB ทุกตัวอักษร (ยอดสรุปรายวันนับด้วยกฎนี้) */
+const isOkEvent = (e) => e.kind === 'CLEAR' || e.level === 'ok';
 const fmt = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? '—'
   : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
 /* ⏱️ ดูเฉพาะ N ชม. ล่าสุด (25/11 คำสั่ง user · แบบ Node-RED 1/6/24 ชม.) — `?hw=` · ใช้ได้เมื่อช่วงจบที่วันนี้ */
@@ -88,7 +92,11 @@ export default function EnergyHistory() {
     // มีช่วงชั่วโมง = ดึงเฉพาะช่วงนั้น (+5 นาทีก่อนหน้าเป็นฐานส่วนต่างเลขมิเตอร์)
     const a = new Date(win ? win.a - 5 * 60000 : Date.parse(`${from}T08:00:00+07:00`)).toISOString();
     const b = new Date(win ? win.b : Date.parse(`${to}T08:00:00+07:00`) + 86400000).toISOString();
-    const [rd, dy, ev] = await Promise.all([
+    /* 📦 วันที่แถวดิบถูกลบแล้ว (ก่อน keepStart) → ยอดสรุปรายวัน · ดูเฉพาะ N ชม. ล่าสุด = ไม่ต้องใช้ */
+    const keepStart = addDays(today, -(EVENTS_KEEP_DAYS - 1));
+    const rollTo = to < keepStart ? to : addDays(keepStart, -1);
+    const needRoll = !win && from <= rollTo;
+    const [rd, dy, ev, rl, rlFirst] = await Promise.all([
       (minuteWanted || win) ? fetchAllRows(supabaseDR, 'energy_readings', 'scope_name, bucket_at, kw, kw_max, kwh_total, v, a, a_max, v1, v2, v3',
         q => q.eq('scope_kind', 'zone').in('scope_name', ns).gte('bucket_at', a).lt('bucket_at', b).order('bucket_at').order('scope_name'))
         : Promise.resolve({ data: [], error: null }),
@@ -98,14 +106,25 @@ export default function EnergyHistory() {
          คิดจาก 1,000 แถวล่าสุดของช่วง ขณะที่กราฟ kWh ครอบทั้งช่วง · ดึงครบทุกหน้า (ยอมช้า) */
       fetchAllRows(supabaseDR, 'energy_events', 'source_id, scope_name, ev_time, level, kind, message',
         q => q.eq('scope_kind', 'zone').in('scope_name', ns).gte('ev_time', a).lt('ev_time', b).order('ev_time', { ascending: false }).order('source_id')),
+      needRoll ? fetchAllRows(supabaseDR, 'energy_event_daily', 'scope_name, day, n_all, n_warn, n_ok',
+        q => q.eq('scope_kind', 'zone').in('scope_name', ns).gte('day', from).lte('day', rollTo).order('day').order('scope_name'))
+        : Promise.resolve({ data: [], error: null }),
+      // วันแรกที่ตารางสรุปมี = วันที่เริ่มเก็บ (วันนั้นเองอาจไม่ครบวัน) ⇒ ก่อนหน้านั้น = "ไม่รู้" ไม่ใช่ 0
+      needRoll ? supabaseDR.from('energy_event_daily').select('day').order('day').limit(1)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (id !== req.current) return;
+    const firstDay = rlFirst.data?.[0]?.day || null;
     setData({
       names: ns, readings: rd.data || [], daily: dy.data || [], events: ev.data || [],
-      errors: [rd.error && 'ค่ารายนาที', dy.error && 'ยอดรายวัน', ev.error && 'เหตุการณ์'].filter(Boolean),
+      roll: rl.data || [], keepStart, needRoll,
+      rollFull: firstDay ? addDays(firstDay, 1) : null,   // วันแรกที่ยอดสรุปครบทั้งวัน
+      rollErr: !!(rl.error || rlFirst.error),
+      errors: [rd.error && 'ค่ารายนาที', dy.error && 'ยอดรายวัน', ev.error && 'เหตุการณ์',
+        (rl.error || rlFirst.error) && 'ยอดสรุปเหตุการณ์รายวัน'].filter(Boolean),
       at: nowMs, win,
     });
-  }, [from, to, hm, compare, minuteWanted, meters, hw]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [from, to, hm, compare, minuteWanted, meters, hw, today]); // eslint-disable-line react-hooks/exhaustive-deps
   usePolling(load, RATE.ANALYTIC);
 
   const h = useMemo(() => (data?.names ? energyHistory({
@@ -134,14 +153,22 @@ export default function EnergyHistory() {
   }, [data]);
   const kwhRows = useMemo(() => (h ? h.axis.map(x => ({ label: x.label, ...Object.fromEntries((data?.names || []).map(n => [n, h.kwh[n]?.[x.key] ?? null])) })) : []), [h, data]);
   const events = useMemo(() => (data?.events || []).filter(e => inWin(Date.parse(e.ev_time))).filter(e => {
-    const ok = e.kind === 'CLEAR' || e.level === 'ok';
+    const ok = isOkEvent(e);
     return evFilter === 'all' || (evFilter === 'warn' ? !ok : ok);
   }), [data, evFilter]);
+  /* ตัวนับ = แถวดิบของวัน ≥ keepStart (ยังเก็บครบ) + ยอดสรุปรายวันของวัน < keepStart
+     🔴 แถวดิบของวันขอบ (keepStart−1) ถูกลบไปบางส่วน ⇒ ห้ามนับจากแถวดิบ ใช้ยอดสรุปแทน (ไม่งั้นนับซ้ำ/ขาด) */
   const evCount = useMemo(() => {
-    const all = (data?.events || []).filter(e => inWin(Date.parse(e.ev_time)));
-    const ok = all.filter(e => e.kind === 'CLEAR' || e.level === 'ok').length;
-    return { all: all.length, warn: all.length - ok, ok };
-  }, [data]);
+    const ks = data?.needRoll ? data.keepStart : null;
+    const raw = (data?.events || []).filter(e => { const t = Date.parse(e.ev_time); return inWin(t) && (!ks || !Number.isFinite(t) || workDateOf(t) >= ks); });   // เวลาอ่านไม่ได้ = นับ (ตรงกับรายการ)
+    const ok = raw.filter(isOkEvent).length;
+    const c = { all: raw.length, warn: raw.length - ok, ok, rollAll: 0 };
+    for (const r of data?.roll || []) {
+      if (!data.rollFull || r.day < data.rollFull) continue;   // วันแรกของตารางสรุป = ไม่ครบวัน ⇒ ถือเป็น "ไม่รู้" (ตรงกับแถบเตือน)
+      c.all += r.n_all || 0; c.warn += r.n_warn || 0; c.ok += r.n_ok || 0; c.rollAll += r.n_all || 0;
+    }
+    return c;
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exportCsv = async () => {
     if (!h) return;
@@ -318,18 +345,34 @@ export default function EnergyHistory() {
             </div>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 6 }}>
-            {tr('จาก Node-RED · เก็บย้อนหลัง 30 วัน')}
+            {tr('จาก Node-RED · รายการข้อความเก็บ 30 วัน · ยอดนับรายวันเก็บถาวร')}
           </div>
-          {/* ข้อมูลเหตุการณ์ก่อนวันเก็บ = ถูกลบไปแล้ว ⇒ ช่วงนั้น "ไม่รู้" ไม่ใช่ "ไม่มีเหตุการณ์" (กราฟ kWh ยังครอบทั้งช่วง) */}
-          {from < addDays(today, -(EVENTS_KEEP_DAYS - 1)) && (
-            <NoticeBar tone="warn" style={{ marginBottom: 6 }}>
-              {tr('ช่วงที่เลือกเริ่มก่อนข้อมูลเหตุการณ์ที่ระบบเก็บไว้ — เหตุการณ์ก่อนวันที่')} {addDays(today, -(EVENTS_KEEP_DAYS - 1))} {tr('ถูกลบไปแล้ว (ไม่ใช่ว่าไม่มีเหตุการณ์) · ตัวนับด้านบนนับเฉพาะช่วงที่ยังมีข้อมูล')}
-            </NoticeBar>
-          )}
+          {/* ช่วงเริ่มก่อนวันที่แถวดิบยังเก็บครบ:
+              · มียอดสรุปครอบ = ตัวนับครบทั้งช่วง แต่ "รายการข้อความ" มีแค่ 30 วัน ⇒ บอก (ตัวนับ > จำนวนรายการ)
+              · ก่อนวันแรกของยอดสรุป / อ่านยอดสรุปไม่ได้ = "ไม่รู้" ไม่ใช่ "ไม่มีเหตุการณ์" (กราฟ kWh ยังครอบทั้งช่วง) */}
+          {data.needRoll && (() => {
+            const lastOld = addDays(data.keepStart, -1);
+            const rawGap = data.rollErr || !data.rollFull ? lastOld
+              : (from < data.rollFull ? addDays(data.rollFull, -1) : null);
+            const gapEnd = rawGap && rawGap > lastOld ? lastOld : rawGap;
+            const gapEndShown = gapEnd && gapEnd > to ? to : gapEnd;
+            return (<>
+              {gapEnd && (
+                <NoticeBar tone="warn" style={{ marginBottom: 6 }}>
+                  {tr('ไม่มีข้อมูลเหตุการณ์ของวันที่')} {from} → {gapEndShown} {tr('(ก่อนเริ่มเก็บยอดสรุปรายวัน — ไม่ใช่ว่าไม่มีเหตุการณ์) · ตัวนับด้านบนนับเฉพาะวันที่มีข้อมูล')}
+                </NoticeBar>
+              )}
+              {evCount.rollAll > 0 && (
+                <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 6 }}>
+                  {tr('ตัวนับรวมยอดสรุปรายวันก่อนวันที่')} {data.keepStart} ({evCount.rollAll.toLocaleString()} {tr('รายการ')}) · {tr('รายการข้อความด้านล่างแสดงเฉพาะ 30 วันล่าสุด')}
+                </div>
+              )}
+            </>);
+          })()}
           {!events.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ไม่มีเหตุการณ์ในช่วงนี้')}</div> : (
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 2 }}>
               {events.map(e => {
-                const ok = e.kind === 'CLEAR' || e.level === 'ok';
+                const ok = isOkEvent(e);
                 const c = ok ? GOOD : (e.level === 'crit' || e.level === 'alarm') ? BAD : WARN;
                 return (
                   <div key={e.source_id} style={{ display: 'grid', gridTemplateColumns: isMobile ? 'auto 1fr' : '150px 110px 80px 1fr', gap: isMobile ? 4 : 8, fontSize: 12.5, padding: '6px 8px', borderLeft: `3px solid ${c}`, background: 'var(--bg2)', borderRadius: 4, alignItems: 'center' }}>

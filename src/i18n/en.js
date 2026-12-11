@@ -21870,6 +21870,12 @@ const EN = {
   '"ช่วงที่ดู" ของแผงนี้ =': 'This panel\'s "period" =',
   'วันล่าสุด + มองไปข้างหน้า': 'recent days + looking ahead',
   'ไม่ขึ้นกับแถบเวลาด้านบน — สต็อกเป็นยอดปัจจุบัน': 'not tied to the time bar above — stock is the current on-hand',
+  // 11/12 — /energy?tab=history ยอดนับเหตุการณ์รายวันเก็บถาวร (energy_event_daily)
+  'จาก Node-RED · รายการข้อความเก็บ 30 วัน · ยอดนับรายวันเก็บถาวร': 'From Node-RED · messages kept 30 days · daily counts kept permanently',
+  'ไม่มีข้อมูลเหตุการณ์ของวันที่': 'No event data for',
+  '(ก่อนเริ่มเก็บยอดสรุปรายวัน — ไม่ใช่ว่าไม่มีเหตุการณ์) · ตัวนับด้านบนนับเฉพาะวันที่มีข้อมูล': '(before daily summaries started — not "no events") · counters above cover only days with data',
+  'ตัวนับรวมยอดสรุปรายวันก่อนวันที่': 'Counters include daily summaries before',
+  'รายการข้อความด้านล่างแสดงเฉพาะ 30 วันล่าสุด': 'the message list below shows only the last 30 days',
   // 🦺 /factory-map แท็บ Safety → BBS (10/12)
   'ยังไม่มีใบ BBS เดือนนี้': 'No BBS sheet this month yet',
   'ไม่ได้เดินกะนี้ — ไม่ต้องตรวจ BBS': 'Not running this shift — no BBS check needed',

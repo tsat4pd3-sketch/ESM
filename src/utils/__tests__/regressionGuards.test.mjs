@@ -13156,6 +13156,19 @@ test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กร�
   assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
 });
 
+test('⚡ energy-event-daily-ok-rule — กฎ "ปกติแล้ว" ของจอกับยอดสรุปรายวันฝั่ง DB ต้องตรงกัน (11/12)', () => {
+  /* ตัวนับเหตุการณ์ใน /energy?tab=history = แถวดิบ (กฎใน JS) + ยอดสรุป energy_event_daily (กฎใน trigger SQL)
+     กฎ 2 ฝั่งเพี้ยนกัน = ตัวนับ "เตือน/ปกติแล้ว" ของวันเก่ากับวันใหม่นับคนละเกณฑ์เงียบๆ */
+  const js = stripComments(readSrc('src/components/EnergyHistory.jsx'));
+  const sql = readFileSync(join(ROOT, 'supabase/migrations/20261211c_energy_event_daily_dr.sql'), 'utf8');
+  const bad = [];
+  if (!/const isOkEvent = \(e\) => e\.kind === 'CLEAR' \|\| e\.level === 'ok';/.test(js)) bad.push("EnergyHistory.jsx: isOkEvent ต้องเป็น kind==='CLEAR' || level==='ok' (ตรงกับ trigger)");
+  if (/e\.kind === 'CLEAR' \|\| e\.level === 'ok'/.test(js.replace(/const isOkEvent[^\n]*/, ''))) bad.push('EnergyHistory.jsx: เขียนกฎ "ปกติแล้ว" ซ้ำนอก isOkEvent');
+  const n = (sql.match(/coalesce\(\w\.kind, ''\) = 'CLEAR' or coalesce\(\w\.level, ''\) = 'ok'/g) || []).length;
+  if (n < 4) bad.push(`migration 20261211c: กฎ ok ใน SQL ต้องเป็น kind='CLEAR' or level='ok' ครบ 4 จุด (เจอ ${n})`);
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.join('\n   ')}\n   📄 docs/modules/integration-hub.md §ยอดนับเหตุการณ์รายวัน\n`);
+});
+
 test('📅 factory-map-review-kind — ทุกแท็บของผังต้องประกาศว่าตอนดูย้อนวันแสดงอะไร (11/12)', () => {
   /* โหมดทบทวน (ดูย้อนวัน) ของ /factory-map: บางแท็บเป็นยอดของวันที่เลือก บางแท็บเป็นสถานะปัจจุบัน
      เดิมแถบแจ้งเขียนชื่อตายตัว "PM / AM / Supply Route" ⇒ เพิ่ม Safety device/BBS/จุดงาน แล้วแถบตกรุ่นเงียบ
