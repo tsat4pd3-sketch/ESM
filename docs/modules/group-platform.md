@@ -12,7 +12,8 @@
   1. ✅ 11/12 ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` — `TG_ON = !IS_GROUP` ใน `NotificationConfig.jsx`:
      ไม่วาดช่อง Bot Token · ส่วนห้อง · ชิปห้องรายเรื่อง · ไม่ยิง `telegram_channels`/`bot_token_status` · แถบ info บอก "แจ้งในแอปเท่านั้น" ·
      ข้อความที่อ้าง Telegram เปลี่ยนตาม · ระบบเดิมเหมือนเดิม (ด่านใน `appPlatformGate.test.mjs`)
-  2. ขั้น C (คีย์ขอบเขตชื่อ→id/CC · §ขั้น C ข้างล่าง)
+  2. ✅ 11/12 ขั้น C — ไฟล์ `20261211a_grp_org_tree_scope_main.sql` + เทส PGlite ✅ · รอรันบน INET (อยู่ใน Job 8 แล้ว) · §ขั้น C ข้างล่าง
+  2.5 **ถัดไป: ออกแบบชั้น admin + ค่าตั้งต่อบริษัท** (user 11/12 · §ขั้น E) — เขียนเอกสารให้ user เคาะก่อนลงโค้ด
   3. ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา
   4. copy ไฟล์ storage → INET + ตั้ง backup
   5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · build `esm-functions` ใหม่ + apply `esm-stack.yaml` → ขั้น D นำร่อง
@@ -165,10 +166,29 @@
   · 🔴 ย้อน: `20261210_grp_plant_pkey.rollback_both` **ก่อน** `20261210_grp_plant_unique.rollback_both` (ตัวหลังข้าม pk ที่ค้างได้แล้ว แต่ไม่คืนให้)
 - ลำดับ rollback: `20261210_grp_storage_plant.rollback_both` → `20261210_grp_plant_pkey.rollback_both` → `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
 
-### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
-- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
-- ทาง: เพิ่มคอลัมน์ id คู่กับ text เดิม (ฐาน INET) · ตัวอ่านขอบเขตกลาง (`sectionScope`/`writeScope`/`ccScope`/`orgScope`) อ่าน id ก่อน ถอย text
-- แกน CC (`resp_cost_centers` · `ccScope.js`) เป็นรหัสที่ unique ทั้งเครืออยู่แล้ว ⇒ เป็นแกนหลัก · ด่าน `scopeRegistryGate` ต้องผ่าน
+### ขั้น C — คีย์ขอบเขตแบบ "ชื่อ" ไม่ชนข้ามโรงงาน ✅ ไฟล์+เทส 11/12 · รอรันบน INET
+- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA
+- **วิเคราะห์ใหม่ 11/12 (เปลี่ยนทางจากแผนเดิม "เพิ่มคอลัมน์ id คู่ text"):** ตารางที่เก็บชื่อพวกนี้แยกโรงงานด้วย RLS แล้วตั้งแต่ขั้น B ⇒
+  ชื่อจากแถวไม่ปนข้ามโรงงาน · **ตัวที่ชนจริงคือ `org_nodes` ซึ่งอ่านร่วมทั้งกลุ่ม** — จอหาโหนดจากชื่อ (~100+ จุดใน sectionScope/writeScope/ccScope/orgScope
+  · `from('org_nodes')` ตรง 24 ไฟล์) ⇒ โหลดผังทั้งเครือ = 'QA' ของ P4/P5 ชนกันเงียบ
+- **ทาง:** `20261211a` ด่านอ่าน AS RESTRICTIVE บน `org_nodes` = เห็นเฉพาะ **กิ่งใต้โรงงานใน `grp.see()` + สายหัวเหนือโรงงานนั้น** (`grp.visible_nodes()`)
+  · `org_assignments` = เห็นของโหนดในกิ่ง + ของตัวเองเสมอ · งานระบบ (`grp.is_system()`) / service_role = ทั้งผัง · ไม่มีบัตร = ไม่เห็นผัง
+  ⇒ ในโรงงานเดียวชื่อหน่วยไม่ชน (เหมือนระบบเดิม) · **โค้ดจอไม่ต้องแก้สักบรรทัด** · ตัวตัดสินอยู่ฝั่ง DB
+- **คนดูหลายโรงงาน** (ผูกเหนือโรงงาน = ดูอย่างเดียว): ได้กิ่งทุกโรงงานใต้ตัวเอง ⇒ `sections:['QA']` = QA ทุกโรงงานใต้กิ่ง (ตั้งใจ · ORG-SCALE §7.2)
+  · ป้าย "ทั้งโรงงาน" (`PLANT` ใน orgScope) ของคนกลุ่มนี้ = ทุกโรงงานที่เห็น · ไม่แก้ในขั้นนี้
+- **พิสูจน์กับผังจริง** (Supabase MAIN อ่านอย่างเดียว 11/12): 116 โหนด = ใต้ TSAT-P4 หรือสายหัวของ P4 ทั้งหมด (หลุดกิ่ง 0) ⇒ คน P4 เห็นผังเท่าเดิม ·
+  ท้ายไฟล์มีคอลัมน์ "โหนดหลุดกิ่ง (ควร 0)" ให้เช็คตอนรันจริง
+- ไฟล์ต้องรันด้วยผู้ใช้ที่ข้าม RLS ได้ (superuser/bypassrls/เจ้าของ org_nodes · ตรวจเองก่อนทำ) — `grp.visible_nodes()` เป็น DEFINER ที่อ่าน org_nodes เอง
+- ย้อน = `20261211_grp_org_tree_scope.rollback_main.sql` (ถอดด่านอ่าน 2 ตัว · ไฟล์ย้อนขั้น B ก็ถอดให้ด้วยเพราะชื่อขึ้นต้น `grp_`)
+- ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
+  ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
+
+### ขั้น E — ชั้น admin + ค่าตั้งต่อบริษัท (user 11/12 · ยังไม่ออกแบบ)
+- user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
+- เคาะแล้ว 11/12: ชั้น admin = **super user (ทั้งกรุ๊ป) · admin บริษัท (ทุกโรงงานใต้บริษัท) · admin โรงงาน** — ผูกด้วยโหนดในผัง ไม่ใช่ role
+- ตั้งค่าต่อบริษัทได้ทั้ง 4 เรื่อง: **สิทธิ์ของแต่ละ role** (`role_permissions` ต่อบริษัท) · **เปิด/ปิดโมดูล** (ไม่ต้อง build แยก) ·
+  **ค่าตั้งระบบ** (ตารางแถวเดียว `id=1` → ต่อบริษัท/โรงงาน) · **ฟอร์มเอกสาร + โลโก้** (`/doc-forms`)
+- ⚠️ ขัดกับของที่ลงแล้ว: `grp.is_central()` วันนี้ = "แก้ P4 ได้" (นำร่อง) ⇒ ต้องแยกเป็น super user จริงในขั้นนี้
 
 ### ขั้น D — นำร่องโรงงานที่ 2
 - สร้างโหนด plant ใหม่ใต้บริษัท/SPG ในผัง INET · ไลน์ · พนักงาน · บัญชี
